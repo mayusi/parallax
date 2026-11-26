@@ -89,6 +89,9 @@ local task = require("@lune/task")
 local Anim = require("../lib/anim")
 local Config = require("../lib/config")
 local JsonModel = require("../lib/jsonmodel")
+local Motion = require("../core/anim/motion")
+local Paths = require("../core/anim/paths")
+local Probe = require("../engines/roblox/anim/probe")
 local Run = require("../lib/run")
 local Vault = require("../lib/vault")
 
@@ -99,73 +102,20 @@ local function usage(message: string, example: string): number
 	return Run.report("anim", {}, C.USAGE, message, example)
 end
 
-local function blenderArgs(script: string, extra: { string }): { string }
-	local args = { "-b", "--factory-startup", "--python-exit-code", "2", "-P", script, "--" }
-	for _, a in extra do
-		table.insert(args, a)
-	end
-	return args
-end
+local blenderArgs = Paths.blenderArgs
+local readJson = Paths.readJson
+local sha256 = Paths.sha256
+local OWNER_RIG = Paths.OWNER_RIG
+local upstreamChanged = Paths.upstreamChanged
+local sha256Of = Paths.sha256Of
+local clipPathOf = Paths.clipPathOf
+local motionStep = Motion.motionStep
+local sheetClip = Paths.sheetClip
 
-local function readJson(path: string): (boolean, any)
-	-- the read inside the pcall: a missing file is (false, why), never a crash (a game with no dossiers folder
-	-- yet - SampleGame made active, 2026-11-01 - threw out of the dossier gate and killed kit verify)
-	return pcall(function()
-		return serde.decode("json", fs.readFile(path))
-	end)
-end
-
-local function sha256(path: string): string
-	return serde.hash("sha256", fs.readFile(path))
-end
-
--- one hash over several files' bytes in order: a generator and the module it computes with (kit/anim/clip.py)
--- the owner's R6 rig (a Roblox Blender-Animations rig with IK legs): pose sources are posed on it, R6 looks render it
--- the R6 IK rig: PARALLAX_R6_RIG (any path), else the project's assets/rigs/R6_IK.blend (optional: the
--- procedural / FK rigs in kit/anim/rigs/ need none)
-local OWNER_RIG = process.env.PARALLAX_R6_RIG or "assets/rigs/R6_IK.blend"
-
--- a re-armed / feel clip depends on the clip it is built from: by that clip's IDENTITY (its spec + tool hashes,
--- recorded as from_sha256 / from_tool_sha256), not its bytes - compile rewrites clip files
-local function upstreamChanged(source: { [string]: any }): boolean
-	local okU, up = readJson(source.from)
-	if not okU or type(up) ~= "table" or type(up.source) ~= "table" then
-		return true
-	end
-	return up.source.sha256 ~= source.from_sha256 or up.source.tool_sha256 ~= source.from_tool_sha256
-end
-
-local function sha256Of(paths: { string }): string
-	local parts = {}
-	for _, path in paths do
-		table.insert(parts, fs.readFile(path))
-	end
-	return serde.hash("sha256", table.concat(parts))
-end
-
-local function clipPathOf(name: string, rigName: string?): string
-	return Config.build("animations") .. (if rigName == "R6" then `/{name}.r6.clip.json` else `/{name}.clip.json`)
-end
-
--- the motion gates on one clip (kit/anim/metrics.py): a step
-local function motionStep(name: string, clipPath: string, label: string?): Run.Step
-	return Run.content(label or `motion {name}`, Run.tool("python"), { "kit/anim/metrics.py", clipPath })
-end
-
--- THE SHEET (the animation studio route's A0, kit/anim/pose_sheet.py): a move's key poses LARGE on the owner's rig
--- (the player's camera, the side, above; the blade's path through the keys and the weight over the feet drawn on
--- them), each beside its dossier's reference frame of that phase, and its motion as 12-a-second strips with the
--- hands', feet's and blade tip's paths. `kit anim sheet <Name>` makes it; a build that NAMES a move makes it by
--- itself and ends with `LOOK: <folder> ...` (AnimCmd.buildLooks), so no session builds a move and reads only its gates.
 AnimCmd.BUILD_LOOKS = 4 -- how many moves ONE build renders by itself (each about 17 s); the rest are named
 
 function AnimCmd.sheetDir(name: string): string
 	return Config.build("animations") .. `/{name}.sheet`
-end
-
--- the clip a sheet shows: the R6 fold, else the clip itself (one born on R6; an R15-only clip is refused by the plan)
-local function sheetClip(name: string): string
-	return if fs.isFile(clipPathOf(name, "R6")) then clipPathOf(name, "R6") else clipPathOf(name)
 end
 
 -- plan (the key poses, the strip's frames, each key's reference frame) -> the owner's rig rendered at those frames
@@ -669,17 +619,8 @@ function AnimCmd.sources(only: { string }?): { Source }
 	return out
 end
 
-local function rigBlend(rigName: string): string
-	return Config.build("animations/rigs") .. `/{string.lower(rigName)}.blend`
-end
-
--- the rig a spec animates on: its own custom rig, else R15 (the humanoid clip namespace)
-local function rigOfSpec(spec: any): string
-	if type(spec) == "table" and type(spec.rig) == "string" and Anim.RIGS[spec.rig] and spec.rig ~= "R6" then
-		return spec.rig
-	end
-	return "R15"
-end
+local rigBlend = Paths.rigBlend
+local rigOfSpec = Paths.rigOfSpec
 
 -- the Blender rig from engine data (a step; builds only when the file is missing unless force)
 function AnimCmd.rigBlendStep(rigName: string, force: boolean?): () -> Run.Step
@@ -788,13 +729,7 @@ end
 -- retargeted onto R15 inside Blender (kit/anim/retarget.py); a Roblox model file (.rbxm / .rbxmx holding
 -- KeyframeSequences: a community pack, a Roblox default) is read AS IT IS into an R6-native clip
 -- (kit/anim/kfs_import.py through kit/anim/kfs_dump.luau) - no fold, no retarget: the reference the owner judges
-local function isRobloxModel(file: string?): boolean
-	local f = string.lower(tostring(file))
-	-- a model file, or a Studio dump of a Creator Store model's KeyframeSequences (kit/anim/kfs_studio.luau)
-	return string.match(f, "%.rbxmx?$") ~= nil
-		or string.match(f, "%.rbxlx?$") ~= nil
-		or string.match(f, "%.kfs%.json$") ~= nil
-end
+local isRobloxModel = Probe.isRobloxModel
 function AnimCmd.importTool(importPath: string): string
 	local ok, spec = readJson(importPath)
 	if ok and type(spec) == "table" and isRobloxModel(spec.file) then
@@ -967,20 +902,9 @@ local function mergeMeta(clip: any, spec: any): any
 			"on_blade",
 		}
 	do
-		-- a feel TIER ("medium" / {tier = ...}, kit/anim/feel_presets.json): the clip already carries its resolved
-		-- numbers (strike.resolve_feel) - the game needs the numbers, never the tier's name
-		local tiered = k == "feel" and (type(spec[k]) == "string" or (type(spec[k]) == "table" and spec[k].tier ~= nil))
-		if spec[k] ~= nil and not (tiered and type(clip.feel) == "table") then
-			clip[k] = spec[k]
-		end
+		Motion.applyMetaKey(clip, spec, k)
 	end
-	-- (the finish is the SOURCE's word, present or not: one taken out of the source is taken off the clip, so a
-	-- clip still stamped for it is seen to be stale - kit/anim/finish.py)
-	clip.finish = spec.finish
-	if (clip.events == nil or #clip.events == 0) and type(spec.events) == "table" then
-		clip.events = spec.events
-	end
-	return clip
+	return Motion.finalizeMeta(clip, spec)
 end
 
 -- the game cutscenes in a Cutscenes.luau text that are STALE against the clips' metadata `metas` (name -> {duration,
@@ -1058,15 +982,7 @@ end
 -- is this clip QUARANTINED by the active profile? (`--profile core`: Sample Game's move sets kept at the kit's root,
 -- profiles.core.exclude_dossiers - the owner's card: GT stays out of the kit's gates). Its clip is still BUILT (the
 -- game's Meta keeps it); only a motion-gate failure on it is said instead of stopping the bake / verify
-local function quarantinedSource(src: any, excl: { [string]: boolean }): boolean
-	for _, file in { src.spec, src.pose, src.move, src.gait, src.rearm, src.feel, src.warp, src.dossier } do
-		local ok, data = readJson(file :: string)
-		if file and ok and type(data) == "table" and type(data.dossier) == "string" then
-			return excl[data.dossier] == true
-		end
-	end
-	return excl[string.lower((string.gsub(src.name, "([%l%d])(%u)", "%1_%2")))] == true
-end
+local quarantinedSource = Motion.quarantinedSource
 
 function AnimCmd.quarantined(name: string): boolean
 	local excl = Config.excludedDossiers()
@@ -1989,153 +1905,9 @@ function AnimCmd.roundTripStep(): () -> Run.Step
 	end
 end
 
--- `kit anim look <Name>`: the Studio LOOK probe (kit/anim/look_probe.luau) with this clip's compiled poses inside,
--- compact (12 numbers per moved pose per keyframe): a live loop on a fresh humanoid of the rig, far from the place's
--- content, for a human to look at in the viewport -> build/animations/<Name>.look.luau
-function AnimCmd.lookBundle(name: string, rigName: string, spot: { number }?): (string?, string?)
-	local modelPath = `{Config.path("animOut")}/{if rigName == "R6" then name else `{name}_{rigName}`}.model.json`
-	if not fs.isFile(modelPath) then
-		return nil, `no {modelPath} — run: lune run kit anim {name}`
-	end
-	local okModel, model = readJson(modelPath)
-	if not okModel or type(model) ~= "table" then
-		return nil, `{modelPath} is not JSON`
-	end
-	local function r4(v: number): number
-		return math.floor(v * 1e4 + 0.5) / 1e4
-	end
-	local keyframes = {}
-	for _, child in model.Children or {} do
-		if child.ClassName == "Keyframe" then
-			table.insert(keyframes, child)
-		end
-	end
-	table.sort(keyframes, function(x, y)
-		return (x.Properties.Time or 0) < (y.Properties.Time or 0)
-	end)
-	local data = {
-		root = nil :: string?,
-		parent = {} :: { [string]: string },
-		times = {} :: { number },
-		poses = {} :: { [string]: { { number } } },
-		loop = if model.Properties then model.Properties.Loop else true,
-		priority = if model.Properties then model.Properties.Priority else "Movement",
-	}
-	local n = #keyframes
-	local function walk(node: any, parent: string?, i: number)
-		local pname = node.Name
-		if parent then
-			data.parent[pname] = parent
-		else
-			data.root = pname
-		end
-		local props = node.Properties or {}
-		if (props.Weight or 0) > 0 and props.CFrame and props.CFrame.CFrame then
-			local cf = props.CFrame.CFrame
-			local row = {}
-			for _, v in cf.position do
-				table.insert(row, r4(v))
-			end
-			for _, o in cf.orientation do
-				for _, v in o do
-					table.insert(row, r4(v))
-				end
-			end
-			if not data.poses[pname] then
-				data.poses[pname] = table.create(n, { 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1 })
-			end
-			data.poses[pname][i] = row
-		end
-		for _, c in node.Children or {} do
-			if c.ClassName == "Pose" then
-				walk(c, pname, i)
-			end
-		end
-	end
-	for i, kf in keyframes do
-		table.insert(data.times, r4(kf.Properties.Time or 0))
-		for _, c in kf.Children or {} do
-			if c.ClassName == "Pose" then
-				walk(c, nil, i)
-			end
-		end
-	end
-	if not data.root or n == 0 then
-		return nil, `{modelPath} holds no keyframes`
-	end
-	local json = serde.encode("json", data, false)
-	if string.find(json, "]==]", 1, true) then
-		return nil, "the pose data contains ]==] (cannot be embedded)"
-	end
-	local src = fs.readFile("kit/anim/look_probe.luau")
-	local function set(tag: string, kitTag: string, value: string)
-		local found = false
-		src = string.gsub(src, `local {tag} = [^\n]* %-%- @kit:{kitTag}`, function()
-			found = true
-			return `local {tag} = {value} -- @kit:{kitTag}`
-		end)
-		assert(found, `kit/anim/look_probe.luau has no "@kit:{kitTag}" line`)
-	end
-	local at = spot or { -60, 0, 60 }
-	set("NAME", "name", `"{name}"`)
-	set("RIG", "rig", `"{rigName}"`)
-	set("SPOT", "spot", `\{ {at[1]}, {at[2]}, {at[3]} \}`)
-	set("DATA_JSON", "data", `[==[{json}]==]`)
-	local out = Config.build("animations") .. `/{name}.look.luau`
-	fs.writeFile(out, src)
-	return out, nil
-end
-
--- `kit anim play <Name>`: the Studio probe (kit/anim/play_probe.luau) with this clip's compiled model inside ->
--- build/animations/<Name>.play.luau, to run through the Studio MCP (execute_luau, Edit): the engine plays and steps
--- the animation and returns every joint's Transform per frame
-function AnimCmd.playBundle(name: string, rigName: string): (string?, string?)
-	local clipPath = Config.build("animations") .. `/{name}.clip.json`
-	local modelPath = `{Config.path("animOut")}/{if rigName == "R6" then name else `{name}_{rigName}`}.model.json`
-	if not fs.isFile(clipPath) or not fs.isFile(modelPath) then
-		return nil, `no {clipPath} / {modelPath} — run: lune run kit anim {name}`
-	end
-	local okClip, clip = readJson(clipPath)
-	if not okClip then
-		return nil, `{clipPath} is not JSON`
-	end
-	local events = {}
-	for _, ev in clip.events or {} do
-		if type(ev.name) == "string" and not table.find(events, ev.name) then
-			table.insert(events, ev.name)
-		end
-	end
-	local eventsLuau = {}
-	for _, e in events do
-		table.insert(eventsLuau, `"{e}"`)
-	end
-	local okModel, decodedModel = readJson(modelPath)
-	if not okModel then
-		return nil, `{modelPath} is not JSON`
-	end
-	local model = serde.encode("json", decodedModel, false) -- one line: small, and nothing a long bracket minds
-	if string.find(model, "]==]", 1, true) then
-		return nil, "the model JSON contains ]==] (cannot be embedded)"
-	end
-	local src = fs.readFile("kit/anim/play_probe.luau")
-	local function set(tag: string, kitTag: string, value: string)
-		local found = false
-		src = string.gsub(src, `local {tag} = [^\n]* %-%- @kit:{kitTag}`, function()
-			found = true
-			return `local {tag} = {value} -- @kit:{kitTag}`
-		end)
-		assert(found, `kit/anim/play_probe.luau has no "@kit:{kitTag}" line`)
-	end
-	set("NAME", "name", `"{name}"`)
-	set("RIG", "rig", `"{rigName}"`)
-	set("FPS", "fps", tostring(clip.fps or 30))
-	set("FRAMES", "frames", tostring(#(clip.times or {})))
-	set("EVENTS", "events", `\{ {table.concat(eventsLuau, ", ")} \}`)
-	set("MODEL_JSON", "model", `[==[{model}]==]`)
-	local out = Config.build("animations") .. `/{name}.play.luau`
-	fs.writeFile(out, src)
-	return out, nil
-end
+AnimCmd.lookBundle = Probe.lookBundle
+AnimCmd.playBundle = Probe.playBundle
+AnimCmd.runtimeBundle = Probe.runtimeBundle
 
 -- `kit anim record <Name> <file>`: what the engine played (the probe's JSON) against the clip, frame by frame:
 -- every moved joint's Transform vs the clip's joint-space transform, every marker vs its event time
@@ -4480,6 +4252,55 @@ function AnimCmd.register(Cli: any, Steps: any)
 					)
 				end
 				return lookCode
+			end
+			if pos[1] == "loco-pack" then
+				local rigName = if flags.rig and string.upper(tostring(flags.rig)) == "R15" then "R15" else "R6"
+				local outDir = if type(flags.out) == "string"
+					then flags.out
+					else Config.build("animations") .. `/loco_pack_{string.lower(rigName)}`
+				local backend = if type(flags.backend) == "string" then flags.backend else "auto"
+				local r6Backend = if type(flags["r6-backend"]) == "string" then flags["r6-backend"] else "auto"
+				local clipsFlag = if type(flags.clips) == "string" then flags.clips else nil
+				return Run.chain(
+					"anim",
+					{ Motion.locoPackStep(rigName, outDir, backend, r6Backend, clipsFlag) },
+					function()
+						return C.CONTENT
+					end,
+					`anim loco-pack: generated {rigName} locomotion pack in {outDir}`
+				)
+			end
+			if pos[1] == "motionbricks" then
+				local sub = pos[2] or "check"
+				local fwdArgs: { string } = {}
+				for i = 3, #pos do
+					table.insert(fwdArgs, pos[i])
+				end
+				for k, v in flags do
+					if v == true then
+						table.insert(fwdArgs, `--{k}`)
+					elseif type(v) == "string" or type(v) == "number" then
+						table.insert(fwdArgs, `--{k}`)
+						table.insert(fwdArgs, tostring(v))
+					end
+				end
+				return Run.chain("anim", { Motion.motionBricksStep(sub, fwdArgs) }, function()
+					return C.CONTENT
+				end, `anim motionbricks {sub}`)
+			end
+			if pos[1] == "probe-runtime" then
+				local rigName = if flags.rig and string.upper(tostring(flags.rig)) == "R15" then "R15" else "R6"
+				local out = AnimCmd.runtimeBundle(rigName, tonumber(flags.fps))
+				print(
+					`bundled {out} (proves AnimWarp, AnimMatch, AnimLayers, AnimProp, root motion in Studio Edit mode)\n`
+				)
+				return Run.report(
+					"anim",
+					{},
+					C.PASS,
+					`anim probe-runtime: {out}`,
+					`execute {out} via Studio MCP execute_luau datamodel_type="Edit"`
+				)
 			end
 			if pos[1] == "play" then
 				local name = pos[2]

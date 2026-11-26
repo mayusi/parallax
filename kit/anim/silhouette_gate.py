@@ -494,7 +494,7 @@ def check_candidate_diversity(
 
     rig_dict = _resolve_rig(rig, clips[0])
 
-    if not all(c.get("joints") for c in clips):
+    if not all(c.get("joints") and c.get("rig") == rig_dict["rig"] for c in clips):
         return {"schema": 1, "status": "pass", "problems": [], "pairs": [], "min_distance": 1.0}
 
     shared_joints = sorted(
