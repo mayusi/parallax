@@ -725,6 +725,10 @@ def build(d, s, name, rng=None, intent=None):
     c["beats"] = CB.from_keys([(b["t"], b.get("name")) for b in beats], float(c["times"][-1]))
     c["source"] = {"kind": "proc_blade", "gesture": g["name"], "efforts": {k: s[k] for k in ("time", "weight", "space", "flow")},
                    "arms": s.get("arms"), "pivot_share": round(share, 3)}
+    if d["build"].get("combat_polish"):
+        import combat_polish as CP  # noqa: PLC0415
+        cfg = d["build"]["combat_polish"] if isinstance(d["build"]["combat_polish"], dict) else {"weight": "medium"}
+        c = CP.retime_combat(c, cfg)
     return c, {**d["build"], "slides": "weapon_vocab", "gesture": g["name"]}
 
 

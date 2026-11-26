@@ -536,6 +536,10 @@ def gate(c, d, b, arms="technique"):
             why.append(f"physics: snaps {list(ph['snaps'])}" if ph["snaps"] else f"physics: balance {ph['balance_outside']}")
     except ImportError:
         pass                                                     # MuJoCo missing: the other gates still filter
+    if b.get("silhouette_gate") or os.environ.get("PARALLAX_SILHOUETTE_GATE") == "1":
+        import silhouette_gate as SG  # noqa: PLC0415
+        sg = SG.check_clip(c)
+        why += sg["problems"]
     return not why, why, warn
 
 
@@ -703,6 +707,10 @@ def make(name, dossier, n=8, rnd=0, parents=(), seed=None, max_tries=None, fresh
     kept, report = AG.sheet(passed, n, model if model.evidence() else None,
                             (lambda r: r["sliders"].get("variant", 0)) if grouped else None, cap if grouped else None,
                             ev["counts"])
+    if len(kept) >= 2:
+        import silhouette_gate as SG  # noqa: PLC0415
+        div = SG.check_candidate_diversity([C.load_clip(r["clip"]) for r in kept])
+        report = {**report, "diversity_min": div["min_distance"], "diversity_clones": len(div["problems"])}
     kept = [{**{k: v for k, v in r.items() if k not in ("sig", "proposed")}, "gallery": {**r["gallery"], "proposed": r["proposed"]}}
             for r in kept]
     man = {"schema": 1, "name": name, "dossier": dossier, "round": rnd, "seed": seed, "builder": builder.__name__,

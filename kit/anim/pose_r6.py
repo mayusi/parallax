@@ -56,22 +56,20 @@ except ImportError:                    # pragma: no cover - the python tests
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import clip as C  # noqa: E402  (the kit's FK: the bake is checked against what the engine will play)
+import rig_schema as RS  # noqa: E402
 
-PARTS = ["HumanoidRootPart", "Torso", "Head", "Right Arm", "Left Arm", "Right Leg", "Left Leg"]
-CONTROLLERS = ["Main Controller", "Body", "Head.001", "Arm.R", "Arm.L", "Foot.R", "Foot.L"]
+PARTS = list(RS.R6_PARTS)
+CONTROLLERS = list(RS.R6_CONTROLLERS)
 # Blender world: x right, y forward (the character faces +y), z up. Roblox: x right, y up, -z forward.
-P3 = np.array([[1.0, 0, 0], [0, 0, -1.0], [0, 1.0, 0]])   # Roblox vector -> Blender vector
-HRP = np.array([0.0, 0.0, 3.0])                            # the root's rest (Blender), three studs over the floor
+P3 = RS.P3_CHAR_TO_BLENDER.copy()                         # Roblox vector -> Blender vector
+HRP = RS.R6_HRP_BLENDER.copy()                            # the root's rest (Blender), three studs over the floor
 # rest points (Blender): joint pivots and the hand points at the bottom of each arm
-PIVOT = {"Right Arm": np.array([1.0, 0, 3.5]), "Left Arm": np.array([-1.0, 0, 3.5]), "Head": np.array([0, 0, 4.0]),
-         "Right Leg": np.array([1.0, 0, 2.0]), "Left Leg": np.array([-1.0, 0, 2.0]),
-         "Torso": np.array([0, 0, 3.0])}
-HAND = {"Right Arm": np.array([1.5, 0, 2.0]), "Left Arm": np.array([-1.5, 0, 2.0])}
-CENTRE = {"Torso": np.array([0, 0, 3.0]), "Head": np.array([0, 0, 4.5]), "Right Arm": np.array([1.5, 0, 3.0]),
-          "Left Arm": np.array([-1.5, 0, 3.0]), "Right Leg": np.array([0.5, 0, 1.0]), "Left Leg": np.array([-0.5, 0, 1.0])}
-FOOT_REST = {"Foot.R": np.array([0.5, 0, 0.0]), "Foot.L": np.array([-0.5, 0, 0.0])}
-REACH = float(np.linalg.norm(HAND["Right Arm"] - PIVOT["Right Arm"]))   # 1.581
-STRETCH = 0.5                                                            # how far an arm may slide toward a hand target
+PIVOT = {k: v.copy() for k, v in RS.R6_PIVOT_BLENDER.items()}
+HAND = {k: v.copy() for k, v in RS.R6_HAND_BLENDER.items()}
+CENTRE = {k: v.copy() for k, v in RS.R6_CENTRE_BLENDER.items()}
+FOOT_REST = {k: v.copy() for k, v in RS.R6_FOOT_REST_BLENDER.items()}
+REACH = RS.R6_ARM_REACH                                                  # 1.581
+STRETCH = RS.R6_ARM_STRETCH                                              # how far an arm may slide toward a hand target
 EASES = {"sine": "SINE", "quad": "QUAD", "cubic": "CUBIC", "quart": "QUART", "quint": "QUINT", "expo": "EXPO",
          "circ": "CIRC", "back": "BACK", "elastic": "ELASTIC", "bounce": "BOUNCE"}
 EASE_DIR = {"in": "EASE_IN", "out": "EASE_OUT", "inout": "EASE_IN_OUT"}
@@ -84,7 +82,7 @@ def emit(status, summary, next_action, **extra):
 
 def stage(v):
     """stage (x right, y up from the floor, z forward) -> Blender world"""
-    return np.array([float(v[0]), float(v[2]), float(v[1])])
+    return RS.stage_to_blender(v)
 
 
 def unit(v):

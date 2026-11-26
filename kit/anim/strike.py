@@ -1392,6 +1392,40 @@ def generate(move, _floors=None, _pushes=None):
         dil = [max(floors_seen[max(0, i - r):min(n_f, i + r + 1)]) for i in range(n_f)]
         smooth = [sum(dil[max(0, i - r):min(n_f, i + r + 1)]) / len(dil[max(0, i - r):min(n_f, i + r + 1)]) for i in range(n_f)]
         return generate(move, [max(a, b) for a, b in zip(smooth, floors_seen)], _pushes)
+    if move.get("ik") == "r6_softik" and not unarmed:
+        import ik_solver as IK  # noqa: PLC0415
+        import rig_schema as RS  # noqa: PLC0415
+        schema = RS.load_schema("R6")
+        for fi, t in enumerate(times):
+            s_t = sample(keys, t)
+            if feet_keys:
+                fs_t = sample(feet_keys, t, smooth_steps=True)
+                s_t = dict(s_t, **{f: fs_t[f] for f in FEET_FIELDS})
+            tf = clip["joints"]["Torso"]["frames"][fi]
+            D_body = np.eye(4, dtype=float)
+            D_body[:3, :3] = RS.rot_char_to_blender(C.quat_mat(tf[:4]))
+            D_body[:3, 3] = RS.char_to_blender(tf[4:7]) - D_body[:3, :3] @ RS.R6_PIVOT_BLENDER["Torso"] + RS.R6_PIVOT_BLENDER["Torso"]
+            for leg, fkey, hkey in (("Right Leg", "right", "right_h"), ("Left Leg", "left", "left_h")):
+                if leg not in clip["joints"]:
+                    continue
+                fx = s_t[fkey]
+                D_leg = IK.solve_r6_leg_softik_blender(
+                    leg, D_body, np.eye(4, dtype=float),
+                    {"at": [float(fx[0]), -float(fx[2])], "lift": float(s_t[hkey]), "turn": 0.0},
+                    schema=schema,
+                )
+                R_bl = D_body[:3, :3].T @ D_leg[:3, :3]
+                pose_p = (D_body @ np.append(RS.R6_PIVOT_BLENDER["Torso"], 1.0))[:3]
+                pose_n = (D_leg @ np.append(RS.R6_PIVOT_BLENDER[leg], 1.0))[:3]
+                predicted = pose_p + D_body[:3, :3] @ (RS.R6_PIVOT_BLENDER[leg] - RS.R6_PIVOT_BLENDER["Torso"])
+                off_bl = D_body[:3, :3].T @ (pose_n - predicted)
+                clip["joints"][leg]["frames"][fi] = [round(float(v), 6) for v in C.mat_quat(RS.rot_blender_to_char(R_bl))] + [
+                    round(float(v), 6) for v in (RS.P3_BLENDER_TO_CHAR @ off_bl)
+                ]
+    if move.get("combat_polish"):
+        import combat_polish as CP  # noqa: PLC0415
+        cfg = move["combat_polish"] if isinstance(move["combat_polish"], dict) else {"weight": "medium"}
+        clip = CP.retime_combat(clip, cfg)
     return clip, {"tip_peak": round(max(speeds), 2) if speeds else 0.0, "tip_peak_t": round(times[peak_i], 3) if speeds else 0.0,
                   "grip_moved": round(float(max(residuals)), 3),
                   "arm_facing_end": {k: ([round(float(x), 6) for x in v] if v is not None else None) for k, v in twists.items()},
