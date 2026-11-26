@@ -4288,6 +4288,49 @@ function AnimCmd.register(Cli: any, Steps: any)
 					return C.CONTENT
 				end, `anim motionbricks {sub}`)
 			end
+			if pos[1] == "direct" then
+				local promptParts: { string } = {}
+				for i = 2, #pos do
+					table.insert(promptParts, pos[i])
+				end
+				local prompt = if #promptParts > 0
+					then table.concat(promptParts, " ")
+					else "aggressive katana diagonal kesa"
+				local outPath = if type(flags.out) == "string"
+					then flags.out
+					else Config.build("animations") .. "/directed.clip.json"
+				local fwdArgs: { string } = {}
+				for _, k in { "rig", "style", "pose-out", "blend-out", "r6-backend" } do
+					local v = flags[k]
+					if type(v) == "string" or type(v) == "number" then
+						table.insert(fwdArgs, `--{k}`)
+						table.insert(fwdArgs, tostring(v))
+					end
+				end
+				return Run.chain("anim", { Motion.directStep(prompt, outPath, fwdArgs) }, function()
+					return C.CONTENT
+				end, `anim direct: generated {outPath}`)
+			end
+			if pos[1] == "stylize" then
+				local inPath = pos[2]
+				if type(inPath) ~= "string" or #inPath == 0 then
+					return Run.report(
+						"anim",
+						{},
+						C.USAGE,
+						"usage: lune run kit anim stylize <clip.json> [--out <out.clip.json>] [--preset action|anime|heavy|snappy|locomotion] [--rig R6|R15]",
+						"lune run kit anim stylize walk.clip.json --preset locomotion"
+					)
+				end
+				local replaced, count = string.gsub(inPath, "%.clip%.json$", ".styled.clip.json")
+				local defaultOut = if count > 0 then replaced else `{inPath}.styled.clip.json`
+				local outPath = if type(flags.out) == "string" then flags.out else defaultOut
+				local preset = if type(flags.preset) == "string" then flags.preset else "action"
+				local rigArg = if type(flags.rig) == "string" then flags.rig else nil
+				return Run.chain("anim", { Motion.stylizeStep(inPath, outPath, preset, rigArg) }, function()
+					return C.CONTENT
+				end, `anim stylize ({preset}): wrote {outPath}`)
+			end
 			if pos[1] == "probe-runtime" then
 				local rigName = if flags.rig and string.upper(tostring(flags.rig)) == "R15" then "R15" else "R6"
 				local out = AnimCmd.runtimeBundle(rigName, tonumber(flags.fps))

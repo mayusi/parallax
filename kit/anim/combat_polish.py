@@ -295,20 +295,40 @@ def retime_combat(
         tip_pts = np.asarray(sw["tip"], dtype=float)
         sp = np.linalg.norm(np.diff(tip_pts, axis=0), axis=1)
         pk_i = int(np.argmax(sp[: max(1, hit_i + 1)]))
-        # Walk backwards from pk_i to where the strike acceleration starts (< 30% of peak)
         a_start = pk_i
         while a_start > 1 and sp[a_start - 1] > 0.30 * float(sp[pk_i]):
             a_start -= 1
         antic_i = max(1, min(hit_i - 2, a_start))
     else:
-        antic_i = max(1, min(hit_i - 2, int(round(hit_i * 0.4))))
+        # Unarmed / kick: walk backward on fastest effector velocity so full windup isn't crushed
+        frames_src = C.world_frames(clip, rig_dict)
+        strikers = [e for e in C.effectors_of(rig_dict) if e in frames_src[0]]
+        best_sp = None
+        best_top = 0.0
+        for e in strikers:
+            pts = np.array([fr[e][:3, 3] for fr in frames_src], dtype=float)
+            sp_e = np.linalg.norm(np.diff(pts, axis=0), axis=1)
+            top = float(sp_e[: max(1, hit_i + 1)].max()) if len(sp_e) else 0.0
+            if top > best_top:
+                best_top = top
+                best_sp = sp_e
+        if best_sp is not None and best_top > 1e-4:
+            pk_i = int(np.argmax(best_sp[: max(1, hit_i + 1)]))
+            a_start = pk_i
+            while a_start > 1 and best_sp[a_start - 1] > 0.35 * float(best_sp[pk_i]):
+                a_start -= 1
+            antic_i = max(1, min(hit_i - 2, a_start))
+        else:
+            antic_i = max(1, min(hit_i - 2, int(round(hit_i * 0.65))))
+    # Never pull antic_i further back than ~0.20s before hit_i so large arcs don't crush into 1-frame pops
+    antic_i = max(antic_i, max(1, hit_i - max(8, int(round(0.20 * fps)))))
 
     # Build monotonic source-index timeline at output frames:
     # 1) Lead-in to antic_i
     # 2) Anticipation hold (antic_hold_f frames barely creeping through coil)
-    # 3) Explosive snap (snap_f frames racing from antic_i..hit_i with expo acceleration)
+    # 3) Explosive snap (snap_f frames racing from antic_i..hit_i with graduated acceleration)
     # 4) Hitstop freeze (hitstop_f frames holding hit_i)
-    # 5) Weighted overshoot + recovery settle over remaining frames
+    # 5) Smooth ease-out into weighted overshoot + recovery settle over remaining frames
     src_indices: list[float] = []
     # Segment 1: 0 .. antic_i
     for k in range(antic_i):
@@ -317,28 +337,33 @@ def retime_combat(
     for k in range(antic_hold_f):
         u = k / float(max(1, antic_hold_f))
         src_indices.append(float(antic_i) + 0.35 * u)
-    # Segment 3: explosive snap (snap_f steps reaching hit_i)
+    # Segment 3: explosive snap (1.45 power keeps snap crisp without >3x step pops)
     snap_start = float(antic_i) + 0.35
-    for k in range(1, snap_f + 1):
-        u = k / float(snap_f)
-        # Fast quartic/cubic acceleration into impact
-        eased = u ** 2.2
+    span_f = float(hit_i) - snap_start
+    snap_eff = max(snap_f, min(6, int(round(span_f * 0.55)))) if span_f > 7.5 else (max(snap_f, 4) if span_f > 6.5 else snap_f)
+    for k in range(1, snap_eff + 1):
+        u = k / float(snap_eff)
+        eased = u ** 1.45
         src_indices.append(snap_start + (float(hit_i) - snap_start) * eased)
     hitstop_start_out = len(src_indices) - 1
     # Segment 4: hitstop hold
     for _ in range(hitstop_f):
         src_indices.append(float(hit_i))
     hitstop_end_out = len(src_indices) - 1
-    # Segment 5: recovery / follow-through from hit_i .. n_src - 1
-    rem = max(2, n_src - 1 - hit_i)
+    # Segment 5: recovery / follow-through from hit_i .. n_src - 1 with progressive ease-out from freeze
+    rem = max(3, n_src - 1 - hit_i)
     overshoot = float(cfg["overshoot"])
+    pivot_u = 0.35
+    pivot_v = min(0.85, 0.35 + overshoot)
     for k in range(1, rem + 1):
         u = k / float(rem)
-        # Fast exit into slight overshoot, then smooth ease into final frame
-        if u < 0.3:
-            v = (u / 0.3) * (0.35 + overshoot)
+        if u <= pivot_u:
+            s = u / pivot_u
+            # Smoothstep ease-out out of hitstop freeze (s^2 * (3 - 2s) would slow at end; s^1.6 ramps cleanly)
+            v = pivot_v * (s ** 1.55)
         else:
-            v = (0.35 + overshoot) + (1.0 - (0.35 + overshoot)) * ((u - 0.3) / 0.7) ** 0.85
+            s = (u - pivot_u) / (1.0 - pivot_u)
+            v = pivot_v + (1.0 - pivot_v) * (s ** 0.90)
         src_indices.append(min(float(n_src - 1), float(hit_i) + (n_src - 1 - hit_i) * v))
 
     n_out = len(src_indices)

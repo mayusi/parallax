@@ -101,4 +101,42 @@ function Motion.motionBricksStep(sub: string, args: { string }): () -> Run.Step
 	end
 end
 
+function Motion.directStep(prompt: string, outPath: string, extraArgs: { string }?): () -> Run.Step
+	return function()
+		local dir = string.match(outPath, "^(.*)[/\\][^/\\]+$")
+		if dir and #dir > 0 then
+			Config.ensureDir(dir)
+		end
+		local argv = { "kit/anim/action_director.py", prompt, "--out", outPath }
+		if extraArgs then
+			for _, a in extraArgs do
+				table.insert(argv, a)
+			end
+		end
+		return Run.content("anim direct", Run.tool("python"), argv, { KIT_BUILD = Config.path("build") })
+	end
+end
+
+function Motion.stylizeStep(inPath: string, outPath: string, preset: string?, rig: string?): () -> Run.Step
+	return function()
+		local dir = string.match(outPath, "^(.*)[/\\][^/\\]+$")
+		if dir and #dir > 0 then
+			Config.ensureDir(dir)
+		end
+		local argv = {
+			"kit/anim/stylize_r6.py",
+			inPath,
+			"--out",
+			outPath,
+			"--preset",
+			preset or "action",
+		}
+		if rig and #rig > 0 then
+			table.insert(argv, "--rig")
+			table.insert(argv, rig)
+		end
+		return Run.content("anim stylize", Run.tool("python"), argv, { KIT_BUILD = Config.path("build") })
+	end
+end
+
 return Motion

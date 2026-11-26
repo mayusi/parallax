@@ -6,6 +6,7 @@ import os
 import sys
 
 import numpy as np
+import pytest
 
 ANIM_DIR = os.path.dirname(os.path.abspath(__file__))
 ROOT_DIR = os.path.abspath(os.path.join(ANIM_DIR, "..", ".."))
@@ -118,3 +119,29 @@ def test_soma_to_custom_fabrik_retargeting():
     clip = MB.soma_to_custom_clip(seq, custom_rig, name="CreaturePivot", chain_targets={first_chain: "RightHand"})
     assert clip["rig"] == "Creature"
     assert len(clip["joints"]["RightArm1"]["frames"]) == len(clip["times"])
+
+
+@pytest.mark.skipif(not MB.check_environment(root=ROOT_DIR)["ready"], reason="MotionBricks ONNX weights not installed")
+def test_real_motionbricks_onnx_inference_and_retarget():
+    runner = MB.MotionBricksONNXRunner(root=ROOT_DIR)
+    walk_seq = MB.synthesize_soma_inbetween({"kind": "walk"}, fps=30)
+    run_seq = MB.synthesize_soma_inbetween({"kind": "run"}, fps=30)
+    # 4 context frames from walk -> 2 target frames from shifted run
+    ctx_p = walk_seq["positions"][:4].copy()
+    ctx_r = walk_seq["rotations"][:4].copy()
+    tgt_p = run_seq["positions"][:2].copy() + np.array([0.0, 0.0, 0.9])
+    tgt_r = run_seq["rotations"][:2].copy()
+
+    seq = runner.infer_segment(ctx_p, ctx_r, tgt_p, tgt_r, allowed_tokens=(8,))
+    assert 18 <= len(seq["positions"]) <= 58
+    assert seq["positions"].shape[1:] == (30, 3)
+    assert np.all(np.isfinite(seq["positions"]))
+    assert np.all((seq["foot_contacts"] >= 0.0) & (seq["foot_contacts"] <= 1.0))
+
+    r6_clip = MB.soma_to_r6_controllers(seq, name="RealMbTransitionR6", loop=False, backend="cpu", root=ROOT_DIR)
+    m6 = C.metrics(r6_clip, C.load_rig("R6", root=ROOT_DIR))
+    assert isinstance(m6["problems"], list)
+    assert len(r6_clip["times"]) == len(seq["positions"])
+
+    r15_clip = MB.soma_to_r15_clip(seq, name="RealMbTransitionR15", loop=False, root=ROOT_DIR)
+    assert len(r15_clip["joints"]) == 15

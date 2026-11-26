@@ -498,13 +498,21 @@ class MotionBricksONNXRunner:
         align_R = alignment["R"] if alignment else np.eye(3, dtype=float)
 
         world_rot = align_R @ rots_aligned
-        world_pos = np.zeros((valid_count, n_j, 3), dtype=float)
-        world_pos[:, 0] = hips_aligned @ align_R.T + align_p
+        pred_rel = sl[:, pos_off : rot_off].reshape(valid_count, n_j - 1, 3)
+        if float(np.linalg.norm(pred_rel)) > 1e-4:
+            root_ground = np.stack([hips_aligned[:, 0], np.zeros(valid_count, dtype=float), hips_aligned[:, 2]], axis=1)
+            pos_al = np.zeros((valid_count, n_j, 3), dtype=float)
+            pos_al[:, 0] = hips_aligned
+            pos_al[:, 1:] = pred_rel + root_ground[:, None, :]
+            world_pos = pos_al @ align_R.T + align_p
+        else:
+            world_pos = np.zeros((valid_count, n_j, 3), dtype=float)
+            world_pos[:, 0] = hips_aligned @ align_R.T + align_p
 
-        # Forward kinematics from root position + predicted global rotations preserves bone lengths
-        for j in range(1, n_j):
-            p = SOMA_PARENTS[j]
-            world_pos[:, j] = world_pos[:, p] + np.einsum("tij,j->ti", world_rot[:, p], SOMA_BONE_OFFSETS_M[j])
+            # Forward kinematics fallback when pred_rel is absent (e.g. minimal mock tensors)
+            for j in range(1, n_j):
+                p = SOMA_PARENTS[j]
+                world_pos[:, j] = world_pos[:, p] + np.einsum("tij,j->ti", world_rot[:, p], SOMA_BONE_OFFSETS_M[j])
 
         headings = np.array(
             [
@@ -1062,6 +1070,10 @@ def _stabilize_foot_targets(
     body_turns: list[float] | None = None,
 ) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
     """Compute wrap-safe foot XZ (``at``), floor-cleared height (``lift``), and yaw (``turn``)."""
+    con_arr = np.asarray(con_arr, dtype=bool).copy()
+    for k in range(1, max(0, n - 1)):
+        if con_arr[k - 1] == con_arr[k + 1] and con_arr[k] != con_arr[k - 1]:
+            con_arr[k] = con_arr[k - 1]
     min_foot_y = float(np.percentile(pos_foot_stage[:, 1], 5))
     xz = pos_foot_stage[:, [0, 2]].copy()
     xz[:, 0] = np.clip(xz[:, 0], -1.6, 1.6)
@@ -1150,6 +1162,15 @@ def _stabilize_foot_targets(
                     ramp = min(1.0, (span_len - k) / min(3.0, float(span_len + 1)))
                     xz[fk] = next_xz * (1.0 - ramp) + xz[fk] * ramp
                     lift_arr[fk] = float(lift_arr[fk]) * math.sin(0.5 * math.pi * ramp)
+        for fk in range(n):
+            if not con_arr[fk]:
+                step_d = 0.0
+                if fk > 0:
+                    step_d = max(step_d, float(np.linalg.norm(xz[fk] - xz[fk - 1])))
+                if fk + 1 < n:
+                    step_d = max(step_d, float(np.linalg.norm(xz[fk + 1] - xz[fk])))
+                if step_d > 0.07:
+                    lift_arr[fk] = max(float(lift_arr[fk]), 0.11)
         if loop and n >= 2:
             xz[-1] = xz[0]
             lift_arr[-1] = lift_arr[0]
@@ -1200,12 +1221,13 @@ def soma_to_r6_pose_spec(
     feet_lift: dict[str, list[float]] = {"right": [], "left": []}
     feet_turn: dict[str, list[float]] = {"right": [], "left": []}
 
+    is_onnx_src = str((soma_seq.get("source") or {}).get("kind", "")).startswith("motionbricks_onnx")
     for side, foot_idx, con_arr, rest_x in (
         ("right", SOMA_INDEX["RightFoot"], r_con, 0.5),
         ("left", SOMA_INDEX["LeftFoot"], l_con, -0.5),
     ):
         f_st = soma_pos_to_stage(pos[:, foot_idx], scale)
-        f_rot = np.asarray(rot[:, foot_idx], dtype=float) if rot is not None else None
+        f_rot = None if is_onnx_src else (np.asarray(rot[:, foot_idx], dtype=float) if rot is not None else None)
         xz, lift_arr, turns = _stabilize_foot_targets(
             n, fps, f_st, f_rot, con_arr, rest_x, loop, in_place_speed, keep_root_motion, body_turns=body_turns
         )
@@ -1240,12 +1262,12 @@ def soma_to_r6_pose_spec(
 
         bdy = float(np.clip(h_st[1] - base_hips_y, -0.9, 1.4))
 
-        # Head look direction
+        # Head look direction (ONNX SOMA eye-head ~1cm Z noise can flip gaze across Z=0; use heading gaze)
         head_st = soma_pos_to_stage(pf[SOMA_INDEX["Head"]], scale)
         eye_mid = 0.5 * (soma_pos_to_stage(pf[SOMA_INDEX["LeftEye"]], scale) + soma_pos_to_stage(pf[SOMA_INDEX["RightEye"]], scale))
         look_v = _unit(eye_mid - head_st)
-        if float(np.linalg.norm(look_v)) < 1e-4:
-            look_v = np.array([0.0, 0.0, 1.0], dtype=float)
+        if is_onnx_src or float(np.linalg.norm(look_v)) < 1e-4 or abs(float(look_v[1])) > 0.7:
+            look_v = _unit(_rot_y(-(turn + r_turn)) @ np.array([0.0, -0.04, 1.0], dtype=float))
 
         # R6 arm hand targets scaled from shoulder -> hand in root-relative stage space
         r_sh_st = soma_pos_to_stage(pf[SOMA_INDEX["RightArm"]], scale)
@@ -1397,12 +1419,13 @@ def soma_to_r15_clip(
 
     # Precompute foot XZ anchors in stage space (then map to character space via stage_to_char)
     foot_stage: dict[str, np.ndarray] = {}
+    is_onnx_src = str((soma_seq.get("source") or {}).get("kind", "")).startswith("motionbricks_onnx")
     for side, foot_idx, con_arr, rest_x in (
         ("right", SOMA_INDEX["RightFoot"], r_con, 0.5),
         ("left", SOMA_INDEX["LeftFoot"], l_con, -0.5),
     ):
         f_st = soma_pos_to_stage(pos[:, foot_idx], scale)
-        f_rot = np.asarray(rot[:, foot_idx], dtype=float) if rot is not None else None
+        f_rot = None if is_onnx_src else (np.asarray(rot[:, foot_idx], dtype=float) if rot is not None else None)
         xz, lift_arr, _ = _stabilize_foot_targets(
             n, fps, f_st, f_rot, con_arr, rest_x, loop, in_place_speed, use_root_motion, body_turns=body_turns
         )
@@ -1431,6 +1454,21 @@ def soma_to_r15_clip(
 
     ankle_to_sole = abs(schema.ground_y - schema.chains["right_leg"].rest_pivots[2][1])
     is_rotation_turn = abs(body_turns[-1] - body_turns[0]) > 45.0 if body_turns else False
+
+    arm_vecs: dict[str, np.ndarray] = {}
+    for ch_key, sh_soma, wr_soma in (("right_arm", "RightArm", "RightHand"), ("left_arm", "LeftArm", "LeftHand")):
+        raw_v = np.array(
+            [pos[0 if (loop and k == n - 1) else k, SOMA_INDEX[wr_soma]] - pos[0 if (loop and k == n - 1) else k, SOMA_INDEX[sh_soma]] for k in range(n)],
+            dtype=float,
+        )
+        if is_onnx_src and not loop and n >= 3:
+            sm = raw_v.copy()
+            sm[0] = 0.65 * raw_v[0] + 0.35 * raw_v[1]
+            sm[-1] = 0.35 * raw_v[-2] + 0.65 * raw_v[-1]
+            sm[1:-1] = 0.25 * raw_v[:-2] + 0.50 * raw_v[1:-1] + 0.25 * raw_v[2:]
+            raw_v = sm
+        arm_vecs[ch_key] = raw_v
+    prev_arm_pole: dict[str, np.ndarray] = {}
 
     for i in range(n):
         idx = 0 if (loop and i == n - 1) else i
@@ -1461,19 +1499,39 @@ def soma_to_r15_clip(
         pelvis_ch = np.array([dx_ch, schema.rest_pos["LowerTorso"][1] + dy, dz_ch], dtype=float)
         chest_ch = pelvis_ch + R_torso @ (schema.rest_pos["UpperTorso"] - schema.rest_pos["LowerTorso"])
 
-        # Arms 2-bone IK (lateral+back pole stays orthogonal to sagittal swing, preventing 180-deg elbow twist)
-        for ch_key, sh_soma, wr_soma, u_name, l_name, h_name, pole, sign_x in (
-            ("right_arm", "RightArm", "RightHand", "RightUpperArm", "RightLowerArm", "RightHand", [0.95, -0.20, 0.30], 1.0),
-            ("left_arm", "LeftArm", "LeftHand", "LeftUpperArm", "LeftLowerArm", "LeftHand", [-0.95, -0.20, 0.30], -1.0),
+        # Arms 2-bone IK (parallel-transported elbow pole eliminates single-frame pole flips)
+        for ch_key, u_name, l_name, h_name, sign_x in (
+            ("right_arm", "RightUpperArm", "RightLowerArm", "RightHand", 1.0),
+            ("left_arm", "LeftUpperArm", "LeftLowerArm", "LeftHand", -1.0),
         ):
             ch = schema.chains[ch_key]
             sh_piv = chest_ch + R_chest @ (ch.rest_pivots[0] - schema.rest_pos["UpperTorso"])
-            arm_dir = soma_pos_to_char(pf[SOMA_INDEX[wr_soma]] - pf[SOMA_INDEX[sh_soma]], scale)
+            arm_dir = soma_pos_to_char(arm_vecs[ch_key][i], scale)
             arm_loc = R_chest.T @ arm_dir
             if sign_x > 0.0:
-                arm_loc[0] = max(0.22, float(arm_loc[0]))
+                arm_loc[0] = max(0.20, float(arm_loc[0]))
             else:
-                arm_loc[0] = min(-0.22, float(arm_loc[0]))
+                arm_loc[0] = min(-0.20, float(arm_loc[0]))
+            u_loc = _unit(arm_loc)
+            if loop:
+                p_perp = np.array([0.95 * sign_x, -0.20, 0.30], dtype=float)
+            else:
+                base_pole = np.array([0.85 * sign_x, -0.20, 0.48], dtype=float)
+                base_perp = base_pole - float(np.dot(base_pole, u_loc)) * u_loc
+                if ch_key not in prev_arm_pole:
+                    if float(np.linalg.norm(base_perp)) < 0.35:
+                        fb_pole = np.array([0.0, -0.35, 0.94], dtype=float)
+                        base_perp = fb_pole - float(np.dot(fb_pole, u_loc)) * u_loc
+                    p_perp = _unit(base_perp)
+                else:
+                    prev_p = prev_arm_pole[ch_key]
+                    p_perp = _unit(prev_p - float(np.dot(prev_p, u_loc)) * u_loc)
+                    bp_norm = float(np.linalg.norm(base_perp))
+                    if bp_norm >= 0.45:
+                        bp_u = base_perp / bp_norm
+                        if float(np.dot(bp_u, p_perp)) > 0.2:
+                            p_perp = _unit(0.75 * p_perp + 0.25 * bp_u)
+                prev_arm_pole[ch_key] = p_perp
             arm_dir = R_chest @ arm_loc
             reach = sum(ch.bone_lengths) * 0.96
             tgt = sh_piv + _unit(arm_dir) * min(reach, max(0.45, float(np.linalg.norm(arm_dir)) * 0.88))
@@ -1482,7 +1540,7 @@ def soma_to_r15_clip(
                 tgt,
                 ch.bone_lengths[0],
                 ch.bone_lengths[1],
-                pole_vec=R_chest @ np.asarray(pole, float),
+                pole_vec=R_chest @ p_perp,
                 rest_upper_dir=down,
                 rest_lower_dir=down,
             )
@@ -1545,6 +1603,82 @@ def soma_to_r15_clip(
             "direction": [0.0, 0.0, -1.0],
             "cycle": round(float(times[-1]), 4),
         }
+
+    # Guard against calf-box ground penetration when bent R15 legs dip past thin R15 feet
+    rig_r15 = C.load_rig("R15", root=root)
+    root_arr = clip.get("root")
+    for _pass in range(2):
+        chk_frames = C.world_frames(clip, rig_r15)
+        min_allowed = schema.ground_y - 0.025
+        lifts = np.zeros(n, dtype=float)
+        for i in range(n):
+            low_calf = min(
+                C.lowest(rig_r15, "RightLowerLeg", chk_frames[i]["RightLowerLeg"]),
+                C.lowest(rig_r15, "LeftLowerLeg", chk_frames[i]["LeftLowerLeg"]),
+            )
+            if low_calf < min_allowed:
+                lifts[i] = (min_allowed - low_calf) + 0.005
+        max_lift = float(lifts.max())
+        if max_lift <= 0.0:
+            break
+        if max_lift <= 0.12 and not loop:
+            lifts[:] = max_lift
+        else:
+            for _ in range(3):
+                for i in range(n):
+                    prev_l = lifts[i - 1] if i > 0 else 0.0
+                    next_l = lifts[i + 1] if i + 1 < n else 0.0
+                    lifts[i] = max(lifts[i], 0.65 * prev_l, 0.65 * next_l)
+            if loop and n >= 2:
+                edge = max(lifts[0], lifts[-1])
+                lifts[0] = lifts[-1] = edge
+        for i in range(n):
+            if lifts[i] > 1e-5:
+                lt_fr = clip["joints"]["LowerTorso"]["frames"][i]
+                lt_fr[5] = round(float(lt_fr[5]) + float(lifts[i]), 5)
+        out_frames = C.world_frames(clip, rig_r15)
+        net_turn = body_turns[-1] - body_turns[0] if body_turns else 0.0
+        for i in range(n):
+            idx = 0 if (loop and i == n - 1) else i
+            _, turn, _ = angles_seq[idx]
+            R_inv_root = C.quat_mat(root_arr[i][:4]).T if isinstance(root_arr, list) and i < len(root_arr) else np.eye(3, dtype=float)
+            p_root = np.asarray(root_arr[i][4:7], dtype=float) if isinstance(root_arr, list) and i < len(root_arr) else np.zeros(3, dtype=float)
+            M_lt_ch = np.eye(4, dtype=float)
+            M_lt_ch[:3, :3] = R_inv_root @ out_frames[i]["LowerTorso"][:3, :3]
+            M_lt_ch[:3, 3] = R_inv_root @ (out_frames[i]["LowerTorso"][:3, 3] - p_root)
+            R_torso = M_lt_ch[:3, :3]
+            pelvis_ch = M_lt_ch[:3, 3]
+            if use_root_motion:
+                foot_off_st = np.array([float(hips_st[idx, 0] - root_origin[0]), 0.0, float(hips_st[idx, 2] - root_origin[1])], dtype=float)
+            else:
+                foot_off_st = np.zeros(3, dtype=float)
+            foot_yaw = body_turns[0] + net_turn * (i / max(n - 1, 1)) if is_rotation_turn else turn
+            fy_rad = math.radians(foot_yaw)
+            c_t, s_t = math.cos(fy_rad), math.sin(fy_rad)
+            for side, ch_key, u_name, l_name, f_name, rest_x in (
+                ("right", "right_leg", "RightUpperLeg", "RightLowerLeg", "RightFoot", 0.5),
+                ("left", "left_leg", "LeftUpperLeg", "LeftLowerLeg", "LeftFoot", -0.5),
+            ):
+                ch = schema.chains[ch_key]
+                hip_piv = pelvis_ch + R_torso @ (ch.rest_pivots[0] - schema.rest_pos["LowerTorso"])
+                f_rel_st = foot_stage[side][idx] - foot_off_st
+                if is_rotation_turn and not use_root_motion:
+                    f_rel_st = np.array([rest_x * c_t, foot_stage[side][idx, 1], -rest_x * s_t], dtype=float)
+                ankle_st = np.array([f_rel_st[0], f_rel_st[1] + ankle_to_sole, f_rel_st[2]], dtype=float)
+                sol = IK.solve_two_bone_ik(
+                    hip_piv,
+                    RS.stage_to_char(ankle_st, hrp_y=hrp_y),
+                    ch.bone_lengths[0],
+                    ch.bone_lengths[1],
+                    pole_vec=R_torso @ np.array([0.0, 0.0, -1.0], dtype=float),
+                    rest_upper_dir=down,
+                    rest_lower_dir=down,
+                    foot_floor_y=schema.ground_y + ankle_to_sole,
+                )
+                clip["joints"][u_name]["frames"][i] = C.mat_quat(R_torso.T @ sol["R_upper"]) + [0.0, 0.0, 0.0]
+                clip["joints"][l_name]["frames"][i] = C.mat_quat(sol["R_upper"].T @ sol["R_lower"]) + [0.0, 0.0, 0.0]
+                R_foot_world = C.euler_mat((0.0, -turn, 0.0)) if in_place_speed <= 0.0 else np.eye(3, dtype=float)
+                clip["joints"][f_name]["frames"][i] = C.mat_quat(sol["R_lower"].T @ R_foot_world) + [0.0, 0.0, 0.0]
     return clip
 
 
