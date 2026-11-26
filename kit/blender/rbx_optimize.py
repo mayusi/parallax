@@ -186,9 +186,34 @@ def reduce(obj, target, use_retopo=False, protect=None, mode=None, **hs_kwargs):
     """cut obj to about `target` triangles -> its triangles after (obj["kit_reduce"]: the method used). use_retopo:
     QuadriFlow first (retopo; an overshoot decimated to the budget), back to the decimator when it fails.
     mode="hardsurface": clean quad/loop-preserving CAD optimization via retopo_hardsurface.optimize_hardsurface.
+    mode="organic": symmetry/feature-preserving organic quad retopo via retopo_organic.retopo_organic.
     protect: [(centre, radius)] in obj's own frame - places whose points the DECIMATOR spares until last (a
     retopology rebuilds the whole surface and spares nothing: said by obj["kit_protected"] = 0)"""
     obj["kit_protected"] = 0
+    if mode == "organic":
+        import bpy  # noqa: PLC0415
+        import retopo_organic  # noqa: PLC0415
+
+        high_obj = hs_kwargs.pop("high_obj", None)
+        own_high = high_obj is None
+        if own_high:
+            high_obj = keep_high(obj, bpy.context.scene.collection)
+        try:
+            res = retopo_organic.retopo_organic(obj, high_obj, target, **hs_kwargs)
+            obj["kit_reduce"] = "organic"
+            obj["kit_topo_audit"] = {
+                "ngons": res["audit"]["arity"]["ngons"],
+                "sliver_rate": res["audit"]["slivers"]["share"],
+                "quad_rate": res["audit"]["arity"]["quad_rate"],
+                "symmetry": res["audit"]["symmetry"]["rate"],
+                "deviation_p95_mm": res["deviation"]["p95_mm"],
+            }
+            return res["tris_after"]
+        finally:
+            if own_high:
+                me = high_obj.data
+                bpy.data.objects.remove(high_obj, do_unlink=True)
+                bpy.data.meshes.remove(me)
     if mode == "hardsurface":
         import retopo_hardsurface  # noqa: PLC0415
 
