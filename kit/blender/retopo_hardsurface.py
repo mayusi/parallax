@@ -93,8 +93,11 @@ def _quad_fill_convex_cap(bm, face):
     mat_idx = face.material_index
     smooth = face.smooth
     vs = list(face.verts)
+    uv_layers = list(bm.loops.layers.uv)
+    vert_uvs = [{l.vert: l[uv].uv.copy() for l in face.loops} for uv in uv_layers]
     bm.faces.remove(face)
 
+    created = []
     for k in range((n - 2) // 2):
         a = vs[k]
         b = vs[k + 1]
@@ -104,6 +107,7 @@ def _quad_fill_convex_cap(bm, face):
             nf = bm.faces.new((d, a, b, c))
             nf.material_index = mat_idx
             nf.smooth = smooth
+            created.append(nf)
     if n % 2 == 1:
         k = (n - 3) // 2
         a, b, c = vs[k + 1], vs[k + 2], vs[k + 3]
@@ -111,6 +115,13 @@ def _quad_fill_convex_cap(bm, face):
             nf = bm.faces.new((a, b, c))
             nf.material_index = mat_idx
             nf.smooth = smooth
+            created.append(nf)
+
+    for nf in created:
+        for uv, vmap in zip(uv_layers, vert_uvs):
+            for l in nf.loops:
+                if l.vert in vmap:
+                    l[uv].uv = vmap[l.vert]
     return True
 
 
@@ -135,6 +146,22 @@ def _fix_ngons_and_slivers(bm, angle_deg=1.0, min_edge=1e-4):
         res = bmesh.ops.triangulate(bm, faces=ngons, quad_method="BEAUTY", ngon_method="BEAUTY")
         new_tris = [f for f in res.get("faces", []) if f.is_valid and len(f.verts) == 3]
         if new_tris:
+            tri_set = set(new_tris)
+            flat_edges = [
+                e
+                for e in bm.edges
+                if e.is_valid
+                and e.smooth
+                and not e.seam
+                and len(e.link_faces) == 2
+                and e.link_faces[0] in tri_set
+                and e.link_faces[1] in tri_set
+            ]
+            if flat_edges:
+                bmesh.ops.beautify_fill(
+                    bm, faces=new_tris, edges=flat_edges, use_restrict_tag=False, method="ANGLE"
+                )
+            new_tris = [f for f in bm.faces if f.is_valid and len(f.verts) == 3]
             bmesh.ops.join_triangles(
                 bm,
                 faces=new_tris,
@@ -402,34 +429,77 @@ def step_cylinder_segments(obj, min_segs=8, max_segs=32):
             edges_dissolved += len(valid_dissolve)
 
     if edges_dissolved or cap_edges:
-        _fix_ngons_and_slivers(bm, angle_deg=1.0)
+        diag = max(obj.dimensions.length, 1e-4)
+        _fix_ngons_and_slivers(bm, angle_deg=1.0, min_edge=min(1e-5, diag * 1e-4))
         bm.to_mesh(obj.data)
         obj.data.update()
     bm.free()
     return {"cylinders_stepped": cylinders_stepped, "edges_dissolved": edges_dissolved}
 
 
-def clean_planar_quads(obj, angle_deg=1.0, preserve_sharp_deg=30.0):
-    """Dissolve redundant interior coplanar vertices while preserving sharp creases, then ensure clean quads/tris."""
+def _flat_interior_verts(bm, angle_deg=1.0, preserve_uvs=True):
+    """Return redundant coplanar interior vertices not on boundaries, sharp edges, seams, or UV/material borders."""
+    cos_lim = math.cos(math.radians(float(angle_deg)))
+    uv_layers = list(bm.loops.layers.uv) if preserve_uvs else []
+    flat_vs = []
+    for v in bm.verts:
+        if not v.is_valid or v.is_boundary or len(v.link_faces) < 3 or len(v.link_edges) != len(v.link_faces):
+            continue
+        if any((not e.smooth) or e.seam for e in v.link_edges):
+            continue
+        if len({f.material_index for f in v.link_faces}) != 1:
+            continue
+        n0 = v.link_faces[0].normal
+        if n0.length < 0.5 or any(f.normal.dot(n0) < cos_lim for f in v.link_faces):
+            continue
+        uv_ok = True
+        for uv in uv_layers:
+            for e in v.link_edges:
+                if len(e.link_faces) == 2:
+                    f0, f1 = e.link_faces
+                    u0 = {l.vert.index: l[uv].uv for l in f0.loops if l.vert in e.verts}
+                    u1 = {l.vert.index: l[uv].uv for l in f1.loops if l.vert in e.verts}
+                    if any((u0[k] - u1[k]).length > 1e-4 for k in u0 if k in u1):
+                        uv_ok = False
+                        break
+            if not uv_ok:
+                break
+        if uv_ok:
+            flat_vs.append(v)
+    return flat_vs
+
+
+def clean_planar_quads(obj, angle_deg=1.0, preserve_sharp_deg=30.0, preserve_uvs=True):
+    """Dissolve redundant interior coplanar vertices while preserving sharp creases & UVs, then ensure clean quads/tris."""
     import bmesh  # noqa: PLC0415
+
+    diag = max(obj.dimensions.length, 1e-4)
+    min_edge = min(1e-5, diag * 1e-4)
 
     bm = bmesh.new()
     bm.from_mesh(obj.data)
     verts_before = len(bm.verts)
 
-    bmesh.ops.dissolve_degenerate(bm, dist=1e-5, edges=bm.edges[:])
+    bmesh.ops.dissolve_degenerate(bm, dist=min_edge, edges=bm.edges[:])
     bm.normal_update()
     _mark_sharp_and_seams(bm, sharp_deg=preserve_sharp_deg)
 
-    bmesh.ops.dissolve_limit(
-        bm,
-        angle_limit=math.radians(float(angle_deg)),
-        use_dissolve_boundaries=False,
-        verts=bm.verts[:],
-        edges=bm.edges[:],
-        delimit={"NORMAL", "MATERIAL", "SEAM", "SHARP"},
-    )
-    _fix_ngons_and_slivers(bm, angle_deg=angle_deg)
+    flat_vs = _flat_interior_verts(bm, angle_deg=angle_deg, preserve_uvs=preserve_uvs)
+    has_ngons = any(len(f.verts) > 4 for f in bm.faces)
+    if flat_vs or has_ngons:
+        if flat_vs:
+            delimit = {"NORMAL", "MATERIAL", "SEAM", "SHARP"}
+            if preserve_uvs:
+                delimit.add("UV")
+            bmesh.ops.dissolve_limit(
+                bm,
+                angle_limit=math.radians(float(angle_deg)),
+                use_dissolve_boundaries=False,
+                verts=bm.verts[:],
+                edges=bm.edges[:],
+                delimit=delimit,
+            )
+        _fix_ngons_and_slivers(bm, angle_deg=angle_deg, min_edge=min_edge)
 
     verts_after = len(bm.verts)
     ngons_after = sum(1 for f in bm.faces if len(f.verts) > 4)
@@ -443,15 +513,22 @@ def apply_chamfer_and_weighted_normals(obj, bevel_width=None, bevel_segments=1, 
     """Sync sharp edges <-> UV seams, optionally apply a clean chamfer bevel, and apply WeightedNormal."""
     import bmesh  # noqa: PLC0415
 
+    me = obj.data
+    if not me.polygons:
+        return {"sharp_edges": 0, "seam_edges": 0, "bevel_applied": False, "weighted_normal_applied": False}
+
+    diag = max(obj.dimensions.length, 1e-4)
+    min_edge = min(1e-5, diag * 1e-4)
+
     bm = bmesh.new()
-    bm.from_mesh(obj.data)
+    bm.from_mesh(me)
     bm.normal_update()
     sharp_count, seam_count = _mark_sharp_and_seams(bm, sharp_deg=angle_deg)
-    bm.to_mesh(obj.data)
+    bm.to_mesh(me)
     bm.free()
 
     bevel_applied = False
-    if bevel_width is not None and float(bevel_width) > 0.0:
+    if bevel_width is not None and float(bevel_width) > 0.0 and me.users == 1:
         _apply_modifier(
             obj,
             "BEVEL",
@@ -465,30 +542,32 @@ def apply_chamfer_and_weighted_normals(obj, bevel_width=None, bevel_segments=1, 
         )
         bevel_applied = True
         bm = bmesh.new()
-        bm.from_mesh(obj.data)
+        bm.from_mesh(me)
         bm.normal_update()
-        _fix_ngons_and_slivers(bm, angle_deg=1.0)
+        _fix_ngons_and_slivers(bm, angle_deg=1.0, min_edge=min_edge)
         sharp_count, seam_count = _mark_sharp_and_seams(bm, sharp_deg=angle_deg)
-        bm.to_mesh(obj.data)
+        bm.to_mesh(me)
         bm.free()
 
-    me = obj.data
     if len(me.polygons):
         me.polygons.foreach_set("use_smooth", [True] * len(me.polygons))
     me.update()
 
-    _apply_modifier(
-        obj,
-        "WEIGHTED_NORMAL",
-        mode="FACE_AREA",
-        weight=50,
-        keep_sharp=True,
-    )
+    weighted_ok = False
+    if me.users == 1 and len(me.polygons):
+        _apply_modifier(
+            obj,
+            "WEIGHTED_NORMAL",
+            mode="FACE_AREA",
+            weight=50,
+            keep_sharp=True,
+        )
+        weighted_ok = True
     return {
         "sharp_edges": sharp_count,
         "seam_edges": seam_count,
         "bevel_applied": bevel_applied,
-        "weighted_normal_applied": True,
+        "weighted_normal_applied": weighted_ok,
     }
 
 
@@ -500,6 +579,8 @@ def optimize_hardsurface(
     bevel_width=None,
     angle_deg=30.0,
     protect=None,
+    preserve_uvs=True,
+    min_cyl_segs=8,
 ):
     """Full hard-surface / CAD clean topology pipeline."""
     import bmesh  # noqa: PLC0415
@@ -507,8 +588,12 @@ def optimize_hardsurface(
 
     tris_before = _tris_count(obj)
     occluded_removed = cull_occluded_faces(obj) if cull_occluded else 0
-    cyl_info = step_cylinder_segments(obj) if step_cylinders else {"cylinders_stepped": 0, "edges_dissolved": 0}
-    clean_planar_quads(obj, angle_deg=1.0, preserve_sharp_deg=angle_deg)
+    cyl_info = (
+        step_cylinder_segments(obj, min_segs=min_cyl_segs)
+        if step_cylinders
+        else {"cylinders_stepped": 0, "edges_dissolved": 0}
+    )
+    clean_planar_quads(obj, angle_deg=1.0, preserve_sharp_deg=angle_deg, preserve_uvs=preserve_uvs)
 
     cur_tris = _tris_count(obj)
     if target_tris is not None and cur_tris > int(target_tris) and cur_tris > 0:
