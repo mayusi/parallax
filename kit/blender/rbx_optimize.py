@@ -182,12 +182,27 @@ def protect_problem(name, found, radius, within=None):
     return None
 
 
-def reduce(obj, target, use_retopo=False, protect=None):
+def reduce(obj, target, use_retopo=False, protect=None, mode=None, **hs_kwargs):
     """cut obj to about `target` triangles -> its triangles after (obj["kit_reduce"]: the method used). use_retopo:
     QuadriFlow first (retopo; an overshoot decimated to the budget), back to the decimator when it fails.
+    mode="hardsurface": clean quad/loop-preserving CAD optimization via retopo_hardsurface.optimize_hardsurface.
     protect: [(centre, radius)] in obj's own frame - places whose points the DECIMATOR spares until last (a
     retopology rebuilds the whole surface and spares nothing: said by obj["kit_protected"] = 0)"""
     obj["kit_protected"] = 0
+    if mode == "hardsurface":
+        import retopo_hardsurface  # noqa: PLC0415
+
+        res = retopo_hardsurface.optimize_hardsurface(obj, target, protect=protect, **hs_kwargs)
+        obj["kit_reduce"] = "hardsurface"
+        obj["kit_protected"] = len(protect) if protect else 0
+        obj["kit_topo_audit"] = {
+            "ngons": res["audit"]["arity"]["ngons"],
+            "sliver_rate": res["audit"]["slivers"]["share"],
+            "quad_rate": res["audit"]["arity"]["quad_rate"],
+            "sharp_seam_sync": res["audit"]["sharp_seam"]["sync_rate"],
+            "occluded_removed": res["occluded_removed"],
+        }
+        return res["tris_after"]
     if tris(obj) <= target:
         obj["kit_reduce"] = "kept"
         return tris(obj)

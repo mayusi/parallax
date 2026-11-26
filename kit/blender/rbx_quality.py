@@ -348,6 +348,46 @@ def _where(view, frame, block):
     return f"the front around x={c[0] - du:.2f}, y={c[2] + dv:.2f} — a flat {ws:.1f} x {hs:.1f} stud expanse"
 
 
+def _topology_audit(objs, form=None):
+    """Aggregate wireframe/topology metrics across built mesh objects using topo_audit."""
+    if not objs:
+        return None
+    import topo_audit  # noqa: PLC0415
+
+    profile = "organic" if form == "organic" else "hardsurface"
+    audits = []
+    for obj in objs:
+        if getattr(obj, "type", None) == "MESH" and obj.data and len(obj.data.polygons):
+            audits.append(topo_audit.audit_object(obj, profile=profile))
+    if not audits:
+        return None
+    total_polys = max(sum(a["counts"]["polys"] for a in audits), 1)
+    total_tris = max(sum(a["counts"]["tris"] for a in audits), 1)
+    total_verts = max(sum(a["counts"]["verts"] for a in audits), 1)
+    total_sharp = sum(a["sharp_seam"]["sharp_count"] for a in audits)
+    total_with_seam = sum(a["sharp_seam"]["sharp_with_seam"] for a in audits)
+    ngon_rate = sum(a["arity"]["ngons"] for a in audits) / total_polys
+    quad_rate = sum(a["arity"]["quads"] for a in audits) / total_polys
+    sliver_rate = sum(a["slivers"]["count"] for a in audits) / total_tris
+    star_pole_rate = sum(a["poles"]["star_pole_count"] for a in audits) / total_verts
+    flat_waste = sum(a["flat_waste"]["tris"] for a in audits) / total_tris
+    sharp_seam_sync = (total_with_seam / total_sharp) if total_sharp else 1.0
+    issues = []
+    for a in audits:
+        issues.extend(a["issues"])
+    return {
+        "profile": profile,
+        "ngon_rate": round(ngon_rate, 6),
+        "quad_rate": round(quad_rate, 6),
+        "sliver_rate": round(sliver_rate, 6),
+        "star_pole_rate": round(star_pole_rate, 6),
+        "flat_waste": round(flat_waste, 6),
+        "sharp_seam_sync": round(sharp_seam_sync, 6),
+        "pass": all(a["pass"] for a in audits),
+        "issues": issues[:6],
+    }
+
+
 def score(asset, objs, part_stats, renders_dir, reference_iou=None):
     """-> (report dict, design checks list). asset: rbx.Asset; part_stats: from collect()."""
     master = getattr(asset, "stage", "game") == "master"
@@ -550,6 +590,7 @@ def score(asset, objs, part_stats, renders_dir, reference_iou=None):
             "wood_lines": n_lines,
             "carved_regions": n_regions,
             "carved_grooves": n_grooves,
+            "topology": _topology_audit(objs, form=form),
         },
         "weakest": weakest,
         "fix": fixes[weakest],
@@ -675,6 +716,20 @@ def score(asset, objs, part_stats, renders_dir, reference_iou=None):
             "warn",   # (report-only, as the ratchet: a number is never the verdict — kit judge / the owner are)
         )
     ]
+    topo = report["measures"].get("topology")
+    if topo is not None:
+        checks.append(
+            _check(
+                "topology",
+                topo["pass"],
+                (f"quads {topo['quad_rate']:.0%}, ngons {topo['ngon_rate']:.1%}, slivers {topo['sliver_rate']:.2%}, "
+                 f"star_poles {topo['star_pole_rate']:.2%}, flat_waste {topo['flat_waste']:.1%}, "
+                 f"sharp_seam_sync {topo['sharp_seam_sync']:.0%}"),
+                "ngons=0%, slivers<=0.5%, star_poles<=2%, flat_waste<=10%, sharp_seam_sync>=99%",
+                "; ".join(topo["issues"]) or "clean wireframe topology",
+                "warn",
+            )
+        )
     # hero / aaa: a number is not enough — a fresh, written critique against the picture, every iteration
     if tier in ("hero", "aaa") and iteration > 1 and not getattr(asset, "optimize_of", None):  # (a game version's
         # critique is its master's: kit optimize measures what the cut lost instead)
