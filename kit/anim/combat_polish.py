@@ -247,10 +247,13 @@ def stamp_combat_markers(
             j -= 1
         swing_t = float(times[j])
 
+    hit_ev: dict[str, Any] = {"name": "Hit", "t": round(hit_t, 4)}
+    if isinstance(sw, dict) and sw.get("tip"):
+        hit_ev["by"] = "Blade"
     events = existing + [
         {"name": "Swing", "t": round(swing_t, 4)},
         {"name": "ActiveStart", "t": round(max(0.0, hit_t - 1.0 / fps), 4)},
-        {"name": "Hit", "t": round(hit_t, 4)},
+        hit_ev,
         {"name": "HitstopStart", "t": round(hitstop_start_t, 4)},
         {"name": "HitstopEnd", "t": round(hitstop_end_t, 4)},
         {"name": "ActiveEnd", "t": round(active_end_t, 4)},
