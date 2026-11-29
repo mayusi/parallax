@@ -505,6 +505,17 @@ def gate(c, d, b, arms="technique"):
         f, w, _ = PB.vocab_check(c)
         why += f
         warn += [f"vocab: {x}" for x in w]
+        rec = str((c.get("source") or {}).get("recovery") or "")
+        if rec == "undecided":
+            # C1 (the owner on the katana kesa, 2026-11-28: "the end where he goes idle ... looks stupid"): it returns to
+            # its guard with its lead foot still where it stepped - the body rises out of a frozen lunge
+            warn.append("recovery: the move returns to its guard with its lead foot where it stepped (the body rises out "
+                        "of a frozen lunge) - its gesture should say \"recovery\": \"back\" (the foot steps back into the "
+                        "guard) or \"none\"")
+        elif rec.startswith("back:"):
+            warn.append(f"recovery: its gesture asks for the step back but got none ({rec[5:].strip()}: a spin's foot "
+                        "cannot step back; a return with no room for a step needs its rest beats given time) - the body "
+                        "still rises out of a frozen lunge")
     if b.get("slides") == "r6_vocab":
         # FAIL: a limb below the loved MINIMUM on both slide and turn (frozen; no loved clip can fail it - a p10 line on
         # any one measure failed 35 of the 72 loved clips it came from, review 2026-10-16). WARN: each measure under p10
@@ -552,14 +563,22 @@ def next_round(name):
 
 
 def make(name, dossier, n=8, rnd=0, parents=(), seed=None, max_tries=None, fresh=False, change=None, overwrite=False,
-         picked_by="owner", intent=None, blade_gesture=None):
+         picked_by="owner", intent=None, blade_gesture=None, footwork=None, taste=False):
     """fresh: a NEW round after the owner rejected the last one - no parents (never breed without a pick), the slider
     cube spread again, and `change` must say what is structurally different (mission 04-anim: a candidate set is a new
     round id with a stated change). intent: calm / proper / aggressive (kit/anim/intent.py) - a kick aimed at it
-    (aim_intent), the efforts sampled in its ranges, and a candidate that READS as another intent refused"""
+    (aim_intent), the efforts sampled in its ranges, and a candidate that READS as another intent refused. footwork: a
+    weapon round's legs (proc_blade.FOOTWORK: planted / turning), kept in the round so its picks rebuild with it. taste:
+    a weapon round built on the owner's CLEAR taste values (kit/anim/taste_session.py profile), kept in the round"""
     if intent is not None and intent not in INTENT_KICK:
         raise SystemExit(f"--intent {intent}: one of {', '.join(INTENT_KICK)}")
+    if footwork is not None and footwork not in PB.FOOTWORK:
+        raise SystemExit(f"--footwork {footwork}: one of {', '.join(PB.FOOTWORK)}")
     d = DS.require(dossier)                                       # no dossier, no candidates
+    tastes = None
+    if taste:
+        import taste_session as TS
+        tastes = TS.clear_taste() or None                         # (no clear axis yet: the builder's own values)
     if blade_gesture:
         # the dossier's move made on the PROCEDURAL weapon route from a craft gesture (kit anim candidates --blade <g>,
         # 2026-11-11 - the kit home's katana): its own research and checks (measured as its builder measures them),
@@ -570,6 +589,14 @@ def make(name, dossier, n=8, rnd=0, parents=(), seed=None, max_tries=None, fresh
     strike = d["build"].get("builder") in STRIKE_BUILDERS and not blade_gesture
     blade = d["build"].get("builder") in BLADE_BUILDERS or bool(blade_gesture)
     builder = PST if strike else PB if blade else BUILDERS[d["build"].get("builder", "proc_kick")]
+    import verdict_actions as VA  # noqa: PLC0415
+    blocked, why_blocked = VA.check_blocked(
+        builder.__name__,
+        {"builder": builder.__name__, "footwork": footwork, "intent": intent, "taste": taste},
+        change=change,
+    )
+    if blocked:
+        raise SystemExit(why_blocked)
     react = d["build"].get("builder") == "proc_react"
     base = None if (react or strike or blade) else PK.carry(d["build"]["keys"])
     prev = []
@@ -601,7 +628,8 @@ def make(name, dossier, n=8, rnd=0, parents=(), seed=None, max_tries=None, fresh
         # build, the furthest step every gate passes; cached per move by its sources (the mapping lives in this file)
         def probe(s):
             if blade:
-                c, b = PB.build(d, {**s, "arms": PB.HABITS[0]}, f"{name}_r{rnd}_probe", rng=rng, **({"intent": intent} if intent else {}))
+                c, b = PB.build(d, {**s, "arms": PB.HABITS[0]}, f"{name}_r{rnd}_probe", rng=rng, **({"intent": intent} if intent else {}),
+                                **({"footwork": footwork} if footwork else {}), **({"taste": tastes} if tastes else {}))
                 return gate(c, d, b, "technique")[0]
             if react:
                 c, b = PRX.build(d, *react_genome(d, s, eff), name=f"{name}_probe")
@@ -669,7 +697,8 @@ def make(name, dossier, n=8, rnd=0, parents=(), seed=None, max_tries=None, fresh
             dl = line_dossier(d, g0, (lines or [{}])[int(s.get("variant", 0)) % len(lines or [{}])],
                               os.path.join(CLIPS, name, "lines"))
             c, b = PB.build(dl, scaled(s, reach) if eff >= 2 else s, f"{name}_r{rnd}_c{i - 1}", rng=rng,
-                            **({"intent": intent} if intent else {}))   # (no intent: the call it always was)
+                            **({"intent": intent} if intent else {}),   # (no intent: the call it always was)
+                            **({"footwork": footwork} if footwork else {}), **({"taste": tastes} if tastes else {}))
             ok, why, warn = gate(c, dl, b, "technique")
         elif strike:                                           # keyed blocks: their own keys, the efforts on them
             s["arms"] = "technique"
@@ -716,6 +745,7 @@ def make(name, dossier, n=8, rnd=0, parents=(), seed=None, max_tries=None, fresh
     man = {"schema": 1, "name": name, "dossier": dossier, "round": rnd, "seed": seed, "builder": builder.__name__,
            "efforts": eff, **({"reach": reach} if reach else {}), **({"lines": lines} if lines and len(lines) > 1 else {}),
            **({"intent": intent} if intent else {}), **({"gesture": blade_gesture} if blade_gesture else {}),
+           **({"footwork": footwork} if footwork else {}), **({"taste": tastes} if tastes else {}),
            "change": change if fresh else "round 0: the dossier's keys spread over the four effort sliders" if rnd == 0
            else f"bred from the owner's picks {list(parents)} (their sliders + sigma 0.25); the UPPER BODY now a choice: the dossier's Thai technique arms or a mode of the combat pose prior (loved R6 combat poses as a density) - owner round {rnd - 1}: 'correct but not a nice animation' (the poses)",
            "parents": list(parents), **({"picked_by": picked_by} if parents else {}), "candidates": kept, "rejected": rejected,
@@ -789,7 +819,17 @@ def emit(spec_path, out):
     import strike as S
     spec = json.load(open(spec_path, encoding="utf-8"))
     d = DS.require(spec["dossier"])
-    s, eff, reach, ln, arms = pick_setup(spec, strike=d["build"].get("builder") in STRIKE_BUILDERS)
+    man = round_of(spec)
+    blade_pick = bool(man and man.get("gesture")) and d["build"].get("builder") not in BLADE_BUILDERS
+    if blade_pick:
+        # a pick of a round made on the PROCEDURAL weapon route from a craft gesture (kit anim candidates --blade):
+        # rebuilt the way it was made - proc_blade, that gesture, the sword of the dossier's move file, its checks
+        # measured as its dossier's builder measures them (as make() does) - never on the keyed strike route its
+        # dossier names (2026-11-28: a --blade pick had no way to become a game clip)
+        mf = d["build"].get("move_file")
+        sw = d["build"].get("sword") or (json.load(open(mf, encoding="utf-8")).get("sword") if mf else None) or {}
+        d = {**d, "build": {**d["build"], "gestures": {"*": man["gesture"]}, "sword": sw}}
+    s, eff, reach, ln, arms = pick_setup(spec, strike=d["build"].get("builder") in STRIKE_BUILDERS and not blade_pick)
     if d["build"].get("builder") == "proc_react":
         hit, body, sim = react_genome(d, s, eff, reach)
         if spec.get("from") or spec.get("scale"):
@@ -797,10 +837,13 @@ def emit(spec_path, out):
         if isinstance(spec.get("hit"), dict):              # a side's own tuning (e.g. its spin), on top of the matrix
             hit = {**hit, **spec["hit"]}
         c, b = PRX.build(d, hit=hit, body=body, sim=sim, name=spec["name"])
-    elif d["build"].get("builder") in BLADE_BUILDERS:
-        # (a pick cut on one of its round's lines: that line)
+    elif blade_pick or d["build"].get("builder") in BLADE_BUILDERS:
+        # (a pick cut on one of its round's lines: that line; its legs the round's footwork - or the spec's own)
         dl = line_dossier(d, PB.gesture_for(d, spec["name"]), ln, os.path.join(CLIPS, spec["name"], "lines"))
-        c, b = PB.build(dl, {**(scaled(s, reach) if eff >= 2 else s), "arms": arms}, spec["name"])
+        fw = spec.get("footwork") or (man or {}).get("footwork")
+        tt = spec.get("taste") or (man or {}).get("taste")
+        c, b = PB.build(dl, {**(scaled(s, reach) if eff >= 2 else s), "arms": arms}, spec["name"],
+                        **({"footwork": fw} if fw else {}), **({"taste": tt} if tt else {}))
         if ln and ln.get("deg"):
             c["line"] = ln
         d = dl
@@ -813,7 +856,9 @@ def emit(spec_path, out):
         c, b = PK.build(dk, keys=keys, follow=follow_of(ss, eff), name=spec["name"], rng=PK.slide_ranges())
     c["name"] = spec["name"]
     c["duration"] = float(c["times"][-1])                     # its OWN length (a reaction's base idle carried 2.8 s)
+    made = c.get("source") if isinstance(c.get("source"), dict) else {}
     c["source"] = {"kind": "dossier", "file": spec_path, "dossier": spec["dossier"], "sliders": s,
+                   "made_by": {k: made.get(k) for k in ("kind", "gesture", "footwork", "taste") if made.get(k)},
                    "efforts": eff, **({"reach": reach} if reach else {}),
                    "from": spec.get("from"), "scale": spec.get("scale"), "hit": spec.get("hit"),
                    "from_candidate": spec.get("from_candidate"), "sha256": S.sha256_of(spec_path),
@@ -841,7 +886,7 @@ if __name__ == "__main__":
     man = make(name, opt("--dossier", None) or DS.snake(name), n=int(opt("--n", 8)), rnd=rnd,
                parents=[p for p in opt("--parents", "").split(",") if p], fresh=fresh, change=opt("--change", None),
                overwrite="--overwrite" in a, picked_by=opt("--by", "owner"), intent=opt("--intent", None),
-               blade_gesture=opt("--blade", None))
+               blade_gesture=opt("--blade", None), footwork=opt("--footwork", None), taste="--taste" in a)
     k, r = len(man["candidates"]), len(man["rejected"])
     import proc_calib as PCAL
     dd = DS.require(man["dossier"])

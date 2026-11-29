@@ -1,95 +1,2601 @@
 {
   "about": "Every department's route as STAGES, each with at most five commands and its gate. `kit help --stage <dept>:<stage>` and `kit status` print the shortlist for the stage you are in (RAG-MCP: a model picks the right tool far more often from a shortlist than from the whole wall; `kit help --all` keeps the wall). The route cards (kit/skills/parallax-*/SKILL.md) are these stages in prose.",
   "3d": {
-    "stages": ["brief", "gather", "sheet", "draft", "blockout", "shape", "surface", "mechanism", "judge", "ship"],
-    "brief": { "gate": "the brief answered (what it is, tier = budget, what must WORK, whose design, the parts plan); `brief` warns until it is", "commands": ["lune run kit new asset <snake> [--from sword]", "lune run kit plan <name>", "lune run kit status --dept 3d", "lune run kit lessons 3d", "lune run kit examples asset"], "words": ["brief", "tier", "budget", "parts plan", "category"] },
-    "gather": { "gate": "the dossier approved (a real object) or a sourced size; coverage >= 2 px/mm per hero feature; two reference MODELS checked for quality; every traced part looked at", "commands": ["lune run kit dossier new \"<object>\" --category <pistol|rifle|generic>", "lune run kit refs find \"<object>\" / refs patent / refs dims", "lune run kit library find \"<object>\" -> get -> inspect -> learn", "lune run kit trace <image> --name <view> --part-box ...  then  kit refs crop", "lune run kit pack <name>"], "words": ["reference", "refs", "dossier", "photo", "picture", "trace", "dims", "dimension", "patent", "coverage", "px/mm", "pack", "library", "sourced", "measured", "blueprint", "cutout", "sam"] },
-    "sheet": {"gate": "a complex / hero / aaa piece: the MODEL SHEET drawn with no problem (every hero feature has a picture box, a size and >= 2 px/mm) and the OWNER approved it as it is now; a prop needs none", "commands": ["lune run kit sheet <name>", "lune run kit refs coverage <name>", "lune run kit trace <image> --name <name>_<view> --cutout", "lune run kit pack <name> colours --trace <trace>", "lune run kit approve 3d <name> \"<the owner's words>\" --by owner --stage sheet"], "words": ["sheet", "model sheet", "concept sheet", "callout", "turnaround", "orthographic", "palette", "hero feature", "close-up"]},
-    "draft": { "gate": "a generated draft only for organic PARTS (never a hero's hard surface); glb_topology + side_check pass; the GPU otherwise idle", "commands": ["lune run kit gen parts <name> --image <picture> --parts N", "lune run kit gen views <name> --view side=<rgba.png> --view front=<rgba.png>", "lune run kit gen <name> --image <picture>", "lune run kit vision cutout / upscale / albedo <image>"], "words": ["generat", "trellis", "kit gen", "draft", "glb", "pixal", "hunyuan", "triangle soup", "import_mesh"] },
-    "blockout": {"gate": "the BLOCKOUT drawn from a shape round (clay, no bake) and the OWNER approved its proportions; no detail, texture or bake before it; a prop needs none", "commands": ["lune run kit blockout <name>", "lune run kit asset <name> --geo", "lune run kit fit <name> [--write]", "lune run kit approve 3d <name> \"<the owner's words>\" --by owner --stage blockout"], "words": ["blockout", "block out", "proportion", "silhouette", "clay", "big shapes", "primitive"]},
-    "shape": { "gate": "every traced view matched (trace_match >= 0.9) or a.not_reference(why); hero hard-surface: sections vs a reference model within 1.5 mm; organic: a calibrated form_match", "commands": ["lune run kit cad check <name> [--only Part]", "lune run kit asset <name> --geo", "lune run kit watch <name> --geo", "lune run kit refs sections <name> --ref <library id>", "lune run kit fit <name> [--write]"], "words": ["cad", "build123d", "extru", "loft", "profile", "section", "trace_match", "fit", "bevel", "sculpt", "topology", "open edge", "manifold", "sliver", "boolean", "mesh", "proportion", "silhouette"] },
-    "surface": { "gate": "a look per material with its source; markings engraved at measured places; a wear preset; dark_finishes clean; texel density >= 5 on high-contrast detail", "commands": ["lune run kit materials --looks [query]", "lune run kit materials --scans / --fetch <ids>", "lune run kit asset <name>", "lune run kit fit camera <photo> --asset <name>"], "words": ["material", "texture", "colour", "color", "rough", "metal", "wear", "grime", "chip", "scan", "albedo", "bake", "decal", "engrav", "uv", "texel", "finish", "paint", "srgb", "normal map"] },
-    "mechanism": { "gate": "hero only, after the look passed the owner: every moving part travels without collision; the take-apart order runs", "commands": ["lune run kit asset <name> --inspect <Part>", "lune run kit schematic <name>", "lune run kit showcase <name>"], "words": ["joint", "mechanism", "take-apart", "disassembl", "screw", "pin", "slide", "trigger", "collision", "travel", "spring"] },
-    "judge": { "gate": "the verifier's diff per view (same crop of reference and render) with ONE edit; <= 10 rounds then the OWNER; never a score as progress", "commands": ["lune run kit judge <name>", "lune run kit judge <name> --record", "lune run kit verdict asset <name> <0-10> \"<owner's words>\"", "lune run kit accept <name>"], "words": ["judge", "score", "verifier", "verdict", "render", "camera", "look at", "panel", "grading", "rate"] },
-    "ship": { "gate": "a game version (optimize) that spawns in Studio; public assets uploaded; the example promoted only on an owner verdict >= 7", "commands": ["lune run kit optimize <name>", "lune run kit models", "lune run kit upload --dry-run", "lune run kit promote asset <name> --about \"...\"", "lune run kit lesson 3d \"...\""], "words": ["optimi", "upload", "studio", "game version", "promote", "triangle budget", "lod", "export", "fbx"] }
+    "stages": [
+      "brief",
+      "gather",
+      "sheet",
+      "draft",
+      "blockout",
+      "shape",
+      "surface",
+      "mechanism",
+      "judge",
+      "ship"
+    ],
+    "brief": {
+      "gate": "the brief answered (what it is, tier = budget, what must WORK, whose design, the parts plan); `brief` warns until it is",
+      "commands": [
+        "lune run kit new asset <snake> [--from sword]",
+        "lune run kit plan <name>",
+        "lune run kit status --dept 3d",
+        "lune run kit lessons 3d",
+        "lune run kit examples asset"
+      ],
+      "words": [
+        "brief",
+        "tier",
+        "budget",
+        "parts plan",
+        "category"
+      ]
+    },
+    "gather": {
+      "gate": "the dossier approved (a real object) or a sourced size; coverage >= 2 px/mm per hero feature; two reference MODELS checked for quality; every traced part looked at",
+      "commands": [
+        "lune run kit dossier new \"<object>\" --category <pistol|rifle|generic>",
+        "lune run kit refs find \"<object>\" / refs patent / refs dims",
+        "lune run kit library find \"<object>\" -> get -> inspect -> learn",
+        "lune run kit trace <image> --name <view> --part-box ...  then  kit refs crop",
+        "lune run kit pack <name>"
+      ],
+      "words": [
+        "reference",
+        "refs",
+        "dossier",
+        "photo",
+        "picture",
+        "trace",
+        "dims",
+        "dimension",
+        "patent",
+        "coverage",
+        "px/mm",
+        "pack",
+        "library",
+        "sourced",
+        "measured",
+        "blueprint",
+        "cutout",
+        "sam"
+      ]
+    },
+    "sheet": {
+      "gate": "a complex / hero / aaa piece: the MODEL SHEET drawn with no problem (every hero feature has a picture box, a size and >= 2 px/mm) and the OWNER approved it as it is now; a prop needs none",
+      "commands": [
+        "lune run kit sheet <name>",
+        "lune run kit refs coverage <name>",
+        "lune run kit trace <image> --name <name>_<view> --cutout",
+        "lune run kit pack <name> colours --trace <trace>",
+        "lune run kit approve 3d <name> \"<the owner's words>\" --by owner --stage sheet"
+      ],
+      "words": [
+        "sheet",
+        "model sheet",
+        "concept sheet",
+        "callout",
+        "turnaround",
+        "orthographic",
+        "palette",
+        "hero feature",
+        "close-up"
+      ]
+    },
+    "draft": {
+      "gate": "a generated draft only for organic PARTS (never a hero's hard surface); glb_topology + side_check pass; the GPU otherwise idle",
+      "commands": [
+        "lune run kit gen parts <name> --image <picture> --parts N",
+        "lune run kit gen views <name> --view side=<rgba.png> --view front=<rgba.png>",
+        "lune run kit gen <name> --image <picture>",
+        "lune run kit vision cutout / upscale / albedo <image>"
+      ],
+      "words": [
+        "generat",
+        "trellis",
+        "kit gen",
+        "draft",
+        "glb",
+        "pixal",
+        "hunyuan",
+        "triangle soup",
+        "import_mesh"
+      ]
+    },
+    "blockout": {
+      "gate": "the BLOCKOUT drawn from a shape round (clay, no bake) and the OWNER approved its proportions; no detail, texture or bake before it; a prop needs none",
+      "commands": [
+        "lune run kit blockout <name>",
+        "lune run kit asset <name> --geo",
+        "lune run kit fit <name> [--write]",
+        "lune run kit approve 3d <name> \"<the owner's words>\" --by owner --stage blockout"
+      ],
+      "words": [
+        "blockout",
+        "block out",
+        "proportion",
+        "silhouette",
+        "clay",
+        "big shapes",
+        "primitive"
+      ]
+    },
+    "shape": {
+      "gate": "every traced view matched (trace_match >= 0.9) or a.not_reference(why); hero hard-surface: sections vs a reference model within 1.5 mm; organic: a calibrated form_match",
+      "commands": [
+        "lune run kit cad check <name> [--only Part]",
+        "lune run kit asset <name> --geo",
+        "lune run kit watch <name> --geo",
+        "lune run kit refs sections <name> --ref <library id>",
+        "lune run kit fit <name> [--write]"
+      ],
+      "words": [
+        "cad",
+        "build123d",
+        "extru",
+        "loft",
+        "profile",
+        "section",
+        "trace_match",
+        "fit",
+        "bevel",
+        "sculpt",
+        "topology",
+        "open edge",
+        "manifold",
+        "sliver",
+        "boolean",
+        "mesh",
+        "proportion",
+        "silhouette"
+      ]
+    },
+    "surface": {
+      "gate": "a look per material with its source; markings engraved at measured places; a wear preset; dark_finishes clean; texel density >= 5 on high-contrast detail",
+      "commands": [
+        "lune run kit materials --looks [query]",
+        "lune run kit materials --scans / --fetch <ids>",
+        "lune run kit asset <name>",
+        "lune run kit fit camera <photo> --asset <name>"
+      ],
+      "words": [
+        "material",
+        "texture",
+        "colour",
+        "color",
+        "rough",
+        "metal",
+        "wear",
+        "grime",
+        "chip",
+        "scan",
+        "albedo",
+        "bake",
+        "decal",
+        "engrav",
+        "uv",
+        "texel",
+        "finish",
+        "paint",
+        "srgb",
+        "normal map"
+      ]
+    },
+    "mechanism": {
+      "gate": "hero only, after the look passed the owner: every moving part travels without collision; the take-apart order runs",
+      "commands": [
+        "lune run kit asset <name> --inspect <Part>",
+        "lune run kit schematic <name>",
+        "lune run kit showcase <name>"
+      ],
+      "words": [
+        "joint",
+        "mechanism",
+        "take-apart",
+        "disassembl",
+        "screw",
+        "pin",
+        "slide",
+        "trigger",
+        "collision",
+        "travel",
+        "spring"
+      ]
+    },
+    "judge": {
+      "gate": "the verifier's diff per view (same crop of reference and render) with ONE edit; <= 10 rounds then the OWNER; never a score as progress",
+      "commands": [
+        "lune run kit judge <name>",
+        "lune run kit judge <name> --record",
+        "lune run kit verdict asset <name> <0-10> \"<owner's words>\"",
+        "lune run kit accept <name>"
+      ],
+      "words": [
+        "judge",
+        "score",
+        "verifier",
+        "verdict",
+        "render",
+        "camera",
+        "look at",
+        "panel",
+        "grading",
+        "rate"
+      ]
+    },
+    "ship": {
+      "gate": "a game version (optimize) that spawns in Studio; public assets uploaded; the example promoted only on an owner verdict >= 7",
+      "commands": [
+        "lune run kit optimize <name>",
+        "lune run kit models",
+        "lune run kit upload --dry-run",
+        "lune run kit promote asset <name> --about \"...\"",
+        "lune run kit lesson 3d \"...\""
+      ],
+      "words": [
+        "optimi",
+        "upload",
+        "studio",
+        "game version",
+        "promote",
+        "triangle budget",
+        "lod",
+        "export",
+        "fbx"
+      ]
+    }
   },
   "vfx": {
-    "stages": ["breakdown", "chart", "textures", "preset", "play", "booth", "judge", "ship"],
-    "breakdown": { "gate": "the scene's frames in order + the technique and episode text + refs_measured/<name>.beats.md with measured colours; no preset build without them", "commands": ["lune run kit vfx refs <name> <url|file>...", "lune run kit vfx breakdown <set> --clip <file> [--fps 2]", "lune run kit lessons vfx", "lune run kit status --dept vfx", "lune run kit vfx vault find \"<words>\""], "words": ["breakdown", "scene", "frame", "episode", "beat", "reference", "anime", "source"] },
-    "chart": { "gate": "the beat chart + ONE test frame of the key beat approved by the owner before a whole version", "commands": ["lune run kit vfx chart <set>", "lune run kit verdict vfx <set> <0-10> \"<words>\" --tag chart"], "words": ["chart", "beat sheet", "test frame", "timing"] },
-    "textures": { "gate": "every shell / beam wall / ring carries a texture made for its UV axis (refs norms rule 6); the review sheet looked at", "commands": ["lune run kit vfx <name>  (renders changed textures)", "lune run kit upload --only build/textures/<key>.png"], "words": ["texture", "flipbook", "sheet", "uv", "blender", "render", "alpha", "ribbon", "noise"] },
-    "preset": { "gate": "the validator passes (caps, cut-offs, unknown textures / points); the pro norms (non-additive share, lives, front-loaded curves, a dark twin)", "commands": ["lune run kit new vfx <snake> [--from starblade]", "lune run kit vfx <name>", "lune run kit vfx expand <name>"], "words": ["preset", "layer", "particle", "emitter", "beam", "shell", "mesh", "lightemission", "additive", "validator", "lifetime", "size", "rate"] },
-    "play": { "gate": "the browser player's recording + metrics gate (one peak per hit, readable at range, <= 4 hues, not blown out) — a PREVIEW, never the proof", "commands": ["lune run kit vfx play <name> [--record --views cine,player]", "lune run kit vfx evolve <name>"], "words": ["player", "browser", "play", "record", "metric", "hue", "bloom", "blown"] },
-    "booth": { "gate": "Studio's own capture at the chart's beats (Studio focused), beside the scene frame", "commands": ["lune run kit vfx booth <name> [--views player,side,hero,cine]"], "words": ["booth", "studio", "capture", "viewport"] },
-    "judge": { "gate": "the verifier: scene frame vs render per beat, one difference + ONE edit; the OWNER's verdict; never a colour / norm score as progress", "commands": ["lune run kit vfx judge <name>", "lune run kit verdict vfx <name> <0-10> \"<words>\""], "words": ["judge", "verdict", "score", "verifier", "owner"] },
-    "ship": { "gate": "saved by part in library/vfx (kit verify fails otherwise); a new preset name for every version; promoted only on an owner verdict >= 7", "commands": ["lune run kit vfx vault check", "lune run kit promote vfx <name> --about \"...\"", "lune run kit lesson vfx \"...\""], "words": ["vault", "library", "upload", "promote", "version"] }
+    "stages": [
+      "breakdown",
+      "chart",
+      "textures",
+      "preset",
+      "play",
+      "booth",
+      "judge",
+      "ship"
+    ],
+    "breakdown": {
+      "gate": "the scene's frames in order + the technique and episode text + refs_measured/<name>.beats.md with measured colours; no preset build without them",
+      "commands": [
+        "lune run kit vfx refs <name> <url|file>...",
+        "lune run kit vfx breakdown <set> --clip <file> [--fps 2]",
+        "lune run kit lessons vfx",
+        "lune run kit status --dept vfx",
+        "lune run kit vfx vault find \"<words>\""
+      ],
+      "words": [
+        "breakdown",
+        "scene",
+        "frame",
+        "episode",
+        "beat",
+        "reference",
+        "anime",
+        "source"
+      ]
+    },
+    "chart": {
+      "gate": "the beat chart + ONE test frame of the key beat approved by the owner before a whole version",
+      "commands": [
+        "lune run kit vfx chart <set>",
+        "lune run kit verdict vfx <set> <0-10> \"<words>\" --tag chart"
+      ],
+      "words": [
+        "chart",
+        "beat sheet",
+        "test frame",
+        "timing"
+      ]
+    },
+    "textures": {
+      "gate": "every shell / beam wall / ring carries a texture made for its UV axis (refs norms rule 6); the review sheet looked at",
+      "commands": [
+        "lune run kit vfx <name>  (renders changed textures)",
+        "lune run kit upload --only build/textures/<key>.png"
+      ],
+      "words": [
+        "texture",
+        "flipbook",
+        "sheet",
+        "uv",
+        "blender",
+        "render",
+        "alpha",
+        "ribbon",
+        "noise"
+      ]
+    },
+    "preset": {
+      "gate": "the validator passes (caps, cut-offs, unknown textures / points); the pro norms (non-additive share, lives, front-loaded curves, a dark twin)",
+      "commands": [
+        "lune run kit new vfx <snake> [--from starblade]",
+        "lune run kit vfx <name>",
+        "lune run kit vfx expand <name>"
+      ],
+      "words": [
+        "preset",
+        "layer",
+        "particle",
+        "emitter",
+        "beam",
+        "shell",
+        "mesh",
+        "lightemission",
+        "additive",
+        "validator",
+        "lifetime",
+        "size",
+        "rate"
+      ]
+    },
+    "play": {
+      "gate": "the browser player's recording + metrics gate (one peak per hit, readable at range, <= 4 hues, not blown out) — a PREVIEW, never the proof",
+      "commands": [
+        "lune run kit vfx play <name> [--record --views cine,player]",
+        "lune run kit vfx evolve <name>"
+      ],
+      "words": [
+        "player",
+        "browser",
+        "play",
+        "record",
+        "metric",
+        "hue",
+        "bloom",
+        "blown"
+      ]
+    },
+    "booth": {
+      "gate": "Studio's own capture at the chart's beats (Studio focused), beside the scene frame",
+      "commands": [
+        "lune run kit vfx booth <name> [--views player,side,hero,cine]"
+      ],
+      "words": [
+        "booth",
+        "studio",
+        "capture",
+        "viewport"
+      ]
+    },
+    "judge": {
+      "gate": "the verifier: scene frame vs render per beat, one difference + ONE edit; the OWNER's verdict; never a colour / norm score as progress",
+      "commands": [
+        "lune run kit vfx judge <name>",
+        "lune run kit verdict vfx <name> <0-10> \"<words>\""
+      ],
+      "words": [
+        "judge",
+        "verdict",
+        "score",
+        "verifier",
+        "owner"
+      ]
+    },
+    "ship": {
+      "gate": "saved by part in library/vfx (kit verify fails otherwise); a new preset name for every version; promoted only on an owner verdict >= 7",
+      "commands": [
+        "lune run kit vfx vault check",
+        "lune run kit promote vfx <name> --about \"...\"",
+        "lune run kit lesson vfx \"...\""
+      ],
+      "words": [
+        "vault",
+        "library",
+        "upload",
+        "promote",
+        "version"
+      ]
+    }
   },
   "ui": {
-    "stages": ["refs", "identity", "pieces", "assemble", "look", "judge", "promote"],
-    "refs": { "gate": ">= 2 real stills of the exact screen type at >= 1080p, measured at 1:1 into REFS.md (never a gallery sheet, never a pasted contact sheet)", "commands": ["lune run kit ui refs <identity> \"<game>\" \"<words>\" --rank \"<what>\"", "lune run kit ui read <still> [--crops]", "lune run kit ui measure <still>", "lune run kit status --dept ui", "lune run kit lessons ui"], "words": ["reference", "refs", "still", "1080", "screenshot", "measure", "game ui database", "source"] },
-    "identity": { "gate": "tokens sampled from the stills by script, a font trio, shape language, motion, bans, minimums, lettering defaults", "commands": ["lune run kit ui identity <id> --from refs", "lune run kit ui identities", "lune run kit ui fonts"], "words": ["identity", "token", "font", "palette", "colour", "color", "shape language", "ban", "motion"] },
-    "pieces": { "gate": "every hero piece rendered / traced / inked / lettered / spun — never a font glyph with a tint; the render reads its picture back", "commands": ["lune run kit ui render <id>/<piece>", "lune run kit ui trace <id>/<piece> --from <still> --box x,y,w,h", "lune run kit ui ink <id>/<piece> --from <picture> [--mode cel]", "lune run kit ui letter <id>/<piece> --text ... [--style persona]", "lune run kit ui spin <id>/<piece>"], "words": ["render", "trace", "ink", "letter", "spin", "plate", "glyph", "art", "icon", "gauge", "piece", "vector", "cutout"] },
-    "assemble": { "gate": "pieces placed from anchors; crest_width sets the scale; children follow a warped parent; the spec compiles with its gates", "commands": ["lune run kit new screen <Pascal> --from Arcade5Title", "lune run kit ui gauge <Screen>", "lune run kit ui [<Screen>] --motion", "lune run kit ui reel <Screen>"], "words": ["screen", "spec", "anchor", "crest_width", "layout", "scale", "compile", "reel", "model.json", "uicorner", "uistroke", "scaletype", "imagerect"] },
-    "look": { "gate": "the sheet LOOKED at (phone / tablet / desktop + the motion strip), numbers sampled; kit ui look recorded (no look, no judge, no promote)", "commands": ["lune run kit ui look <Screen> \"<what you saw>\"", "lune run kit ui plan <Screen>"], "words": ["look", "preview", "sheet", "phone", "tablet", "desktop", "motion strip", "readab"] },
-    "judge": { "gate": "two fresh judges for BUGS; the verifier's diff + edit per piece; the OWNER's verdict is the bar (judges underrate it by 30-45)", "commands": ["lune run kit ui judge <Screen> [--record v.json]", "lune run kit ui judge <Screen> --owner <score> \"<words>\"", "lune run kit ui booth <Screen>", "lune run kit verdict screen <Screen> <0-10> \"<words>\""], "words": ["judge", "verdict", "score", "owner", "booth"] },
-    "promote": { "gate": "saved in library/ui; uploaded (kit upload); promoted only on an owner verdict >= 7 with its data (render / trace / anchors / REFS)", "commands": ["lune run kit upload", "lune run kit ui vault check", "lune run kit promote screen <Screen> --about \"...\"", "lune run kit lesson ui \"...\""], "words": ["vault", "library", "upload", "promote", "asset id"] }
+    "stages": [
+      "refs",
+      "identity",
+      "pieces",
+      "assemble",
+      "look",
+      "judge",
+      "promote"
+    ],
+    "refs": {
+      "gate": ">= 2 real stills of the exact screen type at >= 1080p, measured at 1:1 into REFS.md (never a gallery sheet, never a pasted contact sheet)",
+      "commands": [
+        "lune run kit ui refs <identity> \"<game>\" \"<words>\" --rank \"<what>\"",
+        "lune run kit ui read <still> [--crops]",
+        "lune run kit ui measure <still>",
+        "lune run kit status --dept ui",
+        "lune run kit lessons ui"
+      ],
+      "words": [
+        "reference",
+        "refs",
+        "still",
+        "1080",
+        "screenshot",
+        "measure",
+        "game ui database",
+        "source"
+      ]
+    },
+    "identity": {
+      "gate": "tokens sampled from the stills by script, a font trio, shape language, motion, bans, minimums, lettering defaults",
+      "commands": [
+        "lune run kit ui identity <id> --from refs",
+        "lune run kit ui identities",
+        "lune run kit ui fonts"
+      ],
+      "words": [
+        "identity",
+        "token",
+        "font",
+        "palette",
+        "colour",
+        "color",
+        "shape language",
+        "ban",
+        "motion"
+      ]
+    },
+    "pieces": {
+      "gate": "every hero piece rendered / traced / inked / lettered / spun — never a font glyph with a tint; the render reads its picture back",
+      "commands": [
+        "lune run kit ui render <id>/<piece>",
+        "lune run kit ui trace <id>/<piece> --from <still> --box x,y,w,h",
+        "lune run kit ui ink <id>/<piece> --from <picture> [--mode cel]",
+        "lune run kit ui letter <id>/<piece> --text ... [--style persona]",
+        "lune run kit ui spin <id>/<piece>"
+      ],
+      "words": [
+        "render",
+        "trace",
+        "ink",
+        "letter",
+        "spin",
+        "plate",
+        "glyph",
+        "art",
+        "icon",
+        "gauge",
+        "piece",
+        "vector",
+        "cutout"
+      ]
+    },
+    "assemble": {
+      "gate": "pieces placed from anchors; crest_width sets the scale; children follow a warped parent; the spec compiles with its gates",
+      "commands": [
+        "lune run kit new screen <Pascal> --from Arcade5Title",
+        "lune run kit ui gauge <Screen>",
+        "lune run kit ui [<Screen>] --motion",
+        "lune run kit ui reel <Screen>"
+      ],
+      "words": [
+        "screen",
+        "spec",
+        "anchor",
+        "crest_width",
+        "layout",
+        "scale",
+        "compile",
+        "reel",
+        "model.json",
+        "uicorner",
+        "uistroke",
+        "scaletype",
+        "imagerect"
+      ]
+    },
+    "look": {
+      "gate": "the sheet LOOKED at (phone / tablet / desktop + the motion strip), numbers sampled; kit ui look recorded (no look, no judge, no promote)",
+      "commands": [
+        "lune run kit ui look <Screen> \"<what you saw>\"",
+        "lune run kit ui plan <Screen>"
+      ],
+      "words": [
+        "look",
+        "preview",
+        "sheet",
+        "phone",
+        "tablet",
+        "desktop",
+        "motion strip",
+        "readab"
+      ]
+    },
+    "judge": {
+      "gate": "two fresh judges for BUGS; the verifier's diff + edit per piece; the OWNER's verdict is the bar (judges underrate it by 30-45)",
+      "commands": [
+        "lune run kit ui judge <Screen> [--record v.json]",
+        "lune run kit ui judge <Screen> --owner <score> \"<words>\"",
+        "lune run kit ui booth <Screen>",
+        "lune run kit verdict screen <Screen> <0-10> \"<words>\""
+      ],
+      "words": [
+        "judge",
+        "verdict",
+        "score",
+        "owner",
+        "booth"
+      ]
+    },
+    "promote": {
+      "gate": "saved in library/ui; uploaded (kit upload); promoted only on an owner verdict >= 7 with its data (render / trace / anchors / REFS)",
+      "commands": [
+        "lune run kit upload",
+        "lune run kit ui vault check",
+        "lune run kit promote screen <Screen> --about \"...\"",
+        "lune run kit lesson ui \"...\""
+      ],
+      "words": [
+        "vault",
+        "library",
+        "upload",
+        "promote",
+        "asset id"
+      ]
+    }
   },
   "anim": {
-    "stages": ["dossier", "design", "blocking", "author", "gates", "picks", "studio", "verdict"],
-    "dossier": { "gate": "the MOVE DOSSIER complete (phases with timings, mechanics, cues, mistakes, the R6 translation, numeric checks); kit anim refuses without it", "commands": ["lune run kit anim dossier new <move>", "lune run kit anim book", "lune run kit anim find \"<words>\"", "lune run kit status --dept anim", "lune run kit lessons anim"], "words": ["dossier", "footage", "reference", "mediapipe", "research", "phase", "mechanic", "real move", "pro ", "measured"] },
-    "design": { "gate": "a STRING of attacks starts as one design page (each attack's cut, height, body, frames, the pose it ends in; two attacks too alike named COUSINS) with the owner's yes to the drawn page; a new move of the set is refused before it. A move on its own skips this stage", "commands": ["lune run kit anim design <Set> --new --attacks <n>", "lune run kit anim design <Set>", "lune run kit anim design <Set> --approve \"<his words>\" --by owner --id <id>", "lune run kit anim design <Set> --state"], "words": ["set", "string", "combo", "cousin", "design", "attack", "direction", "frame budget", "variety", "alike"] },
-    "blocking": { "gate": "POSES FIRST, MOTION AFTER: the move's key poses HELD at its own timing, shown to the owner (sheet + real-time gif), his words kept with the pose, his yes to those poses; kit anim and kit anim candidates refuse a strike, sword or kick move made after the rule without it, and every build is held to them", "commands": ["lune run kit anim block <Move> --sheet [--proc <dossier> [--blade <gesture>] | --move <file> | --clip <clip>]", "lune run kit anim block <Move> --note <pose> \"<his words>\"", "lune run kit anim block <Move> --approve \"<his words>\" --by owner --id <id>", "lune run kit anim block <Move> --state", "lune run kit anim block <Move> --check", "lune run kit anim timing <Name>"], "words": ["blocking", "key pose", "pose-to-pose", "held", "stepped", "hold", "rhythm", "timing chart", "spacing", "approve", "note"] },
-    "author": { "gate": "made FROM SCRATCH (director -> gestures -> prior -> the spring engine, dense 60 fps curves) calibrated by the loved catalog's statistics — never splicing its poses", "commands": ["lune run kit anim new <Name> --pose | --strike <kind> | --cycle <kind>", "lune run kit anim candidates <Name> --n 8", "lune run kit anim derive <Name>", "lune run kit anim measure <Name> --vs <Loved>"], "words": ["pose", "gesture", "spring", "curve", "60 fps", "keyframe", "key ", "ik", "rig", "controller", "director", "prior", "procedural", "from scratch", "blend", "retarget", "fold", "r6"] },
-    "gates": { "gate": "the motion gates (feet, pops, seam, Hit timing) + the proc gates (readable, statue, face, floaty, robot_arm, jitter, copy_floor) + the style band — filters, never a ranking", "commands": ["lune run kit anim <Name>", "lune run kit anim profile <Name> --vs <Ref>", "lune run kit anim sil <Name> --vs <Ref>"], "words": ["gate", "feet", "foot", "pop", "seam", "hit", "statue", "floaty", "robot", "readab", "snap"] },
-    "picks": { "gate": "the move LOOKED AT large first - its key poses on the owner's rig from the player's camera, the side and above, beside the dossier's reference frames, every keys/ page opened (kit anim sheet; a named build ends with its LOOK: line); then ONE action, 4-12 candidates as real-time GIFs from the PLAYER's camera on the owner's rig with the fidelity line; the OWNER picks; breed from the picks", "commands": ["lune run kit anim sheet <Name>", "lune run kit anim picks <Name>", "lune run kit anim look <Name> --rig R6", "lune run kit verdict anim <Name> <0-10> \"<words>\" --vs <other>"], "words": ["pick", "candidate", "gif", "camera", "look", "sheet", "key pose", "strip", "reference frame"] },
-    "studio": { "gate": "the picked candidate plays in Studio on the owner's character, captured at its cue frames", "commands": ["lune run kit anim play <Name>", "lune run kit anim record <Name> <file>"], "words": ["studio", "play", "keyframesequence", "animator", "upload", "priority", "record"] },
-    "verdict": { "gate": "the owner's number recorded; promoted only on >= 7; the lesson written", "commands": ["lune run kit verdict anim <Name> <0-10> \"<words>\"", "lune run kit promote anim <Name> --about \"...\"", "lune run kit lesson anim \"...\""], "words": ["verdict", "owner", "promote", "score"] }
+    "stages": [
+      "dossier",
+      "design",
+      "blocking",
+      "author",
+      "gates",
+      "picks",
+      "studio",
+      "verdict"
+    ],
+    "dossier": {
+      "gate": "the MOVE DOSSIER complete (phases with timings, mechanics, cues, mistakes, the R6 translation, numeric checks); kit anim refuses without it",
+      "commands": [
+        "lune run kit anim dossier new <move>",
+        "lune run kit anim book",
+        "lune run kit anim find \"<words>\"",
+        "lune run kit status --dept anim",
+        "lune run kit lessons anim"
+      ],
+      "words": [
+        "dossier",
+        "footage",
+        "reference",
+        "mediapipe",
+        "research",
+        "phase",
+        "mechanic",
+        "real move",
+        "pro ",
+        "measured"
+      ]
+    },
+    "design": {
+      "gate": "a STRING of attacks starts as one design page (each attack's cut, height, body, frames, the pose it ends in; two attacks too alike named COUSINS) with the owner's yes to the drawn page; a new move of the set is refused before it. A move on its own skips this stage",
+      "commands": [
+        "lune run kit anim design <Set> --new --attacks <n>",
+        "lune run kit anim design <Set>",
+        "lune run kit anim design <Set> --approve \"<his words>\" --by owner --id <id>",
+        "lune run kit anim design <Set> --state"
+      ],
+      "words": [
+        "set",
+        "string",
+        "combo",
+        "cousin",
+        "design",
+        "attack",
+        "direction",
+        "frame budget",
+        "variety",
+        "alike"
+      ]
+    },
+    "blocking": {
+      "gate": "POSES FIRST, MOTION AFTER: the move's key poses HELD at its own timing, shown to the owner (sheet + real-time gif), his words kept with the pose, his yes to those poses; kit anim and kit anim candidates refuse a strike, sword or kick move made after the rule without it, and every build is held to them",
+      "commands": [
+        "lune run kit anim block <Move> --sheet [--proc <dossier> [--blade <gesture>] | --move <file> | --clip <clip>]",
+        "lune run kit anim block <Move> --note <pose> \"<his words>\"",
+        "lune run kit anim block <Move> --approve \"<his words>\" --by owner --id <id>",
+        "lune run kit anim block <Move> --state",
+        "lune run kit anim block <Move> --check",
+        "lune run kit anim timing <Name>"
+      ],
+      "words": [
+        "blocking",
+        "key pose",
+        "pose-to-pose",
+        "held",
+        "stepped",
+        "hold",
+        "rhythm",
+        "timing chart",
+        "spacing",
+        "approve",
+        "note"
+      ]
+    },
+    "author": {
+      "gate": "made FROM SCRATCH (director -> gestures -> prior -> the spring engine, dense 60 fps curves) calibrated by the loved catalog's statistics — never splicing its poses",
+      "commands": [
+        "lune run kit anim new <Name> --pose | --strike <kind> | --cycle <kind>",
+        "lune run kit anim candidates <Name> --n 8",
+        "lune run kit anim derive <Name>",
+        "lune run kit anim measure <Name> --vs <Loved>"
+      ],
+      "words": [
+        "pose",
+        "gesture",
+        "spring",
+        "curve",
+        "60 fps",
+        "keyframe",
+        "key ",
+        "ik",
+        "rig",
+        "controller",
+        "director",
+        "prior",
+        "procedural",
+        "from scratch",
+        "blend",
+        "retarget",
+        "fold",
+        "r6"
+      ]
+    },
+    "gates": {
+      "gate": "the motion gates (feet, pops, seam, Hit timing) + the proc gates (readable, statue, face, floaty, robot_arm, jitter, copy_floor) + the style band — filters, never a ranking",
+      "commands": [
+        "lune run kit anim <Name>",
+        "lune run kit anim profile <Name> --vs <Ref>",
+        "lune run kit anim sil <Name> --vs <Ref>"
+      ],
+      "words": [
+        "gate",
+        "feet",
+        "foot",
+        "pop",
+        "seam",
+        "hit",
+        "statue",
+        "floaty",
+        "robot",
+        "readab",
+        "snap"
+      ]
+    },
+    "picks": {
+      "gate": "the move LOOKED AT large first - its key poses on the owner's rig from the player's camera, the side and above, beside the dossier's reference frames, every keys/ page opened (kit anim sheet; a named build ends with its LOOK: line); then ONE action, 4-12 candidates as real-time GIFs from the PLAYER's camera on the owner's rig with the fidelity line; the OWNER picks; breed from the picks",
+      "commands": [
+        "lune run kit anim sheet <Name>",
+        "lune run kit anim picks <Name>",
+        "lune run kit anim look <Name> --rig R6",
+        "lune run kit verdict anim <Name> <0-10> \"<words>\" --vs <other>"
+      ],
+      "words": [
+        "pick",
+        "candidate",
+        "gif",
+        "camera",
+        "look",
+        "sheet",
+        "key pose",
+        "strip",
+        "reference frame"
+      ]
+    },
+    "studio": {
+      "gate": "the picked candidate plays in Studio on the owner's character, captured at its cue frames",
+      "commands": [
+        "lune run kit anim play <Name>",
+        "lune run kit anim record <Name> <file>"
+      ],
+      "words": [
+        "studio",
+        "play",
+        "keyframesequence",
+        "animator",
+        "upload",
+        "priority",
+        "record"
+      ]
+    },
+    "verdict": {
+      "gate": "the owner's number recorded; promoted only on >= 7; the lesson written",
+      "commands": [
+        "lune run kit verdict anim <Name> <0-10> \"<words>\"",
+        "lune run kit promote anim <Name> --about \"...\"",
+        "lune run kit lesson anim \"...\""
+      ],
+      "words": [
+        "verdict",
+        "owner",
+        "promote",
+        "score"
+      ]
+    },
+    "registry": {
+      "<build>": {
+        "stage": "gates",
+        "default": true,
+        "tools": [
+          "kit/core/anim/pipeline.luau",
+          "kit/anim/metrics.py",
+          "kit/anim/in_hand.py",
+          "kit/anim/blade_path.py",
+          "kit/lib/anim.luau"
+        ],
+        "fixture": "kit/test/python/test_anim_in_hand.py",
+        "data": [
+          "assets/rigs/R6_IK.blend"
+        ],
+        "status": "active"
+      },
+      "ab": {
+        "stage": "picks",
+        "default": false,
+        "tools": [
+          "kit/anim/ab_picks.py"
+        ],
+        "fixture": "kit/test/python/test_anim_ab.py",
+        "data": [],
+        "status": "active"
+      },
+      "appeal": {
+        "stage": "gates",
+        "default": false,
+        "tools": [
+          "kit/anim/pose_appeal.py"
+        ],
+        "fixture": "kit/test/python/test_anim_pose_appeal.py",
+        "data": [
+          "_artifacts/r6lib/pose_space.npz"
+        ],
+        "status": "active"
+      },
+      "auto": {
+        "stage": "author",
+        "default": false,
+        "tools": [
+          "kit/anim/autoloop.py",
+          "kit/anim/owner_judge.py",
+          "kit/anim/proc_blade.py",
+          "kit/anim/proc_candidates.py"
+        ],
+        "fixture": "kit/test/python/test_anim_auto.py",
+        "data": [
+          "assets/animations/calibration/owner_judge.json"
+        ],
+        "status": "active"
+      },
+      "bake": {
+        "stage": "author",
+        "default": false,
+        "tools": [
+          "kit/anim/bake.py",
+          "kit/core/anim/pipeline.luau"
+        ],
+        "fixture": "kit/test/python/test_anim_in_hand.py",
+        "data": [],
+        "status": "active"
+      },
+      "blend": {
+        "stage": "author",
+        "default": false,
+        "tools": [
+          "kit/core/anim/pipeline.luau",
+          "kit/anim/rig_blender.py"
+        ],
+        "fixture": "kit/test/python/test_zero_llm_parity.py",
+        "data": [],
+        "status": "active"
+      },
+      "block": {
+        "stage": "blocking",
+        "default": true,
+        "tools": [
+          "kit/anim/blocking.py",
+          "kit/anim/block.py",
+          "kit/core/anim/blocking.luau"
+        ],
+        "fixture": "kit/test/python/test_anim_blocking.py",
+        "data": [
+          "assets/rigs/R6_IK.blend"
+        ],
+        "status": "active"
+      },
+      "book": {
+        "stage": "dossier",
+        "default": false,
+        "tools": [
+          "kit/anim/book.py"
+        ],
+        "fixture": "kit/test/python/test_anim_dossier_loop.py",
+        "data": [],
+        "status": "active"
+      },
+      "calibrate": {
+        "stage": "gates",
+        "default": false,
+        "tools": [
+          "kit/anim/calibrate.py",
+          "kit/anim/rebuild_data.py"
+        ],
+        "fixture": "kit/test/python/test_anim_calibrate.py",
+        "data": [],
+        "status": "active"
+      },
+      "candidates": {
+        "stage": "author",
+        "default": true,
+        "tools": [
+          "kit/anim/proc_candidates.py",
+          "kit/anim/anim_gallery.py",
+          "kit/anim/intent.py",
+          "kit/anim/proc_blade.py",
+          "kit/anim/shared_polish.py",
+          "kit/anim/pass_audit.py"
+        ],
+        "fixture": "kit/test/python/test_anim_proc_blade.py",
+        "data": [
+          "assets/animations/calibration/owner_judge.json",
+          "_artifacts/r6lib/proc_windows.npz"
+        ],
+        "status": "active"
+      },
+      "compare": {
+        "stage": "picks",
+        "default": false,
+        "tools": [
+          "kit/anim/compare.py"
+        ],
+        "fixture": "kit/test/python/test_anim_compare.py",
+        "data": [],
+        "status": "active"
+      },
+      "compose": {
+        "stage": "author",
+        "default": false,
+        "tools": [
+          "kit/anim/motion_lib.py",
+          "kit/anim/motion_vocab.py",
+          "kit/anim/motion_critic.py"
+        ],
+        "fixture": "kit/test/python/test_anim_motion_lib.py",
+        "data": [
+          "_artifacts/r6lib/vocab.json",
+          "_artifacts/r6lib/critic.json"
+        ],
+        "status": "experimental"
+      },
+      "critic": {
+        "stage": "gates",
+        "default": false,
+        "tools": [
+          "kit/anim/motion_critic.py",
+          "kit/anim/craft.py"
+        ],
+        "fixture": "kit/test/python/test_anim_craft.py",
+        "data": [
+          "_artifacts/r6lib/craft_features.json",
+          "_artifacts/r6lib/critic.json"
+        ],
+        "status": "experimental"
+      },
+      "cutscene": {
+        "stage": "studio",
+        "default": false,
+        "tools": [
+          "kit/anim/cutscene.py",
+          "kit/anim/export_clip.py"
+        ],
+        "fixture": "kit/test/python/test_anim_cutscene_camera.py",
+        "data": [],
+        "status": "active"
+      },
+      "derive": {
+        "stage": "author",
+        "default": false,
+        "tools": [
+          "kit/anim/derive.py"
+        ],
+        "fixture": "kit/test/python/test_anim_collide_repair.py",
+        "data": [],
+        "status": "active"
+      },
+      "design": {
+        "stage": "design",
+        "default": true,
+        "tools": [
+          "kit/anim/set_design.py",
+          "kit/core/anim/blocking.luau"
+        ],
+        "fixture": "kit/test/python/test_anim_set_design.py",
+        "data": [],
+        "status": "active"
+      },
+      "diff": {
+        "stage": "picks",
+        "default": false,
+        "tools": [
+          "kit/anim/diff.py"
+        ],
+        "fixture": "kit/test/python/test_anim_diff_thumbs.py",
+        "data": [],
+        "status": "active"
+      },
+      "direct": {
+        "stage": "author",
+        "default": false,
+        "tools": [
+          "kit/anim/action_director.py",
+          "kit/core/anim/v32_commands.luau",
+          "kit/core/anim/motion.luau"
+        ],
+        "fixture": "kit/anim/test_anim_action_director.py",
+        "data": [],
+        "status": "active"
+      },
+      "direction": {
+        "stage": "design",
+        "default": true,
+        "tools": [
+          "kit/anim/direction_frames.py"
+        ],
+        "fixture": "kit/test/python/test_anim_direction.py",
+        "data": [
+          "assets/rigs/R6_IK.blend"
+        ],
+        "status": "active"
+      },
+      "dossier": {
+        "stage": "dossier",
+        "default": true,
+        "tools": [
+          "kit/anim/proc_dossier.py",
+          "kit/anim/footage_landmarks.py",
+          "kit/anim/footage_measure.py",
+          "kit/anim/footage_weapon.py"
+        ],
+        "fixture": "kit/test/python/test_anim_proc.py",
+        "data": [],
+        "status": "active"
+      },
+      "edit": {
+        "stage": "author",
+        "default": false,
+        "tools": [
+          "kit/cmd/anim.luau"
+        ],
+        "fixture": null,
+        "data": [],
+        "status": "active"
+      },
+      "evidence": {
+        "stage": "picks",
+        "default": false,
+        "tools": [
+          "kit/anim/evidence_page.py"
+        ],
+        "fixture": "kit/test/python/test_anim_post_sprint8.py",
+        "data": [],
+        "status": "active"
+      },
+      "export": {
+        "stage": "studio",
+        "default": false,
+        "tools": [
+          "kit/anim/export_clip.py",
+          "kit/lib/anim.luau"
+        ],
+        "fixture": "kit/test/python/test_anim_export.py",
+        "data": [],
+        "status": "active"
+      },
+      "feel": {
+        "stage": "author",
+        "default": false,
+        "tools": [
+          "kit/anim/feel.py"
+        ],
+        "fixture": "kit/test/python/test_anim_feel.py",
+        "data": [],
+        "status": "active"
+      },
+      "fidelity": {
+        "stage": "gates",
+        "default": false,
+        "tools": [
+          "kit/anim/fidelity.py"
+        ],
+        "fixture": "kit/test/python/test_anim_post_sprint8.py",
+        "data": [],
+        "status": "active"
+      },
+      "film": {
+        "stage": "blocking",
+        "default": false,
+        "tools": [
+          "kit/anim/film_keys.py"
+        ],
+        "fixture": "kit/test/python/test_anim_film.py",
+        "data": [],
+        "status": "active"
+      },
+      "find": {
+        "stage": "dossier",
+        "default": true,
+        "tools": [
+          "kit/anim/motion_lib.py"
+        ],
+        "fixture": "kit/test/python/test_anim_motion_lib.py",
+        "data": [
+          "_artifacts/r6lib/pose_space.npz"
+        ],
+        "status": "active"
+      },
+      "fit": {
+        "stage": "author",
+        "default": false,
+        "tools": [
+          "kit/anim/fit_r6.py"
+        ],
+        "fixture": "kit/test/python/test_anim_fit.py",
+        "data": [],
+        "status": "active"
+      },
+      "gallery": {
+        "stage": "picks",
+        "default": false,
+        "tools": [
+          "kit/anim/anim_gallery.py"
+        ],
+        "fixture": "kit/test/python/test_anim_gallery.py",
+        "data": [],
+        "status": "active"
+      },
+      "import": {
+        "stage": "author",
+        "default": false,
+        "tools": [
+          "kit/anim/kfs_import.py",
+          "kit/anim/retarget.py"
+        ],
+        "fixture": "kit/test/python/test_anim_import_contract.py",
+        "data": [],
+        "status": "active"
+      },
+      "judge": {
+        "stage": "verdict",
+        "default": false,
+        "tools": [
+          "kit/anim/judge.py"
+        ],
+        "fixture": "kit/test/python/test_anim_judge.py",
+        "data": [],
+        "status": "active"
+      },
+      "keys": {
+        "stage": "author",
+        "default": false,
+        "tools": [
+          "kit/anim/keys_from.py"
+        ],
+        "fixture": null,
+        "data": [],
+        "status": "active"
+      },
+      "library": {
+        "stage": "dossier",
+        "default": false,
+        "tools": [
+          "kit/anim/motion_lib.py"
+        ],
+        "fixture": "kit/test/python/test_anim_motion_lib.py",
+        "data": [
+          "_artifacts/r6lib/clips"
+        ],
+        "status": "active"
+      },
+      "loco-pack": {
+        "stage": "author",
+        "default": false,
+        "tools": [
+          "kit/anim/loco_pack.py",
+          "kit/anim/r6_loco_synth.py",
+          "kit/core/anim/v32_commands.luau"
+        ],
+        "fixture": "kit/anim/test_anim_loco_pack.py",
+        "data": [],
+        "status": "active"
+      },
+      "look": {
+        "stage": "picks",
+        "default": true,
+        "tools": [
+          "kit/anim/look.py",
+          "kit/anim/look_r6.py",
+          "kit/anim/look_sheet.py",
+          "kit/anim/look_probe.luau"
+        ],
+        "fixture": "kit/test/python/test_anim_pose_sheet.py",
+        "data": [
+          "assets/rigs/R6_IK.blend"
+        ],
+        "status": "active"
+      },
+      "make": {
+        "stage": "author",
+        "default": true,
+        "tools": [
+          "kit/anim/make_orchestrator.py",
+          "kit/cmd/anim.luau"
+        ],
+        "fixture": "kit/test/python/test_anim_sprint5_make.py",
+        "data": [],
+        "status": "active"
+      },
+      "match": {
+        "stage": "gates",
+        "default": false,
+        "tools": [
+          "kit/anim/match_tables.py"
+        ],
+        "fixture": "kit/test/python/test_anim_match_tables.py",
+        "data": [],
+        "status": "active"
+      },
+      "measure": {
+        "stage": "gates",
+        "default": false,
+        "tools": [
+          "kit/anim/measure.py"
+        ],
+        "fixture": "kit/test/python/test_anim_arm_clearance.py",
+        "data": [],
+        "status": "active"
+      },
+      "mocap": {
+        "stage": "author",
+        "default": false,
+        "tools": [
+          "kit/anim/video_mocap.py",
+          "kit/core/anim/v32_commands.luau"
+        ],
+        "fixture": "kit/test/python/test_anim_video_mocap.py",
+        "data": [],
+        "status": "active"
+      },
+      "motionbricks": {
+        "stage": "author",
+        "default": false,
+        "tools": [
+          "kit/anim/motionbricks_bridge.py",
+          "kit/core/anim/v32_commands.luau"
+        ],
+        "fixture": "kit/anim/test_anim_motionbricks.py",
+        "data": [],
+        "status": "experimental"
+      },
+      "moveset": {
+        "stage": "design",
+        "default": false,
+        "tools": [
+          "kit/anim/moveset.py"
+        ],
+        "fixture": "kit/test/python/test_anim_learn.py",
+        "data": [],
+        "status": "active"
+      },
+      "native": {
+        "stage": "author",
+        "default": false,
+        "tools": [
+          "kit/anim/r6_native_synth.py",
+          "kit/core/anim/v32_commands.luau"
+        ],
+        "fixture": "kit/test/python/test_anim_video_mocap.py",
+        "data": [],
+        "status": "active"
+      },
+      "new": {
+        "stage": "author",
+        "default": true,
+        "tools": [
+          "kit/anim/cycle_r6.py",
+          "kit/anim/strike_r6.py",
+          "kit/anim/gait_r6.py",
+          "kit/anim/gait.py",
+          "kit/anim/proc_gait.py",
+          "kit/anim/proc_air.py"
+        ],
+        "fixture": "kit/test/python/test_anim_cycle.py",
+        "data": [],
+        "status": "active"
+      },
+      "note": {
+        "stage": "verdict",
+        "default": false,
+        "tools": [
+          "kit/cmd/anim.luau"
+        ],
+        "fixture": null,
+        "data": [],
+        "status": "active"
+      },
+      "picks": {
+        "stage": "picks",
+        "default": true,
+        "tools": [
+          "kit/anim/proc_picks.py",
+          "kit/anim/pick_warnings.py",
+          "kit/anim/loved_lib.py"
+        ],
+        "fixture": "kit/test/python/test_anim_proc_blade.py",
+        "data": [
+          "assets/rigs/R6_IK.blend"
+        ],
+        "status": "active"
+      },
+      "plan": {
+        "stage": "dossier",
+        "default": false,
+        "tools": [
+          "kit/anim/anim_plan.py"
+        ],
+        "fixture": null,
+        "data": [],
+        "status": "active"
+      },
+      "play": {
+        "stage": "studio",
+        "default": true,
+        "tools": [
+          "kit/engines/roblox/anim/probe.luau",
+          "kit/engines/roblox/anim/studio.luau"
+        ],
+        "fixture": "kit/test/spec/animplay.spec.luau",
+        "data": [],
+        "status": "active"
+      },
+      "polish": {
+        "stage": "author",
+        "default": false,
+        "tools": [
+          "kit/anim/polish.py"
+        ],
+        "fixture": "kit/test/python/test_anim_polish.py",
+        "data": [],
+        "status": "active"
+      },
+      "pose-from": {
+        "stage": "author",
+        "default": false,
+        "tools": [
+          "kit/anim/pose_from.py"
+        ],
+        "fixture": "kit/test/python/test_anim_pose_from_carry.py",
+        "data": [],
+        "status": "active"
+      },
+      "probe-features": {
+        "stage": "studio",
+        "default": false,
+        "tools": [
+          "kit/anim/roblox_probes.py"
+        ],
+        "fixture": "kit/test/python/test_anim_post_sprint8.py",
+        "data": [],
+        "status": "active"
+      },
+      "probe-runtime": {
+        "stage": "studio",
+        "default": false,
+        "tools": [
+          "kit/engines/roblox/anim/probe.luau",
+          "kit/core/anim/v32_commands.luau"
+        ],
+        "fixture": "kit/test/spec/anim_runtime_proof.spec.luau",
+        "data": [],
+        "status": "active"
+      },
+      "profile": {
+        "stage": "gates",
+        "default": false,
+        "tools": [
+          "kit/anim/anim_profile.py"
+        ],
+        "fixture": "kit/test/python/test_anim_profile.py",
+        "data": [],
+        "status": "active"
+      },
+      "prop": {
+        "stage": "author",
+        "default": false,
+        "tools": [
+          "kit/anim/prop_rig.py"
+        ],
+        "fixture": "kit/test/python/test_anim_prop_rig.py",
+        "data": [],
+        "status": "active"
+      },
+      "rearm": {
+        "stage": "author",
+        "default": false,
+        "tools": [
+          "kit/anim/rearm.py"
+        ],
+        "fixture": "kit/test/python/test_anim_rearm.py",
+        "data": [],
+        "status": "active"
+      },
+      "record": {
+        "stage": "studio",
+        "default": true,
+        "tools": [
+          "kit/engines/roblox/anim/studio.luau"
+        ],
+        "fixture": "kit/test/spec/animplay.spec.luau",
+        "data": [],
+        "status": "active"
+      },
+      "ref-board": {
+        "stage": "dossier",
+        "default": true,
+        "tools": [
+          "kit/anim/ref_board.py"
+        ],
+        "fixture": "kit/test/python/test_anim_post_sprint8.py",
+        "data": [
+          "_artifacts/r6lib/pose_bank.json"
+        ],
+        "status": "active"
+      },
+      "repair": {
+        "stage": "gates",
+        "default": false,
+        "tools": [
+          "kit/anim/turn_repair.py",
+          "kit/cmd/anim.luau"
+        ],
+        "fixture": "kit/test/python/test_anim_sprint6_engine.py",
+        "data": [],
+        "status": "active"
+      },
+      "rig": {
+        "stage": "dossier",
+        "default": false,
+        "tools": [
+          "kit/anim/rig_blender.py",
+          "kit/anim/r6_rig_model.py",
+          "kit/engines/roblox/anim/studio.luau"
+        ],
+        "fixture": "kit/test/python/test_r6_rig_model.py",
+        "data": [
+          "assets/rigs/R6_IK.blend"
+        ],
+        "status": "active"
+      },
+      "roto": {
+        "stage": "blocking",
+        "default": false,
+        "tools": [
+          "kit/anim/roto.py"
+        ],
+        "fixture": "kit/test/python/test_anim_roto.py",
+        "data": [
+          "_artifacts/r6lib/pose_space.npz"
+        ],
+        "status": "active"
+      },
+      "route-card": {
+        "stage": "maintenance",
+        "default": false,
+        "tools": [
+          "kit/anim/route_card.py"
+        ],
+        "fixture": "kit/test/python/test_anim_sprint5_make.py",
+        "data": [],
+        "status": "active"
+      },
+      "secondary": {
+        "stage": "author",
+        "default": false,
+        "tools": [
+          "kit/anim/secondary_layer.py",
+          "kit/core/anim/v32_commands.luau"
+        ],
+        "fixture": "kit/test/python/test_anim_secondary_layer.py",
+        "data": [],
+        "status": "active"
+      },
+      "sheet": {
+        "stage": "picks",
+        "default": true,
+        "tools": [
+          "kit/anim/pose_sheet.py",
+          "kit/anim/timing_chart.py",
+          "kit/anim/look_r6.py"
+        ],
+        "fixture": "kit/test/python/test_anim_pose_sheet.py",
+        "data": [
+          "assets/rigs/R6_IK.blend"
+        ],
+        "status": "active"
+      },
+      "sil": {
+        "stage": "gates",
+        "default": false,
+        "tools": [
+          "kit/anim/silhouette.py"
+        ],
+        "fixture": "kit/test/python/test_anim_pose_appeal.py",
+        "data": [],
+        "status": "active"
+      },
+      "snaps": {
+        "stage": "gates",
+        "default": false,
+        "tools": [
+          "kit/anim/snaps.py"
+        ],
+        "fixture": "kit/test/python/test_anim_feel.py",
+        "data": [],
+        "status": "active"
+      },
+      "style": {
+        "stage": "design",
+        "default": false,
+        "tools": [
+          "kit/anim/style_check.py"
+        ],
+        "fixture": "kit/test/python/test_anim_style.py",
+        "data": [],
+        "status": "active"
+      },
+      "stylize": {
+        "stage": "author",
+        "default": false,
+        "tools": [
+          "kit/anim/stylize_r6.py",
+          "kit/core/anim/v32_commands.luau"
+        ],
+        "fixture": "kit/anim/test_anim_stylize_r6.py",
+        "data": [],
+        "status": "active"
+      },
+      "sync-pair": {
+        "stage": "author",
+        "default": false,
+        "tools": [
+          "kit/anim/sync_pair.py",
+          "kit/core/anim/v32_commands.luau"
+        ],
+        "fixture": "kit/test/python/test_anim_sync_pair.py",
+        "data": [],
+        "status": "active"
+      },
+      "taste": {
+        "stage": "picks",
+        "default": false,
+        "tools": [
+          "kit/anim/taste_session.py",
+          "kit/anim/pairwise.py"
+        ],
+        "fixture": "kit/test/python/test_anim_taste.py",
+        "data": [],
+        "status": "retired"
+      },
+      "thumbs": {
+        "stage": "picks",
+        "default": false,
+        "tools": [
+          "kit/anim/thumbs.py"
+        ],
+        "fixture": "kit/test/python/test_anim_diff_thumbs.py",
+        "data": [],
+        "status": "active"
+      },
+      "timing": {
+        "stage": "blocking",
+        "default": false,
+        "tools": [
+          "kit/anim/timing_chart.py"
+        ],
+        "fixture": "kit/test/python/test_anim_timing_chart.py",
+        "data": [],
+        "status": "active"
+      },
+      "usage": {
+        "stage": "maintenance",
+        "default": false,
+        "tools": [
+          "kit/anim/usage_ledger.py",
+          "kit/lib/anim_usage.luau"
+        ],
+        "fixture": "kit/test/python/test_anim_usage.py",
+        "data": [],
+        "status": "active"
+      },
+      "verdict": {
+        "stage": "verdict",
+        "default": true,
+        "tools": [
+          "kit/anim/check_validate.py",
+          "kit/anim/verdict_actions.py",
+          "kit/cmd/anim.luau"
+        ],
+        "fixture": "kit/test/python/test_check_validate.py",
+        "data": [
+          "assets/animations/verdicts.json"
+        ],
+        "status": "active"
+      },
+      "vision": {
+        "stage": "gates",
+        "default": false,
+        "tools": [
+          "kit/anim/anim_vision.py",
+          "kit/core/anim/v32_commands.luau"
+        ],
+        "fixture": "kit/test/python/test_anim_vision.py",
+        "data": [],
+        "status": "active"
+      }
+    },
+    "scripts": {
+      "kit/anim/boxing_spar_build.py": {
+        "role": "orphan",
+        "note": "no command or library imports it"
+      },
+      "kit/anim/budget.py": {
+        "role": "orphan",
+        "note": "no command or library imports it"
+      },
+      "kit/anim/camera_read.py": {
+        "role": "library",
+        "imported_by": [
+          "metrics"
+        ]
+      },
+      "kit/anim/catalog_coverage.py": {
+        "role": "library",
+        "imported_by": [
+          "proc_dossier"
+        ]
+      },
+      "kit/anim/cleanup.py": {
+        "role": "library",
+        "imported_by": [
+          "derive"
+        ]
+      },
+      "kit/anim/clip.py": {
+        "role": "library",
+        "imported_by": [
+          "action_director",
+          "anim_profile",
+          "anim_vision",
+          "bake",
+          "blade_path"
+        ]
+      },
+      "kit/anim/clip_beats.py": {
+        "role": "library",
+        "imported_by": [
+          "proc_blade",
+          "proc_kick",
+          "proc_react",
+          "proc_strike"
+        ]
+      },
+      "kit/anim/clipping.py": {
+        "role": "library",
+        "imported_by": [
+          "derive"
+        ]
+      },
+      "kit/anim/collide.py": {
+        "role": "library",
+        "imported_by": [
+          "collide_repair",
+          "grip_solve",
+          "metrics"
+        ]
+      },
+      "kit/anim/collide_repair.py": {
+        "role": "library",
+        "imported_by": [
+          "derive",
+          "grip_solve"
+        ]
+      },
+      "kit/anim/combat_polish.py": {
+        "role": "library",
+        "imported_by": [
+          "action_director",
+          "proc_blade",
+          "r6_native_synth",
+          "strike",
+          "stylize_r6"
+        ]
+      },
+      "kit/anim/contact.py": {
+        "role": "library",
+        "imported_by": [
+          "metrics"
+        ]
+      },
+      "kit/anim/curves.py": {
+        "role": "library",
+        "imported_by": [
+          "cleanup",
+          "derive",
+          "drivers",
+          "finish"
+        ]
+      },
+      "kit/anim/cutscene_r6.py": {
+        "role": "orphan",
+        "note": "no command or library imports it"
+      },
+      "kit/anim/dossier_evidence.py": {
+        "role": "library",
+        "imported_by": [
+          "proc_dossier"
+        ]
+      },
+      "kit/anim/dossier_verify.py": {
+        "role": "library",
+        "imported_by": []
+      },
+      "kit/anim/drivers.py": {
+        "role": "library",
+        "imported_by": [
+          "derive"
+        ]
+      },
+      "kit/anim/evolve.py": {
+        "role": "library",
+        "imported_by": []
+      },
+      "kit/anim/fast_turns.py": {
+        "role": "library",
+        "imported_by": [
+          "metrics",
+          "turn_repair"
+        ]
+      },
+      "kit/anim/finish.py": {
+        "role": "library",
+        "imported_by": [
+          "metrics"
+        ]
+      },
+      "kit/anim/fold_loss.py": {
+        "role": "library",
+        "imported_by": [
+          "metrics"
+        ]
+      },
+      "kit/anim/foot_modes.py": {
+        "role": "library",
+        "imported_by": [
+          "clip",
+          "proc_blade"
+        ]
+      },
+      "kit/anim/footage_react.py": {
+        "role": "orphan",
+        "note": "no command or library imports it"
+      },
+      "kit/anim/frame_contract.py": {
+        "role": "orphan",
+        "note": "no command or library imports it"
+      },
+      "kit/anim/gait_curves.py": {
+        "role": "library",
+        "imported_by": [
+          "gait",
+          "gait_r6",
+          "r6_loco_synth"
+        ]
+      },
+      "kit/anim/gmr_r6.py": {
+        "role": "orphan",
+        "note": "no command or library imports it"
+      },
+      "kit/anim/grip.py": {
+        "role": "library",
+        "imported_by": [
+          "blocking",
+          "collide_repair",
+          "frame_contract",
+          "grip_solve",
+          "handoff"
+        ]
+      },
+      "kit/anim/grip_solve.py": {
+        "role": "library",
+        "imported_by": [
+          "collide_repair",
+          "derive",
+          "feel"
+        ]
+      },
+      "kit/anim/gs_moveset.py": {
+        "role": "orphan",
+        "note": "no command or library imports it"
+      },
+      "kit/anim/handoff.py": {
+        "role": "library",
+        "imported_by": [
+          "metrics"
+        ]
+      },
+      "kit/anim/ik_solver.py": {
+        "role": "library",
+        "imported_by": [
+          "action_director",
+          "motionbricks_bridge",
+          "r6_native_synth",
+          "strike",
+          "stylize_r6"
+        ]
+      },
+      "kit/anim/import_calibration_blend.py": {
+        "role": "orphan",
+        "note": "no command or library imports it"
+      },
+      "kit/anim/keyreduce.py": {
+        "role": "library",
+        "imported_by": [
+          "book",
+          "moveset",
+          "pose_from"
+        ]
+      },
+      "kit/anim/kimodo_fold.py": {
+        "role": "library",
+        "imported_by": [
+          "gmr_r6",
+          "proc_kick"
+        ]
+      },
+      "kit/anim/kimodo_r6.py": {
+        "role": "orphan",
+        "note": "no command or library imports it"
+      },
+      "kit/anim/kimodo_r6_text.py": {
+        "role": "orphan",
+        "note": "no command or library imports it"
+      },
+      "kit/anim/learn_compose.py": {
+        "role": "library",
+        "imported_by": [
+          "evolve"
+        ]
+      },
+      "kit/anim/moment_clips.py": {
+        "role": "orphan",
+        "note": "no command or library imports it"
+      },
+      "kit/anim/motion_dataset.py": {
+        "role": "library",
+        "imported_by": [
+          "motion_fill",
+          "motion_model_eval"
+        ]
+      },
+      "kit/anim/motion_fill.py": {
+        "role": "library",
+        "imported_by": [
+          "kimodo_r6",
+          "warp"
+        ]
+      },
+      "kit/anim/motion_match.py": {
+        "role": "library",
+        "imported_by": [
+          "evolve"
+        ]
+      },
+      "kit/anim/motion_model.py": {
+        "role": "library",
+        "imported_by": [
+          "kimodo_r6_text",
+          "motion_fill",
+          "motion_model_eval",
+          "motion_model_gaps"
+        ]
+      },
+      "kit/anim/motion_model_eval.py": {
+        "role": "orphan",
+        "note": "no command or library imports it"
+      },
+      "kit/anim/motion_model_gaps.py": {
+        "role": "orphan",
+        "note": "no command or library imports it"
+      },
+      "kit/anim/owner_faults.py": {
+        "role": "library",
+        "imported_by": [
+          "anim_vision",
+          "proc_candidates"
+        ]
+      },
+      "kit/anim/parts_anim.py": {
+        "role": "orphan",
+        "note": "no command or library imports it"
+      },
+      "kit/anim/pose_bank.py": {
+        "role": "library",
+        "imported_by": [
+          "craft",
+          "learn_compose"
+        ]
+      },
+      "kit/anim/pose_prior.py": {
+        "role": "library",
+        "imported_by": [
+          "proc_blade",
+          "proc_kick"
+        ]
+      },
+      "kit/anim/pose_r6.py": {
+        "role": "library",
+        "imported_by": [
+          "grip"
+        ]
+      },
+      "kit/anim/pose_space.py": {
+        "role": "library",
+        "imported_by": [
+          "motion_match",
+          "motion_vocab",
+          "pose_appeal",
+          "roto"
+        ]
+      },
+      "kit/anim/proc_audit.py": {
+        "role": "orphan",
+        "note": "no command or library imports it"
+      },
+      "kit/anim/proc_calib.py": {
+        "role": "library",
+        "imported_by": [
+          "intent",
+          "pose_prior",
+          "proc_audit",
+          "proc_candidates",
+          "proc_dossier"
+        ]
+      },
+      "kit/anim/proc_director.py": {
+        "role": "library",
+        "imported_by": [
+          "boxing_spar_build",
+          "pose_prior",
+          "proc_air",
+          "proc_blade",
+          "proc_dossier"
+        ]
+      },
+      "kit/anim/proc_gates.py": {
+        "role": "library",
+        "imported_by": [
+          "evidence_page",
+          "proc_candidates"
+        ]
+      },
+      "kit/anim/proc_kick.py": {
+        "role": "library",
+        "imported_by": [
+          "blocking",
+          "dossier_verify",
+          "proc_blade",
+          "proc_candidates",
+          "proc_react"
+        ]
+      },
+      "kit/anim/proc_physics.py": {
+        "role": "library",
+        "imported_by": [
+          "boxing_spar_build",
+          "proc_candidates",
+          "proc_react"
+        ]
+      },
+      "kit/anim/proc_r6.py": {
+        "role": "library",
+        "imported_by": [
+          "boxing_spar_build",
+          "pose_prior",
+          "proc_air",
+          "proc_blade",
+          "proc_director"
+        ]
+      },
+      "kit/anim/proc_react.py": {
+        "role": "library",
+        "imported_by": [
+          "proc_candidates"
+        ]
+      },
+      "kit/anim/proc_strike.py": {
+        "role": "library",
+        "imported_by": [
+          "proc_candidates"
+        ]
+      },
+      "kit/anim/r6_vocab.py": {
+        "role": "library",
+        "imported_by": [
+          "proc_blade",
+          "proc_candidates",
+          "proc_dossier",
+          "proc_gates",
+          "proc_picks"
+        ]
+      },
+      "kit/anim/react_measure.py": {
+        "role": "library",
+        "imported_by": [
+          "proc_dossier"
+        ]
+      },
+      "kit/anim/rig_dump.py": {
+        "role": "orphan",
+        "note": "no command or library imports it"
+      },
+      "kit/anim/rig_model_check.py": {
+        "role": "orphan",
+        "note": "no command or library imports it"
+      },
+      "kit/anim/rig_schema.py": {
+        "role": "library",
+        "imported_by": [
+          "action_director",
+          "ik_solver",
+          "motionbricks_bridge",
+          "pose_r6",
+          "r6_native_synth"
+        ]
+      },
+      "kit/anim/rig_study.py": {
+        "role": "orphan",
+        "note": "no command or library imports it"
+      },
+      "kit/anim/shape_ref.py": {
+        "role": "library",
+        "imported_by": [
+          "owner_faults",
+          "owner_judge",
+          "proc_dossier",
+          "proc_picks"
+        ]
+      },
+      "kit/anim/silhouette_gate.py": {
+        "role": "library",
+        "imported_by": [
+          "action_director",
+          "anim_vision",
+          "loco_pack",
+          "proc_candidates",
+          "test_anim_action_director"
+        ]
+      },
+      "kit/anim/strike.py": {
+        "role": "library",
+        "imported_by": [
+          "block",
+          "blocking",
+          "boxing_spar_build",
+          "feel",
+          "gait_r6"
+        ]
+      },
+      "kit/anim/strike_style.py": {
+        "role": "library",
+        "imported_by": [
+          "intent",
+          "proc_dossier"
+        ]
+      },
+      "kit/anim/strip.py": {
+        "role": "library",
+        "imported_by": [
+          "judge"
+        ]
+      },
+      "kit/anim/style_stats.py": {
+        "role": "orphan",
+        "note": "no command or library imports it"
+      },
+      "kit/anim/swing_mechanics.py": {
+        "role": "library",
+        "imported_by": [
+          "strike"
+        ]
+      },
+      "kit/anim/test_anim_action_director.py": {
+        "role": "test",
+        "note": "in-folder pytest file"
+      },
+      "kit/anim/test_anim_loco_pack.py": {
+        "role": "test",
+        "note": "in-folder pytest file"
+      },
+      "kit/anim/test_anim_motionbricks.py": {
+        "role": "test",
+        "note": "in-folder pytest file"
+      },
+      "kit/anim/test_anim_stylize_r6.py": {
+        "role": "test",
+        "note": "in-folder pytest file"
+      },
+      "kit/anim/test_anim_v32_audit_fixes.py": {
+        "role": "test",
+        "note": "in-folder pytest file"
+      },
+      "kit/anim/tune.py": {
+        "role": "orphan",
+        "note": "no command or library imports it"
+      },
+      "kit/anim/validate_r6.py": {
+        "role": "library",
+        "imported_by": [
+          "loco_pack",
+          "test_anim_v32_audit_fixes"
+        ]
+      },
+      "kit/anim/warp.py": {
+        "role": "library",
+        "imported_by": [
+          "gmr_r6",
+          "kimodo_r6",
+          "loved_lib",
+          "motion_dataset",
+          "motion_fill"
+        ]
+      }
+    }
   },
   "world": {
-    "stages": ["refs", "terrain", "materials", "meshes", "dressing", "check", "look", "studio"],
-    "refs": { "gate": ">= 6 real stills measured (horizon line, value structure, haze, palette, landmark placement) into REFS.md; a world identity from the numbers", "commands": ["lune run kit new world <Pascal> [--from BattlegroundsArena]", "lune run kit world refs <Name> <still>...", "lune run kit status --dept world", "lune run kit lessons world"], "words": ["reference", "refs", "still", "horizon", "haze", "palette", "landmark"] },
-    "terrain": { "gate": "land from real elevation (--dem) refined by rivers / erosion / the painter, the design anchors kept; the relief LOOKED at", "commands": ["lune run kit world terrain <Name> --dem <GeoTIFF> | --stream 80 --thermal 40 --erosion 300000", "lune run kit materials --fetch <ids> --res 1K"], "words": ["terrain", "heightmap", "elevation", "dem", "river", "erosion", "painter", "mountain", "voxel"] },
-    "materials": { "gate": "the painter's roles as MaterialVariants from the scans, verified in Studio", "commands": ["lune run kit world <Name>", "lune run kit world import [<set>]"], "words": ["material", "materialvariant", "scan", "texture"] },
-    "meshes": { "gate": "real vetted CC0 meshes for trees / rocks / cliffs; <= 10k parts; no z-fighting", "commands": ["lune run kit world import <set>", "lune run kit world <Name>"], "words": ["mesh", "tree", "rock", "cliff", "cc0", "tris", "decimat", "collider"] },
-    "dressing": { "gate": "roads first; scatter / cover / breakables off the roads; set dressing by story", "commands": ["lune run kit world <Name>"], "words": ["road", "path", "scatter", "cover", "breakable", "dressing", "prop"] },
-    "check": { "gate": "kit world check: 0 errors (reachability, traps, spawn fairness, camera, knockback room), look lint clean", "commands": ["lune run kit world check <Name>"], "words": ["check", "reachab", "trap", "spawn", "knockback", "sightline", "walkable"] },
-    "look": { "gate": "every station at 1920 x 1080 on its own page, its reference still above ours at the same framing, every page opened (one difference + ONE edit per station); the viewer is art direction, not proof", "commands": ["lune run kit world look <Name>", "lune run kit world shots <Name>", "lune run kit world web <Name>"], "words": ["look", "shot", "eye-level", "camera", "web", "viewer", "station", "page", "reference"] },
-    "studio": { "gate": "the same stations captured in Roblox Studio's own light in the kit's scratch place (three panes a station: reference, Blender, Studio); walked in Studio through the MCP with 0 console errors; the OWNER walks it; the verdict recorded", "commands": ["lune run kit world studio <Name>", "lune run kit world studio <Name> --capture", "rojo serve games/<Name>/default.project.json", "lune run kit verdict world <Name> <0-10> \"<words>\"", "lune run kit lesson world \"...\""], "words": ["studio", "walk", "modulescript", "rojo", "console", "capture", "scratch", "light"] }
+    "stages": [
+      "refs",
+      "terrain",
+      "materials",
+      "meshes",
+      "dressing",
+      "check",
+      "look",
+      "studio"
+    ],
+    "refs": {
+      "gate": ">= 6 real stills measured (horizon line, value structure, haze, palette, landmark placement) into REFS.md; a world identity from the numbers",
+      "commands": [
+        "lune run kit new world <Pascal> [--from BattlegroundsArena]",
+        "lune run kit world refs <Name> <still>...",
+        "lune run kit status --dept world",
+        "lune run kit lessons world"
+      ],
+      "words": [
+        "reference",
+        "refs",
+        "still",
+        "horizon",
+        "haze",
+        "palette",
+        "landmark"
+      ]
+    },
+    "terrain": {
+      "gate": "land from real elevation (--dem) refined by rivers / erosion / the painter, the design anchors kept; the relief LOOKED at",
+      "commands": [
+        "lune run kit world terrain <Name> --dem <GeoTIFF> | --stream 80 --thermal 40 --erosion 300000",
+        "lune run kit materials --fetch <ids> --res 1K"
+      ],
+      "words": [
+        "terrain",
+        "heightmap",
+        "elevation",
+        "dem",
+        "river",
+        "erosion",
+        "painter",
+        "mountain",
+        "voxel"
+      ]
+    },
+    "materials": {
+      "gate": "the painter's roles as MaterialVariants from the scans, verified in Studio",
+      "commands": [
+        "lune run kit world <Name>",
+        "lune run kit world import [<set>]"
+      ],
+      "words": [
+        "material",
+        "materialvariant",
+        "scan",
+        "texture"
+      ]
+    },
+    "meshes": {
+      "gate": "real vetted CC0 meshes for trees / rocks / cliffs; <= 10k parts; no z-fighting",
+      "commands": [
+        "lune run kit world import <set>",
+        "lune run kit world <Name>"
+      ],
+      "words": [
+        "mesh",
+        "tree",
+        "rock",
+        "cliff",
+        "cc0",
+        "tris",
+        "decimat",
+        "collider"
+      ]
+    },
+    "dressing": {
+      "gate": "roads first; scatter / cover / breakables off the roads; set dressing by story",
+      "commands": [
+        "lune run kit world <Name>"
+      ],
+      "words": [
+        "road",
+        "path",
+        "scatter",
+        "cover",
+        "breakable",
+        "dressing",
+        "prop"
+      ]
+    },
+    "check": {
+      "gate": "kit world check: 0 errors (reachability, traps, spawn fairness, camera, knockback room), look lint clean",
+      "commands": [
+        "lune run kit world check <Name>"
+      ],
+      "words": [
+        "check",
+        "reachab",
+        "trap",
+        "spawn",
+        "knockback",
+        "sightline",
+        "walkable"
+      ]
+    },
+    "look": {
+      "gate": "every station at 1920 x 1080 on its own page, its reference still above ours at the same framing, every page opened (one difference + ONE edit per station); the viewer is art direction, not proof",
+      "commands": [
+        "lune run kit world look <Name>",
+        "lune run kit world shots <Name>",
+        "lune run kit world web <Name>"
+      ],
+      "words": [
+        "look",
+        "shot",
+        "eye-level",
+        "camera",
+        "web",
+        "viewer",
+        "station",
+        "page",
+        "reference"
+      ]
+    },
+    "studio": {
+      "gate": "the same stations captured in Roblox Studio's own light in the kit's scratch place (three panes a station: reference, Blender, Studio); walked in Studio through the MCP with 0 console errors; the OWNER walks it; the verdict recorded",
+      "commands": [
+        "lune run kit world studio <Name>",
+        "lune run kit world studio <Name> --capture",
+        "rojo serve games/<Name>/default.project.json",
+        "lune run kit verdict world <Name> <0-10> \"<words>\"",
+        "lune run kit lesson world \"...\""
+      ],
+      "words": [
+        "studio",
+        "walk",
+        "modulescript",
+        "rojo",
+        "console",
+        "capture",
+        "scratch",
+        "light"
+      ]
+    }
   },
   "sfx": {
-    "stages": ["refs", "identity", "design", "match", "sheet", "booth", "av", "runtime", "upload"],
-    "refs": { "gate": "up to three reference recordings per class chosen by the OWNER in booth rounds (Creator Store audio first, then CC0 / royalty-free)", "commands": ["lune run kit sfx find \"<words or a description>\" [--describe]", "lune run kit sfx index", "lune run kit sfx listen <candidates> (the owner picks <= 3 per class: assets/sounds/references.json)", "lune run kit status --dept sfx", "lune run kit lessons sfx"], "words": ["reference", "refs", "creator store", "recording", "sample", "find"] },
-    "identity": { "gate": "the game's sonic identity measured from the references; the set gate enforces it", "commands": ["lune run kit sfx identity --from refs"], "words": ["identity", "sonic"] },
-    "design": { "gate": "layers with ROLES, real sample layers, a SET with one DNA + weights + one loudness per class", "commands": ["lune run kit new sound <snake>", "lune run kit sfx <name>", "lune run kit sfx set <set>"], "words": ["layer", "role", "synth", "set", "dna", "loudness", "lufs", "transient"] },
-    "match": { "gate": "matched to its reference: one difference + ONE edit per role, never a score", "commands": ["lune run kit sfx match <name> --to <ref>"], "words": ["match"] },
-    "sheet": { "gate": "the sound sheet LOOKED at beside the reference (waveform, spectrogram, loudness, brightness over time)", "commands": ["lune run kit sfx sheet <name> --ref <ref>"], "words": ["sheet", "spectrogram", "waveform", "brightness"] },
-    "booth": { "gate": "the OWNER listens (scores 1-10, picks, words); the taste profile predicts only after the owner", "commands": ["lune run kit sfx listen <names> [--ref <ref>] [--blind]", "lune run kit verdict sound <name> <0-10> \"<words>\""], "words": ["booth", "listen", "owner", "verdict"] },
-    "av": { "gate": "the sound on the SampleDojo's capture at the Hit frame; the A/V offset gate", "commands": ["lune run kit sfx av <name> --video <capture> --at <t>"], "words": ["a/v", "sync", "offset", "hit frame", "video"] },
-    "runtime": { "gate": "events in _events.json; Sfx.play / broadcast proven by a Studio playtest", "commands": ["lune run kit sfx catalog", "lune run kit playtest bundle <name>"], "words": ["event", "sfx.play", "broadcast", "audio api", "runtime", "playtest"] },
-    "upload": { "gate": "uploaded, moderation checked, grants to the universe", "commands": ["lune run kit upload --only assets/sounds/<set>", "lune run kit upload --status", "lune run kit lesson sfx \"...\""], "words": ["upload", "moderation", "ogg", "grant"] }
+    "stages": [
+      "refs",
+      "identity",
+      "design",
+      "match",
+      "sheet",
+      "booth",
+      "av",
+      "runtime",
+      "upload"
+    ],
+    "refs": {
+      "gate": "up to three reference recordings per class chosen by the OWNER in booth rounds (Creator Store audio first, then CC0 / royalty-free)",
+      "commands": [
+        "lune run kit sfx find \"<words or a description>\" [--describe]",
+        "lune run kit sfx index",
+        "lune run kit sfx listen <candidates> (the owner picks <= 3 per class: assets/sounds/references.json)",
+        "lune run kit status --dept sfx",
+        "lune run kit lessons sfx"
+      ],
+      "words": [
+        "reference",
+        "refs",
+        "creator store",
+        "recording",
+        "sample",
+        "find"
+      ]
+    },
+    "identity": {
+      "gate": "the game's sonic identity measured from the references; the set gate enforces it",
+      "commands": [
+        "lune run kit sfx identity --from refs"
+      ],
+      "words": [
+        "identity",
+        "sonic"
+      ]
+    },
+    "design": {
+      "gate": "layers with ROLES, real sample layers, a SET with one DNA + weights + one loudness per class",
+      "commands": [
+        "lune run kit new sound <snake>",
+        "lune run kit sfx <name>",
+        "lune run kit sfx set <set>"
+      ],
+      "words": [
+        "layer",
+        "role",
+        "synth",
+        "set",
+        "dna",
+        "loudness",
+        "lufs",
+        "transient"
+      ]
+    },
+    "match": {
+      "gate": "matched to its reference: one difference + ONE edit per role, never a score",
+      "commands": [
+        "lune run kit sfx match <name> --to <ref>"
+      ],
+      "words": [
+        "match"
+      ]
+    },
+    "sheet": {
+      "gate": "the sound sheet LOOKED at beside the reference (waveform, spectrogram, loudness, brightness over time)",
+      "commands": [
+        "lune run kit sfx sheet <name> --ref <ref>"
+      ],
+      "words": [
+        "sheet",
+        "spectrogram",
+        "waveform",
+        "brightness"
+      ]
+    },
+    "booth": {
+      "gate": "the OWNER listens (scores 1-10, picks, words); the taste profile predicts only after the owner",
+      "commands": [
+        "lune run kit sfx listen <names> [--ref <ref>] [--blind]",
+        "lune run kit verdict sound <name> <0-10> \"<words>\""
+      ],
+      "words": [
+        "booth",
+        "listen",
+        "owner",
+        "verdict"
+      ]
+    },
+    "av": {
+      "gate": "the sound on the SampleDojo's capture at the Hit frame; the A/V offset gate",
+      "commands": [
+        "lune run kit sfx av <name> --video <capture> --at <t>"
+      ],
+      "words": [
+        "a/v",
+        "sync",
+        "offset",
+        "hit frame",
+        "video"
+      ]
+    },
+    "runtime": {
+      "gate": "events in _events.json; Sfx.play / broadcast proven by a Studio playtest",
+      "commands": [
+        "lune run kit sfx catalog",
+        "lune run kit playtest bundle <name>"
+      ],
+      "words": [
+        "event",
+        "sfx.play",
+        "broadcast",
+        "audio api",
+        "runtime",
+        "playtest"
+      ]
+    },
+    "upload": {
+      "gate": "uploaded, moderation checked, grants to the universe",
+      "commands": [
+        "lune run kit upload --only assets/sounds/<set>",
+        "lune run kit upload --status",
+        "lune run kit lesson sfx \"...\""
+      ],
+      "words": [
+        "upload",
+        "moderation",
+        "ogg",
+        "grant"
+      ]
+    }
   },
   "code": {
-    "stages": ["brief", "world", "systems", "net", "moves", "playtests", "accept"],
-    "brief": { "gate": "the game folder exists (games/<Name>) and GAME.md's questions are answered with the owner", "commands": ["lune run kit game new <Name> [--no-activate]", "lune run kit game check <Name>", "lune run kit status --dept code", "lune run kit lessons code"], "words": ["game.md", "brief", "game new", "games/"] },
-    "world": { "gate": "an arena from the world generators with spawns and objectives; kit world check 0 errors", "commands": ["lune run kit new world <Pascal> --from BattlegroundsArena --game <Name>", "lune run kit world check <Pascal> --game <Name>"], "words": ["arena", "world"] },
-    "systems": { "gate": "Config + Rules (pure) + Service + Controller + spec per system; hostile cases; fuzz 0 crashes; mutate kill rate >= 80%", "commands": ["lune run kit new system <Pascal> --game <Name>", "lune run kit test --game <Name>", "lune run kit fuzz <Name>Rules", "lune run kit mutate <Name>Rules"], "words": ["rules", "service", "controller", "config", "spec", "fuzz", "mutat", "system", "loader"] },
-    "net": { "gate": "every remote from a schema (rate-limited, Guard-checked); kit audit green; the red-team playtest passes", "commands": ["lune run kit net", "lune run kit audit"], "words": ["remote", "net", "schema", "guard", "ratelimit", "rate-limit", "audit", "exploit"] },
-    "moves": { "gate": "moves as data with frames from the anim's measured phases; the move sheet looked at", "commands": ["lune run kit move <Set>"], "words": ["move", "frame data", "hitbox", "hit "] },
-    "playtests": { "gate": "playtests driven in Studio; any console error fails; result files with the console log; the FEEL line", "commands": ["lune run kit new playtest <snake>", "lune run kit playtest bundle <name>", "lune run kit playtest run <name> --game <Name>", "lune run kit playtest record <name> <file>"], "words": ["playtest", "studio", "console", "mcp"] },
-    "accept": { "gate": "kit verify green; anything the owner rated >= 7 accepted as a floor that may not regress", "commands": ["lune run kit verify --game <Name>", "lune run kit accept <kind> <name>", "lune run kit verdict system <name> <0-10> \"<words>\"", "lune run kit lesson code \"...\""], "words": ["accept", "floor", "verify", "regress"] }
+    "stages": [
+      "brief",
+      "world",
+      "systems",
+      "net",
+      "moves",
+      "playtests",
+      "accept"
+    ],
+    "brief": {
+      "gate": "the game folder exists (games/<Name>) and GAME.md's questions are answered with the owner",
+      "commands": [
+        "lune run kit game new <Name> [--no-activate]",
+        "lune run kit game check <Name>",
+        "lune run kit status --dept code",
+        "lune run kit lessons code"
+      ],
+      "words": [
+        "game.md",
+        "brief",
+        "game new",
+        "games/"
+      ]
+    },
+    "world": {
+      "gate": "an arena from the world generators with spawns and objectives; kit world check 0 errors",
+      "commands": [
+        "lune run kit new world <Pascal> --from BattlegroundsArena --game <Name>",
+        "lune run kit world check <Pascal> --game <Name>"
+      ],
+      "words": [
+        "arena",
+        "world"
+      ]
+    },
+    "systems": {
+      "gate": "Config + Rules (pure) + Service + Controller + spec per system; hostile cases; fuzz 0 crashes; mutate kill rate >= 80%",
+      "commands": [
+        "lune run kit new system <Pascal> --game <Name>",
+        "lune run kit test --game <Name>",
+        "lune run kit fuzz <Name>Rules",
+        "lune run kit mutate <Name>Rules"
+      ],
+      "words": [
+        "rules",
+        "service",
+        "controller",
+        "config",
+        "spec",
+        "fuzz",
+        "mutat",
+        "system",
+        "loader"
+      ]
+    },
+    "net": {
+      "gate": "every remote from a schema (rate-limited, Guard-checked); kit audit green; the red-team playtest passes",
+      "commands": [
+        "lune run kit net",
+        "lune run kit audit"
+      ],
+      "words": [
+        "remote",
+        "net",
+        "schema",
+        "guard",
+        "ratelimit",
+        "rate-limit",
+        "audit",
+        "exploit"
+      ]
+    },
+    "moves": {
+      "gate": "moves as data with frames from the anim's measured phases; the move sheet looked at",
+      "commands": [
+        "lune run kit move <Set>"
+      ],
+      "words": [
+        "move",
+        "frame data",
+        "hitbox",
+        "hit "
+      ]
+    },
+    "playtests": {
+      "gate": "playtests driven in Studio; any console error fails; result files with the console log; the FEEL line",
+      "commands": [
+        "lune run kit new playtest <snake>",
+        "lune run kit playtest bundle <name>",
+        "lune run kit playtest run <name> --game <Name>",
+        "lune run kit playtest record <name> <file>"
+      ],
+      "words": [
+        "playtest",
+        "studio",
+        "console",
+        "mcp"
+      ]
+    },
+    "accept": {
+      "gate": "kit verify green; anything the owner rated >= 7 accepted as a floor that may not regress",
+      "commands": [
+        "lune run kit verify --game <Name>",
+        "lune run kit accept <kind> <name>",
+        "lune run kit verdict system <name> <0-10> \"<words>\"",
+        "lune run kit lesson code \"...\""
+      ],
+      "words": [
+        "accept",
+        "floor",
+        "verify",
+        "regress"
+      ]
+    }
   },
   "qa": {
-    "stages": ["audit", "selftest", "playtest", "record"],
-    "audit": { "gate": "every remote handler's arguments validated and rate-limited; no backdoor patterns", "commands": ["lune run kit audit", "lune run kit status --dept qa"], "words": ["audit", "remote", "backdoor", "require(", "loadstring", "getfenv"] },
-    "selftest": { "gate": "every content gate catches its bad fixture", "commands": ["lune run kit selftest", "lune run kit vault check"], "words": ["selftest", "fixture", "gate"] },
-    "playtest": { "gate": "in-engine scenarios through the Studio MCP; any console error fails", "commands": ["lune run kit new playtest <snake>", "lune run kit playtest bundle <name>", "lune run kit playtest list"], "words": ["playtest", "studio", "mcp", "console", "scenario"] },
-    "record": { "gate": "the result recorded; a bug found becomes a spec + a mutation case", "commands": ["lune run kit playtest record <name> <file>", "lune run kit mutate", "lune run kit lesson qa \"...\""], "words": ["record", "bug", "mutation", "spec"] }
+    "stages": [
+      "audit",
+      "selftest",
+      "playtest",
+      "record"
+    ],
+    "audit": {
+      "gate": "every remote handler's arguments validated and rate-limited; no backdoor patterns",
+      "commands": [
+        "lune run kit audit",
+        "lune run kit status --dept qa"
+      ],
+      "words": [
+        "audit",
+        "remote",
+        "backdoor",
+        "require(",
+        "loadstring",
+        "getfenv"
+      ]
+    },
+    "selftest": {
+      "gate": "every content gate catches its bad fixture",
+      "commands": [
+        "lune run kit selftest",
+        "lune run kit vault check"
+      ],
+      "words": [
+        "selftest",
+        "fixture",
+        "gate"
+      ]
+    },
+    "playtest": {
+      "gate": "in-engine scenarios through the Studio MCP; any console error fails",
+      "commands": [
+        "lune run kit new playtest <snake>",
+        "lune run kit playtest bundle <name>",
+        "lune run kit playtest list"
+      ],
+      "words": [
+        "playtest",
+        "studio",
+        "mcp",
+        "console",
+        "scenario"
+      ]
+    },
+    "record": {
+      "gate": "the result recorded; a bug found becomes a spec + a mutation case",
+      "commands": [
+        "lune run kit playtest record <name> <file>",
+        "lune run kit mutate",
+        "lune run kit lesson qa \"...\""
+      ],
+      "words": [
+        "record",
+        "bug",
+        "mutation",
+        "spec"
+      ]
+    }
   },
   "kit": {
-    "stages": ["arrive", "work", "prove", "leave"],
-    "arrive": { "gate": "your lane loaded (kit start <dept>: its boot sheet, stage, tasks, handoff, page) and the board read", "commands": ["lune run kit start <dept>", "lune run kit status --as \"<model>@<harness>\"", "lune run kit task claim <id> --as \"...\"", "lune run kit examples <kind>", "lune run kit help --stage <dept>:<stage>"], "words": ["status", "claim", "briefing", "handoff"] },
-    "work": { "gate": "one discipline at a time; progress logged on the task", "commands": ["lune run kit task note <id> \"...\"", "lune run kit task check <id> <n>", "lune run kit decide \"title\" --decision \"...\" --why \"...\""], "words": ["task", "decide", "board", "commit", "shared checkout", "session"] },
-    "prove": { "gate": "kit verify + kit selftest green; the evidence LOOKED at; the owner's verdict recorded", "commands": ["lune run kit verify", "lune run kit selftest", "lune run kit verdict <kind> <name> <0-10> \"<words>\"", "lune run kit upload"], "words": ["verify", "selftest", "prove", "gate", "test", "stylua", "selene", "crlf", "line ending"] },
-    "leave": { "gate": "the handoff written, lessons recorded, proven work promoted (owner verdict >= 7), board/ committed", "commands": ["lune run kit handoff \"what\" --lane <dept> --next \"...\" --warn \"...\" --as \"...\"", "lune run kit lesson <area> \"...\"", "lune run kit promote <kind> <name> --about \"...\"", "lune run kit task done <id>"], "words": ["handoff", "lesson", "promote", "journal"] }
+    "stages": [
+      "arrive",
+      "work",
+      "prove",
+      "leave"
+    ],
+    "arrive": {
+      "gate": "your lane loaded (kit start <dept>: its boot sheet, stage, tasks, handoff, page) and the board read",
+      "commands": [
+        "lune run kit start <dept>",
+        "lune run kit status --as \"<model>@<harness>\"",
+        "lune run kit task claim <id> --as \"...\"",
+        "lune run kit examples <kind>",
+        "lune run kit help --stage <dept>:<stage>"
+      ],
+      "words": [
+        "status",
+        "claim",
+        "briefing",
+        "handoff"
+      ]
+    },
+    "work": {
+      "gate": "one discipline at a time; progress logged on the task",
+      "commands": [
+        "lune run kit task note <id> \"...\"",
+        "lune run kit task check <id> <n>",
+        "lune run kit decide \"title\" --decision \"...\" --why \"...\""
+      ],
+      "words": [
+        "task",
+        "decide",
+        "board",
+        "commit",
+        "shared checkout",
+        "session"
+      ]
+    },
+    "prove": {
+      "gate": "kit verify + kit selftest green; the evidence LOOKED at; the owner's verdict recorded",
+      "commands": [
+        "lune run kit verify",
+        "lune run kit selftest",
+        "lune run kit verdict <kind> <name> <0-10> \"<words>\"",
+        "lune run kit upload"
+      ],
+      "words": [
+        "verify",
+        "selftest",
+        "prove",
+        "gate",
+        "test",
+        "stylua",
+        "selene",
+        "crlf",
+        "line ending"
+      ]
+    },
+    "leave": {
+      "gate": "the handoff written, lessons recorded, proven work promoted (owner verdict >= 7), board/ committed",
+      "commands": [
+        "lune run kit handoff \"what\" --lane <dept> --next \"...\" --warn \"...\" --as \"...\"",
+        "lune run kit lesson <area> \"...\"",
+        "lune run kit promote <kind> <name> --about \"...\"",
+        "lune run kit task done <id>"
+      ],
+      "words": [
+        "handoff",
+        "lesson",
+        "promote",
+        "journal"
+      ]
+    }
   }
 }

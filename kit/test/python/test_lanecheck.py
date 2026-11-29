@@ -379,5 +379,87 @@ class TestTheOwnersExtension(LaneTest):
         self.assertEqual(dl(start, 60, two), start + 239 * 60)  # (each one from its own moment when past it)
 
 
+class TestRecordsAreNoChange(LaneTest):
+    """B1 of board/plans/2026-11-28-anim-pipeline-deep-dive.md: a record in a spec (an anim dossier's
+    owner_rejections) is never a change to the piece."""
+
+    def setUp(self):
+        super().setUp()
+        self.d = self.p.dir("anim")
+        self.dossier = {"name": "katana", "build": {"builder": "strike", "move_file": "assets/animations/Kat.move.json"},
+                        "owner_rejections": [{"date": "2026-10-19", "quote": "wrong", "changed": "the start"}]}
+        self.p.write("assets/animations/dossiers/katana.json", self.dossier)
+        self.p.write("assets/animations/Kat.move.json", {"keys": 1})
+
+    def pre(self, minutes):
+        return LC.prebuild("anim", "katana", self.d, now=self.t0 + minutes * 60)
+
+    def every(self, minutes):
+        return LC.prebuild_all("anim", "", now=self.t0 + minutes * 60)
+
+    def add_rejection(self):
+        d = json.loads(json.dumps(self.dossier))
+        d["owner_rejections"].append({"date": "2026-11-26", "quote": "not yet at all", "clips": ["Other2"],
+                                      "changed": "re-researched"})
+        self.p.write("assets/animations/dossiers/katana.json", json.dumps(d, indent=1))
+
+    def test_a_build_keeps_the_digest_without_the_records_beside_the_digest(self):
+        self.assertFalse(self.pre(0)[0])
+        c = self.p.clock("anim", "katana")
+        self.assertEqual(c["built"], LC.digest("anim", "katana", self.d))
+        self.assertEqual(c["built_core"], LC.core_digest("anim", "katana", self.d))
+        self.p.write("assets/effects/fire.json", {"layers": [{"kind": "sprite"}]})
+        self.assertFalse(LC.prebuild("vfx", "fire", self.p.dir("vfx"), now=self.t0)[0])
+        self.assertNotIn("built_core", self.p.clock("vfx", "fire"))
+        self.assertEqual(LC.core_digest("vfx", "fire", self.p.dir("vfx")), LC.digest("vfx", "fire", self.p.dir("vfx")))
+
+    def test_a_rejection_answered_in_the_dossier_past_its_clock_is_not_a_change(self):
+        self.assertFalse(self.pre(0)[0])
+        before = LC.core_digest("anim", "katana", self.d)
+        self.add_rejection()
+        self.assertNotEqual(LC.digest("anim", "katana", self.d), self.p.clock("anim", "katana")["built"])
+        self.assertEqual(LC.core_digest("anim", "katana", self.d), before)
+        stop, summary, _a, _l = self.pre(31)
+        self.assertFalse(stop, summary)
+        self.assertIn("unchanged since its last build", summary)
+        stop, summary, _a, lines = self.every(31)
+        self.assertFalse(stop, (summary, lines))
+
+    def test_a_change_to_what_the_piece_is_made_of_past_its_clock_still_holds(self):
+        self.assertFalse(self.pre(0)[0])
+        self.add_rejection()
+        self.p.write("assets/animations/Kat.move.json", {"keys": 2})
+        self.assertTrue(self.pre(31)[0])
+        stop, _s, _a, lines = self.every(31)
+        self.assertTrue(stop)
+        self.assertIn("katana: past its budget", lines[0])
+        self.p.write("assets/animations/Kat.move.json", {"keys": 1})
+        d = json.loads(json.dumps(self.dossier))
+        d["build"]["builder"] = "proc_blade"
+        self.p.write("assets/animations/dossiers/katana.json", d)
+        self.assertTrue(self.pre(31)[0])
+        self.assertTrue(self.every(31)[0])
+
+    def test_a_clock_from_before_its_core_digest_was_kept_still_holds_a_record_change(self):
+        self.assertFalse(self.pre(0)[0])
+        c = self.p.clock("anim", "katana")
+        del c["built_core"]
+        self.p.write(os.path.relpath(LC.clock_path("anim", "katana", self.d), self.p.root), c)
+        self.add_rejection()
+        self.assertTrue(self.pre(31)[0])
+        self.assertTrue(self.every(31)[0])
+
+    def test_a_rebuild_of_every_piece_keeps_the_core_digest_of_a_piece_it_builds(self):
+        self.assertFalse(self.pre(0)[0])
+        c = self.p.clock("anim", "katana")
+        del c["built_core"]
+        self.p.write(os.path.relpath(LC.clock_path("anim", "katana", self.d), self.p.root), c)
+        stop, summary, _a, _l = self.every(5)
+        self.assertFalse(stop, summary)
+        self.assertEqual(self.p.clock("anim", "katana")["built_core"], LC.core_digest("anim", "katana", self.d))
+        self.add_rejection()
+        self.assertFalse(self.every(31)[0])
+
+
 if __name__ == "__main__":
     unittest.main()

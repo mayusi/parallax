@@ -598,6 +598,25 @@ return function(Cli: any)
 					`change it (no blood, no gore, nothing moderation could flag) or have the owner clear it after looking: lune run kit moderation clear {held[1].file} "<his words>" --by owner`
 				)
 			end
+			local hasAnim = false
+			for _, job in todo do
+				if job.assetType == "Animation" then
+					hasAnim = true
+					break
+				end
+			end
+			if hasAnim and fs.isDir(Config.path("moves")) then
+				local mvStep = require("./moves").step(false)
+				if not mvStep.ok then
+					return Run.report(
+						"upload",
+						{},
+						C.CONTENT,
+						`upload: NOTHING sent - moves-match check failed ({mvStep.result and mvStep.result.summary or mvStep.tail})`,
+						tostring((mvStep.result and mvStep.result.next_action) or "lune run kit move")
+					)
+				end
+			end
 			local creator = creatorJson(tostring(up.creator or ""))
 			if not creator then
 				return Run.report(

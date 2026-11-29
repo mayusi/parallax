@@ -1,0 +1,305 @@
+{
+ "schema": 1,
+ "name": "blade_drill_spin",
+ "kind": "blade",
+ "about": "DTDrillSpin direction A (direction/DTDrillSpin.md, recommended; the owner's pick pending): the steady drill - the whole body spins on the spot carrying the welded blade out level at arm's length (a flat disc, the dossier's dt4 checks), ~0.28 s a turn for five turns (DMC3 footage measured 3.86 turns/s, footage_weapon --kind spin), then ONE dead stop on the burst, the blade still at his side. Craft (never a loved pose): the spin is driven from the hips with the body bent forward and low (a spring wound tight); the pivot foot turns on its sole with the body while the free foot skims round it; the free arm on its own habit / prior mode, never mirroring the sword arm (the 11-04 T was the mean of loved arms); the stop is total - the springs stiffened on it - and the head arrives last (drag). A beat with `spin` turns the body `turns` times by `to` (the director keys it every <= 75 deg); `frame: heading` = this beat's sword reach / blade turn with the body's yaw only (the disc stays level whatever the bend), `frame: torso` = with the whole torso, else they are stage directions. Round 3 (owner 2026-11-05 on r2: 'OK BUT WHY IS THE SWORD AND HANDS WEIRD MAN'): the arm stays on its shoulder (proc_blade.on_socket, loved outward slide p50), the arm held forward with the blade square to it pointing OUT past the body's side (an L from every camera; across the front it hid behind the body from the game camera, dt4_blade_never_hidden), the free arm keeps a tucked guard (`free`: torso-frame direction, w = its share against the candidate's habit) and clear of the body (clear_of_body).",
+ "hand": "Right Arm",
+ "free": "Left Arm",
+ "lead_leg": "Left Leg",
+ "rear_leg": "Right Leg",
+ "pivot_leg": "Right Leg",
+ "target": [
+  0.0,
+  0.2,
+  -6.0
+ ],
+ "events_at": {
+  "Hit": "stop",
+  "Burst": "stop"
+ },
+ "beats": [
+  {
+   "name": "hang",
+   "t": 0.0,
+   "phase": "rest",
+   "torso": {
+    "yaw": -10,
+    "pitch": 8,
+    "roll": -3,
+    "crouch": 0.45,
+    "x": 0.04,
+    "z": 0.0
+   },
+   "sword": {
+    "reach": [
+     0.3,
+     -0.94,
+     -0.15
+    ],
+    "blade": [
+     0.72,
+     0.1,
+     0.68
+    ],
+    "slide": 0.1
+   },
+   "head": {
+    "look": 0.5
+   }
+  },
+  {
+   "name": "gather",
+   "t": 0.16,
+   "seg": "antic",
+   "phase": "windup",
+   "torso": {
+    "yaw": 25,
+    "pitch": 18,
+    "roll": 6,
+    "crouch": 0.6,
+    "x": 0.0,
+    "z": -0.1
+   },
+   "sword": {
+    "reach": [
+     0.7,
+     0.1,
+     0.7
+    ],
+    "blade": [
+     0.7,
+     0.0,
+     -0.7
+    ],
+    "slide": 0.4,
+    "frame": "heading"
+   },
+   "head": {
+    "look": 0.8
+   },
+   "free": {
+    "dir": [
+     0.15,
+     -0.6,
+     -0.78
+    ],
+    "w": 0.75
+   }
+  },
+  {
+   "name": "spin_in",
+   "t": 0.3,
+   "seg": "antic",
+   "phase": "windup",
+   "torso": {
+    "yaw": 10,
+    "pitch": 22,
+    "roll": 4,
+    "crouch": 0.62,
+    "x": 0.0,
+    "z": -0.1
+   },
+   "sword": {
+    "reach": [
+     0.55,
+     -0.1,
+     -0.83
+    ],
+    "blade": [
+     0.83,
+     0.0,
+     0.55
+    ],
+    "slide": 0.5,
+    "frame": "heading"
+   },
+   "head": {
+    "look": 0.6
+   },
+   "spin": {
+    "turns": 5,
+    "to": 1.7,
+    "dir": -1
+   },
+   "free": {
+    "dir": [
+     0.15,
+     -0.6,
+     -0.78
+    ],
+    "w": 0.75
+   }
+  },
+  {
+   "name": "spinning",
+   "t": 1.7,
+   "seg": "stroke",
+   "phase": "strike",
+   "torso": {
+    "yaw": -1790,
+    "pitch": 22,
+    "roll": 4,
+    "crouch": 0.62,
+    "x": 0.0,
+    "z": -0.1
+   },
+   "sword": {
+    "reach": [
+     0.55,
+     -0.1,
+     -0.83
+    ],
+    "blade": [
+     0.83,
+     0.0,
+     0.55
+    ],
+    "slide": 0.5,
+    "frame": "heading"
+   },
+   "head": {
+    "look": 0.3
+   },
+   "free": {
+    "dir": [
+     0.15,
+     -0.6,
+     -0.78
+    ],
+    "w": 0.75
+   }
+  },
+  {
+   "name": "stop",
+   "t": 1.78,
+   "seg": "stroke",
+   "phase": "after",
+   "stiff": 3.0,
+   "torso": {
+    "yaw": -1802,
+    "pitch": 14,
+    "roll": 2,
+    "crouch": 0.66,
+    "x": 0.0,
+    "z": -0.12
+   },
+   "sword": {
+    "reach": [
+     0.05,
+     -0.75,
+     -0.66
+    ],
+    "blade": [
+     0.93,
+     -0.15,
+     0.33
+    ],
+    "slide": 0.5,
+    "frame": "heading"
+   },
+   "head": {
+    "look": 1.0
+   }
+  },
+  {
+   "name": "stop_hold",
+   "t": 2.15,
+   "seg": "hold",
+   "phase": "after",
+   "torso": {
+    "yaw": -1802,
+    "pitch": 13,
+    "roll": 2,
+    "crouch": 0.66,
+    "x": 0.0,
+    "z": -0.12
+   },
+   "sword": {
+    "reach": [
+     0.05,
+     -0.75,
+     -0.66
+    ],
+    "blade": [
+     0.93,
+     -0.15,
+     0.33
+    ],
+    "slide": 0.5,
+    "frame": "heading"
+   },
+   "head": {
+    "look": 1.0
+   },
+   "drift": true
+  }
+ ],
+ "feet": {
+  "about": "the pivot foot planted under the body, turning on its sole with it (share 1); the free foot orbits it in the body's frame (`orbit`: the offset is torso-frame, turned with the body every frame), skimming the floor, and plants on the stop",
+  "Right Leg": [
+   {
+    "t": 0.0,
+    "at": [
+     0.45,
+     0.1
+    ]
+   },
+   {
+    "t": 0.28,
+    "at": [
+     0.05,
+     0.05
+    ],
+    "lift": 0.2
+   },
+   {
+    "t": 2.2,
+    "at": [
+     0.05,
+     0.05
+    ]
+   }
+  ],
+  "Left Leg": [
+   {
+    "t": 0.0,
+    "at": [
+     -0.55,
+     -0.35
+    ]
+   },
+   {
+    "t": 0.3,
+    "at": [
+     -1.6,
+     0.35
+    ],
+    "lift": 0.25,
+    "orbit": true
+   },
+   {
+    "t": 1.7,
+    "at": [
+     -1.6,
+     0.35
+    ],
+    "orbit": true,
+    "skim": 0.25
+   },
+   {
+    "t": 1.8,
+    "at": [
+     -1.6,
+     0.35
+    ],
+    "orbit": true
+   }
+  ]
+ },
+ "pivot_share": {
+  "Right Leg": 1.0,
+  "Left Leg": 1.0
+ },
+ "end": 2.2,
+ "sword_arm_vocab": 0.12
+}

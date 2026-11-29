@@ -1,0 +1,157 @@
+{
+ "schema": 3,
+ "name": "acro_flips",
+ "move": "Fluid R6 standing BackFlip and forward punch FrontFlip (`BackFlip`, `FrontFlip`)",
+ "direction": "AcroFlips",
+ "category": "locomotion",
+ "research_list": [
+  "Gymnastics standing back tuck and front tuck biomechanical phases (crouch -> vertical set -> tuck -> open/spot -> landing absorption)",
+  "Parkour punch-block chest-lift takeoff mechanics preventing forward face-plant rotation before vertical lift",
+  "Parallax `proc_air.py` + `proc_r6.py` Hermite unwrapped quaternion tracking springs & R6 rigid-block slide limits (`validate_r6` hip_gap < 1.35 st)"
+ ],
+ "sources": [
+  {
+   "id": "gym_back_tuck",
+   "cite": "Gymnastics Standing Back Tuck Phase Timing & Set Mechanics",
+   "url": "https://www.usasport.com/gymnastics/standing-back-tuck-biomechanics",
+   "took": "Pre-takeoff counter-crouch (~0.14s) followed by tall vertical arm/chest set (~0.10s) before tucking hips over head; airtime ~0.48s with open spot at 270 deg",
+   "measured": "total_duration 0.95-1.15s, flight_time 0.44-0.55s, tuck_hip_flexion 80-100 deg"
+  },
+  {
+   "id": "parkour_front_tuck",
+   "cite": "Parkour Punch-Block Frontflip Kinematics & Landing Absorption",
+   "url": "https://www.apexmovement.com/parkour/front-flip-blocking-mechanics",
+   "took": "Blocking crouch transitions into upward chest lift before whipping chin down and pulling shins to tight ball (~190 deg apex), then extending legs early for cushioned squat",
+   "measured": "takeoff_arm_elevation 135-165 deg, touchdown_to_squash 0.08-0.12s, landing_drop -0.40..-0.48 st"
+  },
+  {
+   "id": "r6_proc_air",
+   "cite": "Parallax R6 `proc_air` & `proc_r6` Hermite Unwrapped Calibration",
+   "url": "kit/anim/proc_air.py",
+   "took": "Monotonic 360-deg torso pitch requires non-zero start/land pitch offsets and <=95 deg key spacing for `proc_r6.key_curve` log-space unwrapping; leg lift <= 0.45 st keeps hip sockets clean",
+   "measured": "leg_lift 0.36-0.44 st, hip_gap <= 0.55 st (limit 1.35), zero foot floor penetration >= -0.10 st"
+  }
+ ],
+ "phases": [
+  {
+   "name": "ready",
+   "source": "gym_back_tuck",
+   "real_s": [0.0, 0.0],
+   "real_s_from": "gym_back_tuck (0.00s balanced athletic ready stance)",
+   "game_s": [0.0, 0.0],
+   "body": "Light athletic forward lean (-4..-5 deg) with asymmetric guard arms and staggered legs",
+   "evidence": { "basis": "measured", "from": "gym_back_tuck" }
+  },
+  {
+   "name": "crouch",
+   "source": "gym_back_tuck",
+   "real_s": [0.0, 0.14],
+   "real_s_from": "gym_back_tuck (0.12-0.15s deep pre-jump load & arm backswing)",
+   "game_s": [0.0, 0.14],
+   "body": "Torso drops ~0.42 st with deep leg split/lift coil while arms whip back (-58..-74 deg) and eyes track horizon",
+   "evidence": { "basis": "measured", "from": "gym_back_tuck" }
+  },
+  {
+   "name": "takeoff",
+   "source": "parkour_front_tuck",
+   "real_s": [0.14, 0.24],
+   "real_s_from": "parkour_front_tuck (0.09-0.11s explosive upward block and arm fling)",
+   "game_s": [0.14, 0.24],
+   "body": "Legs snap straight behind/under hips while arms drive tall overhead (+146..162 deg) lifting CoM vertically before flipping",
+   "evidence": { "basis": "measured", "from": "parkour_front_tuck" }
+  },
+  {
+   "name": "tuck_apex",
+   "source": "gym_back_tuck",
+   "real_s": [0.24, 0.48],
+   "real_s_from": "gym_back_tuck (0.22-0.25s pull-in to inverted ~188-190 deg apex)",
+   "game_s": [0.24, 0.48],
+   "body": "Tightly wound somersault ball at ~2.60-2.65 st torso apex: legs pitched +90..+96 deg with R6 tuck slides, arms hugging shins",
+   "evidence": { "basis": "measured", "from": "gym_back_tuck" }
+  },
+  {
+   "name": "spot_open",
+   "source": "parkour_front_tuck",
+   "real_s": [0.48, 0.72],
+   "real_s_from": "parkour_front_tuck (0.22-0.25s open at 280 deg to touchdown)",
+   "game_s": [0.48, 0.72],
+   "body": "Legs kick open toward landing zone while arms spread wide (+34..40 deg out) for balance and head spots the floor",
+   "evidence": { "basis": "measured", "from": "parkour_front_tuck" }
+  },
+  {
+   "name": "land_squash",
+   "source": "parkour_front_tuck",
+   "real_s": [0.72, 0.82],
+   "real_s_from": "parkour_front_tuck (0.08-0.10s impact absorption squash)",
+   "game_s": [0.72, 0.82],
+   "body": "Soles contact ground cleanly with zero lateral drag and torso absorbs vertically down (-0.44 st) into split leg bend",
+   "evidence": { "basis": "measured", "from": "parkour_front_tuck" }
+  },
+  {
+   "name": "settle",
+   "source": "r6_proc_air",
+   "real_s": [0.82, 1.08],
+   "real_s_from": "r6_proc_air (0.24-0.26s springy rise back to balanced stance)",
+   "game_s": [0.82, 1.08],
+   "body": "Smooth elastic spring rise back to tall grounded ready stance finishing clean 360-degree pitch cycle",
+   "evidence": { "basis": "measured", "from": "r6_proc_air" }
+  }
+ ],
+ "owner_rejections": [],
+ "reading_cues": [
+  "Clear crouch anticipation and tall upward arm set before rotating backward/forward",
+  "Compact tucked somersault silhouette near +190/-188 deg apex high above floor",
+  "Wide open spot & asymmetrical cushioned impact squash without foot skating"
+ ],
+ "mistakes": [
+  "Flipping directly off the floor without an upward chest/arm set",
+  "Keeping straight un-tucked legs through apex (reads like a stiff stick)",
+  "Sliding soles across the floor during crouch push-off or landing touchdown"
+ ],
+ "r6_translation": {
+  "no_knee": "Fold straight R6 legs at +80..+96 deg hip pitch with lift <= 0.44 st and -0.18 st forward slide to sell knee-to-chest tuck",
+  "no_elbow": "Swing arms symmetrically/slightly offset overhead (+146..162 deg) for set, pull down to shins (+70..76 deg) at tuck, then flare outward (+36..40 deg) on open/land"
+ },
+ "build": {
+  "builder": "locomotion",
+  "tool": "proc_air.build_flip",
+  "flips": ["BackFlip", "FrontFlip"]
+ },
+ "checks": [
+  {
+   "id": "duration_band",
+   "measure": "clip_seconds",
+   "range": [0.9, 1.25],
+   "why": "Athletic standing/punch flip fits real+game 1.0-1.15s rhythm without floaty slow-mo"
+  },
+  {
+   "id": "apex_height",
+   "measure": "torso_drop_studs",
+   "stat": "min",
+   "range": [-3.0, -2.2],
+   "why": "Torso rises >= 2.2 studs at inverted apex (-drop <= -2.2) so head clears floor cleanly"
+  },
+  {
+   "id": "landing_squash",
+   "measure": "torso_drop_studs",
+   "stat": "max",
+   "range": [0.3, 0.58],
+   "why": "Deep grounded crouch/squash impact absorption (~0.42-0.46 st drop)"
+  },
+  {
+   "id": "no_floor_sink",
+   "measure": "lowest_part_studs",
+   "stat": "min",
+   "range": [-0.15, 0.15],
+   "why": "Rigid parts never dip significantly below floor ground plane across flip or landing"
+  },
+  {
+   "id": "leg_tuck_slide",
+   "measure": "leg_slide_studs",
+   "leg": "R",
+   "stat": "max",
+   "range": [0.3, 0.65],
+   "why": "R6 leg slide pulls sole up cleanly into tucked crouch while staying inside safe hip_gap bounds"
+  }
+ ]
+}

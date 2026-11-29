@@ -1,0 +1,153 @@
+{
+ "schema": 3,
+ "name": "fast_lean_sprint",
+ "move": "Fast aggressively leaned-down torso R6 sprint locomotion loop (`FastLeanSprint`)",
+ "direction": "FastLeanSprint",
+ "category": "locomotion",
+ "research_list": [
+  "CommunitySprint approved R6 sprint measurements (`kit/anim/cycle_presets.json`)",
+  "Novacheck 1998 sprinting mechanics & duty factor timings",
+  "Parallax R6 vocabulary & craft lessons (`kit/lessons/anim.md` #47, #90, `r6_vocab.json`)"
+ ],
+ "sources": [
+  {
+   "id": "community_sprint",
+   "cite": "Parallax Approved CommunitySprint Preset (cycle_presets.json)",
+   "url": "kit/anim/cycle_presets.json#sprint",
+   "took": "4-phase step kinematics: F_leg +59.1 deg to -76.6 deg, slides [-0.39..1.08] st, torso lean 13.5..17.2 deg, turn +-17.9 deg, cross-body hand path y=2.73..3.46 st",
+   "measured": "cycle=34f @60fps (0.567s), F_leg swing +59.11 deg / B_leg -76.55 deg, lean mean 14.9 deg, twist +-17.87 deg"
+  },
+  {
+   "id": "novacheck_sprint",
+   "cite": "Novacheck (1998) The Biomechanics of Running, Gait & Posture 7(1):77-95",
+   "url": "https://doi.org/10.1016/S0966-6362(97)00038-6",
+   "took": "Sprinting trunk lean 25-35 deg during high-speed drive phase, flight phase >=18% of cycle, duty factor ~0.35-0.44",
+   "measured": "duty factor 0.35-0.44, flight window ~0.08-0.12s per stride, cycle period 0.45-0.58s"
+  },
+  {
+   "id": "owner_brief",
+   "cite": "Owner User Request (2026-11-27)",
+   "url": "conversation://user_request",
+   "took": "Sprint must look very fast with an aggressively leaned-down torso, utilizing the full Parallax animation pipeline",
+   "measured": "cycle target 28-30f @60fps (0.47-0.50s), added +18 deg torso lean over CommunitySprint baseline (~32 deg total)"
+  }
+ ],
+ "phases": [
+  {
+   "name": "contact",
+   "source": "community_sprint",
+   "real_s": [0.0, 0.06],
+   "real_s_from": "kit/anim/cycle_presets.json sprint phase 0 (0.00-0.06s)",
+   "game_s": [0.0, 0.05],
+   "body": "Lead leg strikes ahead (+58..+64 deg) under leaned torso (~32 deg), trail leg extends far back (-75 deg), shoulders counter-twist +-19 deg while opposite hand drives forward across midline",
+   "evidence": {
+    "basis": "measured",
+    "from": "community_sprint"
+   }
+  },
+  {
+   "name": "down",
+   "source": "community_sprint",
+   "real_s": [0.06, 0.14],
+   "real_s_from": "kit/anim/cycle_presets.json sprint phase 1 (0.06-0.14s)",
+   "game_s": [0.05, 0.12],
+   "body": "Weight absorbs into stance leg near vertical while pelvis dips cleanly (~0.07 st) and trail leg whips past with R6 up+forward fake-knee slide",
+   "evidence": {
+    "basis": "measured",
+    "from": "community_sprint"
+   }
+  },
+  {
+   "name": "passing",
+   "source": "community_sprint",
+   "real_s": [0.14, 0.21],
+   "real_s_from": "kit/anim/cycle_presets.json sprint phase 2 (0.14-0.21s)",
+   "game_s": [0.12, 0.19],
+   "body": "Swing leg pulls forward beneath leaned chest (slide y=+0.17, z=+0.63 st), stance leg drives back into triple-extension behind body",
+   "evidence": {
+    "basis": "measured",
+    "from": "community_sprint"
+   }
+  },
+  {
+   "name": "flight_mirror",
+   "source": "novacheck_sprint",
+   "real_s": [0.21, 0.48],
+   "real_s_from": "Novacheck (1998) duty 0.35-0.44 cycle 0.45-0.58s (0.21-0.48s)",
+   "game_s": [0.19, 0.467],
+   "body": "Airborne push-off transitions smoothly with ~0.94 step asymmetry into mirrored left-lead contact and full loop closure back to frame 0",
+   "evidence": {
+    "basis": "measured",
+    "from": "novacheck_sprint"
+   }
+  }
+ ],
+ "owner_rejections": [],
+ "reading_cues": [
+  "Aggressive leaned-down torso (~30-35 deg forward) balanced by a steady level head looking straight downrange",
+  "Fake-knee passing leg slides pulling feet under the chest instead of straight-rod splits",
+  "Forward fist crossing slightly inward toward chest-head height with clean figure-8 motion arcs"
+ ],
+ "mistakes": [
+  "Using rigid hip-only pendulums without R6 angle/phase slides (looks like stiff mechanical marching / splits)",
+  "Tilting head down with the torso instead of countering torso lean + twist completely",
+  "Swinging arms straight out sideways (airplane wings) or freezing loop seam transitions"
+ ],
+ "r6_translation": {
+  "no_knee": "Slide passing leg upward and forward into Torso space (`cycle_r6` knob knee=1.15) to fake knee tuck on straight 2-stud R6 blocks",
+  "no_elbow": "Pump forward fist across midline to chest-head height (`arm_cross=0.14`) with 1-frame drag offset and steady 2-frame head counter-lag"
+ },
+ "build": {
+  "builder": "locomotion",
+  "tool": "cycle_r6",
+  "kind": "sprint",
+  "params": {
+   "lean": 18.0,
+   "cycle": 28,
+   "scale": 1.08,
+   "knee": 1.15,
+   "arm_cross": 0.14,
+   "asym": 0.94,
+   "offsets": {"arms": 1, "head": 2, "body.lean": 1}
+  },
+  "key_help": "Built with cycle_r6 sprint learned from CommunitySprint -> pose_r6.py baked on R6_IK.blend -> profile / silhouette / snaps / pose_sheet / look_r6"
+ },
+ "checks": [
+  {
+   "id": "lean_down",
+   "measure": "torso_lean_deg",
+   "stat": "mean",
+   "range": [24, 42],
+   "why": "novacheck_sprint + owner_brief: fast sprint requires aggressive 25-36 deg leaned-down torso"
+  },
+  {
+   "id": "twist_range",
+   "measure": "torso_yaw_range_deg",
+   "range": [20, 55],
+   "why": "community_sprint: counter-rotating shoulders (~+-18 deg -> ~36 deg range) drive arm & leg opposition"
+  },
+  {
+   "id": "leg_pitch_span",
+   "measure": "leg_pitch_deg",
+   "leg": "R",
+   "stat": "range",
+   "range": [100, 175],
+   "why": "community_sprint: wide athletic sprint leg scissor without stiff short shuffling"
+  },
+  {
+   "id": "r6_leg_slide",
+   "measure": "leg_slide_studs",
+   "leg": "R",
+   "stat": "range",
+   "range": [0.15, 1.5],
+   "why": "community_sprint + Lesson #47: R6 fake-knee tuck uses 0.3-1.3 stud slides under the leaned body"
+  },
+  {
+   "id": "floor_clean",
+   "measure": "lowest_part_studs",
+   "stat": "min",
+   "range": [-0.30, 0.25],
+   "why": "Lesson #9 + novacheck_sprint: sole center skims floor (>= 0 in metrics) while tilted R6 leg box corner naturally dips -0.5*sin(tilt) up to -0.25 st"
+  }
+ ]
+}

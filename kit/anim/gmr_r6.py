@@ -191,7 +191,13 @@ def to_clip(qpos_list, mjm, name, fps=30):
 def retarget(npz_path, name="gmr_r6"):
     import mujoco
     os.makedirs(OUT, exist_ok=True)
-    sk = json.load(open(os.path.join(ROOT, "_artifacts", "kimodo", "somaskel77.json"), encoding="utf-8"))
+    skel_path = os.path.join(ROOT, "_artifacts", "kimodo", "somaskel77.json")
+    if not os.path.isfile(skel_path):
+        raise FileNotFoundError(
+            f"gmr_r6 missing required Kimodo skeleton metadata: {skel_path} (Kimodo/GMR is not shipped in this checkout)"
+        )
+    with open(skel_path, encoding="utf-8") as fh:
+        sk = json.load(fh)
     npz = np.load(npz_path)
     xml = os.path.join(OUT, "r6.xml")
     cfgp = os.path.join(OUT, "soma_to_r6.json")

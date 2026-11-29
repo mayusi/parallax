@@ -20,6 +20,11 @@ Arm.R/L, FKLeg.R/L, Main Controller); never `obj.copy()` the armature; evaluate 
   `kit answer anim <name> --reroute` and every lesson is answered again for the new route (a copied answer
   does not count).
 
+## A SWORD MOVE: the procedural route, legs, and `kit anim auto` (2026-11-28)
+- **The route & stance**: new sword moves belong on `proc_blade` (`--blade <gesture>`, `--footwork planted|turning`), with `stance_pass` standing >= 1.3 studs wide, capped lead leg slide, step landing 4 frames before Hit, and `"recovery": "back" | "none"` bringing the lead foot back to guard on trailing `rest` beats.
+- **`kit anim auto <Name> --dossier <move> [--blade <gesture>] [--intent ...]`** (`kit/anim/autoloop.py`): keeps the move's design untouched when gate-clean and jitter-free; otherwise searches efforts and taste knobs while holding all gates, removes jitter above the loved band (`owner_judge.py`) at minimum drift from the design, and reports generator gaps -> `build/auto/<Name>/run_<K>/`.
+- **`kit anim taste` (rejected 1/10, 2026-11-28)**: making or serving a tap session refuses and quotes the owner's verdict; `--learn` and `--show` still read saved taps (`kit anim candidates ... --taste`).
+
 ## LOOK at the move, large, beside its reference (the studio route's A0, 2026-11-12)
 A pose was judged from 360 x 450 views framed on a sphere round the clip (the body a third of the picture, the blade out
 of it, a flash ball on the tip at the Hit) and nobody saw the move's reference beside it. Now:
@@ -419,7 +424,8 @@ Every sword move he loved had its key poses designed and corrected BEFORE the in
     them as the sheet; his yes is to the file AS IT WAS (its content, not its bytes): any change to it since makes
     the yes stale. The 213 posed files of 11-14 are frozen in `blocks/_before_blocking_posed.json` (that list
     excuses posed files only). Not asked: a posed file the owner made his own `.blend` of (`kit anim edit`).
-    `kit anim tune` rewrites a posed file per candidate: a posed move made after the rule cannot be tuned before
+    `kit/anim/tune.py` (a library a generator script imports — `from tune import tune`; no `kit anim`
+    command runs it) rewrites a posed file per candidate: a posed move made after the rule cannot be tuned before
     his yes.
   - NOT locked: a hit reaction (simulated from an impulse: it has no key poses - the lock says so); and, never
     read by the lock (card r66z): a `.blend` source and its bake, a keyframe spec, a gait, an import.
@@ -565,6 +571,11 @@ track drives) · a background Studio window plays at 6-10 Hz (time playtests off
 not a light hit (the head whip saturates) · a cut swung in front of the chest hides behind the torso from the game
 camera (check blade seen %, cheat the yaw, widen the follow-through - never a wind-up) · the verdict cap counts NEW
 dossiers without the owner's own score (3), not the `verdict pending` list of inferred ones.
+
+## Runtime modules (`src/kit/`)
+- **AnimGrip**: auto-attached by `AnimRoot.client.luau` whenever a `Tool` with a `Handle` is equipped (opt out via `KitNoAutoGrip = true` attribute on character or Tool; optional `KitGripPoint` / `KitHandOffset` attributes).
+- **Moves**: auto-served on new games by starter `src/server/MovesBootstrap.server.luau` for every compiled `ReplicatedStorage.KitMoves.<Set>`.
+- **AnimAim** / **AnimProp** / **AnimCurve**: `AnimAim.barrel(...)` wires via `KitAim = true` on `ReplicatedStorage.kit` (requires a descendant `Muzzle` + `KitAimTarget`); `AnimProp.attach` / `AnimProp.play` step character-locked props; `AnimCurve.fromSequence` exports 30 Hz CurveAnimations when humans need Curve Editor assets (60 fps combat stays `KeyframeSequence`).
 
 ## Read next
 `reference/04-rigs-*.md` · `reference/05-procedural-locomotion-*.md` · `reference/07-weapon-movesets-*.md` ·

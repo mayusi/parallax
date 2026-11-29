@@ -120,8 +120,61 @@ next();
 </script></body></html>"""
 
 
+# A TASTE session's page (kit/anim/taste_session.py, manifest "kind": "taste", 2026-11-28): one pair at a time, the
+# better one or about the same, nothing else asked - and nothing revealed until the end (a pair's axis, named after the
+# tap, would tell him what the next pair of that axis is about)
+TASTE_PAGE = """<!doctype html><html><head><meta charset="utf-8"><title>Taste</title>
+<style>
+:root{--bg:#f6f6f8;--fg:#111;--card:#fff;--line:#d9d9de;--accent:#2b59c3;--soft:#6b6b75}
+@media (prefers-color-scheme:dark){:root{--bg:#16171a;--fg:#eee;--card:#202227;--line:#34363c;--accent:#7aa2ff;--soft:#a3a3ad}}
+body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.45 system-ui,sans-serif}
+main{max-width:1500px;margin:0 auto;padding:16px}
+h1{font-size:19px;margin:0} .sub{color:var(--soft);margin:2px 0 12px}
+.bar{height:6px;background:var(--line);border-radius:3px;overflow:hidden;margin-bottom:12px}
+.bar i{display:block;height:100%;background:var(--accent);width:0}
+.pair{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:8px}
+.card b{font-size:17px} .card img{width:100%;display:block;border-radius:4px;margin-top:6px}
+.btns{display:flex;gap:10px;justify-content:center;margin:14px 0;flex-wrap:wrap}
+button{font:inherit;padding:11px 24px;border-radius:6px;border:1px solid var(--line);background:var(--card);color:var(--fg);cursor:pointer}
+button:hover{border-color:var(--accent)}
+.done{display:none;text-align:center;padding:10px;border:1px solid var(--accent);border-radius:8px;margin-bottom:12px}
+@media (max-width:900px){.pair{grid-template-columns:1fr}}
+</style></head><body><main>
+<h1 id="title"></h1>
+<div class="sub">Which of the two do you like better? Only one thing differs. Arrow keys: &larr; A, &rarr; B, &darr; about the same.</div>
+<div class="bar"><i id="bar"></i></div><div class="sub" id="count"></div>
+<div class="done" id="done">Every pair has a tap - thank you, it is saved. You can stop here; more taps make it surer.</div>
+<div class="pair">
+<div class="card"><b>A</b><img id="ga" alt="A"></div>
+<div class="card"><b>B</b><img id="gb" alt="B"></div></div>
+<div class="btns"><button data-w="a">&larr; A is better</button><button data-w="tie">&darr; About the same</button><button data-w="b">B is better &rarr;</button></div>
+</main><script>
+let cur=null,busy=false;
+async function next(){const r=await fetch('/next');cur=await r.json();
+ document.getElementById('title').textContent=cur.title;
+ const n=cur.pairs_total,v=cur.pairs_voted;
+ document.getElementById('count').textContent=v+' of '+n+' pairs have a tap ('+cur.session_votes+' taps)';
+ document.getElementById('bar').style.width=(100*v/Math.max(1,n))+'%';
+ document.getElementById('done').style.display=(v>=n)?'block':'none';
+ document.getElementById('ga').src='/file?p='+encodeURIComponent(cur.a_gif);
+ document.getElementById('gb').src='/file?p='+encodeURIComponent(cur.b_gif);busy=false;}
+async function vote(w){if(!cur||busy)return;busy=true;const c=cur;
+ await fetch('/vote',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({clip:c.clip,a:c.a,b:c.b,winner:w==='a'?c.a:w==='b'?c.b:'tie'})});
+ next();}
+document.querySelectorAll('button').forEach(b=>b.onclick=()=>vote(b.dataset.w));
+document.addEventListener('keydown',e=>{const k=e.key;
+ if(k==='ArrowLeft'||k==='1'){e.preventDefault();vote('a');}
+ if(k==='ArrowDown'||k===' '||k==='2'){e.preventDefault();vote('tie');}
+ if(k==='ArrowRight'||k==='3'){e.preventDefault();vote('b');}});
+next();
+</script></body></html>"""
+
+
 def serve(manifest_path, port=8766):
-    man = json.load(open(manifest_path, encoding="utf-8"))
+    with open(manifest_path, encoding="utf-8") as fh:
+        man = json.load(fh)
+    taste = man.get("kind") == "taste"
     allowed = set()
     pairs = []
     for clip, d in man["clips"].items():
@@ -167,7 +220,7 @@ def serve(manifest_path, port=8766):
             if not self._local():
                 return self._send(403, b"forbidden", "text/plain")
             if self.path == "/" or self.path.startswith("/?"):
-                return self._send(200, PAGE.encode("utf-8"), "text/html; charset=utf-8")
+                return self._send(200, (TASTE_PAGE if taste else PAGE).encode("utf-8"), "text/html; charset=utf-8")
             if self.path == "/next":
                 done = votes()
                 count = {}
@@ -180,7 +233,12 @@ def serve(manifest_path, port=8766):
                     a, b = b, a
                 d = man["clips"][clip]
                 body = {"title": man.get("title", "Pairwise"), "clip": clip, "a": a, "b": b, "a_gif": d["versions"][a],
-                        "b_gif": d["versions"][b], "reference": d["reference"], "done": len(done), "tally": tally()}
+                        "b_gif": d["versions"][b], "reference": d["reference"], "done": len(done)}
+                if taste:                                  # (progress, never the tally: names stay hidden)
+                    body.update(pairs_total=len(pairs), pairs_voted=sum(1 for p in pairs if count.get(p, 0) > 0),
+                                session_votes=sum(count.get(p, 0) for p in pairs))
+                else:
+                    body["tally"] = tally()
                 return self._send(200, json.dumps(body).encode("utf-8"), "application/json")
             if self.path.startswith("/file?p="):
                 from urllib.parse import unquote
@@ -230,6 +288,15 @@ def main(argv):
         return 0
     if argv[:1] == ["serve"]:
         port = int(argv[argv.index("--port") + 1]) if "--port" in argv else 8766
+        try:
+            with open(argv[1], encoding="utf-8") as fh:
+                kind = json.load(fh).get("kind")
+        except (OSError, ValueError, AttributeError):
+            kind = None
+        if kind == "taste":  # (REJECTED by the owner 2026-11-28, 1/10 - B6 of the anim deep dive: never served again)
+            print("pairwise: REFUSED - a taste session's tapping page: the owner rejected the taste session 1/10 "
+                  "(2026-11-28, kit/knowledge/vault/anim/verdicts/taste-session--2026-11-28.md)")
+            return 2
         serve(argv[1], port)
         return 0
     print(__doc__)

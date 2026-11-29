@@ -1,10 +1,17 @@
 --!strict
--- kit/core/anim/motion.luau — Engine-agnostic animation motion steps, metadata merging, MotionBricks & loco-pack.
+-- kit/core/anim/motion.luau — Engine-agnostic animation motion steps, metadata merging, and Anim v3.2 tool runners.
 local Config = require("../../lib/config")
 local Paths = require("./paths")
 local Run = require("../../lib/run")
 
 local Motion = {}
+
+local function ensureParent(path: string)
+	local dir = string.match(path, "^(.*)[/\\][^/\\]+$")
+	if dir and #dir > 0 then
+		Config.ensureDir(dir)
+	end
+end
 
 function Motion.motionStep(name: string, clipPath: string, label: string?): Run.Step
 	return Run.content(label or `motion {name}`, Run.tool("python"), { "kit/anim/metrics.py", clipPath })
@@ -103,10 +110,7 @@ end
 
 function Motion.directStep(prompt: string, outPath: string, extraArgs: { string }?): () -> Run.Step
 	return function()
-		local dir = string.match(outPath, "^(.*)[/\\][^/\\]+$")
-		if dir and #dir > 0 then
-			Config.ensureDir(dir)
-		end
+		ensureParent(outPath)
 		local argv = { "kit/anim/action_director.py", prompt, "--out", outPath }
 		if extraArgs then
 			for _, a in extraArgs do
@@ -119,10 +123,7 @@ end
 
 function Motion.stylizeStep(inPath: string, outPath: string, preset: string?, rig: string?): () -> Run.Step
 	return function()
-		local dir = string.match(outPath, "^(.*)[/\\][^/\\]+$")
-		if dir and #dir > 0 then
-			Config.ensureDir(dir)
-		end
+		ensureParent(outPath)
 		local argv = {
 			"kit/anim/stylize_r6.py",
 			inPath,
@@ -136,6 +137,68 @@ function Motion.stylizeStep(inPath: string, outPath: string, preset: string?, ri
 			table.insert(argv, rig)
 		end
 		return Run.content("anim stylize", Run.tool("python"), argv, { KIT_BUILD = Config.path("build") })
+	end
+end
+
+function Motion.visionStep(sub: string, args: { string }): () -> Run.Step
+	return function()
+		local argv = { "kit/anim/anim_vision.py", sub }
+		for _, a in args do
+			table.insert(argv, a)
+		end
+		return Run.content(`anim vision {sub}`, Run.tool("python"), argv, { KIT_BUILD = Config.path("build") })
+	end
+end
+
+function Motion.nativeStep(archetype: string, outPath: string, extraArgs: { string }?): () -> Run.Step
+	return function()
+		ensureParent(outPath)
+		local argv = { "kit/anim/r6_native_synth.py", "--archetype", archetype, "--out", outPath }
+		if extraArgs then
+			for _, a in extraArgs do
+				table.insert(argv, a)
+			end
+		end
+		return Run.content(`anim native ({archetype})`, Run.tool("python"), argv, { KIT_BUILD = Config.path("build") })
+	end
+end
+
+function Motion.mocapStep(srcPath: string, outPath: string, extraArgs: { string }?): () -> Run.Step
+	return function()
+		ensureParent(outPath)
+		local argv = { "kit/anim/video_mocap.py", srcPath, "--out", outPath }
+		if extraArgs then
+			for _, a in extraArgs do
+				table.insert(argv, a)
+			end
+		end
+		return Run.content("anim mocap", Run.tool("python"), argv, { KIT_BUILD = Config.path("build") })
+	end
+end
+
+function Motion.syncPairStep(specPath: string, outDir: string, extraArgs: { string }?): () -> Run.Step
+	return function()
+		Config.ensureDir(outDir)
+		local argv = { "kit/anim/sync_pair.py", specPath, "--out-dir", outDir }
+		if extraArgs then
+			for _, a in extraArgs do
+				table.insert(argv, a)
+			end
+		end
+		return Run.content("anim sync-pair", Run.tool("python"), argv, { KIT_BUILD = Config.path("build") })
+	end
+end
+
+function Motion.secondaryStep(sub: string, inPath: string, outPath: string, extraArgs: { string }?): () -> Run.Step
+	return function()
+		ensureParent(outPath)
+		local argv = { "kit/anim/secondary_layer.py", sub, inPath, "--out", outPath }
+		if extraArgs then
+			for _, a in extraArgs do
+				table.insert(argv, a)
+			end
+		end
+		return Run.content(`anim secondary {sub}`, Run.tool("python"), argv, { KIT_BUILD = Config.path("build") })
 	end
 end
 

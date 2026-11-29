@@ -130,7 +130,9 @@ function Probe.lookBundle(name: string, rigName: string, spot: { number }?): (st
 end
 
 function Probe.playBundle(name: string, rigName: string): (string?, string?)
-	local clipPath = Config.build("animations") .. `/{name}.clip.json`
+	local clipPath = if rigName == "R6" and fs.isFile(`{Config.build("animations")}/{name}_R6.clip.json`)
+		then `{Config.build("animations")}/{name}_R6.clip.json`
+		else Config.build("animations") .. `/{name}.clip.json`
 	local modelPath = `{Config.path("animOut")}/{if rigName == "R6" then name else `{name}_{rigName}`}.model.json`
 	if not fs.isFile(clipPath) or not fs.isFile(modelPath) then
 		return nil, `no {clipPath} / {modelPath} — run: lune run kit anim {name}`

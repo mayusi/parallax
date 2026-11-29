@@ -71,11 +71,23 @@ def views_for(d):
     return ["--views", "3", *reach], ("three-quarter", "game")
 
 
-def render(c, out_dir, cam=("--views", "3")):
-    """look_r6 on the owner's rig -> (frames dir, fidelity) or (None, why)"""
+PICK_SIZE = 280         # a view's pane in a card's gif, px
+BLADE_PICK_SIZE = 360   # ... for a move with a blade (2026-11-26: he judged the demonic sword's cards at 280 px, the
+#                         blade a few pixels wide); its blade is drawn dark steel too (look_r6 --dark-blade)
+
+
+def render(c, out_dir, cam=("--views", "3"), size=None):
+    """look_r6 on the owner's rig -> (frames dir, fidelity) or (None, why); a clip with a sword track renders larger
+    with a dark blade. size: the pane in px (None: the pick sheet's)"""
     tag = c["id"].split("/")[-1]
+    try:
+        with open(c["clip"], encoding="utf-8") as fh:
+            blade = isinstance(json.load(fh).get("sword"), dict)
+    except (OSError, ValueError):
+        blade = False
+    size_args = ["--size", str(size or (BLADE_PICK_SIZE if blade else PICK_SIZE))] + (["--dark-blade"] if blade else [])
     p = subprocess.run([BLENDER, "-b", os.environ.get("PARALLAX_R6_RIG") or "assets/rigs/R6_IK.blend", "--disable-autoexec", "--python-exit-code", "2", "-P",
-                        "kit/anim/look_r6.py", "--", tag, "--clip", c["clip"], "--out", out_dir, *cam, "--size", "280"],
+                        "kit/anim/look_r6.py", "--", tag, "--clip", c["clip"], "--out", out_dir, *cam, *size_args],
                        capture_output=True, text=True, encoding="utf-8", errors="replace")
     verdict = None
     for line in reversed((p.stdout or "").splitlines()):
@@ -172,11 +184,13 @@ def nearest_loved(clip, group="combat", only=None):
     owner compares it with what he already loves): by the R6 vocabulary profile (r6_vocab.measures: each limb's slide and
     turn range, its motion share and peak speed), each measure scaled by its spread over the loved set - the owner's
     'love' clips of the dossier's category (game licence), the same set the vocabulary is calibrated on
-    -> (id, its words, its clip) or None"""
+    -> (id, its words, its clip) or None (also when the rated library is not on this machine - it is local and
+    git-ignored: the cards are then drawn without a loved clip, never a crash)"""
     import numpy as np
     import r6_vocab as RV
-    sys.path.insert(0, os.path.join(HERE, "..", "..", "diagnostics"))
-    import translate_test as TT
+    import loved_lib as TT
+    if not TT.available():
+        return None
     LIMB = (("Right Arm", "Right Arm"), ("Left Arm", "Left Arm"), ("kick_leg", "Right Leg"), ("support_leg", "Left Leg"))
     MS = ("slide_p95", "rot_range", "moving", "peak_speed")
 
@@ -192,7 +206,10 @@ def nearest_loved(clip, group="combat", only=None):
                     continue
             elif lb["owner_verdict"] != "love" or lb["licence"] != "game" or lb["group"] != group:
                 continue
-            c = TT.loved_clip(lb["id"])[0]
+            try:
+                c = TT.loved_clip(lb["id"])[0]
+            except OSError:                                   # (a label whose clip file is not on this machine)
+                continue
             if len(c["times"]) < (15 if only else 30) or "Right Leg" not in c["joints"]:
                 continue
             bank.append((lb["id"], lb.get("text") or lb["id"], c, feat(c)))

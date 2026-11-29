@@ -744,6 +744,11 @@ return function(Cli: any)
 					`-- tidy: {#dupes} pair(s) of near-duplicate {dept} lessons - merge them: lune run kit vault garden {dept}`
 				)
 			end
+			-- a guard that crashed let the work through ungated: said at the next start (kit/lib/guardlog.luau)
+			local crashed = require("../lib/guardlog").line()
+			if crashed then
+				print(crashed)
+			end
 			-- the loose ends: the owner's asks first (this lane's before the rest), so none is forgotten between sessions
 			local ends = Board.looseEnds(Board.tasks())
 			if #ends.ask + #ends.unsure + #ends.rework > 0 then

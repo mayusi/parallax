@@ -1,0 +1,385 @@
+{
+ "schema": 1,
+ "name": "RoundhouseKick",
+ "dossier": "roundhouse_kick",
+ "round": 0,
+ "seed": 5086,
+ "builder": "proc_kick",
+ "efforts": 2,
+ "reach": {
+  "time": [
+   1.0,
+   2.0
+  ],
+  "weight": [
+   1.5,
+   1.0
+  ],
+  "space": [
+   1.0,
+   1.0
+  ],
+  "flow": [
+   1.0,
+   2.0
+  ]
+ },
+ "intent": "aggressive",
+ "change": "round 0: the dossier's keys spread over the four effort sliders",
+ "parents": [],
+ "candidates": [
+  {
+   "id": "RoundhouseKick/r0/c0",
+   "sliders": {
+    "time": 0.12,
+    "weight": 0.81,
+    "space": 0.14,
+    "flow": -0.42,
+    "arms": "technique"
+   },
+   "lineage": [
+    "dossier:roundhouse_kick"
+   ],
+   "clip": "build/candidates/RoundhouseKick/round_0/c0.clip.json",
+   "hit_t": 0.25,
+   "seconds": 0.7,
+   "warnings": [
+    "Left Arm rot_range 16.2 < loved p10 30.73"
+   ],
+   "intent_read": {
+    "intent": "aggressive",
+    "tempo_deg_s": 1821.0,
+    "snap_frames": 6,
+    "amp_deg": 182.1
+   },
+   "gallery": {
+    "role": "spread",
+    "mean": 0.0,
+    "std": 1.0,
+    "spacing": 0.1183,
+    "proposed": false
+   }
+  },
+  {
+   "id": "RoundhouseKick/r0/c4",
+   "sliders": {
+    "time": 0.72,
+    "weight": 0.41,
+    "space": 0.98,
+    "flow": -0.98,
+    "arms": "technique"
+   },
+   "lineage": [
+    "dossier:roundhouse_kick"
+   ],
+   "clip": "build/candidates/RoundhouseKick/round_0/c4.clip.json",
+   "hit_t": 0.2,
+   "seconds": 0.48,
+   "warnings": [
+    "Left Arm rot_range 28.7 < loved p10 30.73"
+   ],
+   "intent_read": {
+    "intent": "aggressive",
+    "tempo_deg_s": 2596.5,
+    "snap_frames": 4,
+    "amp_deg": 173.1
+   },
+   "gallery": {
+    "role": "spread",
+    "mean": 0.0,
+    "std": 1.0,
+    "spacing": 0.1986,
+    "proposed": false
+   }
+  },
+  {
+   "id": "RoundhouseKick/r0/c16",
+   "sliders": {
+    "time": -0.69,
+    "weight": 0.69,
+    "space": -0.87,
+    "flow": -0.88,
+    "arms": "technique"
+   },
+   "lineage": [
+    "dossier:roundhouse_kick"
+   ],
+   "clip": "build/candidates/RoundhouseKick/round_0/c16.clip.json",
+   "hit_t": 0.3,
+   "seconds": 0.88,
+   "warnings": [
+    "Left Arm rot_range 19.5 < loved p10 30.73"
+   ],
+   "intent_read": {
+    "intent": "aggressive",
+    "tempo_deg_s": 1794.0,
+    "snap_frames": 6,
+    "amp_deg": 179.4
+   },
+   "gallery": {
+    "role": "spread",
+    "mean": 0.0,
+    "std": 1.0,
+    "spacing": 0.1927,
+    "proposed": false
+   }
+  },
+  {
+   "id": "RoundhouseKick/r0/c18",
+   "sliders": {
+    "time": -0.19,
+    "weight": 0.86,
+    "space": 0.81,
+    "flow": -0.94,
+    "arms": "technique"
+   },
+   "lineage": [
+    "dossier:roundhouse_kick"
+   ],
+   "clip": "build/candidates/RoundhouseKick/round_0/c18.clip.json",
+   "hit_t": 0.266667,
+   "seconds": 0.78,
+   "warnings": [
+    "Left Arm rot_range 25.9 < loved p10 30.73"
+   ],
+   "intent_read": {
+    "intent": "aggressive",
+    "tempo_deg_s": 1873.0,
+    "snap_frames": 6,
+    "amp_deg": 187.3
+   },
+   "gallery": {
+    "role": "spread",
+    "mean": 0.0,
+    "std": 1.0,
+    "spacing": 0.1183,
+    "proposed": false
+   }
+  }
+ ],
+ "rejected": [
+  {
+   "id": "RoundhouseKick/r0/c1",
+   "sliders": {
+    "time": -0.46,
+    "weight": 0.61,
+    "space": -0.97,
+    "flow": -0.62,
+    "arms": "technique"
+   },
+   "why": [
+    "physics: snaps ['Right Arm']"
+   ]
+  },
+  {
+   "id": "RoundhouseKick/r0/c2",
+   "sliders": {
+    "time": -0.88,
+    "weight": 0.99,
+    "space": 0.04,
+    "flow": -0.49,
+    "arms": "technique"
+   },
+   "why": [
+    "physics: snaps ['Right Arm']"
+   ]
+  },
+  {
+   "id": "RoundhouseKick/r0/c3",
+   "sliders": {
+    "time": 0.86,
+    "weight": 0.84,
+    "space": 0.72,
+    "flow": -0.82,
+    "arms": "technique"
+   },
+   "why": [
+    "physics: snaps ['Right Arm', 'Right Leg']"
+   ]
+  },
+  {
+   "id": "RoundhouseKick/r0/c5",
+   "sliders": {
+    "time": -0.95,
+    "weight": 0.64,
+    "space": 0.44,
+    "flow": -0.64,
+    "arms": "technique"
+   },
+   "why": [
+    "intent: reads proper (1523.1 deg/s), asked aggressive"
+   ]
+  },
+  {
+   "id": "RoundhouseKick/r0/c7",
+   "sliders": {
+    "time": -0.79,
+    "weight": 0.89,
+    "space": 0.31,
+    "flow": -0.51,
+    "arms": "technique"
+   },
+   "why": [
+    "physics: snaps ['Right Arm', 'Right Leg']"
+   ]
+  },
+  {
+   "id": "RoundhouseKick/r0/c8",
+   "sliders": {
+    "time": -0.38,
+    "weight": 0.56,
+    "space": -0.46,
+    "flow": -0.54,
+    "arms": "technique"
+   },
+   "why": [
+    "physics: snaps ['Right Arm', 'Right Leg']"
+   ]
+  },
+  {
+   "id": "RoundhouseKick/r0/c9",
+   "sliders": {
+    "time": -0.05,
+    "weight": 0.44,
+    "space": 0.87,
+    "flow": -0.84,
+    "arms": "technique"
+   },
+   "why": [
+    "physics: snaps ['Right Arm']"
+   ]
+  },
+  {
+   "id": "RoundhouseKick/r0/c10",
+   "sliders": {
+    "time": 0.61,
+    "weight": 0.94,
+    "space": -0.29,
+    "flow": -0.73,
+    "arms": "technique"
+   },
+   "why": [
+    "physics: snaps ['Right Arm', 'Right Leg']"
+   ]
+  },
+  {
+   "id": "RoundhouseKick/r0/c11",
+   "sliders": {
+    "time": 0.53,
+    "weight": 0.77,
+    "space": -0.23,
+    "flow": -0.86,
+    "arms": "technique"
+   },
+   "why": [
+    "physics: snaps ['Right Arm', 'Right Leg']"
+   ]
+  },
+  {
+   "id": "RoundhouseKick/r0/c12",
+   "sliders": {
+    "time": 0.21,
+    "weight": 0.78,
+    "space": 0.64,
+    "flow": -0.91,
+    "arms": "technique"
+   },
+   "why": [
+    "physics: snaps ['Right Arm', 'Right Leg']"
+   ]
+  },
+  {
+   "id": "RoundhouseKick/r0/c15",
+   "sliders": {
+    "time": -0.53,
+    "weight": 0.74,
+    "space": -0.05,
+    "flow": -0.59,
+    "arms": "technique"
+   },
+   "why": [
+    "intent: reads proper (1561.7 deg/s), asked aggressive"
+   ]
+  },
+  {
+   "id": "RoundhouseKick/r0/c17",
+   "sliders": {
+    "time": 0.45,
+    "weight": 0.71,
+    "space": -0.14,
+    "flow": -0.8,
+    "arms": "technique"
+   },
+   "why": [
+    "physics: snaps ['Right Arm']"
+   ]
+  },
+  {
+   "id": "RoundhouseKick/r0/c19",
+   "sliders": {
+    "time": 0.39,
+    "weight": 0.51,
+    "space": 0.37,
+    "flow": -0.76,
+    "arms": "technique"
+   },
+   "why": [
+    "physics: snaps ['Right Arm', 'Right Leg']"
+   ]
+  },
+  {
+   "id": "RoundhouseKick/r0/c20",
+   "sliders": {
+    "time": 0.96,
+    "weight": 0.46,
+    "space": 0.55,
+    "flow": -0.96,
+    "arms": "technique"
+   },
+   "why": [
+    "physics: snaps ['Right Arm']"
+   ]
+  },
+  {
+   "id": "RoundhouseKick/r0/c23",
+   "sliders": {
+    "time": 0.81,
+    "weight": 0.54,
+    "space": -0.39,
+    "flow": -0.72,
+    "arms": "technique"
+   },
+   "why": [
+    "physics: snaps ['Right Arm', 'Right Leg']"
+   ]
+  }
+ ],
+ "gallery": {
+  "model": "nothing learned yet (0 candidate(s) shown, no pick or rejection of the owner's on them)",
+  "pool": 9,
+  "measure": "motion",
+  "sheet": [
+   0.1183,
+   0.2204
+  ],
+  "first_built": [
+   0.0475,
+   0.1874
+  ],
+  "roles": {
+   "spread": 4
+  },
+  "diversity_min": 0.2337,
+  "diversity_clones": 0,
+  "evidence": {
+   "rounds": 0,
+   "shown": 0,
+   "picks": 0,
+   "pairs": 0,
+   "rejected": 0,
+   "all_bad_rounds": 0,
+   "other_generator": 0
+  },
+  "unshown": 5
+ }
+}

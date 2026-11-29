@@ -262,7 +262,7 @@ def seat_off_hand(clip, rig):
 
 
 def apply(src, spec, rig):
-    fps = int(src.get("fps") or 30)
+    fps = round(float(src.get("fps") or 30))
     dt = 1.0 / fps
     times = list(src["times"])
     hits = [h for h in hit_times(src, rig, spec) if 0.0 < h < times[-1]]

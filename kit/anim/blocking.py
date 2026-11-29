@@ -797,6 +797,93 @@ def freeze(anims, today=None):
     return path, names
 
 
+# THE SWORD ROUTE (the owner's pick 2026-11-28, "Sword route + legs"): a NEW sword move is made on the PROCEDURAL weapon
+# route - its gesture (assets/animations/gestures/<g>.json) through the efforts, the springs and the gates to candidates
+# he picks from (proc_blade) - never from keyed poses in a strike move file. His words: 2026-11-04/05 "USE THE PIPELIE
+# PROPERLY" / "make sure ur using the procedural pipeline properly" (seven keyed weapon pieces rejected in a day), and
+# 2026-11-26, after three keyed rounds of the demonic sword made by a scratch generator (all 1-2/10): "are u sure ur
+# using parallaxs full animation capability". Free: a move made before the blocking rule (blocks/_before_blocking.json,
+# every keyed move file there is), a move that holds no sword, one keyed with the OWNER's own poses (his .blend edits
+# read into blocks/<Name>.edits.json, or keys carrying his arm poses: copied exactly, ruling 4), and one he waived:
+# kit approve anim <Name> "<his words>" --by owner --waive route
+LOCKS = os.path.join("board", "locks.json")
+
+
+def route_waived(name, locks=None):
+    """the owner's waiver of the sword route for one move (board/locks.json waivers.anim, by the owner, its steps naming
+    "route" or none) - mirrors kit/lib/locks.luau Locks.waiver as proc_dossier.locked does"""
+    try:
+        with open(locks or LOCKS, encoding="utf-8") as fh:
+            L = json.load(fh)
+    except (OSError, ValueError):
+        return False
+    w = ((L.get("waivers") or {}).get("anim") or {}).get(name)
+    owner = (isinstance(w, dict) and str(w.get("who", "owner")).lower() == "owner"
+             and str(w.get("by", w.get("who", ""))).strip().lower().startswith("owner"))
+    return bool(owner and (not isinstance(w.get("steps"), list) or "route" in w["steps"]))
+
+
+def route_held(name, move_path, anims, before=None, locks=None):
+    """-> why a NEW sword move keyed in a strike move file may not be made on that route ('' = it may)"""
+    if name in (before if before is not None else before_rule(anims)):
+        return ""
+    try:
+        with open(move_path, encoding="utf-8") as fh:
+            move = json.load(fh)
+    except (OSError, ValueError, TypeError):
+        return ""                                            # (unreadable: the lock that reads its poses says so)
+    if not isinstance(move.get("sword"), dict):
+        return ""                                            # (no sword: an unarmed strike or a kick keyed by hand)
+    if os.path.isfile(os.path.join(anims, "blocks", f"{name}.edits.json")) or any(
+            isinstance(k, dict) and k.get("arms_pose") for k in move.get("keys") or []):
+        return ""                                            # (the owner's own poses, copied exactly)
+    if route_waived(name, locks):
+        return ""
+    return ("it is a NEW sword move keyed as a strike move file, and a new sword move is made on the procedural weapon "
+            "route (its gesture -> the efforts -> the springs -> candidates he picks from), never from keyed poses: the "
+            "owner, 2026-11-05 'make sure ur using the procedural pipeline properly'; 2026-11-26, after three keyed rounds "
+            "of the demonic sword, 'are u sure ur using parallaxs full animation capability'")
+
+
+def route_lock(pairs, anims, locks=None):
+    """[(name, kind, where, gesture)] (the pairs the blocking lock reads) -> {"held": {name: words}, "free": {name:
+    words}, "dossier": {name: its dossier or None}}. kind move: a strike move file; blade: a move dossier - with a gesture
+    it IS the procedural route (free), without one it is held as the strike move file it is built on, if any; pose: a
+    hand-posed file (<Name>.pose.json), held like a keyed one unless it is the owner's own (<Name>.blend: kit anim edit)
+    or was posed before its rule (blocks/_before_blocking_posed.json)"""
+    out = {"held": {}, "free": {}, "dossier": {}}
+    before = before_rule(anims)
+    posed = posed_before(anims)
+    for name, kind, where, gesture in pairs:
+        why, dossier = "", None
+        if kind == "move":
+            why = route_held(name, where, anims, before, locks)
+        elif kind == "blade" and not gesture:
+            import proc_dossier as DS
+            dossier = where or DS.snake(name)
+            try:
+                b = DS.require(dossier)["build"]
+            except SystemExit:
+                b = {}
+            if b.get("builder") in STRIKE_BUILDERS and isinstance(b.get("move_file"), str):
+                why = route_held(name, b["move_file"], anims, before, locks)
+        elif kind == "pose" and name not in posed and not os.path.isfile(os.path.join(anims, f"{name}.blend")):
+            why = route_held(name, where, anims, set(), locks)
+            why = why.replace("keyed as a strike move file", "hand-posed in a pose file") if why else ""
+        out["held" if why else "free"][name] = why or "it is made on the procedural route, made before the rule, holds no sword, " \
+                                                     "carries the owner's own poses or was waived by him"
+        out["dossier"][name] = dossier
+    return out
+
+
+def how_to_route(name, dossier=None):
+    d = dossier or "<its move dossier>"
+    return (f"make {name} on the procedural weapon route: design its gesture (assets/animations/gestures/<gesture>.json, "
+            f"kind blade), then lune run kit anim block {name} --sheet --proc {d} --blade <gesture> -> the owner's yes -> "
+            f"lune run kit anim candidates {name} --dossier {d} --blade <gesture>; keyed only with his words: lune run kit "
+            f"approve anim {name} \"<his words>\" --by owner --waive route")
+
+
 def his_yes(ap):
     """a recorded approval counts only as the owner's own, with the poses he saw, under those poses' id -> why not
     ('' = it counts). A record typed by hand without them is no yes"""
@@ -985,9 +1072,11 @@ def rhythm(poses):
 
 # ---------------------------------------------------------------- the gif (the held poses at their real timing)
 def gif(folder):
-    """the sheet's own renders of the blocking from the player's camera as a gif that plays in real time: EVERY pose,
-    each shown for as long as it is held (a blocking's plan renders every pose's own frame, so a pose held for one
-    frame is in it too). Each frame names its pose and its hold -> the gif's path"""
+    """the sheet's own renders of the blocking as a gif that plays in real time: EVERY pose, each shown for as long as
+    it is held (a blocking's plan renders every pose's own frame, so a pose held for one frame is in it too). Filmed
+    from the sheet's FRONT THREE-QUARTER (pose_sheet.BLOCKING_LEAD_VIEW; a sheet planned before it: the player's
+    camera). Each frame names its pose and its hold, and says plainly that these are HELD POSES - the owner judges
+    motion (2026-11-26: held poses from behind read 'horrible' and 'stiff') -> the gif's path"""
     from PIL import Image, ImageDraw
     import pose_sheet as PS
     with open(os.path.join(folder, "plan.json"), encoding="utf-8") as fh:
@@ -996,10 +1085,11 @@ def gif(folder):
         m = json.load(fh)
     if not (pl.get("strip_frames") or []):
         raise ValueError("the sheet was made without strips: there is nothing to play")
+    view = PS.BLOCKING_LEAD_VIEW if PS.BLOCKING_LEAD_VIEW in (pl.get("strip_views") or []) else "player"
     poses = m["poses"]
     ims, durs, carry = [], [], 0.0
     for p in poses:
-        path = os.path.join(folder, "frames", f"strip_player_{int(p['frame']):04d}.png")
+        path = os.path.join(folder, "frames", f"strip_{view}_{int(p['frame']):04d}.png")
         if not os.path.isfile(path):
             raise ValueError(f"the render of pose {p['k']} (frame {p['frame']}) is missing ({path})")
         im = Image.open(path).convert("RGB")
@@ -1007,6 +1097,7 @@ def gif(folder):
             im = im.resize((GIF_WIDTH, int(round(im.height * GIF_WIDTH / im.width))), Image.LANCZOS)
         d = ImageDraw.Draw(im)
         PS.label(d, (0, 0), f"POSE {p['k']} of {len(poses)}   {p['t']:.2f} s   held {p['hold_s']:.2f} s", PS.font(20, True))
+        PS.label(d, (0, im.height - 30), "HELD POSES - the motion comes after your yes", PS.font(16, True))
         # a gif counts time in hundredths of a second (and shows nothing under 20 ms): the rounding is carried on,
         # so the whole plays in real time
         want = float(p["hold_s"]) * 1000.0 + carry
@@ -1064,11 +1155,31 @@ def _main(argv):
         m = _manifest(argv[1]) or {}
         return emit("pass", f"anim blocking gif: {path.replace(os.sep, '/')} (the held poses at their real timing)",
                     next_words(m) if m.get("name") else "none - proceed", gif=path.replace(os.sep, "/"))
-    if cmd not in ("make", "note", "approve", "state", "kept", "lock", "freeze") or (len(argv) < 2 and cmd != "freeze"):
+    if cmd not in ("make", "note", "approve", "state", "kept", "lock", "route", "freeze") or (len(argv) < 2 and cmd != "freeze"):
         print(__doc__)
         return 1
     name = argv[1] if len(argv) > 1 else ""
     anims = flag(argv, "--anims", os.path.join("assets", "animations"))
+    if cmd == "route":
+        pairs = []
+        for a in argv[1:]:
+            if a.startswith("--"):
+                break
+            bits = a.split("=", 2)
+            if len(bits) < 3 or bits[1] not in ("move", "blade", "pose") or not bits[0]:
+                return emit("fail", f"anim sword route: '{a}' is not <Name>=move=<move.json>, <Name>=blade=<dossier>[=<gesture>] "
+                                    "or <Name>=pose=<pose.json>", "lune run kit anim <Name>")
+            where, gesture = bits[2], None
+            if bits[1] == "blade":
+                where, _, gesture = bits[2].partition("=")
+            pairs.append((bits[0], bits[1], where, gesture or None))
+        r = route_lock(pairs, anims)
+        if not r["held"]:
+            return emit("pass", f"anim sword route: {len(pairs)} move(s) free on their route", "none - proceed", **r)
+        first = next(p[0] for p in pairs if p[0] in r["held"])
+        names = ", ".join(sorted(r["held"]))
+        return emit("fail", f"anim {first}: STOP - {r['held'][first]}" + (f" - held: {names}" if len(r["held"]) > 1 else ""),
+                    how_to_route(first, r["dossier"].get(first)), **r)
     if cmd == "lock":
         pairs = []
         for a in argv[1:]:

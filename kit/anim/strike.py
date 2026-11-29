@@ -93,6 +93,11 @@ def slerp(a, b, t):
     c = float(np.clip(np.dot(a, b), -1.0, 1.0))
     if c > 1 - 1e-6:
         return unit(a + (b - a) * t)
+    if c < -1 + 1e-6:
+        ref = np.array([1.0, 0.0, 0.0]) if abs(a[0]) < 0.9 else np.array([0.0, 1.0, 0.0])
+        axis = unit(np.cross(a, ref))
+        ang = math.pi * float(t)
+        return unit(a * math.cos(ang) + np.cross(axis, a) * math.sin(ang))
     w = math.acos(c)
     return (math.sin((1 - t) * w) * a + math.sin(t * w) * b) / math.sin(w)
 
@@ -937,7 +942,7 @@ def blade_edges(tips, grips, fps, start=None, end=None):
 
 
 def generate(move, _floors=None, _pushes=None):
-    fps = int(move.get("fps") or 30)
+    fps = round(float(move.get("fps") or 30))
     sword = move.get("sword") or {}
     spacing = float(sword.get("grip", 0.75))
     blade = float(sword.get("length", 4.6))

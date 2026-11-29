@@ -1,0 +1,4900 @@
+{
+ "about": "The owner's verdicts on animations, as data (kit anim verdict <Name> <loved|good|ok|bad|horrible> \"why\"). The style book (kit anim book) calibrates against them: what separates loved from rejected. Words are the owner's, quoted where recorded.",
+ "verdicts": {
+  "RefSprintRig": [
+   {
+    "verdict": "loved",
+    "date": "2026-10-11",
+    "note": "'AN AMAZING RUNNING ANIMATION WELL DONE' - but 'the legs sometimes snap weirdly' (measured: single-frame spikes, and the 30 fps import dropped every other frame)"
+   }
+  ],
+  "CommunitySprint": [
+   {
+    "verdict": "good",
+    "date": "2026-10-11",
+    "note": "the community walk / sprint imports were 'not bad at all'; on the owner's rig this sprint was loved (RefSprintRig)"
+   }
+  ],
+  "CommunityWalk": [
+   {
+    "verdict": "good",
+    "date": "2026-10-11",
+    "note": "'not bad at all'"
+   }
+  ],
+  "RigRun": [
+   {
+    "verdict": "bad",
+    "date": "2026-10-11",
+    "note": "'thats a bad running animation' - rule-built key poses"
+   }
+  ],
+  "RigRun2": [
+   {
+    "verdict": "horrible",
+    "date": "2026-10-11",
+    "note": "'genuinely horrible' - matched every angle number; legs splayed (rigid swings, no slides), airplane arms"
+   }
+  ],
+  "SwordCombo": [
+   {
+    "verdict": "ok",
+    "date": "2026-10-11",
+    "note": "the imported UAL2 combo on R6: 'actually cool but a lot of improvement required' - big body motion (dives, lunges) reads on R6"
+   }
+  ],
+  "ClaymoreLight1": [
+   {
+    "verdict": "horrible",
+    "date": "2026-10-11",
+    "note": "Claymore v1 (mocap folded to R6, re-armed): 'so bad'"
+   }
+  ],
+  "ClaymoreLight2": [
+   {
+    "verdict": "horrible",
+    "date": "2026-10-11",
+    "note": "Claymore v1: 'so bad'"
+   }
+  ],
+  "ClaymoreLight3": [
+   {
+    "verdict": "horrible",
+    "date": "2026-10-11",
+    "note": "Claymore v1: 'so bad'"
+   }
+  ],
+  "ClaymoreCombo": [
+   {
+    "verdict": "horrible",
+    "date": "2026-10-11",
+    "note": "Claymore v1: 'so bad'"
+   }
+  ],
+  "ClaymoreHit1": [
+   {
+    "verdict": "horrible",
+    "date": "2026-10-11",
+    "note": "greatsword hits on punch-reference bodies: 'THEY LOOK HORRIBLE MAN'"
+   }
+  ],
+  "ClaymoreHit2": [
+   {
+    "verdict": "horrible",
+    "date": "2026-10-11",
+    "note": "'THEY LOOK HORRIBLE MAN'"
+   }
+  ],
+  "ClaymoreHit3": [
+   {
+    "verdict": "horrible",
+    "date": "2026-10-11",
+    "note": "'THEY LOOK HORRIBLE MAN'"
+   }
+  ],
+  "ClaymoreHit4": [
+   {
+    "verdict": "horrible",
+    "date": "2026-10-11",
+    "note": "'THEY LOOK HORRIBLE MAN'"
+   }
+  ],
+  "ClaymoreComboBw": [
+   {
+    "verdict": "horrible",
+    "date": "2026-10-11",
+    "note": "'THEY LOOK HORRIBLE MAN'"
+   }
+  ],
+  "CraftJab": [
+   {
+    "verdict": "horrible",
+    "date": "2026-10-11",
+    "note": "owner 2026-10-11 21:50: 'genuinely horrible, 3/10 at best' - authored from 8 key poses; my Opus judges had it 4.2-5.0"
+   }
+  ],
+  "CraftCross": [
+   {
+    "verdict": "horrible",
+    "date": "2026-10-11",
+    "note": "owner 2026-10-11 21:50: 'genuinely horrible, 3/10 at best' - authored from 8 key poses; my Opus judges had it 4.2-5.0"
+   }
+  ],
+  "CraftHook": [
+   {
+    "verdict": "horrible",
+    "date": "2026-10-11",
+    "note": "owner 2026-10-11 21:50: 'genuinely horrible, 3/10 at best' - authored from 8 key poses; my Opus judges had it 4.2-5.0"
+   }
+  ],
+  "CraftUppercut": [
+   {
+    "verdict": "horrible",
+    "date": "2026-10-11",
+    "note": "owner 2026-10-11 21:50: 'genuinely horrible, 3/10 at best' - authored from 8 key poses; my Opus judges had it 4.2-5.0"
+   }
+  ],
+  "CraftSlip": [
+   {
+    "verdict": "horrible",
+    "date": "2026-10-11",
+    "note": "owner 2026-10-11 21:50: 'genuinely horrible, 3/10 at best' - authored from 8 key poses; my Opus judges had it 4.2-5.0"
+   }
+  ],
+  "CraftBlock": [
+   {
+    "verdict": "horrible",
+    "date": "2026-10-11",
+    "note": "owner 2026-10-11 21:50: 'genuinely horrible, 3/10 at best' - authored from 8 key poses; my Opus judges had it 4.2-5.0"
+   }
+  ],
+  "CraftHitReact": [
+   {
+    "verdict": "horrible",
+    "date": "2026-10-11",
+    "note": "owner 2026-10-11 21:50: 'genuinely horrible, 3/10 at best' - authored from 8 key poses; my Opus judges had it 4.2-5.0"
+   }
+  ],
+  "CraftIdle": [
+   {
+    "verdict": "horrible",
+    "date": "2026-10-11",
+    "note": "owner 2026-10-11 21:50: 'genuinely horrible, 3/10 at best' - authored from 8 key poses; my Opus judges had it 4.2-5.0"
+   }
+  ],
+  "CraftChain1": [
+   {
+    "verdict": "horrible",
+    "date": "2026-10-11",
+    "note": "owner 2026-10-11 21:50: 'genuinely horrible, 3/10 at best' - authored from 8 key poses; my Opus judges had it 4.2-5.0"
+   }
+  ],
+  "CraftChain2": [
+   {
+    "verdict": "horrible",
+    "date": "2026-10-11",
+    "note": "owner 2026-10-11 21:50: 'genuinely horrible, 3/10 at best' - authored from 8 key poses; my Opus judges had it 4.2-5.0"
+   }
+  ],
+  "GSCraftDiagonal": [
+   {
+    "verdict": "horrible",
+    "date": "2026-10-11",
+    "note": "owner 2026-10-11 21:50: 'genuinely horrible, 3/10 at best' - authored from 8 key poses; my Opus judges had it 4.2-5.0"
+   }
+  ],
+  "GSCraftHorizontal": [
+   {
+    "verdict": "horrible",
+    "date": "2026-10-11",
+    "note": "owner 2026-10-11 21:50: 'genuinely horrible, 3/10 at best' - authored from 8 key poses; my Opus judges had it 4.2-5.0"
+   }
+  ],
+  "GSCraftOverhead": [
+   {
+    "verdict": "horrible",
+    "date": "2026-10-11",
+    "note": "owner 2026-10-11 21:50: 'genuinely horrible, 3/10 at best' - authored from 8 key poses; my Opus judges had it 4.2-5.0"
+   }
+  ],
+  "GSCraftBlock": [
+   {
+    "verdict": "horrible",
+    "date": "2026-10-11",
+    "note": "owner 2026-10-11 21:50: 'genuinely horrible, 3/10 at best' - authored from 8 key poses; my Opus judges had it 4.2-5.0"
+   }
+  ],
+  "GSCraftHitReact": [
+   {
+    "verdict": "horrible",
+    "date": "2026-10-11",
+    "note": "owner 2026-10-11 21:50: 'genuinely horrible, 3/10 at best' - authored from 8 key poses; my Opus judges had it 4.2-5.0"
+   }
+  ],
+  "McoSwordCombo": [
+   {
+    "verdict": "bad",
+    "date": "2026-10-11",
+    "note": "owner 2026-10-11: raw pro mocap on R6 - 'I like the fluid motion, the TORSO is good, the arms and legs are bad'"
+   },
+   {
+    "verdict": "bad",
+    "date": "2026-10-11",
+    "note": "owner 2026-10-11: 'they all look BAD' - non-Roblox sources (pro mocap / hand-keyed humanoid) folded onto R6; owner: take R6 animations from the DevForum instead"
+   }
+  ],
+  "KiGsAttack": [
+   {
+    "verdict": "bad",
+    "date": "2026-10-11",
+    "note": "owner 2026-10-11: 'they all look BAD' - non-Roblox sources (pro mocap / hand-keyed humanoid) folded onto R6; owner: take R6 animations from the DevForum instead"
+   }
+  ],
+  "KiGsIdle": [
+   {
+    "verdict": "bad",
+    "date": "2026-10-11",
+    "note": "owner 2026-10-11: 'they all look BAD' - non-Roblox sources (pro mocap / hand-keyed humanoid) folded onto R6; owner: take R6 animations from the DevForum instead"
+   }
+  ],
+  "KiHitReact": [
+   {
+    "verdict": "bad",
+    "date": "2026-10-11",
+    "note": "owner 2026-10-11: 'they all look BAD' - non-Roblox sources (pro mocap / hand-keyed humanoid) folded onto R6; owner: take R6 animations from the DevForum instead"
+   }
+  ],
+  "HqM1a": [
+   {
+    "verdict": "loved",
+    "date": "2026-10-11",
+    "note": "owner 2026-10-11: 'WOW THOSE ARE AMAZING' - native R6 'High Quality R6 Combat Animations' (Creator Store 125909948357929, starkillstreak) on the rig, no fold; the QUALITY BAR"
+   }
+  ],
+  "HqM2a": [
+   {
+    "verdict": "loved",
+    "date": "2026-10-11",
+    "note": "owner 2026-10-11: 'WOW THOSE ARE AMAZING' - native R6 'High Quality R6 Combat Animations' (Creator Store 125909948357929, starkillstreak) on the rig, no fold; the QUALITY BAR"
+   }
+  ],
+  "HqM3a": [
+   {
+    "verdict": "loved",
+    "date": "2026-10-11",
+    "note": "owner 2026-10-11: 'WOW THOSE ARE AMAZING' - native R6 'High Quality R6 Combat Animations' (Creator Store 125909948357929, starkillstreak) on the rig, no fold; the QUALITY BAR"
+   }
+  ],
+  "HqM5a": [
+   {
+    "verdict": "loved",
+    "date": "2026-10-11",
+    "note": "owner 2026-10-11: 'WOW THOSE ARE AMAZING' - native R6 'High Quality R6 Combat Animations' (Creator Store 125909948357929, starkillstreak) on the rig, no fold; the QUALITY BAR"
+   }
+  ],
+  "HqUptilt": [
+   {
+    "verdict": "loved",
+    "date": "2026-10-11",
+    "note": "owner 2026-10-11: 'WOW THOSE ARE AMAZING' - native R6 'High Quality R6 Combat Animations' (Creator Store 125909948357929, starkillstreak) on the rig, no fold; the QUALITY BAR"
+   }
+  ],
+  "HqDownSlam": [
+   {
+    "verdict": "loved",
+    "date": "2026-10-11",
+    "note": "owner 2026-10-11: 'WOW THOSE ARE AMAZING' - native R6 'High Quality R6 Combat Animations' (Creator Store 125909948357929, starkillstreak) on the rig, no fold; the QUALITY BAR"
+   }
+  ],
+  "HqDashW": [
+   {
+    "verdict": "loved",
+    "date": "2026-10-11",
+    "note": "owner 2026-10-11: 'WOW THOSE ARE AMAZING' - native R6 'High Quality R6 Combat Animations' (Creator Store 125909948357929, starkillstreak) on the rig, no fold; the QUALITY BAR"
+   }
+  ],
+  "HqIdle": [
+   {
+    "verdict": "loved",
+    "date": "2026-10-11",
+    "note": "owner 2026-10-11: 'WOW THOSE ARE AMAZING' - native R6 'High Quality R6 Combat Animations' (Creator Store 125909948357929, starkillstreak) on the rig, no fold; the QUALITY BAR"
+   }
+  ],
+  "HqRun": [
+   {
+    "verdict": "loved",
+    "date": "2026-10-11",
+    "note": "owner 2026-10-11: 'WOW THOSE ARE AMAZING' - native R6 'High Quality R6 Combat Animations' (Creator Store 125909948357929, starkillstreak) on the rig, no fold; the QUALITY BAR"
+   }
+  ],
+  "HqHit1": [
+   {
+    "verdict": "loved",
+    "date": "2026-10-11",
+    "note": "owner 2026-10-11: 'WOW THOSE ARE AMAZING' - native R6 'High Quality R6 Combat Animations' (Creator Store 125909948357929, starkillstreak) on the rig, no fold; the QUALITY BAR"
+   }
+  ],
+  "HqM1b": [
+   {
+    "verdict": "loved",
+    "date": "2026-10-11",
+    "note": "owner 2026-10-11: 'WOW THOSE ARE AMAZING' - native R6 'High Quality R6 Combat Animations' (Creator Store 125909948357929, starkillstreak) on the rig, no fold; the QUALITY BAR"
+   }
+  ],
+  "HqM4a": [
+   {
+    "verdict": "loved",
+    "date": "2026-10-11",
+    "note": "owner 2026-10-11: 'WOW THOSE ARE AMAZING' - native R6 'High Quality R6 Combat Animations'; the QUALITY BAR"
+   }
+  ],
+  "GsM1": [
+   {
+    "verdict": "horrible",
+    "date": "2026-10-12",
+    "note": "owner 2026-10-12: '3/10 GREATSWORD MOVESET ... WE LITERALLY HAVE A HUGE CATALOG TO LEARN FROM' - authored from scratch with loved TIMING numbers; matching numbers did not make the poses good"
+   }
+  ],
+  "GreatswordSideCut": [
+   {
+    "verdict": "loved",
+    "date": "2026-10-18",
+    "note": "WOW WOW WOW JUST WOW HOLY SHIT THATS AMAZING IM GENIUNLY IMPRESSED GOOD JOB DUDE OBVIOUSLY ITS ONLY TORSO AND ARMS BUT WOW (2026-10-18, v2: poses rebuilt to the loved slashes' torso-frame SHAPE)"
+   }
+  ],
+  "GsComboChain": [
+   {
+    "verdict": "good",
+    "date": "2026-10-18",
+    "note": "NOT BAD AT ALL DUDE THE SWINGS ARE SO NICE ... for sum reason im seeing quick flashes of maybe som bug ... the legs tho are the issue EVERYTHING ELSE IS WONDERFUL HOLY SHIT GOOD JOB (2026-10-18: the 4-cut combo, planted HQ-style legs)"
+   },
+   {
+    "verdict": "loved",
+    "date": "2026-10-18",
+    "note": "you DID A GREAT JOB WOAH ... THIS IS AMAZING (2026-10-18, combo v2: flashes fixed, legs crouch + slide in like the loved HQ pack)"
+   }
+  ],
+  "KatanaChain": [
+   {
+    "verdict": "bad",
+    "date": "2026-10-18",
+    "note": "ehhhh now the quality has shotdown 10 folds ... i meant aggresicve as in cool but this looks really bad so far (2026-10-18, katana combo v1: compressed 0.6 s cuts, kendo stamps, flash-step)"
+   },
+   {
+    "verdict": "good",
+    "date": "2026-10-18",
+    "note": "THAT LOOKS AMAZING but the teleportation over head looks so underexxagerated its not nice plus the teleportation effect should make him look like he is moving side to side that he hazes and then teleports above (2026-10-18, katana v2: cuts loved, the finisher too small; wants a side-to-side haze before the teleport)"
+   },
+   {
+    "verdict": "loved",
+    "date": "2026-10-18",
+    "note": "holy shit THAT WAS AMAZING i think the only thing i ever have problem with is ur leg animations thats it like the placements etc espcially when were going for aggresive type anime (2026-10-18, katana v3: haze + exaggerated finisher)"
+   },
+   {
+    "verdict": "bad",
+    "date": "2026-10-18",
+    "note": "ye not like that the legs not like that at all how about u try multiple things with legs only and ill rate them i guess (2026-10-18, the anime-legs pass: deep lunges, lead switches, chambered knee)"
+   },
+   {
+    "verdict": "bad",
+    "date": "2026-10-18",
+    "note": "even the arms by the way have started to look bad (2026-10-18: the left arm sank 44-66 pct into the chest)"
+   },
+   {
+    "verdict": "bad",
+    "date": "2026-10-18",
+    "note": "the sword itself u have like not properly animated in alot of the poses its messed up (2026-10-18: a greatsword blade, the roll never keyed)"
+   },
+   {
+    "verdict": "good",
+    "date": "2026-10-19",
+    "note": "current and DRAG are the best (2026-10-19: the smooth combo with his own underhip arms)"
+   }
+  ],
+  "KatanaFootW": [
+   {
+    "verdict": "horrible",
+    "date": "2026-10-18",
+    "note": "HELL NO its awful man go back to square one cause u geneiunly degraded alot (2026-10-18, weighted footwork; every leg round after the loved katana v3 was worse)"
+   }
+  ],
+  "Katana4Kiriage": [
+   {
+    "verdict": "bad",
+    "date": "2026-10-18",
+    "note": "THE UNDERHIP NEEDS WORK THE ARMS AND SWORD (2026-10-18: the arm-clearance push straightened its arms out front)"
+   },
+   {
+    "verdict": "bad",
+    "date": "2026-10-18",
+    "note": "the underhip swing dosent begin like that its weird man please rereview the underhip attack (2026-10-18: the side wind-up)"
+   },
+   {
+    "verdict": "bad",
+    "date": "2026-10-18",
+    "note": "well the thing is the underhip is he turns the sword around like a 180 degree angle and slashes upwards (2026-10-18: the gedan-waki wind-up was the wrong move)"
+   },
+   {
+    "verdict": "bad",
+    "date": "2026-10-18",
+    "note": "no man the underhip still looks bad why havent u been doing a dossier run on it (2026-10-18: the turn-over keyed without research: no pause, arms thrown overhead)"
+   },
+   {
+    "verdict": "bad",
+    "date": "2026-10-19",
+    "note": "ill show u what i mean how u did it wrong (2026-10-19: he re-keyed the arms in Katana4KiriageEdit.blend - the hilt starts at the RIGHT hip blade down, rises DIAGONALLY across the front to high over the left shoulder)"
+   },
+   {
+    "verdict": "loved",
+    "date": "2026-10-19",
+    "note": "FINALLY U GOT IT HOLY SH ok (2026-10-19: the underhip with his own arm poses copied exactly - arms_pose from Katana4KiriageEdit.blend, our fast timing)"
+   }
+  ],
+  "Katana5Shunpo": [
+   {
+    "verdict": "ok",
+    "date": "2026-10-18",
+    "note": "the overhead teleportation hit smack the arms are abit need abit of fixing (2026-10-18: arms out level like a spear thrust)"
+   }
+  ],
+  "KatanaChainOverlap": [
+   {
+    "verdict": "good",
+    "date": "2026-10-19",
+    "note": "current and DRAG are the best (2026-10-19: arms + head trail the torso 0-2 / 3 frames per cut)"
+   }
+  ],
+  "KatanaChainStepped": [
+   {
+    "verdict": "ok",
+    "date": "2026-10-19",
+    "note": "stepped is nice but u messed up the udnerhip in it (2026-10-19: the stepped preview still had the OLD underhip - rendered before his arm poses)"
+   }
+  ],
+  "KatanaKaeshi": [
+   {
+    "verdict": "ok",
+    "date": "2026-10-25",
+    "note": "it's like a katana slash or a weird one. And it's very messed up. The hands are not proper, but it's nice. I like the legs and the torso, but the hands are kind of messed up (owner 2026-10-25; word mapped to ok by Claude from the mixed review - owner may correct)"
+   }
+  ],
+  "GunIdle": [
+   {
+    "verdict": "ok",
+    "date": "2026-10-26",
+    "note": "Gun Idle And Gun Reload Are chill (also: the gun is too small and isnt on my hand properly) (owner 2026-10-26; word mapped to ok by Claude: the owner rated idle and reload equally 'chill' - first recorded as good by mistake; owner may correct)"
+   }
+  ],
+  "GunReload": [
+   {
+    "verdict": "ok",
+    "date": "2026-10-26",
+    "note": "Gun Idle And Gun Reload Are chill but the gun reload can be more dante stylized (the gun is too small, not on my hand properly) (owner 2026-10-26; word mapped to ok by Claude - owner may correct)"
+   }
+  ],
+  "DTTrigger": [
+   {
+    "verdict": "horrible",
+    "date": "2026-11-04",
+    "note": "NONE BOTH LOOK HORRIBLEE"
+   }
+  ],
+  "DTTriggerBurst": [
+   {
+    "verdict": "horrible",
+    "date": "2026-11-04",
+    "note": "NONE BOTH LOOK HORRIBLEE"
+   }
+  ],
+  "DTTriggerV2A": [
+   {
+    "verdict": "horrible",
+    "date": "2026-11-04",
+    "note": "STILL HORRIBLE IT DOSENT LOOK COOL MAKE A COOL TWIRL OR SOME IT LOOKS HORRIBLE MAN"
+   }
+  ],
+  "DTTriggerV2B": [
+   {
+    "verdict": "horrible",
+    "date": "2026-11-04",
+    "note": "STILL HORRIBLE IT DOSENT LOOK COOL MAKE A COOL TWIRL OR SOME IT LOOKS HORRIBLE MAN"
+   }
+  ],
+  "DTTwirlPlant": [
+   {
+    "verdict": "bad",
+    "date": "2026-11-04",
+    "note": "No, still bad"
+   }
+  ],
+  "DTDrillSpin": [
+   {
+    "verdict": "horrible",
+    "date": "2026-11-04",
+    "note": "IT LOOKS HORRIBLE AND THE LEGS LOOK HORRIBLE TOO omdays"
+   },
+   {
+    "verdict": "bad",
+    "date": "2026-11-04",
+    "note": "All bad - round 0, every one of the 8 (c0 c2 c3 c4 c5 c7 c8 c9): stilts, slow upright spin, blade flops, cousins"
+   }
+  ],
+  "DTDrillSpin4": [
+   {
+    "verdict": "horrible",
+    "date": "2026-11-04",
+    "note": "IT LOOKS HORRIBLE AND THE LEGS LOOK HORRIBLE TOO omdays"
+   }
+  ],
+  "SwordTrickCut": [
+   {
+    "verdict": "bad",
+    "date": "2026-11-04",
+    "note": "All bad - round 0 (rebuilt), every one of the 8 (c2 c4 c5 c8 c10 c12 c14 c15): stilts, arm-only swing, cousins"
+   }
+  ],
+  "DemonicSword1": [
+   {
+    "verdict": "horrible",
+    "date": "2026-11-26",
+    "note": "I WONT SAY ANYTHING FIGURE IT OUT ON UR SELF CAUSE SO FAR THE ANIMATIONS IM SEEING IN THE GIFS LOOK HORRIBLE GENIUNLY (2026-11-26, on the three blocking gifs of direction A)"
+   },
+   {
+    "verdict": "bad",
+    "date": "2026-11-26",
+    "note": "man if i keep just telling you to fix them over and over it wont fix anything are u sure ur using parallaxs full animation capability further more its like u cant get the slashes upto quality and espcially never the leg movement no fludiity no feeling no nothing just stiff r6 animations is what u keep making its annoying (2026-11-26, round 2: the redone key poses, front view)"
+   },
+   {
+    "verdict": "horrible",
+    "date": "2026-11-26",
+    "note": "not yet at all all 3 look like utter shit (2026-11-26, round 3: the real 60 fps motion with drag, moving holds, crouched stamping legs, front + game camera gifs)"
+   }
+  ],
+  "DemonicSword2": [
+   {
+    "verdict": "horrible",
+    "date": "2026-11-26",
+    "note": "I WONT SAY ANYTHING FIGURE IT OUT ON UR SELF CAUSE SO FAR THE ANIMATIONS IM SEEING IN THE GIFS LOOK HORRIBLE GENIUNLY (2026-11-26, on the three blocking gifs of direction A)"
+   },
+   {
+    "verdict": "bad",
+    "date": "2026-11-26",
+    "note": "man if i keep just telling you to fix them over and over it wont fix anything are u sure ur using parallaxs full animation capability further more its like u cant get the slashes upto quality and espcially never the leg movement no fludiity no feeling no nothing just stiff r6 animations is what u keep making its annoying (2026-11-26, round 2: the redone key poses, front view)"
+   },
+   {
+    "verdict": "horrible",
+    "date": "2026-11-26",
+    "note": "not yet at all all 3 look like utter shit (2026-11-26, round 3: the real 60 fps motion with drag, moving holds, crouched stamping legs, front + game camera gifs)"
+   }
+  ],
+  "DemonicSword3": [
+   {
+    "verdict": "horrible",
+    "date": "2026-11-26",
+    "note": "I WONT SAY ANYTHING FIGURE IT OUT ON UR SELF CAUSE SO FAR THE ANIMATIONS IM SEEING IN THE GIFS LOOK HORRIBLE GENIUNLY (2026-11-26, on the three blocking gifs of direction A)"
+   },
+   {
+    "verdict": "bad",
+    "date": "2026-11-26",
+    "note": "man if i keep just telling you to fix them over and over it wont fix anything are u sure ur using parallaxs full animation capability further more its like u cant get the slashes upto quality and espcially never the leg movement no fludiity no feeling no nothing just stiff r6 animations is what u keep making its annoying (2026-11-26, round 2: the redone key poses, front view)"
+   },
+   {
+    "verdict": "horrible",
+    "date": "2026-11-26",
+    "note": "not yet at all all 3 look like utter shit (2026-11-26, round 3: the real 60 fps motion with drag, moving holds, crouched stamping legs, front + game camera gifs)"
+   }
+  ]
+ },
+ "pairwise": [
+  {
+   "date": "2026-10-13T01:33:14",
+   "clip": "sword",
+   "a": "B",
+   "b": "B+style",
+   "winner": "B"
+  },
+  {
+   "date": "2026-10-13T01:33:32",
+   "clip": "boxer",
+   "a": "M",
+   "b": "B+style",
+   "winner": "B+style"
+  },
+  {
+   "date": "2026-10-13T01:33:49",
+   "clip": "boxer",
+   "a": "M",
+   "b": "B",
+   "winner": "B"
+  },
+  {
+   "date": "2026-10-13T01:34:01",
+   "clip": "muaythai",
+   "a": "B",
+   "b": "B+style",
+   "winner": "B"
+  },
+  {
+   "date": "2026-10-13T01:34:12",
+   "clip": "sword",
+   "a": "M",
+   "b": "B",
+   "winner": "B"
+  },
+  {
+   "date": "2026-10-13T01:34:25",
+   "clip": "muaythai",
+   "a": "B+style",
+   "b": "M",
+   "winner": "tie"
+  },
+  {
+   "date": "2026-10-13T01:34:38",
+   "clip": "boxer",
+   "a": "B",
+   "b": "B+style",
+   "winner": "B"
+  },
+  {
+   "date": "2026-10-13T01:34:46",
+   "clip": "muaythai",
+   "a": "M",
+   "b": "B",
+   "winner": "B"
+  },
+  {
+   "date": "2026-10-13T01:34:56",
+   "clip": "sword",
+   "a": "B+style",
+   "b": "M",
+   "winner": "B+style"
+  },
+  {
+   "date": "2026-10-13T01:35:12",
+   "clip": "sword",
+   "a": "B",
+   "b": "M",
+   "winner": "B"
+  },
+  {
+   "date": "2026-10-13T01:35:20",
+   "clip": "muaythai",
+   "a": "B",
+   "b": "M",
+   "winner": "B"
+  },
+  {
+   "date": "2026-10-13T01:35:27",
+   "clip": "boxer",
+   "a": "B+style",
+   "b": "M",
+   "winner": "B+style"
+  },
+  {
+   "date": "2026-10-13T01:35:37",
+   "clip": "muaythai",
+   "a": "B+style",
+   "b": "M",
+   "winner": "tie"
+  },
+  {
+   "date": "2026-10-13T01:35:41",
+   "clip": "muaythai",
+   "a": "B+style",
+   "b": "B",
+   "winner": "B"
+  },
+  {
+   "date": "2026-10-13T01:35:46",
+   "clip": "sword",
+   "a": "B+style",
+   "b": "B",
+   "winner": "B"
+  },
+  {
+   "date": "2026-10-13T01:35:54",
+   "clip": "sword",
+   "a": "B+style",
+   "b": "M",
+   "winner": "tie"
+  },
+  {
+   "date": "2026-10-13T01:35:59",
+   "clip": "boxer",
+   "a": "M",
+   "b": "B",
+   "winner": "B"
+  },
+  {
+   "date": "2026-10-13T01:36:03",
+   "clip": "boxer",
+   "a": "B+style",
+   "b": "B",
+   "winner": "B"
+  },
+  {
+   "date": "2026-10-13T01:36:06",
+   "clip": "muaythai",
+   "a": "B",
+   "b": "B+style",
+   "winner": "B"
+  },
+  {
+   "date": "2026-10-13T01:36:09",
+   "clip": "boxer",
+   "a": "B+style",
+   "b": "M",
+   "winner": "B+style"
+  },
+  {
+   "date": "2026-10-13T01:36:13",
+   "clip": "sword",
+   "a": "B+style",
+   "b": "M",
+   "winner": "tie"
+  },
+  {
+   "date": "2026-10-13T01:36:18",
+   "clip": "sword",
+   "a": "M",
+   "b": "B",
+   "winner": "B"
+  },
+  {
+   "date": "2026-10-13T01:36:22",
+   "clip": "muaythai",
+   "a": "B",
+   "b": "M",
+   "winner": "B"
+  },
+  {
+   "date": "2026-10-13T01:36:30",
+   "clip": "sword",
+   "a": "B",
+   "b": "B+style",
+   "winner": "B"
+  },
+  {
+   "date": "2026-10-13T01:36:38",
+   "clip": "muaythai",
+   "a": "M",
+   "b": "B+style",
+   "winner": "tie"
+  },
+  {
+   "date": "2026-10-13T01:36:41",
+   "clip": "boxer",
+   "a": "B",
+   "b": "M",
+   "winner": "B"
+  },
+  {
+   "date": "2026-10-13T01:36:44",
+   "clip": "boxer",
+   "a": "B",
+   "b": "B+style",
+   "winner": "B"
+  },
+  {
+   "date": "2026-10-13T01:36:54",
+   "clip": "boxer",
+   "a": "B",
+   "b": "B+style",
+   "winner": "B"
+  },
+  {
+   "date": "2026-10-13T01:37:02",
+   "clip": "sword",
+   "a": "B+style",
+   "b": "M",
+   "winner": "tie"
+  },
+  {
+   "date": "2026-10-13T01:37:15",
+   "clip": "muaythai",
+   "a": "B+style",
+   "b": "M",
+   "winner": "tie"
+  },
+  {
+   "date": "2026-10-13T01:37:24",
+   "clip": "sword",
+   "a": "B",
+   "b": "M",
+   "winner": "B"
+  },
+  {
+   "date": "2026-10-13T01:37:27",
+   "clip": "sword",
+   "a": "B",
+   "b": "B+style",
+   "winner": "B"
+  },
+  {
+   "date": "2026-10-13T01:37:30",
+   "clip": "boxer",
+   "a": "M",
+   "b": "B",
+   "winner": "B"
+  },
+  {
+   "date": "2026-10-13T01:37:33",
+   "clip": "muaythai",
+   "a": "M",
+   "b": "B",
+   "winner": "B"
+  },
+  {
+   "date": "2026-10-13T01:37:42",
+   "clip": "boxer",
+   "a": "M",
+   "b": "B+style",
+   "winner": "B+style"
+  },
+  {
+   "date": "2026-10-13T01:37:46",
+   "clip": "muaythai",
+   "a": "B",
+   "b": "B+style",
+   "winner": "B"
+  },
+  {
+   "date": "2026-10-13T01:37:48",
+   "clip": "muaythai",
+   "a": "B",
+   "b": "M",
+   "winner": "B"
+  },
+  {
+   "date": "2026-10-13T01:37:51",
+   "clip": "sword",
+   "a": "M",
+   "b": "B+style",
+   "winner": "tie"
+  },
+  {
+   "date": "2026-10-13T01:37:55",
+   "clip": "muaythai",
+   "a": "B",
+   "b": "B+style",
+   "winner": "B"
+  },
+  {
+   "date": "2026-10-13T01:38:11",
+   "clip": "boxer",
+   "a": "B+style",
+   "b": "M",
+   "winner": "B+style"
+  },
+  {
+   "date": "2026-10-13T01:38:14",
+   "clip": "boxer",
+   "a": "B",
+   "b": "M",
+   "winner": "B"
+  },
+  {
+   "date": "2026-10-13T01:38:15",
+   "clip": "boxer",
+   "a": "B",
+   "b": "B+style",
+   "winner": "B"
+  },
+  {
+   "date": "2026-10-13T01:38:23",
+   "clip": "sword",
+   "a": "B",
+   "b": "M",
+   "winner": "B"
+  },
+  {
+   "date": "2026-10-13T01:38:33",
+   "clip": "sword",
+   "a": "B+style",
+   "b": "B",
+   "winner": "B"
+  },
+  {
+   "date": "2026-10-13T01:38:41",
+   "clip": "muaythai",
+   "a": "M",
+   "b": "B+style",
+   "winner": "tie"
+  },
+  {
+   "date": "2026-10-13T01:38:45",
+   "clip": "muaythai",
+   "a": "B",
+   "b": "B+style",
+   "winner": "B"
+  },
+  {
+   "date": "2026-10-13T01:39:05",
+   "clip": "muaythai",
+   "a": "B+style",
+   "b": "M",
+   "winner": "tie"
+  },
+  {
+   "date": "2026-10-13T01:39:15",
+   "clip": "boxer",
+   "a": "B+style",
+   "b": "B",
+   "winner": "B"
+  },
+  {
+   "date": "2026-10-13T01:39:24",
+   "clip": "sword",
+   "a": "B",
+   "b": "M",
+   "winner": "B"
+  },
+  {
+   "date": "2026-10-13T01:39:28",
+   "clip": "boxer",
+   "a": "B",
+   "b": "M",
+   "winner": "B"
+  },
+  {
+   "date": "2026-10-13T01:39:34",
+   "clip": "sword",
+   "a": "B+style",
+   "b": "B",
+   "winner": "B"
+  },
+  {
+   "date": "2026-10-13T01:39:44",
+   "clip": "sword",
+   "a": "M",
+   "b": "B+style",
+   "winner": "B+style"
+  },
+  {
+   "date": "2026-10-13T01:39:52",
+   "clip": "muaythai",
+   "a": "B",
+   "b": "M",
+   "winner": "B"
+  },
+  {
+   "date": "2026-10-13T01:39:58",
+   "clip": "boxer",
+   "a": "M",
+   "b": "B+style",
+   "winner": "B+style"
+  },
+  {
+   "date": "2026-10-13T01:40:11",
+   "clip": "boxer",
+   "a": "B",
+   "b": "B+style",
+   "winner": "B"
+  },
+  {
+   "date": "2026-10-13T01:40:22",
+   "clip": "sword",
+   "a": "M",
+   "b": "B+style",
+   "winner": "B+style"
+  },
+  {
+   "date": "2026-10-13T01:40:31",
+   "clip": "sword",
+   "a": "B+style",
+   "b": "B",
+   "winner": "B"
+  },
+  {
+   "date": "2026-10-13T01:40:39",
+   "clip": "boxer",
+   "a": "B+style",
+   "b": "M",
+   "winner": "B+style"
+  },
+  {
+   "date": "2026-10-13T01:40:46",
+   "clip": "muaythai",
+   "a": "M",
+   "b": "B",
+   "winner": "B"
+  },
+  {
+   "date": "2026-10-13T01:40:50",
+   "clip": "muaythai",
+   "a": "B+style",
+   "b": "B",
+   "winner": "B"
+  },
+  {
+   "date": "2026-10-13T01:40:53",
+   "clip": "sword",
+   "a": "M",
+   "b": "B",
+   "winner": "B"
+  },
+  {
+   "date": "2026-10-13T01:40:56",
+   "clip": "boxer",
+   "a": "M",
+   "b": "B",
+   "winner": "B"
+  },
+  {
+   "date": "2026-10-13T01:41:02",
+   "clip": "muaythai",
+   "a": "M",
+   "b": "B+style",
+   "winner": "B+style"
+  },
+  {
+   "date": "2026-10-13T01:41:06",
+   "clip": "boxer",
+   "a": "B+style",
+   "b": "M",
+   "winner": "B+style"
+  },
+  {
+   "date": "2026-10-13T01:41:09",
+   "clip": "muaythai",
+   "a": "M",
+   "b": "B+style",
+   "winner": "B+style"
+  },
+  {
+   "date": "2026-10-13T01:41:15",
+   "clip": "sword",
+   "a": "M",
+   "b": "B",
+   "winner": "B"
+  },
+  {
+   "date": "2026-10-13T01:41:28",
+   "clip": "boxer",
+   "a": "B+style",
+   "b": "B",
+   "winner": "B"
+  },
+  {
+   "date": "2026-10-13T01:41:33",
+   "clip": "sword",
+   "a": "B",
+   "b": "B+style",
+   "winner": "B"
+  },
+  {
+   "date": "2026-10-13T01:41:44",
+   "clip": "boxer",
+   "a": "B",
+   "b": "M",
+   "winner": "B"
+  },
+  {
+   "date": "2026-10-13T01:41:46",
+   "clip": "sword",
+   "a": "M",
+   "b": "B+style",
+   "winner": "B+style"
+  },
+  {
+   "date": "2026-10-13T01:41:49",
+   "clip": "muaythai",
+   "a": "B",
+   "b": "M",
+   "winner": "B"
+  },
+  {
+   "date": "2026-10-13T01:41:55",
+   "clip": "muaythai",
+   "a": "B",
+   "b": "B+style",
+   "winner": "B"
+  },
+  {
+   "date": "2026-10-13T01:42:00",
+   "clip": "boxer",
+   "a": "B+style",
+   "b": "B",
+   "winner": "B"
+  },
+  {
+   "date": "2026-10-13T01:42:14",
+   "clip": "sword",
+   "a": "M",
+   "b": "B",
+   "winner": "B"
+  },
+  {
+   "date": "2026-10-13T01:42:30",
+   "clip": "sword",
+   "a": "B",
+   "b": "B+style",
+   "winner": "B"
+  },
+  {
+   "date": "2026-10-13T01:42:33",
+   "clip": "muaythai",
+   "a": "B",
+   "b": "M",
+   "winner": "B"
+  },
+  {
+   "date": "2026-10-13T01:42:37",
+   "clip": "boxer",
+   "a": "B+style",
+   "b": "M",
+   "winner": "B+style"
+  },
+  {
+   "date": "2026-10-13T01:42:41",
+   "clip": "sword",
+   "a": "M",
+   "b": "B+style",
+   "winner": "B+style"
+  },
+  {
+   "date": "2026-10-13T01:42:46",
+   "clip": "boxer",
+   "a": "B",
+   "b": "M",
+   "winner": "B"
+  },
+  {
+   "date": "2026-10-13T01:42:51",
+   "clip": "muaythai",
+   "a": "B+style",
+   "b": "M",
+   "winner": "tie"
+  },
+  {
+   "date": "2026-10-13T01:42:59",
+   "clip": "muaythai",
+   "a": "B+style",
+   "b": "B",
+   "winner": "B"
+  },
+  {
+   "date": "2026-10-13T01:43:02",
+   "clip": "sword",
+   "a": "M",
+   "b": "B+style",
+   "winner": "B+style"
+  },
+  {
+   "date": "2026-10-13T01:43:04",
+   "clip": "muaythai",
+   "a": "M",
+   "b": "B",
+   "winner": "B"
+  },
+  {
+   "date": "2026-10-13T01:43:11",
+   "clip": "sword",
+   "a": "B+style",
+   "b": "B",
+   "winner": "B+style"
+  },
+  {
+   "date": "2026-10-13T01:43:14",
+   "clip": "muaythai",
+   "a": "B+style",
+   "b": "B",
+   "winner": "B"
+  },
+  {
+   "date": "2026-10-13T01:43:16",
+   "clip": "boxer",
+   "a": "B+style",
+   "b": "B",
+   "winner": "B"
+  },
+  {
+   "date": "2026-10-13T01:43:19",
+   "clip": "muaythai",
+   "a": "B+style",
+   "b": "M",
+   "winner": "B+style"
+  },
+  {
+   "date": "2026-10-13T01:43:24",
+   "clip": "boxer",
+   "a": "B",
+   "b": "M",
+   "winner": "B"
+  },
+  {
+   "date": "2026-10-13T01:43:32",
+   "clip": "sword",
+   "a": "M",
+   "b": "B",
+   "winner": "B"
+  },
+  {
+   "date": "2026-10-13T01:43:51",
+   "clip": "boxer",
+   "a": "M",
+   "b": "B+style",
+   "winner": "B+style"
+  },
+  {
+   "date": "2026-10-13T01:43:56",
+   "clip": "boxer",
+   "a": "B+style",
+   "b": "M",
+   "winner": "B+style"
+  },
+  {
+   "date": "2026-10-13T01:44:01",
+   "clip": "boxer",
+   "a": "B",
+   "b": "M",
+   "winner": "B"
+  },
+  {
+   "date": "2026-10-13T01:44:03",
+   "clip": "muaythai",
+   "a": "M",
+   "b": "B",
+   "winner": "B"
+  },
+  {
+   "date": "2026-10-13T01:44:13",
+   "clip": "sword",
+   "a": "B+style",
+   "b": "M",
+   "winner": "B+style"
+  },
+  {
+   "date": "2026-10-13T01:44:16",
+   "clip": "muaythai",
+   "a": "B+style",
+   "b": "B",
+   "winner": "B"
+  },
+  {
+   "date": "2026-10-13T01:45:23",
+   "clip": "muaythai",
+   "a": "B+style",
+   "b": "M",
+   "winner": "B+style"
+  },
+  {
+   "date": "2026-10-13T01:45:25",
+   "clip": "boxer",
+   "a": "B+style",
+   "b": "B",
+   "winner": "B"
+  },
+  {
+   "date": "2026-10-13T01:45:29",
+   "clip": "sword",
+   "a": "B+style",
+   "b": "B",
+   "winner": "B"
+  },
+  {
+   "date": "2026-10-13T01:45:32",
+   "clip": "sword",
+   "a": "M",
+   "b": "B",
+   "winner": "B"
+  },
+  {
+   "date": "2026-10-13T01:45:34",
+   "clip": "sword",
+   "a": "M",
+   "b": "B+style",
+   "winner": "B+style"
+  },
+  {
+   "date": "2026-10-13T01:45:36",
+   "clip": "sword",
+   "a": "B",
+   "b": "M",
+   "winner": "B"
+  },
+  {
+   "date": "2026-10-13T01:45:40",
+   "clip": "sword",
+   "a": "B+style",
+   "b": "B",
+   "winner": "B"
+  },
+  {
+   "date": "2026-10-13T06:12:27",
+   "clip": "boxer",
+   "a": "B+lean half",
+   "b": "B",
+   "winner": "tie"
+  },
+  {
+   "date": "2026-10-13T06:12:38",
+   "clip": "boxer",
+   "a": "B+arms half",
+   "b": "B",
+   "winner": "tie"
+  },
+  {
+   "date": "2026-10-13T06:12:45",
+   "clip": "boxer",
+   "a": "B+legs half",
+   "b": "B",
+   "winner": "tie"
+  },
+  {
+   "date": "2026-10-13T06:13:05",
+   "clip": "sword",
+   "a": "B",
+   "b": "B+arms full",
+   "winner": "tie"
+  },
+  {
+   "date": "2026-10-13T06:13:24",
+   "clip": "boxer",
+   "a": "B",
+   "b": "B+speed full",
+   "winner": "tie"
+  },
+  {
+   "date": "2026-10-13T06:13:28",
+   "clip": "sword",
+   "a": "B",
+   "b": "B+lean half",
+   "winner": "tie"
+  },
+  {
+   "date": "2026-10-13T06:13:38",
+   "clip": "muaythai",
+   "a": "B+lean full",
+   "b": "B",
+   "winner": "tie"
+  },
+  {
+   "date": "2026-10-13T06:13:42",
+   "clip": "sword",
+   "a": "B+speed full",
+   "b": "B",
+   "winner": "tie"
+  },
+  {
+   "date": "2026-10-13T06:13:52",
+   "clip": "muaythai",
+   "a": "B",
+   "b": "B+speed half",
+   "winner": "tie"
+  },
+  {
+   "date": "2026-10-13T06:13:56",
+   "clip": "boxer",
+   "a": "B",
+   "b": "B+torso half",
+   "winner": "tie"
+  },
+  {
+   "date": "2026-10-13T06:14:01",
+   "clip": "muaythai",
+   "a": "B+torso half",
+   "b": "B",
+   "winner": "tie"
+  },
+  {
+   "date": "2026-10-13T06:14:04",
+   "clip": "boxer",
+   "a": "B+torso full",
+   "b": "B",
+   "winner": "tie"
+  },
+  {
+   "date": "2026-10-13T06:14:06",
+   "clip": "muaythai",
+   "a": "B",
+   "b": "B+legs full",
+   "winner": "tie"
+  },
+  {
+   "date": "2026-10-13T06:14:08",
+   "clip": "sword",
+   "a": "B",
+   "b": "B+legs full",
+   "winner": "tie"
+  },
+  {
+   "date": "2026-10-13T06:14:09",
+   "clip": "boxer",
+   "a": "B+arms full",
+   "b": "B",
+   "winner": "tie"
+  },
+  {
+   "date": "2026-10-13T06:14:14",
+   "clip": "sword",
+   "a": "B+lean full",
+   "b": "B",
+   "winner": "tie"
+  },
+  {
+   "date": "2026-10-13T06:14:17",
+   "clip": "muaythai",
+   "a": "B",
+   "b": "B+speed full",
+   "winner": "tie"
+  },
+  {
+   "date": "2026-10-13T06:14:18",
+   "clip": "boxer",
+   "a": "B+legs full",
+   "b": "B",
+   "winner": "tie"
+  },
+  {
+   "date": "2026-10-13T06:14:21",
+   "clip": "sword",
+   "a": "B",
+   "b": "B+torso full",
+   "winner": "tie"
+  },
+  {
+   "date": "2026-10-13T06:14:23",
+   "clip": "sword",
+   "a": "B+speed half",
+   "b": "B",
+   "winner": "tie"
+  },
+  {
+   "date": "2026-10-13T06:14:25",
+   "clip": "muaythai",
+   "a": "B",
+   "b": "B+arms full",
+   "winner": "tie"
+  },
+  {
+   "date": "2026-10-13T06:14:27",
+   "clip": "sword",
+   "a": "B+arms half",
+   "b": "B",
+   "winner": "tie"
+  },
+  {
+   "date": "2026-10-13T06:14:29",
+   "clip": "boxer",
+   "a": "B+speed half",
+   "b": "B",
+   "winner": "tie"
+  },
+  {
+   "date": "2026-10-13T06:14:31",
+   "clip": "muaythai",
+   "a": "B",
+   "b": "B+arms half",
+   "winner": "tie"
+  },
+  {
+   "date": "2026-10-13T06:14:33",
+   "clip": "boxer",
+   "a": "B+lean full",
+   "b": "B",
+   "winner": "tie"
+  },
+  {
+   "date": "2026-10-13T06:14:34",
+   "clip": "muaythai",
+   "a": "B",
+   "b": "B+lean half",
+   "winner": "tie"
+  },
+  {
+   "date": "2026-10-13T06:14:36",
+   "clip": "sword",
+   "a": "B+torso half",
+   "b": "B",
+   "winner": "tie"
+  },
+  {
+   "date": "2026-10-13T06:14:37",
+   "clip": "muaythai",
+   "a": "B",
+   "b": "B+legs half",
+   "winner": "tie"
+  },
+  {
+   "date": "2026-10-13T06:14:39",
+   "clip": "muaythai",
+   "a": "B",
+   "b": "B+torso full",
+   "winner": "tie"
+  },
+  {
+   "date": "2026-10-13T06:14:40",
+   "clip": "sword",
+   "a": "B+legs half",
+   "b": "B",
+   "winner": "tie"
+  },
+  {
+   "date": "2026-10-13T06:14:42",
+   "clip": "boxer",
+   "a": "B+lean full",
+   "b": "B",
+   "winner": "tie"
+  },
+  {
+   "date": "2026-10-13T06:14:44",
+   "clip": "boxer",
+   "a": "B",
+   "b": "B+torso full",
+   "winner": "tie"
+  },
+  {
+   "date": "2026-10-13T06:14:45",
+   "clip": "sword",
+   "a": "B",
+   "b": "B+legs half",
+   "winner": "tie"
+  },
+  {
+   "date": "2026-10-13T06:14:47",
+   "clip": "sword",
+   "a": "B",
+   "b": "B+legs full",
+   "winner": "tie"
+  },
+  {
+   "date": "2026-10-13T06:14:48",
+   "clip": "boxer",
+   "a": "B+arms full",
+   "b": "B",
+   "winner": "tie"
+  },
+  {
+   "date": "2026-10-13T06:14:50",
+   "clip": "boxer",
+   "a": "B",
+   "b": "B+lean half",
+   "winner": "tie"
+  },
+  {
+   "date": "2026-10-13T06:14:51",
+   "clip": "muaythai",
+   "a": "B+lean full",
+   "b": "B",
+   "winner": "tie"
+  },
+  {
+   "date": "2026-10-13T06:14:52",
+   "clip": "boxer",
+   "a": "B",
+   "b": "B+speed half",
+   "winner": "tie"
+  },
+  {
+   "date": "2026-10-13T06:14:54",
+   "clip": "muaythai",
+   "a": "B",
+   "b": "B+torso full",
+   "winner": "tie"
+  },
+  {
+   "date": "2026-10-13T06:15:57",
+   "clip": "sword",
+   "a": "B",
+   "b": "B+arms half",
+   "winner": "tie"
+  },
+  {
+   "date": "2026-10-13T06:15:59",
+   "clip": "muaythai",
+   "a": "B+arms full",
+   "b": "B",
+   "winner": "tie"
+  },
+  {
+   "date": "2026-10-13T06:16:01",
+   "clip": "boxer",
+   "a": "B",
+   "b": "B+torso half",
+   "winner": "B"
+  },
+  {
+   "date": "2026-10-13T06:16:03",
+   "clip": "muaythai",
+   "a": "B",
+   "b": "B+torso half",
+   "winner": "tie"
+  },
+  {
+   "date": "2026-10-13T06:16:05",
+   "clip": "sword",
+   "a": "B",
+   "b": "B+lean half",
+   "winner": "tie"
+  },
+  {
+   "date": "2026-10-13T06:16:06",
+   "clip": "muaythai",
+   "a": "B",
+   "b": "B+arms half",
+   "winner": "tie"
+  },
+  {
+   "date": "2026-10-13T06:16:07",
+   "clip": "muaythai",
+   "a": "B+legs full",
+   "b": "B",
+   "winner": "tie"
+  },
+  {
+   "date": "2026-10-13T06:16:09",
+   "clip": "boxer",
+   "a": "B+arms half",
+   "b": "B",
+   "winner": "tie"
+  },
+  {
+   "date": "2026-10-13T06:16:11",
+   "clip": "sword",
+   "a": "B",
+   "b": "B+lean full",
+   "winner": "tie"
+  },
+  {
+   "date": "2026-10-13T06:16:13",
+   "clip": "muaythai",
+   "a": "B",
+   "b": "B+speed full",
+   "winner": "tie"
+  },
+  {
+   "date": "2026-10-13T06:16:15",
+   "clip": "sword",
+   "a": "B",
+   "b": "B+arms full",
+   "winner": "tie"
+  },
+  {
+   "date": "2026-10-13T06:16:17",
+   "clip": "sword",
+   "a": "B",
+   "b": "B+speed full",
+   "winner": "tie"
+  },
+  {
+   "date": "2026-10-13T06:16:19",
+   "clip": "muaythai",
+   "a": "B",
+   "b": "B+lean half",
+   "winner": "tie"
+  },
+  {
+   "date": "2026-10-13T06:16:21",
+   "clip": "muaythai",
+   "a": "B",
+   "b": "B+legs half",
+   "winner": "tie"
+  },
+  {
+   "date": "2026-10-13T06:16:22",
+   "clip": "boxer",
+   "a": "B",
+   "b": "B+speed full",
+   "winner": "tie"
+  },
+  {
+   "date": "2026-10-13T06:16:23",
+   "clip": "sword",
+   "a": "B",
+   "b": "B+speed half",
+   "winner": "tie"
+  },
+  {
+   "date": "2026-10-13T06:16:25",
+   "clip": "boxer",
+   "a": "B",
+   "b": "B+legs half",
+   "winner": "tie"
+  },
+  {
+   "date": "2026-10-13T06:16:26",
+   "clip": "muaythai",
+   "a": "B",
+   "b": "B+speed half",
+   "winner": "tie"
+  },
+  {
+   "date": "2026-10-13T06:16:28",
+   "clip": "boxer",
+   "a": "B",
+   "b": "B+legs full",
+   "winner": "tie"
+  },
+  {
+   "date": "2026-10-13T06:16:29",
+   "clip": "sword",
+   "a": "B",
+   "b": "B+torso full",
+   "winner": "tie"
+  },
+  {
+   "date": "2026-10-13T06:16:31",
+   "clip": "sword",
+   "a": "B+torso half",
+   "b": "B",
+   "winner": "tie"
+  },
+  {
+   "date": "2026-10-13T06:16:32",
+   "clip": "sword",
+   "a": "B+legs half",
+   "b": "B",
+   "winner": "tie"
+  },
+  {
+   "date": "2026-10-13T06:16:33",
+   "clip": "muaythai",
+   "a": "B+torso half",
+   "b": "B",
+   "winner": "tie"
+  },
+  {
+   "date": "2026-10-13T06:16:34",
+   "clip": "muaythai",
+   "a": "B",
+   "b": "B+torso full",
+   "winner": "tie"
+  },
+  {
+   "date": "2026-10-13T06:16:36",
+   "clip": "muaythai",
+   "a": "B+legs half",
+   "b": "B",
+   "winner": "tie"
+  },
+  {
+   "date": "2026-10-13T06:16:37",
+   "clip": "boxer",
+   "a": "B",
+   "b": "B+lean half",
+   "winner": "tie"
+  },
+  {
+   "date": "2026-10-13T06:16:39",
+   "clip": "boxer",
+   "a": "B+speed half",
+   "b": "B",
+   "winner": "tie"
+  },
+  {
+   "date": "2026-10-13T06:16:42",
+   "clip": "sword",
+   "a": "B",
+   "b": "B+arms full",
+   "winner": "tie"
+  },
+  {
+   "date": "2026-10-13T06:44:15",
+   "clip": "sword",
+   "a": "B torso blend",
+   "b": "B",
+   "winner": "B torso blend"
+  },
+  {
+   "date": "2026-10-13T06:44:21",
+   "clip": "sword",
+   "a": "B",
+   "b": "B legs 1",
+   "winner": "tie"
+  },
+  {
+   "date": "2026-10-13T06:44:25",
+   "clip": "sword",
+   "a": "B torso chest",
+   "b": "B",
+   "winner": "tie"
+  },
+  {
+   "date": "2026-10-13T06:44:30",
+   "clip": "muaythai",
+   "a": "B crouch c",
+   "b": "B",
+   "winner": "tie"
+  },
+  {
+   "date": "2026-10-13T06:44:34",
+   "clip": "muaythai",
+   "a": "B torso blend",
+   "b": "B",
+   "winner": "tie"
+  },
+  {
+   "date": "2026-10-13T06:44:45",
+   "clip": "muaythai",
+   "a": "B torso pelvis",
+   "b": "B",
+   "winner": "tie"
+  },
+  {
+   "date": "2026-10-13T06:44:59",
+   "clip": "boxer",
+   "a": "B arms 0.5",
+   "b": "B",
+   "winner": "B arms 0.5"
+  },
+  {
+   "date": "2026-10-13T06:45:10",
+   "clip": "muaythai",
+   "a": "B legs 0.5",
+   "b": "B",
+   "winner": "B legs 0.5"
+  },
+  {
+   "date": "2026-10-13T06:45:23",
+   "clip": "boxer",
+   "a": "B",
+   "b": "B legs 0.5",
+   "winner": "B legs 0.5"
+  },
+  {
+   "date": "2026-10-13T06:45:28",
+   "clip": "sword",
+   "a": "B",
+   "b": "B arms 1",
+   "winner": "tie"
+  },
+  {
+   "date": "2026-10-13T08:40:26",
+   "clip": "run",
+   "a": "T3 effector-conditioned",
+   "b": "plain B",
+   "winner": "plain B"
+  },
+  {
+   "date": "2026-10-13T08:40:39",
+   "clip": "boxer",
+   "a": "T2 STyMo",
+   "b": "plain B",
+   "winner": "plain B"
+  },
+  {
+   "date": "2026-10-13T08:40:49",
+   "clip": "overhead",
+   "a": "plain B",
+   "b": "T2 STyMo",
+   "winner": "T2 STyMo"
+  },
+  {
+   "date": "2026-10-13T08:41:03",
+   "clip": "muaythai",
+   "a": "plain B",
+   "b": "T2 STyMo",
+   "winner": "plain B"
+  },
+  {
+   "date": "2026-10-13T08:41:11",
+   "clip": "sword",
+   "a": "T3 effector-conditioned",
+   "b": "plain B",
+   "winner": "tie"
+  },
+  {
+   "date": "2026-10-13T08:41:15",
+   "clip": "overhead",
+   "a": "T3 effector-conditioned",
+   "b": "plain B",
+   "winner": "plain B"
+  },
+  {
+   "date": "2026-10-13T08:41:21",
+   "clip": "idle",
+   "a": "plain B",
+   "b": "T3 effector-conditioned",
+   "winner": "plain B"
+  },
+  {
+   "date": "2026-10-13T08:41:30",
+   "clip": "run",
+   "a": "T2 STyMo",
+   "b": "plain B",
+   "winner": "tie"
+  },
+  {
+   "date": "2026-10-13T08:41:34",
+   "clip": "boxer",
+   "a": "T3 effector-conditioned",
+   "b": "plain B",
+   "winner": "plain B"
+  },
+  {
+   "date": "2026-10-13T08:41:38",
+   "clip": "muaythai",
+   "a": "plain B",
+   "b": "T3 effector-conditioned",
+   "winner": "plain B"
+  },
+  {
+   "date": "2026-10-13T08:41:47",
+   "clip": "muaythai",
+   "a": "T2 STyMo",
+   "b": "plain B",
+   "winner": "tie"
+  },
+  {
+   "date": "2026-10-13T13:22:16",
+   "clip": "muaythai",
+   "a": "plain B",
+   "b": "Kimodo-R6",
+   "winner": "plain B"
+  },
+  {
+   "date": "2026-10-13T13:22:26",
+   "clip": "idle",
+   "a": "GMR",
+   "b": "plain B",
+   "winner": "plain B"
+  },
+  {
+   "date": "2026-10-13T13:22:33",
+   "clip": "overhead",
+   "a": "Kimodo-R6",
+   "b": "plain B",
+   "winner": "plain B"
+  },
+  {
+   "date": "2026-10-13T13:22:39",
+   "clip": "boxer",
+   "a": "Kimodo-R6",
+   "b": "plain B",
+   "winner": "plain B"
+  },
+  {
+   "date": "2026-10-13T13:22:52",
+   "clip": "overhead",
+   "a": "plain B",
+   "b": "GMR",
+   "winner": "GMR"
+  },
+  {
+   "date": "2026-10-13T13:23:17",
+   "clip": "muaythai",
+   "a": "plain B",
+   "b": "GMR",
+   "winner": "GMR"
+  },
+  {
+   "date": "2026-10-13T13:23:27",
+   "clip": "sword",
+   "a": "GMR",
+   "b": "plain B",
+   "winner": "GMR"
+  },
+  {
+   "date": "2026-10-13T13:23:38",
+   "clip": "idle",
+   "a": "plain B",
+   "b": "Kimodo-R6",
+   "winner": "plain B"
+  },
+  {
+   "date": "2026-10-13T13:23:48",
+   "clip": "run",
+   "a": "plain B",
+   "b": "Kimodo-R6",
+   "winner": "tie"
+  },
+  {
+   "date": "2026-10-13T13:23:58",
+   "clip": "boxer",
+   "a": "GMR",
+   "b": "plain B",
+   "winner": "tie"
+  },
+  {
+   "date": "2026-10-13T13:24:05",
+   "clip": "run",
+   "a": "GMR",
+   "b": "plain B",
+   "winner": "tie"
+  },
+  {
+   "date": "2026-10-13T13:24:09",
+   "clip": "sword",
+   "a": "plain B",
+   "b": "Kimodo-R6",
+   "winner": "tie"
+  },
+  {
+   "date": "2026-10-13T13:24:14",
+   "clip": "run",
+   "a": "Kimodo-R6",
+   "b": "plain B",
+   "winner": "tie"
+  },
+  {
+   "date": "2026-10-13T13:24:19",
+   "clip": "sword",
+   "a": "Kimodo-R6",
+   "b": "plain B",
+   "winner": "tie"
+  },
+  {
+   "date": "2026-10-13T13:24:24",
+   "clip": "idle",
+   "a": "Kimodo-R6",
+   "b": "plain B",
+   "winner": "plain B"
+  },
+  {
+   "date": "2026-10-13T13:24:32",
+   "clip": "overhead",
+   "a": "plain B",
+   "b": "GMR",
+   "winner": "GMR"
+  },
+  {
+   "date": "2026-10-13T13:24:40",
+   "clip": "run",
+   "a": "plain B",
+   "b": "GMR",
+   "winner": "plain B"
+  },
+  {
+   "date": "2026-10-13T13:24:45",
+   "clip": "overhead",
+   "a": "Kimodo-R6",
+   "b": "plain B",
+   "winner": "plain B"
+  },
+  {
+   "date": "2026-10-13T13:24:51",
+   "clip": "boxer",
+   "a": "Kimodo-R6",
+   "b": "plain B",
+   "winner": "plain B"
+  },
+  {
+   "date": "2026-10-13T13:25:01",
+   "clip": "muaythai",
+   "a": "GMR",
+   "b": "plain B",
+   "winner": "tie"
+  },
+  {
+   "date": "2026-10-13T13:25:06",
+   "clip": "boxer",
+   "a": "GMR",
+   "b": "plain B",
+   "winner": "tie"
+  },
+  {
+   "date": "2026-10-13T13:25:16",
+   "clip": "sword",
+   "a": "plain B",
+   "b": "GMR",
+   "winner": "tie"
+  },
+  {
+   "date": "2026-10-13T13:25:23",
+   "clip": "muaythai",
+   "a": "plain B",
+   "b": "Kimodo-R6",
+   "winner": "plain B"
+  },
+  {
+   "date": "2026-10-13T13:25:38",
+   "clip": "idle",
+   "a": "plain B",
+   "b": "GMR",
+   "winner": "tie"
+  },
+  {
+   "date": "2026-10-13T13:25:45",
+   "clip": "idle",
+   "a": "Kimodo-R6",
+   "b": "plain B",
+   "winner": "plain B"
+  },
+  {
+   "date": "2026-10-13T13:25:54",
+   "clip": "muaythai",
+   "a": "GMR",
+   "b": "plain B",
+   "winner": "tie"
+  },
+  {
+   "date": "2026-10-13T13:26:02",
+   "clip": "sword",
+   "a": "GMR",
+   "b": "plain B",
+   "winner": "tie"
+  },
+  {
+   "date": "2026-10-13T13:26:07",
+   "clip": "boxer",
+   "a": "plain B",
+   "b": "GMR",
+   "winner": "tie"
+  },
+  {
+   "date": "2026-10-13T13:26:15",
+   "clip": "overhead",
+   "a": "plain B",
+   "b": "Kimodo-R6",
+   "winner": "plain B"
+  },
+  {
+   "date": "2026-10-13T13:26:21",
+   "clip": "run",
+   "a": "Kimodo-R6",
+   "b": "plain B",
+   "winner": "Kimodo-R6"
+  },
+  {
+   "date": "2026-10-13T13:26:28",
+   "clip": "idle",
+   "a": "GMR",
+   "b": "plain B",
+   "winner": "plain B"
+  },
+  {
+   "date": "2026-10-13T13:26:35",
+   "clip": "run",
+   "a": "plain B",
+   "b": "GMR",
+   "winner": "plain B"
+  },
+  {
+   "date": "2026-10-13T13:26:42",
+   "clip": "muaythai",
+   "a": "Kimodo-R6",
+   "b": "plain B",
+   "winner": "plain B"
+  },
+  {
+   "date": "2026-10-13T13:26:51",
+   "clip": "overhead",
+   "a": "GMR",
+   "b": "plain B",
+   "winner": "tie"
+  },
+  {
+   "date": "2026-10-13T13:26:55",
+   "clip": "boxer",
+   "a": "Kimodo-R6",
+   "b": "plain B",
+   "winner": "plain B"
+  },
+  {
+   "date": "2026-10-13T13:26:59",
+   "clip": "sword",
+   "a": "plain B",
+   "b": "Kimodo-R6",
+   "winner": "plain B"
+  },
+  {
+   "date": "2026-10-13T13:27:05",
+   "clip": "boxer",
+   "a": "plain B",
+   "b": "GMR",
+   "winner": "tie"
+  },
+  {
+   "date": "2026-10-13T13:27:14",
+   "clip": "sword",
+   "a": "plain B",
+   "b": "GMR",
+   "winner": "tie"
+  },
+  {
+   "date": "2026-10-13T13:27:18",
+   "clip": "muaythai",
+   "a": "plain B",
+   "b": "Kimodo-R6",
+   "winner": "plain B"
+  },
+  {
+   "date": "2026-10-13T13:27:25",
+   "clip": "boxer",
+   "a": "Kimodo-R6",
+   "b": "plain B",
+   "winner": "plain B"
+  },
+  {
+   "date": "2026-10-13T13:27:31",
+   "clip": "overhead",
+   "a": "plain B",
+   "b": "GMR",
+   "winner": "tie"
+  },
+  {
+   "date": "2026-10-13T13:27:36",
+   "clip": "idle",
+   "a": "plain B",
+   "b": "Kimodo-R6",
+   "winner": "tie"
+  },
+  {
+   "date": "2026-10-13T13:27:41",
+   "clip": "idle",
+   "a": "GMR",
+   "b": "plain B",
+   "winner": "tie"
+  },
+  {
+   "date": "2026-10-13T13:27:48",
+   "clip": "muaythai",
+   "a": "GMR",
+   "b": "plain B",
+   "winner": "plain B"
+  },
+  {
+   "date": "2026-10-13T13:27:53",
+   "clip": "run",
+   "a": "plain B",
+   "b": "Kimodo-R6",
+   "winner": "Kimodo-R6"
+  },
+  {
+   "date": "2026-10-13T13:27:59",
+   "clip": "run",
+   "a": "GMR",
+   "b": "plain B",
+   "winner": "plain B"
+  },
+  {
+   "date": "2026-10-13T13:28:06",
+   "clip": "sword",
+   "a": "Kimodo-R6",
+   "b": "plain B",
+   "winner": "plain B"
+  },
+  {
+   "date": "2026-10-13T13:28:12",
+   "clip": "overhead",
+   "a": "plain B",
+   "b": "Kimodo-R6",
+   "winner": "plain B"
+  },
+  {
+   "date": "2026-10-13T13:28:20",
+   "clip": "run",
+   "a": "plain B",
+   "b": "Kimodo-R6",
+   "winner": "Kimodo-R6"
+  },
+  {
+   "date": "2026-10-13T13:28:24",
+   "clip": "run",
+   "a": "GMR",
+   "b": "plain B",
+   "winner": "plain B"
+  },
+  {
+   "date": "2026-10-13T13:28:46",
+   "clip": "overhead",
+   "a": "plain B",
+   "b": "GMR",
+   "winner": "tie"
+  },
+  {
+   "date": "2026-10-13T13:28:51",
+   "clip": "overhead",
+   "a": "plain B",
+   "b": "Kimodo-R6",
+   "winner": "plain B"
+  },
+  {
+   "date": "2026-10-13T13:28:57",
+   "clip": "sword",
+   "a": "Kimodo-R6",
+   "b": "plain B",
+   "winner": "plain B"
+  },
+  {
+   "date": "2026-10-13T13:29:03",
+   "clip": "idle",
+   "a": "Kimodo-R6",
+   "b": "plain B",
+   "winner": "tie"
+  },
+  {
+   "date": "2026-10-13T13:29:06",
+   "clip": "muaythai",
+   "a": "plain B",
+   "b": "Kimodo-R6",
+   "winner": "plain B"
+  },
+  {
+   "date": "2026-10-13T13:29:14",
+   "clip": "muaythai",
+   "a": "plain B",
+   "b": "GMR",
+   "winner": "tie"
+  },
+  {
+   "date": "2026-10-13T13:29:19",
+   "clip": "boxer",
+   "a": "plain B",
+   "b": "Kimodo-R6",
+   "winner": "plain B"
+  },
+  {
+   "date": "2026-10-13T13:29:23",
+   "clip": "sword",
+   "a": "GMR",
+   "b": "plain B",
+   "winner": "tie"
+  },
+  {
+   "date": "2026-10-13T13:29:27",
+   "clip": "boxer",
+   "a": "GMR",
+   "b": "plain B",
+   "winner": "tie"
+  },
+  {
+   "date": "2026-10-13T13:29:33",
+   "clip": "idle",
+   "a": "GMR",
+   "b": "plain B",
+   "winner": "tie"
+  },
+  {
+   "date": "2026-10-13T13:29:38",
+   "clip": "overhead",
+   "a": "plain B",
+   "b": "GMR",
+   "winner": "tie"
+  },
+  {
+   "date": "2026-10-13T13:29:42",
+   "clip": "run",
+   "a": "GMR",
+   "b": "plain B",
+   "winner": "plain B"
+  },
+  {
+   "date": "2026-10-13T13:29:48",
+   "clip": "idle",
+   "a": "plain B",
+   "b": "GMR",
+   "winner": "tie"
+  },
+  {
+   "date": "2026-10-13T13:29:56",
+   "clip": "muaythai",
+   "a": "GMR",
+   "b": "plain B",
+   "winner": "tie"
+  },
+  {
+   "date": "2026-10-13T13:30:24",
+   "clip": "run",
+   "a": "Kimodo-R6",
+   "b": "plain B",
+   "winner": "tie"
+  },
+  {
+   "date": "2026-10-13T13:30:29",
+   "clip": "boxer",
+   "a": "plain B",
+   "b": "GMR",
+   "winner": "tie"
+  },
+  {
+   "date": "2026-10-13T13:30:33",
+   "clip": "sword",
+   "a": "plain B",
+   "b": "Kimodo-R6",
+   "winner": "plain B"
+  },
+  {
+   "date": "2026-10-13T13:30:37",
+   "clip": "muaythai",
+   "a": "Kimodo-R6",
+   "b": "plain B",
+   "winner": "plain B"
+  },
+  {
+   "date": "2026-11-28T04:04:47",
+   "clip": "taste:KatanaKesa:s1:step",
+   "a": "base",
+   "b": "high",
+   "winner": "tie"
+  },
+  {
+   "date": "2026-11-28T04:05:08",
+   "clip": "taste:KatanaKesa:s1:snap",
+   "a": "high",
+   "b": "low",
+   "winner": "low"
+  }
+ ],
+ "absolute": [
+  {
+   "date": "2026-10-13T06:12:27",
+   "clip": "boxer",
+   "version": "B+lean half",
+   "score": 3,
+   "word": "ok",
+   "note": ""
+  },
+  {
+   "date": "2026-10-13T06:12:27",
+   "clip": "boxer",
+   "version": "B",
+   "score": 3,
+   "word": "ok",
+   "note": ""
+  },
+  {
+   "date": "2026-10-13T06:12:38",
+   "clip": "boxer",
+   "version": "B+arms half",
+   "score": 2,
+   "word": "bad",
+   "note": ""
+  },
+  {
+   "date": "2026-10-13T06:12:38",
+   "clip": "boxer",
+   "version": "B",
+   "score": 2,
+   "word": "bad",
+   "note": ""
+  },
+  {
+   "date": "2026-10-13T06:12:45",
+   "clip": "boxer",
+   "version": "B+legs half",
+   "score": 2,
+   "word": "bad",
+   "note": ""
+  },
+  {
+   "date": "2026-10-13T06:12:45",
+   "clip": "boxer",
+   "version": "B",
+   "score": 2,
+   "word": "bad",
+   "note": ""
+  },
+  {
+   "date": "2026-10-13T06:13:05",
+   "clip": "sword",
+   "version": "B",
+   "score": 1,
+   "word": "horrible",
+   "note": ""
+  },
+  {
+   "date": "2026-10-13T06:13:05",
+   "clip": "sword",
+   "version": "B+arms full",
+   "score": 1,
+   "word": "horrible",
+   "note": ""
+  },
+  {
+   "date": "2026-10-13T06:13:24",
+   "clip": "boxer",
+   "version": "B",
+   "score": 2,
+   "word": "bad",
+   "note": ""
+  },
+  {
+   "date": "2026-10-13T06:13:24",
+   "clip": "boxer",
+   "version": "B+speed full",
+   "score": 2,
+   "word": "bad",
+   "note": ""
+  },
+  {
+   "date": "2026-10-13T06:13:28",
+   "clip": "sword",
+   "version": "B",
+   "score": 2,
+   "word": "bad",
+   "note": ""
+  },
+  {
+   "date": "2026-10-13T06:13:28",
+   "clip": "sword",
+   "version": "B+lean half",
+   "score": 2,
+   "word": "bad",
+   "note": ""
+  },
+  {
+   "date": "2026-10-13T06:13:38",
+   "clip": "muaythai",
+   "version": "B+lean full",
+   "score": 1,
+   "word": "horrible",
+   "note": ""
+  },
+  {
+   "date": "2026-10-13T06:13:38",
+   "clip": "muaythai",
+   "version": "B",
+   "score": 1,
+   "word": "horrible",
+   "note": ""
+  },
+  {
+   "date": "2026-10-13T06:13:42",
+   "clip": "sword",
+   "version": "B+speed full",
+   "score": 1,
+   "word": "horrible",
+   "note": ""
+  },
+  {
+   "date": "2026-10-13T06:13:42",
+   "clip": "sword",
+   "version": "B",
+   "score": 1,
+   "word": "horrible",
+   "note": ""
+  },
+  {
+   "date": "2026-10-13T06:13:52",
+   "clip": "muaythai",
+   "version": "B",
+   "score": 2,
+   "word": "bad",
+   "note": ""
+  },
+  {
+   "date": "2026-10-13T06:13:52",
+   "clip": "muaythai",
+   "version": "B+speed half",
+   "score": 2,
+   "word": "bad",
+   "note": ""
+  },
+  {
+   "date": "2026-10-13T06:13:56",
+   "clip": "boxer",
+   "version": "B",
+   "score": 2,
+   "word": "bad",
+   "note": ""
+  },
+  {
+   "date": "2026-10-13T06:13:56",
+   "clip": "boxer",
+   "version": "B+torso half",
+   "score": 2,
+   "word": "bad",
+   "note": ""
+  },
+  {
+   "date": "2026-10-13T06:14:01",
+   "clip": "muaythai",
+   "version": "B+torso half",
+   "score": 2,
+   "word": "bad",
+   "note": ""
+  },
+  {
+   "date": "2026-10-13T06:14:01",
+   "clip": "muaythai",
+   "version": "B",
+   "score": 2,
+   "word": "bad",
+   "note": ""
+  },
+  {
+   "date": "2026-10-13T06:14:04",
+   "clip": "boxer",
+   "version": "B+torso full",
+   "score": 2,
+   "word": "bad",
+   "note": ""
+  },
+  {
+   "date": "2026-10-13T06:14:04",
+   "clip": "boxer",
+   "version": "B",
+   "score": 2,
+   "word": "bad",
+   "note": ""
+  },
+  {
+   "date": "2026-10-13T06:14:06",
+   "clip": "muaythai",
+   "version": "B",
+   "score": 2,
+   "word": "bad",
+   "note": ""
+  },
+  {
+   "date": "2026-10-13T06:14:06",
+   "clip": "muaythai",
+   "version": "B+legs full",
+   "score": 2,
+   "word": "bad",
+   "note": ""
+  },
+  {
+   "date": "2026-10-13T06:14:08",
+   "clip": "sword",
+   "version": "B",
+   "score": 2,
+   "word": "bad",
+   "note": ""
+  },
+  {
+   "date": "2026-10-13T06:14:08",
+   "clip": "sword",
+   "version": "B+legs full",
+   "score": 2,
+   "word": "bad",
+   "note": ""
+  },
+  {
+   "date": "2026-10-13T06:14:09",
+   "clip": "boxer",
+   "version": "B+arms full",
+   "score": 2,
+   "word": "bad",
+   "note": ""
+  },
+  {
+   "date": "2026-10-13T06:14:09",
+   "clip": "boxer",
+   "version": "B",
+   "score": 2,
+   "word": "bad",
+   "note": ""
+  },
+  {
+   "date": "2026-10-13T06:14:14",
+   "clip": "sword",
+   "version": "B+lean full",
+   "score": 1,
+   "word": "horrible",
+   "note": ""
+  },
+  {
+   "date": "2026-10-13T06:14:14",
+   "clip": "sword",
+   "version": "B",
+   "score": 2,
+   "word": "bad",
+   "note": ""
+  },
+  {
+   "date": "2026-10-13T06:14:17",
+   "clip": "muaythai",
+   "version": "B",
+   "score": 2,
+   "word": "bad",
+   "note": ""
+  },
+  {
+   "date": "2026-10-13T06:14:17",
+   "clip": "muaythai",
+   "version": "B+speed full",
+   "score": 2,
+   "word": "bad",
+   "note": ""
+  },
+  {
+   "date": "2026-10-13T06:14:18",
+   "clip": "boxer",
+   "version": "B+legs full",
+   "score": 2,
+   "word": "bad",
+   "note": ""
+  },
+  {
+   "date": "2026-10-13T06:14:18",
+   "clip": "boxer",
+   "version": "B",
+   "score": 2,
+   "word": "bad",
+   "note": ""
+  },
+  {
+   "date": "2026-10-13T06:14:21",
+   "clip": "sword",
+   "version": "B",
+   "score": 2,
+   "word": "bad",
+   "note": ""
+  },
+  {
+   "date": "2026-10-13T06:14:21",
+   "clip": "sword",
+   "version": "B+torso full",
+   "score": 2,
+   "word": "bad",
+   "note": ""
+  },
+  {
+   "date": "2026-10-13T06:14:23",
+   "clip": "sword",
+   "version": "B+speed half",
+   "score": 2,
+   "word": "bad",
+   "note": ""
+  },
+  {
+   "date": "2026-10-13T06:14:23",
+   "clip": "sword",
+   "version": "B",
+   "score": 2,
+   "word": "bad",
+   "note": ""
+  },
+  {
+   "date": "2026-10-13T06:14:25",
+   "clip": "muaythai",
+   "version": "B",
+   "score": 2,
+   "word": "bad",
+   "note": ""
+  },
+  {
+   "date": "2026-10-13T06:14:25",
+   "clip": "muaythai",
+   "version": "B+arms full",
+   "score": 2,
+   "word": "bad",
+   "note": ""
+  },
+  {
+   "date": "2026-10-13T06:14:27",
+   "clip": "sword",
+   "version": "B+arms half",
+   "score": 2,
+   "word": "bad",
+   "note": ""
+  },
+  {
+   "date": "2026-10-13T06:14:27",
+   "clip": "sword",
+   "version": "B",
+   "score": 2,
+   "word": "bad",
+   "note": ""
+  },
+  {
+   "date": "2026-10-13T06:14:29",
+   "clip": "boxer",
+   "version": "B+speed half",
+   "score": 2,
+   "word": "bad",
+   "note": ""
+  },
+  {
+   "date": "2026-10-13T06:14:29",
+   "clip": "boxer",
+   "version": "B",
+   "score": 2,
+   "word": "bad",
+   "note": ""
+  },
+  {
+   "date": "2026-10-13T06:14:31",
+   "clip": "muaythai",
+   "version": "B",
+   "score": 2,
+   "word": "bad",
+   "note": ""
+  },
+  {
+   "date": "2026-10-13T06:14:31",
+   "clip": "muaythai",
+   "version": "B+arms half",
+   "score": 2,
+   "word": "bad",
+   "note": ""
+  },
+  {
+   "date": "2026-10-13T06:14:33",
+   "clip": "boxer",
+   "version": "B+lean full",
+   "score": 2,
+   "word": "bad",
+   "note": ""
+  },
+  {
+   "date": "2026-10-13T06:14:33",
+   "clip": "boxer",
+   "version": "B",
+   "score": 2,
+   "word": "bad",
+   "note": ""
+  },
+  {
+   "date": "2026-10-13T06:14:34",
+   "clip": "muaythai",
+   "version": "B",
+   "score": 2,
+   "word": "bad",
+   "note": ""
+  },
+  {
+   "date": "2026-10-13T06:14:34",
+   "clip": "muaythai",
+   "version": "B+lean half",
+   "score": 2,
+   "word": "bad",
+   "note": ""
+  },
+  {
+   "date": "2026-10-13T06:14:36",
+   "clip": "sword",
+   "version": "B+torso half",
+   "score": 2,
+   "word": "bad",
+   "note": ""
+  },
+  {
+   "date": "2026-10-13T06:14:36",
+   "clip": "sword",
+   "version": "B",
+   "score": 2,
+   "word": "bad",
+   "note": ""
+  },
+  {
+   "date": "2026-10-13T06:14:37",
+   "clip": "muaythai",
+   "version": "B",
+   "score": 2,
+   "word": "bad",
+   "note": ""
+  },
+  {
+   "date": "2026-10-13T06:14:37",
+   "clip": "muaythai",
+   "version": "B+legs half",
+   "score": 2,
+   "word": "bad",
+   "note": ""
+  },
+  {
+   "date": "2026-10-13T06:14:39",
+   "clip": "muaythai",
+   "version": "B",
+   "score": 2,
+   "word": "bad",
+   "note": ""
+  },
+  {
+   "date": "2026-10-13T06:14:39",
+   "clip": "muaythai",
+   "version": "B+torso full",
+   "score": 2,
+   "word": "bad",
+   "note": ""
+  },
+  {
+   "date": "2026-10-13T06:14:40",
+   "clip": "sword",
+   "version": "B+legs half",
+   "score": 2,
+   "word": "bad",
+   "note": ""
+  },
+  {
+   "date": "2026-10-13T06:14:40",
+   "clip": "sword",
+   "version": "B",
+   "score": 2,
+   "word": "bad",
+   "note": ""
+  },
+  {
+   "date": "2026-10-13T06:14:42",
+   "clip": "boxer",
+   "version": "B+lean full",
+   "score": 2,
+   "word": "bad",
+   "note": ""
+  },
+  {
+   "date": "2026-10-13T06:14:42",
+   "clip": "boxer",
+   "version": "B",
+   "score": 2,
+   "word": "bad",
+   "note": ""
+  },
+  {
+   "date": "2026-10-13T06:14:44",
+   "clip": "boxer",
+   "version": "B",
+   "score": 2,
+   "word": "bad",
+   "note": ""
+  },
+  {
+   "date": "2026-10-13T06:14:44",
+   "clip": "boxer",
+   "version": "B+torso full",
+   "score": 2,
+   "word": "bad",
+   "note": ""
+  },
+  {
+   "date": "2026-10-13T06:14:45",
+   "clip": "sword",
+   "version": "B",
+   "score": 2,
+   "word": "bad",
+   "note": ""
+  },
+  {
+   "date": "2026-10-13T06:14:45",
+   "clip": "sword",
+   "version": "B+legs half",
+   "score": 2,
+   "word": "bad",
+   "note": ""
+  },
+  {
+   "date": "2026-10-13T06:14:47",
+   "clip": "sword",
+   "version": "B",
+   "score": 2,
+   "word": "bad",
+   "note": ""
+  },
+  {
+   "date": "2026-10-13T06:14:47",
+   "clip": "sword",
+   "version": "B+legs full",
+   "score": 2,
+   "word": "bad",
+   "note": ""
+  },
+  {
+   "date": "2026-10-13T06:14:48",
+   "clip": "boxer",
+   "version": "B+arms full",
+   "score": 2,
+   "word": "bad",
+   "note": ""
+  },
+  {
+   "date": "2026-10-13T06:14:48",
+   "clip": "boxer",
+   "version": "B",
+   "score": 2,
+   "word": "bad",
+   "note": ""
+  },
+  {
+   "date": "2026-10-13T06:14:50",
+   "clip": "boxer",
+   "version": "B",
+   "score": 2,
+   "word": "bad",
+   "note": ""
+  },
+  {
+   "date": "2026-10-13T06:14:50",
+   "clip": "boxer",
+   "version": "B+lean half",
+   "score": 2,
+   "word": "bad",
+   "note": ""
+  },
+  {
+   "date": "2026-10-13T06:14:51",
+   "clip": "muaythai",
+   "version": "B+lean full",
+   "score": 2,
+   "word": "bad",
+   "note": ""
+  },
+  {
+   "date": "2026-10-13T06:14:51",
+   "clip": "muaythai",
+   "version": "B",
+   "score": 2,
+   "word": "bad",
+   "note": ""
+  },
+  {
+   "date": "2026-10-13T06:14:52",
+   "clip": "boxer",
+   "version": "B",
+   "score": 2,
+   "word": "bad",
+   "note": ""
+  },
+  {
+   "date": "2026-10-13T06:14:52",
+   "clip": "boxer",
+   "version": "B+speed half",
+   "score": 2,
+   "word": "bad",
+   "note": ""
+  },
+  {
+   "date": "2026-10-13T06:14:54",
+   "clip": "muaythai",
+   "version": "B",
+   "score": 2,
+   "word": "bad",
+   "note": ""
+  },
+  {
+   "date": "2026-10-13T06:14:54",
+   "clip": "muaythai",
+   "version": "B+torso full",
+   "score": 2,
+   "word": "bad",
+   "note": ""
+  },
+  {
+   "date": "2026-10-13T06:15:57",
+   "clip": "sword",
+   "version": "B",
+   "score": 2,
+   "word": "bad",
+   "note": ""
+  },
+  {
+   "date": "2026-10-13T06:15:57",
+   "clip": "sword",
+   "version": "B+arms half",
+   "score": 2,
+   "word": "bad",
+   "note": ""
+  },
+  {
+   "date": "2026-10-13T06:15:59",
+   "clip": "muaythai",
+   "version": "B+arms full",
+   "score": 2,
+   "word": "bad",
+   "note": ""
+  },
+  {
+   "date": "2026-10-13T06:15:59",
+   "clip": "muaythai",
+   "version": "B",
+   "score": 2,
+   "word": "bad",
+   "note": ""
+  },
+  {
+   "date": "2026-10-13T06:16:01",
+   "clip": "boxer",
+   "version": "B",
+   "score": 2,
+   "word": "bad",
+   "note": ""
+  },
+  {
+   "date": "2026-10-13T06:16:01",
+   "clip": "boxer",
+   "version": "B+torso half",
+   "score": 2,
+   "word": "bad",
+   "note": ""
+  },
+  {
+   "date": "2026-10-13T06:16:03",
+   "clip": "muaythai",
+   "version": "B",
+   "score": 2,
+   "word": "bad",
+   "note": ""
+  },
+  {
+   "date": "2026-10-13T06:16:03",
+   "clip": "muaythai",
+   "version": "B+torso half",
+   "score": 2,
+   "word": "bad",
+   "note": ""
+  },
+  {
+   "date": "2026-10-13T06:16:05",
+   "clip": "sword",
+   "version": "B",
+   "score": 2,
+   "word": "bad",
+   "note": ""
+  },
+  {
+   "date": "2026-10-13T06:16:05",
+   "clip": "sword",
+   "version": "B+lean half",
+   "score": 2,
+   "word": "bad",
+   "note": ""
+  },
+  {
+   "date": "2026-10-13T06:16:06",
+   "clip": "muaythai",
+   "version": "B",
+   "score": 2,
+   "word": "bad",
+   "note": ""
+  },
+  {
+   "date": "2026-10-13T06:16:06",
+   "clip": "muaythai",
+   "version": "B+arms half",
+   "score": 2,
+   "word": "bad",
+   "note": ""
+  },
+  {
+   "date": "2026-10-13T06:16:07",
+   "clip": "muaythai",
+   "version": "B+legs full",
+   "score": 2,
+   "word": "bad",
+   "note": ""
+  },
+  {
+   "date": "2026-10-13T06:16:07",
+   "clip": "muaythai",
+   "version": "B",
+   "score": 2,
+   "word": "bad",
+   "note": ""
+  },
+  {
+   "date": "2026-10-13T06:16:09",
+   "clip": "boxer",
+   "version": "B+arms half",
+   "score": 2,
+   "word": "bad",
+   "note": ""
+  },
+  {
+   "date": "2026-10-13T06:16:09",
+   "clip": "boxer",
+   "version": "B",
+   "score": 2,
+   "word": "bad",
+   "note": ""
+  },
+  {
+   "date": "2026-10-13T06:16:11",
+   "clip": "sword",
+   "version": "B",
+   "score": 2,
+   "word": "bad",
+   "note": ""
+  },
+  {
+   "date": "2026-10-13T06:16:11",
+   "clip": "sword",
+   "version": "B+lean full",
+   "score": 2,
+   "word": "bad",
+   "note": ""
+  },
+  {
+   "date": "2026-10-13T06:16:13",
+   "clip": "muaythai",
+   "version": "B",
+   "score": 2,
+   "word": "bad",
+   "note": ""
+  },
+  {
+   "date": "2026-10-13T06:16:13",
+   "clip": "muaythai",
+   "version": "B+speed full",
+   "score": 2,
+   "word": "bad",
+   "note": ""
+  },
+  {
+   "date": "2026-10-13T06:16:15",
+   "clip": "sword",
+   "version": "B",
+   "score": 2,
+   "word": "bad",
+   "note": ""
+  },
+  {
+   "date": "2026-10-13T06:16:15",
+   "clip": "sword",
+   "version": "B+arms full",
+   "score": 2,
+   "word": "bad",
+   "note": ""
+  },
+  {
+   "date": "2026-10-13T06:16:17",
+   "clip": "sword",
+   "version": "B",
+   "score": 2,
+   "word": "bad",
+   "note": ""
+  },
+  {
+   "date": "2026-10-13T06:16:17",
+   "clip": "sword",
+   "version": "B+speed full",
+   "score": 2,
+   "word": "bad",
+   "note": ""
+  },
+  {
+   "date": "2026-10-13T06:16:19",
+   "clip": "muaythai",
+   "version": "B",
+   "score": 2,
+   "word": "bad",
+   "note": ""
+  },
+  {
+   "date": "2026-10-13T06:16:19",
+   "clip": "muaythai",
+   "version": "B+lean half",
+   "score": 2,
+   "word": "bad",
+   "note": ""
+  },
+  {
+   "date": "2026-10-13T06:16:21",
+   "clip": "muaythai",
+   "version": "B",
+   "score": 2,
+   "word": "bad",
+   "note": ""
+  },
+  {
+   "date": "2026-10-13T06:16:21",
+   "clip": "muaythai",
+   "version": "B+legs half",
+   "score": 2,
+   "word": "bad",
+   "note": ""
+  },
+  {
+   "date": "2026-10-13T06:16:22",
+   "clip": "boxer",
+   "version": "B",
+   "score": 2,
+   "word": "bad",
+   "note": ""
+  },
+  {
+   "date": "2026-10-13T06:16:22",
+   "clip": "boxer",
+   "version": "B+speed full",
+   "score": 2,
+   "word": "bad",
+   "note": ""
+  },
+  {
+   "date": "2026-10-13T06:16:23",
+   "clip": "sword",
+   "version": "B",
+   "score": 2,
+   "word": "bad",
+   "note": ""
+  },
+  {
+   "date": "2026-10-13T06:16:23",
+   "clip": "sword",
+   "version": "B+speed half",
+   "score": 2,
+   "word": "bad",
+   "note": ""
+  },
+  {
+   "date": "2026-10-13T06:16:25",
+   "clip": "boxer",
+   "version": "B",
+   "score": 2,
+   "word": "bad",
+   "note": ""
+  },
+  {
+   "date": "2026-10-13T06:16:25",
+   "clip": "boxer",
+   "version": "B+legs half",
+   "score": 2,
+   "word": "bad",
+   "note": ""
+  },
+  {
+   "date": "2026-10-13T06:16:26",
+   "clip": "muaythai",
+   "version": "B",
+   "score": 2,
+   "word": "bad",
+   "note": ""
+  },
+  {
+   "date": "2026-10-13T06:16:26",
+   "clip": "muaythai",
+   "version": "B+speed half",
+   "score": 2,
+   "word": "bad",
+   "note": ""
+  },
+  {
+   "date": "2026-10-13T06:16:28",
+   "clip": "boxer",
+   "version": "B",
+   "score": 2,
+   "word": "bad",
+   "note": ""
+  },
+  {
+   "date": "2026-10-13T06:16:28",
+   "clip": "boxer",
+   "version": "B+legs full",
+   "score": 2,
+   "word": "bad",
+   "note": ""
+  },
+  {
+   "date": "2026-10-13T06:16:29",
+   "clip": "sword",
+   "version": "B",
+   "score": 2,
+   "word": "bad",
+   "note": ""
+  },
+  {
+   "date": "2026-10-13T06:16:29",
+   "clip": "sword",
+   "version": "B+torso full",
+   "score": 2,
+   "word": "bad",
+   "note": ""
+  },
+  {
+   "date": "2026-10-13T06:16:31",
+   "clip": "sword",
+   "version": "B+torso half",
+   "score": 2,
+   "word": "bad",
+   "note": ""
+  },
+  {
+   "date": "2026-10-13T06:16:31",
+   "clip": "sword",
+   "version": "B",
+   "score": 2,
+   "word": "bad",
+   "note": ""
+  },
+  {
+   "date": "2026-10-13T06:16:32",
+   "clip": "sword",
+   "version": "B+legs half",
+   "score": 2,
+   "word": "bad",
+   "note": ""
+  },
+  {
+   "date": "2026-10-13T06:16:32",
+   "clip": "sword",
+   "version": "B",
+   "score": 2,
+   "word": "bad",
+   "note": ""
+  },
+  {
+   "date": "2026-10-13T06:16:33",
+   "clip": "muaythai",
+   "version": "B+torso half",
+   "score": 2,
+   "word": "bad",
+   "note": ""
+  },
+  {
+   "date": "2026-10-13T06:16:33",
+   "clip": "muaythai",
+   "version": "B",
+   "score": 2,
+   "word": "bad",
+   "note": ""
+  },
+  {
+   "date": "2026-10-13T06:16:34",
+   "clip": "muaythai",
+   "version": "B",
+   "score": 2,
+   "word": "bad",
+   "note": ""
+  },
+  {
+   "date": "2026-10-13T06:16:34",
+   "clip": "muaythai",
+   "version": "B+torso full",
+   "score": 2,
+   "word": "bad",
+   "note": ""
+  },
+  {
+   "date": "2026-10-13T06:16:36",
+   "clip": "muaythai",
+   "version": "B+legs half",
+   "score": 2,
+   "word": "bad",
+   "note": ""
+  },
+  {
+   "date": "2026-10-13T06:16:36",
+   "clip": "muaythai",
+   "version": "B",
+   "score": 2,
+   "word": "bad",
+   "note": ""
+  },
+  {
+   "date": "2026-10-13T06:16:37",
+   "clip": "boxer",
+   "version": "B",
+   "score": 2,
+   "word": "bad",
+   "note": ""
+  },
+  {
+   "date": "2026-10-13T06:16:37",
+   "clip": "boxer",
+   "version": "B+lean half",
+   "score": 2,
+   "word": "bad",
+   "note": ""
+  },
+  {
+   "date": "2026-10-13T06:16:39",
+   "clip": "boxer",
+   "version": "B+speed half",
+   "score": 2,
+   "word": "bad",
+   "note": ""
+  },
+  {
+   "date": "2026-10-13T06:16:39",
+   "clip": "boxer",
+   "version": "B",
+   "score": 2,
+   "word": "bad",
+   "note": ""
+  },
+  {
+   "date": "2026-10-13T06:16:42",
+   "clip": "sword",
+   "version": "B",
+   "score": 2,
+   "word": "bad",
+   "note": ""
+  },
+  {
+   "date": "2026-10-13T06:16:42",
+   "clip": "sword",
+   "version": "B+arms full",
+   "score": 2,
+   "word": "bad",
+   "note": ""
+  },
+  {
+   "date": "2026-10-13T06:44:15",
+   "clip": "sword",
+   "version": "B torso blend",
+   "score": 2,
+   "word": "bad",
+   "note": ""
+  },
+  {
+   "date": "2026-10-13T06:44:21",
+   "clip": "sword",
+   "version": "B",
+   "score": 2,
+   "word": "bad",
+   "note": ""
+  },
+  {
+   "date": "2026-10-13T06:44:21",
+   "clip": "sword",
+   "version": "B legs 1",
+   "score": 2,
+   "word": "bad",
+   "note": ""
+  },
+  {
+   "date": "2026-10-13T06:44:25",
+   "clip": "sword",
+   "version": "B torso chest",
+   "score": 2,
+   "word": "bad",
+   "note": ""
+  },
+  {
+   "date": "2026-10-13T06:44:25",
+   "clip": "sword",
+   "version": "B",
+   "score": 2,
+   "word": "bad",
+   "note": ""
+  },
+  {
+   "date": "2026-10-13T06:44:30",
+   "clip": "muaythai",
+   "version": "B crouch c",
+   "score": 2,
+   "word": "bad",
+   "note": ""
+  },
+  {
+   "date": "2026-10-13T06:44:30",
+   "clip": "muaythai",
+   "version": "B",
+   "score": 2,
+   "word": "bad",
+   "note": ""
+  },
+  {
+   "date": "2026-10-13T06:44:34",
+   "clip": "muaythai",
+   "version": "B torso blend",
+   "score": 2,
+   "word": "bad",
+   "note": ""
+  },
+  {
+   "date": "2026-10-13T06:44:34",
+   "clip": "muaythai",
+   "version": "B",
+   "score": 2,
+   "word": "bad",
+   "note": ""
+  },
+  {
+   "date": "2026-10-13T06:44:45",
+   "clip": "muaythai",
+   "version": "B torso pelvis",
+   "score": 2,
+   "word": "bad",
+   "note": ""
+  },
+  {
+   "date": "2026-10-13T06:44:45",
+   "clip": "muaythai",
+   "version": "B",
+   "score": 2,
+   "word": "bad",
+   "note": ""
+  },
+  {
+   "date": "2026-10-13T06:44:59",
+   "clip": "boxer",
+   "version": "B arms 0.5",
+   "score": 3,
+   "word": "ok",
+   "note": ""
+  },
+  {
+   "date": "2026-10-13T06:44:59",
+   "clip": "boxer",
+   "version": "B",
+   "score": 2,
+   "word": "bad",
+   "note": ""
+  },
+  {
+   "date": "2026-10-13T06:45:10",
+   "clip": "muaythai",
+   "version": "B legs 0.5",
+   "score": 3,
+   "word": "ok",
+   "note": ""
+  },
+  {
+   "date": "2026-10-13T06:45:10",
+   "clip": "muaythai",
+   "version": "B",
+   "score": 2,
+   "word": "bad",
+   "note": ""
+  },
+  {
+   "date": "2026-10-13T06:45:23",
+   "clip": "boxer",
+   "version": "B",
+   "score": 2,
+   "word": "bad",
+   "note": ""
+  },
+  {
+   "date": "2026-10-13T06:45:23",
+   "clip": "boxer",
+   "version": "B legs 0.5",
+   "score": 3,
+   "word": "ok",
+   "note": ""
+  },
+  {
+   "date": "2026-10-13T06:45:28",
+   "clip": "sword",
+   "version": "B",
+   "score": 2,
+   "word": "bad",
+   "note": ""
+  },
+  {
+   "date": "2026-10-13T06:45:28",
+   "clip": "sword",
+   "version": "B arms 1",
+   "score": 2,
+   "word": "bad",
+   "note": ""
+  },
+  {
+   "date": "2026-10-13T08:40:26",
+   "clip": "run",
+   "version": "T3 effector-conditioned",
+   "score": 2,
+   "word": "bad",
+   "note": ""
+  },
+  {
+   "date": "2026-10-13T08:40:26",
+   "clip": "run",
+   "version": "plain B",
+   "score": 2,
+   "word": "bad",
+   "note": ""
+  },
+  {
+   "date": "2026-10-13T08:40:39",
+   "clip": "boxer",
+   "version": "T2 STyMo",
+   "score": 2,
+   "word": "bad",
+   "note": ""
+  },
+  {
+   "date": "2026-10-13T08:40:39",
+   "clip": "boxer",
+   "version": "plain B",
+   "score": 2,
+   "word": "bad",
+   "note": ""
+  },
+  {
+   "date": "2026-10-13T08:40:49",
+   "clip": "overhead",
+   "version": "plain B",
+   "score": 2,
+   "word": "bad",
+   "note": ""
+  },
+  {
+   "date": "2026-10-13T08:40:49",
+   "clip": "overhead",
+   "version": "T2 STyMo",
+   "score": 2,
+   "word": "bad",
+   "note": ""
+  },
+  {
+   "date": "2026-10-13T08:41:03",
+   "clip": "muaythai",
+   "version": "plain B",
+   "score": 2,
+   "word": "bad",
+   "note": ""
+  },
+  {
+   "date": "2026-10-13T08:41:03",
+   "clip": "muaythai",
+   "version": "T2 STyMo",
+   "score": 2,
+   "word": "bad",
+   "note": ""
+  },
+  {
+   "date": "2026-10-13T08:41:11",
+   "clip": "sword",
+   "version": "T3 effector-conditioned",
+   "score": 2,
+   "word": "bad",
+   "note": ""
+  },
+  {
+   "date": "2026-10-13T08:41:11",
+   "clip": "sword",
+   "version": "plain B",
+   "score": 2,
+   "word": "bad",
+   "note": ""
+  },
+  {
+   "date": "2026-10-13T08:41:15",
+   "clip": "overhead",
+   "version": "T3 effector-conditioned",
+   "score": 1,
+   "word": "horrible",
+   "note": ""
+  },
+  {
+   "date": "2026-10-13T08:41:15",
+   "clip": "overhead",
+   "version": "plain B",
+   "score": 2,
+   "word": "bad",
+   "note": ""
+  },
+  {
+   "date": "2026-10-13T08:41:21",
+   "clip": "idle",
+   "version": "plain B",
+   "score": 2,
+   "word": "bad",
+   "note": ""
+  },
+  {
+   "date": "2026-10-13T08:41:21",
+   "clip": "idle",
+   "version": "T3 effector-conditioned",
+   "score": 1,
+   "word": "horrible",
+   "note": ""
+  },
+  {
+   "date": "2026-10-13T08:41:30",
+   "clip": "run",
+   "version": "T2 STyMo",
+   "score": 2,
+   "word": "bad",
+   "note": ""
+  },
+  {
+   "date": "2026-10-13T08:41:30",
+   "clip": "run",
+   "version": "plain B",
+   "score": 2,
+   "word": "bad",
+   "note": ""
+  },
+  {
+   "date": "2026-10-13T08:41:34",
+   "clip": "boxer",
+   "version": "T3 effector-conditioned",
+   "score": 1,
+   "word": "horrible",
+   "note": ""
+  },
+  {
+   "date": "2026-10-13T08:41:34",
+   "clip": "boxer",
+   "version": "plain B",
+   "score": 2,
+   "word": "bad",
+   "note": ""
+  },
+  {
+   "date": "2026-10-13T08:41:38",
+   "clip": "muaythai",
+   "version": "plain B",
+   "score": 2,
+   "word": "bad",
+   "note": ""
+  },
+  {
+   "date": "2026-10-13T08:41:38",
+   "clip": "muaythai",
+   "version": "T3 effector-conditioned",
+   "score": 1,
+   "word": "horrible",
+   "note": ""
+  },
+  {
+   "date": "2026-10-13T08:41:47",
+   "clip": "muaythai",
+   "version": "T2 STyMo",
+   "score": 2,
+   "word": "bad",
+   "note": ""
+  },
+  {
+   "date": "2026-10-13T08:41:47",
+   "clip": "muaythai",
+   "version": "plain B",
+   "score": 2,
+   "word": "bad",
+   "note": ""
+  },
+  {
+   "date": "2026-10-13T13:22:16",
+   "clip": "muaythai",
+   "version": "plain B",
+   "score": 2,
+   "word": "bad",
+   "note": ""
+  },
+  {
+   "date": "2026-10-13T13:22:16",
+   "clip": "muaythai",
+   "version": "Kimodo-R6",
+   "score": 1,
+   "word": "horrible",
+   "note": ""
+  },
+  {
+   "date": "2026-10-13T13:22:26",
+   "clip": "idle",
+   "version": "GMR",
+   "score": 2,
+   "word": "bad",
+   "note": ""
+  },
+  {
+   "date": "2026-10-13T13:22:26",
+   "clip": "idle",
+   "version": "plain B",
+   "score": 3,
+   "word": "ok",
+   "note": ""
+  },
+  {
+   "date": "2026-10-13T13:22:33",
+   "clip": "overhead",
+   "version": "Kimodo-R6",
+   "score": 1,
+   "word": "horrible",
+   "note": ""
+  },
+  {
+   "date": "2026-10-13T13:22:33",
+   "clip": "overhead",
+   "version": "plain B",
+   "score": 1,
+   "word": "horrible",
+   "note": ""
+  },
+  {
+   "date": "2026-10-13T13:22:39",
+   "clip": "boxer",
+   "version": "Kimodo-R6",
+   "score": 1,
+   "word": "horrible",
+   "note": ""
+  },
+  {
+   "date": "2026-10-13T13:22:39",
+   "clip": "boxer",
+   "version": "plain B",
+   "score": 2,
+   "word": "bad",
+   "note": ""
+  },
+  {
+   "date": "2026-10-13T13:22:52",
+   "clip": "overhead",
+   "version": "plain B",
+   "score": 1,
+   "word": "horrible",
+   "note": ""
+  },
+  {
+   "date": "2026-10-13T13:22:52",
+   "clip": "overhead",
+   "version": "GMR",
+   "score": 2,
+   "word": "bad",
+   "note": ""
+  },
+  {
+   "date": "2026-10-13T13:23:17",
+   "clip": "muaythai",
+   "version": "plain B",
+   "score": 2,
+   "word": "bad",
+   "note": ""
+  },
+  {
+   "date": "2026-10-13T13:23:17",
+   "clip": "muaythai",
+   "version": "GMR",
+   "score": 2,
+   "word": "bad",
+   "note": "its bad but actually it feels more natural"
+  },
+  {
+   "date": "2026-10-13T13:23:27",
+   "clip": "sword",
+   "version": "GMR",
+   "score": 1,
+   "word": "horrible",
+   "note": ""
+  },
+  {
+   "date": "2026-10-13T13:23:27",
+   "clip": "sword",
+   "version": "plain B",
+   "score": 2,
+   "word": "bad",
+   "note": ""
+  },
+  {
+   "date": "2026-10-13T13:23:38",
+   "clip": "idle",
+   "version": "plain B",
+   "score": 2,
+   "word": "bad",
+   "note": ""
+  },
+  {
+   "date": "2026-10-13T13:23:38",
+   "clip": "idle",
+   "version": "Kimodo-R6",
+   "score": 2,
+   "word": "bad",
+   "note": ""
+  },
+  {
+   "date": "2026-10-13T13:23:48",
+   "clip": "run",
+   "version": "plain B",
+   "score": 2,
+   "word": "bad",
+   "note": ""
+  },
+  {
+   "date": "2026-10-13T13:23:48",
+   "clip": "run",
+   "version": "Kimodo-R6",
+   "score": 2,
+   "word": "bad",
+   "note": ""
+  },
+  {
+   "date": "2026-10-13T13:23:58",
+   "clip": "boxer",
+   "version": "GMR",
+   "score": 2,
+   "word": "bad",
+   "note": ""
+  },
+  {
+   "date": "2026-10-13T13:23:58",
+   "clip": "boxer",
+   "version": "plain B",
+   "score": 2,
+   "word": "bad",
+   "note": ""
+  },
+  {
+   "date": "2026-10-13T13:24:05",
+   "clip": "run",
+   "version": "GMR",
+   "score": 1,
+   "word": "horrible",
+   "note": ""
+  },
+  {
+   "date": "2026-10-13T13:24:05",
+   "clip": "run",
+   "version": "plain B",
+   "score": 2,
+   "word": "bad",
+   "note": ""
+  },
+  {
+   "date": "2026-10-13T13:24:09",
+   "clip": "sword",
+   "version": "plain B",
+   "score": 1,
+   "word": "horrible",
+   "note": ""
+  },
+  {
+   "date": "2026-10-13T13:24:09",
+   "clip": "sword",
+   "version": "Kimodo-R6",
+   "score": 1,
+   "word": "horrible",
+   "note": ""
+  },
+  {
+   "date": "2026-10-13T13:24:14",
+   "clip": "run",
+   "version": "Kimodo-R6",
+   "score": 2,
+   "word": "bad",
+   "note": ""
+  },
+  {
+   "date": "2026-10-13T13:24:14",
+   "clip": "run",
+   "version": "plain B",
+   "score": 2,
+   "word": "bad",
+   "note": ""
+  },
+  {
+   "date": "2026-10-13T13:24:19",
+   "clip": "sword",
+   "version": "Kimodo-R6",
+   "score": 1,
+   "word": "horrible",
+   "note": ""
+  },
+  {
+   "date": "2026-10-13T13:24:19",
+   "clip": "sword",
+   "version": "plain B",
+   "score": 1,
+   "word": "horrible",
+   "note": ""
+  },
+  {
+   "date": "2026-10-13T13:24:24",
+   "clip": "idle",
+   "version": "Kimodo-R6",
+   "score": 1,
+   "word": "horrible",
+   "note": ""
+  },
+  {
+   "date": "2026-10-13T13:24:24",
+   "clip": "idle",
+   "version": "plain B",
+   "score": 2,
+   "word": "bad",
+   "note": ""
+  },
+  {
+   "date": "2026-10-13T13:24:32",
+   "clip": "overhead",
+   "version": "plain B",
+   "score": 1,
+   "word": "horrible",
+   "note": ""
+  },
+  {
+   "date": "2026-10-13T13:24:32",
+   "clip": "overhead",
+   "version": "GMR",
+   "score": 2,
+   "word": "bad",
+   "note": ""
+  },
+  {
+   "date": "2026-10-13T13:24:40",
+   "clip": "run",
+   "version": "plain B",
+   "score": 2,
+   "word": "bad",
+   "note": ""
+  },
+  {
+   "date": "2026-10-13T13:24:40",
+   "clip": "run",
+   "version": "GMR",
+   "score": 1,
+   "word": "horrible",
+   "note": ""
+  },
+  {
+   "date": "2026-10-13T13:24:45",
+   "clip": "overhead",
+   "version": "Kimodo-R6",
+   "score": 1,
+   "word": "horrible",
+   "note": ""
+  },
+  {
+   "date": "2026-10-13T13:24:45",
+   "clip": "overhead",
+   "version": "plain B",
+   "score": 2,
+   "word": "bad",
+   "note": ""
+  },
+  {
+   "date": "2026-10-13T13:24:51",
+   "clip": "boxer",
+   "version": "Kimodo-R6",
+   "score": 1,
+   "word": "horrible",
+   "note": ""
+  },
+  {
+   "date": "2026-10-13T13:24:51",
+   "clip": "boxer",
+   "version": "plain B",
+   "score": 2,
+   "word": "bad",
+   "note": ""
+  },
+  {
+   "date": "2026-10-13T13:25:01",
+   "clip": "muaythai",
+   "version": "GMR",
+   "score": 2,
+   "word": "bad",
+   "note": ""
+  },
+  {
+   "date": "2026-10-13T13:25:01",
+   "clip": "muaythai",
+   "version": "plain B",
+   "score": 2,
+   "word": "bad",
+   "note": ""
+  },
+  {
+   "date": "2026-10-13T13:25:06",
+   "clip": "boxer",
+   "version": "GMR",
+   "score": 2,
+   "word": "bad",
+   "note": ""
+  },
+  {
+   "date": "2026-10-13T13:25:06",
+   "clip": "boxer",
+   "version": "plain B",
+   "score": 2,
+   "word": "bad",
+   "note": ""
+  },
+  {
+   "date": "2026-10-13T13:25:16",
+   "clip": "sword",
+   "version": "plain B",
+   "score": 2,
+   "word": "bad",
+   "note": ""
+  },
+  {
+   "date": "2026-10-13T13:25:16",
+   "clip": "sword",
+   "version": "GMR",
+   "score": 2,
+   "word": "bad",
+   "note": ""
+  },
+  {
+   "date": "2026-10-13T13:25:23",
+   "clip": "muaythai",
+   "version": "plain B",
+   "score": 2,
+   "word": "bad",
+   "note": ""
+  },
+  {
+   "date": "2026-10-13T13:25:23",
+   "clip": "muaythai",
+   "version": "Kimodo-R6",
+   "score": 1,
+   "word": "horrible",
+   "note": ""
+  },
+  {
+   "date": "2026-10-13T13:25:38",
+   "clip": "idle",
+   "version": "plain B",
+   "score": 2,
+   "word": "bad",
+   "note": ""
+  },
+  {
+   "date": "2026-10-13T13:25:38",
+   "clip": "idle",
+   "version": "GMR",
+   "score": 2,
+   "word": "bad",
+   "note": ""
+  },
+  {
+   "date": "2026-10-13T13:25:45",
+   "clip": "idle",
+   "version": "Kimodo-R6",
+   "score": 1,
+   "word": "horrible",
+   "note": ""
+  },
+  {
+   "date": "2026-10-13T13:25:45",
+   "clip": "idle",
+   "version": "plain B",
+   "score": 2,
+   "word": "bad",
+   "note": ""
+  },
+  {
+   "date": "2026-10-13T13:25:54",
+   "clip": "muaythai",
+   "version": "GMR",
+   "score": 2,
+   "word": "bad",
+   "note": ""
+  },
+  {
+   "date": "2026-10-13T13:25:54",
+   "clip": "muaythai",
+   "version": "plain B",
+   "score": 2,
+   "word": "bad",
+   "note": ""
+  },
+  {
+   "date": "2026-10-13T13:26:02",
+   "clip": "sword",
+   "version": "GMR",
+   "score": 2,
+   "word": "bad",
+   "note": ""
+  },
+  {
+   "date": "2026-10-13T13:26:02",
+   "clip": "sword",
+   "version": "plain B",
+   "score": 2,
+   "word": "bad",
+   "note": ""
+  },
+  {
+   "date": "2026-10-13T13:26:07",
+   "clip": "boxer",
+   "version": "plain B",
+   "score": 2,
+   "word": "bad",
+   "note": ""
+  },
+  {
+   "date": "2026-10-13T13:26:07",
+   "clip": "boxer",
+   "version": "GMR",
+   "score": 2,
+   "word": "bad",
+   "note": ""
+  },
+  {
+   "date": "2026-10-13T13:26:15",
+   "clip": "overhead",
+   "version": "plain B",
+   "score": 2,
+   "word": "bad",
+   "note": ""
+  },
+  {
+   "date": "2026-10-13T13:26:15",
+   "clip": "overhead",
+   "version": "Kimodo-R6",
+   "score": 1,
+   "word": "horrible",
+   "note": ""
+  },
+  {
+   "date": "2026-10-13T13:26:21",
+   "clip": "run",
+   "version": "Kimodo-R6",
+   "score": 2,
+   "word": "bad",
+   "note": ""
+  },
+  {
+   "date": "2026-10-13T13:26:21",
+   "clip": "run",
+   "version": "plain B",
+   "score": 1,
+   "word": "horrible",
+   "note": ""
+  },
+  {
+   "date": "2026-10-13T13:26:28",
+   "clip": "idle",
+   "version": "GMR",
+   "score": 2,
+   "word": "bad",
+   "note": ""
+  },
+  {
+   "date": "2026-10-13T13:26:28",
+   "clip": "idle",
+   "version": "plain B",
+   "score": 2,
+   "word": "bad",
+   "note": ""
+  },
+  {
+   "date": "2026-10-13T13:26:35",
+   "clip": "run",
+   "version": "plain B",
+   "score": 2,
+   "word": "bad",
+   "note": ""
+  },
+  {
+   "date": "2026-10-13T13:26:35",
+   "clip": "run",
+   "version": "GMR",
+   "score": 1,
+   "word": "horrible",
+   "note": ""
+  },
+  {
+   "date": "2026-10-13T13:26:42",
+   "clip": "muaythai",
+   "version": "Kimodo-R6",
+   "score": 1,
+   "word": "horrible",
+   "note": ""
+  },
+  {
+   "date": "2026-10-13T13:26:42",
+   "clip": "muaythai",
+   "version": "plain B",
+   "score": 2,
+   "word": "bad",
+   "note": ""
+  },
+  {
+   "date": "2026-10-13T13:26:51",
+   "clip": "overhead",
+   "version": "GMR",
+   "score": 2,
+   "word": "bad",
+   "note": ""
+  },
+  {
+   "date": "2026-10-13T13:26:51",
+   "clip": "overhead",
+   "version": "plain B",
+   "score": 2,
+   "word": "bad",
+   "note": ""
+  },
+  {
+   "date": "2026-10-13T13:26:55",
+   "clip": "boxer",
+   "version": "Kimodo-R6",
+   "score": 1,
+   "word": "horrible",
+   "note": ""
+  },
+  {
+   "date": "2026-10-13T13:26:55",
+   "clip": "boxer",
+   "version": "plain B",
+   "score": 2,
+   "word": "bad",
+   "note": ""
+  },
+  {
+   "date": "2026-10-13T13:26:59",
+   "clip": "sword",
+   "version": "plain B",
+   "score": 2,
+   "word": "bad",
+   "note": ""
+  },
+  {
+   "date": "2026-10-13T13:26:59",
+   "clip": "sword",
+   "version": "Kimodo-R6",
+   "score": 1,
+   "word": "horrible",
+   "note": ""
+  },
+  {
+   "date": "2026-10-13T13:27:05",
+   "clip": "boxer",
+   "version": "plain B",
+   "score": 2,
+   "word": "bad",
+   "note": ""
+  },
+  {
+   "date": "2026-10-13T13:27:05",
+   "clip": "boxer",
+   "version": "GMR",
+   "score": 2,
+   "word": "bad",
+   "note": ""
+  },
+  {
+   "date": "2026-10-13T13:27:14",
+   "clip": "sword",
+   "version": "plain B",
+   "score": 2,
+   "word": "bad",
+   "note": ""
+  },
+  {
+   "date": "2026-10-13T13:27:14",
+   "clip": "sword",
+   "version": "GMR",
+   "score": 2,
+   "word": "bad",
+   "note": ""
+  },
+  {
+   "date": "2026-10-13T13:27:18",
+   "clip": "muaythai",
+   "version": "plain B",
+   "score": 2,
+   "word": "bad",
+   "note": ""
+  },
+  {
+   "date": "2026-10-13T13:27:18",
+   "clip": "muaythai",
+   "version": "Kimodo-R6",
+   "score": 1,
+   "word": "horrible",
+   "note": ""
+  },
+  {
+   "date": "2026-10-13T13:27:25",
+   "clip": "boxer",
+   "version": "Kimodo-R6",
+   "score": 1,
+   "word": "horrible",
+   "note": ""
+  },
+  {
+   "date": "2026-10-13T13:27:25",
+   "clip": "boxer",
+   "version": "plain B",
+   "score": 2,
+   "word": "bad",
+   "note": ""
+  },
+  {
+   "date": "2026-10-13T13:27:31",
+   "clip": "overhead",
+   "version": "plain B",
+   "score": 2,
+   "word": "bad",
+   "note": ""
+  },
+  {
+   "date": "2026-10-13T13:27:31",
+   "clip": "overhead",
+   "version": "GMR",
+   "score": 2,
+   "word": "bad",
+   "note": ""
+  },
+  {
+   "date": "2026-10-13T13:27:36",
+   "clip": "idle",
+   "version": "plain B",
+   "score": 2,
+   "word": "bad",
+   "note": ""
+  },
+  {
+   "date": "2026-10-13T13:27:36",
+   "clip": "idle",
+   "version": "Kimodo-R6",
+   "score": 2,
+   "word": "bad",
+   "note": ""
+  },
+  {
+   "date": "2026-10-13T13:27:41",
+   "clip": "idle",
+   "version": "GMR",
+   "score": 2,
+   "word": "bad",
+   "note": ""
+  },
+  {
+   "date": "2026-10-13T13:27:41",
+   "clip": "idle",
+   "version": "plain B",
+   "score": 2,
+   "word": "bad",
+   "note": ""
+  },
+  {
+   "date": "2026-10-13T13:27:48",
+   "clip": "muaythai",
+   "version": "GMR",
+   "score": 2,
+   "word": "bad",
+   "note": ""
+  },
+  {
+   "date": "2026-10-13T13:27:48",
+   "clip": "muaythai",
+   "version": "plain B",
+   "score": 2,
+   "word": "bad",
+   "note": ""
+  },
+  {
+   "date": "2026-10-13T13:27:53",
+   "clip": "run",
+   "version": "plain B",
+   "score": 2,
+   "word": "bad",
+   "note": ""
+  },
+  {
+   "date": "2026-10-13T13:27:53",
+   "clip": "run",
+   "version": "Kimodo-R6",
+   "score": 2,
+   "word": "bad",
+   "note": ""
+  },
+  {
+   "date": "2026-10-13T13:27:59",
+   "clip": "run",
+   "version": "GMR",
+   "score": 1,
+   "word": "horrible",
+   "note": ""
+  },
+  {
+   "date": "2026-10-13T13:27:59",
+   "clip": "run",
+   "version": "plain B",
+   "score": 2,
+   "word": "bad",
+   "note": ""
+  },
+  {
+   "date": "2026-10-13T13:28:06",
+   "clip": "sword",
+   "version": "Kimodo-R6",
+   "score": 1,
+   "word": "horrible",
+   "note": ""
+  },
+  {
+   "date": "2026-10-13T13:28:06",
+   "clip": "sword",
+   "version": "plain B",
+   "score": 2,
+   "word": "bad",
+   "note": ""
+  },
+  {
+   "date": "2026-10-13T13:28:12",
+   "clip": "overhead",
+   "version": "plain B",
+   "score": 2,
+   "word": "bad",
+   "note": ""
+  },
+  {
+   "date": "2026-10-13T13:28:12",
+   "clip": "overhead",
+   "version": "Kimodo-R6",
+   "score": 1,
+   "word": "horrible",
+   "note": ""
+  },
+  {
+   "date": "2026-10-13T13:28:20",
+   "clip": "run",
+   "version": "plain B",
+   "score": 2,
+   "word": "bad",
+   "note": ""
+  },
+  {
+   "date": "2026-10-13T13:28:20",
+   "clip": "run",
+   "version": "Kimodo-R6",
+   "score": 2,
+   "word": "bad",
+   "note": ""
+  },
+  {
+   "date": "2026-10-13T13:28:24",
+   "clip": "run",
+   "version": "GMR",
+   "score": 1,
+   "word": "horrible",
+   "note": ""
+  },
+  {
+   "date": "2026-10-13T13:28:24",
+   "clip": "run",
+   "version": "plain B",
+   "score": 2,
+   "word": "bad",
+   "note": ""
+  },
+  {
+   "date": "2026-10-13T13:28:46",
+   "clip": "overhead",
+   "version": "plain B",
+   "score": 2,
+   "word": "bad",
+   "note": ""
+  },
+  {
+   "date": "2026-10-13T13:28:46",
+   "clip": "overhead",
+   "version": "GMR",
+   "score": 2,
+   "word": "bad",
+   "note": ""
+  },
+  {
+   "date": "2026-10-13T13:28:51",
+   "clip": "overhead",
+   "version": "plain B",
+   "score": 2,
+   "word": "bad",
+   "note": ""
+  },
+  {
+   "date": "2026-10-13T13:28:51",
+   "clip": "overhead",
+   "version": "Kimodo-R6",
+   "score": 1,
+   "word": "horrible",
+   "note": ""
+  },
+  {
+   "date": "2026-10-13T13:28:57",
+   "clip": "sword",
+   "version": "Kimodo-R6",
+   "score": 1,
+   "word": "horrible",
+   "note": ""
+  },
+  {
+   "date": "2026-10-13T13:28:57",
+   "clip": "sword",
+   "version": "plain B",
+   "score": 2,
+   "word": "bad",
+   "note": ""
+  },
+  {
+   "date": "2026-10-13T13:29:03",
+   "clip": "idle",
+   "version": "Kimodo-R6",
+   "score": 2,
+   "word": "bad",
+   "note": ""
+  },
+  {
+   "date": "2026-10-13T13:29:03",
+   "clip": "idle",
+   "version": "plain B",
+   "score": 2,
+   "word": "bad",
+   "note": ""
+  },
+  {
+   "date": "2026-10-13T13:29:06",
+   "clip": "muaythai",
+   "version": "plain B",
+   "score": 2,
+   "word": "bad",
+   "note": ""
+  },
+  {
+   "date": "2026-10-13T13:29:06",
+   "clip": "muaythai",
+   "version": "Kimodo-R6",
+   "score": 1,
+   "word": "horrible",
+   "note": ""
+  },
+  {
+   "date": "2026-10-13T13:29:14",
+   "clip": "muaythai",
+   "version": "plain B",
+   "score": 2,
+   "word": "bad",
+   "note": ""
+  },
+  {
+   "date": "2026-10-13T13:29:14",
+   "clip": "muaythai",
+   "version": "GMR",
+   "score": 2,
+   "word": "bad",
+   "note": ""
+  },
+  {
+   "date": "2026-10-13T13:29:19",
+   "clip": "boxer",
+   "version": "plain B",
+   "score": 2,
+   "word": "bad",
+   "note": ""
+  },
+  {
+   "date": "2026-10-13T13:29:19",
+   "clip": "boxer",
+   "version": "Kimodo-R6",
+   "score": 1,
+   "word": "horrible",
+   "note": ""
+  },
+  {
+   "date": "2026-10-13T13:29:23",
+   "clip": "sword",
+   "version": "GMR",
+   "score": 2,
+   "word": "bad",
+   "note": ""
+  },
+  {
+   "date": "2026-10-13T13:29:23",
+   "clip": "sword",
+   "version": "plain B",
+   "score": 2,
+   "word": "bad",
+   "note": ""
+  },
+  {
+   "date": "2026-10-13T13:29:27",
+   "clip": "boxer",
+   "version": "GMR",
+   "score": 2,
+   "word": "bad",
+   "note": ""
+  },
+  {
+   "date": "2026-10-13T13:29:27",
+   "clip": "boxer",
+   "version": "plain B",
+   "score": 2,
+   "word": "bad",
+   "note": ""
+  },
+  {
+   "date": "2026-10-13T13:29:33",
+   "clip": "idle",
+   "version": "GMR",
+   "score": 2,
+   "word": "bad",
+   "note": ""
+  },
+  {
+   "date": "2026-10-13T13:29:33",
+   "clip": "idle",
+   "version": "plain B",
+   "score": 2,
+   "word": "bad",
+   "note": ""
+  },
+  {
+   "date": "2026-10-13T13:29:38",
+   "clip": "overhead",
+   "version": "plain B",
+   "score": 2,
+   "word": "bad",
+   "note": ""
+  },
+  {
+   "date": "2026-10-13T13:29:38",
+   "clip": "overhead",
+   "version": "GMR",
+   "score": 2,
+   "word": "bad",
+   "note": ""
+  },
+  {
+   "date": "2026-10-13T13:29:42",
+   "clip": "run",
+   "version": "GMR",
+   "score": 1,
+   "word": "horrible",
+   "note": ""
+  },
+  {
+   "date": "2026-10-13T13:29:42",
+   "clip": "run",
+   "version": "plain B",
+   "score": 2,
+   "word": "bad",
+   "note": ""
+  },
+  {
+   "date": "2026-10-13T13:29:48",
+   "clip": "idle",
+   "version": "plain B",
+   "score": 2,
+   "word": "bad",
+   "note": ""
+  },
+  {
+   "date": "2026-10-13T13:29:48",
+   "clip": "idle",
+   "version": "GMR",
+   "score": 2,
+   "word": "bad",
+   "note": ""
+  },
+  {
+   "date": "2026-10-13T13:29:56",
+   "clip": "muaythai",
+   "version": "GMR",
+   "score": 2,
+   "word": "bad",
+   "note": ""
+  },
+  {
+   "date": "2026-10-13T13:29:56",
+   "clip": "muaythai",
+   "version": "plain B",
+   "score": 2,
+   "word": "bad",
+   "note": ""
+  },
+  {
+   "date": "2026-10-13T13:30:24",
+   "clip": "run",
+   "version": "Kimodo-R6",
+   "score": 2,
+   "word": "bad",
+   "note": ""
+  },
+  {
+   "date": "2026-10-13T13:30:24",
+   "clip": "run",
+   "version": "plain B",
+   "score": 2,
+   "word": "bad",
+   "note": ""
+  },
+  {
+   "date": "2026-10-13T13:30:29",
+   "clip": "boxer",
+   "version": "plain B",
+   "score": 2,
+   "word": "bad",
+   "note": ""
+  },
+  {
+   "date": "2026-10-13T13:30:29",
+   "clip": "boxer",
+   "version": "GMR",
+   "score": 2,
+   "word": "bad",
+   "note": ""
+  },
+  {
+   "date": "2026-10-13T13:30:33",
+   "clip": "sword",
+   "version": "plain B",
+   "score": 2,
+   "word": "bad",
+   "note": ""
+  },
+  {
+   "date": "2026-10-13T13:30:33",
+   "clip": "sword",
+   "version": "Kimodo-R6",
+   "score": 1,
+   "word": "horrible",
+   "note": ""
+  },
+  {
+   "date": "2026-10-13T13:30:37",
+   "clip": "muaythai",
+   "version": "Kimodo-R6",
+   "score": 1,
+   "word": "horrible",
+   "note": ""
+  },
+  {
+   "date": "2026-10-13T13:30:37",
+   "clip": "muaythai",
+   "version": "plain B",
+   "score": 2,
+   "word": "bad",
+   "note": ""
+  }
+ ]
+}

@@ -1,0 +1,465 @@
+{
+ "schema": 1,
+ "name": "blade_lunge_cut",
+ "kind": "blade",
+ "about": "SwordTrickCut direction B (direction/SwordTrickCut.md, recommended; the owner's pick pending): a one-handed lunging forehand cut from the hang, high right -> low left in front of him, the sword-side foot stepping in as the cut lands, a MOVING hold, then the blade carried up over the head and rested on the right shoulder - a beat of swagger. Designed by craft (never a loved pose): the line of action from the rear heel through the hips to the blade at contact; contrapposto (weight on the rear leg at the hang, thrown onto the lead foot at the cut); the torso coils AWAY first and the cut rides its uncoil (drag: head 3 / arms 2 frames behind the torso); asymmetry - the free arm counters the cut on its own habit + whip, never a mirror; arcs - the hand travels high-wide-right -> low-across-left on one curve; R6 exaggeration 1.5-2x (the torso turns ~110 deg over the cut where the footage turns 58-69). The blade is held ACROSS the game camera's view at every beat (the 11-04 lesson: end-on = unseen). Torso frame x right, y up, z back; yaw + = turn left; a beat's sword is a STAGE `reach` (shoulder -> hand) + a STAGE `blade` (x right, y up, z back, the target at -z), the two square to each other because the R6 weld lays the blade square to the arm: the level forehand is the arm sweeping round the shoulder at its height with the blade LEADING it by 90 deg (arm right -> blade forward; arm forward -> blade across to the left; arm left -> blade back) (the arm is turned square to it: on R6 the welded blade always lies square to the shoulder -> hand line).",
+ "hand": "Right Arm",
+ "free": "Left Arm",
+ "lead_leg": "Right Leg",
+ "rear_leg": "Left Leg",
+ "target": [
+  0.0,
+  0.2,
+  -6.0
+ ],
+ "segments": {
+  "antic": "wind-up",
+  "stroke": "the snap (~0.16-0.2 s)",
+  "through": "the follow-through",
+  "hold": "the MOVING hold",
+  "flourish": "the carry (slower than the cut)",
+  "settle": "the rest on the shoulder"
+ },
+ "beats": [
+  {
+   "name": "hang",
+   "t": 0.0,
+   "phase": "rest",
+   "torso": {
+    "yaw": -8,
+    "pitch": 6,
+    "roll": -3,
+    "crouch": 0.55,
+    "x": 0.06,
+    "z": 0.0
+   },
+   "sword": {
+    "reach": [
+     0.3,
+     -0.94,
+     -0.15
+    ],
+    "blade": [
+     0.72,
+     0.1,
+     0.68
+    ],
+    "slide": 0.1
+   },
+   "head": {
+    "look": 0.4
+   }
+  },
+  {
+   "name": "thought",
+   "t": 0.04,
+   "seg": "antic",
+   "head": {
+    "look": 0.9
+   }
+  },
+  {
+   "name": "load",
+   "t": 0.2,
+   "seg": "antic",
+   "phase": "windup",
+   "torso": {
+    "yaw": -58,
+    "pitch": 9,
+    "roll": -10,
+    "crouch": 0.55,
+    "x": 0.12,
+    "z": 0.12
+   },
+   "sword": {
+    "reach": [
+     0.45,
+     0.45,
+     0.77
+    ],
+    "blade": [
+     0.42,
+     0.72,
+     -0.55
+    ],
+    "slide": 1.1
+   },
+   "head": {
+    "look": 1.0
+   }
+  },
+  {
+   "name": "stroke_mid",
+   "t": 0.255,
+   "seg": "stroke",
+   "phase": [
+    "windup",
+    "strike",
+    0.5
+   ],
+   "torso": {
+    "yaw": -18,
+    "pitch": 12,
+    "roll": -2,
+    "crouch": 0.64,
+    "x": 0.05,
+    "z": -0.3
+   },
+   "sword": {
+    "reach": [
+     0.45,
+     0.45,
+     -0.77
+    ],
+    "blade": [
+     -0.55,
+     0.75,
+     0.12
+    ],
+    "slide": 1.1
+   },
+   "head": {
+    "look": 1.0
+   }
+  },
+  {
+   "name": "contact",
+   "t": 0.29,
+   "seg": "stroke",
+   "phase": "strike",
+   "torso": {
+    "yaw": 22,
+    "pitch": 15,
+    "roll": 6,
+    "crouch": 0.72,
+    "x": -0.02,
+    "z": -0.5
+   },
+   "sword": {
+    "reach": [
+     0.05,
+     0.38,
+     -0.92
+    ],
+    "blade": [
+     -0.8,
+     0.55,
+     -0.2
+    ],
+    "slide": 1.15
+   },
+   "head": {
+    "look": 1.0
+   }
+  },
+  {
+   "name": "through",
+   "t": 0.35,
+   "seg": "through",
+   "phase": [
+    "strike",
+    "after",
+    0.5
+   ],
+   "torso": {
+    "yaw": 52,
+    "pitch": 16,
+    "roll": 8,
+    "crouch": 0.74,
+    "x": -0.06,
+    "z": -0.52
+   },
+   "sword": {
+    "reach": [
+     -0.8,
+     -0.08,
+     -0.6
+    ],
+    "blade": [
+     -0.58,
+     0.05,
+     0.81
+    ],
+    "slide": 1.0
+   },
+   "head": {
+    "look": 0.8
+   },
+   "stiff": 2.2
+  },
+  {
+   "name": "hold",
+   "t": 0.44,
+   "seg": "hold",
+   "phase": "after",
+   "torso": {
+    "yaw": 52,
+    "pitch": 16,
+    "roll": 8,
+    "crouch": 0.74,
+    "x": -0.06,
+    "z": -0.52
+   },
+   "sword": {
+    "reach": [
+     -0.8,
+     -0.08,
+     -0.6
+    ],
+    "blade": [
+     -0.58,
+     0.05,
+     0.81
+    ],
+    "slide": 1.0
+   },
+   "head": {
+    "look": 0.7
+   }
+  },
+  {
+   "name": "hold_b",
+   "t": 0.62,
+   "seg": "hold",
+   "phase": "after",
+   "torso": {
+    "yaw": 52,
+    "pitch": 16,
+    "roll": 8,
+    "crouch": 0.74,
+    "x": -0.06,
+    "z": -0.52
+   },
+   "sword": {
+    "reach": [
+     -0.8,
+     -0.08,
+     -0.6
+    ],
+    "blade": [
+     -0.58,
+     0.05,
+     0.81
+    ],
+    "slide": 1.0
+   },
+   "head": {
+    "look": 0.7
+   }
+  },
+  {
+   "name": "rise",
+   "t": 0.74,
+   "seg": "flourish",
+   "phase": "after",
+   "torso": {
+    "yaw": 44,
+    "pitch": 9,
+    "roll": 4,
+    "crouch": 0.64,
+    "x": -0.04,
+    "z": -0.48
+   },
+   "sword": {
+    "reach": [
+     -0.6,
+     0.6,
+     -0.5
+    ],
+    "blade": [
+     -0.55,
+     -0.1,
+     0.8
+    ],
+    "slide": 0.5
+   },
+   "head": {
+    "look": 0.6
+   }
+  },
+  {
+   "name": "lift",
+   "t": 0.85,
+   "seg": "flourish",
+   "phase": "after",
+   "torso": {
+    "yaw": 36,
+    "pitch": 8,
+    "roll": 2,
+    "crouch": 0.6,
+    "x": -0.02,
+    "z": -0.45
+   },
+   "sword": {
+    "reach": [
+     -0.1,
+     0.98,
+     -0.15
+    ],
+    "blade": [
+     -0.4,
+     0.1,
+     0.9
+    ],
+    "slide": 0.3
+   },
+   "head": {
+    "look": 0.6
+   }
+  },
+  {
+   "name": "carry",
+   "t": 0.96,
+   "seg": "flourish",
+   "phase": "after",
+   "torso": {
+    "yaw": 18,
+    "pitch": 6,
+    "roll": -2,
+    "crouch": 0.55,
+    "x": 0.02,
+    "z": -0.35
+   },
+   "sword": {
+    "reach": [
+     0.35,
+     0.9,
+     0.2
+    ],
+    "blade": [
+     0.4,
+     -0.35,
+     0.85
+    ],
+    "slide": 0.15
+   },
+   "head": {
+    "look": 0.5
+   }
+  },
+  {
+   "name": "rest",
+   "t": 1.04,
+   "seg": "settle",
+   "phase": "rest",
+   "torso": {
+    "yaw": -4,
+    "pitch": 4,
+    "roll": -5,
+    "crouch": 0.5,
+    "x": 0.06,
+    "z": -0.15
+   },
+   "sword": {
+    "reach": [
+     0.5,
+     0.55,
+     -0.67
+    ],
+    "blade": [
+     0.5,
+     0.45,
+     0.74
+    ],
+    "slide": 0.0
+   },
+   "head": {
+    "look": 0.4,
+    "tilt": 6
+   }
+  },
+  {
+   "name": "beat",
+   "t": 1.1,
+   "seg": "settle",
+   "phase": "rest",
+   "torso": {
+    "yaw": -6,
+    "pitch": 3,
+    "roll": -6,
+    "crouch": 0.48,
+    "x": 0.06,
+    "z": -0.08
+   },
+   "sword": {
+    "reach": [
+     0.5,
+     0.53,
+     -0.68
+    ],
+    "blade": [
+     0.5,
+     0.47,
+     0.73
+    ],
+    "slide": 0.0
+   },
+   "head": {
+    "look": 0.3,
+    "tilt": 8
+   },
+   "drift": true
+  }
+ ],
+ "feet": {
+  "about": "soles in character space (x right, z back); a step lifts the foot `lift` studs on a sine arc between its two times - the lead foot lands AS the cut lands (kendo fumikomi), the rear foot pivots on its sole with the hips (share = the build's pivot_share)",
+  "Right Leg": [
+   {
+    "t": 0.0,
+    "at": [
+     0.5,
+     -0.35
+    ]
+   },
+   {
+    "t": 0.18,
+    "at": [
+     0.5,
+     -0.35
+    ]
+   },
+   {
+    "t": 0.34,
+    "at": [
+     0.42,
+     -2.1
+    ],
+    "lift": 0.5
+   },
+   {
+    "t": 0.92,
+    "at": [
+     0.42,
+     -2.1
+    ]
+   },
+   {
+    "t": 1.1,
+    "at": [
+     0.52,
+     -0.6
+    ],
+    "lift": 0.22
+   }
+  ],
+  "Left Leg": [
+   {
+    "t": 0.0,
+    "at": [
+     -0.55,
+     1.6
+    ]
+   },
+   {
+    "t": 1.12,
+    "at": [
+     -0.55,
+     1.6
+    ]
+   }
+  ]
+ },
+ "end": 1.12,
+ "leg_slide": 1.0,
+ "sword_arm_vocab": 0.12
+}

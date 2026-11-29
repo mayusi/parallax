@@ -1,0 +1,3318 @@
+{
+  "about": "Pieces that existed before the quality locks (2026-10-21) are exempt from them (grandfathered). approvals: the owner's go-ahead for one piece (its chart, references or brief); waivers: the owner allowing one piece to skip a step. Both are written by `kit approve`, each {by: 'owner', words, date}. Regenerate the list only by running kit/scripts/locks_grandfather.py on purpose.",
+  "approvals": {
+    "3d": {
+      "car_wheel_rim": {
+        "by": "owner",
+        "date": "2026-11-09",
+        "words": "Yes, build the rim"
+      },
+      "celestial_sword": {
+        "by": "owner",
+        "date": "2026-11-15",
+        "words": "what I need you to make for me is an original sword ... a type of hero sword type weapon ... I want the sword to look celestial, but in a good way, not an over exaggerated way"
+      },
+      "cor_avenue_lamp": {
+        "by": "owner",
+        "date": "2026-11-03",
+        "words": "Yes, I approve everything. Keep approving everything. Don't, like, basically make sure everything's approved. I don't care anymore. Just approve it all. Just don't approve things that will get me banned if you're gonna upload it."
+      },
+      "cor_barrel": {
+        "by": "owner",
+        "date": "2026-11-04",
+        "words": "Yes, for all (the owner in the fixtures session, 2026-11-04: reference downloads for every remaining townhouse prop) + Up to 1.5 h each; the governor 2026-11-04: the remaining townhouse props"
+      },
+      "cor_bench": {
+        "by": "owner",
+        "date": "2026-11-03",
+        "words": "Yes, I approve everything. Keep approving everything. Don't, like, basically make sure everything's approved. I don't care anymore. Just approve it all. Just don't approve things that will get me banned if you're gonna upload it."
+      },
+      "cor_bench_plank": {
+        "by": "owner",
+        "date": "2026-11-04",
+        "words": "Yes, for all (the owner in the fixtures session, 2026-11-04: reference downloads for every remaining townhouse prop) + Up to 1.5 h each; the governor 2026-11-04: the remaining townhouse props"
+      },
+      "cor_board_set": {
+        "by": "owner",
+        "date": "2026-11-04",
+        "words": "Yes, for all (the owner in the fixtures session, 2026-11-04: reference downloads for every remaining townhouse prop) + Up to 1.5 h each; the governor 2026-11-04: the remaining townhouse props"
+      },
+      "cor_boxbed_bedding": {
+        "by": "owner",
+        "date": "2026-11-04",
+        "words": "Yes, for all (the owner in the fixtures session, 2026-11-04: reference downloads for every remaining townhouse prop) + Up to 1.5 h each; the governor 2026-11-04: the box-bed bedding"
+      },
+      "cor_candle_stand": {
+        "by": "owner",
+        "date": "2026-11-04",
+        "words": "Yes, for all (the owner in the fixtures session, 2026-11-04: reference downloads for every remaining townhouse prop) + Up to 1.5 h each; the governor 2026-11-04: the remaining townhouse props"
+      },
+      "cor_candle_table": {
+        "by": "owner",
+        "date": "2026-11-04",
+        "words": "Yes, for all (the owner in the fixtures session, 2026-11-04: reference downloads for every remaining townhouse prop) + Up to 1.5 h each; the governor 2026-11-04: the remaining townhouse props"
+      },
+      "cor_candlestick": {
+        "by": "owner",
+        "date": "2026-11-04",
+        "words": "Yes, for all (the owner in the fixtures session, 2026-11-04: reference downloads for every remaining townhouse prop) + Up to 1.5 h each; the governor 2026-11-04: the remaining townhouse props"
+      },
+      "cor_chair_backstool": {
+        "by": "owner",
+        "date": "2026-11-04",
+        "words": "Yes, for all (the owner in the fixtures session, 2026-11-04: reference downloads for every remaining townhouse prop) + Up to 1.5 h each; the governor 2026-11-04: the remaining townhouse props"
+      },
+      "cor_chair_broken": {
+        "by": "owner",
+        "date": "2026-11-04",
+        "words": "Yes, for all (the owner in the fixtures session, 2026-11-04: reference downloads for every remaining townhouse prop) + Up to 1.5 h each; the governor 2026-11-04: furnish the attic"
+      },
+      "cor_corner_cupboard": {
+        "by": "owner",
+        "date": "2026-11-04",
+        "words": "Yes, for all (the owner in the fixtures session, 2026-11-04: reference downloads for every remaining townhouse prop) + Up to 1.5 h each; the governor 2026-11-04: the remaining townhouse props"
+      },
+      "cor_court_cupboard": {
+        "by": "owner",
+        "date": "2026-11-04",
+        "words": "Yes, for all (the owner in the fixtures session, 2026-11-04: reference downloads for every remaining townhouse prop) + Up to 1.5 h each; the governor 2026-11-04: the remaining townhouse props"
+      },
+      "cor_crate": {
+        "by": "owner",
+        "date": "2026-11-04",
+        "words": "Yes, build it (the owner on the shop-house plan, 2026-11-04, relayed by the governor: real refs per piece, the bedchamber round's route) + Up to 1.5 h each; the governor 2026-11-04: the shop-house's six new props"
+      },
+      "cor_display_table": {
+        "by": "owner",
+        "date": "2026-11-04",
+        "words": "Yes, build it (the owner on the shop-house plan, 2026-11-04, relayed by the governor: real refs per piece, the bedchamber round's route) + Up to 1.5 h each; the governor 2026-11-04: the shop-house's six new props"
+      },
+      "cor_dresser": {
+        "by": "owner",
+        "date": "2026-11-04",
+        "words": "Yes, download (the owner in the fixtures session, 2026-11-04: dresser, pewter and delft reference photos) + 'Up to 2.5 hours'; the governor's brief 2026-11-04: the townhouse props, the dresser first"
+      },
+      "cor_hand_pump": {
+        "by": "owner",
+        "date": "2026-11-03",
+        "words": "Yes, I approve everything. Keep approving everything. Don't, like, basically make sure everything's approved. I don't care anymore. Just approve it all. Just don't approve things that will get me banned if you're gonna upload it."
+      },
+      "cor_hearth_plain": {
+        "by": "owner",
+        "date": "2026-11-04",
+        "words": "Yes, for all (the owner in the fixtures session, 2026-11-04: reference downloads for every remaining townhouse prop) + Up to 1.5 h each; the governor 2026-11-04: cor_hearth_plain requested for the parlour and bedchambers"
+      },
+      "cor_hearth_set": {
+        "by": "owner",
+        "date": "2026-11-04",
+        "words": "Yes, for all (the owner in the fixtures session, 2026-11-04: reference downloads for every remaining townhouse prop) + 'Up to 1.5 h each'; the governor 2026-11-04: the hearth set next"
+      },
+      "cor_house_door": {
+        "by": "owner",
+        "date": "2026-11-03",
+        "words": "Approve both (owner 2026-11-03, on the window + door briefs shown with cor_window_door_refs.jpg)"
+      },
+      "cor_house_window": {
+        "by": "owner",
+        "date": "2026-11-03",
+        "words": "Approve both (owner 2026-11-03, on the window + door briefs shown with cor_window_door_refs.jpg)"
+      },
+      "cor_kist": {
+        "by": "owner",
+        "date": "2026-11-04",
+        "words": "Yes, for all (the owner in the fixtures session, 2026-11-04: reference downloads for every remaining townhouse prop) + Up to 1.5 h each; the governor 2026-11-04: the remaining townhouse props"
+      },
+      "cor_milestone": {
+        "by": "owner",
+        "date": "2026-11-03",
+        "words": "Yes, I approve everything. Keep approving everything. Don't, like, basically make sure everything's approved. I don't care anymore. Just approve it all. Just don't approve things that will get me banned if you're gonna upload it."
+      },
+      "cor_peg_rail": {
+        "by": "owner",
+        "date": "2026-11-04",
+        "words": "Yes, for all (the owner in the fixtures session, 2026-11-04: reference downloads for every remaining townhouse prop) + Up to 1.5 h each; the governor 2026-11-04: the remaining townhouse props"
+      },
+      "cor_press": {
+        "by": "owner",
+        "date": "2026-11-04",
+        "words": "Yes, for all (the owner in the fixtures session, 2026-11-04: reference downloads for every remaining townhouse prop) + Up to 1.5 h each; the governor 2026-11-04: the remaining townhouse props"
+      },
+      "cor_rug": {
+        "by": "owner",
+        "date": "2026-11-04",
+        "words": "Yes, for all (the owner in the fixtures session, 2026-11-04: reference downloads for every remaining townhouse prop) + Up to 1.5 h each; the governor 2026-11-04: the remaining townhouse props"
+      },
+      "cor_rug_small": {
+        "by": "owner",
+        "date": "2026-11-04",
+        "words": "Yes, for all (the owner in the fixtures session, 2026-11-04: reference downloads for every remaining townhouse prop) + Up to 1.5 h each; the governor 2026-11-04: the remaining townhouse props"
+      },
+      "cor_rushlight": {
+        "by": "owner",
+        "date": "2026-11-04",
+        "words": "Yes, for all (the owner in the fixtures session, 2026-11-04: reference downloads for every remaining townhouse prop) + Up to 1.5 h each; the governor 2026-11-04: the remaining townhouse props"
+      },
+      "cor_sack": {
+        "by": "owner",
+        "date": "2026-11-04",
+        "words": "Yes, for all (the owner in the fixtures session, 2026-11-04: reference downloads for every remaining townhouse prop) + Up to 1.5 h each; the governor 2026-11-04: the remaining townhouse props"
+      },
+      "cor_scales": {
+        "by": "owner",
+        "date": "2026-11-04",
+        "words": "Yes, build it (the owner on the shop-house plan, 2026-11-04, relayed by the governor: real refs per piece, the bedchamber round's route) + Up to 1.5 h each; the governor 2026-11-04: the shop-house's six new props"
+      },
+      "cor_settle": {
+        "by": "owner",
+        "date": "2026-11-04",
+        "words": "Yes, for all (the owner in the fixtures session, 2026-11-04: reference downloads for every remaining townhouse prop) + Up to 1.5 h each; the governor 2026-11-04: the remaining townhouse props"
+      },
+      "cor_shop_counter": {
+        "by": "owner",
+        "date": "2026-11-04",
+        "words": "Yes, build it (the owner on the shop-house plan, 2026-11-04, relayed by the governor: real refs per piece, the bedchamber round's route) + Up to 1.5 h each; the governor 2026-11-04: the shop-house's six new props"
+      },
+      "cor_shop_counter_return": {
+        "by": "owner",
+        "date": "2026-11-04",
+        "words": "Yes, build it (the owner on the shop-house plan, 2026-11-04, relayed by the governor: real refs per piece, the bedchamber round's route) + Up to 1.5 h each; the governor 2026-11-04: the shop-house's six new props"
+      },
+      "cor_shop_shelves": {
+        "by": "owner",
+        "date": "2026-11-04",
+        "words": "Yes, build it (the owner on the shop-house plan, 2026-11-04, relayed by the governor: real refs per piece, the bedchamber round's route) + Up to 1.5 h each; the governor 2026-11-04: the shop-house's six new props"
+      },
+      "cor_stool": {
+        "by": "owner",
+        "date": "2026-11-04",
+        "words": "Yes, for all (the owner in the fixtures session, 2026-11-04: reference downloads for every remaining townhouse prop) + Up to 1.5 h each; the governor 2026-11-04: the remaining townhouse props"
+      },
+      "cor_table_runner": {
+        "by": "owner",
+        "date": "2026-11-04",
+        "words": "Yes, for all (the owner in the fixtures session, 2026-11-04: reference downloads for every remaining townhouse prop) + Up to 1.5 h each; the governor 2026-11-04: the remaining townhouse props"
+      },
+      "cor_table_trestle": {
+        "by": "owner",
+        "date": "2026-11-04",
+        "words": "Yes, for all (the owner in the fixtures session, 2026-11-04: reference downloads for every remaining townhouse prop) + Up to 1.5 h each; the governor 2026-11-04: the table with its cloth"
+      },
+      "cor_table_trestle_long": {
+        "by": "owner",
+        "date": "2026-11-04",
+        "words": "Yes, for all (the owner in the fixtures session, 2026-11-04: reference downloads for every remaining townhouse prop) + Up to 1.5 h each; the governor 2026-11-04: the remaining townhouse props"
+      },
+      "cor_tablecloth": {
+        "by": "owner",
+        "date": "2026-11-04",
+        "words": "Yes, for all (the owner in the fixtures session, 2026-11-04: reference downloads for every remaining townhouse prop) + Up to 1.5 h each; the governor 2026-11-04: the cloth draped over the table's edge"
+      },
+      "cor_tester_bed": {
+        "by": "owner",
+        "date": "2026-11-04",
+        "words": "Yes, build it (the owner on the shop-house plan, 2026-11-04, relayed by the governor: real refs per piece, the bedchamber round's route) + Up to 1.5 h each; the governor 2026-11-04: the shop-house's six new props"
+      },
+      "cor_truckle_bed": {
+        "by": "owner",
+        "date": "2026-11-04",
+        "words": "Yes, for all (the owner in the fixtures session, 2026-11-04: reference downloads for every remaining townhouse prop) + Up to 1.5 h each; the governor 2026-11-04: the remaining townhouse props"
+      },
+      "cor_trunk": {
+        "by": "owner",
+        "date": "2026-11-04",
+        "words": "Yes, for all (the owner in the fixtures session, 2026-11-04: reference downloads for every remaining townhouse prop) + Up to 1.5 h each; the governor 2026-11-04: the remaining townhouse props"
+      },
+      "cor_washstand": {
+        "by": "owner",
+        "date": "2026-11-04",
+        "words": "Yes, for all (the owner in the fixtures session, 2026-11-04: reference downloads for every remaining townhouse prop) + Up to 1.5 h each; the governor 2026-11-04: the remaining townhouse props"
+      },
+      "cor_writing_table": {
+        "by": "owner",
+        "date": "2026-11-04",
+        "words": "Yes, for all (the owner in the fixtures session, 2026-11-04: reference downloads for every remaining townhouse prop) + Up to 1.5 h each; the governor 2026-11-04: the remaining townhouse props"
+      },
+      "demon_scythe": {
+        "by": "owner",
+        "date": "2026-11-10",
+        "words": "the owner, 2026-11-10, answering the session question: \"Waive, complex tier (Recommended)\" (the verdict lock waived for these two only, the same tier and route as the karambit he scored 9/10); his request: \"the Sword of Rupture from the Fate series ... a scythe ... an original creation ... go all out in how demonic and how [many] details you can add to it ... Code Geass inspired\""
+      },
+      "demonic_sword": {
+        "by": "owner",
+        "date": "2026-11-26",
+        "words": "Yes, approve the brief"
+      },
+      "ea_sword": {
+        "by": "owner",
+        "date": "2026-11-10",
+        "words": "the owner, 2026-11-10, answering the session question: \"Waive, complex tier (Recommended)\" (the verdict lock waived for these two only, the same tier and route as the karambit he scored 9/10); his request: \"the Sword of Rupture from the Fate series ... a scythe ... an original creation ... go all out in how demonic and how [many] details you can add to it ... Code Geass inspired\""
+      },
+      "gjallarhorn_anniv": {
+        "by": "owner",
+        "date": "2026-11-10",
+        "words": "the owner, 2026-11-10, answering the session question on how to run the Gjallarhorn from his reference pack: \"New piece, 3 h (Recommended)\""
+      },
+      "gjallarhorn_d2": {
+        "by": "owner",
+        "date": "2026-11-10",
+        "words": "the owner, 2026-11-10, answering the session question: budget \"About 3 hours (Recommended)\" (recorded there as his waiver of the verdict lock and his go-ahead on the brief), scope \"Exterior plus moving parts\"; his request: \"Gjallarhorn from Destiny 2 ... one of the hardest models ... it never got it right ... especially down to the [smallest] details. So I want to see how far you can go with the pipeline\""
+      },
+      "h9_sword": {
+        "by": "owner",
+        "date": "2026-11-23",
+        "words": "Approve brief + sheet"
+      },
+      "karambit": {
+        "by": "owner",
+        "date": "2026-11-10",
+        "words": "the owner, 2026-11-10, chose \"Complex, ~30 min each\" in the session question, whose option read \"Same route with a shorter budget ... Also needs your go-ahead, which this choice gives\"; his request: \"use it to its full capabilities ... insanely high quality and really well made\""
+      },
+      "lantern_hook": {
+        "by": "owner",
+        "date": "2026-10-25",
+        "words": "Okay, go ahead, keep going. Work on everything next and whatever is after it."
+      },
+      "lantern_pistol": {
+        "by": "owner",
+        "date": "2026-10-25",
+        "words": "Yeah, go ahead and do whatever you want to do. Just whatever, man."
+      },
+      "single_action_revolver": {
+        "by": "owner",
+        "date": "2026-11-10",
+        "words": "Yes, build it (the owner, 2026-11-10, answering: go ahead with this route - real parts from a parts blueprint, then a mechanism that runs - on a single-action revolver?); budget: Hero, 60 min"
+      },
+      "stratocaster": {
+        "by": "owner",
+        "date": "2026-11-10",
+        "words": "the owner, 2026-11-10, chose \"Complex, ~30 min each\" in the session question, whose option read \"Same route with a shorter budget ... Also needs your go-ahead, which this choice gives\"; his request: \"use it to its full capabilities ... insanely high quality and really well made\""
+      },
+      "the_world": {
+        "by": "owner",
+        "date": "2026-10-27",
+        "words": "Brief approved. Fetch The World's anime pictures from the JoJo fandom wiki into refs/private/the_world (private, measure-only) and keep going."
+      },
+      "the_world_arm_band": {
+        "by": "owner",
+        "date": "2026-10-28",
+        "words": "looks nice keep going with everything else go"
+      },
+      "the_world_back_tanks": {
+        "by": "owner",
+        "date": "2026-10-28",
+        "words": "looks nice keep going with everything else go"
+      },
+      "the_world_belt": {
+        "by": "owner",
+        "date": "2026-10-28",
+        "words": "looks nice keep going with everything else go"
+      },
+      "the_world_chest_plate": {
+        "by": "owner",
+        "date": "2026-10-28",
+        "words": "looks nice keep going with everything else go"
+      },
+      "the_world_gauntlet": {
+        "by": "owner",
+        "date": "2026-10-28",
+        "words": "looks nice keep going with everything else go"
+      },
+      "the_world_leg_lower": {
+        "by": "owner",
+        "date": "2026-10-28",
+        "words": "looks nice keep going with everything else go"
+      },
+      "the_world_leg_upper": {
+        "by": "owner",
+        "date": "2026-10-28",
+        "words": "looks nice keep going with everything else go"
+      },
+      "the_world_mask": {
+        "by": "owner",
+        "date": "2026-10-28",
+        "words": "looks nice keep going with everything else go"
+      },
+      "the_world_shoulder_cap": {
+        "by": "owner",
+        "date": "2026-10-28",
+        "words": "Build the shoulder cap from direction C (heart boss)."
+      },
+      "the_world_strap": {
+        "by": "owner",
+        "date": "2026-10-28",
+        "words": "looks nice keep going with everything else go"
+      },
+      "tide_shield": {
+        "by": "owner",
+        "date": "2026-10-25",
+        "words": "Okay, go ahead, keep going. Work on everything next and whatever is after it."
+      }
+    },
+    "anim": {
+      "AirComboLand": {
+        "by": "owner",
+        "date": "2026-11-01",
+        "words": "Yes, I approve everything. Keep approving everything. ... Just approve it all. Just don't approve things that will get me banned if you're gonna upload it."
+      },
+      "AirDashB": {
+        "by": "owner",
+        "date": "2026-11-01",
+        "words": "Yes, I approve everything. Keep approving everything. ... Just approve it all. Just don't approve things that will get me banned if you're gonna upload it."
+      },
+      "AirDashF": {
+        "by": "owner",
+        "date": "2026-11-01",
+        "words": "Yes, I approve everything. Keep approving everything. ... Just approve it all. Just don't approve things that will get me banned if you're gonna upload it."
+      },
+      "AirDashL": {
+        "by": "owner",
+        "date": "2026-11-01",
+        "words": "Yes, I approve everything. Keep approving everything. ... Just approve it all. Just don't approve things that will get me banned if you're gonna upload it."
+      },
+      "AirDashR": {
+        "by": "owner",
+        "date": "2026-11-01",
+        "words": "Yes, I approve everything. Keep approving everything. ... Just approve it all. Just don't approve things that will get me banned if you're gonna upload it."
+      },
+      "DTCutBackhand": {
+        "by": "owner",
+        "date": "2026-11-01",
+        "words": "Yes, I approve everything. Keep approving everything. ... Just approve it all. Just don't approve things that will get me banned if you're gonna upload it. (2026-11-01, relayed by the Gun Triage governor)"
+      },
+      "DTCutCleave": {
+        "by": "owner",
+        "date": "2026-11-01",
+        "words": "Yes, I approve everything. Keep approving everything. ... Just approve it all. Just don't approve things that will get me banned if you're gonna upload it. (2026-11-01, relayed by the Gun Triage governor)"
+      },
+      "DTCutRising": {
+        "by": "owner",
+        "date": "2026-11-01",
+        "words": "Yes, I approve everything. Keep approving everything. ... Just approve it all. Just don't approve things that will get me banned if you're gonna upload it. (2026-11-01, relayed by the Gun Triage governor)"
+      },
+      "DTCutSweep": {
+        "by": "owner",
+        "date": "2026-11-01",
+        "words": "Yes, I approve everything. Keep approving everything. ... Just approve it all. Just don't approve things that will get me banned if you're gonna upload it. (2026-11-01, relayed by the Gun Triage governor)"
+      },
+      "DTEnd": {
+        "by": "owner",
+        "date": "2026-11-01",
+        "words": "Yes, I approve everything. Keep approving everything. ... Just approve it all. Just don't approve things that will get me banned if you're gonna upload it. (2026-11-01, relayed by the Gun Triage governor)"
+      },
+      "DTHeavyImpact": {
+        "by": "owner",
+        "date": "2026-11-01",
+        "words": "Yes, I approve everything. Keep approving everything. ... Just approve it all. Just don't approve things that will get me banned if you're gonna upload it. (2026-11-01, relayed by the Gun Triage governor)"
+      },
+      "DTIdle": {
+        "by": "owner",
+        "date": "2026-11-01",
+        "words": "Yes, I approve everything. Keep approving everything. ... Just approve it all. Just don't approve things that will get me banned if you're gonna upload it. (2026-11-01, relayed by the Gun Triage governor)"
+      },
+      "DTTrigger": {
+        "by": "owner",
+        "date": "2026-11-01",
+        "words": "Yes, I approve everything. Keep approving everything. ... Just approve it all. Just don't approve things that will get me banned if you're gonna upload it. (2026-11-01, relayed by the Gun Triage governor)"
+      },
+      "DTTriggerBurst": {
+        "by": "owner",
+        "date": "2026-11-01",
+        "words": "Yes, I approve everything. Keep approving everything. ... Just approve it all. Just don't approve things that will get me banned if you're gonna upload it. (2026-11-01, relayed by the Gun Triage governor)"
+      },
+      "EnemyStep": {
+        "by": "owner",
+        "date": "2026-11-01",
+        "words": "Yes, I approve everything. Keep approving everything. ... Just approve it all. Just don't approve things that will get me banned if you're gonna upload it."
+      },
+      "SwordTrickArmsWide": {
+        "by": "owner",
+        "date": "2026-11-01",
+        "words": "Yes, I approve everything. Keep approving everything. ... Just approve it all. Just don't approve things that will get me banned if you're gonna upload it. (2026-11-01, relayed by the Gun Triage governor)"
+      },
+      "SwordTrickHelicopter": {
+        "by": "owner",
+        "date": "2026-11-01",
+        "words": "Yes, I approve everything. Keep approving everything. ... Just approve it all. Just don't approve things that will get me banned if you're gonna upload it. (2026-11-01, relayed by the Gun Triage governor)"
+      },
+      "SwordTrickHopCut": {
+        "by": "owner",
+        "date": "2026-11-01",
+        "words": "Yes, I approve everything. Keep approving everything. ... Just approve it all. Just don't approve things that will get me banned if you're gonna upload it. (2026-11-01, relayed by the Gun Triage governor)"
+      },
+      "SwordTrickHopCutRun": {
+        "by": "owner",
+        "date": "2026-11-01",
+        "words": "Yes, I approve everything. Keep approving everything. ... Just approve it all. Just don't approve things that will get me banned if you're gonna upload it. (2026-11-01, relayed by the Gun Triage governor)"
+      },
+      "SwordTrickLungeTwirl": {
+        "by": "owner",
+        "date": "2026-11-01",
+        "words": "Yes, I approve everything. Keep approving everything. ... Just approve it all. Just don't approve things that will get me banned if you're gonna upload it. (2026-11-01, relayed by the Gun Triage governor)"
+      },
+      "SwordTrickPirouette": {
+        "by": "owner",
+        "date": "2026-11-01",
+        "words": "Yes, I approve everything. Keep approving everything. ... Just approve it all. Just don't approve things that will get me banned if you're gonna upload it. (2026-11-01, relayed by the Gun Triage governor)"
+      },
+      "SwordTrickReverseFlick": {
+        "by": "owner",
+        "date": "2026-11-01",
+        "words": "Yes, I approve everything. Keep approving everything. ... Just approve it all. Just don't approve things that will get me banned if you're gonna upload it. (2026-11-01, relayed by the Gun Triage governor)"
+      },
+      "SwordTrickReverseFlickRun": {
+        "by": "owner",
+        "date": "2026-11-01",
+        "words": "Yes, I approve everything. Keep approving everything. ... Just approve it all. Just don't approve things that will get me banned if you're gonna upload it. (2026-11-01, relayed by the Gun Triage governor)"
+      },
+      "SwordTrickRisingSpin": {
+        "by": "owner",
+        "date": "2026-11-01",
+        "words": "Yes, I approve everything. Keep approving everything. ... Just approve it all. Just don't approve things that will get me banned if you're gonna upload it. (2026-11-01, relayed by the Gun Triage governor)"
+      },
+      "SwordTrickShoulderRest": {
+        "by": "owner",
+        "date": "2026-11-01",
+        "words": "Yes, I approve everything. Keep approving everything. ... Just approve it all. Just don't approve things that will get me banned if you're gonna upload it. (2026-11-01, relayed by the Gun Triage governor)"
+      },
+      "SwordTrickShoulderRestRun": {
+        "by": "owner",
+        "date": "2026-11-01",
+        "words": "Yes, I approve everything. Keep approving everything. ... Just approve it all. Just don't approve things that will get me banned if you're gonna upload it. (2026-11-01, relayed by the Gun Triage governor)"
+      },
+      "SwordTrickTwirlCut": {
+        "by": "owner",
+        "date": "2026-11-01",
+        "words": "Yes, I approve everything. Keep approving everything. ... Just approve it all. Just don't approve things that will get me banned if you're gonna upload it. (2026-11-01, relayed by the Gun Triage governor)"
+      },
+      "SwordTrickTwirlCutRun": {
+        "by": "owner",
+        "date": "2026-11-01",
+        "words": "Yes, I approve everything. Keep approving everything. ... Just approve it all. Just don't approve things that will get me banned if you're gonna upload it. (2026-11-01, relayed by the Gun Triage governor)"
+      },
+      "SwordTrickUpFlip": {
+        "by": "owner",
+        "date": "2026-11-01",
+        "words": "Yes, I approve everything. Keep approving everything. ... Just approve it all. Just don't approve things that will get me banned if you're gonna upload it. (2026-11-01, relayed by the Gun Triage governor)"
+      },
+      "SwordTrickUpFlipRun": {
+        "by": "owner",
+        "date": "2026-11-01",
+        "words": "Yes, I approve everything. Keep approving everything. ... Just approve it all. Just don't approve things that will get me banned if you're gonna upload it. (2026-11-01, relayed by the Gun Triage governor)"
+      },
+      "SwordTrickWheelSweep": {
+        "by": "owner",
+        "date": "2026-11-01",
+        "words": "Yes, I approve everything. Keep approving everything. ... Just approve it all. Just don't approve things that will get me banned if you're gonna upload it. (2026-11-01, relayed by the Gun Triage governor)"
+      },
+      "SwordTrickXCut": {
+        "by": "owner",
+        "date": "2026-11-01",
+        "words": "Yes, I approve everything. Keep approving everything. ... Just approve it all. Just don't approve things that will get me banned if you're gonna upload it. (2026-11-01, relayed by the Gun Triage governor)"
+      },
+      "SwordTrickXCutRun": {
+        "by": "owner",
+        "date": "2026-11-01",
+        "words": "Yes, I approve everything. Keep approving everything. ... Just approve it all. Just don't approve things that will get me banned if you're gonna upload it. (2026-11-01, relayed by the Gun Triage governor)"
+      },
+      "WallPushKick": {
+        "by": "owner",
+        "date": "2026-11-01",
+        "words": "Yes, I approve everything. Keep approving everything. ... Just approve it all. Just don't approve things that will get me banned if you're gonna upload it."
+      }
+    },
+    "sfx": {
+      "boss_ultimate": {
+        "by": "owner",
+        "date": "2026-11-23",
+        "words": "You pick for me"
+      },
+      "gothic_courtyard_ambience": {
+        "by": "owner",
+        "date": "2026-11-23",
+        "words": "You pick for me"
+      }
+    },
+    "ui": {
+      "direction-gt-frontend": {
+        "by": "owner",
+        "date": "2026-10-26",
+        "words": "(picked C - Chamber - on the menu direction page, 2026-10-26, no notes)"
+      },
+      "gt_hud4_belts": {
+        "by": "owner",
+        "date": "2026-10-28",
+        "words": "Yes, build the cartridge-belt HUD as shown and put it in the game."
+      },
+      "gt_hud5": {
+        "by": "owner",
+        "date": "2026-10-28",
+        "words": "Yes, build it"
+      }
+    },
+    "vfx": {
+      "originals": {
+        "by": "owner",
+        "date": "2026-10-24",
+        "words": "I don't want you to keep working on the dumb Celestial stash. Keep outputting more VFX, anything, original ideas. I actually rather you go ahead and see. I want to see how creative you can get with making a creative director as well. But go on ahead and keep working on making creative ideas that you can improve the vault on, especially in terms of lessons and learning, so that pipeline improves by itself as well."
+      },
+      "rebellion_slash": {
+        "by": "owner",
+        "date": "2026-10-28",
+        "words": "Yes, slash look approved, 7/10. Build all 12 Gun Triage sword effects without me scoring them first, and make Drive's wave from the red crescents. If I have complaints I'll talk about them later."
+      }
+    },
+    "world": {
+      "District": {
+        "by": "owner",
+        "date": "2026-10-28",
+        "words": "Yes, build the whole DMC district in this style with that lamp."
+      },
+      "GothicCourtyard": {
+        "by": "owner",
+        "date": "2026-11-11",
+        "words": "Yes, build it (the owner, 2026-11-11, answering: Build the gothic night courtyard as a new kit world, not Gun Triage?)"
+      }
+    }
+  },
+  "date": "2026-10-21",
+  "grandfathered": {
+    "3d": [
+      "assets/models/build__probe_arp_engrave.py",
+      "assets/models/build__probe_arp_lower.py",
+      "assets/models/build_arming_sword.py",
+      "assets/models/build_arp.py",
+      "assets/models/build_barrel.py",
+      "assets/models/build_blaster.py",
+      "assets/models/build_cctv_bullet.py",
+      "assets/models/build_chair.py",
+      "assets/models/build_chairtest.py",
+      "assets/models/build_chest.py",
+      "assets/models/build_crate.py",
+      "assets/models/build_dante_dmc3.py",
+      "assets/models/build_dante_ea_h21.py",
+      "assets/models/build_dante_ea_h22.py",
+      "assets/models/build_dante_ea_hy1.py",
+      "assets/models/build_dante_ea_hy2.py",
+      "assets/models/build_dante_ea_hy3.py",
+      "assets/models/build_dante_ea_px1.py",
+      "assets/models/build_dante_ea_px2.py",
+      "assets/models/build_dante_ea_s11.py",
+      "assets/models/build_dante_ea_s12.py",
+      "assets/models/build_dante_ea_tr1.py",
+      "assets/models/build_dante_eb_cad.py",
+      "assets/models/build_dante_ebony.py",
+      "assets/models/build_dante_ebony_hb.py",
+      "assets/models/build_dante_ebony_mj.py",
+      "assets/models/build_dante_ra_h21.py",
+      "assets/models/build_dante_ra_h22.py",
+      "assets/models/build_dante_ra_hy1.py",
+      "assets/models/build_dante_ra_hy2.py",
+      "assets/models/build_dante_ra_hy3.py",
+      "assets/models/build_dante_ra_px1.py",
+      "assets/models/build_dante_ra_px2.py",
+      "assets/models/build_dante_ra_s11.py",
+      "assets/models/build_dante_ra_s12.py",
+      "assets/models/build_dante_ra_tr1.py",
+      "assets/models/build_dante_rb_h21.py",
+      "assets/models/build_dante_rb_h22.py",
+      "assets/models/build_dante_rb_hy1.py",
+      "assets/models/build_dante_rb_hy2.py",
+      "assets/models/build_dante_rb_hy3.py",
+      "assets/models/build_dante_rb_px1.py",
+      "assets/models/build_dante_rb_px2.py",
+      "assets/models/build_dante_rb_s11.py",
+      "assets/models/build_dante_rb_s12.py",
+      "assets/models/build_dante_rb_tr1.py",
+      "assets/models/build_dante_rebellion.py",
+      "assets/models/build_detail_library.py",
+      "assets/models/build_dragon_sword.py",
+      "assets/models/build_extinguisher.py",
+      "assets/models/build_gjallarhorn.py",
+      "assets/models/build_gjallarhorn_pixtest.py",
+      "assets/models/build_glock17.py",
+      "assets/models/build_glock17k.py",
+      "assets/models/build_glock17kt.py",
+      "assets/models/build_glock17mv.py",
+      "assets/models/build_glock17mv2.py",
+      "assets/models/build_glock17p.py",
+      "assets/models/build_human_skull.py",
+      "assets/models/build_hydrant.py",
+      "assets/models/build_ivy_wall.py",
+      "assets/models/build_katana.py",
+      "assets/models/build_lamp_post.py",
+      "assets/models/build_odm_gear.py",
+      "assets/models/build_odm_sword.py",
+      "assets/models/build_scarborough_fair.py",
+      "assets/models/build_silverballer.py",
+      "assets/models/build_stamp_library.py",
+      "assets/models/build_street_lamp.py",
+      "assets/models/build_sword.py",
+      "assets/models/build_treasure_chest.py",
+      "assets/models/build_tree_stump.py",
+      "assets/models/build_wine_barrel.py",
+      "assets/models/dragon_sword.override.py",
+      "assets/models/human_skull.override.py",
+      "assets/models/silverballer_geo.py"
+    ],
+    "3d-methods": [
+      "assets/models/build__probe_arp_engrave.py",
+      "assets/models/build__probe_arp_lower.py",
+      "assets/models/build_arming_sword.py",
+      "assets/models/build_arp.py",
+      "assets/models/build_barrel.py",
+      "assets/models/build_blaster.py",
+      "assets/models/build_car_wheel_rim.py",
+      "assets/models/build_cctv_bullet.py",
+      "assets/models/build_chair.py",
+      "assets/models/build_chairtest.py",
+      "assets/models/build_chest.py",
+      "assets/models/build_crate.py",
+      "assets/models/build_dante_dmc3.py",
+      "assets/models/build_dante_ea_h21.py",
+      "assets/models/build_dante_ea_h22.py",
+      "assets/models/build_dante_ea_hy1.py",
+      "assets/models/build_dante_ea_hy2.py",
+      "assets/models/build_dante_ea_hy3.py",
+      "assets/models/build_dante_ea_px1.py",
+      "assets/models/build_dante_ea_px2.py",
+      "assets/models/build_dante_ea_s11.py",
+      "assets/models/build_dante_ea_s12.py",
+      "assets/models/build_dante_ea_tr1.py",
+      "assets/models/build_dante_eb_cad.py",
+      "assets/models/build_dante_ebony.py",
+      "assets/models/build_dante_ebony_hb.py",
+      "assets/models/build_dante_ebony_mj.py",
+      "assets/models/build_dante_ivory_mj.py",
+      "assets/models/build_dante_ra_h21.py",
+      "assets/models/build_dante_ra_h22.py",
+      "assets/models/build_dante_ra_hy1.py",
+      "assets/models/build_dante_ra_hy2.py",
+      "assets/models/build_dante_ra_hy3.py",
+      "assets/models/build_dante_ra_px1.py",
+      "assets/models/build_dante_ra_px2.py",
+      "assets/models/build_dante_ra_s11.py",
+      "assets/models/build_dante_ra_s12.py",
+      "assets/models/build_dante_ra_tr1.py",
+      "assets/models/build_dante_rb_h21.py",
+      "assets/models/build_dante_rb_h22.py",
+      "assets/models/build_dante_rb_hy1.py",
+      "assets/models/build_dante_rb_hy2.py",
+      "assets/models/build_dante_rb_hy3.py",
+      "assets/models/build_dante_rb_px1.py",
+      "assets/models/build_dante_rb_px2.py",
+      "assets/models/build_dante_rb_s11.py",
+      "assets/models/build_dante_rb_s12.py",
+      "assets/models/build_dante_rb_tr1.py",
+      "assets/models/build_dante_rebellion.py",
+      "assets/models/build_detail_library.py",
+      "assets/models/build_dragon_sword.py",
+      "assets/models/build_extinguisher.py",
+      "assets/models/build_gjallarhorn.py",
+      "assets/models/build_gjallarhorn_pixtest.py",
+      "assets/models/build_glock17.py",
+      "assets/models/build_glock17k.py",
+      "assets/models/build_glock17kt.py",
+      "assets/models/build_glock17mv.py",
+      "assets/models/build_glock17mv2.py",
+      "assets/models/build_glock17p.py",
+      "assets/models/build_gt_holster.py",
+      "assets/models/build_human_skull.py",
+      "assets/models/build_hydrant.py",
+      "assets/models/build_ivy_wall.py",
+      "assets/models/build_katana.py",
+      "assets/models/build_lamp_post.py",
+      "assets/models/build_odm_gear.py",
+      "assets/models/build_odm_sword.py",
+      "assets/models/build_scarborough_fair.py",
+      "assets/models/build_silverballer.py",
+      "assets/models/build_stamp_library.py",
+      "assets/models/build_street_lamp.py",
+      "assets/models/build_sword.py",
+      "assets/models/build_the_world.py",
+      "assets/models/build_the_world_arm_band.py",
+      "assets/models/build_the_world_back_tanks.py",
+      "assets/models/build_the_world_belt.py",
+      "assets/models/build_the_world_chest_plate.py",
+      "assets/models/build_the_world_gauntlet.py",
+      "assets/models/build_the_world_leg_lower.py",
+      "assets/models/build_the_world_leg_upper.py",
+      "assets/models/build_the_world_mask.py",
+      "assets/models/build_the_world_shoulder_cap.py",
+      "assets/models/build_the_world_strap.py",
+      "assets/models/build_treasure_chest.py",
+      "assets/models/build_tree_stump.py",
+      "assets/models/build_wine_barrel.py",
+      "assets/models/dante_boot_parts.py",
+      "assets/models/dragon_sword.override.py",
+      "assets/models/human_skull.override.py",
+      "assets/models/silverballer_geo.py",
+      "assets/models/the_world_set.py",
+      "games/GoldenVale/assets/models/build_lantern_hook.py",
+      "games/GoldenVale/assets/models/build_lantern_pistol.py",
+      "games/GoldenVale/assets/models/build_tide_shield.py",
+      "games/GunTriage/assets/models/build_cor_avenue_lamp.py",
+      "games/GunTriage/assets/models/build_cor_barrel.py",
+      "games/GunTriage/assets/models/build_cor_bench.py",
+      "games/GunTriage/assets/models/build_cor_bench_plank.py",
+      "games/GunTriage/assets/models/build_cor_board_set.py",
+      "games/GunTriage/assets/models/build_cor_boxbed_bedding.py",
+      "games/GunTriage/assets/models/build_cor_candle_stand.py",
+      "games/GunTriage/assets/models/build_cor_candle_table.py",
+      "games/GunTriage/assets/models/build_cor_candlestick.py",
+      "games/GunTriage/assets/models/build_cor_chair_backstool.py",
+      "games/GunTriage/assets/models/build_cor_chair_broken.py",
+      "games/GunTriage/assets/models/build_cor_corner_cupboard.py",
+      "games/GunTriage/assets/models/build_cor_court_cupboard.py",
+      "games/GunTriage/assets/models/build_cor_crate.py",
+      "games/GunTriage/assets/models/build_cor_display_table.py",
+      "games/GunTriage/assets/models/build_cor_dresser.py",
+      "games/GunTriage/assets/models/build_cor_hand_pump.py",
+      "games/GunTriage/assets/models/build_cor_hearth_plain.py",
+      "games/GunTriage/assets/models/build_cor_hearth_set.py",
+      "games/GunTriage/assets/models/build_cor_house_door.py",
+      "games/GunTriage/assets/models/build_cor_house_window.py",
+      "games/GunTriage/assets/models/build_cor_kist.py",
+      "games/GunTriage/assets/models/build_cor_milestone.py",
+      "games/GunTriage/assets/models/build_cor_peg_rail.py",
+      "games/GunTriage/assets/models/build_cor_press.py",
+      "games/GunTriage/assets/models/build_cor_rug.py",
+      "games/GunTriage/assets/models/build_cor_rug_small.py",
+      "games/GunTriage/assets/models/build_cor_rushlight.py",
+      "games/GunTriage/assets/models/build_cor_sack.py",
+      "games/GunTriage/assets/models/build_cor_scales.py",
+      "games/GunTriage/assets/models/build_cor_settle.py",
+      "games/GunTriage/assets/models/build_cor_shop_counter.py",
+      "games/GunTriage/assets/models/build_cor_shop_counter_return.py",
+      "games/GunTriage/assets/models/build_cor_shop_shelves.py",
+      "games/GunTriage/assets/models/build_cor_stool.py",
+      "games/GunTriage/assets/models/build_cor_table_runner.py",
+      "games/GunTriage/assets/models/build_cor_table_trestle.py",
+      "games/GunTriage/assets/models/build_cor_table_trestle_long.py",
+      "games/GunTriage/assets/models/build_cor_tablecloth.py",
+      "games/GunTriage/assets/models/build_cor_tester_bed.py",
+      "games/GunTriage/assets/models/build_cor_truckle_bed.py",
+      "games/GunTriage/assets/models/build_cor_trunk.py",
+      "games/GunTriage/assets/models/build_cor_washstand.py",
+      "games/GunTriage/assets/models/build_cor_writing_table.py",
+      "games/GunTriage/assets/models/build_dante_coat_zip.py",
+      "games/GunTriage/assets/models/build_dante_collar.py",
+      "games/GunTriage/assets/models/cor_arch_shophouse.py",
+      "games/GunTriage/assets/models/cor_arch_shots.py",
+      "games/GunTriage/assets/models/cor_arch_townhouse.py",
+      "games/GunTriage/assets/models/cor_parts.py",
+      "games/GunTriage/assets/models/cor_parts_r5_check.py",
+      "games/Showcase/assets/models/build_demon_scythe.py",
+      "games/Showcase/assets/models/build_ea_sword.py",
+      "games/Showcase/assets/models/build_gjallarhorn_anniv.py",
+      "games/Showcase/assets/models/build_gjallarhorn_d2.py",
+      "games/Showcase/assets/models/build_karambit.py",
+      "games/Showcase/assets/models/build_single_action_revolver.py",
+      "games/Showcase/assets/models/build_stratocaster.py",
+      "games/Showcase/assets/models/gjallarhorn_anniv_wolf_solid.py"
+    ],
+    "3d-stages": [
+      "assets/models/build__probe_arp_engrave.py",
+      "assets/models/build__probe_arp_lower.py",
+      "assets/models/build_arming_sword.py",
+      "assets/models/build_arp.py",
+      "assets/models/build_barrel.py",
+      "assets/models/build_blaster.py",
+      "assets/models/build_car_wheel_rim.py",
+      "assets/models/build_cctv_bullet.py",
+      "assets/models/build_chair.py",
+      "assets/models/build_chairtest.py",
+      "assets/models/build_chest.py",
+      "assets/models/build_crate.py",
+      "assets/models/build_dante_dmc3.py",
+      "assets/models/build_dante_ea_h21.py",
+      "assets/models/build_dante_ea_h22.py",
+      "assets/models/build_dante_ea_hy1.py",
+      "assets/models/build_dante_ea_hy2.py",
+      "assets/models/build_dante_ea_hy3.py",
+      "assets/models/build_dante_ea_px1.py",
+      "assets/models/build_dante_ea_px2.py",
+      "assets/models/build_dante_ea_s11.py",
+      "assets/models/build_dante_ea_s12.py",
+      "assets/models/build_dante_ea_tr1.py",
+      "assets/models/build_dante_eb_cad.py",
+      "assets/models/build_dante_ebony.py",
+      "assets/models/build_dante_ebony_hb.py",
+      "assets/models/build_dante_ebony_mj.py",
+      "assets/models/build_dante_ivory_mj.py",
+      "assets/models/build_dante_ra_h21.py",
+      "assets/models/build_dante_ra_h22.py",
+      "assets/models/build_dante_ra_hy1.py",
+      "assets/models/build_dante_ra_hy2.py",
+      "assets/models/build_dante_ra_hy3.py",
+      "assets/models/build_dante_ra_px1.py",
+      "assets/models/build_dante_ra_px2.py",
+      "assets/models/build_dante_ra_s11.py",
+      "assets/models/build_dante_ra_s12.py",
+      "assets/models/build_dante_ra_tr1.py",
+      "assets/models/build_dante_rb_h21.py",
+      "assets/models/build_dante_rb_h22.py",
+      "assets/models/build_dante_rb_hy1.py",
+      "assets/models/build_dante_rb_hy2.py",
+      "assets/models/build_dante_rb_hy3.py",
+      "assets/models/build_dante_rb_px1.py",
+      "assets/models/build_dante_rb_px2.py",
+      "assets/models/build_dante_rb_s11.py",
+      "assets/models/build_dante_rb_s12.py",
+      "assets/models/build_dante_rb_tr1.py",
+      "assets/models/build_dante_rebellion.py",
+      "assets/models/build_detail_library.py",
+      "assets/models/build_dragon_sword.py",
+      "assets/models/build_extinguisher.py",
+      "assets/models/build_gjallarhorn.py",
+      "assets/models/build_gjallarhorn_pixtest.py",
+      "assets/models/build_glock17.py",
+      "assets/models/build_glock17k.py",
+      "assets/models/build_glock17kt.py",
+      "assets/models/build_glock17mv.py",
+      "assets/models/build_glock17mv2.py",
+      "assets/models/build_glock17p.py",
+      "assets/models/build_gt_holster.py",
+      "assets/models/build_human_skull.py",
+      "assets/models/build_hydrant.py",
+      "assets/models/build_ivy_wall.py",
+      "assets/models/build_katana.py",
+      "assets/models/build_lamp_post.py",
+      "assets/models/build_odm_gear.py",
+      "assets/models/build_odm_sword.py",
+      "assets/models/build_scarborough_fair.py",
+      "assets/models/build_silverballer.py",
+      "assets/models/build_stamp_library.py",
+      "assets/models/build_street_lamp.py",
+      "assets/models/build_sword.py",
+      "assets/models/build_the_world.py",
+      "assets/models/build_the_world_arm_band.py",
+      "assets/models/build_the_world_back_tanks.py",
+      "assets/models/build_the_world_belt.py",
+      "assets/models/build_the_world_chest_plate.py",
+      "assets/models/build_the_world_gauntlet.py",
+      "assets/models/build_the_world_leg_lower.py",
+      "assets/models/build_the_world_leg_upper.py",
+      "assets/models/build_the_world_mask.py",
+      "assets/models/build_the_world_shoulder_cap.py",
+      "assets/models/build_the_world_strap.py",
+      "assets/models/build_treasure_chest.py",
+      "assets/models/build_tree_stump.py",
+      "assets/models/build_wine_barrel.py",
+      "assets/models/dante_boot_parts.py",
+      "assets/models/dragon_sword.override.py",
+      "assets/models/human_skull.override.py",
+      "assets/models/silverballer_geo.py",
+      "assets/models/the_world_set.py",
+      "games/GoldenVale/assets/models/build_lantern_hook.py",
+      "games/GoldenVale/assets/models/build_lantern_pistol.py",
+      "games/GoldenVale/assets/models/build_tide_shield.py",
+      "games/GunTriage/assets/models/build_cor_avenue_lamp.py",
+      "games/GunTriage/assets/models/build_cor_barrel.py",
+      "games/GunTriage/assets/models/build_cor_bench.py",
+      "games/GunTriage/assets/models/build_cor_bench_plank.py",
+      "games/GunTriage/assets/models/build_cor_board_set.py",
+      "games/GunTriage/assets/models/build_cor_boxbed_bedding.py",
+      "games/GunTriage/assets/models/build_cor_candle_stand.py",
+      "games/GunTriage/assets/models/build_cor_candle_table.py",
+      "games/GunTriage/assets/models/build_cor_candlestick.py",
+      "games/GunTriage/assets/models/build_cor_chair_backstool.py",
+      "games/GunTriage/assets/models/build_cor_chair_broken.py",
+      "games/GunTriage/assets/models/build_cor_corner_cupboard.py",
+      "games/GunTriage/assets/models/build_cor_court_cupboard.py",
+      "games/GunTriage/assets/models/build_cor_crate.py",
+      "games/GunTriage/assets/models/build_cor_display_table.py",
+      "games/GunTriage/assets/models/build_cor_dresser.py",
+      "games/GunTriage/assets/models/build_cor_hand_pump.py",
+      "games/GunTriage/assets/models/build_cor_hearth_plain.py",
+      "games/GunTriage/assets/models/build_cor_hearth_set.py",
+      "games/GunTriage/assets/models/build_cor_house_door.py",
+      "games/GunTriage/assets/models/build_cor_house_window.py",
+      "games/GunTriage/assets/models/build_cor_kist.py",
+      "games/GunTriage/assets/models/build_cor_milestone.py",
+      "games/GunTriage/assets/models/build_cor_peg_rail.py",
+      "games/GunTriage/assets/models/build_cor_press.py",
+      "games/GunTriage/assets/models/build_cor_rug.py",
+      "games/GunTriage/assets/models/build_cor_rug_small.py",
+      "games/GunTriage/assets/models/build_cor_rushlight.py",
+      "games/GunTriage/assets/models/build_cor_sack.py",
+      "games/GunTriage/assets/models/build_cor_scales.py",
+      "games/GunTriage/assets/models/build_cor_settle.py",
+      "games/GunTriage/assets/models/build_cor_shop_counter.py",
+      "games/GunTriage/assets/models/build_cor_shop_counter_return.py",
+      "games/GunTriage/assets/models/build_cor_shop_shelves.py",
+      "games/GunTriage/assets/models/build_cor_stool.py",
+      "games/GunTriage/assets/models/build_cor_table_runner.py",
+      "games/GunTriage/assets/models/build_cor_table_trestle.py",
+      "games/GunTriage/assets/models/build_cor_table_trestle_long.py",
+      "games/GunTriage/assets/models/build_cor_tablecloth.py",
+      "games/GunTriage/assets/models/build_cor_tester_bed.py",
+      "games/GunTriage/assets/models/build_cor_truckle_bed.py",
+      "games/GunTriage/assets/models/build_cor_trunk.py",
+      "games/GunTriage/assets/models/build_cor_washstand.py",
+      "games/GunTriage/assets/models/build_cor_writing_table.py",
+      "games/GunTriage/assets/models/build_dante_coat_zip.py",
+      "games/GunTriage/assets/models/build_dante_collar.py",
+      "games/GunTriage/assets/models/cor_arch_shophouse.py",
+      "games/GunTriage/assets/models/cor_arch_shots.py",
+      "games/GunTriage/assets/models/cor_arch_townhouse.py",
+      "games/GunTriage/assets/models/cor_parts.py",
+      "games/GunTriage/assets/models/cor_parts_r5_check.py",
+      "games/Showcase/assets/models/build_demon_scythe.py",
+      "games/Showcase/assets/models/build_ea_sword.py",
+      "games/Showcase/assets/models/build_gjallarhorn_anniv.py",
+      "games/Showcase/assets/models/build_gjallarhorn_d2.py",
+      "games/Showcase/assets/models/build_karambit.py",
+      "games/Showcase/assets/models/build_single_action_revolver.py",
+      "games/Showcase/assets/models/build_stratocaster.py",
+      "games/Showcase/assets/models/gjallarhorn_anniv_wolf_solid.py"
+    ],
+    "3d-study": [
+      "assets/models/build__probe_arp_engrave.py",
+      "assets/models/build__probe_arp_lower.py",
+      "assets/models/build_arming_sword.py",
+      "assets/models/build_arp.py",
+      "assets/models/build_barrel.py",
+      "assets/models/build_blaster.py",
+      "assets/models/build_cctv_bullet.py",
+      "assets/models/build_chair.py",
+      "assets/models/build_chairtest.py",
+      "assets/models/build_chest.py",
+      "assets/models/build_crate.py",
+      "assets/models/build_dante_dmc3.py",
+      "assets/models/build_dante_ea_h21.py",
+      "assets/models/build_dante_ea_h22.py",
+      "assets/models/build_dante_ea_hy1.py",
+      "assets/models/build_dante_ea_hy2.py",
+      "assets/models/build_dante_ea_hy3.py",
+      "assets/models/build_dante_ea_px1.py",
+      "assets/models/build_dante_ea_px2.py",
+      "assets/models/build_dante_ea_s11.py",
+      "assets/models/build_dante_ea_s12.py",
+      "assets/models/build_dante_ea_tr1.py",
+      "assets/models/build_dante_eb_cad.py",
+      "assets/models/build_dante_ebony.py",
+      "assets/models/build_dante_ebony_hb.py",
+      "assets/models/build_dante_ebony_mj.py",
+      "assets/models/build_dante_ivory_mj.py",
+      "assets/models/build_dante_ra_h21.py",
+      "assets/models/build_dante_ra_h22.py",
+      "assets/models/build_dante_ra_hy1.py",
+      "assets/models/build_dante_ra_hy2.py",
+      "assets/models/build_dante_ra_hy3.py",
+      "assets/models/build_dante_ra_px1.py",
+      "assets/models/build_dante_ra_px2.py",
+      "assets/models/build_dante_ra_s11.py",
+      "assets/models/build_dante_ra_s12.py",
+      "assets/models/build_dante_ra_tr1.py",
+      "assets/models/build_dante_rb_h21.py",
+      "assets/models/build_dante_rb_h22.py",
+      "assets/models/build_dante_rb_hy1.py",
+      "assets/models/build_dante_rb_hy2.py",
+      "assets/models/build_dante_rb_hy3.py",
+      "assets/models/build_dante_rb_px1.py",
+      "assets/models/build_dante_rb_px2.py",
+      "assets/models/build_dante_rb_s11.py",
+      "assets/models/build_dante_rb_s12.py",
+      "assets/models/build_dante_rb_tr1.py",
+      "assets/models/build_dante_rebellion.py",
+      "assets/models/build_detail_library.py",
+      "assets/models/build_dragon_sword.py",
+      "assets/models/build_extinguisher.py",
+      "assets/models/build_gjallarhorn.py",
+      "assets/models/build_gjallarhorn_pixtest.py",
+      "assets/models/build_glock17.py",
+      "assets/models/build_glock17k.py",
+      "assets/models/build_glock17kt.py",
+      "assets/models/build_glock17mv.py",
+      "assets/models/build_glock17mv2.py",
+      "assets/models/build_glock17p.py",
+      "assets/models/build_gt_holster.py",
+      "assets/models/build_human_skull.py",
+      "assets/models/build_hydrant.py",
+      "assets/models/build_ivy_wall.py",
+      "assets/models/build_katana.py",
+      "assets/models/build_lamp_post.py",
+      "assets/models/build_odm_gear.py",
+      "assets/models/build_odm_sword.py",
+      "assets/models/build_scarborough_fair.py",
+      "assets/models/build_silverballer.py",
+      "assets/models/build_stamp_library.py",
+      "assets/models/build_street_lamp.py",
+      "assets/models/build_sword.py",
+      "assets/models/build_the_world.py",
+      "assets/models/build_the_world_arm_band.py",
+      "assets/models/build_the_world_back_tanks.py",
+      "assets/models/build_the_world_belt.py",
+      "assets/models/build_the_world_chest_plate.py",
+      "assets/models/build_the_world_gauntlet.py",
+      "assets/models/build_the_world_leg_lower.py",
+      "assets/models/build_the_world_leg_upper.py",
+      "assets/models/build_the_world_mask.py",
+      "assets/models/build_the_world_shoulder_cap.py",
+      "assets/models/build_the_world_strap.py",
+      "assets/models/build_treasure_chest.py",
+      "assets/models/build_tree_stump.py",
+      "assets/models/build_wine_barrel.py",
+      "assets/models/dragon_sword.override.py",
+      "assets/models/human_skull.override.py",
+      "assets/models/silverballer_geo.py",
+      "assets/models/the_world_set.py",
+      "games/GoldenVale/assets/models/build_lantern_hook.py",
+      "games/GoldenVale/assets/models/build_lantern_pistol.py",
+      "games/GoldenVale/assets/models/build_tide_shield.py"
+    ],
+    "anim": [
+      "assets/animations/dossiers/_legacy.json",
+      "assets/animations/dossiers/greatsword_overhead.json",
+      "assets/animations/dossiers/greatsword_rising.json",
+      "assets/animations/dossiers/greatsword_side_cut.json",
+      "assets/animations/dossiers/greatsword_side_return.json",
+      "assets/animations/dossiers/head_hook_reaction.json",
+      "assets/animations/dossiers/katana_gyaku_kesa.json",
+      "assets/animations/dossiers/katana_kesa.json",
+      "assets/animations/dossiers/katana_kiriage.json",
+      "assets/animations/dossiers/katana_makko.json",
+      "assets/animations/dossiers/katana_shunpo.json",
+      "assets/animations/dossiers/katana_slash_reaction.json",
+      "assets/animations/dossiers/katana_underhip.json",
+      "assets/animations/dossiers/roundhouse_kick.json",
+      "assets/animations/dossiers/uppercut_reaction.json"
+    ],
+    "anim-lessons": [
+      "assets/animations/dossiers/devil_trigger.json",
+      "assets/animations/dossiers/greatsword_overhead.json",
+      "assets/animations/dossiers/greatsword_rising.json",
+      "assets/animations/dossiers/greatsword_side_cut.json",
+      "assets/animations/dossiers/greatsword_side_return.json",
+      "assets/animations/dossiers/gt_air.json",
+      "assets/animations/dossiers/gt_airdash.json",
+      "assets/animations/dossiers/gt_dash.json",
+      "assets/animations/dossiers/gt_run.json",
+      "assets/animations/dossiers/gt_slide.json",
+      "assets/animations/dossiers/gt_wall.json",
+      "assets/animations/dossiers/gt_wallpush.json",
+      "assets/animations/dossiers/gun_coin.json",
+      "assets/animations/dossiers/gun_dual_draw.json",
+      "assets/animations/dossiers/gun_dual_fire_l.json",
+      "assets/animations/dossiers/gun_dual_fire_r.json",
+      "assets/animations/dossiers/gun_dual_hold.json",
+      "assets/animations/dossiers/gun_dual_holster.json",
+      "assets/animations/dossiers/gun_dual_reload.json",
+      "assets/animations/dossiers/gun_dual_trick.json",
+      "assets/animations/dossiers/gun_fire.json",
+      "assets/animations/dossiers/gun_fire_side.json",
+      "assets/animations/dossiers/gun_idle.json",
+      "assets/animations/dossiers/gun_reload.json",
+      "assets/animations/dossiers/gun_side_switch.json",
+      "assets/animations/dossiers/gun_switch.json",
+      "assets/animations/dossiers/gun_trick.json",
+      "assets/animations/dossiers/head_hook_reaction.json",
+      "assets/animations/dossiers/iron_mountain.json",
+      "assets/animations/dossiers/katana_gyaku_kesa.json",
+      "assets/animations/dossiers/katana_hit_heavy.json",
+      "assets/animations/dossiers/katana_hit_light.json",
+      "assets/animations/dossiers/katana_kaeshi.json",
+      "assets/animations/dossiers/katana_kesa.json",
+      "assets/animations/dossiers/katana_kiriage.json",
+      "assets/animations/dossiers/katana_makko.json",
+      "assets/animations/dossiers/katana_shunpo.json",
+      "assets/animations/dossiers/katana_slash_reaction.json",
+      "assets/animations/dossiers/katana_underhip.json",
+      "assets/animations/dossiers/rebellion.json",
+      "assets/animations/dossiers/rebellion_underhip.json",
+      "assets/animations/dossiers/roundhouse_kick.json",
+      "assets/animations/dossiers/uppercut_reaction.json"
+    ],
+    "sfx": [
+      "assets/sounds/alarm.json",
+      "assets/sounds/drone_loop.json",
+      "assets/sounds/explosion_big.json",
+      "assets/sounds/explosion_small.json",
+      "assets/sounds/gunshot.json",
+      "assets/sounds/hit_body.json",
+      "assets/sounds/impact_metal.json",
+      "assets/sounds/keypad_beep.json",
+      "assets/sounds/laser_shot.json",
+      "assets/sounds/missile_launch.json",
+      "assets/sounds/pickup_coin.json",
+      "assets/sounds/powerup.json",
+      "assets/sounds/sets/footsteps.json",
+      "assets/sounds/sets/katana_steel.json",
+      "assets/sounds/sets/sword_combat.json",
+      "assets/sounds/sword_block.verdict.json",
+      "assets/sounds/sword_parry.verdict.json",
+      "assets/sounds/sword_swing.json",
+      "assets/sounds/ui_click.json",
+      "assets/sounds/ui_confirm.json",
+      "assets/sounds/ui_error.json",
+      "assets/sounds/ui_hover.json",
+      "assets/sounds/whoosh.json",
+      "games/Dojo/assets/sounds/sets/dojo_music.json",
+      "games/GoldenVale/assets/sounds/sets/goldenvale_ambience.json"
+    ],
+    "sfx-lessons": [
+      "assets/sounds/alarm.json",
+      "assets/sounds/drone_loop.json",
+      "assets/sounds/explosion_big.json",
+      "assets/sounds/explosion_small.json",
+      "assets/sounds/gunshot.json",
+      "assets/sounds/hit_body.json",
+      "assets/sounds/impact_metal.json",
+      "assets/sounds/keypad_beep.json",
+      "assets/sounds/laser_shot.json",
+      "assets/sounds/missile_launch.json",
+      "assets/sounds/pickup_coin.json",
+      "assets/sounds/powerup.json",
+      "assets/sounds/sets/footsteps.json",
+      "assets/sounds/sets/katana_steel.json",
+      "assets/sounds/sets/sword_combat.json",
+      "assets/sounds/sword_swing.json",
+      "assets/sounds/ui_click.json",
+      "assets/sounds/ui_confirm.json",
+      "assets/sounds/ui_error.json",
+      "assets/sounds/ui_hover.json",
+      "assets/sounds/whoosh.json",
+      "games/Dojo/assets/sounds/sets/dojo_music.json",
+      "games/GoldenVale/assets/sounds/sets/goldenvale_ambience.json",
+      "games/GoldenVale/assets/sounds/sets/stormhold_voice.json",
+      "games/GunTriage/assets/sounds/sets/gt_combat.json",
+      "games/GunTriage/assets/sounds/sets/gt_guns.json",
+      "games/GunTriage/assets/sounds/sets/gt_ruins_ambience.json"
+    ],
+    "ui": [
+      "assets/ui/BayoCardReveal.json",
+      "assets/ui/BayoCardReveal.look.json",
+      "assets/ui/BayoCardReveal.reel.json",
+      "assets/ui/BayoGauge.gauge.json",
+      "assets/ui/BayoGauge.json",
+      "assets/ui/BayoGauge.judge.json",
+      "assets/ui/BayoGauge.look.json",
+      "assets/ui/BayoHalos.json",
+      "assets/ui/BayoHalos.look.json",
+      "assets/ui/BayoHalos.reel.json",
+      "assets/ui/BayoParallax.json",
+      "assets/ui/BayoParallax.look.json",
+      "assets/ui/BayoParallax.reel.json",
+      "assets/ui/BayoSmearCard.json",
+      "assets/ui/BayoSmearCard.look.json",
+      "assets/ui/BayoSmearCard.reel.json",
+      "assets/ui/BayoUnlock.json",
+      "assets/ui/BayoUnlock.look.json",
+      "assets/ui/BayoUnlock.reel.json",
+      "assets/ui/BayoWitchTime.json",
+      "assets/ui/BayoWitchTime.look.json",
+      "assets/ui/BayoWitchTime.reel.json",
+      "assets/ui/DmcGaugeCrystal.gauge.json",
+      "assets/ui/DmcGaugeCrystal.json",
+      "assets/ui/DmcGaugeCrystal.judge.json",
+      "assets/ui/DmcGaugeCrystal.look.json",
+      "assets/ui/DmcGaugeEye.gauge.json",
+      "assets/ui/DmcGaugeEye.json",
+      "assets/ui/DmcGaugeEye.judge.json",
+      "assets/ui/DmcGaugeEye.look.json",
+      "assets/ui/DmcGaugeGear.gauge.json",
+      "assets/ui/DmcGaugeGear.json",
+      "assets/ui/DmcGaugeGear.judge.json",
+      "assets/ui/DmcGaugeGear.look.json",
+      "assets/ui/DmcGaugeRevolver.gauge.json",
+      "assets/ui/DmcGaugeRevolver.json",
+      "assets/ui/DmcGaugeRevolver.judge.json",
+      "assets/ui/DmcGaugeRevolver.look.json",
+      "assets/ui/DmcGaugeTrickster.gauge.json",
+      "assets/ui/DmcGaugeTrickster.json",
+      "assets/ui/DmcGaugeTrickster.judge.json",
+      "assets/ui/DmcGaugeTrickster.look.json",
+      "assets/ui/DmcHud.json",
+      "assets/ui/DmcHud.judge.json",
+      "assets/ui/DmcHud.look.json",
+      "assets/ui/EpisodeCard.json",
+      "assets/ui/EpisodeCard.judge.json",
+      "assets/ui/EpisodeCard.look.json",
+      "assets/ui/EpisodeCard.reel.json",
+      "assets/ui/FieldHud.json",
+      "assets/ui/FieldHud.judge.json",
+      "assets/ui/FieldHud.look.json",
+      "assets/ui/FieldReadDraft.json",
+      "assets/ui/FightPriorDraft.json",
+      "assets/ui/HadesBoons.json",
+      "assets/ui/HadesBoons.look.json",
+      "assets/ui/HadesBoons.pairs.json",
+      "assets/ui/HadesBoons.reel.json",
+      "assets/ui/HadesBoons.verify.json",
+      "assets/ui/HadesReward.json",
+      "assets/ui/HadesReward.look.json",
+      "assets/ui/HadesReward.reel.json",
+      "assets/ui/InkModes.json",
+      "assets/ui/InkModes.judge.json",
+      "assets/ui/InkModes.look.json",
+      "assets/ui/InkModes.pairs.json",
+      "assets/ui/InkModes.reel.json",
+      "assets/ui/InkModes.verify.json",
+      "assets/ui/RaceHud.json",
+      "assets/ui/RaceHud.judge.json",
+      "assets/ui/RaceHud.look.json",
+      "assets/ui/RaceHud.pairs.json",
+      "assets/ui/RaceHud.reel.json",
+      "assets/ui/RiffDamage.json",
+      "assets/ui/RiffNameplate.json",
+      "assets/ui/RushHud.json",
+      "assets/ui/RushHud.look.json",
+      "assets/ui/RushHud.pairs.json",
+      "assets/ui/RushHud.reel.json",
+      "assets/ui/RushHud.verify.json",
+      "assets/ui/SimCodes.json",
+      "assets/ui/SimCodes.judge.json",
+      "assets/ui/SimCodes.look.json",
+      "assets/ui/SimDaily.json",
+      "assets/ui/SimDaily.judge.json",
+      "assets/ui/SimDaily.look.json",
+      "assets/ui/SimEgg.json",
+      "assets/ui/SimEgg.judge.json",
+      "assets/ui/SimEgg.look.json",
+      "assets/ui/SimHud.json",
+      "assets/ui/SimHud.judge.json",
+      "assets/ui/SimHud.look.json",
+      "assets/ui/SimPets.json",
+      "assets/ui/SimPets.judge.json",
+      "assets/ui/SimPets.look.json",
+      "assets/ui/SimRebirth.json",
+      "assets/ui/SimRebirth.judge.json",
+      "assets/ui/SimRebirth.look.json",
+      "assets/ui/SimSettings.json",
+      "assets/ui/SimSettings.judge.json",
+      "assets/ui/SimSettings.look.json",
+      "assets/ui/SimShop.json",
+      "assets/ui/SimShop.judge.json",
+      "assets/ui/SimShop.look.json",
+      "assets/ui/SoulsBonfire.json",
+      "assets/ui/SoulsBonfire.judge.json",
+      "assets/ui/SoulsBonfire.look.json",
+      "assets/ui/SoulsDeath.json",
+      "assets/ui/SoulsDeath.judge.json",
+      "assets/ui/SoulsDeath.look.json",
+      "assets/ui/SoulsHud.json",
+      "assets/ui/SoulsHud.judge.json",
+      "assets/ui/SoulsHud.look.json",
+      "assets/ui/SoulsLevelUp.json",
+      "assets/ui/SoulsLevelUp.judge.json",
+      "assets/ui/SoulsLevelUp.look.json",
+      "assets/ui/SoulsTitle.json",
+      "assets/ui/SoulsTitle.judge.json",
+      "assets/ui/SoulsTitle.look.json",
+      "assets/ui/StriveCombo.json",
+      "assets/ui/StriveCombo.judge.json",
+      "assets/ui/StriveCombo.look.json",
+      "assets/ui/StriveCombo.reel.json",
+      "assets/ui/StriveDuel.json",
+      "assets/ui/StriveDuel.look.json",
+      "assets/ui/StriveDuel.pairs.json",
+      "assets/ui/StriveDuel.reel.json",
+      "assets/ui/StriveDuel.verify.json",
+      "assets/ui/StriveTitle.json",
+      "assets/ui/StriveTitle.look.json",
+      "assets/ui/StriveTitle.reel.json",
+      "assets/ui/StriveVersus.json",
+      "assets/ui/StriveVersus.look.json",
+      "assets/ui/StriveVersus.reel.json",
+      "assets/ui/StriveWin.json",
+      "assets/ui/StriveWin.look.json",
+      "assets/ui/StriveWin.reel.json",
+      "assets/ui/Umbra5Baton.json",
+      "assets/ui/Umbra5Baton.look.json",
+      "assets/ui/Umbra5Baton.reel.json",
+      "assets/ui/Umbra5Gauge.gauge.json",
+      "assets/ui/Umbra5Gauge.json",
+      "assets/ui/Umbra5Health.json",
+      "assets/ui/Umbra5Health.judge.json",
+      "assets/ui/Umbra5Health.look.json",
+      "assets/ui/Umbra5Health.playtest.json",
+      "assets/ui/Umbra5Health.reel.json",
+      "assets/ui/Umbra5Hud.json",
+      "assets/ui/Umbra5Hud.judge.json",
+      "assets/ui/Umbra5Hud.look.json",
+      "assets/ui/Umbra5Menu.json",
+      "assets/ui/Umbra5Menu.judge.json",
+      "assets/ui/Umbra5Menu.look.json",
+      "assets/ui/Umbra5Rank.json",
+      "assets/ui/Umbra5Rank.look.json",
+      "assets/ui/Umbra5Rank.reel.json",
+      "assets/ui/Umbra5Title.json",
+      "assets/ui/Umbra5Title.judge.json",
+      "assets/ui/Umbra5Title.look.json",
+      "assets/ui/VesselHud.json",
+      "assets/ui/VesselHud.look.json",
+      "assets/ui/VesselHud.pairs.json",
+      "assets/ui/VesselHud.reel.json",
+      "assets/ui/upload.hold.json"
+    ],
+    "ui-lessons": [
+      "assets/ui/BayoCardReveal.json",
+      "assets/ui/BayoGauge.json",
+      "assets/ui/BayoHalos.json",
+      "assets/ui/BayoParallax.json",
+      "assets/ui/BayoSmearCard.json",
+      "assets/ui/BayoUnlock.json",
+      "assets/ui/BayoWitchTime.json",
+      "assets/ui/DmcGaugeCrystal.json",
+      "assets/ui/DmcGaugeEye.json",
+      "assets/ui/DmcGaugeGear.json",
+      "assets/ui/DmcGaugeRevolver.json",
+      "assets/ui/DmcGaugeTrickster.json",
+      "assets/ui/DmcHud.json",
+      "assets/ui/EpisodeCard.json",
+      "assets/ui/FieldHud.json",
+      "assets/ui/FieldReadDraft.json",
+      "assets/ui/FightPriorDraft.json",
+      "assets/ui/HadesBoons.json",
+      "assets/ui/HadesReward.json",
+      "assets/ui/InkModes.json",
+      "assets/ui/RaceHud.json",
+      "assets/ui/RiffDamage.json",
+      "assets/ui/RiffNameplate.json",
+      "assets/ui/RushHud.json",
+      "assets/ui/SimCodes.json",
+      "assets/ui/SimDaily.json",
+      "assets/ui/SimEgg.json",
+      "assets/ui/SimHud.json",
+      "assets/ui/SimPets.json",
+      "assets/ui/SimRebirth.json",
+      "assets/ui/SimSettings.json",
+      "assets/ui/SimShop.json",
+      "assets/ui/SoulsBonfire.json",
+      "assets/ui/SoulsDeath.json",
+      "assets/ui/SoulsHud.json",
+      "assets/ui/SoulsLevelUp.json",
+      "assets/ui/SoulsTitle.json",
+      "assets/ui/StriveCombo.json",
+      "assets/ui/StriveDuel.json",
+      "assets/ui/StriveTitle.json",
+      "assets/ui/StriveVersus.json",
+      "assets/ui/StriveWin.json",
+      "assets/ui/Umbra5Baton.json",
+      "assets/ui/Umbra5Gauge.json",
+      "assets/ui/Umbra5Health.json",
+      "assets/ui/Umbra5Hud.json",
+      "assets/ui/Umbra5Menu.json",
+      "assets/ui/Umbra5Rank.json",
+      "assets/ui/Umbra5Title.json",
+      "assets/ui/VesselHud.json",
+      "games/GunTriage/assets/ui/GtLoading.json",
+      "games/GunTriage/assets/ui/GtMenu.json",
+      "games/GunTriage/assets/ui/GtSettings.json"
+    ],
+    "vfx": [
+      "assets/effects/black_flash.json",
+      "assets/effects/chidori.json",
+      "assets/effects/chidori_fit.json",
+      "assets/effects/dust_puff.json",
+      "assets/effects/excalibur.json",
+      "assets/effects/explosion.json",
+      "assets/effects/fate_ultimate_kit.json",
+      "assets/effects/getsuga_bankai.json",
+      "assets/effects/getsuga_bankai_v2.json",
+      "assets/effects/getsuga_bankai_v3.json",
+      "assets/effects/getsuga_bankai_v3_fit.json",
+      "assets/effects/getsuga_tensho.json",
+      "assets/effects/getsuga_tensho_fit.json",
+      "assets/effects/getsuga_tensho_v2.json",
+      "assets/effects/golden_aura.json",
+      "assets/effects/hellfire_impact.json",
+      "assets/effects/hinokami_dance.json",
+      "assets/effects/hinokami_dance_keybeat.json",
+      "assets/effects/hit_sparks.json",
+      "assets/effects/hollow_purple.json",
+      "assets/effects/hollow_purple_v2.json",
+      "assets/effects/hollow_purple_v3.json",
+      "assets/effects/hollow_purple_v4.json",
+      "assets/effects/kamehameha.json",
+      "assets/effects/kamehameha_anime.json",
+      "assets/effects/kamehameha_v2.json",
+      "assets/effects/kamehameha_v3.json",
+      "assets/effects/kamehameha_v4.json",
+      "assets/effects/kamehameha_v4_fit.json",
+      "assets/effects/katana_moveset.json",
+      "assets/effects/katana_water_slash.json",
+      "assets/effects/katana_water_wave.json",
+      "assets/effects/laser_beam.json",
+      "assets/effects/lightning_strike.json",
+      "assets/effects/missile_exhaust.json",
+      "assets/effects/muzzle_flash.json",
+      "assets/effects/nuke.json",
+      "assets/effects/nuke_v2.json",
+      "assets/effects/orbital_strike.json",
+      "assets/effects/planetary_cannon.json",
+      "assets/effects/rasengan.json",
+      "assets/effects/saiyan_ascension.json",
+      "assets/effects/saiyan_ascension_3d.json",
+      "assets/effects/saiyan_ascension_mesh.json",
+      "assets/effects/saiyan_base.json",
+      "assets/effects/saiyan_base_3d.json",
+      "assets/effects/saiyan_base_3d_meshaura.json",
+      "assets/effects/saiyan_base_mesh.json",
+      "assets/effects/saiyan_blue.json",
+      "assets/effects/saiyan_blue_3d.json",
+      "assets/effects/saiyan_blue_3d_meshaura.json",
+      "assets/effects/saiyan_blue_kaioken.json",
+      "assets/effects/saiyan_blue_kaioken_3d.json",
+      "assets/effects/saiyan_blue_kaioken_3d_meshaura.json",
+      "assets/effects/saiyan_blue_kaioken_mesh.json",
+      "assets/effects/saiyan_blue_lore_3d.json",
+      "assets/effects/saiyan_blue_mesh.json",
+      "assets/effects/saiyan_god.json",
+      "assets/effects/saiyan_god_3d.json",
+      "assets/effects/saiyan_god_3d_meshaura.json",
+      "assets/effects/saiyan_god_mesh.json",
+      "assets/effects/saiyan_kaioken.json",
+      "assets/effects/saiyan_kaioken_3d.json",
+      "assets/effects/saiyan_kaioken_3d_meshaura.json",
+      "assets/effects/saiyan_kaioken_mesh.json",
+      "assets/effects/saiyan_mui.json",
+      "assets/effects/saiyan_mui_3d.json",
+      "assets/effects/saiyan_mui_3d_meshaura.json",
+      "assets/effects/saiyan_mui_3d_meshaura_fit.json",
+      "assets/effects/saiyan_mui_mesh.json",
+      "assets/effects/saiyan_ssj.json",
+      "assets/effects/saiyan_ssj2.json",
+      "assets/effects/saiyan_ssj2_3d.json",
+      "assets/effects/saiyan_ssj2_3d_meshaura.json",
+      "assets/effects/saiyan_ssj2_mesh.json",
+      "assets/effects/saiyan_ssj3.json",
+      "assets/effects/saiyan_ssj3_3d.json",
+      "assets/effects/saiyan_ssj3_3d_meshaura.json",
+      "assets/effects/saiyan_ssj3_mesh.json",
+      "assets/effects/saiyan_ssj_3d.json",
+      "assets/effects/saiyan_ssj_3d_meshaura.json",
+      "assets/effects/saiyan_ssj_3d_v2.json",
+      "assets/effects/saiyan_ssj_3d_v3.json",
+      "assets/effects/saiyan_ssj_mesh.json",
+      "assets/effects/saiyan_ui_sign.json",
+      "assets/effects/saiyan_ui_sign_3d.json",
+      "assets/effects/saiyan_ui_sign_3d_meshaura.json",
+      "assets/effects/saiyan_ui_sign_3d_meshaura_fit.json",
+      "assets/effects/saiyan_ui_sign_mesh.json",
+      "assets/effects/sandevistan.json",
+      "assets/effects/spirit_bomb.json",
+      "assets/effects/spirit_bomb_anime.json",
+      "assets/effects/spirit_bomb_fit.json",
+      "assets/effects/spirit_bomb_v2.json",
+      "assets/effects/spirit_bomb_v3.json",
+      "assets/effects/spirit_bomb_v3_fit.json",
+      "assets/effects/zoltraak.json"
+    ],
+    "vfx-lessons": [
+      "assets/effects/black_flash.json",
+      "assets/effects/chidori.json",
+      "assets/effects/chidori_fit.json",
+      "assets/effects/dust_puff.json",
+      "assets/effects/ember_murmuration.json",
+      "assets/effects/excalibur.json",
+      "assets/effects/explosion.json",
+      "assets/effects/fate_ultimate_kit.json",
+      "assets/effects/firewhirl.json",
+      "assets/effects/getsuga_bankai.json",
+      "assets/effects/getsuga_bankai_v2.json",
+      "assets/effects/getsuga_bankai_v3.json",
+      "assets/effects/getsuga_bankai_v3_fit.json",
+      "assets/effects/getsuga_tensho.json",
+      "assets/effects/getsuga_tensho_fit.json",
+      "assets/effects/getsuga_tensho_v2.json",
+      "assets/effects/glasswing.json",
+      "assets/effects/golden_aura.json",
+      "assets/effects/gravity_lance.json",
+      "assets/effects/hellfire_impact.json",
+      "assets/effects/hinokami_dance.json",
+      "assets/effects/hinokami_dance_keybeat.json",
+      "assets/effects/hit_sparks.json",
+      "assets/effects/hoarfrost.json",
+      "assets/effects/hollow_purple.json",
+      "assets/effects/hollow_purple_v2.json",
+      "assets/effects/hollow_purple_v3.json",
+      "assets/effects/hollow_purple_v4.json",
+      "assets/effects/kamehameha.json",
+      "assets/effects/kamehameha_anime.json",
+      "assets/effects/kamehameha_v2.json",
+      "assets/effects/kamehameha_v3.json",
+      "assets/effects/kamehameha_v4.json",
+      "assets/effects/kamehameha_v4_fit.json",
+      "assets/effects/katana_moveset.json",
+      "assets/effects/katana_water_slash.json",
+      "assets/effects/katana_water_wave.json",
+      "assets/effects/laser_beam.json",
+      "assets/effects/lightning_strike.json",
+      "assets/effects/magma_mantle.json",
+      "assets/effects/missile_exhaust.json",
+      "assets/effects/moonflower.json",
+      "assets/effects/muzzle_flash.json",
+      "assets/effects/noctiluca.json",
+      "assets/effects/nuke.json",
+      "assets/effects/nuke_v2.json",
+      "assets/effects/nuke_v3.json",
+      "assets/effects/nuke_v4.json",
+      "assets/effects/orbital_strike.json",
+      "assets/effects/orrery.json",
+      "assets/effects/planetary_cannon.json",
+      "assets/effects/quenchstrike.json",
+      "assets/effects/quicksilver.json",
+      "assets/effects/rasengan.json",
+      "assets/effects/resonance.json",
+      "assets/effects/saiyan_ascension.json",
+      "assets/effects/saiyan_ascension_3d.json",
+      "assets/effects/saiyan_ascension_mesh.json",
+      "assets/effects/saiyan_base.json",
+      "assets/effects/saiyan_base_3d.json",
+      "assets/effects/saiyan_base_3d_meshaura.json",
+      "assets/effects/saiyan_base_mesh.json",
+      "assets/effects/saiyan_blue.json",
+      "assets/effects/saiyan_blue_3d.json",
+      "assets/effects/saiyan_blue_3d_meshaura.json",
+      "assets/effects/saiyan_blue_kaioken.json",
+      "assets/effects/saiyan_blue_kaioken_3d.json",
+      "assets/effects/saiyan_blue_kaioken_3d_meshaura.json",
+      "assets/effects/saiyan_blue_kaioken_mesh.json",
+      "assets/effects/saiyan_blue_lore_3d.json",
+      "assets/effects/saiyan_blue_mesh.json",
+      "assets/effects/saiyan_god.json",
+      "assets/effects/saiyan_god_3d.json",
+      "assets/effects/saiyan_god_3d_meshaura.json",
+      "assets/effects/saiyan_god_mesh.json",
+      "assets/effects/saiyan_kaioken.json",
+      "assets/effects/saiyan_kaioken_3d.json",
+      "assets/effects/saiyan_kaioken_3d_meshaura.json",
+      "assets/effects/saiyan_kaioken_mesh.json",
+      "assets/effects/saiyan_mui.json",
+      "assets/effects/saiyan_mui_3d.json",
+      "assets/effects/saiyan_mui_3d_meshaura.json",
+      "assets/effects/saiyan_mui_3d_meshaura_fit.json",
+      "assets/effects/saiyan_mui_mesh.json",
+      "assets/effects/saiyan_ssj.json",
+      "assets/effects/saiyan_ssj2.json",
+      "assets/effects/saiyan_ssj2_3d.json",
+      "assets/effects/saiyan_ssj2_3d_meshaura.json",
+      "assets/effects/saiyan_ssj2_mesh.json",
+      "assets/effects/saiyan_ssj3.json",
+      "assets/effects/saiyan_ssj3_3d.json",
+      "assets/effects/saiyan_ssj3_3d_meshaura.json",
+      "assets/effects/saiyan_ssj3_mesh.json",
+      "assets/effects/saiyan_ssj_3d.json",
+      "assets/effects/saiyan_ssj_3d_meshaura.json",
+      "assets/effects/saiyan_ssj_3d_v2.json",
+      "assets/effects/saiyan_ssj_3d_v3.json",
+      "assets/effects/saiyan_ssj_mesh.json",
+      "assets/effects/saiyan_ui_sign.json",
+      "assets/effects/saiyan_ui_sign_3d.json",
+      "assets/effects/saiyan_ui_sign_3d_meshaura.json",
+      "assets/effects/saiyan_ui_sign_3d_meshaura_fit.json",
+      "assets/effects/saiyan_ui_sign_mesh.json",
+      "assets/effects/sandevistan.json",
+      "assets/effects/sandfall.json",
+      "assets/effects/seam.json",
+      "assets/effects/senbazuru.json",
+      "assets/effects/skyfall.json",
+      "assets/effects/soapfilm.json",
+      "assets/effects/spirit_bomb.json",
+      "assets/effects/spirit_bomb_anime.json",
+      "assets/effects/spirit_bomb_fit.json",
+      "assets/effects/spirit_bomb_v2.json",
+      "assets/effects/spirit_bomb_v3.json",
+      "assets/effects/spirit_bomb_v3_fit.json",
+      "assets/effects/sumi_seal.json",
+      "assets/effects/sunlens.json",
+      "assets/effects/vortex.json",
+      "assets/effects/zoltraak.json",
+      "games/Dojo/assets/effects/hit_sparks.json",
+      "games/Dojo/assets/effects/katana_water_slash.json",
+      "games/Dojo/assets/effects/katana_water_wave.json",
+      "games/GunTriage/assets/effects/gt_dt_aura.json",
+      "games/GunTriage/assets/effects/gt_dt_blade_aura.json",
+      "games/GunTriage/assets/effects/gt_dt_eyes.json",
+      "games/GunTriage/assets/effects/gt_dt_guns_to_blade.json",
+      "games/GunTriage/assets/effects/gt_dt_release.json",
+      "games/GunTriage/assets/effects/gt_dt_trigger.json",
+      "games/GunTriage/assets/effects/gt_guard_break.json",
+      "games/GunTriage/assets/effects/gt_reb_contact.json",
+      "games/GunTriage/assets/effects/gt_reb_cut.json",
+      "games/GunTriage/assets/effects/gt_reb_cut_dt.json",
+      "games/GunTriage/assets/effects/gt_reb_cut_heavy.json",
+      "games/GunTriage/assets/effects/gt_reb_cut_heavy_dt.json",
+      "games/GunTriage/assets/effects/gt_reb_drive.json",
+      "games/GunTriage/assets/effects/gt_reb_drive_charge.json",
+      "games/GunTriage/assets/effects/gt_reb_helm.json",
+      "games/GunTriage/assets/effects/gt_reb_stab.json",
+      "games/GunTriage/assets/effects/gt_reb_stab_end.json",
+      "games/GunTriage/assets/effects/gt_reb_stinger.json",
+      "games/GunTriage/assets/effects/gt_reb_stinger_hit.json",
+      "games/GunTriage/assets/effects/gt_royal_guard.json"
+    ],
+    "world": [
+      "games/Dojo/assets/worlds/DojoArena.json",
+      "games/Duneveil/assets/worlds/Duneveil.json",
+      "games/Frostpeak/assets/worlds/Frostpeak.json",
+      "games/GoldenVale/assets/worlds/GoldenVale.json",
+      "games/NeonCrossing/assets/worlds/NeonCrossing.json",
+      "games/Tombspire/assets/worlds/Tombspire.json"
+    ],
+    "world-lessons": [
+      "games/Dojo/assets/worlds/DojoArena.json",
+      "games/Duneveil/assets/worlds/Duneveil.json",
+      "games/Frostpeak/assets/worlds/Frostpeak.json",
+      "games/GoldenVale/assets/worlds/GoldenVale.json",
+      "games/GunTriage/assets/worlds/CityOfRuins.json",
+      "games/GunTriage/assets/worlds/TheCage.json",
+      "games/GunTriage/assets/worlds/TrainingNave.json",
+      "games/NeonCrossing/assets/worlds/NeonCrossing.json",
+      "games/Tombspire/assets/worlds/Tombspire.json"
+    ]
+  },
+  "lessons_lock": "2026-11-09",
+  "methods_lock": "2026-11-13",
+  "proposals": {},
+  "stages": {
+    "3d": {
+      "celestial_sword": {
+        "blockout": {
+          "by": "owner",
+          "date": "2026-11-15",
+          "id": "3662250078f80ed5",
+          "stage": "blockout",
+          "words": "Approve blockout"
+        },
+        "sheet": {
+          "by": "owner",
+          "date": "2026-11-15",
+          "id": "8eefcaab7cdab01d",
+          "stage": "sheet",
+          "words": "Sheet approved"
+        }
+      },
+      "demonic_sword": {
+        "blockout": {
+          "by": "owner",
+          "date": "2026-11-26",
+          "id": "34a7bf291c89fdc6",
+          "stage": "blockout",
+          "words": "Yes, build it"
+        },
+        "sheet": {
+          "by": "owner",
+          "date": "2026-11-26",
+          "id": "7a47091ba33e1d23",
+          "stage": "sheet",
+          "words": "Yes, approve the update"
+        }
+      },
+      "h9_sword": {
+        "blockout": {
+          "by": "owner",
+          "date": "2026-11-23",
+          "id": "3a6736e54a2e6894",
+          "stage": "blockout",
+          "words": "Approve the blockout"
+        },
+        "sheet": {
+          "by": "owner",
+          "date": "2026-11-23",
+          "id": "42a9b4f437957679",
+          "stage": "sheet",
+          "words": "Approve the sheet"
+        }
+      }
+    }
+  },
+  "stages_lock": "2026-11-11",
+  "study_lock": "2026-10-28",
+  "waivers": {
+    "3d": {
+      "car_wheel_rim": {
+        "by": "owner",
+        "date": "2026-11-09",
+        "steps": [
+          "verdict"
+        ],
+        "words": "Waive the cap"
+      },
+      "cor_barrel": {
+        "by": "owner",
+        "date": "2026-11-04",
+        "steps": [
+          "verdict"
+        ],
+        "words": "Yes, waive for all (the owner in the fixtures session, 2026-11-04: the 3d verdict cap waived for every remaining townhouse prop)"
+      },
+      "cor_bench": {
+        "by": "owner",
+        "date": "2026-11-03",
+        "steps": [
+          "verdict"
+        ],
+        "words": "Yes, waive it (the owner in the fixtures session, 2026-11-03, after 'Good, keep going' on cor_milestone and the pump trough r3, no score)"
+      },
+      "cor_bench_plank": {
+        "by": "owner",
+        "date": "2026-11-04",
+        "steps": [
+          "verdict"
+        ],
+        "words": "Yes, waive for all (the owner in the fixtures session, 2026-11-04: the 3d verdict cap waived for every remaining townhouse prop)"
+      },
+      "cor_board_set": {
+        "by": "owner",
+        "date": "2026-11-04",
+        "steps": [
+          "verdict"
+        ],
+        "words": "Yes, waive for all (the owner in the fixtures session, 2026-11-04: the 3d verdict cap waived for every remaining townhouse prop)"
+      },
+      "cor_boxbed_bedding": {
+        "by": "owner",
+        "date": "2026-11-04",
+        "steps": [
+          "verdict"
+        ],
+        "words": "Yes, waive for all (the owner in the fixtures session, 2026-11-04: the 3d verdict cap waived for every remaining townhouse prop)"
+      },
+      "cor_candle_stand": {
+        "by": "owner",
+        "date": "2026-11-04",
+        "steps": [
+          "verdict"
+        ],
+        "words": "Yes, waive for all (the owner in the fixtures session, 2026-11-04: the 3d verdict cap waived for every remaining townhouse prop)"
+      },
+      "cor_candle_table": {
+        "by": "owner",
+        "date": "2026-11-04",
+        "steps": [
+          "verdict"
+        ],
+        "words": "Yes, waive for all (the owner in the fixtures session, 2026-11-04: the 3d verdict cap waived for every remaining townhouse prop)"
+      },
+      "cor_candlestick": {
+        "by": "owner",
+        "date": "2026-11-04",
+        "steps": [
+          "verdict"
+        ],
+        "words": "Yes, waive for all (the owner in the fixtures session, 2026-11-04: the 3d verdict cap waived for every remaining townhouse prop)"
+      },
+      "cor_chair_backstool": {
+        "by": "owner",
+        "date": "2026-11-04",
+        "steps": [
+          "verdict"
+        ],
+        "words": "Yes, waive for all (the owner in the fixtures session, 2026-11-04: the 3d verdict cap waived for every remaining townhouse prop)"
+      },
+      "cor_chair_broken": {
+        "by": "owner",
+        "date": "2026-11-04",
+        "steps": [
+          "verdict"
+        ],
+        "words": "Yes, waive for all (the owner in the fixtures session, 2026-11-04: the 3d verdict cap waived for every remaining townhouse prop)"
+      },
+      "cor_corner_cupboard": {
+        "by": "owner",
+        "date": "2026-11-04",
+        "steps": [
+          "verdict"
+        ],
+        "words": "Yes, waive for all (the owner in the fixtures session, 2026-11-04: the 3d verdict cap waived for every remaining townhouse prop)"
+      },
+      "cor_court_cupboard": {
+        "by": "owner",
+        "date": "2026-11-04",
+        "steps": [
+          "verdict"
+        ],
+        "words": "Yes, waive for all (the owner in the fixtures session, 2026-11-04: the 3d verdict cap waived for every remaining townhouse prop)"
+      },
+      "cor_crate": {
+        "by": "owner",
+        "date": "2026-11-04",
+        "steps": [
+          "verdict"
+        ],
+        "words": "Yes, build it (the owner, 2026-11-04, to the shop-house plan, which listed these six props as its requests; the governor 2026-11-05: making them is covered on that basis only, never an approval of any look)"
+      },
+      "cor_display_table": {
+        "by": "owner",
+        "date": "2026-11-04",
+        "steps": [
+          "verdict"
+        ],
+        "words": "Yes, build it (the owner, 2026-11-04, to the shop-house plan, which listed these six props as its requests; the governor 2026-11-05: making them is covered on that basis only, never an approval of any look)"
+      },
+      "cor_dresser": {
+        "by": "owner",
+        "date": "2026-11-04",
+        "steps": [
+          "verdict"
+        ],
+        "words": "Yes, waive it (the owner in the fixtures session, 2026-11-04, for cor_dresser: the bench + r4 trough/milestone not yet rated)"
+      },
+      "cor_hand_pump": {
+        "by": "owner",
+        "date": "2026-11-03",
+        "steps": [
+          "verdict"
+        ],
+        "words": "Waive it for the pump (the owner's pick in the fixtures session, 2026-11-03: the 3d verdict cap waived for cor_hand_pump only; he scores the pieces later)"
+      },
+      "cor_hearth_plain": {
+        "by": "owner",
+        "date": "2026-11-04",
+        "steps": [
+          "verdict"
+        ],
+        "words": "Yes, waive for all (the owner in the fixtures session, 2026-11-04: the 3d verdict cap waived for every remaining townhouse prop)"
+      },
+      "cor_hearth_set": {
+        "by": "owner",
+        "date": "2026-11-04",
+        "steps": [
+          "verdict"
+        ],
+        "words": "Yes, waive for all (the owner in the fixtures session, 2026-11-04: the 3d verdict cap waived for every remaining townhouse prop)"
+      },
+      "cor_kist": {
+        "by": "owner",
+        "date": "2026-11-04",
+        "steps": [
+          "verdict"
+        ],
+        "words": "Yes, waive for all (the owner in the fixtures session, 2026-11-04: the 3d verdict cap waived for every remaining townhouse prop)"
+      },
+      "cor_milestone": {
+        "by": "owner",
+        "date": "2026-11-03",
+        "steps": [
+          "verdict"
+        ],
+        "words": "Waive, keep going (owner 2026-11-03 to the governor, asked 'Score the lamp and pump, or waive the cap so the fixtures lane keeps going?'; confirmed in the fixtures session: 'Yes, waive it')"
+      },
+      "cor_peg_rail": {
+        "by": "owner",
+        "date": "2026-11-04",
+        "steps": [
+          "verdict"
+        ],
+        "words": "Yes, waive for all (the owner in the fixtures session, 2026-11-04: the 3d verdict cap waived for every remaining townhouse prop)"
+      },
+      "cor_press": {
+        "by": "owner",
+        "date": "2026-11-04",
+        "steps": [
+          "verdict"
+        ],
+        "words": "Yes, waive for all (the owner in the fixtures session, 2026-11-04: the 3d verdict cap waived for every remaining townhouse prop)"
+      },
+      "cor_rug": {
+        "by": "owner",
+        "date": "2026-11-04",
+        "steps": [
+          "verdict"
+        ],
+        "words": "Yes, waive for all (the owner in the fixtures session, 2026-11-04: the 3d verdict cap waived for every remaining townhouse prop)"
+      },
+      "cor_rug_small": {
+        "by": "owner",
+        "date": "2026-11-04",
+        "steps": [
+          "verdict"
+        ],
+        "words": "Yes, waive for all (the owner in the fixtures session, 2026-11-04: the 3d verdict cap waived for every remaining townhouse prop)"
+      },
+      "cor_rushlight": {
+        "by": "owner",
+        "date": "2026-11-04",
+        "steps": [
+          "verdict"
+        ],
+        "words": "Yes, waive for all (the owner in the fixtures session, 2026-11-04: the 3d verdict cap waived for every remaining townhouse prop)"
+      },
+      "cor_sack": {
+        "by": "owner",
+        "date": "2026-11-04",
+        "steps": [
+          "verdict"
+        ],
+        "words": "Yes, waive for all (the owner in the fixtures session, 2026-11-04: the 3d verdict cap waived for every remaining townhouse prop)"
+      },
+      "cor_scales": {
+        "by": "owner",
+        "date": "2026-11-04",
+        "steps": [
+          "verdict"
+        ],
+        "words": "Yes, build it (the owner, 2026-11-04, to the shop-house plan, which listed these six props as its requests; the governor 2026-11-05: making them is covered on that basis only, never an approval of any look)"
+      },
+      "cor_settle": {
+        "by": "owner",
+        "date": "2026-11-04",
+        "steps": [
+          "verdict"
+        ],
+        "words": "Yes, waive for all (the owner in the fixtures session, 2026-11-04: the 3d verdict cap waived for every remaining townhouse prop)"
+      },
+      "cor_shop_counter": {
+        "by": "owner",
+        "date": "2026-11-04",
+        "steps": [
+          "verdict"
+        ],
+        "words": "Yes, build it (the owner, 2026-11-04, to the shop-house plan, which listed these six props as its requests; the governor 2026-11-05: making them is covered on that basis only, never an approval of any look)"
+      },
+      "cor_shop_counter_return": {
+        "by": "owner",
+        "date": "2026-11-04",
+        "steps": [
+          "verdict"
+        ],
+        "words": "Yes, build it (the owner, 2026-11-04, to the shop-house plan, which listed these six props as its requests; the governor 2026-11-05: making them is covered on that basis only, never an approval of any look)"
+      },
+      "cor_shop_shelves": {
+        "by": "owner",
+        "date": "2026-11-04",
+        "steps": [
+          "verdict"
+        ],
+        "words": "Yes, build it (the owner, 2026-11-04, to the shop-house plan, which listed these six props as its requests; the governor 2026-11-05: making them is covered on that basis only, never an approval of any look)"
+      },
+      "cor_stool": {
+        "by": "owner",
+        "date": "2026-11-04",
+        "steps": [
+          "verdict"
+        ],
+        "words": "Yes, waive for all (the owner in the fixtures session, 2026-11-04: the 3d verdict cap waived for every remaining townhouse prop)"
+      },
+      "cor_table_runner": {
+        "by": "owner",
+        "date": "2026-11-04",
+        "steps": [
+          "verdict"
+        ],
+        "words": "Yes, waive for all (the owner in the fixtures session, 2026-11-04: the 3d verdict cap waived for every remaining townhouse prop)"
+      },
+      "cor_table_trestle": {
+        "by": "owner",
+        "date": "2026-11-04",
+        "steps": [
+          "verdict"
+        ],
+        "words": "Yes, waive for all (the owner in the fixtures session, 2026-11-04: the 3d verdict cap waived for every remaining townhouse prop)"
+      },
+      "cor_table_trestle_long": {
+        "by": "owner",
+        "date": "2026-11-04",
+        "steps": [
+          "verdict"
+        ],
+        "words": "Yes, waive for all (the owner in the fixtures session, 2026-11-04: the 3d verdict cap waived for every remaining townhouse prop)"
+      },
+      "cor_tablecloth": {
+        "by": "owner",
+        "date": "2026-11-04",
+        "steps": [
+          "verdict"
+        ],
+        "words": "Yes, waive for all (the owner in the fixtures session, 2026-11-04: the 3d verdict cap waived for every remaining townhouse prop)"
+      },
+      "cor_tester_bed": {
+        "by": "owner",
+        "date": "2026-11-04",
+        "steps": [
+          "verdict"
+        ],
+        "words": "Yes, build it (the owner, 2026-11-04, to the shop-house plan, which listed these six props as its requests; the governor 2026-11-05: making them is covered on that basis only, never an approval of any look)"
+      },
+      "cor_truckle_bed": {
+        "by": "owner",
+        "date": "2026-11-04",
+        "steps": [
+          "verdict"
+        ],
+        "words": "Yes, waive for all (the owner in the fixtures session, 2026-11-04: the 3d verdict cap waived for every remaining townhouse prop)"
+      },
+      "cor_trunk": {
+        "by": "owner",
+        "date": "2026-11-04",
+        "steps": [
+          "verdict"
+        ],
+        "words": "Yes, waive for all (the owner in the fixtures session, 2026-11-04: the 3d verdict cap waived for every remaining townhouse prop)"
+      },
+      "cor_washstand": {
+        "by": "owner",
+        "date": "2026-11-04",
+        "steps": [
+          "verdict"
+        ],
+        "words": "Yes, waive for all (the owner in the fixtures session, 2026-11-04: the 3d verdict cap waived for every remaining townhouse prop)"
+      },
+      "cor_writing_table": {
+        "by": "owner",
+        "date": "2026-11-04",
+        "steps": [
+          "verdict"
+        ],
+        "words": "Yes, waive for all (the owner in the fixtures session, 2026-11-04: the 3d verdict cap waived for every remaining townhouse prop)"
+      },
+      "dante_coat_zip": {
+        "by": "owner",
+        "date": "2026-11-04",
+        "steps": [
+          "verdict"
+        ],
+        "words": "Yes, build it (owner 2026-11-04, answering the governor: 'Build the collar + zip this way, waiving the cap for it?' after the qcet test frame)"
+      },
+      "dante_collar": {
+        "by": "owner",
+        "date": "2026-11-04",
+        "steps": [
+          "verdict"
+        ],
+        "words": "Yes, build it (owner 2026-11-04, answering the governor: 'Build the collar + zip this way, waiving the cap for it?' after the qcet test frame)"
+      },
+      "dante_ivory_mj": {
+        "by": "owner",
+        "date": "2026-10-27",
+        "steps": [
+          "verdict"
+        ],
+        "words": "Yes, build the new Ivory and the side holsters, and make the gun sounds and the sword/combat sounds without me picking references or scoring first. If I have complaints I'll talk about them later."
+      },
+      "demon_scythe": {
+        "by": "owner",
+        "date": "2026-11-10",
+        "steps": [
+          "verdict"
+        ],
+        "words": "the owner, 2026-11-10, answering the session question: \"Waive, complex tier (Recommended)\" (the verdict lock waived for these two only, the same tier and route as the karambit he scored 9/10); his request: \"the Sword of Rupture from the Fate series ... a scythe ... an original creation ... go all out in how demonic and how [many] details you can add to it ... Code Geass inspired\""
+      },
+      "ea_sword": {
+        "by": "owner",
+        "date": "2026-11-10",
+        "steps": [
+          "verdict"
+        ],
+        "words": "the owner, 2026-11-10, answering the session question: \"Waive, complex tier (Recommended)\" (the verdict lock waived for these two only, the same tier and route as the karambit he scored 9/10); his request: \"the Sword of Rupture from the Fate series ... a scythe ... an original creation ... go all out in how demonic and how [many] details you can add to it ... Code Geass inspired\""
+      },
+      "gjallarhorn_anniv": {
+        "by": "owner",
+        "date": "2026-11-10",
+        "steps": [
+          "verdict"
+        ],
+        "words": "the owner, 2026-11-10, answering the session question on how to run the Gjallarhorn from his reference pack: \"New piece, 3 h (Recommended)\" (a fresh asset gjallarhorn_anniv from the pack, the unscored cap waived for it, hero tier, about 3 hours)"
+      },
+      "gjallarhorn_d2": {
+        "by": "owner",
+        "date": "2026-11-10",
+        "steps": [
+          "verdict"
+        ],
+        "words": "the owner, 2026-11-10, answering the session question: budget \"About 3 hours (Recommended)\" (recorded there as his waiver of the verdict lock and his go-ahead on the brief), scope \"Exterior plus moving parts\"; his request: \"Gjallarhorn from Destiny 2 ... one of the hardest models ... it never got it right ... especially down to the [smallest] details. So I want to see how far you can go with the pipeline\""
+      },
+      "gt_holster": {
+        "by": "owner",
+        "date": "2026-10-27",
+        "steps": [
+          "verdict"
+        ],
+        "words": "Yes, build the new Ivory and the side holsters, and make the gun sounds and the sword/combat sounds without me picking references or scoring first. If I have complaints I'll talk about them later."
+      },
+      "karambit": {
+        "by": "owner",
+        "date": "2026-11-10",
+        "steps": [
+          "verdict"
+        ],
+        "words": "the owner, 2026-11-10 (answering the session question): \"Waive it for these two\" (the verdict lock) and tier \"Complex, ~30 min each\" - test models to see how capable the model is; \"use it to its full capabilities\""
+      },
+      "lantern_hook": {
+        "by": "owner",
+        "date": "2026-11-01",
+        "steps": [
+          "verdict"
+        ],
+        "words": "Yes, I approve everything. Keep approving everything. Don't, like, basically make sure everything's approved. I don't care anymore. Just approve it all. Just don't approve things that will get me banned if you're gonna upload it."
+      },
+      "lantern_pistol": {
+        "by": "owner",
+        "date": "2026-11-01",
+        "steps": [
+          "verdict"
+        ],
+        "words": "Yes, I approve everything. Keep approving everything. Don't, like, basically make sure everything's approved. I don't care anymore. Just approve it all. Just don't approve things that will get me banned if you're gonna upload it."
+      },
+      "single_action_revolver": {
+        "by": "owner",
+        "date": "2026-11-10",
+        "steps": [
+          "verdict"
+        ],
+        "words": "Waive it for the revolver (the owner, 2026-11-10, answering: the kit won't start a new 3D piece while 3 Gun Triage props wait for your score - let the revolver past that cap?)"
+      },
+      "stratocaster": {
+        "by": "owner",
+        "date": "2026-11-10",
+        "steps": [
+          "verdict"
+        ],
+        "words": "the owner, 2026-11-10 (answering the session question): \"Waive it for these two\" (the verdict lock) and tier \"Complex, ~30 min each\" - test models to see how capable the model is; \"use it to its full capabilities\""
+      },
+      "the_world": {
+        "by": "owner",
+        "date": "2026-10-27",
+        "steps": [
+          "verdict"
+        ],
+        "words": "Waive the cap for The World (showcase statue, Stardust Crusaders anime, detailed body on R6 joints)"
+      },
+      "the_world_arm_band": {
+        "by": "owner",
+        "date": "2026-11-01",
+        "steps": [
+          "brief",
+          "verdict"
+        ],
+        "words": "Yes, I approve everything. Keep approving everything. Don't, like, basically make sure everything's approved. I don't care anymore. Just approve it all. Just don't approve things that will get me banned if you're gonna upload it."
+      },
+      "the_world_back_tanks": {
+        "by": "owner",
+        "date": "2026-11-01",
+        "steps": [
+          "brief",
+          "verdict"
+        ],
+        "words": "Yes, I approve everything. Keep approving everything. Don't, like, basically make sure everything's approved. I don't care anymore. Just approve it all. Just don't approve things that will get me banned if you're gonna upload it."
+      },
+      "the_world_belt": {
+        "by": "owner",
+        "date": "2026-11-01",
+        "steps": [
+          "brief",
+          "verdict"
+        ],
+        "words": "Yes, I approve everything. Keep approving everything. Don't, like, basically make sure everything's approved. I don't care anymore. Just approve it all. Just don't approve things that will get me banned if you're gonna upload it."
+      },
+      "the_world_chest_plate": {
+        "by": "owner",
+        "date": "2026-11-01",
+        "steps": [
+          "brief",
+          "verdict"
+        ],
+        "words": "Yes, I approve everything. Keep approving everything. Don't, like, basically make sure everything's approved. I don't care anymore. Just approve it all. Just don't approve things that will get me banned if you're gonna upload it."
+      },
+      "the_world_gauntlet": {
+        "by": "owner",
+        "date": "2026-11-01",
+        "steps": [
+          "brief",
+          "verdict"
+        ],
+        "words": "Yes, I approve everything. Keep approving everything. Don't, like, basically make sure everything's approved. I don't care anymore. Just approve it all. Just don't approve things that will get me banned if you're gonna upload it."
+      },
+      "the_world_leg_lower": {
+        "by": "owner",
+        "date": "2026-11-01",
+        "steps": [
+          "brief",
+          "verdict"
+        ],
+        "words": "Yes, I approve everything. Keep approving everything. Don't, like, basically make sure everything's approved. I don't care anymore. Just approve it all. Just don't approve things that will get me banned if you're gonna upload it."
+      },
+      "the_world_leg_upper": {
+        "by": "owner",
+        "date": "2026-11-01",
+        "steps": [
+          "brief",
+          "verdict"
+        ],
+        "words": "Yes, I approve everything. Keep approving everything. Don't, like, basically make sure everything's approved. I don't care anymore. Just approve it all. Just don't approve things that will get me banned if you're gonna upload it."
+      },
+      "the_world_mask": {
+        "by": "owner",
+        "date": "2026-11-01",
+        "steps": [
+          "brief",
+          "verdict"
+        ],
+        "words": "Yes, I approve everything. Keep approving everything. Don't, like, basically make sure everything's approved. I don't care anymore. Just approve it all. Just don't approve things that will get me banned if you're gonna upload it."
+      },
+      "the_world_shoulder_cap": {
+        "by": "owner",
+        "date": "2026-10-28",
+        "steps": [
+          "verdict"
+        ],
+        "words": "Waive the cap for The World"
+      },
+      "the_world_strap": {
+        "by": "owner",
+        "date": "2026-11-01",
+        "steps": [
+          "brief",
+          "verdict"
+        ],
+        "words": "Yes, I approve everything. Keep approving everything. Don't, like, basically make sure everything's approved. I don't care anymore. Just approve it all. Just don't approve things that will get me banned if you're gonna upload it."
+      },
+      "tide_shield": {
+        "by": "owner",
+        "date": "2026-11-01",
+        "steps": [
+          "verdict"
+        ],
+        "words": "Yes, I approve everything. Keep approving everything. Don't, like, basically make sure everything's approved. I don't care anymore. Just approve it all. Just don't approve things that will get me banned if you're gonna upload it."
+      }
+    },
+    "anim": {
+      "AirHike": {
+        "by": "owner",
+        "date": "2026-10-27",
+        "steps": [
+          "verdict"
+        ],
+        "words": "Yes, put the side blocks, the four sword style moves, the juggles and the movement animations (jump, fall, air pose, land, air hike, enemy step, dashes, wall runs) in the game without me scoring them first. If I have complaints I'll talk about them later."
+      },
+      "DashB": {
+        "by": "owner",
+        "date": "2026-10-27",
+        "steps": [
+          "verdict"
+        ],
+        "words": "Yes, put the side blocks, the four sword style moves, the juggles and the movement animations (jump, fall, air pose, land, air hike, enemy step, dashes, wall runs) in the game without me scoring them first. If I have complaints I'll talk about them later."
+      },
+      "DashF": {
+        "by": "owner",
+        "date": "2026-10-27",
+        "steps": [
+          "verdict"
+        ],
+        "words": "Yes, put the side blocks, the four sword style moves, the juggles and the movement animations (jump, fall, air pose, land, air hike, enemy step, dashes, wall runs) in the game without me scoring them first. If I have complaints I'll talk about them later."
+      },
+      "DashL": {
+        "by": "owner",
+        "date": "2026-10-27",
+        "steps": [
+          "verdict"
+        ],
+        "words": "Yes, put the side blocks, the four sword style moves, the juggles and the movement animations (jump, fall, air pose, land, air hike, enemy step, dashes, wall runs) in the game without me scoring them first. If I have complaints I'll talk about them later."
+      },
+      "DashR": {
+        "by": "owner",
+        "date": "2026-10-27",
+        "steps": [
+          "verdict"
+        ],
+        "words": "Yes, put the side blocks, the four sword style moves, the juggles and the movement animations (jump, fall, air pose, land, air hike, enemy step, dashes, wall runs) in the game without me scoring them first. If I have complaints I'll talk about them later."
+      },
+      "EnemyStep": {
+        "by": "owner",
+        "date": "2026-10-27",
+        "steps": [
+          "verdict"
+        ],
+        "words": "Yes, put the side blocks, the four sword style moves, the juggles and the movement animations (jump, fall, air pose, land, air hike, enemy step, dashes, wall runs) in the game without me scoring them first. If I have complaints I'll talk about them later."
+      },
+      "Fall": {
+        "by": "owner",
+        "date": "2026-10-27",
+        "steps": [
+          "verdict"
+        ],
+        "words": "Yes, put the side blocks, the four sword style moves, the juggles and the movement animations (jump, fall, air pose, land, air hike, enemy step, dashes, wall runs) in the game without me scoring them first. If I have complaints I'll talk about them later."
+      },
+      "GunBehindBackL": {
+        "by": "owner",
+        "date": "2026-10-27",
+        "steps": [
+          "verdict"
+        ],
+        "words": "Yes, put the side blocks, the four sword style moves, the juggles and the movement animations (jump, fall, air pose, land, air hike, enemy step, dashes, wall runs) in the game without me scoring them first. If I have complaints I'll talk about them later."
+      },
+      "GunBehindBackR": {
+        "by": "owner",
+        "date": "2026-10-27",
+        "steps": [
+          "verdict"
+        ],
+        "words": "Yes, put the side blocks, the four sword style moves, the juggles and the movement animations (jump, fall, air pose, land, air hike, enemy step, dashes, wall runs) in the game without me scoring them first. If I have complaints I'll talk about them later."
+      },
+      "GunCascadeL": {
+        "by": "owner",
+        "date": "2026-10-27",
+        "steps": [
+          "verdict"
+        ],
+        "words": "Yes, put the side blocks, the four sword style moves, the juggles and the movement animations (jump, fall, air pose, land, air hike, enemy step, dashes, wall runs) in the game without me scoring them first. If I have complaints I'll talk about them later."
+      },
+      "GunCascadeR": {
+        "by": "owner",
+        "date": "2026-10-27",
+        "steps": [
+          "verdict"
+        ],
+        "words": "Yes, put the side blocks, the four sword style moves, the juggles and the movement animations (jump, fall, air pose, land, air hike, enemy step, dashes, wall runs) in the game without me scoring them first. If I have complaints I'll talk about them later."
+      },
+      "Jump": {
+        "by": "owner",
+        "date": "2026-10-27",
+        "steps": [
+          "verdict"
+        ],
+        "words": "Yes, put the side blocks, the four sword style moves, the juggles and the movement animations (jump, fall, air pose, land, air hike, enemy step, dashes, wall runs) in the game without me scoring them first. If I have complaints I'll talk about them later."
+      },
+      "Land": {
+        "by": "owner",
+        "date": "2026-10-27",
+        "steps": [
+          "verdict"
+        ],
+        "words": "Yes, put the side blocks, the four sword style moves, the juggles and the movement animations (jump, fall, air pose, land, air hike, enemy step, dashes, wall runs) in the game without me scoring them first. If I have complaints I'll talk about them later."
+      },
+      "SwapToGuns": {
+        "by": "owner",
+        "date": "2026-10-27",
+        "steps": [
+          "verdict"
+        ],
+        "words": "Yes, put all the other Rebellion sword animations in the game now without me scoring them first. If I have complaints I'll talk about them later."
+      },
+      "SwapToSword": {
+        "by": "owner",
+        "date": "2026-10-27",
+        "steps": [
+          "verdict"
+        ],
+        "words": "Yes, put all the other Rebellion sword animations in the game now without me scoring them first. If I have complaints I'll talk about them later."
+      },
+      "SwordAir1": {
+        "by": "owner",
+        "date": "2026-10-27",
+        "steps": [
+          "verdict"
+        ],
+        "words": "Yes, build all the new Rebellion moves (the pause combo with Million Stab, the kick-ender, Drive, the underhip, the aerial rave, the moving guard and the two new guard stances, and the new Helm Breaker) and put them in without me scoring them first. If I have complaints I'll talk about them later."
+      },
+      "SwordAir2": {
+        "by": "owner",
+        "date": "2026-10-27",
+        "steps": [
+          "verdict"
+        ],
+        "words": "Yes, build all the new Rebellion moves (the pause combo with Million Stab, the kick-ender, Drive, the underhip, the aerial rave, the moving guard and the two new guard stances, and the new Helm Breaker) and put them in without me scoring them first. If I have complaints I'll talk about them later."
+      },
+      "SwordAir3": {
+        "by": "owner",
+        "date": "2026-10-27",
+        "steps": [
+          "verdict"
+        ],
+        "words": "Yes, build all the new Rebellion moves (the pause combo with Million Stab, the kick-ender, Drive, the underhip, the aerial rave, the moving guard and the two new guard stances, and the new Helm Breaker) and put them in without me scoring them first. If I have complaints I'll talk about them later."
+      },
+      "SwordAir4": {
+        "by": "owner",
+        "date": "2026-10-27",
+        "steps": [
+          "verdict"
+        ],
+        "words": "Yes, build all the new Rebellion moves (the pause combo with Million Stab, the kick-ender, Drive, the underhip, the aerial rave, the moving guard and the two new guard stances, and the new Helm Breaker) and put them in without me scoring them first. If I have complaints I'll talk about them later."
+      },
+      "SwordBlockFront1": {
+        "by": "owner",
+        "date": "2026-10-28",
+        "steps": [
+          "verdict"
+        ],
+        "words": "Yes, build the Rebellion trickster blocks for every side, the guard trick patterns, and the sword tricks and flourishes without me scoring them first. If I have complaints I'll talk about them later."
+      },
+      "SwordBlockFront2": {
+        "by": "owner",
+        "date": "2026-10-28",
+        "steps": [
+          "verdict"
+        ],
+        "words": "Yes, build the Rebellion trickster blocks for every side, the guard trick patterns, and the sword tricks and flourishes without me scoring them first. If I have complaints I'll talk about them later."
+      },
+      "SwordBlockFront3": {
+        "by": "owner",
+        "date": "2026-10-28",
+        "steps": [
+          "verdict"
+        ],
+        "words": "Yes, build the Rebellion trickster blocks for every side, the guard trick patterns, and the sword tricks and flourishes without me scoring them first. If I have complaints I'll talk about them later."
+      },
+      "SwordBlockHigh1": {
+        "by": "owner",
+        "date": "2026-10-28",
+        "steps": [
+          "verdict"
+        ],
+        "words": "Yes, build the Rebellion trickster blocks for every side, the guard trick patterns, and the sword tricks and flourishes without me scoring them first. If I have complaints I'll talk about them later."
+      },
+      "SwordBlockHigh2": {
+        "by": "owner",
+        "date": "2026-10-28",
+        "steps": [
+          "verdict"
+        ],
+        "words": "Yes, build the Rebellion trickster blocks for every side, the guard trick patterns, and the sword tricks and flourishes without me scoring them first. If I have complaints I'll talk about them later."
+      },
+      "SwordBlockHigh3": {
+        "by": "owner",
+        "date": "2026-10-28",
+        "steps": [
+          "verdict"
+        ],
+        "words": "Yes, build the Rebellion trickster blocks for every side, the guard trick patterns, and the sword tricks and flourishes without me scoring them first. If I have complaints I'll talk about them later."
+      },
+      "SwordBlockL1": {
+        "by": "owner",
+        "date": "2026-10-28",
+        "steps": [
+          "verdict"
+        ],
+        "words": "Yes, build the Rebellion trickster blocks for every side, the guard trick patterns, and the sword tricks and flourishes without me scoring them first. If I have complaints I'll talk about them later."
+      },
+      "SwordBlockL2": {
+        "by": "owner",
+        "date": "2026-10-28",
+        "steps": [
+          "verdict"
+        ],
+        "words": "Yes, build the Rebellion trickster blocks for every side, the guard trick patterns, and the sword tricks and flourishes without me scoring them first. If I have complaints I'll talk about them later."
+      },
+      "SwordBlockL3": {
+        "by": "owner",
+        "date": "2026-10-28",
+        "steps": [
+          "verdict"
+        ],
+        "words": "Yes, build the Rebellion trickster blocks for every side, the guard trick patterns, and the sword tricks and flourishes without me scoring them first. If I have complaints I'll talk about them later."
+      },
+      "SwordBlockLow1": {
+        "by": "owner",
+        "date": "2026-10-28",
+        "steps": [
+          "verdict"
+        ],
+        "words": "Yes, build the Rebellion trickster blocks for every side, the guard trick patterns, and the sword tricks and flourishes without me scoring them first. If I have complaints I'll talk about them later."
+      },
+      "SwordBlockLow2": {
+        "by": "owner",
+        "date": "2026-10-28",
+        "steps": [
+          "verdict"
+        ],
+        "words": "Yes, build the Rebellion trickster blocks for every side, the guard trick patterns, and the sword tricks and flourishes without me scoring them first. If I have complaints I'll talk about them later."
+      },
+      "SwordBlockLow3": {
+        "by": "owner",
+        "date": "2026-10-28",
+        "steps": [
+          "verdict"
+        ],
+        "words": "Yes, build the Rebellion trickster blocks for every side, the guard trick patterns, and the sword tricks and flourishes without me scoring them first. If I have complaints I'll talk about them later."
+      },
+      "SwordBlockR1": {
+        "by": "owner",
+        "date": "2026-10-28",
+        "steps": [
+          "verdict"
+        ],
+        "words": "Yes, build the Rebellion trickster blocks for every side, the guard trick patterns, and the sword tricks and flourishes without me scoring them first. If I have complaints I'll talk about them later."
+      },
+      "SwordBlockR2": {
+        "by": "owner",
+        "date": "2026-10-28",
+        "steps": [
+          "verdict"
+        ],
+        "words": "Yes, build the Rebellion trickster blocks for every side, the guard trick patterns, and the sword tricks and flourishes without me scoring them first. If I have complaints I'll talk about them later."
+      },
+      "SwordBlockR3": {
+        "by": "owner",
+        "date": "2026-10-28",
+        "steps": [
+          "verdict"
+        ],
+        "words": "Yes, build the Rebellion trickster blocks for every side, the guard trick patterns, and the sword tricks and flourishes without me scoring them first. If I have complaints I'll talk about them later."
+      },
+      "SwordComboFlourish": {
+        "by": "owner",
+        "date": "2026-10-27",
+        "steps": [
+          "verdict"
+        ],
+        "words": "Yes, put the side blocks, the four sword style moves, the juggles and the movement animations (jump, fall, air pose, land, air hike, enemy step, dashes, wall runs) in the game without me scoring them first. If I have complaints I'll talk about them later."
+      },
+      "SwordDrive": {
+        "by": "owner",
+        "date": "2026-10-27",
+        "steps": [
+          "verdict"
+        ],
+        "words": "Yes, build all the new Rebellion moves (the pause combo with Million Stab, the kick-ender, Drive, the underhip, the aerial rave, the moving guard and the two new guard stances, and the new Helm Breaker) and put them in without me scoring them first. If I have complaints I'll talk about them later."
+      },
+      "SwordFlourish1": {
+        "by": "owner",
+        "date": "2026-10-28",
+        "steps": [
+          "verdict"
+        ],
+        "words": "Yes, build the Rebellion trickster blocks for every side, the guard trick patterns, and the sword tricks and flourishes without me scoring them first. If I have complaints I'll talk about them later."
+      },
+      "SwordFlourish2": {
+        "by": "owner",
+        "date": "2026-10-28",
+        "steps": [
+          "verdict"
+        ],
+        "words": "Yes, build the Rebellion trickster blocks for every side, the guard trick patterns, and the sword tricks and flourishes without me scoring them first. If I have complaints I'll talk about them later."
+      },
+      "SwordGuard": {
+        "by": "owner",
+        "date": "2026-10-27",
+        "steps": [
+          "verdict"
+        ],
+        "words": "Yes, put all the other Rebellion sword animations in the game now without me scoring them first. If I have complaints I'll talk about them later."
+      },
+      "SwordGuard2": {
+        "by": "owner",
+        "date": "2026-10-27",
+        "steps": [
+          "verdict"
+        ],
+        "words": "Yes, build all the new Rebellion moves (the pause combo with Million Stab, the kick-ender, Drive, the underhip, the aerial rave, the moving guard and the two new guard stances, and the new Helm Breaker) and put them in without me scoring them first. If I have complaints I'll talk about them later."
+      },
+      "SwordGuard3": {
+        "by": "owner",
+        "date": "2026-10-27",
+        "steps": [
+          "verdict"
+        ],
+        "words": "Yes, build all the new Rebellion moves (the pause combo with Million Stab, the kick-ender, Drive, the underhip, the aerial rave, the moving guard and the two new guard stances, and the new Helm Breaker) and put them in without me scoring them first. If I have complaints I'll talk about them later."
+      },
+      "SwordGuardArms": {
+        "by": "owner",
+        "date": "2026-10-27",
+        "steps": [
+          "verdict"
+        ],
+        "words": "Yes, build all the new Rebellion moves (the pause combo with Million Stab, the kick-ender, Drive, the underhip, the aerial rave, the moving guard and the two new guard stances, and the new Helm Breaker) and put them in without me scoring them first. If I have complaints I'll talk about them later."
+      },
+      "SwordGuardBreak": {
+        "by": "owner",
+        "date": "2026-10-27",
+        "steps": [
+          "verdict"
+        ],
+        "words": "Yes, put all the other Rebellion sword animations in the game now without me scoring them first. If I have complaints I'll talk about them later."
+      },
+      "SwordGuardHit": {
+        "by": "owner",
+        "date": "2026-10-27",
+        "steps": [
+          "verdict"
+        ],
+        "words": "Yes, put all the other Rebellion sword animations in the game now without me scoring them first. If I have complaints I'll talk about them later."
+      },
+      "SwordGuardHitHigh": {
+        "by": "owner",
+        "date": "2026-10-27",
+        "steps": [
+          "verdict"
+        ],
+        "words": "Yes, put the side blocks, the four sword style moves, the juggles and the movement animations (jump, fall, air pose, land, air hike, enemy step, dashes, wall runs) in the game without me scoring them first. If I have complaints I'll talk about them later."
+      },
+      "SwordGuardHitL": {
+        "by": "owner",
+        "date": "2026-10-27",
+        "steps": [
+          "verdict"
+        ],
+        "words": "Yes, put the side blocks, the four sword style moves, the juggles and the movement animations (jump, fall, air pose, land, air hike, enemy step, dashes, wall runs) in the game without me scoring them first. If I have complaints I'll talk about them later."
+      },
+      "SwordGuardHitLow": {
+        "by": "owner",
+        "date": "2026-10-27",
+        "steps": [
+          "verdict"
+        ],
+        "words": "Yes, put the side blocks, the four sword style moves, the juggles and the movement animations (jump, fall, air pose, land, air hike, enemy step, dashes, wall runs) in the game without me scoring them first. If I have complaints I'll talk about them later."
+      },
+      "SwordGuardHitR": {
+        "by": "owner",
+        "date": "2026-10-27",
+        "steps": [
+          "verdict"
+        ],
+        "words": "Yes, put the side blocks, the four sword style moves, the juggles and the movement animations (jump, fall, air pose, land, air hike, enemy step, dashes, wall runs) in the game without me scoring them first. If I have complaints I'll talk about them later."
+      },
+      "SwordGuardSpinHit": {
+        "by": "owner",
+        "date": "2026-10-27",
+        "steps": [
+          "verdict"
+        ],
+        "words": "Yes, put the side blocks, the four sword style moves, the juggles and the movement animations (jump, fall, air pose, land, air hike, enemy step, dashes, wall runs) in the game without me scoring them first. If I have complaints I'll talk about them later."
+      },
+      "SwordGuardTrick1": {
+        "by": "owner",
+        "date": "2026-10-28",
+        "steps": [
+          "verdict"
+        ],
+        "words": "Yes, build the Rebellion trickster blocks for every side, the guard trick patterns, and the sword tricks and flourishes without me scoring them first. If I have complaints I'll talk about them later."
+      },
+      "SwordGuardTrick2": {
+        "by": "owner",
+        "date": "2026-10-28",
+        "steps": [
+          "verdict"
+        ],
+        "words": "Yes, build the Rebellion trickster blocks for every side, the guard trick patterns, and the sword tricks and flourishes without me scoring them first. If I have complaints I'll talk about them later."
+      },
+      "SwordGuardTrick3": {
+        "by": "owner",
+        "date": "2026-10-28",
+        "steps": [
+          "verdict"
+        ],
+        "words": "Yes, build the Rebellion trickster blocks for every side, the guard trick patterns, and the sword tricks and flourishes without me scoring them first. If I have complaints I'll talk about them later."
+      },
+      "SwordGuardTwirl": {
+        "by": "owner",
+        "date": "2026-10-27",
+        "steps": [
+          "verdict"
+        ],
+        "words": "Yes, put the side blocks, the four sword style moves, the juggles and the movement animations (jump, fall, air pose, land, air hike, enemy step, dashes, wall runs) in the game without me scoring them first. If I have complaints I'll talk about them later."
+      },
+      "SwordHelmBreaker": {
+        "by": "owner",
+        "date": "2026-10-27",
+        "steps": [
+          "verdict"
+        ],
+        "words": "Yes, build all the new Rebellion moves (the pause combo with Million Stab, the kick-ender, Drive, the underhip, the aerial rave, the moving guard and the two new guard stances, and the new Helm Breaker) and put them in without me scoring them first. If I have complaints I'll talk about them later."
+      },
+      "SwordHighTime": {
+        "by": "owner",
+        "date": "2026-10-27",
+        "steps": [
+          "verdict"
+        ],
+        "words": "Yes, put all the other Rebellion sword animations in the game now without me scoring them first. If I have complaints I'll talk about them later."
+      },
+      "SwordHoldIdle": {
+        "by": "owner",
+        "date": "2026-10-27",
+        "steps": [
+          "verdict"
+        ],
+        "words": "Yes, put all the other Rebellion sword animations in the game now without me scoring them first. If I have complaints I'll talk about them later."
+      },
+      "SwordIdle": {
+        "by": "owner",
+        "date": "2026-10-27",
+        "steps": [
+          "verdict"
+        ],
+        "words": "Yes, put all the other Rebellion sword animations in the game now without me scoring them first. If I have complaints I'll talk about them later."
+      },
+      "SwordMillionStab": {
+        "by": "owner",
+        "date": "2026-10-27",
+        "steps": [
+          "verdict"
+        ],
+        "words": "Yes, build all the new Rebellion moves (the pause combo with Million Stab, the kick-ender, Drive, the underhip, the aerial rave, the moving guard and the two new guard stances, and the new Helm Breaker) and put them in without me scoring them first. If I have complaints I'll talk about them later."
+      },
+      "SwordMillionStabEnd": {
+        "by": "owner",
+        "date": "2026-10-27",
+        "steps": [
+          "verdict"
+        ],
+        "words": "Yes, build all the new Rebellion moves (the pause combo with Million Stab, the kick-ender, Drive, the underhip, the aerial rave, the moving guard and the two new guard stances, and the new Helm Breaker) and put them in without me scoring them first. If I have complaints I'll talk about them later."
+      },
+      "SwordPlantKick": {
+        "by": "owner",
+        "date": "2026-10-27",
+        "steps": [
+          "verdict"
+        ],
+        "words": "Yes, build all the new Rebellion moves (the pause combo with Million Stab, the kick-ender, Drive, the underhip, the aerial rave, the moving guard and the two new guard stances, and the new Helm Breaker) and put them in without me scoring them first. If I have complaints I'll talk about them later."
+      },
+      "SwordRoyalGuard": {
+        "by": "owner",
+        "date": "2026-10-27",
+        "steps": [
+          "verdict"
+        ],
+        "words": "Yes, put all the other Rebellion sword animations in the game now without me scoring them first. If I have complaints I'll talk about them later."
+      },
+      "SwordRoyalRelease": {
+        "by": "owner",
+        "date": "2026-10-27",
+        "steps": [
+          "verdict"
+        ],
+        "words": "Yes, put all the other Rebellion sword animations in the game now without me scoring them first. If I have complaints I'll talk about them later."
+      },
+      "SwordRun": {
+        "by": "owner",
+        "date": "2026-10-27",
+        "steps": [
+          "verdict"
+        ],
+        "words": "Yes, put all the other Rebellion sword animations in the game now without me scoring them first. If I have complaints I'll talk about them later."
+      },
+      "SwordShoulderTap": {
+        "by": "owner",
+        "date": "2026-10-27",
+        "steps": [
+          "verdict"
+        ],
+        "words": "Yes, put the side blocks, the four sword style moves, the juggles and the movement animations (jump, fall, air pose, land, air hike, enemy step, dashes, wall runs) in the game without me scoring them first. If I have complaints I'll talk about them later."
+      },
+      "SwordSlash1": {
+        "by": "owner",
+        "date": "2026-10-27",
+        "steps": [
+          "verdict"
+        ],
+        "words": "Yes, put all the other Rebellion sword animations in the game now without me scoring them first. If I have complaints I'll talk about them later."
+      },
+      "SwordSlash2": {
+        "by": "owner",
+        "date": "2026-10-27",
+        "steps": [
+          "verdict"
+        ],
+        "words": "Yes, put all the other Rebellion sword animations in the game now without me scoring them first. If I have complaints I'll talk about them later."
+      },
+      "SwordSlash3": {
+        "by": "owner",
+        "date": "2026-10-27",
+        "steps": [
+          "verdict"
+        ],
+        "words": "Yes, put all the other Rebellion sword animations in the game now without me scoring them first. If I have complaints I'll talk about them later."
+      },
+      "SwordSlashB1": {
+        "by": "owner",
+        "date": "2026-10-27",
+        "steps": [
+          "verdict"
+        ],
+        "words": "Yes, build all the new Rebellion moves (the pause combo with Million Stab, the kick-ender, Drive, the underhip, the aerial rave, the moving guard and the two new guard stances, and the new Helm Breaker) and put them in without me scoring them first. If I have complaints I'll talk about them later."
+      },
+      "SwordSlashB2": {
+        "by": "owner",
+        "date": "2026-10-27",
+        "steps": [
+          "verdict"
+        ],
+        "words": "Yes, build all the new Rebellion moves (the pause combo with Million Stab, the kick-ender, Drive, the underhip, the aerial rave, the moving guard and the two new guard stances, and the new Helm Breaker) and put them in without me scoring them first. If I have complaints I'll talk about them later."
+      },
+      "SwordStinger": {
+        "by": "owner",
+        "date": "2026-10-27",
+        "steps": [
+          "verdict"
+        ],
+        "words": "Yes, put all the other Rebellion sword animations in the game now without me scoring them first. If I have complaints I'll talk about them later."
+      },
+      "SwordTrick1": {
+        "by": "owner",
+        "date": "2026-10-28",
+        "steps": [
+          "verdict"
+        ],
+        "words": "Yes, build the Rebellion trickster blocks for every side, the guard trick patterns, and the sword tricks and flourishes without me scoring them first. If I have complaints I'll talk about them later."
+      },
+      "SwordTrick2": {
+        "by": "owner",
+        "date": "2026-10-28",
+        "steps": [
+          "verdict"
+        ],
+        "words": "Yes, build the Rebellion trickster blocks for every side, the guard trick patterns, and the sword tricks and flourishes without me scoring them first. If I have complaints I'll talk about them later."
+      },
+      "SwordTrick3": {
+        "by": "owner",
+        "date": "2026-10-28",
+        "steps": [
+          "verdict"
+        ],
+        "words": "Yes, build the Rebellion trickster blocks for every side, the guard trick patterns, and the sword tricks and flourishes without me scoring them first. If I have complaints I'll talk about them later."
+      },
+      "SwordTrick4": {
+        "by": "owner",
+        "date": "2026-10-28",
+        "steps": [
+          "verdict"
+        ],
+        "words": "Yes, build the Rebellion trickster blocks for every side, the guard trick patterns, and the sword tricks and flourishes without me scoring them first. If I have complaints I'll talk about them later."
+      },
+      "SwordTrick5": {
+        "by": "owner",
+        "date": "2026-10-28",
+        "steps": [
+          "verdict"
+        ],
+        "words": "Yes, build the Rebellion trickster blocks for every side, the guard trick patterns, and the sword tricks and flourishes without me scoring them first. If I have complaints I'll talk about them later."
+      },
+      "SwordTrick6": {
+        "by": "owner",
+        "date": "2026-10-28",
+        "steps": [
+          "verdict"
+        ],
+        "words": "Yes, build the Rebellion trickster blocks for every side, the guard trick patterns, and the sword tricks and flourishes without me scoring them first. If I have complaints I'll talk about them later."
+      },
+      "SwordUnderhip": {
+        "by": "owner",
+        "date": "2026-10-27",
+        "steps": [
+          "verdict"
+        ],
+        "words": "Yes, build all the new Rebellion moves (the pause combo with Million Stab, the kick-ender, Drive, the underhip, the aerial rave, the moving guard and the two new guard stances, and the new Helm Breaker) and put them in without me scoring them first. If I have complaints I'll talk about them later."
+      },
+      "WallKick": {
+        "by": "owner",
+        "date": "2026-10-27",
+        "steps": [
+          "verdict"
+        ],
+        "words": "Yes, put the side blocks, the four sword style moves, the juggles and the movement animations (jump, fall, air pose, land, air hike, enemy step, dashes, wall runs) in the game without me scoring them first. If I have complaints I'll talk about them later."
+      },
+      "WallRunL": {
+        "by": "owner",
+        "date": "2026-10-27",
+        "steps": [
+          "verdict"
+        ],
+        "words": "Yes, put the side blocks, the four sword style moves, the juggles and the movement animations (jump, fall, air pose, land, air hike, enemy step, dashes, wall runs) in the game without me scoring them first. If I have complaints I'll talk about them later."
+      },
+      "WallRunR": {
+        "by": "owner",
+        "date": "2026-10-27",
+        "steps": [
+          "verdict"
+        ],
+        "words": "Yes, put the side blocks, the four sword style moves, the juggles and the movement animations (jump, fall, air pose, land, air hike, enemy step, dashes, wall runs) in the game without me scoring them first. If I have complaints I'll talk about them later."
+      },
+      "gt_air": {
+        "by": "owner",
+        "date": "2026-10-27",
+        "steps": [
+          "verdict"
+        ],
+        "words": "Yes, put the side blocks, the four sword style moves, the juggles and the movement animations (jump, fall, air pose, land, air hike, enemy step, dashes, wall runs) in the game without me scoring them first. If I have complaints I'll talk about them later."
+      },
+      "gt_dash": {
+        "by": "owner",
+        "date": "2026-10-27",
+        "steps": [
+          "verdict"
+        ],
+        "words": "Yes, put the side blocks, the four sword style moves, the juggles and the movement animations (jump, fall, air pose, land, air hike, enemy step, dashes, wall runs) in the game without me scoring them first. If I have complaints I'll talk about them later."
+      },
+      "gt_slide": {
+        "by": "owner",
+        "date": "2026-11-01",
+        "steps": [
+          "verdict"
+        ],
+        "words": "Yes, I approve everything. Keep approving everything. Don't, like, basically make sure everything's approved. I don't care anymore. Just approve it all. Just don't approve things that will get me banned if you're gonna upload it."
+      },
+      "gt_wall": {
+        "by": "owner",
+        "date": "2026-11-01",
+        "steps": [
+          "verdict"
+        ],
+        "words": "Yes, I approve everything. Keep approving everything. Don't, like, basically make sure everything's approved. I don't care anymore. Just approve it all. Just don't approve things that will get me banned if you're gonna upload it."
+      },
+      "gt_wallpush": {
+        "by": "owner",
+        "date": "2026-11-01",
+        "steps": [
+          "verdict"
+        ],
+        "words": "Yes, I approve everything. Keep approving everything. Don't, like, basically make sure everything's approved. I don't care anymore. Just approve it all. Just don't approve things that will get me banned if you're gonna upload it."
+      },
+      "gt_wallrun": {
+        "by": "owner",
+        "date": "2026-10-27",
+        "steps": [
+          "verdict"
+        ],
+        "words": "Yes, put the side blocks, the four sword style moves, the juggles and the movement animations (jump, fall, air pose, land, air hike, enemy step, dashes, wall runs) in the game without me scoring them first. If I have complaints I'll talk about them later."
+      },
+      "gun_dual_draw": {
+        "by": "owner",
+        "date": "2026-10-27",
+        "steps": [
+          "verdict"
+        ],
+        "words": "WHERE ARE THEY EVEN FOR ME TO RATE FOR NOW JUST PUT THEM IN if i have complaints ill talk about them later"
+      },
+      "gun_dual_holster": {
+        "by": "owner",
+        "date": "2026-10-27",
+        "steps": [
+          "verdict"
+        ],
+        "words": "WHERE ARE THEY EVEN FOR ME TO RATE FOR NOW JUST PUT THEM IN if i have complaints ill talk about them later"
+      },
+      "rebellion": {
+        "by": "owner",
+        "date": "2026-10-27",
+        "steps": [
+          "verdict"
+        ],
+        "words": "Yes, put the side blocks, the four sword style moves, the juggles and the movement animations (jump, fall, air pose, land, air hike, enemy step, dashes, wall runs) in the game without me scoring them first. If I have complaints I'll talk about them later."
+      },
+      "rebellion_underhip": {
+        "by": "owner",
+        "date": "2026-11-01",
+        "steps": [
+          "verdict"
+        ],
+        "words": "Yes, I approve everything. Keep approving everything. Don't, like, basically make sure everything's approved. I don't care anymore. Just approve it all. Just don't approve things that will get me banned if you're gonna upload it."
+      }
+    },
+    "sfx": {
+      "gt_combat": {
+        "by": "owner",
+        "date": "2026-11-01",
+        "steps": [
+          "refs",
+          "verdict"
+        ],
+        "words": "Yes, I approve everything. Keep approving everything. Don't, like, basically make sure everything's approved. I don't care anymore. Just approve it all. Just don't approve things that will get me banned if you're gonna upload it."
+      },
+      "gt_guns": {
+        "by": "owner",
+        "date": "2026-11-01",
+        "steps": [
+          "refs",
+          "verdict"
+        ],
+        "words": "Yes, I approve everything. Keep approving everything. Don't, like, basically make sure everything's approved. I don't care anymore. Just approve it all. Just don't approve things that will get me banned if you're gonna upload it."
+      },
+      "gt_ruins_ambience": {
+        "by": "owner",
+        "date": "2026-11-01",
+        "steps": [
+          "refs"
+        ],
+        "words": "Yes, I approve everything. Keep approving everything. Don't, like, basically make sure everything's approved. I don't care anymore. Just approve it all. Just don't approve things that will get me banned if you're gonna upload it."
+      },
+      "stormhold_voice": {
+        "by": "owner",
+        "date": "2026-11-01",
+        "steps": [
+          "refs",
+          "verdict"
+        ],
+        "words": "Yes, I approve everything. Keep approving everything. Don't, like, basically make sure everything's approved. I don't care anymore. Just approve it all. Just don't approve things that will get me banned if you're gonna upload it."
+      }
+    },
+    "ui": {
+      "GtLoading": {
+        "by": "owner",
+        "date": "2026-11-01",
+        "steps": [
+          "verdict"
+        ],
+        "words": "Yes, I approve everything. Keep approving everything. Don't, like, basically make sure everything's approved. I don't care anymore. Just approve it all. Just don't approve things that will get me banned if you're gonna upload it."
+      },
+      "GtMenu": {
+        "by": "owner",
+        "date": "2026-11-01",
+        "steps": [
+          "verdict"
+        ],
+        "words": "Yes, I approve everything. Keep approving everything. Don't, like, basically make sure everything's approved. I don't care anymore. Just approve it all. Just don't approve things that will get me banned if you're gonna upload it."
+      },
+      "GtSettings": {
+        "by": "owner",
+        "date": "2026-11-01",
+        "steps": [
+          "verdict"
+        ],
+        "words": "Yes, I approve everything. Keep approving everything. Don't, like, basically make sure everything's approved. I don't care anymore. Just approve it all. Just don't approve things that will get me banned if you're gonna upload it."
+      }
+    },
+    "vfx": {
+      "glasswing": {
+        "by": "owner",
+        "date": "2026-10-25",
+        "steps": [
+          "verdict"
+        ],
+        "words": "you can make better, like original and better moves, target magic type moves as well, magic circles, not only that, slashes, power-ups if you can as well, like go all out ... Big moves, small moves, medium moves, humongous moves, cutscene type moves, cut effects basically ... So experiment. (owner, chat 2026-10-25)"
+      },
+      "gt_dt_aura": {
+        "by": "owner",
+        "date": "2026-11-01",
+        "steps": [
+          "verdict"
+        ],
+        "words": "Yes, I approve everything. Keep approving everything. Don't, like, basically make sure everything's approved. I don't care anymore. Just approve it all. Just don't approve things that will get me banned if you're gonna upload it."
+      },
+      "gt_dt_blade_aura": {
+        "by": "owner",
+        "date": "2026-11-01",
+        "steps": [
+          "verdict"
+        ],
+        "words": "Yes, I approve everything. Keep approving everything. Don't, like, basically make sure everything's approved. I don't care anymore. Just approve it all. Just don't approve things that will get me banned if you're gonna upload it."
+      },
+      "gt_dt_eyes": {
+        "by": "owner",
+        "date": "2026-11-01",
+        "steps": [
+          "verdict"
+        ],
+        "words": "Yes, I approve everything. Keep approving everything. Don't, like, basically make sure everything's approved. I don't care anymore. Just approve it all. Just don't approve things that will get me banned if you're gonna upload it."
+      },
+      "gt_dt_guns_to_blade": {
+        "by": "owner",
+        "date": "2026-11-01",
+        "steps": [
+          "verdict"
+        ],
+        "words": "Yes, I approve everything. Keep approving everything. Don't, like, basically make sure everything's approved. I don't care anymore. Just approve it all. Just don't approve things that will get me banned if you're gonna upload it."
+      },
+      "gt_dt_release": {
+        "by": "owner",
+        "date": "2026-11-01",
+        "steps": [
+          "verdict"
+        ],
+        "words": "Yes, I approve everything. Keep approving everything. Don't, like, basically make sure everything's approved. I don't care anymore. Just approve it all. Just don't approve things that will get me banned if you're gonna upload it."
+      },
+      "gt_guard_break": {
+        "by": "owner",
+        "date": "2026-10-28",
+        "steps": [
+          "verdict"
+        ],
+        "words": "Yes, slash look approved, 7/10. Build all 12 Gun Triage sword effects without me scoring them first, and make Drive's wave from the red crescents. If I have complaints I'll talk about them later."
+      },
+      "gt_reb_contact": {
+        "by": "owner",
+        "date": "2026-10-28",
+        "steps": [
+          "verdict"
+        ],
+        "words": "Yes, slash look approved, 7/10. Build all 12 Gun Triage sword effects without me scoring them first, and make Drive's wave from the red crescents. If I have complaints I'll talk about them later."
+      },
+      "gt_reb_cut": {
+        "by": "owner",
+        "date": "2026-10-28",
+        "steps": [
+          "verdict"
+        ],
+        "words": "Yes, slash look approved, 7/10. Build all 12 Gun Triage sword effects without me scoring them first, and make Drive's wave from the red crescents. If I have complaints I'll talk about them later."
+      },
+      "gt_reb_cut_dt": {
+        "by": "owner",
+        "date": "2026-11-01",
+        "steps": [
+          "verdict"
+        ],
+        "words": "Yes, I approve everything. Keep approving everything. Don't, like, basically make sure everything's approved. I don't care anymore. Just approve it all. Just don't approve things that will get me banned if you're gonna upload it."
+      },
+      "gt_reb_cut_heavy": {
+        "by": "owner",
+        "date": "2026-10-28",
+        "steps": [
+          "verdict"
+        ],
+        "words": "Yes, slash look approved, 7/10. Build all 12 Gun Triage sword effects without me scoring them first, and make Drive's wave from the red crescents. If I have complaints I'll talk about them later."
+      },
+      "gt_reb_cut_heavy_dt": {
+        "by": "owner",
+        "date": "2026-11-01",
+        "steps": [
+          "verdict"
+        ],
+        "words": "Yes, I approve everything. Keep approving everything. Don't, like, basically make sure everything's approved. I don't care anymore. Just approve it all. Just don't approve things that will get me banned if you're gonna upload it."
+      },
+      "gt_reb_drive": {
+        "by": "owner",
+        "date": "2026-10-28",
+        "steps": [
+          "verdict"
+        ],
+        "words": "Yes, slash look approved, 7/10. Build all 12 Gun Triage sword effects without me scoring them first, and make Drive's wave from the red crescents. If I have complaints I'll talk about them later."
+      },
+      "gt_reb_drive_charge": {
+        "by": "owner",
+        "date": "2026-10-28",
+        "steps": [
+          "verdict"
+        ],
+        "words": "Yes, slash look approved, 7/10. Build all 12 Gun Triage sword effects without me scoring them first, and make Drive's wave from the red crescents. If I have complaints I'll talk about them later."
+      },
+      "gt_reb_helm": {
+        "by": "owner",
+        "date": "2026-10-28",
+        "steps": [
+          "verdict"
+        ],
+        "words": "Yes, slash look approved, 7/10. Build all 12 Gun Triage sword effects without me scoring them first, and make Drive's wave from the red crescents. If I have complaints I'll talk about them later."
+      },
+      "gt_reb_stab": {
+        "by": "owner",
+        "date": "2026-10-28",
+        "steps": [
+          "verdict"
+        ],
+        "words": "Yes, slash look approved, 7/10. Build all 12 Gun Triage sword effects without me scoring them first, and make Drive's wave from the red crescents. If I have complaints I'll talk about them later."
+      },
+      "gt_reb_stab_end": {
+        "by": "owner",
+        "date": "2026-10-28",
+        "steps": [
+          "verdict"
+        ],
+        "words": "Yes, slash look approved, 7/10. Build all 12 Gun Triage sword effects without me scoring them first, and make Drive's wave from the red crescents. If I have complaints I'll talk about them later."
+      },
+      "gt_reb_stinger": {
+        "by": "owner",
+        "date": "2026-10-28",
+        "steps": [
+          "verdict"
+        ],
+        "words": "Yes, slash look approved, 7/10. Build all 12 Gun Triage sword effects without me scoring them first, and make Drive's wave from the red crescents. If I have complaints I'll talk about them later."
+      },
+      "gt_reb_stinger_hit": {
+        "by": "owner",
+        "date": "2026-10-28",
+        "steps": [
+          "verdict"
+        ],
+        "words": "Yes, slash look approved, 7/10. Build all 12 Gun Triage sword effects without me scoring them first, and make Drive's wave from the red crescents. If I have complaints I'll talk about them later."
+      },
+      "gt_royal_guard": {
+        "by": "owner",
+        "date": "2026-10-28",
+        "steps": [
+          "verdict"
+        ],
+        "words": "Yes, slash look approved, 7/10. Build all 12 Gun Triage sword effects without me scoring them first, and make Drive's wave from the red crescents. If I have complaints I'll talk about them later."
+      },
+      "hit_sparks": {
+        "by": "owner",
+        "date": "2026-11-01",
+        "steps": [
+          "verdict"
+        ],
+        "words": "Yes, I approve everything. Keep approving everything. Don't, like, basically make sure everything's approved. I don't care anymore. Just approve it all. Just don't approve things that will get me banned if you're gonna upload it."
+      },
+      "katana_water_slash": {
+        "by": "owner",
+        "date": "2026-11-01",
+        "steps": [
+          "verdict"
+        ],
+        "words": "Yes, I approve everything. Keep approving everything. Don't, like, basically make sure everything's approved. I don't care anymore. Just approve it all. Just don't approve things that will get me banned if you're gonna upload it."
+      },
+      "katana_water_wave": {
+        "by": "owner",
+        "date": "2026-11-01",
+        "steps": [
+          "verdict"
+        ],
+        "words": "Yes, I approve everything. Keep approving everything. Don't, like, basically make sure everything's approved. I don't care anymore. Just approve it all. Just don't approve things that will get me banned if you're gonna upload it."
+      },
+      "magma_mantle": {
+        "by": "owner",
+        "date": "2026-10-25",
+        "steps": [
+          "verdict"
+        ],
+        "words": "you can make better, like original and better moves, target magic type moves as well, magic circles, not only that, slashes, power-ups if you can as well, like go all out ... Big moves, small moves, medium moves, humongous moves, cutscene type moves, cut effects basically ... So experiment. (owner, chat 2026-10-25)"
+      },
+      "orrery": {
+        "by": "owner",
+        "date": "2026-10-25",
+        "steps": [
+          "verdict"
+        ],
+        "words": "you can make better, like original and better moves, target magic type moves as well, magic circles, not only that, slashes, power-ups if you can as well, like go all out ... Big moves, small moves, medium moves, humongous moves, cutscene type moves, cut effects basically ... So experiment. (owner, chat 2026-10-25)"
+      },
+      "senbazuru": {
+        "by": "owner",
+        "date": "2026-10-25",
+        "steps": [
+          "verdict"
+        ],
+        "words": "It's not only those that I've told you, just I wanted to expand into everything. Big moves, small moves, medium moves, humongous moves, cutscene type moves ... So experiment."
+      },
+      "skyfall": {
+        "by": "owner",
+        "date": "2026-10-25",
+        "steps": [
+          "verdict"
+        ],
+        "words": "you can make better, like original and better moves, target magic type moves as well, magic circles, not only that, slashes, power-ups if you can as well, like go all out ... Big moves, small moves, medium moves, humongous moves, cutscene type moves, cut effects basically ... So experiment. (owner, chat 2026-10-25)"
+      },
+      "soapfilm": {
+        "by": "owner",
+        "date": "2026-10-25",
+        "steps": [
+          "verdict"
+        ],
+        "words": "It's not only those that I've told you, just I wanted to expand into everything. Big moves, small moves, medium moves, humongous moves, cutscene type moves ... So experiment."
+      },
+      "sunlens": {
+        "by": "owner",
+        "date": "2026-10-25",
+        "steps": [
+          "verdict"
+        ],
+        "words": "you can make better, like original and better moves, target magic type moves as well, magic circles, not only that, slashes, power-ups if you can as well, like go all out ... Big moves, small moves, medium moves, humongous moves, cutscene type moves, cut effects basically ... So experiment. (owner, chat 2026-10-25)"
+      }
+    },
+    "world": {
+      "CityOfRuins": {
+        "by": "owner",
+        "date": "2026-11-01",
+        "steps": [
+          "refs",
+          "verdict"
+        ],
+        "words": "Yes, I approve everything. Keep approving everything. Don't, like, basically make sure everything's approved. I don't care anymore. Just approve it all. Just don't approve things that will get me banned if you're gonna upload it."
+      },
+      "TheCage": {
+        "by": "owner",
+        "date": "2026-11-01",
+        "steps": [
+          "verdict"
+        ],
+        "words": "Yes, I approve everything. Keep approving everything. Don't, like, basically make sure everything's approved. I don't care anymore. Just approve it all. Just don't approve things that will get me banned if you're gonna upload it."
+      },
+      "TrainingNave": {
+        "by": "owner",
+        "date": "2026-11-01",
+        "steps": [
+          "verdict"
+        ],
+        "words": "Yes, I approve everything. Keep approving everything. Don't, like, basically make sure everything's approved. I don't care anymore. Just approve it all. Just don't approve things that will get me banned if you're gonna upload it."
+      }
+    }
+  }
+}

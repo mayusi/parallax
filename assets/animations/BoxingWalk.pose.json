@@ -1,0 +1,512 @@
+{
+ "name": "BoxingWalk",
+ "axes": "stage: x right, y up from the floor, z forward (root-relative)",
+ "fps": 60,
+ "loop": true,
+ "priority": "Movement",
+ "legs": "fk",
+ "cycle": {
+  "kind": "walk",
+  "learned_from": "CommunityWalk",
+  "knobs": {
+   "scale": 0.95,
+   "cycle": 48,
+   "asym": 0.95,
+   "lean": 6.0,
+   "arm_cross": 0.0,
+   "knee": 1.05,
+   "offsets": {
+    "arms": 1,
+    "head": 2,
+    "body.lean": 1
+   }
+  },
+  "tool": "kit/anim/cycle_r6.py"
+ },
+ "note": "Orthodox boxing stalk walk: cycle_r6 CommunityWalk legs + tucked 45-deg high guard baked via Blender pose_r6",
+ "keys": [
+  {
+   "f": 0.0,
+   "body": {
+    "lean": 16.0,
+    "turn": 22.0,
+    "tilt": 0.0,
+    "plant": "both",
+    "clear": 0.05,
+    "pos": [
+     0,
+     0,
+     0
+    ]
+   },
+   "head": {
+    "look": [
+     0.0,
+     -0.03,
+     0.9995
+    ],
+    "tilt": -0.0
+   },
+   "right_leg": {
+    "swing": 46.86,
+    "out": 0,
+    "twist": 0,
+    "slide": [
+     -0.13,
+     -0.035,
+     0.354
+    ]
+   },
+   "right_arm": {
+    "hand": [
+     0.62,
+     2.81,
+     1.08
+    ]
+   },
+   "left_leg": {
+    "swing": -33.61,
+    "out": 0,
+    "twist": 0,
+    "slide": [
+     0.063,
+     -0.168,
+     -0.102
+    ]
+   },
+   "left_arm": {
+    "hand": [
+     -0.55,
+     3.0,
+     1.38
+    ]
+   }
+  },
+  {
+   "f": 6.0,
+   "body": {
+    "lean": 14.0,
+    "turn": 26.24,
+    "tilt": 2.12,
+    "plant": "both",
+    "clear": 0.07
+   },
+   "head": {
+    "look": [
+     0.0,
+     -0.03,
+     0.9995
+    ],
+    "tilt": -1.27
+   },
+   "right_leg": {
+    "swing": 22.39,
+    "out": 0,
+    "twist": 0,
+    "slide": [
+     -0.065,
+     0.174,
+     0.592
+    ]
+   },
+   "right_arm": {
+    "hand": [
+     0.677,
+     2.74,
+     0.995
+    ]
+   },
+   "left_leg": {
+    "swing": -44.75,
+    "out": 0,
+    "twist": 0,
+    "slide": [
+     -0.021,
+     -0.097,
+     0.371
+    ]
+   },
+   "left_arm": {
+    "hand": [
+     -0.479,
+     2.92,
+     1.479
+    ]
+   }
+  },
+  {
+   "f": 12.0,
+   "body": {
+    "lean": 12.0,
+    "turn": 28.0,
+    "tilt": 3.0,
+    "plant": "both",
+    "clear": -0.04
+   },
+   "head": {
+    "look": [
+     0.0,
+     -0.03,
+     0.9995
+    ],
+    "tilt": -1.8
+   },
+   "right_leg": {
+    "swing": -13.79,
+    "out": 0,
+    "twist": 0,
+    "slide": [
+     -0.001,
+     -0.043,
+     0.466
+    ]
+   },
+   "right_arm": {
+    "hand": [
+     0.7,
+     2.67,
+     0.96
+    ]
+   },
+   "left_leg": {
+    "swing": -24.04,
+    "out": 0,
+    "twist": 0,
+    "slide": [
+     -0.011,
+     0.504,
+     0.797
+    ]
+   },
+   "left_arm": {
+    "hand": [
+     -0.45,
+     2.84,
+     1.52
+    ]
+   }
+  },
+  {
+   "f": 18.0,
+   "body": {
+    "lean": 14.0,
+    "turn": 26.24,
+    "tilt": 2.12,
+    "plant": "both",
+    "clear": -0.011
+   },
+   "head": {
+    "look": [
+     0.0,
+     -0.03,
+     0.9995
+    ],
+    "tilt": -1.27
+   },
+   "right_leg": {
+    "swing": -23.67,
+    "out": 0,
+    "twist": 0,
+    "slide": [
+     -0.066,
+     -0.105,
+     -0.046
+    ]
+   },
+   "right_arm": {
+    "hand": [
+     0.677,
+     2.74,
+     0.995
+    ]
+   },
+   "left_leg": {
+    "swing": 18.5,
+    "out": 0,
+    "twist": 0,
+    "slide": [
+     0.077,
+     0.551,
+     0.594
+    ]
+   },
+   "left_arm": {
+    "hand": [
+     -0.479,
+     2.92,
+     1.479
+    ]
+   }
+  },
+  {
+   "f": 24.0,
+   "body": {
+    "lean": 16.0,
+    "turn": 22.0,
+    "tilt": 0.0,
+    "plant": "both",
+    "clear": 0.05
+   },
+   "head": {
+    "look": [
+     0.0,
+     -0.03,
+     0.9995
+    ],
+    "tilt": -0.0
+   },
+   "left_leg": {
+    "swing": 44.19,
+    "out": 0,
+    "twist": 0,
+    "slide": [
+     0.13,
+     -0.035,
+     0.357
+    ]
+   },
+   "left_arm": {
+    "hand": [
+     -0.55,
+     3.0,
+     1.38
+    ]
+   },
+   "right_leg": {
+    "swing": -32.26,
+    "out": 0,
+    "twist": 0,
+    "slide": [
+     -0.063,
+     -0.168,
+     -0.077
+    ]
+   },
+   "right_arm": {
+    "hand": [
+     0.62,
+     2.81,
+     1.08
+    ]
+   }
+  },
+  {
+   "f": 30.0,
+   "body": {
+    "lean": 14.0,
+    "turn": 17.76,
+    "tilt": -2.12,
+    "plant": "both",
+    "clear": 0.07
+   },
+   "head": {
+    "look": [
+     0.0,
+     -0.03,
+     0.9995
+    ],
+    "tilt": 1.27
+   },
+   "left_leg": {
+    "swing": 20.94,
+    "out": 0,
+    "twist": 0,
+    "slide": [
+     0.065,
+     0.174,
+     0.582
+    ]
+   },
+   "left_arm": {
+    "hand": [
+     -0.621,
+     2.92,
+     1.281
+    ]
+   },
+   "right_leg": {
+    "swing": -42.84,
+    "out": 0,
+    "twist": 0,
+    "slide": [
+     0.021,
+     -0.097,
+     0.372
+    ]
+   },
+   "right_arm": {
+    "hand": [
+     0.563,
+     2.74,
+     1.165
+    ]
+   }
+  },
+  {
+   "f": 36.0,
+   "body": {
+    "lean": 12.0,
+    "turn": 16.0,
+    "tilt": -3.0,
+    "plant": "both",
+    "clear": -0.04
+   },
+   "head": {
+    "look": [
+     0.0,
+     -0.03,
+     0.9995
+    ],
+    "tilt": 1.8
+   },
+   "left_leg": {
+    "swing": -13.42,
+    "out": 0,
+    "twist": 0,
+    "slide": [
+     0.001,
+     -0.043,
+     0.462
+    ]
+   },
+   "left_arm": {
+    "hand": [
+     -0.65,
+     2.84,
+     1.24
+    ]
+   },
+   "right_leg": {
+    "swing": -23.16,
+    "out": 0,
+    "twist": 0,
+    "slide": [
+     0.011,
+     0.504,
+     0.777
+    ]
+   },
+   "right_arm": {
+    "hand": [
+     0.54,
+     2.67,
+     1.2
+    ]
+   }
+  },
+  {
+   "f": 42.0,
+   "body": {
+    "lean": 14.0,
+    "turn": 17.76,
+    "tilt": -2.12,
+    "plant": "both",
+    "clear": -0.011
+   },
+   "head": {
+    "look": [
+     0.0,
+     -0.03,
+     0.9995
+    ],
+    "tilt": 1.27
+   },
+   "left_leg": {
+    "swing": -22.81,
+    "out": 0,
+    "twist": 0,
+    "slide": [
+     0.066,
+     -0.105,
+     -0.024
+    ]
+   },
+   "left_arm": {
+    "hand": [
+     -0.621,
+     2.92,
+     1.281
+    ]
+   },
+   "right_leg": {
+    "swing": 17.25,
+    "out": 0,
+    "twist": 0,
+    "slide": [
+     -0.077,
+     0.551,
+     0.584
+    ]
+   },
+   "right_arm": {
+    "hand": [
+     0.563,
+     2.74,
+     1.165
+    ]
+   }
+  },
+  {
+   "f": 48.0,
+   "body": {
+    "lean": 16.0,
+    "turn": 22.0,
+    "tilt": 0.0,
+    "plant": "both",
+    "clear": 0.05,
+    "pos": [
+     0,
+     0,
+     0
+    ]
+   },
+   "head": {
+    "look": [
+     0.0,
+     -0.03,
+     0.9995
+    ],
+    "tilt": -0.0
+   },
+   "right_leg": {
+    "swing": 46.86,
+    "out": 0,
+    "twist": 0,
+    "slide": [
+     -0.13,
+     -0.035,
+     0.354
+    ]
+   },
+   "right_arm": {
+    "hand": [
+     0.62,
+     2.81,
+     1.08
+    ]
+   },
+   "left_leg": {
+    "swing": -33.61,
+    "out": 0,
+    "twist": 0,
+    "slide": [
+     0.063,
+     -0.168,
+     -0.102
+    ]
+   },
+   "left_arm": {
+    "hand": [
+     -0.55,
+     3.0,
+     1.38
+    ]
+   }
+  }
+ ],
+ "offsets": {
+  "arms": 1,
+  "head": 2,
+  "body.lean": 1
+ }
+}

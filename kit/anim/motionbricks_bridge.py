@@ -856,7 +856,7 @@ def _synthesize_soma_locomotion(kind: str, spec: dict[str, Any], fps: int = SOMA
             s = math.sin(ph)
             c = math.cos(ph)
             bob = 0.045 * (-math.cos(2.0 * ph))
-            hips_pos = np.array([0.025 * s, SOMA_REST_HIPS_HEIGHT_M - 0.06 + bob, 0.0])
+            hips_pos = np.array([0.025 * s, SOMA_REST_HIPS_HEIGHT_M - 0.075 + bob, 0.0])
             pelvis_euler = (11.0, -14.0 * c, 4.0 * s)
             spine_euler = (9.0, 26.0 * c, -3.0 * s)
             head_euler = (-16.0, -12.0 * c, 0.0)
@@ -869,8 +869,8 @@ def _synthesize_soma_locomotion(kind: str, spec: dict[str, Any], fps: int = SOMA
             l_hip = -48.0 * c + 5.0
             r_knee = 78.0 * max(0.0, -s) + 18.0
             l_knee = 78.0 * max(0.0, s) + 18.0
-            rc = 1.0 if (0.0 <= u_cyc <= 0.42) else 0.0
-            lc = 1.0 if (0.50 <= u_cyc <= 0.92) else 0.0
+            rc = 1.0 if (0.0 <= u_cyc <= 0.34) else 0.0
+            lc = 1.0 if (0.50 <= u_cyc <= 0.84) else 0.0
         elif kind == "start":
             # Crouch anticipation -> forward drive (smooth ease, clear arm abduction)
             drive = 0.5 * (1.0 - math.cos(math.pi * min(1.0, u / 0.85)))
@@ -1098,6 +1098,12 @@ def _stabilize_foot_targets(
             else:
                 st = int(np.flatnonzero(con_cyc)[0])
                 ln = int(con_cyc.sum())
+            # Keep treadmill stance half-span within R6 2-stud leg reach (prevents >0.65 stud hip socket detach)
+            max_z_front = 1.44
+            max_ln = max(2, int(math.floor(max_z_front * 2.0 * max(fps, 1) / float(in_place_speed))) + 1)
+            if ln > max_ln:
+                st = (st + (ln - max_ln) // 2) % m
+                ln = max_ln
             z_front = float(in_place_speed) * (0.5 * max(ln - 1, 0) / max(fps, 1))
             z_back = -z_front
             for off in range(ln):
@@ -1222,19 +1228,78 @@ def soma_to_r6_pose_spec(
     feet_turn: dict[str, list[float]] = {"right": [], "left": []}
 
     is_onnx_src = str((soma_seq.get("source") or {}).get("kind", "")).startswith("motionbricks_onnx")
-    for side, foot_idx, con_arr, rest_x in (
-        ("right", SOMA_INDEX["RightFoot"], r_con, 0.5),
-        ("left", SOMA_INDEX["LeftFoot"], l_con, -0.5),
-    ):
-        f_st = soma_pos_to_stage(pos[:, foot_idx], scale)
-        f_rot = None if is_onnx_src else (np.asarray(rot[:, foot_idx], dtype=float) if rot is not None else None)
-        xz, lift_arr, turns = _stabilize_foot_targets(
-            n, fps, f_st, f_rot, con_arr, rest_x, loop, in_place_speed, keep_root_motion, body_turns=body_turns
-        )
+    is_in_place_turn = (
+        in_place_speed <= 0.0
+        and not keep_root_motion
+        and len(body_turns) >= 2
+        and abs(body_turns[-1] - body_turns[0]) > 45.0
+    )
+
+    turn_pivot_side: str | None = None
+    turn_pivot_xz = np.zeros(2, dtype=float)
+    if is_in_place_turn:
+        # Pivot cleanly around whichever foot bears weight longest; orbit the stepping foot outside at >=1.22 st
+        turn_pivot_side = "right" if int(r_con.sum()) >= int(l_con.sum()) else "left"
+        piv_sign = 1.0 if turn_pivot_side == "right" else -1.0
+        step_side = "left" if turn_pivot_side == "right" else "right"
+        step_con = l_con if step_side == "left" else r_con
+        t0_rad = math.radians(body_turns[0])
+        # Stage +X right / +Z fwd: _rot_y(+turn) aligns with R6_IK.blend Body yaw convention
+        init_off = _rot_y(body_turns[0]) @ np.array([piv_sign * 0.56, 0.0, 0.0], dtype=float)
+        turn_pivot_xz = np.array([float(init_off[0]), float(init_off[2])], dtype=float)
+        # Find stepping window (unplanted frames, or smooth middle 15..85% arc if both feet read planted)
+        unpl = [k for k in range(n) if not step_con[k]]
+        if unpl and unpl[0] > 0 and unpl[-1] < n - 1:
+            s0, s1 = unpl[0], unpl[-1]
+        else:
+            s0 = max(1, int(round(0.15 * (n - 1))))
+            s1 = min(n - 2, max(s0 + 1, int(round(0.85 * (n - 1)))))
+        orbit_r = 1.28
         for k in range(n):
-            feet_at[side].append([round(float(xz[k, 0]), 4), round(float(xz[k, 1]), 4)])
-            feet_lift[side].append(round(float(lift_arr[k]), 4))
-            feet_turn[side].append(round(float(turns[k]), 2))
+            bt = body_turns[k]
+            feet_at[turn_pivot_side].append([round(float(turn_pivot_xz[0]), 4), round(float(turn_pivot_xz[1]), 4)])
+            feet_lift[turn_pivot_side].append(0.0)
+            feet_turn[turn_pivot_side].append(round(float(bt), 2))
+            if k < s0:
+                ang_deg = body_turns[0]
+                lift_s = 0.0
+            elif k > s1:
+                ang_deg = body_turns[-1]
+                lift_s = 0.0
+            else:
+                u_s = (k - s0 + 1) / float(s1 - s0 + 2)
+                s_ease = 0.5 * (1.0 - math.cos(math.pi * u_s))
+                ang_deg = body_turns[0] + (body_turns[-1] - body_turns[0]) * s_ease
+                lift_s = 0.24 * math.sin(math.pi * u_s)
+            off_v = _rot_y(ang_deg) @ np.array([-piv_sign * orbit_r, 0.0, 0.0], dtype=float)
+            feet_at[step_side].append(
+                [round(float(turn_pivot_xz[0] + off_v[0]), 4), round(float(turn_pivot_xz[1] + off_v[2]), 4)]
+            )
+            feet_lift[step_side].append(round(float(lift_s), 4))
+            feet_turn[step_side].append(round(float(ang_deg), 2))
+    else:
+        for side, foot_idx, con_arr, rest_x in (
+            ("right", SOMA_INDEX["RightFoot"], r_con, 0.56),
+            ("left", SOMA_INDEX["LeftFoot"], l_con, -0.56),
+        ):
+            f_st = soma_pos_to_stage(pos[:, foot_idx], scale).copy()
+            # Prevent 1-stud-wide R6 leg blocks from cross-clipping when human SOMA footsteps narrow near midline
+            sign_x = 1.0 if side == "right" else -1.0
+            min_lat = 0.64
+            for k in range(n):
+                R_inv = _rot_y(body_turns[k])
+                rel = R_inv @ (f_st[k] - hips_stage[k])
+                if sign_x * float(rel[0]) < min_lat:
+                    rel[0] = sign_x * min_lat
+                    f_st[k] = hips_stage[k] + _rot_y(-body_turns[k]) @ rel
+            f_rot = None if is_onnx_src else (np.asarray(rot[:, foot_idx], dtype=float) if rot is not None else None)
+            xz, lift_arr, turns = _stabilize_foot_targets(
+                n, fps, f_st, f_rot, con_arr, rest_x, loop, in_place_speed, keep_root_motion, body_turns=body_turns
+            )
+            for k in range(n):
+                feet_at[side].append([round(float(xz[k, 0]), 4), round(float(xz[k, 1]), 4)])
+                feet_lift[side].append(round(float(lift_arr[k]), 4))
+                feet_turn[side].append(round(float(turns[k]), 2))
 
     # Extract per-frame root travel when keep_root_motion and in_place_speed == 0
     root_origin = hips_stage[0, [0, 2]].copy()
@@ -1246,7 +1311,14 @@ def soma_to_r6_pose_spec(
         lean, turn, tilt = angles_seq[idx]
 
         h_st = hips_stage[idx]
-        if in_place_speed > 0.0 or not keep_root_motion:
+        if is_in_place_turn and turn_pivot_side is not None:
+            rx, rz = 0.0, 0.0
+            piv_sign = 1.0 if turn_pivot_side == "right" else -1.0
+            hip_off = _rot_y(turn) @ np.array([piv_sign * 0.50, 0.0, 0.0], dtype=float)
+            bdx = float(turn_pivot_xz[0] - hip_off[0])
+            bdz = float(turn_pivot_xz[1] - hip_off[2])
+            r_turn = 0.0
+        elif in_place_speed > 0.0 or not keep_root_motion:
             rx, rz = 0.0, 0.0
             bdx = float(np.clip(h_st[0] - root_origin[0], -1.2, 1.2))
             bdz = 0.0 if in_place_speed > 0.0 else float(np.clip(h_st[2] - root_origin[1], -1.2, 1.2))
@@ -1276,10 +1348,21 @@ def soma_to_r6_pose_spec(
         l_hd_st = soma_pos_to_stage(pf[SOMA_INDEX["LeftHand"]], scale)
 
         R_body_yaw = _rot_y(-(turn + r_turn))
+        R_body_inv = R_body_yaw.T
         r6_r_sh = np.array([bdx, 3.5 + bdy, bdz]) + R_body_yaw @ np.array([1.0, 0.0, 0.0])
         r6_l_sh = np.array([bdx, 3.5 + bdy, bdz]) + R_body_yaw @ np.array([-1.0, 0.0, 0.0])
-        r_hand = r6_r_sh + _unit(r_hd_st - r_sh_st) * min(1.85, float(np.linalg.norm(r_hd_st - r_sh_st)) * 0.72)
-        l_hand = r6_l_sh + _unit(l_hd_st - l_sh_st) * min(1.85, float(np.linalg.norm(l_hd_st - l_sh_st)) * 0.72)
+        r_hand = r6_r_sh + _unit(r_hd_st - r_sh_st) * min(1.85, float(np.linalg.norm(r_hd_st - r_sh_st)) * 0.78)
+        l_hand = r6_l_sh + _unit(l_hd_st - l_sh_st) * min(1.85, float(np.linalg.norm(l_hd_st - l_sh_st)) * 0.78)
+        # Keep R6 arms clear of the 2-stud torso box laterally so runs read cleanly instead of clipping ribs
+        torso_c = np.array([bdx, 3.0 + bdy, bdz])
+        rh_loc = R_body_inv @ (r_hand - torso_c)
+        if abs(float(rh_loc[2])) < 0.75 and float(rh_loc[0]) < 1.24:
+            rh_loc[0] = 1.24
+            r_hand = torso_c + R_body_yaw @ rh_loc
+        lh_loc = R_body_inv @ (l_hand - torso_c)
+        if abs(float(lh_loc[2])) < 0.75 and float(lh_loc[0]) > -1.24:
+            lh_loc[0] = -1.24
+            l_hand = torso_c + R_body_yaw @ lh_loc
 
         rf_rel = [round(feet_at["right"][idx][0] - (root_origin[0] + rx), 4), round(feet_at["right"][idx][1] - (root_origin[1] + rz), 4)] if (keep_root_motion and in_place_speed <= 0.0) else feet_at["right"][idx]
         lf_rel = [round(feet_at["left"][idx][0] - (root_origin[0] + rx), 4), round(feet_at["left"][idx][1] - (root_origin[1] + rz), 4)] if (keep_root_motion and in_place_speed <= 0.0) else feet_at["left"][idx]
@@ -1381,7 +1464,79 @@ def soma_to_r6_controllers(
             "direction": [0.0, 0.0, -1.0],
             "cycle": round(float(clip["duration"]), 4),
         }
+
+    _enforce_r6_leg_clearance(clip, C.load_rig("R6", root=root))
     return clip
+
+
+def _enforce_r6_leg_clearance(clip: dict[str, Any], rig: dict[str, Any]) -> None:
+    """Eliminate residual 3D lower-leg OBB self-clipping on R6 clips without sliding planted feet."""
+    joints = clip.get("joints") or {}
+    if "Right Leg" not in joints or "Left Leg" not in joints:
+        return
+    r_fr = joints["Right Leg"].get("frames") or []
+    l_fr = joints["Left Leg"].get("frames") or []
+    n = len(r_fr)
+    if n < 2 or len(l_fr) != n:
+        return
+
+    frames = C.world_frames(clip, rig)
+    ground = C.rest_ground(rig, ["Right Leg", "Left Leg"]) or -3.0
+    sx, sy, sz = (float(v) * 0.5 for v in rig["sizes"]["Right Leg"])
+    half = np.array([sx, sy, sz], dtype=float)
+    sole_loc = np.array([0.0, -sy, 0.0, 1.0], dtype=float)
+    loc_pts = np.array(
+        [[x, y, z, 1.0] for x in (-sx, sx) for y in (-sy, -0.55) for z in (-sz, sz)]
+        + [[0.0, -0.70, 0.0, 1.0], [0.0, -0.95, 0.0, 1.0]],
+        dtype=float,
+    )
+
+    r_push = np.zeros(n, dtype=float)
+    l_push = np.zeros(n, dtype=float)
+    r_planted = np.array([float((frames[i]["Right Leg"] @ sole_loc)[1]) <= ground + C.CONTACT for i in range(n)])
+    l_planted = np.array([float((frames[i]["Left Leg"] @ sole_loc)[1]) <= ground + C.CONTACT for i in range(n)])
+
+    for i in range(n):
+        f = frames[i]
+        pen = 0.0
+        for a, b in (("Right Leg", "Left Leg"), ("Left Leg", "Right Leg")):
+            pts_w = (f[a] @ loc_pts.T).T[:, :3]
+            pts_b = (np.linalg.inv(f[b]) @ np.c_[pts_w, np.ones(len(pts_w))].T).T[:, :3]
+            margin = half - np.abs(pts_b)
+            inside = np.all(margin > 0.0, axis=1)
+            if np.any(inside):
+                pen = max(pen, float(np.min(margin[inside], axis=1).max()))
+        if pen > 0.04:
+            need = min(0.45, pen + 0.06)
+            if not r_planted[i] and l_planted[i]:
+                r_push[i] = need
+            elif not l_planted[i] and r_planted[i]:
+                l_push[i] = need
+            elif not r_planted[i] and not l_planted[i]:
+                r_push[i] = 0.55 * need
+                l_push[i] = 0.55 * need
+
+    # Feather pushes into immediate unplanted neighbors so swing legs never pop laterally
+    r_smooth = r_push.copy()
+    l_smooth = l_push.copy()
+    for i in range(n):
+        for off in (-1, 1):
+            j = i + off
+            if 0 <= j < n:
+                if not r_planted[j]:
+                    r_smooth[j] = max(r_smooth[j], 0.45 * r_push[i])
+                if not l_planted[j]:
+                    l_smooth[j] = max(l_smooth[j], 0.45 * l_push[i])
+
+    if bool(clip.get("loop")) and n >= 2:
+        r_smooth[-1] = r_smooth[0]
+        l_smooth[-1] = l_smooth[0]
+
+    for i in range(n):
+        if r_smooth[i] > 1e-4:
+            r_fr[i][4] = round(float(r_fr[i][4]) + float(r_smooth[i]), 5)
+        if l_smooth[i] > 1e-4:
+            l_fr[i][4] = round(float(l_fr[i][4]) - float(l_smooth[i]), 5)
 
 
 def soma_to_r15_clip(

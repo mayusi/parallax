@@ -150,6 +150,94 @@ def smooth_landmarks(world_3d: np.ndarray, fps: float = 30.0, window_s: float = 
     return out
 
 
+def one_euro_smooth(
+    world_3d: np.ndarray,
+    fps: float = 30.0,
+    min_cutoff: float = 1.6,
+    beta: float = 0.08,
+    d_cutoff: float = 1.0,
+) -> np.ndarray:
+    """Adaptive One-Euro filter (Casiez et al.): smooths jittery holds while keeping fast snaps sharp."""
+    pts = np.asarray(world_3d, dtype=float).copy()
+    t_len = len(pts)
+    if t_len < 3:
+        return pts
+    dt = 1.0 / max(float(fps), 1.0)
+
+    def _alpha(cutoff: np.ndarray | float) -> np.ndarray | float:
+        tau = 1.0 / (2.0 * math.pi * cutoff)
+        return 1.0 / (1.0 + tau / dt)
+
+    out = np.empty_like(pts)
+    out[0] = pts[0]
+    dx_hat = np.zeros_like(pts[0])
+    a_d = float(_alpha(d_cutoff))
+    for i in range(1, t_len):
+        dx = (pts[i] - out[i - 1]) / dt
+        dx_hat = a_d * dx + (1.0 - a_d) * dx_hat
+        cutoff = float(min_cutoff) + float(beta) * np.abs(dx_hat)
+        a = _alpha(cutoff)
+        out[i] = a * pts[i] + (1.0 - a) * out[i - 1]
+    return out
+
+
+def stabilize_hip_depth(world_3d: np.ndarray, max_step_m: float = 0.12) -> np.ndarray:
+    """Clamp monocular hip-midpoint depth spikes during spins/lunges while keeping natural root flow."""
+    pts = np.asarray(world_3d, dtype=float).copy()
+    if len(pts) < 3:
+        return pts
+    pelvis = 0.5 * (pts[:, MP["l_hip"]] + pts[:, MP["r_hip"]])
+    med_z = float(np.median(pelvis[:, 2]))
+    z_clean = pelvis[:, 2].copy()
+    for i in range(1, len(z_clean)):
+        dz = z_clean[i] - z_clean[i - 1]
+        if abs(dz) > max_step_m:
+            z_clean[i] = z_clean[i - 1] + math.copysign(max_step_m, dz)
+    # Remove spurious global Z bias while keeping local forward lunge
+    z_shift = z_clean - pelvis[:, 2]
+    pts[:, :, 2] += z_shift[:, None]
+    # Ensure pelvis Z stays centered near median rest depth
+    pts[:, :, 2] -= (z_clean[0] - med_z) * 0.25
+    return pts
+
+
+def estimate_weapon_axis(stage_pts: np.ndarray, idx: int) -> np.ndarray:
+    """Estimate weapon/strike axis from right-hand/forearm & 2-hand wrist vector."""
+    pf = stage_pts[idx]
+    fore = _unit(pf[MP["r_wrist"]] - pf[MP["r_elbow"]])
+    arm_v = _unit(pf[MP["r_wrist"]] - pf[MP["r_shoulder"]])
+    two_h = pf[MP["r_wrist"]] - pf[MP["l_wrist"]]
+    if float(np.linalg.norm(two_h)) < 0.85:
+        return _unit(fore * 0.5 + arm_v * 0.3 + _unit(two_h) * 0.2)
+    return _unit(fore * 0.65 + arm_v * 0.35)
+
+
+def extract_blocking_keys(
+    world_3d: np.ndarray,
+    fps: float = 30.0,
+    max_keys: int = 7,
+) -> dict[str, Any]:
+    """Extract 5-7 semantic blocking beats (guard, windup, strike peak, follow, recovery) + foot spans."""
+    arr = stabilize_hip_depth(one_euro_smooth(_normalize_landmarks_array(world_3d), fps=fps))
+    stage_pts, scale = align_and_scale_to_stage(arr)
+    contacts = extract_foot_contacts(stage_pts, fps=fps)
+    idxs = extract_extremal_keys(stage_pts, fps=fps, max_keys=max_keys, contacts=contacts)
+    w_vel = np.linalg.norm(np.diff(stage_pts[:, [MP["r_wrist"], MP["l_wrist"]]], axis=0), axis=2).max(axis=1) * fps
+    f_vel = np.linalg.norm(np.diff(stage_pts[:, [MP["r_ankle"], MP["l_ankle"]]], axis=0), axis=2).max(axis=1) * fps
+    r_wrist_y_max = float(stage_pts[:, MP["r_wrist"], 1].max())
+    ankle_y_max = float(max(stage_pts[:, MP["r_ankle"], 1].max(), stage_pts[:, MP["l_ankle"], 1].max()))
+    pelvis_y = float(np.median(0.5 * (stage_pts[:, MP["l_hip"], 1] + stage_pts[:, MP["r_hip"], 1])))
+    return {
+        "key_indices": idxs,
+        "duration_s": round((len(stage_pts) - 1) / max(fps, 1.0), 4),
+        "scale": round(scale, 4),
+        "is_kick": ankle_y_max > pelvis_y - 0.15 and float(f_vel.max()) >= float(w_vel.max()) * 0.75,
+        "is_overhead": r_wrist_y_max > pelvis_y + 1.85,
+        "contacts": contacts,
+        "stage_pts": stage_pts,
+    }
+
+
 def align_and_scale_to_stage(world_3d: np.ndarray) -> tuple[np.ndarray, float]:
     """Rotate frame-0 character facing to stage +Z, scale human leg length -> 2.0 studs, and ground floor at y=0."""
     pts = np.asarray(world_3d, dtype=float).copy()
@@ -559,6 +647,7 @@ def mocap_to_clip(
     pose_out: str | None = None,
     sword: dict[str, Any] | None = None,
     two_hand: bool = False,
+    use_native_r6: bool = False,
     root: str = ".",
 ) -> dict[str, Any]:
     """End-to-end automated pipeline: video/landmarks -> 3D lift -> R6_IK.blend or R15 clip."""
@@ -583,7 +672,35 @@ def mocap_to_clip(
     if str(rig).upper() == "R15":
         return retarget_to_r15_clip(arr, fps=src_fps, name=name, root=root)
 
-    spec = landmarks_to_r6_pose_spec(arr, fps=src_fps, name=name, sword=sword, two_hand=two_hand)
+    if use_native_r6:
+        import r6_native_synth as RNS  # noqa: PLC0415
+
+        blk = extract_blocking_keys(arr, fps=src_fps)
+        arch = "spinning_kick" if blk["is_kick"] else (
+            "overhead_cleave" if (sword is not None and blk["is_overhead"]) else (
+                "diagonal_kesa" if sword is not None else "boxing_combo"
+            )
+        )
+        res = RNS.synthesize_native_r6(
+            arch,
+            name=name,
+            style="heavy" if arch == "overhead_cleave" else "aggressive",
+            duration_s=max(0.65, min(1.35, float(blk["duration_s"]))),
+            weapon=sword,
+            two_hand=two_hand if sword is not None else False,
+            r6_backend="auto" if use_blender else "cpu",
+            save_blend_path=save_blend,
+            root=root,
+        )
+        if pose_out:
+            os.makedirs(os.path.dirname(os.path.abspath(pose_out)), exist_ok=True)
+            with open(pose_out, "w", encoding="utf-8") as fh:
+                json.dump(res["pose_spec"], fh, indent=1)
+        res["clip"]["source"] = {**(res["clip"].get("source") or {}), "mocap_blocking_keys": blk["key_indices"]}
+        return res["clip"]
+
+    arr_clean = stabilize_hip_depth(one_euro_smooth(arr, fps=src_fps))
+    spec = landmarks_to_r6_pose_spec(arr_clean, fps=src_fps, name=name, sword=sword, two_hand=two_hand, smooth_s=0.05)
     if pose_out:
         os.makedirs(os.path.dirname(os.path.abspath(pose_out)), exist_ok=True)
         with open(pose_out, "w", encoding="utf-8") as fh:
@@ -607,7 +724,9 @@ def main(argv: list[str] | None = None) -> int:
     name = args[args.index("--name") + 1] if "--name" in args else os.path.splitext(os.path.basename(out_path))[0].split(".")[0]
     pose_out = args[args.index("--pose-out") + 1] if "--pose-out" in args else None
     blend_out = args[args.index("--blend-out") + 1] if "--blend-out" in args else None
+    blocking_out = args[args.index("--blocking-out") + 1] if "--blocking-out" in args else None
     use_blender = "--cpu" not in args
+    use_native_r6 = "--native-r6" in args
 
     clip = mocap_to_clip(
         src,
@@ -616,10 +735,22 @@ def main(argv: list[str] | None = None) -> int:
         use_blender=use_blender,
         save_blend=blend_out,
         pose_out=pose_out,
+        use_native_r6=use_native_r6,
     )
     os.makedirs(os.path.dirname(os.path.abspath(out_path)), exist_ok=True)
     with open(out_path, "w", encoding="utf-8") as fh:
         json.dump(clip, fh, indent=1)
+    if blocking_out:
+        import r6_native_synth as RNS  # noqa: PLC0415
+
+        kf = (clip.get("source") or {}).get("mocap_blocking_keys")
+        if not kf:
+            n = len(clip.get("times") or [])
+            kf = sorted({int(round(k * max(0, n - 1) / 5.0)) for k in range(6)})
+        blk = RNS.clip_to_stepped_blocking(clip, kf)
+        os.makedirs(os.path.dirname(os.path.abspath(blocking_out)), exist_ok=True)
+        with open(blocking_out, "w", encoding="utf-8") as fh:
+            json.dump(blk, fh, indent=1)
     print(json.dumps({"schema": 1, "status": "pass", "out": out_path, "rig": clip["rig"], "frames": len(clip["times"])}))
     return 0
 

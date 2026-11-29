@@ -59,10 +59,11 @@ def test_the_hit_sits_on_the_tip_speed_peak():
     c, _ = built()
     tip = np.array(c["sword"]["tip"])
     sp = np.r_[np.linalg.norm(np.diff(tip, axis=0), axis=1) * 60, 0.0]
-    hit = int(round(c["events"][0]["t"] * 60))
-    assert c["events"][0]["name"] == "Hit" and c["events"][0]["by"] == "Blade"
+    hit_ev = next(e for e in c["events"] if e.get("name") == "Hit")
+    hit = int(round(hit_ev["t"] * 60))
+    assert hit_ev["name"] == "Hit" and hit_ev["by"] == "Blade"
     assert sp[hit] >= 0.8 * sp.max()                       # the cut is the clip's fastest motion, the Hit on it
-    assert 0.1 <= c["events"][0]["t"] <= 0.4               # the game rule: contact within 0.1-0.4 s of the click
+    assert 0.1 <= hit_ev["t"] <= 0.4                       # the game rule: contact within 0.1-0.4 s of the click
 
 
 def test_the_planted_feet_never_skid():

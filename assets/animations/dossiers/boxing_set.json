@@ -1,0 +1,142 @@
+{
+ "schema": 3,
+ "name": "boxing_set",
+ "move": "Orthodox R6 Boxing Idle, Stalk Walk, Rush Run, and 10s Paired Sparring Combo (`BoxingIdle`, `BoxingWalk`, `BoxingRun`, `BoxingSpar10s`)",
+ "direction": "BoxingSet",
+ "category": "combat",
+ "research_list": [
+  "`cycle_r6.py` + Blender `pose_r6.py` locomotion/guard pipeline (`CommunityWalk` & `CommunitySprint` R6 knee slides + tucked 45-deg guard)",
+  "`strike.py` unarmed (`arms='hands'`, `arm_clearance=0.22`) punching & stepping choreography",
+  "MuJoCo (`proc_physics.react`, `neck_deg=52`) physical hit reactions + `cutscene_r6.py` open side-3/4 fighting camera"
+ ],
+ "sources": [
+  {
+   "id": "cycle_r6_presets",
+   "cite": "Parallax `cycle_r6.py` Measured `CommunityWalk` & `CommunitySprint` Pose Tables",
+   "url": "kit/anim/cycle_presets.json",
+   "took": "Measured R6 leg swings & up/forward fake-knee slides (`slide` + `clear`) paired with coiled sternum-to-chin tucked guard hands (`y=2.66..3.16` st)",
+   "measured": "walk cycle 48f (0.80s), sprint cycle 30f (0.50s), idle weave cycle 96f (1.60s)"
+  },
+  {
+   "id": "strike_unarmed_box",
+   "cite": "Parallax `strike.py` Unarmed Solver (`arms='hands'`, `arm_clearance=0.22`) & `cutscene_r6.py`",
+   "url": "kit/anim/strike.py",
+   "took": "Torso-frame hand targets (`lhand`, `rhand`), `EASES['Strike']`, hip twist `yaw -56..+62 deg`, and independent `feet` step timing with `>= 2.3` st torso separation",
+   "measured": "torso_yaw_range 110-135 deg, 9 Hit events aligned +1..+2f post-peak, 3-4f heavy hitstop"
+  },
+  {
+   "id": "mujoco_react_cal",
+   "cite": "Parallax MuJoCo Hit Reaction Calibration (`proc_physics.py`, `proc_react.py`)",
+   "url": "kit/anim/proc_physics.py",
+   "took": "Limited neck cone (`neck_deg=52`) + softened root/joint hold (`root_give=0.35`, `part_give=0.10`) for sharp head/torso snap and canvas collapse",
+   "measured": "neck_deg 52 deg, Head KO peak 18.18 st/s at 8.72s, hip_gap <= 0.48 st on attacker"
+  }
+ ],
+ "phases": [
+  {
+   "name": "idle_weave",
+   "source": "cycle_r6_presets",
+   "real_s": [0.0, 1.6],
+   "real_s_from": "cycle_r6_presets (1.60s orthodox bob & weave + lead feint)",
+   "game_s": [0.0, 1.6],
+   "body": "Deep orthodox knee stance (`±24 deg`) with rhythmic torso roll (`20-36 deg`), tucked 45-deg guard, and lead feint",
+   "evidence": { "basis": "measured", "from": "cycle_r6_presets" }
+  },
+  {
+   "name": "stalk_gait",
+   "source": "cycle_r6_presets",
+   "real_s": [0.0, 0.8],
+   "real_s_from": "cycle_r6_presets (0.50s rush run / 0.80s stalk walk)",
+   "game_s": [0.0, 0.8],
+   "body": "Measured `CommunityWalk`/`CommunitySprint` R6 strides carrying coiled peek-a-boo boxing fists",
+   "evidence": { "basis": "measured", "from": "cycle_r6_presets" }
+  },
+  {
+   "name": "jab_cross_open",
+   "source": "strike_unarmed_box",
+   "real_s": [0.8, 1.9],
+   "real_s_from": "strike_unarmed_box (0.11-0.15s crisp punches + hip pivot)",
+   "game_s": [0.8, 1.9],
+   "body": "Opening snap jab and pivoted right cross landing across 3.0-stud pocket",
+   "evidence": { "basis": "measured", "from": "strike_unarmed_box" }
+  },
+  {
+   "name": "slip_counter_combo",
+   "source": "strike_unarmed_box",
+   "real_s": [2.2, 5.4],
+   "real_s_from": "strike_unarmed_box (right slip -> counter hook -> body rip -> uppercut)",
+   "game_s": [2.2, 5.4],
+   "body": "Right slip dodging defender counter-jab into left hook, body rip, and rising uppercut with hitstop",
+   "evidence": { "basis": "measured", "from": "strike_unarmed_box" }
+  },
+  {
+   "name": "flurry_and_ko",
+   "source": "mujoco_react_cal",
+   "real_s": [5.8, 10.0],
+   "real_s_from": "mujoco_react_cal (3-punch flurry -> coiled overhand KO -> canvas collapse)",
+   "game_s": [5.8, 10.0],
+   "body": "Rapid flurry driving defender back before coiled overhand KO sends BoxerB flat onto the mat",
+   "evidence": { "basis": "measured", "from": "mujoco_react_cal" }
+  }
+ ],
+ "owner_rejections": [
+  {
+   "date": "2026-11-27",
+   "quote": "This has got to be the worst animation I've seen... idle looks horrible, walking looks horrible, run looks so bad, 10s looks horrible",
+   "changed": "Scrapped custom proc_boxing.py hand-coded gait/angles; rebuilt Idle/Walk/Run through cycle_r6 + Blender pose_r6 with coiled 45-deg guard (y=2.66..3.16), rebuilt Attacker via strike.py unarmed solver at >=2.3 st spacing, and moved camera to open 82-deg side-3/4 ringside angle."
+  }
+ ],
+ "reading_cues": [
+  "Coiled 45-deg elbows-in guard across chest/chin (`y=2.66..3.16` st in stage) instead of straight horizontal plank arms",
+  "Clear daylight (`>= 2.3 st`) between fighters on side-3/4 fighting camera so every jab, slip, body hook, uppercut, and KO reads unmistakably",
+  "True `cycle_r6` stride/knee drive on Walk & Run and real `strike.py` hip yaw (`-56..+62 deg`) + MuJoCo head whip + 2-4f hitstop on the 10s fight"
+ ],
+ "mistakes": [
+  "Authoring custom rule-based leg loops instead of `cycle_r6` + `pose_r6`",
+  "Putting arms straight out horizontally above shoulder height (reads like Frankenstein planks)",
+  "Placing two boxers chest-to-chest (`<=2.5 st`) or shooting from behind attacker's back"
+ ],
+ "r6_translation": {
+  "no_knee": "`cycle_r6` measured `CommunityWalk`/`CommunitySprint` `slide` + `swing` curves for locomotion and `strike.py` solved foot steps (`leg_slide=0.42`, `leg_twist_follow=0.72`) for the fight",
+  "no_elbow": "45-deg tucked guard hands at sternum/chin height (`y=2.66..3.16`) via `pose_r6.py` and `strike.py` (`arm_clearance=0.22`) extending only on punches"
+ },
+ "build": {
+  "builder": "locomotion",
+  "tool": "cycle_r6 + pose_r6 + boxing_spar_build (strike.py unarmed + MuJoCo react)",
+  "clips": ["BoxingIdle", "BoxingWalk", "BoxingRun", "BoxingSpar10s_Attacker", "BoxingSpar10s_Defender"]
+ },
+ "checks": [
+  {
+   "id": "cycle_or_spar_duration",
+   "measure": "clip_seconds",
+   "range": [0.45, 10.2],
+   "why": "0.50s run, 0.80s walk, 1.60s idle loops and full 10.0s two-rig boxing exchange"
+  },
+  {
+   "id": "no_deep_floor_sink",
+   "measure": "lowest_part_studs",
+   "stat": "min",
+   "range": [-0.65, 0.3],
+   "why": "Maintains clean ground contact across sprints, squats, and canvas knockdown without sinking through the mat"
+  },
+  {
+   "id": "boxing_forward_lean",
+   "measure": "torso_lean_deg",
+   "stat": "max",
+   "range": [13, 95],
+   "why": "Athletic boxing lean (`14-30 deg`) on attacker/gaits and reclined canvas knockdown (`~85 deg`) on KO"
+  },
+  {
+   "id": "hip_yaw_roll",
+   "measure": "torso_yaw_range_deg",
+   "range": [12, 160],
+   "why": "Rolling orthodox shoulders (`12-25 deg` in loops) and full power punch hip whips (`110+ deg` in spar)"
+  },
+  {
+   "id": "arm_reach_slide",
+   "measure": "arm_slide_max_studs",
+   "range": [0.05, 0.65],
+   "why": "Controlled R6 arm extension without absurd noodle stretching"
+  }
+ ]
+}

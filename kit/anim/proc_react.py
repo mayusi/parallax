@@ -66,6 +66,10 @@ def build(d, hit=None, body=None, sim=None, name=None):
         c["events"][0]["t"] = float(c["times"][f])
     c["name"] = name or d["name"]
     c["dossier"] = d["name"]
+    c.setdefault("source", {"kind": "proc_react"})
+    if b.get("polish") is not False:
+        import shared_polish as SP  # noqa: PLC0415
+        c = SP.apply_default(c, b.get("polish"))
     import clip_beats as CB                                  # (its own beats: the blow and the settle after it, j6x7)
     t_hit = float(c["events"][0]["t"])
     c["beats"] = CB.from_keys([(0.0, "before"), (t_hit, "hit"), (min(t_hit + 2 / 60, float(c["times"][-1])), "recover")],

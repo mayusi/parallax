@@ -13,6 +13,8 @@ THE CLOCK: 3D's tiers for every lane - 10 minutes a simple piece, 30 a complex o
 piece's first build; the tier is the one the attempt started on; past it no CHANGE to the piece builds (the piece as it
 was may still be built, played, looked at) until the owner's words (`lune run kit clock <lane> <name> --extend
 <minutes> "<his words>"`, or `--restart "<his words>"`: a new attempt). Kept at <project>/assets/clocks/<lane>/<name>.clock.json.
+A record kept in a spec (NOTE_FIELDS: an anim dossier's owner_rejections) is never a change: each build keeps the piece's
+digest without them (built_core) beside its digest.
 THE ROUTE: the ways a piece is made, read from its own files - vfx: the techniques its layers use; anim: its dossier's
 builder and the kinds of source it builds from; ui: its pieces' routes and its identity pack; sfx: recorded / synth;
 world: terrain / meshes. The lessons sheet's record (board/answers.json) keeps the route its answers were written for;
@@ -250,13 +252,14 @@ def _inside(path, folder):
     return a.startswith(b.rstrip("\\/") + os.sep)
 
 
-def piece_files(lane, name, piece_dir):
+def piece_files(lane, name, piece_dir, spec=None):
     """the files a piece is MADE of (its digest): its spec; every file its spec names that lives in its project's assets
     (never a kit tool, a note, a build output, anything outside); ui: its identity pack and its art pieces' files; anim:
     the sources of the clips its gesture patterns build (in assets/animations). A look's own outputs (<name>.look.json,
-    .verdict.json, ...) are never inputs: a look must not read as a change."""
+    .verdict.json, ...) are never inputs: a look must not read as a change. spec: the spec to read the names from
+    (core_digest: without its records), else the piece's own"""
     spec_path = os.path.join(piece_dir, f"{name}.json")
-    spec = _spec(piece_dir, name)
+    spec = spec if isinstance(spec, dict) else _spec(piece_dir, name)
     root = os.path.join(ROOT, project_root(lane, piece_dir))
     assets = os.path.join(root, "assets")
     files = []
@@ -281,11 +284,17 @@ def piece_files(lane, name, piece_dir):
             pass
     if lane == "anim":
         b = spec.get("build") if isinstance(spec.get("build"), dict) else {}
-        pats = [x.lower() for x in b.get("gestures") or {} if isinstance(x, str)] if isinstance(b.get("gestures"), dict) else []
+        gdict = b.get("gestures") if isinstance(b.get("gestures"), dict) else {}
+        pats = [x.lower() for x in gdict if isinstance(x, str)]
         anims = os.path.join(assets, "animations")
         if pats and os.path.isdir(anims):
             files += [os.path.join(anims, f) for f in sorted(os.listdir(anims)) if f.lower().endswith(SOURCE_EXT)
                       and any(fnmatch.fnmatch(f.split(".")[0].lower(), x) for x in pats)]
+        for gname in gdict.values():
+            if isinstance(gname, str) and gname.strip():
+                gpath = os.path.join(anims, "gestures", f"{gname.strip()}.json")
+                if os.path.isfile(gpath):
+                    files.append(gpath)
     seen, out = set(), []
     for f in [spec_path] + files:
         k = os.path.normcase(os.path.abspath(f))
@@ -315,6 +324,56 @@ def digest(lane, name, piece_dir):
     for f in piece_files(lane, name, piece_dir):
         h.update(os.path.basename(f).encode() + b"\0" + _file_hash(f).encode())
     return h.hexdigest()[:16]
+
+
+# the fields of a spec that are RECORDS, never what the piece is made of. anim: the owner's rejections of its clips and
+# what each one changed (proc_dossier.rejection_missing asks for them before a rejected clip builds again; the change
+# itself lands in the dossier's other fields and its sources). B1 of board/plans/2026-11-28-anim-pipeline-deep-dive.md:
+# three rejections of DemonicSword2 filed in katana_underhip's dossier (68e6a9bcfa) read as a change to that piece past
+# its clock, so every rebuild of the anim lane stopped - and with it the kit's committed-tree proof (kit prove)
+NOTE_FIELDS = {"anim": ("owner_rejections",)}
+
+
+def core_digest(lane, name, piece_dir):
+    """the digest with the spec's record fields (NOTE_FIELDS) left out: a record added to a piece is never a change to
+    it (the clock's rule: never a look's own output or a note). The spec is read as JSON, so its layout counts for
+    nothing either. A lane with no record fields: its digest"""
+    fields = NOTE_FIELDS.get(lane)
+    if not fields:
+        return digest(lane, name, piece_dir)
+    spec_path = os.path.normcase(os.path.abspath(os.path.join(piece_dir, f"{name}.json")))
+    spec = _json(os.path.join(piece_dir, f"{name}.json"))
+    body = {k: v for k, v in spec.items() if k not in fields} if isinstance(spec, dict) else None
+    h = hashlib.sha1()
+    # (the files the spec names, its records aside: a file a rejection mentions is not what the piece is made of)
+    for f in piece_files(lane, name, piece_dir, spec=body):
+        part = None
+        if body is not None and os.path.normcase(os.path.abspath(f)) == spec_path:
+            part = hashlib.sha1(json.dumps(body, sort_keys=True, ensure_ascii=False).encode("utf-8")).hexdigest()
+        h.update(os.path.basename(f).encode() + b"\0" + (part or _file_hash(f)).encode())
+    return h.hexdigest()[:16]
+
+
+def built_same(raw, lane, name, piece_dir, dig):
+    """the piece is what its last build made (raw: its clock record): the same digest, or - its records aside - the
+    same core digest (built_core, kept beside the digest by every build since B1)"""
+    if not isinstance(raw, dict):
+        return False
+    if raw.get("built") == dig:
+        return True
+    core = raw.get("built_core")
+    return isinstance(core, str) and core == core_digest(lane, name, piece_dir)
+
+
+def stamp_built(c, lane, name, piece_dir, dig):
+    """record in the clock record `c` the piece as this build makes it -> whether `c` changed: its digest, and for a
+    lane whose specs hold records (NOTE_FIELDS) its core digest beside it"""
+    want = {"built": dig}
+    if lane in NOTE_FIELDS:
+        want["built_core"] = core_digest(lane, name, piece_dir)
+    changed = any(c.get(k) != v for k, v in want.items())
+    c.update(want)
+    return changed
 
 
 # ------------------------------------------------------------------------------------------------------- the clock
@@ -494,7 +553,7 @@ def prebuild(lane, name, piece_dir, tier=None, use_clock=True, now=None, hero_ok
             note.append(f"its clock could not be written ({type(e).__name__}): the next build tries again")
     dig = digest(lane, name, piece_dir)
     raw = _json(clock_path(lane, name, piece_dir)) if use_clock else None
-    if clock and clock["over"] and isinstance(raw, dict) and raw.get("built") == dig:
+    if clock and clock["over"] and built_same(raw, lane, name, piece_dir, dig):
         note.append(f"past its budget ({clock['elapsed_min']:g} of {clock['budget_min']:g} min) but unchanged since its "
                     "last build: what there is, as it was (any change needs the owner's words)")
         return False, f"{lane} {name}: unchanged since its last build - looked at / rebuilt as it was", "show the owner", note
@@ -533,8 +592,7 @@ def prebuild(lane, name, piece_dir, tier=None, use_clock=True, now=None, hero_ok
     if use_clock and isinstance(raw, dict):
         try:  # (the piece as this build makes it: past the budget only this, unchanged, builds again)
             c = _json(clock_path(lane, name, piece_dir))
-            if isinstance(c, dict) and c.get("built") != dig:
-                c["built"] = dig
+            if isinstance(c, dict) and stamp_built(c, lane, name, piece_dir, dig):
                 with open(clock_path(lane, name, piece_dir), "w", encoding="utf-8") as fh:
                     json.dump(c, fh, indent=1)
                     fh.write("\n")
@@ -584,12 +642,12 @@ def prebuild_all(lane, project, approved=(), now=None, dirs=None):
             digests[f"{rel}/{name}"] = dig
             clock = read_clock(lane, name, d, now)
             raw = _json(clock_path(lane, name, d))
-            if clock and clock["over"] and isinstance(raw, dict) and raw.get("built") != dig:
+            if clock and clock["over"] and isinstance(raw, dict) and not built_same(raw, lane, name, d, dig):
                 held.append(f"{name}: past its budget ({clock['elapsed_min']:g} of {clock['budget_min']:g} min) and "
                             f"changed since its last build - only his words: lune run kit clock {lane} {name} --extend "
                             '<minutes> "<his words>"')
             elif clock:
-                if isinstance(raw, dict) and raw.get("built") != dig:
+                if isinstance(raw, dict) and stamp_built(dict(raw), lane, name, d, dig):
                     builds.append((name, d, dig))
             elif not first and seen.get(f"{rel}/{name}") != dig:
                 starts.append((name, d, dig))
@@ -626,7 +684,7 @@ def prebuild_all(lane, project, approved=(), now=None, dirs=None):
         for name, d, dig in builds:
             c = _json(clock_path(lane, name, d))
             if isinstance(c, dict):
-                c["built"] = dig
+                stamp_built(c, lane, name, d, dig)
                 _write_json(clock_path(lane, name, d), c)
         seen.update(digests)
         _write_json(bpath, seen)

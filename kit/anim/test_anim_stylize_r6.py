@@ -41,3 +41,15 @@ def test_stylize_r15_action_re_locks_feet_cleanly():
     m = C.metrics(styled, r15)
     assert m["problems"] == [], f"Stylized R15 pivot problems: {m['problems']}"
     assert styled["source"]["stylized"]["preset"] == "anime"
+
+
+def test_stylize_r6_keeps_socket_bounds_and_zero_pop():
+    raw_run = LP.generate_loco_clip("run", rig="R6", backend="analytic", r6_backend="cpu", root=ROOT_DIR)
+    styled = ST.stylize_clip(raw_run, preset="locomotion", rig="R6", root=ROOT_DIR)
+    for leg in ("Right Leg", "Left Leg"):
+        for fr in styled["joints"][leg]["frames"]:
+            mag = math.sqrt(sum(v * v for v in fr[4:7]))
+            assert mag <= 0.65, f"{leg} detached {mag:.3f} > 0.65"
+    r6 = C.load_rig("R6", root=ROOT_DIR)
+    m = C.metrics(styled, r6)
+    assert m["problems"] == []

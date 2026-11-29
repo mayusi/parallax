@@ -102,8 +102,12 @@ def wdist(Wb, w):
 
 
 def build_bank():
-    sys.path.insert(0, os.path.join(os.path.dirname(HERE), "..", "diagnostics"))
-    import translate_test as TT
+    import loved_lib as LL  # noqa: PLC0415
+    if LL.available():
+        TT = LL
+    else:
+        sys.path.insert(0, os.path.join(os.path.dirname(HERE), "..", "diagnostics"))
+        import translate_test as TT  # noqa: PLC0415
     Ws, owner = [], []
     for lb in TT.labels():
         if lb["owner_verdict"] != "love" or lb["licence"] != "game" or re.search(r"victim|knocked", lb["text"] or "", re.I):
@@ -165,7 +169,8 @@ def style_band(w, cal):
     body = float(w.mean(axis=0).sum())
     b = cal.get("body_motion") or {}
     if (b.get("n") or 0) < STYLE_MIN_CLIPS:
-        return {"pass": True, "body_deg_s": round(body, 1), "report_only": f"only {b.get('n', 0)} loved clips in this category"}
+        return {"pass": True, "checked": False, "status": "not_checked",
+                "body_deg_s": round(body, 1), "report_only": f"only {b.get('n', 0)} loved clips in this category"}
     lo, hi = 0.8 * b["min"], 1.25 * b["max"]
     return {"pass": lo <= body <= hi, "body_deg_s": round(body, 1), "band": [round(lo, 1), round(hi, 1)],
             "loved_p50": b.get("p50"), "why": None if lo <= body <= hi else ("sluggish" if body < lo else "frantic")}
@@ -177,11 +182,13 @@ def frozen_limb(c, category):
     Categories with < 30 loved clips report only"""
     import r6_vocab as RV
     try:
-        cal = json.load(open(RV.OUT, encoding="utf-8")).get("categories", {}).get(category)
+        with open(RV.OUT, encoding="utf-8") as fh:
+            cal = json.load(fh).get("categories", {}).get(category)
     except (OSError, ValueError):
         cal = None
     if not cal or cal.get("clips", 0) < 30:
-        return {"pass": True, "report_only": f"{(cal or {}).get('clips', 0)} loved clips in {category}"}
+        return {"pass": True, "checked": False, "status": "not_checked",
+                "report_only": f"{(cal or {}).get('clips', 0)} loved clips in {category}"}
     m = RV.measures(c, kick_leg="Right Leg")
     limbs = {"Right Arm": m["Right Arm"], "Left Arm": m["Left Arm"], "Right Leg": m["kick_leg"], "Left Leg": m["support_leg"]}
     # FAIL below the loved MINIMUM on both (no loved clip can fail - p10 failed 8-9 % of them, measured 2026-10-16);
@@ -274,6 +281,9 @@ def check(c, category="idle", allow=()):
         # a copy lines up with its source every few windows (the bank steps 5 frames): any 2 aligned windows = a copy
         res["copy_floor"] = {"pass": len(close) < 2, "floor": round(floor, 2), "moving_windows": moving,
                              "too_close": len(close), "examples": close[:4]}
+    else:
+        res["copy_floor"] = {"pass": True, "skipped": True,
+                             "warning": f"copy_floor data missing: {BANK.replace(os.sep, '/')} (copy check did not run)"}
     # allow: names (waive that gate for the whole clip) or {name: [(t0, t1, arm), ...]} - only events INSIDE a
     # window on that arm are waived (review: a whole-clip waiver let a real failure in another beat pass)
     wins = allow if isinstance(allow, dict) else {a: None for a in allow}
@@ -289,12 +299,73 @@ def check(c, category="idle", allow=()):
     return res
 
 
+PROC_KINDS = {"proc_blade", "proc_kick", "proc_react", "proc_gait", "proc_air"}
+
+
+def verify_built(build_dir=None, category=None, only=None):
+    """Run procedural gates on built procedural R6 clips (N5: catches silent regressions on shipped clips)."""
+    import glob
+    d = build_dir or os.path.join("build", "animations")
+    stamp = PC.check_stamp()
+    warnings, failures, not_checked = [], [], []
+    if stamp.get("warning"):
+        warnings.append(stamp["warning"])
+    checked = 0
+    for path in sorted(glob.glob(os.path.join(d, "*.clip.json"))):
+        stem = os.path.basename(path)[:-len(".clip.json")]
+        if only and stem not in only and stem.removesuffix("_R6") not in only:
+            continue
+        try:
+            with open(path, encoding="utf-8") as fh:
+                clip = json.load(fh)
+        except (OSError, ValueError) as e:
+            failures.append({"clip": stem, "path": path, "gates": ["unreadable"], "detail": str(e)})
+            continue
+        src = clip.get("source") if isinstance(clip.get("source"), dict) else {}
+        if src.get("kind") not in PROC_KINDS:
+            continue
+        if clip.get("rig") not in (None, "R6"):
+            continue
+        checked += 1
+        cat = category or clip.get("category") or ("combat" if src.get("kind") in ("proc_blade", "proc_kick", "proc_react") else "locomotion")
+        res = check(clip, category=cat)
+        bad = [k for k, v in res.items() if isinstance(v, dict) and not v.get("pass", True)]
+        if bad:
+            failures.append({"clip": stem, "path": path, "gates": bad})
+        for k, v in res.items():
+            if isinstance(v, dict):
+                if v.get("checked") is False or v.get("status") == "not_checked":
+                    not_checked.append({"clip": stem, "gate": k, "reason": v.get("report_only", "not_checked")})
+                if v.get("warning"):
+                    warnings.append(f"{stem}.{k}: {v['warning']}")
+    ok = not failures and bool(stamp.get("fresh", True))
+    return {
+        "schema": 1,
+        "status": "pass" if ok else "fail",
+        "checked": checked,
+        "failures": failures,
+        "not_checked": not_checked,
+        "warnings": sorted(set(warnings)),
+        "summary": f"proc_gates verify: {checked} procedural clip(s) checked, {len(failures)} failed, {len(not_checked)} not_checked",
+        "next_action": "none - proceed" if ok else f"fix failed procedural gates: {failures[0]['clip']} ({failures[0]['gates']})" if failures else "lune run kit anim calibrate --rebuild",
+    }
+
+
 if __name__ == "__main__":
     sys.stdout.reconfigure(encoding="utf-8")
     if sys.argv[1:2] == ["bank"]:
         n, floor, med = build_bank()
         print(json.dumps({"schema": 1, "status": "pass", "summary": f"loved window bank: {n} moving windows, copy floor {floor:.2f} deg (between-clip median {med:.2f})"}))
+    elif sys.argv[1:2] == ["verify-built"]:
+        a = sys.argv[2:]
+        bdir = a[a.index("--dir") + 1] if "--dir" in a else None
+        cat = a[a.index("--category") + 1] if "--category" in a else None
+        only = a[a.index("--only") + 1].split(",") if "--only" in a else None
+        rep = verify_built(build_dir=bdir, category=cat, only=only)
+        print(json.dumps(rep, indent=1))
+        sys.exit(0 if rep["status"] == "pass" else 1)
     elif sys.argv[1:2] == ["check"]:
         cat = sys.argv[sys.argv.index("--category") + 1] if "--category" in sys.argv else "idle"
-        r = check(json.load(open(sys.argv[2], encoding="utf-8")), cat)
+        with open(sys.argv[2], encoding="utf-8") as fh:
+            r = check(json.load(fh), cat)
         print(json.dumps(r, indent=1))

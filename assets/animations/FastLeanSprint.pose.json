@@ -1,0 +1,513 @@
+{
+ "name": "FastLeanSprint",
+ "axes": "stage: x right, y up from the floor, z forward (root-relative)",
+ "fps": 60,
+ "loop": true,
+ "priority": "Movement",
+ "legs": "fk",
+ "cycle": {
+  "kind": "sprint",
+  "learned_from": "CommunitySprint",
+  "knobs": {
+   "scale": 1.08,
+   "cycle": 28,
+   "asym": 0.94,
+   "lean": 18.0,
+   "arm_cross": 0.14,
+   "knee": 1.15,
+   "offsets": {
+    "arms": 1,
+    "head": 2,
+    "body.lean": 1
+   }
+  },
+  "tool": "kit/anim/cycle_r6.py"
+ },
+ "note": "a sprint cycle rebuilt from the measured key poses of CommunitySprint (kit/anim/cycle_r6.py): legs as swing + slide (the R6 knee), hands placed where the reference puts them, the lowest foot at its measured height",
+ "keys": [
+  {
+   "f": 0.0,
+   "body": {
+    "lean": 31.74,
+    "turn": 19.3,
+    "tilt": -4.76,
+    "plant": "both",
+    "clear": 0.257,
+    "pos": [
+     0,
+     0,
+     0
+    ]
+   },
+   "head": {
+    "look": [
+     0.0,
+     0.0042,
+     0.9999
+    ],
+    "tilt": 0.0
+   },
+   "right_leg": {
+    "swing": 65.27,
+    "out": 0,
+    "twist": 0,
+    "slide": [
+     -0.387,
+     0.015,
+     0.357
+    ]
+   },
+   "right_arm": {
+    "hand": [
+     0.779,
+     2.786,
+     -2.003
+    ]
+   },
+   "left_leg": {
+    "swing": -79.79,
+    "out": 0,
+    "twist": 0,
+    "slide": [
+     0.233,
+     -0.142,
+     -0.128
+    ]
+   },
+   "left_arm": {
+    "hand": [
+     0.495,
+     3.556,
+     1.932
+    ]
+   }
+  },
+  {
+   "f": 3.5,
+   "body": {
+    "lean": 33.65,
+    "turn": 14.13,
+    "tilt": -4.19,
+    "plant": "both",
+    "clear": 0.071
+   },
+   "head": {
+    "look": [
+     0.0,
+     0.0042,
+     0.9999
+    ],
+    "tilt": 0.0
+   },
+   "right_leg": {
+    "swing": 46.65,
+    "out": 0,
+    "twist": 0,
+    "slide": [
+     -0.226,
+     0.094,
+     0.4
+    ]
+   },
+   "right_arm": {
+    "hand": [
+     0.86,
+     3.045,
+     -2.082
+    ]
+   },
+   "left_leg": {
+    "swing": -81.24,
+    "out": 0,
+    "twist": 0,
+    "slide": [
+     -0.01,
+     -0.142,
+     0.707
+    ]
+   },
+   "left_arm": {
+    "hand": [
+     0.362,
+     3.356,
+     1.967
+    ]
+   }
+  },
+  {
+   "f": 7.0,
+   "body": {
+    "lean": 31.48,
+    "turn": 0.3,
+    "tilt": -1.17,
+    "plant": "both",
+    "clear": 0.065
+   },
+   "head": {
+    "look": [
+     0.0,
+     0.0042,
+     0.9999
+    ],
+    "tilt": 0.0
+   },
+   "right_leg": {
+    "swing": -14.67,
+    "out": 0,
+    "twist": 0,
+    "slide": [
+     -0.014,
+     0.194,
+     0.648
+    ]
+   },
+   "right_arm": {
+    "hand": [
+     1.664,
+     2.257,
+     -0.682
+    ]
+   },
+   "left_leg": {
+    "swing": -42.56,
+    "out": 0,
+    "twist": 0,
+    "slide": [
+     -0.012,
+     0.446,
+     1.355
+    ]
+   },
+   "left_arm": {
+    "hand": [
+     -0.576,
+     2.517,
+     1.85
+    ]
+   }
+  },
+  {
+   "f": 10.5,
+   "body": {
+    "lean": 28.59,
+    "turn": -14.74,
+    "tilt": 1.62,
+    "plant": "both",
+    "clear": 0.495
+   },
+   "head": {
+    "look": [
+     0.0,
+     0.0042,
+     0.9999
+    ],
+    "tilt": 0.0
+   },
+   "right_leg": {
+    "swing": -43.65,
+    "out": 0,
+    "twist": 0,
+    "slide": [
+     -0.151,
+     0.118,
+     -0.098
+    ]
+   },
+   "right_arm": {
+    "hand": [
+     0.573,
+     2.716,
+     2.16
+    ]
+   },
+   "left_leg": {
+    "swing": 6.8,
+    "out": 0,
+    "twist": 0,
+    "slide": [
+     0.28,
+     0.762,
+     1.099
+    ]
+   },
+   "left_arm": {
+    "hand": [
+     -1.407,
+     1.898,
+     -0.501
+    ]
+   }
+  },
+  {
+   "f": 14.0,
+   "body": {
+    "lean": 31.72,
+    "turn": -18.14,
+    "tilt": 4.48,
+    "plant": "both",
+    "clear": 0.257
+   },
+   "head": {
+    "look": [
+     -0.0,
+     0.0042,
+     0.9999
+    ],
+    "tilt": -0.0
+   },
+   "left_leg": {
+    "swing": 60.28,
+    "out": 0,
+    "twist": 0,
+    "slide": [
+     0.387,
+     0.015,
+     0.359
+    ]
+   },
+   "left_arm": {
+    "hand": [
+     -0.779,
+     2.757,
+     -1.871
+    ]
+   },
+   "right_leg": {
+    "swing": -76.08,
+    "out": 0,
+    "twist": 0,
+    "slide": [
+     -0.233,
+     -0.142,
+     -0.096
+    ]
+   },
+   "right_arm": {
+    "hand": [
+     -0.495,
+     3.481,
+     1.828
+    ]
+   }
+  },
+  {
+   "f": 17.5,
+   "body": {
+    "lean": 33.51,
+    "turn": -13.28,
+    "tilt": 3.94,
+    "plant": "both",
+    "clear": 0.071
+   },
+   "head": {
+    "look": [
+     -0.0,
+     0.0042,
+     0.9999
+    ],
+    "tilt": -0.0
+   },
+   "left_leg": {
+    "swing": 42.78,
+    "out": 0,
+    "twist": 0,
+    "slide": [
+     0.226,
+     0.094,
+     0.4
+    ]
+   },
+   "left_arm": {
+    "hand": [
+     -0.86,
+     3.0,
+     -1.945
+    ]
+   },
+   "right_leg": {
+    "swing": -77.44,
+    "out": 0,
+    "twist": 0,
+    "slide": [
+     0.01,
+     -0.142,
+     0.688
+    ]
+   },
+   "right_arm": {
+    "hand": [
+     -0.362,
+     3.293,
+     1.861
+    ]
+   }
+  },
+  {
+   "f": 21.0,
+   "body": {
+    "lean": 31.47,
+    "turn": -0.28,
+    "tilt": 1.1,
+    "plant": "both",
+    "clear": 0.065
+   },
+   "head": {
+    "look": [
+     -0.0,
+     0.0042,
+     0.9999
+    ],
+    "tilt": -0.0
+   },
+   "left_leg": {
+    "swing": -14.86,
+    "out": 0,
+    "twist": 0,
+    "slide": [
+     0.014,
+     0.194,
+     0.633
+    ]
+   },
+   "left_arm": {
+    "hand": [
+     -1.664,
+     2.259,
+     -0.629
+    ]
+   },
+   "right_leg": {
+    "swing": -41.08,
+    "out": 0,
+    "twist": 0,
+    "slide": [
+     0.012,
+     0.446,
+     1.297
+    ]
+   },
+   "right_arm": {
+    "hand": [
+     0.576,
+     2.504,
+     1.751
+    ]
+   }
+  },
+  {
+   "f": 24.5,
+   "body": {
+    "lean": 28.76,
+    "turn": 13.86,
+    "tilt": -1.52,
+    "plant": "both",
+    "clear": 0.495
+   },
+   "head": {
+    "look": [
+     -0.0,
+     0.0042,
+     0.9999
+    ],
+    "tilt": -0.0
+   },
+   "left_leg": {
+    "swing": -42.1,
+    "out": 0,
+    "twist": 0,
+    "slide": [
+     0.151,
+     0.118,
+     -0.068
+    ]
+   },
+   "left_arm": {
+    "hand": [
+     -0.573,
+     2.691,
+     2.043
+    ]
+   },
+   "right_leg": {
+    "swing": 5.32,
+    "out": 0,
+    "twist": 0,
+    "slide": [
+     -0.28,
+     0.762,
+     1.057
+    ]
+   },
+   "right_arm": {
+    "hand": [
+     1.407,
+     1.922,
+     -0.459
+    ]
+   }
+  },
+  {
+   "f": 28.0,
+   "body": {
+    "lean": 31.74,
+    "turn": 19.3,
+    "tilt": -4.76,
+    "plant": "both",
+    "clear": 0.257,
+    "pos": [
+     0,
+     0,
+     0
+    ]
+   },
+   "head": {
+    "look": [
+     0.0,
+     0.0042,
+     0.9999
+    ],
+    "tilt": 0.0
+   },
+   "right_leg": {
+    "swing": 65.27,
+    "out": 0,
+    "twist": 0,
+    "slide": [
+     -0.387,
+     0.015,
+     0.357
+    ]
+   },
+   "right_arm": {
+    "hand": [
+     0.779,
+     2.786,
+     -2.003
+    ]
+   },
+   "left_leg": {
+    "swing": -79.79,
+    "out": 0,
+    "twist": 0,
+    "slide": [
+     0.233,
+     -0.142,
+     -0.128
+    ]
+   },
+   "left_arm": {
+    "hand": [
+     0.495,
+     3.556,
+     1.932
+    ]
+   }
+  }
+ ],
+ "offsets": {
+  "arms": 1,
+  "head": 2,
+  "body.lean": 1
+ },
+ "dossier": "fast_lean_sprint"
+}

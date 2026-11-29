@@ -19,6 +19,7 @@ Also provides:
 
 from __future__ import annotations
 
+import copy
 import json
 import math
 import os
@@ -162,6 +163,156 @@ def find_blender() -> str | None:
     return None
 
 
+def _has_root_travel(pose_spec: dict[str, Any]) -> bool:
+    """Return True if any key specifies non-trivial HumanoidRootPart travel or yaw."""
+    for k in pose_spec.get("keys") or []:
+        r = k.get("root") or {}
+        pos = r.get("pos") or (0.0, 0.0, 0.0)
+        turn = float(r.get("turn", 0.0))
+        if abs(turn) > 0.5 or any(abs(float(v)) > 0.05 for v in pos):
+            return True
+    return False
+
+
+def _sample_root_track_char(pose_spec: dict[str, Any], f_end: int, fps: int) -> list[list[float]]:
+    """Sample character-space root transform [qx, qy, qz, qw, px, py, pz] per frame."""
+    keys = _merge_r6_keys(pose_spec, fps)
+    out: list[list[float]] = []
+    for f in range(f_end + 1):
+        fc = max(keys[0]["f"], min(keys[-1]["f"], float(f)))
+        cur = keys[-1]
+        for a, b in zip(keys, keys[1:]):
+            if a["f"] <= fc <= b["f"]:
+                span = max(b["f"] - a["f"], 1e-9)
+                u = _eval_ease(a.get("ease", "bezier"), (fc - a["f"]) / span)
+                cur = _interp_dict(a, b, u)
+                break
+        r = cur.get("root") or {}
+        rp = RS.stage_to_char(r.get("pos", [0.0, 0.0, 0.0]))
+        r_turn = float(r.get("turn", 0.0))
+        rq = C.mat_quat(_rot_axis([0.0, 1.0, 0.0], -r_turn)) if abs(r_turn) > 1e-4 else [0.0, 0.0, 0.0, 1.0]
+        out.append([round(float(v), 6) for v in rq] + [round(float(rp[0]), 5), round(float(rp[1]), 5), round(float(rp[2]), 5)])
+    return out
+
+
+def _restore_event_by_and_root(
+    clip: dict[str, Any],
+    pose_spec: dict[str, Any],
+) -> dict[str, Any]:
+    """Restore `by` metadata dropped by `pose_r6.py` and populate `clip['root']` if travel exists."""
+    fps = int(clip.get("fps") or pose_spec.get("fps") or 60)
+    spec_evs = pose_spec.get("events") or []
+    clip_evs = clip.get("events") or []
+    for ce in clip_evs:
+        if "by" in ce:
+            continue
+        ct = float(ce.get("t", 0.0))
+        best = None
+        best_dt = 1e9
+        for se in spec_evs:
+            if se.get("name") != ce.get("name") or "by" not in se:
+                continue
+            st = float(se["f"]) / fps if "f" in se else float(se.get("t", 0.0))
+            if abs(st - ct) < best_dt:
+                best_dt = abs(st - ct)
+                best = se
+        if best is not None and best_dt <= 0.15:
+            ce["by"] = best["by"]
+
+    n = len(clip.get("times") or [])
+    if n >= 2 and _has_root_travel(pose_spec) and not clip.get("root"):
+        root_tr = _sample_root_track_char(pose_spec, n - 1, fps)
+        clip["root"] = root_tr
+        # Remove root world delta from Torso frames so HumanoidRootPart carries travel without doubling it
+        t_frames = (clip.get("joints") or {}).get("Torso", {}).get("frames")
+        if isinstance(t_frames, list) and len(t_frames) == len(root_tr):
+            for i in range(len(root_tr)):
+                R_root = C.quat_mat(root_tr[i][:4])
+                p_root = np.asarray(root_tr[i][4:7], dtype=float)
+                R_tw = C.quat_mat(t_frames[i][:4])
+                p_tw = np.asarray(t_frames[i][4:7], dtype=float)
+                R_tl = R_root.T @ R_tw
+                p_tl = R_root.T @ (p_tw - p_root)
+                t_frames[i] = [round(float(v), 6) for v in C.mat_quat(R_tl)] + [round(float(v), 6) for v in p_tl]
+    return clip
+
+
+def _mirror_pose_spec_x(pose_spec: dict[str, Any]) -> dict[str, Any]:
+    """Mirror a left-handed R6 pose_spec to right-handed for canonical Blender `pose_r6.py` baking."""
+    out = copy.deepcopy(pose_spec)
+    for k in out.get("keys") or []:
+        if "root" in k and isinstance(k["root"], dict):
+            if "pos" in k["root"]:
+                k["root"]["pos"][0] = -float(k["root"]["pos"][0])
+            if "turn" in k["root"]:
+                k["root"]["turn"] = -float(k["root"]["turn"])
+        if "body" in k and isinstance(k["body"], dict):
+            if "pos" in k["body"]:
+                k["body"]["pos"][0] = -float(k["body"]["pos"][0])
+            for fld in ("turn", "tilt"):
+                if fld in k["body"]:
+                    k["body"][fld] = -float(k["body"][fld])
+        if "head" in k and isinstance(k["head"], dict):
+            if "look" in k["head"]:
+                k["head"]["look"][0] = -float(k["head"]["look"][0])
+            if "tilt" in k["head"]:
+                k["head"]["tilt"] = -float(k["head"]["tilt"])
+        ra, la = copy.deepcopy(k.get("right_arm")), copy.deepcopy(k.get("left_arm"))
+        for arm in (ra, la):
+            if isinstance(arm, dict):
+                if "hand" in arm:
+                    arm["hand"][0] = -float(arm["hand"][0])
+                if "aim" in arm:
+                    arm["aim"][0] = -float(arm["aim"][0])
+                if "blade" in arm:
+                    arm["blade"][0] = -float(arm["blade"][0])
+        if ra is not None or la is not None:
+            k["right_arm"], k["left_arm"] = la, ra
+        rf, lf = copy.deepcopy(k.get("right_foot")), copy.deepcopy(k.get("left_foot"))
+        for ft in (rf, lf):
+            if isinstance(ft, dict):
+                if "at" in ft:
+                    ft["at"][0] = -float(ft["at"][0])
+                if "turn" in ft:
+                    ft["turn"] = -float(ft["turn"])
+        if rf is not None or lf is not None:
+            k["right_foot"], k["left_foot"] = lf, rf
+    return out
+
+
+def _mirror_clip_x(clip: dict[str, Any]) -> dict[str, Any]:
+    """Mirror an evaluated R6 clip across character X (YZ plane)."""
+    out = copy.deepcopy(clip)
+    joints = out.get("joints") or {}
+    swap_map = {
+        "Right Arm": "Left Arm",
+        "Left Arm": "Right Arm",
+        "Right Leg": "Left Leg",
+        "Left Leg": "Right Leg",
+    }
+
+    def _mq(f: list[float]) -> list[float]:
+        # S @ R @ S with S = diag(-1, 1, 1) negates qy, qz and px
+        return [round(float(f[0]), 6), round(-float(f[1]), 6), round(-float(f[2]), 6), round(float(f[3]), 6),
+                round(-float(f[4]), 6), round(float(f[5]), 6), round(float(f[6]), 6)]
+
+    new_joints: dict[str, Any] = {}
+    for jn, jdata in joints.items():
+        dst = swap_map.get(jn, jn)
+        fr = jdata.get("frames") or []
+        new_joints[dst] = {**jdata, "frames": [_mq(f) for f in fr]}
+    out["joints"] = new_joints
+
+    if isinstance(out.get("root"), list):
+        out["root"] = [_mq(f) for f in out["root"]]
+    sw = out.get("sword")
+    if isinstance(sw, dict):
+        for k in ("tip", "grip_path", "edge"):
+            if isinstance(sw.get(k), list):
+                sw[k] = [[round(-float(p[0]), 4), round(float(p[1]), 4), round(float(p[2]), 4)] for p in sw[k]]
+    return out
+
+
 def solve_r6_blend(
     pose_spec: dict[str, Any],
     out_clip_path: str | None = None,
@@ -178,11 +329,18 @@ def solve_r6_blend(
     if not os.path.isfile(blend_file):
         raise FileNotFoundError(f"Canonical R6 rig missing: {blend_file}")
 
+    needs_mirror = any(
+        (k.get("right_arm") == "hilt") or (isinstance(k.get("right_arm"), dict) and "on_blade" in k["right_arm"])
+        or (isinstance(k.get("left_arm"), dict) and "blade" in k["left_arm"])
+        for k in pose_spec.get("keys") or []
+    )
+    run_spec = _mirror_pose_spec_x(pose_spec) if needs_mirror else pose_spec
+
     with tempfile.TemporaryDirectory() as tmp:
         spec_path = os.path.join(tmp, "spec.pose.json")
         clip_path = out_clip_path or os.path.join(tmp, "out.clip.json")
         with open(spec_path, "w", encoding="utf-8") as fh:
-            json.dump(pose_spec, fh)
+            json.dump(run_spec, fh)
         cmd = [
             bl,
             "-b",
@@ -205,7 +363,10 @@ def solve_r6_blend(
                 f"pose_r6.py failed (rc={proc.returncode}): {proc.stdout[-800:]}\n{proc.stderr[-800:]}"
             )
         with open(clip_path, encoding="utf-8") as fh:
-            return json.load(fh)
+            baked = json.load(fh)
+        if needs_mirror:
+            baked = _mirror_clip_x(baked)
+        return _restore_event_by_and_root(baked, pose_spec)
 
 
 # ---------------------------------------------------------------------------
@@ -464,40 +625,53 @@ def solve_r6_softik_cpu(
             R_head = D_body[:3, :3].T @ R_hw
         D_head = D_body @ _about(RS.R6_PIVOT_BLENDER["Head"], R_head)
 
-        # Right arm (then left arm, handling "hilt" or {"on_blade": d})
+        # Right arm & Left arm (handling left-handed primary + "hilt" / {"on_blade": d} on either side)
         ra = k_arm["right_arm"]
-        if isinstance(ra, dict) and "swing" in ra:
-            Rr_r, sl_r = _limb_rot_blender("Right Arm", ra), RS.stage_to_blender(ra.get("slide", [0.0, 0.0, 0.0]))
-        elif isinstance(ra, dict) and "rot" in ra:
-            Rr_r = RS.rot_char_to_blender(C.euler_mat(tuple(float(v) for v in ra["rot"])))
-            sl_r = np.zeros(3, dtype=float)
-        else:
-            tgt_r = (D_root @ np.append(RS.stage_to_blender(ra["hand"]), 1.0))[:3] if "hand" in ra else None
-            aim_r = D_root[:3, :3] @ RS.stage_to_blender(ra["aim"]) if "aim" in ra and tgt_r is None else None
-            bld_r = D_root[:3, :3] @ RS.stage_to_blender(ra["blade"]) if (sword and "blade" in ra) else None
-            Rr_r, sl_r, _, _ = _solve_r6_arm_blender(
-                "Right Arm", D_body, tgt_r, bld_r, gp, aim_r, str(ra.get("lock", "blade")), stretch=stretch
-            )
-        D_ra = D_body @ _about(RS.R6_PIVOT_BLENDER["Right Arm"], Rr_r, sl_r)
-
         la = k_arm["left_arm"]
-        is_hilt = la == "hilt" or (isinstance(la, dict) and "on_blade" in la)
-        if is_hilt:
-            along = -spacing if la == "hilt" else float(la["on_blade"])
-            r_hand = (D_ra @ np.append(RS.R6_HAND_BLENDER["Right Arm"], 1.0))[:3]
-            r_blade = _unit(D_ra[:3, :3] @ _grip_dir_blender(gp))
-            tgt_l = r_hand + r_blade * along
-            Rr_l, sl_l, _, _ = _solve_r6_arm_blender("Left Arm", D_body, tgt_l, None, 0.0, None, "hand", stretch=stretch)
-        elif isinstance(la, dict) and "swing" in la:
-            Rr_l, sl_l = _limb_rot_blender("Left Arm", la), RS.stage_to_blender(la.get("slide", [0.0, 0.0, 0.0]))
-        elif isinstance(la, dict) and "rot" in la:
-            Rr_l = RS.rot_char_to_blender(C.euler_mat(tuple(float(v) for v in la["rot"])))
-            sl_l = np.zeros(3, dtype=float)
+        right_held = ra == "hilt" or (isinstance(ra, dict) and "on_blade" in ra)
+        left_primary = (isinstance(la, dict) and "blade" in la) or right_held
+
+        def _solve_free_arm(arm_name: str, spec_a: Any) -> tuple[np.ndarray, np.ndarray]:
+            if isinstance(spec_a, dict) and "swing" in spec_a:
+                return _limb_rot_blender(arm_name, spec_a), RS.stage_to_blender(spec_a.get("slide", [0.0, 0.0, 0.0]))
+            if isinstance(spec_a, dict) and "rot" in spec_a:
+                return RS.rot_char_to_blender(C.euler_mat(tuple(float(v) for v in spec_a["rot"]))), np.zeros(3, dtype=float)
+            tgt = (D_root @ np.append(RS.stage_to_blender(spec_a["hand"]), 1.0))[:3] if isinstance(spec_a, dict) and "hand" in spec_a else None
+            aim = D_root[:3, :3] @ RS.stage_to_blender(spec_a["aim"]) if isinstance(spec_a, dict) and "aim" in spec_a and tgt is None else None
+            bld = D_root[:3, :3] @ RS.stage_to_blender(spec_a["blade"]) if (sword and isinstance(spec_a, dict) and "blade" in spec_a) else None
+            lock = str(spec_a.get("lock", "blade" if bld is not None else "hand")) if isinstance(spec_a, dict) else "hand"
+            Rr, sl, _, _ = _solve_r6_arm_blender(arm_name, D_body, tgt, bld, gp, aim, lock, stretch=stretch)
+            return Rr, sl
+
+        if left_primary:
+            Rr_l, sl_l = _solve_free_arm("Left Arm", la)
+            D_la = D_body @ _about(RS.R6_PIVOT_BLENDER["Left Arm"], Rr_l, sl_l)
+            if right_held:
+                along = -spacing if ra == "hilt" else float(ra["on_blade"])
+                l_hand = (D_la @ np.append(RS.R6_HAND_BLENDER["Left Arm"], 1.0))[:3]
+                l_blade = _unit(D_la[:3, :3] @ _grip_dir_blender(gp))
+                tgt_r = l_hand + l_blade * along
+                Rr_r, sl_r, _, _ = _solve_r6_arm_blender("Right Arm", D_body, tgt_r, None, 0.0, None, "hand", stretch=stretch)
+            else:
+                Rr_r, sl_r = _solve_free_arm("Right Arm", ra)
+            D_ra = D_body @ _about(RS.R6_PIVOT_BLENDER["Right Arm"], Rr_r, sl_r)
+            primary_D = D_la
+            primary_arm_name = "Left Arm"
         else:
-            tgt_l = (D_root @ np.append(RS.stage_to_blender(la["hand"]), 1.0))[:3] if "hand" in la else None
-            aim_l = D_root[:3, :3] @ RS.stage_to_blender(la["aim"]) if "aim" in la and tgt_l is None else None
-            Rr_l, sl_l, _, _ = _solve_r6_arm_blender("Left Arm", D_body, tgt_l, None, 0.0, aim_l, "hand", stretch=stretch)
-        D_la = D_body @ _about(RS.R6_PIVOT_BLENDER["Left Arm"], Rr_l, sl_l)
+            Rr_r, sl_r = _solve_free_arm("Right Arm", ra)
+            D_ra = D_body @ _about(RS.R6_PIVOT_BLENDER["Right Arm"], Rr_r, sl_r)
+            is_hilt = la == "hilt" or (isinstance(la, dict) and "on_blade" in la)
+            if is_hilt:
+                along = -spacing if la == "hilt" else float(la["on_blade"])
+                r_hand = (D_ra @ np.append(RS.R6_HAND_BLENDER["Right Arm"], 1.0))[:3]
+                r_blade = _unit(D_ra[:3, :3] @ _grip_dir_blender(gp))
+                tgt_l = r_hand + r_blade * along
+                Rr_l, sl_l, _, _ = _solve_r6_arm_blender("Left Arm", D_body, tgt_l, None, 0.0, None, "hand", stretch=stretch)
+            else:
+                Rr_l, sl_l = _solve_free_arm("Left Arm", la)
+            D_la = D_body @ _about(RS.R6_PIVOT_BLENDER["Left Arm"], Rr_l, sl_l)
+            primary_D = D_ra
+            primary_arm_name = "Right Arm"
 
         # Legs
         if legs_mode == "fk":
@@ -515,8 +689,9 @@ def solve_r6_softik_cpu(
             D_rl = solve_r6_leg_softik_blender("Right Leg", D_body, D_root, k_body["right_foot"], schema=schema)
             D_ll = solve_r6_leg_softik_blender("Left Leg", D_body, D_root, k_body["left_foot"], schema=schema)
 
+        emit_root = _has_root_travel(pose_spec)
         deltas = {
-            "HumanoidRootPart": np.eye(4, dtype=float),
+            "HumanoidRootPart": D_root if emit_root else np.eye(4, dtype=float),
             "Torso": D_body,
             "Head": D_head,
             "Right Arm": D_ra,
@@ -543,11 +718,13 @@ def solve_r6_softik_cpu(
             frames[n].append([round(float(v), 6) for v in C.mat_quat(R_ch)] + [round(float(v), 6) for v in p_ch])
 
         if sword is not None:
-            hand = (D_ra @ np.append(RS.R6_HAND_BLENDER["Right Arm"], 1.0))[:3]
-            d_bl = _unit(D_ra[:3, :3] @ _grip_dir_blender(gp))
+            D_root_inv = np.linalg.inv(D_root) if emit_root else np.eye(4, dtype=float)
+            D_sw = D_root_inv @ primary_D
+            hand = (D_sw @ np.append(RS.R6_HAND_BLENDER[primary_arm_name], 1.0))[:3]
+            d_bl = _unit(D_sw[:3, :3] @ _grip_dir_blender(gp))
             g_bl = hand - d_bl * (spacing / 2.0)
             tip_bl = hand + d_bl * (blade_len + 0.36)
-            edge_bl = _unit(-(D_ra[:3, :3] @ _rot_axis([1.0, 0.0, 0.0], -gp))[:, 2])
+            edge_bl = _unit(-(D_sw[:3, :3] @ _rot_axis([1.0, 0.0, 0.0], -gp))[:, 2])
             grips.append([round(float(v), 4) for v in RS.blender_to_char(g_bl)])
             tips.append([round(float(v), 4) for v in RS.blender_to_char(tip_bl)])
             edges.append([round(float(v), 4) for v in RS.P3_BLENDER_TO_CHAR @ edge_bl])
@@ -564,7 +741,12 @@ def solve_r6_softik_cpu(
     events = []
     for e in pose_spec.get("events") or []:
         t = float(e["f"]) / fps if "f" in e else float(e["t"])
-        events.append({"name": e["name"], "t": round(t, 6), **({"value": e["value"]} if "value" in e else {})})
+        ev_item: dict[str, Any] = {"name": e["name"], "t": round(t, 6)}
+        if "by" in e:
+            ev_item["by"] = e["by"]
+        if "value" in e:
+            ev_item["value"] = e["value"]
+        events.append(ev_item)
 
     clip: dict[str, Any] = {
         "schema": 1,
@@ -579,6 +761,8 @@ def solve_r6_softik_cpu(
         "events": events,
         "source": {"kind": "ik_solver_cpu", "rig_ref": "assets/rigs/R6_IK.blend"},
     }
+    if _has_root_travel(pose_spec):
+        clip["root"] = _sample_root_track_char(pose_spec, f_end, fps)
     if sword is not None:
         clip["sword"] = {
             "length": blade_len + 0.36 + spacing / 2.0,

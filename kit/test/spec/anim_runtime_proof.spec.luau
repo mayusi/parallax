@@ -1,17 +1,17 @@
 -- anim_runtime_proof.spec.luau — End-to-end headless runtime proof in Lune for
--- AnimWarp, AnimMatch, AnimLayers, AnimProp, and root-motion integration on locomotion clips.
+-- AnimWarp, AnimMatch, AnimLayers, AnimProp, AnimPaired, secondary sway, and root-motion integration.
 local frk = require("../frk")
 local test, check = frk.test, frk.check
 
 local AnimLayers = require("../../../src/kit/AnimLayers")
 local AnimMatch = require("../../../src/kit/AnimMatch")
+local AnimPaired = require("../../../src/kit/AnimPaired")
 local AnimProp = require("../../../src/kit/AnimProp")
 local AnimWarp = require("../../../src/kit/AnimWarp")
 
 return function()
-	test.suite("Anim runtime proof (post-Animator math & locomotion integration)", function()
+	test.suite("Anim runtime proof (post-Animator math, paired sync, secondary sway & locomotion)", function()
 		test.case("AnimWarp + AnimLayers root motion scales, turns, and stops short of obstacles", function()
-			-- 1.2s root-motion lunge travelling -8 studs along -Z at 30 fps
 			local rawRoot = {}
 			for i = 0, 36 do
 				local u = i / 36
@@ -21,7 +21,6 @@ return function()
 			check.equal(#rows, 37)
 
 			local window = { from = 0.2, to = 0.9, contact = 2.0, pace = true }
-			-- Wall at z = -5.0 stops body before raw target z = -10.0
 			local wallCast: AnimWarp.Cast = function(_ax, az, _bx, bz, extra)
 				if bz < az and az > -5.0 and az - -5.0 <= math.abs(bz - az) + extra then
 					return az - -5.0
@@ -35,11 +34,9 @@ return function()
 				lastX, lastZ =
 					AnimWarp.step(state, rows, 30, f / 30, 1 / 30, lastX, lastZ, window, { 0, -10 }, wallCast)
 			end
-			-- Swept clearance + margin keeps body safely in front of wall at z = -5.0
 			check.truthy(lastZ > -5.0)
 			check.truthy(lastZ < -2.0)
 
-			-- Warped root sampling scales travel outside obstacle (-1.333 - 4.667*1.25 = -7.167)
 			local _, wz, _ = AnimLayers.warpedRootAt(rows, 30, 0.9, { from = 0.2, to = 0.9, scale = 1.25, turn = 0 })
 			check.truthy(wz < -7.0)
 		end)
@@ -48,11 +45,8 @@ return function()
 			local db: AnimMatch.MotionDb = {
 				joints = { "Torso" },
 				rows = {
-					-- idle row (0 vel, 0 rot)
 					{ 0, 0, 0, 1, 0, 0, 0 },
-					-- walk row (forward tilt q, -8 studs/s traj)
 					{ 0.05, 0, 0, 0.99875, 0.2, 0, 0 },
-					-- run row (deeper forward lean q, -16 studs/s traj)
 					{ 0.14, 0, 0, 0.99015, 0.5, 0, 0 },
 				},
 				index = { { "idle", 0 }, { "walk", 0 }, { "run", 0 } },
@@ -118,15 +112,55 @@ return function()
 			check.equal(#e1, 1)
 			check.equal(e1[1].name, "Draw")
 
-			-- Rewind / jitter never re-fires "Draw" in the same pass
 			local eRew = AnimProp.cross(marks, 0.06, link.length, false, c1)
 			check.equal(#eRew, 0)
 
-			-- Advance past Lock
 			local t2, c2 = AnimProp.timeFor(0.5, link)
 			local e2 = AnimProp.cross(marks, t2, link.length, false, c2)
 			check.equal(#e2, 1)
 			check.equal(e2[1].name, "Lock")
+		end)
+
+		test.case("AnimPaired arbitrates commit, stun, separation, and fatal finisher rules", function()
+			local rule: AnimPaired.Rule = { commit = 0.45, maxApart = 3.0, stun = true, fatal = { victim = true } }
+			local order = { "attacker", "victim" }
+
+			-- Before commit: stun breaks move for attacker
+			local vStun = AnimPaired.verdict(rule, 0.20, order, {
+				attacker = { present = true, alive = true, stunned = true, apart = 0.1 },
+				victim = { present = true, alive = true, stunned = false, apart = 0.1 },
+			})
+			check.truthy(vStun ~= nil and vStun.reason == "stun" and vStun.who == "attacker")
+
+			-- After commit: stun & victim fatal death do NOT break finisher
+			local vCommit = AnimPaired.verdict(rule, 0.60, order, {
+				attacker = { present = true, alive = true, stunned = true, apart = 0.2 },
+				victim = { present = true, alive = false, stunned = false, apart = 0.2 },
+			})
+			check.equal(vCommit, nil)
+
+			-- Attacker death always breaks even after commit
+			local vDead = AnimPaired.verdict(rule, 0.60, order, {
+				attacker = { present = true, alive = false },
+				victim = { present = true, alive = true },
+			})
+			check.truthy(vDead ~= nil and vDead.reason == "death" and vDead.who == "attacker")
+		end)
+
+		test.case("AnimLayers secondary spring sway lags acceleration and settles within class limits", function()
+			local sx: AnimLayers.Swing = { x = 0, v = 0 }
+			local sz: AnimLayers.Swing = { x = 0, v = 0 }
+			local opt: AnimLayers.SwayOptions = { stiffness = 60, damping = 0.45, gain = 0.025, max = 25 }
+			local rx1, rx2, rz2 = 0, 0, 0
+			sx, sz, rx1 = AnimLayers.sway(sx, sz, 10, 40, 1 / 60, opt)
+			sx, sz, rx2, rz2 = AnimLayers.sway(sx, sz, 10, 40, 1 / 60, opt)
+			check.truthy(math.abs(rx2) > math.abs(rx1))
+			check.truthy(math.abs(rx2) <= math.rad(25) + 1e-6)
+			check.truthy(math.abs(rz2) <= math.rad(25) + 1e-6)
+			for _ = 1, 240 do
+				sx, sz, rx2, rz2 = AnimLayers.sway(sx, sz, 0, 0, 1 / 60, opt)
+			end
+			check.truthy(math.abs(rx2) < 0.02 and math.abs(rz2) < 0.02)
 		end)
 	end)
 end

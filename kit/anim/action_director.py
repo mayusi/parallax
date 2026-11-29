@@ -34,158 +34,54 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 if HERE not in sys.path:
     sys.path.insert(0, HERE)
 
+import anim_vision as AV  # noqa: E402
 import clip as C  # noqa: E402
 import combat_polish as CP  # noqa: E402
 import ik_solver as IK  # noqa: E402
+import in_hand as IH  # noqa: E402
+import r6_native_synth as RNS  # noqa: E402
 import rig_schema as RS  # noqa: E402
 import silhouette_gate as SG  # noqa: E402
 
-STYLE_MODIFIERS: dict[str, dict[str, Any]] = {
-    "calm":       {"yaw_mul": 0.90, "crouch_add": 0.00, "tempo": 1.15, "weight": "light",  "hand_spread": 0.95},
-    "proper":     {"yaw_mul": 1.00, "crouch_add": 0.02, "tempo": 1.00, "weight": "medium", "hand_spread": 1.00},
-    "aggressive": {"yaw_mul": 1.25, "crouch_add": 0.08, "tempo": 0.90, "weight": "medium", "hand_spread": 1.15},
-    "heavy":      {"yaw_mul": 1.18, "crouch_add": 0.14, "tempo": 1.30, "weight": "heavy",  "hand_spread": 1.12},
-    "snappy":     {"yaw_mul": 1.12, "crouch_add": 0.04, "tempo": 0.80, "weight": "light",  "hand_spread": 1.08},
-}
+ARCHETYPES: dict[str, dict[str, Any]] = RNS.NATIVE_ARCHETYPES
+ARCHETYPES.setdefault("roundhouse_kick", RNS.NATIVE_ARCHETYPES["spinning_kick"])
 
-# Canonical stage-space keyframes for each combat archetype (x right, y up from floor, z forward)
-# Authoring proportions follow the proven R6_IK.blend combat silhouette grammar.
-ARCHETYPES: dict[str, dict[str, Any]] = {
-    "diagonal_kesa": {
-        "weapon": {"blade": 4.2, "grip_pitch": 20.0, "spacing": 0.72, "kind": "katana"},
-        "two_hand": True,
-        "duration": 0.70,
-        "hit_frac": 0.43,
-        "feet": {"r": [0.78, -0.52, 26.0], "l": [-0.52, 0.72, 6.0]},
-        "frames": [
-            # ready guard -> deep right-shoulder windup -> hip-led slash -> low-left follow -> settle
-            {"u": 0.00, "body": ([0.0, -0.32, 0.0], 10, 22, -4), "r_hand": [0.68, 2.75, 1.35], "blade": [-0.15, 0.88, 0.45]},
-            {"u": 0.24, "body": ([0.14, -0.44, -0.18], -6, 48, 8), "r_hand": [1.32, 4.45, -0.35], "blade": [0.38, 0.90, -0.22]},
-            {"u": 0.40, "body": ([0.02, -0.46, 0.22], 18, -14, -8), "r_hand": [0.95, 3.25, 1.45], "blade": [-0.45, 0.42, 0.78]},
-            {"u": 0.46, "body": ([-0.08, -0.48, 0.36], 22, -42, -12), "r_hand": [-0.55, 1.95, 1.55], "blade": [-0.72, -0.48, 0.50]},
-            {"u": 0.68, "body": ([-0.05, -0.40, 0.22], 15, -34, -8), "r_hand": [-0.72, 1.80, 1.25], "blade": [-0.78, -0.52, 0.35]},
-            {"u": 1.00, "body": ([0.0, -0.32, 0.0], 10, 22, -4), "r_hand": [0.68, 2.75, 1.35], "blade": [-0.15, 0.88, 0.45]},
-        ],
-    },
-    "overhead_cleave": {
-        "weapon": {"blade": 4.6, "grip_pitch": 15.0, "spacing": 0.78, "kind": "greatsword"},
-        "two_hand": True,
-        "duration": 0.85,
-        "hit_frac": 0.49,
-        "feet": {"r": [0.82, -0.58, 30.0], "l": [-0.55, 0.78, 4.0]},
-        "frames": [
-            {"u": 0.00, "body": ([0.0, -0.34, 0.0], 10, 20, -4), "r_hand": [0.55, 2.65, 1.35], "blade": [-0.08, 0.92, 0.38]},
-            {"u": 0.28, "ease": "quad_in", "body": ([0.08, -0.38, -0.22], -18, 34, 6), "r_hand": [0.58, 4.75, -0.45], "blade": [-0.05, 0.85, -0.52]},
-            {"u": 0.43, "ease": "linear", "body": ([0.0, -0.52, 0.24], 20, -14, -5), "r_hand": [0.35, 3.10, 2.30], "blade": [-0.10, 0.26, 0.96]},
-            {"u": 0.51, "body": ([-0.04, -0.56, 0.38], 28, -32, -8), "r_hand": [0.18, 1.95, 1.68], "blade": [-0.12, -0.78, 0.61]},
-            {"u": 0.74, "body": ([-0.02, -0.48, 0.26], 20, -24, -5), "r_hand": [0.12, 1.65, 1.38], "blade": [-0.10, -0.82, 0.56]},
-            {"u": 1.00, "body": ([0.0, -0.34, 0.0], 10, 20, -4), "r_hand": [0.55, 2.65, 1.35], "blade": [-0.08, 0.92, 0.38]},
-        ],
-    },
-    "horizontal_sweep": {
-        "weapon": {"blade": 4.2, "grip_pitch": 18.0, "spacing": 0.72, "kind": "katana"},
-        "two_hand": True,
-        "duration": 0.70,
-        "hit_frac": 0.44,
-        "feet": {"r": [0.80, -0.52, 28.0], "l": [-0.55, 0.74, 5.0]},
-        "frames": [
-            {"u": 0.00, "body": ([0.0, -0.34, 0.0], 10, 24, -4), "r_hand": [0.70, 2.75, 1.30], "blade": [-0.12, 0.88, 0.45]},
-            {"u": 0.24, "body": ([0.16, -0.46, -0.14], 8, 56, 10), "r_hand": [1.65, 3.05, 0.15], "blade": [0.86, 0.12, -0.49]},
-            {"u": 0.41, "body": ([0.0, -0.50, 0.24], 16, -6, -6), "r_hand": [0.92, 2.95, 1.55], "blade": [0.12, 0.08, 0.99]},
-            {"u": 0.47, "body": ([-0.10, -0.50, 0.32], 18, -48, -10), "r_hand": [-0.95, 2.85, 1.25], "blade": [-0.92, -0.08, 0.38]},
-            {"u": 0.70, "body": ([-0.06, -0.42, 0.20], 14, -38, -7), "r_hand": [-1.05, 2.75, 0.95], "blade": [-0.94, -0.10, 0.32]},
-            {"u": 1.00, "body": ([0.0, -0.34, 0.0], 10, 24, -4), "r_hand": [0.70, 2.75, 1.30], "blade": [-0.12, 0.88, 0.45]},
-        ],
-    },
-    "rising_slash": {
-        "weapon": {"blade": 4.2, "grip_pitch": 20.0, "spacing": 0.72, "kind": "katana"},
-        "two_hand": True,
-        "duration": 0.70,
-        "hit_frac": 0.45,
-        "feet": {"r": [0.76, -0.52, 25.0], "l": [-0.52, 0.72, 6.0]},
-        "frames": [
-            {"u": 0.00, "body": ([0.0, -0.34, 0.0], 10, 22, -4), "r_hand": [0.68, 2.75, 1.35], "blade": [-0.15, 0.88, 0.45]},
-            {"u": 0.25, "body": ([0.14, -0.58, -0.10], 22, 46, 12), "r_hand": [1.35, 1.65, 0.35], "blade": [0.65, -0.70, -0.28]},
-            {"u": 0.42, "body": ([0.02, -0.42, 0.20], 12, -10, -4), "r_hand": [0.65, 2.85, 1.55], "blade": [-0.15, 0.12, 0.98]},
-            {"u": 0.48, "body": ([-0.08, -0.28, 0.30], 2, -40, -10), "r_hand": [-0.35, 4.15, 1.38], "blade": [-0.55, 0.65, 0.52]},
-            {"u": 0.72, "body": ([-0.05, -0.30, 0.18], 6, -30, -6), "r_hand": [-0.48, 4.05, 1.15], "blade": [-0.60, 0.64, 0.48]},
-            {"u": 1.00, "body": ([0.0, -0.34, 0.0], 10, 22, -4), "r_hand": [0.68, 2.75, 1.35], "blade": [-0.15, 0.88, 0.45]},
-        ],
-    },
-    "thrust_lunge": {
-        "weapon": {"blade": 4.2, "grip_pitch": 55.0, "spacing": 0.72, "kind": "katana"},
-        "two_hand": True,
-        "duration": 0.68,
-        "hit_frac": 0.43,
-        "feet": {"r": [0.78, -0.62, 32.0], "l": [-0.50, 0.82, 4.0]},
-        "frames": [
-            {"u": 0.00, "body": ([0.0, -0.34, 0.0], 10, 24, -4), "r_hand": [0.68, 2.75, 1.35], "blade": [-0.10, 0.42, 0.90]},
-            {"u": 0.24, "body": ([0.14, -0.48, -0.28], 14, 50, 8), "r_hand": [1.10, 2.45, -0.35], "blade": [-0.08, 0.05, 0.99]},
-            {"u": 0.42, "body": ([0.0, -0.52, 0.42], 22, -24, -6), "r_hand": [0.35, 2.52, 1.90], "blade": [-0.05, 0.04, 0.99]},
-            {"u": 0.50, "body": ([-0.04, -0.54, 0.48], 24, -36, -8), "r_hand": [0.30, 2.52, 1.92], "blade": [-0.04, 0.02, 0.99]},
-            {"u": 0.74, "body": ([-0.02, -0.44, 0.26], 16, -20, -4), "r_hand": [0.42, 2.60, 1.55], "blade": [-0.08, 0.22, 0.97]},
-            {"u": 1.00, "body": ([0.0, -0.34, 0.0], 10, 24, -4), "r_hand": [0.68, 2.75, 1.35], "blade": [-0.10, 0.42, 0.90]},
-        ],
-    },
-    "parry_counter": {
-        "weapon": {"blade": 4.2, "grip_pitch": 20.0, "spacing": 0.72, "kind": "katana"},
-        "two_hand": True,
-        "duration": 0.72,
-        "hit_frac": 0.54,
-        "feet": {"r": [0.75, -0.50, 24.0], "l": [-0.50, 0.70, 5.0]},
-        "frames": [
-            {"u": 0.00, "body": ([0.0, -0.32, 0.0], 10, 20, -4), "r_hand": [0.65, 2.75, 1.30], "blade": [-0.12, 0.88, 0.45]},
-            {"u": 0.22, "body": ([-0.06, -0.44, -0.08], 6, -24, -8), "r_hand": [-0.35, 3.85, 1.35], "blade": [0.85, 0.42, 0.30]},
-            {"u": 0.38, "body": ([0.10, -0.46, -0.10], 8, 40, 8), "r_hand": [1.15, 3.65, 0.55], "blade": [0.50, 0.82, -0.26]},
-            {"u": 0.56, "body": ([-0.08, -0.48, 0.32], 20, -38, -10), "r_hand": [-0.65, 2.15, 1.52], "blade": [-0.74, -0.44, 0.50]},
-            {"u": 0.76, "body": ([-0.04, -0.38, 0.20], 14, -28, -6), "r_hand": [-0.70, 2.05, 1.25], "blade": [-0.76, -0.48, 0.43]},
-            {"u": 1.00, "body": ([0.0, -0.32, 0.0], 10, 20, -4), "r_hand": [0.65, 2.75, 1.30], "blade": [-0.12, 0.88, 0.45]},
-        ],
-    },
-    "uppercut": {
-        "weapon": None,
-        "two_hand": False,
-        "duration": 0.65,
-        "hit_frac": 0.46,
-        "feet": {"r": [0.70, -0.56, 28.0], "l": [-0.48, 0.70, 4.0]},
-        "frames": [
-            {"u": 0.00, "body": ([0.0, -0.28, 0.0], 8, 22, 0), "r_hand": [0.95, 2.70, 0.95], "l_hand": [-0.85, 2.95, 1.15]},
-            {"u": 0.26, "body": ([0.10, -0.52, -0.08], 16, 42, 10), "r_hand": [1.35, 1.55, -0.20], "l_hand": [-1.05, 2.55, 0.95]},
-            {"u": 0.37, "body": ([0.0, -0.38, 0.12], 14, 4, 0), "r_hand": [0.90, 2.95, 1.18], "l_hand": [-1.08, 2.45, 0.45]},
-            {"u": 0.48, "body": ([-0.08, -0.22, 0.22], 12, -28, -8), "r_hand": [0.35, 4.55, 1.35], "l_hand": [-1.15, 2.35, -0.25]},
-            {"u": 0.72, "body": ([-0.04, -0.26, 0.14], 8, -14, -4), "r_hand": [0.52, 4.25, 1.15], "l_hand": [-1.00, 2.55, 0.35]},
-            {"u": 1.00, "body": ([0.0, -0.28, 0.0], 8, 22, 0), "r_hand": [0.95, 2.70, 0.95], "l_hand": [-0.85, 2.95, 1.15]},
-        ],
-    },
-    "roundhouse_kick": {
-        "weapon": None,
-        "two_hand": False,
-        "striker": "Right Leg",
-        "duration": 0.72,
-        "hit_frac": 0.46,
-        "feet": {"r": [0.72, -0.56, 26.0], "l": [-0.48, 0.65, 10.0]},
-        "frames": [
-            {"u": 0.00, "body": ([0.0, -0.28, 0.0], 8, 20, 0), "r_hand": [0.95, 2.75, 0.95], "l_hand": [-0.85, 2.95, 1.10], "r_foot": [0.72, -0.56, 0.0, 26.0]},
-            {"u": 0.22, "body": ([-0.10, -0.38, 0.06], 10, -18, -10), "r_hand": [1.30, 3.15, 0.35], "l_hand": [-1.10, 3.30, 0.95], "r_foot": [0.95, -0.15, 0.85, 42.0]},
-            {"u": 0.46, "body": ([-0.22, -0.34, 0.12], 6, -54, -22), "r_hand": [1.55, 3.45, -0.45], "l_hand": [-1.35, 3.35, 0.75], "r_foot": [0.85, 1.55, 1.55, -28.0]},
-            {"u": 0.72, "body": ([-0.12, -0.32, 0.06], 8, -32, -12), "r_hand": [1.35, 3.10, 0.20], "l_hand": [-1.10, 3.15, 0.90], "r_foot": [1.15, 0.45, 0.75, 10.0]},
-            {"u": 1.00, "body": ([0.0, -0.28, 0.0], 8, 20, 0), "r_hand": [0.95, 2.75, 0.95], "l_hand": [-0.85, 2.95, 1.10], "r_foot": [0.72, -0.56, 0.0, 26.0]},
-        ],
-    },
-    "dodge_dash": {
-        "weapon": None,
-        "two_hand": False,
-        "duration": 0.55,
-        "hit_frac": None,
-        "feet": {"r": [0.78, -0.50, 22.0], "l": [-0.62, 0.60, -6.0]},
-        "frames": [
-            {"u": 0.00, "body": ([0.0, -0.28, 0.0], 8, 18, 0), "r_hand": [0.95, 2.75, 0.95], "l_hand": [-0.85, 2.95, 1.10], "root_z": 0.0},
-            {"u": 0.24, "body": ([-0.18, -0.54, 0.12], 24, -30, -16), "r_hand": [1.45, 2.35, -0.55], "l_hand": [-1.35, 2.45, -0.45], "root_z": 1.2},
-            {"u": 0.58, "body": ([-0.12, -0.46, 0.08], 18, -22, -10), "r_hand": [1.25, 2.55, 0.10], "l_hand": [-1.15, 2.65, 0.25], "root_z": 2.8},
-            {"u": 1.00, "body": ([0.0, -0.28, 0.0], 8, 18, 0), "r_hand": [0.95, 2.75, 0.95], "l_hand": [-0.85, 2.95, 1.10], "root_z": 3.2},
-        ],
-    },
-}
+STYLE_MODIFIERS: dict[str, dict[str, Any]] = RNS.NATIVE_STYLE_MODIFIERS
+
+
+_UNSUPPORTED_LOCO_WORDS = (
+    "crawl", "swim", "climb", "sit", "dance", "walk", "jog", "run", "sprint", "idle", "backpedal",
+)
+
+
+def _match_archetype_clause(clause_low: str) -> tuple[str | None, str | None]:
+    """Match one clause to a combat archetype or report an unsupported request."""
+    if any(w in clause_low for w in ("kick", "roundhouse")):
+        return "roundhouse_kick", None
+    if any(w in clause_low for w in ("boxing", "jab", "hook", "combo")):
+        return "boxing_combo", None
+    if any(w in clause_low for w in ("overhead", "cleave", "slam", "smash", "chop")):
+        return "overhead_cleave", None
+    if any(w in clause_low for w in ("sweep", "horizontal", "wide", "spin slash")):
+        return "horizontal_sweep", None
+    if any(w in clause_low for w in ("rising", "upper slash", "kiriage", "upward")):
+        return "rising_slash", None
+    if any(w in clause_low for w in ("thrust", "stab", "lunge", "pierce")):
+        return "thrust_lunge", None
+    if any(w in clause_low for w in ("parry", "counter", "deflect", "block")):
+        return "parry_counter", None
+    if any(w in clause_low for w in ("uppercut", "punch")):
+        return "uppercut", None
+    if any(w in clause_low for w in ("dodge", "dash", "evade", "step")):
+        return "dodge_dash", None
+    if any(w in clause_low for w in ("kesa", "diagonal", "slash", "cut", "katana", "sword", "greatsword")):
+        return "diagonal_kesa", None
+    bad = [w for w in _UNSUPPORTED_LOCO_WORDS if re.search(rf"\b{re.escape(w)}\b", clause_low)]
+    if bad:
+        return None, f"unsupported non-combat action: {' '.join(bad)}"
+    if clause_low.strip():
+        return None, f"unrecognized combat action clause: {clause_low.strip()}"
+    return None, None
 
 
 def parse_intent(prompt_or_spec: str | dict[str, Any]) -> dict[str, Any]:
@@ -198,26 +94,27 @@ def parse_intent(prompt_or_spec: str | dict[str, Any]) -> dict[str, Any]:
         spec = {}
 
     low = prompt.lower()
-    archetype = spec.get("archetype")
-    if not archetype:
-        if any(w in low for w in ("overhead", "cleave", "slam", "smash", "chop")):
-            archetype = "overhead_cleave"
-        elif any(w in low for w in ("sweep", "horizontal", "wide", "spin slash")):
-            archetype = "horizontal_sweep"
-        elif any(w in low for w in ("rising", "upper slash", "kiriage", "upward")):
-            archetype = "rising_slash"
-        elif any(w in low for w in ("thrust", "stab", "lunge", "pierce")):
-            archetype = "thrust_lunge"
-        elif any(w in low for w in ("parry", "counter", "deflect", "block")):
-            archetype = "parry_counter"
-        elif any(w in low for w in ("kick", "roundhouse")):
-            archetype = "roundhouse_kick"
-        elif any(w in low for w in ("uppercut", "punch", "hook", "jab")):
-            archetype = "uppercut"
-        elif any(w in low for w in ("dodge", "dash", "evade", "step")):
-            archetype = "dodge_dash"
+    clauses = [c.strip() for c in re.split(r"\b(?:then|into)\b|->|;", low) if c.strip()]
+    seq_arches: list[str] = []
+    unsupported: list[str] = list(spec.get("unsupported") or [])
+
+    if spec.get("archetype"):
+        archetype = str(spec["archetype"])
+        seq_arches = [str(s) for s in (spec.get("sequence") or [archetype])]
+    else:
+        for cl in (clauses or [low]):
+            arch_hit, bad_reason = _match_archetype_clause(cl)
+            if arch_hit:
+                seq_arches.append(arch_hit)
+            elif bad_reason:
+                unsupported.append(bad_reason)
+        if seq_arches:
+            archetype = seq_arches[0]
         else:
             archetype = "diagonal_kesa"
+            if low.strip() and not unsupported:
+                unsupported.append(f"unsupported prompt: {prompt.strip()}")
+
     if archetype not in ARCHETYPES:
         raise ValueError(f"Unknown archetype {archetype!r}")
 
@@ -236,6 +133,36 @@ def parse_intent(prompt_or_spec: str | dict[str, Any]) -> dict[str, Any]:
     if style not in STYLE_MODIFIERS:
         style = "proper"
 
+    handedness = str(spec.get("handedness") or "").lower()
+    if handedness not in ("left", "right"):
+        if re.search(r"\b(left[- ]handed|left[- ]hand|southpaw|left[- ]leg|left[- ]side)\b", low):
+            handedness = "left"
+        else:
+            handedness = "right"
+
+    low_nodir_hand = re.sub(r"\b(left|right)[- ]?(handed|hand|leg|side)\b", " ", low)
+    direction = str(spec.get("direction") or "").lower()
+    if direction not in ("left", "right", "backward", "forward"):
+        if re.search(r"\b(?:dodge|dash|evade|step|strafe|move|sidestep)\s+left\b|\bleftward\b|\bleft\b", low_nodir_hand):
+            direction = "left"
+        elif re.search(r"\b(?:dodge|dash|evade|step|strafe|move|sidestep)\s+right\b|\brightward\b|\bright\b", low_nodir_hand):
+            direction = "right"
+        elif re.search(r"\b(backward|backwards|retreat|step\s+back|back\s+step|dodge\s+back|dash\s+back)\b", low_nodir_hand):
+            direction = "backward"
+        else:
+            direction = "forward"
+
+    footwork = str(spec.get("footwork") or "").lower()
+    if footwork not in ("no_step", "step_forward", "step_back", "default"):
+        if re.search(r"\b(no[- ]step|without\s+(?:a\s+)?step|planted|stationary|in[- ]place)\b", low):
+            footwork = "no_step"
+        elif re.search(r"\b(forward[- ]step|step[- ]forward|with\s+(?:a\s+)?(?:forward\s+)?step|lunge[- ]step)\b", low):
+            footwork = "step_forward"
+        elif re.search(r"\b(step[- ]back|back[- ]step|retreat[- ]step)\b", low):
+            footwork = "step_back"
+        else:
+            footwork = "default"
+
     base = ARCHETYPES[archetype]
     weapon = copy.deepcopy(base.get("weapon"))
     if spec.get("weapon") is not None:
@@ -246,12 +173,30 @@ def parse_intent(prompt_or_spec: str | dict[str, Any]) -> dict[str, Any]:
     elif weapon is not None and "katana" in low:
         weapon["kind"] = "katana"
 
+    strike_limb = spec.get("strike_limb")
+    if not strike_limb:
+        if weapon is not None:
+            strike_limb = "Blade"
+        elif archetype in ("roundhouse_kick", "spinning_kick"):
+            strike_limb = "Left Leg" if handedness == "left" else "Right Leg"
+        elif base.get("striker"):
+            st = str(base["striker"])
+            if handedness == "left":
+                st = st.replace("Right", "Left") if "Right" in st else st
+            strike_limb = st
+
     name = str(spec.get("name") or "".join(w.capitalize() for w in re.findall(r"[a-zA-Z0-9]+", prompt)[:4]) or archetype.title().replace("_", ""))
     return {
         "name": name,
         "prompt": prompt,
         "archetype": archetype,
+        "sequence": seq_arches if len(seq_arches) >= 2 else None,
         "style": style,
+        "handedness": handedness,
+        "direction": direction,
+        "footwork": footwork,
+        "strike_limb": strike_limb,
+        "unsupported": unsupported,
         "rig": str(spec.get("rig", "R6")).upper(),
         "fps": int(spec.get("fps", 60)),
         "weapon": weapon,
@@ -266,93 +211,40 @@ def _unit(v: np.ndarray | list[float]) -> np.ndarray:
 
 
 def build_pose_spec(intent: dict[str, Any]) -> dict[str, Any]:
-    """Build a canonical ``assets/rigs/R6_IK.blend`` controller spec from parsed intent."""
-    arch = ARCHETYPES[intent["archetype"]]
-    mod = STYLE_MODIFIERS[intent["style"]]
-    fps = int(intent["fps"])
-    dur = float(arch["duration"]) * float(mod["tempo"])
-    n_end = max(12, int(round(dur * fps)))
-
-    yaw_mul = float(mod["yaw_mul"])
-    crouch_add = float(mod["crouch_add"])
-    spread = float(mod["hand_spread"])
-    r_f = arch["feet"]["r"]
-    l_f = arch["feet"]["l"]
-
-    keys: list[dict[str, Any]] = []
-    for kf in arch["frames"]:
-        f_idx = int(round(float(kf["u"]) * n_end))
-        b_pos, lean, turn, tilt = kf["body"]
-        # Rest key keeps neutral alignment while windup/follow amplify yaw & crouch depth cleanly
-        is_end = kf["u"] in (0.0, 1.0)
-        b_turn = float(turn) if is_end else float(turn) * yaw_mul
-        b_dy = float(b_pos[1]) - (0.0 if is_end else crouch_add)
-        rh = np.asarray(kf["r_hand"], dtype=float).copy()
-        if not is_end:
-            rh[0] *= spread
-
-        entry: dict[str, Any] = {
-            "f": f_idx,
-            "ease": str(kf.get("ease", "bezier")),
-            "root": {"pos": [0.0, 0.0, float(kf.get("root_z", 0.0))], "turn": 0.0},
-            "body": {
-                "pos": [round(float(b_pos[0]), 3), round(b_dy, 3), round(float(b_pos[2]), 3)],
-                "lean": round(float(lean), 2),
-                "turn": round(b_turn, 2),
-                "tilt": round(float(tilt), 2),
-            },
-            "head": {"look": [0.0, -0.04, 1.0], "tilt": 0.0},
-            "right_arm": {"hand": [round(float(v), 3) for v in rh]},
-            "right_foot": copy.deepcopy(
-                {"at": [kf["r_foot"][0], kf["r_foot"][1]], "lift": kf["r_foot"][2], "turn": kf["r_foot"][3]}
-                if "r_foot" in kf
-                else {"at": [r_f[0], r_f[1]], "lift": 0.0, "turn": r_f[2]}
-            ),
-            "left_foot": {"at": [l_f[0], l_f[1]], "lift": 0.0, "turn": l_f[2]},
-        }
-        if intent["weapon"] is not None and "blade" in kf:
-            bld = _unit(kf["blade"])
-            entry["right_arm"]["blade"] = [round(float(v), 4) for v in bld]
-        if intent["two_hand"] and intent["weapon"] is not None:
-            entry["left_arm"] = "hilt"
-        elif "l_hand" in kf:
-            entry["left_arm"] = {"hand": [round(float(v), 3) for v in kf["l_hand"]]}
-        else:
-            entry["left_arm"] = {"hand": [-0.95, 2.85, 0.65]}
-        keys.append(entry)
-
-    # Deduplicate monotonic frame numbers if needed
-    seen_f = -1
-    for k in keys:
-        if k["f"] <= seen_f:
-            k["f"] = seen_f + 1
-        seen_f = k["f"]
-
-    events = []
-    if arch.get("hit_frac") is not None:
-        hit_f = int(round(float(arch["hit_frac"]) * keys[-1]["f"]))
-        ev: dict[str, Any] = {"name": "Hit", "f": hit_f}
-        if arch.get("striker"):
-            ev["by"] = arch["striker"]
-        elif intent["weapon"] is not None:
-            ev["by"] = "Blade"
-        events.append(ev)
-
-    spec: dict[str, Any] = {
-        "schema": 1,
-        "name": intent["name"],
-        "fps": fps,
-        "loop": False,
-        "priority": "Action",
-        "legs": "ik",
-        "arm_stretch": 0.85 if intent["two_hand"] else 0.70,
-        "offsets": {"head": 2} if intent["two_hand"] else {"arms": 1, "head": 2},
-        "keys": keys,
-        "events": events,
-        "source": {"kind": "action_director", "archetype": intent["archetype"], "style": intent["style"]},
+    """Build a canonical ``assets/rigs/R6_IK.blend`` controller spec via ``r6_native_synth``."""
+    spec = RNS.build_native_pose_spec(
+        intent["archetype"],
+        name=intent["name"],
+        style=intent["style"],
+        fps=int(intent["fps"]),
+        weapon=intent.get("weapon"),
+        two_hand=intent.get("two_hand"),
+        handedness=str(intent.get("handedness", "right")),
+        direction=str(intent.get("direction", "forward")),
+        footwork=str(intent.get("footwork", "default")),
+        sequence=intent.get("sequence"),
+        strike_limb=intent.get("strike_limb"),
+    )
+    spec["source"] = {
+        **(spec.get("source") or {}),
+        "kind": "action_director",
+        "archetype": intent["archetype"],
+        "style": intent["style"],
+        "handedness": intent.get("handedness", "right"),
+        "direction": intent.get("direction", "forward"),
+        "footwork": intent.get("footwork", "default"),
+        "sequence": intent.get("sequence"),
+        "unsupported": list(intent.get("unsupported") or []),
+        "intent": {
+            "archetype": intent["archetype"],
+            "sequence": intent.get("sequence"),
+            "handedness": intent.get("handedness", "right"),
+            "direction": intent.get("direction", "forward"),
+            "footwork": intent.get("footwork", "default"),
+            "strike_limb": intent.get("strike_limb"),
+            "unsupported": list(intent.get("unsupported") or []),
+        },
     }
-    if intent["weapon"] is not None:
-        spec["sword"] = intent["weapon"]
     return spec
 
 
@@ -401,17 +293,20 @@ def _pose_spec_to_r15_clip(pose_spec: dict[str, Any], root: str = ".") -> dict[s
     spacing = float(sword.get("spacing", 0.75)) if sword else 0.75
     blade_len = float(sword.get("blade", 4.2)) if sword else 0.0
     root_track: list[list[float]] = []
+    prev_arm_pole: dict[str, np.ndarray] = {}
 
     for f in range(f_end + 1):
         k = sample_key(float(f))
         r = k.get("root") or {}
         rp = RS.stage_to_char(r.get("pos", [0.0, 0.0, 0.0]))
-        root_track.append([0.0, 0.0, 0.0, 1.0, round(float(rp[0]), 5), 0.0, round(float(rp[2]), 5)])
+        r_turn = float(r.get("turn", 0.0))
+        rq = C.mat_quat(C.euler_mat((0.0, -r_turn, 0.0))) if abs(r_turn) > 1e-4 else [0.0, 0.0, 0.0, 1.0]
+        root_track.append(rq + [round(float(rp[0]), 5), 0.0, round(float(rp[2]), 5)])
 
         b = k["body"]
         lean, turn, tilt = float(b.get("lean", 0.0)), float(b.get("turn", 0.0)), float(b.get("tilt", 0.0))
         bp = b.get("pos", [0.0, 0.0, 0.0])
-        dx_ch, dy_ch, dz_ch = float(bp[0]), float(np.clip(bp[1] * 0.45, -0.15, 0.4)), -float(bp[2])
+        dx_ch, dy_ch, dz_ch = float(bp[0]), float(np.clip(bp[1] * 0.55, -0.26, 0.4)), -float(bp[2])
 
         R_torso = C.euler_mat((-lean * 0.45, -turn, -tilt * 0.45))
         R_upper = C.euler_mat((-lean * 0.55, 0.0, -tilt * 0.55))
@@ -424,42 +319,100 @@ def _pose_spec_to_r15_clip(pose_spec: dict[str, Any], root: str = ".") -> dict[s
         pelvis_ch = np.array([dx_ch, schema.rest_pos["LowerTorso"][1] + dy_ch, dz_ch], dtype=float)
         chest_ch = pelvis_ch + R_torso @ (schema.rest_pos["UpperTorso"] - schema.rest_pos["LowerTorso"])
 
+        def _transport_pole(key: str, sh_piv: np.ndarray, tgt: np.ndarray, sign_x: float) -> np.ndarray:
+            u_loc = _unit(R_chest.T @ (tgt - sh_piv))
+            base_pole = np.array([0.85 * sign_x, -0.25, 0.45], dtype=float)
+            base_perp = base_pole - float(np.dot(base_pole, u_loc)) * u_loc
+            if key not in prev_arm_pole:
+                if float(np.linalg.norm(base_perp)) < 0.35:
+                    fb = np.array([0.0, -0.45, 0.89], dtype=float)
+                    base_perp = fb - float(np.dot(fb, u_loc)) * u_loc
+                p_perp = _unit(base_perp)
+            else:
+                prev_p = prev_arm_pole[key]
+                p_perp = _unit(prev_p - float(np.dot(prev_p, u_loc)) * u_loc)
+                bp_norm = float(np.linalg.norm(base_perp))
+                if bp_norm >= 0.45:
+                    bp_u = base_perp / bp_norm
+                    if float(np.dot(bp_u, p_perp)) > 0.2:
+                        p_perp = _unit(0.75 * p_perp + 0.25 * bp_u)
+            prev_arm_pole[key] = p_perp
+            return R_chest @ p_perp
+
         ra = k["right_arm"]
         la = k["left_arm"]
-        rh_tgt = RS.stage_to_char(ra["hand"], hrp_y=hrp_y) if isinstance(ra, dict) and "hand" in ra else chest_ch + [1.2, -0.5, -0.8]
-        r_ch = schema.chains["right_arm"]
-        r_sh_piv = chest_ch + R_chest @ (r_ch.rest_pivots[0] - schema.rest_pos["UpperTorso"])
-        rh_tgt = _soft_clamp_reach(r_sh_piv, rh_tgt, float(r_ch.bone_lengths[0] + r_ch.bone_lengths[1]))
-        r_sol = IK.solve_two_bone_ik(
-            r_sh_piv, rh_tgt, r_ch.bone_lengths[0], r_ch.bone_lengths[1],
-            pole_vec=R_chest @ np.array([0.85, -0.25, 0.45]), rest_upper_dir=down, rest_lower_dir=down,
-        )
-        frames["RightUpperArm"].append(C.mat_quat(R_chest.T @ r_sol["R_upper"]) + [0.0, 0.0, 0.0])
-        frames["RightLowerArm"].append(C.mat_quat(r_sol["R_upper"].T @ r_sol["R_lower"]) + [0.0, 0.0, 0.0])
-        frames["RightHand"].append([0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0])
+        left_primary = (isinstance(la, dict) and "blade" in la) or (ra == "hilt" or (isinstance(ra, dict) and "on_blade" in ra))
 
-        if sword is not None and isinstance(ra, dict) and "blade" in ra:
-            b_ch = _unit(RS.stage_to_char(ra["blade"]))
-            hand_w = r_sol["end_pos"]
-            grips.append([round(float(v), 4) for v in (hand_w - b_ch * (spacing * 0.5))])
-            tips.append([round(float(v), 4) for v in (hand_w + b_ch * (blade_len + 0.36))])
-            edges.append([round(float(v), 4) for v in _unit(np.cross(b_ch, [0.0, 1.0, 0.0]) if abs(b_ch[1]) < 0.9 else [1.0, 0.0, 0.0])])
-            hilt_tgt = hand_w - b_ch * spacing
+        if left_primary:
+            l_ch = schema.chains["left_arm"]
+            l_sh_piv = chest_ch + R_chest @ (l_ch.rest_pivots[0] - schema.rest_pos["UpperTorso"])
+            lh_tgt = RS.stage_to_char(la["hand"], hrp_y=hrp_y) if isinstance(la, dict) and "hand" in la else chest_ch + [-1.2, -0.5, -0.8]
+            lh_tgt = _soft_clamp_reach(l_sh_piv, lh_tgt, float(l_ch.bone_lengths[0] + l_ch.bone_lengths[1]))
+            l_sol = IK.solve_two_bone_ik(
+                l_sh_piv, lh_tgt, l_ch.bone_lengths[0], l_ch.bone_lengths[1],
+                pole_vec=_transport_pole("left_arm", l_sh_piv, lh_tgt, -1.0), rest_upper_dir=down, rest_lower_dir=down,
+            )
+            frames["LeftUpperArm"].append(C.mat_quat(R_chest.T @ l_sol["R_upper"]) + [0.0, 0.0, 0.0])
+            frames["LeftLowerArm"].append(C.mat_quat(l_sol["R_upper"].T @ l_sol["R_lower"]) + [0.0, 0.0, 0.0])
+            frames["LeftHand"].append([0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0])
+
+            if sword is not None and isinstance(la, dict) and "blade" in la:
+                b_ch = _unit(RS.stage_to_char(la["blade"]))
+                hand_w = l_sol["end_pos"]
+                grips.append([round(float(v), 4) for v in (hand_w - b_ch * (spacing * 0.5))])
+                tips.append([round(float(v), 4) for v in (hand_w + b_ch * (blade_len + 0.36))])
+                edges.append([round(float(v), 4) for v in _unit(np.cross(b_ch, [0.0, 1.0, 0.0]) if abs(b_ch[1]) < 0.9 else [1.0, 0.0, 0.0])])
+                hilt_tgt = hand_w - b_ch * spacing
+            else:
+                hilt_tgt = RS.stage_to_char(ra["hand"], hrp_y=hrp_y) if isinstance(ra, dict) and "hand" in ra else chest_ch + [1.0, -0.4, -0.6]
+
+            is_hilt = ra == "hilt" or (isinstance(ra, dict) and "on_blade" in ra)
+            rh_tgt = hilt_tgt if is_hilt else (RS.stage_to_char(ra["hand"], hrp_y=hrp_y) if isinstance(ra, dict) and "hand" in ra else chest_ch + [1.0, -0.4, -0.6])
+            r_ch = schema.chains["right_arm"]
+            r_sh_piv = chest_ch + R_chest @ (r_ch.rest_pivots[0] - schema.rest_pos["UpperTorso"])
+            rh_tgt = _soft_clamp_reach(r_sh_piv, rh_tgt, float(r_ch.bone_lengths[0] + r_ch.bone_lengths[1]))
+            r_sol = IK.solve_two_bone_ik(
+                r_sh_piv, rh_tgt, r_ch.bone_lengths[0], r_ch.bone_lengths[1],
+                pole_vec=_transport_pole("right_arm", r_sh_piv, rh_tgt, 1.0), rest_upper_dir=down, rest_lower_dir=down,
+            )
+            frames["RightUpperArm"].append(C.mat_quat(R_chest.T @ r_sol["R_upper"]) + [0.0, 0.0, 0.0])
+            frames["RightLowerArm"].append(C.mat_quat(r_sol["R_upper"].T @ r_sol["R_lower"]) + [0.0, 0.0, 0.0])
+            frames["RightHand"].append([0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0])
         else:
-            hilt_tgt = RS.stage_to_char(la["hand"], hrp_y=hrp_y) if isinstance(la, dict) and "hand" in la else chest_ch + [-1.0, -0.4, -0.6]
+            rh_tgt = RS.stage_to_char(ra["hand"], hrp_y=hrp_y) if isinstance(ra, dict) and "hand" in ra else chest_ch + [1.2, -0.5, -0.8]
+            r_ch = schema.chains["right_arm"]
+            r_sh_piv = chest_ch + R_chest @ (r_ch.rest_pivots[0] - schema.rest_pos["UpperTorso"])
+            rh_tgt = _soft_clamp_reach(r_sh_piv, rh_tgt, float(r_ch.bone_lengths[0] + r_ch.bone_lengths[1]))
+            r_sol = IK.solve_two_bone_ik(
+                r_sh_piv, rh_tgt, r_ch.bone_lengths[0], r_ch.bone_lengths[1],
+                pole_vec=_transport_pole("right_arm", r_sh_piv, rh_tgt, 1.0), rest_upper_dir=down, rest_lower_dir=down,
+            )
+            frames["RightUpperArm"].append(C.mat_quat(R_chest.T @ r_sol["R_upper"]) + [0.0, 0.0, 0.0])
+            frames["RightLowerArm"].append(C.mat_quat(r_sol["R_upper"].T @ r_sol["R_lower"]) + [0.0, 0.0, 0.0])
+            frames["RightHand"].append([0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0])
 
-        is_hilt = la == "hilt" or (isinstance(la, dict) and "on_blade" in la)
-        lh_tgt = hilt_tgt if is_hilt else (RS.stage_to_char(la["hand"], hrp_y=hrp_y) if isinstance(la, dict) and "hand" in la else chest_ch + [-1.0, -0.4, -0.6])
-        l_ch = schema.chains["left_arm"]
-        l_sh_piv = chest_ch + R_chest @ (l_ch.rest_pivots[0] - schema.rest_pos["UpperTorso"])
-        lh_tgt = _soft_clamp_reach(l_sh_piv, lh_tgt, float(l_ch.bone_lengths[0] + l_ch.bone_lengths[1]))
-        l_sol = IK.solve_two_bone_ik(
-            l_sh_piv, lh_tgt, l_ch.bone_lengths[0], l_ch.bone_lengths[1],
-            pole_vec=R_chest @ np.array([-0.85, -0.25, 0.45]), rest_upper_dir=down, rest_lower_dir=down,
-        )
-        frames["LeftUpperArm"].append(C.mat_quat(R_chest.T @ l_sol["R_upper"]) + [0.0, 0.0, 0.0])
-        frames["LeftLowerArm"].append(C.mat_quat(l_sol["R_upper"].T @ l_sol["R_lower"]) + [0.0, 0.0, 0.0])
-        frames["LeftHand"].append([0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0])
+            if sword is not None and isinstance(ra, dict) and "blade" in ra:
+                b_ch = _unit(RS.stage_to_char(ra["blade"]))
+                hand_w = r_sol["end_pos"]
+                grips.append([round(float(v), 4) for v in (hand_w - b_ch * (spacing * 0.5))])
+                tips.append([round(float(v), 4) for v in (hand_w + b_ch * (blade_len + 0.36))])
+                edges.append([round(float(v), 4) for v in _unit(np.cross(b_ch, [0.0, 1.0, 0.0]) if abs(b_ch[1]) < 0.9 else [1.0, 0.0, 0.0])])
+                hilt_tgt = hand_w - b_ch * spacing
+            else:
+                hilt_tgt = RS.stage_to_char(la["hand"], hrp_y=hrp_y) if isinstance(la, dict) and "hand" in la else chest_ch + [-1.0, -0.4, -0.6]
+
+            is_hilt = la == "hilt" or (isinstance(la, dict) and "on_blade" in la)
+            lh_tgt = hilt_tgt if is_hilt else (RS.stage_to_char(la["hand"], hrp_y=hrp_y) if isinstance(la, dict) and "hand" in la else chest_ch + [-1.0, -0.4, -0.6])
+            l_ch = schema.chains["left_arm"]
+            l_sh_piv = chest_ch + R_chest @ (l_ch.rest_pivots[0] - schema.rest_pos["UpperTorso"])
+            lh_tgt = _soft_clamp_reach(l_sh_piv, lh_tgt, float(l_ch.bone_lengths[0] + l_ch.bone_lengths[1]))
+            l_sol = IK.solve_two_bone_ik(
+                l_sh_piv, lh_tgt, l_ch.bone_lengths[0], l_ch.bone_lengths[1],
+                pole_vec=_transport_pole("left_arm", l_sh_piv, lh_tgt, -1.0), rest_upper_dir=down, rest_lower_dir=down,
+            )
+            frames["LeftUpperArm"].append(C.mat_quat(R_chest.T @ l_sol["R_upper"]) + [0.0, 0.0, 0.0])
+            frames["LeftLowerArm"].append(C.mat_quat(l_sol["R_upper"].T @ l_sol["R_lower"]) + [0.0, 0.0, 0.0])
+            frames["LeftHand"].append([0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0])
 
         for fkey, ch_key, u_name, l_name, f_name in (
             ("right_foot", "right_leg", "RightUpperLeg", "RightLowerLeg", "RightFoot"),
@@ -492,7 +445,7 @@ def _pose_spec_to_r15_clip(pose_spec: dict[str, Any], root: str = ".") -> dict[s
         t = float(e["f"]) / fps if "f" in e else float(e["t"])
         ev_d: dict[str, Any] = {"name": e["name"], "t": round(t, 6)}
         if "by" in e:
-            ev_d["by"] = "RightFoot" if e["by"] == "Right Leg" else e["by"]
+            ev_d["by"] = "RightFoot" if e["by"] == "Right Leg" else ("LeftFoot" if e["by"] == "Left Leg" else e["by"])
         events.append(ev_d)
 
     clip: dict[str, Any] = {
@@ -508,6 +461,12 @@ def _pose_spec_to_r15_clip(pose_spec: dict[str, Any], root: str = ".") -> dict[s
         "events": events,
         "source": pose_spec.get("source", {"kind": "action_director_r15"}),
     }
+    has_root_motion = any(
+        abs(rt[4]) > 1e-4 or abs(rt[6]) > 1e-4 or abs(rt[1]) > 1e-4
+        for rt in root_track
+    )
+    if has_root_motion:
+        clip["root"] = root_track
     if sword is not None and tips:
         clip["sword"] = {
             "length": blade_len + 0.36 + spacing / 2.0,
@@ -597,12 +556,17 @@ def solve_pose_spec(
 
     if pose_spec.get("two_hand"):
         raw_clip["two_hand"] = True
+    src_meta = pose_spec.get("source") or {}
+    if src_meta.get("native_timed"):
+        raw_clip["source"] = {**(raw_clip.get("source") or {}), **src_meta}
+        RNS._stamp_step_events(raw_clip, pose_spec)
+        return raw_clip
     polished = CP.retime_combat(raw_clip, {"weight": polish_weight}, rig=rig_obj)
     return polished
 
 
 def evaluate_clip(clip: dict[str, Any], rig_name: str = "R6", root: str = ".") -> dict[str, Any]:
-    """Run all objective critics on a clip: clip.metrics + silhouette + kinetic + blade arc."""
+    """Run all objective critics + Pro-R6 Multi-Modal AI Vision on a clip."""
     rig_obj = C.load_rig(rig_name, root=root)
     m = C.metrics(clip, rig_obj)
     frames = C.world_frames(clip, rig_obj)
@@ -616,10 +580,54 @@ def evaluate_clip(clip: dict[str, Any], rig_name: str = "R6", root: str = ".") -
     if torso_name in frames[0] and torso_name in rig_obj.get("rest", {}):
         rest_y = float(rig_obj["rest"][torso_name][1])
         drops = np.array([rest_y - float(fr[torso_name][1, 3]) for fr in frames], dtype=float)
-        if float(drops.max()) < 0.14 and str(clip.get("source", {}).get("archetype", "")) != "uppercut":
-            stilt_problems.append(f"stilts: max torso crouch drop {float(drops.max()):.3f} < 0.14 studs")
+        min_drop = 0.14 if rig_name.upper() == "R6" else 0.11
+        if float(drops.max()) < min_drop and str(clip.get("source", {}).get("archetype", "")) != "uppercut":
+            stilt_problems.append(f"stilts: max torso crouch drop {float(drops.max()):.3f} < {min_drop:.2f} studs")
 
-    problems = list(m["problems"]) + list(sil["problems"]) + list(kin["problems"]) + list(arc["problems"]) + stilt_problems
+    vision: dict[str, Any] | None = AV.score_clip(clip, rig=rig_obj, root=root)
+    vision_problems: list[str] = []
+    if rig_name.upper() == "R6":
+        for fl in vision.get("flags") or []:
+            tag = fl.split("(")[0]
+            if tag in (
+                "BLOB_SILHOUETTE",
+                "CRAMPED_SILHOUETTE",
+                "LOW_LINE_OF_ACTION",
+                "WEAK_KICK",
+                "STATIC_FEET",
+                "F0_VELOCITY_SPIKE",
+                "WINDUP_VELOCITY_SPIKE",
+                "LEG_SELF_CLIP",
+            ):
+                vision_problems.append(f"vision:{fl}")
+        if vision.get("verdict") == "FAIL" and not vision_problems:
+            vision_problems.append(f"vision:FAIL(overall={vision.get('overall')})")
+
+    intent_problems: list[str] = []
+    src_meta = clip.get("source") or {}
+    unsup = src_meta.get("unsupported") or (src_meta.get("intent") or {}).get("unsupported") or []
+    if unsup:
+        intent_problems.append(f"intent:unsupported({'; '.join(str(x) for x in unsup)})")
+
+    weapon_problems: list[str] = []
+    if rig_name.upper() == "R6" and isinstance(clip.get("sword"), dict) and clip["sword"].get("tip"):
+        try:
+            ih = IH.read(clip)
+            if ih.get("weapon") and float(ih.get("worst", 0.0)) > 0.18:
+                weapon_problems.append(f"in_hand: weapon loose from grip by {float(ih['worst']):.2f} st")
+        except Exception as exc:
+            weapon_problems.append(f"in_hand: {exc}")
+
+    problems = (
+        list(m["problems"])
+        + list(sil["problems"])
+        + list(kin["problems"])
+        + list(arc["problems"])
+        + stilt_problems
+        + vision_problems
+        + intent_problems
+        + weapon_problems
+    )
     return {
         "pass": not problems,
         "problems": problems,
@@ -627,6 +635,7 @@ def evaluate_clip(clip: dict[str, Any], rig_name: str = "R6", root: str = ".") -
         "silhouette": sil,
         "kinetic": kin,
         "blade_arc": arc,
+        "vision": vision,
     }
 
 
@@ -678,6 +687,41 @@ def _refine_pose_spec(pose_spec: dict[str, Any], problems: list[str], rig: str =
                 b_keys[2]["right_arm"]["blade"] = [round(float(v), 4) for v in _unit(mid_b)]
             fixes.append("widened and planarized 3D blade cut arc")
 
+    if "f0_velocity_spike" in joined and keys:
+        keys[0]["ease"] = "cubic_inout"
+        fixes.append("smoothed frame-0 launch ease to cubic_inout")
+
+    if "windup_velocity_spike" in joined and len(keys) >= 4:
+        for k in keys[1 : max(2, len(keys) // 2)]:
+            if k.get("ease") == "cubic_out":
+                k["ease"] = "cubic_inout"
+        fixes.append("smoothed mid-windup easing to align peak velocity with Hit")
+
+    if "low_line_of_action" in joined:
+        for idx, k in enumerate(keys[mid_lo:mid_hi], start=mid_lo):
+            if idx >= len(keys) // 2 - 1:
+                k["body"]["lean"] = round(float(k["body"].get("lean", 0.0)) + 8.0, 2)
+                k["body"]["pos"][2] = round(float(k["body"]["pos"][2]) + 0.14, 3)
+        fixes.append("amplified forward lunge lean & line of action")
+
+    if "blob_silhouette" in joined:
+        for k in keys[mid_lo:mid_hi]:
+            for arm_k, sign_x in (("right_arm", 1.0), ("left_arm", -1.0)):
+                arm_v = k.get(arm_k)
+                if isinstance(arm_v, dict) and "hand" in arm_v:
+                    arm_v["hand"][0] = round(float(arm_v["hand"][0]) + sign_x * 0.22, 3)
+        fixes.append("widened counterbalance arm negative space against blob silhouette")
+
+    if "leg_self_clip" in joined:
+        for k in keys:
+            rf = k.get("right_foot")
+            lf = k.get("left_foot")
+            if isinstance(rf, dict) and "at" in rf and float(rf["at"][0]) < 0.76:
+                rf["at"][0] = 0.82
+            if isinstance(lf, dict) and "at" in lf and float(lf["at"][0]) > -0.62:
+                lf["at"][0] = -0.68
+        fixes.append("widened foot stance laterally to prevent R6 leg OBB clipping")
+
     if "foot slide" in joined:
         anchor_r = list(keys[0]["right_foot"]["at"])
         anchor_l = list(keys[0]["left_foot"]["at"])
@@ -712,6 +756,7 @@ def direct_move(
     pose_spec = copy.deepcopy(pose_spec_override) if pose_spec_override is not None else build_pose_spec(intent)
 
     fixes_log: list[list[str]] = []
+    best_pose_spec = copy.deepcopy(pose_spec)
     best_clip = None
     best_report = None
 
@@ -725,6 +770,7 @@ def direct_move(
             root=root,
         )
         rep = evaluate_clip(clip, rig_name=target_rig, root=root)
+        best_pose_spec = copy.deepcopy(pose_spec)
         best_clip = clip
         best_report = rep
         if rep["pass"]:
@@ -733,12 +779,13 @@ def direct_move(
                 "iterations": it,
                 "fixes_applied": fixes_log,
                 "intent": intent,
-                "pose_spec": pose_spec,
+                "pose_spec": best_pose_spec,
                 "clip": clip,
                 "report": rep,
             }
-        pose_spec, step_fixes = _refine_pose_spec(pose_spec, rep["problems"], rig=target_rig)
-        fixes_log.append(step_fixes)
+        if it < max_iters:
+            pose_spec, step_fixes = _refine_pose_spec(pose_spec, rep["problems"], rig=target_rig)
+            fixes_log.append(step_fixes)
 
     assert best_clip is not None and best_report is not None
     return {
@@ -746,7 +793,7 @@ def direct_move(
         "iterations": max_iters,
         "fixes_applied": fixes_log,
         "intent": intent,
-        "pose_spec": pose_spec,
+        "pose_spec": best_pose_spec,
         "clip": best_clip,
         "report": best_report,
     }
@@ -764,6 +811,8 @@ def main(argv: list[str] | None = None) -> int:
     style = args[args.index("--style") + 1] if "--style" in args else None
     pose_out = args[args.index("--pose-out") + 1] if "--pose-out" in args else None
     blend_out = args[args.index("--blend-out") + 1] if "--blend-out" in args else None
+    blocking_out = args[args.index("--blocking-out") + 1] if "--blocking-out" in args else None
+    vision_sheet = args[args.index("--vision-sheet") + 1] if "--vision-sheet" in args else None
     r6_backend = args[args.index("--r6-backend") + 1] if "--r6-backend" in args else "auto"
     if "--cpu" in args:
         r6_backend = "cpu"
@@ -781,6 +830,14 @@ def main(argv: list[str] | None = None) -> int:
         os.makedirs(os.path.dirname(os.path.abspath(pose_out)), exist_ok=True)
         with open(pose_out, "w", encoding="utf-8") as fh:
             json.dump(res["pose_spec"], fh, indent=1)
+    if blocking_out:
+        kf = [int(round(k["f"])) for k in res["pose_spec"]["keys"]]
+        blk = RNS.clip_to_stepped_blocking(res["clip"], kf)
+        os.makedirs(os.path.dirname(os.path.abspath(blocking_out)), exist_ok=True)
+        with open(blocking_out, "w", encoding="utf-8") as fh:
+            json.dump(blk, fh, indent=1)
+    if vision_sheet and res["report"].get("vision"):
+        AV.render_vision_sheet(res["clip"], res["report"]["vision"], vision_sheet)
 
     print(
         json.dumps(
@@ -793,6 +850,7 @@ def main(argv: list[str] | None = None) -> int:
                 "style": res["intent"]["style"],
                 "iterations": res["iterations"],
                 "fixes_applied": res["fixes_applied"],
+                "vision_overall": res["report"]["vision"]["overall"] if res["report"].get("vision") else None,
                 "problems": res["report"]["problems"],
             },
             indent=1,

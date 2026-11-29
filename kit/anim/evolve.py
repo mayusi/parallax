@@ -170,7 +170,7 @@ def main(argv):
             kid = cross(a, b, rng) if a is not b and rng.random() < 0.5 else dict(a)
             kids.append(mutate(kid, rng, P) if rng.random() < 0.85 else random_genome(rng, P))
         cdir, ok = make_round(move, kids[:N], r + 1)
-    print(json.dumps({"schema": 1, "status": "pass", "summary": f"evolve {move}: {cdir} ({sum(ok)}/{len(ok)} rendered)", "next_action": "the owner picks at http://localhost:8765/evolve"}))
+    print(json.dumps({"schema": 1, "status": "pass", "summary": f"evolve {move}: {cdir} ({sum(ok)}/{len(ok)} rendered)", "next_action": f"review rendered candidates with lune run kit anim picks {move}"}))
     return 0
 
 

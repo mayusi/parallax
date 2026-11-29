@@ -294,6 +294,10 @@ def build(d, persona=None, keys=None, follow=None, name=None, rng=None):
         f = min(max(int(round(t_hit * 60)), pkf), pkf + 3, len(c["times"]) - 1)
         c["events"][0]["t"] = float(c["times"][f])
     c["dossier"] = d["name"]
+    c.setdefault("source", {"kind": "proc_kick"})
+    if b.get("polish") is not False:
+        import shared_polish as SP  # noqa: PLC0415
+        c = SP.apply_default(c, b.get("polish"))
     import clip_beats as CB                                  # (its own beats in the clip: the sheet poses them, j6x7)
     c["beats"] = CB.from_keys([(k["t"], k.get("name")) for k in b["keys"]], float(c["times"][-1]))
     return c, b

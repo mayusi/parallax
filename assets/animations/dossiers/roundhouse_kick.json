@@ -1,0 +1,1814 @@
+{
+ "schema": 1,
+ "name": "roundhouse_kick",
+ "move": "Muay Thai roundhouse (body kick), rear RIGHT leg from an orthodox stance (left foot forward)",
+ "category": "combat",
+ "why_this_variant": "R6 has no knee: a chamber-and-snap kick (karate / taekwondo) cannot show its chamber. The Muay Thai kick is a straight-ish leg swung 'like a bat' by the hips, so on R6 the whole read (hip turn, pivot, lean away, arm swing) survives",
+ "sources": [
+  {
+   "id": "plos2017",
+   "cite": "Gavagan & Sayers 2017, PLOS ONE 12(8) e0182645, doi 10.1371/journal.pone.0182645 (expert Muay Thai / karate / taekwondo, 500 Hz mocap)",
+   "url": "https://journals.plos.org/plosone/article?id=10.1371/journal.pone.0182645",
+   "took": "phase boundaries + durations (MT execution 1.02 +- 0.15 s; preparation 0.074 s; recoil 0.65 s; shares 6/14/11/69 %); MT has the LARGEST vertical centre-of-mass rise (1.24 m/s, ~0.3-0.45 m) and a more FLEXED knee at impact than karate / TKD; pelvis axial rotation is the fastest pelvic motion; peak knee extension comes BEFORE contact; impact foot speed is 41-54 % of the peak foot speed"
+  },
+  {
+   "id": "jssm2021",
+   "cite": "J Sports Sci Med 20:457 (pivot-leg kinematics, roundhouse at navel / xiphoid / nose height)",
+   "url": "https://www.jssm.org/jssm-20-457.xml-Fulltext",
+   "took": "the pivot foot stays in place (valid kick = it moves < 5 cm); the pivot knee stays bent ~16-20 deg; foot speed is the same at all three heights"
+  },
+  {
+   "id": "breakingmuscle",
+   "cite": "Breaking Muscle - 'Swinging the bat: the Muay Thai roundhouse kick'",
+   "url": "https://breakingmuscle.com/swinging-the-bat-how-to-do-the-muay-thai-roundhouse-kick/",
+   "took": "pivot on the ball of the support foot, heel turned toward the target; the kicking-side arm swings DOWN and back (counterbalance, opens the hip); the other arm stays up guarding the face"
+  },
+  {
+   "id": "fairtex",
+   "cite": "Fairtex - 'How to throw a Thai roundhouse kick'",
+   "url": "https://fairtexstore.com/en-nl/blogs/news/how-to-throw-a-thai-roundhouse-kick-breaking-down-the-technique",
+   "took": "the hip drives FIRST, the leg follows loose; kick THROUGH the target, not to it; on the return the foot pivots back and lands light into the stance"
+  },
+  {
+   "id": "evolve",
+   "cite": "Evolve University - '4 tips for a powerful Muay Thai roundhouse kick'",
+   "url": "https://evolve-university.com/blog/4-tips-for-a-powerful-muay-thai-roundhouse-kick/",
+   "took": "the kicking hip ends turned OVER, stacked above the support hip; chin tucked behind the shoulder, eyes on the target"
+  },
+  {
+   "id": "anim_craft",
+   "cite": "animation craft notes (CAVE Academy tornado-kick lesson; Skills Canada animation handbook; polycount game-kick critique)",
+   "url": "https://caveacademy.com/wiki/post-production-shots/animation/animation-training/introduction-to-animation-course/animate-an-action-move-the-tornado-kick/",
+   "took": "decide what LEADS (hips) and what follows (torso, arms, leg); hips and shoulders in opposition; in a fast game strike the follow-through sells the weight; no dead stop at impact; a brief hold at the extreme"
+  },
+  {
+   "id": "loved_strikes",
+   "cite": "the owner's loved R6 combat clips - 1066 strikes in 117 clips measured by kit/anim/strike_style.py (statistics only, no poses)",
+   "url": "assets/animations/calibration/strike_style.json",
+   "took": "how a pro R6 strike is SHAPED (medians): a wind-up AGAINST the strike of 13 % (hips) to 23 % (limbs) of its travel over ~0.15-0.22 s, the snap from start to extreme in 10-12 frames, the speed peaking ~40 % into the snap, the extreme held 5-7 frames"
+  },
+  {
+   "id": "gamedev12",
+   "cite": "Game Developer - 'The 12 principles of animation in video games' (Jonathan Cooper, Game Anim)",
+   "url": "https://gamedeveloper.com/production/the-12-principles-of-animation-in-video-games",
+   "took": "start attacks FAST, put the weight in the slow-out / follow-through; HOLD strong poses so the result reads; scale the wind-up to the payoff; parts do not start or land together; exaggerate past reference, consistently; clear silhouettes"
+  },
+  {
+   "id": "footage2026",
+   "cite": "pro roundhouse footage measured with MediaPipe Pose (kit/anim/footage_landmarks.py + footage_measure.py, 2026-10-16; measure-only, private, clips git-ignored in _artifacts/footage/roundhouse): YouTube 8_856PozX1w (Muay Thai Magic, shadowboxing at fight pace: 3 right kicks), S2I5O92wXpI (AKA Thailand body kick demo: 2), Y6KQl6WQKQw (Samart Payakaroon technique, Tiger Muay Thai: 2); held demo extensions dropped",
+   "url": "https://www.youtube.com/watch?v=8_856PozX1w",
+   "took": "FIGHT PACE (3 kicks, foot 11.2-11.9 m/s): toe-off -> full extension 0.23-0.27 s (plos2017's 0.25 s confirmed); extension -> the kicking foot back on the floor 0.20 s (all three); hips turned 74-88 deg at extension (45-106 over all 6 clean roundhouse kicks), the chest 44-84; the support foot pivots 61-77 deg; the torso stays nearly upright (-6..16 deg away); the kicking-side wrist 0.24-0.35 m below its shoulder (thrown down and back); the guard glove at or above the nose. TEACHING PACE (4 kicks, foot 5.5-7.6 m/s): pivot 107-167 deg, lean away 18-42 deg, the foot down 0.13-0.63 s after extension. Checked by eye: a frame strip at the measured toe-off / peak / extension / land lands on those moments"
+  }
+ ],
+ "phases": [
+  {
+   "name": "guard",
+   "real_s": null,
+   "game_s": [
+    0.0,
+    0.1
+   ],
+   "body": "orthodox stance: left foot forward, body bladed ~25 deg (left shoulder to the target), hands up, weight slightly back"
+  },
+  {
+   "name": "preparation",
+   "real_s": 0.074,
+   "game_s": [
+    0.1,
+    0.2
+   ],
+   "source": "plos2017",
+   "body": "weight onto the LEFT foot and the hips START turning before the foot leaves - footage2026: no counter-wind (0-3 deg), about half the turn done at toe-off (hips 34-49 of 74-88 at fight pace); the right arm starts out, the lead arm swings down and out; ends at the right foot's toe-off"
+  },
+  {
+   "name": "swing (chamber + extension)",
+   "real_s": 0.25,
+   "game_s": [
+    0.2,
+    0.42
+   ],
+   "source": "plos2017 (14 % + 11 % of 1.02 s)",
+   "body": "the hip drives first: the pelvis turns LEFT ~90-120 deg, the support foot pivots on its ball (heel to the target), the body rises onto the toes, the torso leans AWAY from the kick, the leg swings up and around in one arc to rib height; the right arm swings down and back; the left hand stays at the face; eyes on the target",
+   "footage_s": [
+    0.234,
+    0.267
+   ]
+  },
+  {
+   "name": "contact",
+   "real_s": 0.0,
+   "game_s": [
+    0.42,
+    0.42
+   ],
+   "source": "plos2017",
+   "body": "the Hit: the shin crosses the target at about rib height, the hips turned over (kicking hip stacked above the support hip), the leg still slightly bent in reality (MT) - on R6 a straight block"
+  },
+  {
+   "name": "follow-through",
+   "real_s": null,
+   "game_s": [
+    0.46,
+    0.58
+   ],
+   "source": "fairtex, anim_craft",
+   "body": "kick THROUGH: the hips keep turning ~20-30 deg past contact and the leg sweeps across; the extreme is held for a beat"
+  },
+  {
+   "name": "recoil",
+   "real_s": 0.65,
+   "game_s": [
+    0.58,
+    0.82
+   ],
+   "source": "plos2017",
+   "body": "the leg comes DOWN while the body STAYS turned (footage2026: when the foot lands the chest is 86-136 deg and the hips 77-130 from the stance - not turned back along the same arc); the kicking-side arm still low at the side",
+   "footage_s": 0.2,
+   "footage_note": "footage2026: the FOOT is back on the floor 0.20 s after extension at fight pace; plos2017's 0.65 s is the whole return to the stance (the hands and the stance settle after)"
+  },
+  {
+   "name": "settle",
+   "real_s": null,
+   "game_s": [
+    0.82,
+    1.26
+   ],
+   "body": "the stance resets AFTER the landing: footage2026 - 5 of 6 kicks land FORWARD (the foot on the far side of the support foot, switched), so a recovery STEP lifts the kicking foot and brings it back to its guard spot while the torso turns back; the arms return to the face WITH that turn (an arm rising alone after the body has settled reads robotic)"
+  }
+ ],
+ "reading_cues": [
+  "the support foot PIVOTS (heel turns toward the target) - without it the kick looks like a leg lift",
+  "the hips turn over BEFORE the leg arrives (hip leads, leg follows)",
+  "the torso leans AWAY from the kicking leg (counterbalance), the head stays up and looks at the target",
+  "the kicking-side arm swings down and back; the other hand stays up at the face",
+  "the body rises onto the support toes at the strike",
+  "the leg sweeps THROUGH the target (no dead stop) and comes back on the same arc"
+ ],
+ "mistakes": [
+  "a flat support foot (no pivot) - the classic weak kick",
+  "the leg swinging on its own with square hips",
+  "both arms dangling, or both up",
+  "a dead stop at contact",
+  "a torso that leans BACK (front-kick lean) instead of sideways away from the leg",
+  "the support foot sliding across the floor while it pivots"
+ ],
+ "r6_translation": {
+  "no_knee": "the leg is one rigid block: the swing is a hip rotation of the whole leg (the Thai 'bat'), never a fold-and-snap",
+  "pivot": "the support leg keeps its world-upright line while the torso turns, so its foot turns WITH the hips about the sole (the torso orbits the planted foot, the foot never slides) The foot pivots LESS than the hips: pivot_share 0.75 (loved R6 leg strikes swing the support leg ~34 deg against the torso in the strike window - r6_vocab).",
+  "lean": "a roll of the torso to its left (away from the right leg); the support leg is counter-rotated so it stays vertical",
+  "guard": "R6 arms cannot bend: the guard is the arms raised ~100 deg forward and across, hands at the CHIN - higher straight arms cover the whole face (owner: no hand in the face)",
+  "slides": "R6 fakes the knee and elbow by SLIDING limbs (owner 2026-10-16 round 1: 'the left leg doesnt just stay there ... the arms awkward'): loved leg-strike clips slide every limb ~1 stud - legs UP + FORWARD (bent knee), arms DOWN. The build takes the per-phase medians from assets/animations/calibration/r6_vocab.json"
+ },
+ "build": {
+  "kick_leg": "Right Leg",
+  "support_leg": "Left Leg",
+  "keys": [
+   {
+    "name": "guard",
+    "head_target": true,
+    "t": 0.0,
+    "yaw": -25,
+    "lean": 0,
+    "dip": 0.0,
+    "kick": [
+     0,
+     -6
+    ],
+    "support": 7,
+    "rear_arm": [
+     100,
+     18
+    ],
+    "lead_arm": [
+     102,
+     26
+    ],
+    "toe": 0
+   },
+   {
+    "name": "wind",
+    "head_target": true,
+    "t": 0.2,
+    "yaw": -15,
+    "lean": -4,
+    "dip": 0.1,
+    "kick": [
+     4,
+     -14
+    ],
+    "support": 4,
+    "rear_arm": [
+     112,
+     -5
+    ],
+    "lead_arm": [
+     80,
+     -20
+    ],
+    "toe": 0
+   },
+   {
+    "name": "wind_hold",
+    "head_target": true,
+    "t": 0.26,
+    "yaw": -5,
+    "lean": -5,
+    "dip": 0.11,
+    "kick": [
+     5,
+     -15
+    ],
+    "support": 4,
+    "rear_arm": [
+     116,
+     -8
+    ],
+    "lead_arm": [
+     45,
+     -60
+    ],
+    "toe": 0,
+    "stiff": 2.5
+   },
+   {
+    "name": "toe_off",
+    "head_target": true,
+    "t": 0.31,
+    "yaw": 25,
+    "lean": 18,
+    "dip": 0.0,
+    "kick": [
+     26,
+     -20
+    ],
+    "support": 0,
+    "rear_arm": [
+     76,
+     -25
+    ],
+    "lead_arm": [
+     38,
+     -68
+    ],
+    "toe": 0.02,
+    "stiff": 2.5
+   },
+   {
+    "name": "contact",
+    "head_target": true,
+    "t": 0.46,
+    "yaw": 60,
+    "lean": 30,
+    "dip": 0.0,
+    "kick": [
+     82,
+     0
+    ],
+    "support": 0,
+    "rear_arm": [
+     -40,
+     -10
+    ],
+    "lead_arm": [
+     125,
+     22
+    ],
+    "toe": 0.07,
+    "stiff": 2.5
+   },
+   {
+    "name": "through",
+    "head_target": true,
+    "t": 0.5,
+    "yaw": 82,
+    "lean": 32,
+    "dip": 0.0,
+    "kick": [
+     80,
+     28
+    ],
+    "support": 0,
+    "rear_arm": [
+     -48,
+     -12
+    ],
+    "lead_arm": [
+     125,
+     22
+    ],
+    "toe": 0.07
+   },
+   {
+    "name": "through_hold",
+    "head_target": true,
+    "t": 0.58,
+    "yaw": 87,
+    "lean": 31,
+    "dip": 0.0,
+    "kick": [
+     77,
+     31
+    ],
+    "support": 0,
+    "rear_arm": [
+     -50,
+     -12
+    ],
+    "lead_arm": [
+     125,
+     22
+    ],
+    "toe": 0.06
+   },
+   {
+    "name": "recoil",
+    "head_target": true,
+    "t": 0.7,
+    "yaw": 80,
+    "lean": 22,
+    "dip": 0.0,
+    "kick": [
+     60,
+     15
+    ],
+    "support": 0,
+    "rear_arm": [
+     10,
+     -40
+    ],
+    "lead_arm": [
+     102,
+     26
+    ],
+    "toe": 0.02
+   },
+   {
+    "name": "land",
+    "head_target": true,
+    "t": 0.82,
+    "yaw": 70,
+    "lean": 3,
+    "dip": 0.06,
+    "kick": [
+     0,
+     -8
+    ],
+    "support": 6,
+    "rear_arm": [
+     35,
+     -55
+    ],
+    "lead_arm": [
+     102,
+     26
+    ],
+    "toe": 0
+   },
+   {
+    "name": "step",
+    "head_target": true,
+    "t": 1.05,
+    "yaw": 10,
+    "lean": 8,
+    "dip": 0.02,
+    "kick": [
+     8,
+     25
+    ],
+    "support": 6,
+    "rear_arm": [
+     70,
+     0
+    ],
+    "lead_arm": [
+     100,
+     24
+    ],
+    "toe": 0.02
+   },
+   {
+    "name": "settle",
+    "head_target": true,
+    "t": 1.26,
+    "yaw": -25,
+    "lean": 0,
+    "dip": 0.0,
+    "kick": [
+     0,
+     -6
+    ],
+    "support": 7,
+    "rear_arm": [
+     100,
+     18
+    ],
+    "lead_arm": [
+     102,
+     26
+    ],
+    "toe": 0
+   }
+  ],
+  "key_help": "yaw: torso turn about +Y (deg, + = to the LEFT: the right hip comes round); lean: torso roll AWAY from the kick (deg); toe: the support sole's rise onto its ball (studs); dip: the body sinks (studs, the support leg slides up); kick: the kicking leg in the TORSO frame [abduction out to the side, forward(+) / back(-) swing] (deg); support: the support leg's forward swing (deg) - it stays world-upright, the torso orbits its sole (the pivot); arms: [forward_deg, across_deg] (proc_director.arm_dir; negative forward = behind); head_target: eyes on the target",
+  "target": [
+   0.0,
+   0.2,
+   -3.0
+  ],
+  "builder": "proc_kick",
+  "kind": "kick",
+  "slides": "r6_vocab",
+  "pivot_share": 0.75,
+  "retimed": "2026-10-16 from footage2026: the foot back down 0.20 s after the extreme's hold (was land 0.98 / settle 1.28 - the leg hung 0.58 s after contact); the guard glove raised (lead_arm forward 100 -> 125 from toe-off to the hold): footage2026 fighters keep it at or above the nose through the kick - the base failed guard_up (0.13 studs); the torso turns LESS (contact yaw 98 -> 60, through 120 -> 82, hold 125 -> 87): the old turn (123 deg from the guard) showed the back and sent the foot 26 deg PAST the target; footage2026 turns the chest 44-84 and the hips 74-106 by extension - now 96 from the guard, the foot on target; the ARMS from footage2026: the lead arm counter-swings down and out at toe-off ([38,-68] measured, was raised across the body - 125 deg off), the kicking arm still low at the side when the foot lands ([34,-60] measured, was back at the guard - 97 deg off); the lead arm's counter-swing BUILDS through the wind-up (wind [80,-20] -> hold [45,-60] -> toe-off [38,-68]): keyed only at toe-off, the arm springs never arrived (88 deg off); STAY TURNED at the landing (recoil yaw 80 + the leg held out [60,15] at 0.64, land yaw 70 at 0.76, settle 1.2): footage2026 chest 86-136 / hips 77-130 when the foot lands - the reset comes after, the arms with it (physics: the leg's torque rate 1804 vs the loved limit 2654); NO counter-wind (wind -50 -> -15, hold -54 -> -5, toe-off 25): the 79 deg / 3-frame whip slid the torso ~8 m/s and left every timing variant on a knife edge; the STRIKE at a real speed: toe-off -> contact 9 frames (+0.06 s on every key after toe-off; was 5 frames, 2.5x faster than real - the leg and arm torque rates 1.4x / 1.27x the loved limit -> 0.86x); the contact lean 40 -> 30 (off the envelope's ceiling); a recovery STEP (1.05 s: the kicking foot lifts ~0.76 studs and returns to its guard spot, 1.81 -> 0.19 studs) - the kick lands forward like the footage, the clip ends in the guard",
+  "arm_choices": [
+   "technique"
+  ],
+  "arm_choices_why": "footage2026: the arms are MEASURED (technique keys); round 4 tried the four loved-R6 arm habits on 19 candidates and none passed the real kick's arm checks (they borrow punch / sword arms: across or up at toe-off, back at the guard on landing)"
+ },
+ "checks": [
+  {
+   "id": "pivot",
+   "measure": "support_foot_yaw_change_deg",
+   "from": "guard",
+   "at": "contact",
+   "range": [
+    60,
+    160
+   ],
+   "why": "the support foot pivots, heel to the target (breakingmuscle); footage2026 measured 61-77 deg at fight pace, 107-167 in slow demos - 80 was above a real fighter's kick",
+   "edit": {
+    "key": "contact",
+    "field": "yaw",
+    "sign": 1,
+    "note": "the hips turn further, the support foot pivots with them"
+   }
+  },
+  {
+   "id": "no_slide",
+   "measure": "support_sole_drift_studs",
+   "range": [
+    0,
+    0.12
+   ],
+   "why": "the pivot foot stays in place (< 5 cm, jssm2021)",
+   "edit": {
+    "key": "contact",
+    "field": "toe",
+    "sign": -1,
+    "note": "a smaller toe rise keeps the sole planted"
+   }
+  },
+  {
+   "id": "hips_over",
+   "measure": "torso_yaw_change_deg",
+   "from": "guard",
+   "at": "contact",
+   "range": [
+    44,
+    106
+   ],
+   "why": "turned over at contact (evolve) - measured (footage2026, 6 clean roundhouse kicks): the HIPS turn 45-106 deg from the stance by extension (74-88 at fight pace), the CHEST 44-84 (it lags: the hip line tilts 18-44 as the hips turn over); the one R6 torso block shows both, so the range is the envelope chest-min .. hips-max (was absolute yaw 75-125 = 100-150 from the bladed guard: more than any kick measured, and it showed the back); on_target holds the direction",
+   "edit": {
+    "key": "contact",
+    "field": "yaw",
+    "sign": 1
+   }
+  },
+  {
+   "id": "on_target",
+   "measure": "kick_foot_off_target_deg",
+   "at": "contact",
+   "range": [
+    -15,
+    15
+   ],
+   "why": "the kicking foot arrives AT the target: an over-turned torso sweeps the leg past it (the pre-footage base: 26 deg past, and no check saw it)",
+   "edit": {
+    "key": "contact",
+    "field": "yaw",
+    "sign": -1,
+    "note": "turn the torso less (or more) so the leg meets the target"
+   }
+  },
+  {
+   "id": "hip_leads",
+   "measure": "lead_time_s",
+   "a": "torso_yaw_speed_peak",
+   "b": "kick_foot_speed_peak",
+   "range": [
+    0.0,
+    0.12
+   ],
+   "why": "the hip turns before the leg arrives (fairtex)",
+   "edit": {
+    "key": "toe_off",
+    "field": "yaw",
+    "sign": 1,
+    "note": "the hips turned further before the leg leaves"
+   }
+  },
+  {
+   "id": "lean_away",
+   "measure": "torso_lean_away_deg",
+   "at": "contact",
+   "range": [
+    -10,
+    45
+   ],
+   "why": "counterbalance leaning away from the kick - footage2026 (6 clean roundhouse kicks): a fighter at full pace stays nearly upright (-6..16 deg), teaching demos lean 18-42; the range is that envelope (a bigger lean is a STYLE choice made in the keys, never forced by the check)",
+   "edit": {
+    "key": "contact",
+    "field": "lean",
+    "sign": 1
+   }
+  },
+  {
+   "id": "rib_height",
+   "measure": "kick_shin_height_vs_torso_studs",
+   "at": "contact",
+   "range": [
+    -0.6,
+    1.2
+   ],
+   "why": "the shin at or above rib height (pushed past the research body kick: style)",
+   "edit": {
+    "key": "contact",
+    "field": "kick",
+    "sign": 1,
+    "note": "the abduction (first number)"
+   }
+  },
+  {
+   "id": "rise",
+   "measure": "torso_rise_studs",
+   "at": "contact",
+   "range": [
+    0.08,
+    0.7
+   ],
+   "why": "MT has the largest vertical COM rise, ~0.3-0.45 m (plos2017); on R6 the pelvis pivots over the support hip, the torso centre rises",
+   "edit": {
+    "key": "contact",
+    "field": "toe",
+    "sign": 1
+   }
+  },
+  {
+   "id": "arm_swing",
+   "measure": "kick_side_hand_behind_hip",
+   "at": "contact",
+   "range": [
+    0.2,
+    3.0
+   ],
+   "why": "the kicking-side arm swings down and back (breakingmuscle)",
+   "edit": {
+    "key": "contact",
+    "field": "rear_arm",
+    "sign": -1,
+    "note": "its forward angle: lower = further behind"
+   }
+  },
+  {
+   "id": "guard_up",
+   "measure": "guard_hand_height_studs",
+   "at": "contact",
+   "range": [
+    0.4,
+    2.0
+   ],
+   "why": "the other hand stays at the face",
+   "edit": {
+    "key": "contact",
+    "field": "lead_arm",
+    "sign": 1,
+    "note": "its forward angle"
+   }
+  },
+  {
+   "id": "lead_counter",
+   "measure": "arm_dir_off_deg",
+   "arm": "lead",
+   "at": "toe_off",
+   "dir": [
+    38,
+    -68
+   ],
+   "range": [
+    0,
+    47
+   ],
+   "why": "footage2026: at toe-off the lead arm swings DOWN and OUT (5 of 6 kicks within 3-20 deg of [38,-68]) - the counter-swing that helps the turn - then returns to the face | tolerance = the real kicks' spread around that mean direction (3-20 deg on 5 of 6, the widest 47: the envelope of the 6 clean kicks, measured pivot -> hand as the builder aims it)",
+   "edit": {
+    "key": "toe_off",
+    "field": "lead_arm",
+    "to": [
+     38,
+     -68
+    ],
+    "note": "swing the lead arm down and out at toe-off"
+   }
+  },
+  {
+   "id": "kick_arm_out",
+   "measure": "arm_dir_off_deg",
+   "arm": "kick",
+   "at": "toe_off",
+   "dir": [
+    76,
+    -25
+   ],
+   "range": [
+    0,
+    55
+   ],
+   "why": "footage2026: at toe-off the kicking-side arm is out in front, near horizontal ([76,-25]) | tolerance = the real kicks' spread around that mean direction (1-44 deg on 5 of 6, the widest 55: the envelope of the 6 clean kicks, measured pivot -> hand as the builder aims it)",
+   "edit": {
+    "key": "toe_off",
+    "field": "rear_arm",
+    "to": [
+     76,
+     -25
+    ]
+   }
+  },
+  {
+   "id": "kick_arm_low",
+   "measure": "arm_dir_off_deg",
+   "arm": "kick",
+   "at": "land",
+   "dir": [
+    34,
+    -60
+   ],
+   "range": [
+    0,
+    62
+   ],
+   "why": "footage2026: when the foot lands the kicking-side arm is still LOW at the side ([34,-60]); it returns to the guard after, not with the leg | tolerance = the real kicks' spread around that mean direction (23-28 deg on 5 of 6, the widest 62: the envelope of the 6 clean kicks, measured pivot -> hand as the builder aims it)",
+   "edit": {
+    "key": "land",
+    "field": "rear_arm",
+    "to": [
+     34,
+     -60
+    ]
+   }
+  },
+  {
+   "id": "eyes",
+   "measure": "head_to_target_deg",
+   "at": "contact",
+   "range": [
+    0,
+    35
+   ],
+   "why": "eyes on the target, chin behind the shoulder (evolve)",
+   "edit": {
+    "key": "contact",
+    "field": "head",
+    "sign": -1,
+    "note": "less head offset; head_target on"
+   }
+  },
+  {
+   "id": "swing_time",
+   "measure": "toe_off_to_hit_s",
+   "range": [
+    0.06,
+    0.3
+   ],
+   "why": "experts ~0.25 s chamber+extension (plos2017); the style layer snaps faster",
+   "edit": {
+    "key": "contact",
+    "field": "t",
+    "sign": 1,
+    "note": "later contact = a longer swing"
+   }
+  },
+  {
+   "id": "through",
+   "measure": "torso_yaw_past_contact_deg",
+   "range": [
+    10,
+    45
+   ],
+   "why": "kick THROUGH the target (fairtex)",
+   "edit": {
+    "key": "through",
+    "field": "yaw",
+    "sign": 1
+   }
+  },
+  {
+   "id": "recoil_long",
+   "measure": "hit_to_land_s",
+   "range": [
+    0.2,
+    0.5
+   ],
+   "why": "the foot comes DOWN fast: footage2026 measured 0.20 s from extension to the foot on the floor (3 fight-pace kicks) - the old 0.4-0.9 read plos2017's whole-recoil 0.65 s as the foot's, and left the leg hanging; + the extreme's hold (4-16 frames)",
+   "edit": {
+    "key": "land",
+    "field": "t",
+    "sign": 1
+   }
+  },
+  {
+   "id": "turned_at_land",
+   "measure": "torso_yaw_change_deg",
+   "from": "guard",
+   "at": "land",
+   "range": [
+    77,
+    136
+   ],
+   "why": "footage2026 (6 clean roundhouse kicks): when the kicking foot lands the body is still turned - chest 86-136, hips 77-130 deg from the stance (the envelope); the old keys turned back 105 deg before the landing (12 deg left), then lifted the arm alone (robot_arm)",
+   "edit": {
+    "key": "land",
+    "field": "yaw",
+    "sign": 1
+   }
+  },
+  {
+   "id": "back_in_guard",
+   "measure": "kick_sole_end_offset_studs",
+   "range": [
+    0,
+    0.4
+   ],
+   "why": "the clip ends in the stance it started in (it flows back into the idle): the kick lands FORWARD (footage2026, 5 of 6) and a recovery step brings the foot home - without it the foot stayed 1.8 studs in front and the body twisted back over it",
+   "edit": {
+    "key": "step",
+    "field": "kick",
+    "sign": -1,
+    "note": "a step that carries the kicking foot back to the guard"
+   }
+  },
+  {
+   "id": "windup",
+   "measure": "strike",
+   "joint": "Torso",
+   "stat": "antic_ratio",
+   "range": [
+    0,
+    0.7
+   ],
+   "why": "a wind-up against the strike is OPTIONAL: the loved R6 torso strikes have none in a quarter or more (antic_ratio p10 = p25 = 0, median 0.13) and real roundhouse kicks have no torso counter-wind (footage2026: 0-3 deg in all 6) - the ceiling keeps a wind-up from swamping the strike (was a 0.12 floor that failed loved clips and real kicks alike)",
+   "edit": {
+    "key": "wind_hold",
+    "field": "yaw",
+    "sign": -1,
+    "note": "a deeper counter-turn (more negative)"
+   }
+  },
+  {
+   "id": "windup_time",
+   "measure": "strike",
+   "joint": "Torso",
+   "stat": "antic_s",
+   "range": [
+    0,
+    0.38
+   ],
+   "why": "when there is a wind-up it reads in time - up to the loved torso antic_s p75 (0.383 s); none is allowed (loved antic_s p25 = 0, footage2026 no counter-wind)",
+   "edit": {
+    "key": "wind",
+    "field": "t",
+    "sign": -1,
+    "note": "an earlier wind = a longer wind-up"
+   }
+  },
+  {
+   "id": "snap_hips",
+   "measure": "strike",
+   "joint": "Torso",
+   "stat": "snap_frames",
+   "range": [
+    6,
+    20
+   ],
+   "why": "the hips' snap: the loved R6 torso strikes' interquartile span (p25 6, median 10, p75 20 frames: the range); real hips turn through the whole preparation + swing (footage2026), never a 3-frame whip",
+   "edit": {
+    "key": "contact",
+    "field": "t",
+    "sign": 1,
+    "note": "more frames from wind_hold to the extreme"
+   }
+  },
+  {
+   "id": "snap_leg",
+   "measure": "strike",
+   "joint": "Right Leg",
+   "stat": "snap_frames",
+   "range": [
+    5,
+    26
+   ],
+   "why": "the leg's snap reads as a snap: the loved R6 limb strikes' interquartile span (p25 5, median 12, p75 26 frames); a real fight-pace kick takes 14-16 frames from toe-off to extension (footage2026) - the old 5-14 median band failed real kicks and a third of the loved clips",
+   "edit": {
+    "key": "contact",
+    "field": "t",
+    "sign": 1
+   }
+  },
+  {
+   "id": "hold_extreme",
+   "measure": "strike",
+   "joint": "Right Leg",
+   "stat": "hold_frames",
+   "range": [
+    4,
+    16
+   ],
+   "why": "hold the extreme so it reads (gamedev12; loved median 5)",
+   "edit": {
+    "key": "through_hold",
+    "field": "t",
+    "sign": 1,
+    "note": "a longer moving hold"
+   }
+  }
+ ],
+ "style": {
+  "why": "owner 2026-10-14: the research-true kick was 'not bad but not a professional animator styled kick'. The measured gap vs the loved R6 strikes: no wind-up (1.5-5 % vs 28 %), a snap twice as slow (18-20 frames vs 10)",
+  "rules": [
+   "WIND-UP: the hips counter-turn ~25-30 deg AWAY from the kick with a dip, the kick-side arm cocks up (it will whip down-back), held a beat (a moving hold) - read as 'here it comes'",
+   "SNAP: wind-up release to the extreme in ~11 frames, stiff keys (fast-in)",
+   "PUSH THE EXTREME: higher than the research body kick (shin above rib height), deeper lean, the arm flung further back - a silhouette that reads at a glance",
+   "HOLD the extreme ~5-9 frames as a moving hold (it keeps drifting a little, never frozen)",
+   "SLOW-OUT: the weight is sold in the recoil; land with a small dip and settle"
+  ],
+  "source": "loved_strikes, gamedev12"
+ },
+ "acting": {
+  "why": "owner 2026-10-15: v2 'looks good but has no style, no creativity or emotion behind it'. A pro decides WHO is kicking and how they FEEL before a single key; the strike is the same, the person is not",
+  "sources": [
+   {
+    "id": "fornace",
+    "cite": "Dan Fornace (Rivals of Aether) - fighting game design notes: silhouettes; 10 tips",
+    "url": "https://fornace.medium.com/dan-fornaces-10-tips-for-making-a-fighting-game-e2c982da2396",
+    "took": "design attacks, movement AND idles to a personality; every key pose must read as a silhouette; recovery is where flourishes / overshoot carry personality"
+   },
+   {
+    "id": "gnomon",
+    "cite": "Gnomon - Combat Animation for Games (Jason Shum, Riot Games)",
+    "url": "https://www.thegnomonworkshop.com/workshops/combat-animation-for-games",
+    "took": "before animating, answer: personality, character type, movement characteristics, camera; idea -> rough -> second pass -> polish (polish is where character lands)"
+   },
+   {
+    "id": "animmentor",
+    "cite": "Animation Mentor - emotion through body language (personality walks: joy, anger, sadness)",
+    "url": "https://www.animationmentor.com/?p=99675",
+    "took": "every part of the pose must support ONE emotional idea; confidence = loose, rhythmic; sadness collapses downward; props and rhythm carry the acting"
+   },
+   {
+    "id": "purdue_faceless",
+    "cite": "Purdue - affective body gestures on characters without faces",
+    "url": "https://docs.lib.purdue.edu/dissertations/AAI30504977",
+    "took": "emotion is readable from the body alone (>= 80 % recognition for most tested gestures); shoulders, head angle and rhythm carry it - R6 has no face, so this is the whole job"
+   },
+   {
+    "id": "fg_pose",
+    "cite": "fighting-game animation write-ups (SF6 select-screen / idle acting, Guilty Gear posing)",
+    "url": "https://eventhubs.com/news/2023/may/03/sf6-css-animations-unique-heart",
+    "took": "the same action differs in pose, timing, centre of gravity and weight per character; idles and select poses tell who they are before a button is pressed"
+   }
+  ],
+  "principles": [
+   "decide the PERSON first: personality, emotion, weight - write it down",
+   "a performance has a BEFORE (rhythm / attitude), the strike, and an AFTER (what it meant to them)",
+   "stillness before violence reads as menace; bouncing reads as play; heaving reads as rage",
+   "the head and shoulders carry the emotion (chin up = cocky, chin down = locked in, heaving = angry / tired)",
+   "every part supports the SAME idea - no neutral limbs",
+   "flourish in the recovery, never at the cost of the strike's readability"
+  ],
+  "key_help": "keys CARRY FORWARD every field they do not set. Extra fields: pitch (torso hunch forward +, chest out -), head [chin-down +, look-left +, tilt +] (deg, on top of the eyes-on-target)",
+  "personas": {
+   "veteran": {
+    "who": "a calm Thai veteran - cold confidence, economy, menace",
+    "emotion": "unbothered, locked in",
+    "beats": "Thai rhythm rock (2 beats) -> STILLNESS, chin drops, eyes lock -> a small, sudden wind-up -> a vicious whip with the full Thai arm swing -> held, calm -> dead-leg return -> chin lifts, the rhythm resumes as if nothing happened",
+    "keys": [
+     {
+      "name": "rock_a",
+      "t": 0.0,
+      "yaw": -25,
+      "lean": 0,
+      "pitch": -3,
+      "dip": 0.02,
+      "toe": 0.0,
+      "kick": [
+       0,
+       -6
+      ],
+      "support": 7,
+      "rear_arm": [
+       98,
+       16
+      ],
+      "lead_arm": [
+       100,
+       24
+      ],
+      "head": [
+       0,
+       0,
+       0
+      ],
+      "head_target": true
+     },
+     {
+      "name": "rock_b",
+      "t": 0.35,
+      "pitch": 3,
+      "dip": 0.06,
+      "yaw": -22,
+      "head": [
+       2,
+       0,
+       0
+      ]
+     },
+     {
+      "name": "rock_a2",
+      "t": 0.7,
+      "pitch": -3,
+      "dip": 0.02,
+      "yaw": -26,
+      "head": [
+       0,
+       0,
+       0
+      ]
+     },
+     {
+      "name": "rock_b2",
+      "t": 1.05,
+      "pitch": 3,
+      "dip": 0.06,
+      "yaw": -22,
+      "head": [
+       2,
+       0,
+       0
+      ]
+     },
+     {
+      "name": "lock",
+      "t": 1.3,
+      "pitch": 1,
+      "dip": 0.05,
+      "yaw": -27,
+      "head": [
+       7,
+       0,
+       0
+      ],
+      "rear_arm": [
+       104,
+       24
+      ],
+      "lead_arm": [
+       104,
+       30
+      ]
+     },
+     {
+      "name": "lock_hold",
+      "t": 1.48,
+      "dip": 0.055,
+      "head": [
+       7.5,
+       0,
+       0
+      ]
+     },
+     {
+      "name": "wind",
+      "t": 1.58,
+      "yaw": -38,
+      "lean": -3,
+      "dip": 0.1,
+      "kick": [
+       3,
+       -12
+      ],
+      "support": 4,
+      "rear_arm": [
+       108,
+       0
+      ],
+      "head": [
+       5,
+       0,
+       0
+      ]
+     },
+     {
+      "name": "toe_off",
+      "t": 1.63,
+      "yaw": 20,
+      "lean": 16,
+      "dip": 0.0,
+      "kick": [
+       24,
+       -20
+      ],
+      "support": 0,
+      "rear_arm": [
+       70,
+       -12
+      ],
+      "toe": 0.02,
+      "stiff": 2.8
+     },
+     {
+      "name": "contact",
+      "t": 1.71,
+      "yaw": 100,
+      "lean": 42,
+      "kick": [
+       84,
+       0
+      ],
+      "rear_arm": [
+       -55,
+       -10
+      ],
+      "lead_arm": [
+       100,
+       20
+      ],
+      "toe": 0.08,
+      "stiff": 2.8
+     },
+     {
+      "name": "through",
+      "t": 1.75,
+      "yaw": 122,
+      "lean": 43,
+      "kick": [
+       82,
+       30
+      ],
+      "rear_arm": [
+       -62,
+       -12
+      ]
+     },
+     {
+      "name": "through_hold",
+      "t": 1.83,
+      "yaw": 126,
+      "lean": 42,
+      "kick": [
+       79,
+       33
+      ]
+     },
+     {
+      "name": "recoil",
+      "t": 2.02,
+      "yaw": 50,
+      "lean": 20,
+      "kick": [
+       40,
+       0
+      ],
+      "rear_arm": [
+       30,
+       -10
+      ],
+      "lead_arm": [
+       102,
+       26
+      ],
+      "toe": 0.02
+     },
+     {
+      "name": "land",
+      "t": 2.22,
+      "yaw": -20,
+      "lean": 2,
+      "dip": 0.05,
+      "kick": [
+       0,
+       -8
+      ],
+      "support": 6,
+      "rear_arm": [
+       95,
+       18
+      ],
+      "toe": 0.0,
+      "head": [
+       3,
+       0,
+       0
+      ]
+     },
+     {
+      "name": "unbothered",
+      "t": 2.5,
+      "yaw": -25,
+      "lean": 0,
+      "pitch": -4,
+      "dip": 0.02,
+      "head": [
+       -4,
+       0,
+       0
+      ],
+      "rear_arm": [
+       98,
+       16
+      ],
+      "lead_arm": [
+       100,
+       24
+      ]
+     },
+     {
+      "name": "rock_b3",
+      "t": 2.85,
+      "pitch": 2,
+      "dip": 0.05,
+      "head": [
+       -2,
+       0,
+       0
+      ]
+     },
+     {
+      "name": "end",
+      "t": 3.2,
+      "pitch": -3,
+      "dip": 0.02,
+      "head": [
+       0,
+       0,
+       0
+      ]
+     }
+    ],
+    "check_ranges": {
+     "windup": [
+      0.05,
+      0.7
+     ],
+     "windup_time": [
+      0.1,
+      0.5
+     ]
+    },
+    "check_why": "the veteran's tell is the STILLNESS, not a wind-up: economy (small counter-turn) is the character"
+   },
+   "showboat": {
+    "who": "a cocky show-off - flashy, playful, disrespectful",
+    "emotion": "cocky, playful",
+    "beats": "bouncing on the toes, guard DOWN, head tilted -> a nod, come on -> a huge telegraphed wind-up, arm cocked high -> a head-high layout kick, arms flung wide, HUNG in the air -> lands wide, chest out, arms open (what?) -> back to bouncing",
+    "keys": [
+     {
+      "name": "bounce",
+      "t": 0.0,
+      "yaw": -20,
+      "lean": 0,
+      "pitch": 0,
+      "dip": 0.02,
+      "toe": 0.0,
+      "kick": [
+       0,
+       -6
+      ],
+      "support": 7,
+      "rear_arm": [
+       55,
+       10
+      ],
+      "lead_arm": [
+       62,
+       12
+      ],
+      "head": [
+       -6,
+       0,
+       8
+      ],
+      "head_target": true
+     },
+     {
+      "name": "hop1",
+      "t": 0.18,
+      "toe": 0.12,
+      "dip": 0.0
+     },
+     {
+      "name": "land1",
+      "t": 0.32,
+      "toe": 0.0,
+      "dip": 0.07
+     },
+     {
+      "name": "hop2",
+      "t": 0.5,
+      "toe": 0.12,
+      "dip": 0.0
+     },
+     {
+      "name": "land2",
+      "t": 0.64,
+      "toe": 0.0,
+      "dip": 0.07
+     },
+     {
+      "name": "nod",
+      "t": 0.85,
+      "dip": 0.03,
+      "head": [
+       9,
+       0,
+       6
+      ]
+     },
+     {
+      "name": "come_on",
+      "t": 1.0,
+      "head": [
+       -8,
+       0,
+       10
+      ],
+      "lead_arm": [
+       75,
+       -10
+      ]
+     },
+     {
+      "name": "wind",
+      "t": 1.15,
+      "yaw": -60,
+      "lean": -8,
+      "dip": 0.12,
+      "kick": [
+       6,
+       -16
+      ],
+      "support": 4,
+      "rear_arm": [
+       150,
+       -10
+      ],
+      "lead_arm": [
+       90,
+       10
+      ],
+      "head": [
+       3,
+       0,
+       0
+      ]
+     },
+     {
+      "name": "wind_hold",
+      "t": 1.25,
+      "yaw": -64,
+      "dip": 0.13,
+      "rear_arm": [
+       155,
+       -12
+      ],
+      "stiff": 2.5
+     },
+     {
+      "name": "toe_off",
+      "t": 1.3,
+      "yaw": 20,
+      "lean": 20,
+      "dip": 0.0,
+      "kick": [
+       30,
+       -20
+      ],
+      "support": 0,
+      "rear_arm": [
+       100,
+       -10
+      ],
+      "toe": 0.03,
+      "stiff": 2.8
+     },
+     {
+      "name": "contact",
+      "t": 1.39,
+      "yaw": 100,
+      "lean": 56,
+      "kick": [
+       98,
+       0
+      ],
+      "rear_arm": [
+       -70,
+       -20
+      ],
+      "lead_arm": [
+       85,
+       -35
+      ],
+      "toe": 0.1,
+      "stiff": 2.8
+     },
+     {
+      "name": "through",
+      "t": 1.44,
+      "yaw": 125,
+      "lean": 58,
+      "kick": [
+       96,
+       25
+      ],
+      "rear_arm": [
+       -75,
+       -22
+      ]
+     },
+     {
+      "name": "hang",
+      "t": 1.6,
+      "yaw": 132,
+      "lean": 57,
+      "kick": [
+       94,
+       28
+      ]
+     },
+     {
+      "name": "recoil",
+      "t": 1.82,
+      "yaw": 60,
+      "lean": 25,
+      "kick": [
+       45,
+       0
+      ],
+      "rear_arm": [
+       10,
+       -20
+      ],
+      "lead_arm": [
+       70,
+       0
+      ],
+      "toe": 0.02
+     },
+     {
+      "name": "land_wide",
+      "t": 2.02,
+      "yaw": -15,
+      "lean": 0,
+      "dip": 0.08,
+      "kick": [
+       6,
+       -10
+      ],
+      "support": 8,
+      "rear_arm": [
+       45,
+       -45
+      ],
+      "lead_arm": [
+       45,
+       -45
+      ],
+      "pitch": -8,
+      "head": [
+       -8,
+       0,
+       -8
+      ],
+      "toe": 0.0
+     },
+     {
+      "name": "what",
+      "t": 2.3,
+      "rear_arm": [
+       70,
+       -60
+      ],
+      "lead_arm": [
+       70,
+       -60
+      ],
+      "head": [
+       -6,
+       0,
+       10
+      ],
+      "dip": 0.03
+     },
+     {
+      "name": "loose",
+      "t": 2.6,
+      "yaw": -20,
+      "pitch": -2,
+      "rear_arm": [
+       55,
+       10
+      ],
+      "lead_arm": [
+       62,
+       12
+      ],
+      "dip": 0.04,
+      "head": [
+       -6,
+       0,
+       8
+      ]
+     },
+     {
+      "name": "hop3",
+      "t": 2.85,
+      "toe": 0.1,
+      "dip": 0.0
+     },
+     {
+      "name": "end",
+      "t": 3.05,
+      "toe": 0.0,
+      "dip": 0.03
+     }
+    ],
+    "check_ranges": {
+     "rib_height": [
+      -0.6,
+      2.0
+     ],
+     "lean_away": [
+      20,
+      65
+     ],
+     "guard_up": [
+      -1.5,
+      2.0
+     ],
+     "windup": [
+      0.12,
+      0.9
+     ],
+     "windup_time": [
+      0.1,
+      0.5
+     ]
+    },
+    "check_why": "a show-off telegraphs on purpose (long wind-up), kicks head-high with a deep layout lean, drops the guard"
+   },
+   "brawler": {
+    "who": "an angry street brawler - heavy, reckless, no technique",
+    "emotion": "rage, exhaustion",
+    "beats": "hunched, the chest heaving, each breath BIGGER than the last (rage building), head down -> a huge telegraphed wind-up, arms flaring -> a heavy, slower kick that OVERCOMMITS and spins past -> stumbles, catches itself -> head shake, back to heaving",
+    "keys": [
+     {
+      "name": "breathe_in",
+      "t": 0.0,
+      "yaw": -20,
+      "lean": 0,
+      "pitch": 10,
+      "dip": 0.05,
+      "toe": 0.0,
+      "kick": [
+       0,
+       -6
+      ],
+      "support": 7,
+      "rear_arm": [
+       108,
+       30
+      ],
+      "lead_arm": [
+       110,
+       32
+      ],
+      "head": [
+       10,
+       0,
+       0
+      ],
+      "head_target": true
+     },
+     {
+      "name": "breathe_out",
+      "t": 0.5,
+      "pitch": 15,
+      "dip": 0.09,
+      "rear_arm": [
+       100,
+       27
+      ],
+      "lead_arm": [
+       104,
+       31
+      ],
+      "head": [
+       13,
+       0,
+       0
+      ]
+     },
+     {
+      "name": "breathe_in2",
+      "t": 1.0,
+      "pitch": 5,
+      "dip": 0.04,
+      "rear_arm": [
+       109,
+       30
+      ],
+      "lead_arm": [
+       108,
+       31
+      ],
+      "head": [
+       4,
+       0,
+       0
+      ]
+     },
+     {
+      "name": "wind",
+      "t": 1.4,
+      "yaw": -70,
+      "lean": -10,
+      "pitch": -6,
+      "dip": 0.14,
+      "kick": [
+       8,
+       -20
+      ],
+      "support": 4,
+      "rear_arm": [
+       85,
+       -40
+      ],
+      "lead_arm": [
+       90,
+       -35
+      ],
+      "head": [
+       4,
+       0,
+       0
+      ]
+     },
+     {
+      "name": "wind_hold",
+      "t": 1.58,
+      "yaw": -74,
+      "dip": 0.15
+     },
+     {
+      "name": "toe_off",
+      "t": 1.66,
+      "yaw": 0,
+      "lean": 10,
+      "pitch": 4,
+      "dip": 0.0,
+      "kick": [
+       18,
+       -24
+      ],
+      "support": 0,
+      "rear_arm": [
+       70,
+       -30
+      ],
+      "toe": 0.01,
+      "stiff": 2.6
+     },
+     {
+      "name": "contact",
+      "t": 1.76,
+      "yaw": 95,
+      "lean": 30,
+      "kick": [
+       70,
+       0
+      ],
+      "rear_arm": [
+       -30,
+       -20
+      ],
+      "lead_arm": [
+       95,
+       -10
+      ],
+      "toe": 0.05,
+      "stiff": 2.6
+     },
+     {
+      "name": "through",
+      "t": 1.82,
+      "yaw": 150,
+      "lean": 32,
+      "kick": [
+       62,
+       40
+      ],
+      "rear_arm": [
+       -35,
+       -25
+      ]
+     },
+     {
+      "name": "overcommit",
+      "t": 1.94,
+      "yaw": 172,
+      "lean": 24,
+      "kick": [
+       45,
+       40
+      ],
+      "toe": 0.03
+     },
+     {
+      "name": "stumble",
+      "t": 2.15,
+      "yaw": 160,
+      "lean": 8,
+      "dip": 0.16,
+      "kick": [
+       10,
+       10
+      ],
+      "support": 2,
+      "pitch": 15,
+      "rear_arm": [
+       40,
+       10
+      ],
+      "lead_arm": [
+       45,
+       10
+      ],
+      "toe": 0.0
+     },
+     {
+      "name": "recover",
+      "t": 2.45,
+      "yaw": 70,
+      "lean": 4,
+      "dip": 0.1,
+      "pitch": 12,
+      "rear_arm": [
+       70,
+       20
+      ],
+      "lead_arm": [
+       72,
+       22
+      ],
+      "kick": [
+       2,
+       -4
+      ]
+     },
+     {
+      "name": "guard_up",
+      "t": 2.75,
+      "yaw": -20,
+      "lean": 0,
+      "dip": 0.08,
+      "kick": [
+       0,
+       -6
+      ],
+      "support": 7,
+      "rear_arm": [
+       106,
+       30
+      ],
+      "lead_arm": [
+       108,
+       32
+      ],
+      "head": [
+       12,
+       0,
+       0
+      ]
+     },
+     {
+      "name": "shake_a",
+      "t": 2.95,
+      "head": [
+       10,
+       14,
+       0
+      ]
+     },
+     {
+      "name": "shake_b",
+      "t": 3.1,
+      "head": [
+       10,
+       -14,
+       0
+      ]
+     },
+     {
+      "name": "heave_in",
+      "t": 3.3,
+      "pitch": 5,
+      "dip": 0.04,
+      "head": [
+       4,
+       0,
+       0
+      ],
+      "rear_arm": [
+       110,
+       30
+      ],
+      "lead_arm": [
+       110,
+       31
+      ]
+     },
+     {
+      "name": "heave_out",
+      "t": 3.7,
+      "pitch": 16,
+      "dip": 0.09,
+      "rear_arm": [
+       103,
+       28
+      ],
+      "lead_arm": [
+       107,
+       31
+      ],
+      "head": [
+       14,
+       0,
+       0
+      ]
+     },
+     {
+      "name": "end",
+      "t": 4.05,
+      "pitch": 7,
+      "dip": 0.04,
+      "rear_arm": [
+       109,
+       30
+      ],
+      "lead_arm": [
+       109,
+       31
+      ],
+      "head": [
+       6,
+       0,
+       0
+      ]
+     }
+    ],
+    "check_ranges": {
+     "through": [
+      10,
+      90
+     ],
+     "snap_hips": [
+      5,
+      20
+     ],
+     "snap_leg": [
+      5,
+      20
+     ],
+     "guard_up": [
+      -1.5,
+      2.0
+     ],
+     "windup": [
+      0.12,
+      0.9
+     ],
+     "recoil_long": [
+      0.2,
+      1.2
+     ],
+     "hold_extreme": [
+      0,
+      16
+     ],
+     "windup_time": [
+      0.1,
+      0.5
+     ]
+    },
+    "check_why": "a brawler OVERCOMMITS (spins past), drops the guard on the stumble, holds nothing"
+   }
+  }
+ }
+}

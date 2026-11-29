@@ -226,6 +226,7 @@ return function(Cli: any)
 					'board is empty — add work: lune run kit task add "title" --area code --done "observable check"'
 			end
 
+			local guardCrashed = require("../lib/guardlog").line()
 			if flags.json then
 				print(serde.encode("json", {
 					project = cfg.name,
@@ -237,6 +238,7 @@ return function(Cli: any)
 					review = groups.review,
 					handoff = handoff,
 					failing = failing,
+					guard_crashed = guardCrashed,
 					next_action = nextAction,
 				}))
 				return C.PASS
@@ -301,6 +303,9 @@ return function(Cli: any)
 				for i = 1, math.min(#tampered, 8) do
 					print("  " .. tampered[i])
 				end
+			end
+			if guardCrashed then -- (a guard that crashed let the work through ungated - kit/lib/guardlog.luau)
+				print("\n" .. guardCrashed)
 			end
 			if #added > 0 then
 				print(

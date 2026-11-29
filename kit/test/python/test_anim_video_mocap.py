@@ -132,3 +132,50 @@ def test_mocap_h36m_17_joint_and_blender_r6_ik_retarget():
     m = C.metrics(clip_bl, r6)
     assert m["feet"]["slide_max_studs_frame"] <= 0.1, m["feet"]
     assert clip_bl["source"]["kind"] == "pose"
+
+
+def test_one_euro_stabilizer_and_native_r6_blocking_mode():
+    pts = _synthetic_slash_landmarks(36, 60.0).copy()
+    rng = np.random.default_rng(7)
+    noisy = pts + rng.normal(0.0, 0.015, size=pts.shape)
+    noisy[18, :, 2] += 0.35  # monocular Z-depth spike
+
+    clean = VM.stabilize_hip_depth(VM.one_euro_smooth(noisy, fps=60.0))
+    assert float(np.std(clean[:, :, 2] - pts[:, :, 2])) < float(np.std(noisy[:, :, 2] - pts[:, :, 2]))
+
+    blk = VM.extract_blocking_keys(clean, fps=60.0)
+    assert 3 <= len(blk["key_indices"]) <= 7
+    axis = VM.estimate_weapon_axis(blk["stage_pts"], blk["key_indices"][len(blk["key_indices"]) // 2])
+    assert abs(float(np.linalg.norm(axis)) - 1.0) < 1e-4
+
+    native_clip = VM.mocap_to_clip(
+        noisy,
+        rig="R6",
+        name="MocapNativeSlash",
+        fps=60.0,
+        use_blender=False,
+        sword={"blade": 4.2, "kind": "katana", "grip_pitch": 52.0, "spacing": 0.74},
+        two_hand=True,
+        use_native_r6=True,
+        root=ROOT,
+    )
+    assert native_clip["rig"] == "R6"
+    assert native_clip["source"]["kind"] == "r6_native_synth"
+    r6 = C.load_rig("r6", ROOT)
+    assert C.metrics(native_clip, r6)["problems"] == []
+
+
+def test_video_mocap_cli_writes_blocking_out(tmp_path):
+    import json  # noqa: PLC0415
+
+    pts = _synthetic_slash_landmarks(24, 30.0)
+    lm_path = tmp_path / "lm.json"
+    lm_path.write_text(json.dumps({"fps": 30, "frames": pts.tolist()}), encoding="utf-8")
+    out_clip = tmp_path / "mocap.clip.json"
+    out_blk = tmp_path / "mocap.blocking.json"
+    rc = VM.main([str(lm_path), "--out", str(out_clip), "--rig", "R6", "--native-r6", "--cpu", "--blocking-out", str(out_blk)])
+    assert rc == 0
+    assert out_clip.is_file()
+    assert out_blk.is_file()
+    blk_data = json.loads(out_blk.read_text(encoding="utf-8"))
+    assert blk_data.get("stepped") is True

@@ -104,4 +104,64 @@ function AnimGrip.detach(character: Model)
 	end
 end
 
+-- Pure predicate: decide whether an equipped child on `character` should auto-attach a Handle Motor6D (Sprint 7 N7)
+function AnimGrip.shouldAutoAttach(character: any, child: any): (boolean, any?)
+	if not character or not child then
+		return false, nil
+	end
+	if type(character.GetAttribute) == "function" and character:GetAttribute("KitNoAutoGrip") == true then
+		return false, nil
+	end
+	if type(child.IsA) ~= "function" or not child:IsA("Tool") then
+		return false, nil
+	end
+	if type(child.GetAttribute) == "function" and child:GetAttribute("KitNoAutoGrip") == true then
+		return false, nil
+	end
+	local handle = if type(child.FindFirstChild) == "function" then child:FindFirstChild("Handle") else nil
+	if not handle or type(handle.IsA) ~= "function" or not handle:IsA("BasePart") then
+		return false, nil
+	end
+	return true, handle
+end
+
+-- Auto-wire Handle Motor6D whenever a Tool with a Handle is equipped on `character` (opt out: KitNoAutoGrip = true)
+function AnimGrip.watchCharacter(character: Model): () -> ()
+	local conns: { RBXScriptConnection } = {}
+	local activeTool: Instance? = nil
+	local function bindChild(child: Instance)
+		local ok, handle = AnimGrip.shouldAutoAttach(character, child)
+		if ok and handle then
+			activeTool = child
+			local gp = child:GetAttribute("KitGripPoint")
+			local ho = child:GetAttribute("KitHandOffset")
+			AnimGrip.attach(
+				character,
+				handle :: BasePart,
+				if typeof(gp) == "Vector3" then gp else nil,
+				if type(ho) == "number" then ho else nil
+			)
+		end
+	end
+	for _, child in character:GetChildren() do
+		bindChild(child)
+	end
+	table.insert(conns, character.ChildAdded:Connect(bindChild))
+	table.insert(
+		conns,
+		character.ChildRemoved:Connect(function(child)
+			if child == activeTool then
+				activeTool = nil
+				AnimGrip.detach(character)
+			end
+		end)
+	)
+	return function()
+		for _, c in conns do
+			c:Disconnect()
+		end
+		AnimGrip.detach(character)
+	end
+end
+
 return AnimGrip

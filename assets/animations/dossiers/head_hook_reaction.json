@@ -1,0 +1,214 @@
+{
+ "schema": 1,
+ "name": "head_hook_reaction",
+ "move": "a fighter in stance takes a HOOK to the side of the head: the head snaps away from the punch, the body follows, then recovers to the stance (R6, a one-shot played on the victim)",
+ "category": "reaction",
+ "why_this_variant": "the owner named it (2026-10-16: 'yes do the head hook') - the MuJoCo head hook was the one reaction rated 'semi realistic, good job' (6/10, 2026-10-14); this dossier sizes that physics route to the loved R6 reactions",
+ "sources": [
+  {
+   "id": "loved_reactions",
+   "cite": "the owner's loved R6 hit reactions measured by kit/anim/react_measure.py (statistics only, never poses): HitReaction1 / HitReaction2 (High Quality R6 Combat Animations - the pack the owner called 'WOW AMAZING', Creator Store 125909948357929) and 'take damage animation' (the same snap, re-uploaded), Victimupd (JJK Animations R6 V2)",
+   "url": "kit/anim/react_measure.py",
+   "took": "measured from the last calm pose: HitReaction1 - the head 41 deg in 0.08 s at 923 deg/s, the torso TURNED 52 deg with it (+0.02 s), shoved 0.32 studs, the clip 0.53 s ending in the recoiled pose; Victimupd - the head 40 deg in 0.05 s at 592 deg/s, the torso not turned but SHOVED 1.36 studs, 0.72 s"
+  },
+  {
+   "id": "owner_mujoco_hook",
+   "cite": "owner verdict 2026-10-14 on the MuJoCo head hook (kit/anim/proc_physics.react: impulse speed 20, spin 4, joint stiffness 14) - 'semi realistic, good job', 6/10",
+   "url": "kit/knowledge/vault/anim/verdicts/mujoco-head-hook-uppercut--2026-10-14.md",
+   "took": "the ROUTE (a physical reaction from a real impulse reads as real); re-measured 2026-10-16 on its hands-on-hips idle: head 38 deg in 0.10 s at 896 deg/s, the torso 16 deg, shoved 0.41 - the body barely joins in (the 'semi')"
+  },
+  {
+   "id": "walilko2005",
+   "cite": "Walilko, Viano & Bir 2005, Biomechanics of the head for Olympic boxer punches to the face, Br J Sports Med 39:710-719 (Hybrid III dummy, 18 punches by 7 Olympic boxers)",
+   "url": "https://pubmed.ncbi.nlm.nih.gov/16183766/",
+   "took": "a real head takes a punch in tens of milliseconds - hand 9.1 m/s, peak head rotational acceleration 6343 rad/s2 (straight punches; hooks rotate the head more) - so the snap must be FAST (the onset to the peak in a few frames), never a slow sway"
+  },
+  {
+   "id": "gamedev12",
+   "cite": "Game Developer - 'The 12 principles of animation in video games' (Jonathan Cooper)",
+   "url": "https://gamedeveloper.com/production/the-12-principles-of-animation-in-video-games",
+   "took": "parts do not start or land together (overlap: the head whips while the torso is shoved); hold strong poses so the result reads; exaggerate past reference, consistently"
+  },
+  {
+   "id": "footage2026_negative",
+   "cite": "7 fight clips measured with MediaPipe (kit/anim/footage_react.py, 2026-10-16) - NO usable numbers",
+   "url": "kit/lessons/anim.md",
+   "took": "a negative result: at broadcast distance the head is ~20 px and occluded, a back view gets a guessed face, and the strongest 'snaps' were the puncher's own head - real-footage head reactions need close single-subject video"
+  }
+ ],
+ "phases": [
+  {
+   "name": "stance",
+   "real_s": null,
+   "game_s": [
+    0.0,
+    0.8
+   ],
+   "source": "owner_mujoco_hook",
+   "body": "the fighter's idle in stance (BrawlerIdle) - hands up, weight balanced"
+  },
+  {
+   "name": "snap",
+   "real_s": 0.03,
+   "game_s": [
+    0.8,
+    0.95
+   ],
+   "source": "walilko2005, loved_reactions",
+   "body": "the impact: the head snaps AWAY from the punch (turn + tilt), the torso is shoved and turns with it a beat earlier, the arms fly loose; the peak within 0.05-0.17 s of the onset"
+  },
+  {
+   "name": "recoil",
+   "real_s": null,
+   "game_s": [
+    0.95,
+    1.4
+   ],
+   "source": "loved_reactions, gamedev12",
+   "body": "the recoiled pose READS (held / slowed), the body's weight carried away from the hit, the feet stay planted"
+  },
+  {
+   "name": "recover",
+   "real_s": null,
+   "game_s": [
+    1.4,
+    2.4
+   ],
+   "source": "owner_mujoco_hook",
+   "body": "the body springs back to the stance (the physics' own recovery), the guard comes back up"
+  }
+ ],
+ "reading_cues": [
+  "the head moves FIRST and FASTEST, away from the side the punch came from",
+  "the torso joins in - turned or shoved - so the whole body takes the hit, not the neck alone",
+  "the recoiled pose is held long enough to read before the recovery",
+  "the feet stay planted: a hit, not a stumble"
+ ],
+ "mistakes": [
+  "only the head moves (the 'semi' in the 6/10 hook: torso 15 deg)",
+  "a slow sway instead of a snap (the peak later than ~0.2 s)",
+  "the head snapping TOWARD the punch, or the body sliding / spinning on the floor",
+  "a reaction so big it reads as a knockdown (head past ~45 deg relative to the torso)"
+ ],
+ "r6_translation": {
+  "no_knee": "the legs stay planted (pin_feet); the weight shift shows in the torso shove instead of bent knees",
+  "no_elbow": "the arms fly loose from the shoulders (the physics carries them); no guard re-forming until the recovery",
+  "no_neck": "the R6 Head turns about its joint - the snap is a Head rotation relative to the Torso, measured as such"
+ },
+ "build": {
+  "builder": "proc_react",
+  "base": "BrawlerIdle",
+  "seconds": 2.4,
+  "hit": {
+   "part": "Head",
+   "dir": [
+    -1,
+    0,
+    0.2
+   ],
+   "speed": 14,
+   "spin": 3,
+   "dur": 0.12,
+   "w_joint": 20.0,
+   "t": 0.8
+  },
+  "key_help": "hit: the impulse on a body part (dir world, -Z forward, +X right: [-1, 0, 0.2] = a hook from the right pushing the head to the left), speed = studs/s change, spin = the glancing turn, w_joint = the body's stiffness (higher = a faster snap and recovery); base = the idle the victim stands in; dur = the push's length (s: a glove compresses, a one-frame impulse shakes); body_hit = the same hook's force on the torso (merged over hit); neck_deg = the head's cone from the joint's zero; sim = proc_physics.simulate's own settings (root_rot_give: how freely the body turns with the hit)",
+  "body_hit": {
+   "part": "Torso",
+   "speed": 10,
+   "t": 0.75
+  },
+  "neck_deg": 20,
+  "calibrated": "2026-10-16, toward the evidence (react_measure from the last calm pose; physics on a CLEAN model): head 39.3 deg in 0.067 s at 740 deg/s, the torso turned 22 deg + shoved 1.17 studs, the torso 0.13 s behind the head, shake 1.11 (loved 0.90-1.34). The 6/10 hook's one-frame impulse snapped at 1700-2800 deg/s in the guard stance and bounced off the gloves (shake 2.0-2.9) - now a 0.12 s push, the body pushed 0.05 s earlier, a looser root (it TURNS with the hit: the 'semi' was a body that barely joined in) and a neck (the head's own cone instead of the arms)",
+  "sim": {
+   "root_rot_give": 0.4
+  }
+ },
+ "checks": [
+  {
+   "id": "head_snap",
+   "measure": "head_peak_deg",
+   "range": [
+    34,
+    45
+   ],
+   "why": "the head's turn relative to the torso from the last calm pose: loved 39.5-41.1, the 6/10 hook 38.2; past 45 reads as a knockdown | range = the evidence envelope (loved HitReaction1 + Victimupd + the owner's 6/10 hook) +- 10 % or 1 frame",
+   "edit": {
+    "key": "hit",
+    "field": "speed",
+    "sign": 1
+   }
+  },
+  {
+   "id": "snap_fast",
+   "measure": "head_to_peak_s",
+   "range": [
+    0.033,
+    0.117
+   ],
+   "why": "the onset to the peak: loved 0.05-0.083 s, the 6/10 hook 0.10 (a real head is hit in tens of ms: walilko2005) | range = the evidence envelope (loved HitReaction1 + Victimupd + the owner's 6/10 hook) +- 10 % or 1 frame",
+   "edit": {
+    "key": "hit",
+    "field": "w_joint",
+    "sign": -1,
+    "note": "a stiffer body snaps sooner"
+   }
+  },
+  {
+   "id": "snap_speed",
+   "measure": "head_speed_deg_s",
+   "range": [
+    530,
+    1015
+   ],
+   "why": "the head's peak angular speed: loved 592-923 deg/s, the 6/10 hook 896 | range = the evidence envelope (loved HitReaction1 + Victimupd + the owner's 6/10 hook) +- 10 % or 1 frame",
+   "edit": {
+    "key": "hit",
+    "field": "speed",
+    "sign": 1
+   }
+  },
+  {
+   "id": "body_joins",
+   "measure": "torso_peak_deg",
+   "range": [
+    0,
+    57
+   ],
+   "why": "the torso may TURN with the hit (HitReaction1 52 deg, the 6/10 hook 16) or not at all (Victimupd 0: shoved instead - the shove check holds the floor of 'the body joins in') | range = the evidence envelope (loved HitReaction1 + Victimupd + the owner's 6/10 hook) +- 10 % or 1 frame",
+   "edit": {
+    "key": "hit",
+    "field": "spin",
+    "sign": 1
+   }
+  },
+  {
+   "id": "shove",
+   "measure": "torso_shove_studs",
+   "range": [
+    0.29,
+    1.5
+   ],
+   "why": "the body carried away from the hit: loved 0.32-1.36 studs, the 6/10 hook 0.41 | range = the evidence envelope (loved HitReaction1 + Victimupd + the owner's 6/10 hook) +- 10 % or 1 frame",
+   "edit": {
+    "key": "hit",
+    "field": "speed",
+    "sign": 1
+   }
+  },
+  {
+   "id": "overlap",
+   "measure": "torso_lag_s",
+   "range": [
+    -0.067,
+    0.15
+   ],
+   "why": "the torso's turn peaks with the head or a few frames after it: loved +0.017 (HitReaction1; Victimupd -0.05 is noise - its torso does not turn), the 6/10 hook +0.067, floor -1 frame. The CEILING 0.15 s is a CRAFT JUDGMENT, not loved data (gamedev12: parts do not land together, but past ~9 frames it reads as two events) - the built hook sits at 0.13, beyond the rated samples: the body is shoved, and a pushed body peaks after the head snaps",
+   "edit": {
+    "key": "hit",
+    "field": "w_joint",
+    "sign": 1
+   }
+  }
+ ]
+}
