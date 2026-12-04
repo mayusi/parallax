@@ -13,7 +13,7 @@ import sys
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import clip as C  # noqa: E402
-import proc_director as DR  # noqa: E402
+import motion_core as MC  # noqa: E402
 import proc_dossier as DS  # noqa: E402
 import proc_kick as PK  # noqa: E402
 import proc_physics as PH  # noqa: E402
@@ -26,13 +26,14 @@ def base_clip(name, seconds):
     if path is None:
         raise SystemExit(f"no built base clip '{name}': lune run kit anim {name}")
     c = json.load(open(path, encoding="utf-8"))
-    fps = c.get("fps", 60)
+    fps = MC.clip_fps(c)
     n0, n = len(c["times"]), int(round(seconds * fps))
     out = copy.deepcopy(c)
     for j in out["joints"]:
         fr = c["joints"][j]["frames"]
         out["joints"][j]["frames"] = [fr[i % n0] for i in range(n)]
-    out["times"] = [round(i / fps, 6) for i in range(n)]
+    out["times"] = [round(MC.frame_to_time(i, fps), 6) for i in range(n)]
+    out["fps"] = int(round(fps)) if abs(fps - round(fps)) < 1e-6 else round(fps, 3)
     out["loop"] = False
     out.pop("events", None)
     out.pop("root", None)
@@ -42,7 +43,7 @@ def base_clip(name, seconds):
 HIT_KEYS = ("part", "dir", "speed", "spin", "t", "dur")
 
 
-def build(d, hit=None, body=None, sim=None, name=None):
+def build(d, hit=None, body=None, sim=None, name=None, *, verdict_edits=None):
     """-> (clip, the build used). hit: a candidate's own head-hit parameters (else the dossier's); body: its own
     body push (the hook's force reaching the torso; else the dossier's `body_hit`, if any)"""
     import importlib.util  # noqa: PLC0415
@@ -52,28 +53,33 @@ def build(d, hit=None, body=None, sim=None, name=None):
             "proc_react requires 'mujoco' (not installed in this Python environment); "
             "run `lune run kit anim doctor` to inspect local physics readiness"
         )
-    b = dict(d["build"])
+    b = copy.deepcopy(d["build"])
     if sim:
         b["sim"] = {**(b.get("sim") or {}), **sim}
     h = {**b["hit"], **(hit or {})}
+    b["hit"] = h
+    applied_edits = []
+    if verdict_edits:
+        import verdict_feedback as VF  # noqa: PLC0415
+
+        b, applied_edits = VF.apply_edits_for_route("proc_react", b, verdict_edits)
+        h = dict(b["hit"])
     bh = {**b["body_hit"], **(body or {})} if b.get("body_hit") or body else None
     hits = [{k: h[k] for k in HIT_KEYS if k in h}]
     if bh:
         hits.append({k: {**h, **bh}[k] for k in HIT_KEYS if k in {**h, **bh}})
     base = base_clip(b["base"], b.get("seconds", 2.4))
     c, _ = PH.react(base, hits, w_joint=float(h.get("w_joint", 14.0)), neck_deg=b.get("neck_deg"), **(b.get("sim") or {}))
-    c = DR.pin_feet(c, PK.slide_ranges())
+    c = MC.pin_planted_feet(c, PK.slide_ranges())
     # the Hit at the impact, settled on the head's snap using the clip's actual fps (never hardcoded 60)
-    clip_fps = float(c.get("fps") or 60.0)
+    clip_fps = MC.clip_fps(c)
     c["events"] = [{"t": float(h["t"]), "name": "Hit", "by": h["part"]}]
-    ev = (C.metrics(c, C.load_rig("r6")).get("events") or [{}])[0]
-    if ev.get("peak_t") is not None:
-        pkf = int(round(float(ev["peak_t"]) * clip_fps))
-        f = min(max(int(round(float(h["t"]) * clip_fps)), pkf), pkf + 3, len(c["times"]) - 1)
-        c["events"][0]["t"] = float(c["times"][f])
+    c["events"][0]["t"] = MC.snap_hit_to_local_peak(c, float(h["t"]), event_index=0, max_lag_frames=3)
     c["name"] = name or d["name"]
     c["dossier"] = d["name"]
     c.setdefault("source", {"kind": "proc_react"})
+    if applied_edits:
+        c["source"] = {**(c.get("source") or {}), "verdict_edits_applied": applied_edits}
     if b.get("polish"):
         import shared_polish as SP  # noqa: PLC0415
         c = SP.apply_default(c, b.get("polish"))

@@ -512,6 +512,21 @@ def _find_local_siglip2() -> str | None:
     return None
 
 
+_SIGLIP2_CACHE: dict[str, tuple[Any, Any]] = {}
+
+
+def _load_local_siglip2(model_dir: str) -> tuple[Any, Any]:
+    """Load and cache local SigLIP 2 processor + model (zero network)."""
+    if model_dir not in _SIGLIP2_CACHE:
+        from transformers import AutoModel, AutoProcessor  # noqa: PLC0415
+
+        proc = AutoProcessor.from_pretrained(model_dir, local_files_only=True)
+        model = AutoModel.from_pretrained(model_dir, local_files_only=True)
+        model.eval()
+        _SIGLIP2_CACHE[model_dir] = (proc, model)
+    return _SIGLIP2_CACHE[model_dir]
+
+
 def _eval_local_siglip2(sheet_path: str, brief: str, requires_weapon: bool) -> dict[str, Any] | None:
     """Zero-network local SigLIP 2 visual critic. Allowed to return 'uncertain' instead of guessing."""
     model_dir = _find_local_siglip2()
@@ -520,11 +535,8 @@ def _eval_local_siglip2(sheet_path: str, brief: str, requires_weapon: bool) -> d
     try:
         import torch  # noqa: PLC0415
         from PIL import Image  # noqa: PLC0415
-        from transformers import AutoModel, AutoProcessor  # noqa: PLC0415
 
-        proc = AutoProcessor.from_pretrained(model_dir, local_files_only=True)
-        model = AutoModel.from_pretrained(model_dir, local_files_only=True)
-        model.eval()
+        proc, model = _load_local_siglip2(model_dir)
         pos_prompt = f"clean Roblox blocky R6 character performing {brief or 'action'} with balanced stance"
         if requires_weapon:
             pos_prompt += " holding a visible weapon"
@@ -536,24 +548,184 @@ def _eval_local_siglip2(sheet_path: str, brief: str, requires_weapon: bool) -> d
             logits = model(**inputs).logits_per_image[0].float().cpu().numpy()
         pos_s, neg_s = float(logits[0]), float(logits[1])
         margin = pos_s - neg_s
-        if margin >= 1.2:
-            status = "pass"
-        elif margin <= -1.2:
+        vlm_licensed = False
+        try:
+            import score_license as SL  # noqa: PLC0415
+
+            vlm_licensed = SL.is_licensed("vlm_critic", root=ROOT)
+        except Exception:
+            vlm_licensed = False
+        if margin <= -1.2:
             status = "fail"
+        elif margin >= 1.2 and vlm_licensed:
+            status = "pass"
         else:
             status = "uncertain"
         return {
             "backend": "local_siglip2",
             "pass": status == "pass",
             "status": status,
+            "calibrated_licensed": vlm_licensed,
             "margin": round(margin, 3),
             "pos_logit": round(pos_s, 3),
             "neg_logit": round(neg_s, 3),
             "defects": [f"LOCAL_VISION_REJECT: sheet scored below defect baseline (margin={margin:.2f})"] if status == "fail" else [],
-            "summary": f"local SigLIP2 verdict={status} (margin={margin:+.2f})",
+            "summary": f"local SigLIP2 verdict={status} (margin={margin:+.2f}, licensed={vlm_licensed})",
         }
     except Exception:
         return None
+
+
+def calibrate_against_history(
+    *,
+    root: str = ROOT,
+    max_per_class: int = 10,
+    use_siglip2: bool = True,
+    sheet_pairs: list[tuple[str, str]] | None = None,
+) -> dict[str, Any]:
+    """Honestly calibrate vlm_critic (pixel audit + local SigLIP2) against real historical verdicts.
+
+    Never inflates or fakes a pass: reports exact measured pairwise accuracy/AUC and keeps
+    `licensed=False` whenever accuracy < 0.70 or fewer than 5 untied within-move A/B votes exist.
+    """
+    import datetime  # noqa: PLC0415
+    import tempfile  # noqa: PLC0415
+
+    now_iso = datetime.datetime.now(datetime.timezone.utc).isoformat().replace("+00:00", "Z")
+    has_siglip = bool(use_siglip2 and _find_local_siglip2())
+
+    def _sheet_score(path: str) -> tuple[float, bool]:
+        px = analyze_sheet_pixels(path, requires_weapon=False, category="combat")
+        px_ok = bool(px.get("pass"))
+        if has_siglip:
+            res = _eval_local_siglip2(path, "combat action", False)
+            if isinstance(res, dict) and res.get("margin") is not None:
+                return float(res["margin"]), px_ok
+        return (1.0 if px_ok else 0.0), px_ok
+
+    if sheet_pairs is not None:
+        wins = 0
+        untied = 0
+        for wp, lp in sheet_pairs:
+            if not (os.path.isfile(wp) and os.path.isfile(lp)):
+                continue
+            vw, _ = _sheet_score(wp)
+            vl, _ = _sheet_score(lp)
+            if abs(vw - vl) > 1e-6:
+                untied += 1
+                if vw > vl:
+                    wins += 1
+        acc = round(wins / untied, 4) if untied > 0 else None
+        licensed = bool(acc is not None and untied >= 5 and acc >= 0.70)
+        return {
+            "schema": 1,
+            "backend": "local_siglip2" if has_siglip else "pixel_audit_only",
+            "mode": "sheet_pairs",
+            "pairs": len(sheet_pairs),
+            "untied": untied,
+            "untied_accuracy": acc,
+            "auc": acc,
+            "licensed": licensed,
+            "calibrated_at": now_iso,
+        }
+
+    # Evaluate on real owner-rated loved_lib combat clips (loved vs bad/laggy)
+    try:
+        import anim_vision as AV  # noqa: PLC0415
+        import clip as C  # noqa: PLC0415
+        import loved_lib as LL  # noqa: PLC0415
+        import owner_judge as OJ  # noqa: PLC0415
+
+        if not LL.available():
+            return {
+                "schema": 1,
+                "backend": "local_siglip2" if has_siglip else "pixel_audit_only",
+                "mode": "loved_lib_sheets",
+                "loved_clips": 0,
+                "bad_clips": 0,
+                "pairs": 0,
+                "untied": 0,
+                "untied_accuracy": None,
+                "auc": None,
+                "licensed": False,
+                "calibrated_at": now_iso,
+                "reason": "loved_lib not available locally",
+            }
+
+        rig = C.load_rig("R6", root=root)
+        jl = OJ.judged_library()
+        loved_c: list[tuple[str, dict[str, Any]]] = []
+        bad_c: list[tuple[str, dict[str, Any]]] = []
+        for cid, y in jl:
+            try:
+                c = LL.loved_clip(cid)[0]
+            except OSError:
+                continue
+            if not OJ.usable(c):
+                continue
+            if y == 1 and len(loved_c) < max_per_class:
+                loved_c.append((str(cid), c))
+            elif y == 0 and len(bad_c) < max_per_class:
+                bad_c.append((str(cid), c))
+            if len(loved_c) >= max_per_class and len(bad_c) >= max_per_class:
+                break
+
+        pos_scores: list[float] = []
+        neg_scores: list[float] = []
+        pos_px_ok = 0
+        neg_px_ok = 0
+        with tempfile.TemporaryDirectory() as td:
+            for cid, c in loved_c:
+                sp = os.path.join(td, f"loved_{cid}.vision.png")
+                rep = AV.score_clip(c, rig=rig, category="combat", root=root)
+                AV.render_vision_sheet(c, rep, sp, rig=rig)
+                sc, ok = _sheet_score(sp)
+                pos_scores.append(sc)
+                pos_px_ok += 1 if ok else 0
+            for cid, c in bad_c:
+                sp = os.path.join(td, f"bad_{cid}.vision.png")
+                rep = AV.score_clip(c, rig=rig, category="combat", root=root)
+                AV.render_vision_sheet(c, rep, sp, rig=rig)
+                sc, ok = _sheet_score(sp)
+                neg_scores.append(sc)
+                neg_px_ok += 1 if ok else 0
+
+        total = len(pos_scores) * len(neg_scores)
+        wins = sum(1 for a in pos_scores for b in neg_scores if a > b + 1e-6)
+        ties = sum(1 for a in pos_scores for b in neg_scores if abs(a - b) <= 1e-6)
+        untied = total - ties
+        auc = round((wins + 0.5 * ties) / total, 4) if total > 0 else None
+        untied_acc = round(wins / untied, 4) if untied > 0 else None
+        return {
+            "schema": 1,
+            "backend": "local_siglip2" if has_siglip else "pixel_audit_only",
+            "mode": "loved_lib_sheets",
+            "loved_clips": len(pos_scores),
+            "bad_clips": len(neg_scores),
+            "pairs": total,
+            "untied": untied,
+            "untied_accuracy": untied_acc,
+            "auc": auc,
+            "pos_mean_score": round(sum(pos_scores) / len(pos_scores), 4) if pos_scores else None,
+            "neg_mean_score": round(sum(neg_scores) / len(neg_scores), 4) if neg_scores else None,
+            "pixel_pass_rate_loved": round(pos_px_ok / len(pos_scores), 4) if pos_scores else None,
+            "pixel_pass_rate_bad": round(neg_px_ok / len(neg_scores), 4) if neg_scores else None,
+            "licensed": False,
+            "calibrated_at": now_iso,
+        }
+    except Exception as exc:
+        return {
+            "schema": 1,
+            "backend": "local_siglip2" if has_siglip else "pixel_audit_only",
+            "mode": "loved_lib_sheets",
+            "pairs": 0,
+            "untied": 0,
+            "untied_accuracy": None,
+            "auc": None,
+            "licensed": False,
+            "calibrated_at": now_iso,
+            "error": str(exc)[:200],
+        }
 
 
 def evaluate_visual_sheet(
@@ -713,6 +885,12 @@ def main(argv: list[str] | None = None) -> int:
     if not args or args[0] in ("-h", "--help"):
         print(__doc__ or "")
         return 0
+    indent = 1 if "--pretty" in args else None
+    if args[0] == "calibrate":
+        max_n = int(args[args.index("--max-per-class") + 1]) if "--max-per-class" in args else 10
+        res = calibrate_against_history(root=ROOT, max_per_class=max_n, use_siglip2="--no-siglip2" not in args)
+        print(json.dumps(res, indent=indent))
+        return 0
     sheet = ""
     clip = None
     brief = ""
@@ -750,12 +928,11 @@ def main(argv: list[str] | None = None) -> int:
         else:
             i += 1
     res = evaluate_visual_sheet(sheet, brief=brief, clip_path=clip, category=category, dossier=dossier, mode=mode, allow_cloud=allow_cloud)
-    txt = json.dumps(res, indent=1)
     if out_path:
         os.makedirs(os.path.dirname(os.path.abspath(out_path)), exist_ok=True)
         with open(out_path, "w", encoding="utf-8", newline="\n") as fh:
-            fh.write(txt + "\n")
-    print(txt)
+            fh.write(json.dumps(res, indent=1) + "\n")
+    print(json.dumps(res, indent=indent))
     return 0 if res["pass"] else 1
 
 

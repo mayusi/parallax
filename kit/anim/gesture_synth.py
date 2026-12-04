@@ -22,6 +22,10 @@ from typing import Any
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.abspath(os.path.join(HERE, "..", ".."))
+if HERE not in sys.path:
+    sys.path.insert(0, HERE)
+
+import motion_core as MC  # noqa: E402
 
 # Weapon profiles: calibrated geometric/weight parameters (studs & relative mass).
 WEAPON_PROFILES: dict[str, dict[str, Any]] = {
@@ -171,10 +175,8 @@ VALID_FOOTWORK = ("planted", "turning", "passing", "sliding", "lunge", "cross_st
 
 
 def _unit(v: list[float] | tuple[float, ...]) -> list[float]:
-    n = math.sqrt(sum(float(x) * float(x) for x in v))
-    if n < 1e-9:
-        return [0.0, 0.0, -1.0]
-    return [round(float(x) / n, 4) for x in v]
+    u = MC.unit_vec(v, fallback=[0.0, 0.0, -1.0])
+    return [round(float(x), 4) for x in u]
 
 
 def resolve_weapon_profile(
@@ -467,7 +469,7 @@ def spec_from_brief(
     }
 
 
-def compile_gesture(spec: dict[str, Any]) -> dict[str, Any]:
+def compile_gesture(spec: dict[str, Any], *, verdict_edits: dict[str, Any] | None = None) -> dict[str, Any]:
     """Compile a parametric weapon/combo spec into a full `proc_blade` gesture JSON dict."""
     name = str(spec.get("name") or "synth_blade_gesture")
     prof = resolve_weapon_profile(
@@ -769,7 +771,7 @@ def compile_gesture(spec: dict[str, Any]) -> dict[str, Any]:
             right_steps.append({"t": t_settle, "at": right_steps[-1]["at"]})
 
     has_spin = any(c.get("mode") == "spin" for c in cuts)
-    return {
+    gesture: dict[str, Any] = {
         "name": name,
         "kind": "blade",
         "two_hand": two_hand,
@@ -794,6 +796,38 @@ def compile_gesture(spec: dict[str, Any]) -> dict[str, Any]:
         },
         "beats": beats,
     }
+    if spec.get("balance_polish"):
+        gesture["balance_polish"] = True
+    if spec.get("breathing_head_lead") or spec.get("breathing") or spec.get("head_lead"):
+        gesture["breathing_head_lead"] = True
+
+    eff_edits = verdict_edits if verdict_edits is not None else spec.get("verdict_edits")
+    if isinstance(eff_edits, dict) and eff_edits:
+        import verdict_feedback as VF  # noqa: PLC0415
+
+        gesture, applied = VF.apply_edits_for_route("gesture", gesture, eff_edits)
+        if applied:
+            gesture["verdict_edits_applied"] = applied
+    return gesture
+
+
+def polish_gesture_clip(
+    clip: dict[str, Any],
+    *,
+    balance_polish: bool = False,
+    breathing_head_lead: bool = False,
+    balance_tolerance_st: float = -0.25,
+    root: str = ROOT,
+) -> tuple[dict[str, Any], dict[str, Any]]:
+    """Opt-in COM balance + breathing/head-lead polish for any clip built from a gesture_synth gesture."""
+    out = clip
+    info: dict[str, Any] = {"balance": None, "layered_polish": False}
+    if balance_polish:
+        out, info["balance"] = MC.ensure_com_balance(out, tolerance_st=balance_tolerance_st, root=root)
+    if breathing_head_lead:
+        out = MC.apply_breathing_and_head_lead(out, root=root)
+        info["layered_polish"] = True
+    return out, info
 
 
 def dossier_stub_for_weapon(weapon_profile: dict[str, Any], name: str = "synth_weapon") -> dict[str, Any]:

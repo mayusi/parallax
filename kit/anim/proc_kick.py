@@ -17,6 +17,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 if HERE not in sys.path:
     sys.path.insert(0, HERE)
 import clip as C  # noqa: E402
+import motion_core as MC  # noqa: E402
 import proc_director as DR  # noqa: E402
 import proc_r6 as P  # noqa: E402
 
@@ -218,10 +219,8 @@ def carry(keys):
     return out
 
 
-def smooth_track(ts, vs, n, w=4):
-    x = np.interp(np.arange(n) / 60, ts, vs)
-    pad = np.r_[x[:1].repeat(w), x, x[-1:].repeat(w)]
-    return np.convolve(pad, np.ones(2 * w + 1) / (2 * w + 1), "valid")
+def smooth_track(ts, vs, n, w=4, fps=MC.DEFAULT_FPS):
+    return MC.smooth_track(ts, vs, n, fps=fps, w=w)
 
 
 def pivot_pass(c, b):
@@ -229,13 +228,14 @@ def pivot_pass(c, b):
     hips about its sole; the torso is placed so that sole never leaves its spot (plus the toe rise / dip)"""
     S = b["support_leg"]
     ss = J.index(S)
-    q, p = DR.arrays(c)
+    fps = MC.clip_fps(c)
+    q, p = MC.clip_arrays(c)
     n = len(q)
     ts = [k["t"] for k in b["keys"]]
-    sup = smooth_track(ts, [k["support"] for k in b["keys"]], n)
-    toe = smooth_track(ts, [k["toe"] for k in b["keys"]], n)
-    dip = smooth_track(ts, [k["dip"] for k in b["keys"]], n)
-    sup_sl = np.stack([smooth_track(ts, [slide_of(k, "support_leg", b)[i] for k in b["keys"]], n) for i in range(3)], axis=1)
+    sup = smooth_track(ts, [k["support"] for k in b["keys"]], n, fps=fps)
+    toe = smooth_track(ts, [k["toe"] for k in b["keys"]], n, fps=fps)
+    dip = smooth_track(ts, [k["dip"] for k in b["keys"]], n, fps=fps)
+    sup_sl = np.stack([smooth_track(ts, [slide_of(k, "support_leg", b)[i] for k in b["keys"]], n, fps=fps) for i in range(3)], axis=1)
     pivot, vloc = P._rig()
     spot = P.sole_char(q[0, 0], p[0, 0], q[0, ss], p[0, ss], S)
     spot[1] = P.FLOOR
@@ -255,46 +255,47 @@ def pivot_pass(c, b):
         p[t, ss] = sup_sl[t] + P.q_rot(P.q_inv(qt), np.array([0.0, dip[t], 0.0]))
         want = spot + np.array([0.0, toe[t], 0.0])
         p[t, 0] = want - P.q_rot(qt, pivot[S] + p[t, ss] + P.q_rot(q[t, ss], vloc[S]))
-    return DR.set_arrays(c, q, p)
+    return MC.set_clip_arrays(c, q, p, fps=fps)
 
 
-def build(d, persona=None, keys=None, follow=None, name=None, rng=None):
+def build(d, persona=None, keys=None, follow=None, name=None, rng=None, *, verdict_edits=None):
     """-> (clip, the build used). keys: explicit (already carried) keys - a candidate's; persona: an acting persona's"""
     b = dict(d["build"])
     if keys is not None:
         b["keys"] = keys
     elif persona:
         b["keys"] = carry(d["acting"]["personas"][persona]["keys"])
+    applied_edits = []
+    if verdict_edits:
+        import verdict_feedback as VF  # noqa: PLC0415
+
+        b, applied_edits = VF.apply_edits_for_route("proc_kick", b, verdict_edits)
     rng = rng or slide_ranges()
     poses = [{"pose": key_pose(k, b), "t": k["t"], "stiff": k.get("stiff", 1.0), "name": k["name"]} for k in b["keys"]]
-    pr = {"follow": {**FOLLOW, **(follow or {})}, "lean_v": 0.0, "lean_a": 0.0}
+    pr = {"follow": {**FOLLOW, **(b.get("follow") or {}), **(follow or {})}, "lean_v": 0.0, "lean_a": 0.0}
     c = P.sim(poses, poses[-1]["t"], pr, plant=False, slide_range=rng,
               name=name or f"{d['name']}{'_' + persona if persona else ''}", interp="hermite")
     c["loop"] = False
     c = pivot_pass(c, b)
-    c = DR.pin_feet(c, rng, legs=(b["kick_leg"],))
-    q, _ = DR.arrays(c)
+    c = MC.pin_planted_feet(c, rng, legs=(b["kick_leg"],))
+    fps = MC.clip_fps(c)
+    times = [float(t) for t in c["times"]]
+    q, _ = MC.clip_arrays(c)
     side = 1.0 if b["kick_leg"].startswith("Right") else -1.0
     kc = next(k for k in b["keys"] if k["name"] == "contact")
     yaw = np.degrees(np.unwrap([math.atan2(-f[0], -f[2]) for f in (P.q_rot(qq, np.array([0.0, 0.0, -1.0])) for qq in q[:, 0])])) * side
-    t_hit = next((i for i in range(len(yaw)) if i / 60 >= kc["t"] - 0.1 and yaw[i] >= kc["yaw"] - 5), int(kc["t"] * 60)) / 60
-    # (no clamp to the leg's GLOBAL speed peak here: a strong kick has two - toe-off and contact - and when the toe-off
-    # one is the larger, that clamp dragged the Hit back to toe-off + 3 frames, before the body had turned (every
-    # slider variant of the footage-corrected roundhouse: 67-80 deg turned at the Hit, the foot 21-44 deg short).
-    # Contact comes after its strike and within 3 frames of it: settled below against the NEAREST peak.)
+    fallback_f = MC.time_to_frame(float(kc["t"]), fps, len(times))
+    t_hit = next(
+        (times[i] for i in range(len(yaw)) if times[i] >= kc["t"] - 0.1 and yaw[i] >= kc["yaw"] - 5),
+        times[fallback_f] if times else float(kc["t"]),
+    )
+    # Contact comes after its strike and within 3 frames of it: settled via motion_core against the NEAREST peak.
     c["events"] = [{"t": round(t_hit, 6), "name": "Hit", "by": b["kick_leg"]}]
-    # the engine judges the Hit against the NEAREST local speed peak of its striker (a strong kick has two): ask it,
-    # and settle the Hit 0..3 frames after THAT peak
-    ev = (C.metrics(c, C.load_rig("r6")).get("events") or [{}])[0]
-    if ev.get("peak_t") is not None:
-        # in WHOLE FRAMES on the clip's own time grid: the engine reports the peak rounded to 4 decimals (0.3167 for
-        # frame 19) and the clip stores times to 6 - 'peak + 3/60' landed 3.002 (or 3.00002) frames after the real
-        # peak, over the engine's 3, and rejected every clamped candidate
-        pkf = int(round(float(ev["peak_t"]) * 60))
-        f = min(max(int(round(t_hit * 60)), pkf), pkf + 3, len(c["times"]) - 1)
-        c["events"][0]["t"] = float(c["times"][f])
+    c["events"][0]["t"] = MC.snap_hit_to_local_peak(c, t_hit, event_index=0, max_lag_frames=3)
     c["dossier"] = d["name"]
     c.setdefault("source", {"kind": "proc_kick"})
+    if applied_edits:
+        c["source"] = {**(c.get("source") or {}), "verdict_edits_applied": applied_edits}
     if b.get("polish") is not False:
         import shared_polish as SP  # noqa: PLC0415
         c = SP.apply_default(c, b.get("polish"))

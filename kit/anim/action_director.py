@@ -41,6 +41,7 @@ import clip as C  # noqa: E402
 import combat_polish as CP  # noqa: E402
 import ik_solver as IK  # noqa: E402
 import in_hand as IH  # noqa: E402
+import motion_core as MC  # noqa: E402
 import r6_loco_synth as RLS  # noqa: E402
 import r6_native_synth as RNS  # noqa: E402
 import rig_schema as RS  # noqa: E402
@@ -296,17 +297,17 @@ def parse_intent(prompt_or_spec: str | dict[str, Any]) -> dict[str, Any]:
         "strike_limb": strike_limb,
         "unsupported": unsupported,
         "rig": str(spec.get("rig", "R6")).upper(),
-        "fps": int(spec.get("fps", 60)),
+        "fps": int(round(MC.clip_fps(spec))),
         "duration_s": duration_s,
         "weapon": weapon,
         "two_hand": bool(spec.get("two_hand", base.get("two_hand", False) and weapon is not None)),
+        "balance_polish": bool(spec.get("balance_polish", False)),
+        "breathing_head_lead": bool(spec.get("breathing_head_lead", False)),
     }
 
 
 def _unit(v: np.ndarray | list[float]) -> np.ndarray:
-    a = np.asarray(v, dtype=float)
-    n = float(np.linalg.norm(a))
-    return a / n if n > 1e-9 else np.zeros_like(a)
+    return MC.unit_vec(v)
 
 
 def build_pose_spec(intent: dict[str, Any]) -> dict[str, Any]:
@@ -355,7 +356,7 @@ def _pose_spec_to_r15_clip(pose_spec: dict[str, Any], root: str = ROOT) -> dict[
     """Solve a controller ``pose_spec`` directly onto ``kit/anim/rigs/r15.json`` via 2-bone IK."""
     root = root or ROOT
     schema = RS.load_schema("R15", root=root)
-    fps = int(pose_spec.get("fps", 60))
+    fps = int(round(MC.clip_fps(pose_spec)))
     keys = IK._merge_r6_keys(pose_spec, fps)
     f_end = int(math.ceil(keys[-1]["f"] - 1e-6))
     times = [round(f / fps, 6) for f in range(f_end + 1)]
@@ -379,7 +380,7 @@ def _pose_spec_to_r15_clip(pose_spec: dict[str, Any], root: str = ROOT) -> dict[
         for a, b in zip(keys, keys[1:]):
             if a["f"] <= fc <= b["f"]:
                 span = max(b["f"] - a["f"], 1e-9)
-                u = IK._eval_ease(a.get("ease", "bezier"), (fc - a["f"]) / span)
+                u = MC.eval_ease(a.get("ease", "bezier"), (fc - a["f"]) / span)
                 return IK._interp_dict(a, b, u)
         return keys[-1]
 
@@ -884,6 +885,7 @@ def evaluate_clip(
         + intent_problems
         + weapon_problems
     )
+    balance = MC.clip_balance_report(clip, rig_obj, root=root) if rig_name.upper() == "R6" else None
     return {
         "pass": not problems,
         "problems": problems,
@@ -891,6 +893,7 @@ def evaluate_clip(
         "silhouette": sil,
         "kinetic": kin,
         "blade_arc": arc,
+        "balance": balance,
         "vision": vision,
     }
 
@@ -1052,11 +1055,17 @@ def direct_move(
     save_blend_path: str | None = None,
     max_iters: int = 4,
     root: str = ROOT,
+    *,
+    verdict_edits: dict[str, Any] | None = None,
+    balance_polish: bool | None = None,
+    breathing_head_lead: bool | None = None,
 ) -> dict[str, Any]:
     """Generate a move from intent/prompt and auto-refine in a closed loop until gates pass."""
     root = root or ROOT
     intent = parse_intent(prompt_or_spec)
     target_rig = str(rig or intent["rig"]).upper()
+    use_balance = bool(balance_polish if balance_polish is not None else intent.get("balance_polish", False))
+    use_layers = bool(breathing_head_lead if breathing_head_lead is not None else intent.get("breathing_head_lead", False))
 
     if (
         intent.get("category") == "locomotion"
@@ -1067,11 +1076,16 @@ def direct_move(
         preset = str(intent.get("loco_preset") or "run")
         clip = RLS.synthesize_locomotion(preset, name=intent["name"], fps=int(intent["fps"]))
         clip["source"] = {**(clip.get("source") or {}), "kind": "action_director", "category": "locomotion"}
+        if use_balance:
+            clip, _ = MC.ensure_com_balance(clip, root=root)
+        if use_layers:
+            clip = MC.apply_breathing_and_head_lead(clip, root=root)
         rep = evaluate_clip(clip, rig_name=target_rig, root=root, category="locomotion")
         return {
             "status": "pass" if rep["pass"] else "fail",
             "iterations": 1,
             "fixes_applied": [],
+            "verdict_edits_applied": [],
             "intent": intent,
             "pose_spec": {"kind": "r6_loco_synth", "preset": preset, "name": intent["name"]},
             "clip": clip,
@@ -1081,17 +1095,19 @@ def direct_move(
     mod = STYLE_MODIFIERS[intent["style"]]
     pose_spec = copy.deepcopy(pose_spec_override) if pose_spec_override is not None else build_pose_spec(intent)
 
-    # Apply past owner verdict words as concrete numeric edits when regenerating a rejected piece/family
+    # Apply owner verdict edits (explicitly supplied OR looked up from past low-score critiques)
     verdict_edits_applied: list[str] = []
-    if pose_spec_override is None:
-        try:
-            import verdict_feedback as VF  # noqa: PLC0415
+    try:
+        import verdict_feedback as VF  # noqa: PLC0415
 
+        edits_to_apply = verdict_edits
+        if edits_to_apply is None and pose_spec_override is None:
             fb = VF.edits_for_piece(str(intent.get("name") or ""), root=root)
-            if fb.get("edits"):
-                pose_spec, verdict_edits_applied = VF.apply_edits_to_pose_spec(pose_spec, fb["edits"])
-        except Exception:
-            verdict_edits_applied = []
+            edits_to_apply = fb.get("edits")
+        if edits_to_apply:
+            pose_spec, verdict_edits_applied = VF.apply_edits_for_route("direct", pose_spec, edits_to_apply)
+    except Exception:
+        verdict_edits_applied = []
 
     fixes_log: list[list[str]] = []
     best_pose_spec = copy.deepcopy(pose_spec)
@@ -1120,6 +1136,10 @@ def direct_move(
             polish_weight=str(mod["weight"]),
             root=root,
         )
+        if use_balance:
+            clip, _ = MC.ensure_com_balance(clip, root=root)
+        if use_layers:
+            clip = MC.apply_breathing_and_head_lead(clip, root=root)
         rep = evaluate_clip(clip, rig_name=target_rig, root=root, category=intent.get("category"))
         cur_rank = _iter_rank(rep, clip)
         if best_rank is None or cur_rank > best_rank:
@@ -1134,6 +1154,7 @@ def direct_move(
                 "iterations": it,
                 "best_iteration": best_iter,
                 "fixes_applied": fixes_log,
+                "verdict_edits_applied": verdict_edits_applied,
                 "intent": intent,
                 "pose_spec": best_pose_spec,
                 "clip": best_clip,
@@ -1149,6 +1170,7 @@ def direct_move(
         "iterations": max_iters,
         "best_iteration": best_iter,
         "fixes_applied": fixes_log,
+        "verdict_edits_applied": verdict_edits_applied,
         "intent": intent,
         "pose_spec": best_pose_spec,
         "clip": best_clip,

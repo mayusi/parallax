@@ -75,16 +75,37 @@ def build_scoreboard(root: str = ROOT) -> dict[str, Any]:
             seen.add(key)
             entries.append({"piece": p, "score": sc, "route": rt, "words": ""})
 
-    for row in verdicts_doc.get("pieces") or verdicts_doc.get("verdicts") or []:
-        if not isinstance(row, dict) or row.get("score") is None:
-            continue
-        p = str(row.get("piece") or row.get("name") or "")
-        sc = float(row["score"])
-        rt = str(row.get("route") or row.get("engine") or piece_route.get(p.lower()) or "unknown")
-        key = (p.lower(), sc, rt)
-        if key not in seen:
-            seen.add(key)
-            entries.append({"piece": p, "score": sc, "route": rt, "words": str(row.get("words") or row.get("notes") or "")})
+    word_to_score = {"loved": 9.0, "good": 7.5, "ok": 5.5, "bad": 3.0, "horrible": 1.5}
+    raw_verdicts = verdicts_doc.get("pieces") or verdicts_doc.get("verdicts") or []
+    if isinstance(raw_verdicts, dict):
+        for piece_name, v_list in raw_verdicts.items():
+            if not isinstance(v_list, list):
+                continue
+            for row in v_list:
+                if not isinstance(row, dict):
+                    continue
+                sc_raw = row.get("score")
+                if sc_raw is None:
+                    sc_raw = word_to_score.get(str(row.get("verdict") or "").strip().lower())
+                if sc_raw is None:
+                    continue
+                sc = float(sc_raw)
+                rt = str(row.get("route") or row.get("engine") or piece_route.get(str(piece_name).lower()) or "unknown")
+                key = (str(piece_name).lower(), sc, rt)
+                if key not in seen:
+                    seen.add(key)
+                    entries.append({"piece": str(piece_name), "score": sc, "route": rt, "words": str(row.get("note") or row.get("words") or "")})
+    elif isinstance(raw_verdicts, list):
+        for row in raw_verdicts:
+            if not isinstance(row, dict) or row.get("score") is None:
+                continue
+            p = str(row.get("piece") or row.get("name") or "")
+            sc = float(row["score"])
+            rt = str(row.get("route") or row.get("engine") or piece_route.get(p.lower()) or "unknown")
+            key = (p.lower(), sc, rt)
+            if key not in seen:
+                seen.add(key)
+                entries.append({"piece": p, "score": sc, "route": rt, "words": str(row.get("words") or row.get("notes") or "")})
 
     by_route: dict[str, list[dict[str, Any]]] = defaultdict(list)
     for e in entries:

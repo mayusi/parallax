@@ -24,6 +24,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.abspath(os.path.join(HERE, "..", ".."))
 DEFAULT_ROUTES = os.path.join("kit", "knowledge", "routes.json")
 MAKE_DIR = os.path.join(".verify", "make")
+MAKE_CACHE_DIR = os.path.join(".verify", "make_cache")
 PROTECTED_GATES = {"metrics", "proc_gates", "vision", "validate_r6", "guard"}
 
 
@@ -353,7 +354,203 @@ VALID_ENGINES = (
     "proc_air",
     "proc_strike",
     "sync_pair",
+    "pose_author",
+    "footsteps_first",
 )
+
+
+def _run_candidates_pool(items, worker_fn, *, parallel=False, max_workers=None):
+    """Execute candidate build/evaluation workers sequentially or via ThreadPoolExecutor in deterministic order."""
+    seq_items = list(items)
+    if not parallel or len(seq_items) <= 1:
+        return [worker_fn(it) for it in seq_items]
+    import concurrent.futures as _cf  # noqa: PLC0415
+
+    workers = max(1, min(len(seq_items), int(max_workers or min(4, os.cpu_count() or 2))))
+    results = [None] * len(seq_items)
+    with _cf.ThreadPoolExecutor(max_workers=workers) as pool:
+        fut_map = {pool.submit(worker_fn, it): idx for idx, it in enumerate(seq_items)}
+        for fut in _cf.as_completed(fut_map):
+            results[fut_map[fut]] = fut.result()
+    return results
+
+
+def _parse_sfx_times(raw):
+    """Parse --sfx-times (list of floats, JSON list string, or comma-separated floats)."""
+    if raw is None:
+        return []
+    if isinstance(raw, (list, tuple)):
+        return sorted(float(x) for x in raw if float(x) > 0.0)
+    txt = str(raw).strip()
+    if not txt:
+        return []
+    if txt.startswith("["):
+        vals = json.loads(txt)
+        return sorted(float(x) for x in vals if float(x) > 0.0)
+    return sorted(float(tok.strip()) for tok in txt.split(",") if tok.strip() and float(tok.strip()) > 0.0)
+
+
+def _parse_weapon_meta(raw, root=ROOT):
+    """Parse --weapon-meta (dict, JSON file path, or inline JSON string) into a 3D weapon profile."""
+    if raw is None:
+        return None
+    if isinstance(raw, dict):
+        meta = raw
+    else:
+        txt = str(raw).strip()
+        if not txt:
+            return None
+        cand_p = txt if os.path.isabs(txt) else os.path.join(root, txt)
+        if os.path.isfile(cand_p):
+            with open(cand_p, encoding="utf-8") as fh:
+                meta = json.load(fh)
+        elif txt.startswith("{"):
+            meta = json.loads(txt)
+        else:
+            raise FileNotFoundError(f"--weapon-meta file not found: {raw}")
+    if not isinstance(meta, dict):
+        raise ValueError("--weapon-meta must resolve to a JSON object")
+    import production_tools as PT  # noqa: PLC0415
+
+    return PT.weapon_profile_from_3d_meta(meta)
+
+
+def _load_key_poses(raw, brief, root=ROOT):
+    """Load key poses from a JSON file/list or derive balanced default key poses from brief."""
+    if isinstance(raw, list) and len(raw) >= 2:
+        return raw
+    if isinstance(raw, str) and raw.strip():
+        cand_p = raw.strip() if os.path.isabs(raw.strip()) else os.path.join(root, raw.strip())
+        if not os.path.isfile(cand_p):
+            raise FileNotFoundError(f"--key-poses file not found: {raw}")
+        with open(cand_p, encoding="utf-8") as fh:
+            loaded = json.load(fh)
+        keys = loaded.get("keys") if isinstance(loaded, dict) else loaded
+        if isinstance(keys, list) and len(keys) >= 2:
+            return keys
+        raise ValueError(f"--key-poses must contain at least 2 key poses: {raw}")
+    try:
+        import action_director as AD  # noqa: PLC0415
+
+        intent = AD.parse_intent(brief or "combat slash")
+        spec = AD.build_pose_spec(intent)
+        if isinstance(spec.get("keys"), list) and len(spec["keys"]) >= 2:
+            return spec["keys"]
+    except Exception:
+        pass
+    return [
+        {
+            "t": 0.0,
+            "body": {"pos": [0.0, -0.32, 0.0], "lean": 8.0, "turn": -15.0, "tilt": 0.0},
+            "left_foot": {"at": [-0.56, 0.48], "lift": 0.0},
+            "right_foot": {"at": [0.58, -0.48], "lift": 0.0},
+        },
+        {
+            "t": 0.32,
+            "body": {"pos": [0.0, -0.40, 0.12], "lean": 14.0, "turn": 28.0, "tilt": 0.0},
+            "right_arm": {"swing": 92.0, "out": 24.0, "twist": -25.0},
+            "left_arm": {"swing": 48.0, "out": 18.0, "twist": 22.0},
+            "left_foot": {"at": [-0.56, 0.48], "lift": 0.0},
+            "right_foot": {"at": [0.58, -0.48], "lift": 0.0},
+        },
+        {
+            "t": 0.72,
+            "body": {"pos": [0.0, -0.32, 0.0], "lean": 8.0, "turn": -10.0, "tilt": 0.0},
+            "left_foot": {"at": [-0.56, 0.48], "lift": 0.0},
+            "right_foot": {"at": [0.58, -0.48], "lift": 0.0},
+        },
+    ]
+
+
+def _apply_verdict_feedback_route(route, payload, vf_edits):
+    """Apply verdict_feedback edits for any of the 5 builders safely, returning (updated, applied_labels)."""
+    if not vf_edits:
+        return payload, []
+    try:
+        import verdict_feedback as VF  # noqa: PLC0415
+
+        if hasattr(VF, "apply_edits_for_route"):
+            return VF.apply_edits_for_route(route, payload, vf_edits)
+        if route in ("direct", "action_director", "pose_spec"):
+            return VF.apply_edits_to_pose_spec(payload, vf_edits)
+        if route in ("proc_blade", "gesture", "gesture_synth", "fp_weapon"):
+            return VF.apply_edits_to_gesture(payload, vf_edits)
+    except Exception:
+        pass
+    return payload, []
+
+
+def _compute_make_cache_hash(payload_dict):
+    raw = json.dumps(payload_dict, sort_keys=True, separators=(",", ":"), default=str)
+    return hashlib.sha256(raw.encode("utf-8")).hexdigest()[:24]
+
+
+def _load_make_cache(cache_hash, root):
+    c_path = os.path.join(root, MAKE_CACHE_DIR, f"{cache_hash}.json")
+    if not os.path.isfile(c_path):
+        return None, c_path
+    try:
+        with open(c_path, encoding="utf-8") as fh:
+            cached = json.load(fh)
+        if not isinstance(cached, dict) or cached.get("status") != "pass":
+            return None, c_path
+        clip_rel = cached.get("clip")
+        expected_sha = cached.get("clip_sha256")
+        if not clip_rel or not expected_sha:
+            return None, c_path
+        clip_abs = clip_rel if os.path.isabs(clip_rel) else os.path.join(root, clip_rel)
+        if not os.path.isfile(clip_abs) or _sha256_file(clip_abs) != expected_sha:
+            return None, c_path
+        return cached, c_path
+    except (OSError, ValueError):
+        return None, c_path
+
+
+def _save_make_cache(cache_hash, rec, final_clip, root):
+    if not final_clip or not os.path.isfile(final_clip):
+        return None
+    c_path = os.path.join(root, MAKE_CACHE_DIR, f"{cache_hash}.json")
+    os.makedirs(os.path.dirname(c_path), exist_ok=True)
+    entry = {
+        "schema": 1,
+        "cache_hash": cache_hash,
+        "status": "pass",
+        "piece": rec.get("piece"),
+        "clip": os.path.relpath(final_clip, root).replace("\\", "/"),
+        "clip_sha256": _sha256_file(final_clip),
+        "created_at": datetime.datetime.now(datetime.timezone.utc).isoformat().replace("+00:00", "Z"),
+        "provenance": rec.get("provenance"),
+        "stages": rec.get("stages"),
+        "budget_gate": rec.get("budget_gate"),
+        "review_page": rec.get("review_page"),
+        "owner_stop": rec.get("owner_stop"),
+        "next_action": rec.get("next_action"),
+    }
+    with open(c_path, "w", encoding="utf-8", newline="\n") as fh:
+        json.dump(entry, fh, indent=1)
+        fh.write("\n")
+    return os.path.relpath(c_path, root).replace("\\", "/")
+
+
+def _plain_failure_reason(records, warnings):
+    for st in records:
+        if st.get("status") == "failed":
+            bits = []
+            for r in st.get("ran") or []:
+                if isinstance(r, dict) and r.get("exit") not in (None, 0):
+                    cmd = r.get("command") or "step"
+                    detail = r.get("tail") or r.get("reason") or r.get("summary") or r.get("detail") or ""
+                    if not detail and r.get("failures"):
+                        detail = "; ".join(str(x) for x in r["failures"][:2])
+                    elif not detail and r.get("flags"):
+                        detail = ", ".join(str(x) for x in r["flags"][:3])
+                    bits.append(f"{cmd}: {detail}" if detail else f"{cmd} failed")
+            if bits:
+                return f"Stage '{st.get('stage')}' failed — " + " | ".join(bits[:3])
+            return f"Stage '{st.get('stage')}' rejected the build."
+    if warnings:
+        return str(warnings[0])
+    return "Animation build failed verification gates."
 
 
 def compile_anim_brief(
@@ -661,6 +858,20 @@ def run_make(
     moveset_spec=None,
     pair_spec=None,
     build_gallery=False,
+    clean_clip=False,
+    auto_clean_recovery=True,
+    anime_timing=False,
+    hitstop_frames=3,
+    sfx_times=None,
+    weapon_meta=None,
+    key_poses=None,
+    footsteps_steps=None,
+    footsteps_stride=None,
+    footsteps_mode=None,
+    resume=False,
+    no_cache=False,
+    parallel_candidates=False,
+    max_workers=None,
 ):
     if not name or not str(name).strip():
         raise ValueError("make requires an animation <Name>")
@@ -681,6 +892,10 @@ def run_make(
         "air": "proc_air",
         "strike": "proc_strike",
         "pair": "sync_pair",
+        "pose-author": "pose_author",
+        "pose_first": "pose_author",
+        "footsteps-first": "footsteps_first",
+        "footsteps": "footsteps_first",
     }
     eng_norm = eng_aliases.get(eng_norm, eng_norm)
     if eng_norm not in VALID_ENGINES:
@@ -746,6 +961,15 @@ def run_make(
     moveset_rep = None
     export_rep = None
     feel_info = None
+    budget_gate_rep = None
+    clean_clip_rep = None
+    prod_tools_rep = {}
+    verdict_fb_rep = None
+    review_page_rel = None
+    failure_page_rel = None
+    rev_gif_abs = None
+    rev_strip_abs = None
+    prev_strip_abs = None
     pose_sheet_rel = None
     rounds_run = 0
     dm_pass = None
@@ -753,6 +977,105 @@ def run_make(
     warnings = []
     cand_n = int(candidates) if candidates is not None else (1 if (clip_path or reuse_clip or from_blend or from_video or auto_author) else 3)
     cand_n = max(1, cand_n)
+
+    parsed_sfx_times = _parse_sfx_times(sfx_times)
+    parsed_weapon_profile = _parse_weapon_meta(weapon_meta, root=root) if weapon_meta is not None else None
+    if parsed_weapon_profile:
+        prod_tools_rep["weapon_profile"] = parsed_weapon_profile
+        tools_executed.append("production_tools.weapon_profile")
+
+    # Pre-fetch verdict feedback edits for piece/family so cache hash invalidates automatically on new critiques
+    vf_data = {"faults": [], "edits": {}, "matched_critiques": []}
+    try:
+        import verdict_feedback as VF_PRE  # noqa: PLC0415
+
+        vf_data = VF_PRE.edits_for_piece(name, root=root)
+    except Exception:
+        pass
+    vf_edits = dict(vf_data.get("edits") or {})
+
+    # Content-hashed resumable stage cache (.verify/make_cache/<hash>.json)
+    d_file_for_hash = os.path.join(root, "assets", "animations", "dossiers", f"{dossier_name}.json")
+    cache_payload = {
+        "schema": 1,
+        "name": name,
+        "brief": brief,
+        "dossier": dossier_name,
+        "dossier_sha": _sha256_file(d_file_for_hash) if os.path.isfile(d_file_for_hash) else None,
+        "category": category,
+        "eval_cat": eval_cat,
+        "engine": engine,
+        "style": style,
+        "intent": eff_intent,
+        "footwork": eff_footwork,
+        "candidates": cand_n,
+        "polish_rounds": int(polish_rounds),
+        "strict_contracts": bool(strict_contracts),
+        "render_sheet": bool(render_sheet),
+        "vlm_mode": vlm_mode,
+        "apply_feel": bool(apply_feel),
+        "clean_clip": bool(clean_clip),
+        "auto_clean_recovery": bool(auto_clean_recovery),
+        "anime_timing": bool(anime_timing),
+        "hitstop_frames": int(hitstop_frames),
+        "sfx_times": parsed_sfx_times,
+        "weapon_profile": parsed_weapon_profile,
+        "key_poses": key_poses if not isinstance(key_poses, str) else (_sha256_file(key_poses) if os.path.isfile(key_poses) else key_poses),
+        "footsteps_steps": footsteps_steps,
+        "footsteps_stride": footsteps_stride,
+        "footsteps_mode": footsteps_mode,
+        "skip_tools": sorted(skipped_set),
+        "moveset_spec": moveset_spec,
+        "pair_spec": pair_spec,
+        "clip_sha": _sha256_file(final_clip) if (final_clip and os.path.isfile(final_clip)) else None,
+        "from_blend_sha": _sha256_file(from_blend) if (from_blend and os.path.isfile(from_blend)) else from_blend,
+        "from_video_sha": _sha256_file(from_video) if (from_video and os.path.isfile(from_video)) else from_video,
+        "verdict_edits": vf_edits,
+        "seed_env": os.environ.get("PARALLAX_SEED"),
+    }
+    cache_hash = _compute_make_cache_hash(cache_payload)
+    cache_info = {"hit": False, "hash": cache_hash, "disabled": bool(no_cache)}
+
+    if resume and not no_cache and not dry_run:
+        cached, cached_path = _load_make_cache(cache_hash, root)
+        if cached is not None:
+            elapsed_s = round(_time.perf_counter() - t_make_start, 3)
+            target = out_path or os.path.join(MAKE_DIR, f"{name}.json")
+            abs_target = target if os.path.isabs(target) else os.path.join(root, target)
+            os.makedirs(os.path.dirname(abs_target), exist_ok=True)
+            rec = {
+                "schema": 1,
+                "status": "pass",
+                "piece": name,
+                "brief": brief,
+                "dossier": dossier_name,
+                "category": category,
+                "dry_run": False,
+                "elapsed_s": elapsed_s,
+                "stage_timings": {"cache_resume": elapsed_s},
+                "updated_at": datetime.datetime.now(datetime.timezone.utc).isoformat().replace("+00:00", "Z"),
+                "promptx": promptx_spec,
+                "skipped_tools": [{"tool": s, "why": why} for s in sorted(skipped_set)],
+                "owner_stop": cached.get("owner_stop"),
+                "provenance": cached.get("provenance"),
+                "budget_gate": cached.get("budget_gate"),
+                "review_page": cached.get("review_page"),
+                "cache": {
+                    "hit": True,
+                    "hash": cache_hash,
+                    "path": os.path.relpath(cached_path, root).replace("\\", "/"),
+                    "created_at": cached.get("created_at"),
+                },
+                "stages": cached.get("stages") or [],
+                "warnings": [],
+                "summary": f"anim make {name}: resumed from content-hashed cache ({cache_hash[:12]})",
+                "next_action": cached.get("next_action") or next_action,
+            }
+            with open(abs_target, "w", encoding="utf-8", newline="\n") as fh:
+                json.dump(rec, fh, indent=1)
+                fh.write("\n")
+            rec["record"] = os.path.relpath(abs_target, root).replace("\\", "/")
+            return rec
 
     for st in stages:
         t_st_start = _time.perf_counter()
@@ -778,17 +1101,18 @@ def run_make(
                 entry["ran"].append({"command": "find", "loved_matches": len(loved_hits), "top": loved_hits[:3]})
                 tools_executed.append("loved_lib")
             d_path = os.path.join(root, "assets", "animations", "dossiers", f"{dossier_name}.json")
-            is_sync_pair_builtin = (
+            is_builtin_no_dossier = (
                 not dossier
                 and (
                     bool(pair_spec)
-                    or engine == "sync_pair"
+                    or engine in ("sync_pair", "pose_author", "footsteps_first")
                     or promptx_spec.get("suggested_engine") == "sync_pair"
                 )
             )
             if not os.path.isfile(d_path):
-                if is_sync_pair_builtin:
-                    entry["ran"].append({"command": "dossier", "mode": "sync_pair_builtin", "exit": 0})
+                if is_builtin_no_dossier:
+                    b_mode = f"{engine}_builtin" if engine in ("pose_author", "footsteps_first") else "sync_pair_builtin"
+                    entry["ran"].append({"command": "dossier", "mode": b_mode, "exit": 0})
                 else:
                     entry["ran"].append({"command": "dossier", "target": d_path.replace("\\", "/"), "exit": 1})
                     entry["status"] = "owner_stop"
@@ -997,8 +1321,100 @@ def run_make(
                 else:
                     explicit_d_eng = None
 
+                # Section 4 Engine — pose_author.py (pose-first key-pose authoring + exact keyframe preservation)
+                if (not built_clip) and (not pair_spec) and eng == "pose_author":
+                    try:
+                        import pose_author as PA_ENG  # noqa: PLC0415
+
+                        kp_list = _load_key_poses(key_poses, act_prompt, root=root)
+                        pa_clip, pa_info = PA_ENG.author_from_key_poses(
+                            kp_list,
+                            name=name,
+                            category=eval_cat,
+                            clean=True,
+                            preserve_exact=True,
+                            use_traj_opt=False,
+                            root=root,
+                        )
+                        pa_clip["name"] = name
+                        pa_clip["source"] = {
+                            **(pa_clip.get("source") or {}),
+                            "engine": "pose_author",
+                            "category": eval_cat,
+                        }
+                        os.makedirs(os.path.dirname(target_out), exist_ok=True)
+                        with open(target_out, "w", encoding="utf-8", newline="\n") as fh:
+                            json.dump(pa_clip, fh, indent=1)
+                            fh.write("\n")
+                        eng_used = "pose_author"
+                        tournament_info = {"engine": "pose_author", "count": 1, "winner_idx": 0, "key_poses": len(kp_list)}
+                        entry["ran"].append({"command": "pose_author", "exit": 0, "key_poses": len(kp_list), "clean_info": pa_info})
+                        tools_executed.append("pose_author")
+                        built_clip = target_out
+                    except Exception as exc:
+                        entry["ran"].append({"command": "pose_author", "exit": 1, "tail": str(exc)[:220]})
+                        entry["status"] = "failed"
+                        next_action = f"check --key-poses JSON for {name}"
+                        records.append(entry)
+                        break
+
+                # Section 4 Engine — footsteps_first.py (support-polygon-first martial & locomotion planner)
+                if (not built_clip) and (not pair_spec) and eng == "footsteps_first":
+                    try:
+                        import footsteps_first as FF_ENG  # noqa: PLC0415
+
+                        inferred_ff = FF_ENG.infer_footsteps_params(brief)
+                        ff_steps = int(footsteps_steps) if footsteps_steps is not None else int(inferred_ff["n_steps"])
+                        ff_stride = float(footsteps_stride) if footsteps_stride is not None else float(inferred_ff["stride"])
+                        ff_mode = str(footsteps_mode or inferred_ff["mode"])
+                        ff_clip, ff_info = FF_ENG.synthesize_footsteps_clip(
+                            n_steps=ff_steps,
+                            stride=ff_stride,
+                            mode=ff_mode,
+                            name=name,
+                            root=root,
+                        )
+                        ff_clip["name"] = name
+                        ff_clip["source"] = {
+                            **(ff_clip.get("source") or {}),
+                            "engine": "footsteps_first",
+                            "mode": ff_mode,
+                            "n_steps": ff_steps,
+                            "stride": ff_stride,
+                            "category": eval_cat,
+                        }
+                        os.makedirs(os.path.dirname(target_out), exist_ok=True)
+                        with open(target_out, "w", encoding="utf-8", newline="\n") as fh:
+                            json.dump(ff_clip, fh, indent=1)
+                            fh.write("\n")
+                        eng_used = "footsteps_first"
+                        tournament_info = {
+                            "engine": "footsteps_first",
+                            "count": 1,
+                            "winner_idx": 0,
+                            "mode": ff_mode,
+                            "n_steps": ff_steps,
+                            "balanced": bool((ff_info.get("balance") or {}).get("balanced")),
+                        }
+                        entry["ran"].append({
+                            "command": "footsteps_first",
+                            "exit": 0,
+                            "mode": ff_mode,
+                            "n_steps": ff_steps,
+                            "stride": ff_stride,
+                            "balance": ff_info.get("balance"),
+                        })
+                        tools_executed.append("footsteps_first")
+                        built_clip = target_out
+                    except Exception as exc:
+                        entry["ran"].append({"command": "footsteps_first", "exit": 1, "tail": str(exc)[:220]})
+                        entry["status"] = "failed"
+                        next_action = f"python kit/anim/footsteps_first.py demo --out build/animations/{name}.clip.json"
+                        records.append(entry)
+                        break
+
                 # Upgrade 2 + 3: Route weapon moves to proc_blade.py (dossier gesture OR parametric gesture_synth.py)
-                want_proc_blade = (not pair_spec) and (
+                want_proc_blade = (not built_clip) and (not pair_spec) and (
                     eng == "proc_blade"
                     or (
                         eng == "auto"
@@ -1017,7 +1433,13 @@ def run_make(
                         compiled_gesture = None
                         pb_dossier = dossier_obj
                         use_static_gesture = False
-                        if isinstance(pb_dossier, dict) and str((pb_dossier.get("build") or {}).get("builder") or "").lower() == "fp_weapon":
+                        static_g = None
+                        if (
+                            parsed_weapon_profile is None
+                            and not parsed_sfx_times
+                            and isinstance(pb_dossier, dict)
+                            and str((pb_dossier.get("build") or {}).get("builder") or "").lower() == "fp_weapon"
+                        ):
                             px_wep = str(promptx_spec.get("weapon") or "").strip().lower() or None
                             d_sw_kind = str(((pb_dossier.get("build") or {}).get("sword") or {}).get("kind") or "katana").strip().lower()
                             req_hits = int(promptx_spec.get("hit_count") or 1)
@@ -1044,24 +1466,40 @@ def run_make(
                                         use_static_gesture = True
                                 except BaseException:
                                     use_static_gesture = False
-                        if not use_static_gesture:
+                        if use_static_gesture and vf_edits and isinstance(static_g, dict):
+                            compiled_gesture, _g_applied = _apply_verdict_feedback_route("proc_blade", static_g, vf_edits)
+                            if _g_applied:
+                                verdict_fb_rep = {"route": "proc_blade", "faults": vf_data.get("faults") or [], "applied": _g_applied}
+                                tools_executed.append("verdict_feedback")
+                        elif not use_static_gesture:
+                            wep_arg = (parsed_weapon_profile.get("weapon") if parsed_weapon_profile else None) or promptx_spec.get("weapon")
                             gs_spec = GS.spec_from_brief(
                                 brief,
                                 name=name,
-                                weapon=promptx_spec.get("weapon"),
+                                weapon=wep_arg,
                                 hits=promptx_spec.get("hit_count"),
                                 footwork=eff_footwork,
                             )
                             compiled_gesture = GS.compile_gesture(gs_spec)
-                            # Apply past owner verdict critiques as numeric gesture edits before building
-                            try:
-                                import verdict_feedback as VF_G  # noqa: PLC0415
+                            if parsed_weapon_profile:
+                                compiled_gesture["weapon_profile"] = {
+                                    **(compiled_gesture.get("weapon_profile") or {}),
+                                    **parsed_weapon_profile,
+                                }
+                                compiled_gesture["two_hand"] = bool(parsed_weapon_profile.get("two_hand", compiled_gesture.get("two_hand", True)))
+                            if parsed_sfx_times:
+                                import production_tools as PT_SFX  # noqa: PLC0415
 
-                                fb_g = VF_G.edits_for_piece(name, root=root)
-                                if fb_g.get("edits"):
-                                    compiled_gesture, _g_applied = VF_G.apply_edits_to_gesture(compiled_gesture, fb_g["edits"])
-                            except Exception:
-                                pass
+                                compiled_gesture = PT_SFX.align_beats_to_sfx(compiled_gesture, parsed_sfx_times)
+                                prod_tools_rep["sfx_times"] = parsed_sfx_times
+                                prod_tools_rep["sfx_mode"] = "gesture_beats"
+                                tools_executed.append("production_tools.sfx_align")
+                            # Apply past owner verdict critiques as numeric gesture edits before building
+                            if vf_edits:
+                                compiled_gesture, _g_applied = _apply_verdict_feedback_route("proc_blade", compiled_gesture, vf_edits)
+                                if _g_applied:
+                                    verdict_fb_rep = {"route": "proc_blade", "faults": vf_data.get("faults") or [], "applied": _g_applied}
+                                    tools_executed.append("verdict_feedback")
                             # Override stale dossier sword dimensions (e.g. katana 4.8) with compiled weapon profile (e.g. greatsword 6.4)
                             pb_dossier = GS.dossier_stub_for_weapon(compiled_gesture["weapon_profile"], name=dossier_name)
 
@@ -1072,57 +1510,67 @@ def run_make(
                         ]
                         pb_cands = []
                         pb_paths = []
+                        n_pb = max(1, cand_n)
+
+                        def _eval_pb_cand(k):
+                            c_path = target_out if n_pb == 1 else f"{target_out}.cand{k}.json"
+                            s_k = effort_grid[k % len(effort_grid)]
+                            pb_clip, _ = PB.build(
+                                pb_dossier,
+                                s_k,
+                                name,
+                                intent=pb_intent,
+                                footwork=eff_footwork,
+                                gesture_override=compiled_gesture,
+                            )
+                            pb_clip["name"] = name
+                            pb_clip["source"] = {
+                                **(pb_clip.get("source") or {}),
+                                "engine": "proc_blade",
+                                "approach": "parametric_gesture_synth" if compiled_gesture is not None else "golden_proc_blade",
+                                "intent": pb_intent,
+                                "footwork": eff_footwork or (pb_clip.get("source") or {}).get("footwork"),
+                                "category": eval_cat,
+                                **({"weapon_profile_3d": parsed_weapon_profile} if parsed_weapon_profile else {}),
+                            }
+                            os.makedirs(os.path.dirname(c_path), exist_ok=True)
+                            with open(c_path, "w", encoding="utf-8", newline="\n") as fh:
+                                json.dump(pb_clip, fh, indent=1)
+                                fh.write("\n")
+                            d_chk = dossier_name if (isinstance(dossier_obj, dict) and compiled_gesture is None) else None
+                            sc_res = SC.evaluate_contracts(
+                                c_path,
+                                brief=brief,
+                                dossier=d_chk,
+                                category=eval_cat,
+                                root=root,
+                                allow_dossier_duration_warn=(SC.expected_hit_count(brief) >= 2),
+                            )
+                            m_ok = _run_py(["kit/anim/metrics.py", c_path], root)["exit"] == 0
+                            _, cv_data, _ = _run_vision_score(c_path, f"{name}_pbc{k}", root, category=eval_cat)
+                            _cleanup_temp_vision(f"{name}_pbc{k}", root)
+                            j_all = _judge_clip_all(c_path, root)
+                            return {
+                                "idx": k,
+                                "intent": pb_intent,
+                                "contracts_ok": bool(sc_res.get("pass")),
+                                "metrics_ok": bool(m_ok),
+                                "jitter": float(j_all.get("artifact_cost") or 0.0),
+                                "score": float((cv_data or {}).get("overall") or 0.0),
+                                "gate": str((cv_data or {}).get("gate") or "WARN").upper(),
+                                "path": c_path,
+                            }
+
                         prev_cwd = os.getcwd()
                         try:
                             os.chdir(root)
-                            for k in range(max(1, cand_n)):
-                                c_path = target_out if cand_n == 1 else f"{target_out}.cand{k}.json"
-                                s_k = effort_grid[k % len(effort_grid)]
-                                pb_clip, _ = PB.build(
-                                    pb_dossier,
-                                    s_k,
-                                    name,
-                                    intent=pb_intent,
-                                    footwork=eff_footwork,
-                                    gesture_override=compiled_gesture,
-                                )
-                                pb_clip["name"] = name
-                                pb_clip["source"] = {
-                                    **(pb_clip.get("source") or {}),
-                                    "engine": "proc_blade",
-                                    "approach": "parametric_gesture_synth" if compiled_gesture is not None else "golden_proc_blade",
-                                    "intent": pb_intent,
-                                    "footwork": eff_footwork or (pb_clip.get("source") or {}).get("footwork"),
-                                    "category": eval_cat,
-                                }
-                                os.makedirs(os.path.dirname(c_path), exist_ok=True)
-                                with open(c_path, "w", encoding="utf-8", newline="\n") as fh:
-                                    json.dump(pb_clip, fh, indent=1)
-                                    fh.write("\n")
-                                d_chk = dossier_name if (isinstance(dossier_obj, dict) and compiled_gesture is None) else None
-                                sc_res = SC.evaluate_contracts(
-                                    c_path,
-                                    brief=brief,
-                                    dossier=d_chk,
-                                    category=eval_cat,
-                                    root=root,
-                                    allow_dossier_duration_warn=(SC.expected_hit_count(brief) >= 2),
-                                )
-                                m_ok = _run_py(["kit/anim/metrics.py", c_path], root)["exit"] == 0
-                                _, cv_data, _ = _run_vision_score(c_path, f"{name}_pbc{k}", root, category=eval_cat)
-                                _cleanup_temp_vision(f"{name}_pbc{k}", root)
-                                j_all = _judge_clip_all(c_path, root)
-                                pb_cands.append({
-                                    "idx": k,
-                                    "intent": pb_intent,
-                                    "contracts_ok": bool(sc_res.get("pass")),
-                                    "metrics_ok": bool(m_ok),
-                                    "jitter": float(j_all.get("artifact_cost") or 0.0),
-                                    "score": float((cv_data or {}).get("overall") or 0.0),
-                                    "gate": str((cv_data or {}).get("gate") or "WARN").upper(),
-                                    "path": c_path,
-                                })
-                                pb_paths.append(c_path)
+                            pb_cands = _run_candidates_pool(
+                                range(n_pb),
+                                _eval_pb_cand,
+                                parallel=parallel_candidates,
+                                max_workers=max_workers,
+                            )
+                            pb_paths = [r["path"] for r in pb_cands if r]
                         finally:
                             os.chdir(prev_cwd)
 
@@ -1144,6 +1592,7 @@ def run_make(
                                 "engine": "proc_blade",
                                 "intent": pb_intent,
                                 "gesture_synth": compiled_gesture is not None,
+                                "parallel": bool(parallel_candidates and n_pb > 1),
                                 "count": len(pb_cands),
                                 "winner_idx": winner["idx"],
                                 "winner_score": winner["score"],
@@ -1184,42 +1633,54 @@ def run_make(
                                     kick_d = json.load(fh)
                         if not isinstance(kick_d, dict):
                             raise FileNotFoundError("no proc_kick dossier available (expected roundhouse_kick.json)")
+                        if vf_edits:
+                            kick_d, _k_applied = _apply_verdict_feedback_route("proc_kick", kick_d, vf_edits)
+                            if _k_applied:
+                                verdict_fb_rep = {"route": "proc_kick", "faults": vf_data.get("faults") or [], "applied": _k_applied}
+                                tools_executed.append("verdict_feedback")
                         rig_k = C_K.load_rig("R6", root=root)
                         personas = [None] + list(((kick_d.get("acting") or {}).get("personas") or {}).keys())
-                        pk_cands = []
-                        pk_paths = []
+                        n_pk = max(1, min(cand_n, len(personas)))
+
+                        def _eval_pk_cand(k):
+                            c_path = target_out if n_pk == 1 else f"{target_out}.cand{k}.json"
+                            pk_clip, _ = PK.build(kick_d, persona=personas[k], name=name)
+                            SR_K.clamp_r6_arm_sockets(pk_clip, rig_k, 0.25)
+                            _clear_localized_leg_clip(pk_clip, rig_k)
+                            pk_clip["name"] = name
+                            pk_clip["source"] = {**(pk_clip.get("source") or {}), "engine": "proc_kick", "persona": personas[k], "category": eval_cat}
+                            os.makedirs(os.path.dirname(c_path), exist_ok=True)
+                            with open(c_path, "w", encoding="utf-8", newline="\n") as fh:
+                                json.dump(pk_clip, fh, indent=1)
+                                fh.write("\n")
+                            d_chk = kick_d.get("name") if isinstance(kick_d, dict) else None
+                            sc_res = SC.evaluate_contracts(c_path, brief=brief, dossier=d_chk, category=eval_cat, root=root)
+                            m_ok = _run_py(["kit/anim/metrics.py", c_path], root)["exit"] == 0
+                            vr_ok = _run_py(["kit/anim/validate_r6.py", c_path, "--category", eval_cat], root)["exit"] == 0
+                            _, cv_data, _ = _run_vision_score(c_path, f"{name}_pkc{k}", root, category=eval_cat)
+                            _cleanup_temp_vision(f"{name}_pkc{k}", root)
+                            j_all = _judge_clip_all(c_path, root)
+                            return {
+                                "idx": k, "persona": personas[k],
+                                "contracts_ok": bool(sc_res.get("pass")),
+                                "metrics_ok": m_ok,
+                                "vr_ok": vr_ok,
+                                "artifact_cost": float(j_all.get("artifact_cost") or 0.0),
+                                "score": float((cv_data or {}).get("overall") or 0.0),
+                                "gate": str((cv_data or {}).get("gate") or "WARN").upper(),
+                                "path": c_path,
+                            }
+
                         prev_cwd = os.getcwd()
                         try:
                             os.chdir(root)
-                            for k in range(max(1, min(cand_n, len(personas)))):
-                                c_path = target_out if cand_n == 1 else f"{target_out}.cand{k}.json"
-                                pk_clip, _ = PK.build(kick_d, persona=personas[k], name=name)
-                                SR_K.clamp_r6_arm_sockets(pk_clip, rig_k, 0.25)
-                                _clear_localized_leg_clip(pk_clip, rig_k)
-                                pk_clip["name"] = name
-                                pk_clip["source"] = {**(pk_clip.get("source") or {}), "engine": "proc_kick", "persona": personas[k], "category": eval_cat}
-                                os.makedirs(os.path.dirname(c_path), exist_ok=True)
-                                with open(c_path, "w", encoding="utf-8", newline="\n") as fh:
-                                    json.dump(pk_clip, fh, indent=1)
-                                    fh.write("\n")
-                                d_chk = kick_d.get("name") if isinstance(kick_d, dict) else None
-                                sc_res = SC.evaluate_contracts(c_path, brief=brief, dossier=d_chk, category=eval_cat, root=root)
-                                m_ok = _run_py(["kit/anim/metrics.py", c_path], root)["exit"] == 0
-                                vr_ok = _run_py(["kit/anim/validate_r6.py", c_path, "--category", eval_cat], root)["exit"] == 0
-                                _, cv_data, _ = _run_vision_score(c_path, f"{name}_pkc{k}", root, category=eval_cat)
-                                _cleanup_temp_vision(f"{name}_pkc{k}", root)
-                                j_all = _judge_clip_all(c_path, root)
-                                pk_cands.append({
-                                    "idx": k, "persona": personas[k],
-                                    "contracts_ok": bool(sc_res.get("pass")),
-                                    "metrics_ok": m_ok,
-                                    "vr_ok": vr_ok,
-                                    "artifact_cost": float(j_all.get("artifact_cost") or 0.0),
-                                    "score": float((cv_data or {}).get("overall") or 0.0),
-                                    "gate": str((cv_data or {}).get("gate") or "WARN").upper(),
-                                    "path": c_path,
-                                })
-                                pk_paths.append(c_path)
+                            pk_cands = _run_candidates_pool(
+                                range(n_pk),
+                                _eval_pk_cand,
+                                parallel=parallel_candidates,
+                                max_workers=max_workers,
+                            )
+                            pk_paths = [r["path"] for r in pk_cands if r]
                         finally:
                             os.chdir(prev_cwd)
                         if pk_cands:
@@ -1236,7 +1697,13 @@ def run_make(
                                 if p != target_out and os.path.isfile(p):
                                     os.remove(p)
                             eng_used = "proc_kick"
-                            tournament_info = {"engine": "proc_kick", "count": len(pk_cands), "winner_idx": winner["idx"], "winner_score": winner["score"]}
+                            tournament_info = {
+                                "engine": "proc_kick",
+                                "parallel": bool(parallel_candidates and n_pk > 1),
+                                "count": len(pk_cands),
+                                "winner_idx": winner["idx"],
+                                "winner_score": winner["score"],
+                            }
                             entry["ran"].append({"command": "proc_kick", "exit": 0, "tournament": tournament_info})
                             tools_executed.append("proc_kick")
                             built_clip = target_out
@@ -1265,6 +1732,11 @@ def run_make(
                                     react_d = json.load(fh)
                         if not isinstance(react_d, dict):
                             raise FileNotFoundError("no proc_react dossier available (expected head_hook_reaction.json)")
+                        if vf_edits:
+                            react_d, _r_applied = _apply_verdict_feedback_route("proc_react", react_d, vf_edits)
+                            if _r_applied:
+                                verdict_fb_rep = {"route": "proc_react", "faults": vf_data.get("faults") or [], "applied": _r_applied}
+                                tools_executed.append("verdict_feedback")
                         base_nm = str((react_d.get("build") or {}).get("base") or "BrawlerIdle")
                         base_clip_p = os.path.join(root, "build", "animations", f"{base_nm}.clip.json")
                         if not os.path.isfile(base_clip_p):
@@ -1283,39 +1755,56 @@ def run_make(
                         pr_cands = []
                         pr_paths = []
                         n_try = max(1, min(len(hit_grid), max(cand_n, 2)))
+
+                        def _eval_pr_cand(k):
+                            c_path = target_out if n_try == 1 else f"{target_out}.cand{k}.json"
+                            hk = hit_grid[k]
+                            if isinstance(hk, dict) and vf_edits:
+                                hk, _ = _apply_verdict_feedback_route("proc_react", hk, vf_edits)
+                            pr_clip, _ = PR.build(react_d, hit=hk, name=name)
+                            _clear_localized_leg_clip(pr_clip, rig_r)
+                            pr_clip["name"] = name
+                            pr_clip["source"] = {**(pr_clip.get("source") or {}), "engine": "proc_react", "category": eval_cat}
+                            os.makedirs(os.path.dirname(c_path), exist_ok=True)
+                            with open(c_path, "w", encoding="utf-8", newline="\n") as fh:
+                                json.dump(pr_clip, fh, indent=1)
+                                fh.write("\n")
+                            d_chk = react_d.get("name") if isinstance(react_d, dict) else None
+                            sc_res = SC.evaluate_contracts(c_path, brief=brief, dossier=d_chk, category=eval_cat, root=root)
+                            m_ok = _run_py(["kit/anim/metrics.py", c_path], root)["exit"] == 0
+                            vr_ok = _run_py(["kit/anim/validate_r6.py", c_path, "--category", eval_cat], root)["exit"] == 0
+                            _, cv_data, _ = _run_vision_score(c_path, f"{name}_prc{k}", root, category=eval_cat)
+                            _cleanup_temp_vision(f"{name}_prc{k}", root)
+                            j_all = _judge_clip_all(c_path, root)
+                            return {
+                                "idx": k,
+                                "contracts_ok": bool(sc_res.get("pass")),
+                                "metrics_ok": m_ok,
+                                "vr_ok": vr_ok,
+                                "artifact_cost": float(j_all.get("artifact_cost") or 0.0),
+                                "score": float((cv_data or {}).get("overall") or 0.0),
+                                "gate": str((cv_data or {}).get("gate") or "WARN").upper(),
+                                "path": c_path,
+                            }
+
                         prev_cwd = os.getcwd()
                         try:
                             os.chdir(root)
-                            for k in range(n_try):
-                                c_path = target_out if n_try == 1 else f"{target_out}.cand{k}.json"
-                                pr_clip, _ = PR.build(react_d, hit=hit_grid[k], name=name)
-                                _clear_localized_leg_clip(pr_clip, rig_r)
-                                pr_clip["name"] = name
-                                pr_clip["source"] = {**(pr_clip.get("source") or {}), "engine": "proc_react", "category": eval_cat}
-                                os.makedirs(os.path.dirname(c_path), exist_ok=True)
-                                with open(c_path, "w", encoding="utf-8", newline="\n") as fh:
-                                    json.dump(pr_clip, fh, indent=1)
-                                    fh.write("\n")
-                                d_chk = react_d.get("name") if isinstance(react_d, dict) else None
-                                sc_res = SC.evaluate_contracts(c_path, brief=brief, dossier=d_chk, category=eval_cat, root=root)
-                                m_ok = _run_py(["kit/anim/metrics.py", c_path], root)["exit"] == 0
-                                vr_ok = _run_py(["kit/anim/validate_r6.py", c_path, "--category", eval_cat], root)["exit"] == 0
-                                _, cv_data, _ = _run_vision_score(c_path, f"{name}_prc{k}", root, category=eval_cat)
-                                _cleanup_temp_vision(f"{name}_prc{k}", root)
-                                j_all = _judge_clip_all(c_path, root)
-                                pr_cands.append({
-                                    "idx": k,
-                                    "contracts_ok": bool(sc_res.get("pass")),
-                                    "metrics_ok": m_ok,
-                                    "vr_ok": vr_ok,
-                                    "artifact_cost": float(j_all.get("artifact_cost") or 0.0),
-                                    "score": float((cv_data or {}).get("overall") or 0.0),
-                                    "gate": str((cv_data or {}).get("gate") or "WARN").upper(),
-                                    "path": c_path,
-                                })
-                                pr_paths.append(c_path)
-                                if sc_res.get("pass") and m_ok and vr_ok and str((cv_data or {}).get("gate") or "").upper() != "FAIL":
-                                    break
+                            if parallel_candidates and n_try > 1:
+                                pr_cands = _run_candidates_pool(
+                                    range(n_try),
+                                    _eval_pr_cand,
+                                    parallel=True,
+                                    max_workers=max_workers,
+                                )
+                                pr_paths = [r["path"] for r in pr_cands if r]
+                            else:
+                                for k in range(n_try):
+                                    rec_k = _eval_pr_cand(k)
+                                    pr_cands.append(rec_k)
+                                    pr_paths.append(rec_k["path"])
+                                    if rec_k["contracts_ok"] and rec_k["metrics_ok"] and rec_k["vr_ok"] and rec_k["gate"] != "FAIL":
+                                        break
                         finally:
                             os.chdir(prev_cwd)
                         if pr_cands:
@@ -1332,7 +1821,13 @@ def run_make(
                                 if p != target_out and os.path.isfile(p):
                                     os.remove(p)
                             eng_used = "proc_react"
-                            tournament_info = {"engine": "proc_react", "count": len(pr_cands), "winner_idx": winner["idx"], "winner_score": winner["score"]}
+                            tournament_info = {
+                                "engine": "proc_react",
+                                "parallel": bool(parallel_candidates and n_try > 1),
+                                "count": len(pr_cands),
+                                "winner_idx": winner["idx"],
+                                "winner_score": winner["score"],
+                            }
                             entry["ran"].append({"command": "proc_react", "exit": 0, "tournament": tournament_info})
                             tools_executed.append("proc_react")
                             built_clip = target_out
@@ -1400,16 +1895,29 @@ def run_make(
                             {"time": 0.0, "weight": 0.0, "space": 0.0, "flow": 0.0, "variant": 0},
                             {"time": 0.15, "weight": 0.15, "space": 0.1, "flow": 0.1, "variant": 0},
                         ]
+                        n_ps = max(1, cand_n)
+                        if vf_edits:
+                            _, _s_applied = _apply_verdict_feedback_route("proc_strike", dict(effort_grid[0]), vf_edits)
+                            if _s_applied:
+                                verdict_fb_rep = {"route": "proc_strike", "faults": vf_data.get("faults") or [], "applied": _s_applied}
+                                tools_executed.append("verdict_feedback")
                         prev_cwd = os.getcwd()
                         try:
                             os.chdir(root)
                             nv = max(1, PS.variant_count(strike_d, name))
-                            ps_cands = []
-                            ps_paths = []
-                            for k in range(max(1, cand_n)):
-                                c_path = target_out if cand_n == 1 else f"{target_out}.cand{k}.json"
+                            import inspect as _insp  # noqa: PLC0415
+
+                            _ps_has_ve = "verdict_edits" in _insp.signature(PS.build).parameters
+
+                            def _eval_ps_cand(k):
+                                c_path = target_out if n_ps == 1 else f"{target_out}.cand{k}.json"
                                 s_k = dict(effort_grid[k % len(effort_grid)], variant=k % nv)
-                                ps_clip, _ = PS.build(strike_d, s_k, name)
+                                if vf_edits:
+                                    s_k, _ = _apply_verdict_feedback_route("proc_strike", s_k, vf_edits)
+                                if _ps_has_ve and vf_edits:
+                                    ps_clip, _ = PS.build(strike_d, s_k, name, verdict_edits=vf_edits)
+                                else:
+                                    ps_clip, _ = PS.build(strike_d, s_k, name)
                                 # Ensure Hit events carry striker 'by' field for validate_r6
                                 has_sw = isinstance(ps_clip.get("sword"), dict)
                                 for ev in ps_clip.get("events") or []:
@@ -1428,7 +1936,7 @@ def run_make(
                                 _, cv_data, _ = _run_vision_score(c_path, f"{name}_psc{k}", root, category=eval_cat)
                                 _cleanup_temp_vision(f"{name}_psc{k}", root)
                                 j_all = _judge_clip_all(c_path, root)
-                                ps_cands.append({
+                                return {
                                     "idx": k,
                                     "contracts_ok": bool(sc_res.get("pass")),
                                     "metrics_ok": m_ok,
@@ -1436,8 +1944,15 @@ def run_make(
                                     "artifact_cost": float(j_all.get("artifact_cost") or 0.0),
                                     "score": float((cv_data or {}).get("overall") or 0.0),
                                     "path": c_path,
-                                })
-                                ps_paths.append(c_path)
+                                }
+
+                            ps_cands = _run_candidates_pool(
+                                range(n_ps),
+                                _eval_ps_cand,
+                                parallel=parallel_candidates,
+                                max_workers=max_workers,
+                            )
+                            ps_paths = [r["path"] for r in ps_cands if r]
                         finally:
                             os.chdir(prev_cwd)
                         if ps_cands:
@@ -1454,7 +1969,13 @@ def run_make(
                                 if p != target_out and os.path.isfile(p):
                                     os.remove(p)
                             eng_used = "proc_strike"
-                            tournament_info = {"engine": "proc_strike", "count": len(ps_cands), "winner_idx": winner["idx"], "winner_score": winner["score"]}
+                            tournament_info = {
+                                "engine": "proc_strike",
+                                "parallel": bool(parallel_candidates and n_ps > 1),
+                                "count": len(ps_cands),
+                                "winner_idx": winner["idx"],
+                                "winner_score": winner["score"],
+                            }
                             entry["ran"].append({"command": "proc_strike", "exit": 0, "tournament": tournament_info})
                             tools_executed.append("proc_strike")
                             built_clip = target_out
@@ -1572,12 +2093,11 @@ def run_make(
                     import secrets as _secrets  # noqa: PLC0415
                     import score_license as SL  # noqa: PLC0415
 
-                    cand_records = []
-                    cand_paths = []
                     # Pass clean plain-English prompt to HY-Motion diffusion (never bracketed PromptX metadata)
                     hy_prompt = str(prompt or brief).strip()
                     base_seed = int(os.environ.get("PARALLAX_SEED") or (_secrets.randbelow(2**31 - 100) + 1))
-                    for k in range(cand_n):
+
+                    def _eval_hy_cand(k):
                         c_path = target_out if cand_n == 1 else f"{target_out}.cand{k}.json"
                         seed_k = base_seed + k
                         h_cmd = ["kit/anim/hymotion_bridge.py", "generate", hy_prompt, "--out", c_path, "--seed", str(seed_k), "--category", eval_cat]
@@ -1599,14 +2119,23 @@ def run_make(
                             oj_sc = float(j_all.get("owner_score") or 0.0)
                             mc_sc = float(j_all.get("critic_score") or 0.0)
                             art_c = float(j_all.get("artifact_cost") or 0.0)
-                            cand_records.append({
+                            return {
                                 "idx": k, "seed": seed_k, "score": sc, "gate": gt,
                                 "oj_score": oj_sc, "mc_score": mc_sc, "artifact_cost": art_c,
                                 "metrics_ok": cm_res["exit"] == 0,
                                 "vr_ok": vr_res["exit"] == 0,
                                 "path": c_path,
-                            })
-                            cand_paths.append(c_path)
+                            }
+                        return None
+
+                    raw_hy = _run_candidates_pool(
+                        range(cand_n),
+                        _eval_hy_cand,
+                        parallel=parallel_candidates,
+                        max_workers=max_workers,
+                    )
+                    cand_records = [r for r in raw_hy if r is not None]
+                    cand_paths = [r["path"] for r in cand_records]
                     if cand_records:
                         winner = max(cand_records, key=lambda r: SL.candidate_rank_key(r, root=root))
                         if winner["path"] != target_out:
@@ -1617,6 +2146,8 @@ def run_make(
                                 os.remove(p)
                         tournament_info = {
                             "engine": "hymotion",
+                            "parallel": bool(parallel_candidates and cand_n > 1),
+                            "base_seed": base_seed,
                             "count": len(cand_records),
                             "winner_idx": winner["idx"],
                             "winner_seed": winner["seed"],
@@ -1686,17 +2217,47 @@ def run_make(
 
                 if not built_clip and "direct" in active and eng in ("auto", "direct", "traj-opt", "hybrid"):
                     style_pool = [style] + [s for s in ("snappy", "heavy", "aggressive") if s != style]
-                    cand_records = []
-                    cand_paths = []
-                    for k in range(cand_n):
+                    if vf_edits:
+                        try:
+                            import action_director as AD_VF  # noqa: PLC0415
+
+                            _d_intent = AD_VF.parse_intent({"prompt": act_prompt, "style": style, "name": name})
+                            if _d_intent.get("category") != "locomotion":
+                                _d_spec0 = AD_VF.build_pose_spec(_d_intent)
+                                _, _d_app = _apply_verdict_feedback_route("direct", _d_spec0, vf_edits)
+                                if _d_app:
+                                    verdict_fb_rep = {"route": "direct", "faults": vf_data.get("faults") or [], "applied": _d_app}
+                                    tools_executed.append("verdict_feedback")
+                        except Exception:
+                            pass
+
+                    def _eval_direct_cand(k):
                         c_path = target_out if cand_n == 1 else f"{target_out}.cand{k}.json"
                         st_k = style_pool[k % len(style_pool)]
-                        d_res = _run_py(["kit/anim/action_director.py", act_prompt, "--out", c_path, "--style", st_k], root)
-                        if d_res["exit"] == 0 and os.path.isfile(c_path):
+                        built_ok = False
+                        if vf_edits:
+                            try:
+                                import action_director as AD_RUN  # noqa: PLC0415
+
+                                spec_in = {"prompt": act_prompt, "rig": "R6", "style": st_k, "name": name}
+                                d_int = AD_RUN.parse_intent(spec_in)
+                                pose_ov = None
+                                if d_int.get("category") != "locomotion":
+                                    pose_ov, _ = _apply_verdict_feedback_route("direct", AD_RUN.build_pose_spec(d_int), vf_edits)
+                                d_out = AD_RUN.direct_move(spec_in, pose_spec_override=pose_ov, rig="R6", root=root)
+                                if d_out.get("clip"):
+                                    os.makedirs(os.path.dirname(c_path), exist_ok=True)
+                                    with open(c_path, "w", encoding="utf-8", newline="\n") as _dfh:
+                                        json.dump(d_out["clip"], _dfh, indent=1)
+                                    built_ok = d_out.get("status") == "pass"
+                            except Exception:
+                                built_ok = False
+                        if not built_ok:
+                            d_res = _run_py(["kit/anim/action_director.py", act_prompt, "--out", c_path, "--style", st_k], root)
+                            built_ok = (d_res["exit"] == 0) and os.path.isfile(c_path)
+                        if built_ok and os.path.isfile(c_path):
                             if cand_n == 1:
-                                cand_records.append({"idx": k, "style": st_k, "score": 100.0, "gate": "PASS", "metrics_ok": True, "vr_ok": True, "path": c_path})
-                                cand_paths.append(c_path)
-                                break
+                                return {"idx": k, "style": st_k, "score": 100.0, "gate": "PASS", "metrics_ok": True, "vr_ok": True, "path": c_path}
                             _, cv_data, _ = _run_vision_score(c_path, f"{name}_cand{k}", root, category=eval_cat)
                             _cleanup_temp_vision(f"{name}_cand{k}", root)
                             cm_res = _run_py(["kit/anim/metrics.py", c_path], root)
@@ -1704,12 +2265,21 @@ def run_make(
                             j_all = _judge_clip_all(c_path, root)
                             sc = float((cv_data or {}).get("overall") or 0.0)
                             gt = str((cv_data or {}).get("gate") or "WARN").upper()
-                            cand_records.append({
+                            return {
                                 "idx": k, "style": st_k, "score": sc, "gate": gt,
                                 "artifact_cost": float(j_all.get("artifact_cost") or 0.0),
                                 "metrics_ok": cm_res["exit"] == 0, "vr_ok": vr_res["exit"] == 0, "path": c_path,
-                            })
-                            cand_paths.append(c_path)
+                            }
+                        return None
+
+                    raw_dir = _run_candidates_pool(
+                        range(cand_n),
+                        _eval_direct_cand,
+                        parallel=parallel_candidates,
+                        max_workers=max_workers,
+                    )
+                    cand_records = [r for r in raw_dir if r is not None]
+                    cand_paths = [r["path"] for r in cand_records]
                     if not cand_records and eng == "direct":
                         entry["status"] = "failed"
                         entry["ran"].append({"command": "direct", "exit": 1})
@@ -1729,6 +2299,7 @@ def run_make(
                         if len(cand_records) > 1:
                             tournament_info = {
                                 "engine": "direct",
+                                "parallel": bool(parallel_candidates and cand_n > 1),
                                 "count": len(cand_records),
                                 "winner_idx": winner["idx"],
                                 "winner_style": winner["style"],
@@ -2080,6 +2651,92 @@ def run_make(
                     feel_info = {"kept": False, "error": str(exc)[:180]}
                     warnings.append(f"feel pass skipped: {exc}")
 
+            # Section 4 Production Tools post-authoring passes: --sfx-times (for non-gesture clips) and --anime
+            if built_clip and os.path.isfile(built_clip):
+                if parsed_sfx_times and prod_tools_rep.get("sfx_mode") != "gesture_beats":
+                    try:
+                        import clip as C_PT  # noqa: PLC0415
+                        import production_tools as PT_CLIP  # noqa: PLC0415
+
+                        c_sfx = PT_CLIP.align_clip_events_to_sfx(C_PT.load_clip(built_clip), parsed_sfx_times)
+                        with open(built_clip, "w", encoding="utf-8", newline="\n") as _fh:
+                            json.dump(c_sfx, _fh, indent=1)
+                            _fh.write("\n")
+                        prod_tools_rep["sfx_times"] = parsed_sfx_times
+                        prod_tools_rep["sfx_mode"] = "clip_events"
+                        entry["ran"].append({"command": "sfx_align", "exit": 0, "sfx_times": parsed_sfx_times})
+                        tools_executed.append("production_tools.sfx_align")
+                    except Exception as exc:
+                        warnings.append(f"sfx_align skipped: {exc}")
+
+                if anime_timing:
+                    try:
+                        import clip as C_AN  # noqa: PLC0415
+                        import production_tools as PT_AN  # noqa: PLC0415
+
+                        c_an = PT_AN.apply_anime_timing(
+                            C_AN.load_clip(built_clip),
+                            on_twos=True,
+                            hitstop_frames=int(hitstop_frames),
+                            smear_frames=1,
+                        )
+                        with open(built_clip, "w", encoding="utf-8", newline="\n") as _fh:
+                            json.dump(c_an, _fh, indent=1)
+                            _fh.write("\n")
+                        prod_tools_rep["anime_timing"] = (c_an.get("source") or {}).get("anime_timing")
+                        entry["ran"].append({"command": "anime_timing", "exit": 0, "hitstop_frames": int(hitstop_frames)})
+                        tools_executed.append("production_tools.anime_timing")
+                    except Exception as exc:
+                        warnings.append(f"anime_timing skipped: {exc}")
+
+                # Section 4 Universal Cleaner (`pose_author.clean_clip`): explicit `--clean` OR automatic
+                # recovery pass when a grounded clip fails balance or floor/contact validation gates.
+                if not clip_path and not is_tumble_clip and (clean_clip or (auto_clean_recovery and eval_cat != "acrobatic")):
+                    try:
+                        import clip as C_CL  # noqa: PLC0415
+                        import motion_core as MC_CL  # noqa: PLC0415
+                        import pose_author as PA_CL  # noqa: PLC0415
+                        import validate_r6 as VR_CL  # noqa: PLC0415
+
+                        c_pre = C_CL.load_clip(built_clip)
+                        rig_cl = C_CL.load_rig(c_pre.get("rig", "R6"), root=root)
+                        bal_pre = MC_CL.clip_balance_report(c_pre, rig_cl)
+                        vr_pre = VR_CL.validate_clip(c_pre, rig_cl, root=root, category=eval_cat)
+                        pre_probs = [str(p) for p in (vr_pre.get("problems") or [])]
+                        contact_or_bal_fail = (not bool(bal_pre.get("balanced"))) or any(
+                            any(k in p.lower() for k in ("floor", "ground", "pen", "sole", "contact", "balance", "skate", "slide"))
+                            for p in pre_probs
+                        )
+                        if clean_clip or contact_or_bal_fail:
+                            mode_lbl = "explicit" if clean_clip else "auto_recovery"
+                            c_cleaned, cl_info = PA_CL.clean_clip(
+                                c_pre,
+                                category=eval_cat,
+                                use_traj_opt=False,
+                                root=root,
+                            )
+                            improved_or_kept = (
+                                (clean_clip and cl_info["after_problems"] <= cl_info["before_problems"])
+                                or (cl_info["after_problems"] < cl_info["before_problems"])
+                                or (
+                                    bool((cl_info.get("after_balance") or {}).get("balanced"))
+                                    and not bool((cl_info.get("before_balance") or {}).get("balanced"))
+                                )
+                            )
+                            if improved_or_kept:
+                                with open(built_clip, "w", encoding="utf-8", newline="\n") as _fh:
+                                    json.dump(c_cleaned, _fh, indent=1)
+                                    _fh.write("\n")
+                            clean_clip_rep = {
+                                "mode": mode_lbl,
+                                "kept": bool(improved_or_kept),
+                                **cl_info,
+                            }
+                            entry["ran"].append({"command": "pose_author_clean", "exit": 0, **clean_clip_rep})
+                            tools_executed.append("pose_author.clean_clip")
+                    except Exception as exc:
+                        warnings.append(f"pose_author.clean_clip skipped: {exc}")
+
             # Stamp canonical route/intent/footwork on newly authored clips so verdict_actions repeat-blocking
             # matches make_orchestrator's settings_sig across every engine (direct, proc_kick, proc_strike, etc.).
             if built_clip and os.path.isfile(built_clip) and not (clip_path or reuse_clip):
@@ -2094,6 +2751,8 @@ def run_make(
                             _src["intent"] = eff_intent
                         if eff_footwork is not None and not _src.get("footwork"):
                             _src["footwork"] = eff_footwork
+                        if parsed_weapon_profile and "weapon_profile_3d" not in _src:
+                            _src["weapon_profile_3d"] = parsed_weapon_profile
                         _auth_clip["source"] = _src
                         with open(built_clip, "w", encoding="utf-8", newline="\n") as _sfh:
                             json.dump(_auth_clip, _sfh, indent=1)
@@ -2398,6 +3057,27 @@ def run_make(
                     moveset_fail = True
                     warnings.append(f"moveset_continuity error: {exc}")
 
+            # Section 4: Performance Budget Gate & error-bounded key reduction audit
+            budget_fail = False
+            if "budget_gate" not in skipped_set:
+                try:
+                    import budget_gate as BG_MOD  # noqa: PLC0415
+
+                    budget_gate_rep = BG_MOD.check_budget(built_clip)
+                    budget_fail = not bool(budget_gate_rep.get("pass"))
+                    entry["ran"].append({
+                        "command": "budget_gate",
+                        "exit": 0 if not budget_fail else 1,
+                        "pass": budget_gate_rep.get("pass"),
+                        "metrics": budget_gate_rep.get("metrics"),
+                        "key_reduction": budget_gate_rep.get("key_reduction"),
+                        "problems": budget_gate_rep.get("problems") or [],
+                        "summary": budget_gate_rep.get("summary"),
+                    })
+                    tools_executed.append("budget_gate")
+                except Exception as exc:
+                    warnings.append(f"budget_gate skipped: {exc}")
+
             # Idea 1: For golden weapon procedural moves (`proc_blade`, `proc_strike`) passing structural contracts +
             # in_hand + validate_r6, do not let anim_vision heuristic WARN/LOW_LINE_OF_ACTION override hard structural passes.
             effective_vision_fail = vision_fail
@@ -2406,7 +3086,7 @@ def run_make(
                 if (vision_rep or {}).get("gate") != "FAIL" and not (v_flags_set & {"NO_GROUND_CONTACT", "FROZEN_POSE", "SOCKET_DETACH"}):
                     effective_vision_fail = False
 
-            if m_res["exit"] != 0 or not pg_pass or vr_fail or ih_fail or effective_vision_fail or dm_crash or contracts_fail or moveset_fail:
+            if m_res["exit"] != 0 or not pg_pass or vr_fail or ih_fail or effective_vision_fail or dm_crash or contracts_fail or moveset_fail or budget_fail:
                 entry["status"] = "failed"
                 next_action = f"lune run kit anim sheet {name}"
                 records.append(entry)
@@ -2418,7 +3098,18 @@ def run_make(
             if built_clip and "look" in active and "look" not in skipped_set:
                 rev_gif = os.path.join(root, "build", "animations", f"{name}.review.gif")
                 rev_strip = os.path.join(root, "build", "animations", f"{name}.review_strip.png")
+                rev_prev_strip = os.path.join(root, "build", "animations", f"{name}.review_strip.prev.png")
+                if os.path.isfile(rev_strip):
+                    try:
+                        shutil.copy2(rev_strip, rev_prev_strip)
+                        prev_strip_abs = rev_prev_strip
+                    except OSError:
+                        pass
                 vr_res = _run_py(["kit/anim/visual_review.py", built_clip, "--gif", rev_gif, "--strip", rev_strip, "--flat"], root)
+                if os.path.isfile(rev_gif):
+                    rev_gif_abs = rev_gif
+                if os.path.isfile(rev_strip):
+                    rev_strip_abs = rev_strip
                 entry["ran"].append({"command": "visual_review", **vr_res, "gif": os.path.relpath(rev_gif, root).replace("\\", "/"), "strip": os.path.relpath(rev_strip, root).replace("\\", "/")})
                 tools_executed.append("visual_review")
                 if vr_res["exit"] != 0:
@@ -2575,6 +3266,10 @@ def run_make(
             "rounds_run": rounds_run,
             "tools_executed": tools_executed,
             **({"feel": feel_info} if feel_info else {}),
+            **({"budget_gate": budget_gate_rep} if budget_gate_rep else {}),
+            **({"clean_clip": clean_clip_rep} if clean_clip_rep else {}),
+            **({"production_tools": prod_tools_rep} if prod_tools_rep else {}),
+            **({"verdict_feedback": verdict_fb_rep} if verdict_fb_rep else {}),
             **({"moveset": moveset_rep} if moveset_rep else {}),
             **({"export": export_rep} if export_rep else {}),
             **({"tournament": tournament_info} if tournament_info else {}),
@@ -2606,6 +3301,8 @@ def run_make(
         "skipped_tools": [{"tool": s, "why": why} for s in sorted(skipped_set)],
         "owner_stop": owner_stop,
         "provenance": provenance,
+        "budget_gate": budget_gate_rep,
+        "cache": cache_info,
         "stages": records,
         "warnings": warnings,
         "summary": f"anim make {name}: {len(records)}/{len(stages)} stage(s)" + (f", paused at {owner_stop}" if owner_stop else " planned"),
@@ -2651,6 +3348,85 @@ def run_make(
             json.dump(rec, fh, indent=1)
             fh.write("\n")
 
+    # Section 4: Auto-generate standalone HTML review page on pass, or plain-words failure page on fail
+    if not dry_run:
+        try:
+            import move_review_page as MRP  # noqa: PLC0415
+
+            if rec["status"] == "pass":
+                rev_html_abs = os.path.join(root, "build", "animations", f"{name}.review.html")
+                strip_for_page = rev_strip_abs or (
+                    os.path.join(root, "build", "animations", f"{name}.review_strip.png")
+                    if os.path.isfile(os.path.join(root, "build", "animations", f"{name}.review_strip.png"))
+                    else (
+                        os.path.join(root, "build", "animations", f"{name}.vision.png")
+                        if os.path.isfile(os.path.join(root, "build", "animations", f"{name}.vision.png"))
+                        else None
+                    )
+                )
+                gif_for_page = rev_gif_abs or (
+                    os.path.join(root, "build", "animations", f"{name}.review.gif")
+                    if os.path.isfile(os.path.join(root, "build", "animations", f"{name}.review.gif"))
+                    else None
+                )
+                mrp_res = MRP.build_review_page(
+                    name,
+                    clip_path=final_clip,
+                    gif_path=gif_for_page,
+                    strip_path=strip_for_page,
+                    prior_strip_path=prev_strip_abs,
+                    out_html=rev_html_abs,
+                    root=root,
+                )
+                review_page_rel = os.path.relpath(rev_html_abs, root).replace("\\", "/")
+                rec["review_page"] = review_page_rel
+                if isinstance(provenance, dict):
+                    provenance["review_page"] = review_page_rel
+                    if mrp_res.get("diff_strip"):
+                        provenance["diff_strip"] = os.path.relpath(mrp_res["diff_strip"], root).replace("\\", "/")
+                tools_executed.append("move_review_page")
+            elif rec["status"] == "fail":
+                fail_html_abs = os.path.join(root, "build", "animations", f"{name}.failure.html")
+                fail_pic = next(
+                    (
+                        p
+                        for p in (
+                            os.path.join(root, pose_sheet_rel) if pose_sheet_rel else None,
+                            rev_strip_abs,
+                            os.path.join(root, "build", "animations", f"{name}.vision.png"),
+                        )
+                        if p and os.path.isfile(p)
+                    ),
+                    None,
+                )
+                MRP.build_failure_page(
+                    name,
+                    _plain_failure_reason(records, warnings),
+                    picture_path=fail_pic,
+                    next_action=next_action,
+                    out_html=fail_html_abs,
+                )
+                failure_page_rel = os.path.relpath(fail_html_abs, root).replace("\\", "/")
+                rec["failure_page"] = failure_page_rel
+                tools_executed.append("move_review_page.failure")
+            with open(abs_target, "w", encoding="utf-8", newline="\n") as fh:
+                json.dump(rec, fh, indent=1)
+                fh.write("\n")
+        except Exception as exc:
+            warnings.append(f"move_review_page skipped: {exc}")
+
+    # Persist content-hashed resumable stage cache on successful live builds
+    if not dry_run and not no_cache and rec["status"] == "pass" and final_clip and os.path.isfile(final_clip):
+        try:
+            saved_cache_rel = _save_make_cache(cache_hash, rec, final_clip, root)
+            if saved_cache_rel:
+                rec["cache"] = {"hit": False, "saved": True, "hash": cache_hash, "path": saved_cache_rel}
+                with open(abs_target, "w", encoding="utf-8", newline="\n") as fh:
+                    json.dump(rec, fh, indent=1)
+                    fh.write("\n")
+        except Exception as exc:
+            warnings.append(f"make cache save skipped: {exc}")
+
     if build_gallery and not dry_run:
         try:
             import anim_gallery as AG  # noqa: PLC0415
@@ -2678,6 +3454,8 @@ def main(argv):
         "--out", "--routes", "--from-blend", "--from-video", "--prompt",
         "--style", "--engine", "--candidates", "--polish-rounds",
         "--intent", "--footwork", "--vlm-mode", "--change", "--moveset", "--pair-spec",
+        "--hitstop-frames", "--sfx-times", "--weapon-meta", "--key-poses",
+        "--steps", "--stride", "--footsteps-mode", "--max-workers",
     }
     while i < len(argv):
         if argv[i] in flags_with_val:
@@ -2697,6 +3475,9 @@ def main(argv):
         return 2
     try:
         cand_flag = _flag(argv, "--candidates")
+        steps_flag = _flag(argv, "--steps")
+        stride_flag = _flag(argv, "--stride")
+        mw_flag = _flag(argv, "--max-workers")
         rep = run_make(
             name=pos[0],
             brief=pos[1],
@@ -2729,6 +3510,20 @@ def main(argv):
             moveset_spec=_flag(argv, "--moveset"),
             pair_spec=_flag(argv, "--pair-spec"),
             build_gallery="--gallery" in argv,
+            clean_clip="--clean" in argv,
+            auto_clean_recovery="--no-auto-clean" not in argv,
+            anime_timing="--anime" in argv,
+            hitstop_frames=int(_flag(argv, "--hitstop-frames", "3")),
+            sfx_times=_flag(argv, "--sfx-times"),
+            weapon_meta=_flag(argv, "--weapon-meta"),
+            key_poses=_flag(argv, "--key-poses"),
+            footsteps_steps=int(steps_flag) if steps_flag is not None else None,
+            footsteps_stride=float(stride_flag) if stride_flag is not None else None,
+            footsteps_mode=_flag(argv, "--footsteps-mode"),
+            resume="--resume" in argv,
+            no_cache="--no-cache" in argv,
+            parallel_candidates="--parallel-candidates" in argv,
+            max_workers=int(mw_flag) if mw_flag is not None else None,
         )
     except (ValueError, FileNotFoundError) as e:
         print(json.dumps({"schema": 1, "status": "fail", "summary": f"anim make: {e}", "next_action": 'lune run kit anim make <Name> "<brief>"'}))

@@ -112,6 +112,9 @@ def clean_clip_with_optimizer(
     }
 
 
+clean_clip = clean_clip_with_optimizer
+
+
 def author_from_key_poses(
     key_poses: list[dict[str, Any]],
     *,
@@ -162,16 +165,33 @@ def main(argv: list[str] | None = None) -> int:
     if len(args) < 2 or args[0] in ("-h", "--help"):
         print(__doc__ or "")
         return 0
+    indent = 1 if "--pretty" in args else None
     if args[0] == "clean":
         in_p = args[1]
         out_p = args[args.index("--out") + 1] if "--out" in args else in_p
         cat = args[args.index("--category") + 1] if "--category" in args else "combat"
+        no_opt = "--no-traj-opt" in args
         clip = C.load_clip(in_p)
-        cleaned, rep = clean_clip_with_optimizer(clip, category=cat, root=ROOT)
+        cleaned, rep = clean_clip_with_optimizer(clip, category=cat, use_traj_opt=not no_opt, root=ROOT)
         os.makedirs(os.path.dirname(os.path.abspath(out_p)), exist_ok=True)
         with open(out_p, "w", encoding="utf-8", newline="\n") as fh:
             json.dump(cleaned, fh, indent=1)
-        print(json.dumps({"schema": 1, "status": "pass" if rep["pass"] else "fail", "out": out_p, **rep}, indent=1))
+        print(json.dumps({"schema": 1, "status": "pass" if rep["pass"] else "fail", "out": out_p, **rep}, indent=indent))
+        return 0 if rep["pass"] else 1
+    if args[0] == "author":
+        keys_p = args[1]
+        out_p = args[args.index("--out") + 1] if "--out" in args else os.path.join(ROOT, "build", "animations", "PoseFirstR6.clip.json")
+        name = args[args.index("--name") + 1] if "--name" in args else os.path.splitext(os.path.basename(out_p))[0].replace(".clip", "")
+        cat = args[args.index("--category") + 1] if "--category" in args else "combat"
+        no_opt = "--no-traj-opt" in args
+        with open(keys_p, encoding="utf-8") as fh:
+            raw_keys = json.load(fh)
+        key_poses = raw_keys.get("keys") if isinstance(raw_keys, dict) else raw_keys
+        cleaned, rep = author_from_key_poses(key_poses, name=name, category=cat, use_traj_opt=not no_opt, root=ROOT)
+        os.makedirs(os.path.dirname(os.path.abspath(out_p)), exist_ok=True)
+        with open(out_p, "w", encoding="utf-8", newline="\n") as fh:
+            json.dump(cleaned, fh, indent=1)
+        print(json.dumps({"schema": 1, "status": "pass" if rep["pass"] else "fail", "out": out_p, **rep}, indent=indent))
         return 0 if rep["pass"] else 1
     return 2
 

@@ -798,10 +798,12 @@ for _, s in
 		"blend",
 		"block",
 		"book",
+		"budget",
 		"calibrate",
 		"candidates",
 		"compare",
 		"compose",
+		"coupled-pair",
 		"critic",
 		"cutscene",
 		"derive",
@@ -827,6 +829,7 @@ for _, s in
 		"loco-pack",
 		"look",
 		"make",
+		"mannequin",
 		"match",
 		"measure",
 		"mocap",
@@ -835,10 +838,12 @@ for _, s in
 		"native",
 		"new",
 		"note",
+		"phase-judge",
 		"picks",
 		"plan",
 		"play",
 		"polish",
+		"pose-bank",
 		"pose-from",
 		"probe-features",
 		"probe-runtime",
@@ -848,6 +853,7 @@ for _, s in
 		"record",
 		"ref-board",
 		"repair",
+		"review-page",
 		"rig",
 		"roto",
 		"route-card",
@@ -857,6 +863,7 @@ for _, s in
 		"sil",
 		"smpl-retarget",
 		"snaps",
+		"studio-export",
 		"style",
 		"stylize",
 		"sync-pair",
@@ -906,6 +913,206 @@ function AnimCmd.register(Cli: any, Steps: any)
 					}, function()
 						return C.CONTENT
 					end, "anim scoreboard: per-engine owner ratings and revisit list")
+				end
+				if pos[1] == "studio-export" then
+					local mode = pos[2]
+					if mode ~= "graph" and mode ~= "harness" and mode ~= "plugin" then
+						return usage(
+							"anim studio-export: <graph|harness|plugin> [input.json] [--out <path>] [--name <Name>] [--weapon <name>] [--rig R6] [--fps 60]",
+							"lune run kit anim studio-export plugin --out build/animations/SendToParallax.plugin.luau"
+						)
+					end
+					if (mode == "graph" or mode == "harness") and not pos[3] then
+						return usage(
+							`anim studio-export {mode}: requires an input JSON path`,
+							`lune run kit anim studio-export {mode} build/animations/MyClip.clip.json --out build/animations/studio_out`
+						)
+					end
+					local argv = { "kit/anim/studio_export.py", mode }
+					if pos[3] then
+						table.insert(argv, pos[3])
+					end
+					for _, key in { "out", "name", "weapon", "rig", "fps" } do
+						if flags[key] ~= nil then
+							table.insert(argv, `--{key}`)
+							table.insert(argv, tostring(flags[key]))
+						end
+					end
+					return Run.chain("anim studio-export", {
+						function()
+							return Run.content("anim studio-export", Run.tool("python"), argv)
+						end,
+					}, function()
+						return C.CONTENT
+					end, `anim studio-export {mode}: exported Roblox Studio assets`)
+				end
+				if pos[1] == "mannequin" then
+					local argv = { "kit/anim/r6_mannequin_web.py" }
+					local outHtml = if type(flags.out) == "string"
+						then flags.out
+						else Config.build("animations") .. "/r6_mannequin.html"
+					table.insert(argv, "--out")
+					table.insert(argv, outHtml)
+					for _, key in { "from-clip", "from-poses", "name", "fps", "port" } do
+						if flags[key] ~= nil then
+							table.insert(argv, `--{key}`)
+							table.insert(argv, tostring(flags[key]))
+						end
+					end
+					if flags.serve then
+						table.insert(argv, "--serve")
+					end
+					return Run.chain("anim mannequin", {
+						function()
+							return Run.content("anim mannequin", Run.tool("python"), argv)
+						end,
+					}, function()
+						return C.CONTENT
+					end, `anim mannequin: interactive R6 posable mannequin -> {outHtml}`)
+				end
+				if pos[1] == "pose-bank" then
+					local verb = pos[2]
+					if
+						verb ~= "index"
+						and verb ~= "query"
+						and verb ~= "skeleton"
+						and verb ~= "build"
+						and verb ~= "stats"
+					then
+						return usage(
+							'anim pose-bank: <index|query|skeleton|build|stats> [arg] [--out <path>] [--dirs <d1,d2>] [--top-k 5] [--bank <bank.json>]',
+							'lune run kit anim pose-bank query "low guard, blade right" --top-k 5'
+						)
+					end
+					local argv = { "kit/anim/pose_bank.py", verb }
+					for i = 3, #pos do
+						table.insert(argv, pos[i])
+					end
+					for _, key in { "out", "dirs", "top-k", "bank", "max-clips" } do
+						if flags[key] ~= nil then
+							table.insert(argv, `--{key}`)
+							table.insert(argv, tostring(flags[key]))
+						end
+					end
+					return Run.chain("anim pose-bank", {
+						function()
+							return Run.content("anim pose-bank", Run.tool("python"), argv)
+						end,
+					}, function()
+						return C.CONTENT
+					end, `anim pose-bank {verb}: searchable R6 pose bank & timing skeletons`)
+				end
+				if pos[1] == "coupled-pair" then
+					if not pos[2] or not pos[3] then
+						return usage(
+							"anim coupled-pair: <attacker.clip.json> <victim.clip.json> [--contacts <file> | --contact <spec>] [--out-dir <dir>] [--spacing 3.2] [--victim-yaw 180]",
+							"lune run kit anim coupled-pair build/animations/Attacker.clip.json build/animations/Victim.clip.json --contact blade_impact:0.20:0.35:RightHand:Torso"
+						)
+					end
+					local argv = { "kit/anim/coupled_pair.py", pos[2], pos[3] }
+					for _, key in { "contacts", "contact", "out-dir", "spacing", "victim-yaw" } do
+						if flags[key] ~= nil then
+							table.insert(argv, `--{key}`)
+							table.insert(argv, tostring(flags[key]))
+						end
+					end
+					return Run.chain("anim coupled-pair", {
+						function()
+							return Run.content("anim coupled-pair", Run.tool("python"), argv)
+						end,
+					}, function()
+						return C.CONTENT
+					end, "anim coupled-pair: solved coupled two-character contact constraints")
+				end
+				if pos[1] == "phase-judge" then
+					local verb = pos[2]
+					if
+						(
+							verb ~= "phases"
+							and verb ~= "timing"
+							and verb ~= "readability"
+							and verb ~= "dossier"
+							and verb ~= "all"
+						) or not pos[3]
+					then
+						return usage(
+							"anim phase-judge: <phases|timing|readability|dossier|all> <clip_or_dossier.json> [--window <lo,hi>] [--tolerance 0.06] [--cam-dist 18.0] [--landmarks <path>]",
+							"lune run kit anim phase-judge all build/animations/Slash.clip.json --cam-dist 18.0"
+						)
+					end
+					local argv = { "kit/anim/phase_judge.py", verb, pos[3] }
+					for _, key in { "window", "tolerance", "cam-dist", "landmarks" } do
+						if flags[key] ~= nil then
+							table.insert(argv, `--{key}`)
+							table.insert(argv, tostring(flags[key]))
+						end
+					end
+					return Run.chain("anim phase-judge", {
+						function()
+							return Run.content("anim phase-judge", Run.tool("python"), argv)
+						end,
+					}, function()
+						return C.CONTENT
+					end, `anim phase-judge {verb}: evaluated phase biomechanics, timing, and readability`)
+				end
+				if pos[1] == "review-page" then
+					local verb = pos[2]
+					if (verb ~= "build" and verb ~= "failure" and verb ~= "serve") or not pos[3] then
+						return usage(
+							"anim review-page: <build|failure|serve> <Name> [--clip <clip.json>] [--gif <gif>] [--strip <png>] [--prior-strip <png>] [--ref <img_or_gif>] [--out <html_path>] [--reason <text>] [--picture <png>] [--next-action <cmd>] [--html <path>] [--port 8765]",
+							"lune run kit anim review-page build KatanaSlash --clip build/animations/KatanaSlash.clip.json"
+						)
+					end
+					local argv = { "kit/anim/move_review_page.py", verb, pos[3] }
+					for _, key in
+						{
+							"clip",
+							"gif",
+							"strip",
+							"prior-strip",
+							"ref",
+							"out",
+							"reason",
+							"picture",
+							"next-action",
+							"html",
+							"port",
+						}
+					do
+						if flags[key] ~= nil then
+							table.insert(argv, `--{key}`)
+							table.insert(argv, tostring(flags[key]))
+						end
+					end
+					return Run.chain("anim review-page", {
+						function()
+							return Run.content("anim review-page", Run.tool("python"), argv)
+						end,
+					}, function()
+						return C.CONTENT
+					end, `anim review-page {verb}: generated single-move HTML review page`)
+				end
+				if pos[1] == "budget" then
+					if not pos[2] then
+						return usage(
+							"anim budget: <clip.json> [--max-keys 900] [--max-bytes 2500000]",
+							"lune run kit anim budget build/animations/Slash.clip.json"
+						)
+					end
+					local argv = { "kit/anim/budget_gate.py", pos[2] }
+					for _, key in { "max-keys", "max-bytes" } do
+						if flags[key] ~= nil then
+							table.insert(argv, `--{key}`)
+							table.insert(argv, tostring(flags[key]))
+						end
+					end
+					return Run.chain("anim budget", {
+						function()
+							return Run.content("anim budget", Run.tool("python"), argv)
+						end,
+					}, function()
+						return C.CONTENT
+					end, `anim budget: audited clip performance budget for {pos[2]}`)
 				end
 				if pos[1] == "smpl-retarget" then
 					if not pos[2] then
@@ -1062,7 +1269,7 @@ function AnimCmd.register(Cli: any, Steps: any)
 				if pos[1] == "make" then
 					if not pos[2] or not pos[3] then
 						return usage(
-							'anim make: <Name> "<brief>" [--dossier <move>] [--category combat|idle|locomotion] [--from-blend <ref.blend>] [--from-video <mp4_or_pt>] [--engine auto|hymotion|direct] [--candidates N] [--skip-tool <tool> --why "<reason>"] [--dry-run]',
+							'anim make: <Name> "<brief>" [--dossier <move>] [--category combat|idle|locomotion] [--from-blend <ref.blend>] [--from-video <mp4_or_pt>] [--engine auto|hymotion|direct|pose_author|footsteps_first] [--candidates N] [--clean] [--anime] [--resume] [--parallel-candidates] [--skip-tool <tool> --why "<reason>"] [--dry-run]',
 							'lune run kit anim make KatanaSlash "clean overhead katana cut" --dry-run'
 						)
 					end
@@ -1089,6 +1296,14 @@ function AnimCmd.register(Cli: any, Steps: any)
 							"change",
 							"moveset",
 							"pair-spec",
+							"steps",
+							"stride",
+							"max-workers",
+							"hitstop-frames",
+							"sfx-times",
+							"weapon-meta",
+							"key-poses",
+							"footsteps-mode",
 						}
 					do
 						if flags[key] ~= nil then
@@ -1116,6 +1331,12 @@ function AnimCmd.register(Cli: any, Steps: any)
 							"reuse-clip",
 							"auto",
 							"allow-unsafe-skip",
+							"clean",
+							"no-auto-clean",
+							"anime",
+							"resume",
+							"no-cache",
+							"parallel-candidates",
 						}
 					do
 						if flags[bkey] then
@@ -1785,6 +2006,48 @@ function AnimCmd.register(Cli: any, Steps: any)
 					)
 				end
 				if pos[1] == "moveset" then
+					-- Linked moveset builder subcommands (kit/anim/moveset_builder.py): verify | reel | variants
+					local mverb = pos[2]
+					if mverb == "verify" or mverb == "reel" or mverb == "variants" then
+						if not pos[3] then
+							return usage(
+								`anim moveset {mverb}: requires at least one clip JSON path`,
+								`lune run kit anim moveset {mverb} build/animations/M1.clip.json`
+							)
+						end
+						local argv = { "kit/anim/moveset_builder.py", mverb }
+						for i = 3, #pos do
+							table.insert(argv, pos[i])
+						end
+						for _, key in
+							{
+								"guard",
+								"out",
+								"name",
+								"max-seam-deg",
+								"max-stance-deg",
+								"out-html",
+								"out-json",
+								"count",
+								"out-dir",
+								"max-drift-deg",
+								"max-pos-drift",
+								"seed",
+							}
+						do
+							if flags[key] ~= nil then
+								table.insert(argv, `--{key}`)
+								table.insert(argv, tostring(flags[key]))
+							end
+						end
+						return Run.chain("anim moveset", {
+							function()
+								return Run.content(`moveset {mverb}`, Run.tool("python"), argv)
+							end,
+						}, function()
+							return C.CONTENT
+						end, `anim moveset {mverb}: linked moveset verification / reel / style variants`)
+					end
 					-- a MOVESET checked as one thing (kit/anim/moveset.py): every move derived from loved curves, chain seams,
 					-- guard, tempo, snaps, a contact sheet and chain previews; or `--check-clips <c1,c2,...>` on built clips
 					if flags["check-clips"] ~= nil then

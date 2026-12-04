@@ -95,11 +95,12 @@ def main(argv: list[str] | None = None) -> int:
     if not args or args[0] in ("-h", "--help"):
         print(__doc__ or "")
         return 0
+    indent = 1 if "--pretty" in args else None
     clip_p = args[0]
     mk = int(args[args.index("--max-keys") + 1]) if "--max-keys" in args else DEFAULT_BUDGET["max_keys"]
     mb = int(args[args.index("--max-bytes") + 1]) if "--max-bytes" in args else DEFAULT_BUDGET["max_bytes"]
     rep = check_budget(clip_p, max_keys=mk, max_bytes=mb)
-    print(json.dumps(rep, indent=1))
+    print(json.dumps(rep, indent=indent))
     return 0 if rep["pass"] else 1
 
 

@@ -20,6 +20,7 @@ local RunService = game:GetService("RunService")
 local Workspace = game:GetService("Workspace")
 
 local AnimLayers = require("./AnimLayers")
+local AnimRootGuard = require("./AnimRootGuard")
 local Guard = require("./Guard")
 local MovesRules = require("./MovesRules")
 local RateLimit = require("./RateLimit")
@@ -100,6 +101,9 @@ type State = {
 	lastUsed: { [string]: number }, -- per move, for cooldowns
 	buffered: { name: string, moveAt: number, made: number }?, -- a buffered press: fired when the move's clock reaches moveAt
 	checkedFrame: number?, -- the last frame of this move the hit loop has checked (a late step checks every frame passed)
+	rootOrigin: { x: number, y: number, z: number }?, -- server-recorded HRP start for root-motion travel validation
+	rootSpec: AnimRootGuard.MoveTravelSpec?,
+	rootViolations: number,
 }
 
 -- seconds into the current move on its OWN clock: hit-stop freezes it (pausedFor already holds the whole freeze,
@@ -143,6 +147,7 @@ function Moves.serve(setName: string)
 				hitstopUntil = 0,
 				pausedFor = 0,
 				lastUsed = {},
+				rootViolations = 0,
 			}
 			states[character] = s
 			character.Destroying:Once(function()
@@ -266,6 +271,18 @@ function Moves.serve(setName: string)
 		s.track = if Anim and clipName
 			then Anim.play(hum, clipName, nil, nil, nil, { inertial = move.inertial, target = target })
 			else nil
+		-- SERVER ROOT-MOTION GUARD (Deep-Dive Sec 4E): record authoritative move start position & travel envelope so
+		-- the server validates client-owned root-motion displacement every Heartbeat tick and clamps exploits.
+		local clipMeta = if Anim and clipName then (Anim.meta() :: any)[clipName] else nil
+		local rootSpec = AnimRootGuard.specFromMove(name, move, clipMeta)
+		if rootSpec and attackRoot then
+			local pos = attackRoot.Position
+			s.rootOrigin = { x = pos.X, y = pos.Y, z = pos.Z }
+			s.rootSpec = rootSpec
+		else
+			s.rootOrigin = nil
+			s.rootSpec = nil
+		end
 		-- TRACKING + COMMITMENT (AAA gaps v2 C6): with `track`, the body stops turning for the active frames (turning
 		-- is free in startup) and is given back in recovery
 		if type(move.track) == "table" and move.frames then
@@ -416,6 +433,7 @@ function Moves.serve(setName: string)
 				s.track:Stop(0.1)
 			end
 			s.move, s.moveName = nil, nil
+			s.rootOrigin, s.rootSpec = nil, nil
 			-- the PARRY on screen (the set's `parry` = { anim, stagger }; KatanaKaeshi, 2026-10-24): the defender's
 			-- deflect clip from its Parry marker (the clash on the hit-stop's frame, frozen by the hit-stop below);
 			-- the attacker - stunned - takes its stagger when the defender's riposte LANDS (its Hit, after the Parry)
@@ -528,6 +546,7 @@ function Moves.serve(setName: string)
 				vs.track:Stop(0.05)
 			end
 			vs.move, vs.moveName = nil, nil -- a clean hit interrupts the victim's own move
+			vs.rootOrigin, vs.rootSpec = nil, nil
 		end
 		knockback(victim, aroot, o.knockback)
 		-- BOTH-SIDED IMPACT (AAA gaps v2 C4): the victim's reaction - `onHit.reaction`, by the side the blow came from
@@ -631,6 +650,37 @@ function Moves.serve(setName: string)
 				continue -- the move's clock is frozen during hit-stop
 			end
 			local t = moveTime(s, now)
+			-- Server-side root-motion travel validation (Deep-Dive Sec 4E): clamp unauthorized teleport/dash leaps
+			if s.rootOrigin and s.rootSpec then
+				local moveRoot = rootOf(character)
+				if moveRoot then
+					local pos = moveRoot.Position
+					local travelCheck = AnimRootGuard.validateTravel(
+						s.rootOrigin,
+						{ x = pos.X, y = pos.Y, z = pos.Z },
+						t,
+						s.rootSpec
+					)
+					if not travelCheck.ok and travelCheck.clampedPosition then
+						local clamped = travelCheck.clampedPosition
+						local rot = moveRoot.CFrame - moveRoot.CFrame.Position
+						moveRoot.CFrame = CFrame.new(clamped.x, clamped.y, clamped.z) * rot
+						moveRoot.AssemblyLinearVelocity = Vector3.zero
+						s.rootViolations += 1
+						if Bus then
+							Bus.publish("RootTravelClamped", {
+								character = character,
+								move = s.moveName,
+								reason = travelCheck.reason,
+								claimedHorizontal = travelCheck.claimedHorizontal,
+								allowedHorizontal = travelCheck.allowedHorizontal,
+								claimedVertical = travelCheck.claimedVertical,
+								allowedVertical = travelCheck.allowedVertical,
+							}, { near = 120 })
+						end
+					end
+				end
+			end
 			local phase, frame = MovesRules.phaseAt(move, t)
 			-- every hitbox live on a frame passed since the last step (a late step - a server hitch - never skips a
 			-- hit window; MovesRules.hitboxesBetween)
@@ -645,6 +695,7 @@ function Moves.serve(setName: string)
 			if phase == "done" and s.move == move then
 				s.lastName, s.lastEnded = s.moveName, now
 				s.move, s.moveName = nil, nil
+			s.rootOrigin, s.rootSpec = nil, nil
 			end
 		end
 	end)

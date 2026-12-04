@@ -33,6 +33,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 if HERE not in sys.path:
     sys.path.insert(0, HERE)
 import clip as C  # noqa: E402
+import motion_core as MC  # noqa: E402
 import proc_director as DR  # noqa: E402
 import proc_r6 as P  # noqa: E402
 
@@ -42,7 +43,7 @@ GESTURES = os.path.join("assets", "animations", "gestures")
 VOCAB = os.path.join("assets", "animations", "calibration", "r6_vocab.json")
 BLADE_LOCAL = np.array([0.0, 0.0, -1.0])          # RightGrip C0: the blade leaves the fist along the arm's -Z
 GRIP_LOCAL = np.array([0.0, -1.0, 0.0])           # the fist: 1 stud down the arm part
-DRAG_S = {"Head": 3 / 60, "Right Arm": 2 / 60, "Left Arm": 2 / 60}   # the governor's plan: head 3, arms 2 frames
+DRAG_S = {"Head": 0.05, "Right Arm": 0.033333, "Left Arm": 0.033333}  # the governor's plan: head ~50ms, arms ~33ms
 FOLLOW = {"Torso": 0.3, "Head": 0.5, "Right Arm": 0.45, "Left Arm": 0.65, "Right Leg": 0.4, "Left Leg": 0.4}
 SEG_TIME = {"antic": 0.15, "stroke": 0.2, "through": 0.15, "hold": 0.15, "flourish": 0.12, "settle": 0.12,
             "spin": 0.1}   # x(1 - k*time)
@@ -74,8 +75,7 @@ def gesture_for(d, name):
 
 
 def unit(v):
-    v = np.asarray(v, float)
-    return v / max(float(np.linalg.norm(v)), 1e-9)
+    return MC.unit_vec(v)
 
 
 # ---------------------------------------------------------------- the beat script, through the efforts
@@ -171,15 +171,16 @@ def spin_layer(beats):
 
 def apply_spin(c, S):
     """the spin layer back on: the torso (and its offset) turned by S(t) about the vertical, every frame"""
-    q, p = DR.arrays(c)
+    fps = MC.clip_fps(c)
+    q, p = MC.clip_arrays(c)
     for t in range(len(q)):
-        r = P.q_exp(np.array([0.0, S(t / 60) * D2R, 0.0]))
+        r = P.q_exp(np.array([0.0, S(MC.frame_to_time(t, fps)) * D2R, 0.0]))
         q[t, 0] = P.q_mul(r, q[t, 0])
         p[t, 0] = P.q_rot(r, p[t, 0])
     for t in range(1, len(q)):                              # one hemisphere along the clip
         if np.dot(q[t, 0], q[t - 1, 0]) < 0:
             q[t, 0] = -q[t, 0]
-    return DR.set_arrays(c, q, p)
+    return MC.set_clip_arrays(c, q, p, fps=fps)
 
 
 # THE OWNER'S TASTE (kit anim taste, 2026-11-28 - the owner's pick from the idea branches): one axis = one meaning, so
@@ -272,7 +273,7 @@ def effort(g, s, intent=None, taste=None):
         lead = aim["lead"][0] + u * (aim["lead"][1] - aim["lead"][0])
         a0, a1 = beats[first]["torso"], beats[strike_i]["torso"]
         a0["yaw"] = round(a0["yaw"] + lead * (a1["yaw"] - a0["yaw"]), 2)
-    retime = lambda x: float(np.interp(x, old, new)) if x <= old[-1] else x - old[-1] + new[-1]  # noqa: E731
+    retime = lambda x: MC.retime_piecewise(x, old, new)  # noqa: E731
     feet = {}
     for leg, steps in g["feet"].items():
         if leg == "about":
@@ -440,7 +441,7 @@ def two_hand(p, reach, blade, g, facing=None):
     return p
 
 
-def designed_blade(beats, n):
+def designed_blade(beats, n, fps=MC.DEFAULT_FPS):
     """the blade LINE the gesture designs, per frame (character space): a Catmull-Rom curve through each beat's stage
     blade - two-handed, the cut keeps its plane whatever the arms' springs lag (2026-11-11 lab: a blade taken from the
     lagging lower fist smeared 85-103 deg off the cut plane once the stroke was quickened), and it passes through a
@@ -451,11 +452,11 @@ def designed_blade(beats, n):
     pts = [ds[0]] + ds + [ds[-1]]
     out = []
     for f in range(n):
-        tt = f / 60
+        tt = MC.frame_to_time(f, fps)
         i = max(0, min(len(ts) - 2, int(np.searchsorted(ts, tt, side="right")) - 1))
         u = float(np.clip((tt - ts[i]) / max(ts[i + 1] - ts[i], 1e-6), 0.0, 1.0))
         p0, p1, p2, p3 = pts[i], pts[i + 1], pts[i + 2], pts[i + 3]
-        v = 0.5 * (2 * p1 + (p2 - p0) * u + (2 * p0 - 5 * p1 + 4 * p2 - p3) * u * u + (3 * p1 - p0 - 3 * p2 + p3) * u ** 3)
+        v = MC.catmull_rom(p0, p1, p2, p3, u)
         out.append(unit(v) if np.linalg.norm(v) > 1e-6 else unit(p1))
     return out
 
@@ -468,7 +469,8 @@ def hilt_pass(c, g, line=None, beats=None):
     fists hold (strike.arm_rotation, its facing carried frame to frame at the move's twist rate)"""
     import strike as SK
     rig = C.load_rig("r6")
-    q, p = DR.arrays(c)
+    fps = MC.clip_fps(c)
+    q, p = MC.clip_arrays(c)
     k = J.index(g["free"])
     spacing, slide = float(g.get("grip_spacing", 0.5)), float(g.get("arm_slide", 1.2))
     I3, O = np.eye(3), np.zeros(3)
@@ -544,7 +546,7 @@ def hilt_pass(c, g, line=None, beats=None):
     for t in range(1, len(q)):                                # one hemisphere along the clip
         if np.dot(q[t, k], q[t - 1, k]) < 0:
             q[t, k] = -q[t, k]
-    return DR.set_arrays(c, q, p)
+    return MC.set_clip_arrays(c, q, p, fps=fps)
 
 
 # INTENT on a blade (kit/anim/intent.py, proc_candidates.INTENT_KICK - the owner, 2026-11-10: "there's aggressive,
@@ -639,35 +641,8 @@ def key_pose(b, g, arms, feet=None, rng=None, yaw_of=None, facing=None):
 
 # ---------------------------------------------------------------- the feet
 def sole_at(steps, t, yaw_of=None):
-    """-> (x, lift, z) of a foot at time t from its schedule (a step lifts on a sine arc between its two keys). An
-    `orbit` step's `at` is in the BODY's frame, turned with the body's yaw (yaw_of(t), radians): a free foot riding a
-    spin round the pivot foot - between two orbit steps it skims `skim` studs over the floor (it never drags), and it
-    lands from that skim on the first orbit step without one; planted, it stays where it was at its own step's time"""
-    yaw_of = yaw_of or (lambda _t: 0.0)
-
-    def xz(st, at_t):
-        a = np.asarray(st["at"], float)
-        if not st.get("orbit"):
-            return a
-        y = float(yaw_of(at_t))
-        return np.array([a[0] * math.cos(y) + a[1] * math.sin(y), -a[0] * math.sin(y) + a[1] * math.cos(y)])
-    if t <= steps[0]["t"]:
-        a = xz(steps[0], steps[0]["t"])
-        return np.array([a[0], 0.0, a[1]])
-    for s0, s1 in zip(steps, steps[1:]):
-        if t <= s1["t"]:
-            u = (t - s0["t"]) / max(s1["t"] - s0["t"], 1e-9)
-            e = u * u * (3 - 2 * u)
-            if s0.get("orbit") and s1.get("orbit"):
-                a, z = xz(s0, t), xz(s1, t)
-                h = float(s1["skim"]) if s1.get("skim") else float(s0.get("skim", 0.0)) * (1 - e)
-            else:
-                a, z = xz(s0, s0["t"]), xz(s1, s1["t"])
-                h = float(s1.get("lift", 0.0)) * math.sin(math.pi * u) if np.linalg.norm(z - a) > 1e-6 else 0.0
-            v = a + (z - a) * e
-            return np.array([v[0], h, v[1]])
-    a = xz(steps[-1], steps[-1]["t"])
-    return np.array([a[0], 0.0, a[1]])
+    """-> (x, lift, z) of a foot at time t from its schedule (routed via motion_core.eval_foot_sole)."""
+    return MC.eval_foot_sole(steps, t, yaw_of)
 
 
 def feet_pass(c, g, feet, share, rng, turn=None, root_xyz=None):
@@ -677,7 +652,8 @@ def feet_pass(c, g, feet, share, rng, turn=None, root_xyz=None):
     turn since t0 about the torso's floor point at t0 - the stance goes round with the body, the sole dragged on the
     floor (said as a slide after the build: drag_slides). `root_xyz` (n x 3 optional world-root travel): subtracts root
     translation from world-space foot goals so planted soles remain world-planted when `clip["root"]` moves"""
-    q, p = DR.arrays(c)
+    fps = MC.clip_fps(c)
+    q, p = MC.clip_arrays(c)
     n = len(q)
     yaw_t = np.unwrap([math.atan2(-f[0], -f[2]) for f in (P.q_rot(qq, np.array([0.0, 0.0, -1.0])) for qq in q[:, 0])])
     q0, p0 = q.copy(), p.copy()
@@ -685,12 +661,15 @@ def feet_pass(c, g, feet, share, rng, turn=None, root_xyz=None):
     r_off = np.asarray(root_xyz, float) if root_xyz is not None else np.zeros((n, 3), float)
 
     def yaw_of(tt):
-        return float(np.interp(tt * 60, np.arange(n), yaw_t))
-    goals = {leg: np.array([[s[0], P.FLOOR + s[1], s[2]] for s in (sole_at(feet[leg], t / 60, yaw_of) for t in range(n))]) - r_off for leg in legs}
+        return float(np.interp(tt * fps, np.arange(n), yaw_t))
+    goals = {
+        leg: np.array([[s[0], P.FLOOR + s[1], s[2]] for s in (sole_at(feet[leg], MC.frame_to_time(t, fps), yaw_of) for t in range(n))]) - r_off
+        for leg in legs
+    }
     for leg, spans in (turn or {}).items():
         starts = sorted(float(s0) for s0, _, _ in planted_spans(feet[leg]))
         for t0, t1, sh in spans:
-            f0, f1 = max(0, int(round(t0 * 60))), min(n - 1, int(round(t1 * 60)))
+            f0, f1 = MC.time_to_frame(t0, fps, n), MC.time_to_frame(t1, fps, n)
             ctr = np.array([p[f0, 0, 0], 0.0, p[f0, 0, 2]])
             designed = goals[leg][f1].copy()
             for f in range(f0, f1 + 1):
@@ -702,10 +681,10 @@ def feet_pass(c, g, feet, share, rng, turn=None, root_xyz=None):
             off = goals[leg][f1] - designed
             off[1] = 0.0
             nxt = next((s0 for s0 in starts if s0 > t1 + 1e-6), None)
-            fe = min(n - 1, int(round(nxt * 60))) if nxt is not None else n - 1
+            fe = MC.time_to_frame(nxt, fps, n) if nxt is not None else n - 1
             for f in range(f1 + 1, fe + 1):
                 u = (f - f1) / max(1, fe - f1)
-                goals[leg][f] = goals[leg][f] + off * ((1.0 - u * u * (3 - 2 * u)) if nxt is not None else 1.0)
+                goals[leg][f] = goals[leg][f] + off * ((1.0 - MC.smoothstep(u)) if nxt is not None else 1.0)
     # how much each foot turns with the hips: the stepping lead foot a little, the rear foot by the loved share; a
     # gesture may set its own (a spin: the pivot foot turns wholly on its sole, the orbiting foot rides round)
     shares = {g["lead_leg"]: 0.35, g["rear_leg"]: share, **(g.get("pivot_share") or {})}
@@ -741,11 +720,11 @@ def feet_pass(c, g, feet, share, rng, turn=None, root_xyz=None):
     for t in range(n):
         for leg in (g["lead_leg"], g["rear_leg"]):
             k = J.index(leg)
-            s = sole_at(feet[leg], t / 60)
+            s = sole_at(feet[leg], MC.frame_to_time(t, fps))
             err = P.sole_char(q[t, 0], p[t, 0], q[t, k], p[t, k], leg)[1] - (P.FLOOR + s[1])
             if err < 0:
                 p[t, 0, 1] -= err
-    return DR.set_arrays(c, q, p)
+    return MC.set_clip_arrays(c, q, p, fps=fps)
 
 
 # ---------------------------------------------------------------- the stance
@@ -868,7 +847,7 @@ def _travel_profile(beats, n, fps, travel_spec):
             u = 1.0
         else:
             r = (t - t0) / (t1 - t0)
-            u = r * r * (3.0 - 2.0 * r)
+            u = MC.smoothstep(r)
         out[i, 0] = dx * u
         out[i, 2] = dz * u
     return out
@@ -876,21 +855,17 @@ def _travel_profile(beats, n, fps, travel_spec):
 
 def apply_root_to_body(body, root_xyz):
     """Subtract world root displacement from Torso in character space so world FK recovers the full path."""
+    fps = MC.clip_fps(body)
     c = copy.deepcopy(body)
-    q, p = DR.arrays(c)
+    q, p = MC.clip_arrays(c)
     p[:, 0, 0] -= root_xyz[:, 0]
     p[:, 0, 2] -= root_xyz[:, 2]
-    return DR.set_arrays(c, q, p)
+    return MC.set_clip_arrays(c, q, p, fps=fps)
 
 
 def planted_spans(steps):
-    """a foot's schedule -> [(t0, t1, index of its first step)] where it stands (two steps at one place, the second
-    not lifting; an orbit step is a spin's, never a stance)"""
-    out = []
-    for i, (a, b) in enumerate(zip(steps, steps[1:])):
-        if np.allclose(a["at"], b["at"]) and not b.get("lift") and not a.get("orbit") and not b.get("orbit"):
-            out.append((float(a["t"]), float(b["t"]), i))
-    return out
+    """a foot's schedule -> [(t0, t1, index of its first step)] (routed via motion_core.planted_foot_spans)."""
+    return MC.planted_foot_spans(steps)
 
 
 def _move_place(steps, old, new):
@@ -916,7 +891,8 @@ def stance_pass(c, g, feet, rng, width=None):
     torso; (2) each planted span's sole pushed out from its hip - along its own offset from it, the designed direction
     kept - until the IK reaches it with the leg slid no more than LEG_IN_CAP into the torso at every frame of the span,
     never so far the leg's slide range cannot stretch to it"""
-    q, p = DR.arrays(c)
+    fps = MC.clip_fps(c)
+    q, p = MC.clip_arrays(c)
     n = len(q)
     pivot, _ = P._rig()
     feet = copy.deepcopy(feet)
@@ -936,7 +912,7 @@ def stance_pass(c, g, feet, rng, width=None):
         k = J.index(leg)
         other = legs[1] if leg == legs[0] else legs[0]
         for t0, t1, i in planted_spans(feet[leg]):
-            frames = range(max(0, int(round(t0 * 60))), min(n, int(round(t1 * 60)) + 1))
+            frames = range(max(0, int(round(t0 * fps))), min(n, int(round(t1 * fps)) + 1))
             if not len(frames) or feet[leg][i].get("recover"):
                 continue                                   # (a C1 step back lands on the guard's own place: never pushed)
             at = np.asarray(feet[leg][i]["at"], float)
@@ -976,26 +952,9 @@ def stance_pass(c, g, feet, rng, width=None):
     return feet
 
 
-def plant_before(feet, g, hit_t):
-    """the lead step's landing moved to PLANT_FRAMES before the Hit when it lands later (its lift-off moved with it, the
-    step's length kept; never before the step ahead of it) -> a new schedule, or None when it already does"""
-    lead = feet[g["lead_leg"]]
-    lands = [i for i, st in enumerate(lead) if i > 0 and st.get("lift") and not st.get("orbit") and not st.get("recover")]
-    if not lands:
-        return None
-    i = min(lands, key=lambda k: abs(float(lead[k]["t"]) - hit_t))
-    want = hit_t - PLANT_FRAMES / 60.0
-    if float(lead[i]["t"]) <= want + 1e-6 or abs(float(lead[i]["t"]) - hit_t) > 0.3:
-        return None
-    new = copy.deepcopy(feet)
-    st = new[g["lead_leg"]]
-    dt = float(st[i]["t"]) - want
-    floor_t = float(st[i - 2]["t"]) + 1 / 60.0 if i >= 2 else 0.0
-    st[i]["t"] = round(want, 4)
-    st[i - 1]["t"] = round(max(floor_t, float(st[i - 1]["t"]) - dt), 4)
-    if st[i - 1]["t"] >= st[i]["t"]:
-        st[i - 1]["t"] = round(max(floor_t, st[i]["t"] - 2 / 60.0), 4)
-    return new
+def plant_before(feet, g, hit_t, fps=MC.DEFAULT_FPS):
+    """the lead step's landing moved to PLANT_FRAMES before the Hit (routed via motion_core.plant_lead_before_hit)."""
+    return MC.plant_lead_before_hit(feet, g["lead_leg"], hit_t, plant_frames=PLANT_FRAMES, fps=fps)
 
 
 # RECOVERY FOOTWORK (C1, board/plans/2026-11-28-anim-idea-branches.md; the owner on the katana kesa: "the end where he
@@ -1014,11 +973,12 @@ RECOVERY = ("back", "none")   # a gesture's `recovery`: the lead foot steps back
 #                               owner's verdicts were given on them - build exactly as they did
 RECOVER_S = 0.2               # the step back's swing (s): the stamp in takes ~0.1 s, a person's quick step 0.2-0.3 s
 RECOVER_LIFT = 0.2            # its lift (studs): lower than the stamp's 0.35 - a step back into the guard, never a hop
-RECOVER_SETTLE = 4 / 60       # it lands at least this long before the clip's last frame (both feet down to settle on)
+RECOVER_SETTLE_FRAMES = 4     # it lands at least this many frames before the clip's last frame (both feet down to settle on)
+RECOVER_SETTLE = round(RECOVER_SETTLE_FRAMES / float(P.FPS), 6)
 RECOVER_MIN_S = 0.1           # a return with less room than this for the step is left as the gesture designed it
 
 
-def recovery_plan(g, beats, feet, end, time=0.0):
+def recovery_plan(g, beats, feet, end, time=0.0, fps=None):
     """-> (plan, why): where the C1 step back goes - {k (the first returning beat), go, land, home, last} - and why
     not when it does not ("" when it does). It applies to a gesture whose LAST beats return to its guard (phase rest,
     after the strike and a finish that is not the strike beat itself) while its lead foot stands away from its guard
@@ -1042,15 +1002,16 @@ def recovery_plan(g, beats, feet, end, time=0.0):
     t_go = float(beats[k - 1]["t"])
     if any(st.get("lift") and float(st["t"]) > t_go + 1e-6 for st in lead):
         return None, "own step"                            # (it steps during the return: the gesture's own recovery)
+    eff_fps = float(fps if fps is not None else P.FPS)
     swing = RECOVER_S * (1.0 - SEG_TIME["settle"] * float(np.clip(time, -1.0, 1.0)))
-    last_f = round(float(end) * P.FPS) / P.FPS               # (the clip's last frame: the springs' frames round the end)
-    t_land = min(t_go + swing, last_f - RECOVER_SETTLE)
+    last_f = round(float(end) * eff_fps) / eff_fps          # (the clip's last frame: the springs' frames round the end)
+    t_land = min(t_go + swing, last_f - RECOVER_SETTLE_FRAMES / eff_fps)
     if t_land - t_go < RECOVER_MIN_S:
         return None, "no room"                             # (its return is too short for a step: give it time)
     return {"k": k, "go": t_go, "land": t_land, "home": home, "last": last}, ""
 
 
-def recovery(g, beats, feet, end, time=0.0):
+def recovery(g, beats, feet, end, time=0.0, fps=None):
     """C1 -> (beats, feet): a gesture with `"recovery": "back"` whose recovery_plan applies - the lead foot stands where
     it stamped until the return begins, then steps back into its guard place (a low step: RECOVER_LIFT), planted there
     to the end; the returning beats' torso stands over the guard again (their x / z = the first beat's: the body comes
@@ -1059,7 +1020,8 @@ def recovery(g, beats, feet, end, time=0.0):
     mode = g.get("recovery")
     if mode is not None and mode not in RECOVERY:
         raise ValueError(f"proc_blade: recovery {mode!r} - one of {', '.join(RECOVERY)}")
-    pl = recovery_plan(g, beats, feet, end, time)[0] if mode == "back" else None
+    eff_fps = float(fps if fps is not None else P.FPS)
+    pl = recovery_plan(g, beats, feet, end, time, fps=eff_fps)[0] if mode == "back" else None
     if pl is None:
         return beats, feet
     lead = feet[g["lead_leg"]]
@@ -1069,7 +1031,7 @@ def recovery(g, beats, feet, end, time=0.0):
     # stance never pushes its span - the guard's place belongs to the guard's own span at the start)
     steps += [{"t": round(pl["go"], 4), "at": pl["last"]},   # (planted where it stamped until the return begins)
               {"t": round(pl["land"], 4), "at": pl["home"], "lift": RECOVER_LIFT, "recover": True},
-              {"t": round(max(float(lead[-1]["t"]), float(end), pl["land"] + 1 / 60), 4), "at": pl["home"]}]
+              {"t": round(max(float(lead[-1]["t"]), float(end), pl["land"] + 1.0 / eff_fps), 4), "at": pl["home"]}]
     feet[g["lead_leg"]] = steps
     guard = beats[0]["torso"]
     for b in beats[pl["k"]:]:
@@ -1092,7 +1054,7 @@ def drag_slides(c, turn):
     never passed by raising the skate bar): each foot's slide stretches inside its turn spans -> the clip's "slides"
     """
     import foot_modes as FM
-    fps = float(c.get("fps", 60))
+    fps = MC.clip_fps(c)
     r = FM.read(c)
     out = []
     for leg, spans in (turn or {}).items():
@@ -1101,7 +1063,7 @@ def drag_slides(c, turn):
                 continue
             a, b = int(row["from"]), int(row["to"])
             if any(int(round(t0 * fps)) - FM.SLACK <= a and b <= int(round(t1 * fps)) + FM.SLACK for t0, t1, _ in spans):
-                out.append({"foot": leg, "from": round(a / fps, 4), "to": round(b / fps, 4), "kind": "drag"})
+                out.append({"foot": leg, "from": round(MC.frame_to_time(a, fps), 4), "to": round(MC.frame_to_time(b, fps), 4), "kind": "drag"})
     if out:
         c["slides"] = out
     return c
@@ -1143,36 +1105,8 @@ def place_hit(c, a_s, z_s):
 
 
 def place_hits(c, strike_windows):
-    """Place one Hit event ('by': 'Blade') at the blade-tip speed peak inside EVERY strike window (1..N hits),
-    snapped within 0..3 frames after each hit's engine speed peak, sorted chronologically."""
-    tip = np.asarray(c["sword"]["tip"], float)
-    sp = np.r_[np.linalg.norm(np.diff(tip, axis=0), axis=1) * 60, 0.0]
-    n = len(c["times"])
-    hit_evs = []
-    win_bounds = []
-    for a_s, z_s in strike_windows:
-        a = max(0, min(n - 1, int(round(float(a_s) * 60))))
-        z = max(a, min(n - 1, int(round(float(z_s) * 60)) + 1))
-        f = a + int(np.argmax(sp[a:z + 1]))
-        hit_evs.append({"t": float(c["times"][f]), "name": "Hit", "by": "Blade"})
-        win_bounds.append((a, z))
-    c["events"] = hit_evs
-    if not hit_evs:
-        return c
-    ev_rows = C.metrics(c, C.load_rig("r6")).get("events") or []
-    for idx_h, ev_row in enumerate(ev_rows):
-        if idx_h >= len(hit_evs):
-            break
-        if ev_row.get("peak_t") is not None:
-            pk = int(round(float(ev_row["peak_t"]) * 60))
-            a, z = win_bounds[idx_h]
-            if a - 4 <= pk <= z + 4:
-                cur_f = int(round(float(hit_evs[idx_h]["t"]) * 60))
-                f = min(max(cur_f, pk), pk + 3, n - 1)
-                hit_evs[idx_h]["t"] = float(c["times"][f])
-    hit_evs.sort(key=lambda e: float(e["t"]))
-    c["events"] = hit_evs
-    return c
+    """Place one Hit event ('by': 'Blade') at the blade-tip speed peak inside EVERY strike window (routed via motion_core)."""
+    return MC.place_hit_events(c, strike_windows, striker="Blade", max_lag_frames=3)
 
 
 def parse_arms(a):
@@ -1208,7 +1142,7 @@ def apply_lead_in_ease(c, lead_frames=2, two_hand=False, spacing=0.5, length=5.0
         f_end = frames[end_i]
         for k in range(1, end_i):
             s = k / float(end_i)
-            u = s * s * (2.0 - s)  # C1 at s=0 (du/ds=0) and gentle ramp into s=1 (du/ds=1)
+            u = MC.eval_ease("lead_in", s)  # C1 at s=0 (du/ds=0) and gentle ramp into s=1 (du/ds=1)
             q_k = C.slerp(f0[:4], f_end[:4], u)
             p_k = [round(float(f0[4 + m]) + (float(f_end[4 + m]) - float(f0[4 + m])) * u, 6) for m in range(3)]
             frames[k] = [round(float(v), 6) for v in q_k] + p_k
@@ -1218,7 +1152,7 @@ def apply_lead_in_ease(c, lead_frames=2, two_hand=False, spacing=0.5, length=5.0
         r_end = c["root"][end_i]
         for k in range(1, end_i):
             s = k / float(end_i)
-            u = s * s * (2.0 - s)
+            u = MC.eval_ease("lead_in", s)
             q_k = C.slerp(r0[:4], r_end[:4], u)
             p_k = [round(float(r0[4 + m]) + (float(r_end[4 + m]) - float(r0[4 + m])) * u, 5) for m in range(3)]
             c["root"][k] = [round(float(v), 6) for v in q_k] + p_k
@@ -1231,7 +1165,22 @@ def apply_lead_in_ease(c, lead_frames=2, two_hand=False, spacing=0.5, length=5.0
     return c
 
 
-def build(d, s, name, rng=None, intent=None, footwork=None, taste=None, root_travel=None, gesture_override=None, lead_in_frames=2):
+def build(
+    d,
+    s,
+    name,
+    rng=None,
+    intent=None,
+    footwork=None,
+    taste=None,
+    root_travel=None,
+    gesture_override=None,
+    lead_in_frames=2,
+    *,
+    verdict_edits=None,
+    balance_polish=False,
+    breathing_head_lead=False,
+):
     """-> (clip, build) for proc_candidates: the gesture's beats through the efforts (and an intent's aim) -> key poses
     -> springs -> the stance (stance_pass) -> feet -> the blade -> the Hit, then the lead step landed PLANT_FRAMES before
     the Hit (plant_before; the feet and the blade made again on the same body). footwork: FOOTWORK modes ('planted',
@@ -1240,6 +1189,12 @@ def build(d, s, name, rng=None, intent=None, footwork=None, taste=None, root_tra
     gesture dict (e.g. from gesture_synth.py) bypassing static dossier lookup."""
     import proc_kick as PK
     g = copy.deepcopy(gesture_override) if isinstance(gesture_override, dict) else gesture_for(d, name)
+    applied_edits = list(g.get("verdict_edits_applied") or [])
+    if verdict_edits:
+        import verdict_feedback as VF  # noqa: PLC0415
+
+        g, extra_edits = VF.apply_edits_for_route("proc_blade", g, verdict_edits)
+        applied_edits.extend(extra_edits)
     ts = taste_of(taste)
     fw = footwork or ts["footwork"] or g.get("footwork") or "planted"
     if fw not in FOOTWORK:
@@ -1300,7 +1255,7 @@ def build(d, s, name, rng=None, intent=None, footwork=None, taste=None, root_tra
     c["loop"] = False
     body = apply_spin(c, S)                                  # the body's own path: the legs and the blade are made on it
     travel_spec = root_travel if root_travel is not None else g.get("root_travel")
-    root_xyz = _travel_profile(beats, len(body["times"]), P.FPS, travel_spec)
+    root_xyz = _travel_profile(beats, len(body["times"]), MC.clip_fps(body), travel_spec)
     body_local = apply_root_to_body(body, root_xyz) if root_xyz is not None else body
     share = float(np.clip(vocab()["pivot_share"]["p50"] + 0.15 * float(s.get("space", 0.0)), 0.2, 0.95))
     sw = d["build"].get("sword") or {}
@@ -1330,7 +1285,7 @@ def build(d, s, name, rng=None, intent=None, footwork=None, taste=None, root_tra
                          for i in range(len(c["times"]))]
         if g.get("two_hand"):
             stage = all((b.get("sword") or {}).get("frame") in (None, "stage") for b in beats)
-            c = hilt_pass(c, g, designed_blade(beats, len(c["times"])) if stage else None, beats=beats)
+            c = hilt_pass(c, g, designed_blade(beats, len(c["times"]), fps=MC.clip_fps(c)) if stage else None, beats=beats)
         c["sword"] = blade_tracks(c, float(sw.get("length", 5.03)), float(sw.get("grip", 1.23)), sw.get("kind"),
                                   two_hand=bool(g.get("two_hand")), spacing=float(g.get("grip_spacing", 0.5)))
         GR.add_grip(c)
@@ -1344,9 +1299,9 @@ def build(d, s, name, rng=None, intent=None, footwork=None, taste=None, root_tra
             tip = np.asarray(c["sword"]["tip"], float)
             sp = np.r_[0.0, np.linalg.norm(np.diff(tip, axis=0), axis=1)]
             evs = []
-            clip_fps = float(c.get("fps") or 60.0)
+            clip_fps = MC.clip_fps(c)
             for nm, bn in g["events_at"].items():
-                f = min(n - 1, int(round(at[bn] * clip_fps)))
+                f = MC.time_to_frame(at[bn], clip_fps, n)
                 if nm == "Hit":
                     # a strike peak as the engine counts one (clip.metrics): a local speed peak reaching 40 % of the
                     # clip's top - the small bumps of the deceleration into a dead stop are not strikes (2026-11-05:
@@ -1371,7 +1326,7 @@ def build(d, s, name, rng=None, intent=None, footwork=None, taste=None, root_tra
         hit_t = next((float(e["t"]) for e in c["events"] if e.get("name") == "Hit"), None)
         # (retimed on the DESIGNED schedule, then stood again: a sole the stance had pushed out for a later landing
         # was out of the leg's reach at the earlier one - it landed short and skidded on, 2026-11-28)
-        moved = plant_before(designed, g, hit_t) if hit_t is not None else None
+        moved = plant_before(designed, g, hit_t, fps=MC.clip_fps(c)) if hit_t is not None else None
         if moved is None:
             break
         designed = moved
@@ -1408,7 +1363,7 @@ def build(d, s, name, rng=None, intent=None, footwork=None, taste=None, root_tra
         rec_audit.snapshot(c, "combat_polish")
     if polished and g.get("two_hand"):
         stage = all((b.get("sword") or {}).get("frame") in (None, "stage") for b in beats)
-        b_line = designed_blade(beats, len(c["times"])) if (stage and len(c["times"]) == n_pre_polish) else None
+        b_line = designed_blade(beats, len(c["times"]), fps=MC.clip_fps(c)) if (stage and len(c["times"]) == n_pre_polish) else None
         hilt_beats = beats
         if len(c["times"]) != n_pre_polish and isinstance(c.get("beats"), dict):
             hilt_beats = []
@@ -1436,18 +1391,28 @@ def build(d, s, name, rng=None, intent=None, footwork=None, taste=None, root_tra
         )
         c["source"]["lead_in_frames"] = int(lead_in_frames)
         rec_audit.snapshot(c, "lead_in_ease")
+    # Opt-in COM balance + breathing/head-lead polish (never alters default builds unless opted in)
+    if applied_edits:
+        c["source"]["verdict_edits_applied"] = applied_edits
+    if balance_polish or g.get("balance_polish"):
+        c, _ = MC.ensure_com_balance(c)
+        rec_audit.snapshot(c, "com_balance")
+    if breathing_head_lead or g.get("breathing_head_lead"):
+        c = MC.apply_breathing_and_head_lead(c)
+        rec_audit.snapshot(c, "breathing_head_lead")
     # Ensure every Hit stays 0..3 frames after its Blade speed peak even after polish/ease passes
     if c.get("events") and not g.get("events_at"):
         ev_chk = C.metrics(c, C.load_rig("r6")).get("events") or []
         hit_rows = [r for r in ev_chk if isinstance(r, dict) and r.get("name") == "Hit"]
         hit_evs = [e for e in c["events"] if isinstance(e, dict) and e.get("name") == "Hit"]
-        clip_fps = float(c.get("fps") or 60.0)
+        clip_fps = MC.clip_fps(c)
         for ev_e, ev_row in zip(hit_evs, hit_rows):
             if ev_row.get("peak_t") is not None:
-                pk_f = int(round(float(ev_row["peak_t"]) * clip_fps))
-                cur_f = int(round(float(ev_e["t"]) * clip_fps))
-                # Only snap within the same strike window (<= 12 frames); never pull an earlier combo hit onto a later hit's peak
-                if abs(pk_f - cur_f) <= 12 and (cur_f < pk_f or cur_f > pk_f + 3):
+                pk_f = MC.time_to_frame(float(ev_row["peak_t"]), clip_fps, len(c["times"]))
+                cur_f = MC.time_to_frame(float(ev_e["t"]), clip_fps, len(c["times"]))
+                # Only snap within the same strike window (<= 12 frames scaled by fps); never pull an earlier combo hit
+                win_lim = max(6, int(round(12.0 * (clip_fps / MC.DEFAULT_FPS))))
+                if abs(pk_f - cur_f) <= win_lim and (cur_f < pk_f or cur_f > pk_f + 3):
                     fixed_f = min(max(cur_f, pk_f), pk_f + 2, len(c["times"]) - 1)
                     old_t = float(ev_e["t"])
                     new_t = float(c["times"][fixed_f])
@@ -1477,8 +1442,9 @@ def vocab_check(c):
     MINIMUM on both its slide and its swing (no loved clip is); WARN = a number outside the loved p10-p90"""
     import r6_vocab as RV
     V = vocab()
+    fps = MC.clip_fps(c)
     hit = next((float(e["t"]) for e in c.get("events", []) if e.get("name") == "Hit"), None)
-    row = RV.weapon_row(c, pk=None if hit is None else int(round(hit * 60)))   # OUR strike is the Hit (a flourish
+    row = RV.weapon_row(c, pk=None if hit is None else MC.time_to_frame(hit, fps))   # OUR strike is the Hit (a flourish
     # can turn the arm as fast; the loved swings' arm peak is their cut)
     nums = {"torso_peak_deg_s": row["torso_peak_deg_s"], "torso_turn_deg": row["torso_turn_deg"],
             "pivot_share": row["pivot_share"], "whip_sword_arm": row["whip"]["sword_arm"], "whip_free_arm": row["whip"]["free_arm"],

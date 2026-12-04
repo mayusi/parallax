@@ -330,7 +330,7 @@
       ]
     },
     "play": {
-      "gate": "the browser player's recording + metrics gate (one peak per hit, readable at range, <= 4 hues, not blown out) \u2014 a PREVIEW, never the proof",
+      "gate": "the browser player's recording + metrics gate (one peak per hit, readable at range, <= 4 hues, not blown out) — a PREVIEW, never the proof",
       "commands": [
         "lune run kit vfx play <name> [--record --views cine,player]",
         "lune run kit vfx evolve <name>"
@@ -438,7 +438,7 @@
       ]
     },
     "pieces": {
-      "gate": "every hero piece rendered / traced / inked / lettered / spun \u2014 never a font glyph with a tint; the render reads its picture back",
+      "gate": "every hero piece rendered / traced / inked / lettered / spun — never a font glyph with a tint; the render reads its picture back",
       "commands": [
         "lune run kit ui render <id>/<piece>",
         "lune run kit ui trace <id>/<piece> --from <still> --box x,y,w,h",
@@ -615,7 +615,7 @@
       ]
     },
     "author": {
-      "gate": "made FROM SCRATCH (director -> gestures -> prior -> the spring engine, dense 60 fps curves) calibrated by the loved catalog's statistics \u2014 never splicing its poses",
+      "gate": "made FROM SCRATCH (director -> gestures -> prior -> the spring engine, dense 60 fps curves) calibrated by the loved catalog's statistics — never splicing its poses",
       "commands": [
         "lune run kit anim new <Name> --pose | --strike <kind> | --cycle <kind>",
         "lune run kit anim candidates <Name> --n 8",
@@ -644,7 +644,7 @@
       ]
     },
     "gates": {
-      "gate": "the motion gates (feet, pops, seam, Hit timing) + the proc gates (readable, statue, face, floaty, robot_arm, jitter, copy_floor) + the style band \u2014 filters, never a ranking",
+      "gate": "the motion gates (feet, pops, seam, Hit timing) + the proc gates (readable, statue, face, floaty, robot_arm, jitter, copy_floor) + the style band — filters, never a ranking",
       "commands": [
         "lune run kit anim <Name>",
         "lune run kit anim profile <Name> --vs <Ref>",
@@ -814,6 +814,16 @@
         "data": [],
         "status": "active"
       },
+      "budget": {
+        "stage": "gates",
+        "default": false,
+        "tools": [
+          "kit/anim/budget_gate.py"
+        ],
+        "fixture": "kit/test/python/test_anim_deep_dive_v33.py",
+        "data": [],
+        "status": "active"
+      },
       "calibrate": {
         "stage": "gates",
         "default": false,
@@ -867,6 +877,16 @@
           "_artifacts/r6lib/critic.json"
         ],
         "status": "experimental"
+      },
+      "coupled-pair": {
+        "stage": "author",
+        "default": false,
+        "tools": [
+          "kit/anim/coupled_pair.py"
+        ],
+        "fixture": "kit/test/python/test_anim_creative_tools.py",
+        "data": [],
+        "status": "active"
       },
       "critic": {
         "stage": "gates",
@@ -1187,6 +1207,16 @@
         "data": [],
         "status": "active"
       },
+      "mannequin": {
+        "stage": "author",
+        "default": false,
+        "tools": [
+          "kit/anim/r6_mannequin_web.py"
+        ],
+        "fixture": "kit/test/python/test_anim_creative_tools.py",
+        "data": [],
+        "status": "active"
+      },
       "match": {
         "stage": "gates",
         "default": false,
@@ -1248,7 +1278,8 @@
         "stage": "design",
         "default": false,
         "tools": [
-          "kit/anim/moveset.py"
+          "kit/anim/moveset.py",
+          "kit/anim/moveset_builder.py"
         ],
         "fixture": "kit/test/python/test_anim_learn.py",
         "data": [],
@@ -1287,6 +1318,16 @@
           "kit/cmd/anim.luau"
         ],
         "fixture": null,
+        "data": [],
+        "status": "active"
+      },
+      "phase-judge": {
+        "stage": "gates",
+        "default": false,
+        "tools": [
+          "kit/anim/phase_judge.py"
+        ],
+        "fixture": "kit/test/python/test_anim_creative_tools.py",
         "data": [],
         "status": "active"
       },
@@ -1332,6 +1373,16 @@
           "kit/anim/polish.py"
         ],
         "fixture": "kit/test/python/test_anim_polish.py",
+        "data": [],
+        "status": "active"
+      },
+      "pose-bank": {
+        "stage": "author",
+        "default": false,
+        "tools": [
+          "kit/anim/pose_bank.py"
+        ],
+        "fixture": "kit/test/python/test_anim_creative_tools.py",
         "data": [],
         "status": "active"
       },
@@ -1426,6 +1477,16 @@
           "kit/cmd/anim.luau"
         ],
         "fixture": "kit/test/python/test_anim_sprint6_engine.py",
+        "data": [],
+        "status": "active"
+      },
+      "review-page": {
+        "stage": "picks",
+        "default": false,
+        "tools": [
+          "kit/anim/move_review_page.py"
+        ],
+        "fixture": "kit/test/python/test_anim_deep_dive_v33.py",
         "data": [],
         "status": "active"
       },
@@ -1531,6 +1592,16 @@
           "kit/anim/snaps.py"
         ],
         "fixture": "kit/test/python/test_anim_feel.py",
+        "data": [],
+        "status": "active"
+      },
+      "studio-export": {
+        "stage": "studio",
+        "default": false,
+        "tools": [
+          "kit/anim/studio_export.py"
+        ],
+        "fixture": "kit/test/python/test_anim_studio_export.py",
         "data": [],
         "status": "active"
       },

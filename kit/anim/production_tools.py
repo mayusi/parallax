@@ -199,6 +199,35 @@ def align_beats_to_sfx(
     return out
 
 
+def align_clip_events_to_sfx(
+    clip: dict[str, Any],
+    sfx_hit_times: list[float],
+) -> dict[str, Any]:
+    """Align Hit/ReactHit timestamps on an authored clip to an SFX lane hit clock (clamped to clip duration)."""
+    out = copy.deepcopy(clip)
+    times = out.get("times") or []
+    hits_t = sorted(float(t) for t in sfx_hit_times if float(t) > 0.02)
+    if not times or not hits_t:
+        return out
+    dur = float(times[-1])
+    events = [dict(e) for e in (out.get("events") or []) if isinstance(e, dict)]
+    hit_indices = [i for i, e in enumerate(events) if str(e.get("name") or "") in ("Hit", "ReactHit")]
+    if hit_indices:
+        for idx, ev_i in enumerate(hit_indices):
+            if idx >= len(hits_t):
+                break
+            t_clamped = round(min(dur, max(0.03, hits_t[idx])), 4)
+            events[ev_i]["t"] = t_clamped
+            events[ev_i]["sfx_aligned"] = True
+    else:
+        for t_sfx in hits_t:
+            if t_sfx <= dur + 0.02:
+                events.append({"name": "Hit", "t": round(min(dur, t_sfx), 4), "by": "Right Arm", "sfx_aligned": True})
+    out["events"] = sorted(events, key=lambda e: float(e.get("t", 0.0)))
+    out["source"] = {**(out.get("source") or {}), "sfx_aligned": True, "sfx_hit_times": [round(t, 4) for t in hits_t]}
+    return out
+
+
 def weapon_profile_from_3d_meta(meta: dict[str, Any]) -> dict[str, Any]:
     """Derive exact gesture_synth weapon dimensions/weight class from 3D lane asset metadata."""
     dims = meta.get("dimensions_studs") or meta.get("size_studs") or meta.get("bbox_studs")
