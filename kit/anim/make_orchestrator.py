@@ -1053,6 +1053,15 @@ def run_make(
                                 footwork=eff_footwork,
                             )
                             compiled_gesture = GS.compile_gesture(gs_spec)
+                            # Apply past owner verdict critiques as numeric gesture edits before building
+                            try:
+                                import verdict_feedback as VF_G  # noqa: PLC0415
+
+                                fb_g = VF_G.edits_for_piece(name, root=root)
+                                if fb_g.get("edits"):
+                                    compiled_gesture, _g_applied = VF_G.apply_edits_to_gesture(compiled_gesture, fb_g["edits"])
+                            except Exception:
+                                pass
                             # Override stale dossier sword dimensions (e.g. katana 4.8) with compiled weapon profile (e.g. greatsword 6.4)
                             pb_dossier = GS.dossier_stub_for_weapon(compiled_gesture["weapon_profile"], name=dossier_name)
 
@@ -1118,9 +1127,11 @@ def run_make(
                             os.chdir(prev_cwd)
 
                         if pb_cands:
+                            import score_license as SL_PB  # noqa: PLC0415
+
                             winner = max(
                                 pb_cands,
-                                key=lambda r: (1 if r["contracts_ok"] else 0, 1 if r["metrics_ok"] else 0, -r["jitter"], r["score"]),
+                                key=lambda r: SL_PB.candidate_rank_key({**r, "artifact_cost": r["jitter"]}, root=root),
                             )
                             if winner["path"] != target_out:
                                 shutil.move(winner["path"], target_out)
@@ -1197,11 +1208,13 @@ def run_make(
                                 vr_ok = _run_py(["kit/anim/validate_r6.py", c_path, "--category", eval_cat], root)["exit"] == 0
                                 _, cv_data, _ = _run_vision_score(c_path, f"{name}_pkc{k}", root, category=eval_cat)
                                 _cleanup_temp_vision(f"{name}_pkc{k}", root)
+                                j_all = _judge_clip_all(c_path, root)
                                 pk_cands.append({
                                     "idx": k, "persona": personas[k],
                                     "contracts_ok": bool(sc_res.get("pass")),
                                     "metrics_ok": m_ok,
                                     "vr_ok": vr_ok,
+                                    "artifact_cost": float(j_all.get("artifact_cost") or 0.0),
                                     "score": float((cv_data or {}).get("overall") or 0.0),
                                     "gate": str((cv_data or {}).get("gate") or "WARN").upper(),
                                     "path": c_path,
@@ -1210,9 +1223,11 @@ def run_make(
                         finally:
                             os.chdir(prev_cwd)
                         if pk_cands:
+                            import score_license as SL_PK  # noqa: PLC0415
+
                             winner = max(
                                 pk_cands,
-                                key=lambda r: (1 if r["contracts_ok"] else 0, 1 if r["metrics_ok"] else 0, 1 if r["vr_ok"] else 0, 0 if r["gate"] == "FAIL" else 1, r["score"]),
+                                key=lambda r: SL_PK.candidate_rank_key(r, root=root),
                             )
                             if winner["path"] != target_out:
                                 shutil.move(winner["path"], target_out)
@@ -1287,11 +1302,13 @@ def run_make(
                                 vr_ok = _run_py(["kit/anim/validate_r6.py", c_path, "--category", eval_cat], root)["exit"] == 0
                                 _, cv_data, _ = _run_vision_score(c_path, f"{name}_prc{k}", root, category=eval_cat)
                                 _cleanup_temp_vision(f"{name}_prc{k}", root)
+                                j_all = _judge_clip_all(c_path, root)
                                 pr_cands.append({
                                     "idx": k,
                                     "contracts_ok": bool(sc_res.get("pass")),
                                     "metrics_ok": m_ok,
                                     "vr_ok": vr_ok,
+                                    "artifact_cost": float(j_all.get("artifact_cost") or 0.0),
                                     "score": float((cv_data or {}).get("overall") or 0.0),
                                     "gate": str((cv_data or {}).get("gate") or "WARN").upper(),
                                     "path": c_path,
@@ -1302,9 +1319,11 @@ def run_make(
                         finally:
                             os.chdir(prev_cwd)
                         if pr_cands:
+                            import score_license as SL_PR  # noqa: PLC0415
+
                             winner = max(
                                 pr_cands,
-                                key=lambda r: (1 if r["contracts_ok"] else 0, 1 if r["metrics_ok"] else 0, 1 if r["vr_ok"] else 0, 0 if r["gate"] == "FAIL" else 1, r["score"]),
+                                key=lambda r: SL_PR.candidate_rank_key(r, root=root),
                             )
                             if winner["path"] != target_out:
                                 shutil.move(winner["path"], target_out)
@@ -1408,11 +1427,13 @@ def run_make(
                                 vr_ok = _run_py(["kit/anim/validate_r6.py", c_path, "--category", eval_cat], root)["exit"] == 0
                                 _, cv_data, _ = _run_vision_score(c_path, f"{name}_psc{k}", root, category=eval_cat)
                                 _cleanup_temp_vision(f"{name}_psc{k}", root)
+                                j_all = _judge_clip_all(c_path, root)
                                 ps_cands.append({
                                     "idx": k,
                                     "contracts_ok": bool(sc_res.get("pass")),
                                     "metrics_ok": m_ok,
                                     "vr_ok": vr_ok,
+                                    "artifact_cost": float(j_all.get("artifact_cost") or 0.0),
                                     "score": float((cv_data or {}).get("overall") or 0.0),
                                     "path": c_path,
                                 })
@@ -1420,9 +1441,11 @@ def run_make(
                         finally:
                             os.chdir(prev_cwd)
                         if ps_cands:
+                            import score_license as SL_PS  # noqa: PLC0415
+
                             winner = max(
                                 ps_cands,
-                                key=lambda r: (1 if r["contracts_ok"] else 0, 1 if r["metrics_ok"] else 0, 1 if r["vr_ok"] else 0, r["score"]),
+                                key=lambda r: SL_PS.candidate_rank_key(r, root=root),
                             )
                             if winner["path"] != target_out:
                                 shutil.move(winner["path"], target_out)
@@ -1678,10 +1701,12 @@ def run_make(
                             _cleanup_temp_vision(f"{name}_cand{k}", root)
                             cm_res = _run_py(["kit/anim/metrics.py", c_path], root)
                             vr_res = _run_py(["kit/anim/validate_r6.py", c_path, "--category", eval_cat], root)
+                            j_all = _judge_clip_all(c_path, root)
                             sc = float((cv_data or {}).get("overall") or 0.0)
                             gt = str((cv_data or {}).get("gate") or "WARN").upper()
                             cand_records.append({
                                 "idx": k, "style": st_k, "score": sc, "gate": gt,
+                                "artifact_cost": float(j_all.get("artifact_cost") or 0.0),
                                 "metrics_ok": cm_res["exit"] == 0, "vr_ok": vr_res["exit"] == 0, "path": c_path,
                             })
                             cand_paths.append(c_path)
@@ -1692,7 +1717,9 @@ def run_make(
                         records.append(entry)
                         break
                     if cand_records:
-                        winner = max(cand_records, key=lambda r: (0 if r["gate"] == "FAIL" else 1, 1 if r.get("vr_ok") else 0, 1 if r.get("metrics_ok") else 0, r["score"]))
+                        import score_license as SL_DIR  # noqa: PLC0415
+
+                        winner = max(cand_records, key=lambda r: SL_DIR.candidate_rank_key(r, root=root))
                         if winner["path"] != target_out:
                             shutil.move(winner["path"], target_out)
                         for p in cand_paths:

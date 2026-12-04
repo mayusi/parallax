@@ -57,6 +57,11 @@ def lock_baseline(
         "schema": 1,
         "kind": "anim",
         "name": piece,
+        "verdict": {
+            "score": float(owner_score),
+            "words": str(words),
+            "source": "owner",
+        },
         "owner_score": float(owner_score),
         "words": str(words),
         "locked_at": datetime.datetime.now(datetime.timezone.utc).isoformat().replace("+00:00", "Z"),
@@ -72,7 +77,7 @@ def lock_baseline(
     }
     out_dir = os.path.join(root, FLOORS_DIR)
     os.makedirs(out_dir, exist_ok=True)
-    out_p = os.path.join(out_dir, f"{piece}.json")
+    out_p = os.path.join(out_dir, f"{piece}.accepted.json")
     with open(out_p, "w", encoding="utf-8", newline="\n") as fh:
         json.dump(rec, fh, indent=1)
         fh.write("\n")

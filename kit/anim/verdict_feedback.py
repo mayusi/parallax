@@ -249,6 +249,61 @@ def apply_edits_to_pose_spec(pose_spec: dict[str, Any], edits: dict[str, Any]) -
     return spec, applied
 
 
+def apply_edits_to_gesture(gesture: dict[str, Any], edits: dict[str, Any]) -> tuple[dict[str, Any], list[str]]:
+    """Apply parsed owner-verdict edits directly onto a `proc_blade` / `gesture_synth` gesture dict."""
+    if not edits or not isinstance(gesture, dict):
+        return gesture, []
+    g = copy.deepcopy(gesture)
+    beats = g.get("beats")
+    if not isinstance(beats, list) or not beats:
+        return g, []
+
+    applied: list[str] = []
+    crouch_d = float(edits.get("crouch_delta") or 0.0)
+    turn_s = float(edits.get("torso_turn_scale") or 1.0)
+    speed_s = float(edits.get("speed_scale") or 1.0)
+    pitch_cap = edits.get("clamp_torso_pitch_deg")
+    stance_d = float(edits.get("stance_width_delta") or 0.0)
+
+    for b in beats:
+        torso = b.get("torso")
+        if isinstance(torso, dict):
+            if crouch_d != 0.0 and "crouch" in torso:
+                # proc_blade crouch is positive depth (e.g. 0.32); negative crouch_delta means deeper crouch
+                torso["crouch"] = round(min(0.48, max(0.18, float(torso["crouch"]) + abs(crouch_d))), 3)
+            if turn_s != 1.0 and "yaw" in torso:
+                torso["yaw"] = round(max(-65.0, min(65.0, float(torso["yaw"]) * turn_s)), 2)
+            if pitch_cap is not None and "pitch" in torso:
+                cap = float(pitch_cap)
+                torso["pitch"] = round(max(-cap * 0.45, min(cap, float(torso["pitch"]))), 2)
+        if speed_s != 1.0 and speed_s > 0.2 and "t" in b and float(b["t"]) > 0.0:
+            b["t"] = round(float(b["t"]) / speed_s, 4)
+
+    if speed_s != 1.0 and speed_s > 0.2 and "end" in g:
+        g["end"] = round(float(g["end"]) / speed_s, 4)
+
+    if stance_d != 0.0 and isinstance(g.get("feet"), dict):
+        for leg, steps in g["feet"].items():
+            if not isinstance(steps, list):
+                continue
+            sx = -1.0 if leg == "Left Leg" else 1.0
+            for st in steps:
+                if isinstance(st, dict) and isinstance(st.get("at"), list) and len(st["at"]) >= 2:
+                    st["at"][0] = round(float(st["at"][0]) + sx * 0.35 * stance_d, 3)
+
+    if crouch_d != 0.0:
+        applied.append(f"gesture_crouch_delta={crouch_d}")
+    if turn_s != 1.0:
+        applied.append(f"gesture_yaw_scale={turn_s}")
+    if pitch_cap is not None:
+        applied.append(f"gesture_pitch_cap={pitch_cap}")
+    if speed_s != 1.0:
+        applied.append(f"gesture_speed_scale={speed_s}")
+    if stance_d != 0.0:
+        applied.append(f"gesture_stance_delta={stance_d}")
+    return g, applied
+
+
 def main(argv: list[str] | None = None) -> int:
     args = list(sys.argv[1:] if argv is None else argv)
     if not args or args[0] in ("-h", "--help"):

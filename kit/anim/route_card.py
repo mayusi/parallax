@@ -57,15 +57,21 @@ def render(routes_path=None, root=ROOT):
         ) or "—"
         lines.append(f"| `{st}` | {gate} | {cmds} | {defs} |")
 
-    optional = sorted(k for k, v in reg.items() if not v.get("default") and v.get("status") == "active")
+    public_set = (
+        "make", "doctor", "scoreboard", "dossier", "block", "direct", "sync-pair",
+        "sheet", "play", "verdict", "moveset", "measure", "usage", "route-card", "vision",
+    )
+    public_cmds = [c for c in public_set if c in reg]
+    optional = sorted(k for k, v in reg.items() if k not in public_cmds and v.get("status") == "active")
     retired = sorted(k for k, v in reg.items() if v.get("status") == "retired")
     lines.extend([
         "",
-        "## Registry Summary",
+        "## Public Surface vs Internal/Specialist Tools",
         "",
-        f"- **Registered commands:** {len(reg)} across stages `{', '.join(stages)}` (+ `maintenance`)",
-        f"- **Optional / specialist commands:** {', '.join(f'`{c}`' for c in optional) if optional else 'none'}",
+        f"- **Public commands ({len(public_cmds)}):** {', '.join(f'`{c}`' for c in public_cmds)}",
+        f"- **Internal / specialist commands ({len(optional)}):** {', '.join(f'`{c}`' for c in optional) if optional else 'none'}",
         f"- **Retired:** {', '.join(f'`{c}`' for c in retired) if retired else 'none'}",
+        f"- **Total registered:** {len(reg)} across stages `{', '.join(stages)}` (+ `maintenance`)",
         "- **Verify sync:** `python kit/anim/route_card.py check`",
         "",
     ])

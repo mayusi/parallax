@@ -17,9 +17,10 @@
 | `studio` | the picked candidate plays in Studio on the owner's character, captured at its cue frames | `lune run kit anim play <Name>`; `lune run kit anim record <Name> <file>` | `play`, `record` |
 | `verdict` | the owner's number recorded; promoted only on >= 7; the lesson written | `lune run kit verdict anim <Name> <0-10> "<words>"`; `lune run kit promote anim <Name> --about "..."`; `lune run kit lesson anim "..."` | `verdict` |
 
-## Registry Summary
+## Public Surface vs Internal/Specialist Tools
 
-- **Registered commands:** 81 across stages `dossier, design, blocking, author, gates, picks, studio, verdict` (+ `maintenance`)
-- **Optional / specialist commands:** `ab`, `appeal`, `auto`, `bake`, `blend`, `book`, `calibrate`, `compare`, `cutscene`, `derive`, `diff`, `doctor`, `edit`, `evidence`, `export`, `feel`, `fidelity`, `film`, `fit`, `gallery`, `gvhmr`, `hymotion`, `import`, `judge`, `keys`, `library`, `loco-pack`, `match`, `measure`, `mirror`, `mocap`, `moveset`, `native`, `note`, `plan`, `polish`, `pose-from`, `probe-features`, `probe-runtime`, `profile`, `prop`, `rearm`, `repair`, `rig`, `roto`, `route-card`, `scoreboard`, `secondary`, `sil`, `smpl-retarget`, `snaps`, `style`, `sync-pair`, `thumbs`, `timing`, `traj-opt`, `usage`
+- **Public commands (15):** `make`, `doctor`, `scoreboard`, `dossier`, `block`, `direct`, `sync-pair`, `sheet`, `play`, `verdict`, `moveset`, `measure`, `usage`, `route-card`, `vision`
+- **Internal / specialist commands (62):** `<build>`, `ab`, `appeal`, `auto`, `bake`, `blend`, `book`, `calibrate`, `candidates`, `compare`, `cutscene`, `derive`, `design`, `diff`, `direction`, `edit`, `evidence`, `export`, `feel`, `fidelity`, `film`, `find`, `fit`, `gallery`, `guard`, `gvhmr`, `hymotion`, `import`, `judge`, `keys`, `library`, `loco-pack`, `look`, `match`, `mirror`, `mocap`, `native`, `new`, `note`, `picks`, `plan`, `polish`, `pose-from`, `probe-features`, `probe-runtime`, `profile`, `prop`, `rearm`, `record`, `ref-board`, `repair`, `rig`, `roto`, `secondary`, `sil`, `smpl-retarget`, `snaps`, `style`, `stylize`, `thumbs`, `timing`, `traj-opt`
 - **Retired:** `taste`
+- **Total registered:** 81 across stages `dossier, design, blocking, author, gates, picks, studio, verdict` (+ `maintenance`)
 - **Verify sync:** `python kit/anim/route_card.py check`

@@ -154,12 +154,53 @@ def test_verdict_feedback_parses_words_and_edits_pose_spec(tmp_path):
     assert "stilts" in entry["parsed_faults"]
     assert entry["suggested_edits"]["crouch_delta"] < 0
 
-    # Applying edits mutates pose_spec numbers deterministically
+    # Applying edits mutates BOTH action_director pose_spec AND proc_blade/gesture_synth gestures
     intent = AD.parse_intent("diagonal katana slash")
     spec0 = AD.build_pose_spec(intent)
     spec1, applied = VF.apply_edits_to_pose_spec(spec0, parsed["edits"])
     assert len(applied) >= 3
     assert len(spec1["keys"]) == len(spec0["keys"]) + 1  # clean_ending added
+
+    g0 = GS.compile_gesture({"name": "BladeEditTest", "weapon": "katana", "cuts": ["kesa", "gyaku"]})
+    g1, g_applied = VF.apply_edits_to_gesture(g0, parsed["edits"])
+    assert len(g_applied) >= 2
+    assert g1["beats"][0]["torso"]["crouch"] > g0["beats"][0]["torso"]["crouch"]
+
+
+def test_cli_end_to_end_lune_anim_doctor_scoreboard_and_make_dry_run():
+    import shutil
+    import subprocess
+
+    lune = shutil.which("lune")
+    if not lune:
+        pytest.skip("lune binary not on PATH")
+
+    # Ensure a fresh Parallax anim session via the documented CLI command
+    p_start = subprocess.run(
+        [lune, "run", "parallax", "start", "anim", "--prompt", "cli e2e verification", "--game", "none"],
+        cwd=ROOT,
+        capture_output=True,
+        text=True,
+        timeout=30,
+    )
+    assert p_start.returncode == 0, p_start.stdout + p_start.stderr
+
+    p_doc = subprocess.run([lune, "run", "kit", "anim", "doctor"], cwd=ROOT, capture_output=True, text=True, timeout=30)
+    assert p_doc.returncode == 0, p_doc.stdout + p_doc.stderr
+    assert "anim doctor:" in (p_doc.stdout + p_doc.stderr)
+
+    p_sb = subprocess.run([lune, "run", "kit", "anim", "scoreboard"], cwd=ROOT, capture_output=True, text=True, timeout=30)
+    assert p_sb.returncode == 0, p_sb.stdout + p_sb.stderr
+    assert "route_scoreboard:" in (p_sb.stdout + p_sb.stderr)
+
+    p_mk = subprocess.run(
+        [lune, "run", "kit", "anim", "make", "CliDryTest", "katana diagonal slash", "--dry-run"],
+        cwd=ROOT,
+        capture_output=True,
+        text=True,
+        timeout=30,
+    )
+    assert p_mk.returncode == 0, p_mk.stdout + p_mk.stderr
 
 
 def test_fault_synth_detectors_catch_all_synthetic_bad_clips():

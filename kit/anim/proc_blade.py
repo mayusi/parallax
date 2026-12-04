@@ -1344,8 +1344,9 @@ def build(d, s, name, rng=None, intent=None, footwork=None, taste=None, root_tra
             tip = np.asarray(c["sword"]["tip"], float)
             sp = np.r_[0.0, np.linalg.norm(np.diff(tip, axis=0), axis=1)]
             evs = []
+            clip_fps = float(c.get("fps") or 60.0)
             for nm, bn in g["events_at"].items():
-                f = min(n - 1, int(round(at[bn] * 60)))
+                f = min(n - 1, int(round(at[bn] * clip_fps)))
                 if nm == "Hit":
                     # a strike peak as the engine counts one (clip.metrics): a local speed peak reaching 40 % of the
                     # clip's top - the small bumps of the deceleration into a dead stop are not strikes (2026-11-05:
@@ -1440,10 +1441,11 @@ def build(d, s, name, rng=None, intent=None, footwork=None, taste=None, root_tra
         ev_chk = C.metrics(c, C.load_rig("r6")).get("events") or []
         hit_rows = [r for r in ev_chk if isinstance(r, dict) and r.get("name") == "Hit"]
         hit_evs = [e for e in c["events"] if isinstance(e, dict) and e.get("name") == "Hit"]
+        clip_fps = float(c.get("fps") or 60.0)
         for ev_e, ev_row in zip(hit_evs, hit_rows):
             if ev_row.get("peak_t") is not None:
-                pk_f = int(round(float(ev_row["peak_t"]) * 60))
-                cur_f = int(round(float(ev_e["t"]) * 60))
+                pk_f = int(round(float(ev_row["peak_t"]) * clip_fps))
+                cur_f = int(round(float(ev_e["t"]) * clip_fps))
                 # Only snap within the same strike window (<= 12 frames); never pull an earlier combo hit onto a later hit's peak
                 if abs(pk_f - cur_f) <= 12 and (cur_f < pk_f or cur_f > pk_f + 3):
                     fixed_f = min(max(cur_f, pk_f), pk_f + 2, len(c["times"]) - 1)

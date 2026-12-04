@@ -151,7 +151,8 @@ def main(argv: list[str] | None = None) -> int:
         print(__doc__ or "")
         return 0
     rep = run_doctor(ROOT)
-    print(json.dumps(rep, indent=1))
+    indent = 1 if "--pretty" in args else None
+    print(json.dumps(rep, indent=indent))
     return 0 if rep["status"] == "pass" else 1
 
 

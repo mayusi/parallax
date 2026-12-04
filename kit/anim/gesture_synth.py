@@ -30,54 +30,54 @@ WEAPON_PROFILES: dict[str, dict[str, Any]] = {
         "length": 5.03,
         "grip": 1.23,
         "two_hand": True,
-        "grip_spacing": 0.52,
+        "grip_spacing": 0.44,
         "weight": 1.0,
-        "arm_slide": 1.20,
+        "arm_slide": 0.64,
     },
     "greatsword": {
         "kind": "greatsword",
         "length": 6.40,
         "grip": 1.55,
         "two_hand": True,
-        "grip_spacing": 0.56,
+        "grip_spacing": 0.50,
         "weight": 1.25,
-        "arm_slide": 1.20,
+        "arm_slide": 0.70,
     },
     "claymore": {
         "kind": "greatsword",
         "length": 6.30,
         "grip": 1.50,
         "two_hand": True,
-        "grip_spacing": 0.56,
+        "grip_spacing": 0.50,
         "weight": 1.22,
-        "arm_slide": 1.20,
+        "arm_slide": 0.70,
     },
     "odachi": {
         "kind": "katana",
         "length": 6.60,
         "grip": 1.60,
         "two_hand": True,
-        "grip_spacing": 0.58,
+        "grip_spacing": 0.52,
         "weight": 1.28,
-        "arm_slide": 1.20,
+        "arm_slide": 0.70,
     },
     "sword": {
         "kind": "sword",
         "length": 4.60,
         "grip": 1.05,
         "two_hand": False,
-        "grip_spacing": 0.48,
+        "grip_spacing": 0.44,
         "weight": 0.96,
-        "arm_slide": 1.18,
+        "arm_slide": 0.68,
     },
     "longsword": {
         "kind": "sword",
         "length": 5.10,
         "grip": 1.25,
         "two_hand": True,
-        "grip_spacing": 0.54,
+        "grip_spacing": 0.48,
         "weight": 1.05,
-        "arm_slide": 1.20,
+        "arm_slide": 0.68,
     },
     "dagger": {
         "kind": "dagger",
@@ -86,7 +86,7 @@ WEAPON_PROFILES: dict[str, dict[str, Any]] = {
         "two_hand": False,
         "grip_spacing": 0.35,
         "weight": 0.92,
-        "arm_slide": 1.16,
+        "arm_slide": 0.68,
     },
     "wakizashi": {
         "kind": "katana",
@@ -95,34 +95,34 @@ WEAPON_PROFILES: dict[str, dict[str, Any]] = {
         "two_hand": False,
         "grip_spacing": 0.42,
         "weight": 0.94,
-        "arm_slide": 1.18,
+        "arm_slide": 0.68,
     },
     "spear": {
         "kind": "spear",
         "length": 6.80,
         "grip": 1.80,
         "two_hand": True,
-        "grip_spacing": 0.58,
+        "grip_spacing": 0.52,
         "weight": 1.12,
-        "arm_slide": 1.20,
+        "arm_slide": 0.70,
     },
     "halberd": {
         "kind": "spear",
         "length": 6.90,
         "grip": 1.85,
         "two_hand": True,
-        "grip_spacing": 0.58,
+        "grip_spacing": 0.52,
         "weight": 1.22,
-        "arm_slide": 1.20,
+        "arm_slide": 0.70,
     },
     "axe": {
         "kind": "axe",
         "length": 4.50,
         "grip": 1.35,
         "two_hand": True,
-        "grip_spacing": 0.52,
+        "grip_spacing": 0.48,
         "weight": 1.20,
-        "arm_slide": 1.12,
+        "arm_slide": 0.68,
     },
     "scythe": {
         "kind": "scythe",
@@ -543,14 +543,14 @@ def compile_gesture(spec: dict[str, Any]) -> dict[str, Any]:
         },
     ]
 
-    # Grounded athletic kenjutsu A-frame base: lead foot ahead (-0.46), rear anchor behind (+0.44)
-    left_steps: list[dict[str, Any]] = [{"t": 0.0, "at": [-0.56, -0.46]}]
-    right_steps: list[dict[str, Any]] = [{"t": 0.0, "at": [0.58, 0.44]}]
+    # Grounded athletic kenjutsu A-frame base with generous lateral R6 thigh clearance (zero LEG_SELF_CLIP!)
+    left_steps: list[dict[str, Any]] = [{"t": 0.0, "at": [-0.68, -0.44]}]
+    right_steps: list[dict[str, Any]] = [{"t": 0.0, "at": [0.70, 0.42]}]
 
     cur_t = float(beats[-1]["t"])
     cur_z = 0.0
-    left_z = -0.46
-    right_z = 0.44
+    left_z = -0.44
+    right_z = 0.42
     # Single-hit keeps classic 0.75-1.15s dossier duration; multi-hit chains compactly (~0.45s/hit)
     time_scale = max(1.0, math.sqrt(weight))
     step_stride = 0.0 if fw == "planted" else (0.48 if n_cuts == 1 else round(min(0.36, 1.15 / n_cuts), 3))
@@ -578,27 +578,26 @@ def compile_gesture(spec: dict[str, Any]) -> dict[str, Any]:
         next_z = round(cur_z - cut_stride, 3)
 
         # True kenjutsu okuri-ashi A-frame footwork:
-        # Lead leg (Left) always lands ahead of torso (next_z - 0.50) BEFORE impact while rear leg (Right)
-        # braces strictly behind torso (+0.46), then rear leg drives forward during follow-through/hold so
-        # center of mass stays strictly inside the triangular support base on every frame (zero falling backward!).
+        # Lead leg (Left) always lands ahead of torso (next_z - 0.48) BEFORE impact while rear leg (Right)
+        # braces strictly behind torso (+0.44) with lateral clearance (-0.70 / +0.72) so R6 thighs never clip.
         if cut_stride > 0.0:
             if is_spin:
-                left_steps.append({"t": round(max(cur_t, t_wind), 4), "at": [-0.56 if idx == 0 else -0.60, left_z]})
-                left_z = round(next_z - 0.46, 3)
-                left_steps.append({"t": round(t_hit + 0.02, 4), "at": [-0.60, left_z], "lift": 0.28})
-                right_steps.append({"t": round(max(cur_t, t_launch - 0.02), 4), "at": [0.58, right_z]})
-                right_z = round(next_z + 0.42, 3)
-                right_steps.append({"t": round(t_thr, 4), "at": [0.58, right_z], "lift": 0.24})
+                left_steps.append({"t": round(max(cur_t, t_wind), 4), "at": [-0.68 if idx == 0 else -0.70, left_z]})
+                left_z = round(next_z - 0.44, 3)
+                left_steps.append({"t": round(t_hit + 0.02, 4), "at": [-0.70, left_z], "lift": 0.28})
+                right_steps.append({"t": round(max(cur_t, t_launch - 0.02), 4), "at": [0.70, right_z]})
+                right_z = round(next_z + 0.40, 3)
+                right_steps.append({"t": round(t_thr, 4), "at": [0.70, right_z], "lift": 0.24})
             else:
-                lead_x = -0.60 if idx % 2 == 0 else -0.56
-                rear_x = 0.60 if idx % 2 == 0 else 0.56
-                left_steps.append({"t": round(max(cur_t, t_wind - 0.05), 4), "at": [lead_x if idx > 0 else -0.56, left_z]})
-                left_z = round(next_z - (0.50 if n_cuts == 1 else 0.50), 3)
+                lead_x = -0.70 if idx % 2 == 0 else -0.68
+                rear_x = 0.72 if idx % 2 == 0 else 0.70
+                left_steps.append({"t": round(max(cur_t, t_wind - 0.05), 4), "at": [lead_x if idx > 0 else -0.68, left_z]})
+                left_z = round(next_z - 0.48, 3)
                 left_steps.append({"t": round(t_hit - 0.02, 4), "at": [lead_x, left_z], "lift": 0.28})
                 # Rear push-off foot stays planted behind hips through impact, then catches up on hold
                 if n_cuts >= 2:
-                    right_steps.append({"t": round(t_hit, 4), "at": [rear_x if idx > 0 else 0.58, right_z]})
-                    right_z = round(next_z + 0.46, 3)
+                    right_steps.append({"t": round(t_hit, 4), "at": [rear_x if idx > 0 else 0.70, right_z]})
+                    right_z = round(next_z + 0.44, 3)
                     right_steps.append({"t": round(t_hold, 4), "at": [rear_x, right_z], "lift": 0.22})
 
         wind_z = round(cur_z + 0.04, 3)
@@ -756,16 +755,16 @@ def compile_gesture(spec: dict[str, Any]) -> dict[str, Any]:
             }
         )
 
-    # Finalize foot schedules cleanly
+    # Finalize foot schedules cleanly (keep lateral clearance -0.68/+0.70 so R6 thighs never clip on recovery)
     if n_cuts == 1 and step_stride > 0.0:
-        left_steps.append({"t": round(cur_t, 4), "at": [-0.64, left_z]})
-        left_steps.append({"t": t_settle, "at": [-0.55, -0.30], "lift": 0.22, "recover": True})
-        right_steps.append({"t": t_settle, "at": [0.58, 0.35]})
+        left_steps.append({"t": round(cur_t, 4), "at": [-0.70, left_z]})
+        left_steps.append({"t": t_settle, "at": [-0.68, -0.44], "lift": 0.22, "recover": True})
+        right_steps.append({"t": t_settle, "at": [0.70, 0.42]})
     else:
         left_steps.append({"t": t_settle, "at": left_steps[-1]["at"]})
-        if n_cuts >= 2 and abs(right_z - (end_z + 0.35)) > 0.5:
+        if n_cuts >= 2 and abs(right_z - (end_z + 0.44)) > 0.5:
             right_steps.append({"t": round(t_rec - 0.04, 4), "at": right_steps[-1]["at"]})
-            right_steps.append({"t": t_settle, "at": [0.58, round(end_z + 0.35, 3)], "lift": 0.24})
+            right_steps.append({"t": t_settle, "at": [0.70, round(end_z + 0.44, 3)], "lift": 0.24})
         else:
             right_steps.append({"t": t_settle, "at": right_steps[-1]["at"]})
 

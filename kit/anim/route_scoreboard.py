@@ -144,7 +144,8 @@ def main(argv: list[str] | None = None) -> int:
     if args and args[0] in ("-h", "--help"):
         print(__doc__ or "")
         return 0
-    print(json.dumps(build_scoreboard(ROOT), indent=1))
+    indent = 1 if "--pretty" in args else None
+    print(json.dumps(build_scoreboard(ROOT), indent=indent))
     return 0
 
 
