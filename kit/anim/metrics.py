@@ -70,11 +70,20 @@ def main(argv):
     if unfinished:
         m["problems"].append(unfinished)
     # THE STRIKE AS THE PLAYER'S CAMERA SEES IT (kit/anim/camera_read.py; the owner's older list, AN-36): how much of
-    # the strike is seen to move from behind and from 45 degrees to either side - a reading, never a failure
+    # the strike is seen to move from behind and from 45 degrees to either side — never silently dropped!
     import camera_read as CR
-    seen, _ = CR.gate(clip)
+    seen, cam_problem = CR.gate(clip)
     if seen is not None:
         m["camera"] = seen
+    if cam_problem:
+        m.setdefault("warnings", []).append(cam_problem)
+        # Fail hard when critically unreadable at player game distance (< 0.12) or strict mode requested
+        worst_cam = None
+        if isinstance(seen, dict):
+            vals = [float(v) for v in seen.values() if isinstance(v, (int, float))]
+            worst_cam = min(vals) if vals else None
+        if os.environ.get("PARALLAX_STRICT_CAMERA_READ") == "1" or (worst_cam is not None and worst_cam < 0.12):
+            m["problems"].append(cam_problem)
     # A JOINT THAT TURNS FASTER THAN THE FRAMES CAN CARRY (kit/anim/fast_turns.py): over 90 degrees between two frames
     # the way round is not defined - a swing of two big steps side by side, which the pop gate does not see
     import fast_turns as FT

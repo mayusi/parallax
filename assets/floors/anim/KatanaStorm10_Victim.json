@@ -1,0 +1,17 @@
+{
+ "schema": 1,
+ "kind": "anim",
+ "name": "KatanaStorm10_Victim",
+ "owner_score": 8.5,
+ "words": "owner-approved keeper baseline",
+ "locked_at": "2026-12-04T01:32:45.965935Z",
+ "numbers": {
+  "problems": 0,
+  "frames": 387,
+  "owner_score": 8.5
+ },
+ "hashes": {
+  "clip": "574b4a2cf4d5080e1b1d43ebad6e7d97548e775c65f79bda51b7dea0a1c0197f"
+ },
+ "clip_rel": "build/animations/KatanaStorm10_Victim.clip.json"
+}

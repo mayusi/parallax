@@ -1,0 +1,17 @@
+{
+ "schema": 1,
+ "kind": "anim",
+ "name": "KatanaMaster3_Yoko",
+ "owner_score": 8.5,
+ "words": "owner-approved keeper baseline",
+ "locked_at": "2026-12-04T01:32:44.911473Z",
+ "numbers": {
+  "problems": 0,
+  "frames": 59,
+  "owner_score": 8.5
+ },
+ "hashes": {
+  "clip": "f50ac3ef0d064e8d72af795db98e1cbe4957d21ff9587f9538289dc39d7bbec1"
+ },
+ "clip_rel": "build/animations/KatanaMaster3_Yoko.clip.json"
+}

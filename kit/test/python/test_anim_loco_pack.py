@@ -5,8 +5,8 @@ from __future__ import annotations
 import os
 import sys
 
-ANIM_DIR = os.path.dirname(os.path.abspath(__file__))
-ROOT_DIR = os.path.abspath(os.path.join(ANIM_DIR, "..", ".."))
+ROOT_DIR = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", ".."))
+ANIM_DIR = os.path.join(ROOT_DIR, "kit", "anim")
 if ANIM_DIR not in sys.path:
     sys.path.insert(0, ANIM_DIR)
 

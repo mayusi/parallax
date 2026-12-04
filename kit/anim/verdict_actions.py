@@ -130,6 +130,13 @@ def record_rejection(name, score, route, settings=None, words="", path=None, cli
             s[k] = extracted[k]
     sig, canon = settings_sig(route, s)
     now = datetime.datetime.now(datetime.timezone.utc).isoformat().replace("+00:00", "Z")
+    parsed_fb = {"faults": [], "edits": {}}
+    try:
+        import verdict_feedback as VF  # noqa: PLC0415
+
+        parsed_fb = VF.parse_verdict_words(str(words or ""))
+    except Exception:
+        pass
     entry = {
         "piece": str(name),
         "score": float(score),
@@ -137,6 +144,8 @@ def record_rejection(name, score, route, settings=None, words="", path=None, cli
         "settings_sig": sig,
         "settings": canon,
         "words": str(words or ""),
+        "parsed_faults": parsed_fb.get("faults", []),
+        "suggested_edits": parsed_fb.get("edits", {}),
         "date": now,
     }
     rows = [r for r in (data.get("rejected") or []) if not (r.get("piece") == entry["piece"] and r.get("settings_sig") == sig)]

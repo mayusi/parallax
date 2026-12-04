@@ -1,0 +1,17 @@
+{
+ "schema": 1,
+ "kind": "anim",
+ "name": "KatanaMasterCombo3",
+ "owner_score": 8.5,
+ "words": "owner-approved keeper baseline",
+ "locked_at": "2026-12-04T01:32:45.032654Z",
+ "numbers": {
+  "problems": 0,
+  "frames": 109,
+  "owner_score": 8.5
+ },
+ "hashes": {
+  "clip": "8284f9c2b053b503055c24f02625ae2f8057415852ba17310b9fe9e34c603c6e"
+ },
+ "clip_rel": "build/animations/KatanaMasterCombo3.clip.json"
+}

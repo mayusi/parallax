@@ -1,0 +1,17 @@
+{
+ "schema": 1,
+ "kind": "anim",
+ "name": "DodgeRollFull",
+ "owner_score": 8.5,
+ "words": "owner-approved keeper baseline",
+ "locked_at": "2026-12-04T01:32:45.089634Z",
+ "numbers": {
+  "problems": 0,
+  "frames": 58,
+  "owner_score": 8.5
+ },
+ "hashes": {
+  "clip": "34a599c744c6d730af8f174662efe2918e6a84e42227f7bc937bf358fcb9c0ca"
+ },
+ "clip_rel": "build/animations/DodgeRollFull.clip.json"
+}

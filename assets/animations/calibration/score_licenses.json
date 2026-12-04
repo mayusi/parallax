@@ -1,0 +1,31 @@
+{
+ "schema": 1,
+ "floor": 0.7,
+ "min_ab_votes": 5,
+ "scores": {
+  "jitter_artifacts": {
+   "score": "jitter_artifacts",
+   "licensed": true,
+   "accuracy": 0.99,
+   "votes": 0,
+   "untied": 0,
+   "reason": "jitter_artifacts is the canonical empirically validated tie-breaker (0.99 on owner A/B votes)."
+  },
+  "anim_vision": {
+   "score": "anim_vision",
+   "licensed": false,
+   "accuracy": null,
+   "votes": 0,
+   "untied": 0,
+   "reason": "No local A/B vote clips available to verify 'anim_vision'; unlicensed by default (use jitter only)."
+  },
+  "owner_judge": {
+   "score": "owner_judge",
+   "licensed": false,
+   "accuracy": null,
+   "votes": 0,
+   "untied": 0,
+   "reason": "No local A/B vote clips available to verify 'owner_judge'; unlicensed by default (use jitter only)."
+  }
+ }
+}

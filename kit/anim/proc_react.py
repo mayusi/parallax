@@ -45,6 +45,13 @@ HIT_KEYS = ("part", "dir", "speed", "spin", "t", "dur")
 def build(d, hit=None, body=None, sim=None, name=None):
     """-> (clip, the build used). hit: a candidate's own head-hit parameters (else the dossier's); body: its own
     body push (the hook's force reaching the torso; else the dossier's `body_hit`, if any)"""
+    import importlib.util  # noqa: PLC0415
+
+    if importlib.util.find_spec("mujoco") is None:
+        raise RuntimeError(
+            "proc_react requires 'mujoco' (not installed in this Python environment); "
+            "run `lune run kit anim doctor` to inspect local physics readiness"
+        )
     b = dict(d["build"])
     if sim:
         b["sim"] = {**(b.get("sim") or {}), **sim}
@@ -56,13 +63,13 @@ def build(d, hit=None, body=None, sim=None, name=None):
     base = base_clip(b["base"], b.get("seconds", 2.4))
     c, _ = PH.react(base, hits, w_joint=float(h.get("w_joint", 14.0)), neck_deg=b.get("neck_deg"), **(b.get("sim") or {}))
     c = DR.pin_feet(c, PK.slide_ranges())
-    # the Hit at the impact, settled on the head's snap the way the engine judges it: 0..3 whole frames after the
-    # nearest speed peak, on the clip's own time grid (proc_kick: the rounding that put Hits 3.002 frames late)
+    # the Hit at the impact, settled on the head's snap using the clip's actual fps (never hardcoded 60)
+    clip_fps = float(c.get("fps") or 60.0)
     c["events"] = [{"t": float(h["t"]), "name": "Hit", "by": h["part"]}]
     ev = (C.metrics(c, C.load_rig("r6")).get("events") or [{}])[0]
     if ev.get("peak_t") is not None:
-        pkf = int(round(float(ev["peak_t"]) * 60))
-        f = min(max(int(round(float(h["t"]) * 60)), pkf), pkf + 3, len(c["times"]) - 1)
+        pkf = int(round(float(ev["peak_t"]) * clip_fps))
+        f = min(max(int(round(float(h["t"]) * clip_fps)), pkf), pkf + 3, len(c["times"]) - 1)
         c["events"][0]["t"] = float(c["times"][f])
     c["name"] = name or d["name"]
     c["dossier"] = d["name"]
@@ -73,7 +80,7 @@ def build(d, hit=None, body=None, sim=None, name=None):
     import clip_beats as CB                                  # (its own beats: the blow and the settle after it, j6x7)
     hit_ev = next((e for e in (c.get("events") or []) if isinstance(e, dict) and e.get("name") == "Hit"), None)
     t_hit = float(hit_ev["t"]) if hit_ev is not None else float(h["t"])
-    c["beats"] = CB.from_keys([(0.0, "before"), (t_hit, "hit"), (min(t_hit + 2 / 60, float(c["times"][-1])), "recover")],
+    c["beats"] = CB.from_keys([(0.0, "before"), (t_hit, "hit"), (min(t_hit + 2.0 / clip_fps, float(c["times"][-1])), "recover")],
                               float(c["times"][-1]))
     b["hit"] = h
     if bh:

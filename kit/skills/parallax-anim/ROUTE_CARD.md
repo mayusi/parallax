@@ -19,7 +19,7 @@
 
 ## Registry Summary
 
-- **Registered commands:** 79 across stages `dossier, design, blocking, author, gates, picks, studio, verdict` (+ `maintenance`)
-- **Optional / specialist commands:** `ab`, `appeal`, `auto`, `bake`, `blend`, `book`, `calibrate`, `compare`, `cutscene`, `derive`, `diff`, `edit`, `evidence`, `export`, `feel`, `fidelity`, `film`, `fit`, `gallery`, `gvhmr`, `hymotion`, `import`, `judge`, `keys`, `library`, `loco-pack`, `match`, `measure`, `mirror`, `mocap`, `moveset`, `native`, `note`, `plan`, `polish`, `pose-from`, `probe-features`, `probe-runtime`, `profile`, `prop`, `rearm`, `repair`, `rig`, `roto`, `route-card`, `secondary`, `sil`, `smpl-retarget`, `snaps`, `style`, `sync-pair`, `thumbs`, `timing`, `traj-opt`, `usage`
+- **Registered commands:** 81 across stages `dossier, design, blocking, author, gates, picks, studio, verdict` (+ `maintenance`)
+- **Optional / specialist commands:** `ab`, `appeal`, `auto`, `bake`, `blend`, `book`, `calibrate`, `compare`, `cutscene`, `derive`, `diff`, `doctor`, `edit`, `evidence`, `export`, `feel`, `fidelity`, `film`, `fit`, `gallery`, `gvhmr`, `hymotion`, `import`, `judge`, `keys`, `library`, `loco-pack`, `match`, `measure`, `mirror`, `mocap`, `moveset`, `native`, `note`, `plan`, `polish`, `pose-from`, `probe-features`, `probe-runtime`, `profile`, `prop`, `rearm`, `repair`, `rig`, `roto`, `route-card`, `scoreboard`, `secondary`, `sil`, `smpl-retarget`, `snaps`, `style`, `sync-pair`, `thumbs`, `timing`, `traj-opt`, `usage`
 - **Retired:** `taste`
 - **Verify sync:** `python kit/anim/route_card.py check`

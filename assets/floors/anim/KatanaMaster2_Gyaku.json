@@ -1,0 +1,17 @@
+{
+ "schema": 1,
+ "kind": "anim",
+ "name": "KatanaMaster2_Gyaku",
+ "owner_score": 8.5,
+ "words": "owner-approved keeper baseline",
+ "locked_at": "2026-12-04T01:32:44.843754Z",
+ "numbers": {
+  "problems": 0,
+  "frames": 59,
+  "owner_score": 8.5
+ },
+ "hashes": {
+  "clip": "79be1ca1a4f6875aa29a5c6bafa2796d84ab6844322b4396b555555b7463e70d"
+ },
+ "clip_rel": "build/animations/KatanaMaster2_Gyaku.clip.json"
+}

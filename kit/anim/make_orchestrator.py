@@ -710,6 +710,21 @@ def run_make(
 
     anim = _load_routes(routes_path, root)
     stages = list(anim.get("stages") or [])
+    if not stages:
+        return {
+            "schema": 1,
+            "status": "fail",
+            "piece": name,
+            "brief": brief,
+            "stages": [],
+            "warnings": ["empty stage list in routes registry"],
+            "summary": f"anim make {name}: empty stage list in registry — nothing built",
+            "next_action": "restore anim.stages in kit/knowledge/routes.json and run lune run kit anim route-card check",
+        }
+    import time as _time  # noqa: PLC0415
+
+    t_make_start = _time.perf_counter()
+    stage_timings: dict[str, float] = {}
     skipped_set = {s.strip() for s in skip_tools if s and s.strip()}
     if not allow_unsafe_skip and (skipped_set & PROTECTED_GATES):
         bad = sorted(skipped_set & PROTECTED_GATES)
@@ -740,6 +755,7 @@ def run_make(
     cand_n = max(1, cand_n)
 
     for st in stages:
+        t_st_start = _time.perf_counter()
         defaults = _stage_defaults(anim, st)
         active = [cmd for cmd in defaults if cmd not in skipped_set]
         st_skipped = [cmd for cmd in defaults if cmd in skipped_set]
@@ -937,7 +953,7 @@ def run_make(
                 tools_executed.append("mocap")
                 if res["exit"] != 0:
                     entry["status"] = "failed"
-                    next_action = f'python kit/anim/video_mocap.py "{from_video}" --out {target_out} --lifter auto'
+                    next_action = f'lune run kit anim mocap "{from_video}" --out {target_out} --lifter auto'
                     records.append(entry)
                     break
                 built_clip = target_out
@@ -947,7 +963,7 @@ def run_make(
                 tools_executed.append("mirror")
                 if res["exit"] != 0:
                     entry["status"] = "failed"
-                    next_action = f'python kit/anim/blend_mirror.py "{from_blend}" --out {target_out} --enhance'
+                    next_action = f'lune run kit anim mirror "{from_blend}" --out {target_out} --enhance'
                     records.append(entry)
                     break
                 built_clip = target_out
@@ -1530,13 +1546,17 @@ def run_make(
                             use_hymotion = False
 
                 if use_hymotion:
+                    import secrets as _secrets  # noqa: PLC0415
+                    import score_license as SL  # noqa: PLC0415
+
                     cand_records = []
                     cand_paths = []
                     # Pass clean plain-English prompt to HY-Motion diffusion (never bracketed PromptX metadata)
                     hy_prompt = str(prompt or brief).strip()
+                    base_seed = int(os.environ.get("PARALLAX_SEED") or (_secrets.randbelow(2**31 - 100) + 1))
                     for k in range(cand_n):
                         c_path = target_out if cand_n == 1 else f"{target_out}.cand{k}.json"
-                        seed_k = 42 + k
+                        seed_k = base_seed + k
                         h_cmd = ["kit/anim/hymotion_bridge.py", "generate", hy_prompt, "--out", c_path, "--seed", str(seed_k), "--category", eval_cat]
                         if eval_cat in ("combat", "locomotion"):
                             h_cmd.extend(["--preset", "locomotion" if eval_cat == "locomotion" else "action"])
@@ -1556,18 +1576,16 @@ def run_make(
                             oj_sc = float(j_all.get("owner_score") or 0.0)
                             mc_sc = float(j_all.get("critic_score") or 0.0)
                             art_c = float(j_all.get("artifact_cost") or 0.0)
-                            rank_sc = sc + 15.0 * oj_sc + 15.0 * mc_sc - 35.0 * art_c
                             cand_records.append({
                                 "idx": k, "seed": seed_k, "score": sc, "gate": gt,
                                 "oj_score": oj_sc, "mc_score": mc_sc, "artifact_cost": art_c,
-                                "rank_score": round(rank_sc, 2),
                                 "metrics_ok": cm_res["exit"] == 0,
                                 "vr_ok": vr_res["exit"] == 0,
                                 "path": c_path,
                             })
                             cand_paths.append(c_path)
                     if cand_records:
-                        winner = max(cand_records, key=lambda r: (0 if r["gate"] == "FAIL" else 1, 1 if r.get("vr_ok") else 0, 1 if r.get("metrics_ok") else 0, r.get("rank_score", r["score"])))
+                        winner = max(cand_records, key=lambda r: SL.candidate_rank_key(r, root=root))
                         if winner["path"] != target_out:
                             shutil.move(winner["path"], target_out)
                         for p in cand_paths:
@@ -1578,9 +1596,11 @@ def run_make(
                             "engine": "hymotion",
                             "count": len(cand_records),
                             "winner_idx": winner["idx"],
+                            "winner_seed": winner["seed"],
                             "winner_score": winner["score"],
+                            "tie_break": "licensed_anim_vision" if SL.is_licensed("anim_vision", root=root) else "jitter_only",
                             "scores": [
-                                {"idx": r["idx"], "score": r["score"], "gate": r["gate"], "oj": r["oj_score"], "mc": r["mc_score"], "art": r["artifact_cost"]}
+                                {"idx": r["idx"], "seed": r["seed"], "score": r["score"], "gate": r["gate"], "oj": r["oj_score"], "mc": r["mc_score"], "art": r["artifact_cost"]}
                                 for r in cand_records
                             ],
                         }
@@ -1589,9 +1609,9 @@ def run_make(
                         tools_executed.append("hymotion")
                         built_clip = target_out
                     elif eng == "hymotion":
-                        entry["ran"].append({"command": "hymotion", "exit": 1, "tail": "HY-Motion generation failed or encoders missing"})
+                        entry["ran"].append({"command": "hymotion", "exit": 1, "tail": "HY-Motion blocked by vet gate, generation failed, or encoders missing"})
                         entry["status"] = "failed"
-                        next_action = "python kit/anim/hymotion_bridge.py check"
+                        next_action = "lune run kit anim doctor"
                         records.append(entry)
                         break
 
@@ -1856,14 +1876,28 @@ def run_make(
                     cur_av = AV.score_clip(cur_c, rig=rig_chk, category=eval_cat, root=root)
                     cur_vr = VR.validate_clip(cur_c, rig=rig_chk, category=eval_cat, root=root)
                     if _vision_blocked(cur_av, eval_cat) or not cur_vr.get("pass"):
+                        import score_license as SL  # noqa: PLC0415
+
                         fb_path = built_clip + ".direct_fb.json"
                         fb_res = _run_py(["kit/anim/action_director.py", act_prompt, "--out", fb_path, "--style", style], root)
                         if fb_res["exit"] == 0 and os.path.isfile(fb_path):
                             fb_c = C.load_clip(fb_path)
                             fb_av = AV.score_clip(fb_c, rig=rig_chk, category=eval_cat, root=root)
                             fb_vr = VR.validate_clip(fb_c, rig=rig_chk, category=eval_cat, root=root)
-                            cur_key = (0 if _vision_blocked(cur_av, eval_cat) else 1, 1 if cur_vr.get("pass") else 0, float(cur_av.get("overall") or 0.0))
-                            fb_key = (0 if _vision_blocked(fb_av, eval_cat) else 1, 1 if fb_vr.get("pass") else 0, float(fb_av.get("overall") or 0.0))
+                            cur_j = _judge_clip_all(built_clip, root)
+                            fb_j = _judge_clip_all(fb_path, root)
+                            cur_key = SL.candidate_rank_key({
+                                "gate": "FAIL" if _vision_blocked(cur_av, eval_cat) else "PASS",
+                                "vr_ok": bool(cur_vr.get("pass")),
+                                "artifact_cost": float(cur_j.get("artifact_cost") or 0.0),
+                                "score": float(cur_av.get("overall") or 0.0),
+                            }, root=root)
+                            fb_key = SL.candidate_rank_key({
+                                "gate": "FAIL" if _vision_blocked(fb_av, eval_cat) else "PASS",
+                                "vr_ok": bool(fb_vr.get("pass")),
+                                "artifact_cost": float(fb_j.get("artifact_cost") or 0.0),
+                                "score": float(fb_av.get("overall") or 0.0),
+                            }, root=root)
                             if fb_key > cur_key:
                                 fb_c["source"] = {**(fb_c.get("source") or {}), "engine": "direct", "approach": "approach_b", "category": eval_cat}
                                 with open(built_clip, "w", encoding="utf-8", newline="\n") as fh:
@@ -2470,7 +2504,9 @@ def run_make(
                 except Exception as exc:
                     entry["ran"].append({"command": "export", "exit": 1, "tail": str(exc)[:200]})
                     entry["status"] = "failed"
-                    next_action = f"python kit/anim/export_clip.py {built_clip} --studio-bundle {os.path.dirname(built_clip)}/export"
+                    next_action = f"lune run kit anim export {name}"
+                    stage_timings[st] = round(_time.perf_counter() - t_st_start, 3)
+                    entry["duration_s"] = stage_timings[st]
                     records.append(entry)
                     break
             entry["ran"].append({"command": "play", "note": f"lune run kit anim play {name} --rig R6"})
@@ -2481,6 +2517,8 @@ def run_make(
             entry["ran"].append({"command": "verdict", "note": f'lune run kit verdict anim {name} <0-10> "<his words>"'})
             next_action = f'lune run kit verdict anim {name} <0-10> "<his words>"'
 
+        stage_timings[st] = round(_time.perf_counter() - t_st_start, 3)
+        entry["duration_s"] = stage_timings[st]
         records.append(entry)
 
     provenance = None
@@ -2523,6 +2561,9 @@ def run_make(
     else:
         init_status = "pass"
 
+    elapsed_s = round(_time.perf_counter() - t_make_start, 3)
+    if elapsed_s > 600.0:
+        warnings.append(f"make elapsed {elapsed_s:.1f}s exceeded 10-minute warning budget")
     rec = {
         "schema": 1,
         "status": init_status,
@@ -2531,6 +2572,8 @@ def run_make(
         "dossier": dossier_name,
         "category": category,
         "dry_run": dry_run,
+        "elapsed_s": elapsed_s,
+        "stage_timings": stage_timings,
         "updated_at": datetime.datetime.now(datetime.timezone.utc).isoformat().replace("+00:00", "Z"),
         "promptx": promptx_spec,
         "skipped_tools": [{"tool": s, "why": why} for s in sorted(skipped_set)],

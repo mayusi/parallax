@@ -217,11 +217,18 @@ def frozen_limb(c, category):
     return {"pass": not frozen, "frozen": frozen, "warn_below_loved_p10": stiff, "ungated": ungated}
 
 
-def check(c, category="idle", allow=()):
+def check(c, category="idle", allow=(), *, require_copy_bank=False):
     """allow: gates a gesture spec deliberately waives (e.g. 'face' for think / scratch_head - a hand at the chin or on
     the head IS the gesture); waived gates are still reported, marked 'waived'"""
     mapped_cat = _map_category(category)
-    cal = PC.load()["categories"].get(mapped_cat) or PC.load()["categories"]["idle"]
+    all_cats = PC.load()["categories"]
+    if mapped_cat not in all_cats:
+        known = sorted(all_cats.keys())
+        raise ValueError(
+            f"proc_gates.check: unknown category {category!r} (mapped={mapped_cat!r}); "
+            f"refusing silent fallback to gentle idle thresholds. Known categories: {known}"
+        )
+    cal = all_cats[mapped_cat]
     q, p = arrays(c)
     G = rig_geom()
     H = hands(q, p, G)
@@ -300,8 +307,14 @@ def check(c, category="idle", allow=()):
         res["copy_floor"] = {"pass": len(close) < 2, "floor": round(floor, 2), "moving_windows": moving,
                              "too_close": len(close), "examples": close[:4]}
     else:
-        res["copy_floor"] = {"pass": True, "skipped": True,
-                             "warning": f"copy_floor data missing: {BANK.replace(os.sep, '/')} (copy check did not run)"}
+        res["copy_floor"] = {
+            "pass": (not require_copy_bank),
+            "checked": False,
+            "status": "not_checked" if not require_copy_bank else "fail",
+            "skipped": True,
+            "report_only": f"copy_floor bank missing: {BANK.replace(os.sep, '/')}",
+            "warning": f"copy_floor data missing: {BANK.replace(os.sep, '/')} (copy check did not run)",
+        }
     # allow: names (waive that gate for the whole clip) or {name: [(t0, t1, arm), ...]} - only events INSIDE a
     # window on that arm are waived (review: a whole-clip waiver let a real failure in another beat pass)
     wins = allow if isinstance(allow, dict) else {a: None for a in allow}

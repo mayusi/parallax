@@ -1,0 +1,17 @@
+{
+ "schema": 1,
+ "kind": "anim",
+ "name": "KatanaMaster1_Kesa",
+ "owner_score": 8.5,
+ "words": "owner-approved keeper baseline",
+ "locked_at": "2026-12-04T01:32:44.773756Z",
+ "numbers": {
+  "problems": 0,
+  "frames": 57,
+  "owner_score": 8.5
+ },
+ "hashes": {
+  "clip": "13455978203aad86f45fb6d968f30bda6489d0455fec76c7acc9ad88d4090a89"
+ },
+ "clip_rel": "build/animations/KatanaMaster1_Kesa.clip.json"
+}

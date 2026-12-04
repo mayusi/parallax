@@ -822,6 +822,7 @@ for _, s in
 		"import",
 		"judge",
 		"keys",
+		"doctor",
 		"library",
 		"loco-pack",
 		"look",
@@ -850,9 +851,11 @@ for _, s in
 		"rig",
 		"roto",
 		"route-card",
+		"scoreboard",
 		"secondary",
 		"sheet",
 		"sil",
+		"smpl-retarget",
 		"snaps",
 		"style",
 		"stylize",
@@ -860,6 +863,7 @@ for _, s in
 		"taste",
 		"thumbs",
 		"timing",
+		"traj-opt",
 		"usage",
 		"verdict",
 		"vision",
@@ -877,6 +881,81 @@ function AnimCmd.register(Cli: any, Steps: any)
 		function(args)
 			local pos, flags = Cli.parse(args)
 			local function dispatch(): number
+				if pos[1] == "doctor" then
+					local argv = { "kit/anim/doctor.py" }
+					if flags["json"] then
+						table.insert(argv, "--json")
+					end
+					return Run.chain("anim doctor", {
+						function()
+							return Run.content("anim doctor", Run.tool("python"), argv)
+						end,
+					}, function()
+						return C.CONTENT
+					end, "anim doctor: local engines, models, and VETLOG readiness")
+				end
+				if pos[1] == "scoreboard" then
+					local argv = { "kit/anim/route_scoreboard.py" }
+					if flags["json"] then
+						table.insert(argv, "--json")
+					end
+					return Run.chain("anim scoreboard", {
+						function()
+							return Run.content("anim scoreboard", Run.tool("python"), argv)
+						end,
+					}, function()
+						return C.CONTENT
+					end, "anim scoreboard: per-engine owner ratings and revisit list")
+				end
+				if pos[1] == "smpl-retarget" then
+					if not pos[2] then
+						return Run.fail(
+							"anim smpl-retarget",
+							"usage: lune run kit anim smpl-retarget <in.npz|pt|json> --out <clip.json> [--rig R6|R15] [--fps 30]",
+							C.CONTENT
+						)
+					end
+					local argv = { "kit/anim/smpl_retarget.py", pos[2] }
+					for _, key in { "out", "rig", "fps", "name", "backend" } do
+						if flags[key] ~= nil then
+							table.insert(argv, `--{key}`)
+							table.insert(argv, tostring(flags[key]))
+						end
+					end
+					return Run.chain("anim smpl-retarget", {
+						function()
+							return Run.content("anim smpl-retarget", Run.tool("python"), argv)
+						end,
+					}, function()
+						return C.CONTENT
+					end, "anim smpl-retarget: SMPL motion retargeted to Roblox rig")
+				end
+				if pos[1] == "traj-opt" then
+					if not pos[2] or not pos[3] then
+						return Run.fail(
+							"anim traj-opt",
+							"usage: lune run kit anim traj-opt <optimize|from-smpl> <in_path> --out <clip.json> [--category combat|locomotion|acrobatic|idle_emote]",
+							C.CONTENT
+						)
+					end
+					local argv = { "kit/anim/r6_traj_opt.py", pos[2], pos[3] }
+					for _, key in { "out", "category", "name", "stage1-steps", "stage2-steps" } do
+						if flags[key] ~= nil then
+							table.insert(argv, `--{key}`)
+							table.insert(argv, tostring(flags[key]))
+						end
+					end
+					if flags["loop"] then
+						table.insert(argv, "--loop")
+					end
+					return Run.chain("anim traj-opt", {
+						function()
+							return Run.content("anim traj-opt", Run.tool("python"), argv)
+						end,
+					}, function()
+						return C.CONTENT
+					end, "anim traj-opt: differentiable R6-FK trajectory optimization complete")
+				end
 				if pos[1] == "usage" then
 					local argv = { "kit/anim/usage_ledger.py" }
 					for _, key in { "days", "stage", "ledger", "routes" } do

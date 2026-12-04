@@ -1081,10 +1081,35 @@ def direct_move(
     mod = STYLE_MODIFIERS[intent["style"]]
     pose_spec = copy.deepcopy(pose_spec_override) if pose_spec_override is not None else build_pose_spec(intent)
 
+    # Apply past owner verdict words as concrete numeric edits when regenerating a rejected piece/family
+    verdict_edits_applied: list[str] = []
+    if pose_spec_override is None:
+        try:
+            import verdict_feedback as VF  # noqa: PLC0415
+
+            fb = VF.edits_for_piece(str(intent.get("name") or ""), root=root)
+            if fb.get("edits"):
+                pose_spec, verdict_edits_applied = VF.apply_edits_to_pose_spec(pose_spec, fb["edits"])
+        except Exception:
+            verdict_edits_applied = []
+
     fixes_log: list[list[str]] = []
     best_pose_spec = copy.deepcopy(pose_spec)
     best_clip = None
     best_report = None
+    best_iter = 0
+    best_rank: tuple[int, int, float] | None = None
+
+    def _iter_rank(rep_d: dict[str, Any], c_obj: dict[str, Any]) -> tuple[int, int, float]:
+        # Primary: pass (1 > 0), then fewest problems, then lowest jitter/artifact cost
+        jitter_cost = 0.0
+        try:
+            import owner_judge as OJ  # noqa: PLC0415
+
+            jitter_cost = float((OJ.artifacts(c_obj) or {}).get("cost") or 0.0)
+        except Exception:
+            jitter_cost = 0.0
+        return (1 if rep_d.get("pass") else 0, -len(rep_d.get("problems") or []), -round(jitter_cost, 4))
 
     for it in range(1, max_iters + 1):
         clip = solve_pose_spec(
@@ -1096,18 +1121,23 @@ def direct_move(
             root=root,
         )
         rep = evaluate_clip(clip, rig_name=target_rig, root=root, category=intent.get("category"))
-        best_pose_spec = copy.deepcopy(pose_spec)
-        best_clip = clip
-        best_report = rep
+        cur_rank = _iter_rank(rep, clip)
+        if best_rank is None or cur_rank > best_rank:
+            best_rank = cur_rank
+            best_pose_spec = copy.deepcopy(pose_spec)
+            best_clip = clip
+            best_report = rep
+            best_iter = it
         if rep["pass"]:
             return {
                 "status": "pass",
                 "iterations": it,
+                "best_iteration": best_iter,
                 "fixes_applied": fixes_log,
                 "intent": intent,
                 "pose_spec": best_pose_spec,
-                "clip": clip,
-                "report": rep,
+                "clip": best_clip,
+                "report": best_report,
             }
         if it < max_iters:
             pose_spec, step_fixes = _refine_pose_spec(pose_spec, rep["problems"], rig=target_rig)
@@ -1117,6 +1147,7 @@ def direct_move(
     return {
         "status": "pass" if best_report["pass"] else "fail",
         "iterations": max_iters,
+        "best_iteration": best_iter,
         "fixes_applied": fixes_log,
         "intent": intent,
         "pose_spec": best_pose_spec,

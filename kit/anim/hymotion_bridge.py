@@ -291,7 +291,7 @@ def generate_motion(
     prompt: str,
     out_clip: str,
     duration_s: float = 2.5,
-    seed: int = 42,
+    seed: int | None = None,
     rig: str = "R6",
     preset: str | None = "snappy",
     stylize: bool = True,
@@ -300,21 +300,38 @@ def generate_motion(
     root: str = ROOT,
     category: str | None = None,
     loop: bool | None = None,
+    allow_research: bool | None = None,
 ) -> dict[str, Any]:
     """Generate a clip from natural-language text via HY-Motion 1.0 Lite -> SMPL retarget -> R6 stylize."""
+    import secrets  # noqa: PLC0415
+    import vet_gate as VG  # noqa: PLC0415
+
+    vg = VG.check_engine_vetted("hymotion", allow_research=allow_research, root=root)
+    if not vg["allowed"]:
+        return {
+            "schema": 1,
+            "status": "blocked_vet_gate",
+            "engine_used": "none",
+            "fallback_reason": vg["reason"],
+            "vet_gate": vg,
+            "next_action": "lune run kit anim doctor",
+        }
+    seed = int(seed) if seed is not None else int(secrets.randbelow(2**31 - 1) + 1)
+
     env = check_environment(cache_dir)
     if not env["ready"]:
         return {
             "schema": 1,
             "status": "unavailable",
             "engine_used": "none",
+            "seed": seed,
             "fallback_reason": (
                 "HY-Motion 1.0 Lite weights or CUDA runtime not installed locally"
                 if not env["weights_present"]
                 else "CUDA GPU unavailable"
             ),
             "env": env,
-            "next_action": "python kit/anim/hymotion_bridge.py setup",
+            "next_action": "lune run kit anim doctor",
         }
 
     dur = min(DEFAULT_MAX_DURATION_S, max(0.8, float(duration_s)))

@@ -1,0 +1,17 @@
+{
+ "schema": 1,
+ "kind": "anim",
+ "name": "KatanaStorm10_Attacker",
+ "owner_score": 8.5,
+ "words": "owner-approved keeper baseline",
+ "locked_at": "2026-12-04T01:32:45.628248Z",
+ "numbers": {
+  "problems": 0,
+  "frames": 386,
+  "owner_score": 8.5
+ },
+ "hashes": {
+  "clip": "67ed9623301d50213d34394deb7ced0df30a01c48d3f0773052d80207d5bc6bb"
+ },
+ "clip_rel": "build/animations/KatanaStorm10_Attacker.clip.json"
+}

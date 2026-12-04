@@ -92,8 +92,19 @@ def run_gvhmr_video(
     out_dir: str,
     static_cam: bool = False,
     cache_dir: str | None = None,
+    allow_research: bool | None = None,
 ) -> dict[str, Any]:
     """Run GVHMR SimpleVO demo inference on `video_path` and locate `hmr4d_results.pt`."""
+    import vet_gate as VG  # noqa: PLC0415
+
+    vg = VG.check_engine_vetted("gvhmr", allow_research=allow_research, root=ROOT)
+    if not vg["allowed"]:
+        return {
+            "schema": 1,
+            "status": "blocked_vet_gate",
+            "reason": vg["reason"],
+            "vet_gate": vg,
+        }
     env = check_environment(cache_dir)
     if not env["ready"]:
         return {

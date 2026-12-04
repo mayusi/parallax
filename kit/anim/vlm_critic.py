@@ -498,16 +498,80 @@ def _call_openai_vlm(image_path: str, prompt: str, api_key: str) -> dict[str, An
     return json.loads(txt)
 
 
+def _find_local_siglip2() -> str | None:
+    """Locate already-vetted local SigLIP 2 weights (zero network downloads)."""
+    home = os.path.expanduser("~")
+    for base in (
+        os.path.join(home, ".cache", "roblox-kit", "models", "siglip2-base-patch16-224"),
+        os.path.join(home, ".cache", "huggingface", "hub", "models--google--siglip2-base-patch16-224"),
+    ):
+        if os.path.isdir(base):
+            for dirpath, _, files in os.walk(base):
+                if any(f.endswith(".safetensors") for f in files) and "config.json" in files:
+                    return dirpath
+    return None
+
+
+def _eval_local_siglip2(sheet_path: str, brief: str, requires_weapon: bool) -> dict[str, Any] | None:
+    """Zero-network local SigLIP 2 visual critic. Allowed to return 'uncertain' instead of guessing."""
+    model_dir = _find_local_siglip2()
+    if not model_dir:
+        return None
+    try:
+        import torch  # noqa: PLC0415
+        from PIL import Image  # noqa: PLC0415
+        from transformers import AutoModel, AutoProcessor  # noqa: PLC0415
+
+        proc = AutoProcessor.from_pretrained(model_dir, local_files_only=True)
+        model = AutoModel.from_pretrained(model_dir, local_files_only=True)
+        model.eval()
+        pos_prompt = f"clean Roblox blocky R6 character performing {brief or 'action'} with balanced stance"
+        if requires_weapon:
+            pos_prompt += " holding a visible weapon"
+        neg_prompt = "broken detached limbs T-pose starfish floating figure missing weapon glitch"
+        with Image.open(sheet_path) as im:
+            rgb = im.convert("RGB")
+            inputs = proc(text=[pos_prompt, neg_prompt], images=[rgb], padding="max_length", return_tensors="pt")
+        with torch.no_grad():
+            logits = model(**inputs).logits_per_image[0].float().cpu().numpy()
+        pos_s, neg_s = float(logits[0]), float(logits[1])
+        margin = pos_s - neg_s
+        if margin >= 1.2:
+            status = "pass"
+        elif margin <= -1.2:
+            status = "fail"
+        else:
+            status = "uncertain"
+        return {
+            "backend": "local_siglip2",
+            "pass": status == "pass",
+            "status": status,
+            "margin": round(margin, 3),
+            "pos_logit": round(pos_s, 3),
+            "neg_logit": round(neg_s, 3),
+            "defects": [f"LOCAL_VISION_REJECT: sheet scored below defect baseline (margin={margin:.2f})"] if status == "fail" else [],
+            "summary": f"local SigLIP2 verdict={status} (margin={margin:+.2f})",
+        }
+    except Exception:
+        return None
+
+
 def evaluate_visual_sheet(
     sheet_path: str,
     brief: str,
     clip_path: str | None = None,
     category: str = "combat",
     dossier: str | None = None,
-    mode: str = "auto",
+    mode: str = "local",
+    allow_cloud: bool = False,
     root: str = ROOT,
 ) -> dict[str, Any]:
-    """Run structural pre-screen + image sanity + optional multimodal VLM critique."""
+    """Run structural pre-screen + pixel critic + local-only vision critic (cloud disabled by default).
+
+    Cloud VLM APIs (Gemini/OpenAI) NEVER fire unless explicit `allow_cloud=True` or
+    `PARALLAX_ALLOW_CLOUD_VLM=1` is set. When no local vision model is available, reports
+    `vlm_status="uncertain"` and `needs_owner_eye=True` rather than rubber-stamping as VLM-verified.
+    """
     defects: list[str] = []
     warnings: list[str] = []
 
@@ -563,36 +627,58 @@ def evaluate_visual_sheet(
     checklist = build_visual_checklist(brief, category, req_weapon, exp_hits)
     prompt = build_vlm_prompt(brief, category, checklist)
 
+    cloud_opted_in = bool(allow_cloud) or (os.environ.get("PARALLAX_ALLOW_CLOUD_VLM") == "1")
     vlm_called = False
+    vlm_backend = "none"
+    vlm_status = "uncertain"
     vlm_verdict: dict[str, Any] | None = None
-    want_vlm = mode in ("auto", "strict-vlm") and os.environ.get("PARALLAX_DISABLE_VLM") != "1" and not defects
+    want_vlm = mode in ("local", "auto", "strict-vlm") and os.environ.get("PARALLAX_DISABLE_VLM") != "1" and not defects
+
     if want_vlm:
-        g_key = os.environ.get("GEMINI_API_KEY") or os.environ.get("GOOGLE_API_KEY")
-        o_key = os.environ.get("OPENAI_API_KEY")
-        try:
-            if g_key:
-                vlm_verdict = _call_gemini_vlm(sheet_path, prompt, g_key)
-                vlm_called = True
-            elif o_key:
-                vlm_verdict = _call_openai_vlm(sheet_path, prompt, o_key)
-                vlm_called = True
-            elif mode == "strict-vlm":
-                defects.append("VLM_UNAVAILABLE: strict-vlm requested but neither GEMINI_API_KEY nor OPENAI_API_KEY is set")
-            else:
-                warnings.append("VLM API key not configured; agentic/owner visual inspection of sheet required")
-        except Exception as exc:
+        # 1. Local-first: try local SigLIP 2 (zero network) unless explicitly running strict cloud
+        local_res = _eval_local_siglip2(sheet_path, brief, req_weapon)
+        if local_res is not None:
+            vlm_verdict = local_res
+            vlm_called = True
+            vlm_backend = "local_siglip2"
+            vlm_status = str(local_res.get("status") or "uncertain")
+            if vlm_status == "uncertain":
+                warnings.append("local SigLIP2 verdict is uncertain; owner eye review required")
+        elif cloud_opted_in:
+            g_key = os.environ.get("GEMINI_API_KEY") or os.environ.get("GOOGLE_API_KEY")
+            o_key = os.environ.get("OPENAI_API_KEY")
+            try:
+                if g_key:
+                    vlm_verdict = _call_gemini_vlm(sheet_path, prompt, g_key)
+                    vlm_called = True
+                    vlm_backend = "cloud_gemini_opt_in"
+                elif o_key:
+                    vlm_verdict = _call_openai_vlm(sheet_path, prompt, o_key)
+                    vlm_called = True
+                    vlm_backend = "cloud_openai_opt_in"
+                elif mode == "strict-vlm":
+                    defects.append("VLM_UNAVAILABLE: strict-vlm requested with --allow-cloud but no API key is set")
+            except Exception as exc:
+                if mode == "strict-vlm":
+                    defects.append(f"VLM_CALL_FAILED: {exc}")
+                else:
+                    warnings.append(f"opt-in cloud VLM failed ({exc}); owner visual inspection required")
+        else:
             if mode == "strict-vlm":
-                defects.append(f"VLM_CALL_FAILED: {exc}")
+                defects.append("VLM_UNAVAILABLE: strict-vlm requested, local SigLIP2 not ready, and cloud calls disabled by local-only policy (pass --allow-cloud to opt in)")
             else:
-                warnings.append(f"VLM API call skipped ({exc}); agentic/owner visual inspection required")
+                warnings.append("local vision model unavailable & cloud VLM disabled (local-only rule); deterministic pre-screen only — owner eye required")
 
     if isinstance(vlm_verdict, dict):
-        if not bool(vlm_verdict.get("pass")):
-            v_defs = vlm_verdict.get("defects") or [vlm_verdict.get("summary") or "VLM rejected visual quality"]
+        if vlm_backend.startswith("cloud_"):
+            vlm_status = "pass" if bool(vlm_verdict.get("pass")) else "fail"
+        if vlm_status == "fail":
+            v_defs = vlm_verdict.get("defects") or [vlm_verdict.get("summary") or "Vision critic rejected visual quality"]
             for vd in v_defs:
                 defects.append(f"VLM_REJECT: {vd}")
 
     passed = len(defects) == 0
+    needs_owner_eye = (not vlm_called) or (vlm_status == "uncertain")
     return {
         "schema": 1,
         "status": "pass" if passed else "fail",
@@ -604,6 +690,10 @@ def evaluate_visual_sheet(
         "image": img_meta,
         "pixel_audit": pixel_audit,
         "vlm_called": vlm_called,
+        "vlm_backend": vlm_backend,
+        "vlm_status": vlm_status if passed else "fail",
+        "needs_owner_eye": needs_owner_eye,
+        "cloud_opted_in": cloud_opted_in,
         "vlm_verdict": vlm_verdict,
         "checklist": checklist,
         "review_prompt": prompt,
@@ -611,7 +701,7 @@ def evaluate_visual_sheet(
         "defects": defects,
         "warnings": warnings,
         "summary": (
-            f"vlm_critic PASS (vlm_called={vlm_called})"
+            f"vlm_critic PASS (backend={vlm_backend}, vlm_status={vlm_status}, needs_owner_eye={needs_owner_eye})"
             if passed
             else f"vlm_critic FAIL ({len(defects)} defect(s)): " + "; ".join(defects[:3])
         ),
@@ -628,7 +718,8 @@ def main(argv: list[str] | None = None) -> int:
     brief = ""
     category = "combat"
     dossier = None
-    mode = "auto"
+    mode = "local"
+    allow_cloud = False
     out_path = None
     i = 0
     while i < len(args):
@@ -650,12 +741,15 @@ def main(argv: list[str] | None = None) -> int:
         elif args[i] == "--mode" and i + 1 < len(args):
             mode = args[i + 1]
             i += 2
+        elif args[i] == "--allow-cloud":
+            allow_cloud = True
+            i += 1
         elif args[i] == "--out" and i + 1 < len(args):
             out_path = args[i + 1]
             i += 2
         else:
             i += 1
-    res = evaluate_visual_sheet(sheet, brief=brief, clip_path=clip, category=category, dossier=dossier, mode=mode)
+    res = evaluate_visual_sheet(sheet, brief=brief, clip_path=clip, category=category, dossier=dossier, mode=mode, allow_cloud=allow_cloud)
     txt = json.dumps(res, indent=1)
     if out_path:
         os.makedirs(os.path.dirname(os.path.abspath(out_path)), exist_ok=True)

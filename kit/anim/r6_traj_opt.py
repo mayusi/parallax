@@ -31,8 +31,23 @@ import sys
 from typing import Any
 
 import numpy as np
-import torch
-import torch.nn.functional as F
+
+try:
+    import torch
+    import torch.nn.functional as F
+    TORCH_AVAILABLE = True
+except ImportError:  # pragma: no cover
+    torch = None  # type: ignore[assignment]
+    F = None  # type: ignore[assignment]
+    TORCH_AVAILABLE = False
+
+
+def _require_torch() -> None:
+    if not TORCH_AVAILABLE:
+        raise RuntimeError(
+            "r6_traj_opt requires PyTorch ('torch' is not installed in this Python environment); "
+            "run `lune run kit anim doctor` to inspect local optimizer readiness"
+        )
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.abspath(os.path.join(HERE, "..", ".."))
@@ -1802,8 +1817,27 @@ class _TrajectoryObjective:
             l_b_slide = 24.0 * (bw.unsqueeze(-1) * (P[:, 1:] ** 2).sum(dim=-1)).mean()
             l_boundary = l_b_torso + l_b_limbs + l_b_slide
 
+        # Differentiable COM-over-feet balance regularization on upright grounded frames (enforces balance DURING synthesis)
+        l_balance = torch.tensor(0.0, dtype=self.dtype, device=self.device)
+        if not self.is_floor_roll and self.cat in ("combat", "idle_emote", "locomotion"):
+            sole_l = world["Left Leg"][:, :3, 3] - world["Left Leg"][:, :3, 1]
+            sole_r = world["Right Leg"][:, :3, 3] - world["Right Leg"][:, :3, 1]
+            upright_g = (world["Torso"][:, 1, 1] > 0.55) & (torch.minimum(sole_l[:, 1], sole_r[:, 1]) < -2.60)
+            if bool(upright_g.any()):
+                tx = world["Torso"][upright_g, 0, 3]
+                tz = world["Torso"][upright_g, 2, 3]
+                lx, lz = sole_l[upright_g, 0], sole_l[upright_g, 2]
+                rx, rz = sole_r[upright_g, 0], sole_r[upright_g, 2]
+                x_lo = torch.minimum(lx, rx) - 0.55
+                x_hi = torch.maximum(lx, rx) + 0.55
+                z_lo = torch.minimum(lz, rz) - 0.55
+                z_hi = torch.maximum(lz, rz) + 0.55
+                ov_x = F.relu(x_lo - tx) + F.relu(tx - x_hi)
+                ov_z = F.relu(z_lo - tz) + F.relu(tz - z_hi)
+                l_balance = 2.5 * ((ov_x ** 2) + (ov_z ** 2)).mean()
+
         l_smooth = 0.35 * l_c1 + 0.85 * l_c2 + l_slide_c2 + l_pop + l_face + l_boundary
-        total = l_track + phys_w * (sock_loss + l_obb + l_ground) + l_smooth
+        total = l_track + phys_w * (sock_loss + l_obb + l_ground + l_balance) + l_smooth
 
         summary = {
             "total": float(total.detach()),
@@ -1811,6 +1845,7 @@ class _TrajectoryObjective:
             "socket": float(sock_loss.detach()),
             "obb": float(l_obb.detach()),
             "ground": float(l_ground.detach()),
+            "balance": float(l_balance.detach()),
             "smooth": float(l_smooth.detach()),
         }
         return total, summary
