@@ -82,15 +82,24 @@ def unit_vec(
 
 
 def eval_ease(name: str, u: float) -> float:
-    """Unified easing curve evaluator shared across all builders."""
+    """Unified easing curve evaluator shared across all builders.
+
+    Supports classic curves (linear, quad, cubic, bezier/smoothstep, lead_in) plus sharp
+    Battlegrounds / Moon Animator hold-whip-hold curves (quart, quint, expo, circ, back,
+    sine, constant, snap_whip / hold_whip_hold).
+    """
     t = max(0.0, min(1.0, float(u)))
     e = str(name or "cubic_inout").strip().lower()
     if e == "linear":
         return t
+    if e == "constant":
+        return 0.0 if t < 1.0 else 1.0
     if e == "quad_in":
         return t * t
     if e == "quad_out":
         return 1.0 - (1.0 - t) * (1.0 - t)
+    if e == "quad_inout":
+        return 2.0 * t * t if t < 0.5 else 1.0 - ((-2.0 * t + 2.0) ** 2) / 2.0
     if e == "cubic_in":
         return t * t * t
     if e == "cubic_out":
@@ -99,8 +108,263 @@ def eval_ease(name: str, u: float) -> float:
         return t * t * (3.0 - 2.0 * t)
     if e == "lead_in":
         return t * t * (2.0 - t)
+    if e == "sine_in":
+        return 1.0 - math.cos(t * math.pi * 0.5)
+    if e == "sine_out":
+        return math.sin(t * math.pi * 0.5)
+    if e == "sine_inout":
+        return -(math.cos(math.pi * t) - 1.0) * 0.5
+    if e == "quart_in":
+        return t ** 4
+    if e == "quart_out":
+        return 1.0 - (1.0 - t) ** 4
+    if e == "quart_inout":
+        return 8.0 * (t ** 4) if t < 0.5 else 1.0 - ((-2.0 * t + 2.0) ** 4) / 2.0
+    if e == "quint_in":
+        return t ** 5
+    if e == "quint_out":
+        return 1.0 - (1.0 - t) ** 5
+    if e == "quint_inout":
+        return 16.0 * (t ** 5) if t < 0.5 else 1.0 - ((-2.0 * t + 2.0) ** 5) / 2.0
+    if e == "expo_in":
+        return 0.0 if t <= 0.0 else (2.0 ** (10.0 * (t - 1.0)))
+    if e == "expo_out":
+        return 1.0 if t >= 1.0 else (1.0 - 2.0 ** (-10.0 * t))
+    if e in ("expo_inout", "snap_whip", "hold_whip_hold"):
+        if t <= 0.0:
+            return 0.0
+        if t >= 1.0:
+            return 1.0
+        if t < 0.5:
+            return (2.0 ** (20.0 * t - 10.0)) * 0.5
+        return (2.0 - 2.0 ** (-20.0 * t + 10.0)) * 0.5
+    if e == "circ_in":
+        return 1.0 - math.sqrt(max(0.0, 1.0 - t * t))
+    if e == "circ_out":
+        return math.sqrt(max(0.0, 1.0 - (t - 1.0) ** 2))
+    if e == "circ_inout":
+        if t < 0.5:
+            return (1.0 - math.sqrt(max(0.0, 1.0 - (2.0 * t) ** 2))) * 0.5
+        return (math.sqrt(max(0.0, 1.0 - (-2.0 * t + 2.0) ** 2)) + 1.0) * 0.5
+    if e == "back_in":
+        c1 = 1.70158
+        c3 = c1 + 1.0
+        return c3 * t * t * t - c1 * t * t
+    if e == "back_out":
+        c1 = 1.70158
+        c3 = c1 + 1.0
+        tm = t - 1.0
+        return 1.0 + c3 * tm * tm * tm + c1 * tm * tm
+    if e == "back_inout":
+        c1 = 1.70158
+        c2 = c1 * 1.525
+        if t < 0.5:
+            return (((2.0 * t) ** 2) * ((c2 + 1.0) * 2.0 * t - c2)) * 0.5
+        return (((2.0 * t - 2.0) ** 2) * ((c2 + 1.0) * (2.0 * t - 2.0) + c2) + 2.0) * 0.5
     # cubic_inout default
     return 4.0 * t * t * t if t < 0.5 else 1.0 - ((-2.0 * t + 2.0) ** 3) / 2.0
+
+
+def slerp_quat(
+    q0: Any,
+    q1: Any,
+    u: float,
+    *,
+    shortest: bool = True,
+) -> np.ndarray:
+    """True spherical linear interpolation (SLERP) on unit quaternions [qx, qy, qz, qw].
+
+    Supports slight overshoot/undershoot parameters `u` (e.g. from `back_out` / `back_in`)
+    via geodesic angle extrapolation without component-wise distortion.
+    """
+    a = np.asarray(q0, dtype=float)[:4].copy()
+    b = np.asarray(q1, dtype=float)[:4].copy()
+    na = float(np.linalg.norm(a))
+    nb = float(np.linalg.norm(b))
+    a = a / na if na > 1e-12 else np.array([0.0, 0.0, 0.0, 1.0], dtype=float)
+    b = b / nb if nb > 1e-12 else np.array([0.0, 0.0, 0.0, 1.0], dtype=float)
+    dot = float(np.dot(a, b))
+    if shortest and dot < 0.0:
+        b = -b
+        dot = -dot
+    dot = max(-1.0, min(1.0, dot))
+    uf = float(u)
+    if dot > 0.9995:
+        q = a + (b - a) * uf
+        nq = float(np.linalg.norm(q))
+        return q / nq if nq > 1e-12 else a
+    theta = math.acos(dot)
+    sin_t = math.sin(theta)
+    if abs(sin_t) < 1e-9:
+        q = a + (b - a) * uf
+    else:
+        w0 = math.sin((1.0 - uf) * theta) / sin_t
+        w1 = math.sin(uf * theta) / sin_t
+        q = w0 * a + w1 * b
+    nq = float(np.linalg.norm(q))
+    return q / nq if nq > 1e-12 else a
+
+
+def ensure_quat_continuity(quats: np.ndarray) -> np.ndarray:
+    """Enforce quaternion hemisphere continuity dot(q[i], q[i-1]) >= 0 across a [T, 4] track."""
+    arr = np.asarray(quats, dtype=float).copy()
+    if arr.ndim != 2 or arr.shape[0] < 2 or arr.shape[1] != 4:
+        return arr
+    for i in range(arr.shape[0]):
+        nrm = float(np.linalg.norm(arr[i]))
+        if nrm > 1e-12:
+            arr[i] /= nrm
+        else:
+            arr[i] = np.array([0.0, 0.0, 0.0, 1.0], dtype=float)
+        if i > 0 and float(np.dot(arr[i], arr[i - 1])) < 0.0:
+            arr[i] = -arr[i]
+    return arr
+
+
+def slerp_pose_frames(
+    frame_a: list[float] | np.ndarray,
+    frame_b: list[float] | np.ndarray,
+    u: float,
+    *,
+    ease: str = "linear",
+) -> list[float]:
+    """Interpolate two 7-float [qx, qy, qz, qw, px, py, pz] frames using eased SLERP + lerp."""
+    e = eval_ease(ease, u)
+    q = slerp_quat(frame_a[:4], frame_b[:4], e, shortest=True)
+    pa = np.asarray(frame_a[4:7], dtype=float)
+    pb = np.asarray(frame_b[4:7], dtype=float)
+    p = pa * (1.0 - e) + pb * e
+    return [round(float(v), 6) for v in q] + [round(float(v), 6) for v in p]
+
+
+def reinterpolate_clip_slerp(
+    clip: dict[str, Any],
+    key_frames: list[int],
+    segment_eases: list[str] | dict[int, str] | None = None,
+    *,
+    upgrade_bezier: str | None = "expo_inout",
+    joints: list[str] | tuple[str, ...] | None = None,
+) -> dict[str, Any]:
+    """Re-sample segments between `key_frames` with true SLERP + sharp Battlegrounds easing.
+
+    Preserves exact authored key poses at `key_frames` while replacing mushy component-wise
+    AUTO_CLAMPED Bezier transitions with geodesic SLERP and crisp hold-whip-hold spacing.
+    """
+    out = copy.deepcopy(clip)
+    times = out.get("times") or []
+    n = len(times)
+    if n < 3 or not key_frames or len(key_frames) < 2:
+        return out
+
+    kf = sorted({max(0, min(n - 1, int(f))) for f in key_frames})
+    if len(kf) < 2:
+        return out
+
+    def _seg_ease(seg_idx: int, f0: int) -> str:
+        raw = "bezier"
+        if isinstance(segment_eases, dict):
+            raw = str(segment_eases.get(f0, "bezier"))
+        elif isinstance(segment_eases, list) and seg_idx < len(segment_eases):
+            raw = str(segment_eases[seg_idx])
+        if upgrade_bezier and raw.strip().lower() in ("", "bezier", "smoothstep"):
+            return str(upgrade_bezier)
+        return raw
+
+    jmap = out.get("joints") or {}
+    target_joints = list(joints) if joints is not None else list(jmap.keys())
+    for jname in target_joints:
+        jd = jmap.get(jname)
+        if not isinstance(jd, dict):
+            continue
+        fr = jd.get("frames")
+        if not isinstance(fr, list) or len(fr) != n:
+            continue
+        new_fr = [list(row) for row in fr]
+        for seg_idx, (f0, f1) in enumerate(zip(kf, kf[1:])):
+            span = f1 - f0
+            if span <= 1:
+                continue
+            ease_nm = _seg_ease(seg_idx, f0)
+            fa = fr[f0]
+            fb = fr[f1]
+            for f in range(f0 + 1, f1):
+                u = (f - f0) / float(span)
+                new_fr[f] = slerp_pose_frames(fa, fb, u, ease=ease_nm)
+        # Enforce hemisphere continuity across entire track
+        qs = ensure_quat_continuity(np.asarray([row[:4] for row in new_fr], dtype=float))
+        for i in range(n):
+            new_fr[i] = [round(float(v), 6) for v in qs[i]] + [round(float(v), 6) for v in new_fr[i][4:7]]
+        jd["frames"] = new_fr
+
+    # Also re-interpolate root track if present
+    rt = out.get("root")
+    if isinstance(rt, list) and len(rt) == n:
+        new_rt = [list(row) for row in rt]
+        for seg_idx, (f0, f1) in enumerate(zip(kf, kf[1:])):
+            span = f1 - f0
+            if span <= 1:
+                continue
+            ease_nm = _seg_ease(seg_idx, f0)
+            for f in range(f0 + 1, f1):
+                u = (f - f0) / float(span)
+                new_rt[f] = slerp_pose_frames(rt[f0], rt[f1], u, ease=ease_nm)
+        qs = ensure_quat_continuity(np.asarray([row[:4] for row in new_rt], dtype=float))
+        for i in range(n):
+            new_rt[i] = [round(float(v), 6) for v in qs[i]] + [round(float(v), 6) for v in new_rt[i][4:7]]
+        out["root"] = new_rt
+
+    return out
+
+
+def measure_spacing_profile(
+    clip: dict[str, Any],
+    *,
+    joints: list[str] | tuple[str, ...] | None = None,
+    hold_deg_s: float = 60.0,
+    whip_deg_s: float = 400.0,
+) -> dict[str, Any]:
+    """Measure HQ_Combat hold / mush / whip spacing fractions and peak angular velocity (deg/s)."""
+    times = np.asarray(clip.get("times") or [], dtype=float)
+    n = len(times)
+    if n < 2:
+        return {
+            "hold_frac": 1.0,
+            "mush_frac": 0.0,
+            "whip_frac": 0.0,
+            "peak_deg_s": 0.0,
+            "median_deg_s": 0.0,
+            "whip_ratio": 0.0,
+            "n_transitions": 0,
+        }
+    eff_fps = clip_fps(clip)
+    dt = np.maximum(np.diff(times), 1.0 / max(eff_fps * 10.0, 1.0))
+    jmap = clip.get("joints") or {}
+    jlist = list(joints) if joints is not None else [j for j in R6_JOINTS if j in jmap]
+    max_vel = np.zeros(n - 1, dtype=float)
+    for jn in jlist:
+        fr = (jmap.get(jn) or {}).get("frames") or []
+        if len(fr) != n:
+            continue
+        qs = ensure_quat_continuity(np.asarray([row[:4] for row in fr], dtype=float))
+        dots = np.clip(np.abs(np.sum(qs[:-1] * qs[1:], axis=1)), 0.0, 1.0)
+        angs = np.degrees(2.0 * np.arccos(dots)) / dt
+        max_vel = np.maximum(max_vel, angs)
+
+    n_tr = len(max_vel)
+    hold_n = int(np.sum(max_vel < float(hold_deg_s)))
+    whip_n = int(np.sum(max_vel > float(whip_deg_s)))
+    mush_n = n_tr - hold_n - whip_n
+    peak = float(np.max(max_vel)) if n_tr else 0.0
+    med = float(np.median(max_vel)) if n_tr else 0.0
+    return {
+        "hold_frac": round(hold_n / float(n_tr), 4),
+        "mush_frac": round(mush_n / float(n_tr), 4),
+        "whip_frac": round(whip_n / float(n_tr), 4),
+        "peak_deg_s": round(peak, 2),
+        "median_deg_s": round(med, 2),
+        "whip_ratio": round(peak / max(med, 1.0), 2),
+        "n_transitions": n_tr,
+    }
 
 
 def smoothstep(u: float) -> float:

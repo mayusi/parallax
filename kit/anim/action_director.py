@@ -67,6 +67,43 @@ _UNSUPPORTED_LOCO_PATTERNS: tuple[tuple[str, str], ...] = (
 )
 
 
+def _strip_bracket_metadata(text: str) -> str:
+    """Strip PromptX bracketed metadata tags like `[intent=aggressive; 3-hit combo]`."""
+    cleaned = re.sub(r"\[[^\]]*\]", " ", str(text or ""))
+    return re.sub(r"\s+", " ", cleaned).strip()
+
+
+def _split_action_clauses(text: str) -> list[str]:
+    """Split sequence clauses without splitting on `;` inside `[...]` brackets."""
+    cleaned = _strip_bracket_metadata(text).lower()
+    if not cleaned:
+        return []
+    parts: list[str] = []
+    buf: list[str] = []
+    depth = 0
+    for ch in cleaned:
+        if ch == "[":
+            depth += 1
+            buf.append(ch)
+        elif ch == "]":
+            depth = max(0, depth - 1)
+            buf.append(ch)
+        elif ch == ";" and depth == 0:
+            parts.append("".join(buf))
+            buf = []
+        else:
+            buf.append(ch)
+    if buf:
+        parts.append("".join(buf))
+    out: list[str] = []
+    for p in parts:
+        for sub in re.split(r"\b(?:then|into)\b|->", p):
+            s = sub.strip()
+            if s:
+                out.append(s)
+    return out
+
+
 def _match_archetype_clause(clause_low: str) -> tuple[str | None, str | None]:
     """Match one clause to a native R6 archetype or locomotion preset, or report an unsupported request."""
     if any(
@@ -101,6 +138,13 @@ def _match_archetype_clause(clause_low: str) -> tuple[str | None, str | None]:
         return "loco:walk", None
     if re.search(r"\b(?:run(?:s|ning)?|ran|jog(?:s|ging|ged)?)\b", clause_low):
         return "loco:run", None
+    if any(w in clause_low for w in ("muay thai", "muay_thai", "nak muai", "thai boxing", "thai combo")):
+        is_pure_kick = any(w in clause_low for w in ("kick", "roundhouse")) and not any(
+            w in clause_low for w in ("punch", "combo", "jab", "cross", "hook", "3-hit", "3 hit")
+        )
+        if not is_pure_kick:
+            mt_arch = "muay_thai_combo" if "muay_thai_combo" in RNS.NATIVE_ARCHETYPES else "boxing_combo"
+            return mt_arch, None
     if any(w in clause_low for w in ("kick", "roundhouse")):
         return "roundhouse_kick", None
     if any(w in clause_low for w in ("boxing", "jab", "hook", "combo")):
@@ -149,7 +193,7 @@ def parse_intent(prompt_or_spec: str | dict[str, Any]) -> dict[str, Any]:
         spec = {}
 
     low = prompt.lower()
-    clauses = [c.strip() for c in re.split(r"\b(?:then|into)\b|->|;", low) if c.strip()]
+    clauses = _split_action_clauses(prompt)
     seq_arches: list[str] = []
     stage_directions: list[str] = []
     unsupported: list[str] = list(spec.get("unsupported") or [])
@@ -265,7 +309,7 @@ def parse_intent(prompt_or_spec: str | dict[str, Any]) -> dict[str, Any]:
             strike_limb = "Blade"
         elif archetype in ("roundhouse_kick", "spinning_kick", "aerial_kick"):
             strike_limb = "Left Leg" if handedness == "left" else "Right Leg"
-        elif base.get("striker"):
+        elif base.get("striker") and not base.get("hit_strikers"):
             st = str(base["striker"])
             if handedness == "left":
                 st = st.replace("Right", "Left") if "Right" in st else st
@@ -707,6 +751,7 @@ def solve_pose_spec(
         raw_clip["source"] = {**(raw_clip.get("source") or {}), **src_meta}
         if rig_up == "R6":
             RNS._apply_post_solve_fk_guards(raw_clip, pose_spec, root=root)
+        CP._soften_joint_pops(raw_clip, max_deg=86.0)
         RNS._stamp_step_events(raw_clip, pose_spec)
         return raw_clip
     polished = CP.retime_combat(raw_clip, {"weight": polish_weight}, rig=rig_obj)
@@ -1122,7 +1167,13 @@ def direct_move(
         try:
             import owner_judge as OJ  # noqa: PLC0415
 
-            jitter_cost = float((OJ.artifacts(c_obj) or {}).get("cost") or 0.0)
+            art_res = OJ.artifacts(c_obj)
+            if isinstance(art_res, tuple):
+                jitter_cost = float(art_res[0] or 0.0)
+            elif isinstance(art_res, dict):
+                jitter_cost = float(art_res.get("cost") or 0.0)
+            else:
+                jitter_cost = 0.0
         except Exception:
             jitter_cost = 0.0
         return (1 if rep_d.get("pass") else 0, -len(rep_d.get("problems") or []), -round(jitter_cost, 4))

@@ -299,10 +299,12 @@ def analyze_sheet_pixels(
         if len(xs) >= 20:
             max_bbox_aspect = float(xs.max() - xs.min() + 1) / max(1.0, float(ys.max() - ys.min() + 1))
 
-    # On non-acrobatic renders, a starfish T-pose stretches arms > 3.6x torso width
-    if cat_low != "acrobatic" and max_splay_ratio > 3.6:
+    # On non-acrobatic renders, a starfish T-pose stretches arms > 3.6x torso width;
+    # on acrobatic renders still catch extreme scarecrow T-poses (> 4.2x torso width).
+    splay_cap = 4.2 if cat_low == "acrobatic" else 3.6
+    if max_splay_ratio > splay_cap:
         defects.append(
-            f"PIXEL_ARM_SPLAY_WIDE: arm horizontal span is {max_splay_ratio:.2f}x torso width (> 3.6x)"
+            f"PIXEL_ARM_SPLAY_WIDE: arm horizontal span is {max_splay_ratio:.2f}x torso width (> {splay_cap:.1f}x)"
         )
 
     # 3. Visible weapon pixel check on armed clips (strictly inside render panels; never HUD/ref panes)
@@ -849,11 +851,29 @@ def evaluate_visual_sheet(
             for vd in v_defs:
                 defects.append(f"VLM_REJECT: {vd}")
 
-    passed = len(defects) == 0
+    has_defects = len(defects) > 0
     needs_owner_eye = (not vlm_called) or (vlm_status == "uncertain")
+    if has_defects:
+        final_status = "fail"
+        passed = False
+        eff_vlm_status = "fail"
+    elif mode == "offline":
+        # Explicit offline deterministic pre-screen only (no VLM requested)
+        final_status = "pass"
+        passed = True
+        eff_vlm_status = "offline"
+    elif (not vlm_called) or (vlm_status == "uncertain"):
+        # Keep SigLIP2 / unavailable VLM `uncertain` honestly `uncertain` (never coerced to PASS)
+        final_status = "uncertain"
+        passed = False
+        eff_vlm_status = "uncertain"
+    else:
+        final_status = "pass"
+        passed = True
+        eff_vlm_status = vlm_status
     return {
         "schema": 1,
-        "status": "pass" if passed else "fail",
+        "status": final_status,
         "pass": passed,
         "sheet": sheet_path,
         "clip": clip_path,
@@ -863,7 +883,7 @@ def evaluate_visual_sheet(
         "pixel_audit": pixel_audit,
         "vlm_called": vlm_called,
         "vlm_backend": vlm_backend,
-        "vlm_status": vlm_status if passed else "fail",
+        "vlm_status": eff_vlm_status,
         "needs_owner_eye": needs_owner_eye,
         "cloud_opted_in": cloud_opted_in,
         "vlm_verdict": vlm_verdict,
@@ -873,9 +893,13 @@ def evaluate_visual_sheet(
         "defects": defects,
         "warnings": warnings,
         "summary": (
-            f"vlm_critic PASS (backend={vlm_backend}, vlm_status={vlm_status}, needs_owner_eye={needs_owner_eye})"
-            if passed
-            else f"vlm_critic FAIL ({len(defects)} defect(s)): " + "; ".join(defects[:3])
+            f"vlm_critic PASS (backend={vlm_backend}, vlm_status={eff_vlm_status}, needs_owner_eye={needs_owner_eye})"
+            if final_status == "pass"
+            else (
+                f"vlm_critic UNCERTAIN (backend={vlm_backend}, vlm_status={eff_vlm_status}, needs_owner_eye=True)"
+                if final_status == "uncertain"
+                else f"vlm_critic FAIL ({len(defects)} defect(s)): " + "; ".join(defects[:3])
+            )
         ),
     }
 

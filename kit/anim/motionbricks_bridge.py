@@ -2017,6 +2017,428 @@ def soma_to_custom_clip(
     }
 
 
+# ---------------------------------------------------------------------------
+# High-Level R6 <-> SOMA Neural In-Betweening & Transition Synthesis (v3.4)
+# ---------------------------------------------------------------------------
+
+_R6_JOINTS: tuple[str, ...] = ("Torso", "Head", "Right Arm", "Left Arm", "Right Leg", "Left Leg")
+_RUNNER_CACHE: dict[str, MotionBricksONNXRunner] = {}
+
+
+def _get_cached_runner(root: str = ROOT, model_path: str | None = None) -> MotionBricksONNXRunner | None:
+    """Return a cached MotionBricksONNXRunner if onnxruntime and local SOMA weights exist."""
+    if ort is None:
+        return None
+    path = model_path or find_soma_onnx(root=root or ROOT)
+    if not path or not os.path.isfile(path):
+        return None
+    key = os.path.abspath(path)
+    runner = _RUNNER_CACHE.get(key)
+    if runner is None:
+        runner = MotionBricksONNXRunner(model_path=key, root=root or ROOT)
+        _RUNNER_CACHE[key] = runner
+    return runner
+
+
+def _rot_to_euler_yxz_deg(R: np.ndarray) -> tuple[float, float, float]:
+    """Decompose a 3x3 rotation matrix into approximate (pitch_x, yaw_y, roll_z) degrees."""
+    r = np.asarray(R, dtype=float)
+    sy = float(np.clip(-r[1, 2], -1.0, 1.0))
+    pitch = math.degrees(math.asin(sy))
+    yaw = math.degrees(math.atan2(r[0, 2], r[2, 2]))
+    roll = math.degrees(math.atan2(r[1, 0], r[1, 1]))
+    return pitch, yaw, roll
+
+
+def _r6_frame_to_soma(W_frame: dict[str, np.ndarray], ground_y: float = -3.0) -> tuple[np.ndarray, np.ndarray]:
+    """Encode one R6 world-frame pose dict into an anatomically valid SOMA 30-joint frame (meters)."""
+    inv_scale = 1.0 / SOMA_TO_ROBLOX_SCALE
+    M_t = np.asarray(W_frame["Torso"], dtype=float)
+    R_t_char = M_t[:3, :3]
+    p_t_char = M_t[:3, 3]
+
+    # Hip midpoint sits at local [0, -1, 0] on Torso
+    p_hips_char = (M_t @ np.array([0.0, -1.0, 0.0, 1.0], dtype=float))[:3]
+    hips_y_m = max(0.35, float(p_hips_char[1] - ground_y) * inv_scale)
+    # Character (+X right, +Y up, -Z fwd) -> SOMA (+X left, +Y up, +Z fwd)
+    hips_pos = np.array([-float(p_hips_char[0]) * inv_scale, hips_y_m, -float(p_hips_char[2]) * inv_scale], dtype=float)
+
+    # Convert Torso orientation to SOMA frame: R_soma = P * R_char * P
+    R_t_soma = P_SOMA_TO_CHAR @ R_t_char @ P_SOMA_TO_CHAR
+    t_pitch, t_yaw, t_roll = _rot_to_euler_yxz_deg(R_t_soma)
+    pelvis_euler = (float(np.clip(t_pitch * 0.55, -55.0, 55.0)), float(t_yaw), float(np.clip(t_roll * 0.55, -45.0, 45.0)))
+    spine_euler = (float(np.clip(t_pitch * 0.45, -45.0, 45.0)), 0.0, float(np.clip(t_roll * 0.45, -35.0, 35.0)))
+
+    # Head relative rotation
+    head_euler = (0.0, 0.0, 0.0)
+    if "Head" in W_frame:
+        R_h_loc = R_t_char.T @ np.asarray(W_frame["Head"], dtype=float)[:3, :3]
+        R_h_soma = P_SOMA_TO_CHAR @ R_h_loc @ P_SOMA_TO_CHAR
+        hp, hy, hr = _rot_to_euler_yxz_deg(R_h_soma)
+        head_euler = (float(np.clip(hp, -45.0, 45.0)), float(np.clip(hy, -65.0, 65.0)), float(np.clip(hr, -35.0, 35.0)))
+
+    def _arm_angles(part_name: str, sign_x: float) -> tuple[float, float, float]:
+        if part_name not in W_frame:
+            return 0.0, 12.0, 18.0
+        M_a = np.asarray(W_frame[part_name], dtype=float)
+        # Limb down direction (-Y) in Torso-local char frame
+        d_char = R_t_char.T @ (-M_a[:3, 1])
+        # Forward is -Z in char space, outward is sign_x * X, down is -Y
+        fwd = float(-d_char[2])
+        out = float(sign_x * d_char[0])
+        down_c = float(-d_char[1])
+        pitch = math.degrees(math.atan2(fwd, max(math.hypot(out, down_c), 1e-4) * (1.0 if down_c >= 0 else -1.0)))
+        abduct = math.degrees(math.atan2(max(0.0, out), max(abs(down_c), 0.15)))
+        # Infer elbow bend if R6 arm is tucked/slid inward toward Torso
+        hand_loc = R_t_char.T @ ((M_a @ np.array([0.0, -1.0, 0.0, 1.0]))[:3] - p_t_char)
+        sh_loc = np.array([sign_x * 1.5, 0.5, 0.0], dtype=float)
+        reach = float(np.linalg.norm(hand_loc - sh_loc))
+        elbow = float(np.clip((1.85 - reach) * 70.0 + 16.0, 10.0, 115.0))
+        return float(np.clip(pitch, -140.0, 155.0)), float(np.clip(abduct, 5.0, 95.0)), elbow
+
+    def _leg_angles(part_name: str, sign_x: float) -> tuple[float, float, float]:
+        if part_name not in W_frame:
+            return 0.0, 0.0, 6.0
+        M_l = np.asarray(W_frame[part_name], dtype=float)
+        d_char = R_t_char.T @ (-M_l[:3, 1])
+        fwd = float(-d_char[2])
+        out = float(sign_x * d_char[0])
+        down_c = float(-d_char[1])
+        hip_pitch = math.degrees(math.atan2(fwd, max(down_c, 0.05)))
+        hip_out = math.degrees(math.atan2(out, max(abs(down_c), 0.15)))
+        # Infer knee bend from leg upward tuck relative to torso hip socket
+        sole_loc = R_t_char.T @ ((M_l @ np.array([0.0, -1.0, 0.0, 1.0]))[:3] - p_t_char)
+        hip_loc = np.array([sign_x * 0.5, -1.0, 0.0], dtype=float)
+        leg_dist = float(np.linalg.norm(sole_loc - hip_loc))
+        knee = float(np.clip((2.0 - leg_dist) * 95.0 + 6.0, 4.0, 120.0))
+        return float(np.clip(hip_pitch, -75.0, 115.0)), float(np.clip(hip_out, -25.0, 55.0)), knee
+
+    r_ap, r_ab, r_el = _arm_angles("Right Arm", 1.0)
+    l_ap, l_ab, l_el = _arm_angles("Left Arm", -1.0)
+    r_hp, r_ho, r_kn = _leg_angles("Right Leg", 1.0)
+    l_hp, l_ho, l_kn = _leg_angles("Left Leg", -1.0)
+
+    return _soma_pose_from_angles(
+        hips_pos=hips_pos,
+        pelvis_euler=pelvis_euler,
+        spine_euler=spine_euler,
+        head_euler=head_euler,
+        r_arm_pitch=r_ap,
+        r_arm_abduct=r_ab,
+        r_elbow=r_el,
+        l_arm_pitch=l_ap,
+        l_arm_abduct=l_ab,
+        l_elbow=l_el,
+        r_hip_pitch=r_hp,
+        r_hip_out=r_ho,
+        r_knee=r_kn,
+        l_hip_pitch=l_hp,
+        l_hip_out=l_ho,
+        l_knee=l_kn,
+    )
+
+
+def r6_clip_frames_to_soma(
+    clip: dict[str, Any],
+    frame_indices: list[int],
+    rig: dict[str, Any] | None = None,
+    root: str = ROOT,
+) -> tuple[np.ndarray, np.ndarray]:
+    """Convert selected frames of an R6 clip into SOMA 30-joint (positions [K,30,3], rotations [K,30,3,3])."""
+    r6_rig = rig or C.load_rig("R6", root=_rig_root(root, "R6"))
+    W = C.world_frames(clip, r6_rig)
+    ground_y = float(C.rest_ground(r6_rig, C.feet_of(r6_rig)) or -3.0)
+    n = len(W)
+    pos_list, rot_list = [], []
+    for raw_i in frame_indices:
+        idx = max(0, min(n - 1, int(raw_i)))
+        p_f, r_f = _r6_frame_to_soma(W[idx], ground_y=ground_y)
+        pos_list.append(p_f)
+        rot_list.append(r_f)
+    return np.stack(pos_list, axis=0), np.stack(rot_list, axis=0)
+
+
+def _sample_r6_indices_at_30hz(clip: dict[str, Any], count: int, from_end: bool) -> list[int]:
+    """Pick ``count`` frame indices spaced at ~30 Hz from the tail or head of an R6 clip."""
+    n = len(clip.get("times") or [])
+    if n <= 1:
+        return [0] * count
+    fps = float(clip.get("fps") or 60.0)
+    step = max(1.0, fps / float(SOMA_FPS))
+    if from_end:
+        idxs = [max(0, min(n - 1, int(round((n - 1) - (count - 1 - k) * step)))) for k in range(count)]
+    else:
+        idxs = [max(0, min(n - 1, int(round(k * step)))) for k in range(count)]
+    return idxs
+
+
+def _resample_r6_clip_frames(clip: dict[str, Any], n_frames: int, fps: int = 60) -> dict[str, Any]:
+    """Resample an R6 clip to an exact frame count at ``fps`` via SLERP + linear position interp."""
+    n_out = max(2, int(n_frames))
+    fps_i = max(1, int(fps))
+    out = dict(clip)
+    out["fps"] = fps_i
+    out["times"] = [round(i / float(fps_i), 6) for i in range(n_out)]
+    out["duration"] = out["times"][-1]
+    joints_in = clip.get("joints") or {}
+    joints_out: dict[str, dict[str, list[list[float]]]] = {}
+    rest_f = np.array([0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0], dtype=float)
+    for j in sorted(set(_R6_JOINTS) | set(joints_in.keys())):
+        raw = joints_in.get(j, {}).get("frames") or []
+        if not raw:
+            joints_out[j] = {"frames": [rest_f.tolist() for _ in range(n_out)]}
+            continue
+        arr = np.asarray(raw, dtype=float)
+        src_n = len(arr)
+        frames_j: list[list[float]] = []
+        prev_q: np.ndarray | None = None
+        for i in range(n_out):
+            u = (i / float(n_out - 1)) * (src_n - 1) if src_n > 1 else 0.0
+            i0 = min(int(math.floor(u)), max(0, src_n - 2))
+            i1 = min(i0 + 1, src_n - 1)
+            w = u - i0
+            q = np.asarray(C.slerp(arr[i0, :4], arr[i1, :4], w), dtype=float)
+            qn = float(np.linalg.norm(q))
+            q = q / qn if qn > 1e-9 else np.array([0.0, 0.0, 0.0, 1.0])
+            if prev_q is not None and float(np.dot(q, prev_q)) < 0.0:
+                q = -q
+            prev_q = q
+            p = arr[i0, 4:7] * (1.0 - w) + arr[i1, 4:7] * w
+            frames_j.append([round(float(v), 6) for v in q] + [round(float(v), 5) for v in p])
+        joints_out[j] = {"frames": frames_j}
+    out["joints"] = joints_out
+    out.pop("root", None)
+    return out
+
+
+def _blend_r6_endpoints(
+    trans_clip: dict[str, Any],
+    clip_a: dict[str, Any],
+    clip_b: dict[str, Any],
+    blend_edges: int = 3,
+) -> dict[str, Any]:
+    """Smoothly anchor transition frame 0 to ``clip_a[-1]`` and frame -1 to ``clip_b[0]``."""
+    n = len(trans_clip.get("times") or [])
+    if n < 2 or blend_edges <= 0:
+        return trans_clip
+    k_edge = min(int(blend_edges), max(1, n // 3))
+    for j in _R6_JOINTS:
+        fr = trans_clip["joints"].get(j, {}).get("frames")
+        fa = (clip_a.get("joints") or {}).get(j, {}).get("frames")
+        fb = (clip_b.get("joints") or {}).get(j, {}).get("frames")
+        if not fr or not fa or not fb:
+            continue
+        arr = np.asarray(fr, dtype=float)
+        start_pose = np.asarray(fa[-1], dtype=float)
+        end_pose = np.asarray(fb[0], dtype=float)
+        for i in range(k_edge):
+            u = i / float(k_edge)
+            w = 1.0 - u * u * (3.0 - 2.0 * u)
+            arr[i, :4] = C.slerp(arr[i, :4], start_pose[:4], w)
+            arr[i, 4:7] = arr[i, 4:7] * (1.0 - w) + start_pose[4:7] * w
+        for i in range(k_edge):
+            idx = n - k_edge + i
+            u = (i + 1) / float(k_edge)
+            w = u * u * (3.0 - 2.0 * u)
+            arr[idx, :4] = C.slerp(arr[idx, :4], end_pose[:4], w)
+            arr[idx, 4:7] = arr[idx, 4:7] * (1.0 - w) + end_pose[4:7] * w
+        arr[0] = start_pose
+        arr[-1] = end_pose
+        # Keep hemisphere continuity across entire track
+        for i in range(1, n):
+            if float(np.dot(arr[i, :4], arr[i - 1, :4])) < 0.0:
+                arr[i, :4] = -arr[i, :4]
+        trans_clip["joints"][j]["frames"] = [
+            [round(float(v), 6) for v in row[:4]] + [round(float(v), 5) for v in row[4:7]]
+            for row in arr
+        ]
+    return trans_clip
+
+
+def inbetween_r6_clips(
+    clip_a: dict[str, Any],
+    clip_b: dict[str, Any],
+    n_frames: int = 24,
+    root: str = ROOT,
+    *,
+    name: str | None = None,
+    fps: int = 60,
+    backend: str = "cpu",
+    blend_edges: int = 3,
+    runner: MotionBricksONNXRunner | None = None,
+) -> dict[str, Any]:
+    """Generate a dense 60Hz R6 transition between ``clip_a`` and ``clip_b`` using real MotionBricks ONNX.
+
+    Invokes ``MotionBricksONNXRunner`` on ``mmm_v6_soma_fp32.onnx`` when available (setting
+    ``source["onnx_used"] = True`` and ``source["quality_tier"] = "tier2_local_neural"``),
+    upsamples SOMA 30Hz -> 60Hz cleanly, and anchors both endpoints onto ``clip_a[-1]`` / ``clip_b[0]``.
+    """
+    rig_root = _rig_root(root, "R6")
+    r6_rig = C.load_rig("R6", root=rig_root)
+    n_out = max(4, int(n_frames))
+    fps_i = max(30, int(fps))
+
+    ctx_idx = _sample_r6_indices_at_30hz(clip_a, SOMA_CONTEXT_FRAMES, from_end=True)
+    tgt_idx = _sample_r6_indices_at_30hz(clip_b, 2, from_end=False)
+    ctx_p, ctx_r = r6_clip_frames_to_soma(clip_a, ctx_idx, rig=r6_rig, root=rig_root)
+    tgt_p, tgt_r = r6_clip_frames_to_soma(clip_b, tgt_idx, rig=r6_rig, root=rig_root)
+
+    # Map desired 60Hz frame count to SOMA 30Hz token count (4*tok - 6 valid frames)
+    target_30 = max(18, min(SOMA_MAX_VALID_FRAMES, int(round(n_out * (float(SOMA_FPS) / float(fps_i))))))
+    tok_center = max(SOMA_MIN_TOKENS, min(SOMA_MAX_TOKENS, int(round((target_30 + 2 * SOMA_BOUNDARY_FRAMES) / float(SOMA_FRAMES_PER_TOKEN)))))
+    allowed_tokens = sorted({max(SOMA_MIN_TOKENS, tok_center - 1), tok_center, min(SOMA_MAX_TOKENS, tok_center + 1)})
+
+    active_runner = runner if runner is not None else _get_cached_runner(root=root or ROOT)
+    onnx_used = False
+    pred_tokens = tok_center
+    model_path = None
+    if active_runner is not None:
+        soma_seq = active_runner.infer_segment(ctx_p, ctx_r, tgt_p, tgt_r, allowed_tokens=allowed_tokens)
+        onnx_used = True
+        pred_tokens = int(soma_seq.get("num_tokens", tok_center))
+        model_path = active_runner.model_path
+    else:
+        # Tier-0 offline fallback only when local ONNX weights are absent
+        n_fb = max(6, target_30)
+        pos_fb = np.zeros((n_fb, len(SOMA_JOINTS), 3), dtype=float)
+        rot_fb = np.zeros((n_fb, len(SOMA_JOINTS), 3, 3), dtype=float)
+        for i in range(n_fb):
+            u = i / float(max(n_fb - 1, 1))
+            w = u * u * (3.0 - 2.0 * u)
+            pos_fb[i] = ctx_p[-1] * (1.0 - w) + tgt_p[0] * w
+            for j in range(len(SOMA_JOINTS)):
+                qa = C.mat_quat(ctx_r[-1, j])
+                qb = C.mat_quat(tgt_r[0, j])
+                rot_fb[i, j] = C.quat_mat(C.slerp(qa, qb, w))
+        soma_seq = {
+            "schema": 1,
+            "fps": SOMA_FPS,
+            "joint_names": list(SOMA_JOINTS),
+            "positions": pos_fb,
+            "rotations": rot_fb,
+            "root_pos": pos_fb[:, 0].copy(),
+            "foot_contacts": np.ones((n_fb, 4), dtype=float),
+            "source": {"kind": "motionbricks_tier0_inbetween"},
+        }
+
+    trans_name = name or f"{clip_a.get('name', 'ClipA')}_to_{clip_b.get('name', 'ClipB')}"
+    raw_r6 = soma_to_r6_controllers(
+        soma_seq,
+        name=trans_name,
+        loop=False,
+        priority=str(clip_a.get("priority") or "Action"),
+        in_place_speed=0.0,
+        keep_root_motion=False,
+        backend=backend,
+        root=rig_root,
+    )
+    trans_60 = _resample_r6_clip_frames(raw_r6, n_frames=n_out, fps=fps_i)
+    _blend_r6_endpoints(trans_60, clip_a, clip_b, blend_edges=blend_edges)
+
+    trans_60["schema"] = 1
+    trans_60["name"] = trans_name
+    trans_60["rig"] = "R6"
+    trans_60["loop"] = False
+    trans_60["events"] = []
+    trans_60["source"] = {
+        "kind": "motionbricks_onnx_inbetween" if onnx_used else "motionbricks_tier0_inbetween",
+        "engine": "motionbricks",
+        "onnx_used": bool(onnx_used),
+        "quality_tier": "tier2_local_neural" if onnx_used else "tier0_offline_fallback",
+        "model_path": model_path,
+        "pred_num_tokens": int(pred_tokens),
+        "soma_frames_30hz": int(len(soma_seq["positions"])),
+        "n_frames": int(n_out),
+        "fps": int(fps_i),
+        "from_clip": str(clip_a.get("name") or ""),
+        "to_clip": str(clip_b.get("name") or ""),
+    }
+    return trans_60
+
+
+def synthesize_r6_transition(
+    clip_a: dict[str, Any],
+    clip_b: dict[str, Any],
+    n_frames: int = 24,
+    name: str | None = None,
+    chain: bool = True,
+    fps: int = 60,
+    backend: str = "cpu",
+    root: str = ROOT,
+    runner: MotionBricksONNXRunner | None = None,
+) -> dict[str, Any]:
+    """Synthesize a neural MotionBricks R6 transition, optionally chaining ``clip_a + trans + clip_b``."""
+    trans = inbetween_r6_clips(
+        clip_a,
+        clip_b,
+        n_frames=n_frames,
+        root=root,
+        name=name,
+        fps=fps,
+        backend=backend,
+        runner=runner,
+    )
+    if not chain:
+        return trans
+
+    fps_i = max(30, int(fps))
+    n_a = max(2, int(round(float((clip_a.get("times") or [0.0])[-1]) * fps_i)) + 1)
+    n_b = max(2, int(round(float((clip_b.get("times") or [0.0])[-1]) * fps_i)) + 1)
+    ca = _resample_r6_clip_frames(clip_a, n_frames=n_a, fps=fps_i)
+    cb = _resample_r6_clip_frames(clip_b, n_frames=n_b, fps=fps_i)
+
+    # Drop duplicate boundary frames at seams (trans[0] == ca[-1], trans[-1] == cb[0])
+    trans_inner_n = max(0, len(trans["times"]) - 2)
+    total_n = n_a + trans_inner_n + n_b
+    times = [round(i / float(fps_i), 6) for i in range(total_n)]
+
+    joints: dict[str, dict[str, list[list[float]]]] = {}
+    for j in _R6_JOINTS:
+        fa = ca["joints"][j]["frames"]
+        ft = trans["joints"][j]["frames"][1:-1] if trans_inner_n > 0 else []
+        fb = cb["joints"][j]["frames"]
+        seq = [list(r) for r in fa] + [list(r) for r in ft] + [list(r) for r in fb]
+        # Ensure quaternion hemisphere continuity across seams
+        for i in range(1, len(seq)):
+            if sum(seq[i][c] * seq[i - 1][c] for c in range(4)) < 0.0:
+                seq[i][:4] = [-seq[i][c] for c in range(4)]
+        joints[j] = {"frames": seq}
+
+    events: list[dict[str, Any]] = []
+    for ev in clip_a.get("events") or []:
+        if isinstance(ev, dict):
+            events.append(dict(ev))
+    b_offset_s = (n_a + trans_inner_n) / float(fps_i)
+    for ev in clip_b.get("events") or []:
+        if isinstance(ev, dict):
+            ev2 = dict(ev)
+            if "t" in ev2:
+                ev2["t"] = round(float(ev2["t"]) + b_offset_s, 4)
+            events.append(ev2)
+
+    out_name = name or f"{clip_a.get('name', 'ClipA')}_{clip_b.get('name', 'ClipB')}_Chained"
+    return {
+        "schema": 1,
+        "name": out_name,
+        "rig": "R6",
+        "fps": fps_i,
+        "duration": times[-1],
+        "loop": False,
+        "priority": str(clip_a.get("priority") or "Action"),
+        "joints": joints,
+        "times": times,
+        "events": events,
+        "source": {
+            **trans["source"],
+            "kind": "motionbricks_onnx_chained" if trans["source"]["onnx_used"] else "motionbricks_tier0_chained",
+            "chained": True,
+            "clip_a_frames": n_a,
+            "transition_frames": int(n_frames),
+            "clip_b_frames": n_b,
+        },
+    }
+
+
 def main(argv: list[str] | None = None) -> int:
     args = list(sys.argv[1:] if argv is None else argv)
     if not args or args[0] == "check":
@@ -2024,8 +2446,35 @@ def main(argv: list[str] | None = None) -> int:
         return 0
 
     cmd = args[0]
+    if cmd == "inbetween-r6":
+        if len(args) < 3 or "--out" not in args:
+            print(json.dumps({"schema": 1, "status": "fail", "summary": "usage: motionbricks_bridge.py inbetween-r6 <clip_a.json> <clip_b.json> --out <clip.json> [--frames 24] [--chain]"}))
+            return 2
+        with open(args[1], encoding="utf-8") as fh:
+            ca = json.load(fh)
+        with open(args[2], encoding="utf-8") as fh:
+            cb = json.load(fh)
+        out_path = args[args.index("--out") + 1]
+        n_frames = int(args[args.index("--frames") + 1]) if "--frames" in args else 24
+        name = args[args.index("--name") + 1] if "--name" in args else os.path.splitext(os.path.basename(out_path))[0].split(".")[0]
+        chain = "--chain" in args
+        clip = synthesize_r6_transition(ca, cb, n_frames=n_frames, name=name, chain=chain)
+        os.makedirs(os.path.dirname(os.path.abspath(out_path)), exist_ok=True)
+        with open(out_path, "w", encoding="utf-8") as fh:
+            json.dump(clip, fh, indent=1)
+        print(json.dumps({
+            "schema": 1,
+            "status": "pass",
+            "out": out_path,
+            "rig": clip["rig"],
+            "frames": len(clip["times"]),
+            "onnx_used": clip["source"]["onnx_used"],
+            "quality_tier": clip["source"]["quality_tier"],
+        }))
+        return 0
+
     if cmd not in ("retarget", "inbetween") or len(args) < 2 or "--out" not in args:
-        print(json.dumps({"schema": 1, "status": "fail", "summary": "usage: motionbricks_bridge.py check | retarget <in> --rig R6|R15 --out <clip.json> | inbetween <spec.json> --rig R6|R15 --out <clip.json>"}))
+        print(json.dumps({"schema": 1, "status": "fail", "summary": "usage: motionbricks_bridge.py check | retarget <in> --rig R6|R15 --out <clip.json> | inbetween <spec.json> --rig R6|R15 --out <clip.json> | inbetween-r6 <a.json> <b.json> --out <clip.json>"}))
         return 2
 
     src = args[1]

@@ -828,6 +828,7 @@ for _, s in
 		"library",
 		"loco-pack",
 		"look",
+		"loved-adapt",
 		"make",
 		"mannequin",
 		"match",
@@ -1266,10 +1267,40 @@ function AnimCmd.register(Cli: any, Steps: any)
 					local ok, res = pcall(process.exec, Run.tool("python"), argv, { stdio = "inherit" })
 					return if ok and res.ok then C.PASS else C.CONTENT
 				end
+				if pos[1] == "loved-adapt" then
+					local sub = pos[2]
+					if sub ~= "index" and sub ~= "retrieve" and sub ~= "adapt" then
+						return usage(
+							'anim loved-adapt: index [--category <cat>] | retrieve "<prompt>" [--category <cat>] [--top-k 5] | adapt "<prompt>" --name <Name> [--style proper] [--mirror] [--tempo 1.0] [--category <cat>] [--clip-id <id>] --out <clip.json>',
+							'lune run kit anim loved-adapt retrieve "punch combo" --category combat --top-k 5'
+						)
+					end
+					if (sub == "retrieve" or sub == "adapt") and not pos[3] then
+						return usage(
+							`anim loved-adapt {sub}: requires "<prompt>"`,
+							`lune run kit anim loved-adapt {sub} "punch combo"`
+						)
+					end
+					local argv = { "kit/anim/loved_r6_adapt.py", sub }
+					if pos[3] then
+						table.insert(argv, pos[3])
+					end
+					for _, key in { "category", "top-k", "name", "style", "tempo", "clip-id", "out", "root" } do
+						if flags[key] ~= nil then
+							table.insert(argv, `--{key}`)
+							table.insert(argv, tostring(flags[key]))
+						end
+					end
+					if flags.mirror then
+						table.insert(argv, "--mirror")
+					end
+					local ok, res = pcall(process.exec, Run.tool("python"), argv, { stdio = "inherit" })
+					return if ok and res.ok then C.PASS else C.CONTENT
+				end
 				if pos[1] == "make" then
 					if not pos[2] or not pos[3] then
 						return usage(
-							'anim make: <Name> "<brief>" [--dossier <move>] [--category combat|idle|locomotion] [--from-blend <ref.blend>] [--from-video <mp4_or_pt>] [--engine auto|hymotion|direct|pose_author|footsteps_first] [--candidates N] [--clean] [--anime] [--resume] [--parallel-candidates] [--skip-tool <tool> --why "<reason>"] [--dry-run]',
+							'anim make: <Name> "<brief>" [--dossier <move>] [--category combat|idle|locomotion] [--from-blend <ref.blend>] [--from-video <mp4_or_pt>] [--engine auto|hymotion|direct|pose_author|footsteps_first|loved_adapt|motionbricks] [--legs ik|fk] [--no-expressive] [--candidates N] [--clean] [--anime] [--resume] [--parallel-candidates] [--skip-tool <tool> --why "<reason>"] [--dry-run]',
 							'lune run kit anim make KatanaSlash "clean overhead katana cut" --dry-run'
 						)
 					end
@@ -1286,6 +1317,7 @@ function AnimCmd.register(Cli: any, Steps: any)
 							"from-blend",
 							"from-video",
 							"engine",
+							"legs",
 							"candidates",
 							"style",
 							"polish-rounds",
@@ -1337,6 +1369,8 @@ function AnimCmd.register(Cli: any, Steps: any)
 							"resume",
 							"no-cache",
 							"parallel-candidates",
+							"expressive",
+							"no-expressive",
 						}
 					do
 						if flags[bkey] then

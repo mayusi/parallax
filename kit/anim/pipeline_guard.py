@@ -99,9 +99,15 @@ def check_provenance(
     make_path: str | None = None,
     strict: bool | None = None,
     root: str = ROOT,
+    allow_ci_skip_look: bool | None = None,
 ) -> dict[str, Any]:
     """Verify full-pipeline provenance SHA-256 and mandatory stage checks for `<Name>`."""
     is_strict = bool(strict) if strict is not None else (os.environ.get("PARALLAX_STRICT_GUARD") == "1")
+    ci_skip_look = (
+        bool(allow_ci_skip_look)
+        if allow_ci_skip_look is not None
+        else (os.environ.get("PARALLAX_CI_SKIP_LOOK") == "1")
+    )
     if make_path:
         mpath = make_path if os.path.isabs(make_path) else os.path.join(root, make_path)
     else:
@@ -333,27 +339,54 @@ def check_provenance(
         failures.append(f"make ledger provenance.tools_executed must be a list (got {type(raw_tools_exec).__name__})")
     tools_exec = list(raw_tools_exec) if isinstance(raw_tools_exec, (list, tuple, set)) else []
 
-    if is_strict and "look" not in skipped_map and "visual_review" not in skipped_map:
-        if "visual_review" not in tools_exec:
-            failures.append("[STRICT] mandatory 3-view `visual_review` did not run (skip `look` requires --why)")
-        elif target_clip and os.path.isfile(target_clip):
-            norm_clip = target_clip.replace("\\", "/")
-            if "/build/animations/" in norm_clip:
-                clip_dir = os.path.dirname(target_clip)
-                clip_base = os.path.basename(target_clip)
-                clip_stem = clip_base[:-len(".clip.json")] if clip_base.endswith(".clip.json") else os.path.splitext(clip_base)[0]
-                stems = [name] if clip_stem == name else [name, clip_stem]
-            else:
-                clip_dir = os.path.join(root, "build", "animations")
-                stems = [name]
-            has_gif = any(_is_valid_gif(os.path.join(clip_dir, f"{s}.review.gif")) for s in stems)
-            has_strip = any(_is_valid_png(os.path.join(clip_dir, f"{s}.review_strip.png")) for s in stems)
-            if not (has_gif and has_strip):
-                failures.append(f"[STRICT] missing visual_review artifacts (or invalid .review.gif >=2 frames / .review_strip.png) for {name}")
-            if "sheet" not in skipped_map and "vision" not in skipped_map:
-                has_vis = any(_is_valid_png(os.path.join(clip_dir, f"{s}.vision.png")) for s in stems)
-                if not has_vis:
-                    failures.append(f"[STRICT] missing vision sheet (or invalid .vision.png) for {name}")
+    visual_review_skipped = bool(
+        ("look" in skipped_map)
+        or ("visual_review" in skipped_map)
+        or prov.get("visual_review_skipped")
+        or rec.get("visual_review_skipped")
+        or ("visual_review" not in tools_exec)
+    )
+    needs_owner_eye = bool(
+        visual_review_skipped
+        or prov.get("needs_owner_eye")
+        or rec.get("needs_owner_eye")
+        or str(prov.get("vlm_critic_status") or "").lower() == "uncertain"
+    )
+
+    if is_strict:
+        if ("look" in skipped_map or "visual_review" in skipped_map or bool(prov.get("visual_review_skipped"))) and not ci_skip_look:
+            failures.append(
+                "[STRICT] mandatory 3-view `visual_review` was skipped (--skip-tool look cannot silently pass --strict; pass --allow-ci-skip-look for CI unit tests)"
+            )
+        elif "look" not in skipped_map and "visual_review" not in skipped_map:
+            if "visual_review" not in tools_exec:
+                failures.append("[STRICT] mandatory 3-view `visual_review` did not run (skip `look` requires --why)")
+            elif target_clip and os.path.isfile(target_clip):
+                norm_clip = target_clip.replace("\\", "/")
+                if "/build/animations/" in norm_clip:
+                    clip_dir = os.path.dirname(target_clip)
+                    clip_base = os.path.basename(target_clip)
+                    clip_stem = clip_base[:-len(".clip.json")] if clip_base.endswith(".clip.json") else os.path.splitext(clip_base)[0]
+                    stems = [name] if clip_stem == name else [name, clip_stem]
+                else:
+                    clip_dir = os.path.join(root, "build", "animations")
+                    stems = [name]
+                has_gif = any(_is_valid_gif(os.path.join(clip_dir, f"{s}.review.gif")) for s in stems)
+                has_strip = any(_is_valid_png(os.path.join(clip_dir, f"{s}.review_strip.png")) for s in stems)
+                if not (has_gif and has_strip):
+                    failures.append(f"[STRICT] missing visual_review artifacts (or invalid .review.gif >=2 frames / .review_strip.png) for {name}")
+                if "sheet" not in skipped_map and "vision" not in skipped_map:
+                    has_vis = any(_is_valid_png(os.path.join(clip_dir, f"{s}.vision.png")) for s in stems)
+                    if not has_vis:
+                        failures.append(f"[STRICT] missing vision sheet (or invalid .vision.png) for {name}")
+
+    # Surface unrecovered clean_clip failure (never allow silent pass when clean_clip.pass is False and unrecovered)
+    raw_clean = prov.get("clean_clip")
+    if isinstance(raw_clean, dict) and raw_clean.get("pass") is False:
+        if bool(raw_clean.get("unrecovered")) or (not bool(raw_clean.get("kept")) and int(raw_clean.get("after_problems") or 0) > 0):
+            failures.append(
+                f"clean_clip failed and was not recovered (after_problems={raw_clean.get('after_problems')})"
+            )
 
     disk_clip = None
     if is_strict and target_clip and os.path.isfile(target_clip):
@@ -568,6 +601,8 @@ def check_provenance(
         "vision_overall": prov.get("vision_overall"),
         "vision_gate": prov.get("vision_gate"),
         "rounds_run": prov.get("rounds_run", 0),
+        "visual_review_skipped": visual_review_skipped,
+        "needs_owner_eye": needs_owner_eye,
         "failures": failures,
         "summary": (
             f"pipeline_guard {name}: PASS (sha256={str(expected_sha)[:12]}, vision={prov.get('vision_overall')}/{prov.get('vision_gate')})"
@@ -585,6 +620,7 @@ def main(argv: list[str]) -> int:
     clip_arg = None
     make_arg = None
     strict_flag = True if "--strict" in argv else None
+    ci_skip_look_flag = True if "--allow-ci-skip-look" in argv else None
     pos = []
     i = 0
     while i < len(argv):
@@ -603,7 +639,14 @@ def main(argv: list[str]) -> int:
     if not pos:
         print(json.dumps({"schema": 1, "status": "fail", "summary": "pipeline_guard: needs <Name>"}))
         return 2
-    rep = check_provenance(pos[0], clip_path=clip_arg, make_path=make_arg, strict=strict_flag, root=ROOT)
+    rep = check_provenance(
+        pos[0],
+        clip_path=clip_arg,
+        make_path=make_arg,
+        strict=strict_flag,
+        allow_ci_skip_look=ci_skip_look_flag,
+        root=ROOT,
+    )
     print(json.dumps(rep))
     return 0 if rep["status"] == "pass" else 1
 

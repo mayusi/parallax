@@ -217,6 +217,12 @@ def _infer_proc_air_kind(name, brief):
     return _first_phase(name_toks) or _first_phase(brief_toks) or "jump"
 
 
+def _strip_bracket_metadata(text):
+    """Strip PromptX bracketed metadata tags like `[intent=aggressive; 3-hit combo]` before director parsing."""
+    cleaned = re.sub(r"\[[^\]]*\]", " ", str(text or ""))
+    return re.sub(r"\s+", " ", cleaned).strip()
+
+
 def _is_tumble_clip(clip_path):
     if not clip_path or not os.path.isfile(clip_path):
         return False
@@ -228,9 +234,19 @@ def _is_tumble_clip(clip_path):
         if str(cl.get("rig", "R6")).upper() == "R6":
             t_frames = ((cl.get("joints") or {}).get("Torso") or {}).get("frames") or []
             if t_frames:
+                import math  # noqa: PLC0415
+                import numpy as np  # noqa: PLC0415
                 import clip as C  # noqa: PLC0415
-                if min(float(C.quat_mat(fr[:4])[1, 1]) for fr in t_frames) < 0.70:
+
+                t_mats = [C.quat_mat(fr[:4]) for fr in t_frames]
+                min_up_y = min(float(m[1, 1]) for m in t_mats)
+                if min_up_y < -0.30:
                     return True
+                if len(t_mats) >= 2:
+                    pitches = np.unwrap([math.atan2(float(m[2, 1]), float(m[1, 1])) for m in t_mats])
+                    pitch_span_deg = math.degrees(float(pitches.max() - pitches.min()))
+                    if pitch_span_deg >= 150.0 and min_up_y < 0.10:
+                        return True
     except Exception:
         return False
     return False
@@ -346,6 +362,7 @@ VALID_ENGINES = (
     "hymotion",
     "direct",
     "motionbricks",
+    "loved_adapt",
     "traj-opt",
     "hybrid",
     "proc_blade",
@@ -416,7 +433,9 @@ def _parse_weapon_meta(raw, root=ROOT):
 
 
 def _load_key_poses(raw, brief, root=ROOT):
-    """Load key poses from a JSON file/list or derive balanced default key poses from brief."""
+    """Load key poses (or full pose_author spec dict) from JSON or derive balanced default key poses from brief."""
+    if isinstance(raw, dict) and isinstance(raw.get("keys"), list) and len(raw["keys"]) >= 2:
+        return raw
     if isinstance(raw, list) and len(raw) >= 2:
         return raw
     if isinstance(raw, str) and raw.strip():
@@ -425,14 +444,15 @@ def _load_key_poses(raw, brief, root=ROOT):
             raise FileNotFoundError(f"--key-poses file not found: {raw}")
         with open(cand_p, encoding="utf-8") as fh:
             loaded = json.load(fh)
-        keys = loaded.get("keys") if isinstance(loaded, dict) else loaded
-        if isinstance(keys, list) and len(keys) >= 2:
-            return keys
+        if isinstance(loaded, dict) and isinstance(loaded.get("keys"), list) and len(loaded["keys"]) >= 2:
+            return loaded
+        if isinstance(loaded, list) and len(loaded) >= 2:
+            return loaded
         raise ValueError(f"--key-poses must contain at least 2 key poses: {raw}")
     try:
         import action_director as AD  # noqa: PLC0415
 
-        intent = AD.parse_intent(brief or "combat slash")
+        intent = AD.parse_intent(_strip_bracket_metadata(brief) or "combat slash")
         spec = AD.build_pose_spec(intent)
         if isinstance(spec.get("keys"), list) and len(spec["keys"]) >= 2:
             return spec["keys"]
@@ -753,7 +773,7 @@ def compile_anim_brief(
             if os.path.isfile(os.path.join(dossiers_dir, "sword_slash_set.json")):
                 suggested_dossier = "sword_slash_set"
         elif (
-            bool(all_toks & {"boxing", "jab", "hook", "punch", "uppercut", "cross", "brawler"})
+            bool(all_toks & {"boxing", "jab", "hook", "punch", "uppercut", "cross", "brawler", "muay", "thai"})
             and weapon in (None, "fists", "fist")
             and os.path.isfile(os.path.join(dossiers_dir, "boxing_set.json"))
         ):
@@ -872,6 +892,8 @@ def run_make(
     no_cache=False,
     parallel_candidates=False,
     max_workers=None,
+    legs=None,
+    expressive=None,
 ):
     if not name or not str(name).strip():
         raise ValueError("make requires an animation <Name>")
@@ -882,6 +904,10 @@ def run_make(
     if clip_path is not None and str(clip_path).strip():
         if not _find_clip(name, str(clip_path).strip(), root):
             raise FileNotFoundError(f"explicit --clip path not found: {clip_path}")
+    if legs is not None:
+        legs = str(legs).strip().lower()
+        if legs not in ("fk", "ik"):
+            raise ValueError(f"unknown legs mode {legs!r}; expected fk|ik")
 
     eng_norm = str(engine or "auto").strip().lower()
     eng_aliases = {
@@ -896,6 +922,9 @@ def run_make(
         "pose_first": "pose_author",
         "footsteps-first": "footsteps_first",
         "footsteps": "footsteps_first",
+        "loved_r6_adapt": "loved_adapt",
+        "loved-adapt": "loved_adapt",
+        "loved": "loved_adapt",
     }
     eng_norm = eng_aliases.get(eng_norm, eng_norm)
     if eng_norm not in VALID_ENGINES:
@@ -963,6 +992,9 @@ def run_make(
     feel_info = None
     budget_gate_rep = None
     clean_clip_rep = None
+    clean_clip_unrecovered = False
+    collide_obb_rep = None
+    collide_bar_rep = None
     prod_tools_rep = {}
     verdict_fb_rep = None
     review_page_rel = None
@@ -1024,6 +1056,8 @@ def run_make(
         "footsteps_steps": footsteps_steps,
         "footsteps_stride": footsteps_stride,
         "footsteps_mode": footsteps_mode,
+        "legs": legs,
+        "expressive": bool(expressive),
         "skip_tools": sorted(skipped_set),
         "moveset_spec": moveset_spec,
         "pair_spec": pair_spec,
@@ -1105,13 +1139,13 @@ def run_make(
                 not dossier
                 and (
                     bool(pair_spec)
-                    or engine in ("sync_pair", "pose_author", "footsteps_first")
+                    or engine in ("sync_pair", "pose_author", "footsteps_first", "loved_adapt", "motionbricks")
                     or promptx_spec.get("suggested_engine") == "sync_pair"
                 )
             )
             if not os.path.isfile(d_path):
                 if is_builtin_no_dossier:
-                    b_mode = f"{engine}_builtin" if engine in ("pose_author", "footsteps_first") else "sync_pair_builtin"
+                    b_mode = f"{engine}_builtin" if engine in ("pose_author", "footsteps_first", "loved_adapt", "motionbricks") else "sync_pair_builtin"
                     entry["ran"].append({"command": "dossier", "mode": b_mode, "exit": 0})
                 else:
                     entry["ran"].append({"command": "dossier", "target": d_path.replace("\\", "/"), "exit": 1})
@@ -1171,6 +1205,7 @@ def run_make(
             target_out = os.path.join(root, "build", "animations", f"{name}.clip.json")
             eng = engine
             act_prompt = prompt or promptx_spec.get("enriched_prompt") or brief
+            director_prompt = _strip_bracket_metadata(act_prompt) or _strip_bracket_metadata(brief) or str(brief)
             eng_used = eng
             built_clip = _find_clip(name, str(clip_path).strip(), root) if ((clip_path and str(clip_path).strip()) or reuse_clip) else None
             dossier_obj = None
@@ -1326,35 +1361,115 @@ def run_make(
                     try:
                         import pose_author as PA_ENG  # noqa: PLC0415
 
-                        kp_list = _load_key_poses(key_poses, act_prompt, root=root)
+                        kp_raw = _load_key_poses(key_poses, director_prompt, root=root)
+                        kp_meta = kp_raw if isinstance(kp_raw, dict) else {}
+                        kp_count = len(kp_meta.get("keys") or []) if isinstance(kp_raw, dict) else len(kp_raw)
+                        pa_world_contacts = kp_meta.get("world_contacts")
+                        pa_legs = legs or str(kp_meta.get("legs") or "").strip().lower() or (
+                            "fk" if (eval_cat == "acrobatic" or bool(pa_world_contacts)) else "ik"
+                        )
+                        pa_expressive = bool(expressive) if expressive is not None else bool(kp_meta.get("expressive", False))
+                        pa_use_traj_opt = bool(clean_clip) and (not bool(pa_world_contacts))
                         pa_clip, pa_info = PA_ENG.author_from_key_poses(
-                            kp_list,
+                            kp_raw,
                             name=name,
                             category=eval_cat,
                             clean=True,
                             preserve_exact=True,
-                            use_traj_opt=False,
+                            use_traj_opt=pa_use_traj_opt,
+                            legs=pa_legs,
+                            expressive=pa_expressive,
+                            world_contacts=pa_world_contacts,
                             root=root,
                         )
                         pa_clip["name"] = name
+                        if kp_meta.get("preview_bar") is not None and "preview_bar" not in pa_clip:
+                            pa_clip["preview_bar"] = kp_meta["preview_bar"]
+                        if kp_meta.get("bar_stage") is not None and "bar_stage" not in pa_clip:
+                            pa_clip["bar_stage"] = kp_meta["bar_stage"]
                         pa_clip["source"] = {
                             **(pa_clip.get("source") or {}),
                             "engine": "pose_author",
                             "category": eval_cat,
+                            "legs": pa_legs,
+                            "expressive": pa_expressive,
+                            **({"bar_stage": kp_meta["bar_stage"]} if kp_meta.get("bar_stage") is not None else {}),
+                            **({"preview_bar": kp_meta["preview_bar"]} if kp_meta.get("preview_bar") is not None else {}),
                         }
+                        if pa_info.get("optimizer_used") and "r6_traj_opt" not in tools_executed:
+                            tools_executed.append("r6_traj_opt")
                         os.makedirs(os.path.dirname(target_out), exist_ok=True)
                         with open(target_out, "w", encoding="utf-8", newline="\n") as fh:
                             json.dump(pa_clip, fh, indent=1)
                             fh.write("\n")
                         eng_used = "pose_author"
-                        tournament_info = {"engine": "pose_author", "count": 1, "winner_idx": 0, "key_poses": len(kp_list)}
-                        entry["ran"].append({"command": "pose_author", "exit": 0, "key_poses": len(kp_list), "clean_info": pa_info})
+                        tournament_info = {
+                            "engine": "pose_author",
+                            "count": 1,
+                            "winner_idx": 0,
+                            "key_poses": kp_count,
+                            "legs": pa_legs,
+                            "expressive": pa_expressive,
+                        }
+                        entry["ran"].append({
+                            "command": "pose_author",
+                            "exit": 0,
+                            "key_poses": kp_count,
+                            "legs": pa_legs,
+                            "expressive": pa_expressive,
+                            "clean_info": pa_info,
+                        })
                         tools_executed.append("pose_author")
                         built_clip = target_out
                     except Exception as exc:
                         entry["ran"].append({"command": "pose_author", "exit": 1, "tail": str(exc)[:220]})
                         entry["status"] = "failed"
                         next_action = f"check --key-poses JSON for {name}"
+                        records.append(entry)
+                        break
+
+                # Phase 3 Engine — loved_r6_adapt.py (315 native loved R6 clips with real 60fps slides & whips)
+                if (not built_clip) and (not pair_spec) and eng == "loved_adapt":
+                    try:
+                        import loved_r6_adapt as LRA  # noqa: PLC0415
+
+                        lra_cat = eval_cat if eval_cat in ("combat", "locomotion", "acrobatic", "idle_emote") else None
+                        lra_clip = LRA.adapt_loved_clip(
+                            director_prompt or brief,
+                            name=name,
+                            style=str(eff_intent or style or "proper"),
+                            category=lra_cat,
+                            root=root,
+                        )
+                        lra_clip["name"] = name
+                        lra_clip["source"] = {
+                            **(lra_clip.get("source") or {}),
+                            "engine": "loved_r6_adapt",
+                            "category": eval_cat,
+                        }
+                        os.makedirs(os.path.dirname(target_out), exist_ok=True)
+                        with open(target_out, "w", encoding="utf-8", newline="\n") as fh:
+                            json.dump(lra_clip, fh, indent=1)
+                            fh.write("\n")
+                        eng_used = "loved_r6_adapt"
+                        adapted_from = (lra_clip.get("source") or {}).get("adapted_from")
+                        tournament_info = {
+                            "engine": "loved_r6_adapt",
+                            "count": 1,
+                            "winner_idx": 0,
+                            "adapted_from": adapted_from,
+                        }
+                        entry["ran"].append({
+                            "command": "loved_r6_adapt",
+                            "exit": 0,
+                            "adapted_from": adapted_from,
+                        })
+                        tools_executed.append("loved_r6_adapt")
+                        built_clip = target_out
+                    except Exception as exc:
+                        entry["ran"].append({"command": "loved_r6_adapt", "exit": 1, "tail": str(exc)[:220]})
+                        entry["status"] = "failed"
+                        next_action = f'python kit/anim/loved_r6_adapt.py "{director_prompt}" --name {name}'
                         records.append(entry)
                         break
 
@@ -2173,39 +2288,90 @@ def run_make(
                     try:
                         import motionbricks_bridge as MB  # noqa: PLC0415
 
-                        mb_low = f"{name} {act_prompt}".lower()
-                        if eval_cat == "locomotion":
-                            if "sprint" in mb_low:
-                                mb_kind, mb_spd = "run", 16.0
-                            elif "walk" in mb_low:
-                                mb_kind, mb_spd = "walk", 8.0
-                            else:
-                                mb_kind, mb_spd = "run", 12.0
-                            mb_loop = True
-                        elif eval_cat == "idle_emote":
-                            mb_kind, mb_spd, mb_loop = "idle", 0.0, True
-                        else:
-                            mb_kind, mb_spd, mb_loop = "idle", 0.0, False
-                        mb_dur = 0.80 if mb_loop and eval_cat == "locomotion" else 1.2
-                        mb_fps = 30 if eval_cat == "locomotion" else 60
-                        mb_soma = MB.synthesize_soma_inbetween({"kind": mb_kind, "duration": mb_dur, "speed": mb_spd}, fps=mb_fps)
-                        mb_clip = MB.soma_to_r6_controllers(
-                            mb_soma,
+                        # Build two real R6 anchor clips and synthesize dense ONNX in-betweening
+                        # via motionbricks_bridge.inbetween_r6_clips (NEVER silently fall back to CPU sinusoidal idle!)
+                        clip_a = None
+                        clip_b = None
+                        anchor_source = "loved_r6_adapt"
+                        try:
+                            import loved_r6_adapt as LRA_MB  # noqa: PLC0415
+
+                            mb_hits = LRA_MB.retrieve_loved_clips(
+                                director_prompt or brief,
+                                category=eval_cat if eval_cat in ("combat", "locomotion", "acrobatic", "idle_emote") else None,
+                                top_k=2,
+                                root=root,
+                            )
+                            if mb_hits:
+                                clip_a = LRA_MB.adapt_loved_clip(
+                                    director_prompt or brief,
+                                    name=f"{name}_A",
+                                    clip_id=mb_hits[0]["id"],
+                                    root=root,
+                                )
+                                second_id = mb_hits[1]["id"] if len(mb_hits) >= 2 else mb_hits[0]["id"]
+                                clip_b = LRA_MB.adapt_loved_clip(
+                                    director_prompt or brief,
+                                    name=f"{name}_B",
+                                    clip_id=second_id,
+                                    mirror=(len(mb_hits) < 2),
+                                    root=root,
+                                )
+                        except Exception:
+                            clip_a = None
+                            clip_b = None
+
+                        if clip_a is None or clip_b is None:
+                            import action_director as AD_MB  # noqa: PLC0415
+
+                            anchor_source = "action_director"
+                            int_mb = AD_MB.parse_intent({"prompt": director_prompt, "style": style, "name": name})
+                            if int_mb.get("unsupported"):
+                                raise ValueError(f"MotionBricks needs valid anchor clips for {director_prompt!r}")
+                            clip_a = AD_MB.direct_move({"prompt": director_prompt, "style": style, "name": f"{name}_A"}, rig="R6", r6_backend="cpu", root=root)["clip"]
+                            clip_b = AD_MB.direct_move({"prompt": director_prompt, "style": "proper", "name": f"{name}_B"}, rig="R6", r6_backend="cpu", root=root)["clip"]
+
+                        mb_clip = MB.inbetween_r6_clips(
+                            clip_a,
+                            clip_b,
+                            n_frames=24,
                             name=name,
-                            loop=mb_loop,
-                            priority="Movement" if eval_cat == "locomotion" else "Action",
-                            in_place_speed=mb_spd,
+                            fps=60,
                             backend="cpu",
                             root=root,
                         )
-                        mb_clip["source"] = {**(mb_clip.get("source") or {}), "engine": "motionbricks", "category": eval_cat}
+                        mb_src = mb_clip.get("source") if isinstance(mb_clip.get("source"), dict) else {}
+                        mb_onnx_used = bool(mb_src.get("onnx_used"))
+                        mb_tier = str(mb_src.get("quality_tier") or ("tier2_local_neural" if mb_onnx_used else "tier0_offline_fallback"))
+                        if not mb_onnx_used:
+                            warnings.append(f"motionbricks ONNX model unavailable; fell back to {mb_tier}")
+                        mb_clip["name"] = name
+                        mb_clip["source"] = {
+                            **mb_src,
+                            "engine": "motionbricks_onnx" if mb_onnx_used else "motionbricks",
+                            "category": eval_cat,
+                            "anchor_source": anchor_source,
+                        }
                         os.makedirs(os.path.dirname(target_out), exist_ok=True)
                         with open(target_out, "w", encoding="utf-8", newline="\n") as fh:
                             json.dump(mb_clip, fh, indent=1)
                             fh.write("\n")
-                        eng_used = "motionbricks"
-                        tournament_info = {"engine": "motionbricks", "count": 1, "winner_idx": 0}
-                        entry["ran"].append({"command": "motionbricks", "exit": 0, "kind": mb_kind})
+                        eng_used = "motionbricks_onnx" if mb_onnx_used else "motionbricks"
+                        tournament_info = {
+                            "engine": eng_used,
+                            "count": 1,
+                            "winner_idx": 0,
+                            "onnx_used": mb_onnx_used,
+                            "quality_tier": mb_tier,
+                            "anchor_source": anchor_source,
+                        }
+                        entry["ran"].append({
+                            "command": "motionbricks",
+                            "exit": 0,
+                            "onnx_used": mb_onnx_used,
+                            "quality_tier": mb_tier,
+                            "anchor_source": anchor_source,
+                        })
                         tools_executed.append("motionbricks")
                         built_clip = target_out
                     except Exception as exc:
@@ -2216,12 +2382,93 @@ def run_make(
                         break
 
                 if not built_clip and "direct" in active and eng in ("auto", "direct", "traj-opt", "hybrid"):
+                    # Check whether action_director actually supports this prompt instead of silently falling back to diagonal_kesa
+                    _direct_unsupported: list[str] = []
+                    try:
+                        import action_director as AD_CHK  # noqa: PLC0415
+
+                        _chk_intent = AD_CHK.parse_intent({"prompt": director_prompt, "style": style, "name": name})
+                        _direct_unsupported = list(_chk_intent.get("unsupported") or [])
+                    except Exception:
+                        _direct_unsupported = []
+
+                    if _direct_unsupported:
+                        # On auto mode, try high-confidence loved_r6_adapt retrieval before failing unsupported
+                        _lra_matched = False
+                        if eng == "auto":
+                            try:
+                                import loved_r6_adapt as LRA_FB  # noqa: PLC0415
+
+                                _lra_cat = eval_cat if eval_cat in ("combat", "locomotion", "acrobatic", "idle_emote") else None
+                                _lra_hits = LRA_FB.retrieve_loved_clips(
+                                    director_prompt or brief,
+                                    category=_lra_cat,
+                                    top_k=3,
+                                    min_score=0.72,
+                                    root=root,
+                                )
+                                if _lra_hits:
+                                    _lra_clip = LRA_FB.adapt_loved_clip(
+                                        director_prompt or brief,
+                                        name=name,
+                                        style=str(eff_intent or style or "proper"),
+                                        clip_id=_lra_hits[0]["id"],
+                                        root=root,
+                                    )
+                                    _lra_clip["name"] = name
+                                    _lra_clip["source"] = {
+                                        **(_lra_clip.get("source") or {}),
+                                        "engine": "loved_r6_adapt",
+                                        "category": eval_cat,
+                                    }
+                                    os.makedirs(os.path.dirname(target_out), exist_ok=True)
+                                    with open(target_out, "w", encoding="utf-8", newline="\n") as fh:
+                                        json.dump(_lra_clip, fh, indent=1)
+                                        fh.write("\n")
+                                    eng_used = "loved_r6_adapt"
+                                    tournament_info = {
+                                        "engine": "loved_r6_adapt",
+                                        "count": 1,
+                                        "winner_idx": 0,
+                                        "adapted_from": (_lra_clip.get("source") or {}).get("adapted_from"),
+                                        "retrieval_score": _lra_hits[0].get("score"),
+                                    }
+                                    entry["ran"].append({
+                                        "command": "loved_r6_adapt",
+                                        "exit": 0,
+                                        "adapted_from": (_lra_clip.get("source") or {}).get("adapted_from"),
+                                        "retrieval_score": _lra_hits[0].get("score"),
+                                    })
+                                    tools_executed.append("loved_r6_adapt")
+                                    built_clip = target_out
+                                    _lra_matched = True
+                            except Exception:
+                                _lra_matched = False
+
+                        if not _lra_matched:
+                            _unsup_msg = "; ".join(_direct_unsupported[:2])
+                            entry["status"] = "unsupported"
+                            entry["ran"].append({
+                                "command": "direct",
+                                "exit": 1,
+                                "unsupported": _direct_unsupported,
+                                "tail": f"unsupported prompt: {_unsup_msg}",
+                            })
+                            next_action = (
+                                f"Prompt {director_prompt!r} is unsupported by built-in templates ({_unsup_msg}). "
+                                f"Use --from-video <reference.mp4>, --engine pose_author --key-poses <poses.json>, "
+                                f"or --engine loved_adapt to adapt a native loved R6 clip."
+                            )
+                            records.append(entry)
+                            break
+
+                if not built_clip and "direct" in active and eng in ("auto", "direct", "traj-opt", "hybrid"):
                     style_pool = [style] + [s for s in ("snappy", "heavy", "aggressive") if s != style]
                     if vf_edits:
                         try:
                             import action_director as AD_VF  # noqa: PLC0415
 
-                            _d_intent = AD_VF.parse_intent({"prompt": act_prompt, "style": style, "name": name})
+                            _d_intent = AD_VF.parse_intent({"prompt": director_prompt, "style": style, "name": name})
                             if _d_intent.get("category") != "locomotion":
                                 _d_spec0 = AD_VF.build_pose_spec(_d_intent)
                                 _, _d_app = _apply_verdict_feedback_route("direct", _d_spec0, vf_edits)
@@ -2239,7 +2486,7 @@ def run_make(
                             try:
                                 import action_director as AD_RUN  # noqa: PLC0415
 
-                                spec_in = {"prompt": act_prompt, "rig": "R6", "style": st_k, "name": name}
+                                spec_in = {"prompt": director_prompt, "rig": "R6", "style": st_k, "name": name}
                                 d_int = AD_RUN.parse_intent(spec_in)
                                 pose_ov = None
                                 if d_int.get("category") != "locomotion":
@@ -2253,7 +2500,7 @@ def run_make(
                             except Exception:
                                 built_ok = False
                         if not built_ok:
-                            d_res = _run_py(["kit/anim/action_director.py", act_prompt, "--out", c_path, "--style", st_k], root)
+                            d_res = _run_py(["kit/anim/action_director.py", director_prompt, "--out", c_path, "--style", st_k], root)
                             built_ok = (d_res["exit"] == 0) and os.path.isfile(c_path)
                         if built_ok and os.path.isfile(c_path):
                             if cand_n == 1:
@@ -2349,6 +2596,8 @@ def run_make(
                                 smpl_seed = cache_map["locomotion"]
                     if smpl_seed:
                         opt_c = RTO.optimize_from_smpl(smpl_seed, category=eval_cat, name=name, root=root)
+                        if "r6_traj_opt" not in tools_executed:
+                            tools_executed.append("r6_traj_opt")
                     elif seed_c is not None:
                         # Preserve human dynamics on HY-Motion/SMPL seeds (50 Adam + 40 L-BFGS matches DodgeRoll hybrid)
                         is_hy_seed = eng_used == "hymotion" or str((seed_c.get("source") or {}).get("engine") or "").startswith("hy-motion")
@@ -2362,6 +2611,8 @@ def run_make(
                                     opt_c = opt_lite
                         else:
                             opt_c = RTO.optimize_clip(seed_c, category=eval_cat, name=name, root=root)
+                        if "r6_traj_opt" not in tools_executed:
+                            tools_executed.append("r6_traj_opt")
                     else:
                         opt_c = None
 
@@ -2477,21 +2728,23 @@ def run_make(
                         import score_license as SL  # noqa: PLC0415
 
                         fb_path = built_clip + ".direct_fb.json"
-                        fb_res = _run_py(["kit/anim/action_director.py", act_prompt, "--out", fb_path, "--style", style], root)
+                        fb_res = _run_py(["kit/anim/action_director.py", director_prompt, "--out", fb_path, "--style", style], root)
                         if fb_res["exit"] == 0 and os.path.isfile(fb_path):
                             fb_c = C.load_clip(fb_path)
                             fb_av = AV.score_clip(fb_c, rig=rig_chk, category=eval_cat, root=root)
                             fb_vr = VR.validate_clip(fb_c, rig=rig_chk, category=eval_cat, root=root)
                             cur_j = _judge_clip_all(built_clip, root)
                             fb_j = _judge_clip_all(fb_path, root)
+                            cur_gate = "FAIL" if _vision_blocked(cur_av, eval_cat) else str(cur_av.get("gate") or "WARN").upper()
+                            fb_gate = "FAIL" if _vision_blocked(fb_av, eval_cat) else str(fb_av.get("gate") or "WARN").upper()
                             cur_key = SL.candidate_rank_key({
-                                "gate": "FAIL" if _vision_blocked(cur_av, eval_cat) else "PASS",
+                                "gate": cur_gate,
                                 "vr_ok": bool(cur_vr.get("pass")),
                                 "artifact_cost": float(cur_j.get("artifact_cost") or 0.0),
                                 "score": float(cur_av.get("overall") or 0.0),
                             }, root=root)
                             fb_key = SL.candidate_rank_key({
-                                "gate": "FAIL" if _vision_blocked(fb_av, eval_cat) else "PASS",
+                                "gate": fb_gate,
                                 "vr_ok": bool(fb_vr.get("pass")),
                                 "artifact_cost": float(fb_j.get("artifact_cost") or 0.0),
                                 "score": float(fb_av.get("overall") or 0.0),
@@ -2709,12 +2962,17 @@ def run_make(
                         )
                         if clean_clip or contact_or_bal_fail:
                             mode_lbl = "explicit" if clean_clip else "auto_recovery"
+                            pre_src = c_pre.get("source") if isinstance(c_pre.get("source"), dict) else {}
+                            has_wc = bool(pre_src.get("world_contacts") or c_pre.get("preview_bar") or pre_src.get("bar_stage"))
+                            use_opt_cl = bool(clean_clip) and (not has_wc)
                             c_cleaned, cl_info = PA_CL.clean_clip(
                                 c_pre,
                                 category=eval_cat,
-                                use_traj_opt=False,
+                                use_traj_opt=use_opt_cl,
                                 root=root,
                             )
+                            if cl_info.get("optimizer_used") and "r6_traj_opt" not in tools_executed:
+                                tools_executed.append("r6_traj_opt")
                             improved_or_kept = (
                                 (clean_clip and cl_info["after_problems"] <= cl_info["before_problems"])
                                 or (cl_info["after_problems"] < cl_info["before_problems"])
@@ -2727,12 +2985,27 @@ def run_make(
                                 with open(built_clip, "w", encoding="utf-8", newline="\n") as _fh:
                                     json.dump(c_cleaned, _fh, indent=1)
                                     _fh.write("\n")
+                            clean_passed = bool(cl_info.get("pass", True))
+                            clean_unrecovered = (not clean_passed) and (
+                                (not improved_or_kept) or int(cl_info.get("after_problems") or 0) > 0
+                            )
+                            if not clean_passed:
+                                warnings.append(
+                                    f"pose_author.clean_clip returned pass=False (after_problems={cl_info.get('after_problems')}, kept={improved_or_kept})"
+                                )
+                            if clean_unrecovered and clean_clip:
+                                clean_clip_unrecovered = True
                             clean_clip_rep = {
                                 "mode": mode_lbl,
                                 "kept": bool(improved_or_kept),
+                                "unrecovered": bool(clean_unrecovered),
                                 **cl_info,
                             }
-                            entry["ran"].append({"command": "pose_author_clean", "exit": 0, **clean_clip_rep})
+                            entry["ran"].append({
+                                "command": "pose_author_clean",
+                                "exit": 0 if clean_passed else 1,
+                                **clean_clip_rep,
+                            })
                             tools_executed.append("pose_author.clean_clip")
                     except Exception as exc:
                         warnings.append(f"pose_author.clean_clip skipped: {exc}")
@@ -2814,6 +3087,8 @@ def run_make(
                     elif eval_cat == "combat":
                         rep_res = _run_py(["kit/anim/combat_polish.py", built_clip, "--out", rep_tmp, "--weight", "medium"], root)
                         rep_kind = "combat_polish"
+                        if "combat_polish" not in tools_executed:
+                            tools_executed.append("combat_polish")
                     else:
                         rep_res = _run_py(
                             [
@@ -2826,6 +3101,8 @@ def run_make(
                             root,
                         )
                         rep_kind = "traj_opt"
+                        if "r6_traj_opt" not in tools_executed:
+                            tools_executed.append("r6_traj_opt")
                     if rep_res["exit"] == 0 and os.path.isfile(rep_tmp):
                         old_m_ok = _run_py(["kit/anim/metrics.py", built_clip], root)["exit"] == 0
                         new_m_ok = _run_py(["kit/anim/metrics.py", rep_tmp], root)["exit"] == 0
@@ -3078,6 +3355,55 @@ def run_make(
                 except Exception as exc:
                     warnings.append(f"budget_gate skipped: {exc}")
 
+            # Phase 4: Full 3D OBB torso-vs-limb + prop/bar collision gate (`collide.py`)
+            collide_fail = False
+            if "collide" not in skipped_set:
+                try:
+                    import clip as C_COL  # noqa: PLC0415
+                    import collide as COL_MOD  # noqa: PLC0415
+
+                    c_col = C_COL.load_clip(built_clip)
+                    if str(c_col.get("rig", "")).upper() == "R6":
+                        rig_col = C_COL.load_rig("R6", root=root)
+                        collide_obb_rep = COL_MOD.check_torso_limb_obb(c_col, rig=rig_col)
+                        collide_bar_rep = COL_MOD.check_prop_bar_contact(c_col, rig=rig_col)
+                        bar_fail = bool(collide_bar_rep.get("has_bar")) and (not bool(collide_bar_rep.get("passed")))
+                        obb_hard_fail = (
+                            (bool(strict_contracts) and not bool(collide_obb_rep.get("passed")))
+                            or ((not is_tumble_clip) and float(collide_obb_rep.get("worst_depth") or 0.0) > 1.35)
+                        )
+                        if not bool(collide_obb_rep.get("passed")):
+                            warnings.append(
+                                f"collide_obb: {collide_obb_rep.get('worst_limb')} overlaps Torso by "
+                                f"{float(collide_obb_rep.get('worst_depth') or 0.0):.3f} st (> {collide_obb_rep.get('max_depth_limit')})"
+                            )
+                        if bar_fail:
+                            warnings.append(
+                                f"collide_bar FAILED: {'; '.join(collide_bar_rep.get('violations') or [])}"
+                            )
+                        collide_fail = bool(bar_fail or obb_hard_fail)
+                        entry["ran"].append({
+                            "command": "collide_obb",
+                            "exit": 1 if obb_hard_fail else 0,
+                            "passed": collide_obb_rep.get("passed"),
+                            "worst_depth": collide_obb_rep.get("worst_depth"),
+                            "worst_limb": collide_obb_rep.get("worst_limb"),
+                            "violations": collide_obb_rep.get("violations") or [],
+                        })
+                        tools_executed.append("collide_obb")
+                        entry["ran"].append({
+                            "command": "collide_bar",
+                            "exit": 1 if bar_fail else 0,
+                            "has_bar": collide_bar_rep.get("has_bar"),
+                            "passed": collide_bar_rep.get("passed"),
+                            "min_body_clearance": collide_bar_rep.get("min_body_clearance"),
+                            "max_hand_bar_err": collide_bar_rep.get("max_hand_bar_err"),
+                            "violations": collide_bar_rep.get("violations") or [],
+                        })
+                        tools_executed.append("collide_bar")
+                except Exception as exc:
+                    warnings.append(f"collide_obb/bar check skipped: {exc}")
+
             # Idea 1: For golden weapon procedural moves (`proc_blade`, `proc_strike`) passing structural contracts +
             # in_hand + validate_r6, do not let anim_vision heuristic WARN/LOW_LINE_OF_ACTION override hard structural passes.
             effective_vision_fail = vision_fail
@@ -3086,7 +3412,21 @@ def run_make(
                 if (vision_rep or {}).get("gate") != "FAIL" and not (v_flags_set & {"NO_GROUND_CONTACT", "FROZEN_POSE", "SOCKET_DETACH"}):
                     effective_vision_fail = False
 
-            if m_res["exit"] != 0 or not pg_pass or vr_fail or ih_fail or effective_vision_fail or dm_crash or contracts_fail or moveset_fail or budget_fail:
+            # If clean_clip returned pass=False and was unrecovered (and validate_r6 also did not recover), do not silently pass
+            clean_gate_fail = bool(clean_clip_unrecovered and vr_fail)
+            if (
+                m_res["exit"] != 0
+                or not pg_pass
+                or vr_fail
+                or ih_fail
+                or effective_vision_fail
+                or dm_crash
+                or contracts_fail
+                or moveset_fail
+                or budget_fail
+                or collide_fail
+                or clean_gate_fail
+            ):
                 entry["status"] = "failed"
                 next_action = f"lune run kit anim sheet {name}"
                 records.append(entry)
@@ -3160,12 +3500,16 @@ def run_make(
                         if str(d).startswith(("PIXEL_", "MISSING_OR_EMPTY_SHEET", "LOW_RES_SHEET", "BLANK_OR_FLAT_SHEET", "CORRUPT_SHEET"))
                     ]
                     offline_pixel_fail = bool(px_defects or sheet_defects)
-                    vlm_hard_fail = (bool(vlm_rep.get("vlm_called")) and not bool(vlm_rep.get("pass"))) or offline_pixel_fail
+                    vlm_rejected = bool(vlm_rep.get("vlm_called")) and str(vlm_rep.get("vlm_status") or "").lower() == "fail"
+                    vlm_hard_fail = vlm_rejected or offline_pixel_fail
                     entry["ran"].append({
                         "command": "vlm_critic",
                         "exit": 0 if not vlm_hard_fail else 1,
+                        "status": vlm_rep.get("status"),
+                        "vlm_status": vlm_rep.get("vlm_status"),
                         "vlm_called": vlm_rep.get("vlm_called"),
                         "pass": vlm_rep.get("pass"),
+                        "needs_owner_eye": vlm_rep.get("needs_owner_eye"),
                         "pixel_defects": px_defects,
                         "defects": vlm_rep.get("defects") or [],
                         "report": os.path.relpath(vlm_out, root).replace("\\", "/"),
@@ -3239,6 +3583,23 @@ def run_make(
         entry["duration_s"] = stage_timings[st]
         records.append(entry)
 
+    visual_review_skipped = bool(
+        ("look" in skipped_set)
+        or ("visual_review" in skipped_set)
+        or ((not dry_run) and ("visual_review" not in tools_executed))
+    )
+    needs_owner_eye = bool(
+        visual_review_skipped
+        or (
+            isinstance(vlm_rep, dict)
+            and (
+                bool(vlm_rep.get("needs_owner_eye"))
+                or str(vlm_rep.get("status") or "").lower() == "uncertain"
+                or str(vlm_rep.get("vlm_status") or "").lower() == "uncertain"
+            )
+        )
+    )
+
     provenance = None
     judge_summary = None
     if not dry_run and final_clip and os.path.isfile(final_clip):
@@ -3260,11 +3621,16 @@ def run_make(
             "structural_contracts_failures": (contracts_rep or {}).get("failures") or [],
             "r6_vocab_pass": ((contracts_rep or {}).get("checks") or {}).get("r6_vocab", {}).get("pass") if isinstance(contracts_rep, dict) else None,
             "pose_sheet": pose_sheet_rel,
+            "visual_review_skipped": visual_review_skipped,
+            "needs_owner_eye": needs_owner_eye,
+            "vlm_critic_status": (vlm_rep or {}).get("status"),
             "vlm_critic_pass": (vlm_rep or {}).get("pass"),
             "vlm_critic_called": (vlm_rep or {}).get("vlm_called"),
             "vlm_pixel_defects": list((((vlm_rep or {}).get("pixel_audit") or {}).get("defects") or [])) if isinstance(vlm_rep, dict) else [],
             "rounds_run": rounds_run,
             "tools_executed": tools_executed,
+            **({"collide_obb": collide_obb_rep} if collide_obb_rep else {}),
+            **({"collide_bar": collide_bar_rep} if collide_bar_rep else {}),
             **({"feel": feel_info} if feel_info else {}),
             **({"budget_gate": budget_gate_rep} if budget_gate_rep else {}),
             **({"clean_clip": clean_clip_rep} if clean_clip_rep else {}),
@@ -3276,7 +3642,9 @@ def run_make(
         }
 
     early_owner_stop = any(r["status"] == "owner_stop" and r.get("stage") != "verdict" for r in records)
-    if any(r["status"] == "failed" for r in records):
+    if any(r["status"] == "unsupported" for r in records):
+        init_status = "unsupported"
+    elif any(r["status"] == "failed" for r in records):
         init_status = "fail"
     elif early_owner_stop:
         init_status = "owner_stop"
@@ -3294,6 +3662,8 @@ def run_make(
         "dossier": dossier_name,
         "category": category,
         "dry_run": dry_run,
+        "visual_review_skipped": visual_review_skipped,
+        "needs_owner_eye": needs_owner_eye,
         "elapsed_s": elapsed_s,
         "stage_timings": stage_timings,
         "updated_at": datetime.datetime.now(datetime.timezone.utc).isoformat().replace("+00:00", "Z"),
@@ -3320,7 +3690,7 @@ def run_make(
     gates_defaults = _stage_defaults(anim, "gates")
     if (
         not dry_run
-        and rec["status"] != "fail"
+        and rec["status"] not in ("fail", "unsupported")
         and provenance is not None
         and "guard" in gates_defaults
         and "guard" not in skipped_set
@@ -3455,7 +3825,7 @@ def main(argv):
         "--style", "--engine", "--candidates", "--polish-rounds",
         "--intent", "--footwork", "--vlm-mode", "--change", "--moveset", "--pair-spec",
         "--hitstop-frames", "--sfx-times", "--weapon-meta", "--key-poses",
-        "--steps", "--stride", "--footsteps-mode", "--max-workers",
+        "--steps", "--stride", "--footsteps-mode", "--max-workers", "--legs",
     }
     while i < len(argv):
         if argv[i] in flags_with_val:
@@ -3524,6 +3894,8 @@ def main(argv):
             no_cache="--no-cache" in argv,
             parallel_candidates="--parallel-candidates" in argv,
             max_workers=int(mw_flag) if mw_flag is not None else None,
+            legs=_flag(argv, "--legs"),
+            expressive=(True if "--expressive" in argv else (False if "--no-expressive" in argv else None)),
         )
     except (ValueError, FileNotFoundError) as e:
         print(json.dumps({"schema": 1, "status": "fail", "summary": f"anim make: {e}", "next_action": 'lune run kit anim make <Name> "<brief>"'}))

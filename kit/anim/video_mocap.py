@@ -641,6 +641,265 @@ def retarget_to_r15_clip(
     }
 
 
+def _joint_bend_deg(a: np.ndarray, b: np.ndarray, c: np.ndarray) -> np.ndarray:
+    """Compute anatomical flex angle in degrees at joint ``b`` (0 = straight, 90 = right angle, 150 = tight tuck)."""
+    v1 = np.asarray(b, dtype=float) - np.asarray(a, dtype=float)
+    v2 = np.asarray(c, dtype=float) - np.asarray(b, dtype=float)
+    n1 = np.linalg.norm(v1, axis=-1, keepdims=True)
+    n2 = np.linalg.norm(v2, axis=-1, keepdims=True)
+    u1 = np.where(n1 > 1e-6, v1 / np.maximum(n1, 1e-6), np.array([0.0, -1.0, 0.0]))
+    u2 = np.where(n2 > 1e-6, v2 / np.maximum(n2, 1e-6), np.array([0.0, -1.0, 0.0]))
+    # When limb is straight, v1 (prox->mid) and v2 (mid->dist) point in the SAME direction -> dot = +1 -> bend = 0 deg
+    dots = np.clip(np.sum(u1 * u2, axis=-1), -1.0, 1.0)
+    return np.degrees(np.arccos(dots))
+
+
+def extract_landmark_bend_angles(world_3d: np.ndarray | dict[str, Any] | list[Any]) -> dict[str, np.ndarray]:
+    """Extract per-frame elbow and knee flex angles (degrees, 0=straight) from 3D landmarks."""
+    arr = _normalize_landmarks_array(world_3d)
+    return {
+        "right_elbow_deg": _joint_bend_deg(arr[:, MP["r_shoulder"]], arr[:, MP["r_elbow"]], arr[:, MP["r_wrist"]]),
+        "left_elbow_deg": _joint_bend_deg(arr[:, MP["l_shoulder"]], arr[:, MP["l_elbow"]], arr[:, MP["l_wrist"]]),
+        "right_knee_deg": _joint_bend_deg(arr[:, MP["r_hip"]], arr[:, MP["r_knee"]], arr[:, MP["r_ankle"]]),
+        "left_knee_deg": _joint_bend_deg(arr[:, MP["l_hip"]], arr[:, MP["l_knee"]], arr[:, MP["l_ankle"]]),
+    }
+
+
+def _load_r6_vocab_slide_bounds(category: str = "combat", root: str = ROOT) -> dict[str, tuple[float, float, float]]:
+    """Load calibrated R6 loved slide (p10, p50, p90) bounds from ``assets/animations/calibration/r6_vocab.json``."""
+    defaults: dict[str, tuple[float, float, float]] = {
+        "Right Arm": (0.45, 0.88, 1.35),
+        "Left Arm": (0.40, 0.85, 1.45),
+        "Right Leg": (0.25, 0.95, 1.55),
+        "Left Leg": (0.25, 0.92, 1.52),
+    }
+    base = root or ROOT
+    vpath = os.path.join(base, "assets", "animations", "calibration", "r6_vocab.json")
+    if not os.path.isfile(vpath):
+        vpath = os.path.join(ROOT, "assets", "animations", "calibration", "r6_vocab.json")
+    if not os.path.isfile(vpath):
+        return defaults
+    try:
+        with open(vpath, encoding="utf-8") as fh:
+            vocab = json.load(fh)
+        cats = vocab.get("categories") or {}
+        cat_key = str(category or "combat").lower()
+        if cat_key not in cats:
+            cat_key = "combat" if "combat" in cats else next(iter(cats), "")
+        cat_data = cats.get(cat_key) or {}
+        out = dict(defaults)
+        for limb in ("Right Arm", "Left Arm", "Right Leg", "Left Leg"):
+            sp = (cat_data.get(limb) or {}).get("slide_p95")
+            if isinstance(sp, dict) and "p90" in sp:
+                p10 = float(sp.get("p10", defaults[limb][0]))
+                p50 = float(sp.get("p50", defaults[limb][1]))
+                p90 = float(sp.get("p90", defaults[limb][2]))
+                out[limb] = (max(0.05, p10), max(p10 + 0.05, p50), max(p50 + 0.05, p90))
+        return out
+    except (OSError, ValueError, TypeError):
+        return defaults
+
+
+def _smooth_1d(arr: np.ndarray, passes: int = 2) -> np.ndarray:
+    """Zero-phase 3-tap temporal smoothing preserving endpoints."""
+    x = np.asarray(arr, dtype=float).copy()
+    if len(x) < 3:
+        return x
+    for _ in range(max(1, int(passes))):
+        nxt = x.copy()
+        nxt[1:-1] = 0.25 * x[:-2] + 0.50 * x[1:-1] + 0.25 * x[2:]
+        x = nxt
+    return x
+
+
+def _infer_bend_from_clip(clip: dict[str, Any], n: int) -> dict[str, np.ndarray]:
+    """Infer elbow/knee bend proxies (degrees) from an R6 clip when raw 3D landmarks are not passed."""
+    src_bends = (clip.get("source") or {}).get("mocap_bends")
+    if isinstance(src_bends, dict) and all(k in src_bends for k in ("right_elbow_deg", "left_elbow_deg", "right_knee_deg", "left_knee_deg")):
+        idx_out = np.linspace(0.0, 1.0, n)
+        res: dict[str, np.ndarray] = {}
+        for k in ("right_elbow_deg", "left_elbow_deg", "right_knee_deg", "left_knee_deg"):
+            raw = np.asarray(src_bends[k], dtype=float)
+            idx_in = np.linspace(0.0, 1.0, max(1, len(raw)))
+            res[k] = np.interp(idx_out, idx_in, raw) if len(raw) else np.zeros(n, dtype=float)
+        return res
+
+    joints = clip.get("joints") or {}
+    out: dict[str, np.ndarray] = {}
+    for key, jname in (
+        ("right_elbow_deg", "Right Arm"),
+        ("left_elbow_deg", "Left Arm"),
+        ("right_knee_deg", "Right Leg"),
+        ("left_knee_deg", "Left Leg"),
+    ):
+        frames = (joints.get(jname) or {}).get("frames") or []
+        if len(frames) != n:
+            out[key] = np.zeros(n, dtype=float)
+            continue
+        ang_arr = np.zeros(n, dtype=float)
+        for i, fr in enumerate(frames):
+            R = C.quat_mat(fr[:4])
+            # Forward lift of limb (-Y axis pitched toward -Z forward) proxies joint flexion
+            down_loc = R @ np.array([0.0, -1.0, 0.0], dtype=float)
+            fwd_lift = max(0.0, float(-down_loc[2]))
+            up_lift = max(0.0, float(down_loc[1] + 0.35))
+            ang_arr[i] = float(np.clip((fwd_lift * 85.0 + up_lift * 55.0), 0.0, 130.0))
+        out[key] = ang_arr
+    return out
+
+
+def apply_r6_slide_translation(
+    clip: dict[str, Any],
+    rig: dict[str, Any] | None = None,
+    root: str = ROOT,
+    *,
+    landmarks: np.ndarray | dict[str, Any] | list[Any] | None = None,
+    category: str = "combat",
+    contact_anchor: dict[str, Any] | None = None,
+) -> dict[str, Any]:
+    """Apply calibrated Moon-Animator R6 bidirectional limb-slide translation driven by elbow/knee bends.
+
+    Bending elbows slides R6 arms inward/forward (and slightly down); bending knees slides R6 legs
+    ``+Y/-Z`` (fake bent knees) strictly within ``r6_vocab`` p10-p90 loved bounds. Optional
+    ``contact_anchor`` pins floor or bar contacts cleanly after sliding.
+    """
+    if clip.get("rig") != "R6":
+        return clip
+    rig_root = _rig_root(root, "R6")
+    r6_rig = rig or C.load_rig("R6", root=rig_root)
+    joints = clip.get("joints") or {}
+    n = len(clip.get("times") or [])
+    if n < 2 or "Torso" not in joints:
+        return clip
+
+    if landmarks is not None:
+        raw_bends = extract_landmark_bend_angles(landmarks)
+        t_out = np.linspace(0.0, 1.0, n)
+        bends: dict[str, np.ndarray] = {}
+        for k, v in raw_bends.items():
+            t_in = np.linspace(0.0, 1.0, max(1, len(v)))
+            bends[k] = _smooth_1d(np.interp(t_out, t_in, v), passes=2)
+    else:
+        bends = {k: _smooth_1d(v, passes=2) for k, v in _infer_bend_from_clip(clip, n).items()}
+
+    bounds = _load_r6_vocab_slide_bounds(category=category, root=rig_root)
+
+    # 1. Elbow bends -> bidirectional inward/forward R6 arm slides (Torso char frame: +X right, +Y up, -Z fwd)
+    arm_max_slides: dict[str, float] = {}
+    for limb, bend_k, sign_x in (("Right Arm", "right_elbow_deg", 1.0), ("Left Arm", "left_elbow_deg", -1.0)):
+        fr = (joints.get(limb) or {}).get("frames")
+        if not fr or len(fr) != n:
+            continue
+        p10, p50, p90 = bounds[limb]
+        max_mag = min(p90, 1.25)
+        b_deg = bends[bend_k]
+        # Normalized elbow flexion in [0, 1]: starts sliding gently at 15 deg, peaks at ~120 deg
+        b_norm = np.clip((b_deg - 15.0) / 105.0, 0.0, 1.0)
+        # Calibrated direction: inward toward chest (-sign_x), slightly down (-Y), forward (-Z)
+        base_dir = np.array([-sign_x * 0.42, -0.22, -0.58], dtype=float)
+        base_dir = base_dir / max(float(np.linalg.norm(base_dir)), 1e-9)
+        target_mag = np.where(b_norm > 0.05, p10 * 0.35 + (min(p90 * 0.82, max_mag) - p10 * 0.35) * b_norm, 0.0)
+        slides = np.zeros((n, 3), dtype=float)
+        for i in range(n):
+            cur_p = np.asarray(fr[i][4:7], dtype=float)
+            add_v = base_dir * float(target_mag[i])
+            comb = cur_p + add_v
+            mag = float(np.linalg.norm(comb))
+            if mag > max_mag:
+                comb = comb * (max_mag / mag)
+            slides[i] = comb
+        for axis in range(3):
+            slides[:, axis] = _smooth_1d(slides[:, axis], passes=1)
+        for i in range(n):
+            fr[i] = list(fr[i][:4]) + [round(float(slides[i, 0]), 5), round(float(slides[i, 1]), 5), round(float(slides[i, 2]), 5)]
+        arm_max_slides[limb] = round(float(np.linalg.norm(slides, axis=1).max()), 4)
+
+    # 2. Knee bends -> R6 leg +Y (tuck up) / -Z (knee forward) slides within r6_vocab p10-p90 bounds
+    leg_max_slides: dict[str, float] = {}
+    for limb, bend_k in (("Right Leg", "right_knee_deg"), ("Left Leg", "left_knee_deg")):
+        fr = (joints.get(limb) or {}).get("frames")
+        if not fr or len(fr) != n:
+            continue
+        p10, p50, p90 = bounds[limb]
+        max_mag = min(p90, 1.35)
+        b_deg = bends[bend_k]
+        b_norm = np.clip((b_deg - 10.0) / 110.0, 0.0, 1.0)
+        # r6_vocab median leg-bend slide: +Y (up into hip) and -Z (forward in char space)
+        base_dir = np.array([0.0, 0.72, -0.69], dtype=float)
+        base_dir = base_dir / max(float(np.linalg.norm(base_dir)), 1e-9)
+        target_mag = np.where(b_norm > 0.05, max(0.08, p10 * 0.4) + (min(p90 * 0.80, max_mag) - max(0.08, p10 * 0.4)) * b_norm, 0.0)
+        slides = np.zeros((n, 3), dtype=float)
+        for i in range(n):
+            cur_p = np.asarray(fr[i][4:7], dtype=float)
+            add_v = base_dir * float(target_mag[i])
+            comb = cur_p + add_v
+            # Keep tucked knee strictly within +Y / -Z and r6_vocab p90 ceiling
+            mag = float(np.linalg.norm(comb))
+            if mag > max_mag:
+                comb = comb * (max_mag / mag)
+            slides[i] = comb
+        for axis in range(3):
+            slides[:, axis] = _smooth_1d(slides[:, axis], passes=1)
+        for i in range(n):
+            fr[i] = list(fr[i][:4]) + [round(float(slides[i, 0]), 5), round(float(slides[i, 1]), 5), round(float(slides[i, 2]), 5)]
+        leg_max_slides[limb] = round(float(np.linalg.norm(slides, axis=1).max()), 4)
+
+    # 3. Optional floor or bar contact anchoring
+    anchor_mode = "none"
+    anchor_cfg = dict(contact_anchor) if isinstance(contact_anchor, dict) else {}
+    bar_stage = anchor_cfg.get("bar_stage") or clip.get("preview_bar")
+    if bar_stage is not None and len(bar_stage) >= 3:
+        anchor_mode = "bar"
+        schema = RS.load_schema("R6", root=rig_root)
+        bar_ch = RS.stage_to_char(bar_stage, hrp_y=schema.hrp_height)
+        W = C.world_frames(clip, r6_rig)
+        hand_loc = np.array([0.0, -0.9, 0.0, 1.0], dtype=float)
+        for limb in ("Right Arm", "Left Arm"):
+            fr = (joints.get(limb) or {}).get("frames")
+            if not fr or len(fr) != n:
+                continue
+            max_arm_mag = min(bounds[limb][2], 1.35)
+            for i in range(n):
+                R_t = W[i]["Torso"][:3, :3]
+                hand_w = (W[i][limb] @ hand_loc)[:3]
+                # Target lies on the horizontal X-bar at (hand_w.x, bar_ch.y, bar_ch.z)
+                delta_w = np.array([0.0, float(bar_ch[1] - hand_w[1]), float(bar_ch[2] - hand_w[2])], dtype=float)
+                delta_t = R_t.T @ delta_w
+                new_p = np.asarray(fr[i][4:7], dtype=float) + delta_t
+                mag = float(np.linalg.norm(new_p))
+                if mag > max_arm_mag:
+                    new_p = new_p * (max_arm_mag / mag)
+                fr[i] = list(fr[i][:4]) + [round(float(v), 5) for v in new_p]
+    elif anchor_cfg.get("mode") == "floor" or "floor_y" in anchor_cfg:
+        anchor_mode = "floor"
+        floor_y = float(anchor_cfg.get("floor_y", C.rest_ground(r6_rig, C.feet_of(r6_rig)) or -3.0))
+        W = C.world_frames(clip, r6_rig)
+        sole_loc = np.array([0.0, -1.0, 0.0, 1.0], dtype=float)
+        t_fr = joints["Torso"]["frames"]
+        for i in range(n):
+            low_y = min(
+                float((W[i]["Right Leg"] @ sole_loc)[1]) if "Right Leg" in W[i] else floor_y,
+                float((W[i]["Left Leg"] @ sole_loc)[1]) if "Left Leg" in W[i] else floor_y,
+            )
+            if low_y < floor_y - 0.02:
+                t_fr[i][5] = round(float(t_fr[i][5]) + (floor_y - low_y), 5)
+
+    clip["source"] = {
+        **(clip.get("source") or {}),
+        "r6_slide_translation": {
+            "applied": True,
+            "category": str(category),
+            "bounds_p10_p90": {k: [round(v[0], 3), round(v[2], 3)] for k, v in bounds.items()},
+            "max_arm_slide": arm_max_slides,
+            "max_leg_slide": leg_max_slides,
+            "mean_elbow_bend_deg": round(float(0.5 * (bends["right_elbow_deg"].mean() + bends["left_elbow_deg"].mean())), 2),
+            "mean_knee_bend_deg": round(float(0.5 * (bends["right_knee_deg"].mean() + bends["left_knee_deg"].mean())), 2),
+            "contact_anchor_mode": anchor_mode,
+        },
+    }
+    return clip
+
+
 def lift_video_to_landmarks(video_path: str, start: float = 0.0, end: float | None = None) -> tuple[np.ndarray, float]:
     """Extract 3D world landmarks from a video file using vetted MediaPipe PoseLandmarker."""
     import footage_landmarks as FL  # noqa: PLC0415
@@ -662,6 +921,8 @@ def mocap_to_clip(
     use_native_r6: bool = False,
     lifter: str = "auto",
     root: str = ROOT,
+    r6_slide: bool = True,
+    contact_anchor: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
     """End-to-end automated pipeline: video/hmr4d.pt/landmarks -> 3D lift -> R6_IK.blend or R15 clip."""
     import shutil  # noqa: PLC0415
@@ -788,7 +1049,17 @@ def mocap_to_clip(
         **({"solver": solver_kind} if solver_kind else {}),
         **({"kind": solver_kind} if solver_kind == "pose" else {"kind": "video_mocap"}),
     }
-    SR.clamp_r6_arm_sockets(out_clip, C.load_rig("R6", root=rig_root), max_detach=0.28)
+    r6_rig = C.load_rig("R6", root=rig_root)
+    if r6_slide:
+        apply_r6_slide_translation(
+            out_clip,
+            r6_rig,
+            root=rig_root,
+            landmarks=arr_clean,
+            contact_anchor=contact_anchor,
+        )
+    else:
+        SR.clamp_r6_arm_sockets(out_clip, r6_rig, max_detach=0.28)
     return out_clip
 
 

@@ -1196,6 +1196,19 @@
         ],
         "status": "active"
       },
+      "loved-adapt": {
+        "stage": "author",
+        "default": false,
+        "tools": [
+          "kit/anim/loved_r6_adapt.py",
+          "kit/cmd/anim.luau"
+        ],
+        "fixture": "kit/test/python/test_anim_motion_sources_v34.py",
+        "data": [
+          "assets/animations/library/owner_picks.json"
+        ],
+        "status": "active"
+      },
       "make": {
         "stage": "author",
         "default": true,

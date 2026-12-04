@@ -222,9 +222,11 @@ NATIVE_ARCHETYPES: dict[str, dict[str, Any]] = {
         "native_timed": True,
         "striker": "Right Arm",
         "duration": 1.26,
-        "hit_fracs": [0.203, 0.43, 0.64],
+        "hit_fracs": [0.203, 0.43, 0.65],
         "offsets": {"arms": 1, "head": 2},
-        "arm_stretch": 0.24,
+        "expressive": True,
+        "arm_slide_min": -0.35,
+        "arm_stretch": 0.62,
         "frames": [
             # f00: tight crouched orthodox boxing guard (fists forward of chin/chest, ZERO lateral wing splay)
             {"u": 0.00, "ease": "cubic_inout",
@@ -296,6 +298,114 @@ NATIVE_ARCHETYPES: dict[str, dict[str, Any]] = {
              "body": ([0.0, -0.38, 0.0], 18.0, 32.0, 2.0), "head": ([0.0, -0.05, 1.0], 0.0),
              "r_hand": [0.92, 3.06, 1.38], "l_hand": [-0.86, 3.16, 1.72],
              "r_foot": [0.86, -0.46, 0.0, 26.0], "l_foot": [-0.74, 0.56, 0.0, 8.0]},
+        ],
+    },
+    "muay_thai_combo": {
+        "weapon": None,
+        "two_hand": False,
+        "native_timed": True,
+        "preserve_exact_body": True,
+        "striker": "Right Arm",
+        "hit_strikers": ["Left Arm", "Right Arm", "Left Arm"],
+        "duration": 1.22,
+        "hit_fracs": [0.21, 0.44, 0.72],
+        "offsets": {"arms": 1, "head": 2},
+        "expressive": True,
+        "arm_slide_min": -0.18,
+        "arm_stretch": 0.60,
+        "sharp_spacing": True,
+        "frames": [
+            # f00: tall Nak Muai long guard (upright athletic posture, hands cleanly forward of chest OBB, A-frame stance)
+            {"u": 0.00, "ease": "cubic_inout",
+             "body": ([0.0, -0.20, 0.0], 8.0, 26.0, 2.0), "head": ([0.0, -0.04, 1.0], -2.0),
+             "r_hand": [1.14, 3.24, 1.56], "l_hand": [-0.94, 3.44, 1.98],
+             "r_slide": [0.0, -0.06, 0.24], "l_slide": [0.0, -0.08, 0.28],
+             "r_roll": -8.0, "l_roll": 10.0,
+             "r_foot": [0.84, -0.54, 0.0, 24.0], "l_foot": [-0.72, 0.68, 0.0, -4.0]},
+            # f08: calm Nak Muai lead-foot march anticipation (chambered lead hand -> explosive jab!)
+            {"u": 0.11, "ease": "quad_in",
+             "body": ([0.06, -0.26, -0.02], 2.0, 36.0, -4.0), "head": ([-0.02, 0.0, 1.0], -3.0),
+             "r_hand": [1.26, 3.20, 1.38], "l_hand": [-0.98, 3.22, 1.24],
+             "r_slide": [0.0, -0.06, 0.22], "l_slide": [0.0, -0.06, 0.14],
+             "r_roll": -10.0, "l_roll": 12.0,
+             "r_foot": [0.84, -0.54, 0.0, 26.0], "l_foot": [-0.72, 0.86, 0.20, -4.0]},
+            # f14: HIT 1 — razor-sharp LEAD JAB (Left Arm) with calibrated ~0.60 st -Z/-Y thrust slide
+            {"u": 0.19, "ease": "linear",
+             "body": ([-0.10, -0.28, 0.42], 28.0, -32.0, 10.0), "head": ([0.04, -0.06, 1.0], 2.0),
+             "r_hand": [1.34, 3.06, 1.72], "l_hand": [-0.14, 3.54, 2.68],
+             "r_slide": [0.02, -0.06, 0.22], "l_slide": [0.0, -0.16, 0.36],
+             "r_roll": -10.0, "l_roll": -14.0,
+             "r_foot": [0.84, -0.54, 0.0, 14.0], "l_foot": [-0.74, 1.04, 0.0, -6.0]},
+            # f18: 5f crisp jab sting hold
+            {"u": 0.25, "ease": "sine_inout",
+             "body": ([-0.10, -0.28, 0.42], 28.0, -32.0, 10.0), "head": ([0.04, -0.06, 1.0], 2.0),
+             "r_hand": [1.34, 3.06, 1.72], "l_hand": [-0.14, 3.54, 2.68],
+             "r_slide": [0.02, -0.06, 0.22], "l_slide": [0.0, -0.16, 0.36],
+             "r_roll": -10.0, "l_roll": -14.0,
+             "r_foot": [0.84, -0.54, 0.0, 14.0], "l_foot": [-0.74, 1.04, 0.0, -6.0]},
+            # f27: smooth deep Nak Muai hip coil for heavy rear cross (lead hand holds left-side high guard clear of chest OBB)
+            {"u": 0.37, "ease": "quad_in",
+             "body": ([0.14, -0.32, 0.02], -12.0, 52.0, -14.0), "head": ([-0.04, 0.04, 1.0], -4.0),
+             "r_hand": [1.38, 2.96, 0.80], "l_hand": [-1.26, 3.24, 1.76],
+             "r_slide": [0.02, -0.06, 0.14], "l_slide": [-0.04, -0.04, 0.08],
+             "r_roll": -6.0, "l_roll": 12.0,
+             "r_foot": [0.84, -0.54, 0.0, 28.0], "l_foot": [-0.74, 1.04, 0.0, -2.0]},
+            # f32: HIT 2 — explosive HEAVY REAR CROSS (Right Arm) driving straight down centerline (~0.60 st thrust)
+            {"u": 0.43, "ease": "linear",
+             "body": ([-0.12, -0.34, 0.56], 36.0, -48.0, 16.0), "head": ([0.06, -0.08, 1.0], 4.0),
+             "r_hand": [0.16, 3.50, 2.82], "l_hand": [-1.52, 3.12, 2.06],
+             "r_slide": [0.0, -0.16, 0.38], "l_slide": [-0.06, -0.06, 0.24],
+             "r_roll": 16.0, "l_roll": 10.0,
+             "r_foot": [0.84, -0.54, 0.0, -24.0], "l_foot": [-0.74, 1.04, 0.0, -8.0]},
+            # f37: 5f heavy cross impact hold
+            {"u": 0.50, "ease": "cubic_inout",
+             "body": ([-0.12, -0.34, 0.56], 36.0, -48.0, 16.0), "head": ([0.06, -0.08, 1.0], 4.0),
+             "r_hand": [0.16, 3.50, 2.82], "l_hand": [-1.52, 3.12, 2.06],
+             "r_slide": [0.0, -0.16, 0.38], "l_slide": [-0.06, -0.06, 0.24],
+             "r_roll": 16.0, "l_roll": 10.0,
+             "r_foot": [0.84, -0.54, 0.0, -24.0], "l_foot": [-0.74, 1.04, 0.0, -8.0]},
+            # f44: load weight onto lead hip to cock explosive lead power hook (right hand clear forward of chest)
+            {"u": 0.59, "ease": "sine_in",
+             "body": ([-0.12, -0.32, 0.24], 10.0, -42.0, 10.0), "head": ([0.04, -0.02, 1.0], 3.0),
+             "r_hand": [1.14, 3.16, 1.92], "l_hand": [-1.26, 3.30, 1.58],
+             "r_slide": [0.02, -0.06, 0.24], "l_slide": [0.0, -0.08, 0.26],
+             "r_roll": -8.0, "l_roll": 12.0,
+             "r_foot": [0.84, -0.54, 0.0, -14.0], "l_foot": [-0.74, 1.04, 0.0, -12.0]},
+            # f48: mid-hook sweeping arc accelerating sharply into impact at f52
+            {"u": 0.64, "ease": "quad_in",
+             "body": ([0.02, -0.30, 0.44], 22.0, 8.0, -4.0), "head": ([0.0, -0.05, 1.0], 0.0),
+             "r_hand": [1.32, 3.18, 1.80], "l_hand": [-0.68, 3.52, 2.50],
+             "r_slide": [0.02, -0.06, 0.24], "l_slide": [0.0, -0.14, 0.34],
+             "r_roll": -10.0, "l_roll": -6.0,
+             "r_foot": [0.84, -0.54, 0.0, 8.0], "l_foot": [-0.74, 1.04, 0.0, 6.0]},
+            # f52: HIT 3 — EXPLOSIVE LEAD POWER HOOK (Left Arm) whipping across centerline (~0.60 st thrust)
+            {"u": 0.70, "ease": "linear",
+             "body": ([0.14, -0.34, 0.52], 32.0, 56.0, -16.0), "head": ([-0.06, -0.08, 1.0], -4.0),
+             "r_hand": [1.40, 3.08, 1.82], "l_hand": [0.76, 3.50, 2.54],
+             "r_slide": [0.02, -0.06, 0.22], "l_slide": [0.04, -0.16, 0.36],
+             "r_roll": -10.0, "l_roll": -20.0,
+             "r_foot": [0.84, -0.54, 0.0, 28.0], "l_foot": [-0.74, 1.04, 0.0, 22.0]},
+            # f58: 6f power hook follow-through hold
+            {"u": 0.78, "ease": "cubic_inout",
+             "body": ([0.14, -0.34, 0.52], 32.0, 56.0, -16.0), "head": ([-0.06, -0.08, 1.0], -4.0),
+             "r_hand": [1.40, 3.08, 1.82], "l_hand": [0.76, 3.50, 2.54],
+             "r_slide": [0.02, -0.06, 0.22], "l_slide": [0.04, -0.16, 0.36],
+             "r_roll": -10.0, "l_roll": -20.0,
+             "r_foot": [0.84, -0.54, 0.0, 28.0], "l_foot": [-0.74, 1.04, 0.0, 22.0]},
+            # f66: athletic Nak Muai recoil + light lead-foot step-back
+            {"u": 0.89, "ease": "cubic_out",
+             "body": ([0.04, -0.28, 0.16], 14.0, 38.0, -2.0), "head": ([-0.02, -0.04, 1.0], -2.0),
+             "r_hand": [1.22, 3.22, 1.50], "l_hand": [-0.46, 3.40, 1.82],
+             "r_slide": [0.0, -0.06, 0.24], "l_slide": [0.0, -0.08, 0.26],
+             "r_roll": -8.0, "l_roll": 8.0,
+             "r_foot": [0.84, -0.54, 0.0, 26.0], "l_foot": [-0.72, 0.82, 0.18, 2.0]},
+            # f74: crisp settle back into tall Nak Muai guard
+            {"u": 1.00, "ease": "quart_inout",
+             "body": ([0.0, -0.20, 0.0], 8.0, 26.0, 2.0), "head": ([0.0, -0.04, 1.0], -2.0),
+             "r_hand": [1.14, 3.24, 1.56], "l_hand": [-0.94, 3.44, 1.98],
+             "r_slide": [0.0, -0.06, 0.24], "l_slide": [0.0, -0.08, 0.28],
+             "r_roll": -8.0, "l_roll": 10.0,
+             "r_foot": [0.84, -0.54, 0.0, 24.0], "l_foot": [-0.72, 0.68, 0.0, -4.0]},
         ],
     },
     "diagonal_kesa": {
@@ -1011,6 +1121,8 @@ def resolve_native_archetype(prompt_or_name: str) -> str:
         return "hero_idle"
     if any(w in low for w in ("kick", "roundhouse")):
         return "spinning_kick"
+    if any(w in low for w in ("muay", "nak muai", "muay_thai", "thai")):
+        return "muay_thai_combo"
     if any(w in low for w in ("boxing", "jab", "hook", "combo")):
         return "boxing_combo"
     if any(w in low for w in ("overhead", "cleave", "slam", "smash", "chop")):
@@ -1055,6 +1167,10 @@ def _mirror_key_left_handed(entry: dict[str, Any]) -> dict[str, Any]:
                 a2["blade"][0] = round(-float(a2["blade"][0]), 4)
             if "twist" in a2:
                 a2["twist"] = round(-float(a2["twist"]), 2)
+            if "roll" in a2:
+                a2["roll"] = round(-float(a2["roll"]), 2)
+            if isinstance(a2.get("elbow_hint"), list) and len(a2["elbow_hint"]) == 3:
+                a2["elbow_hint"][0] = round(-float(a2["elbow_hint"][0]), 4)
             if isinstance(a2.get("slide"), list) and len(a2["slide"]) == 3:
                 a2["slide"][0] = round(-float(a2["slide"][0]), 4)
             return a2
@@ -1460,6 +1576,12 @@ def _build_single_stage(
             if w_spec is not None and "blade" in kf:
                 bld = _unit(kf["blade"])
                 entry["right_arm"]["blade"] = [round(float(v), 4) for v in bld]
+            if "r_roll" in kf:
+                entry["right_arm"]["roll"] = round(float(kf["r_roll"]), 2)
+            if "r_slide" in kf:
+                entry["right_arm"]["slide"] = [round(float(v), 4) for v in kf["r_slide"]]
+            if "r_elbow_hint" in kf:
+                entry["right_arm"]["elbow_hint"] = [round(float(v), 4) for v in kf["r_elbow_hint"]]
 
         if "l_arm_fk" in kf:
             entry["left_arm"] = copy.deepcopy(kf["l_arm_fk"])
@@ -1470,6 +1592,12 @@ def _build_single_stage(
             if not is_end:
                 lh[0] *= spread
             entry["left_arm"] = {"hand": [round(float(v), 3) for v in lh]}
+            if "l_roll" in kf:
+                entry["left_arm"]["roll"] = round(float(kf["l_roll"]), 2)
+            if "l_slide" in kf:
+                entry["left_arm"]["slide"] = [round(float(v), 4) for v in kf["l_slide"]]
+            if "l_elbow_hint" in kf:
+                entry["left_arm"]["elbow_hint"] = [round(float(v), 4) for v in kf["l_elbow_hint"]]
         else:
             entry["left_arm"] = {"hand": [-0.88, 2.95, 0.65]}
 
@@ -1508,9 +1636,12 @@ def _build_single_stage(
         seen_f = k["f"]
 
     events = []
-    for hf in hit_fracs_src:
+    hit_strikers = list(arch.get("hit_strikers") or [])
+    for idx_h, hf in enumerate(hit_fracs_src):
         ev: dict[str, Any] = {"name": "Hit", "f": int(round(float(hf) * keys[-1]["f"]))}
-        if arch.get("striker"):
+        if idx_h < len(hit_strikers) and hit_strikers[idx_h]:
+            ev["by"] = str(hit_strikers[idx_h])
+        elif arch.get("striker"):
             ev["by"] = arch["striker"]
         elif w_spec is not None:
             ev["by"] = "Blade"
@@ -1749,6 +1880,15 @@ def build_native_pose_spec(
     ):
         combo_cat = "acrobatic"
 
+    is_expressive = bool(first_arch.get("expressive", False))
+    arm_stretch_val = min(
+        IK.R6_EXPRESSIVE_ARM_SLIDE_MAX,
+        float(first_arch.get("arm_stretch", IK.R6_EXPRESSIVE_ARM_SLIDE_MAX if is_expressive else 0.24)),
+    )
+    arm_slide_min_val = float(
+        first_arch.get("arm_slide_min", IK.R6_EXPRESSIVE_ARM_SLIDE_MIN if is_expressive else 0.0)
+    )
+
     spec: dict[str, Any] = {
         "schema": 1,
         "name": name or f"{first_arch_key}_native_r6",
@@ -1757,7 +1897,10 @@ def build_native_pose_spec(
         "priority": str(first_arch.get("priority", "Action")),
         "legs": legs_mode,
         "two_hand": use_two_hand_final,
-        "arm_stretch": min(0.24, float(first_arch.get("arm_stretch", 0.24))),
+        "expressive": is_expressive,
+        "arm_slide_min": arm_slide_min_val,
+        "arm_stretch": arm_stretch_val,
+        "sharp_spacing": bool(first_arch.get("sharp_spacing", False)),
         "offsets": copy.deepcopy(first_arch.get("offsets", {"head": 2})),
         "keys": keys,
         "events": events,
@@ -1884,8 +2027,9 @@ def _apply_post_solve_fk_guards(clip: dict[str, Any], pose_spec: dict[str, Any],
                         if two_hand_clip or arm_n == "Left Arm":
                             p_a = np.asarray(fr_a[4:7], dtype=float) + dp_t
                             pn = float(np.linalg.norm(p_a))
-                            if pn > 0.45:
-                                p_a = p_a * (0.45 / pn)
+                            max_pn = max(0.45, float(pose_spec.get("arm_stretch", 0.45))) if pose_spec.get("expressive") else 0.45
+                            if pn > max_pn:
+                                p_a = p_a * (max_pn / pn)
                             joints[arm_n]["frames"][i] = list(fr_a[:4]) + [round(float(p_a[ax]), 5) for ax in range(3)]
                 if has_sw and two_hand_clip:
                     dp_w = wf_col[i]["Torso"][:3, :3] @ dp_t
@@ -2417,7 +2561,7 @@ def _solve_and_stitch_stages(
             cl = IK.solve_r6_blend(sub_spec, save_blend_path=None, root=root, blender_bin=bl)
             _strip_root_from_sword(cl)
         else:
-            cl = IK.solve_r6_softik_cpu(sub_spec, root=root)
+            cl = IK.solve_r6_softik_cpu(sub_spec, root=root, expressive=bool(sub_spec.get("expressive", False)))
         if sub_spec.get("two_hand"):
             cl["two_hand"] = True
         cl["source"] = {**(cl.get("source") or {}), **(sub_spec.get("source") or {})}
@@ -2479,7 +2623,7 @@ def synthesize_native_r6(
             clip = IK.solve_r6_blend(pose_spec, save_blend_path=save_blend_path, root=root, blender_bin=bl)
             _strip_root_from_sword(clip)
         else:
-            clip = IK.solve_r6_softik_cpu(pose_spec, root=root)
+            clip = IK.solve_r6_softik_cpu(pose_spec, root=root, expressive=bool(pose_spec.get("expressive", False)))
 
         if pose_spec.get("two_hand"):
             clip["two_hand"] = True
@@ -2505,6 +2649,8 @@ def infer_beats_from_reference_clip(ref_clip: dict[str, Any]) -> dict[str, Any]:
         arch = "overhead_cleave"
     elif any(w in name_low for w in ("kick", "roundhouse")):
         arch = "spinning_kick"
+    elif any(w in name_low for w in ("muay", "nak muai", "thai")):
+        arch = "muay_thai_combo"
     elif any(w in name_low for w in ("boxing", "jab", "hook", "combo", "punch")):
         arch = "boxing_combo"
     elif any(w in name_low for w in ("sweep", "horizontal")):

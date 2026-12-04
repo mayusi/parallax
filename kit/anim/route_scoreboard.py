@@ -30,25 +30,178 @@ def _read_json(path: str, default: Any) -> Any:
         return default
 
 
+_ROUTE_ALIASES: dict[str, str] = {
+    "fp_weapon": "proc_blade",
+    "gesture": "proc_blade",
+    "gesture_synth": "proc_blade",
+    "strike": "proc_strike",
+    "kick": "proc_kick",
+    "react": "proc_react",
+    "air": "proc_air",
+    "pair": "sync_pair",
+    "action_director": "direct",
+    "r6_native_synth": "direct",
+    "r6_loco_synth": "direct",
+    "traj_opt": "traj-opt",
+    "r6_traj_opt": "traj-opt",
+    "loved_r6_adapt": "loved_adapt",
+}
+
+
+def _norm_route(raw: Any) -> str | None:
+    if raw is None:
+        return None
+    tok = str(raw).strip().lower()
+    if not tok or tok == "unknown":
+        return None
+    return _ROUTE_ALIASES.get(tok, tok)
+
+
+def _strip_clip_stem(fn: str) -> str:
+    low = fn.lower()
+    for suf in ("_r6.clip.json", ".r6.clip.json", ".clip.json", ".make.json", ".move.json", ".json"):
+        if low.endswith(suf):
+            return fn[: -len(suf)]
+    return os.path.splitext(fn)[0]
+
+
+def _extract_route_from_make_doc(doc: dict[str, Any]) -> str | None:
+    if not isinstance(doc, dict):
+        return None
+    prov = doc.get("provenance") if isinstance(doc.get("provenance"), dict) else {}
+    tourn = prov.get("tournament") if isinstance(prov.get("tournament"), dict) else {}
+    for cand in (prov.get("engine"), tourn.get("engine"), doc.get("engine")):
+        rt = _norm_route(cand)
+        if rt:
+            return rt
+    for st in doc.get("stages") or []:
+        if isinstance(st, dict) and st.get("stage") == "author":
+            for r in st.get("ran") or []:
+                if isinstance(r, dict):
+                    cmd = _norm_route(r.get("command"))
+                    if cmd and cmd not in ("verdict_actions", "author"):
+                        return cmd
+    return None
+
+
+def _collect_piece_routes(root: str, rejected_doc: dict[str, Any], keepers_doc: dict[str, Any]) -> dict[str, str]:
+    """Collect real per-piece route/engine names from .make.json, .clip.json, .move.json, and verdict_actions."""
+    piece_route: dict[str, str] = {}
+
+    # 1. verdict_actions calibration logs (lowest priority of explicit files; overridden by live .make/.clip)
+    for row in (rejected_doc.get("rejected") or []) + (keepers_doc.get("keepers") or []):
+        if isinstance(row, dict):
+            p = str(row.get("piece") or "").strip().lower()
+            rt = _norm_route(row.get("route") or row.get("engine"))
+            if p and rt:
+                piece_route[p] = rt
+
+    # 2. .move.json specs under assets/animations/
+    assets_anim = os.path.join(root, "assets", "animations")
+    if os.path.isdir(assets_anim):
+        for dirpath, _dirnames, filenames in os.walk(assets_anim):
+            for fn in filenames:
+                if fn.lower().endswith(".move.json"):
+                    stem = _strip_clip_stem(fn).lower()
+                    doc = _read_json(os.path.join(dirpath, fn), {})
+                    if isinstance(doc, dict):
+                        rt = _norm_route(doc.get("engine") or doc.get("builder") or doc.get("kind")) or "proc_strike"
+                        piece_route[stem] = rt
+                        nm = str(doc.get("name") or "").strip().lower()
+                        if nm:
+                            piece_route[nm] = rt
+
+    # 3. .clip.json files in build/animations/
+    build_dir = os.path.join(root, "build", "animations")
+    if os.path.isdir(build_dir):
+        for fn in os.listdir(build_dir):
+            if fn.lower().endswith(".clip.json"):
+                stem = _strip_clip_stem(fn).lower()
+                doc = _read_json(os.path.join(build_dir, fn), {})
+                if isinstance(doc, dict):
+                    src = doc.get("source") if isinstance(doc.get("source"), dict) else {}
+                    rt = _norm_route(src.get("engine") or src.get("kind") or src.get("approach"))
+                    if rt:
+                        piece_route[stem] = rt
+                        nm = str(doc.get("name") or "").strip().lower()
+                        if nm:
+                            piece_route[nm] = rt
+
+    # 4. .make.json ledgers in .verify/make/ and build/animations/ (highest explicit provenance fidelity)
+    make_dirs = [os.path.join(root, ".verify", "make"), build_dir]
+    for mdir in make_dirs:
+        if not os.path.isdir(mdir):
+            continue
+        for fn in os.listdir(mdir):
+            low = fn.lower()
+            if low.endswith(".vlm.json") or not (low.endswith(".make.json") or (mdir.endswith("make") and low.endswith(".json"))):
+                continue
+            doc = _read_json(os.path.join(mdir, fn), {})
+            rt = _extract_route_from_make_doc(doc)
+            if rt:
+                piece_route[_strip_clip_stem(fn).lower()] = rt
+                piece_nm = str(doc.get("piece") or "").strip().lower()
+                if piece_nm:
+                    piece_route[piece_nm] = rt
+
+    return piece_route
+
+
+def _infer_historical_route(piece: str, note: str) -> str:
+    """Infer route/engine from historical verdict notes and piece families when build files no longer exist."""
+    p = str(piece or "").strip().lower()
+    n = str(note or "").strip().lower()
+
+    if any(k in n for k in ("native r6", "community walk", "community sprint", "creator store")) or p.startswith(
+        ("hq", "refsprint", "community")
+    ):
+        return "native_r6_import"
+    if any(k in n for k in ("8 key poses", "rule-built key poses", "sparse key")) or p.startswith(
+        ("craft", "gscraft", "rigrun")
+    ):
+        return "pose_r6_sparse_keys"
+    if any(k in n for k in ("mocap", "non-roblox", "ual2", "kimodo", "punch-reference")) or p.startswith(
+        ("claymore", "mco", "ki")
+    ) or p == "swordcombo":
+        return "mocap_retarget"
+    if any(k in n for k in ("proc_candidates", "round 0", "c0 c2", "c2 c4")) or p.startswith(
+        ("dt", "swordtrick", "demonicsword")
+    ):
+        return "proc_candidates"
+    if any(k in n for k in ("proc_blade", "gesture_synth", "fp_weapon")):
+        return "proc_blade"
+    if any(k in n for k in ("underhip", "kiriage", "arms_pose", "blender", "drag", "stepped")) or p.startswith(
+        ("katana", "greatsword", "gscombo", "gsm1")
+    ):
+        return "proc_strike"
+    if p.startswith("gun"):
+        return "pose_author"
+    return "unknown"
+
+
+def _resolve_piece_route(
+    piece: str,
+    explicit_route: Any,
+    note: str,
+    piece_route: dict[str, str],
+) -> str:
+    rt = _norm_route(explicit_route)
+    if rt:
+        return rt
+    p_low = str(piece or "").strip().lower()
+    if p_low in piece_route:
+        return piece_route[p_low]
+    return _infer_historical_route(piece, note)
+
+
 def build_scoreboard(root: str = ROOT) -> dict[str, Any]:
     """Compute per-engine scoreboard + revisit list from owner verdicts, keepers, and rejections."""
     verdicts_doc = _read_json(os.path.join(root, "assets", "animations", "verdicts.json"), {})
     rejected_doc = _read_json(os.path.join(root, "assets", "animations", "calibration", "rejected_routes.json"), {})
     keepers_doc = _read_json(os.path.join(root, "assets", "animations", "calibration", "accepted_keepers.json"), {})
 
-    # Collect per-piece route metadata from built clips if present
-    piece_route: dict[str, str] = {}
-    build_dir = os.path.join(root, "build", "animations")
-    if os.path.isdir(build_dir):
-        for fn in os.listdir(build_dir):
-            if fn.endswith(".clip.json"):
-                stem = fn[:-len(".clip.json")]
-                try:
-                    src = json.load(open(os.path.join(build_dir, fn), encoding="utf-8")).get("source") or {}
-                    rt = str(src.get("engine") or src.get("kind") or "unknown")
-                    piece_route[stem.lower()] = rt
-                except (OSError, ValueError):
-                    pass
+    # Collect per-piece route metadata from .make.json, .clip.json, .move.json, and verdict_actions
+    piece_route = _collect_piece_routes(root, rejected_doc, keepers_doc)
 
     entries: list[dict[str, Any]] = []
     seen: set[tuple[str, float, str]] = set()
@@ -58,18 +211,19 @@ def build_scoreboard(root: str = ROOT) -> dict[str, Any]:
             continue
         p = str(r.get("piece") or "")
         sc = float(r["score"])
-        rt = str(r.get("route") or piece_route.get(p.lower()) or "unknown")
+        words = str(r.get("words") or "")
+        rt = _resolve_piece_route(p, r.get("route") or r.get("engine"), words, piece_route)
         key = (p.lower(), sc, rt)
         if key not in seen:
             seen.add(key)
-            entries.append({"piece": p, "score": sc, "route": rt, "words": str(r.get("words") or "")})
+            entries.append({"piece": p, "score": sc, "route": rt, "words": words})
 
     for k in keepers_doc.get("keepers") or []:
         if not isinstance(k, dict) or k.get("score") is None:
             continue
         p = str(k.get("piece") or "")
         sc = float(k["score"])
-        rt = str(k.get("route") or piece_route.get(p.lower()) or "unknown")
+        rt = _resolve_piece_route(p, k.get("route") or k.get("engine"), "", piece_route)
         key = (p.lower(), sc, rt)
         if key not in seen:
             seen.add(key)
@@ -90,22 +244,24 @@ def build_scoreboard(root: str = ROOT) -> dict[str, Any]:
                 if sc_raw is None:
                     continue
                 sc = float(sc_raw)
-                rt = str(row.get("route") or row.get("engine") or piece_route.get(str(piece_name).lower()) or "unknown")
+                words = str(row.get("note") or row.get("words") or "")
+                rt = _resolve_piece_route(str(piece_name), row.get("route") or row.get("engine"), words, piece_route)
                 key = (str(piece_name).lower(), sc, rt)
                 if key not in seen:
                     seen.add(key)
-                    entries.append({"piece": str(piece_name), "score": sc, "route": rt, "words": str(row.get("note") or row.get("words") or "")})
+                    entries.append({"piece": str(piece_name), "score": sc, "route": rt, "words": words})
     elif isinstance(raw_verdicts, list):
         for row in raw_verdicts:
             if not isinstance(row, dict) or row.get("score") is None:
                 continue
             p = str(row.get("piece") or row.get("name") or "")
             sc = float(row["score"])
-            rt = str(row.get("route") or row.get("engine") or piece_route.get(p.lower()) or "unknown")
+            words = str(row.get("words") or row.get("notes") or "")
+            rt = _resolve_piece_route(p, row.get("route") or row.get("engine"), words, piece_route)
             key = (p.lower(), sc, rt)
             if key not in seen:
                 seen.add(key)
-                entries.append({"piece": p, "score": sc, "route": rt, "words": str(row.get("words") or row.get("notes") or "")})
+                entries.append({"piece": p, "score": sc, "route": rt, "words": words})
 
     by_route: dict[str, list[dict[str, Any]]] = defaultdict(list)
     for e in entries:

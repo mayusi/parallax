@@ -1030,6 +1030,9 @@ def _extract_smpl_targets_and_init(
         "category": cat,
         "is_tumble": is_tumble,
         "is_floor_roll": is_floor_roll,
+        "is_non_standing": False,
+        "is_bar_or_elevated": False,
+        "hand_world_tgt": None,
         "R_base": R_base,
         "P_base": P_base,
         "root_xz_init": root_xz_init,
@@ -1162,7 +1165,9 @@ def _extract_clip_targets_and_init(
             root_rot_mats[:, 2, 3] = root_xz_init[:, 1]
 
     up_y_seq = np.array([float(wf[t]["Torso"][1, 1]) for t in range(T)], dtype=np.float64)
-    is_tumble = float(up_y_seq.min()) < 0.55
+    torso_y_seq = np.array([float(wf[t]["Torso"][1, 3]) for t in range(T)], dtype=np.float64)
+    min_up_y = float(up_y_seq.min())
+    is_tumble = min_up_y < -0.30
 
     cat = _normalize_category(category)
     if cat is None:
@@ -1177,7 +1182,30 @@ def _extract_clip_targets_and_init(
             name_low = str(clip.get("name", "")).lower()
             cat = "idle_emote" if any(w in name_low for w in ("idle", "emote", "dance")) else "combat"
 
-    is_floor_roll = (cat == "acrobatic") and (float(up_y_seq.min()) < 0.15)
+    src_meta_in = clip.get("source") if isinstance(clip.get("source"), dict) else {}
+    is_bar_or_elevated = bool(
+        float(torso_y_seq.max()) > 0.30
+        or clip.get("preview_bar")
+        or src_meta_in.get("bar_stage")
+        or src_meta_in.get("world_contacts")
+    )
+    # True 360-deg floor roll starts upright (>=0.55) and inverts (< -0.30), not an elevated bar hang or prone floor exercise
+    is_floor_roll = (
+        (cat == "acrobatic")
+        and (min_up_y < -0.30)
+        and (float(up_y_seq[0]) >= 0.55)
+        and (not is_bar_or_elevated)
+    )
+    is_floor_prone_supine = (min_up_y < 0.45) and (not is_floor_roll)
+    is_non_standing = bool(is_bar_or_elevated or is_floor_prone_supine)
+
+    hand_loc4 = np.array([0.0, -1.0, 0.0, 1.0], dtype=np.float64)
+    hand_world_tgt: np.ndarray | None = None
+    if is_non_standing:
+        hand_world_tgt = np.zeros((T, 2, 3), dtype=np.float64)
+        for t in range(T):
+            hand_world_tgt[t, 0] = (wf[t]["Right Arm"] @ hand_loc4)[:3]
+            hand_world_tgt[t, 1] = (wf[t]["Left Arm"] @ hand_loc4)[:3]
     aim_loc_tgt = np.zeros((T, 5, 3), dtype=np.float64)
     eff_rel_tgt = np.zeros((T, 5, 3), dtype=np.float64)
     axes_loc = ((0.0, 1.0, 0.0), (0.0, -1.0, 0.0), (0.0, -1.0, 0.0), (0.0, -1.0, 0.0), (0.0, -1.0, 0.0))
@@ -1271,13 +1299,16 @@ def _extract_clip_targets_and_init(
     fwd1 = wf[-1]["Torso"][:3, :3] @ np.array([0.0, 0.0, -1.0])
     yaw0 = abs(math.degrees(math.atan2(float(fwd0[0]), float(-fwd0[2]))))
     yaw1 = abs(math.degrees(math.atan2(float(fwd1[0]), float(-fwd1[2]))))
-    facing_align = (yaw0 < 40.0 and yaw1 < 40.0) or is_floor_roll
+    facing_align = (not is_non_standing) and ((yaw0 < 40.0 and yaw1 < 40.0) or is_floor_roll)
 
     out = {
         "times": times,
         "category": cat,
         "is_tumble": is_tumble,
         "is_floor_roll": is_floor_roll,
+        "is_non_standing": is_non_standing,
+        "is_bar_or_elevated": is_bar_or_elevated,
+        "hand_world_tgt": hand_world_tgt,
         "R_base": R_base,
         "P_base": P_base,
         "root_xz_init": root_xz_init,
@@ -1322,10 +1353,17 @@ class _TrajectoryObjective:
         self.cat = spec["category"]
         self.is_floor_roll = bool(spec["is_floor_roll"])
         self.is_tumble = bool(spec["is_tumble"])
+        self.is_non_standing = bool(spec.get("is_non_standing", False))
+        self.is_bar_or_elevated = bool(spec.get("is_bar_or_elevated", False))
         self.has_root = bool(spec["has_root"])
-        self.facing_align = bool(spec["facing_align"])
+        self.facing_align = bool(spec["facing_align"]) and (not self.is_non_standing)
         self.has_sword = bool(spec.get("has_sword", False))
         self.hand_loc = torch.tensor([0.0, -1.0, 0.0, 1.0], dtype=dtype, device=device)
+        self.hand_world_tgt = (
+            torch.tensor(np.asarray(spec["hand_world_tgt"], dtype=np.float64), dtype=dtype, device=device)
+            if spec.get("hand_world_tgt") is not None
+            else None
+        )
 
         T = len(spec["times"])
         self.T = T
@@ -1568,21 +1606,37 @@ class _TrajectoryObjective:
             w_r = 1.0 - 0.65 * any_plant
             l_root = (w_r * ((r_xz - self.root_xz_tgt) ** 2).sum(dim=-1)).mean() + 4.0 * (r_xz[0] ** 2).sum()
 
-        # Torso Y tracking (relaxed during roll inversion & stance so floor contact controls exact -3.0)
-        w_ty = (1.0 - 0.90 * tuck_gate) * (1.0 - 0.60 * self.plant_mask.max(dim=-1).values)
+        # Torso Y tracking (relaxed during roll inversion & stance so floor contact controls exact -3.0;
+        # on non-standing moves like bar hangs/muscle-ups or prone/supine floor exercises, preserve authored Torso Y!)
+        if self.is_non_standing:
+            w_ty = torch.ones_like(up_y)
+        else:
+            w_ty = (1.0 - 0.90 * tuck_gate) * (1.0 - 0.60 * self.plant_mask.max(dim=-1).values)
         ty_val = t_t[:, 1] if (self.cat == "locomotion" and self.root_rot_mats is not None) else P[:, 0, 1]
         if self.loop:
             l_ty = (w_ty[: self.T_opt] * ((ty_val[: self.T_opt] - self.P_base[:, 0, 1]) ** 2)).mean()
         else:
             l_ty = (w_ty * ((ty_val - self.P_base[:, 0, 1]) ** 2)).mean()
-        if not self.loop and self.cat in ("acrobatic", "combat") and self.T >= 3:
+        if (not self.is_non_standing) and (not self.loop) and self.cat in ("acrobatic", "combat") and self.T >= 3:
             l_ty = l_ty + 140.0 * (t_t[0, 1] ** 2 + 0.5 * t_t[1, 1] ** 2)
 
+        # Preserve world-space hand anchors on non-standing moves (bar hangs, muscle-ups, floor pushups)
+        l_hand_anchor = torch.tensor(0.0, dtype=self.dtype, device=self.device)
+        if self.is_non_standing and self.hand_world_tgt is not None:
+            rh_w_anc = torch.einsum("tab,b->ta", world["Right Arm"][:, :3, :], self.hand_loc)
+            lh_w_anc = torch.einsum("tab,b->ta", world["Left Arm"][:, :3, :], self.hand_loc)
+            w_anc = 180.0 if self.is_bar_or_elevated else 45.0
+            l_hand_anchor = w_anc * (
+                ((rh_w_anc - self.hand_world_tgt[:, 0, :]) ** 2).sum(dim=-1).mean()
+                + ((lh_w_anc - self.hand_world_tgt[:, 1, :]) ** 2).sum(dim=-1).mean()
+            )
+
         # Prior delta reg
-        w_trot = 9.0 if self.cat in ("locomotion", "idle_emote") else 3.5
+        w_trot = 9.0 if (self.cat in ("locomotion", "idle_emote") or self.is_non_standing) else 3.5
+        w_ty_scale = 24.0 if self.is_non_standing else 0.8
         w_delta = 0.02 if self.cat == "locomotion" else 0.08
         l_delta = w_delta * (so3_delta ** 2).mean()
-        l_track = w_trot * l_torso_rot + 4.5 * l_aim + 1.8 * l_eff + 1.2 * l_root + 0.8 * l_ty + l_delta
+        l_track = w_trot * l_torso_rot + 4.5 * l_aim + 1.8 * l_eff + 1.2 * l_root + w_ty_scale * l_ty + l_hand_anchor + l_delta
 
         # ---- 2. Motor6D Socket-Hinge Continuity & Splay (L_socket) ----
         sock_loss = torch.tensor(0.0, dtype=self.dtype, device=self.device)
@@ -1604,9 +1658,18 @@ class _TrajectoryObjective:
             dl = torch.einsum("tba,tb->ta", R_t, diff_w)
             d_raw = torch.sqrt((dl ** 2).sum(dim=-1) + 1e-10)
             d_out = torch.sqrt(F.relu(side * dl[:, 0]) ** 2 + F.relu(dl[:, 1]) ** 2 + F.relu(dl[:, 2]) ** 2 + 1e-10)
-            sock_loss = sock_loss + 45.0 * (F.relu(d_out - 0.14) ** 2).mean()
-            w_raw_arm = 2.0 if self.has_sword else 30.0
-            sock_loss = sock_loss + w_raw_arm * ((0.35 + 0.65 * g_up) * (F.relu(d_raw - 0.20) ** 2)).mean()
+            if self.is_non_standing:
+                # Allow calibrated R6 bidirectional limb slides (bar hangs / pushups) without ripping hands off targets
+                sock_loss = sock_loss + 8.0 * (F.relu(d_raw - 1.25) ** 2).mean()
+            elif self.cat == "combat":
+                # Preserve Battlegrounds R6 arm thrust slides (up to ~1.10 st) while keeping sockets bounded
+                sock_loss = sock_loss + 12.0 * (F.relu(d_out - 0.85) ** 2).mean()
+                w_raw_arm = 2.0 if self.has_sword else 6.0
+                sock_loss = sock_loss + w_raw_arm * ((0.35 + 0.65 * g_up) * (F.relu(d_raw - 1.15) ** 2)).mean()
+            else:
+                sock_loss = sock_loss + 45.0 * (F.relu(d_out - 0.14) ** 2).mean()
+                w_raw_arm = 2.0 if self.has_sword else 30.0
+                sock_loss = sock_loss + w_raw_arm * ((0.35 + 0.65 * g_up) * (F.relu(d_raw - 0.20) ** 2)).mean()
 
             # Arm splay (chicken-wing prevention)
             d_arm_loc = torch.einsum("tba,tbc,c->ta", R_t, M_a[:, :3, :3], self.down_axis)
@@ -1695,12 +1758,14 @@ class _TrajectoryObjective:
             upper_min_ys.append(self._softmin(c_y, dim=-1, tau=0.02))
         upper_min_y = self._softmin(torch.stack(upper_min_ys, dim=-1), dim=-1, tau=0.02)
 
-        # Entry & exit sole grounding
+        # Entry & exit sole grounding (DISABLED on non-standing moves like bar hangs/muscle-ups or floor exercises)
         k_e = 1 if self.cat == "locomotion" else self.entry_k
         both_sy = torch.stack([r_sy, l_sy], dim=-1)  # [T, 2]
         min_sy = self._softmin(both_sy, dim=-1, tau=0.015)
         l_entry_exit = torch.tensor(0.0, dtype=self.dtype, device=self.device)
-        if self.cat == "idle_emote":
+        if self.is_non_standing:
+            l_entry_exit = torch.tensor(0.0, dtype=self.dtype, device=self.device)
+        elif self.cat == "idle_emote":
             l_entry_exit = 40.0 * (((r_sy - self.ground) ** 2).mean() + ((l_sy - self.ground) ** 2).mean())
         else:
             l_entry_exit = 80.0 * (
@@ -1712,27 +1777,28 @@ class _TrajectoryObjective:
 
         # Planted sole pinning + zero foot-skate + near-floor anti-slide + swing clearance
         l_plant = torch.tensor(0.0, dtype=self.dtype, device=self.device)
-        up_ok = torch.sigmoid(14.0 * (torch.minimum(up_y[:-1], up_y[1:]) - 0.55)) if self.T >= 2 else None
-        has_treadmill_or_root = (
-            self.has_root
-            or (float(self.v_exp_xz.norm()) > 1e-4)
-            or (float(self.plant_mask.sum()) >= 2.0)
-            or (self.cat != "locomotion")
-        )
-        for idx_l, sole_w in enumerate((r_sole_w, l_sole_w)):
-            w_p = self.plant_mask[:, idx_l]
-            l_plant = l_plant + 75.0 * (w_p * ((sole_w[:, 1] - self.ground) ** 2)).mean()
-            w_pp = w_p[:-1] * w_p[1:]
-            step_xz = sole_w[1:, [0, 2]] - sole_w[:-1, [0, 2]] - self.v_exp_xz.view(1, 2) * self.dt.unsqueeze(-1)
-            l_plant = l_plant + 220.0 * (w_pp * (step_xz ** 2).sum(dim=-1)).mean()
-            # Differentiable near-floor anti-skate across ALL upright floor-touching frames
-            if up_ok is not None and has_treadmill_or_root:
-                near_fl = torch.sigmoid(95.0 * ((self.ground + 0.055) - torch.maximum(sole_w[:-1, 1], sole_w[1:, 1])))
-                l_plant = l_plant + 320.0 * (up_ok * near_fl * (step_xz ** 2).sum(dim=-1)).mean()
-            # Swing clearance when upright & unplanted (only if this leg actually has planted frames)
-            if float(w_p.sum()) >= 2.0 and has_treadmill_or_root:
-                w_sw = (1.0 - w_p) * g_up
-                l_plant = l_plant + 220.0 * (w_sw * (F.relu((self.ground + 0.085) - sole_w[:, 1]) ** 2)).mean()
+        if not self.is_non_standing:
+            up_ok = torch.sigmoid(14.0 * (torch.minimum(up_y[:-1], up_y[1:]) - 0.55)) if self.T >= 2 else None
+            has_treadmill_or_root = (
+                self.has_root
+                or (float(self.v_exp_xz.norm()) > 1e-4)
+                or (float(self.plant_mask.sum()) >= 2.0)
+                or (self.cat != "locomotion")
+            )
+            for idx_l, sole_w in enumerate((r_sole_w, l_sole_w)):
+                w_p = self.plant_mask[:, idx_l]
+                l_plant = l_plant + 75.0 * (w_p * ((sole_w[:, 1] - self.ground) ** 2)).mean()
+                w_pp = w_p[:-1] * w_p[1:]
+                step_xz = sole_w[1:, [0, 2]] - sole_w[:-1, [0, 2]] - self.v_exp_xz.view(1, 2) * self.dt.unsqueeze(-1)
+                l_plant = l_plant + 220.0 * (w_pp * (step_xz ** 2).sum(dim=-1)).mean()
+                # Differentiable near-floor anti-skate across ALL upright floor-touching frames
+                if up_ok is not None and has_treadmill_or_root:
+                    near_fl = torch.sigmoid(95.0 * ((self.ground + 0.055) - torch.maximum(sole_w[:-1, 1], sole_w[1:, 1])))
+                    l_plant = l_plant + 320.0 * (up_ok * near_fl * (step_xz ** 2).sum(dim=-1)).mean()
+                # Swing clearance when upright & unplanted (only if this leg actually has planted frames)
+                if float(w_p.sum()) >= 2.0 and has_treadmill_or_root:
+                    w_sw = (1.0 - w_p) * g_up
+                    l_plant = l_plant + 220.0 * (w_sw * (F.relu((self.ground + 0.085) - sole_w[:, 1]) ** 2)).mean()
 
         # Mid-roll Torso floor contact (prevents HOVER_INVERSION)
         l_roll_floor = torch.tensor(0.0, dtype=self.dtype, device=self.device)
@@ -1748,7 +1814,7 @@ class _TrajectoryObjective:
 
         # ---- 5. Salience-Weighted Smoothness, Anti-Pop & -Z Heading (L_smooth) ----
         if self.T >= 3:
-            sm_j_scale = 1.0 if self.cat != "idle_emote" else 0.35
+            sm_j_scale = 0.20 if self.cat == "combat" else (0.35 if self.cat == "idle_emote" else 1.0)
             if self.loop:
                 R_u = R[: self.T_opt]
                 P_u = P[: self.T_opt]
@@ -1760,7 +1826,7 @@ class _TrajectoryObjective:
                 d2R = torch.roll(R_u, -1, dims=0) - 2.0 * R_u + torch.roll(R_u, 1, dims=0)
                 l_c1 = (w_sm_u.unsqueeze(-1) * ((ang_r ** 2) * 18.0 + (dp ** 2).sum(dim=-1) * 35.0)).mean()
                 l_c2 = (w_sm_u.unsqueeze(-1) * ((d2R ** 2).sum(dim=(-2, -1)) * 60.0 + (d2p ** 2).sum(dim=-1) * 180.0)).mean()
-                l_slide_c2 = 380.0 * (d2p[:, 1:, :] ** 2).mean()
+                l_slide_c2 = (40.0 if self.cat == "combat" else 380.0) * (d2p[:, 1:, :] ** 2).mean()
                 if r_xz is not None:
                     rx_u = r_xz[: self.T_opt]
                     d2r = torch.roll(rx_u, -1, dims=0) - 2.0 * rx_u + torch.roll(rx_u, 1, dims=0)
@@ -1775,16 +1841,21 @@ class _TrajectoryObjective:
                 w2 = (self.w_sm[1:-1] * sm_j_scale).unsqueeze(-1)
                 l_c1 = (w1 * ((ang_r ** 2) * 18.0 + (dp ** 2).sum(dim=-1) * 35.0)).mean()
                 l_c2 = (w2 * ((d2R ** 2).sum(dim=(-2, -1)) * 60.0 + (d2p ** 2).sum(dim=-1) * 180.0)).mean()
-                l_slide_c2 = 380.0 * (d2p[:, 1:, :] ** 2).mean()
+                l_slide_c2 = (40.0 if self.cat == "combat" else 380.0) * (d2p[:, 1:, :] ** 2).mean()
                 if r_xz is not None:
                     d2r = r_xz[2:] - 2.0 * r_xz[1:-1] + r_xz[:-2]
                     l_c2 = l_c2 + 80.0 * (self.w_sm[1:-1] * sm_j_scale * (d2r ** 2).sum(dim=-1)).mean()
 
-            # Anti-pop hinge (< 13.5 deg/frame)
+            # Anti-pop hinge: preserve real Battlegrounds combat whips (>= 3000 deg/s -> 55 deg/frame @ 60Hz)
+            # instead of crushing them at 13.5 deg/frame (810 deg/s).
             ang_deg = ang_r * (180.0 / math.pi)
-            l_pop = 4.0 * (F.relu(ang_deg - 13.5) ** 2).mean()
-            # Frame-0 gentle velocity limit for combat/acrobatic
-            if self.cat in ("combat", "acrobatic") and not self.loop:
+            if self.cat == "combat":
+                pop_lim = 55.0  # ~3300 deg/s at 60Hz
+                l_pop = 0.4 * (F.relu(ang_deg - pop_lim) ** 2).mean()
+            else:
+                l_pop = 4.0 * (F.relu(ang_deg - 13.5) ** 2).mean()
+            # Frame-0 gentle velocity limit for standing combat/acrobatic
+            if (not self.is_non_standing) and self.cat in ("combat", "acrobatic") and not self.loop:
                 f0_lim = 0.22  # ~13.2 st/s @ 60Hz
                 f0_step = torch.norm(pts["Right Arm"][1] - pts["Right Arm"][0]) + torch.norm(pts["Left Arm"][1] - pts["Left Arm"][0])
                 l_pop = l_pop + 20.0 * (F.relu(0.5 * f0_step - f0_lim) ** 2)
@@ -1819,7 +1890,7 @@ class _TrajectoryObjective:
 
         # Differentiable COM-over-feet balance regularization on upright grounded frames (enforces balance DURING synthesis)
         l_balance = torch.tensor(0.0, dtype=self.dtype, device=self.device)
-        if not self.is_floor_roll and self.cat in ("combat", "idle_emote", "locomotion"):
+        if (not self.is_floor_roll) and (not self.is_non_standing) and self.cat in ("combat", "idle_emote", "locomotion"):
             sole_l = world["Left Leg"][:, :3, 3] - world["Left Leg"][:, :3, 1]
             sole_r = world["Right Leg"][:, :3, 3] - world["Right Leg"][:, :3, 1]
             upright_g = (world["Torso"][:, 1, 1] > 0.55) & (torch.minimum(sole_l[:, 1], sole_r[:, 1]) < -2.60)
@@ -2375,7 +2446,7 @@ def optimize_clip(
     )
     if bool(spec["is_floor_roll"]) and not use_loop:
         out_clip = trim_and_settle_acrobatic_roll(out_clip, rig)
-    if not bool(spec["is_tumble"]) and not bool(spec.get("has_sword")):
+    if (not bool(spec["is_tumble"])) and (not bool(spec.get("is_non_standing"))) and (not bool(spec.get("has_sword"))) and spec.get("category") != "combat":
         import smpl_retarget as SR  # noqa: PLC0415
         SR.clamp_r6_arm_sockets(out_clip, rig, max_detach=0.40)
     if isinstance(clip.get("sword"), dict) and clip["sword"].get("tip"):

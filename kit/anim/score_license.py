@@ -401,16 +401,22 @@ def candidate_rank_key(
     *,
     root: str = ROOT,
 ) -> tuple[Any, ...]:
-    """Canonical candidate tie-break key: hard gates first, then jitter (licensed), NEVER unlicensed learned scores."""
+    """Canonical candidate tie-break key: hard gates + strict PASS > WARN > FAIL first, then jitter (licensed)."""
     contracts_ok = 1 if rec.get("contracts_ok", True) else 0
     vr_ok = 1 if rec.get("vr_ok", True) else 0
     metrics_ok = 1 if rec.get("metrics_ok", True) else 0
-    gate_ok = 0 if str(rec.get("gate") or "").upper() == "FAIL" else 1
+    gate_str = str(rec.get("gate") or "").upper()
+    if gate_str == "PASS":
+        gate_rank = 2
+    elif gate_str == "FAIL":
+        gate_rank = 0
+    else:
+        gate_rank = 1  # WARN / unknown strictly below PASS, strictly above FAIL
     art_cost = float(rec.get("artifact_cost") or 0.0)
     if is_licensed("anim_vision", root=root):
-        return (contracts_ok, vr_ok, metrics_ok, gate_ok, -round(art_cost, 4), float(rec.get("score") or 0.0))
-    # Default: break ties strictly by lower jitter/artifact cost (empirically 0.99 on A/B votes)
-    return (contracts_ok, vr_ok, metrics_ok, gate_ok, -round(art_cost, 4))
+        return (contracts_ok, vr_ok, metrics_ok, gate_rank, -round(art_cost, 4), float(rec.get("score") or 0.0))
+    # Break ties within the same gate tier by lower jitter/artifact cost (never letting WARN beat PASS)
+    return (contracts_ok, vr_ok, metrics_ok, gate_rank, -round(art_cost, 4))
 
 
 def main(argv: list[str] | None = None) -> int:

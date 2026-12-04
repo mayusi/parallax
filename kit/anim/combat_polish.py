@@ -387,6 +387,48 @@ def _clamp_r6_arm_sockets_cp(out_clip: dict[str, Any], rig: dict[str, Any], max_
             frames = C.world_frames(out_clip, rig)
 
 
+def _quat_step_deg(q0: list[float], q1: list[float]) -> float:
+    dot = abs(sum(float(a) * float(b) for a, b in zip(q0[:4], q1[:4])))
+    dot = max(-1.0, min(1.0, dot))
+    return math.degrees(2.0 * math.acos(dot))
+
+
+def _soften_joint_pops(clip_data: dict[str, Any], max_deg: float = 86.0) -> int:
+    """Locally relax isolated >max_deg/frame joint rotation pops via SLERP without dulling <=max_deg whips."""
+    fixes = 0
+    for jdata in (clip_data.get("joints") or {}).values():
+        frames = jdata.get("frames") if isinstance(jdata, dict) else None
+        if not isinstance(frames, list) or len(frames) < 3:
+            continue
+        n = len(frames)
+        for _ in range(10):
+            changed = False
+            for i in range(n - 1):
+                ang = _quat_step_deg(frames[i], frames[i + 1])
+                if ang <= max_deg:
+                    continue
+                changed = True
+                fixes += 1
+                excess_ratio = (ang - (max_deg - 3.0)) / max(ang, 1e-6)
+                alpha = min(0.70, max(0.20, excess_ratio * 0.80))
+                if i > 0:
+                    q_new = C.slerp(frames[i][:4], frames[i + 1][:4], alpha)
+                    p_new = [
+                        round(
+                            (1.0 - alpha * 0.5) * float(frames[i][4 + k]) + (alpha * 0.5) * float(frames[i + 1][4 + k]),
+                            6,
+                        )
+                        for k in range(3)
+                    ]
+                    frames[i] = [round(float(v), 6) for v in q_new] + p_new
+                else:
+                    q_new = C.slerp(frames[i + 1][:4], frames[i][:4], alpha)
+                    frames[i + 1] = [round(float(v), 6) for v in q_new] + list(frames[i + 1][4:7])
+            if not changed:
+                break
+    return fixes
+
+
 def retime_combat(
     clip: dict[str, Any],
     config: dict[str, Any] | None = None,
@@ -408,8 +450,13 @@ def retime_combat(
     if bool(src_meta.get("full3d_tumble")):
         return copy.deepcopy(clip)
     t_frames_chk = (clip.get("joints") or {}).get("Torso", {}).get("frames") or []
-    if t_frames_chk and min(float(C.quat_mat(fr[:4])[1, 1]) for fr in t_frames_chk) < 0.70:
-        return copy.deepcopy(clip)
+    if t_frames_chk:
+        t_mats = [C.quat_mat(fr[:4]) for fr in t_frames_chk]
+        min_up_y = min(float(m[1, 1]) for m in t_mats)
+        pitches = np.unwrap([math.atan2(float(m[2, 1]), float(m[1, 1])) for m in t_mats])
+        pitch_span_deg = math.degrees(float(pitches.max() - pitches.min())) if len(pitches) >= 2 else 0.0
+        if min_up_y < -0.30 or (pitch_span_deg >= 150.0 and min_up_y < 0.10):
+            return copy.deepcopy(clip)
 
     fps = float(C.clip_fps(clip))
     hit_i = _find_hit_index(clip, rig_dict)
@@ -575,6 +622,7 @@ def retime_combat(
 
     _preserve_foot_pins(clip, out_clip, rig_dict, src_indices)
     _clamp_r6_arm_sockets_cp(out_clip, rig_dict, max_detach=0.28)
+    _soften_joint_pops(out_clip, max_deg=86.0)
     if rig_dict.get("rig", "R6").upper() == "R6":
         import smpl_retarget as SR  # noqa: PLC0415
         SR.clamp_r6_leg_sockets(out_clip, rig_dict, max_detach=0.44)

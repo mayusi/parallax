@@ -335,6 +335,302 @@ def flag(argv, name, default=None):
     return argv[argv.index(name) + 1] if name in argv and argv.index(name) + 1 < len(argv) else default
 
 
+def _obb_penetration_depth(M_a, half_a, M_b, half_b):
+    """Exact 3D OBB Separating Axis Theorem (SAT) minimum penetration depth (studs).
+
+    Returns 0.0 when the two oriented boxes do not intersect; otherwise returns the positive
+    minimum translation distance required to separate them.
+    """
+    c_a = np.asarray(M_a[:3, 3], dtype=float)
+    c_b = np.asarray(M_b[:3, 3], dtype=float)
+    R_a = np.asarray(M_a[:3, :3], dtype=float)
+    R_b = np.asarray(M_b[:3, :3], dtype=float)
+    h_a = np.asarray(half_a, dtype=float)
+    h_b = np.asarray(half_b, dtype=float)
+    t_vec = c_b - c_a
+
+    axes = [R_a[:, 0], R_a[:, 1], R_a[:, 2], R_b[:, 0], R_b[:, 1], R_b[:, 2]]
+    for i in range(3):
+        for j in range(3):
+            cp = np.cross(R_a[:, i], R_b[:, j])
+            n = float(np.linalg.norm(cp))
+            if n > 1e-6:
+                axes.append(cp / n)
+
+    min_overlap = math.inf
+    for ax in axes:
+        # Ensure unit length (R columns are unit, cross products already normalized)
+        proj_t = abs(float(np.dot(t_vec, ax)))
+        rad_a = float(np.sum(h_a * np.abs(R_a.T @ ax)))
+        rad_b = float(np.sum(h_b * np.abs(R_b.T @ ax)))
+        overlap = (rad_a + rad_b) - proj_t
+        if overlap <= 0.0:
+            return 0.0
+        if overlap < min_overlap:
+            min_overlap = overlap
+    return 0.0 if not math.isfinite(min_overlap) else float(min_overlap)
+
+
+def _resolve_r6_rig(rig=None):
+    if rig is not None:
+        return rig
+    import clip as C
+    rig_root = "." if os.path.isfile(C.rig_path("r6", ".")) else os.path.abspath(os.path.join(HERE, "..", ".."))
+    return C.load_rig("r6", root=rig_root)
+
+
+def _torso_limb_obb_depth(M_torso, half_torso, M_limb, limb_name):
+    """Combined 3D OBB SAT (distal limb shaft) + proximal socket-centerline penetration into Torso.
+
+    Excludes only the natural brick-corner overlap at a clean hinge pivot (e.g. a clean 180-deg
+    overhead arm raise or 85-deg FK hip bend reads 0.000), while accurately catching:
+    - Rigid leg/arm tops jabbed into Torso by SoftIK (e.g. 0.29 st leg-in-torso reads ~0.29 st),
+    - Limb shafts intersecting Torso in 3D via full 15-axis OBB SAT.
+    """
+    if "Arm" in limb_name:
+        y0, y1 = -1.0, 0.0
+        ctr_pts = np.array(
+            [[0.0, 0.45, 0.0, 1.0], [0.0, 0.0, 0.0, 1.0], [0.0, -0.5, 0.0, 1.0], [0.0, -0.95, 0.0, 1.0]],
+            dtype=float,
+        )
+    else:
+        y0, y1 = -1.0, 0.40
+        ctr_pts = np.array(
+            [[0.0, 1.0, 0.0, 1.0], [0.0, 0.60, 0.0, 1.0], [0.0, 0.0, 0.0, 1.0], [0.0, -0.5, 0.0, 1.0], [0.0, -0.95, 0.0, 1.0]],
+            dtype=float,
+        )
+    T_sub = np.eye(4, dtype=float)
+    T_sub[1, 3] = 0.5 * (y0 + y1)
+    half_sub = np.array([0.42, 0.5 * (y1 - y0), 0.42], dtype=float)
+    d_sat = _obb_penetration_depth(M_torso, half_torso, M_limb @ T_sub, half_sub)
+    pts_w = (M_limb @ ctr_pts.T).T[:, :3]
+    d_ctr = float(_depth(pts_w, M_torso, half_torso).max())
+    return max(d_sat, d_ctr)
+
+
+def check_torso_limb_obb(clip, rig=None, max_depth=0.14):
+    """Test full 3D OBB SAT penetration between ``Torso`` and all 4 R6 limbs across every frame.
+
+    Catches rigid limb tops jabbed into the torso (e.g. SoftIK legs penetrating 0.29 st into Torso)
+    and limb shafts passing through the torso that tip-only point probes miss.
+    """
+    import clip as C
+    if clip.get("rig") != "R6":
+        raise ValueError(f"check_torso_limb_obb requires an R6 clip, got {clip.get('rig')!r}")
+    r6_rig = _resolve_r6_rig(rig)
+    W = C.world_frames(clip, r6_rig)
+    n = len(W)
+    fps = C.clip_fps(clip)
+    times = clip.get("times") if isinstance(clip.get("times"), list) and len(clip["times"]) == n else [i / fps for i in range(n)]
+    said = contacts(clip, BODY)
+    half_t = np.asarray(r6_rig["sizes"]["Torso"], dtype=float) * 0.5
+    limbs = ("Right Arm", "Left Arm", "Right Leg", "Left Leg")
+
+    per_limb = {}
+    worst_depth = 0.0
+    worst_limb = None
+    worst_frame = 0
+    violations = []
+
+    for limb in limbs:
+        max_d = 0.0
+        w_f = 0
+        over_cnt = 0
+        for i in range(n):
+            if limb not in W[i] or "Torso" not in W[i]:
+                continue
+            if _meant(said, limb, "Torso", times[i]):
+                continue
+            d = _torso_limb_obb_depth(W[i]["Torso"], half_t, W[i][limb], limb)
+            if d > max_d:
+                max_d = d
+                w_f = i
+            if d > float(max_depth):
+                over_cnt += 1
+        per_limb[limb] = {
+            "max_depth": round(float(max_d), 4),
+            "worst_frame": int(w_f),
+            "frames_over": int(over_cnt),
+        }
+        if max_d > worst_depth:
+            worst_depth = float(max_d)
+            worst_limb = limb
+            worst_frame = int(w_f)
+        if max_d > float(max_depth):
+            violations.append({
+                "limb": limb,
+                "depth": round(float(max_d), 4),
+                "frame": int(w_f),
+                "frames_over": int(over_cnt),
+            })
+
+    return {
+        "passed": len(violations) == 0,
+        "max_depth_limit": float(max_depth),
+        "worst_depth": round(float(worst_depth), 4),
+        "worst_limb": worst_limb,
+        "worst_frame": int(worst_frame),
+        "per_limb": per_limb,
+        "violations": violations,
+    }
+
+
+def _signed_dist_points_to_obb(points_w, M, half, inv=None):
+    """Signed distance from world points to an OBB (positive outside, negative inside)."""
+    if inv is None:
+        inv = np.linalg.inv(M)
+    local = (inv[:3, :3] @ points_w.T).T + inv[:3, 3]
+    q = np.abs(local) - np.asarray(half, dtype=float)[None, :]
+    outside_dist = np.linalg.norm(np.maximum(q, 0.0), axis=1)
+    inside_dist = np.minimum(np.max(q, axis=1), 0.0)
+    return outside_dist + inside_dist
+
+
+def check_prop_bar_contact(
+    clip,
+    rig=None,
+    bar_stage=None,
+    *,
+    min_body_clearance=0.10,
+    max_hand_bar_err=0.35,
+    bar_radius=0.08,
+    bar_half_len=2.8,
+):
+    """Verify horizontal prop bar clearance against ``Torso``/``Head`` and hand-to-bar contact accuracy.
+
+    When ``preview_bar`` (or explicit ``bar_stage``) is present:
+    - The horizontal bar (along X at ``bar_stage = [x, y_stage, z_stage]``) must NEVER penetrate
+      ``Torso`` or ``Head`` (swept minimum clearance > ``min_body_clearance``, default 0.10 st).
+    - Both hands must stay near the bar across all frames (``max_hand_bar_err < 0.35 st``).
+    """
+    import clip as C
+    import rig_schema as RS
+
+    pbar = bar_stage
+    if pbar is None:
+        pbar = clip.get("preview_bar") or clip.get("bar_stage")
+        if pbar is None and isinstance(clip.get("source"), dict):
+            pbar = clip["source"].get("preview_bar") or clip["source"].get("bar_stage")
+    if pbar is None or not isinstance(pbar, (list, tuple)) or len(pbar) < 3:
+        return {
+            "has_bar": False,
+            "passed": True,
+            "skipped": True,
+            "body_passed": True,
+            "hands_passed": True,
+            "min_body_clearance": None,
+            "max_body_penetration": 0.0,
+            "max_hand_bar_err": 0.0,
+            "violations": [],
+        }
+
+    r6_rig = _resolve_r6_rig(rig)
+    rig_root = "." if os.path.isfile(C.rig_path("r6", ".")) else os.path.abspath(os.path.join(HERE, "..", ".."))
+    schema = RS.load_schema("R6", root=rig_root)
+    bar_st = [float(pbar[0]), float(pbar[1]), float(pbar[2])]
+    bar_ch = np.asarray(RS.stage_to_char(bar_st, hrp_y=schema.hrp_height), dtype=float)
+
+    W = C.world_frames(clip, r6_rig)
+    n = len(W)
+    half_body = {p: np.asarray(r6_rig["sizes"][p], dtype=float) * 0.5 for p in ("Torso", "Head")}
+
+    # Dense sample points along the horizontal X-axis bar segment in character space
+    xs = np.linspace(bar_ch[0] - float(bar_half_len), bar_ch[0] + float(bar_half_len), 57)
+    bar_pts = np.column_stack([xs, np.full_like(xs, bar_ch[1]), np.full_like(xs, bar_ch[2])])
+
+    min_clearance = math.inf
+    worst_part = None
+    worst_body_frame = 0
+    for i in range(n):
+        j = min(i + 1, n - 1)
+        subs = 4 if j != i else 1
+        quats = {
+            p: (C.mat_quat(W[i][p][:3, :3]), C.mat_quat(W[j][p][:3, :3]))
+            for p in ("Torso", "Head")
+            if p in W[i] and p in W[j]
+        } if subs > 1 else {}
+        for k in range(subs):
+            u = k / float(subs)
+            for part in ("Torso", "Head"):
+                if part not in W[i]:
+                    continue
+                M_p = W[i][part] if k == 0 else _between(W[i][part], W[j][part], u, quats[part])
+                sd = _signed_dist_points_to_obb(bar_pts, M_p, half_body[part])
+                clr = float(sd.min()) - float(bar_radius)
+                if clr < min_clearance:
+                    min_clearance = clr
+                    worst_part = part
+                    worst_body_frame = i
+
+    if not math.isfinite(min_clearance):
+        min_clearance = 0.0
+    max_body_pen = max(0.0, -min_clearance)
+
+    # Hand-to-bar radial distance check (using exact R6 hand endpoint [0, -END, 0])
+    hand_loc = np.array([0.0, -END, 0.0, 1.0], dtype=float)
+    per_hand = {}
+    all_hand_errs = []
+    worst_hand_err = 0.0
+    for arm, hname in (("Right Arm", "RightHand"), ("Left Arm", "LeftHand")):
+        errs = []
+        w_f = 0
+        w_e = 0.0
+        for i in range(n):
+            if arm not in W[i]:
+                continue
+            hp = (W[i][arm] @ hand_loc)[:3]
+            dx_over = max(0.0, abs(float(hp[0] - bar_ch[0])) - float(bar_half_len))
+            err = math.sqrt(dx_over * dx_over + (float(hp[1] - bar_ch[1])) ** 2 + (float(hp[2] - bar_ch[2])) ** 2)
+            errs.append(err)
+            if err > w_e:
+                w_e = err
+                w_f = i
+        mean_e = float(np.mean(errs)) if errs else 0.0
+        per_hand[hname] = {
+            "max_err": round(float(w_e), 4),
+            "mean_err": round(mean_e, 4),
+            "worst_frame": int(w_f),
+        }
+        all_hand_errs.extend(errs)
+        if w_e > worst_hand_err:
+            worst_hand_err = w_e
+
+    body_passed = bool(min_clearance > float(min_body_clearance))
+    hands_passed = bool(worst_hand_err < float(max_hand_bar_err))
+    violations = []
+    if not body_passed:
+        violations.append(
+            f"bar violates {worst_part} clearance at frame {worst_body_frame} "
+            f"(clearance={min_clearance:.3f} st, required>{min_body_clearance:.2f} st)"
+        )
+    if not hands_passed:
+        violations.append(
+            f"hand drifts off bar (max_hand_bar_err={worst_hand_err:.3f} st, required<{max_hand_bar_err:.2f} st)"
+        )
+
+    return {
+        "has_bar": True,
+        "passed": bool(body_passed and hands_passed),
+        "skipped": False,
+        "bar_stage": bar_st,
+        "bar_char": [round(float(v), 4) for v in bar_ch],
+        "body_passed": body_passed,
+        "hands_passed": hands_passed,
+        "min_body_clearance": round(float(min_clearance), 4),
+        "max_body_penetration": round(float(max_body_pen), 4),
+        "worst_body_part": worst_part,
+        "worst_body_frame": int(worst_body_frame),
+        "max_hand_bar_err": round(float(worst_hand_err), 4),
+        "mean_hand_bar_err": round(float(np.mean(all_hand_errs)) if all_hand_errs else 0.0, 4),
+        "per_hand": per_hand,
+        "thresholds": {
+            "min_body_clearance": float(min_body_clearance),
+            "max_hand_bar_err": float(max_hand_bar_err),
+        },
+        "violations": violations,
+    }
+
+
 def main(argv):
     if not argv:
         print(__doc__)
