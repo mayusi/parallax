@@ -104,9 +104,82 @@ def sheet(clips, out):
     plt.close(fig)
 
 
+def validate_clip_moveset(
+    name,
+    clip_paths,
+    chains=None,
+    guard_clip=None,
+    out_sheet=None,
+    max_seam_deg=15.0,
+    max_seam_pos=0.35,
+    root=".",
+):
+    """Validate built R6 clips as a unified moveset (boundary_pose_delta_deg <= max_seam_deg,
+    boundary_pos_delta <= max_seam_pos, consistent guard stance) and render a single moveset contact sheet PNG."""
+    import clip as C  # noqa: PLC0415
+    import structural_contracts as SC  # noqa: PLC0415
+
+    if isinstance(clip_paths, list):
+        path_map = {}
+        for p in clip_paths:
+            base = os.path.basename(p)
+            nm = base[: -len(".clip.json")] if base.endswith(".clip.json") else os.path.splitext(base)[0]
+            path_map[nm] = p
+    else:
+        path_map = dict(clip_paths)
+
+    rep = SC.evaluate_moveset_continuity(
+        path_map,
+        chains=chains,
+        guard_clip_path=guard_clip,
+        max_seam_deg=max_seam_deg,
+        max_seam_pos=max_seam_pos,
+        root=root,
+    )
+    clips = {}
+    for nm, p in path_map.items():
+        abs_p = p if os.path.isabs(p) else os.path.join(root, p)
+        if os.path.isfile(abs_p):
+            clips[nm] = C.load_clip(abs_p)
+
+    sheet_path = out_sheet
+    if sheet_path and clips:
+        os.makedirs(os.path.dirname(os.path.abspath(sheet_path)), exist_ok=True)
+        sheet(clips, sheet_path)
+    rep["name"] = name
+    rep["sheet"] = sheet_path
+    return rep
+
+
 def main(argv):
     if not argv:
-        return emit("fail", "moveset: needs assets/animations/movesets/<Set>.json", "lune run kit anim moveset <Set>")
+        return emit("fail", "moveset: needs assets/animations/movesets/<Set>.json or --check-clips <c1> <c2>...", "lune run kit anim moveset <Set>")
+    if "--check-clips" in argv:
+        idx = argv.index("--check-clips") + 1
+        clip_list = []
+        while idx < len(argv) and not argv[idx].startswith("--"):
+            for piece_p in argv[idx].split(","):
+                piece_p = piece_p.strip()
+                if piece_p:
+                    clip_list.append(piece_p)
+            idx += 1
+        set_nm = argv[argv.index("--name") + 1] if "--name" in argv else "Moveset"
+        guard_p = argv[argv.index("--guard") + 1] if "--guard" in argv else None
+        max_deg = float(argv[argv.index("--max-seam") + 1]) if "--max-seam" in argv else 15.0
+        max_pos = float(argv[argv.index("--max-seam-pos") + 1]) if "--max-seam-pos" in argv else 0.35
+        sh_p = argv[argv.index("--sheet") + 1] if "--sheet" in argv else os.path.join(
+            os.environ.get("KIT_BUILD", "build"), "animations", f"{set_nm}.moveset.png"
+        )
+        rep = validate_clip_moveset(
+            set_nm, clip_list, guard_clip=guard_p, out_sheet=sh_p, max_seam_deg=max_deg, max_seam_pos=max_pos
+        )
+        extra = {k: v for k, v in rep.items() if k not in ("status", "summary", "next_action")}
+        return emit(
+            rep["status"],
+            rep["summary"],
+            "none - proceed" if rep["pass"] else "align chain end/start poses within max_seam_deg and max_seam_pos",
+            **extra,
+        )
     with open(argv[0], encoding="utf-8") as fh:
         ms = json.load(fh)
     build = os.environ.get("KIT_BUILD", "build")

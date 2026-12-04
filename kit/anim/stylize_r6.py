@@ -30,6 +30,7 @@ from typing import Any
 import numpy as np
 
 HERE = os.path.dirname(os.path.abspath(__file__))
+ROOT = os.path.abspath(os.path.join(HERE, "..", ".."))
 if HERE not in sys.path:
     sys.path.insert(0, HERE)
 
@@ -81,16 +82,156 @@ PRESETS: dict[str, dict[str, Any]] = {
         "apply_polish": True,
     },
     "locomotion": {
-        "torso_scale": 1.24,
-        "arm_scale": 1.38,
-        "leg_scale": 1.12,
+        "torso_scale": 1.16,
+        "arm_scale": 1.14,
+        "leg_scale": 1.08,
         "crouch_boost": 0.0,
-        "knee_lift": 0.28,
+        "knee_lift": 0.24,
         "forward_lean_deg": 0.0,
         "weight": "medium",
         "apply_polish": False,
+        "tighten_splay": True,
+        "max_splay_deg": 14.0,
+        "splay_strength": 0.92,
     },
 }
+
+
+def _clamp_r6_arm_sockets(out_clip: dict[str, Any], rig: dict[str, Any], max_detach: float = 0.26) -> None:
+    """Guarantee R6 Right/Left Arm tops never detach beyond ``max_detach`` studs from Torso sockets."""
+    if rig.get("rig", "R6").upper() != "R6":
+        return
+    joints = out_clip.get("joints") or {}
+    n = len(out_clip.get("times") or [])
+    if n < 1 or "Torso" not in joints:
+        return
+    two_hand = CP._two_hand_locked(out_clip, rig)
+    limit = float(max_detach)
+    handedness = str((out_clip.get("source") or {}).get("handedness", "")).lower()
+    arm_order = ("Left Arm", "Right Arm") if handedness == "left" else ("Right Arm", "Left Arm")
+    piv_map = {"Right Arm": np.array([1.0, 0.5, 0.0]), "Left Arm": np.array([-1.0, 0.5, 0.0])}
+    top_map = {"Right Arm": np.array([-0.5, 0.5, 0.0, 1.0]), "Left Arm": np.array([0.5, 0.5, 0.0, 1.0])}
+    side_map = {"Right Arm": 1.0, "Left Arm": -1.0}
+
+    def _arm_metrics(fr_w: dict[str, np.ndarray], arm_name: str) -> tuple[np.ndarray, np.ndarray, np.ndarray, float, float, bool]:
+        side = side_map[arm_name]
+        T = fr_w["Torso"]
+        Rt = T[:3, :3]
+        T_inv = np.linalg.inv(T)
+        sh_w = (T @ np.append(piv_map[arm_name], 1.0))[:3]
+        top_w = (fr_w[arm_name] @ top_map[arm_name])[:3]
+        diff_w = top_w - sh_w
+        dl = Rt.T @ diff_w
+        ctr_x = float((T_inv @ np.append(fr_w[arm_name][:3, 3], 1.0))[0])
+        same_out = side * ctr_x > 1.15
+        ox = max(0.0, side * float(dl[0])) * side
+        oy = float(dl[1]) if (same_out and float(dl[1]) < -0.25) else max(0.0, float(dl[1]))
+        oz = max(0.0, float(dl[2]))
+        out_v = np.array([ox, oy, oz], dtype=float)
+        return diff_w, dl, out_v, float(np.linalg.norm(diff_w)), float(np.linalg.norm(out_v)), same_out
+
+    frames = C.world_frames(out_clip, rig)
+    for idx_a, arm in enumerate(arm_order):
+        if arm not in joints or len(joints[arm].get("frames", [])) != n:
+            continue
+        other_arm = arm_order[1 - idx_a]
+        other_fr = joints[other_arm]["frames"] if (two_hand and idx_a == 0 and other_arm in joints and len(joints[other_arm].get("frames", [])) == n) else None
+        fr_list = joints[arm]["frames"]
+        for i in range(n):
+            fr_w = frames[i]
+            if "Torso" not in fr_w or arm not in fr_w:
+                continue
+            diff_w, dl, out_v, d_raw, d_out, same_out = _arm_metrics(fr_w, arm)
+            if not two_hand:
+                if d_raw > limit and d_raw > 1e-6:
+                    pull_w = -diff_w * ((d_raw - limit) / d_raw)
+                    pull_loc = fr_w["Torso"][:3, :3].T @ pull_w
+                    fr_list[i][4] = round(float(fr_list[i][4]) + float(pull_loc[0]), 5)
+                    fr_list[i][5] = round(float(fr_list[i][5]) + float(pull_loc[1]), 5)
+                    fr_list[i][6] = round(float(fr_list[i][6]) + float(pull_loc[2]), 5)
+            else:
+                pull_loc = None
+                if d_out > limit and d_out > 1e-6:
+                    pull_loc = -out_v * ((d_out - limit) / d_out)
+                elif same_out and d_raw > 0.48 and d_raw > 1e-6:
+                    pull_loc = -dl * ((d_raw - 0.48) / d_raw)
+                if pull_loc is not None:
+                    fr_list[i][4] = round(float(fr_list[i][4]) + float(pull_loc[0]), 5)
+                    fr_list[i][5] = round(float(fr_list[i][5]) + float(pull_loc[1]), 5)
+                    fr_list[i][6] = round(float(fr_list[i][6]) + float(pull_loc[2]), 5)
+                    if other_fr is not None and other_arm in fr_w:
+                        hr = (fr_w["Right Arm"] @ np.array([0.0, -1.0, 0.0, 1.0]))[:3]
+                        hl = (fr_w["Left Arm"] @ np.array([0.0, -1.0, 0.0, 1.0]))[:3]
+                        if float(np.linalg.norm(hr - hl)) <= 1.15:
+                            _, o_dl, _, _, _, _ = _arm_metrics(fr_w, other_arm)
+                            o_side = side_map[other_arm]
+                            o_dl_new = o_dl + pull_loc
+                            o_out_new = math.hypot(max(0.0, o_side * float(o_dl_new[0])), max(0.0, float(o_dl_new[1])), max(0.0, float(o_dl_new[2])))
+                            if o_out_new <= limit + 1e-4:
+                                other_fr[i][4] = round(float(other_fr[i][4]) + float(pull_loc[0]), 5)
+                                other_fr[i][5] = round(float(other_fr[i][5]) + float(pull_loc[1]), 5)
+                                other_fr[i][6] = round(float(other_fr[i][6]) + float(pull_loc[2]), 5)
+        if two_hand and idx_a == 0:
+            frames = C.world_frames(out_clip, rig)
+
+
+def _tighten_r6_arm_splay(
+    out_clip: dict[str, Any],
+    rig: dict[str, Any],
+    max_splay_deg: float = 24.0,
+    strength: float = 0.70,
+) -> None:
+    """Pull splayed outward R6 arm abduction toward the sagittal swing plane (fixes chicken-wing arms)."""
+    if rig.get("rig", "R6").upper() != "R6":
+        return
+    joints = out_clip.get("joints") or {}
+    n = len(out_clip.get("times") or [])
+    if n < 2 or "Torso" not in joints:
+        return
+    frames = C.world_frames(out_clip, rig)
+    down = np.array([0.0, -1.0, 0.0], dtype=float)
+    max_lat = math.sin(math.radians(max_splay_deg))
+
+    for arm, side in (("Right Arm", 1.0), ("Left Arm", -1.0)):
+        if arm not in joints or len(joints[arm].get("frames", [])) != n:
+            continue
+        fr_list = joints[arm]["frames"]
+        for i in range(n):
+            fr_w = frames[i]
+            if "Torso" not in fr_w or arm not in fr_w:
+                continue
+            R_t = fr_w["Torso"][:3, :3]
+            R_a_world = fr_w[arm][:3, :3]
+            R_a_loc = R_t.T @ R_a_world
+            d_loc = R_a_loc @ down
+            outward = float(side * d_loc[0])
+            if outward > max_lat:
+                excess = outward - max_lat
+                target_x = float(side * (outward - float(strength) * excess))
+                # Reconstruct sagittal direction preserving forward/back swing in Y-Z plane
+                yz = np.array([d_loc[1], d_loc[2]], dtype=float)
+                yz_norm = float(np.linalg.norm(yz))
+                rem = math.sqrt(max(1e-4, 1.0 - target_x * target_x))
+                if yz_norm > 1e-6:
+                    yz_tgt = yz * (rem / yz_norm)
+                else:
+                    yz_tgt = np.array([-rem, 0.0], dtype=float)
+                d_tgt = np.array([target_x, yz_tgt[0], yz_tgt[1]], dtype=float)
+                d_tgt /= max(float(np.linalg.norm(d_tgt)), 1e-9)
+
+                # Shortest arc from d_loc -> d_tgt applied in Torso local space
+                v = np.cross(d_loc, d_tgt)
+                s = float(np.linalg.norm(v))
+                c = float(np.clip(np.dot(d_loc, d_tgt), -1.0, 1.0))
+                if s > 1e-6:
+                    ang = math.atan2(s, c)
+                    ax = v / s
+                    kx, ky, kz = float(ax[0]), float(ax[1]), float(ax[2])
+                    K = np.array([[0.0, -kz, ky], [kz, 0.0, -kx], [-ky, kx, 0.0]], dtype=float)
+                    R_fix = np.eye(3, dtype=float) + math.sin(ang) * K + (1.0 - math.cos(ang)) * (K @ K)
+                    R_new_loc = R_fix @ R_a_loc
+                    q_new = C.mat_quat(R_new_loc)
+                    fr_list[i] = [round(float(val), 6) for val in q_new] + [round(float(val), 5) for val in fr_list[i][4:7]]
 
 
 def _quat_to_rotvec(q: list[float] | np.ndarray) -> np.ndarray:
@@ -141,6 +282,10 @@ def _exaggerate_joint_track(
         ext_norm = np.linalg.norm(delta, axis=1) / max(float(np.linalg.norm(delta, axis=1).max()), 1e-4)
         hold_mask = np.clip(1.0 - sp_full / peak_sp, 0.0, 1.0)
         accent += float(accent_power) * ext_norm * hold_mask
+        if n >= 5:
+            a_ker = np.array([0.1, 0.2, 0.4, 0.2, 0.1], dtype=float)
+            accent = np.convolve(np.pad(accent, (2, 2), mode="edge"), a_ker, mode="valid")
+            accent = np.convolve(np.pad(accent, (2, 2), mode="edge"), a_ker, mode="valid")
 
     out: list[list[float]] = []
     max_rad = math.radians(165.0)
@@ -179,7 +324,7 @@ def _restock_r6_legs(
     out_clip: dict[str, Any],
     rig: dict[str, Any],
     knee_lift: float,
-    max_slide_mag: float = 0.48,
+    max_slide_mag: float = 0.38,
 ) -> None:
     """Keep planted R6 soles pinned cleanly and apply angle-driven fake-knee slides on swing legs.
 
@@ -206,10 +351,13 @@ def _restock_r6_legs(
         swing_env = _unplanted_envelopes(is_planted, n)
 
         fr_list = out_clip["joints"][leg]["frames"]
+        out_frames_pre = C.world_frames(out_clip, rig)
         for i in range(n):
-            if is_planted[i]:
-                src_f = src_clip["joints"][leg]["frames"][i]
-                fr_list[i][:4] = list(src_f[:4])
+            if is_planted[i] and parent in src_frames[i] and parent in out_frames_pre[i] and leg in src_frames[i]:
+                R_leg_w_src = src_frames[i][leg][:3, :3]
+                R_par_w_out = out_frames_pre[i][parent][:3, :3]
+                R_loc = R_par_w_out.T @ R_leg_w_src
+                fr_list[i][:4] = [round(float(v), 6) for v in C.mat_quat(R_loc)]
 
         out_frames_now = C.world_frames(out_clip, rig)
         for i in range(n):
@@ -245,6 +393,20 @@ def _restock_r6_legs(
             fr_list[i][4] = round(float(cand[0]), 5)
             fr_list[i][5] = round(float(cand[1]), 5)
             fr_list[i][6] = round(float(cand[2]), 5)
+
+        # Guarantee unplanted swing soles never drop into the floor/contact band after mag clamp
+        check_frames = C.world_frames(out_clip, rig)
+        for i in range(n):
+            if not is_planted[i]:
+                min_allowed_y = max(ground + 0.06, float(src_soles[i][1]))
+                cur_sole_y = float((check_frames[i][leg] @ sole_loc)[1])
+                if cur_sole_y < min_allowed_y:
+                    lift_corr_w = np.array([0.0, min_allowed_y - cur_sole_y + 0.01, 0.0], dtype=float)
+                    par_R = check_frames[i][parent][:3, :3]
+                    d_loc = par_R.T @ lift_corr_w
+                    fr_list[i][4] = round(float(fr_list[i][4]) + float(d_loc[0]), 5)
+                    fr_list[i][5] = round(float(fr_list[i][5]) + float(d_loc[1]), 5)
+                    fr_list[i][6] = round(float(fr_list[i][6]) + float(d_loc[2]), 5)
 
     # Post-pass: guarantee zero lower-leg OBB cross-clipping on R6 passing frames
     if "Right Leg" in (out_clip.get("joints") or {}) and "Left Leg" in (out_clip.get("joints") or {}):
@@ -283,9 +445,9 @@ def _restock_r6_legs(
                     l_fr[i][4] = round(float(l_fr[i][4]) - 0.5 * push, 5)
 
 
-def _re_ik_r15_legs(src_clip: dict[str, Any], out_clip: dict[str, Any], rig: dict[str, Any], root: str = ".") -> None:
+def _re_ik_r15_legs(src_clip: dict[str, Any], out_clip: dict[str, Any], rig: dict[str, Any], root: str = ROOT) -> None:
     """Re-solve R15 legs via 2-bone IK after torso exaggeration so feet keep exact world targets."""
-    schema = RS.load_schema("R15", root=root)
+    schema = RS.load_schema("R15", root=root or ROOT)
     src_frames = C.world_frames(src_clip, rig)
     out_frames = C.world_frames(out_clip, rig)
     n = len(out_clip["times"])
@@ -501,9 +663,12 @@ def stylize_clip(
     preset: str = "action",
     rig: dict[str, Any] | str | None = None,
     apply_polish: bool | None = None,
-    root: str = ".",
+    root: str = ROOT,
+    tighten_splay: bool | None = None,
+    hitstop_mode: str = "baked",
 ) -> dict[str, Any]:
-    """Apply R6/R15 pose exaggeration, fake-knee limb tuck, crouch drop, and optional action polish."""
+    """Apply R6/R15 pose exaggeration, fake-knee limb tuck, crouch drop, socket lock, and optional action polish."""
+    root = root or ROOT
     if preset not in PRESETS:
         raise ValueError(f"Unknown stylize preset {preset!r}; expected {', '.join(PRESETS)}")
     cfg = PRESETS[preset]
@@ -521,6 +686,39 @@ def stylize_clip(
         return out
 
     is_r6 = rig_obj["rig"].upper() == "R6"
+    t_frames_chk = (joints.get("Torso") or {}).get("frames") or []
+    is_tumble = bool((out.get("source") or {}).get("full3d_tumble")) or (
+        is_r6 and len(t_frames_chk) == n and min(float(C.quat_mat(fr[:4])[1, 1]) for fr in t_frames_chk) < 0.70
+    )
+    if is_tumble:
+        # Never apply upright exaggeration, forward lean, crouch drop, or combat_polish to 360-deg tumble/inverted clips
+        out["source"] = {
+            **(out.get("source") or {}),
+            "stylized": {
+                "preset": preset,
+                "bypassed_tumble": True,
+            },
+        }
+        return out
+
+    sty_meta = (out.get("source") or {}).get("stylized")
+    if sty_meta:
+        # Never compound rotation exaggeration multipliers or re-run splay/socket passes on an already-stylized clip:
+        # only apply splay tightening + socket clamp once if requested and not yet applied.
+        do_splay = bool(cfg.get("tighten_splay", False)) if tighten_splay is None else bool(tighten_splay)
+        already_splayed = isinstance(sty_meta, dict) and bool(sty_meta.get("tighten_splay", False))
+        if is_r6 and do_splay and not already_splayed:
+            _tighten_r6_arm_splay(
+                out,
+                rig_obj,
+                max_splay_deg=float(cfg.get("max_splay_deg", 24.0)),
+                strength=float(cfg.get("splay_strength", 0.70)),
+            )
+            _clamp_r6_arm_sockets(out, rig_obj, max_detach=0.26)
+            if isinstance(sty_meta, dict):
+                out["source"]["stylized"] = {**sty_meta, "tighten_splay": True}
+        return out
+
     torso_joints = ("Torso", "Head") if is_r6 else ("LowerTorso", "UpperTorso", "Head")
     arm_joints = ("Right Arm", "Left Arm") if is_r6 else (
         "RightUpperArm", "RightLowerArm", "RightHand", "LeftUpperArm", "LeftLowerArm", "LeftHand"
@@ -528,22 +726,24 @@ def stylize_clip(
     leg_joints = ("Right Leg", "Left Leg") if is_r6 else ()
 
     is_loop = bool(out.get("loop"))
-    acc = 0.0 if is_loop else 0.30
+    is_native_timed = bool((out.get("source") or {}).get("native_timed"))
+    acc = 0.0 if (is_loop or is_native_timed) else 0.30
+    t_sc = 1.0 if (is_native_timed or (preset == "locomotion" and not is_loop)) else float(cfg["torso_scale"])
+    a_sc = 1.0 if is_native_timed else float(cfg["arm_scale"])
+    l_sc = 1.0 if is_native_timed else float(cfg["leg_scale"])
     for jn in torso_joints:
         if jn in joints and joints[jn].get("frames"):
-            joints[jn]["frames"] = _exaggerate_joint_track(joints[jn]["frames"], cfg["torso_scale"], loop=is_loop, accent_power=acc)
+            joints[jn]["frames"] = _exaggerate_joint_track(joints[jn]["frames"], t_sc, loop=is_loop, accent_power=acc)
     for jn in arm_joints:
         if jn in joints and joints[jn].get("frames"):
-            joints[jn]["frames"] = _exaggerate_joint_track(joints[jn]["frames"], cfg["arm_scale"], loop=is_loop, accent_power=acc)
+            joints[jn]["frames"] = _exaggerate_joint_track(joints[jn]["frames"], a_sc, loop=is_loop, accent_power=acc)
     for jn in leg_joints:
         if jn in joints and joints[jn].get("frames"):
-            joints[jn]["frames"] = _exaggerate_joint_track(joints[jn]["frames"], cfg["leg_scale"], loop=is_loop, accent_power=0.0)
+            joints[jn]["frames"] = _exaggerate_joint_track(joints[jn]["frames"], l_sc, loop=is_loop, accent_power=0.0)
 
     # Pro-R6 athletic forward lean boost on Torso (counter-pitched on Head so gaze stays level)
-    lean_add = float(cfg.get("forward_lean_deg", 0.0)) if is_r6 else 0.0
+    lean_add = (0.0 if is_native_timed else float(cfg.get("forward_lean_deg", 0.0))) if is_r6 else 0.0
     if abs(lean_add) > 1e-3 and "Torso" in joints and len(joints["Torso"]["frames"]) == n:
-        R_lean = C.euler_mat((-lean_add, 0.0, 0.0))
-        R_head_counter = C.euler_mat((lean_add * 0.85, 0.0, 0.0))
         fr_t = joints["Torso"]["frames"]
         fr_h = joints["Head"]["frames"] if "Head" in joints and len(joints["Head"]["frames"]) == n else None
         for i in range(n):
@@ -558,7 +758,7 @@ def stylize_clip(
                     fr_h[i][:4] = [round(float(v), 6) for v in C.mat_quat(C.euler_mat((lean_add * 0.85 * w, 0.0, 0.0)) @ Rh)]
 
     # Crouch boost on torso Y without breaking loop wrap or pushing R15 calf boxes into ground
-    crouch = float(cfg["crouch_boost"]) if is_r6 else min(0.03, float(cfg["crouch_boost"]))
+    crouch = (0.0 if is_native_timed else float(cfg["crouch_boost"])) if is_r6 else min(0.03, float(cfg["crouch_boost"]))
     torso_key = "Torso" if is_r6 else "LowerTorso"
     if crouch > 1e-4 and torso_key in joints and len(joints[torso_key]["frames"]) == n:
         fr_t = joints[torso_key]["frames"]
@@ -584,22 +784,109 @@ def stylize_clip(
                         fr[idx] = [round(float(v), 6) for v in q] + p
                 fr[-1] = list(f0)
 
+    # Optional sagittal arm-splay tightening (fixes splayed chicken-wing arms on neural locomotion clips)
+    do_splay = bool(cfg.get("tighten_splay", False)) if tighten_splay is None else bool(tighten_splay)
+    if is_r6 and do_splay:
+        _tighten_r6_arm_splay(
+            out,
+            rig_obj,
+            max_splay_deg=float(cfg.get("max_splay_deg", 24.0)),
+            strength=float(cfg.get("splay_strength", 0.70)),
+        )
+
     # Re-anchor feet cleanly onto ground with fake-knee tuck (R6) or 2-bone IK re-lock (R15)
     if is_r6:
         _restock_r6_legs(clip, out, rig_obj, knee_lift=float(cfg["knee_lift"]))
+        import smpl_retarget as SR  # noqa: PLC0415
+        leg_lim = 0.40 if (is_loop or preset == "locomotion") else 0.44
+        SR.clamp_r6_leg_sockets(out, rig_obj, max_detach=leg_lim)
     else:
         _re_ik_r15_legs(clip, out, rig_obj, root=root)
 
+    src_cat = str((out.get("source") or {}).get("category") or "").lower()
+    has_combat_signal = (
+        bool(isinstance(out.get("sword"), dict) and out["sword"].get("tip"))
+        or any(str(e.get("name", "")).lower() in C.HIT_NAMES for e in (out.get("events") or []))
+        or src_cat == "combat"
+    )
+    is_native_timed = bool((out.get("source") or {}).get("native_timed"))
     should_polish = bool(cfg["apply_polish"] and not out.get("loop")) if apply_polish is None else bool(apply_polish)
-    if should_polish and not out.get("loop"):
-        out = CP.retime_combat(out, {"weight": str(cfg["weight"])}, rig=rig_obj)
+    if should_polish and not out.get("loop") and (apply_polish is True or (has_combat_signal and (not is_native_timed or hitstop_mode != "baked"))):
+        out = CP.retime_combat(out, {"weight": str(cfg["weight"]), "hitstop_mode": hitstop_mode}, rig=rig_obj)
 
     if is_r6:
+        import motionbricks_bridge as MB  # noqa: PLC0415
+        import smpl_retarget as SR  # noqa: PLC0415
+        leg_lim = 0.40 if (is_loop or preset == "locomotion") else 0.44
+        MB._enforce_r6_leg_clearance(out, rig_obj)
+        SR.clamp_r6_leg_sockets(out, rig_obj, max_detach=leg_lim)
+        _clamp_r6_arm_sockets(out, rig_obj, max_detach=0.26)
         _recompute_weapon_track(clip, out, rig_obj)
+        # For non-looping locomotion transitions (e.g. ONNX walk->run), ensure each stance foot touches down
+        # cleanly without exceeding floor-slide thresholds.
+        if preset == "locomotion" and not is_loop and n >= 6:
+            wf_loco = C.world_frames(out, rig_obj)
+            ground_l = float(C.rest_ground(rig_obj, ["Right Leg", "Left Leg"]) or -3.0)
+            sole_loc_l = np.array([0.0, -1.0, 0.0, 1.0], dtype=float)
+            for leg_n in ("Right Leg", "Left Leg"):
+                if leg_n not in joints:
+                    continue
+                l_fr_l = joints[leg_n]["frames"]
+                s_pts = np.array([(wf_loco[k][leg_n] @ sole_loc_l)[:3] for k in range(n)], dtype=float)
+                min_s = float(s_pts[:, 1].min())
+                if ground_l + C.CONTACT - 0.005 < min_s < ground_l + 0.35:
+                    # Anchor lowest 2+ frames down gently within hip-socket limits
+                    low_k = int(np.argmin(s_pts[:, 1]))
+                    for k_idx in range(max(0, low_k - 1), min(n, low_k + 2)):
+                        need_d = ground_l - float(s_pts[k_idx, 1])
+                        R_t_k = wf_loco[k_idx]["Torso"][:3, :3]
+                        dp_l = R_t_k.T @ np.array([0.0, need_d, 0.0], dtype=float)
+                        p_k = np.asarray(l_fr_l[k_idx][4:7], dtype=float) + dp_l
+                        pn_k = float(np.linalg.norm(p_k))
+                        if pn_k > leg_lim:
+                            p_k = p_k * (leg_lim / pn_k)
+                        l_fr_l[k_idx][4:7] = [round(float(v), 5) for v in p_k]
+                # Lift any fast horizontal floor-sliding step frame slightly above ground + C.CONTACT
+                wf_chk = C.world_frames(out, rig_obj)
+                s_pts2 = np.array([(wf_chk[k][leg_n] @ sole_loc_l)[:3] for k in range(n)], dtype=float)
+                for k_idx in range(1, n):
+                    if s_pts2[k_idx - 1, 1] <= ground_l + C.CONTACT and s_pts2[k_idx, 1] <= ground_l + C.CONTACT:
+                        step_xz = math.hypot(float(s_pts2[k_idx, 0] - s_pts2[k_idx - 1, 0]), float(s_pts2[k_idx, 2] - s_pts2[k_idx - 1, 2]))
+                        if step_xz > 0.09:
+                            lift_y = (ground_l + C.CONTACT + 0.025) - float(s_pts2[k_idx, 1])
+                            if lift_y > 0.0:
+                                R_t_k = wf_chk[k_idx]["Torso"][:3, :3]
+                                p_k = np.asarray(l_fr_l[k_idx][4:7], dtype=float) + R_t_k.T @ np.array([0.0, lift_y, 0.0], dtype=float)
+                                l_fr_l[k_idx][4:7] = [round(float(v), 5) for v in p_k]
+            SR.clamp_r6_leg_sockets(out, rig_obj, max_detach=leg_lim)
+            wf_floor = C.world_frames(out, rig_obj)
+            t_fr_l = (joints.get("Torso") or {}).get("frames") or []
+            for k_idx in range(min(n, len(t_fr_l))):
+                leg_ys = [
+                    float((wf_floor[k_idx][leg_n] @ sole_loc_l)[1])
+                    for leg_n in ("Right Leg", "Left Leg")
+                    if leg_n in wf_floor[k_idx]
+                ]
+                if leg_ys:
+                    min_y_k = min(leg_ys)
+                    if min_y_k < ground_l - 0.03:
+                        t_fr_l[k_idx][5] = round(float(t_fr_l[k_idx][5]) + (ground_l - 0.025 - min_y_k), 5)
+        # Preserve exact loop seam after socket clamping
+        if bool(out.get("loop")) and len(out.get("times") or []) >= 2:
+            for jd in (out.get("joints") or {}).values():
+                fr = jd.get("frames") or []
+                if len(fr) == len(out["times"]):
+                    fr[-1] = list(fr[0])
 
     out["source"] = {
         **(out.get("source") or {}),
-        "stylized": {"preset": preset, "torso_scale": cfg["torso_scale"], "arm_scale": cfg["arm_scale"]},
+        "stylized": {
+            "preset": preset,
+            "torso_scale": cfg["torso_scale"],
+            "arm_scale": cfg["arm_scale"],
+            "tighten_splay": do_splay,
+            "hitstop_mode": hitstop_mode,
+        },
     }
     return out
 
@@ -607,15 +894,17 @@ def stylize_clip(
 def main(argv: list[str] | None = None) -> int:
     args = list(sys.argv[1:] if argv is None else argv)
     if not args or "--out" not in args:
-        print(json.dumps({"schema": 1, "status": "fail", "summary": "usage: stylize_r6.py <in.clip.json> --out <out.clip.json> [--preset action|anime|heavy|snappy|locomotion]"}))
+        print(json.dumps({"schema": 1, "status": "fail", "summary": "usage: stylize_r6.py <in.clip.json> --out <out.clip.json> [--preset action|anime|heavy|snappy|locomotion] [--rig R6|R15] [--tighten-splay] [--hitstop-mode baked|engine]"}))
         return 2
     in_path = args[0]
     out_path = args[args.index("--out") + 1]
     preset = args[args.index("--preset") + 1] if "--preset" in args else "action"
     rig = args[args.index("--rig") + 1] if "--rig" in args else None
+    tighten_splay = True if "--tighten-splay" in args else None
+    hitstop_mode = args[args.index("--hitstop-mode") + 1] if "--hitstop-mode" in args else "baked"
 
     clip = C.load_clip(in_path)
-    out = stylize_clip(clip, preset=preset, rig=rig)
+    out = stylize_clip(clip, preset=preset, rig=rig, root=ROOT, tighten_splay=tighten_splay, hitstop_mode=hitstop_mode)
     os.makedirs(os.path.dirname(os.path.abspath(out_path)), exist_ok=True)
     with open(out_path, "w", encoding="utf-8") as fh:
         json.dump(out, fh, indent=1)

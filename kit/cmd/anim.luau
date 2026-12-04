@@ -983,22 +983,65 @@ function AnimCmd.register(Cli: any, Steps: any)
 				if pos[1] == "make" then
 					if not pos[2] or not pos[3] then
 						return usage(
-							'anim make: <Name> "<brief>" [--dossier <move>] [--category combat|idle|locomotion] [--skip-tool <tool> --why "<reason>"] [--dry-run]',
+							'anim make: <Name> "<brief>" [--dossier <move>] [--category combat|idle|locomotion] [--from-blend <ref.blend>] [--from-video <mp4_or_pt>] [--engine auto|hymotion|direct] [--candidates N] [--skip-tool <tool> --why "<reason>"] [--dry-run]',
 							'lune run kit anim make KatanaSlash "clean overhead katana cut" --dry-run'
 						)
 					end
 					local argv = { "kit/anim/make_orchestrator.py", pos[2], pos[3] }
-					for _, key in { "dossier", "category", "set", "skip-tool", "why", "out" } do
+					for _, key in
+						{
+							"dossier",
+							"category",
+							"set",
+							"clip",
+							"why",
+							"out",
+							"routes",
+							"from-blend",
+							"from-video",
+							"engine",
+							"candidates",
+							"style",
+							"polish-rounds",
+							"prompt",
+							"intent",
+							"footwork",
+							"vlm-mode",
+							"change",
+							"moveset",
+							"pair-spec",
+						}
+					do
 						if flags[key] ~= nil then
 							table.insert(argv, `--{key}`)
 							table.insert(argv, tostring(flags[key]))
 						end
 					end
-					if flags["dry-run"] then
-						table.insert(argv, "--dry-run")
+					if type(flags.list) == "table" and type(flags.list["skip-tool"]) == "table" then
+						for _, st in flags.list["skip-tool"] do
+							table.insert(argv, "--skip-tool")
+							table.insert(argv, tostring(st))
+						end
+					elseif flags["skip-tool"] ~= nil then
+						table.insert(argv, "--skip-tool")
+						table.insert(argv, tostring(flags["skip-tool"]))
 					end
-					if flags.json then
-						table.insert(argv, "--json")
+					for _, bkey in
+						{
+							"dry-run",
+							"json",
+							"feel",
+							"gallery",
+							"strict-contracts",
+							"no-sheet",
+							"reuse-clip",
+							"auto",
+							"allow-unsafe-skip",
+						}
+					do
+						if flags[bkey] then
+							table.insert(argv, `--{bkey}`)
+						end
 					end
 					local ok, res = pcall(process.exec, Run.tool("python"), argv, { stdio = "inherit" })
 					return if ok and res.ok then C.PASS else C.CONTENT
@@ -1547,9 +1590,20 @@ function AnimCmd.register(Cli: any, Steps: any)
 				if pos[1] == "gallery" then
 					-- GALLERY TUNING (kit/anim/anim_gallery.py, research proposal 10): what the owner's picks and rejections on
 					-- a move's rounds taught the taste model that chooses the next `anim candidates` sheet (no name: every move)
+					-- or `--html <path>` / `board` for the single-page pipeline review board
 					local argv = { "kit/anim/anim_gallery.py" }
 					if pos[2] then
 						table.insert(argv, pos[2])
+					end
+					for _, key in { "html", "out", "verify-dir", "build-dir" } do
+						if flags[key] ~= nil then
+							table.insert(argv, `--{key}`)
+							if type(flags[key]) == "string" then
+								table.insert(argv, flags[key])
+							elseif key == "html" then
+								table.insert(argv, `{Config.build("animations")}/review_board.html`)
+							end
+						end
 					end
 					return Run.chain("anim", {
 						function()
@@ -1653,12 +1707,44 @@ function AnimCmd.register(Cli: any, Steps: any)
 				end
 				if pos[1] == "moveset" then
 					-- a MOVESET checked as one thing (kit/anim/moveset.py): every move derived from loved curves, chain seams,
-					-- guard, tempo, snaps, a contact sheet and chain previews; the moves land on the owner's rig as keys
+					-- guard, tempo, snaps, a contact sheet and chain previews; or `--check-clips <c1,c2,...>` on built clips
+					if flags["check-clips"] ~= nil then
+						local argv = { "kit/anim/moveset.py", "--check-clips" }
+						if type(flags["check-clips"]) == "string" then
+							table.insert(argv, flags["check-clips"])
+						end
+						for i = 2, #pos do
+							table.insert(argv, pos[i])
+						end
+						for _, key in { "name", "guard", "max-seam", "max-seam-pos", "sheet" } do
+							if flags[key] ~= nil then
+								table.insert(argv, `--{key}`)
+								table.insert(argv, tostring(flags[key]))
+							end
+						end
+						return Run.chain(
+							"anim",
+							{
+								function()
+									return Run.content(
+										"moveset check-clips",
+										Run.tool("python"),
+										argv,
+										{ KIT_BUILD = Config.path("build") }
+									)
+								end,
+							},
+							function()
+								return C.CONTENT
+							end,
+							"anim moveset --check-clips"
+						)
+					end
 					local set = pos[2]
 					local file = if set then `{Config.path("anims")}/movesets/{set}.json` else nil
 					if not file or not fs.isFile(file) then
 						return usage(
-							"anim moveset: needs a set in assets/animations/movesets/<Set>.json",
+							"anim moveset: needs a set in assets/animations/movesets/<Set>.json or --check-clips <c1,c2>",
 							"lune run kit anim moveset Brawler"
 						)
 					end
@@ -1773,10 +1859,12 @@ function AnimCmd.register(Cli: any, Steps: any)
 						return usage("anim export: needs a clip name", "lune run kit anim export KatanaKaeshi [--fbx]")
 					end
 					-- (--cutscene: a planned cutscene's every actor on one clock - kit/anim/cutscene.py's scene.json)
+					local r6u = `{Config.build("animations")}/{name}_R6.clip.json`
 					local r6 = `{Config.build("animations")}/{name}.r6.clip.json`
 					local any = `{Config.build("animations")}/{name}.clip.json`
 					local src = if flags.cutscene ~= nil
 						then `_artifacts/r6lib/cutscenes/{name}/scene.json`
+						elseif fs.isFile(r6u) then r6u
 						elseif fs.isFile(r6) then r6
 						else any
 					if not fs.isFile(src) then
@@ -1796,17 +1884,53 @@ function AnimCmd.register(Cli: any, Steps: any)
 					if flags.gltf ~= nil then
 						table.insert(argv, "--gltf")
 					end
+					if flags["studio-bundle"] ~= nil then
+						table.insert(argv, "--studio-bundle")
+						table.insert(
+							argv,
+							if type(flags["studio-bundle"]) == "string" then flags["studio-bundle"] else outDir
+						)
+					end
+					if flags.rbxmx ~= nil then
+						table.insert(argv, "--rbxmx")
+						table.insert(
+							argv,
+							if type(flags.rbxmx) == "string" then flags.rbxmx else `{outDir}/{name}.rbxmx`
+						)
+					end
+					if flags.markers ~= nil then
+						table.insert(argv, "--markers")
+						table.insert(
+							argv,
+							if type(flags.markers) == "string" then flags.markers else `{outDir}/{name}.markers.json`
+						)
+					end
+					for _, key in { "category", "name" } do
+						if flags[key] ~= nil then
+							table.insert(argv, `--{key}`)
+							table.insert(argv, tostring(flags[key]))
+						end
+					end
 					if flags.fbx ~= nil then
 						table.insert(argv, "--fbx")
 						table.insert(argv, `{outDir}/{name}.fbx`)
 					end
+					local steps: { () -> Run.Step } = {}
+					if flags.cutscene == nil and fs.isFile(`.verify/make/{name}.json`) then
+						table.insert(steps, function()
+							return Run.content(
+								`guard {name}`,
+								Run.tool("python"),
+								{ "kit/anim/pipeline_guard.py", name, "--clip", src }
+							)
+						end)
+					end
+					table.insert(steps, function()
+						return Run.content(`export {name}`, Run.tool("python"), argv)
+					end)
 					return Run.chain(
 						"anim",
-						{
-							function()
-								return Run.content(`export {name}`, Run.tool("python"), argv)
-							end,
-						},
+						steps,
 						function()
 							return C.CONTENT
 						end,
@@ -3338,6 +3462,19 @@ function AnimCmd.register(Cli: any, Steps: any)
 					local name = pos[2]
 					if not name then
 						return usage("anim play: needs an animation name", "lune run kit anim play Slash")
+					end
+					if fs.isFile(`.verify/make/{name}.json`) then
+						local gStep =
+							Run.spawn(`guard {name}`, Run.tool("python"), { "kit/anim/pipeline_guard.py", name }, true)
+						if not gStep.ok then
+							return Run.report(
+								"anim",
+								{},
+								C.CONTENT,
+								`anim play: blocked by pipeline_guard ({gStep.tail})`,
+								`lune run kit anim make {name} "<brief>"`
+							)
+						end
 					end
 					local rigName = if flags.rig == "R6" then "R6" else "R15"
 					local out, why = AnimCmd.playBundle(name, rigName)

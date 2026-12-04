@@ -20,12 +20,13 @@ import sys
 import numpy as np
 
 HERE = os.path.dirname(os.path.abspath(__file__))
+ROOT = os.path.abspath(os.path.join(HERE, "..", ".."))
 if HERE not in sys.path:
     sys.path.insert(0, HERE)
 import proc_calib as PC  # noqa: E402
 import proc_r6 as P  # noqa: E402
 
-OUT = os.path.join("assets", "animations", "calibration", "r6_vocab.json")
+OUT = os.path.join(ROOT, "assets", "animations", "calibration", "r6_vocab.json")
 LIMBS = ["Right Arm", "Left Arm", "Right Leg", "Left Leg"]
 
 
@@ -272,7 +273,7 @@ def weapon_row(c, pk=None):
     flip = np.array([1.0 if sa == 2 else -1.0, 1.0, 1.0])
     arms = {"sword_arm": PC.JOINTS[sa], "free_arm": PC.JOINTS[5 - sa]}
     import clip as C
-    W = C.world_frames(c, C.load_rig("R6"))
+    W = C.world_frames(c, C.load_rig("R6", root=ROOT))
     fz = {lg: float((W[pk][lg] @ np.array([0.0, -1.0, 0.0, 1.0]))[2]) for lg in ("Right Leg", "Left Leg")}
     lead = min(fz, key=fz.get)                              # -Z is forward
     legs = {"lead_leg": lead, "rear_leg": "Left Leg" if lead == "Right Leg" else "Right Leg"}

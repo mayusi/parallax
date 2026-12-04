@@ -50,8 +50,36 @@ def _save(path, data):
         fh.write("\n")
 
 
+_ROUTE_ALIASES = {
+    "fp_weapon": "proc_blade",
+    "strike": "proc_strike",
+    "kick": "proc_kick",
+    "react": "proc_react",
+    "air": "proc_air",
+    "pair": "sync_pair",
+    "action_director": "direct",
+    "r6_native_synth": "direct",
+    "r6_loco_synth": "direct",
+    "traj_opt": "traj-opt",
+}
+
+
+def _norm_token(val, default=None):
+    if val is None:
+        return default
+    txt = str(val).strip().lower()
+    return txt if txt else default
+
+
+def _norm_route(val, default="unknown"):
+    tok = _norm_token(val, default)
+    if tok is None:
+        return default
+    return _ROUTE_ALIASES.get(tok, tok)
+
+
 def _extract_clip_source(name, clip_path=None, root=ROOT):
-    """Read built clip's source metadata (builder kind, footwork, intent, taste) so verdicts block exact routes."""
+    """Read built clip's source metadata (engine/kind, footwork, intent, taste) so verdicts block exact routes."""
     candidates = []
     if clip_path:
         candidates.append(clip_path if os.path.isabs(clip_path) else os.path.join(root, clip_path))
@@ -66,10 +94,11 @@ def _extract_clip_source(name, clip_path=None, root=ROOT):
             with open(cp, encoding="utf-8") as fh:
                 src = json.load(fh).get("source")
             if isinstance(src, dict):
+                raw_route = src.get("engine") or src.get("kind")
                 return {
-                    "route": src.get("kind"),
-                    "footwork": src.get("footwork"),
-                    "intent": src.get("intent"),
+                    "route": _norm_route(raw_route, None) if raw_route else None,
+                    "footwork": _norm_token(src.get("footwork"), None),
+                    "intent": _norm_token(src.get("intent"), None),
                     "taste": bool(src.get("taste")),
                 }
         except (OSError, ValueError):
@@ -80,9 +109,9 @@ def _extract_clip_source(name, clip_path=None, root=ROOT):
 def settings_sig(route, settings=None):
     s = settings if isinstance(settings, dict) else {}
     canon = {
-        "route": str(route or s.get("builder") or "unknown").strip().lower(),
-        "footwork": s.get("footwork") or "default",
-        "intent": s.get("intent") or "default",
+        "route": _norm_route(route or s.get("builder"), "unknown"),
+        "footwork": _norm_token(s.get("footwork"), "default"),
+        "intent": _norm_token(s.get("intent"), "default"),
         "taste": bool(s.get("taste", False)),
     }
     raw = json.dumps(canon, sort_keys=True, separators=(",", ":"))
@@ -145,13 +174,14 @@ def on_keeper(name, score, clip_path=None, path=None):
     _save(p, data)
 
     retrained = False
-    try:
-        import owner_judge as OJ  # noqa: PLC0415
-        if len(OJ.judged_pieces()) >= 2:
-            OJ.train()
-            retrained = True
-    except Exception:  # noqa: BLE001 - insufficient training classes/files must not fail verdict recording
-        retrained = False
+    if path is None:
+        try:
+            import owner_judge as OJ  # noqa: PLC0415
+            if len(OJ.judged_pieces()) >= 2:
+                _, how = OJ.fresh()
+                retrained = how == "retrained"
+        except Exception:  # noqa: BLE001 - insufficient training classes/files must not fail verdict recording
+            retrained = False
     return {"schema": 1, "status": "pass", "keeper": entry, "judge_retrained": retrained}
 
 

@@ -1,0 +1,238 @@
+{
+ "schema": 3,
+ "name": "idle_emote",
+ "move": "Heroic Idle Breathing & Emote Gesture",
+ "category": "idle_emote",
+ "research_list": [
+  "Calibration statistics from assets/animations/calibration/proc_calib.json for loved R6 idle clips",
+  "R6 block-rig negative space: hand-arm-torso separation without chicken-wing splay or head intersection",
+  "Roblox R6 combat idle weight shift and beckon/wave gesture readability from behind + 45 deg gameplay camera"
+ ],
+ "sources": [
+  {
+   "id": "proc_calib_idle",
+   "kind": "calibration",
+   "url": "assets/animations/calibration/proc_calib.json",
+   "took": "Measured loved R6 idle/emote duration (1.2-1.8s), Torso/Head breathing angular speeds, 17.5 deg max leg splay, and 2.49 st hand span without ground detachment",
+   "measured": "duration=1.50s (91f@60fps), leg_splay=17.5 deg, hand_span=2.489 st, facing_drift=14.0 deg, sole_entry_y=-3.000, sole_exit_y=-3.000, arm_detach<=0.14 st",
+   "notes": "Real measured calibration & native R6 emote_beckon / hero_idle metrics"
+  },
+  {
+   "id": "richard_williams_idle",
+   "kind": "principle",
+   "url": "https://www.animationhandbook.com/moving-holds-and-breathing",
+   "took": "Moving hold principles: subtle chest rise, delayed overlapping wrist settle, and counter-rotating hip/shoulder shift",
+   "notes": "Prevents dead robotic holds while preserving clean silhouette readability"
+  },
+  {
+   "id": "roblox_r6_silhouette",
+   "kind": "rig_spec",
+   "url": "assets/rigs/R6_IK.blend",
+   "took": "Exact R6 block dimensions (Head width 2.0, Torso width 2.0, Arms 1x2x1) and -3.0 ground plane contact contract",
+   "notes": "Requires >= 0.25 st arm-to-head/torso clearance during raised emote gestures"
+  }
+ ],
+ "phases": [
+  {
+   "name": "stance_settle",
+   "t": [
+    0.0,
+    0.35
+   ],
+   "real_s": [
+    0.0,
+    0.35
+   ],
+   "source": "proc_calib_idle",
+   "intent": "Grounded athletic idle stance facing -Z with weight balanced across both -3.0 planted soles",
+   "evidence": {
+    "basis": "measured",
+    "from": "proc_calib_idle",
+    "note": "Grounded sole_entry_y=-3.0 across R6 idle calibration and native emote_beckon"
+   }
+  },
+  {
+   "name": "weight_shift_raise",
+   "t": [
+    0.35,
+    0.85
+   ],
+   "real_s": [
+    0.35,
+    0.85
+   ],
+   "source": "proc_calib_idle",
+   "intent": "Subtle torso weight shift and chest rise as hero arm lifts into a clear silhouette gesture clear of the 2-stud Head",
+   "evidence": {
+    "basis": "measured",
+    "from": "proc_calib_idle",
+    "note": "2.489 st hand span clear of 2-stud Head OBB with <= 0.14 st arm socket offset"
+   }
+  },
+  {
+   "name": "gesture_apex_hold",
+   "t": [
+    0.85,
+    1.35
+   ],
+   "real_s": [
+    0.85,
+    1.35
+   ],
+   "source": "proc_calib_idle",
+   "intent": "Moving hold at gesture apex with gentle head nod/tilt overlap and calm breathing follow-through",
+   "evidence": {
+    "basis": "measured",
+    "from": "proc_calib_idle",
+    "note": "Avoids frozen statue frames while keeping leg splay 17.5 deg and facing drift <= 14 deg"
+   }
+  },
+  {
+   "name": "return_to_idle",
+   "t": [
+    1.35,
+    1.85
+   ],
+   "real_s": [
+    1.35,
+    1.85
+   ],
+   "source": "proc_calib_idle",
+   "intent": "Smooth deceleration back to entry idle guard with zero dead tail or sole hover",
+   "evidence": {
+    "basis": "measured",
+    "from": "proc_calib_idle",
+    "note": "Grounded sole_exit_y=-3.0 matching entry -Z facing"
+   }
+  }
+ ],
+ "owner_rejections": [
+  {
+   "what": "Frozen statue idle where Torso/Head/off-arm stay locked near 0 deg/s",
+   "why": "Reads dead/robotic in third-person Roblox view; every R6 limb must carry subtle weight shift"
+  },
+  {
+   "what": "Overhead wave/emote arm slicing through the 2-stud wide R6 Head or lateral chest",
+   "why": "Human SMPL shoulders (0.4 st) map inside R6 Head width (2.0 st) unless Head/Torso OBB clearance is enforced"
+  },
+  {
+   "what": "Floating heels or tilted corner penetration during calm breathing shifts",
+   "why": "Idle stance soles must sit solidly at ground=-3.0 with zero FOOT_SLIDE or NO_GROUND_CONTACT"
+  }
+ ],
+ "reading_cues": [
+  "Clear negative-space gap between gesturing arm, Head, and Torso at every camera angle",
+  "Continuous subtle breathing rise-and-settle across chest and shoulders",
+  "Both feet visibly grounded on -3.0 floor across the stance cycle"
+ ],
+ "mistakes": [
+  "Applying combat_polish retiming or aggressive attack exaggeration to calm idle/emote clips",
+  "Allowing SMPL-narrow arm targets to pull R6 arms inside the 2.0-stud Head box",
+  "Forgetting loop-seam closure or leaving floating heels on subtle knee-bend poses"
+ ],
+ "r6_translation": {
+  "primary_axis": "Vertical Y chest breathe + lateral shoulder offset keeping raised arm >= 1.50 st X outside 2-stud Head",
+  "arm_posture": "Lead arm sweeps smoothly outside Torso/Head OBB while off-arm rests asymmetrically at waist/guard",
+  "footwork": "Planted balanced stance at y=-3.0 with hip-socket gap <= 0.40 st",
+  "timing": "Smooth ease-in-out breathing/gesture curve (~1.2-2.0s) with moving holds, zero velocity spikes"
+ },
+ "build": {
+  "engine": "make_orchestrator (direct / motionbricks / traj-opt / hybrid)",
+  "preset": "locomotion",
+  "postprocess": [
+   "r6_traj_opt Arm-vs-Head OBB clearance",
+   "clamp_r6_arm_sockets(0.26)",
+   "clamp_r6_leg_sockets(0.40)"
+  ]
+ },
+ "checks": [
+  {
+   "id": "duration_band",
+   "measure": "clip_seconds",
+   "range": [
+    0.8,
+    2.5
+   ],
+   "why": "Fits readable idle breathing cycle or clean wave/beckon emote pacing"
+  },
+  {
+   "id": "sole_start_grounded",
+   "measure": "sole_start_clearance_studs",
+   "range": [
+    -0.12,
+    0.12
+   ],
+   "why": "Entry feet rest solidly on floor=-3.0 instead of hovering"
+  },
+  {
+   "id": "sole_end_grounded",
+   "measure": "sole_end_clearance_studs",
+   "range": [
+    -0.12,
+    0.12
+   ],
+   "why": "Recovery/loop feet remain grounded on floor=-3.0"
+  },
+  {
+   "id": "facing_start_minus_z",
+   "measure": "facing_start_err_deg",
+   "range": [
+    -35.0,
+    35.0
+   ],
+   "why": "Starts aligned toward -Z character forward"
+  },
+  {
+   "id": "facing_end_minus_z",
+   "measure": "facing_end_err_deg",
+   "range": [
+    -35.0,
+    35.0
+   ],
+   "why": "Ends aligned toward -Z character forward without yaw drift"
+  },
+  {
+   "id": "leg_splay_clean",
+   "measure": "leg_splay_deg",
+   "range": [
+    0.0,
+    28.0
+   ],
+   "why": "Relaxed upright idle stance keeps legs neatly under hips"
+  }
+ ],
+ "reference_frames": [
+  {
+   "phase": "stance_settle",
+   "image": "assets/animations/references/idle_emote/stance_settle.png",
+   "game_t": 0.0,
+   "view": "dual_side_player",
+   "source": "proc_calib_idle",
+   "note": "Grounded relaxed athletic stance; gentle breathing chest lift"
+  },
+  {
+   "phase": "weight_shift_raise",
+   "image": "assets/animations/references/idle_emote/weight_shift_raise.png",
+   "game_t": 0.0,
+   "view": "dual_side_player",
+   "source": "proc_calib_idle",
+   "note": "Natural weight transfer onto lead hip as gesture arm lifts smoothly"
+  },
+  {
+   "phase": "gesture_apex_hold",
+   "image": "assets/animations/references/idle_emote/gesture_apex_hold.png",
+   "game_t": 0.0,
+   "view": "dual_side_player",
+   "source": "proc_calib_idle",
+   "note": "Readable expressive gesture apex with subtle alive hold (never frozen)"
+  },
+  {
+   "phase": "return_to_idle",
+   "image": "assets/animations/references/idle_emote/return_to_idle.png",
+   "game_t": 0.0,
+   "view": "dual_side_player",
+   "source": "proc_calib_idle",
+   "note": "Smooth overlapping return to balanced grounded idle stance"
+  }
+ ]
+}

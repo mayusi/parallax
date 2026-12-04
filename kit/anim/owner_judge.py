@@ -42,12 +42,13 @@ import sys
 import numpy as np
 
 HERE = os.path.dirname(os.path.abspath(__file__))
+ROOT = os.path.abspath(os.path.join(HERE, "..", ".."))
 if HERE not in sys.path:
     sys.path.insert(0, HERE)
 
-MODEL = os.path.join("assets", "animations", "calibration", "owner_judge.json")
-VERDICTS = os.path.join("kit", "knowledge", "vault", "anim", "verdicts")
-BUILT = os.path.join("build", "animations")
+MODEL = os.path.join(ROOT, "assets", "animations", "calibration", "owner_judge.json")
+VERDICTS = os.path.join(ROOT, "kit", "knowledge", "vault", "anim", "verdicts")
+BUILT = os.path.join(ROOT, "build", "animations")
 JOINTS = ("Torso", "Head", "Right Arm", "Left Arm", "Right Leg", "Left Leg")
 KEEP, REJECT = 7.0, 3.0          # his scores: >= KEEP kept, <= REJECT rejected (the golden set and the graveyard)
 STILL_DEG_S = 30.0               # a frame whose fastest joint turns under this is still
@@ -75,7 +76,7 @@ JITTER_S = 0.083                 # the moving average a jitter is measured again
 JITTER_FLOOR = {"_jit": 30.0, "_sjit": 0.5}   # a still joint's speed (degrees / studs a second): no ratio of nothing
 # his blind A/B votes of 2026-10-13 (assets/animations/verdicts.json "pairwise"): each version's clip under diagnostics/out,
 # by the scripts that made them (diagnostics/pairwise_kimodo.py, style_ablation.py, fold_ablation.py, the translate set)
-AB_DIR = os.path.join("diagnostics", "out")
+AB_DIR = os.path.join(ROOT, "diagnostics", "out")
 AB_TRANSLATE = {"Kimodo-R6": "KimodoR6_r16_style", "GMR": "GMR", "T2 STyMo": "T2_stymo", "T1 m2m": "T1_m2m",
                 "T3 effcond": "T3_effcond", "T3 effector-conditioned": "T3_effcond"}
 
@@ -152,7 +153,7 @@ def features(c):
     except Exception:  # noqa: BLE001 - a clip shape_ref cannot read keeps its motion measures
         pass
     try:
-        W = C.world_frames(c, C.load_rig("R6"))
+        W = C.world_frames(c, C.load_rig("R6", root=ROOT))
         Ti = np.linalg.inv(W[0]["Torso"])
         xs = [float((Ti @ np.r_[(W[0][lg] @ np.array([0.0, -1.0, 0.0, 1.0]))[:3], 1.0])[0]) for lg in ("Right Leg", "Left Leg")]
         f["guard_width"] = abs(xs[0] - xs[1])
@@ -239,7 +240,7 @@ def ab_version(clip, label, root=AB_DIR):
     return p if os.path.isfile(p) else None
 
 
-def ab_pairs(verdicts_json=os.path.join("assets", "animations", "verdicts.json"), root=AB_DIR):
+def ab_pairs(verdicts_json=os.path.join(ROOT, "assets", "animations", "verdicts.json"), root=AB_DIR):
     """-> [(winner clip path, loser clip path)]: his decisive blind A/B votes on versions of one move whose two clips are
     here (ties and the taste session's taps left out)"""
     if not os.path.isfile(verdicts_json):
@@ -482,8 +483,14 @@ def fresh(path=MODEL):
         if have:
             return load(path), "kept: the rated library is not on this machine to refit from"
         raise SystemExit("owner_judge: no model and no rated library to fit one from")
-    if have and load(path).get("inputs_sha") == inputs_sha():
-        return load(path), "current"
+    if have:
+        existing = load(path)
+        if existing.get("inputs_sha") == inputs_sha():
+            return existing, "current"
+        prev_pieces = int((existing.get("trained_on") or {}).get("pieces") or 0)
+        cur_pieces = len(judged_pieces())
+        if cur_pieces < prev_pieces:
+            return existing, f"kept: local worktree has {cur_pieces} judged pieces (< {prev_pieces} in existing model)"
     return train(path), "retrained"
 
 

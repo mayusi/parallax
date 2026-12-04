@@ -23,6 +23,7 @@ from typing import Any
 import numpy as np
 
 HERE = os.path.dirname(os.path.abspath(__file__))
+ROOT = os.path.abspath(os.path.join(HERE, "..", ".."))
 if HERE not in sys.path:
     sys.path.insert(0, HERE)
 
@@ -81,9 +82,11 @@ def _find_hit_index(clip: dict[str, Any], rig: dict[str, Any]) -> int:
 
 def _two_hand_locked(clip: dict[str, Any], rig: dict[str, Any]) -> bool:
     """Detect if both hands stay rigidly spaced on the hilt (so off-hand must not drift off grip)."""
-    if clip.get("two_hand"):
-        return True
-    if not isinstance(clip.get("sword"), dict) or rig["rig"] != "R6":
+    if rig.get("rig", "R6").upper() != "R6":
+        return False
+    has_sword = isinstance(clip.get("sword"), dict)
+    has_flag = bool(clip.get("two_hand"))
+    if not (has_sword or has_flag):
         return False
     joints = clip.get("joints") or {}
     if "Right Arm" not in joints or "Left Arm" not in joints:
@@ -91,13 +94,20 @@ def _two_hand_locked(clip: dict[str, Any], rig: dict[str, Any]) -> bool:
     frames = C.world_frames(clip, rig)
     dists = []
     for fr in frames:
+        if "Right Arm" not in fr or "Left Arm" not in fr:
+            continue
         hr = (fr["Right Arm"] @ np.array([0.0, -1.0, 0.0, 1.0]))[:3]
         hl = (fr["Left Arm"] @ np.array([0.0, -1.0, 0.0, 1.0]))[:3]
         dists.append(float(np.linalg.norm(hr - hl)))
     if not dists:
         return False
-    spread = float(np.percentile(dists, 90) - np.percentile(dists, 10))
-    return spread < 0.25 and float(np.median(dists)) < 1.1
+    med = float(np.median(dists))
+    p10 = float(np.percentile(dists, 10))
+    p90 = float(np.percentile(dists, 90))
+    spread = p90 - p10
+    if has_flag:
+        return med < 1.10 and p90 < 1.15 and spread < 0.42
+    return spread < 0.25 and med < 1.10
 
 
 def _preserve_foot_pins(
@@ -147,9 +157,14 @@ def _preserve_foot_pins(
                     fr_list[i][6] = round(float(fr_list[i][6]) + float(delta_loc[2]), 5)
 
 
-def build_smear_arcs(clip: dict[str, Any], rig: dict[str, Any] | None = None, threshold_ratio: float = 0.45) -> list[dict[str, Any]]:
+def build_smear_arcs(
+    clip: dict[str, Any],
+    rig: dict[str, Any] | None = None,
+    threshold_ratio: float = 0.45,
+    root: str = ROOT,
+) -> list[dict[str, Any]]:
     """Emit engine-neutral smear-arc descriptors along the peak strike window."""
-    rig = rig or C.load_rig(clip.get("rig", "R6"))
+    rig = rig or C.load_rig(clip.get("rig", "R6"), root=root or ROOT)
     times = np.asarray(clip["times"], dtype=float)
     n = len(times)
     if n < 3:
@@ -223,13 +238,22 @@ def stamp_combat_markers(
     times = np.asarray(clip["times"], dtype=float)
     n = len(times)
     fps = C.clip_fps(clip)
+    orig_by = next(
+        (
+            str(ev.get("by")).strip()
+            for ev in (clip.get("events") or [])
+            if str(ev.get("name", "")).lower() in C.HIT_NAMES and ev.get("by")
+        ),
+        None,
+    )
     existing = [
         ev for ev in (clip.get("events") or [])
-        if ev.get("name") not in ("Swing", "ActiveStart", "Hit", "HitstopStart", "HitstopEnd", "ActiveEnd", "Smear")
+        if ev.get("name") not in ("Swing", "ActiveStart", "Hit", "HitstopStart", "HitstopEnd", "ActiveEnd", "Smear", "SmearOn", "SmearOff", "VFXImpact")
     ]
 
     sw = clip.get("sword")
-    if isinstance(sw, dict) and sw.get("tip") and len(sw["tip"]) == n:
+    has_sword = isinstance(sw, dict) and bool(sw.get("tip")) and len(sw["tip"]) == n
+    if has_sword:
         pts = np.asarray(sw["tip"], dtype=float)
     else:
         pts = None
@@ -247,9 +271,25 @@ def stamp_combat_markers(
             j -= 1
         swing_t = float(times[j])
 
-    hit_ev: dict[str, Any] = {"name": "Hit", "t": round(hit_t, 4)}
-    if isinstance(sw, dict) and sw.get("tip"):
-        hit_ev["by"] = "Blade"
+    src_meta = clip.get("source") if isinstance(clip.get("source"), dict) else {}
+    striker_src = str(src_meta.get("striker") or "").strip()
+    handedness = str(src_meta.get("handedness") or "").lower()
+    default_arm = "Left Arm" if handedness == "left" else "Right Arm"
+    fastest_eff = None
+    if not has_sword and not orig_by and not striker_src:
+        try:
+            rig_obj = C.load_rig(clip.get("rig", "R6"), root=ROOT)
+            fastest_eff = C.metrics(clip, rig_obj).get("fastest")
+        except Exception:
+            fastest_eff = None
+    striker_limb = (
+        orig_by
+        if orig_by in ("Right Arm", "Left Arm", "Right Leg", "Left Leg")
+        else (striker_src or fastest_eff or default_arm)
+    )
+    hit_by = "Blade" if has_sword else (orig_by or striker_limb)
+
+    hit_ev: dict[str, Any] = {"name": "Hit", "t": round(hit_t, 4), "by": hit_by}
     events = existing + [
         {"name": "Swing", "t": round(swing_t, 4)},
         {"name": "ActiveStart", "t": round(max(0.0, hit_t - 1.0 / fps), 4)},
@@ -261,15 +301,97 @@ def stamp_combat_markers(
     if smear_arcs:
         best_arc = max(smear_arcs, key=lambda a: a["peak_speed_studs_s"])
         dur = max(1.0 / fps, best_arc["t_end"] - best_arc["t_start"])
-        events.append({"name": "Smear", "t": best_arc["t_start"], "value": f"Right Arm;{dur:g}"})
+        smear_val = default_arm if has_sword else striker_limb
+        events.append({"name": "Smear", "t": best_arc["t_start"], "value": f"{smear_val};{dur:g}"})
+        events.append({"name": "SmearOn", "t": round(float(best_arc["t_start"]), 4), "value": smear_val})
+        events.append({"name": "SmearOff", "t": round(float(best_arc["t_end"]), 4), "value": smear_val})
+    events.append({"name": "VFXImpact", "t": round(hit_t, 4)})
     events.sort(key=lambda e: float(e["t"]))
     return events
+
+
+def _clamp_r6_arm_sockets_cp(out_clip: dict[str, Any], rig: dict[str, Any], max_detach: float = 0.28) -> None:
+    if rig.get("rig", "R6").upper() != "R6":
+        return
+    joints = out_clip.get("joints") or {}
+    n = len(out_clip.get("times") or [])
+    if n < 1 or "Torso" not in joints:
+        return
+    two_hand = _two_hand_locked(out_clip, rig)
+    limit = float(max_detach)
+    handedness = str((out_clip.get("source") or {}).get("handedness", "")).lower()
+    arm_order = ("Left Arm", "Right Arm") if handedness == "left" else ("Right Arm", "Left Arm")
+    piv_map = {"Right Arm": np.array([1.0, 0.5, 0.0]), "Left Arm": np.array([-1.0, 0.5, 0.0])}
+    top_map = {"Right Arm": np.array([-0.5, 0.5, 0.0, 1.0]), "Left Arm": np.array([0.5, 0.5, 0.0, 1.0])}
+    side_map = {"Right Arm": 1.0, "Left Arm": -1.0}
+
+    def _arm_metrics(fr_w: dict[str, np.ndarray], arm_name: str) -> tuple[np.ndarray, np.ndarray, np.ndarray, float, float, bool]:
+        side = side_map[arm_name]
+        T = fr_w["Torso"]
+        Rt = T[:3, :3]
+        T_inv = np.linalg.inv(T)
+        sh_w = (T @ np.append(piv_map[arm_name], 1.0))[:3]
+        top_w = (fr_w[arm_name] @ top_map[arm_name])[:3]
+        diff_w = top_w - sh_w
+        dl = Rt.T @ diff_w
+        ctr_x = float((T_inv @ np.append(fr_w[arm_name][:3, 3], 1.0))[0])
+        same_out = side * ctr_x > 1.15
+        ox = max(0.0, side * float(dl[0])) * side
+        oy = float(dl[1]) if (same_out and float(dl[1]) < -0.25) else max(0.0, float(dl[1]))
+        oz = max(0.0, float(dl[2]))
+        out_v = np.array([ox, oy, oz], dtype=float)
+        return diff_w, dl, out_v, float(np.linalg.norm(diff_w)), float(np.linalg.norm(out_v)), same_out
+
+    frames = C.world_frames(out_clip, rig)
+    for idx_a, arm in enumerate(arm_order):
+        if arm not in joints or len(joints[arm].get("frames", [])) != n:
+            continue
+        other_arm = arm_order[1 - idx_a]
+        other_fr = joints[other_arm]["frames"] if (two_hand and idx_a == 0 and other_arm in joints and len(joints[other_arm].get("frames", [])) == n) else None
+        fr_list = joints[arm]["frames"]
+        for i in range(n):
+            fr_w = frames[i]
+            if "Torso" not in fr_w or arm not in fr_w:
+                continue
+            diff_w, dl, out_v, d_raw, d_out, same_out = _arm_metrics(fr_w, arm)
+            if not two_hand:
+                if d_raw > limit and d_raw > 1e-6:
+                    pull_w = -diff_w * ((d_raw - limit) / d_raw)
+                    pull_loc = fr_w["Torso"][:3, :3].T @ pull_w
+                    fr_list[i][4] = round(float(fr_list[i][4]) + float(pull_loc[0]), 5)
+                    fr_list[i][5] = round(float(fr_list[i][5]) + float(pull_loc[1]), 5)
+                    fr_list[i][6] = round(float(fr_list[i][6]) + float(pull_loc[2]), 5)
+            else:
+                pull_loc = None
+                if d_out > limit and d_out > 1e-6:
+                    pull_loc = -out_v * ((d_out - limit) / d_out)
+                elif same_out and d_raw > 0.48 and d_raw > 1e-6:
+                    pull_loc = -dl * ((d_raw - 0.48) / d_raw)
+                if pull_loc is not None:
+                    fr_list[i][4] = round(float(fr_list[i][4]) + float(pull_loc[0]), 5)
+                    fr_list[i][5] = round(float(fr_list[i][5]) + float(pull_loc[1]), 5)
+                    fr_list[i][6] = round(float(fr_list[i][6]) + float(pull_loc[2]), 5)
+                    if other_fr is not None and other_arm in fr_w:
+                        hr = (fr_w["Right Arm"] @ np.array([0.0, -1.0, 0.0, 1.0]))[:3]
+                        hl = (fr_w["Left Arm"] @ np.array([0.0, -1.0, 0.0, 1.0]))[:3]
+                        if float(np.linalg.norm(hr - hl)) <= 1.15:
+                            _, o_dl, _, _, _, _ = _arm_metrics(fr_w, other_arm)
+                            o_side = side_map[other_arm]
+                            o_dl_new = o_dl + pull_loc
+                            o_out_new = math.hypot(max(0.0, o_side * float(o_dl_new[0])), max(0.0, float(o_dl_new[1])), max(0.0, float(o_dl_new[2])))
+                            if o_out_new <= limit + 1e-4:
+                                other_fr[i][4] = round(float(other_fr[i][4]) + float(pull_loc[0]), 5)
+                                other_fr[i][5] = round(float(other_fr[i][5]) + float(pull_loc[1]), 5)
+                                other_fr[i][6] = round(float(other_fr[i][6]) + float(pull_loc[2]), 5)
+        if two_hand and idx_a == 0:
+            frames = C.world_frames(out_clip, rig)
 
 
 def retime_combat(
     clip: dict[str, Any],
     config: dict[str, Any] | None = None,
     rig: dict[str, Any] | None = None,
+    root: str = ROOT,
 ) -> dict[str, Any]:
     """Apply anime/action spacing curves (antic hold -> snap -> hitstop -> overshoot + drag)."""
     cfg = copy.deepcopy(WEIGHT_PRESETS.get(str((config or {}).get("weight", "medium")), WEIGHT_PRESETS["medium"]))
@@ -278,15 +400,23 @@ def retime_combat(
             if k in config:
                 cfg[k] = config[k]
 
-    rig_dict = rig or C.load_rig(clip.get("rig", "R6"))
+    rig_dict = rig or C.load_rig(clip.get("rig", "R6"), root=root or ROOT)
     n_src = len(clip["times"])
     if n_src < 6:
+        return copy.deepcopy(clip)
+    src_meta = clip.get("source") if isinstance(clip.get("source"), dict) else {}
+    if bool(src_meta.get("full3d_tumble")):
+        return copy.deepcopy(clip)
+    t_frames_chk = (clip.get("joints") or {}).get("Torso", {}).get("frames") or []
+    if t_frames_chk and min(float(C.quat_mat(fr[:4])[1, 1]) for fr in t_frames_chk) < 0.70:
         return copy.deepcopy(clip)
 
     fps = float(C.clip_fps(clip))
     hit_i = _find_hit_index(clip, rig_dict)
+    hitstop_mode = str((config or {}).get("hitstop_mode", "baked")).lower()
     snap_f = max(2, min(4, int(cfg["snap_f"])))
     hitstop_f = max(2, min(4, int(cfg["hitstop_f"])))
+    hitstop_frames_engine = max(4, hitstop_f + 2)
     antic_hold_f = max(1, int(cfg["antic_hold_f"]))
 
     # Find anticipation apex before the strike peak (so the snap compresses the whole cut)
@@ -323,53 +453,63 @@ def retime_combat(
     # Never pull antic_i further back than ~0.20s before hit_i so large arcs don't crush into 1-frame pops
     antic_i = max(antic_i, max(1, hit_i - max(8, int(round(0.20 * fps)))))
 
-    # Build monotonic source-index timeline at output frames:
-    # 1) Lead-in to antic_i
-    # 2) Anticipation hold (antic_hold_f frames barely creeping through coil)
-    # 3) Explosive snap (snap_f frames racing from antic_i..hit_i with graduated acceleration)
-    # 4) Hitstop freeze (hitstop_f frames holding hit_i)
-    # 5) Smooth ease-out into weighted overshoot + recovery settle over remaining frames
-    src_indices: list[float] = []
-    # Segment 1: 0 .. antic_i
-    for k in range(antic_i):
-        src_indices.append(float(k))
-    # Segment 2: antic hold
-    for k in range(antic_hold_f):
-        u = k / float(max(1, antic_hold_f))
-        src_indices.append(float(antic_i) + 0.35 * u)
-    # Segment 3: explosive snap (1.45 power keeps snap crisp without >3x step pops)
-    snap_start = float(antic_i) + 0.35
-    span_f = float(hit_i) - snap_start
-    snap_eff = max(snap_f, min(6, int(round(span_f * 0.55)))) if span_f > 7.5 else (max(snap_f, 4) if span_f > 6.5 else snap_f)
-    for k in range(1, snap_eff + 1):
-        u = k / float(snap_eff)
-        eased = u ** 1.45
-        src_indices.append(snap_start + (float(hit_i) - snap_start) * eased)
-    hitstop_start_out = len(src_indices) - 1
-    # Segment 4: hitstop hold
-    for _ in range(hitstop_f):
-        src_indices.append(float(hit_i))
-    hitstop_end_out = len(src_indices) - 1
-    # Segment 5: recovery / follow-through from hit_i .. n_src - 1 with progressive ease-out from freeze
-    rem = max(3, n_src - 1 - hit_i)
-    overshoot = float(cfg["overshoot"])
-    pivot_u = 0.35
-    pivot_v = min(0.85, 0.35 + overshoot)
-    for k in range(1, rem + 1):
-        u = k / float(rem)
-        if u <= pivot_u:
-            s = u / pivot_u
-            # Smoothstep ease-out out of hitstop freeze (s^2 * (3 - 2s) would slow at end; s^1.6 ramps cleanly)
-            v = pivot_v * (s ** 1.55)
-        else:
-            s = (u - pivot_u) / (1.0 - pivot_u)
-            v = pivot_v + (1.0 - pivot_v) * (s ** 0.90)
-        src_indices.append(min(float(n_src - 1), float(hit_i) + (n_src - 1 - hit_i) * v))
+    if bool(src_meta.get("native_timed")) and hitstop_mode == "baked":
+        # Native Battlegrounds R6 clips already carry calibrated anticipation/whip/hitstop spacing;
+        # avoid re-crushing 3..4f whips into 1-frame pops while still running foot pins, socket clamps,
+        # sword recomputation, smear arcs, and canonical combat markers.
+        src_indices = [float(i) for i in range(n_src)]
+        hitstop_start_out = max(1, min(n_src - 2, int(hit_i)))
+        hitstop_end_out = min(n_src - 1, hitstop_start_out + hitstop_f)
+        out_times = [round(float(t), 6) for t in clip["times"]]
+        drag_map = {}
+    else:
+        # Build monotonic source-index timeline at output frames:
+        # 1) Lead-in to antic_i
+        # 2) Anticipation hold (antic_hold_f frames barely creeping through coil)
+        # 3) Explosive snap (snap_f frames racing from antic_i..hit_i with graduated acceleration)
+        # 4) Hitstop freeze (hitstop_f frames holding hit_i)
+        # 5) Smooth ease-out into weighted overshoot + recovery settle over remaining frames
+        src_indices = []
+        # Segment 1: 0 .. antic_i
+        for k in range(antic_i):
+            src_indices.append(float(k))
+        # Segment 2: antic hold
+        for k in range(antic_hold_f):
+            u = k / float(max(1, antic_hold_f))
+            src_indices.append(float(antic_i) + 0.35 * u)
+        # Segment 3: explosive snap (1.45 power keeps snap crisp without >3x step pops)
+        snap_start = float(antic_i) + 0.35
+        span_f = float(hit_i) - snap_start
+        snap_eff = max(snap_f, min(6, int(round(span_f * 0.55)))) if span_f > 7.5 else (max(snap_f, 4) if span_f > 6.5 else snap_f)
+        for k in range(1, snap_eff + 1):
+            u = k / float(snap_eff)
+            eased = u ** 1.45
+            src_indices.append(snap_start + (float(hit_i) - snap_start) * eased)
+        hitstop_start_out = len(src_indices) - 1
+        # Segment 4: hitstop hold ('baked' duplicates hit pose frames; 'engine' emits Luau hitstop markers on 1 crisp impact pose)
+        hold_repeat = 0 if hitstop_mode == "engine" else hitstop_f
+        for _ in range(hold_repeat):
+            src_indices.append(float(hit_i))
+        hitstop_end_out = len(src_indices) - 1
+        # Segment 5: recovery / follow-through from hit_i .. n_src - 1 with progressive ease-out from freeze
+        rem = max(3, n_src - 1 - hit_i)
+        overshoot = float(cfg["overshoot"])
+        pivot_u = 0.35
+        pivot_v = min(0.85, 0.35 + overshoot)
+        for k in range(1, rem + 1):
+            u = k / float(rem)
+            if u <= pivot_u:
+                s = u / pivot_u
+                # Smoothstep ease-out out of hitstop freeze (s^2 * (3 - 2s) would slow at end; s^1.6 ramps cleanly)
+                v = pivot_v * (s ** 1.55)
+            else:
+                s = (u - pivot_u) / (1.0 - pivot_u)
+                v = pivot_v + (1.0 - pivot_v) * (s ** 0.90)
+            src_indices.append(min(float(n_src - 1), float(hit_i) + (n_src - 1 - hit_i) * v))
+        out_times = [round(i / fps, 6) for i in range(len(src_indices))]
+        drag_map = dict(cfg.get("drag") or {})
 
     n_out = len(src_indices)
-    out_times = [round(i / fps, 6) for i in range(n_out)]
-
-    drag_map = dict(cfg.get("drag") or {})
     if _two_hand_locked(clip, rig_dict):
         # Never drag off-hand separately when both hands hold the hilt
         drag_map.pop("Left Arm", None)
@@ -394,6 +534,28 @@ def retime_combat(
     out_clip["duration"] = out_times[-1]
     out_clip["joints"] = out_joints
 
+    if isinstance(clip.get("beats"), dict) and n_src > 1:
+        src_t_arr = np.asarray(clip["times"], dtype=float)
+        u_arr = np.asarray(src_indices, dtype=float)
+
+        def _remap_t(t_val: float) -> float:
+            u_target = float(np.interp(float(t_val), src_t_arr, np.arange(n_src, dtype=float)))
+            k = int(np.argmin(np.abs(u_arr - u_target)))
+            return float(out_times[k])
+
+        remapped_beats = {}
+        for b_name, span in clip["beats"].items():
+            if isinstance(span, (list, tuple)) and len(span) == 2:
+                try:
+                    ra = round(_remap_t(float(span[0])), 6)
+                    rb = round(_remap_t(float(span[1])), 6)
+                    remapped_beats[b_name] = [ra, max(ra, rb)]
+                except (TypeError, ValueError):
+                    remapped_beats[b_name] = span
+            else:
+                remapped_beats[b_name] = span
+        out_clip["beats"] = remapped_beats
+
     if isinstance(clip.get("root"), list) and len(clip["root"]) == n_src:
         out_clip["root"] = [
             _sample_frame_list(clip["root"], u) for u in src_indices
@@ -412,22 +574,37 @@ def retime_combat(
         out_clip["sword"] = sw
 
     _preserve_foot_pins(clip, out_clip, rig_dict, src_indices)
+    _clamp_r6_arm_sockets_cp(out_clip, rig_dict, max_detach=0.28)
+    if rig_dict.get("rig", "R6").upper() == "R6":
+        import smpl_retarget as SR  # noqa: PLC0415
+        SR.clamp_r6_leg_sockets(out_clip, rig_dict, max_detach=0.44)
+        if isinstance(out_clip.get("sword"), dict):
+            import stylize_r6 as ST  # noqa: PLC0415
+            ST._recompute_weapon_track(clip, out_clip, rig_dict)
     smear_arcs = build_smear_arcs(out_clip, rig_dict)
     out_clip["smear_arcs"] = smear_arcs
     hit_t = out_times[hitstop_start_out]
+    hs_end_t = round(hit_t + (hitstop_frames_engine / fps), 4) if hitstop_mode == "engine" else out_times[hitstop_end_out]
     out_clip["events"] = stamp_combat_markers(
         out_clip,
         hit_t,
         out_times[hitstop_start_out],
-        out_times[hitstop_end_out],
+        hs_end_t,
         smear_arcs,
     )
     out_clip["combat_polish"] = {
         "weight": str((config or {}).get("weight", "medium")),
+        "hitstop_mode": hitstop_mode,
         "antic_hold_f": antic_hold_f,
         "snap_f": snap_f,
-        "hitstop_f": hitstop_f,
-        "hitstop_window": [out_times[hitstop_start_out], out_times[hitstop_end_out]],
+        "hitstop_f": hitstop_frames_engine if hitstop_mode == "engine" else hitstop_f,
+        "hitstop_window": [out_times[hitstop_start_out], hs_end_t],
+    }
+    out_clip["combat_meta"] = {
+        "hitstop_mode": hitstop_mode,
+        "hitstop_frames": hitstop_frames_engine if hitstop_mode == "engine" else hitstop_f,
+        "hit_t": round(float(hit_t), 4),
+        "smear_arc_count": len(smear_arcs),
     }
     return out_clip
 
@@ -441,7 +618,7 @@ def main(argv: list[str] | None = None) -> int:
     out_path = args[args.index("--out") + 1]
     weight = args[args.index("--weight") + 1] if "--weight" in args else "medium"
     clip = C.load_clip(in_path)
-    polished = retime_combat(clip, {"weight": weight})
+    polished = retime_combat(clip, {"weight": weight}, root=ROOT)
     os.makedirs(os.path.dirname(os.path.abspath(out_path)), exist_ok=True)
     with open(out_path, "w", encoding="utf-8") as fh:
         json.dump(polished, fh, indent=1)

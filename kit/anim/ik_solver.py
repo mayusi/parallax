@@ -33,6 +33,9 @@ import numpy as np
 import clip as C
 import rig_schema as RS
 
+HERE = os.path.dirname(os.path.abspath(__file__))
+ROOT = os.path.abspath(os.path.join(HERE, "..", ".."))
+
 # Calibrated from R6_IK.blend rest pose evaluation (Uleg.R / Uleg.L head in Body space)
 _R6_HIP_ANCHOR_BLENDER = {
     "Right Leg": np.array([0.50498354, 0.02198775, 2.0638473], dtype=float),
@@ -317,15 +320,16 @@ def solve_r6_blend(
     pose_spec: dict[str, Any],
     out_clip_path: str | None = None,
     save_blend_path: str | None = None,
-    root: str = ".",
+    root: str = ROOT,
     blender_bin: str | None = None,
 ) -> dict[str, Any]:
     """Run ``assets/rigs/R6_IK.blend`` headless via ``kit/anim/pose_r6.py`` and return clip dict."""
+    base_root = root or ROOT
     bl = blender_bin or find_blender()
     if bl is None:
         raise FileNotFoundError("Blender binary not found; use solve_r6_softik_cpu for Tier 0")
-    blend_file = os.path.join(root, "assets", "rigs", "R6_IK.blend")
-    pose_script = os.path.join(root, "kit", "anim", "pose_r6.py")
+    blend_file = os.path.join(base_root, "assets", "rigs", "R6_IK.blend")
+    pose_script = os.path.join(base_root, "kit", "anim", "pose_r6.py")
     if not os.path.isfile(blend_file):
         raise FileNotFoundError(f"Canonical R6 rig missing: {blend_file}")
 
@@ -548,7 +552,7 @@ def _interp_dict(a: Any, b: Any, u: float) -> Any:
 def solve_r6_softik_cpu(
     pose_spec: dict[str, Any],
     schema: RigSchema | None = None,
-    root: str = ".",
+    root: str = ROOT,
 ) -> dict[str, Any]:
     """Tier 0 CPU fallback calibrated directly against ``R6_IK.blend`` transforms.
 
@@ -556,7 +560,7 @@ def solve_r6_softik_cpu(
     ``R6_IK.blend`` SoftIK leg pinning (or FK legs if ``legs == "fk"``), returning a
     neutral R6 clip compatible with ``clip.py``.
     """
-    schema = schema or RS.load_schema("R6", root=root)
+    schema = schema or RS.load_schema("R6", root=root or ROOT)
     fps = int(pose_spec.get("fps", 60))
     keys = _merge_r6_keys(pose_spec, fps)
     if not keys:

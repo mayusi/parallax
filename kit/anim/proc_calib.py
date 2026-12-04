@@ -25,10 +25,11 @@ import time
 import numpy as np
 
 HERE = os.path.dirname(os.path.abspath(__file__))
+ROOT = os.path.abspath(os.path.join(HERE, "..", ".."))
 if HERE not in sys.path:
     sys.path.insert(0, HERE)
 
-OUT = os.path.join("assets", "animations", "calibration", "proc_calib.json")
+OUT = os.path.join(ROOT, "assets", "animations", "calibration", "proc_calib.json")
 JOINTS = ["Torso", "Head", "Right Arm", "Left Arm", "Right Leg", "Left Leg"]
 PCT = (10, 25, 50, 75, 90, 95)
 FPS = 60

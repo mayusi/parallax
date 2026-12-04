@@ -27,10 +27,18 @@ from typing import Any
 import numpy as np
 
 HERE = os.path.dirname(os.path.abspath(__file__))
+ROOT = os.path.abspath(os.path.join(HERE, "..", ".."))
 if HERE not in sys.path:
     sys.path.insert(0, HERE)
 
 import clip as C  # noqa: E402
+
+
+def _load_rig(rig_name: str, root: str | None = None) -> dict[str, Any]:
+    base = root or ROOT
+    if os.path.isfile(C.rig_path(rig_name, base)):
+        return C.load_rig(rig_name, root=base)
+    return C.load_rig(rig_name, root=ROOT)
 
 MASK_SETS = {
     "R6": {
@@ -170,6 +178,7 @@ def bake_secondary_chain(
     attach_part: str | None = None,
     segments: list[str] | None = None,
     rig: dict[str, Any] | str | None = None,
+    root: str = ROOT,
     **overrides: Any,
 ) -> dict[str, Any]:
     """Simulate and bake a damped secondary spring chain driven by parent bone acceleration.
@@ -183,9 +192,9 @@ def bake_secondary_chain(
     seg_names = list(segments or preset["segments"])
 
     if rig is None:
-        rig_dict = C.load_rig(clip.get("rig", "R6"))
+        rig_dict = _load_rig(str(clip.get("rig", "R6")), root=root)
     elif isinstance(rig, str):
-        rig_dict = C.load_rig(rig)
+        rig_dict = _load_rig(rig, root=root)
     else:
         rig_dict = rig
     if attach not in rig_dict["joints"] and "UpperTorso" in rig_dict["joints"]:

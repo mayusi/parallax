@@ -103,7 +103,8 @@ def track(clip, of=None):
     if clip.get("rig") not in (None, "R6"):
         raise ValueError(f"it is a {clip.get('rig')} clip - a hand's or a foot's path is read on the R6 clip")
     import pose_sheet as PS
-    W = C.world_frames(clip, C.load_rig("r6"))
+    rig_root = "." if os.path.isfile(C.rig_path("r6", ".")) else os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", ".."))
+    W = C.world_frames(clip, C.load_rig("r6", root=rig_root))
     if len(W) < 2 or EFFECTORS[of] not in W[0]:
         raise ValueError(f"the clip has no {EFFECTORS[of]} to hold to a path")
     return np.array([PS.limb_end(w, EFFECTORS[of]) for w in W], float)

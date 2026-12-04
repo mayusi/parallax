@@ -219,5 +219,39 @@
     "note": "the blade on its line at contact"
    }
   }
+ ],
+ "reference_frames": [
+  {
+   "phase": "kamae",
+   "image": "assets/animations/references/katana_kesa/kamae.png",
+   "game_t": 0.0,
+   "view": "dual_side_player",
+   "source": "chudan",
+   "note": "Chudan-no-kamae guard; two-hand tsuka grip aimed toward opponent"
+  },
+  {
+   "phase": "furikaburi",
+   "image": "assets/animations/references/katana_kesa/furikaburi.png",
+   "game_t": 0.075,
+   "view": "dual_side_player",
+   "source": "stances",
+   "note": "High diagonal raise above right shoulder; deep hip coil and step"
+  },
+  {
+   "phase": "cut",
+   "image": "assets/animations/references/katana_kesa/cut.png",
+   "game_t": 0.23,
+   "view": "dual_side_player",
+   "source": "tameshigiri, kendo",
+   "note": "Diagonal kesa cut through target; lead foot planted ahead of blade peak"
+  },
+  {
+   "phase": "zanshin",
+   "image": "assets/animations/references/katana_kesa/zanshin.png",
+   "game_t": 0.465,
+   "view": "dual_side_player",
+   "source": "kendo",
+   "note": "Committed follow-through hold with poised awareness and clean recovery"
+  }
  ]
 }

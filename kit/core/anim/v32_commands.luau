@@ -198,6 +198,82 @@ function V32.dispatch(host: any, pos: { string }, flags: { [string]: any }): num
 		end, `anim secondary ({ssub}): wrote {outPath}`)
 	end
 
+	if sub == "mirror" then
+		local blendPath = pos[2]
+		if type(blendPath) ~= "string" or #blendPath == 0 then
+			return Run.report(
+				"anim",
+				{},
+				C.USAGE,
+				"usage: lune run kit anim mirror <ref.blend> [--out <clip.json>] [--name <Name>] [--enhance] [--recovery-frames 20] [--windup-frames 5] [--shoulder-slide 0.28]",
+				"lune run kit anim mirror ref.blend --name MyPunch --out build/animations/MyPunch.clip.json --enhance"
+			)
+		end
+		local clipName = if type(flags.name) == "string" then flags.name else "Mirrored"
+		local outPath = if type(flags.out) == "string"
+			then flags.out
+			else Config.build("animations") .. `/{clipName}.clip.json`
+		local fwdArgs = forwardFlags(
+			flags,
+			{ "name", "enhance", "recovery-frames", "windup-frames", "shoulder-slide", "start", "end" }
+		)
+		return Run.chain("anim", { Motion.mirrorStep(blendPath, outPath, fwdArgs) }, function()
+			return C.CONTENT
+		end, `anim mirror: wrote {outPath}`)
+	end
+
+	if sub == "guard" then
+		local pieceName = pos[2]
+		if type(pieceName) ~= "string" or #pieceName == 0 then
+			return Run.report(
+				"anim",
+				{},
+				C.USAGE,
+				"usage: lune run kit anim guard <Name> [--clip <clip.json>] [--make <.verify/make/Name.json>] [--strict]",
+				"lune run kit anim guard UserPunchMirrored"
+			)
+		end
+		local fwdArgs = forwardFlags(flags, { "clip", "make", "strict" })
+		return Run.chain("anim", { Motion.guardStep(pieceName, fwdArgs) }, function()
+			return C.CONTENT
+		end, `anim guard {pieceName}: provenance verified`)
+	end
+
+	if sub == "hymotion" then
+		local hsub = pos[2] or "check"
+		local fwdArgs: { string } = {}
+		for i = 3, #pos do
+			table.insert(fwdArgs, pos[i])
+		end
+		for _, a in
+			forwardFlags(
+				flags,
+				{ "out", "duration", "seed", "rig", "preset", "cache-dir", "no-stylize", "skip-weights" }
+			)
+		do
+			table.insert(fwdArgs, a)
+		end
+		return Run.chain("anim", { Motion.hymotionStep(hsub, fwdArgs) }, function()
+			return C.CONTENT
+		end, `anim hymotion {hsub}`)
+	end
+
+	if sub == "gvhmr" then
+		local gsub = pos[2] or "check"
+		local fwdArgs: { string } = {}
+		for i = 3, #pos do
+			table.insert(fwdArgs, pos[i])
+		end
+		for _, a in
+			forwardFlags(flags, { "out", "rig", "fps", "preset", "cache-dir", "static-cam", "no-stylize", "cpu" })
+		do
+			table.insert(fwdArgs, a)
+		end
+		return Run.chain("anim", { Motion.gvhmrStep(gsub, fwdArgs) }, function()
+			return C.CONTENT
+		end, `anim gvhmr {gsub}`)
+	end
+
 	if sub == "probe-runtime" then
 		local rigName = if flags.rig and string.upper(tostring(flags.rig)) == "R15" then "R15" else "R6"
 		local out = host.runtimeBundle(rigName, tonumber(flags.fps))

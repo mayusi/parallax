@@ -56,39 +56,32 @@ def test_make_orchestrator_stages_skips_and_owner_stops(tmp_path):
 
 
 def test_make_orchestrator_live_gates_execution(tmp_path):
-    # Test live gates stage running real metrics.py + proc_gates.py on a valid R6 clip
+    # Test live gates stage running real metrics.py + proc_gates.py + validate_r6.py on a valid R6 clip
     import math
-    src_clip = os.path.join(ROOT, "build", "animations", "BoxingIdle.clip.json")
-    if os.path.isfile(src_clip):
-        clip_text = open(src_clip, encoding="utf-8").read()
-        clip_file = tmp_path / "BoxingIdle.clip.json"
-        clip_file.write_text(clip_text, encoding="utf-8")
-        cat = "idle"
-        piece = "BoxingIdle"
-    else:
-        n = 60
-        times = [round(i / 60.0, 6) for i in range(n)]
-        joints = {}
-        for j in ("Torso", "Head", "Right Arm", "Left Arm", "Right Leg", "Left Leg"):
-            joints[j] = {
-                "frames": [
-                    [
-                        0.0,
-                        0.06 * (1.0 - math.cos(2.0 * math.pi * i / (n - 1))),
-                        0.0,
-                        math.sqrt(max(0.0, 1.0 - (0.06 * (1.0 - math.cos(2.0 * math.pi * i / (n - 1)))) ** 2)),
-                        0.0, 0.0, 0.0,
-                    ]
-                    for i in range(n)
+    n = 60
+    times = [round(i / 60.0, 6) for i in range(n)]
+    joints = {}
+    for j in ("Torso", "Head", "Right Arm", "Left Arm", "Right Leg", "Left Leg"):
+        amp = 0.01 if "Leg" in j else 0.06
+        joints[j] = {
+            "frames": [
+                [
+                    0.0,
+                    amp * (1.0 - math.cos(2.0 * math.pi * i / (n - 1))),
+                    0.0,
+                    math.sqrt(max(0.0, 1.0 - (amp * (1.0 - math.cos(2.0 * math.pi * i / (n - 1)))) ** 2)),
+                    0.0, 0.0, 0.0,
                 ]
-            }
-        clip_file = tmp_path / "LiveMove.clip.json"
-        clip_file.write_text(json.dumps({
-            "schema": 1, "name": "LiveMove", "rig": "R6", "fps": 60, "loop": True,
-            "duration": times[-1], "times": times, "events": [], "joints": joints, "source": {"kind": "proc_blade"},
-        }))
-        cat = "idle"
-        piece = "LiveMove"
+                for i in range(n)
+            ]
+        }
+    clip_file = tmp_path / "LiveMove.clip.json"
+    clip_file.write_text(json.dumps({
+        "schema": 1, "name": "LiveMove", "rig": "R6", "fps": 60, "loop": True,
+        "duration": times[-1], "times": times, "events": [], "joints": joints, "source": {"kind": "proc_blade"},
+    }))
+    cat = "idle"
+    piece = "LiveMove"
 
     out_rec = tmp_path / "live_rec.json"
     live_gates = MO.run_make(
@@ -102,3 +95,23 @@ def test_make_orchestrator_live_gates_execution(tmp_path):
     ran_cmds = {r["command"]: r["exit"] for r in gates_stage["ran"]}
     assert ran_cmds.get("metrics") == 0 and ran_cmds.get("proc_gates") == 0
     assert live_gates["owner_stop"] == "verdict"
+
+
+def test_make_orchestrator_protects_validate_r6_and_idle_emote_dossier(tmp_path):
+    out_rec = tmp_path / "make" / "ProtectedGate.json"
+    with pytest.raises(ValueError, match="validate_r6"):
+        MO.run_make(
+            "ProtectedGate",
+            "idle wave",
+            skip_tools=["block", "validate_r6"],
+            why="attempt bypass",
+            dry_run=True,
+            out_path=str(out_rec),
+        )
+
+    import proc_dossier as PD
+    import action_director as AD
+    idle_c = AD.direct_move({"prompt": "relaxed idle wave", "style": "aggressive"})["clip"]
+    d = PD.require("idle_emote")
+    rep = PD.check(idle_c, d)
+    assert rep["pass"], f"idle_emote dossier check failed: {rep['checks']}"

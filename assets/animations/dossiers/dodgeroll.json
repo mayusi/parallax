@@ -1,0 +1,252 @@
+{
+ "schema": 3,
+ "name": "dodgeroll",
+ "move": "Athletic R6 Shoulder Dodge Roll (`DodgeRoll`)",
+ "category": "acrobatic",
+ "research_list": [
+  "Owner-loved R6 Parkour Roll (`loved_lib` `s15259391918_6`, `R6 Parkour Animations`, score 0.70, motion_critic 0.98)",
+  "Gymnastics / parkour forward shoulder roll phases (dive/coil -> shoulder contact -> inverted diagonal tuck -> kick-out -> combat recovery)",
+  "Roblox R6 Motor6D inward slide mechanics for rigid single-segment elbows and knees"
+ ],
+ "sources": [
+  {
+   "id": "loved_parkour_roll",
+   "cite": "Owner Loved R6 Parkour Roll (loved_lib s15259391918_6)",
+   "url": "loved_lib://s15259391918_6",
+   "took": "Deep torso drop (2.20 st Y slide) with genuine R6 Motor6D inward/forward arm (0.49-0.91 st) and leg (0.52-1.52 st) slides compressing rigid limbs into a tight tumbling ball",
+   "measured": "duration 0.67s, torso_y_drop 2.13 st, arm_slide_range 0.49-0.91 st, leg_slide_range 0.52-1.52 st"
+  },
+  {
+   "id": "hymotion_smpl_tumble",
+   "cite": "Tencent HY-Motion 1.0 Lite SMPL-22 Roll Trajectory + SO(3) R6 Retargeter",
+   "url": "kit/anim/smpl_retarget.py",
+   "took": "3D pelvis translation (with vertical drop transl_y), full 360-deg SO(3) spine inversion, SMPL elbow/knee ext ratio driving R6 inward Motor6D slide compression, and straight -Z heading alignment",
+   "measured": "duration 1.1-1.7s at 60fps, torso min_up_y <= -0.5, floor contact -3.00 st"
+  },
+  {
+   "id": "r6_roll_biomechanics",
+   "cite": "Parkour Ukemi Shoulder Roll & R6 Rigid-Block Clearance Limits",
+   "url": "kit/anim/anim_vision.py",
+   "took": "Diagonal shoulder entry protects neck/head by tucking chin and sliding flexed limbs inward toward Torso OBB instead of outward starfish detachment",
+   "measured": "max_arm_splay <= 0.48, crouch_drop >= 1.20 st, recovery_upright up_y >= 0.88"
+  }
+ ],
+ "phases": [
+  {
+   "name": "dive_coil",
+   "source": "hymotion_smpl_tumble",
+   "real_s": [
+    0.0,
+    0.25
+   ],
+   "real_s_from": "hymotion_smpl_tumble (0.20-0.30s weight drop & forward diagonal shoulder entry)",
+   "game_s": [
+    0.0,
+    0.25
+   ],
+   "body": "Drop weight down and drive chest diagonally onto lead shoulder while trailing leg pushes off",
+   "evidence": {
+    "basis": "measured",
+    "from": "hymotion_smpl_tumble"
+   }
+  },
+  {
+   "name": "inverted_tuck_roll",
+   "source": "loved_parkour_roll",
+   "real_s": [
+    0.25,
+    0.75
+   ],
+   "real_s_from": "loved_parkour_roll (0.40-0.55s compact shoulder-to-hip roll ON floor with Motor6D limb tuck slides)",
+   "game_s": [
+    0.25,
+    0.75
+   ],
+   "body": "Torso inverts through -180 deg across the shoulder blade onto ground (-3.0 st) while arms & legs slide inward to fold tightly against torso",
+   "evidence": {
+    "basis": "measured",
+    "from": "loved_parkour_roll"
+   }
+  },
+  {
+   "name": "recovery_stance",
+   "source": "hymotion_smpl_tumble",
+   "real_s": [
+    0.75,
+    1.55
+   ],
+   "real_s_from": "hymotion_smpl_tumble (0.60-0.85s uncoil onto staggered feet & guard snap)",
+   "game_s": [
+    0.75,
+    1.55
+   ],
+   "body": "Legs extend down onto -3.0 floor plane and torso rises smoothly upright into balanced combat stance facing -Z",
+   "evidence": {
+    "basis": "measured",
+    "from": "hymotion_smpl_tumble"
+   }
+  }
+ ],
+ "owner_rejections": [],
+ "reading_cues": [
+  "Torso genuinely drops downward onto the floor plane to roll through the shoulder rather than spinning in midair",
+  "Bent arms and knees slide inward via R6 Motor6D offsets into a tight ball mid-roll and extend cleanly on exit",
+  "Uninterrupted forward -Z roll momentum into a grounded ready stance"
+ ],
+ "mistakes": [
+  "Hardcoding stiff straight-plank Euler spins instead of neural motion + real R6 limb slides",
+  "Leaving vertical root translation (transl_y) out so character floats horizontally",
+  "Letting splayed limbs clip the floor or drift off at a random diagonal angle"
+ ],
+ "r6_translation": {
+  "no_knee": "Slide R6 legs inward/up/forward (+0.65Y, -0.65Z) proportionally to SMPL knee flexion (`1 - ankle_dist/leg_len`)",
+  "no_elbow": "Slide R6 arms inward/up/forward (+/-0.28X, +0.28Y, -0.48Z) proportionally to SMPL elbow flexion (`1 - wrist_dist/arm_len`)"
+ },
+ "build": {
+  "builder": "locomotion",
+  "tool": "hymotion_bridge.generate_motion",
+  "clips": [
+   "DodgeRoll"
+  ]
+ },
+ "checks": [
+  {
+   "id": "duration_band",
+   "measure": "clip_seconds",
+   "range": [
+    0.55,
+    1.5
+   ],
+   "why": "Fits parkour/combat dodge roll pacing after dead-tail trimming"
+  },
+  {
+   "id": "roll_crouch_drop",
+   "measure": "torso_drop_studs",
+   "stat": "max",
+   "range": [
+    1.0,
+    2.8
+   ],
+   "why": "Torso drops downward onto the floor during shoulder roll instead of levitating at 0"
+  },
+  {
+   "id": "upright_start",
+   "measure": "torso_drop_studs",
+   "stat": "at",
+   "t": 0,
+   "range": [
+    -0.12,
+    0.25
+   ],
+   "why": "Starts near standing Torso rest elevation rather than floating"
+  },
+  {
+   "id": "sole_entry_contact",
+   "measure": "sole_start_clearance_studs",
+   "range": [
+    -0.12,
+    0.1
+   ],
+   "why": "Entry feet start planted on ground=-3.00 instead of hovering"
+  },
+  {
+   "id": "sole_exit_contact",
+   "measure": "sole_end_clearance_studs",
+   "range": [
+    -0.15,
+    0.12
+   ],
+   "why": "Recovery feet land cleanly on ground=-3.00 instead of hovering"
+  },
+  {
+   "id": "facing_entry",
+   "measure": "facing_start_err_deg",
+   "range": [
+    0.0,
+    18.0
+   ],
+   "why": "Entry heading aligns with -Z rather than starting rotated sideways"
+  },
+  {
+   "id": "no_dead_tail",
+   "measure": "dead_tail_share",
+   "range": [
+    0.0,
+    0.12
+   ],
+   "why": "No frozen/sluggish trailing recovery tail"
+  },
+  {
+   "id": "no_floor_sink",
+   "measure": "lowest_part_studs",
+   "stat": "min",
+   "range": [
+    -1.75,
+    0.15
+   ],
+   "why": "Parts roll cleanly on ground=-3.00 without catastrophic floor sink (supports rootless library rolls)"
+  },
+  {
+   "id": "upright_hip_socket",
+   "measure": "upright_hip_gap_studs",
+   "range": [
+    0.0,
+    0.55
+   ],
+   "why": "Legs stay hinged at hip sockets when upright instead of detaching mid-air"
+  },
+  {
+   "id": "inv_torso_elevation",
+   "measure": "inv_torso_max_y",
+   "range": [
+    -3.0,
+    -1.25
+   ],
+   "why": "Mean inverted Torso Y stays low on the ground roll plane rather than hovering mid-air"
+  },
+  {
+   "id": "facing_exit",
+   "measure": "facing_end_err_deg",
+   "range": [
+    0.0,
+    18.0
+   ],
+   "why": "Recovery heading aligns with -Z rather than exiting rotated sideways"
+  },
+  {
+   "id": "inv_leg_splay",
+   "measure": "inv_leg_splay_deg",
+   "range": [
+    0.0,
+    10.0
+   ],
+   "why": "Inverted legs stay tucked parallel in Torso space instead of splaying into a V-shape"
+  }
+ ],
+ "reference_frames": [
+  {
+   "phase": "dive_coil",
+   "image": "assets/animations/references/dodgeroll/dive_coil.png",
+   "game_t": 0.125,
+   "view": "dual_side_player",
+   "source": "hymotion_smpl_tumble",
+   "note": "Diagonal shoulder dive & chin tuck; trailing leg drives forward"
+  },
+  {
+   "phase": "inverted_tuck_roll",
+   "image": "assets/animations/references/dodgeroll/inverted_tuck_roll.png",
+   "game_t": 0.5,
+   "view": "dual_side_player",
+   "source": "loved_parkour_roll",
+   "note": "Tight inverted ground ball tuck on -3.0 floor (zero floating/splay)"
+  },
+  {
+   "phase": "recovery_stance",
+   "image": "assets/animations/references/dodgeroll/recovery_stance.png",
+   "game_t": 1.15,
+   "view": "dual_side_player",
+   "source": "hymotion_smpl_tumble",
+   "note": "Stepping-arc quintic settle onto grounded combat guard facing -Z"
+  }
+ ]
+}

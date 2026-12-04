@@ -25,6 +25,7 @@ import sys
 import numpy as np
 
 HERE = os.path.dirname(os.path.abspath(__file__))
+ROOT = os.path.abspath(os.path.join(HERE, "..", ".."))
 if HERE not in sys.path:
     sys.path.insert(0, HERE)
 import clip as C  # noqa: E402
@@ -109,7 +110,7 @@ _RIG = None
 def _rig():
     global _RIG
     if _RIG is None:
-        r = C.load_rig("r6")
+        r = C.load_rig("r6", root=ROOT)
         pivot = {p: np.asarray(r["joints"][p]["c0"][:3], float) for p in ("Right Leg", "Left Leg")}
         vloc = {p: np.array([0.0, -1.0, 0.0]) - np.asarray(r["joints"][p]["c1"][:3], float) for p in ("Right Leg", "Left Leg")}
         _RIG = (pivot, vloc)

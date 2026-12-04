@@ -202,4 +202,53 @@ function Motion.secondaryStep(sub: string, inPath: string, outPath: string, extr
 	end
 end
 
+function Motion.mirrorStep(blendPath: string, outPath: string, extraArgs: { string }?): () -> Run.Step
+	return function()
+		ensureParent(outPath)
+		local argv = { "kit/anim/blend_mirror.py", blendPath, "--out", outPath }
+		if extraArgs then
+			for _, a in extraArgs do
+				table.insert(argv, a)
+			end
+		end
+		return Run.content("anim mirror", Run.tool("python"), argv, { KIT_BUILD = Config.path("build") })
+	end
+end
+
+function Motion.guardStep(name: string, extraArgs: { string }?): () -> Run.Step
+	return function()
+		local argv = { "kit/anim/pipeline_guard.py", name }
+		if extraArgs then
+			for _, a in extraArgs do
+				table.insert(argv, a)
+			end
+		end
+		return Run.content(`anim guard {name}`, Run.tool("python"), argv, { KIT_BUILD = Config.path("build") })
+	end
+end
+
+function Motion.hymotionStep(sub: string, extraArgs: { string }?): () -> Run.Step
+	return function()
+		local argv = { "kit/anim/hymotion_bridge.py", sub }
+		if extraArgs then
+			for _, a in extraArgs do
+				table.insert(argv, a)
+			end
+		end
+		return Run.content(`anim hymotion {sub}`, Run.tool("python"), argv, { KIT_BUILD = Config.path("build") })
+	end
+end
+
+function Motion.gvhmrStep(sub: string, extraArgs: { string }?): () -> Run.Step
+	return function()
+		local argv = { "kit/anim/gvhmr_bridge.py", sub }
+		if extraArgs then
+			for _, a in extraArgs do
+				table.insert(argv, a)
+			end
+		end
+		return Run.content(`anim gvhmr {sub}`, Run.tool("python"), argv, { KIT_BUILD = Config.path("build") })
+	end
+end
+
 return Motion

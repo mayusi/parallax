@@ -24,6 +24,7 @@ import sys
 import numpy as np
 
 HERE = os.path.dirname(os.path.abspath(__file__))
+ROOT = os.path.abspath(os.path.join(HERE, "..", ".."))
 if HERE not in sys.path:
     sys.path.insert(0, HERE)
 
@@ -40,7 +41,7 @@ def _yaw(M):
 
 def measure(c, main="Right Arm"):
     import clip as C
-    rig = C.load_rig("R6")
+    rig = C.load_rig("R6", root=ROOT)
     W = C.world_frames(c, rig)
     n = len(W)
     fps = float(c.get("fps", 60))

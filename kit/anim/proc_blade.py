@@ -460,7 +460,7 @@ def designed_blade(beats, n):
     return out
 
 
-def hilt_pass(c, g, line=None):
+def hilt_pass(c, g, line=None, beats=None):
     """two-handed: the hands NEVER leave the tsuka (2026-11-11 lab: the springs move each arm on its own between the keys
     and left the fists 0.64-0.91 studs off their 0.5 spacing - the strike route holds the grip every frame, so does
     this): every frame the free arm is turned and slid so its fist sits `grip_spacing` below the sword fist on the
@@ -472,7 +472,40 @@ def hilt_pass(c, g, line=None):
     k = J.index(g["free"])
     spacing, slide = float(g.get("grip_spacing", 0.5)), float(g.get("arm_slide", 1.2))
     I3, O = np.eye(3), np.zeros(3)
+    times = [float(x) for x in c["times"]]
+    unwind_start_f = None
+    unwind_end_f = None
+    if beats and times:
+        last_strike_i = max(
+            (i for i, b in enumerate(beats) if b.get("phase") == "strike" or b.get("seg") in ("stroke", "through")),
+            default=-1,
+        )
+        if last_strike_i >= 0:
+            trailing_rest_i = [
+                i for i in range(last_strike_i + 1, len(beats))
+                if beats[i].get("phase") == "rest"
+            ]
+            if trailing_rest_i:
+                first_rec_i = next(
+                    (
+                        i for i in range(last_strike_i + 1, trailing_rest_i[0] + 1)
+                        if beats[i].get("phase") == "rest"
+                        or (isinstance(beats[i].get("phase"), (list, tuple)) and len(beats[i]["phase"]) >= 2 and beats[i]["phase"][1] == "rest")
+                    ),
+                    trailing_rest_i[0],
+                )
+                start_i = max(last_strike_i + 1, first_rec_i - 1)
+                t_start = float(beats[start_i]["t"])
+                t_end = float(beats[trailing_rest_i[-1]]["t"])
+                t_arr = np.asarray(times, dtype=float)
+                unwind_start_f = int(np.argmin(np.abs(t_arr - t_start)))
+                unwind_end_f = max(unwind_start_f + 1, int(np.argmin(np.abs(t_arr - t_end))))
     facing = None
+    guard_facing = None
+    h0 = unit(SK.HAND[g["free"]])
+    x0 = unit(np.array([1.0, 0.0, 0.0]) - h0[0] * h0)
+    z0 = np.cross(h0, x0)
+    B0_T = np.column_stack([h0, x0, z0]).T
     for t in range(len(q)):
         F = C.fk(rig, C.character_transforms(c, rig, t))
         T = F["Torso"]
@@ -481,8 +514,31 @@ def hilt_pass(c, g, line=None):
         Ti = np.linalg.inv(T)
         d = unit(Ti[:3, :3] @ (line[t] if line is not None and t < len(line) else unit(hi - lo)))
         tgt = (Ti @ np.r_[hi, 1.0])[:3] - d * spacing
-        R, facing = SK.arm_rotation(g["free"], tgt, I3, O, d, facing, float(g.get("arm_twist_rate", 12)))
         v = tgt - SK.SHOULDER[g["free"]]
+        if unwind_start_f is not None and guard_facing is not None and facing is not None and t >= unwind_start_f:
+            u = unit(v)
+            gf = guard_facing - np.dot(guard_facing, u) * u
+            px = facing - np.dot(facing, u) * u
+            if np.linalg.norm(gf) > 1e-6 and np.linalg.norm(px) > 1e-6:
+                gf = unit(gf)
+                px = unit(px)
+                err = math.atan2(float(np.dot(np.cross(px, gf), u)), float(np.dot(px, gf)))
+                if abs(err) > math.pi - 0.05:
+                    err = math.pi
+                rem = max(1, unwind_end_f - t)
+                step = err / rem
+                max_step = math.radians(max(float(g.get("arm_twist_rate", 16.0)), 24.0))
+                step = max(-max_step, min(max_step, step))
+                x = unit(SK.rot_axis(u, step) @ px)
+                z = np.cross(u, x)
+                R = np.column_stack([u, x, z]) @ B0_T
+                facing = x
+            else:
+                R, facing = SK.arm_rotation(g["free"], tgt, I3, O, d, facing, float(g.get("arm_twist_rate", 12)))
+        else:
+            R, facing = SK.arm_rotation(g["free"], tgt, I3, O, d, facing, float(g.get("arm_twist_rate", 12)))
+            if t == 0:
+                guard_facing = np.array(facing, float)
         q[t, k] = C.mat_quat(R)
         p[t, k] = unit(v) * max(-slide, min(slide, float(np.linalg.norm(v)) - SK.REACH))
     for t in range(1, len(q)):                                # one hemisphere along the clip
@@ -1083,16 +1139,39 @@ def blade_tracks(c, length, grip=1.23, kind=None, two_hand=False, spacing=0.5):
 
 def place_hit(c, a_s, z_s):
     """the Hit on the tip's speed peak inside the strike window, then within 0..3 frames after the engine's own peak"""
+    return place_hits(c, [(a_s, z_s)])
+
+
+def place_hits(c, strike_windows):
+    """Place one Hit event ('by': 'Blade') at the blade-tip speed peak inside EVERY strike window (1..N hits),
+    snapped within 0..3 frames after each hit's engine speed peak, sorted chronologically."""
     tip = np.asarray(c["sword"]["tip"], float)
     sp = np.r_[np.linalg.norm(np.diff(tip, axis=0), axis=1) * 60, 0.0]
-    a, z = int(a_s * 60), min(len(sp) - 1, int(z_s * 60) + 1)
-    f = a + int(np.argmax(sp[a:z + 1]))
-    c["events"] = [{"t": float(c["times"][f]), "name": "Hit", "by": "Blade"}]
-    ev = (C.metrics(c, C.load_rig("r6")).get("events") or [{}])[0]
-    if ev.get("peak_t") is not None:
-        pk = int(round(float(ev["peak_t"]) * 60))
-        f = min(max(f, pk), pk + 3, len(c["times"]) - 1)
-        c["events"][0]["t"] = float(c["times"][f])
+    n = len(c["times"])
+    hit_evs = []
+    win_bounds = []
+    for a_s, z_s in strike_windows:
+        a = max(0, min(n - 1, int(round(float(a_s) * 60))))
+        z = max(a, min(n - 1, int(round(float(z_s) * 60)) + 1))
+        f = a + int(np.argmax(sp[a:z + 1]))
+        hit_evs.append({"t": float(c["times"][f]), "name": "Hit", "by": "Blade"})
+        win_bounds.append((a, z))
+    c["events"] = hit_evs
+    if not hit_evs:
+        return c
+    ev_rows = C.metrics(c, C.load_rig("r6")).get("events") or []
+    for idx_h, ev_row in enumerate(ev_rows):
+        if idx_h >= len(hit_evs):
+            break
+        if ev_row.get("peak_t") is not None:
+            pk = int(round(float(ev_row["peak_t"]) * 60))
+            a, z = win_bounds[idx_h]
+            if a - 4 <= pk <= z + 4:
+                cur_f = int(round(float(hit_evs[idx_h]["t"]) * 60))
+                f = min(max(cur_f, pk), pk + 3, n - 1)
+                hit_evs[idx_h]["t"] = float(c["times"][f])
+    hit_evs.sort(key=lambda e: float(e["t"]))
+    c["events"] = hit_evs
     return c
 
 
@@ -1105,14 +1184,62 @@ def parse_arms(a):
     return src, ([parts[2], deg] if len(parts) > 2 and parts[2] in WHIPS else None)
 
 
-def build(d, s, name, rng=None, intent=None, footwork=None, taste=None, root_travel=None):
+def apply_lead_in_ease(c, lead_frames=2, two_hand=False, spacing=0.5, length=5.03, grip=1.23, kind=None):
+    """2-frame C1 lead-in ease guard: eliminates F0_VELOCITY_SPIKE by easing frames 1..lead_frames
+    from frame 0 into frame (lead_frames + 1) with zero initial velocity while keeping frame 0
+    exact, feet floor-planted, and weapon tracks strictly re-synced to the hands."""
+    lf = int(lead_frames)
+    times = c.get("times") or []
+    n = len(times)
+    if lf < 1 or n <= lf + 3:
+        return c
+    joints = c.get("joints") or {}
+    if not joints:
+        return c
+
+    end_i = lf + 1
+    # C1-continuous ease weights with zero slope at frame 0 (u(0)=0, u'(0)=0)
+    # and smooth ramp into end_i so frame 0 -> frame 1 never spikes.
+    for jname, jdata in joints.items():
+        frames = jdata.get("frames")
+        if not isinstance(frames, list) or len(frames) != n:
+            continue
+        f0 = frames[0]
+        f_end = frames[end_i]
+        for k in range(1, end_i):
+            s = k / float(end_i)
+            u = s * s * (2.0 - s)  # C1 at s=0 (du/ds=0) and gentle ramp into s=1 (du/ds=1)
+            q_k = C.slerp(f0[:4], f_end[:4], u)
+            p_k = [round(float(f0[4 + m]) + (float(f_end[4 + m]) - float(f0[4 + m])) * u, 6) for m in range(3)]
+            frames[k] = [round(float(v), 6) for v in q_k] + p_k
+
+    if isinstance(c.get("root"), list) and len(c["root"]) == n:
+        r0 = c["root"][0]
+        r_end = c["root"][end_i]
+        for k in range(1, end_i):
+            s = k / float(end_i)
+            u = s * s * (2.0 - s)
+            q_k = C.slerp(r0[:4], r_end[:4], u)
+            p_k = [round(float(r0[4 + m]) + (float(r_end[4 + m]) - float(r0[4 + m])) * u, 5) for m in range(3)]
+            c["root"][k] = [round(float(v), 6) for v in q_k] + p_k
+
+    if isinstance(c.get("sword"), dict):
+        import grip as GR  # noqa: PLC0415
+
+        c["sword"] = blade_tracks(c, length, grip, kind, two_hand=two_hand, spacing=spacing)
+        GR.add_grip(c)
+    return c
+
+
+def build(d, s, name, rng=None, intent=None, footwork=None, taste=None, root_travel=None, gesture_override=None, lead_in_frames=2):
     """-> (clip, build) for proc_candidates: the gesture's beats through the efforts (and an intent's aim) -> key poses
     -> springs -> the stance (stance_pass) -> feet -> the blade -> the Hit, then the lead step landed PLANT_FRAMES before
     the Hit (plant_before; the feet and the blade made again on the same body). footwork: FOOTWORK modes ('planted',
     'turning', 'passing', 'sliding', 'lunge', 'cross_step', 'pivot'). root_travel: optional {dx, dz, start_phase, end_phase}
-    writing world travel into clip['root'] while keeping planted feet world-planted."""
+    writing world travel into clip['root'] while keeping planted feet world-planted. gesture_override: optional compiled
+    gesture dict (e.g. from gesture_synth.py) bypassing static dossier lookup."""
     import proc_kick as PK
-    g = gesture_for(d, name)
+    g = copy.deepcopy(gesture_override) if isinstance(gesture_override, dict) else gesture_for(d, name)
     ts = taste_of(taste)
     fw = footwork or ts["footwork"] or g.get("footwork") or "planted"
     if fw not in FOOTWORK:
@@ -1137,7 +1264,30 @@ def build(d, s, name, rng=None, intent=None, footwork=None, taste=None, root_tra
     def yaw_of(tt):
         return float(np.interp(tt, bt_, by_))
     fc = {}                                                  # (two-handed: the arm boxes' facing, key to key)
-    poses = [{"pose": key_pose(b, g, arms, feet, rng, yaw_of, fc), "t": b["t"], "stiff": float(b.get("stiff", 1.0)), "name": b["name"]} for b in keyed]
+    guard_fc = {}
+    last_strike_i = max((i for i, b in enumerate(keyed) if b.get("phase") == "strike"), default=-1)
+    poses = []
+    for idx_b, b in enumerate(keyed):
+        # On 2H clips that return to guard (trailing `rest` beats after the final strike), unwind
+        # any accumulated 180-deg axial box flip back to the canonical beat-0 guard facing so
+        # moveset chaining closes within <= 15 deg instead of ending rolled 160-180 deg.
+        if g.get("two_hand") and guard_fc and last_strike_i >= 0 and idx_b > last_strike_i:
+            ph_b = b.get("phase")
+            if ph_b == "rest":
+                fc = {k: np.array(v, float) for k, v in guard_fc.items()}
+            elif isinstance(ph_b, (list, tuple)) and len(ph_b) >= 2 and ph_b[1] == "rest":
+                for k_arm, gv in guard_fc.items():
+                    if k_arm in fc:
+                        cur_v = np.asarray(fc[k_arm], float)
+                        if float(np.dot(cur_v, gv)) < 0.0:
+                            # Guide intermediate recover beat halfway off the opposite facing so settle unwinds smoothly
+                            mid_v = np.cross(np.array([0.0, 1.0, 0.0]), gv)
+                            if float(np.linalg.norm(mid_v)) > 1e-6:
+                                fc[k_arm] = unit(mid_v)
+        p_b = key_pose(b, g, arms, feet, rng, yaw_of, fc)
+        if idx_b == 0 and g.get("two_hand") and fc:
+            guard_fc = {k: np.array(v, float) for k, v in fc.items()}
+        poses.append({"pose": p_b, "t": b["t"], "stiff": float(b.get("stiff", 1.0)), "name": b["name"]})
     for k0, k1 in zip(poses, poses[1:]):                     # each key's quaternions on the previous key's hemisphere
         for j in J:                                          # (a sign flip sent the interpolation the long way round)
             if np.dot(k0["pose"][j][:4], k1["pose"][j][:4]) < 0:
@@ -1154,8 +1304,22 @@ def build(d, s, name, rng=None, intent=None, footwork=None, taste=None, root_tra
     body_local = apply_root_to_body(body, root_xyz) if root_xyz is not None else body
     share = float(np.clip(vocab()["pivot_share"]["p50"] + 0.15 * float(s.get("space", 0.0)), 0.2, 0.95))
     sw = d["build"].get("sword") or {}
-    st = next(b for b in beats if b.get("phase") == "strike")
-    prev = beats[max(0, beats.index(st) - 1)]
+    strike_indices = [
+        bi for bi, b in enumerate(beats)
+        if b.get("phase") == "strike" and b.get("seg") != "through"
+    ]
+    if not strike_indices:
+        strike_indices = [bi for bi, b in enumerate(beats) if b.get("phase") == "strike"]
+    strike_windows = []
+    for k_si, bi in enumerate(strike_indices):
+        st_b = beats[bi]
+        prev_b = beats[max(0, bi - 1)]
+        w_a = float(prev_b["t"])
+        w_z = float(st_b["t"]) + 0.06
+        if k_si + 1 < len(strike_indices):
+            next_prev = beats[max(0, strike_indices[k_si + 1] - 1)]
+            w_z = min(w_z, max(w_a + 0.02, float(next_prev["t"]) - 0.02))
+        strike_windows.append((w_a, w_z))
     import grip as GR
 
     def legs_and_blade(feet_):
@@ -1166,11 +1330,11 @@ def build(d, s, name, rng=None, intent=None, footwork=None, taste=None, root_tra
                          for i in range(len(c["times"]))]
         if g.get("two_hand"):
             stage = all((b.get("sword") or {}).get("frame") in (None, "stage") for b in beats)
-            c = hilt_pass(c, g, designed_blade(beats, len(c["times"])) if stage else None)
+            c = hilt_pass(c, g, designed_blade(beats, len(c["times"])) if stage else None, beats=beats)
         c["sword"] = blade_tracks(c, float(sw.get("length", 5.03)), float(sw.get("grip", 1.23)), sw.get("kind"),
                                   two_hand=bool(g.get("two_hand")), spacing=float(g.get("grip_spacing", 0.5)))
         GR.add_grip(c)
-        c = place_hit(c, prev["t"], st["t"] + 0.06)
+        c = place_hits(c, strike_windows)
         if g.get("events_at"):
             # a move whose beat IS its moment (a drill's dead stop = the burst): the events on that beat's frame - the
             # Hit no later than 3 frames after the blade's last speed peak before it (the engine's rule; a dead stop
@@ -1216,6 +1380,7 @@ def build(d, s, name, rng=None, intent=None, footwork=None, taste=None, root_tra
     if turn:
         c = drag_slides(c, turn)
     c["dossier"] = d["name"]
+    c["hands"] = "two" if g.get("two_hand") else "right"
     import clip_beats as CB                                  # (its own beats in the clip: the sheet poses them, j6x7)
     c["beats"] = CB.from_keys([(b["t"], b.get("name")) for b in beats], float(c["times"][-1]))
     c["source"] = {"kind": "proc_blade", "gesture": g["name"], "efforts": {k: s[k] for k in ("time", "weight", "space", "flow")},
@@ -1227,15 +1392,79 @@ def build(d, s, name, rng=None, intent=None, footwork=None, taste=None, root_tra
         c["source"]["root_travel"] = {"dx": round(float(root_xyz[-1, 0]), 4), "dz": round(float(root_xyz[-1, 2]), 4)}
     if rec is not None:
         c["source"]["recovery"] = rec
+    n_pre_polish = len(c["times"])
+    polished = False
     if d["build"].get("polish") is not False:
         import shared_polish as SP  # noqa: PLC0415
         c = SP.apply_default(c, d["build"].get("polish"))
+        polished = True
         rec_audit.snapshot(c, "polish")
     if d["build"].get("combat_polish"):
         import combat_polish as CP  # noqa: PLC0415
         cfg = d["build"]["combat_polish"] if isinstance(d["build"]["combat_polish"], dict) else {"weight": "medium"}
         c = CP.retime_combat(c, cfg)
+        polished = True
         rec_audit.snapshot(c, "combat_polish")
+    if polished and g.get("two_hand"):
+        stage = all((b.get("sword") or {}).get("frame") in (None, "stage") for b in beats)
+        b_line = designed_blade(beats, len(c["times"])) if (stage and len(c["times"]) == n_pre_polish) else None
+        hilt_beats = beats
+        if len(c["times"]) != n_pre_polish and isinstance(c.get("beats"), dict):
+            hilt_beats = []
+            for b in beats:
+                bn = b.get("name")
+                span = c["beats"].get(bn) if bn else None
+                if isinstance(span, (list, tuple)) and len(span) == 2:
+                    hilt_beats.append(dict(b, t=float(span[0])))
+                else:
+                    hilt_beats.append(b)
+        c = hilt_pass(c, g, b_line, beats=hilt_beats)
+        c["sword"] = blade_tracks(c, float(sw.get("length", 5.03)), float(sw.get("grip", 1.23)), sw.get("kind"),
+                                  two_hand=True, spacing=float(g.get("grip_spacing", 0.5)))
+        GR.add_grip(c)
+        rec_audit.snapshot(c, "two_hand_reseat")
+    if int(lead_in_frames or 0) > 0:
+        c = apply_lead_in_ease(
+            c,
+            lead_frames=int(lead_in_frames),
+            two_hand=bool(g.get("two_hand")),
+            spacing=float(g.get("grip_spacing", 0.5)),
+            length=float(sw.get("length", 5.03)),
+            grip=float(sw.get("grip", 1.23)),
+            kind=sw.get("kind"),
+        )
+        c["source"]["lead_in_frames"] = int(lead_in_frames)
+        rec_audit.snapshot(c, "lead_in_ease")
+    # Ensure every Hit stays 0..3 frames after its Blade speed peak even after polish/ease passes
+    if c.get("events") and not g.get("events_at"):
+        ev_chk = C.metrics(c, C.load_rig("r6")).get("events") or []
+        hit_rows = [r for r in ev_chk if isinstance(r, dict) and r.get("name") == "Hit"]
+        hit_evs = [e for e in c["events"] if isinstance(e, dict) and e.get("name") == "Hit"]
+        for ev_e, ev_row in zip(hit_evs, hit_rows):
+            if ev_row.get("peak_t") is not None:
+                pk_f = int(round(float(ev_row["peak_t"]) * 60))
+                cur_f = int(round(float(ev_e["t"]) * 60))
+                # Only snap within the same strike window (<= 12 frames); never pull an earlier combo hit onto a later hit's peak
+                if abs(pk_f - cur_f) <= 12 and (cur_f < pk_f or cur_f > pk_f + 3):
+                    fixed_f = min(max(cur_f, pk_f), pk_f + 2, len(c["times"]) - 1)
+                    old_t = float(ev_e["t"])
+                    new_t = float(c["times"][fixed_f])
+                    ev_e["t"] = new_t
+                    # Keep paired ActiveStart/Swing <= Hit and ActiveEnd >= Hit
+                    for other in c["events"]:
+                        if other is ev_e or not isinstance(other, dict):
+                            continue
+                        ot = float(other.get("t", 0.0))
+                        if abs(ot - old_t) <= 0.16:
+                            onm = other.get("name")
+                            if onm == "ActiveStart" and ot > new_t:
+                                other["t"] = float(c["times"][max(0, fixed_f - 1)])
+                            elif onm == "Swing" and ot > new_t:
+                                other["t"] = float(c["times"][max(0, fixed_f - 2)])
+                            elif onm == "ActiveEnd" and ot < new_t:
+                                other["t"] = float(c["times"][min(len(c["times"]) - 1, fixed_f + 1)])
+        _ev_rank = {"Swing": 10, "ActiveStart": 20, "Smear": 25, "Hit": 30, "ActiveEnd": 40}
+        c["events"].sort(key=lambda e: (float(e.get("t", 0.0)), _ev_rank.get(str(e.get("name", "")), 50)))
     c["pass_record"] = rec_audit.compare()
     return c, {**d["build"], "slides": "weapon_vocab", "gesture": g["name"], "footwork": fw}
 

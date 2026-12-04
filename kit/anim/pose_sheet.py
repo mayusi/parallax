@@ -32,6 +32,7 @@ import time
 import numpy as np
 
 HERE = os.path.dirname(os.path.abspath(__file__))
+ROOT = os.path.abspath(os.path.join(HERE, "..", ".."))
 if HERE not in sys.path:
     sys.path.insert(0, HERE)
 import clip as C            # noqa: E402
@@ -326,7 +327,7 @@ def extremes(clip, frames=None, below=0.35, apart=0.1):
     the poses a move without authored keys is judged at. The mean speed of the hands, the soles and the blade's tip,
     smoothed over 5 frames; its local minima under `below` of its peak, `apart` seconds from each other -> [seconds]"""
     if frames is None:
-        frames = C.world_frames(clip, C.load_rig("r6"))
+        frames = C.world_frames(clip, C.load_rig("r6", root=ROOT))
     pth = paths(clip, frames)
     n = len(frames)
     if n < 7:
@@ -797,7 +798,7 @@ def pages(folder):
     pl = json.load(open(os.path.join(folder, "plan.json"), encoding="utf-8"))
     rn = json.load(open(os.path.join(folder, "render.json"), encoding="utf-8"))
     clip = json.load(open(pl["clip"], encoding="utf-8"))
-    rig = C.load_rig("r6")
+    rig = C.load_rig("r6", root=ROOT)
     frames = C.world_frames(clip, rig)
     origin = rn["origin"]
     pth = paths(clip, frames)

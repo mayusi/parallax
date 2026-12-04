@@ -926,7 +926,7 @@
       },
       "direct": {
         "stage": "author",
-        "default": false,
+        "default": true,
         "tools": [
           "kit/anim/action_director.py",
           "kit/core/anim/v32_commands.luau",
@@ -1054,6 +1054,41 @@
         "data": [],
         "status": "active"
       },
+      "guard": {
+        "stage": "gates",
+        "default": true,
+        "tools": [
+          "kit/anim/pipeline_guard.py",
+          "kit/core/anim/v32_commands.luau"
+        ],
+        "fixture": "kit/test/python/test_anim_enforcement_and_mirror.py",
+        "data": [],
+        "status": "active"
+      },
+      "gvhmr": {
+        "stage": "author",
+        "default": false,
+        "tools": [
+          "kit/anim/gvhmr_bridge.py",
+          "kit/anim/smpl_retarget.py",
+          "kit/core/anim/v32_commands.luau"
+        ],
+        "fixture": "kit/test/test_anim_v32_upgrades.py",
+        "data": [],
+        "status": "active"
+      },
+      "hymotion": {
+        "stage": "author",
+        "default": false,
+        "tools": [
+          "kit/anim/hymotion_bridge.py",
+          "kit/anim/smpl_retarget.py",
+          "kit/core/anim/v32_commands.luau"
+        ],
+        "fixture": "kit/test/test_anim_v32_upgrades.py",
+        "data": [],
+        "status": "active"
+      },
       "import": {
         "stage": "author",
         "default": false,
@@ -1153,6 +1188,19 @@
         ],
         "fixture": "kit/test/python/test_anim_arm_clearance.py",
         "data": [],
+        "status": "active"
+      },
+      "mirror": {
+        "stage": "author",
+        "default": false,
+        "tools": [
+          "kit/anim/blend_mirror.py",
+          "kit/core/anim/v32_commands.luau"
+        ],
+        "fixture": "kit/test/python/test_anim_enforcement_and_mirror.py",
+        "data": [
+          "assets/rigs/R6_IK.blend"
+        ],
         "status": "active"
       },
       "mocap": {
@@ -1433,6 +1481,16 @@
         "data": [],
         "status": "active"
       },
+      "smpl-retarget": {
+        "stage": "author",
+        "default": false,
+        "tools": [
+          "kit/anim/smpl_retarget.py"
+        ],
+        "fixture": "kit/test/test_anim_v32_upgrades.py",
+        "data": [],
+        "status": "active"
+      },
       "snaps": {
         "stage": "gates",
         "default": false,
@@ -1455,7 +1513,7 @@
       },
       "stylize": {
         "stage": "author",
-        "default": false,
+        "default": true,
         "tools": [
           "kit/anim/stylize_r6.py",
           "kit/core/anim/v32_commands.luau"
@@ -1506,6 +1564,16 @@
         "data": [],
         "status": "active"
       },
+      "traj-opt": {
+        "stage": "author",
+        "default": false,
+        "tools": [
+          "kit/anim/r6_traj_opt.py"
+        ],
+        "fixture": "kit/test/python/test_anim_prototypes.py",
+        "data": [],
+        "status": "active"
+      },
       "usage": {
         "stage": "maintenance",
         "default": false,
@@ -1533,7 +1601,7 @@
       },
       "vision": {
         "stage": "gates",
-        "default": false,
+        "default": true,
         "tools": [
           "kit/anim/anim_vision.py",
           "kit/core/anim/v32_commands.luau"
@@ -1944,6 +2012,13 @@
           "proc_dossier"
         ]
       },
+      "kit/anim/ref_plates.py": {
+        "role": "library",
+        "imported_by": [
+          "pose_sheet",
+          "proc_dossier"
+        ]
+      },
       "kit/anim/rig_dump.py": {
         "role": "orphan",
         "note": "no command or library imports it"
@@ -2008,6 +2083,22 @@
           "judge"
         ]
       },
+      "kit/anim/gesture_synth.py": {
+        "role": "library",
+        "imported_by": [
+          "make_orchestrator",
+          "proc_blade"
+        ]
+      },
+      "kit/anim/structural_contracts.py": {
+        "role": "library",
+        "imported_by": [
+          "make_orchestrator",
+          "moveset",
+          "pipeline_guard",
+          "vlm_critic"
+        ]
+      },
       "kit/anim/style_stats.py": {
         "role": "orphan",
         "note": "no command or library imports it"
@@ -2047,6 +2138,18 @@
         "imported_by": [
           "loco_pack",
           "test_anim_v32_audit_fixes"
+        ]
+      },
+      "kit/anim/visual_review.py": {
+        "role": "library",
+        "imported_by": [
+          "make_orchestrator"
+        ]
+      },
+      "kit/anim/vlm_critic.py": {
+        "role": "library",
+        "imported_by": [
+          "make_orchestrator"
         ]
       },
       "kit/anim/warp.py": {

@@ -19,6 +19,7 @@ import numpy as np
 from mathutils import Matrix, Vector
 
 HERE = os.path.dirname(os.path.abspath(__file__))
+ROOT = os.path.abspath(os.path.join(HERE, "..", ".."))
 if HERE not in sys.path:
     sys.path.insert(0, HERE)
 import clip as C      # noqa: E402  (the kit's clip sampler + FK; Blender's Python has numpy)
@@ -214,7 +215,7 @@ def main():
     clip_read = clip                                         # as it is on disk (the sword's path root-local)
     if clip.get("rig") != "R6":
         return look.emit("fail", f"look_r6: {a['clip']} is a {clip.get('rig')} clip - the R6 look wants the R6 fold", "lune run kit anim <Name>")
-    rig = C.load_rig("r6")
+    rig = C.load_rig("r6", root="." if os.path.isfile(C.rig_path("r6", ".")) else ROOT)
     arm = bpy.data.objects.get("Rig1")
     if arm is None or arm.type != "ARMATURE":
         return look.emit("fail", "look_r6: the rig file holds no armature named Rig1", "check assets/rigs/R6_IK.blend")

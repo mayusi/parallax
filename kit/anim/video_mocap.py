@@ -12,8 +12,9 @@ Supports:
   - ``kit/anim/rigs/r15.json`` via analytic 2-bone IK (`ik_solver.solve_two_bone_ik`).
 
 CLI:
-    python kit/anim/video_mocap.py <video_or_landmarks> --out <clip.json>
-        [--rig R6|R15] [--pose-out <Name>.pose.json] [--blend-out <Name>.r6.blend] [--cpu]
+    python kit/anim/video_mocap.py <video_or_landmarks_or_hmr4d_pt> --out <clip.json>
+        [--rig R6|R15] [--lifter auto|gvhmr|mediapipe] [--pose-out <Name>.pose.json]
+        [--blend-out <Name>.r6.blend] [--cpu]
 """
 
 from __future__ import annotations
@@ -27,12 +28,23 @@ from typing import Any
 import numpy as np
 
 HERE = os.path.dirname(os.path.abspath(__file__))
+ROOT = os.path.abspath(os.path.join(HERE, "..", ".."))
 if HERE not in sys.path:
     sys.path.insert(0, HERE)
 
 import clip as C  # noqa: E402
 import ik_solver as IK  # noqa: E402
 import rig_schema as RS  # noqa: E402
+
+
+def _rig_root(root: str | None, rig_name: str = "R6") -> str:
+    base = root or ROOT
+    return base if os.path.isfile(C.rig_path(rig_name, base)) else ROOT
+
+
+def _blend_root(root: str | None) -> str:
+    base = root or ROOT
+    return base if os.path.isfile(os.path.join(base, "assets", "rigs", "R6_IK.blend")) else ROOT
 
 # MediaPipe 33 landmark indices
 MP = {
@@ -518,14 +530,14 @@ def retarget_to_r15_clip(
     world_3d: np.ndarray | dict[str, Any] | list[Any],
     fps: float = 30.0,
     name: str = "MocapR15",
-    root: str = ".",
+    root: str = ROOT,
     smooth_s: float = 0.10,
 ) -> dict[str, Any]:
     """Retarget 3D world landmarks directly onto ``kit/anim/rigs/r15.json`` via 2-bone IK."""
     arr = smooth_landmarks(_normalize_landmarks_array(world_3d), fps=fps, window_s=smooth_s)
     stage_pts, _ = align_and_scale_to_stage(arr)
     contacts = extract_foot_contacts(stage_pts, fps=fps)
-    schema = RS.load_schema("R15", root=root)
+    schema = RS.load_schema("R15", root=_rig_root(root, "R15"))
     r15 = schema.engine_rig
 
     n = len(stage_pts)
@@ -648,9 +660,61 @@ def mocap_to_clip(
     sword: dict[str, Any] | None = None,
     two_hand: bool = False,
     use_native_r6: bool = False,
-    root: str = ".",
+    lifter: str = "auto",
+    root: str = ROOT,
 ) -> dict[str, Any]:
-    """End-to-end automated pipeline: video/landmarks -> 3D lift -> R6_IK.blend or R15 clip."""
+    """End-to-end automated pipeline: video/hmr4d.pt/landmarks -> 3D lift -> R6_IK.blend or R15 clip."""
+    import shutil  # noqa: PLC0415
+    import tempfile  # noqa: PLC0415
+    import smpl_retarget as SR  # noqa: PLC0415
+
+    lifter_mode = str(lifter or "auto").lower()
+    if lifter_mode not in ("auto", "gvhmr", "mediapipe"):
+        raise ValueError(f"Unknown --lifter {lifter!r}; expected auto|gvhmr|mediapipe")
+
+    # Direct SMPL / GVHMR `.pt` or SMPL-parameter `.npz`/`.json` path
+    if isinstance(source, str):
+        ext = os.path.splitext(source)[1].lower()
+        if ext == ".pt":
+            motion = SR.load_smpl_motion(source)
+            return SR.retarget_smpl_to_clip(
+                motion, rig=rig, fps=float(motion.get("fps", fps)), name=name, backend="auto" if use_blender else "cpu", root=root
+            )
+        if ext == ".npz":
+            z = np.load(source, allow_pickle=True)
+            if any(k in z.files for k in ("body_pose", "global_orient", "poses", "rot6d")):
+                motion = SR.load_smpl_motion(source)
+                return SR.retarget_smpl_to_clip(
+                    motion, rig=rig, fps=float(motion.get("fps", fps)), name=name, backend="auto" if use_blender else "cpu", root=root
+                )
+        if ext == ".json":
+            with open(source, encoding="utf-8") as fh:
+                jdata = json.load(fh)
+            if isinstance(jdata, dict) and any(k in jdata for k in ("body_pose", "global_orient", "poses", "rot6d", "positions_22")):
+                motion = SR.load_smpl_motion(source)
+                return SR.retarget_smpl_to_clip(
+                    motion, rig=rig, fps=float(motion.get("fps", fps)), name=name, backend="auto" if use_blender else "cpu", root=root
+                )
+        if ext not in (".json", ".npz") and lifter_mode in ("auto", "gvhmr"):
+            import gvhmr_bridge as GB  # noqa: PLC0415
+
+            g_env = GB.check_environment()
+            if g_env.get("ready"):
+                tmp_g = tempfile.mkdtemp(prefix="vm_gvhmr_")
+                try:
+                    g_res = GB.run_gvhmr_video(source, tmp_g)
+                    if g_res.get("status") == "pass" and g_res.get("pt_path"):
+                        motion = SR.load_smpl_motion(g_res["pt_path"])
+                        return SR.retarget_smpl_to_clip(
+                            motion, rig=rig, fps=float(motion.get("fps", fps)), name=name, backend="auto" if use_blender else "cpu", root=root
+                        )
+                    if lifter_mode == "gvhmr":
+                        raise RuntimeError(f"GVHMR failed: {g_res.get('reason')}")
+                finally:
+                    shutil.rmtree(tmp_g, ignore_errors=True)
+            elif lifter_mode == "gvhmr":
+                raise RuntimeError(f"GVHMR requested via --lifter gvhmr but not installed/ready: missing {g_env.get('missing_checkpoints')}")
+
     if isinstance(source, str):
         ext = os.path.splitext(source)[1].lower()
         if ext in (".json", ".npz"):
@@ -697,6 +761,7 @@ def mocap_to_clip(
             with open(pose_out, "w", encoding="utf-8") as fh:
                 json.dump(res["pose_spec"], fh, indent=1)
         res["clip"]["source"] = {**(res["clip"].get("source") or {}), "mocap_blocking_keys": blk["key_indices"]}
+        SR.clamp_r6_arm_sockets(res["clip"], C.load_rig("R6", root=_rig_root(root, "R6")), max_detach=0.28)
         return res["clip"]
 
     arr_clean = stabilize_hip_depth(one_euro_smooth(arr, fps=src_fps))
@@ -707,10 +772,24 @@ def mocap_to_clip(
             json.dump(spec, fh, indent=1)
 
     bl = IK.find_blender() if use_blender else None
-    blend_exists = os.path.isfile(os.path.join(root, "assets", "rigs", "R6_IK.blend"))
+    blend_root = _blend_root(root)
+    rig_root = _rig_root(root, "R6")
+    blend_exists = os.path.isfile(os.path.join(blend_root, "assets", "rigs", "R6_IK.blend"))
     if bl is not None and blend_exists:
-        return IK.solve_r6_blend(spec, save_blend_path=save_blend, root=root, blender_bin=bl)
-    return IK.solve_r6_softik_cpu(spec, root=root)
+        out_clip = IK.solve_r6_blend(spec, save_blend_path=save_blend, root=blend_root, blender_bin=bl)
+    else:
+        out_clip = IK.solve_r6_softik_cpu(spec, root=rig_root)
+    src_prev = dict(out_clip.get("source") or {})
+    solver_kind = str(src_prev.get("kind") or "")
+    out_clip["source"] = {
+        **src_prev,
+        **spec["source"],
+        "engine": "video_mocap",
+        **({"solver": solver_kind} if solver_kind else {}),
+        **({"kind": solver_kind} if solver_kind == "pose" else {"kind": "video_mocap"}),
+    }
+    SR.clamp_r6_arm_sockets(out_clip, C.load_rig("R6", root=rig_root), max_detach=0.28)
+    return out_clip
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -725,6 +804,7 @@ def main(argv: list[str] | None = None) -> int:
     pose_out = args[args.index("--pose-out") + 1] if "--pose-out" in args else None
     blend_out = args[args.index("--blend-out") + 1] if "--blend-out" in args else None
     blocking_out = args[args.index("--blocking-out") + 1] if "--blocking-out" in args else None
+    lifter = args[args.index("--lifter") + 1] if "--lifter" in args else "auto"
     use_blender = "--cpu" not in args
     use_native_r6 = "--native-r6" in args
 
@@ -736,6 +816,7 @@ def main(argv: list[str] | None = None) -> int:
         save_blend=blend_out,
         pose_out=pose_out,
         use_native_r6=use_native_r6,
+        lifter=lifter,
     )
     os.makedirs(os.path.dirname(os.path.abspath(out_path)), exist_ok=True)
     with open(out_path, "w", encoding="utf-8") as fh:

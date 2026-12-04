@@ -53,7 +53,7 @@ def _sample_quat(frames, u):
 
 def _two_hand_locked(c):
     src = c.get("source") if isinstance(c.get("source"), dict) else {}
-    return bool(c.get("two_hand") or src.get("two_hand") or c.get("grip_left"))
+    return bool(c.get("two_hand") or c.get("hands") == "two" or src.get("two_hand") or c.get("grip_left"))
 
 
 def _ang_speeds(frames, fps):
@@ -93,20 +93,51 @@ def apply(clip, opts=None):
         speeds = _ang_speeds(J["Right Arm"]["frames"], fps)
 
     if cfg.get("markers", True) and hit_ev is not None and n > 1:
-        have = {e.get("name") for e in evs}
-        peak = max(speeds) if speeds else 0.0
-        if "Swing" not in have and peak > 0:
-            i = max(0, hi)
-            while i > 0 and speeds[i - 1] > 0.4 * peak:
-                i -= 1
-            evs.append({"name": "Swing", "t": round(times[i], 4)})
-        if "ActiveStart" not in have:
-            evs.append({"name": "ActiveStart", "t": round(times[max(0, hi - 1)], 4)})
-        if "ActiveEnd" not in have and peak > 0:
-            j = min(n - 1, hi)
-            while j + 1 < n and speeds[j] > 0.3 * peak and (times[j] - hit_t) < 0.15:
-                j += 1
-            evs.append({"name": "ActiveEnd", "t": round(times[j], 4)})
+        hit_evs = sorted(
+            [e for e in evs if isinstance(e, dict) and e.get("name") == "Hit" and isinstance(e.get("t"), (int, float))],
+            key=lambda e: float(e["t"]),
+        )
+        t_arr = np.asarray(times, dtype=float)
+        prev_end_i = 0
+        for h_idx, h_e in enumerate(hit_evs):
+            ht_k = float(h_e["t"])
+            hi_k = min(n - 1, max(0, int(np.argmin(np.abs(t_arr - ht_k)))))
+            next_hi = (
+                min(n - 1, max(hi_k + 1, int(np.argmin(np.abs(t_arr - float(hit_evs[h_idx + 1]["t"]))))))
+                if h_idx + 1 < len(hit_evs)
+                else n - 1
+            )
+            win_lo = max(prev_end_i, hi_k - max(4, int(round(0.22 * fps))))
+            win_hi = min(n - 1, hi_k + max(4, int(round(0.15 * fps))), max(hi_k, (hi_k + next_hi) // 2 if h_idx + 1 < len(hit_evs) else n - 1))
+            local_peak = max(speeds[win_lo:min(n, hi_k + 2)]) if speeds[win_lo:min(n, hi_k + 2)] else (max(speeds) if speeds else 0.0)
+
+            def _has_near(mname):
+                return any(
+                    isinstance(e, dict)
+                    and e.get("name") == mname
+                    and isinstance(e.get("t"), (int, float))
+                    and abs(float(e["t"]) - ht_k) <= 0.22
+                    for e in evs
+                )
+
+            sw_i = hi_k
+            if not _has_near("Swing") and local_peak > 0:
+                i = max(win_lo, hi_k)
+                while i > win_lo and speeds[i - 1] > 0.4 * local_peak:
+                    i -= 1
+                sw_i = max(prev_end_i, min(hi_k, i))
+                evs.append({"name": "Swing", "t": round(times[sw_i], 4)})
+            act_s_i = max(sw_i, hi_k - 1)
+            if not _has_near("ActiveStart"):
+                evs.append({"name": "ActiveStart", "t": round(times[act_s_i], 4)})
+            end_i = min(win_hi, hi_k)
+            if not _has_near("ActiveEnd") and local_peak > 0:
+                j = min(win_hi, hi_k)
+                while j + 1 <= win_hi and speeds[j] > 0.3 * local_peak and (times[j] - ht_k) < 0.15:
+                    j += 1
+                end_i = max(hi_k, min(win_hi, j))
+                evs.append({"name": "ActiveEnd", "t": round(times[end_i], 4)})
+            prev_end_i = min(n - 1, end_i + 1)
         applied.append("markers")
 
     if cfg.get("smear", True) and n > 2:
@@ -130,7 +161,8 @@ def apply(clip, opts=None):
             c["camera_kick"] = {"t": round(hit_t, 4), "dir": [round(float(x), 4) for x in u], "amp": round(amp, 3)}
             applied.append("camera_kick")
 
-    evs.sort(key=lambda e: float(e.get("t", 0.0)))
+    _ev_rank = {"Swing": 10, "ActiveStart": 20, "Smear": 25, "Hit": 30, "Impact": 30, "ActiveEnd": 40}
+    evs.sort(key=lambda e: (float(e.get("t", 0.0)), _ev_rank.get(str(e.get("name", "")), 50)))
     c["events"] = evs
 
     # 2. Impact dip (Torso cushion + rebound centered on Hit, zero at endpoints)
@@ -170,11 +202,17 @@ def apply(clip, opts=None):
             J["Head"] = dict(J["Head"], frames=hf)
             applied.append("moving_hold")
 
-    # 5. Successive overlap lag (Head + single-hand free arm; strictly preserves Hit & ends & two-hand Left Arm)
+    # 5. Successive overlap lag (Head + single-hand free arm; smoothly tapers to 0 at ends & Hit so no 1-frame snap occurs)
+    def _tapered_lag(k, max_lag):
+        d_edge = min(k, n - 1 - k)
+        d_anchor = min(d_edge, abs(k - hi)) if (hit_ev is not None and 0 < hi < n - 1) else d_edge
+        w = min(1.0, d_anchor / 4.0)
+        return max_lag * w
+
     head_lag = float(cfg.get("head_lag_f", 0.0))
     if head_lag > 0 and "Head" in J and len(J["Head"].get("frames") or []) == n and n > 6:
         orig_h = list(J["Head"]["frames"])
-        new_h = [orig_h[0]] + [_sample_quat(orig_h, k - head_lag) for k in range(1, n - 1)] + [orig_h[-1]]
+        new_h = [orig_h[0]] + [_sample_quat(orig_h, k - _tapered_lag(k, head_lag)) for k in range(1, n - 1)] + [orig_h[-1]]
         if hit_ev is not None and 0 < hi < n - 1:
             new_h[hi] = orig_h[hi]
         J["Head"] = dict(J["Head"], frames=new_h)
@@ -183,7 +221,7 @@ def apply(clip, opts=None):
     arm_lag = float(cfg.get("free_arm_lag_f", 0.0))
     if arm_lag > 0 and not _two_hand_locked(c) and "Left Arm" in J and len(J["Left Arm"].get("frames") or []) == n and n > 6:
         orig_a = list(J["Left Arm"]["frames"])
-        new_a = [orig_a[0]] + [_sample_quat(orig_a, k - arm_lag) for k in range(1, n - 1)] + [orig_a[-1]]
+        new_a = [orig_a[0]] + [_sample_quat(orig_a, k - _tapered_lag(k, arm_lag)) for k in range(1, n - 1)] + [orig_a[-1]]
         if hit_ev is not None and 0 < hi < n - 1:
             new_a[hi] = orig_a[hi]
         J["Left Arm"] = dict(J["Left Arm"], frames=new_a)

@@ -19,6 +19,7 @@ from typing import Any
 import numpy as np
 
 HERE = os.path.dirname(os.path.abspath(__file__))
+ROOT = os.path.abspath(os.path.join(HERE, "..", ".."))
 if HERE not in sys.path:
     sys.path.insert(0, HERE)
 
@@ -26,12 +27,23 @@ import clip as C  # noqa: E402
 import ik_solver as IK  # noqa: E402
 
 
-def _solve_actor(spec_or_clip: dict[str, Any], use_blender: bool = False, root: str = ".") -> dict[str, Any]:
+def _rig_root(root: str | None, rig_name: str = "R6") -> str:
+    base = root or ROOT
+    return base if os.path.isfile(C.rig_path(rig_name, base)) else ROOT
+
+
+def _blend_root(root: str | None) -> str:
+    base = root or ROOT
+    return base if os.path.isfile(os.path.join(base, "assets", "rigs", "R6_IK.blend")) else ROOT
+
+
+def _solve_actor(spec_or_clip: dict[str, Any], use_blender: bool = False, root: str = ROOT) -> dict[str, Any]:
     if "joints" in spec_or_clip and "times" in spec_or_clip:
         return copy.deepcopy(spec_or_clip)
-    if use_blender and IK.find_blender() and os.path.isfile(os.path.join(root, "assets", "rigs", "R6_IK.blend")):
-        return IK.solve_r6_blend(spec_or_clip, root=root)
-    return IK.solve_r6_softik_cpu(spec_or_clip, root=root)
+    b_root = _blend_root(root)
+    if use_blender and IK.find_blender() and os.path.isfile(os.path.join(b_root, "assets", "rigs", "R6_IK.blend")):
+        return IK.solve_r6_blend(spec_or_clip, root=b_root)
+    return IK.solve_r6_softik_cpu(spec_or_clip, root=_rig_root(root, "R6"))
 
 
 def _resample_clip(clip: dict[str, Any], target_times: list[float], fps: int) -> dict[str, Any]:
@@ -95,7 +107,7 @@ def _part_world_pos(
 def build_pair(
     pair_spec: dict[str, Any],
     use_blender: bool = False,
-    root: str = ".",
+    root: str = ROOT,
 ) -> dict[str, Any]:
     """Build a synchronized attacker + victim pair on one shared timeline."""
     fps = int(pair_spec.get("fps", 60))
@@ -117,8 +129,8 @@ def build_pair(
     vic_offset = (0.0, 0.0, -spacing)
     vic_yaw = float(pair_spec.get("victim_yaw_deg", 180.0))
 
-    rig_att = C.load_rig(att.get("rig", "R6"), root)
-    rig_vic = C.load_rig(vic.get("rig", "R6"), root)
+    rig_att = C.load_rig(att.get("rig", "R6"), _rig_root(root, att.get("rig", "R6")))
+    rig_vic = C.load_rig(vic.get("rig", "R6"), _rig_root(root, vic.get("rig", "R6")))
     f_att = C.world_frames(att, rig_att)
     f_vic = C.world_frames(vic, rig_vic)
 
@@ -199,7 +211,7 @@ def build_pair(
     }
 
 
-def verify_pair(bundle: dict[str, Any], root: str = ".") -> dict[str, Any]:
+def verify_pair(bundle: dict[str, Any], root: str = ROOT) -> dict[str, Any]:
     """Validate timeline parity, contact alignment, non-penetration, and foot grounding."""
     att = bundle["attacker_clip"]
     vic = bundle["victim_clip"]
@@ -214,8 +226,8 @@ def verify_pair(bundle: dict[str, Any], root: str = ".") -> dict[str, Any]:
                 f"contact {c.get('label')}: distance {c.get('distance_studs')} > max {c.get('max_dist')}"
             )
 
-    rig_a = C.load_rig(att.get("rig", "R6"), root)
-    rig_v = C.load_rig(vic.get("rig", "R6"), root)
+    rig_a = C.load_rig(att.get("rig", "R6"), _rig_root(root, att.get("rig", "R6")))
+    rig_v = C.load_rig(vic.get("rig", "R6"), _rig_root(root, vic.get("rig", "R6")))
     ma = C.metrics(att, rig_a)
     mv = C.metrics(vic, rig_v)
     problems += [f"attacker: {p}" for p in ma.get("problems", [])]

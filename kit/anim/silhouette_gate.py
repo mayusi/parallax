@@ -164,10 +164,13 @@ def render_silhouette_masks(
         else:
             _rasterize_poly(core_mask, poly, bounds)
 
-    if sword_seg is not None:
-        g2 = (Rcam @ np.asarray(sword_seg[0], dtype=float))[:2]
-        t2 = (Rcam @ np.asarray(sword_seg[1], dtype=float))[:2]
-        _rasterize_segment(limb_mask, g2, t2, 0.16, bounds)
+    if sword_seg is not None and sword_seg[0] is not None and sword_seg[1] is not None:
+        g_arr = np.asarray(sword_seg[0], dtype=float)
+        t_arr = np.asarray(sword_seg[1], dtype=float)
+        if g_arr.shape == (3,) and t_arr.shape == (3,) and np.all(np.isfinite(g_arr)) and np.all(np.isfinite(t_arr)):
+            g2 = (Rcam @ g_arr)[:2]
+            t2 = (Rcam @ t_arr)[:2]
+            _rasterize_segment(limb_mask, g2, t2, 0.16, bounds)
 
     return core_mask | limb_mask, core_mask, limb_mask
 
@@ -192,12 +195,22 @@ def _sword_world_segment(clip: dict[str, Any], idx: int) -> tuple[np.ndarray, np
     if not isinstance(sw, dict):
         return None
     tips, grips = sw.get("tip"), sw.get("grip_path")
-    if not tips or not grips or idx >= len(tips) or idx >= len(grips):
+    if not isinstance(tips, (list, tuple)) or not isinstance(grips, (list, tuple)):
         return None
-    g = np.asarray(grips[idx], dtype=float)
-    t = np.asarray(tips[idx], dtype=float)
+    if idx < 0 or idx >= len(tips) or idx >= len(grips):
+        return None
+    raw_g, raw_t = grips[idx], tips[idx]
+    if raw_g is None or raw_t is None:
+        return None
+    try:
+        g = np.asarray(raw_g, dtype=float)
+        t = np.asarray(raw_t, dtype=float)
+    except (TypeError, ValueError):
+        return None
+    if g.shape != (3,) or t.shape != (3,) or not (np.all(np.isfinite(g)) and np.all(np.isfinite(t))):
+        return None
     root = clip.get("root")
-    if isinstance(root, list) and idx < len(root):
+    if isinstance(root, list) and idx < len(root) and root[idx] is not None:
         R = C.quat_mat(root[idx][:4])
         o = np.asarray(root[idx][4:7], dtype=float)
         g, t = R @ g + o, R @ t + o
@@ -285,10 +298,26 @@ def check_kinetic_coupling(
     if not is_combat:
         return {"pass": True, "problems": [], "applicable": False}
 
-    yaws = np.unwrap([_yaw_from_mat(f[torso_name]) for f in frames])
-    yaw_range_deg = float(np.degrees(yaws.max() - yaws.min()))
+    all_upright = all(float(f[torso_name][1, 1]) > 0.35 for f in frames)
     dt = np.maximum(np.diff(times), 1e-6)
-    torso_rate = np.abs(np.degrees(np.diff(yaws))) / dt
+    if all_upright:
+        yaws = np.unwrap([_yaw_from_mat(f[torso_name]) for f in frames])
+        yaw_range_deg = float(np.degrees(yaws.max() - yaws.min()))
+        torso_rate = np.abs(np.degrees(np.diff(yaws))) / dt
+        spin_turns = abs(float(yaws[-1] - yaws[0])) / (2.0 * math.pi)
+    else:
+        up_yaws = [_yaw_from_mat(f[torso_name]) for f in frames if float(f[torso_name][1, 1]) > 0.35]
+        if len(up_yaws) >= 2:
+            yaws_u = np.unwrap(up_yaws)
+            yaw_range_deg = float(np.degrees(yaws_u.max() - yaws_u.min()))
+            spin_turns = abs(float(yaws_u[-1] - yaws_u[0])) / (2.0 * math.pi)
+        else:
+            yaw_range_deg = 0.0
+            spin_turns = 0.0
+        R_t = np.asarray([f[torso_name][:3, :3] for f in frames], dtype=float)
+        dR = np.einsum("nji,njk->nik", R_t[:-1], R_t[1:])
+        tr = np.clip((dR[:, 0, 0] + dR[:, 1, 1] + dR[:, 2, 2] - 1.0) * 0.5, -1.0, 1.0)
+        torso_rate = np.degrees(np.arccos(tr)) / dt
 
     # Torso drop / stance crouch
     rest_y = float(rig["rest"][torso_name][1]) if torso_name in rig.get("rest", {}) else 0.0
@@ -297,9 +326,12 @@ def check_kinetic_coupling(
     crouch_hold_share = float(np.mean(drops >= 0.5 * max_drop)) if max_drop > 0.05 else 0.0
 
     # Striker speed curve (Blade tip if sword exists, else primary hand/arm)
-    if isinstance(clip.get("sword"), dict) and clip["sword"].get("tip") and len(clip["sword"]["tip"]) == n:
-        pts = np.asarray([_sword_world_segment(clip, i)[1] for i in range(n)], dtype=float)
-    else:
+    pts = None
+    if isinstance(clip.get("sword"), dict) and isinstance(clip["sword"].get("tip"), list) and len(clip["sword"]["tip"]) == n:
+        segs = [_sword_world_segment(clip, i) for i in range(n)]
+        if all(seg is not None for seg in segs):
+            pts = np.asarray([seg[1] for seg in segs], dtype=float)
+    if pts is None:
         hand_off = np.array([0.0, -1.0, 0.0, 1.0], dtype=float) if rig["rig"] == "R6" else np.array([0.0, 0.0, 0.0, 1.0], dtype=float)
         pts = np.asarray([(f[arm_name] @ hand_off)[:3] for f in frames], dtype=float)
     striker_speed = np.linalg.norm(np.diff(pts, axis=0), axis=1) / dt
@@ -315,7 +347,6 @@ def check_kinetic_coupling(
     lead_frames = strike_peak_i - torso_peak_i
 
     # Check if this is an aerial/spin clip (spins >= 0.9 turns have their own mechanics)
-    spin_turns = abs(float(yaws[-1] - yaws[0])) / (2.0 * math.pi)
     problems = []
     min_yaw = float(cfg["min_torso_yaw_deg"])
     if yaw_range_deg < min_yaw:
@@ -351,14 +382,22 @@ def check_blade_arc(
 ) -> dict[str, Any]:
     """Check 3D blade-arc planarity and angular sweep over the active strike window."""
     sw = clip.get("sword")
-    if not isinstance(sw, dict) or not sw.get("tip") or not sw.get("grip_path"):
+    if not isinstance(sw, dict) or not isinstance(sw.get("tip"), (list, tuple)) or not isinstance(sw.get("grip_path"), (list, tuple)):
         return {"pass": True, "problems": [], "applicable": False}
 
     cfg = {**DEFAULTS, **(config or {})}
-    tips = np.asarray(sw["tip"], dtype=float)
-    grips = np.asarray(sw["grip_path"], dtype=float)
-    n = min(len(tips), len(grips), len(clip["times"]))
-    if n < 4:
+    raw_tips, raw_grips = sw["tip"], sw["grip_path"]
+    n = min(len(raw_tips), len(raw_grips), len(clip["times"]))
+    if n < 4 or any(x is None for x in raw_tips[:n]) or any(x is None for x in raw_grips[:n]):
+        return {"pass": True, "problems": [], "applicable": False}
+    try:
+        tips = np.asarray(raw_tips[:n], dtype=float)
+        grips = np.asarray(raw_grips[:n], dtype=float)
+    except (TypeError, ValueError):
+        return {"pass": True, "problems": [], "applicable": False}
+    if tips.ndim != 2 or grips.ndim != 2 or tips.shape[1] != 3 or grips.shape[1] != 3:
+        return {"pass": True, "problems": [], "applicable": False}
+    if not (np.all(np.isfinite(tips)) and np.all(np.isfinite(grips))):
         return {"pass": True, "problems": [], "applicable": False}
 
     times = np.asarray(clip["times"][:n], dtype=float)

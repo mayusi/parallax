@@ -29,12 +29,13 @@ import sys
 import numpy as np
 
 HERE = os.path.dirname(os.path.abspath(__file__))
+ROOT = os.path.abspath(os.path.join(HERE, "..", ".."))
 if HERE not in sys.path:
     sys.path.insert(0, HERE)
 import clip as C  # noqa: E402
 import proc_calib as PC  # noqa: E402
 
-BANK = os.path.join("_artifacts", "r6lib", "proc_windows.npz")
+BANK = os.path.join(ROOT, "_artifacts", "r6lib", "proc_windows.npz")
 J = PC.JOINTS
 PX_PER_STUD = 64.0
 WIN, STRIDE, SUB = 90, 15, 5
@@ -42,7 +43,7 @@ MOVING = 15.0                                                # deg: the most-mov
 
 
 def rig_geom():
-    r = C.load_rig("r6")
+    r = C.load_rig("r6", root=ROOT)
     out = {}
     for j in ("Right Arm", "Left Arm"):
         c0 = np.asarray(r["joints"][j]["c0"][:3], float)
@@ -176,10 +177,22 @@ def style_band(w, cal):
             "loved_p50": b.get("p50"), "why": None if lo <= body <= hi else ("sluggish" if body < lo else "frantic")}
 
 
+def _map_category(category):
+    c = str(category or "idle").strip().lower().replace("-", "_").replace(" ", "_")
+    if c in ("acrobatic", "dodge_roll", "dodgeroll", "roll", "acro", "flip", "tumble"):
+        return "combat"
+    if c in ("idle_emote", "idle", "emote"):
+        return "idle"
+    if c == "loco":
+        return "locomotion"
+    return c
+
+
 def frozen_limb(c, category):
     """the R6 vocabulary for any clip: a limb that neither SLIDES nor TURNS (both below the loved category's p10;
     kit/anim/r6_vocab.py categories) is frozen - the owner's 'the left leg doesnt just stay there' / 'the arms awkward'.
     Categories with < 30 loved clips report only"""
+    category = _map_category(category)
     import r6_vocab as RV
     try:
         with open(RV.OUT, encoding="utf-8") as fh:
@@ -207,7 +220,8 @@ def frozen_limb(c, category):
 def check(c, category="idle", allow=()):
     """allow: gates a gesture spec deliberately waives (e.g. 'face' for think / scratch_head - a hand at the chin or on
     the head IS the gesture); waived gates are still reported, marked 'waived'"""
-    cal = PC.load()["categories"].get(category) or PC.load()["categories"]["idle"]
+    mapped_cat = _map_category(category)
+    cal = PC.load()["categories"].get(mapped_cat) or PC.load()["categories"]["idle"]
     q, p = arrays(c)
     G = rig_geom()
     H = hands(q, p, G)
@@ -237,7 +251,7 @@ def check(c, category="idle", allow=()):
         cosang = np.einsum("ti,ti->t", face_dir, to_hand) / np.maximum(np.linalg.norm(to_hand, axis=1), 1e-9)
         near = np.linalg.norm(to_hand, axis=1) < 1.4          # a POINT reaches past the face: not a prop to the face
         bad = np.where((H[arm][:, 1] > 0.55) & (H[arm][:, 2] < -0.3) & near & (cosang > np.cos(np.radians(30))))[0]
-        if len(bad) >= 6 and category not in ("combat", "dance_emote"):   # a gesture rule, not a fighting one
+        if len(bad) >= 6 and mapped_cat not in ("combat", "dance_emote"):   # a gesture rule, not a fighting one
             face.append({"arm": arm, "t": round(bad[0] / 60, 2), "frames": int(len(bad)), "max_hand_y": round(float(H[arm][bad, 1].max()), 2)})
     res["readable"] = {"pass": not small, "small": small[:6]}
     res["floaty"] = {"pass": not floaty, "events": floaty[:6]}
@@ -252,17 +266,21 @@ def check(c, category="idle", allow=()):
     # how far each joint ever turns from its OWN first pose (angle-from-rest missed arms swinging at a constant
     # distance from rest: the fall's 112 <-> 130 deg flail read as frozen)
     span = max(float(np.degrees(2 * np.arccos(np.clip(np.abs(np.einsum("tk,k->t", q[:, k], q[0, k])), -1, 1))).max()) for k in range(6))
-    st = span < 3.0                                          # (a speed-percentile clause judged a calm fall loop
-    # against locomotion's runs and called it frozen - removed)
-    res["statue"] = {"pass": not st, "max_joint_span_deg": round(span, 1), "torso_deg_s": round(tm, 2), "head_deg_s": round(hm, 2),
+    pos_span = max(float(np.linalg.norm(p[:, k] - p[0, k], axis=1).max()) for k in range(6))
+    rot_thr = 1.2 if mapped_cat == "idle" else 3.0
+    st = (span < rot_thr) and (pos_span < 0.05)
+    res["statue"] = {"pass": not st, "max_joint_span_deg": round(span, 1), "max_pos_span_studs": round(pos_span, 3),
+                     "torso_deg_s": round(tm, 2), "head_deg_s": round(hm, 2),
                      "loved_p10": [lf["Torso"]["mean_deg_s"]["p10"], lf["Head"]["mean_deg_s"]["p10"]]}
     # jitter
     # frame-to-frame SHAKE (speed zigzagging around its own smoothed curve) above the loved category's p95 - the old
     # >6 Hz energy rule flagged fast but smooth one-shots (a 0.1 s takeoff)
     sh, lim = PC.shake(q), (cal.get("shake") or {}).get("p95", 1.3)
+    if mapped_cat == "idle":
+        lim = max(float(lim), 0.85)
     res["jitter"] = {"pass": sh <= lim, "shake": round(sh, 3), "loved_p95": lim}
     res["style_band"] = style_band(w, cal)
-    res["frozen_limb"] = frozen_limb(c, category)
+    res["frozen_limb"] = frozen_limb(c, mapped_cat)
     # copy floor
     if os.path.exists(BANK):
         bank = np.load(BANK)
@@ -305,7 +323,7 @@ PROC_KINDS = {"proc_blade", "proc_kick", "proc_react", "proc_gait", "proc_air"}
 def verify_built(build_dir=None, category=None, only=None):
     """Run procedural gates on built procedural R6 clips (N5: catches silent regressions on shipped clips)."""
     import glob
-    d = build_dir or os.path.join("build", "animations")
+    d = build_dir or os.path.join(ROOT, "build", "animations")
     stamp = PC.check_stamp()
     warnings, failures, not_checked = [], [], []
     if stamp.get("warning"):

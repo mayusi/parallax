@@ -1810,5 +1810,63 @@
     "check_why": "a brawler OVERCOMMITS (spins past), drops the guard on the stumble, holds nothing"
    }
   }
- }
+ },
+ "reference_frames": [
+  {
+   "phase": "guard",
+   "image": "assets/animations/references/roundhouse_kick/guard.png",
+   "game_t": 0.05,
+   "view": "dual_side_player",
+   "source": "plos2017",
+   "note": "High martial guard; staggered feet ready to pivot"
+  },
+  {
+   "phase": "preparation",
+   "image": "assets/animations/references/roundhouse_kick/preparation.png",
+   "game_t": 0.15,
+   "view": "dual_side_player",
+   "source": "plos2017",
+   "note": "Support foot opens & pivots; hips turn over as kicking knee chambers"
+  },
+  {
+   "phase": "swing (chamber + extension)",
+   "image": "assets/animations/references/roundhouse_kick/swing_chamber_extension.png",
+   "game_t": 0.31,
+   "view": "dual_side_player",
+   "source": "plos2017 (14 % + 11 % of 1.02 s)",
+   "note": "Torso leans counter-balance while kicking hip whips through arc"
+  },
+  {
+   "phase": "contact",
+   "image": "assets/animations/references/roundhouse_kick/contact.png",
+   "game_t": 0.42,
+   "view": "dual_side_player",
+   "source": "plos2017",
+   "note": "Full high roundhouse extension on target; support sole stays planted"
+  },
+  {
+   "phase": "follow-through",
+   "image": "assets/animations/references/roundhouse_kick/follow_through.png",
+   "game_t": 0.52,
+   "view": "dual_side_player",
+   "source": "fairtex, anim_craft",
+   "note": "Controlled kick arc follow-through past centerline without over-spin"
+  },
+  {
+   "phase": "recoil",
+   "image": "assets/animations/references/roundhouse_kick/recoil.png",
+   "game_t": 0.7,
+   "view": "dual_side_player",
+   "source": "plos2017",
+   "note": "Snap leg back into tight chamber before setting foot down"
+  },
+  {
+   "phase": "settle",
+   "image": "assets/animations/references/roundhouse_kick/settle.png",
+   "game_t": 1.04,
+   "view": "dual_side_player",
+   "source": "plos2017",
+   "note": "Grounded return to balanced fighting guard facing -Z"
+  }
+ ]
 }

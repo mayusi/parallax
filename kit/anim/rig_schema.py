@@ -24,6 +24,9 @@ from typing import Any
 
 import numpy as np
 
+HERE = os.path.dirname(os.path.abspath(__file__))
+ROOT = os.path.abspath(os.path.join(HERE, "..", ".."))
+
 # ---------------------------------------------------------------------------
 # Coordinate Conversions
 # ---------------------------------------------------------------------------
@@ -288,14 +291,15 @@ def _build_custom_chains(engine_rig: dict[str, Any], rest_pos: dict[str, np.ndar
     return chains
 
 
-def load_schema(rig: str | dict[str, Any] = "R6", root: str = ".") -> RigSchema:
+def load_schema(rig: str | dict[str, Any] = "R6", root: str = ROOT) -> RigSchema:
     """Load a canonical RigSchema for 'R6', 'R15', a rig JSON path, or an engine rig dict."""
+    base = root or ROOT
     if isinstance(rig, dict):
         engine_rig = rig
         rig_name = str(engine_rig.get("rig", "custom"))
     else:
         key = str(rig)
-        candidate = key if os.path.isfile(key) else os.path.join(root, "kit", "anim", "rigs", f"{key.lower()}.json")
+        candidate = key if os.path.isfile(key) else os.path.join(base, "kit", "anim", "rigs", f"{key.lower()}.json")
         if not os.path.isfile(candidate):
             raise FileNotFoundError(f"rig_schema: cannot find rig definition for {rig!r} ({candidate})")
         with open(candidate, encoding="utf-8") as fh:
@@ -318,12 +322,12 @@ def load_schema(rig: str | dict[str, Any] = "R6", root: str = ".") -> RigSchema:
 
     upper = rig_name.upper()
     if upper == "R6":
-        ik_json = os.path.join(root, "assets", "rigs", "R6_IK.rig.json")
+        ik_json = os.path.join(base, "assets", "rigs", "R6_IK.rig.json")
         r6_ik_spec = None
         if os.path.isfile(ik_json):
             with open(ik_json, encoding="utf-8") as fh:
                 r6_ik_spec = json.load(fh)
-        blend = os.path.join(root, "assets", "rigs", "R6_IK.blend")
+        blend = os.path.join(base, "assets", "rigs", "R6_IK.blend")
         chains = {}
         for side, shoulder, hand in (
             ("right_arm", "Right Arm", np.array([1.5, -1.0, 0.0])),

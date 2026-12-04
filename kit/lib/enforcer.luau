@@ -383,6 +383,22 @@ local function take(args: { string }, flag: string, valued: boolean): (string | 
 	return nil
 end
 
+-- inspect all values of a flag without stripping it from args
+local function peekAll(args: { string }, flag: string): { string }
+	local out = {}
+	for i = 1, #args do
+		if args[i] == flag then
+			local nxt = args[i + 1]
+			if nxt ~= nil and string.sub(nxt, 1, 2) ~= "--" then
+				table.insert(out, nxt)
+			else
+				table.insert(out, "")
+			end
+		end
+	end
+	return out
+end
+
 local function logTo(field: string, entry: any)
 	local s = readJson(Enforcer.SESSION)
 	if not s then
@@ -504,10 +520,25 @@ function Enforcer.check(name: string, args: { string }): number?
 	if Enforcer.MUTATING[name] == nil then
 		return nil -- not a pipeline mutation (lint, test, refs, trace, ...): its args are its own (kit decide --why)
 	end
-	-- the escape hatches come out of a GATED command's args (that command never sees them)
+	-- the escape hatches come out of a GATED command's args (that command never sees them),
+	-- except `anim make`, which natively handles `--skip-tool` + `--why` in make_orchestrator.py
 	local maint = take(args, "--maintenance", true)
-	local skipTool = take(args, "--skip-tool", true)
-	local why = take(args, "--why", true)
+	local preserveSkip = name == "anim" and args[1] == "make"
+	local skipTools: { string } = {}
+	local skipTool: (string | boolean)? = nil
+	local why: (string | boolean)? = nil
+	if preserveSkip then
+		skipTools = peekAll(args, "--skip-tool")
+		skipTool = skipTools[1]
+		local whys = peekAll(args, "--why")
+		why = whys[#whys]
+	else
+		skipTool = take(args, "--skip-tool", true)
+		why = take(args, "--why", true)
+		if type(skipTool) == "string" then
+			table.insert(skipTools, skipTool)
+		end
+	end
 	local sub = args[1]
 	if (name == "asset" and sub == "all") or (sub and Enforcer.LOOKUP[sub]) then
 		return nil
@@ -551,9 +582,11 @@ function Enforcer.check(name: string, args: { string }): number?
 			table.insert(skipped, e.tool)
 		end
 	end
-	if type(skipTool) == "string" then
-		table.insert(skipped, skipTool)
-		logTo("skipped_tools", { at = now, command = name, tool = skipTool, why = why })
+	for _, st in skipTools do
+		if st ~= "" then
+			table.insert(skipped, st)
+			logTo("skipped_tools", { at = now, command = name, tool = st, why = why })
+		end
 	end
 	-- d. the command's own words against the case's forbidden routes
 	local contract = Enforcer.contractFor(s, lane)

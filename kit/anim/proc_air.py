@@ -32,15 +32,15 @@ def body(lean=0.0, dy=0.0, head_pitch=0.0, legR=0.0, legL=0.0, liftR=0.0, liftL=
 
 
 def jump_keys():
-    stand = body(lean=3, armR=4, armL=6, outR=4, outL=5)
-    crouch = body(lean=14, dy=-0.32, head_pitch=-2, legR=18, legL=-14, liftR=0.14, liftL=0.12, armR=-38, armL=-34, outR=8, outL=8)
-    stretch = body(lean=-12, dy=0.18, head_pitch=4, legR=-6, legL=-10, armR=150, armL=142, outR=14, outL=12)
-    tuck = body(lean=6, dy=0.1, head_pitch=4, legR=38, legL=-6, liftR=0.38, liftL=0.12, armR=118, armL=124, outR=24, outL=20)
-    apex = body(lean=4, dy=0.05, head_pitch=-2, legR=26, legL=8, liftR=0.28, liftL=0.18, armR=96, armL=104, outR=30, outL=26)
+    stand = body(lean=3, legR=4, legL=-4, armR=4, armL=6, outR=4, outL=5)
+    crouch = body(lean=14, dy=-0.28, head_pitch=-2, legR=8, legL=-8, liftR=0.26, liftL=0.26, armR=-38, armL=-34, outR=8, outL=8)
+    stretch = body(lean=-10, dy=0.38, head_pitch=6, legR=-6, legL=-10, armR=150, armL=142, outR=14, outL=12)
+    tuck = body(lean=6, dy=0.52, head_pitch=4, legR=38, legL=-6, liftR=0.38, liftL=0.12, armR=118, armL=124, outR=24, outL=20)
+    apex = body(lean=4, dy=0.45, head_pitch=-2, legR=26, legL=8, liftR=0.28, liftL=0.18, armR=96, armL=104, outR=30, outL=26)
     # crouch + stretch are 0.1 s apart: stiff keys, or the torso's spring smooths the 26-deg lean swing to ~10 and the
     # arm fling reads as arms-only (the robot_arm gate)
-    return [{"pose": stand, "t": 0.0}, {"pose": crouch, "t": 0.11, "stiff": 2.0}, {"pose": stretch, "t": 0.21, "stiff": 2.0},
-            {"pose": tuck, "t": 0.38}, {"pose": apex, "t": 0.58}], 0.58
+    return [{"pose": stand, "t": 0.0}, {"pose": crouch, "t": 0.12, "stiff": 1.6}, {"pose": stretch, "t": 0.24, "stiff": 1.8},
+            {"pose": tuck, "t": 0.40}, {"pose": apex, "t": 0.58}], 0.58
 
 
 def fall_keys(period=0.9):
@@ -50,11 +50,11 @@ def fall_keys(period=0.9):
 
 
 def land_keys():
-    air = body(lean=-4, head_pitch=-12, legR=14, legL=-4, liftR=0.15, liftL=0.05, armR=120, armL=118, outR=36, outL=36)
-    impact = body(lean=18, dy=-0.36, head_pitch=4, legR=16, legL=-16, liftR=0.14, liftL=0.14, armR=34, armL=28, outR=34, outL=30)
-    settle = body(lean=7, dy=-0.12, legR=6, legL=-6, liftR=0.05, liftL=0.05, armR=10, armL=12, outR=10, outL=12)
-    stand = body(lean=3, armR=4, armL=6, outR=4, outL=5)
-    return [{"pose": air, "t": 0.0}, {"pose": impact, "t": 0.07}, {"pose": settle, "t": 0.28}, {"pose": stand, "t": 0.55}], 0.55
+    air = body(lean=-4, dy=0.26, head_pitch=-12, legR=10, legL=-6, liftR=0.12, liftL=0.08, armR=120, armL=118, outR=36, outL=36)
+    impact = body(lean=16, dy=-0.30, head_pitch=4, legR=8, legL=-8, liftR=0.28, liftL=0.28, armR=34, armL=28, outR=34, outL=30)
+    settle = body(lean=7, dy=-0.10, legR=5, legL=-5, liftR=0.09, liftL=0.09, armR=10, armL=12, outR=10, outL=12)
+    stand = body(lean=3, legR=4, legL=-4, armR=4, armL=6, outR=4, outL=5)
+    return [{"pose": air, "t": 0.0}, {"pose": impact, "t": 0.12}, {"pose": settle, "t": 0.30}, {"pose": stand, "t": 0.52}], 0.52
 
 
 def acro_pose(
@@ -269,6 +269,44 @@ def build_flip(kind, name=None, scale=1.0, tuck_tight=1.0, apex_y=None):
         raise RuntimeError(f"{clip_name}: backflip pitch sweep {sweep:.1f} deg < +330 deg (unwrap fault)")
     if sign < 0 and sweep > -330.0:
         raise RuntimeError(f"{clip_name}: frontflip pitch sweep {sweep:.1f} deg > -330 deg (unwrap fault)")
+    return clip
+
+
+def build_air(kind, name=None, scale=1.0, tuck_tight=1.0, apex_y=None):
+    """Unified builder for all proc_air motions: backflip, frontflip, jump, fall, land."""
+    import proc_r6 as P
+
+    k = str(kind or "jump").strip().lower()
+    if k in ("backflip", "back_flip", "back", "frontflip", "front_flip", "front"):
+        return build_flip(k, name=name, scale=scale, tuck_tight=tuck_tight, apex_y=apex_y)
+
+    if k == "jump":
+        keys, dur = jump_keys()
+        clip_name = name or "Jump"
+        loop = False
+        events = [{"t": round(keys[2]["t"], 4), "name": "Takeoff"}, {"t": round(keys[-1]["t"], 4), "name": "Apex"}]
+    elif k == "fall":
+        keys, dur = fall_keys()
+        clip_name = name or "Fall"
+        loop = True
+        events = []
+    elif k == "land":
+        keys, dur = land_keys()
+        clip_name = name or "Land"
+        loop = False
+        events = [{"t": round(keys[1]["t"], 4), "name": "Land"}]
+    else:
+        raise ValueError(f"unknown proc_air kind: {kind!r} (expected backflip|frontflip|jump|fall|land)")
+
+    params = {
+        "follow": {"Torso": 0.2, "Head": 0.45, "Right Arm": 0.55, "Left Arm": 0.55, "Right Leg": 0.35, "Left Leg": 0.35},
+        "delay": {"Head": 0.025, "Right Arm": 0.02, "Left Arm": 0.02},
+        "lean_v": 0.0,
+        "lean_a": 0.0,
+    }
+    clip = P.sim(keys, dur, params, loop=loop, plant=False, interp="hermite", name=clip_name)
+    clip["events"] = events
+    clip["source"] = {"kind": "proc_air", "engine": "proc_air", "air_kind": k, "keys": len(keys)}
     return clip
 
 

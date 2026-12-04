@@ -1,0 +1,129 @@
+{
+ "schema": 2,
+ "name": "DodgeRoll.json.cand2",
+ "rig": "R6",
+ "frames": 95,
+ "overall": 84.77,
+ "gate": "PASS",
+ "flags": [],
+ "repairs": [],
+ "silhouette": {
+  "score": 74.07,
+  "best_arm_clear": 0.6805,
+  "mean_arm_clear": 0.5848,
+  "best_leg_clear": 0.9566,
+  "mean_concavity": 0.1744,
+  "peak_concavity": 0.2037,
+  "strike_peak_concavity": 0.1987,
+  "limbs_out_p75_pct": 72.3,
+  "beat_contrast_iou": 0.5286,
+  "area_expansion": 1.833,
+  "width_span": 0.302,
+  "rear_3q_blade_vis": null,
+  "camera_best": {
+   "rear_3q": 0.6184,
+   "side": 0.4556,
+   "front_3q": 0.6805
+  },
+  "camera_concavity": {
+   "rear_3q": 0.1655,
+   "side": 0.2037,
+   "front_3q": 0.1541
+  }
+ },
+ "pose_craft": {
+  "score": 98.6,
+  "max_line_of_action_deg": 163.3,
+  "loa_span_deg": 160.7,
+  "torso_pitch_range_deg": 159.4,
+  "torso_roll_range_deg": 40.4,
+  "max_hand_spread_studs": 3.681
+ },
+ "r6_vocabulary": {
+  "score": 69.4,
+  "category": "combat",
+  "rot_range_deg": {
+   "Torso": 128.3,
+   "Right Arm": 36.6,
+   "Left Arm": 28.6,
+   "Right Leg": 31.0,
+   "Left Leg": 39.1
+  },
+  "slide_p95_studs": {
+   "Torso": 1.814,
+   "Right Arm": 0.489,
+   "Left Arm": 0.514,
+   "Right Leg": 0.921,
+   "Left Leg": 0.775
+  },
+  "moving_share": {
+   "Torso": 0.83,
+   "Right Arm": 0.564,
+   "Left Arm": 0.713,
+   "Right Leg": 0.851,
+   "Left Leg": 0.809
+  },
+  "peak_ang_speed_deg_s": {
+   "Torso": 583.8,
+   "Right Arm": 472.1,
+   "Left Arm": 512.5,
+   "Right Leg": 569.6,
+   "Left Leg": 796.2
+  },
+  "hand_bbox_span_studs": 12.495,
+  "calibration_loaded": true
+ },
+ "dynamics": {
+  "score": 79.52,
+  "vel_contrast": 4.61,
+  "peak_striker_studs_s": 35.97,
+  "windup_to_strike_ratio": 0.0,
+  "f0_speed_studs_s": 1.46,
+  "torso_yaw_range_deg": 152.7,
+  "torso_peak_deg_s": 3686.6,
+  "hitstop_frames": 0,
+  "recovery_share": 0.67,
+  "max_stance_width": 1.88,
+  "max_foot_travel": 14.067,
+  "max_foot_pivot_deg": 172.5,
+  "max_sole_y": 0.947,
+  "kick_height_above_floor": 3.947,
+  "hand_sweep_studs": 11.923,
+  "blade_arc_sweep_deg": null
+ },
+ "footwork": {
+  "score": 97.67,
+  "max_stance_width": 1.88,
+  "max_foot_travel": 14.067,
+  "max_foot_pivot_deg": 172.5,
+  "kick_height_above_floor": 3.947
+ },
+ "hygiene": {
+  "score": 100.0,
+  "slide_max": 0.0,
+  "ground_pen_max": 0.0,
+  "non_strike_pops": 0,
+  "max_detach_studs": 0.06,
+  "max_arm_detach_studs": 0.0,
+  "leg_self_clip_depth": 0.0,
+  "leg_self_clip_frames": 0,
+  "torso_limb_clip_depth": 0.0,
+  "torso_limb_clip_frames": 0,
+  "max_arm_splay": 0.278,
+  "p75_arm_splay": 0.207,
+  "max_hip_gap": 0.922,
+  "f0_speed_studs_s": 1.46,
+  "windup_to_strike_ratio": 0.0,
+  "owner_faults": 0,
+  "flags": []
+ },
+ "key_frames": [
+  0,
+  13,
+  30,
+  32,
+  39,
+  75
+ ],
+ "sheet": "C:\\Users\\Naxte\\teamwork_projects\\parallax-anim-v3.2\\build\\animations\\DodgeRoll.vision.png"
+}

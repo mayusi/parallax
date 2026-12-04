@@ -35,12 +35,23 @@ from typing import Any
 import numpy as np
 
 HERE = os.path.dirname(os.path.abspath(__file__))
+ROOT = os.path.abspath(os.path.join(HERE, "..", ".."))
 if HERE not in sys.path:
     sys.path.insert(0, HERE)
 
 import clip as C  # noqa: E402
 import ik_solver as IK  # noqa: E402
 import rig_schema as RS  # noqa: E402
+
+
+def _rig_root(root: str | None, rig_name: str = "R6") -> str:
+    base = root or ROOT
+    return base if os.path.isfile(C.rig_path(rig_name, base)) else ROOT
+
+
+def _blend_root(root: str | None) -> str:
+    base = root or ROOT
+    return base if os.path.isfile(os.path.join(base, "assets", "rigs", "R6_IK.blend")) else ROOT
 
 try:  # optional at import time; checked by check_environment()
     import onnxruntime as ort
@@ -301,16 +312,17 @@ def soma_rot_to_char(R_soma: np.ndarray) -> np.ndarray:
 # Environment Probe & ONNX Runtime Backend
 # ---------------------------------------------------------------------------
 
-def find_soma_onnx(root: str = ".") -> str | None:
+def find_soma_onnx(root: str = ROOT) -> str | None:
     """Locate MotionBricks SOMA ONNX file if installed locally."""
     env = os.environ.get("PARALLAX_MOTIONBRICKS_ONNX")
     if env and os.path.isfile(env):
         return env
+    base = root or ROOT
     home_cache = os.path.join(os.path.expanduser("~"), ".cache", "parallax", "motionbricks")
     candidates = [
-        os.path.join(root, "assets", "onnx", "soma", "mmm_v6_soma_fp32.onnx"),
-        os.path.join(root, "assets", "onnx", "soma", "mmm_v6_soma_fp16.onnx"),
-        os.path.join(root, "kit", "anim", "onnx", "soma", "mmm_v6_soma_fp32.onnx"),
+        os.path.join(base, "assets", "onnx", "soma", "mmm_v6_soma_fp32.onnx"),
+        os.path.join(base, "assets", "onnx", "soma", "mmm_v6_soma_fp16.onnx"),
+        os.path.join(base, "kit", "anim", "onnx", "soma", "mmm_v6_soma_fp32.onnx"),
         os.path.join(home_cache, "mmm_v6_soma_fp32.onnx"),
         os.path.join(home_cache, "mmm_v6_soma_fp16.onnx"),
     ]
@@ -320,11 +332,11 @@ def find_soma_onnx(root: str = ".") -> str | None:
     return None
 
 
-def check_environment(root: str = ".") -> dict[str, Any]:
+def check_environment(root: str = ROOT) -> dict[str, Any]:
     """Report ONNX Runtime, CUDA, and SOMA ONNX model readiness."""
     providers = list(ort.get_available_providers()) if ort is not None else []
     cuda_available = bool(torch is not None and torch.cuda.is_available())
-    model_path = find_soma_onnx(root=root)
+    model_path = find_soma_onnx(root=root or ROOT)
     return {
         "schema": 1,
         "onnxruntime_available": ort is not None,
@@ -362,8 +374,8 @@ def _pad_pose_token(poses_pos: np.ndarray, poses_rot: np.ndarray) -> tuple[np.nd
 class MotionBricksONNXRunner:
     """CPU/CUDA ONNX Runtime runner conforming to NVlabs/motionbricks ``soma_n1.json``."""
 
-    def __init__(self, model_path: str | None = None, session: Any = None, root: str = ".") -> None:
-        self.model_path = model_path or find_soma_onnx(root=root)
+    def __init__(self, model_path: str | None = None, session: Any = None, root: str = ROOT) -> None:
+        self.model_path = model_path or find_soma_onnx(root=root or ROOT)
         self._session = session
 
     @property
@@ -1418,7 +1430,7 @@ def soma_to_r6_controllers(
     keep_root_motion: bool = True,
     backend: str = "auto",
     save_blend_path: str | None = None,
-    root: str = ".",
+    root: str = ROOT,
 ) -> dict[str, Any]:
     """Retarget SOMA 30-joint motion onto canonical ``assets/rigs/R6_IK.blend`` and bake R6 clip."""
     # For in-place walking/running, clip.py checks world_frames() against locomotion.speed;
@@ -1433,20 +1445,23 @@ def soma_to_r6_controllers(
         keep_root_motion=use_root_motion,
     )
 
+    rig_root = _rig_root(root, "R6")
+    blend_root = _blend_root(root)
     bl = IK.find_blender() if backend in ("auto", "blender") else None
-    blend_exists = os.path.isfile(os.path.join(root, "assets", "rigs", "R6_IK.blend"))
+    blend_exists = os.path.isfile(os.path.join(blend_root, "assets", "rigs", "R6_IK.blend"))
     if backend == "blender" and (bl is None or not blend_exists):
         raise FileNotFoundError("Blender or assets/rigs/R6_IK.blend not found for backend='blender'")
     if bl is not None and blend_exists and backend != "cpu":
-        clip = IK.solve_r6_blend(spec, save_blend_path=save_blend_path, root=root, blender_bin=bl)
+        clip = IK.solve_r6_blend(spec, save_blend_path=save_blend_path, root=blend_root, blender_bin=bl)
     else:
-        clip = IK.solve_r6_softik_cpu(spec, root=root)
+        clip = IK.solve_r6_softik_cpu(spec, root=rig_root)
 
     clip["name"] = name
     clip["loop"] = bool(loop)
     clip["priority"] = priority
     clip["source"] = {
         **(clip.get("source") or {}),
+        "approach": "motionbricks",
         "upstream": soma_seq.get("source", {"kind": "motionbricks"}),
         "r6_rig": "assets/rigs/R6_IK.blend",
     }
@@ -1465,7 +1480,66 @@ def soma_to_r6_controllers(
             "cycle": round(float(clip["duration"]), 4),
         }
 
-    _enforce_r6_leg_clearance(clip, C.load_rig("R6", root=root))
+    r6_rig = C.load_rig("R6", root=rig_root)
+    import smpl_retarget as SR  # noqa: PLC0415
+    SR.clamp_r6_arm_sockets(clip, r6_rig, max_detach=0.26)
+    _enforce_r6_leg_clearance(clip, r6_rig)
+    SR.clamp_r6_leg_sockets(clip, r6_rig, max_detach=0.40)
+    # Final floor non-penetration clamp + flatten slight stance-leg corner tilt + loop seam lock
+    wf_mb = C.world_frames(clip, r6_rig)
+    ground_mb = C.rest_ground(r6_rig, C.feet_of(r6_rig)) or -3.0
+    t_mb = (clip.get("joints") or {}).get("Torso", {}).get("frames") or []
+    parts_mb = [p for p in ("Torso", "Head", "Right Arm", "Left Arm", "Right Leg", "Left Leg") if p in wf_mb[0]]
+    sole_loc_mb = np.array([0.0, -1.0, 0.0, 1.0], dtype=float)
+    leg_mb = [p for p in ("Right Leg", "Left Leg") if p in wf_mb[0]]
+    ey_w = np.array([0.0, 1.0, 0.0], dtype=float)
+    if in_place_speed <= 0.0:
+        for k_i in range(len(t_mb)):
+            R_t_w = wf_mb[k_i]["Torso"][:3, :3]
+            for lp in leg_mb:
+                sole_y = float((wf_mb[k_i][lp] @ sole_loc_mb)[1])
+                low_l = C.lowest(r6_rig, lp, wf_mb[k_i][lp])
+                if sole_y <= ground_mb + C.CONTACT + 0.14 and low_l < ground_mb - 0.02:
+                    R_l_w = wf_mb[k_i][lp][:3, :3]
+                    u_l = R_l_w[:, 1]
+                    dot_y = float(np.clip(u_l[1], -1.0, 1.0))
+                    if dot_y > 0.84:
+                        alpha = min(1.0, max(0.0, (dot_y - 0.84) / 0.14))
+                        u_des = u_l * (1.0 - alpha) + ey_w * alpha
+                        u_des = u_des / max(float(np.linalg.norm(u_des)), 1e-9)
+                        ax = np.cross(u_l, u_des)
+                        ax_n = float(np.linalg.norm(ax))
+                        if ax_n > 1e-6:
+                            ang = math.atan2(ax_n, float(np.clip(np.dot(u_l, u_des), -1.0, 1.0)))
+                            K_ax = ax / ax_n
+                            K_mat = np.array([[0.0, -K_ax[2], K_ax[1]], [K_ax[2], 0.0, -K_ax[0]], [-K_ax[1], K_ax[0], 0.0]], dtype=float)
+                            R_al = np.eye(3) + math.sin(ang) * K_mat + (1.0 - math.cos(ang)) * (K_mat @ K_mat)
+                            q_new = C.mat_quat(R_t_w.T @ (R_al @ R_l_w))
+                            clip["joints"][lp]["frames"][k_i][:4] = [round(float(x), 6) for x in q_new]
+        wf_mb = C.world_frames(clip, r6_rig)
+        SR.clamp_r6_leg_sockets(clip, r6_rig, max_detach=0.40)
+        wf_mb = C.world_frames(clip, r6_rig)
+    min_soles_mb = [min(float((wf_mb[k_i][lp] @ sole_loc_mb)[1]) for lp in leg_mb) for k_i in range(len(t_mb))] if (t_mb and leg_mb) else []
+    is_non_aerial_mb = in_place_speed <= 0.0 and bool(min_soles_mb) and max(min_soles_mb) < ground_mb + 0.35
+    for k_i in range(len(t_mb)):
+        m_y = min(
+            float((wf_mb[k_i][p] @ sole_loc_mb)[1])
+            if p in ("Right Leg", "Left Leg")
+            else C.lowest(r6_rig, p, wf_mb[k_i][p])
+            for p in parts_mb
+        )
+        if m_y < ground_mb - 0.03:
+            t_mb[k_i][5] = round(float(t_mb[k_i][5]) + (ground_mb - 0.025 - m_y), 5)
+        elif is_non_aerial_mb and min_soles_mb[k_i] > ground_mb + 0.02:
+            drop_mb = ground_mb - min_soles_mb[k_i]
+            if m_y + drop_mb < ground_mb - 0.025:
+                drop_mb = (ground_mb - 0.025) - m_y
+            t_mb[k_i][5] = round(float(t_mb[k_i][5]) + drop_mb, 5)
+    if loop and len(clip.get("times") or []) >= 2:
+        for jd in (clip.get("joints") or {}).values():
+            fr = jd.get("frames") or []
+            if len(fr) == len(clip["times"]):
+                fr[-1] = list(fr[0])
     return clip
 
 
@@ -1507,12 +1581,12 @@ def _enforce_r6_leg_clearance(clip: dict[str, Any], rig: dict[str, Any]) -> None
             if np.any(inside):
                 pen = max(pen, float(np.min(margin[inside], axis=1).max()))
         if pen > 0.04:
-            need = min(0.45, pen + 0.06)
+            need = min(0.42, pen + 0.05)
             if not r_planted[i] and l_planted[i]:
                 r_push[i] = need
             elif not l_planted[i] and r_planted[i]:
                 l_push[i] = need
-            elif not r_planted[i] and not l_planted[i]:
+            else:
                 r_push[i] = 0.55 * need
                 l_push[i] = 0.55 * need
 
@@ -1533,10 +1607,21 @@ def _enforce_r6_leg_clearance(clip: dict[str, Any], rig: dict[str, Any]) -> None
         l_smooth[-1] = l_smooth[0]
 
     for i in range(n):
-        if r_smooth[i] > 1e-4:
-            r_fr[i][4] = round(float(r_fr[i][4]) + float(r_smooth[i]), 5)
-        if l_smooth[i] > 1e-4:
-            l_fr[i][4] = round(float(l_fr[i][4]) - float(l_smooth[i]), 5)
+        # Convert any push beyond safe hip-socket room (0.34 st) into outward Z-roll abduction so hip_gap stays <= 0.40 st
+        for fr_leg, amt, side_s in ((r_fr, float(r_smooth[i]), 1.0), (l_fr, float(l_smooth[i]), -1.0)):
+            if amt <= 1e-4:
+                continue
+            p_cur = np.asarray(fr_leg[i][4:7], dtype=float)
+            x_lim = 0.28
+            p_x_room = max(0.0, x_lim - side_s * float(p_cur[0]))
+            tx = min(float(amt), p_x_room)
+            rem_a = float(amt) - tx
+            fr_leg[i][4] = float(round(float(p_cur[0]) + side_s * tx, 5))
+            if rem_a > 1e-3:
+                abd_deg = min(14.0, rem_a * 42.0)
+                R_l = C.quat_mat(fr_leg[i][:4])
+                R_new = R_l @ C.euler_mat((0.0, 0.0, side_s * abd_deg))
+                fr_leg[i][:4] = [round(float(v), 6) for v in C.mat_quat(R_new)]
 
 
 def soma_to_r15_clip(
@@ -1546,7 +1631,7 @@ def soma_to_r15_clip(
     priority: str = "Movement",
     in_place_speed: float = 0.0,
     keep_root_motion: bool = True,
-    root: str = ".",
+    root: str = ROOT,
 ) -> dict[str, Any]:
     """Retarget SOMA 30-joint motion onto R15 via analytic 2-bone IK + foot-contact pinning."""
     pos = np.asarray(soma_seq["positions"], dtype=float)
@@ -1557,7 +1642,8 @@ def soma_to_r15_clip(
     times = [round(i / fps, 6) for i in range(n)]
     scale = SOMA_TO_ROBLOX_SCALE
 
-    schema = RS.load_schema("R15", root=root)
+    r15_root = _rig_root(root, "R15")
+    schema = RS.load_schema("R15", root=r15_root)
     down = np.array([0.0, -1.0, 0.0], dtype=float)
     hrp_y = schema.hrp_height
 
@@ -1760,7 +1846,7 @@ def soma_to_r15_clip(
         }
 
     # Guard against calf-box ground penetration when bent R15 legs dip past thin R15 feet
-    rig_r15 = C.load_rig("R15", root=root)
+    rig_r15 = C.load_rig("R15", root=r15_root)
     root_arr = clip.get("root")
     for _pass in range(2):
         chk_frames = C.world_frames(clip, rig_r15)
@@ -1834,6 +1920,33 @@ def soma_to_r15_clip(
                 clip["joints"][l_name]["frames"][i] = C.mat_quat(sol["R_upper"].T @ sol["R_lower"]) + [0.0, 0.0, 0.0]
                 R_foot_world = C.euler_mat((0.0, -turn, 0.0)) if in_place_speed <= 0.0 else np.eye(3, dtype=float)
                 clip["joints"][f_name]["frames"][i] = C.mat_quat(sol["R_lower"].T @ R_foot_world) + [0.0, 0.0, 0.0]
+
+    # Soften any sharp 1-frame knee-extension snap (e.g. 30fps run toe-off kink > 14 deg)
+    # without disturbing loop closure or planted foot contacts.
+    if n >= 5:
+        for knee_j in ("RightLowerLeg", "LeftLowerLeg"):
+            k_fr = clip["joints"][knee_j]["frames"]
+            for _sm in range(3):
+                changed = False
+                for i in range(1, n - 1):
+                    q_prev = np.asarray(k_fr[i - 1][:4], dtype=float)
+                    q_cur = np.asarray(k_fr[i][:4], dtype=float)
+                    q_next = np.asarray(k_fr[i + 1][:4], dtype=float)
+                    if float(np.dot(q_prev, q_cur)) < 0.0:
+                        q_cur = -q_cur
+                    if float(np.dot(q_cur, q_next)) < 0.0:
+                        q_next = -q_next
+                    q_mid = C.slerp(q_prev, q_next, 0.5)
+                    dot_m = abs(float(np.dot(q_cur, q_mid)))
+                    snap_deg = math.degrees(2.0 * math.acos(min(1.0, max(-1.0, dot_m))))
+                    if snap_deg > 7.0:
+                        q_bl = C.slerp(q_cur, q_mid, 0.35)
+                        k_fr[i] = [round(float(v), 6) for v in q_bl] + list(k_fr[i][4:7])
+                        changed = True
+                if loop and n >= 3:
+                    k_fr[-1] = list(k_fr[0])
+                if not changed:
+                    break
     return clip
 
 
@@ -1842,9 +1955,11 @@ def soma_to_custom_clip(
     rig: str | dict[str, Any],
     name: str = "MotionBricksCustom",
     chain_targets: dict[str, str] | None = None,
+    root: str = ROOT,
 ) -> dict[str, Any]:
     """Retarget SOMA end-effectors onto arbitrary custom/creature FABRIK chains."""
-    schema = RS.load_schema(rig)
+    schema_root = _rig_root(root, rig) if isinstance(rig, str) else (root or ROOT)
+    schema = RS.load_schema(rig, root=schema_root)
     pos = np.asarray(soma_seq["positions"], dtype=float)
     fps = int(soma_seq.get("fps", SOMA_FPS))
     n = len(pos)

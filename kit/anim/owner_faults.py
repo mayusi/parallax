@@ -33,6 +33,7 @@ import sys
 import numpy as np
 
 HERE = os.path.dirname(os.path.abspath(__file__))
+ROOT = os.path.abspath(os.path.join(HERE, "..", ".."))
 if HERE not in sys.path:
     sys.path.insert(0, HERE)
 
@@ -57,18 +58,26 @@ def _yaw_of(R, axis=(0.0, 0.0, -1.0)):
 
 def spin_frames(c, W):
     """the frames the body is SPINNING: turning at >= half its fastest sustained rate (0.25 s) over a short centred
-    window, the longest run of them (shape_ref's spin window, so the two never disagree on what the spin is)"""
+    window, the longest run of them (shape_ref's spin window, so the two never disagree on what the spin is).
+    Only predominantly upright frames (Torso[1,1] > 0.35) count toward horizontal yaw spin to avoid pitch-flip gimbal lock."""
     n = len(W)
     fps = float(c.get("fps", 60))
+    upright = np.array([float(w["Torso"][1, 1]) > 0.35 for w in W], dtype=bool)
     yaw = np.unwrap([_yaw_of(w["Torso"]) for w in W])
     w = max(1, int(round(0.25 * fps)))
-    if n <= w:
+    if n <= w or int(np.sum(upright)) <= w:
         return np.arange(0), yaw
-    rate = np.abs(yaw[w:] - yaw[:-w]) / (w / fps) / (2 * math.pi)
+    if not np.all(upright):
+        up_idx = np.where(upright)[0]
+        up_yaw = np.unwrap([_yaw_of(W[i]["Torso"]) for i in up_idx])
+        yaw_safe = np.interp(np.arange(n), up_idx, up_yaw)
+    else:
+        yaw_safe = yaw
+    rate = np.abs(yaw_safe[w:] - yaw_safe[:-w]) / (w / fps) / (2 * math.pi)
     h = max(1, int(round(0.05 * fps)))
-    inst = np.array([abs(yaw[min(n - 1, i + h)] - yaw[max(0, i - h)]) / ((min(n - 1, i + h) - max(0, i - h)) / fps)
+    inst = np.array([abs(yaw_safe[min(n - 1, i + h)] - yaw_safe[max(0, i - h)]) / ((min(n - 1, i + h) - max(0, i - h)) / fps)
                      / (2 * math.pi) for i in range(n)])
-    ok = (inst >= 0.5 * rate.max()) & (inst <= 2.0 * rate.max())
+    ok = upright & (inst >= 0.5 * rate.max()) & (inst <= 2.0 * rate.max())
     runs, i0 = [], None
     for i, v in enumerate(list(ok) + [False]):
         if v and i0 is None:
@@ -77,19 +86,23 @@ def spin_frames(c, W):
             runs.append((i0, i))
             i0 = None
     a, b = max(runs, key=lambda r: r[1] - r[0]) if runs else (0, 0)
-    return np.arange(a, b), yaw
+    return np.arange(a, b), yaw_safe
 
 
 def leg_twist_deg(c, W=None):
     """over the spin's frames, the worst angle between a leg's facing and the torso's (about the vertical): a body
     spinning over feet that stay put twists its legs round under it (R6 has no hip turn - the legs go round with it)"""
     import clip as C
-    W = W if W is not None else C.world_frames(c, C.load_rig("R6"))
+    W = W if W is not None else C.world_frames(c, C.load_rig("R6", root=ROOT))
     frames, _ = spin_frames(c, W)
     worst = 0.0
     for i in frames:
+        if float(W[i]["Torso"][1, 1]) <= 0.35:
+            continue
         ty = _yaw_of(W[i]["Torso"])
         for leg in ("Right Leg", "Left Leg"):
+            if float(W[i][leg][1, 1]) <= 0.25:
+                continue
             d = (_yaw_of(W[i][leg]) - ty + math.pi) % (2 * math.pi) - math.pi
             worst = max(worst, abs(math.degrees(d)))
     return worst
@@ -109,10 +122,38 @@ def load(path):
 def measure(c):
     import clip as C
     import shape_ref as SR
-    W = C.world_frames(c, C.load_rig("R6"))
-    m = SR.measure(c)
+    W = C.world_frames(c, C.load_rig("R6", root=ROOT))
+    upright_mask = [float(w["Torso"][1, 1]) > 0.35 for w in W]
+    min_up_y = min((float(w["Torso"][1, 1]) for w in W), default=1.0)
+    up_yaws = np.unwrap([_yaw_of(w["Torso"]) for w in W if float(w["Torso"][1, 1]) > 0.35]) if any(upright_mask) else np.zeros(1)
+    spin_turns = round(float(abs(up_yaws[-1] - up_yaws[0]) / (2 * math.pi)), 3) if len(up_yaws) >= 2 else 0.0
+    if spin_turns >= SPIN_TURNS:
+        try:
+            m = SR.measure(c)
+        except np.linalg.LinAlgError:
+            c_safe = dict(c)
+            c_safe.pop("sword", None)
+            m = SR.measure(c_safe)
+            m["blade_plane_dev_deg"] = float("nan")
+            m["blade_plane_tilt_deg"] = float("nan")
+            m["blade_reach_studs"] = float("nan")
+    else:
+        c_safe = dict(c)
+        c_safe.pop("sword", None)
+        m = SR.measure(c_safe)
+        m["blade_plane_dev_deg"] = float("nan")
+        m["blade_plane_tilt_deg"] = float("nan")
+        m["blade_reach_studs"] = float("nan")
+    m["spin_turns"] = spin_turns
     m["leg_twist_deg"] = round(leg_twist_deg(c, W), 2)
-    m["kind"] = "spin" if float(m.get("spin_turns") or 0.0) >= SPIN_TURNS else ("cut" if c.get("sword") else "body")
+    if spin_turns >= SPIN_TURNS:
+        m["kind"] = "spin"
+    elif min_up_y < -0.35:
+        m["kind"] = "body"
+    elif c.get("sword"):
+        m["kind"] = "cut"
+    else:
+        m["kind"] = "body"
     return m
 
 

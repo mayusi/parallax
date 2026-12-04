@@ -17,11 +17,12 @@ import os
 import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
+ROOT = os.path.abspath(os.path.join(HERE, "..", ".."))
 if HERE not in sys.path:
     sys.path.insert(0, HERE)
 
-LABELS = os.path.join("_artifacts", "r6data", "labels.jsonl")
-CLIPS = os.path.join("_artifacts", "r6lib", "clips")
+LABELS = os.path.join(ROOT, "_artifacts", "r6data", "labels.jsonl")
+CLIPS = os.path.join(ROOT, "_artifacts", "r6lib", "clips")
 JOINTS = ("Torso", "Head", "Right Arm", "Left Arm", "Right Leg", "Left Leg")
 _LAB = None
 

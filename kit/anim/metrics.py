@@ -8,7 +8,9 @@ import json
 import os
 import sys
 
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+HERE = os.path.dirname(os.path.abspath(__file__))
+ROOT = os.path.abspath(os.path.join(HERE, "..", ".."))
+sys.path.insert(0, HERE)
 import clip as C  # noqa: E402
 
 
@@ -19,7 +21,8 @@ def main(argv):
         return 1
     path = argv[0]
     clip = C.load_clip(path)
-    rig = C.load_rig(clip["rig"])
+    rig_root = "." if os.path.isfile(C.rig_path(clip["rig"], ".")) else ROOT
+    rig = C.load_rig(clip["rig"], root=rig_root)
     m = C.metrics(clip, rig)
     # THE WEAPON IN A HAND AT EVERY FRAME (kit/anim/in_hand.py; the owner's method lists 2026-11-13, attachment
     # sockets): the weapon out of both hands with no toss declared by the clip's events is a problem of the clip

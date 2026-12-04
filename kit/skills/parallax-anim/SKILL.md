@@ -5,6 +5,18 @@ description: Make Roblox R6 character animations (attacks, abilities, emotes, id
 
 # parallax-anim — the route card (the detail is in `reference/`; the record is in `kit/knowledge/vault/anim/`)
 
+## Mandatory Full-Pipeline Quality Contract (Enforced)
+Every new animation MUST use **one canonical universal path**: `lune run kit anim make <Name> "<brief>"`:
+`text (--engine auto|hymotion|direct) / video (--from-video <mp4_or_pt>) / .blend (--from-blend <ref.blend>) -> R6/R15 retarget -> stylize v2 (socket-locked) -> multi-candidate anim_vision tournament + beat-targeted repair -> 3-view visual_review -> pipeline_guard`
+Provenance SHA-256 is stamped to `.verify/make/<Name>.json` and checked by `lune run kit anim guard <Name> [--strict]`:
+1. **No raw `pose_r6.py` bypasses:** Hand-built sparse `.pose.json` / `.clip.json` files without a matching `.verify/make/<Name>.json` provenance hash fail `guard` (and fail unconditionally under `--strict` / `PARALLAX_STRICT_GUARD=1`).
+2. **Unified authoring inputs via `make`:**
+   - **Text (`--engine auto|hymotion|direct`, `--candidates 3`):** Runs `HY-Motion 1.0 Lite` (when ready) or `action_director.py` across multiple seeds/styles, scores every candidate with `anim_vision.py`, picks the highest-scoring non-FAIL winner, and stamps `provenance.tournament`.
+   - **Video (`--from-video <mp4|hmr4d_results.pt>`):** Runs world-grounded `GVHMR` (`gvhmr_bridge.py` / `video_mocap.py --lifter auto`) -> `smpl_retarget.py` -> socket-locked `stylize_r6.py`.
+   - **Reference `.blend` (`--from-blend <ref.blend>` / `mirror`):** Extracts lockstep trajectories, grounds pivot foot, clamps limb sockets, appends recovery.
+3. **Full craft & multi-round vision stack (`stylize` + `vision` + `visual_review` + `guard`):** Applies socket-locked `stylize_r6.py` (max arm detach <= 0.26 studs, optional `--tighten-splay` & `--hitstop-mode engine`), runs `metrics.py` + `proc_gates.py` + `anim_vision.py` -> beat-targeted repair (`--polish-rounds 2`) -> clean helper-free 3-view `visual_review.py` GIF/strip before reporting done.
+4. **Deprecated direct generators (DO NOT invoke standalone for final assets):** `pose_r6.py`, `strike_r6.py`, `gait_r6.py`, `proc_strike.py`, `roto.py`, and unguarded `candidates` bypasses. Route everything through `make`.
+
 Start: `lune run kit status --dept anim` (the rulings, the golden set, the graveyard), then `kit help --stage
 anim:<stage>`. Read `assets/rigs/R6_IK.md` before touching the rig: drive its CONTROLLERS (Body, Head.001,
 Arm.R/L, FKLeg.R/L, Main Controller); never `obj.copy()` the armature; evaluate twice per frame (driver cycle).

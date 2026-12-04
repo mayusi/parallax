@@ -166,3 +166,75 @@ def test_a_camera_key_with_no_direction_keeps_the_last_one():
     q0 = X.look_quat([10.0, 4.0, 5.0], [0.0, 1.0, 0.0])
     assert X.look_quat([1.0, 1.0, 1.0], [1.0, 1.0, 1.0], q0) == q0
     assert X.look_quat([1.0, 1.0, 1.0], [1.0, 1.0, 1.0]) == [0.0, 0.0, 0.0, 1.0]
+
+
+def test_write_rbxmx_exports_handle_and_props_roundtrip_via_kfs_dump(tmp_path):
+    import json
+    import shutil
+    import subprocess
+    import xml.etree.ElementTree as ET
+
+    c = probe(sword=True, root=False)
+    n = len(c["times"])
+    # Realistic non-identity joint-space Handle grip track + carried prop on Left Arm
+    grip_frames = []
+    prop_frames = []
+    for i in range(n):
+        ang = 15.0 + 2.0 * i
+        q_g = list(C.mat_quat(C.euler_mat((ang, -10.0, 5.0))))
+        grip_frames.append(q_g + [0.02 * i, -0.25, 0.1])
+        q_p = list(C.mat_quat(C.euler_mat((0.0, 5.0 * i, 0.0))))
+        prop_frames.append(q_p + [0.0, -0.5, -0.2])
+    c["grip"] = grip_frames
+    c["props"] = {"Coin": {"carrier": "Left Arm", "frames": prop_frames}}
+
+    rbxmx_p = tmp_path / "HandleProbe.rbxmx"
+    X.write_rbxmx(c, C.load_rig("r6"), str(rbxmx_p))
+
+    # Verify XML nesting: Handle under Right Arm, Coin under Left Arm
+    tree = ET.parse(rbxmx_p)
+    kf0 = tree.getroot().find("./Item[@class='KeyframeSequence']/Item[@class='Keyframe']")
+    assert kf0 is not None
+    ra_pose = next(el for el in kf0.iter("Item") if el.attrib.get("class") == "Pose" and el.findtext("./Properties/string[@name='Name']") == "Right Arm")
+    la_pose = next(el for el in kf0.iter("Item") if el.attrib.get("class") == "Pose" and el.findtext("./Properties/string[@name='Name']") == "Left Arm")
+    assert any(ch.findtext("./Properties/string[@name='Name']") == "Handle" for ch in ra_pose.findall("./Item[@class='Pose']"))
+    assert any(ch.findtext("./Properties/string[@name='Name']") == "Coin" for ch in la_pose.findall("./Item[@class='Pose']"))
+
+    # Also test handOff (grip_origin == "hand") projects position along local Y
+    c_ho = dict(c, sword={**c["sword"], "grip": 0.6, "grip_origin": "hand"})
+    rbxmx_ho = tmp_path / "HandleProbeHandOff.rbxmx"
+    X.write_rbxmx(c_ho, C.load_rig("r6"), str(rbxmx_ho))
+
+    if shutil.which("lune"):
+        repo_root = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..", ".."))
+        dump_p = tmp_path / "dump.json"
+        res = subprocess.run(
+            ["lune", "run", os.path.join(repo_root, "kit", "anim", "kfs_dump.luau"), str(rbxmx_p), str(dump_p)],
+            capture_output=True, text=True, check=False,
+        )
+        assert res.returncode == 0, res.stderr or res.stdout
+        dumped = json.loads(dump_p.read_text(encoding="utf-8"))
+        assert len(dumped["keyframes"]) == n
+        for idx in (0, n // 2, n - 1):
+            poses = dumped["keyframes"][idx]["poses"]
+            assert "Handle" in poses and "Coin" in poses
+            cf_h = poses["Handle"]["cf"]
+            want_pos = grip_frames[idx][4:7]
+            want_R = C.quat_mat(grip_frames[idx][:4])
+            assert np.allclose(cf_h[:3], want_pos, atol=1e-4)
+            assert np.allclose(np.array(cf_h[3:12]).reshape(3, 3), want_R, atol=1e-4)
+            cf_c = poses["Coin"]["cf"]
+            assert np.allclose(cf_c[:3], prop_frames[idx][4:7], atol=1e-4)
+
+        dump_ho = tmp_path / "dump_ho.json"
+        res2 = subprocess.run(
+            ["lune", "run", os.path.join(repo_root, "kit", "anim", "kfs_dump.luau"), str(rbxmx_ho), str(dump_ho)],
+            capture_output=True, text=True, check=False,
+        )
+        assert res2.returncode == 0, res2.stderr or res2.stdout
+        dumped_ho = json.loads(dump_ho.read_text(encoding="utf-8"))
+        cf0 = dumped_ho["keyframes"][0]["poses"]["Handle"]["cf"]
+        R0 = C.quat_mat(grip_frames[0][:4])
+        p0 = np.array(grip_frames[0][4:7], dtype=float) + 0.3 * R0[:, 1]
+        p0_along = float(np.dot(R0[:, 1], p0)) * R0[:, 1]
+        assert np.allclose(cf0[:3], p0_along, atol=1e-4)

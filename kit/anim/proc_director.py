@@ -21,13 +21,14 @@ import sys
 import numpy as np
 
 HERE = os.path.dirname(os.path.abspath(__file__))
+ROOT = os.path.abspath(os.path.join(HERE, "..", ".."))
 if HERE not in sys.path:
     sys.path.insert(0, HERE)
 import clip as C  # noqa: E402
 import proc_r6 as P  # noqa: E402
 
 J = P.JOINTS
-LIB = os.path.join("assets", "animations", "gestures")
+LIB = os.path.join(ROOT, "assets", "animations", "gestures")
 D2R = math.pi / 180
 _G = None
 
@@ -35,7 +36,7 @@ _G = None
 def geom():
     global _G
     if _G is None:
-        r = C.load_rig("r6")
+        r = C.load_rig("r6", root=ROOT)
         _G = {j: (np.asarray(r["joints"][j]["c0"][:3], float), np.array([0.0, -1.0, 0.0]) - np.asarray(r["joints"][j]["c1"][:3], float))
               for j in ("Right Arm", "Left Arm", "Right Leg", "Left Leg")}
     return _G

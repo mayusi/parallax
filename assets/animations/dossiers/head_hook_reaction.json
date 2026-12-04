@@ -210,5 +210,39 @@
     "sign": 1
    }
   }
+ ],
+ "reference_frames": [
+  {
+   "phase": "stance",
+   "image": "assets/animations/references/head_hook_reaction/stance.png",
+   "game_t": 0.4,
+   "view": "dual_side_player",
+   "source": "owner_mujoco_hook",
+   "note": "Balanced combat stance before impact arrives"
+  },
+  {
+   "phase": "snap",
+   "image": "assets/animations/references/head_hook_reaction/snap.png",
+   "game_t": 0.875,
+   "view": "dual_side_player",
+   "source": "walilko2005, loved_reactions",
+   "note": "Sharp head/upper-torso whip away from hook impact; feet hold anchor"
+  },
+  {
+   "phase": "recoil",
+   "image": "assets/animations/references/head_hook_reaction/recoil.png",
+   "game_t": 1.175,
+   "view": "dual_side_player",
+   "source": "loved_reactions, gamedev12",
+   "note": "Weight shifts onto rear heel absorbing impulse without losing balance"
+  },
+  {
+   "phase": "recover",
+   "image": "assets/animations/references/head_hook_reaction/recover.png",
+   "game_t": 1.9,
+   "view": "dual_side_player",
+   "source": "owner_mujoco_hook",
+   "note": "Regain eye-line and squared guard back toward threat"
+  }
  ]
 }

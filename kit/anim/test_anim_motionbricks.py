@@ -84,6 +84,12 @@ def test_soma_to_r6_and_r15_retargeting_passes_gates():
     m6 = C.metrics(clip_r6, r6_rig)
     assert m6["problems"] == [], f"R6 metrics problems: {m6['problems']}"
     assert clip_r6["rig"] == "R6"
+    import validate_r6 as VR
+    import anim_vision as AV
+    vr6 = VR.validate_clip(clip_r6, rig=r6_rig, category="locomotion")
+    assert vr6["pass"], f"R6 validate_r6 problems: {vr6.get('problems')}"
+    av6 = AV.score_clip(clip_r6, rig=r6_rig, category="locomotion")
+    assert av6["gate"] == "PASS", f"R6 anim_vision gate={av6['gate']} flags={av6.get('flags')}"
 
     clip_r15 = MB.soma_to_r15_clip(
         seq, name="MbWalkR15", loop=True, priority="Movement", in_place_speed=8.0, root=ROOT_DIR

@@ -23,13 +23,14 @@ import sys
 import numpy as np
 
 HERE = os.path.dirname(os.path.abspath(__file__))
+ROOT = os.path.abspath(os.path.join(HERE, "..", ".."))
 if HERE not in sys.path:
     sys.path.insert(0, HERE)
 import clip as C  # noqa: E402
 import craft as CR  # noqa: E402
 import derive as D  # noqa: E402
 
-LIB = os.path.join("_artifacts", "r6lib")
+LIB = os.path.join(ROOT, "_artifacts", "r6lib")
 MODEL = os.path.join(LIB, "critic.json")         # the check numbers
 MODEL_PKL = os.path.join(LIB, "critic.pkl")      # the trained trees (written by train() here, never downloaded)
 # every move the pipeline itself made (owner 2026-10-12: "EVERYTHING UVE MADE SO FAR IS TRASH"), with their polished /
@@ -58,12 +59,13 @@ def texture(c):
         if len(F) < 8:
             continue
         ang = np.array([C.quat_angle(F[i][:4], F[i + 1][:4]) for i in range(len(F) - 1)]) * 60
-        if ang.max() < 5:
+        if len(ang) < 3 or ang.max() < 5:
             continue
         acc = np.diff(ang)
         sig = np.sign(acc[np.abs(acc) > 2])
         flips.append(float(np.mean(sig[1:] != sig[:-1])) if len(sig) > 2 else 0.0)
-        sm = np.convolve(ang, np.ones(9) / 9, mode="same")
+        win = min(9, len(ang))
+        sm = np.convolve(ang, np.ones(win) / win, mode="same")
         detail.append(float(np.sum(np.abs(ang - sm)) / max(np.sum(ang), 1e-6)))
         onsets.append(int(np.argmax(ang > 0.3 * ang.max())))
     if not flips:
@@ -101,7 +103,8 @@ def machineize(c, rng):
 
 def dataset(rig, synth_per=1, seed=7):
     rng = np.random.default_rng(seed)
-    picks = json.load(open(os.path.join("assets", "animations", "library", "owner_picks.json"), encoding="utf-8"))["picks"]
+    with open(os.path.join(ROOT, "assets", "animations", "library", "owner_picks.json"), encoding="utf-8") as fh:
+        picks = json.load(fh)["picks"]
     X, y, src = [], [], []
     for r in picks:
         if r["verdict"] not in ("love", "ok") or r["laggy"] or r["kind"] == "dance":
@@ -119,7 +122,7 @@ def dataset(rig, synth_per=1, seed=7):
             X.append(featurize(machineize(c, rng), rig))
             y.append(0)
             src.append(("synth", r["id"]))
-    for p in sorted(glob.glob(os.path.join("build", "animations", "*.clip.json"))):
+    for p in sorted(glob.glob(os.path.join(ROOT, "build", "animations", "*.clip.json"))):
         name = os.path.basename(p)[: -len(".clip.json")]
         if name.endswith(".src") or not MACHINE.match(name):
             continue
@@ -177,7 +180,7 @@ def family(name):
 
 
 def train(folds=3):
-    rig = C.load_rig("r6")
+    rig = C.load_rig("r6", root=ROOT)
     X, y, src = dataset(rig)
     w = np.where(np.array([s[0] == "made" for s in src]), MADE_WEIGHT, 1.0)
     fams = sorted({family(s[1]) for s in src if s[0] == "made"})
@@ -208,7 +211,7 @@ def score(c, rig=None):
     if _M is None:
         with open(MODEL_PKL, "rb") as fh:
             _M = pickle.load(fh)
-    return float(predict(_M, np.array([featurize(c, rig or C.load_rig("r6"))], float))[0])
+    return float(predict(_M, np.array([featurize(c, rig or C.load_rig("r6", root=ROOT))], float))[0])
 
 
 def main(argv):
@@ -220,7 +223,7 @@ def main(argv):
                           "next_action": "python kit/anim/motion_critic.py score <clip.json>"}))
         return 0
     if argv[:1] == ["score"]:
-        rig = C.load_rig("r6")
+        rig = C.load_rig("r6", root=ROOT)
         res = []
         for p in argv[1:]:
             v = score(json.load(open(p, encoding="utf-8")), rig)

@@ -36,47 +36,92 @@
   {
    "name": "idle_weave",
    "source": "cycle_r6_presets",
-   "real_s": [0.0, 1.6],
+   "real_s": [
+    0.0,
+    1.6
+   ],
    "real_s_from": "cycle_r6_presets (1.60s orthodox bob & weave + lead feint)",
-   "game_s": [0.0, 1.6],
-   "body": "Deep orthodox knee stance (`±24 deg`) with rhythmic torso roll (`20-36 deg`), tucked 45-deg guard, and lead feint",
-   "evidence": { "basis": "measured", "from": "cycle_r6_presets" }
+   "game_s": [
+    0.0,
+    1.6
+   ],
+   "body": "Deep orthodox knee stance (`\u00b124 deg`) with rhythmic torso roll (`20-36 deg`), tucked 45-deg guard, and lead feint",
+   "evidence": {
+    "basis": "measured",
+    "from": "cycle_r6_presets"
+   }
   },
   {
    "name": "stalk_gait",
    "source": "cycle_r6_presets",
-   "real_s": [0.0, 0.8],
+   "real_s": [
+    0.0,
+    0.8
+   ],
    "real_s_from": "cycle_r6_presets (0.50s rush run / 0.80s stalk walk)",
-   "game_s": [0.0, 0.8],
+   "game_s": [
+    0.0,
+    0.8
+   ],
    "body": "Measured `CommunityWalk`/`CommunitySprint` R6 strides carrying coiled peek-a-boo boxing fists",
-   "evidence": { "basis": "measured", "from": "cycle_r6_presets" }
+   "evidence": {
+    "basis": "measured",
+    "from": "cycle_r6_presets"
+   }
   },
   {
    "name": "jab_cross_open",
    "source": "strike_unarmed_box",
-   "real_s": [0.8, 1.9],
+   "real_s": [
+    0.8,
+    1.9
+   ],
    "real_s_from": "strike_unarmed_box (0.11-0.15s crisp punches + hip pivot)",
-   "game_s": [0.8, 1.9],
+   "game_s": [
+    0.8,
+    1.9
+   ],
    "body": "Opening snap jab and pivoted right cross landing across 3.0-stud pocket",
-   "evidence": { "basis": "measured", "from": "strike_unarmed_box" }
+   "evidence": {
+    "basis": "measured",
+    "from": "strike_unarmed_box"
+   }
   },
   {
    "name": "slip_counter_combo",
    "source": "strike_unarmed_box",
-   "real_s": [2.2, 5.4],
+   "real_s": [
+    2.2,
+    5.4
+   ],
    "real_s_from": "strike_unarmed_box (right slip -> counter hook -> body rip -> uppercut)",
-   "game_s": [2.2, 5.4],
+   "game_s": [
+    2.2,
+    5.4
+   ],
    "body": "Right slip dodging defender counter-jab into left hook, body rip, and rising uppercut with hitstop",
-   "evidence": { "basis": "measured", "from": "strike_unarmed_box" }
+   "evidence": {
+    "basis": "measured",
+    "from": "strike_unarmed_box"
+   }
   },
   {
    "name": "flurry_and_ko",
    "source": "mujoco_react_cal",
-   "real_s": [5.8, 10.0],
+   "real_s": [
+    5.8,
+    10.0
+   ],
    "real_s_from": "mujoco_react_cal (3-punch flurry -> coiled overhand KO -> canvas collapse)",
-   "game_s": [5.8, 10.0],
+   "game_s": [
+    5.8,
+    10.0
+   ],
    "body": "Rapid flurry driving defender back before coiled overhand KO sends BoxerB flat onto the mat",
-   "evidence": { "basis": "measured", "from": "mujoco_react_cal" }
+   "evidence": {
+    "basis": "measured",
+    "from": "mujoco_react_cal"
+   }
   }
  ],
  "owner_rejections": [
@@ -103,40 +148,103 @@
  "build": {
   "builder": "locomotion",
   "tool": "cycle_r6 + pose_r6 + boxing_spar_build (strike.py unarmed + MuJoCo react)",
-  "clips": ["BoxingIdle", "BoxingWalk", "BoxingRun", "BoxingSpar10s_Attacker", "BoxingSpar10s_Defender"]
+  "clips": [
+   "BoxingIdle",
+   "BoxingWalk",
+   "BoxingRun",
+   "BoxingSpar10s_Attacker",
+   "BoxingSpar10s_Defender"
+  ]
  },
  "checks": [
   {
    "id": "cycle_or_spar_duration",
    "measure": "clip_seconds",
-   "range": [0.45, 10.2],
+   "range": [
+    0.45,
+    10.2
+   ],
    "why": "0.50s run, 0.80s walk, 1.60s idle loops and full 10.0s two-rig boxing exchange"
   },
   {
    "id": "no_deep_floor_sink",
    "measure": "lowest_part_studs",
    "stat": "min",
-   "range": [-0.65, 0.3],
+   "range": [
+    -0.65,
+    0.3
+   ],
    "why": "Maintains clean ground contact across sprints, squats, and canvas knockdown without sinking through the mat"
   },
   {
    "id": "boxing_forward_lean",
    "measure": "torso_lean_deg",
    "stat": "max",
-   "range": [13, 95],
+   "range": [
+    13,
+    95
+   ],
    "why": "Athletic boxing lean (`14-30 deg`) on attacker/gaits and reclined canvas knockdown (`~85 deg`) on KO"
   },
   {
    "id": "hip_yaw_roll",
    "measure": "torso_yaw_range_deg",
-   "range": [12, 160],
+   "range": [
+    12,
+    160
+   ],
    "why": "Rolling orthodox shoulders (`12-25 deg` in loops) and full power punch hip whips (`110+ deg` in spar)"
   },
   {
    "id": "arm_reach_slide",
    "measure": "arm_slide_max_studs",
-   "range": [0.05, 0.65],
+   "range": [
+    0.05,
+    0.65
+   ],
    "why": "Controlled R6 arm extension without absurd noodle stretching"
+  }
+ ],
+ "reference_frames": [
+  {
+   "phase": "idle_weave",
+   "image": "assets/animations/references/boxing_set/idle_weave.png",
+   "game_t": 0.8,
+   "view": "dual_side_player",
+   "source": "cycle_r6_presets",
+   "note": "Compact high boxing guard; chin tucked, fists protecting jaw"
+  },
+  {
+   "phase": "stalk_gait",
+   "image": "assets/animations/references/boxing_set/stalk_gait.png",
+   "game_t": 0.4,
+   "view": "dual_side_player",
+   "source": "cycle_r6_presets",
+   "note": "Forward boxing stalk step; elbows tight to ribs, eyes locked forward"
+  },
+  {
+   "phase": "jab_cross_open",
+   "image": "assets/animations/references/boxing_set/jab_cross_open.png",
+   "game_t": 1.35,
+   "view": "dual_side_player",
+   "source": "strike_unarmed_box",
+   "note": "Snappy hip-driven jab/cross extension; rear guard hand stays high"
+  },
+  {
+   "phase": "slip_counter_combo",
+   "image": "assets/animations/references/boxing_set/slip_counter_combo.png",
+   "game_t": 3.8,
+   "view": "dual_side_player",
+   "source": "strike_unarmed_box",
+   "note": "Torso slips off centerline then whips counter hook from hip pivot"
+  },
+  {
+   "phase": "flurry_and_ko",
+   "image": "assets/animations/references/boxing_set/flurry_and_ko.png",
+   "game_t": 7.9,
+   "view": "dual_side_player",
+   "source": "mujoco_react_cal",
+   "note": "Committed finishing punch through target; grounded base and follow-through"
   }
  ]
 }

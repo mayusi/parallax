@@ -119,7 +119,8 @@ def read(clip):
     import pose_sheet as PS
     if clip.get("rig") != "R6":
         raise ValueError(f"it is a {clip.get('rig')} clip - the body is read on the R6 clip")
-    rig = C.load_rig("r6")
+    rig_root = "." if os.path.isfile(C.rig_path("r6", ".")) else os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", ".."))
+    rig = C.load_rig("r6", root=rig_root)
     W = C.world_frames(clip, rig)
     n = len(W)
     root = clip.get("root")

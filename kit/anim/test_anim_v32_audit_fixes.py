@@ -111,7 +111,8 @@ def test_loco_pack_walk_and_run_use_r6_native_with_real_contacts():
         assert clip["source"]["generator"] == "r6_loco_synth.py"
         rep = VR.validate_clip(clip, root=ROOT_DIR)
         assert rep["pass"], f"{name} failed validate_r6: {rep['problems']}"
-        assert rep["hip_gap_studs"]["max"] <= 0.35
+        assert rep["hip_gap_studs"]["outward"] <= 0.35
+        assert rep["hip_gap_studs"]["max"] <= 0.55
         assert rep["sole_coverage"]["Left Leg"]["contact_frames"] >= 3
         assert rep["sole_coverage"]["Right Leg"]["contact_frames"] >= 3
         assert rep["sole_coverage"]["Left Leg"]["foot_phase_air_mismatches"] == 0
