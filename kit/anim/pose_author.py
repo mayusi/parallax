@@ -125,21 +125,40 @@ def author_from_key_poses(
     clean: bool = True,
     preserve_exact: bool = True,
     use_traj_opt: bool = True,
+    r6_backend: str = "auto",
+    arm_stretch: float = 0.24,
+    legs: str = "ik",
     root: str = ROOT,
 ) -> tuple[dict[str, Any], dict[str, Any]]:
-    """Author a complete R6 clip from 2+ key poses while keeping the authored poses exact."""
+    """Author a complete R6 clip from 2+ key poses using real R6_IK.blend (when available) + r6_traj_opt."""
     if not key_poses or len(key_poses) < 2:
         raise ValueError("author_from_key_poses requires at least 2 key poses")
     spec: dict[str, Any] = {
         "name": name,
         "fps": int(fps),
-        "legs": "ik",
+        "legs": str(legs),
+        "arm_stretch": float(arm_stretch),
         "keys": copy.deepcopy(key_poses),
     }
     if sword:
         spec["sword"] = copy.deepcopy(sword)
-    raw = IK.solve_r6_softik_cpu(spec, root=root)
-    raw["source"] = {**(raw.get("source") or {}), "engine": "pose_author", "key_pose_count": len(key_poses)}
+    used_blender = False
+    if r6_backend in ("auto", "blender") and IK.find_blender():
+        try:
+            raw = IK.solve_r6_blend(spec, root=root)
+            used_blender = True
+        except Exception:
+            if r6_backend == "blender":
+                raise
+            raw = IK.solve_r6_softik_cpu(spec, root=root)
+    else:
+        raw = IK.solve_r6_softik_cpu(spec, root=root)
+    raw["source"] = {
+        **(raw.get("source") or {}),
+        "engine": "pose_author",
+        "r6_backend": "blender" if used_blender else "cpu",
+        "key_pose_count": len(key_poses),
+    }
 
     pinned_frames = (
         [int(round(float(k["f"]) if "f" in k else float(k["t"]) * fps)) for k in key_poses]

@@ -117,6 +117,28 @@ views = {json.dumps([(label, list(loc)) for label, loc in VIEW_CONFIGS])}
 os.makedirs({json.dumps(out_dir)}, exist_ok=True)
 base_target_z = 2.4
 
+# Pre-scan vertical peak so high-altitude moves (pullups, muscle-ups, flips) stay 100% framed
+torso_frames = (clip.get("joints") or {{}}).get("Torso", {{}}).get("frames") or []
+max_dy = max((float(fr[5]) for fr in torso_frames if len(fr) >= 7), default=0.0)
+elev_lift = max(0.0, max_dy - 0.35)
+dist_scale = 1.0 + min(0.65, elev_lift * 0.18)
+
+# Optional visual-only horizontal bar prop ONLY when clip carries explicit `preview_bar: [x, y_stage, z_stage]`
+pbar = clip.get("preview_bar")
+if isinstance(pbar, (list, tuple)) and len(pbar) >= 3:
+    bpy.ops.mesh.primitive_cylinder_add(
+        radius=0.08,
+        depth=5.6,
+        location=(float(pbar[0]), float(pbar[2]), float(pbar[1])),
+        rotation=(0.0, 1.5707963, 0.0),
+    )
+    bar_ob = bpy.context.active_object
+    bar_ob.name = "ReviewBar"
+    bar_mat = bpy.data.materials.new("ReviewBarMat")
+    bar_mat.diffuse_color = (0.14, 0.15, 0.18, 1.0)
+    bar_mat.roughness = 0.35
+    bar_ob.data.materials.append(bar_mat)
+
 for i, d in enumerate(deltas):
     sc.frame_set(1 + i)
     for part in LR.PARTS:
@@ -124,12 +146,13 @@ for i, d in enumerate(deltas):
         pb = arm.pose.bones[LR.CONTROL[part]]
         pb.matrix = origin @ delta @ origin.inverted() @ rest_local[part]
         bpy.context.view_layer.update()
-    # Track Torso horizontally so traveling rolls/lunges/sprints stay centered while keeping feet visible
+    # Track Torso horizontally & elevate camera smoothly for high-altitude moves so head/hands stay in frame
     torso_w = (arm.matrix_world @ arm.pose.bones[LR.CONTROL["Torso"]].matrix).translation
     track_xy = Vector((torso_w.x, torso_w.y, 0.0))
-    target = Vector((torso_w.x, torso_w.y, max(1.0, min(2.4, torso_w.z - 0.35))))
+    z_cap = 2.4 + elev_lift * 1.0
+    target = Vector((torso_w.x, torso_w.y, max(1.0, min(z_cap, torso_w.z - 0.25))))
     for v_idx, (_, loc) in enumerate(views):
-        c_loc = Vector(loc) + track_xy
+        c_loc = Vector((loc[0] * dist_scale, loc[1] * dist_scale, loc[2] + elev_lift * 0.90)) + track_xy
         cam.location = c_loc
         cam.rotation_euler = (target - c_loc).to_track_quat("-Z", "Y").to_euler()
         sc.render.filepath = os.path.join({json.dumps(out_dir)}, f"v{{v_idx}}_{{i:04d}}.png")
