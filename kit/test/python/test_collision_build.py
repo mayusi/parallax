@@ -4,6 +4,7 @@ import math
 import os
 import sys
 import tempfile
+import time
 import unittest
 
 import numpy as np
@@ -91,6 +92,32 @@ def _make_u_channel_mesh(width=2.4, height=1.6, wall=0.4, depth=0.6):
     return verts, np.asarray(tris, dtype=np.int64)
 
 
+def _subdivide_mesh(verts, tris, rounds=4):
+    """Midpoint-subdivide a closed triangle mesh ``rounds`` times (each round 4x tris)."""
+    v = np.asarray(verts, dtype=np.float64)
+    t = np.asarray(tris, dtype=np.int64)
+    for _ in range(int(rounds)):
+        edge_mid = {}
+        v_list = v.tolist()
+        new_t = []
+        for a, b, c in t.tolist():
+            mids = []
+            for u, w in ((a, b), (b, c), (c, a)):
+                key = (u, w) if u < w else (w, u)
+                idx = edge_mid.get(key)
+                if idx is None:
+                    idx = len(v_list)
+                    pu, pw = v_list[u], v_list[w]
+                    v_list.append([0.5 * (pu[0] + pw[0]), 0.5 * (pu[1] + pw[1]), 0.5 * (pu[2] + pw[2])])
+                    edge_mid[key] = idx
+                mids.append(idx)
+            m0, m1, m2 = mids
+            new_t.extend([(a, m0, m2), (m0, b, m1), (m2, m1, c), (m0, m1, m2)])
+        v = np.asarray(v_list, dtype=np.float64)
+        t = np.asarray(new_t, dtype=np.int64)
+    return v, t
+
+
 class TestPureNumpyCollisionBuild(unittest.TestCase):
     def test_primitive_fit_box_cylinder_capsule(self):
         # 1. Axis-aligned box
@@ -151,9 +178,65 @@ class TestPureNumpyCollisionBuild(unittest.TestCase):
         self.assertGreaterEqual(u_audit["coverage"], 0.99)
         self.assertLessEqual(u_audit["excess_volume"], 0.15)
 
+    def test_extreme_point_prefilter_and_5000_tri_concave_speed_accuracy_benchmark(self):
+        # Build a 7,168-triangle curved concave U-channel (>5,000 tris)
+        uv, ut = _make_u_channel_mesh(width=2.4, height=1.6, wall=0.4, depth=0.6)
+        v_dense, t_dense = _subdivide_mesh(uv, ut, rounds=4)
+        self.assertGreaterEqual(len(t_dense), 5000)
+
+        # Add smooth non-coplanar curvature along Z so the hull is non-trivial
+        v_curved = v_dense.copy()
+        v_curved[:, 2] += 0.08 * np.sin(math.pi * v_curved[:, 0] / 2.4) * np.sin(math.pi * v_curved[:, 1] / 1.6)
+
+        # Verify extreme-point prefilter reduces large point cloud <= max_pts deterministically
+        pref = cb._extreme_point_prefilter(v_curved, max_pts=256)
+        self.assertLessEqual(len(pref), 256)
+        self.assertGreaterEqual(len(pref), 8)
+
+        # Benchmark pure-NumPy CPU concave decomposition (no scipy, no coacd, no Blender)
+        orig_ch = cb.convex_hull_3d
+        try:
+            cb.convex_hull_3d = lambda pts, tol=1e-8, **kw: orig_ch(
+                pts, tol=tol, use_blender=False, use_scipy=False, **kw
+            )
+            t0 = time.perf_counter()
+            hulls = cb.decompose_convex_hulls_pure(
+                v_curved, t_dense, max_hulls=8, max_excess_volume=0.35
+            )
+            elapsed = time.perf_counter() - t0
+        finally:
+            cb.convex_hull_3d = orig_ch
+
+        self.assertLess(elapsed, 1.5, f"5,000+ tri concave decomposition too slow on CPU: {elapsed:.3f}s")
+        self.assertGreaterEqual(len(hulls), 3)
+
+        audit = cb.audit_collision_fit(v_curved, hulls, source_tris=t_dense)
+        self.assertTrue(audit["ok"], f"5,000+ tri curved concave audit failed: {audit}")
+        self.assertGreaterEqual(audit["coverage"], 0.99)
+        self.assertLessEqual(audit["excess_volume"], 0.35)
+
 
 @unittest.skipIf(bpy is None, "Blender bpy not available")
 class TestBlenderCollisionBuild(unittest.TestCase):
+    def test_blender_bmesh_convex_hull_fast_path(self):
+        lv, lt = _make_l_bracket_mesh()
+        v_dense, t_dense = _subdivide_mesh(lv, lt, rounds=4)  # 5,120 tris
+        self.assertGreaterEqual(len(t_dense), 5000)
+
+        t0 = time.perf_counter()
+        hv, ht = cb._blender_convex_hull_3d(v_dense)
+        dt_hull = time.perf_counter() - t0
+        self.assertGreaterEqual(len(hv), 8)
+        self.assertGreaterEqual(len(ht), 12)
+        self.assertLess(dt_hull, 0.5)
+
+        t1 = time.perf_counter()
+        hulls = cb.decompose_convex_hulls_pure(v_dense, t_dense, max_hulls=8, max_excess_volume=0.35)
+        dt_decomp = time.perf_counter() - t1
+        self.assertLess(dt_decomp, 1.5, f"Blender bmesh 5,000+ tri decomposition too slow: {dt_decomp:.3f}s")
+        audit = cb.audit_collision_fit(v_dense, hulls, source_tris=t_dense)
+        self.assertTrue(audit["ok"], f"Blender bmesh concave audit failed: {audit}")
+        self.assertGreaterEqual(audit["coverage"], 0.99)
     def test_build_collision_hulls_profiles_and_wireframe_preview(self):
         bpy.ops.object.select_all(action="SELECT")
         bpy.ops.object.delete()
