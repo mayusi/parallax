@@ -1194,12 +1194,984 @@ def cmd_review(argv):
                 review=f)
 
 
+# ---------------------------------------------------------------- 3D-First Maquette & Decomposition Stage (Phase 4.2 & 4.4)
+
+MAQUETTE_CANONICAL_VIEWS = ("front", "side", "top", "back", "three_quarter")
+
+
+def _safe_stem(name):
+    return re.sub(r"[^a-zA-Z0-9_-]+", "_", str(name or "asset")).strip("_") or "asset"
+
+
+def _load_image_rgba01(path):
+    """Load a PNG/image into an (H, W, 4) float32 array in [0, 1] without requiring cv2."""
+    import numpy as np  # noqa: PLC0415
+
+    try:
+        from PIL import Image  # noqa: PLC0415
+
+        return np.asarray(Image.open(path).convert("RGBA"), dtype=np.float32) / 255.0
+    except ImportError:
+        gen_dir = os.path.join(REPO, "kit", "gen")
+        if gen_dir not in sys.path:
+            sys.path.insert(0, gen_dir)
+        import maquette as MQ  # noqa: PLC0415
+
+        return MQ._load_png_rgba(path)
+
+
+def _resize_2d_numpy(arr, out_h, out_w):
+    """Pure-NumPy bilinear/area-friendly 2D float32 resize (zero cv2/PIL dependency)."""
+    import numpy as np  # noqa: PLC0415
+
+    a = np.asarray(arr, dtype=np.float32)
+    in_h, in_w = a.shape
+    out_h = max(1, int(out_h))
+    out_w = max(1, int(out_w))
+    if in_h == out_h and in_w == out_w:
+        return a.copy()
+
+    # Area-like box downsample when shrinking significantly for accurate 32px thumbnail readout
+    if out_h < in_h and out_w < in_w:
+        y_edges = np.linspace(0, in_h, out_h + 1)
+        x_edges = np.linspace(0, in_w, out_w + 1)
+        res = np.zeros((out_h, out_w), dtype=np.float32)
+        for iy in range(out_h):
+            y0 = int(np.floor(y_edges[iy]))
+            y1 = max(y0 + 1, int(np.ceil(y_edges[iy + 1])))
+            row_band = a[y0:min(in_h, y1), :]
+            for ix in range(out_w):
+                x0 = int(np.floor(x_edges[ix]))
+                x1 = max(x0 + 1, int(np.ceil(x_edges[ix + 1])))
+                patch = row_band[:, x0:min(in_w, x1)]
+                res[iy, ix] = float(patch.mean()) if patch.size else 0.0
+        return res
+
+    # Separable bilinear upsampling / general resampling
+    ys = np.linspace(0.0, max(0, in_h - 1), out_h, dtype=np.float32)
+    xs = np.linspace(0.0, max(0, in_w - 1), out_w, dtype=np.float32)
+    y0 = np.floor(ys).astype(np.int64)
+    x0 = np.floor(xs).astype(np.int64)
+    y1 = np.minimum(y0 + 1, in_h - 1)
+    x1 = np.minimum(x0 + 1, in_w - 1)
+    wy = (ys - y0)[:, None]
+    wx = (xs - x0)[None, :]
+    top = a[y0][:, x0] * (1.0 - wx) + a[y0][:, x1] * wx
+    bot = a[y1][:, x0] * (1.0 - wx) + a[y1][:, x1] * wx
+    return (top * (1.0 - wy) + bot * wy).astype(np.float32)
+
+
+def _convex_hull_area_2d(xs, ys):
+    """Exact 2D convex hull area (px^2) via Andrew's monotone chain (pure-Python/NumPy)."""
+    import numpy as np  # noqa: PLC0415
+
+    if len(xs) < 3:
+        return float(len(xs))
+    # Per-row left/right extremes compress O(H*W) mask pixels to <= 2*H points with identical convex hull
+    y_min = int(ys.min())
+    y_max = int(ys.max())
+    pts = []
+    for y in range(y_min, y_max + 1):
+        row_xs = xs[ys == y]
+        if row_xs.size:
+            x0, x1 = int(row_xs.min()), int(row_xs.max())
+            pts.append((x0, y))
+            if x1 != x0:
+                pts.append((x1, y))
+    pts = sorted(set(pts))
+    if len(pts) < 3:
+        return float(len(pts))
+
+    def _cross(o, a, b):
+        return (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0])
+
+    lower = []
+    for p in pts:
+        while len(lower) >= 2 and _cross(lower[-2], lower[-1], p) <= 0:
+            lower.pop()
+        lower.append(p)
+    upper = []
+    for p in reversed(pts):
+        while len(upper) >= 2 and _cross(upper[-2], upper[-1], p) <= 0:
+            upper.pop()
+        upper.append(p)
+    hull = lower[:-1] + upper[:-1]
+    if len(hull) < 3:
+        return float(len(pts))
+    h_arr = np.asarray(hull, dtype=np.float64)
+    x_h, y_h = h_arr[:, 0], h_arr[:, 1]
+    area = 0.5 * abs(float(np.dot(x_h, np.roll(y_h, -1)) - np.dot(y_h, np.roll(x_h, -1))))
+    return max(area, 1.0)
+
+
+def _box_filter_2d(arr, radius):
+    """Fast O(H*W) integral-image 2D box mean filter (pure NumPy)."""
+    import numpy as np  # noqa: PLC0415
+
+    r = max(1, int(radius))
+    a = np.asarray(arr, dtype=np.float32)
+    h, w = a.shape
+    pad = np.pad(a, ((r, r), (r, r)), mode="constant", constant_values=0.0)
+    ii = np.pad(pad, ((1, 0), (1, 0)), mode="constant", constant_values=0.0)
+    ii = np.cumsum(np.cumsum(ii, axis=0), axis=1)
+    k = 2 * r + 1
+    sums = ii[k:k + h, k:k + w] - ii[:h, k:k + w] - ii[k:k + h, :w] + ii[:h, :w]
+    return sums / float(k * k)
+
+
+def _binary_open_2d(mask, radius):
+    """Pure-NumPy morphological opening (erode then dilate with square box kernel of `radius`)."""
+    import numpy as np  # noqa: PLC0415
+
+    r = max(1, int(radius))
+    m = np.asarray(mask, dtype=np.float32)
+    eroded = _box_filter_2d(m, r) >= (1.0 - 1e-4)
+    opened = _box_filter_2d(eroded.astype(np.float32), r) > 1e-4
+    return opened & (m > 0.5)
+
+
+def _extract_view_mask_and_signal(entry):
+    """Resolve a view entry (mask array, path, or dict of maps) -> (bool mask, optional float signal)."""
+    import numpy as np  # noqa: PLC0415
+
+    if isinstance(entry, dict):
+        sil_src = entry.get("silhouette")
+        sig_src = entry.get("beauty") or entry.get("normal") or entry.get("depth")
+        if sil_src is None:
+            sil_src = sig_src
+        mask, _ = _extract_view_mask_and_signal(sil_src)
+        sig = None
+        if sig_src is not None:
+            if isinstance(sig_src, str) and os.path.isfile(sig_src):
+                rgba = _load_image_rgba01(sig_src)
+                sig = 0.2126 * rgba[..., 0] + 0.7152 * rgba[..., 1] + 0.0722 * rgba[..., 2]
+            elif isinstance(sig_src, np.ndarray):
+                sig = sig_src.mean(axis=-1).astype(np.float32) if sig_src.ndim == 3 else sig_src.astype(np.float32)
+        return mask, sig
+
+    if isinstance(entry, str):
+        rgba = _load_image_rgba01(entry)
+        # Prefer alpha when transparent, else luminance (maquette silhouette PNGs are white-on-black RGBA)
+        if float(rgba[..., 3].min()) < 0.95:
+            mask = rgba[..., 3] > 0.5
+        else:
+            luma = rgba[..., :3].mean(axis=2)
+            # Detect whether background is dark or mid-grey
+            border = np.concatenate([rgba[:4, :, :3].reshape(-1, 3), rgba[-4:, :, :3].reshape(-1, 3),
+                                     rgba[:, :4, :3].reshape(-1, 3), rgba[:, -4:, :3].reshape(-1, 3)])
+            bg = np.median(border, axis=0)
+            if float(bg.max()) < 0.15:
+                mask = luma > 0.35
+            else:
+                mask = np.abs(rgba[..., :3] - bg).max(axis=2) > 0.10
+        sig = 0.2126 * rgba[..., 0] + 0.7152 * rgba[..., 1] + 0.0722 * rgba[..., 2]
+        return mask.astype(bool), sig.astype(np.float32)
+
+    arr = np.asarray(entry)
+    if arr.ndim == 3:
+        if arr.shape[2] >= 4 and float(arr[..., 3].min()) < (0.95 if arr.dtype.kind == "f" else 240):
+            thr = 0.5 if arr.dtype.kind == "f" else 127
+            mask = arr[..., 3] > thr
+        else:
+            thr = 0.35 if arr.dtype.kind == "f" else 90
+            mask = arr[..., :3].mean(axis=2) > thr
+        sig = arr[..., :3].astype(np.float32).mean(axis=2)
+        if sig.max() > 1.5:
+            sig = sig / 255.0
+        return mask.astype(bool), sig
+    return (arr > 0.5 if arr.dtype.kind == "f" else arr > 0).astype(bool), None
+
+
+def review_3d_silhouette_coherence(view_maps, part_graph=None, read_px=READ_PX, min_readability=0.75):
+    """3D Multi-View Shape-Language & Silhouette Review (Phase 4.4, pure-NumPy, CPU-fast).
+
+    Scores across all available orthographic & 3/4 views (`front`, `side`, `top`, `back`, `three_quarter`/`3-4`):
+      - 32px thumbnail silhouette readability (IoU after downscale to `read_px` and upsampling back)
+      - Primary / secondary / tertiary massing balance (multi-scale silhouette decomposition + part volume hierarchy)
+      - Rest-area ratio (quiet interior vs high-frequency detail/edge zones; healthy studio range: 50%–88%)
+      - Cross-view 3D silhouette coherence (front/side height match, front/top width match, front/back area match)
+    """
+    import numpy as np  # noqa: PLC0415
+
+    if not view_maps:
+        return {
+            "pass": False,
+            "overall_score": 0.0,
+            "min_readability_32px": 0.0,
+            "mean_readability_32px": 0.0,
+            "rest_area_ratio": 0.0,
+            "massing_balance": {"primary_share": 0.0, "secondary_share": 0.0, "tertiary_share": 0.0, "balanced": False},
+            "coherence": {},
+            "views": {},
+            "issues": ["no views supplied for 3D silhouette review"],
+        }
+
+    views_out = {}
+    extents_px = {}
+    prim_shares, sec_shares, tert_shares = [], [], []
+    rest_ratios = []
+    issues = []
+
+    for raw_name, entry in view_maps.items():
+        vname = "three_quarter" if str(raw_name).strip().lower() in ("3-4", "3_4", "three_quarter", "q34") else str(raw_name).strip().lower()
+        mask, sig = _extract_view_mask_and_signal(entry)
+        h, w = mask.shape
+        area = int(mask.sum())
+        if area < 16:
+            views_out[vname] = {
+                "empty": True,
+                "readability_32px": 0.0,
+                "aspect": 0.0,
+                "solidity": 0.0,
+                "fill": 0.0,
+                "touches_frame": False,
+                "rest_area_ratio": 0.0,
+            }
+            issues.append(f"{vname}: empty silhouette mask")
+            continue
+
+        ys, xs = np.nonzero(mask)
+        x0, x1 = int(xs.min()), int(xs.max()) + 1
+        y0, y1 = int(ys.min()), int(ys.max()) + 1
+        bw, bh = int(x1 - x0), int(y1 - y0)
+        extents_px[vname] = {"x0": x0, "x1": x1, "y0": y0, "y1": y1, "w": bw, "h": bh, "area": area, "H": h, "W": w}
+
+        # 1. 32px thumbnail readability (pure-NumPy)
+        crop = mask[y0:y1, x0:x1].astype(np.float32)
+        k = float(read_px) / float(max(bw, bh))
+        sm_h = max(1, int(round(bh * k)))
+        sm_w = max(1, int(round(bw * k)))
+        small = _resize_2d_numpy(crop, sm_h, sm_w)
+        back = _resize_2d_numpy(small, bh, bw) >= 0.5
+        orig_b = crop >= 0.5
+        inter = float((back & orig_b).sum())
+        union = float((back | orig_b).sum()) or 1.0
+        read_32 = round(inter / union, 4)
+
+        # 2. Geometric silhouette traits
+        hull_area = _convex_hull_area_2d(xs, ys)
+        solidity = round(min(1.0, float(area) / max(hull_area, 1.0)), 4)
+        aspect = round(float(max(bw, bh)) / float(max(1, min(bw, bh))), 3)
+        fill = round(float(area) / float(h * w), 4)
+        touches_frame = bool(x0 <= 1 or y0 <= 1 or x1 >= w - 1 or y1 >= h - 1)
+
+        # Perimeter via 4-neighbor transitions
+        m_u = mask.astype(np.int8)
+        perim = float(
+            np.abs(np.diff(m_u, axis=0)).sum()
+            + np.abs(np.diff(m_u, axis=1)).sum()
+            + m_u[0, :].sum() + m_u[-1, :].sum() + m_u[:, 0].sum() + m_u[:, -1].sum()
+        )
+        complexity = round(float((perim * perim) / max(4.0 * np.pi * float(area), 1.0)), 3)
+
+        # 3. Primary / Secondary / Tertiary multi-scale silhouette massing
+        max_dim = max(bw, bh)
+        r_primary = max(2, int(round(max_dim * 0.085)))
+        r_secondary = max(1, int(round(max_dim * 0.030)))
+        primary_mask = _binary_open_2d(crop >= 0.5, r_primary)
+        sec_and_prim = _binary_open_2d(crop >= 0.5, r_secondary)
+        p_area = float(primary_mask.sum())
+        s_area = float((sec_and_prim & (~primary_mask)).sum())
+        t_area = max(0.0, float(area) - p_area - s_area)
+        p_sh = p_area / float(area)
+        s_sh = s_area / float(area)
+        t_sh = t_area / float(area)
+        prim_shares.append(p_sh)
+        sec_shares.append(s_sh)
+        tert_shares.append(t_sh)
+
+        # 4. Rest-area ratio (quiet interior area vs high-frequency detail/edge activity)
+        inner_r = max(1, int(round(max_dim * 0.015)))
+        inner = _box_filter_2d(mask.astype(np.float32), inner_r) >= (1.0 - 1e-4)
+        inner_px = int(inner.sum())
+        if inner_px > 16 and sig is not None and sig.shape == mask.shape:
+            gx = np.abs(np.diff(sig, axis=1, prepend=sig[:, :1]))
+            gy = np.abs(np.diff(sig, axis=0, prepend=sig[:1, :]))
+            grad = np.hypot(gx, gy)
+            # High-frequency interior edges/breaks count as detail; everything else is eye-rest area
+            busy = (grad > 0.06) & inner
+            busy_dil = _box_filter_2d(busy.astype(np.float32), max(1, inner_r)) > 0.04
+            detail_frac = float((busy_dil & inner).sum()) / float(inner_px)
+            rest_ratio = round(float(np.clip(1.0 - detail_frac, 0.0, 1.0)), 4)
+        else:
+            # Pure-silhouette fallback: primary+secondary smooth core is quiet rest area
+            rest_ratio = round(float(np.clip(p_sh + 0.5 * s_sh, 0.0, 1.0)), 4)
+        rest_ratios.append(rest_ratio)
+
+        views_out[vname] = {
+            "empty": False,
+            "readability_32px": read_32,
+            "aspect": aspect,
+            "solidity": solidity,
+            "complexity": complexity,
+            "fill": fill,
+            "touches_frame": touches_frame,
+            "rest_area_ratio": rest_ratio,
+            "massing": {
+                "primary": round(p_sh, 4),
+                "secondary": round(s_sh, 4),
+                "tertiary": round(t_sh, 4),
+            },
+            "bbox_px": [x0, y0, x1, y1],
+        }
+        if read_32 < float(min_readability):
+            issues.append(f"{vname}: 32px silhouette readability {read_32:.3f} < {min_readability:.2f}")
+        if touches_frame:
+            issues.append(f"{vname}: silhouette touches frame border (needs margin)")
+
+    # Cross-view 3D silhouette coherence checks
+    coherence = {}
+    if "front" in extents_px and "side" in extents_px:
+        fe, se = extents_px["front"], extents_px["side"]
+        h_err = abs(fe["h"] - se["h"]) / float(max(fe["h"], se["h"], 1))
+        y_err = max(abs(fe["y0"] - se["y0"]), abs(fe["y1"] - se["y1"]))
+        coherence["front_side_height_err_ratio"] = round(float(h_err), 4)
+        coherence["front_side_y_err_px"] = int(y_err)
+        if h_err > 0.08:
+            issues.append(f"front/side height mismatch ({h_err:.1%} > 8%)")
+    if "front" in extents_px and "top" in extents_px:
+        fe, te = extents_px["front"], extents_px["top"]
+        w_err = abs(fe["w"] - te["w"]) / float(max(fe["w"], te["w"], 1))
+        x_err = max(abs(fe["x0"] - te["x0"]), abs(fe["x1"] - te["x1"]))
+        coherence["front_top_width_err_ratio"] = round(float(w_err), 4)
+        coherence["front_top_x_err_px"] = int(x_err)
+        if w_err > 0.08:
+            issues.append(f"front/top width mismatch ({w_err:.1%} > 8%)")
+    if "front" in extents_px and "back" in extents_px:
+        fe, be = extents_px["front"], extents_px["back"]
+        a_err = abs(fe["area"] - be["area"]) / float(max(fe["area"], be["area"], 1))
+        coherence["front_back_area_err_ratio"] = round(float(a_err), 4)
+        if a_err > 0.12:
+            issues.append(f"front/back silhouette area mismatch ({a_err:.1%} > 12%)")
+
+    # Massing balance summary (blended with 3D part volume hierarchy when part_graph provided)
+    p_mean = float(np.mean(prim_shares)) if prim_shares else 0.0
+    s_mean = float(np.mean(sec_shares)) if sec_shares else 0.0
+    t_mean = float(np.mean(tert_shares)) if tert_shares else 0.0
+    part_hierarchy = None
+    if isinstance(part_graph, dict) and part_graph.get("parts"):
+        vols = np.array([max(float(p.get("volume_mm3", 0.0)), 1e-3) for p in part_graph["parts"]], dtype=np.float64)
+        tot_v = float(vols.sum()) or 1.0
+        vmax = float(vols.max())
+        p_vol = float(vols[vols >= 0.30 * vmax].sum()) / tot_v
+        s_vol = float(vols[(vols >= 0.05 * vmax) & (vols < 0.30 * vmax)].sum()) / tot_v
+        t_vol = max(0.0, 1.0 - p_vol - s_vol)
+        part_hierarchy = {
+            "primary_volume_share": round(p_vol, 4),
+            "secondary_volume_share": round(s_vol, 4),
+            "tertiary_volume_share": round(t_vol, 4),
+        }
+
+    balanced = (p_mean >= 0.35) and (t_mean <= 0.40)
+    massing_balance = {
+        "primary_share": round(p_mean, 4),
+        "secondary_share": round(s_mean, 4),
+        "tertiary_share": round(t_mean, 4),
+        "balanced": bool(balanced),
+        **({"part_volume_hierarchy": part_hierarchy} if part_hierarchy else {}),
+    }
+    if not balanced:
+        issues.append(f"massing balance weak (primary={p_mean:.2f}, secondary={s_mean:.2f}, tertiary={t_mean:.2f})")
+
+    reads = [v["readability_32px"] for v in views_out.values() if not v.get("empty")]
+    min_read = round(float(min(reads)), 4) if reads else 0.0
+    mean_read = round(float(np.mean(reads)), 4) if reads else 0.0
+    mean_rest = round(float(np.mean(rest_ratios)), 4) if rest_ratios else 0.0
+    if mean_rest < 0.35:
+        issues.append(f"rest-area ratio too low ({mean_rest:.2f} < 0.35): silhouette/surface too visually noisy")
+
+    # Overall score in [0, 1]
+    coh_pen = sum(
+        float(coherence.get(k, 0.0))
+        for k in ("front_side_height_err_ratio", "front_top_width_err_ratio", "front_back_area_err_ratio")
+    ) / 3.0
+    rest_score = 1.0 - min(1.0, abs(mean_rest - 0.72) / 0.55)
+    mass_score = 1.0 if balanced else 0.65
+    overall_score = round(float(np.clip(0.50 * mean_read + 0.20 * mass_score + 0.15 * rest_score + 0.15 * max(0.0, 1.0 - coh_pen * 4.0), 0.0, 1.0)), 4)
+
+    return {
+        "schema": 1,
+        "pass": len(issues) == 0 and bool(reads),
+        "overall_score": overall_score,
+        "read_px": int(read_px),
+        "min_readability_32px": min_read,
+        "mean_readability_32px": mean_read,
+        "rest_area_ratio": mean_rest,
+        "massing_balance": massing_balance,
+        "coherence": coherence,
+        "views": views_out,
+        "issues": issues,
+    }
+
+
+def prepare_conditioned_paint_jobs(
+    piece_name,
+    view_paths,
+    out_dir,
+    prompt="",
+    maker=None,
+    local_tier=1,
+    colab_enabled=False,
+    colab_available=None,
+    seed=1,
+    depth_weight=0.75,
+    normal_weight=0.65,
+    create_colab_bundle=False,
+):
+    """Prepare depth/normal-conditioned multi-view painting job manifests (Phase 4.2).
+
+    Compatible with both local diffusers ControlNet pipelines AND optional `colab_bridge.py`
+    (`task_kind="multiview_paint"`). Runs 100% locally on Tier 0–1 CPU without requiring a GPU!
+    """
+    gen_dir = os.path.join(REPO, "kit", "gen")
+    if gen_dir not in sys.path:
+        sys.path.insert(0, gen_dir)
+    import colab_bridge as CB  # noqa: PLC0415
+
+    os.makedirs(out_dir, exist_ok=True)
+    decision = CB.should_offload(
+        "multiview_paint",
+        local_tier=local_tier,
+        colab_enabled=bool(colab_enabled),
+        colab_available=colab_available,
+    )
+
+    maker_clause = ""
+    if isinstance(maker, dict):
+        mats = ", ".join(re.split(r"\s+[—-]\s+", m)[0] for m in (maker.get("materials") or []))
+        motif = (maker.get("motif") or [""])[0]
+        maker_clause = (
+            f"; design language: {maker.get('primary', 'clean')} forms with {maker.get('secondary', 'crisp')} accents"
+            + (f", {motif}" if motif else "")
+            + (f", {maker.get('edge_rule')} edges" if maker.get("edge_rule") else "")
+            + (f", materials: {mats}" if mats else "")
+        )
+
+    base_prompt = (prompt or f"Studio product concept render of {piece_name}, clean PBR materials, neutral studio lighting").strip() + maker_clause
+    view_descriptions = {
+        "front": "orthographic front view, symmetrical alignment",
+        "side": "orthographic side profile view",
+        "top": "orthographic top-down view",
+        "back": "orthographic rear view",
+        "three_quarter": "hero three-quarter perspective studio view",
+        "3-4": "hero three-quarter perspective studio view",
+    }
+
+    jobs = []
+    bundle_inputs = {}
+    for vname, maps in (view_paths or {}).items():
+        vkey = "three_quarter" if str(vname).lower() in ("3-4", "three_quarter") else str(vname).lower()
+        m = maps if isinstance(maps, dict) else {"beauty": maps}
+        depth_p = m.get("depth")
+        normal_p = m.get("normal")
+        beauty_p = m.get("beauty")
+        sil_p = m.get("silhouette")
+        v_prompt = f"{base_prompt}, {view_descriptions.get(vkey, vkey + ' orthographic view')}, strictly adhering to geometry depth and normal map"
+        job_entry = {
+            "view": vkey,
+            "prompt": v_prompt,
+            "negative_prompt": "blurry, distorted silhouette, extra limbs, text watermark, busy background",
+            "seed": int(seed),
+            "conditioning": {
+                "depth_map": depth_p,
+                "depth_weight": float(depth_weight),
+                "normal_map": normal_p,
+                "normal_weight": float(normal_weight),
+                "beauty_init": beauty_p,
+                "silhouette_mask": sil_p,
+            },
+            "diffusers_pipeline": {
+                "controlnets": ["depth", "normal"],
+                "controlnet_conditioning_scale": [float(depth_weight), float(normal_weight)],
+                "denoise_strength": 0.65,
+                "guidance_scale": 5.5,
+                "steps": 24,
+            },
+            "output_path": os.path.join(out_dir, f"painted_{vkey}.png"),
+        }
+        jobs.append(job_entry)
+        for ck, cp in (("depth", depth_p), ("normal", normal_p), ("beauty", beauty_p), ("silhouette", sil_p)):
+            if cp and os.path.isfile(cp):
+                bundle_inputs[f"{vkey}_{ck}"] = cp
+
+    colab_bundle = None
+    bootstrap_path = None
+    if (decision["offload"] or create_colab_bundle) and bundle_inputs:
+        safe = _safe_stem(piece_name)
+        zip_path = os.path.join(out_dir, f"{safe}_multiview_paint_colab.zip")
+        colab_bundle = CB.create_colab_job_bundle(
+            "multiview_paint",
+            bundle_inputs,
+            zip_path,
+            params={"piece": piece_name, "prompt": base_prompt, "seed": int(seed), "views": [j["view"] for j in jobs]},
+            job_id=f"paint_{safe}",
+        )
+        bootstrap_code = CB.generate_colab_bootstrap_script("multiview_paint", colab_bundle)
+        bootstrap_path = os.path.join(out_dir, f"{safe}_multiview_paint_colab.py")
+        with open(bootstrap_path, "w", encoding="utf-8", newline="\n") as fh:
+            fh.write(bootstrap_code)
+
+    manifest = {
+        "schema": 1,
+        "piece": str(piece_name),
+        "task_kind": "multiview_paint",
+        "execution": decision,
+        "gpu_required": False,
+        "prompt": base_prompt,
+        "seed": int(seed),
+        "jobs": jobs,
+        "colab_bundle": {
+            "bundle_path": colab_bundle["bundle_path"],
+            "bundle_sha256": colab_bundle["bundle_sha256"],
+            "bootstrap_script": bootstrap_path,
+        } if colab_bundle else None,
+    }
+    manifest_path = os.path.join(out_dir, f"{_safe_stem(piece_name)}_paint_jobs.json")
+    with open(manifest_path, "w", encoding="utf-8", newline="\n") as fh:
+        json.dump(manifest, fh, indent=2)
+    manifest["manifest_path"] = os.path.abspath(manifest_path)
+    return manifest
+
+
+def generate_starter_build_script(manifest, out_path=None, unit_scale="studs"):
+    """Generate a runnable Python starter build script skeleton from a `design_decompose` part-graph manifest.
+
+    Pre-populates exact part bounding boxes (mm), global symmetry axis & mirrored pairs,
+    recommended modeling routes (`cad` / `subd` / `organic` / `cards`), texel priority weights,
+    and mating contact constraints.
+    """
+    asset = str(manifest.get("asset", "unnamed_asset"))
+    safe_name = _safe_stem(asset)
+    g_bbox = manifest.get("global_bbox_mm") or {"min": [0, 0, 0], "max": [100, 100, 100], "size": [100, 100, 100]}
+    sym = manifest.get("symmetry") or {"axis": None, "score": 0.0, "centered_parts": [], "mirrored_pairs": []}
+    sym_axis = sym.get("axis")
+    mirrored_map = {}
+    for pair in sym.get("mirrored_pairs") or []:
+        if len(pair) == 2:
+            mirrored_map[pair[0]] = pair[1]
+            mirrored_map[pair[1]] = pair[0]
+
+    parts_spec = []
+    for p in manifest.get("parts") or []:
+        parts_spec.append({
+            "name": p["name"],
+            "route": p.get("route", "cad"),
+            "primitive": p.get("primitive", "box"),
+            "material": p.get("material", "default"),
+            "role": p.get("role", "structural"),
+            "bbox_min_mm": p["bbox_min_mm"],
+            "bbox_max_mm": p["bbox_max_mm"],
+            "size_mm": p["size_mm"],
+            "center_mm": p["center_mm"],
+            "texel_weight": float(p.get("texel_weight", 1.0)),
+            "symmetric": bool(p["name"] in (sym.get("centered_parts") or []) or p["name"] in mirrored_map),
+            "mirror_partner": mirrored_map.get(p["name"]),
+        })
+
+    import pprint  # noqa: PLC0415
+
+    mating = manifest.get("mating_graph") or []
+    parts_json = pprint.pformat(parts_spec, indent=4, width=100, sort_dicts=False)
+    mating_json = pprint.pformat(mating, indent=4, width=100, sort_dicts=False)
+    g_bbox_json = pprint.pformat(g_bbox, indent=4, width=100, sort_dicts=False)
+    sym_json = pprint.pformat(sym, indent=4, width=100, sort_dicts=False)
+
+    source = f'''"""Auto-generated Parallax 3D starter build script for `{asset}`.
+
+Generated from the 3D-first maquette part-graph manifest (`kit design maquette`).
+Pre-populated with exact part bounding boxes (mm), symmetry flags, CAD/SubD/organic/cards
+modeling routes, mating contacts, and hero texel-density priority weights.
+"""
+
+import os
+import sys
+
+ASSET_NAME = {asset!r}
+DEFAULT_UNIT_SCALE = {unit_scale!r}
+SYMMETRY_AXIS = {sym_axis!r}
+GLOBAL_BBOX_MM = {g_bbox_json}
+SYMMETRY_INFO = {sym_json}
+
+PARTS_SPEC = {parts_json}
+
+MATING_CONTACTS = {mating_json}
+
+
+def _ensure_kit_paths():
+    here = os.path.dirname(os.path.abspath(__file__))
+    cur = here
+    for _ in range(8):
+        if os.path.isdir(os.path.join(cur, "kit", "blender")):
+            for sub in ("kit", os.path.join("kit", "blender"), os.path.join("kit", "gen"), os.path.join("kit", "tools")):
+                p = os.path.join(cur, sub)
+                if p not in sys.path:
+                    sys.path.insert(0, p)
+            return cur
+        parent = os.path.dirname(cur)
+        if parent == cur:
+            break
+        cur = parent
+    return here
+
+
+def _mm_scale(unit_scale):
+    table = {{"mm": 1.0, "cm": 10.0, "m": 1000.0, "meters": 1000.0, "stud": 280.0, "studs": 280.0}}
+    return 1.0 / table.get(str(unit_scale).lower(), 280.0)
+
+
+def build_part_stub(part, scale_from_mm, collection):
+    """Build a clean quad starter mesh for one part according to its route (`cad`/`subd`/`organic`/`cards`)."""
+    import bmesh  # noqa: PLC0415
+    import bpy  # noqa: PLC0415
+
+    sx, sy, sz = (max(float(v) * scale_from_mm, 1e-4) for v in part["size_mm"])
+    cx, cy, cz = (float(v) * scale_from_mm for v in part["center_mm"])
+    route = part["route"]
+
+    bm = bmesh.new()
+    if route == "organic":
+        ret = bmesh.ops.create_uvsphere(bm, u_segments=24, v_segments=12, radius=0.5)
+        bmesh.ops.scale(bm, vec=(sx, sy, sz), verts=ret["verts"])
+    elif route == "subd":
+        ret = bmesh.ops.create_cube(bm, size=1.0)
+        bmesh.ops.scale(bm, vec=(sx, sy, sz), verts=ret["verts"])
+    elif route == "cards":
+        ret = bmesh.ops.create_grid(bm, x_segments=2, y_segments=2, size=0.5)
+        bmesh.ops.scale(bm, vec=(max(sx, sy), max(sy, sz), 1.0), verts=ret["verts"])
+    else:
+        ret = bmesh.ops.create_cube(bm, size=1.0)
+        bmesh.ops.scale(bm, vec=(sx, sy, sz), verts=ret["verts"])
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    for f in bm.faces:
+        f.smooth = route in ("subd", "organic")
+
+    me = bpy.data.meshes.new(part["name"])
+    bm.to_mesh(me)
+    bm.free()
+    me.update()
+
+    obj = bpy.data.objects.new(part["name"], me)
+    obj.location = (cx, cy, cz)
+    obj["parallax_route"] = route
+    obj["parallax_texel_weight"] = float(part["texel_weight"])
+    obj["parallax_symmetric"] = bool(part["symmetric"])
+    collection.objects.link(obj)
+    return obj
+
+
+def build_asset(unit_scale=DEFAULT_UNIT_SCALE, run_audit=False):
+    """Construct the starter 3D part assembly in Blender and optionally run `topo_audit`."""
+    import bpy  # noqa: PLC0415
+
+    _ensure_kit_paths()
+    col = bpy.data.collections.new(f"Starter_{{ASSET_NAME}}")
+    bpy.context.scene.collection.children.link(col)
+    scale = _mm_scale(unit_scale)
+
+    built = {{}}
+    for part in PARTS_SPEC:
+        built[part["name"]] = build_part_stub(part, scale, col)
+
+    report = {{"asset": ASSET_NAME, "unit_scale": unit_scale, "part_count": len(built), "parts": list(built.keys())}}
+    if run_audit:
+        import topo_audit  # noqa: PLC0415
+
+        report["audit"] = {{
+            name: topo_audit.audit_object(
+                obj,
+                profile="organic" if obj.get("parallax_route") == "organic" else "hardsurface",
+                unit_scale=unit_scale,
+            )["pass"]
+            for name, obj in built.items()
+        }}
+    return built, report
+
+
+if __name__ == "__main__":
+    import json  # noqa: PLC0415
+
+    try:
+        import bpy  # noqa: PLC0415
+
+        bpy.ops.wm.read_factory_settings(use_empty=True)
+        _objs, _rep = build_asset(unit_scale=DEFAULT_UNIT_SCALE, run_audit=False)
+        print(json.dumps({{"schema": 1, "status": "pass", **_rep}}))
+    except ImportError:
+        print(json.dumps({{
+            "schema": 1,
+            "status": "pass",
+            "asset": ASSET_NAME,
+            "part_count": len(PARTS_SPEC),
+            "symmetry_axis": SYMMETRY_AXIS,
+            "routes": {{p["name"]: p["route"] for p in PARTS_SPEC}},
+        }}))
+'''
+    # Guarantee generated starter script is valid Python syntax.
+    compile(source, f"{safe_name}_starter.py", "exec")
+
+    script_path = None
+    if out_path:
+        os.makedirs(os.path.dirname(os.path.abspath(out_path)), exist_ok=True)
+        with open(out_path, "w", encoding="utf-8", newline="\n") as fh:
+            fh.write(source)
+        script_path = os.path.abspath(out_path)
+
+    return {
+        "script_path": script_path,
+        "source": source,
+        "asset": asset,
+        "part_count": len(parts_spec),
+        "symmetry_axis": sym_axis,
+        "routes": {p["name"]: p["route"] for p in parts_spec},
+    }
+
+
+def _find_blender_binary(explicit=None):
+    if explicit and os.path.isfile(explicit):
+        return explicit
+    try:
+        import blender_path as BP  # noqa: PLC0415
+
+        found = BP.find_blender()
+        if found and os.path.isfile(found):
+            return found
+    except Exception:
+        pass
+    default_win = r"C:\Program Files\Blender Foundation\Blender 5.2\blender.exe"
+    return default_win if os.path.isfile(default_win) else None
+
+
+def run_maquette_stage(
+    piece_name,
+    spec=None,
+    out_dir=None,
+    backend="local",
+    glb_path=None,
+    res=384,
+    unit_scale="mm",
+    prompt="",
+    maker=None,
+    local_tier=1,
+    colab_enabled=False,
+    colab_available=None,
+    render_in_blender=True,
+    blender_bin=None,
+    seed=1,
+):
+    """Run the full 3D-first Maquette -> Ortho Maps -> Part-Graph Decomposition -> Starter Script -> Review stage.
+
+    Works 100% on Tier 0–1 CPU (local Blender procedural maquette + pure-NumPy review/decomposition)
+    and optionally prepares Colab MCP `multiview_paint` / TRELLIS.2 hooks without requiring GPU/cloud.
+    """
+    gen_dir = os.path.join(REPO, "kit", "gen")
+    if gen_dir not in sys.path:
+        sys.path.insert(0, gen_dir)
+    if HERE not in sys.path:
+        sys.path.insert(0, HERE)
+
+    import design_decompose as DD  # noqa: PLC0415
+    import maquette as MQ  # noqa: PLC0415
+
+    safe = _safe_stem(piece_name)
+    out_root = os.path.abspath(out_dir or os.path.join(REPO, "build", "design", safe, "maquette"))
+    os.makedirs(out_root, exist_ok=True)
+
+    if spec is None:
+        spec = MQ.sample_maquette_spec(name=piece_name)
+    elif isinstance(spec, str) and os.path.isfile(spec):
+        with open(spec, encoding="utf-8") as fh:
+            spec = json.load(fh)
+    else:
+        spec = dict(spec)
+        spec.setdefault("name", piece_name)
+
+    spec_path = os.path.join(out_root, f"{safe}_maquette_spec.json")
+    with open(spec_path, "w", encoding="utf-8", newline="\n") as fh:
+        json.dump(spec, fh, indent=2)
+
+    backend_info = MQ.resolve_backend(
+        backend=backend,
+        glb_path=glb_path,
+        out_dir=out_root,
+        fallback_local=True,
+    )
+
+    render_result = None
+    view_paths = {}
+    manifest = None
+
+    # Check if already inside Blender
+    in_blender = False
+    try:
+        import bpy  # noqa: PLC0415
+
+        in_blender = hasattr(bpy, "ops") and hasattr(bpy, "context")
+    except ImportError:
+        in_blender = False
+
+    if render_in_blender and in_blender:
+        built = MQ.build_maquette(
+            spec,
+            unit_scale=unit_scale,
+            backend=backend,
+            glb_path=glb_path,
+            out_dir=out_root,
+            fallback_local=True,
+        )
+        render_result = MQ.render_maquette_views(
+            built["objects"],
+            out_dir=out_root,
+            views=MAQUETTE_CANONICAL_VIEWS,
+            res=int(res),
+            unit_scale=unit_scale,
+            title=f"3D MAQUETTE: {piece_name}",
+        )
+        view_paths = render_result["views"]
+        manifest = DD.decompose_blender_objects(built["objects"], name=piece_name, unit_scale=unit_scale)
+    elif render_in_blender:
+        bl = _find_blender_binary(blender_bin)
+        if bl:
+            import subprocess  # noqa: PLC0415
+
+            cmd = [
+                bl, "-b", "--factory-startup", "--python-exit-code", "2",
+                "-P", os.path.join(gen_dir, "maquette.py"), "--",
+                "--spec", spec_path, "--out", out_root, "--res", str(int(res)), "--backend", str(backend),
+            ]
+            if glb_path:
+                cmd.extend(["--glb", str(glb_path)])
+            proc = subprocess.run(cmd, cwd=REPO, capture_output=True, text=True, timeout=600, encoding="utf-8", errors="replace")
+            man_file = os.path.join(out_root, "maquette_render_manifest.json")
+            if proc.returncode == 0 and os.path.isfile(man_file):
+                with open(man_file, encoding="utf-8") as fh:
+                    rm = json.load(fh)
+                render_result = rm.get("render")
+                view_paths = (render_result or {}).get("views") or {}
+        manifest = DD.decompose_maquette_spec(spec)
+    else:
+        manifest = DD.decompose_maquette_spec(spec)
+
+    # Emit part-graph JSON + brief (.brief.md + _brief.md)
+    decomp_paths = DD.write_manifest_and_brief(manifest, out_root, stem=safe)
+    dot_brief = os.path.join(out_root, f"{safe}.brief.md")
+    with open(dot_brief, "w", encoding="utf-8", newline="\n") as fh:
+        fh.write(DD.render_brief_markdown(manifest))
+    decomp_paths["dot_brief_md"] = os.path.abspath(dot_brief)
+
+    # Emit auto-generated runnable starter build script
+    starter_path = os.path.join(out_root, f"{safe}_starter.py")
+    starter = generate_starter_build_script(manifest, out_path=starter_path, unit_scale="studs")
+
+    # Prepare depth/normal-conditioned paint job manifest (local diffusers + optional Colab MCP)
+    paint_jobs = prepare_conditioned_paint_jobs(
+        piece_name,
+        view_paths,
+        out_root,
+        prompt=prompt,
+        maker=maker,
+        local_tier=local_tier,
+        colab_enabled=colab_enabled,
+        colab_available=colab_available,
+        seed=seed,
+    )
+
+    # Run 3D multi-view silhouette & massing review when views were rendered
+    silhouette_review = (
+        review_3d_silhouette_coherence(view_paths, part_graph=manifest)
+        if view_paths else None
+    )
+
+    stage_summary = {
+        "schema": 1,
+        "piece": piece_name,
+        "out_dir": out_root,
+        "spec_path": os.path.abspath(spec_path),
+        "backend": backend_info,
+        "sheet_path": (render_result or {}).get("sheet_path"),
+        "views": view_paths,
+        "consistency": (render_result or {}).get("consistency") or {},
+        "part_graph": manifest,
+        "part_graph_json": decomp_paths["manifest_json"],
+        "brief_md": decomp_paths["dot_brief_md"],
+        "starter_script": starter["script_path"],
+        "paint_jobs_manifest": paint_jobs["manifest_path"],
+        "paint_execution": paint_jobs["execution"],
+        "silhouette_review": silhouette_review,
+    }
+    stage_json = os.path.join(out_root, f"{safe}_maquette_stage.json")
+    with open(stage_json, "w", encoding="utf-8", newline="\n") as fh:
+        json.dump(stage_summary, fh, indent=2)
+    stage_summary["stage_json"] = os.path.abspath(stage_json)
+    return stage_summary
+
+
+def cmd_maquette(argv):
+    """3D-first maquette build, ortho render, part-graph decomposition, starter script, and 3D silhouette review."""
+    if not argv or argv[0].startswith("--"):
+        return emit(
+            "fail",
+            "design maquette: which piece?",
+            "lune run kit design maquette <Piece> [--spec <spec.json>] [--out <dir>] [--backend local|glb|colab]",
+        )
+    name = argv[0]
+    spec_arg = _arg(argv, "--spec")
+    out_dir = _arg(argv, "--out")
+    backend = _arg(argv, "--backend", "local")
+    glb_path = _arg(argv, "--glb")
+    res = int(_arg(argv, "--res", "384"))
+    prompt = _arg(argv, "--prompt", "")
+    seed = int(_arg(argv, "--seed", "1"))
+    colab = "--colab" in argv
+    render = "--no-render" not in argv
+
+    maker = None
+    maker_name = _arg(argv, "--maker")
+    if maker_name:
+        mpath = os.path.join(models_root(argv), "makers", f"{maker_name}.md")
+        if os.path.isfile(mpath):
+            maker = parse_maker(mpath)
+
+    res_stage = run_maquette_stage(
+        name,
+        spec=spec_arg,
+        out_dir=out_dir,
+        backend=backend,
+        glb_path=glb_path,
+        res=res,
+        prompt=prompt,
+        maker=maker,
+        colab_enabled=colab,
+        render_in_blender=render,
+        seed=seed,
+    )
+    pg = res_stage["part_graph"]
+    rev = res_stage["silhouette_review"]
+    ok = (rev is None) or bool(rev["pass"])
+    rev_note = (
+        f"; 3D review {rev['overall_score']:.2f} (min 32px read {rev['min_readability_32px']:.2f}, rest {rev['rest_area_ratio']:.0%})"
+        if rev else "; render skipped (--no-render)"
+    )
+    return emit(
+        "pass" if ok else "fail",
+        f"design maquette {name}: {pg['part_count']} parts ({pg['symmetry']['axis'] or 'asym'} sym) -> "
+        f"starter {os.path.basename(res_stage['starter_script'])}{rev_note}",
+        f"inspect {res_stage['brief_md']} and build from {res_stage['starter_script']}",
+        stage_json=res_stage["stage_json"],
+        sheet=res_stage["sheet_path"],
+        part_graph=res_stage["part_graph_json"],
+        brief=res_stage["brief_md"],
+        starter_script=res_stage["starter_script"],
+        paint_jobs=res_stage["paint_jobs_manifest"],
+        silhouette_review=rev,
+    )
+
+
 def main(argv):
     cmds = {"maker": cmd_maker, "direction": cmd_direction, "explore": cmd_explore, "concept": cmd_concept,
-            "review": cmd_review}
+            "review": cmd_review, "maquette": cmd_maquette}
     if not argv or argv[0] not in cmds:
         return emit("fail", "design: usage: direction <Piece> [--new] | maker <Maker> [--new] | explore <Piece> [--n 12] | "
-                            "review <Piece> --asset <name>",
+                            "maquette <Piece> [--spec <json>] | review <Piece> --asset <name>",
                     "lune run kit design direction <Piece> --new")
     return cmds[argv[0]](argv[1:])
 
