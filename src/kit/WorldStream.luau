@@ -15,11 +15,23 @@
 -- that must not show bare ground sets StreamingIntegrityMode PauseOutsideLoadedArea, which the world lane's lock
 -- asks of any world whose players move faster than a walk.
 -- `deps` (optional, last) stands in for the engine in the kit's own spec, which runs this file as it is:
---   { root(), request(player, pos, timeout), place(character, pos), now(), warn(text) }
+--   { root(), request(player, pos, timeout), place(character, pos), now(), warn(text), preloadTerrain?(pos) }
 local WorldStream = {}
 
 WorldStream.TIMEOUT = 5 -- seconds Roblox is given to bring the ground in before the player is moved all the same
 WorldStream.LIFT = 3 -- studs: the character's middle stands this far over the arrival's point (an R6 rig's hip)
+
+local function preloadTerrainDefault(pos: any)
+	if script and script.Parent then
+		local module = script.Parent:FindFirstChild("TerrainStream")
+		if module then
+			local ts = (require :: any)(module)
+			if type(ts) == "table" and type(ts.preloadAt) == "function" then
+				ts.preloadAt(pos)
+			end
+		end
+	end
+end
 
 local function engine(): any
 	local Workspace = game:GetService("Workspace")
@@ -27,6 +39,7 @@ local function engine(): any
 		root = function()
 			return Workspace:FindFirstChild("KitWorld")
 		end,
+		preloadTerrain = preloadTerrainDefault,
 		request = function(player: any, pos: any, timeout: number)
 			player:RequestStreamAroundAsync(pos, timeout)
 		end,
@@ -43,6 +56,12 @@ local function ask(deps: any, player: any, name: string): (any, boolean, string?
 	local part = WorldStream.arrivals(deps)[name]
 	if not part then
 		return nil, false, `no arrival "{name}" in this world (its blueprint's "streaming.arrivals" names them)`
+	end
+	if type(deps.preloadTerrain) == "function" then
+		local okPre, errPre = pcall(deps.preloadTerrain, part.Position)
+		if not okPre then
+			deps.warn(`[WorldStream] arrival "{name}": terrain preload failed ({tostring(errPre)})`)
+		end
 	end
 	local began = deps.now()
 	local ok, err = pcall(deps.request, player, part.Position, WorldStream.TIMEOUT)
