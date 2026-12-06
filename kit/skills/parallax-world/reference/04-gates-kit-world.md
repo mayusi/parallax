@@ -1,4 +1,4 @@
-<!-- reference for the parallax-world route card; verbatim from the skill page (2026-10-16) -->
+<!-- reference for the parallax-world route card: gates, nav audit, perf budgets, streaming & HLOD (Parallax v3.2) -->
 
 ## Gates (kit world)
 Errors: unknown palette/material, size outside 0–2048, below the kill plane, spawn buried, > 10k parts, a building
@@ -35,3 +35,31 @@ the town itself is an error). "streaming": { "arrivals": [ { "name", "pos" } ] }
 with 5.5 studs of room over it. `require(ReplicatedStorage.kit.WorldStream).arrive(player, "Keep gate")` asks
 Roblox for the ground (Player:RequestStreamAroundAsync) BEFORE it moves the character; `.ahead` asks only.
 Roblox returns nothing on a timeout and promises nothing: a request that took the whole 5 s comes back "late".
+
+## Navigation Audit, WedgePart LOS, R6+R15 Capsules & Per-Cell Perf Budgets (`kit world nav`, `kit/world/nav_audit.py`)
+Run `lune run kit world nav <Name|blueprint.json> [--cell 256] [--rigs r6,r15] [--out DIR]` alongside `kit world check`:
+- **Triangle-exact `WedgePart` & mesh raycasts**: evaluates Roblox `WedgePart` slopes using their exact 8 outward-wound
+  triangles (full height at `+Z`, sloping down to `-Z`) instead of coarse voxel approximations, eliminating false
+  voxel-bloat sightline/LOS occlusions on roofs and ramps.
+- **3D R6 + R15 capsule sweeps**: sweeps stairs, ramps, and doorways against both rig profiles:
+  - `r6`: `radius = 1.0`, `height = 5.0`, `step = 1.0`, `max_slope_deg = 45.0`
+  - `r15`: `radius = 1.1`, `height = 5.5`, `step = 1.0`, `max_slope_deg = 45.0`
+  Any capsule snag (narrow doorway, low stairwell lintel, overly steep ramp) is a hard failure (`status: "fail"`).
+- **Per-cell Roblox performance budgets** (default streaming cell `256` studs): aggregates parts, estimated triangles,
+  shadow casters, lights, shadow-casting lights, particles, `SurfaceAppearance` counts, and estimated draw calls per
+  cell and flags hotspots exceeding default budgets:
+  - `parts <= 1500`
+  - `tris <= 150000`
+  - `shadow_casters <= 600`
+  - `lights <= 24`
+  - `shadow_lights <= 8`
+  - `draw_calls_est <= 250`
+
+## Per-Cell Merged HLOD Baking (`kit world hlod`, `kit/world/hlod_baker.py`)
+Run `lune run kit world hlod <Name|blueprint.json> [--out DIR] [--cell 256] [--max-tris 2000]` for large towns and
+open worlds:
+- Partitions visible non-backdrop architecture into `(cx, cz)` streaming cells (default `256` studs).
+- Merges per-cell silhouettes into low-poly proxy meshes strictly bounded to `<= max_tris` (default `2000` tris) and
+  `<= 2048` studs per axis (`format: "parallax_hlod_mesh_v1"`).
+- Packs all cells onto a single shared `hlod_skyline_atlas.png` and emits `hlod_manifest.json`
+  (`format: "parallax_hlod_manifest_v1"`) to keep far-horizon draw calls minimal alongside `StreamingEnabled`.

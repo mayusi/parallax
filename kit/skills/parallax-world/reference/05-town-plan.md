@@ -1,11 +1,11 @@
-<!-- reference for the parallax-world route card: the town-plan generator (2026-11-13, the world methods audit) -->
+<!-- reference for the parallax-world route card: the town-plan generator (Parallax v3.2) -->
 
 ## A town by plan (`"town"` step, `kit world town <Name>`)
 
 The `city` generator is a regular grid of box buildings. A `town` step is a PLAN, made the way old towns stand, and
 expanded by the compiler into steps it already knows (floor, building, wall, fit) — so the check, the look and the
-Studio stage read a town like any other world. Code: `kit/lib/worldtown.luau` (pure, seeded); the page:
-`kit/world/townplan.py`.
+Studio stage read a town like any other world. Code: `kit/lib/worldtown.luau` (pure, seeded) over the engine-agnostic
+2D geometry/SAT core in `kit/core/world/town_geom.luau`; the plan page: `kit/world/townplan.py`.
 
 ```json
 { "town": { "name": "Old Town", "center": [0, 0, 0], "area": [320, 320], "seed": 7, "gates": ["S", "E"],
@@ -160,7 +160,7 @@ lune run kit world look <Name>                   # the town from its stations, i
   another list in `<worlds>/meshes`, already cuts differently is refused: give that town its own prefix.
 - How many meshes (measured on 256 x 224 towns): 40-60 houses of 24-35 types with `"floorHeights": [14]`, 30-42
   with two storey heights. Fewer types: one storey height, one lot depth, a narrower `"lots": { "width": [20, 24] }`.
-- Known, not yet right (board card y39y): the mesh's stone face stands 0.45 studs inside the invisible wall you
+- Known limitation (legacy `gothic_house` whole-house skins): the mesh's stone face stands 0.45 studs inside the invisible wall you
   collide with (the mesh takes its width as its outer face, the building as its walls' centre lines); a flank
   window's surround is drawn on the wrong plane; hood moulds read as awnings at eye level.
 - `"facade": true` (a town with `"skins"` must say it, or `"facade": false`: the build stops without the word):
@@ -178,10 +178,18 @@ lune run kit world look <Name>                   # the town from its stations, i
   roof, chimney; 10 to 240 triangles each) and files each one's kind, storey height, opening and box. NOT built
   yet: a shopfront, corner quoins (a notch 0.6 studs square stays open at each corner), one shared texture
   sheet for all modules (each has its own 1,024 px picture today).
-- Roblox shows a mesh only after it is uploaded (`kit upload`, each picture judged first). Until then a skinned
-  house shows its own plain walls and roof in a game build (the runtime's stand-in: `src/kit/WorldMeshes.luau`), `kit world studio`'s scratch
-  place shows the plain blockout instead, and the meshes are seen in the Blender look and the web viewer.
+- **Multi-style modular kits & street dressing**: beyond the legacy `gothic_house` / `gothic_module` recipes, use
+  `kit world arch <list|build|trims|facade> [<style>]` (`kit/world/arch_kit.py` + 6 style packs in
+  `kit/world/style_packs/`: `medieval_stone`, `japanese_timber`, `cyberpunk_concrete`, `modern_urban`,
+  `desert_sandstone`, `scifi_industrial`) for 2-sheet PBR trim atlases and bevelled modular pieces, and
+  `kit world dress <spec.json>` (`kit/world/interior_dresser.py`) for semantic interiors and clustered street vignettes
+  keeping `>= 7.5`-stud footpaths clear.
+- Roblox shows a mesh as a native `MeshPart` + `SurfaceAppearance` (`kit/engines/roblox/world/meshpart_emitter.luau`)
+  once uploaded (`kit upload`, each picture judged first). Until then a skinned house shows its own plain walls and
+  roof in a game build (the runtime's stand-in: `src/kit/WorldMeshes.luau`), offline scratch builds show the plain
+  blockout instead, and the meshes are seen in the Blender look and the web viewer.
 
-Not in this version (say so, do not work round it): streets run on the two axes only (the building generator cannot
-turn a house); the town stands on level ground (`"ground": true` is not followed); one square, one landmark; a
-later scatter / forest step does not know the town's streets (give it `"avoid"` circles).
+Not in this version (say so, do not work round it): `"turn"` on the `town` step itself (use `"bend"` for non-axial
+streets); `"ground": true` on the `town` step (use `"slope"` for tilted hillsides, or stamp hillside pads/retaining
+walls via `kit world stamp` / `terrain_stamp.py`); one square, one landmark; a later scatter / forest step does not
+know the town's streets (give it `"avoid"` circles).

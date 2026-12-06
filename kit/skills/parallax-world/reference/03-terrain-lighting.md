@@ -1,4 +1,4 @@
-<!-- reference for the parallax-world route card; verbatim from the skill page (2026-10-16) -->
+<!-- reference for the parallax-world route card: terrain, stamping, tiling & compiled lighting (Parallax v3.2) -->
 
 ## Terrain + lighting
 ```json
@@ -114,7 +114,7 @@ the same map. Without paint, heightmap `layers` paint by height and slope (later
 `[{ "material": "Sand", "minHeight": 12, "maxHeight": 16, "maxSlope": 18 }, { "material": "Ground", "minHeight": 120 }]`.
 `"terrainColors": { "Grass": [112, 122, 58], ... }` and `"water": { "color", "transparency", "waveSize", "waveSpeed",
 "reflectance" }` at the blueprint's top. Designed land: `kit world terrain <Name> --design <file>` (rim / plateau / basin /
-hill / ridge / ramp / dunes (crescents with a steep lee face: run it with --erosion 0) / ring shapes + a domain warp, then erosion) — example `games/SampleRegion/assets/worlds/terrain/SampleRegion.design.json`; far mountains around a map: a second, coarse heightmap with `"backdrop": true` and a `ring` shape (`SampleRegionFar.design.json`).
+hill / ridge / ramp / dunes (crescents with a steep lee face: run it with --erosion 0) / ring shapes + a domain warp, then erosion) — e.g. `games/<Name>/assets/worlds/terrain/<World>.design.json`; far mountains around a map: a second, coarse heightmap with `"backdrop": true` and a `ring` shape (`<World>Far.design.json`).
 Heightmap samples ride inside the world model (`KitTerrain<i>_<k>` ModuleScripts, chunked under Roblox's ~200k-character Source cap, joined then destroyed at run time) — the game, the check and the look all
 read the same heights. Applied at runtime by the kit's Environment (Rojo cannot carry terrain or lighting effects).
 
@@ -160,3 +160,42 @@ After `kit world terrain <Name>`, run `lune run kit world rivers <Name>` ONCE: D
 cells where the most water gathers (the top 1.2 %, never a cliff or the map edge; the biggest widened, specks under 8
 cells dropped) become the painted role "river" -> Water. LOOK at `<Name>.hm.rivers.png`. Re-running is stable, but it
 gives the previous river cells back as meadow: after a new terrain, run it on the fresh paint.
+
+## SDF Terrain Stamping, Erosion Protection & Seamless Tiling (`kit world stamp`, `kit/world/terrain_stamp.py`)
+`kit/world/terrain_stamp.py` handles oriented building pads, roadbeds, hillside contact structures, erosion protection
+masks, and large-world heightmap tiling (using the Parallax coordinate convention: `+X` east, `+Z` south, `+Y` up):
+
+- **Integrated with `kit world terrain`**:
+  - `--protect <spec.json>` builds a `[0, 1]` erosion protection mask from `{ pads?, roads?, zones? }` so stream-power
+    and droplet erosion never undercut planned town plateaus, building footprints, or roads.
+  - `--stamp-spec <spec.json>` applies oriented SDF building pads and roadbeds onto the finished heightmap after erosion.
+- **Standalone CLI (`lune run kit world stamp <stamp|mask|tile> ...`)**:
+  - `world stamp stamp <hm.json> --spec <spec.json> --out <out.hm.json> [--parts-out <parts.json>]` — stamps SDF pads
+    and roadbeds and optionally emits hillside **foundation skirts** and **retaining walls** (`skirts`, `retaining_walls`)
+    where pads cut into or stand above sloping ground.
+  - `world stamp mask <spec.json> [--n 129 --step 4 --out <mask.json>]` — generates and inspects the `[0, 1]` erosion
+    protection mask (`protected_pct`).
+  - `world stamp tile <hm.json> --out-dir <dir> --prefix <name> [--tile-studs 1024] [--overlap 1]` — slices a large
+    heightmap into seamless overlapping `<prefix>_r<r>_c<c>.hm.json` tiles plus `<prefix>.tiles.json`
+    (`format: "parallax_tiled_heightmap_v1"`), preserving paint roles, climate, and imagery metadata per tile.
+- **Blueprint `tiled_heightmap` op**:
+  ```json
+  { "tiled_heightmap": { "source": "assets/worlds/terrain/<Prefix>.tiles.json", "material": "Grass" } }
+  ```
+  Mounted in the blueprint `"terrain"` list (`kit/lib/environment.luau` + `kit/core/world/terrain_field.luau`). Tiled
+  heightmaps scale cleanly beyond the 250k-column single-heightmap cap while keeping untiled `heightmap` ops capped at
+  250k columns. Like `heightmap`, any `sdf` op must appear AFTER all `ground` / `heightmap` / `tiled_heightmap` ops.
+
+## Compiled Roblox Lighting, `LightingZones` & Studio Look (`lighting_compiler.luau`, `ZoneMood.luau`, `studio_look.py`)
+- **`kit/engines/roblox/world/lighting_compiler.luau`**: compiles neutral lighting intent (blueprint `lighting` preset
+  or overrides, `REFS.md` / `identity.json` haze/exposure/saturation/palette calibration, `colorscript` zone moods,
+  custom 6-face `Sky`, `Clouds`, and `DepthOfField`) into Roblox Rojo `Lighting` / `Atmosphere` / `Bloom` /
+  `ColorCorrection` / `SunRays` / `DepthOfField` / `Clouds` trees, normalized `LightingZone` descriptors, and
+  `Environment`-compatible tables.
+- **Smooth `LightingZones` (`src/kit/ZoneMood.luau`)**: spatial lighting zones compiled from `colorscript` or explicit
+  `zones` descriptors crossfade smoothly at runtime via radial weights (`ZoneMood.blendLightingZones`), blending
+  `Atmosphere`, `ColorCorrection`, `Bloom`, and `DepthOfField` as the player moves between areas.
+- **Studio-native look verification (`kit/world/studio_look.py`)**:
+  - `python kit/world/studio_look.py snippet <stations.json> <out.luau> --world <Name> [--blueprint <bp.json>] [--refs <identity.json>] [--colorscript <zones.json>]` — generates a Studio capture script running under real compiled Roblox `Lighting`, `Atmosphere`, `Clouds`, `Sky`, `DepthOfField`, and native `MeshPart`s.
+  - `python kit/world/studio_look.py compare <shots_dir> <identity.json>` — measures captured Studio PNGs directly against `REFS.md` / `identity.json` targets.
+  - `python kit/world/studio_look.py watch <shots_dir> --match <scratch_name> [--stations a,b,c] [--world <Name>] [--wait 240]` — watches Studio capture outputs during MCP runs.

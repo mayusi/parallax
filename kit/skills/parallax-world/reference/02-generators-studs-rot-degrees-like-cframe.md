@@ -139,7 +139,7 @@ measured along the whole line; a hard corner gets a corner post; a curved wall t
 { "path":      { "points": [[0, 128], [0, 70], [30, 40]], "y": 0.2, "width": 12, "mat": "path", "curb": { "height": 0.6, "width": 1 } } }
 { "breakable": { "name": "Crate", "size": [5, 5, 5], "pos": [30, 2.5, -30], "mat": "crate", "health": 40 } }   // KitBreakable + KitHealth
 { "spawn":     { "pos": [0, 0.75, 0], "mat": "spawnPad" } }
-// open-world generators (SampleRegion): "ground": true on any step = stand it on the terrain (structures sink 4 studs
+// open-world generators: "ground": true on any step = stand it on the terrain (structures sink 4 studs
 // so slopes never show a gap; "sink": false to stop); scatter / cover / forest also take slopeMax, above, below,
 // avoid [[x, z, r]]; path + "ground": true lays tilted 6-stud road pieces that follow the land
 { "tree":      { "pos": [x, 0, z], "height": 30, "style": "oak" | "dead" | "golden" | "erd", "seed": 1, "trunk": "bark", "leaves": "leaf" } }
@@ -320,3 +320,37 @@ a checked, levelled, textured mesh; it comes into the world meshes (the active g
 more than a quarter off its real height is a compile error unless "resize": true; another step that does is warned
 once. A scan never replaces a world mesh that was not scanned.
 kit/world/scan_world.py
+
+MODULAR MULTI-STYLE ARCHITECTURE (`kit world arch`, `kit/world/arch_kit.py` + `kit/world/style_packs/*.json`):
+Data-driven style packs replace one-off architectural scripts with reusable modular kits and tileable 2-sheet PBR trim
+atlases (`Color`, `Normal`, `Roughness`, <= 6 maps total):
+- `lune run kit world arch list` — lists the 6 built-in style packs:
+  - `medieval_stone` (4-stud grid, 14-stud floors, 1.2-stud walls — ashlar/cobble/slate/timber)
+  - `japanese_timber` (4-stud grid, 13-stud floors, 1.0-stud walls — plaster/ashlar plinth/kawara tile/wood)
+  - `cyberpunk_concrete` (4-stud grid, 14-stud floors, 1.2-stud walls — panels/metal/neon trims/glass)
+  - `modern_urban` (4-stud grid, 13.5-stud floors, 1.2-stud walls — brick/ashlar plinth/cornice/glass)
+  - `desert_sandstone` (4-stud grid, 13.5-stud floors, 1.4-stud walls — sandstone ashlar/plaster/terracotta/wood)
+  - `scifi_industrial` (4-stud grid, 14-stud floors, 1.2-stud walls — ribbed panels/metal/hazard trim/glass)
+- `lune run kit world arch trims <style> [--out DIR]` — synthesizes the 2-sheet PBR trim PNG maps
+  (`arch_<style>_<sheet>_{color,normal,roughness}.png`).
+- `lune run kit world arch build <style>` — builds 10 bevelled modular pieces bounded to strip UVs (`<= 4000` tris per
+  module, `35..70 px/stud` UV density, doorway clearance `>= 4.5 x 8.5` studs for R6 and R15 rigs).
+- `lune run kit world arch facade <style> [--bays 4] [--floors 2]` — composes a multi-storey modular facade layout.
+
+NATIVE MESHPART + SURFACEAPPEARANCE EMISSION (`kit/engines/roblox/world/meshpart_emitter.luau`):
+When a world mesh has an uploaded `meshId` (from `assets/ids.json`), the Roblox emitter outputs a native `MeshPart`
+with `CollisionFidelity` / `RenderFidelity` (via `src/kit/WorldMeshRules.luau`), a child `SurfaceAppearance` (or
+`TextureID` fallback), and `KitNativeMesh = true`. Non-colliding decorative meshes automatically receive
+`CanQuery = false`, `CanTouch = false`, and `CastShadow = false` unless explicitly overridden. When no `meshId` is
+uploaded yet (offline draft), it emits an invisible `KitMesh` `Part` placeholder so `src/kit/WorldMeshes.luau` /
+blockout geometry keeps visual and collision parity.
+
+SEMANTIC ROOM FURNISHING & CLUSTERED STREET VIGNETTES (`kit world dress`, `kit/world/interior_dresser.py`):
+`lune run kit world dress <spec.json> [--out out.json]` populates bare rooms and flat street lanes with cohesive
+furniture and street vignettes styled to any of the 6 style packs (`medieval_stone`, `japanese_timber`,
+`cyberpunk_concrete`, `modern_urban`, `desert_sandstone`, `scifi_industrial`):
+- **12 semantic room roles**: `tavern`, `bedroom`, `study`, `smithy`, `shop`, `shrine`, `guardroom`, `kitchen`, `hall`,
+  `storage`, `office`, `apartment` — placing wall anchors + centerpiece clusters while preserving doorway aprons and
+  `>= 4.0`-stud interior walk paths.
+- **Clustered street dressing**: populates street segments with curated side vignettes while strictly keeping
+  `>= 7.5`-stud central footpaths and doorway aprons clear for R6 and R15 movement.

@@ -28,23 +28,38 @@ A project names its engine in `kit.config.json` (or `parallax.config.json`):
 ```
 
 `roblox` is the default and the only engine with emitters today; `godot`, `unreal` and `unity` are recognised and
-answered with this roadmap. The planned layout separates the core from one emitter set per engine:
+answered with this roadmap. The engine seam is live for the world pipeline today, separating pure engine-agnostic core modules from thin per-engine
+emitters:
 
 ```text
 kit/
-  core/        engine-agnostic: governance, PROMPT-X, vault, board, DCC, vision, audio DSP
+  core/
+    world/                 engine-agnostic world core (live today):
+      math.luau            3D rotation, grid, and deterministic math helpers
+      skin.luau            building skin fit validation and season expansion
+      terrain_field.luau   heightmap/noise sampling, painted role lookup, and acoustic pass rules
+      town_geom.luau       2D town geometry, lot subdivision, rigid rotation, and SAT quad collision
   engines/
-    roblox/    Rojo .model.json / .rbxlx, Luau remotes, the Studio MCP bridge, Open Cloud
-    godot/     .tscn / .tres text compiler, glTF animation libraries, the Godot CLI / MCP, GDScript or C# runtime
-    unreal/    Unreal Python AssetImportTask, .umap / .uasset, Niagara / MetaSounds, Remote Control
-    unity/     C# AssetPostprocessor and .meta, Prefab / UXML / USS, Unity MCP, a runtime package
+    roblox/
+      world/               Roblox world emitters (live today):
+        rojo_emitter.luau      Rojo .model.json / .rbxlx parts, streaming cells, terrain chunks, scratch places
+        meshpart_emitter.luau  native MeshPart + SurfaceAppearance (or TextureID), perf flags, KitMesh offline fallback
+        lighting_compiler.luau Lighting/Atmosphere/Clouds/Sky/DepthOfField Rojo trees + LightingZone crossfades
+    godot/                 planned: .tscn / .tres text compiler, glTF animation libraries, Godot CLI / MCP, GDScript/C#
+    unreal/                planned: Unreal Python AssetImportTask, .umap / .uasset, Niagara / MetaSounds, Remote Control
+    unity/                 planned: C# AssetPostprocessor and .meta, Prefab / UXML / USS, Unity MCP, runtime package
 runtime/
   core/        pure rules and state machines
-  roblox/      today's src/kit/ wrappers
+  roblox/      today's src/kit/ wrappers (Environment, ZoneMood, WorldMeshes, WorldStream, RoadBed, ...)
   godot/       addons/parallax/
   unreal/      Plugins/Parallax/
   unity/       Packages/com.parallax.runtime/
 ```
+
+Shared engine-agnostic tooling outside `kit/core/world/` — governance, PROMPT-X, vault, board, DCC, vision, audio DSP,
+and the Python world tools (`terrain_stamp.py`, `nav_audit.py`, `arch_kit.py` + `style_packs/`, `interior_dresser.py`,
+`hlod_baker.py`) — also sits above the engine boundary and feeds neutral JSON/OBJ/FBX/PNG artifacts into any engine
+driver.
 
 ## The nine drivers
 
