@@ -1176,8 +1176,8 @@ def main(argv):
                           f"a snowline of {o['snowline']:g} beside it would be thrown away",
                           "next_action": "drop the snowline (set the climate's sea and lapse for where the snow starts), or drop the climate"}))
         return 1
-    # the river route BY DEFAULT: land from noise + thermal erosion alone is the route the owner's SampleRegion_terrain_v1
-    # verdict rules out, and kit world check's terrain route gate refuses it. Stream 80 / K 0.015 is the kit's recipe
+    # the river route BY DEFAULT: land from noise + thermal erosion alone lacks carved drainage channels,
+    # and kit world check's terrain route gate refuses it. Stream 80 / K 0.015 is the kit's recipe
     # (its river step alone cuts 6-25 % of the relief); real land (a design "dem") is river-carved already and the pass
     # over-carves it, so it takes none unless asked. --stream 0 still opts out (the gate then wants real land).
     if o["stream"] is None:

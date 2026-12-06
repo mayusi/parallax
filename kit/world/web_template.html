@@ -3,7 +3,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cinzel:wght@400;600&family=Cormorant+Garamond:ital,wght@0,400;0,500;0,600;1,400&display=swap">
 <style>
-/* kit world web — one world, one page. A single dark look on purpose (the Lands Between at dusk), so no light theme. */
+/* kit world web — one world, one page. A single dark dusk palette so world light reads cleanly. */
 :root {
   --ink: #0c0a08;
   --panel: rgba(16, 13, 9, 0.72);
@@ -145,6 +145,9 @@ kbd { font-family: ui-monospace, Consolas, monospace; font-size: 12px; border: 1
     <label><input type="checkbox" id="tShadow" checked> Shadows</label>
     <label><input type="checkbox" id="tGrass" checked> Grass</label>
     <label><input type="checkbox" id="tFx" checked> Particles</label>
+    <label><input type="checkbox" id="tNavHeatmap"> Nav heatmap</label>
+    <label><input type="checkbox" id="tNavMarkers"> Rig markers</label>
+    <label><input type="checkbox" id="tHlodBounds"> HLOD bounds</label>
   </div>
   <div class="links"><button class="chip" id="shaderBtn">The shaders</button><button class="chip" id="cleanBtn">Hide UI</button></div>
   <div id="stats">—</div>
@@ -775,8 +778,17 @@ void main() {
 }`;
 
 function wedgeGeometry() {
+  // True Roblox WedgePart ramp geometry: full height at +Z, sloping down to front edge at -Z
   const A = [-.5, -.5, -.5], B = [.5, -.5, -.5], C = [.5, -.5, .5], D = [-.5, -.5, .5], E = [-.5, .5, .5], F = [.5, .5, .5];
   const tris = [[A, B, C], [A, C, D], [D, C, F], [D, F, E], [A, E, F], [A, F, B], [A, D, E], [B, F, C]];
+  const p = [];
+  for (const t of tris) for (const v of t) p.push(...v);
+  const g = new T.BufferGeometry(); g.setAttribute("position", new T.Float32BufferAttribute(p, 3)); g.computeVertexNormals(); return g;
+}
+function cornerWedgeGeometry() {
+  // True Roblox CornerWedgePart pyramid geometry: apex at (+X, +Y, +Z) above square base at -Y
+  const A = [-.5, -.5, -.5], B = [.5, -.5, -.5], C = [.5, -.5, .5], D = [-.5, -.5, .5], P = [.5, .5, .5];
+  const tris = [[A, B, C], [A, C, D], [B, P, C], [C, P, D], [A, P, B], [D, P, A]];
   const p = [];
   for (const t of tris) for (const v of t) p.push(...v);
   const g = new T.BufferGeometry(); g.setAttribute("position", new T.Float32BufferAttribute(p, 3)); g.computeVertexNormals(); return g;
@@ -786,16 +798,18 @@ const SHAPE_GEO = {
   1: () => new T.CylinderGeometry(.5, .5, 1, 20, 1).rotateZ(-Math.PI / 2),
   2: () => new T.SphereGeometry(.5, 22, 14),
   3: () => wedgeGeometry(),
+  4: () => cornerWedgeGeometry(),
 };
 const partMat = new T.ShaderMaterial({ vertexShader: PART_VS, fragmentShader: PART_FS, uniforms: Object.assign({}, U, HEIGHT_U) });
 const PF = new Float32Array(bytes(W.parts.f).buffer), PU = bytes(W.parts.u), NPART = W.parts.count;
 const boxes = [];               // collidable boxes (walking, the grass mask, the map)
+const wedges = [];              // collidable WedgePart ramps (walkable slope height)
 const mapShapes = [];
 {
   const groups = new Map();
   const m4 = new T.Matrix4(), q = new T.Quaternion(), pv = new V3(), sv = new V3();
   for (let i = 0; i < NPART; i++) {
-    const shape = PU[i * 8] === 4 ? 0 : PU[i * 8], flags = PU[i * 8 + 6];
+    const rawShape = PU[i * 8], shape = SHAPE_GEO[rawShape] ? rawShape : 0, flags = PU[i * 8 + 6];
     const key = shape + ":" + (flags & 1);
     if (!groups.has(key)) groups.set(key, []);
     groups.get(key).push(i);
@@ -816,7 +830,10 @@ const mapShapes = [];
       if (!(flags & 1)) {
         const bb = new T.Box3(new V3(-.5, -.5, -.5), new V3(.5, .5, .5)).applyMatrix4(m4);
         const mat = W.materials[PU[u + 1]];
-        if (flags & 2 && alpha[j] < .9) boxes.push(bb);
+        if (flags & 2 && alpha[j] < .9) {
+          if (shape === 3) wedges.push({ bb, inv: m4.clone().invert(), mat: m4.clone() });
+          else boxes.push(bb);
+        }
         mapShapes.push({ bb, mat, shape, color: [PU[u + 2], PU[u + 3], PU[u + 4]], m: m4.clone(), size: sv.clone() });
       }
     });
@@ -933,12 +950,90 @@ for (const b of boxes) {
     const k = ck(cx, cz); let a = cells.get(k); if (!a) cells.set(k, (a = [])); a.push(b.min.y, b.max.y);
   }
 }
+function wedgeTopAt(x, z) {
+  let top = -1e9;
+  const probe = new V3();
+  for (const w of wedges) {
+    if (x < w.bb.min.x || x > w.bb.max.x || z < w.bb.min.z || z > w.bb.max.z) continue;
+    probe.set(x, (w.bb.min.y + w.bb.max.y) * .5, z).applyMatrix4(w.inv);
+    if (Math.abs(probe.x) <= .52 && Math.abs(probe.z) <= .52) {
+      const ly = clamp(probe.z, -.5, .5);
+      const worldPt = new V3(probe.x, ly, probe.z).applyMatrix4(w.mat);
+      if (worldPt.y > top) top = worldPt.y;
+    }
+  }
+  return top;
+}
 function groundUnder(x, z, feet) {
   let g = hAt(x, z);
   const wt = waterTopAt(x, z); if (wt > g) g = wt - 1.6;
+  const wy = wedgeTopAt(x, z); if (wy <= feet + 2.4 && wy > g) g = wy;
   const a = cells.get(ck(Math.floor(x / CELL), Math.floor(z / CELL)));
   if (a) for (let i = 0; i < a.length; i += 2) if (a[i + 1] <= feet + 2.4 && a[i + 1] > g) g = a[i + 1];
   return g;
+}
+
+// ------------------------------------------------------------------ diagnostic overlays: nav_audit heatmap, R6/R15 capsule failure markers, HLOD bounds
+const navHeatmapGroup = new T.Group(); navHeatmapGroup.name = "NavAuditHeatmap"; navHeatmapGroup.visible = false; scene.add(navHeatmapGroup);
+const navMarkerGroup = new T.Group(); navMarkerGroup.name = "NavAuditMarkers"; navMarkerGroup.visible = false; scene.add(navMarkerGroup);
+const hlodBoundsGroup = new T.Group(); hlodBoundsGroup.name = "HlodBounds"; hlodBoundsGroup.visible = false; scene.add(hlodBoundsGroup);
+{
+  const HEAT_HEX = { green: 0x22c55e, amber: 0xf59e0b, red: 0xef4444 };
+  if (W.navAudit && Array.isArray(W.navAudit.cells)) {
+    for (const c of W.navAudit.cells) {
+      const [x0, z0, x1, z1] = c.bounds;
+      const cw = Math.max(1, x1 - x0), cd = Math.max(1, z1 - z0), cx = (x0 + x1) * .5, cz = (z0 + z1) * .5;
+      const sub = 6, qGeo = new T.PlaneGeometry(cw, cd, sub, sub).rotateX(-Math.PI / 2);
+      const pa = qGeo.attributes.position;
+      for (let k = 0; k < pa.count; k++) {
+        const wx = cx + pa.getX(k), wz = cz + pa.getZ(k);
+        pa.setY(k, hAt(wx, wz) + 1.4);
+      }
+      qGeo.computeVertexNormals();
+      const hex = HEAT_HEX[c.status] || HEAT_HEX.green;
+      const fill = new T.Mesh(qGeo, new T.MeshBasicMaterial({ color: hex, transparent: true, opacity: .34, side: T.DoubleSide, depthWrite: false }));
+      fill.position.set(cx, 0, cz); fill.renderOrder = 4; fill.userData = c;
+      navHeatmapGroup.add(fill);
+      const yB = hAt(cx, cz) + 2.0;
+      const bPts = [new V3(x0, yB, z0), new V3(x1, yB, z0), new V3(x1, yB, z1), new V3(x0, yB, z1), new V3(x0, yB, z0)];
+      const line = new T.Line(new T.BufferGeometry().setFromPoints(bPts), new T.LineBasicMaterial({ color: hex, transparent: true, opacity: .9 }));
+      line.renderOrder = 5;
+      navHeatmapGroup.add(line);
+    }
+  }
+  if (W.navAudit && Array.isArray(W.navAudit.failures)) {
+    const capCache = {
+      r6: { rad: 1.0, h: 5.0, col: 0xff4d4f },
+      r15: { rad: 1.1, h: 5.5, col: 0xff9f1c },
+    };
+    for (const f of W.navAudit.failures) {
+      if (!f.at || f.at.length < 3) continue;
+      const cfg = capCache[f.rig] || capCache.r6;
+      const [fx, fy, fz] = f.at;
+      const holder = new T.Group(); holder.position.set(fx, fy, fz); holder.userData = f;
+      const mat = new T.MeshBasicMaterial({ color: cfg.col, transparent: true, opacity: .72, wireframe: false });
+      const cylH = Math.max(0.5, cfg.h - 2 * cfg.rad);
+      const body = new T.Mesh(new T.CylinderGeometry(cfg.rad, cfg.rad, cylH, 12), mat);
+      body.position.y = cfg.h * .5; holder.add(body);
+      const capGeo = new T.SphereGeometry(cfg.rad, 12, 8);
+      const bot = new T.Mesh(capGeo, mat); bot.position.y = cfg.rad; holder.add(bot);
+      const top = new T.Mesh(capGeo, mat); top.position.y = cfg.h - cfg.rad; holder.add(top);
+      const ring = new T.Mesh(new T.RingGeometry(cfg.rad * 1.1, cfg.rad * 1.65, 20).rotateX(-Math.PI / 2),
+        new T.MeshBasicMaterial({ color: cfg.col, side: T.DoubleSide, transparent: true, opacity: .9, depthWrite: false }));
+      ring.position.y = .25; ring.renderOrder = 6; holder.add(ring);
+      navMarkerGroup.add(holder);
+    }
+  }
+  if (W.hlod && Array.isArray(W.hlod.cells)) {
+    for (const h of W.hlod.cells) {
+      const [sx, sy, sz] = h.size, [cx, cy, cz] = h.center;
+      const edges = new T.EdgesGeometry(new T.BoxGeometry(Math.max(1, sx), Math.max(1, sy), Math.max(1, sz)));
+      const col = h.kind === "horizon" ? 0xa78bfa : 0x38bdf8;
+      const wf = new T.LineSegments(edges, new T.LineBasicMaterial({ color: col, transparent: true, opacity: .88 }));
+      wf.position.set(cx, cy, cz); wf.renderOrder = 5; wf.userData = h;
+      hlodBoundsGroup.add(wf);
+    }
+  }
 }
 function blocked(x, z, feet) {
   if (hAt(x, z) > feet + 2.4) return true;
@@ -1639,6 +1734,22 @@ const parchment = document.createElement("canvas"); parchment.width = parchment.
 function drawMap() {
   mctx.drawImage(parchment, 0, 0);
   const sx = MM / SPAN_X, sz = MM / SPAN_Z;
+  if (navHeatmapGroup.visible && W.navAudit && Array.isArray(W.navAudit.cells)) {
+    const HEAT_CSS = { green: "rgba(34,197,94,.38)", amber: "rgba(245,158,11,.45)", red: "rgba(239,68,68,.52)" };
+    for (const c of W.navAudit.cells) {
+      const [bx0, bz0, bx1, bz1] = c.bounds;
+      mctx.fillStyle = HEAT_CSS[c.status] || HEAT_CSS.green;
+      mctx.fillRect((bx0 - X0) * sx, (bz0 - Z0) * sz, (bx1 - bx0) * sx, (bz1 - bz0) * sz);
+    }
+  }
+  if (navMarkerGroup.visible && W.navAudit && Array.isArray(W.navAudit.failures)) {
+    for (const f of W.navAudit.failures) {
+      if (!f.at || f.at.length < 3) continue;
+      const mx = (f.at[0] - X0) * sx, my = (f.at[2] - Z0) * sz;
+      mctx.fillStyle = f.rig === "r15" ? "#ff9f1c" : "#ff4d4f";
+      mctx.beginPath(); mctx.arc(mx, my, 4.5, 0, 7); mctx.fill();
+    }
+  }
   for (const p of W.places || []) {
     const x = (p.pos[0] - X0) * sx, y = (p.pos[2] - Z0) * sz;
     if (p.kind === "grace") { const g = mctx.createRadialGradient(x, y, 0, x, y, 9); g.addColorStop(0, "rgba(255,240,190,1)"); g.addColorStop(.35, "rgba(240,190,90,.9)"); g.addColorStop(1, "rgba(240,190,90,0)"); mctx.fillStyle = g; mctx.beginPath(); mctx.arc(x, y, 9, 0, 7); mctx.fill(); }
@@ -1662,8 +1773,11 @@ mm.addEventListener("pointerdown", (e) => {
 // ------------------------------------------------------------------ the panel
 document.getElementById("time").addEventListener("input", (e) => setTime(parseFloat(e.target.value)));
 document.getElementById("view").addEventListener("change", (e) => (U.uView.value = parseInt(e.target.value, 10)));
-window.__kit = { U, PBR, scene, renderer, camera, travel };   // (inspection from a test harness: read-only use)
-const flag = (id, fn) => { const el = document.getElementById(id); el.addEventListener("change", () => fn(el.checked)); };
+window.__kit = {
+  U, PBR, scene, renderer, camera, travel,
+  overlays: { navHeatmap: navHeatmapGroup, navMarkers: navMarkerGroup, hlodBounds: hlodBoundsGroup },
+};   // (inspection from a test harness: read-only use)
+const flag = (id, fn) => { const el = document.getElementById(id); if (el) el.addEventListener("change", () => fn(el.checked)); };
 let bloomOn = true, shaftsOn = true;
 flag("tAtmo", (v) => (U.uAtmoOn.value = v ? 1 : 0));
 flag("tBloom", (v) => (bloomOn = v));
@@ -1671,6 +1785,12 @@ flag("tShafts", (v) => (shaftsOn = v));
 flag("tShadow", (v) => (U.uShadowOn.value = v ? 1 : 0));
 flag("tGrass", (v) => grass && (grass.visible = v));
 flag("tFx", (v) => fx.forEach((p) => (p.visible = v)));
+flag("tNavHeatmap", (v) => { navHeatmapGroup.visible = v; drawMap(); });
+flag("tNavMarkers", (v) => { navMarkerGroup.visible = v; drawMap(); });
+flag("tHlodBounds", (v) => { hlodBoundsGroup.visible = v; });
+if (!(W.navAudit && W.navAudit.cells && W.navAudit.cells.length)) { const el = document.getElementById("tNavHeatmap"); if (el) el.disabled = true; }
+if (!(W.navAudit && W.navAudit.failures && W.navAudit.failures.length)) { const el = document.getElementById("tNavMarkers"); if (el) el.disabled = true; }
+if (!(W.hlod && W.hlod.cells && W.hlod.cells.length)) { const el = document.getElementById("tHlodBounds"); if (el) el.disabled = true; }
 const openSheet = (id) => { document.querySelectorAll(".sheet").forEach((s) => (s.hidden = s.id !== id)); };
 document.getElementById("helpBtn").addEventListener("click", () => openSheet(document.getElementById("help").hidden ? "help" : ""));
 document.getElementById("shaderBtn").addEventListener("click", () => openSheet("shaderSheet"));
