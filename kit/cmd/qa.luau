@@ -311,6 +311,687 @@ function Qa.shapeStep(): Run.Step
 	})
 end
 
+-- ---------------------------------------------------------------- world v3.2 selftest gates
+local I3 = { { 1, 0, 0 }, { 0, 1, 0 }, { 0, 0, 1 } }
+local v32RunSeq = 0
+
+local function v32Dir(tag: string): string
+	v32RunSeq += 1
+	local dir = `{Config.build("selftest/world_v32")}/{tag}_{v32RunSeq}`
+	if fs.isDir(dir) then
+		fs.removeDir(dir)
+	end
+	Config.ensureDir(dir)
+	return dir
+end
+
+local function v32StairParts(zOffset: number): { any }
+	local steps = {}
+	for k = 1, 5 do
+		local h = k
+		table.insert(steps, {
+			name = "Step",
+			class = "Part",
+			pos = { k * 2 - 1, h / 2, zOffset },
+			size = { 2, h, 6 },
+			rot = I3,
+			collide = true,
+		})
+	end
+	return steps
+end
+
+local function v32NavFixture(mode: string): any
+	local floor = {
+		name = "Floor",
+		class = "Part",
+		pos = { 0, -1, 0 },
+		size = { 80, 2, 80 },
+		rot = I3,
+		collide = true,
+	}
+	if mode == "r15_tight_doorway" then
+		-- Clear opening width = 2.10 studs: passes R6 (diameter 2.0), fails R15 (diameter 2.2)
+		return {
+			name = "SelftestNavR15Tight",
+			parts = {
+				floor,
+				{
+					name = "NarrowWallL",
+					class = "Part",
+					pos = { -5.05, 5, 0 },
+					size = { 8, 10, 1.5 },
+					rot = I3,
+					collide = true,
+				},
+				{
+					name = "NarrowWallR",
+					class = "Part",
+					pos = { 5.05, 5, 0 },
+					size = { 8, 10, 1.5 },
+					rot = I3,
+					collide = true,
+				},
+			},
+		}
+	elseif mode == "low_stair_header" then
+		local parts = { floor }
+		for _, s in v32StairParts(0) do
+			table.insert(parts, s)
+		end
+		-- Over tread 4 (top y=4.0), header bottom at y=8.2 -> clear 4.2 < R6 5.0
+		table.insert(parts, {
+			name = "LowHeader",
+			class = "Part",
+			pos = { 7, 9.2, 0 },
+			size = { 4, 2, 8 },
+			rot = I3,
+			collide = true,
+		})
+		return { name = "SelftestNavLowStair", parts = parts }
+	elseif mode == "low_door_lintel" then
+		return {
+			name = "SelftestNavLowDoor",
+			parts = {
+				floor,
+				{
+					name = "GateWallL",
+					class = "Part",
+					pos = { -6, 5, 0 },
+					size = { 8, 10, 1.5 },
+					rot = I3,
+					collide = true,
+				},
+				{
+					name = "GateWallR",
+					class = "Part",
+					pos = { 6, 5, 0 },
+					size = { 8, 10, 1.5 },
+					rot = I3,
+					collide = true,
+				},
+				{
+					name = "LowLintel",
+					class = "Part",
+					pos = { 0, 5.6, 0 },
+					size = { 5, 2, 1.5 },
+					rot = I3,
+					collide = true,
+				},
+			},
+		}
+	elseif mode == "low_lintel" then
+		-- Combines low stairwell header (z=0) and low doorway lintel (z=20)
+		local parts = { floor }
+		for _, s in v32StairParts(0) do
+			table.insert(parts, s)
+		end
+		table.insert(parts, {
+			name = "LowHeader",
+			class = "Part",
+			pos = { 7, 9.2, 0 },
+			size = { 4, 2, 8 },
+			rot = I3,
+			collide = true,
+		})
+		table.insert(parts, {
+			name = "GateWallL",
+			class = "Part",
+			pos = { -6, 5, 20 },
+			size = { 8, 10, 1.5 },
+			rot = I3,
+			collide = true,
+		})
+		table.insert(parts, {
+			name = "GateWallR",
+			class = "Part",
+			pos = { 6, 5, 20 },
+			size = { 8, 10, 1.5 },
+			rot = I3,
+			collide = true,
+		})
+		table.insert(parts, {
+			name = "LowLintel",
+			class = "Part",
+			pos = { 0, 5.6, 20 },
+			size = { 5, 2, 1.5 },
+			rot = I3,
+			collide = true,
+		})
+		return { name = "SelftestNavLowLintel", parts = parts }
+	elseif mode == "steep_ramp" then
+		-- WedgePart slope atan2(14, 10) = 54.5 deg > 45 deg limit
+		return {
+			name = "SelftestNavSteepRamp",
+			parts = {
+				floor,
+				{
+					name = "SteepRamp",
+					class = "WedgePart",
+					pos = { 0, 7, 0 },
+					size = { 8, 14, 10 },
+					rot = I3,
+					collide = true,
+				},
+			},
+		}
+	elseif mode == "perf_hotspot" then
+		-- Single cell (0,0) exceeding tris (200k > 150k) and shadow_lights (9 > 8)
+		local parts = { floor }
+		for i = 1, 5 do
+			table.insert(parts, {
+				name = `DenseMesh_{i}`,
+				class = "MeshPart",
+				pos = { 10 + i * 6, 4, 10 },
+				size = { 4, 8, 4 },
+				rot = I3,
+				tris = 40000,
+				collide = false,
+			})
+		end
+		for i = 1, 9 do
+			table.insert(parts, {
+				name = `ShadowLamp_{i}`,
+				class = "Part",
+				pos = { 10 + i * 4, 6, 20 },
+				size = { 1, 6, 1 },
+				rot = I3,
+				collide = false,
+				children = {
+					{ kind = "light", spec = { shadows = true, brightness = 2, range = 24 } },
+				},
+			})
+		end
+		return { name = "SelftestNavPerfHotspot", parts = parts }
+	end
+
+	-- Clean fixture: wide+tall doorway (5x8), clear stairwell, gentle WedgePart ramp (26.6 deg), low perf
+	local parts = {
+		floor,
+		{
+			name = "WallLeft",
+			class = "Part",
+			pos = { -6.5, 5, 0 },
+			size = { 8, 10, 1.5 },
+			rot = I3,
+			collide = true,
+		},
+		{
+			name = "WallRight",
+			class = "Part",
+			pos = { 6.5, 5, 0 },
+			size = { 8, 10, 1.5 },
+			rot = I3,
+			collide = true,
+		},
+		{
+			name = "TallLintel",
+			class = "Part",
+			pos = { 0, 9, 0 },
+			size = { 6, 2, 1.5 },
+			rot = I3,
+			collide = true,
+		},
+		{
+			name = "GentleRamp",
+			class = "WedgePart",
+			pos = { 24, 3, 0 },
+			size = { 8, 6, 12 },
+			rot = I3,
+			collide = true,
+		},
+	}
+	for _, s in v32StairParts(20) do
+		table.insert(parts, s)
+	end
+	return { name = "SelftestNavClean", parts = parts }
+end
+
+local WorldV32 = {}
+
+function WorldV32.navAudit(mode: string, customWorld: any?): Run.Step
+	local dir = v32Dir("nav_" .. mode)
+	local worldPath = `{dir}/world.json`
+	local worldData = customWorld or v32NavFixture(mode)
+	fs.writeFile(worldPath, serde.encode("json", worldData))
+
+	local raw = Run.spawn(`world nav_audit ({mode})`, Run.tool("python"), { "kit/world/nav_audit.py", worldPath }, true)
+	local rep = raw.result
+	if
+		raw.exit == 127
+		or type(rep) ~= "table"
+		or type(rep.rig_capsule) ~= "table"
+		or type(rep.perf_cells) ~= "table"
+	then
+		return Run.step(`world nav_audit ({mode})`, false, raw.tail, {
+			status = "fail",
+			summary = `nav_audit crashed: {raw.tail}`,
+		})
+	end
+
+	local rigs = rep.rig_capsule.rigs or {}
+	local r6Ok = rigs.r6 ~= nil and rigs.r6.passed == true
+	local r15Ok = rigs.r15 ~= nil and rigs.r15.passed == true
+	local perfOk = rep.perf_cells.passed == true
+	local ok = (rep.rig_capsule.passed == true) and perfOk
+
+	local notes: { string } = {}
+	for _, err in rep.errors or {} do
+		table.insert(notes, tostring(err))
+	end
+	for _, warn in rep.warnings or {} do
+		table.insert(notes, tostring(warn))
+	end
+	local head = `r6={if r6Ok then "pass" else "fail"} r15={if r15Ok then "pass" else "fail"} perf={if perfOk
+		then "pass"
+		else "fail"}`
+	local summary = if #notes > 0 then `{head}; {table.concat(notes, " | ")}` else head
+
+	return Run.step(`world nav_audit ({mode})`, ok, summary, {
+		status = if ok then "pass" else "fail",
+		summary = summary,
+		facts = rep,
+	})
+end
+
+function WorldV32.terrainProtect(protected: boolean): Run.Step
+	local tag = if protected then "terrain_protect" else "terrain_unprotected"
+	local dir = v32Dir(tag)
+	local designPath = `{dir}/design.json`
+	local specPath = `{dir}/protect.json`
+	local hmPath = `{dir}/out.hm.json`
+
+	fs.writeFile(
+		designPath,
+		serde.encode("json", {
+			noise = { relief = 20, scale = 100, octaves = 4 },
+			shapes = {
+				{ type = "plateau", center = { 0, 0 }, radius = 60, height = 50, edge = 20, keep = false },
+			},
+		})
+	)
+	fs.writeFile(
+		specPath,
+		serde.encode("json", {
+			zones = { { center = { 0, 0 }, radius = 45, margin = 12 } },
+			pads = { { center = { 0, 0 }, size = { 32, 32 } } },
+			roads = {},
+		})
+	)
+
+	local maskPct = 0
+	if protected then
+		local maskStep = Run.spawn(
+			"world terrain_stamp mask",
+			Run.tool("python"),
+			{ "kit/world/terrain_stamp.py", "mask", specPath, "--n", "65", "--step", "4" },
+			true
+		)
+		if not maskStep.ok or type(maskStep.result) ~= "table" or (maskStep.result.protected_pct or 0) <= 5 then
+			return Run.step(`world terrain_stamp ({tag})`, false, maskStep.tail, {
+				status = "fail",
+				summary = `terrain_stamp mask failed: {maskStep.tail}`,
+			})
+		end
+		maskPct = maskStep.result.protected_pct
+	end
+
+	local args = {
+		"kit/world/terrain.py",
+		hmPath,
+		"--design",
+		designPath,
+		"--size",
+		"256",
+		"--step",
+		"4",
+		"--stream",
+		"45",
+		"--erosion",
+		"15000",
+		"--thermal",
+		"12",
+		"--no-paint",
+	}
+	if protected then
+		table.insert(args, "--protect")
+		table.insert(args, specPath)
+		table.insert(args, "--stamp-spec")
+		table.insert(args, specPath)
+	end
+
+	local gen = Run.spawn(`world terrain_stamp ({tag})`, Run.tool("python"), args, true)
+	if not gen.ok or not fs.isFile(hmPath) then
+		return Run.step(`world terrain_stamp ({tag})`, false, gen.tail, {
+			status = "fail",
+			summary = `terrain.py failed: {gen.tail}`,
+		})
+	end
+
+	local hm = serde.decode("json", fs.readFile(hmPath))
+	local nx, nz, cell = hm.nx, hm.nz, hm.step
+	local heights = hm.heights
+	local halfX, halfZ = (nx - 1) * 0.5, (nz - 1) * 0.5
+	local padMin, padMax, padSum, count = math.huge, -math.huge, 0, 0
+	for ix = 0, nx - 1 do
+		local wx = (ix - halfX) * cell
+		if math.abs(wx) <= 14.0 then
+			for iz = 0, nz - 1 do
+				local wz = (iz - halfZ) * cell
+				if math.abs(wz) <= 14.0 then
+					local h = heights[ix * nz + iz + 1]
+					if h < padMin then
+						padMin = h
+					end
+					if h > padMax then
+						padMax = h
+					end
+					padSum += h
+					count += 1
+				end
+			end
+		end
+	end
+
+	local padMean = if count > 0 then padSum / count else 0
+	local padRange = if count > 0 then padMax - padMin else math.huge
+	local ok = count > 0 and padRange <= 0.5
+	local summary = if ok
+		then string.format(
+			"terrain_stamp: town plateau preserved flat (range %.2f <= 0.50, mean %.2f, protected_pct %.2f%%)",
+			padRange,
+			padMean,
+			maskPct
+		)
+		else string.format(
+			"terrain_stamp: river erosion undercut town plateau (range %.2f > 0.50, min %.2f, max %.2f, mean %.2f)",
+			padRange,
+			padMin,
+			padMax,
+			padMean
+		)
+
+	return Run.step(`world terrain_stamp ({tag})`, ok, summary, {
+		status = if ok then "pass" else "fail",
+		summary = summary,
+		facts = {
+			protected = protected,
+			protected_pct = maskPct,
+			pad_min = padMin,
+			pad_max = padMax,
+			pad_mean = padMean,
+			pad_range = padRange,
+			samples = count,
+		},
+	})
+end
+
+function WorldV32.streetDresser(injectBlocker: boolean): Run.Step
+	local StreetDresser = require("../core/world/street_dresser")
+	local segments: { StreetDresser.StreetSegment } = {
+		{
+			name = "EastWestAve",
+			from = { -80, 0 },
+			to = { 80, 0 },
+			width = 24,
+			y = 0,
+			doors = {
+				{ pos = { -30, -12 }, width = 5 },
+				{ pos = { 30, 12 }, width = 5 },
+			},
+		},
+		{
+			name = "NorthSouthLane",
+			from = { 0, -60 },
+			to = { 0, 60 },
+			width = 22,
+			y = 0,
+			doors = { { pos = { -11, -24 }, width = 5 } },
+		},
+		{
+			name = "DiagonalSpur",
+			from = { 0, 0 },
+			to = { 60, 60 },
+			width = 22,
+			y = 0,
+		},
+	}
+
+	local res = StreetDresser.dress(segments, { style = "medieval_stone", seed = 7, footpathWidth = 7.5 })
+	local parts = table.clone(res.parts)
+	if injectBlocker then
+		table.insert(parts, {
+			name = "BlockedCart",
+			pos = { 0, 1.5, 0 },
+			size = { 3, 3, 3 },
+			rot = I3,
+			class = "Part",
+			material = "Wood",
+			color = { 120, 80, 50 },
+			collide = true,
+			canQuery = true,
+			canTouch = true,
+			castShadow = true,
+			role = "street_vignette",
+		})
+	end
+
+	local clearance = StreetDresser.verifyClearance(parts, res.keepouts)
+	local zfight = StreetDresser.verifyZFight(parts)
+	local ok = clearance.passed and zfight.passed and #parts >= 4
+	local tag = if injectBlocker then "blocked" else "clean"
+
+	local summary: string
+	if not clearance.passed then
+		local first = clearance.violations[1]
+		summary = `street_dresser: footpath blocked by {first.part} ({first.keepout}; {#clearance.violations} total)`
+	elseif not zfight.passed then
+		local first = zfight.violations[1]
+		summary = `street_dresser: z-fight between {first.a} and {first.b} ({first.axis} gap {first.gap})`
+	elseif #parts < 4 then
+		summary = `street_dresser: too few vignette parts ({#parts})`
+	else
+		summary = `street_dresser: clean vignettes ({#parts} parts, 0 blocked, 0 z-fight)`
+	end
+
+	return Run.step(`world street_dresser ({tag})`, ok, summary, {
+		status = if ok then "pass" else "fail",
+		summary = summary,
+		facts = {
+			part_count = #parts,
+			clearance_passed = clearance.passed,
+			clearance_violations = #clearance.violations,
+			zfight_passed = zfight.passed,
+			zfight_violations = #zfight.violations,
+		},
+	})
+end
+
+function WorldV32.hlodBaker(mode: string): Run.Step
+	local dir = v32Dir("hlod_" .. mode)
+	local worldPath = `{dir}/world.json`
+	local outDir = `{dir}/out`
+
+	if mode == "oversized_horizon" then
+		fs.writeFile(
+			worldPath,
+			serde.encode("json", {
+				name = "SelftestHlodOversized",
+				parts = {
+					{
+						name = "Keep",
+						class = "Part",
+						pos = { 20, 15, 20 },
+						size = { 16, 30, 16 },
+						rot = I3,
+						color = { 140, 130, 120 },
+					},
+				},
+			})
+		)
+		local horizonPath = `{dir}/horizon.json`
+		fs.writeFile(
+			horizonPath,
+			serde.encode("json", {
+				radius = 1800,
+				count = 16,
+				height = { 200, 400 },
+				seed = 7,
+			})
+		)
+		local raw = Run.spawn(
+			`world hlod_baker ({mode})`,
+			Run.tool("python"),
+			{ "kit/world/hlod_baker.py", worldPath, "--out", outDir, "--horizon-spec", horizonPath },
+			true
+		)
+		local ok = raw.ok and raw.exit == 0
+		local lastLine = raw.tail
+		for _, line in string.split(raw.tail or "", "\n") do
+			local trimmed = string.gsub(line, "^%s*(.-)%s*$", "%1")
+			if trimmed ~= "" then
+				lastLine = trimmed
+			end
+		end
+		local summary = if ok
+			then "hlod_baker: accepted oversized horizon (> 2048 studs)"
+			else `hlod_baker: rejected oversized horizon — {lastLine}`
+		return Run.step(`world hlod_baker ({mode})`, ok, raw.tail, {
+			status = if ok then "pass" else "fail",
+			summary = summary,
+		})
+	end
+
+	-- Dense + wide cell: > 3120 source tris AND 3000-stud span -> must bake to <= 2000 tris and <= 2048 studs/axis
+	local parts = {}
+	for i = 0, 259 do
+		local x = 40 + (i % 26) * 120
+		local z = 40 + math.floor(i / 26) * 120
+		local h = 14 + (i % 4) * 6
+		table.insert(parts, {
+			name = `Block_{i}`,
+			class = if i % 15 == 0 then "WedgePart" else "Part",
+			pos = { x, h * 0.5, z },
+			size = { 10, h, 10 },
+			rot = I3,
+			color = { 140, 128, 114 },
+			material = "Cobblestone",
+		})
+	end
+	table.insert(parts, {
+		name = "CathedralSpire",
+		class = "Part",
+		pos = { 500, 60, 500 },
+		size = { 8, 120, 8 },
+		rot = I3,
+		color = { 195, 190, 180 },
+		material = "SmoothPlastic",
+	})
+
+	fs.writeFile(worldPath, serde.encode("json", { name = "SelftestHlodDense", parts = parts }))
+
+	local args = {
+		"kit/world/hlod_baker.py",
+		worldPath,
+		"--out",
+		outDir,
+		"--cell",
+		"4096",
+		"--max-tris",
+		"2000",
+	}
+	if mode == "valid_horizon" then
+		local horizonPath = `{dir}/horizon.json`
+		fs.writeFile(
+			horizonPath,
+			serde.encode("json", {
+				radius = 1500,
+				count = 16,
+				height = { 200, 420 },
+				seed = 7,
+			})
+		)
+		table.insert(args, "--horizon-spec")
+		table.insert(args, horizonPath)
+	end
+
+	local raw = Run.spawn(`world hlod_baker ({mode})`, Run.tool("python"), args, true)
+	local manifestPath = `{outDir}/hlod_manifest.json`
+	if not raw.ok or not fs.isFile(manifestPath) then
+		return Run.step(`world hlod_baker ({mode})`, false, raw.tail, {
+			status = "fail",
+			summary = `hlod_baker failed: {raw.tail}`,
+		})
+	end
+
+	local m = serde.decode("json", fs.readFile(manifestPath))
+	local issues: { string } = {}
+	if (m.source_tris or 0) <= 2000 then
+		table.insert(issues, `source_tris {m.source_tris} did not exceed 2000 budget`)
+	end
+	if (m.proxy_cells or 0) < 1 then
+		table.insert(issues, "no proxy cells emitted")
+	end
+	for _, key in { "atlas", "atlas_normal", "atlas_roughness" } do
+		if type(m[key]) ~= "string" or not fs.isFile(m[key]) then
+			table.insert(issues, `missing {key}`)
+		end
+	end
+
+	local maxProxyTris = 0
+	local maxSpan = 0
+	for _, desc in m.descriptors or {} do
+		local tc = desc.tri_count or 0
+		if tc > maxProxyTris then
+			maxProxyTris = tc
+		end
+		if tc <= 0 or tc > 2000 then
+			table.insert(issues, `{desc.Name} tri_count {tc} exceeded 2000`)
+		end
+		local vec = desc.Properties and desc.Properties.Size and desc.Properties.Size.Vector3 or {}
+		for _, axis in vec do
+			if axis > maxSpan then
+				maxSpan = axis
+			end
+			if axis > 2048.001 then
+				table.insert(issues, `{desc.Name} span {axis} exceeded 2048`)
+			end
+		end
+		if type(desc.obj) ~= "string" or not fs.isFile(desc.obj) then
+			table.insert(issues, `missing obj for {desc.Name}`)
+		end
+		if type(desc.meshJson) ~= "string" or not fs.isFile(desc.meshJson) then
+			table.insert(issues, `missing meshJson for {desc.Name}`)
+		end
+	end
+
+	local ok = #issues == 0
+	local summary = if ok
+		then string.format(
+			"hlod_baker: %d source tris -> max %d tris/cell (<= 2000), max span %.1f studs (<= 2048), %d proxies",
+			m.source_tris or 0,
+			maxProxyTris,
+			maxSpan,
+			#(m.descriptors or {})
+		)
+		else `hlod_baker: {table.concat(issues, "; ")}`
+
+	return Run.step(`world hlod_baker ({mode})`, ok, summary, {
+		status = if ok then "pass" else "fail",
+		summary = summary,
+		facts = {
+			source_tris = m.source_tris,
+			proxy_cells = m.proxy_cells,
+			horizon_quarters = m.horizon_quarters,
+			max_proxy_tris = maxProxyTris,
+			max_span = maxSpan,
+			descriptors = #(m.descriptors or {}),
+		},
+	})
+end
+
+Qa.worldV32 = WorldV32
+
 function Qa.register(Cli: any, Content: any)
 	Cli.command("qa", "audit", "audit", "security audit of every remote handler + backdoor patterns in src/", function()
 		local step = Qa.auditStep()
@@ -4822,7 +5503,7 @@ function Qa.register(Cli: any, Content: any)
 					function()
 						return require("./world").checkStep("kit/selftest/world/_selftest_terrain_v1.json")
 					end,
-					{ "design:", "without rivers or real elevation", "SampleRegion_terrain_v1" }
+					{ "design:", "without rivers or real elevation", "terrain_route_v1" }
 				),
 				-- a river route written into a heightmap's recipe is PROVED, never trusted: a no-river terrain claiming it
 				expectFail(
@@ -4835,6 +5516,41 @@ function Qa.register(Cli: any, Content: any)
 				function() -- and the same small land truly made on the river route (terrain.py re-makes it) passes
 					return require("./world").checkStep("kit/selftest/world/_selftest_terrain_rivers.json")
 				end,
+				-- v3.2 world pipeline gates: nav_audit (R6/R15 capsules, low lintels, steep wedges, per-cell perf),
+				-- terrain_stamp (river erosion protection), street_dresser (footpath keepouts), hlod_baker (<=2000 tris & <=2048 studs)
+				expectFail("world nav_audit (R15-only tight doorway: passes R6, fails R15)", function()
+					return WorldV32.navAudit("r15_tight_doorway")
+				end, { "r6=pass", "r15=fail", "too narrow for r15" }),
+				expectFail("world nav_audit (low stairwell header and doorway lintel)", function()
+					return WorldV32.navAudit("low_lintel")
+				end, { "LowHeader", "height 4.60 below r6" }),
+				expectFail("world nav_audit (steep > 45 deg WedgePart ramp)", function()
+					return WorldV32.navAudit("steep_ramp")
+				end, { "SteepRamp", "exceeds r6 max 45 deg", "exceeds r15 max 45 deg" }),
+				expectFail("world nav_audit (over-budget per-cell perf hotspot)", function()
+					return WorldV32.navAudit("perf_hotspot")
+				end, { "perf=fail", "over budget", "tris", "shadow_lights" }),
+				expectClean("world nav_audit (clean doorway, stairwell, gentle ramp, under-budget cell)", function()
+					return WorldV32.navAudit("clean")
+				end, { "r6=fail", "r15=fail", "perf=fail", "over budget" }),
+				expectFail("world terrain_stamp (river erosion undercuts town plateau without --protect)", function()
+					return WorldV32.terrainProtect(false)
+				end, { "undercut" }),
+				expectClean("world terrain_stamp (town plateau preserved flat with --protect)", function()
+					return WorldV32.terrainProtect(true)
+				end, { "undercut" }),
+				expectFail("world street_dresser (footpath-blocking street prop caught)", function()
+					return WorldV32.streetDresser(true)
+				end, { "footpath blocked", "BlockedCart" }),
+				expectClean("world street_dresser (clean intersecting street vignettes)", function()
+					return WorldV32.streetDresser(false)
+				end, { "footpath blocked", "z-fight between" }),
+				expectFail("world hlod_baker (rejects horizon quarter exceeding 2048 studs)", function()
+					return WorldV32.hlodBaker("oversized_horizon")
+				end, { "2048" }),
+				expectClean("world hlod_baker (enforces <= 2000 tris/cell and <= 2048 studs per cell)", function()
+					return WorldV32.hlodBaker("budget_and_span")
+				end, { "exceeded", "missing" }),
 				expectFail("fuzz (a rules function that throws on hostile input instead of answering)", function()
 					return Run.spawn(
 						"fuzz (selftest)",
