@@ -397,7 +397,7 @@ class TerrainRoute(unittest.TestCase):
         errs, warns, stats = C.terrain_route(os.path.join(self._tmpdir, "SelftestTerrainV1.json"), "SelftestTerrainV1", bp,
                                              cache_path=self.cache)
         self.assertEqual(len(errs), 1, errs)
-        for needle in ("design:", "without rivers or real elevation", "no rivers", "SampleRegion_terrain_v1",
+        for needle in ("design:", "without rivers or real elevation", "no rivers", "terrain_route_v1",
                        "the look stays the owner's verdict"):
             self.assertIn(needle, errs[0])
         self.assertNotIn("missing", errs[0])  # (its recorded design is found beside it: the message is the route alone)
