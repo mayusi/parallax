@@ -578,19 +578,139 @@ function Environment.compile(bp: any): (any?, { Issue })
 		local backdropCells = 0
 		local sdfAt: number? = nil -- (the first sdf op's place in the list)
 		local sdfCells = 0
+
+		local function dirOf(p: string): string
+			local norm = string.gsub(p, "\\", "/")
+			local dir = string.match(norm, "^(.*)/[^/]+$")
+			return dir or ""
+		end
+
+		local function resolveSource(src: string, baseDir: string?): string
+			local direct = Config.resolve(src)
+			if fs.isFile(direct) then
+				return direct
+			end
+			if baseDir and baseDir ~= "" then
+				local joined = baseDir .. "/" .. src
+				if fs.isFile(joined) then
+					return joined
+				end
+			end
+			return direct
+		end
+
+		local function compileHeightmapTile(
+			itemPath: string,
+			spec: any,
+			center: { number },
+			size: { number },
+			src: string,
+			baseDir: string?,
+			pads: { any },
+			isTiled: boolean,
+			tileId: string?
+		): any?
+			local okRead, raw = pcall(fs.readFile, resolveSource(src, baseDir))
+			local okJson, hm = false, nil
+			if okRead then
+				okJson, hm = pcall(serde.decode, "json" :: any, raw)
+			end
+			if
+				not okJson
+				or type(hm) ~= "table"
+				or type(hm.heights) ~= "table"
+				or #hm.heights ~= (hm.nx or 0) * (hm.nz or 0)
+			then
+				err(itemPath .. ".source", `{src}: not a heightmap (make one: lune run kit world terrain <Name>)`)
+				return nil
+			end
+			local splat, palette = nil, nil
+			local wantPaint = spec.paint ~= false and (spec.paint ~= nil or spec.layers == nil)
+			if
+				wantPaint
+				and type(hm.paint) == "string"
+				and type(hm.roles) == "table"
+				and (#hm.paint ~= hm.nx * hm.nz or Environment.paintOff(hm.paint, #hm.roles) ~= nil)
+			then
+				err(`{itemPath}.source`, `{src}: its paint is not one role per cell — re-run kit world terrain`)
+				wantPaint = false
+			end
+			if wantPaint and type(hm.paint) == "string" and type(hm.roles) == "table" then
+				local defaults = Environment.paintDefaults(spec)
+				palette = {}
+				for j, role in hm.roles do
+					local m = (type(spec.paint) == "table" and spec.paint[role]) or defaults[role] or "Grass"
+					if not Environment.MATERIALS[m] then
+						err(`{itemPath}.paint.{role}`, `unknown terrain material "{tostring(m)}"`)
+						m = "Grass"
+					end
+					palette[j] = m
+				end
+				splat = hm.paint
+			end
+			local tileCells = (size[1] / 4) * (size[2] / 4)
+			if isTiled then
+				if size[1] > 2048 or size[2] > 2048 or tileCells > 250000 then
+					err(
+						itemPath,
+						`tile "{tileId or src}" ({size[1]}x{size[2]}, {math.floor(tileCells)} columns) exceeds per-tile cap (2048x2048 / 250k columns)`
+					)
+				end
+			elseif spec.backdrop then -- scenery land: its own allowance (the runtime writes only its surface band)
+				backdropCells += tileCells
+			else
+				cells += tileCells
+			end
+			return {
+				kind = "ground",
+				spec = {
+					center = center,
+					size = size,
+					material = spec.material,
+					under = spec.under,
+					rock = spec.rock,
+					rockSlope = spec.rockSlope or 38,
+					layers = spec.layers,
+					flat = pads,
+					backdrop = spec.backdrop,
+					source = src,
+					tiled = if isTiled then true else nil,
+					tileId = tileId,
+					climate = if splat == nil
+						then nil
+						elseif Environment.climateRecord(hm.climate) then true
+						elseif Environment.imageryRecord(hm.imagery) then true
+						elseif spec.climate == false then false
+						else nil,
+					floor = spec.floor,
+					samples = {
+						nx = hm.nx,
+						nz = hm.nz,
+						heights = hm.heights,
+						splat = splat,
+						palette = palette,
+						roles = if splat then hm.roles else nil,
+					},
+				},
+			}
+		end
+
 		for i, op in bp.terrain do
 			local path = `terrain[{i}]`
 			local kind, spec = next(op)
 			-- (the game writes the ops in the order they are listed: a ground written after an sdf fills its
 			-- caves again and wipes what it built near the ground. kit world check fills the ground first)
-			if sdfAt and (kind == "ground" or kind == "heightmap") then
+			if sdfAt and (kind == "ground" or kind == "heightmap" or kind == "tiled_heightmap") then
 				err(
 					path,
 					`a {kind} op after an "sdf" op (terrain[{sdfAt}]): the game writes them in order and the ground would fill the caves again - list the sdf after the ground`
 				)
 			end
 			if type(spec) ~= "table" then
-				err(path, "each op is { kind: {...} } — ground | block | ball | cylinder | water")
+				err(
+					path,
+					"each op is { kind: {...} } — ground | heightmap | tiled_heightmap | block | ball | cylinder | water"
+				)
 				continue
 			end
 			local mat = spec.material or (if kind == "water" then "Water" else nil)
@@ -625,7 +745,7 @@ function Environment.compile(bp: any): (any?, { Issue })
 					end
 				end
 				cells += (spec.size[1] / 4) * (spec.size[2] / 4)
-			elseif kind == "heightmap" then
+			elseif kind == "heightmap" or kind == "tiled_heightmap" then
 				local pads = {} -- (a pad without a centre crashed the compiler in groundHeight: reported, never used)
 				if spec.flat ~= nil and type(spec.flat) ~= "table" then
 					err(`{path}.flat`, "flat is a list of pads: [{ center: [x, z], radius, height? }]")
@@ -637,34 +757,9 @@ function Environment.compile(bp: any): (any?, { Issue })
 						table.insert(pads, f)
 					end
 				end
-				-- a heightmap made by `kit world terrain` (kit/world/terrain.py: noise / a picture + erosion) becomes a
-				-- GROUND op with samples: the runtime, kit world check and kit world look all read the same heights
-				if not vec(spec.center, 3) or not vec(spec.size, 2) or type(spec.source) ~= "string" then
-					err(path, 'heightmap needs center [x, y, z], size [w, d] and "source": "<file>.hm.json"')
-					continue
-				end
-				local okRead, raw = pcall(fs.readFile, Config.resolve(spec.source))
-				local okJson, hm = false, nil
-				if okRead then
-					okJson, hm = pcall(serde.decode, "json" :: any, raw)
-				end
-				if
-					not okJson
-					or type(hm) ~= "table"
-					or type(hm.heights) ~= "table"
-					or #hm.heights ~= (hm.nx or 0) * (hm.nz or 0)
-				then
-					err(
-						path .. ".source",
-						`{spec.source}: not a heightmap (make one: lune run kit world terrain <Name>)`
-					)
-					continue
-				end
 				if spec.rock ~= nil and not Environment.MATERIALS[spec.rock] then
 					err(path .. ".rock", `unknown terrain material "{tostring(spec.rock)}"`)
 				end
-				-- material layers, later ones win: { material, minHeight?, maxHeight?, minSlope?, maxSlope? }
-				-- (heights above the op's centre, slopes in degrees): mud in the hollows, ash on the heights...
 				for j, l in spec.layers or {} do
 					if type(l) ~= "table" or not Environment.MATERIALS[l.material] then
 						err(
@@ -673,86 +768,88 @@ function Environment.compile(bp: any): (any?, { Issue })
 						)
 					end
 				end
-				-- the painted surface (kit world terrain: what the erosion says each cell is made of) -> a material per
-				-- role; "paint": { "<role>": "<Material>" } remaps, "paint": false turns it off (then layers + rock)
-				local splat, palette = nil, nil
-				-- (an op that already paints with "layers" keeps them unless it asks for the painter: "paint": true)
-				local wantPaint = spec.paint ~= false and (spec.paint ~= nil or spec.layers == nil)
-				if
-					wantPaint
-					and type(hm.paint) == "string"
-					and type(hm.roles) == "table"
-					and (#hm.paint ~= hm.nx * hm.nz or Environment.paintOff(hm.paint, #hm.roles) ~= nil)
-				then
-					err(
-						`{path}.source`,
-						`{spec.source}: its paint is not one role per cell — re-run kit world terrain`
-					)
-					wantPaint = false
-				end
-				if wantPaint and type(hm.paint) == "string" and type(hm.roles) == "table" then
-					local defaults = Environment.paintDefaults(spec)
-					palette = {}
-					for j, role in hm.roles do
-						local m = (type(spec.paint) == "table" and spec.paint[role]) or defaults[role] or "Grass"
-						if not Environment.MATERIALS[m] then
-							err(`{path}.paint.{role}`, `unknown terrain material "{tostring(m)}"`)
-							m = "Grass"
-						end
-						palette[j] = m
-					end
-					splat = hm.paint
-				end
 				if spec.climate ~= nil and spec.climate ~= false then
 					err(
 						`{path}.climate`,
 						`a land's climate is made with the land (lune run kit world terrain <Name> --climate "wind=270,rain=0.6,sea=0.8"): here the op says only "climate": false (painted without one, meant)`
 					)
 				end
-				if spec.backdrop then -- scenery land: its own allowance (the runtime writes only its surface band)
-					backdropCells += (spec.size[1] / 4) * (spec.size[2] / 4)
+				local isTiled = kind == "tiled_heightmap" or spec.tiled == true
+				if isTiled then
+					if type(spec.source) ~= "string" then
+						err(path, 'tiled_heightmap needs "source": "<prefix>.tiles.json"')
+						continue
+					end
+					if spec.center ~= nil and not vec(spec.center, 3) then
+						err(path .. ".center", "tiled_heightmap center must be [x, y, z]")
+					end
+					local resolvedManifest = Config.resolve(spec.source)
+					local okM, rawM = pcall(fs.readFile, resolvedManifest)
+					local okJM, manifest = false, nil
+					if okM then
+						okJM, manifest = pcall(serde.decode, "json" :: any, rawM)
+					end
+					if
+						not okJM
+						or type(manifest) ~= "table"
+						or manifest.tiled ~= true
+						or type(manifest.tiles) ~= "table"
+						or #manifest.tiles == 0
+					then
+						err(path .. ".source", `{spec.source}: not a tiled heightmap manifest (.tiles.json)`)
+						continue
+					end
+					local mCenter = if vec(manifest.center, 3) then manifest.center else { 0, 0, 0 }
+					local shift = if vec(spec.center, 3)
+						then { spec.center[1] - mCenter[1], spec.center[2] - mCenter[2], spec.center[3] - mCenter[3] }
+						else { 0, 0, 0 }
+					local baseDir = dirOf(resolvedManifest)
+					for ti, tile in manifest.tiles do
+						local tPath = `{path}.tiles[{ti}]`
+						if
+							type(tile) ~= "table"
+							or not vec(tile.center, 3)
+							or not vec(tile.size, 2)
+							or type(tile.file) ~= "string"
+						then
+							err(tPath, "tile entry requires center [x, y, z], size [w, d], and file")
+							continue
+						end
+						local tCenter = {
+							tile.center[1] + shift[1],
+							tile.center[2] + shift[2],
+							tile.center[3] + shift[3],
+						}
+						local compiled = compileHeightmapTile(
+							tPath,
+							spec,
+							tCenter,
+							tile.size,
+							tile.file,
+							baseDir,
+							pads,
+							true,
+							tile.id or `r{tile.row or ti}_c{tile.col or 0}`
+						)
+						if compiled then
+							table.insert(env.terrain, compiled)
+						end
+					end
+					continue
 				else
-					cells += (spec.size[1] / 4) * (spec.size[2] / 4)
+					-- a heightmap made by `kit world terrain` (kit/world/terrain.py: noise / a picture + erosion) becomes a
+					-- GROUND op with samples: the runtime, kit world check and kit world look all read the same heights
+					if not vec(spec.center, 3) or not vec(spec.size, 2) or type(spec.source) ~= "string" then
+						err(path, 'heightmap needs center [x, y, z], size [w, d] and "source": "<file>.hm.json"')
+						continue
+					end
+					local compiled =
+						compileHeightmapTile(path, spec, spec.center, spec.size, spec.source, nil, pads, false, nil)
+					if compiled then
+						table.insert(env.terrain, compiled)
+					end
+					continue
 				end
-				table.insert(env.terrain, {
-					kind = "ground",
-					spec = {
-						center = spec.center,
-						size = spec.size,
-						material = spec.material,
-						under = spec.under,
-						rock = spec.rock,
-						rockSlope = spec.rockSlope or 38,
-						layers = spec.layers,
-						flat = pads,
-						backdrop = spec.backdrop, -- scenery land (far mountains): kit world check skips it
-						-- a PAINTED land's climate (kit/world/terrain.py --climate: biomes by moisture and temperature):
-						-- true = the painter read one; false = the op says none was meant; nil = unsaid (the build's
-						-- lock asks: kit/lib/lanelocks.luau LaneLocks.unsaidClimates)
-						source = spec.source,
-						-- (painted by an aerial picture of the place - kit world terrain --imagery - is an answer too:
-						-- what covers the land was read off the land itself)
-						climate = if splat == nil
-							then nil
-							elseif Environment.climateRecord(hm.climate) then true
-							elseif Environment.imageryRecord(hm.imagery) then true
-							elseif spec.climate == false then false
-							else nil,
-						-- columns are solid down to this Y (default: the backdrop's base, set below): a map whose
-						-- edges stand above a lower far ring is not a slab over a void
-						floor = spec.floor,
-						samples = {
-							nx = hm.nx,
-							nz = hm.nz,
-							heights = hm.heights,
-							splat = splat,
-							palette = palette,
-							-- the painted ROLE names per splat digit (generators read them: forest / scatter "roles")
-							roles = if splat then hm.roles else nil,
-						},
-					},
-				})
-				continue
 			elseif kind == "block" or kind == "water" then
 				if not vec(spec.center, 3) or not vec(spec.size, 3) then
 					err(path, `{kind} needs center [x, y, z] and size [x, y, z]`)

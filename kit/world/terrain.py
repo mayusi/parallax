@@ -25,6 +25,7 @@ import numpy as np
 
 # ------------------------------------------------------------------ height sources
 _CURVE = None
+_TERRAIN_STAMP = None
 
 
 def _curve():
@@ -37,6 +38,21 @@ def _curve():
         _CURVE = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(_CURVE)
     return _CURVE
+
+
+def _terrain_stamp():
+    """kit/world/terrain_stamp.py, loaded lazily by file path."""
+    global _TERRAIN_STAMP
+    if _TERRAIN_STAMP is None:
+        import importlib.util
+
+        spec = importlib.util.spec_from_file_location(
+            "kit_world_terrain_stamp",
+            os.path.join(os.path.dirname(os.path.abspath(__file__)), "terrain_stamp.py"),
+        )
+        _TERRAIN_STAMP = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(_TERRAIN_STAMP)
+    return _TERRAIN_STAMP
 
 
 def value_noise(n, cells, rng):
@@ -1003,6 +1019,8 @@ def main(argv):
          "snowline": None, "shore": None, "warp": 0, "stream": None, "streamK": None}
     imagery_arg = None  # (the painter's too)
     climate_arg = None  # (kept out of the recipe `o`: the painter's, not the heights' - the route proof re-makes heights)
+    protect_arg = None
+    stamp_spec_arg = None
     stamps = []
     sinks = []
     flats = []
@@ -1012,6 +1030,18 @@ def main(argv):
         v = argv[i + 1] if i + 1 < len(argv) else None
         if k == "flat":
             flats.append(tuple(float(t) for t in v.split(",")))
+        elif k == "protect":
+            if v is None or v.startswith("--"):
+                print(json.dumps({"status": "fail", "summary": "terrain: --protect needs a spec JSON file",
+                                  "next_action": "pass --protect <spec.json>"}))
+                return 1
+            protect_arg = v
+        elif k == "stamp-spec":
+            if v is None or v.startswith("--"):
+                print(json.dumps({"status": "fail", "summary": "terrain: --stamp-spec needs a spec JSON file",
+                                  "next_action": "pass --stamp-spec <spec.json>"}))
+                return 1
+            stamp_spec_arg = v
         elif k == "stamp":
             one, problem = stamp_config(v) if v is not None else (None, "--stamp needs kind,x,z,radius,height")
             if problem:
@@ -1154,10 +1184,26 @@ def main(argv):
         o["stream"] = 0 if (o["design"] and design.get("dem")) else 80
     if o["streamK"] is None:
         o["streamK"] = 0.015
+    protect_mask = None
+    if protect_arg is not None:
+        ts = _terrain_stamp()
+        pspec = ts.load_stamp_spec(protect_arg)
+        protect_mask = ts.build_erosion_mask(
+            n,
+            cell,
+            pads=pspec.get("pads"),
+            roads=pspec.get("roads"),
+            zones=pspec.get("zones"),
+        ).astype(float)
+        if o["design"]:
+            keep = np.maximum(keep, protect_mask)
+            designed_h = h.copy()
+    pre_erosion_h = h.copy() if protect_mask is not None else None
+    stream_keep = keep if o["design"] else protect_mask
     if o["stream"] > 0:  # rivers first: they decide where the valleys and the ridges are
         sunk = sink_mask(sinks, h.shape[0], cell)
         h = sink_apply(h, sunk)
-        h, _ = stream_multiscale(h, cell, int(o["stream"]), o["streamK"], keep=keep if o["design"] else None,
+        h, _ = stream_multiscale(h, cell, int(o["stream"]), o["streamK"], keep=stream_keep,
                                  base=sunk)
     if o["thermal"] > 0:
         h = thermal(h, cell, int(o["thermal"]))
@@ -1176,6 +1222,8 @@ def main(argv):
             ax = int(round(np.clip(anchor[0] / cell + c, 0, n - 1)))
             az = int(round(np.clip(anchor[1] / cell + c, 0, n - 1)))
             h = h + (anchor[2] - h[ax, az])
+    elif protect_mask is not None and pre_erosion_h is not None:
+        h = h * (1.0 - protect_mask) + pre_erosion_h * protect_mask
     if not (o["design"] and design.get("anchor")):
         h = h - min(0.0, float(h.min()))  # (no anchor: carved channels lower the floor instead of being flattened)
     clipped = float((h < 0).mean())
@@ -1188,6 +1236,9 @@ def main(argv):
                 return stamp_fail(f"the stamp {stamp_text(one)} digs {-float(h.min()):.0f} studs under the land's "
                                   "floor (height 0): it would be cut off flat there",
                                   "make it shallower, or lay it where the land is higher")
+    if stamp_spec_arg is not None:
+        ts = _terrain_stamp()
+        h, _ = ts.apply_spec_to_heightmap(h, cell, ts.load_stamp_spec(stamp_spec_arg))
     relief = float(h.max()) if h.max() > 0 else 1.0
     hn = h / relief
     if flats:

@@ -1057,8 +1057,11 @@ def nearest_node(g, L, pos):
 
 
 # ------------------------------------------------------------------ sight + camera + room
-def los_mask(g, a, b, step=0.75):
-    """a (N,3), b (N,3) world points -> bool: the segment crosses no solid voxel."""
+def los_mask(g, a, b, step=0.75, exact_parts=None):
+    """a (N,3), b (N,3) world points -> bool: the segment crosses no solid voxel (or triangle-exact parts)."""
+    if exact_parts:
+        na = _load_kit_module("nav_audit")
+        return na.los_exact(exact_parts, a, b)
     d = b - a
     length = np.linalg.norm(d, axis=1)
     n = max(2, int(np.ceil(length.max() / step)))
@@ -2823,6 +2826,23 @@ def run(world_path, out_dir):
     gw, gs = guidance(w, g, P, C)  # (landmarks in view + pacing along the roads: AAA gaps W2 / W10)
     warns.extend(gw)
     stats.update(gs)
+    # 3D R6+R15 capsule sweep (stairs/ramps/doorways) + per-cell Roblox perf budgeter
+    na = _load_kit_module("nav_audit")
+    cap_rep = na.audit_stairs_ramps_doorways(w)
+    perf_rep = na.audit_perf_cells(w, cell_size=(w.get("streaming") or {}).get("cell") or 256.0)
+    stats["rig_capsule"] = {
+        "passed": cap_rep["passed"],
+        "checked": cap_rep["checked"],
+        "failures": cap_rep["failures"][:8],
+    }
+    stats["perf_cells"] = {
+        "cell_size": perf_rep["cell_size"],
+        "cell_count": perf_rep["cell_count"],
+        "over_budget_count": len(perf_rep["over_budget_cells"]),
+        "totals": perf_rep["totals"],
+        "hotspots": perf_rep["hotspots"][:3],
+    }
+    warns.extend(perf_rep["warnings"])
     png = os.path.join(out_dir, f"{name}.png")
     draw(png, name, g, L, floor, reach, valid, trap, nz_, K, exposure, cam, room, sight_lengths, spawns, objectives, errors, warns, stats, C)
     status = "fail" if errors else "pass"
