@@ -1,0 +1,32 @@
+{
+  "name": "cyberpunk_concrete",
+  "description": "Board-formed brutalist concrete slabs, steel louver conduits, tinted curtain glazing, and neon signage strips.",
+  "grid": 4.0,
+  "floor_height": 14.0,
+  "wall_thickness": 1.2,
+  "door": { "width": 5.5, "height": 9.0, "arch": "flat" },
+  "window": { "width": 3.0, "height": 5.6, "sill": 3.2, "arch": "flat" },
+  "roof": { "kind": "beveled", "pitch_deg": 14.0, "overhang": 0.8 },
+  "trim_sheets": {
+    "primary": {
+      "label": "concrete_paving",
+      "span_studs": 16.0,
+      "strips": [
+        { "name": "wall", "pattern": "panel", "height_px": 256, "course_studs": 4.0, "color": [92, 96, 104], "accent": [58, 62, 70], "roughness": 0.78 },
+        { "name": "plinth", "pattern": "metal", "height_px": 128, "course_studs": 1.0, "color": [54, 58, 66], "accent": [32, 36, 42], "roughness": 0.46 },
+        { "name": "moulding", "pattern": "moulding", "height_px": 64, "course_studs": 1.0, "color": [68, 74, 84], "accent": [0, 210, 235], "roughness": 0.38 },
+        { "name": "ground", "pattern": "cobble", "height_px": 64, "course_studs": 0.5, "color": [48, 52, 58], "accent": [28, 30, 36], "roughness": 0.42 }
+      ]
+    },
+    "secondary": {
+      "label": "tech_neon",
+      "span_studs": 16.0,
+      "strips": [
+        { "name": "roof", "pattern": "metal", "height_px": 256, "course_studs": 2.0, "color": [58, 64, 74], "accent": [36, 40, 48], "roughness": 0.44 },
+        { "name": "wood", "pattern": "neon", "height_px": 128, "course_studs": 1.0, "color": [22, 228, 240], "accent": [235, 42, 165], "roughness": 0.18 },
+        { "name": "metal", "pattern": "iron", "height_px": 64, "course_studs": 1.0, "color": [64, 68, 76], "accent": [36, 40, 46], "roughness": 0.36 },
+        { "name": "glass", "pattern": "glass", "height_px": 64, "course_studs": 1.0, "color": [64, 138, 172], "accent": [28, 68, 92], "roughness": 0.1 }
+      ]
+    }
+  }
+}

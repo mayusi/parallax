@@ -1,0 +1,32 @@
+{
+  "name": "medieval_stone",
+  "description": "Coursed ashlar masonry, steep slate pitched roofs, oak timbers, and stone cobble plinths.",
+  "grid": 4.0,
+  "floor_height": 14.0,
+  "wall_thickness": 1.2,
+  "door": { "width": 5.0, "height": 9.2, "arch": "pointed" },
+  "window": { "width": 2.2, "height": 5.4, "sill": 3.5, "arch": "pointed" },
+  "roof": { "kind": "pitched", "pitch_deg": 38.0, "overhang": 1.0 },
+  "trim_sheets": {
+    "primary": {
+      "label": "masonry",
+      "span_studs": 16.0,
+      "strips": [
+        { "name": "wall", "pattern": "ashlar", "height_px": 256, "course_studs": 2.0, "color": [146, 140, 128], "accent": [94, 88, 78], "roughness": 0.84 },
+        { "name": "plinth", "pattern": "cobble", "height_px": 128, "course_studs": 1.0, "color": [112, 108, 100], "accent": [72, 68, 62], "roughness": 0.88 },
+        { "name": "moulding", "pattern": "moulding", "height_px": 64, "course_studs": 1.0, "color": [166, 158, 144], "accent": [118, 110, 98], "roughness": 0.78 },
+        { "name": "ground", "pattern": "cobble", "height_px": 64, "course_studs": 0.5, "color": [104, 102, 98], "accent": [64, 62, 58], "roughness": 0.86 }
+      ]
+    },
+    "secondary": {
+      "label": "timber_slate",
+      "span_studs": 16.0,
+      "strips": [
+        { "name": "roof", "pattern": "tile", "height_px": 256, "course_studs": 1.0, "color": [74, 82, 94], "accent": [48, 54, 64], "roughness": 0.76 },
+        { "name": "wood", "pattern": "planks", "height_px": 128, "course_studs": 2.0, "color": [112, 76, 48], "accent": [68, 44, 26], "roughness": 0.74 },
+        { "name": "metal", "pattern": "iron", "height_px": 64, "course_studs": 1.0, "color": [54, 58, 64], "accent": [32, 34, 38], "roughness": 0.42 },
+        { "name": "glass", "pattern": "glass", "height_px": 64, "course_studs": 1.0, "color": [128, 162, 184], "accent": [78, 98, 118], "roughness": 0.14 }
+      ]
+    }
+  }
+}
