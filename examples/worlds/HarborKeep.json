@@ -1,0 +1,264 @@
+{
+  "name": "HarborKeep",
+  "description": "Medieval coastal keep and Sitte turbine market town on a river-carved hillside plateau with retaining walls, golden-hour lighting zones, and HLOD configuration.",
+  "style": "medieval_stone",
+  "lighting": {
+    "preset": "golden",
+    "clockTime": 17.1,
+    "brightness": 2.6
+  },
+  "dof": {
+    "farIntensity": 0.18,
+    "focusDistance": 80,
+    "inFocusRadius": 50,
+    "nearIntensity": 0
+  },
+  "lightingZones": [
+    {
+      "name": "MarketSquare",
+      "kind": "plaza",
+      "center": [0, 8, 0],
+      "radius": 72,
+      "fade": 22,
+      "value": 0.72,
+      "warmth": 0.32,
+      "palette": [[252, 206, 146]]
+    },
+    {
+      "name": "HarborQuay",
+      "kind": "waterfront",
+      "center": [0, 3, 158],
+      "radius": 68,
+      "fade": 24,
+      "value": 0.44,
+      "warmth": -0.22,
+      "atmosphere": {
+        "density": 0.44,
+        "haze": 2.3
+      }
+    }
+  ],
+  "shadows": {
+    "most": 6
+  },
+  "hlod": {
+    "enabled": true,
+    "cell": 256,
+    "maxTris": 1800,
+    "distance": 384,
+    "atlasSize": 512
+  },
+  "terrain": [
+    {
+      "ground": {
+        "center": [0, 6, 0],
+        "size": [600, 600],
+        "material": "Grass",
+        "under": "Rock",
+        "depth": 32,
+        "noise": {
+          "amplitude": 9,
+          "scale": 120,
+          "seed": 17
+        },
+        "patches": [
+          { "material": "Ground", "above": 0.56 }
+        ],
+        "flat": [
+          { "center": [0, 0], "radius": 172, "height": 7.5 },
+          { "center": [0, 162], "radius": 52, "height": 2.4 },
+          { "center": [0, 208], "radius": 44, "height": -2.0 }
+        ]
+      }
+    },
+    {
+      "water": {
+        "center": [0, 0.5, 208],
+        "size": [560, 4, 42]
+      }
+    }
+  ],
+  "palette": {
+    "cobble": { "material": "Cobblestone", "color": [92, 88, 82] },
+    "flagstone": { "material": "Slate", "color": [116, 112, 104] },
+    "pave": { "material": "Slate", "color": [104, 100, 94] },
+    "ashlar": { "material": "Limestone", "color": [156, 148, 134] },
+    "plaster": { "material": "Plaster", "color": [194, 186, 170] },
+    "keepStone": { "material": "Granite", "color": [126, 122, 116] },
+    "retaining": { "material": "Rock", "color": [102, 98, 92] },
+    "slate": { "material": "Slate", "color": [68, 76, 88] },
+    "timber": { "material": "WoodPlanks", "color": [112, 78, 50] },
+    "awning": { "material": "Fabric", "color": [168, 72, 54] },
+    "iron": { "material": "Metal", "color": [54, 58, 64] },
+    "lantern": { "material": "Neon", "color": [255, 206, 132] },
+    "warmGlass": { "material": "Glass", "color": [168, 192, 208], "transparency": 0.45 }
+  },
+  "build": [
+    {
+      "town": {
+        "name": "HarborTown",
+        "center": [0, 8, 0],
+        "area": [240, 240],
+        "seed": 11,
+        "style": "medieval_stone",
+        "floors": {
+          "square": [2, 3],
+          "main": [2, 2],
+          "lane": [1, 2],
+          "alley": [1, 2]
+        },
+        "terrace": {
+          "blend": 14,
+          "margin": 20,
+          "height": 8,
+          "mode": "fixed",
+          "skirts": true,
+          "retaining": true
+        },
+        "house": {
+          "rooms": true,
+          "stairs": false,
+          "roof": "gable",
+          "roofCollide": false
+        },
+        "yards": true,
+        "market": true,
+        "lamps": true,
+        "spawns": 2,
+        "mats": {
+          "street": "cobble",
+          "square": "flagstone",
+          "block": "pave",
+          "wall": "ashlar",
+          "wallAlt": "plaster",
+          "landmark": "keepStone",
+          "roof": "slate",
+          "yard": "retaining",
+          "trim": "timber",
+          "glass": "warmGlass",
+          "stall": "timber",
+          "wood": "timber",
+          "cloth": "awning",
+          "lamp": "iron",
+          "lampLight": "lantern",
+          "spawn": "flagstone"
+        }
+      }
+    },
+    {
+      "wall": {
+        "name": "SouthRetainingWallWest",
+        "from": [-120, 124],
+        "to": [-8, 124],
+        "y": 2,
+        "height": 7.5,
+        "thickness": 3,
+        "mat": "retaining"
+      }
+    },
+    {
+      "wall": {
+        "name": "SouthRetainingWallEast",
+        "from": [8, 124],
+        "to": [120, 124],
+        "y": 2,
+        "height": 7.5,
+        "thickness": 3,
+        "mat": "retaining"
+      }
+    },
+    {
+      "floor": {
+        "name": "SouthApproachLanding",
+        "center": [0, 8, 123.5],
+        "size": [14, 7],
+        "thickness": 1.2,
+        "mat": "flagstone"
+      }
+    },
+    {
+      "stairs": {
+        "name": "QuayStairs",
+        "start": [0, 3, 138],
+        "dir": "-Z",
+        "steps": 5,
+        "rise": 1.0,
+        "run": 2.2,
+        "width": 10,
+        "mat": "flagstone"
+      }
+    },
+    {
+      "floor": {
+        "name": "HarborQuayDeck",
+        "center": [0, 3, 160],
+        "size": [96, 44],
+        "thickness": 1.5,
+        "mat": "cobble"
+      }
+    },
+    {
+      "wall": {
+        "name": "QuaySeaWall",
+        "from": [-48, 183.5],
+        "to": [48, 183.5],
+        "y": -1,
+        "height": 5.2,
+        "thickness": 3,
+        "mat": "retaining"
+      }
+    },
+    {
+      "building": {
+        "name": "HarborCustomHouse",
+        "center": [-32, 3, 160],
+        "size": [20, 18],
+        "floors": 2,
+        "style": "medieval_stone",
+        "mat": "ashlar",
+        "slab": "timber",
+        "roofMat": "slate",
+        "roofCollide": false,
+        "trim": "timber",
+        "glass": "warmGlass",
+        "door": { "side": "E" },
+        "terrace": {
+          "blend": 10,
+          "height": 3,
+          "mode": "fixed",
+          "skirts": true,
+          "retaining": true
+        }
+      }
+    },
+    {
+      "part": {
+        "name": "QuayBeaconPost",
+        "size": [1.4, 10, 1.4],
+        "pos": [24, 8, 172],
+        "mat": "iron"
+      }
+    },
+    {
+      "part": {
+        "name": "QuayBeaconLamp",
+        "size": [2, 2, 2],
+        "pos": [24, 14, 172],
+        "mat": "lantern",
+        "collide": false,
+        "light": {
+          "color": [255, 200, 128],
+          "range": 42,
+          "brightness": 2.4
+        }
+      }
+    },
+    {
+      "spawn": {
+        "name": "QuaySpawn",
+        "pos": [14, 3, 160],
+        "mat": "flagstone"
+      }
+    }
+  ]
+}

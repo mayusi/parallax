@@ -1,0 +1,427 @@
+{
+  "name": "NeonDistrict",
+  "description": "Multi-level vertical cyberpunk concrete plaza and skywalk arena with Realistic night lighting, automatic shadow-light budgeting, color-graded lighting zones, R6/R15 footpaths, and HLOD config.",
+  "style": "cyberpunk_concrete",
+  "lighting": {
+    "preset": "neon_night",
+    "lightingStyle": "Realistic",
+    "prioritizeQuality": true,
+    "clockTime": 23.2,
+    "exposure": 0.45
+  },
+  "dof": {
+    "farIntensity": 0.2,
+    "focusDistance": 72,
+    "inFocusRadius": 42,
+    "nearIntensity": 0
+  },
+  "lightingZones": [
+    {
+      "name": "CyanArcade",
+      "kind": "street",
+      "center": [-44, 0, 0],
+      "radius": 52,
+      "fade": 18,
+      "value": 0.55,
+      "warmth": -0.45,
+      "palette": [[24, 224, 244]]
+    },
+    {
+      "name": "MagentaConcourse",
+      "kind": "street",
+      "center": [44, 0, 0],
+      "radius": 52,
+      "fade": 18,
+      "value": 0.52,
+      "warmth": 0.42,
+      "palette": [[236, 48, 172]]
+    },
+    {
+      "name": "SkywalkOverlook",
+      "kind": "overlook",
+      "center": [0, 12, -52],
+      "radius": 44,
+      "fade": 16,
+      "value": 0.38,
+      "warmth": -0.2,
+      "atmosphere": {
+        "density": 0.46,
+        "haze": 2.2
+      }
+    }
+  ],
+  "shadows": {
+    "most": 6
+  },
+  "hlod": {
+    "enabled": true,
+    "cell": 256,
+    "maxTris": 1800,
+    "distance": 400,
+    "atlasSize": 512
+  },
+  "palette": {
+    "asphalt": { "material": "Asphalt", "color": [46, 50, 56] },
+    "concrete": { "material": "Concrete", "color": [92, 96, 104] },
+    "darkConcrete": { "material": "Concrete", "color": [62, 66, 74] },
+    "steel": { "material": "Metal", "color": [68, 74, 84] },
+    "deck": { "material": "DiamondPlate", "color": [76, 82, 92] },
+    "glass": { "material": "Glass", "color": [64, 138, 172], "transparency": 0.45 },
+    "neonCyan": { "material": "Neon", "color": [22, 228, 240] },
+    "neonMagenta": { "material": "Neon", "color": [235, 42, 165] },
+    "neonAmber": { "material": "Neon", "color": [255, 178, 56] }
+  },
+  "build": [
+    {
+      "floor": {
+        "name": "MainPlazaFloor",
+        "center": [0, 0, 0],
+        "size": [168, 168],
+        "thickness": 2,
+        "mat": "asphalt"
+      }
+    },
+    {
+      "floor": {
+        "name": "CentralFootpathNS",
+        "center": [0, 0.12, 0],
+        "size": [14, 148],
+        "thickness": 0.24,
+        "mat": "darkConcrete"
+      }
+    },
+    {
+      "floor": {
+        "name": "CentralFootpathEW",
+        "center": [0, 0.24, 0],
+        "size": [148, 14],
+        "thickness": 0.24,
+        "mat": "darkConcrete"
+      }
+    },
+    {
+      "fit": {
+        "kind": "street",
+        "name": "CentralPromenadeNS",
+        "from": [0, -60],
+        "to": [0, 60],
+        "pos": [0, 0, 0],
+        "size": [14, 12, 120]
+      }
+    },
+    {
+      "fit": {
+        "kind": "street",
+        "name": "CentralPromenadeEW",
+        "from": [-60, 0],
+        "to": [60, 0],
+        "pos": [0, 0, 0],
+        "size": [120, 12, 14]
+      }
+    },
+    {
+      "floor": {
+        "name": "NorthSkywalkDeck",
+        "center": [0, 12, -52],
+        "size": [96, 16],
+        "thickness": 1.2,
+        "mat": "deck"
+      }
+    },
+    {
+      "floor": {
+        "name": "SouthSkywalkDeck",
+        "center": [0, 12, 52],
+        "size": [96, 16],
+        "thickness": 1.2,
+        "mat": "deck"
+      }
+    },
+    {
+      "floor": {
+        "name": "WestSkywalkBridge",
+        "center": [-41, 12, 0],
+        "size": [14, 88],
+        "thickness": 1.0,
+        "mat": "deck"
+      }
+    },
+    {
+      "floor": {
+        "name": "EastSkywalkBridge",
+        "center": [41, 12, 0],
+        "size": [14, 88],
+        "thickness": 1.0,
+        "mat": "deck"
+      }
+    },
+    {
+      "stairs": {
+        "name": "NorthDeckStairs",
+        "start": [-16, 0, -20],
+        "dir": "-Z",
+        "steps": 12,
+        "rise": 1.0,
+        "run": 2.0,
+        "width": 8,
+        "mat": "steel"
+      }
+    },
+    {
+      "part": {
+        "name": "NorthDeckRamp",
+        "shape": "Wedge",
+        "size": [10, 12, 24],
+        "pos": [16, 6, -32],
+        "rot": [0, 180, 0],
+        "mat": "deck"
+      }
+    },
+    {
+      "stairs": {
+        "name": "SouthDeckStairs",
+        "start": [16, 0, 20],
+        "dir": "+Z",
+        "steps": 12,
+        "rise": 1.0,
+        "run": 2.0,
+        "width": 8,
+        "mat": "steel"
+      }
+    },
+    {
+      "building": {
+        "name": "TowerNorthWest",
+        "center": [-64, 0, -56],
+        "size": [28, 28],
+        "floors": 4,
+        "style": "cyberpunk_concrete",
+        "mat": "concrete",
+        "slab": "darkConcrete",
+        "roof": "flat",
+        "roofMat": "steel",
+        "roofCollide": false,
+        "trim": "steel",
+        "glass": "glass",
+        "door": { "side": "E" },
+        "terrace": true
+      }
+    },
+    {
+      "building": {
+        "name": "TowerNorthEast",
+        "center": [64, 0, -56],
+        "size": [28, 28],
+        "floors": 4,
+        "style": "cyberpunk_concrete",
+        "mat": "darkConcrete",
+        "slab": "concrete",
+        "roof": "flat",
+        "roofMat": "steel",
+        "roofCollide": false,
+        "trim": "steel",
+        "glass": "glass",
+        "door": { "side": "W" },
+        "terrace": true
+      }
+    },
+    {
+      "building": {
+        "name": "TowerSouthWest",
+        "center": [-64, 0, 56],
+        "size": [28, 28],
+        "floors": 3,
+        "style": "cyberpunk_concrete",
+        "mat": "darkConcrete",
+        "slab": "concrete",
+        "roof": "flat",
+        "roofMat": "steel",
+        "roofCollide": false,
+        "trim": "steel",
+        "glass": "glass",
+        "door": { "side": "E" },
+        "terrace": true
+      }
+    },
+    {
+      "building": {
+        "name": "TowerSouthEast",
+        "center": [64, 0, 56],
+        "size": [28, 28],
+        "floors": 3,
+        "style": "cyberpunk_concrete",
+        "mat": "concrete",
+        "slab": "darkConcrete",
+        "roof": "flat",
+        "roofMat": "steel",
+        "roofCollide": false,
+        "trim": "steel",
+        "glass": "glass",
+        "door": { "side": "W" },
+        "terrace": true
+      }
+    },
+    {
+      "part": {
+        "name": "NeonSignNW",
+        "size": [0.8, 3.2, 18],
+        "pos": [-48.8, 22, -56],
+        "mat": "neonCyan",
+        "collide": false,
+        "light": {
+          "color": [22, 228, 240],
+          "range": 48,
+          "brightness": 3.0
+        }
+      }
+    },
+    {
+      "part": {
+        "name": "NeonSignNE",
+        "size": [0.8, 3.2, 18],
+        "pos": [48.8, 22, -56],
+        "mat": "neonMagenta",
+        "collide": false,
+        "light": {
+          "color": [235, 42, 165],
+          "range": 48,
+          "brightness": 3.0
+        }
+      }
+    },
+    {
+      "part": {
+        "name": "NeonSignSW",
+        "size": [0.8, 3.2, 18],
+        "pos": [-48.8, 20, 56],
+        "mat": "neonCyan",
+        "collide": false,
+        "light": {
+          "color": [22, 228, 240],
+          "range": 46,
+          "brightness": 2.8
+        }
+      }
+    },
+    {
+      "part": {
+        "name": "NeonSignSE",
+        "size": [0.8, 3.2, 18],
+        "pos": [48.8, 20, 56],
+        "mat": "neonMagenta",
+        "collide": false,
+        "light": {
+          "color": [235, 42, 165],
+          "range": 46,
+          "brightness": 2.8
+        }
+      }
+    },
+    {
+      "part": {
+        "name": "PlazaLampNW",
+        "size": [1.2, 1.2, 1.2],
+        "pos": [-28, 10.6, -28],
+        "mat": "neonCyan",
+        "collide": false,
+        "light": {
+          "type": "spot",
+          "angle": 75,
+          "color": [120, 236, 255],
+          "range": 44,
+          "brightness": 2.4
+        }
+      }
+    },
+    {
+      "part": {
+        "name": "PlazaLampNE",
+        "size": [1.2, 1.2, 1.2],
+        "pos": [28, 10.6, -28],
+        "mat": "neonMagenta",
+        "collide": false,
+        "light": {
+          "type": "spot",
+          "angle": 75,
+          "color": [255, 132, 210],
+          "range": 44,
+          "brightness": 2.4
+        }
+      }
+    },
+    {
+      "part": {
+        "name": "PlazaLampSW",
+        "size": [1.2, 1.2, 1.2],
+        "pos": [-28, 10.6, 28],
+        "mat": "neonAmber",
+        "collide": false,
+        "light": {
+          "type": "spot",
+          "angle": 75,
+          "color": [255, 190, 96],
+          "range": 40,
+          "brightness": 2.2
+        }
+      }
+    },
+    {
+      "part": {
+        "name": "PlazaLampSE",
+        "size": [1.2, 1.2, 1.2],
+        "pos": [28, 10.6, 28],
+        "mat": "neonAmber",
+        "collide": false,
+        "light": {
+          "type": "spot",
+          "angle": 75,
+          "color": [255, 190, 96],
+          "range": 40,
+          "brightness": 2.2
+        }
+      }
+    },
+    {
+      "part": {
+        "name": "SkywalkBeaconN",
+        "size": [1.2, 1.2, 1.2],
+        "pos": [0, 21, -52],
+        "mat": "neonCyan",
+        "collide": false,
+        "light": {
+          "color": [88, 224, 255],
+          "range": 38,
+          "brightness": 2.0
+        }
+      }
+    },
+    {
+      "part": {
+        "name": "SkywalkBeaconS",
+        "size": [1.2, 1.2, 1.2],
+        "pos": [0, 21, 52],
+        "mat": "neonMagenta",
+        "collide": false,
+        "light": {
+          "color": [244, 102, 196],
+          "range": 38,
+          "brightness": 2.0
+        }
+      }
+    },
+    {
+      "spawn": {
+        "name": "PlazaSpawn",
+        "pos": [0, 0.24, 28],
+        "mat": "steel"
+      }
+    },
+    {
+      "spawn": {
+        "name": "SkywalkSpawn",
+        "pos": [0, 12, -52],
+        "mat": "steel"
+      }
+    }
+  ]
+}

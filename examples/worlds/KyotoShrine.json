@@ -1,0 +1,365 @@
+{
+  "name": "KyotoShrine",
+  "description": "Terraced mountain sanctuary with Japanese timber shrine and tea-house interiors, stamped stone staircases, playable WedgePart stone ramps (<= 38 deg), misty dawn atmosphere with depth of field, and HLOD config.",
+  "style": "japanese_timber",
+  "lighting": {
+    "preset": "overcast",
+    "clockTime": 7.4,
+    "brightness": 1.9,
+    "atmosphere": {
+      "density": 0.52,
+      "offset": 0.16,
+      "color": [208, 218, 224],
+      "decay": [132, 146, 158],
+      "glare": 0.15,
+      "haze": 3.2
+    },
+    "clouds": {
+      "cover": 0.72,
+      "density": 0.65,
+      "color": [216, 222, 228]
+    }
+  },
+  "dof": {
+    "farIntensity": 0.28,
+    "focusDistance": 68,
+    "inFocusRadius": 38,
+    "nearIntensity": 0.04
+  },
+  "lightingZones": [
+    {
+      "name": "CedarGate",
+      "kind": "courtyard",
+      "center": [0, 0, 64],
+      "radius": 52,
+      "fade": 18,
+      "value": 0.42,
+      "warmth": -0.18,
+      "atmosphere": {
+        "density": 0.56,
+        "haze": 3.4
+      }
+    },
+    {
+      "name": "SanctuaryHeights",
+      "kind": "sanctuary",
+      "center": [0, 16, -68],
+      "radius": 58,
+      "fade": 20,
+      "value": 0.66,
+      "warmth": 0.24,
+      "palette": [[244, 216, 178]],
+      "atmosphere": {
+        "density": 0.42,
+        "haze": 2.4
+      }
+    }
+  ],
+  "shadows": {
+    "most": 4
+  },
+  "hlod": {
+    "enabled": true,
+    "cell": 256,
+    "maxTris": 1600,
+    "distance": 350,
+    "atlasSize": 512
+  },
+  "terrain": [
+    {
+      "ground": {
+        "center": [0, 6, 0],
+        "size": [380, 380],
+        "material": "LeafyGrass",
+        "under": "Rock",
+        "depth": 36,
+        "noise": {
+          "amplitude": 6,
+          "scale": 110,
+          "seed": 29
+        },
+        "patches": [
+          { "material": "Ground", "above": 0.56 }
+        ],
+        "flat": [
+          { "center": [0, 64], "radius": 46, "height": -0.6 },
+          { "center": [0, -1], "radius": 44, "height": 7.4 },
+          { "center": [0, -68], "radius": 50, "height": 15.4 }
+        ]
+      }
+    }
+  ],
+  "palette": {
+    "stone": { "material": "Cobblestone", "color": [118, 116, 110] },
+    "granite": { "material": "Granite", "color": [132, 130, 124] },
+    "retaining": { "material": "Rock", "color": [96, 96, 92] },
+    "plaster": { "material": "Plaster", "color": [228, 220, 204] },
+    "hinoki": { "material": "WoodPlanks", "color": [152, 108, 68] },
+    "darkTimber": { "material": "Wood", "color": [78, 52, 36] },
+    "kawara": { "material": "Slate", "color": [64, 70, 80] },
+    "vermilion": { "material": "SmoothPlastic", "color": [188, 52, 38] },
+    "tatami": { "material": "Fabric", "color": [186, 178, 132] },
+    "shoji": { "material": "Glass", "color": [236, 228, 206], "transparency": 0.35 },
+    "bronze": { "material": "Metal", "color": [62, 66, 62] },
+    "lanternGlow": { "material": "Neon", "color": [255, 214, 144] }
+  },
+  "build": [
+    {
+      "floor": {
+        "name": "LowerToriiCourtyard",
+        "center": [0, 0, 64],
+        "size": [72, 56],
+        "thickness": 1.2,
+        "mat": "stone"
+      }
+    },
+    {
+      "part": {
+        "name": "ToriiPillarWest",
+        "size": [1.8, 14, 1.8],
+        "pos": [-7, 7, 56],
+        "mat": "vermilion"
+      }
+    },
+    {
+      "part": {
+        "name": "ToriiPillarEast",
+        "size": [1.8, 14, 1.8],
+        "pos": [7, 7, 56],
+        "mat": "vermilion"
+      }
+    },
+    {
+      "part": {
+        "name": "ToriiNukiBeam",
+        "size": [18, 1.2, 1.4],
+        "pos": [0, 11.8, 56],
+        "mat": "vermilion"
+      }
+    },
+    {
+      "part": {
+        "name": "ToriiKasagiBeam",
+        "size": [20, 1.6, 2.2],
+        "pos": [0, 14.8, 56],
+        "mat": "darkTimber"
+      }
+    },
+    {
+      "stairs": {
+        "name": "LowerStoneStairs",
+        "start": [0, 0, 36],
+        "dir": "-Z",
+        "steps": 8,
+        "rise": 1.0,
+        "run": 2.0,
+        "width": 10,
+        "mat": "granite"
+      }
+    },
+    {
+      "wall": {
+        "name": "MidRetainingWest",
+        "from": [-36, 21],
+        "to": [-6, 21],
+        "y": 0,
+        "height": 8.4,
+        "thickness": 2,
+        "mat": "retaining"
+      }
+    },
+    {
+      "wall": {
+        "name": "MidRetainingEast",
+        "from": [6, 21],
+        "to": [36, 21],
+        "y": 0,
+        "height": 8.4,
+        "thickness": 2,
+        "mat": "retaining"
+      }
+    },
+    {
+      "floor": {
+        "name": "MidTeaTerrace",
+        "center": [0, 8, -1],
+        "size": [72, 42],
+        "thickness": 1.2,
+        "mat": "stone"
+      }
+    },
+    {
+      "building": {
+        "name": "TeaHouse",
+        "center": [22, 8, -1],
+        "size": [22, 22],
+        "floors": 1,
+        "style": "japanese_timber",
+        "mat": "plaster",
+        "slab": "hinoki",
+        "roofMat": "kawara",
+        "roofCollide": false,
+        "trim": "darkTimber",
+        "glass": "shoji",
+        "door": { "side": "W" },
+        "rooms": true,
+        "interior": {
+          "byRoom": true,
+          "mats": {
+            "wood": "hinoki",
+            "cloth": "tatami",
+            "metal": "bronze",
+            "fire": "lanternGlow"
+          }
+        },
+        "terrace": {
+          "blend": 10,
+          "height": 8,
+          "mode": "fixed",
+          "skirts": true,
+          "retaining": true
+        }
+      }
+    },
+    {
+      "part": {
+        "name": "WestAccessRamp",
+        "shape": "Wedge",
+        "size": [10, 8, 20],
+        "pos": [-18, 12, -32],
+        "rot": [0, 180, 0],
+        "mat": "granite"
+      }
+    },
+    {
+      "stairs": {
+        "name": "SanctuaryStoneStairs",
+        "start": [0, 8, -22],
+        "dir": "-Z",
+        "steps": 8,
+        "rise": 1.0,
+        "run": 2.5,
+        "width": 10,
+        "mat": "granite"
+      }
+    },
+    {
+      "wall": {
+        "name": "UpperRetainingEast",
+        "from": [6, -41],
+        "to": [38, -41],
+        "y": 8,
+        "height": 8.4,
+        "thickness": 2,
+        "mat": "retaining"
+      }
+    },
+    {
+      "floor": {
+        "name": "UpperSanctuaryPlaza",
+        "center": [0, 16, -68],
+        "size": [76, 52],
+        "thickness": 1.2,
+        "mat": "stone"
+      }
+    },
+    {
+      "building": {
+        "name": "MainShrineHall",
+        "center": [0, 16, -72],
+        "size": [32, 24],
+        "floors": 2,
+        "style": "japanese_timber",
+        "mat": "plaster",
+        "slab": "hinoki",
+        "roofMat": "kawara",
+        "roofCollide": false,
+        "trim": "darkTimber",
+        "glass": "shoji",
+        "door": { "side": "S" },
+        "interior": {
+          "floors": ["hall", "chamber"],
+          "mats": {
+            "wood": "hinoki",
+            "cloth": "tatami",
+            "metal": "bronze",
+            "fire": "lanternGlow"
+          }
+        },
+        "terrace": {
+          "blend": 12,
+          "height": 16,
+          "mode": "fixed",
+          "skirts": true,
+          "retaining": true
+        }
+      }
+    },
+    {
+      "part": {
+        "name": "CourtyardLanternWest",
+        "size": [1.6, 5.5, 1.6],
+        "pos": [-11, 2.75, 44],
+        "mat": "granite",
+        "light": {
+          "color": [255, 206, 136],
+          "range": 28,
+          "brightness": 1.8
+        }
+      }
+    },
+    {
+      "part": {
+        "name": "CourtyardLanternEast",
+        "size": [1.6, 5.5, 1.6],
+        "pos": [11, 2.75, 44],
+        "mat": "granite",
+        "light": {
+          "color": [255, 206, 136],
+          "range": 28,
+          "brightness": 1.8
+        }
+      }
+    },
+    {
+      "part": {
+        "name": "SanctuaryLanternWest",
+        "size": [1.6, 5.5, 1.6],
+        "pos": [-14, 18.75, -52],
+        "mat": "granite",
+        "light": {
+          "color": [255, 212, 146],
+          "range": 32,
+          "brightness": 2.0
+        }
+      }
+    },
+    {
+      "part": {
+        "name": "SanctuaryLanternEast",
+        "size": [1.6, 5.5, 1.6],
+        "pos": [14, 18.75, -52],
+        "mat": "granite",
+        "light": {
+          "color": [255, 212, 146],
+          "range": 32,
+          "brightness": 2.0
+        }
+      }
+    },
+    {
+      "spawn": {
+        "name": "CourtyardSpawn",
+        "pos": [0, 0, 76],
+        "mat": "granite"
+      }
+    },
+    {
+      "spawn": {
+        "name": "TerraceSpawn",
+        "pos": [-18, 8, 6],
+        "mat": "granite"
+      }
+    }
+  ]
+}
