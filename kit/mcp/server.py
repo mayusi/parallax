@@ -31,7 +31,7 @@ PROTOCOL = "2025-06-18"
 MAX_LINES = 160  # keep tool output small: the agent's context is expensive
 LANES = ["3d", "vfx", "ui", "anim", "world", "sfx", "code", "qa", "kit"]
 CASE_LANES = ["3d", "vfx", "anim", "world", "ui", "sfx", "code", "qa"]
-VERSION = "3.1.0"  # the kit's release (kit/VERSION); PROTOCOL above is the MCP spec date, a separate thing
+VERSION = "3.2.0"  # the kit's release (kit/VERSION); PROTOCOL above is the MCP spec date, a separate thing
 ALIASES = {"kit_start": "parallax_start", "kit_skill": "parallax_skill", "kit_status": "parallax_status",
            "kit_help": "parallax_help", "kit_verify": "parallax_verify", "kit": "parallax"}
 

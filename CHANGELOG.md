@@ -1,8 +1,38 @@
 # Changelog
 
-## Unreleased
+## [3.2.0] — 2026-12-06
 
 ### Added
+- **Engine-agnostic world core & Roblox emitters.** Separated the world pipeline across `kit/core/world/` (13 pure
+  engine-agnostic modules: `math`, `skin`, `terrain_field`, `town_geom`, `style_pack`, `street_dresser`, `steps_arch`,
+  `steps_nature`, `steps_layout`, `lights_budget`, `town_bend`, `town_metrics`, `town_steps`) and thin Roblox emitters
+  in `kit/engines/roblox/world/` (`rojo_emitter.luau`, `meshpart_emitter.luau`, `lighting_compiler.luau`).
+- **Native `MeshPart` + `SurfaceAppearance` Rojo emitter & `LightingCompiler`.** `meshpart_emitter.luau` emits native
+  `MeshPart` + `SurfaceAppearance` (or `TextureID`) with automatic perf flags for non-colliding decor and clean
+  `KitMesh` offline fallback; `lighting_compiler.luau` compiles `Lighting`/`Atmosphere`/`Clouds`/`Sky`/`DepthOfField`
+  Rojo trees plus smooth `LightingZone` crossfades wired into `src/kit/ZoneMood.luau` and `kit/world/studio_look.py`.
+- **Data-driven 6-style architecture kits & hybrid PBR trims.** Added `kit/world/style_packs/` (`medieval_stone`,
+  `japanese_timber`, `cyberpunk_concrete`, `desert_sandstone`, `modern_urban`, `scifi_industrial`) shared by
+  `kit/core/world/style_pack.luau`, `kit/world/arch_kit.py`, `kit/world/arch_blender.py` (Blender hero kit baker +
+  `arch_module` dispatch), and `kit/world/trims_pbr.py` (hybrid CC0 PBR 2-sheet trims), exposed via `world arch`.
+- **Terrain SDF stamping, erosion protection & tiled >2,000-stud streaming.** Added `kit/world/terrain_stamp.py`
+  (building pads, foundation skirts, retaining walls, roadbeds, erosion protection masks, seamless tiling via
+  `world stamp`), `src/kit/TerrainStream.luau` + frame-budgeted voxel streaming in `src/kit/Environment.luau` and
+  `src/kit/WorldStream.luau`, and offline Studio terrain baking via `kit/world/bake_terrain_studio.py`.
+- **True 3D R6 + R15 navigation & performance audit.** Added `kit/world/nav_audit.py` (`world nav`) with triangle-exact
+  `WedgePart` and `.mesh.json` raycasts, 3D R6+R15 capsule sweeps across stairs, ramps, and automatically detected
+  doorway jamb pairs, and per-cell Roblox instance/shadow/light perf budgeting, plus `WedgePart`/mesh LOS refinement in
+  `worldcheck.py`.
+- **Unified interior & street dressing.** Added `kit/world/furnish_catalog.json` powering semantic style-aware room
+  furnishing in `kit/world/interior_dresser.py` (`world dress`) and `kit/lib/interior.luau`, alongside 2-pass
+  junction-safe, Z-fight-free clustered street vignettes in `kit/core/world/street_dresser.luau` preserving >= 7.5-stud
+  clear footpaths and doorway aprons.
+- **Silhouette-preserving HLOD baker & client swapper.** Added `kit/world/hlod_baker.py` (`world hlod`) baking per-cell
+  merged HLOD proxy meshes (`<= 2000` tris/cell, `<= 2048` studs/axis) with shared color, normal, and roughness skyline
+  atlases, paired with Rojo HLOD cell emission and the `src/kit/WorldHlod.luau` client distance swapper.
+- **Three turnkey MIT-safe starter worlds & `world demo`.** Added `examples/worlds/{HarborKeep,KyotoShrine,NeonDistrict}.json`
+  with [`examples/worlds/README.md`](examples/worlds/README.md) and `lune run parallax world demo` to compile, audit,
+  HLOD-bake, build `.rbxlx` places, and generate a static gallery.
 - **A documentation site** at https://mayusi.github.io/parallax/, built from `site/` and published by
   `.github/workflows/pages.yml`: an in-depth page for each of the eight pipelines (stages, gates, commands, inputs and
   outputs, tools, limits), the setup guide, the hardware tiers with every local model and its exact size, enforcement,
@@ -10,6 +40,13 @@
 - `CODE_OF_CONDUCT.md`.
 
 ### Changed
+- **Public starter vault cleanup.** Trimmed `kit/knowledge/vault/` to 115 universal, MIT-safe notes with zero private
+  project references.
+- **World monolith decomposition.** Split `kit/lib/world.luau`, `kit/lib/worldtown.luau`, `kit/cmd/world.luau` (into
+  `world_terrain.luau`, `world_look.luau`, `world_assets.luau`, `world_audit.luau`), and `kit/world/worldcheck.py` (into
+  `check_voxels.py`, `check_lints.py`, `check_terrain_route.py`) into focused modules with backwards-compatible facades.
+- **Preview & look parity upgrades.** Upgraded `kit/world/look_blender.py`, `kit/world/web.py`, and
+  `kit/world/studio_look.py` for lighting, PBR trim, `DepthOfField`, `LightingZone`, and terrain look parity.
 - A new logo: a black hole rendered with a Schwarzschild ray tracer (light bent around the hole, the photon ring,
   Doppler beaming of the disk), on a transparent background, with a separate version for light pages
   (`docs/assets/parallax-logo-dark.png`, `docs/assets/parallax-logo-light.png`).

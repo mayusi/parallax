@@ -35,31 +35,41 @@ emitters:
 kit/
   core/
     world/                 engine-agnostic world core (live today):
+      lights_budget.luau   shadow-casting light selection and spatial density budgeting
       math.luau            3D rotation, grid, and deterministic math helpers
       skin.luau            building skin fit validation and season expansion
+      steps_arch.luau      architectural step handlers (building, room, wall, floor, stairs, arch, ruin, tower, bridge, ziggurat, city)
+      steps_layout.luau    layout, road, prop, and placement steps (path, row, palisade, ring, grid, crosswalk, story, grace, spawn, fit, breakable, decal, mesh, tiles)
+      steps_nature.luau    natural and environmental steps (tree, forest, rocks, cliffs, peak, horizon, fog, falls, scatter, cover)
+      street_dresser.luau  2-pass junction-safe, Z-fight-free clustered street vignette dresser (furnish_catalog.json)
+      style_pack.luau      loader and validator for kit/world/style_packs/*.json (shared with arch_kit.py)
       terrain_field.luau   heightmap/noise sampling, painted role lookup, and acoustic pass rules
+      town_bend.luau       rigid block bend/settling and bent-lot quad projection for town plans
       town_geom.luau       2D town geometry, lot subdivision, rigid rotation, and SAT quad collision
+      town_metrics.luau    street graph construction, sightline analysis, walk-time measures, and summary
+      town_steps.luau      town step emission, plan record, house kit, sloped ground plates, yards/markets/lamps, and vignettes
   engines/
     roblox/
       world/               Roblox world emitters (live today):
-        rojo_emitter.luau      Rojo .model.json / .rbxlx parts, streaming cells, terrain chunks, scratch places
-        meshpart_emitter.luau  native MeshPart + SurfaceAppearance (or TextureID), perf flags, KitMesh offline fallback
         lighting_compiler.luau Lighting/Atmosphere/Clouds/Sky/DepthOfField Rojo trees + LightingZone crossfades
+        meshpart_emitter.luau  native MeshPart + SurfaceAppearance (or TextureID), perf flags, KitMesh offline fallback
+        rojo_emitter.luau      Rojo .model.json / .rbxlx parts, streaming cells, terrain chunks, HLOD cells, scratch places
     godot/                 planned: .tscn / .tres text compiler, glTF animation libraries, Godot CLI / MCP, GDScript/C#
     unreal/                planned: Unreal Python AssetImportTask, .umap / .uasset, Niagara / MetaSounds, Remote Control
     unity/                 planned: C# AssetPostprocessor and .meta, Prefab / UXML / USS, Unity MCP, runtime package
 runtime/
   core/        pure rules and state machines
-  roblox/      today's src/kit/ wrappers (Environment, ZoneMood, WorldMeshes, WorldStream, RoadBed, ...)
+  roblox/      today's src/kit/ wrappers (Environment, ZoneMood, TerrainStream, WorldHlod, WorldMeshes, WorldStream, RoadBed, ...)
   godot/       addons/parallax/
   unreal/      Plugins/Parallax/
   unity/       Packages/com.parallax.runtime/
 ```
 
 Shared engine-agnostic tooling outside `kit/core/world/` — governance, PROMPT-X, vault, board, DCC, vision, audio DSP,
-and the Python world tools (`terrain_stamp.py`, `nav_audit.py`, `arch_kit.py` + `style_packs/`, `interior_dresser.py`,
-`hlod_baker.py`) — also sits above the engine boundary and feeds neutral JSON/OBJ/FBX/PNG artifacts into any engine
-driver.
+and the Python world tools (`terrain_stamp.py`, `nav_audit.py`, `check_voxels.py`, `check_lints.py`,
+`check_terrain_route.py`, `arch_kit.py`, `arch_blender.py`, `trims_pbr.py`, `style_packs/`, `interior_dresser.py`,
+`furnish_catalog.json`, `hlod_baker.py`, `bake_terrain_studio.py`) — also sits above the engine boundary and feeds
+neutral JSON/OBJ/FBX/PNG artifacts into any engine driver.
 
 ## The nine drivers
 

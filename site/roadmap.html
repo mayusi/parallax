@@ -46,17 +46,19 @@
 <p>A project names its engine in <code>kit.config.json</code> (or <code>parallax.config.json</code>):</p>
 <pre><code>{ "engine": "roblox" }</code></pre>
 <p><code>roblox</code> is the default and the only engine with emitters today. The values <code>godot</code>, <code>unreal</code> and <code>unity</code> are recognised and answered with a pointer to the roadmap in <code>docs/ENGINES.md</code>. Running <code>lune run parallax doctor</code> shows the active engine.</p>
-<p>The planned directory layout separates the core from one emitter set per engine:</p>
+<p>The engine seam is live for the world pipeline today, separating pure engine-agnostic core modules from thin per-engine emitters:</p>
 <pre><code>kit/
-  core/        engine-agnostic: governance, PROMPT-X, vault, board, DCC, vision, audio DSP
+  core/
+    world/                 engine-agnostic world core (live today): math, skin, terrain_field, town_geom, style_pack, street_dresser, steps_arch, steps_nature, steps_layout, lights_budget, town_bend, town_metrics, town_steps
   engines/
-    roblox/    Rojo .model.json / .rbxlx, Luau remotes, the Studio MCP bridge, Open Cloud
-    godot/     .tscn / .tres text compiler, glTF animation libraries, Godot CLI / MCP, GDScript or C# runtime
-    unreal/    Unreal Python AssetImportTask, .umap / .uasset, Niagara / MetaSounds, Remote Control
-    unity/     C# AssetPostprocessor and .meta, Prefab / UXML / USS, Unity MCP, a runtime package
+    roblox/
+      world/               Roblox world emitters (live today): rojo_emitter, meshpart_emitter, lighting_compiler
+    godot/                 planned: .tscn / .tres text compiler, glTF animation libraries, Godot CLI / MCP, GDScript or C# runtime
+    unreal/                planned: Unreal Python AssetImportTask, .umap / .uasset, Niagara / MetaSounds, Remote Control
+    unity/                 planned: C# AssetPostprocessor and .meta, Prefab / UXML / USS, Unity MCP, runtime package
 runtime/
   core/        pure rules and state machines
-  roblox/      today's src/kit/ Luau wrappers
+  roblox/      today's src/kit/ Luau wrappers (Environment, ZoneMood, TerrainStream, WorldHlod, WorldMeshes, WorldStream, RoadBed, ...)
   godot/       addons/parallax/
   unreal/      Plugins/Parallax/
   unity/       Packages/com.parallax.runtime/</code></pre>

@@ -9,5 +9,5 @@ dependencies = []
 
 [[package]]
 name = "mayusi/parallax"
-version = "3.1.0"
+version = "3.2.0"
 dependencies = [["Frktest", "itsfrank/frktest@0.0.2"]]

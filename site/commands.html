@@ -194,7 +194,7 @@
     <tr data-group="anim"><td><code>anim play &lt;Name&gt; | anim record &lt;Name&gt; &lt;file&gt;</code></td><td>Bundle the Studio probe that plays the clip and reports every joint; <code>record</code> compares that report with the clip.</td></tr>
     <tr data-group="anim"><td><code>anim judge &lt;Name&gt; [--record file]</code></td><td>A packet for a fresh reviewer; <code>--record</code> validates and keeps the verdict.</td></tr>
     <!-- Worlds -->
-    <tr data-group="world"><td><code>world [--no-look] | world check|look|studio|terrain|web [...]</code></td><td>Compile world blueprints into <code>Workspace.KitWorld</code>, run the gates, and render station views; the sub-commands prove it plays and show it.</td></tr>
+    <tr data-group="world"><td><code>world [--no-look] | world check|nav|look|studio|terrain|stamp|arch|dress|hlod|demo|web [...]</code></td><td>Compile world blueprints into <code>Workspace.KitWorld</code>, run playability and 3D R6+R15 nav/perf audits, stamp terrain, build 6-style architecture kits and PBR trims, dress interiors/streets, bake per-cell HLODs, preview starter demos, and render station views.</td></tr>
     <!-- Interfaces -->
     <tr data-group="ui"><td><code>ui [Screen ...] [--motion]</code></td><td>Compile <code>assets/ui/*.json</code>: gates, build, phone/tablet/desktop previews.</td></tr>
     <tr data-group="ui"><td><code>ui fonts</code></td><td>Fetch the real font faces the screens name (vetted, pinned) so previews draw what the player sees.</td></tr>

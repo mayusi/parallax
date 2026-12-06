@@ -150,9 +150,10 @@ lune run parallax world lessons &lt;Name&gt; --show  # re-check answers</code></
           <li>Real elevation: <code>lune run parallax world dem &lt;Name&gt; --bbox lon0,lat0,lon1,lat1</code> fetches USGS 3DEP data (US only, public domain) for a terrain design's <code>"dem"</code> base. A ~3 km box gives roughly 2.9 m per stud on a 1024-stud map. Refine real land lightly; the river pass is tuned for noise and over-carves real terrain.</li>
           <li><code>--climate</code>: a climate model (wind bearing, rainfall, sea temperature, lapse rate, north-face shade) determines the soil on each slope: lush on windward faces, bare behind ridges, snow above the snowline.</li>
         </ul>
-        <p>Keep masks and an anchor (the lake bed anchor prevents the minimum height from moving during erosion) are part of the terrain spec. Land is designed with shapes (rim, plateau, basin, hill, ridge, ramp, dunes, ring) plus a domain warp, then eroded. Stamps (crater, mesa, cone, ridge, valley, mound, pit) are placed on the finished land after erosion.</p>
+        <p>Keep masks and an anchor (the lake bed anchor prevents the minimum height from moving during erosion) are part of the terrain spec. Land is designed with shapes (rim, plateau, basin, hill, ridge, ramp, dunes, ring) plus a domain warp, then eroded. SDF stamps (building pads, foundation skirts, retaining walls, roadbeds, and erosion protection masks) and seamless >2,000-stud tiled heightmaps are handled by <code>lune run parallax world stamp</code> (<code>kit/world/terrain_stamp.py</code>), streamed at runtime via <code>TerrainStream.luau</code> or pre-baked offline in Studio with <code>kit/world/bake_terrain_studio.py</code>.</p>
         <p>Always look at the heightmap relief and the paint before moving to materials. The heightmap samples are embedded in the world model so the game, the check, and the look all read the same heights.</p>
         <pre><code>lune run parallax world terrain &lt;Name&gt; --stream --thermal --erosion
+lune run parallax world stamp mask|stamp|tile ...   # SDF pads, erosion protection, tiled heightmaps
 lune run parallax world rivers &lt;Name&gt;   # paint river cells as Water
 lune run parallax world dem &lt;Name&gt; --bbox lon0,lat0,lon1,lat1  # real elevation (US only)</code></pre>
         <p>Produces: <code>assets/worlds/terrain/&lt;Name&gt;.hm.json</code> (heightmap with painted roles), <code>&lt;Name&gt;.hm.rivers.png</code> (river map to inspect).</p>
@@ -181,8 +182,11 @@ lune run parallax world dem &lt;Name&gt; --bbox lon0,lat0,lon1,lat1  # real elev
         <p>Scanned rock, cliff, and boulder meshes from <strong>Poly Haven</strong> (CC0, vetted in <code>VETLOG.md</code>) are imported via an import spec (<code>assets/worlds/imports/&lt;set&gt;.json</code>). Each mesh is split at 20,000 triangles or fewer. Textures are downsized to 1024 px. The total part count after import must stay under 10,000 (error threshold).</p>
         <p>Z-fighting between imported meshes is a warning. Meshes must not float above the terrain or bury themselves below it.</p>
         <p>Trees are grown by an L-system grammar (broadleaf, conifer, dead, shrub). A recipe says the grammar, the seed, the leaf card size and density. The pipeline grows it and writes the mesh. A tree already uploaded into the game by its name in the project's ids file is not asked for again.</p>
-        <pre><code>lune run parallax world import                    # import CC0 scanned meshes
-lune run parallax world import &lt;set&gt;              # a specific import set</code></pre>
+        <p>Six data-driven architectural style packs live in <code>kit/world/style_packs/</code> (<code>medieval_stone</code>, <code>japanese_timber</code>, <code>cyberpunk_concrete</code>, <code>desert_sandstone</code>, <code>modern_urban</code>, <code>scifi_industrial</code>), sharing dimensions, openings, and 2-sheet CC0 PBR trims across <code>style_pack.luau</code>, <code>arch_kit.py</code>, <code>arch_blender.py</code>, and <code>trims_pbr.py</code>. Compiled worlds emit native <code>MeshPart</code> + <code>SurfaceAppearance</code> nodes via <code>meshpart_emitter.luau</code> and bake silhouette-preserving per-cell HLOD proxies + PBR skyline atlases via <code>world hlod</code> (swapped at runtime by <code>WorldHlod.luau</code>).</p>
+        <pre><code>lune run parallax world arch list                    # list the 6 architectural style packs
+lune run parallax world arch build medieval_stone   # build modular kit + 2-sheet PBR trims
+lune run parallax world import                      # import CC0 scanned meshes
+lune run parallax world hlod &lt;Name&gt;                 # bake per-cell HLOD proxies + skyline atlases</code></pre>
         <p>Produces: mesh models in <code>src/world</code>, import records in <code>assets/worlds/imports/</code>.</p>
       </div>
     </details>
@@ -197,8 +201,10 @@ lune run parallax world import &lt;set&gt;              # a specific import set<
         <p>A town is planned before it is typed. <code>lune run parallax world town &lt;Name&gt;</code> draws the town plan from above: a square entered at its corners, streets that end on house fronts, terraced lots on a 4-stud grid, and one landmark on the main gate's line of sight. Read this plan before dressing anything. <code>lune run parallax world town &lt;Name&gt; --kit</code> then writes one house mesh recipe per house type. Twelve or more <code>building</code> steps typed individually is a build error; use a <code>town</code> step instead.</p>
         <p>Scatter generators (<code>forest</code>, <code>scatter</code>, <code>cover</code>) place objects by density and role. Each has keep masks to clear roads, spawn pads, and objective areas.</p>
         <p>Breakable objects (crates, barrels, walls) are placed with the <code>breakable</code> generator step. They connect to <code>KitBreakable</code> and <code>KitHealth</code> at runtime.</p>
+        <p>Interiors and streets share one unified <code>kit/world/furnish_catalog.json</code> catalog: <code>world dress</code> (<code>interior_dresser.py</code>) places style-aware room furniture while <code>street_dresser.luau</code> places 2-pass junction-safe, Z-fight-free street vignettes that preserve ≥ 7.5-stud clear footpaths and doorway aprons. Lighting mood transitions across regions compile into <code>LightingZone</code> crossfades driven by <code>ZoneMood.luau</code>.</p>
         <pre><code>lune run parallax world town &lt;Name&gt;         # draw town plan
 lune run parallax world town &lt;Name&gt; --kit   # write house mesh recipes
+lune run parallax world dress &lt;spec.json&gt;   # furnish rooms &amp; clustered street vignettes
 lune run parallax world meshes --set town_&lt;World&gt;  # build house meshes</code></pre>
         <p>Produces: updated blueprint JSON, town plan image (<code>LOOK:</code> line in every town build), house mesh recipes in <code>assets/worlds/</code>.</p>
       </div>
@@ -221,8 +227,10 @@ lune run parallax world meshes --set town_&lt;World&gt;  # build house meshes</c
           <li><strong>Landmark guidance:</strong> each landmark must be visible from at least 70% of road samples. The longest blind stretch of road is named.</li>
           <li><strong>Pacing:</strong> no more than 60 seconds of road travel (at the declared player speed) between points of interest (objectives, landmarks, spawns).</li>
         </ul>
+        <p>For true 3D R6 + R15 capsule sweeps across stairs, ramps, and automatically detected doorway jamb pairs — plus triangle-exact <code>WedgePart</code>/mesh raycasts and per-cell Roblox instance/shadow/light perf budgets — run <code>world nav</code> (<code>kit/world/nav_audit.py</code>). <code>world check</code> also uses <code>WedgePart</code>/mesh LOS refinement.</p>
         <p>Look lint (floating props, buried props, trees through buildings, rocks or trunks on roads) is also cleared before the look stage.</p>
-        <pre><code>lune run parallax world check &lt;Name&gt;   # 0 errors required</code></pre>
+        <pre><code>lune run parallax world check &lt;Name&gt;   # 0 errors required
+lune run parallax world nav &lt;Name&gt;     # 3D R6+R15 capsule sweeps + per-cell perf budget</code></pre>
         <p>Produces: <code>build/worlds/checks/&lt;Name&gt;.png</code> (reachability map, coloured by zone), a plain-text report of every error and warning.</p>
       </div>
     </details>
@@ -336,9 +344,12 @@ lune run parallax verdict world &lt;Name&gt; 8 "dark tone reads clearly from the
   </div>
   <div class="tab-panel" data-panel="io-game" id="io-game">
     <p>The world loads into Workspace.KitWorld through Rojo. At runtime:</p>
-    <pre><code>-- streaming: tell the kit where to stream around the player
+    <pre><code>-- streaming, tiled terrain, HLOD &amp; zone lighting:
 local WorldStream = require(ReplicatedStorage.kit.WorldStream)
-WorldStream.arrive(player, "Keep gate")  -- requests Roblox streaming before moving the character
+local TerrainStream = require(ReplicatedStorage.kit.TerrainStream)
+local WorldHlod = require(ReplicatedStorage.kit.WorldHlod)
+local ZoneMood = require(ReplicatedStorage.kit.ZoneMood)
+WorldStream.arrive(player, "Keep gate")  -- requests Roblox streaming (and terrain preload) before moving
 WorldStream.ahead(player, "Bridge")      -- requests without moving
 
 -- breakables:
@@ -387,15 +398,23 @@ lune run parallax world colorscript                  # journey color plan
 lune run parallax world lessons &lt;Name&gt;
 lune run parallax world lessons &lt;Name&gt; --show
 
-# ── terrain ───────────────────────────────────────────────────────────────────
+# ── starter worlds &amp; demo gallery ────────────────────────────────────────────
+lune run parallax world demo --list                 # HarborKeep, KyotoShrine, NeonDistrict (examples/worlds/)
+lune run parallax world demo                        # compile, nav-audit, HLOD-bake &amp; emit HTML gallery
+
+# ── terrain &amp; stamping ───────────────────────────────────────────────────────
 lune run parallax world terrain &lt;Name&gt; --stream --thermal --erosion
+lune run parallax world stamp &lt;stamp|mask|tile&gt; ... # SDF pads, erosion protection, tiled heightmaps
 lune run parallax world dem &lt;Name&gt; --bbox lon0,lat0,lon1,lat1   # real elevation (US only)
 lune run parallax world rivers &lt;Name&gt;               # D8 river paint (run once)
 
 # ── materials ─────────────────────────────────────────────────────────────────
 lune run parallax materials --fetch &lt;ids&gt; --res 1K
 
-# ── meshes ────────────────────────────────────────────────────────────────────
+# ── architecture kits, meshes, dressing &amp; HLOD ───────────────────────────────
+lune run parallax world arch &lt;list|build|trims|facade&gt; [&lt;style&gt;]
+lune run parallax world dress &lt;spec.json&gt; [--out out.json]
+lune run parallax world hlod &lt;Name&gt; [--cell 256] [--max-tris 2000]
 lune run parallax world import                      # import CC0 scanned meshes
 lune run parallax world import &lt;set&gt;
 
@@ -408,8 +427,9 @@ lune run parallax world meshes --set town_&lt;World&gt;   # build house meshes
 # (edit assets/worlds/&lt;Name&gt;.json first)
 lune run parallax world                             # build all changed blueprints
 
-# ── playability check ─────────────────────────────────────────────────────────
+# ── playability &amp; 3D R6+R15 nav audit ────────────────────────────────────────
 lune run parallax world check &lt;Name&gt;    # 0 errors required
+lune run parallax world nav &lt;Name&gt;      # 3D R6+R15 capsule sweeps + per-cell perf budget
 
 # ── look stations ─────────────────────────────────────────────────────────────
 lune run parallax world look &lt;Name&gt;    # 1920x1080 Blender stations

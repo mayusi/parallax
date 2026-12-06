@@ -37,8 +37,8 @@ Three ideas set it apart from a prompt and a code generator:
   an effect's test frame, an animation's key poses) wait for your approval. The rules live in the tool, not in a text
   file an agent can ignore.
 - Results are measured. Every pipeline ends in numbers: traced silhouettes against real references, motion gates
-  calibrated on Roblox's own animation catalog, effect norms measured from shipped games, R6 reachability on the real
-  jump arc, loudness and masking for sound, and a security audit of every remote.
+  calibrated on Roblox's own animation catalog, effect norms measured from shipped games, R6 and R15 reachability and 3D
+  capsule sweeps, loudness and masking for sound, and a security audit of every remote.
 - It learns from you. Your verdicts (0 to 10), approvals and rejections become a golden set, a graveyard of failed
   routes and ranked lessons that the next build must answer before it may start.
 
@@ -217,20 +217,29 @@ Roblox samples animation curves at 30 per second, so a 60 fps clip loses its odd
 
 Levels and maps built from JSON blueprints by generators, proven playable by numbers and walked in Studio. The stages
 are direction (you pick), references, lessons, terrain, materials, meshes, dressing, check, look, a Studio walk and
-your verdict.
+your verdict. Three MIT-safe turnkey starter worlds ship in [`examples/worlds/`](examples/worlds/README.md)
+(`HarborKeep.json`, `KyotoShrine.json`, `NeonDistrict.json`) and can be built and previewed via
+`lune run parallax world demo`.
 
-- Generators: rooms, buildings, stairs, cover, paths, breakables, walls, rings, scatter, forests, ruins, towers,
-  bridges, trees, palisades, peaks, dunes, cities, crosswalks and rows, plus a town planner (a square, streets,
-  terraced lots on a 4-stud grid, a landmark sightline and house types).
+- Generators & architecture kits: rooms, buildings, stairs, cover, paths, breakables, walls, rings, scatter, forests,
+  ruins, towers, bridges, trees, palisades, peaks, dunes, cities, crosswalks and rows, a town planner (a square, streets,
+  terraced lots on a 4-stud grid, a landmark sightline and house types), six data-driven style packs (`medieval_stone`,
+  `japanese_timber`, `cyberpunk_concrete`, `desert_sandstone`, `modern_urban`, `scifi_industrial`) with 2-sheet CC0 PBR
+  trims (`world arch`), and unified `furnish_catalog.json` room interiors + junction-safe street vignettes
+  (`world dress`).
 - Terrain: shaped by rivers (stream-power incision), thermal and droplet erosion, a heightmap painter with keep masks,
-  and real elevation data.
-- Look: scanned CC0 materials, mesh import split to the engine's limits, streaming per step with far stand-ins, and
-  look stations that render every spawn and view at 1920×1080 beside its measured reference.
+  real elevation data, SDF pad/terrace/roadbed stamping with erosion protection masks (`world stamp`), and tiled
+  >2,000-stud runtime streaming (`TerrainStream.luau`, offline Studio voxel bake).
+- Look & runtime: scanned CC0 materials, native `MeshPart` + `SurfaceAppearance` Rojo compilation, `LightingZone`
+  crossfades (`ZoneMood.luau`), per-cell silhouette-preserving HLOD proxy/skyline-atlas baking (`world hlod`,
+  `WorldHlod.luau`), and look stations that render every spawn and view at 1920×1080 beside its measured reference with
+  Blender, Web, and Studio parity.
 
-Gates: R6 reachability on the real jump arc, traps, spawn fairness, camera clearance, knockback room and sightlines; a
-look lint for floating or buried props, trees inside buildings and rocks on roads; town rules (no freehand town of
-twelve or more buildings, declared curves and rooms); and streaming once the played part of a world exceeds 1,024
-studs across.
+Gates: R6 reachability on the real jump arc with `WedgePart` LOS refinement (`world check`), true 3D R6+R15 capsule
+sweeps across stairs, ramps, and doorways plus per-cell performance budgets (`world nav`), traps, spawn fairness, camera
+clearance, knockback room and sightlines; a look lint for floating or buried props, trees inside buildings and rocks on
+roads; town rules (no freehand town of twelve or more buildings, declared curves and rooms); and streaming once the
+played part of a world exceeds 1,024 studs across.
 
 Known limits: coloured light on water turns muddy, and yards, markets and lamps are checked for presence, not yet for
 quality. [Full worlds reference](https://mayusi.github.io/parallax/pipelines/world.html)
@@ -455,14 +464,16 @@ records the answer with `--record`, and nothing unscreened moves on until it doe
 
 ```
 parallax/
-├── kit/                 the kit: commands (cmd/), libraries (lib/), Python tools, the MCP server (mcp/),
-│                        lane recipes (skills/), cases and the knowledge vault (knowledge/), selftest fixtures
+├── kit/                 the kit: commands (cmd/), engine-agnostic core (core/), engine emitters (engines/roblox/),
+│                        libraries (lib/), Python tools, the MCP server (mcp/), lane recipes (skills/), cases and
+│                        the knowledge vault (knowledge/), selftest fixtures
 ├── src/kit/             the in-game runtime your game requires (VFX, UI, sound, animation, worlds, networking)
+├── examples/worlds/     turnkey MIT-safe starter world blueprints (HarborKeep, KyotoShrine, NeonDistrict)
 ├── assets/              the measured data the builders read (animation calibration, the R6 rig, effect norms)
 ├── site/                the documentation site published at mayusi.github.io/parallax
 ├── parallax.luau        the entry point: lune run parallax <command>
 ├── rokit.toml           the pinned toolchain       wally.toml / wally.lock   the pinned packages
-└── docs/                the logo and documentation assets
+└── docs/                the logo, engine architecture (ENGINES.md), and documentation assets
 ```
 
 `lune run parallax install <path>` copies the kit into a game folder. Inside a game, `lune run parallax upgrade`
@@ -491,7 +502,7 @@ Ideas and requests are welcome in the issues.
 
 ## Status
 
-Version 3.1.0 is the current release (November 2026), Windows first. The kit's own tests: more than 1,900 Luau specs,
+Version 3.2.0 is the current release (December 2026), Windows first. The kit's own tests: more than 1,900 Luau specs,
 more than 5,000 Python tests, and a selftest in which every content gate must catch its bad fixture.
 
 ## Contributing, security and license
