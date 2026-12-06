@@ -615,4 +615,245 @@ function RojoEmitter.scratchProject(name: string, kitPath: string?, build: strin
 	}
 end
 
+local function toAssetUri(id: any): string?
+	if type(id) ~= "string" and type(id) ~= "number" then
+		return nil
+	end
+	local s = tostring(id)
+	if string.sub(s, 1, 13) == "rbxassetid://" then
+		return s
+	end
+	local digits = string.match(s, "%d+")
+	return if digits then `rbxassetid://{digits}` else nil
+end
+
+local function fileStem(path: any): string?
+	if type(path) ~= "string" or path == "" then
+		return nil
+	end
+	local base = string.match(path, "([^/\\]+)$") or path
+	return string.match(base, "^(.+)%.[^%.]+$") or base
+end
+
+local function lookupAsset(ids: any, tables: { string }, keys: { string? }): string?
+	if type(ids) ~= "table" then
+		return nil
+	end
+	for _, tblName in tables do
+		local bucket = ids[tblName]
+		if type(bucket) == "table" then
+			for _, k in keys do
+				if type(k) == "string" and bucket[k] ~= nil then
+					local uri = toAssetUri(bucket[k])
+					if uri then
+						return uri
+					end
+				end
+			end
+		end
+	end
+	for _, k in keys do
+		if type(k) == "string" and ids[k] ~= nil then
+			local uri = toAssetUri(ids[k])
+			if uri then
+				return uri
+			end
+		end
+	end
+	return nil
+end
+
+local function hlodCellTag(desc: any): string?
+	if desc.kind == "horizon" then
+		return nil
+	end
+	if type(desc.cell) == "table" and type(desc.cell[1]) == "number" and type(desc.cell[2]) == "number" then
+		return `c{math.floor(desc.cell[1])}_{math.floor(desc.cell[2])}`
+	end
+	if type(desc.cell_id) == "string" and desc.cell_id ~= "" then
+		return if string.sub(desc.cell_id, 1, 1) == "c" then desc.cell_id else `c{desc.cell_id}`
+	end
+	local src = if type(desc.cell_key) == "string" and desc.cell_key ~= ""
+		then desc.cell_key
+		elseif type(desc.Name) == "string" then desc.Name
+		else nil
+	if src then
+		local cx, cz = string.match(src, "cell_(-?%d+)_(-?%d+)$")
+		if cx and cz then
+			return `c{cx}_{cz}`
+		end
+		local sx, sz = string.match(src, "c(-?%d+)_(-?%d+)$")
+		if sx and sz then
+			return `c{sx}_{sz}`
+		end
+		return src
+	end
+	return nil
+end
+
+local function normalizeVec3Prop(raw: any): any
+	if type(raw) ~= "table" then
+		return nil
+	end
+	if raw.Vector3 ~= nil then
+		return raw
+	end
+	if type(raw[1]) == "number" and type(raw[2]) == "number" and type(raw[3]) == "number" then
+		return { Vector3 = { raw[1], raw[2], raw[3] } }
+	end
+	return nil
+end
+
+local function normalizeCFrameProp(raw: any): any
+	if type(raw) ~= "table" then
+		return nil
+	end
+	if raw.CFrame ~= nil then
+		return raw
+	end
+	if type(raw.position) == "table" then
+		return { CFrame = { position = raw.position, orientation = raw.orientation or IDENTITY } }
+	end
+	return nil
+end
+
+-- Emit a Persistent Rojo Model (`KitWorldHlod`) from an `hlod_baker.py` manifest and uploaded asset IDs.
+-- Returns nil when manifest is missing or contains no descriptors.
+function RojoEmitter.emitHlod(manifest: any, ids: any?): any?
+	if type(manifest) ~= "table" or type(manifest.descriptors) ~= "table" or #manifest.descriptors == 0 then
+		return nil
+	end
+
+	local atlases = if type(manifest.atlases) == "table" then manifest.atlases else {}
+	local colorMap = lookupAsset(
+		ids,
+		{ "worldtextures", "textures", "hlod" },
+		{ fileStem(manifest.atlas or atlases.color), "hlod_skyline_atlas", "atlas", "color", "ColorMap" }
+	)
+	local normalMap = lookupAsset(ids, { "worldtextures", "textures", "hlod" }, {
+		fileStem(manifest.atlas_normal or atlases.normal),
+		"hlod_skyline_normal",
+		"atlas_normal",
+		"normal",
+		"NormalMap",
+	})
+	local roughnessMap = lookupAsset(ids, { "worldtextures", "textures", "hlod" }, {
+		fileStem(manifest.atlas_roughness or atlases.roughness),
+		"hlod_skyline_roughness",
+		"atlas_roughness",
+		"roughness",
+		"RoughnessMap",
+	})
+
+	local surfaceProps: { [string]: any } = {}
+	if colorMap then
+		surfaceProps.ColorMap = colorMap
+	end
+	if normalMap then
+		surfaceProps.NormalMap = normalMap
+	end
+	if roughnessMap then
+		surfaceProps.RoughnessMap = roughnessMap
+	end
+	local hasSurface = next(surfaceProps) ~= nil
+
+	local hlodDistance = tonumber(manifest.hlod_distance or manifest.distance)
+	local children = {}
+	for i, desc in manifest.descriptors do
+		if type(desc) == "table" then
+			local srcProps = if type(desc.Properties) == "table" then desc.Properties else {}
+			local name = if type(desc.Name) == "string" and desc.Name ~= "" then desc.Name else `HLOD_{i}`
+			local meshId = lookupAsset(
+				ids,
+				{ "worldmeshes", "hlod", "meshes" },
+				{ name, desc.cell_key, fileStem(desc.obj) }
+			) or toAssetUri(desc.meshId or srcProps.MeshId)
+
+			local sizeProp = normalizeVec3Prop(srcProps.Size or desc.size) or { Vector3 = { 1, 1, 1 } }
+			local initSizeProp = normalizeVec3Prop(srcProps.InitialSize or desc.initialSize) or sizeProp
+			local cframeProp = normalizeCFrameProp(srcProps.CFrame or desc.cframe)
+				or { CFrame = { position = desc.anchor or { 0, 0, 0 }, orientation = IDENTITY } }
+
+			local kind = if type(desc.kind) == "string" then desc.kind else "cell"
+			local attrs: { [string]: any } = {
+				KitHlodKind = kind,
+				KitNativeMesh = true,
+			}
+			local cellTag = hlodCellTag(desc)
+			if cellTag then
+				attrs.KitHlodCell = cellTag
+			end
+			if kind == "horizon" then
+				attrs.KitHlodHorizon = true
+				if type(desc.quadrant) == "number" then
+					attrs.KitHlodQuadrant = desc.quadrant
+				end
+			end
+			if hlodDistance then
+				attrs.KitHlodDistance = hlodDistance
+			end
+
+			local props: { [string]: any } = {
+				Anchored = true,
+				CanCollide = false,
+				CanQuery = false,
+				CanTouch = false,
+				CastShadow = false,
+				CollisionFidelity = "Box",
+				RenderFidelity = "Performance",
+				Transparency = 0,
+				Size = sizeProp,
+				InitialSize = initSizeProp,
+				CFrame = cframeProp,
+				Attributes = RojoEmitter.encodeAttributes(attrs),
+			}
+			if meshId then
+				props.MeshId = meshId
+			end
+
+			local kids: { any }? = nil
+			if hasSurface then
+				kids = {
+					{
+						Name = "SurfaceAppearance",
+						ClassName = "SurfaceAppearance",
+						Properties = table.clone(surfaceProps),
+					},
+				}
+			end
+
+			table.insert(children, {
+				Name = name,
+				ClassName = "MeshPart",
+				Properties = props,
+				Children = kids,
+			})
+		end
+	end
+
+	if #children == 0 then
+		return nil
+	end
+
+	local modelAttrs: { [string]: any } = {
+		KitHlodWorld = tostring(manifest.world or "world"),
+	}
+	if type(manifest.cell_size) == "number" then
+		modelAttrs.KitHlodCellSize = manifest.cell_size
+	end
+	if hlodDistance then
+		modelAttrs.KitHlodDistance = hlodDistance
+	end
+
+	return {
+		Name = "KitWorldHlod",
+		ClassName = "Model",
+		Properties = {
+			ModelStreamingMode = "Persistent",
+			Attributes = RojoEmitter.encodeAttributes(modelAttrs),
+		},
+		Children = children,
+	}
+end
+
 return RojoEmitter
