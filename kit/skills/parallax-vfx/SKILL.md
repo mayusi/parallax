@@ -7,7 +7,7 @@ description: Make Roblox VFX that look AAA — anime ultimates, beams, slashes, 
 
 Start: `lune run kit status --dept vfx` (the golden set, the graveyard, the owner's last verdicts), then
 `kit help --stage vfx:<stage>` for the stage's ≤ 5 commands. Reuse mechanics, never the look: `kit vfx vault find
-"<words>"`, `kit new vfx <name> --from starblade`, the parts in `assets/effects/parts/`.
+"<words>"`, `kit new vfx <name> --from hit_sparks`, the parts in `assets/effects/parts/`.
 
 ## The clock and the route (the owner, 2026-11-10: "Yes, same budgets" - card b6m2)
 - **The clock**: a piece gets 3D's budgets - 10 minutes simple, 30 complex, 60 hero (its spec's `"tier"`, a UI
@@ -22,16 +22,23 @@ Start: `lune run kit status --dept vfx` (the golden set, the graveyard, the owne
 
 ## The owner's rules (every one has a date and a verdict behind it)
 1. ORIGINALITY: every effect gets its OWN look from ITS source's real frames at anime / AAA quality; never re-skin
-   the last success; never a genre swap (Delaware as a comic print = "trash"); one test frame before a whole version.
+   the last success; never a genre swap (e.g. turning an energy blast into a comic print); one test frame before a whole version.
 2. THE LIBRARY RULE: everything the pipeline makes is saved by part in `library/vfx/` with a README (`kit verify`
    fails on anything unsaved or stale); nothing is ever deleted; a loved version is never overwritten (new names).
-3. No frames, no build: Hollow Purple v1 and the Explosion ("look really bad") were built from lore text + memory.
+3. No frames, no build: complex/hero effects built from lore text + memory alone consistently fail look review.
 4. Impact frames are drawn from the scene (two tones, the real pose flattened, radial lines) — no grades, no
    generated paintings; only for massive hits.
-5. The hybrid is THE base (saiyan_ssj_3d d3e33b6: mesh flame shells + flipbook cards, "10 TIMES BETTER"); the all-mesh
-   rebuilds were "so bad"; small steps, one change at a time, shown each time.
+5. The hybrid is THE base (textured mesh flame shells + flipbook cards); untextured all-mesh rebuilds read like
+   plastic; small steps, one change at a time, shown each time.
 6. "Not AAA yet": colour / norm / timing scores are never the bar; presentation (a real rig, a real attack clip,
    post, a reacting ground) and the source's own detail are.
+
+## Simple Combat Fast-Track (v3.2)
+For everyday combat effects (hit sparks, muzzle flashes, dash puffs, footstep dust), declare `"tier": "simple"` at the
+top level of `assets/effects/<name>.json`. Simple-tier presets bypass mandatory multi-beat breakdown / 104-method chart
+/ animatic & style stage locks (`sceneGate`, `methodsGate`, `stagesGate`), while STILL enforcing `VfxValidate`,
+`parityGate` (`lune run parallax vfx parity <preset>`), particle/layer caps, legacy-key rules, and `look_gate` checks.
+Complex, hero, and omitted-tier presets keep the full 8-stage enforcement untouched.
 
 ## The route (8 stages)
 | # | Stage | Its gate | Read |
@@ -48,22 +55,59 @@ Start: `lune run kit status --dept vfx` (the golden set, the graveyard, the owne
 | 7 | judge | `kit vfx judge <name>`: the verifier — scene frame vs render per beat, one difference + ONE edit; `kit vfx evolve`: four variants, the OWNER picks (the owner's own picks steer each axis of the next round - gallery tuning; an agent's pick never does); `kit verdict vfx` | `reference/11-*` |
 | 8 | ship | `kit vfx vault check` green; `kit promote vfx` only on an owner verdict ≥ 7; `kit lesson vfx` | `reference/02-*` |
 
-Runtime (`ReplicatedStorage.kit`): `VfxStage` (one clock: hit-stop, slow motion; freezing a stage also disables rate
-emitters), `VfxCompose` (beats / parts / variants), `VfxMesh` (EditableMesh shells; FLIP_V), `VfxValidate3` — `reference/12-*`.
+Runtime (`ReplicatedStorage.kit`): `Vfx` (auto-binds `ReplicatedStorage.VfxShells`), `VfxStage` (one clock: hit-stop,
+slow motion; freezing a stage also disables rate emitters), `VfxCompose` (beats / parts / variants), `VfxMesh`
+(EditableMesh shells; FLIP_V), `VfxShells` (16 static double-sided UV-unwrapped combat/anime MeshParts with safe
+`SurfaceAppearance` swapping), `VfxPool` (pooled Part/Attachment reuse + rolling FPS EMA + distance 4-tier LOD),
+`VfxImpactV2` (single shared `PostStack` for ColorCorrection/Bloom/exposure, projected `speedLines`, Glass `distortion`
+shells), `VfxInteract` (`raycast` beams with `onHit` splash, `alignNormal` decals/craters, `groundConform` meshes/trails),
+`VfxValidate3` — `reference/12-*`.
+
+## VFX v3.2 additions
+- **Browser-to-Roblox parity contract** (`kit/vfx/parity_spec.json`, `kit/vfx/parity_gate.py`,
+  `lune run parallax vfx parity <preset> [--compare <browser_dir> <studio_dir>]`): `strictParity` is ON by default in
+  `kit/vfx/player/player.js` — suppressing mesh vertex alpha (`fadeIn`/`fadeOut`/`fadeSides`), replacing MeshLayer
+  `Neon`/`ForceField` `AdditiveBlending` with `NormalBlending` + linear emissive boost into Bloom, and suppressing
+  `TextureID` alpha when `surface` is absent. `parity_gate.py preset` bans browser-only features (`erode`, `seq` with
+  `pivot: "base"`, mesh vertex fades, textured meshes lacking `surface`); `compare` diffs paired Browser vs Studio
+  frames (luminance ratio, p95 highlight delta, clipped-white delta, SSIM).
+- **16 static `VfxShells`** (`kit/vfx/shell_library.py`, `assets/effects/_shells.json`, `src/kit/VfxShells.luau`):
+  `slash_crescent`, `slash_double_arc`, `slash_thrust_lance`, `beam_cone`, `beam_cylinder_ribbed`, `shockwave_ring`,
+  `shockwave_dome`, `shockwave_torus`, `vortex_spiral`, `lightning_bolt`, `aura_crown`, `ground_crack_disc`,
+  `ground_crater_bowl`, `impact_starburst`, `energy_sphere_layered`, `wind_ribbon_wrap` (pure-Python OBJ default +
+  optional `--blender` FBX export; Rojo `.model.json` emitted by `kit/engines/roblox/vfx/manifest.py`; player.js renders
+  baked `bundle.shells` when `el.shell` is set).
+- **VfxImpactV2 & VfxPool & VfxInteract**: `VfxImpactV2.newPostStack` eliminates stacked `ColorCorrectionEffect`s and
+  adds world-projected `speedLines` and LOD-gated Glass `distortion`; `VfxPool.evaluateLOD(distance, fps)` scales sprite
+  `emitScale`, gates distortion/lights, and returns an immediately-finished no-op stage when `culled` (unless
+  `opts.forceHero`); `VfxInteract` wires `raycast`/`onHit` beams, `alignNormal` decals/craters, and `groundConform`
+  meshes/trails directly into `VfxStage`.
+- **Automated `look_gate` & beat-clock checks** (`kit/vfx/look_gate.py` wired into `capture.py` and `dailies.py`;
+  `methods.py --gate` beat-clock overlap check): guards recorded plays against whiteout, low contrast, saturation-burn /
+  pastel washout (>25% active effect bbox), and disjoint beat windows.
+- **Dual-engine `sim_fx`** (`kit/vfx/sim_fx.py`): deterministic CPU solver + optional `--gpu` bridge to `gpusim.py`,
+  emitting both `<name>_normal.png` (meshes & Godot/Unreal/Unity) and 5-direction `lit_variant` flipbooks (`top`,
+  `left`, `right`, `back`, `front`) for Roblox `VfxStage.pickLit`; `water_spray` and `liquid_3d` produce smooth
+  radial/Fresnel/specular shaded frames + multi-angle yaw impostor sheets (`views`: 0, 90, 180, 270) with optional
+  `--blender` Cycles hook.
+- **Multi-engine seam (`kit/core/vfx/` vs `kit/engines/roblox/vfx/` & `kit/engines/godot/vfx/`)**: `kit/core/vfx/ir.py`
+  compiles any v3 preset + optional `_shells.json` into an engine-neutral VFX IR (`schema: 1`, zero Roblox names);
+  `kit/engines/roblox/vfx/manifest.py` targets Roblox Rojo `.model.json`; `kit/engines/godot/vfx/compiler.py` compiles
+  the neutral IR into valid plain-text Godot 4 `.tscn` scenes + `.tres` `ShaderMaterial` / `GPUParticles3D` /
+  `MeshInstance3D` / `AnimationPlayer` tracks.
 
 ## What never worked (`kit/knowledge/vault/vfx/graveyard.md`)
 An all-mesh aura · a genre swap for originality · re-using the last showpiece's frames / title card / glow ·
 building from lore text + memory · all-additive long-lived layers · untextured Neon ribbons and sprite rings
 seen edge-on for air and energy ("plastic", "a white barcode") · magic circles scattered or edge-on · a black hole
 floating off its beam · blind parameter rounds past the third (judge noise ±1.5) · originals from a brief alone (no real
-frames, no chart: 4-6, "the quality degraded alot") · smoke as a swarm of LIT puff cards (quenchstrike "smoke looks
-horrible", nuke_v3; ONE simulated event card: nuke_v4 8.7) · untextured solid meshes (quicksilver "meshes very low
-quality") · frames that re-frame the shot over a strike that is a speck on screen (seam, sandfall, quicksilver,
-noctiluca "bad impact frames"). Each is now a check that fails the REAL piece as he judged it
-(`kit/selftest/vfx/owner_faults/`; `node kit/vfx/gate_replay.cjs <metrics.json> <expanded.json>` re-runs the recording
-gate on a stored recording; kit selftest runs `kit vfx director calibrate --evidence-only`: a rule that misses its own
-evidence fails). Grey footage (dust, smoke, steam): `kit vfx refs rank|measure <set> --grey`.
-**Scope and the scene's intensity (2026-11-11, flame_arc_keybeat REDO):** a piece built from a breakdown says which
+frames, no chart: 4-6, "the quality degraded alot") · smoke as a swarm of LIT puff cards (use ONE simulated event card
+like `nuke_v4`) · untextured solid meshes · frames that re-frame the shot over a strike that is a speck on screen. Each
+is now a check that fails the real piece (`kit/selftest/vfx/owner_faults/`; `node kit/vfx/gate_replay.cjs <metrics.json>
+<expanded.json>` re-runs the recording gate on a stored recording; kit selftest runs `kit vfx director calibrate
+--evidence-only`: a rule that misses its own evidence fails). Grey footage (dust, smoke, steam): `kit vfx refs
+rank|measure <set> --grey`.
+**Scope and the scene's intensity:** a piece built from a breakdown says which
 beats it builds (every layer's `"beat"`) and builds them ALL or is named for the beat it is (the scene gate's scope
 check); and before showing a test frame, `kit vfx keyread <set> --effect <name>` reads it beside the scene's key frame
 (coverage, white-hot light, colour layers, detail, separate pieces) - short of the scene on two or more, it is not ready.

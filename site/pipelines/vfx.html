@@ -53,8 +53,8 @@
   </dd>
   <dt>Your approvals</dt>
   <dd>Three stops: (1) the <strong>beat chart with one test frame</strong> of the key beat, before any full version is built; (2) the <strong>animatic</strong> (motion as flat shapes), before textures are applied; (3) the <strong>style sheet</strong> (every beat's look as a scene-vs-ours pair), after a recorded play.</dd>
-  <dt>Clock</dt>
-  <dd>Simple: 10 min · Complex: 30 min (default) · Hero: 60 min. The clock starts when you first run <code>kit vfx &lt;name&gt;</code> or <code>kit vfx evolve &lt;name&gt;</code>. Past budget, nothing new builds until you extend with your words.</dd>
+  <dt>Clock &amp; fast-track</dt>
+  <dd>Simple: 10 min · Complex: 30 min (default) · Hero: 60 min. Everyday combat presets declaring <code>"tier": "simple"</code> (hit sparks, muzzle flashes, dash puffs, footstep dust) use the <strong>Simple Combat Fast-Track</strong>: they bypass mandatory multi-beat breakdown, 104-method chart, and animatic/style stage locks while still enforcing <code>VfxValidate</code>, <code>parityGate</code>, caps, and look checks. Complex, hero, and omitted tiers keep the full 8-stage route.</dd>
   <dt>Results land in</dt>
   <dd><code>build/vfx/&lt;name&gt;.png</code> (frames-over-time sheet), <code>library/vfx/&lt;kind&gt;/&lt;name&gt;/</code> (every version, forever), <code>build/textures/&lt;key&gt;.png</code> (uploaded texture sheets).</dd>
   <dt>Built and judged</dt>
@@ -259,7 +259,8 @@ lune run parallax lesson vfx "&lt;what you learned&gt;"</code></pre>
     <tr><td><code>flipbook_fps</code></td><td>Flipbook playback frame rate.</td><td>≤ 30 fps</td><td><span class="badge block">blocks</span></td></tr>
     <tr><td><code>light_range</code></td><td>Dynamic light range.</td><td>≤ 60 studs</td><td><span class="badge block">blocks</span></td></tr>
     <tr><td><code>duration</code></td><td>All layers end by the preset's duration.</td><td>Required</td><td><span class="badge block">blocks</span></td></tr>
-    <tr><td>Method gate</td><td>Beat with no plan; planned method with no layer proof; reason not seen by you; approved method dropped; asked-for method (hand-drawn, fracture) neither used nor explained.</td><td>0 violations</td><td><span class="badge block">blocks</span></td></tr>
+    <tr><td>Method gate</td><td>Beat with no plan; planned method with no layer proof; reason not seen by you; approved method dropped; asked-for method (hand-drawn, fracture) neither used nor explained; disjoint beat-clock windows.</td><td>0 violations</td><td><span class="badge block">blocks</span></td></tr>
+    <tr><td>Parity gate</td><td>Browser-to-Roblox contract (<code>parity_gate.py</code> / <code>vfx parity</code>): bans <code>mesh.erode</code>, <code>seq</code> with <code>pivot: "base"</code>, mesh vertex fade keys (<code>fadeIn</code>/<code>fadeOut</code>/<code>fadeSides</code>), unsupported materials, and textured meshes lacking <code>surface</code>.</td><td>0 violations</td><td><span class="badge block">blocks</span></td></tr>
     <tr><td>Legacy keys</td><td><code>spreadAngle</code>, <code>fov</code> on fov layers, shake <code>frequency</code>, big opaque camera-facing card on ground.</td><td>0 on new pieces</td><td><span class="badge block">blocks</span></td></tr>
   </tbody>
 </table>
@@ -275,8 +276,36 @@ lune run parallax lesson vfx "&lt;what you learned&gt;"</code></pre>
     <tr><td>Dark twin</td><td>Every bright shape should have a darker shape behind it.</td><td>Present</td></tr>
     <tr><td>Colour count</td><td>Distinct palette colours.</td><td>~5 from shipped games</td></tr>
     <tr><td><code>frames_on_screen</code></td><td>Strike on screen before re-frame shots.</td><td>≥ 3% of hero view in the second before</td></tr>
+    <tr><td><code>look_gate</code></td><td>Automated recording checks in <code>capture.py</code> and <code>dailies.py</code>: anti-whiteout, contrast, saturation-burn / pastel washout (high luma + collapsed chroma over &gt;25% of active effect bbox), and beat-clock alignment.</td><td>0 faults</td></tr>
   </tbody>
 </table>
+</section>
+
+<section>
+<h2 id="v32-architecture">v3.2 Architecture &amp; Upgrades</h2>
+
+<h3 id="v32-parity">Browser-to-Roblox parity contract</h3>
+<p><code>kit/vfx/parity_spec.json</code> and <code>kit/vfx/parity_gate.py</code> (exposed via <code>lune run parallax vfx parity &lt;preset&gt; [--compare &lt;browser_dir&gt; &lt;studio_dir&gt;]</code>) keep the Three.js browser player honest with Roblox Future rendering. With <code>strictParity</code> enabled by default in <code>kit/vfx/player/player.js</code>, the player suppresses mesh vertex alpha (<code>fadeIn</code>/<code>fadeOut</code>/<code>fadeSides</code>), replaces <code>AdditiveBlending</code> on MeshLayer <code>Neon</code>/<code>ForceField</code> with <code>NormalBlending</code> + linear emissive boost into Bloom, and suppresses <code>TextureID</code> alpha when <code>surface</code> is absent. Paired Browser-vs-Studio captures are gated on luminance ratio, p95 highlight delta, clipped-white area delta, and grayscale SSIM.</p>
+
+<h3 id="v32-shells">16 static <code>VfxShells</code></h3>
+<p><code>kit/vfx/shell_library.py</code> builds 16 canonical double-sided, UV-unwrapped <code>[0, 1]</code> combat/anime meshes (pure-Python OBJ default plus optional <code>--blender</code> FBX export), indexed in <code>assets/effects/_shells.json</code> and emitted as Rojo MeshParts by <code>kit/engines/roblox/vfx/manifest.py</code>. On startup, <code>src/kit/Vfx.luau</code> auto-binds <code>ReplicatedStorage.VfxShells</code> into <code>src/kit/VfxShells.luau</code> (with safe <code>SurfaceAppearance</code> <code>EmissiveTint</code>/<code>ColorMap</code> swaps in <code>cell()</code>), and <code>player.js</code> loads the same baked shells when <code>el.shell</code> is present:</p>
+<p><code>slash_crescent</code> · <code>slash_double_arc</code> · <code>slash_thrust_lance</code> · <code>beam_cone</code> · <code>beam_cylinder_ribbed</code> · <code>shockwave_ring</code> · <code>shockwave_dome</code> · <code>shockwave_torus</code> · <code>vortex_spiral</code> · <code>lightning_bolt</code> · <code>aura_crown</code> · <code>ground_crack_disc</code> · <code>ground_crater_bowl</code> · <code>impact_starburst</code> · <code>energy_sphere_layered</code> · <code>wind_ribbon_wrap</code>.</p>
+
+<h3 id="v32-runtime">Runtime v3.2: <code>VfxPool</code>, <code>VfxImpactV2</code>, <code>VfxInteract</code></h3>
+<ul>
+  <li><strong><code>VfxPool</code> (4-tier LOD + pooling):</strong> reuses pooled <code>plainPart</code> and <code>Attachment</code> instances inside <code>VfxStage.luau</code> and tracks a rolling client FPS EMA alongside camera distance via <code>VfxPool.evaluateLOD(distance, fps)</code> — scaling sprite count/rate by <code>lod.emitScale</code>, gating Glass distortion (<code>lod.allowDistortion</code>) and lights (<code>lod.allowLights</code>), and returning an immediately-finished no-op stage when <code>lod.tier == "culled"</code> unless <code>opts.forceHero</code> is set.</li>
+  <li><strong><code>VfxImpactV2</code> (PostStack + distortion + speed lines):</strong> coordinates one module-level <code>ColorCorrectionEffect</code>, <code>BloomEffect</code>, and Lighting exposure so screen and impact layers never stack duplicate color corrections; adds world-projected directional <code>speedLines</code> (<code>projectSpeedLines</code>) and LOD-gated Glass refraction <code>distortion</code> shells.</li>
+  <li><strong><code>VfxInteract</code> (world-reactive VFX):</strong> wires <code>raycast: true</code> beams (<code>traceBeam</code> terminating at hit geometry with optional <code>onHit</code> splash), <code>alignNormal: true</code> decals/craters (<code>alignToSurface</code>), and <code>groundConform: true</code> meshes/trails (<code>groundConformPath</code>) directly into <code>VfxStage.luau</code>.</li>
+</ul>
+
+<h3 id="v32-sim-look">Dual-engine <code>sim_fx</code> &amp; <code>look_gate</code></h3>
+<p><code>kit/vfx/sim_fx.py</code> runs a deterministic CPU fluid solver (with optional <code>--gpu</code> bridging to <code>kit/vfx/gpusim.py</code> when CUDA is available) that outputs both <code>&lt;name&gt;_normal.png</code> (for meshes and Godot/Unreal/Unity) and 5-direction <code>lit_variant</code> flipbooks (<code>top</code>, <code>left</code>, <code>right</code>, <code>back</code>, <code>front</code>) for Roblox <code>VfxStage.pickLit</code>. <code>water_spray</code> and <code>liquid_3d</code> render smooth radial/Fresnel/specular frames and multi-angle yaw impostor sheets (<code>views</code>: 0°, 90°, 180°, 270°) with an optional <code>--blender</code> Cycles hook. Every recorded play passes through <code>kit/vfx/look_gate.py</code> (wired into <code>capture.py</code> and <code>dailies.py</code>) for anti-whiteout, contrast, saturation-burn / pastel washout, and beat-clock checks.</p>
+
+<h3 id="v32-fasttrack">Simple Combat Fast-Track</h3>
+<p>Everyday combat feedback effects (hit sparks, muzzle flashes, dash puffs, footstep dust) can declare <code>"tier": "simple"</code> at the top level of their preset JSON. In <code>kit/cmd/content.luau</code>, simple-tier presets bypass mandatory multi-beat <code>sceneGate</code>, <code>methodsGate</code>, and <code>stagesGate</code> locks while still enforcing <code>VfxValidate</code>, <code>parityGate</code>, particle/layer caps, legacy-key checks, and <code>look_gate</code>. Presets declaring <code>complex</code>, <code>hero</code>, or omitting <code>tier</code> retain full 8-stage enforcement.</p>
+
+<h3 id="v32-multiengine">Multi-engine seam (<code>core/</code> vs <code>engines/roblox</code> &amp; <code>engines/godot</code>)</h3>
+<p>Engine-neutral compilation lives in <code>kit/core/vfx/ir.py</code> (<code>schema: 1</code> Intermediate Representation with zero Roblox identifiers). Target backends live cleanly under <code>kit/engines/</code>: <code>kit/engines/roblox/vfx/manifest.py</code> emits Rojo <code>.model.json</code> manifests for all 16 <code>VfxShells</code>, and <code>kit/engines/godot/vfx/compiler.py</code> compiles the neutral VFX IR into valid plain-text Godot 4 <code>.tscn</code> scenes and <code>.tres</code> <code>ShaderMaterial</code> / <code>GPUParticles3D</code> / <code>MeshInstance3D</code> / <code>AnimationPlayer</code> tracks.</p>
 </section>
 
 <section>
@@ -312,10 +341,15 @@ lune run parallax lesson vfx "&lt;what you learned&gt;"</code></pre>
   <div class="tab-panel" data-panel="io-game" id="io-game">
     <p>Textures are uploaded via <code>kit upload</code> using the Studio MCP's <code>open_cloud_invoke</code>. The runtime modules live in <code>ReplicatedStorage.kit</code>:</p>
     <ul>
-      <li><code>VfxStage</code>: plays a preset on the one-clock system (hit-stop, slow motion; freezing a stage disables rate emitters).</li>
+      <li><code>Vfx</code>: public runtime entrypoint; auto-binds <code>ReplicatedStorage.VfxShells</code> on startup.</li>
+      <li><code>VfxStage</code>: plays a preset on the one-clock system (hit-stop, slow motion; freezing a stage disables rate emitters) with pooled instances and 4-tier LOD.</li>
       <li><code>VfxCompose</code>: manages beats, parts, and variants.</li>
-      <li><code>VfxMesh</code>: runs EditableMesh shells (note: vertex alpha and TextureID alpha are ignored by Studio; mesh shells need a SurfaceAppearance for alpha).</li>
-      <li><code>VfxValidate3</code>: the runtime validator.</li>
+      <li><code>VfxMesh</code>: runs procedural EditableMesh shells (FLIP_V).</li>
+      <li><code>VfxShells</code>: plays the 16 pre-baked static MeshPart shells with safe <code>SurfaceAppearance</code> swapping.</li>
+      <li><code>VfxPool</code>: pools Parts/Attachments and evaluates 4-tier distance + rolling FPS EMA LOD.</li>
+      <li><code>VfxImpactV2</code>: shared <code>PostStack</code> (ColorCorrection + Bloom + exposure), projected <code>speedLines</code>, and Glass <code>distortion</code> shells.</li>
+      <li><code>VfxInteract</code>: world-reactive <code>raycast</code> beams with <code>onHit</code> splash, <code>alignNormal</code> decals/craters, and <code>groundConform</code> meshes/trails.</li>
+      <li><code>VfxValidate3</code>: the runtime validator and parity warning gate.</li>
     </ul>
     <p>Preload textures before play with <code>VfxStage.preload</code>: an uploaded image is usable in Studio within seconds, but without preloading the first burst may be lost.</p>
   </div>
@@ -386,10 +420,16 @@ lune run parallax vfx geonodes &lt;name&gt; --recipe ripple|scatter
 lune run parallax vfx water &lt;name&gt; --recipe drop|rain|slosh|dam|surge
 lune run parallax vfx liquid &lt;key&gt; --solver flip|pbf --scene dam|drop|slosh
 
-# ── Browser player ────────────────────────────────────────────────────────
+# ── Browser player &amp; parity ──────────────────────────────────────────────
 lune run parallax vfx play &lt;name&gt;
 lune run parallax vfx play &lt;name&gt; --record
 lune run parallax vfx dailies &lt;name&gt;
+lune run parallax vfx parity &lt;preset&gt; [--compare &lt;browser_dir&gt; &lt;studio_dir&gt;] [--view cine] [--diff-out &lt;png&gt;]
+
+# ── Static shells &amp; dual-engine sims (v3.2) ───────────────────────────────
+python kit/vfx/shell_library.py build --out build/vfxshells --registry assets/effects/_shells.json
+python kit/vfx/shell_library.py verify --registry assets/effects/_shells.json
+python kit/vfx/sim_fx.py smoke|fire|water_spray|liquid_3d ... [--gpu] [--blender]
 
 # ── Judge and evolve ──────────────────────────────────────────────────────
 lune run parallax vfx judge &lt;name&gt;
@@ -428,7 +468,7 @@ lune run parallax promote vfx &lt;name&gt; --about "&lt;one line&gt;"   # only o
   <thead><tr><th>Fact</th><th>What it means for building</th></tr></thead>
   <tbody>
     <tr><td>EditableMesh vertex alpha ignored</td><td>A mesh shell's <code>fadeIn</code>, <code>fadeOut</code>, <code>fadeSides</code>, and <code>erode</code> are invisible in Studio. Only a SurfaceAppearance (ColorMap + AlphaMode Transparency) gives a mesh alpha. A dissolving mesh must use a baked flipbook, not <code>erode</code>.</td></tr>
-    <tr><td>EditableMesh TextureID alpha ignored</td><td>Mesh shells draw their whole texture square, opaque. The browser player shows both vertex alpha and texture alpha; Studio does not. Player and Studio will disagree on mesh layers.</td></tr>
+    <tr><td>EditableMesh TextureID alpha ignored</td><td>Mesh shells draw their whole texture square, opaque, unless given a <code>SurfaceAppearance</code>. With v3.2 <code>strictParity</code> ON by default, the browser player suppresses vertex alpha, untextured-surface texture alpha, and MeshLayer additive blending so it matches Studio accurately; <code>vfx parity</code> blocks violations before playback.</td></tr>
     <tr><td>Particles do not draw EditableImage textures</td><td>An EditableImage set as a particle texture is accepted but invisible. Upload real textures via <code>kit upload</code>.</td></tr>
     <tr><td>Wobble cost (~0.25 ms per 697-vertex flame per frame)</td><td>60 wobbling mesh layers = 14–17 ms, which is the whole frame budget. Keep wobbling layers few.</td></tr>
     <tr><td>Beam texture axis</td><td>The image's vertical axis runs along the beam, horizontal across the width. Author beam textures with strips upright.</td></tr>
@@ -447,7 +487,7 @@ lune run parallax promote vfx &lt;name&gt; --about "&lt;one line&gt;"   # only o
 <div class="limit"><span class="callout-title">Known limit</span><p>Liquids are flipbook slices only: a 2D slice with no depth, baked as a sheet. Liquid simulations (<code>kit vfx liquid</code>) are never matched to a real scene yet.</p></div>
 <div class="limit"><span class="callout-title">Known limit</span><p>The Mantaflow GPU smoke route is not yet proven end-to-end. Use <code>kit/vfx/gpusim.py</code> for simulated smoke/steam/dust, baked as a lit flipbook of one event at a time.</p></div>
 <div class="limit"><span class="callout-title">Known limit</span><p>Camera stabilisation fails on flat backgrounds. If the tracked background has no discernible features, the track will report failure and nothing is guessed.</p></div>
-<div class="limit"><span class="callout-title">Known limit</span><p>The method gate reads structure, not look quality. A planned method used badly (a hand-drawn texture placed at the wrong scale, an ink sheet played too fast) passes the gate. The gate also reads layer beat tags, not the actual clock position.</p></div>
+<div class="limit"><span class="callout-title">Known limit</span><p>The method gate reads structure and explicit beat-clock overlap (flagging layers whose explicit <code>at</code>/<code>life</code> window is disjoint from the chart row's <code>t</code>/<code>len</code>), not artistic look quality. Pair it with <code>look_gate</code> and owner review.</p></div>
 <div class="limit"><span class="callout-title">Known limit</span><p>Mesh dissolve must use a baked flipbook, never <code>erode</code>. The validator warns on <code>erode</code>; the method gate refuses it on new pieces.</p></div>
 </section>
 

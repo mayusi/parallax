@@ -180,6 +180,9 @@ end
 -- a rebuild of every piece of the lane in the folder `laneDir` (its project's): -> nil to build, or the refusal
 function Prebuild.all(lane: string, laneDir: string): { summary: string, next_action: string }?
 	local argv = { "kit/tools/lanecheck.py", "prebuild-all", lane, "--dir", laneDir }
+	if lane == "vfx" then
+		table.insert(argv, "--per-preset")
+	end
 	local approvals = Locks.load().approvals
 	local mine = if type(approvals) == "table" then approvals[lane] else nil
 	local heroes = {}

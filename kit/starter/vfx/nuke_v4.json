@@ -826,15 +826,14 @@
      1,
      0
     ]
-   ],
-   "frequency": 18
+   ]
   },
   {
    "name": "fov_kick",
    "kind": "fov",
    "at": 0.0,
    "life": 0.9,
-   "fov": [
+   "delta": [
     [
      0,
      0

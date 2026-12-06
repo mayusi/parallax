@@ -559,14 +559,11 @@ def _write_json(path, data):
         fh.write("\n")
 
 
-def prebuild_all(lane, project, approved=(), now=None, dirs=None):
+def prebuild_all(lane, project, approved=(), now=None, dirs=None, per_preset=False):
     """a rebuild of every piece of the lane in one project (kit ui / kit sfx all / kit vfx / kit anim with no name,
     kit world) -> (stop, summary, next_action, lines). Every piece is read: one past its budget and changed since its
-    last build is held back, and so is one whose route gained a way since its lessons were answered. A piece new or
-    CHANGED since the last rebuild of every piece (the digests kept in <project>/assets/clocks/<lane>/_built.json) is
-    being worked on: its clock starts here (the first rebuild only records the digests, so no old piece is clocked).
-    Nothing is written when a piece is held back. dirs: the folders the rebuild builds (default: the lane's, + a sound
-    lane's sets)."""
+    last build is held back, and so is one whose route gained a way since its lessons were answered. When per_preset
+    is True (used by the vfx lane), expired-clock presets are skipped individually without locking out unrelated presets."""
     now = now or time.time()
     base = os.path.join(ROOT, project)
     dirs = dirs or ([os.path.join(base, LANE_DIR[lane])]
@@ -575,24 +572,30 @@ def prebuild_all(lane, project, approved=(), now=None, dirs=None):
     seen = _json(bpath)
     seen = seen if isinstance(seen, dict) else {}
     ok_hero = {a.lower() for a in approved}
-    held, note, starts, builds, digests = [], [], [], [], {}
+    held, skipped_expired, note, starts, builds, digests = [], [], [], [], [], {}
     for d in dirs:
         rel = os.path.relpath(d, base).replace("\\", "/")
         first = not any(k.rsplit("/", 1)[0] == rel for k in seen)  # (this folder's first rebuild: record only)
         for name in _piece_specs(d):
             dig = digest(lane, name, d)
-            digests[f"{rel}/{name}"] = dig
             clock = read_clock(lane, name, d, now)
             raw = _json(clock_path(lane, name, d))
             if clock and clock["over"] and isinstance(raw, dict) and raw.get("built") != dig:
-                held.append(f"{name}: past its budget ({clock['elapsed_min']:g} of {clock['budget_min']:g} min) and "
-                            f"changed since its last build - only his words: lune run kit clock {lane} {name} --extend "
-                            '<minutes> "<his words>"')
-            elif clock:
-                if isinstance(raw, dict) and raw.get("built") != dig:
-                    builds.append((name, d, dig))
-            elif not first and seen.get(f"{rel}/{name}") != dig:
-                starts.append((name, d, dig))
+                msg = (f"{name}: past its budget ({clock['elapsed_min']:g} of {clock['budget_min']:g} min) and "
+                       f"changed since its last build - only his words: lune run kit clock {lane} {name} --extend "
+                       '<minutes> "<his words>"')
+                if per_preset:
+                    skipped_expired.append(name)
+                    note.append(f"SKIP — {msg}")
+                    continue
+                held.append(msg)
+            else:
+                digests[f"{rel}/{name}"] = dig
+                if clock:
+                    if isinstance(raw, dict) and raw.get("built") != dig:
+                        builds.append((name, d, dig))
+                elif not first and seen.get(f"{rel}/{name}") != dig:
+                    starts.append((name, d, dig))
     rec = _json(_answers_path())
     keep = {os.path.normcase(os.path.abspath(d)) for d in dirs}
     stamps = []
@@ -662,7 +665,9 @@ def main(argv):
             dirs = [os.path.join(ROOT, opt("--dir"))]
             root = project_root(argv[1], dirs[0]) if root is None else root
         approved = [a for a in (opt("--approved") or "").split(",") if a]
-        stop, summary, action, lines = prebuild_all(argv[1], root or "", approved=approved, dirs=dirs)
+        stop, summary, action, lines = prebuild_all(
+            argv[1], root or "", approved=approved, dirs=dirs, per_preset="--per-preset" in argv
+        )
         for ln in lines:
             print(ln)
         return emit("fail" if stop else "pass", summary, action)

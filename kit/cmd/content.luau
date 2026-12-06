@@ -572,6 +572,7 @@ end
 -- the scene gate, defined further down (assigned after it): vfxExpand --check uses it
 local sceneGateFwd: ((string, string, any, { [string]: boolean }) -> { string })? = nil
 local methodsGateFwd: ((string, string, any) -> { string })? = nil
+local parityGateFwd: ((string, string, any) -> { string })? = nil
 
 function Content.vfxExpand(name: string?, rest: { string }): number
 	if not name then
@@ -630,6 +631,11 @@ function Content.vfxExpand(name: string?, rest: { string }): number
 			if methodsGateFwd then
 				for _, problem in methodsGateFwd(dir, name, raw) do
 					table.insert(issues, { path = "methods", message = problem, severity = "error" })
+				end
+			end
+			if parityGateFwd then
+				for _, problem in parityGateFwd(dir, name, raw) do
+					table.insert(issues, { path = "parity", message = problem, severity = "error" })
 				end
 			end
 		end
@@ -734,6 +740,135 @@ local function vfxPresetPath(name: string): (string, boolean)
 	return path, false
 end
 Content.vfxPresetPath = vfxPresetPath
+
+-- `kit vfx parity <preset> [--compare <browser_dir> <studio_dir>] [--view cine] [--diff-out <png>] [--variant v] [--spec <file>]`:
+-- Browser-to-Roblox parity contract check wired to kit/vfx/parity_gate.py (preset static validation and/or paired
+-- browser-vs-Studio frame comparison).
+function Content.vfxParity(first: string?, rest: { string }): number
+	local usage =
+		"lune run parallax vfx parity <preset> [--compare <browser_dir> <studio_dir>] [--view cine] [--diff-out <png>]"
+	local allArgs: { string } = {}
+	if first ~= nil then
+		table.insert(allArgs, first)
+	end
+	for _, a in rest do
+		table.insert(allArgs, a)
+	end
+
+	local presetName: string? = nil
+	local browserDir: string? = nil
+	local studioDir: string? = nil
+	local view: string? = nil
+	local diffOut: string? = nil
+	local specPath: string? = nil
+	local variant: string? = nil
+
+	local i = 1
+	while i <= #allArgs do
+		local a = allArgs[i]
+		if a == "--compare" then
+			local b, s = allArgs[i + 1], allArgs[i + 2]
+			if not b or not s or string.sub(b, 1, 2) == "--" or string.sub(s, 1, 2) == "--" then
+				return Run.report("vfx", {}, C.USAGE, "vfx parity: --compare needs <browser_dir> <studio_dir>", usage)
+			end
+			browserDir, studioDir = b, s
+			i += 3
+		elseif a == "--view" and allArgs[i + 1] then
+			view = allArgs[i + 1]
+			i += 2
+		elseif a == "--diff-out" and allArgs[i + 1] then
+			diffOut = allArgs[i + 1]
+			i += 2
+		elseif a == "--spec" and allArgs[i + 1] then
+			specPath = allArgs[i + 1]
+			i += 2
+		elseif a == "--variant" and allArgs[i + 1] then
+			variant = allArgs[i + 1]
+			i += 2
+		elseif string.sub(a, 1, 2) ~= "--" and presetName == nil then
+			presetName = a
+			i += 1
+		else
+			return Run.report("vfx", {}, C.USAGE, `vfx parity: unknown argument {a}`, usage)
+		end
+	end
+
+	if presetName == nil and browserDir == nil then
+		return Run.report(
+			"vfx",
+			{},
+			C.USAGE,
+			"vfx parity: needs a preset name or --compare <browser_dir> <studio_dir>",
+			usage
+		)
+	end
+
+	local steps: { Run.Step } = {}
+	if presetName ~= nil then
+		local path = if fs.isFile(presetName) then presetName else (vfxPresetPath(presetName))
+		if not fs.isFile(path) then
+			return Run.report("vfx", {}, C.USAGE, `vfx parity: no preset {path}`, usage)
+		end
+		local okDec, raw = pcall(serde.decode, "json" :: any, fs.readFile(path))
+		if not okDec or type(raw) ~= "table" then
+			return Run.report("vfx", {}, C.CONTENT, `vfx parity: invalid JSON in {path}`, `fix {path}`)
+		end
+		local expanded, composeIssues = expandPreset(raw, variant)
+		if #composeIssues > 0 then
+			return Run.report(
+				"vfx",
+				{},
+				C.CONTENT,
+				`vfx parity: could not expand {presetName}: {composeIssues[1].path}: {composeIssues[1].message}`,
+				`fix {path}`
+			)
+		end
+		local tmpDir = Config.build("vfx") .. "/parity"
+		Config.ensureDir(tmpDir)
+		local safe = string.gsub(presetName, "[^%w_%-]", "_")
+		local label = if variant then "@" .. string.gsub(variant, "[^%w_%-]", "_") else ""
+		local tmp = `{tmpDir}/{safe}{label}.expanded.json`
+		fs.writeFile(tmp, serde.encode("json", expanded))
+		local argv = { "kit/vfx/parity_gate.py", "preset", tmp }
+		if specPath then
+			table.insert(argv, "--spec")
+			table.insert(argv, specPath)
+		end
+		table.insert(steps, Run.content(`vfx parity {presetName}`, Run.tool("python"), argv))
+	end
+
+	if browserDir ~= nil and studioDir ~= nil then
+		local argv = { "kit/vfx/parity_gate.py", "compare", browserDir, studioDir }
+		if view then
+			table.insert(argv, "--view")
+			table.insert(argv, view)
+		end
+		if specPath then
+			table.insert(argv, "--spec")
+			table.insert(argv, specPath)
+		end
+		if diffOut then
+			table.insert(argv, "--diff-out")
+			table.insert(argv, diffOut)
+		end
+		table.insert(steps, Run.content("vfx parity compare", Run.tool("python"), argv))
+	end
+
+	local allOk = true
+	local summaries: { string } = {}
+	local nextAction = "none"
+	for _, s in steps do
+		local r = s.result or {}
+		table.insert(summaries, r.summary or (if s.ok then `{s.name}: ok` else `{s.name}: failed`))
+		if not s.ok then
+			allOk = false
+			if nextAction == "none" then
+				nextAction = r.next_action or "read the parity gate error above"
+			end
+		end
+	end
+	return Run.report("vfx", steps, if allOk then C.PASS else C.CONTENT, table.concat(summaries, "; "), nextAction)
+end
 
 -- the four judging skies, the player's names (kit/vfx/player/player.js SKIES) and the Studio booth's (kit/vfx/booth.luau
 -- SKIES): `--sky` on kit vfx play and kit vfx booth, so kit/vfx/calibrate.py measures one against the other under each
@@ -1903,7 +2038,19 @@ local function sceneScope(dir: string, name: string, preset: any, set: string): 
 	return {}
 end
 
+-- Combat Fast-Track (v3.2): presets that explicitly declare `"tier": "simple"` (everyday hit sparks, muzzle flashes,
+-- dash puffs, footstep dust) bypass mandatory multi-beat breakdown / 104-method chart / animatic & style stage locks
+-- while still enforcing VfxValidate, parityGate, particle/layer caps, and look checks. Complex, hero, and omitted
+-- tiers keep the full 8-stage enforcement untouched.
+local function isSimpleTier(preset: any): boolean
+	return type(preset) == "table" and type(preset.tier) == "string" and string.lower(preset.tier) == "simple"
+end
+Content.isSimpleTier = isSimpleTier
+
 local function sceneGate(dir: string, name: string, preset: any, grandfathered: { [string]: boolean }): { string }
+	if isSimpleTier(preset) then
+		return {}
+	end
 	local scene = preset.scene
 	if scene == nil then
 		if grandfathered[name] then
@@ -2161,6 +2308,9 @@ local function methodsBefore(dir: string, name: string): boolean
 end
 
 local function methodsGate(dir: string, name: string, raw: any): { string }
+	if isSimpleTier(raw) then
+		return {}
+	end
 	if type(raw) ~= "table" or type(raw.scene) ~= "table" or type(raw.scene.set) ~= "string" or raw.scene.set == "" then
 		return {} -- (a preset with no scene set is the scene gate's to refuse)
 	end
@@ -2229,6 +2379,63 @@ local function methodsGate(dir: string, name: string, raw: any): { string }
 end
 methodsGateFwd = methodsGate
 
+local function parityGate(dir: string, name: string, raw: any): { string }
+	if type(raw) ~= "table" then
+		return {}
+	end
+	local simple = isSimpleTier(raw)
+	if not simple and (type(raw.scene) ~= "table" or type(raw.scene.set) ~= "string" or raw.scene.set == "") then
+		return {}
+	end
+	if not simple and methodsBefore(dir, name) then
+		return {}
+	end
+	local tmpDir = Config.build("vfx") .. "/parity"
+	Config.ensureDir(tmpDir)
+	local plays: { any } = { false }
+	for _, v in VfxCompose.variants(raw) do
+		table.insert(plays, v)
+	end
+	local problems: { string } = {}
+	for _, v in plays do
+		local variant: string? = if v then v else nil
+		local okE, expanded = pcall(expandPreset, raw, variant)
+		if not okE or type(expanded) ~= "table" then
+			table.insert(
+				problems,
+				`parity gate could not expand the preset{if variant then ` (variant {variant})` else ""}`
+			)
+			continue
+		end
+		local label = if variant then (string.gsub(variant, "[^%w_%-]", "_")) else ""
+		local tmp =
+			`{tmpDir}/{(string.gsub(name, "[^%w_%-]", "_"))}{if variant then "@" .. label else ""}.expanded.json`
+		fs.writeFile(tmp, serde.encode("json", expanded))
+		local okRun, res = pcall(process.exec, Run.tool("python"), { "kit/vfx/parity_gate.py", "preset", tmp })
+		if not okRun then
+			table.insert(problems, `parity gate did not run: {tostring(res)}`)
+			continue
+		end
+		local lines = string.split(string.gsub(res.stdout, "\r", ""), "\n")
+		local last = #lines
+		while last > 0 and not string.match(lines[last], "%S") do
+			last -= 1
+		end
+		local ok, parsed = pcall(serde.decode, "json" :: any, if last > 0 then lines[last] else "")
+		if not ok or type(parsed) ~= "table" or type(parsed.problems) ~= "table" then
+			local err = string.match(res.stderr, "([^\n]+)%s*$") or "no output"
+			table.insert(problems, `parity gate failed to parse output: {err}`)
+		else
+			for _, problem in parsed.problems :: { any } do
+				local prefix = if variant then `variant {variant}: ` else ""
+				table.insert(problems, prefix .. tostring(problem))
+			end
+		end
+	end
+	return problems
+end
+parityGateFwd = parityGate
+
 -- THE STAGE LOCKS (the V3 doc, VFX stage G.3: "require --stage style, --stage animatic"): a piece built from its
 -- scene goes to the look only after the owner approved its set's TIMING ANIMATIC (V2: the motion in flat shapes beside
 -- the scene) and its STYLE SHEET (V1: every beat's look beside the scene's), each AS IT IS NOW (LaneLocks.holds: the
@@ -2236,6 +2443,9 @@ methodsGateFwd = methodsGate
 -- Both were pages to read and nothing stopped a build without them. Pieces that existed on 2026-11-18 are exempt
 -- (kit/vfx/legacy_keys.json "frozen"). -> the problems, empty when it may build
 local function stagesGate(dir: string, name: string, raw: any, frozen: { [string]: boolean }): { string }
+	if isSimpleTier(raw) then
+		return {}
+	end
 	if type(raw) ~= "table" or type(raw.scene) ~= "table" or type(raw.scene.set) ~= "string" or raw.scene.set == "" then
 		return {} -- (a preset with no scene set is the scene gate's to refuse)
 	end
@@ -2303,15 +2513,25 @@ function Content.vfxPresetsStep(presetDir: string?): Run.Step
 				starters += 1
 			end
 			-- the project's effects always; a fixture dir only when it carries its own refs_measured
-			if (presetDir == nil or fs.isDir(dir .. "/refs_measured")) and not starter then
-				for _, problem in sceneGate(dir, name, preset, grandfathered) do
-					table.insert(errors, `{name}: scene: {problem}`)
-				end
-				for _, problem in methodsGate(dir, name, preset) do
-					table.insert(errors, `{name}: methods: {problem}`)
-				end
-				for _, problem in stagesGate(dir, name, preset, legacyFrozen) do
-					table.insert(errors, `{name}: stages: {problem}`)
+			-- (simple-tier fast-track presets always enforce parityGate even without refs_measured)
+			if not starter then
+				if presetDir == nil or fs.isDir(dir .. "/refs_measured") then
+					for _, problem in sceneGate(dir, name, preset, grandfathered) do
+						table.insert(errors, `{name}: scene: {problem}`)
+					end
+					for _, problem in methodsGate(dir, name, preset) do
+						table.insert(errors, `{name}: methods: {problem}`)
+					end
+					for _, problem in parityGate(dir, name, preset) do
+						table.insert(errors, `{name}: parity: {problem}`)
+					end
+					for _, problem in stagesGate(dir, name, preset, legacyFrozen) do
+						table.insert(errors, `{name}: stages: {problem}`)
+					end
+				elseif isSimpleTier(preset) then
+					for _, problem in parityGate(dir, name, preset) do
+						table.insert(errors, `{name}: parity: {problem}`)
+					end
 				end
 			end
 			-- a composed preset is checked expanded, and once per variant ("<name>@<variant>")
@@ -3649,7 +3869,7 @@ function Content.register(Cli: any, Steps: any)
 	Cli.command(
 		"vfx",
 		"vfx",
-		'vfx [name ...] | vfx breakdown <set> --clip <file> [--fps 2] | vfx breakdown <set> --dense [--beat N] | vfx chart <set> [--key N] [--test <png|mp4@s>] | vfx bar <style> <clip> [--from s --to s] [--approved] | vfx measure <name> --vs-bar <style> | vfx evolve <name> [--sheet | --pick K "<words>"] | vfx cost <name> | vfx play <name> [--record] [--variant v] | vfx dailies <name> [--view v] [--beat N] [--frames 12] | vfx stylesheet <name> [--view v] | vfx fracture <name> --size w,d[,h] [--shape slab|disc] [--pieces 14] [--impact x,z] | vfx flare [--light x,y] [--ghosts 5] [--streak 0.6] [--squeeze 1.6] | vfx settle <plan> [--life 2.5] [--gravity 120] [--speed 30] | vfx field <name> [--new vortex|wind|fountain|path] | vfx forced [--ref 40] [--keep 1] [--at 10,40,160] | vfx comp <key> [--new ring|skin|blobs|branches|map] | vfx dissolve <key> --from <texture key|plain> [--cells 16] [--pattern patches|dither] [--soft 0.08] [--edge 0.06 --edge-color r,g,b] | vfx methods [<words> | --set <set> [--beat N --use id,id --not id="why"]] | vfx migrate [<name> ...] [--apply] [--judged "<owner words>"] | vfx impostor <sim> [--angles 8..16] [--light side] | vfx track <set> [--beat N] [--window a,b] | vfx trace <set> [--track] [--beat N] [--tones 3] [--box x0,y0,x1,y1] [--window a,b] | vfx ink <key> --from <trace.json> [--drawings a-b] [--cell 256] [--between 1] [--register beat|drawing] | vfx booth <name> | vfx judge <name> [--record f] | vfx refs <name> <url|file>... | vfx import <dir> --prefix p | vfx expand <name> | vfx vault [check | list | find "<words>" | get <effect> --as <new> | verdict <effect> "<words>" [--score N]]',
+		'vfx [name ...] | vfx parity <preset> [--compare <browser_dir> <studio_dir>] [--view cine] [--diff-out <png>] | vfx breakdown <set> --clip <file> [--fps 2] | vfx breakdown <set> --dense [--beat N] | vfx chart <set> [--key N] [--test <png|mp4@s>] | vfx bar <style> <clip> [--from s --to s] [--approved] | vfx measure <name> --vs-bar <style> | vfx evolve <name> [--sheet | --pick K "<words>"] | vfx cost <name> | vfx play <name> [--record] [--variant v] | vfx dailies <name> [--view v] [--beat N] [--frames 12] | vfx stylesheet <name> [--view v] | vfx fracture <name> --size w,d[,h] [--shape slab|disc] [--pieces 14] [--impact x,z] | vfx flare [--light x,y] [--ghosts 5] [--streak 0.6] [--squeeze 1.6] | vfx settle <plan> [--life 2.5] [--gravity 120] [--speed 30] | vfx field <name> [--new vortex|wind|fountain|path] | vfx forced [--ref 40] [--keep 1] [--at 10,40,160] | vfx comp <key> [--new ring|skin|blobs|branches|map] | vfx dissolve <key> --from <texture key|plain> [--cells 16] [--pattern patches|dither] [--soft 0.08] [--edge 0.06 --edge-color r,g,b] | vfx methods [<words> | --set <set> [--beat N --use id,id --not id="why"]] | vfx migrate [<name> ...] [--apply] [--judged "<owner words>"] | vfx impostor <sim> [--angles 8..16] [--light side] | vfx track <set> [--beat N] [--window a,b] | vfx trace <set> [--track] [--beat N] [--tones 3] [--box x0,y0,x1,y1] [--window a,b] | vfx ink <key> --from <trace.json> [--drawings a-b] [--cell 256] [--between 1] [--register beat|drawing] | vfx booth <name> | vfx judge <name> [--record f] | vfx refs <name> <url|file>... | vfx import <dir> --prefix p | vfx expand <name> | vfx vault [check | list | find "<words>" | get <effect> --as <new> | verdict <effect> "<words>" [--score N]]',
 		"Blender fx renders + finish, textures + gate, validate every preset, simulate v1/v2 into frame strips; `vfx booth` captures a v3 preset in the real engine; `vfx play` serves the browser player (full frame rate, metrics; --record = mp4 + metrics gate)",
 		function(args)
 			if args[1] == "booth" then
@@ -3685,6 +3905,8 @@ function Content.register(Cli: any, Steps: any)
 				return Content.vfxPlay(args[2], { table.unpack(args, 3) })
 			elseif args[1] == "expand" then
 				return Content.vfxExpand(args[2], { table.unpack(args, 3) })
+			elseif args[1] == "parity" then
+				return Content.vfxParity(args[2], { table.unpack(args, 3) })
 			elseif args[1] == "judge" then
 				return Content.vfxJudge(args[2], { table.unpack(args, 3) })
 			elseif VFX_ROUTE_TOOLS[args[1]] then
