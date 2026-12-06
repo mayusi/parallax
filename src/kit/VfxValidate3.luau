@@ -72,6 +72,7 @@ local MESH_KEYS = {
 	aim = true,
 	rotate = true,
 	shape = true,
+	shell = true,
 	params = true,
 	texture = true,
 	material = true,
@@ -95,6 +96,8 @@ local MESH_KEYS = {
 	outline = true,
 	outlineWidth = true,
 	sweep = true,
+	groundConform = true,
+	distortion = true,
 }
 local DEBRIS_KEYS = {
 	pieces = true,
@@ -473,7 +476,7 @@ function VfxValidate3.preset(name: string, preset: any, textures: any): { Issue 
 		end
 	end
 	if eroding > 0 then
-		warn(
+		err(
 			"layers",
 			`{eroding} mesh layer(s) break up by "erode" (the first: {tostring(firstEroding)}): erode shows in the browser player only - Roblox ignores the vertex alpha of a runtime mesh, so in the game these layers do not break up, they pop off. A dissolve the game shows is a baked sheet: lune run kit vfx dissolve <key> --from <its texture | plain>, then "texture": "<key>", "surface": 1, "flipbook": \{ "layout": "4x4", "mode": "OneShot", "over": [start, end] \}`
 		)
@@ -854,6 +857,36 @@ function VfxValidate3.preset(name: string, preset: any, textures: any): { Issue 
 			then
 				err(p .. ".textureMode", "textureMode: Wrap | Stretch | Static")
 			end
+			if el.raycast ~= nil and type(el.raycast) ~= "boolean" then
+				err(p .. ".raycast", "raycast is true or false (terminate beam at hit geometry)")
+			end
+			if el.onHit ~= nil then
+				if type(el.onHit) ~= "boolean" and type(el.onHit) ~= "table" and type(el.onHit) ~= "string" then
+					err(
+						p .. ".onHit",
+						"onHit is true, a splash table { count, size, color, texture, lifetime, speed }, or a preset name"
+					)
+				elseif type(el.onHit) == "table" then
+					if el.onHit.texture ~= nil then
+						texture(p .. ".onHit.texture", el.onHit.texture, true)
+					end
+					if el.onHit.color ~= nil then
+						colorSeq(p .. ".onHit.color", el.onHit.color)
+					end
+					if el.onHit.count ~= nil then
+						num(0, 200)(p .. ".onHit.count", el.onHit.count)
+					end
+					if el.onHit.size ~= nil then
+						seq(p .. ".onHit.size", el.onHit.size, num(0, 500))
+					end
+					if el.onHit.lifetime ~= nil then
+						range(p .. ".onHit.lifetime", el.onHit.lifetime, 0.01, 20)
+					end
+					if el.onHit.speed ~= nil then
+						range(p .. ".onHit.speed", el.onHit.speed, 0, 5000)
+					end
+				end
+			end
 		elseif kind == "mesh" then
 			knownKeys(p, el, MESH_KEYS)
 			if el.forced ~= nil then -- forced perspective: the size answers the camera's distance (kit/vfx/forced.py)
@@ -902,6 +935,9 @@ function VfxValidate3.preset(name: string, preset: any, textures: any): { Issue 
 				if sp.fps ~= nil then
 					num(1, 120)(p .. ".params.fps", sp.fps)
 				end
+			end
+			if el.shell ~= nil and (type(el.shell) ~= "string" or el.shell == "") then
+				err(p .. ".shell", "shell must be a non-empty static shell name")
 			end
 			if not MESH_SHAPES[el.shape or "ring"] then
 				err(
@@ -1073,6 +1109,45 @@ function VfxValidate3.preset(name: string, preset: any, textures: any): { Issue 
 							err(`{p}.params.{k}`, "shape params are numbers")
 						end
 					end
+					for _, fk in { "fadeIn", "fadeOut", "fadeSides" } do
+						if el.params[fk] ~= nil then
+							warn(
+								`{p}.params.{fk}`,
+								`"{fk}" writes per-vertex alpha which Roblox ignores on runtime meshes (parity warning: use a textured SurfaceAppearance or dissolve sheet instead)`
+							)
+						end
+					end
+				end
+			end
+			if el.groundConform ~= nil and type(el.groundConform) ~= "boolean" then
+				err(p .. ".groundConform", "groundConform is true or false (conform mesh path to ground geometry)")
+			end
+			if el.distortion ~= nil then
+				if type(el.distortion) ~= "boolean" and type(el.distortion) ~= "table" then
+					err(
+						p .. ".distortion",
+						"distortion is true or { shape, transparency, reflectance, scaleStart, scaleEnd, life }"
+					)
+				elseif type(el.distortion) == "table" then
+					local d = el.distortion
+					if d.shape ~= nil and (type(d.shape) ~= "string" or d.shape == "") then
+						err(p .. ".distortion.shape", "shape must be a non-empty static shell name")
+					end
+					if d.transparency ~= nil then
+						num(0, 1)(p .. ".distortion.transparency", d.transparency)
+					end
+					if d.reflectance ~= nil then
+						num(0, 1)(p .. ".distortion.reflectance", d.reflectance)
+					end
+					if d.scaleStart ~= nil then
+						num(0.01, 1000)(p .. ".distortion.scaleStart", d.scaleStart)
+					end
+					if d.scaleEnd ~= nil then
+						num(0.01, 1000)(p .. ".distortion.scaleEnd", d.scaleEnd)
+					end
+					if d.life ~= nil then
+						num(0.05, 30)(p .. ".distortion.life", d.life)
+					end
 				end
 			end
 			if el.sweep ~= nil then -- an arc drawn in along itself and erased behind (VfxArc): the visible window over life
@@ -1106,6 +1181,9 @@ function VfxValidate3.preset(name: string, preset: any, textures: any): { Issue 
 			seq(p .. ".glow", el.glow, num(0, 50))
 			seq(p .. ".transparency", el.transparency, num(0, 1))
 			colorSeq(p .. ".color", el.color)
+			if el.alignNormal ~= nil and type(el.alignNormal) ~= "boolean" then
+				err(p .. ".alignNormal", "alignNormal is true or false (align mark to hit surface normal)")
+			end
 		elseif kind == "light" then
 			point(p .. ".point", el.point)
 			point(p .. ".aim", el.aim)
@@ -1358,6 +1436,31 @@ function VfxValidate3.preset(name: string, preset: any, textures: any): { Issue 
 			if el.radius ~= nil then
 				num(0, 5000)(p .. ".radius", el.radius)
 			end
+			if el.speedLines ~= nil then
+				if type(el.speedLines) ~= "boolean" and type(el.speedLines) ~= "table" then
+					err(
+						p .. ".speedLines",
+						"speedLines is true or { rayCount, innerRadius, outerStretch, holdFrames, color }"
+					)
+				elseif type(el.speedLines) == "table" then
+					local sl = el.speedLines
+					if sl.rayCount ~= nil then
+						num(6, 128)(p .. ".speedLines.rayCount", sl.rayCount)
+					end
+					if sl.innerRadius ~= nil then
+						num(0, 1)(p .. ".speedLines.innerRadius", sl.innerRadius)
+					end
+					if sl.outerStretch ~= nil then
+						num(0.05, 2)(p .. ".speedLines.outerStretch", sl.outerStretch)
+					end
+					if sl.holdFrames ~= nil then
+						num(1, 3)(p .. ".speedLines.holdFrames", sl.holdFrames)
+					end
+					if sl.color ~= nil then
+						color(p .. ".speedLines.color", sl.color)
+					end
+				end
+			end
 		elseif kind == "crater" then
 			point(p .. ".point", el.point)
 			num(0.5, 80)(p .. ".radius", el.radius or 6)
@@ -1372,6 +1475,9 @@ function VfxValidate3.preset(name: string, preset: any, textures: any): { Issue 
 			end
 			if el.seed ~= nil then
 				num(0, 1000000)(p .. ".seed", el.seed)
+			end
+			if el.alignNormal ~= nil and type(el.alignNormal) ~= "boolean" then
+				err(p .. ".alignNormal", "alignNormal is true or false (align crater ring to hit surface normal)")
 			end
 		elseif kind == "world" then
 			seq(p .. ".exposure", el.exposure, num(-3, 3))
@@ -1785,6 +1891,59 @@ function VfxValidate3.preset(name: string, preset: any, textures: any): { Issue 
 				texture(p .. ".image", el.image)
 				num(0, 1)(p .. ".imageTransparency", el.imageTransparency or 0)
 			end
+			if el.speedLines ~= nil then
+				if type(el.speedLines) ~= "boolean" and type(el.speedLines) ~= "table" then
+					err(
+						p .. ".speedLines",
+						"speedLines is true or { rayCount, innerRadius, outerStretch, holdFrames, color }"
+					)
+				elseif type(el.speedLines) == "table" then
+					local sl = el.speedLines
+					if sl.rayCount ~= nil then
+						num(6, 128)(p .. ".speedLines.rayCount", sl.rayCount)
+					end
+					if sl.innerRadius ~= nil then
+						num(0, 1)(p .. ".speedLines.innerRadius", sl.innerRadius)
+					end
+					if sl.outerStretch ~= nil then
+						num(0.05, 2)(p .. ".speedLines.outerStretch", sl.outerStretch)
+					end
+					if sl.holdFrames ~= nil then
+						num(1, 3)(p .. ".speedLines.holdFrames", sl.holdFrames)
+					end
+					if sl.color ~= nil then
+						color(p .. ".speedLines.color", sl.color)
+					end
+				end
+			end
+			if el.distortion ~= nil then
+				if type(el.distortion) ~= "boolean" and type(el.distortion) ~= "table" then
+					err(
+						p .. ".distortion",
+						"distortion is true or { shape, transparency, reflectance, scaleStart, scaleEnd, life }"
+					)
+				elseif type(el.distortion) == "table" then
+					local d = el.distortion
+					if d.shape ~= nil and (type(d.shape) ~= "string" or d.shape == "") then
+						err(p .. ".distortion.shape", "shape must be a non-empty static shell name")
+					end
+					if d.transparency ~= nil then
+						num(0, 1)(p .. ".distortion.transparency", d.transparency)
+					end
+					if d.reflectance ~= nil then
+						num(0, 1)(p .. ".distortion.reflectance", d.reflectance)
+					end
+					if d.scaleStart ~= nil then
+						num(0.01, 1000)(p .. ".distortion.scaleStart", d.scaleStart)
+					end
+					if d.scaleEnd ~= nil then
+						num(0.01, 1000)(p .. ".distortion.scaleEnd", d.scaleEnd)
+					end
+					if d.life ~= nil then
+						num(0.05, 30)(p .. ".distortion.life", d.life)
+					end
+				end
+			end
 			local maxLife = if el.style == "frame"
 					or el.style == "comic"
 					or el.style == "anime"
@@ -1874,6 +2033,9 @@ function VfxValidate3.preset(name: string, preset: any, textures: any): { Issue 
 				and el.textureMode ~= "Static"
 			then
 				err(p .. ".textureMode", "textureMode: Wrap | Stretch | Static")
+			end
+			if el.groundConform ~= nil and type(el.groundConform) ~= "boolean" then
+				err(p .. ".groundConform", "groundConform is true or false (conform trail points to ground geometry)")
 			end
 			ends = at + (if isNum(life) then life else 1) + rangeMax(el.lifetime or 0.5)
 		elseif kind == "highlight" then

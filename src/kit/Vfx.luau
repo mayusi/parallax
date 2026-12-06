@@ -26,9 +26,23 @@ local VfxBudget = require("./VfxBudget")
 local VfxCompose = require("./VfxCompose")
 local VfxMesh = require("./VfxMesh")
 local VfxNet = require("./VfxNet")
+local VfxPool = require("./VfxPool")
+local VfxShells = require("./VfxShells")
 local VfxStage = require("./VfxStage")
 local VfxValidate = require("./VfxValidate")
 local presetFolder = ReplicatedStorage:WaitForChild("VfxPresets")
+
+-- Auto-bind static pre-baked VFX shells folder (ReplicatedStorage.VfxShells) so static MeshParts activate
+-- automatically in live games without requiring manual VfxShells.setFolder(...) calls.
+local existingShells = ReplicatedStorage:FindFirstChild("VfxShells")
+if existingShells then
+	VfxShells.setFolder(existingShells)
+end
+ReplicatedStorage.ChildAdded:Connect(function(child)
+	if child.Name == "VfxShells" then
+		VfxShells.setFolder(child)
+	end
+end)
 -- registries are found at runtime: (require :: any) tells the type checker not to resolve them statically
 local textures: any = (require :: any)(presetFolder:WaitForChild("_textures"))
 -- effect-mesh registry (assets/effects/_meshes.json, written by `kit vfx`): { name = { id, fallback, size } }
@@ -102,6 +116,7 @@ presetFolder.ChildAdded:Connect(function(module)
 end)
 -- version-3 effects load their textures up front: a texture's first use arrives a few frames late
 if RunService:IsClient() then
+	VfxStage.prewarmPools()
 	task.spawn(function()
 		for _, p in presets do
 			if p.version == 3 then
@@ -1173,6 +1188,15 @@ function Vfx.play(
 	end
 	local s = scale or 1
 	local cframe = if typeof(where) == "CFrame" then where else CFrame.new(where :: Vector3)
+	if RunService:IsClient() then
+		local cam = Workspace.CurrentCamera
+		if cam then
+			local lod = VfxPool.evaluateLOD((cam.CFrame.Position - cframe.Position).Magnitude, VfxStage.fps())
+			if lod.tier == "culled" then
+				return nil
+			end
+		end
+	end
 	local holder = effectPart(`Vfx_{name}`, cframe, parent or Workspace)
 	holder.Transparency = 1
 	holder.Size = Vector3.one * 0.2
@@ -1472,6 +1496,14 @@ function Vfx.broadcast(
 		watch()
 	end
 	return #first
+end
+
+function Vfx.poolStats()
+	return VfxStage.poolStats()
+end
+
+function Vfx.fps(): number
+	return VfxStage.fps()
 end
 
 Vfx.REMOTE_NAME = REMOTE_NAME

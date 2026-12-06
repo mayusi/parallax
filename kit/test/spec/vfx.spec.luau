@@ -542,7 +542,7 @@ return function()
 		test.case("a well-formed v3 preset passes", function()
 			check.equal(describe(VfxValidate.errors(VfxValidate.preset("good", good, textures, meshes))), "")
 		end)
-		test.case("a sheet that breaks up on a mesh: its window, its mode, its surface; erode is warned", function()
+		test.case("a sheet that breaks up on a mesh: its window, its mode, its surface; erode is errored", function()
 			-- (2026-11-13, the VFX methods audit: a mesh's erode shows in the player only, a baked dissolve sheet -
 			-- kit vfx dissolve - played through a surface inside "over" is what the game shows)
 			local function shell(extra: { [string]: any }): any
@@ -572,11 +572,11 @@ return function()
 			check.is_true(string.find(bare, 'needs "surface": 1 on its mesh', 1, true) ~= nil)
 			local back = said(shell({ surface = 1, flipbook = sheet("OneShot", { 0.9, 0.2 }) }), "error")
 			check.is_true(string.find(back, "0 <= start < end <= 1", 1, true) ~= nil)
-			-- erode is still a preset the player takes (no error) and now says where it does NOT show
-			check.equal(said(shell({ erode = { 0.6, 1 } }), "error"), "")
-			local warned = said(shell({ erode = { 0.6, 1 } }), "warn")
-			check.is_true(string.find(warned, "erode shows in the browser player only", 1, true) ~= nil)
-			check.is_true(string.find(warned, "kit vfx dissolve", 1, true) ~= nil)
+			-- erode is hard-banned under the Browser-to-Roblox parity contract (it pops off in Roblox)
+			local errored = said(shell({ erode = { 0.6, 1 } }), "error")
+			check.is_true(string.find(errored, "erode shows in the browser player only", 1, true) ~= nil)
+			check.is_true(string.find(errored, "kit vfx dissolve", 1, true) ~= nil)
+			check.equal(said(shell({ erode = { 0.6, 1 } }), "warn"), "")
 			check.equal(said(shell({}), "warn"), "")
 		end)
 		test.case("a debris layer that flies a fracture plan's pieces", function()
@@ -1011,6 +1011,116 @@ return function()
 			)
 			check.is_true(string.find(msgs, "particles alive at the peak", 1, true) ~= nil)
 		end)
+		test.case(
+			"v3.2 keys (raycast, onHit, alignNormal, groundConform, speedLines, distortion) validate and mesh fadeIn/fadeOut/fadeSides warn",
+			function()
+				local valid = {
+					version = 3,
+					duration = 2,
+					layers = {
+						{
+							name = "ray_beam",
+							kind = "beam",
+							from = { 0, 2, 0 },
+							to = { 0, 2, -20 },
+							life = 0.5,
+							raycast = true,
+							onHit = { count = 12, texture = "glow", size = 0.8 },
+						},
+						{
+							name = "wall_mark",
+							kind = "decal",
+							texture = "glow",
+							life = 0.6,
+							alignNormal = true,
+						},
+						{
+							name = "slope_crater",
+							kind = "crater",
+							life = 0.8,
+							radius = 4,
+							alignNormal = true,
+						},
+						{
+							name = "ground_wave",
+							kind = "mesh",
+							shape = "ring",
+							life = 0.5,
+							groundConform = true,
+							distortion = { shape = "shockwave_ring", transparency = 0.94, scaleStart = 1, scaleEnd = 6 },
+						},
+						{
+							name = "ground_trail",
+							kind = "trail",
+							from = { 0, 1, 0 },
+							to = { 0, 1, -8 },
+							life = 0.5,
+							groundConform = true,
+						},
+						{
+							name = "hit_frame",
+							kind = "impact",
+							life = 0.08,
+							mode = "invert",
+							speedLines = { rayCount = 24, innerRadius = 0.1, outerStretch = 0.9, holdFrames = 2 },
+							distortion = true,
+						},
+					},
+				}
+				check.equal(describe(VfxValidate.errors(VfxValidate.preset("v32ok", valid, textures, meshes))), "")
+
+				local bad = {
+					version = 3,
+					duration = 2,
+					layers = {
+						{
+							name = "b",
+							kind = "beam",
+							from = { 0, 0, 0 },
+							to = { 0, 1, 0 },
+							life = 0.5,
+							raycast = "yes",
+							onHit = 42,
+						},
+						{ name = "d", kind = "decal", texture = "glow", life = 0.5, alignNormal = "up" },
+						{ name = "m", kind = "mesh", shape = "ring", life = 0.5, groundConform = 1, distortion = 123 },
+						{ name = "i", kind = "impact", life = 0.08, speedLines = { rayCount = 2 } },
+					},
+				}
+				local badMsgs = describe(VfxValidate.errors(VfxValidate.preset("v32bad", bad, textures, meshes)))
+				for _, needle in
+					{ ".raycast", ".onHit", ".alignNormal", ".groundConform", ".distortion", ".speedLines.rayCount" }
+				do
+					check.is_true(string.find(badMsgs, needle, 1, true) ~= nil)
+				end
+
+				local faded = {
+					version = 3,
+					duration = 1,
+					layers = {
+						{
+							name = "faded_arc",
+							kind = "mesh",
+							shape = "arc",
+							life = 0.4,
+							params = { fadeIn = 0.2, fadeOut = 0.3, fadeSides = 0.1 },
+						},
+					},
+				}
+				local fadeIssues = VfxValidate.preset("faded", faded, textures, meshes)
+				check.equal(#VfxValidate.errors(fadeIssues), 0)
+				local warns = {}
+				for _, iss in fadeIssues do
+					if iss.severity == "warn" then
+						table.insert(warns, iss.path .. ":" .. iss.message)
+					end
+				end
+				local warnText = table.concat(warns, " | ")
+				for _, fk in { "fadeIn", "fadeOut", "fadeSides" } do
+					check.is_true(string.find(warnText, fk, 1, true) ~= nil)
+				end
+			end
+		)
 	end)
 
 	-- VfxImpact (bullet hits by surface, Sample Game R25): every material -> one of 14 kinds, never an EditableMesh

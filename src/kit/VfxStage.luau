@@ -26,10 +26,15 @@ local VfxBudget = require("./VfxBudget")
 local VfxDebris = require("./VfxDebris")
 local VfxEmit = require("./VfxEmit")
 local VfxHighlight = require("./VfxHighlight")
+local VfxImpactV2 = require("./VfxImpactV2")
+local VfxInteract = require("./VfxInteract")
 local VfxMesh = require("./VfxMesh")
 local VfxMood = require("./VfxMood")
 local VfxNet = require("./VfxNet")
+local VfxPool = require("./VfxPool")
 local VfxRockRing = require("./VfxRockRing")
+local VfxShells = require("./VfxShells")
+local VfxStageMath = require("./VfxStageMath")
 
 local VfxStage = {}
 
@@ -102,6 +107,207 @@ VfxStage._highlights = highlightSlots
 local craterCells = CraterRefs.new()
 VfxStage._craterCells = craterCells
 
+-- single-coordinator post-processing stack (src/kit/VfxImpactV2.luau): manages ONE shared ColorCorrectionEffect +
+-- BloomEffect + Lighting exposure (routed through mood) so screen and impact layers never stack duplicate CCs
+local sharedCC: ColorCorrectionEffect? = nil
+local function getSharedCC(create: boolean): ColorCorrectionEffect?
+	if sharedCC and sharedCC.Parent then
+		return sharedCC
+	end
+	local existing = Lighting:FindFirstChild("KitVfxPostCC")
+	if existing and existing:IsA("ColorCorrectionEffect") then
+		sharedCC = existing
+		return existing
+	end
+	if not create then
+		return nil
+	end
+	local cc = Instance.new("ColorCorrectionEffect")
+	cc.Name = "KitVfxPostCC"
+	cc.Enabled = false
+	cc.Parent = Lighting
+	sharedCC = cc
+	return cc
+end
+
+local sharedBloom: BloomEffect? = nil
+local function getSharedBloom(create: boolean): BloomEffect?
+	if sharedBloom and sharedBloom.Parent then
+		return sharedBloom
+	end
+	local existing = Lighting:FindFirstChildOfClass("BloomEffect")
+	if existing then
+		sharedBloom = existing
+		return existing
+	end
+	if not create then
+		return nil
+	end
+	local b = Instance.new("BloomEffect")
+	b.Name = "KitVfxPostBloom"
+	b.Intensity = 0
+	b.Parent = Lighting
+	sharedBloom = b
+	return b
+end
+
+local postExposureToken = {}
+local postStack: VfxImpactV2.PostStack
+postStack = VfxImpactV2.newPostStack(function(key: string): any
+	if key == "exposure" then
+		local baseExp = mood:baseOf("exposure")
+		return if baseExp ~= nil then baseExp else 0
+	elseif key == "bloomIntensity" then
+		local b = getSharedBloom(false)
+		return if b then b.Intensity else 0
+	elseif key == "bloomThreshold" then
+		local b = getSharedBloom(false)
+		return if b then b.Threshold else 2
+	elseif key == "bloomSize" then
+		local b = getSharedBloom(false)
+		return if b then b.Size else 24
+	elseif key == "brightness" then
+		local cc = getSharedCC(false)
+		return if cc then cc.Brightness else 0
+	elseif key == "contrast" then
+		local cc = getSharedCC(false)
+		return if cc then cc.Contrast else 0
+	elseif key == "saturation" then
+		local cc = getSharedCC(false)
+		return if cc then cc.Saturation else 0
+	elseif key == "tintColor" then
+		local cc = getSharedCC(false)
+		return if cc then cc.TintColor else Color3.new(1, 1, 1)
+	end
+	return nil
+end, function(key: string, value: any)
+	if key == "exposure" then
+		if not postStack:hasKey("exposure") then
+			mood:pop(postExposureToken)
+		else
+			mood:push(postExposureToken, 5, { exposure = value })
+		end
+	elseif key == "bloomIntensity" or key == "bloomThreshold" or key == "bloomSize" then
+		local b = getSharedBloom(postStack:holders() > 0)
+		if b then
+			if key == "bloomIntensity" then
+				b.Intensity = value
+			elseif key == "bloomThreshold" then
+				b.Threshold = value
+			elseif key == "bloomSize" then
+				b.Size = value
+			end
+		end
+	elseif key == "brightness" or key == "contrast" or key == "saturation" or key == "tintColor" then
+		local hasCC = postStack:hasKey("brightness")
+			or postStack:hasKey("contrast")
+			or postStack:hasKey("saturation")
+			or postStack:hasKey("tintColor")
+		local cc = getSharedCC(hasCC)
+		if cc then
+			cc.Enabled = hasCC
+			if key == "brightness" then
+				cc.Brightness = value
+			elseif key == "contrast" then
+				cc.Contrast = value
+			elseif key == "saturation" then
+				cc.Saturation = value
+			elseif key == "tintColor" then
+				cc.TintColor = value
+			end
+		end
+	end
+end)
+VfxStage._postStack = postStack
+
+-- zero-GC instance pools (src/kit/VfxPool.luau) for stage plain parts and attachments
+local partPool = VfxPool.new(function(): Part
+	local p = Instance.new("Part")
+	p.Name = "PooledPart"
+	p.Anchored = true
+	p.CanCollide = false
+	p.CanQuery = false
+	p.CanTouch = false
+	p.CastShadow = false
+	p.Massless = true
+	p.Transparency = 1
+	p.Size = Vector3.one * 0.2
+	return p
+end, function(p: Part)
+	pcall(function()
+		p.Parent = nil
+		for _, ch in p:GetChildren() do
+			ch:Destroy()
+		end
+		p.Name = "PooledPart"
+		p.Shape = Enum.PartType.Block
+		p.Material = Enum.Material.SmoothPlastic
+		p.MaterialVariant = ""
+		p.Color = Color3.new(1, 1, 1)
+		p.Reflectance = 0
+		p.Transparency = 1
+		p.Anchored = true
+		p.CanCollide = false
+		p.CanQuery = false
+		p.CanTouch = false
+		p.CastShadow = false
+		p.Massless = true
+		p.Size = Vector3.one * 0.2
+		p.CFrame = CFrame.identity
+	end)
+end, 128)
+
+local attachmentPool = VfxPool.new(function(): Attachment
+	local a = Instance.new("Attachment")
+	a.Name = "PooledAttachment"
+	return a
+end, function(a: Attachment)
+	pcall(function()
+		a.Parent = nil
+		for _, ch in a:GetChildren() do
+			ch:Destroy()
+		end
+		a.Name = "PooledAttachment"
+		a.CFrame = CFrame.identity
+	end)
+end, 128)
+
+VfxStage._partPool = partPool
+VfxStage._attachmentPool = attachmentPool
+
+function VfxStage.prewarmPools(parts: number?, attachments: number?)
+	partPool:prewarm(parts or 24)
+	attachmentPool:prewarm(attachments or 32)
+end
+
+function VfxStage.poolStats()
+	return {
+		parts = partPool:stats(),
+		attachments = attachmentPool:stats(),
+	}
+end
+
+-- lightweight rolling client FPS EMA for VfxPool.evaluateLOD(distance, fps)
+local fpsEma = 60
+local fpsTracked = false
+local function trackFps()
+	if fpsTracked or not RunService:IsClient() then
+		return
+	end
+	fpsTracked = true
+	RunService.Heartbeat:Connect(function(dt: number)
+		if dt > 1e-4 and dt < 1 then
+			local instFps = math.clamp(1 / dt, 1, 240)
+			fpsEma = fpsEma * 0.9 + instFps * 0.1
+		end
+	end)
+end
+trackFps()
+
+function VfxStage.fps(): number
+	return fpsEma
+end
+
 -- turn a Highlight on (if it gets a slot) or off (giving its slot back); a hero that took a lower one's slot turns
 -- that one off - its own updater asks again next frame and is refused while the client is full
 local function lightUp(h: Highlight, priority: number, on: boolean)
@@ -119,10 +325,7 @@ end
 
 -- ---------------------------------------------------------------- value helpers
 local function rgb(c: any, palette: any): Color3
-	if type(c) == "string" then
-		c = palette and palette[c] or { 255, 0, 255 }
-	end
-	return Color3.new(c[1] / 255, c[2] / 255, c[3] / 255)
+	return Color3.new(VfxStageMath.rgbRaw(c, palette))
 end
 
 -- a colour NAME missing from the preset's palette is drawn magenta (rgb above): the first play of a preset says so, once
@@ -166,9 +369,7 @@ local function checkPalette(preset: any, label: string)
 	walk(preset, "-")
 end
 
-local function isSeq(v: any): boolean
-	return type(v) == "table" and type(v[1]) == "table"
-end
+local isSeq = VfxStageMath.isSeq
 
 -- which cell of a sheet a mesh layer shows now (pure: no game API; kit/selftest/vfx/dissolve/run.py runs THIS text and
 -- the player's twin on one sweep, so the game and the player cannot drift apart). OneShot spreads the cells over the
@@ -696,22 +897,7 @@ local function forcedScale(dist: number, f: any): number
 end
 -- (end of forcedScale)
 
-local function numAt(v: any, u: number, default: number): number
-	if v == nil then
-		return default
-	end
-	if type(v) == "number" then
-		return v
-	end
-	for i = 1, #v - 1 do
-		local a, b = v[i], v[i + 1]
-		if u <= b[1] then
-			local k = if b[1] > a[1] then (u - a[1]) / (b[1] - a[1]) else 0
-			return a[2] + (b[2] - a[2]) * math.clamp(k, 0, 1)
-		end
-	end
-	return v[#v][2]
-end
+local numAt = VfxStageMath.numAt
 
 local function colorAt(v: any, u: number, palette: any): Color3
 	if v == nil then
@@ -730,47 +916,8 @@ local function colorAt(v: any, u: number, palette: any): Color3
 	return rgb(v[#v][2], palette)
 end
 
-local function vecAt(v: any, u: number): Vector3
-	local function toVec(x: any): Vector3
-		return if type(x) == "number" then Vector3.one * x else Vector3.new(x[1], x[2], x[3])
-	end
-	if type(v) == "number" or (type(v) == "table" and type(v[1]) == "number") then
-		return toVec(v)
-	end
-	for i = 1, #v - 1 do
-		local a, b = v[i], v[i + 1]
-		if u <= b[1] then
-			local k = if b[1] > a[1] then (u - a[1]) / (b[1] - a[1]) else 0
-			return toVec(a[2]):Lerp(toVec(b[2]), math.clamp(k, 0, 1))
-		end
-	end
-	return toVec(v[#v][2])
-end
-
--- a mesh's spin angles (degrees) at `age`: spin is [x, y, z] degrees per second, or keys [[u, [x, y, z]], ...] of that
--- SPEED over the layer's life - the angle is its integral (exact: the speed is linear between keys), so a whirl can
--- spin UP and wind down. The player's spinAngle does the same.
-local function spinAngle(spin: any, age: number, life: number): Vector3
-	if spin == nil then
-		return Vector3.zero
-	end
-	if type(spin[1]) == "number" then
-		return Vector3.new(spin[1], spin[2], spin[3]) * age
-	end
-	local u = age / life
-	local pts = { 0 }
-	for _, k in spin do
-		if k[1] > 0 and k[1] < u then
-			table.insert(pts, k[1])
-		end
-	end
-	table.insert(pts, u)
-	local out = Vector3.zero
-	for i = 1, #pts - 1 do
-		out += (vecAt(spin, pts[i]) + vecAt(spin, pts[i + 1])) * ((pts[i + 1] - pts[i]) * life / 2)
-	end
-	return out
-end
+local vecAt = VfxStageMath.vecAt
+local spinAngle = VfxStageMath.spinAngle
 
 local function range(v: any, k: number): NumberRange
 	if v == nil then
@@ -988,7 +1135,7 @@ end
 -- how many mesh layers have shown their stand-in on this client (VfxStage.standIns: a playtest reads it)
 local standInsShown = 0
 
-local function plainPart(name: string, parent: Instance): Part
+local function rawPlainPart(name: string, parent: Instance): Part
 	local p = Instance.new("Part")
 	p.Name = name
 	p.Anchored = true
@@ -1246,6 +1393,41 @@ end
 function VfxStage.play(preset: any, where: CFrame, opts: any?): Stage
 	local o = opts or {}
 	local scale = o.scale or 1
+	local isClient = RunService:IsClient()
+	local booth = o.booth == true -- edit-mode capture: camera feel is applied directly, every frame
+	local lod: VfxPool.LODResult
+	if o.forceHero == true or booth or not isClient then
+		lod = { tier = "hero", emitScale = 1.0, allowDistortion = true, allowLights = true, stepRate = 60 }
+	else
+		local cam = Workspace.CurrentCamera
+		local dist = if type(o.distance) == "number"
+			then o.distance
+			elseif cam then (cam.CFrame.Position - where.Position).Magnitude
+			else 0
+		local fps = if type(o.fps) == "number" then o.fps else fpsEma
+		lod = VfxPool.evaluateLOD(dist, fps, o.lodOpts)
+	end
+	if lod.tier == "culled" and not o.forceHero then
+		local noop: any = {
+			time = 0,
+			duration = preset.duration or (if preset.mode == "attach" then math.huge else 5),
+			frozen = false,
+			timeScale = 1,
+			finished = true,
+			released = true,
+			lod = lod,
+			culled = true,
+			root = nil,
+			freeze = function() end,
+			resume = function() end,
+			setTimeScale = function() end,
+			advanceTo = function() end,
+			stop = function() end,
+			release = function() end,
+		}
+		return noop :: Stage
+	end
+
 	local palette = preset.palette or {}
 	if type(o.palette) == "table" then
 		palette = table.clone(palette)
@@ -1256,11 +1438,77 @@ function VfxStage.play(preset: any, where: CFrame, opts: any?): Stage
 	checkPalette(preset, tostring(o.name or "effect"))
 	local textures = o.textures
 	local anchors = o.anchors or {}
-	local isClient = RunService:IsClient()
-	local booth = o.booth == true -- edit-mode capture: camera feel is applied directly, every frame
 	local root = Instance.new("Folder")
 	root.Name = "VfxStage_" .. tostring(o.name or "effect")
 	root.Parent = o.parent or Workspace
+
+	local pooledParts: { Part } = {}
+	local pooledPartSet: { [Part]: boolean } = {}
+	local pooledAttachments: { Attachment } = {}
+	local pooledAttSet: { [Attachment]: boolean } = {}
+	local function releasePooledPart(p: BasePart?)
+		if p and pooledPartSet[p :: Part] then
+			pooledPartSet[p :: Part] = nil
+			partPool:release(p :: Part)
+		end
+	end
+	local function releasePooledAttachment(a: Attachment?)
+		if a and pooledAttSet[a] then
+			pooledAttSet[a] = nil
+			attachmentPool:release(a)
+		end
+	end
+	local function plainPart(name: string, parent: Instance): Part
+		if name == "MeshStandIn" then
+			return rawPlainPart(name, parent)
+		end
+		local p = partPool:acquire()
+		p.Name = name
+		p.Anchored = true
+		p.CanCollide = false
+		p.CanQuery = false
+		p.CanTouch = false
+		p.CastShadow = false
+		p.Massless = true
+		p.Transparency = 1
+		p.Size = Vector3.one * 0.2
+		p.Parent = parent
+		pooledPartSet[p] = true
+		table.insert(pooledParts, p)
+		return p
+	end
+	local function stageAttachment(name: string, parent: Instance): Attachment
+		local a = attachmentPool:acquire()
+		a.Name = name
+		a.CFrame = CFrame.identity
+		a.Parent = parent
+		pooledAttSet[a] = true
+		table.insert(pooledAttachments, a)
+		return a
+	end
+
+	local function makeStageRaycastFn(extraIgnore: { Instance }?): (any, any) -> any
+		if type(o.raycastFn) == "function" then
+			return o.raycastFn
+		end
+		local rp = RaycastParams.new()
+		rp.FilterType = Enum.RaycastFilterType.Exclude
+		rp.RespectCanCollide = true
+		local skip: { Instance } = { root }
+		for _, x in o.ignore or {} do
+			table.insert(skip, x)
+		end
+		if extraIgnore then
+			for _, x in extraIgnore do
+				table.insert(skip, x)
+			end
+		end
+		rp.FilterDescendantsInstances = skip
+		return function(orig: any, dirVec: any)
+			return Workspace:Raycast(Vector3.new(orig.X, orig.Y, orig.Z), Vector3.new(dirVec.X, dirVec.Y, dirVec.Z), rp)
+		end
+	end
+
 	local base = plainPart("Origin", root)
 	base.CFrame = where
 	-- attach: the effect rides o.follow (a part) at o.offset; `where` is re-read every frame (the closures below
@@ -1278,6 +1526,7 @@ function VfxStage.play(preset: any, where: CFrame, opts: any?): Stage
 		timeScale = 1,
 		finished = false,
 		released = false,
+		lod = lod,
 	}
 	local cleanups: { () -> () } = {}
 	local updaters: { (t: number, dt: number) -> () } = {}
@@ -1367,8 +1616,7 @@ function VfxStage.play(preset: any, where: CFrame, opts: any?): Stage
 			local sz = el.shape.size or { 4, 4, 4 }
 			holder.Size = Vector3.new(sz[1], sz[2], sz[3]) * scale
 		else
-			local att = Instance.new("Attachment")
-			att.Parent = holder
+			local att = stageAttachment("SpriteAtt", holder)
 			parentFor = att
 		end
 		local follow = type(el.point) == "string" and string.sub(el.point, 1, 1) == "@"
@@ -1457,7 +1705,17 @@ function VfxStage.play(preset: any, where: CFrame, opts: any?): Stage
 			end
 		end
 		local emitted, enabled = false, false
-		local rate = el.rate or 0
+		local emitScale = lod.emitScale
+		local burstCount = if (el.count or 0) > 0 and emitScale > 0
+			then math.max(1, math.floor(el.count * emitScale + 0.5))
+			else 0
+		local twinBurst = if el.twin
+				and (el.twin.count or el.count or 0) > 0
+				and emitScale > 0
+			then math.max(1, math.floor((el.twin.count or el.count) * emitScale + 0.5))
+			else 0
+		local rate = (el.rate or 0) * emitScale
+		local twinRate = if el.twin then (el.twin.rate or el.rate or 0) * emitScale else 0
 		local for_ = el["for"] or (if attachMode then math.huge else 0)
 		-- the guard's clock (VfxEmit.step): where the rate was last paid up to, and the fraction carried (main, twin)
 		local paidTo: number? = nil
@@ -1469,11 +1727,11 @@ function VfxStage.play(preset: any, where: CFrame, opts: any?): Stage
 			if t < (el.at or 0) then
 				return
 			end
-			if not emitted and (el.count or 0) > 0 and not self.released then
+			if not emitted and burstCount > 0 and not self.released then
 				emitted = true
-				main:Emit(el.count)
-				if twin then
-					twin:Emit(el.twin.count or el.count)
+				main:Emit(burstCount)
+				if twin and twinBurst > 0 then
+					twin:Emit(twinBurst)
 				end
 			end
 			if rate > 0 and emitGuard then
@@ -1489,8 +1747,8 @@ function VfxStage.play(preset: any, where: CFrame, opts: any?): Stage
 					if n > 0 then
 						main:Emit(n)
 					end
-					if twin then
-						n, twinCarry = VfxEmit.step(el.twin.rate or rate, upTo - from, twinCarry)
+					if twin and twinRate > 0 then
+						n, twinCarry = VfxEmit.step(twinRate, upTo - from, twinCarry)
 						if n > 0 then
 							twin:Emit(n)
 						end
@@ -1503,7 +1761,7 @@ function VfxStage.play(preset: any, where: CFrame, opts: any?): Stage
 					main.Rate = rate
 					want(main, on)
 					if twin then
-						twin.Rate = el.twin.rate or rate
+						twin.Rate = twinRate
 						want(twin, on)
 					end
 				end
@@ -1530,10 +1788,8 @@ function VfxStage.play(preset: any, where: CFrame, opts: any?): Stage
 				then speeds[1] + (speeds[2] - speeds[1]) * rng:NextNumber()
 				else speeds
 			for _, face in faces do
-				local a0 = Instance.new("Attachment")
-				local a1 = Instance.new("Attachment")
-				a0.Parent = base
-				a1.Parent = base
+				local a0 = stageAttachment("Beam0", base)
+				local a1 = stageAttachment("Beam1", base)
 				local b = Instance.new("Beam")
 				b.Name = el.name or "Beam"
 				b.Attachment0 = a0
@@ -1556,6 +1812,8 @@ function VfxStage.play(preset: any, where: CFrame, opts: any?): Stage
 		end
 		local width = el.width or 1
 		local taper = el.taper or { 1, 1 }
+		local rayFn = if el.raycast == true then makeStageRaycastFn() else nil
+		local splashFired = false
 		table.insert(updaters, function(t)
 			local at = el.at or 0
 			local u = (t - at) / life
@@ -1568,6 +1826,42 @@ function VfxStage.play(preset: any, where: CFrame, opts: any?): Stage
 			end
 			local p0 = worldPoint(el.from)
 			local p1 = worldPoint(el.to)
+			if el.raycast == true and rayFn then
+				local delta = p1 - p0
+				local maxRange = delta.Magnitude
+				if maxRange > 1e-4 then
+					local hitRes = VfxInteract.traceBeam(p0, delta, maxRange, rayFn)
+					if hitRes.hit then
+						p1 = hitRes.endPoint
+						if not splashFired and hitRes.splashPoint then
+							splashFired = true
+							if type(o.onHit) == "function" then
+								pcall(o.onHit, hitRes, el)
+							end
+							if el.onHit == true or (type(el.onHit) == "table" and el.onHit.splash ~= false) then
+								local hc = if type(el.onHit) == "table" then el.onHit else {}
+								local sp = plainPart("BeamSplash_" .. tostring(el.name or ""), root)
+								sp.CFrame = CFrame.new(hitRes.splashPoint)
+								local pe = Instance.new("ParticleEmitter")
+								pe.Enabled = false
+								pe.Rate = 0
+								pe.Texture = textureId(textures, hc.texture or el.texture)
+								pe.Color = colorSeq(hc.color or el.color or { 255, 255, 255 }, palette)
+								pe.Size = numberSeq(hc.size or 0.6, scale)
+								pe.Lifetime = range(hc.lifetime or { 0.15, 0.3 }, 1)
+								pe.Speed = range(hc.speed or { 8, 18 }, scale)
+								pe.SpreadAngle = Vector2.new(60, 60)
+								pe.LightEmission = 1
+								pe.Parent = sp
+								if lod.emitScale > 0 then
+									local n = math.max(1, math.floor((hc.count or 10) * lod.emitScale + 0.5))
+									pe:Emit(n)
+								end
+							end
+						end
+					end
+				end
+			end
 			local grow = if el.grow then ease((t - at) / el.grow, el.growEase) else 1
 			local w = numAt(width, u, 1) * scale
 			local vis = 1 - numAt(el.fade, u, 0)
@@ -1650,75 +1944,49 @@ function VfxStage.play(preset: any, where: CFrame, opts: any?): Stage
 	end
 
 	builders.mesh = function(el)
+		local isDistortion = (el.distortion ~= nil and el.distortion ~= false) or el.material == "Glass"
+		if isDistortion and not lod.allowDistortion then
+			return
+		end
 		local life = lifeOf(el)
-		-- A STAND-IN while the mesh is not there: a plain ball at the layer's own size, colour and transparency,
-		-- drawn until the mesh is built - and for the whole layer when it never is (a build refused, or one that
-		-- the engine finishes after the layer: ten cold Studio sessions, 2026-11-16 - an effect played as the avatar
-		-- arrived drew NO mesh for its whole life). A mesh layer never plays invisible
-		local standin: Part? = nil
-		local standinShown = false
-		if VfxMesh.SHAPES[el.shape or "ring"] then
-			local p = plainPart("MeshStandIn", root)
-			p.Shape = Enum.PartType.Ball
-			p.Material = (Enum.Material :: any)[if el.toon then "SmoothPlastic" else (el.material or "Neon")]
-			if el.outline ~= nil then -- (outlined as the mesh will be)
-				p.Parent = outlined(el.outline)
+		if el.distortion == true or type(el.distortion) == "table" then
+			local dCfg = if type(el.distortion) == "table" then el.distortion else {}
+			local distObj = VfxImpactV2.spawnDistortion({
+				shape = dCfg.shape or el.shell or VfxShells.resolveName(el) or "shockwave_ring",
+				transparency = dCfg.transparency
+					or (if type(el.transparency) == "number" then el.transparency else 0.92),
+				reflectance = dCfg.reflectance or (if type(el.reflectance) == "number" then el.reflectance else 0.15),
+				scaleStart = (dCfg.scaleStart or 0.8) * scale,
+				scaleEnd = (dCfg.scaleEnd or 8.5) * scale,
+				life = dCfg.life or life,
+			})
+			if distObj then
+				distObj.part.Name = el.name or "Distortion"
+				distObj.part.Parent = root
+				table.insert(cleanups, function()
+					distObj.destroy()
+				end)
+				table.insert(updaters, function(t)
+					local at = el.at or 0
+					if t < at then
+						distObj.part.Transparency = 1
+						return
+					end
+					distObj.part.CFrame = frameAt(el.point, el.aim, el.rotate)
+					distObj.update(t - at)
+				end)
+				return
 			end
-			standin = p
 		end
 		local flipStart = if el.flipbook and el.flipbook.startRandom then math.random(0, 63) else 0
+		local groundRayFn = if el.groundConform == true then makeStageRaycastFn() else nil
 		local built: VfxMesh.Built? = nil
 		local part: BasePart? = nil
 		local native = Vector3.one
 		local middle = Vector3.zero -- (a sequence's first frame's middle, in the file's own units: "pivot": "origin")
 		local shape = el.shape or "ring"
-		task.spawn(function()
-			if VfxMesh.SHAPES[shape] then
-				local params = el.params
-				if shape == "seq" then -- the baked frames: o.seq(name) (Vfx passes VfxPresets.seq.<name>)
-					params = table.clone(el.params or {})
-					params.data = if o.seq and params.seq then o.seq(params.seq) else nil
-					if
-						type(params.data) == "table"
-						and type(params.data.frames) == "table"
-						and type(params.data.frames[1]) == "table"
-					then
-						middle = Vector3.new(seqMiddle(params.data.frames[1]))
-					end
-					if params.data == nil then
-						warn(
-							`[VfxStage] mesh layer "{el.name}": no sequence "{tostring(params.seq)}" (kit/vfx/meshseq.py)`
-						)
-					end
-				end
-				local b, why = VfxMesh.build(shape, params, el.wobble, el.erode, el.critical)
-				if b and self.finished then -- the stage ended while the mesh was being built (it yields)
-					b.destroy()
-					return
-				end
-				if b then
-					built = b
-					part = b.part
-					native = b.native
-					if standin then -- the mesh is here: its stand-in goes
-						standin:Destroy()
-						standin = nil
-					end
-				elseif why and string.sub(why, 1, 20) ~= "over the mesh budget" then
-					-- (a build the budget turned away is counted in VfxMesh.stats(), not warned of: a burst would
-					-- print a line a layer)
-					warn(`[VfxStage] mesh layer "{el.name}" skipped: {why}`)
-				end
-			else
-				local p = plainPart("Mesh", root)
-				p.Shape = (Enum.PartType :: any)[shape] or Enum.PartType.Ball
-				p.Transparency = 0
-				part = p
-			end
-			local mp = part
-			if not mp then
-				return
-			end
+
+		local function configurePart(mp: BasePart)
 			mp.Name = el.name or "Mesh"
 			mp.Material = (Enum.Material :: any)[if el.toon then "SmoothPlastic" else (el.material or "Neon")]
 			-- a mirror (liquid metal, chrome): the part reflects the sky (the player's metal + envMap). Always written:
@@ -1733,7 +2001,98 @@ function VfxStage.play(preset: any, where: CFrame, opts: any?): Stage
 			end
 			mp.Transparency = 1
 			mp.Parent = if el.outline ~= nil then outlined(el.outline) else root
-		end)
+		end
+
+		-- Static pre-baked MeshPart shell path (primary route: zero EditableMesh dependency, zero Ball pop-in)
+		local staticName = if VfxShells.canUseStatic(el) then VfxShells.resolveName(el) else nil
+		if staticName ~= nil then
+			local sb, sWhy = VfxShells.acquire(staticName, { root = root })
+			if sb then
+				built = sb :: any
+				part = sb.part
+				native = sb.native
+				if part then
+					configurePart(part)
+				end
+			else
+				VfxShells.recordFallback()
+				warn(
+					`[VfxStage] mesh layer "{el.name}": static shell "{staticName}" unavailable ({tostring(sWhy)}), falling back to VfxMesh`
+				)
+				staticName = nil
+			end
+		elseif el.wobble ~= nil or el.sweep ~= nil or shape == "seq" then
+			VfxShells.recordFallback()
+		end
+
+		-- A STAND-IN while a dynamic EditableMesh is built (and fallback when static shell is unavailable)
+		local standin: Part? = nil
+		local standinShown = false
+		if built == nil then
+			if VfxMesh.SHAPES[el.shape or "ring"] then
+				local p = plainPart("MeshStandIn", root)
+				p.Shape = Enum.PartType.Ball
+				p.Material = (Enum.Material :: any)[if el.toon then "SmoothPlastic" else (el.material or "Neon")]
+				if el.outline ~= nil then -- (outlined as the mesh will be)
+					p.Parent = outlined(el.outline)
+				end
+				standin = p
+			end
+			task.spawn(function()
+				if VfxMesh.SHAPES[shape] then
+					local params = el.params
+					if shape == "seq" then -- the baked frames: o.seq(name) (Vfx passes VfxPresets.seq.<name>)
+						params = table.clone(el.params or {})
+						params.data = if o.seq and params.seq then o.seq(params.seq) else nil
+						if
+							type(params.data) == "table"
+							and type(params.data.frames) == "table"
+							and type(params.data.frames[1]) == "table"
+						then
+							middle = Vector3.new(seqMiddle(params.data.frames[1]))
+						end
+						if params.data == nil then
+							warn(
+								`[VfxStage] mesh layer "{el.name}": no sequence "{tostring(params.seq)}" (kit/vfx/meshseq.py)`
+							)
+						end
+					end
+					local b, why = VfxMesh.build(shape, params, el.wobble, el.erode, el.critical)
+					if b and self.finished then -- the stage ended while the mesh was being built (it yields)
+						b.destroy()
+						return
+					end
+					if b then
+						built = b
+						part = b.part
+						native = b.native
+						if standin then -- the mesh is here: its stand-in goes
+							standin:Destroy()
+							standin = nil
+						end
+					elseif why and string.sub(why, 1, 20) ~= "over the mesh budget" then
+						-- (a build the budget turned away is counted in VfxMesh.stats(), not warned of: a burst would
+						-- print a line a layer)
+						warn(`[VfxStage] mesh layer "{el.name}" skipped: {why}`)
+					end
+				else
+					if el.shell ~= nil then
+						warn(
+							`[VfxStage] mesh layer "{el.name}": static shell "{tostring(el.shell)}" not registered, using primitive stand-in`
+						)
+					end
+					local p = plainPart("Mesh", root)
+					p.Shape = (Enum.PartType :: any)[shape] or Enum.PartType.Ball
+					p.Transparency = 0
+					part = p
+				end
+				local mp = part
+				if not mp then
+					return
+				end
+				configurePart(mp)
+			end)
+		end
 		table.insert(cleanups, function()
 			if built then
 				built.destroy()
@@ -1788,6 +2147,18 @@ function VfxStage.play(preset: any, where: CFrame, opts: any?): Stage
 			end
 			if el.move ~= nil then -- a position offset over life in the layer's frame (a cloud that rises, a cap that climbs)
 				cf *= CFrame.new(vecAt(el.move, u) * scale)
+			end
+			if el.groundConform == true and groundRayFn then
+				local conformed = VfxInteract.groundConformPath({ cf.Position }, groundRayFn, 0.12 * scale)
+				local c0 = conformed[1]
+				if c0 and c0.grounded then
+					local aligned = VfxInteract.alignToSurface(c0.position, c0.normal, frameYaw(cf), 0)
+					if aligned.cframe then
+						cf = aligned.cframe
+					else
+						cf = CFrame.new(c0.position) * cf.Rotation
+					end
+				end
 			end
 			-- "base": the shape STARTS at its point and runs along +Y (a beam shell, a cone, a pillar); the default
 			-- for tube / cone / spiral, which are built from y = 0 up. Everything else is centred on its point.
@@ -1915,6 +2286,9 @@ function VfxStage.play(preset: any, where: CFrame, opts: any?): Stage
 			end)
 		end
 		local laid: string? = nil -- where the sheet was last laid (rays are cast again only when the mark moved, turned or grew)
+		local alignRayFn = if el.alignNormal == true then makeStageRaycastFn() else nil
+		local alignedCache: CFrame? = nil
+		local alignedAt: Vector3? = nil
 		table.insert(updaters, function(t)
 			local at = el.at or 0
 			local u = (t - at) / life
@@ -1929,6 +2303,27 @@ function VfxStage.play(preset: any, where: CFrame, opts: any?): Stage
 			local rot = el.rotate or { 0, 0, 0 }
 			local centre = worldPoint(el.point or { 0, 0, 0 })
 			local frame = CFrame.new(centre) * where.Rotation * CFrame.Angles(0, math.rad(rot[2] or 0), 0)
+			local alignedNormal = false
+			if el.alignNormal == true and alignRayFn then
+				if alignedAt == nil or (centre - alignedAt).Magnitude > 0.05 then
+					alignedAt = centre
+					local hit = alignRayFn(
+						{ X = centre.X, Y = centre.Y + reach, Z = centre.Z },
+						{ X = 0, Y = -reach * 2, Z = 0 }
+					)
+					if hit then
+						local aligned =
+							VfxInteract.alignToSurface(hit.Position, hit.Normal, math.rad(rot[2] or 0), 0.03)
+						alignedCache = aligned.cframe
+					else
+						alignedCache = nil
+					end
+				end
+				if alignedCache then
+					frame = alignedCache
+					alignedNormal = true
+				end
+			end
 			local glow = numAt(el.glow, u, 1)
 			local c = colorAt(el.color, u, palette)
 			local s = sheet
@@ -1977,13 +2372,16 @@ function VfxStage.play(preset: any, where: CFrame, opts: any?): Stage
 				return
 			end
 			p.Size = Vector3.new(sz.X, 0.05, sz.Z)
-			p.CFrame = frame + Vector3.new(0, 0.03, 0)
+			p.CFrame = if alignedNormal then frame else frame + Vector3.new(0, 0.03, 0)
 			d.Color3 = Color3.new(c.R * glow, c.G * glow, c.B * glow)
 			d.Transparency = numAt(el.transparency, u, 0)
 		end)
 	end
 
 	builders.light = function(el)
+		if not lod.allowLights then
+			return
+		end
 		local life = lifeOf(el)
 		-- type: point (all round) | spot (a cone along the layer's +Y: aim it with `aim` / `rotate`) | surface (a wide
 		-- light thrown from a `size` [w, d] panel, e.g. the front of a blast)
@@ -1999,11 +2397,9 @@ function VfxStage.play(preset: any, where: CFrame, opts: any?): Stage
 			sl.Angle = el.angle or 90
 			holder, light = panel, sl
 		else
-			local att = Instance.new("Attachment")
 			-- named like the surface panel: a probe (tests/playtest/vfx_stage_parity) and a dev in the Explorer tell the
 			-- layers' lights apart
-			att.Name = "Light_" .. tostring(el.name or "")
-			att.Parent = base
+			local att = stageAttachment("Light_" .. tostring(el.name or ""), base)
 			if kind == "spot" then
 				local sp = Instance.new("SpotLight")
 				sp.Face = Enum.NormalId.Top
@@ -2114,7 +2510,11 @@ function VfxStage.play(preset: any, where: CFrame, opts: any?): Stage
 								b.part.AssemblyAngularVelocity = old.AssemblyAngularVelocity
 							end
 							ch.part = b.part
-							old:Destroy()
+							if pooledPartSet[old :: Part] then
+								releasePooledPart(old)
+							else
+								old:Destroy()
+							end
 						end
 					end
 				end
@@ -2382,17 +2782,72 @@ function VfxStage.play(preset: any, where: CFrame, opts: any?): Stage
 		end)
 	end
 
+	-- Helper for hit-point-projected radial speed lines (VfxImpactV2.projectSpeedLines) shared by impact & lens layers
+	local function makeSpeedLinesOverlay(el: any, defaultColor: Color3)
+		if not (el.speedLines == true or type(el.speedLines) == "table") then
+			return nil
+		end
+		local slCfg = if type(el.speedLines) == "table" then el.speedLines else {}
+		local gui = Instance.new("ScreenGui")
+		gui.Name = "KitVfxSpeedLines"
+		gui.IgnoreGuiInset = true
+		gui.DisplayOrder = 998
+		gui.ResetOnSpawn = false
+		gui.Enabled = false
+		local lp = if isClient then Players.LocalPlayer else nil
+		local pg = if lp then lp:FindFirstChildOfClass("PlayerGui") else game:GetService("StarterGui")
+		if not pg then
+			gui:Destroy()
+			return nil
+		end
+		gui.Parent = pg
+		local rayColor = if slCfg.color ~= nil then rgb(slCfg.color, palette) else defaultColor
+		local rayFrames: { Frame } = {}
+		local focusPt = el.focus or el.point or "target"
+		local function update(alive: boolean)
+			if not alive then
+				gui.Enabled = false
+				return
+			end
+			local cam = Workspace.CurrentCamera
+			local proj = VfxImpactV2.projectSpeedLines(worldPoint(focusPt), cam, slCfg)
+			if not proj.visible then
+				gui.Enabled = false
+				return
+			end
+			gui.Enabled = true
+			for i, ray in proj.rays do
+				local fr = rayFrames[i]
+				if not fr then
+					fr = Instance.new("Frame")
+					fr.BorderSizePixel = 0
+					fr.AnchorPoint = Vector2.new(0, 0.5)
+					fr.BackgroundColor3 = rayColor
+					fr.Parent = gui
+					rayFrames[i] = fr
+				end
+				local len = math.max(0.01, ray.outer - ray.inner)
+				local ox = proj.originU + math.cos(ray.angle) * ray.inner
+				local oy = proj.originV + math.sin(ray.angle) * ray.inner
+				fr.Position = UDim2.fromScale(ox, oy)
+				fr.Size = UDim2.fromScale(len, ray.thickness)
+				fr.Rotation = math.deg(ray.angle)
+			end
+		end
+		table.insert(cleanups, function()
+			gui:Destroy()
+		end)
+		return update
+	end
+
 	-- screen: a colour flash / grade over the layer's life (brightness, contrast, saturation, tint), plus
-	-- optional blur and a temporary boost of the place's Bloom (a flood of light)
+	-- optional blur and a temporary boost of the place's Bloom (coordinated via VfxImpactV2 PostStack)
 	builders.screen = function(el)
 		if not (isClient or booth) then
 			return
 		end
 		local life = lifeOf(el)
-		local cc = Instance.new("ColorCorrectionEffect")
-		cc.Name = "KitVfxStage"
-		cc.Enabled = false
-		cc.Parent = Lighting
+		local postToken = {}
 		local blur: BlurEffect? = nil
 		if el.blur then
 			local b = Instance.new("BlurEffect")
@@ -2401,32 +2856,37 @@ function VfxStage.play(preset: any, where: CFrame, opts: any?): Stage
 			b.Parent = Lighting
 			blur = b
 		end
-		local boost = 0 -- this layer's share of the stage's bloom
 		table.insert(cleanups, function()
-			cc:Destroy()
+			postStack:pop(postToken)
 			if blur then
 				blur:Destroy()
 			end
-			self.contrib.bloom -= boost
-			boost = 0
 		end)
 		table.insert(updaters, function(t)
 			local at = el.at or 0
 			local u = (t - at) / life
 			local alive = t >= at and u <= 1
 			local k = if alive then falloff(where.Position, el.radius) else 0
-			cc.Enabled = alive
-			cc.Brightness = numAt(el.brightness, u, 0) * k
-			cc.Contrast = numAt(el.contrast, u, 0) * k
-			cc.Saturation = numAt(el.saturation, u, 0) * k
-			cc.TintColor = Color3.new(1, 1, 1):Lerp(colorAt(el.tint, u, palette), k * numAt(el.tintAmount, u, 1))
+			if alive and k > 0 then
+				local vals: { [string]: any } = {
+					brightness = numAt(el.brightness, u, 0) * k,
+					contrast = numAt(el.contrast, u, 0) * k,
+					saturation = numAt(el.saturation, u, 0) * k,
+					tintColor = Color3.new(1, 1, 1):Lerp(colorAt(el.tint, u, palette), k * numAt(el.tintAmount, u, 1)),
+				}
+				if el.bloom then
+					local baseI = postStack:baseOf("bloomIntensity") or 0
+					vals.bloomIntensity = baseI + numAt(el.bloom, u, 0) * k
+				end
+				if el.exposure then
+					vals.exposure = numAt(el.exposure, u, 0) * k
+				end
+				postStack:push(postToken, el.priority or 10, vals)
+			else
+				postStack:pop(postToken)
+			end
 			if blur then
 				blur.Size = if alive then numAt(el.blur, u, 0) * k else 0
-			end
-			if el.bloom then
-				local want = if alive then numAt(el.bloom, u, 0) * k else 0
-				self.contrib.bloom += want - boost
-				boost = want
 			end
 		end)
 	end
@@ -2437,13 +2897,31 @@ function VfxStage.play(preset: any, where: CFrame, opts: any?): Stage
 			return
 		end
 		local life = lifeOf(el)
-		local cc = Instance.new("ColorCorrectionEffect")
-		cc.Name = "KitVfxImpact"
-		cc.Enabled = false
-		cc.Parent = Lighting
+		local postToken = {}
 		table.insert(cleanups, function()
-			cc:Destroy()
+			postStack:pop(postToken)
 		end)
+		local updateSpeedLines =
+			makeSpeedLinesOverlay(el, if el.linesColor ~= nil then rgb(el.linesColor, palette) else Color3.new(1, 1, 1))
+		local distObj: any = nil
+		if (el.distortion == true or type(el.distortion) == "table") and lod.allowDistortion then
+			local dCfg = if type(el.distortion) == "table" then el.distortion else {}
+			distObj = VfxImpactV2.spawnDistortion({
+				shape = dCfg.shape or "shockwave_ring",
+				transparency = dCfg.transparency or 0.92,
+				reflectance = dCfg.reflectance or 0.15,
+				scaleStart = (dCfg.scaleStart or 0.8) * scale,
+				scaleEnd = (dCfg.scaleEnd or 8.5) * scale,
+				life = dCfg.life or math.max(life, 0.2),
+			})
+			if distObj then
+				distObj.part.Name = (el.name or "Impact") .. "_Distortion"
+				distObj.part.Parent = root
+				table.insert(cleanups, function()
+					distObj.destroy()
+				end)
+			end
+		end
 		-- a drawn plate: the picture over the whole screen for the frame's life (the One Piece impact frame: an
 		-- ink illustration shown for a few frames). Any camera, any scene behind it.
 		local plate: ScreenGui? = nil
@@ -2610,22 +3088,50 @@ function VfxStage.play(preset: any, where: CFrame, opts: any?): Stage
 					end
 				end
 			end
-			cc.Enabled = alive and mode ~= "none" and falloff(where.Position, el.radius) > 0
-			if mode == "flash" then -- a flat white-out (the ufotable frame): brightness 1 clamps every pixel to white
-				cc.Brightness, cc.Contrast, cc.Saturation = 1, 0, 0
-			elseif mode == "ink" then -- the anime ink frame: the world black, only the hottest light stays as a white silhouette
-				cc.Brightness, cc.Contrast, cc.Saturation = -1, 2.5, 0
-			elseif mode == "black" then
-				cc.Brightness, cc.Contrast, cc.Saturation = -0.6, 3, -1
-			elseif mode == "mono" then
-				cc.Brightness, cc.Contrast, cc.Saturation = 0.1, 2.5, -1
-			elseif mode == "invert" then -- the negative frame (Genshin / anime): if Roblox maps contrast like the player,
-				-- (c - 0.5) * (1 + contrast) + 0.5, contrast -2 = 1 - c. NOT yet proven in Roblox (an engine fact to confirm)
-				cc.Brightness, cc.Contrast, cc.Saturation = 0, -2, 0
-			else
-				cc.Brightness, cc.Contrast, cc.Saturation = 0.9, 1.5, -0.6
+			if updateSpeedLines then
+				updateSpeedLines(alive and falloff(where.Position, el.radius) > 0)
 			end
-			cc.TintColor = rgb(el.tint or { 255, 255, 255 }, palette)
+			if distObj then
+				if t < at then
+					distObj.part.Transparency = 1
+				else
+					distObj.part.CFrame = CFrame.new(worldPoint(el.focus or el.point or { 0, 0, 0 }))
+					distObj.update(t - at)
+				end
+			end
+			local ccActive = alive and mode ~= "none" and falloff(where.Position, el.radius) > 0
+			if ccActive then
+				local br: number, ct: number, sat: number
+				if mode == "flash" then -- a flat white-out (the ufotable frame): brightness 1 clamps every pixel to white
+					br, ct, sat = 1, 0, 0
+				elseif mode == "ink" then -- the anime ink frame: the world black, only the hottest light stays as a white silhouette
+					br, ct, sat = -1, 2.5, 0
+				elseif mode == "black" then
+					br, ct, sat = -0.6, 3, -1
+				elseif mode == "mono" then
+					br, ct, sat = 0.1, 2.5, -1
+				elseif mode == "invert" then -- the negative frame (Genshin / anime): if Roblox maps contrast like the player,
+					-- (c - 0.5) * (1 + contrast) + 0.5, contrast -2 = 1 - c. NOT yet proven in Roblox (an engine fact to confirm)
+					br, ct, sat = 0, -2, 0
+				else
+					br, ct, sat = 0.9, 1.5, -0.6
+				end
+				local vals: { [string]: any } = {
+					brightness = br,
+					contrast = ct,
+					saturation = sat,
+					tintColor = rgb(el.tint or { 255, 255, 255 }, palette),
+				}
+				if el.bloom ~= nil then
+					vals.bloomIntensity = numAt(el.bloom, math.clamp((t - at) / life, 0, 1), 0)
+				end
+				if el.exposure ~= nil then
+					vals.exposure = numAt(el.exposure, math.clamp((t - at) / life, 0, 1), 0)
+				end
+				postStack:push(postToken, el.priority or 50, vals)
+			else
+				postStack:pop(postToken)
+			end
 		end)
 	end
 
@@ -2702,6 +3208,7 @@ function VfxStage.play(preset: any, where: CFrame, opts: any?): Stage
 		local s1 = Vector3.new(span[2][1], span[2][2], span[2][3]) * scale
 		local hist: { { t: number, a: Vector3, b: Vector3 } } = {}
 		local ribbon: VfxMesh.Ribbon? = nil
+		local groundRayFn = if el.groundConform == true then makeStageRaycastFn() else nil
 		task.spawn(function()
 			local r, why = VfxMesh.ribbon(samples, (el.reach or 12) * scale, el.critical)
 			if r and self.finished then
@@ -2753,7 +3260,17 @@ function VfxStage.play(preset: any, where: CFrame, opts: any?): Stage
 				if takes
 					then function()
 						local cf = host.CFrame
-						return cf:PointToWorldSpace(s0), cf:PointToWorldSpace(s1)
+						local pa, pb = cf:PointToWorldSpace(s0), cf:PointToWorldSpace(s1)
+						if el.groundConform == true and groundRayFn then
+							local conformed = VfxInteract.groundConformPath({ pa, pb }, groundRayFn, 0.12 * scale)
+							if conformed[1] then
+								pa = conformed[1].position
+							end
+							if conformed[2] then
+								pb = conformed[2].position
+							end
+						end
+						return pa, pb
 					end
 					else nil
 			)
@@ -2803,12 +3320,8 @@ function VfxStage.play(preset: any, where: CFrame, opts: any?): Stage
 				host = a :: BasePart
 			end
 		end
-		local a0 = Instance.new("Attachment")
-		local a1 = Instance.new("Attachment")
-		a0.Name = "KitTrail0"
-		a1.Name = "KitTrail1"
-		a0.Parent = host
-		a1.Parent = host
+		local a0 = stageAttachment("KitTrail0", host)
+		local a1 = stageAttachment("KitTrail1", host)
 		local span = el.span or { { 0, -1, 0 }, { 0, 1, 0 } }
 		if host ~= base then
 			a0.Position = Vector3.new(span[1][1], span[1][2], span[1][3]) * scale
@@ -2840,10 +3353,11 @@ function VfxStage.play(preset: any, where: CFrame, opts: any?): Stage
 		trail.WidthScale = numberSeq(el.widthScale or 1, 1)
 		trail.Enabled = false
 		trail.Parent = host
+		local groundRayFn = if el.groundConform == true then makeStageRaycastFn() else nil
 		table.insert(cleanups, function()
 			trail:Destroy()
-			a0:Destroy()
-			a1:Destroy()
+			releasePooledAttachment(a0)
+			releasePooledAttachment(a1)
 		end)
 		table.insert(updaters, function(t)
 			local at = el.at or 0
@@ -2851,8 +3365,19 @@ function VfxStage.play(preset: any, where: CFrame, opts: any?): Stage
 			local alive = t >= at and u <= 1
 			trail.Enabled = alive and not self.released
 			if alive and host == base then
-				a0.WorldPosition = worldPoint(el.from or { 0, -1, 0 })
-				a1.WorldPosition = worldPoint(el.to or { 0, 1, 0 })
+				local p0 = worldPoint(el.from or { 0, -1, 0 })
+				local p1 = worldPoint(el.to or { 0, 1, 0 })
+				if el.groundConform == true and groundRayFn then
+					local conformed = VfxInteract.groundConformPath({ p0, p1 }, groundRayFn, 0.12 * scale)
+					if conformed[1] then
+						p0 = conformed[1].position
+					end
+					if conformed[2] then
+						p1 = conformed[2].position
+					end
+				end
+				a0.WorldPosition = p0
+				a1.WorldPosition = p1
 			end
 		end)
 	end
@@ -3338,6 +3863,10 @@ function VfxStage.play(preset: any, where: CFrame, opts: any?): Stage
 				RunService:UnbindFromRenderStep(bound)
 			end)
 		end
+		local updateSpeedLines = makeSpeedLinesOverlay(
+			el,
+			if el.streakColor ~= nil then colorAt(el.streakColor, 0, palette) else Color3.new(1, 1, 1)
+		)
 		table.insert(cleanups, function()
 			gui:Destroy()
 		end)
@@ -3346,6 +3875,9 @@ function VfxStage.play(preset: any, where: CFrame, opts: any?): Stage
 			local u = (t - at) / life
 			local alive = t >= at and u <= 1
 			gui.Enabled = alive
+			if updateSpeedLines then
+				updateSpeedLines(alive and falloff(where.Position, el.radius) > 0)
+			end
 			if not alive then
 				flareStrength = 0
 				return
@@ -3403,9 +3935,14 @@ function VfxStage.play(preset: any, where: CFrame, opts: any?): Stage
 		local saved: any = nil
 		local region: Region3? = nil
 		local mode: string? = nil -- what was under the point when it went off: "terrain" | "part" | "none"
-		local ring: { folder: Folder, mark: Decal, chunks: { { part: BasePart, rest: CFrame, height: number } } }? = nil
+		local ring: { folder: Folder, plate: Part, mark: Decal, chunks: { { part: BasePart, rest: CFrame, height: number } } }? =
+			nil
 		local function dropRing()
 			if ring then
+				releasePooledPart(ring.plate)
+				for _, c in ring.chunks do
+					releasePooledPart(c.part)
+				end
 				ring.folder:Destroy()
 				ring = nil
 			end
@@ -3427,11 +3964,18 @@ function VfxStage.play(preset: any, where: CFrame, opts: any?): Stage
 		local function layRing(hit: RaycastResult)
 			local floorPart = hit.Instance :: BasePart
 			local r = (el.radius or 6) * scale
-			local up = hit.Normal
-			local side = if math.abs(up.Y) < 0.95
-				then Vector3.new(0, 1, 0):Cross(up)
-				else Vector3.new(1, 0, 0):Cross(up)
-			local frame = CFrame.fromMatrix(hit.Position, side.Unit, up)
+			local frame: CFrame
+			if el.alignNormal == true then
+				local rot = el.rotate or { 0, 0, 0 }
+				local aligned = VfxInteract.alignToSurface(hit.Position, hit.Normal, math.rad(rot[2] or 0), 0)
+				frame = aligned.cframe or CFrame.new(hit.Position)
+			else
+				local up = hit.Normal
+				local side = if math.abs(up.Y) < 0.95
+					then Vector3.new(0, 1, 0):Cross(up)
+					else Vector3.new(1, 0, 0):Cross(up)
+				frame = CFrame.fromMatrix(hit.Position, side.Unit, up)
+			end
 			local folder = Instance.new("Folder")
 			folder.Name = "RockRing_" .. tostring(el.name or "")
 			folder.Parent = root
@@ -3461,7 +4005,7 @@ function VfxStage.play(preset: any, where: CFrame, opts: any?): Stage
 					* CFrame.Angles(0, rock.yaw, 0)
 				table.insert(chunks, { part = p :: BasePart, rest = rest, height = rock.size[2] })
 			end
-			ring = { folder = folder, mark = mark, chunks = chunks }
+			ring = { folder = folder, plate = plate, mark = mark, chunks = chunks }
 		end
 		local function poseRing(lt: number)
 			local rg = ring
@@ -3778,6 +4322,15 @@ function VfxStage.play(preset: any, where: CFrame, opts: any?): Stage
 		for _, e in emitters do
 			e.pe.Enabled = false
 		end
+		-- release pooled attachments BEFORE pooled parts and BEFORE root:Destroy() so they return intact
+		for _, a in pooledAttachments do
+			releasePooledAttachment(a)
+		end
+		table.clear(pooledAttachments)
+		for _, p in pooledParts do
+			releasePooledPart(p)
+		end
+		table.clear(pooledParts)
 		root:Destroy()
 		live[self] = nil
 		applyBloom()
