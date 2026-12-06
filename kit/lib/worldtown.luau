@@ -16,20 +16,12 @@
 -- Streets run on the two axes only (the building generator cannot turn a house): a later stage.
 -- Pure: no Roblox APIs, no file access; same seed -> same town. kit/test/spec/worldtown.spec.luau.
 local Facade = require("./worldfacade")
+local TownGeom = require("../core/world/town_geom")
 
 local Town = {}
 
-export type Rect = { x0: number, x1: number, z0: number, z1: number }
-export type Street = {
-	name: string,
-	rank: string, -- "main" | "lane" | "alley"
-	axis: string, -- "x" (runs east-west: z fixed) | "z" (runs north-south: x fixed)
-	at: number, -- the centre line's fixed coordinate
-	from: number, -- the centre line's span along its axis
-	to: number,
-	width: number,
-	gate: string?, -- the side ("N" | "E" | "S" | "W") whose gate it leaves the town by
-}
+export type Rect = TownGeom.Rect
+export type Street = TownGeom.Street
 export type Lot = {
 	name: string,
 	rect: Rect,
@@ -63,231 +55,24 @@ Town.DEFAULTS = {
 	sill = 0.1, -- a house floor a hair over its pavement: in one plane the two would flicker inside every house
 }
 
--- deterministic RNG (the same generator as kit/lib/world.luau's scatter)
-local function lcg(seed: number): () -> number
-	local state = (seed or 1) % 2147483647
-	if state <= 0 then
-		state += 2147483646
-	end
-	-- (this generator's FIRST draw barely moves from one seed to the next: for every seed under about a thousand the
-	-- square sat a tenth west of the middle, the first house wore the second wall colour, and seeds 1 to 12 twisted a
-	-- bent town the same way - a fresh reader, 2026-11-13. Two draws are thrown away before any is used.)
-	state = (state * 48271) % 2147483647
-	state = (state * 48271) % 2147483647
-	return function()
-		state = (state * 48271) % 2147483647
-		return state / 2147483647
-	end
-end
+local lcg = TownGeom.lcg
+local pair = TownGeom.pair
+local pointSeg = TownGeom.pointSeg
+local quadOf = TownGeom.quadOf
+local rectsApart = TownGeom.rectsApart
+local touch = TownGeom.touch
+local turnPoint = TownGeom.turnPoint
 
-local function pair(v: any, fallback: { number }, what: string?, complain: ((string, string) -> ())?): { number }
-	if type(v) == "table" and type(v[1]) == "number" and type(v[2]) == "number" then
-		return { v[1], v[2] }
-	end
-	if v ~= nil and what and complain then
-		-- (a value given wrong is said: never swapped for the default in silence)
-		complain(
-			"error",
-			`{what} needs two numbers [a, b] (got {if type(v) == "table" then `a list of {#v}` else tostring(v)})`
-		)
-	end
-	return { fallback[1], fallback[2] }
-end
-
--- a street's strip on the ground
-function Town.strip(s: Street): Rect
-	if s.axis == "z" then
-		return { x0 = s.at - s.width / 2, x1 = s.at + s.width / 2, z0 = s.from, z1 = s.to }
-	end
-	return { x0 = s.from, x1 = s.to, z0 = s.at - s.width / 2, z1 = s.at + s.width / 2 }
-end
-
--- two rectangles share ground or an edge longer than `least` (a corner touch is no connection)
-local function touch(a: Rect, b: Rect, least: number): boolean
-	local ox = math.min(a.x1, b.x1) - math.max(a.x0, b.x0)
-	local oz = math.min(a.z1, b.z1) - math.max(a.z0, b.z0)
-	return (ox > least and oz > -0.01) or (oz > least and ox > -0.01)
-end
+Town.strip = TownGeom.strip
 Town.touch = touch
-
--- a frontage of length `len` cut into lots whose widths are whole `grid` steps inside [lo, hi] and sum to `len`
--- exactly (a terrace has no leftover slit). A length no count of such lots makes (shorter than lo, or between two
--- counts) gives its last lot the odd remainder: one house of an odd size, never a gap.
-function Town.cut(len: number, lo: number, hi: number, rnd: () -> number, grid: number?): { number }
-	local g = grid or 1
-	local n = math.max(1, math.floor(len / ((lo + hi) / 2) + 0.5))
-	while n > 1 and n * lo > len + 1e-6 do
-		n -= 1
-	end
-	while n * hi < len - 1e-6 do
-		n += 1
-	end
-	local out = table.create(n, lo)
-	if n * lo > len + 1e-6 then
-		-- no count fits (n lots at their least are already too long): fewer lots, the last one takes what is left
-		n = math.max(1, n - 1)
-		out = table.create(n, lo)
-		out[n] = len - (n - 1) * lo
-		return out
-	end
-	-- hand the rest out a grid step at a time to lots that still have room
-	local rest = len - n * lo
-	while rest > 1e-6 do
-		local step = math.min(g, rest)
-		-- the lot the dice name, or the next one after it that still has room (n * hi >= len: one always has)
-		local k = math.min(n, math.floor(rnd() * n) + 1)
-		local tried = 0
-		while out[k] + step > hi + 1e-6 and tried < n do
-			k = k % n + 1
-			tried += 1
-		end
-		if tried >= n then
-			out[k] += rest -- (no lot has a whole step's room left: the last sliver goes to one of them)
-			break
-		end
-		out[k] += step
-		rest -= step
-	end
-	return out
-end
-
--- ---------------------------------------------------------------- the plan
--- ---------------------------------------------------------------- the bend
--- "bend": <degrees> (2026-11-13; the owner's method list: splines, procedural roads - and the audit's own line "every
--- street runs on one of two axes"). The plan above is cut on two axes; a bent town TWISTS it round the square: a
--- point at distance r from the square's middle is carried round by an angle that grows from nothing at the square
--- to about `bend` degrees at the town's edge (a third more or less by direction, by the seed). Streets that left
--- the square straight now curve away from it; cross lanes meet them off the square.
--- Houses do not shear: each BLOCK (its houses, yard walls and pavement) moves and turns as ONE rigid piece - to
--- where the twist carries its middle, by the twist's own rotation there (its angle plus half its shear). Rigid
--- blocks under a twist pinch some streets and open others, so the blocks are then SETTLED: every two blocks the
--- plan set across a street from each other are moved, a little at a time, until they stand at their nearest
--- exactly as far apart as planned - no nearer (no street is narrower than planned), and no farther than they must.
--- A street is its planned width at its narrowest and widens along its length by what its two sides' angles differ:
--- a funnel, as old streets are. (The first version spread every block from the square by one factor until the
--- worst pair cleared: a 12-stud lane came out 21 wide at its narrowest. Measured, and thrown away, 2026-11-13.)
--- (the most a town may bend. Measured over 56 towns: up to 8 degrees a street's middle line - what its width is
--- claimed along, where the town's own spawn pads and lamps stand - moves about a stud between points half a stud
--- apart; at 10 it steps 4 studs in places, at 12 5: the blocks round a crossing have turned too far against each
--- other for one line to run between them. A bigger bend needs lots laid along a curve, not turned blocks.)
+Town.cut = TownGeom.cut
 Town.BEND_MAX = 8
--- (settling: BEND_PULL rounds that push and pull, then rounds that only push until no pair is nearer than planned.
--- A 960 x 960 town of 163 blocks settles in under 500; the first cap, 400 with half of them pulling, refused every
--- town that size at any bend and told the blueprint to "bend less" - a fresh reader, 2026-11-13)
 Town.BEND_PULL = 100
 Town.BEND_ROUNDS = 4000
-
--- the point (x, z) turned `deg` about (px, pz) the way a part's CFrame turns (kit/lib/world.luau World.turnPoint: a
--- spec holds the two to one another; this file cannot require that one)
-local function turnPoint(x: number, z: number, px: number, pz: number, deg: number): (number, number)
-	local c, sn = math.cos(math.rad(deg)), math.sin(math.rad(deg))
-	local dx, dz = x - px, z - pz
-	return px + c * dx + sn * dz, pz - sn * dx + c * dz
-end
 Town.turnPoint = turnPoint
-
--- a rect moved as a rigid piece: turned `deg` about its own middle, its middle set at (cx, cz); corners in the
--- order NW, NE, SE, SW of the rect it was
-local function quadOf(r: Rect, cx: number, cz: number, deg: number): { { number } }
-	local ox, oz = (r.x0 + r.x1) / 2, (r.z0 + r.z1) / 2
-	local out = {}
-	for _, c in { { r.x0, r.z0 }, { r.x1, r.z0 }, { r.x1, r.z1 }, { r.x0, r.z1 } } do
-		local x, z = turnPoint(c[1], c[2], ox, oz, deg)
-		table.insert(out, { x + cx - ox, z + cz - oz })
-	end
-	return out
-end
 Town.quadOf = quadOf
-
-local function pointSeg(px: number, pz: number, a: { number }, b: { number }): number
-	local vx, vz = b[1] - a[1], b[2] - a[2]
-	local t = math.clamp(((px - a[1]) * vx + (pz - a[2]) * vz) / math.max(vx * vx + vz * vz, 1e-12), 0, 1)
-	return math.sqrt((px - a[1] - vx * t) ^ 2 + (pz - a[2] - vz * t) ^ 2)
-end
-
--- how far apart two convex quads stand (0 = they touch or overlap), and the unit direction from the first to the
--- second along their nearest points (from middle to middle when they overlap)
-function Town.quadsApart(a: { { number } }, b: { { number } }): (number, number, number)
-	local apart = false
-	for _, q in { a, b } do
-		for i = 1, 4 do
-			local p1, p2 = q[i], q[i % 4 + 1]
-			local nx, nz = p2[2] - p1[2], -(p2[1] - p1[1]) -- an edge's normal: a line that could part the two
-			local amin, amax, bmin, bmax = math.huge, -math.huge, math.huge, -math.huge
-			for _, v in a do
-				local d = v[1] * nx + v[2] * nz
-				amin, amax = math.min(amin, d), math.max(amax, d)
-			end
-			for _, v in b do
-				local d = v[1] * nx + v[2] * nz
-				bmin, bmax = math.min(bmin, d), math.max(bmax, d)
-			end
-			if amax < bmin or bmax < amin then
-				apart = true
-			end
-		end
-	end
-	if not apart then
-		local ax, az = (a[1][1] + a[3][1]) / 2, (a[1][2] + a[3][2]) / 2
-		local bx, bz = (b[1][1] + b[3][1]) / 2, (b[1][2] + b[3][2]) / 2
-		local d = math.max(math.sqrt((bx - ax) ^ 2 + (bz - az) ^ 2), 1e-9)
-		return 0, (bx - ax) / d, (bz - az) / d
-	end
-	-- (apart: the nearest points are a corner of one and a point of the other's edge)
-	local best, ux, uz = math.huge, 0, 0
-	local function try(px: number, pz: number, e1: { number }, e2: { number }, flip: number)
-		local vx, vz = e2[1] - e1[1], e2[2] - e1[2]
-		local t = math.clamp(((px - e1[1]) * vx + (pz - e1[2]) * vz) / math.max(vx * vx + vz * vz, 1e-12), 0, 1)
-		local qx, qz = e1[1] + vx * t, e1[2] + vz * t
-		local d = math.sqrt((px - qx) ^ 2 + (pz - qz) ^ 2)
-		if d < best then
-			best = d
-			local n = math.max(d, 1e-9)
-			ux, uz = flip * (qx - px) / n, flip * (qz - pz) / n
-		end
-	end
-	for i = 1, 4 do
-		for j = 1, 4 do
-			try(a[i][1], a[i][2], b[j], b[j % 4 + 1], 1) -- a's corner to b's edge: toward b
-			try(b[i][1], b[i][2], a[j], a[j % 4 + 1], -1) -- b's corner to a's edge: reversed, still a toward b
-		end
-	end
-	return best, ux, uz
-end
-
-local function rectsApart(a: Rect, b: Rect): number
-	local dx = math.max(a.x0 - b.x1, b.x0 - a.x1, 0)
-	local dz = math.max(a.z0 - b.z1, b.z0 - a.z1, 0)
-	return math.sqrt(dx * dx + dz * dz)
-end
-
--- does the segment a-b cross the convex quad q (or start / end inside it)?
-function Town.segmentHits(a: { number }, b: { number }, q: { { number } }): boolean
-	local function side(p: { number }, u: { number }, v: { number }): number
-		return (v[1] - u[1]) * (p[2] - u[2]) - (v[2] - u[2]) * (p[1] - u[1])
-	end
-	local function inside(pt: { number }): boolean
-		local pos, neg = false, false
-		for i = 1, 4 do
-			local d = side(pt, q[i], q[i % 4 + 1])
-			pos = pos or d > 1e-9
-			neg = neg or d < -1e-9
-		end
-		return not (pos and neg)
-	end
-	if inside(a) or inside(b) then
-		return true
-	end
-	for i = 1, 4 do
-		local u, v = q[i], q[i % 4 + 1]
-		local d1, d2 = side(a, u, v), side(b, u, v)
-		local d3, d4 = side(u, a, b), side(v, a, b)
-		if ((d1 > 0 and d2 < 0) or (d1 < 0 and d2 > 0)) and ((d3 > 0 and d4 < 0) or (d3 < 0 and d4 > 0)) then
-			return true
-		end
-	end
-	return false
-end
+Town.quadsApart = TownGeom.quadsApart
+Town.segmentHits = TownGeom.segmentHits
 
 -- the bend of a plan: the twist's field, each block's rigid move, the spread that keeps every street's width
 function Town.bendOf(plan: any, deg: number, problem: (string, string) -> ()): any

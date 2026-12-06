@@ -7,6 +7,7 @@ local serde = require("@lune/serde")
 local Config = require("../lib/config")
 local Environment = require("../lib/environment")
 local Facade = require("../lib/worldfacade")
+local LightingCompiler = require("../engines/roblox/world/lighting_compiler")
 local Run = require("../lib/run")
 local Town = require("../lib/worldtown")
 local World = require("../lib/world")
@@ -508,9 +509,38 @@ function WorldCmd.scratchPlace(bpPath: string, name: string, stationsPath: strin
 		then Config.root() .. "src/kit"
 		else (if fs.isDir("src/kit") then "src/kit" else nil)
 	local up = string.rep("../", #string.split(dir, "/"))
+	local identPath = `{Config.path("worlds")}/identities/{string.lower(name)}.json`
+	local refsMdPath = `{WorldCmd.refsDir(name)}/REFS.md`
+	local refsData: any = nil
+	if fs.isFile(identPath) then
+		local okId, decoded = pcall(serde.decode, "json" :: any, fs.readFile(identPath))
+		if okId and type(decoded) == "table" then
+			refsData = decoded
+		end
+	elseif fs.isFile(refsMdPath) then
+		refsData = fs.readFile(refsMdPath)
+	end
+	local compiledLighting = if bp.lighting ~= nil
+			or refsData ~= nil
+			or bp.sky ~= nil
+			or bp.dof ~= nil
+		then LightingCompiler.compile({
+			lighting = bp.lighting,
+			refs = refsData,
+			sky = bp.sky,
+			dof = bp.dof,
+			clouds = bp.clouds,
+			colorscript = bp.colorscript,
+			zones = bp.zones,
+		})
+		else nil
 	fs.writeFile(
 		`{dir}/scratch.project.json`,
-		serde.encode("json", World.scratchProject(name, if kitDir then up .. kitDir else nil, key), true)
+		serde.encode(
+			"json",
+			World.scratchProject(name, if kitDir then up .. kitDir else nil, key, compiledLighting),
+			true
+		)
 	)
 	local build = Run.spawn(
 		"rojo build (the scratch place)",
@@ -631,8 +661,9 @@ function WorldCmd.studio(args: { string }): ({ Run.Step }, number, string, strin
 			nil
 	end
 	local script = `{dir}/capture.luau`
-	local snippet = Run.content("world studio capture script", Run.tool("python"), {
-		"kit/world/studio_shots.py",
+	local identPath = `{Config.path("worlds")}/identities/{string.lower(name)}.json`
+	local snippetArgs = {
+		"kit/world/studio_look.py",
 		"snippet",
 		stationsPath,
 		script,
@@ -640,7 +671,14 @@ function WorldCmd.studio(args: { string }): ({ Run.Step }, number, string, strin
 		name,
 		"--build",
 		key,
-	})
+		"--blueprint",
+		bpPath,
+	}
+	if fs.isFile(identPath) then
+		table.insert(snippetArgs, "--refs")
+		table.insert(snippetArgs, identPath)
+	end
+	local snippet = Run.content("world studio capture script", Run.tool("python"), snippetArgs)
 	table.insert(steps, snippet)
 	if not snippet.ok then
 		return steps,
@@ -665,7 +703,7 @@ function WorldCmd.studio(args: { string }): ({ Run.Step }, number, string, strin
 			`-- watching the scratch place's window for up to {wait} s (the walk takes about {walk} s): run {script} ONCE through the Studio tools there NOW`
 		)
 		local capture = Run.content("world studio capture (Roblox Studio)", Run.tool("python"), {
-			"kit/world/studio_shots.py",
+			"kit/world/studio_look.py",
 			"watch",
 			shots,
 			"--match",
@@ -682,6 +720,14 @@ function WorldCmd.studio(args: { string }): ({ Run.Step }, number, string, strin
 		why = capture.result and capture.result.why
 		if fs.isFile(`{shots}/capture.json`) then
 			fs.writeFile(`{shots}/of.txt`, key)
+			if fs.isFile(identPath) then
+				local cmp = Run.content(
+					"world studio vs refs",
+					Run.tool("python"),
+					{ "kit/world/studio_look.py", "compare", shots, identPath }
+				)
+				table.insert(steps, cmp)
+			end
 		end
 	else
 		-- no capture asked: say what Studio is doing, so an empty pane gives its real reason
@@ -2076,6 +2122,52 @@ local function townCmd(args: { string }): number
 	return Run.report("world-town", steps, code, summary, nextAction)
 end
 
+local function runPythonSub(
+	verb: string,
+	scriptPath: string,
+	args: { string },
+	usage: string,
+	needFlatten: boolean
+): number
+	if #args == 0 then
+		return Run.report(`world-{verb}`, {}, Run.CODES.USAGE, `world {verb}: missing target`, usage)
+	end
+	local steps = {}
+	local pyArgs = { scriptPath }
+	if needFlatten then
+		local flat, out = WorldCmd.flatten(args[1])
+		table.insert(steps, flat)
+		if not out then
+			local r = flat.result or {}
+			return Run.report(
+				`world-{verb}`,
+				steps,
+				Run.CODES.CONTENT,
+				`world {verb}: {flat.tail}`,
+				r.next_action or "fix the blueprint"
+			)
+		end
+		table.insert(pyArgs, out :: string)
+		for i = 2, #args do
+			table.insert(pyArgs, args[i])
+		end
+	else
+		for _, a in args do
+			table.insert(pyArgs, a)
+		end
+	end
+	local step = Run.content(`world {verb}`, Run.tool("python"), pyArgs)
+	table.insert(steps, step)
+	local r = step.result or {}
+	return Run.report(
+		`world-{verb}`,
+		steps,
+		if step.ok then Run.CODES.PASS else Run.CODES.CONTENT,
+		`world {verb}: {r.summary or step.tail}`,
+		r.next_action or "done"
+	)
+end
+
 local SUBS: { [string]: Sub } = {
 	town = {
 		usage = "world town <Name|blueprint.json> [--kit [--out <file.json>]]",
@@ -2260,6 +2352,71 @@ local SUBS: { [string]: Sub } = {
 				if step.ok then Run.CODES.PASS else Run.CODES.CONTENT,
 				`world check: {r.summary or "crashed"}`,
 				r.next_action or "read the error above"
+			)
+		end,
+	},
+	stamp = {
+		usage = "world stamp <stamp|mask|tile> ...",
+		about = "SDF building pads, foundation skirts, retaining walls, roadbeds, erosion protection masks, and seamless tiled heightmaps via kit/world/terrain_stamp.py",
+		run = function(args)
+			return runPythonSub(
+				"stamp",
+				"kit/world/terrain_stamp.py",
+				args,
+				"lune run kit world stamp <stamp|mask|tile> ...",
+				false
+			)
+		end,
+	},
+	nav = {
+		usage = "world nav <Name|blueprint.json> [--cell 256] [--rigs r6,r15]",
+		about = "triangle-exact WedgePart raycasts, 3D R6+R15 capsule sweeps (stairs/ramps/doorways), and per-cell Roblox perf budgeting via kit/world/nav_audit.py",
+		run = function(args)
+			return runPythonSub(
+				"nav",
+				"kit/world/nav_audit.py",
+				args,
+				"lune run kit world nav <Name|blueprint.json> [--cell 256]",
+				true
+			)
+		end,
+	},
+	arch = {
+		usage = "world arch <list|build|trims|facade> [<style>] ...",
+		about = "data-driven multi-style modular architecture and 2-sheet PBR trim compiler via kit/world/arch_kit.py",
+		run = function(args)
+			return runPythonSub(
+				"arch",
+				"kit/world/arch_kit.py",
+				args,
+				"lune run kit world arch <list|build|trims|facade>",
+				false
+			)
+		end,
+	},
+	dress = {
+		usage = "world dress <spec.json> [--out out.json]",
+		about = "semantic room furnishing and clustered street vignettes respecting R6/R15 clear footpaths via kit/world/interior_dresser.py",
+		run = function(args)
+			return runPythonSub(
+				"dress",
+				"kit/world/interior_dresser.py",
+				args,
+				"lune run kit world dress <spec.json> [--out out.json]",
+				false
+			)
+		end,
+	},
+	hlod = {
+		usage = "world hlod <Name|blueprint.json> [--out DIR] [--cell 256] [--max-tris 2000]",
+		about = "per-cell merged HLOD proxy MeshParts and shared skyline atlas baker via kit/world/hlod_baker.py",
+		run = function(args)
+			return runPythonSub(
+				"hlod",
+				"kit/world/hlod_baker.py",
+				args,
+				"lune run kit world hlod <Name|blueprint.json> [--out DIR]",
+				true
 			)
 		end,
 	},
