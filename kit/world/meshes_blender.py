@@ -424,10 +424,11 @@ def mesh_json(obj, path, textured):
     return data
 
 
-def preview(obj, path, textured):
+def preview(obj, path, textured, extra_objs=None):
     scene = bpy.context.scene
+    visible = {obj} | set(extra_objs or ())
     for o in list(scene.objects):
-        o.hide_render = o is not obj
+        o.hide_render = o not in visible
     # Cycles on the CPU: no GPU context (EEVEE re-initialised per asset crashed the NVIDIA GL driver here)
     scene.render.engine = "CYCLES"
     scene.cycles.device = "CPU"
@@ -453,7 +454,7 @@ def preview(obj, path, textured):
     so.rotation_euler = (math.radians(50), math.radians(10), math.radians(35))
     scene.collection.objects.link(so)
     bpy.context.view_layer.update()  # (the bounds go stale after the export's turn-and-restore: the camera framed nothing)
-    bb = [obj.matrix_world @ Vector(c) for c in obj.bound_box]
+    bb = [o.matrix_world @ Vector(c) for o in visible for c in o.bound_box]
     lo = Vector((min(v.x for v in bb), min(v.y for v in bb), min(v.z for v in bb)))
     hi = Vector((max(v.x for v in bb), max(v.y for v in bb), max(v.z for v in bb)))
     mid, span = (lo + hi) / 2, max((hi - lo).length, 1)
@@ -585,6 +586,36 @@ def main():
             obj, img = gothic_blender.build_piece(rec)
             _texture(obj, img, name)
             save_png(img, os.path.join(out, name + ".png"))
+        elif kind == "arch_module":
+            # Style-pack hero architectural module (kit/world/arch_blender.py + kit/world/trims_pbr.py):
+            # beveled bmesh geometry + weighted normals mapped onto 2 shared hybrid PBR trim sheets (<= 6 maps)
+            sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+            import arch_blender  # noqa: E402
+
+            textured = True
+            try:
+                arch_parts, arch_meta = arch_blender.build_recipe_objects(rec, out)
+            except (ValueError, FileNotFoundError) as e:
+                errors.append(f"{name}: {e}")
+                continue
+            obj = arch_parts[0][2]
+            arch_sheet = arch_parts[0][1]
+            arch_extra = []
+            arch_extra_objs = []
+            if arch_meta["total_tris"] > arch_blender.MAX_TRIS:
+                errors.append(f"{name}: {arch_meta['total_tris']} tris > {arch_blender.MAX_TRIS}")
+            for pname, sheet, pobj, pstats in arch_parts[1:]:
+                pdata = mesh_json(pobj, os.path.join(out, pname + ".mesh.json"), True)
+                export_fbx(pobj, os.path.join(out, pname + ".fbx"))
+                reg[pname] = {"kind": "arch_module_part", "style": arch_meta["style"], "module": arch_meta["module"],
+                              "tris": pdata["tris"], "min": pdata["min"],
+                              "size": [round(pdata["max"][i] - pdata["min"][i], 3) for i in range(3)],
+                              "textured": True, "fbx": pname + ".fbx", "texture": None,
+                              "trim": sheet, "trim_prefix": arch_meta["trim_prefix"], "of": name}
+                if pstats["tris"] > arch_blender.MAX_TRIS:
+                    errors.append(f"{pname}: {pstats['tris']} tris > {arch_blender.MAX_TRIS}")
+                arch_extra.append(pname)
+                arch_extra_objs.append(pobj)
         elif kind == "hlod_ring":
             # a quarter of the far ranges as ONE proxy mesh (kit/world/hlod.py; V3 stage F.2): untextured, the
             # horizon step's palette colours it in Roblox
@@ -602,7 +633,7 @@ def main():
             obj = bpy.data.objects.new(name, me)
             bpy.context.collection.objects.link(obj)
         else:
-            errors.append(f"{name}: unknown kind {kind!r} (tree | rock | cliff | wall | tower | roof | root | cairn | gothic_house | gothic_module | gothic_bay | gothic_lamppost | gothic_well | gothic_spire | gothic_turret | gothic_quoin | hlod_ring)")
+            errors.append(f"{name}: unknown kind {kind!r} (tree | rock | cliff | wall | tower | roof | root | cairn | gothic_house | gothic_module | gothic_bay | gothic_lamppost | gothic_well | gothic_spire | gothic_turret | gothic_quoin | arch_module | hlod_ring)")
             continue
         tris = sum(len(p.vertices) - 2 for p in obj.data.polygons)
         if tris > MAX_TRIS:
@@ -621,7 +652,13 @@ def main():
 
             for stem in [name] + w3_extra:
                 shutil.rmtree(os.path.join(out, stem + ".fbm"), ignore_errors=True)
-        preview(obj, os.path.join(out, name + ".preview.png"), textured)
+        if kind == "arch_module":
+            import shutil  # noqa: PLC0415
+
+            for stem in [name] + arch_extra:
+                shutil.rmtree(os.path.join(out, stem + ".fbm"), ignore_errors=True)
+        preview(obj, os.path.join(out, name + ".preview.png"), textured,
+                extra_objs=arch_extra_objs if kind == "arch_module" else None)
         size = [round(data["max"][i] - data["min"][i], 3) for i in range(3)]
         reg[name] = {"kind": kind, "tris": data["tris"], "size": size, "min": data["min"], "textured": textured,
                      "fbx": name + ".fbx", "texture": name + ".png" if textured else None}
@@ -647,6 +684,20 @@ def main():
                 reg[name]["trim"] = w3_sheet
                 reg[name]["parts"] = w3_extra
                 reg[name]["kit"] = "w3"
+        if kind == "arch_module":
+            reg[name]["style"] = arch_meta["style"]
+            reg[name]["module"] = arch_meta["module"]
+            reg[name]["total_tris"] = arch_meta["total_tris"]
+            reg[name]["texture"] = None
+            reg[name]["trim"] = arch_sheet
+            reg[name]["trim_prefix"] = arch_meta["trim_prefix"]
+            reg[name]["parts"] = arch_extra
+            reg[name]["px_per_stud"] = arch_meta["px_per_stud"]
+            reg[name]["beveled_edge_ratio"] = arch_meta["beveled_edge_ratio"]
+            if arch_meta.get("sockets"):
+                reg[name]["sockets"] = arch_meta["sockets"]
+            if arch_meta.get("aperture"):
+                reg[name]["aperture"] = arch_meta["aperture"]
         if kind == "hlod_ring":
             reg[name]["hlod"] = {"quadrant": int(rec.get("quadrant", 1)), "radius": float(rec.get("radius", 1500))}
         if kind == "gothic_quoin":
