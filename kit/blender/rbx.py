@@ -39,6 +39,8 @@ import rbx_cad_bridge  # noqa: E402
 from rbx_cad_bridge import _cad_python  # noqa: E402, F401
 import rbx_bake  # noqa: E402
 import rbx_export  # noqa: E402
+import rbx_v4_api  # noqa: E402
+from rbx_v4_api import V4AuthoringMixin  # noqa: E402, F401
 
 PATTERNS = ("hex", "weave", "brushed", "grid", "coat", "engraved", "wood", "endgrain", "checkering", "stipple", "knurl",
             "pebble", "pyramids", "lathe", "flake")   # (lathe, flake: on the model only - rbx_wear.PATTERNS3)
@@ -75,7 +77,7 @@ def grain_axis(points):
     return g
 
 
-class Asset(rbx_cad_bridge.CadBridgeMixin, rbx_bake.BakeMixin, rbx_export.ExportMixin):
+class Asset(rbx_cad_bridge.CadBridgeMixin, rbx_bake.BakeMixin, rbx_export.ExportMixin, rbx_v4_api.V4AuthoringMixin):
     def __init__(
         self,
         name,
@@ -4473,15 +4475,36 @@ class Asset(rbx_cad_bridge.CadBridgeMixin, rbx_bake.BakeMixin, rbx_export.Export
                                                      "size": [round(float(c), 3) for c in np.ptp(pts, axis=0)]})
         return self._emit(name, bm, mat, group, pos, rot)
 
-    def kitbash(self, name, asset, part, mat, pos=(0, 0, 0), rot=(0, 0, 0), scale=1.0, group="main"):
-        """A PART LENT BY ANOTHER BUILD (kitbashing): the SHAPE of one named part of a model that is already
-        built - a hinge, a bolt head, a grille, a hilt's pommel - set into this one.
+    def kitbash(self, name=None, asset=None, part=None, mat=None, pos=(0, 0, 0), rot=(0, 0, 0), scale=1.0, group="main", **v4_kwargs):
+        """A PART LENT BY ANOTHER BUILD (kitbashing) OR A V4 PARAMETRIC KITBASH PART (`rbx_assembly`):
+        Legacy lender form:
             a.kitbash("Pommel", "claymore", "Pommel", "steel", pos=(0, -0.4, 0), scale=0.8)
-        asset: the built model it comes from (its build/models/<asset>.blend); part: the part's name there. It
-        arrives centred where `pos` says, at `scale`, in THIS asset's material `mat` - a build lends its shape,
-        never its look (the originality rule). ONLY A BUILD THE OWNER APPROVED LENDS ITS GEOMETRY (his rule,
-        2026-10-08: a verdict of 7 or more, or "keep"): any other stops the build and says so. Build the lender
-        first; a lender that changed since is not noticed (rebuild this one)."""
+        v4 Parametric library form (when first arg is in `rbx_assembly.PART_KINDS`):
+            a.kitbash("fastener", "Bolt_01", kind="socket", diameter_mm=6.0, mat="titanium")"""
+        import rbx_assembly as _rbx_assembly  # noqa: PLC0415
+
+        if part is None and (
+            (isinstance(name, str) and name.strip().lower() in _rbx_assembly.PART_KINDS)
+            or (name is None and isinstance(v4_kwargs.get("kind"), str)
+                and v4_kwargs["kind"].strip().lower() in _rbx_assembly.PART_KINDS)
+        ):
+            part_kind = name if name is not None else v4_kwargs.pop("kind")
+            part_name = asset if asset is not None else v4_kwargs.pop("name")
+            return rbx_v4_api.V4AuthoringMixin.kitbash(
+                self,
+                part_kind,
+                part_name,
+                mat=mat,
+                group=group,
+                pos=pos,
+                rot=rot,
+                scale=scale,
+                **v4_kwargs,
+            )
+        if v4_kwargs:
+            raise TypeError(f"kitbash() got unexpected keyword arguments: {', '.join(sorted(v4_kwargs))}")
+        if name is None or asset is None or part is None or mat is None:
+            raise TypeError("kitbash(name, asset, part, mat, ...) requires name, asset, part, and mat")
         asset, part = str(asset), str(part)
         if not asset.startswith("_selftest_"):   # (the kit's own fixtures are nobody's work to protect)
             sys.path.insert(0, os.path.join(REPO, "kit", "tools"))
