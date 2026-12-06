@@ -1,17 +1,23 @@
-"""retopo_organic.py — Symmetry-aware, feature-preserving quad retopology for organic/sculpted meshes.
+"""retopo_organic.py — Symmetry-aware, landmark & feature-curve guided quad retopology (v2 / Track A4).
 
 Pipeline:
-  1. Auto-detect bilateral symmetry (X/Y/Z) -> half-mesh bisect with temporary watertight cap
-  2. Feature-preserving QuadriFlow (use_preserve_sharp=True, smooth_normals=True) at 1000x scale
-  3. Centerline snap + clean mirror (if symmetric)
-  4. Shrinkwrap + gentle tangential relax + final Shrinkwrap projection (< 0.2 mm adherence on smooth sculpts)
-  5. Pole-valence cleanup (>= 6 curved star poles)
-  6. Keep pure quads in <name>_game_quads.blend; triangulate deterministically only at final export
+  1. Extract feature curves (sharp crease loops, high-curvature ridge/valley chains, caller 3D landmark polylines)
+  2. Mark feature-curve edges as sharp/crease guides before symmetry bisect
+  3. Auto-detect bilateral symmetry (X/Y/Z) -> half-mesh bisect with temporary watertight cap
+  4. Feature-preserving QuadriFlow (use_preserve_sharp=True, use_preserve_boundary=True, smooth_normals=True) at 1000x scale
+  5. Centerline snap + clean mirror (if symmetric)
+  6. Shrinkwrap + gentle tangential relax + final Shrinkwrap projection (< 0.2 mm adherence)
+  7. Post-retopo landmark loop snap & concentric tangential relax (align_loops_to_landmarks)
+  8. Pole-valence cleanup (>= 6 curved star poles) & feature_alignment_score audit
+  9. Keep pure quads in <name>_game_quads.blend; triangulate deterministically only at final export
 """
 
+import heapq
 import math
 import os
 import sys
+
+import numpy as np
 
 _HERE = os.path.dirname(os.path.abspath(__file__))
 if _HERE not in sys.path:
@@ -518,8 +524,13 @@ def retopo_organic(
     seed=0,
     unit_scale="studs",
     mm_per_unit=None,
+    guide_curves=None,
+    use_feature_guides="auto",
+    feature_angle_deg=28.0,
+    curvature_pct=85.0,
+    align_landmarks=True,
 ):
-    """Run symmetry-aware, feature-preserving organic quad retopology on `obj` toward `high_obj`."""
+    """Run symmetry-aware, landmark & feature-curve guided organic quad retopology on `obj` toward `high_obj`."""
     import bpy  # noqa: PLC0415
     import rbx_optimize  # noqa: PLC0415
 
@@ -537,11 +548,55 @@ def retopo_organic(
     else:
         use_sym = bool(symmetry)
 
+    # 1. Extract feature curves (sharp creases, high-curvature ridges/valleys, caller landmark polylines)
+    feat_info = extract_feature_curves(
+        high_obj,
+        angle_deg=feature_angle_deg,
+        curvature_pct=curvature_pct,
+        guide_curves=guide_curves,
+    )
+    has_caller_guides = len(feat_info["guide_curves"]) > 0
+    has_sharp_auto = len(feat_info["sharp_edges"]) > 0
+    sharp_only_chains = feat_info.get("sharp_curves", [])
+    if use_feature_guides == "auto":
+        guides_enabled = has_caller_guides or has_sharp_auto
+        active_guide_curves = list(feat_info["guide_curves"]) if has_caller_guides else list(sharp_only_chains)
+    elif use_feature_guides:
+        if has_caller_guides:
+            active_guide_curves = list(feat_info["guide_curves"])
+        else:
+            # Auto-only mode: keep top longest coherent ridge/sharp chains
+            ranked = sorted(
+                feat_info["auto_curves"],
+                key=lambda c: float(np.linalg.norm(np.diff(c, axis=0), axis=1).sum()) if len(c) > 1 else 0.0,
+                reverse=True,
+            )
+            active_guide_curves = ranked[:6]
+        guides_enabled = len(active_guide_curves) > 0
+    else:
+        guides_enabled = False
+        active_guide_curves = []
+
+    if guides_enabled and active_guide_curves:
+        _mark_feature_guides_on_mesh(
+            obj,
+            active_guide_curves,
+            angle_deg=feature_angle_deg,
+            mark_sharp_angle=has_sharp_auto,
+        )
+
     sym_center = _bbox_center_on_axis(obj, ax) if use_sym else 0.0
     keep_mesh = obj.data.copy()
     ok = False
     if use_sym:
         sym_center = _bisect_half(obj, axis=axis)
+        if guides_enabled and active_guide_curves:
+            _mark_feature_guides_on_mesh(
+                obj,
+                active_guide_curves,
+                angle_deg=feature_angle_deg,
+                mark_sharp_angle=has_sharp_auto,
+            )
         half_faces = target_quad_count(target_tris, symmetric=True)
         ok = _run_quadriflow(
             obj,
@@ -596,6 +651,20 @@ def retopo_organic(
     )
     if use_sym:
         _enforce_symmetry_pairs(obj, axis, sym_center, *sym_pairs)
+
+    landmark_align = None
+    if align_landmarks and guides_enabled and active_guide_curves:
+        landmark_align = align_loops_to_landmarks(
+            obj,
+            high_obj,
+            active_guide_curves,
+            axis=axis if use_sym else None,
+            sym_center=sym_center,
+            sym_pairs=sym_pairs if use_sym else None,
+            unit_scale=scale_name,
+            mm_per_unit=mm_per_u,
+        )
+
     n_verts_pre_poles = len(obj.data.vertices)
     poles_cleanup = cleanup_poles(
         obj,
@@ -608,11 +677,25 @@ def retopo_organic(
 
     if len(obj.data.polygons):
         obj.data.polygons.foreach_set("use_smooth", [True] * len(obj.data.polygons))
+        # Clear temporary QuadriFlow sharp guide flags on smooth organic meshes so sharp_seam_sync stays clean
+        if "sharp_edge" in obj.data.attributes:
+            obj.data.attributes.remove(obj.data.attributes["sharp_edge"])
         obj.data.update()
 
     if quads_blend_path:
         os.makedirs(os.path.dirname(os.path.abspath(quads_blend_path)), exist_ok=True)
         bpy.data.libraries.write(os.path.abspath(quads_blend_path), {obj}, fake_user=True)
+
+    eval_curves = active_guide_curves if active_guide_curves else feat_info["curves"]
+    feature_alignment = compute_object_feature_alignment(obj, eval_curves) if eval_curves else {
+        "score": 1.0,
+        "mean_dist": 0.0,
+        "mean_angle_deg": 0.0,
+        "total_length": 0.0,
+        "aligned_length": 0.0,
+        "curve_scores": [],
+        "dist_tol": 0.0,
+    }
 
     dev = rbx_optimize.deviation(high_obj, obj, mm_per_stud=mm_per_u, count=10000)
     audit = topo_audit.audit_object(
@@ -636,4 +719,982 @@ def retopo_organic(
         "poles_cleanup": poles_cleanup,
         "quads_blend_path": quads_blend_path,
         "audit": audit,
+        "feature_curves_count": len(eval_curves),
+        "feature_alignment_score": feature_alignment["score"],
+        "feature_alignment": feature_alignment,
+        "landmark_alignment": landmark_align,
+    }
+
+
+# ---------------------------------------------------------------------------
+# Track A4 / v2 — Pure-NumPy Feature-Curve Extraction & Alignment Metrics
+# ---------------------------------------------------------------------------
+
+
+def _normalize_guide_curves(guide_curves):
+    """Normalize caller-supplied 3D landmark polylines into a list of (K, 3) float64 arrays."""
+    if not guide_curves:
+        return []
+    out = []
+    for c in guide_curves:
+        if isinstance(c, dict):
+            pts = c.get("points", c.get("pts", []))
+            closed = bool(c.get("closed", False))
+        else:
+            pts = c
+            closed = False
+        arr = np.asarray(pts, dtype=np.float64)
+        if arr.ndim != 2 or arr.shape[1] != 3 or len(arr) < 2:
+            continue
+        if closed and float(np.linalg.norm(arr[0] - arr[-1])) > 1e-6:
+            arr = np.vstack([arr, arr[0:1]])
+        out.append(arr)
+    return out
+
+
+def _resample_polyline(curve, max_step):
+    """Uniformly resample a (K, 3) polyline so consecutive points are <= max_step apart."""
+    pts = np.asarray(curve, dtype=np.float64).reshape(-1, 3)
+    if len(pts) < 2:
+        return pts, np.zeros((0, 3), dtype=np.float64), np.zeros(0, dtype=np.float64)
+    segs = pts[1:] - pts[:-1]
+    lens = np.linalg.norm(segs, axis=1)
+    keep = lens > 1e-9
+    if not keep.any():
+        return pts[:1], np.zeros((0, 3), dtype=np.float64), np.zeros(0, dtype=np.float64)
+    out_pts = [pts[0]]
+    step = max(float(max_step), 1e-5)
+    for i in range(len(segs)):
+        if not keep[i]:
+            continue
+        n_sub = max(1, int(math.ceil(float(lens[i]) / step)))
+        for k in range(1, n_sub + 1):
+            t = k / float(n_sub)
+            out_pts.append(pts[i] + t * segs[i])
+    res = np.asarray(out_pts, dtype=np.float64)
+    r_segs = res[1:] - res[:-1]
+    r_lens = np.linalg.norm(r_segs, axis=1)
+    r_tan = r_segs / np.maximum(r_lens[:, None], 1e-12)
+    return res, r_tan, r_lens
+
+
+def _trace_edge_chains(verts, edge_list, min_chain_edges=3):
+    """Trace a set of undirected (u, v) edges into ordered 3D polyline chains."""
+    if not edge_list:
+        return []
+    adj = {}
+    unique_edges = set()
+    for a, b in edge_list:
+        u, v = (int(a), int(b)) if a < b else (int(b), int(a))
+        if u == v or (u, v) in unique_edges:
+            continue
+        unique_edges.add((u, v))
+        adj.setdefault(u, []).append(v)
+        adj.setdefault(v, []).append(u)
+
+    used = set()
+
+    def _edge_key(a, b):
+        return (a, b) if a < b else (b, a)
+
+    def _walk(start_v, next_v):
+        chain = [start_v, next_v]
+        used.add(_edge_key(start_v, next_v))
+        while True:
+            cur = chain[-1]
+            prev = chain[-2]
+            prev_dir = verts[cur] - verts[prev]
+            pl = float(np.linalg.norm(prev_dir))
+            if pl > 1e-12:
+                prev_dir = prev_dir / pl
+            cands = [nb for nb in adj.get(cur, ()) if _edge_key(cur, nb) not in used]
+            if not cands:
+                break
+            # Pick straightest continuation (max dot with prev_dir)
+            best_nb = None
+            best_dot = -2.0
+            for nb in cands:
+                d = verts[nb] - verts[cur]
+                dl = float(np.linalg.norm(d))
+                dot = float(np.dot(prev_dir, d / dl)) if dl > 1e-12 else -1.0
+                if dot > best_dot:
+                    best_dot = dot
+                    best_nb = nb
+            if best_nb is None or (len(adj[cur]) > 2 and best_dot < 0.25):
+                break
+            used.add(_edge_key(cur, best_nb))
+            chain.append(best_nb)
+            if best_nb == start_v:
+                break
+        return chain
+
+    chains_idx = []
+    # Start from endpoints / junctions first (degree != 2)
+    for v in sorted(adj.keys()):
+        if len(adj[v]) != 2:
+            for nb in adj[v]:
+                if _edge_key(v, nb) not in used:
+                    ch = _walk(v, nb)
+                    if len(ch) - 1 >= int(min_chain_edges):
+                        chains_idx.append(ch)
+    # Then closed loops (all degree == 2)
+    for u, v in sorted(unique_edges):
+        if (u, v) not in used:
+            ch = _walk(u, v)
+            if len(ch) - 1 >= int(min_chain_edges):
+                chains_idx.append(ch)
+
+    return [verts[np.asarray(ch, dtype=np.int64)].copy() for ch in chains_idx]
+
+
+def extract_feature_curves_from_mesh_data(
+    verts,
+    polys,
+    angle_deg=28.0,
+    curvature_pct=85.0,
+    min_chain_edges=3,
+    guide_curves=None,
+    explicit_sharp_edges=None,
+):
+    """Extract sharp crease loops, high-curvature ridge/valley chains, and caller landmark polylines (pure numpy)."""
+    v = np.asarray(verts, dtype=np.float64).reshape(-1, 3)
+    n_verts = len(v)
+    n_faces = len(polys)
+    norm_guides = _normalize_guide_curves(guide_curves)
+
+    if n_verts == 0 or n_faces == 0:
+        return {
+            "curves": list(norm_guides),
+            "auto_curves": [],
+            "guide_curves": norm_guides,
+            "sharp_edges": [],
+            "ridge_edges": [],
+            "feature_edge_count": 0,
+            "curvature_threshold": 0.0,
+        }
+
+    # 1. Per-face normals + edge-face incidence + vertex neighbors
+    face_normals = np.zeros((n_faces, 3), dtype=np.float64)
+    vert_normals = np.zeros((n_verts, 3), dtype=np.float64)
+    edge_faces = {}
+    vert_nbrs = [set() for _ in range(n_verts)]
+    for fi, poly in enumerate(polys):
+        if len(poly) < 3:
+            continue
+        pts = v[np.asarray(poly, dtype=np.int64)]
+        c = pts.mean(axis=0)
+        nxt = np.roll(pts, -1, axis=0)
+        fn = np.cross(pts - c, nxt - c).sum(axis=0)
+        fl = float(np.linalg.norm(fn))
+        if fl > 1e-18:
+            face_normals[fi] = fn / fl
+            for vi in poly:
+                vert_normals[int(vi)] += fn
+        m = len(poly)
+        for k in range(m):
+            a, b = int(poly[k]), int(poly[(k + 1) % m])
+            ek = (a, b) if a < b else (b, a)
+            edge_faces.setdefault(ek, []).append(fi)
+            vert_nbrs[a].add(b)
+            vert_nbrs[b].add(a)
+
+    vn_len = np.linalg.norm(vert_normals, axis=1, keepdims=True)
+    vert_normals = vert_normals / np.maximum(vn_len, 1e-12)
+
+    # 2. Sharp crease edges (dihedral angle >= angle_deg or explicit sharp)
+    cos_sharp = math.cos(math.radians(float(angle_deg)))
+    explicit_set = set()
+    if explicit_sharp_edges:
+        for a, b in explicit_sharp_edges:
+            explicit_set.add((int(a), int(b)) if a < b else (int(b), int(a)))
+
+    sharp_edges = []
+    edge_dihedral_cos = {}
+    for ek, fs in edge_faces.items():
+        if len(fs) == 2:
+            dcos = float(np.clip(np.dot(face_normals[fs[0]], face_normals[fs[1]]), -1.0, 1.0))
+            edge_dihedral_cos[ek] = dcos
+            if dcos <= cos_sharp or ek in explicit_set:
+                sharp_edges.append(ek)
+        elif ek in explicit_set:
+            sharp_edges.append(ek)
+
+    # 3. Discrete signed mean curvature for high-curvature ridge/valley chains
+    mean_curv = np.zeros(n_verts, dtype=np.float64)
+    for i, nbrs in enumerate(vert_nbrs):
+        if not nbrs:
+            continue
+        nb_pts = v[list(nbrs)]
+        lap = nb_pts.mean(axis=0) - v[i]
+        # Normalized by local edge length so curvature is scale-invariant
+        mean_el = float(np.linalg.norm(nb_pts - v[i], axis=1).mean())
+        if mean_el > 1e-12:
+            mean_curv[i] = float(np.dot(-lap, vert_normals[i])) / mean_el
+
+    abs_curv = np.abs(mean_curv)
+    curv_thresh = float(np.percentile(abs_curv, float(curvature_pct))) if len(abs_curv) else 0.0
+    cos_ridge_min = math.cos(math.radians(max(6.0, float(angle_deg) * 0.35)))
+
+    sharp_set = set(sharp_edges)
+    ridge_candidates = []
+    if curv_thresh > 1e-4:
+        for ek, dcos in edge_dihedral_cos.items():
+            if ek in sharp_set:
+                continue
+            u, w = ek
+            if abs_curv[u] >= curv_thresh and abs_curv[w] >= curv_thresh:
+                # Same ridge/valley sign and elevated dihedral angle
+                if mean_curv[u] * mean_curv[w] > 0.0 and dcos <= cos_ridge_min:
+                    ridge_candidates.append(ek)
+
+    # Thin triangle clusters: if all 3 edges of a triangle are selected, drop the weakest one
+    ridge_set = set(ridge_candidates)
+    if ridge_set:
+        for poly in polys:
+            if len(poly) == 3:
+                es = []
+                for k in range(3):
+                    a, b = int(poly[k]), int(poly[(k + 1) % 3])
+                    ek = (a, b) if a < b else (b, a)
+                    es.append(ek)
+                if all(e in ridge_set for e in es):
+                    weakest = max(es, key=lambda e: edge_dihedral_cos.get(e, 1.0))
+                    ridge_set.discard(weakest)
+    ridge_edges = sorted(ridge_set)
+
+    # 4. Trace coherent polyline chains from sharp + ridge edges
+    sharp_chains = _trace_edge_chains(v, sharp_edges, min_chain_edges=min_chain_edges)
+    ridge_chains = _trace_edge_chains(v, ridge_edges, min_chain_edges=max(min_chain_edges, 4))
+    auto_curves = sharp_chains + ridge_chains
+
+    return {
+        "curves": list(norm_guides) + auto_curves,
+        "auto_curves": auto_curves,
+        "sharp_curves": sharp_chains,
+        "ridge_curves": ridge_chains,
+        "guide_curves": norm_guides,
+        "sharp_edges": sorted(sharp_set),
+        "ridge_edges": ridge_edges,
+        "feature_edge_count": len(sharp_set) + len(ridge_edges),
+        "curvature_threshold": round(curv_thresh, 6),
+    }
+
+
+def extract_feature_curves(
+    obj,
+    angle_deg=28.0,
+    curvature_pct=85.0,
+    min_chain_edges=3,
+    guide_curves=None,
+):
+    """Extract feature curves from a Blender mesh object (or a `(verts, polys)` tuple)."""
+    if isinstance(obj, tuple) and len(obj) == 2:
+        return extract_feature_curves_from_mesh_data(
+            obj[0],
+            obj[1],
+            angle_deg=angle_deg,
+            curvature_pct=curvature_pct,
+            min_chain_edges=min_chain_edges,
+            guide_curves=guide_curves,
+        )
+    verts_arr, polys, sharp_edges, _seams = topo_audit.extract_object_data(obj)
+    return extract_feature_curves_from_mesh_data(
+        verts_arr,
+        polys,
+        angle_deg=angle_deg,
+        curvature_pct=curvature_pct,
+        min_chain_edges=min_chain_edges,
+        guide_curves=guide_curves,
+        explicit_sharp_edges=sharp_edges,
+    )
+
+
+def compute_feature_alignment_score(
+    verts,
+    polys,
+    feature_curves,
+    dist_tol=None,
+    angle_tol_deg=25.0,
+):
+    """Measure fraction of landmark curve length followed cleanly by aligned mesh edges (pure numpy).
+
+    A landmark sample (midpoint m_i, unit tangent t_i) is counted as aligned if there exists
+    a mesh edge within `dist_tol` of m_i whose direction lies within `angle_tol_deg` of t_i.
+    """
+    v = np.asarray(verts, dtype=np.float64).reshape(-1, 3)
+    curves = _normalize_guide_curves(feature_curves)
+    if len(v) == 0 or not polys or not curves:
+        return {
+            "score": 1.0 if not curves else 0.0,
+            "mean_dist": 0.0,
+            "mean_angle_deg": 0.0,
+            "total_length": 0.0,
+            "aligned_length": 0.0,
+            "curve_scores": [],
+            "dist_tol": 0.0,
+        }
+
+    # Unique mesh edges
+    edge_set = set()
+    for poly in polys:
+        m = len(poly)
+        for k in range(m):
+            a, b = int(poly[k]), int(poly[(k + 1) % m])
+            edge_set.add((a, b) if a < b else (b, a))
+    if not edge_set:
+        return {
+            "score": 0.0,
+            "mean_dist": 0.0,
+            "mean_angle_deg": 90.0,
+            "total_length": 0.0,
+            "aligned_length": 0.0,
+            "curve_scores": [0.0] * len(curves),
+            "dist_tol": 0.0,
+        }
+
+    edges = np.asarray(sorted(edge_set), dtype=np.int64)
+    p0 = v[edges[:, 0]]
+    p1 = v[edges[:, 1]]
+    e_vec = p1 - p0
+    e_len = np.linalg.norm(e_vec, axis=1)
+    valid_e = e_len > 1e-12
+    p0, p1, e_vec, e_len = p0[valid_e], p1[valid_e], e_vec[valid_e], e_len[valid_e]
+    e_dir = e_vec / e_len[:, None]
+    e_len_sq = e_len * e_len
+
+    med_el = float(np.median(e_len))
+    tol = float(dist_tol) if dist_tol is not None else max(1e-5, 0.45 * med_el)
+    cos_ang_tol = math.cos(math.radians(float(angle_tol_deg)))
+    sample_step = max(med_el * 0.35, 1e-4)
+
+    total_len = 0.0
+    aligned_len = 0.0
+    weighted_dist = 0.0
+    weighted_ang = 0.0
+    curve_scores = []
+
+    for c in curves:
+        res_pts, seg_tan, seg_len = _resample_polyline(c, sample_step)
+        if not len(seg_len):
+            curve_scores.append(0.0)
+            continue
+        mids = 0.5 * (res_pts[:-1] + res_pts[1:])
+        c_total = float(seg_len.sum())
+        c_aligned = 0.0
+
+        # Vectorized point-to-segment distance for all samples in this curve
+        for i in range(len(mids)):
+            m_pt = mids[i]
+            t_vec = seg_tan[i]
+            w_l = float(seg_len[i])
+
+            # Fast broadphase filter using edge endpoints / midpoints
+            diff0 = m_pt - p0
+            proj = np.clip(np.sum(diff0 * e_vec, axis=1) / e_len_sq, 0.0, 1.0)
+            closest = p0 + proj[:, None] * e_vec
+            dists = np.linalg.norm(m_pt - closest, axis=1)
+
+            min_idx = int(np.argmin(dists))
+            min_d = float(dists[min_idx])
+            weighted_dist += min_d * w_l
+
+            near = np.flatnonzero(dists <= tol)
+            if len(near):
+                dots = np.abs(e_dir[near] @ t_vec)
+                best_dot = float(np.clip(dots.max(), 0.0, 1.0))
+                ang_deg = math.degrees(math.acos(best_dot))
+                weighted_ang += ang_deg * w_l
+                if best_dot >= cos_ang_tol:
+                    c_aligned += w_l
+            else:
+                best_dot = float(np.clip(abs(float(np.dot(e_dir[min_idx], t_vec))), 0.0, 1.0))
+                weighted_ang += math.degrees(math.acos(best_dot)) * w_l
+
+        total_len += c_total
+        aligned_len += c_aligned
+        curve_scores.append(round(c_aligned / max(c_total, 1e-12), 4))
+
+    score = aligned_len / max(total_len, 1e-12) if total_len > 0.0 else 1.0
+    return {
+        "score": round(float(score), 4),
+        "mean_dist": round(float(weighted_dist / max(total_len, 1e-12)), 6),
+        "mean_angle_deg": round(float(weighted_ang / max(total_len, 1e-12)), 3),
+        "total_length": round(float(total_len), 5),
+        "aligned_length": round(float(aligned_len), 5),
+        "curve_scores": curve_scores,
+        "dist_tol": round(float(tol), 6),
+    }
+
+
+def compute_object_feature_alignment(obj, feature_curves, dist_tol=None, angle_tol_deg=25.0):
+    """Blender wrapper for compute_feature_alignment_score."""
+    verts_arr, polys, _se, _sm = topo_audit.extract_object_data(obj)
+    return compute_feature_alignment_score(
+        verts_arr, polys, feature_curves, dist_tol=dist_tol, angle_tol_deg=angle_tol_deg
+    )
+
+
+# ---------------------------------------------------------------------------
+# Track A4 / v2 — Mesh Edge-Chain Tracing, Sharp Marking & Landmark Alignment
+# ---------------------------------------------------------------------------
+
+
+def _closest_point_on_polyline(pt, c_pts, c_segs, c_lens_sq, c_cum_s):
+    """Return (closest_pt, dist, arc_s, unit_tangent) for point `pt` on polyline `c_pts`."""
+    diff = pt - c_pts[:-1]
+    t = np.clip(np.sum(diff * c_segs, axis=1) / np.maximum(c_lens_sq, 1e-18), 0.0, 1.0)
+    proj = c_pts[:-1] + t[:, None] * c_segs
+    dists_sq = np.sum((proj - pt) ** 2, axis=1)
+    idx = int(np.argmin(dists_sq))
+    s_len = math.sqrt(float(max(c_lens_sq[idx], 1e-18)))
+    arc_s = float(c_cum_s[idx]) + float(t[idx]) * s_len
+    tan = c_segs[idx] / s_len
+    return proj[idx], math.sqrt(float(dists_sq[idx])), arc_s, tan
+
+
+def _eval_polyline_at_s(s, c_pts, c_segs, c_lens, c_cum_s):
+    total = float(c_cum_s[-1])
+    if total <= 1e-12 or len(c_pts) < 2:
+        return c_pts[0].copy()
+    s_clamped = max(0.0, min(total, float(s)))
+    idx = int(np.searchsorted(c_cum_s, s_clamped, side="right")) - 1
+    idx = max(0, min(len(c_segs) - 1, idx))
+    seg_l = max(float(c_lens[idx]), 1e-12)
+    t = max(0.0, min(1.0, (s_clamped - float(c_cum_s[idx])) / seg_l))
+    return c_pts[idx] + t * c_segs[idx]
+
+
+def _trace_mesh_edge_chain(verts_np, adj, curve, mean_el, allowed_verts=None):
+    """Trace a clean 1-edge-wide connected vertex chain along `curve` via corridor Dijkstra."""
+    c_pts, _c_tan, c_lens = _resample_polyline(curve, max_step=max(mean_el * 0.5, 1e-4))
+    if len(c_pts) < 2:
+        return []
+    c_segs = c_pts[1:] - c_pts[:-1]
+    c_lens_sq = np.sum(c_segs * c_segs, axis=1)
+    c_cum_s = np.concatenate([[0.0], np.cumsum(c_lens)])
+    total_len = float(c_cum_s[-1])
+    if total_len < mean_el * 0.5:
+        return []
+
+    is_closed = len(c_pts) >= 6 and float(np.linalg.norm(c_pts[0] - c_pts[-1])) <= max(mean_el * 1.25, 1e-3)
+
+    if allowed_verts is None:
+        cand_ids = np.arange(len(verts_np), dtype=np.int64)
+    else:
+        cand_ids = np.asarray(sorted(allowed_verts), dtype=np.int64)
+    if not len(cand_ids):
+        return []
+    cand_pts = verts_np[cand_ids]
+
+    # Spatial corridor of vertices near the curve so Dijkstra stays super fast
+    corridor_r = max(mean_el * 4.5, 1e-3)
+    min_d_v = np.full(len(verts_np), np.inf, dtype=np.float64)
+    # Chunked distance to curve points
+    c_stride = max(1, len(c_pts) // 96)
+    c_sub = c_pts[::c_stride]
+    for ci in range(0, len(cand_ids), 512):
+        chunk_ids = cand_ids[ci : ci + 512]
+        chunk_pts = verts_np[chunk_ids]
+        dmat = np.linalg.norm(chunk_pts[:, None, :] - c_sub[None, :, :], axis=2)
+        min_d_v[chunk_ids] = dmat.min(axis=1)
+
+    corridor = {int(vi) for vi in cand_ids if min_d_v[vi] <= corridor_r}
+    if len(corridor) < 2:
+        # Expand corridor to nearest K vertices
+        nearest_order = np.argsort(min_d_v[cand_ids])[: min(len(cand_ids), 64)]
+        corridor = {int(cand_ids[k]) for k in nearest_order}
+
+    # Build ordered waypoints along the curve
+    n_wp = max(4 if is_closed else 2, int(round(total_len / max(mean_el * 2.5, 1e-4))))
+    n_wp = min(n_wp, 32)
+    wp_s = np.linspace(0.0, total_len, n_wp + 1)
+    if is_closed:
+        wp_s = wp_s[:-1]
+
+    wp_verts = []
+    for s_val in wp_s:
+        pt = _eval_polyline_at_s(s_val, c_pts, c_segs, c_lens, c_cum_s)
+        d = np.linalg.norm(cand_pts - pt, axis=1)
+        vid = int(cand_ids[int(np.argmin(d))])
+        corridor.add(vid)
+        if not wp_verts or wp_verts[-1] != vid:
+            wp_verts.append(vid)
+
+    if len(wp_verts) < 2:
+        return []
+
+    pairs = list(zip(wp_verts[:-1], wp_verts[1:]))
+    if is_closed and wp_verts[-1] != wp_verts[0]:
+        pairs.append((wp_verts[-1], wp_verts[0]))
+
+    def _dijkstra(src, dst, avoid_set):
+        pq = [(0.0, src)]
+        dist_map = {src: 0.0}
+        prev_map = {}
+        while pq:
+            cost, u = heapq.heappop(pq)
+            if u == dst:
+                break
+            if cost > dist_map.get(u, float("inf")) + 1e-12:
+                continue
+            pu = verts_np[u]
+            for nb in adj[u]:
+                if nb not in corridor and nb != dst:
+                    continue
+                pv = verts_np[nb]
+                ev = pv - pu
+                el = float(np.linalg.norm(ev))
+                if el <= 1e-12:
+                    continue
+                mid = 0.5 * (pu + pv)
+                _cp, d_mid, _as, tan = _closest_point_on_polyline(mid, c_pts, c_segs, c_lens_sq, c_cum_s)
+                align = abs(float(np.dot(ev / el, tan)))
+                w = el * (1.0 + 6.0 * (d_mid / max(mean_el, 1e-5)) ** 2 + 2.0 * (1.0 - align))
+                if nb in avoid_set and nb != dst:
+                    w += 50.0 * el
+                nc = cost + w
+                if nc < dist_map.get(nb, float("inf")):
+                    dist_map[nb] = nc
+                    prev_map[nb] = u
+                    heapq.heappush(pq, (nc, nb))
+        if dst not in prev_map and src != dst:
+            return []
+        path = [dst]
+        cur = dst
+        while cur != src:
+            cur = prev_map[cur]
+            path.append(cur)
+        path.reverse()
+        return path
+
+    full_chain = []
+    visited = set()
+    for seg_i, (va, vb) in enumerate(pairs):
+        avoid = visited - {va, vb}
+        sub = _dijkstra(va, vb, avoid)
+        if not sub:
+            continue
+        if not full_chain:
+            full_chain.extend(sub)
+        else:
+            full_chain.extend(sub[1:])
+        visited.update(sub[:-1] if seg_i < len(pairs) - 1 else sub)
+
+    return full_chain
+
+
+def _mark_feature_guides_on_mesh(obj, curves, angle_deg=28.0, mark_sharp_angle=True):
+    """Mark sharp dihedral edges and traced landmark curve chains as sharp/crease guides before QuadriFlow."""
+    import bmesh  # noqa: PLC0415
+
+    bm = bmesh.new()
+    bm.from_mesh(obj.data)
+    bm.verts.ensure_lookup_table()
+    bm.edges.ensure_lookup_table()
+    bm.faces.ensure_lookup_table()
+    bm.normal_update()
+
+    marked = 0
+    if mark_sharp_angle:
+        cos_lim = math.cos(math.radians(float(angle_deg)))
+        for e in bm.edges:
+            if len(e.link_faces) == 2:
+                n0, n1 = e.link_faces[0].normal, e.link_faces[1].normal
+                if n0.length > 0.5 and n1.length > 0.5 and n0.dot(n1) <= cos_lim:
+                    e.smooth = False
+                    marked += 1
+
+    verts_np = np.array([tuple(v.co) for v in bm.verts], dtype=np.float64)
+    if len(verts_np) and curves:
+        adj = [[] for _ in range(len(bm.verts))]
+        edge_lookup = {}
+        edge_lens = []
+        for e in bm.edges:
+            a, b = e.verts[0].index, e.verts[1].index
+            adj[a].append(b)
+            adj[b].append(a)
+            ek = (a, b) if a < b else (b, a)
+            edge_lookup[ek] = e
+            edge_lens.append(e.calc_length())
+        mean_el = float(np.median(edge_lens)) if edge_lens else 0.05
+
+        for c in curves:
+            chain = _trace_mesh_edge_chain(verts_np, adj, c, mean_el)
+            for u, v in zip(chain[:-1], chain[1:]):
+                ek = (u, v) if u < v else (v, u)
+                e = edge_lookup.get(ek)
+                if e is not None:
+                    e.smooth = False
+                    marked += 1
+
+    bm.to_mesh(obj.data)
+    obj.data.update()
+    bm.free()
+    return marked
+
+
+def _split_curves_for_symmetry(curves, ax, sym_center, tol):
+    """Prepare landmark curves for symmetric +axis snapping (splitting bilateral loops at sym_center)."""
+    pos_curves = []
+    neg_only = []
+    for c in curves:
+        arr = np.asarray(c, dtype=np.float64).reshape(-1, 3)
+        if len(arr) < 2:
+            continue
+        xs = arr[:, ax] - sym_center
+        has_pos = bool((xs >= -tol).any())
+        has_neg = bool((xs <= tol).any())
+        if has_pos and not (xs < -tol * 2.0).any():
+            pos_curves.append(arr)
+        elif has_neg and not (xs > tol * 2.0).any():
+            neg_only.append(arr)
+        else:
+            # Bilateral curve crossing sym_center: extract contiguous +axis sub-arcs!
+            is_closed = len(arr) >= 4 and float(np.linalg.norm(arr[0] - arr[-1])) <= max(tol * 6.0, 1e-3)
+            pts = arr[:-1] if is_closed else arr
+            m = len(pts)
+            in_pos = (pts[:, ax] - sym_center) >= -tol
+            if is_closed and in_pos[0] and in_pos[-1]:
+                # Rotate array so it starts at a False->True transition
+                false_idx = np.flatnonzero(~in_pos)
+                if len(false_idx):
+                    rot = int(false_idx[0])
+                    pts = np.roll(pts, -rot, axis=0)
+                    in_pos = np.roll(in_pos, -rot)
+            run = []
+            for k in range(m):
+                if in_pos[k]:
+                    if not run and k > 0 and not in_pos[k - 1]:
+                        # Interpolate exact symmetry-plane crossing
+                        p_prev, p_cur = pts[k - 1], pts[k]
+                        denom = p_cur[ax] - p_prev[ax]
+                        if abs(denom) > 1e-12:
+                            t = (sym_center - p_prev[ax]) / denom
+                            cross = p_prev + np.clip(t, 0.0, 1.0) * (p_cur - p_prev)
+                            cross[ax] = sym_center
+                            run.append(cross)
+                    run.append(pts[k])
+                else:
+                    if run:
+                        p_prev, p_cur = pts[k - 1], pts[k]
+                        denom = p_cur[ax] - p_prev[ax]
+                        if abs(denom) > 1e-12:
+                            t = (sym_center - p_prev[ax]) / denom
+                            cross = p_prev + np.clip(t, 0.0, 1.0) * (p_cur - p_prev)
+                            cross[ax] = sym_center
+                            run.append(cross)
+                        if len(run) >= 2:
+                            pos_curves.append(np.asarray(run, dtype=np.float64))
+                        run = []
+            if len(run) >= 2:
+                pos_curves.append(np.asarray(run, dtype=np.float64))
+
+    # Include mirrored copy of any -axis-only curve if it has no +axis twin already
+    for nc in neg_only:
+        mir = nc.copy()
+        mir[:, ax] = 2.0 * sym_center - mir[:, ax]
+        mir_mid = mir.mean(axis=0)
+        duplicate = any(
+            float(np.linalg.norm(pc.mean(axis=0) - mir_mid)) <= max(tol * 15.0, 0.05)
+            for pc in pos_curves
+        )
+        if not duplicate:
+            pos_curves.append(mir)
+    return pos_curves
+
+
+def align_loops_to_landmarks(
+    obj,
+    high_obj,
+    feature_curves,
+    axis=None,
+    sym_center=0.0,
+    sym_pairs=None,
+    snap_iters=4,
+    relax_iters=2,
+    unit_scale="studs",
+    mm_per_unit=None,
+):
+    """Post-retopo landmark loop snap & concentric tangential relax pass.
+
+    Pulls traced quad edge chains cleanly onto `feature_curves` and tangentially relaxes
+    neighboring rings on `high_obj`'s surface while preserving 0 n-gons, 100% symmetry,
+    anti-fold quad quality, and < 0.2 mm surface adherence.
+    """
+    from mathutils import Vector  # noqa: PLC0415
+    from mathutils.bvhtree import BVHTree  # noqa: PLC0415
+
+    scale_name, mm_per_u = _resolve_scale(unit_scale=unit_scale, mm_per_unit=mm_per_unit)
+    curves = _normalize_guide_curves(feature_curves)
+    if not curves or not obj.data.vertices or not obj.data.polygons:
+        return {
+            "score_before": 1.0,
+            "score_after": 1.0,
+            "chains_snapped": 0,
+            "verts_snapped": 0,
+            "max_dev_mm": 0.0,
+            "p95_dev_mm": 0.0,
+            "unit_scale": scale_name,
+            "mm_per_unit": mm_per_u,
+        }
+
+    score_before = compute_object_feature_alignment(obj, curves)["score"]
+
+    me = obj.data
+    n_verts = len(me.vertices)
+    verts_np = np.array([tuple(v.co) for v in me.vertices], dtype=np.float64)
+    polys = [tuple(p.vertices) for p in me.polygons]
+
+    adj = [set() for _ in range(n_verts)]
+    vert_faces = [[] for _ in range(n_verts)]
+    edge_lens = []
+    for fi, poly in enumerate(polys):
+        m = len(poly)
+        for k in range(m):
+            a, b = int(poly[k]), int(poly[(k + 1) % m])
+            adj[a].add(b)
+            adj[b].add(a)
+            vert_faces[a].append(fi)
+            if a < b:
+                edge_lens.append(float(np.linalg.norm(verts_np[a] - verts_np[b])))
+    adj_list = [sorted(s) for s in adj]
+    mean_el = float(np.median(edge_lens)) if edge_lens else 0.05
+
+    # Build BVHTree on high_obj in obj's local space
+    mw_hi = high_obj.matrix_world
+    mw_lo_inv = obj.matrix_world.inverted()
+    hi_to_lo = mw_lo_inv @ mw_hi
+    hi_verts = [hi_to_lo @ v.co for v in high_obj.data.vertices]
+    hi_polys = [tuple(p.vertices) for p in high_obj.data.polygons]
+    bvh_hi = BVHTree.FromPolygons(hi_verts, hi_polys, epsilon=1e-6)
+
+    def _project_pt(pt_np):
+        loc, _n, _idx, _d = bvh_hi.find_nearest(Vector(tuple(pt_np)))
+        return np.array((loc.x, loc.y, loc.z), dtype=np.float64) if loc is not None else pt_np
+
+    ax = _axis_index(axis) if axis is not None else None
+    center_set = set()
+    allowed_verts = None
+    if ax is not None:
+        if sym_pairs is None:
+            sym_pairs = _build_symmetry_pairs(obj, axis=axis, center=sym_center)
+        center_verts, pairs = sym_pairs
+        center_set = set(center_verts)
+        pos_ids = {pid for pid, _nid in pairs} | center_set
+        allowed_verts = pos_ids
+        work_curves = _split_curves_for_symmetry(curves, ax, sym_center, tol=max(mean_el * 0.25, 1e-4))
+    else:
+        pairs = []
+        work_curves = list(curves)
+
+    # Record original face normals & areas for anti-fold guard
+    orig_fn = np.zeros((len(polys), 3), dtype=np.float64)
+    orig_fa = np.zeros(len(polys), dtype=np.float64)
+    for fi, poly in enumerate(polys):
+        pts = verts_np[np.asarray(poly, dtype=np.int64)]
+        c = pts.mean(axis=0)
+        n = np.cross(pts - c, np.roll(pts, -1, axis=0) - c).sum(axis=0)
+        nl = float(np.linalg.norm(n))
+        orig_fa[fi] = 0.5 * nl
+        orig_fn[fi] = (n / nl) if nl > 1e-18 else np.array([0.0, 0.0, 1.0])
+
+    # Pre-project curve points onto high_obj & trace connected quad edge chains
+    traced = []
+    pinned_verts = set()
+    for c in work_curves:
+        c_pts, _c_tan, c_lens = _resample_polyline(c, max_step=max(mean_el * 0.35, 1e-4))
+        if len(c_pts) < 2:
+            continue
+        c_proj = np.array([_project_pt(p) for p in c_pts], dtype=np.float64)
+        chain = _trace_mesh_edge_chain(verts_np, adj_list, c_proj, mean_el, allowed_verts=allowed_verts)
+        if len(chain) >= 2:
+            c_segs = c_proj[1:] - c_proj[:-1]
+            c_l = np.linalg.norm(c_segs, axis=1)
+            c_lsq = c_l * c_l
+            c_cum = np.concatenate([[0.0], np.cumsum(c_l)])
+            is_closed = (chain[0] == chain[-1]) and len(chain) >= 4
+            traced.append((chain, c_proj, c_segs, c_l, c_lsq, c_cum, is_closed))
+            pinned_verts.update(chain)
+
+    if not traced:
+        return {
+            "score_before": score_before,
+            "score_after": score_before,
+            "chains_snapped": 0,
+            "verts_snapped": 0,
+            "max_dev_mm": 0.0,
+            "p95_dev_mm": 0.0,
+            "unit_scale": scale_name,
+            "mm_per_unit": mm_per_u,
+        }
+
+    # Build 1-ring, 2-ring, 3-ring neighbor sets around pinned landmark chains for concentric relaxation
+    ring1 = {nb for v in pinned_verts for nb in adj_list[v] if nb not in pinned_verts}
+    ring2 = {nb for v in ring1 for nb in adj_list[v] if nb not in pinned_verts and nb not in ring1}
+    ring3 = {nb for v in ring2 for nb in adj_list[v] if nb not in pinned_verts and nb not in ring1 and nb not in ring2}
+    if allowed_verts is not None:
+        ring1 &= allowed_verts
+        ring2 &= allowed_verts
+        ring3 &= allowed_verts
+
+    def _tri_quality_ok(pa, pb, pc, ref_n):
+        e0 = pb - pa
+        e1 = pc - pb
+        e2 = pa - pc
+        l0 = float(np.linalg.norm(e0))
+        l1 = float(np.linalg.norm(e1))
+        l2 = float(np.linalg.norm(e2))
+        if l0 < 1e-7 or l1 < 1e-7 or l2 < 1e-7:
+            return False
+        cn = np.cross(e0, pc - pa)
+        cnl = float(np.linalg.norm(cn))
+        if cnl <= 1e-12:
+            return False
+        if float(np.dot(cn / cnl, ref_n)) < 0.20:
+            return False
+        area = 0.5 * cnl
+        max_e = max(l0, l1, l2)
+        alt = (2.0 * area) / max_e
+        if alt <= 1e-9 or (max_e / alt) > 14.0:
+            return False
+        # Minimum interior angle >= 12 deg (cos <= cos(12 deg) = 0.9781, sin >= sin(12 deg) = 0.2079)
+        c0 = float(np.clip(np.dot(e0, pc - pa) / (l0 * l2), -1.0, 1.0))
+        c1 = float(np.clip(np.dot(-e0, e1) / (l0 * l1), -1.0, 1.0))
+        c2 = float(np.clip(np.dot(-e1, e2) / (l1 * l2), -1.0, 1.0))
+        if max(c0, c1, c2) > 0.978:
+            return False
+        return True
+
+    def _move_valid(vid, new_pt):
+        old_pt = verts_np[vid].copy()
+        verts_np[vid] = new_pt
+        ok = True
+        for fi in vert_faces[vid]:
+            poly = polys[fi]
+            pts = verts_np[np.asarray(poly, dtype=np.int64)]
+            c = pts.mean(axis=0)
+            n = np.cross(pts - c, np.roll(pts, -1, axis=0) - c).sum(axis=0)
+            nl = float(np.linalg.norm(n))
+            if nl <= 1e-12 or (0.5 * nl) < 0.15 * max(orig_fa[fi], 1e-12):
+                ok = False
+                break
+            if float(np.dot(n / nl, orig_fn[fi])) < 0.25:
+                ok = False
+                break
+            if len(poly) == 4:
+                # Validate fan triangulation matching topo_audit sliver check
+                if not (_tri_quality_ok(pts[0], pts[1], pts[2], orig_fn[fi]) and _tri_quality_ok(pts[0], pts[2], pts[3], orig_fn[fi])):
+                    ok = False
+                    break
+                # Also validate opposite diagonal so quad remains convex & non-sliver under any split
+                if not (_tri_quality_ok(pts[0], pts[1], pts[3], orig_fn[fi]) and _tri_quality_ok(pts[1], pts[2], pts[3], orig_fn[fi])):
+                    ok = False
+                    break
+            elif len(poly) == 3:
+                if not _tri_quality_ok(pts[0], pts[1], pts[2], orig_fn[fi]):
+                    ok = False
+                    break
+        verts_np[vid] = old_pt
+        return ok
+
+    # Iterative snap + concentric tangential relaxation
+    step_weights = np.linspace(0.45, 1.0, max(1, int(snap_iters)))
+    for w_step in step_weights:
+        # 1. Pull chain vertices cleanly onto landmark curves (with gentle arc-length evening)
+        for chain, c_proj, c_segs, c_l, c_lsq, c_cum, is_closed in traced:
+            nodes = chain[:-1] if is_closed else chain
+            m = len(nodes)
+            s_vals = np.zeros(m, dtype=np.float64)
+            targets = np.zeros((m, 3), dtype=np.float64)
+            for idx, vid in enumerate(nodes):
+                cp, _d, arc_s, _t = _closest_point_on_polyline(verts_np[vid], c_proj, c_segs, c_lsq, c_cum)
+                s_vals[idx] = arc_s
+                targets[idx] = cp
+
+            # Gentle tangential spacing equalization along curve interior
+            total_s = float(c_cum[-1])
+            for idx in range(m):
+                vid = nodes[idx]
+                if 0 < idx < m - 1:
+                    s_mid = 0.5 * (s_vals[idx - 1] + s_vals[idx + 1])
+                    s_target = 0.65 * s_vals[idx] + 0.35 * s_mid
+                    tgt = _eval_polyline_at_s(s_target, c_proj, c_segs, c_l, c_cum)
+                elif is_closed and m >= 3:
+                    # Only blend if not crossing seam wrap
+                    s_prev, s_next = s_vals[(idx - 1) % m], s_vals[(idx + 1) % m]
+                    if abs(s_next - s_prev) < 0.5 * total_s:
+                        s_target = 0.65 * s_vals[idx] + 0.35 * 0.5 * (s_prev + s_next)
+                        tgt = _eval_polyline_at_s(s_target, c_proj, c_segs, c_l, c_cum)
+                    else:
+                        tgt = targets[idx]
+                else:
+                    tgt = targets[idx]
+
+                tgt = _project_pt(tgt)
+                if ax is not None and vid in center_set:
+                    tgt[ax] = sym_center
+                    tgt = _project_pt(tgt)
+                    tgt[ax] = sym_center
+
+                # Damped anti-fold move
+                cur_pt = verts_np[vid]
+                cand_w = float(w_step)
+                for _attempt in range(5):
+                    trial = cur_pt + cand_w * (tgt - cur_pt)
+                    trial = _project_pt(trial)
+                    if ax is not None and vid in center_set:
+                        trial[ax] = sym_center
+                    if _move_valid(vid, trial):
+                        verts_np[vid] = trial
+                        break
+                    cand_w *= 0.5
+
+        # 2. Concentric tangential relaxation of 1/2/3-ring neighbors while landmarks stay pinned
+        for _ in range(int(relax_iters)):
+            for ring, lam in ((ring1, 0.45), (ring2, 0.30), (ring3, 0.15)):
+                updates = {}
+                for vid in ring:
+                    nbrs = adj_list[vid]
+                    if not nbrs:
+                        continue
+                    mean_nb = verts_np[nbrs].mean(axis=0)
+                    trial = verts_np[vid] + lam * (mean_nb - verts_np[vid])
+                    trial = _project_pt(trial)
+                    if ax is not None and vid in center_set:
+                        trial[ax] = sym_center
+                    if _move_valid(vid, trial):
+                        updates[vid] = trial
+                for vid, pt in updates.items():
+                    verts_np[vid] = pt
+
+    # Final tight surface projection + exact symmetry writeback
+    for i in range(n_verts):
+        if allowed_verts is None or i in allowed_verts:
+            pt = _project_pt(verts_np[i])
+            if ax is not None and i in center_set:
+                pt[ax] = sym_center
+            me.vertices[i].co = Vector(tuple(pt))
+    me.update()
+
+    if ax is not None:
+        _enforce_symmetry_pairs(obj, axis, sym_center, list(center_set), pairs)
+
+    # Measure adherence & new feature_alignment_score
+    dists_mm = sorted(
+        _unit_scale.units_to_mm(bvh_hi.find_nearest(v.co)[3] or 0.0, mm_per_unit=mm_per_u)
+        for v in me.vertices
+    )
+    max_dev_mm = round(float(dists_mm[-1]), 4) if dists_mm else 0.0
+    p95_dev_mm = round(float(dists_mm[min(len(dists_mm) - 1, int(0.95 * len(dists_mm)))]), 4) if dists_mm else 0.0
+    score_after = compute_object_feature_alignment(obj, curves)["score"]
+
+    return {
+        "score_before": score_before,
+        "score_after": score_after,
+        "chains_snapped": len(traced),
+        "verts_snapped": len(pinned_verts),
+        "max_dev_mm": max_dev_mm,
+        "p95_dev_mm": p95_dev_mm,
+        "unit_scale": scale_name,
+        "mm_per_unit": mm_per_u,
     }
