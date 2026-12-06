@@ -12,9 +12,24 @@
 -- Rooms by kind (Interior.KINDS): "hall" (a long table with benches, a hearth with firelight, barrels), "chamber" (bed, chest at its
 -- foot, shelf, desk + stool), "store" (weapon racks, crates), "kitchen" (oven, worktable, stores), "study" (bookcases,
 -- desk, lectern), "workshop" (bench, tool rack, anvil), "stair_shaft" (bench, light, chest by the flight), "landing"
--- (chest, light, bench, side table), "sanctum" (a lit altar, pews, lectern, candelabras); Interior.program names a
--- floor's rooms by size (interior_v2). Pure: no Roblox APIs; kit/test/spec/interior.spec.luau, interiorv2.spec.luau.
+-- (chest, light, bench, side table), "sanctum" (a lit altar, pews, lectern, candelabras); expanded semantic roles
+-- (Interior.EXTENDED_KINDS): "tavern", "shop", "shrine", "office", "apartment"; optional 6-style palette resolution
+-- and propMesh/composite hints loaded from kit/world/furnish_catalog.json (with built-in fallback).
+-- Pure: no Roblox APIs; kit/test/spec/interior.spec.luau, interiorv2.spec.luau, street_dresser.spec.luau.
+local fs = require("@lune/fs")
+local serde = require("@lune/serde")
+
 local Interior = {}
+
+Interior.CATALOG_PATH = "kit/world/furnish_catalog.json"
+Interior.STYLES = {
+	"medieval_stone",
+	"japanese_timber",
+	"cyberpunk_concrete",
+	"modern_urban",
+	"desert_sandstone",
+	"scifi_industrial",
+}
 
 Interior.WALKWAY = 4
 Interior.BODY = 2.5 -- studs: an R6 body (2 wide) with a hand's breadth each side - what must pass
@@ -62,6 +77,23 @@ local function sliver(a: Rect, b: Rect): (boolean, number)
 	return g > Interior.TOUCH and g < Interior.GAP - 1e-6, g
 end
 
+export type StylePalette = {
+	wood: { number },
+	metal: { number },
+	fabric: { number },
+	stone: { number },
+	fire: { number },
+	mat_wood: string,
+	mat_stone: string,
+	mat_metal: string,
+	mat_fabric: string,
+	mat_fire: string,
+}
+export type LayoutOpts = {
+	style: string?,
+	catalogPath: string?,
+	catalog: any?,
+}
 export type Rect = { x0: number, x1: number, z0: number, z1: number }
 export type Piece = {
 	name: string,
@@ -73,6 +105,11 @@ export type Piece = {
 	flame: boolean?, -- a candle flame on top
 	flat: boolean?, -- on the floor, walked over (a rug): never blocks
 	key: boolean?, -- what the room is FOR (the hearth, a bed, the first weapon rack): the last thing taken out
+	style: string?, -- resolved style pack name when style palette is requested
+	material: string?, -- resolved Roblox material when style palette is requested
+	color: { number }?, -- resolved RGB color when style palette is requested
+	propMesh: string?, -- optional mesh prop ID hint for MeshPart substitution
+	composite: string?, -- optional multi-part prefab hint for non-mesh fallback
 }
 export type Room = {
 	x0: number,
@@ -84,7 +121,199 @@ export type Room = {
 	clear: { Rect }?, -- must stay empty (stairs, landings, doors)
 	door: string?, -- the side the door is on ("N" | "E" | "S" | "W"; upper floors: the stairs' arrival side)
 	windows: { { side: string, from: number, to: number, sill: number } }?,
+	style: string?, -- optional style pack name ("medieval_stone" | "japanese_timber" | ...)
 }
+
+local FALLBACK_STYLES: { [string]: StylePalette } = {
+	medieval_stone = {
+		wood = { 112, 74, 46 },
+		metal = { 72, 76, 82 },
+		fabric = { 156, 46, 46 },
+		stone = { 128, 122, 114 },
+		fire = { 255, 148, 62 },
+		mat_wood = "WoodPlanks",
+		mat_stone = "Cobblestone",
+		mat_metal = "Metal",
+		mat_fabric = "Fabric",
+		mat_fire = "Neon",
+	},
+	japanese_timber = {
+		wood = { 148, 104, 62 },
+		metal = { 48, 46, 46 },
+		fabric = { 42, 74, 116 },
+		stone = { 112, 112, 108 },
+		fire = { 255, 178, 86 },
+		mat_wood = "Wood",
+		mat_stone = "Slate",
+		mat_metal = "Metal",
+		mat_fabric = "Fabric",
+		mat_fire = "Neon",
+	},
+	cyberpunk_concrete = {
+		wood = { 68, 74, 82 },
+		metal = { 46, 52, 62 },
+		fabric = { 18, 198, 224 },
+		stone = { 84, 88, 96 },
+		fire = { 0, 232, 255 },
+		mat_wood = "Metal",
+		mat_stone = "Concrete",
+		mat_metal = "Metal",
+		mat_fabric = "SmoothPlastic",
+		mat_fire = "Neon",
+	},
+	modern_urban = {
+		wood = { 132, 96, 66 },
+		metal = { 62, 66, 74 },
+		fabric = { 58, 104, 134 },
+		stone = { 164, 160, 154 },
+		fire = { 255, 224, 156 },
+		mat_wood = "Wood",
+		mat_stone = "SmoothPlastic",
+		mat_metal = "Metal",
+		mat_fabric = "Fabric",
+		mat_fire = "Neon",
+	},
+	desert_sandstone = {
+		wood = { 126, 86, 52 },
+		metal = { 168, 128, 62 },
+		fabric = { 184, 84, 42 },
+		stone = { 196, 166, 122 },
+		fire = { 255, 164, 68 },
+		mat_wood = "Wood",
+		mat_stone = "Sandstone",
+		mat_metal = "Metal",
+		mat_fabric = "Fabric",
+		mat_fire = "Neon",
+	},
+	scifi_industrial = {
+		wood = { 92, 100, 110 },
+		metal = { 64, 72, 82 },
+		fabric = { 212, 148, 38 },
+		stone = { 114, 122, 132 },
+		fire = { 86, 224, 255 },
+		mat_wood = "Metal",
+		mat_stone = "DiamondPlate",
+		mat_metal = "Metal",
+		mat_fabric = "SmoothPlastic",
+		mat_fire = "Neon",
+	},
+}
+
+local FALLBACK_PROP_MESHES: { [string]: { mesh: string, composite: string } } = {
+	Table = { mesh = "prop_table", composite = "table_4leg" },
+	Bench = { mesh = "prop_bench", composite = "bench_slatted" },
+	Chair = { mesh = "prop_chair", composite = "chair_4leg" },
+	Bed = { mesh = "prop_bed", composite = "bed_framed" },
+	Desk = { mesh = "prop_desk", composite = "desk_framed" },
+	ExecutiveDesk = { mesh = "prop_desk_exec", composite = "desk_framed" },
+	Shelf = { mesh = "prop_shelf", composite = "shelf_tiered" },
+	DisplayShelf = { mesh = "prop_shelf_display", composite = "shelf_tiered" },
+	Bookcase = { mesh = "prop_bookcase", composite = "shelf_tiered" },
+	Cupboard = { mesh = "prop_cupboard", composite = "cabinet_doors" },
+	Wardrobe = { mesh = "prop_wardrobe", composite = "cabinet_doors" },
+	FilingCabinet = { mesh = "prop_filing_cabinet", composite = "cabinet_drawers" },
+	CounterBar = { mesh = "prop_counter_bar", composite = "counter_panel" },
+	ShopCounter = { mesh = "prop_shop_counter", composite = "counter_panel" },
+	Kitchenette = { mesh = "prop_kitchenette", composite = "counter_panel" },
+	Hearth = { mesh = "prop_hearth", composite = "hearth_mantel" },
+	Oven = { mesh = "prop_oven", composite = "hearth_mantel" },
+	Altar = { mesh = "prop_altar", composite = "altar_stepped" },
+	Brazier = { mesh = "prop_brazier", composite = "brazier_bowl" },
+	Candelabra = { mesh = "prop_candelabra", composite = "stand_lamp" },
+	CaskRack = { mesh = "prop_cask_rack", composite = "rack_barrels" },
+	Barrel = { mesh = "prop_barrel", composite = "cylinder_banded" },
+	Crate = { mesh = "prop_crate", composite = "crate_framed" },
+	Chest = { mesh = "prop_chest", composite = "chest_lidded" },
+	Sack = { mesh = "prop_sack", composite = "sack_bundle" },
+	WeaponRack = { mesh = "prop_weapon_rack", composite = "rack_vertical" },
+	ArmorStand = { mesh = "prop_armor_stand", composite = "stand_post" },
+	Worktable = { mesh = "prop_worktable", composite = "table_4leg" },
+	Workbench = { mesh = "prop_workbench", composite = "table_4leg" },
+	ToolRack = { mesh = "prop_tool_rack", composite = "rack_vertical" },
+	Anvil = { mesh = "prop_anvil", composite = "anvil_block" },
+	Lectern = { mesh = "prop_lectern", composite = "stand_angled" },
+	Pew = { mesh = "prop_pew", composite = "bench_backed" },
+	SideTable = { mesh = "prop_side_table", composite = "table_4leg" },
+	Sofa = { mesh = "prop_sofa", composite = "sofa_cushioned" },
+	BannerStand = { mesh = "prop_banner_stand", composite = "stand_banner" },
+	Rug = { mesh = "prop_rug", composite = "flat_cloth" },
+}
+
+local cachedCatalog: any = nil
+
+function Interior.loadCatalog(path: string?): any
+	local target = path or Interior.CATALOG_PATH
+	if path == nil and cachedCatalog ~= nil then
+		return cachedCatalog
+	end
+	local loaded: any = nil
+	local okExists, exists = pcall(fs.isFile, target)
+	if okExists and exists then
+		local okRead, raw = pcall(fs.readFile, target)
+		if okRead and type(raw) == "string" then
+			local okDec, decoded = pcall(serde.decode, "json", raw)
+			if okDec and type(decoded) == "table" then
+				loaded = decoded
+			end
+		end
+	end
+	local catalog = loaded or { styles = FALLBACK_STYLES, prop_meshes = FALLBACK_PROP_MESHES }
+	if path == nil then
+		cachedCatalog = catalog
+	end
+	return catalog
+end
+
+function Interior.palette(style: string?, catalog: any?): StylePalette
+	local cat = catalog or Interior.loadCatalog()
+	local styles = if type(cat) == "table" and type(cat.styles) == "table" then cat.styles else FALLBACK_STYLES
+	local key = if type(style) == "string" and styles[style] then style else "medieval_stone"
+	return styles[key] or FALLBACK_STYLES.medieval_stone
+end
+
+function Interior.resolveStyle(
+	style: string?,
+	role: string,
+	catalog: any?
+): {
+	style: string,
+	material: string,
+	color: { number },
+}
+	local cat = catalog or Interior.loadCatalog()
+	local styles = if type(cat) == "table" and type(cat.styles) == "table" then cat.styles else FALLBACK_STYLES
+	local styleName = if type(style) == "string" and styles[style] then style else "medieval_stone"
+	local pal = styles[styleName] or FALLBACK_STYLES.medieval_stone
+	local material, color
+	if role == "stone" then
+		material, color = pal.mat_stone or "Cobblestone", pal.stone
+	elseif role == "metal" then
+		material, color = pal.mat_metal or "Metal", pal.metal
+	elseif role == "cloth" or role == "fabric" then
+		material, color = pal.mat_fabric or "Fabric", pal.fabric
+	elseif role == "fire" then
+		material, color = pal.mat_fire or "Neon", pal.fire or { 255, 148, 62 }
+	else
+		material, color = pal.mat_wood or "WoodPlanks", pal.wood
+	end
+	return {
+		style = styleName,
+		material = material,
+		color = { color[1], color[2], color[3] },
+	}
+end
+
+function Interior.propMeshFor(name: string, catalog: any?): (string?, string?)
+	local cat = catalog or Interior.loadCatalog()
+	local map = if type(cat) == "table" and type(cat.prop_meshes) == "table"
+		then cat.prop_meshes
+		else FALLBACK_PROP_MESHES
+	local entry = map[name] or FALLBACK_PROP_MESHES[name]
+	if type(entry) == "table" then
+		return entry.mesh, entry.composite
+	end
+	return nil, nil
+end
 
 local function overlaps(a: Rect, b: Rect): boolean
 	return a.x0 < b.x1 - 1e-6 and b.x0 < a.x1 - 1e-6 and a.z0 < b.z1 - 1e-6 and b.z0 < a.z1 - 1e-6
@@ -187,8 +416,72 @@ local WANTS = {
 		{ name = "Pew", role = "wood", w = 7, h = 3, d = 2 },
 		{ name = "Lectern", role = "wood", w = 2, h = 4, d = 2 },
 	},
+	-- Phase 5 expanded semantic room roles (aligned with kit/world/furnish_catalog.json)
+	tavern = {
+		{ name = "CounterBar", role = "wood", w = 8, h = 3.6, d = 2.5, away = true },
+		{ name = "Hearth", role = "stone", w = 6, h = 7.5, d = 2.5, fire = true },
+		{ name = "CaskRack", role = "wood", w = 5.5, h = 5.5, d = 2.2 },
+		{ name = "Candelabra", role = "metal", w = 1.5, h = 5.5, d = 1.5, flame = true },
+		{ name = "Barrel", role = "wood", w = 2.5, h = 3.5, d = 2.5 },
+		{ name = "Barrel", role = "wood", w = 2.5, h = 3.5, d = 2.5 },
+		{ name = "Bench", role = "wood", w = 6, h = 1.8, d = 1.4 },
+	},
+	shop = {
+		{ name = "ShopCounter", role = "wood", w = 7, h = 3.4, d = 2.4, away = true },
+		{ name = "DisplayShelf", role = "wood", w = 5.5, h = 6.5, d = 1.8 },
+		{ name = "DisplayShelf", role = "wood", w = 5.5, h = 6.5, d = 1.8 },
+		{ name = "Candelabra", role = "metal", w = 1.5, h = 5.5, d = 1.5, flame = true },
+		{ name = "Crate", role = "wood", w = 3, h = 3, d = 3 },
+		{ name = "Barrel", role = "wood", w = 2.5, h = 3.5, d = 2.5 },
+		{ name = "Chest", role = "wood", w = 3.5, h = 2.5, d = 2.2 },
+	},
+	shrine = {
+		{ name = "Altar", role = "stone", w = 6, h = 3.8, d = 2.8, away = true, flame = true },
+		{ name = "Brazier", role = "metal", w = 2.2, h = 3.4, d = 2.2, fire = true },
+		{ name = "Brazier", role = "metal", w = 2.2, h = 3.4, d = 2.2, fire = true },
+		{ name = "BannerStand", role = "cloth", w = 2.2, h = 6.5, d = 1.4 },
+		{ name = "BannerStand", role = "cloth", w = 2.2, h = 6.5, d = 1.4 },
+		{ name = "Pew", role = "wood", w = 6, h = 2.8, d = 1.8 },
+	},
+	office = {
+		{ name = "ExecutiveDesk", role = "wood", w = 6, h = 2.8, d = 2.8, away = true },
+		{ name = "Bookcase", role = "wood", w = 5.5, h = 7.5, d = 1.6 },
+		{ name = "FilingCabinet", role = "metal", w = 3.2, h = 5, d = 2 },
+		{ name = "FilingCabinet", role = "metal", w = 3.2, h = 5, d = 2 },
+		{ name = "SideTable", role = "wood", w = 4, h = 2.8, d = 1.8 },
+		{ name = "Candelabra", role = "metal", w = 1.5, h = 5.5, d = 1.5, flame = true },
+	},
+	apartment = {
+		{ name = "Sofa", role = "cloth", w = 6.5, h = 2.8, d = 2.8, away = true },
+		{ name = "Kitchenette", role = "wood", w = 6.5, h = 3.4, d = 2.4 },
+		{ name = "Bed", role = "cloth", w = 4.5, h = 2.4, d = 7.0 },
+		{ name = "Bookcase", role = "wood", w = 5, h = 7, d = 1.6 },
+		{ name = "Desk", role = "wood", w = 4.5, h = 2.8, d = 2.2 },
+		{ name = "Candelabra", role = "metal", w = 1.5, h = 5.5, d = 1.5, flame = true },
+	},
 }
 Interior.KINDS = { "hall", "chamber", "store", "kitchen", "study", "workshop", "stair_shaft", "landing", "sanctum" }
+Interior.EXTENDED_KINDS = { "tavern", "shop", "shrine", "office", "apartment" }
+Interior.ALL_KINDS = {
+	"hall",
+	"chamber",
+	"store",
+	"kitchen",
+	"study",
+	"workshop",
+	"stair_shaft",
+	"landing",
+	"sanctum",
+	"tavern",
+	"shop",
+	"shrine",
+	"office",
+	"apartment",
+}
+
+function Interior.hasKind(kind: string): boolean
+	return WANTS[kind] ~= nil
+end
 
 -- THE ROOM PROGRAM of a floor cut into rooms (kit/lib/worldrooms.luau's binary split, LIMITATIONS_FIXES_V4 5.1
 -- interior_v2: "BSP room graphs + furnishing", after ProcTHOR's room specs: the biggest room gets the floor's main
@@ -368,14 +661,19 @@ local function centreGroup(room: Room, placed: { Piece }, out: { Piece })
 	end
 end
 
--- the furniture of one room (deterministic for a room + kind + seed)
-function Interior.layout(room: Room, kind: string, seed: number?): { Piece }
+-- the furniture of one room (deterministic for a room + kind + seed, with optional style palette + propMesh metadata)
+function Interior.layout(room: Room, kind: string, seed: number?, optsOrStyle: (LayoutOpts | string)?): { Piece }
 	local wants = WANTS[kind]
 	if not wants then
 		return {}
 	end
+	local opts: LayoutOpts = if type(optsOrStyle) == "table"
+		then optsOrStyle
+		else { style = if type(optsOrStyle) == "string" then optsOrStyle else nil }
+	local styleName = opts.style or room.style
+	local catalog = opts.catalog or (if opts.catalogPath then Interior.loadCatalog(opts.catalogPath) else nil)
 	local out: { Piece } = {}
-	if kind == "hall" then
+	if kind == "hall" or kind == "tavern" then
 		centreGroup(room, out, out)
 	end
 	local ws = walls(room)
@@ -521,6 +819,23 @@ function Interior.layout(room: Room, kind: string, seed: number?): { Piece }
 				out,
 				{ name = "Rug", role = "cloth", size = { rw, 0.15, rd }, pos = { cx, room.y + 0.075, cz }, flat = true }
 			)
+		end
+	end
+	-- Attach optional propMesh/composite hints and style palette resolution (when style is specified)
+	local cat = catalog or Interior.loadCatalog()
+	for _, p in out do
+		local meshId, comp = Interior.propMeshFor(p.name, cat)
+		if meshId then
+			p.propMesh = meshId
+		end
+		if comp then
+			p.composite = comp
+		end
+		if styleName then
+			local resolved = Interior.resolveStyle(styleName, p.role, cat)
+			p.style = resolved.style
+			p.material = resolved.material
+			p.color = resolved.color
 		end
 	end
 	return out

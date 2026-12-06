@@ -12,16 +12,18 @@ import random
 import sys
 
 
-STYLE_PALETTES = {
-    "medieval_stone": {"wood": [112, 74, 46], "metal": [72, 76, 82], "fabric": [156, 46, 46], "stone": [128, 122, 114], "mat_wood": "WoodPlanks", "mat_stone": "Cobblestone"},
-    "japanese_timber": {"wood": [148, 104, 62], "metal": [48, 46, 46], "fabric": [42, 74, 116], "stone": [112, 112, 108], "mat_wood": "Wood", "mat_stone": "Slate"},
-    "cyberpunk_concrete": {"wood": [68, 74, 82], "metal": [46, 52, 62], "fabric": [18, 198, 224], "stone": [84, 88, 96], "mat_wood": "Metal", "mat_stone": "Concrete"},
-    "modern_urban": {"wood": [132, 96, 66], "metal": [62, 66, 74], "fabric": [58, 104, 134], "stone": [164, 160, 154], "mat_wood": "Wood", "mat_stone": "SmoothPlastic"},
-    "desert_sandstone": {"wood": [126, 86, 52], "metal": [168, 128, 62], "fabric": [184, 84, 42], "stone": [196, 166, 122], "mat_wood": "Wood", "mat_stone": "Sandstone"},
-    "scifi_industrial": {"wood": [92, 100, 110], "metal": [64, 72, 82], "fabric": [212, 148, 38], "stone": [114, 122, 132], "mat_wood": "Metal", "mat_stone": "DiamondPlate"},
+CATALOG_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), "furnish_catalog.json")
+
+_DEFAULT_STYLE_PALETTES = {
+    "medieval_stone": {"wood": [112, 74, 46], "metal": [72, 76, 82], "fabric": [156, 46, 46], "stone": [128, 122, 114], "fire": [255, 148, 62], "mat_wood": "WoodPlanks", "mat_stone": "Cobblestone", "mat_metal": "Metal", "mat_fabric": "Fabric", "mat_fire": "Neon"},
+    "japanese_timber": {"wood": [148, 104, 62], "metal": [48, 46, 46], "fabric": [42, 74, 116], "stone": [112, 112, 108], "fire": [255, 178, 86], "mat_wood": "Wood", "mat_stone": "Slate", "mat_metal": "Metal", "mat_fabric": "Fabric", "mat_fire": "Neon"},
+    "cyberpunk_concrete": {"wood": [68, 74, 82], "metal": [46, 52, 62], "fabric": [18, 198, 224], "stone": [84, 88, 96], "fire": [0, 232, 255], "mat_wood": "Metal", "mat_stone": "Concrete", "mat_metal": "Metal", "mat_fabric": "SmoothPlastic", "mat_fire": "Neon"},
+    "modern_urban": {"wood": [132, 96, 66], "metal": [62, 66, 74], "fabric": [58, 104, 134], "stone": [164, 160, 154], "fire": [255, 224, 156], "mat_wood": "Wood", "mat_stone": "SmoothPlastic", "mat_metal": "Metal", "mat_fabric": "Fabric", "mat_fire": "Neon"},
+    "desert_sandstone": {"wood": [126, 86, 52], "metal": [168, 128, 62], "fabric": [184, 84, 42], "stone": [196, 166, 122], "fire": [255, 164, 68], "mat_wood": "Wood", "mat_stone": "Sandstone", "mat_metal": "Metal", "mat_fabric": "Fabric", "mat_fire": "Neon"},
+    "scifi_industrial": {"wood": [92, 100, 110], "metal": [64, 72, 82], "fabric": [212, 148, 38], "stone": [114, 122, 132], "fire": [86, 224, 255], "mat_wood": "Metal", "mat_stone": "DiamondPlate", "mat_metal": "Metal", "mat_fabric": "SmoothPlastic", "mat_fire": "Neon"},
 }
 
-ROOM_ROLES = {
+_DEFAULT_ROOM_ROLES = {
     "tavern": {"wall": ["CounterBar", "CaskRack", "Hearth"], "center": "DiningCluster"},
     "bedroom": {"wall": ["Bed", "Wardrobe", "Chest"], "center": "RugCluster"},
     "study": {"wall": ["Desk", "Bookshelf", "Cabinet"], "center": "ReadingCluster"},
@@ -36,8 +38,8 @@ ROOM_ROLES = {
     "apartment": {"wall": ["Sofa", "Kitchenette", "Bookshelf"], "center": "CoffeeCluster"},
 }
 
-# Footprint templates: (sx, sy, sz, collide, kind_role, tone_key, rot_aligns_wall)
-_WALL_ITEMS = {
+# Footprint templates: (sx, sy, sz, collide, kind_role, tone_key)
+_DEFAULT_WALL_ITEMS = {
     "CounterBar": (9.0, 3.6, 2.6, True, "anchor", "wood"),
     "CaskRack": (5.5, 4.2, 2.4, True, "storage", "wood"),
     "Hearth": (6.0, 5.5, 2.6, True, "anchor", "stone"),
@@ -68,6 +70,93 @@ _WALL_ITEMS = {
     "Sofa": (6.8, 2.8, 2.8, True, "seating", "fabric"),
     "Kitchenette": (7.0, 3.4, 2.4, True, "anchor", "wood"),
 }
+
+_DEFAULT_STREET_CLUSTERS = {
+    "footpath_min_width": 7.5,
+    "band_margin": 2.4,
+    "slot_spacing": 22.0,
+    "cluster_pad": 0.4,
+    "keepout_pad": 0.1,
+    "zfight_min_gap": 0.02,
+    "order": ["market_stall", "seating_nook", "cargo_stack", "lantern_post"],
+    "clusters": {
+        "market_stall": [
+            {"name": "StallCounter", "offset_t": 0.0, "offset_n": 0.0, "y_offset": 1.6, "size": [5.0, 3.2, 2.2], "tone": "wood", "collide": True, "cast_shadow": True, "role": "street_vignette"},
+            {"name": "StallCanopy", "offset_t": 0.0, "offset_n": 0.0, "y_offset": 5.6, "size": [5.6, 0.3, 3.0], "tone": "fabric", "collide": False, "cast_shadow": False, "role": "decor_clutter"},
+            {"name": "StallCrate", "offset_t": 3.8, "offset_n": 0.0, "y_offset": 0.8, "size": [1.8, 1.6, 1.8], "tone": "wood", "collide": True, "cast_shadow": True, "role": "street_vignette"},
+        ],
+        "seating_nook": [
+            {"name": "StreetBench", "offset_t": 0.0, "offset_n": 0.0, "y_offset": 0.9, "size": [4.2, 1.8, 1.6], "tone": "wood", "collide": True, "cast_shadow": True, "role": "street_vignette"},
+            {"name": "PlanterBox", "offset_t": 3.4, "offset_n": 0.0, "y_offset": 1.0, "size": [1.6, 2.0, 1.6], "tone": "stone", "collide": True, "cast_shadow": True, "role": "street_vignette"},
+        ],
+        "cargo_stack": [
+            {"name": "CargoCrateA", "offset_t": 0.0, "offset_n": 0.0, "y_offset": 1.1, "size": [2.4, 2.2, 2.4], "tone": "wood", "collide": True, "cast_shadow": True, "role": "street_vignette"},
+            {"name": "CargoBarrel", "offset_t": 2.5, "offset_n": 0.0, "y_offset": 0.95, "size": [1.6, 1.9, 1.6], "tone": "metal", "mat_tone": "wood", "collide": True, "cast_shadow": True, "role": "street_vignette"},
+            {"name": "CargoTarp", "offset_t": 0.0, "offset_n": 0.0, "y_offset": 2.31, "size": [2.0, 0.14, 2.0], "tone": "fabric", "collide": False, "cast_shadow": False, "role": "decor_clutter"},
+        ],
+        "lantern_post": [
+            {"name": "LampPost", "offset_t": 0.0, "offset_n": 0.0, "y_offset": 5.0, "size": [1.0, 10.0, 1.0], "tone": "metal", "collide": True, "cast_shadow": True, "role": "street_vignette"},
+            {"name": "LampLantern", "offset_t": 0.0, "offset_n": 0.0, "y_offset": 10.45, "size": [1.4, 0.8, 1.4], "tone": "fire", "collide": False, "cast_shadow": False, "role": "decor_clutter"},
+        ],
+    },
+}
+
+
+def load_catalog(path=None):
+    """Load shared furnish catalog JSON (palettes, room roles, street clusters, prop meshes) with defaults."""
+    target = path or CATALOG_PATH
+    raw = {}
+    if target and os.path.isfile(target):
+        try:
+            with open(target, encoding="utf-8") as fh:
+                parsed = json.load(fh)
+                if isinstance(parsed, dict):
+                    raw = parsed
+        except (OSError, ValueError):
+            raw = {}
+
+    styles = dict(_DEFAULT_STYLE_PALETTES)
+    if isinstance(raw.get("styles"), dict):
+        for k, v in raw["styles"].items():
+            if isinstance(v, dict):
+                merged = dict(_DEFAULT_STYLE_PALETTES.get(k, _DEFAULT_STYLE_PALETTES["medieval_stone"]))
+                merged.update(v)
+                styles[k] = merged
+
+    room_roles = dict(_DEFAULT_ROOM_ROLES)
+    if isinstance(raw.get("room_roles"), dict):
+        for k, v in raw["room_roles"].items():
+            if isinstance(v, dict) and "wall" in v and "center" in v:
+                room_roles[k] = v
+
+    wall_items = dict(_DEFAULT_WALL_ITEMS)
+    if isinstance(raw.get("wall_items"), dict):
+        for k, v in raw["wall_items"].items():
+            if isinstance(v, dict) and isinstance(v.get("size"), list) and len(v["size"]) == 3:
+                sx, sy, sz = [float(x) for x in v["size"]]
+                wall_items[k] = (sx, sy, sz, bool(v.get("collide", True)), str(v.get("role", "furniture")), str(v.get("tone", "wood")))
+
+    street_clusters = dict(_DEFAULT_STREET_CLUSTERS)
+    if isinstance(raw.get("street_clusters"), dict):
+        street_clusters.update(raw["street_clusters"])
+
+    prop_meshes = raw.get("prop_meshes") if isinstance(raw.get("prop_meshes"), dict) else {}
+
+    return {
+        "styles": styles,
+        "room_roles": room_roles,
+        "wall_items": wall_items,
+        "street_clusters": street_clusters,
+        "prop_meshes": prop_meshes,
+    }
+
+
+_CATALOG = load_catalog()
+STYLE_PALETTES = _CATALOG["styles"]
+ROOM_ROLES = _CATALOG["room_roles"]
+_WALL_ITEMS = _CATALOG["wall_items"]
+STREET_CLUSTERS = _CATALOG["street_clusters"]
+PROP_MESHES = _CATALOG["prop_meshes"]
 
 
 def _yaw_matrix(deg):
@@ -144,6 +233,22 @@ def build_room_keepouts(room, walk_width=4.5, door_pad_depth=4.5):
     return keepouts
 
 
+def _resolve_tone(pal, tone, mat_tone=None):
+    color = pal.get(tone) or pal["wood"]
+    mk = mat_tone or tone
+    if mk == "stone":
+        mat = pal.get("mat_stone", "Cobblestone")
+    elif mk == "metal":
+        mat = pal.get("mat_metal", "Metal")
+    elif mk in ("fabric", "cloth"):
+        mat = pal.get("mat_fabric", "Fabric")
+    elif mk == "fire":
+        mat = pal.get("mat_fire", "Neon")
+    else:
+        mat = pal.get("mat_wood", "WoodPlanks")
+    return mat, list(color)
+
+
 def _make_part(name, pos, size, yaw, material, color, collide=True, cast_shadow=True, role="furniture", cluster=None):
     p = {
         "name": name,
@@ -161,6 +266,9 @@ def _make_part(name, pos, size, yaw, material, color, collide=True, cast_shadow=
     }
     if cluster:
         p["cluster"] = cluster
+    mesh_info = PROP_MESHES.get(name)
+    if isinstance(mesh_info, dict) and mesh_info.get("mesh"):
+        p["propMesh"] = mesh_info["mesh"]
     return p
 
 
@@ -313,11 +421,16 @@ def dress_street(segments, style="medieval_stone", seed=1, footpath_width=7.5):
         seg_geom.append((sidx, width, y, ax, az, length, tx, tz, nx, nz, yaw))
 
     # Pass 2: place clustered vignettes along outer edges clear of every junction and doorway
-    for sidx, width, y, ax, az, length, tx, tz, nx, nz, yaw in seg_geom:
+    band_margin = float(STREET_CLUSTERS.get("band_margin", 2.4))
+    slot_spacing = float(STREET_CLUSTERS.get("slot_spacing", 22.0))
+    cluster_pad = float(STREET_CLUSTERS.get("cluster_pad", 0.4))
+    keepout_pad = float(STREET_CLUSTERS.get("keepout_pad", 0.1))
+    cluster_kinds = tuple(STREET_CLUSTERS.get("order") or ("market_stall", "seating_nook", "cargo_stack", "lantern_post"))
+    cluster_defs = STREET_CLUSTERS.get("clusters") or _DEFAULT_STREET_CLUSTERS["clusters"]
 
-        band_offset = half_foot + 2.4
-        cluster_kinds = ("market_stall", "seating_nook", "cargo_stack", "lantern_post")
-        n_slots = max(1, int(length // 22.0))
+    for sidx, width, y, ax, az, length, tx, tz, nx, nz, yaw in seg_geom:
+        band_offset = half_foot + band_margin
+        n_slots = max(1, int(length // slot_spacing))
         for slot in range(n_slots):
             s_dist = (slot + 0.5) * (length / n_slots)
             side_sgn = -1.0 if (slot % 2 == 0) else 1.0
@@ -330,32 +443,27 @@ def dress_street(segments, style="medieval_stone", seed=1, footpath_width=7.5):
 
             cname = f"{kind}_{sidx}_{slot}"
             cands = []
-            if kind == "market_stall":
-                cands.append(_make_part("StallCounter", (cx, y + 1.6, cz), (5.0, 3.2, 2.2), yaw,
-                                        pal["mat_wood"], pal["wood"], True, True, "street_vignette", cname))
-                cands.append(_make_part("StallCanopy", (cx, y + 5.6, cz), (5.6, 0.3, 3.0), yaw,
-                                        "Fabric", pal["fabric"], False, False, "decor_clutter", cname))
-                cands.append(_make_part("StallCrate", (cx + tx * 3.8, y + 0.8, cz + tz * 3.8), (1.8, 1.6, 1.8), yaw,
-                                        pal["mat_wood"], pal["wood"], True, True, "street_vignette", cname))
-            elif kind == "seating_nook":
-                cands.append(_make_part("StreetBench", (cx, y + 0.9, cz), (4.2, 1.8, 1.6), yaw,
-                                        pal["mat_wood"], pal["wood"], True, True, "street_vignette", cname))
-                cands.append(_make_part("PlanterBox", (cx + tx * 3.4, y + 1.0, cz + tz * 3.4), (1.6, 2.0, 1.6), yaw,
-                                        pal["mat_stone"], pal["stone"], True, True, "street_vignette", cname))
-            elif kind == "cargo_stack":
-                cands.append(_make_part("CargoCrateA", (cx, y + 1.1, cz), (2.4, 2.2, 2.4), yaw,
-                                        pal["mat_wood"], pal["wood"], True, True, "street_vignette", cname))
-                cands.append(_make_part("CargoBarrel", (cx + tx * 2.5, y + 0.95, cz + tz * 2.5), (1.6, 1.9, 1.6), yaw,
-                                        pal["mat_wood"], pal["metal"], True, True, "street_vignette", cname))
-            else:  # lantern_post
-                cands.append(_make_part("LampPost", (cx, y + 5.0, cz), (1.0, 10.0, 1.0), yaw,
-                                        "Metal", pal["metal"], True, True, "street_vignette", cname))
+            for tpl in cluster_defs.get(kind) or []:
+                off_t = float(tpl.get("offset_t", 0.0))
+                off_n = float(tpl.get("offset_n", 0.0))
+                px = cx + tx * off_t + nx * side_sgn * off_n
+                pz = cz + tz * off_t + nz * side_sgn * off_n
+                sz = tpl["size"]
+                py = y + float(tpl.get("y_offset", sz[1] * 0.5))
+                mat, col = _resolve_tone(pal, tpl.get("tone", "wood"), tpl.get("mat_tone"))
+                p_role = tpl.get("role", "street_vignette")
+                col_flag = bool(tpl.get("collide", True)) and p_role != "decor_clutter"
+                sh_flag = bool(tpl.get("cast_shadow", True)) and col_flag
+                cands.append(_make_part(
+                    tpl["name"], (px, py, pz), sz, yaw, mat, col,
+                    col_flag, sh_flag, p_role, cname,
+                ))
 
             # Commit cluster only if colliding pieces stay strictly outside keepouts & existing clusters
             col_rects = [_rect_aabb_part(p) for p in cands if p["collide"]]
-            ok = all(
-                not any(_rects_overlap(cr, k["rect"], pad=0.1) for k in keepouts)
-                and not any(_rects_overlap(cr, pr, pad=0.4) for pr in placed_rects)
+            ok = bool(cands) and all(
+                not any(_rects_overlap(cr, k["rect"], pad=keepout_pad) for k in keepouts)
+                and not any(_rects_overlap(cr, pr, pad=cluster_pad) for pr in placed_rects)
                 for cr in col_rects
             )
             if ok:
