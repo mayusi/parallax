@@ -1,0 +1,52 @@
+{
+  "schema": 1,
+  "supported_kinds": [
+    "sprite",
+    "beam",
+    "mesh",
+    "decal",
+    "light",
+    "debris",
+    "screen",
+    "impact",
+    "shake",
+    "fov",
+    "sound",
+    "glow",
+    "trail",
+    "highlight",
+    "world",
+    "crater",
+    "lens",
+    "swarm"
+  ],
+  "supported_mesh_materials": [
+    "Neon",
+    "ForceField",
+    "Glass",
+    "SmoothPlastic"
+  ],
+  "banned_features": {
+    "mesh.erode": "Roblox ignores per-vertex alpha on runtime meshes; use a baked dissolve flipbook via kit/vfx/dissolve.py instead.",
+    "mesh.seq_pivot_base": "Use pivot: \"origin\" on mesh sequences so Roblox MeshPart bounds match the browser player.",
+    "mesh.vertex_fade": "Roblox ignores per-vertex alpha (params.fadeIn / params.fadeOut / params.fadeSides) on runtime meshes; bake edge fades into a SurfaceAppearance texture or dissolve flipbook instead."
+  },
+  "parity_warnings": {
+    "mesh.texture_without_surface": "Roblox ignores MeshPart.TextureID alpha unless SurfaceAppearance (surface) is set; strictParity renders texture alpha as 1.0."
+  },
+  "tonemapping": {
+    "operator": "aces_filmic_narkowicz",
+    "exposure": 1.0,
+    "bloom_threshold": 1.0,
+    "bloom_knee": 0.4,
+    "bloom_strength": 0.85,
+    "gamma": 2.2
+  },
+  "parity_thresholds": {
+    "luminance_ratio_min": 0.72,
+    "luminance_ratio_max": 1.38,
+    "p95_highlight_delta_max": 32.0,
+    "clipped_white_delta_max": 0.05,
+    "min_ssim": 0.78
+  }
+}

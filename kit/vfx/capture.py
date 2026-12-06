@@ -38,6 +38,7 @@ from PIL import Image, ImageDraw
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from gameroot import active_game, game_root  # noqa: E402  (one rule for every kit/vfx tool: card t6rx)
+import look_gate  # noqa: E402
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "tools"))
 import studio_capture  # noqa: E402  (the shared Studio capture bridge, card 4s96)
@@ -55,6 +56,7 @@ class Session:
         self.frames = {}  # view -> [(i, t, path)]
         self.thumb = 340
         self.metrics = None
+        self.look_gate = {}
         self.lock = threading.Lock()
         self.done = threading.Event()
         os.makedirs(os.path.join(out, name), exist_ok=True)
@@ -105,14 +107,10 @@ class Session:
         self.frames.setdefault(view, []).append((i, t, path))
         return path
 
-    def stages(self):
-        """The preset's clock: its hits (hitstop at + the effect time each spans) and its duration - the LIFECYCLE sheet
-        stages every frame by it. Read from the EXPANDED bundle the page plays (build/vfx/play/<name>.json: parts' hitstops
-        and beat expressions resolved, the variant applied - review 2026-10-23), else the raw preset; None without either.
-        A Studio booth run of a preset is staged the same way (its frames carry the effect clock too)."""
+    def _preset(self):
+        """Load the expanded bundle preset (preferred) or raw preset dict for this capture session."""
         job = getattr(self, "job", None) or {}
         run = re.sub(r"_play$", "", self.name or "")  # the run's own bundle first: evolve / variant / blockout / --with runs
-        p = None
         for key in [k for k in (run, job.get("name"), job.get("preset")) if k]:
             path = os.path.join(play_dir(), key + ".json")
             try:
@@ -120,17 +118,22 @@ class Session:
             except (OSError, ValueError):
                 continue
             if isinstance(d, dict) and isinstance(d.get("preset"), dict):
-                p = d["preset"]
-                break
-        if p is None:  # no bundle: the raw preset (its own clock, unexpanded)
-            for key in [k for k in (job.get("preset"), job.get("name")) if k]:
-                try:
-                    d = json.load(open(os.path.join("assets", "effects", re.sub(r"@.*$", "", key) + ".json"), encoding="utf-8"))
-                except (OSError, ValueError):
-                    continue
-                if isinstance(d, dict):
-                    p = d
-                    break
+                return d["preset"]
+        for key in [k for k in (job.get("preset"), job.get("name")) if k]:
+            try:
+                d = json.load(open(os.path.join("assets", "effects", re.sub(r"@.*$", "", key) + ".json"), encoding="utf-8"))
+            except (OSError, ValueError):
+                continue
+            if isinstance(d, dict):
+                return d
+        return None
+
+    def stages(self):
+        """The preset's clock: its hits (hitstop at + the effect time each spans) and its duration - the LIFECYCLE sheet
+        stages every frame by it. Read from the EXPANDED bundle the page plays (build/vfx/play/<name>.json: parts' hitstops
+        and beat expressions resolved, the variant applied - review 2026-10-23), else the raw preset; None without either.
+        A Studio booth run of a preset is staged the same way (its frames carry the effect clock too)."""
+        p = self._preset()
         if not p:
             return None
         beats, hits = p.get("beats") or {}, []
@@ -155,7 +158,10 @@ class Session:
 
     def finish(self):
         sheets = []
+        preset = self._preset() or {}
         st = self.stages()
+        frames_dir = os.path.join(self.out, self.name)
+        self.look_gate = {}
         for view, frames in self.frames.items():
             frames.sort()
             if st:
@@ -226,7 +232,26 @@ class Session:
                     entry["video"] = mp4.replace("\\", "/")
                 except (OSError, subprocess.SubprocessError) as e:
                     entry["video_error"] = str(e)
+            try:
+                eval_fps = float(getattr(self, "video_fps", None) or self.fps or 24.0)
+                lg = look_gate.evaluate(preset, frames_dir=frames_dir, view=view, fps=eval_fps)
+                entry["look_gate"] = lg
+                self.look_gate[view] = lg
+            except Exception:  # noqa: BLE001
+                pass
             sheets.append(entry)
+        if self.metrics is not None and self.look_gate:
+            self.metrics["look_gate"] = self.look_gate
+            views_map = self.metrics.get("views")
+            if isinstance(views_map, dict):
+                for view, lg in self.look_gate.items():
+                    if isinstance(views_map.get(view), dict):
+                        views_map[view]["look_gate"] = lg
+            try:
+                with open(os.path.join(self.out, f"{self.name}.metrics.json"), "w", encoding="utf-8") as fh:
+                    json.dump(self.metrics, fh, indent=1)
+            except OSError:
+                pass
         if len(sheets) > 1:  # every view in one picture: one look covers the whole run
             ims = [Image.open(e["sheet"]) for e in sheets]
             W = max(i.width for i in ims)
@@ -559,14 +584,17 @@ def serve(name, port, out, crop, fps, job, focus=True):
     sheets = s.finish()
     tagged = getattr(s, "tagged", 0)  # the bake of impact frames posts tagged stills, no sheet, no metrics
     ok = finished and (bool(sheets) or s.metrics is not None or tagged > 0)
-    print(json.dumps({
+    payload = {
         "schema": 1,
         "status": "pass" if ok else "fail",
         "summary": (f"{tagged} impact frame(s) baked" if tagged and not sheets else f"{sum(x['frames'] for x in sheets if x['view'] != 'all')} frame(s) captured in {len([x for x in sheets if x['view'] != 'all'])} view(s)") if ok else "no /done within 15 min (did the booth bundle run in Studio?)",
         "next_action": f"LOOK at {', '.join(x['sheet'] for x in sheets)}" if ok else "run the booth bundle in Studio (Studio MCP execute_luau, Edit)",
         "sheets": sheets,
         "metrics": os.path.join(out, f"{name}.metrics.json").replace("\\", "/") if s.metrics is not None else None,
-    }))
+    }
+    if s.look_gate:
+        payload["look_gate"] = s.look_gate
+    print(json.dumps(payload))
     return 0 if ok else 1
 
 

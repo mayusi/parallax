@@ -1,0 +1,246 @@
+{
+  "schema": 1,
+  "_help": "Pre-baked static MeshPart VFX shell library (kit/vfx/shell_library.py). Upload each .obj/.fbx in Studio and set assetId.",
+  "shells": {
+    "slash_crescent": {
+      "name": "slash_crescent",
+      "file": "build/vfxshells/slash_crescent.obj",
+      "assetId": "",
+      "tris": 640,
+      "verts": 205,
+      "native": [
+        2.0463,
+        0.05,
+        1.1228
+      ],
+      "uvScrollAxis": "u",
+      "doubleSided": true,
+      "pivot": "center"
+    },
+    "beam_cone": {
+      "name": "beam_cone",
+      "file": "build/vfxshells/beam_cone.obj",
+      "assetId": "",
+      "tris": 1024,
+      "verts": 297,
+      "native": [
+        2.0,
+        1.0,
+        2.0
+      ],
+      "uvScrollAxis": "v",
+      "doubleSided": true,
+      "pivot": "base"
+    },
+    "shockwave_ring": {
+      "name": "shockwave_ring",
+      "file": "build/vfxshells/shockwave_ring.obj",
+      "assetId": "",
+      "tris": 384,
+      "verts": 147,
+      "native": [
+        2.0,
+        0.05,
+        2.0
+      ],
+      "uvScrollAxis": "v",
+      "doubleSided": true,
+      "pivot": "center"
+    },
+    "shockwave_dome": {
+      "name": "shockwave_dome",
+      "file": "build/vfxshells/shockwave_dome.obj",
+      "assetId": "",
+      "tris": 1280,
+      "verts": 363,
+      "native": [
+        2.0,
+        1.0,
+        2.0
+      ],
+      "uvScrollAxis": "v",
+      "doubleSided": true,
+      "pivot": "center"
+    },
+    "vortex_spiral": {
+      "name": "vortex_spiral",
+      "file": "build/vfxshells/vortex_spiral.obj",
+      "assetId": "",
+      "tris": 576,
+      "verts": 219,
+      "native": [
+        1.8875,
+        1.24,
+        1.775
+      ],
+      "uvScrollAxis": "u",
+      "doubleSided": true,
+      "pivot": "base"
+    },
+    "lightning_bolt": {
+      "name": "lightning_bolt",
+      "file": "build/vfxshells/lightning_bolt.obj",
+      "assetId": "",
+      "tris": 384,
+      "verts": 119,
+      "native": [
+        0.5509,
+        1.0,
+        0.5944
+      ],
+      "uvScrollAxis": "v",
+      "doubleSided": true,
+      "pivot": "base"
+    },
+    "aura_crown": {
+      "name": "aura_crown",
+      "file": "build/vfxshells/aura_crown.obj",
+      "assetId": "",
+      "tris": 512,
+      "verts": 320,
+      "native": [
+        1.9596,
+        0.9974,
+        1.9855
+      ],
+      "uvScrollAxis": "v",
+      "doubleSided": true,
+      "pivot": "base"
+    },
+    "ground_crack_disc": {
+      "name": "ground_crack_disc",
+      "file": "build/vfxshells/ground_crack_disc.obj",
+      "assetId": "",
+      "tris": 576,
+      "verts": 185,
+      "native": [
+        2.0,
+        0.05,
+        2.0
+      ],
+      "uvScrollAxis": "none",
+      "doubleSided": true,
+      "pivot": "center"
+    },
+    "slash_double_arc": {
+      "name": "slash_double_arc",
+      "file": "build/vfxshells/slash_double_arc.obj",
+      "assetId": "",
+      "tris": 912,
+      "verts": 301,
+      "native": [
+        2.06,
+        0.145,
+        1.1464
+      ],
+      "uvScrollAxis": "u",
+      "doubleSided": true,
+      "pivot": "center"
+    },
+    "slash_thrust_lance": {
+      "name": "slash_thrust_lance",
+      "file": "build/vfxshells/slash_thrust_lance.obj",
+      "assetId": "",
+      "tris": 1344,
+      "verts": 400,
+      "native": [
+        1.12,
+        2.0,
+        1.12
+      ],
+      "uvScrollAxis": "v",
+      "doubleSided": true,
+      "pivot": "base"
+    },
+    "beam_cylinder_ribbed": {
+      "name": "beam_cylinder_ribbed",
+      "file": "build/vfxshells/beam_cylinder_ribbed.obj",
+      "assetId": "",
+      "tris": 2048,
+      "verts": 561,
+      "native": [
+        2.0,
+        1.0,
+        2.0
+      ],
+      "uvScrollAxis": "v",
+      "doubleSided": true,
+      "pivot": "base"
+    },
+    "shockwave_torus": {
+      "name": "shockwave_torus",
+      "file": "build/vfxshells/shockwave_torus.obj",
+      "assetId": "",
+      "tris": 1728,
+      "verts": 481,
+      "native": [
+        2.0,
+        0.4,
+        2.0
+      ],
+      "uvScrollAxis": "u",
+      "doubleSided": true,
+      "pivot": "center"
+    },
+    "ground_crater_bowl": {
+      "name": "ground_crater_bowl",
+      "file": "build/vfxshells/ground_crater_bowl.obj",
+      "assetId": "",
+      "tris": 1440,
+      "verts": 407,
+      "native": [
+        2.0,
+        0.5533,
+        2.0
+      ],
+      "uvScrollAxis": "v",
+      "doubleSided": true,
+      "pivot": "center"
+    },
+    "impact_starburst": {
+      "name": "impact_starburst",
+      "file": "build/vfxshells/impact_starburst.obj",
+      "assetId": "",
+      "tris": 336,
+      "verts": 224,
+      "native": [
+        1.8568,
+        1.7539,
+        1.6772
+      ],
+      "uvScrollAxis": "v",
+      "doubleSided": true,
+      "pivot": "center"
+    },
+    "energy_sphere_layered": {
+      "name": "energy_sphere_layered",
+      "file": "build/vfxshells/energy_sphere_layered.obj",
+      "assetId": "",
+      "tris": 1920,
+      "verts": 550,
+      "native": [
+        2.0,
+        2.0,
+        2.0
+      ],
+      "uvScrollAxis": "u",
+      "doubleSided": true,
+      "pivot": "center"
+    },
+    "wind_ribbon_wrap": {
+      "name": "wind_ribbon_wrap",
+      "file": "build/vfxshells/wind_ribbon_wrap.obj",
+      "assetId": "",
+      "tris": 768,
+      "verts": 297,
+      "native": [
+        1.9845,
+        1.4,
+        1.9304
+      ],
+      "uvScrollAxis": "u",
+      "doubleSided": true,
+      "pivot": "base"
+    }
+  }
+}

@@ -6,67 +6,9 @@
 // Record mode (?record=1&view=cine&fps=24): steps the clock deterministically and POSTs every frame + the metrics to
 // the kit's local capture server, which writes the mp4, the contact sheet and <name>.metrics.json.
 import * as THREE from "/lib/vendor/three.module.js";
+import { numAt, isSeq, rgb, colorAt, vecAt, rangeRand, ease, mulberry } from "./curves.js";
 
 const Q = Object.fromEntries(new URL(location.href).searchParams.entries());
-
-// ---------------------------------------------------------------- sequences (the same shapes as VfxStage.luau)
-function numAt(v, u, dflt, e) { // e in [-1, 1]: this particle's draw inside each keypoint's envelope {t, v, envelope} (Roblox's)
-  if (v == null) return dflt;
-  if (typeof v === "number") return v;
-  const at = (q) => q[1] + (e && q[2] ? q[2] * e : 0);
-  for (let i = 0; i < v.length - 1; i++) {
-    const a = v[i], b = v[i + 1];
-    if (u <= b[0]) {
-      const k = b[0] > a[0] ? (u - a[0]) / (b[0] - a[0]) : 0;
-      return at(a) + (at(b) - at(a)) * Math.min(Math.max(k, 0), 1);
-    }
-  }
-  return at(v[v.length - 1]);
-}
-function isSeq(v) { return Array.isArray(v) && Array.isArray(v[0]); }
-function rgb(c, palette) {
-  if (typeof c === "string") c = (palette && palette[c]) || [255, 0, 255];
-  return new THREE.Color(c[0] / 255, c[1] / 255, c[2] / 255);
-}
-function colorAt(v, u, palette) {
-  if (v == null) return new THREE.Color(1, 1, 1);
-  if (!isSeq(v)) return rgb(v, palette);
-  for (let i = 0; i < v.length - 1; i++) {
-    const a = v[i], b = v[i + 1];
-    if (u <= b[0]) {
-      const k = b[0] > a[0] ? (u - a[0]) / (b[0] - a[0]) : 0;
-      return rgb(a[1], palette).lerp(rgb(b[1], palette), Math.min(Math.max(k, 0), 1));
-    }
-  }
-  return rgb(v[v.length - 1][1], palette);
-}
-function vecAt(v, u) {
-  const toV = (x) => (typeof x === "number" ? new THREE.Vector3(x, x, x) : new THREE.Vector3(x[0], x[1], x[2]));
-  if (typeof v === "number" || (Array.isArray(v) && typeof v[0] === "number")) return toV(v);
-  for (let i = 0; i < v.length - 1; i++) {
-    const a = v[i], b = v[i + 1];
-    if (u <= b[0]) {
-      const k = b[0] > a[0] ? (u - a[0]) / (b[0] - a[0]) : 0;
-      return toV(a[1]).lerp(toV(b[1]), Math.min(Math.max(k, 0), 1));
-    }
-  }
-  return toV(v[v.length - 1][1]);
-}
-function rangeRand(v, rng) {
-  if (v == null) return 0;
-  if (typeof v === "number") return v;
-  return v[0] + (v[1] - v[0]) * rng();
-}
-function ease(k, style) {
-  k = Math.min(Math.max(k, 0), 1);
-  if (style === "in") return k * k;
-  if (style === "linear") return k;
-  return 1 - (1 - k) * (1 - k) * (1 - k);
-}
-function mulberry(seed) { // a small deterministic rng (record mode must be repeatable)
-  let a = seed >>> 0;
-  return () => { a = (a + 0x6d2b79f5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
-}
 const v3 = (a) => new THREE.Vector3(a[0], a[1], a[2]);
 // calibration multipliers (brightness curves measured against the Roblox booth; see kit/vfx/calibrate.py)
 const CAL_DEFAULT = Object.freeze({ sprite: 0.4, beam: 0.7, light: 18 }); // rounds 3-9 (hand-set): the charge phase follows sprites, the hit follows beams, the base is the arena
@@ -727,8 +669,9 @@ function gridAlpha(p, u, v) {
   if (p.fadeSides) a *= Math.pow(Math.max(Math.sin(Math.PI * u), 0), p.fadeSides);
   return a;
 }
-function fadeGeo(g, p) {
-  if (!(p.fadeIn || p.fadeOut || p.fadeSides) || !g.userData.uvg) return;
+function fadeGeo(g, p, strictParity = true) {
+  // Roblox ignores EditableMesh per-vertex alpha; suppress fadeIn/fadeOut/fadeSides under strictParity
+  if (strictParity || !(p.fadeIn || p.fadeOut || p.fadeSides) || !g.userData.uvg) return;
   const uvg = g.userData.uvg, col = [];
   for (let k = 0; k < uvg.length; k += 2) col.push(1, 1, 1, gridAlpha(p, uvg[k], uvg[k + 1]));
   g.setAttribute("color", new THREE.Float32BufferAttribute(col, 4));
@@ -870,6 +813,50 @@ const SHAPES = {
     return mergeGeo(list); },
   Ball: () => new THREE.SphereGeometry(0.5, 24, 12), Block: () => new THREE.BoxGeometry(1, 1, 1), Cylinder: () => new THREE.CylinderGeometry(0.5, 0.5, 1, 24),
 };
+// Static pre-baked shell OBJ loader (matches kit/vfx/shell_library.py Wavefront OBJ output):
+// accepts raw OBJ text or an object { obj | text } from bundle.shells[el.shell].
+export function parseShellObj(raw) {
+  const text = typeof raw === "string" ? raw : (raw && typeof raw === "object" ? (raw.obj || raw.text || "") : "");
+  if (typeof text !== "string" || !text.trim()) return null;
+  const v = [], vt = [], pos = [], uv = [];
+  for (const rawLine of text.split(/\r?\n/)) {
+    const s = rawLine.trim();
+    if (!s || s.startsWith("#")) continue;
+    const parts = s.split(/\s+/);
+    const tag = parts[0];
+    if (tag === "v" && parts.length >= 4) {
+      v.push([parseFloat(parts[1]), parseFloat(parts[2]), parseFloat(parts[3])]);
+    } else if (tag === "vt" && parts.length >= 3) {
+      vt.push([parseFloat(parts[1]), parseFloat(parts[2])]);
+    } else if (tag === "f" && parts.length >= 4) {
+      const face = [];
+      for (let k = 1; k < parts.length; k++) {
+        const tok = parts[k].split("/");
+        let vi = parseInt(tok[0], 10);
+        if (!Number.isFinite(vi)) continue;
+        vi = vi < 0 ? v.length + vi : vi - 1;
+        let ti = tok.length > 1 && tok[1] !== "" ? parseInt(tok[1], 10) : NaN;
+        if (Number.isFinite(ti)) ti = ti < 0 ? vt.length + ti : ti - 1;
+        face.push([vi, Number.isFinite(ti) ? ti : -1]);
+      }
+      for (let k = 1; k + 1 < face.length; k++) {
+        for (const [vi, ti] of [face[0], face[k], face[k + 1]]) {
+          const pt = v[vi];
+          if (!pt) continue;
+          pos.push(pt[0], pt[1], pt[2]);
+          const t = ti >= 0 && vt[ti] ? vt[ti] : [0, 0];
+          uv.push(t[0], t[1]);
+        }
+      }
+    }
+  }
+  if (!pos.length) return null;
+  const g = new THREE.BufferGeometry();
+  g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
+  g.setAttribute("uv", new THREE.Float32BufferAttribute(uv, 2));
+  g.computeVertexNormals();
+  return g;
+}
 let TOON_RAMP = null; // three flat tone bands for cel-shaded solids
 function toonRamp() { if (!TOON_RAMP) { const d = new Uint8Array([70, 70, 70, 255, 160, 160, 160, 255, 255, 255, 255, 255]); TOON_RAMP = new THREE.DataTexture(d, 3, 1, THREE.RGBAFormat); TOON_RAMP.minFilter = TOON_RAMP.magFilter = THREE.NearestFilter; TOON_RAMP.needsUpdate = true; } return TOON_RAMP; }
 class MeshLayer {
@@ -877,16 +864,21 @@ class MeshLayer {
     this.p = player; this.el = el;
     const shape = el.shape || "ring";
     const params = shape === "seq" ? Object.assign({}, el.params, { data: (player.bundle.seq || {})[(el.params || {}).seq] }) : (el.params || {});
-    const geo = (SHAPES[shape] || SHAPES.ring)(params);
-    fadeGeo(geo, params);
-    if (shape === "seq" && params.data && params.data.frames.length > 1) this.seq = params;
+    const shellEntry = el.shell && player.bundle && player.bundle.shells ? player.bundle.shells[el.shell] : null;
+    const shellGeo = shellEntry ? parseShellObj(shellEntry) : null;
+    const geo = shellGeo || (SHAPES[shape] || SHAPES.ring)(params);
+    fadeGeo(geo, params, player.strictParity);
+    if (!shellGeo && shape === "seq" && params.data && params.data.frames.length > 1) this.seq = params;
     geo.computeBoundingBox(); const bb = geo.boundingBox; this.native = new THREE.Vector3().subVectors(bb.max, bb.min); this.center = new THREE.Vector3().addVectors(bb.max, bb.min).multiplyScalar(0.5);
-    if (SHAPES[shape] === SHAPES.Ball || SHAPES[shape] === SHAPES.Block || SHAPES[shape] === SHAPES.Cylinder) this.native.set(1, 1, 1);
+    if (!shellGeo && (SHAPES[shape] === SHAPES.Ball || SHAPES[shape] === SHAPES.Block || SHAPES[shape] === SHAPES.Cylinder)) this.native.set(1, 1, 1);
     const mat = el.material || "Neon";
     let tex = player.bundle.blockout ? null : texture(player.bundle, el.texture); // blockout: plain shapes
     if (tex && (el.uvScroll || el.flipbook)) { // its own copy (its own offset / cell): the cached texture is shared by every layer
       tex = loadTex(player.bundle.textures[el.texture].url); tex.colorSpace = THREE.SRGBColorSpace; tex.wrapS = tex.wrapT = THREE.RepeatWrapping; }
     this.solid = mat === "Glass" || mat === "SmoothPlastic" || !!el.toon;
+    // Roblox Future rendering never GPU additive-blends MeshParts: under strictParity, use NormalBlending + linear emissive boost into Bloom
+    const useAdditive = !player.strictParity && (mat === "Neon" || mat === "ForceField") && el.surface == null;
+    this.parityEmissive = !this.solid && player.strictParity && (mat === "Neon" || mat === "ForceField") && el.surface == null;
     this.mat = el.toon // cel-shaded: flat tone bands, no gradients (a drawn object)
       ? new THREE.MeshToonMaterial({ map: tex, transparent: true, side: THREE.DoubleSide, color: 0xffffff, gradientMap: toonRamp(), emissive: 0x000000 })
       : this.solid && el.reflectance > 0 // a MIRROR (liquid metal, chrome): the engine's part Reflectance mirrors the sky -
@@ -896,23 +888,33 @@ class MeshLayer {
       : this.solid // a solid (ice, stone) is lit and faceted, with a little self-light so it reads at night
       ? new THREE.MeshLambertMaterial({ map: tex, transparent: true, side: THREE.DoubleSide, color: 0xffffff, flatShading: !el.smooth, emissive: 0x000000 }) // `smooth`: a cloud lobe, not a faceted stone (the engine's mesh normals are smooth anyway)
       : new THREE.MeshBasicMaterial({ map: tex, transparent: true, depthWrite: false, side: THREE.DoubleSide, color: 0xffffff, vertexColors: !!geo.attributes.color,
-        // a `surface` layer is a SurfaceAppearance in the game (AlphaMode Transparency + EmissiveMask): it BLENDS, it does
-        // not add - drawn additive here it washed its cel bands to white over anything behind it (flame_arc round 7)
-        blending: (mat === "Neon" || mat === "ForceField") && el.surface == null ? THREE.AdditiveBlending : THREE.NormalBlending });
-    if (mat === "ForceField" && el.surface == null && !this.solid) { // the engine's ForceField glows at GRAZING angles (a fresnel
-      // edge, faint face-on) - drawn as a flat additive fill, a VfxTech `rim` shell painted its whole mesh (magma_mantle r2, 2026-10-25)
+        blending: useAdditive ? THREE.AdditiveBlending : THREE.NormalBlending });
+    const forceFieldFresnel = mat === "ForceField" && el.surface == null && !this.solid;
+    const suppressTexAlpha = !!(player.strictParity && el.texture != null && el.surface == null);
+    if (forceFieldFresnel || suppressTexAlpha) {
+      this.mat.customProgramCacheKey = () => `mesh_${forceFieldFresnel ? "ff" : ""}_${suppressTexAlpha ? "noa" : ""}`;
       this.mat.onBeforeCompile = (sh) => {
-        sh.vertexShader = sh.vertexShader.replace("#include <common>", "#include <common>\nvarying float vFres;")
-          .replace("#include <project_vertex>", "#include <project_vertex>\nvFres = abs(dot(normalize(normalMatrix * normal), normalize(-mvPosition.xyz)));");
-        sh.fragmentShader = sh.fragmentShader.replace("#include <common>", "#include <common>\nvarying float vFres;")
-          .replace("#include <dithering_fragment>", "#include <dithering_fragment>\n gl_FragColor.rgb *= 0.12 + 0.88 * pow(1.0 - vFres, 2.5);");
+        if (suppressTexAlpha) {
+          // Roblox ignores MeshPart.TextureID alpha without SurfaceAppearance (el.surface)
+          sh.fragmentShader = sh.fragmentShader.replace(
+            "#include <map_fragment>",
+            "#ifdef USE_MAP\n\tvec4 sampledDiffuseColor = texture2D( map, vMapUv );\n\tsampledDiffuseColor.a = 1.0;\n\tdiffuseColor *= sampledDiffuseColor;\n#endif"
+          );
+        }
+        if (forceFieldFresnel) { // the engine's ForceField glows at GRAZING angles (a fresnel edge, faint face-on)
+          sh.vertexShader = sh.vertexShader.replace("#include <common>", "#include <common>\nvarying float vFres;")
+            .replace("#include <project_vertex>", "#include <project_vertex>\nvFres = abs(dot(normalize(normalMatrix * normal), normalize(-mvPosition.xyz)));");
+          sh.fragmentShader = sh.fragmentShader.replace("#include <common>", "#include <common>\nvarying float vFres;")
+            .replace("#include <dithering_fragment>", "#include <dithering_fragment>\n gl_FragColor.rgb *= 0.12 + 0.88 * pow(1.0 - vFres, 2.5);");
+        }
       };
     }
     this.mesh = new THREE.Mesh(geo, this.mat); this.mesh.visible = false; this.mesh.renderOrder = 15; player.scene.add(this.mesh);
     if (el.outline != null) { // the ink line: an inflated back-face shell drawn FIRST without writing depth, so the object paints over it and only its rim shows
       this.outlineMat = new THREE.MeshBasicMaterial({ color: colorAt(el.outline, 0, player.palette), side: THREE.BackSide, transparent: true, depthWrite: false });
       const o = new THREE.Mesh(geo, this.outlineMat); o.scale.setScalar(1 + (el.outlineWidth == null ? 0.06 : el.outlineWidth)); o.renderOrder = this.mesh.renderOrder - 1; this.mesh.add(o); }
-    this.pivot = el.pivot || (shape === "tube" || shape === "crown" || shape === "cone" || shape === "spiral" || shape === "flame" || shape === "tongue" || shape === "bolt" || shape === "spikes" ? "base" : "center"); // cards: centred, like the sprite they replace
+    const shellPivot = shellEntry && typeof shellEntry === "object" && typeof shellEntry.pivot === "string" ? shellEntry.pivot : null;
+    this.pivot = el.pivot || shellPivot || (shape === "tube" || shape === "crown" || shape === "cone" || shape === "spiral" || shape === "flame" || shape === "tongue" || shape === "bolt" || shape === "spikes" ? "base" : "center"); // cards: centred, like the sprite they replace
     if (el.wobble) { // the base points, their angle round the axis and their height (0..1): VfxMesh.deform does the same
       const a = geo.attributes.position.array, bb = geo.boundingBox, hy = Math.max(bb.max.y - bb.min.y, 1e-6);
       this.base = Float32Array.from(a); this.wob = [];
@@ -999,13 +1001,17 @@ class MeshLayer {
     this.mesh.matrixAutoUpdate = false; this.mesh.matrix.copy(build(used));
     this.mat.opacity = 1 - numAt(el.transparency, u, 0);
     this.mat.color.copy(colorAt(el.color, u, p.palette));
+    if (this.parityEmissive) {
+      const boost = numAt(el.glow, u, (el.material || "Neon") === "ForceField" ? 1.45 : 1.85);
+      this.mat.color.multiplyScalar(Math.max(1.0, boost));
+    }
     if (this.solid) { this.mat.emissive.copy(this.mat.color).multiplyScalar(numAt(el.glow, u, el.reflectance > 0 ? 0 : 0.3)); this.mat.depthWrite = this.mat.opacity > 0.85; } // a mirror has no self-light: it would paint flat grey over its reflections
     if (this.outlineMat) this.outlineMat.opacity = this.mat.opacity;
     if (el.uvScroll && this.mat.map) this.mat.map.offset.set(el.uvScroll[0] * age, el.uvScroll[1] * age);
     if (this.base) this.deform(age);
     if (this.seq) this.seqFrame(age);
-    if (el.erode) this.erodeAt(u);
-    if (el.sweep && (el.shape || "ring") === "arc") this.sweepAt(numAt(el.sweep.tail, u, 0), numAt(el.sweep.head, u, 1));
+    if (el.erode && !this.p.strictParity) this.erodeAt(u);
+    if (el.sweep && (el.shape || "ring") === "arc" && this.mesh.geometry.userData.grid) this.sweepAt(numAt(el.sweep.tail, u, 0), numAt(el.sweep.head, u, 1));
     if (el.flipbook && this.mat.map) { // a flipbook sheet played on the mesh: show the frame's cell (VfxStage does the same with UVs)
       const fb = el.flipbook, n = { "2x2": 2, "4x4": 4, "8x8": 8 }[fb.layout || "4x4"] || 4, frames = n * n;
       if (this.flipStart == null) this.flipStart = fb.startRandom ? Math.floor(mulberry(hashName(el.name))() * 64) : 0;
@@ -1960,7 +1966,7 @@ export class Player {
     // (the stage has no antialiasing; a 2x frame resolves the edges). Opt-in: without it nothing changes
     if (Q.res && +Q.res > 1) { const k = Math.min(3, +Q.res); canvas.width = Math.round(1280 * k); canvas.height = Math.round(720 * k); }
     this.canvas = canvas; this.bundle = bundle; this.preset = bundle.preset; this.palette = this.preset.palette || {}; this.points = this.preset.points || {};
-    this.scale = opts.scale || 1; this.seed = opts.seed || 7; this.muteSound = !!opts.muteSound;
+    this.scale = opts.scale || 1; this.seed = opts.seed || 7; this.muteSound = !!opts.muteSound; this.strictParity = Q.strictParity !== "0";
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: false, preserveDrawingBuffer: true, alpha: false });
     this.renderer.setPixelRatio(1); this.renderer.outputColorSpace = THREE.SRGBColorSpace; this.renderer.toneMapping = THREE.NoToneMapping;
     this.scene = new THREE.Scene(); this.scene.background = new THREE.Color(0x07081a);
@@ -2288,13 +2294,14 @@ export class Player {
       fragmentShader: "uniform sampler2D tex; uniform float threshold; varying vec2 vUv; void main(){ vec3 c = texture2D(tex, vUv).rgb; float l = max(c.r, max(c.g, c.b)); gl_FragColor = vec4(c * smoothstep(threshold * 0.6, threshold * 1.4, l), 1.0); }" });
     this.blurMat = new THREE.ShaderMaterial({ uniforms: { tex: { value: null }, dir: { value: new THREE.Vector2(1, 0) }, px: { value: new THREE.Vector2(1 / (w >> 2), 1 / (h >> 2)) }, spread: { value: 2.0 } }, vertexShader: "varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }",
       fragmentShader: "uniform sampler2D tex; uniform vec2 dir; uniform vec2 px; uniform float spread; varying vec2 vUv; void main(){ vec3 s = vec3(0.0); float w[5]; w[0]=0.227; w[1]=0.194; w[2]=0.121; w[3]=0.054; w[4]=0.016; s += texture2D(tex, vUv).rgb * w[0]; for (int i = 1; i < 5; i++) { vec2 o = dir * px * float(i) * spread; s += texture2D(tex, vUv + o).rgb * w[i]; s += texture2D(tex, vUv - o).rgb * w[i]; } gl_FragColor = vec4(s, 1.0); }" });
-    this.finalMat = new THREE.ShaderMaterial({ uniforms: { tex: { value: null }, bloom: { value: null }, blurTex: { value: null }, blurMix: { value: 0 }, depthTex: { value: null }, camNear: { value: 0.1 }, camFar: { value: 2000 }, dofK: { value: 0 }, dofFocus: { value: 30 }, dofRadius: { value: 30 }, bloomK: { value: 0.9 }, brightness: { value: 0 }, contrast: { value: 0 }, saturation: { value: 0 }, tint: { value: new THREE.Color(1, 1, 1) } },
+    this.finalMat = new THREE.ShaderMaterial({ uniforms: { tex: { value: null }, bloom: { value: null }, blurTex: { value: null }, blurMix: { value: 0 }, depthTex: { value: null }, camNear: { value: 0.1 }, camFar: { value: 2000 }, dofK: { value: 0 }, dofFocus: { value: 30 }, dofRadius: { value: 30 }, bloomK: { value: 0.85 }, brightness: { value: 0 }, contrast: { value: 0 }, saturation: { value: 0 }, tint: { value: new THREE.Color(1, 1, 1) } },
       vertexShader: "varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }",
       fragmentShader: `uniform sampler2D tex; uniform sampler2D bloom; uniform sampler2D blurTex; uniform float blurMix; uniform sampler2D depthTex; uniform float camNear; uniform float camFar; uniform float dofK; uniform float dofFocus; uniform float dofRadius; uniform float bloomK; uniform float brightness; uniform float contrast; uniform float saturation; uniform vec3 tint; varying vec2 vUv;
+        vec3 acesFilmic(vec3 x){ return clamp((x * (2.51 * x + 0.03)) / (x * (2.43 * x + 0.59) + 0.14), 0.0, 1.0); }
         void main(){ float bm = blurMix;
           if (dofK > 0.0) { float z = texture2D(depthTex, vUv).x * 2.0 - 1.0; float zl = 2.0 * camNear * camFar / (camFar + camNear - z * (camFar - camNear));
             bm = max(bm, dofK * smoothstep(dofFocus + dofRadius, dofFocus + dofRadius + 60.0, zl)); } // the far field blurs past the in-focus range
-          vec3 c = mix(texture2D(tex, vUv).rgb, texture2D(blurTex, vUv).rgb, bm) + texture2D(bloom, vUv).rgb * bloomK; c = c / (1.0 + c * 0.12); c = pow(clamp(c, 0.0, 1.0), vec3(1.0 / 2.2));
+          vec3 c = mix(texture2D(tex, vUv).rgb, texture2D(blurTex, vUv).rgb, bm) + texture2D(bloom, vUv).rgb * bloomK; c = acesFilmic(max(c, 0.0)); c = pow(clamp(c, 0.0, 1.0), vec3(1.0 / 2.2));
           c = c * tint; float l = dot(c, vec3(0.3, 0.59, 0.11)); c = mix(vec3(l), c, 1.0 + saturation); c = (c - 0.5) * (1.0 + contrast) + 0.5 + brightness; gl_FragColor = vec4(clamp(c, 0.0, 1.0), 1.0); }` });
     this.postMesh = new THREE.Mesh(quad, this.finalMat); this.postScene.add(this.postMesh);
     this.plateMat = new THREE.ShaderMaterial({ uniforms: { tex: { value: null }, alpha: { value: 1 }, uvScale: { value: new THREE.Vector2(1, 1) }, uvOff: { value: new THREE.Vector2(0, 0) } }, transparent: true, depthTest: false, depthWrite: false,
@@ -3038,7 +3045,7 @@ export class Player {
         src = this.rtD.texture; }
       this.blurMat.uniforms.spread.value = 2.0;
     }
-    this.postMesh.material = this.finalMat; const u = this.finalMat.uniforms; u.tex.value = this.rtScene.texture; u.bloom.value = this.rtA.texture; u.bloomK.value = 0.9 + this.post.bloom;
+    this.postMesh.material = this.finalMat; const u = this.finalMat.uniforms; u.tex.value = this.rtScene.texture; u.bloom.value = this.rtA.texture; u.bloomK.value = 0.85 + this.post.bloom;
     u.blurTex.value = this.rtD.texture; u.blurMix.value = Math.min(1, blurSize / 12);
     u.depthTex.value = this.rtScene.depthTexture; u.camNear.value = this.camera.near; u.camFar.value = this.camera.far; u.dofK.value = dofK; u.dofFocus.value = this.world.dofFocus || 30; u.dofRadius.value = 30;
     u.brightness.value = this.post.brightness; u.contrast.value = this.post.contrast; u.saturation.value = this.post.saturation; u.tint.value.copy(this.post.tint);

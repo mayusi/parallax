@@ -1,0 +1,356 @@
+"""parity_gate.py — Browser-to-Roblox parity contract validator and frame diff gate.
+
+Single source of truth is kit/vfx/parity_spec.json:
+  1. Preset validation: hard-bans browser-only features (such as mesh `erode`,
+     mesh per-vertex `fadeIn`/`fadeOut`/`fadeSides` in `params`, and `seq` meshes
+     with `pivot: "base"`), unknown layer kinds, unsupported mesh materials, and
+     `surface` without a `texture`, and emits parity warnings for textured meshes
+     lacking `surface` (Roblox ignores MeshPart.TextureID alpha without
+     SurfaceAppearance).
+  2. Frame parity comparison: compares paired Three.js browser renders against
+     Roblox Studio captures (luminance ratio, p95 highlight delta, clipped-white
+     area delta, and grayscale SSIM) and optionally writes a diff strip image.
+
+Usage:
+  python kit/vfx/parity_gate.py preset <preset.json> [--spec kit/vfx/parity_spec.json]
+  python kit/vfx/parity_gate.py compare <browser_dir> <studio_dir> [--view cine] [--spec ...] [--diff-out ...]
+"""
+
+from __future__ import annotations
+
+import argparse
+import glob
+import json
+import os
+import re
+import sys
+from typing import Any
+
+import numpy as np
+from PIL import Image
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+DEFAULT_SPEC = os.path.join(HERE, "parity_spec.json")
+EVAL_SIZE = (320, 180)
+CLIP_THRESHOLD = 250
+
+
+def load_spec(path: str = DEFAULT_SPEC) -> dict[str, Any]:
+    """Load the parity contract specification JSON."""
+    with open(path, encoding="utf-8") as fh:
+        return json.load(fh)
+
+
+VERTEX_FADE_KEYS = ("fadeIn", "fadeOut", "fadeSides")
+
+
+def check_preset(preset: Any, spec: dict[str, Any] | None = None) -> dict[str, list[str]]:
+    """Validate an effect preset against the Roblox/Browser parity contract.
+
+    Returns {"problems": [...], "warnings": [...]} per parity_spec.json.
+    """
+    if spec is None:
+        spec = load_spec()
+    problems: list[str] = []
+    warnings: list[str] = []
+    if not isinstance(preset, dict):
+        return {"problems": ["preset must be a JSON object"], "warnings": warnings}
+    layers = preset.get("layers")
+    if not isinstance(layers, list):
+        return {"problems": ["preset.layers must be a list"], "warnings": warnings}
+
+    supported_kinds = set(spec.get("supported_kinds") or [])
+    supported_mats = set(spec.get("supported_mesh_materials") or [])
+    banned = spec.get("banned_features") or {}
+    warn_rules = spec.get("parity_warnings") or {}
+
+    for idx, el in enumerate(layers):
+        if not isinstance(el, dict):
+            problems.append(f"layers[{idx}]: layer must be an object")
+            continue
+        name = el.get("name") or f"#{idx}"
+        label = f"layers[{idx}]({name})"
+        kind = el.get("kind")
+        if kind not in supported_kinds:
+            problems.append(f"{label}: unsupported kind {kind!r} (not in parity_spec.json)")
+            continue
+        if kind == "mesh":
+            if el.get("erode") is not None:
+                msg = banned.get("mesh.erode", "erode is banned under the Roblox parity contract")
+                problems.append(f"{label}: banned feature mesh.erode — {msg}")
+            if el.get("shape") == "seq" and el.get("pivot") == "base":
+                msg = banned.get("mesh.seq_pivot_base", 'seq with pivot "base" diverges in Roblox')
+                problems.append(f"{label}: banned feature mesh.seq_pivot_base — {msg}")
+            params = el.get("params")
+            if isinstance(params, dict):
+                fade_keys = [k for k in VERTEX_FADE_KEYS if params.get(k) not in (None, 0, False)]
+                if fade_keys:
+                    msg = banned.get(
+                        "mesh.vertex_fade",
+                        "per-vertex fadeIn/fadeOut/fadeSides are ignored in Roblox",
+                    )
+                    problems.append(f"{label}: banned feature mesh.vertex_fade ({', '.join(fade_keys)}) — {msg}")
+            mat = el.get("material")
+            if mat is not None and mat not in supported_mats:
+                problems.append(f"{label}: unsupported mesh material {mat!r} (allowed: {sorted(supported_mats)})")
+            if el.get("surface") is not None and not el.get("texture"):
+                problems.append(f"{label}: surface requires a texture key")
+            if el.get("texture") and el.get("surface") is None:
+                wmsg = warn_rules.get(
+                    "mesh.texture_without_surface",
+                    "Roblox ignores MeshPart.TextureID alpha unless SurfaceAppearance (surface) is set",
+                )
+                warnings.append(f"{label}: warning mesh.texture_without_surface — {wmsg}")
+            shell = el.get("shell")
+            if shell is not None and (not isinstance(shell, str) or not shell.strip()):
+                problems.append(f"{label}: shell must be a non-empty string")
+    return {"problems": problems, "warnings": warnings}
+
+
+def validate_preset(preset: Any, spec: dict[str, Any] | None = None) -> list[str]:
+    """Validate an effect preset against the Roblox/Browser parity contract."""
+    return check_preset(preset, spec)["problems"]
+
+
+def _luma(rgb: np.ndarray) -> np.ndarray:
+    """Rec.709 luminance in [0, 255] from uint8/float RGB array."""
+    return 0.2126 * rgb[..., 0] + 0.7152 * rgb[..., 1] + 0.0722 * rgb[..., 2]
+
+
+def _box_mean_2d(arr: np.ndarray, k: int = 8) -> np.ndarray:
+    """Fast separable integral-image box mean over k x k windows (no scipy/skimage)."""
+    h, w = arr.shape
+    if h < k or w < k:
+        return np.array([[float(arr.mean())]], dtype=np.float64)
+    cs = np.pad(arr.astype(np.float64), ((1, 0), (1, 0)), mode="constant").cumsum(axis=0).cumsum(axis=1)
+    win = cs[k:, k:] - cs[:-k, k:] - cs[k:, :-k] + cs[:-k, :-k]
+    return win / float(k * k)
+
+
+def compute_ssim(img_a: np.ndarray, img_b: np.ndarray, window: int = 8) -> float:
+    """Compute mean windowed grayscale SSIM in [-1, 1] between two RGB images."""
+    a = _luma(img_a.astype(np.float64))
+    b = _luma(img_b.astype(np.float64))
+    c1 = (0.01 * 255.0) ** 2
+    c2 = (0.03 * 255.0) ** 2
+
+    mu_a = _box_mean_2d(a, window)
+    mu_b = _box_mean_2d(b, window)
+    mu_a2 = mu_a * mu_a
+    mu_b2 = mu_b * mu_b
+    mu_ab = mu_a * mu_b
+
+    sig_a2 = np.maximum(0.0, _box_mean_2d(a * a, window) - mu_a2)
+    sig_b2 = np.maximum(0.0, _box_mean_2d(b * b, window) - mu_b2)
+    sig_ab = _box_mean_2d(a * b, window) - mu_ab
+
+    num = (2.0 * mu_ab + c1) * (2.0 * sig_ab + c2)
+    den = (mu_a2 + mu_b2 + c1) * (sig_a2 + sig_b2 + c2)
+    ssim_map = num / np.maximum(den, 1e-12)
+    return float(ssim_map.mean())
+
+
+def _index_frames(dirpath: str, view: str) -> dict[int, str]:
+    """Collect <view>_NNN.(png|jpg) frames keyed by integer frame index."""
+    out: dict[int, str] = {}
+    pat = re.compile(rf"^{re.escape(view)}_(\d+)\.(png|jpg|jpeg)$", re.IGNORECASE)
+    if not os.path.isdir(dirpath):
+        return out
+    for path in sorted(glob.glob(os.path.join(dirpath, f"{view}_*.*"))):
+        m = pat.match(os.path.basename(path))
+        if m:
+            out[int(m.group(1))] = path
+    return out
+
+
+def _load_eval_rgb(path: str) -> np.ndarray:
+    with Image.open(path) as im:
+        return np.asarray(im.convert("RGB").resize(EVAL_SIZE, Image.Resampling.BILINEAR), dtype=np.float64)
+
+
+def _write_diff_strip(pairs: list[tuple[int, np.ndarray, np.ndarray]], out_path: str) -> None:
+    """Write a side-by-side Browser | Studio | 3x AbsDiff comparison strip."""
+    if not pairs:
+        return
+    if len(pairs) > 6:
+        idxs = [round(k * (len(pairs) - 1) / 5) for k in range(6)]
+        pairs = [pairs[i] for i in idxs]
+    w, h = EVAL_SIZE
+    strip = Image.new("RGB", (w * 3, h * len(pairs)))
+    for row, (_, br, st) in enumerate(pairs):
+        diff = np.clip(np.abs(br - st) * 3.0, 0, 255).astype(np.uint8)
+        strip.paste(Image.fromarray(br.astype(np.uint8)), (0, row * h))
+        strip.paste(Image.fromarray(st.astype(np.uint8)), (w, row * h))
+        strip.paste(Image.fromarray(diff), (w * 2, row * h))
+    os.makedirs(os.path.dirname(out_path) or ".", exist_ok=True)
+    strip.save(out_path)
+
+
+def compare_frames(
+    browser_dir: str,
+    studio_dir: str,
+    view: str = "cine",
+    spec: dict[str, Any] | None = None,
+    diff_out: str | None = None,
+) -> dict[str, Any]:
+    """Compare paired Browser and Studio frames and return parity metrics and problems."""
+    if spec is None:
+        spec = load_spec()
+    thresholds = spec.get("parity_thresholds") or {}
+    ratio_min = float(thresholds.get("luminance_ratio_min", 0.72))
+    ratio_max = float(thresholds.get("luminance_ratio_max", 1.38))
+    p95_max = float(thresholds.get("p95_highlight_delta_max", 32.0))
+    clip_max = float(thresholds.get("clipped_white_delta_max", 0.05))
+    min_ssim = float(thresholds.get("min_ssim", 0.78))
+
+    br_map = _index_frames(browser_dir, view)
+    st_map = _index_frames(studio_dir, view)
+    common = sorted(set(br_map) & set(st_map))
+    if not common:
+        return {
+            "problems": [
+                f"no paired {view}_NNN frames found (browser={len(br_map)}, studio={len(st_map)})"
+            ],
+            "metrics": {"paired_frames": 0},
+        }
+
+    br_means: list[float] = []
+    st_means: list[float] = []
+    p95_deltas: list[float] = []
+    clip_deltas: list[float] = []
+    ssims: list[float] = []
+    loaded_pairs: list[tuple[int, np.ndarray, np.ndarray]] = []
+
+    for idx in common:
+        br = _load_eval_rgb(br_map[idx])
+        st = _load_eval_rgb(st_map[idx])
+        loaded_pairs.append((idx, br, st))
+        br_l = _luma(br)
+        st_l = _luma(st)
+        br_means.append(float(br_l.mean()))
+        st_means.append(float(st_l.mean()))
+        p95_deltas.append(abs(float(np.percentile(br_l, 95)) - float(np.percentile(st_l, 95))))
+        br_clip = float(((br[..., 0] >= CLIP_THRESHOLD) & (br[..., 1] >= CLIP_THRESHOLD) & (br[..., 2] >= CLIP_THRESHOLD)).mean())
+        st_clip = float(((st[..., 0] >= CLIP_THRESHOLD) & (st[..., 1] >= CLIP_THRESHOLD) & (st[..., 2] >= CLIP_THRESHOLD)).mean())
+        clip_deltas.append(abs(br_clip - st_clip))
+        ssims.append(compute_ssim(br, st))
+
+    if diff_out:
+        _write_diff_strip(loaded_pairs, diff_out)
+
+    mean_br = sum(br_means) / len(br_means)
+    mean_st = sum(st_means) / len(st_means)
+    lum_ratio = round(mean_br / max(mean_st, 1.0), 4)
+    p95_delta = round(max(p95_deltas), 3)
+    clip_delta = round(max(clip_deltas), 4)
+    mean_ssim = round(sum(ssims) / len(ssims), 4)
+
+    problems: list[str] = []
+    if not (ratio_min <= lum_ratio <= ratio_max):
+        problems.append(
+            f"luminance_ratio {lum_ratio:.3f} outside [{ratio_min}, {ratio_max}] "
+            f"(browser={mean_br:.1f}, studio={mean_st:.1f})"
+        )
+    if p95_delta > p95_max:
+        problems.append(f"p95_highlight_delta {p95_delta:.1f} > {p95_max}")
+    if clip_delta > clip_max:
+        problems.append(f"clipped_white_delta {clip_delta:.4f} > {clip_max}")
+    if mean_ssim < min_ssim:
+        problems.append(f"mean_ssim {mean_ssim:.4f} < {min_ssim}")
+
+    metrics = {
+        "paired_frames": len(common),
+        "browser_mean_luma": round(mean_br, 2),
+        "studio_mean_luma": round(mean_st, 2),
+        "luminance_ratio": lum_ratio,
+        "p95_highlight_delta": p95_delta,
+        "clipped_white_delta": clip_delta,
+        "mean_ssim": mean_ssim,
+    }
+    return {"problems": problems, "metrics": metrics}
+
+
+def _verdict(
+    status: str,
+    summary: str,
+    next_action: str,
+    problems: list[str],
+    metrics: dict[str, Any] | None = None,
+    warnings: list[str] | None = None,
+) -> dict[str, Any]:
+    out: dict[str, Any] = {
+        "schema": 1,
+        "status": status,
+        "summary": summary,
+        "next_action": next_action,
+        "problems": problems,
+    }
+    if warnings is not None:
+        out["warnings"] = warnings
+    if metrics is not None:
+        out["metrics"] = metrics
+    return out
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(prog="parity_gate.py")
+    sub = parser.add_subparsers(dest="cmd", required=True)
+
+    p_preset = sub.add_parser("preset", help="Validate a preset JSON against parity_spec.json")
+    p_preset.add_argument("preset_path")
+    p_preset.add_argument("--spec", default=DEFAULT_SPEC)
+
+    p_cmp = sub.add_parser("compare", help="Compare Browser vs Studio rendered frames")
+    p_cmp.add_argument("browser_dir")
+    p_cmp.add_argument("studio_dir")
+    p_cmp.add_argument("--view", default="cine")
+    p_cmp.add_argument("--spec", default=DEFAULT_SPEC)
+    p_cmp.add_argument("--diff-out", default=None)
+
+    ns = parser.parse_args(argv)
+    spec = load_spec(ns.spec)
+
+    if ns.cmd == "preset":
+        with open(ns.preset_path, encoding="utf-8") as fh:
+            preset = json.load(fh)
+        checked = check_preset(preset, spec)
+        problems = checked["problems"]
+        warnings = checked["warnings"]
+        ok = len(problems) == 0
+        if ok and warnings:
+            detail = f"ok ({len(warnings)} warning(s))"
+        elif ok:
+            detail = "ok"
+        else:
+            detail = f"{len(problems)} violation(s)" + (f", {len(warnings)} warning(s)" if warnings else "")
+        v = _verdict(
+            "pass" if ok else "fail",
+            f"parity preset {os.path.basename(ns.preset_path)}: {detail}",
+            "none" if ok else problems[0],
+            problems,
+            warnings=warnings,
+        )
+        print(json.dumps(v))
+        return 0 if ok else 1
+
+    res = compare_frames(ns.browser_dir, ns.studio_dir, view=ns.view, spec=spec, diff_out=ns.diff_out)
+    problems = res["problems"]
+    ok = len(problems) == 0
+    m = res["metrics"]
+    summary = (
+        f"parity compare ({ns.view}, {m.get('paired_frames', 0)} frames): "
+        + ("within thresholds" if ok else "; ".join(problems))
+    )
+    v = _verdict(
+        "pass" if ok else "fail",
+        summary,
+        "none" if ok else "adjust player tonemapping/calibration or preset layers to close the parity gap",
+        problems,
+        metrics=m,
+    )
+    print(json.dumps(v))
+    return 0 if ok else 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())

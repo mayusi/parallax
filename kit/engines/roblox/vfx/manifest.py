@@ -1,0 +1,168 @@
+"""Roblox engine VFX emitters: Rojo .model.json shell pack & MeshPart manifest adapter."""
+
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import sys
+from typing import Any
+
+CANONICAL_SHELL_NAMES: tuple[str, ...] = (
+    "slash_crescent",
+    "slash_double_arc",
+    "slash_thrust_lance",
+    "beam_cone",
+    "beam_cylinder_ribbed",
+    "shockwave_ring",
+    "shockwave_dome",
+    "shockwave_torus",
+    "vortex_spiral",
+    "lightning_bolt",
+    "aura_crown",
+    "ground_crack_disc",
+    "ground_crater_bowl",
+    "impact_starburst",
+    "energy_sphere_layered",
+    "wind_ribbon_wrap",
+)
+
+
+def load_shell_registry(registry_path: str = os.path.join("assets", "effects", "_shells.json")) -> dict[str, Any]:
+    """Load the generated static shell registry."""
+    with open(registry_path, encoding="utf-8") as fh:
+        return json.load(fh)
+
+
+def _format_mesh_id(asset_id: Any) -> str:
+    raw = str(asset_id or "").strip()
+    if not raw:
+        return ""
+    if raw.startswith("rbxassetid://"):
+        return raw
+    if raw.isdigit():
+        return f"rbxassetid://{raw}"
+    return raw
+
+
+def _build_meshpart_node(name: str, entry: dict[str, Any]) -> dict[str, Any]:
+    native = entry.get("native") or [1.0, 1.0, 1.0]
+    size = [float(native[0]), float(native[1]), float(native[2])]
+    return {
+        "Name": name,
+        "ClassName": "MeshPart",
+        "Properties": {
+            "Anchored": True,
+            "CanCollide": False,
+            "CanQuery": False,
+            "CanTouch": False,
+            "CastShadow": False,
+            "Massless": True,
+            "MeshId": _format_mesh_id(entry.get("assetId")),
+            "Size": size,
+            "DoubleSided": bool(entry.get("doubleSided", True)),
+            "Attributes": {
+                "Pivot": str(entry.get("pivot", "center")),
+                "UvScrollAxis": str(entry.get("uvScrollAxis", "v")),
+                "Triangles": int(entry.get("tris", 0)),
+            },
+        },
+    }
+
+
+def emit_rojo_shell_model(
+    registry_path: str = os.path.join("assets", "effects", "_shells.json"),
+    out_path: str | None = None,
+    require_all_canonical: bool = False,
+) -> dict[str, Any]:
+    """Emit a Rojo .model.json Folder containing all 16 static MeshPart descriptors for VfxShells."""
+    reg = load_shell_registry(registry_path)
+    shells = reg.get("shells") if isinstance(reg, dict) else {}
+    if not isinstance(shells, dict):
+        shells = {}
+
+    if require_all_canonical:
+        missing = [n for n in CANONICAL_SHELL_NAMES if not isinstance(shells.get(n), dict)]
+        if missing:
+            raise ValueError(f"shell registry missing canonical shell(s): {', '.join(missing)}")
+
+    # Emit canonical shells first in deterministic canonical order, followed by any custom shells sorted.
+    ordered_names = [n for n in CANONICAL_SHELL_NAMES if isinstance(shells.get(n), dict)]
+    extras = sorted(n for n in shells if n not in ordered_names and isinstance(shells.get(n), dict))
+    children = [_build_meshpart_node(name, shells[name]) for name in (*ordered_names, *extras)]
+
+    model = {
+        "Name": "VfxShells",
+        "ClassName": "Folder",
+        "Children": children,
+    }
+    if out_path:
+        os.makedirs(os.path.dirname(out_path) or ".", exist_ok=True)
+        with open(out_path, "w", encoding="utf-8", newline="\n") as fh:
+            json.dump(model, fh, indent=2)
+            fh.write("\n")
+    return model
+
+
+def validate_rojo_shell_model(
+    model: Any,
+    expected_shells: tuple[str, ...] = CANONICAL_SHELL_NAMES,
+) -> list[str]:
+    """Validate a Rojo VfxShells .model.json dictionary."""
+    problems: list[str] = []
+    if not isinstance(model, dict):
+        return ["Rojo shell model must be a dict"]
+    if model.get("Name") != "VfxShells" or model.get("ClassName") != "Folder":
+        problems.append("root node must be Folder named 'VfxShells'")
+    children = model.get("Children")
+    if not isinstance(children, list):
+        return [*problems, "missing Children list"]
+
+    by_name: dict[str, dict[str, Any]] = {}
+    for ch in children:
+        if not isinstance(ch, dict):
+            problems.append("non-dict child in VfxShells")
+            continue
+        name = ch.get("Name")
+        if ch.get("ClassName") != "MeshPart":
+            problems.append(f"{name}: ClassName must be MeshPart")
+        props = ch.get("Properties") if isinstance(ch.get("Properties"), dict) else {}
+        if not props.get("Anchored") or props.get("CanCollide") or not props.get("DoubleSided"):
+            problems.append(f"{name}: MeshPart must be Anchored=true, CanCollide=false, DoubleSided=true")
+        size = props.get("Size")
+        if not isinstance(size, list) or len(size) != 3 or any(float(x) <= 0 for x in size):
+            problems.append(f"{name}: invalid MeshPart Size {size!r}")
+        if isinstance(name, str):
+            by_name[name] = ch
+
+    for req in expected_shells:
+        if req not in by_name:
+            problems.append(f"missing canonical MeshPart '{req}'")
+    return problems
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(prog="manifest.py")
+    parser.add_argument("--registry", default=os.path.join("assets", "effects", "_shells.json"))
+    parser.add_argument("--out", default=None)
+    parser.add_argument("--require-all", action="store_true")
+    ns = parser.parse_args(argv)
+    model = emit_rojo_shell_model(ns.registry, out_path=ns.out, require_all_canonical=ns.require_all)
+    problems = validate_rojo_shell_model(model)
+    ok = len(problems) == 0
+    print(
+        json.dumps(
+            {
+                "schema": 1,
+                "status": "pass" if ok else "fail",
+                "summary": f"emitted {len(model['Children'])} Rojo MeshPart(s)",
+                "problems": problems,
+                "out": ns.out,
+            }
+        )
+    )
+    return 0 if ok else 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())
