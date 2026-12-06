@@ -12,8 +12,8 @@ version spawned in Studio; promote only on an owner verdict ≥ 7).
 check reference models for quality, not only proportions; "DON'T LOOP WITH BS CAD"; look at the render after every
 milestone; our own unapproved builds are not reuse material; private designs never committed or uploaded.
 
-**What worked, every time:** measured data (sections against the NSW Gen5 model took the Glock to 85; a CC BY mesh
-as clay took the skull from 28 to 75); the part alone through a generator into a sculpt; a value step between two
+**What worked, every time:** measured data (cross-sections against a checked reference model; a CC BY mesh
+as clay for sculpted forms); the part alone through a generator into a sculpt; a value step between two
 dark materials. **What never did:** an extruded profile for a hero; a whole-object generator; SDF primitives for an
 organic form; a lit render projected as colour; detail added to move a score.
 
@@ -21,6 +21,6 @@ organic form; a lit render projected as colour; detail added to move a score.
 [[shared/vision-stack]] · [[shared/reference-tools]] · [[shared/gpu-rules]] · `kit/skills/parallax-3d/SKILL.md`.
 
 <!-- kit:auto -->
-Lessons: 258 ([[3d/lessons|folder]]) · Verdicts: 1 · Golden: 1 ([[3d/golden]]) · Graveyard: 0 ([[3d/graveyard]])
-Refreshed 2026-11-24 by `kit vault index`.
+Lessons: 6 ([[3d/lessons|folder]]) · Verdicts: 0 · Golden: 0 ([[3d/golden]]) · Graveyard: 0 ([[3d/graveyard]])
+Refreshed 2026-11-25 by `kit vault index`.
 <!-- /kit:auto -->

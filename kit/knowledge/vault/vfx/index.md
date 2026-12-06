@@ -9,9 +9,9 @@ judged; Studio is off the route) -> the OWNER's number -> ship (library/vfx; pro
 hybrid (meshes + flipbook cards) is the base; impact frames only over a strike on screen; smoke is one simulated event;
 metric wins are not the bar.
 
-**Read next:** [[vfx/golden]] · [[vfx/graveyard]] · `kit/skills/parallax-vfx/SKILL.md` · `board/plans/archive/impact-frames.md`.
+**Read next:** [[vfx/golden]] · [[vfx/graveyard]] · `kit/skills/parallax-vfx/SKILL.md`.
 
 <!-- kit:auto -->
-Lessons: 149 ([[vfx/lessons|folder]]) · Verdicts: 0 · Golden: 0 ([[vfx/golden]]) · Graveyard: 0 ([[vfx/graveyard]])
-Refreshed 2026-11-24 by `kit vault index`.
+Lessons: 5 ([[vfx/lessons|folder]]) · Verdicts: 0 · Golden: 0 ([[vfx/golden]]) · Graveyard: 0 ([[vfx/graveyard]])
+Refreshed 2026-11-25 by `kit vault index`.
 <!-- /kit:auto -->

@@ -1,8 +1,7 @@
 # World — the department's page
 
-**The rule:** ONE world pushed to impressive beside its references (SampleRegion); no new worlds until the owner asks.
-"The main idea of the mission was to improve quality"; "the quality of the terrain is horrid"; real meshes (trees,
-rocks, cliffs, buildings) are the jump.
+**The rule:** push ONE active world to high quality beside its references; real meshes (trees, rocks, cliffs, buildings),
+compiled Roblox lighting/atmosphere, and verified R6+R15 traversal carry the look and playability.
 
 **The route:** refs (≥ 6 real stills measured: horizon line, value structure, haze, palette, landmark placement ->
 a world identity) -> terrain (real elevation refined by rivers / erosion / the painter; design anchors kept) ->
@@ -13,9 +12,9 @@ edit per station; the viewer is art direction, not proof) -> studio (walked thro
 the OWNER walks it).
 
 **Read next:** [[world/golden]] · [[world/graveyard]] · [[shared/reference-tools]] · [[shared/studio-mcp]] ·
-`kit/skills/parallax-world/SKILL.md` · `board/plans/archive/2026-10-12-world-pipeline-v2.md` · `games/SampleRegion/GAME.md`.
+`kit/skills/parallax-world/SKILL.md`.
 
 <!-- kit:auto -->
-Lessons: 39 ([[world/lessons|folder]]) · Verdicts: 0 · Golden: 0 ([[world/golden]]) · Graveyard: 0 ([[world/graveyard]])
-Refreshed 2026-11-24 by `kit vault index`.
+Lessons: 5 ([[world/lessons|folder]]) · Verdicts: 0 · Golden: 0 ([[world/golden]]) · Graveyard: 0 ([[world/graveyard]])
+Refreshed 2026-11-25 by `kit vault index`.
 <!-- /kit:auto -->

@@ -18,9 +18,9 @@ failing gates, your department's page) -> work (claim a task; one discipline at 
 `kit help --all` the wall. The vault (this folder) is written by the kit; Obsidian is the owner's viewer.
 
 **Read next:** [[kit/graveyard]] · [[shared/commits-and-sessions]] · [[shared/windows-traps]] · [[shared/images]] ·
-[[shared/gpu-rules]] · `kit/harness/AGENTS.parallax.md` · `DECISIONS.md` · `board/plans/missions/AUTONOMY.md`.
+[[shared/gpu-rules]] · `kit/harness/AGENTS.parallax.md` · `DECISIONS.md`.
 
 <!-- kit:auto -->
-Lessons: 65 ([[kit/lessons|folder]]) · Verdicts: 0 · Golden: 0 · Graveyard: 0 ([[kit/graveyard]])
-Refreshed 2026-11-24 by `kit vault index`.
+Lessons: 6 ([[kit/lessons|folder]]) · Verdicts: 0 · Golden: 0 · Graveyard: 0 ([[kit/graveyard]])
+Refreshed 2026-11-25 by `kit vault index`.
 <!-- /kit:auto -->

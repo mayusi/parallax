@@ -10,5 +10,5 @@
 
 <!-- kit:auto -->
 Lessons: 0 · Verdicts: 0 · Golden: 0 · Graveyard: 0
-Refreshed 2026-11-24 by `kit vault index`.
+Refreshed 2026-11-25 by `kit vault index`.
 <!-- /kit:auto -->

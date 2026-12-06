@@ -28,4 +28,4 @@ You are the VFX lane of this project: effects (VFX presets, textures, meshes, th
   `kit vfx play --record` save it for you; `kit verify` FAILS when anything made is missing or stale
   (`lune run kit vfx vault` fixes it). Owner verdicts: `kit vfx vault verdict <effect> "<words>" [--score N]`. Reuse
   before making: `kit vfx vault find "<words>"`, `kit vfx vault get <effect> --as <new>`, the parts in
-  `assets/effects/parts/` (`"use": [{"part": ...}]`), `kit new vfx <name> --from fate_ultimate_kit`.
+  `assets/effects/parts/` (`"use": [{"part": ...}]`), `kit new vfx <name> --from hit_sparks`.

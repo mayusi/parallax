@@ -13,6 +13,6 @@ result file; the regression corpus; `kit accept` for every kind).
 **Read next:** [[qa/graveyard]] · [[shared/studio-mcp]] · `kit/skills/parallax-qa/SKILL.md`.
 
 <!-- kit:auto -->
-Lessons: 19 ([[qa/lessons|folder]]) · Verdicts: 0 · Golden: 0 · Graveyard: 0 ([[qa/graveyard]])
-Refreshed 2026-11-24 by `kit vault index`.
+Lessons: 4 ([[qa/lessons|folder]]) · Verdicts: 0 · Golden: 0 · Graveyard: 0 ([[qa/graveyard]])
+Refreshed 2026-11-25 by `kit vault index`.
 <!-- /kit:auto -->
