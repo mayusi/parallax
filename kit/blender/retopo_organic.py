@@ -18,8 +18,33 @@ if _HERE not in sys.path:
     sys.path.insert(0, _HERE)
 
 import topo_audit  # noqa: E402
+import unit_scale as _unit_scale  # noqa: E402
 
 RETOPO_SCALE = 1000.0
+
+
+def _resolve_scale(unit_scale="studs", mm_per_unit=None, mm_per_stud=None):
+    """Resolve (scale_name, mm_per_unit); explicit mm_per_unit > mm_per_stud > unit_scale."""
+    if mm_per_unit is not None:
+        mm = _unit_scale.resolve_mm_per_unit(unit_scale=unit_scale, mm_per_unit=mm_per_unit)
+        name = str(unit_scale) if isinstance(unit_scale, str) else "custom"
+        return name, mm
+    if mm_per_stud is not None:
+        mm = _unit_scale.resolve_mm_per_unit(mm_per_unit=mm_per_stud)
+        name = "studs" if abs(mm - 280.0) < 1e-6 else "custom"
+        return name, mm
+    if isinstance(unit_scale, str) and unit_scale.strip().lower() == "auto":
+        scene = None
+        try:
+            import bpy  # noqa: PLC0415
+
+            scene = getattr(bpy.context, "scene", None)
+        except ImportError:
+            scene = None
+        return _unit_scale.detect_blender_unit_scale(scene)
+    mm = _unit_scale.resolve_mm_per_unit(unit_scale=unit_scale, mm_per_unit=None)
+    name = str(unit_scale) if isinstance(unit_scale, str) else "custom"
+    return name, mm
 
 
 def should_use_symmetry(verts, axis="X", tol=1e-2, min_rate=0.90):
@@ -302,8 +327,20 @@ def _snap_and_mirror(obj, axis="X", center=0.0, merge_tol=1e-3):
     _mirror_across_axis(obj, axis=axis, center=center, merge_tol=merge_tol)
 
 
-def project_to_master(low_obj, high_obj, relax_iters=3, relax_strength=0.30, axis=None, sym_center=0.0):
+def project_to_master(
+    low_obj,
+    high_obj,
+    relax_iters=3,
+    relax_strength=0.30,
+    axis=None,
+    sym_center=0.0,
+    unit_scale="studs",
+    mm_per_unit=None,
+):
     """Shrinkwrap onto high_obj, gently smooth flow, and re-project tightly onto high_obj."""
+    from mathutils.bvhtree import BVHTree  # noqa: PLC0415
+
+    scale_name, mm_per_u = _resolve_scale(unit_scale=unit_scale, mm_per_unit=mm_per_unit)
     _apply_modifier(
         low_obj,
         "SHRINKWRAP",
@@ -337,6 +374,29 @@ def project_to_master(low_obj, high_obj, relax_iters=3, relax_strength=0.30, axi
             if abs(v.co[ax] - sym_center) <= tol:
                 v.co[ax] = sym_center
         low_obj.data.update()
+
+    mw_hi = high_obj.matrix_world
+    mw_lo = low_obj.matrix_world
+    hi_verts = [mw_hi @ v.co for v in high_obj.data.vertices]
+    hi_polys = [tuple(p.vertices) for p in high_obj.data.polygons]
+    if hi_verts and hi_polys and low_obj.data.vertices:
+        bvh = BVHTree.FromPolygons(hi_verts, hi_polys, epsilon=1e-6)
+        dists = sorted(
+            _unit_scale.units_to_mm(bvh.find_nearest(mw_lo @ v.co)[3] or 0.0, mm_per_unit=mm_per_u)
+            for v in low_obj.data.vertices
+        )
+        max_dev_mm = round(float(dists[-1]), 4)
+        p95_dev_mm = round(float(dists[min(len(dists) - 1, int(0.95 * len(dists)))]), 4)
+        mean_dev_mm = round(float(sum(dists) / len(dists)), 4)
+    else:
+        max_dev_mm = p95_dev_mm = mean_dev_mm = 0.0
+    return {
+        "max_dev_mm": max_dev_mm,
+        "p95_dev_mm": p95_dev_mm,
+        "mean_dev_mm": mean_dev_mm,
+        "unit_scale": scale_name,
+        "mm_per_unit": mm_per_u,
+    }
 
 
 def cleanup_poles(obj, high_obj=None, min_valence=6, max_passes=3, axis=None, sym_center=0.0):
@@ -452,15 +512,20 @@ def retopo_organic(
     target_tris,
     symmetry="auto",
     axis="X",
-    mm_per_stud=280.0,
+    mm_per_stud=None,
     quads_blend_path=None,
     triangulate=False,
     seed=0,
+    unit_scale="studs",
+    mm_per_unit=None,
 ):
     """Run symmetry-aware, feature-preserving organic quad retopology on `obj` toward `high_obj`."""
     import bpy  # noqa: PLC0415
     import rbx_optimize  # noqa: PLC0415
 
+    scale_name, mm_per_u = _resolve_scale(
+        unit_scale=unit_scale, mm_per_unit=mm_per_unit, mm_per_stud=mm_per_stud
+    )
     tris_before = sum(max(0, len(p.vertices) - 2) for p in obj.data.polygons)
     ax = _axis_index(axis)
     verts_arr, _polys, _se, _sm = topo_audit.extract_object_data(high_obj)
@@ -519,13 +584,15 @@ def retopo_organic(
         )
 
     sym_pairs = _build_symmetry_pairs(obj, axis=axis, center=sym_center) if use_sym else ([], [])
-    project_to_master(
+    proj_info = project_to_master(
         obj,
         high_obj,
         relax_iters=3,
         relax_strength=0.30,
         axis=axis if use_sym else None,
         sym_center=sym_center,
+        unit_scale=scale_name,
+        mm_per_unit=mm_per_u,
     )
     if use_sym:
         _enforce_symmetry_pairs(obj, axis, sym_center, *sym_pairs)
@@ -547,8 +614,10 @@ def retopo_organic(
         os.makedirs(os.path.dirname(os.path.abspath(quads_blend_path)), exist_ok=True)
         bpy.data.libraries.write(os.path.abspath(quads_blend_path), {obj}, fake_user=True)
 
-    dev = rbx_optimize.deviation(high_obj, obj, mm_per_stud=mm_per_stud, count=10000)
-    audit = topo_audit.audit_object(obj, profile="organic", axis=axis)
+    dev = rbx_optimize.deviation(high_obj, obj, mm_per_stud=mm_per_u, count=10000)
+    audit = topo_audit.audit_object(
+        obj, profile="organic", axis=axis, unit_scale=scale_name, mm_per_unit=mm_per_u
+    )
 
     if triangulate:
         triangulate_for_export(obj)
@@ -560,6 +629,10 @@ def retopo_organic(
         "tris_after": tris_after,
         "symmetric": bool(use_sym),
         "deviation": dev,
+        "max_dev_mm": dev["max_mm"],
+        "projection": proj_info,
+        "unit_scale": scale_name,
+        "mm_per_unit": mm_per_u,
         "poles_cleanup": poles_cleanup,
         "quads_blend_path": quads_blend_path,
         "audit": audit,

@@ -16,6 +16,31 @@ if _HERE not in sys.path:
 
 import rbx_bakecage  # noqa: E402
 import rbx_uvpack  # noqa: E402
+import unit_scale as _unit_scale  # noqa: E402
+
+
+def _resolve_scale(unit_scale="studs", mm_per_unit=None, mm_per_stud=None):
+    """Resolve (scale_name, mm_per_unit); explicit mm_per_unit > mm_per_stud > unit_scale."""
+    if mm_per_unit is not None:
+        mm = _unit_scale.resolve_mm_per_unit(unit_scale=unit_scale, mm_per_unit=mm_per_unit)
+        name = str(unit_scale) if isinstance(unit_scale, str) else "custom"
+        return name, mm
+    if mm_per_stud is not None:
+        mm = _unit_scale.resolve_mm_per_unit(mm_per_unit=mm_per_stud)
+        name = "studs" if abs(mm - 280.0) < 1e-6 else "custom"
+        return name, mm
+    if isinstance(unit_scale, str) and unit_scale.strip().lower() == "auto":
+        scene = None
+        try:
+            import bpy  # noqa: PLC0415
+
+            scene = getattr(bpy.context, "scene", None)
+        except ImportError:
+            scene = None
+        return _unit_scale.detect_blender_unit_scale(scene)
+    mm = _unit_scale.resolve_mm_per_unit(unit_scale=unit_scale, mm_per_unit=None)
+    name = str(unit_scale) if isinstance(unit_scale, str) else "custom"
+    return name, mm
 
 
 def mip_safe_padding(tex):
@@ -148,12 +173,17 @@ def unwrap_and_pack(
     importance_weights=None,
     mirror_stack=False,
     axis="X",
-    mm_per_stud=280.0,
+    mm_per_stud=None,
+    unit_scale="studs",
+    mm_per_unit=None,
 ):
     """Sync sharp edges to seams, unwrap, optionally importance-scale / mirror-stack, and pack UVs."""
     import bpy  # noqa: PLC0415
     import rbx_optimize  # noqa: PLC0415
 
+    _scale_name, resolved_mm = _resolve_scale(
+        unit_scale=unit_scale, mm_per_unit=mm_per_unit, mm_per_stud=mm_per_stud
+    )
     pad = float(mip_safe_padding(tex) if pad_px is None else pad_px)
     enforce_sharp_seams(obj, angle_deg=angle_deg)
 
@@ -231,7 +261,7 @@ def unwrap_and_pack(
                 out_all[tri_loops] = final_uv.reshape(-1, 2)
                 uv_layer.data.foreach_set("uv", out_all.ravel())
                 me.update()
-                td = rbx_optimize.texel_density(obj, tex, mm_per_stud=mm_per_stud)
+                td = rbx_optimize.texel_density(obj, tex, mm_per_stud=resolved_mm)
                 return {
                     "tex": tex,
                     "pad_px": pad,
@@ -251,7 +281,7 @@ def unwrap_and_pack(
     else:
         cover_val = rbx_uvpack.cover(uv_tri)
 
-    td = rbx_optimize.texel_density(obj, tex, mm_per_stud=mm_per_stud)
+    td = rbx_optimize.texel_density(obj, tex, mm_per_stud=resolved_mm)
     return {
         "tex": tex,
         "pad_px": pad,
@@ -287,18 +317,23 @@ def check_cage_self_intersections(cage_obj):
 def build_bake_cage(
     low_obj,
     high_obj,
-    mm_per_stud=280.0,
+    mm_per_stud=None,
     margin=1.25,
     pad_mm=0.3,
     min_mm=0.6,
     max_mm=25.0,
     smooth_iters=3,
+    unit_scale="studs",
+    mm_per_unit=None,
 ):
     """Generate a smoothed, non-self-intersecting projection cage matching `low_obj` topology."""
     import bpy  # noqa: PLC0415
     from mathutils import Vector  # noqa: PLC0415
     from mathutils.bvhtree import BVHTree  # noqa: PLC0415
 
+    scale_name, mm_per_u = _resolve_scale(
+        unit_scale=unit_scale, mm_per_unit=mm_per_unit, mm_per_stud=mm_per_stud
+    )
     cage = low_obj.copy()
     cage.data = low_obj.data.copy()
     cage.name = f"{low_obj.name}_CAGE"
@@ -307,7 +342,15 @@ def build_bake_cage(
     me = cage.data
     n_verts = len(me.vertices)
     if not n_verts or not me.polygons:
-        return {"cage_obj": cage, "self_intersections": 0, "min_depth_mm": 0.0, "max_depth_mm": 0.0, "mean_depth_mm": 0.0}
+        return {
+            "cage_obj": cage,
+            "self_intersections": 0,
+            "min_depth_mm": 0.0,
+            "max_depth_mm": 0.0,
+            "mean_depth_mm": 0.0,
+            "unit_scale": scale_name,
+            "mm_per_unit": mm_per_u,
+        }
 
     # Compute area-weighted averaged smooth normals so cage rays never split at hard edges.
     avg_normals = [Vector((0.0, 0.0, 0.0)) for _ in range(n_verts)]
@@ -340,7 +383,7 @@ def build_bake_cage(
     for i, vw in enumerate(low_world_verts):
         _loc, _hn, _idx, d = bvh_high.find_nearest(vw)
         if d is not None:
-            need_mm[i] = max(need_mm[i], float(d) * mm_per_stud * margin + pad_mm)
+            need_mm[i] = max(need_mm[i], _unit_scale.units_to_mm(d, mm_per_unit=mm_per_u) * margin + pad_mm)
 
     # 2. Project high-poly vertices/face centers onto low_obj so proud embossed detail is cleared!
     high_samples = list(high_world_verts)
@@ -351,7 +394,7 @@ def build_bake_cage(
     for hs in high_samples:
         _loc, _hn, f_idx, d = bvh_low.find_nearest(hs)
         if f_idx is not None and d is not None:
-            req = float(d) * mm_per_stud * margin + pad_mm
+            req = _unit_scale.units_to_mm(d, mm_per_unit=mm_per_u) * margin + pad_mm
             for vid in low_polys[f_idx]:
                 if req > need_mm[vid]:
                     need_mm[vid] = req
@@ -361,11 +404,15 @@ def build_bake_cage(
     # 3. Self-gap ceiling along outward normal (prevents reaching across narrow slots into opposing walls).
     cap_mm = np.full(n_verts, float(max_mm), dtype=np.float64)
     rot_low = mw_low.to_3x3()
+    ray_eps = _unit_scale.mm_to_units(0.28, mm_per_unit=mm_per_u)  # 1e-3 studs at 280 mm/stud
     for i, vw in enumerate(low_world_verts):
         nw = (rot_low @ avg_normals[i]).normalized()
-        loc, _hn, _idx, d = bvh_low.ray_cast(vw + nw * 1e-3, nw)
+        loc, _hn, _idx, d = bvh_low.ray_cast(vw + nw * ray_eps, nw)
         if loc is not None and d is not None:
-            cap_mm[i] = max(float(min_mm) * 0.5, float(d) * mm_per_stud * rbx_bakecage.GAP_SHARE)
+            cap_mm[i] = max(
+                float(min_mm) * 0.5,
+                _unit_scale.units_to_mm(d, mm_per_unit=mm_per_u) * rbx_bakecage.GAP_SHARE,
+            )
 
     depth_mm = rbx_bakecage.taper(need_mm, vert_nbrs, cap_mm)
     # Smooth scalar offsets across neighbors.
@@ -379,7 +426,8 @@ def build_bake_cage(
 
     def _apply_offsets(offsets_mm):
         for i, v in enumerate(me.vertices):
-            v.co = low_obj.data.vertices[i].co + avg_normals[i] * (float(offsets_mm[i]) / float(mm_per_stud))
+            offset_u = _unit_scale.mm_to_units(offsets_mm[i], mm_per_unit=mm_per_u)
+            v.co = low_obj.data.vertices[i].co + avg_normals[i] * offset_u
         me.update()
 
     _apply_offsets(depth_mm)
@@ -402,6 +450,8 @@ def build_bake_cage(
         "min_depth_mm": round(float(depth_mm.min()), 3),
         "max_depth_mm": round(float(depth_mm.max()), 3),
         "mean_depth_mm": round(float(depth_mm.mean()), 3),
+        "unit_scale": scale_name,
+        "mm_per_unit": mm_per_u,
     }
 
 

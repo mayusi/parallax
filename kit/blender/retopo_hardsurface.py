@@ -18,18 +18,39 @@ if _HERE not in sys.path:
 
 import rbx_topology  # noqa: E402
 import topo_audit  # noqa: E402
+import unit_scale as _unit_scale  # noqa: E402
 
 
-def target_cylinder_segments(radius, min_segs=8, max_segs=32):
-    """Map a cylinder's radius (in scene/stud units) to clean power-of-2/even segments."""
-    r = max(float(radius), 0.0)
-    if r <= 0.05:
+def _resolve_scale(unit_scale="studs", mm_per_unit=None):
+    if mm_per_unit is not None:
+        mm = _unit_scale.resolve_mm_per_unit(unit_scale=unit_scale, mm_per_unit=mm_per_unit)
+        name = str(unit_scale) if isinstance(unit_scale, str) else "custom"
+        return name, mm
+    if isinstance(unit_scale, str) and unit_scale.strip().lower() == "auto":
+        scene = None
+        try:
+            import bpy  # noqa: PLC0415
+
+            scene = getattr(bpy.context, "scene", None)
+        except ImportError:
+            scene = None
+        return _unit_scale.detect_blender_unit_scale(scene)
+    mm = _unit_scale.resolve_mm_per_unit(unit_scale=unit_scale, mm_per_unit=None)
+    name = str(unit_scale) if isinstance(unit_scale, str) else "custom"
+    return name, mm
+
+
+def target_cylinder_segments(radius, min_segs=8, max_segs=32, unit_scale="studs", mm_per_unit=None):
+    """Map a cylinder's radius (in scene units, resolved via `unit_scale`) to clean even segments."""
+    _name, mm_per_u = _resolve_scale(unit_scale=unit_scale, mm_per_unit=mm_per_unit)
+    r_mm = _unit_scale.units_to_mm(max(float(radius), 0.0), mm_per_unit=mm_per_u)
+    if r_mm <= 14.0:       # <= 0.05 studs (28 mm diameter)
         segs = 8
-    elif r <= 0.15:
+    elif r_mm <= 42.0:     # <= 0.15 studs (84 mm diameter)
         segs = 12
-    elif r <= 0.40:
+    elif r_mm <= 112.0:    # <= 0.40 studs (224 mm diameter)
         segs = 16
-    elif r <= 1.0:
+    elif r_mm <= 280.0:    # <= 1.00 studs (560 mm diameter)
         segs = 24
     else:
         segs = 32
@@ -342,10 +363,11 @@ def _is_circular_edge_loop(edges):
     return center, mean_r, axis
 
 
-def step_cylinder_segments(obj, min_segs=8, max_segs=32):
+def step_cylinder_segments(obj, min_segs=8, max_segs=32, unit_scale="studs", mm_per_unit=None):
     """Reduce over-tessellated cylinders cleanly by dissolving alternating longitudinal loops."""
     import bmesh  # noqa: PLC0415
 
+    scale_name, mm_per_u = _resolve_scale(unit_scale=unit_scale, mm_per_unit=mm_per_unit)
     bm = bmesh.new()
     bm.from_mesh(obj.data)
     bm.verts.ensure_lookup_table()
@@ -388,7 +410,9 @@ def step_cylinder_segments(obj, min_segs=8, max_segs=32):
             continue
         _center, radius, _axis = circ
         n_segs = len(ring)
-        target = target_cylinder_segments(radius, min_segs=min_segs, max_segs=max_segs)
+        target = target_cylinder_segments(
+            radius, min_segs=min_segs, max_segs=max_segs, unit_scale=scale_name, mm_per_unit=mm_per_u
+        )
         if n_segs <= target or n_segs - target < 4:
             continue
 
@@ -509,13 +533,38 @@ def clean_planar_quads(obj, angle_deg=1.0, preserve_sharp_deg=30.0, preserve_uvs
     return {"verts_before": verts_before, "verts_after": verts_after, "ngons_after": ngons_after}
 
 
-def apply_chamfer_and_weighted_normals(obj, bevel_width=None, bevel_segments=1, angle_deg=30.0):
+def apply_chamfer_and_weighted_normals(
+    obj,
+    bevel_width=None,
+    bevel_segments=1,
+    angle_deg=30.0,
+    unit_scale="studs",
+    mm_per_unit=None,
+    bevel_width_mm=None,
+):
     """Sync sharp edges <-> UV seams, optionally apply a clean chamfer bevel, and apply WeightedNormal."""
     import bmesh  # noqa: PLC0415
 
+    scale_name, mm_per_u = _resolve_scale(unit_scale=unit_scale, mm_per_unit=mm_per_unit)
+    if bevel_width_mm is not None:
+        eff_bevel_width = _unit_scale.mm_to_units(float(bevel_width_mm), mm_per_unit=mm_per_u)
+    elif bevel_width is not None:
+        eff_bevel_width = float(bevel_width)
+    else:
+        eff_bevel_width = None
+
     me = obj.data
     if not me.polygons:
-        return {"sharp_edges": 0, "seam_edges": 0, "bevel_applied": False, "weighted_normal_applied": False}
+        return {
+            "sharp_edges": 0,
+            "seam_edges": 0,
+            "bevel_applied": False,
+            "weighted_normal_applied": False,
+            "bevel_width_units": eff_bevel_width or 0.0,
+            "bevel_width_mm": round(_unit_scale.units_to_mm(eff_bevel_width or 0.0, mm_per_unit=mm_per_u), 4),
+            "unit_scale": scale_name,
+            "mm_per_unit": mm_per_u,
+        }
 
     diag = max(obj.dimensions.length, 1e-4)
     min_edge = min(1e-5, diag * 1e-4)
@@ -528,13 +577,13 @@ def apply_chamfer_and_weighted_normals(obj, bevel_width=None, bevel_segments=1, 
     bm.free()
 
     bevel_applied = False
-    if bevel_width is not None and float(bevel_width) > 0.0 and me.users == 1:
+    if eff_bevel_width is not None and eff_bevel_width > 0.0 and me.users == 1:
         _apply_modifier(
             obj,
             "BEVEL",
             limit_method="ANGLE",
             angle_limit=math.radians(float(angle_deg)),
-            width=float(bevel_width),
+            width=float(eff_bevel_width),
             segments=max(1, int(bevel_segments)),
             use_clamp_overlap=True,
             miter_outer="MITER_ARC",
@@ -568,6 +617,10 @@ def apply_chamfer_and_weighted_normals(obj, bevel_width=None, bevel_segments=1, 
         "seam_edges": seam_count,
         "bevel_applied": bevel_applied,
         "weighted_normal_applied": weighted_ok,
+        "bevel_width_units": eff_bevel_width or 0.0,
+        "bevel_width_mm": round(_unit_scale.units_to_mm(eff_bevel_width or 0.0, mm_per_unit=mm_per_u), 4),
+        "unit_scale": scale_name,
+        "mm_per_unit": mm_per_u,
     }
 
 
@@ -581,15 +634,19 @@ def optimize_hardsurface(
     protect=None,
     preserve_uvs=True,
     min_cyl_segs=8,
+    unit_scale="studs",
+    mm_per_unit=None,
+    bevel_width_mm=None,
 ):
     """Full hard-surface / CAD clean topology pipeline."""
     import bmesh  # noqa: PLC0415
     import rbx_optimize  # noqa: PLC0415
 
+    scale_name, mm_per_u = _resolve_scale(unit_scale=unit_scale, mm_per_unit=mm_per_unit)
     tris_before = _tris_count(obj)
     occluded_removed = cull_occluded_faces(obj) if cull_occluded else 0
     cyl_info = (
-        step_cylinder_segments(obj, min_segs=min_cyl_segs)
+        step_cylinder_segments(obj, min_segs=min_cyl_segs, unit_scale=scale_name, mm_per_unit=mm_per_u)
         if step_cylinders
         else {"cylinders_stepped": 0, "edges_dissolved": 0}
     )
@@ -625,9 +682,14 @@ def optimize_hardsurface(
         obj,
         bevel_width=bevel_width,
         angle_deg=angle_deg,
+        unit_scale=scale_name,
+        mm_per_unit=mm_per_u,
+        bevel_width_mm=bevel_width_mm,
     )
     tris_after = _tris_count(obj)
-    audit = topo_audit.audit_object(obj, profile="hardsurface", sharp_deg=angle_deg)
+    audit = topo_audit.audit_object(
+        obj, profile="hardsurface", sharp_deg=angle_deg, unit_scale=scale_name, mm_per_unit=mm_per_u
+    )
     return {
         "tris_before": tris_before,
         "tris_after": tris_after,
@@ -635,5 +697,7 @@ def optimize_hardsurface(
         "cylinders_stepped": cyl_info["cylinders_stepped"],
         "edges_dissolved": cyl_info["edges_dissolved"],
         "normals": normals_info,
+        "unit_scale": scale_name,
+        "mm_per_unit": mm_per_u,
         "audit": audit,
     }

@@ -348,7 +348,71 @@ def _where(view, frame, block):
     return f"the front around x={c[0] - du:.2f}, y={c[2] + dv:.2f} — a flat {ws:.1f} x {hs:.1f} stud expanse"
 
 
-def _topology_audit(objs, form=None):
+def evaluate_topology_gate(topo, tier="prop", stage="game", draft=False, geo=False):
+    """Evaluate tiered topology gate verdict from aggregated `_topology_audit` metrics.
+
+    - On `hero` / `aaa` game builds (stage != "master", not draft, not geo):
+      hard error (`ok=False`, severity="error") if:
+        * ngons > 0
+        * sliver_rate > 0.01
+        * sharp_seam_sync < 0.95 (when UVs and sharp edges exist)
+        * flat_waste > 0.20
+    - On `prop` / draft / `--geo` / master builds:
+      keep `"warn"` severity so authoring workflows never get unfairly blocked.
+    """
+    hard_gated = (
+        str(tier or "prop").lower() in ("hero", "aaa")
+        and str(stage or "game").lower() not in ("master", "draft")
+        and not bool(draft)
+        and not bool(geo)
+    )
+    ngons = int(topo.get("ngons", 0))
+    ngon_rate = float(topo.get("ngon_rate", 0.0))
+    sliver_rate = float(topo.get("sliver_rate", 0.0))
+    flat_waste = float(topo.get("flat_waste", 0.0))
+    sharp_seam_sync = float(topo.get("sharp_seam_sync", 1.0))
+    has_uvs = bool(topo.get("has_uvs", False))
+    sharp_count = int(topo.get("sharp_count", 0))
+
+    hard_issues = []
+    if ngons > 0 or ngon_rate > 0.0:
+        hard_issues.append(f"ngons={ngons} ({ngon_rate:.1%}, limit 0)")
+    if sliver_rate > 0.01:
+        hard_issues.append(f"sliver_rate={sliver_rate:.2%} (limit <= 1.0%)")
+    if has_uvs and sharp_count > 0 and sharp_seam_sync < 0.95:
+        hard_issues.append(f"sharp_seam_sync={sharp_seam_sync:.1%} (limit >= 95%)")
+    if flat_waste > 0.20:
+        hard_issues.append(f"flat_waste={flat_waste:.1%} (limit <= 20%)")
+
+    if hard_gated:
+        if hard_issues:
+            return {
+                "ok": False,
+                "severity": "error",
+                "hard_gated": True,
+                "hard_issues": hard_issues,
+                "target": "ngons=0, slivers<=1%, sharp_seam_sync>=95%, flat_waste<=20%",
+            }
+        # Clean on all hard thresholds: soft warnings (if any) stay non-blocking warn.
+        soft_ok = bool(topo.get("pass", True))
+        return {
+            "ok": soft_ok,
+            "severity": "error" if soft_ok else "warn",
+            "hard_gated": True,
+            "hard_issues": [],
+            "target": "ngons=0, slivers<=1%, sharp_seam_sync>=95%, flat_waste<=20%",
+        }
+
+    return {
+        "ok": bool(topo.get("pass", True)) and not hard_issues,
+        "severity": "warn",
+        "hard_gated": False,
+        "hard_issues": hard_issues,
+        "target": "ngons=0%, slivers<=0.5%, star_poles<=2%, flat_waste<=10%, sharp_seam_sync>=99%",
+    }
+
+
+def _topology_audit(objs, form=None, unit_scale="studs", mm_per_unit=None):
     """Aggregate wireframe/topology metrics across built mesh objects using topo_audit."""
     if not objs:
         return None
@@ -356,17 +420,23 @@ def _topology_audit(objs, form=None):
 
     profile = "organic" if form == "organic" else "hardsurface"
     audits = []
+    has_uvs = False
     for obj in objs:
         if getattr(obj, "type", None) == "MESH" and obj.data and len(obj.data.polygons):
-            audits.append(topo_audit.audit_object(obj, profile=profile))
+            if getattr(obj.data, "uv_layers", None) and len(obj.data.uv_layers) > 0:
+                has_uvs = True
+            audits.append(
+                topo_audit.audit_object(obj, profile=profile, unit_scale=unit_scale, mm_per_unit=mm_per_unit)
+            )
     if not audits:
         return None
     total_polys = max(sum(a["counts"]["polys"] for a in audits), 1)
     total_tris = max(sum(a["counts"]["tris"] for a in audits), 1)
     total_verts = max(sum(a["counts"]["verts"] for a in audits), 1)
+    total_ngons = sum(a["arity"]["ngons"] for a in audits)
     total_sharp = sum(a["sharp_seam"]["sharp_count"] for a in audits)
     total_with_seam = sum(a["sharp_seam"]["sharp_with_seam"] for a in audits)
-    ngon_rate = sum(a["arity"]["ngons"] for a in audits) / total_polys
+    ngon_rate = total_ngons / total_polys
     quad_rate = sum(a["arity"]["quads"] for a in audits) / total_polys
     sliver_rate = sum(a["slivers"]["count"] for a in audits) / total_tris
     star_pole_rate = sum(a["poles"]["star_pole_count"] for a in audits) / total_verts
@@ -377,11 +447,14 @@ def _topology_audit(objs, form=None):
         issues.extend(a["issues"])
     return {
         "profile": profile,
+        "ngons": int(total_ngons),
         "ngon_rate": round(ngon_rate, 6),
         "quad_rate": round(quad_rate, 6),
         "sliver_rate": round(sliver_rate, 6),
         "star_pole_rate": round(star_pole_rate, 6),
         "flat_waste": round(flat_waste, 6),
+        "sharp_count": int(total_sharp),
+        "has_uvs": bool(has_uvs),
         "sharp_seam_sync": round(sharp_seam_sync, 6),
         "pass": all(a["pass"] for a in audits),
         "issues": issues[:6],
@@ -718,16 +791,27 @@ def score(asset, objs, part_stats, renders_dir, reference_iou=None):
     ]
     topo = report["measures"].get("topology")
     if topo is not None:
+        asset_args = getattr(asset, "args", None) or ()
+        is_draft = bool(getattr(asset, "draft", False) or "--draft" in asset_args or getattr(asset, "stage", "game") == "draft")
+        is_geo = bool(getattr(asset, "geo", False) or "--geo" in asset_args)
+        gate = evaluate_topology_gate(
+            topo,
+            tier=tier,
+            stage=getattr(asset, "stage", "game"),
+            draft=is_draft,
+            geo=is_geo,
+        )
+        fix_items = gate["hard_issues"] if (gate["hard_gated"] and gate["hard_issues"]) else topo["issues"]
         checks.append(
             _check(
                 "topology",
-                topo["pass"],
+                gate["ok"],
                 (f"quads {topo['quad_rate']:.0%}, ngons {topo['ngon_rate']:.1%}, slivers {topo['sliver_rate']:.2%}, "
                  f"star_poles {topo['star_pole_rate']:.2%}, flat_waste {topo['flat_waste']:.1%}, "
                  f"sharp_seam_sync {topo['sharp_seam_sync']:.0%}"),
-                "ngons=0%, slivers<=0.5%, star_poles<=2%, flat_waste<=10%, sharp_seam_sync>=99%",
-                "; ".join(topo["issues"]) or "clean wireframe topology",
-                "warn",
+                gate["target"],
+                "; ".join(fix_items) or "clean wireframe topology",
+                gate["severity"],
             )
         )
     # hero / aaa: a number is not enough — a fresh, written critique against the picture, every iteration

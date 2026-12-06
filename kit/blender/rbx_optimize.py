@@ -55,11 +55,28 @@ def _apply(obj, kind, **props):
     bpy.ops.object.modifier_apply(modifier=mod.name)
 
 
-def retopo(obj, target):
-    """Blender's built-in QuadriFlow remesher (no install): an even quad flow at about target / 2 quads, triangulated
-    -> its triangles after, or None when QuadriFlow fails (not manifold, too few faces) — for SCULPTED / GENERATED
-    groups (a generator's triangle soup, a sculpt's dense mesh): their detail comes back from the master in the bake.
-    Never for hard surface: it rounds the sharp edges a CAD part is made of"""
+def retopo(obj, target, legacy=False, high_obj=None, **kwargs):
+    """Organic quad retopology -> triangles after, or None on failure.
+
+    Default (v3.2): delegates to `retopo_organic.retopo_organic` (symmetry-aware, feature-preserving
+    QuadriFlow + Shrinkwrap + pole cleanup). Pass `legacy=True` for the legacy raw QuadriFlow +
+    triangulate path.
+    """
+    if not legacy:
+        import retopo_organic  # noqa: PLC0415
+
+        own_high = high_obj is None
+        if own_high:
+            high_obj = keep_high(obj, bpy.context.scene.collection)
+        try:
+            res = retopo_organic.retopo_organic(obj, high_obj, target, **kwargs)
+            return res["tris_after"] if res.get("ok") else None
+        finally:
+            if own_high:
+                me = high_obj.data
+                bpy.data.objects.remove(high_obj, do_unlink=True)
+                bpy.data.meshes.remove(me)
+
     from mathutils import Matrix  # noqa: PLC0415
 
     bpy.ops.object.select_all(action="DESELECT")
@@ -182,58 +199,78 @@ def protect_problem(name, found, radius, within=None):
     return None
 
 
-def reduce(obj, target, use_retopo=False, protect=None, mode=None, **hs_kwargs):
-    """cut obj to about `target` triangles -> its triangles after (obj["kit_reduce"]: the method used). use_retopo:
-    QuadriFlow first (retopo; an overshoot decimated to the budget), back to the decimator when it fails.
-    mode="hardsurface": clean quad/loop-preserving CAD optimization via retopo_hardsurface.optimize_hardsurface.
-    mode="organic": symmetry/feature-preserving organic quad retopo via retopo_organic.retopo_organic.
-    protect: [(centre, radius)] in obj's own frame - places whose points the DECIMATOR spares until last (a
-    retopology rebuilds the whole surface and spares nothing: said by obj["kit_protected"] = 0)"""
-    obj["kit_protected"] = 0
-    if mode == "organic":
-        import bpy  # noqa: PLC0415
-        import retopo_organic  # noqa: PLC0415
+def reduce(obj, target, use_retopo=False, protect=None, mode=None, form=None, legacy=False, **hs_kwargs):
+    """Cut obj to about `target` triangles -> its triangles after (`obj["kit_reduce"]`: method used).
 
-        high_obj = hs_kwargs.pop("high_obj", None)
-        own_high = high_obj is None
-        if own_high:
-            high_obj = keep_high(obj, bpy.context.scene.collection)
-        try:
-            res = retopo_organic.retopo_organic(obj, high_obj, target, **hs_kwargs)
-            obj["kit_reduce"] = "organic"
+    v3.2 defaults (`legacy=False`):
+      - `mode="organic"` or `form="organic"` or `use_retopo=True`:
+        symmetry/feature-preserving organic quad retopo via `retopo_organic.retopo_organic`
+        (falling back to legacy decimate if QuadriFlow fails on a non-manifold input).
+      - `mode="hardsurface"` or `form="hard"` or default (`mode=None`, `form=None`, `not use_retopo`):
+        clean quad/loop-preserving hard-surface optimization via `retopo_hardsurface.optimize_hardsurface`.
+    Legacy fallback (`legacy=True` or `mode="legacy"`):
+      - Original planar dissolve + triangulate + collapse decimator (and legacy QuadriFlow when `use_retopo=True`).
+    """
+    obj["kit_protected"] = 0
+    if mode == "legacy":
+        legacy = True
+        mode = None
+
+    if not legacy:
+        eff_mode = mode
+        if eff_mode is None:
+            if form == "organic" or use_retopo:
+                eff_mode = "organic"
+            else:
+                eff_mode = "hardsurface"
+
+        if eff_mode == "organic":
+            import retopo_organic  # noqa: PLC0415
+
+            high_obj = hs_kwargs.pop("high_obj", None)
+            own_high = high_obj is None
+            if own_high:
+                high_obj = keep_high(obj, bpy.context.scene.collection)
+            try:
+                res = retopo_organic.retopo_organic(obj, high_obj, target, **hs_kwargs)
+                if res.get("ok"):
+                    obj["kit_reduce"] = "organic"
+                    obj["kit_topo_audit"] = {
+                        "ngons": res["audit"]["arity"]["ngons"],
+                        "sliver_rate": res["audit"]["slivers"]["share"],
+                        "quad_rate": res["audit"]["arity"]["quad_rate"],
+                        "symmetry": res["audit"]["symmetry"]["rate"],
+                        "deviation_p95_mm": res["deviation"]["p95_mm"],
+                    }
+                    return res["tris_after"]
+            finally:
+                if own_high:
+                    me = high_obj.data
+                    bpy.data.objects.remove(high_obj, do_unlink=True)
+                    bpy.data.meshes.remove(me)
+            # Fall through to legacy decimate only when QuadriFlow could not remesh a non-manifold mesh.
+        elif eff_mode == "hardsurface":
+            import retopo_hardsurface  # noqa: PLC0415
+
+            res = retopo_hardsurface.optimize_hardsurface(obj, target, protect=protect, **hs_kwargs)
+            obj["kit_reduce"] = "hardsurface"
+            obj["kit_protected"] = len(protect) if protect else 0
             obj["kit_topo_audit"] = {
                 "ngons": res["audit"]["arity"]["ngons"],
                 "sliver_rate": res["audit"]["slivers"]["share"],
                 "quad_rate": res["audit"]["arity"]["quad_rate"],
-                "symmetry": res["audit"]["symmetry"]["rate"],
-                "deviation_p95_mm": res["deviation"]["p95_mm"],
+                "sharp_seam_sync": res["audit"]["sharp_seam"]["sync_rate"],
+                "occluded_removed": res["occluded_removed"],
             }
             return res["tris_after"]
-        finally:
-            if own_high:
-                me = high_obj.data
-                bpy.data.objects.remove(high_obj, do_unlink=True)
-                bpy.data.meshes.remove(me)
-    if mode == "hardsurface":
-        import retopo_hardsurface  # noqa: PLC0415
 
-        res = retopo_hardsurface.optimize_hardsurface(obj, target, protect=protect, **hs_kwargs)
-        obj["kit_reduce"] = "hardsurface"
-        obj["kit_protected"] = len(protect) if protect else 0
-        obj["kit_topo_audit"] = {
-            "ngons": res["audit"]["arity"]["ngons"],
-            "sliver_rate": res["audit"]["slivers"]["share"],
-            "quad_rate": res["audit"]["arity"]["quad_rate"],
-            "sharp_seam_sync": res["audit"]["sharp_seam"]["sync_rate"],
-            "occluded_removed": res["occluded_removed"],
-        }
-        return res["tris_after"]
+    # Legacy reduction path (`legacy=True` or organic fallback)
     if tris(obj) <= target:
         obj["kit_reduce"] = "kept"
         return tris(obj)
     if use_retopo:
         keep = obj.data.copy()
-        n = retopo(obj, target)
+        n = retopo(obj, target, legacy=True)
         if n is not None:
             bpy.data.meshes.remove(keep)
             obj["kit_reduce"] = "quadriflow"
@@ -490,23 +527,96 @@ def lod_preview_kept(obj, mm_per_stud=None, cache_dir=None):
     return out, False
 
 
-def lod_preview(obj, mm_per_stud=None):
-    """what Roblox's OWN level of detail does to obj (custom LOD meshes are not supported: RenderFidelity=Automatic
-    halves the triangles at 250 studs and again at 500 — create.roblox.com RenderFidelity): each level simulated by
-    the decimator and measured against obj -> {"lod1": {...}, "lod2": {...}, "render_fidelity": ..., "why": ...}"""
-    out = {}
-    size = max(obj.dimensions) * (mm_per_stud or 1.0)
-    for lvl, ratio in (("lod1", 0.5), ("lod2", 0.25)):
+def build_lods(obj, tiers=None, unit_scale="studs", mm_per_unit=None, **kwargs):
+    """Build a multi-level LOD chain for `obj`, delegating to `lod_chain.build_lod_chain` when available."""
+    try:
+        import lod_chain  # noqa: PLC0415
+    except ImportError:
+        lod_chain = None
+
+    if lod_chain is not None and hasattr(lod_chain, "build_lod_chain"):
+        return lod_chain.build_lod_chain(
+            obj, tiers=tiers, unit_scale=unit_scale, mm_per_unit=mm_per_unit, **kwargs
+        )
+
+    # Lightweight fallback when lod_chain is absent
+    ratios = tiers or [1.0, 0.5, 0.25]
+    base_tris = tris(obj)
+    levels = []
+    objects_map = {}
+    for idx, spec in enumerate(ratios):
+        ratio = float(spec["ratio"]) if isinstance(spec, dict) else float(spec)
+        lvl_name = f"LOD{idx}"
         cp = obj.copy()
         cp.data = obj.data.copy()
+        cp.name = f"{obj.name}_{lvl_name}"
         bpy.context.scene.collection.objects.link(cp)
-        _apply(cp, "DECIMATE", decimate_type="COLLAPSE", ratio=ratio, use_collapse_triangulate=True)
-        dev = deviation(obj, cp, mm_per_stud, count=6000)
+        if ratio < 0.999:
+            _apply(cp, "DECIMATE", decimate_type="COLLAPSE", ratio=max(0.02, ratio), use_collapse_triangulate=True)
+        dev = deviation(obj, cp, mm_per_stud=mm_per_unit, count=4000)
         dev.pop("p99_studs", None)
-        out[lvl] = {"tris": tris(cp), "studs_from": 250 if lvl == "lod1" else 500, **dev}
-        me = cp.data
-        bpy.data.objects.remove(cp)
-        bpy.data.meshes.remove(me)
+        levels.append({"level": idx, "name": lvl_name, "object": cp, "object_name": cp.name,
+                       "ratio_requested": ratio, "tris": tris(cp), "p95_mm": dev["p95_mm"], "deviation_mm": dev})
+        objects_map[lvl_name] = cp
+    return {"source": obj.name, "unit_scale": unit_scale, "mm_per_unit": mm_per_unit or 280.0,
+            "base_tris": base_tris, "levels": levels, "objects": objects_map}
+
+
+def lod_preview(obj, mm_per_stud=None, use_lod_chain=False):
+    """what Roblox's OWN level of detail does to obj (custom LOD meshes are not supported: RenderFidelity=Automatic
+    halves the triangles at 250 studs and again at 500 — create.roblox.com RenderFidelity): each level simulated by
+    the decimator (or `lod_chain.build_lod_chain` when `use_lod_chain=True`) and measured against obj
+    -> {"lod1": {...}, "lod2": {...}, "render_fidelity": ..., "why": ...}"""
+    try:
+        import lod_chain  # noqa: PLC0415
+    except ImportError:
+        lod_chain = None
+
+    out = {}
+    size = max(obj.dimensions) * (mm_per_stud or 1.0)
+    if use_lod_chain and lod_chain is not None and hasattr(lod_chain, "build_lod_chain"):
+        mm = float(mm_per_stud) if mm_per_stud else 280.0
+        tiers = [
+            {"level": 1, "name": "LOD1", "ratio": 0.5, "distance_mm": 250.0 * mm, "max_screen_err_px": 1.0},
+            {"level": 2, "name": "LOD2", "ratio": 0.25, "distance_mm": 500.0 * mm, "max_screen_err_px": 1.0},
+        ]
+        chain = lod_chain.build_lod_chain(
+            obj, tiers=tiers, mm_per_unit=mm, enforce_screen_error=False, link_to_scene=False
+        )
+        for lvl, entry in zip(("lod1", "lod2"), chain["levels"]):
+            dev = entry["deviation_mm"]
+            out[lvl] = {
+                "tris": entry["tris"],
+                "studs_from": 250 if lvl == "lod1" else 500,
+                "mean_mm": dev["mean_mm"],
+                "p95_mm": dev["p95_mm"],
+                "max_mm": dev["max_mm"],
+                "screen_error_px": entry["screen_error_px"],
+            }
+            lod_obj = entry.get("object")
+            if lod_obj is not None:
+                me = lod_obj.data
+                bpy.data.objects.remove(lod_obj, do_unlink=True)
+                if me is not None and me.users == 0:
+                    bpy.data.meshes.remove(me)
+    else:
+        for lvl, ratio in (("lod1", 0.5), ("lod2", 0.25)):
+            cp = obj.copy()
+            cp.data = obj.data.copy()
+            bpy.context.scene.collection.objects.link(cp)
+            _apply(cp, "DECIMATE", decimate_type="COLLAPSE", ratio=ratio, use_collapse_triangulate=True)
+            dev = deviation(obj, cp, mm_per_stud, count=6000)
+            dev.pop("p99_studs", None)
+            studs_from = 250 if lvl == "lod1" else 500
+            extra = {}
+            if lod_chain is not None and hasattr(lod_chain, "screen_error_px") and mm_per_stud:
+                extra["screen_error_px"] = round(
+                    lod_chain.screen_error_px(dev["p95_mm"], studs_from * float(mm_per_stud)), 4
+                )
+            out[lvl] = {"tris": tris(cp), "studs_from": studs_from, **dev, **extra}
+            me = cp.data
+            bpy.data.objects.remove(cp)
+            bpy.data.meshes.remove(me)
     bad = out["lod1"]["p95_mm"] > 0.01 * size   # (the silhouette moves over 1% of the object at the first level)
     out["render_fidelity"] = "Precise" if bad else "Automatic"
     out["why"] = (f"Roblox's 250-stud level moves 95% of the surface up to {out['lod1']['p95_mm']} (over 1% of its "

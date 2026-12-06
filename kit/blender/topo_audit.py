@@ -22,10 +22,13 @@ if _HERE not in sys.path:
 
 import rbx_quads  # noqa: E402
 import rbx_topology  # noqa: E402
+import unit_scale as _unit_scale  # noqa: E402
 
 SLIVER_ASPECT = 20.0
 SLIVER_MIN_ANGLE_DEG = 8.0
 SLIVER_MAX_WIDTH = 0.008
+SLIVER_MAX_WIDTH_MM = SLIVER_MAX_WIDTH * _unit_scale.DEFAULT_MM_PER_UNIT
+DEFAULT_SYM_TOL_MM = 0.28  # 1e-3 studs at 280 mm/stud
 STAR_POLE_VALENCE = 6
 SHARP_ANGLE_DEG = 30.0
 FLAT_DEG = 1.0
@@ -412,25 +415,164 @@ def evaluate_gates(report, profile="hardsurface"):
     return {"gates": gates, "pass": len(issues) == 0, "issues": issues}
 
 
+def _resolve_scale(unit_scale="studs", mm_per_unit=None, scene=None):
+    """Resolve (scale_name, mm_per_unit) supporting unit_scale='auto'."""
+    if mm_per_unit is not None:
+        mm = _unit_scale.resolve_mm_per_unit(unit_scale=unit_scale, mm_per_unit=mm_per_unit)
+        name = str(unit_scale) if isinstance(unit_scale, str) else "custom"
+        return name, mm
+    if isinstance(unit_scale, str) and unit_scale.strip().lower() == "auto":
+        return _unit_scale.detect_blender_unit_scale(scene)
+    mm = _unit_scale.resolve_mm_per_unit(unit_scale=unit_scale, mm_per_unit=None)
+    name = str(unit_scale) if isinstance(unit_scale, str) else "custom"
+    return name, mm
+
+
+def _structural_hole_support_verts(verts, polys, flat_deg=FLAT_DEG):
+    """Return bool mask of intentional clean quad-support vertices on perforated (holed) planar islands.
+
+    A coplanar connected polygon cluster with >= 2 boundary edge loops (1 outer perimeter +
+    >= 1 internal cutout/hole loop) requires concentric quad support rings and orthogonal bridge
+    loops to prevent long chord slivers and hole-rim star poles. Clean non-pole quad-support
+    vertices (`3 <= valence <= 5`, incident to quads/support-tris) on such perforated clusters are
+    marked structural so `flat_waste` does not penalize intentional hole topology, while useless
+    subdivision on unholed flat faces (`boundary_loops <= 1`) remains fully flagged.
+    """
+    pts = np.asarray(verts, dtype=np.float64).reshape(-1, 3)
+    nv = len(pts)
+    n_polys = len(polys)
+    keep = np.zeros(nv, dtype=bool)
+    if not nv or n_polys < 2:
+        return keep
+
+    poly_normals = np.zeros((n_polys, 3), dtype=np.float64)
+    edge_faces = {}
+    vert_polys = [[] for _ in range(nv)]
+    vert_edges = [set() for _ in range(nv)]
+    for fi, poly in enumerate(polys):
+        m = len(poly)
+        if m < 3:
+            continue
+        poly_normals[fi] = _poly_normal(pts, poly)
+        for k in range(m):
+            u = int(poly[k])
+            v = int(poly[(k + 1) % m])
+            ek = _norm_edge(u, v)
+            edge_faces.setdefault(ek, []).append(fi)
+            vert_polys[u].append(fi)
+            vert_edges[u].add(ek)
+            vert_edges[v].add(ek)
+
+    cos_flat = math.cos(math.radians(float(flat_deg)))
+    adj = [[] for _ in range(n_polys)]
+    for fids in edge_faces.values():
+        if len(fids) == 2:
+            f0, f1 = fids
+            n0, n1 = poly_normals[f0], poly_normals[f1]
+            if np.linalg.norm(n0) > 0.5 and np.linalg.norm(n1) > 0.5 and float(n0 @ n1) >= cos_flat:
+                adj[f0].append(f1)
+                adj[f1].append(f0)
+
+    seen = [False] * n_polys
+    for seed in range(n_polys):
+        if seen[seed] or len(polys[seed]) < 3:
+            continue
+        comp = []
+        stack = [seed]
+        seen[seed] = True
+        while stack:
+            u = stack.pop()
+            comp.append(u)
+            for nb in adj[u]:
+                if not seen[nb]:
+                    seen[nb] = True
+                    stack.append(nb)
+        if len(comp) < 2:
+            continue
+
+        comp_set = set(comp)
+        boundary_edges = []
+        comp_verts = set()
+        for fi in comp:
+            poly = polys[fi]
+            m = len(poly)
+            comp_verts.update(poly)
+            for k in range(m):
+                ek = _norm_edge(poly[k], poly[(k + 1) % m])
+                if sum(1 for x in edge_faces[ek] if x in comp_set) == 1:
+                    boundary_edges.append(ek)
+
+        # Count connected boundary components (1 = simply connected / unholed; >= 2 = contains hole(s)).
+        b_adj = {}
+        for a, b in boundary_edges:
+            b_adj.setdefault(a, []).append(b)
+            b_adj.setdefault(b, []).append(a)
+        b_seen = set()
+        n_loops = 0
+        for bv in b_adj:
+            if bv in b_seen:
+                continue
+            n_loops += 1
+            q = [bv]
+            b_seen.add(bv)
+            while q:
+                cur = q.pop()
+                for nxt in b_adj[cur]:
+                    if nxt not in b_seen:
+                        b_seen.add(nxt)
+                        q.append(nxt)
+
+        if n_loops < 2:
+            continue
+
+        # Perforated planar island: exempt clean non-pole quad-support interior vertices.
+        for vid in comp_verts:
+            if vid in b_adj:
+                continue
+            val = len(vert_edges[vid])
+            if not (3 <= val <= 5):
+                continue
+            inc = vert_polys[vid]
+            if inc and all(len(polys[fi]) in (3, 4) for fi in inc) and any(len(polys[fi]) == 4 for fi in inc):
+                keep[vid] = True
+    return keep
+
+
 def audit_mesh_data(
     verts,
     polys,
     sharp_edges=None,
     seam_edges=None,
     axis="X",
-    sym_tol=1e-3,
+    sym_tol=None,
     sharp_deg=SHARP_ANGLE_DEG,
     profile="hardsurface",
     width_limit=None,
     center_on_origin=False,
+    unit_scale="studs",
+    mm_per_unit=None,
+    sym_tol_mm=None,
+    width_limit_mm=None,
 ):
     """Run all pure-numpy topology metrics and gate checks on verts + polys."""
+    scale_name, mm_per_u = _resolve_scale(unit_scale=unit_scale, mm_per_unit=mm_per_unit)
+    if sym_tol is None:
+        tol_mm = DEFAULT_SYM_TOL_MM if sym_tol_mm is None else float(sym_tol_mm)
+        eff_sym_tol = _unit_scale.mm_to_units(tol_mm, mm_per_unit=mm_per_u)
+    else:
+        eff_sym_tol = float(sym_tol)
+
+    if width_limit is None and width_limit_mm is not None:
+        eff_width_limit = _unit_scale.mm_to_units(float(width_limit_mm), mm_per_unit=mm_per_u)
+    else:
+        eff_width_limit = width_limit
+
     pts = np.asarray(verts, dtype=np.float64).reshape(-1, 3)
     poly_list = [tuple(int(i) for i in p) for p in polys]
     tris, _owners = _fan_polys(poly_list)
 
     arity = face_arity_stats(poly_list)
-    sliv = sliver_triangles(pts, tris, width_limit=width_limit)
+    sliv = sliver_triangles(pts, tris, width_limit=eff_width_limit)
     # A clean rectangular quad (e.g. a long chamfer bevel strip or cylinder quad) is NOT a sliver triangle.
     good_quads = _good_quad_polys(pts, poly_list)
     if good_quads and len(sliv["mask"]):
@@ -447,13 +589,21 @@ def audit_mesh_data(
             "mask": raw_mask,
         }
     poles = pole_valence(pts, poly_list)
-    sym = symmetry_coherence(pts, axis=axis, tol=sym_tol, center_on_origin=center_on_origin)
-    waste = rbx_topology.waste(pts, tris) if len(tris) else {"verts": 0, "tris": 0, "share": 0.0}
+    sym = symmetry_coherence(pts, axis=axis, tol=eff_sym_tol, center_on_origin=center_on_origin)
+    sym["max_error_mm"] = round(_unit_scale.units_to_mm(sym["max_error"], mm_per_unit=mm_per_u), 4)
+    if len(tris):
+        hole_keep = _structural_hole_support_verts(pts, poly_list)
+        raw_waste = rbx_topology.waste(pts, tris)
+        waste = rbx_topology.waste(pts, tris, keep=hole_keep) if hole_keep.any() else raw_waste
+    else:
+        raw_waste = waste = {"verts": 0, "tris": 0, "share": 0.0}
     q_share, tri_count = rbx_quads.polygon_share(poly_list, pts)
     seam = sharp_seam_sync(pts, poly_list, sharp_edges=sharp_edges, seam_edges=seam_edges, sharp_deg=sharp_deg)
 
     report = {
         "profile": profile,
+        "unit_scale": scale_name,
+        "mm_per_unit": mm_per_u,
         "counts": {
             "verts": int(len(pts)),
             "polys": int(len(poly_list)),
@@ -468,6 +618,9 @@ def audit_mesh_data(
             "verts": int(waste["verts"]),
             "tris": int(waste["tris"]),
             "share": float(waste["share"]),
+            "raw_verts": int(raw_waste["verts"]),
+            "raw_share": float(raw_waste["share"]),
+            "hole_support_exempt_verts": int(max(0, raw_waste["verts"] - waste["verts"])),
         },
         "sharp_seam": {
             "sharp_count": seam["sharp_count"],
@@ -531,11 +684,21 @@ def audit_object(
     obj,
     profile="hardsurface",
     axis="X",
-    sym_tol=1e-3,
+    sym_tol=None,
     sharp_deg=SHARP_ANGLE_DEG,
     width_limit=None,
+    unit_scale="studs",
+    mm_per_unit=None,
+    sym_tol_mm=None,
+    width_limit_mm=None,
 ):
     """Run full topology audit on a Blender mesh object."""
+    scene = None
+    if isinstance(unit_scale, str) and unit_scale.strip().lower() == "auto" and mm_per_unit is None:
+        import bpy  # noqa: PLC0415
+
+        scene = getattr(bpy.context, "scene", None)
+    scale_name, mm_per_u = _resolve_scale(unit_scale=unit_scale, mm_per_unit=mm_per_unit, scene=scene)
     verts, polys, sharp_edges, seam_edges = extract_object_data(obj, sharp_deg=sharp_deg)
     return audit_mesh_data(
         verts,
@@ -547,6 +710,10 @@ def audit_object(
         sharp_deg=sharp_deg,
         profile=profile,
         width_limit=width_limit,
+        unit_scale=scale_name,
+        mm_per_unit=mm_per_u,
+        sym_tol_mm=sym_tol_mm,
+        width_limit_mm=width_limit_mm,
     )
 
 
