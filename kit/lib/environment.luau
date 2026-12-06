@@ -284,11 +284,39 @@ end
 -- the lighting styles Roblox has (Lighting.LightingStyle)
 Environment.STYLES = { Realistic = true, Soft = true }
 
+local function isFinite(x: any): boolean
+	return type(x) == "number" and x == x and x ~= math.huge and x ~= -math.huge
+end
+
+local function clamp(x: number, lo: number, hi: number): number
+	return math.max(lo, math.min(hi, x))
+end
+
+local function cloneTable(t: any): any
+	if type(t) ~= "table" then
+		return t
+	end
+	local out = {}
+	for k, v in t do
+		out[k] = cloneTable(v)
+	end
+	return out
+end
+
+local function lerpRgb(a: { number }, b: { number }, t: number): { number }
+	local k = clamp(t, 0, 1)
+	return {
+		math.round((a[1] + (b[1] - a[1]) * k) * 100) / 100,
+		math.round((a[2] + (b[2] - a[2]) * k) * 100) / 100,
+		math.round((a[3] + (b[3] - a[3]) * k) * 100) / 100,
+	}
+end
+
 local function merge(base: any, over: any): any
 	if type(base) ~= "table" or type(over) ~= "table" then
-		return if over ~= nil then over else base
+		return if over ~= nil then cloneTable(over) else cloneTable(base)
 	end
-	local out = table.clone(base)
+	local out = cloneTable(base)
 	for k, v in over do
 		out[k] = merge(base[k], v)
 	end
@@ -305,6 +333,126 @@ local function vec(v: any, n: number): boolean
 		end
 	end
 	return true
+end
+
+-- Normalize a DepthOfField descriptor into the exact shape consumed by LightingCompiler and src/kit/Environment.luau.
+local function normalizeDof(dof: any, path: string, err: (string, string) -> ()): { [string]: any }?
+	if dof == false then
+		return nil
+	end
+	if type(dof) ~= "table" then
+		err(
+			path,
+			"dof must be a table { farIntensity?, focusDistance?, inFocusRadius?, nearIntensity?, enabled? } or false"
+		)
+		return nil
+	end
+	if dof.enabled ~= nil and type(dof.enabled) ~= "boolean" then
+		err(path .. ".enabled", "dof.enabled must be a boolean")
+	end
+	for _, field in { "farIntensity", "nearIntensity", "focusDistance", "inFocusRadius" } do
+		if dof[field] ~= nil and not isFinite(dof[field]) then
+			err(`{path}.{field}`, `dof.{field} must be a finite number`)
+		end
+	end
+	return {
+		enabled = dof.enabled ~= false,
+		farIntensity = clamp(if isFinite(dof.farIntensity) then dof.farIntensity else 0.18, 0, 1),
+		focusDistance = math.max(0, if isFinite(dof.focusDistance) then dof.focusDistance else 65),
+		inFocusRadius = math.max(0, if isFinite(dof.inFocusRadius) then dof.inFocusRadius else 45),
+		nearIntensity = clamp(if isFinite(dof.nearIntensity) then dof.nearIntensity else 0, 0, 1),
+	}
+end
+
+-- Normalize a LightingZone descriptor (colorscript shorthand and/or explicit overrides) into the exact shape
+-- produced by LightingCompiler and consumed by ZoneMood.zoneWeights / ZoneMood.blendLightingZones.
+local function normalizeLightingZone(
+	z: any,
+	idx: number,
+	baseSpec: { [string]: any },
+	err: (string, string) -> ()
+): { [string]: any }?
+	local zPath = `lightingZones[{idx}]`
+	if type(z) ~= "table" then
+		err(zPath, "each lightingZone must be a table")
+		return nil
+	end
+	if z.name ~= nil and (type(z.name) ~= "string" or z.name == "") then
+		err(zPath .. ".name", "lightingZone.name must be a non-empty string")
+	end
+	if z.center ~= nil and not (vec(z.center, 2) or vec(z.center, 3)) then
+		err(zPath .. ".center", "lightingZone.center must be [x, z] or [x, y, z]")
+	end
+	if z.radius ~= nil and (not isFinite(z.radius) or z.radius <= 0) then
+		err(zPath .. ".radius", "lightingZone.radius must be a positive number")
+	end
+	if z.fade ~= nil and (not isFinite(z.fade) or z.fade <= 0) then
+		err(zPath .. ".fade", "lightingZone.fade must be a positive number")
+	end
+	if z.ease ~= nil and (not isFinite(z.ease) or z.ease <= 0) then
+		err(zPath .. ".ease", "lightingZone.ease must be a positive number")
+	end
+
+	local value = clamp(if isFinite(z.value) then z.value else 0.45, 0, 1)
+	local warmth = clamp(if isFinite(z.warmth) then z.warmth else 0, -1, 1)
+	local baseAtm = if type(baseSpec.atmosphere) == "table" then baseSpec.atmosphere else {}
+	local baseCc = if type(baseSpec.colorCorrection) == "table" then baseSpec.colorCorrection else {}
+	local baseBloom = if type(baseSpec.bloom) == "table" then baseSpec.bloom else {}
+
+	local warmTint = if warmth >= 0
+		then lerpRgb({ 255, 255, 255 }, { 255, 224, 186 }, math.min(1, warmth * 2.2))
+		else lerpRgb({ 255, 255, 255 }, { 196, 218, 255 }, math.min(1, -warmth * 2.2))
+
+	local pal = if type(z.palette) == "table" and type(z.palette[1]) == "table" then z.palette[1] else nil
+	local atmColor = if pal
+		then lerpRgb(baseAtm.color or { 200, 210, 225 }, pal, 0.4)
+		else cloneTable(baseAtm.color or { 200, 210, 225 })
+
+	local out: { [string]: any } = {
+		name = tostring(z.name or z.piece or `Zone{idx}`),
+		kind = if type(z.kind) == "string" then z.kind else nil,
+		center = if type(z.center) == "table" then cloneTable(z.center) else nil,
+		radius = if isFinite(z.radius) then z.radius else nil,
+		fade = if isFinite(z.fade) then z.fade else nil,
+		ease = clamp(if isFinite(z.ease) then z.ease else 2.0, 0.1, 15),
+		atmosphere = {
+			density = clamp((baseAtm.density or 0.35) + (0.45 - value) * 0.18, 0.1, 0.8),
+			offset = baseAtm.offset or 0.2,
+			glare = baseAtm.glare or 0.2,
+			haze = clamp((baseAtm.haze or 1.8) + (0.45 - value) * 1.2, 0, 10),
+			color = atmColor,
+			decay = cloneTable(baseAtm.decay or { 110, 115, 130 }),
+		},
+		colorCorrection = {
+			brightness = clamp((value - 0.48) * 0.22, -0.25, 0.25),
+			contrast = clamp((baseCc.contrast or 0.08) + (0.5 - value) * 0.12, -0.4, 0.5),
+			saturation = clamp((baseCc.saturation or 0) + warmth * 0.18, -0.75, 0.6),
+			tint = warmTint,
+		},
+		bloom = {
+			intensity = clamp((baseBloom.intensity or 0.7) + math.max(0, value - 0.5) * 0.5, 0, 2),
+			size = baseBloom.size or 28,
+			threshold = clamp((baseBloom.threshold or 1.2) - math.max(0, warmth) * 0.15, 0.7, 2.5),
+		},
+		depthOfField = cloneTable(baseSpec.depthOfField),
+	}
+	if type(z.atmosphere) == "table" then
+		out.atmosphere = merge(out.atmosphere, z.atmosphere)
+	end
+	if type(z.colorCorrection) == "table" then
+		out.colorCorrection = merge(out.colorCorrection, z.colorCorrection)
+	end
+	if type(z.bloom) == "table" then
+		out.bloom = merge(out.bloom, z.bloom)
+	end
+	if z.depthOfField ~= nil then
+		if z.depthOfField == false then
+			out.depthOfField = nil
+		else
+			out.depthOfField = normalizeDof(z.depthOfField, zPath .. ".depthOfField", err)
+		end
+	end
+	return out
 end
 
 -- -> (environment table ready for the runtime | nil, issues)
@@ -419,7 +567,7 @@ function Environment.compile(bp: any): (any?, { Issue })
 				base = Environment.LIGHTING[preset]
 			end
 		end
-		env.lighting = if type(l) == "table" then merge(base, l) else base
+		env.lighting = if type(l) == "table" then merge(base, l) else cloneTable(base)
 		env.lighting.preset = nil
 		local style = env.lighting.lightingStyle
 		if style ~= nil and (type(style) ~= "string" or not Environment.STYLES[style]) then
@@ -503,6 +651,41 @@ function Environment.compile(bp: any): (any?, { Issue })
 						}
 					end
 				end
+			end
+		end
+		if env.lighting.depthOfField ~= nil then
+			env.lighting.depthOfField = normalizeDof(env.lighting.depthOfField, "lighting.depthOfField", err)
+		end
+	end
+	-- Top-level DepthOfField descriptor ("dof": { farIntensity?, focusDistance?, inFocusRadius?, nearIntensity?, enabled? } | false)
+	if bp.dof ~= nil then
+		if bp.dof == false then
+			if env.lighting ~= nil then
+				env.lighting.depthOfField = nil
+			end
+		else
+			local dof = normalizeDof(bp.dof, "dof", err)
+			if dof ~= nil then
+				env.lighting = env.lighting or {}
+				env.lighting.depthOfField = dof
+			end
+		end
+	end
+	-- Spatial LightingZone descriptors ("lightingZones": [ { name, center?, radius?, fade?, ease?, value?, warmth?, palette?, atmosphere?, colorCorrection?, bloom?, depthOfField? }, ... ])
+	if bp.lightingZones ~= nil then
+		if type(bp.lightingZones) ~= "table" then
+			err("lightingZones", "lightingZones must be a list of zone tables")
+		else
+			local baseSpec = env.lighting or Environment.LIGHTING.noon
+			local zones: { { [string]: any } } = {}
+			for i, z in bp.lightingZones do
+				local norm = normalizeLightingZone(z, i, baseSpec, err)
+				if norm ~= nil then
+					table.insert(zones, norm)
+				end
+			end
+			if #zones > 0 then
+				env.lightingZones = zones
 			end
 		end
 	end

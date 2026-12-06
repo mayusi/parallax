@@ -39,6 +39,7 @@ local Rooms = require("./worldrooms")
 local Route = require("./worldroute")
 local Scatter = require("./worldscatter")
 local Season = require("./worldseason")
+local StylePack = require("../core/world/style_pack")
 local TerrainField = require("../core/world/terrain_field")
 local Town = require("./worldtown")
 local Trails = require("./worldtrails")
@@ -217,6 +218,122 @@ local lcg = WorldMath.lcg
 
 -- what may fall round the player ("ambient"; a season's too)
 local AMBIENTS = { snow = true, ash = true, leaves = true, embers = true, sand = true, rain = true }
+local TERRACE_MODES = { fixed = true, mean = true, median = true, min = true, max = true }
+
+local function isFiniteNum(v: any): boolean
+	return type(v) == "number" and v == v and v ~= math.huge and v ~= -math.huge
+end
+
+-- Validate and normalize a "terrace" config on a building, room, or town step.
+local function parseTerrace(terrace: any, path: string, err: (string, string) -> ()): any?
+	if terrace == nil or terrace == false then
+		return nil
+	end
+	if terrace == true then
+		return { blend = 12, skirts = true, retaining = true }
+	end
+	if type(terrace) ~= "table" then
+		err(path, "terrace must be true, false, or { blend?, margin?, height?, mode?, skirts?, retaining? }")
+		return nil
+	end
+	if terrace.blend ~= nil and (not isFiniteNum(terrace.blend) or terrace.blend <= 0) then
+		err(path .. ".blend", "terrace.blend must be a positive number")
+	end
+	if terrace.margin ~= nil and (not isFiniteNum(terrace.margin) or terrace.margin <= 0) then
+		err(path .. ".margin", "terrace.margin must be a positive number")
+	end
+	if terrace.height ~= nil and not isFiniteNum(terrace.height) then
+		err(path .. ".height", "terrace.height must be a finite number")
+	end
+	if terrace.mode ~= nil and (type(terrace.mode) ~= "string" or not TERRACE_MODES[terrace.mode]) then
+		err(path .. ".mode", 'terrace.mode must be "fixed" | "mean" | "median" | "min" | "max"')
+	end
+	if terrace.skirts ~= nil and type(terrace.skirts) ~= "boolean" then
+		err(path .. ".skirts", "terrace.skirts must be a boolean")
+	end
+	if terrace.retaining ~= nil and type(terrace.retaining) ~= "boolean" then
+		err(path .. ".retaining", "terrace.retaining must be a boolean")
+	end
+	return {
+		blend = if isFiniteNum(terrace.blend) and terrace.blend > 0 then terrace.blend else 12,
+		margin = if isFiniteNum(terrace.margin) and terrace.margin > 0 then terrace.margin else nil,
+		height = if isFiniteNum(terrace.height) then terrace.height else nil,
+		mode = if type(terrace.mode) == "string" and TERRACE_MODES[terrace.mode] then terrace.mode else nil,
+		skirts = terrace.skirts ~= false,
+		retaining = terrace.retaining ~= false,
+	}
+end
+
+-- Validate and normalize a top-level "hlod" blueprint config into extras.hlod.
+local function parseHlod(hlod: any, err: (string, string) -> ()): any?
+	if hlod == nil or hlod == false then
+		return nil
+	end
+	if hlod == true then
+		return { enabled = true, cell = 256, maxTris = World.HLOD_TRIS, distance = 384 }
+	end
+	if type(hlod) ~= "table" then
+		err("hlod", "hlod must be true, false, or { cell?, maxTris?, distance?, enabled?, atlasSize?, minPartSize? }")
+		return nil
+	end
+	if hlod.enabled ~= nil and type(hlod.enabled) ~= "boolean" then
+		err("hlod.enabled", "hlod.enabled must be a boolean")
+	end
+	if hlod.cell ~= nil and (not isFiniteNum(hlod.cell) or hlod.cell < 32 or hlod.cell > 2048) then
+		err("hlod.cell", "hlod.cell must be a number in 32..2048 studs")
+	end
+	if
+		hlod.maxTris ~= nil and (not isFiniteNum(hlod.maxTris) or hlod.maxTris < 12 or hlod.maxTris > World.HLOD_TRIS)
+	then
+		err("hlod.maxTris", `hlod.maxTris must be a number in 12..{World.HLOD_TRIS}`)
+	end
+	if hlod.distance ~= nil and (not isFiniteNum(hlod.distance) or hlod.distance < 32) then
+		err("hlod.distance", "hlod.distance must be a number >= 32 studs")
+	end
+	if hlod.atlasSize ~= nil and (not isFiniteNum(hlod.atlasSize) or hlod.atlasSize < 64 or hlod.atlasSize > 1024) then
+		err("hlod.atlasSize", "hlod.atlasSize must be a number in 64..1024 px")
+	end
+	if hlod.minPartSize ~= nil and (not isFiniteNum(hlod.minPartSize) or hlod.minPartSize < 0) then
+		err("hlod.minPartSize", "hlod.minPartSize must be a number >= 0")
+	end
+	return {
+		enabled = hlod.enabled ~= false,
+		cell = if isFiniteNum(hlod.cell) then hlod.cell else 256,
+		maxTris = if isFiniteNum(hlod.maxTris) then hlod.maxTris else World.HLOD_TRIS,
+		distance = if isFiniteNum(hlod.distance) then hlod.distance else 384,
+		atlasSize = if isFiniteNum(hlod.atlasSize) then hlod.atlasSize else nil,
+		minPartSize = if isFiniteNum(hlod.minPartSize) then hlod.minPartSize else nil,
+	}
+end
+
+local function recordTerracePad(
+	stampPads: { any },
+	name: string,
+	kind: string,
+	c: { number },
+	s: { number },
+	tCfg: any,
+	stepTurn: any
+)
+	local px, pz, yaw = c[1], c[3], 0
+	if stepTurn then
+		px, pz = World.turnPoint(c[1], c[3], stepTurn.x, stepTurn.z, stepTurn.deg)
+		yaw = stepTurn.deg
+	end
+	table.insert(stampPads, {
+		name = name,
+		kind = kind,
+		center = { px, pz },
+		size = { s[1], s[2] },
+		yaw = yaw,
+		blend = tCfg.blend,
+		margin = tCfg.margin,
+		height = tCfg.height,
+		mode = tCfg.mode,
+		skirts = tCfg.skirts,
+		retaining = tCfg.retaining,
+	})
+end
 
 World.inSeason = WorldSkin.inSeason
 
@@ -250,6 +367,8 @@ function World.compile(bp: any, opts: any?): (any?, { Part }, { Issue }, any)
 					local other = Season.apply(bp, name)
 					local _, airIssues = Environment.compile({
 						lighting = other.lighting,
+						dof = other.dof,
+						lightingZones = other.lightingZones,
 						day = other.day,
 						wind = other.wind,
 						terrainColors = other.terrainColors,
@@ -1761,11 +1880,62 @@ function World.compile(bp: any, opts: any?): (any?, { Part }, { Issue }, any)
 	end
 	local dungeons: { any } = {} -- (each dungeon: its rooms' places and its measures, handed back in the extras)
 	local caves: { any } = {} -- (each cave: its start, its farthest place and its measures)
+	local stampPads: { any } = {} -- (terrace pads for terrain_stamp.py, exported in extras.stampSpec)
+	local stampZones: { any } = {} -- (town erosion-protection zones for terrain_stamp.py, exported in extras.stampSpec)
+	local hlodConfig: any = parseHlod(bp.hlod, err)
 	for i, step in bp.build do
 		local kind, spec = next(step)
 		if kind == "town" and type(spec) == "table" then
 			local here = `build[{i}].town`
-			local plan = Town.plan(spec)
+			local townSpec = spec
+			local styleDims: any = nil
+			if spec.style ~= nil then
+				if type(spec.style) ~= "string" or spec.style == "" then
+					err(here .. ".style", 'style must be a style pack name (e.g. "medieval_stone", "japanese_timber")')
+				else
+					local loaded, sErr = StylePack.dims(spec.style)
+					if not loaded then
+						err(here .. ".style", sErr or `unknown style pack "{spec.style}"`)
+					else
+						styleDims = loaded
+						townSpec = table.clone(spec)
+						if townSpec.grid == nil then
+							townSpec.grid = styleDims.grid
+						end
+						if townSpec.floorHeights == nil then
+							townSpec.floorHeights = { styleDims.floorHeight, styleDims.floorHeight + 1 }
+						end
+						local house = if type(spec.house) == "table" then table.clone(spec.house) else {}
+						if house.thickness == nil then
+							house.thickness = styleDims.thickness
+						end
+						if house.roof == nil then
+							house.roof = styleDims.roof.blueprintRoof
+						end
+						local door = if type(house.door) == "table" then table.clone(house.door) else {}
+						if door.width == nil then
+							door.width = styleDims.door.width
+						end
+						if door.height == nil then
+							door.height = styleDims.door.height
+						end
+						house.door = door
+						local win = if type(house.windows) == "table" then table.clone(house.windows) else {}
+						if win.width == nil then
+							win.width = styleDims.window.width
+						end
+						if win.height == nil then
+							win.height = styleDims.window.height
+						end
+						if win.sill == nil then
+							win.sill = styleDims.window.sill
+						end
+						house.windows = win
+						townSpec.house = house
+					end
+				end
+			end
+			local plan = Town.plan(townSpec)
 			for _, issue in plan.issues do
 				if issue.severity == "error" then
 					err(here, issue.message)
@@ -1788,17 +1958,37 @@ function World.compile(bp: any, opts: any?): (any?, { Part }, { Issue }, any)
 					'a town is not kept loaded as a whole: say it of its landmark house - "landmark": { "stream": "always" } (or "area")'
 				)
 			end
-			for _, made in Town.steps(plan, spec) do
-				local _, madeSpec = next(made)
+			local townTerrace = parseTerrace(spec.terrace, here .. ".terrace", err)
+			if townTerrace and type(plan.area) == "table" then
+				table.insert(stampZones, {
+					name = spec.name or "Town",
+					kind = "town",
+					center = { (plan.area.x0 + plan.area.x1) / 2, (plan.area.z0 + plan.area.z1) / 2 },
+					size = { plan.area.x1 - plan.area.x0, plan.area.z1 - plan.area.z0 },
+					margin = townTerrace.margin or townTerrace.blend or 16,
+					blend = townTerrace.blend,
+					skirts = townTerrace.skirts,
+					retaining = townTerrace.retaining,
+				})
+			end
+			for _, made in Town.steps(plan, townSpec) do
+				local madeKind, madeSpec = next(made)
 				-- (the town's landmark house carries the town's own word for it: "landmark": { "stream": ... })
 				if madeSpec.landmark == true and type(spec.landmark) == "table" and spec.landmark.stream ~= nil then
 					madeSpec.stream = spec.landmark.stream
+				end
+				if madeKind == "building" and townTerrace then
+					madeSpec.terrace = spec.terrace
 				end
 				table.insert(expanded, made)
 				table.insert(stepPaths, `{here}.{madeSpec.name or "?"}`)
 			end
 			if #plan.lots > 0 then
-				table.insert(towns, Town.record(spec.name or "Town", plan))
+				local rec = Town.record(spec.name or "Town", plan)
+				if styleDims then
+					rec.style = styleDims.name
+				end
+				table.insert(towns, rec)
 			end
 		elseif kind == "trails" then
 			-- TRAILS WORN BY WALKERS (kit/lib/worldtrails.luau): walkers go between the places, each the easiest way,
@@ -2597,6 +2787,12 @@ function World.compile(bp: any, opts: any?): (any?, { Part }, { Issue }, any)
 			if type(c) ~= "table" or type(s) ~= "table" then
 				err(path, "room needs center [x, floorTop, z] and size [w, d]")
 				continue
+			end
+			if spec.terrace ~= nil then
+				local tCfg = parseTerrace(spec.terrace, path .. ".terrace", err)
+				if tCfg then
+					recordTerracePad(stampPads, spec.name or path, "room", c, s, tCfg, stepTurn)
+				end
 			end
 			-- the room CLAIMS its ceiling (only under a roof: a roofless yard or ruin has none) and its doorways (an
 			-- opening with no sill, door-wide) for the rig's sheet; windows are not claimed (clerestories, broken gaps)
@@ -3458,17 +3654,62 @@ function World.compile(bp: any, opts: any?): (any?, { Part }, { Issue }, any)
 				err(path, "building needs center [x, groundTop, z] and size [w, d]")
 				continue
 			end
+			if spec.terrace ~= nil then
+				local tCfg = parseTerrace(spec.terrace, path .. ".terrace", err)
+				if tCfg then
+					recordTerracePad(stampPads, spec.name or path, "building", c, s, tCfg, stepTurn)
+				end
+			end
+			local styleDims: any = nil
+			if spec.style ~= nil then
+				if type(spec.style) ~= "string" or spec.style == "" then
+					err(path .. ".style", 'style must be a style pack name (e.g. "medieval_stone", "japanese_timber")')
+				else
+					local loaded, sErr = StylePack.dims(spec.style)
+					if not loaded then
+						err(path .. ".style", sErr or `unknown style pack "{spec.style}"`)
+					else
+						styleDims = loaded
+					end
+				end
+			end
 			-- the defaults sit on the owner's R6 rig (kit world check's r6 sheet; his 2026-10-29 verdict "some things are
 			-- not ... to perfectly fit my R6 rig" was "a room a head too low and a rail at the knee"): 14 floor to floor =
 			-- 13 clear under the 1-stud slab (12 was 11 clear: a room a head too low), a 3.5-stud window sill
-			local floors, fh, t = spec.floors or 2, spec.floorHeight or 14, spec.thickness or 1
-			local win = spec.windows or { every = 10, width = 4, height = 8, sill = 3.5 }
+			local floors = spec.floors or 2
+			local fh = spec.floorHeight or (if styleDims then styleDims.floorHeight else 14)
+			local t = spec.thickness or (if styleDims then styleDims.thickness else 1)
+			local roofKind = if spec.roof ~= nil
+				then spec.roof
+				elseif styleDims then styleDims.roof.blueprintRoof
+				else nil
+			local doorSpec: any = if type(spec.door) == "table" then spec.door else nil
+			if doorSpec and styleDims then
+				doorSpec = table.clone(doorSpec)
+				if doorSpec.width == nil then
+					doorSpec.width = styleDims.door.width
+				end
+				if doorSpec.height == nil then
+					doorSpec.height = styleDims.door.height
+				end
+			end
+			local win: any
+			if styleDims then
+				local wSrc = if type(spec.windows) == "table" then spec.windows else {}
+				win = table.clone(wSrc)
+				win.every = win.every or math.max(8, styleDims.grid * 2.5)
+				win.width = win.width or styleDims.window.width
+				win.height = win.height or styleDims.window.height
+				win.sill = win.sill or styleDims.window.sill
+			else
+				win = spec.windows or { every = 10, width = 4, height = 8, sill = 3.5 }
+			end
 			-- "skin": the building's look is a whole-building mesh (World.skinProblem says when it cannot wrap this one):
 			-- its walls and roof stay as invisible collision, its floors, panes and furniture stay seen
 			local skin = if type(spec.skin) == "string" and not greybox then spec.skin else nil
-			local skinYaw = World.SKIN_YAW[if type(spec.door) == "table" then spec.door.side or "S" else "S"] or 0
+			local skinYaw = World.SKIN_YAW[if doorSpec then doorSpec.side or "S" else "S"] or 0
 			if skin then
-				local bad = World.skinProblem(meshReg[skin], skin, s, floors, fh, spec.door, win, skinYaw)
+				local bad = World.skinProblem(meshReg[skin], skin, s, floors, fh, doorSpec, win, skinYaw)
 				if bad then
 					err(path .. ".skin", bad)
 					skin = nil
@@ -3492,7 +3733,7 @@ function World.compile(bp: any, opts: any?): (any?, { Part }, { Issue }, any)
 			if facade then
 				local seed = if type(spec.seed) == "number" then spec.seed else math.floor(c[1] * 7 + c[3] * 13)
 				facadeWin, facadeOriel = Facade.pick(seed, floors)
-				local door = if type(spec.door) == "table" then spec.door else nil
+				local door = doorSpec
 				local winGap =
 					{ width = win.width or 4, height = (win.sill or 3.5) + (win.height or 5), sill = win.sill or 3.5 }
 				local wants =
@@ -3510,7 +3751,7 @@ function World.compile(bp: any, opts: any?): (any?, { Part }, { Issue }, any)
 				if floors > 1 then
 					table.insert(wants, { kind = "band" })
 				end
-				if spec.roof == "gable" then
+				if roofKind == "gable" then
 					local alongX = skinYaw == 0 or skinYaw == 180
 					table.insert(wants, {
 						kind = "roof",
@@ -3568,7 +3809,7 @@ function World.compile(bp: any, opts: any?): (any?, { Part }, { Issue }, any)
 			-- under a flat roof, could be climbed past its first floor. Now the flights alternate between two lanes
 			-- side by side: flight 0 runs south in the first, flight 1 comes back north in the second, flight 2
 			-- runs south in the first again. Each slab's stairwell is cut over the top of the flight BELOW it.
-			local flights = if spec.stairs == true then floors - (if spec.roof == "gable" then 1 else 0) else 0
+			local flights = if spec.stairs == true then floors - (if roofKind == "gable" then 1 else 0) else 0
 			local twoLanes = flights >= 2
 			lane.east = lane.x + lane.w / 2 + (if twoLanes then lane.w else 0) -- (the stair hall's east edge)
 			if twoLanes and s[1] - 2 * t < 2 * lane.w + 3 then
@@ -3589,7 +3830,7 @@ function World.compile(bp: any, opts: any?): (any?, { Part }, { Issue }, any)
 				-- under the next floor's 1-stud slab: fh - 1 clear; the top floor has the whole fh under its flat roof
 				-- (which sits on top of the walls), and no ceiling at all under a gable (open to the ridge)
 				local top = f == floors - 1
-				if not (top and spec.roof == "gable") then
+				if not (top and roofKind == "gable") then
 					local clear = if top then fh else fh - 1
 					table.insert(fits, {
 						kind = "ceiling",
@@ -3600,13 +3841,13 @@ function World.compile(bp: any, opts: any?): (any?, { Part }, { Issue }, any)
 					})
 				end
 			end
-			if type(spec.door) == "table" then
-				local dz = if spec.door.side == "N" then -s[2] / 2 elseif spec.door.side == "S" then s[2] / 2 else 0
-				local dx = if spec.door.side == "W" then -s[1] / 2 elseif spec.door.side == "E" then s[1] / 2 else 0
+			if doorSpec then
+				local dz = if doorSpec.side == "N" then -s[2] / 2 elseif doorSpec.side == "S" then s[2] / 2 else 0
+				local dx = if doorSpec.side == "W" then -s[1] / 2 elseif doorSpec.side == "E" then s[1] / 2 else 0
 				table.insert(fits, {
 					kind = "opening",
 					name = `{label} door`,
-					size = { spec.door.width or 6, spec.door.height or 8.5, t },
+					size = { doorSpec.width or 6, doorSpec.height or 8.5, t },
 					pos = { c[1] + dx, c[2], c[3] + dz },
 					path = path,
 				})
@@ -3669,7 +3910,7 @@ function World.compile(bp: any, opts: any?): (any?, { Part }, { Issue }, any)
 					local n = math.floor((len - 4) / (win.every or 10))
 					for k = 1, n do
 						local at = -len / 2 + (k - 0.5) * len / n
-						local isDoor = f == 0 and spec.door and spec.door.side == side and k == math.ceil(n / 2)
+						local isDoor = f == 0 and doorSpec and doorSpec.side == side and k == math.ceil(n / 2)
 						local noWin = type(win.sides) == "table" and not table.find(win.sides, side)
 						if not isDoor and noWin then
 							continue
@@ -3677,7 +3918,7 @@ function World.compile(bp: any, opts: any?): (any?, { Part }, { Issue }, any)
 						if isDoor then
 							table.insert(
 								openings,
-								{ side = side, at = at, width = spec.door.width or 6, height = spec.door.height or 8.5 }
+								{ side = side, at = at, width = doorSpec.width or 6, height = doorSpec.height or 8.5 }
 							)
 						else
 							table.insert(openings, {
@@ -3731,7 +3972,7 @@ function World.compile(bp: any, opts: any?): (any?, { Part }, { Issue }, any)
 							return g1.at < g2.at
 						end)
 						local oriel = nil
-						if facadeOriel and f == 1 and spec.door and spec.door.side == side and #gaps > 0 then
+						if facadeOriel and f == 1 and doorSpec and doorSpec.side == side and #gaps > 0 then
 							oriel = math.ceil(#gaps / 2)
 						end
 						for _, piece in Facade.wall(alen, gaps, { window = facadeWin, oriel = oriel }) do
@@ -3842,7 +4083,7 @@ function World.compile(bp: any, opts: any?): (any?, { Part }, { Issue }, any)
 				end
 				-- the slab under this floor: whole, or with the stairwell of the flight below cut out
 				slabWithHole(y, f > 0 and spec.stairs == true, f - 1, if f == 0 then World.GROUND_LIFT else 0)
-				if spec.stairs == true and (f < floors - 1 or spec.roof ~= "gable") then
+				if spec.stairs == true and (f < floors - 1 or roofKind ~= "gable") then
 					-- a flight by the west wall, solid steps of <= 1 stud: even floors climb +Z (north -> south) in the
 					-- first lane, odd floors come back -Z in the second
 					local steps = math.ceil(fh / 1)
@@ -4003,7 +4244,7 @@ function World.compile(bp: any, opts: any?): (any?, { Part }, { Issue }, any)
 			-- module's ridge, its height the module's (a fresh reader: the hidden roof's ridge ran along X whatever
 			-- the house, across the seen roof's on half the houses, and stood under half as high)
 			local facadeRoof: any = nil
-			if facade and spec.roof == "gable" then
+			if facade and roofKind == "gable" then
 				local alongX = skinYaw == 0 or skinYaw == 180
 				local roofReg = meshReg[Facade.name(facade, "roof")]
 				local own = roofReg.box or roofReg.size
@@ -4012,7 +4253,7 @@ function World.compile(bp: any, opts: any?): (any?, { Part }, { Issue }, any)
 				local yaw = skinYaw + (if lay.turned then 90 else 0)
 				facadeRoof = { lay = lay, yaw = yaw, own = own, rise = own[2] * lay.scale, ridgeX = yaw % 180 == 90 }
 			end
-			if spec.roof == "gable" then
+			if roofKind == "gable" then
 				local rise = if facadeRoof then facadeRoof.rise else math.min(s[1], s[2]) * 0.35
 				if facadeRoof and not facadeRoof.ridgeX then
 					-- two wedges back to back along Z (the ridge runs from the street to the yard)
@@ -6616,6 +6857,10 @@ function World.compile(bp: any, opts: any?): (any?, { Part }, { Issue }, any)
 			dungeons = dungeons,
 			caves = caves,
 			streaming = streamExtra,
+			stampSpec = if #stampPads > 0 or #stampZones > 0
+				then { pads = stampPads, roads = {}, zones = stampZones }
+				else nil,
+			hlod = hlodConfig,
 		}
 end
 

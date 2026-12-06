@@ -9,9 +9,11 @@
 -- chimney). Which window a house wears, and whether it has an oriel, comes from the house's own seed - houses of one
 -- type differ, the town keeps one rhythm.
 --
--- What is NOT here: the module meshes themselves (kit world meshes, kind "gothic_module": Blender), and the
+-- What is NOT here: the module meshes themselves (kit world meshes, kind "gothic_module" or "arch_module"), and the
 -- openings - the compiler's own gaps are the grammar's input, so what you see and what you walk through are one
--- layout by construction. Pure: no requires, no files.
+-- layout by construction.
+local StylePack = require("../core/world/style_pack")
+
 local Facade = {}
 
 -- the modules a storey height needs, and the ones a town needs once
@@ -32,6 +34,8 @@ Facade.QUOIN_REACH = 2.6
 -- the kits a module may be cut from (recipe field "kit"; none = kit/world/gothic_blender.py's own ashlar and atlas):
 -- "w3" = the W3 modular kit on its two shared trim sheets (kit/world/modkit_facade.py)
 Facade.KITS = { w3 = true }
+-- registry recipe kinds accepted by Facade.problem (legacy Gothic modules + multi-style arch_kit modules)
+Facade.MODULE_KINDS = { gothic_module = true, arch_module = true }
 
 -- (a storey height in a name: to a thousandth, so 13.3 and 13.34 are two names - to a tenth they were one, and
 -- one of the two heights' houses could never find a module that fits)
@@ -82,6 +86,7 @@ end
 -- -> { { kind, at, width } } in order along the wall, covering 0..len exactly (no gap, no overlap)
 function Facade.wall(len: number, gaps: { any }, opts: any?): { any }
 	local o = opts or {}
+	local panel = if type(o.panel) == "number" and o.panel > 0 then o.panel else Facade.PANEL
 	local sorted = table.clone(gaps)
 	table.sort(sorted, function(a, b)
 		return a.at < b.at
@@ -92,7 +97,7 @@ function Facade.wall(len: number, gaps: { any }, opts: any?): { any }
 		if w <= 0.01 then
 			return
 		end
-		local n = math.max(1, math.floor(w / Facade.PANEL + 0.5))
+		local n = math.max(1, math.floor(w / panel + 0.5))
 		for i = 1, n do
 			table.insert(out, { kind = "wall", at = a + (i - 0.5) * w / n, width = w / n })
 		end
@@ -155,48 +160,80 @@ function Facade.roof(front: number, depth: number, own: { number }): any
 	return { scale = scale, tiles = tiles, turned = turned }
 end
 
--- THE KIT A TOWN NEEDS: one recipe a module (kit world meshes, kind "gothic_module"), each with the box it is
--- modelled at and, for a door or a window, the opening it must leave.
--- look: { prefix, floorHeights: { number }, thickness, door: { width, height }, window: { width, height, sill },
+-- THE KIT A TOWN NEEDS: one recipe a module (kit world meshes, kind "gothic_module" or "arch_module" when `style` is
+-- set), each with the box it is modelled at and, for a door or a window, the opening it must leave.
+-- look: { prefix?, floorHeights?: { number }, thickness?, door?: { width, height }, window?: { width, height, sill },
+-- style?: string (style pack name from kit/world/style_packs/*.json; supplies default dimensions and tags recipes),
 -- kit?: "w3" (cut from the W3 modular kit on its two shared trim sheets, kit/world/modkit_facade.py: every recipe says
 -- so, and a quoin a storey height joins them) }
 function Facade.kit(look: any): { any }
+	local styleDims: any = nil
+	if look.style ~= nil then
+		local loaded, errMsg = StylePack.dims(look.style, look.styleDir)
+		if not loaded then
+			error(errMsg or `unknown style pack "{tostring(look.style)}"`)
+		end
+		styleDims = loaded
+	end
+	local prefix: string = look.prefix or (if styleDims then `arch_{styleDims.name}` else "facade")
+	local recipeKind: string = look.kind or (if styleDims then "arch_module" else "gothic_module")
+	local panel = if styleDims then styleDims.grid else Facade.PANEL
+	local rawHeights = look.floorHeights or (if styleDims then { styleDims.floorHeight } else { 14 })
+	local door = look.door
+		or (
+			if styleDims
+				then { width = styleDims.door.width, height = styleDims.door.height }
+				else {
+					width = 5,
+					height = 8.5,
+				}
+		)
+	local window = look.window
+		or (
+			if styleDims
+				then {
+					width = styleDims.window.width,
+					height = styleDims.window.sill + styleDims.window.height,
+					sill = styleDims.window.sill,
+				}
+				else { width = 4, height = 10.5, sill = 3.5 }
+		)
 	local out = {}
 	local heights, named = {}, {}
-	for _, fh in look.floorHeights do
-		local key = Facade.name(look.prefix, "wall", fh)
+	for _, fh in rawHeights do
+		local key = Facade.name(prefix, "wall", fh)
 		if not named[key] then -- (two heights one name are one height)
 			named[key] = true
 			table.insert(heights, fh)
 		end
 	end
 	table.sort(heights)
-	local t = look.thickness
+	local t = look.thickness or (if styleDims then styleDims.thickness + 0.2 else 1.2)
 	for _, fh in heights do
 		for _, kind in Facade.STOREY do
 			local recipe: any = {
-				name = Facade.name(look.prefix, kind, fh),
-				kind = "gothic_module",
+				name = Facade.name(prefix, kind, fh),
+				kind = recipeKind,
 				module = kind,
 				floorHeight = fh,
 				thickness = t,
 			}
 			if kind == "wall" then
-				recipe.size = { Facade.PANEL, fh, t }
+				recipe.size = { panel, fh, t }
 			elseif kind == "door" then
-				recipe.size = { look.door.width, fh, t }
-				recipe.gap = { width = look.door.width, height = look.door.height, sill = 0 }
+				recipe.size = { door.width, fh, t }
+				recipe.gap = { width = door.width, height = door.height, sill = 0 }
 			else
 				-- (an oriel is the window's opening with a bay standing out in front of the wall)
-				recipe.size = { look.window.width, fh, if kind == "oriel" then t + Facade.ORIEL_OUT else t }
-				recipe.gap = { width = look.window.width, height = look.window.height, sill = look.window.sill }
+				recipe.size = { window.width, fh, if kind == "oriel" then t + Facade.ORIEL_OUT else t }
+				recipe.gap = { width = window.width, height = window.height, sill = window.sill }
 			end
 			table.insert(out, recipe)
 		end
 		if look.kit == "w3" then
 			table.insert(out, {
-				name = Facade.name(look.prefix, "quoin", fh),
-				kind = "gothic_module",
+				name = Facade.name(prefix, "quoin", fh),
+				kind = recipeKind,
 				module = "quoin",
 				floorHeight = fh,
 				thickness = t,
@@ -205,21 +242,25 @@ function Facade.kit(look: any): { any }
 		end
 	end
 	table.insert(out, {
-		name = Facade.name(look.prefix, "band"),
-		kind = "gothic_module",
+		name = Facade.name(prefix, "band"),
+		kind = recipeKind,
 		module = "band",
 		size = { Facade.BAND, 0.7, 0.6 },
 		thickness = t, -- (the wall it stands proud of)
 	})
-	table.insert(out, {
-		name = Facade.name(look.prefix, "roof"),
-		kind = "gothic_module",
+	local roofRecipe: any = {
+		name = Facade.name(prefix, "roof"),
+		kind = recipeKind,
 		module = "roof",
 		size = { Facade.ROOF[1], Facade.ROOF[1] * 0.7, Facade.ROOF[2] },
-	})
+	}
+	if styleDims then
+		roofRecipe.roofKind = styleDims.roof.kind
+	end
+	table.insert(out, roofRecipe)
 	table.insert(out, {
-		name = Facade.name(look.prefix, "chimney"),
-		kind = "gothic_module",
+		name = Facade.name(prefix, "chimney"),
+		kind = recipeKind,
 		module = "chimney",
 		size = { 2.4, 7, 2.4 },
 	})
@@ -228,7 +269,39 @@ function Facade.kit(look: any): { any }
 			r.kit = look.kit
 		end
 	end
+	if styleDims then
+		for _, r in out do
+			r.style = styleDims.name
+		end
+	end
 	return out
+end
+
+-- Build a facade module kit directly from a named style pack (kit/world/style_packs/<styleName>.json).
+-- opts?: { prefix?, floorHeights?, thickness?, door?, window?, kit?, kind?, dir? }
+-- -> (recipes, nil) on success, or (nil, errorMessage) when the style pack cannot be loaded/validated.
+function Facade.styleKit(styleName: string, opts: any?): ({ any }?, string?)
+	local o = if type(opts) == "table" then opts else {}
+	local dims, errMsg = StylePack.dims(styleName, o.dir)
+	if not dims then
+		return nil, errMsg
+	end
+	local look: any = {
+		prefix = o.prefix or `arch_{dims.name}`,
+		style = styleName,
+		styleDir = o.dir,
+		kind = o.kind or "arch_module",
+		kit = o.kit,
+		floorHeights = o.floorHeights or { dims.floorHeight },
+		thickness = o.thickness or (dims.thickness + 0.2),
+		door = o.door or { width = dims.door.width, height = dims.door.height },
+		window = o.window or {
+			width = dims.window.width,
+			height = dims.window.sill + dims.window.height,
+			sill = dims.window.sill,
+		},
+	}
+	return Facade.kit(look), nil
 end
 
 local function close(a: any, b: any): boolean
@@ -241,7 +314,7 @@ function Facade.problem(reg: any, name: string, want: any): string?
 	if type(reg) ~= "table" then
 		return `no world mesh "{name}" - a facade needs its modules: lune run kit world town <Name> --kit, then kit world meshes --set <list>`
 	end
-	if reg.kind ~= "gothic_module" or reg.module ~= want.kind then
+	if not Facade.MODULE_KINDS[reg.kind] or reg.module ~= want.kind then
 		return `the mesh "{name}" is no "{want.kind}" module (it is a {tostring(reg.kind)}{if reg.module
 			then " " .. tostring(reg.module)
 			else ""})`
