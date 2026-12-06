@@ -171,6 +171,9 @@ local function pass(deps: any, root: any): any
 			if type(hides) == "string" then
 				blockout[hides] = blockout[hides] or {}
 				table.insert(blockout[hides], d)
+			elseif d.ClassName == "MeshPart" or d:GetAttribute("KitNativeMesh") == true then
+				-- Native MeshPart emitted directly by Rojo: zero runtime CreateMeshPartAsync swap needed.
+				continue
 			elseif d:GetAttribute("KitMesh") then
 				local dress = d:GetAttribute("KitDress")
 				if type(dress) == "string" and dress ~= "" then

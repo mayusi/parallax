@@ -118,6 +118,15 @@ function Environment.lighting(l: any)
 		grade.Brightness = cc.brightness or 0
 		grade.TintColor = c3(cc.tint, Color3.new(1, 1, 1))
 	end
+	local dof = l.depthOfField
+	if type(dof) == "table" then
+		local effect = child(Lighting, "DepthOfFieldEffect", "KitDepthOfField")
+		effect.Enabled = dof.enabled ~= false
+		effect.FarIntensity = dof.farIntensity or 0.15
+		effect.FocusDistance = dof.focusDistance or 65
+		effect.InFocusRadius = dof.inFocusRadius or 45
+		effect.NearIntensity = dof.nearIntensity or 0
+	end
 	-- A SKY OF THE KIT'S OWN: six uploaded pictures (kit world sky), each on the face it was rendered for. The
 	-- pictures have their own sun in them: Roblox's sun and moon are not drawn over it, and the whole sky is
 	-- turned about the vertical so that the picture's sun stands over the place the light really comes from

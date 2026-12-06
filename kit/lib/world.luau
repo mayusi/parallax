@@ -34,16 +34,19 @@ local Interior = require("./interior")
 local Junction = require("./worldjunction")
 local Prefab = require("./worldprefab")
 local RoadBed = require("../../src/kit/RoadBed")
+local RojoEmitter = require("../engines/roblox/world/rojo_emitter")
 local Rooms = require("./worldrooms")
 local Route = require("./worldroute")
 local Scatter = require("./worldscatter")
 local Season = require("./worldseason")
-local Stream = require("./worldstream")
+local TerrainField = require("../core/world/terrain_field")
 local Town = require("./worldtown")
 local Trails = require("./worldtrails")
 local Weather = require("../../src/kit/WeatherRules")
 local Wfc = require("./worldwfc")
 local WorldLight = require("./worldlight")
+local WorldMath = require("../core/world/math")
+local WorldSkin = require("../core/world/skin")
 
 local World = {}
 
@@ -74,224 +77,37 @@ export type Part = {
 	touch: boolean?, -- false: CanTouch off (nothing fires Touched on it: fog)
 	fog: boolean?, -- a sheet or puff of low fog (kit/lib/worldfog.luau): seen through, never walked or snowed on
 	backdrop: boolean?, -- far scenery (a giant tree on the horizon): seen, never walked, outside the analysis
-	mesh: string?, -- a world mesh (kit world meshes) this invisible placeholder becomes at runtime
+	mesh: string?, -- a world mesh (kit world meshes) emitted as native MeshPart when uploaded, else KitMesh placeholder
+	meshId: string?, -- uploaded rbxassetid:// mesh uri for native MeshPart emission
+	textureId: string?, -- uploaded rbxassetid:// texture uri fallback when no SurfaceAppearance is present
+	meshInitialSize: { number }?, -- native mesh bounds from registry (MeshPart.InitialSize)
+	meshTransparency: number?, -- explicit MeshPart transparency override
+	collisionFidelity: string?, -- explicit CollisionFidelity override
+	renderFidelity: string?, -- explicit RenderFidelity override
 	module: string?, -- a facade module (kit/lib/worldfacade.luau): which kind this mesh is (wall, window, door ...)
 	meshCollide: boolean?, -- that mesh is solid (rocks; not leaves): the viewer walks on it and keeps cameras out
 }
 
 local SHAPES = { Block = true, Ball = true, Cylinder = true, Wedge = true }
 
--- particle presets a part can carry ("particles": "<name>"): Rojo-typed ParticleEmitter properties, Roblox's own
--- built-in textures (no upload needed). Colours 0..1.
-local SPARK = "rbxasset://textures/particles/sparkles_main.dds"
-local SMOKE = "rbxasset://textures/particles/smoke_main.dds"
-local function seq(points: { { number } }): any
-	local k = {}
-	for _, p in points do
-		table.insert(k, { time = p[1], value = p[2], envelope = 0 })
-	end
-	return { NumberSequence = { keypoints = k } }
-end
-local function cseq(points: { { any } }): any
-	local k = {}
-	for _, p in points do
-		table.insert(k, { time = p[1], color = p[2] })
-	end
-	return { ColorSequence = { keypoints = k } }
-end
-local PARTICLES: { [string]: { [string]: any } } = {
-	-- snow falling over the whole map (an "ambient": "snow" world hangs one wide emitter high above it)
-	snowfall = {
-		Texture = SMOKE,
-		Rate = 260,
-		Lifetime = { NumberRange = { 14, 20 } },
-		Speed = { NumberRange = { 6, 9 } },
-		EmissionDirection = { Enum = 4 },
-		SpreadAngle = { Vector2 = { 12, 12 } },
-		Acceleration = { Vector3 = { 1.5, 0, 0.6 } },
-		RotSpeed = { NumberRange = { -60, 60 } },
-		Size = seq({ { 0, 0.32 }, { 1, 0.26 } }),
-		Transparency = seq({ { 0, 0.15 }, { 0.85, 0.3 }, { 1, 1 } }),
-		Color = cseq({ { 0, { 1, 1, 1 } }, { 1, { 0.92, 0.95, 1 } } }),
-		LightEmission = 0.2,
-		LightInfluence = 0.8,
-	},
-	-- a Site of Grace: golden motes rising slowly
-	grace_motes = {
-		Texture = SPARK,
-		Rate = 7,
-		Lifetime = { NumberRange = { 2, 4 } },
-		Speed = { NumberRange = { 0.4, 1.4 } },
-		SpreadAngle = { Vector2 = { 25, 25 } },
-		Acceleration = { Vector3 = { 0, 1.2, 0 } },
-		Size = seq({ { 0, 0.28 }, { 1, 0 } }),
-		Transparency = seq({ { 0, 0.15 }, { 1, 1 } }),
-		Color = cseq({ { 0, { 1, 0.86, 0.45 } }, { 1, { 1, 0.66, 0.2 } } }),
-		LightEmission = 1,
-		LightInfluence = 0,
-	},
-	-- the Erdtree's golden leaves drifting down
-	golden_leaves = {
-		Texture = SPARK,
-		Rate = 14,
-		Lifetime = { NumberRange = { 7, 12 } },
-		Speed = { NumberRange = { 1, 3 } },
-		SpreadAngle = { Vector2 = { 180, 180 } },
-		Acceleration = { Vector3 = { 0.8, -1.1, 0.4 } },
-		Size = seq({ { 0, 0.45 }, { 1, 0.3 } }),
-		Transparency = seq({ { 0, 0.1 }, { 0.8, 0.3 }, { 1, 1 } }),
-		Color = cseq({ { 0, { 1, 0.8, 0.3 } }, { 1, { 0.95, 0.55, 0.15 } } }),
-		Rotation = { NumberRange = { 0, 360 } },
-		RotSpeed = { NumberRange = { -80, 80 } },
-		LightEmission = 0.7,
-		LightInfluence = 0.3,
-	},
-	-- low mist over water and hollows
-	mist = {
-		Texture = SMOKE,
-		Rate = 2.5,
-		Lifetime = { NumberRange = { 14, 20 } },
-		Speed = { NumberRange = { 0.3, 0.9 } },
-		SpreadAngle = { Vector2 = { 180, 10 } },
-		Acceleration = { Vector3 = { 0.2, 0.02, 0 } },
-		Size = seq({ { 0, 14 }, { 1, 26 } }),
-		Transparency = seq({ { 0, 1 }, { 0.3, 0.82 }, { 0.7, 0.86 }, { 1, 1 } }),
-		Color = cseq({ { 0, { 0.86, 0.9, 0.95 } }, { 1, { 0.78, 0.82, 0.9 } } }),
-		LightEmission = 0.1,
-		LightInfluence = 1,
-	},
-	-- embers off a brazier / a fire
-	embers = {
-		Texture = SPARK,
-		Rate = 10,
-		Lifetime = { NumberRange = { 1.5, 3 } },
-		Speed = { NumberRange = { 2, 4 } },
-		SpreadAngle = { Vector2 = { 20, 20 } },
-		Acceleration = { Vector3 = { 0.4, 2, 0 } },
-		Size = seq({ { 0, 0.18 }, { 1, 0 } }),
-		Transparency = seq({ { 0, 0 }, { 1, 1 } }),
-		Color = cseq({ { 0, { 1, 0.6, 0.2 } }, { 1, { 1, 0.25, 0.05 } } }),
-		LightEmission = 1,
-		LightInfluence = 0,
-	},
-}
-local PARTICLE_NAMES = "grace_motes | golden_leaves | mist | embers"
+local PARTICLES = RojoEmitter.PARTICLES
+local PARTICLE_NAMES = RojoEmitter.PARTICLE_NAMES
 World.PARTICLES = PARTICLES
 
--- a building's "skin": a whole-building mesh (kit world meshes kind "gothic_house") whose door and windows are cut
--- where the building generator puts its gaps - so you walk in through its door and see in through its windows
--- (the owner, 2026-11-11: whole buildings you walk into, "Very detailed"). The mesh's front is its S side; it turns
--- to face the building's door side, and every side (and its run of windows) turns with it.
-World.SKIN_YAW = { S = 0, E = 90, N = 180, W = 270 }
--- a W3 trim sheet's maps (kit/world/trims.py writes kit_trim_<sheet>_<map>.png; kit upload -> ids.worldtextures)
--- and the SurfaceAppearance property each one fills
+World.SKIN_YAW = WorldSkin.SKIN_YAW
 World.TRIM_MAPS = { { "color", "ColorMap" }, { "normal", "NormalMap" }, { "roughness", "RoughnessMap" } }
--- studs a gothic skin's outer wall faces stand out from the building's box (gothic_blender.py: W / 2 + 0.05): where its
--- corner quoins stand
-World.QUOIN_OUT = 0.05
--- a road on the land ("ground": true): a stretch steeper than ROAD_STAIR_DEG becomes stone steps about ROAD_STAIR_RISE
--- apart in height (the r6 sheet's step: rise 0.9..1.1, run 1.8 or more - ROAD_STAIR_RUN); a stretch gentler than that
--- banks with the land across it, ROAD_BANK_MAX degrees at most (LIMITATIONS_FIXES_V3.md stage E.3)
+World.QUOIN_OUT = WorldSkin.QUOIN_OUT
 World.ROAD_STAIR_DEG = 16
--- an HLOD proxy's triangle budget (the horizon's "hlod": V3 stage F.2)
 World.HLOD_TRIS = 2000
 World.ROAD_STAIR_RISE = 1
 World.ROAD_STAIR_RUN = 1.8
 World.ROAD_BANK_MAX = 12
--- the worlds whose roads were laid before the steps, the banking and the junctions (by blueprint name): such a world
--- keeps its roads as they were unless a road asks ("stairs": true, "bank": true, "junction": true), so a kit change is
--- never a side effect on built worlds. The kit ships the list empty: every world gets the current roads, and a road
--- can still turn a feature off itself ("bank": false, "junction": false).
 World.ROAD_V3_BEFORE = {} :: { [string]: boolean }
--- studs: a skin's corner this near another building's wall is butted against it - no free corner, no quoins
-World.QUOIN_BUTT = 0.6
-local SKIN_TURN = {
-	[0] = { S = "S", E = "E", N = "N", W = "W" },
-	[90] = { S = "E", E = "N", N = "W", W = "S" },
-	[180] = { S = "N", E = "W", N = "S", W = "E" },
-	[270] = { S = "W", E = "S", N = "E", W = "N" },
-}
+World.QUOIN_BUTT = WorldSkin.QUOIN_BUTT
 
--- the building side a skin's own side lands on when the skin is turned `yaw` degrees
-function World.skinSide(yaw: number, side: string): string
-	return (SKIN_TURN[yaw % 360] or SKIN_TURN[0])[side] or side
-end
-
--- why this skin cannot wrap this building (nil = it fits): the registry keeps the recipe's own footprint, floors,
--- door and windows (projecting sills make the bounding box wider than the walls); a mismatch would put a gap in the
--- invisible walls behind solid stone, or a doorway in front of a wall
-function World.skinProblem(
-	reg: any,
-	name: string,
-	size: { number },
-	floors: number,
-	fh: number,
-	door: any,
-	win: any,
-	yaw: number
-): string?
-	if type(reg) ~= "table" then
-		return `no world mesh "{name}" - make it: lune run kit world meshes`
-	end
-	local fp = reg.footprint
-	if type(fp) ~= "table" then
-		return `world mesh "{name}" is not a building skin (no footprint: kit world meshes kind "gothic_house")`
-	end
-	local w, d = size[1], size[2]
-	if yaw % 180 ~= 0 then
-		w, d = size[2], size[1]
-	end
-	if math.abs(fp[1] - w) > 0.01 or math.abs(fp[2] - d) > 0.01 then
-		return `the skin "{name}" is cut for a {fp[1]} x {fp[2]} front x depth, the building is {w} x {d} (its door and windows would miss the building's)`
-	end
-	if reg.floors ~= floors or math.abs((reg.floorHeight or 14) - fh) > 0.01 then
-		return `the skin "{name}" has {tostring(reg.floors)} floors of {tostring(reg.floorHeight)}, the building {floors} of {fh}`
-	end
-	local rd = reg.door
-	if type(door) == "table" and type(rd) == "table" then
-		if
-			math.abs((rd.width or 6) - (door.width or 6)) > 0.01
-			or math.abs((rd.height or 8.5) - (door.height or 8.5)) > 0.01
-		then
-			return `the skin "{name}"'s door is {tostring(rd.width)} x {tostring(rd.height)}, the building's {door.width or 6} x {door.height or 8.5}`
-		end
-	elseif (type(door) == "table") ~= (type(rd) == "table") then
-		return `the skin "{name}" and its building disagree on having a door`
-	end
-	local rw = reg.windows or {}
-	for _, k in { "every", "width", "height", "sill" } do
-		if type(rw[k]) == "number" and type(win[k]) == "number" and math.abs(rw[k] - win[k]) > 0.01 then
-			return `the skin "{name}"'s windows have {k} {rw[k]}, the building's {win[k]}`
-		end
-	end
-	local want, have = {}, {}
-	for _, sd in (if type(win.sides) == "table" then win.sides else { "N", "E", "S", "W" }) do
-		want[sd] = true
-	end
-	for _, sd in (if type(rw.sides) == "table" then rw.sides else { "N", "E", "S", "W" }) do
-		have[World.skinSide(yaw, sd)] = true
-	end
-	for _, sd in { "N", "E", "S", "W" } do
-		if (want[sd] or false) ~= (have[sd] or false) then
-			return `the skin "{name}" has windows on {if have[sd] then "" else "no "}{sd} side, the building {if want[sd]
-				then ""
-				else "none "}there (a gap behind stone, or stone over a gap)`
-		end
-	end
-	return nil
-end
-
--- the rotation whose local X axis points along d (cylinders and beams): columns = X, Y, Z in world space
-function World.alongX(d: { number }): { { number } }
-	local len = math.sqrt(d[1] ^ 2 + d[2] ^ 2 + d[3] ^ 2)
-	local x = { d[1] / len, d[2] / len, d[3] / len }
-	local ref = if math.abs(x[2]) < 0.99 then { 0, 1, 0 } else { 1, 0, 0 }
-	local z = { x[2] * ref[3] - x[3] * ref[2], x[3] * ref[1] - x[1] * ref[3], x[1] * ref[2] - x[2] * ref[1] }
-	local zl = math.sqrt(z[1] ^ 2 + z[2] ^ 2 + z[3] ^ 2)
-	z = { z[1] / zl, z[2] / zl, z[3] / zl }
-	local y = { z[2] * x[3] - z[3] * x[2], z[3] * x[1] - z[1] * x[3], z[1] * x[2] - z[2] * x[1] }
-	return { { x[1], y[1], z[1] }, { x[2], y[2], z[2] }, { x[3], y[3], z[3] } }
-end
+World.skinSide = WorldSkin.skinSide
+World.skinProblem = WorldSkin.skinProblem
+World.alongX = WorldMath.alongX
 local MATERIALS = {
 	Plastic = true,
 	SmoothPlastic = true,
@@ -339,43 +155,10 @@ local MATERIALS = {
 local KILL_PLANE = -400
 local BUDGET_MAX, BUDGET_WARN = 10000, 3000
 
--- ---------------------------------------------------------------- 3x3 rotation math (CFrame.Angles order: Rx*Ry*Rz)
-local IDENTITY = { { 1, 0, 0 }, { 0, 1, 0 }, { 0, 0, 1 } }
-local function mul(a: { { number } }, b: { { number } }): { { number } }
-	local out = {}
-	for i = 1, 3 do
-		out[i] = {}
-		for j = 1, 3 do
-			out[i][j] = a[i][1] * b[1][j] + a[i][2] * b[2][j] + a[i][3] * b[3][j]
-		end
-	end
-	return out
-end
-function World.rotation(rot: { number }?): { { number } }
-	if not rot then
-		return IDENTITY
-	end
-	local x, y, z = math.rad(rot[1] or 0), math.rad(rot[2] or 0), math.rad(rot[3] or 0)
-	local rx = { { 1, 0, 0 }, { 0, math.cos(x), -math.sin(x) }, { 0, math.sin(x), math.cos(x) } }
-	local ry = { { math.cos(y), 0, math.sin(y) }, { 0, 1, 0 }, { -math.sin(y), 0, math.cos(y) } }
-	local rz = { { math.cos(z), -math.sin(z), 0 }, { math.sin(z), math.cos(z), 0 }, { 0, 0, 1 } }
-	return mul(mul(rx, ry), rz)
-end
--- a turn about the vertical: the matrix of `deg` degrees of yaw (CFrame.Angles(0, yaw, 0)); quarter turns are
--- exact (cos 90 is 6e-17 in floating point: a wall turned a quarter would stand a hair off its axis)
-function World.turnMatrix(deg: number): { { number } }
-	local c, sn = math.cos(math.rad(deg)), math.sin(math.rad(deg))
-	if deg % 90 == 0 then
-		c, sn = math.round(c), math.round(sn)
-	end
-	return { { c, 0, sn }, { 0, 1, 0 }, { -sn, 0, c } }
-end
--- the point (x, z) turned `deg` degrees about (px, pz), the way a part's CFrame turns
-function World.turnPoint(x: number, z: number, px: number, pz: number, deg: number): (number, number)
-	local m = World.turnMatrix(deg)
-	local dx, dz = x - px, z - pz
-	return px + m[1][1] * dx + m[1][3] * dz, pz + m[3][1] * dx + m[3][3] * dz
-end
+local mul = WorldMath.mul
+World.rotation = WorldMath.rotation
+World.turnMatrix = WorldMath.turnMatrix
+World.turnPoint = WorldMath.turnPoint
 -- the generators a "curve" is followed by: the ones that walk a line of typed "points" (kit/lib/worldcurve.luau)
 World.CURVED = { path = true, row = true, palisade = true, wall = true }
 -- a wall along points: a joint that turns more than this many degrees is a hard corner (it gets a corner post);
@@ -428,93 +211,14 @@ World.IN_PREFAB = table.clone(World.TURNABLE)
 World.IN_PREFAB.decal = true
 World.IN_PREFAB.spawn = true
 World.IN_PREFAB.city = nil -- (a city grid is refused by the check: not handed on in prefabs)
-local function isIdentity(m: { { number } }): boolean
-	for i = 1, 3 do
-		for j = 1, 3 do
-			if math.abs(m[i][j] - (if i == j then 1 else 0)) > 1e-6 then
-				return false
-			end
-		end
-	end
-	return true
-end
-
--- deterministic RNG (scatter must give the same layout every compile)
--- A PLAN OF CELLS BUILT (a dungeon's, a cave's: kit/lib/worlddungeon.luau, worldcave.luau): a floor slab under every
--- rectangle of floor cells (and a roof slab over it when the step names a roof), a wall on every edge between floor
--- and not-floor
-local function layCells(
-	add: (string, any, { number }, { number }) -> any,
-	path: string,
-	plan: any,
-	c: { number },
-	h: number,
-	t: number,
-	spec: any,
-	floorName: string
-)
-	for _, r in Dungeon.floors(plan) do
-		local x0, z0, x1, z1 = Dungeon.studs(plan, c, r[1], r[2], r[3], r[4])
-		add(
-			path,
-			{ name = floorName, mat = spec.floor },
-			{ x1 - x0, 1, z1 - z0 },
-			{ (x0 + x1) / 2, c[2] - 0.5, (z0 + z1) / 2 }
-		)
-		if spec.roof then
-			add(
-				path,
-				{ name = "Roof", mat = spec.roof },
-				{ x1 - x0, 1, z1 - z0 },
-				{ (x0 + x1) / 2, c[2] + h + 0.5, (z0 + z1) / 2 }
-			)
-		end
-	end
-	for _, w in Dungeon.walls(plan) do
-		if w.side == "N" or w.side == "S" then
-			local x0, z0, x1, z1 = Dungeon.studs(plan, c, w.i0, w.j, w.i1, w.j)
-			-- (lengthened by its thickness where it turns an outer corner, so the corner is shut)
-			local lo = x0 - (if w.extend.low then t else 0)
-			local hi = x1 + (if w.extend.high then t else 0)
-			local z = if w.side == "N" then z0 - t / 2 else z1 + t / 2
-			add(path, { name = "Wall", mat = spec.mat }, { hi - lo, h, t }, { (lo + hi) / 2, c[2] + h / 2, z })
-		else
-			local x0, z0, x1, z1 = Dungeon.studs(plan, c, w.i, w.j0, w.i, w.j1)
-			local x = if w.side == "W" then x0 - t / 2 else x1 + t / 2
-			-- (at an inner corner the wall along x already fills the corner square)
-			local lo = z0 + (if w.trim.low then t else 0)
-			local hi = z1 - (if w.trim.high then t else 0)
-			-- (a run one cell long between two inner corners, walls 2 thick: the two corner squares
-			-- already shut it)
-			if hi - lo > 1e-6 then
-				add(path, { name = "Wall", mat = spec.mat }, { t, h, hi - lo }, { x, c[2] + h / 2, (lo + hi) / 2 })
-			end
-		end
-	end
-end
-
-local function lcg(seed: number): () -> number
-	local state = (seed or 1) % 2147483647
-	if state <= 0 then
-		state += 2147483646
-	end
-	return function()
-		state = (state * 48271) % 2147483647
-		return state / 2147483647
-	end
-end
+local isIdentity = WorldMath.isIdentity
+local layCells = WorldMath.layCells
+local lcg = WorldMath.lcg
 
 -- what may fall round the player ("ambient"; a season's too)
 local AMBIENTS = { snow = true, ash = true, leaves = true, embers = true, sand = true, rain = true }
 
--- the blueprint as it stands in the season it is built in (kit/lib/worldseason.luau): what the compiler builds.
--- Whatever writes a built world down beside the model (kit world flatten, kit content) reads THIS, not the file.
-function World.inSeason(bp: any): any
-	if type(bp) ~= "table" or type(bp.build) ~= "table" then
-		return bp
-	end
-	return Season.apply(bp, bp.season)
-end
+World.inSeason = WorldSkin.inSeason
 
 -- ---------------------------------------------------------------- compile
 -- opts.meshes: a mesh registry in place of build/worldmeshes/meshes.json (the kit's own specs: no Blender run);
@@ -749,6 +453,81 @@ function World.compile(bp: any, opts: any?): (any?, { Part }, { Issue }, any)
 	end
 	local meshesNoId: { [string]: boolean } = {}
 	local trimsNoId: { [string]: boolean } = {} -- (the W3 kit's trim maps not uploaded yet: kit_trim_<sheet>_<map>)
+	local dressKey: string? = nil
+	local dressSeq = 0
+	local function assetUri(raw: any): string?
+		if raw == nil then
+			return nil
+		end
+		local s = tostring(raw)
+		if string.sub(s, 1, 13) == "rbxassetid://" then
+			return s
+		end
+		local digits = string.match(s, "%d+")
+		return if digits then `rbxassetid://{digits}` else nil
+	end
+	local STRUCTURAL_MODULES = {
+		wall = true,
+		roof = true,
+		gable = true,
+		tower = true,
+		bridge = true,
+	}
+	local function attachMeshMeta(p: Part, meshName: string, regEntry: any, isCollide: boolean, ownCastShadow: boolean?)
+		p.mesh = meshName
+		p.meshCollide = isCollide or nil
+		p.meshInitialSize = if type(regEntry) == "table" and type(regEntry.size) == "table" then regEntry.size else nil
+		local meshUri = assetUri(meshIds[meshName])
+		local texUri = assetUri(texIds[meshName])
+		p.meshId = meshUri
+		p.textureId = texUri
+		if ownCastShadow ~= nil then
+			p.castShadow = ownCastShadow
+		end
+		p.attributes = {
+			KitMesh = meshName,
+			MeshId = meshUri,
+			TextureId = texUri,
+			Collide = isCollide,
+			KitAudioPass = (not isCollide) or nil,
+			KitDress = dressKey,
+		}
+		if not meshUri then
+			meshesNoId[meshName] = true
+		end
+		if type(regEntry) == "table" and type(regEntry.trim) == "string" then
+			local maps: { [string]: string } = {}
+			for _, m in World.TRIM_MAPS do
+				local key = `kit_trim_{regEntry.trim}_{m[1]}`
+				local uri = assetUri(texIds[key])
+				if uri then
+					maps[m[2]] = uri
+				else
+					trimsNoId[key] = true
+				end
+			end
+			if maps.ColorMap ~= nil then
+				local kids: { any } = p.children or {}
+				table.insert(kids, { kind = "surface", maps = maps })
+				p.children = kids
+			end
+		elseif type(regEntry) == "table" and type(regEntry.pbr) == "table" then
+			local maps: { [string]: string } = {}
+			for key, prop in
+				{ color = "ColorMap", normal = "NormalMap", roughness = "RoughnessMap", metal = "MetalnessMap" }
+			do
+				local uri = if regEntry.pbr[key] then assetUri(texIds[regEntry.pbr[key]]) else nil
+				if uri then
+					maps[prop] = uri
+				end
+			end
+			if maps.ColorMap ~= nil then
+				local kids: { any } = p.children or {}
+				table.insert(kids, { kind = "surface", maps = maps })
+				p.children = kids
+			end
+		end
+	end
 	-- scanned meshes set far from their real size: one warning each (the first place, how many), not one a copy
 	local scanOff: { [string]: { path: string, n: number, lo: number, hi: number, r: any } } = {}
 	local scanOrder: { string } = {}
@@ -770,8 +549,6 @@ function World.compile(bp: any, opts: any?): (any?, { Part }, { Issue }, any)
 	-- building's own walls while its meshes are not there (src/kit/WorldMeshes.luau; the owner's W-R01)
 	-- (not only a building: a mesh TREE has an unseen trunk you bump into, a castle WALL of modules and a mesh
 	-- TOWER stand on unseen collision too - a fresh reader found all three still invisible obstacles)
-	local dressKey: string? = nil
-	local dressSeq = 0
 	local function dressBegin(path: string)
 		dressSeq += 1
 		dressKey = `{path}#{dressSeq}`
@@ -939,20 +716,11 @@ function World.compile(bp: any, opts: any?): (any?, { Part }, { Issue }, any)
 						World.rotation({ 0, yaw, 0 })
 					)
 					if p then
-						p.mesh = pn
-						p.meshCollide = (collide and not pr.foliage) or nil
-						local id, tex = meshIds[pn], texIds[pn]
-						p.attributes = {
-							KitMesh = pn,
-							MeshId = if id then `rbxassetid://{string.match(tostring(id), "%d+")}` else nil,
-							TextureId = if tex then `rbxassetid://{string.match(tostring(tex), "%d+")}` else nil,
-							Collide = collide and not pr.foliage,
-							KitAudioPass = (not (collide and not pr.foliage)) or nil, -- (foliage lets sound through)
-							KitDress = dressKey,
-						}
-						if not id then
-							meshesNoId[pn] = true
-						end
+						local shadow: boolean? = if pr.castShadow ~= nil
+							then pr.castShadow == true
+							elseif pr.kind == "gothic_house" then true
+							else nil
+						attachMeshMeta(p, pn, pr, collide and not pr.foliage, shadow)
 						first = first or p
 					end
 				end
@@ -972,20 +740,11 @@ function World.compile(bp: any, opts: any?): (any?, { Part }, { Issue }, any)
 			World.rotation({ 0, yaw, 0 })
 		)
 		if p then
-			p.mesh = name
-			p.meshCollide = collide or nil
-			local id, tex = meshIds[name], texIds[name]
-			p.attributes = {
-				KitMesh = name,
-				MeshId = if id then `rbxassetid://{string.match(tostring(id), "%d+")}` else nil,
-				TextureId = if tex then `rbxassetid://{string.match(tostring(tex), "%d+")}` else nil,
-				Collide = collide,
-				KitAudioPass = (not collide) or nil,
-				KitDress = dressKey,
-			}
-			if not id then
-				meshesNoId[name] = true
-			end
+			local shadow: boolean? = if r.castShadow ~= nil
+				then r.castShadow == true
+				elseif r.kind == "gothic_house" then true
+				else nil
+			attachMeshMeta(p, name, r, collide, shadow)
 		end
 		return p
 	end
@@ -1021,42 +780,12 @@ function World.compile(bp: any, opts: any?): (any?, { Part }, { Issue }, any)
 			World.rotation({ 0, yaw, 0 })
 		)
 		if p then
-			p.mesh = name
 			p.module = r.module
-			local id, tex = meshIds[name], texIds[name]
-			p.attributes = {
-				KitMesh = name,
-				MeshId = if id then `rbxassetid://{string.match(tostring(id), "%d+")}` else nil,
-				TextureId = if tex then `rbxassetid://{string.match(tostring(tex), "%d+")}` else nil,
-				Collide = false,
-				KitAudioPass = true,
-				KitDress = dressKey,
-			}
-			if not id then
-				meshesNoId[name] = true
-			end
-			-- ITS TRIM SHEET (registry "trim": the W3 kit's shared sheets, kit/world/trims.py): the sheet's three maps
-			-- as a SurfaceAppearance the runtime moves onto the MeshPart (a game script cannot write its maps; Rojo
-			-- can). A map not uploaded yet: no SurfaceAppearance at all (never one with a hole in it) - the mesh wears
-			-- its palette colour, as a mesh with no texture does - and it is said once, with the meshes
-			if type(r.trim) == "string" then
-				local maps, whole = {}, true
-				for _, m in World.TRIM_MAPS do
-					local key = `kit_trim_{r.trim}_{m[1]}`
-					local mid = texIds[key]
-					if mid then
-						maps[m[2]] = `rbxassetid://{string.match(tostring(mid), "%d+")}`
-					else
-						whole = false
-						trimsNoId[key] = true
-					end
-				end
-				if whole then
-					local kids: { any } = p.children or {}
-					table.insert(kids, { kind = "surface", maps = maps })
-					p.children = kids
-				end
-			end
+			local shadow: boolean? = if r.castShadow ~= nil
+				then r.castShadow == true
+				elseif own == nil and type(r.module) == "string" and STRUCTURAL_MODULES[r.module] then true
+				else nil
+			attachMeshMeta(p, name, r, false, shadow)
 		end
 		return p
 	end
@@ -6729,285 +6458,7 @@ function World.compile(bp: any, opts: any?): (any?, { Part }, { Issue }, any)
 	end
 
 	-- ---------------------------------------------------------------- Rojo model
-	local function partModel(p: Part): any
-		local props: { [string]: any } = {
-			Anchored = p.anchored,
-			CanCollide = p.collide,
-			CanQuery = if p.query == false then false else nil,
-			CanTouch = if p.touch == false then false else nil,
-			Size = { Vector3 = p.size },
-			CFrame = { CFrame = { position = p.pos, orientation = p.rot } },
-			Color = { Color3uint8 = { math.floor(p.color[1]), math.floor(p.color[2]), math.floor(p.color[3]) } },
-			Material = p.material,
-			Transparency = p.transparency,
-			CastShadow = if p.castShadow == false then false else nil,
-			TopSurface = "Smooth",
-			BottomSurface = "Smooth",
-		}
-		if p.shape and p.class == "Part" then
-			props.Shape = p.shape
-		end
-		if p.class == "SpawnLocation" then
-			props.Neutral = true
-			props.Duration = 0
-		end
-		if p.attributes then
-			local attrs = {}
-			for k, v in p.attributes do
-				attrs[k] = if type(v) == "boolean"
-					then { Bool = v }
-					elseif type(v) == "number" then { Float64 = v }
-					else { String = tostring(v) }
-			end
-			props.Attributes = { Attributes = attrs }
-		end
-		local kids = nil
-		for _, c in p.children or {} do
-			kids = kids or {}
-			if c.kind == "light" then
-				local l = c.spec
-				local col = l.color or { 255, 214, 140 }
-				local cls = if l.type == "spot" then "SpotLight" else "PointLight"
-				local lp: { [string]: any } = {
-					Brightness = l.brightness or 2,
-					Range = math.clamp(l.range or 16, 0, 60),
-					Color = { Color3 = { col[1] / 255, col[2] / 255, col[3] / 255 } },
-					Shadows = l.shadows == true,
-				}
-				if cls == "SpotLight" then
-					lp.Angle = l.angle or 60
-				end
-				table.insert(kids, { Name = "KitLight", ClassName = cls, Properties = lp })
-			elseif c.kind == "decal" then
-				local dp: { [string]: any } = { Texture = c.id, Face = c.face, Transparency = c.transparency or 0 }
-				if c.tint then
-					dp.Color3 = { Color3 = { c.tint[1] / 255, c.tint[2] / 255, c.tint[3] / 255 } }
-				end
-				table.insert(kids, { Name = "KitDecal", ClassName = "Decal", Properties = dp })
-			elseif c.kind == "particles" then
-				table.insert(kids, { Name = c.preset, ClassName = "ParticleEmitter", Properties = PARTICLES[c.preset] })
-			elseif c.kind == "surface" then
-				-- a W3 module's trim sheet (placeModule): Rojo takes a map's Content as a plain string (kit/lib/models.luau)
-				table.insert(kids, { Name = "SurfaceAppearance", ClassName = "SurfaceAppearance", Properties = c.maps })
-			end
-		end
-		return { Name = p.name, ClassName = p.class, Properties = props, Children = kids }
-	end
-	-- STREAMING + LOD (AAA gap W11; "streaming": { "cell": 256, "lod": true }): a step whose parts spread wider than a
-	-- cell (a forest, a scatter) is split into one Model per cell, so streaming and the far stand-in mesh
-	-- (LevelOfDetail = StreamingMesh) work per area, never for a map-wide Model
-	local streaming = if type(bp.streaming) == "table" then bp.streaming else nil
-	local cellSize = if streaming then math.max(64, tonumber(streaming.cell) or 256) else math.huge
-	local lodProps = if streaming and streaming.lod ~= false then { LevelOfDetail = "StreamingMesh" } else nil
-	-- LOADING INTENT (kit/lib/worldstream.luau; the owner's W-R03): how its players move, what must never be
-	-- missing, where a player is sent to
-	if streaming then
-		local _, intentProblems = Stream.intent(streaming)
-		for _, problem in intentProblems do
-			err("streaming", problem)
-		end
-	end
-	local always = 0
-	local children = {}
-	for _, g in groups do
-		if #g.parts > 0 then
-			local x0, x1, z0, z1 = math.huge, -math.huge, math.huge, -math.huge
-			for _, p in g.parts do
-				x0, x1 = math.min(x0, p.pos[1]), math.max(x1, p.pos[1])
-				z0, z1 = math.min(z0, p.pos[3]), math.max(z1, p.pos[3])
-			end
-			-- the skyline (backdrop: the great tree, far ranges, peaks) is never split and never streams out
-			local backdrop = true
-			for _, p in g.parts do
-				backdrop = backdrop and p.backdrop == true
-			end
-			-- the step's own word: "always" (Persistent), "whole" (Atomic), "area" / none (with its place)
-			local mode, badWord = Stream.mode(g.stream)
-			if badWord then
-				err(`{g.name}.stream`, badWord)
-				mode = ""
-			elseif g.stream ~= nil and not streaming then
-				warn(`{g.name}.stream`, '"stream" does nothing: the blueprint has no "streaming" block')
-				mode = ""
-			end
-			if streaming and (backdrop or mode == "Persistent") then
-				if not backdrop then
-					always += #g.parts
-				end
-				local kids = {}
-				for _, p in g.parts do
-					table.insert(kids, partModel(p))
-				end
-				table.insert(children, {
-					Name = g.name,
-					ClassName = "Model",
-					Properties = { ModelStreamingMode = "Persistent" },
-					Children = kids,
-				})
-			elseif streaming and mode == "Atomic" then
-				-- one piece, however wide: it is never cut into cells (half of it would arrive without the rest)
-				local kids = {}
-				for _, p in g.parts do
-					table.insert(kids, partModel(p))
-				end
-				-- (how far it really reaches: its parts' own boxes, not their middles)
-				local ax0, ax1, az0, az1 = math.huge, -math.huge, math.huge, -math.huge
-				for _, p in g.parts do
-					local ex = math.abs(p.rot[1][1]) * p.size[1] / 2
-						+ math.abs(p.rot[1][2]) * p.size[2] / 2
-						+ math.abs(p.rot[1][3]) * p.size[3] / 2
-					local ez = math.abs(p.rot[3][1]) * p.size[1] / 2
-						+ math.abs(p.rot[3][2]) * p.size[2] / 2
-						+ math.abs(p.rot[3][3]) * p.size[3] / 2
-					ax0, ax1 = math.min(ax0, p.pos[1] - ex), math.max(ax1, p.pos[1] + ex)
-					az0, az1 = math.min(az0, p.pos[3] - ez), math.max(az1, p.pos[3] + ez)
-				end
-				local across = math.max(ax1 - ax0, az1 - az0)
-				if across > 2 * cellSize then
-					warn(
-						`{g.name}.stream`,
-						`"whole": {math.floor(across + 0.5)} studs across arrives all at once, as soon as any part of it is near a player - more than two cells ({cellSize} studs each) is a lot to send in one piece`
-					)
-				end
-				local props: { [string]: any } = { ModelStreamingMode = "Atomic" }
-				for k, v in lodProps or {} do
-					props[k] = v
-				end
-				table.insert(children, { Name = g.name, ClassName = "Model", Properties = props, Children = kids })
-			elseif streaming and (x1 - x0 > cellSize or z1 - z0 > cellSize) then
-				local cells: { [string]: { any } } = {}
-				local order = {}
-				for _, p in g.parts do
-					local key = `{math.floor(p.pos[1] / cellSize)}_{math.floor(p.pos[3] / cellSize)}`
-					if not cells[key] then
-						cells[key] = {}
-						table.insert(order, key)
-					end
-					table.insert(cells[key], partModel(p))
-				end
-				table.sort(order)
-				for _, key in order do
-					table.insert(
-						children,
-						{ Name = `{g.name}_c{key}`, ClassName = "Model", Properties = lodProps, Children = cells[key] }
-					)
-				end
-			else
-				local kids = {}
-				for _, p in g.parts do
-					table.insert(kids, partModel(p))
-				end
-				table.insert(children, { Name = g.name, ClassName = "Model", Properties = lodProps, Children = kids })
-			end
-		end
-	end
-	if always > Stream.ALWAYS_MOST then
-		err(
-			"streaming",
-			`{always} parts are marked "stream": "always" - Roblox keeps them loaded for every player wherever they stand, and its own page says that is for a few things only: {Stream.ALWAYS_MOST} at most (a landmark's silhouette, not a district)`
-		)
-	end
-	-- ARRIVALS: the places a player is sent to. Each is a small unseen part in a model that never streams out
-	-- (the server and every client can ask where it is); src/kit/WorldStream.luau asks Roblox for the ground round
-	-- it before the player is moved. An arrival must stand on something: a floor of the world within
-	-- ARRIVAL_DROP studs under it, or the land
-	local streamExtra: any = nil
-	if streaming then
-		local arrivals, arrivalProblems = Stream.arrivals(streaming)
-		for _, problem in arrivalProblems do
-			err("streaming.arrivals", problem)
-		end
-		local kids = {}
-		for _, a in arrivals do
-			local x, y, z = a.pos[1], a.pos[2], a.pos[3]
-			-- where a look straight down from `fromY` first meets a part (its own box, turned as it stands - a
-			-- ramp's surface where the player stands, not the top of the box round it): the height, or nil
-			local function under(p: Part, fromY: number): number?
-				local ox, oy, oz = x - p.pos[1], fromY - p.pos[2], z - p.pos[3]
-				local r = p.rot
-				local t0, t1 = 0, math.huge
-				for axis = 1, 3 do
-					-- (the part's own axis `axis` is column `axis` of its rotation)
-					local o = ox * r[1][axis] + oy * r[2][axis] + oz * r[3][axis]
-					local d = -r[2][axis]
-					local half = p.size[axis] / 2
-					if math.abs(d) < 1e-9 then
-						if math.abs(o) > half then
-							return nil
-						end
-					else
-						local ta, tb = (-half - o) / d, (half - o) / d
-						if ta > tb then
-							ta, tb = tb, ta
-						end
-						t0, t1 = math.max(t0, ta), math.min(t1, tb)
-						if t0 > t1 then
-							return nil
-						end
-					end
-				end
-				return fromY - t0
-			end
-			-- its feet stand on something: the land, or a part's surface within ARRIVAL_DROP under them ...
-			local floor = false
-			local land = groundAt(x, z)
-			if land ~= nil and land <= y + 0.5 and y - land <= Stream.ARRIVAL_DROP then
-				floor = true
-			end
-			-- ... and nothing solid stands where the body will: from half a stud over the feet to 5.5 (an R6 rig)
-			local within: string? = nil
-			if land ~= nil and land > y + 0.5 then
-				within = "the land"
-			end
-			for _, p in parts do
-				if p.collide and not p.backdrop and p.class ~= "SpawnLocation" then
-					local top = under(p, y + 0.5)
-					if top ~= nil and y - top <= Stream.ARRIVAL_DROP then
-						floor = true
-					end
-					local head = under(p, y + 5.5)
-					if head ~= nil and head > y + 0.5 + 1e-6 then
-						within = within or p.name
-					end
-				end
-			end
-			if not floor then
-				err(
-					"streaming.arrivals",
-					`arrival "{a.name}" at ({x}, {y}, {z}) stands on nothing: no floor of the world within {Stream.ARRIVAL_DROP} studs under it (a player sent there falls)`
-				)
-			elseif within then
-				err(
-					"streaming.arrivals",
-					`arrival "{a.name}" at ({x}, {y}, {z}) stands inside {within}: a body 5.5 studs tall has no room there ("pos" is where the feet stand)`
-				)
-			end
-			table.insert(kids, {
-				Name = a.name,
-				ClassName = "Part",
-				Properties = {
-					Anchored = true,
-					CanCollide = false,
-					CanQuery = false,
-					CanTouch = false,
-					Transparency = 1,
-					Size = { Vector3 = { 1, 1, 1 } },
-					CFrame = { CFrame = { position = { x, y, z }, orientation = IDENTITY } },
-					Attributes = { Attributes = { KitArrival = { String = a.name } } },
-				},
-			})
-		end
-		if #kids > 0 then
-			table.insert(children, {
-				Name = "KitArrivals",
-				ClassName = "Model",
-				Properties = { ModelStreamingMode = "Persistent" },
-				Children = kids,
-			})
-		end
-		local intent = Stream.intent(streaming)
-		streamExtra = { need = Stream.need(intent), always = always, arrivals = arrivals }
-	end
+	local children, streamExtra = RojoEmitter.emitGroups(groups, parts, bp, groundAt, err, warn)
 	-- lighting + terrain: validated here, applied at runtime by the kit's Environment script
 	local env, envIssues = Environment.compile(bp)
 	if env and next(bedsOf) ~= nil then
@@ -7027,68 +6478,7 @@ function World.compile(bp: any, opts: any?): (any?, { Part }, { Issue }, any)
 		table.insert(issues, issue)
 	end
 	if env then
-		-- heightmap samples ride as ModuleScripts INSIDE the model (KitTerrain<i>_<k>): too big for an attribute, and
-		-- one script's Source is capped near 200,000 characters in Roblox (a 257 x 257 grid is ~390 KB), so they are
-		-- CHUNKED under World.MODULE_CHARS each; the runtime joins the chunks in order, then destroys the modules
-		-- (they are for the server's start only: never replicated to players)
-		for i, op in env.terrain or {} do
-			local s = op.spec and op.spec.samples
-			if s and s.heights then
-				local names = {}
-				local part, size, k = {}, 0, 0
-				local function flush()
-					if #part == 0 then
-						return
-					end
-					k += 1
-					local name = `KitTerrain{i}_{k}`
-					table.insert(names, name)
-					table.insert(children, {
-						Name = name,
-						ClassName = "ModuleScript",
-						Properties = {
-							Source = `-- generated by kit world (heightmap samples, chunk {k})\nreturn \{ `
-								.. table.concat(part, ",")
-								.. " }\n",
-						},
-					})
-					part, size = {}, 0
-				end
-				for _, v in s.heights do
-					local t = tostring(v)
-					if size + #t + 1 > World.MODULE_CHARS then
-						flush()
-					end
-					table.insert(part, t)
-					size += #t + 1
-				end
-				flush()
-				local splatNames = nil
-				if type(s.splat) == "string" then -- the painted roles, one character per cell
-					splatNames = {}
-					for j = 1, math.ceil(#s.splat / World.MODULE_CHARS) do
-						local name = `KitTerrainPaint{i}_{j}`
-						table.insert(splatNames, name)
-						table.insert(children, {
-							Name = name,
-							ClassName = "ModuleScript",
-							Properties = {
-								-- (%q: role 44 is a backslash, which a plain "..." would read as an escape)
-								Source = "-- generated by kit world (terrain paint: roles per cell)\nreturn "
-									.. string.format(
-										"%q",
-										string.sub(s.splat, (j - 1) * World.MODULE_CHARS + 1, j * World.MODULE_CHARS)
-									)
-									.. "\n",
-							},
-						})
-					end
-				end
-				op.spec = table.clone(op.spec)
-				op.spec.samples =
-					{ nx = s.nx, nz = s.nz, modules = names, splatModules = splatNames, palette = s.palette }
-			end
-		end
+		RojoEmitter.emitTerrainModules(env, children, World.MODULE_CHARS)
 	end
 	finishLandmark() -- (the last step's)
 	-- GROUND CONTACT (AAA gap W5; "contact": { material?: "Ground", max?: 600 }): nothing meets the grass with a clean
@@ -7193,74 +6583,7 @@ function World.compile(bp: any, opts: any?): (any?, { Part }, { Issue }, any)
 	-- terrain MaterialVariants (kit world materials -> kit upload): one per material this world's terrain paints with,
 	-- once its three maps are uploaded. They ride into MaterialService (src/materials: Rojo writes the maps, which a
 	-- game script cannot); the runtime overrides each base material with its variant (SetBaseMaterialOverride)
-	local materialsModel = nil
-	if env and env.terrain then
-		local used: { [string]: boolean } = {}
-		for _, op in env.terrain do
-			if op.kind == "ground" and op.spec then
-				for _, m in (op.spec.samples and op.spec.samples.palette) or {} do
-					used[m] = true
-				end
-				for _, m in { op.spec.material, op.spec.rock, op.spec.under } do
-					if type(m) == "string" then
-						used[m] = true
-					end
-				end
-			end
-		end
-		local reg: { [string]: any } = {}
-		local rp = Config.build("terrainmaps") .. "/terrainmaps.json"
-		if fs.isFile(rp) then
-			local ok, r = pcall(serde.decode, "json" :: any, fs.readFile(rp))
-			if ok and type(r) == "table" then
-				reg = r
-			end
-		end
-		local function idOf(file: any): string?
-			local stem = if type(file) == "string" then string.match(file, "^([%w_]+)%.png$") else nil
-			local id = stem and mapIds[stem]
-			return if id then `rbxassetid://{string.match(tostring(id), "%d+")}` else nil
-		end
-		local names = {}
-		for m in used do
-			table.insert(names, m)
-		end
-		table.sort(names)
-		local variants, waiting, overrides = {}, {}, {}
-		for _, m in names do
-			local r = reg[m]
-			if r then
-				local c, n, ro = idOf(r.color), idOf(r.normal), idOf(r.roughness)
-				if c and n and ro then
-					table.insert(variants, {
-						Name = `Kit{m}`,
-						ClassName = "MaterialVariant",
-						Properties = {
-							BaseMaterial = m,
-							ColorMap = c,
-							NormalMap = n,
-							RoughnessMap = ro,
-							StudsPerTile = r.studs or 10,
-							MaterialPattern = "Organic", -- (breaks the tile grid on terrain)
-						},
-					})
-					table.insert(overrides, { material = m, variant = `Kit{m}` })
-				else
-					table.insert(waiting, m)
-				end
-			end
-		end
-		if #variants > 0 then
-			materialsModel = { ClassName = "Folder", Children = variants }
-			env.materialVariants = overrides
-		end
-		if #waiting > 0 then
-			warn(
-				"materials",
-				`{#waiting} terrain material(s) have scanned maps not uploaded yet ({table.concat(waiting, ", ")}): lune run kit upload, then lune run kit world`
-			)
-		end
-	end
+	local materialsModel = RojoEmitter.emitTerrainMaterials(env, mapIds, warn)
 	local model: { [string]: any } = { ClassName = "Model", Children = if #children > 0 then children else nil }
 	if env then
 		model.Properties = {
@@ -7296,263 +6619,17 @@ function World.compile(bp: any, opts: any?): (any?, { Part }, { Issue }, any)
 		}
 end
 
--- ---------------------------------------------------------------- terrain as data (for the offline analysis)
--- The ground surface height at (x, z) — the SAME formula as src/kit/Environment.luau groundHeight (runtime): Lune
--- has the engine's math.noise, so `kit world check` walks the real hills. Keep the two in step.
-local function smooth(t: number): number
-	t = math.clamp(t, 0, 1)
-	return t * t * (3 - 2 * t)
-end
+World.sampleHeight = TerrainField.sampleHeight
+World.audioPass = TerrainField.audioPass
+World.roleAt = TerrainField.roleAt
+World.groundHeight = TerrainField.groundHeight
 
--- a heightmap's samples (kit world terrain), bilinear, relative to the op's centre height
-function World.sampleHeight(spec: any, x: number, z: number): number
-	local s = spec.samples
-	local fx = math.clamp((x - (spec.center[1] - spec.size[1] / 2)) / spec.size[1], 0, 1) * (s.nx - 1)
-	local fz = math.clamp((z - (spec.center[3] - spec.size[2] / 2)) / spec.size[2], 0, 1) * (s.nz - 1)
-	local ix, iz = math.min(math.floor(fx), s.nx - 2), math.min(math.floor(fz), s.nz - 2)
-	local tx, tz = fx - ix, fz - iz
-	local function at(a: number, b: number): number
-		return s.heights[a * s.nz + b + 1]
-	end
-	return (at(ix, iz) * (1 - tx) + at(ix + 1, iz) * tx) * (1 - tz)
-		+ (at(ix, iz + 1) * (1 - tx) + at(ix + 1, iz + 1) * tx) * tz
-end
-
--- does sound pass through a compiled part? (Roblox Acoustic Simulation: every part blocks unless AudioCanCollide is
--- off). Non-colliding parts pass, except the shells that should still muffle: roofs, eaves, tower tops, glass panes;
--- a spec says it outright with "audio": true (blocks) / false (passes). Mesh placeholders decide by their mesh.
-local AUDIO_BLOCKERS =
-	{ Roof = true, RoofN = true, RoofS = true, Ridge = true, Eave = true, TowerFloor = true, Pane = true }
-function World.audioPass(name: string, collide: boolean, spec: any): boolean
-	if type(spec) == "table" and spec.audio ~= nil then
-		return spec.audio == false
-	end
-	if collide or name == "KitMesh" then
-		return false
-	end
-	return not AUDIO_BLOCKERS[name]
-end
-
--- the painted terrain ROLE at (x, z) (meadow, lush, dirt, mud, rock, cliff, snow, sand, scree), or nil when unpainted
-function World.roleAt(spec: any, x: number, z: number): string?
-	local s = spec.samples
-	if not s or type(s.splat) ~= "string" or type(s.roles) ~= "table" then
-		return nil
-	end
-	local fx = math.clamp((x - (spec.center[1] - spec.size[1] / 2)) / spec.size[1], 0, 1) * (s.nx - 1)
-	local fz = math.clamp((z - (spec.center[3] - spec.size[2] / 2)) / spec.size[2], 0, 1) * (s.nz - 1)
-	local k = math.round(fx) * s.nz + math.round(fz) + 1
-	local b = string.byte(s.splat, k)
-	return if b then s.roles[b - 47] else nil -- ("0" = 48 -> the first role)
-end
-
-function World.groundHeight(spec: any, x: number, z: number): number
-	local h
-	if spec.samples and spec.samples.heights then
-		h = spec.center[2] + World.sampleHeight(spec, x, z)
-	else
-		local n = spec.noise or {}
-		local amp, scale, seed = n.amplitude or 0, n.scale or 80, (n.seed or 1) * 0.6180339
-		local f, a, total, norm = 1 / scale, 1, 0, 0
-		for _ = 1, n.octaves or 3 do
-			total += math.noise(x * f, z * f, seed) * a
-			norm += a
-			f *= 2
-			a *= 0.5
-		end
-		h = spec.center[2] + amp * (total / norm) * 1.6
-	end
-	for _, pad in spec.flat or {} do
-		local d = math.sqrt((x - pad.center[1]) ^ 2 + (z - pad.center[2]) ^ 2)
-		local w = smooth((d - pad.radius) / (pad.radius * 0.6 + 8))
-		h = (pad.height or spec.center[2]) * (1 - w) + h * w
-	end
-	-- (a road's bed cuts and fills it: src/kit/RoadBed.luau - the game's rule, the same file)
-	return RoadBed.apply(spec.beds, x, z, h)
-end
-
--- terrain for the analysis: ground ops sampled on a grid (step studs), the solid ops and water as shapes
--- bedsOf = the road beds of each ground op (World.compile's extras.bedsOf): the heights are the land's WITH them
 function World.terrainField(bp: any, step: number?, bedsOf: { [number]: { any } }?): any
-	if bedsOf == nil and type(bp) == "table" and type(bp.build) == "table" then
-		-- (no beds handed in, and a road of the blueprint has one: the build is compiled to find them - every reader
-		-- of a world's land reads the land WITH its beds)
-		for _, laid in bp.build do
-			local road = if type(laid) == "table" then laid.path else nil
-			if type(road) == "table" and road.ground == true and road.bed ~= nil and road.bed ~= false then
-				local ok, _, _, _, extras = pcall(World.compile, bp)
-				bedsOf = if ok and type(extras) == "table" then extras.bedsOf else nil
-				break
-			end
-		end
-	end
-	local env = Environment.compile(bp)
-	local out = { ground = {}, solids = {}, water = {} }
-	if not env then
-		return out
-	end
-	if bedsOf then
-		local gi = 0
-		for _, op in env.terrain or {} do
-			if op.kind == "ground" then
-				gi += 1
-				if bedsOf[gi] then
-					op.spec = table.clone(op.spec) -- (never the blueprint's own table)
-					op.spec.beds = bedsOf[gi]
-				end
-			end
-		end
-	end
-	local s = step or 2
-	for _, op in env.terrain or {} do
-		local spec = op.spec
-		if op.kind == "ground" then
-			local gs = if spec.backdrop then math.max(s, 8) else s -- scenery: coarser (it is far away)
-			local x0, z0 = spec.center[1] - spec.size[1] / 2, spec.center[3] - spec.size[2] / 2
-			local nx, nz = math.floor(spec.size[1] / gs) + 1, math.floor(spec.size[2] / gs) + 1
-			local heights = table.create(nx * nz)
-			for ix = 0, nx - 1 do
-				for iz = 0, nz - 1 do
-					heights[ix * nz + iz + 1] = math.round(World.groundHeight(spec, x0 + ix * gs, z0 + iz * gs) * 100)
-						/ 100
-				end
-			end
-			table.insert(out.ground, {
-				x0 = x0,
-				z0 = z0,
-				step = gs,
-				nx = nx,
-				nz = nz,
-				heights = heights,
-				rock = spec.rock,
-				rockSlope = spec.rockSlope,
-				-- (the surface: the web viewer paints the same materials Environment.ground fills with)
-				material = spec.material,
-				cy = spec.center and spec.center[2] or 0,
-				-- scenery land around the map (far mountains): drawn, never analysed
-				backdrop = spec.backdrop,
-				layers = spec.layers,
-				-- the painted surface (kit world terrain) on its own sample grid: a role per cell + role -> material
-				splat = if spec.samples and spec.samples.splat
-					then {
-						nx = spec.samples.nx,
-						nz = spec.samples.nz,
-						x0 = x0,
-						z0 = z0,
-						w = spec.size[1],
-						d = spec.size[2],
-						roles = spec.samples.splat,
-						palette = spec.samples.palette,
-					}
-					else nil,
-			})
-		elseif op.kind == "water" then
-			table.insert(out.water, { center = spec.center, size = spec.size })
-		else
-			table.insert(out.solids, { kind = op.kind, spec = spec })
-		end
-	end
-	return out
+	return TerrainField.terrainField(bp, step, bedsOf, World.compile)
 end
 
--- ---------------------------------------------------------------- the scratch place (kit world studio)
--- A compiled world model as Roblox Studio can show it with NOTHING uploaded. A mesh skin's placeholder (KitMesh) is
--- invisible until the runtime makes its MeshPart from an uploaded id, and the blockout that skin replaced is hidden
--- under it ("the parts stay as invisible collision") - so, as compiled, Studio would show a town with no walls. In
--- every step that holds a skin the hidden blockout is shown again as plain parts; the placeholders stay invisible; an
--- invisible part of a step with no skin (a barrier the blueprint asked for) is left alone.
--- -> (a copy: the model is not touched, the parts shown again, the skins that have no mesh to show)
-function World.scratchModel(model: any): (any, number, number)
-	local function deep(v: any): any
-		if type(v) ~= "table" then
-			return v
-		end
-		local out = {}
-		for k, x in v do
-			out[k] = deep(x)
-		end
-		return out
-	end
-	local shown, skins = 0, 0
-	local function walk(node: any, underSkin: boolean)
-		local children = if type(node.Children) == "table" then node.Children else {}
-		local here = underSkin
-		for _, child in children do
-			if child.Name == "KitMesh" then
-				here = true
-			end
-		end
-		for _, child in children do
-			local props = child.Properties
-			if type(props) == "table" and props.Size ~= nil and props.Transparency == 1 then
-				if child.Name == "KitMesh" then
-					skins += 1
-				elseif here then
-					props.Transparency = 0
-					shown += 1
-				end
-			end
-			walk(child, here)
-		end
-	end
-	local root = deep(model)
-	walk(root, false)
-	return root, shown, skins
-end
-
--- the Rojo project of a world's scratch place: the world alone under Workspace.KitWorld (its model file beside the
--- project), the kit's runtime in ReplicatedStorage (its Environment applies the world's own light and terrain, as the
--- game does at start), Future lighting, and a marker (Workspace.KitWorldScratch = the world's name) the Studio
--- capture checks before it touches anything - it refuses every other place. `kitPath`: src/kit as seen from the
--- project file's folder (nil: a project with no kit runtime - the place then keeps Studio's default light).
--- `build`: what this place was built from (a digest of the world and its stations), kept in the marker's Build value:
--- Studio does not reload a place file that is rebuilt on disk, so the capture script carries the same key and
--- refuses a place that still shows an older build.
-function World.scratchProject(name: string, kitPath: string?, build: string?): any
-	return {
-		name = World.scratchName(name),
-		tree = {
-			["$className"] = "DataModel",
-			Lighting = { ["$className"] = "Lighting", ["$properties"] = { Technology = "Future" } },
-			ReplicatedStorage = {
-				["$className"] = "ReplicatedStorage",
-				kit = if kitPath then { ["$path"] = kitPath } else nil,
-			},
-			-- the kit's own two scripts where a game's project puts them, so that PLAY in the scratch place runs
-			-- the world as a game does: the land filled, the lighting set, the weather and the time of day running
-			-- (found in the first Studio session, 2026-11-15: the place held the kit under ReplicatedStorage only,
-			-- where a script does not run - a play session showed a bare model under Studio's default light)
-			ServerScriptService = if kitPath
-				then {
-					["$className"] = "ServerScriptService",
-					KitEnvironment = { ["$path"] = `{kitPath}/server/Environment.server.luau` },
-				}
-				else nil,
-			StarterPlayer = if kitPath
-				then {
-					["$className"] = "StarterPlayer",
-					StarterPlayerScripts = {
-						["$className"] = "StarterPlayerScripts",
-						KitAmbient = { ["$path"] = `{kitPath}/client/Ambient.client.luau` },
-					},
-				}
-				else nil,
-			Workspace = {
-				["$className"] = "Workspace",
-				KitWorldScratch = {
-					["$className"] = "StringValue",
-					["$properties"] = { Value = name },
-					Build = { ["$className"] = "StringValue", ["$properties"] = { Value = build or "" } },
-				},
-				KitWorld = { ["$className"] = "Folder", [name] = { ["$path"] = `{name}.model.json` } },
-			},
-		},
-	}
-end
-
--- the scratch place's name: its file (<this>.rbxlx) and so its Studio window's title - what the capture looks for
-function World.scratchName(name: string): string
-	return `KitWorldScratch_{name}`
-end
+World.scratchModel = RojoEmitter.scratchModel
+World.scratchProject = RojoEmitter.scratchProject
+World.scratchName = RojoEmitter.scratchName
 
 return World
