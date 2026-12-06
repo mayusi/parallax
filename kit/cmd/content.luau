@@ -1304,6 +1304,32 @@ function Content.vfxPlay(name: string?, rest: { string }): number
 			end
 		end
 	end
+	-- static pre-baked MeshPart shells (assets/effects/_shells.json + build/vfxshells/*.obj): ride in bundle.shells
+	do
+		local shellsManifestPath = `{Config.path("vfx")}/_shells.json`
+		local shellsManifest: any = nil
+		if fs.isFile(shellsManifestPath) then
+			local okSh, decoded = pcall(serde.decode, "json" :: any, fs.readFile(shellsManifestPath))
+			if okSh and type(decoded) == "table" and type(decoded.shells) == "table" then
+				shellsManifest = decoded.shells
+			end
+		end
+		for _, el in preset.layers or {} do
+			if type(el) == "table" and el.kind == "mesh" and type(el.shell) == "string" and el.shell ~= "" then
+				local entry = if shellsManifest then shellsManifest[el.shell] else nil
+				local objPath = if type(entry) == "table" and type(entry.file) == "string"
+					then entry.file
+					else `build/vfxshells/{el.shell}.obj`
+				if fs.isFile(objPath) then
+					bundle.shells = bundle.shells or {}
+					bundle.shells[el.shell] = {
+						obj = fs.readFile(objPath),
+						pivot = if type(entry) == "table" and type(entry.pivot) == "string" then entry.pivot else nil,
+					}
+				end
+			end
+		end
+	end
 	fs.writeFile(`{dir}/{name}.json`, serde.encode("json", bundle, true) .. "\n")
 	-- every variant is bundled beside the base so the viewer can switch between them on one clock
 	if not variant and not evolveTag then
@@ -1319,6 +1345,7 @@ function Content.vfxPlay(name: string?, rest: { string }): number
 					views = views,
 					motion = booth.motion,
 					seq = bundle.seq,
+					shells = bundle.shells,
 					fractures = bundle.fractures,
 					fields = bundle.fields,
 					points = bundle.points,

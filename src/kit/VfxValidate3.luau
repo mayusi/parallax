@@ -98,6 +98,8 @@ local MESH_KEYS = {
 	sweep = true,
 	groundConform = true,
 	distortion = true,
+	edgeFade = true,
+	povTilt = true,
 }
 local DEBRIS_KEYS = {
 	pieces = true,
@@ -681,6 +683,9 @@ function VfxValidate3.preset(name: string, preset: any, textures: any): { Issue 
 			num(-10, 1)(p .. ".lightEmission", el.lightEmission or 0)
 			num(0, 2)(p .. ".lightInfluence", el.lightInfluence or 0)
 			num(-500, 500)(p .. ".zOffset", el.zOffset or 0)
+			if el.groundLift ~= nil then
+				num(0, 64)(p .. ".groundLift", el.groundLift)
+			end
 			if el.acceleration ~= nil and not isVec(el.acceleration) then
 				err(p .. ".acceleration", "acceleration is [x, y, z] studs/s²")
 			end
@@ -1121,6 +1126,12 @@ function VfxValidate3.preset(name: string, preset: any, textures: any): { Issue 
 			end
 			if el.groundConform ~= nil and type(el.groundConform) ~= "boolean" then
 				err(p .. ".groundConform", "groundConform is true or false (conform mesh path to ground geometry)")
+			end
+			if el.edgeFade ~= nil then
+				num(0, 1)(p .. ".edgeFade", el.edgeFade)
+			end
+			if el.povTilt ~= nil then
+				num(0, 1)(p .. ".povTilt", el.povTilt)
 			end
 			if el.distortion ~= nil then
 				if type(el.distortion) ~= "boolean" and type(el.distortion) ~= "table" then

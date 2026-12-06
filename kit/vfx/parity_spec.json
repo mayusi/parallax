@@ -34,6 +34,24 @@
   "parity_warnings": {
     "mesh.texture_without_surface": "Roblox ignores MeshPart.TextureID alpha unless SurfaceAppearance (surface) is set; strictParity renders texture alpha as 1.0."
   },
+  "parity_safe_pov_keys": {
+    "mesh": {
+      "edgeFade": {
+        "min": 0.0,
+        "max": 1.0
+      },
+      "povTilt": {
+        "min": 0.0,
+        "max": 1.0
+      }
+    },
+    "sprite": {
+      "groundLift": {
+        "min": 0.0,
+        "max": 64.0
+      }
+    }
+  },
   "tonemapping": {
     "operator": "aces_filmic_narkowicz",
     "exposure": 1.0,

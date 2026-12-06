@@ -1,0 +1,16 @@
+{
+ "engine": "fx",
+ "recipe": "import",
+ "about": "black, clear in the middle, closing in at the corners: the lens layer's vignette (kit/vfx/lens.py)",
+ "pack": "kit generated (lens)",
+ "source": "_downloads/kit_generated/textures/lens_vignette.png",
+ "frames": 1,
+ "grid": 1,
+ "cell": 0,
+ "premultiply": false,
+ "post": {
+  "alpha": "coverage",
+  "tonemap": false,
+  "border": 0
+ }
+}

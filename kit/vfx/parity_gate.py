@@ -21,6 +21,7 @@ from __future__ import annotations
 import argparse
 import glob
 import json
+import math
 import os
 import re
 import sys
@@ -63,6 +64,20 @@ def check_preset(preset: Any, spec: dict[str, Any] | None = None) -> dict[str, l
     supported_mats = set(spec.get("supported_mesh_materials") or [])
     banned = spec.get("banned_features") or {}
     warn_rules = spec.get("parity_warnings") or {}
+    pov_rules = spec.get("parity_safe_pov_keys") or {}
+
+    def _check_pov_key(el: dict[str, Any], label: str, kind_name: str, key: str, default_lo: float, default_hi: float) -> None:
+        if key not in el or el[key] is None:
+            return
+        bounds = (pov_rules.get(kind_name) or {}).get(key) or {}
+        lo = float(bounds.get("min", default_lo))
+        hi = float(bounds.get("max", default_hi))
+        val = el[key]
+        if isinstance(val, bool) or not isinstance(val, (int, float)) or not math.isfinite(float(val)):
+            problems.append(f"{label}: {key} must be a finite number in [{lo:g}, {hi:g}]")
+            return
+        if not (lo <= float(val) <= hi):
+            problems.append(f"{label}: {key}={val} out of range [{lo:g}, {hi:g}]")
 
     for idx, el in enumerate(layers):
         if not isinstance(el, dict):
@@ -104,6 +119,10 @@ def check_preset(preset: Any, spec: dict[str, Any] | None = None) -> dict[str, l
             shell = el.get("shell")
             if shell is not None and (not isinstance(shell, str) or not shell.strip()):
                 problems.append(f"{label}: shell must be a non-empty string")
+            _check_pov_key(el, label, "mesh", "edgeFade", 0.0, 1.0)
+            _check_pov_key(el, label, "mesh", "povTilt", 0.0, 1.0)
+        elif kind == "sprite":
+            _check_pov_key(el, label, "sprite", "groundLift", 0.0, 64.0)
     return {"problems": problems, "warnings": warnings}
 
 

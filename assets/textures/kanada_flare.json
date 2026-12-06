@@ -1,0 +1,15 @@
+{
+ "engine": "fx",
+ "recipe": "import",
+ "about": "the Kanada light flare: razor-straight lines through a hot centre (a long cross, short diagonals that blink on twos, two ghost rings), snapping open, holding, drawing in - a sword's glint, a hit's spark; white, tint per layer (kit/vfx/flares.py)",
+ "pack": "kit generated (flares)",
+ "source": "_downloads/kit_generated/textures/kanada_flare.png",
+ "frames": 16,
+ "grid": 4,
+ "cell": 256,
+ "premultiply": true,
+ "post": {
+  "alpha": "coverage",
+  "tonemap": false
+ }
+}

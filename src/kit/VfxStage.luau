@@ -1018,6 +1018,11 @@ local function ease(k: number, style: string?): number
 	return 1 - (1 - k) * (1 - k) * (1 - k)
 end
 
+local function smoothstep(edge0: number, edge1: number, x: number): number
+	local t = math.clamp((x - edge0) / math.max(edge1 - edge0, 1e-5), 0, 1)
+	return t * t * (3 - 2 * t)
+end
+
 local function textureId(textures: any, key: string?): string
 	if not key or not textures then
 		return ""
@@ -1610,13 +1615,22 @@ function VfxStage.play(preset: any, where: CFrame, opts: any?): Stage
 
 	builders.sprite = function(el)
 		local holder = plainPart("Sprite_" .. tostring(el.name or ""), root)
-		holder.CFrame = frameAt(el.point, el.aim, el.rotate)
+		local groundLift = if type(el.groundLift) == "number" and el.groundLift > 0 then el.groundLift * scale else 0
+		local liftVec = Vector3.new(0, groundLift, 0)
+		local baseCF = frameAt(el.point, el.aim, el.rotate)
 		local parentFor: Instance = holder
+		local spriteAtt: Attachment? = nil
 		if el.shape then
+			holder.CFrame = baseCF + liftVec
 			local sz = el.shape.size or { 4, 4, 4 }
 			holder.Size = Vector3.new(sz[1], sz[2], sz[3]) * scale
 		else
+			holder.CFrame = baseCF
 			local att = stageAttachment("SpriteAtt", holder)
+			if groundLift > 0 then
+				att.Position = baseCF:VectorToObjectSpace(liftVec)
+			end
+			spriteAtt = att
 			parentFor = att
 		end
 		local follow = type(el.point) == "string" and string.sub(el.point, 1, 1) == "@"
@@ -1722,7 +1736,15 @@ function VfxStage.play(preset: any, where: CFrame, opts: any?): Stage
 		local carry, twinCarry = 0, 0
 		table.insert(updaters, function(t)
 			if follow then
-				holder.CFrame = frameAt(el.point, el.aim, el.rotate)
+				local nextCF = frameAt(el.point, el.aim, el.rotate)
+				if el.shape then
+					holder.CFrame = nextCF + liftVec
+				else
+					holder.CFrame = nextCF
+					if spriteAtt and groundLift > 0 then
+						spriteAtt.Position = nextCF:VectorToObjectSpace(liftVec)
+					end
+				end
 			end
 			if t < (el.at or 0) then
 				return
@@ -2184,13 +2206,43 @@ function VfxStage.play(preset: any, where: CFrame, opts: any?): Stage
 				-- box, so it goes where that box's middle is (the player draws the mesh from its origin: the same place)
 				cf *= CFrame.new(middle * grow)
 			end
+			local baseTransp = numAt(el.transparency, u, 0)
+			local hasPovTilt = type(el.povTilt) == "number" and el.povTilt > 0
+			local hasEdgeFade = type(el.edgeFade) == "number" and el.edgeFade > 0
+			if hasPovTilt or hasEdgeFade then
+				local cam = Workspace.CurrentCamera
+				if cam then
+					local toCam = cam.CFrame.Position - cf.Position
+					if toCam.Magnitude > 1e-4 then
+						local viewDir = toCam.Unit
+						local up = cf.UpVector
+						local rawDot = up:Dot(viewDir)
+						local ndotv = math.abs(rawDot)
+						if hasPovTilt then
+							local tiltBias = math.clamp(el.povTilt, 0, 1)
+							local targetUp = if rawDot >= 0 then viewDir else -viewDir
+							local w = math.clamp(tiltBias * (1 - ndotv), 0, 0.75)
+							local axis = up:Cross(targetUp)
+							if axis.Magnitude > 1e-4 and w > 1e-4 then
+								local theta = math.acos(math.clamp(up:Dot(targetUp), -1, 1))
+								cf = CFrame.new(cf.Position) * CFrame.fromAxisAngle(axis.Unit, theta * w) * cf.Rotation
+								ndotv = math.abs(cf.UpVector:Dot(viewDir))
+							end
+						end
+						if hasEdgeFade then
+							local k = smoothstep(0.02, el.edgeFade, ndotv)
+							baseTransp = 1 - (1 - baseTransp) * k
+						end
+					end
+				end
+			end
 			if mp:IsA("Part") and (mp :: Part).Shape == Enum.PartType.Cylinder then
 				size = Vector3.new(size.Y, size.X, size.Z)
 				cf *= CFrame.Angles(0, 0, math.rad(90))
 			end
 			mp.Size = size
 			mp.CFrame = cf
-			mp.Transparency = numAt(el.transparency, u, 0)
+			mp.Transparency = math.clamp(baseTransp, 0, 1)
 			mp.Color = colorAt(el.color, u, palette)
 			if el.surface ~= nil then -- the glow takes the layer's colour too
 				local sa = mp:FindFirstChildOfClass("SurfaceAppearance")

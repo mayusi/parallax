@@ -118,6 +118,7 @@ const SPRITE_VS = `
 attribute vec3 iPos; attribute vec3 iVel; attribute vec4 iMisc; // size, rot(rad), squash, alpha
 attribute vec4 iColor; attribute vec3 iFrame; // frame a, frame b, crossfade t (Roblox FlipbookBlendFrames)
 uniform int orientation; uniform float cells; uniform vec2 grid; uniform float zOff;
+uniform float floorY; uniform float groundLift;
 varying vec2 vUv; varying vec2 vUv2; varying float vMix; varying vec4 vColor;
 vec2 cellUv(float f) { float col = mod(f, grid.x); float row = floor(f / grid.x); return vec2((uv.x + col) / grid.x, 1.0 - (1.0 - uv.y + row) / grid.y); }
 void main() {
@@ -129,21 +130,27 @@ void main() {
   float cr = cos(rot), sr = sin(rot);
   vec2 r = vec2(c.x * cr - c.y * sr, c.x * sr + c.y * cr);
   vec3 right, up;
-  vec3 toCam = normalize(cameraPosition - iPos);
+  vec3 toCamRaw = cameraPosition - iPos;
+  vec3 toCam = length(toCamRaw) > 1e-4 ? normalize(toCamRaw) : vec3(0.0, 0.0, 1.0);
   if (orientation == 2) { // VelocityParallel: like Roblox, the texture's UP runs along the velocity (streak textures are
     // drawn vertical; squash stretches along it). The quad's X along it drew every spark as a bar across its path (2026-10-15)
     vec3 d = length(iVel) > 1e-4 ? normalize(iVel) : vec3(0.0, 1.0, 0.0);
-    up = d; right = normalize(cross(d, toCam)); if (length(right) < 1e-4) right = vec3(1.0, 0.0, 0.0);
+    up = d; vec3 rAxis = cross(d, toCam); right = length(rAxis) > 1e-4 ? normalize(rAxis) : vec3(1.0, 0.0, 0.0);
   } else if (orientation == 3) { // VelocityPerpendicular: the quad lies across the velocity (its normal = velocity)
     vec3 n = length(iVel) > 1e-4 ? normalize(iVel) : vec3(0.0, 1.0, 0.0);
     vec3 a = abs(n.y) < 0.9 ? vec3(0.0, 1.0, 0.0) : vec3(1.0, 0.0, 0.0);
     right = normalize(cross(a, n)); up = cross(n, right);
-  } else if (orientation == 1) { // FacingCameraWorldUp
-    up = vec3(0.0, 1.0, 0.0); right = normalize(cross(up, toCam));
+  } else if (orientation == 1) { // FacingCameraWorldUp (ground-safe: avoids NaN when camera is straight overhead)
+    up = vec3(0.0, 1.0, 0.0); vec3 rAxis = cross(up, toCam); right = length(rAxis) > 1e-4 ? normalize(rAxis) : vec3(1.0, 0.0, 0.0);
   } else { // FacingCamera
-    right = normalize(cross(vec3(0.0, 1.0, 0.0), toCam)); if (length(right) < 1e-4) right = vec3(1.0, 0.0, 0.0); up = cross(toCam, right);
+    vec3 rAxis = cross(vec3(0.0, 1.0, 0.0), toCam); right = length(rAxis) > 1e-4 ? normalize(rAxis) : vec3(1.0, 0.0, 0.0); up = cross(toCam, right);
   }
   vec3 world = iPos + right * r.x + up * r.y + toCam * zOff; // ZOffset: Roblox pushes the sprite toward the camera (studs)
+  if (groundLift > 0.0) { // keep ground-lifted flipbooks cleanly above the floor at steep/overhead camera angles
+    float halfExtentY = abs(right.y) * 0.5 * sz.x + abs(up.y) * 0.5 * sz.y;
+    float minY = iPos.y - halfExtentY;
+    if (minY < floorY + 0.02) world.y += (floorY + 0.02 - minY);
+  }
   gl_Position = projectionMatrix * viewMatrix * vec4(world, 1.0);
   vUv = cellUv(iFrame.x); vUv2 = cellUv(iFrame.y); vMix = iFrame.z;
   vColor = vec4(iColor.rgb, iColor.a * iMisc.w); // iMisc.w = 1 - the transparency curve: written since the player's first version, never READ until 2026-10-22 (every sprite showed no fade in / out)
@@ -181,9 +188,12 @@ class SpriteLayer {
     const orient = { FacingCamera: 0, FacingCameraWorldUp: 1, VelocityParallel: 2, VelocityPerpendicular: 3 }[el.orientation || "FacingCamera"];
     const grid = el.flipbook && !b.blockout ? gridOf(b, el.texture) : [1, 1];
     const le = el.lightEmission || 0;
+    const glift = typeof el.groundLift === "number" && el.groundLift > 0 ? el.groundLift : 0;
+    this.groundLift = glift;
     this.mat = new THREE.ShaderMaterial({
       uniforms: { map: { value: texture(b, el.texture) }, orientation: { value: orient }, grid: { value: new THREE.Vector2(grid[0], grid[1]) }, cells: { value: grid[0] * grid[1] },
-        zOff: { value: el.zOffset || 0 }, lightEmission: { value: le }, brightness: { value: (1 + (CAL.sprite - 1) * Math.min(Math.max(le, 0), 1)) * (el.brightness == null ? 1 : el.brightness) }, dimming: { value: 1 - 0.6 * (el.lightInfluence || 0) } },
+        zOff: { value: el.zOffset || 0 }, floorY: { value: player.origin ? player.origin.y : 0 }, groundLift: { value: glift * player.scale },
+        lightEmission: { value: le }, brightness: { value: (1 + (CAL.sprite - 1) * Math.min(Math.max(le, 0), 1)) * (el.brightness == null ? 1 : el.brightness) }, dimming: { value: 1 - 0.6 * (el.lightInfluence || 0) } },
       vertexShader: SPRITE_VS, fragmentShader: SPRITE_FS, transparent: true, depthWrite: false, depthTest: true,
       blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, blendEquation: THREE.AddEquation,
     });
@@ -232,6 +242,7 @@ class SpriteLayer {
         dir = dir.clone().multiplyScalar(Math.cos(ang)).addScaledVector(side, Math.sin(ang) * Math.cos(yaw)).addScaledVector(up2, Math.sin(ang) * Math.sin(yaw)).normalize();
       }
       const worldPos = local.applyMatrix4(frame);
+      if (this.groundLift > 0) worldPos.y += this.groundLift * p.scale;
       const worldDir = dir.transformDirection(frame);
       const speed = rangeRand(el.speed || 0, r) * p.scale;
       const life = rangeRand(el.lifetime || 1, r) * (el.lifeScale || 1);
@@ -265,7 +276,7 @@ class SpriteLayer {
         q.pos.addScaledVector(q.vel, dt * ts);
         q.rot += q.rotSpeed * dt * ts;
       }
-      if (q.locked) { const f = p.frameAt(el.point, el.aim, el.rotate); q.pos.copy(q.local).applyMatrix4(f); }
+      if (q.locked) { const f = p.frameAt(el.point, el.aim, el.rotate); q.pos.copy(q.local).applyMatrix4(f); if (this.groundLift > 0) q.pos.y += this.groundLift * p.scale; }
       const u = age / q.life;
       const size = Math.max(0, numAt(el.size == null ? 1 : el.size, u, 1, ((q.seed * 7919.37) % 1) * 2 - 1)) * p.scale; // the envelope from the particle's own seed (no new random draw)
       const tr = numAt(el.transparency == null ? 0 : el.transparency, u, 0);
@@ -813,6 +824,15 @@ const SHAPES = {
     return mergeGeo(list); },
   Ball: () => new THREE.SphereGeometry(0.5, 24, 12), Block: () => new THREE.BoxGeometry(1, 1, 1), Cylinder: () => new THREE.CylinderGeometry(0.5, 0.5, 1, 24),
 };
+// POV resilience helpers (1:1 parity with src/kit/VfxStage.luau):
+// edgeFade fades flat rings/discs/slashes smoothly as |dot(worldUp, toCam)| approaches 0 so edge-on views never
+// collapse into harsh 1px razor lines.
+export function povEdgeFade(ndotv, edgeFade) {
+  if (typeof edgeFade !== "number" || !(edgeFade > 0)) return 1;
+  const hi = Math.max(0.021, Math.min(1, edgeFade));
+  const t = Math.min(1, Math.max(0, (Math.abs(ndotv) - 0.02) / Math.max(hi - 0.02, 1e-6)));
+  return t * t * (3 - 2 * t);
+}
 // Static pre-baked shell OBJ loader (matches kit/vfx/shell_library.py Wavefront OBJ output):
 // accepts raw OBJ text or an object { obj | text } from bundle.shells[el.shell].
 export function parseShellObj(raw) {
@@ -874,7 +894,14 @@ class MeshLayer {
     const mat = el.material || "Neon";
     let tex = player.bundle.blockout ? null : texture(player.bundle, el.texture); // blockout: plain shapes
     if (tex && (el.uvScroll || el.flipbook)) { // its own copy (its own offset / cell): the cached texture is shared by every layer
-      tex = loadTex(player.bundle.textures[el.texture].url); tex.colorSpace = THREE.SRGBColorSpace; tex.wrapS = tex.wrapT = THREE.RepeatWrapping; }
+      tex = loadTex(player.bundle.textures[el.texture].url); tex.colorSpace = THREE.SRGBColorSpace;
+      const wrap = el.flipbook && !el.uvScroll ? THREE.ClampToEdgeWrapping : THREE.RepeatWrapping;
+      tex.wrapS = tex.wrapT = wrap;
+      if (el.flipbook) {
+        const n = { "2x2": 2, "4x4": 4, "8x8": 8 }[el.flipbook.layout || "4x4"] || 4;
+        tex.repeat.set(1 / n, 1 / n);
+      }
+    }
     this.solid = mat === "Glass" || mat === "SmoothPlastic" || !!el.toon;
     // Roblox Future rendering never GPU additive-blends MeshParts: under strictParity, use NormalBlending + linear emissive boost into Bloom
     const useAdditive = !player.strictParity && (mat === "Neon" || mat === "ForceField") && el.surface == null;
@@ -984,26 +1011,56 @@ class MeshLayer {
     // the transform as a function of the size `k`: an impact frame drawn through a camera of its OWN (cut, subject)
     // gives a forced layer the size THAT camera's distance asks (`reforce`): it kept the main camera's (stage 13)
     const spinNow = spinAngle(el.spin, age, life);
-    const build = (k) => {
+    const camPos = p.viewAt(el.step ? at + age : t).pos;
+    const build = (k, targetCamPos) => {
       const m = new THREE.Matrix4().copy(frame);
       if (el.move) { const mv = vecAt(el.move, u).multiplyScalar(p.scale); m.multiply(new THREE.Matrix4().makeTranslation(mv.x, mv.y, mv.z)); } // a position offset over life (VfxStage does the same)
       if (this.pivot === "base" || this.pivot === "origin") m.multiply(new THREE.Matrix4().makeTranslation(0, 0, 0)); else m.multiply( // ("origin": a sequence's own origin on its point - VfxStage moves the part by its first frame's middle to the same place)
       new THREE.Matrix4().makeTranslation(-this.center.x * k.x, -this.center.y * k.y, -this.center.z * k.z));
       const spin = spinNow;
       m.multiply(new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(spin[0] * DEG, spin[1] * DEG, spin[2] * DEG, "XYZ")));
+      if (typeof el.povTilt === "number" && el.povTilt > 0 && targetCamPos) {
+        const meshPos = new THREE.Vector3().setFromMatrixPosition(m);
+        const toCam = targetCamPos.clone().sub(meshPos);
+        if (toCam.lengthSq() > 1e-8) {
+          toCam.normalize();
+          const up = new THREE.Vector3(0, 1, 0).transformDirection(m).normalize();
+          const d = up.dot(toCam);
+          const w = Math.min(0.75, Math.max(0, Math.min(1, el.povTilt)) * (1 - Math.abs(d)));
+          const camSide = d >= 0 ? toCam : toCam.clone().negate();
+          const targetUp = up.clone().lerp(camSide, w);
+          if (targetUp.lengthSq() > 1e-8) {
+            targetUp.normalize();
+            const qTilt = new THREE.Quaternion().setFromUnitVectors(up, targetUp);
+            const rotM = new THREE.Matrix4().makeRotationFromQuaternion(qTilt);
+            m.setPosition(0, 0, 0);
+            m.premultiply(rotM);
+            m.setPosition(meshPos);
+          }
+        }
+      }
+      this._worldPos = new THREE.Vector3().setFromMatrixPosition(m);
+      this._worldUp = new THREE.Vector3(0, 1, 0).transformDirection(m).normalize();
       m.multiply(new THREE.Matrix4().makeScale(k.x, k.y, k.z));
       return m;
     };
     const forced = el.forced && typeof el.forced === "object";
     const point = new THREE.Vector3().setFromMatrixPosition(frame);
-    this.forcedRemake = forced ? (camPos) => build(sc.clone().multiplyScalar(forcedScale(camPos.distanceTo(point), el.forced))) : null;
+    this.forcedRemake = forced ? (cPos) => build(sc.clone().multiplyScalar(forcedScale(cPos.distanceTo(point), el.forced)), cPos) : null;
     const used = forced ? sc.clone().multiplyScalar(forcedScale(p.viewAt(el.step ? at + age : t).pos.distanceTo(point), el.forced)) : sc; // (studs; the view of THIS time, at a drawing's start on `step`)
-    this.mesh.matrixAutoUpdate = false; this.mesh.matrix.copy(build(used));
-    this.mat.opacity = 1 - numAt(el.transparency, u, 0);
+    this.mesh.matrixAutoUpdate = false; this.mesh.matrix.copy(build(used, camPos));
+    let opacity = 1 - numAt(el.transparency, u, 0);
+    if (typeof el.edgeFade === "number" && el.edgeFade > 0 && this._worldUp && this._worldPos) {
+      const toCam = camPos.clone().sub(this._worldPos);
+      if (toCam.lengthSq() > 1e-8) opacity *= povEdgeFade(this._worldUp.dot(toCam.normalize()), el.edgeFade);
+    }
+    this.mat.opacity = opacity;
     this.mat.color.copy(colorAt(el.color, u, p.palette));
     if (this.parityEmissive) {
       const boost = numAt(el.glow, u, (el.material || "Neon") === "ForceField" ? 1.45 : 1.85);
       this.mat.color.multiplyScalar(Math.max(1.0, boost));
+    } else if (!this.solid && el.surface != null && el.glow != null) {
+      this.mat.color.multiplyScalar(Math.max(1.0, numAt(el.glow, u, 1.0)));
     }
     if (this.solid) { this.mat.emissive.copy(this.mat.color).multiplyScalar(numAt(el.glow, u, el.reflectance > 0 ? 0 : 0.3)); this.mat.depthWrite = this.mat.opacity > 0.85; } // a mirror has no self-light: it would paint flat grey over its reflections
     if (this.outlineMat) this.outlineMat.opacity = this.mat.opacity;
@@ -2292,7 +2349,7 @@ export class Player {
     const quad = new THREE.PlaneGeometry(2, 2); this.postScene = new THREE.Scene(); this.postCam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
     this.threshMat = new THREE.ShaderMaterial({ uniforms: { tex: { value: null }, threshold: { value: 1.0 } }, vertexShader: "varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }",
       fragmentShader: "uniform sampler2D tex; uniform float threshold; varying vec2 vUv; void main(){ vec3 c = texture2D(tex, vUv).rgb; float l = max(c.r, max(c.g, c.b)); gl_FragColor = vec4(c * smoothstep(threshold * 0.6, threshold * 1.4, l), 1.0); }" });
-    this.blurMat = new THREE.ShaderMaterial({ uniforms: { tex: { value: null }, dir: { value: new THREE.Vector2(1, 0) }, px: { value: new THREE.Vector2(1 / (w >> 2), 1 / (h >> 2)) }, spread: { value: 2.0 } }, vertexShader: "varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }",
+    this.blurMat = new THREE.ShaderMaterial({ uniforms: { tex: { value: null }, dir: { value: new THREE.Vector2(1, 0) }, px: { value: new THREE.Vector2(1 / (w >> 2), 1 / (h >> 2)) }, spread: { value: 1.0 } }, vertexShader: "varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }",
       fragmentShader: "uniform sampler2D tex; uniform vec2 dir; uniform vec2 px; uniform float spread; varying vec2 vUv; void main(){ vec3 s = vec3(0.0); float w[5]; w[0]=0.227; w[1]=0.194; w[2]=0.121; w[3]=0.054; w[4]=0.016; s += texture2D(tex, vUv).rgb * w[0]; for (int i = 1; i < 5; i++) { vec2 o = dir * px * float(i) * spread; s += texture2D(tex, vUv + o).rgb * w[i]; s += texture2D(tex, vUv - o).rgb * w[i]; } gl_FragColor = vec4(s, 1.0); }" });
     this.finalMat = new THREE.ShaderMaterial({ uniforms: { tex: { value: null }, bloom: { value: null }, blurTex: { value: null }, blurMix: { value: 0 }, depthTex: { value: null }, camNear: { value: 0.1 }, camFar: { value: 2000 }, dofK: { value: 0 }, dofFocus: { value: 30 }, dofRadius: { value: 30 }, bloomK: { value: 0.85 }, brightness: { value: 0 }, contrast: { value: 0 }, saturation: { value: 0 }, tint: { value: new THREE.Color(1, 1, 1) } },
       vertexShader: "varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }",
@@ -3030,8 +3087,13 @@ export class Player {
     r.setRenderTarget(this.rtScene); r.clear(); r.render(this.scene, this.camera);
     this.postMesh.material = this.threshMat; this.threshMat.uniforms.tex.value = this.rtScene.texture; this.threshMat.uniforms.threshold.value = 1.0 / (1 + this.post.bloom * 0.8);
     r.setRenderTarget(this.rtA); r.render(this.postScene, this.postCam);
-    this.postMesh.material = this.blurMat; this.blurMat.uniforms.tex.value = this.rtA.texture; this.blurMat.uniforms.dir.value.set(1, 0); r.setRenderTarget(this.rtB); r.render(this.postScene, this.postCam);
-    this.blurMat.uniforms.tex.value = this.rtB.texture; this.blurMat.uniforms.dir.value.set(0, 1); r.setRenderTarget(this.rtA); r.render(this.postScene, this.postCam);
+    this.postMesh.material = this.blurMat;
+    // Two tight passes (spread 1.0 then 1.35) avoid single-pass spread=2.0 tap-skipping dot grids around pinpoint highlights
+    for (const sp of [1.0, 1.35]) {
+      this.blurMat.uniforms.spread.value = sp;
+      this.blurMat.uniforms.tex.value = this.rtA.texture; this.blurMat.uniforms.dir.value.set(1, 0); r.setRenderTarget(this.rtB); r.render(this.postScene, this.postCam);
+      this.blurMat.uniforms.tex.value = this.rtB.texture; this.blurMat.uniforms.dir.value.set(0, 1); r.setRenderTarget(this.rtA); r.render(this.postScene, this.postCam);
+    }
     // SCREEN BLUR (R1 2026-10-23; it was tracked, never drawn): the whole frame blurred like Roblox's BlurEffect - `blur` is
     // its Size (pixels, 0-56): the kernel spreads with it and the blurred copy takes over the frame by ~Size 12
     const blurSize = Math.max(0, this.post.blur), dofK = Math.min(1, Math.max(0, this.world.dof || 0));
@@ -3043,7 +3105,7 @@ export class Player {
         this.blurMat.uniforms.tex.value = src; this.blurMat.uniforms.dir.value.set(1, 0); r.setRenderTarget(this.rtC); r.render(this.postScene, this.postCam);
         this.blurMat.uniforms.tex.value = this.rtC.texture; this.blurMat.uniforms.dir.value.set(0, 1); r.setRenderTarget(this.rtD); r.render(this.postScene, this.postCam);
         src = this.rtD.texture; }
-      this.blurMat.uniforms.spread.value = 2.0;
+      this.blurMat.uniforms.spread.value = 1.0;
     }
     this.postMesh.material = this.finalMat; const u = this.finalMat.uniforms; u.tex.value = this.rtScene.texture; u.bloom.value = this.rtA.texture; u.bloomK.value = 0.85 + this.post.bloom;
     u.blurTex.value = this.rtD.texture; u.blurMix.value = Math.min(1, blurSize / 12);

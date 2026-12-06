@@ -1,0 +1,267 @@
+{
+ "_help": "id = rbxassetid://<n> after uploading vfx/out/<key>.png (Studio Asset Manager). Empty id -> fallback (built-in texture, flipbook disabled). grid must match the generated texture spec.",
+ "dust": {
+  "fallback": "rbxasset://textures/particles/smoke_main.dds",
+  "file": "build/textures/dust.png",
+  "grid": 1,
+  "id": ""
+ },
+ "fire": {
+  "fallback": "rbxasset://textures/particles/fire_main.dds",
+  "file": "build/textures/fire.png",
+  "grid": 4,
+  "id": ""
+ },
+ "glow": {
+  "fallback": "rbxasset://textures/particles/sparkles_main.dds",
+  "file": "build/textures/glow.png",
+  "grid": 1,
+  "id": ""
+ },
+ "kanada_flare": {
+  "id": "",
+  "fallback": "rbxasset://textures/particles/sparkles_main.dds",
+  "grid": 4,
+  "file": "build/textures/kanada_flare.png"
+ },
+ "lens_dirt": {
+  "id": "",
+  "fallback": "rbxasset://textures/particles/sparkles_main.dds",
+  "grid": 1,
+  "file": "build/textures/lens_dirt.png"
+ },
+ "lens_fringe": {
+  "id": "",
+  "fallback": "rbxasset://textures/particles/sparkles_main.dds",
+  "grid": 1,
+  "file": "build/textures/lens_fringe.png"
+ },
+ "lens_ghost": {
+  "id": "",
+  "fallback": "rbxasset://textures/particles/sparkles_main.dds",
+  "grid": 1,
+  "file": "build/textures/lens_ghost.png"
+ },
+ "lens_glow": {
+  "id": "",
+  "fallback": "rbxasset://textures/particles/sparkles_main.dds",
+  "grid": 1,
+  "file": "build/textures/lens_glow.png"
+ },
+ "lens_streak": {
+  "id": "",
+  "fallback": "rbxasset://textures/particles/sparkles_main.dds",
+  "grid": 1,
+  "file": "build/textures/lens_streak.png"
+ },
+ "lens_streaks": {
+  "id": "",
+  "fallback": "rbxasset://textures/particles/sparkles_main.dds",
+  "grid": 1,
+  "file": "build/textures/lens_streaks.png"
+ },
+ "lens_vignette": {
+  "id": "",
+  "fallback": "rbxasset://textures/particles/sparkles_main.dds",
+  "grid": 1,
+  "file": "build/textures/lens_vignette.png"
+ },
+ "lens_zoom": {
+  "id": "",
+  "fallback": "rbxasset://textures/particles/sparkles_main.dds",
+  "grid": 1,
+  "file": "build/textures/lens_zoom.png"
+ },
+ "pulsar_accretion_ring": {
+  "id": "",
+  "fallback": "rbxasset://textures/particles/sparkles_main.dds",
+  "grid": 4,
+  "file": "build/textures/pulsar_accretion_ring.png"
+ },
+ "pulsar_beam_skin": {
+  "id": "",
+  "fallback": "rbxasset://textures/particles/sparkles_main.dds",
+  "grid": 1,
+  "file": "build/textures/pulsar_beam_skin.png"
+ },
+ "pulsar_core_flare_fb": {
+  "id": "",
+  "fallback": "rbxasset://textures/particles/sparkles_main.dds",
+  "grid": 4,
+  "file": "build/textures/pulsar_core_flare_fb.png"
+ },
+ "pulsar_corona_star": {
+  "id": "",
+  "fallback": "rbxasset://textures/particles/sparkles_main.dds",
+  "grid": 4,
+  "file": "build/textures/pulsar_corona_star.png"
+ },
+ "pulsar_crack_burst": {
+  "id": "",
+  "fallback": "rbxasset://textures/particles/sparkles_main.dds",
+  "grid": 4,
+  "file": "build/textures/pulsar_crack_burst.png"
+ },
+ "pulsar_crater_skin": {
+  "id": "",
+  "fallback": "rbxasset://textures/particles/sparkles_main.dds",
+  "grid": 1,
+  "file": "build/textures/pulsar_crater_skin.png"
+ },
+ "pulsar_lightning_fb": {
+  "id": "",
+  "fallback": "rbxasset://textures/particles/sparkles_main.dds",
+  "grid": 4,
+  "file": "build/textures/pulsar_lightning_fb.png"
+ },
+ "pulsar_plasma_burst_fb": {
+  "id": "",
+  "fallback": "rbxasset://textures/particles/sparkles_main.dds",
+  "grid": 4,
+  "file": "build/textures/pulsar_plasma_burst_fb.png"
+ },
+ "pulsar_ribbon_skin": {
+  "id": "",
+  "fallback": "rbxasset://textures/particles/sparkles_main.dds",
+  "grid": 1,
+  "file": "build/textures/pulsar_ribbon_skin.png"
+ },
+ "pulsar_ring_skin": {
+  "id": "",
+  "fallback": "rbxasset://textures/particles/sparkles_main.dds",
+  "grid": 1,
+  "file": "build/textures/pulsar_ring_skin.png"
+ },
+ "pulsar_smoke": {
+  "id": "",
+  "fallback": "rbxasset://textures/particles/smoke_main.dds",
+  "grid": 4,
+  "file": "build/textures/pulsar_smoke.png"
+ },
+ "pulsar_smoke_lit_back": {
+  "id": "",
+  "fallback": "rbxasset://textures/particles/smoke_main.dds",
+  "grid": 4,
+  "file": "build/textures/pulsar_smoke_lit_back.png"
+ },
+ "pulsar_smoke_lit_front": {
+  "id": "",
+  "fallback": "rbxasset://textures/particles/smoke_main.dds",
+  "grid": 4,
+  "file": "build/textures/pulsar_smoke_lit_front.png"
+ },
+ "pulsar_smoke_lit_left": {
+  "id": "",
+  "fallback": "rbxasset://textures/particles/smoke_main.dds",
+  "grid": 4,
+  "file": "build/textures/pulsar_smoke_lit_left.png"
+ },
+ "pulsar_smoke_lit_right": {
+  "id": "",
+  "fallback": "rbxasset://textures/particles/smoke_main.dds",
+  "grid": 4,
+  "file": "build/textures/pulsar_smoke_lit_right.png"
+ },
+ "pulsar_smoke_lit_top": {
+  "id": "",
+  "fallback": "rbxasset://textures/particles/smoke_main.dds",
+  "grid": 4,
+  "file": "build/textures/pulsar_smoke_lit_top.png"
+ },
+ "pulsar_sphere_skin": {
+  "id": "",
+  "fallback": "rbxasset://textures/particles/sparkles_main.dds",
+  "grid": 1,
+  "file": "build/textures/pulsar_sphere_skin.png"
+ },
+ "pulsar_spike_skin": {
+  "id": "",
+  "fallback": "rbxasset://textures/particles/sparkles_main.dds",
+  "grid": 1,
+  "file": "build/textures/pulsar_spike_skin.png"
+ },
+ "ring": {
+  "fallback": "rbxasset://textures/particles/sparkles_main.dds",
+  "file": "build/textures/ring.png",
+  "grid": 1,
+  "id": ""
+ },
+ "smoke": {
+  "fallback": "rbxasset://textures/particles/smoke_main.dds",
+  "file": "build/textures/smoke.png",
+  "grid": 4,
+  "id": ""
+ },
+ "spark": {
+  "fallback": "rbxasset://textures/particles/sparkles_main.dds",
+  "file": "build/textures/spark.png",
+  "grid": 1,
+  "id": ""
+ },
+ "star": {
+  "fallback": "rbxasset://textures/particles/sparkles_main.dds",
+  "file": "build/textures/star.png",
+  "grid": 1,
+  "id": ""
+ },
+ "vol_energy": {
+  "fallback": "rbxasset://textures/particles/smoke_main.dds",
+  "file": "build/textures/vol_energy.png",
+  "grid": 4,
+  "id": ""
+ },
+ "vol_explosion": {
+  "fallback": "rbxasset://textures/particles/smoke_main.dds",
+  "file": "build/textures/vol_explosion.png",
+  "grid": 4,
+  "id": ""
+ },
+ "vol_fire": {
+  "fallback": "rbxasset://textures/particles/smoke_main.dds",
+  "file": "build/textures/vol_fire.png",
+  "grid": 4,
+  "id": ""
+ },
+ "vol_smoke": {
+  "fallback": "rbxasset://textures/particles/smoke_main.dds",
+  "file": "build/textures/vol_smoke.png",
+  "grid": 4,
+  "id": ""
+ },
+ "pulsar_shock_puff_fb": {
+  "id": "",
+  "fallback": "rbxasset://textures/particles/smoke_main.dds",
+  "grid": 4,
+  "file": "build/textures/pulsar_shock_puff_fb.png"
+ },
+ "pulsar_shock_puff_fb_lit_top": {
+  "id": "",
+  "fallback": "rbxasset://textures/particles/smoke_main.dds",
+  "grid": 4,
+  "file": "build/textures/pulsar_shock_puff_fb_lit_top.png"
+ },
+ "pulsar_shock_puff_fb_lit_left": {
+  "id": "",
+  "fallback": "rbxasset://textures/particles/smoke_main.dds",
+  "grid": 4,
+  "file": "build/textures/pulsar_shock_puff_fb_lit_left.png"
+ },
+ "pulsar_shock_puff_fb_lit_right": {
+  "id": "",
+  "fallback": "rbxasset://textures/particles/smoke_main.dds",
+  "grid": 4,
+  "file": "build/textures/pulsar_shock_puff_fb_lit_right.png"
+ },
+ "pulsar_shock_puff_fb_lit_back": {
+  "id": "",
+  "fallback": "rbxasset://textures/particles/smoke_main.dds",
+  "grid": 4,
+  "file": "build/textures/pulsar_shock_puff_fb_lit_back.png"
+ },
+ "pulsar_shock_puff_fb_lit_front": {
+  "id": "",
+  "fallback": "rbxasset://textures/particles/smoke_main.dds",
+  "grid": 4,
+  "file": "build/textures/pulsar_shock_puff_fb_lit_front.png"
+ }
+}

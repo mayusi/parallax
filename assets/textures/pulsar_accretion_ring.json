@@ -1,0 +1,54 @@
+{
+ "engine": "fx",
+ "recipe": "comp",
+ "frames": 16,
+ "grid": 4,
+ "cell": 256,
+ "comp": {
+  "loop": true,
+  "shape": {
+   "sdf": "ring",
+   "radius": 0.33,
+   "width": 0.105,
+   "soft": 0.028,
+   "falloff": 0.0
+  },
+  "noise": {
+   "scale": 5,
+   "octaves": 3,
+   "pan": [1, 0],
+   "seed": 19,
+   "contrast": 1.8,
+   "mix": 0.75,
+   "polar": true
+  },
+  "warp": {
+   "scale": 3,
+   "amount": 0.045,
+   "pan": [1, 0],
+   "seed": 31
+  },
+  "twirl": {
+   "amount": 2.4,
+   "radius": 0.46,
+   "centre": [0.5, 0.5]
+  },
+  "rim": {
+   "width": 0.018,
+   "color": [232, 248, 255],
+   "mix": 0.75
+  },
+  "ramp": [
+   [0.0, [10, 12, 28]],
+   [0.32, [76, 36, 168]],
+   [0.68, [38, 175, 255]],
+   [0.88, [255, 105, 220]],
+   [1.0, [232, 248, 255]]
+  ]
+ },
+ "post": {
+  "alpha": "coverage",
+  "tonemap": false,
+  "border": 0
+ }
+}

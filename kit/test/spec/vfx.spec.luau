@@ -1121,6 +1121,46 @@ return function()
 				end
 			end
 		)
+		test.case("POV keys (edgeFade, povTilt on mesh; groundLift on sprite) validate cleanly", function()
+			local okPreset = {
+				version = 3,
+				duration = 2,
+				layers = {
+					{
+						name = "ring_pov",
+						kind = "mesh",
+						shape = "ring",
+						life = 0.6,
+						edgeFade = 0.25,
+						povTilt = 0.35,
+					},
+					{
+						name = "ground_puff",
+						kind = "sprite",
+						texture = "glow",
+						count = 8,
+						lifetime = 0.5,
+						orientation = "FacingCameraWorldUp",
+						groundLift = 1.5,
+					},
+				},
+			}
+			check.equal(describe(VfxValidate.errors(VfxValidate.preset("pov_ok", okPreset, textures, meshes))), "")
+
+			local badPreset = {
+				version = 3,
+				duration = 2,
+				layers = {
+					{ name = "m1", kind = "mesh", shape = "ring", life = 0.5, edgeFade = 1.5, povTilt = -0.1 },
+					{ name = "s1", kind = "sprite", texture = "glow", count = 4, lifetime = 0.5, groundLift = 100 },
+					{ name = "s2", kind = "sprite", texture = "glow", count = 4, lifetime = 0.5, groundLift = -1 },
+				},
+			}
+			local badMsgs = describe(VfxValidate.errors(VfxValidate.preset("pov_bad", badPreset, textures, meshes)))
+			for _, needle in { ".edgeFade", ".povTilt", "layers[2](s1).groundLift", "layers[3](s2).groundLift" } do
+				check.is_true(string.find(badMsgs, needle, 1, true) ~= nil)
+			end
+		end)
 	end)
 
 	-- VfxImpact (bullet hits by surface, Sample Game R25): every material -> one of 14 kinds, never an EditableMesh
