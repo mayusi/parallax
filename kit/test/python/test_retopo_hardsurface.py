@@ -571,5 +571,479 @@ class TestRetopoHardsurfaceV4Regressions(unittest.TestCase):
         self.assertLessEqual(fast["max_dev_mm"], 0.05)
 
 
+_WAVE_B_V3_DRIVER = r"""
+import json
+import math
+import os
+import sys
+
+import bmesh
+import bpy
+import numpy as np
+from mathutils import Vector
+from mathutils.bvhtree import BVHTree
+
+ROOT = sys.argv[sys.argv.index("--") + 1]
+sys.path.insert(0, os.path.join(ROOT, "kit", "blender"))
+
+import retopo_hardsurface as RHS
+import topo_audit as TA
+import topo_holes as TH
+
+
+def clear_scene():
+    bpy.ops.wm.read_factory_settings(use_empty=True)
+
+
+def max_dev_mm(me_orig, me_opt, mm_per_unit=1000.0):
+    bm0 = bmesh.new()
+    bm0.from_mesh(me_orig)
+    bvh0 = BVHTree.FromBMesh(bm0)
+    bm1 = bmesh.new()
+    bm1.from_mesh(me_opt)
+    bvh1 = BVHTree.FromBMesh(bm1)
+    dmax = 0.0
+    for v in bm1.verts:
+        _loc, _n, _i, dist = bvh0.find_nearest(v.co)
+        if dist is not None and dist > dmax:
+            dmax = dist
+    for v in bm0.verts:
+        _loc, _n, _i, dist = bvh1.find_nearest(v.co)
+        if dist is not None and dist > dmax:
+            dmax = dist
+    bm0.free()
+    bm1.free()
+    return round(dmax * mm_per_unit, 5)
+
+
+def edge_jump_mean(bm):
+    ratios = []
+    for v in bm.verts:
+        if not v.is_valid or v.is_boundary or len(v.link_edges) < 3:
+            continue
+        ls = [e.calc_length() for e in v.link_edges if e.calc_length() > 1e-12]
+        if len(ls) >= 2:
+            ratios.append(max(ls) / min(ls))
+    return float(np.mean(ratios)) if ratios else 1.0
+
+
+def radial_ring_uniformity_dome(bm, z_min_m=0.00105):
+    # Measure radial consistency across dome interior vertices (group into radial bands -> 1 - mean CV)
+    pts = np.array([[v.co.x, v.co.y, v.co.z] for v in bm.verts if v.co.z > z_min_m], dtype=np.float64)
+    if len(pts) < 12:
+        return 0.0
+    rs = np.linalg.norm(pts[:, :2], axis=1)
+    # Cluster into 4 radial quantile bands and check local radial spread + neighbor edge consistency
+    qs = np.quantile(rs, [0.0, 0.25, 0.50, 0.75, 1.0])
+    cvs = []
+    for k in range(4):
+        band = rs[(rs >= qs[k] - 1e-9) & (rs <= qs[k + 1] + 1e-9)]
+        if len(band) >= 4 and band.mean() > 1e-9:
+            cvs.append(float(band.std() / band.mean()))
+    return round(max(0.0, 1.0 - (float(np.mean(cvs)) if cvs else 1.0)), 5)
+
+
+def build_jagged_domed_recessed_fastener():
+    # 32-seg pan-head domed fastener (r=2.5mm, dome rise 0.60mm) with a central recessed '+' cross slot
+    # and deliberately uneven jagged intermediate radial rings (mimicking algorithmic auto-retopo!).
+    bm = bmesh.new()
+    segs = 32
+    r_out = 0.00250
+    h_cyl = 0.00100
+    h_dome = 0.00060
+
+    def dome_z(x, y):
+        # Smooth spherical pan-head dome cap (gentle ~24 deg slope at rim -> realistic fastener head!)
+        r2 = min(x * x + y * y, r_out * r_out)
+        return h_cyl + h_dome * (1.0 - r2 / (r_out * r_out))
+
+    # Outer cylinder wall (bottom z=0 -> rim z=h_cyl)
+    bot_ring = []
+    rim_ring = []
+    for k in range(segs):
+        a = 2.0 * math.pi * k / segs
+        x, y = r_out * math.cos(a), r_out * math.sin(a)
+        bot_ring.append(bm.verts.new((x, y, 0.0)))
+        rim_ring.append(bm.verts.new((x, y, h_cyl)))
+    for k in range(segs):
+        k1 = (k + 1) % segs
+        bm.faces.new((bot_ring[k], bot_ring[k1], rim_ring[k1], rim_ring[k]))
+    # Clean bottom cap (concentric all-quad 32 -> 16 -> 8 cap, 0 slivers!)
+    bot_2d = np.array([[v.co.x, v.co.y] for v in bot_ring], dtype=np.float64)
+    bot_cap = TH.build_concentric_polar_cap_2d(bot_2d, inner_loop_2d=None, min_inner_segs=8)
+    bot_vmap = {i: bot_ring[i] for i in range(segs)}
+    for vid in range(segs, len(bot_cap["verts_2d"])):
+        p2 = bot_cap["verts_2d"][vid]
+        bot_vmap[vid] = bm.verts.new((float(p2[0]), float(p2[1]), 0.0))
+    for fp in bot_cap["faces"]:
+        bm.faces.new([bot_vmap[i] for i in reversed(fp)])
+
+    # Central recessed '+' cross slot (12 verts in CCW order starting near angle 0 deg -> valid manifold dome!)
+    a_arm, w_arm = 0.00085, 0.00024
+    cross_pts_ccw = [
+        (a_arm, -w_arm), (a_arm, w_arm), (w_arm, w_arm), (w_arm, a_arm),
+        (-w_arm, a_arm), (-w_arm, w_arm), (-a_arm, w_arm), (-a_arm, -w_arm),
+        (-w_arm, -w_arm), (-w_arm, -a_arm), (w_arm, -a_arm), (w_arm, -w_arm),
+    ]
+    slot_top = [bm.verts.new((x, y, dome_z(x, y))) for x, y in cross_pts_ccw]
+    slot_bot = [bm.verts.new((x, y, 0.00065)) for x, y in cross_pts_ccw]
+    nc = len(slot_top)
+    for k in range(nc):
+        k1 = (k + 1) % nc
+        bm.faces.new((slot_top[k], slot_top[k1], slot_bot[k1], slot_bot[k]))
+    # Cap slot floor cleanly (star-quad around 1 center vert -> 0 slivers on floor!)
+    c_fl = bm.verts.new((0.0, 0.0, 0.00065))
+    for k in range(0, nc, 2):
+        bm.faces.new((c_fl, slot_bot[k], slot_bot[(k + 1) % nc], slot_bot[(k + 2) % nc]))
+
+    # Build deliberately jagged/uneven radial dome rings between rim_ring (32) and slot_top (12)
+    rings = [rim_ring]
+    for ri, base_r in enumerate((0.00215, 0.00175, 0.00135)):
+        ring_v = []
+        for k in range(segs):
+            # Intentional radial & angular jaggedness!
+            jitter_r = 1.0 + (0.10 if (k + ri) % 2 == 0 else -0.09)
+            jitter_a = (0.03 if (k % 3 == 0) else -0.025)
+            a = 2.0 * math.pi * k / segs + jitter_a
+            rr = max(0.00110, min(r_out - 0.00012, base_r * jitter_r))
+            x, y = rr * math.cos(a), rr * math.sin(a)
+            ring_v.append(bm.verts.new((x, y, dome_z(x, y))))
+        rings.append(ring_v)
+
+    for r_idx in range(len(rings) - 1):
+        ra, rb = rings[r_idx], rings[r_idx + 1]
+        for k in range(segs):
+            k1 = (k + 1) % segs
+            bm.faces.new((ra[k], ra[k1], rb[k1], rb[k]))
+
+    # Bridge innermost jagged ring (32) to slot_top (12) monotonically by actual azimuth (0 creases!)
+    in_r = rings[-1]
+    anchors = [31, 1, 4, 7, 9, 12, 15, 17, 20, 23, 25, 28]
+    for k in range(nc):
+        i0, i1 = anchors[k], anchors[(k + 1) % nc]
+        chain = [in_r[i0]]
+        idx = i0
+        while idx != i1:
+            idx = (idx + 1) % segs
+            chain.append(in_r[idx])
+        c0, c1 = slot_top[k], slot_top[(k + 1) % nc]
+        if len(chain) == 2:
+            bm.faces.new((chain[0], chain[1], c1, c0))
+        else:
+            mid = (len(chain) - 1) // 2
+            for j in range(mid):
+                bm.faces.new((chain[j], chain[j + 1], c0))
+            bm.faces.new((chain[mid], c1, c0))
+            for j in range(mid, len(chain) - 1):
+                bm.faces.new((chain[j], chain[j + 1], c1))
+
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces[:])
+    bm.normal_update()
+    me = bpy.data.meshes.new("Jagged_Domed_Fastener")
+    bm.to_mesh(me)
+    bm.free()
+    obj = bpy.data.objects.new("Jagged_Domed_Fastener", me)
+    bpy.context.scene.collection.objects.link(obj)
+    return obj
+
+
+def build_fan_endcap_heatsink():
+    # Stepped beveled heatsink top/end-cap with 2 long parallel rails (12 rungs) + 45-deg corner chamfers
+    # whose planar cap is deliberately filled with ugly diagonal radial fan triangles/quads!
+    bm = bmesh.new()
+    # Outline in XY (50mm x 14mm beveled rail cap, depth 8mm along Z)
+    pts = []
+    # Bottom rail y = -0.007, x from -0.021 -> +0.021 (13 verts)
+    for k in range(13):
+        pts.append((-0.021 + 0.042 * k / 12.0, -0.007))
+    # Right 45-deg chamfer + short right end
+    pts.append((0.025, -0.003))
+    pts.append((0.025, 0.003))
+    # Top rail y = +0.007, x from +0.021 -> -0.021 (13 verts)
+    for k in range(13):
+        pts.append((0.021 - 0.042 * k / 12.0, 0.007))
+    # Left 45-deg chamfer + short left end
+    pts.append((-0.025, 0.003))
+    pts.append((-0.025, -0.003))
+
+    n = len(pts)
+    bot_vs = [bm.verts.new((x, y, 0.0)) for x, y in pts]
+    top_vs = [bm.verts.new((x, y, 0.008)) for x, y in pts]
+    for i in range(n):
+        i1 = (i + 1) % n
+        bm.faces.new((bot_vs[i], bot_vs[i1], top_vs[i1], top_vs[i]))
+
+    # Bottom face: clean normal n-gon -> triangulate
+    f_bot = bm.faces.new(list(reversed(bot_vs)))
+    bmesh.ops.triangulate(bm, faces=[f_bot])
+    # Top face: DELIBERATELY poke with an off-center fan hub -> ugly diagonal fan tris/quads (0 degenerate faces!)
+    f_top = bm.faces.new(top_vs)
+    res_poke = bmesh.ops.poke(bm, faces=[f_top])
+    for v_c in res_poke.get("verts", []):
+        v_c.co.x += 0.004
+        v_c.co.y -= 0.002
+    bm.normal_update()
+    # Pair every other fan tri into skewed diagonal fan quads so we have BOTH diagonal fan quads & tris!
+    top_tris = [f for f in bm.faces if f.normal.z > 0.9 and len(f.verts) == 3]
+    bmesh.ops.join_triangles(
+        bm, faces=top_tris, angle_face_threshold=math.radians(5.0), angle_shape_threshold=math.radians(85.0)
+    )
+    bm.normal_update()
+    me = bpy.data.meshes.new("Fan_Endcap_Heatsink")
+    bm.to_mesh(me)
+    bm.free()
+    obj = bpy.data.objects.new("Fan_Endcap_Heatsink", me)
+    bpy.context.scene.collection.objects.link(obj)
+    return obj
+
+
+def build_jittered_curved_quad_shell():
+    # Smooth curved spherical dome quad grid (20mm radius) with deliberate tangential auto-retopo jitter!
+    bm = bmesh.new()
+    nx, ny = 10, 10
+    R = 0.080
+    grid = []
+    for j in range(ny + 1):
+        row = []
+        for i in range(nx + 1):
+            u = -0.010 + 0.020 * (i / nx)
+            v = -0.010 + 0.020 * (j / ny)
+            # Add tangential jitter ONLY on interior vertices (leaving boundary fixed!)
+            if 0 < i < nx and 0 < j < ny:
+                du = (0.00042 if (i + j) % 2 == 0 else -0.00038)
+                dv = (-0.00036 if (i % 2 == 0) else 0.00034)
+                u += du
+                v += dv
+            z = math.sqrt(max(1e-6, R * R - u * u - v * v)) - R * 0.85
+            row.append(bm.verts.new((u, v, z)))
+        grid.append(row)
+    for j in range(ny):
+        for i in range(nx):
+            bm.faces.new((grid[j][i], grid[j][i + 1], grid[j + 1][i + 1], grid[j + 1][i]))
+    bm.normal_update()
+    me = bpy.data.meshes.new("Jittered_Quad_Shell")
+    bm.to_mesh(me)
+    bm.free()
+    obj = bpy.data.objects.new("Jittered_Quad_Shell", me)
+    bpy.context.scene.collection.objects.link(obj)
+    return obj
+
+
+clear_scene()
+out = {}
+
+# Test 1: rebuild_concentric_dome_cap on jagged domed recessed fastener
+fast = build_jagged_domed_recessed_fastener()
+fast_orig = fast.data.copy()
+bm1 = bmesh.new()
+bm1.from_mesh(fast.data)
+bm1.normal_update()
+TH._mark_sharp_and_seams(bm1, sharp_deg=30.0)
+dome_ej_before = edge_jump_mean(bm1)
+dome_unif_before = radial_ring_uniformity_dome(bm1)
+dome_res = TH.rebuild_concentric_dome_cap(bm1, sharp_deg=30.0, max_dev_mm=0.025, unit_scale="meters")
+TH._mark_sharp_and_seams(bm1, sharp_deg=30.0)
+dome_ej_after = edge_jump_mean(bm1)
+dome_unif_after = radial_ring_uniformity_dome(bm1)
+dome_open = sum(1 for e in bm1.edges if e.is_boundary)
+bm1.to_mesh(fast.data)
+bm1.free()
+fast.data.update()
+dome_audit = TA.audit_object(fast, profile="hardsurface", unit_scale="meters")
+out["dome_cap"] = {
+    "res": dome_res,
+    "edge_jump_before": round(dome_ej_before, 4),
+    "edge_jump_after": round(dome_ej_after, 4),
+    "uniformity_before": dome_unif_before,
+    "uniformity_after": dome_unif_after,
+    "open_edges": dome_open,
+    "max_dev_mm": max_dev_mm(fast_orig, fast.data),
+    "audit": dome_audit,
+}
+
+# Test 2: align_bevel_endcap_loops on stepped beveled heatsink with diagonal fan quads
+hs = build_fan_endcap_heatsink()
+hs_orig = hs.data.copy()
+bm2 = bmesh.new()
+bm2.from_mesh(hs.data)
+bm2.normal_update()
+RHS._mark_sharp_and_seams(bm2, sharp_deg=30.0)
+ec_res = RHS.align_bevel_endcap_loops(bm2, flat_deg=1.0, sharp_deg=30.0, max_dev_mm=0.025, unit_scale="meters")
+RHS._mark_sharp_and_seams(bm2, sharp_deg=30.0)
+ec_open = sum(1 for e in bm2.edges if e.is_boundary)
+bm2.to_mesh(hs.data)
+bm2.free()
+hs.data.update()
+ec_audit = TA.audit_object(hs, profile="hardsurface", unit_scale="meters")
+out["endcap_align"] = {
+    "res": ec_res,
+    "open_edges": ec_open,
+    "max_dev_mm": max_dev_mm(hs_orig, hs.data),
+    "audit": ec_audit,
+}
+
+# Test 3: relax_quad_flow_tangential on jittered curved quad shell
+sh = build_jittered_curved_quad_shell()
+sh_orig = sh.data.copy()
+bm3 = bmesh.new()
+bm3.from_mesh(sh.data)
+bm3.normal_update()
+bvh3 = BVHTree.FromBMesh(bm3)
+rx_res = RHS.relax_quad_flow_tangential(bm3, bvh=bvh3, iters=4, max_dev_mm=0.02, unit_scale="meters")
+del bvh3
+bm3.to_mesh(sh.data)
+bm3.free()
+sh.data.update()
+rx_audit = TA.audit_object(sh, profile="hardsurface", unit_scale="meters")
+out["quad_relax"] = {
+    "res": rx_res,
+    "max_dev_mm": max_dev_mm(sh_orig, sh.data),
+    "audit": rx_audit,
+}
+
+print("WAVE_B_V3_RESULT " + json.dumps(out))
+"""
+
+
+class TestWaveBHumanFlowPurePython(unittest.TestCase):
+    """Fast pure-NumPy tests for Wave-B v3 concentric polar-to-quad step-downs."""
+
+    def setUp(self):
+        sys.path.insert(0, os.path.join(ROOT, "kit", "blender"))
+        import topo_holes as TH  # noqa: PLC0415
+
+        self.TH = TH
+
+    def test_concentric_polar_cap_32_16_8_all_quad_stepdown(self):
+        import math  # noqa: PLC0415
+        import numpy as np  # noqa: PLC0415
+
+        angs = np.linspace(0.0, 2.0 * math.pi, 32, endpoint=False)
+        outer = np.column_stack([2.5 * np.cos(angs), 2.5 * np.sin(angs)])
+        res = self.TH.build_concentric_polar_cap_2d(outer, inner_loop_2d=None, min_inner_segs=8)
+
+        self.assertEqual(res["step_downs"], 2)
+        self.assertEqual([len(r) for r in res["ring_loops"]], [32, 16, 8])
+        self.assertEqual(res["quad_rate"], 1.0)
+        self.assertGreaterEqual(res["radial_uniformity"], 0.99)
+        for fp in res["faces"]:
+            self.assertEqual(len(fp), 4)
+            pts = np.array([res["verts_2d"][i] for i in fp], dtype=np.float64)
+            self.assertGreater(self.TH._signed_area_2d(pts), 0.0)
+        # Verify zero valence-6 star poles among all interior vertices
+        edges = set()
+        for fp in res["faces"]:
+            for k in range(len(fp)):
+                a, b = fp[k], fp[(k + 1) % len(fp)]
+                edges.add((a, b) if a < b else (b, a))
+        deg = {}
+        for a, b in edges:
+            deg[a] = deg.get(a, 0) + 1
+            deg[b] = deg.get(b, 0) + 1
+        max_int_val = max(v for k, v in deg.items() if k >= 32)
+        self.assertLessEqual(max_int_val, 5)
+
+    def test_concentric_polar_cap_recessed_cross_and_hex_collar(self):
+        import math  # noqa: PLC0415
+        import numpy as np  # noqa: PLC0415
+
+        angs = np.linspace(0.0, 2.0 * math.pi, 32, endpoint=False)
+        outer = np.column_stack([2.5 * np.cos(angs), 2.5 * np.sin(angs)])
+        # CW 12-vert '+' cross slot
+        a, w = 0.85, 0.22
+        cross_cw = np.array(
+            [
+                (-w, a), (w, a), (w, w), (a, w), (a, -w), (w, -w),
+                (w, -a), (-w, -a), (-w, -w), (-a, -w), (-a, w), (-w, w),
+            ],
+            dtype=np.float64,
+        )
+        res_c = self.TH.build_concentric_polar_cap_2d(outer, inner_loop_2d=cross_cw, min_inner_segs=8)
+        self.assertEqual(len(res_c["collar_loop"]), 12)
+        self.assertGreaterEqual(res_c["step_downs"], 1)
+        self.assertGreaterEqual(res_c["quad_rate"], 0.80)
+        for fp in res_c["faces"]:
+            self.assertIn(len(fp), (3, 4))
+            pts = np.array([res_c["verts_2d"][i] for i in fp], dtype=np.float64)
+            self.assertGreater(self.TH._signed_area_2d(pts), 0.0)
+
+        # CW 6-vert hex socket
+        h_angs = np.linspace(0.0, -2.0 * math.pi, 6, endpoint=False)
+        hex_cw = np.column_stack([0.8 * np.cos(h_angs), 0.8 * np.sin(h_angs)])
+        res_h = self.TH.build_concentric_polar_cap_2d(outer, inner_loop_2d=hex_cw, min_inner_segs=8)
+        self.assertEqual(len(res_h["collar_loop"]), 6)
+        self.assertGreaterEqual(res_h["step_downs"], 2)
+        for fp in res_h["faces"]:
+            self.assertIn(len(fp), (3, 4))
+            pts = np.array([res_h["verts_2d"][i] for i in fp], dtype=np.float64)
+            self.assertGreater(self.TH._signed_area_2d(pts), 0.0)
+
+
+@unittest.skipUnless(BLENDER and os.path.isfile(BLENDER), "Blender not found")
+class TestWaveBHumanFlowBlender(unittest.TestCase):
+    """Blender 5.2 regression tests for Wave-B v3 human-artist wireframe rhythm polish."""
+
+    @classmethod
+    def setUpClass(cls):
+        os.makedirs(OUT_DIR, exist_ok=True)
+        driver_path = os.path.join(OUT_DIR, "_wave_b_v3_driver.py")
+        with open(driver_path, "w", encoding="utf-8") as fh:
+            fh.write(_WAVE_B_V3_DRIVER)
+        proc = subprocess.run(
+            [
+                BLENDER,
+                "-b",
+                "--factory-startup",
+                "--python-exit-code",
+                "2",
+                "-P",
+                driver_path,
+                "--",
+                ROOT,
+            ],
+            cwd=ROOT,
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            errors="replace",
+            timeout=180,
+        )
+        line = next((ln for ln in proc.stdout.splitlines() if ln.startswith("WAVE_B_V3_RESULT ")), None)
+        if line is None:
+            raise AssertionError(
+                f"Wave-B v3 Blender driver failed (code {proc.returncode}):\n{proc.stdout[-1500:]}\n{proc.stderr[-1500:]}"
+            )
+        cls.wb = json.loads(line[len("WAVE_B_V3_RESULT ") :])
+
+    def test_rebuild_concentric_dome_cap_uniformity_and_accuracy(self):
+        d = self.wb["dome_cap"]
+        self.assertGreaterEqual(d["res"]["caps_rebuilt"], 1)
+        self.assertEqual(d["audit"]["arity"]["ngons"], 0)
+        self.assertEqual(d["audit"]["slivers"]["count"], 0)
+        self.assertEqual(d["open_edges"], 0)
+        self.assertLessEqual(d["max_dev_mm"], 0.025)
+        self.assertLess(d["edge_jump_after"], d["edge_jump_before"])
+        self.assertGreater(d["uniformity_after"], d["uniformity_before"])
+
+    def test_align_bevel_endcap_loops_eliminates_diagonal_fan_quads(self):
+        e = self.wb["endcap_align"]
+        self.assertGreaterEqual(e["res"]["endcaps_aligned"], 1)
+        self.assertLess(e["res"]["diagonal_edges_after"], e["res"]["diagonal_edges_before"])
+        self.assertEqual(e["audit"]["arity"]["ngons"], 0)
+        self.assertEqual(e["audit"]["slivers"]["count"], 0)
+        self.assertEqual(e["open_edges"], 0)
+        self.assertLessEqual(e["max_dev_mm"], 0.025)
+
+    def test_relax_quad_flow_tangential_reduces_edge_jump_ratio(self):
+        r = self.wb["quad_relax"]
+        self.assertGreater(r["res"]["verts_relaxed"], 0)
+        self.assertLess(r["res"]["edge_ratio_after"], r["res"]["edge_ratio_before"])
+        self.assertEqual(r["res"]["folded_quads"], 0)
+        self.assertLessEqual(r["res"]["max_dev_mm"], 0.02)
+        self.assertLessEqual(r["max_dev_mm"], 0.02)
+        self.assertEqual(r["audit"]["arity"]["ngons"], 0)
+        self.assertEqual(r["audit"]["slivers"]["count"], 0)
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -2327,6 +2327,838 @@ def build_planar_hole_topology_2d(
 
 
 # ---------------------------------------------------------------------------
+# Wave B1 / v3: Pure-numpy concentric polar-to-quad dome step-down helpers
+# ---------------------------------------------------------------------------
+
+
+def _interp_unwrapped_angle(angs: np.ndarray, frac_idx: float) -> float:
+    """Linearly interpolate a monotonically increasing unwrapped angle array at fractional index."""
+    n = len(angs)
+    # Wrap frac_idx into [0, n)
+    f = float(frac_idx) % float(n)
+    i0 = int(math.floor(f)) % n
+    t = f - math.floor(f)
+    if i0 + 1 < n:
+        return float(angs[i0] * (1.0 - t) + angs[i0 + 1] * t)
+    return float(angs[n - 1] * (1.0 - t) + (angs[0] + 2.0 * math.pi) * t)
+
+
+def _emit_4to2_polar_step_2d(
+    verts_2d: list[np.ndarray],
+    cur_ring: list[int],
+    center: np.ndarray,
+    r_in: float,
+    r_out_cur: float,
+) -> tuple[list[int], list[tuple[int, ...]]]:
+    """Step a closed CCW circular ring inward using symmetric 4-to-2 ([3-to-1 + 1-to-1]) all-quad diamonds.
+
+    Guarantees 100% pure quads, uniform angular spacing on the inner ring, and max interior valence <= 5
+    (zero valence-6 star poles).
+    """
+    n_cur = len(cur_ring)
+    pts_cur = np.array([verts_2d[v] for v in cur_ring], dtype=np.float64)
+    rel = pts_cur - center[None, :]
+    raw_angs = np.arctan2(rel[:, 1], rel[:, 0])
+    # Unwrap monotonically CCW starting at raw_angs[0]
+    angs = np.empty(n_cur, dtype=np.float64)
+    angs[0] = raw_angs[0]
+    for k in range(1, n_cur):
+        da = raw_angs[k] - raw_angs[k - 1]
+        while da <= -math.pi:
+            da += 2.0 * math.pi
+        while da > math.pi:
+            da -= 2.0 * math.pi
+        angs[k] = angs[k - 1] + da
+
+    k_tiles = n_cur // 4
+    rem = n_cur % 4
+    r_mid = 0.54 * float(r_out_cur) + 0.46 * float(r_in)
+
+    # Plan inner vertex positions: 2 per 4-to-2 tile + 1 per remainder edge
+    inner_ang_specs: list[float] = []
+    tile_spans: list[tuple[int, int, str]] = []  # (outer_start, inner_start, kind)
+    o_idx = 0
+    i_idx = 0
+    for _ in range(k_tiles):
+        tile_spans.append((o_idx, i_idx, "4to2"))
+        inner_ang_specs.append(_interp_unwrapped_angle(angs, o_idx + 0.5))
+        inner_ang_specs.append(_interp_unwrapped_angle(angs, o_idx + 2.5))
+        o_idx += 4
+        i_idx += 2
+    for _ in range(rem):
+        tile_spans.append((o_idx, i_idx, "1to1"))
+        inner_ang_specs.append(_interp_unwrapped_angle(angs, o_idx + 0.5))
+        o_idx += 1
+        i_idx += 1
+
+    n_in = len(inner_ang_specs)
+    next_ring: list[int] = []
+    for ang in inner_ang_specs:
+        pt = center + np.array([math.cos(ang), math.sin(ang)], dtype=np.float64) * float(r_in)
+        next_ring.append(len(verts_2d))
+        verts_2d.append(pt)
+
+    faces: list[tuple[int, ...]] = []
+    for o_s, i_s, kind in tile_spans:
+        if kind == "4to2":
+            o0 = cur_ring[o_s % n_cur]
+            o1 = cur_ring[(o_s + 1) % n_cur]
+            o2 = cur_ring[(o_s + 2) % n_cur]
+            o3 = cur_ring[(o_s + 3) % n_cur]
+            o4 = cur_ring[(o_s + 4) % n_cur]
+            i0 = next_ring[i_s % n_in]
+            i1 = next_ring[(i_s + 1) % n_in]
+            i2 = next_ring[(i_s + 2) % n_in]
+
+            a_m1 = _interp_unwrapped_angle(angs, o_s + 1.0)
+            a_m2 = _interp_unwrapped_angle(angs, o_s + 2.0)
+            m1 = len(verts_2d)
+            verts_2d.append(center + np.array([math.cos(a_m1), math.sin(a_m1)], dtype=np.float64) * r_mid)
+            m2 = len(verts_2d)
+            verts_2d.append(center + np.array([math.cos(a_m2), math.sin(a_m2)], dtype=np.float64) * r_mid)
+
+            faces.append((o0, o1, m1, i0))
+            faces.append((o1, o2, m2, m1))
+            faces.append((o2, o3, i1, m2))
+            faces.append((i0, m1, m2, i1))
+            faces.append((o3, o4, i2, i1))
+        else:
+            o0 = cur_ring[o_s % n_cur]
+            o1 = cur_ring[(o_s + 1) % n_cur]
+            i0 = next_ring[i_s % n_in]
+            i1 = next_ring[(i_s + 1) % n_in]
+            faces.append((o0, o1, i1, i0))
+
+    return next_ring, faces
+
+
+def build_concentric_polar_cap_2d(
+    outer_2d,
+    inner_loop_2d=None,
+    min_inner_segs: int = 8,
+    collar_ratio: float = 0.22,
+    max_step_levels: int = 4,
+    extra_mid_rings: int = 0,
+) -> dict:
+    """Build clean human-SubD concentric polar-to-quad diamond step-down topology in 2D (pure-numpy).
+
+    Supports both solid circular/domed caps (`inner_loop_2d=None`, e.g., 32 -> 16 -> 8 -> 2x2 center quads)
+    and annular/recessed caps (`inner_loop_2d` CW cross/hex/circular slot framed by a clean 1-ring quad collar).
+
+    Returns:
+        Dict with ``verts_2d``, ``faces``, ``ring_loops``, ``collar_loop``, ``step_downs``,
+        ``quad_rate``, and ``radial_uniformity``.
+    """
+    outer = np.asarray(outer_2d, dtype=np.float64).reshape(-1, 2)
+    n_out = len(outer)
+    if n_out < 6:
+        raise ValueError("outer_2d must have at least 6 vertices")
+
+    center = outer.mean(axis=0)
+    radii_out = np.linalg.norm(outer - center[None, :], axis=1)
+    r_out = float(radii_out.mean())
+    if r_out <= 1e-12:
+        raise ValueError("outer_2d has degenerate zero radius")
+
+    verts_2d: list[np.ndarray] = [p.copy() for p in outer]
+    faces: list[tuple[int, ...]] = []
+    cur_ring = list(range(n_out))
+    ring_loops: list[list[int]] = [list(cur_ring)]
+    collar_loop: list[int] = []
+    step_downs = 0
+
+    if inner_loop_2d is None:
+        # Solid concentric cap: compute number of 2:1 step-down levels so radial spacing is uniform
+        target_min = max(6, int(min_inner_segs))
+        n_sim = n_out
+        planned_levels = 0
+        while n_sim > target_min and planned_levels < int(max_step_levels):
+            next_n = (n_sim // 4) * 2 + (n_sim % 4)
+            if next_n >= n_sim or next_n < 6:
+                break
+            n_sim = next_n
+            planned_levels += 1
+
+        r_cur = r_out
+        r_innermost = r_out * (0.24 if n_sim >= 8 else 0.28)
+        n_ex = max(0, int(extra_mid_rings))
+        n_pre = n_ex // 2
+        n_post = n_ex - n_pre
+        sched = ["quad"] * n_pre + ["step"] * planned_levels + ["quad"] * n_post
+        total_steps = len(sched)
+        for lvl, kind in enumerate(sched):
+            frac = float(lvl + 1) / float(max(total_steps, 1))
+            r_next = r_out * (1.0 - frac) + r_innermost * frac
+            if kind == "step":
+                next_ring, step_faces = _emit_4to2_polar_step_2d(verts_2d, cur_ring, center, r_next, r_cur)
+                step_downs += 1
+            else:
+                next_ring = []
+                for vid in cur_ring:
+                    dv = verts_2d[vid] - center
+                    dl = max(float(np.linalg.norm(dv)), 1e-12)
+                    next_ring.append(len(verts_2d))
+                    verts_2d.append(center + (dv / dl) * r_next)
+                nc_r = len(cur_ring)
+                step_faces = [
+                    (cur_ring[k], cur_ring[(k + 1) % nc_r], next_ring[(k + 1) % nc_r], next_ring[k])
+                    for k in range(nc_r)
+                ]
+            faces.extend(step_faces)
+            cur_ring = next_ring
+            ring_loops.append(list(cur_ring))
+            r_cur = r_next
+
+        # Fill final small concentric ring cleanly with 100% quads when even
+        m = len(cur_ring)
+        if m == 8:
+            c_id = len(verts_2d)
+            verts_2d.append(center.copy())
+            for k in range(0, 8, 2):
+                faces.append((c_id, cur_ring[k], cur_ring[(k + 1) % 8], cur_ring[(k + 2) % 8]))
+        elif m == 6:
+            faces.append((cur_ring[5], cur_ring[0], cur_ring[1], cur_ring[2]))
+            faces.append((cur_ring[2], cur_ring[3], cur_ring[4], cur_ring[5]))
+        elif m == 4:
+            faces.append((cur_ring[0], cur_ring[1], cur_ring[2], cur_ring[3]))
+        elif m >= 5:
+            for k in range((m - 2) // 2):
+                faces.append((cur_ring[m - 1 - k], cur_ring[k], cur_ring[k + 1], cur_ring[m - 2 - k]))
+            if m % 2 == 1:
+                k = (m - 3) // 2
+                faces.append((cur_ring[k + 1], cur_ring[k + 2], cur_ring[k + 3]))
+    else:
+        inner = np.asarray(inner_loop_2d, dtype=np.float64).reshape(-1, 2)
+        m_in = len(inner)
+        if m_in < 3:
+            raise ValueError("inner_loop_2d must have at least 3 vertices")
+        # Append inner boundary loop vertices at indices [n_out .. n_out + m_in - 1]
+        inner_ids = list(range(n_out, n_out + m_in))
+        for p in inner:
+            verts_2d.append(p.copy())
+
+        # Ensure CW orientation for outward collar offset computation
+        inner_cw = inner if _signed_area_2d(inner) < 0.0 else inner[::-1].copy()
+        inner_ids_cw = inner_ids if _signed_area_2d(inner) < 0.0 else list(reversed(inner_ids))
+
+        r_in_max = float(np.linalg.norm(inner_cw - center[None, :], axis=1).max())
+        gap = max(r_out - r_in_max, 1e-6)
+        w_try = min(gap * float(collar_ratio), max(r_in_max * 0.35, gap * 0.12))
+        collar_2d = None
+        for _ in range(14):
+            cand = _offset_cw_hole_outward(inner_cw, w_try, miter_limit=1.75)
+            if (
+                _signed_area_2d(cand) < -1e-12
+                and not _polygon_self_intersects(cand)
+                and not _polygons_intersect_edges(cand, outer)
+                and all(_point_in_polygon_2d(pt, outer) for pt in cand)
+            ):
+                collar_2d = cand
+                break
+            w_try *= 0.65
+        if collar_2d is None:
+            w_try = max(gap * 0.05, 1e-6)
+            collar_2d = _offset_cw_hole_outward(inner_cw, w_try, miter_limit=1.5)
+
+        collar_ids_cw: list[int] = []
+        for p in collar_2d:
+            collar_ids_cw.append(len(verts_2d))
+            verts_2d.append(p.copy())
+        collar_loop = list(collar_ids_cw)
+
+        # Clean 1-ring quad collar framing the recessed slot (strictly CCW)
+        for k in range(m_in):
+            k1 = (k + 1) % m_in
+            faces.append((inner_ids_cw[k], inner_ids_cw[k1], collar_ids_cw[k1], collar_ids_cw[k]))
+
+        r_col_max = float(np.linalg.norm(collar_2d - center[None, :], axis=1).max())
+        rem_gap = max(r_out - r_col_max, 1e-6)
+
+        # Plan concentric step-down rings between outer rim and slot collar
+        n_sim = n_out
+        min_ring_target = max(int(min_inner_segs), m_in)
+        planned_levels = 0
+        while n_sim >= min_ring_target + 4 and planned_levels < int(max_step_levels):
+            next_n = (n_sim // 4) * 2 + (n_sim % 4)
+            if next_n < min_ring_target or next_n >= n_sim:
+                break
+            # Require enough radial gap for clean isotropic step-down rings
+            if rem_gap / float(planned_levels + 2) < 0.04 * r_out:
+                break
+            n_sim = next_n
+            planned_levels += 1
+
+        r_cur = r_out
+        n_ex = max(0, int(extra_mid_rings))
+        n_pre = n_ex // 2
+        n_post = n_ex - n_pre
+        sched = ["quad"] * n_pre + ["step"] * planned_levels + ["quad"] * n_post
+        total_steps = len(sched)
+        for lvl, kind in enumerate(sched):
+            if n_ex > 0 and total_steps >= 2:
+                frac = float(lvl + 1) / float(total_steps)
+                r_end = r_col_max + 0.10 * rem_gap
+                r_next = r_out * (1.0 - frac) + r_end * frac
+            else:
+                frac = float(lvl + 1) / float(total_steps + 1)
+                r_next = r_out * (1.0 - frac) + (r_col_max + 0.25 * rem_gap / float(total_steps + 1)) * frac
+            if r_next <= r_col_max + 0.04 * rem_gap:
+                break
+            if kind == "step":
+                next_ring, step_faces = _emit_4to2_polar_step_2d(verts_2d, cur_ring, center, r_next, r_cur)
+                step_downs += 1
+            else:
+                next_ring = []
+                for vid in cur_ring:
+                    dv = verts_2d[vid] - center
+                    dl = max(float(np.linalg.norm(dv)), 1e-12)
+                    next_ring.append(len(verts_2d))
+                    verts_2d.append(center + (dv / dl) * r_next)
+                nc_r = len(cur_ring)
+                step_faces = [
+                    (cur_ring[k], cur_ring[(k + 1) % nc_r], next_ring[(k + 1) % nc_r], next_ring[k])
+                    for k in range(nc_r)
+                ]
+            faces.extend(step_faces)
+            cur_ring = next_ring
+            ring_loops.append(list(cur_ring))
+            r_cur = r_next
+
+        # If radial gap is still wide and no step-downs occurred, add 1 clean concentric mid-ring
+        if step_downs == 0 and rem_gap > 0.35 * r_out:
+            r_mid_ring = 0.5 * (r_cur + r_col_max)
+            mid_ring: list[int] = []
+            for vid in cur_ring:
+                dv = verts_2d[vid] - center
+                dl = max(float(np.linalg.norm(dv)), 1e-12)
+                mid_ring.append(len(verts_2d))
+                verts_2d.append(center + (dv / dl) * r_mid_ring)
+            nc = len(cur_ring)
+            for k in range(nc):
+                k1 = (k + 1) % nc
+                faces.append((cur_ring[k], cur_ring[k1], mid_ring[k1], mid_ring[k]))
+            cur_ring = mid_ring
+            ring_loops.append(list(cur_ring))
+
+        # Bridge innermost concentric ring (CCW) to collar (converted to CCW) monotonically by angle
+        col_ccw = list(reversed(collar_ids_cw))
+        no = len(cur_ring)
+        nc = len(col_ccw)
+        ang_o = np.array([math.atan2(verts_2d[v][1] - center[1], verts_2d[v][0] - center[0]) for v in cur_ring])
+        ang_c = np.array([math.atan2(verts_2d[v][1] - center[1], verts_2d[v][0] - center[0]) for v in col_ccw])
+
+        # Find cyclic shift of col_ccw that minimizes angular offset to cur_ring[0]
+        def _ang_diff(a: float, b: float) -> float:
+            d = (a - b + math.pi) % (2.0 * math.pi) - math.pi
+            return abs(d)
+
+        best_shift = min(range(nc), key=lambda s: _ang_diff(float(ang_c[s]), float(ang_o[0])))
+        col_ccw = col_ccw[best_shift:] + col_ccw[:best_shift]
+
+        if no == nc:
+            for k in range(no):
+                k1 = (k + 1) % no
+                faces.append((cur_ring[k], cur_ring[k1], col_ccw[k1], col_ccw[k]))
+        else:
+            # Partition `no` outer edges evenly across `nc` collar edges
+            if no > nc:
+                anchors = [int(round(k * no / nc)) % no for k in range(nc)]
+                for k in range(nc):
+                    i0, i1 = anchors[k], anchors[(k + 1) % nc]
+                    chain = [cur_ring[i0]]
+                    idx = i0
+                    while idx != i1:
+                        idx = (idx + 1) % no
+                        chain.append(cur_ring[idx])
+                    c0, c1 = col_ccw[k], col_ccw[(k + 1) % nc]
+                    n_e = len(chain) - 1
+                    if n_e == 1:
+                        faces.append((chain[0], chain[1], c1, c0))
+                    elif n_e == 2:
+                        faces.append((chain[0], chain[1], c1, c0))
+                        faces.append((chain[1], chain[2], c1))
+                    elif n_e == 3:
+                        p0, p1, p2, p3 = verts_2d[chain[0]], verts_2d[chain[1]], verts_2d[chain[2]], verts_2d[chain[3]]
+                        pc0, pc1 = verts_2d[c0], verts_2d[c1]
+                        m1 = len(verts_2d)
+                        verts_2d.append(0.55 * p1 + 0.45 * (0.68 * pc0 + 0.32 * pc1))
+                        m2 = len(verts_2d)
+                        verts_2d.append(0.55 * p2 + 0.45 * (0.32 * pc0 + 0.68 * pc1))
+                        faces.append((chain[0], chain[1], m1, c0))
+                        faces.append((chain[1], chain[2], m2, m1))
+                        faces.append((chain[2], chain[3], c1, m2))
+                        faces.append((c0, m1, m2, c1))
+                    else:
+                        mid = n_e // 2
+                        for j in range(mid):
+                            faces.append((chain[j], chain[j + 1], c0))
+                        faces.append((chain[mid], c1, c0))
+                        for j in range(mid, n_e):
+                            faces.append((chain[j], chain[j + 1], c1))
+            else:
+                anchors = [int(round(k * nc / no)) % nc for k in range(no)]
+                for k in range(no):
+                    j0, j1 = anchors[k], anchors[(k + 1) % no]
+                    chain = [col_ccw[j0]]
+                    idx = j0
+                    while idx != j1:
+                        idx = (idx + 1) % nc
+                        chain.append(col_ccw[idx])
+                    o0, o1 = cur_ring[k], cur_ring[(k + 1) % no]
+                    n_e = len(chain) - 1
+                    if n_e == 1:
+                        faces.append((o0, o1, chain[1], chain[0]))
+                    elif n_e == 2:
+                        faces.append((o0, o1, chain[1], chain[0]))
+                        faces.append((o1, chain[2], chain[1]))
+                    else:
+                        mid = n_e // 2
+                        for j in range(mid):
+                            faces.append((o0, chain[j + 1], chain[j]))
+                        faces.append((o0, o1, chain[mid]))
+                        for j in range(mid, n_e):
+                            faces.append((o1, chain[j + 1], chain[j]))
+
+    # Compute radial ring uniformity (1.0 - mean radial CV across concentric rings)
+    ring_cvs: list[float] = []
+    for rl in ring_loops:
+        if len(rl) >= 4:
+            rs = np.array([float(np.linalg.norm(verts_2d[v] - center)) for v in rl], dtype=np.float64)
+            rm = float(rs.mean())
+            if rm > 1e-12:
+                ring_cvs.append(float(rs.std() / rm))
+    radial_uniformity = max(0.0, 1.0 - (float(np.mean(ring_cvs)) if ring_cvs else 0.0))
+    n_quads = sum(1 for f in faces if len(f) == 4)
+    quad_rate = float(n_quads) / max(len(faces), 1)
+    return {
+        "verts_2d": verts_2d,
+        "faces": faces,
+        "ring_loops": ring_loops,
+        "collar_loop": collar_loop,
+        "step_downs": step_downs,
+        "quad_rate": round(quad_rate, 6),
+        "radial_uniformity": round(radial_uniformity, 6),
+    }
+
+
+def _build_slotted_dome_half_2d(
+    arc_2d: np.ndarray,
+    slot_2d: np.ndarray,
+    center_2d: np.ndarray,
+    n_rings: int = 4,
+    smooth_iters: int = 6,
+) -> dict | None:
+    """Build a clean concentric-arc + 1-ring-slot-collar quad mesh for a slotted/notched dome half (pure-numpy).
+
+    Inputs:
+        arc_2d: (Na, 2) CCW outer circular arc boundary vertices (indices 0..Na-1).
+        slot_2d: (Ns, 2) CCW slot/cross-notch boundary vertices from arc[-1] back to arc[0] (indices Na..Na+Ns-1).
+        center_2d: (2,) fitted rotational dome center in 2D.
+        n_rings: Number of concentric layers between slot border and outer circular arc (>= 3).
+
+    Returns:
+        Dict with ``verts_2d``, ``faces``, ``quad_rate`` or None if geometry is invalid.
+    """
+    arc = np.asarray(arc_2d, dtype=np.float64).reshape(-1, 2)
+    slot = np.asarray(slot_2d, dtype=np.float64).reshape(-1, 2)
+    na, ns = len(arc), len(slot)
+    k_side = max(3, min(int(n_rings), (na - 6) // 2))
+    if na < 2 * k_side + 4 or ns < 2:
+        return None
+
+    # Full CCW boundary polygon for containment/orientation checks
+    full_poly = np.vstack([arc, slot])
+    if _signed_area_2d(full_poly) <= 1e-12:
+        return None
+
+    # Boundary vertex indices match [0..na-1] for arc and [na..na+ns-1] for slot
+    verts_2d: list[np.ndarray] = [p.copy() for p in arc] + [p.copy() for p in slot]
+
+    # Top curved rim T (left -> right): arc[k_side .. na - 1 - k_side]
+    top_ids = list(range(k_side, na - k_side))
+    # Bottom slot border B (left -> right): [arc[0], slot[ns-1], ..., slot[0], arc[na-1]]
+    bot_ids = [0] + [na + (ns - 1 - j) for j in range(ns)] + [na - 1]
+    # Left & right side chains climbing from slot corners up the circular arc (k_side edges each)
+    left_ids = list(range(0, k_side + 1))
+    right_ids = [na - 1 - r for r in range(0, k_side + 1)]
+
+    nt = len(top_ids)
+    nb = len(bot_ids)
+    # Parameterize top and bottom by cumulative arc length in [0, 1]
+    def _cum_s(ids: list[int]) -> np.ndarray:
+        p = np.array([verts_2d[i] for i in ids], dtype=np.float64)
+        ds = np.linalg.norm(np.diff(p, axis=0), axis=1)
+        s = np.concatenate([[0.0], np.cumsum(ds)])
+        tot = float(s[-1]) if len(s) and s[-1] > 1e-12 else 1.0
+        return s / tot
+
+    def _sample_chain(ids: list[int], s_arr: np.ndarray, t: float) -> np.ndarray:
+        t = max(0.0, min(1.0, float(t)))
+        idx = int(np.searchsorted(s_arr, t, side="right")) - 1
+        idx = max(0, min(len(ids) - 2, idx))
+        d = max(float(s_arr[idx + 1] - s_arr[idx]), 1e-12)
+        u = (t - float(s_arr[idx])) / d
+        return verts_2d[ids[idx]] * (1.0 - u) + verts_2d[ids[idx + 1]] * u
+
+    s_top = _cum_s(top_ids)
+    s_bot = _cum_s(bot_ids)
+    r_arc = float(np.mean(np.linalg.norm(arc - center_2d[None, :], axis=1)))
+
+    # Precompute inward unit normals along bot_ids for crisp 1-ring slot collar placement.
+    # Note: full_poly is CCW (arc[0..na-1] -> slot[0..ns-1]), so bot_ids = [arc[0], slot[ns-1], ..., arc[na-1]]
+    # runs CW along the slot -> the RIGHT normal (+dy, -dx) points INWARD into the dome half!
+    bot_pts = np.array([verts_2d[i] for i in bot_ids], dtype=np.float64)
+    in_normals = np.zeros_like(bot_pts)
+    for j in range(1, nb - 1):
+        e_prev = bot_pts[j] - bot_pts[j - 1]
+        e_next = bot_pts[j + 1] - bot_pts[j]
+        lp = max(float(np.linalg.norm(e_prev)), 1e-12)
+        ln = max(float(np.linalg.norm(e_next)), 1e-12)
+        n_p = np.array([e_prev[1] / lp, -e_prev[0] / lp], dtype=np.float64)
+        n_n = np.array([e_next[1] / ln, -e_next[0] / ln], dtype=np.float64)
+        bis = n_p + n_n
+        bl = float(np.linalg.norm(bis))
+        in_normals[j] = (bis / bl) if bl > 1e-9 else n_n
+
+    # Compute exact step_map between e_in = nb - 1 and e_top = nt - 1 BEFORE harmonic solve so every
+    # column j of grid[k_side, j] aims directly at its exact top_ids partner (zero azimuthal phase shear!)
+    e_in = nb - 1
+    e_top = nt - 1
+    step_map_in_to_top: list[int] | None = None
+    step_map_top_to_in: list[int] | None = None
+    top_virtual = np.zeros((nb, 2), dtype=np.float64)
+
+    if e_in == e_top:
+        for j in range(nb):
+            top_virtual[j] = verts_2d[top_ids[j]]
+    elif e_in > e_top:
+        diff = e_in - e_top
+        n_3to1 = min(diff // 2, e_top)
+        rem_2to1 = diff - 2 * n_3to1
+        step_map = [1] * e_top
+        for k in range(n_3to1):
+            pos = max(0, min(e_top - 1, int(round((k + 0.5) * e_top / max(n_3to1, 1)))))
+            while step_map[pos] != 1:
+                pos = (pos + 1) % e_top
+            step_map[pos] = 3
+        for k in range(rem_2to1):
+            pos = max(0, min(e_top - 1, int(round((k + 0.5) * e_top / max(rem_2to1, 1)))))
+            while step_map[pos] > 2:
+                pos = (pos + 1) % e_top
+            step_map[pos] += 1
+        while sum(step_map) < e_in:
+            step_map[int(np.argmin(step_map))] += 1
+        while sum(step_map) > e_in:
+            step_map[int(np.argmax(step_map))] -= 1
+        step_map_in_to_top = step_map
+        ic = 0
+        for j, cnt in enumerate(step_map):
+            pt0, pt1 = verts_2d[top_ids[j]], verts_2d[top_ids[j + 1]]
+            for s in range(cnt):
+                frac = float(s) / float(cnt)
+                top_virtual[ic + s] = pt0 * (1.0 - frac) + pt1 * frac
+            ic += cnt
+        top_virtual[nb - 1] = verts_2d[top_ids[-1]]
+    else:
+        diff = e_top - e_in
+        n_3to1 = min(diff // 2, e_in)
+        rem_2to1 = diff - 2 * n_3to1
+        step_map = [1] * e_in
+        for k in range(n_3to1):
+            pos = max(0, min(e_in - 1, int(round((k + 0.5) * e_in / max(n_3to1, 1)))))
+            while step_map[pos] != 1:
+                pos = (pos + 1) % e_in
+            step_map[pos] = 3
+        for k in range(rem_2to1):
+            pos = max(0, min(e_in - 1, int(round((k + 0.5) * e_in / max(rem_2to1, 1)))))
+            while step_map[pos] > 2:
+                pos = (pos + 1) % e_in
+            step_map[pos] += 1
+        while sum(step_map) < e_top:
+            step_map[int(np.argmin(step_map))] += 1
+        while sum(step_map) > e_top:
+            step_map[int(np.argmax(step_map))] -= 1
+        step_map_top_to_in = step_map
+        tc = 0
+        for j, cnt in enumerate(step_map):
+            top_virtual[j] = verts_2d[top_ids[tc]]
+            tc += cnt
+        top_virtual[nb - 1] = verts_2d[top_ids[-1]]
+
+    # Row 1: Compute a crisp, strictly-inside per-vertex clamped 1-ring quad collar around the recessed '+' slot!
+    # Keep Row 1 strictly perpendicular to bot_pts (zero lateral shear!) so every collar quad stays ~90 deg.
+    edge_lens_b = np.linalg.norm(np.diff(bot_pts, axis=0), axis=1)
+    med_seg_b = float(np.median(edge_lens_b)) if len(edge_lens_b) else r_arc * 0.05
+    w_base = min(r_arc * 0.085, max(med_seg_b * 1.10, r_arc * 0.045))
+
+    collar_row = np.zeros_like(bot_pts)
+    collar_row[0] = verts_2d[left_ids[1]]
+    collar_row[nb - 1] = verts_2d[right_ids[1]]
+    for j in range(1, nb - 1):
+        e_prev = bot_pts[j] - bot_pts[j - 1]
+        e_next = bot_pts[j + 1] - bot_pts[j]
+        lp = max(float(np.linalg.norm(e_prev)), 1e-12)
+        ln = max(float(np.linalg.norm(e_next)), 1e-12)
+        n_p = np.array([e_prev[1] / lp, -e_prev[0] / lp], dtype=np.float64)
+        n_n = np.array([e_next[1] / ln, -e_next[0] / ln], dtype=np.float64)
+        bis = n_p + n_n
+        bl = float(np.linalg.norm(bis))
+        if bl <= 1e-9:
+            d_dir, sc = n_n, 1.0
+        else:
+            d_dir = bis / bl
+            denom = float(np.dot(d_dir, n_n))
+            sc = min(1.45, 1.0 / max(denom, 1.0 / 1.45))
+        placed = None
+        for frac in (1.0, 0.78, 0.60, 0.45, 0.30, 0.18, 0.10):
+            cand = bot_pts[j] + d_dir * (w_base * sc * frac)
+            if _point_in_polygon_2d(cand, full_poly):
+                placed = cand
+                break
+        if placed is None:
+            return None
+        collar_row[j] = placed
+
+    for _ in range(3):
+        for j in range(1, nb - 1):
+            mid_c = 0.5 * (collar_row[j - 1] + collar_row[j + 1])
+            cand = 0.78 * collar_row[j] + 0.22 * mid_c
+            if _point_in_polygon_2d(cand, full_poly):
+                collar_row[j] = cand
+
+    for j in range(nb - 1):
+        q = np.array([bot_pts[j + 1], bot_pts[j], collar_row[j], collar_row[j + 1]], dtype=np.float64)
+        ar = _signed_area_2d(q)
+        if ar < 0.0:
+            q = q[::-1]
+            ar = -ar
+        if ar <= 1e-13:
+            return None
+        bad = sum(1 for k in range(4) if _orient2d(q[(k - 1) % 4], q[k], q[(k + 1) % 4]) <= 1e-13)
+        if bad >= 2:
+            return None
+
+    # Initialize rows 0..k_side cleanly: Row 0 = slot border, Row 1 = crisp orthogonal 1-ring slot collar,
+    # Rows 2..k_side-1 = smooth concentric dome arcs between Row 1 and outer circular rim!
+    grid = np.zeros((k_side + 1, nb, 2), dtype=np.float64)
+    grid[0, :, :] = bot_pts
+    grid[1, :, :] = collar_row
+    grid[k_side, :, :] = top_virtual
+    for r in range(2, k_side):
+        grid[r, 0, :] = verts_2d[left_ids[r]]
+        grid[r, nb - 1, :] = verts_2d[right_ids[r]]
+        vf = float(r - 1) / float(max(k_side - 1, 1))
+        for j in range(1, nb - 1):
+            p_lin = (1.0 - vf) * collar_row[j] + vf * top_virtual[j]
+            grid[r, j, :] = p_lin if _point_in_polygon_2d(p_lin, full_poly) else collar_row[j]
+
+    def _quad_non_bowtie(a, b, c, d) -> bool:
+        q = np.array([a, b, c, d], dtype=np.float64)
+        ar = _signed_area_2d(q)
+        if ar < 0.0:
+            q = q[::-1]
+            ar = -ar
+        if ar <= 1e-13:
+            return False
+        bad = sum(1 for k in range(4) if _orient2d(q[(k - 1) % 4], q[k], q[(k + 1) % 4]) <= 1e-13)
+        return bad <= 1
+
+    # Smooth ONLY rows 2..k_side-1 (keep Row 1 strictly orthogonal to bot_pts so collar quads stay ~90 deg!)
+    n_harm = max(44, int(smooth_iters) * 7)
+    for it in range(n_harm):
+        for r in range(2, k_side):
+            vf = float(r) / float(k_side)
+            for j in range(1, nb - 1):
+                p_h = 0.25 * (grid[r - 1, j] + grid[r + 1, j] + grid[r, j - 1] + grid[r, j + 1])
+                if it < n_harm - 12:
+                    dv = p_h - center_2d
+                    dl = float(np.linalg.norm(dv))
+                    r_tgt = r_arc * (0.42 + 0.56 * vf)
+                    if dl > 1e-9 and r_tgt > dl:
+                        arc_c = center_2d + (dv / dl) * (0.85 * dl + 0.15 * r_tgt)
+                        if _point_in_polygon_2d(arc_c, full_poly):
+                            p_h = arc_c
+                if _point_in_polygon_2d(p_h, full_poly):
+                    grid[r, j] = p_h
+
+    # Local untangler on rows 2..k_side-1 only (never shearing the orthogonal Row 1 collar!)
+    for _ in range(16):
+        fixed_any = False
+        for r in range(2, k_side):
+            for j in range(1, nb - 1):
+                ok_all = (
+                    _quad_non_bowtie(grid[r - 1, j], grid[r - 1, j - 1], grid[r, j - 1], grid[r, j])
+                    and _quad_non_bowtie(grid[r - 1, j + 1], grid[r - 1, j], grid[r, j], grid[r, j + 1])
+                    and _quad_non_bowtie(grid[r, j], grid[r, j - 1], grid[r + 1, j - 1], grid[r + 1, j])
+                    and _quad_non_bowtie(grid[r, j + 1], grid[r, j], grid[r + 1, j], grid[r + 1, j + 1])
+                )
+                if not ok_all:
+                    nbrs = [
+                        grid[r - 1, j], grid[r + 1, j], grid[r, j - 1], grid[r, j + 1],
+                        grid[r - 1, j - 1], grid[r - 1, j + 1], grid[r + 1, j - 1], grid[r + 1, j + 1],
+                    ]
+                    c_pt = sum(nbrs) / 8.0
+                    for alpha in (0.5, 0.8, 1.0, 0.25):
+                        cand = grid[r, j] * (1.0 - alpha) + c_pt * alpha
+                        if _point_in_polygon_2d(cand, full_poly):
+                            if (
+                                _quad_non_bowtie(grid[r - 1, j], grid[r - 1, j - 1], grid[r, j - 1], cand)
+                                and _quad_non_bowtie(grid[r - 1, j + 1], grid[r - 1, j], cand, grid[r, j + 1])
+                                and _quad_non_bowtie(cand, grid[r, j - 1], grid[r + 1, j - 1], grid[r + 1, j])
+                                and _quad_non_bowtie(grid[r, j + 1], cand, grid[r + 1, j], grid[r + 1, j + 1])
+                            ):
+                                grid[r, j] = cand
+                                fixed_any = True
+                                break
+        if not fixed_any:
+            break
+
+    rows: list[list[int]] = [bot_ids]
+    for r in range(1, k_side):
+        row_ids: list[int] = [left_ids[r]]
+        for j in range(1, nb - 1):
+            row_ids.append(len(verts_2d))
+            verts_2d.append(grid[r, j].copy())
+        row_ids.append(right_ids[r])
+        rows.append(row_ids)
+
+    faces: list[tuple[int, ...]] = []
+    # Emit pure quads for rows 0 .. k_side - 2 -> rows 1 .. k_side - 1
+    for r in range(0, k_side - 1):
+        ra = rows[r]
+        rb = rows[r + 1]
+        for j in range(nb - 1):
+            # ra is bottom (slot side), rb is above (toward outer circular rim).
+            # CCW winding: (ra[j+1], ra[j], rb[j], rb[j+1]) -> check orientation!
+            q = (ra[j + 1], ra[j], rb[j], rb[j + 1])
+            if _signed_area_2d(np.array([verts_2d[i] for i in q], dtype=np.float64)) < 0.0:
+                q = (ra[j], ra[j + 1], rb[j + 1], rb[j])
+            faces.append(q)
+
+    # Bridge outermost interior ring (rows[k_side - 1], length nb) to outer circular rim (top_ids, length nt)
+    inner_last = rows[k_side - 1]
+    if e_in == e_top:
+        for j in range(e_in):
+            q = (inner_last[j + 1], inner_last[j], top_ids[j], top_ids[j + 1])
+            if _signed_area_2d(np.array([verts_2d[i] for i in q], dtype=np.float64)) < 0.0:
+                q = (inner_last[j], inner_last[j + 1], top_ids[j + 1], top_ids[j])
+            faces.append(q)
+    elif step_map_in_to_top is not None:
+        step_map = step_map_in_to_top
+
+        def _add_ccw(poly_ids: tuple[int, ...]) -> None:
+            p = np.array([verts_2d[i] for i in poly_ids], dtype=np.float64)
+            if _signed_area_2d(p) < 0.0:
+                poly_ids = tuple(reversed(poly_ids))
+            faces.append(poly_ids)
+
+        ic = 0
+        for j, cnt in enumerate(step_map):
+            t0, t1 = top_ids[j], top_ids[j + 1]
+            if cnt == 1:
+                _add_ccw((inner_last[ic + 1], inner_last[ic], t0, t1))
+            elif cnt == 2:
+                _add_ccw((inner_last[ic + 1], inner_last[ic], t0, t1))
+                _add_ccw((inner_last[ic + 2], inner_last[ic + 1], t1))
+            elif cnt == 3:
+                p1, p2 = verts_2d[inner_last[ic + 1]], verts_2d[inner_last[ic + 2]]
+                pt0, pt1 = verts_2d[t0], verts_2d[t1]
+                m1 = len(verts_2d)
+                verts_2d.append(0.54 * p1 + 0.46 * (0.68 * pt0 + 0.32 * pt1))
+                m2 = len(verts_2d)
+                verts_2d.append(0.54 * p2 + 0.46 * (0.32 * pt0 + 0.68 * pt1))
+                _add_ccw((inner_last[ic + 1], inner_last[ic], t0, m1))
+                _add_ccw((inner_last[ic + 2], inner_last[ic + 1], m1, m2))
+                _add_ccw((inner_last[ic + 3], inner_last[ic + 2], m2, t1))
+                _add_ccw((t0, m1, m2, t1))
+            else:
+                mid = cnt // 2
+                for m_i in range(mid):
+                    _add_ccw((inner_last[ic + m_i + 1], inner_last[ic + m_i], t0))
+                _add_ccw((inner_last[ic + mid], t0, t1))
+                for m_i in range(mid, cnt):
+                    _add_ccw((inner_last[ic + m_i + 1], inner_last[ic + m_i], t1))
+            ic += cnt
+    else:
+        step_map = step_map_top_to_in or [1] * e_in
+
+        def _add_ccw(poly_ids: tuple[int, ...]) -> None:
+            p = np.array([verts_2d[i] for i in poly_ids], dtype=np.float64)
+            if _signed_area_2d(p) < 0.0:
+                poly_ids = tuple(reversed(poly_ids))
+            faces.append(poly_ids)
+
+        tc = 0
+        for j, cnt in enumerate(step_map):
+            i0, i1 = inner_last[j], inner_last[j + 1]
+            if cnt == 1:
+                _add_ccw((i1, i0, top_ids[tc], top_ids[tc + 1]))
+            elif cnt == 2:
+                _add_ccw((i1, i0, top_ids[tc], top_ids[tc + 1]))
+                _add_ccw((i1, top_ids[tc + 1], top_ids[tc + 2]))
+            elif cnt == 3:
+                p1, p2 = verts_2d[top_ids[tc + 1]], verts_2d[top_ids[tc + 2]]
+                pi0, pi1 = verts_2d[i0], verts_2d[i1]
+                m1 = len(verts_2d)
+                verts_2d.append(0.54 * p1 + 0.46 * (0.68 * pi0 + 0.32 * pi1))
+                m2 = len(verts_2d)
+                verts_2d.append(0.54 * p2 + 0.46 * (0.32 * pi0 + 0.68 * pi1))
+                _add_ccw((top_ids[tc], top_ids[tc + 1], m1, i0))
+                _add_ccw((top_ids[tc + 1], top_ids[tc + 2], m2, m1))
+                _add_ccw((top_ids[tc + 2], top_ids[tc + 3], i1, m2))
+                _add_ccw((i0, m1, m2, i1))
+            else:
+                mid = cnt // 2
+                for m_i in range(mid):
+                    _add_ccw((top_ids[tc + m_i], top_ids[tc + m_i + 1], i0))
+                _add_ccw((top_ids[tc + mid], i1, i0))
+                for m_i in range(mid, cnt):
+                    _add_ccw((top_ids[tc + m_i], top_ids[tc + m_i + 1], i1))
+            tc += cnt
+
+    # Validate strictly positive areas; split any single slightly-reflex quad along its reflex diagonal
+    clean_faces: list[tuple[int, ...]] = []
+    for f in faces:
+        p = np.array([verts_2d[i] for i in f], dtype=np.float64)
+        ar = _signed_area_2d(p)
+        if ar < 0.0:
+            f = tuple(reversed(f))
+            p = p[::-1]
+            ar = -ar
+        if ar <= 1e-13:
+            return None
+        if len(f) == 4:
+            ors = [_orient2d(p[(k - 1) % 4], p[k], p[(k + 1) % 4]) for k in range(4)]
+            bad_k = [k for k, o in enumerate(ors) if o <= 1e-13]
+            if not bad_k:
+                clean_faces.append(f)
+            elif len(bad_k) == 1:
+                # Split reflex quad cleanly along the diagonal from its reflex corner!
+                rk = bad_k[0]
+                t1 = (f[rk], f[(rk + 1) % 4], f[(rk + 2) % 4])
+                t2 = (f[rk], f[(rk + 2) % 4], f[(rk + 3) % 4])
+                if (
+                    _signed_area_2d(np.array([verts_2d[i] for i in t1], dtype=np.float64)) > 1e-13
+                    and _signed_area_2d(np.array([verts_2d[i] for i in t2], dtype=np.float64)) > 1e-13
+                ):
+                    clean_faces.append(t1)
+                    clean_faces.append(t2)
+                else:
+                    return None
+            else:
+                return None
+        else:
+            clean_faces.append(f)
+
+    n_quads = sum(1 for f in clean_faces if len(f) == 4)
+    return {
+        "verts_2d": verts_2d,
+        "faces": clean_faces,
+        "quad_rate": round(float(n_quads) / max(len(clean_faces), 1), 6),
+    }
+
+
+# ---------------------------------------------------------------------------
 # Blender bmesh helpers & Public API #3: retopo_planar_holes
 # ---------------------------------------------------------------------------
 
@@ -4260,7 +5092,9 @@ def _clean_single_loop_islands_bvh(
         dir_next = {}
         bedge_count = 0
         ok_bnd = True
-        for f in isl:
+        bm.verts.index_update()
+        bm.faces.index_update()
+        for f in sorted(isl, key=lambda x: x.index):
             for l in f.loops:
                 e = l.edge
                 if sum(lf in isl for lf in e.link_faces) == 1:
@@ -4274,7 +5108,7 @@ def _clean_single_loop_islands_bvh(
                 break
         if not ok_bnd or bedge_count < 4 or bedge_count > max_rim:
             continue
-        start = next(iter(dir_next))
+        start = min(dir_next, key=lambda x: x.index)
         rim = [start]
         cur = dir_next[start]
         while cur != start and len(rim) <= bedge_count + 1:
@@ -4333,6 +5167,31 @@ def _clean_single_loop_islands_bvh(
                         ff_s.append(t)
                 if ok_s:
                     cands_ff.append(ff_s)
+
+        # Candidate 1b (Wave B1 / v3): Rail-aligned orthogonal DP & stepped-fin decomposition
+        # Eliminates giant diagonal Lawson fan spokes on beveled fin tops & stepped heatsink end-caps!
+        p2_rail = p2
+        if nr >= 12:
+            try:
+                import retopo_hardsurface as _rhs  # noqa: PLC0415
+
+                # Align 2D projection to dominant straight boundary rails before orthogonal decomposition
+                ed_t = np.roll(p2, -1, axis=0) - p2
+                el_t = np.linalg.norm(ed_t, axis=1)
+                th_rail = 0.0
+                if float(el_t.sum()) > 1e-12:
+                    aa = np.arctan2(ed_t[:, 1], ed_t[:, 0]) % (0.5 * math.pi)
+                    c4 = float(np.sum(el_t * np.cos(4.0 * aa)))
+                    s4 = float(np.sum(el_t * np.sin(4.0 * aa)))
+                    if math.hypot(c4, s4) > 1e-12:
+                        th_rail = 0.25 * (math.atan2(s4, c4) % (2.0 * math.pi))
+                ct, st_r = math.cos(th_rail), math.sin(th_rail)
+                p2_rail = np.column_stack([p2[:, 0] * ct + p2[:, 1] * st_r, -p2[:, 0] * st_r + p2[:, 1] * ct])
+                pr_res = _rhs._build_parallel_rail_cap_2d(p2_rail)
+                if pr_res is not None and len(pr_res[0]) == nr:
+                    cands_ff.append(pr_res[1])
+            except Exception:  # noqa: BLE001
+                p2_rail = p2
 
         # Candidate 2: Collinear-safe max-min-angle ear clipping + Lawson flips + quad merge
         def _ear_clip_strict(loop_idxs, pm):
@@ -4454,7 +5313,24 @@ def _clean_single_loop_islands_bvh(
                     break
             if not ok_c:
                 continue
-            sc = (n_q / max(len(ff), 1), -len(ff))
+            # Reward high quad ratio AND straight rail-aligned orthogonal interior edges over diagonal fans!
+            diag_e = 0
+            tot_ie = 0
+            for fp in ff:
+                mp = len(fp)
+                for k in range(mp):
+                    a, b = fp[k], fp[(k + 1) % mp]
+                    if (a + 1) % nr == b or (b + 1) % nr == a:
+                        continue
+                    tot_ie += 1
+                    dv = p2_rail[b] - p2_rail[a]
+                    dl = float(np.linalg.norm(dv))
+                    if dl > 1e-12:
+                        off = math.degrees(math.atan2(min(abs(dv[0]), abs(dv[1])), max(abs(dv[0]), abs(dv[1]))))
+                        if off > 15.0:
+                            diag_e += 1
+            ortho_score = 1.0 - (diag_e / max(tot_ie, 1))
+            sc = (round(n_q / max(len(ff), 1), 3), round(ortho_score, 3), -len(ff))
             if best_sc is None or sc > best_sc:
                 best_sc = sc
                 best_polys = new_polys
@@ -4477,6 +5353,7 @@ def _dissolve_flat_quad_strips_qt_bvh(
     flat_deg: float = 0.95,
     min_chain_len: int = 3,
     max_passes: int = 48,
+    min_quad_rate: float = 0.0,
 ) -> int:
     """Dissolve interior coplanar quad strips using 1-quad + 1-tri end transitions (zero valence growth on pinned corners)."""
     from mathutils import Vector  # noqa: PLC0415
@@ -4738,11 +5615,22 @@ def _dissolve_flat_quad_strips_qt_bvh(
         if not plans:
             break
         applied = 0
+        cur_q = sum(1 for f in bm.faces if f.is_valid and len(f.verts) == 4) if min_quad_rate > 0.0 else 0
+        cur_f = len(bm.faces) if min_quad_rate > 0.0 else 0
         for del_faces, int_vs, new_polys, m0, sm in plans:
             if any(not f.is_valid for f in del_faces):
                 continue
+            if min_quad_rate > 0.0:
+                old_q = sum(1 for f in del_faces if len(f.verts) == 4)
+                new_q = sum(1 for p in new_polys if len(p) == 4)
+                nf_next = cur_f - len(del_faces) + len(new_polys)
+                if nf_next > 0 and ((cur_q - old_q + new_q) / nf_next) < min_quad_rate:
+                    continue
             if _atomic_replace_faces_bm(bm, del_faces, new_polys, m0, sm, uv_layers, drop_verts=int_vs):
                 applied += len(int_vs)
+                if min_quad_rate > 0.0:
+                    cur_q = cur_q - old_q + new_q
+                    cur_f = nf_next
         if applied == 0:
             break
         total_removed += applied
@@ -5239,6 +6127,698 @@ def _dissolve_coplanar_loops_bvh(
     return total
 
 
+def _fit_circle_2d_kasa(pts_2d: np.ndarray) -> tuple[np.ndarray, float, float] | None:
+    """Algebraic least-squares circle fit (Kasa) -> (center_2d, radius, max_rel_err) or None."""
+    p = np.asarray(pts_2d, dtype=np.float64).reshape(-1, 2)
+    if len(p) < 6:
+        return None
+    x, y = p[:, 0], p[:, 1]
+    A = np.column_stack([2.0 * x, 2.0 * y, np.ones(len(p), dtype=np.float64)])
+    b = x * x + y * y
+    try:
+        sol, _, _, _ = np.linalg.lstsq(A, b, rcond=None)
+    except np.linalg.LinAlgError:
+        return None
+    cx, cy, c0 = float(sol[0]), float(sol[1]), float(sol[2])
+    r2 = c0 + cx * cx + cy * cy
+    if r2 <= 1e-18:
+        return None
+    r = math.sqrt(r2)
+    center = np.array([cx, cy], dtype=np.float64)
+    rs = np.linalg.norm(p - center[None, :], axis=1)
+    max_rel = float(np.max(np.abs(rs - r)) / max(r, 1e-12))
+    return center, r, max_rel
+
+
+def _detect_circular_arc_run(loop_2d: np.ndarray) -> tuple[list[int], list[int], np.ndarray, float] | None:
+    """Detect a single contiguous circular outer arc (>= 10 verts, >= 90 deg) on a CCW 2D loop.
+
+    Returns (arc_indices_ccw, slot_indices_ccw, center_2d, radius) or None.
+    """
+    p = np.asarray(loop_2d, dtype=np.float64).reshape(-1, 2)
+    n = len(p)
+    if n < 16:
+        return None
+
+    # Mark vertices with smooth strictly convex turning angles (0.4..25 deg) and balanced adjacent edges
+    smooth_arc = np.zeros(n, dtype=bool)
+    for i in range(n):
+        e1 = p[i] - p[(i - 1) % n]
+        e2 = p[(i + 1) % n] - p[i]
+        l1 = float(np.linalg.norm(e1))
+        l2 = float(np.linalg.norm(e2))
+        if l1 <= 1e-12 or l2 <= 1e-12:
+            continue
+        if max(l1, l2) / min(l1, l2) > 2.6:
+            continue
+        cross = float(e1[0] * e2[1] - e1[1] * e2[0])
+        dot = float(e1[0] * e2[0] + e1[1] * e2[1])
+        ang_deg = math.degrees(math.atan2(cross, dot))
+        if 0.35 <= ang_deg <= 25.0:
+            smooth_arc[i] = True
+
+    if int(smooth_arc.sum()) < 10:
+        return None
+
+    # Find longest contiguous cyclic run of True in smooth_arc
+    doubled = np.concatenate([smooth_arc, smooth_arc])
+    best_start = -1
+    best_len = 0
+    cur_start = -1
+    cur_len = 0
+    for idx in range(2 * n):
+        if doubled[idx]:
+            if cur_len == 0:
+                cur_start = idx
+            cur_len += 1
+            if cur_len > best_len and cur_len <= n:
+                best_len = cur_len
+                best_start = cur_start
+        else:
+            cur_len = 0
+    if best_len < 10 or best_start < 0:
+        return None
+
+    seed_idxs = [(best_start + k) % n for k in range(best_len)]
+    fit = _fit_circle_2d_kasa(p[seed_idxs])
+    if fit is None:
+        return None
+    center, radius, max_rel = fit
+    if max_rel > 0.055 or radius <= 1e-9:
+        return None
+
+    # Extend the arc run outward at both ends to include boundary endpoints sitting on the same circle
+    s_idx = best_start % n
+    e_idx = (best_start + best_len - 1) % n
+    arc_len = best_len
+    for _ in range(4):
+        prev_i = (s_idx - 1) % n
+        if arc_len < n - 3 and abs(float(np.linalg.norm(p[prev_i] - center)) - radius) <= 0.055 * radius:
+            s_idx = prev_i
+            arc_len += 1
+        else:
+            break
+    for _ in range(4):
+        next_i = (e_idx + 1) % n
+        if arc_len < n - 3 and abs(float(np.linalg.norm(p[next_i] - center)) - radius) <= 0.055 * radius:
+            e_idx = next_i
+            arc_len += 1
+        else:
+            break
+
+    if arc_len < 12 or arc_len > n - 3:
+        return None
+
+    arc_idxs = [(s_idx + k) % n for k in range(arc_len)]
+    slot_idxs = [(s_idx + k) % n for k in range(arc_len, n)]
+
+    # Verify total swept angle of the circular arc >= 90 deg and monotonic CCW
+    rel = p[arc_idxs] - center[None, :]
+    angs = np.arctan2(rel[:, 1], rel[:, 0])
+    total_sweep = 0.0
+    for k in range(len(angs) - 1):
+        da = float(angs[k + 1] - angs[k])
+        while da <= -math.pi:
+            da += 2.0 * math.pi
+        while da > math.pi:
+            da -= 2.0 * math.pi
+        total_sweep += da
+    if math.degrees(total_sweep) < 85.0:
+        return None
+    return arc_idxs, slot_idxs, center, radius
+
+
+def rebuild_concentric_dome_cap(
+    bm,
+    ref_bvh=None,
+    sharp_deg: float = 30.0,
+    max_dev_mm: float = 0.025,
+    unit_scale: str | float | None = "meters",
+    mm_per_unit: float | None = None,
+    min_inner_segs: int = 8,
+    preserve_uvs: bool = True,
+) -> dict:
+    """Detect domed/curved rotational caps (with or without recessed cross/hex/through slots)
+    and rebuild them with smooth human-SubD concentric radial rings & uniform polar-to-quad
+    diamond step-downs (BVH-clamped <= `max_dev_mm`, 0 n-gons, 0 slivers).
+
+    Handles:
+      - Full 360-deg curved rotational dome caps (solid or with a central recessed '+'/hex/bore hole)
+      - Slotted/notched rotational dome halves (e.g., combo slotted+Phillips pan-head fasteners)
+
+    Returns:
+        Dict with ``caps_rebuilt``, ``full_domes_rebuilt``, ``slotted_domes_rebuilt``,
+        ``faces_before``, ``faces_after``, ``max_dev_mm``.
+    """
+    import bmesh  # noqa: PLC0415
+    from mathutils import Vector  # noqa: PLC0415
+    from mathutils.bvhtree import BVHTree  # noqa: PLC0415
+
+    if mm_per_unit is None:
+        mm_per_u = unit_scale_mod.resolve_mm_per_unit(unit_scale=unit_scale or "meters")
+    else:
+        mm_per_u = float(mm_per_unit)
+    max_dev_u = float(max_dev_mm) / max(mm_per_u, 1e-9)
+
+    bm.normal_update()
+    bm.verts.index_update()
+    bm.faces.index_update()
+    if len(bm.faces) < 12:
+        return {
+            "caps_rebuilt": 0,
+            "full_domes_rebuilt": 0,
+            "slotted_domes_rebuilt": 0,
+            "faces_before": len(bm.faces),
+            "faces_after": len(bm.faces),
+            "max_dev_mm": 0.0,
+        }
+
+    owns_bvh = ref_bvh is None
+    if ref_bvh is None:
+        ref_bvh = BVHTree.FromBMesh(bm)
+
+    cos_sharp = math.cos(math.radians(float(sharp_deg)))
+    uv_layers = list(bm.loops.layers.uv) if preserve_uvs else []
+    faces_before_total = len(bm.faces)
+
+    # Partition bm.faces into smooth patches delimited by sharp/seam/material/boundary edges
+    visited = set()
+    patches: list[tuple[list, int]] = []
+    for seed in bm.faces:
+        if not seed.is_valid or seed in visited or seed.normal.length < 0.5:
+            continue
+        m0 = seed.material_index
+        q = deque([seed])
+        visited.add(seed)
+        cl = []
+        while q:
+            cf = q.popleft()
+            cl.append(cf)
+            for e in cf.edges:
+                if e.is_boundary or not e.smooth or e.seam or len(e.link_faces) != 2:
+                    continue
+                of = e.link_faces[0] if e.link_faces[1] == cf else e.link_faces[1]
+                if (
+                    of not in visited
+                    and of.is_valid
+                    and of.material_index == m0
+                    and of.normal.length > 0.5
+                    and of.normal.dot(cf.normal) >= cos_sharp
+                ):
+                    visited.add(of)
+                    q.append(of)
+        if len(cl) >= 12:
+            patches.append((cl, m0))
+
+    caps_rebuilt = 0
+    full_rebuilt = 0
+    slotted_rebuilt = 0
+    observed_max_dev_u = 0.0
+
+    for cl_faces, m0 in patches:
+        if any(not f.is_valid for f in cl_faces):
+            continue
+
+        # Measure curvature spread and area-weighted mean dome axis
+        n_sum = Vector((0.0, 0.0, 0.0))
+        for f in cl_faces:
+            n_sum += f.normal * max(f.calc_area(), 1e-12)
+        if n_sum.length <= 1e-12:
+            continue
+        cap_axis = n_sum.normalized()
+        cap_axis_np = np.array(tuple(cap_axis), dtype=np.float64)
+
+        min_dot = min(float(f.normal.normalized().dot(cap_axis)) for f in cl_faces if f.normal.length > 0.5)
+        max_spread_deg = math.degrees(math.acos(max(-1.0, min(1.0, min_dot))))
+        # Must be a curved/domed cap (not a flat plate and not a full cylinder barrel wrapping past 95 deg)
+        if max_spread_deg < 6.0 or min_dot < -0.05:
+            continue
+
+        # Extract directed boundary loops of this smooth patch using BMVert handles
+        cl_set = set(cl_faces)
+        dir_edges: list[tuple[object, object]] = []
+        adj_v: dict[object, list[object]] = {}
+        for f in cl_faces:
+            for l in f.loops:
+                e = l.edge
+                if sum(lf in cl_set for lf in e.link_faces) == 1:
+                    va, vb = l.vert, l.link_loop_next.vert
+                    dir_edges.append((va, vb))
+                    adj_v.setdefault(va, []).append(vb)
+
+        used_de = set()
+        bm_loops: list[list[object]] = []
+        for sa, sb in dir_edges:
+            if (sa, sb) in used_de:
+                continue
+            lp = [sa]
+            ca, cb = sa, sb
+            guard = 0
+            while guard < len(dir_edges) + 4:
+                guard += 1
+                used_de.add((ca, cb))
+                if cb == sa:
+                    break
+                lp.append(cb)
+                nxts = [nb for nb in adj_v.get(cb, ()) if (cb, nb) not in used_de]
+                if not nxts:
+                    lp = []
+                    break
+                ca, cb = cb, nxts[0]
+            if len(lp) >= 3 and cb == sa:
+                bm_loops.append(lp)
+
+        if len(bm_loops) not in (1, 2):
+            continue
+
+        # Orthonormal 2D projection frame perpendicular to cap_axis
+        all_patch_verts = list({v for f in cl_faces for v in f.verts})
+        pts_all = np.array([tuple(v.co) for v in all_patch_verts], dtype=np.float64)
+        origin = pts_all.mean(axis=0)
+        ref_v = np.array([1.0, 0.0, 0.0]) if abs(cap_axis_np[0]) < 0.9 else np.array([0.0, 1.0, 0.0])
+        u_axis = np.cross(cap_axis_np, ref_v)
+        u_axis /= max(float(np.linalg.norm(u_axis)), 1e-12)
+        v_axis = np.cross(cap_axis_np, u_axis)
+        v_axis /= max(float(np.linalg.norm(v_axis)), 1e-12)
+
+        def _proj2(vlist) -> np.ndarray:
+            arr = np.array([tuple(v.co) for v in vlist], dtype=np.float64)
+            return np.column_stack([(arr - origin) @ u_axis, (arr - origin) @ v_axis])
+
+        loop_2ds = [_proj2(lp) for lp in bm_loops]
+        loop_areas = [_signed_area_2d(l2) for l2 in loop_2ds]
+
+        # Ensure outer loop has positive (CCW) signed area
+        if max(loop_areas) <= 1e-12:
+            v_axis = -v_axis
+            cap_axis_np = -cap_axis_np
+            cap_axis = Vector(tuple(cap_axis_np))
+            loop_2ds = [_proj2(lp) for lp in bm_loops]
+            loop_areas = [_signed_area_2d(l2) for l2 in loop_2ds]
+
+        outer_candidates = [i for i, a in enumerate(loop_areas) if a > 1e-12]
+        inner_candidates = [i for i, a in enumerate(loop_areas) if a < -1e-12]
+        if len(outer_candidates) != 1:
+            continue
+        oi = outer_candidates[0]
+        outer_bm = bm_loops[oi]
+        outer_2d = loop_2ds[oi]
+        inner_bm = bm_loops[inner_candidates[0]] if len(inner_candidates) == 1 else None
+        inner_2d = loop_2ds[inner_candidates[0]] if len(inner_candidates) == 1 else None
+
+        # Check dome height rise along cap_axis (exclude flat caps handled elsewhere)
+        axial_vals = (pts_all - origin) @ cap_axis_np
+        h_min, h_max = float(axial_vals.min()), float(axial_vals.max())
+        ext_2d = outer_2d.max(axis=0) - outer_2d.min(axis=0)
+        span_2d = max(float(ext_2d.max()), 1e-9)
+        if (h_max - h_min) < 0.015 * span_2d:
+            continue
+
+        # Determine if this patch is a FULL 360-deg circular dome cap OR a SLOTTED rotational dome half
+        center_full = outer_2d.mean(axis=0)
+        rs_full = np.linalg.norm(outer_2d - center_full[None, :], axis=1)
+        r_mean_full = float(rs_full.mean())
+        cv_full = float(rs_full.std() / max(r_mean_full, 1e-12))
+        outer_axial_span = float(np.ptp((np.array([tuple(v.co) for v in outer_bm]) - origin) @ cap_axis_np))
+        is_full_circle = (
+            len(outer_bm) >= 12
+            and cv_full <= 0.12
+            and outer_axial_span <= 0.25 * max(r_mean_full, 1e-9)
+        )
+
+        candidates_2d: list[tuple[dict, list[object], str]] = []
+
+        if is_full_circle:
+            bnd_full = list(outer_bm) + (list(inner_bm) if inner_bm is not None else [])
+            for ex_rings, c_rat in ((0, 0.20), (1, 0.15), (2, 0.12), (3, 0.10)):
+                try:
+                    cand_full = build_concentric_polar_cap_2d(
+                        outer_2d,
+                        inner_loop_2d=inner_2d,
+                        min_inner_segs=min_inner_segs,
+                        collar_ratio=c_rat,
+                        max_step_levels=4,
+                        extra_mid_rings=ex_rings,
+                    )
+                except ValueError:
+                    cand_full = None
+                if cand_full is not None and cand_full["faces"]:
+                    candidates_2d.append((cand_full, bnd_full, "full"))
+        elif inner_bm is None and len(cl_faces) >= 24 and max_spread_deg >= 10.0:
+            arc_det = _detect_circular_arc_run(outer_2d)
+            if arc_det is not None:
+                arc_idxs, slot_idxs, c_arc, _r_arc = arc_det
+                arc_2d = outer_2d[arc_idxs]
+                slot_2d = outer_2d[slot_idxs]
+                bnd_sl = [outer_bm[i] for i in arc_idxs] + [outer_bm[i] for i in slot_idxs]
+                # Choose concentric ring count so curvature per ring >= 5 deg (0 flat_waste) and <= max_dev_mm
+                est_rings = max(5, min(7, int(round(max_spread_deg / 7.5))))
+                for n_try in (est_rings, est_rings + 1, max(4, est_rings - 1), est_rings + 2):
+                    cand_sl = _build_slotted_dome_half_2d(arc_2d, slot_2d, c_arc, n_rings=n_try, smooth_iters=6)
+                    if cand_sl is not None and cand_sl["faces"]:
+                        candidates_2d.append((cand_sl, bnd_sl, "slotted"))
+
+        if not candidates_2d:
+            continue
+
+        # Build local BVH strictly from this smooth dome patch so raycasts land ONLY on this dome surface!
+        bm_patch = bmesh.new()
+        pv_map = {}
+        for f in cl_faces:
+            bvs = []
+            for v in f.verts:
+                nv = pv_map.get(v)
+                if nv is None:
+                    nv = bm_patch.verts.new(v.co)
+                    pv_map[v] = nv
+                bvs.append(nv)
+            try:
+                bm_patch.faces.new(bvs)
+            except ValueError:
+                pass
+        bm_patch.normal_update()
+        patch_bvh = BVHTree.FromBMesh(bm_patch)
+        bm_patch.free()
+
+        ray_pad = max(h_max - h_min, span_2d) * 0.5 + 1e-4
+        del_edges = {e for f in cl_faces for e in f.edges if all(lf in cl_set for lf in e.link_faces)}
+
+        # Evaluate candidate ring counts in order (fewest rings first -> picks cleanest zero-sliver <= max_dev_mm cap!)
+        chosen_bundle = None
+        for topo_2d, bnd_bm_order, mode_tag in candidates_2d:
+            n_bnd = len(bnd_bm_order)
+            verts_2d = topo_2d["verts_2d"]
+            new_verts_3d: dict[int, Vector] = {}
+            proj_ok = True
+            patch_max_dev = 0.0
+
+            for vid in range(n_bnd, len(verts_2d)):
+                p2 = verts_2d[vid]
+                p_plane = origin + u_axis * float(p2[0]) + v_axis * float(p2[1])
+                ray_orig = Vector(tuple(p_plane + cap_axis_np * (h_max + ray_pad)))
+                loc, _hn, _hi, _dist = patch_bvh.ray_cast(ray_orig, -cap_axis)
+                if loc is None:
+                    ray_orig_lo = Vector(tuple(p_plane + cap_axis_np * (h_min - ray_pad)))
+                    loc, _hn, _hi, _dist = patch_bvh.ray_cast(ray_orig_lo, cap_axis)
+                if loc is None:
+                    loc, _hn, _hi, _dist = patch_bvh.find_nearest(
+                        Vector(tuple(p_plane + cap_axis_np * (0.5 * (h_min + h_max))))
+                    )
+                if loc is None:
+                    proj_ok = False
+                    break
+                _rl, _rn, _ri, rdist = ref_bvh.find_nearest(loc)
+                if rdist is None or rdist > max_dev_u:
+                    proj_ok = False
+                    break
+                if rdist > patch_max_dev:
+                    patch_max_dev = float(rdist)
+                new_verts_3d[vid] = loc.copy()
+
+            if not proj_ok:
+                continue
+
+            # 6 iterations of 3D dome-surface Laplacian relaxation locked to patch_bvh
+            all_3d: dict[int, np.ndarray] = {
+                i: np.array(tuple(bnd_bm_order[i].co), dtype=np.float64) for i in range(n_bnd)
+            }
+            for vid, vec in new_verts_3d.items():
+                all_3d[vid] = np.array(tuple(vec), dtype=np.float64)
+
+            new_faces_vids = list(topo_2d["faces"])
+            collar_vset = set(topo_2d.get("collar_loop", ()))
+            int_adj: dict[int, set[int]] = {}
+            int_faces_of: dict[int, list[tuple[int, ...]]] = {}
+            for fp in new_faces_vids:
+                mp = len(fp)
+                for k in range(mp):
+                    a, b = fp[k], fp[(k + 1) % mp]
+                    if a >= n_bnd:
+                        int_adj.setdefault(a, set()).add(b)
+                        int_faces_of.setdefault(a, []).append(fp)
+                    if b >= n_bnd:
+                        int_adj.setdefault(b, set()).add(a)
+
+            for _rx in range(6):
+                for vid, nbs in int_adj.items():
+                    if not nbs or vid in collar_vset:
+                        continue
+                    avg = np.mean([all_3d[nb] for nb in nbs], axis=0)
+                    cand_3d = 0.45 * all_3d[vid] + 0.55 * avg
+                    loc, _hn, _hi, _d = patch_bvh.find_nearest(Vector(tuple(cand_3d)))
+                    if loc is None:
+                        continue
+                    _rl, _rn, _ri, rd = ref_bvh.find_nearest(loc)
+                    if rd is None or rd > max_dev_u:
+                        continue
+                    # Reject any relaxation step that would fold/invert an incident face
+                    old_p = all_3d[vid]
+                    new_p = np.array(tuple(loc), dtype=np.float64)
+                    all_3d[vid] = new_p
+                    fold_bad = False
+                    for fp in int_faces_of.get(vid, ()):
+                        p3 = [all_3d[i] for i in fp]
+                        for ti in range(1, len(p3) - 1):
+                            fn = np.cross(p3[ti] - p3[0], p3[ti + 1] - p3[0])
+                            fl = float(np.linalg.norm(fn))
+                            if fl <= 1e-14 or float(np.dot(fn / fl, cap_axis_np)) <= 0.15:
+                                fold_bad = True
+                                break
+                        if fold_bad:
+                            break
+                    if fold_bad:
+                        all_3d[vid] = old_p
+                    else:
+                        new_verts_3d[vid] = loc.copy()
+
+            # Split any rare corner sliver quad along its best diagonal
+            final_faces_vids = []
+            faces_ok = True
+            for fp in new_faces_vids:
+                p3 = [all_3d[i] for i in fp]
+                if _poly_is_sliver_3d(p3):
+                    if len(fp) == 4:
+                        split_ok = False
+                        for t1, t2 in (
+                            ((fp[0], fp[1], fp[2]), (fp[0], fp[2], fp[3])),
+                            ((fp[1], fp[2], fp[3]), (fp[1], fp[3], fp[0])),
+                        ):
+                            if not _tri_is_sliver_3d(all_3d[t1[0]], all_3d[t1[1]], all_3d[t1[2]]) and not _tri_is_sliver_3d(
+                                all_3d[t2[0]], all_3d[t2[1]], all_3d[t2[2]]
+                            ):
+                                final_faces_vids.extend([t1, t2])
+                                split_ok = True
+                                break
+                        if not split_ok:
+                            faces_ok = False
+                            break
+                    else:
+                        faces_ok = False
+                        break
+                else:
+                    final_faces_vids.append(fp)
+
+            if faces_ok:
+                new_faces_vids = final_faces_vids
+                for fp in new_faces_vids:
+                    p3 = [all_3d[i] for i in fp]
+                    cent3 = Vector(tuple(np.mean(p3, axis=0)))
+                    _cl, _cn, _ci, cdist = ref_bvh.find_nearest(cent3)
+                    if cdist is None or cdist > max_dev_u:
+                        faces_ok = False
+                        break
+                    if cdist > patch_max_dev:
+                        patch_max_dev = float(cdist)
+                    # Also verify non-boundary/non-collar edge midpoints stay within max_dev_u
+                    mp_n = len(p3)
+                    for ek in range(mp_n):
+                        ea, eb = fp[ek], fp[(ek + 1) % mp_n]
+                        if (ea < n_bnd and eb < n_bnd) or (ea in collar_vset and eb in collar_vset):
+                            continue
+                        mid3 = Vector(tuple(0.5 * (p3[ek] + p3[(ek + 1) % mp_n])))
+                        _ml, _mn, _mi, mdist = ref_bvh.find_nearest(mid3)
+                        if mdist is None or mdist > max_dev_u:
+                            faces_ok = False
+                            break
+                        if mdist > patch_max_dev:
+                            patch_max_dev = float(mdist)
+                    if not faces_ok:
+                        break
+                    fn = np.cross(p3[1] - p3[0], p3[2] - p3[0])
+                    fl = float(np.linalg.norm(fn))
+                    if fl <= 1e-14 or float(np.dot(fn / fl, cap_axis_np)) <= 0.05:
+                        faces_ok = False
+                        break
+            if not faces_ok:
+                continue
+
+            # Verify reverse Hausdorff (every original dome patch vertex -> new rebuilt patch <= max_dev_u)
+            max_vid_used = max(all_3d.keys()) + 1
+            poly_verts = [
+                tuple(all_3d[i]) if i in all_3d else (0.0, 0.0, 0.0) for i in range(max_vid_used)
+            ]
+            new_patch_bvh = BVHTree.FromPolygons(poly_verts, new_faces_vids)
+            rev_ok = True
+            for orig_v in all_patch_verts:
+                _nl, _nn, _ni, ndist = new_patch_bvh.find_nearest(orig_v.co)
+                if ndist is None or ndist > max_dev_u:
+                    rev_ok = False
+                    break
+                if ndist > patch_max_dev:
+                    patch_max_dev = float(ndist)
+            del new_patch_bvh
+            if not rev_ok:
+                continue
+
+            # Verify no edge conflict with existing non-patch edges
+            bnd_edges_ok = True
+            for fp in new_faces_vids:
+                mp = len(fp)
+                for k in range(mp):
+                    a, b = fp[k], fp[(k + 1) % mp]
+                    if a < n_bnd and b < n_bnd:
+                        va, vb = bnd_bm_order[a], bnd_bm_order[b]
+                        ex = bm.edges.get((va, vb))
+                        if ex is not None and ex not in del_edges and not any(lf in cl_set for lf in ex.link_faces):
+                            bnd_edges_ok = False
+                            break
+                if not bnd_edges_ok:
+                    break
+            if not bnd_edges_ok:
+                continue
+
+            chosen_bundle = (topo_2d, bnd_bm_order, mode_tag, verts_2d, new_verts_3d, new_faces_vids, patch_max_dev)
+            break
+
+        if chosen_bundle is None:
+            continue
+        topo_2d, bnd_bm_order, mode_tag, verts_2d, new_verts_3d, new_faces_vids, patch_max_dev = chosen_bundle
+        n_bnd = len(bnd_bm_order)
+
+        # Capture original 2D triangles + UVs for exact UV preservation
+        tri_2d_list = []
+        tri_uv_lists = [[] for _ in uv_layers]
+        if uv_layers:
+            for f in cl_faces:
+                fl = list(f.loops)
+                p_f = np.array(
+                    [
+                        [
+                            float(np.dot(np.array(lp.vert.co) - origin, u_axis)),
+                            float(np.dot(np.array(lp.vert.co) - origin, v_axis)),
+                        ]
+                        for lp in fl
+                    ],
+                    dtype=np.float64,
+                )
+                for k in range(1, len(fl) - 1):
+                    tri_2d_list.append([p_f[0], p_f[k], p_f[k + 1]])
+                    for ui, uvl in enumerate(uv_layers):
+                        tri_uv_lists[ui].append([tuple(fl[0][uvl].uv), tuple(fl[k][uvl].uv), tuple(fl[k + 1][uvl].uv)])
+        tri_2d_arr = np.asarray(tri_2d_list, dtype=np.float64) if tri_2d_list else np.zeros((0, 3, 2))
+        tri_uv_arrs = [np.asarray(ul, dtype=np.float64) for ul in tri_uv_lists]
+
+        # Atomically replace patch faces & interior verts
+        bnd_set = set(bnd_bm_order)
+        int_drop = [v for v in all_patch_verts if v not in bnd_set]
+        sm_flag = any(f.smooth for f in cl_faces)
+
+        # Create new interior BMVerts first
+        vmap: dict[int, object] = {i: bnd_bm_order[i] for i in range(n_bnd)}
+        created_verts = []
+        for vid in range(n_bnd, len(verts_2d)):
+            nv = bm.verts.new(new_verts_3d[vid])
+            vmap[vid] = nv
+            created_verts.append(nv)
+
+        new_bm_polys = [tuple(vmap[i] for i in fp) for fp in new_faces_vids]
+        ok_rep = _atomic_replace_faces_bm(bm, list(cl_faces), new_bm_polys, m0, sm_flag, [], drop_verts=int_drop)
+        if not ok_rep:
+            for nv in created_verts:
+                if nv.is_valid and not nv.link_faces:
+                    bm.verts.remove(nv)
+            continue
+
+        # Re-apply exact interpolated UVs onto newly created dome faces
+        if uv_layers:
+            uv_cache: dict[int, list[tuple[float, float]]] = {}
+            inv_vmap = {bmv: vid for vid, bmv in vmap.items()}
+            created_vset = set(vmap.values())
+            for f in bm.faces:
+                if not f.is_valid or f.material_index != m0:
+                    continue
+                if all(v in created_vset for v in f.verts) and any(v in created_verts for v in f.verts):
+                    for lp in f.loops:
+                        vid = inv_vmap.get(lp.vert)
+                        if vid is None:
+                            continue
+                        uvs = uv_cache.get(vid)
+                        if uvs is None:
+                            uvs = _sample_uv_barycentric(verts_2d[vid], tri_2d_arr, tri_uv_arrs)
+                            uv_cache[vid] = uvs
+                        for uvl, uv_xy in zip(uv_layers, uvs):
+                            lp[uvl].uv = uv_xy
+
+        caps_rebuilt += 1
+        if mode_tag == "full":
+            full_rebuilt += 1
+        else:
+            slotted_rebuilt += 1
+        if patch_max_dev > observed_max_dev_u:
+            observed_max_dev_u = patch_max_dev
+
+    _clean_wire_edges_bm(bm)
+    bm.normal_update()
+    if owns_bvh:
+        del ref_bvh
+
+    return {
+        "caps_rebuilt": caps_rebuilt,
+        "full_domes_rebuilt": full_rebuilt,
+        "slotted_domes_rebuilt": slotted_rebuilt,
+        "faces_before": faces_before_total,
+        "faces_after": len(bm.faces),
+        "max_dev_mm": round(observed_max_dev_u * mm_per_u, 5),
+    }
+
+
+def rebuild_concentric_dome_caps(
+    obj,
+    sharp_deg: float = 30.0,
+    max_dev_mm: float = 0.025,
+    unit_scale: str | float | None = "meters",
+    mm_per_unit: float | None = None,
+    min_inner_segs: int = 8,
+    preserve_uvs: bool = True,
+    sync_seams: bool = True,
+) -> dict:
+    """Object-level wrapper around `rebuild_concentric_dome_cap` for Blender mesh objects."""
+    import bmesh  # noqa: PLC0415
+
+    bm = bmesh.new()
+    bm.from_mesh(obj.data)
+    bm.normal_update()
+    _mark_sharp_and_seams(bm, sharp_deg=sharp_deg)
+    res = rebuild_concentric_dome_cap(
+        bm,
+        ref_bvh=None,
+        sharp_deg=sharp_deg,
+        max_dev_mm=max_dev_mm,
+        unit_scale=unit_scale,
+        mm_per_unit=mm_per_unit,
+        min_inner_segs=min_inner_segs,
+        preserve_uvs=preserve_uvs,
+    )
+    if sync_seams:
+        _mark_sharp_and_seams(bm, sharp_deg=sharp_deg)
+    bm.to_mesh(obj.data)
+    bm.free()
+    if len(obj.data.polygons):
+        obj.data.polygons.foreach_set("use_smooth", [True] * len(obj.data.polygons))
+    obj.data.update()
+    return res
+
+
 def clean_planar_islands_and_poles(
     obj,
     flat_deg: float = 0.95,
@@ -5307,6 +6887,9 @@ def clean_planar_islands_and_poles(
     islands_removed = 0
     strips_removed = 0
     pruned_verts = 0
+    domes_rebuilt = 0
+    endcaps_aligned = 0
+    verts_relaxed = 0
 
     def _flat_vert_share() -> float:
         cos_a = math.cos(math.radians(1.0))
@@ -5323,6 +6906,20 @@ def clean_planar_islands_and_poles(
                 fw += 1
         return fw / nv
 
+    # Wave B1 / v3 Step 1b: Rebuild curved rotational dome caps (solid, recessed '+'/hex, or slotted)
+    # with clean human-SubD concentric rings BEFORE any flat-island or greedy vertex pruning!
+    dome_res = rebuild_concentric_dome_cap(
+        bm,
+        ref_bvh=ref_bvh,
+        sharp_deg=sharp_deg,
+        max_dev_mm=max_dev_mm,
+        mm_per_unit=mm_per_u,
+        preserve_uvs=True,
+    )
+    domes_rebuilt = int(dome_res.get("caps_rebuilt", 0))
+    if domes_rebuilt > 0:
+        _mark_sharp_and_seams(bm, sharp_deg=sharp_deg)
+
     if loops_first:
         loops_dissolved += _dissolve_coplanar_loops_bvh(
             bm,
@@ -5335,6 +6932,19 @@ def clean_planar_islands_and_poles(
             max_star_rate=0.018,
         )
         if _flat_vert_share() <= 0.05:
+            try:
+                import retopo_hardsurface as _rhs  # noqa: PLC0415
+
+                ec_r = _rhs.align_bevel_endcap_loops(
+                    bm, flat_deg=flat_deg, sharp_deg=sharp_deg, max_dev_mm=max_dev_mm, mm_per_unit=mm_per_u
+                )
+                endcaps_aligned += int(ec_r.get("endcaps_aligned", 0))
+                rx_r = _rhs.relax_quad_flow_tangential(
+                    bm, bvh=ref_bvh, iters=3, max_dev_mm=min(0.02, max_dev_mm), mm_per_unit=mm_per_u
+                )
+                verts_relaxed += int(rx_r.get("verts_relaxed", 0))
+            except Exception:  # noqa: BLE001
+                pass
             _clean_wire_edges_bm(bm)
             bm.normal_update()
             sharp_count, seam_count = _mark_sharp_and_seams(bm, sharp_deg=sharp_deg) if sync_seams else (0, 0)
@@ -5353,11 +6963,15 @@ def clean_planar_islands_and_poles(
                 "loop_edges_dissolved": loops_dissolved,
                 "tris_joined": tris_joined,
                 "poles_fixed": poles_fixed,
+                "domes_rebuilt": domes_rebuilt,
+                "endcaps_aligned": endcaps_aligned,
+                "verts_relaxed": verts_relaxed,
                 "sharp_edges": sharp_count,
                 "seam_edges": seam_count,
             }
 
     # 2. Clean single-loop coplanar flat islands first while quad headroom is high
+    # (includes Wave B1 rail-aligned bevel end-cap candidate!)
     islands_removed = _clean_single_loop_islands_bvh(
         bm, ref_bvh, mm_per_unit=mm_per_u, max_dev_mm=max_dev_mm, flat_deg=flat_deg, max_rim=200, min_quad_rate=0.76
     )
@@ -5365,7 +6979,14 @@ def clean_planar_islands_and_poles(
     # 3. Iterative open flat quad-strip dissolve + island cleanup + tri pairing + flat-vert prune + pole offload
     for _ in range(4):
         s1 = _dissolve_flat_quad_strips_qt_bvh(
-            bm, ref_bvh, mm_per_unit=mm_per_u, max_dev_mm=max_dev_mm, flat_deg=flat_deg, min_chain_len=3, max_passes=48
+            bm,
+            ref_bvh,
+            mm_per_unit=mm_per_u,
+            max_dev_mm=max_dev_mm,
+            flat_deg=flat_deg,
+            min_chain_len=3,
+            max_passes=48,
+            min_quad_rate=0.760,
         )
         i1 = _clean_single_loop_islands_bvh(
             bm, ref_bvh, mm_per_unit=mm_per_u, max_dev_mm=max_dev_mm, flat_deg=flat_deg, max_rim=200, min_quad_rate=0.752
@@ -5402,14 +7023,21 @@ def clean_planar_islands_and_poles(
     if _flat_vert_share() > 0.095:
         for _ in range(3):
             s2 = _dissolve_flat_quad_strips_qt_bvh(
-                bm, ref_bvh, mm_per_unit=mm_per_u, max_dev_mm=max_dev_mm, flat_deg=flat_deg, min_chain_len=2, max_passes=24
+                bm,
+                ref_bvh,
+                mm_per_unit=mm_per_u,
+                max_dev_mm=max_dev_mm,
+                flat_deg=flat_deg,
+                min_chain_len=2,
+                max_passes=24,
+                min_quad_rate=0.7505,
             )
             q2 = _pair_isolated_tris_atomic(bm, flat_deg=flat_deg, sharp_deg=sharp_deg, max_iters=120)
             i2 = _clean_single_loop_islands_bvh(
-                bm, ref_bvh, mm_per_unit=mm_per_u, max_dev_mm=max_dev_mm, flat_deg=flat_deg, max_rim=200, min_quad_rate=0.7505
+                bm, ref_bvh, mm_per_unit=mm_per_u, max_dev_mm=max_dev_mm, flat_deg=flat_deg, max_rim=200, min_quad_rate=0.7501
             )
             p2 = _prune_flat_verts_bvh(
-                bm, ref_bvh, mm_per_unit=mm_per_u, max_dev_mm=max_dev_mm, flat_deg=flat_deg, min_quad_rate=0.7505, max_rounds=32
+                bm, ref_bvh, mm_per_unit=mm_per_u, max_dev_mm=max_dev_mm, flat_deg=flat_deg, min_quad_rate=0.7501, max_rounds=32
             )
             q3 = _pair_isolated_tris_atomic(bm, flat_deg=flat_deg, sharp_deg=sharp_deg, max_iters=120)
             strips_removed += s2
@@ -5418,6 +7046,52 @@ def clean_planar_islands_and_poles(
             tris_joined += q2 + q3
             if s2 + i2 + p2 + q2 + q3 == 0 or _flat_vert_share() <= 0.092:
                 break
+
+    # Wave B1 / v3 Step 6: Final guarded bevel end-cap alignment + tangential quad-flow relaxation
+    try:
+        import retopo_hardsurface as _rhs  # noqa: PLC0415
+
+        fw_pre = _flat_vert_share()
+        ng0, sl0, sp0, qr0 = _rhs._bmesh_audit_tuple(bm, sharp_deg=sharp_deg)
+        bm_ec = bm.copy()
+        ec_post = _rhs.align_bevel_endcap_loops(
+            bm_ec, flat_deg=flat_deg, sharp_deg=sharp_deg, max_dev_mm=max_dev_mm, mm_per_unit=mm_per_u
+        )
+        if ec_post.get("endcaps_aligned", 0) > 0:
+            ng1, sl1, sp1, qr1 = _rhs._bmesh_audit_tuple(bm_ec, sharp_deg=sharp_deg)
+            # Check flat_waste stays safely <= 0.092 (or <= fw_pre)
+            cos_a = math.cos(math.radians(1.0))
+            nv_ec = max(len(bm_ec.verts), 1)
+            fw_ec = sum(
+                1
+                for v in bm_ec.verts
+                if v.is_valid
+                and not v.is_boundary
+                and len(v.link_faces) >= 3
+                and v.link_faces[0].normal.length > 0.5
+                and all(f.normal.length > 0.5 and f.normal.dot(v.link_faces[0].normal) >= cos_a for f in v.link_faces[1:])
+            ) / nv_ec
+            if (
+                ng1 <= ng0
+                and sl1 <= sl0
+                and (sp1 <= sp0 + 1 or (sp1 / max(nv_ec, 1)) <= 0.015)
+                and (qr1 >= 0.755 or qr1 >= qr0 - 1e-4)
+                and (fw_ec <= 0.092 or fw_ec <= fw_pre + 0.002)
+            ):
+                bm.free()
+                bm = bm_ec
+                endcaps_aligned += int(ec_post.get("endcaps_aligned", 0))
+            else:
+                bm_ec.free()
+        else:
+            bm_ec.free()
+
+        rx_post = _rhs.relax_quad_flow_tangential(
+            bm, bvh=ref_bvh, iters=3, max_dev_mm=min(0.02, max_dev_mm), mm_per_unit=mm_per_u
+        )
+        verts_relaxed += int(rx_post.get("verts_relaxed", 0))
+    except Exception:  # noqa: BLE001
+        pass
 
     _clean_wire_edges_bm(bm)
     bm.normal_update()
@@ -5441,6 +7115,9 @@ def clean_planar_islands_and_poles(
         "loop_edges_dissolved": loops_dissolved,
         "tris_joined": tris_joined,
         "poles_fixed": poles_fixed,
+        "domes_rebuilt": domes_rebuilt,
+        "endcaps_aligned": endcaps_aligned,
+        "verts_relaxed": verts_relaxed,
         "sharp_edges": sharp_count,
         "seam_edges": seam_count,
     }
