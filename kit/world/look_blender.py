@@ -41,8 +41,140 @@ except ImportError:  # pragma: no cover - pure-Python test/import path outside B
     Vector = None
 
 ROUGH = {"Metal": 0.35, "DiamondPlate": 0.4, "Glass": 0.05, "Neon": 0.5, "SmoothPlastic": 0.3, "Plastic": 0.5,
-         "Ice": 0.1, "Marble": 0.25, "Granite": 0.6, "Slate": 0.75, "Concrete": 0.85, "Brick": 0.9, "Wood": 0.7,
-         "WoodPlanks": 0.75, "Grass": 0.95, "Sand": 0.95, "Fabric": 0.95, "Cobblestone": 0.85, "Pebble": 0.85}
+         "Ice": 0.1, "Marble": 0.25, "Granite": 0.6, "Slate": 0.75, "Basalt": 0.78, "Rock": 0.82,
+         "Concrete": 0.85, "Asphalt": 0.82, "Brick": 0.9, "Wood": 0.7, "WoodPlanks": 0.75,
+         "Grass": 0.95, "Sand": 0.95, "Fabric": 0.95, "Cobblestone": 0.85, "Pebble": 0.85}
+
+# Default CC0 AmbientCG scan mapping per Roblox Material for automatic triplanar PBR shading in look_blender.py.
+# Falls back cleanly to multi-scale procedural bump + roughness + AO when offline / uncached.
+PART_MATERIAL_SCANS = {
+    "Slate": {"scan": "Rock051", "tile_studs": 14.0, "normal_strength": 1.15, "tint_mix": 0.62},
+    "Rock": {"scan": "Rock051", "tile_studs": 14.0, "normal_strength": 1.15, "tint_mix": 0.62},
+    "Basalt": {"scan": "Rock064", "tile_studs": 14.0, "normal_strength": 1.25, "tint_mix": 0.65},
+    "Concrete": {"scan": "Concrete034", "tile_studs": 12.0, "normal_strength": 0.85, "tint_mix": 0.68},
+    "Asphalt": {"scan": "Concrete034", "tile_studs": 10.0, "normal_strength": 0.95, "tint_mix": 0.78},
+    "Metal": {"scan": "Metal049A", "tile_studs": 8.0, "normal_strength": 0.55, "tint_mix": 0.72},
+    "DiamondPlate": {"scan": "Metal050C", "tile_studs": 6.0, "normal_strength": 0.95, "tint_mix": 0.72},
+    "Brick": {"scan": "Bricks104", "tile_studs": 10.0, "normal_strength": 1.0, "tint_mix": 0.55},
+    "Wood": {"scan": "Wood049", "tile_studs": 10.0, "normal_strength": 0.75, "tint_mix": 0.58},
+    "WoodPlanks": {"scan": "Wood051", "tile_studs": 10.0, "normal_strength": 0.8, "tint_mix": 0.58},
+    "Granite": {"scan": "Granite001A", "tile_studs": 12.0, "normal_strength": 0.9, "tint_mix": 0.62},
+    "Cobblestone": {"scan": "Granite001A", "tile_studs": 10.0, "normal_strength": 1.0, "tint_mix": 0.6},
+    "Fabric": {"scan": "Fabric030", "tile_studs": 6.0, "normal_strength": 0.6, "tint_mix": 0.72},
+    "Grass": {"scan": "Grass004", "tile_studs": 16.0, "normal_strength": 0.7, "tint_mix": 0.55},
+}
+
+_HERE_LB = os.path.dirname(os.path.abspath(__file__))
+if _HERE_LB not in sys.path:
+    sys.path.insert(0, _HERE_LB)
+
+
+def parse_engine_config(argv):
+    """Parse --engine auto|cycles|eevee, --samples N, and --gpu / --cpu flags (pure-Python testable)."""
+    args = list(argv or [])
+    engine = "auto"
+    if "--engine" in args:
+        idx = args.index("--engine")
+        if idx + 1 < len(args):
+            engine = str(args[idx + 1]).strip().lower()
+    if engine not in ("auto", "cycles", "eevee"):
+        raise ValueError(f"Unknown --engine {engine!r} (expected auto, cycles, or eevee)")
+    samples = 64
+    if "--samples" in args:
+        idx = args.index("--samples")
+        if idx + 1 < len(args):
+            samples = max(4, int(args[idx + 1]))
+    prefer_gpu = "--cpu" not in args
+    return {"engine": engine, "samples": samples, "prefer_gpu": prefer_gpu}
+
+
+def resolve_part_scan_maps(roblox_mat, materials_dir=None, overrides=None):
+    """Resolve local CC0 PBR scan maps for a Roblox material name (or None when offline/uncached)."""
+    cfg = dict(PART_MATERIAL_SCANS.get(str(roblox_mat or "")) or {})
+    if isinstance(overrides, dict) and roblox_mat in overrides:
+        cfg["scan"] = overrides[roblox_mat]
+    scan_id = cfg.get("scan")
+    if not scan_id:
+        return None
+    try:
+        import trims_pbr  # noqa: PLC0415
+
+        found = trims_pbr.resolve_scan_maps(scan_id, materials_dir=materials_dir)
+    except Exception:  # noqa: BLE001
+        return None
+    if not found:
+        return None
+    out = dict(found)
+    out["tile_studs"] = float(cfg.get("tile_studs", 12.0))
+    out["normal_strength"] = float(cfg.get("normal_strength", 0.85))
+    out["tint_mix"] = float(cfg.get("tint_mix", 0.65))
+    return out
+
+
+def configure_render_engine(scene, engine_cfg):
+    """Configure Blender Cycles (OptiX/CUDA/HIP/Metal GPU + OIDN denoiser) or EEVEE cleanly.
+    Returns dict `{engine, device, backend, samples}`."""
+    want = engine_cfg.get("engine", "auto")
+    samples = int(engine_cfg.get("samples", 64))
+    prefer_gpu = bool(engine_cfg.get("prefer_gpu", True))
+
+    gpu_backend = None
+    if prefer_gpu and want in ("auto", "cycles"):
+        try:
+            prefs = bpy.context.preferences.addons["cycles"].preferences
+            for backend in ("OPTIX", "CUDA", "HIP", "ONEAPI", "METAL"):
+                try:
+                    prefs.compute_device_type = backend
+                    prefs.get_devices()
+                    gpu_devs = [d for d in prefs.devices if d.type == backend]
+                    if gpu_devs:
+                        for d in prefs.devices:
+                            d.use = d.type == backend
+                        gpu_backend = backend
+                        break
+                except Exception:  # noqa: BLE001
+                    continue
+        except Exception:  # noqa: BLE001
+            gpu_backend = None
+
+    use_cycles = (want == "cycles") or (want == "auto" and gpu_backend is not None)
+    if use_cycles:
+        scene.render.engine = "CYCLES"
+        scene.cycles.samples = samples
+        scene.cycles.use_adaptive_sampling = True
+        scene.cycles.adaptive_threshold = 0.025
+        scene.cycles.use_denoising = True
+        try:
+            scene.cycles.denoiser = "OPENIMAGEDENOISE"
+        except Exception:  # noqa: BLE001
+            pass
+        scene.cycles.max_bounces = 6
+        scene.cycles.diffuse_bounces = 3
+        scene.cycles.glossy_bounces = 3
+        scene.cycles.transmission_bounces = 4
+        scene.cycles.transparent_max_bounces = 8
+        scene.cycles.volume_bounces = 1
+        scene.cycles.sample_clamp_indirect = 8.0
+        if gpu_backend:
+            scene.cycles.device = "GPU"
+        else:
+            scene.cycles.device = "CPU"
+        return {"engine": "CYCLES", "device": scene.cycles.device, "backend": gpu_backend or "CPU", "samples": samples}
+
+    for eng in ("BLENDER_EEVEE_NEXT", "BLENDER_EEVEE"):
+        try:
+            scene.render.engine = eng
+            break
+        except TypeError:
+            continue
+    if hasattr(scene, "eevee"):
+        for prop, val in (("shadow_pool_size", "1024"), ("taa_render_samples", samples)):
+            if hasattr(scene.eevee, prop):
+                try:
+                    setattr(scene.eevee, prop, val)
+                except Exception:  # noqa: BLE001
+                    pass
+    return {"engine": scene.render.engine, "device": "GPU", "backend": "EEVEE", "samples": samples}
 C = Matrix(((1, 0, 0), (0, 0, -1), (0, 1, 0))) if Matrix is not None else None  # rbx -> blender basis
 # Roblox's mesh import turns an FBX 180 deg about Y and export_fbx pre-turns the data to cancel it: undo it here
 ROT_Z_180 = Matrix.Rotation(math.pi, 4, "Z") if Matrix is not None else None
@@ -559,11 +691,12 @@ def resolve_mesh_source(mesh_name, search_dirs, reg=None, hlod_manifest=None, st
         if bounds:
             native_size = bounds["size"]
 
-    # Resolve PBR trim sheet maps / texture
+    # Resolve full 5-channel PBR maps (`maps` dict from import_blender.py), trim sheet maps, or single texture
     tex_file = reg_entry.get("texture")
     tex_path = None
+    map_dirs = ([found_dir] if found_dir else []) + dirs
     if tex_file:
-        for d in ([found_dir] if found_dir else []) + dirs:
+        for d in map_dirs:
             cand = os.path.join(d, tex_file)
             if os.path.isfile(cand):
                 tex_path = cand.replace(os.sep, "/")
@@ -571,10 +704,30 @@ def resolve_mesh_source(mesh_name, search_dirs, reg=None, hlod_manifest=None, st
     trim_sheet = reg_entry.get("trim") or reg_entry.get("sheet")
     mod_style = reg_entry.get("style") or style
     pbr_maps = None
-    map_dirs = ([found_dir] if found_dir else []) + dirs
-    if isinstance(trim_sheet, str):
+    reg_maps = reg_entry.get("maps")
+    if isinstance(reg_maps, dict) and reg_maps:
+        resolved_maps = {}
+        for ch in ("color", "normal", "roughness", "metallic", "emissive"):
+            mf = reg_maps.get(ch)
+            if not mf:
+                continue
+            if os.path.isfile(mf):
+                resolved_maps[ch] = mf.replace(os.sep, "/")
+            else:
+                for d in map_dirs:
+                    cand = os.path.join(d, mf)
+                    if os.path.isfile(cand):
+                        resolved_maps[ch] = cand.replace(os.sep, "/")
+                        break
+        if resolved_maps:
+            pbr_maps = resolved_maps
+    if pbr_maps is None and isinstance(trim_sheet, str):
         pbr_maps = resolve_trim_maps(map_dirs, trim_sheet, style=mod_style)
-    elif found_fmt == "obj":
+    elif pbr_maps is None and isinstance(reg_entry.get("scan"), str):
+        scan_found = resolve_part_scan_maps(None, overrides={None: reg_entry["scan"]})
+        if scan_found:
+            pbr_maps = {k: scan_found[k] for k in ("color", "normal", "roughness") if scan_found.get(k)}
+    elif pbr_maps is None and found_fmt == "obj":
         # Auto-detect arch_kit primary/secondary trim sheet or hlod skyline atlas beside OBJ
         is_hlod = mesh_name.lower().startswith(("hlod_", "cell_", "horizon_"))
         if is_hlod:
@@ -592,30 +745,252 @@ def resolve_mesh_source(mesh_name, search_dirs, reg=None, hlod_manifest=None, st
         "pre_turned": found_fmt == "fbx",
         "pbr_maps": pbr_maps,
         "texture": tex_path,
+        "emissive": bool(reg_entry.get("emissive", False)),
         "foliage": bool(reg_entry.get("foliage", False)),
     }
 
 
-def material(name, rgb, mat, transparency):
-    key = f"{name}_{rgb}_{mat}_{transparency}"
+def _load_image_cached(path, non_color=False):
+    key = os.path.abspath(path)
+    for im in bpy.data.images:
+        if im.filepath and os.path.abspath(bpy.path.abspath(im.filepath)) == key:
+            if non_color:
+                im.colorspace_settings.name = "Non-Color"
+            return im
+    im = bpy.data.images.load(path)
+    if non_color:
+        im.colorspace_settings.name = "Non-Color"
+    return im
+
+
+def _wire_triplanar_scan_shader(nt, bsdf, col, mat_name, scan_maps):
+    """Attach Box-projected world-scale CC0 PBR scan maps + palette tint + AO crevice darkening."""
+    tc = nt.nodes.new("ShaderNodeTexCoord")
+    mp = nt.nodes.new("ShaderNodeMapping")
+    tile = max(1.0, float(scan_maps.get("tile_studs", 12.0)))
+    mp.inputs["Scale"].default_value = (1.0 / tile, 1.0 / tile, 1.0 / tile)
+    nt.links.new(tc.outputs["Object"], mp.inputs["Vector"])
+
+    # Base color: multiply/mix scan albedo with palette tint + Ambient Occlusion crevices
+    base_src = None
+    if scan_maps.get("color") and os.path.isfile(scan_maps["color"]):
+        c_tex = nt.nodes.new("ShaderNodeTexImage")
+        c_tex.image = _load_image_cached(scan_maps["color"], non_color=False)
+        c_tex.projection = "BOX"
+        c_tex.projection_blend = 0.25
+        nt.links.new(mp.outputs["Vector"], c_tex.inputs["Vector"])
+        tint = nt.nodes.new("ShaderNodeMix")
+        tint.data_type = "RGBA"
+        tint.blend_type = "MULTIPLY"
+        tint.inputs["Factor"].default_value = float(scan_maps.get("tint_mix", 0.65))
+        # Normalize scan brightness slightly so tinted dark materials don't crush to black
+        bright = nt.nodes.new("ShaderNodeBrightContrast")
+        bright.inputs["Bright"].default_value = 0.14
+        nt.links.new(c_tex.outputs["Color"], bright.inputs["Color"])
+        a_in = next(i for i in tint.inputs if i.name == "A" and i.type == "RGBA")
+        b_in = next(i for i in tint.inputs if i.name == "B" and i.type == "RGBA")
+        out_c = next(o for o in tint.outputs if o.type == "RGBA")
+        nt.links.new(bright.outputs["Color"], a_in)
+        b_in.default_value = col
+        # Blend 45% straight palette color + 55% multiplied scan so palette hues stay accurate
+        hue_mix = nt.nodes.new("ShaderNodeMix")
+        hue_mix.data_type = "RGBA"
+        hue_mix.inputs["Factor"].default_value = 0.68
+        ha = next(i for i in hue_mix.inputs if i.name == "A" and i.type == "RGBA")
+        hb = next(i for i in hue_mix.inputs if i.name == "B" and i.type == "RGBA")
+        hout = next(o for o in hue_mix.outputs if o.type == "RGBA")
+        ha.default_value = col
+        nt.links.new(out_c, hb)
+        base_src = hout
+
+    ao = nt.nodes.new("ShaderNodeAmbientOcclusion")
+    ao.samples = 8
+    ao.inputs["Distance"].default_value = 3.5
+    if base_src is not None:
+        nt.links.new(base_src, ao.inputs["Color"])
+    else:
+        ao.inputs["Color"].default_value = col
+    ao_mix = nt.nodes.new("ShaderNodeMix")
+    ao_mix.data_type = "RGBA"
+    ao_mix.blend_type = "MULTIPLY"
+    ao_mix.inputs["Factor"].default_value = 0.42
+    aa = next(i for i in ao_mix.inputs if i.name == "A" and i.type == "RGBA")
+    ab = next(i for i in ao_mix.inputs if i.name == "B" and i.type == "RGBA")
+    aout = next(o for o in ao_mix.outputs if o.type == "RGBA")
+    if base_src is not None:
+        nt.links.new(base_src, aa)
+    else:
+        aa.default_value = col
+    nt.links.new(ao.outputs["Color"], ab)
+    nt.links.new(aout, bsdf.inputs["Base Color"])
+
+    # Roughness scan map
+    if scan_maps.get("roughness") and os.path.isfile(scan_maps["roughness"]):
+        r_tex = nt.nodes.new("ShaderNodeTexImage")
+        r_tex.image = _load_image_cached(scan_maps["roughness"], non_color=True)
+        r_tex.projection = "BOX"
+        r_tex.projection_blend = 0.25
+        nt.links.new(mp.outputs["Vector"], r_tex.inputs["Vector"])
+        r_range = nt.nodes.new("ShaderNodeMapRange")
+        base_r = ROUGH.get(mat_name, 0.6)
+        r_range.inputs["To Min"].default_value = max(0.08, base_r * 0.55)
+        r_range.inputs["To Max"].default_value = min(0.98, base_r * 1.18)
+        nt.links.new(r_tex.outputs["Color"], r_range.inputs["Value"])
+        nt.links.new(r_range.outputs["Result"], bsdf.inputs["Roughness"])
+
+    # Normal scan map
+    if scan_maps.get("normal") and os.path.isfile(scan_maps["normal"]):
+        n_tex = nt.nodes.new("ShaderNodeTexImage")
+        n_tex.image = _load_image_cached(scan_maps["normal"], non_color=True)
+        n_tex.projection = "BOX"
+        n_tex.projection_blend = 0.25
+        nt.links.new(mp.outputs["Vector"], n_tex.inputs["Vector"])
+        nm = nt.nodes.new("ShaderNodeNormalMap")
+        nm.inputs["Strength"].default_value = float(scan_maps.get("normal_strength", 0.85))
+        nt.links.new(n_tex.outputs["Color"], nm.inputs["Color"])
+        nt.links.new(nm.outputs["Normal"], bsdf.inputs["Normal"])
+
+
+def _wire_procedural_pbr_shader(nt, bsdf, col, mat_name):
+    """Offline fallback micro-surface shader: multi-scale Noise bump + roughness breakup + AO crevices."""
+    tc = nt.nodes.new("ShaderNodeTexCoord")
+    noise = nt.nodes.new("ShaderNodeTexNoise")
+    noise.inputs["Scale"].default_value = 2.4 if mat_name in ("Slate", "Basalt", "Rock", "Concrete") else 5.0
+    noise.inputs["Detail"].default_value = 8.0
+    noise.inputs["Roughness"].default_value = 0.62
+    nt.links.new(tc.outputs["Object"], noise.inputs["Vector"])
+
+    # Subtle albedo breakup + AO
+    ao = nt.nodes.new("ShaderNodeAmbientOcclusion")
+    ao.samples = 8
+    ao.inputs["Distance"].default_value = 3.0
+    ao.inputs["Color"].default_value = col
+    ao_mix = nt.nodes.new("ShaderNodeMix")
+    ao_mix.data_type = "RGBA"
+    ao_mix.blend_type = "MULTIPLY"
+    ao_mix.inputs["Factor"].default_value = 0.35
+    aa = next(i for i in ao_mix.inputs if i.name == "A" and i.type == "RGBA")
+    ab = next(i for i in ao_mix.inputs if i.name == "B" and i.type == "RGBA")
+    aout = next(o for o in ao_mix.outputs if o.type == "RGBA")
+    aa.default_value = col
+    nt.links.new(ao.outputs["Color"], ab)
+    nt.links.new(aout, bsdf.inputs["Base Color"])
+
+    r_range = nt.nodes.new("ShaderNodeMapRange")
+    base_r = ROUGH.get(mat_name, 0.6)
+    r_range.inputs["To Min"].default_value = max(0.08, base_r - 0.14)
+    r_range.inputs["To Max"].default_value = min(0.98, base_r + 0.12)
+    nt.links.new(noise.outputs["Fac"], r_range.inputs["Value"])
+    nt.links.new(r_range.outputs["Result"], bsdf.inputs["Roughness"])
+
+    bump = nt.nodes.new("ShaderNodeBump")
+    bump.inputs["Strength"].default_value = 0.32 if mat_name in ("Slate", "Basalt", "Rock", "Concrete") else 0.14
+    bump.inputs["Distance"].default_value = 0.12
+    nt.links.new(noise.outputs["Fac"], bump.inputs["Height"])
+    nt.links.new(bump.outputs["Normal"], bsdf.inputs["Normal"])
+
+
+def material(name, rgb, mat, transparency, scan_overrides=None):
+    nm_low = str(name or "").lower()
+    is_water = any(tok in nm_low for tok in ("water", "lagoon", "waterfall", "river", "pool")) and mat in ("Glass", "Water", "Neon")
+    kind_tag = "water" if is_water else str(mat)
+    key = f"{kind_tag}_{rgb}_{round(float(transparency or 0), 2)}"
     m = bpy.data.materials.get(key)
     if m:
         return m
     m = bpy.data.materials.new(key)
     m.use_nodes = True
-    bsdf = m.node_tree.nodes.get("Principled BSDF")
+    nt = m.node_tree
+    bsdf = nt.nodes.get("Principled BSDF")
+    out_node = next((n for n in nt.nodes if n.type == "OUTPUT_MATERIAL"), None)
     col = [srgb_to_linear(c) for c in rgb] + [1.0]
     bsdf.inputs["Base Color"].default_value = col
     bsdf.inputs["Roughness"].default_value = ROUGH.get(mat, 0.6)
-    if mat == "Metal" or mat == "DiamondPlate":
-        bsdf.inputs["Metallic"].default_value = 0.8
+
     if mat == "Neon":
         for key2 in ("Emission Color", "Emission"):
             if key2 in bsdf.inputs:
                 bsdf.inputs[key2].default_value = col
                 break
         if "Emission Strength" in bsdf.inputs:
-            bsdf.inputs["Emission Strength"].default_value = 3.0
+            bsdf.inputs["Emission Strength"].default_value = 3.2
+        if transparency and transparency > 0:
+            bsdf.inputs["Alpha"].default_value = max(0.05, 1.0 - transparency)
+        return m
+
+    if is_water:
+        # Rippled reflective Fresnel subterranean water / waterfall shader
+        tc = nt.nodes.new("ShaderNodeTexCoord")
+        n1 = nt.nodes.new("ShaderNodeTexNoise")
+        n1.inputs["Scale"].default_value = 0.55 if "waterfall" not in nm_low else 1.8
+        n1.inputs["Detail"].default_value = 6.0
+        n1.inputs["Roughness"].default_value = 0.5
+        nt.links.new(tc.outputs["Object"], n1.inputs["Vector"])
+        bump = nt.nodes.new("ShaderNodeBump")
+        bump.inputs["Strength"].default_value = 0.28 if "waterfall" not in nm_low else 0.55
+        bump.inputs["Distance"].default_value = 0.2
+        nt.links.new(n1.outputs["Fac"], bump.inputs["Height"])
+        nt.links.new(bump.outputs["Normal"], bsdf.inputs["Normal"])
+        bsdf.inputs["Roughness"].default_value = 0.04 if "waterfall" not in nm_low else 0.16
+        bsdf.inputs["IOR"].default_value = 1.333
+        if "Coat Weight" in bsdf.inputs:
+            bsdf.inputs["Coat Weight"].default_value = 0.65
+        if "Transmission Weight" in bsdf.inputs:
+            bsdf.inputs["Transmission Weight"].default_value = 0.45 if "waterfall" not in nm_low else 0.65
+        elif transparency and transparency > 0:
+            bsdf.inputs["Alpha"].default_value = max(0.2, 1.0 - transparency)
+        return m
+
+    if mat == "Glass" or (transparency and transparency >= 0.25):
+        # Clean ArchViz thin glass: crystal-clear Transparent BSDF + crisp Fresnel Glossy reflections
+        # + Shadow Ray bypass (zero cloudy double-refraction haze, zero EEVEE dither noise, zero black shadows!)
+        tr = float(transparency or 0.72)
+        if out_node is not None:
+            fresnel = nt.nodes.new("ShaderNodeFresnel")
+            fresnel.inputs["IOR"].default_value = 1.46
+            # Subtle tint on transmitted light so interior subjects (e.g. vitrines, rooms) remain razor-clear
+            tint_r = 0.86 + 0.14 * col[0]
+            tint_g = 0.90 + 0.10 * col[1]
+            tint_b = 0.92 + 0.08 * col[2]
+            transp = nt.nodes.new("ShaderNodeBsdfTransparent")
+            transp.inputs["Color"].default_value = (tint_r, tint_g, tint_b, 1.0)
+            glossy = nt.nodes.new("ShaderNodeBsdfGlossy")
+            glossy.inputs["Color"].default_value = (
+                min(1.0, 0.72 + 0.28 * col[0]),
+                min(1.0, 0.78 + 0.22 * col[1]),
+                min(1.0, 0.84 + 0.16 * col[2]),
+                1.0,
+            )
+            glossy.inputs["Roughness"].default_value = 0.03
+            # Scale Fresnel reflection strength gently so glass catches highlights without hiding interiors
+            mul_f = nt.nodes.new("ShaderNodeMath")
+            mul_f.operation = "MULTIPLY"
+            mul_f.inputs[1].default_value = max(0.18, min(0.55, 1.0 - tr * 0.65))
+            nt.links.new(fresnel.outputs["Fac"], mul_f.inputs[0])
+            glass_mix = nt.nodes.new("ShaderNodeMixShader")
+            nt.links.new(mul_f.outputs["Value"], glass_mix.inputs["Fac"])
+            nt.links.new(transp.outputs["BSDF"], glass_mix.inputs[1])
+            nt.links.new(glossy.outputs["BSDF"], glass_mix.inputs[2])
+
+            lp = nt.nodes.new("ShaderNodeLightPath")
+            shadow_transp = nt.nodes.new("ShaderNodeBsdfTransparent")
+            shadow_transp.inputs["Color"].default_value = (0.95, 0.97, 1.0, 1.0)
+            final_mix = nt.nodes.new("ShaderNodeMixShader")
+            nt.links.new(lp.outputs["Is Shadow Ray"], final_mix.inputs["Fac"])
+            nt.links.new(glass_mix.outputs["Shader"], final_mix.inputs[1])
+            nt.links.new(shadow_transp.outputs["BSDF"], final_mix.inputs[2])
+            nt.links.new(final_mix.outputs["Shader"], out_node.inputs["Surface"])
+        return m
+
+    if mat in ("Metal", "DiamondPlate"):
+        bsdf.inputs["Metallic"].default_value = 0.84
+
+    scan_maps = resolve_part_scan_maps(mat, overrides=scan_overrides)
+    if scan_maps:
+        _wire_triplanar_scan_shader(nt, bsdf, col, mat, scan_maps)
+    elif mat not in ("SmoothPlastic", "Plastic", "Ice"):
+        _wire_procedural_pbr_shader(nt, bsdf, col, mat)
+
     if transparency and transparency > 0:
         bsdf.inputs["Alpha"].default_value = max(0.0, 1.0 - transparency)
     return m
@@ -667,13 +1042,11 @@ def add_part(p):
     return obj
 
 
-def _apply_texture(objs, tex_path, alpha_clip=False):
+def _apply_texture(objs, tex_path, alpha_clip=False, emissive=False):
     """Replace every material on the given objects with one that uses tex_path as the base-colour
-    image texture.  For foliage (alpha_clip=True) the material uses alpha-clip blend so leaf quads
-    cut out correctly instead of showing as opaque magenta quads."""
-    img = bpy.data.images.get(os.path.basename(tex_path))
-    if img is None:
-        img = bpy.data.images.load(tex_path)
+    image texture. For foliage (alpha_clip=True) the material uses alpha-clip blend so leaf quads
+    cut out correctly. For screens/consoles (emissive=True) it wires tex_path to Emission too."""
+    img = _load_image_cached(tex_path, non_color=False)
     for obj in objs:
         mat = bpy.data.materials.new(obj.name + "_tex")
         mat.use_nodes = True
@@ -682,6 +1055,14 @@ def _apply_texture(objs, tex_path, alpha_clip=False):
         tex_node = nt.nodes.new("ShaderNodeTexImage")
         tex_node.image = img
         nt.links.new(tex_node.outputs["Color"], bsdf.inputs["Base Color"])
+        if emissive:
+            for ek in ("Emission Color", "Emission"):
+                if ek in bsdf.inputs:
+                    nt.links.new(tex_node.outputs["Color"], bsdf.inputs[ek])
+                    break
+            if "Emission Strength" in bsdf.inputs:
+                bsdf.inputs["Emission Strength"].default_value = 2.4
+            bsdf.inputs["Roughness"].default_value = 0.18
         if alpha_clip:
             nt.links.new(tex_node.outputs["Alpha"], bsdf.inputs["Alpha"])
             try:
@@ -693,9 +1074,9 @@ def _apply_texture(objs, tex_path, alpha_clip=False):
         obj.data.materials.append(mat)
 
 
-def _apply_pbr_maps(objs, mat_name, maps):
-    """Wire PBR Color / Normal / Roughness PNG maps into Principled BSDF with a Normal Map node."""
-    if not isinstance(maps, dict) or not maps.get("color") or not os.path.isfile(maps["color"]):
+def _apply_pbr_maps(objs, mat_name, maps, emissive_from_color=False, alpha_clip=False):
+    """Wire full 5-channel PBR maps (Color / Normal / Roughness / Metallic / Emissive) into Principled BSDF."""
+    if not isinstance(maps, dict) or not any(maps.get(k) and os.path.isfile(maps[k]) for k in ("color", "normal", "roughness", "metallic", "emissive")):
         return False
     mat = bpy.data.materials.get(mat_name)
     if mat is None:
@@ -703,22 +1084,40 @@ def _apply_pbr_maps(objs, mat_name, maps):
         mat.use_nodes = True
         nt = mat.node_tree
         bsdf = nt.nodes.get("Principled BSDF")
-        for m in ("color", "normal", "roughness"):
+        color_node = None
+        for m in ("color", "normal", "roughness", "metallic", "emissive"):
             p = maps.get(m)
             if not p or not os.path.isfile(p):
                 continue
             node = nt.nodes.new("ShaderNodeTexImage")
-            node.image = bpy.data.images.get(os.path.basename(p)) or bpy.data.images.load(p)
-            if m != "color":
-                node.image.colorspace_settings.name = "Non-Color"
+            node.image = _load_image_cached(p, non_color=(m not in ("color", "emissive")))
             if m == "color":
+                color_node = node
                 nt.links.new(node.outputs["Color"], bsdf.inputs["Base Color"])
+                if alpha_clip:
+                    nt.links.new(node.outputs["Alpha"], bsdf.inputs["Alpha"])
             elif m == "roughness":
                 nt.links.new(node.outputs["Color"], bsdf.inputs["Roughness"])
-            else:
+            elif m == "metallic":
+                nt.links.new(node.outputs["Color"], bsdf.inputs["Metallic"])
+            elif m == "normal":
                 nm = nt.nodes.new("ShaderNodeNormalMap")
                 nt.links.new(node.outputs["Color"], nm.inputs["Color"])
                 nt.links.new(nm.outputs["Normal"], bsdf.inputs["Normal"])
+            elif m == "emissive":
+                for ek in ("Emission Color", "Emission"):
+                    if ek in bsdf.inputs:
+                        nt.links.new(node.outputs["Color"], bsdf.inputs[ek])
+                        break
+                if "Emission Strength" in bsdf.inputs:
+                    bsdf.inputs["Emission Strength"].default_value = 2.8
+        if emissive_from_color and color_node is not None and not maps.get("emissive"):
+            for ek in ("Emission Color", "Emission"):
+                if ek in bsdf.inputs:
+                    nt.links.new(color_node.outputs["Color"], bsdf.inputs[ek])
+                    break
+            if "Emission Strength" in bsdf.inputs:
+                bsdf.inputs["Emission Strength"].default_value = 2.4
     for obj in objs:
         obj.data.materials.clear()
         obj.data.materials.append(mat)
@@ -813,11 +1212,8 @@ def load_mesh_templates(worldmeshes_dir, mesh_names, extra_dirs=None, hlod_manif
             continue
 
         textured = False
-        if src.get("texture") and os.path.isfile(src["texture"]):
-            _apply_texture(objs, src["texture"], alpha_clip=src.get("foliage", False))
-            textured = True
-        elif isinstance(src.get("pbr_maps"), dict):
-            # Support per-group secondary sheet on arch_kit multi-sheet OBJs when available
+        if isinstance(src.get("pbr_maps"), dict):
+            # Prefer full multi-channel PBR maps (imported glTF/Poly Haven/TRELLIS.2 or arch_kit trim sheets)
             primary_maps = src["pbr_maps"]
             sec_maps = resolve_trim_maps(
                 [os.path.dirname(src["path"])] + search_dirs, "secondary", style=style
@@ -830,7 +1226,16 @@ def load_mesh_templates(worldmeshes_dir, mesh_names, extra_dirs=None, hlod_manif
                         _apply_pbr_maps([obj], f"pbr_{name}_primary", primary_maps)
                 textured = True
             else:
-                textured = _apply_pbr_maps(objs, f"pbr_{src['kind']}_{name}", primary_maps)
+                textured = _apply_pbr_maps(
+                    objs,
+                    f"pbr_{src['kind']}_{name}",
+                    primary_maps,
+                    emissive_from_color=bool(src.get("emissive")),
+                    alpha_clip=bool(src.get("foliage")),
+                )
+        elif src.get("texture") and os.path.isfile(src["texture"]):
+            _apply_texture(objs, src["texture"], alpha_clip=src.get("foliage", False), emissive=bool(src.get("emissive")))
+            textured = True
 
         if not textured and name in reg and not reg[name].get("textured"):
             _clear_to_grey(objs)
@@ -1063,24 +1468,73 @@ def night_sky(scene, L, clock):
     scene.view_settings.exposure = float(L.get("exposure", 0.0))
 
 
-def add_part_lights(p):
-    """the part's PointLight / SpotLight children (a lamp, a hearth, a window's glow) as Blender point lights: a
-    Roblox light of brightness b reaches `range` studs, so the energy grows with range^2 (b at half range)"""
+_FACE_DIRS_RBX = {
+    "front": (0.0, 0.0, -1.0),
+    "back": (0.0, 0.0, 1.0),
+    "top": (0.0, 1.0, 0.0),
+    "bottom": (0.0, -1.0, 0.0),
+    "right": (1.0, 0.0, 0.0),
+    "left": (-1.0, 0.0, 0.0),
+}
+
+
+def add_part_lights(p, is_cycles=False):
+    """Convert Roblox PointLight / SpotLight / SurfaceLight children into matched Blender lights.
+    Honors `shadows` (default True unless explicitly False), SpotLight cone angle + face aim,
+    and SurfaceLight rectangular AREA light sizing."""
     n = 0
+    sx, sy, sz = p.get("size") or (1.0, 1.0, 1.0)
+    r_mat = Matrix(p.get("rot") or ((1, 0, 0), (0, 1, 0), (0, 0, 1)))
     for ch in p.get("children") or []:
         if ch.get("kind") != "light":
             continue
         sp = ch.get("spec") or {}
-        rng, br = float(sp.get("range", 16)), float(sp.get("brightness", 1))
-        ld = bpy.data.lights.new("PartLight", "POINT")
-        ld.energy = math.pi * rng * rng * br
-        ld.color = [c / 255 for c in sp.get("color", (255, 220, 180))]
-        ld.shadow_soft_size = 0.3
+        ltype = str(sp.get("type", "point")).strip().lower()
+        rng = float(sp.get("range", 16))
+        br = float(sp.get("brightness", 1))
+        col = [c / 255.0 for c in sp.get("color", (255, 220, 180))]
+        cast_sh = sp.get("shadows", True) is not False
+
+        if ltype == "spot":
+            ld = bpy.data.lights.new("PartSpot", "SPOT")
+            ld.energy = math.pi * rng * rng * br * (1.35 if is_cycles else 1.2)
+            ld.spot_size = math.radians(_clamp(float(sp.get("angle", 60.0)), 10.0, 170.0))
+            ld.spot_blend = 0.38
+            ld.shadow_soft_size = 0.45
+        elif ltype == "surface":
+            ld = bpy.data.lights.new("PartArea", "AREA")
+            ld.shape = "RECTANGLE"
+            face_key = str(sp.get("face", "Front")).strip().lower()
+            if face_key in ("top", "bottom"):
+                ld.size, ld.size_y = max(0.5, float(sx)), max(0.5, float(sz))
+            elif face_key in ("left", "right"):
+                ld.size, ld.size_y = max(0.5, float(sz)), max(0.5, float(sy))
+            else:
+                ld.size, ld.size_y = max(0.5, float(sx)), max(0.5, float(sy))
+            ld.energy = math.pi * rng * rng * br * 0.85
+            if hasattr(ld, "spread"):
+                ld.spread = math.radians(_clamp(float(sp.get("angle", 105.0)), 20.0, 175.0))
+        else:
+            ld = bpy.data.lights.new("PartLight", "POINT")
+            ld.energy = math.pi * rng * rng * br
+            ld.shadow_soft_size = 0.45
+
+        ld.color = col
+        if hasattr(ld, "use_shadow"):
+            ld.use_shadow = cast_sh
         if hasattr(ld, "use_custom_distance"):
             ld.use_custom_distance = True
             ld.cutoff_distance = rng
-        lo = bpy.data.objects.new("PartLight", ld)
+
+        lo = bpy.data.objects.new(ld.name, ld)
         lo.location = to_b(p["pos"])
+        if ltype in ("spot", "surface"):
+            face_key = str(sp.get("face", "Bottom" if ltype == "spot" else "Front")).strip().lower()
+            local_dir = Vector(_FACE_DIRS_RBX.get(face_key, (0.0, -1.0, 0.0)))
+            world_dir_rbx = r_mat @ local_dir
+            world_dir_b = Vector((world_dir_rbx.x, -world_dir_rbx.z, world_dir_rbx.y))
+            if world_dir_b.length > 1e-6:
+                lo.rotation_euler = world_dir_b.normalized().to_track_quat("-Z", "Y").to_euler()
         bpy.context.scene.collection.objects.link(lo)
         n += 1
     return n
@@ -1142,19 +1596,47 @@ def look_at(cam, target):
     cam.rotation_euler = d.to_track_quat("-Z", "Y").to_euler()
 
 
-def apply_world_atmosphere_and_grade(scene, converted):
-    """Apply converted Atmosphere Volume Scatter + AgX/ACES color management + Compositor grade in Blender."""
+def apply_world_atmosphere_and_grade(scene, converted, is_cycles=False, world_bounds=None, bloom=None):
+    """Apply converted Atmosphere Volume Scatter (bounded volume cube in Cycles so infinite world rays
+    never black out sky/sunlight!), AgX/ACES color management, Glare FOG_GLOW bloom, and Compositor grade."""
     atm_cfg = converted.get("atmosphere") or {}
-    if atm_cfg.get("enabled") and scene.world and scene.world.use_nodes:
-        nt = scene.world.node_tree
-        out_node = next((n for n in nt.nodes if n.type == "OUTPUT_WORLD"), None)
-        if out_node is not None:
-            vs = nt.nodes.new("ShaderNodeVolumeScatter")
+    if atm_cfg.get("enabled"):
+        dens = float(atm_cfg["density"])
+        if is_cycles and world_bounds is not None:
+            lo_b, hi_b = world_bounds
+            pad = Vector((28.0, 28.0, 24.0))
+            vmin, vmax = lo_b - pad, hi_b + pad
+            ctr = (vmin + vmax) * 0.5
+            ext = vmax - vmin
+            bpy.ops.mesh.primitive_cube_add(size=1.0, location=ctr)
+            vbox = bpy.context.active_object
+            vbox.name = "_KitAtmosphereVolume"
+            vbox.scale = (max(ext.x, 40.0), max(ext.y, 40.0), max(ext.z, 30.0))
+            vmat = bpy.data.materials.new("_KitAtmosphereMat")
+            vmat.use_nodes = True
+            vnt = vmat.node_tree
+            vnt.nodes.clear()
+            vout = vnt.nodes.new("ShaderNodeOutputMaterial")
+            vs = vnt.nodes.new("ShaderNodeVolumeScatter")
             vs.inputs["Color"].default_value = (*atm_cfg["color_linear"], 1.0)
-            vs.inputs["Density"].default_value = float(atm_cfg["density"])
+            # Gentle Cycles volumetric mist density so god-rays read cleanly without muddy noise
+            vs.inputs["Density"].default_value = min(0.0045, dens * 0.45)
             if "Anisotropy" in vs.inputs:
-                vs.inputs["Anisotropy"].default_value = float(atm_cfg["anisotropy"])
-            nt.links.new(vs.outputs["Volume"], out_node.inputs["Volume"])
+                vs.inputs["Anisotropy"].default_value = float(atm_cfg.get("anisotropy", 0.55))
+            vnt.links.new(vs.outputs["Volume"], vout.inputs["Volume"])
+            vbox.data.materials.append(vmat)
+            if hasattr(vbox, "visible_shadow"):
+                vbox.visible_shadow = False
+        elif not is_cycles and scene.world and scene.world.use_nodes:
+            nt = scene.world.node_tree
+            out_node = next((n for n in nt.nodes if n.type == "OUTPUT_WORLD"), None)
+            if out_node is not None:
+                vs = nt.nodes.new("ShaderNodeVolumeScatter")
+                vs.inputs["Color"].default_value = (*atm_cfg["color_linear"], 1.0)
+                vs.inputs["Density"].default_value = dens
+                if "Anisotropy" in vs.inputs:
+                    vs.inputs["Anisotropy"].default_value = float(atm_cfg["anisotropy"])
+                nt.links.new(vs.outputs["Volume"], out_node.inputs["Volume"])
 
     cc_cfg = converted.get("color_correction") or {}
     available_vt = [i.identifier for i in scene.view_settings.bl_rna.properties["view_transform"].enum_items]
@@ -1174,25 +1656,41 @@ def apply_world_atmosphere_and_grade(scene, converted):
     scene.view_settings.gamma = float(cc_cfg.get("gamma", 1.0))
 
     comp = cc_cfg.get("compositor") or {}
-    if comp.get("use_nodes"):
+    bloom_on = isinstance(bloom, dict) and float(bloom.get("intensity", 0.0)) > 0.05
+    if comp.get("use_nodes") or bloom_on:
         try:
             scene.use_nodes = True
             cnt = scene.node_tree
             rl = next((n for n in cnt.nodes if n.type == "R_LAYERS"), None)
             co = next((n for n in cnt.nodes if n.type == "COMPOSITE"), None)
             if rl and co:
-                bc = cnt.nodes.new("CompositorNodeBrightContrast")
-                bc.inputs["Bright"].default_value = float(comp.get("brightness", 0.0)) * 50.0
-                bc.inputs["Contrast"].default_value = float(comp.get("contrast", 0.0))
-                hsv = cnt.nodes.new("CompositorNodeHueSat")
-                hsv.inputs["Saturation"].default_value = float(comp.get("saturation", 1.0))
-                cb = cnt.nodes.new("CompositorNodeColorBalance")
-                cb.correction_method = "LIFT_GAMMA_GAIN"
-                cb.gain = tuple(comp.get("tint_linear", [1.0, 1.0, 1.0]))
-                cnt.links.new(rl.outputs["Image"], bc.inputs["Image"])
-                cnt.links.new(bc.outputs["Image"], hsv.inputs["Image"])
-                cnt.links.new(hsv.outputs["Image"], cb.inputs["Image"])
-                cnt.links.new(cb.outputs["Image"], co.inputs["Image"])
+                cur_out = rl.outputs["Image"]
+                if comp.get("use_nodes"):
+                    bc = cnt.nodes.new("CompositorNodeBrightContrast")
+                    bc.inputs["Bright"].default_value = float(comp.get("brightness", 0.0)) * 50.0
+                    bc.inputs["Contrast"].default_value = float(comp.get("contrast", 0.0))
+                    hsv = cnt.nodes.new("CompositorNodeHueSat")
+                    hsv.inputs["Saturation"].default_value = float(comp.get("saturation", 1.0))
+                    cb = cnt.nodes.new("CompositorNodeColorBalance")
+                    cb.correction_method = "LIFT_GAMMA_GAIN"
+                    cb.gain = tuple(comp.get("tint_linear", [1.0, 1.0, 1.0]))
+                    cnt.links.new(cur_out, bc.inputs["Image"])
+                    cnt.links.new(bc.outputs["Image"], hsv.inputs["Image"])
+                    cnt.links.new(hsv.outputs["Image"], cb.inputs["Image"])
+                    cur_out = cb.outputs["Image"]
+                if bloom_on:
+                    gl = cnt.nodes.new("CompositorNodeGlare")
+                    gl.glare_type = "FOG_GLOW"
+                    gl.quality = "HIGH"
+                    if hasattr(gl, "threshold"):
+                        gl.threshold = float(bloom.get("threshold", 1.15))
+                    if hasattr(gl, "mix"):
+                        gl.mix = _clamp(-0.85 + float(bloom.get("intensity", 0.5)) * 0.45, -0.9, 0.0)
+                    if hasattr(gl, "size"):
+                        gl.size = 7
+                    cnt.links.new(cur_out, gl.inputs["Image"])
+                    cur_out = gl.outputs["Image"]
+                cnt.links.new(cur_out, co.inputs["Image"])
         except Exception:  # noqa: BLE001
             pass
 
@@ -1219,16 +1717,13 @@ def main(argv):
     rig_arg = argv[argv.index("--rig") + 1] if "--rig" in argv and argv.index("--rig") + 1 < len(argv) else "r6"
     rigs_to_place = parse_rig_mode(rig_arg)
     hlod_arg = argv[argv.index("--hlod") + 1] if "--hlod" in argv and argv.index("--hlod") + 1 < len(argv) else None
+    engine_cfg = parse_engine_config(argv)
     with open(path, encoding="utf-8-sig") as fh:
         w = json.load(fh)
     bpy.ops.wm.read_factory_settings(use_empty=True)
     scene = bpy.context.scene
-    for eng in ("BLENDER_EEVEE", "BLENDER_EEVEE_NEXT"):
-        try:
-            scene.render.engine = eng
-            break
-        except TypeError:
-            continue
+    engine_info = configure_render_engine(scene, engine_cfg)
+    is_cycles = engine_info["engine"] == "CYCLES"
     scene.render.resolution_x, scene.render.resolution_y = res
     scene.render.film_transparent = False
 
@@ -1281,7 +1776,7 @@ def main(argv):
         else:
             add_part(p)
     distinct_meshes = len(templates)
-    lights_placed = sum(add_part_lights(p) for p in all_parts)
+    lights_placed = sum(add_part_lights(p, is_cycles=is_cycles) for p in all_parts)
     # every placed mesh read back against its part's box (where Roblox puts the MeshPart): a look that moves a
     # mesh is not evidence
     placement_error = placement_proof(placed_meshes)
@@ -1359,8 +1854,7 @@ def main(argv):
         if sky is None:
             bg.inputs["Color"].default_value = [srgb_to_linear(c) for c in amb] + [1]
             bg.inputs["Strength"].default_value = 0.8
-    apply_world_atmosphere_and_grade(scene, converted_lighting)
-    # cameras
+    # cameras & world bounds
     pts = [to_b(p["pos"]) for p in w["parts"] if not p.get("backdrop")]
     for g in [g for g in terr.get("ground", []) if not g.get("backdrop")]:  # the shot frames the terrain too, not just the parts
         hs = g["heights"]
@@ -1368,6 +1862,13 @@ def main(argv):
     lo = Vector((min(v.x for v in pts), min(v.y for v in pts), min(v.z for v in pts)))
     hi = Vector((max(v.x for v in pts), max(v.y for v in pts), max(v.z for v in pts)))
     centre = (lo + hi) / 2
+    apply_world_atmosphere_and_grade(
+        scene,
+        converted_lighting,
+        is_cycles=is_cycles,
+        world_bounds=(lo, hi),
+        bloom=L.get("bloom"),
+    )
     objectives = w.get("objectives") or []
     target_r = objectives[0]["pos"] if objectives else None
     os.makedirs(out_dir, exist_ok=True)
@@ -1497,12 +1998,14 @@ def main(argv):
             os.remove(os.path.join(out_dir, f))
     with open(os.path.join(out_dir, "stations.json"), "w", encoding="utf-8") as fh:
         json.dump({"world": w["name"], "res": list(res), "night": bool(night), "rig_mode": rig_arg,
-                   "lit_by": "Blender (EEVEE) from the world's compiled lighting: a stand-in for Roblox's light",
+                   "engine": engine_info,
+                   "lit_by": f"Blender ({engine_info['engine']}/{engine_info['backend']}) from the world's compiled lighting + CC0 PBR materials",
                    "stations": stations}, fh, indent=1)
     print(json.dumps({"status": "pass",
-                      "summary": f"{len(renders)} render(s) of {w['name']}; {meshes_placed} mesh(es) placed ({distinct_meshes} distinct template(s)), {placeholders_primitive} primitive placeholder(s) (missing mesh); every mesh on its part's box to {placement_error:.3f} studs",
+                      "summary": f"{len(renders)} render(s) of {w['name']} [{engine_info['engine']}/{engine_info['backend']}]; {meshes_placed} mesh(es) placed ({distinct_meshes} distinct template(s)), {placeholders_primitive} primitive placeholder(s) (missing mesh); every mesh on its part's box to {placement_error:.3f} studs",
                       "next_action": f"look at {out_dir}",
                       "renders": renders,
+                      "engine": engine_info,
                       "meshes_placed": meshes_placed,
                       "distinct_meshes": distinct_meshes,
                       "placeholders_primitive": placeholders_primitive,

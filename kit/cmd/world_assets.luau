@@ -720,6 +720,32 @@ function WorldAssets.register(ctx: any)
 			)
 		end,
 	})
+	ctx.add("rockpack", {
+		usage = "world rockpack [--list] [--only rock_face_01,boulder_01] [--out DIR] [--max-tris 12000]",
+		about = "import locally cached CC0 Poly Haven 3D photogrammetry rock/cliff scans with full PBR maps into build/worldmeshes via kit/world/polyhaven_pack.py",
+		run = function(args: { string }): number
+			return ctx.runPythonSub(
+				"rockpack",
+				"kit/world/polyhaven_pack.py",
+				args,
+				"lune run kit world rockpack [--list] [--only ...] [--out DIR]",
+				false
+			)
+		end,
+	})
+	ctx.add("hero", {
+		usage = 'world hero <Name> (--glb <file> | --image <png> | --prompt "<desc>") --height <studs> [--max-tris 16000] [--seed 7]',
+		about = "build a full-PBR 3D hero world prop from a GLB, concept image, or local GPU FLUX.2+BiRefNet+TRELLIS.2 prompt into build/worldmeshes via kit/world/hero_gen.py",
+		run = function(args: { string }): number
+			return ctx.runPythonSub(
+				"hero",
+				"kit/world/hero_gen.py",
+				args,
+				'lune run kit world hero <Name> (--glb <file> | --image <png> | --prompt "<desc>") --height <studs>',
+				false
+			)
+		end,
+	})
 end
 
 return WorldAssets

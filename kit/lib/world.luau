@@ -198,6 +198,9 @@ World.TURNABLE = {
 	city = true,
 	crosswalk = true,
 	ziggurat = true,
+	truss_bridge = true,
+	console_bank = true,
+	vitrine = true,
 }
 -- the generators a PREFAB may hold (kit/lib/worldprefab.luau): what they make is parts and scale claims and nothing
 -- else, so it can be moved once it is built - the turned kinds, and a decal and a spawn

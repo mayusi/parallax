@@ -287,33 +287,86 @@ def atlas_tree(rec, tints):
 
 
 # ------------------------------------------------------------------ rocks and cliffs
+def _ridged_fbm3(p, seed, octaves=4):
+    """Ridged multifractal noise producing sharp geological cliff ledges and fracture planes."""
+    a, s, q = 0.5, 0.0, np.asarray(p, dtype=np.float64)
+    for k in range(octaves):
+        n = 1.0 - np.abs(vnoise3(q, seed + k * 13) * 2.0 - 1.0)
+        s = s + a * (n * n)
+        q = q * 2.07 + 13.3
+        a *= 0.5
+    return s
+
+
 def build_rock(rec, cliff=False):
     seed = rec.get("seed", 1)
     size = np.array(rec.get("size", [10, 7, 9] if not cliff else [30, 50, 14]), float)
     rough = float(rec.get("roughness", 0.35))
-    strata = float(rec.get("strata", 0.4 if cliff else 0.1))
+    strata = float(rec.get("strata", 0.45 if cliff else 0.18))
+    lowpoly = bool(rec.get("lowpoly", False))
+
     bm = bmesh.new()
-    bmesh.ops.create_icosphere(bm, subdivisions=4, radius=1.0)
-    for v in bm.verts:
-        p = np.array(v.co)
-        n = norm(p)
-        d = (fbm3(p * 1.4, seed, 4) - 0.5) * 2 * rough + (fbm3(p * 4.2, seed + 9, 3) - 0.5) * rough * 0.4
-        if strata > 0:  # horizontal layers stepping in and out
-            d += strata * 0.18 * math.floor((p[2] * 3.5 + fbm3(p * 0.8, seed + 3, 2) * 2) % 2)
-        p = n * (1 + d)
-        p[2] = max(p[2], -0.55)  # a flat-ish base to sit on the land
-        v.co = Vector(p * size[[0, 2, 1]] / 2)  # (Blender is Z-up: size is [x, y(up), z])
+    subdiv = 4 if lowpoly else 5
+    bmesh.ops.create_icosphere(bm, subdivisions=subdiv, radius=1.0)
+    pts = np.array([[v.co.x, v.co.y, v.co.z] for v in bm.verts], dtype=np.float64)
+    lens = np.linalg.norm(pts, axis=1, keepdims=True)
+    norms = np.divide(pts, np.maximum(lens, 1e-9))
+
+    macro = (fbm3(pts * 1.35, seed, 4) - 0.5) * 2.0 * rough
+    ridge = (_ridged_fbm3(pts * 2.8, seed + 17, 4) - 0.42) * rough * 0.65
+    micro = (fbm3(pts * 6.5, seed + 31, 3) - 0.5) * rough * 0.22
+    d = macro + ridge + micro
+    if strata > 0:
+        # Stepped horizontal geological ledges warped subtly by macro noise
+        warp = fbm3(pts * 0.85, seed + 3, 2) * 1.8
+        band = (pts[:, 2] * 4.2 + warp) % 1.0
+        step_wave = np.where(band < 0.55, band / 0.55, 1.0 - (band - 0.55) / 0.45)
+        d = d + strata * 0.22 * (step_wave - 0.5)
+
+    displaced = norms * (1.0 + d[:, None])
+    displaced[:, 2] = np.maximum(displaced[:, 2], -0.58)
+    scaled = displaced * (size[[0, 2, 1]] / 2.0)
+    for v, co in zip(bm.verts, scaled):
+        v.co = Vector((float(co[0]), float(co[1]), float(co[2])))
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+
     me = bpy.data.meshes.new("rock")
     bm.to_mesh(me)
     bm.free()
     obj = bpy.data.objects.new(rec["name"], me)
     bpy.context.collection.objects.link(obj)
-    dec = obj.modifiers.new("dec", "DECIMATE")
-    dec.ratio = 0.22 + 0.25 * (1 - float(rec.get("facets", 0.7)))
-    bpy.context.view_layer.objects.active = obj
-    bpy.ops.object.modifier_apply(modifier="dec")
-    for p in obj.data.polygons:
-        p.use_smooth = False  # crisp facets
+
+    cur_tris = sum(len(p.vertices) - 2 for p in obj.data.polygons)
+    if lowpoly:
+        ratio = 0.22 + 0.25 * (1 - float(rec.get("facets", 0.7)))
+    else:
+        default_target = 4500 if cliff else 2600
+        target_tris = int(rec.get("targetTris", default_target))
+        ratio = min(1.0, max(0.15, float(target_tris) / max(1, cur_tris)))
+
+    if ratio < 0.99:
+        dec = obj.modifiers.new("dec", "DECIMATE")
+        dec.ratio = ratio
+        bpy.context.view_layer.objects.active = obj
+        bpy.ops.object.modifier_apply(modifier="dec")
+
+    # Generate seamless triplanar box-projected UVs (world scale: ~12 studs per UV tile)
+    me = obj.data
+    uv = me.uv_layers.new(name="UVMap")
+    inv_tile = 1.0 / max(2.0, float(rec.get("uvTile", 12.0)))
+    for poly in me.polygons:
+        poly.use_smooth = not lowpoly
+        n = poly.normal
+        ax = max(range(3), key=lambda i: abs(n[i]))
+        for li in poly.loop_indices:
+            co = me.vertices[me.loops[li].vertex_index].co
+            if ax == 2:
+                uv.data[li].uv = (co.x * inv_tile + 0.5, co.y * inv_tile + 0.5)
+            elif ax == 1:
+                uv.data[li].uv = (co.x * inv_tile + 0.5, co.z * inv_tile + 0.5)
+            else:
+                uv.data[li].uv = (co.y * inv_tile + 0.5, co.z * inv_tile + 0.5)
+    me.update()
     return obj
 
 
@@ -662,6 +715,8 @@ def main():
         size = [round(data["max"][i] - data["min"][i], 3) for i in range(3)]
         reg[name] = {"kind": kind, "tris": data["tris"], "size": size, "min": data["min"], "textured": textured,
                      "fbx": name + ".fbx", "texture": name + ".png" if textured else None}
+        if kind in ("rock", "cliff") and rec.get("scan"):
+            reg[name]["scan"] = str(rec["scan"])
         if kind == "root":
             reg[name]["glow"] = name + "_glow.fbx"
             # its own entry: the compiler places it like any mesh (untextured: the palette's Neon colours it in Roblox)

@@ -122,15 +122,21 @@ function RojoEmitter.encodeChildren(childrenList: { any }?, particles: { [string
 		if c.kind == "light" then
 			local l = c.spec
 			local col = l.color or { 255, 214, 140 }
-			local cls = if l.type == "spot" then "SpotLight" else "PointLight"
+			local cls = if l.type == "spot"
+				then "SpotLight"
+				elseif l.type == "surface" then "SurfaceLight"
+				else "PointLight"
 			local lp: { [string]: any } = {
 				Brightness = l.brightness or 2,
 				Range = math.clamp(l.range or 16, 0, 60),
 				Color = { Color3 = { col[1] / 255, col[2] / 255, col[3] / 255 } },
 				Shadows = l.shadows == true,
 			}
-			if cls == "SpotLight" then
+			if cls == "SpotLight" or cls == "SurfaceLight" then
 				lp.Angle = l.angle or 60
+				if type(l.face) == "string" then
+					lp.Face = l.face
+				end
 			end
 			table.insert(kids, { Name = "KitLight", ClassName = cls, Properties = lp })
 		elseif c.kind == "decal" then

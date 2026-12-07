@@ -426,7 +426,7 @@ def compile_trim_sheets(pack, out_dir=None, seed=7, size=DEFAULT_SIZE, materials
             sname = st["name"]
             info = layout[sname]
             t, h_px = info["top_px"], info["height_px"]
-            scan_id = overrides.get(sname) or st.get("scan") or st.get("scan_id") or st.get("pbr_scan")
+            scan_id = overrides.get(sname) or st.get("scan_id") or st.get("pbr_scan") or st.get("scan")
 
             composited = None
             scan_maps = resolve_scan_maps(scan_id, materials_dir=mat_root) if scan_id else None

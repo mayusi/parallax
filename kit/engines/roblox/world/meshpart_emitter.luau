@@ -98,6 +98,24 @@ function MeshPartEmitter.emit(
 		end
 
 		local hasSurface = hasSurfaceChild(p.children)
+		local autoSurfaceProps: { [string]: any }? = nil
+		if not hasSurface and type(p.surfaceMaps) == "table" then
+			local sm = p.surfaceMaps
+			local colorMap = toUri(sm.ColorMap or sm.color or sm.colorMap)
+			local normalMap = toUri(sm.NormalMap or sm.normal or sm.normalMap)
+			local roughMap = toUri(sm.RoughnessMap or sm.roughness or sm.roughnessMap)
+			local metalMap = toUri(sm.MetalnessMap or sm.metallic or sm.metalness or sm.metalnessMap)
+			if colorMap or normalMap or roughMap or metalMap then
+				autoSurfaceProps = {
+					ColorMap = colorMap,
+					NormalMap = normalMap,
+					RoughnessMap = roughMap,
+					MetalnessMap = metalMap,
+					AlphaMode = sm.AlphaMode or "Overlay",
+				}
+				hasSurface = true
+			end
+		end
 		if not hasSurface and textureId then
 			props.TextureID = textureId
 		end
@@ -112,6 +130,14 @@ function MeshPartEmitter.emit(
 		end
 
 		local kids = if encodeChildren then encodeChildren(p.children, particles) else nil
+		if autoSurfaceProps then
+			kids = kids or {}
+			table.insert(kids, {
+				Name = "SurfaceAppearance",
+				ClassName = "SurfaceAppearance",
+				Properties = autoSurfaceProps,
+			})
+		end
 		return {
 			Name = p.mesh or p.name,
 			ClassName = "MeshPart",

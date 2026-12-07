@@ -12,19 +12,19 @@
       "label": "concrete_paving",
       "span_studs": 16.0,
       "strips": [
-        { "name": "wall", "pattern": "panel", "height_px": 256, "course_studs": 4.0, "color": [92, 96, 104], "accent": [58, 62, 70], "roughness": 0.78 },
-        { "name": "plinth", "pattern": "metal", "height_px": 128, "course_studs": 1.0, "color": [54, 58, 66], "accent": [32, 36, 42], "roughness": 0.46 },
-        { "name": "moulding", "pattern": "moulding", "height_px": 64, "course_studs": 1.0, "color": [68, 74, 84], "accent": [0, 210, 235], "roughness": 0.38 },
-        { "name": "ground", "pattern": "cobble", "height_px": 64, "course_studs": 0.5, "color": [48, 52, 58], "accent": [28, 30, 36], "roughness": 0.42 }
+        { "name": "wall", "pattern": "panel", "scan": "Concrete034", "height_px": 256, "course_studs": 4.0, "color": [92, 96, 104], "accent": [58, 62, 70], "roughness": 0.78 },
+        { "name": "plinth", "pattern": "metal", "scan": "Metal050C", "height_px": 128, "course_studs": 1.0, "color": [54, 58, 66], "accent": [32, 36, 42], "roughness": 0.46 },
+        { "name": "moulding", "pattern": "moulding", "scan": "Metal021", "height_px": 64, "course_studs": 1.0, "color": [68, 74, 84], "accent": [0, 210, 235], "roughness": 0.38 },
+        { "name": "ground", "pattern": "cobble", "scan": "Granite003A", "height_px": 64, "course_studs": 0.5, "color": [48, 52, 58], "accent": [28, 30, 36], "roughness": 0.42 }
       ]
     },
     "secondary": {
       "label": "tech_neon",
       "span_studs": 16.0,
       "strips": [
-        { "name": "roof", "pattern": "metal", "height_px": 256, "course_studs": 2.0, "color": [58, 64, 74], "accent": [36, 40, 48], "roughness": 0.44 },
+        { "name": "roof", "pattern": "metal", "scan": "Metal049A", "height_px": 256, "course_studs": 2.0, "color": [58, 64, 74], "accent": [36, 40, 48], "roughness": 0.44 },
         { "name": "wood", "pattern": "neon", "height_px": 128, "course_studs": 1.0, "color": [22, 228, 240], "accent": [235, 42, 165], "roughness": 0.18 },
-        { "name": "metal", "pattern": "iron", "height_px": 64, "course_studs": 1.0, "color": [64, 68, 76], "accent": [36, 40, 46], "roughness": 0.36 },
+        { "name": "metal", "pattern": "iron", "scan": "Metal008", "height_px": 64, "course_studs": 1.0, "color": [64, 68, 76], "accent": [36, 40, 46], "roughness": 0.36 },
         { "name": "glass", "pattern": "glass", "height_px": 64, "course_studs": 1.0, "color": [64, 138, 172], "accent": [28, 68, 92], "roughness": 0.1 }
       ]
     }

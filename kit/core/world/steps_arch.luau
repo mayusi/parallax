@@ -1,6 +1,7 @@
 -- steps_arch.luau — architectural step handlers extracted from kit/lib/world.luau:
 -- building, room, wall, floor, stairs, arch, ruin, tower, bridge, ziggurat, city.
 local Curve = require("../../lib/worldcurve")
+local DetailKit = require("./detail_kit")
 local Facade = require("../../lib/worldfacade")
 local Interior = require("../../lib/interior")
 local Rooms = require("../../lib/worldrooms")
@@ -2029,6 +2030,9 @@ M.HANDLERS = {
 	bridge = M.bridge,
 	ziggurat = M.ziggurat,
 	city = M.city,
+	truss_bridge = DetailKit.truss_bridge,
+	console_bank = DetailKit.console_bank,
+	vitrine = DetailKit.vitrine,
 }
 
 function M.handle(ctx: any, kind: string, path: string, spec: any): boolean?

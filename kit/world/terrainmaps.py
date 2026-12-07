@@ -22,6 +22,21 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 STUD_M = 0.28
 MIN_STUDS = 8.0  # (a 1.4 m grass scan at true scale repeats every 5 studs: visible from a player's eye)
 
+# Architectural & structural part surface scans (CC0 AmbientCG) merged alongside terrain scans so built worlds get
+# matching MaterialVariant PBR maps (Color + NormalGL + Roughness + optional Metalness) in Roblox Studio.
+PART_SCANS = {
+    "Concrete": "Concrete034",
+    "Metal": "Metal049A",
+    "DiamondPlate": "Metal050C",
+    "Slate": "Rock051",
+    "Basalt": "Rock064",
+    "Brick": "Bricks104",
+    "Wood": "Wood049",
+    "WoodPlanks": "Wood051",
+    "Cobblestone": "Granite001A",
+    "Granite": "Granite003A",
+}
+
 
 def main(argv):
     if not argv:
@@ -44,20 +59,32 @@ def main(argv):
     pins = json.load(open(pins_p, encoding="utf-8"))
     os.makedirs(out, exist_ok=True)
     reg, made, skipped = {}, set(), []
-    for mat, sid in web.TERRAIN_SCANS.items():
+    all_scans = dict(PART_SCANS)
+    all_scans.update(web.TERRAIN_SCANS)
+    for mat, sid in all_scans.items():
         if only and mat not in only:
             continue
         key = f"{sid}@1K" if f"{sid}@1K" in pins else sid
         row = pins.get(key)
         if not row:
-            skipped.append(f"{mat} ({sid}: not fetched)")
-            continue
+            # Also check folder directly on disk when a scan is cached without a pins.json entry
+            disk_dir = next((os.path.join(root, d) for d in (f"{sid}@1K", sid) if os.path.isdir(os.path.join(root, d))), None)
+            if not disk_dir:
+                skipped.append(f"{mat} ({sid}: not fetched)")
+                continue
+            row = {"maps": os.listdir(disk_dir), "tile_cm": [300]}
+            key = os.path.basename(disk_dir)
         maps = {}
-        for kind, suffix in (("color", "_Color.jpg"), ("normal", "_NormalGL.jpg"), ("roughness", "_Roughness.jpg")):
-            name = next((x for x in row.get("maps", []) if x.endswith(suffix)), None)
+        for kind, suffixes in (
+            ("color", ("_Color.jpg", "_Color.png")),
+            ("normal", ("_NormalGL.jpg", "_NormalGL.png")),
+            ("roughness", ("_Roughness.jpg", "_Roughness.png")),
+            ("metalness", ("_Metalness.jpg", "_Metalness.png")),
+        ):
+            name = next((x for x in row.get("maps", []) if any(x.endswith(s) for s in suffixes)), None)
             if name and os.path.isfile(os.path.join(root, key, name)):
                 maps[kind] = os.path.join(root, key, name)
-        if len(maps) < 3:
+        if not all(k in maps for k in ("color", "normal", "roughness")):
             skipped.append(f"{mat} ({sid}: missing {', '.join(k for k in ('color', 'normal', 'roughness') if k not in maps)})")
             continue
         files = {}
@@ -66,7 +93,7 @@ def main(argv):
             files[kind] = fname
             if sid + kind not in made:
                 im = Image.open(src)
-                im = im.convert("L" if kind == "roughness" else "RGB")
+                im = im.convert("L" if kind in ("roughness", "metalness") else "RGB")
                 if max(im.size) > 1024:
                     im = im.resize((1024, 1024), Image.LANCZOS)
                 im.save(os.path.join(out, fname), optimize=True)

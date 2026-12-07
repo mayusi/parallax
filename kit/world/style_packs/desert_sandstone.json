@@ -12,19 +12,19 @@
       "label": "sandstone",
       "span_studs": 16.0,
       "strips": [
-        { "name": "wall", "pattern": "ashlar", "height_px": 256, "course_studs": 2.0, "color": [204, 174, 128], "accent": [162, 132, 92], "roughness": 0.88 },
-        { "name": "plinth", "pattern": "plaster", "height_px": 128, "course_studs": 2.0, "color": [182, 148, 106], "accent": [146, 116, 80], "roughness": 0.9 },
-        { "name": "moulding", "pattern": "moulding", "height_px": 64, "course_studs": 1.0, "color": [214, 186, 142], "accent": [166, 136, 98], "roughness": 0.82 },
-        { "name": "ground", "pattern": "cobble", "height_px": 64, "course_studs": 0.5, "color": [194, 166, 124], "accent": [152, 126, 88], "roughness": 0.88 }
+        { "name": "wall", "pattern": "ashlar", "scan": "Rock059", "height_px": 256, "course_studs": 2.0, "color": [204, 174, 128], "accent": [162, 132, 92], "roughness": 0.88 },
+        { "name": "plinth", "pattern": "plaster", "scan": "Rock035", "height_px": 128, "course_studs": 2.0, "color": [182, 148, 106], "accent": [146, 116, 80], "roughness": 0.9 },
+        { "name": "moulding", "pattern": "moulding", "scan": "Rock059", "height_px": 64, "course_studs": 1.0, "color": [214, 186, 142], "accent": [166, 136, 98], "roughness": 0.82 },
+        { "name": "ground", "pattern": "cobble", "scan": "Ground108", "height_px": 64, "course_studs": 0.5, "color": [194, 166, 124], "accent": [152, 126, 88], "roughness": 0.88 }
       ]
     },
     "secondary": {
       "label": "adobe_timber",
       "span_studs": 16.0,
       "strips": [
-        { "name": "roof", "pattern": "tile", "height_px": 256, "course_studs": 1.0, "color": [186, 142, 100], "accent": [144, 104, 70], "roughness": 0.82 },
-        { "name": "wood", "pattern": "planks", "height_px": 128, "course_studs": 2.0, "color": [126, 86, 52], "accent": [86, 56, 32], "roughness": 0.78 },
-        { "name": "metal", "pattern": "iron", "height_px": 64, "course_studs": 1.0, "color": [148, 114, 62], "accent": [96, 72, 38], "roughness": 0.44 },
+        { "name": "roof", "pattern": "tile", "scan": "Rock059", "height_px": 256, "course_studs": 1.0, "color": [186, 142, 100], "accent": [144, 104, 70], "roughness": 0.82 },
+        { "name": "wood", "pattern": "planks", "scan": "Wood051", "height_px": 128, "course_studs": 2.0, "color": [126, 86, 52], "accent": [86, 56, 32], "roughness": 0.78 },
+        { "name": "metal", "pattern": "iron", "scan": "Metal009", "height_px": 64, "course_studs": 1.0, "color": [148, 114, 62], "accent": [96, 72, 38], "roughness": 0.44 },
         { "name": "glass", "pattern": "glass", "height_px": 64, "course_studs": 1.0, "color": [192, 152, 86], "accent": [132, 98, 52], "roughness": 0.22 }
       ]
     }
