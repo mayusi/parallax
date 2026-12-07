@@ -1,6 +1,6 @@
 # Changelog
 
-## [3.2.0] — VFX Architecture, Parity, Pooling, GPU Sims & Godot 4 SDK
+## [3.2.0] — VFX Architecture, Parity, Pooling & GPU Volumetric Sims
 
 ### Added
 - **Browser-to-Roblox parity contract & Studio parity runner:** `kit/vfx/parity_spec.json`, `kit/vfx/parity_gate.py`,
@@ -9,9 +9,9 @@
   ACES/Bloom adjustment advice. `kit/vfx/player/player.js` runs `strictParity` by default (suppressing mesh vertex
   alpha, MeshLayer `AdditiveBlending`, and untextured-surface `TextureID` alpha).
 - **Multi-POV parity & 1-command clean showcase:** `edgeFade`, `povTilt`, and `groundLift` implemented identically
-  across Three.js, Roblox Luau (`VfxStage`), and Godot 4 (`ParallaxVfxPov`); cinema-clean showcase mode (`?clean=1` /
-  `booth.hideMarkers`) and `lune run parallax vfx showcase <preset> --clean` (`kit/vfx/showcase.py` + `gif_showcase.py`)
-  automating gates, 4-POV recording, `look_gate`, animated GIFs, and 4-beat collages.
+  across Three.js and Roblox Luau (`VfxStage`); cinema-clean showcase mode (`?clean=1` / `booth.hideMarkers`) and
+  `lune run parallax vfx showcase <preset> --clean` (`kit/vfx/showcase.py` + `gif_showcase.py`) automating gates,
+  4-POV recording, `look_gate`, animated GIFs, and 4-beat collages.
 - **16 canonical static `VfxShells` (OBJ / GLB / FBX + Rojo & Open Cloud sync):** `kit/vfx/shell_library.py` exports
   all 16 double-sided UV-`[0, 1]` combat/anime shells (`--format obj|glb|fbx|all`), `kit/engines/roblox/vfx/manifest.py`
   emits Rojo 7-valid `src/vfx/VfxShells.model.json` (mounted at `ReplicatedStorage.VfxShells` in
@@ -33,10 +33,8 @@
 - **Simple Combat Fast-Track & per-preset VFX clocks:** declaring `"tier": "simple"` bypasses multi-beat `sceneGate`,
   `methodsGate`, and `stagesGate` in `kit/cmd/content.luau` while keeping `VfxValidate`, `parityGate`, caps, and
   `look_gate` active; `lanecheck.py --per-preset` keeps expired VFX clocks from blocking unrelated presets.
-- **Multi-engine VFX seam & Godot 4 Live Runtime SDK:** `kit/core/vfx/ir.py` (engine-neutral `schema: 1` IR with zero
-  engine-specific names), `kit/engines/godot/vfx/compiler.py` (plain-text Godot 4 `.tscn` + `.tres` compiler), and
-  `runtime/godot/addons/parallax/vfx/` (`ParallaxVfxStage`, `ParallaxVfxPov`, `parallax_vfx_pov.gdshader`, `plugin.cfg`
-  / `plugin.gd`).
+- **Engine-neutral VFX core seam:** `kit/core/vfx/ir.py` (`schema: 1` neutral IR with zero Roblox identifiers), cleanly
+  separating core VFX validation/parity/shells from Roblox target emitters in `kit/engines/roblox/vfx/`.
 - **Showcase VFX packs (100% original, MIT-safe):** hybrid 3D-mesh + 4×4-flipbook `pulsar_star`, the Arcane Sovereign
   4-spell magic circle pack (`celestial_orrery_seal`, `abyssal_eclipse_cataclysm`, `tempest_seraph_judgment`,
   `solaris_cathedral_nova` + `kit/vfx/magic_textures.py`), and the GPU/water/blade texture forge

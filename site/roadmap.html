@@ -73,12 +73,12 @@ runtime/
     <tr><td>Asset</td><td>Model manifests, <code>.glb</code> / <code>.fbx</code>, PBR maps, <code>.ogg</code></td><td><code>.model.json</code> + uploaded ids</td><td><code>.glb</code> / <code>.tscn</code> with import settings</td><td><code>AssetImportTask</code> → StaticMesh, Texture2D</td><td><code>AssetPostprocessor</code> + <code>.meta</code></td></tr>
     <tr><td>Scene</td><td>World blueprint JSON, interface JSON</td><td>Rojo models + places</td><td>Plain-text <code>.tscn</code> scenes</td><td>Python → <code>.umap</code> actors, UMG</td><td>Prefabs / scenes, UXML + USS</td></tr>
     <tr><td>Animation</td><td>Clip JSON + rig + beat markers</td><td>KeyframeSequence</td><td>glTF → AnimationLibrary + method tracks</td><td>FBX / GLB → AnimSequence + notifies</td><td>AnimationClip + events</td></tr>
-    <tr><td>Material</td><td>PBR maps + VFX layer stack</td><td>SurfaceAppearance, emitters, beams, 16 static <code>VfxShells</code></td><td>StandardMaterial3D, GPUParticles3D, <code>.tscn</code>/<code>.tres</code> VFX compiler (v3.2)</td><td>Material instances, Niagara</td><td>URP / HDRP Lit, VFX Graph</td></tr>
+    <tr><td>Material</td><td>PBR maps + VFX layer stack</td><td>SurfaceAppearance, emitters, beams, static <code>VfxShells</code></td><td>StandardMaterial3D, GPUParticles3D</td><td>Material instances, Niagara</td><td>URP / HDRP Lit, VFX Graph</td></tr>
     <tr><td>Audio</td><td>Sound event catalog</td><td>The Sfx runtime on the Audio API</td><td>AudioServer buses</td><td>MetaSounds + modulation buses</td><td>AudioMixer snapshots</td></tr>
     <tr><td>Engine bridge</td><td>Playtest scenario + performance probe</td><td>The Studio MCP</td><td><code>godot --headless</code> / Godot MCP + GUT</td><td>Remote Control / Unreal MCP</td><td>Unity MCP / <code>-executeMethod</code></td></tr>
     <tr><td>Code</td><td>Remote schemas + gameplay scripts</td><td>Luau remotes, StyLua, Selene, luau-lsp</td><td>Validated <code>@rpc</code> wrappers, gdlint</td><td><code>UFUNCTION(Server, WithValidation)</code></td><td>Server RPCs, Roslyn</td></tr>
     <tr><td>Publish</td><td>Upload jobs + moderation gate</td><td>Open Cloud through the Studio MCP</td><td><code>--export-release</code> → itch.io / Steam</td><td>RunUAT → Steam / Fab</td><td>Addressables → Steam</td></tr>
-    <tr><td>Runtime SDK</td><td>Neutral JSON (moves, effects, sounds, UI)</td><td><code>src/kit/</code> (Luau)</td><td><code>runtime/godot/addons/parallax/vfx/</code> (VFX SDK shipped in v3.2; other lanes planned)</td><td><code>UParallaxSubsystem</code></td><td><code>com.parallax.runtime</code></td></tr>
+    <tr><td>Runtime SDK</td><td>Neutral JSON (moves, effects, sounds, UI)</td><td><code>src/kit/</code> (Luau)</td><td><code>addons/parallax/</code></td><td><code>UParallaxSubsystem</code></td><td><code>com.parallax.runtime</code></td></tr>
   </tbody>
 </table>
 </section>
@@ -95,7 +95,7 @@ runtime/
 <ul>
   <li>macOS and Linux as first-class platforms.</li>
   <li>A one-step install of the MCP server.</li>
-  <li>The remaining known limits: locomotion clips and input steering, a runtime prop player, and quality checks for town dressing (v3.2 shipped breakaway water spray, 3D liquid crowns, RTX CUDA GPU smoke/fire, and the Godot 4 VFX runtime SDK).</li>
+  <li>The remaining known limits: locomotion clips and input steering, a runtime prop player, and quality checks for town dressing (v3.2 shipped breakaway water spray, 3D liquid crowns, and RTX CUDA GPU volumetric smoke/fire).</li>
   <li>Shared knowledge: opt-in syncing of lessons and golden sets between projects and teams.</li>
 </ul>
 </section>
@@ -137,7 +137,7 @@ runtime/
 
   <div class="tab-panel" data-panel="next-vfx" id="next-vfx">
     <div class="limit"><span class="callout-title">Known limit</span><p>Effects are made and judged in the browser player (<code>vfx play</code> / <code>vfx showcase --clean</code>). Live Roblox Studio captures (<code>vfx booth</code> + <code>vfx studio-parity</code>) require Studio open with its MCP, and static shell MeshIds require one Open Cloud upload pass per experience (<code>kit upload</code> auto-syncs <code>_shells.json</code> and <code>src/vfx/VfxShells.model.json</code>).</p></div>
-    <div class="tip"><span class="callout-title">Shipped in v3.2</span><p>Breakaway water spray (<code>vfx water --v3</code>), 3D liquid crown meshes + 4-yaw Fresnel/specular impostors (<code>vfx liquid --v3</code>), PyTorch CUDA GPU volumetric smoke/fire with 5-way directional <code>lit</code> flipbooks (<code>sim_fx.py --gpu</code>), and the Godot 4 VFX compiler + live runtime SDK (<code>runtime/godot/addons/parallax/vfx/</code>) now ship in v3.2.</p></div>
+    <div class="tip"><span class="callout-title">Shipped in v3.2</span><p>Breakaway water spray (<code>vfx water --v3</code>), 3D liquid crown meshes + 4-yaw Fresnel/specular impostors (<code>vfx liquid --v3</code>), and PyTorch CUDA GPU volumetric smoke/fire with 5-way directional <code>lit</code> flipbooks (<code>sim_fx.py --gpu</code>) now ship in v3.2.</p></div>
     <div class="limit"><span class="callout-title">Known limit</span><p>Frame breakdowns (<code>vfx breakdown</code>) and the other clip tools use ffmpeg.</p></div>
     <div class="tip"><span class="callout-title">Tip</span><p>Use <code>vfx methods --set &lt;set&gt;</code> to plan complex/hero beats, or declare <code>"tier": "simple"</code> for the Simple Combat Fast-Track (bypasses multi-beat chart/animatic locks while keeping <code>VfxValidate</code>, <code>vfx parity</code>, and <code>look_gate</code> active).</p></div>
   </div>
