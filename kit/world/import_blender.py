@@ -378,6 +378,8 @@ def import_one(it, name, objs, out, reg, MB, done):
         reg[name]["maps"] = dict(reg[parts[0]]["maps"])
     if it.get("scan"):
         reg[name]["scan"] = it["scan"]
+    if isinstance(it.get("prop3d"), dict):
+        reg[name]["prop3d"] = it["prop3d"]
     done.append(f"{name} ({len(parts)} piece(s), {tris} tris)")
 
 

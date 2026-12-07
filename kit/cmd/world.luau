@@ -15,6 +15,7 @@ local World = require("../lib/world")
 local WorldAssets = require("./world_assets")
 local WorldAudit = require("./world_audit")
 local WorldLook = require("./world_look")
+local WorldProps3D = require("./world_props3d")
 local WorldTerrain = require("./world_terrain")
 
 local WorldCmd = {}
@@ -185,6 +186,7 @@ local ctx = {
 
 WorldTerrain.register(ctx)
 WorldAssets.register(ctx)
+WorldProps3D.register(ctx)
 WorldAudit.register(ctx)
 WorldLook.register(ctx)
 
