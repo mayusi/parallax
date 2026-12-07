@@ -1,0 +1,23 @@
+{
+ "schema": 1,
+ "bounds": 8,
+ "elements": [
+  {
+   "kind": "vortex",
+   "at": [
+    0,
+    0,
+    0
+   ],
+   "axis": [
+    0,
+    1,
+    0
+   ],
+   "radius": 4,
+   "speed": 12,
+   "pull": 3,
+   "lift": 2
+  }
+ ]
+}
