@@ -1,32 +1,42 @@
--- world_props3d.luau — World-integrated 3D prop crafting pipeline (`kit world prop ...`).
--- Bridges the self-contained 3D prop core under kit/world/prop3d/ (multi-engine synthesis,
--- guided mesh cleaning/denoising/lathe, Instant Meshes / QuadriFlow pure-quad retopo + 4-map PBR bake,
--- multi-view FLUX.2 texture sharpening, build123d CAD props, CoACD hulls, QA gates, and 6-view Cycles lookdev)
--- directly into build/worldmeshes/meshes.json without touching the standalone Parallax 3D pipeline.
+-- world_props3d.luau — World-integrated full 3D model crafting pipeline (`kit world prop ...`).
+-- Bridges the self-contained copied Parallax 3D engine under kit/world/prop3d/ (full rbx.Asset
+-- CAD/sculpt/materials/wear/stamps/UVs/optimize/look_sheet + multi-engine synthesis, guided clean,
+-- Instant Meshes/QuadriFlow pure-quad retopo + 4-map PBR bake, FLUX.2 sharpen, CoACD hulls, QA gates,
+-- and world manifest audit) directly into build/worldmeshes/meshes.json without touching standalone 3D.
 local Config = require("../lib/config")
 local Run = require("../lib/run")
 
 local WorldProps3D = {}
 
+local VALID_SUBS: { [string]: boolean } = {
+	new = true,
+	build = true,
+	optimize = true,
+	look = true,
+	publish = true,
+	manifest = true,
+	make = true,
+	clean = true,
+	retopo = true,
+	sharpen = true,
+	lookdev = true,
+	check = true,
+	cad = true,
+}
+
 local USAGE =
-	'lune run kit world prop <make|clean|retopo|sharpen|lookdev|check|cad> ... (e.g. world prop make <Name> --prompt "<desc>" --height <studs>)'
+	"lune run kit world prop <new|build|optimize|look|publish|manifest|make|clean|retopo|sharpen|lookdev|check|cad> ..."
 
 local function propCmd(args: { string }): number
 	local sub = args[1]
-	if
-		sub ~= "make"
-		and sub ~= "clean"
-		and sub ~= "retopo"
-		and sub ~= "sharpen"
-		and sub ~= "lookdev"
-		and sub ~= "check"
-		and sub ~= "cad"
-	then
+	if not sub or not VALID_SUBS[sub] then
 		return Run.report(
 			"world-prop",
 			{},
 			Run.CODES.USAGE,
-			`world prop: expected make | clean | retopo | sharpen | lookdev | check | cad (got "{tostring(sub)}")`,
+			`world prop: expected new|build|optimize|look|publish|manifest|make|clean|retopo|sharpen|lookdev|check|cad (got "{tostring(
+				sub
+			)}")`,
 			USAGE
 		)
 	end
@@ -47,7 +57,7 @@ local function propCmd(args: { string }): number
 	for _, a in args do
 		table.insert(pyArgs, a)
 	end
-	if sub == "make" or sub == "cad" then
+	if sub == "make" or sub == "cad" or sub == "publish" then
 		if not hasOut then
 			table.insert(pyArgs, "--out")
 			table.insert(pyArgs, Config.build("worldmeshes"))
@@ -56,7 +66,21 @@ local function propCmd(args: { string }): number
 			table.insert(pyArgs, "--work")
 			table.insert(pyArgs, Config.build("worldprops"))
 		end
-	elseif (sub == "lookdev" or sub == "check") and not hasMeshes then
+	elseif sub == "build" or sub == "optimize" then
+		if not hasWork then
+			table.insert(pyArgs, "--work")
+			table.insert(pyArgs, Config.build("worldprops"))
+		end
+	elseif sub == "look" then
+		if not hasWork then
+			table.insert(pyArgs, "--work")
+			table.insert(pyArgs, Config.build("worldprops"))
+		end
+		if not hasMeshes then
+			table.insert(pyArgs, "--meshes")
+			table.insert(pyArgs, Config.build("worldmeshes"))
+		end
+	elseif (sub == "lookdev" or sub == "check" or sub == "manifest") and not hasMeshes then
 		table.insert(pyArgs, "--meshes")
 		table.insert(pyArgs, Config.build("worldmeshes"))
 	end
@@ -74,8 +98,8 @@ end
 
 function WorldProps3D.register(ctx: any)
 	ctx.add("prop", {
-		usage = "world prop <make|clean|retopo|sharpen|lookdev|check|cad> ...",
-		about = "self-contained World-integrated 3D prop crafting pipeline (kit/world/prop3d/): multi-engine synthesis (TRELLIS.2/Hunyuan/PartCrafter/Pixal3D), guided hard-surface clean/denoise/lathe, Instant Meshes/QuadriFlow pure-quad retopo + 4-map PBR bake, multi-view FLUX.2 sharpen, build123d CAD props, CoACD hulls, Roblox QA gate, and 6-view Cycles lookdev sheets -> build/worldmeshes",
+		usage = "world prop <new|build|optimize|look|publish|manifest|make|clean|retopo|sharpen|lookdev|check|cad> ...",
+		about = "self-contained World-integrated Parallax 3D model pipeline (kit/world/prop3d/): full rbx.Asset craft engine (new/build/optimize/look/publish/manifest) + multi-engine synthesis, clean, quad retopo, FLUX.2 sharpen, CAD, CoACD hulls, QA gates -> build/worldmeshes",
 		run = propCmd,
 	})
 end

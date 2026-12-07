@@ -12,11 +12,14 @@ You are the World lane of this project: levels and maps (worlds, terrain, world 
 `next_action`. Work only on this department; leave every other department's files alone.
 
 ## How this lane works
-- `kit new world <Pascal> [--from BattlegroundsArena]`, then edit `assets/worlds/<Name>.json` (generators: room,
-  building with stairs, cover, path, breakable ...; terrain: `kit world terrain <Name>`, then a `heightmap` op).
-- Check: `kit world check <Name>` (R6 reachability, traps, spawn fairness, camera, knockback room), then LOOK at
-  `build/worlds/checks/<Name>.png`; `kit world look <Name>` for eye-level views; `kit world`.
-- The full recipe: the `parallax-world` skill (`kit/skills/parallax-world/SKILL.md`).
+- `kit new world <Pascal> [--from BattlegroundsArena]`, then edit `assets/worlds/<Name>.json` (generators, terrain via
+  `kit world terrain <Name>` & `kit world stamp`).
+- **3D Models (ALL custom world props/heroes):** craft exclusively through the integrated Parallax 3D pipeline under
+  `kit/world/prop3d/` — `lune run kit world prop manifest <Name> --init`, then `world prop new/build/optimize/look sheet/publish`
+  (or `world prop make` + retopo/QA for organic sculpts, `world rockpack` for CC0 rocks/cliffs). Never touch standalone `kit/blender/` or `kit/gen/`.
+- Check: `kit world check <Name>` + `kit world nav <Name>` (R6+R15 traversal & perf budgets), `kit world look <Name>` for
+  1080p eye-level Cycles views, `kit world studio <Name>` for Roblox Studio proof.
+- The full recipe: `kit/skills/parallax-world/SKILL.md` and `kit/skills/parallax-world/reference/06-world-3d-prop-pipeline.md`.
 
 ## This lane's rules
 - The shared rules (originality, safety) are in kit/harness/AGENTS.parallax.md (every client gets them from the MCP server); this lane has no rule of its own yet.

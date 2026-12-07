@@ -497,6 +497,38 @@ def run(world_path, out_dir):
     }
     warns.extend(perf_rep["warnings"])
 
+    # Non-breaking 3D asset provenance audit (prop3d rbx.Asset / retopo / photogrammetry / legacy)
+    reg_path = os.path.join(mesh_dir, "meshes.json")
+    reg_data = {}
+    if os.path.isfile(reg_path):
+        try:
+            reg_data = json.loads(open(reg_path, encoding="utf-8").read())
+        except Exception:
+            reg_data = {}
+    placed_roots = set()
+    for p in w.get("parts") or []:
+        m = p.get("mesh")
+        if not isinstance(m, str) or not m:
+            continue
+        ent = reg_data.get(m)
+        root_name = ent.get("of") if isinstance(ent, dict) and ent.get("of") else m
+        placed_roots.add(root_name)
+    p3d_counts = {"prop3d_rbx": 0, "prop3d_retopo": 0, "photogrammetry_scan": 0, "legacy_unverified": 0, "total": len(placed_roots)}
+    for rname in sorted(placed_roots):
+        ent = reg_data.get(rname)
+        if not isinstance(ent, dict):
+            p3d_counts["legacy_unverified"] += 1
+        elif isinstance(ent.get("prop3d"), dict):
+            if ent["prop3d"].get("source") == "rbx_asset":
+                p3d_counts["prop3d_rbx"] += 1
+            else:
+                p3d_counts["prop3d_retopo"] += 1
+        elif ent.get("scan") or rname.startswith("ph_"):
+            p3d_counts["photogrammetry_scan"] += 1
+        else:
+            p3d_counts["legacy_unverified"] += 1
+    stats["prop3d_audit"] = p3d_counts
+
     png = os.path.join(out_dir, f"{name}.png")
     draw(png, name, g, L, floor, reach, valid, trap, nz_, K, exposure, cam, room, sight_lengths, spawns, objectives, errors, warns, stats, C)
     status = "fail" if errors else "pass"
@@ -572,8 +604,14 @@ def draw(png, name, g, L, floor, reach, valid, trap, nz_, K, exposure, cam, room
         lines.append("warn  " + wv)
     lines.append("")
     for k2, v in stats.items():
-        if k2 not in ("fairness", "terrain_routes"):
+        if k2 not in ("fairness", "terrain_routes", "prop3d_audit"):
             lines.append(f"{k2:<22}{v}")
+    p3a = stats.get("prop3d_audit") or {}
+    if p3a.get("total"):
+        lines.append(
+            f"prop3d_audit          rbx={p3a['prop3d_rbx']} retopo={p3a['prop3d_retopo']} "
+            f"scan={p3a['photogrammetry_scan']} legacy={p3a['legacy_unverified']}"
+        )
     for t, f in stats.get("fairness", {}).items():
         lines.append(f"fair to {t}: {f['distances']} ({f['spread_pct']} %)")
     for r in stats.get("terrain_routes", []):

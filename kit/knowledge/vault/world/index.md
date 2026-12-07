@@ -1,15 +1,16 @@
 # World — the department's page
 
-**The rule:** push ONE active world to high quality beside its references; real meshes (trees, rocks, cliffs, buildings),
-compiled Roblox lighting/atmosphere, and verified R6+R15 traversal carry the look and playability.
+**The rule:** push ONE active world to high quality beside its references; **every custom 3D model** in the world is
+crafted with the integrated Parallax 3D pipeline (`lune run kit world prop ...`, self-contained in `kit/world/prop3d/`
+using copied `rbx.Asset` / CAD / pure-quad retopo / 5-channel PBR — never raw one-shot AI dumps or primitive box hero
+props), paired with CC0 photogrammetry rocks (`world rockpack`), compiled Roblox lighting, and verified R6+R15 traversal.
 
-**The route:** refs (≥ 6 real stills measured: horizon line, value structure, haze, palette, landmark placement ->
-a world identity) -> terrain (real elevation refined by rivers / erosion / the painter; design anchors kept) ->
-materials (MaterialVariants from the scans by painter role) -> meshes (vetted CC0 rocks / cliffs / trees; ≤ 10k
-parts; no z-fighting) -> dressing (roads first) -> check (0 errors: reachability with the real jump arc, traps, spawn
-fairness, camera, knockback room; look lint clean) -> look (eye-level from the stills' cameras, one difference + one
-edit per station; the viewer is art direction, not proof) -> studio (walked through the MCP with 0 console errors;
-the OWNER walks it).
+**The route:** refs (≥ 6 real stills measured -> world identity) -> terrain (stream-carved / SDF-stamped elevation;
+design anchors kept) -> materials (MaterialVariants from scans) -> 3D assets (`world prop manifest <World> --init` ->
+`world prop new/build/optimize/look sheet/publish` + `world rockpack` + `world arch`; ≤ 20k tris per mesh, inspected on
+its 6-panel look sheet before placement) -> dressing (roads first) -> check & nav (`world check` + `world nav` R6+R15
+capsule sweeps & per-cell perf budgets) -> look (1080p eye-level Cycles beside references) -> studio (walked through MCP
+with 0 console errors; the OWNER walks it).
 
 **Read next:** [[world/golden]] · [[world/graveyard]] · [[shared/reference-tools]] · [[shared/studio-mcp]] ·
 `kit/skills/parallax-world/SKILL.md`.

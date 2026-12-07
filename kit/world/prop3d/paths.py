@@ -18,6 +18,7 @@ WORLD_DIR = os.path.dirname(PROP3D_DIR)
 KIT_DIR = os.path.dirname(WORLD_DIR)
 REPO_ROOT = os.path.dirname(KIT_DIR)
 
+BUILDER_DIR = os.path.join(PROP3D_DIR, "builder")
 ENGINES_DIR = os.path.join(PROP3D_DIR, "engines")
 MESH_DIR = os.path.join(PROP3D_DIR, "mesh")
 CAD_DIR = os.path.join(PROP3D_DIR, "cad")
