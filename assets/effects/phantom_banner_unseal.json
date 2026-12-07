@@ -1,0 +1,2335 @@
+{
+ "version": 3,
+ "tier": "simple",
+ "mode": "burst",
+ "scale_tier": "medium",
+ "art_style": "sumi_ink",
+ "gameplay_role": "physics_sim",
+ "duration": 3.0,
+ "hits": [
+  0.42,
+  1.55
+ ],
+ "about": "Phantom Banner Unseal (medium 3.0s Japanese sumi-e calligraphy war banner unsealing on combat stage): sweeping sumi_dry_brush_stroke & vermilion-gold arc ribbons (sweep) slash open an ink seal beneath the 5.2-stud fighter, unfurling a 48-frame PBD-simulated cloth war banner (phantom_war_banner seq, pivot origin, SmoothPlastic + ForceField spectral lining) hanging from y=9.2 behind the warrior amidst swirling flow_ink_mist_fb, ink splatter decals, gale wind gusts, burnished gold-leaf curl flecks, and layered unseal/flutter sound cues.",
+ "palette": {
+  "sumi_black": [
+   10,
+   8,
+   14
+  ],
+  "sumi_charcoal": [
+   36,
+   32,
+   44
+  ],
+  "washi_ivory": [
+   244,
+   237,
+   225
+  ],
+  "washi_parchment": [
+   222,
+   198,
+   158
+  ],
+  "vermilion": [
+   224,
+   36,
+   36
+  ],
+  "vermilion_bright": [
+   244,
+   64,
+   40
+  ],
+  "vermilion_deep": [
+   164,
+   18,
+   24
+  ],
+  "banner_crimson_silk": [
+   186,
+   36,
+   32
+  ],
+  "gold_leaf": [
+   234,
+   174,
+   38
+  ],
+  "scroll_gold": [
+   248,
+   162,
+   18
+  ]
+ },
+ "points": {
+  "ground_scorch": [
+   0.0,
+   0.05,
+   -0.4
+  ],
+  "ground_enso": [
+   0.0,
+   0.14,
+   -0.4
+  ],
+  "ground_ring_hi": [
+   0.0,
+   0.28,
+   -0.4
+  ],
+  "fighter_mid": [
+   0.0,
+   3.0,
+   0.0
+  ],
+  "seal_center": [
+   0.0,
+   4.4,
+   -0.6
+  ],
+  "banner_pin": [
+   0.0,
+   9.4,
+   -2.4
+  ],
+  "banner_pin_ghost": [
+   0.0,
+   9.4,
+   -2.52
+  ],
+  "banner_mid": [
+   0.6,
+   5.4,
+   -1.2
+  ],
+  "rod_left": [
+   -2.85,
+   9.42,
+   -2.4
+  ],
+  "rod_right": [
+   2.85,
+   9.42,
+   -2.4
+  ],
+  "gust_from": [
+   -6.5,
+   4.6,
+   -3.8
+  ],
+  "gust_to": [
+   7.5,
+   6.2,
+   3.2
+  ],
+  "gust_low_from": [
+   -6.0,
+   1.8,
+   -3.4
+  ],
+  "gust_low_to": [
+   7.0,
+   3.0,
+   3.6
+  ]
+ },
+ "beats": {
+  "unseal_sweep_ignition": 0.0,
+  "phantom_banner_unfurl": 0.55,
+  "banner_gale_billow": 1.45,
+  "scroll_seal_fade": 2.3
+ },
+ "booth": {
+  "scene": "bare",
+  "stage": "combat",
+  "sky": "night",
+  "ground": "Basalt",
+  "hideMarkers": true,
+  "views": [
+   "hero",
+   "side",
+   "front",
+   "top"
+  ],
+  "motion": {
+   "actor": false,
+   "weapon": false
+  },
+  "viewDefs": {
+   "hero": {
+    "pos": [
+     12.5,
+     6.6,
+     13.5
+    ],
+    "look": [
+     0.0,
+     4.8,
+     -1.0
+    ],
+    "fov": 50
+   },
+   "side": {
+    "pos": [
+     15.5,
+     5.6,
+     1.8
+    ],
+    "look": [
+     0.0,
+     4.8,
+     -1.0
+    ],
+    "fov": 50
+   },
+   "front": {
+    "pos": [
+     0.0,
+     5.8,
+     17.5
+    ],
+    "look": [
+     0.0,
+     4.8,
+     -1.0
+    ],
+    "fov": 50
+   },
+   "top": {
+    "pos": [
+     0.0,
+     21.5,
+     6.5
+    ],
+    "look": [
+     0.0,
+     3.8,
+     -1.0
+    ],
+    "fov": 52
+   }
+  }
+ },
+ "layers": [
+  {
+   "name": "sfx_banner_unfurl",
+   "kind": "sound",
+   "beat": "unseal_sweep_ignition",
+   "at": 0.15,
+   "sound": "ink_banner_unfurl",
+   "volume": 1.0,
+   "pitch": [
+    0.95,
+    1.05
+   ],
+   "point": [
+    0.0,
+    5.0,
+    0.0
+   ]
+  },
+  {
+   "name": "sfx_brush_sweep",
+   "kind": "sound",
+   "beat": "unseal_sweep_ignition",
+   "at": 0.28,
+   "sound": "sumi_brush_sweep",
+   "volume": 0.9,
+   "pitch": [
+    0.96,
+    1.04
+   ],
+   "point": [
+    0.0,
+    4.0,
+    0.0
+   ]
+  },
+  {
+   "name": "sfx_wind_gust_billow",
+   "kind": "sound",
+   "beat": "banner_gale_billow",
+   "at": 1.4,
+   "sound": "silk_gale_flutter",
+   "volume": 0.85,
+   "pitch": [
+    0.94,
+    1.06
+   ],
+   "point": [
+    0.0,
+    6.0,
+    -1.5
+   ]
+  },
+  {
+   "name": "b1_scroll_atmosphere_world",
+   "kind": "world",
+   "beat": "unseal_sweep_ignition",
+   "at": 0.04,
+   "life": 2.8,
+   "sun": [
+    [
+     0.0,
+     1.0
+    ],
+    [
+     0.1,
+     0.76
+    ],
+    [
+     0.85,
+     0.76
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ],
+   "ambient": [
+    [
+     0.0,
+     1.0
+    ],
+    [
+     0.1,
+     0.82
+    ],
+    [
+     0.85,
+     0.82
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ]
+  },
+  {
+   "name": "b1_scroll_vignette_lens",
+   "kind": "lens",
+   "beat": "unseal_sweep_ignition",
+   "at": 0.04,
+   "life": 2.8,
+   "vignette": [
+    [
+     0.0,
+     0.0
+    ],
+    [
+     0.1,
+     0.46
+    ],
+    [
+     0.85,
+     0.44
+    ],
+    [
+     1.0,
+     0.0
+    ]
+   ]
+  },
+  {
+   "name": "b1_ground_ink_crater",
+   "kind": "crater",
+   "beat": "unseal_sweep_ignition",
+   "at": 0.06,
+   "life": 2.75,
+   "point": "ground_scorch",
+   "radius": 6.0
+  },
+  {
+   "name": "b1_ground_ink_splatter_decal",
+   "kind": "decal",
+   "beat": "unseal_sweep_ignition",
+   "at": 0.05,
+   "life": 2.78,
+   "point": "ground_scorch",
+   "texture": "real_scorch_decal",
+   "color": "sumi_black",
+   "size": [
+    [
+     0.0,
+     [
+      4.0,
+      1.0,
+      4.0
+     ]
+    ],
+    [
+     0.12,
+     [
+      14.0,
+      1.0,
+      14.0
+     ]
+    ],
+    [
+     0.88,
+     [
+      15.2,
+      1.0,
+      15.2
+     ]
+    ],
+    [
+     1.0,
+     [
+      15.6,
+      1.0,
+      15.6
+     ]
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.72
+    ],
+    [
+     0.08,
+     0.12
+    ],
+    [
+     0.86,
+     0.2
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ]
+  },
+  {
+   "name": "b1_ground_sumi_enso_ring",
+   "kind": "mesh",
+   "beat": "unseal_sweep_ignition",
+   "at": 0.02,
+   "life": 2.8,
+   "point": "ground_enso",
+   "shell": "shockwave_ring",
+   "shape": "ring",
+   "material": "Neon",
+   "texture": "sumi_dry_brush_stroke",
+   "surface": 1,
+   "edgeFade": 0.18,
+   "color": "washi_ivory",
+   "glow": 1.35,
+   "uvScroll": [
+    1.1,
+    0.0
+   ],
+   "spin": [
+    0,
+    55,
+    0
+   ],
+   "scale": [
+    [
+     0.0,
+     [
+      1.6,
+      1.0,
+      1.6
+     ]
+    ],
+    [
+     0.1,
+     [
+      5.2,
+      1.0,
+      5.2
+     ]
+    ],
+    [
+     0.86,
+     [
+      5.8,
+      1.0,
+      5.8
+     ]
+    ],
+    [
+     1.0,
+     [
+      6.2,
+      1.0,
+      6.2
+     ]
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.65
+    ],
+    [
+     0.08,
+     0.06
+    ],
+    [
+     0.85,
+     0.16
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ]
+  },
+  {
+   "name": "b1_ground_vermilion_seal_ring",
+   "kind": "mesh",
+   "beat": "unseal_sweep_ignition",
+   "at": 0.06,
+   "life": 2.65,
+   "point": "ground_ring_hi",
+   "shell": "slash_crescent",
+   "shape": "ring",
+   "material": "Neon",
+   "texture": "sumi_dry_brush_stroke",
+   "surface": 1,
+   "edgeFade": 0.16,
+   "color": [
+    [
+     0.0,
+     "vermilion_bright"
+    ],
+    [
+     0.5,
+     "gold_leaf"
+    ],
+    [
+     1.0,
+     "vermilion"
+    ]
+   ],
+   "glow": 1.65,
+   "uvScroll": [
+    -1.6,
+    0.0
+   ],
+   "spin": [
+    0,
+    -95,
+    0
+   ],
+   "scale": [
+    [
+     0.0,
+     [
+      1.4,
+      1.0,
+      1.4
+     ]
+    ],
+    [
+     0.12,
+     [
+      4.4,
+      1.0,
+      4.4
+     ]
+    ],
+    [
+     0.86,
+     [
+      4.8,
+      1.0,
+      4.8
+     ]
+    ],
+    [
+     1.0,
+     [
+      5.2,
+      1.0,
+      5.2
+     ]
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.65
+    ],
+    [
+     0.08,
+     0.1
+    ],
+    [
+     0.85,
+     0.22
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ]
+  },
+  {
+   "name": "b1_unseal_sweep_arc_sumi",
+   "kind": "mesh",
+   "beat": "unseal_sweep_ignition",
+   "at": 0.08,
+   "life": 0.92,
+   "point": "seal_center",
+   "rotate": [
+    18,
+    -24,
+    14
+   ],
+   "shape": "arc",
+   "params": {
+    "radius": 5.4,
+    "width": 1.85,
+    "arc": 245,
+    "segments": 36,
+    "taper": 0.65,
+    "twist": 22
+   },
+   "material": "Neon",
+   "texture": "sumi_dry_brush_stroke",
+   "surface": 1,
+   "edgeFade": 0.2,
+   "color": "washi_ivory",
+   "glow": 1.75,
+   "uvScroll": [
+    2.4,
+    0.0
+   ],
+   "spin": [
+    0,
+    120,
+    0
+   ],
+   "sweep": {
+    "head": [
+     [
+      0.0,
+      0.08
+     ],
+     [
+      0.42,
+      1.0
+     ],
+     [
+      1.0,
+      1.0
+     ]
+    ],
+    "tail": [
+     [
+      0.0,
+      0.0
+     ],
+     [
+      0.34,
+      0.0
+     ],
+     [
+      1.0,
+      1.0
+     ]
+    ]
+   },
+   "transparency": [
+    [
+     0.0,
+     0.45
+    ],
+    [
+     0.12,
+     0.04
+    ],
+    [
+     0.78,
+     0.2
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ]
+  },
+  {
+   "name": "b1_unseal_sweep_arc_vermilion",
+   "kind": "mesh",
+   "beat": "unseal_sweep_ignition",
+   "at": 0.16,
+   "life": 0.96,
+   "point": "seal_center",
+   "rotate": [
+    -16,
+    145,
+    -14
+   ],
+   "shape": "arc",
+   "params": {
+    "radius": 5.8,
+    "width": 1.9,
+    "arc": 235,
+    "segments": 36,
+    "taper": 0.6,
+    "twist": -20
+   },
+   "material": "Neon",
+   "texture": "sakuga_slash_arc_fb",
+   "surface": 1,
+   "flipbook": {
+    "layout": "4x4",
+    "mode": "OneShot",
+    "fps": 20
+   },
+   "edgeFade": 0.2,
+   "color": [
+    [
+     0.0,
+     "vermilion_bright"
+    ],
+    [
+     0.5,
+     "gold_leaf"
+    ],
+    [
+     1.0,
+     "vermilion_deep"
+    ]
+   ],
+   "glow": 1.95,
+   "spin": [
+    0,
+    -135,
+    0
+   ],
+   "sweep": {
+    "head": [
+     [
+      0.0,
+      0.06
+     ],
+     [
+      0.46,
+      1.0
+     ],
+     [
+      1.0,
+      1.0
+     ]
+    ],
+    "tail": [
+     [
+      0.0,
+      0.0
+     ],
+     [
+      0.36,
+      0.0
+     ],
+     [
+      1.0,
+      1.0
+     ]
+    ]
+   },
+   "transparency": [
+    [
+     0.0,
+     0.48
+    ],
+    [
+     0.14,
+     0.06
+    ],
+    [
+     0.76,
+     0.24
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ]
+  },
+  {
+   "name": "b1_unseal_splatter_cards",
+   "kind": "mesh",
+   "beat": "unseal_sweep_ignition",
+   "at": 0.14,
+   "life": 0.72,
+   "point": "seal_center",
+   "shape": "cards",
+   "params": {
+    "count": 3,
+    "width": 1.0,
+    "height": 1.0
+   },
+   "material": "Neon",
+   "texture": "sumi_ink_splatter_fb",
+   "surface": 1,
+   "flipbook": {
+    "layout": "4x4",
+    "mode": "OneShot",
+    "fps": 22
+   },
+   "color": "vermilion_bright",
+   "glow": 1.85,
+   "spin": [
+    8,
+    60,
+    -8
+   ],
+   "scale": [
+    [
+     0.0,
+     [
+      2.2,
+      2.2,
+      2.2
+     ]
+    ],
+    [
+     0.24,
+     [
+      7.2,
+      6.8,
+      7.2
+     ]
+    ],
+    [
+     1.0,
+     [
+      8.4,
+      7.6,
+      8.4
+     ]
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.45
+    ],
+    [
+     0.14,
+     0.06
+    ],
+    [
+     0.76,
+     0.28
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ]
+  },
+  {
+   "name": "b1_unseal_ink_mist_burst",
+   "kind": "sprite",
+   "beat": "unseal_sweep_ignition",
+   "at": 0.08,
+   "count": 12,
+   "point": "fighter_mid",
+   "texture": "flow_ink_mist_fb",
+   "flipbook": {
+    "layout": "4x4",
+    "mode": "OneShot",
+    "fps": 20
+   },
+   "shape": {
+    "type": "Cylinder",
+    "size": [
+     3.2,
+     2.8,
+     3.2
+    ],
+    "style": "Volume"
+   },
+   "lifetime": [
+    0.55,
+    0.85
+   ],
+   "speed": [
+    3.0,
+    7.2
+   ],
+   "drag": 4.8,
+   "spread": 145,
+   "size": [
+    [
+     0.0,
+     1.6
+    ],
+    [
+     0.38,
+     3.8
+    ],
+    [
+     1.0,
+     4.8
+    ]
+   ],
+   "color": [
+    [
+     0.0,
+     "washi_parchment"
+    ],
+    [
+     0.65,
+     "washi_parchment"
+    ],
+    [
+     1.0,
+     "sumi_charcoal"
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.55
+    ],
+    [
+     0.18,
+     0.14
+    ],
+    [
+     0.75,
+     0.36
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ],
+   "lightEmission": 0.1,
+   "brightness": 1.05,
+   "rotation": [
+    -180,
+    180
+   ],
+   "rotSpeed": [
+    -75,
+    75
+   ],
+   "groundLift": 1.6
+  },
+  {
+   "name": "b1_unseal_light",
+   "kind": "light",
+   "beat": "unseal_sweep_ignition",
+   "at": 0.06,
+   "life": 0.72,
+   "point": "seal_center",
+   "color": [
+    [
+     0.0,
+     "scroll_gold"
+    ],
+    [
+     0.45,
+     "scroll_gold"
+    ],
+    [
+     1.0,
+     "vermilion_bright"
+    ]
+   ],
+   "brightness": [
+    [
+     0.0,
+     2.8
+    ],
+    [
+     0.35,
+     9.0
+    ],
+    [
+     0.72,
+     7.2
+    ],
+    [
+     1.0,
+     0.0
+    ]
+   ],
+   "range": 42
+  },
+  {
+   "name": "b1_unseal_shake",
+   "kind": "shake",
+   "beat": "unseal_sweep_ignition",
+   "at": 0.24,
+   "life": 0.28,
+   "amplitude": [
+    [
+     0.0,
+     0.4
+    ],
+    [
+     0.4,
+     0.2
+    ],
+    [
+     1.0,
+     0.0
+    ]
+   ],
+   "kick": [
+    0.28,
+    0.3
+   ]
+  },
+  {
+   "name": "b2_phantom_war_banner_cloth",
+   "kind": "mesh",
+   "beat": "phantom_banner_unfurl",
+   "at": 0.3,
+   "life": 2.48,
+   "point": "banner_pin",
+   "shape": "seq",
+   "pivot": "origin",
+   "params": {
+    "seq": "phantom_war_banner",
+    "fps": 24,
+    "loop": true
+   },
+   "material": "SmoothPlastic",
+   "texture": "sumi_dry_brush_stroke",
+   "surface": 1,
+   "smooth": true,
+   "color": "washi_ivory",
+   "glow": 0.35,
+   "outline": "banner_crimson_silk",
+   "outlineWidth": 0.04,
+   "scale": [
+    [
+     0.0,
+     [
+      8.0,
+      0.8,
+      8.0
+     ]
+    ],
+    [
+     0.1,
+     [
+      8.0,
+      8.0,
+      8.0
+     ]
+    ],
+    [
+     0.86,
+     [
+      8.0,
+      8.0,
+      8.0
+     ]
+    ],
+    [
+     1.0,
+     [
+      8.0,
+      1.6,
+      8.0
+     ]
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.7
+    ],
+    [
+     0.08,
+     0.0
+    ],
+    [
+     0.86,
+     0.04
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ]
+  },
+  {
+   "name": "b2_phantom_banner_vermilion_ghost",
+   "kind": "mesh",
+   "beat": "phantom_banner_unfurl",
+   "at": 0.34,
+   "life": 2.42,
+   "point": "banner_pin_ghost",
+   "shape": "seq",
+   "pivot": "origin",
+   "params": {
+    "seq": "phantom_war_banner",
+    "fps": 24,
+    "loop": true
+   },
+   "material": "ForceField",
+   "texture": "blade_slash_streak",
+   "surface": 1,
+   "smooth": true,
+   "color": [
+    [
+     0.0,
+     "gold_leaf"
+    ],
+    [
+     0.5,
+     "vermilion_bright"
+    ],
+    [
+     1.0,
+     "gold_leaf"
+    ]
+   ],
+   "glow": 1.45,
+   "scale": [
+    [
+     0.0,
+     [
+      8.15,
+      0.8,
+      8.15
+     ]
+    ],
+    [
+     0.1,
+     [
+      8.15,
+      8.15,
+      8.15
+     ]
+    ],
+    [
+     0.86,
+     [
+      8.15,
+      8.15,
+      8.15
+     ]
+    ],
+    [
+     1.0,
+     [
+      8.15,
+      1.6,
+      8.15
+     ]
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.88
+    ],
+    [
+     0.12,
+     0.32
+    ],
+    [
+     0.84,
+     0.36
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ]
+  },
+  {
+   "name": "b2_banner_crossbar_rod",
+   "kind": "beam",
+   "beat": "phantom_banner_unfurl",
+   "at": 0.28,
+   "life": 2.52,
+   "from": "rod_left",
+   "to": "rod_right",
+   "texture": "sumi_dry_brush_stroke",
+   "textureMode": "Stretch",
+   "plane": "camera",
+   "width": [
+    [
+     0.0,
+     0.15
+    ],
+    [
+     0.08,
+     0.65
+    ],
+    [
+     0.88,
+     0.65
+    ],
+    [
+     1.0,
+     0.1
+    ]
+   ],
+   "taper": [
+    0.85,
+    0.85
+   ],
+   "color": [
+    [
+     0.0,
+     "gold_leaf"
+    ],
+    [
+     0.5,
+     "vermilion_bright"
+    ],
+    [
+     1.0,
+     "gold_leaf"
+    ]
+   ],
+   "lightEmission": 0.55,
+   "brightness": 1.5,
+   "fade": [
+    [
+     0.0,
+     0.6
+    ],
+    [
+     0.08,
+     0.05
+    ],
+    [
+     0.88,
+     0.1
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ],
+   "softEnds": 0.08
+  },
+  {
+   "name": "b2_ink_vortex_ribbon_wrap",
+   "kind": "mesh",
+   "beat": "phantom_banner_unfurl",
+   "at": 0.36,
+   "life": 2.15,
+   "point": "ground_enso",
+   "shell": "wind_ribbon_wrap",
+   "shape": "spiral",
+   "material": "Neon",
+   "texture": "sumi_dry_brush_stroke",
+   "surface": 1,
+   "color": "washi_ivory",
+   "glow": 1.35,
+   "uvScroll": [
+    2.2,
+    0.0
+   ],
+   "spin": [
+    0,
+    130,
+    0
+   ],
+   "scale": [
+    [
+     0.0,
+     [
+      2.2,
+      2.4,
+      2.2
+     ]
+    ],
+    [
+     0.16,
+     [
+      3.1,
+      5.8,
+      3.1
+     ]
+    ],
+    [
+     0.84,
+     [
+      3.3,
+      6.0,
+      3.3
+     ]
+    ],
+    [
+     1.0,
+     [
+      2.0,
+      3.2,
+      2.0
+     ]
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.65
+    ],
+    [
+     0.12,
+     0.14
+    ],
+    [
+     0.82,
+     0.24
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ]
+  },
+  {
+   "name": "b2_banner_shred_cards",
+   "kind": "mesh",
+   "beat": "phantom_banner_unfurl",
+   "at": 0.42,
+   "life": 1.05,
+   "point": "banner_mid",
+   "rotate": [
+    8,
+    20,
+    -12
+   ],
+   "shape": "cards",
+   "params": {
+    "count": 3,
+    "width": 1.0,
+    "height": 1.0
+   },
+   "material": "Neon",
+   "texture": "dissolve_ink_shred_fb",
+   "surface": 1,
+   "flipbook": {
+    "layout": "4x4",
+    "mode": "OneShot",
+    "fps": 18
+   },
+   "color": "washi_ivory",
+   "glow": 1.35,
+   "spin": [
+    0,
+    55,
+    0
+   ],
+   "scale": [
+    [
+     0.0,
+     [
+      3.2,
+      4.4,
+      3.2
+     ]
+    ],
+    [
+     0.35,
+     [
+      5.6,
+      6.8,
+      5.6
+     ]
+    ],
+    [
+     1.0,
+     [
+      6.4,
+      7.4,
+      6.4
+     ]
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.6
+    ],
+    [
+     0.15,
+     0.1
+    ],
+    [
+     0.78,
+     0.28
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ]
+  },
+  {
+   "name": "b2_sustained_banner_light",
+   "kind": "light",
+   "beat": "phantom_banner_unfurl",
+   "at": 0.36,
+   "life": 2.38,
+   "point": "banner_mid",
+   "color": [
+    [
+     0.0,
+     "scroll_gold"
+    ],
+    [
+     0.5,
+     "scroll_gold"
+    ],
+    [
+     0.8,
+     "scroll_gold"
+    ],
+    [
+     1.0,
+     "vermilion_bright"
+    ]
+   ],
+   "brightness": [
+    [
+     0.0,
+     4.2
+    ],
+    [
+     0.12,
+     8.6
+    ],
+    [
+     0.5,
+     10.4
+    ],
+    [
+     0.82,
+     8.2
+    ],
+    [
+     1.0,
+     0.0
+    ]
+   ],
+   "range": 46,
+   "flicker": {
+    "amount": 0.12,
+    "rate": 10,
+    "field": "brightness",
+    "seed": 23
+   }
+  },
+  {
+   "name": "b2_flowing_ink_mist_emit",
+   "kind": "sprite",
+   "beat": "phantom_banner_unfurl",
+   "at": 0.48,
+   "for": 1.75,
+   "rate": 9,
+   "point": "banner_mid",
+   "texture": "flow_ink_mist_fb",
+   "flipbook": {
+    "layout": "4x4",
+    "mode": "OneShot",
+    "fps": 18
+   },
+   "shape": {
+    "type": "Box",
+    "size": [
+     4.8,
+     5.2,
+     2.6
+    ],
+    "style": "Volume"
+   },
+   "lifetime": [
+    0.55,
+    0.72
+   ],
+   "speed": [
+    2.4,
+    5.8
+   ],
+   "drag": 2.8,
+   "spread": 45,
+   "acceleration": [
+    5.0,
+    0.6,
+    6.5
+   ],
+   "size": [
+    [
+     0.0,
+     1.4
+    ],
+    [
+     0.4,
+     3.2
+    ],
+    [
+     1.0,
+     4.2
+    ]
+   ],
+   "color": [
+    [
+     0.0,
+     "washi_parchment"
+    ],
+    [
+     0.65,
+     "washi_parchment"
+    ],
+    [
+     1.0,
+     "sumi_charcoal"
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.6
+    ],
+    [
+     0.2,
+     0.18
+    ],
+    [
+     0.78,
+     0.42
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ],
+   "lightEmission": 0.1,
+   "brightness": 1.05,
+   "rotation": [
+    -180,
+    180
+   ],
+   "rotSpeed": [
+    -60,
+    60
+   ],
+   "groundLift": 1.5
+  },
+  {
+   "name": "b3_gust_sweep_arc_gold",
+   "kind": "mesh",
+   "beat": "banner_gale_billow",
+   "at": 1.36,
+   "life": 0.96,
+   "point": "banner_mid",
+   "rotate": [
+    22,
+    -35,
+    16
+   ],
+   "shape": "arc",
+   "params": {
+    "radius": 5.6,
+    "width": 1.8,
+    "arc": 235,
+    "segments": 36,
+    "taper": 0.65,
+    "twist": 26
+   },
+   "material": "Neon",
+   "texture": "blade_slash_streak",
+   "surface": 1,
+   "edgeFade": 0.2,
+   "color": [
+    [
+     0.0,
+     "gold_leaf"
+    ],
+    [
+     0.55,
+     "vermilion_bright"
+    ],
+    [
+     1.0,
+     "gold_leaf"
+    ]
+   ],
+   "glow": 1.95,
+   "uvScroll": [
+    3.0,
+    0.0
+   ],
+   "spin": [
+    0,
+    155,
+    0
+   ],
+   "sweep": {
+    "head": [
+     [
+      0.0,
+      0.08
+     ],
+     [
+      0.44,
+      1.0
+     ],
+     [
+      1.0,
+      1.0
+     ]
+    ],
+    "tail": [
+     [
+      0.0,
+      0.0
+     ],
+     [
+      0.34,
+      0.0
+     ],
+     [
+      1.0,
+      1.0
+     ]
+    ]
+   },
+   "transparency": [
+    [
+     0.0,
+     0.45
+    ],
+    [
+     0.14,
+     0.06
+    ],
+    [
+     0.78,
+     0.22
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ]
+  },
+  {
+   "name": "b3_gale_calligraphy_beam_hi",
+   "kind": "beam",
+   "beat": "banner_gale_billow",
+   "at": 1.38,
+   "life": 0.88,
+   "from": "gust_from",
+   "to": "gust_to",
+   "texture": "sumi_dry_brush_stroke",
+   "textureMode": "Wrap",
+   "textureLength": 10.0,
+   "textureSpeed": 3.4,
+   "grow": 0.18,
+   "growEase": "out",
+   "plane": "camera",
+   "curve": [
+    2.6,
+    -2.2
+   ],
+   "curveAxis": [
+    0.0,
+    1.0,
+    0.0
+   ],
+   "width": [
+    [
+     0.0,
+     0.6
+    ],
+    [
+     0.28,
+     2.8
+    ],
+    [
+     0.76,
+     2.0
+    ],
+    [
+     1.0,
+     0.15
+    ]
+   ],
+   "taper": [
+    0.4,
+    0.9
+   ],
+   "color": "washi_ivory",
+   "lightEmission": 0.2,
+   "brightness": 1.35,
+   "fade": [
+    [
+     0.0,
+     0.5
+    ],
+    [
+     0.14,
+     0.06
+    ],
+    [
+     0.78,
+     0.24
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ],
+   "softEnds": 0.16
+  },
+  {
+   "name": "b3_gale_calligraphy_beam_vermilion",
+   "kind": "beam",
+   "beat": "banner_gale_billow",
+   "at": 1.44,
+   "life": 0.82,
+   "from": "gust_low_from",
+   "to": "gust_low_to",
+   "texture": "blade_slash_streak",
+   "textureMode": "Wrap",
+   "textureLength": 11.0,
+   "textureSpeed": 4.2,
+   "grow": 0.16,
+   "growEase": "out",
+   "plane": "camera",
+   "curve": [
+    -2.0,
+    2.4
+   ],
+   "curveAxis": [
+    0.0,
+    1.0,
+    0.0
+   ],
+   "width": [
+    [
+     0.0,
+     0.4
+    ],
+    [
+     0.28,
+     1.6
+    ],
+    [
+     0.76,
+     1.1
+    ],
+    [
+     1.0,
+     0.1
+    ]
+   ],
+   "taper": [
+    0.35,
+    0.95
+   ],
+   "color": [
+    [
+     0.0,
+     "vermilion_bright"
+    ],
+    [
+     0.55,
+     "gold_leaf"
+    ],
+    [
+     1.0,
+     "vermilion"
+    ]
+   ],
+   "lightEmission": 0.5,
+   "brightness": 1.45,
+   "fade": [
+    [
+     0.0,
+     0.5
+    ],
+    [
+     0.14,
+     0.08
+    ],
+    [
+     0.76,
+     0.26
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ],
+   "softEnds": 0.18
+  },
+  {
+   "name": "b3_gale_vermilion_splatter",
+   "kind": "sprite",
+   "beat": "banner_gale_billow",
+   "at": 1.44,
+   "count": 7,
+   "point": "banner_mid",
+   "texture": "sumi_ink_splatter_fb",
+   "flipbook": {
+    "layout": "4x4",
+    "mode": "OneShot",
+    "fps": 22
+   },
+   "lifetime": [
+    0.45,
+    0.68
+   ],
+   "speed": [
+    3.0,
+    8.2
+   ],
+   "drag": 4.2,
+   "spread": 140,
+   "acceleration": [
+    4.5,
+    0.5,
+    5.5
+   ],
+   "size": [
+    [
+     0.0,
+     1.8
+    ],
+    [
+     0.3,
+     4.4
+    ],
+    [
+     1.0,
+     5.2
+    ]
+   ],
+   "color": [
+    [
+     0.0,
+     "vermilion_bright"
+    ],
+    [
+     0.65,
+     "vermilion"
+    ],
+    [
+     1.0,
+     "sumi_black"
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.4
+    ],
+    [
+     0.14,
+     0.06
+    ],
+    [
+     0.76,
+     0.28
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ],
+   "lightEmission": 0.4,
+   "brightness": 2.4,
+   "rotation": [
+    -180,
+    180
+   ],
+   "rotSpeed": [
+    -80,
+    80
+   ],
+   "groundLift": 1.4
+  },
+  {
+   "name": "b3_gold_leaf_curl_swarm",
+   "kind": "swarm",
+   "beat": "banner_gale_billow",
+   "at": 1.25,
+   "life": 1.65,
+   "spawn": 0.8,
+   "point": "banner_mid",
+   "shape": "Block",
+   "material": "Neon",
+   "count": 46,
+   "radius": 2.6,
+   "lifetime": [
+    0.65,
+    0.85
+   ],
+   "speed": [
+    3.5,
+    9.5
+   ],
+   "size": [
+    [
+     0.0,
+     0.1
+    ],
+    [
+     0.24,
+     0.18
+    ],
+    [
+     0.8,
+     0.14
+    ],
+    [
+     1.0,
+     0.02
+    ]
+   ],
+   "color": [
+    [
+     0.0,
+     "gold_leaf"
+    ],
+    [
+     0.55,
+     "scroll_gold"
+    ],
+    [
+     1.0,
+     "vermilion"
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.25
+    ],
+    [
+     0.15,
+     0.0
+    ],
+    [
+     0.8,
+     0.2
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ],
+   "gravity": 1.0,
+   "drag": 2.2,
+   "curl": {
+    "strength": 13.0,
+    "scale": 3.4,
+    "speed": 1.6
+   },
+   "floor": {
+    "y": 0.14,
+    "bounce": 0.2
+   }
+  },
+  {
+   "name": "b3_gold_leaf_petals_wind",
+   "kind": "sprite",
+   "beat": "banner_gale_billow",
+   "at": 1.38,
+   "for": 0.85,
+   "rate": 24,
+   "point": "banner_mid",
+   "texture": "heal_petal_leaf",
+   "shape": {
+    "type": "Box",
+    "size": [
+     4.4,
+     5.4,
+     2.2
+    ],
+    "style": "Volume"
+   },
+   "lifetime": [
+    0.55,
+    0.72
+   ],
+   "speed": [
+    3.0,
+    8.5
+   ],
+   "drag": 2.6,
+   "spread": 95,
+   "acceleration": [
+    5.5,
+    1.2,
+    6.5
+   ],
+   "size": [
+    [
+     0.0,
+     0.32
+    ],
+    [
+     0.35,
+     0.66
+    ],
+    [
+     0.82,
+     0.5
+    ],
+    [
+     1.0,
+     0.06
+    ]
+   ],
+   "color": [
+    [
+     0.0,
+     "gold_leaf"
+    ],
+    [
+     0.55,
+     "scroll_gold"
+    ],
+    [
+     1.0,
+     "vermilion"
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.3
+    ],
+    [
+     0.16,
+     0.06
+    ],
+    [
+     0.8,
+     0.24
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ],
+   "lightEmission": 0.45,
+   "brightness": 1.38,
+   "rotation": [
+    -180,
+    180
+   ],
+   "rotSpeed": [
+    -240,
+    240
+   ],
+   "groundLift": 0.8
+  },
+  {
+   "name": "b3_gale_fov",
+   "kind": "fov",
+   "beat": "banner_gale_billow",
+   "at": 1.38,
+   "life": 0.65,
+   "delta": [
+    [
+     0.0,
+     0.0
+    ],
+    [
+     0.32,
+     2.8
+    ],
+    [
+     1.0,
+     0.0
+    ]
+   ]
+  },
+  {
+   "name": "b4_closing_sweep_arc",
+   "kind": "mesh",
+   "beat": "scroll_seal_fade",
+   "at": 2.26,
+   "life": 0.68,
+   "point": "banner_mid",
+   "rotate": [
+    -12,
+    40,
+    18
+   ],
+   "shape": "arc",
+   "params": {
+    "radius": 5.2,
+    "width": 1.2,
+    "arc": 210,
+    "segments": 32,
+    "taper": 0.7
+   },
+   "material": "Neon",
+   "texture": "sumi_dry_brush_stroke",
+   "surface": 1,
+   "edgeFade": 0.2,
+   "color": "washi_ivory",
+   "glow": 1.4,
+   "uvScroll": [
+    -2.6,
+    0.0
+   ],
+   "spin": [
+    0,
+    -150,
+    0
+   ],
+   "sweep": {
+    "head": [
+     [
+      0.0,
+      0.1
+     ],
+     [
+      0.45,
+      1.0
+     ],
+     [
+      1.0,
+      1.0
+     ]
+    ],
+    "tail": [
+     [
+      0.0,
+      0.0
+     ],
+     [
+      0.35,
+      0.0
+     ],
+     [
+      1.0,
+      1.0
+     ]
+    ]
+   },
+   "transparency": [
+    [
+     0.0,
+     0.45
+    ],
+    [
+     0.16,
+     0.08
+    ],
+    [
+     0.78,
+     0.28
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ]
+  },
+  {
+   "name": "b4_dissolve_ink_shred_cards",
+   "kind": "mesh",
+   "beat": "scroll_seal_fade",
+   "at": 2.28,
+   "life": 0.68,
+   "point": "banner_mid",
+   "shape": "cards",
+   "params": {
+    "count": 3,
+    "width": 1.0,
+    "height": 1.0
+   },
+   "material": "Neon",
+   "texture": "dissolve_ink_shred_fb",
+   "surface": 1,
+   "flipbook": {
+    "layout": "4x4",
+    "mode": "OneShot",
+    "fps": 22
+   },
+   "color": "washi_ivory",
+   "glow": 1.35,
+   "spin": [
+    6,
+    70,
+    -6
+   ],
+   "scale": [
+    [
+     0.0,
+     [
+      4.4,
+      6.4,
+      4.4
+     ]
+    ],
+    [
+     0.35,
+     [
+      6.0,
+      7.4,
+      6.0
+     ]
+    ],
+    [
+     1.0,
+     [
+      6.8,
+      7.8,
+      6.8
+     ]
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.5
+    ],
+    [
+     0.16,
+     0.08
+    ],
+    [
+     0.76,
+     0.3
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ]
+  },
+  {
+   "name": "b4_dissolve_ink_mist_settle",
+   "kind": "sprite",
+   "beat": "scroll_seal_fade",
+   "at": 2.28,
+   "count": 10,
+   "point": "banner_mid",
+   "texture": "flow_ink_mist_fb",
+   "flipbook": {
+    "layout": "4x4",
+    "mode": "OneShot",
+    "fps": 20
+   },
+   "lifetime": [
+    0.45,
+    0.68
+   ],
+   "speed": [
+    2.2,
+    6.0
+   ],
+   "drag": 4.2,
+   "spread": 140,
+   "acceleration": [
+    3.0,
+    0.8,
+    4.0
+   ],
+   "size": [
+    [
+     0.0,
+     1.8
+    ],
+    [
+     0.38,
+     3.8
+    ],
+    [
+     1.0,
+     4.8
+    ]
+   ],
+   "color": [
+    [
+     0.0,
+     "washi_parchment"
+    ],
+    [
+     0.65,
+     "sumi_charcoal"
+    ],
+    [
+     1.0,
+     "sumi_black"
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.52
+    ],
+    [
+     0.18,
+     0.16
+    ],
+    [
+     0.76,
+     0.4
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ],
+   "lightEmission": 0.1,
+   "brightness": 1.05,
+   "rotation": [
+    -180,
+    180
+   ],
+   "rotSpeed": [
+    -65,
+    65
+   ],
+   "groundLift": 1.6
+  },
+  {
+   "name": "b4_closing_light",
+   "kind": "light",
+   "beat": "scroll_seal_fade",
+   "at": 2.26,
+   "life": 0.68,
+   "point": "banner_mid",
+   "color": [
+    [
+     0.0,
+     "vermilion_bright"
+    ],
+    [
+     0.45,
+     "scroll_gold"
+    ],
+    [
+     1.0,
+     "vermilion_deep"
+    ]
+   ],
+   "brightness": [
+    [
+     0.0,
+     2.8
+    ],
+    [
+     0.24,
+     4.6
+    ],
+    [
+     1.0,
+     0.0
+    ]
+   ],
+   "range": 30
+  }
+ ]
+}

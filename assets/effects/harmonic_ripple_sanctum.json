@@ -1,0 +1,3444 @@
+{
+  "version": 3,
+  "tier": "simple",
+  "mode": "burst",
+  "name": "harmonic_ripple_sanctum",
+  "about": "Avant-garde Blender 5.2.2 LTS Geometry Nodes physics showcase: real 3D standing-wave harmonic floor ripple + 31 animated crystal shard scatter strips, selective resonance impact frame, celestial unfurling wings, ascending prismatic motes, and harmonic chime sound cues across Night & Daylight.",
+  "scale_tier": "medium",
+  "art_style": "avant_garde",
+  "gameplay_role": "physics_sim",
+  "duration": 2.8,
+  "hits": [
+    1.28
+  ],
+  "beats": {
+    "attunement": 0.12,
+    "harmonics": 0.76,
+    "resonance": 1.44,
+    "afterglow": 2.18
+  },
+  "booth": {
+    "scene": "bare",
+    "stage": "combat",
+    "sky": "night",
+    "ground": "Basalt",
+    "hideMarkers": true,
+    "motion": {
+      "actor": false,
+      "weapon": false
+    },
+    "views": [
+      "hero",
+      "side",
+      "front",
+      "top"
+    ],
+    "viewDefs": {
+      "hero": {
+        "pos": [
+          19,
+          10.5,
+          19
+        ],
+        "look": [
+          0,
+          3.8,
+          0
+        ],
+        "fov": 52
+      },
+      "side": {
+        "pos": [
+          23,
+          7.0,
+          0
+        ],
+        "look": [
+          0,
+          3.8,
+          0
+        ],
+        "fov": 52
+      },
+      "front": {
+        "pos": [
+          0,
+          7.0,
+          23
+        ],
+        "look": [
+          0,
+          3.8,
+          0
+        ],
+        "fov": 52
+      },
+      "top": {
+        "pos": [
+          0,
+          27,
+          4
+        ],
+        "look": [
+          0,
+          2.5,
+          0
+        ],
+        "fov": 52
+      }
+    }
+  },
+  "palette": {
+    "cyan_opal": [
+      44,
+      224,
+      246
+    ],
+    "aqua_deep": [
+      18,
+      138,
+      178
+    ],
+    "violet_celestial": [
+      142,
+      86,
+      242
+    ],
+    "indigo_deep": [
+      42,
+      26,
+      98
+    ],
+    "void_obsidian": [
+      14,
+      10,
+      34
+    ],
+    "gold_harmonic": [
+      248,
+      206,
+      94
+    ],
+    "opal_pearl": [
+      224,
+      244,
+      255
+    ]
+  },
+  "layers": [
+    {
+      "name": "sfx_harmonic_chime_swell",
+      "kind": "sound",
+      "at": 0.12,
+      "sound": "harmonic_chime_swell",
+      "volume": 0.95,
+      "pitch": [
+        0.96,
+        1.04
+      ],
+      "point": [
+        0,
+        3.5,
+        0
+      ],
+      "beat": "attunement"
+    },
+    {
+      "name": "geonodes_floor_ripple_indigo",
+      "kind": "mesh",
+      "shape": "seq",
+      "pivot": "origin",
+      "params": {
+        "seq": "harmonic_floor_ripple",
+        "fps": 24,
+        "loop": true
+      },
+      "material": "SmoothPlastic",
+      "toon": true,
+      "outline": "void_obsidian",
+      "outlineWidth": 0.05,
+      "texture": "flow_water_caustic_fb",
+      "surface": 1,
+      "flipbook": {
+        "layout": "4x4",
+        "fps": 10,
+        "mode": "Loop"
+      },
+      "point": [
+        0,
+        0.72,
+        0
+      ],
+      "at": 0.0,
+      "life": 2.76,
+      "scale": [
+        [
+          0.0,
+          [
+            2.2,
+            3.0,
+            2.2
+          ]
+        ],
+        [
+          0.2,
+          [
+            14.2,
+            18.0,
+            14.2
+          ]
+        ],
+        [
+          0.52,
+          [
+            15.4,
+            22.0,
+            15.4
+          ]
+        ],
+        [
+          0.82,
+          [
+            13.6,
+            15.0,
+            13.6
+          ]
+        ],
+        [
+          1.0,
+          [
+            2.0,
+            2.0,
+            2.0
+          ]
+        ]
+      ],
+      "color": [
+        [
+          0.0,
+          "indigo_deep"
+        ],
+        [
+          0.48,
+          "violet_celestial"
+        ],
+        [
+          0.85,
+          "indigo_deep"
+        ],
+        [
+          1.0,
+          "void_obsidian"
+        ]
+      ],
+      "transparency": [
+        [
+          0.0,
+          1.0
+        ],
+        [
+          0.1,
+          0.14
+        ],
+        [
+          0.82,
+          0.24
+        ],
+        [
+          1.0,
+          1.0
+        ]
+      ],
+      "beat": "attunement"
+    },
+    {
+      "name": "geonodes_floor_ripple_opal",
+      "kind": "mesh",
+      "shape": "seq",
+      "pivot": "origin",
+      "params": {
+        "seq": "harmonic_floor_ripple",
+        "fps": 24,
+        "loop": true
+      },
+      "material": "ForceField",
+      "texture": "flow_water_caustic_fb",
+      "surface": 1,
+      "flipbook": {
+        "layout": "4x4",
+        "fps": 12,
+        "mode": "Loop"
+      },
+      "point": [
+        0,
+        0.86,
+        0
+      ],
+      "at": 0.0,
+      "life": 2.76,
+      "scale": [
+        [
+          0.0,
+          [
+            2.2,
+            3.0,
+            2.2
+          ]
+        ],
+        [
+          0.2,
+          [
+            14.0,
+            19.5,
+            14.0
+          ]
+        ],
+        [
+          0.52,
+          [
+            15.0,
+            23.5,
+            15.0
+          ]
+        ],
+        [
+          0.82,
+          [
+            13.2,
+            16.0,
+            13.2
+          ]
+        ],
+        [
+          1.0,
+          [
+            2.0,
+            2.0,
+            2.0
+          ]
+        ]
+      ],
+      "color": [
+        [
+          0.0,
+          "cyan_opal"
+        ],
+        [
+          0.48,
+          "gold_harmonic"
+        ],
+        [
+          0.78,
+          "cyan_opal"
+        ],
+        [
+          1.0,
+          "violet_celestial"
+        ]
+      ],
+      "transparency": [
+        [
+          0.0,
+          1.0
+        ],
+        [
+          0.12,
+          0.3
+        ],
+        [
+          0.52,
+          0.22
+        ],
+        [
+          0.84,
+          0.4
+        ],
+        [
+          1.0,
+          1.0
+        ]
+      ],
+      "beat": "attunement"
+    },
+    {
+      "name": "geonodes_floor_ripple_crests",
+      "kind": "mesh",
+      "shape": "seq",
+      "pivot": "origin",
+      "params": {
+        "seq": "harmonic_floor_ripple",
+        "fps": 24,
+        "loop": true
+      },
+      "material": "Neon",
+      "texture": "flow_water_caustic_fb",
+      "surface": 1,
+      "flipbook": {
+        "layout": "4x4",
+        "fps": 12,
+        "mode": "Loop"
+      },
+      "point": [
+        0,
+        0.94,
+        0
+      ],
+      "rotate": [
+        0,
+        45,
+        0
+      ],
+      "at": 0.06,
+      "life": 2.68,
+      "scale": [
+        [
+          0.0,
+          [
+            1.8,
+            2.5,
+            1.8
+          ]
+        ],
+        [
+          0.24,
+          [
+            12.0,
+            18.0,
+            12.0
+          ]
+        ],
+        [
+          0.54,
+          [
+            13.4,
+            22.0,
+            13.4
+          ]
+        ],
+        [
+          0.84,
+          [
+            11.0,
+            14.5,
+            11.0
+          ]
+        ],
+        [
+          1.0,
+          [
+            1.6,
+            1.8,
+            1.6
+          ]
+        ]
+      ],
+      "color": [
+        [
+          0.0,
+          "aqua_deep"
+        ],
+        [
+          0.45,
+          "cyan_opal"
+        ],
+        [
+          0.75,
+          "violet_celestial"
+        ],
+        [
+          1.0,
+          "indigo_deep"
+        ]
+      ],
+      "transparency": [
+        [
+          0.0,
+          1.0
+        ],
+        [
+          0.14,
+          0.42
+        ],
+        [
+          0.52,
+          0.34
+        ],
+        [
+          0.84,
+          0.5
+        ],
+        [
+          1.0,
+          1.0
+        ]
+      ],
+      "beat": "attunement"
+    },
+    {
+      "name": "sanctum_outer_torus_indigo",
+      "kind": "mesh",
+      "shell": "shockwave_ring",
+      "material": "SmoothPlastic",
+      "toon": true,
+      "outline": "void_obsidian",
+      "outlineWidth": 0.05,
+      "texture": "flow_water_caustic_fb",
+      "surface": 1,
+      "flipbook": {
+        "layout": "4x4",
+        "fps": 10,
+        "mode": "Loop"
+      },
+      "point": [
+        0,
+        0.24,
+        0
+      ],
+      "at": 0.04,
+      "life": 2.7,
+      "scale": [
+        [
+          0.0,
+          [
+            1.0,
+            0.14,
+            1.0
+          ]
+        ],
+        [
+          0.2,
+          [
+            15.4,
+            0.18,
+            15.4
+          ]
+        ],
+        [
+          0.52,
+          [
+            16.6,
+            0.22,
+            16.6
+          ]
+        ],
+        [
+          0.84,
+          [
+            13.8,
+            0.16,
+            13.8
+          ]
+        ],
+        [
+          1.0,
+          [
+            1.2,
+            0.1,
+            1.2
+          ]
+        ]
+      ],
+      "spin": [
+        0,
+        14,
+        0
+      ],
+      "color": [
+        [
+          0.0,
+          "indigo_deep"
+        ],
+        [
+          0.5,
+          "violet_celestial"
+        ],
+        [
+          1.0,
+          "void_obsidian"
+        ]
+      ],
+      "transparency": [
+        [
+          0.0,
+          1.0
+        ],
+        [
+          0.12,
+          0.26
+        ],
+        [
+          0.8,
+          0.36
+        ],
+        [
+          1.0,
+          1.0
+        ]
+      ],
+      "edgeFade": 0.16,
+      "beat": "attunement"
+    },
+    {
+      "name": "sanctum_outer_ring_glow",
+      "kind": "mesh",
+      "shell": "shockwave_ring",
+      "material": "Neon",
+      "texture": "flow_water_caustic_fb",
+      "surface": 1,
+      "flipbook": {
+        "layout": "4x4",
+        "fps": 12,
+        "mode": "Loop"
+      },
+      "point": [
+        0,
+        0.28,
+        0
+      ],
+      "at": 0.08,
+      "life": 2.66,
+      "scale": [
+        [
+          0.0,
+          [
+            0.8,
+            0.16,
+            0.8
+          ]
+        ],
+        [
+          0.22,
+          [
+            15.0,
+            0.24,
+            15.0
+          ]
+        ],
+        [
+          0.54,
+          [
+            16.2,
+            0.28,
+            16.2
+          ]
+        ],
+        [
+          0.84,
+          [
+            13.2,
+            0.2,
+            13.2
+          ]
+        ],
+        [
+          1.0,
+          [
+            0.8,
+            0.12,
+            0.8
+          ]
+        ]
+      ],
+      "spin": [
+        0,
+        -20,
+        0
+      ],
+      "color": [
+        [
+          0.0,
+          "cyan_opal"
+        ],
+        [
+          0.5,
+          "gold_harmonic"
+        ],
+        [
+          1.0,
+          "violet_celestial"
+        ]
+      ],
+      "transparency": [
+        [
+          0.0,
+          1.0
+        ],
+        [
+          0.14,
+          0.32
+        ],
+        [
+          0.8,
+          0.42
+        ],
+        [
+          1.0,
+          1.0
+        ]
+      ],
+      "edgeFade": 0.15,
+      "beat": "attunement"
+    },
+    {
+      "name": "attunement_harmonic_wave",
+      "kind": "mesh",
+      "shell": "ground_crack_disc",
+      "material": "Neon",
+      "texture": "flow_wind_pressure_fb",
+      "surface": 1,
+      "flipbook": {
+        "layout": "4x4",
+        "fps": 12,
+        "mode": "Loop"
+      },
+      "point": [
+        0,
+        0.3,
+        0
+      ],
+      "at": 0.08,
+      "life": 0.78,
+      "scale": [
+        [
+          0.0,
+          [
+            2.0,
+            0.12,
+            2.0
+          ]
+        ],
+        [
+          0.5,
+          [
+            11.0,
+            0.14,
+            11.0
+          ]
+        ],
+        [
+          1.0,
+          [
+            16.2,
+            0.1,
+            16.2
+          ]
+        ]
+      ],
+      "spin": [
+        0,
+        22,
+        0
+      ],
+      "color": [
+        [
+          0.0,
+          "cyan_opal"
+        ],
+        [
+          0.5,
+          "violet_celestial"
+        ],
+        [
+          1.0,
+          "indigo_deep"
+        ]
+      ],
+      "transparency": [
+        [
+          0.0,
+          1.0
+        ],
+        [
+          0.18,
+          0.32
+        ],
+        [
+          0.72,
+          0.56
+        ],
+        [
+          1.0,
+          1.0
+        ]
+      ],
+      "edgeFade": 0.16,
+      "beat": "attunement"
+    },
+    {
+      "name": "fighter_harmonic_highlight",
+      "kind": "highlight",
+      "target": "@body",
+      "fill": [
+        [
+          0.0,
+          "indigo_deep"
+        ],
+        [
+          0.5,
+          "cyan_opal"
+        ],
+        [
+          1.0,
+          "violet_celestial"
+        ]
+      ],
+      "outline": [
+        [
+          0.0,
+          "cyan_opal"
+        ],
+        [
+          0.5,
+          "gold_harmonic"
+        ],
+        [
+          1.0,
+          "cyan_opal"
+        ]
+      ],
+      "fillTransparency": [
+        [
+          0.0,
+          1.0
+        ],
+        [
+          0.15,
+          0.62
+        ],
+        [
+          0.8,
+          0.68
+        ],
+        [
+          1.0,
+          1.0
+        ]
+      ],
+      "outlineTransparency": [
+        [
+          0.0,
+          1.0
+        ],
+        [
+          0.15,
+          0.18
+        ],
+        [
+          0.8,
+          0.26
+        ],
+        [
+          1.0,
+          1.0
+        ]
+      ],
+      "depthMode": "Occluded",
+      "at": 0.06,
+      "life": 2.64,
+      "beat": "attunement"
+    },
+    {
+      "name": "fighter_harmonic_aura",
+      "kind": "mesh",
+      "shell": "aura_crown",
+      "material": "ForceField",
+      "texture": "flow_water_caustic_fb",
+      "surface": 1,
+      "flipbook": {
+        "layout": "4x4",
+        "fps": 10,
+        "mode": "Loop"
+      },
+      "point": [
+        0,
+        0.25,
+        0
+      ],
+      "at": 0.1,
+      "life": 2.58,
+      "scale": [
+        [
+          0.0,
+          [
+            2.4,
+            3.6,
+            2.4
+          ]
+        ],
+        [
+          0.24,
+          [
+            3.5,
+            5.2,
+            3.5
+          ]
+        ],
+        [
+          0.55,
+          [
+            4.0,
+            5.6,
+            4.0
+          ]
+        ],
+        [
+          0.84,
+          [
+            3.4,
+            4.8,
+            3.4
+          ]
+        ],
+        [
+          1.0,
+          [
+            2.4,
+            3.4,
+            2.4
+          ]
+        ]
+      ],
+      "spin": [
+        0,
+        24,
+        0
+      ],
+      "color": [
+        [
+          0.0,
+          "cyan_opal"
+        ],
+        [
+          0.5,
+          "gold_harmonic"
+        ],
+        [
+          1.0,
+          "violet_celestial"
+        ]
+      ],
+      "transparency": [
+        [
+          0.0,
+          1.0
+        ],
+        [
+          0.14,
+          0.56
+        ],
+        [
+          0.54,
+          0.48
+        ],
+        [
+          0.84,
+          0.64
+        ],
+        [
+          1.0,
+          1.0
+        ]
+      ],
+      "beat": "attunement"
+    },
+    {
+      "name": "sanctum_floor_light",
+      "kind": "light",
+      "point": [
+        0,
+        3.2,
+        0
+      ],
+      "at": 0.0,
+      "life": 2.74,
+      "color": [
+        [
+          0.0,
+          "cyan_opal"
+        ],
+        [
+          0.48,
+          "gold_harmonic"
+        ],
+        [
+          0.8,
+          "violet_celestial"
+        ],
+        [
+          1.0,
+          "cyan_opal"
+        ]
+      ],
+      "brightness": [
+        [
+          0.0,
+          0.0
+        ],
+        [
+          0.2,
+          2.0
+        ],
+        [
+          0.48,
+          3.0
+        ],
+        [
+          0.82,
+          1.6
+        ],
+        [
+          1.0,
+          0.0
+        ]
+      ],
+      "range": 28,
+      "beat": "attunement"
+    },
+    {
+      "name": "harmonic_ribbon_cyan",
+      "kind": "mesh",
+      "shell": "wind_ribbon_wrap",
+      "material": "Neon",
+      "texture": "feather_energy_plume",
+      "surface": 1,
+      "uvScroll": [
+        0,
+        -0.8
+      ],
+      "point": [
+        0,
+        0.45,
+        0
+      ],
+      "at": 0.48,
+      "life": 1.82,
+      "move": [
+        [
+          0.0,
+          [
+            0,
+            0.0,
+            0
+          ]
+        ],
+        [
+          0.55,
+          [
+            0,
+            2.5,
+            0
+          ]
+        ],
+        [
+          1.0,
+          [
+            0,
+            5.0,
+            0
+          ]
+        ]
+      ],
+      "scale": [
+        [
+          0.0,
+          [
+            3.0,
+            1.8,
+            3.0
+          ]
+        ],
+        [
+          0.42,
+          [
+            7.6,
+            4.2,
+            7.6
+          ]
+        ],
+        [
+          0.82,
+          [
+            8.6,
+            4.8,
+            8.6
+          ]
+        ],
+        [
+          1.0,
+          [
+            6.2,
+            3.6,
+            6.2
+          ]
+        ]
+      ],
+      "spin": [
+        0,
+        86,
+        0
+      ],
+      "color": [
+        [
+          0.0,
+          "cyan_opal"
+        ],
+        [
+          0.48,
+          "gold_harmonic"
+        ],
+        [
+          1.0,
+          "violet_celestial"
+        ]
+      ],
+      "transparency": [
+        [
+          0.0,
+          1.0
+        ],
+        [
+          0.18,
+          0.34
+        ],
+        [
+          0.74,
+          0.42
+        ],
+        [
+          1.0,
+          1.0
+        ]
+      ],
+      "beat": "harmonics"
+    },
+    {
+      "name": "harmonic_ribbon_indigo",
+      "kind": "mesh",
+      "shell": "wind_ribbon_wrap",
+      "material": "SmoothPlastic",
+      "toon": true,
+      "outline": "void_obsidian",
+      "outlineWidth": 0.05,
+      "texture": "feather_energy_plume",
+      "surface": 1,
+      "uvScroll": [
+        0,
+        -0.65
+      ],
+      "point": [
+        0,
+        0.6,
+        0
+      ],
+      "rotate": [
+        0,
+        120,
+        0
+      ],
+      "at": 0.54,
+      "life": 1.78,
+      "move": [
+        [
+          0.0,
+          [
+            0,
+            0.0,
+            0
+          ]
+        ],
+        [
+          0.55,
+          [
+            0,
+            2.3,
+            0
+          ]
+        ],
+        [
+          1.0,
+          [
+            0,
+            4.6,
+            0
+          ]
+        ]
+      ],
+      "scale": [
+        [
+          0.0,
+          [
+            3.4,
+            1.8,
+            3.4
+          ]
+        ],
+        [
+          0.42,
+          [
+            8.2,
+            4.4,
+            8.2
+          ]
+        ],
+        [
+          0.82,
+          [
+            9.2,
+            5.0,
+            9.2
+          ]
+        ],
+        [
+          1.0,
+          [
+            6.6,
+            3.6,
+            6.6
+          ]
+        ]
+      ],
+      "spin": [
+        0,
+        -76,
+        0
+      ],
+      "color": [
+        [
+          0.0,
+          "indigo_deep"
+        ],
+        [
+          0.55,
+          "violet_celestial"
+        ],
+        [
+          1.0,
+          "void_obsidian"
+        ]
+      ],
+      "transparency": [
+        [
+          0.0,
+          1.0
+        ],
+        [
+          0.18,
+          0.24
+        ],
+        [
+          0.74,
+          0.34
+        ],
+        [
+          1.0,
+          1.0
+        ]
+      ],
+      "beat": "harmonics"
+    },
+    {
+      "name": "harmonic_vortex_gold",
+      "kind": "mesh",
+      "shell": "vortex_spiral",
+      "material": "Neon",
+      "texture": "feather_energy_plume",
+      "surface": 1,
+      "uvScroll": [
+        0,
+        -1.0
+      ],
+      "point": [
+        0,
+        0.3,
+        0
+      ],
+      "at": 0.6,
+      "life": 1.74,
+      "move": [
+        [
+          0.0,
+          [
+            0,
+            0.0,
+            0
+          ]
+        ],
+        [
+          0.55,
+          [
+            0,
+            1.8,
+            0
+          ]
+        ],
+        [
+          1.0,
+          [
+            0,
+            3.6,
+            0
+          ]
+        ]
+      ],
+      "scale": [
+        [
+          0.0,
+          [
+            2.4,
+            2.8,
+            2.4
+          ]
+        ],
+        [
+          0.48,
+          [
+            6.2,
+            6.6,
+            6.2
+          ]
+        ],
+        [
+          0.84,
+          [
+            7.0,
+            7.4,
+            7.0
+          ]
+        ],
+        [
+          1.0,
+          [
+            5.2,
+            5.8,
+            5.2
+          ]
+        ]
+      ],
+      "spin": [
+        0,
+        102,
+        0
+      ],
+      "color": [
+        [
+          0.0,
+          "gold_harmonic"
+        ],
+        [
+          0.5,
+          "cyan_opal"
+        ],
+        [
+          1.0,
+          "violet_celestial"
+        ]
+      ],
+      "transparency": [
+        [
+          0.0,
+          1.0
+        ],
+        [
+          0.2,
+          0.34
+        ],
+        [
+          0.74,
+          0.42
+        ],
+        [
+          1.0,
+          1.0
+        ]
+      ],
+      "beat": "harmonics"
+    },
+    {
+      "name": "harmonic_mote_swarm_opal",
+      "kind": "swarm",
+      "point": [
+        0,
+        1.0,
+        0
+      ],
+      "shape": "Ball",
+      "spread": 180,
+      "at": 0.52,
+      "life": 2.15,
+      "count": 46,
+      "speed": [
+        1.8,
+        3.6
+      ],
+      "size": 0.38,
+      "color": [
+        [
+          0.0,
+          "indigo_deep"
+        ],
+        [
+          0.35,
+          "cyan_opal"
+        ],
+        [
+          0.75,
+          "gold_harmonic"
+        ],
+        [
+          1.0,
+          "opal_pearl"
+        ]
+      ],
+      "curl": {
+        "strength": 7.2,
+        "scale": 4.0,
+        "speed": 0.38
+      },
+      "attract": {
+        "point": [
+          0,
+          7.4,
+          0
+        ],
+        "strength": 3.4,
+        "swirl": 5.8
+      },
+      "gravity": 0,
+      "drag": 0.85,
+      "beat": "harmonics"
+    },
+    {
+      "name": "harmonic_mote_swarm_violet",
+      "kind": "swarm",
+      "point": [
+        0,
+        1.6,
+        0
+      ],
+      "shape": "Ball",
+      "spread": 180,
+      "at": 0.68,
+      "life": 2.0,
+      "count": 32,
+      "speed": [
+        1.5,
+        3.2
+      ],
+      "size": 0.36,
+      "color": [
+        [
+          0.0,
+          "violet_celestial"
+        ],
+        [
+          0.45,
+          "gold_harmonic"
+        ],
+        [
+          0.85,
+          "cyan_opal"
+        ],
+        [
+          1.0,
+          "indigo_deep"
+        ]
+      ],
+      "curl": {
+        "strength": 6.2,
+        "scale": 3.6,
+        "speed": 0.44
+      },
+      "attract": {
+        "point": [
+          0,
+          8.4,
+          0
+        ],
+        "strength": 3.0,
+        "swirl": -5.0
+      },
+      "gravity": 0,
+      "drag": 0.78,
+      "beat": "harmonics"
+    },
+    {
+      "name": "harmonic_star_chimes",
+      "kind": "sprite",
+      "texture": "star",
+      "point": [
+        0,
+        1.0,
+        0
+      ],
+      "shape": {
+        "type": "Cylinder",
+        "size": [
+          12.4,
+          1.4,
+          12.4
+        ]
+      },
+      "at": 0.56,
+      "for": 1.18,
+      "lifetime": [
+        0.55,
+        0.8
+      ],
+      "rate": 22,
+      "speed": [
+        1.8,
+        3.6
+      ],
+      "spread": 24,
+      "direction": "Top",
+      "rot": [
+        0,
+        180
+      ],
+      "rotSpeed": [
+        -60,
+        60
+      ],
+      "size": [
+        [
+          0.0,
+          0.14
+        ],
+        [
+          0.24,
+          0.84
+        ],
+        [
+          0.74,
+          0.56
+        ],
+        [
+          1.0,
+          0.08
+        ]
+      ],
+      "color": [
+        [
+          0.0,
+          "cyan_opal"
+        ],
+        [
+          0.45,
+          "gold_harmonic"
+        ],
+        [
+          0.85,
+          "violet_celestial"
+        ],
+        [
+          1.0,
+          "opal_pearl"
+        ]
+      ],
+      "transparency": [
+        [
+          0.0,
+          1.0
+        ],
+        [
+          0.16,
+          0.1
+        ],
+        [
+          0.76,
+          0.24
+        ],
+        [
+          1.0,
+          1.0
+        ]
+      ],
+      "lightEmission": 0.64,
+      "brightness": 1.0,
+      "groundLift": 1.0,
+      "beat": "harmonics"
+    },
+    {
+      "name": "harmonic_crystal_plumes_indigo",
+      "kind": "sprite",
+      "texture": "feather_energy_plume",
+      "point": [
+        0,
+        0.8,
+        0
+      ],
+      "shape": {
+        "type": "Cylinder",
+        "size": [
+          13.2,
+          1.2,
+          13.2
+        ]
+      },
+      "at": 0.6,
+      "for": 1.15,
+      "lifetime": [
+        0.55,
+        0.8
+      ],
+      "rate": 18,
+      "speed": [
+        1.5,
+        3.0
+      ],
+      "spread": 30,
+      "direction": "Top",
+      "gravity": -0.35,
+      "drag": 0.88,
+      "rot": [
+        0,
+        360
+      ],
+      "rotSpeed": [
+        -70,
+        70
+      ],
+      "size": [
+        [
+          0.0,
+          0.34
+        ],
+        [
+          0.26,
+          1.22
+        ],
+        [
+          0.78,
+          1.0
+        ],
+        [
+          1.0,
+          0.24
+        ]
+      ],
+      "color": [
+        [
+          0.0,
+          "void_obsidian"
+        ],
+        [
+          0.35,
+          "indigo_deep"
+        ],
+        [
+          0.75,
+          "violet_celestial"
+        ],
+        [
+          1.0,
+          "aqua_deep"
+        ]
+      ],
+      "transparency": [
+        [
+          0.0,
+          1.0
+        ],
+        [
+          0.14,
+          0.06
+        ],
+        [
+          0.76,
+          0.18
+        ],
+        [
+          1.0,
+          1.0
+        ]
+      ],
+      "lightEmission": 0.18,
+      "brightness": 0.9,
+      "groundLift": 1.1,
+      "beat": "harmonics"
+    },
+    {
+      "name": "sanctum_floor_mist",
+      "kind": "sprite",
+      "texture": "glow",
+      "point": [
+        0,
+        0.5,
+        0
+      ],
+      "shape": {
+        "type": "Disc",
+        "size": [
+          12.0,
+          0.4,
+          12.0
+        ]
+      },
+      "at": 0.12,
+      "for": 1.65,
+      "lifetime": [
+        0.65,
+        0.95
+      ],
+      "rate": 10,
+      "speed": [
+        0.4,
+        1.0
+      ],
+      "spread": 18,
+      "direction": "Top",
+      "size": [
+        [
+          0.0,
+          1.2
+        ],
+        [
+          0.45,
+          2.5
+        ],
+        [
+          1.0,
+          3.0
+        ]
+      ],
+      "color": [
+        [
+          0.0,
+          "indigo_deep"
+        ],
+        [
+          0.5,
+          "aqua_deep"
+        ],
+        [
+          1.0,
+          "violet_celestial"
+        ]
+      ],
+      "transparency": [
+        [
+          0.0,
+          1.0
+        ],
+        [
+          0.25,
+          0.74
+        ],
+        [
+          0.75,
+          0.82
+        ],
+        [
+          1.0,
+          1.0
+        ]
+      ],
+      "lightEmission": 0.42,
+      "brightness": 0.9,
+      "groundLift": 0.6,
+      "beat": "attunement"
+    },
+    {
+      "name": "sfx_crystal_resonance_pulse",
+      "kind": "sound",
+      "at": 1.28,
+      "sound": "crystal_resonance_pulse",
+      "volume": 1.15,
+      "pitch": [
+        0.95,
+        1.05
+      ],
+      "point": [
+        0,
+        3.5,
+        0
+      ],
+      "beat": "resonance"
+    },
+    {
+      "name": "resonance_selective_impact",
+      "kind": "impact",
+      "at": 1.28,
+      "life": 0.05,
+      "style": "frame",
+      "camera": "none",
+      "paper": [
+        16,
+        14,
+        24
+      ],
+      "ink": [
+        235,
+        225,
+        255
+      ],
+      "accent": [
+        120,
+        235,
+        255
+      ],
+      "lines": "fine",
+      "draw": {
+        "selective": 0.85,
+        "rim": 1.2,
+        "flare": 0.6,
+        "semantic": false
+      },
+      "beat": "resonance"
+    },
+    {
+      "name": "geonodes_shard_scatter_neon",
+      "kind": "mesh",
+      "shape": "seq",
+      "pivot": "origin",
+      "params": {
+        "seq": "harmonic_shard_scatter",
+        "fps": 24,
+        "loop": false
+      },
+      "material": "Neon",
+      "texture": "flow_water_caustic_fb",
+      "surface": 1,
+      "flipbook": {
+        "layout": "4x4",
+        "fps": 12,
+        "mode": "Loop"
+      },
+      "point": [
+        0,
+        1.15,
+        0
+      ],
+      "at": 1.24,
+      "life": 1.5,
+      "scale": [
+        [
+          0.0,
+          [
+            14.0,
+            14.0,
+            14.0
+          ]
+        ],
+        [
+          0.5,
+          [
+            15.4,
+            15.4,
+            15.4
+          ]
+        ],
+        [
+          1.0,
+          [
+            16.2,
+            16.2,
+            16.2
+          ]
+        ]
+      ],
+      "color": [
+        [
+          0.0,
+          "gold_harmonic"
+        ],
+        [
+          0.4,
+          "cyan_opal"
+        ],
+        [
+          0.8,
+          "violet_celestial"
+        ],
+        [
+          1.0,
+          "indigo_deep"
+        ]
+      ],
+      "transparency": [
+        [
+          0.0,
+          0.18
+        ],
+        [
+          0.15,
+          0.06
+        ],
+        [
+          0.76,
+          0.18
+        ],
+        [
+          1.0,
+          1.0
+        ]
+      ],
+      "beat": "resonance"
+    },
+    {
+      "name": "geonodes_shard_scatter_indigo",
+      "kind": "mesh",
+      "shape": "seq",
+      "pivot": "origin",
+      "params": {
+        "seq": "harmonic_shard_scatter",
+        "fps": 24,
+        "loop": false
+      },
+      "material": "SmoothPlastic",
+      "toon": true,
+      "outline": "void_obsidian",
+      "outlineWidth": 0.06,
+      "texture": "flow_water_caustic_fb",
+      "surface": 1,
+      "flipbook": {
+        "layout": "4x4",
+        "fps": 10,
+        "mode": "Loop"
+      },
+      "point": [
+        0,
+        1.45,
+        0
+      ],
+      "rotate": [
+        0,
+        38,
+        0
+      ],
+      "at": 1.28,
+      "life": 1.46,
+      "scale": [
+        [
+          0.0,
+          [
+            12.5,
+            12.5,
+            12.5
+          ]
+        ],
+        [
+          0.55,
+          [
+            14.2,
+            14.2,
+            14.2
+          ]
+        ],
+        [
+          1.0,
+          [
+            15.0,
+            15.0,
+            15.0
+          ]
+        ]
+      ],
+      "color": [
+        [
+          0.0,
+          "violet_celestial"
+        ],
+        [
+          0.5,
+          "indigo_deep"
+        ],
+        [
+          1.0,
+          "void_obsidian"
+        ]
+      ],
+      "transparency": [
+        [
+          0.0,
+          0.14
+        ],
+        [
+          0.16,
+          0.04
+        ],
+        [
+          0.78,
+          0.2
+        ],
+        [
+          1.0,
+          1.0
+        ]
+      ],
+      "beat": "resonance"
+    },
+    {
+      "name": "celestial_wing_1",
+      "kind": "mesh",
+      "shell": "wing_feather_fan",
+      "texture": "feather_energy_plume",
+      "surface": 1,
+      "point": [
+        0.0,
+        0.45,
+        4.0
+      ],
+      "rotate": [
+        38,
+        0,
+        0
+      ],
+      "at": 1.26,
+      "life": 1.24,
+      "scale": [
+        [
+          0.0,
+          [
+            1.4,
+            0.8,
+            0.9
+          ]
+        ],
+        [
+          0.26,
+          [
+            6.2,
+            5.8,
+            2.6
+          ]
+        ],
+        [
+          0.72,
+          [
+            6.8,
+            6.4,
+            2.8
+          ]
+        ],
+        [
+          1.0,
+          [
+            4.8,
+            4.0,
+            2.0
+          ]
+        ]
+      ],
+      "transparency": [
+        [
+          0.0,
+          1.0
+        ],
+        [
+          0.18,
+          0.12
+        ],
+        [
+          0.74,
+          0.22
+        ],
+        [
+          1.0,
+          1.0
+        ]
+      ],
+      "beat": "resonance",
+      "material": "SmoothPlastic",
+      "toon": true,
+      "outline": "void_obsidian",
+      "outlineWidth": 0.06,
+      "color": [
+        [
+          0.0,
+          "indigo_deep"
+        ],
+        [
+          0.45,
+          "violet_celestial"
+        ],
+        [
+          0.85,
+          "aqua_deep"
+        ],
+        [
+          1.0,
+          "indigo_deep"
+        ]
+      ]
+    },
+    {
+      "name": "celestial_wing_2",
+      "kind": "mesh",
+      "shell": "wing_feather_fan",
+      "texture": "feather_energy_plume",
+      "surface": 1,
+      "point": [
+        3.46,
+        0.45,
+        2.0
+      ],
+      "rotate": [
+        38,
+        60,
+        0
+      ],
+      "at": 1.29,
+      "life": 1.24,
+      "scale": [
+        [
+          0.0,
+          [
+            1.4,
+            0.8,
+            0.9
+          ]
+        ],
+        [
+          0.26,
+          [
+            6.2,
+            5.8,
+            2.6
+          ]
+        ],
+        [
+          0.72,
+          [
+            6.8,
+            6.4,
+            2.8
+          ]
+        ],
+        [
+          1.0,
+          [
+            4.8,
+            4.0,
+            2.0
+          ]
+        ]
+      ],
+      "transparency": [
+        [
+          0.0,
+          1.0
+        ],
+        [
+          0.18,
+          0.22
+        ],
+        [
+          0.74,
+          0.32
+        ],
+        [
+          1.0,
+          1.0
+        ]
+      ],
+      "beat": "resonance",
+      "material": "Neon",
+      "color": [
+        [
+          0.0,
+          "cyan_opal"
+        ],
+        [
+          0.45,
+          "gold_harmonic"
+        ],
+        [
+          0.85,
+          "violet_celestial"
+        ],
+        [
+          1.0,
+          "aqua_deep"
+        ]
+      ]
+    },
+    {
+      "name": "celestial_wing_3",
+      "kind": "mesh",
+      "shell": "wing_feather_fan",
+      "texture": "feather_energy_plume",
+      "surface": 1,
+      "point": [
+        3.46,
+        0.45,
+        -2.0
+      ],
+      "rotate": [
+        38,
+        120,
+        0
+      ],
+      "at": 1.26,
+      "life": 1.24,
+      "scale": [
+        [
+          0.0,
+          [
+            1.4,
+            0.8,
+            0.9
+          ]
+        ],
+        [
+          0.26,
+          [
+            6.2,
+            5.8,
+            2.6
+          ]
+        ],
+        [
+          0.72,
+          [
+            6.8,
+            6.4,
+            2.8
+          ]
+        ],
+        [
+          1.0,
+          [
+            4.8,
+            4.0,
+            2.0
+          ]
+        ]
+      ],
+      "transparency": [
+        [
+          0.0,
+          1.0
+        ],
+        [
+          0.18,
+          0.12
+        ],
+        [
+          0.74,
+          0.22
+        ],
+        [
+          1.0,
+          1.0
+        ]
+      ],
+      "beat": "resonance",
+      "material": "SmoothPlastic",
+      "toon": true,
+      "outline": "void_obsidian",
+      "outlineWidth": 0.06,
+      "color": [
+        [
+          0.0,
+          "indigo_deep"
+        ],
+        [
+          0.45,
+          "violet_celestial"
+        ],
+        [
+          0.85,
+          "aqua_deep"
+        ],
+        [
+          1.0,
+          "indigo_deep"
+        ]
+      ]
+    },
+    {
+      "name": "celestial_wing_4",
+      "kind": "mesh",
+      "shell": "wing_feather_fan",
+      "texture": "feather_energy_plume",
+      "surface": 1,
+      "point": [
+        0.0,
+        0.45,
+        -4.0
+      ],
+      "rotate": [
+        38,
+        180,
+        0
+      ],
+      "at": 1.29,
+      "life": 1.24,
+      "scale": [
+        [
+          0.0,
+          [
+            1.4,
+            0.8,
+            0.9
+          ]
+        ],
+        [
+          0.26,
+          [
+            6.2,
+            5.8,
+            2.6
+          ]
+        ],
+        [
+          0.72,
+          [
+            6.8,
+            6.4,
+            2.8
+          ]
+        ],
+        [
+          1.0,
+          [
+            4.8,
+            4.0,
+            2.0
+          ]
+        ]
+      ],
+      "transparency": [
+        [
+          0.0,
+          1.0
+        ],
+        [
+          0.18,
+          0.22
+        ],
+        [
+          0.74,
+          0.32
+        ],
+        [
+          1.0,
+          1.0
+        ]
+      ],
+      "beat": "resonance",
+      "material": "Neon",
+      "color": [
+        [
+          0.0,
+          "cyan_opal"
+        ],
+        [
+          0.45,
+          "gold_harmonic"
+        ],
+        [
+          0.85,
+          "violet_celestial"
+        ],
+        [
+          1.0,
+          "aqua_deep"
+        ]
+      ]
+    },
+    {
+      "name": "celestial_wing_5",
+      "kind": "mesh",
+      "shell": "wing_feather_fan",
+      "texture": "feather_energy_plume",
+      "surface": 1,
+      "point": [
+        -3.46,
+        0.45,
+        -2.0
+      ],
+      "rotate": [
+        38,
+        240,
+        0
+      ],
+      "at": 1.26,
+      "life": 1.24,
+      "scale": [
+        [
+          0.0,
+          [
+            1.4,
+            0.8,
+            0.9
+          ]
+        ],
+        [
+          0.26,
+          [
+            6.2,
+            5.8,
+            2.6
+          ]
+        ],
+        [
+          0.72,
+          [
+            6.8,
+            6.4,
+            2.8
+          ]
+        ],
+        [
+          1.0,
+          [
+            4.8,
+            4.0,
+            2.0
+          ]
+        ]
+      ],
+      "transparency": [
+        [
+          0.0,
+          1.0
+        ],
+        [
+          0.18,
+          0.12
+        ],
+        [
+          0.74,
+          0.22
+        ],
+        [
+          1.0,
+          1.0
+        ]
+      ],
+      "beat": "resonance",
+      "material": "SmoothPlastic",
+      "toon": true,
+      "outline": "void_obsidian",
+      "outlineWidth": 0.06,
+      "color": [
+        [
+          0.0,
+          "indigo_deep"
+        ],
+        [
+          0.45,
+          "violet_celestial"
+        ],
+        [
+          0.85,
+          "aqua_deep"
+        ],
+        [
+          1.0,
+          "indigo_deep"
+        ]
+      ]
+    },
+    {
+      "name": "celestial_wing_6",
+      "kind": "mesh",
+      "shell": "wing_feather_fan",
+      "texture": "feather_energy_plume",
+      "surface": 1,
+      "point": [
+        -3.46,
+        0.45,
+        2.0
+      ],
+      "rotate": [
+        38,
+        300,
+        0
+      ],
+      "at": 1.29,
+      "life": 1.24,
+      "scale": [
+        [
+          0.0,
+          [
+            1.4,
+            0.8,
+            0.9
+          ]
+        ],
+        [
+          0.26,
+          [
+            6.2,
+            5.8,
+            2.6
+          ]
+        ],
+        [
+          0.72,
+          [
+            6.8,
+            6.4,
+            2.8
+          ]
+        ],
+        [
+          1.0,
+          [
+            4.8,
+            4.0,
+            2.0
+          ]
+        ]
+      ],
+      "transparency": [
+        [
+          0.0,
+          1.0
+        ],
+        [
+          0.18,
+          0.22
+        ],
+        [
+          0.74,
+          0.32
+        ],
+        [
+          1.0,
+          1.0
+        ]
+      ],
+      "beat": "resonance",
+      "material": "Neon",
+      "color": [
+        [
+          0.0,
+          "cyan_opal"
+        ],
+        [
+          0.45,
+          "gold_harmonic"
+        ],
+        [
+          0.85,
+          "violet_celestial"
+        ],
+        [
+          1.0,
+          "aqua_deep"
+        ]
+      ]
+    },
+    {
+      "name": "celestial_inner_sheen_1",
+      "kind": "mesh",
+      "shell": "wing_feather_fan",
+      "material": "ForceField",
+      "texture": "feather_energy_plume",
+      "surface": 1,
+      "point": [
+        1.5,
+        0.55,
+        2.6
+      ],
+      "rotate": [
+        20,
+        30,
+        0
+      ],
+      "at": 1.3,
+      "life": 1.2,
+      "scale": [
+        [
+          0.0,
+          [
+            1.2,
+            1.0,
+            0.8
+          ]
+        ],
+        [
+          0.3,
+          [
+            4.8,
+            6.2,
+            2.2
+          ]
+        ],
+        [
+          0.74,
+          [
+            5.4,
+            6.8,
+            2.4
+          ]
+        ],
+        [
+          1.0,
+          [
+            3.8,
+            4.6,
+            1.8
+          ]
+        ]
+      ],
+      "color": [
+        [
+          0.0,
+          "gold_harmonic"
+        ],
+        [
+          0.5,
+          "cyan_opal"
+        ],
+        [
+          1.0,
+          "violet_celestial"
+        ]
+      ],
+      "transparency": [
+        [
+          0.0,
+          1.0
+        ],
+        [
+          0.22,
+          0.36
+        ],
+        [
+          0.74,
+          0.48
+        ],
+        [
+          1.0,
+          1.0
+        ]
+      ],
+      "beat": "resonance"
+    },
+    {
+      "name": "celestial_inner_sheen_2",
+      "kind": "mesh",
+      "shell": "wing_feather_fan",
+      "material": "ForceField",
+      "texture": "feather_energy_plume",
+      "surface": 1,
+      "point": [
+        1.5,
+        0.55,
+        -2.6
+      ],
+      "rotate": [
+        20,
+        150,
+        0
+      ],
+      "at": 1.3,
+      "life": 1.2,
+      "scale": [
+        [
+          0.0,
+          [
+            1.2,
+            1.0,
+            0.8
+          ]
+        ],
+        [
+          0.3,
+          [
+            4.8,
+            6.2,
+            2.2
+          ]
+        ],
+        [
+          0.74,
+          [
+            5.4,
+            6.8,
+            2.4
+          ]
+        ],
+        [
+          1.0,
+          [
+            3.8,
+            4.6,
+            1.8
+          ]
+        ]
+      ],
+      "color": [
+        [
+          0.0,
+          "gold_harmonic"
+        ],
+        [
+          0.5,
+          "cyan_opal"
+        ],
+        [
+          1.0,
+          "violet_celestial"
+        ]
+      ],
+      "transparency": [
+        [
+          0.0,
+          1.0
+        ],
+        [
+          0.22,
+          0.36
+        ],
+        [
+          0.74,
+          0.48
+        ],
+        [
+          1.0,
+          1.0
+        ]
+      ],
+      "beat": "resonance"
+    },
+    {
+      "name": "celestial_inner_sheen_3",
+      "kind": "mesh",
+      "shell": "wing_feather_fan",
+      "material": "ForceField",
+      "texture": "feather_energy_plume",
+      "surface": 1,
+      "point": [
+        -3.0,
+        0.55,
+        -0.0
+      ],
+      "rotate": [
+        20,
+        270,
+        0
+      ],
+      "at": 1.3,
+      "life": 1.2,
+      "scale": [
+        [
+          0.0,
+          [
+            1.2,
+            1.0,
+            0.8
+          ]
+        ],
+        [
+          0.3,
+          [
+            4.8,
+            6.2,
+            2.2
+          ]
+        ],
+        [
+          0.74,
+          [
+            5.4,
+            6.8,
+            2.4
+          ]
+        ],
+        [
+          1.0,
+          [
+            3.8,
+            4.6,
+            1.8
+          ]
+        ]
+      ],
+      "color": [
+        [
+          0.0,
+          "gold_harmonic"
+        ],
+        [
+          0.5,
+          "cyan_opal"
+        ],
+        [
+          1.0,
+          "violet_celestial"
+        ]
+      ],
+      "transparency": [
+        [
+          0.0,
+          1.0
+        ],
+        [
+          0.22,
+          0.36
+        ],
+        [
+          0.74,
+          0.48
+        ],
+        [
+          1.0,
+          1.0
+        ]
+      ],
+      "beat": "resonance"
+    },
+    {
+      "name": "sanctum_harmonic_veil",
+      "kind": "mesh",
+      "shape": "tube",
+      "params": {
+        "rTop": 4.2,
+        "rBot": 3.0,
+        "h": 8.8
+      },
+      "material": "Neon",
+      "texture": "magic_rune_pillar_band",
+      "surface": 1,
+      "uvScroll": [
+        0.08,
+        -0.38
+      ],
+      "point": [
+        0,
+        0.25,
+        0
+      ],
+      "pivot": "base",
+      "at": 1.28,
+      "life": 1.22,
+      "scale": [
+        [
+          0.0,
+          [
+            0.7,
+            0.2,
+            0.7
+          ]
+        ],
+        [
+          0.24,
+          [
+            1.0,
+            1.0,
+            1.0
+          ]
+        ],
+        [
+          0.74,
+          [
+            1.06,
+            1.05,
+            1.06
+          ]
+        ],
+        [
+          1.0,
+          [
+            0.92,
+            0.9,
+            0.92
+          ]
+        ]
+      ],
+      "spin": [
+        0,
+        14,
+        0
+      ],
+      "color": [
+        [
+          0.0,
+          "cyan_opal"
+        ],
+        [
+          0.5,
+          "violet_celestial"
+        ],
+        [
+          1.0,
+          "gold_harmonic"
+        ]
+      ],
+      "transparency": [
+        [
+          0.0,
+          1.0
+        ],
+        [
+          0.24,
+          0.64
+        ],
+        [
+          0.74,
+          0.7
+        ],
+        [
+          1.0,
+          1.0
+        ]
+      ],
+      "beat": "resonance"
+    },
+    {
+      "name": "sanctum_canopy_halo",
+      "kind": "mesh",
+      "shell": "shockwave_ring",
+      "material": "Neon",
+      "texture": "flow_water_caustic_fb",
+      "surface": 1,
+      "flipbook": {
+        "layout": "4x4",
+        "fps": 12,
+        "mode": "Loop"
+      },
+      "point": [
+        0,
+        7.0,
+        0
+      ],
+      "at": 1.3,
+      "life": 1.18,
+      "scale": [
+        [
+          0.0,
+          [
+            2.4,
+            0.2,
+            2.4
+          ]
+        ],
+        [
+          0.34,
+          [
+            8.0,
+            0.28,
+            8.0
+          ]
+        ],
+        [
+          0.76,
+          [
+            8.8,
+            0.28,
+            8.8
+          ]
+        ],
+        [
+          1.0,
+          [
+            6.8,
+            0.2,
+            6.8
+          ]
+        ]
+      ],
+      "spin": [
+        0,
+        -26,
+        0
+      ],
+      "color": [
+        [
+          0.0,
+          "gold_harmonic"
+        ],
+        [
+          0.5,
+          "cyan_opal"
+        ],
+        [
+          1.0,
+          "violet_celestial"
+        ]
+      ],
+      "transparency": [
+        [
+          0.0,
+          1.0
+        ],
+        [
+          0.22,
+          0.36
+        ],
+        [
+          0.74,
+          0.48
+        ],
+        [
+          1.0,
+          1.0
+        ]
+      ],
+      "edgeFade": 0.18,
+      "beat": "resonance"
+    },
+    {
+      "name": "resonance_caustic_ring",
+      "kind": "mesh",
+      "shell": "shockwave_ring",
+      "material": "Neon",
+      "texture": "flow_wind_pressure_fb",
+      "surface": 1,
+      "flipbook": {
+        "layout": "4x4",
+        "fps": 12,
+        "mode": "Loop"
+      },
+      "point": [
+        0,
+        0.5,
+        0
+      ],
+      "at": 1.28,
+      "life": 1.06,
+      "scale": [
+        [
+          0.0,
+          [
+            2.8,
+            0.22,
+            2.8
+          ]
+        ],
+        [
+          0.5,
+          [
+            14.8,
+            0.3,
+            14.8
+          ]
+        ],
+        [
+          1.0,
+          [
+            16.8,
+            0.22,
+            16.8
+          ]
+        ]
+      ],
+      "spin": [
+        0,
+        26,
+        0
+      ],
+      "color": [
+        [
+          0.0,
+          "gold_harmonic"
+        ],
+        [
+          0.5,
+          "cyan_opal"
+        ],
+        [
+          1.0,
+          "violet_celestial"
+        ]
+      ],
+      "transparency": [
+        [
+          0.0,
+          1.0
+        ],
+        [
+          0.18,
+          0.26
+        ],
+        [
+          0.72,
+          0.5
+        ],
+        [
+          1.0,
+          1.0
+        ]
+      ],
+      "edgeFade": 0.16,
+      "beat": "resonance"
+    },
+    {
+      "name": "harmonic_beam_1",
+      "kind": "beam",
+      "from": [
+        3.4,
+        0.3,
+        2.2
+      ],
+      "to": [
+        1.4,
+        9.2,
+        0.9
+      ],
+      "texture": "feather_energy_plume",
+      "textureSpeed": -0.6,
+      "textureLength": 8.0,
+      "width": [
+        [
+          0.0,
+          0.3
+        ],
+        [
+          0.4,
+          1.35
+        ],
+        [
+          0.8,
+          1.05
+        ],
+        [
+          1.0,
+          0.2
+        ]
+      ],
+      "brightness": 1.1,
+      "softEnds": 0.32,
+      "segments": 12,
+      "copies": 2,
+      "color": [
+        [
+          0.0,
+          "cyan_opal"
+        ],
+        [
+          0.5,
+          "gold_harmonic"
+        ],
+        [
+          1.0,
+          "violet_celestial"
+        ]
+      ],
+      "transparency": [
+        [
+          0.0,
+          1.0
+        ],
+        [
+          0.22,
+          0.48
+        ],
+        [
+          0.74,
+          0.58
+        ],
+        [
+          1.0,
+          1.0
+        ]
+      ],
+      "at": 1.28,
+      "life": 1.16,
+      "beat": "resonance"
+    },
+    {
+      "name": "harmonic_beam_2",
+      "kind": "beam",
+      "from": [
+        -3.2,
+        0.3,
+        -2.4
+      ],
+      "to": [
+        -1.3,
+        9.0,
+        -1.0
+      ],
+      "texture": "feather_energy_plume",
+      "textureSpeed": -0.6,
+      "textureLength": 8.0,
+      "width": [
+        [
+          0.0,
+          0.3
+        ],
+        [
+          0.4,
+          1.35
+        ],
+        [
+          0.8,
+          1.05
+        ],
+        [
+          1.0,
+          0.2
+        ]
+      ],
+      "brightness": 1.1,
+      "softEnds": 0.32,
+      "segments": 12,
+      "copies": 2,
+      "color": [
+        [
+          0.0,
+          "violet_celestial"
+        ],
+        [
+          0.5,
+          "cyan_opal"
+        ],
+        [
+          1.0,
+          "gold_harmonic"
+        ]
+      ],
+      "transparency": [
+        [
+          0.0,
+          1.0
+        ],
+        [
+          0.22,
+          0.48
+        ],
+        [
+          0.74,
+          0.58
+        ],
+        [
+          1.0,
+          1.0
+        ]
+      ],
+      "at": 1.28,
+      "life": 1.16,
+      "beat": "resonance"
+    },
+    {
+      "name": "resonance_fov_breath",
+      "kind": "fov",
+      "at": 1.26,
+      "life": 1.12,
+      "delta": [
+        [
+          0.0,
+          0.0
+        ],
+        [
+          0.35,
+          -3.2
+        ],
+        [
+          1.0,
+          0.0
+        ]
+      ],
+      "beat": "resonance"
+    },
+    {
+      "name": "resonance_canopy_light",
+      "kind": "light",
+      "point": [
+        0,
+        6.8,
+        0
+      ],
+      "at": 1.28,
+      "life": 1.18,
+      "color": [
+        [
+          0.0,
+          "gold_harmonic"
+        ],
+        [
+          0.5,
+          "cyan_opal"
+        ],
+        [
+          1.0,
+          "violet_celestial"
+        ]
+      ],
+      "brightness": [
+        [
+          0.0,
+          0.0
+        ],
+        [
+          0.3,
+          2.8
+        ],
+        [
+          0.72,
+          2.0
+        ],
+        [
+          1.0,
+          0.0
+        ]
+      ],
+      "range": 26,
+      "beat": "resonance"
+    },
+    {
+      "name": "afterglow_prismatic_stars",
+      "kind": "sprite",
+      "texture": "star",
+      "point": [
+        0,
+        2.8,
+        0
+      ],
+      "shape": {
+        "type": "Sphere",
+        "size": [
+          11.6,
+          4.2,
+          11.6
+        ]
+      },
+      "at": 1.92,
+      "lifetime": [
+        0.52,
+        0.78
+      ],
+      "count": 32,
+      "speed": [
+        1.8,
+        3.6
+      ],
+      "spread": 38,
+      "direction": "Top",
+      "gravity": -0.8,
+      "size": [
+        [
+          0.0,
+          0.72
+        ],
+        [
+          0.48,
+          0.48
+        ],
+        [
+          1.0,
+          0.05
+        ]
+      ],
+      "color": [
+        [
+          0.0,
+          "cyan_opal"
+        ],
+        [
+          0.45,
+          "gold_harmonic"
+        ],
+        [
+          0.85,
+          "violet_celestial"
+        ],
+        [
+          1.0,
+          "opal_pearl"
+        ]
+      ],
+      "transparency": [
+        [
+          0.0,
+          0.12
+        ],
+        [
+          0.55,
+          0.36
+        ],
+        [
+          1.0,
+          1.0
+        ]
+      ],
+      "lightEmission": 0.66,
+      "brightness": 1.0,
+      "groundLift": 1.2,
+      "beat": "afterglow"
+    },
+    {
+      "name": "afterglow_crystal_plumes",
+      "kind": "sprite",
+      "texture": "feather_energy_plume",
+      "point": [
+        0,
+        2.2,
+        0
+      ],
+      "shape": {
+        "type": "Cylinder",
+        "size": [
+          13.0,
+          2.0,
+          13.0
+        ]
+      },
+      "at": 1.94,
+      "lifetime": [
+        0.52,
+        0.76
+      ],
+      "count": 22,
+      "speed": [
+        1.6,
+        3.4
+      ],
+      "spread": 36,
+      "direction": "Top",
+      "gravity": -0.7,
+      "drag": 1.0,
+      "rot": [
+        0,
+        360
+      ],
+      "rotSpeed": [
+        -70,
+        70
+      ],
+      "size": [
+        [
+          0.0,
+          1.04
+        ],
+        [
+          0.5,
+          0.76
+        ],
+        [
+          1.0,
+          0.08
+        ]
+      ],
+      "color": [
+        [
+          0.0,
+          "indigo_deep"
+        ],
+        [
+          0.5,
+          "violet_celestial"
+        ],
+        [
+          1.0,
+          "aqua_deep"
+        ]
+      ],
+      "transparency": [
+        [
+          0.0,
+          0.08
+        ],
+        [
+          0.55,
+          0.32
+        ],
+        [
+          1.0,
+          1.0
+        ]
+      ],
+      "lightEmission": 0.2,
+      "brightness": 0.92,
+      "groundLift": 1.3,
+      "beat": "afterglow"
+    }
+  ]
+}

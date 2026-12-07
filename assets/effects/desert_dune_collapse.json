@@ -1,0 +1,3843 @@
+{
+ "version": 3,
+ "tier": "simple",
+ "mode": "burst",
+ "scale_tier": "large",
+ "art_style": "realistic_pbr",
+ "gameplay_role": "physics_sim",
+ "duration": 3.2,
+ "hits": [
+  1.35
+ ],
+ "about": "Desert Dune Collapse (Wave 3 Physics Sim Showcase): Large-scale 3.2s photorealistic Daylight Hero desert sand avalanche built on the real `sand.py` 34-degree angle-of-repose baked heightfield sequence (`desert_dune_slump`, `pivot: origin`), featuring ZERO Neon meshes (0%), `onMaterial` surface-reactive ground kickup sprites, spatial `sound` cues, RTX 5070 5-way `lit` sunlit golden sand plumes & deep desert-umber shadow silt rolls (`groundLift`), cascading sandstone/basalt `debris` (`bursts`), matte ground cracks (`ground_fissure_mono`), Glass heat-haze ripple (`haze`), and clean settling dissipation by 3.2s.",
+ "palette": {
+  "umber_deep": [
+   24,
+   16,
+   10
+  ],
+  "umber_dark": [
+   52,
+   34,
+   22
+  ],
+  "umber_mid": [
+   96,
+   62,
+   36
+  ],
+  "sand_dune_deep": [
+   118,
+   68,
+   28
+  ],
+  "sand_dune_mid": [
+   152,
+   90,
+   38
+  ],
+  "sand_dune_top": [
+   178,
+   110,
+   46
+  ],
+  "sand_warm": [
+   154,
+   106,
+   56
+  ],
+  "sand_ochre": [
+   186,
+   130,
+   68
+  ],
+  "sand_gold": [
+   216,
+   156,
+   78
+  ],
+  "sun_amber": [
+   238,
+   148,
+   42
+  ],
+  "sand_sunlit": [
+   244,
+   192,
+   114
+  ]
+ },
+ "points": {
+  "ground": [
+   0.0,
+   0.14,
+   -7.2
+  ],
+  "ground_hi": [
+   0.0,
+   0.18,
+   -7.2
+  ],
+  "ground_hi2": [
+   0.0,
+   0.24,
+   -7.2
+  ],
+  "ground_hi3": [
+   0.0,
+   0.3,
+   -7.2
+  ],
+  "dune_center_sunk": [
+   0.0,
+   -0.22,
+   -7.2
+  ],
+  "dune_center": [
+   0.0,
+   0.0,
+   -7.2
+  ],
+  "dune_ring": [
+   0.0,
+   0.55,
+   -7.2
+  ],
+  "dune_mid": [
+   0.0,
+   4.2,
+   -7.2
+  ],
+  "dune_crest": [
+   0.0,
+   8.2,
+   -7.2
+  ],
+  "dune_front": [
+   0.0,
+   3.6,
+   -1.2
+  ],
+  "fighter_toe": [
+   0.0,
+   0.15,
+   -0.8
+  ],
+  "flank_left": [
+   -7.5,
+   0.15,
+   -7.2
+  ],
+  "flank_right": [
+   7.5,
+   0.15,
+   -7.2
+  ],
+  "sun_key": [
+   12.0,
+   16.0,
+   8.0
+  ],
+  "bounce_mid": [
+   0.0,
+   6.5,
+   2.0
+  ],
+  "crest_back": [
+   -8.0,
+   12.0,
+   -16.5
+  ]
+ },
+ "beats": {
+  "fracture": 0.0,
+  "avalanche": 0.65,
+  "apron": 1.45,
+  "repose": 2.25
+ },
+ "booth": {
+  "stage": "combat",
+  "scene": "bare",
+  "sky": "day",
+  "ground": "Sand",
+  "hideMarkers": true,
+  "views": [
+   "hero",
+   "side",
+   "front",
+   "top"
+  ],
+  "motion": {
+   "actor": false,
+   "weapon": false
+  },
+  "viewDefs": {
+   "hero": {
+    "pos": [
+     23.0,
+     11.5,
+     17.5
+    ],
+    "look": [
+     0.0,
+     4.0,
+     -5.0
+    ],
+    "fov": 52
+   },
+   "side": {
+    "pos": [
+     29.0,
+     9.0,
+     -5.0
+    ],
+    "look": [
+     0.0,
+     4.0,
+     -5.0
+    ],
+    "fov": 52
+   },
+   "front": {
+    "pos": [
+     0.0,
+     9.0,
+     22.0
+    ],
+    "look": [
+     0.0,
+     4.0,
+     -5.0
+    ],
+    "fov": 52
+   },
+   "top": {
+    "pos": [
+     0.0,
+     34.0,
+     1.0
+    ],
+    "look": [
+     0.0,
+     1.5,
+     -5.5
+    ],
+    "fov": 52
+   }
+  }
+ },
+ "layers": [
+  {
+   "name": "s1_desert_dune_rumble",
+   "kind": "sound",
+   "beat": "1",
+   "at": 0.12,
+   "sound": "desert_dune_rumble",
+   "volume": 1.1,
+   "pitch": [
+    0.92,
+    1.05
+   ],
+   "point": [
+    0,
+    1,
+    -3
+   ]
+  },
+  {
+   "name": "s2_desert_sand_avalanche",
+   "kind": "sound",
+   "beat": "2",
+   "at": 0.68,
+   "sound": "desert_sand_avalanche",
+   "volume": 1.2,
+   "pitch": [
+    0.9,
+    1.02
+   ],
+   "point": [
+    0,
+    2.5,
+    -4
+   ]
+  },
+  {
+   "name": "s3_desert_dune_settle",
+   "kind": "sound",
+   "beat": "4",
+   "at": 2.1,
+   "sound": "desert_dune_settle",
+   "volume": 0.85,
+   "pitch": [
+    0.94,
+    1.04
+   ],
+   "point": [
+    0,
+    1,
+    -4
+   ]
+  },
+  {
+   "name": "b1_saharan_dust_haze",
+   "kind": "world",
+   "beat": "1",
+   "at": 0.05,
+   "life": 3.1,
+   "exposure": [
+    [
+     0.0,
+     0.0
+    ],
+    [
+     0.25,
+     -0.06
+    ],
+    [
+     0.65,
+     -0.08
+    ],
+    [
+     1.0,
+     0.0
+    ]
+   ],
+   "fog": [
+    [
+     0.0,
+     0.0
+    ],
+    [
+     0.3,
+     0.45
+    ],
+    [
+     0.7,
+     0.55
+    ],
+    [
+     1.0,
+     0.0
+    ]
+   ],
+   "fogAmount": [
+    [
+     0.0,
+     0.0
+    ],
+    [
+     0.3,
+     0.14
+    ],
+    [
+     0.7,
+     0.16
+    ],
+    [
+     1.0,
+     0.0
+    ]
+   ],
+   "fogColor": [
+    [
+     0.0,
+     "sand_ochre"
+    ],
+    [
+     0.55,
+     "umber_mid"
+    ],
+    [
+     1.0,
+     "sand_ochre"
+    ]
+   ]
+  },
+  {
+   "name": "b1_seismic_tremor_shake",
+   "kind": "shake",
+   "beat": "1",
+   "at": 0.12,
+   "life": 0.6,
+   "amplitude": [
+    [
+     0.0,
+     0.0
+    ],
+    [
+     0.35,
+     0.28
+    ],
+    [
+     0.85,
+     0.52
+    ],
+    [
+     1.0,
+     0.0
+    ]
+   ],
+   "kick": [
+    0.2,
+    -0.2
+   ]
+  },
+  {
+   "name": "b2_avalanche_rumble_shake",
+   "kind": "shake",
+   "beat": "2",
+   "at": 0.68,
+   "life": 1.35,
+   "amplitude": [
+    [
+     0.0,
+     0.0
+    ],
+    [
+     0.1,
+     0.92
+    ],
+    [
+     0.45,
+     0.58
+    ],
+    [
+     0.85,
+     0.18
+    ],
+    [
+     1.0,
+     0.0
+    ]
+   ],
+   "kick": [
+    0.75,
+    -0.55
+   ]
+  },
+  {
+   "name": "b2_avalanche_fov_swell",
+   "kind": "fov",
+   "beat": "2",
+   "at": 0.65,
+   "life": 1.15,
+   "delta": [
+    [
+     0.0,
+     0.0
+    ],
+    [
+     0.18,
+     3.8
+    ],
+    [
+     0.6,
+     1.8
+    ],
+    [
+     1.0,
+     0.0
+    ]
+   ]
+  },
+  {
+   "name": "b2_desert_lens_grit",
+   "kind": "lens",
+   "beat": "2",
+   "at": 0.6,
+   "life": 2.15,
+   "point": "dune_crest",
+   "aberration": [
+    [
+     0.0,
+     0.05
+    ],
+    [
+     0.25,
+     0.02
+    ],
+    [
+     1.0,
+     0.0
+    ]
+   ],
+   "dirt": [
+    [
+     0.0,
+     0.0
+    ],
+    [
+     0.12,
+     0.12
+    ],
+    [
+     0.55,
+     0.08
+    ],
+    [
+     0.85,
+     0.03
+    ],
+    [
+     1.0,
+     0.0
+    ]
+   ],
+   "vignette": [
+    [
+     0.0,
+     0.0
+    ],
+    [
+     0.18,
+     0.18
+    ],
+    [
+     0.72,
+     0.1
+    ],
+    [
+     1.0,
+     0.0
+    ]
+   ],
+   "vignetteColor": "umber_deep"
+  },
+  {
+   "name": "b1_hero_sand_dune_slump",
+   "kind": "mesh",
+   "beat": "1",
+   "at": 0.1,
+   "life": 3.04,
+   "point": "dune_center_sunk",
+   "shape": "seq",
+   "pivot": "origin",
+   "params": {
+    "seq": "desert_dune_slump",
+    "fps": 18,
+    "loop": false
+   },
+   "material": "SmoothPlastic",
+   "smooth": false,
+   "glow": 0.0,
+   "scale": 22.0,
+   "color": [
+    [
+     0.0,
+     "sand_dune_top"
+    ],
+    [
+     0.45,
+     "sand_dune_mid"
+    ],
+    [
+     0.82,
+     "sand_dune_deep"
+    ],
+    [
+     1.0,
+     "umber_mid"
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.85
+    ],
+    [
+     0.06,
+     0.0
+    ],
+    [
+     0.84,
+     0.0
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ]
+  },
+  {
+   "name": "b1_dune_basin_shadow_disc",
+   "kind": "mesh",
+   "beat": "1",
+   "at": 0.12,
+   "life": 3.0,
+   "point": "ground_hi",
+   "shell": "ground_crack_disc",
+   "shape": "disc",
+   "material": "ForceField",
+   "surface": 1,
+   "texture": "real_scorch_decal",
+   "edgeFade": 0.15,
+   "color": "umber_deep",
+   "scale": [
+    [
+     0.0,
+     [
+      10.0,
+      0.25,
+      10.0
+     ]
+    ],
+    [
+     0.22,
+     [
+      26.0,
+      0.25,
+      26.0
+     ]
+    ],
+    [
+     0.85,
+     [
+      30.0,
+      0.25,
+      30.0
+     ]
+    ],
+    [
+     1.0,
+     [
+      30.0,
+      0.25,
+      30.0
+     ]
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.9
+    ],
+    [
+     0.12,
+     0.22
+    ],
+    [
+     0.82,
+     0.34
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ]
+  },
+  {
+   "name": "b2_desert_heat_haze_dome",
+   "kind": "mesh",
+   "beat": "2",
+   "at": 0.6,
+   "life": 0.92,
+   "point": "dune_center",
+   "shell": "shockwave_dome",
+   "shape": "dome",
+   "material": "Glass",
+   "smooth": true,
+   "glow": 0.0,
+   "haze": {
+    "scale": 1.14,
+    "strength": 0.55,
+    "wobble": [
+     0.04,
+     4.0,
+     5.0
+    ]
+   },
+   "color": "sand_ochre",
+   "scale": [
+    [
+     0.0,
+     [
+      8.0,
+      5.0,
+      8.0
+     ]
+    ],
+    [
+     0.4,
+     [
+      17.0,
+      9.5,
+      17.0
+     ]
+    ],
+    [
+     1.0,
+     [
+      24.0,
+      12.0,
+      24.0
+     ]
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.91
+    ],
+    [
+     0.35,
+     0.94
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ]
+  },
+  {
+   "name": "b2_sand_pressure_ring",
+   "kind": "mesh",
+   "beat": "2",
+   "at": 0.66,
+   "life": 0.96,
+   "point": "dune_ring",
+   "shell": "shockwave_torus",
+   "shape": "torus",
+   "material": "Glass",
+   "smooth": true,
+   "glow": 0.0,
+   "color": "umber_mid",
+   "scale": [
+    [
+     0.0,
+     [
+      9.0,
+      0.8,
+      9.0
+     ]
+    ],
+    [
+     0.45,
+     [
+      19.0,
+      1.3,
+      19.0
+     ]
+    ],
+    [
+     1.0,
+     [
+      26.0,
+      0.6,
+      26.0
+     ]
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.9
+    ],
+    [
+     0.4,
+     0.94
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ]
+  },
+  {
+   "name": "b1_fault_fissure_disc",
+   "kind": "mesh",
+   "beat": "1",
+   "at": 0.14,
+   "life": 2.96,
+   "point": "ground_hi2",
+   "shell": "ground_crack_disc",
+   "shape": "disc",
+   "material": "ForceField",
+   "surface": 1,
+   "texture": "ground_fissure_mono",
+   "edgeFade": 0.15,
+   "color": "umber_deep",
+   "scale": [
+    [
+     0.0,
+     [
+      10.0,
+      0.25,
+      10.0
+     ]
+    ],
+    [
+     0.18,
+     [
+      24.0,
+      0.25,
+      24.0
+     ]
+    ],
+    [
+     0.85,
+     [
+      26.0,
+      0.25,
+      26.0
+     ]
+    ],
+    [
+     1.0,
+     [
+      26.0,
+      0.25,
+      26.0
+     ]
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.9
+    ],
+    [
+     0.12,
+     0.14
+    ],
+    [
+     0.8,
+     0.26
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ]
+  },
+  {
+   "name": "b2_outer_slip_stress_disc",
+   "kind": "mesh",
+   "beat": "2",
+   "at": 0.55,
+   "life": 2.55,
+   "point": "ground_hi3",
+   "shell": "ground_crack_disc",
+   "shape": "disc",
+   "material": "ForceField",
+   "surface": 1,
+   "texture": "ground_fissure_mono",
+   "edgeFade": 0.15,
+   "spin": [
+    0,
+    38,
+    0
+   ],
+   "color": "umber_dark",
+   "scale": [
+    [
+     0.0,
+     [
+      12.0,
+      0.25,
+      12.0
+     ]
+    ],
+    [
+     0.25,
+     [
+      28.0,
+      0.25,
+      28.0
+     ]
+    ],
+    [
+     1.0,
+     [
+      30.0,
+      0.25,
+      30.0
+     ]
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.92
+    ],
+    [
+     0.18,
+     0.2
+    ],
+    [
+     0.78,
+     0.34
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ]
+  },
+  {
+   "name": "b2_dune_collapse_basin",
+   "kind": "crater",
+   "beat": "2",
+   "at": 0.45,
+   "life": 2.65,
+   "point": "dune_center",
+   "radius": 11.5
+  },
+  {
+   "name": "b1_dune_base_shadow_decal",
+   "kind": "decal",
+   "beat": "1",
+   "at": 0.14,
+   "life": 2.98,
+   "point": "dune_center",
+   "texture": "real_scorch_decal",
+   "size": [
+    [
+     0.0,
+     [
+      12.0,
+      0.2,
+      12.0
+     ]
+    ],
+    [
+     0.25,
+     [
+      26.0,
+      0.2,
+      26.0
+     ]
+    ],
+    [
+     0.8,
+     [
+      30.0,
+      0.2,
+      30.0
+     ]
+    ],
+    [
+     1.0,
+     [
+      30.0,
+      0.2,
+      30.0
+     ]
+    ]
+   ],
+   "color": "umber_deep",
+   "transparency": [
+    [
+     0.0,
+     0.85
+    ],
+    [
+     0.14,
+     0.12
+    ],
+    [
+     0.8,
+     0.22
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ]
+  },
+  {
+   "name": "b1_ground_crack_decal",
+   "kind": "decal",
+   "beat": "1",
+   "at": 0.18,
+   "life": 2.9,
+   "point": "ground",
+   "texture": "ground_fissure_mono",
+   "size": [
+    [
+     0.0,
+     [
+      10.0,
+      0.2,
+      10.0
+     ]
+    ],
+    [
+     0.22,
+     [
+      22.0,
+      0.2,
+      22.0
+     ]
+    ],
+    [
+     1.0,
+     [
+      24.0,
+      0.2,
+      24.0
+     ]
+    ]
+   ],
+   "color": "umber_deep",
+   "transparency": [
+    [
+     0.0,
+     0.88
+    ],
+    [
+     0.15,
+     0.16
+    ],
+    [
+     0.8,
+     0.3
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ]
+  },
+  {
+   "name": "b2_toe_disturbed_sand_decal",
+   "kind": "decal",
+   "beat": "2",
+   "at": 0.65,
+   "life": 2.4,
+   "point": "fighter_toe",
+   "texture": "real_scorch_decal",
+   "size": [
+    [
+     0.0,
+     [
+      6.0,
+      0.2,
+      6.0
+     ]
+    ],
+    [
+     0.35,
+     [
+      18.0,
+      0.2,
+      18.0
+     ]
+    ],
+    [
+     1.0,
+     [
+      20.0,
+      0.2,
+      20.0
+     ]
+    ]
+   ],
+   "color": "umber_dark",
+   "transparency": [
+    [
+     0.0,
+     0.9
+    ],
+    [
+     0.2,
+     0.26
+    ],
+    [
+     0.8,
+     0.42
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ]
+  },
+  {
+   "name": "b2_sandstone_crest_boulders",
+   "kind": "debris",
+   "beat": "2",
+   "at": 0.55,
+   "life": 2.35,
+   "point": "dune_crest",
+   "count": 22,
+   "shape": "rock",
+   "material": "Rock",
+   "color": [
+    [
+     0.0,
+     "sand_ochre"
+    ],
+    [
+     0.5,
+     "umber_mid"
+    ],
+    [
+     1.0,
+     "umber_dark"
+    ]
+   ],
+   "size": [
+    0.45,
+    1.15
+   ],
+   "speed": [
+    10,
+    22
+   ],
+   "spread": 68,
+   "gravity": 42,
+   "floor": "hit",
+   "bursts": {
+    "count": 3,
+    "tilt": [
+     32,
+     74
+    ],
+    "cone": 28,
+    "stagger": 0.08,
+    "seed": 17
+   }
+  },
+  {
+   "name": "b2_flank_shale_stones",
+   "kind": "debris",
+   "beat": "2",
+   "at": 0.72,
+   "life": 2.15,
+   "point": "dune_mid",
+   "count": 20,
+   "shape": "rock",
+   "material": "Basalt",
+   "color": [
+    [
+     0.0,
+     "umber_dark"
+    ],
+    [
+     0.5,
+     "umber_deep"
+    ],
+    [
+     1.0,
+     "umber_mid"
+    ]
+   ],
+   "size": [
+    0.32,
+    0.82
+   ],
+   "speed": [
+    12,
+    26
+   ],
+   "spread": 72,
+   "gravity": 44,
+   "floor": "hit"
+  },
+  {
+   "name": "b2_gravel_spill_chips",
+   "kind": "debris",
+   "beat": "2",
+   "at": 0.85,
+   "life": 1.95,
+   "point": "dune_front",
+   "count": 24,
+   "shape": "rock",
+   "material": "Rock",
+   "color": [
+    [
+     0.0,
+     "sand_gold"
+    ],
+    [
+     0.5,
+     "sand_ochre"
+    ],
+    [
+     1.0,
+     "umber_mid"
+    ]
+   ],
+   "size": [
+    0.18,
+    0.48
+   ],
+   "speed": [
+    8,
+    18
+   ],
+   "spread": 62,
+   "gravity": 38,
+   "floor": "hit"
+  },
+  {
+   "name": "b3_late_crest_clods",
+   "kind": "debris",
+   "beat": "3",
+   "at": 1.45,
+   "life": 1.5,
+   "point": "dune_mid",
+   "count": 14,
+   "shape": "rock",
+   "material": "Rock",
+   "color": [
+    [
+     0.0,
+     "umber_mid"
+    ],
+    [
+     1.0,
+     "umber_dark"
+    ]
+   ],
+   "size": [
+    0.25,
+    0.62
+   ],
+   "speed": [
+    6,
+    14
+   ],
+   "spread": 64,
+   "gravity": 38,
+   "floor": "hit"
+  },
+  {
+   "name": "b1_desert_sun_rim_light",
+   "kind": "light",
+   "beat": "1",
+   "at": 0.08,
+   "life": 3.0,
+   "point": "sun_key",
+   "color": [
+    [
+     0.0,
+     "sun_amber"
+    ],
+    [
+     0.5,
+     "sand_gold"
+    ],
+    [
+     1.0,
+     "sand_ochre"
+    ]
+   ],
+   "range": 60,
+   "brightness": [
+    [
+     0.0,
+     1.2
+    ],
+    [
+     0.25,
+     2.8
+    ],
+    [
+     0.72,
+     2.5
+    ],
+    [
+     1.0,
+     0.0
+    ]
+   ]
+  },
+  {
+   "name": "b2_sand_bounce_light",
+   "kind": "light",
+   "beat": "2",
+   "at": 0.45,
+   "life": 2.4,
+   "point": "bounce_mid",
+   "color": [
+    [
+     0.0,
+     "sun_amber"
+    ],
+    [
+     0.55,
+     "sand_ochre"
+    ],
+    [
+     1.0,
+     "umber_mid"
+    ]
+   ],
+   "range": 54,
+   "brightness": [
+    [
+     0.0,
+     0.0
+    ],
+    [
+     0.22,
+     2.2
+    ],
+    [
+     0.68,
+     1.8
+    ],
+    [
+     1.0,
+     0.0
+    ]
+   ]
+  },
+  {
+   "name": "b2_crest_backlight",
+   "kind": "light",
+   "beat": "2",
+   "at": 0.6,
+   "life": 2.1,
+   "point": "crest_back",
+   "color": [
+    [
+     0.0,
+     "sun_amber"
+    ],
+    [
+     0.65,
+     "sand_ochre"
+    ],
+    [
+     1.0,
+     "umber_mid"
+    ]
+   ],
+   "range": 50,
+   "brightness": [
+    [
+     0.0,
+     0.0
+    ],
+    [
+     0.22,
+     1.9
+    ],
+    [
+     0.72,
+     1.4
+    ],
+    [
+     1.0,
+     0.0
+    ]
+   ]
+  },
+  {
+   "name": "b1_crest_wind_sheer_dust",
+   "kind": "sprite",
+   "beat": "1",
+   "at": 0.06,
+   "count": 8,
+   "point": "dune_crest",
+   "orientation": "FacingCameraWorldUp",
+   "texture": "real_dust_plume_fb",
+   "flipbook": {
+    "layout": "4x4",
+    "mode": "OneShot",
+    "fps": 14,
+    "startRandom": true
+   },
+   "shape": {
+    "type": "Disc",
+    "size": [
+     10.0,
+     0.8,
+     10.0
+    ],
+    "inOut": "Outward"
+   },
+   "speed": [
+    3.0,
+    7.0
+   ],
+   "spread": 45,
+   "drag": 2.0,
+   "acceleration": [
+    3.5,
+    1.0,
+    1.2
+   ],
+   "lifetime": [
+    0.75,
+    1.15
+   ],
+   "size": [
+    [
+     0.0,
+     3.8
+    ],
+    [
+     0.45,
+     7.6
+    ],
+    [
+     1.0,
+     9.5
+    ]
+   ],
+   "rotation": [
+    -18,
+    18
+   ],
+   "color": [
+    [
+     0.0,
+     "sand_sunlit"
+    ],
+    [
+     0.55,
+     "sand_ochre"
+    ],
+    [
+     1.0,
+     "umber_mid"
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.72
+    ],
+    [
+     0.22,
+     0.28
+    ],
+    [
+     0.78,
+     0.56
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ],
+   "lightEmission": 0.14,
+   "brightness": 1.02
+  },
+  {
+   "name": "b1_toe_slip_dust_ring",
+   "kind": "sprite",
+   "beat": "1",
+   "at": 0.14,
+   "count": 10,
+   "point": "dune_center",
+   "orientation": "FacingCameraWorldUp",
+   "groundLift": 2.6,
+   "texture": "real_dust_plume_fb",
+   "flipbook": {
+    "layout": "4x4",
+    "mode": "OneShot",
+    "fps": 14,
+    "startRandom": true
+   },
+   "shape": {
+    "type": "Disc",
+    "size": [
+     13.0,
+     0.5,
+     13.0
+    ],
+    "inOut": "Outward"
+   },
+   "speed": [
+    3.0,
+    7.5
+   ],
+   "spread": 46,
+   "drag": 2.2,
+   "acceleration": [
+    0,
+    1.4,
+    0
+   ],
+   "lifetime": [
+    0.7,
+    1.05
+   ],
+   "size": [
+    [
+     0.0,
+     4.0
+    ],
+    [
+     0.45,
+     8.2
+    ],
+    [
+     1.0,
+     10.0
+    ]
+   ],
+   "rotation": [
+    -20,
+    20
+   ],
+   "color": [
+    [
+     0.0,
+     "sand_gold"
+    ],
+    [
+     0.55,
+     "sand_ochre"
+    ],
+    [
+     1.0,
+     "umber_dark"
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.7
+    ],
+    [
+     0.2,
+     0.26
+    ],
+    [
+     0.78,
+     0.54
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ],
+   "lightEmission": 0.12,
+   "brightness": 1.0
+  },
+  {
+   "name": "b1_crest_sand_grain_spray",
+   "kind": "sprite",
+   "beat": "1",
+   "at": 0.1,
+   "count": 48,
+   "point": "dune_crest",
+   "texture": "dust",
+   "shape": {
+    "type": "Disc",
+    "size": [
+     10.0,
+     1.2,
+     10.0
+    ],
+    "inOut": "Outward"
+   },
+   "speed": [
+    4.0,
+    12.0
+   ],
+   "spread": 58,
+   "drag": 1.6,
+   "acceleration": [
+    5.0,
+    -8.0,
+    2.0
+   ],
+   "lifetime": [
+    0.65,
+    1.15
+   ],
+   "size": [
+    [
+     0.0,
+     0.55
+    ],
+    [
+     0.45,
+     0.85
+    ],
+    [
+     1.0,
+     0.25
+    ]
+   ],
+   "color": [
+    [
+     0.0,
+     "sand_sunlit"
+    ],
+    [
+     0.55,
+     "sand_gold"
+    ],
+    [
+     1.0,
+     "umber_mid"
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.6
+    ],
+    [
+     0.22,
+     0.22
+    ],
+    [
+     0.8,
+     0.5
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ],
+   "lightEmission": 0.22,
+   "brightness": 1.04
+  },
+  {
+   "name": "b1_cliff_sand_ribbons",
+   "kind": "sprite",
+   "beat": "1",
+   "at": 0.2,
+   "count": 64,
+   "point": "dune_crest",
+   "texture": "real_spark_streak",
+   "shape": {
+    "type": "Disc",
+    "size": [
+     9.0,
+     0.6,
+     9.0
+    ],
+    "inOut": "Outward"
+   },
+   "speed": [
+    4.0,
+    10.0
+   ],
+   "spread": 62,
+   "drag": 1.8,
+   "acceleration": [
+    1.5,
+    -26.0,
+    1.5
+   ],
+   "lifetime": [
+    0.45,
+    0.85
+   ],
+   "orientation": "VelocityParallel",
+   "squash": [
+    [
+     0.0,
+     1.5
+    ],
+    [
+     0.55,
+     1.1
+    ],
+    [
+     1.0,
+     0.4
+    ]
+   ],
+   "size": [
+    [
+     0.0,
+     0.48
+    ],
+    [
+     0.45,
+     0.36
+    ],
+    [
+     1.0,
+     0.1
+    ]
+   ],
+   "color": [
+    [
+     0.0,
+     "sand_sunlit"
+    ],
+    [
+     0.5,
+     "sand_gold"
+    ],
+    [
+     1.0,
+     "umber_mid"
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.45
+    ],
+    [
+     0.35,
+     0.2
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ],
+   "lightEmission": 0.32,
+   "brightness": 1.06
+  },
+  {
+   "name": "b2_ground_avalanche_kickup_mat",
+   "kind": "sprite",
+   "beat": "2",
+   "at": 0.62,
+   "count": 14,
+   "point": "dune_center",
+   "orientation": "FacingCameraWorldUp",
+   "groundLift": 3.2,
+   "texture": "real_dust_plume_fb",
+   "flipbook": {
+    "layout": "4x4",
+    "mode": "OneShot",
+    "fps": 13,
+    "startRandom": true
+   },
+   "shape": {
+    "type": "Disc",
+    "size": [
+     17.0,
+     0.6,
+     17.0
+    ],
+    "inOut": "Outward"
+   },
+   "speed": [
+    6.0,
+    14.0
+   ],
+   "spread": 52,
+   "drag": 2.2,
+   "acceleration": [
+    0,
+    2.4,
+    0
+   ],
+   "lifetime": [
+    1.15,
+    1.65
+   ],
+   "size": [
+    [
+     0.0,
+     5.5
+    ],
+    [
+     0.4,
+     12.2
+    ],
+    [
+     1.0,
+     15.0
+    ]
+   ],
+   "rotation": [
+    -22,
+    22
+   ],
+   "color": [
+    [
+     0.0,
+     "sand_gold"
+    ],
+    [
+     0.55,
+     "sand_ochre"
+    ],
+    [
+     1.0,
+     "umber_dark"
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.6
+    ],
+    [
+     0.18,
+     0.18
+    ],
+    [
+     0.76,
+     0.48
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ],
+   "lightEmission": 0.14,
+   "brightness": 1.02,
+   "onMaterial": {
+    "Basalt|Slate|Rock|Concrete": {
+     "color": [
+      108,
+      98,
+      88
+     ]
+    },
+    "Sand|Ground|Grass": {
+     "color": [
+      196,
+      150,
+      92
+     ]
+    },
+    "Water": {
+     "color": [
+      172,
+      206,
+      218
+     ],
+     "lightEmission": 0.12
+    },
+    "*": {
+     "color": [
+      168,
+      130,
+      84
+     ]
+    }
+   }
+  },
+  {
+   "name": "b2_apron_dust_surge_mat",
+   "kind": "sprite",
+   "beat": "2",
+   "at": 0.78,
+   "count": 14,
+   "point": "dune_center",
+   "orientation": "FacingCameraWorldUp",
+   "groundLift": 2.8,
+   "texture": "real_dust_plume_fb",
+   "flipbook": {
+    "layout": "4x4",
+    "mode": "OneShot",
+    "fps": 12,
+    "startRandom": true
+   },
+   "shape": {
+    "type": "Disc",
+    "size": [
+     22.0,
+     0.6,
+     22.0
+    ],
+    "inOut": "Outward"
+   },
+   "speed": [
+    7.5,
+    16.0
+   ],
+   "spread": 56,
+   "drag": 2.4,
+   "acceleration": [
+    0,
+    1.8,
+    0
+   ],
+   "lifetime": [
+    1.1,
+    1.6
+   ],
+   "size": [
+    [
+     0.0,
+     5.2
+    ],
+    [
+     0.42,
+     11.4
+    ],
+    [
+     1.0,
+     14.2
+    ]
+   ],
+   "rotation": [
+    -24,
+    24
+   ],
+   "color": [
+    [
+     0.0,
+     "sand_ochre"
+    ],
+    [
+     0.55,
+     "umber_mid"
+    ],
+    [
+     1.0,
+     "umber_dark"
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.64
+    ],
+    [
+     0.18,
+     0.22
+    ],
+    [
+     0.76,
+     0.52
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ],
+   "lightEmission": 0.12,
+   "brightness": 1.0,
+   "onMaterial": {
+    "Basalt|Slate|Rock|Concrete": {
+     "color": [
+      88,
+      78,
+      70
+     ]
+    },
+    "Sand|Ground|Grass": {
+     "color": [
+      180,
+      134,
+      78
+     ]
+    },
+    "Water": {
+     "color": [
+      158,
+      196,
+      210
+     ],
+     "lightEmission": 0.1
+    },
+    "*": {
+     "color": [
+      152,
+      114,
+      72
+     ]
+    }
+   }
+  },
+  {
+   "name": "b2_sand_avalanche_lit_base",
+   "kind": "sprite",
+   "beat": "2",
+   "at": 0.58,
+   "count": 2,
+   "point": "dune_center",
+   "orientation": "FacingCameraWorldUp",
+   "groundLift": 6.4,
+   "texture": "real_dust_plume_fb",
+   "lit": {
+    "top": "real_dust_plume_fb_lit_top",
+    "left": "real_dust_plume_fb_lit_left",
+    "right": "real_dust_plume_fb_lit_right",
+    "back": "real_dust_plume_fb_lit_back",
+    "front": "real_dust_plume_fb_lit_front"
+   },
+   "flipbook": {
+    "layout": "4x4",
+    "mode": "OneShot",
+    "fps": 11
+   },
+   "lifetime": 1.85,
+   "speed": [
+    1.4,
+    3.2
+   ],
+   "spread": 32,
+   "drag": 1.7,
+   "acceleration": [
+    1.5,
+    3.6,
+    0.5
+   ],
+   "size": [
+    [
+     0.0,
+     10.0
+    ],
+    [
+     0.32,
+     19.5
+    ],
+    [
+     0.75,
+     24.0
+    ],
+    [
+     1.0,
+     26.0
+    ]
+   ],
+   "rotation": [
+    -14,
+    14
+   ],
+   "color": [
+    [
+     0.0,
+     "sand_sunlit"
+    ],
+    [
+     0.45,
+     "sand_gold"
+    ],
+    [
+     0.8,
+     "sand_ochre"
+    ],
+    [
+     1.0,
+     "umber_mid"
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.56
+    ],
+    [
+     0.16,
+     0.12
+    ],
+    [
+     0.76,
+     0.42
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ],
+   "lightEmission": 0.2,
+   "lightInfluence": 0.3,
+   "brightness": 1.04
+  },
+  {
+   "name": "b2_sand_avalanche_lit_cap",
+   "kind": "sprite",
+   "beat": "2",
+   "at": 0.72,
+   "count": 2,
+   "point": "dune_mid",
+   "orientation": "FacingCamera",
+   "texture": "real_dust_plume_fb",
+   "lit": {
+    "top": "real_dust_plume_fb_lit_top",
+    "left": "real_dust_plume_fb_lit_left",
+    "right": "real_dust_plume_fb_lit_right",
+    "back": "real_dust_plume_fb_lit_back",
+    "front": "real_dust_plume_fb_lit_front"
+   },
+   "flipbook": {
+    "layout": "4x4",
+    "mode": "OneShot",
+    "fps": 11
+   },
+   "lifetime": 1.82,
+   "speed": [
+    1.8,
+    3.8
+   ],
+   "direction": "Top",
+   "spread": 28,
+   "drag": 1.6,
+   "acceleration": [
+    1.8,
+    4.0,
+    0.6
+   ],
+   "size": [
+    [
+     0.0,
+     9.0
+    ],
+    [
+     0.34,
+     18.0
+    ],
+    [
+     0.76,
+     22.5
+    ],
+    [
+     1.0,
+     24.5
+    ]
+   ],
+   "rotation": [
+    -18,
+    18
+   ],
+   "color": [
+    [
+     0.0,
+     "sand_sunlit"
+    ],
+    [
+     0.5,
+     "sand_gold"
+    ],
+    [
+     1.0,
+     "umber_mid"
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.6
+    ],
+    [
+     0.16,
+     0.14
+    ],
+    [
+     0.76,
+     0.44
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ],
+   "lightEmission": 0.2,
+   "lightInfluence": 0.3,
+   "brightness": 1.04
+  },
+  {
+   "name": "b2_desert_shadow_silt_lit_base",
+   "kind": "sprite",
+   "beat": "2",
+   "at": 0.44,
+   "count": 2,
+   "point": "dune_center",
+   "orientation": "FacingCameraWorldUp",
+   "groundLift": 5.8,
+   "texture": "sim_pyroclastic_smoke_fb",
+   "lit": {
+    "top": "sim_pyroclastic_smoke_fb_lit_top",
+    "left": "sim_pyroclastic_smoke_fb_lit_left",
+    "right": "sim_pyroclastic_smoke_fb_lit_right",
+    "back": "sim_pyroclastic_smoke_fb_lit_back",
+    "front": "sim_pyroclastic_smoke_fb_lit_front"
+   },
+   "flipbook": {
+    "layout": "4x4",
+    "mode": "OneShot",
+    "fps": 10
+   },
+   "lifetime": 2.05,
+   "speed": [
+    1.2,
+    2.8
+   ],
+   "spread": 34,
+   "drag": 1.8,
+   "acceleration": [
+    0.8,
+    3.2,
+    0.4
+   ],
+   "size": [
+    [
+     0.0,
+     11.0
+    ],
+    [
+     0.32,
+     21.0
+    ],
+    [
+     0.76,
+     25.0
+    ],
+    [
+     1.0,
+     26.5
+    ]
+   ],
+   "rotation": [
+    -14,
+    14
+   ],
+   "color": [
+    [
+     0.0,
+     "umber_mid"
+    ],
+    [
+     0.35,
+     "umber_dark"
+    ],
+    [
+     1.0,
+     "umber_deep"
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.48
+    ],
+    [
+     0.12,
+     0.08
+    ],
+    [
+     0.76,
+     0.36
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ],
+   "lightEmission": 0.04,
+   "lightInfluence": 0.35,
+   "brightness": 1.0
+  },
+  {
+   "name": "b2_desert_shadow_silt_lit_top",
+   "kind": "sprite",
+   "beat": "2",
+   "at": 0.5,
+   "count": 2,
+   "point": "dune_mid",
+   "orientation": "FacingCamera",
+   "texture": "real_diesel_smoke_fb",
+   "lit": {
+    "top": "real_diesel_smoke_fb_lit_top",
+    "left": "real_diesel_smoke_fb_lit_left",
+    "right": "real_diesel_smoke_fb_lit_right",
+    "back": "real_diesel_smoke_fb_lit_back",
+    "front": "real_diesel_smoke_fb_lit_front"
+   },
+   "flipbook": {
+    "layout": "4x4",
+    "mode": "OneShot",
+    "fps": 10
+   },
+   "lifetime": 2.0,
+   "speed": [
+    1.0,
+    2.4
+   ],
+   "spread": 30,
+   "drag": 1.7,
+   "acceleration": [
+    1.0,
+    2.8,
+    0.4
+   ],
+   "size": [
+    [
+     0.0,
+     10.0
+    ],
+    [
+     0.34,
+     19.5
+    ],
+    [
+     0.76,
+     23.5
+    ],
+    [
+     1.0,
+     25.0
+    ]
+   ],
+   "rotation": [
+    -16,
+    16
+   ],
+   "color": [
+    [
+     0.0,
+     "umber_dark"
+    ],
+    [
+     0.4,
+     "umber_deep"
+    ],
+    [
+     1.0,
+     "umber_deep"
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.5
+    ],
+    [
+     0.14,
+     0.12
+    ],
+    [
+     0.76,
+     0.4
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ],
+   "lightEmission": 0.04,
+   "lightInfluence": 0.35,
+   "brightness": 1.0
+  },
+  {
+   "name": "b2_flank_shadow_silt_billows",
+   "kind": "sprite",
+   "beat": "2",
+   "at": 0.52,
+   "count": 12,
+   "point": "dune_center",
+   "orientation": "FacingCamera",
+   "groundLift": 4.2,
+   "texture": "sim_pyroclastic_smoke_fb",
+   "flipbook": {
+    "layout": "4x4",
+    "mode": "OneShot",
+    "fps": 11,
+    "startRandom": true
+   },
+   "shape": {
+    "type": "Disc",
+    "size": [
+     16.0,
+     0.8,
+     16.0
+    ],
+    "inOut": "Outward"
+   },
+   "speed": [
+    4.5,
+    10.5
+   ],
+   "spread": 44,
+   "drag": 2.0,
+   "acceleration": [
+    0.8,
+    2.4,
+    0.4
+   ],
+   "lifetime": [
+    1.25,
+    1.8
+   ],
+   "size": [
+    [
+     0.0,
+     6.5
+    ],
+    [
+     0.4,
+     13.5
+    ],
+    [
+     1.0,
+     16.0
+    ]
+   ],
+   "rotation": [
+    -20,
+    20
+   ],
+   "color": [
+    [
+     0.0,
+     "umber_mid"
+    ],
+    [
+     0.4,
+     "umber_dark"
+    ],
+    [
+     1.0,
+     "umber_deep"
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.56
+    ],
+    [
+     0.16,
+     0.16
+    ],
+    [
+     0.76,
+     0.46
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ],
+   "lightEmission": 0.04,
+   "brightness": 1.0
+  },
+  {
+   "name": "b2_left_flank_avalanche_lit",
+   "kind": "sprite",
+   "beat": "2",
+   "at": 0.74,
+   "count": 2,
+   "point": "flank_left",
+   "orientation": "FacingCameraWorldUp",
+   "groundLift": 4.2,
+   "texture": "real_dust_plume_fb",
+   "lit": {
+    "top": "real_dust_plume_fb_lit_top",
+    "left": "real_dust_plume_fb_lit_left",
+    "right": "real_dust_plume_fb_lit_right",
+    "back": "real_dust_plume_fb_lit_back",
+    "front": "real_dust_plume_fb_lit_front"
+   },
+   "flipbook": {
+    "layout": "4x4",
+    "mode": "OneShot",
+    "fps": 12
+   },
+   "lifetime": 1.68,
+   "speed": [
+    2.2,
+    4.5
+   ],
+   "spread": 38,
+   "drag": 1.9,
+   "acceleration": [
+    -1.2,
+    2.4,
+    0.5
+   ],
+   "size": [
+    [
+     0.0,
+     7.5
+    ],
+    [
+     0.36,
+     14.5
+    ],
+    [
+     1.0,
+     17.5
+    ]
+   ],
+   "rotation": [
+    -16,
+    16
+   ],
+   "color": [
+    [
+     0.0,
+     "sand_sunlit"
+    ],
+    [
+     0.5,
+     "sand_gold"
+    ],
+    [
+     1.0,
+     "umber_mid"
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.62
+    ],
+    [
+     0.18,
+     0.18
+    ],
+    [
+     0.76,
+     0.48
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ],
+   "lightEmission": 0.18,
+   "lightInfluence": 0.3,
+   "brightness": 1.04
+  },
+  {
+   "name": "b2_right_flank_avalanche_lit",
+   "kind": "sprite",
+   "beat": "2",
+   "at": 0.76,
+   "count": 2,
+   "point": "flank_right",
+   "orientation": "FacingCameraWorldUp",
+   "groundLift": 4.2,
+   "texture": "real_dust_plume_fb",
+   "lit": {
+    "top": "real_dust_plume_fb_lit_top",
+    "left": "real_dust_plume_fb_lit_left",
+    "right": "real_dust_plume_fb_lit_right",
+    "back": "real_dust_plume_fb_lit_back",
+    "front": "real_dust_plume_fb_lit_front"
+   },
+   "flipbook": {
+    "layout": "4x4",
+    "mode": "OneShot",
+    "fps": 12
+   },
+   "lifetime": 1.66,
+   "speed": [
+    2.2,
+    4.5
+   ],
+   "spread": 38,
+   "drag": 1.9,
+   "acceleration": [
+    2.2,
+    2.4,
+    0.5
+   ],
+   "size": [
+    [
+     0.0,
+     7.5
+    ],
+    [
+     0.36,
+     14.5
+    ],
+    [
+     1.0,
+     17.5
+    ]
+   ],
+   "rotation": [
+    -16,
+    16
+   ],
+   "color": [
+    [
+     0.0,
+     "sand_sunlit"
+    ],
+    [
+     0.5,
+     "sand_gold"
+    ],
+    [
+     1.0,
+     "umber_mid"
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.62
+    ],
+    [
+     0.18,
+     0.18
+    ],
+    [
+     0.76,
+     0.48
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ],
+   "lightEmission": 0.18,
+   "lightInfluence": 0.3,
+   "brightness": 1.04
+  },
+  {
+   "name": "b2_front_toe_surge_lit",
+   "kind": "sprite",
+   "beat": "2",
+   "at": 0.8,
+   "count": 2,
+   "point": "fighter_toe",
+   "orientation": "FacingCameraWorldUp",
+   "groundLift": 3.4,
+   "texture": "real_dust_plume_fb",
+   "lit": {
+    "top": "real_dust_plume_fb_lit_top",
+    "left": "real_dust_plume_fb_lit_left",
+    "right": "real_dust_plume_fb_lit_right",
+    "back": "real_dust_plume_fb_lit_back",
+    "front": "real_dust_plume_fb_lit_front"
+   },
+   "flipbook": {
+    "layout": "4x4",
+    "mode": "OneShot",
+    "fps": 13
+   },
+   "lifetime": 1.58,
+   "speed": [
+    2.4,
+    5.2
+   ],
+   "spread": 44,
+   "drag": 2.0,
+   "acceleration": [
+    0.8,
+    1.8,
+    1.8
+   ],
+   "size": [
+    [
+     0.0,
+     6.8
+    ],
+    [
+     0.38,
+     13.5
+    ],
+    [
+     1.0,
+     16.5
+    ]
+   ],
+   "rotation": [
+    -18,
+    18
+   ],
+   "color": [
+    [
+     0.0,
+     "sand_sunlit"
+    ],
+    [
+     0.5,
+     "sand_ochre"
+    ],
+    [
+     1.0,
+     "umber_mid"
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.62
+    ],
+    [
+     0.18,
+     0.2
+    ],
+    [
+     0.76,
+     0.52
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ],
+   "lightEmission": 0.18,
+   "lightInfluence": 0.3,
+   "brightness": 1.02
+  },
+  {
+   "name": "b2_saharan_crosswind_gusts",
+   "kind": "sprite",
+   "beat": "2",
+   "at": 0.66,
+   "count": 10,
+   "point": "dune_mid",
+   "orientation": "FacingCameraWorldUp",
+   "groundLift": 3.4,
+   "texture": "dissolve_smoke_curl_fb",
+   "flipbook": {
+    "layout": "4x4",
+    "mode": "OneShot",
+    "fps": 14,
+    "startRandom": true
+   },
+   "shape": {
+    "type": "Disc",
+    "size": [
+     18.0,
+     2.0,
+     18.0
+    ],
+    "inOut": "Outward"
+   },
+   "speed": [
+    5.0,
+    12.0
+   ],
+   "spread": 48,
+   "drag": 1.9,
+   "acceleration": [
+    4.5,
+    1.2,
+    1.2
+   ],
+   "lifetime": [
+    0.95,
+    1.45
+   ],
+   "size": [
+    [
+     0.0,
+     5.5
+    ],
+    [
+     0.42,
+     11.0
+    ],
+    [
+     1.0,
+     13.5
+    ]
+   ],
+   "rotation": [
+    -16,
+    16
+   ],
+   "color": [
+    [
+     0.0,
+     "sand_gold"
+    ],
+    [
+     0.55,
+     "sand_ochre"
+    ],
+    [
+     1.0,
+     "umber_mid"
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.72
+    ],
+    [
+     0.22,
+     0.3
+    ],
+    [
+     0.78,
+     0.62
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ],
+   "lightEmission": 0.1,
+   "brightness": 1.0
+  },
+  {
+   "name": "b2_avalanche_sand_streams",
+   "kind": "sprite",
+   "beat": "2",
+   "at": 0.64,
+   "count": 96,
+   "point": "dune_crest",
+   "groundLift": 0.6,
+   "texture": "real_spark_streak",
+   "shape": {
+    "type": "Sphere",
+    "size": [
+     7.0,
+     3.0,
+     7.0
+    ],
+    "inOut": "Outward"
+   },
+   "speed": [
+    10,
+    24
+   ],
+   "spread": 68,
+   "drag": 1.8,
+   "acceleration": [
+    3.0,
+    -28,
+    1.5
+   ],
+   "lifetime": [
+    0.65,
+    1.25
+   ],
+   "orientation": "VelocityParallel",
+   "squash": [
+    [
+     0.0,
+     1.6
+    ],
+    [
+     0.5,
+     1.0
+    ],
+    [
+     1.0,
+     0.35
+    ]
+   ],
+   "size": [
+    [
+     0.0,
+     0.52
+    ],
+    [
+     0.4,
+     0.38
+    ],
+    [
+     1.0,
+     0.1
+    ]
+   ],
+   "color": [
+    [
+     0.0,
+     "sand_sunlit"
+    ],
+    [
+     0.45,
+     "sand_gold"
+    ],
+    [
+     0.8,
+     "sand_ochre"
+    ],
+    [
+     1.0,
+     "umber_mid"
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.32
+    ],
+    [
+     0.55,
+     0.24
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ],
+   "lightEmission": 0.42,
+   "brightness": 1.06,
+   "bursts": {
+    "count": 3,
+    "tilt": [
+     30,
+     72
+    ],
+    "cone": 28,
+    "stagger": 0.05,
+    "seed": 29
+   }
+  },
+  {
+   "name": "b2_sunlit_sand_grain_cloud",
+   "kind": "sprite",
+   "beat": "2",
+   "at": 0.72,
+   "count": 88,
+   "point": "dune_mid",
+   "texture": "dust",
+   "shape": {
+    "type": "Cylinder",
+    "size": [
+     22.0,
+     8.0,
+     22.0
+    ],
+    "inOut": "Outward"
+   },
+   "speed": [
+    3.0,
+    9.0
+   ],
+   "spread": 56,
+   "drag": 1.6,
+   "acceleration": [
+    4.5,
+    -4.5,
+    1.5
+   ],
+   "lifetime": [
+    1.05,
+    1.65
+   ],
+   "size": [
+    [
+     0.0,
+     0.45
+    ],
+    [
+     0.45,
+     0.78
+    ],
+    [
+     1.0,
+     0.22
+    ]
+   ],
+   "color": [
+    [
+     0.0,
+     "sand_sunlit"
+    ],
+    [
+     0.5,
+     "sand_gold"
+    ],
+    [
+     1.0,
+     "sand_ochre"
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.65
+    ],
+    [
+     0.22,
+     0.24
+    ],
+    [
+     0.78,
+     0.54
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ],
+   "lightEmission": 0.28,
+   "brightness": 1.04
+  },
+  {
+   "name": "b3_mid_collapse_dust_lit",
+   "kind": "sprite",
+   "beat": "3",
+   "at": 1.32,
+   "count": 2,
+   "point": "dune_center",
+   "orientation": "FacingCameraWorldUp",
+   "groundLift": 6.8,
+   "texture": "real_dust_plume_fb",
+   "lit": {
+    "top": "real_dust_plume_fb_lit_top",
+    "left": "real_dust_plume_fb_lit_left",
+    "right": "real_dust_plume_fb_lit_right",
+    "back": "real_dust_plume_fb_lit_back",
+    "front": "real_dust_plume_fb_lit_front"
+   },
+   "flipbook": {
+    "layout": "4x4",
+    "mode": "OneShot",
+    "fps": 12
+   },
+   "lifetime": 1.65,
+   "speed": [
+    1.4,
+    3.0
+   ],
+   "spread": 36,
+   "drag": 1.7,
+   "acceleration": [
+    2.2,
+    2.8,
+    0.6
+   ],
+   "size": [
+    [
+     0.0,
+     10.5
+    ],
+    [
+     0.4,
+     19.0
+    ],
+    [
+     1.0,
+     23.0
+    ]
+   ],
+   "rotation": [
+    -16,
+    16
+   ],
+   "color": [
+    [
+     0.0,
+     "sand_gold"
+    ],
+    [
+     0.5,
+     "sand_ochre"
+    ],
+    [
+     1.0,
+     "umber_mid"
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.64
+    ],
+    [
+     0.2,
+     0.2
+    ],
+    [
+     0.76,
+     0.52
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ],
+   "lightEmission": 0.16,
+   "lightInfluence": 0.3,
+   "brightness": 1.02
+  },
+  {
+   "name": "b3_secondary_umber_silt_lit",
+   "kind": "sprite",
+   "beat": "3",
+   "at": 1.38,
+   "count": 2,
+   "point": "dune_mid",
+   "orientation": "FacingCamera",
+   "texture": "sim_pyroclastic_smoke_fb",
+   "lit": {
+    "top": "sim_pyroclastic_smoke_fb_lit_top",
+    "left": "sim_pyroclastic_smoke_fb_lit_left",
+    "right": "sim_pyroclastic_smoke_fb_lit_right",
+    "back": "sim_pyroclastic_smoke_fb_lit_back",
+    "front": "sim_pyroclastic_smoke_fb_lit_front"
+   },
+   "flipbook": {
+    "layout": "4x4",
+    "mode": "OneShot",
+    "fps": 12
+   },
+   "lifetime": 1.6,
+   "speed": [
+    1.2,
+    2.6
+   ],
+   "spread": 34,
+   "drag": 1.7,
+   "acceleration": [
+    1.8,
+    2.2,
+    0.5
+   ],
+   "size": [
+    [
+     0.0,
+     9.5
+    ],
+    [
+     0.42,
+     17.5
+    ],
+    [
+     1.0,
+     21.0
+    ]
+   ],
+   "rotation": [
+    -18,
+    18
+   ],
+   "color": [
+    [
+     0.0,
+     "umber_mid"
+    ],
+    [
+     0.45,
+     "umber_dark"
+    ],
+    [
+     1.0,
+     "umber_deep"
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.66
+    ],
+    [
+     0.2,
+     0.22
+    ],
+    [
+     0.76,
+     0.54
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ],
+   "lightEmission": 0.04,
+   "lightInfluence": 0.35,
+   "brightness": 1.0
+  },
+  {
+   "name": "b3_wide_silt_apron_ring",
+   "kind": "sprite",
+   "beat": "3",
+   "at": 1.42,
+   "count": 12,
+   "point": "dune_center",
+   "orientation": "FacingCameraWorldUp",
+   "groundLift": 2.8,
+   "texture": "real_dust_plume_fb",
+   "flipbook": {
+    "layout": "4x4",
+    "mode": "OneShot",
+    "fps": 13,
+    "startRandom": true
+   },
+   "shape": {
+    "type": "Disc",
+    "size": [
+     26.0,
+     0.6,
+     26.0
+    ],
+    "inOut": "Outward"
+   },
+   "speed": [
+    3.5,
+    8.0
+   ],
+   "spread": 52,
+   "drag": 2.3,
+   "acceleration": [
+    2.0,
+    1.2,
+    0.5
+   ],
+   "lifetime": [
+    1.05,
+    1.5
+   ],
+   "size": [
+    [
+     0.0,
+     5.5
+    ],
+    [
+     0.45,
+     11.2
+    ],
+    [
+     1.0,
+     13.8
+    ]
+   ],
+   "rotation": [
+    -24,
+    24
+   ],
+   "color": [
+    [
+     0.0,
+     "sand_ochre"
+    ],
+    [
+     0.55,
+     "umber_mid"
+    ],
+    [
+     1.0,
+     "umber_dark"
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.68
+    ],
+    [
+     0.22,
+     0.28
+    ],
+    [
+     0.76,
+     0.58
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ],
+   "lightEmission": 0.12,
+   "brightness": 1.0
+  },
+  {
+   "name": "b3_downwind_sand_curls",
+   "kind": "sprite",
+   "beat": "3",
+   "at": 1.5,
+   "count": 8,
+   "point": "flank_right",
+   "orientation": "FacingCameraWorldUp",
+   "groundLift": 3.4,
+   "texture": "dissolve_smoke_curl_fb",
+   "flipbook": {
+    "layout": "4x4",
+    "mode": "OneShot",
+    "fps": 14,
+    "startRandom": true
+   },
+   "shape": {
+    "type": "Disc",
+    "size": [
+     14.0,
+     1.5,
+     14.0
+    ],
+    "inOut": "Outward"
+   },
+   "speed": [
+    3.5,
+    7.5
+   ],
+   "spread": 42,
+   "drag": 1.9,
+   "acceleration": [
+    3.5,
+    1.6,
+    0.5
+   ],
+   "lifetime": [
+    0.95,
+    1.45
+   ],
+   "size": [
+    [
+     0.0,
+     5.5
+    ],
+    [
+     0.45,
+     10.5
+    ],
+    [
+     1.0,
+     13.0
+    ]
+   ],
+   "rotation": [
+    -20,
+    20
+   ],
+   "color": [
+    [
+     0.0,
+     "sand_gold"
+    ],
+    [
+     0.55,
+     "sand_ochre"
+    ],
+    [
+     1.0,
+     "umber_mid"
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.72
+    ],
+    [
+     0.24,
+     0.34
+    ],
+    [
+     0.76,
+     0.64
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ],
+   "lightEmission": 0.14,
+   "brightness": 1.0
+  },
+  {
+   "name": "b3_wind_sand_glints",
+   "kind": "sprite",
+   "beat": "3",
+   "at": 1.48,
+   "count": 52,
+   "point": "dune_mid",
+   "texture": "real_spark_streak",
+   "shape": {
+    "type": "Cylinder",
+    "size": [
+     24.0,
+     7.0,
+     24.0
+    ],
+    "inOut": "Outward"
+   },
+   "speed": [
+    4.0,
+    11.0
+   ],
+   "spread": 48,
+   "drag": 1.7,
+   "acceleration": [
+    5.5,
+    -6.0,
+    1.0
+   ],
+   "lifetime": [
+    0.75,
+    1.35
+   ],
+   "orientation": "VelocityParallel",
+   "squash": [
+    [
+     0.0,
+     1.1
+    ],
+    [
+     0.5,
+     0.7
+    ],
+    [
+     1.0,
+     0.3
+    ]
+   ],
+   "size": [
+    [
+     0.0,
+     0.36
+    ],
+    [
+     0.45,
+     0.28
+    ],
+    [
+     1.0,
+     0.08
+    ]
+   ],
+   "color": [
+    [
+     0.0,
+     "sand_sunlit"
+    ],
+    [
+     0.5,
+     "sand_gold"
+    ],
+    [
+     1.0,
+     "sand_ochre"
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.55
+    ],
+    [
+     0.25,
+     0.24
+    ],
+    [
+     0.8,
+     0.54
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ],
+   "lightEmission": 0.36,
+   "brightness": 1.04
+  },
+  {
+   "name": "b4_settling_dust_lit",
+   "kind": "sprite",
+   "beat": "4",
+   "at": 2.02,
+   "count": 2,
+   "point": "dune_center",
+   "orientation": "FacingCameraWorldUp",
+   "groundLift": 5.0,
+   "texture": "real_dust_plume_fb",
+   "lit": {
+    "top": "real_dust_plume_fb_lit_top",
+    "left": "real_dust_plume_fb_lit_left",
+    "right": "real_dust_plume_fb_lit_right",
+    "back": "real_dust_plume_fb_lit_back",
+    "front": "real_dust_plume_fb_lit_front"
+   },
+   "flipbook": {
+    "layout": "4x4",
+    "mode": "OneShot",
+    "fps": 14
+   },
+   "lifetime": 1.14,
+   "speed": [
+    1.0,
+    2.2
+   ],
+   "spread": 36,
+   "drag": 1.9,
+   "acceleration": [
+    2.2,
+    1.6,
+    0.4
+   ],
+   "size": [
+    [
+     0.0,
+     11.0
+    ],
+    [
+     0.45,
+     16.5
+    ],
+    [
+     1.0,
+     19.5
+    ]
+   ],
+   "rotation": [
+    -16,
+    16
+   ],
+   "color": [
+    [
+     0.0,
+     "sand_ochre"
+    ],
+    [
+     0.55,
+     "umber_mid"
+    ],
+    [
+     1.0,
+     "umber_dark"
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.72
+    ],
+    [
+     0.22,
+     0.34
+    ],
+    [
+     0.76,
+     0.66
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ],
+   "lightEmission": 0.12,
+   "lightInfluence": 0.32,
+   "brightness": 1.0
+  },
+  {
+   "name": "b4_settling_silt_tail_lit",
+   "kind": "sprite",
+   "beat": "4",
+   "at": 2.08,
+   "count": 2,
+   "point": "dune_mid",
+   "orientation": "FacingCamera",
+   "texture": "real_diesel_smoke_fb",
+   "lit": {
+    "top": "real_diesel_smoke_fb_lit_top",
+    "left": "real_diesel_smoke_fb_lit_left",
+    "right": "real_diesel_smoke_fb_lit_right",
+    "back": "real_diesel_smoke_fb_lit_back",
+    "front": "real_diesel_smoke_fb_lit_front"
+   },
+   "flipbook": {
+    "layout": "4x4",
+    "mode": "OneShot",
+    "fps": 14
+   },
+   "lifetime": 1.08,
+   "speed": [
+    0.8,
+    1.8
+   ],
+   "spread": 32,
+   "drag": 1.8,
+   "acceleration": [
+    1.8,
+    1.4,
+    0.4
+   ],
+   "size": [
+    [
+     0.0,
+     10.0
+    ],
+    [
+     0.45,
+     15.0
+    ],
+    [
+     1.0,
+     18.0
+    ]
+   ],
+   "rotation": [
+    -18,
+    18
+   ],
+   "color": [
+    [
+     0.0,
+     "umber_dark"
+    ],
+    [
+     0.55,
+     "umber_deep"
+    ],
+    [
+     1.0,
+     "umber_deep"
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.74
+    ],
+    [
+     0.24,
+     0.36
+    ],
+    [
+     0.76,
+     0.68
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ],
+   "lightEmission": 0.04,
+   "lightInfluence": 0.35,
+   "brightness": 1.0
+  },
+  {
+   "name": "b4_low_settling_dust_wisps",
+   "kind": "sprite",
+   "beat": "4",
+   "at": 2.12,
+   "count": 8,
+   "point": "dune_center",
+   "orientation": "FacingCameraWorldUp",
+   "groundLift": 2.4,
+   "texture": "real_dust_plume_fb",
+   "flipbook": {
+    "layout": "4x4",
+    "mode": "OneShot",
+    "fps": 15,
+    "startRandom": true
+   },
+   "shape": {
+    "type": "Disc",
+    "size": [
+     24.0,
+     0.5,
+     24.0
+    ],
+    "inOut": "Outward"
+   },
+   "speed": [
+    1.5,
+    3.8
+   ],
+   "spread": 48,
+   "drag": 2.4,
+   "acceleration": [
+    2.0,
+    0.8,
+    0.4
+   ],
+   "lifetime": [
+    0.72,
+    1.04
+   ],
+   "size": [
+    [
+     0.0,
+     5.2
+    ],
+    [
+     0.45,
+     9.2
+    ],
+    [
+     1.0,
+     11.4
+    ]
+   ],
+   "rotation": [
+    -22,
+    22
+   ],
+   "color": [
+    [
+     0.0,
+     "sand_ochre"
+    ],
+    [
+     0.55,
+     "umber_mid"
+    ],
+    [
+     1.0,
+     "umber_dark"
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.74
+    ],
+    [
+     0.24,
+     0.4
+    ],
+    [
+     0.76,
+     0.7
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ],
+   "lightEmission": 0.1,
+   "brightness": 1.0
+  },
+  {
+   "name": "b4_settling_sand_motes",
+   "kind": "sprite",
+   "beat": "4",
+   "at": 2.14,
+   "count": 44,
+   "point": "dune_mid",
+   "texture": "dust",
+   "shape": {
+    "type": "Cylinder",
+    "size": [
+     26.0,
+     6.0,
+     26.0
+    ],
+    "inOut": "Outward"
+   },
+   "speed": [
+    1.5,
+    4.2
+   ],
+   "spread": 50,
+   "drag": 1.8,
+   "acceleration": [
+    3.5,
+    -1.8,
+    0.6
+   ],
+   "lifetime": [
+    0.68,
+    1.02
+   ],
+   "size": [
+    [
+     0.0,
+     0.42
+    ],
+    [
+     0.45,
+     0.65
+    ],
+    [
+     1.0,
+     0.18
+    ]
+   ],
+   "color": [
+    [
+     0.0,
+     "sand_sunlit"
+    ],
+    [
+     0.55,
+     "sand_gold"
+    ],
+    [
+     1.0,
+     "sand_ochre"
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.68
+    ],
+    [
+     0.24,
+     0.3
+    ],
+    [
+     0.78,
+     0.62
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ],
+   "lightEmission": 0.24,
+   "brightness": 1.02
+  },
+  {
+   "name": "b4_fighter_boot_sand_drift",
+   "kind": "sprite",
+   "beat": "4",
+   "at": 2.18,
+   "count": 5,
+   "point": "fighter_toe",
+   "orientation": "FacingCameraWorldUp",
+   "groundLift": 1.8,
+   "texture": "real_dust_plume_fb",
+   "flipbook": {
+    "layout": "4x4",
+    "mode": "OneShot",
+    "fps": 15,
+    "startRandom": true
+   },
+   "shape": {
+    "type": "Disc",
+    "size": [
+     10.0,
+     0.4,
+     10.0
+    ],
+    "inOut": "Outward"
+   },
+   "speed": [
+    1.4,
+    3.2
+   ],
+   "spread": 44,
+   "drag": 2.2,
+   "acceleration": [
+    2.5,
+    0.6,
+    0.5
+   ],
+   "lifetime": [
+    0.65,
+    0.98
+   ],
+   "size": [
+    [
+     0.0,
+     3.6
+    ],
+    [
+     0.45,
+     6.4
+    ],
+    [
+     1.0,
+     8.0
+    ]
+   ],
+   "rotation": [
+    -18,
+    18
+   ],
+   "color": [
+    [
+     0.0,
+     "sand_gold"
+    ],
+    [
+     0.55,
+     "sand_ochre"
+    ],
+    [
+     1.0,
+     "umber_mid"
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.74
+    ],
+    [
+     0.24,
+     0.42
+    ],
+    [
+     0.78,
+     0.72
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ],
+   "lightEmission": 0.12,
+   "brightness": 1.0
+  }
+ ]
+}

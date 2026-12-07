@@ -1,0 +1,2744 @@
+{
+ "version": 3,
+ "tier": "simple",
+ "mode": "burst",
+ "scale_tier": "large",
+ "art_style": "realistic_pbr",
+ "gameplay_role": "ambient_weather",
+ "duration": 3.6,
+ "hits": [
+  0.95,
+  2.35
+ ],
+ "about": "Monsoon Storm Ambience (Wave 3 Showcase): Large 3.6s photorealistic PBR non-combat tropical monsoon storm rolling over the combat stage \u2014 dense wind-slanted driving rain sheets, onMaterial wet puddle splash crowns and mist kickup, expanding raindrop ripple rings, rolling low storm mist, brooding thunderhead world atmosphere, subtle camera raindrop lens dirt, two flickering distant cloud-to-ground lightning strikes, and spatial audio.",
+ "palette": {
+  "storm_sky": [
+   16,
+   26,
+   42
+  ],
+  "storm_slate": [
+   28,
+   42,
+   60
+  ],
+  "storm_fog": [
+   36,
+   52,
+   72
+  ],
+  "rain_silver": [
+   188,
+   222,
+   246
+  ],
+  "rain_slate": [
+   56,
+   86,
+   118
+  ],
+  "puddle_sheen": [
+   96,
+   150,
+   192
+  ],
+  "splash_foam": [
+   208,
+   232,
+   248
+  ],
+  "bolt_core": [
+   232,
+   246,
+   255
+  ],
+  "bolt_blue": [
+   118,
+   178,
+   246
+  ],
+  "mist_grey": [
+   118,
+   138,
+   158
+  ],
+  "dark_mist": [
+   18,
+   26,
+   38
+  ]
+ },
+ "points": {
+  "ground": [
+   0.0,
+   0.1,
+   0.0
+  ],
+  "puddle_floor": [
+   0.0,
+   0.14,
+   0.0
+  ],
+  "canopy_high": [
+   5.2,
+   22.0,
+   -2.0
+  ],
+  "canopy_mid": [
+   3.6,
+   16.0,
+   -1.5
+  ],
+  "canopy_near": [
+   2.2,
+   13.5,
+   4.5
+  ],
+  "rain_slant_aim": [
+   -5.2,
+   0.0,
+   -2.0
+  ],
+  "mist_origin": [
+   11.0,
+   1.4,
+   -2.0
+  ],
+  "mist_aim": [
+   -12.0,
+   1.6,
+   -2.0
+  ],
+  "bolt_1_sky": [
+   6.5,
+   26.5,
+   -12.5
+  ],
+  "bolt_1_mid": [
+   5.6,
+   13.5,
+   -12.5
+  ],
+  "bolt_1_ground": [
+   4.8,
+   0.14,
+   -12.5
+  ],
+  "bolt_2_sky": [
+   -9.0,
+   26.5,
+   -11.0
+  ],
+  "bolt_2_mid": [
+   -8.2,
+   13.5,
+   -11.0
+  ],
+  "bolt_2_ground": [
+   -7.5,
+   0.14,
+   -11.0
+  ],
+  "sheet_light_pos": [
+   0.0,
+   4.2,
+   -2.5
+  ],
+  "sheet_light_high": [
+   0.0,
+   14.0,
+   -5.0
+  ],
+  "cloud_bank_pos": [
+   8.0,
+   11.5,
+   -14.0
+  ],
+  "cloud_bank_aim": [
+   -12.0,
+   11.5,
+   -14.0
+  ],
+  "overhead_fill": [
+   0.0,
+   18.0,
+   2.0
+  ],
+  "thunder_1_pos": [
+   5.0,
+   14.0,
+   -12.0
+  ],
+  "thunder_2_pos": [
+   -8.0,
+   14.0,
+   -11.0
+  ]
+ },
+ "beats": {
+  "squall_onset": 0.18,
+  "first_lightning": 0.85,
+  "heavy_downpour": 1.55,
+  "second_strike": 2.25
+ },
+ "booth": {
+  "scene": "bare",
+  "stage": "combat",
+  "sky": "night",
+  "ground": "Basalt",
+  "hideMarkers": true,
+  "views": [
+   "hero",
+   "side",
+   "front",
+   "top"
+  ],
+  "motion": {
+   "actor": false,
+   "weapon": false
+  },
+  "viewDefs": {
+   "hero": {
+    "pos": [
+     17.5,
+     8.8,
+     17.5
+    ],
+    "look": [
+     0.0,
+     4.2,
+     -2.5
+    ],
+    "fov": 54
+   },
+   "side": {
+    "pos": [
+     23.5,
+     7.2,
+     -1.5
+    ],
+    "look": [
+     0.0,
+     4.2,
+     -2.5
+    ],
+    "fov": 54
+   },
+   "front": {
+    "pos": [
+     0.0,
+     7.2,
+     23.5
+    ],
+    "look": [
+     0.0,
+     4.2,
+     -2.5
+    ],
+    "fov": 54
+   },
+   "top": {
+    "pos": [
+     0.0,
+     32.0,
+     5.5
+    ],
+    "look": [
+     0.0,
+     2.0,
+     -2.5
+    ],
+    "fov": 56
+   }
+  }
+ },
+ "layers": [
+  {
+   "name": "w1_monsoon_atmosphere",
+   "kind": "world",
+   "beat": "1",
+   "at": 0.0,
+   "life": 3.56,
+   "sky": "storm_fog",
+   "skyAmount": [
+    [
+     0.0,
+     0.0
+    ],
+    [
+     0.1,
+     0.22
+    ],
+    [
+     0.84,
+     0.22
+    ],
+    [
+     1.0,
+     0.0
+    ]
+   ],
+   "fog": [
+    [
+     0.0,
+     1.0
+    ],
+    [
+     0.12,
+     1.35
+    ],
+    [
+     0.84,
+     1.35
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ],
+   "fogColor": "storm_fog",
+   "fogAmount": [
+    [
+     0.0,
+     0.0
+    ],
+    [
+     0.12,
+     0.14
+    ],
+    [
+     0.84,
+     0.14
+    ],
+    [
+     1.0,
+     0.0
+    ]
+   ],
+   "sun": [
+    [
+     0.0,
+     1.0
+    ],
+    [
+     0.12,
+     0.86
+    ],
+    [
+     0.84,
+     0.86
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ],
+   "ambient": [
+    [
+     0.0,
+     1.0
+    ],
+    [
+     0.12,
+     0.62
+    ],
+    [
+     0.84,
+     0.62
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ],
+   "exposure": [
+    [
+     0.0,
+     0.0
+    ],
+    [
+     0.12,
+     0.0
+    ],
+    [
+     0.84,
+     0.0
+    ],
+    [
+     1.0,
+     0.0
+    ]
+   ]
+  },
+  {
+   "name": "w1_storm_ambient_fill",
+   "kind": "light",
+   "beat": "1",
+   "at": 0.02,
+   "life": 3.48,
+   "point": "overhead_fill",
+   "color": "puddle_sheen",
+   "range": 52,
+   "brightness": [
+    [
+     0.0,
+     0.0
+    ],
+    [
+     0.12,
+     2.2
+    ],
+    [
+     0.85,
+     2.0
+    ],
+    [
+     1.0,
+     0.0
+    ]
+   ]
+  },
+  {
+   "name": "w1_rain_sheets_bright",
+   "kind": "sprite",
+   "beat": "1",
+   "at": 0.02,
+   "for": 2.88,
+   "rate": 240,
+   "point": "canopy_high",
+   "aim": "rain_slant_aim",
+   "texture": "real_spark_streak",
+   "shape": {
+    "type": "Box",
+    "size": [
+     32.0,
+     4.0,
+     32.0
+    ]
+   },
+   "speed": [
+    36.0,
+    52.0
+   ],
+   "spread": 4,
+   "drag": 0.04,
+   "acceleration": [
+    -7.5,
+    -24.0,
+    0.0
+   ],
+   "lifetime": [
+    0.48,
+    0.64
+   ],
+   "orientation": "VelocityParallel",
+   "squash": 4.2,
+   "size": [
+    [
+     0.0,
+     0.72
+    ],
+    [
+     0.8,
+     0.7
+    ],
+    [
+     1.0,
+     0.3
+    ]
+   ],
+   "color": [
+    [
+     0.0,
+     "rain_silver"
+    ],
+    [
+     0.55,
+     "puddle_sheen"
+    ],
+    [
+     1.0,
+     "rain_slate"
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.68
+    ],
+    [
+     0.12,
+     0.18
+    ],
+    [
+     0.84,
+     0.24
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ],
+   "lightEmission": 0.62,
+   "brightness": 1.08
+  },
+  {
+   "name": "w1_rain_sheets_foreground",
+   "kind": "sprite",
+   "beat": "1",
+   "at": 0.03,
+   "for": 2.86,
+   "rate": 160,
+   "point": "canopy_near",
+   "aim": "rain_slant_aim",
+   "texture": "real_spark_streak",
+   "shape": {
+    "type": "Box",
+    "size": [
+     20.0,
+     3.0,
+     20.0
+    ]
+   },
+   "speed": [
+    34.0,
+    46.0
+   ],
+   "spread": 4,
+   "drag": 0.04,
+   "acceleration": [
+    -7.0,
+    -22.0,
+    0.0
+   ],
+   "lifetime": [
+    0.38,
+    0.52
+   ],
+   "orientation": "VelocityParallel",
+   "squash": 4.4,
+   "size": [
+    [
+     0.0,
+     0.68
+    ],
+    [
+     0.8,
+     0.66
+    ],
+    [
+     1.0,
+     0.25
+    ]
+   ],
+   "color": [
+    [
+     0.0,
+     "splash_foam"
+    ],
+    [
+     0.6,
+     "rain_silver"
+    ],
+    [
+     1.0,
+     "puddle_sheen"
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.72
+    ],
+    [
+     0.14,
+     0.24
+    ],
+    [
+     0.84,
+     0.32
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ],
+   "lightEmission": 0.55,
+   "brightness": 1.04
+  },
+  {
+   "name": "w1_rain_sheets_dark",
+   "kind": "sprite",
+   "beat": "1",
+   "at": 0.04,
+   "for": 2.86,
+   "rate": 170,
+   "point": "canopy_mid",
+   "aim": "rain_slant_aim",
+   "texture": "real_spark_streak",
+   "shape": {
+    "type": "Box",
+    "size": [
+     28.0,
+     4.0,
+     28.0
+    ]
+   },
+   "speed": [
+    34.0,
+    48.0
+   ],
+   "spread": 5,
+   "drag": 0.04,
+   "acceleration": [
+    -7.0,
+    -22.0,
+    0.0
+   ],
+   "lifetime": [
+    0.42,
+    0.58
+   ],
+   "orientation": "VelocityParallel",
+   "squash": 4.2,
+   "size": [
+    [
+     0.0,
+     0.76
+    ],
+    [
+     0.8,
+     0.74
+    ],
+    [
+     1.0,
+     0.3
+    ]
+   ],
+   "color": [
+    [
+     0.0,
+     "storm_sky"
+    ],
+    [
+     0.5,
+     "rain_slate"
+    ],
+    [
+     1.0,
+     "dark_mist"
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.74
+    ],
+    [
+     0.14,
+     0.24
+    ],
+    [
+     0.84,
+     0.32
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ],
+   "lightEmission": 0.04,
+   "brightness": 0.85
+  },
+  {
+   "name": "w2_puddle_splash_crowns_onmat",
+   "kind": "sprite",
+   "beat": "3",
+   "at": 0.06,
+   "for": 2.86,
+   "rate": 46,
+   "point": "puddle_floor",
+   "orientation": "FacingCameraWorldUp",
+   "groundLift": 0.58,
+   "texture": "sim_water_crown_fb",
+   "flipbook": {
+    "layout": "4x4",
+    "mode": "OneShot",
+    "fps": 26,
+    "startRandom": true
+   },
+   "shape": {
+    "type": "Disc",
+    "size": [
+     26.0,
+     0.2,
+     26.0
+    ],
+    "inOut": "Outward"
+   },
+   "speed": [
+    0.2,
+    0.8
+   ],
+   "spread": 20,
+   "lifetime": [
+    0.32,
+    0.5
+   ],
+   "size": [
+    [
+     0.0,
+     0.72
+    ],
+    [
+     0.42,
+     1.75
+    ],
+    [
+     1.0,
+     2.15
+    ]
+   ],
+   "color": [
+    [
+     0.0,
+     "splash_foam"
+    ],
+    [
+     0.55,
+     "puddle_sheen"
+    ],
+    [
+     1.0,
+     "rain_slate"
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.42
+    ],
+    [
+     0.22,
+     0.2
+    ],
+    [
+     0.78,
+     0.56
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ],
+   "lightEmission": 0.36,
+   "brightness": 1.04,
+   "onMaterial": {
+    "Basalt|Slate|Rock|Concrete": {
+     "color": [
+      172,
+      212,
+      238
+     ],
+     "lightEmission": 0.36
+    },
+    "Sand|Ground|Grass": {
+     "color": [
+      158,
+      174,
+      168
+     ],
+     "lightEmission": 0.2
+    },
+    "Water": {
+     "color": [
+      204,
+      236,
+      252
+     ],
+     "lightEmission": 0.42
+    },
+    "*": {
+     "color": [
+      172,
+      210,
+      236
+     ]
+    }
+   }
+  },
+  {
+   "name": "w2_puddle_mist_kickup_onmat",
+   "kind": "sprite",
+   "beat": "3",
+   "at": 0.08,
+   "for": 2.8,
+   "rate": 28,
+   "point": "puddle_floor",
+   "orientation": "FacingCameraWorldUp",
+   "groundLift": 0.7,
+   "texture": "sim_water_spray_fb",
+   "flipbook": {
+    "layout": "4x4",
+    "mode": "OneShot",
+    "fps": 22,
+    "startRandom": true
+   },
+   "shape": {
+    "type": "Disc",
+    "size": [
+     26.0,
+     0.3,
+     26.0
+    ],
+    "inOut": "Outward"
+   },
+   "direction": "Top",
+   "speed": [
+    1.0,
+    2.6
+   ],
+   "spread": 42,
+   "drag": 2.2,
+   "lifetime": [
+    0.36,
+    0.56
+   ],
+   "size": [
+    [
+     0.0,
+     0.9
+    ],
+    [
+     0.48,
+     2.2
+    ],
+    [
+     1.0,
+     2.8
+    ]
+   ],
+   "color": [
+    [
+     0.0,
+     "rain_silver"
+    ],
+    [
+     0.6,
+     "storm_fog"
+    ],
+    [
+     1.0,
+     "storm_slate"
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.62
+    ],
+    [
+     0.24,
+     0.36
+    ],
+    [
+     0.78,
+     0.68
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ],
+   "lightEmission": 0.24,
+   "brightness": 1.0,
+   "onMaterial": {
+    "Basalt|Slate|Rock|Concrete": {
+     "color": [
+      152,
+      188,
+      216
+     ]
+    },
+    "Sand|Ground|Grass": {
+     "color": [
+      168,
+      162,
+      146
+     ]
+    },
+    "Water": {
+     "color": [
+      196,
+      232,
+      250
+     ]
+    },
+    "*": {
+     "color": [
+      158,
+      192,
+      218
+     ]
+    }
+   }
+  },
+  {
+   "name": "w2_wet_ground_sheen_onmat",
+   "kind": "decal",
+   "beat": "1",
+   "at": 0.04,
+   "life": 3.5,
+   "point": "ground",
+   "texture": "real_scorch_decal",
+   "size": [
+    [
+     0.0,
+     14.0
+    ],
+    [
+     0.14,
+     28.0
+    ],
+    [
+     0.86,
+     28.0
+    ],
+    [
+     1.0,
+     20.0
+    ]
+   ],
+   "color": "dark_mist",
+   "glow": 0.8,
+   "transparency": [
+    [
+     0.0,
+     1.0
+    ],
+    [
+     0.14,
+     0.56
+    ],
+    [
+     0.84,
+     0.6
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ],
+   "onMaterial": {
+    "Basalt|Slate|Rock|Concrete": {
+     "color": [
+      20,
+      32,
+      46
+     ]
+    },
+    "Sand|Ground|Grass": {
+     "color": [
+      34,
+      40,
+      48
+     ]
+    },
+    "Water": {
+     "color": [
+      24,
+      48,
+      72
+     ]
+    },
+    "*": {
+     "color": [
+      24,
+      34,
+      48
+     ]
+    }
+   }
+  },
+  {
+   "name": "w2_puddle_ripple_ring_1",
+   "kind": "mesh",
+   "beat": "3",
+   "at": 0.16,
+   "life": 0.95,
+   "point": [
+    4.6,
+    0.16,
+    3.4
+   ],
+   "shell": "shockwave_ring",
+   "shape": "ring",
+   "material": "ForceField",
+   "texture": "water_wave_ribbon",
+   "surface": 1,
+   "edgeFade": 0.22,
+   "color": [
+    [
+     0.0,
+     "splash_foam"
+    ],
+    [
+     0.55,
+     "puddle_sheen"
+    ],
+    [
+     1.0,
+     "rain_slate"
+    ]
+   ],
+   "uvScroll": [
+    0.9,
+    0.0
+   ],
+   "scale": [
+    [
+     0.0,
+     [
+      0.35,
+      1.0,
+      0.35
+     ]
+    ],
+    [
+     0.5,
+     [
+      2.7300000000000004,
+      1.0,
+      2.7300000000000004
+     ]
+    ],
+    [
+     1.0,
+     [
+      4.2,
+      1.0,
+      4.2
+     ]
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.48
+    ],
+    [
+     0.22,
+     0.16
+    ],
+    [
+     0.78,
+     0.58
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ]
+  },
+  {
+   "name": "w2_puddle_ripple_ring_2",
+   "kind": "mesh",
+   "beat": "3",
+   "at": 0.52,
+   "life": 0.95,
+   "point": [
+    -5.4,
+    0.16,
+    2.2
+   ],
+   "shell": "shockwave_ring",
+   "shape": "ring",
+   "material": "ForceField",
+   "texture": "water_wave_ribbon",
+   "surface": 1,
+   "edgeFade": 0.22,
+   "color": [
+    [
+     0.0,
+     "splash_foam"
+    ],
+    [
+     0.55,
+     "puddle_sheen"
+    ],
+    [
+     1.0,
+     "rain_slate"
+    ]
+   ],
+   "uvScroll": [
+    0.9,
+    0.0
+   ],
+   "scale": [
+    [
+     0.0,
+     [
+      0.35,
+      1.0,
+      0.35
+     ]
+    ],
+    [
+     0.5,
+     [
+      2.9899999999999998,
+      1.0,
+      2.9899999999999998
+     ]
+    ],
+    [
+     1.0,
+     [
+      4.6,
+      1.0,
+      4.6
+     ]
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.48
+    ],
+    [
+     0.22,
+     0.16
+    ],
+    [
+     0.78,
+     0.58
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ]
+  },
+  {
+   "name": "w2_puddle_ripple_ring_3",
+   "kind": "mesh",
+   "beat": "3",
+   "at": 0.88,
+   "life": 0.95,
+   "point": [
+    0.8,
+    0.16,
+    5.2
+   ],
+   "shell": "shockwave_ring",
+   "shape": "ring",
+   "material": "ForceField",
+   "texture": "water_wave_ribbon",
+   "surface": 1,
+   "edgeFade": 0.22,
+   "color": [
+    [
+     0.0,
+     "splash_foam"
+    ],
+    [
+     0.55,
+     "puddle_sheen"
+    ],
+    [
+     1.0,
+     "rain_slate"
+    ]
+   ],
+   "uvScroll": [
+    0.9,
+    0.0
+   ],
+   "scale": [
+    [
+     0.0,
+     [
+      0.35,
+      1.0,
+      0.35
+     ]
+    ],
+    [
+     0.5,
+     [
+      2.8600000000000003,
+      1.0,
+      2.8600000000000003
+     ]
+    ],
+    [
+     1.0,
+     [
+      4.4,
+      1.0,
+      4.4
+     ]
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.48
+    ],
+    [
+     0.22,
+     0.16
+    ],
+    [
+     0.78,
+     0.58
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ]
+  },
+  {
+   "name": "w2_puddle_ripple_ring_4",
+   "kind": "mesh",
+   "beat": "3",
+   "at": 1.16,
+   "life": 0.95,
+   "point": [
+    2.6,
+    0.16,
+    -4.8
+   ],
+   "shell": "shockwave_ring",
+   "shape": "ring",
+   "material": "ForceField",
+   "texture": "water_wave_ribbon",
+   "surface": 1,
+   "edgeFade": 0.22,
+   "color": [
+    [
+     0.0,
+     "splash_foam"
+    ],
+    [
+     0.55,
+     "puddle_sheen"
+    ],
+    [
+     1.0,
+     "rain_slate"
+    ]
+   ],
+   "uvScroll": [
+    0.9,
+    0.0
+   ],
+   "scale": [
+    [
+     0.0,
+     [
+      0.35,
+      1.0,
+      0.35
+     ]
+    ],
+    [
+     0.5,
+     [
+      2.7300000000000004,
+      1.0,
+      2.7300000000000004
+     ]
+    ],
+    [
+     1.0,
+     [
+      4.2,
+      1.0,
+      4.2
+     ]
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.48
+    ],
+    [
+     0.22,
+     0.16
+    ],
+    [
+     0.78,
+     0.58
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ]
+  },
+  {
+   "name": "w2_puddle_ripple_ring_5",
+   "kind": "mesh",
+   "beat": "3",
+   "at": 1.54,
+   "life": 0.95,
+   "point": [
+    -3.8,
+    0.16,
+    -3.5
+   ],
+   "shell": "shockwave_ring",
+   "shape": "ring",
+   "material": "ForceField",
+   "texture": "water_wave_ribbon",
+   "surface": 1,
+   "edgeFade": 0.22,
+   "color": [
+    [
+     0.0,
+     "splash_foam"
+    ],
+    [
+     0.55,
+     "puddle_sheen"
+    ],
+    [
+     1.0,
+     "rain_slate"
+    ]
+   ],
+   "uvScroll": [
+    0.9,
+    0.0
+   ],
+   "scale": [
+    [
+     0.0,
+     [
+      0.35,
+      1.0,
+      0.35
+     ]
+    ],
+    [
+     0.5,
+     [
+      3.12,
+      1.0,
+      3.12
+     ]
+    ],
+    [
+     1.0,
+     [
+      4.8,
+      1.0,
+      4.8
+     ]
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.48
+    ],
+    [
+     0.22,
+     0.16
+    ],
+    [
+     0.78,
+     0.58
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ]
+  },
+  {
+   "name": "w2_puddle_ripple_ring_6",
+   "kind": "mesh",
+   "beat": "3",
+   "at": 1.92,
+   "life": 0.95,
+   "point": [
+    6.2,
+    0.16,
+    -1.8
+   ],
+   "shell": "shockwave_ring",
+   "shape": "ring",
+   "material": "ForceField",
+   "texture": "water_wave_ribbon",
+   "surface": 1,
+   "edgeFade": 0.22,
+   "color": [
+    [
+     0.0,
+     "splash_foam"
+    ],
+    [
+     0.55,
+     "puddle_sheen"
+    ],
+    [
+     1.0,
+     "rain_slate"
+    ]
+   ],
+   "uvScroll": [
+    0.9,
+    0.0
+   ],
+   "scale": [
+    [
+     0.0,
+     [
+      0.35,
+      1.0,
+      0.35
+     ]
+    ],
+    [
+     0.5,
+     [
+      2.665,
+      1.0,
+      2.665
+     ]
+    ],
+    [
+     1.0,
+     [
+      4.1,
+      1.0,
+      4.1
+     ]
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.48
+    ],
+    [
+     0.22,
+     0.16
+    ],
+    [
+     0.78,
+     0.58
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ]
+  },
+  {
+   "name": "w2_puddle_ripple_ring_7",
+   "kind": "mesh",
+   "beat": "3",
+   "at": 2.26,
+   "life": 0.95,
+   "point": [
+    -6.0,
+    0.16,
+    -5.2
+   ],
+   "shell": "shockwave_ring",
+   "shape": "ring",
+   "material": "ForceField",
+   "texture": "water_wave_ribbon",
+   "surface": 1,
+   "edgeFade": 0.22,
+   "color": [
+    [
+     0.0,
+     "splash_foam"
+    ],
+    [
+     0.55,
+     "puddle_sheen"
+    ],
+    [
+     1.0,
+     "rain_slate"
+    ]
+   ],
+   "uvScroll": [
+    0.9,
+    0.0
+   ],
+   "scale": [
+    [
+     0.0,
+     [
+      0.35,
+      1.0,
+      0.35
+     ]
+    ],
+    [
+     0.5,
+     [
+      2.9250000000000003,
+      1.0,
+      2.9250000000000003
+     ]
+    ],
+    [
+     1.0,
+     [
+      4.5,
+      1.0,
+      4.5
+     ]
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.48
+    ],
+    [
+     0.22,
+     0.16
+    ],
+    [
+     0.78,
+     0.58
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ]
+  },
+  {
+   "name": "w2_puddle_ripple_ring_8",
+   "kind": "mesh",
+   "beat": "3",
+   "at": 2.54,
+   "life": 0.95,
+   "point": [
+    -1.5,
+    0.16,
+    5.4
+   ],
+   "shell": "shockwave_ring",
+   "shape": "ring",
+   "material": "ForceField",
+   "texture": "water_wave_ribbon",
+   "surface": 1,
+   "edgeFade": 0.22,
+   "color": [
+    [
+     0.0,
+     "splash_foam"
+    ],
+    [
+     0.55,
+     "puddle_sheen"
+    ],
+    [
+     1.0,
+     "rain_slate"
+    ]
+   ],
+   "uvScroll": [
+    0.9,
+    0.0
+   ],
+   "scale": [
+    [
+     0.0,
+     [
+      0.35,
+      1.0,
+      0.35
+     ]
+    ],
+    [
+     0.5,
+     [
+      2.795,
+      1.0,
+      2.795
+     ]
+    ],
+    [
+     1.0,
+     [
+      4.3,
+      1.0,
+      4.3
+     ]
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.48
+    ],
+    [
+     0.22,
+     0.16
+    ],
+    [
+     0.78,
+     0.58
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ]
+  },
+  {
+   "name": "w3_rolling_ground_mist_lit",
+   "kind": "sprite",
+   "beat": "3",
+   "at": 0.14,
+   "count": 2,
+   "point": "mist_origin",
+   "aim": "mist_aim",
+   "orientation": "FacingCameraWorldUp",
+   "groundLift": 2.8,
+   "texture": "real_dust_plume_fb",
+   "lit": {
+    "top": "real_dust_plume_fb_lit_top",
+    "left": "real_dust_plume_fb_lit_left",
+    "right": "real_dust_plume_fb_lit_right",
+    "back": "real_dust_plume_fb_lit_back",
+    "front": "real_dust_plume_fb_lit_front"
+   },
+   "flipbook": {
+    "layout": "4x4",
+    "mode": "OneShot",
+    "fps": 10
+   },
+   "lifetime": 3.15,
+   "speed": [
+    5.0,
+    7.6
+   ],
+   "spread": 22,
+   "drag": 0.25,
+   "acceleration": [
+    -1.2,
+    0.2,
+    0.0
+   ],
+   "size": [
+    [
+     0.0,
+     6.8
+    ],
+    [
+     0.45,
+     12.2
+    ],
+    [
+     1.0,
+     14.5
+    ]
+   ],
+   "rotation": [
+    0,
+    360
+   ],
+   "rotSpeed": [
+    -8,
+    8
+   ],
+   "color": [
+    [
+     0.0,
+     "storm_fog"
+    ],
+    [
+     0.55,
+     "storm_slate"
+    ],
+    [
+     1.0,
+     "dark_mist"
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.92
+    ],
+    [
+     0.2,
+     0.58
+    ],
+    [
+     0.78,
+     0.68
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ],
+   "lightEmission": 0.12,
+   "lightInfluence": 0.62,
+   "brightness": 0.95
+  },
+  {
+   "name": "w3_rolling_ground_mist_drifts",
+   "kind": "sprite",
+   "beat": "3",
+   "at": 0.1,
+   "for": 2.35,
+   "rate": 5,
+   "point": "mist_origin",
+   "aim": "mist_aim",
+   "orientation": "FacingCameraWorldUp",
+   "groundLift": 2.2,
+   "texture": "real_dust_plume_fb",
+   "flipbook": {
+    "layout": "4x4",
+    "mode": "OneShot",
+    "fps": 14,
+    "startRandom": true
+   },
+   "shape": {
+    "type": "Box",
+    "size": [
+     6.0,
+     1.5,
+     22.0
+    ]
+   },
+   "speed": [
+    6.5,
+    10.5
+   ],
+   "spread": 18,
+   "drag": 0.22,
+   "lifetime": [
+    0.85,
+    1.12
+   ],
+   "size": [
+    [
+     0.0,
+     4.8
+    ],
+    [
+     0.5,
+     9.0
+    ],
+    [
+     1.0,
+     11.4
+    ]
+   ],
+   "rotation": [
+    0,
+    360
+   ],
+   "rotSpeed": [
+    -12,
+    12
+   ],
+   "color": [
+    [
+     0.0,
+     "mist_grey"
+    ],
+    [
+     0.55,
+     "storm_slate"
+    ],
+    [
+     1.0,
+     "dark_mist"
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.9
+    ],
+    [
+     0.24,
+     0.64
+    ],
+    [
+     0.78,
+     0.82
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ],
+   "lightEmission": 0.1,
+   "brightness": 0.92
+  },
+  {
+   "name": "w3_thunderhead_cloud_bank",
+   "kind": "sprite",
+   "beat": "1",
+   "at": 0.05,
+   "count": 8,
+   "point": "cloud_bank_pos",
+   "aim": "cloud_bank_aim",
+   "orientation": "FacingCameraWorldUp",
+   "texture": "real_diesel_smoke_fb",
+   "flipbook": {
+    "layout": "4x4",
+    "mode": "OneShot",
+    "fps": 6,
+    "startRandom": true
+   },
+   "shape": {
+    "type": "Box",
+    "size": [
+     26.0,
+     4.5,
+     10.0
+    ]
+   },
+   "speed": [
+    2.2,
+    4.5
+   ],
+   "spread": 16,
+   "drag": 0.1,
+   "lifetime": [
+    3.2,
+    3.5
+   ],
+   "size": [
+    [
+     0.0,
+     10.5
+    ],
+    [
+     0.45,
+     15.5
+    ],
+    [
+     1.0,
+     17.0
+    ]
+   ],
+   "rotation": [
+    0,
+    360
+   ],
+   "rotSpeed": [
+    -5,
+    5
+   ],
+   "color": [
+    [
+     0.0,
+     "storm_sky"
+    ],
+    [
+     0.5,
+     "dark_mist"
+    ],
+    [
+     1.0,
+     "storm_slate"
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.92
+    ],
+    [
+     0.14,
+     0.42
+    ],
+    [
+     0.84,
+     0.48
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ],
+   "lightEmission": 0.04,
+   "brightness": 0.82
+  },
+  {
+   "name": "w4_bolt1_main_shell",
+   "kind": "mesh",
+   "beat": "2",
+   "at": 0.91,
+   "life": 0.32,
+   "point": "bolt_1_ground",
+   "aim": "bolt_1_sky",
+   "shell": "lightning_bolt",
+   "shape": "bolt",
+   "material": "ForceField",
+   "texture": "blade_slash_streak",
+   "surface": 1,
+   "step": 12,
+   "color": [
+    [
+     0.0,
+     "bolt_core"
+    ],
+    [
+     0.45,
+     "bolt_blue"
+    ],
+    [
+     1.0,
+     "rain_slate"
+    ]
+   ],
+   "glow": 1.5,
+   "flicker": {
+    "amount": 0.44,
+    "rate": 22,
+    "field": "glow",
+    "seed": 13
+   },
+   "uvScroll": [
+    0.0,
+    -5.5
+   ],
+   "scale": [
+    [
+     0.0,
+     [
+      2.2,
+      26.5,
+      2.2
+     ]
+    ],
+    [
+     0.14,
+     [
+      3.6,
+      26.5,
+      3.6
+     ]
+    ],
+    [
+     0.55,
+     [
+      2.8,
+      26.5,
+      2.8
+     ]
+    ],
+    [
+     1.0,
+     [
+      0.5,
+      26.5,
+      0.5
+     ]
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.25
+    ],
+    [
+     0.12,
+     0.04
+    ],
+    [
+     0.65,
+     0.24
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ]
+  },
+  {
+   "name": "w4_bolt1_sky_branches",
+   "kind": "mesh",
+   "beat": "2",
+   "at": 0.92,
+   "life": 0.3,
+   "point": "bolt_1_mid",
+   "shape": "cards",
+   "params": {
+    "count": 2,
+    "width": 1.0,
+    "height": 1.0
+   },
+   "material": "ForceField",
+   "texture": "sakuga_kanada_bolt_fb",
+   "surface": 1,
+   "flipbook": {
+    "layout": "4x4",
+    "mode": "Loop",
+    "fps": 24
+   },
+   "color": [
+    [
+     0.0,
+     "bolt_blue"
+    ],
+    [
+     0.5,
+     "bolt_core"
+    ],
+    [
+     1.0,
+     "rain_slate"
+    ]
+   ],
+   "glow": 1.4,
+   "flicker": {
+    "amount": 0.4,
+    "rate": 20,
+    "field": "glow",
+    "seed": 20
+   },
+   "scale": [
+    [
+     0.0,
+     [
+      6.5,
+      11.0,
+      6.5
+     ]
+    ],
+    [
+     0.25,
+     [
+      9.5,
+      14.5,
+      9.5
+     ]
+    ],
+    [
+     1.0,
+     [
+      5.5,
+      9.5,
+      5.5
+     ]
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.45
+    ],
+    [
+     0.16,
+     0.14
+    ],
+    [
+     0.7,
+     0.48
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ]
+  },
+  {
+   "name": "w4_bolt1_core_beam",
+   "kind": "beam",
+   "beat": "2",
+   "at": 0.91,
+   "life": 0.28,
+   "from": "bolt_1_sky",
+   "to": "bolt_1_ground",
+   "texture": "blade_slash_streak",
+   "textureSpeed": -7.0,
+   "textureLength": 10.0,
+   "grow": 0.025,
+   "width": [
+    [
+     0.0,
+     1.1
+    ],
+    [
+     0.15,
+     1.7
+    ],
+    [
+     0.55,
+     0.9
+    ],
+    [
+     1.0,
+     0.08
+    ]
+   ],
+   "taper": [
+    1.0,
+    0.65
+   ],
+   "color": "bolt_core",
+   "lightEmission": 0.88,
+   "brightness": [
+    [
+     0.0,
+     1.2
+    ],
+    [
+     0.4,
+     1.05
+    ],
+    [
+     1.0,
+     0.2
+    ]
+   ],
+   "fade": [
+    [
+     0.0,
+     0.06
+    ],
+    [
+     0.65,
+     0.24
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ],
+   "softEnds": 0.05
+  },
+  {
+   "name": "w4_bolt1_sheet_light",
+   "kind": "light",
+   "beat": "2",
+   "at": 0.89,
+   "life": 0.4,
+   "point": "sheet_light_pos",
+   "color": [
+    [
+     0.0,
+     "bolt_core"
+    ],
+    [
+     0.55,
+     "rain_silver"
+    ],
+    [
+     1.0,
+     "storm_slate"
+    ]
+   ],
+   "range": 60,
+   "brightness": [
+    [
+     0.0,
+     21.0
+    ],
+    [
+     0.24,
+     25.0
+    ],
+    [
+     0.52,
+     22.0
+    ],
+    [
+     0.78,
+     8.5
+    ],
+    [
+     1.0,
+     0.0
+    ]
+   ],
+   "flicker": {
+    "amount": 0.16,
+    "rate": 20,
+    "field": "brightness",
+    "seed": 16
+   }
+  },
+  {
+   "name": "w4_bolt1_ground_splash",
+   "kind": "sprite",
+   "beat": "2",
+   "at": 0.93,
+   "count": 2,
+   "point": "bolt_1_ground",
+   "orientation": "FacingCameraWorldUp",
+   "groundLift": 2.4,
+   "texture": "sim_water_crown_fb",
+   "flipbook": {
+    "layout": "4x4",
+    "mode": "OneShot",
+    "fps": 22
+   },
+   "lifetime": 0.52,
+   "speed": 0,
+   "size": [
+    [
+     0.0,
+     3.0
+    ],
+    [
+     0.35,
+     6.8
+    ],
+    [
+     1.0,
+     8.2
+    ]
+   ],
+   "color": [
+    [
+     0.0,
+     "bolt_core"
+    ],
+    [
+     0.45,
+     "bolt_blue"
+    ],
+    [
+     1.0,
+     "rain_slate"
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.35
+    ],
+    [
+     0.22,
+     0.16
+    ],
+    [
+     0.76,
+     0.56
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ],
+   "lightEmission": 0.65,
+   "brightness": 1.0
+  },
+  {
+   "name": "w4_bolt1_thunder_shake",
+   "kind": "shake",
+   "beat": "2",
+   "at": 0.96,
+   "life": 0.44,
+   "amplitude": [
+    [
+     0.0,
+     0.0
+    ],
+    [
+     0.15,
+     0.34
+    ],
+    [
+     0.55,
+     0.18
+    ],
+    [
+     1.0,
+     0.0
+    ]
+   ]
+  },
+  {
+   "name": "w4_bolt2_main_shell",
+   "kind": "mesh",
+   "beat": "4",
+   "at": 2.31,
+   "life": 0.32,
+   "point": "bolt_2_ground",
+   "aim": "bolt_2_sky",
+   "shell": "lightning_bolt",
+   "shape": "bolt",
+   "material": "ForceField",
+   "texture": "blade_slash_streak",
+   "surface": 1,
+   "step": 12,
+   "color": [
+    [
+     0.0,
+     "bolt_core"
+    ],
+    [
+     0.45,
+     "bolt_blue"
+    ],
+    [
+     1.0,
+     "rain_slate"
+    ]
+   ],
+   "glow": 1.5,
+   "flicker": {
+    "amount": 0.44,
+    "rate": 22,
+    "field": "glow",
+    "seed": 29
+   },
+   "uvScroll": [
+    0.0,
+    -5.5
+   ],
+   "scale": [
+    [
+     0.0,
+     [
+      2.2,
+      26.5,
+      2.2
+     ]
+    ],
+    [
+     0.14,
+     [
+      3.6,
+      26.5,
+      3.6
+     ]
+    ],
+    [
+     0.55,
+     [
+      2.8,
+      26.5,
+      2.8
+     ]
+    ],
+    [
+     1.0,
+     [
+      0.5,
+      26.5,
+      0.5
+     ]
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.25
+    ],
+    [
+     0.12,
+     0.04
+    ],
+    [
+     0.65,
+     0.24
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ]
+  },
+  {
+   "name": "w4_bolt2_sky_branches",
+   "kind": "mesh",
+   "beat": "4",
+   "at": 2.32,
+   "life": 0.3,
+   "point": "bolt_2_mid",
+   "shape": "cards",
+   "params": {
+    "count": 2,
+    "width": 1.0,
+    "height": 1.0
+   },
+   "material": "ForceField",
+   "texture": "pulsar_lightning_fb",
+   "surface": 1,
+   "flipbook": {
+    "layout": "4x4",
+    "mode": "Loop",
+    "fps": 24
+   },
+   "color": [
+    [
+     0.0,
+     "bolt_blue"
+    ],
+    [
+     0.5,
+     "bolt_core"
+    ],
+    [
+     1.0,
+     "rain_slate"
+    ]
+   ],
+   "glow": 1.4,
+   "flicker": {
+    "amount": 0.4,
+    "rate": 20,
+    "field": "glow",
+    "seed": 36
+   },
+   "scale": [
+    [
+     0.0,
+     [
+      6.5,
+      11.0,
+      6.5
+     ]
+    ],
+    [
+     0.25,
+     [
+      9.5,
+      14.5,
+      9.5
+     ]
+    ],
+    [
+     1.0,
+     [
+      5.5,
+      9.5,
+      5.5
+     ]
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.45
+    ],
+    [
+     0.16,
+     0.14
+    ],
+    [
+     0.7,
+     0.48
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ]
+  },
+  {
+   "name": "w4_bolt2_core_beam",
+   "kind": "beam",
+   "beat": "4",
+   "at": 2.31,
+   "life": 0.28,
+   "from": "bolt_2_sky",
+   "to": "bolt_2_ground",
+   "texture": "blade_slash_streak",
+   "textureSpeed": -7.0,
+   "textureLength": 10.0,
+   "grow": 0.025,
+   "width": [
+    [
+     0.0,
+     1.1
+    ],
+    [
+     0.15,
+     1.7
+    ],
+    [
+     0.55,
+     0.9
+    ],
+    [
+     1.0,
+     0.08
+    ]
+   ],
+   "taper": [
+    1.0,
+    0.65
+   ],
+   "color": "bolt_core",
+   "lightEmission": 0.88,
+   "brightness": [
+    [
+     0.0,
+     1.2
+    ],
+    [
+     0.4,
+     1.05
+    ],
+    [
+     1.0,
+     0.2
+    ]
+   ],
+   "fade": [
+    [
+     0.0,
+     0.06
+    ],
+    [
+     0.65,
+     0.24
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ],
+   "softEnds": 0.05
+  },
+  {
+   "name": "w4_bolt2_sheet_light",
+   "kind": "light",
+   "beat": "4",
+   "at": 2.29,
+   "life": 0.4,
+   "point": "sheet_light_pos",
+   "color": [
+    [
+     0.0,
+     "bolt_core"
+    ],
+    [
+     0.55,
+     "rain_silver"
+    ],
+    [
+     1.0,
+     "storm_slate"
+    ]
+   ],
+   "range": 60,
+   "brightness": [
+    [
+     0.0,
+     21.0
+    ],
+    [
+     0.24,
+     25.0
+    ],
+    [
+     0.52,
+     22.0
+    ],
+    [
+     0.78,
+     8.5
+    ],
+    [
+     1.0,
+     0.0
+    ]
+   ],
+   "flicker": {
+    "amount": 0.16,
+    "rate": 20,
+    "field": "brightness",
+    "seed": 32
+   }
+  },
+  {
+   "name": "w4_bolt2_ground_splash",
+   "kind": "sprite",
+   "beat": "4",
+   "at": 2.33,
+   "count": 2,
+   "point": "bolt_2_ground",
+   "orientation": "FacingCameraWorldUp",
+   "groundLift": 2.4,
+   "texture": "sim_water_crown_fb",
+   "flipbook": {
+    "layout": "4x4",
+    "mode": "OneShot",
+    "fps": 22
+   },
+   "lifetime": 0.52,
+   "speed": 0,
+   "size": [
+    [
+     0.0,
+     3.0
+    ],
+    [
+     0.35,
+     6.8
+    ],
+    [
+     1.0,
+     8.2
+    ]
+   ],
+   "color": [
+    [
+     0.0,
+     "bolt_core"
+    ],
+    [
+     0.45,
+     "bolt_blue"
+    ],
+    [
+     1.0,
+     "rain_slate"
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.35
+    ],
+    [
+     0.22,
+     0.16
+    ],
+    [
+     0.76,
+     0.56
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ],
+   "lightEmission": 0.65,
+   "brightness": 1.0
+  },
+  {
+   "name": "w4_bolt2_thunder_shake",
+   "kind": "shake",
+   "beat": "4",
+   "at": 2.36,
+   "life": 0.44,
+   "amplitude": [
+    [
+     0.0,
+     0.0
+    ],
+    [
+     0.15,
+     0.34
+    ],
+    [
+     0.55,
+     0.18
+    ],
+    [
+     1.0,
+     0.0
+    ]
+   ]
+  },
+  {
+   "name": "w5_camera_raindrop_lens",
+   "kind": "lens",
+   "beat": "3",
+   "at": 0.1,
+   "life": 3.35,
+   "point": "ground",
+   "dirt": [
+    [
+     0.0,
+     0.0
+    ],
+    [
+     0.14,
+     0.2
+    ],
+    [
+     0.8,
+     0.24
+    ],
+    [
+     1.0,
+     0.0
+    ]
+   ],
+   "dirtTexture": "lens_dirt",
+   "vignette": [
+    [
+     0.0,
+     0.0
+    ],
+    [
+     0.14,
+     0.26
+    ],
+    [
+     0.84,
+     0.26
+    ],
+    [
+     1.0,
+     0.0
+    ]
+   ],
+   "color": "rain_silver"
+  },
+  {
+   "name": "w6_sfx_monsoon_rain_bed",
+   "kind": "sound",
+   "beat": "1",
+   "at": 0.05,
+   "sound": "monsoon_rain_downpour",
+   "volume": 0.9,
+   "pitch": [
+    0.96,
+    1.04
+   ],
+   "point": [
+    0,
+    8,
+    0
+   ]
+  },
+  {
+   "name": "w6_sfx_thunder_crack_1",
+   "kind": "sound",
+   "beat": "2",
+   "at": 0.98,
+   "sound": "monsoon_thunder_crack",
+   "volume": 1.1,
+   "pitch": [
+    0.92,
+    1.04
+   ],
+   "point": "thunder_1_pos"
+  },
+  {
+   "name": "w6_sfx_thunder_crack_2",
+   "kind": "sound",
+   "beat": "4",
+   "at": 2.38,
+   "sound": "monsoon_thunder_crack",
+   "volume": 1.15,
+   "pitch": [
+    0.88,
+    1.0
+   ],
+   "point": "thunder_2_pos"
+  }
+ ]
+}
