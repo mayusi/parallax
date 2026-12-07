@@ -1,5 +1,55 @@
 # Changelog
 
+## [3.2.0] — VFX Architecture, Parity, Pooling, GPU Sims & Godot 4 SDK
+
+### Added
+- **Browser-to-Roblox parity contract & Studio parity runner:** `kit/vfx/parity_spec.json`, `kit/vfx/parity_gate.py`,
+  `lune run parallax vfx parity`, and `lune run parallax vfx studio-parity` (`kit/vfx/studio_parity.py`) with paired
+  frame SSIM/luminance/p95/clip checks, diff strips, looping side-by-side Browser-vs-Studio GIFs, and `--calibrate`
+  ACES/Bloom adjustment advice. `kit/vfx/player/player.js` runs `strictParity` by default (suppressing mesh vertex
+  alpha, MeshLayer `AdditiveBlending`, and untextured-surface `TextureID` alpha).
+- **Multi-POV parity & 1-command clean showcase:** `edgeFade`, `povTilt`, and `groundLift` implemented identically
+  across Three.js, Roblox Luau (`VfxStage`), and Godot 4 (`ParallaxVfxPov`); cinema-clean showcase mode (`?clean=1` /
+  `booth.hideMarkers`) and `lune run parallax vfx showcase <preset> --clean` (`kit/vfx/showcase.py` + `gif_showcase.py`)
+  automating gates, 4-POV recording, `look_gate`, animated GIFs, and 4-beat collages.
+- **16 canonical static `VfxShells` (OBJ / GLB / FBX + Rojo & Open Cloud sync):** `kit/vfx/shell_library.py` exports
+  all 16 double-sided UV-`[0, 1]` combat/anime shells (`--format obj|glb|fbx|all`), `kit/engines/roblox/vfx/manifest.py`
+  emits Rojo 7-valid `src/vfx/VfxShells.model.json` (mounted at `ReplicatedStorage.VfxShells` in
+  `default.project.json`, with `--verify-ids` and `--strict-publish`), `kit/cmd/upload.luau` discovers
+  `build/shells/*.fbx` and auto-syncs `assets/effects/_shells.json` + `VfxShells.model.json`, and `src/kit/Vfx.luau` /
+  `kit/vfx/booth.luau` auto-bind `ReplicatedStorage.VfxShells`.
+- **Zero-GC runtime pooling, 4-tier LOD, `VfxImpactV2`, and `VfxInteract`:** `src/kit/VfxPool.luau` + `VfxShells.luau`
+  + `VfxStage.luau` pool `Part`, `Attachment`, `ParticleEmitter`, `PointLight`, `Beam`, and per-shell `MeshPart` clones
+  with rolling FPS EMA + distance LOD (`hero` 60 Hz, `mid` 30 Hz, `low` 15 Hz, `culled` 0 Hz via `VfxPool.shouldStep`)
+  and multi-caster stress tests (`kit/test/spec/vfxstress.spec.luau`). `VfxImpactV2` adds a single shared `PostStack`,
+  world-projected `speedLines`, and LOD-gated Glass `distortion`; `VfxInteract` wires `raycast`/`onHit` beams,
+  `alignNormal` decals/craters, and `groundConform` meshes/trails.
+- **GPU CUDA volumetric `sim_fx`, 3D water/liquid & `look_gate`:** `kit/vfx/sim_fx.py` supports PyTorch CUDA (`--gpu`
+  bridging to `gpusim.py`, proven on NVIDIA RTX GPUs) with deterministic CPU fallback, outputting normal maps plus
+  5-direction `lit_variant` flipbooks (`top`/`left`/`right`/`back`/`front`). `kit/vfx/water.py --v3` and
+  `kit/vfx/liquid.py --v3` delegate to `sim_fx` for breakaway crest spray and 3D radial liquid crown meshes + 4-yaw
+  Fresnel/specular impostors. `kit/vfx/look_gate.py` guards recordings against whiteout, low contrast, and
+  saturation-burn / pastel washout.
+- **Simple Combat Fast-Track & per-preset VFX clocks:** declaring `"tier": "simple"` bypasses multi-beat `sceneGate`,
+  `methodsGate`, and `stagesGate` in `kit/cmd/content.luau` while keeping `VfxValidate`, `parityGate`, caps, and
+  `look_gate` active; `lanecheck.py --per-preset` keeps expired VFX clocks from blocking unrelated presets.
+- **Multi-engine VFX seam & Godot 4 Live Runtime SDK:** `kit/core/vfx/ir.py` (engine-neutral `schema: 1` IR with zero
+  engine-specific names), `kit/engines/godot/vfx/compiler.py` (plain-text Godot 4 `.tscn` + `.tres` compiler), and
+  `runtime/godot/addons/parallax/vfx/` (`ParallaxVfxStage`, `ParallaxVfxPov`, `parallax_vfx_pov.gdshader`, `plugin.cfg`
+  / `plugin.gd`).
+- **Showcase VFX packs (100% original, MIT-safe):** hybrid 3D-mesh + 4×4-flipbook `pulsar_star`, the Arcane Sovereign
+  4-spell magic circle pack (`celestial_orrery_seal`, `abyssal_eclipse_cataclysm`, `tempest_seraph_judgment`,
+  `solaris_cathedral_nova` + `kit/vfx/magic_textures.py`), and the GPU/water/blade texture forge
+  (`kit/vfx/combat_sim_textures.py`).
+
+### Changed
+- **Modular Luau & JS decomposition:** decomposed `src/kit/VfxStage.luau` and `src/kit/VfxValidate3.luau` into cohesive
+  submodules under `src/kit/vfx/`, and split `kit/vfx/player/player.js` into ES modules (`pov.js`, `post.js`,
+  `layers/{sprite,impact,world}.js`) while preserving all public exports and runtime parity selftests.
+- **Starter & vault hygiene:** cleared remaining legacy keys from `kit/starter/vfx/nuke_v4.json` and `techniques.json`
+  (re-recorded in `kit/vfx/starters.json`), and scrubbed historical non-generic effect names from
+  `kit/knowledge/vault/vfx/director_rules.json` and `kit/skills/parallax-vfx/SKILL.md`.
+
 ## Unreleased
 
 ### Added
