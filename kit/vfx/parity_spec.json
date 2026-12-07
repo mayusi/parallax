@@ -29,7 +29,19 @@
   "impact_modes": [
     "flash",
     "invert",
-    "bw_ink"
+    "bw_ink",
+    "slash_split"
+  ],
+  "debris_styles": [
+    "rock",
+    "yutapon",
+    "shard"
+  ],
+  "stage_modes": [
+    "clean",
+    "combat",
+    "duel",
+    "colossal_scale"
   ],
   "banned_features": {
     "mesh.erode": "Roblox ignores per-vertex alpha on runtime meshes; use a baked dissolve flipbook via kit/vfx/dissolve.py instead.",

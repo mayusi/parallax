@@ -1219,5 +1219,57 @@ return function()
 			check.equal(errs("hit"), "")
 			check.is_true(string.find(errs("ground"), "floor", 1, true) ~= nil)
 		end)
+		test.case("debris style: rock | yutapon | shard and outline validation", function()
+			local function errs(extra: { [string]: any }): string
+				local layer: { [string]: any } = { name = "blocks", kind = "debris", life = 0.8 }
+				for k, v in extra do
+					layer[k] = v
+				end
+				return describe(VfxValidate.errors(VfxValidate.preset("yutapon", {
+					version = 3,
+					duration = 1,
+					palette = { ink = { 10, 8, 16 } },
+					layers = { layer },
+				}, {}, {})))
+			end
+			check.equal(errs({ style = "yutapon", outline = "ink" }), "")
+			check.equal(errs({ style = "rock" }), "")
+			check.equal(errs({ style = "shard", outline = { 12, 12, 16 } }), "")
+			check.is_true(string.find(errs({ style = "foam" }), "style", 1, true) ~= nil)
+		end)
+		test.case("top-level Creative Director metadata (scale_tier, art_style, gameplay_role, booth.stage)", function()
+			local function errs(extra: { [string]: any }): string
+				local preset: { [string]: any } = {
+					version = 3,
+					duration = 1,
+					layers = { { name = "hit", kind = "debris", life = 0.5 } },
+				}
+				for k, v in extra do
+					preset[k] = v
+				end
+				return describe(VfxValidate.errors(VfxValidate.preset("meta", preset, {}, {})))
+			end
+			for _, tier in { "micro", "small", "medium", "large", "colossal" } do
+				check.equal(errs({ scale_tier = tier }), "")
+			end
+			for _, style in { "realistic_pbr", "anime_sakuga", "sumi_ink", "scifi_holo", "avant_garde" } do
+				check.equal(errs({ art_style = style }), "")
+			end
+			for _, stage in { "clean", "combat", "duel", "colossal_scale" } do
+				check.equal(
+					errs({
+						gameplay_role = "parry",
+						booth = { stage = stage, targetPos = { 0, 0, -14 }, hideMarkers = true },
+					}),
+					""
+				)
+			end
+			check.is_true(string.find(errs({ scale_tier = "gigantic" }), "scale_tier", 1, true) ~= nil)
+			check.is_true(string.find(errs({ art_style = "pixel_art" }), "art_style", 1, true) ~= nil)
+			check.is_true(string.find(errs({ gameplay_role = "" }), "gameplay_role", 1, true) ~= nil)
+			check.is_true(string.find(errs({ booth = { stage = "arena" } }), "booth.stage", 1, true) ~= nil)
+			check.is_true(string.find(errs({ booth = { targetPos = { 0, 1 } } }), "booth.targetPos", 1, true) ~= nil)
+			check.is_true(string.find(errs({ booth = { hideMarkers = "yes" } }), "booth.hideMarkers", 1, true) ~= nil)
+		end)
 	end)
 end

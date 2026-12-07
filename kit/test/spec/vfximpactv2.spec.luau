@@ -85,6 +85,21 @@ return function()
 			check.is_true(not fl.step())
 			check.equal(live.brightness, 0)
 			check.equal(live.exposure, 0)
+
+			-- 4. slash_split mode: high-contrast anime screen-bisecting cut, capped to 2 frames & clean restore
+			local sl = VfxImpactV2.triggerFlash(stack, { mode = "slash_split", frames = 8 })
+			check.equal(sl.frames, VfxImpactV2.MAX_FLASH_FRAMES)
+			check.is_true(sl.isActive())
+			check.equal(live.contrast, 1.55)
+			check.equal(live.saturation, -0.65)
+			check.equal(live.exposure, 0.35)
+			check.is_true(sl.step()) -- frame 1
+			check.is_true(not sl.step()) -- frame 2 -> ends & restores
+			check.is_true(not sl.isActive())
+			check.equal(live.contrast, 0)
+			check.equal(live.saturation, 0)
+			check.equal(live.exposure, 0)
+			check.equal(live.bloomIntensity, 0.1)
 			check.equal(stack:holders(), 0)
 		end)
 
@@ -176,7 +191,7 @@ return function()
 				check.is_true(string.find(post, "VfxImpactV2.triggerFlash(", 1, true) ~= nil)
 				check.is_true(string.find(post, "el.impactMode", 1, true) ~= nil)
 
-				for _, mode in { "flash", "invert", "bw_ink" } do
+				for _, mode in { "flash", "invert", "bw_ink", "slash_split" } do
 					local okPreset = {
 						version = 3,
 						duration = 1,

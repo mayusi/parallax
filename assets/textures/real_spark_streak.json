@@ -1,0 +1,12 @@
+{
+ "engine": "fx",
+ "recipe": "style_textures",
+ "generator": "kit/vfx/style_textures.py",
+ "frames": 1,
+ "grid": 1,
+ "size": [
+  512,
+  128
+ ],
+ "mode": "Static"
+}

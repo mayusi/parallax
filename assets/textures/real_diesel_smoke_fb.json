@@ -1,0 +1,20 @@
+{
+ "engine": "fx",
+ "recipe": "style_textures",
+ "generator": "kit/vfx/style_textures.py",
+ "frames": 16,
+ "grid": 4,
+ "size": [
+  1024,
+  1024
+ ],
+ "mode": "OneShot",
+ "lit": {
+  "top": "real_diesel_smoke_fb_lit_top",
+  "left": "real_diesel_smoke_fb_lit_left",
+  "right": "real_diesel_smoke_fb_lit_right",
+  "back": "real_diesel_smoke_fb_lit_back",
+  "front": "real_diesel_smoke_fb_lit_front"
+ },
+ "backend": "gpu_cuda"
+}

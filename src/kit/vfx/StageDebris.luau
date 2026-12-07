@@ -9,6 +9,20 @@ local StageDebris = {}
 local colorAt = StageHelpers.colorAt
 local tiltSaid: { [string]: boolean } = {}
 
+local function applyYutaponStyle(c: BasePart, el: any, palette: any)
+	c.Material = Enum.Material.SmoothPlastic
+	if c:IsA("Part") then
+		(c :: Part).Shape = Enum.PartType.Block
+	end
+	local box = Instance.new("SelectionBox")
+	box.Name = "YutaponOutline"
+	box.LineThickness = 0.04
+	box.SurfaceTransparency = 1
+	box.Color3 = if el.outline ~= nil then colorAt(el.outline, 0, palette) else Color3.fromRGB(10, 8, 16)
+	box.Adornee = c
+	box.Parent = c
+end
+
 function StageDebris.pair(v: any, default: { number }): { number }
 	if type(v) == "number" then
 		return { v, v }
@@ -83,9 +97,14 @@ function StageDebris.makePlanChunk(
 	local c: BasePart = if shards[i] then shards[i].part else ctx.plainPart("Debris", ctx.root)
 	c.Parent = if el.outline ~= nil then ctx.outlined(el.outline) else ctx.root
 	c.Transparency = 0
-	c.Material = (Enum.Material :: any)[if el.toon then "SmoothPlastic" else (el.material or "Slate")]
+	c.Material = (Enum.Material :: any)[if el.toon or el.style == "yutapon"
+		then "SmoothPlastic"
+		else (el.material or "Slate")]
 	c.Color = colorAt(el.color or { 70, 60, 52 }, rng:NextNumber(), ctx.palette)
 	c.Size = Vector3.new(math.max(x1 - x0, 0.05), thick, math.max(z1 - z0, 0.05)) * ctx.scale
+	if el.style == "yutapon" then
+		applyYutaponStyle(c, el, ctx.palette)
+	end
 	local s0, _, _, s0shape = debrisStartFn(pc, thick, ctx.scale, push)
 	local mid = Vector3.new(s0[1], s0[2], s0[3])
 	local ch: any = {
@@ -114,13 +133,19 @@ function StageDebris.makeFreeChunk(
 	rocks: { VfxMesh.Built },
 	rng: Random
 ): any
-	local c: BasePart = if rocks[i] then rocks[i].part else ctx.plainPart("Debris", ctx.root)
+	local isYutapon = el.style == "yutapon"
+	local c: BasePart = if not isYutapon and rocks[i] then rocks[i].part else ctx.plainPart("Debris", ctx.root)
 	c.Parent = if el.outline ~= nil then ctx.outlined(el.outline) else ctx.root
 	c.Transparency = 0
-	c.Material = (Enum.Material :: any)[el.material or "Slate"]
+	c.Material = (Enum.Material :: any)[if isYutapon or el.toon then "SmoothPlastic" else (el.material or "Slate")]
 	c.Color = colorAt(el.color or { 70, 60, 52 }, rng:NextNumber(), ctx.palette)
 	local s = rng:NextNumber(size[1], size[2]) * ctx.scale
-	c.Size = Vector3.new(s, s * rng:NextNumber(0.5, 1), s * rng:NextNumber(0.6, 1.2))
+	if isYutapon then
+		c.Size = Vector3.new(s, s * rng:NextNumber(0.65, 1.15), s * rng:NextNumber(0.65, 1.15))
+		applyYutaponStyle(c, el, ctx.palette)
+	else
+		c.Size = Vector3.new(s, s * rng:NextNumber(0.5, 1), s * rng:NextNumber(0.6, 1.2))
+	end
 	local yaw = rng:NextNumber(0, math.pi * 2)
 	local tilt = rng:NextNumber(0, spread)
 	local dir = cf:VectorToWorldSpace(

@@ -38,10 +38,43 @@ SECTIONS = ["Concept", "Shape language", "Palette", "Beats", "Techniques", "Impa
 IMPACT_STYLES = ["impact_frames", "impact_frames_slash", "impact_frames_kanada", "impact_frames_silhouette",
                  "impact_frames_flashinvert", "impact_frames_mono", "impact_frames_smash", "impact_frames_void",
                  "impact_frames_shatter", "host frames", "none"]  # host frames: the preset's own impact layers (drawn from ITS shape)
-# what `coverage` counts: layer kinds, mesh shapes, technique keys, parts (the pipeline's vocabulary)
+# Creative Director v2 taxonomies: scale tiers, art styles, gameplay roles
+SCALE_TIERS = {
+    "micro": {"duration": (0.25, 0.85), "layers": (6, 22), "about": "parry sparks, muzzle flashes, micro hit reactions"},
+    "small": {"duration": (0.7, 1.6), "layers": (15, 38), "about": "dash puffs, melee swings, short projectiles"},
+    "medium": {"duration": (1.5, 3.2), "layers": (28, 60), "about": "signature combat skills, combo finishers"},
+    "large": {"duration": (3.0, 4.5), "layers": (50, 85), "about": "multi-beat domain/arena skills, barrages"},
+    "colossal": {"duration": (4.5, 7.0), "layers": (70, 120), "about": "boss-scale / sky-spanning ultimates"},
+}
+ART_STYLES = ("realistic_pbr", "anime_sakuga", "sumi_ink", "scifi_holo", "avant_garde")
+GAMEPLAY_ROLES = (
+    "parry", "muzzle", "melee_combo", "projectile", "mobility_dash", "shield_counter",
+    "heal_buff", "aura_loop", "tactical_breach", "line_advance", "sky_barrage", "colossal_ultimate",
+)
+
+# what `coverage` counts: layer kinds, mesh shapes, technique keys, parts (the pipeline's vocabulary; banned `erode` removed)
 TECH_KEYS = ["echo", "bursts", "flicker", "rim", "boil", "haze", "path", "onDeath", "lit", "views", "onMaterial", "sweep",
-             "erode", "wobble", "step", "outline", "toon", "kick", "streaks", "aberration", "zoom", "dirt", "vignette",
-             "squash", "flipbook", "trail", "curl", "attract", "selective", "flare", "split", "slash"]
+             "wobble", "step", "outline", "toon", "kick", "streaks", "aberration", "zoom", "dirt", "vignette",
+             "squash", "flipbook", "trail", "curl", "attract", "selective", "flare", "split", "slash",
+             "edgeFade", "povTilt", "groundLift", "impactMode", "yutapon", "flowbake", "fracture", "inkgrammar"]
+
+
+def infer_scale_tier(preset):
+    """Return explicit preset.scale_tier if valid, else classify from duration + layer count."""
+    explicit = preset.get("scale_tier")
+    if isinstance(explicit, str) and explicit.lower() in SCALE_TIERS:
+        return explicit.lower()
+    dur = float(preset.get("duration") or 0)
+    n_layers = len(preset.get("layers") or [])
+    if dur <= 0.85 and n_layers <= 22:
+        return "micro"
+    if dur <= 1.6 and n_layers <= 38:
+        return "small"
+    if dur <= 3.2 and n_layers <= 60:
+        return "medium"
+    if dur <= 4.5 and n_layers <= 85:
+        return "large"
+    return "colossal"
 
 
 def out(status, summary, next_action, **kw):
@@ -130,6 +163,9 @@ def learn():
 def coverage(quiet=False, exclude=None):
     counts = {k: 0 for k in TECH_KEYS}
     parts, kinds, shapes = {}, {}, {}
+    scale_tiers = {t: 0 for t in SCALE_TIERS}
+    art_styles = {s: 0 for s in ART_STYLES}
+    gameplay_roles = {r: 0 for r in GAMEPLAY_ROLES}
     # exclude: the brief's OWN effect (review 2026-10-24: once built, its "new" technique stopped counting as new and
     # check failed the brief it had passed)
     files = [p for p in glob.glob(os.path.join(EFFECTS, "*.json")) if not os.path.basename(p).startswith("_")
@@ -141,6 +177,14 @@ def coverage(quiet=False, exclude=None):
             continue
         if not isinstance(d, dict):
             continue
+        tier = infer_scale_tier(d)
+        scale_tiers[tier] = scale_tiers.get(tier, 0) + 1
+        st = d.get("art_style")
+        if isinstance(st, str) and st.lower() in art_styles:
+            art_styles[st.lower()] += 1
+        role = d.get("gameplay_role")
+        if isinstance(role, str) and role.lower() in gameplay_roles:
+            gameplay_roles[role.lower()] += 1
         for u in d.get("use") or []:
             if isinstance(u, dict) and u.get("part"):
                 parts[u["part"]] = parts.get(u["part"], 0) + 1
@@ -152,6 +196,15 @@ def coverage(quiet=False, exclude=None):
                 kinds[l.get("kind", "?")] = kinds.get(l.get("kind", "?"), 0) + 1
                 if l.get("kind") == "mesh":
                     shapes[l.get("shape", "?")] = shapes.get(l.get("shape", "?"), 0) + 1
+                if l.get("kind") == "debris" and str(l.get("style") or "").lower() == "yutapon":
+                    counts["yutapon"] += 1
+                if l.get("kind") == "debris" and l.get("pieces"):
+                    counts["fracture"] += 1
+                tex = str(l.get("texture") or "")
+                if tex.startswith("flow_"):
+                    counts["flowbake"] += 1
+                if "ink_" in tex or tex.startswith("ink"):
+                    counts["inkgrammar"] += 1
     # mesh SHAPES count as vocabulary too (2026-10-24: the new torus was not "new" to check): every shape the runtimes
     # know, at 0 when no effect uses it
     for sh in ("ring", "disc", "tube", "crown", "cone", "sphere", "torus", "dome", "spiral", "arc", "flame", "tongue", "bolt", "spikes", "cards", "corona"):
@@ -160,11 +213,76 @@ def coverage(quiet=False, exclude=None):
     unused_parts = sorted(p for p in all_parts if not parts.get(p))
     rare = sorted((k for k in TECH_KEYS if counts[k] <= 2), key=lambda k: counts[k]) + sorted(sh for sh, n in shapes.items() if n <= 2)
     res = {"effects": len(files), "never_or_rarely_used_keys": rare, "unused_parts": unused_parts,
-           "keys": counts, "kinds": kinds, "mesh_shapes": shapes, "parts": parts}
+           "keys": counts, "kinds": kinds, "mesh_shapes": shapes, "parts": parts,
+           "scale_tiers": scale_tiers, "art_styles": art_styles, "gameplay_roles": gameplay_roles}
     if quiet:
         return res
     return out("pass", f"director coverage: {len(files)} effects; rarely / never used: {', '.join(rare[:12]) or '-'}; parts never used: "
                f"{', '.join(unused_parts[:10]) or '-'}", "build a brief around one of them: lune run kit vfx director new <name> --idea \"...\"", **res)
+
+
+def suggest(count=5, quiet=False):
+    """Recommend concrete next (scale_tier, art_style, gameplay_role, unused_methods) combos prioritizing zero-count gaps."""
+    cov = coverage(quiet=True)
+    tier_order = sorted(SCALE_TIERS.keys(), key=lambda t: (cov["scale_tiers"].get(t, 0), list(SCALE_TIERS).index(t)))
+    style_order = sorted(ART_STYLES, key=lambda s: (cov["art_styles"].get(s, 0), ART_STYLES.index(s)))
+    role_order = sorted(GAMEPLAY_ROLES, key=lambda r: (cov["gameplay_roles"].get(r, 0), GAMEPLAY_ROLES.index(r)))
+    unused_methods = sorted((k for k in TECH_KEYS if cov["keys"].get(k, 0) == 0), key=lambda k: TECH_KEYS.index(k))
+    rare_methods = unused_methods or sorted(TECH_KEYS, key=lambda k: cov["keys"].get(k, 0))
+
+    # Pair roles naturally with compatible scales when possible, while always prioritizing zero-count scales/styles/roles
+    role_scale_hint = {
+        "parry": "micro", "muzzle": "micro", "mobility_dash": "small", "melee_combo": "small",
+        "projectile": "small", "shield_counter": "medium", "heal_buff": "medium", "aura_loop": "medium",
+        "tactical_breach": "medium", "line_advance": "large", "sky_barrage": "large", "colossal_ultimate": "colossal",
+    }
+    suggestions = []
+    used_roles = set()
+    n = max(1, int(count))
+    for i in range(n):
+        tier = tier_order[i % len(tier_order)]
+        style = style_order[i % len(style_order)]
+        # Pick the highest-priority unused role matching this tier, else the next lowest-count role
+        role = next((r for r in role_order if r not in used_roles and role_scale_hint.get(r) == tier), None)
+        if role is None:
+            role = next((r for r in role_order if r not in used_roles), role_order[i % len(role_order)])
+        used_roles.add(role)
+        m_start = (i * 3) % len(rare_methods)
+        methods = [rare_methods[(m_start + k) % len(rare_methods)] for k in range(min(3, len(rare_methods)))]
+        spec = SCALE_TIERS[tier]
+        suggestions.append({
+            "scale_tier": tier,
+            "duration_range": list(spec["duration"]),
+            "layer_range": list(spec["layers"]),
+            "art_style": style,
+            "gameplay_role": role,
+            "unused_methods": methods,
+            "reason": (f"scale '{tier}' ({cov['scale_tiers'].get(tier, 0)} existing), "
+                       f"style '{style}' ({cov['art_styles'].get(style, 0)} existing), "
+                       f"role '{role}' ({cov['gameplay_roles'].get(role, 0)} existing)"),
+        })
+    zero_tiers = [t for t in SCALE_TIERS if cov["scale_tiers"].get(t, 0) == 0]
+    zero_styles = [s for s in ART_STYLES if cov["art_styles"].get(s, 0) == 0]
+    zero_roles = [r for r in GAMEPLAY_ROLES if cov["gameplay_roles"].get(r, 0) == 0]
+    res = {
+        "effects": cov["effects"],
+        "suggestions": suggestions,
+        "zero_scale_tiers": zero_tiers,
+        "zero_art_styles": zero_styles,
+        "zero_gameplay_roles": zero_roles,
+        "unused_methods": unused_methods,
+    }
+    if quiet:
+        return res
+    top = suggestions[0]
+    return out(
+        "pass",
+        f"director suggest ({cov['effects']} effects): {len(zero_tiers)} zero scale tier(s), "
+        f"{len(zero_styles)} zero art style(s), {len(unused_methods)} unused method(s) — "
+        f"top pick: {top['scale_tier']} / {top['art_style']} / {top['gameplay_role']}",
+        f"lune run kit vfx director new <name> --idea \"{top['scale_tier']} {top['art_style']} {top['gameplay_role']}\"",
+        **res,
+    )
 
 
 # ------------------------------------------------------------------ new: a brief that starts from the taste + the unexplored
@@ -181,6 +299,10 @@ def new(name, idea):
     taste = read(os.path.join(VAULT, "director.md"))
     loved = re.search(r"## What the owner LOVED.*?\n(.*?)\n## ", taste, re.S)
     hated = re.search(r"## What the owner REJECTED.*?\n(.*?)\n## ", taste, re.S)
+    tier_summary = ", ".join(
+        f"{k} ({v['duration'][0]}-{v['duration'][1]}s, {v['layers'][0]}-{v['layers'][1]} layers)"
+        for k, v in SCALE_TIERS.items()
+    )
     body = [f"# {name} - {idea or '<the concept in one line>'}", "",
             "## Concept", "<what it IS, the feeling, the story beat; why it is not something seen before>", "",
             "## References", "<the REAL frames it is built from (2026-11-10, R-vfx-5: every 8+ piece was built from real frames; the"
@@ -192,9 +314,12 @@ def new(name, idea):
             "## Beats", "| Beat | Time | What happens | Technique |", "|---|---|---|---|",
             "| anticipation | 0.0-0.4 s | | |", "| release | 0.4-0.5 s | | |", "| peak | 0.5-1.0 s | | |", "| dissipation | 1.0-2.0 s | | |", "",
             "## Techniques", "- <>", "", "## Impact style", f"<one of: {', '.join(IMPACT_STYLES)}>", "",
-            "## Dissipation", "<how it BREAKS DOWN (erode, sweep tail, shrink, scatter) - never a plain fade>", "",
+            "## Dissipation", "<how it BREAKS DOWN (baked dissolve flipbook, sweep tail, shrink, scatter) - never a plain fade>", "",
             "## It is NOT", "<the look it must not become (the last effect's look, a genre swap, a re-skin)>", "",
             "---", "## The director's notes (generated: read before designing, do not edit)",
+            f"- Scale tiers: {tier_summary}",
+            f"- Art styles: {', '.join(ART_STYLES)}",
+            f"- Gameplay roles: {', '.join(GAMEPLAY_ROLES)}",
             f"- Techniques the effects have rarely / never used: {', '.join(cov['never_or_rarely_used_keys'][:10]) or '-'}",
             f"- Parts never used in an effect: {', '.join(cov['unused_parts'][:10]) or '-'}",
             "- The owner LOVED:", *(["  " + ln for ln in (loved.group(1).strip().splitlines()[:6] if loved else [])]),
@@ -269,7 +394,7 @@ def check(name):
     if not any(re.search(r"\b%s\b" % st, style) for st in IMPACT_STYLES):
         problems.append(f"Impact style: name one of {', '.join(IMPACT_STYLES)} (and why)")
     if re.search(r"\bfade(s|d)? out\b|\bjust fades?\b", s.get("Dissipation", ""), re.I):
-        problems.append("Dissipation: a plain fade - break it down (erode, a sweep tail, shrink, scatter)")
+        problems.append("Dissipation: a plain fade - break it down (baked dissolve flipbook, a sweep tail, shrink, scatter)")
     if problems:
         return out("fail", f"director check {name}: {len(problems)} problem(s): " + "; ".join(problems), "fill the brief, then check it again", problems=problems)
     return out("pass", f"director check {name}: a design - {len(beats)} beats, {len(pal)} colours ({round(nearest)} from the nearest other brief), "
@@ -810,6 +935,41 @@ def lint_thin_stack(p, rule):
 LINTS["thin_stack"] = lint_thin_stack
 
 
+def lint_realistic_pbr_style(p, rule=None):
+    """Style-aware check for art_style == 'realistic_pbr': guard against excessive Neon meshes (>= 40%) or magic_circle_* textures."""
+    if str(p.get("art_style") or "").lower() != "realistic_pbr":
+        return []
+    layers = [l for l in (p.get("layers") or []) if isinstance(l, dict)]
+    problems = []
+    meshes = [l for l in layers if l.get("kind") == "mesh"]
+    if meshes:
+        neon = [l for l in meshes if l.get("material") == "Neon"]
+        share = len(neon) / len(meshes)
+        max_neon = (rule or {}).get("max_neon_share", 0.4)
+        if share >= max_neon:
+            problems.append(
+                f"realistic_pbr preset has {len(neon)}/{len(meshes)} ({share:.0%}) Neon mesh layers (>= {max_neon:.0%}): "
+                "use SmoothPlastic/Metal/Glass + simulated smoke/fire/debris instead of glowing Neon shells"
+            )
+    for l in layers:
+        texs = []
+        if isinstance(l.get("texture"), str):
+            texs.append(l["texture"])
+        if isinstance(l.get("lit"), dict):
+            texs.extend(str(v) for v in l["lit"].values())
+        for tex in texs:
+            if tex.startswith("magic_circle_"):
+                problems.append(
+                    f"realistic_pbr preset uses fantasy texture '{tex}' on layer '{l.get('name', '?')}': "
+                    "magic_circle_* textures do not belong in realistic_pbr effects"
+                )
+                break
+    return problems
+
+
+LINTS["realistic_pbr_style"] = lint_realistic_pbr_style
+
+
 def lint_findings(name):
     # a .json path (selftest fixtures, ad-hoc files): load directly — no expand needed, no parts/beats
     if name.endswith(".json") and os.path.isfile(name):
@@ -831,6 +991,13 @@ def lint_findings(name):
             continue
         for problem in fn(p, rule):
             found.append({"rule": rule["id"], "problem": problem, "lesson": rule["lesson"], "piece": rule.get("piece")})
+    for problem in lint_realistic_pbr_style(p):
+        found.append({
+            "rule": "realistic-pbr-style",
+            "problem": problem,
+            "lesson": "realistic_pbr presets rely on physically grounded SmoothPlastic/Metal/Glass + simulated smoke/debris, not Neon shells or magic circles",
+            "piece": "director_v2",
+        })
     return p, found
 
 
@@ -1037,12 +1204,15 @@ def round_(name, force=False):
 
 def main(argv):
     if not argv:
-        return out("fail", "director: learn | coverage | new <name> --idea \"...\" | check <name> | lint <name> | calibrate | bisect <name> <check> [--view v] | round <name> [--force] | review <name>", "lune run kit vfx director learn")
+        return out("fail", "director: learn | coverage | suggest [--count N] | new <name> --idea \"...\" | check <name> | lint <name> | calibrate | bisect <name> <check> [--view v] | round <name> [--force] | review <name>", "lune run kit vfx director learn")
     cmd, rest = argv[0], argv[1:]
     if cmd == "learn":
         return learn()
     if cmd == "coverage":
         return coverage()
+    if cmd == "suggest":
+        cnt = int(rest[rest.index("--count") + 1]) if "--count" in rest and rest.index("--count") + 1 < len(rest) else 5
+        return suggest(count=cnt)
     if cmd == "new":
         idea = rest[rest.index("--idea") + 1] if "--idea" in rest and rest.index("--idea") + 1 < len(rest) else ""
         return new(rest[0] if rest else "", idea)

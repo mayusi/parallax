@@ -160,7 +160,7 @@ export class DebrisLayerBase {
     if (!this.chunks) {
       this.chunks = [];
       const frame = p.frameAt(el.point, el.aim, el.rotate), size = typeof el.size === "number" ? [el.size, el.size] : (el.size || [0.5, 1.5]), speed = typeof el.speed === "number" ? [el.speed, el.speed] : (el.speed || [20, 40]);
-      const spread = (el.spread || 60) * DEG, rock = el.shape === "rock", hot = el.material === "Neon";
+      const spread = (el.spread || 60) * DEG, style = el.style || "", yutapon = style === "yutapon", shard = style === "shard", rock = !yutapon && (el.shape === "rock" || style === "rock" || shard), hot = el.material === "Neon";
       // "pieces": a fracture plan's own pieces (VfxStage: the same rule) - each starts where it sat in the slab, is
       // pushed as the plan says and leaves when the break reaches it
       const plan = typeof el.pieces === "string" ? (p.bundle.fractures || {})[el.pieces] : null;
@@ -170,12 +170,12 @@ export class DebrisLayerBase {
         for (const pc of plan.pieces) {
           const col = colorAt(el.color || [70, 60, 52], this.rng(), p.palette), glass = el.material === "Glass" || el.material === "Ice";
           const mat = hot ? new THREE.MeshBasicMaterial({ color: col, side: THREE.DoubleSide })
-            : el.toon ? new THREE.MeshToonMaterial({ color: col, gradientMap: toonRamp(), side: THREE.DoubleSide, emissive: col.clone().multiplyScalar(0.25) }) // (a fracture's pieces read "toon" as thrown chunks do)
+            : (el.toon || yutapon) ? new THREE.MeshToonMaterial({ color: col, gradientMap: toonRamp(), side: THREE.DoubleSide, emissive: col.clone().multiplyScalar(0.18) })
             : new THREE.MeshLambertMaterial({ color: col, flatShading: true, side: THREE.DoubleSide, transparent: glass, opacity: glass ? 0.85 : 1, emissive: glass ? col.clone().multiplyScalar(0.3) : 0x000000 });
           // (the game's MeshPart sits and TURNS on the middle of its mesh's box, not on the piece's own centre: the same here)
           const xs = pc.points.map((q) => q[0]), zs = pc.points.map((q) => q[1]), ox = (Math.min(...xs) + Math.max(...xs)) / 2, oz = (Math.min(...zs) + Math.max(...zs)) / 2;
           const mesh = new THREE.Mesh(SHAPES.piece({ points: pc.points, height: thick, centre: pc.centre, slab: [plan.size[0], plan.size[1]] }).translate(-ox, 0, -oz), mat); p.scene.add(mesh);
-          if (el.outline != null) { const o = new THREE.Mesh(mesh.geometry, new THREE.MeshBasicMaterial({ color: colorAt(el.outline, 0, p.palette), side: THREE.BackSide, depthWrite: false })); o.scale.setScalar(1.1); o.renderOrder = -1; mesh.add(o); }
+          if (el.outline != null || yutapon) { const oCol = el.outline != null ? colorAt(el.outline, 0, p.palette) : new THREE.Color(0x0a0810); const o = new THREE.Mesh(mesh.geometry, new THREE.MeshBasicMaterial({ color: oCol, side: THREE.BackSide, depthWrite: false })); o.scale.setScalar(yutapon ? 1.07 : 1.1); o.renderOrder = -1; mesh.add(o); }
           mesh.userData.base = new THREE.Vector3(p.scale, p.scale, p.scale); mesh.userData.debris = true; mesh.quaternion.copy(turn); mesh.scale.copy(mesh.userData.base);
           const [s0, hy0, hw0, s0shape] = worldRules.debrisStart(pc, thick, p.scale, push); // (the piece as it sits in the slab: VfxStage the same)
           const pos = new THREE.Vector3(s0[0], s0[1], s0[2]).applyQuaternion(turn).add(origin);
@@ -196,13 +196,15 @@ export class DebrisLayerBase {
         const col = colorAt(el.color || [70, 60, 52], this.rng(), p.palette); // a colour per chunk, picked along the sequence (as the engine does)
         const glass = el.material === "Glass" || el.material === "Ice";
         const mat = hot ? new THREE.MeshBasicMaterial({ color: col })
-          : el.toon ? new THREE.MeshToonMaterial({ color: col, gradientMap: toonRamp(), emissive: col.clone().multiplyScalar(0.25) })
-          : new THREE.MeshLambertMaterial({ color: col, flatShading: rock, transparent: glass, opacity: glass ? 0.85 : 1, emissive: glass ? col.clone().multiplyScalar(0.3) : 0x000000 });
-        const sy = 0.5 + 0.5 * this.rng(), sz = 0.6 + 0.6 * this.rng();
-        const geo = rock ? SHAPES.rock({ seed: i + 1 + (el.seed || 0) * 37, cuts: el.cuts, jag: el.jag, spike: el.spike, flat: el.flat }) : new THREE.BoxGeometry(s, s * sy, s * sz);
+          : (el.toon || yutapon) ? new THREE.MeshToonMaterial({ color: col, gradientMap: toonRamp(), emissive: col.clone().multiplyScalar(yutapon ? 0.14 : 0.25) })
+          : new THREE.MeshLambertMaterial({ color: col, flatShading: rock || yutapon, transparent: glass, opacity: glass ? 0.85 : 1, emissive: glass ? col.clone().multiplyScalar(0.3) : 0x000000 });
+        const sy = yutapon ? (0.72 + 0.55 * this.rng()) : (0.5 + 0.5 * this.rng()), sz = yutapon ? (0.72 + 0.55 * this.rng()) : (0.6 + 0.6 * this.rng());
+        const geo = rock
+          ? SHAPES.rock({ seed: i + 1 + (el.seed || 0) * 37, cuts: el.cuts, jag: el.jag, spike: shard && el.spike == null ? 0.65 : el.spike, flat: shard && el.flat == null ? 1.4 : el.flat })
+          : new THREE.BoxGeometry(s, s * sy, s * sz);
         const mesh = new THREE.Mesh(geo, mat); p.scene.add(mesh);
         mesh.userData.base = rock ? new THREE.Vector3(s / 2, s * sy / 2, s * sz / 2) : new THREE.Vector3(1, 1, 1);
-        if (el.outline != null) { const o = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color: colorAt(el.outline, 0, p.palette), side: THREE.BackSide, depthWrite: false })); o.scale.setScalar(1.1); o.renderOrder = -1; mesh.add(o); }
+        if (el.outline != null || yutapon) { const oCol = el.outline != null ? colorAt(el.outline, 0, p.palette) : new THREE.Color(0x0a0810); const o = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color: oCol, side: THREE.BackSide, depthWrite: false })); o.scale.setScalar(yutapon ? 1.07 : 1.1); o.renderOrder = -1; mesh.add(o); }
         const yaw = this.rng() * TAU, tilt = this.rng() * spread;
         const dir = new THREE.Vector3(Math.sin(tilt) * Math.cos(yaw), Math.cos(tilt), Math.sin(tilt) * Math.sin(yaw)).transformDirection(frame);
         const origin = new THREE.Vector3().setFromMatrixPosition(frame);
@@ -539,4 +541,58 @@ export class WorldLayer {
     return 0;
   }
   dispose() {}
+}
+
+// Minimalist Roblox-scale (5.2-stud) fighter & target silhouettes for `booth.stage`:
+// "clean" (none), "combat" (1 caster at origin), "duel" (caster + target at booth.targetPos), "colossal_scale" (tiny grounded rig under colossal camera).
+export const STAGE_MODES = Object.freeze(["clean", "combat", "duel", "colossal_scale"]);
+export function buildStageSilhouettes(player, stageMode) {
+  if (!stageMode || stageMode === "clean") return null;
+  const s = player.scene;
+  const makeRig = (pos, yaw, accentHex, addRim) => {
+    const g = new THREE.Group();
+    const bodyMat = new THREE.MeshStandardMaterial({ color: accentHex, roughness: 0.78, metalness: 0.12, emissive: 0x0c0f18, emissiveIntensity: 0.45 });
+    const headMat = new THREE.MeshStandardMaterial({ color: 0x2a3040, roughness: 0.72, metalness: 0.1, emissive: 0x111522, emissiveIntensity: 0.45 });
+    const rimMat = addRim ? new THREE.MeshBasicMaterial({ color: 0x090b12, side: THREE.BackSide }) : null;
+    const part = (geo, mat, x, y, z, rx = 0, rz = 0) => {
+      const m = new THREE.Mesh(geo, mat);
+      m.position.set(x, y, z);
+      m.rotation.set(rx, 0, rz);
+      if (rimMat) {
+        const rim = new THREE.Mesh(geo, rimMat);
+        rim.scale.setScalar(1.06);
+        m.add(rim);
+      }
+      g.add(m);
+      return m;
+    };
+    // Exact ~5.2 Roblox stud R15 proportion (legs 0..2.1, torso 2.1..3.95, head 4.05..5.2)
+    part(new THREE.BoxGeometry(0.72, 2.05, 0.78), bodyMat, -0.44, 1.025, 0.08, 0.06, 0.04);
+    part(new THREE.BoxGeometry(0.72, 2.05, 0.78), bodyMat, 0.44, 1.025, -0.08, -0.06, -0.04);
+    part(new THREE.BoxGeometry(1.72, 1.85, 0.92), bodyMat, 0, 3.0, 0);
+    part(new THREE.BoxGeometry(0.56, 1.75, 0.62), bodyMat, -1.2, 2.95, -0.1, 0.18, 0.12);
+    part(new THREE.BoxGeometry(0.56, 1.75, 0.62), bodyMat, 1.2, 2.95, -0.1, 0.18, -0.12);
+    part(new THREE.SphereGeometry(0.56, 14, 10), headMat, 0, 4.62, 0);
+    const sh = new THREE.Mesh(new THREE.CircleGeometry(1.45, 24), new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.36, depthWrite: false }));
+    sh.rotation.x = -Math.PI / 2; sh.position.set(0, 0.03, 0); g.add(sh);
+    g.position.set(pos[0], pos[1], pos[2]);
+    g.rotation.y = yaw;
+    s.add(g);
+    g.updateMatrixWorld(true);
+    return g;
+  };
+
+  const booth = (player.preset || {}).booth || {};
+  const tgt = Array.isArray(booth.targetPos) && booth.targetPos.length === 3 ? booth.targetPos : [0, 0, -14];
+  const casterYaw = stageMode === "duel" ? Math.atan2(-tgt[0], -tgt[2]) : 0;
+  const caster = makeRig([0, 0, 0], casterYaw, 0x1e222e, stageMode === "colossal_scale");
+  let target = null;
+  if (stageMode === "duel") {
+    target = makeRig(tgt, Math.atan2(tgt[0], tgt[2]), 0x2b1f26, false);
+    if (!player.victim) player.victim = target;
+    player.sceneAnchors = player.sceneAnchors || {};
+    if (!player.sceneAnchors.target) player.sceneAnchors.target = new THREE.Vector3(tgt[0], tgt[1] + 3.0, tgt[2]);
+  }
+  player.stageSilhouettes = { mode: stageMode, caster, target };
+  return player.stageSilhouettes;
 }

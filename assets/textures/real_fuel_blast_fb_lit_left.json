@@ -1,0 +1,15 @@
+{
+ "engine": "fx",
+ "recipe": "style_textures",
+ "generator": "kit/vfx/style_textures.py",
+ "frames": 16,
+ "grid": 4,
+ "size": [
+  512,
+  512
+ ],
+ "mode": "OneShot",
+ "of": "real_fuel_blast_fb",
+ "light": "left",
+ "backend": "gpu_cuda"
+}

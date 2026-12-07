@@ -207,6 +207,33 @@ class TestParityPreset(unittest.TestCase):
         self.assertTrue(any("povTilt" in p for p in problems), problems)
         self.assertEqual(sum("groundLift" in p for p in problems), 2, problems)
 
+    def test_slash_split_yutapon_debris_and_stage_modes_validated(self):
+        good = {
+            "version": 3,
+            "duration": 1.4,
+            "booth": {"stage": "duel", "targetPos": [0, 0, -14]},
+            "layers": [
+                {"name": "cut", "kind": "impact", "impactMode": "slash_split", "at": 0.6, "life": 0.08},
+                {"name": "cubes", "kind": "debris", "style": "yutapon", "at": 0.6, "life": 0.7, "count": 12},
+                {"name": "shards", "kind": "debris", "style": "shard", "at": 0.65, "life": 0.6, "count": 8},
+            ],
+        }
+        checked = PG.check_preset(good)
+        self.assertEqual(checked["problems"], [], checked)
+        self.assertEqual(checked["warnings"], [], checked)
+
+        bad = {
+            "version": 3,
+            "duration": 1.0,
+            "booth": {"stage": "stadium_bogus"},
+            "layers": [
+                {"name": "cubes", "kind": "debris", "style": "jelly"},
+            ],
+        }
+        probs = PG.validate_preset(bad)
+        self.assertTrue(any("booth.stage" in p for p in probs), probs)
+        self.assertTrue(any("unsupported debris style" in p for p in probs), probs)
+
 
 class TestPlayerStrictParityAndShells(unittest.TestCase):
     def test_player_strict_parity_guards_are_wired(self):

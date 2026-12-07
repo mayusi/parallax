@@ -62,10 +62,18 @@ def check_preset(preset: Any, spec: dict[str, Any] | None = None) -> dict[str, l
 
     supported_kinds = set(spec.get("supported_kinds") or [])
     supported_mats = set(spec.get("supported_mesh_materials") or [])
-    supported_impact_modes = set(spec.get("impact_modes") or ["flash", "invert", "bw_ink"])
+    supported_impact_modes = set(spec.get("impact_modes") or ["flash", "invert", "bw_ink", "slash_split"])
+    supported_debris_styles = set(spec.get("debris_styles") or ["rock", "yutapon", "shard"])
+    supported_stage_modes = set(spec.get("stage_modes") or ["clean", "combat", "duel", "colossal_scale"])
     banned = spec.get("banned_features") or {}
     warn_rules = spec.get("parity_warnings") or {}
     pov_rules = spec.get("parity_safe_pov_keys") or {}
+
+    booth = preset.get("booth")
+    if isinstance(booth, dict) and booth.get("stage") is not None:
+        st = booth.get("stage")
+        if not isinstance(st, str) or st not in supported_stage_modes:
+            problems.append(f"booth.stage: unsupported stage mode {st!r} (allowed: {sorted(supported_stage_modes)})")
 
     def _check_pov_key(el: dict[str, Any], label: str, kind_name: str, key: str, default_lo: float, default_hi: float) -> None:
         if key not in el or el[key] is None:
@@ -124,6 +132,12 @@ def check_preset(preset: Any, spec: dict[str, Any] | None = None) -> dict[str, l
             _check_pov_key(el, label, "mesh", "povTilt", 0.0, 1.0)
         elif kind == "sprite":
             _check_pov_key(el, label, "sprite", "groundLift", 0.0, 64.0)
+        elif kind == "debris":
+            dst = el.get("style")
+            if dst is not None and (not isinstance(dst, str) or dst not in supported_debris_styles):
+                problems.append(
+                    f"{label}: unsupported debris style {dst!r} (allowed: {sorted(supported_debris_styles)})"
+                )
         elif kind in ("screen", "impact"):
             im = el.get("impactMode")
             if im is not None:

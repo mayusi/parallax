@@ -14,6 +14,7 @@ VfxImpactV2.IMPACT_MODES = {
 	flash = true,
 	invert = true,
 	bw_ink = true,
+	slash_split = true,
 }
 
 -- ---------------------------------------------------------------- 1. Single-coordinator PostStack
@@ -233,12 +234,44 @@ function VfxImpactV2.projectSpeedLines(hitPoint: any, cameraOrSpec: any, opts: a
 	}
 end
 
--- ---------------------------------------------------------------- 3. 1-2f Negative-Flash / B&W Ink / Flash Impact Modes
+-- ---------------------------------------------------------------- 3. 1-2f Negative-Flash / B&W Ink / Flash / Slash-Split Impact Modes
 local function makeColor(r: number, g: number, b: number): any
 	if typeof ~= nil and Color3 ~= nil then
 		return Color3.new(r, g, b)
 	end
 	return { r, g, b }
+end
+
+local function spawnSlashSplitOverlay(tintColor: any): Instance?
+	if typeof == nil or game == nil or Instance == nil then
+		return nil
+	end
+	local ok, gui = pcall(function(): Instance?
+		local runService = game:GetService("RunService")
+		local players = game:GetService("Players")
+		local lp = if runService:IsClient() then players.LocalPlayer else nil
+		local parent: Instance? = if lp then lp:FindFirstChildOfClass("PlayerGui") else game:GetService("StarterGui")
+		if not parent then
+			return nil
+		end
+		local sg = Instance.new("ScreenGui")
+		sg.Name = "KitVfxSlashSplit"
+		sg.IgnoreGuiInset = true
+		sg.DisplayOrder = 1001
+		sg.ResetOnSpawn = false
+		local bar = Instance.new("Frame")
+		bar.Name = "CutSeam"
+		bar.AnchorPoint = Vector2.new(0.5, 0.5)
+		bar.Position = UDim2.fromScale(0.5, 0.5)
+		bar.Size = UDim2.fromScale(1.6, 0.012)
+		bar.Rotation = -33
+		bar.BorderSizePixel = 0
+		bar.BackgroundColor3 = if typeof(tintColor) == "Color3" then tintColor else Color3.new(1, 1, 1)
+		bar.Parent = sg
+		sg.Parent = parent
+		return sg
+	end)
+	return if ok then gui else nil
 end
 
 function VfxImpactV2.triggerFlash(
@@ -253,6 +286,7 @@ function VfxImpactV2.triggerFlash(
 	local active = true
 
 	local grade: { [string]: any }
+	local overlay: Instance? = nil
 	if mode == "bw_ink" or mode == "ink_silhouette" then
 		-- Anime monochrome high-contrast ink silhouette: pure desaturation + crisp contrast snap
 		grade = {
@@ -263,6 +297,18 @@ function VfxImpactV2.triggerFlash(
 			bloomIntensity = 0.35,
 			tintColor = cfg.tintColor or makeColor(1, 1, 1),
 		}
+	elseif mode == "slash_split" then
+		-- 1-2f anime screen-bisecting cut: stark high-contrast pop + diagonal cut-seam bar on live clients
+		local tint = cfg.tintColor or makeColor(1, 1, 1)
+		grade = {
+			contrast = 1.55,
+			saturation = -0.65,
+			brightness = 0.2,
+			exposure = 0.35,
+			bloomIntensity = 1.0,
+			tintColor = tint,
+		}
+		overlay = spawnSlashSplitOverlay(tint)
 	elseif mode == "flash" then
 		-- Crisp white/tinted exposure & brightness pop (capped <= 2 frames)
 		grade = {
@@ -285,6 +331,16 @@ function VfxImpactV2.triggerFlash(
 		}
 	end
 
+	local function cleanupOverlay()
+		if overlay then
+			local g = overlay
+			overlay = nil
+			pcall(function()
+				g:Destroy()
+			end)
+		end
+	end
+
 	stack:push(token, priority, grade)
 	local elapsedFrames = 0
 	return {
@@ -300,6 +356,7 @@ function VfxImpactV2.triggerFlash(
 			elapsedFrames += 1
 			if elapsedFrames >= frames then
 				active = false
+				cleanupOverlay()
 				stack:pop(token)
 			end
 			return active
@@ -307,6 +364,7 @@ function VfxImpactV2.triggerFlash(
 		cancel = function()
 			if active then
 				active = false
+				cleanupOverlay()
 				stack:pop(token)
 			end
 		end,

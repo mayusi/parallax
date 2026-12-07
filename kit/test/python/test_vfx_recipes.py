@@ -146,7 +146,7 @@ class TestVfxRecipes(unittest.TestCase):
 class TestImpactModeParityValidationAndShaders(unittest.TestCase):
     def test_parity_spec_and_gate_validate_impact_mode(self):
         spec = PG.load_spec()
-        self.assertEqual(spec.get("impact_modes"), ["flash", "invert", "bw_ink"])
+        self.assertEqual(spec.get("impact_modes"), ["flash", "invert", "bw_ink", "slash_split"])
 
         good = {
             "layers": [

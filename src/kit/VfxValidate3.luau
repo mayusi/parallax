@@ -91,6 +91,7 @@ local DEBRIS_KEYS = {
 	toon = true,
 	outline = true,
 	floor = true,
+	style = true,
 }
 
 local SPRITE_KINDS =

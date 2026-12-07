@@ -550,8 +550,24 @@ export function setupPostFor(p) {
         void main(){ float bm = blurMix;
           if (dofK > 0.0) { float z = texture2D(depthTex, vUv).x * 2.0 - 1.0; float zl = 2.0 * camNear * camFar / (camFar + camNear - z * (camFar - camNear));
             bm = max(bm, dofK * smoothstep(dofFocus + dofRadius, dofFocus + dofRadius + 60.0, zl)); } // the far field blurs past the in-focus range
-          vec3 c = mix(texture2D(tex, vUv).rgb, texture2D(blurTex, vUv).rgb, bm) + texture2D(bloom, vUv).rgb * bloomK; c = acesFilmic(max(c, 0.0)); c = pow(clamp(c, 0.0, 1.0), vec3(1.0 / 2.2));
-          if (impactMode > 2.5 && impactAmt > 0.0) { // bw_ink: 1-2f crisp monochrome anime ink-silhouette threshold
+          vec2 sUv = vUv;
+          if (impactMode > 3.5 && impactAmt > 0.0) { // slash_split: crisp diagonal opposing UV shear across cut line
+            float cutD0 = vUv.y - 0.65 * vUv.x - 0.175;
+            vec2 cutTan = normalize(vec2(1.0, 0.65));
+            sUv = clamp(vUv + cutTan * (cutD0 >= 0.0 ? 1.0 : -1.0) * (0.014 * impactAmt), 0.0, 1.0);
+          }
+          vec3 c = mix(texture2D(tex, sUv).rgb, texture2D(blurTex, sUv).rgb, bm) + texture2D(bloom, sUv).rgb * bloomK; c = acesFilmic(max(c, 0.0)); c = pow(clamp(c, 0.0, 1.0), vec3(1.0 / 2.2));
+          if (impactMode > 3.5 && impactAmt > 0.0) { // slash_split: 1-2f diagonal anime blade-cut bisecting the frame
+            float cutD = vUv.y - 0.65 * vUv.x - 0.175;
+            float cutDist = abs(cutD) / 1.1927;
+            vec3 punch = clamp((c - 0.5) * 1.45 + 0.5, 0.0, 1.0);
+            if (cutD > 0.0) punch = mix(punch, vec3(1.0) - punch, 0.35 * impactAmt);
+            float glowBand = smoothstep(0.022, 0.003, cutDist);
+            float coreLine = smoothstep(0.0055, 0.001, cutDist);
+            vec3 cutCol = mix(punch, mix(tint, vec3(1.0), 0.35), glowBand * 0.85);
+            cutCol = mix(cutCol, vec3(1.0), coreLine);
+            c = mix(c, cutCol, impactAmt);
+          } else if (impactMode > 2.5 && impactAmt > 0.0) { // bw_ink: 1-2f crisp monochrome anime ink-silhouette threshold
             float ml = dot(c, vec3(0.2126, 0.7152, 0.0722));
             float inkVal = smoothstep(0.26, 0.42, ml);
             c = mix(c, vec3(inkVal) * tint, impactAmt);
@@ -1016,7 +1032,7 @@ export function drawFor(p) {
   u.blurTex.value = p.rtD.texture; u.blurMix.value = Math.min(1, blurSize / 12);
   u.depthTex.value = p.rtScene.depthTexture; u.camNear.value = p.camera.near; u.camFar.value = p.camera.far; u.dofK.value = dofK; u.dofFocus.value = p.world.dofFocus || 30; u.dofRadius.value = 30;
   u.brightness.value = p.post.brightness; u.contrast.value = p.post.contrast; u.saturation.value = p.post.saturation; u.tint.value.copy(p.post.tint);
-  const imCode = p.post.impactMode === "flash" ? 1 : p.post.impactMode === "invert" ? 2 : p.post.impactMode === "bw_ink" ? 3 : 0;
+  const imCode = p.post.impactMode === "flash" ? 1 : p.post.impactMode === "invert" ? 2 : p.post.impactMode === "bw_ink" ? 3 : p.post.impactMode === "slash_split" ? 4 : 0;
   u.impactMode.value = imCode;
   u.impactAmt.value = imCode ? Math.min(1, Math.max(0, p.post.impactAmt == null ? 1 : p.post.impactAmt)) : 0;
   r.setRenderTarget(null); r.render(p.postScene, p.postCam);

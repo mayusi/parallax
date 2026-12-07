@@ -5,6 +5,7 @@ local IMPACT_MODES: { [string]: boolean } = {
 	flash = true,
 	invert = true,
 	bw_ink = true,
+	slash_split = true,
 }
 
 local LETTERING_RANGES: { [string]: { number } } = {
@@ -190,13 +191,13 @@ function ValidateScreen.check(ctx: any, kind: string, p: string, el: any, life: 
 		end
 		if el.impactMode ~= nil then
 			if type(el.impactMode) ~= "string" or not IMPACT_MODES[el.impactMode] then
-				err(p .. ".impactMode", 'impactMode must be "flash" | "invert" | "bw_ink"')
+				err(p .. ".impactMode", 'impactMode must be "flash" | "invert" | "bw_ink" | "slash_split"')
 			end
 		end
 	elseif kind == "impact" then
 		if el.impactMode ~= nil then
 			if type(el.impactMode) ~= "string" or not IMPACT_MODES[el.impactMode] then
-				err(p .. ".impactMode", 'impactMode must be "flash" | "invert" | "bw_ink"')
+				err(p .. ".impactMode", 'impactMode must be "flash" | "invert" | "bw_ink" | "slash_split"')
 			end
 		end
 		if

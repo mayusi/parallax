@@ -4,7 +4,7 @@ import { numAt, rgb, colorAt } from "../curves.js";
 import { texture } from "./sprite.js";
 import { onomatopoeia, frameDraw } from "../post.js";
 
-export const IMPACT_MODES = Object.freeze(["flash", "invert", "bw_ink"]);
+export const IMPACT_MODES = Object.freeze(["flash", "invert", "bw_ink", "slash_split"]);
 // Hard cap on stylized full-screen impactMode bursts (<= 2 frames at 24fps, matching VfxImpactV2.MAX_FLASH_FRAMES)
 export const MAX_IMPACT_MODE_SEC = 0.085;
 

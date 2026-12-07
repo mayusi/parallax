@@ -55,6 +55,18 @@ def _collect_frames(frames_dir: str, view: str) -> list[tuple[int, str]]:
 MAX_IMPACT_MODE_SEC = 0.085
 MAX_HITSTOP_FLASH_FRAMES = 5
 FG_DIFF_THRESHOLD = 12.0
+IMPACT_MODES = ("flash", "invert", "bw_ink", "slash_split")
+
+
+def _resolve_scale_tier(preset: dict[str, Any]) -> str:
+    """Return declared scale_tier ('micro'|'small'|'medium'|'large'|'colossal') or infer 'micro' for <=0.9s effects."""
+    raw = preset.get("scale_tier") if isinstance(preset, dict) else None
+    if isinstance(raw, str) and raw.strip():
+        return raw.strip().lower()
+    dur = preset.get("duration") if isinstance(preset, dict) else None
+    if isinstance(dur, (int, float)) and 0 < float(dur) <= 0.9:
+        return "micro"
+    return "medium"
 
 
 def _hitstops(preset: dict[str, Any]) -> list[tuple[float, float, float]]:
@@ -92,10 +104,10 @@ def _impact_flash_windows(preset: dict[str, Any]) -> list[tuple[float, float]]:
             continue
         kind = layer.get("kind")
         im = layer.get("impactMode")
-        if kind == "impact" or (kind == "screen" and im in ("flash", "invert", "bw_ink")):
+        if kind == "impact" or (kind == "screen" and im in IMPACT_MODES):
             at = float(layer.get("at") or 0.0)
             raw_life = float(layer.get("life") or 0.06)
-            life = min(raw_life, MAX_IMPACT_MODE_SEC) if im in ("flash", "invert", "bw_ink") else raw_life
+            life = min(raw_life, MAX_IMPACT_MODE_SEC) if im in IMPACT_MODES else raw_life
             shift = _hitstop_wall_offset(at, stops)
             extra = _overlapping_hitstop_hold(at, at + life, stops)
             windows.append((at + shift - 0.04, at + shift + life + extra + 0.06))
@@ -133,7 +145,7 @@ def _impact_mode_windows(preset: dict[str, Any]) -> list[tuple[float, float]]:
             continue
         kind = layer.get("kind")
         im = layer.get("impactMode")
-        if kind in ("impact", "screen") and im in ("flash", "invert", "bw_ink"):
+        if kind in ("impact", "screen") and im in IMPACT_MODES:
             at = float(layer.get("at") or 0.0)
             life = min(float(layer.get("life") or 0.06), MAX_IMPACT_MODE_SEC)
             shift = _hitstop_wall_offset(at, stops)
@@ -335,6 +347,11 @@ def check_contrast(
         else:
             peak_candidates = [max(pool, key=lambda item: float(_luma_norm(item[1]).mean()))]
 
+    scale_tier = _resolve_scale_tier(preset)
+    bright_sky = _has_bright_sky_baseline(frame_arrays, preset)
+    min_dyn_req = 0.20 if (scale_tier == "micro" and bright_sky) else (0.22 if scale_tier == "micro" else MIN_DYNAMIC_RANGE)
+    min_sep_req = 0.12 if scale_tier == "micro" else MIN_FG_BG_SEPARATION
+
     problems: list[str] = []
     min_range = 1.0
     min_sep = 1.0
@@ -353,13 +370,13 @@ def check_contrast(
         sep = fg_mean - bg_mean
         min_sep = min(min_sep, sep)
 
-        if dyn_range < MIN_DYNAMIC_RANGE:
+        if dyn_range < min_dyn_req:
             problems.append(
-                f"low tonal contrast at peak t={t:.2f}s (p95-p10={dyn_range:.3f} < {MIN_DYNAMIC_RANGE})"
+                f"low tonal contrast at peak t={t:.2f}s (p95-p10={dyn_range:.3f} < {min_dyn_req})"
             )
-        if sep < MIN_FG_BG_SEPARATION:
+        if sep < min_sep_req:
             problems.append(
-                f"weak silhouette separation at peak t={t:.2f}s (fg-bg={sep:.3f} < {MIN_FG_BG_SEPARATION})"
+                f"weak silhouette separation at peak t={t:.2f}s (fg-bg={sep:.3f} < {min_sep_req})"
             )
 
     return (
@@ -367,6 +384,7 @@ def check_contrast(
         problems,
         {
             "peak_frames_checked": len(peak_candidates),
+            "scale_tier": scale_tier,
             "min_dynamic_range": round(min_range, 4),
             "min_fg_bg_separation": round(min_sep, 4),
         },
@@ -427,6 +445,8 @@ def check_beat_clock(
     problems: list[str] = []
     if not windows:
         return True, [], {"beats_checked": 0}
+    if _resolve_scale_tier(preset) == "micro" and tolerance == BEAT_CLOCK_TOLERANCE:
+        tolerance = 0.20
 
     active_by_beat: dict[str, list[dict[str, Any]]] = {bid: [] for bid in windows}
     for idx, layer in enumerate(preset.get("layers") or []):

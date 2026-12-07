@@ -110,6 +110,16 @@ ValidateSchema.SHAPES = { Box = true, Sphere = true, Cylinder = true, Disc = tru
 ValidateSchema.IN_OUT = { Outward = true, Inward = true, InAndOut = true }
 ValidateSchema.FLIP_MODES = { Loop = true, OneShot = true, PingPong = true, Random = true }
 ValidateSchema.GRIDS = { ["2x2"] = 2, ["4x4"] = 4, ["8x8"] = 8 }
+ValidateSchema.DEBRIS_STYLES = { rock = true, yutapon = true, shard = true }
+ValidateSchema.SCALE_TIERS = { micro = true, small = true, medium = true, large = true, colossal = true }
+ValidateSchema.ART_STYLES = {
+	realistic_pbr = true,
+	anime_sakuga = true,
+	sumi_ink = true,
+	scifi_holo = true,
+	avant_garde = true,
+}
+ValidateSchema.BOOTH_STAGES = { clean = true, combat = true, duel = true, colossal_scale = true }
 ValidateSchema.PARTICLES_ERROR = 1500
 ValidateSchema.PARTICLES_WARN = 800
 
@@ -456,6 +466,41 @@ function ValidateSchema.checkHeader(ctx: any, preset: any): (boolean, string, nu
 						"span: the preset seconds of impact frames the hold plays through, 0.02..hold (span < hold = the frames linger in slow motion)"
 					)
 				end
+			end
+		end
+	end
+	if preset.scale_tier ~= nil then
+		if type(preset.scale_tier) ~= "string" or not ValidateSchema.SCALE_TIERS[preset.scale_tier] then
+			err("scale_tier", 'scale_tier must be "micro" | "small" | "medium" | "large" | "colossal"')
+		end
+	end
+	if preset.art_style ~= nil then
+		if type(preset.art_style) ~= "string" or not ValidateSchema.ART_STYLES[preset.art_style] then
+			err(
+				"art_style",
+				'art_style must be "realistic_pbr" | "anime_sakuga" | "sumi_ink" | "scifi_holo" | "avant_garde"'
+			)
+		end
+	end
+	if preset.gameplay_role ~= nil then
+		if type(preset.gameplay_role) ~= "string" or preset.gameplay_role == "" then
+			err("gameplay_role", "gameplay_role must be a non-empty string")
+		end
+	end
+	if preset.booth ~= nil then
+		if type(preset.booth) ~= "table" then
+			err("booth", "booth must be a table")
+		else
+			if preset.booth.stage ~= nil then
+				if type(preset.booth.stage) ~= "string" or not ValidateSchema.BOOTH_STAGES[preset.booth.stage] then
+					err("booth.stage", 'booth.stage must be "clean" | "combat" | "duel" | "colossal_scale"')
+				end
+			end
+			if preset.booth.targetPos ~= nil and not isVec(preset.booth.targetPos) then
+				err("booth.targetPos", "booth.targetPos must be [x, y, z]")
+			end
+			if preset.booth.hideMarkers ~= nil and type(preset.booth.hideMarkers) ~= "boolean" then
+				err("booth.hideMarkers", "booth.hideMarkers must be true or false")
 			end
 		end
 	end

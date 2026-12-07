@@ -352,6 +352,12 @@ function ValidateMesh.check(
 		if el.shape ~= nil and el.shape ~= "rock" and el.shape ~= "block" then
 			err(p .. ".shape", "shape: rock (faceted stones, built at runtime) | block (the default)")
 		end
+		if el.style ~= nil and (type(el.style) ~= "string" or not Schema.DEBRIS_STYLES[el.style]) then
+			err(p .. ".style", 'style: "rock" | "yutapon" | "shard"')
+		end
+		if el.outline ~= nil then
+			ctx.color(p .. ".outline", el.outline)
+		end
 		if el.floor ~= nil and el.floor ~= "hit" and el.floor ~= "world" then
 			err(
 				p .. ".floor",

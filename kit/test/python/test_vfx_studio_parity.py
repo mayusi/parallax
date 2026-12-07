@@ -162,6 +162,34 @@ class TestShowcaseHelpersAndCleanMode(unittest.TestCase):
         url_day = SC.build_record_url("pulsar_star", ["hero"], port=8123, fps=24, clean=True, sky="day")
         self.assertIn("&sky=day&clean=1", url_day)
 
+        url_stage = SC.build_record_url("parry_demo", ["hero"], port=8123, fps=24, clean=True, stage="duel")
+        self.assertIn("&stage=duel&clean=1", url_stage)
+
+    def test_build_play_bundle_bundles_fractures_and_seq(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            eff_dir = os.path.join(tmp, "effects")
+            play_dir = os.path.join(tmp, "play")
+            os.makedirs(os.path.join(eff_dir, "fractures"))
+            os.makedirs(os.path.join(eff_dir, "meshes"))
+            with open(os.path.join(eff_dir, "fractures", "slab_a.json"), "w", encoding="utf-8") as fh:
+                json.dump({"size": [6, 6, 0.5], "pieces": []}, fh)
+            with open(os.path.join(eff_dir, "meshes", "wave_seq.json"), "w", encoding="utf-8") as fh:
+                json.dump({"cols": 2, "rows": 2, "frames": []}, fh)
+
+            preset = {
+                "version": 3,
+                "duration": 1.2,
+                "booth": {"stage": "combat"},
+                "layers": [
+                    {"name": "deb", "kind": "debris", "pieces": "slab_a", "style": "yutapon"},
+                    {"name": "ms", "kind": "mesh", "shape": "seq", "params": {"seq": "wave_seq"}},
+                ],
+            }
+            out_path = SC.build_play_bundle("demo_fx", preset, effects_dir=eff_dir, play_dir=play_dir)
+            bundle = json.load(open(out_path, encoding="utf-8"))
+            self.assertIn("slab_a", bundle["fractures"])
+            self.assertIn("wave_seq", bundle["seq"])
+
     def test_build_night_vs_day_strip(self):
         with tempfile.TemporaryDirectory() as tmp:
             night_dir = os.path.join(tmp, "night_play")

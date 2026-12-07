@@ -19,7 +19,7 @@ import {
 } from "./layers/impact.js";
 import {
   configureWorldRules, BeamLayer, DecalLayer, LightLayer, DebrisLayerBase, TrailLayer,
-  SwarmLayerBase, LensLayer, CraterLayerBase, WorldLayer, hideLayer,
+  SwarmLayerBase, LensLayer, CraterLayerBase, WorldLayer, hideLayer, buildStageSilhouettes,
 } from "./layers/world.js";
 import {
   configurePostRules, setupPostFor, frameDataFor, noFrameObjectsFor, envMapFor, subjectMaskFor,
@@ -742,6 +742,8 @@ export class Player {
     const moon = new THREE.Mesh(new THREE.SphereGeometry(10, 16, 12), new THREE.MeshBasicMaterial({ color: 0x8c8c9c, fog: false })); moon.position.set(-250, 160, -500); if (!day && !this.cleanMode) s.add(moon);
     this.victim = null; this.sceneAnchors = {};
     if (this.bundle && this.bundle.scene) this.buildScene(this.bundle.scene);
+    this.stageMode = Q.stage || (((this.preset || {}).booth || {}).stage || "clean");
+    if (this.stageMode !== "clean") buildStageSilhouettes(this, this.stageMode);
   }
   buildScene(sc) {
     const s = this.scene, a = sc.arena || {}, size = a.size || 24, c = a.center || [0, 0, 0], curb = a.curb || {};

@@ -280,6 +280,36 @@ class TestLookGate(unittest.TestCase):
         )
         self.assertEqual(res["status"], "pass", res)
 
+    def test_micro_scale_tier_daylight_contrast_and_slash_split_exemption(self):
+        day_empty = np.full((90, 160, 3), 150.0, dtype=np.float64)
+        day_empty[:36, :, :] = [215.0, 230.0, 245.0]
+        # Crisp micro parry spark in daylight: p95-p10 ~ 0.24 (between 0.20 micro min and 0.28 large min)
+        day_micro = day_empty.copy()
+        day_micro[38:56, 70:96, :] = [45.0, 38.0, 28.0]
+        day_micro[42:52, 76:90, :] = [248.0, 195.0, 52.0]
+        cut_frame = np.full((90, 160, 3), 245.0, dtype=np.float64)
+        cut_frame[40:50, 74:86, :] = 10.0
+
+        preset = {
+            "version": 3,
+            "scale_tier": "micro",
+            "duration": 0.55,
+            "booth": {"sky": "day"},
+            "hits": [0.15],
+            "layers": [
+                {"name": "split", "kind": "impact", "impactMode": "slash_split", "at": 0.15, "life": 0.06},
+                {"name": "spark", "kind": "sprite", "at": 0.12, "life": 0.35},
+            ],
+        }
+        res = LG.evaluate(
+            preset,
+            frame_arrays=[(0.0, day_empty), (0.15, cut_frame), (0.25, day_micro), (0.5, day_empty)],
+            fps=24.0,
+        )
+        self.assertEqual(res["status"], "pass", res)
+        checks = {c["name"]: c for c in res["checks"]}
+        self.assertEqual(checks["value_contrast"]["scale_tier"], "micro")
+
 
 if __name__ == "__main__":
     unittest.main()

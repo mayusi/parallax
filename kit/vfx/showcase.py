@@ -124,6 +124,7 @@ def build_record_url(
     fps: int,
     clean: bool = False,
     sky: str | None = None,
+    stage: str | None = None,
 ) -> str:
     """Build the headless browser player recording URL."""
     view_list = ",".join(views)
@@ -134,6 +135,8 @@ def build_record_url(
     )
     if sky:
         url += f"&sky={sky}"
+    if stage and stage != "clean":
+        url += f"&stage={stage}"
     if clean:
         url += "&clean=1"
     return url
@@ -527,6 +530,60 @@ def build_play_bundle(
         except (OSError, ValueError):
             calibration = None
 
+    # Bundle referenced fracture.py Voronoi slabs, meshseq sequences, point clouds, and vector fields
+    fractures: dict[str, Any] = {}
+    seq_meshes: dict[str, Any] = {}
+    points_clouds: dict[str, Any] = {}
+    fields_map: dict[str, Any] = {}
+
+    def _load_first_json(candidates: list[str]) -> Any | None:
+        for cand in candidates:
+            if os.path.isfile(cand):
+                try:
+                    return json.load(open(cand, encoding="utf-8"))
+                except (OSError, ValueError):
+                    continue
+        return None
+
+    for el in expanded_preset.get("layers") or []:
+        if not isinstance(el, dict):
+            continue
+        pieces_name = el.get("pieces")
+        if isinstance(pieces_name, str) and pieces_name and pieces_name not in fractures:
+            doc = _load_first_json([
+                os.path.join(effects_dir, "fractures", f"{pieces_name}.json"),
+                os.path.join(effects_dir, "meshes", f"{pieces_name}.json"),
+                os.path.join("build", "vfx", "fracture", f"{pieces_name}.json"),
+                os.path.join("build", "meshes", f"{pieces_name}.json"),
+            ])
+            if doc is not None:
+                fractures[pieces_name] = doc
+        params = el.get("params")
+        if el.get("shape") == "seq" and isinstance(params, dict) and isinstance(params.get("seq"), str):
+            sname = params["seq"]
+            if sname and sname not in seq_meshes:
+                doc = _load_first_json([
+                    os.path.join(effects_dir, "seq", f"{sname}.json"),
+                    os.path.join(effects_dir, "meshes", f"{sname}.json"),
+                    os.path.join("build", "meshes", f"{sname}.json"),
+                ])
+                if doc is not None:
+                    seq_meshes[sname] = doc
+        cloud = el.get("cloud")
+        if isinstance(cloud, dict) and isinstance(cloud.get("name"), str):
+            cname = cloud["name"]
+            if cname and cname not in points_clouds:
+                doc = _load_first_json([os.path.join(effects_dir, "points", f"{cname}.json")])
+                if doc is not None:
+                    points_clouds[cname] = doc
+        fld = el.get("field")
+        if isinstance(fld, dict) and isinstance(fld.get("name"), str):
+            fname = fld["name"]
+            if fname and fname not in fields_map:
+                doc = _load_first_json([os.path.join(effects_dir, "fields", f"{fname}.json")])
+                if doc is not None:
+                    fields_map[fname] = doc
+
     bundle = {
         "name": preset_name,
         "preset": expanded_preset,
@@ -535,6 +592,10 @@ def build_play_bundle(
         "views": views,
         "motion": booth.get("motion") or {},
         "shells": shells,
+        "fractures": fractures,
+        "seq": seq_meshes,
+        "points": points_clouds,
+        "fields": fields_map,
         "calibration": calibration,
     }
     out_path = os.path.join(play_dir, f"{preset_name}.json")
@@ -569,6 +630,7 @@ def record_views(
     timeout: int = 300,
     sky: str | None = None,
     run_name: str | None = None,
+    stage: str | None = None,
 ) -> dict[str, Any]:
     """Start ephemeral capture.py serve and record all views via headless Edge/Chrome."""
     browser_bin = find_browser()
@@ -608,7 +670,7 @@ def record_views(
             srv.kill()
         return {"ok": False, "error": f"capture server failed to start on port {port}: {err}"}
 
-    url = build_record_url(preset_name, views, port=port, fps=fps, clean=clean, sky=sky)
+    url = build_record_url(preset_name, views, port=port, fps=fps, clean=clean, sky=sky, stage=stage)
     prof = tempfile.mkdtemp(prefix="showcase_br_")
     br = subprocess.Popen(
         [
@@ -757,12 +819,13 @@ def run_showcase(
                 expanded_preset = preset_doc
 
     views = resolve_views(expanded_preset)
+    stage_mode = str(((expanded_preset.get("booth") or {}).get("stage") or "clean")).strip()
     frames_dir = os.path.join(booth_dir, f"{preset_name}_play")
 
     # 2. Record all configured views (unless --skip-record)
     if not skip_record:
         build_play_bundle(preset_name, expanded_preset, effects_dir=effects_dir)
-        rec = record_views(preset_name, views, port=port, fps=fps, clean=clean, booth_dir=booth_dir)
+        rec = record_views(preset_name, views, port=port, fps=fps, clean=clean, booth_dir=booth_dir, stage=stage_mode)
         gates["record"] = {"ok": rec["ok"], "views": views, "clean": clean, "url": rec.get("url"), "error": rec.get("error")}
         if not rec["ok"]:
             return {
@@ -880,6 +943,7 @@ def run_showcase(
                 booth_dir=booth_dir,
                 sky=sky_name,
                 run_name=f"{sky_bundle_name}_play",
+                stage=stage_mode,
             )
             gates[f"record_{sky_name}"] = {"ok": srec["ok"], "sky": sky_name, "url": srec.get("url"), "error": srec.get("error")}
             if not srec["ok"]:
