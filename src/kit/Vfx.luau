@@ -27,6 +27,7 @@ local VfxCompose = require("./VfxCompose")
 local VfxMesh = require("./VfxMesh")
 local VfxNet = require("./VfxNet")
 local VfxPool = require("./VfxPool")
+local VfxSequence = require("./VfxSequence")
 local VfxShells = require("./VfxShells")
 local VfxStage = require("./VfxStage")
 local VfxValidate = require("./VfxValidate")
@@ -1506,6 +1507,11 @@ function Vfx.fps(): number
 	return VfxStage.fps()
 end
 
+function Vfx.playSequence(steps: any, opts: any?)
+	return VfxSequence.play(steps, opts)
+end
+
+Vfx.Sequence = VfxSequence
 Vfx.REMOTE_NAME = REMOTE_NAME
 
 return Vfx

@@ -119,7 +119,7 @@ ValidateSchema.ART_STYLES = {
 	scifi_holo = true,
 	avant_garde = true,
 }
-ValidateSchema.BOOTH_STAGES = { clean = true, combat = true, duel = true, colossal_scale = true }
+ValidateSchema.BOOTH_STAGES = { clean = true, combat = true, duel = true, colossal_scale = true, wall_test = true }
 ValidateSchema.PARTICLES_ERROR = 1500
 ValidateSchema.PARTICLES_WARN = 800
 
@@ -493,7 +493,10 @@ function ValidateSchema.checkHeader(ctx: any, preset: any): (boolean, string, nu
 		else
 			if preset.booth.stage ~= nil then
 				if type(preset.booth.stage) ~= "string" or not ValidateSchema.BOOTH_STAGES[preset.booth.stage] then
-					err("booth.stage", 'booth.stage must be "clean" | "combat" | "duel" | "colossal_scale"')
+					err(
+						"booth.stage",
+						'booth.stage must be "clean" | "combat" | "duel" | "colossal_scale" | "wall_test"'
+					)
 				end
 			end
 			if preset.booth.targetPos ~= nil and not isVec(preset.booth.targetPos) then

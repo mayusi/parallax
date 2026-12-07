@@ -41,7 +41,8 @@
     "clean",
     "combat",
     "duel",
-    "colossal_scale"
+    "colossal_scale",
+    "wall_test"
   ],
   "banned_features": {
     "mesh.erode": "Roblox ignores per-vertex alpha on runtime meshes; use a baked dissolve flipbook via kit/vfx/dissolve.py instead.",

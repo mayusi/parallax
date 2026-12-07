@@ -8,37 +8,56 @@
   frame SSIM/luminance/p95/clip checks, diff strips, looping side-by-side Browser-vs-Studio GIFs, and `--calibrate`
   ACES/Bloom adjustment advice. `kit/vfx/player/player.js` runs `strictParity` by default (suppressing mesh vertex
   alpha, MeshLayer `AdditiveBlending`, and untextured-surface `TextureID` alpha).
-- **Multi-POV parity & 1-command clean showcase:** `edgeFade`, `povTilt`, and `groundLift` implemented identically
-  across Three.js and Roblox Luau (`VfxStage`); cinema-clean showcase mode (`?clean=1` / `booth.hideMarkers`) and
-  `lune run parallax vfx showcase <preset> --clean` (`kit/vfx/showcase.py` + `gif_showcase.py`) automating gates,
-  4-POV recording, `look_gate`, animated GIFs, and 4-beat collages.
-- **16 canonical static `VfxShells` (OBJ / GLB / FBX + Rojo & Open Cloud sync):** `kit/vfx/shell_library.py` exports
-  all 16 double-sided UV-`[0, 1]` combat/anime shells (`--format obj|glb|fbx|all`), `kit/engines/roblox/vfx/manifest.py`
-  emits Rojo 7-valid `src/vfx/VfxShells.model.json` (mounted at `ReplicatedStorage.VfxShells` in
-  `default.project.json`, with `--verify-ids` and `--strict-publish`), `kit/cmd/upload.luau` discovers
-  `build/shells/*.fbx` and auto-syncs `assets/effects/_shells.json` + `VfxShells.model.json`, and `src/kit/Vfx.luau` /
-  `kit/vfx/booth.luau` auto-bind `ReplicatedStorage.VfxShells`.
-- **Zero-GC runtime pooling, 4-tier LOD, `VfxImpactV2`, and `VfxInteract`:** `src/kit/VfxPool.luau` + `VfxShells.luau`
-  + `VfxStage.luau` pool `Part`, `Attachment`, `ParticleEmitter`, `PointLight`, `Beam`, and per-shell `MeshPart` clones
-  with rolling FPS EMA + distance LOD (`hero` 60 Hz, `mid` 30 Hz, `low` 15 Hz, `culled` 0 Hz via `VfxPool.shouldStep`)
-  and multi-caster stress tests (`kit/test/spec/vfxstress.spec.luau`). `VfxImpactV2` adds a single shared `PostStack`,
-  world-projected `speedLines`, and LOD-gated Glass `distortion`; `VfxInteract` wires `raycast`/`onHit` beams,
-  `alignNormal` decals/craters, and `groundConform` meshes/trails.
-- **GPU CUDA volumetric `sim_fx`, 3D water/liquid & `look_gate`:** `kit/vfx/sim_fx.py` supports PyTorch CUDA (`--gpu`
-  bridging to `gpusim.py`, proven on NVIDIA RTX GPUs) with deterministic CPU fallback, outputting normal maps plus
-  5-direction `lit_variant` flipbooks (`top`/`left`/`right`/`back`/`front`). `kit/vfx/water.py --v3` and
-  `kit/vfx/liquid.py --v3` delegate to `sim_fx` for breakaway crest spray and 3D radial liquid crown meshes + 4-yaw
-  Fresnel/specular impostors. `kit/vfx/look_gate.py` guards recordings against whiteout, low contrast, and
-  saturation-burn / pastel washout.
+- **Multi-POV parity, stage arenas, fight reels & 1-command Night + Daylight showcase:** `edgeFade`, `povTilt`, and
+  `groundLift` implemented identically across Three.js and Roblox Luau (`VfxStage`); cinema-clean showcase mode
+  (`?clean=1` / `booth.hideMarkers`) with `booth.stage` arenas (`clean`, `combat`, `duel`, `colossal_scale`,
+  `wall_test` concrete obstacle wall with `raycast: true` beam clamping and vertical wall-normal decals);
+  `lune run parallax vfx showcase <preset> --clean --skies night,day` (`kit/vfx/showcase.py` + `gif_showcase.py`)
+  automating gates, strict `seq`/`fields`/`points`/`fractures` bundling, 4-POV + Daylight recording, `look_gate`,
+  looping GIFs, 4-beat collages, and Night-vs-Daylight plates; plus `kit/vfx/sequence_showcase.py` for continuous
+  chained multi-skill combat fight reels with post-record state-leak auditing.
+- **25 canonical degenerate-free static `VfxShells` (OBJ / GLB / binary FBX + Rojo & Open Cloud sync):**
+  `kit/vfx/shell_library.py` exports all 25 double-sided UV-`[0, 1]` combat/anime shells (`--format obj|glb|fbx|all`,
+  with `degenerate_tris == 0` enforced in `verify_registry()` so lit `Glass`/`SmoothPlastic` domes never emit `NaN`
+  pole normals), `kit/engines/roblox/vfx/manifest.py` emits Rojo 7-valid `src/vfx/VfxShells.model.json` (mounted at
+  `ReplicatedStorage.VfxShells` in `default.project.json`, with `--verify-ids` and `--strict-publish`),
+  `kit/cmd/upload.luau` discovers `build/shells/*.fbx` and auto-syncs `assets/effects/_shells.json` +
+  `VfxShells.model.json`, and `src/kit/Vfx.luau` / `kit/vfx/booth.luau` auto-bind `ReplicatedStorage.VfxShells`.
+- **Zero-GC runtime pooling, 4-tier LOD, `VfxImpactV2`, `VfxInteract` & `VfxSequence`:** `src/kit/VfxPool.luau` +
+  `VfxShells.luau` + `VfxStage.luau` pool `Part`, `Attachment`, `ParticleEmitter`, `PointLight`, `Beam`, and per-shell
+  `MeshPart` clones with rolling FPS EMA + distance LOD (`hero` 60 Hz, `mid` 30 Hz, `low` 15 Hz, `culled` 0 Hz via
+  `VfxPool.shouldStep`) and multi-caster stress tests (`kit/test/spec/vfxstress.spec.luau`). `VfxImpactV2` adds a single
+  shared `PostStack`, anime/manga `impactMode` variants (`bw_ink`, `invert`, `flash`, `slash_split`), world-projected
+  `speedLines`, and LOD-gated Glass `distortion`; `VfxInteract` wires `raycast`/`onHit` wall-clamping beams,
+  `alignNormal` decals/craters, and `groundConform` meshes/trails; `StageDebris` adds toon-outlined Yutapon cubes
+  (`debris.style: "yutapon"`); and `src/kit/VfxSequence.luau` (`Vfx.playSequence` + `kit/test/spec/vfxsequence.spec.luau`)
+  chains timed multi-preset combat sequences with zero leaked handles/PostStack holders and `VfxPool` reuse tracking.
+- **Creative Director v2, parity-safe `animepass.py`, `recipes.py` & 128+ multi-style textures:** `kit/vfx/director.py`
+  tracks 5 scale tiers (`micro`, `small`, `medium`, `large`, `colossal`), 5 art styles (`realistic_pbr`,
+  `anime_sakuga`, `sumi_ink`, `scifi_holo`, `avant_garde`), and 14 gameplay roles via `coverage`, `suggest`, and
+  `lint` (including `realistic_pbr` discipline checks); `kit/vfx/animepass.py` emits stepped cel/outline stylization
+  with zero banned `erode` keys; `kit/vfx/recipes.py` supplies reusable layer recipes; and `kit/vfx/style_textures.py`
+  (36 PBR/Sakuga/Flow/Sumi/Cyber/Glass textures) joins `magic_textures.py`, `archetype_textures.py`, and RTX CUDA
+  `combat_sim_textures.py` for 128+ registered textures.
+- **GPU CUDA volumetric `sim_fx`, 3D water/liquid, baked physics/Geonodes caches & `look_gate`:** `kit/vfx/sim_fx.py`
+  supports PyTorch CUDA (`--gpu` bridging to `gpusim.py`, proven on NVIDIA RTX GPUs) with deterministic CPU fallback,
+  outputting normal maps plus 5-direction `lit_variant` flipbooks (`top`/`left`/`right`/`back`/`front`).
+  `kit/vfx/water.py --v3` and `kit/vfx/liquid.py --v3` delegate to `sim_fx` for breakaway crest spray and 3D radial
+  liquid crown meshes + 4-yaw Fresnel/specular impostors. Seven baked simulation/procedural caches (`sand.py`,
+  `cloth.py`/`pbd.py`, `soft.py`, Blender 5.2.2 LTS `geonodes.py` ripple + scatter, `points.py` + `field.py`) and 2 real
+  `fracture.py` Voronoi slabs ship under `assets/effects/{seq,points,fields,fractures}/`. `kit/vfx/look_gate.py` guards
+  Night and Daylight recordings against whiteout, low contrast, and saturation-burn / pastel washout.
 - **Simple Combat Fast-Track & per-preset VFX clocks:** declaring `"tier": "simple"` bypasses multi-beat `sceneGate`,
   `methodsGate`, and `stagesGate` in `kit/cmd/content.luau` while keeping `VfxValidate`, `parityGate`, caps, and
   `look_gate` active; `lanecheck.py --per-preset` keeps expired VFX clocks from blocking unrelated presets.
 - **Engine-neutral VFX core seam:** `kit/core/vfx/ir.py` (`schema: 1` neutral IR with zero Roblox identifiers), cleanly
   separating core VFX validation/parity/shells from Roblox target emitters in `kit/engines/roblox/vfx/`.
-- **Showcase VFX packs (100% original, MIT-safe):** hybrid 3D-mesh + 4×4-flipbook `pulsar_star`, the Arcane Sovereign
-  4-spell magic circle pack (`celestial_orrery_seal`, `abyssal_eclipse_cataclysm`, `tempest_seraph_judgment`,
-  `solaris_cathedral_nova` + `kit/vfx/magic_textures.py`), and the GPU/water/blade texture forge
-  (`kit/vfx/combat_sim_textures.py`).
+- **34-preset multi-style & multi-scale VFX showcase portfolio (100% original, MIT-safe):** spans **5/5 scale tiers**,
+  **5/5 art styles**, **14/14 gameplay roles**, **18/18 layer kinds**, and **0 unused technique keys** — including
+  hybrid `pulsar_star`, the Arcane Sovereign 4-spell magic pack, Waves A/B combat packs, Wave 1 realistic/sakuga/sumi-e
+  showcase, Wave 2 stained-glass/cyber/healing/dragon/aura/120-stud colossal showcase, Wave 3 sand/cloth/soft/Blender
+  5.2 Geonodes/constellation/monsoon showcase, and Wave 4 volcanic fissure advance, celestial lance sky barrage, and
+  `wall_test` breach beam impact.
 
 ### Changed
 - **Modular Luau & JS decomposition:** decomposed `src/kit/VfxStage.luau` and `src/kit/VfxValidate3.luau` into cohesive

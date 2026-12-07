@@ -7,6 +7,26 @@ import { CAL, texture } from "./sprite.js";
 const worldRules = { SHAPES: BASE_SHAPES };
 export function configureWorldRules(rules) { Object.assign(worldRules, rules); }
 
+export function traceStageObstacles(player, p0, p1) {
+  const obs = player && Array.isArray(player.stageObstacles) ? player.stageObstacles : null;
+  if (!obs || !obs.length) return null;
+  let bestT = 2, bestHit = null;
+  for (const w of obs) {
+    if (!w || w.kind !== "wall") continue;
+    const dz = p1.z - p0.z;
+    if (Math.abs(dz) < 1e-6) continue;
+    const t = (w.z - p0.z) / dz;
+    if (t <= 0 || t > 1 || t >= bestT) continue;
+    const hx = p0.x + (p1.x - p0.x) * t;
+    const hy = p0.y + (p1.y - p0.y) * t;
+    if (hx >= w.minX && hx <= w.maxX && hy >= w.minY && hy <= w.maxY) {
+      bestT = t;
+      bestHit = { point: new THREE.Vector3(hx, hy, w.z), normal: w.normal.clone(), t };
+    }
+  }
+  return bestHit;
+}
+
 // ---------------------------------------------------------------- beams: a ribbon strip; texture V runs along the beam
 export class BeamLayer {
   constructor(player, el) {
@@ -55,7 +75,12 @@ export class BeamLayer {
     const u = (t - at) / life, alive = t >= at && u <= 1;
     for (const s of this.strips) s.mesh.visible = alive;
     if (!alive) return 0;
-    const p0 = p.worldPoint(el.from), p1 = p.worldPoint(el.to);
+    const p0 = p.worldPoint(el.from);
+    let p1 = p.worldPoint(el.to);
+    if (el.raycast === true || el.clampToWall === true) {
+      const hit = traceStageObstacles(p, p0, p1);
+      if (hit) p1 = hit.point;
+    }
     const grow = el.grow ? ease((t - at) / el.grow, el.growEase) : 1;
     const w = numAt(el.width == null ? 1 : el.width, u, 1) * p.scale;
     const vis = 1 - numAt(el.fade, u, 0);
@@ -106,7 +131,7 @@ export class BeamLayer {
 export class DecalLayer {
   constructor(player, el) {
     this.p = player; this.el = el;
-    this.mat = new THREE.MeshBasicMaterial({ map: texture(player.bundle, el.texture), transparent: true, depthWrite: false, blending: THREE.NormalBlending, color: 0xffffff });
+    this.mat = new THREE.MeshBasicMaterial({ map: texture(player.bundle, el.texture), transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.NormalBlending, color: 0xffffff });
     this.mesh = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), this.mat); this.mesh.rotation.x = -Math.PI / 2; this.mesh.visible = false; this.mesh.renderOrder = 5; player.scene.add(this.mesh);
   }
   update(t) {
@@ -115,9 +140,16 @@ export class DecalLayer {
     const sz = vecAt(el.size == null ? 10 : el.size, u).multiplyScalar(p.scale);
     const rot = el.rotate || [0, 0, 0];
     const pos = p.worldPoint(el.point || [0, 0, 0]);
-    this.mesh.position.set(pos.x, pos.y + 0.05, pos.z);
-    this.mesh.rotation.set(-Math.PI / 2, 0, -(rot[1] || 0) * DEG);
-    this.mesh.scale.set(sz.x, sz.z, 1);
+    const rx = rot[0] || 0, ry = rot[1] || 0, rz = rot[2] || 0;
+    if (rx === 0 && rz === 0) {
+      this.mesh.position.set(pos.x, pos.y + 0.05, pos.z);
+      this.mesh.rotation.set(-Math.PI / 2, 0, -ry * DEG);
+      this.mesh.scale.set(sz.x, sz.z, 1);
+    } else {
+      this.mesh.position.set(pos.x, pos.y, pos.z);
+      this.mesh.rotation.set((-90 + rx) * DEG, ry * DEG, rz * DEG);
+      this.mesh.scale.set(sz.x, sz.y > 0.01 ? sz.y : sz.z, 1);
+    }
     const g = numAt(el.glow, u, 1);
     this.mat.color.copy(colorAt(el.color, u, p.palette)).multiplyScalar(Math.min(g, 6));
     this.mat.opacity = 1 - numAt(el.transparency, u, 0);
@@ -545,8 +577,9 @@ export class WorldLayer {
 
 // Minimalist Roblox-scale (5.2-stud) fighter & target silhouettes for `booth.stage`:
 // "clean" (none), "combat" (1 caster at origin), "duel" (caster + target at booth.targetPos), "colossal_scale" (tiny grounded rig under colossal camera).
-export const STAGE_MODES = Object.freeze(["clean", "combat", "duel", "colossal_scale"]);
+export const STAGE_MODES = Object.freeze(["clean", "combat", "duel", "colossal_scale", "wall_test"]);
 export function buildStageSilhouettes(player, stageMode) {
+  player.stageObstacles = [];
   if (!stageMode || stageMode === "clean") return null;
   const s = player.scene;
   const makeRig = (pos, yaw, accentHex, addRim) => {
@@ -587,12 +620,37 @@ export function buildStageSilhouettes(player, stageMode) {
   const casterYaw = stageMode === "duel" ? Math.atan2(-tgt[0], -tgt[2]) : 0;
   const caster = makeRig([0, 0, 0], casterYaw, 0x1e222e, stageMode === "colossal_scale");
   let target = null;
+  let wall = null;
   if (stageMode === "duel") {
     target = makeRig(tgt, Math.atan2(tgt[0], tgt[2]), 0x2b1f26, false);
     if (!player.victim) player.victim = target;
     player.sceneAnchors = player.sceneAnchors || {};
     if (!player.sceneAnchors.target) player.sceneAnchors.target = new THREE.Vector3(tgt[0], tgt[1] + 3.0, tgt[2]);
+  } else if (stageMode === "wall_test") {
+    // Matte dark-concrete architectural test wall: 24w x 14h x 2d centered at [0, 7, -19] -> front face flush at z = -18.0 facing +Z.
+    const wg = new THREE.Group();
+    const slabMat = new THREE.MeshStandardMaterial({ color: 0x323640, roughness: 0.88, metalness: 0.08, emissive: 0x0b0d14, emissiveIntensity: 0.35 });
+    const trimMat = new THREE.MeshStandardMaterial({ color: 0x464b58, roughness: 0.82, metalness: 0.1, emissive: 0x0f121b, emissiveIntensity: 0.35 });
+    const seamMat = new THREE.MeshStandardMaterial({ color: 0x20242d, roughness: 0.92, metalness: 0.05, emissive: 0x07090e, emissiveIntensity: 0.25 });
+    const addBox = (w, h, d, mat, x, y, z) => {
+      const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
+      m.position.set(x, y, z);
+      wg.add(m);
+      return m;
+    };
+    addBox(24, 14, 2, slabMat, 0, 7, -19);
+    addBox(24.4, 0.5, 2.3, trimMat, 0, 14.1, -19);
+    addBox(24.4, 0.6, 2.4, seamMat, 0, 0.3, -19);
+    addBox(0.45, 13.6, 2.12, seamMat, -8, 7, -19);
+    addBox(0.45, 13.6, 2.12, seamMat, 8, 7, -19);
+    addBox(23.8, 0.14, 2.08, seamMat, 0, 7, -19);
+    s.add(wg);
+    wg.updateMatrixWorld(true);
+    wall = wg;
+    player.stageObstacles.push({ kind: "wall", minX: -12, maxX: 12, minY: 0, maxY: 14, z: -18.0, normal: new THREE.Vector3(0, 0, 1) });
+    player.sceneAnchors = player.sceneAnchors || {};
+    if (!player.sceneAnchors.wall) player.sceneAnchors.wall = new THREE.Vector3(0, 3.2, -18.0);
   }
-  player.stageSilhouettes = { mode: stageMode, caster, target };
+  player.stageSilhouettes = { mode: stageMode, caster, target, wall };
   return player.stageSilhouettes;
 }

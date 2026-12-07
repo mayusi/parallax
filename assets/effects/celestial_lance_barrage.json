@@ -1,0 +1,5145 @@
+{
+  "version": 3,
+  "tier": "simple",
+  "mode": "burst",
+  "name": "celestial_lance_barrage",
+  "about": "Large-scale anime sakuga sky-drop barrage (`sky_barrage`): overhead golden-azure portal rifts & celestial octagram seals rain 6 staggered toon-outlined celestial lances into the arena before a colossal 7th centerpiece sovereign spear slams down with a 2-frame sakuga impact freeze, Yutapon debris, and golden ember aftermath across Night & Daylight.",
+  "scale_tier": "large",
+  "art_style": "anime_sakuga",
+  "gameplay_role": "sky_barrage",
+  "duration": 3.0,
+  "hits": [
+    1.85
+  ],
+  "beats": {
+    "sky_rift": 0.14,
+    "barrage": 1.12,
+    "sovereign_drop": 1.85,
+    "aftermath": 2.38
+  },
+  "booth": {
+    "scene": "bare",
+    "stage": "combat",
+    "sky": "night",
+    "ground": "Basalt",
+    "hideMarkers": true,
+    "motion": {
+      "actor": false,
+      "weapon": false
+    },
+    "views": [
+      "hero",
+      "side",
+      "front",
+      "top"
+    ],
+    "viewDefs": {
+      "hero": {
+        "pos": [
+          30,
+          17,
+          30
+        ],
+        "look": [
+          0,
+          9.2,
+          -1.0
+        ],
+        "fov": 54
+      },
+      "side": {
+        "pos": [
+          36,
+          12,
+          -1.0
+        ],
+        "look": [
+          0,
+          9.2,
+          -1.0
+        ],
+        "fov": 54
+      },
+      "front": {
+        "pos": [
+          0,
+          12,
+          36
+        ],
+        "look": [
+          0,
+          9.2,
+          -1.0
+        ],
+        "fov": 54
+      },
+      "top": {
+        "pos": [
+          0,
+          44,
+          5
+        ],
+        "look": [
+          0,
+          0,
+          -1.0
+        ],
+        "fov": 54
+      }
+    }
+  },
+  "palette": {
+    "solar_gold": [
+      250,
+      206,
+      68
+    ],
+    "amber_shadow": [
+      188,
+      114,
+      18
+    ],
+    "azure_sky": [
+      38,
+      176,
+      255
+    ],
+    "cobalt_deep": [
+      18,
+      66,
+      164
+    ],
+    "ink_navy": [
+      10,
+      12,
+      28
+    ],
+    "cel_ivory": [
+      255,
+      246,
+      214
+    ],
+    "dust_slate": [
+      74,
+      68,
+      86
+    ]
+  },
+  "layers": [
+    {
+      "name": "sfx_sky_rift_open",
+      "kind": "sound",
+      "at": 0.04,
+      "sound": "sky_rift_open",
+      "volume": 1.0,
+      "pitch": [
+        0.95,
+        1.05
+      ],
+      "point": [
+        0,
+        22,
+        0
+      ],
+      "beat": "sky_rift"
+    },
+    {
+      "name": "sky_rift_tear_cobalt",
+      "kind": "mesh",
+      "shell": "portal_rift_tear",
+      "material": "ForceField",
+      "texture": "feather_energy_plume",
+      "surface": 1,
+      "uvScroll": [
+        0,
+        -0.55
+      ],
+      "point": [
+        0,
+        19.6,
+        -1.0
+      ],
+      "rotate": [
+        90,
+        25,
+        0
+      ],
+      "at": 0.0,
+      "life": 2.38,
+      "scale": [
+        [
+          0.0,
+          [
+            1.5,
+            2.0,
+            0.25
+          ]
+        ],
+        [
+          0.14,
+          [
+            13.5,
+            18.0,
+            0.45
+          ]
+        ],
+        [
+          0.78,
+          [
+            14.8,
+            19.6,
+            0.5
+          ]
+        ],
+        [
+          1.0,
+          [
+            2.0,
+            2.5,
+            0.2
+          ]
+        ]
+      ],
+      "spin": [
+        0,
+        14,
+        0
+      ],
+      "color": [
+        [
+          0.0,
+          "azure_sky"
+        ],
+        [
+          0.55,
+          "cobalt_deep"
+        ],
+        [
+          1.0,
+          "azure_sky"
+        ]
+      ],
+      "transparency": [
+        [
+          0.0,
+          1.0
+        ],
+        [
+          0.1,
+          0.28
+        ],
+        [
+          0.82,
+          0.4
+        ],
+        [
+          1.0,
+          1.0
+        ]
+      ],
+      "beat": "sky_rift"
+    },
+    {
+      "name": "sky_rift_tear_gold",
+      "kind": "mesh",
+      "shell": "portal_rift_tear",
+      "material": "Neon",
+      "texture": "feather_energy_plume",
+      "surface": 1,
+      "uvScroll": [
+        0,
+        -0.8
+      ],
+      "point": [
+        0,
+        19.4,
+        -1.0
+      ],
+      "rotate": [
+        90,
+        115,
+        0
+      ],
+      "at": 0.04,
+      "life": 2.34,
+      "scale": [
+        [
+          0.0,
+          [
+            1.2,
+            1.6,
+            0.2
+          ]
+        ],
+        [
+          0.14,
+          [
+            12.5,
+            17.0,
+            0.4
+          ]
+        ],
+        [
+          0.78,
+          [
+            13.8,
+            18.6,
+            0.45
+          ]
+        ],
+        [
+          1.0,
+          [
+            1.5,
+            2.0,
+            0.15
+          ]
+        ]
+      ],
+      "spin": [
+        0,
+        -18,
+        0
+      ],
+      "color": [
+        [
+          0.0,
+          "azure_sky"
+        ],
+        [
+          0.5,
+          "solar_gold"
+        ],
+        [
+          0.85,
+          "azure_sky"
+        ],
+        [
+          1.0,
+          "cobalt_deep"
+        ]
+      ],
+      "transparency": [
+        [
+          0.0,
+          1.0
+        ],
+        [
+          0.1,
+          0.24
+        ],
+        [
+          0.82,
+          0.36
+        ],
+        [
+          1.0,
+          1.0
+        ]
+      ],
+      "beat": "sky_rift"
+    },
+    {
+      "name": "sky_celestial_seal_backing",
+      "kind": "mesh",
+      "shell": "ground_crack_disc",
+      "material": "SmoothPlastic",
+      "toon": true,
+      "texture": "magic_circle_celestial",
+      "surface": 1,
+      "point": [
+        0,
+        19.2,
+        -1.0
+      ],
+      "at": 0.02,
+      "life": 2.36,
+      "scale": [
+        [
+          0.0,
+          [
+            1.5,
+            0.12,
+            1.5
+          ]
+        ],
+        [
+          0.14,
+          [
+            20.8,
+            0.14,
+            20.8
+          ]
+        ],
+        [
+          0.8,
+          [
+            22.2,
+            0.14,
+            22.2
+          ]
+        ],
+        [
+          1.0,
+          [
+            2.0,
+            0.1,
+            2.0
+          ]
+        ]
+      ],
+      "spin": [
+        0,
+        14,
+        0
+      ],
+      "color": [
+        [
+          0.0,
+          "cobalt_deep"
+        ],
+        [
+          0.65,
+          "ink_navy"
+        ],
+        [
+          1.0,
+          "cobalt_deep"
+        ]
+      ],
+      "transparency": [
+        [
+          0.0,
+          1.0
+        ],
+        [
+          0.1,
+          0.14
+        ],
+        [
+          0.82,
+          0.26
+        ],
+        [
+          1.0,
+          1.0
+        ]
+      ],
+      "edgeFade": 0.16,
+      "beat": "sky_rift"
+    },
+    {
+      "name": "sky_celestial_seal_gold",
+      "kind": "mesh",
+      "shell": "ground_crack_disc",
+      "material": "Neon",
+      "texture": "magic_circle_celestial",
+      "surface": 1,
+      "point": [
+        0,
+        18.9,
+        -1.0
+      ],
+      "at": 0.04,
+      "life": 2.34,
+      "scale": [
+        [
+          0.0,
+          [
+            1.5,
+            0.12,
+            1.5
+          ]
+        ],
+        [
+          0.16,
+          [
+            20.0,
+            0.14,
+            20.0
+          ]
+        ],
+        [
+          0.8,
+          [
+            21.6,
+            0.14,
+            21.6
+          ]
+        ],
+        [
+          1.0,
+          [
+            2.0,
+            0.1,
+            2.0
+          ]
+        ]
+      ],
+      "spin": [
+        0,
+        -22,
+        0
+      ],
+      "color": [
+        [
+          0.0,
+          "solar_gold"
+        ],
+        [
+          0.55,
+          "azure_sky"
+        ],
+        [
+          0.82,
+          "solar_gold"
+        ],
+        [
+          1.0,
+          "amber_shadow"
+        ]
+      ],
+      "transparency": [
+        [
+          0.0,
+          1.0
+        ],
+        [
+          0.12,
+          0.22
+        ],
+        [
+          0.8,
+          0.34
+        ],
+        [
+          1.0,
+          1.0
+        ]
+      ],
+      "edgeFade": 0.16,
+      "beat": "sky_rift"
+    },
+    {
+      "name": "sky_rift_torus_ring",
+      "kind": "mesh",
+      "shell": "shockwave_ring",
+      "material": "Neon",
+      "texture": "flow_wind_pressure_fb",
+      "surface": 1,
+      "flipbook": {
+        "layout": "4x4",
+        "fps": 10,
+        "mode": "Loop"
+      },
+      "point": [
+        0,
+        19.0,
+        -1.0
+      ],
+      "at": 0.06,
+      "life": 2.3,
+      "scale": [
+        [
+          0.0,
+          [
+            2.0,
+            0.22,
+            2.0
+          ]
+        ],
+        [
+          0.16,
+          [
+            21.2,
+            0.3,
+            21.2
+          ]
+        ],
+        [
+          0.8,
+          [
+            22.6,
+            0.34,
+            22.6
+          ]
+        ],
+        [
+          1.0,
+          [
+            2.5,
+            0.2,
+            2.5
+          ]
+        ]
+      ],
+      "spin": [
+        0,
+        28,
+        0
+      ],
+      "color": [
+        [
+          0.0,
+          "solar_gold"
+        ],
+        [
+          0.55,
+          "azure_sky"
+        ],
+        [
+          1.0,
+          "cobalt_deep"
+        ]
+      ],
+      "transparency": [
+        [
+          0.0,
+          1.0
+        ],
+        [
+          0.12,
+          0.28
+        ],
+        [
+          0.82,
+          0.4
+        ],
+        [
+          1.0,
+          1.0
+        ]
+      ],
+      "edgeFade": 0.16,
+      "beat": "sky_rift"
+    },
+    {
+      "name": "ground_target_seal_cobalt",
+      "kind": "mesh",
+      "shell": "ground_crack_disc",
+      "material": "SmoothPlastic",
+      "toon": true,
+      "texture": "magic_circle_celestial",
+      "surface": 1,
+      "point": [
+        0,
+        0.08,
+        -1.0
+      ],
+      "at": 0.06,
+      "life": 2.86,
+      "scale": [
+        [
+          0.0,
+          [
+            2.0,
+            0.12,
+            2.0
+          ]
+        ],
+        [
+          0.14,
+          [
+            23.2,
+            0.14,
+            23.2
+          ]
+        ],
+        [
+          0.82,
+          [
+            24.4,
+            0.14,
+            24.4
+          ]
+        ],
+        [
+          1.0,
+          [
+            18.0,
+            0.1,
+            18.0
+          ]
+        ]
+      ],
+      "spin": [
+        0,
+        -10,
+        0
+      ],
+      "color": [
+        [
+          0.0,
+          "cobalt_deep"
+        ],
+        [
+          0.55,
+          "ink_navy"
+        ],
+        [
+          1.0,
+          "cobalt_deep"
+        ]
+      ],
+      "transparency": [
+        [
+          0.0,
+          1.0
+        ],
+        [
+          0.1,
+          0.14
+        ],
+        [
+          0.82,
+          0.24
+        ],
+        [
+          1.0,
+          1.0
+        ]
+      ],
+      "edgeFade": 0.16,
+      "beat": "sky_rift"
+    },
+    {
+      "name": "ground_target_seal_glow",
+      "kind": "mesh",
+      "shell": "ground_crack_disc",
+      "material": "Neon",
+      "texture": "magic_circle_celestial",
+      "surface": 1,
+      "point": [
+        0,
+        0.14,
+        -1.0
+      ],
+      "at": 0.08,
+      "life": 2.82,
+      "scale": [
+        [
+          0.0,
+          [
+            2.0,
+            0.12,
+            2.0
+          ]
+        ],
+        [
+          0.14,
+          [
+            22.8,
+            0.14,
+            22.8
+          ]
+        ],
+        [
+          0.82,
+          [
+            24.0,
+            0.14,
+            24.0
+          ]
+        ],
+        [
+          1.0,
+          [
+            17.5,
+            0.1,
+            17.5
+          ]
+        ]
+      ],
+      "spin": [
+        0,
+        14,
+        0
+      ],
+      "color": [
+        [
+          0.0,
+          "azure_sky"
+        ],
+        [
+          0.55,
+          "solar_gold"
+        ],
+        [
+          0.85,
+          "azure_sky"
+        ],
+        [
+          1.0,
+          "cobalt_deep"
+        ]
+      ],
+      "transparency": [
+        [
+          0.0,
+          1.0
+        ],
+        [
+          0.1,
+          0.3
+        ],
+        [
+          0.8,
+          0.44
+        ],
+        [
+          1.0,
+          1.0
+        ]
+      ],
+      "edgeFade": 0.16,
+      "beat": "sky_rift"
+    },
+    {
+      "name": "fighter_celestial_highlight",
+      "kind": "highlight",
+      "target": "@body",
+      "fill": [
+        [
+          0.0,
+          "cobalt_deep"
+        ],
+        [
+          0.6,
+          "solar_gold"
+        ],
+        [
+          1.0,
+          "azure_sky"
+        ]
+      ],
+      "outline": [
+        [
+          0.0,
+          "azure_sky"
+        ],
+        [
+          0.6,
+          "solar_gold"
+        ],
+        [
+          1.0,
+          "azure_sky"
+        ]
+      ],
+      "fillTransparency": [
+        [
+          0.0,
+          1.0
+        ],
+        [
+          0.12,
+          0.65
+        ],
+        [
+          0.82,
+          0.72
+        ],
+        [
+          1.0,
+          1.0
+        ]
+      ],
+      "outlineTransparency": [
+        [
+          0.0,
+          1.0
+        ],
+        [
+          0.12,
+          0.16
+        ],
+        [
+          0.82,
+          0.24
+        ],
+        [
+          1.0,
+          1.0
+        ]
+      ],
+      "depthMode": "Occluded",
+      "at": 0.05,
+      "life": 2.8,
+      "beat": "sky_rift"
+    },
+    {
+      "name": "sky_rift_beacon_light",
+      "kind": "light",
+      "point": [
+        0,
+        20.0,
+        -1.0
+      ],
+      "at": 0.02,
+      "life": 2.4,
+      "color": [
+        [
+          0.0,
+          "azure_sky"
+        ],
+        [
+          0.6,
+          "solar_gold"
+        ],
+        [
+          1.0,
+          "azure_sky"
+        ]
+      ],
+      "brightness": [
+        [
+          0.0,
+          0.0
+        ],
+        [
+          0.16,
+          2.8
+        ],
+        [
+          0.72,
+          3.8
+        ],
+        [
+          1.0,
+          0.0
+        ]
+      ],
+      "range": 42,
+      "beat": "sky_rift"
+    },
+    {
+      "name": "telegraph_ground_dust",
+      "kind": "sprite",
+      "texture": "sakuga_smoke_fb",
+      "flipbook": {
+        "layout": "4x4",
+        "mode": "OneShot"
+      },
+      "point": [
+        0,
+        0.5,
+        -1.0
+      ],
+      "shape": {
+        "type": "Cylinder",
+        "size": [
+          20.0,
+          0.8,
+          20.0
+        ]
+      },
+      "at": 0.14,
+      "for": 0.55,
+      "lifetime": [
+        0.55,
+        0.85
+      ],
+      "rate": 18,
+      "speed": [
+        1.2,
+        2.8
+      ],
+      "spread": 32,
+      "direction": "Top",
+      "rot": [
+        0,
+        360
+      ],
+      "rotSpeed": [
+        -50,
+        50
+      ],
+      "size": [
+        [
+          0.0,
+          1.2
+        ],
+        [
+          0.4,
+          2.8
+        ],
+        [
+          1.0,
+          3.6
+        ]
+      ],
+      "color": [
+        [
+          0.0,
+          "dust_slate"
+        ],
+        [
+          0.5,
+          "cobalt_deep"
+        ],
+        [
+          1.0,
+          "ink_navy"
+        ]
+      ],
+      "transparency": [
+        [
+          0.0,
+          1.0
+        ],
+        [
+          0.2,
+          0.42
+        ],
+        [
+          0.75,
+          0.62
+        ],
+        [
+          1.0,
+          1.0
+        ]
+      ],
+      "lightEmission": 0.15,
+      "brightness": 0.9,
+      "groundLift": 1.1,
+      "beat": "sky_rift"
+    },
+    {
+      "name": "celestial_lance_1",
+      "kind": "mesh",
+      "shell": "slash_thrust_lance",
+      "material": "SmoothPlastic",
+      "toon": true,
+      "step": 12,
+      "texture": "magic_rune_pillar_band",
+      "surface": 1,
+      "point": [
+        4.23,
+        9.6,
+        8.06
+      ],
+      "rotate": [
+        173,
+        25,
+        0
+      ],
+      "at": 0.62,
+      "life": 2.3,
+      "move": [
+        [
+          0.0,
+          [
+            -0.93,
+            17.5,
+            -1.99
+          ]
+        ],
+        [
+          0.07,
+          [
+            0,
+            0,
+            0
+          ]
+        ],
+        [
+          1.0,
+          [
+            0,
+            0,
+            0
+          ]
+        ]
+      ],
+      "scale": [
+        [
+          0.0,
+          [
+            0.9,
+            11.2,
+            0.9
+          ]
+        ],
+        [
+          0.08,
+          [
+            1.25,
+            11.0,
+            1.25
+          ]
+        ],
+        [
+          0.85,
+          [
+            1.2,
+            10.8,
+            1.2
+          ]
+        ],
+        [
+          1.0,
+          [
+            0.25,
+            8.0,
+            0.25
+          ]
+        ]
+      ],
+      "color": [
+        [
+          0.0,
+          "solar_gold"
+        ],
+        [
+          0.45,
+          "amber_shadow"
+        ],
+        [
+          0.85,
+          "solar_gold"
+        ],
+        [
+          1.0,
+          "cobalt_deep"
+        ]
+      ],
+      "transparency": [
+        [
+          0.0,
+          0.25
+        ],
+        [
+          0.06,
+          0.0
+        ],
+        [
+          0.84,
+          0.08
+        ],
+        [
+          1.0,
+          1.0
+        ]
+      ],
+      "beat": "barrage"
+    },
+    {
+      "name": "celestial_lance_aura_1",
+      "kind": "mesh",
+      "shell": "slash_thrust_lance",
+      "material": "Neon",
+      "texture": "feather_energy_plume",
+      "surface": 1,
+      "uvScroll": [
+        0,
+        -1.2
+      ],
+      "point": [
+        4.23,
+        9.9,
+        8.06
+      ],
+      "rotate": [
+        173,
+        70,
+        0
+      ],
+      "at": 0.62,
+      "life": 2.3,
+      "move": [
+        [
+          0.0,
+          [
+            -0.93,
+            17.5,
+            -1.99
+          ]
+        ],
+        [
+          0.07,
+          [
+            0,
+            0,
+            0
+          ]
+        ],
+        [
+          1.0,
+          [
+            0,
+            0,
+            0
+          ]
+        ]
+      ],
+      "scale": [
+        [
+          0.0,
+          [
+            1.2,
+            11.6,
+            1.2
+          ]
+        ],
+        [
+          0.08,
+          [
+            1.65,
+            11.4,
+            1.65
+          ]
+        ],
+        [
+          0.85,
+          [
+            1.55,
+            11.0,
+            1.55
+          ]
+        ],
+        [
+          1.0,
+          [
+            0.3,
+            8.0,
+            0.3
+          ]
+        ]
+      ],
+      "color": [
+        [
+          0.0,
+          "solar_gold"
+        ],
+        [
+          0.5,
+          "cel_ivory"
+        ],
+        [
+          1.0,
+          "amber_shadow"
+        ]
+      ],
+      "transparency": [
+        [
+          0.0,
+          0.35
+        ],
+        [
+          0.08,
+          0.22
+        ],
+        [
+          0.82,
+          0.36
+        ],
+        [
+          1.0,
+          1.0
+        ]
+      ],
+      "beat": "barrage"
+    },
+    {
+      "name": "lance_descent_streak_1",
+      "kind": "beam",
+      "from": [
+        3.11,
+        19.5,
+        5.67
+      ],
+      "to": [
+        4.23,
+        0.3,
+        8.06
+      ],
+      "texture": "feather_energy_plume",
+      "textureSpeed": 2.2,
+      "textureLength": 10.0,
+      "width": [
+        [
+          0.0,
+          1.8
+        ],
+        [
+          0.35,
+          1.3
+        ],
+        [
+          1.0,
+          0.15
+        ]
+      ],
+      "brightness": 1.15,
+      "softEnds": 0.24,
+      "segments": 10,
+      "copies": 2,
+      "color": [
+        [
+          0.0,
+          "solar_gold"
+        ],
+        [
+          0.5,
+          "cel_ivory"
+        ],
+        [
+          1.0,
+          "azure_sky"
+        ]
+      ],
+      "transparency": [
+        [
+          0.0,
+          0.18
+        ],
+        [
+          0.45,
+          0.36
+        ],
+        [
+          1.0,
+          1.0
+        ]
+      ],
+      "at": 0.62,
+      "life": 0.42,
+      "beat": "barrage"
+    },
+    {
+      "name": "lance_impact_ring_1",
+      "kind": "mesh",
+      "shell": "shockwave_ring",
+      "material": "Neon",
+      "texture": "flow_wind_pressure_fb",
+      "surface": 1,
+      "flipbook": {
+        "layout": "4x4",
+        "fps": 14,
+        "mode": "Loop"
+      },
+      "point": [
+        4.23,
+        0.28,
+        8.06
+      ],
+      "at": 0.76,
+      "life": 0.56,
+      "scale": [
+        [
+          0.0,
+          [
+            1.4,
+            0.2,
+            1.4
+          ]
+        ],
+        [
+          0.45,
+          [
+            6.4,
+            0.32,
+            6.4
+          ]
+        ],
+        [
+          1.0,
+          [
+            8.6,
+            0.2,
+            8.6
+          ]
+        ]
+      ],
+      "spin": [
+        0,
+        42,
+        0
+      ],
+      "color": [
+        [
+          0.0,
+          "solar_gold"
+        ],
+        [
+          0.5,
+          "amber_shadow"
+        ],
+        [
+          1.0,
+          "cobalt_deep"
+        ]
+      ],
+      "transparency": [
+        [
+          0.0,
+          0.16
+        ],
+        [
+          0.55,
+          0.42
+        ],
+        [
+          1.0,
+          1.0
+        ]
+      ],
+      "edgeFade": 0.15,
+      "beat": "barrage"
+    },
+    {
+      "name": "lance_slash_burst_1",
+      "kind": "mesh",
+      "shape": "cards",
+      "params": {
+        "w": 5.5,
+        "h": 5.5,
+        "n": 2
+      },
+      "material": "Neon",
+      "texture": "sakuga_slash_arc_fb",
+      "surface": 1,
+      "flipbook": {
+        "layout": "4x4",
+        "fps": 18,
+        "mode": "OneShot"
+      },
+      "point": [
+        4.23,
+        2.2,
+        8.06
+      ],
+      "at": 0.76,
+      "life": 0.48,
+      "scale": [
+        [
+          0.0,
+          0.65
+        ],
+        [
+          0.4,
+          1.25
+        ],
+        [
+          1.0,
+          1.45
+        ]
+      ],
+      "color": [
+        [
+          0.0,
+          "solar_gold"
+        ],
+        [
+          0.5,
+          "azure_sky"
+        ],
+        [
+          1.0,
+          "cobalt_deep"
+        ]
+      ],
+      "transparency": [
+        [
+          0.0,
+          0.12
+        ],
+        [
+          0.55,
+          0.34
+        ],
+        [
+          1.0,
+          1.0
+        ]
+      ],
+      "beat": "barrage"
+    },
+    {
+      "name": "sfx_lance_impact_1",
+      "kind": "sound",
+      "at": 0.76,
+      "sound": "celestial_lance_impact",
+      "volume": 0.95,
+      "pitch": [
+        0.9500000000000001,
+        1.06
+      ],
+      "point": [
+        4.23,
+        1.0,
+        8.06
+      ],
+      "beat": "barrage"
+    },
+    {
+      "name": "celestial_lance_2",
+      "kind": "mesh",
+      "shell": "slash_thrust_lance",
+      "material": "SmoothPlastic",
+      "toon": true,
+      "step": 12,
+      "texture": "magic_rune_pillar_band",
+      "surface": 1,
+      "point": [
+        5.74,
+        9.6,
+        -9.19
+      ],
+      "rotate": [
+        173,
+        145,
+        0
+      ],
+      "at": 0.76,
+      "life": 2.16,
+      "move": [
+        [
+          0.0,
+          [
+            -1.26,
+            17.5,
+            1.8
+          ]
+        ],
+        [
+          0.07,
+          [
+            0,
+            0,
+            0
+          ]
+        ],
+        [
+          1.0,
+          [
+            0,
+            0,
+            0
+          ]
+        ]
+      ],
+      "scale": [
+        [
+          0.0,
+          [
+            0.9,
+            11.2,
+            0.9
+          ]
+        ],
+        [
+          0.08,
+          [
+            1.25,
+            11.0,
+            1.25
+          ]
+        ],
+        [
+          0.85,
+          [
+            1.2,
+            10.8,
+            1.2
+          ]
+        ],
+        [
+          1.0,
+          [
+            0.25,
+            8.0,
+            0.25
+          ]
+        ]
+      ],
+      "color": [
+        [
+          0.0,
+          "azure_sky"
+        ],
+        [
+          0.45,
+          "cobalt_deep"
+        ],
+        [
+          0.85,
+          "solar_gold"
+        ],
+        [
+          1.0,
+          "ink_navy"
+        ]
+      ],
+      "transparency": [
+        [
+          0.0,
+          0.25
+        ],
+        [
+          0.06,
+          0.0
+        ],
+        [
+          0.84,
+          0.08
+        ],
+        [
+          1.0,
+          1.0
+        ]
+      ],
+      "beat": "barrage"
+    },
+    {
+      "name": "celestial_lance_aura_2",
+      "kind": "mesh",
+      "shell": "slash_thrust_lance",
+      "material": "Neon",
+      "texture": "feather_energy_plume",
+      "surface": 1,
+      "uvScroll": [
+        0,
+        -1.2
+      ],
+      "point": [
+        5.74,
+        9.9,
+        -9.19
+      ],
+      "rotate": [
+        173,
+        190,
+        0
+      ],
+      "at": 0.76,
+      "life": 2.16,
+      "move": [
+        [
+          0.0,
+          [
+            -1.26,
+            17.5,
+            1.8
+          ]
+        ],
+        [
+          0.07,
+          [
+            0,
+            0,
+            0
+          ]
+        ],
+        [
+          1.0,
+          [
+            0,
+            0,
+            0
+          ]
+        ]
+      ],
+      "scale": [
+        [
+          0.0,
+          [
+            1.2,
+            11.6,
+            1.2
+          ]
+        ],
+        [
+          0.08,
+          [
+            1.65,
+            11.4,
+            1.65
+          ]
+        ],
+        [
+          0.85,
+          [
+            1.55,
+            11.0,
+            1.55
+          ]
+        ],
+        [
+          1.0,
+          [
+            0.3,
+            8.0,
+            0.3
+          ]
+        ]
+      ],
+      "color": [
+        [
+          0.0,
+          "azure_sky"
+        ],
+        [
+          0.5,
+          "solar_gold"
+        ],
+        [
+          1.0,
+          "cobalt_deep"
+        ]
+      ],
+      "transparency": [
+        [
+          0.0,
+          0.35
+        ],
+        [
+          0.08,
+          0.22
+        ],
+        [
+          0.82,
+          0.36
+        ],
+        [
+          1.0,
+          1.0
+        ]
+      ],
+      "beat": "barrage"
+    },
+    {
+      "name": "lance_descent_streak_2",
+      "kind": "beam",
+      "from": [
+        4.23,
+        19.5,
+        -7.03
+      ],
+      "to": [
+        5.74,
+        0.3,
+        -9.19
+      ],
+      "texture": "feather_energy_plume",
+      "textureSpeed": 2.2,
+      "textureLength": 10.0,
+      "width": [
+        [
+          0.0,
+          1.8
+        ],
+        [
+          0.35,
+          1.3
+        ],
+        [
+          1.0,
+          0.15
+        ]
+      ],
+      "brightness": 1.15,
+      "softEnds": 0.24,
+      "segments": 10,
+      "copies": 2,
+      "color": [
+        [
+          0.0,
+          "azure_sky"
+        ],
+        [
+          0.5,
+          "solar_gold"
+        ],
+        [
+          1.0,
+          "cobalt_deep"
+        ]
+      ],
+      "transparency": [
+        [
+          0.0,
+          0.18
+        ],
+        [
+          0.45,
+          0.36
+        ],
+        [
+          1.0,
+          1.0
+        ]
+      ],
+      "at": 0.76,
+      "life": 0.42,
+      "beat": "barrage"
+    },
+    {
+      "name": "lance_impact_ring_2",
+      "kind": "mesh",
+      "shell": "shockwave_ring",
+      "material": "Neon",
+      "texture": "flow_wind_pressure_fb",
+      "surface": 1,
+      "flipbook": {
+        "layout": "4x4",
+        "fps": 14,
+        "mode": "Loop"
+      },
+      "point": [
+        5.74,
+        0.28,
+        -9.19
+      ],
+      "at": 0.9,
+      "life": 0.56,
+      "scale": [
+        [
+          0.0,
+          [
+            1.4,
+            0.2,
+            1.4
+          ]
+        ],
+        [
+          0.45,
+          [
+            6.4,
+            0.32,
+            6.4
+          ]
+        ],
+        [
+          1.0,
+          [
+            8.6,
+            0.2,
+            8.6
+          ]
+        ]
+      ],
+      "spin": [
+        0,
+        -42,
+        0
+      ],
+      "color": [
+        [
+          0.0,
+          "azure_sky"
+        ],
+        [
+          0.5,
+          "solar_gold"
+        ],
+        [
+          1.0,
+          "cobalt_deep"
+        ]
+      ],
+      "transparency": [
+        [
+          0.0,
+          0.16
+        ],
+        [
+          0.55,
+          0.42
+        ],
+        [
+          1.0,
+          1.0
+        ]
+      ],
+      "edgeFade": 0.15,
+      "beat": "barrage"
+    },
+    {
+      "name": "celestial_lance_3",
+      "kind": "mesh",
+      "shell": "slash_thrust_lance",
+      "material": "SmoothPlastic",
+      "toon": true,
+      "step": 12,
+      "texture": "magic_rune_pillar_band",
+      "surface": 1,
+      "point": [
+        -9.96,
+        9.6,
+        -1.87
+      ],
+      "rotate": [
+        173,
+        265,
+        0
+      ],
+      "at": 0.9,
+      "life": 2.02,
+      "move": [
+        [
+          0.0,
+          [
+            2.19,
+            17.5,
+            0.19
+          ]
+        ],
+        [
+          0.07,
+          [
+            0,
+            0,
+            0
+          ]
+        ],
+        [
+          1.0,
+          [
+            0,
+            0,
+            0
+          ]
+        ]
+      ],
+      "scale": [
+        [
+          0.0,
+          [
+            0.9,
+            11.2,
+            0.9
+          ]
+        ],
+        [
+          0.08,
+          [
+            1.25,
+            11.0,
+            1.25
+          ]
+        ],
+        [
+          0.85,
+          [
+            1.2,
+            10.8,
+            1.2
+          ]
+        ],
+        [
+          1.0,
+          [
+            0.25,
+            8.0,
+            0.25
+          ]
+        ]
+      ],
+      "color": [
+        [
+          0.0,
+          "solar_gold"
+        ],
+        [
+          0.45,
+          "amber_shadow"
+        ],
+        [
+          0.85,
+          "solar_gold"
+        ],
+        [
+          1.0,
+          "cobalt_deep"
+        ]
+      ],
+      "transparency": [
+        [
+          0.0,
+          0.25
+        ],
+        [
+          0.06,
+          0.0
+        ],
+        [
+          0.84,
+          0.08
+        ],
+        [
+          1.0,
+          1.0
+        ]
+      ],
+      "beat": "barrage"
+    },
+    {
+      "name": "celestial_lance_aura_3",
+      "kind": "mesh",
+      "shell": "slash_thrust_lance",
+      "material": "Neon",
+      "texture": "feather_energy_plume",
+      "surface": 1,
+      "uvScroll": [
+        0,
+        -1.2
+      ],
+      "point": [
+        -9.96,
+        9.9,
+        -1.87
+      ],
+      "rotate": [
+        173,
+        310,
+        0
+      ],
+      "at": 0.9,
+      "life": 2.02,
+      "move": [
+        [
+          0.0,
+          [
+            2.19,
+            17.5,
+            0.19
+          ]
+        ],
+        [
+          0.07,
+          [
+            0,
+            0,
+            0
+          ]
+        ],
+        [
+          1.0,
+          [
+            0,
+            0,
+            0
+          ]
+        ]
+      ],
+      "scale": [
+        [
+          0.0,
+          [
+            1.2,
+            11.6,
+            1.2
+          ]
+        ],
+        [
+          0.08,
+          [
+            1.65,
+            11.4,
+            1.65
+          ]
+        ],
+        [
+          0.85,
+          [
+            1.55,
+            11.0,
+            1.55
+          ]
+        ],
+        [
+          1.0,
+          [
+            0.3,
+            8.0,
+            0.3
+          ]
+        ]
+      ],
+      "color": [
+        [
+          0.0,
+          "solar_gold"
+        ],
+        [
+          0.5,
+          "cel_ivory"
+        ],
+        [
+          1.0,
+          "amber_shadow"
+        ]
+      ],
+      "transparency": [
+        [
+          0.0,
+          0.35
+        ],
+        [
+          0.08,
+          0.22
+        ],
+        [
+          0.82,
+          0.36
+        ],
+        [
+          1.0,
+          1.0
+        ]
+      ],
+      "beat": "barrage"
+    },
+    {
+      "name": "lance_descent_streak_3",
+      "kind": "beam",
+      "from": [
+        -7.33,
+        19.5,
+        -1.64
+      ],
+      "to": [
+        -9.96,
+        0.3,
+        -1.87
+      ],
+      "texture": "feather_energy_plume",
+      "textureSpeed": 2.2,
+      "textureLength": 10.0,
+      "width": [
+        [
+          0.0,
+          1.8
+        ],
+        [
+          0.35,
+          1.3
+        ],
+        [
+          1.0,
+          0.15
+        ]
+      ],
+      "brightness": 1.15,
+      "softEnds": 0.24,
+      "segments": 10,
+      "copies": 2,
+      "color": [
+        [
+          0.0,
+          "solar_gold"
+        ],
+        [
+          0.5,
+          "cel_ivory"
+        ],
+        [
+          1.0,
+          "azure_sky"
+        ]
+      ],
+      "transparency": [
+        [
+          0.0,
+          0.18
+        ],
+        [
+          0.45,
+          0.36
+        ],
+        [
+          1.0,
+          1.0
+        ]
+      ],
+      "at": 0.9,
+      "life": 0.42,
+      "beat": "barrage"
+    },
+    {
+      "name": "lance_impact_ring_3",
+      "kind": "mesh",
+      "shell": "shockwave_ring",
+      "material": "Neon",
+      "texture": "flow_wind_pressure_fb",
+      "surface": 1,
+      "flipbook": {
+        "layout": "4x4",
+        "fps": 14,
+        "mode": "Loop"
+      },
+      "point": [
+        -9.96,
+        0.28,
+        -1.87
+      ],
+      "at": 1.04,
+      "life": 0.56,
+      "scale": [
+        [
+          0.0,
+          [
+            1.4,
+            0.2,
+            1.4
+          ]
+        ],
+        [
+          0.45,
+          [
+            6.4,
+            0.32,
+            6.4
+          ]
+        ],
+        [
+          1.0,
+          [
+            8.6,
+            0.2,
+            8.6
+          ]
+        ]
+      ],
+      "spin": [
+        0,
+        42,
+        0
+      ],
+      "color": [
+        [
+          0.0,
+          "solar_gold"
+        ],
+        [
+          0.5,
+          "amber_shadow"
+        ],
+        [
+          1.0,
+          "cobalt_deep"
+        ]
+      ],
+      "transparency": [
+        [
+          0.0,
+          0.16
+        ],
+        [
+          0.55,
+          0.42
+        ],
+        [
+          1.0,
+          1.0
+        ]
+      ],
+      "edgeFade": 0.15,
+      "beat": "barrage"
+    },
+    {
+      "name": "lance_slash_burst_3",
+      "kind": "mesh",
+      "shape": "cards",
+      "params": {
+        "w": 5.5,
+        "h": 5.5,
+        "n": 2
+      },
+      "material": "Neon",
+      "texture": "sakuga_slash_arc_fb",
+      "surface": 1,
+      "flipbook": {
+        "layout": "4x4",
+        "fps": 18,
+        "mode": "OneShot"
+      },
+      "point": [
+        -9.96,
+        2.2,
+        -1.87
+      ],
+      "at": 1.04,
+      "life": 0.48,
+      "scale": [
+        [
+          0.0,
+          0.65
+        ],
+        [
+          0.4,
+          1.25
+        ],
+        [
+          1.0,
+          1.45
+        ]
+      ],
+      "color": [
+        [
+          0.0,
+          "solar_gold"
+        ],
+        [
+          0.5,
+          "azure_sky"
+        ],
+        [
+          1.0,
+          "cobalt_deep"
+        ]
+      ],
+      "transparency": [
+        [
+          0.0,
+          0.12
+        ],
+        [
+          0.55,
+          0.34
+        ],
+        [
+          1.0,
+          1.0
+        ]
+      ],
+      "beat": "barrage"
+    },
+    {
+      "name": "sfx_lance_impact_3",
+      "kind": "sound",
+      "at": 1.04,
+      "sound": "celestial_lance_impact",
+      "volume": 0.95,
+      "pitch": [
+        1.01,
+        1.1
+      ],
+      "point": [
+        -9.96,
+        1.0,
+        -1.87
+      ],
+      "beat": "barrage"
+    },
+    {
+      "name": "celestial_lance_4",
+      "kind": "mesh",
+      "shell": "slash_thrust_lance",
+      "material": "SmoothPlastic",
+      "toon": true,
+      "step": 12,
+      "texture": "magic_rune_pillar_band",
+      "surface": 1,
+      "point": [
+        9.96,
+        9.6,
+        -0.13
+      ],
+      "rotate": [
+        173,
+        85,
+        0
+      ],
+      "at": 1.04,
+      "life": 1.88,
+      "move": [
+        [
+          0.0,
+          [
+            -2.19,
+            17.5,
+            -0.19
+          ]
+        ],
+        [
+          0.07,
+          [
+            0,
+            0,
+            0
+          ]
+        ],
+        [
+          1.0,
+          [
+            0,
+            0,
+            0
+          ]
+        ]
+      ],
+      "scale": [
+        [
+          0.0,
+          [
+            0.9,
+            11.2,
+            0.9
+          ]
+        ],
+        [
+          0.08,
+          [
+            1.25,
+            11.0,
+            1.25
+          ]
+        ],
+        [
+          0.85,
+          [
+            1.2,
+            10.8,
+            1.2
+          ]
+        ],
+        [
+          1.0,
+          [
+            0.25,
+            8.0,
+            0.25
+          ]
+        ]
+      ],
+      "color": [
+        [
+          0.0,
+          "azure_sky"
+        ],
+        [
+          0.45,
+          "cobalt_deep"
+        ],
+        [
+          0.85,
+          "solar_gold"
+        ],
+        [
+          1.0,
+          "ink_navy"
+        ]
+      ],
+      "transparency": [
+        [
+          0.0,
+          0.25
+        ],
+        [
+          0.06,
+          0.0
+        ],
+        [
+          0.84,
+          0.08
+        ],
+        [
+          1.0,
+          1.0
+        ]
+      ],
+      "beat": "barrage"
+    },
+    {
+      "name": "celestial_lance_aura_4",
+      "kind": "mesh",
+      "shell": "slash_thrust_lance",
+      "material": "Neon",
+      "texture": "feather_energy_plume",
+      "surface": 1,
+      "uvScroll": [
+        0,
+        -1.2
+      ],
+      "point": [
+        9.96,
+        9.9,
+        -0.13
+      ],
+      "rotate": [
+        173,
+        130,
+        0
+      ],
+      "at": 1.04,
+      "life": 1.88,
+      "move": [
+        [
+          0.0,
+          [
+            -2.19,
+            17.5,
+            -0.19
+          ]
+        ],
+        [
+          0.07,
+          [
+            0,
+            0,
+            0
+          ]
+        ],
+        [
+          1.0,
+          [
+            0,
+            0,
+            0
+          ]
+        ]
+      ],
+      "scale": [
+        [
+          0.0,
+          [
+            1.2,
+            11.6,
+            1.2
+          ]
+        ],
+        [
+          0.08,
+          [
+            1.65,
+            11.4,
+            1.65
+          ]
+        ],
+        [
+          0.85,
+          [
+            1.55,
+            11.0,
+            1.55
+          ]
+        ],
+        [
+          1.0,
+          [
+            0.3,
+            8.0,
+            0.3
+          ]
+        ]
+      ],
+      "color": [
+        [
+          0.0,
+          "azure_sky"
+        ],
+        [
+          0.5,
+          "solar_gold"
+        ],
+        [
+          1.0,
+          "cobalt_deep"
+        ]
+      ],
+      "transparency": [
+        [
+          0.0,
+          0.35
+        ],
+        [
+          0.08,
+          0.22
+        ],
+        [
+          0.82,
+          0.36
+        ],
+        [
+          1.0,
+          1.0
+        ]
+      ],
+      "beat": "barrage"
+    },
+    {
+      "name": "lance_descent_streak_4",
+      "kind": "beam",
+      "from": [
+        7.33,
+        19.5,
+        -0.36
+      ],
+      "to": [
+        9.96,
+        0.3,
+        -0.13
+      ],
+      "texture": "feather_energy_plume",
+      "textureSpeed": 2.2,
+      "textureLength": 10.0,
+      "width": [
+        [
+          0.0,
+          1.8
+        ],
+        [
+          0.35,
+          1.3
+        ],
+        [
+          1.0,
+          0.15
+        ]
+      ],
+      "brightness": 1.15,
+      "softEnds": 0.24,
+      "segments": 10,
+      "copies": 2,
+      "color": [
+        [
+          0.0,
+          "azure_sky"
+        ],
+        [
+          0.5,
+          "solar_gold"
+        ],
+        [
+          1.0,
+          "cobalt_deep"
+        ]
+      ],
+      "transparency": [
+        [
+          0.0,
+          0.18
+        ],
+        [
+          0.45,
+          0.36
+        ],
+        [
+          1.0,
+          1.0
+        ]
+      ],
+      "at": 1.04,
+      "life": 0.42,
+      "beat": "barrage"
+    },
+    {
+      "name": "lance_impact_ring_4",
+      "kind": "mesh",
+      "shell": "shockwave_ring",
+      "material": "Neon",
+      "texture": "flow_wind_pressure_fb",
+      "surface": 1,
+      "flipbook": {
+        "layout": "4x4",
+        "fps": 14,
+        "mode": "Loop"
+      },
+      "point": [
+        9.96,
+        0.28,
+        -0.13
+      ],
+      "at": 1.18,
+      "life": 0.56,
+      "scale": [
+        [
+          0.0,
+          [
+            1.4,
+            0.2,
+            1.4
+          ]
+        ],
+        [
+          0.45,
+          [
+            6.4,
+            0.32,
+            6.4
+          ]
+        ],
+        [
+          1.0,
+          [
+            8.6,
+            0.2,
+            8.6
+          ]
+        ]
+      ],
+      "spin": [
+        0,
+        -42,
+        0
+      ],
+      "color": [
+        [
+          0.0,
+          "azure_sky"
+        ],
+        [
+          0.5,
+          "solar_gold"
+        ],
+        [
+          1.0,
+          "cobalt_deep"
+        ]
+      ],
+      "transparency": [
+        [
+          0.0,
+          0.16
+        ],
+        [
+          0.55,
+          0.42
+        ],
+        [
+          1.0,
+          1.0
+        ]
+      ],
+      "edgeFade": 0.15,
+      "beat": "barrage"
+    },
+    {
+      "name": "celestial_lance_5",
+      "kind": "mesh",
+      "shell": "slash_thrust_lance",
+      "material": "SmoothPlastic",
+      "toon": true,
+      "step": 12,
+      "texture": "magic_rune_pillar_band",
+      "surface": 1,
+      "point": [
+        -4.23,
+        9.6,
+        -10.06
+      ],
+      "rotate": [
+        173,
+        205,
+        0
+      ],
+      "at": 1.18,
+      "life": 1.74,
+      "move": [
+        [
+          0.0,
+          [
+            0.93,
+            17.5,
+            1.99
+          ]
+        ],
+        [
+          0.07,
+          [
+            0,
+            0,
+            0
+          ]
+        ],
+        [
+          1.0,
+          [
+            0,
+            0,
+            0
+          ]
+        ]
+      ],
+      "scale": [
+        [
+          0.0,
+          [
+            0.9,
+            11.2,
+            0.9
+          ]
+        ],
+        [
+          0.08,
+          [
+            1.25,
+            11.0,
+            1.25
+          ]
+        ],
+        [
+          0.85,
+          [
+            1.2,
+            10.8,
+            1.2
+          ]
+        ],
+        [
+          1.0,
+          [
+            0.25,
+            8.0,
+            0.25
+          ]
+        ]
+      ],
+      "color": [
+        [
+          0.0,
+          "solar_gold"
+        ],
+        [
+          0.45,
+          "amber_shadow"
+        ],
+        [
+          0.85,
+          "solar_gold"
+        ],
+        [
+          1.0,
+          "cobalt_deep"
+        ]
+      ],
+      "transparency": [
+        [
+          0.0,
+          0.25
+        ],
+        [
+          0.06,
+          0.0
+        ],
+        [
+          0.84,
+          0.08
+        ],
+        [
+          1.0,
+          1.0
+        ]
+      ],
+      "beat": "barrage"
+    },
+    {
+      "name": "celestial_lance_aura_5",
+      "kind": "mesh",
+      "shell": "slash_thrust_lance",
+      "material": "Neon",
+      "texture": "feather_energy_plume",
+      "surface": 1,
+      "uvScroll": [
+        0,
+        -1.2
+      ],
+      "point": [
+        -4.23,
+        9.9,
+        -10.06
+      ],
+      "rotate": [
+        173,
+        250,
+        0
+      ],
+      "at": 1.18,
+      "life": 1.74,
+      "move": [
+        [
+          0.0,
+          [
+            0.93,
+            17.5,
+            1.99
+          ]
+        ],
+        [
+          0.07,
+          [
+            0,
+            0,
+            0
+          ]
+        ],
+        [
+          1.0,
+          [
+            0,
+            0,
+            0
+          ]
+        ]
+      ],
+      "scale": [
+        [
+          0.0,
+          [
+            1.2,
+            11.6,
+            1.2
+          ]
+        ],
+        [
+          0.08,
+          [
+            1.65,
+            11.4,
+            1.65
+          ]
+        ],
+        [
+          0.85,
+          [
+            1.55,
+            11.0,
+            1.55
+          ]
+        ],
+        [
+          1.0,
+          [
+            0.3,
+            8.0,
+            0.3
+          ]
+        ]
+      ],
+      "color": [
+        [
+          0.0,
+          "solar_gold"
+        ],
+        [
+          0.5,
+          "cel_ivory"
+        ],
+        [
+          1.0,
+          "amber_shadow"
+        ]
+      ],
+      "transparency": [
+        [
+          0.0,
+          0.35
+        ],
+        [
+          0.08,
+          0.22
+        ],
+        [
+          0.82,
+          0.36
+        ],
+        [
+          1.0,
+          1.0
+        ]
+      ],
+      "beat": "barrage"
+    },
+    {
+      "name": "lance_descent_streak_5",
+      "kind": "beam",
+      "from": [
+        -3.11,
+        19.5,
+        -7.67
+      ],
+      "to": [
+        -4.23,
+        0.3,
+        -10.06
+      ],
+      "texture": "feather_energy_plume",
+      "textureSpeed": 2.2,
+      "textureLength": 10.0,
+      "width": [
+        [
+          0.0,
+          1.8
+        ],
+        [
+          0.35,
+          1.3
+        ],
+        [
+          1.0,
+          0.15
+        ]
+      ],
+      "brightness": 1.15,
+      "softEnds": 0.24,
+      "segments": 10,
+      "copies": 2,
+      "color": [
+        [
+          0.0,
+          "solar_gold"
+        ],
+        [
+          0.5,
+          "cel_ivory"
+        ],
+        [
+          1.0,
+          "azure_sky"
+        ]
+      ],
+      "transparency": [
+        [
+          0.0,
+          0.18
+        ],
+        [
+          0.45,
+          0.36
+        ],
+        [
+          1.0,
+          1.0
+        ]
+      ],
+      "at": 1.18,
+      "life": 0.42,
+      "beat": "barrage"
+    },
+    {
+      "name": "lance_impact_ring_5",
+      "kind": "mesh",
+      "shell": "shockwave_ring",
+      "material": "Neon",
+      "texture": "flow_wind_pressure_fb",
+      "surface": 1,
+      "flipbook": {
+        "layout": "4x4",
+        "fps": 14,
+        "mode": "Loop"
+      },
+      "point": [
+        -4.23,
+        0.28,
+        -10.06
+      ],
+      "at": 1.32,
+      "life": 0.56,
+      "scale": [
+        [
+          0.0,
+          [
+            1.4,
+            0.2,
+            1.4
+          ]
+        ],
+        [
+          0.45,
+          [
+            6.4,
+            0.32,
+            6.4
+          ]
+        ],
+        [
+          1.0,
+          [
+            8.6,
+            0.2,
+            8.6
+          ]
+        ]
+      ],
+      "spin": [
+        0,
+        42,
+        0
+      ],
+      "color": [
+        [
+          0.0,
+          "solar_gold"
+        ],
+        [
+          0.5,
+          "amber_shadow"
+        ],
+        [
+          1.0,
+          "cobalt_deep"
+        ]
+      ],
+      "transparency": [
+        [
+          0.0,
+          0.16
+        ],
+        [
+          0.55,
+          0.42
+        ],
+        [
+          1.0,
+          1.0
+        ]
+      ],
+      "edgeFade": 0.15,
+      "beat": "barrage"
+    },
+    {
+      "name": "lance_slash_burst_5",
+      "kind": "mesh",
+      "shape": "cards",
+      "params": {
+        "w": 5.5,
+        "h": 5.5,
+        "n": 2
+      },
+      "material": "Neon",
+      "texture": "sakuga_slash_arc_fb",
+      "surface": 1,
+      "flipbook": {
+        "layout": "4x4",
+        "fps": 18,
+        "mode": "OneShot"
+      },
+      "point": [
+        -4.23,
+        2.2,
+        -10.06
+      ],
+      "at": 1.32,
+      "life": 0.48,
+      "scale": [
+        [
+          0.0,
+          0.65
+        ],
+        [
+          0.4,
+          1.25
+        ],
+        [
+          1.0,
+          1.45
+        ]
+      ],
+      "color": [
+        [
+          0.0,
+          "solar_gold"
+        ],
+        [
+          0.5,
+          "azure_sky"
+        ],
+        [
+          1.0,
+          "cobalt_deep"
+        ]
+      ],
+      "transparency": [
+        [
+          0.0,
+          0.12
+        ],
+        [
+          0.55,
+          0.34
+        ],
+        [
+          1.0,
+          1.0
+        ]
+      ],
+      "beat": "barrage"
+    },
+    {
+      "name": "sfx_lance_impact_5",
+      "kind": "sound",
+      "at": 1.32,
+      "sound": "celestial_lance_impact",
+      "volume": 0.95,
+      "pitch": [
+        1.07,
+        1.1400000000000001
+      ],
+      "point": [
+        -4.23,
+        1.0,
+        -10.06
+      ],
+      "beat": "barrage"
+    },
+    {
+      "name": "celestial_lance_6",
+      "kind": "mesh",
+      "shell": "slash_thrust_lance",
+      "material": "SmoothPlastic",
+      "toon": true,
+      "step": 12,
+      "texture": "magic_rune_pillar_band",
+      "surface": 1,
+      "point": [
+        -5.74,
+        9.6,
+        7.19
+      ],
+      "rotate": [
+        173,
+        325,
+        0
+      ],
+      "at": 1.32,
+      "life": 1.6,
+      "move": [
+        [
+          0.0,
+          [
+            1.26,
+            17.5,
+            -1.8
+          ]
+        ],
+        [
+          0.07,
+          [
+            0,
+            0,
+            0
+          ]
+        ],
+        [
+          1.0,
+          [
+            0,
+            0,
+            0
+          ]
+        ]
+      ],
+      "scale": [
+        [
+          0.0,
+          [
+            0.9,
+            11.2,
+            0.9
+          ]
+        ],
+        [
+          0.08,
+          [
+            1.25,
+            11.0,
+            1.25
+          ]
+        ],
+        [
+          0.85,
+          [
+            1.2,
+            10.8,
+            1.2
+          ]
+        ],
+        [
+          1.0,
+          [
+            0.25,
+            8.0,
+            0.25
+          ]
+        ]
+      ],
+      "color": [
+        [
+          0.0,
+          "azure_sky"
+        ],
+        [
+          0.45,
+          "cobalt_deep"
+        ],
+        [
+          0.85,
+          "solar_gold"
+        ],
+        [
+          1.0,
+          "ink_navy"
+        ]
+      ],
+      "transparency": [
+        [
+          0.0,
+          0.25
+        ],
+        [
+          0.06,
+          0.0
+        ],
+        [
+          0.84,
+          0.08
+        ],
+        [
+          1.0,
+          1.0
+        ]
+      ],
+      "beat": "barrage"
+    },
+    {
+      "name": "celestial_lance_aura_6",
+      "kind": "mesh",
+      "shell": "slash_thrust_lance",
+      "material": "Neon",
+      "texture": "feather_energy_plume",
+      "surface": 1,
+      "uvScroll": [
+        0,
+        -1.2
+      ],
+      "point": [
+        -5.74,
+        9.9,
+        7.19
+      ],
+      "rotate": [
+        173,
+        370,
+        0
+      ],
+      "at": 1.32,
+      "life": 1.6,
+      "move": [
+        [
+          0.0,
+          [
+            1.26,
+            17.5,
+            -1.8
+          ]
+        ],
+        [
+          0.07,
+          [
+            0,
+            0,
+            0
+          ]
+        ],
+        [
+          1.0,
+          [
+            0,
+            0,
+            0
+          ]
+        ]
+      ],
+      "scale": [
+        [
+          0.0,
+          [
+            1.2,
+            11.6,
+            1.2
+          ]
+        ],
+        [
+          0.08,
+          [
+            1.65,
+            11.4,
+            1.65
+          ]
+        ],
+        [
+          0.85,
+          [
+            1.55,
+            11.0,
+            1.55
+          ]
+        ],
+        [
+          1.0,
+          [
+            0.3,
+            8.0,
+            0.3
+          ]
+        ]
+      ],
+      "color": [
+        [
+          0.0,
+          "azure_sky"
+        ],
+        [
+          0.5,
+          "solar_gold"
+        ],
+        [
+          1.0,
+          "cobalt_deep"
+        ]
+      ],
+      "transparency": [
+        [
+          0.0,
+          0.35
+        ],
+        [
+          0.08,
+          0.22
+        ],
+        [
+          0.82,
+          0.36
+        ],
+        [
+          1.0,
+          1.0
+        ]
+      ],
+      "beat": "barrage"
+    },
+    {
+      "name": "lance_descent_streak_6",
+      "kind": "beam",
+      "from": [
+        -4.23,
+        19.5,
+        5.03
+      ],
+      "to": [
+        -5.74,
+        0.3,
+        7.19
+      ],
+      "texture": "feather_energy_plume",
+      "textureSpeed": 2.2,
+      "textureLength": 10.0,
+      "width": [
+        [
+          0.0,
+          1.8
+        ],
+        [
+          0.35,
+          1.3
+        ],
+        [
+          1.0,
+          0.15
+        ]
+      ],
+      "brightness": 1.15,
+      "softEnds": 0.24,
+      "segments": 10,
+      "copies": 2,
+      "color": [
+        [
+          0.0,
+          "azure_sky"
+        ],
+        [
+          0.5,
+          "solar_gold"
+        ],
+        [
+          1.0,
+          "cobalt_deep"
+        ]
+      ],
+      "transparency": [
+        [
+          0.0,
+          0.18
+        ],
+        [
+          0.45,
+          0.36
+        ],
+        [
+          1.0,
+          1.0
+        ]
+      ],
+      "at": 1.32,
+      "life": 0.42,
+      "beat": "barrage"
+    },
+    {
+      "name": "lance_impact_ring_6",
+      "kind": "mesh",
+      "shell": "shockwave_ring",
+      "material": "Neon",
+      "texture": "flow_wind_pressure_fb",
+      "surface": 1,
+      "flipbook": {
+        "layout": "4x4",
+        "fps": 14,
+        "mode": "Loop"
+      },
+      "point": [
+        -5.74,
+        0.28,
+        7.19
+      ],
+      "at": 1.46,
+      "life": 0.56,
+      "scale": [
+        [
+          0.0,
+          [
+            1.4,
+            0.2,
+            1.4
+          ]
+        ],
+        [
+          0.45,
+          [
+            6.4,
+            0.32,
+            6.4
+          ]
+        ],
+        [
+          1.0,
+          [
+            8.6,
+            0.2,
+            8.6
+          ]
+        ]
+      ],
+      "spin": [
+        0,
+        -42,
+        0
+      ],
+      "color": [
+        [
+          0.0,
+          "azure_sky"
+        ],
+        [
+          0.5,
+          "solar_gold"
+        ],
+        [
+          1.0,
+          "cobalt_deep"
+        ]
+      ],
+      "transparency": [
+        [
+          0.0,
+          0.16
+        ],
+        [
+          0.55,
+          0.42
+        ],
+        [
+          1.0,
+          1.0
+        ]
+      ],
+      "edgeFade": 0.15,
+      "beat": "barrage"
+    },
+    {
+      "name": "barrage_ring_dust",
+      "kind": "sprite",
+      "texture": "sakuga_smoke_fb",
+      "flipbook": {
+        "layout": "4x4",
+        "mode": "OneShot"
+      },
+      "point": [
+        0,
+        0.8,
+        -1.0
+      ],
+      "shape": {
+        "type": "Cylinder",
+        "size": [
+          22.0,
+          1.2,
+          22.0
+        ]
+      },
+      "at": 0.72,
+      "for": 1.05,
+      "lifetime": [
+        0.65,
+        0.98
+      ],
+      "rate": 24,
+      "speed": [
+        2.2,
+        5.2
+      ],
+      "spread": 44,
+      "direction": "Top",
+      "rot": [
+        0,
+        360
+      ],
+      "rotSpeed": [
+        -65,
+        65
+      ],
+      "size": [
+        [
+          0.0,
+          1.4
+        ],
+        [
+          0.35,
+          3.6
+        ],
+        [
+          1.0,
+          4.8
+        ]
+      ],
+      "color": [
+        [
+          0.0,
+          "dust_slate"
+        ],
+        [
+          0.45,
+          "cobalt_deep"
+        ],
+        [
+          1.0,
+          "ink_navy"
+        ]
+      ],
+      "transparency": [
+        [
+          0.0,
+          1.0
+        ],
+        [
+          0.18,
+          0.32
+        ],
+        [
+          0.75,
+          0.56
+        ],
+        [
+          1.0,
+          1.0
+        ]
+      ],
+      "lightEmission": 0.12,
+      "brightness": 0.9,
+      "groundLift": 1.3,
+      "beat": "barrage"
+    },
+    {
+      "name": "barrage_rumble_shake",
+      "kind": "shake",
+      "at": 0.74,
+      "life": 0.95,
+      "amplitude": [
+        [
+          0.0,
+          0.25
+        ],
+        [
+          0.5,
+          0.4
+        ],
+        [
+          1.0,
+          0.15
+        ]
+      ],
+      "beat": "barrage"
+    },
+    {
+      "name": "sfx_sovereign_lance_slam",
+      "kind": "sound",
+      "at": 1.85,
+      "sound": "sovereign_lance_slam",
+      "volume": 1.3,
+      "pitch": [
+        0.92,
+        1.02
+      ],
+      "point": [
+        0,
+        3.0,
+        -2.5
+      ],
+      "beat": "sovereign_drop"
+    },
+    {
+      "name": "sovereign_eclipse_world",
+      "kind": "world",
+      "at": 1.68,
+      "life": 0.9,
+      "exposure": [
+        [
+          0.0,
+          0.0
+        ],
+        [
+          0.18,
+          -0.55
+        ],
+        [
+          0.68,
+          -0.45
+        ],
+        [
+          1.0,
+          0.0
+        ]
+      ],
+      "sky": [
+        [
+          0.0,
+          "cobalt_deep"
+        ],
+        [
+          0.5,
+          "ink_navy"
+        ],
+        [
+          1.0,
+          "cobalt_deep"
+        ]
+      ],
+      "skyAmount": [
+        [
+          0.0,
+          0.0
+        ],
+        [
+          0.18,
+          0.52
+        ],
+        [
+          0.68,
+          0.42
+        ],
+        [
+          1.0,
+          0.0
+        ]
+      ],
+      "sun": [
+        [
+          0.0,
+          1.0
+        ],
+        [
+          0.2,
+          0.45
+        ],
+        [
+          0.7,
+          0.55
+        ],
+        [
+          1.0,
+          1.0
+        ]
+      ],
+      "beat": "sovereign_drop"
+    },
+    {
+      "name": "sovereign_sakuga_impact",
+      "kind": "impact",
+      "at": 1.85,
+      "life": 0.06,
+      "style": "frame",
+      "camera": "none",
+      "paper": [
+        12,
+        14,
+        28
+      ],
+      "ink": [
+        255,
+        246,
+        214
+      ],
+      "accent": [
+        250,
+        206,
+        68
+      ],
+      "lines": "fine",
+      "draw": {
+        "slash": 1.0,
+        "rim": 1.4,
+        "flare": 0.7,
+        "selective": 0.8,
+        "semantic": false
+      },
+      "beat": "sovereign_drop"
+    },
+    {
+      "name": "sovereign_lance_outer",
+      "kind": "mesh",
+      "shell": "slash_thrust_lance",
+      "material": "SmoothPlastic",
+      "toon": true,
+      "step": 12,
+      "texture": "magic_rune_pillar_band",
+      "surface": 1,
+      "point": [
+        0,
+        15.8,
+        -2.5
+      ],
+      "rotate": [
+        180,
+        0,
+        0
+      ],
+      "at": 1.72,
+      "life": 1.24,
+      "move": [
+        [
+          0.0,
+          [
+            0,
+            16.0,
+            0
+          ]
+        ],
+        [
+          0.1,
+          [
+            0,
+            0,
+            0
+          ]
+        ],
+        [
+          1.0,
+          [
+            0,
+            0,
+            0
+          ]
+        ]
+      ],
+      "scale": [
+        [
+          0.0,
+          [
+            1.6,
+            17.8,
+            1.6
+          ]
+        ],
+        [
+          0.12,
+          [
+            2.4,
+            17.5,
+            2.4
+          ]
+        ],
+        [
+          0.82,
+          [
+            2.3,
+            17.2,
+            2.3
+          ]
+        ],
+        [
+          1.0,
+          [
+            0.4,
+            13.0,
+            0.4
+          ]
+        ]
+      ],
+      "color": [
+        [
+          0.0,
+          "solar_gold"
+        ],
+        [
+          0.35,
+          "amber_shadow"
+        ],
+        [
+          0.75,
+          "solar_gold"
+        ],
+        [
+          1.0,
+          "cobalt_deep"
+        ]
+      ],
+      "transparency": [
+        [
+          0.0,
+          0.2
+        ],
+        [
+          0.08,
+          0.0
+        ],
+        [
+          0.82,
+          0.08
+        ],
+        [
+          1.0,
+          1.0
+        ]
+      ],
+      "beat": "sovereign_drop"
+    },
+    {
+      "name": "sovereign_lance_crossguard",
+      "kind": "mesh",
+      "shell": "ground_crack_disc",
+      "material": "Neon",
+      "texture": "magic_circle_celestial",
+      "surface": 1,
+      "point": [
+        0,
+        13.2,
+        -2.5
+      ],
+      "at": 1.74,
+      "life": 1.2,
+      "move": [
+        [
+          0.0,
+          [
+            0,
+            16.0,
+            0
+          ]
+        ],
+        [
+          0.1,
+          [
+            0,
+            0,
+            0
+          ]
+        ],
+        [
+          1.0,
+          [
+            0,
+            0,
+            0
+          ]
+        ]
+      ],
+      "scale": [
+        [
+          0.0,
+          [
+            1.5,
+            0.14,
+            1.5
+          ]
+        ],
+        [
+          0.14,
+          [
+            6.2,
+            0.16,
+            6.2
+          ]
+        ],
+        [
+          0.82,
+          [
+            6.8,
+            0.16,
+            6.8
+          ]
+        ],
+        [
+          1.0,
+          [
+            1.5,
+            0.1,
+            1.5
+          ]
+        ]
+      ],
+      "spin": [
+        0,
+        48,
+        0
+      ],
+      "color": [
+        [
+          0.0,
+          "solar_gold"
+        ],
+        [
+          0.5,
+          "azure_sky"
+        ],
+        [
+          1.0,
+          "cobalt_deep"
+        ]
+      ],
+      "transparency": [
+        [
+          0.0,
+          0.4
+        ],
+        [
+          0.14,
+          0.18
+        ],
+        [
+          0.8,
+          0.34
+        ],
+        [
+          1.0,
+          1.0
+        ]
+      ],
+      "edgeFade": 0.15,
+      "beat": "sovereign_drop"
+    },
+    {
+      "name": "sovereign_lance_core_glow",
+      "kind": "mesh",
+      "shell": "slash_thrust_lance",
+      "material": "Neon",
+      "texture": "feather_energy_plume",
+      "surface": 1,
+      "uvScroll": [
+        0,
+        -1.5
+      ],
+      "point": [
+        0,
+        16.2,
+        -2.5
+      ],
+      "rotate": [
+        180,
+        45,
+        0
+      ],
+      "at": 1.72,
+      "life": 1.22,
+      "move": [
+        [
+          0.0,
+          [
+            0,
+            16.0,
+            0
+          ]
+        ],
+        [
+          0.1,
+          [
+            0,
+            0,
+            0
+          ]
+        ],
+        [
+          1.0,
+          [
+            0,
+            0,
+            0
+          ]
+        ]
+      ],
+      "scale": [
+        [
+          0.0,
+          [
+            1.9,
+            18.2,
+            1.9
+          ]
+        ],
+        [
+          0.14,
+          [
+            3.0,
+            18.0,
+            3.0
+          ]
+        ],
+        [
+          0.82,
+          [
+            2.8,
+            17.6,
+            2.8
+          ]
+        ],
+        [
+          1.0,
+          [
+            0.4,
+            13.0,
+            0.4
+          ]
+        ]
+      ],
+      "color": [
+        [
+          0.0,
+          "cel_ivory"
+        ],
+        [
+          0.35,
+          "solar_gold"
+        ],
+        [
+          0.75,
+          "azure_sky"
+        ],
+        [
+          1.0,
+          "cobalt_deep"
+        ]
+      ],
+      "transparency": [
+        [
+          0.0,
+          0.2
+        ],
+        [
+          0.12,
+          0.1
+        ],
+        [
+          0.78,
+          0.22
+        ],
+        [
+          1.0,
+          1.0
+        ]
+      ],
+      "beat": "sovereign_drop"
+    },
+    {
+      "name": "sovereign_sky_beam",
+      "kind": "beam",
+      "from": [
+        0,
+        20.0,
+        -2.5
+      ],
+      "to": [
+        0,
+        0.2,
+        -2.5
+      ],
+      "texture": "feather_energy_plume",
+      "textureSpeed": 2.8,
+      "textureLength": 12.0,
+      "width": [
+        [
+          0.0,
+          4.2
+        ],
+        [
+          0.35,
+          3.2
+        ],
+        [
+          1.0,
+          0.2
+        ]
+      ],
+      "brightness": 1.2,
+      "softEnds": 0.2,
+      "segments": 12,
+      "copies": 2,
+      "color": [
+        [
+          0.0,
+          "solar_gold"
+        ],
+        [
+          0.45,
+          "azure_sky"
+        ],
+        [
+          1.0,
+          "cobalt_deep"
+        ]
+      ],
+      "transparency": [
+        [
+          0.0,
+          0.14
+        ],
+        [
+          0.4,
+          0.32
+        ],
+        [
+          1.0,
+          1.0
+        ]
+      ],
+      "at": 1.74,
+      "life": 0.65,
+      "beat": "sovereign_drop"
+    },
+    {
+      "name": "sovereign_shock_torus_toon",
+      "kind": "mesh",
+      "shell": "shockwave_torus",
+      "material": "SmoothPlastic",
+      "toon": true,
+      "outline": "ink_navy",
+      "outlineWidth": 0.09,
+      "texture": "flow_wind_pressure_fb",
+      "surface": 1,
+      "flipbook": {
+        "layout": "4x4",
+        "fps": 14,
+        "mode": "Loop"
+      },
+      "point": [
+        0,
+        0.65,
+        -2.5
+      ],
+      "at": 1.85,
+      "life": 0.92,
+      "scale": [
+        [
+          0.0,
+          [
+            2.6,
+            0.6,
+            2.6
+          ]
+        ],
+        [
+          0.35,
+          [
+            16.8,
+            1.4,
+            16.8
+          ]
+        ],
+        [
+          0.75,
+          [
+            22.8,
+            1.1,
+            22.8
+          ]
+        ],
+        [
+          1.0,
+          [
+            25.6,
+            0.5,
+            25.6
+          ]
+        ]
+      ],
+      "spin": [
+        0,
+        32,
+        0
+      ],
+      "color": [
+        [
+          0.0,
+          "solar_gold"
+        ],
+        [
+          0.4,
+          "cobalt_deep"
+        ],
+        [
+          1.0,
+          "ink_navy"
+        ]
+      ],
+      "transparency": [
+        [
+          0.0,
+          0.1
+        ],
+        [
+          0.55,
+          0.28
+        ],
+        [
+          1.0,
+          1.0
+        ]
+      ],
+      "beat": "sovereign_drop"
+    },
+    {
+      "name": "sovereign_shock_ring_neon",
+      "kind": "mesh",
+      "shell": "shockwave_ring",
+      "material": "Neon",
+      "texture": "flow_wind_pressure_fb",
+      "surface": 1,
+      "flipbook": {
+        "layout": "4x4",
+        "fps": 16,
+        "mode": "Loop"
+      },
+      "point": [
+        0,
+        0.42,
+        -2.5
+      ],
+      "at": 1.85,
+      "life": 0.88,
+      "scale": [
+        [
+          0.0,
+          [
+            3.0,
+            0.35,
+            3.0
+          ]
+        ],
+        [
+          0.45,
+          [
+            19.0,
+            0.55,
+            19.0
+          ]
+        ],
+        [
+          1.0,
+          [
+            26.4,
+            0.3,
+            26.4
+          ]
+        ]
+      ],
+      "spin": [
+        0,
+        -40,
+        0
+      ],
+      "color": [
+        [
+          0.0,
+          "solar_gold"
+        ],
+        [
+          0.45,
+          "azure_sky"
+        ],
+        [
+          1.0,
+          "cobalt_deep"
+        ]
+      ],
+      "transparency": [
+        [
+          0.0,
+          0.14
+        ],
+        [
+          0.55,
+          0.4
+        ],
+        [
+          1.0,
+          1.0
+        ]
+      ],
+      "edgeFade": 0.15,
+      "beat": "sovereign_drop"
+    },
+    {
+      "name": "sovereign_impact_burst_cards",
+      "kind": "mesh",
+      "shape": "cards",
+      "params": {
+        "w": 11.5,
+        "h": 11.5,
+        "n": 2
+      },
+      "material": "Neon",
+      "texture": "blade_impact_burst_fb",
+      "surface": 1,
+      "flipbook": {
+        "layout": "4x4",
+        "fps": 18,
+        "mode": "OneShot"
+      },
+      "point": [
+        0,
+        4.6,
+        -2.5
+      ],
+      "at": 1.86,
+      "life": 0.62,
+      "scale": [
+        [
+          0.0,
+          0.6
+        ],
+        [
+          0.35,
+          1.25
+        ],
+        [
+          1.0,
+          1.45
+        ]
+      ],
+      "color": [
+        [
+          0.0,
+          "solar_gold"
+        ],
+        [
+          0.45,
+          "azure_sky"
+        ],
+        [
+          1.0,
+          "cobalt_deep"
+        ]
+      ],
+      "transparency": [
+        [
+          0.0,
+          0.14
+        ],
+        [
+          0.55,
+          0.38
+        ],
+        [
+          1.0,
+          1.0
+        ]
+      ],
+      "beat": "sovereign_drop"
+    },
+    {
+      "name": "sovereign_kanada_bolts",
+      "kind": "sprite",
+      "texture": "sakuga_kanada_bolt_fb",
+      "flipbook": {
+        "layout": "4x4",
+        "mode": "OneShot"
+      },
+      "point": [
+        0,
+        5.2,
+        -2.5
+      ],
+      "shape": {
+        "type": "Cylinder",
+        "size": [
+          10.0,
+          8.0,
+          10.0
+        ]
+      },
+      "at": 1.86,
+      "for": 0.45,
+      "lifetime": [
+        0.25,
+        0.45
+      ],
+      "rate": 16,
+      "speed": [
+        2.0,
+        5.0
+      ],
+      "spread": 65,
+      "direction": "Top",
+      "rot": [
+        0,
+        360
+      ],
+      "size": [
+        [
+          0.0,
+          2.2
+        ],
+        [
+          0.4,
+          4.4
+        ],
+        [
+          1.0,
+          2.6
+        ]
+      ],
+      "color": [
+        [
+          0.0,
+          "cel_ivory"
+        ],
+        [
+          0.35,
+          "azure_sky"
+        ],
+        [
+          0.8,
+          "solar_gold"
+        ],
+        [
+          1.0,
+          "cobalt_deep"
+        ]
+      ],
+      "transparency": [
+        [
+          0.0,
+          0.1
+        ],
+        [
+          0.6,
+          0.25
+        ],
+        [
+          1.0,
+          1.0
+        ]
+      ],
+      "lightEmission": 0.7,
+      "brightness": 1.02,
+      "groundLift": 1.4,
+      "beat": "sovereign_drop"
+    },
+    {
+      "name": "sovereign_crater_fissures",
+      "kind": "mesh",
+      "shell": "ground_crack_disc",
+      "material": "Neon",
+      "texture": "ground_fissure_mono",
+      "surface": 1,
+      "point": [
+        0,
+        0.18,
+        -2.5
+      ],
+      "at": 1.85,
+      "life": 1.08,
+      "scale": [
+        [
+          0.0,
+          [
+            3.0,
+            0.14,
+            3.0
+          ]
+        ],
+        [
+          0.16,
+          [
+            17.5,
+            0.16,
+            17.5
+          ]
+        ],
+        [
+          0.8,
+          [
+            18.2,
+            0.16,
+            18.2
+          ]
+        ],
+        [
+          1.0,
+          [
+            14.0,
+            0.1,
+            14.0
+          ]
+        ]
+      ],
+      "color": [
+        [
+          0.0,
+          "solar_gold"
+        ],
+        [
+          0.5,
+          "amber_shadow"
+        ],
+        [
+          1.0,
+          "cobalt_deep"
+        ]
+      ],
+      "transparency": [
+        [
+          0.0,
+          0.12
+        ],
+        [
+          0.7,
+          0.28
+        ],
+        [
+          1.0,
+          1.0
+        ]
+      ],
+      "edgeFade": 0.16,
+      "beat": "sovereign_drop"
+    },
+    {
+      "name": "sovereign_scorch_decal",
+      "kind": "decal",
+      "texture": "real_scorch_decal",
+      "point": [
+        0,
+        0.05,
+        -2.5
+      ],
+      "at": 1.84,
+      "life": 1.08,
+      "size": [
+        [
+          0.0,
+          18.0
+        ],
+        [
+          0.06,
+          24.0
+        ],
+        [
+          1.0,
+          24.0
+        ]
+      ],
+      "color": [
+        [
+          0.0,
+          "ink_navy"
+        ],
+        [
+          1.0,
+          "ink_navy"
+        ]
+      ],
+      "transparency": [
+        [
+          0.0,
+          0.02
+        ],
+        [
+          0.75,
+          0.12
+        ],
+        [
+          1.0,
+          1.0
+        ]
+      ],
+      "beat": "sovereign_drop"
+    },
+    {
+      "name": "sovereign_yutapon_debris",
+      "kind": "debris",
+      "style": "yutapon",
+      "outline": "ink_navy",
+      "material": "Basalt",
+      "point": [
+        0,
+        0.7,
+        -2.5
+      ],
+      "at": 1.85,
+      "life": 1.05,
+      "count": 26,
+      "size": [
+        0.85,
+        1.8
+      ],
+      "speed": [
+        12,
+        26
+      ],
+      "spread": 68,
+      "gravity": 46,
+      "color": [
+        [
+          0.0,
+          "ink_navy"
+        ],
+        [
+          0.6,
+          "cobalt_deep"
+        ],
+        [
+          1.0,
+          "ink_navy"
+        ]
+      ],
+      "beat": "sovereign_drop"
+    },
+    {
+      "name": "sovereign_impact_smoke",
+      "kind": "sprite",
+      "texture": "sakuga_smoke_fb",
+      "flipbook": {
+        "layout": "4x4",
+        "mode": "OneShot"
+      },
+      "point": [
+        0,
+        1.2,
+        -2.5
+      ],
+      "shape": {
+        "type": "Cylinder",
+        "size": [
+          15.0,
+          1.5,
+          15.0
+        ]
+      },
+      "at": 1.86,
+      "lifetime": [
+        0.72,
+        1.05
+      ],
+      "count": 36,
+      "speed": [
+        5.0,
+        12.5
+      ],
+      "spread": 60,
+      "direction": "Top",
+      "gravity": -1.0,
+      "drag": 1.4,
+      "rot": [
+        0,
+        360
+      ],
+      "rotSpeed": [
+        -80,
+        80
+      ],
+      "size": [
+        [
+          0.0,
+          2.4
+        ],
+        [
+          0.35,
+          5.8
+        ],
+        [
+          1.0,
+          7.2
+        ]
+      ],
+      "color": [
+        [
+          0.0,
+          "ink_navy"
+        ],
+        [
+          0.45,
+          "dust_slate"
+        ],
+        [
+          1.0,
+          "ink_navy"
+        ]
+      ],
+      "transparency": [
+        [
+          0.0,
+          0.06
+        ],
+        [
+          0.55,
+          0.22
+        ],
+        [
+          1.0,
+          1.0
+        ]
+      ],
+      "lightEmission": 0.0,
+      "brightness": 0.72,
+      "groundLift": 1.5,
+      "beat": "sovereign_drop"
+    },
+    {
+      "name": "sovereign_slam_shake",
+      "kind": "shake",
+      "at": 1.85,
+      "life": 0.32,
+      "amplitude": [
+        [
+          0.0,
+          0.4
+        ],
+        [
+          0.4,
+          0.2
+        ],
+        [
+          1.0,
+          0.0
+        ]
+      ],
+      "beat": "sovereign_drop"
+    },
+    {
+      "name": "sovereign_slam_fov",
+      "kind": "fov",
+      "at": 1.84,
+      "life": 0.45,
+      "delta": [
+        [
+          0.0,
+          0.0
+        ],
+        [
+          0.2,
+          -1.4
+        ],
+        [
+          1.0,
+          0.0
+        ]
+      ],
+      "beat": "sovereign_drop"
+    },
+    {
+      "name": "sovereign_impact_light",
+      "kind": "light",
+      "point": [
+        0,
+        5.5,
+        -2.5
+      ],
+      "at": 1.85,
+      "life": 0.95,
+      "color": [
+        [
+          0.0,
+          "solar_gold"
+        ],
+        [
+          0.5,
+          "azure_sky"
+        ],
+        [
+          1.0,
+          "cobalt_deep"
+        ]
+      ],
+      "brightness": [
+        [
+          0.0,
+          4.2
+        ],
+        [
+          0.35,
+          2.6
+        ],
+        [
+          1.0,
+          0.0
+        ]
+      ],
+      "range": 38,
+      "beat": "sovereign_drop"
+    },
+    {
+      "name": "aftermath_golden_sparks",
+      "kind": "sprite",
+      "texture": "real_spark_streak",
+      "point": [
+        0,
+        2.0,
+        -1.5
+      ],
+      "shape": {
+        "type": "Cylinder",
+        "size": [
+          20.0,
+          3.0,
+          20.0
+        ]
+      },
+      "at": 1.92,
+      "lifetime": [
+        0.65,
+        1.0
+      ],
+      "count": 44,
+      "speed": [
+        4.0,
+        10.5
+      ],
+      "spread": 42,
+      "direction": "Top",
+      "gravity": -1.2,
+      "drag": 1.1,
+      "orientation": "VelocityParallel",
+      "size": [
+        [
+          0.0,
+          0.65
+        ],
+        [
+          0.45,
+          0.52
+        ],
+        [
+          1.0,
+          0.06
+        ]
+      ],
+      "color": [
+        [
+          0.0,
+          "solar_gold"
+        ],
+        [
+          0.45,
+          "cel_ivory"
+        ],
+        [
+          0.85,
+          "azure_sky"
+        ],
+        [
+          1.0,
+          "cobalt_deep"
+        ]
+      ],
+      "transparency": [
+        [
+          0.0,
+          0.08
+        ],
+        [
+          0.6,
+          0.28
+        ],
+        [
+          1.0,
+          1.0
+        ]
+      ],
+      "lightEmission": 0.68,
+      "brightness": 1.02,
+      "groundLift": 1.2,
+      "beat": "aftermath"
+    },
+    {
+      "name": "aftermath_dissolve_wisps",
+      "kind": "sprite",
+      "texture": "dissolve_fire_lick_fb",
+      "flipbook": {
+        "layout": "4x4",
+        "mode": "OneShot"
+      },
+      "point": [
+        0,
+        3.6,
+        -1.5
+      ],
+      "shape": {
+        "type": "Cylinder",
+        "size": [
+          19.0,
+          5.0,
+          19.0
+        ]
+      },
+      "at": 2.04,
+      "lifetime": [
+        0.6,
+        0.9
+      ],
+      "count": 28,
+      "speed": [
+        2.2,
+        5.2
+      ],
+      "spread": 30,
+      "direction": "Top",
+      "gravity": -0.8,
+      "rot": [
+        0,
+        360
+      ],
+      "rotSpeed": [
+        -65,
+        65
+      ],
+      "size": [
+        [
+          0.0,
+          1.8
+        ],
+        [
+          0.45,
+          2.8
+        ],
+        [
+          1.0,
+          0.4
+        ]
+      ],
+      "color": [
+        [
+          0.0,
+          "amber_shadow"
+        ],
+        [
+          0.45,
+          "solar_gold"
+        ],
+        [
+          0.85,
+          "azure_sky"
+        ],
+        [
+          1.0,
+          "cobalt_deep"
+        ]
+      ],
+      "transparency": [
+        [
+          0.0,
+          0.14
+        ],
+        [
+          0.55,
+          0.36
+        ],
+        [
+          1.0,
+          1.0
+        ]
+      ],
+      "lightEmission": 0.45,
+      "brightness": 0.96,
+      "groundLift": 1.4,
+      "beat": "aftermath"
+    },
+    {
+      "name": "aftermath_celestial_embers",
+      "kind": "sprite",
+      "texture": "star",
+      "point": [
+        0,
+        4.0,
+        -1.5
+      ],
+      "shape": {
+        "type": "Sphere",
+        "size": [
+          18.0,
+          8.0,
+          18.0
+        ]
+      },
+      "at": 2.08,
+      "lifetime": [
+        0.55,
+        0.86
+      ],
+      "count": 32,
+      "speed": [
+        2.0,
+        4.6
+      ],
+      "spread": 40,
+      "direction": "Top",
+      "gravity": -0.9,
+      "size": [
+        [
+          0.0,
+          0.72
+        ],
+        [
+          0.5,
+          0.44
+        ],
+        [
+          1.0,
+          0.04
+        ]
+      ],
+      "color": [
+        [
+          0.0,
+          "solar_gold"
+        ],
+        [
+          0.5,
+          "azure_sky"
+        ],
+        [
+          1.0,
+          "cobalt_deep"
+        ]
+      ],
+      "transparency": [
+        [
+          0.0,
+          0.12
+        ],
+        [
+          0.55,
+          0.38
+        ],
+        [
+          1.0,
+          1.0
+        ]
+      ],
+      "lightEmission": 0.66,
+      "brightness": 1.0,
+      "groundLift": 1.2,
+      "beat": "aftermath"
+    }
+  ]
+}
