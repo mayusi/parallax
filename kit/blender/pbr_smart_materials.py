@@ -1,18 +1,25 @@
-"""pbr_smart_materials.py — Curvature/AO/Bent-Normal-Driven Procedural Smart PBR Material System.
+"""pbr_smart_materials.py — Curvature/AO/Bent-Normal-Driven Procedural Smart PBR Material System (v2).
 
 Pure-NumPy, CPU-fast (< 0.5s at 1024px on Tier 0-1 CPUs) smart mask synthesis,
-10 curated MIT-safe production material presets, single- and multi-Material-ID
-PBR map composition, multi-engine channel export (Roblox, Godot 4, Unreal 5,
-Unity via ``kit/core/export_profiles.py``), and a live Blender 5.2+ Cycles
-Principled BSDF shader graph builder.
+10 curated MIT-safe production material presets with 3-layer physical paint wear
+(Topcoat -> Primer Halo -> Exposed Bare Metal), directional anisotropic brushed
+metal & organic micro-grain, full `rbx_stamps.py` height-field detail stamp
+projection with Reoriented Normal Mapping (RNM), procedural chipped technical
+stencils & engravings, single- and multi-Material-ID PBR map composition,
+multi-engine channel export (Roblox, Godot 4, Unreal 5, Unity via
+``kit/core/export_profiles.py``), and a live Blender 5.2+ Cycles Principled
+BSDF shader graph builder.
 
 Pure-NumPy API (zero Blender or GPU dependencies):
   - ``SMART_PRESETS`` (10 curated production presets)
   - ``list_presets()`` / ``get_preset(preset)``
   - ``compute_wear_mask(curvature, ao=None, noise_seed=42, edge_strength=0.75, wear_amount=0.45)``
+  - ``compute_three_layer_wear_masks(wear_mask, primer_width=0.24, bare_threshold=0.42)``
   - ``compute_grime_mask(ao, bent_normal=None, cavity_strength=0.8, dust_up_strength=0.35)``
   - ``compose_smart_pbr_maps(preset, baked_channels, wear=0.45, grime=0.35, seed=0)``
   - ``compose_multi_id_smart_pbr(id_map, id_to_preset, baked_channels, wear=0.45, grime=0.35, seed=0)``
+  - ``apply_detail_stamps_to_maps(maps, stamp_specs, tex_size_mm=(100.0, 100.0))``
+  - ``stamp_technical_decal(maps, kind, uv_box=..., ...)``
   - ``save_smart_pbr_set(maps, out_dir, name, engine="all")``
 
 Blender 5.2+ Live Shader Graph API:
@@ -38,6 +45,7 @@ for _p in (_HERE, _CORE_DIR):
         sys.path.insert(0, _p)
 
 import export_profiles  # noqa: E402
+import rbx_stamps  # noqa: E402
 
 try:
     import bpy  # type: ignore
@@ -59,13 +67,19 @@ SMART_PRESETS: dict[str, dict[str, Any]] = {
         "roughness": 0.34,
         "wear_color": (0.64, 0.67, 0.71),
         "wear_metallic": 0.98,
-        "wear_roughness": 0.18,
+        "wear_roughness": 0.22,
+        "primer_color": (0.34, 0.36, 0.40),  # bead-blasted oxide conversion underlayer
+        "primer_metallic": 0.55,
+        "primer_roughness": 0.42,
+        "primer_width": 0.22,
         "grime_color": (0.04, 0.042, 0.048),
         "grime_roughness": 0.78,
         "grime_metallic": 0.08,
         "dust_color": (0.28, 0.27, 0.25),
         "micro_grain_scale": 96.0,
-        "micro_grain_aniso": 2.5,
+        "micro_grain_aniso": 4.5,
+        "grain_type": "brushed",
+        "brush_axis": "u",
         "bump_strength": 0.10,
         "roughness_variation": 0.08,
         "albedo_variation": 0.04,
@@ -93,6 +107,8 @@ SMART_PRESETS: dict[str, dict[str, Any]] = {
         "dust_color": (0.42, 0.41, 0.39),
         "micro_grain_scale": 128.0,
         "micro_grain_aniso": 10.0,
+        "grain_type": "brushed",
+        "brush_axis": "u",
         "bump_strength": 0.12,
         "roughness_variation": 0.09,
         "albedo_variation": 0.04,
@@ -119,7 +135,9 @@ SMART_PRESETS: dict[str, dict[str, Any]] = {
         "grime_metallic": 0.10,
         "dust_color": (0.38, 0.35, 0.28),
         "micro_grain_scale": 34.0,
-        "micro_grain_aniso": 1.0,
+        "micro_grain_aniso": 2.2,
+        "grain_type": "hammered",
+        "brush_axis": "u",
         "bump_strength": 0.24,
         "roughness_variation": 0.11,
         "albedo_variation": 0.06,
@@ -146,7 +164,9 @@ SMART_PRESETS: dict[str, dict[str, Any]] = {
         "grime_metallic": 0.06,
         "dust_color": (0.31, 0.29, 0.26),
         "micro_grain_scale": 52.0,
-        "micro_grain_aniso": 1.4,
+        "micro_grain_aniso": 3.2,
+        "grain_type": "brushed",
+        "brush_axis": "u",
         "bump_strength": 0.22,
         "roughness_variation": 0.13,
         "albedo_variation": 0.07,
@@ -201,6 +221,7 @@ SMART_PRESETS: dict[str, dict[str, Any]] = {
         "dust_color": (0.32, 0.27, 0.22),
         "micro_grain_scale": 88.0,
         "micro_grain_aniso": 1.2,
+        "grain_type": "leather",
         "bump_strength": 0.26,
         "roughness_variation": 0.14,
         "albedo_variation": 0.08,
@@ -228,6 +249,8 @@ SMART_PRESETS: dict[str, dict[str, Any]] = {
         "dust_color": (0.35, 0.31, 0.26),
         "micro_grain_scale": 64.0,
         "micro_grain_aniso": 7.5,
+        "grain_type": "wood",
+        "brush_axis": "u",
         "bump_strength": 0.14,
         "roughness_variation": 0.10,
         "albedo_variation": 0.11,
@@ -246,9 +269,13 @@ SMART_PRESETS: dict[str, dict[str, Any]] = {
         "base_color": (0.21, 0.26, 0.165),
         "metallic": 0.06,
         "roughness": 0.48,
-        "wear_color": (0.68, 0.70, 0.73),  # chipped bare steel/alloy along convex armor edges!
+        "wear_color": (0.72, 0.74, 0.77),  # chipped bare steel/alloy along convex armor edges!
         "wear_metallic": 0.96,
-        "wear_roughness": 0.20,
+        "wear_roughness": 0.24,
+        "primer_color": (0.58, 0.56, 0.34),  # zinc-chromate military primer undercoat halo
+        "primer_metallic": 0.05,
+        "primer_roughness": 0.62,
+        "primer_width": 0.26,
         "grime_color": (0.065, 0.062, 0.048),  # field oil & dark mud in crevices
         "grime_roughness": 0.86,
         "grime_metallic": 0.0,
@@ -275,7 +302,11 @@ SMART_PRESETS: dict[str, dict[str, Any]] = {
         "roughness": 0.26,
         "wear_color": (0.78, 0.52, 0.25),  # exposed copper traces on scratched edges
         "wear_metallic": 0.94,
-        "wear_roughness": 0.22,
+        "wear_roughness": 0.24,
+        "primer_color": (0.52, 0.56, 0.38),  # FR-4 fiberglass / nickel-barrier underlayer halo
+        "primer_metallic": 0.14,
+        "primer_roughness": 0.54,
+        "primer_width": 0.24,
         "grime_color": (0.025, 0.075, 0.04),  # rosin flux residue in joints
         "grime_roughness": 0.58,
         "grime_metallic": 0.02,
@@ -331,13 +362,19 @@ _PRESET_DEFAULTS: dict[str, Any] = {
     "roughness": 0.5,
     "wear_color": (0.75, 0.75, 0.75),
     "wear_metallic": 0.9,
-    "wear_roughness": 0.22,
+    "wear_roughness": 0.24,
+    "primer_color": None,
+    "primer_metallic": 0.06,
+    "primer_roughness": 0.58,
+    "primer_width": 0.24,
     "grime_color": (0.06, 0.06, 0.05),
     "grime_roughness": 0.82,
     "grime_metallic": 0.0,
     "dust_color": (0.35, 0.33, 0.29),
     "micro_grain_scale": 80.0,
     "micro_grain_aniso": 1.0,
+    "grain_type": "auto",
+    "brush_axis": "u",
     "bump_strength": 0.12,
     "roughness_variation": 0.08,
     "albedo_variation": 0.05,
@@ -570,28 +607,160 @@ def _tileable_fbm_noise(
     return np.clip(acc, 0.0, 1.0)
 
 
+def _smoothstep(edge0: float, edge1: float, x: np.ndarray) -> np.ndarray:
+    """Fast float32 Hermite smoothstep in `[0, 1]`."""
+    span = max(float(edge1 - edge0), 1e-6)
+    t = np.clip((x - np.float32(edge0)) / np.float32(span), 0.0, 1.0)
+    return t * t * (np.float32(3.0) - np.float32(2.0) * t)
+
+
 def _brushed_scratch_noise(
     shape: tuple[int, int],
     seed: int = 101,
     aniso: float = 8.0,
     base_freq: int = 24,
+    axis: str = "u",
 ) -> np.ndarray:
-    """Fast tileable directional micro-scratch / brushed-grain field in `[0, 1]` (float32)."""
+    """Fast tileable directional micro-scratch / brushed-grain field in `[0, 1]` (float32).
+
+    ``axis="u"`` stretches streaks horizontally along the U tangent direction;
+    ``axis="v"`` stretches streaks vertically along the V tangent direction.
+    """
     h, w = int(shape[0]), int(shape[1])
     rng = np.random.default_rng((int(seed) + 7919) & 0xFFFFFFFF)
     aniso_f = max(1.0, float(aniso))
-    gy1 = max(4, min(h, int(round(base_freq * min(aniso_f, 12.0)))))
-    gx1 = max(4, min(w, int(round(base_freq / max(1.0, math.sqrt(aniso_f))))))
-    gy2 = max(8, min(h, int(round(gy1 * 2.2))))
-    gx2 = max(4, min(w, int(round(gx1 * 1.8))))
+    hi_1 = max(4, min(max(h, w), int(round(base_freq * min(aniso_f, 12.0)))))
+    lo_1 = max(4, min(min(h, w), int(round(base_freq / max(1.0, math.sqrt(aniso_f))))))
+    hi_2 = max(8, min(max(h, w), int(round(hi_1 * 2.2))))
+    lo_2 = max(4, min(min(h, w), int(round(lo_1 * 1.8))))
 
-    g1 = rng.random((gy1, gx1), dtype=np.float32)
-    g2 = rng.random((gy2, gx2), dtype=np.float32)
+    if str(axis).strip().lower() == "v":
+        gy1, gx1 = min(h, lo_1), min(w, hi_1)
+        gy2, gx2 = min(h, lo_2), min(w, hi_2)
+    else:
+        gy1, gx1 = min(h, hi_1), min(w, lo_1)
+        gy2, gx2 = min(h, hi_2), min(w, lo_2)
+
+    g1 = rng.random((max(2, gy1), max(2, gx1)), dtype=np.float32)
+    g2 = rng.random((max(2, gy2), max(2, gx2)), dtype=np.float32)
     n1 = _resize_bilinear_2d(g1, h, w, periodic=True)
     n2 = _resize_bilinear_2d(g2, h, w, periodic=True)
-    raw = 0.62 * n1 + 0.38 * n2
-    # Sharpen sparse bright micro-scratches while preserving smooth mid-range brush streaks
+    raw = np.float32(0.58) * n1 + np.float32(0.42) * n2
     return np.clip(raw, 0.0, 1.0)
+
+
+def _leather_pebble_grain(shape: tuple[int, int], seed: int = 211, base_freq: int = 36) -> np.ndarray:
+    """Fast pure-NumPy tileable leather pebble & pore-crease micro-grain in `[0, 1]`."""
+    h, w = int(shape[0]), int(shape[1])
+    rng = np.random.default_rng((int(seed) + 4127) & 0xFFFFFFFF)
+    f_cell = max(8, min(min(h, w) // 2, int(round(base_freq * 1.6))))
+    f_fine = max(16, min(min(h, w), int(round(base_freq * 3.0))))
+    g1 = rng.random((f_cell, f_cell), dtype=np.float32)
+    g2 = rng.random((f_cell, f_cell), dtype=np.float32)
+    g3 = rng.random((f_fine, f_fine), dtype=np.float32)
+    n1 = _resize_bilinear_2d(g1, h, w, periodic=True)
+    n2 = _resize_bilinear_2d(g2, h, w, periodic=True)
+    n3 = _resize_bilinear_2d(g3, h, w, periodic=True)
+    # Intersecting ridged folds produce raised rounded pebbles separated by recessed pore creases
+    r1 = np.abs(n1 * np.float32(2.0) - np.float32(1.0))
+    r2 = np.abs(n2 * np.float32(2.0) - np.float32(1.0))
+    pebbles = np.sqrt(np.clip(np.float32(0.5) * (r1 * r1 + r2 * r2), 0.0, 1.0))
+    pores = np.float32(1.0) - np.abs(n3 * np.float32(2.0) - np.float32(1.0))
+    return np.clip(np.float32(0.72) * pebbles + np.float32(0.28) * pores, 0.0, 1.0)
+
+
+def _wood_cathedral_grain(
+    shape: tuple[int, int],
+    seed: int = 307,
+    base_freq: int = 24,
+    axis: str = "u",
+) -> np.ndarray:
+    """Fast pure-NumPy wood cathedral growth-ring + fine vessel-pore grain in `[0, 1]`."""
+    h, w = int(shape[0]), int(shape[1])
+    rng = np.random.default_rng((int(seed) + 6311) & 0xFFFFFFFF)
+    v_lin = np.linspace(0.0, 1.0, h, endpoint=False, dtype=np.float32)[:, None]
+    u_lin = np.linspace(0.0, 1.0, w, endpoint=False, dtype=np.float32)[None, :]
+    across, along = (u_lin, v_lin) if str(axis).strip().lower() == "v" else (v_lin, u_lin)
+
+    warp = _resize_bilinear_2d(rng.random((8, 6), dtype=np.float32), h, w, periodic=True)
+    ring_phase = (across * np.float32(max(4.0, base_freq * 0.45))
+                  + np.float32(1.65) * warp
+                  + np.float32(0.35) * np.sin(np.float32(2.0 * math.pi) * along))
+    rings = np.float32(0.5) + np.float32(0.5) * np.sin(np.float32(2.0 * math.pi) * ring_phase)
+    rings = rings * np.float32(0.65) + (rings * rings) * np.float32(0.35)
+    fibers = _brushed_scratch_noise(shape, seed=int(seed) + 19, aniso=9.0, base_freq=max(10, base_freq), axis=axis)
+    return np.clip(np.float32(0.68) * rings + np.float32(0.32) * fibers, 0.0, 1.0)
+
+
+def _hammered_peen_grain(
+    shape: tuple[int, int],
+    seed: int = 409,
+    base_freq: int = 18,
+    axis: str = "u",
+) -> np.ndarray:
+    """Fast pure-NumPy hammered peen dimple variation blended with subtle directional burnish."""
+    h, w = int(shape[0]), int(shape[1])
+    rng = np.random.default_rng((int(seed) + 8819) & 0xFFFFFFFF)
+    f1 = max(6, min(min(h, w) // 2, int(round(base_freq * 0.9))))
+    f2 = max(10, min(min(h, w) // 2, int(round(base_freq * 1.7))))
+    n1 = _resize_bilinear_2d(rng.random((f1, f1), dtype=np.float32), h, w, periodic=True)
+    n2 = _resize_bilinear_2d(rng.random((f2, f2), dtype=np.float32), h, w, periodic=True)
+    dimples = np.float32(0.62) * (np.float32(1.0) - np.abs(n1 * np.float32(2.0) - np.float32(1.0))) + np.float32(0.38) * n2
+    burnish = _brushed_scratch_noise(shape, seed=int(seed) + 37, aniso=3.5, base_freq=max(8, base_freq), axis=axis)
+    return np.clip(np.float32(0.75) * dimples + np.float32(0.25) * burnish, 0.0, 1.0)
+
+
+def _synthesize_micro_grain(shape: tuple[int, int], cfg: dict[str, Any], seed: int) -> np.ndarray:
+    """Dispatch material-specific micro-surface grain (anisotropic brushed, leather, wood, hammered, isotropic)."""
+    h, w = shape
+    aniso = float(cfg.get("micro_grain_aniso", 1.0))
+    scale = float(cfg.get("micro_grain_scale", 80.0))
+    base_freq = max(6, min(min(h, w) // 4, int(round(scale * 0.45))))
+    gtype = str(cfg.get("grain_type", "auto")).strip().lower()
+    axis = str(cfg.get("brush_axis", "u")).strip().lower()
+
+    if gtype == "leather":
+        return _leather_pebble_grain(shape, seed=int(seed) + 509, base_freq=base_freq)
+    if gtype == "wood":
+        return _wood_cathedral_grain(shape, seed=int(seed) + 509, base_freq=base_freq, axis=axis)
+    if gtype == "hammered":
+        return _hammered_peen_grain(shape, seed=int(seed) + 509, base_freq=base_freq, axis=axis)
+    if gtype == "brushed" or (gtype == "auto" and aniso > 1.8):
+        return _brushed_scratch_noise(shape, seed=int(seed) + 509, aniso=max(2.0, aniso), base_freq=base_freq, axis=axis)
+
+    f1 = max(6, min(h, base_freq // 2))
+    f2 = max(12, min(h, base_freq))
+    f3 = max(24, min(h, base_freq * 2))
+    return _tileable_fbm_noise(
+        shape,
+        seed=int(seed) + 509,
+        octaves=((f1, f1, 0.45), (f2, f2, 0.35), (f3, f3, 0.20)),
+    )
+
+
+def compute_three_layer_wear_masks(
+    wear_mask: np.ndarray,
+    primer_width: float = 0.24,
+    bare_threshold: float = 0.42,
+) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+    """Split a `[0, 1]` wear mask into physical 3-layer paint-wear weights.
+
+    Returns ``(topcoat_mask, primer_mask, bare_mask)`` as float32 arrays in `[0, 1]`
+    that partition every pixel (`topcoat + primer + bare == 1.0`):
+      1. ``topcoat_mask``: intact outer paint / coating
+      2. ``primer_mask``: narrow primer undercoat halo along the chipped boundary
+      3. ``bare_mask``: inner exposed bare metallic substrate
+    """
+    w = _to_gray_f32(wear_mask)
+    pw = float(np.clip(primer_width, 0.06, 0.50))
+    bt = float(np.clip(bare_threshold, 0.20, 0.78))
+    primer_lo = max(0.06, bt - pw)
+
+    bare_mask = _smoothstep(bt - 0.08, bt + 0.14, w)
+    primer_outer = _smoothstep(primer_lo - 0.05, primer_lo + 0.09, w)
+    primer_mask = np.clip(primer_outer * (np.float32(1.0) - bare_mask), 0.0, 1.0)
+    topcoat_mask = np.clip(np.float32(1.0) - primer_mask - bare_mask, 0.0, 1.0)
+    return topcoat_mask.astype(np.float32, copy=False), primer_mask.astype(np.float32, copy=False), bare_mask.astype(np.float32, copy=False)
 
 
 # ---------------------------------------------------------------------------
@@ -799,34 +968,45 @@ def compose_smart_pbr_maps(
     )
     grime_mask = np.clip(raw_grime * np.float32(grime_f * 1.35 if grime_f > 0.0 else 0.0), 0.0, 1.0)
 
-    # Procedural surface micro-grain (anisotropic brushed/wood grain or isotropic leather/hammered texture)
-    aniso = float(cfg.get("micro_grain_aniso", 1.0))
-    scale = float(cfg.get("micro_grain_scale", 80.0))
-    base_freq = max(6, min(min(h, w) // 4, int(round(scale * 0.45))))
-    if aniso > 1.8:
-        micro_grain = _brushed_scratch_noise(shape, seed=int(seed) + 509, aniso=aniso, base_freq=base_freq)
-    else:
-        f1 = max(6, min(h, base_freq // 2))
-        f2 = max(12, min(h, base_freq))
-        f3 = max(24, min(h, base_freq * 2))
-        micro_grain = _tileable_fbm_noise(
-            shape,
-            seed=int(seed) + 509,
-            octaves=((f1, f1, 0.45), (f2, f2, 0.35), (f3, f3, 0.20)),
-        )
+    # Procedural surface micro-grain (anisotropic brushed metal, leather pebble, wood cathedral, hammered peen)
+    micro_grain = _synthesize_micro_grain(shape, cfg, seed=int(seed))
     grain_centered = (micro_grain - np.float32(0.5)) * np.float32(2.0)  # [-1, 1]
 
-    # 1. Albedo synthesis (base + micro-grain -> wear exposed substrate -> grime/dust -> subtle AO cavity)
+    # 3-Layer Physical Paint Wear Stack (Topcoat -> Primer Halo -> Exposed Bare Metal) when preset has primer_color
+    primer_rgb_cfg = cfg.get("primer_color")
+    use_three_layer = primer_rgb_cfg is not None
+    if use_three_layer:
+        topcoat_m, primer_m, bare_m = compute_three_layer_wear_masks(
+            wear_mask,
+            primer_width=float(cfg.get("primer_width", 0.24)),
+            bare_threshold=float(cfg.get("bare_threshold", 0.42)),
+        )
+    else:
+        topcoat_m = np.float32(1.0) - wear_mask
+        primer_m = None
+        bare_m = wear_mask
+
+    # 1. Albedo synthesis (base + micro-grain -> 3-layer wear or 2-layer wear -> grime/dust -> subtle AO cavity)
     base_rgb = np.array(cfg["base_color"], dtype=np.float32).reshape(1, 1, 3)
     wear_rgb = np.array(cfg["wear_color"], dtype=np.float32).reshape(1, 1, 3)
     grime_rgb = np.array(cfg["grime_color"], dtype=np.float32).reshape(1, 1, 3)
     dust_rgb = np.array(cfg.get("dust_color", cfg["grime_color"]), dtype=np.float32).reshape(1, 1, 3)
 
     alb_var = np.float32(cfg.get("albedo_variation", 0.05))
-    albedo = np.clip(base_rgb * (np.float32(1.0) + alb_var * grain_centered[..., None]), 0.0, 1.0)
+    topcoat_albedo = np.clip(base_rgb * (np.float32(1.0) + alb_var * grain_centered[..., None]), 0.0, 1.0)
 
-    wm3 = wear_mask[..., None]
-    albedo = albedo * (np.float32(1.0) - wm3) + wear_rgb * wm3
+    if use_three_layer:
+        primer_rgb = np.array(primer_rgb_cfg, dtype=np.float32).reshape(1, 1, 3)
+        primer_albedo = np.clip(primer_rgb * (np.float32(1.0) + np.float32(0.5) * alb_var * grain_centered[..., None]), 0.0, 1.0)
+        bare_albedo = np.clip(wear_rgb * (np.float32(1.0) + np.float32(0.6) * alb_var * grain_centered[..., None]), 0.0, 1.0)
+        albedo = (
+            topcoat_albedo * topcoat_m[..., None]
+            + primer_albedo * primer_m[..., None]
+            + bare_albedo * bare_m[..., None]
+        )
+    else:
+        wm3 = wear_mask[..., None]
+        albedo = topcoat_albedo * (np.float32(1.0) - wm3) + wear_rgb * wm3
 
     # Mix cavity grime vs upward-facing dust tint when bent_normal is present
     if bent_normal is not None:
@@ -847,23 +1027,39 @@ def compose_smart_pbr_maps(
     # 2. Roughness synthesis
     r_base = np.float32(cfg["roughness"])
     r_var = np.float32(cfg.get("roughness_variation", 0.08))
-    roughness = np.clip(r_base + r_var * grain_centered, 0.02, 0.99)
-    roughness = roughness * (np.float32(1.0) - wear_mask) + np.float32(cfg["wear_roughness"]) * wear_mask
+    r_top = np.clip(r_base + r_var * grain_centered, 0.02, 0.99)
+    if use_three_layer:
+        r_primer = np.float32(cfg.get("primer_roughness", 0.58))
+        r_bare = np.clip(np.float32(cfg["wear_roughness"]) + np.float32(0.4) * r_var * grain_centered, 0.02, 0.99)
+        roughness = r_top * topcoat_m + r_primer * primer_m + r_bare * bare_m
+    else:
+        roughness = r_top * (np.float32(1.0) - wear_mask) + np.float32(cfg["wear_roughness"]) * wear_mask
     roughness = roughness * (np.float32(1.0) - grime_mask) + np.float32(cfg["grime_roughness"]) * grime_mask
     roughness = np.clip(roughness, 0.02, 0.99).astype(np.float32, copy=False)
 
     # 3. Metalness synthesis
-    metalness = np.full(shape, np.float32(cfg["metallic"]), dtype=np.float32)
-    metalness = metalness * (np.float32(1.0) - wear_mask) + np.float32(cfg["wear_metallic"]) * wear_mask
+    if use_three_layer:
+        m_top = np.float32(cfg["metallic"])
+        m_primer = np.float32(cfg.get("primer_metallic", 0.06))
+        m_bare = np.float32(cfg["wear_metallic"])
+        metalness = m_top * topcoat_m + m_primer * primer_m + m_bare * bare_m
+    else:
+        metalness = np.full(shape, np.float32(cfg["metallic"]), dtype=np.float32)
+        metalness = metalness * (np.float32(1.0) - wear_mask) + np.float32(cfg["wear_metallic"]) * wear_mask
     g_met = np.float32(cfg.get("grime_metallic", 0.0))
     metalness = metalness * (np.float32(1.0) - grime_mask) + g_met * grime_mask
     metalness = np.clip(metalness, 0.0, 1.0).astype(np.float32, copy=False)
 
     # 4. Tangent-space Normal synthesis (+Y OpenGL)
     base_nrm = _to_rgb_f32(baked_channels.get("normal"), shape=shape, default=(0.5, 0.5, 1.0))
-    # Build micro-relief height field: surface grain + chipped paint step edge + optional baked height detail
+    # Build micro-relief height field: surface grain + physical paint-chip step rim + optional baked height detail
     bump_str = float(cfg.get("bump_strength", 0.12))
-    micro_h = micro_grain * np.float32(0.75) - wear_mask * np.float32(0.25)
+    if use_three_layer:
+        # Intact topcoat stands proudest, primer is a mid-step ledge, bare metal is recessed inside the chip
+        paint_step = np.float32(0.26) * topcoat_m + np.float32(0.11) * primer_m
+        micro_h = micro_grain * np.float32(0.72) + paint_step
+    else:
+        micro_h = micro_grain * np.float32(0.75) - wear_mask * np.float32(0.25)
     if baked_channels.get("height") is not None:
         h_map = _to_gray_f32(baked_channels["height"], shape=shape)
         micro_h = micro_h + np.float32(0.35) * h_map
@@ -997,6 +1193,601 @@ def compose_multi_id_smart_pbr(
         "wear_mask": out_wear,
         "grime_mask": out_grime,
     }
+
+
+# ---------------------------------------------------------------------------
+# Reoriented Normal Mapping (RNM) & All-23 `rbx_stamps.py` Detail Projection
+# ---------------------------------------------------------------------------
+
+def _uv_box_to_slices(
+    uv_box: tuple[float, float, float, float],
+    shape: tuple[int, int],
+    uv_space: bool = True,
+) -> tuple[int, int, int, int]:
+    """Convert `(u0, v0, u1, v1)` in `[0, 1]` to clamped pixel slice bounds `(y0, y1, x0, x1)`."""
+    h, w = int(shape[0]), int(shape[1])
+    u0, v0, u1, v1 = (float(uv_box[0]), float(uv_box[1]), float(uv_box[2]), float(uv_box[3]))
+    ua, ub = min(u0, u1), max(u0, u1)
+    va, vb = min(v0, v1), max(v0, v1)
+    x0 = int(np.clip(round(ua * w), 0, w - 1))
+    x1 = int(np.clip(round(ub * w), x0 + 1, w))
+    if uv_space:
+        # Standard UV: v=1 is top row (0), v=0 is bottom row (h)
+        y0 = int(np.clip(round((1.0 - vb) * h), 0, h - 1))
+        y1 = int(np.clip(round((1.0 - va) * h), y0 + 1, h))
+    else:
+        y0 = int(np.clip(round(va * h), 0, h - 1))
+        y1 = int(np.clip(round(vb * h), y0 + 1, h))
+    return y0, y1, x0, x1
+
+
+def _blend_normals_rnm(base_nrm: np.ndarray, detail_nrm: np.ndarray) -> np.ndarray:
+    """Reoriented Normal Mapping (RNM, SIGGRAPH 2012) on `[0, 1]` OpenGL `+Y` tangent normals."""
+    tx = base_nrm[..., 0] * np.float32(2.0) - np.float32(1.0)
+    ty = base_nrm[..., 1] * np.float32(2.0) - np.float32(1.0)
+    tz = np.maximum(base_nrm[..., 2] * np.float32(2.0) - np.float32(1.0), np.float32(0.02)) + np.float32(1.0)
+
+    ux = -(detail_nrm[..., 0] * np.float32(2.0) - np.float32(1.0))
+    uy = -(detail_nrm[..., 1] * np.float32(2.0) - np.float32(1.0))
+    uz = np.maximum(detail_nrm[..., 2] * np.float32(2.0) - np.float32(1.0), np.float32(0.02))
+
+    dot_tu = (tx * ux + ty * uy + tz * uz) / np.maximum(tz, np.float32(1e-5))
+    rx = tx * dot_tu - ux
+    ry = ty * dot_tu - uy
+    rz = np.maximum(tz * dot_tu - uz, np.float32(0.02))
+
+    inv_len = np.float32(1.0) / np.sqrt(rx * rx + ry * ry + rz * rz + np.float32(1e-10))
+    out = np.empty_like(base_nrm, dtype=np.float32)
+    out[..., 0] = np.clip(rx * inv_len * np.float32(0.5) + np.float32(0.5), 0.0, 1.0)
+    out[..., 1] = np.clip(ry * inv_len * np.float32(0.5) + np.float32(0.5), 0.0, 1.0)
+    out[..., 2] = np.clip(rz * inv_len * np.float32(0.5) + np.float32(0.5), 0.5, 1.0)
+    return out
+
+
+def _height_mm_to_tangent_normal(
+    h_mm: np.ndarray,
+    mm_per_px_x: float,
+    mm_per_px_y: float,
+    strength: float = 1.0,
+) -> np.ndarray:
+    """Convert a millimeter height field `(H, W)` (row 0 = top / +V) into a `[0, 1]` `+Y` tangent normal map."""
+    h = np.asarray(h_mm, dtype=np.float32)
+    dx_mm = max(float(mm_per_px_x), 1e-5)
+    dy_mm = max(float(mm_per_px_y), 1e-5)
+    s = np.float32(strength)
+
+    # Central differences with edge-clamped padding (zero wrap artifacts at stamp border)
+    hp = np.pad(h, ((1, 1), (1, 1)), mode="edge")
+    dh_dx = (hp[1:-1, 2:] - hp[1:-1, :-2]) / np.float32(2.0 * dx_mm)
+    dh_drow = (hp[2:, 1:-1] - hp[:-2, 1:-1]) / np.float32(2.0 * dy_mm)
+
+    # +U is +x, +V (+Y OpenGL) is -row -> normal = normalize((-dh/dU, -dh/dV, 1)) = normalize((-dh/dx, +dh/drow, 1))
+    nx = -dh_dx * s
+    ny = dh_drow * s
+    nz = np.ones_like(nx, dtype=np.float32)
+    inv_len = np.float32(1.0) / np.sqrt(nx * nx + ny * ny + nz * nz + np.float32(1e-10))
+
+    out = np.empty((h.shape[0], h.shape[1], 3), dtype=np.float32)
+    out[..., 0] = np.clip(nx * inv_len * np.float32(0.5) + np.float32(0.5), 0.0, 1.0)
+    out[..., 1] = np.clip(ny * inv_len * np.float32(0.5) + np.float32(0.5), 0.0, 1.0)
+    out[..., 2] = np.clip(nz * inv_len * np.float32(0.5) + np.float32(0.5), 0.5, 1.0)
+    return out
+
+
+def apply_detail_stamps_to_maps(
+    maps: dict[str, np.ndarray],
+    stamp_specs: list[dict[str, Any]],
+    tex_size_mm: tuple[float, float] = (100.0, 100.0),
+    uv_space: bool = True,
+) -> dict[str, np.ndarray]:
+    """Project declarative `rbx_stamps.py` millimeter height-field stamps into PBR texture maps.
+
+    Supports all stamp kinds provided by ``rbx_stamps.py`` (``rivets``, ``screws``, ``bolts``,
+    ``vent``, ``panel_line``, ``grille``, ``knurl``, ``weld``, ``stitches``, ``socket``,
+    ``treadplate``, ``louver``, ``hinge``, ``rib``, ``hammered``, ``nameplate``, ``rope``,
+    ``fluting``, ``milgrain``, ``scales``, ``scroll``, and ``ornament``).
+
+    Each item in ``stamp_specs`` is a dict:
+      - ``kind``: stamp kind name from ``rbx_stamps.KINDS`` / ``PICTURE_KINDS``
+      - ``uv_box``: ``(u0, v0, u1, v1)`` in `[0, 1]` UV coordinates (default `(0, 0, 1, 1)`)
+      - ``opts``: optional dict of keyword options passed straight to ``rbx_stamps.height(...)``
+      - ``normal_strength``: tangent-space slope multiplier (default `1.0`)
+      - ``ao_depth``: cavity occlusion & albedo darkening factor for negative recesses (default `0.45`;
+        automatically skipped for ``rbx_stamps.OPEN_KINDS`` such as ``"hammered"``)
+      - ``size_mm``: optional physical `(w_mm, h_mm)` override instead of inferring from `uv_box * tex_size_mm`
+      - ``rotate_90``: optional integer number of 90-degree CCW rotations (`0..3`)
+
+    Returns a new map dict with updated ``normal`` (via RNM blending), ``ao``, ``albedo``,
+    ``roughness``, and ``curvature`` (convex stamp ridges lifted above 0.5; recesses lowered).
+    """
+    out = dict(maps)
+    # Infer base (H, W) from whichever map is present
+    ref = out.get("normal") if out.get("normal") is not None else out.get("albedo")
+    if ref is None:
+        ref = out.get("ao") if out.get("ao") is not None else out.get("roughness")
+    if ref is None:
+        raise ValueError("maps must contain at least one 2D/3D PBR map ('normal', 'albedo', 'ao', or 'roughness')")
+    shape = (int(ref.shape[0]), int(ref.shape[1]))
+    h_img, w_img = shape
+
+    normal = _to_rgb_f32(out.get("normal"), shape=shape, default=(0.5, 0.5, 1.0)).copy()
+    ao = _to_gray_f32(out.get("ao"), shape=shape, default=1.0).copy()
+    curvature = _to_gray_f32(out.get("curvature"), shape=shape, default=0.5).copy()
+    albedo = _to_rgb_f32(out["albedo"], shape=shape).copy() if out.get("albedo") is not None else None
+    roughness = _to_gray_f32(out["roughness"], shape=shape).copy() if out.get("roughness") is not None else None
+
+    tex_w_mm = max(1e-3, float(tex_size_mm[0]))
+    tex_h_mm = max(1e-3, float(tex_size_mm[1]))
+
+    for spec in (stamp_specs or ()):
+        kind = str(spec["kind"]).strip().lower()
+        uv_box = spec.get("uv_box", (0.0, 0.0, 1.0, 1.0))
+        opts = dict(spec.get("opts") or {})
+        n_strength = float(spec.get("normal_strength", 1.0))
+        ao_depth = float(np.clip(spec.get("ao_depth", 0.45), 0.0, 0.95))
+        rot90 = int(spec.get("rotate_90", 0)) % 4
+
+        y0, y1, x0, x1 = _uv_box_to_slices(uv_box, shape, uv_space=uv_space)
+        box_h = max(1, y1 - y0)
+        box_w = max(1, x1 - x0)
+
+        if spec.get("size_mm") is not None:
+            stamp_w_mm = max(1e-3, float(spec["size_mm"][0]))
+            stamp_h_mm = max(1e-3, float(spec["size_mm"][1]))
+        else:
+            u_span = max(1e-4, abs(float(uv_box[2]) - float(uv_box[0])))
+            v_span = max(1e-4, abs(float(uv_box[3]) - float(uv_box[1])))
+            stamp_w_mm = max(0.5, u_span * tex_w_mm)
+            stamp_h_mm = max(0.5, v_span * tex_h_mm)
+
+        gen_w_mm, gen_h_mm = (stamp_h_mm, stamp_w_mm) if (rot90 % 2 == 1) else (stamp_w_mm, stamp_h_mm)
+        gen_w_px, gen_h_px = (box_h, box_w) if (rot90 % 2 == 1) else (box_w, box_h)
+        px_per_mm = max(gen_w_px / gen_w_mm, gen_h_px / gen_h_mm, 1.0)
+
+        h_mm = rbx_stamps.height(kind, size_mm=(gen_w_mm, gen_h_mm), px_per_mm=px_per_mm, **opts)
+        if rot90:
+            h_mm = np.rot90(h_mm, k=rot90)
+        if h_mm.shape != (box_h, box_w):
+            h_mm = _resize_bilinear_2d(h_mm, box_h, box_w, periodic=False)
+
+        mm_per_px_x = stamp_w_mm / float(box_w)
+        mm_per_px_y = stamp_h_mm / float(box_h)
+
+        # 1. Exact tangent-space detail normal blended onto base normal via RNM
+        detail_nrm = _height_mm_to_tangent_normal(h_mm, mm_per_px_x, mm_per_px_y, strength=n_strength)
+        normal[y0:y1, x0:x1] = _blend_normals_rnm(normal[y0:y1, x0:x1], detail_nrm)
+
+        # 2. Normalized height & local ridge curvature
+        peak_mm = float(np.max(np.abs(h_mm)))
+        if peak_mm <= 1e-6:
+            continue
+        h_norm = (h_mm / np.float32(peak_mm)).astype(np.float32, copy=False)
+        recess = np.clip(-h_norm, 0.0, 1.0)
+        proud = np.clip(h_norm, 0.0, 1.0)
+
+        # Fast 3x3 local Laplacian for crisp convex ridge detection
+        hp = np.pad(h_norm, ((1, 1), (1, 1)), mode="edge")
+        local_avg = np.float32(0.25) * (hp[:-2, 1:-1] + hp[2:, 1:-1] + hp[1:-1, :-2] + hp[1:-1, 2:])
+        lap = h_norm - local_avg
+        ridge = np.clip(np.float32(0.55) * proud + np.float32(2.2) * np.clip(lap, 0.0, 1.0), 0.0, 1.0)
+
+        # 3. Cavity darkening into AO & Albedo (skip OPEN_KINDS like 'hammered')
+        is_open = kind in rbx_stamps.OPEN_KINDS
+        if not is_open and ao_depth > 1e-6:
+            cavity_mask = recess * np.float32(ao_depth)
+            ao[y0:y1, x0:x1] = np.clip(ao[y0:y1, x0:x1] * (np.float32(1.0) - cavity_mask), 0.0, 1.0)
+            if albedo is not None:
+                albedo[y0:y1, x0:x1] = np.clip(
+                    albedo[y0:y1, x0:x1] * (np.float32(1.0) - np.float32(0.55) * cavity_mask[..., None]),
+                    0.0,
+                    1.0,
+                )
+            if roughness is not None:
+                roughness[y0:y1, x0:x1] = np.clip(
+                    roughness[y0:y1, x0:x1] + np.float32(0.20) * cavity_mask,
+                    0.02,
+                    0.99,
+                )
+
+        # 4. Lift convex stamp ridges into curvature & burnish ridge roughness
+        curv_delta = np.float32(0.38) * ridge - (np.float32(0.0) if is_open else np.float32(0.30) * recess)
+        curvature[y0:y1, x0:x1] = np.clip(curvature[y0:y1, x0:x1] + curv_delta, 0.0, 1.0)
+        if roughness is not None:
+            roughness[y0:y1, x0:x1] = np.clip(
+                roughness[y0:y1, x0:x1] - np.float32(0.11) * ridge,
+                0.02,
+                0.99,
+            )
+
+    out["normal"] = normal
+    out["ao"] = ao
+    out["curvature"] = curvature
+    if albedo is not None:
+        out["albedo"] = albedo
+    if roughness is not None:
+        out["roughness"] = roughness
+    return out
+
+
+# ---------------------------------------------------------------------------
+# Procedural Technical Stencil & Engraving Decal Layer (Pure NumPy)
+# ---------------------------------------------------------------------------
+
+_STENCIL_FONT_5X7: dict[str, tuple[str, ...]] = {
+    "A": (".###.", "#...#", "#...#", "#####", "#...#", "#...#", "#...#"),
+    "B": ("####.", "#...#", "#...#", "####.", "#...#", "#...#", "####."),
+    "C": (".####", "#....", "#....", "#....", "#....", "#....", ".####"),
+    "D": ("####.", "#...#", "#...#", "#...#", "#...#", "#...#", "####."),
+    "E": ("#####", "#....", "#....", "####.", "#....", "#....", "#####"),
+    "F": ("#####", "#....", "#....", "####.", "#....", "#....", "#...."),
+    "G": (".####", "#....", "#....", "#..##", "#...#", "#...#", ".####"),
+    "H": ("#...#", "#...#", "#...#", "#####", "#...#", "#...#", "#...#"),
+    "I": (".###.", "..#..", "..#..", "..#..", "..#..", "..#..", ".###."),
+    "J": ("..###", "...#.", "...#.", "...#.", "#..#.", "#..#.", ".##.."),
+    "K": ("#...#", "#..#.", "#.#..", "##...", "#.#..", "#..#.", "#...#"),
+    "L": ("#....", "#....", "#....", "#....", "#....", "#....", "#####"),
+    "M": ("#...#", "##.##", "#.#.#", "#...#", "#...#", "#...#", "#...#"),
+    "N": ("#...#", "##..#", "#.#.#", "#..##", "#...#", "#...#", "#...#"),
+    "O": (".###.", "#...#", "#...#", "#...#", "#...#", "#...#", ".###."),
+    "P": ("####.", "#...#", "#...#", "####.", "#....", "#....", "#...."),
+    "Q": (".###.", "#...#", "#...#", "#...#", "#.#.#", "#..#.", ".##.#"),
+    "R": ("####.", "#...#", "#...#", "####.", "#.#..", "#..#.", "#...#"),
+    "S": (".####", "#....", "#....", ".###.", "....#", "....#", "####."),
+    "T": ("#####", "..#..", "..#..", "..#..", "..#..", "..#..", "..#.."),
+    "U": ("#...#", "#...#", "#...#", "#...#", "#...#", "#...#", ".###."),
+    "V": ("#...#", "#...#", "#...#", "#...#", "#...#", ".#.#.", "..#.."),
+    "W": ("#...#", "#...#", "#...#", "#...#", "#.#.#", "##.##", "#...#"),
+    "X": ("#...#", "#...#", ".#.#.", "..#..", ".#.#.", "#...#", "#...#"),
+    "Y": ("#...#", "#...#", ".#.#.", "..#..", "..#..", "..#..", "..#.."),
+    "Z": ("#####", "....#", "...#.", "..#..", ".#...", "#....", "#####"),
+    "0": (".###.", "#..##", "#.#.#", "#.#.#", "##..#", "#...#", ".###."),
+    "1": ("..#..", ".##..", "..#..", "..#..", "..#..", "..#..", ".###."),
+    "2": (".###.", "#...#", "....#", "..##.", ".#...", "#....", "#####"),
+    "3": ("####.", "....#", "....#", ".###.", "....#", "....#", "####."),
+    "4": ("#..#.", "#..#.", "#..#.", "#####", "...#.", "...#.", "...#."),
+    "5": ("#####", "#....", "####.", "....#", "....#", "#...#", ".###."),
+    "6": (".###.", "#....", "####.", "#...#", "#...#", "#...#", ".###."),
+    "7": ("#####", "....#", "...#.", "..#..", ".#...", ".#...", ".#..."),
+    "8": (".###.", "#...#", "#...#", ".###.", "#...#", "#...#", ".###."),
+    "9": (".###.", "#...#", "#...#", ".####", "....#", "...#.", ".##.."),
+    "-": (".....", ".....", ".....", "#####", ".....", ".....", "....."),
+    ".": (".....", ".....", ".....", ".....", ".....", ".##..", ".##.."),
+    "/": ("....#", "...#.", "...#.", "..#..", ".#...", ".#...", "#...."),
+    ":": (".....", "..#..", "..#..", ".....", "..#..", "..#..", "....."),
+    "_": (".....", ".....", ".....", ".....", ".....", ".....", "#####"),
+    "+": (".....", "..#..", "..#..", "#####", "..#..", "..#..", "....."),
+    "#": (".#.#.", "#####", ".#.#.", ".#.#.", "#####", ".#.#.", "....."),
+    "%": ("##..#", "##.#.", "..#..", ".#...", "#.##.", "#..##", "....."),
+    "(": ("...#.", "..#..", ".#...", ".#...", ".#...", "..#..", "...#."),
+    ")": (".#...", "..#..", "...#.", "...#.", "...#.", "..#..", ".#..."),
+    " ": (".....", ".....", ".....", ".....", ".....", ".....", "....."),
+}
+
+
+def _rasterize_stencil_text(
+    text: str,
+    box_h: int,
+    box_w: int,
+    padding: float = 0.14,
+    frame: bool = False,
+) -> np.ndarray:
+    """Rasterize crisp industrial stencil text into a float32 `(box_h, box_w)` mask in `[0, 1]`."""
+    s = str(text or "").upper()
+    if not s:
+        return np.zeros((box_h, box_w), dtype=np.float32)
+
+    glyph_w, glyph_h, gap = 5, 7, 1
+    grid_w = len(s) * glyph_w + max(0, len(s) - 1) * gap
+    grid_h = glyph_h
+    bitmap = np.zeros((grid_h, grid_w), dtype=np.float32)
+    for idx, ch in enumerate(s):
+        rows = _STENCIL_FONT_5X7.get(ch, _STENCIL_FONT_5X7[" "])
+        col0 = idx * (glyph_w + gap)
+        for r, row_str in enumerate(rows):
+            for c, px in enumerate(row_str):
+                if px == "#":
+                    bitmap[r, col0 + c] = 1.0
+
+    # Fit bitmap cleanly inside box_h x box_w while preserving glyph aspect ratio
+    pad = float(np.clip(padding, 0.02, 0.35))
+    inner_w = max(2, int(round(box_w * (1.0 - 2.0 * pad))))
+    inner_h = max(2, int(round(box_h * (1.0 - 2.0 * pad))))
+    scale = min(inner_w / float(grid_w), inner_h / float(grid_h))
+    draw_w = max(1, min(inner_w, int(round(grid_w * scale))))
+    draw_h = max(1, min(inner_h, int(round(grid_h * scale))))
+
+    # Nearest-upsample glyph grid then apply subtle 3x3 AA blend for crisp industrial edges
+    yi = np.clip((np.arange(draw_h) * grid_h) // draw_h, 0, grid_h - 1)
+    xi = np.clip((np.arange(draw_w) * grid_w) // draw_w, 0, grid_w - 1)
+    drawn = bitmap[yi[:, None], xi[None, :]]
+
+    out = np.zeros((box_h, box_w), dtype=np.float32)
+    ox = (box_w - draw_w) // 2
+    oy = (box_h - draw_h) // 2
+    out[oy : oy + draw_h, ox : ox + draw_w] = drawn
+
+    if frame:
+        bw = max(1, int(round(min(box_h, box_w) * 0.045)))
+        m_y = max(1, int(round(box_h * 0.04)))
+        m_x = max(1, int(round(box_w * 0.03)))
+        out[m_y : m_y + bw, m_x : box_w - m_x] = 1.0
+        out[box_h - m_y - bw : box_h - m_y, m_x : box_w - m_x] = 1.0
+        out[m_y : box_h - m_y, m_x : m_x + bw] = 1.0
+        out[m_y : box_h - m_y, box_w - m_x - bw : box_w - m_x] = 1.0
+
+    # Subtle 1px antialiasing filter to avoid harsh jagged stairs on diagonal strokes
+    p = np.pad(out, ((1, 1), (1, 1)), mode="constant")
+    aa = (
+        np.float32(0.52) * p[1:-1, 1:-1]
+        + np.float32(0.12) * (p[:-2, 1:-1] + p[2:, 1:-1] + p[1:-1, :-2] + p[1:-1, 2:])
+    )
+    return np.clip(aa * np.float32(1.15), 0.0, 1.0).astype(np.float32, copy=False)
+
+
+def _rasterize_scale_ring(
+    box_h: int,
+    box_w: int,
+    opts: dict[str, Any],
+) -> np.ndarray:
+    """Rasterize crisp graduated scale ticks (linear ruler or circular optic/elevation dial)."""
+    mode = str(opts.get("mode", "linear")).strip().lower()
+    major_ticks = max(2, int(opts.get("major_ticks", 8 if mode == "linear" else 12)))
+    minor_per_major = max(1, int(opts.get("minor_per_major", 4)))
+    out = np.zeros((box_h, box_w), dtype=np.float32)
+
+    if mode == "circular":
+        yy, xx = np.mgrid[0:box_h, 0:box_w].astype(np.float32)
+        cx, cy = (box_w - 1) * 0.5, (box_h - 1) * 0.5
+        rad_max = min(cx, cy) * 0.94
+        dx = xx - cx
+        dy = yy - cy
+        r = np.hypot(dx, dy)
+        ang = (np.arctan2(dy, dx) + np.float32(2.0 * math.pi)) % np.float32(2.0 * math.pi)
+        total_ticks = major_ticks * minor_per_major
+        step = np.float32(2.0 * math.pi / total_ticks)
+        idx = np.round(ang / step).astype(np.int32) % total_ticks
+        ang_dist = np.abs(ang - np.round(ang / step) * step)
+        arc_dist = ang_dist * np.maximum(r, np.float32(1.0))
+
+        is_major = (idx % minor_per_major) == 0
+        major_w = max(1.0, rad_max * 0.022)
+        minor_w = max(0.7, rad_max * 0.012)
+        in_major = is_major & (r >= rad_max * 0.68) & (r <= rad_max * 0.96) & (arc_dist <= major_w)
+        in_minor = (~is_major) & (r >= rad_max * 0.78) & (r <= rad_max * 0.96) & (arc_dist <= minor_w)
+        ring_line = np.abs(r - rad_max * 0.96) <= max(0.9, rad_max * 0.016)
+        out[in_major | in_minor | ring_line] = 1.0
+    else:
+        # Linear precision scale (f-stop / elevation / mil strip along horizontal or vertical long axis)
+        horiz = box_w >= box_h
+        L, S = (box_w, box_h) if horiz else (box_h, box_w)
+        strip = np.zeros((S, L), dtype=np.float32)
+        total_ticks = major_ticks * minor_per_major
+        margin = max(2, int(round(L * 0.04)))
+        span = max(1, L - 2 * margin - 1)
+        base_thick = max(1, int(round(S * 0.07)))
+        strip[S - base_thick : S, margin : L - margin] = 1.0
+
+        for k in range(total_ticks + 1):
+            pos = margin + int(round(k * span / float(total_ticks)))
+            if k % minor_per_major == 0:
+                th = max(1, int(round(L * 0.008)))
+                tick_len = int(round(S * 0.72))
+            elif (minor_per_major % 2 == 0) and (k % (minor_per_major // 2) == 0):
+                th = max(1, int(round(L * 0.0055)))
+                tick_len = int(round(S * 0.50))
+            else:
+                th = max(1, int(round(L * 0.004)))
+                tick_len = int(round(S * 0.34))
+            x0 = max(0, pos - th // 2)
+            x1 = min(L, x0 + th)
+            strip[max(0, S - base_thick - tick_len) : S, x0:x1] = 1.0
+        out = strip if horiz else strip.T
+
+    p = np.pad(out, ((1, 1), (1, 1)), mode="constant")
+    aa = np.float32(0.6) * p[1:-1, 1:-1] + np.float32(0.1) * (p[:-2, 1:-1] + p[2:, 1:-1] + p[1:-1, :-2] + p[1:-1, 2:])
+    return np.clip(aa * np.float32(1.1), 0.0, 1.0).astype(np.float32, copy=False)
+
+
+def _rasterize_hazard_chevrons(box_h: int, box_w: int, opts: dict[str, Any]) -> np.ndarray:
+    """Rasterize crisp diagonal industrial hazard/caution chevron stripes."""
+    stripes = max(2, int(opts.get("stripes", 8)))
+    duty = float(np.clip(opts.get("duty", 0.5), 0.15, 0.85))
+    angle = math.radians(float(opts.get("angle_deg", 45.0)))
+    border = bool(opts.get("border", True))
+
+    yy, xx = np.mgrid[0:box_h, 0:box_w].astype(np.float32)
+    scale = float(max(box_w, box_h)) / float(stripes)
+    proj = (xx * math.cos(angle) + yy * math.sin(angle)) / max(scale, 1.0)
+    phase = proj - np.floor(proj)
+    # Anti-aliased stripe edge
+    aa_w = max(0.015, 1.2 / max(scale, 2.0))
+    mask = _smoothstep(0.0, aa_w, phase) * (np.float32(1.0) - _smoothstep(duty - aa_w, duty, phase))
+
+    if border:
+        bh = max(1, int(round(min(box_h, box_w) * 0.08)))
+        mask[:bh, :] = 1.0
+        mask[box_h - bh :, :] = 1.0
+    return np.clip(mask, 0.0, 1.0).astype(np.float32, copy=False)
+
+
+def _rasterize_reticle(box_h: int, box_w: int, opts: dict[str, Any]) -> np.ndarray:
+    """Rasterize a precision optical reticle crosshair with concentric calibration rings & mil-dots."""
+    yy, xx = np.mgrid[0:box_h, 0:box_w].astype(np.float32)
+    cx, cy = (box_w - 1) * 0.5, (box_h - 1) * 0.5
+    rad = min(cx, cy) * 0.92
+    dx, dy = xx - cx, yy - cy
+    r = np.hypot(dx, dy)
+    lw = max(0.9, rad * float(opts.get("line_width", 0.025)))
+
+    outer_ring = np.abs(r - rad * 0.86) <= lw
+    inner_ring = np.abs(r - rad * 0.36) <= lw * 0.8
+    # Cardinal crosshair bars with clean center gap
+    h_bar = (np.abs(dy) <= lw * 0.85) & (np.abs(dx) >= rad * 0.14) & (np.abs(dx) <= rad * 0.98)
+    v_bar = (np.abs(dx) <= lw * 0.85) & (np.abs(dy) >= rad * 0.14) & (np.abs(dy) <= rad * 0.98)
+    center_dot = r <= lw * 1.15
+    # Mil-dot hash ticks along axes
+    mil = np.zeros((box_h, box_w), dtype=bool)
+    for frac in (0.26, 0.52, 0.68):
+        pos = rad * frac
+        mil |= (np.abs(np.abs(dx) - pos) <= lw * 0.65) & (np.abs(dy) <= rad * 0.07)
+        mil |= (np.abs(np.abs(dy) - pos) <= lw * 0.65) & (np.abs(dx) <= rad * 0.07)
+
+    out = (outer_ring | inner_ring | h_bar | v_bar | center_dot | mil).astype(np.float32)
+    p = np.pad(out, ((1, 1), (1, 1)), mode="constant")
+    aa = np.float32(0.56) * p[1:-1, 1:-1] + np.float32(0.11) * (p[:-2, 1:-1] + p[2:, 1:-1] + p[1:-1, :-2] + p[1:-1, 2:])
+    return np.clip(aa * np.float32(1.12), 0.0, 1.0).astype(np.float32, copy=False)
+
+
+def _rasterize_warning_arrow(box_h: int, box_w: int, opts: dict[str, Any]) -> np.ndarray:
+    """Rasterize a crisp industrial directional arrow / alignment triangle."""
+    direction = str(opts.get("direction", "right")).strip().lower()
+    yy, xx = np.mgrid[0:box_h, 0:box_w].astype(np.float32)
+    u = (xx + 0.5) / float(max(1, box_w))
+    v = (yy + 0.5) / float(max(1, box_h))
+
+    if direction == "left":
+        u = 1.0 - u
+    elif direction == "up":
+        u, v = 1.0 - v, u
+    elif direction == "down":
+        u, v = v, u
+
+    # Arrow shaft + triangular head pointing toward +u
+    shaft = (u >= 0.08) & (u <= 0.58) & (np.abs(v - 0.5) <= 0.16)
+    head = (u >= 0.54) & (u <= 0.94) & (np.abs(v - 0.5) <= 0.42 * np.clip((0.94 - u) / 0.40, 0.0, 1.0))
+    out = (shaft | head).astype(np.float32)
+    p = np.pad(out, ((1, 1), (1, 1)), mode="constant")
+    aa = np.float32(0.56) * p[1:-1, 1:-1] + np.float32(0.11) * (p[:-2, 1:-1] + p[2:, 1:-1] + p[1:-1, :-2] + p[1:-1, 2:])
+    return np.clip(aa * np.float32(1.12), 0.0, 1.0).astype(np.float32, copy=False)
+
+
+def stamp_technical_decal(
+    maps: dict[str, np.ndarray],
+    kind: str,
+    uv_box: tuple[float, float, float, float] = (0.1, 0.1, 0.9, 0.3),
+    text: str = "PX-042",
+    color: tuple[float, float, float] = (0.88, 0.86, 0.80),
+    opacity: float = 0.92,
+    wear_chipping: float = 0.75,
+    engrave_depth: float = 0.0,
+    roughness: float = 0.42,
+    metalness: float = 0.0,
+    opts: dict[str, Any] | None = None,
+    uv_space: bool = True,
+    seed: int = 73,
+) -> dict[str, np.ndarray]:
+    """Stamp a crisp procedural industrial stencil or engraved marking onto PBR maps.
+
+    Supported ``kind`` values:
+      - ``"serial_text"`` (alias ``"text"``): crisp built-in stencil lettering (e.g. ``"OPT-042"``)
+      - ``"scale_ring"`` (aliases ``"graduated_scale"``, ``"dial"``): linear or circular tick dial
+      - ``"hazard_chevrons"`` (alias ``"chevron"``): diagonal caution stripes
+      - ``"reticle"`` (alias ``"crosshair"``): concentric optical reticle & mil-dots
+      - ``"warning_arrow"`` (alias ``"arrow"``): directional industrial arrow
+
+    When ``maps`` contains ``"wear_mask"`` and ``wear_chipping > 0``, paint chips cleanly off
+    the stencil along worn edges! When ``engrave_depth != 0``, tangent-space micro-normal
+    depth is blended via RNM (negative = laser-engraved groove, positive = raised silk-screen).
+    Updates/accumulates ``maps["stencil_mask"]`` `(H, W)` float32 in `[0, 1]`.
+    """
+    out = dict(maps)
+    ref = out.get("albedo") if out.get("albedo") is not None else out.get("normal")
+    if ref is None:
+        ref = out.get("roughness") if out.get("roughness") is not None else out.get("ao")
+    if ref is None:
+        raise ValueError("maps must contain at least one 2D/3D PBR map")
+    shape = (int(ref.shape[0]), int(ref.shape[1]))
+
+    y0, y1, x0, x1 = _uv_box_to_slices(uv_box, shape, uv_space=uv_space)
+    box_h = max(1, y1 - y0)
+    box_w = max(1, x1 - x0)
+    opt = dict(opts or {})
+
+    k = str(kind).strip().lower()
+    if k in ("serial_text", "text", "stencil_text"):
+        raw_mask = _rasterize_stencil_text(
+            text=text,
+            box_h=box_h,
+            box_w=box_w,
+            padding=float(opt.get("padding", 0.14)),
+            frame=bool(opt.get("frame", False)),
+        )
+    elif k in ("scale_ring", "graduated_scale", "dial", "ticks"):
+        raw_mask = _rasterize_scale_ring(box_h, box_w, opt)
+    elif k in ("hazard_chevrons", "chevron", "hazard"):
+        raw_mask = _rasterize_hazard_chevrons(box_h, box_w, opt)
+    elif k in ("reticle", "crosshair"):
+        raw_mask = _rasterize_reticle(box_h, box_w, opt)
+    elif k in ("warning_arrow", "arrow"):
+        raw_mask = _rasterize_warning_arrow(box_h, box_w, opt)
+    else:
+        raise ValueError(
+            f"Unknown technical decal kind {kind!r}; expected one of: "
+            "serial_text, scale_ring, hazard_chevrons, reticle, warning_arrow"
+        )
+
+    alpha = raw_mask * np.float32(np.clip(opacity, 0.0, 1.0))
+
+    # Edge-wear chipping eats through painted decals along worn edges
+    wc = float(np.clip(wear_chipping, 0.0, 1.5))
+    if wc > 1e-6 and out.get("wear_mask") is not None:
+        wm_full = _to_gray_f32(out["wear_mask"], shape=shape)
+        wm_box = wm_full[y0:y1, x0:x1]
+        chip_n = _tileable_fbm_noise((box_h, box_w), seed=int(seed) + 911, octaves=((6, 6, 0.5), (18, 18, 0.5)))
+        chip_cut = _smoothstep(0.18, 0.55, wm_box * (np.float32(0.70) + np.float32(0.75) * chip_n))
+        alpha = alpha * np.clip(np.float32(1.0) - np.float32(wc) * chip_cut, 0.0, 1.0)
+
+    alpha = np.clip(alpha, 0.0, 1.0).astype(np.float32, copy=False)
+
+    # Blend albedo, roughness, metalness
+    if out.get("albedo") is not None:
+        albedo = _to_rgb_f32(out["albedo"], shape=shape).copy()
+        col_rgb = np.array(color[:3], dtype=np.float32).reshape(1, 1, 3)
+        a3 = alpha[..., None]
+        albedo[y0:y1, x0:x1] = np.clip(albedo[y0:y1, x0:x1] * (np.float32(1.0) - a3) + col_rgb * a3, 0.0, 1.0)
+        out["albedo"] = albedo
+
+    if out.get("roughness") is not None:
+        r_map = _to_gray_f32(out["roughness"], shape=shape).copy()
+        r_map[y0:y1, x0:x1] = np.clip(
+            r_map[y0:y1, x0:x1] * (np.float32(1.0) - alpha) + np.float32(roughness) * alpha,
+            0.02,
+            0.99,
+        )
+        out["roughness"] = r_map
+
+    if out.get("metalness") is not None:
+        m_map = _to_gray_f32(out["metalness"], shape=shape).copy()
+        m_map[y0:y1, x0:x1] = np.clip(
+            m_map[y0:y1, x0:x1] * (np.float32(1.0) - alpha) + np.float32(metalness) * alpha,
+            0.0,
+            1.0,
+        )
+        out["metalness"] = m_map
+
+    # Optional laser-engraved / raised micro-normal perturbation via RNM
+    ed = float(engrave_depth)
+    if abs(ed) > 1e-6:
+        nrm = _to_rgb_f32(out.get("normal"), shape=shape, default=(0.5, 0.5, 1.0)).copy()
+        # Use raw_mask for physical engraving (laser etch survives even if paint wears!)
+        etch_h = raw_mask * np.float32(ed)
+        detail_nrm = _height_mm_to_tangent_normal(etch_h, mm_per_px_x=0.25, mm_per_px_y=0.25, strength=1.0)
+        nrm[y0:y1, x0:x1] = _blend_normals_rnm(nrm[y0:y1, x0:x1], detail_nrm)
+        out["normal"] = nrm
+        if ed < 0.0 and out.get("ao") is not None:
+            ao_map = _to_gray_f32(out["ao"], shape=shape).copy()
+            ao_map[y0:y1, x0:x1] = np.clip(
+                ao_map[y0:y1, x0:x1] * (np.float32(1.0) - np.float32(min(0.45, abs(ed) * 0.45)) * raw_mask),
+                0.0,
+                1.0,
+            )
+            out["ao"] = ao_map
+
+    # Record accumulated chipped stencil mask
+    prev_stencil = _to_gray_f32(out.get("stencil_mask"), shape=shape, default=0.0).copy()
+    prev_stencil[y0:y1, x0:x1] = np.maximum(prev_stencil[y0:y1, x0:x1], alpha)
+    out["stencil_mask"] = prev_stencil
+    return out
 
 
 # ---------------------------------------------------------------------------
@@ -1426,13 +2217,14 @@ def apply_smart_material(
         links.new(grime_add.outputs["Value"], grime_scale.inputs[0])
         grime_mask_socket = grime_scale.outputs["Value"]
 
-        # -- D. Albedo Chain (Base + grain -> Wear -> Grime, converted sRGB -> Linear for Cycles) --
+        # -- D. Albedo Chain (Base + grain -> [3-Layer Primer Halo ->] Wear -> Grime, sRGB -> Linear) --
         base_col = _srgb_to_linear_rgba(cfg["base_color"])
         dark_base = _srgb_to_linear_rgba(
             tuple(max(0.0, c * (1.0 - float(cfg.get("albedo_variation", 0.05)) * 2.2)) for c in cfg["base_color"])
         )
         wear_col = _srgb_to_linear_rgba(cfg["wear_color"])
         grime_col = _srgb_to_linear_rgba(cfg["grime_color"])
+        has_primer = cfg.get("primer_color") is not None
 
         mix_grain_col = nodes.new("ShaderNodeMix")
         mix_grain_col.data_type = "RGBA"
@@ -1441,22 +2233,60 @@ def apply_smart_material(
         mix_grain_col.inputs["B"].default_value = base_col
         links.new(grain_noise.outputs["Fac"], mix_grain_col.inputs["Factor"])
 
-        mix_wear_col = nodes.new("ShaderNodeMix")
-        mix_wear_col.data_type = "RGBA"
-        mix_wear_col.location = (220, 260)
-        mix_wear_col.inputs["B"].default_value = wear_col
-        links.new(wear_mask_socket, mix_wear_col.inputs["Factor"])
-        links.new(mix_grain_col.outputs["Result"], mix_wear_col.inputs["A"])
+        if has_primer:
+            primer_col = _srgb_to_linear_rgba(cfg["primer_color"])
+            p_width = float(np.clip(cfg.get("primer_width", 0.24), 0.06, 0.50))
+            b_thresh = float(np.clip(cfg.get("bare_threshold", 0.42), 0.20, 0.78))
+            p_lo = max(0.06, b_thresh - p_width)
+
+            primer_outer = nodes.new("ShaderNodeMapRange")
+            primer_outer.location = (40, 440)
+            primer_outer.clamp = True
+            primer_outer.inputs["From Min"].default_value = max(0.01, p_lo - 0.05)
+            primer_outer.inputs["From Max"].default_value = p_lo + 0.09
+            links.new(wear_mask_socket, primer_outer.inputs["Value"])
+
+            bare_inner = nodes.new("ShaderNodeMapRange")
+            bare_inner.location = (40, 620)
+            bare_inner.clamp = True
+            bare_inner.inputs["From Min"].default_value = max(0.05, b_thresh - 0.08)
+            bare_inner.inputs["From Max"].default_value = min(0.99, b_thresh + 0.14)
+            links.new(wear_mask_socket, bare_inner.inputs["Value"])
+
+            mix_primer_col = nodes.new("ShaderNodeMix")
+            mix_primer_col.data_type = "RGBA"
+            mix_primer_col.location = (180, 310)
+            mix_primer_col.inputs["B"].default_value = primer_col
+            links.new(primer_outer.outputs["Result"], mix_primer_col.inputs["Factor"])
+            links.new(mix_grain_col.outputs["Result"], mix_primer_col.inputs["A"])
+
+            mix_wear_col = nodes.new("ShaderNodeMix")
+            mix_wear_col.data_type = "RGBA"
+            mix_wear_col.location = (300, 310)
+            mix_wear_col.inputs["B"].default_value = wear_col
+            links.new(bare_inner.outputs["Result"], mix_wear_col.inputs["Factor"])
+            links.new(mix_primer_col.outputs["Result"], mix_wear_col.inputs["A"])
+            primer_outer_sock = primer_outer.outputs["Result"]
+            bare_inner_sock = bare_inner.outputs["Result"]
+        else:
+            mix_wear_col = nodes.new("ShaderNodeMix")
+            mix_wear_col.data_type = "RGBA"
+            mix_wear_col.location = (220, 260)
+            mix_wear_col.inputs["B"].default_value = wear_col
+            links.new(wear_mask_socket, mix_wear_col.inputs["Factor"])
+            links.new(mix_grain_col.outputs["Result"], mix_wear_col.inputs["A"])
+            primer_outer_sock = None
+            bare_inner_sock = wear_mask_socket
 
         mix_grime_col = nodes.new("ShaderNodeMix")
         mix_grime_col.data_type = "RGBA"
-        mix_grime_col.location = (380, 260)
+        mix_grime_col.location = (420, 260)
         mix_grime_col.inputs["B"].default_value = grime_col
         links.new(grime_mask_socket, mix_grime_col.inputs["Factor"])
         links.new(mix_wear_col.outputs["Result"], mix_grime_col.inputs["A"])
         links.new(mix_grime_col.outputs["Result"], bsdf.inputs["Base Color"])
 
-        # -- E. Roughness Chain (Base +/- variation -> Wear -> Grime) --
+        # -- E. Roughness Chain (Base +/- variation -> [Primer ->] Wear -> Grime) --
         r_base = float(cfg["roughness"])
         r_var = float(cfg.get("roughness_variation", 0.08))
         r_map = nodes.new("ShaderNodeMapRange")
@@ -1468,32 +2298,58 @@ def apply_smart_material(
         r_map.inputs["To Max"].default_value = min(0.98, r_base + r_var)
         links.new(grain_noise.outputs["Fac"], r_map.inputs["Value"])
 
+        if has_primer:
+            mix_primer_r = nodes.new("ShaderNodeMix")
+            mix_primer_r.data_type = "FLOAT"
+            mix_primer_r.location = (180, 20)
+            mix_primer_r.inputs["B"].default_value = float(cfg.get("primer_roughness", 0.58))
+            links.new(primer_outer_sock, mix_primer_r.inputs["Factor"])
+            links.new(r_map.outputs["Result"], mix_primer_r.inputs["A"])
+            r_prev_sock = mix_primer_r.outputs["Result"]
+        else:
+            r_prev_sock = r_map.outputs["Result"]
+
         mix_wear_r = nodes.new("ShaderNodeMix")
         mix_wear_r.data_type = "FLOAT"
-        mix_wear_r.location = (220, 20)
+        mix_wear_r.location = (300, 20)
         mix_wear_r.inputs["B"].default_value = float(cfg["wear_roughness"])
-        links.new(wear_mask_socket, mix_wear_r.inputs["Factor"])
-        links.new(r_map.outputs["Result"], mix_wear_r.inputs["A"])
+        links.new(bare_inner_sock, mix_wear_r.inputs["Factor"])
+        links.new(r_prev_sock, mix_wear_r.inputs["A"])
 
         mix_grime_r = nodes.new("ShaderNodeMix")
         mix_grime_r.data_type = "FLOAT"
-        mix_grime_r.location = (380, 20)
+        mix_grime_r.location = (420, 20)
         mix_grime_r.inputs["B"].default_value = float(cfg["grime_roughness"])
         links.new(grime_mask_socket, mix_grime_r.inputs["Factor"])
         links.new(mix_wear_r.outputs["Result"], mix_grime_r.inputs["A"])
         links.new(mix_grime_r.outputs["Result"], bsdf.inputs["Roughness"])
 
-        # -- F. Metallic Chain (Base -> Wear -> Grime) --
-        mix_wear_m = nodes.new("ShaderNodeMix")
-        mix_wear_m.data_type = "FLOAT"
-        mix_wear_m.location = (220, -180)
-        mix_wear_m.inputs["A"].default_value = float(cfg["metallic"])
-        mix_wear_m.inputs["B"].default_value = float(cfg["wear_metallic"])
-        links.new(wear_mask_socket, mix_wear_m.inputs["Factor"])
+        # -- F. Metallic Chain (Base -> [Primer ->] Wear -> Grime) --
+        if has_primer:
+            mix_primer_m = nodes.new("ShaderNodeMix")
+            mix_primer_m.data_type = "FLOAT"
+            mix_primer_m.location = (180, -180)
+            mix_primer_m.inputs["A"].default_value = float(cfg["metallic"])
+            mix_primer_m.inputs["B"].default_value = float(cfg.get("primer_metallic", 0.06))
+            links.new(primer_outer_sock, mix_primer_m.inputs["Factor"])
+
+            mix_wear_m = nodes.new("ShaderNodeMix")
+            mix_wear_m.data_type = "FLOAT"
+            mix_wear_m.location = (300, -180)
+            mix_wear_m.inputs["B"].default_value = float(cfg["wear_metallic"])
+            links.new(bare_inner_sock, mix_wear_m.inputs["Factor"])
+            links.new(mix_primer_m.outputs["Result"], mix_wear_m.inputs["A"])
+        else:
+            mix_wear_m = nodes.new("ShaderNodeMix")
+            mix_wear_m.data_type = "FLOAT"
+            mix_wear_m.location = (220, -180)
+            mix_wear_m.inputs["A"].default_value = float(cfg["metallic"])
+            mix_wear_m.inputs["B"].default_value = float(cfg["wear_metallic"])
+            links.new(bare_inner_sock, mix_wear_m.inputs["Factor"])
 
         mix_grime_m = nodes.new("ShaderNodeMix")
         mix_grime_m.data_type = "FLOAT"
-        mix_grime_m.location = (380, -180)
+        mix_grime_m.location = (420, -180)
         mix_grime_m.inputs["B"].default_value = float(cfg.get("grime_metallic", 0.0))
         links.new(grime_mask_socket, mix_grime_m.inputs["Factor"])
         links.new(mix_wear_m.outputs["Result"], mix_grime_m.inputs["A"])

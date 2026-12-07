@@ -40,6 +40,7 @@ for _p in (BLENDER_DIR, CORE_DIR, TOOLS_DIR):
 
 import cad_check  # noqa: E402
 import pbr_smart_materials as PSM  # noqa: E402
+import rbx_stamps  # noqa: E402
 
 BLENDER = cad_check.blender() or r"C:\Program Files\Blender Foundation\Blender 5.2\blender.exe"
 
@@ -365,6 +366,239 @@ class TestPbrSmartMaterialsPure(unittest.TestCase):
             self.assertTrue((uni_ms[..., 2] == 255).all())
             np.testing.assert_allclose(uni_ms[..., 3].astype(np.int32), 255 - r_u8.astype(np.int32), atol=1)
 
+    def test_apply_detail_stamps_projects_rbx_stamps_into_normal_ao_and_curvature(self):
+        h = w = 256
+        base_maps = {
+            "albedo": np.full((h, w, 3), 0.45, dtype=np.float32),
+            "roughness": np.full((h, w), 0.45, dtype=np.float32),
+            "metalness": np.full((h, w), 0.20, dtype=np.float32),
+            "normal": np.dstack([
+                np.full((h, w), 0.5, dtype=np.float32),
+                np.full((h, w), 0.5, dtype=np.float32),
+                np.full((h, w), 1.0, dtype=np.float32),
+            ]),
+            "ao": np.ones((h, w), dtype=np.float32),
+            "curvature": np.full((h, w), 0.5, dtype=np.float32),
+        }
+
+        specs = [
+            {"kind": "knurl", "uv_box": (0.04, 0.54, 0.46, 0.94), "opts": {"pitch_mm": 3.0, "depth_mm": 0.9}, "normal_strength": 1.2, "ao_depth": 0.50},
+            {"kind": "panel_line", "uv_box": (0.52, 0.54, 0.96, 0.94), "opts": {"width_mm": 2.0, "depth_mm": 1.2}, "normal_strength": 1.1, "ao_depth": 0.60},
+            {"kind": "stitches", "uv_box": (0.04, 0.30, 0.46, 0.48), "opts": {"pitch_mm": 5.0, "thread_mm": 1.4}, "normal_strength": 1.0, "ao_depth": 0.45},
+            {"kind": "rivets", "uv_box": (0.52, 0.30, 0.96, 0.48), "opts": {"count": 4, "radius_mm": 2.6}, "normal_strength": 1.0, "ao_depth": 0.45},
+            {"kind": "nameplate", "uv_box": (0.04, 0.04, 0.46, 0.24), "opts": {"height_mm": 1.2}, "normal_strength": 1.0, "ao_depth": 0.45},
+            {"kind": "hammered", "uv_box": (0.52, 0.04, 0.96, 0.24), "opts": {"pitch_mm": 6.0, "depth_mm": 0.5}, "normal_strength": 1.0, "ao_depth": 0.50},
+        ]
+
+        stamped = PSM.apply_detail_stamps_to_maps(base_maps, specs, tex_size_mm=(120.0, 120.0))
+        for k in ("normal", "ao", "curvature", "albedo", "roughness"):
+            self.assertTrue(np.isfinite(stamped[k]).all(), f"Non-finite values in {k}")
+            self.assertGreaterEqual(float(stamped[k].min()), 0.0)
+            self.assertLessEqual(float(stamped[k].max()), 1.0)
+
+        # Verify measurable non-zero tangent normal tilt in every stamped UV box
+        for sp in specs:
+            y0, y1, x0, x1 = PSM._uv_box_to_slices(sp["uv_box"], (h, w), uv_space=True)
+            n_patch = stamped["normal"][y0:y1, x0:x1]
+            tilt = np.hypot(n_patch[..., 0] - 0.5, n_patch[..., 1] - 0.5)
+            self.assertGreater(float(tilt.max()), 0.08, f"Stamp {sp['kind']} produced negligible normal tilt")
+
+        # Recessed stamps (knurl, panel_line) must darken AO & albedo inside their boxes
+        for kind_name, box in (("knurl", specs[0]["uv_box"]), ("panel_line", specs[1]["uv_box"])):
+            y0, y1, x0, x1 = PSM._uv_box_to_slices(box, (h, w), uv_space=True)
+            self.assertLess(float(stamped["ao"][y0:y1, x0:x1].min()), 0.72, f"{kind_name} did not darken AO")
+            self.assertLess(float(stamped["albedo"][y0:y1, x0:x1].min()), 0.42, f"{kind_name} did not darken albedo")
+
+        # Proud convex stamps (rivets, nameplate) must lift curvature above 0.5 and slightly burnish roughness
+        for kind_name, box in (("rivets", specs[3]["uv_box"]), ("nameplate", specs[4]["uv_box"])):
+            y0, y1, x0, x1 = PSM._uv_box_to_slices(box, (h, w), uv_space=True)
+            self.assertGreater(float(stamped["curvature"][y0:y1, x0:x1].max()), 0.72, f"{kind_name} did not lift curvature")
+            self.assertLess(float(stamped["roughness"][y0:y1, x0:x1].min()), 0.42, f"{kind_name} did not burnish roughness")
+
+        # OPEN_KINDS ('hammered') must NOT darken AO cavities
+        y0, y1, x0, x1 = PSM._uv_box_to_slices(specs[5]["uv_box"], (h, w), uv_space=True)
+        self.assertAlmostEqual(float(stamped["ao"][y0:y1, x0:x1].min()), 1.0, places=5)
+
+        # Smoke test ALL 21 procedural rbx_stamps.KINDS cleanly
+        tiny = {
+            "albedo": np.full((64, 64, 3), 0.5, dtype=np.float32),
+            "normal": np.dstack([np.full((64, 64), 0.5, np.float32), np.full((64, 64), 0.5, np.float32), np.ones((64, 64), np.float32)]),
+            "ao": np.ones((64, 64), dtype=np.float32),
+            "roughness": np.full((64, 64), 0.5, dtype=np.float32),
+        }
+        for kname in rbx_stamps.KINDS:
+            res_k = PSM.apply_detail_stamps_to_maps(tiny, [{"kind": kname, "uv_box": (0.1, 0.1, 0.9, 0.9)}], tex_size_mm=(40.0, 40.0))
+            self.assertTrue(np.isfinite(res_k["normal"]).all(), f"Non-finite normal for kind {kname}")
+            tilt = np.hypot(res_k["normal"][..., 0] - 0.5, res_k["normal"][..., 1] - 0.5)
+            self.assertGreater(float(tilt.max()), 0.01, f"Zero normal tilt for kind {kname}")
+
+    def test_three_layer_paint_wear_produces_topcoat_primer_and_bare_metal_zones(self):
+        # Smooth horizontal ramp of curvature from flat (0.50) to sharp convex edge (0.90)
+        h = w = 128
+        ramp = np.linspace(0.48, 0.90, w, dtype=np.float32)[None, :]
+        curvature = np.broadcast_to(ramp, (h, w)).copy()
+        ao = np.ones((h, w), dtype=np.float32)
+
+        maps = PSM.compose_smart_pbr_maps(
+            "painted_armor_olive",
+            {"ao": ao, "curvature": curvature},
+            wear=0.75,
+            grime=0.0,
+            seed=9,
+        )
+        top_m, primer_m, bare_m = PSM.compute_three_layer_wear_masks(
+            maps["wear_mask"],
+            primer_width=PSM.get_preset("painted_armor_olive")["primer_width"],
+        )
+
+        top_zone = top_m > 0.85
+        primer_zone = primer_m > 0.55
+        bare_zone = bare_m > 0.85
+        self.assertGreater(int(top_zone.sum()), 200)
+        self.assertGreater(int(primer_zone.sum()), 100)
+        self.assertGreater(int(bare_zone.sum()), 200)
+
+        # Layer 1 (Topcoat): olive paint (G > R, low metalness, matte-satin roughness ~0.48)
+        top_rgb = maps["albedo"][top_zone].mean(axis=0)
+        self.assertGreater(float(top_rgb[1]), float(top_rgb[0]))
+        self.assertLess(float(maps["metalness"][top_zone].mean()), 0.15)
+
+        # Layer 2 (Primer Halo): zinc-chromate yellow-olive (R & G both >> B, low metalness, rougher than bare metal)
+        pri_rgb = maps["albedo"][primer_zone].mean(axis=0)
+        self.assertGreater(float(pri_rgb[0]), float(top_rgb[0]) + 0.12)
+        self.assertGreater(float(pri_rgb[0]), float(pri_rgb[2]) + 0.10)
+        self.assertLess(float(maps["metalness"][primer_zone].mean()), 0.35)
+        self.assertGreater(float(maps["roughness"][primer_zone].mean()), float(maps["roughness"][bare_zone].mean()) + 0.15)
+
+        # Layer 3 (Exposed Bare Metal): bright silver-steel (high metalness >= 0.85, low roughness ~0.24)
+        self.assertGreaterEqual(float(maps["metalness"][bare_zone].mean()), 0.85)
+        self.assertLess(float(maps["roughness"][bare_zone].mean()), 0.34)
+        bare_rgb = maps["albedo"][bare_zone].mean(axis=0)
+        self.assertGreater(float(bare_rgb.mean()), float(top_rgb.mean()) + 0.30)
+
+        # Verify custom preset with primer_color also activates 3-layer stack
+        custom = PSM.compose_smart_pbr_maps(
+            {
+                "base_preset": "tactical_polymer",
+                "base_color": (0.12, 0.14, 0.20),
+                "primer_color": (0.85, 0.25, 0.15),  # red oxide primer
+                "wear_color": (0.78, 0.80, 0.82),
+                "wear_metallic": 0.95,
+                "wear_roughness": 0.22,
+            },
+            {"ao": ao, "curvature": curvature},
+            wear=0.75,
+            grime=0.0,
+            seed=9,
+        )
+        _, p_custom, b_custom = PSM.compute_three_layer_wear_masks(custom["wear_mask"])
+        c_pri_rgb = custom["albedo"][p_custom > 0.55].mean(axis=0)
+        self.assertGreater(float(c_pri_rgb[0]), float(c_pri_rgb[2]) + 0.25)
+        self.assertGreaterEqual(float(custom["metalness"][b_custom > 0.85].mean()), 0.85)
+
+    def test_anisotropic_brushed_metal_and_organic_micro_grain(self):
+        syn = _make_synthetic_channels(256)
+        flat_channels = {"ao": np.ones((256, 256), np.float32), "curvature": np.full((256, 256), 0.5, np.float32)}
+
+        # Brushed titanium along U should vary much more across Y (rows) than along X (cols)
+        ti_u = PSM.compose_smart_pbr_maps("brushed_titanium", flat_channels, wear=0.0, grime=0.0, seed=5)
+        dy_u = float(np.abs(np.diff(ti_u["roughness"], axis=0)).mean())
+        dx_u = float(np.abs(np.diff(ti_u["roughness"], axis=1)).mean())
+        self.assertGreater(dy_u, dx_u * 2.5, f"Expected U-brushed anisotropy (dy={dy_u:.4f} vs dx={dx_u:.4f})")
+
+        # Brushed along V flips the anisotropy axis cleanly
+        ti_v = PSM.compose_smart_pbr_maps(
+            {"base_preset": "brushed_titanium", "brush_axis": "v"},
+            flat_channels,
+            wear=0.0,
+            grime=0.0,
+            seed=5,
+        )
+        dy_v = float(np.abs(np.diff(ti_v["roughness"], axis=0)).mean())
+        dx_v = float(np.abs(np.diff(ti_v["roughness"], axis=1)).mean())
+        self.assertGreater(dx_v, dy_v * 2.5, f"Expected V-brushed anisotropy (dx={dx_v:.4f} vs dy={dy_v:.4f})")
+
+        # Worn leather pebble grain and walnut wood cathedral grain both produce real micro-roughness & normal detail
+        leather = PSM.compose_smart_pbr_maps("worn_leather", flat_channels, wear=0.0, grime=0.0, seed=5)
+        walnut = PSM.compose_smart_pbr_maps("varnished_walnut", flat_channels, wear=0.0, grime=0.0, seed=5)
+        self.assertGreater(float(leather["roughness"].std()), 0.03)
+        self.assertGreater(float(walnut["albedo"].std()), 0.015)
+
+    def test_stamp_technical_decal_stencils_scales_chevrons_and_wear_chipping(self):
+        h = w = 256
+        # Left half clean (wear=0), right half heavily worn (wear=0.95)
+        wear_mask = np.zeros((h, w), dtype=np.float32)
+        wear_mask[:, w // 2 :] = 0.95
+        base = {
+            "albedo": np.full((h, w, 3), 0.15, dtype=np.float32),
+            "roughness": np.full((h, w), 0.50, dtype=np.float32),
+            "metalness": np.full((h, w), 0.10, dtype=np.float32),
+            "normal": np.dstack([np.full((h, w), 0.5, np.float32), np.full((h, w), 0.5, np.float32), np.ones((h, w), np.float32)]),
+            "ao": np.ones((h, w), dtype=np.float32),
+            "wear_mask": wear_mask,
+        }
+
+        out = PSM.stamp_technical_decal(
+            base,
+            kind="serial_text",
+            uv_box=(0.05, 0.72, 0.95, 0.94),
+            text="OPT-042",
+            color=(0.94, 0.92, 0.86),
+            wear_chipping=0.85,
+            engrave_depth=-0.45,
+            opts={"frame": True},
+        )
+        out = PSM.stamp_technical_decal(
+            out,
+            kind="scale_ring",
+            uv_box=(0.05, 0.48, 0.95, 0.66),
+            color=(0.95, 0.95, 0.92),
+            wear_chipping=0.0,
+            opts={"mode": "linear", "major_ticks": 6, "minor_per_major": 4},
+        )
+        out = PSM.stamp_technical_decal(
+            out,
+            kind="hazard_chevrons",
+            uv_box=(0.05, 0.24, 0.48, 0.42),
+            color=(0.92, 0.72, 0.12),
+            wear_chipping=0.0,
+            opts={"stripes": 6},
+        )
+        out = PSM.stamp_technical_decal(
+            out,
+            kind="reticle",
+            uv_box=(0.54, 0.04, 0.94, 0.44),
+            color=(0.90, 0.95, 0.90),
+            wear_chipping=0.0,
+        )
+        out = PSM.stamp_technical_decal(
+            out,
+            kind="warning_arrow",
+            uv_box=(0.05, 0.04, 0.48, 0.20),
+            color=(0.90, 0.24, 0.18),
+            wear_chipping=0.0,
+            opts={"direction": "right"},
+        )
+
+        self.assertIn("stencil_mask", out)
+        # Check wear chipping on serial_text box: unworn left half retains much stronger stencil alpha than worn right half
+        y0, y1, x0, x1 = PSM._uv_box_to_slices((0.05, 0.72, 0.95, 0.94), (h, w), uv_space=True)
+        mid = (x0 + x1) // 2
+        left_mean = float(out["stencil_mask"][y0:y1, x0:mid].mean())
+        right_mean = float(out["stencil_mask"][y0:y1, mid:x1].mean())
+        self.assertGreater(left_mean, 0.12)
+        self.assertGreater(left_mean, right_mean * 2.5, f"Wear chipping failed: left={left_mean:.3f}, right={right_mean:.3f}")
+
+        # Engraved serial text must perturb tangent normals inside its box
+        n_box = out["normal"][y0:y1, x0:x1]
+        tilt = np.hypot(n_box[..., 0] - 0.5, n_box[..., 1] - 0.5)
+        self.assertGreater(float(tilt.max()), 0.10)
+
+        # Each decal box must paint crisp non-zero stencil mask
+        for box in ((0.05, 0.48, 0.95, 0.66), (0.05, 0.24, 0.48, 0.42), (0.54, 0.04, 0.94, 0.44), (0.05, 0.04, 0.48, 0.20)):
+            by0, by1, bx0, bx1 = PSM._uv_box_to_slices(box, (h, w), uv_space=True)
+            self.assertGreater(float(out["stencil_mask"][by0:by1, bx0:bx1].max()), 0.75)
+
 
 class TestPbrSmartMaterialsBlender(unittest.TestCase):
     def test_blender_apply_smart_material_procedural_and_baked(self):
@@ -476,6 +710,102 @@ print("JSON_RESULT:" + json.dumps(res))
             self.assertTrue(res["render_exists"])
             self.assertGreater(res["render_mean"], 0.02)
             self.assertGreater(res["render_std"], 0.01)
+
+    def test_blender_rbx_lookdev_setup_studio_hdri_rig_and_agx(self):
+        if not os.path.isfile(BLENDER):
+            self.skipTest(f"Blender binary not found at {BLENDER}")
+
+        with tempfile.TemporaryDirectory() as tmp:
+            snippet = f"""
+import json, os, sys
+import bpy
+import numpy as np
+from mathutils import Vector
+
+sys.path.insert(0, {BLENDER_DIR!r})
+import rbx_lookdev as LD
+import pbr_smart_materials as PSM
+
+bpy.ops.wm.read_factory_settings(use_empty=True)
+sc = bpy.context.scene
+sc.render.engine = "CYCLES"
+sc.cycles.device = "CPU"
+sc.cycles.samples = 4
+sc.cycles.use_denoising = False
+sc.render.resolution_x = 64
+sc.render.resolution_y = 64
+
+# Test all 3 studio presets + procedural fallback
+preset_reports = {{}}
+for pname in ("studio_hdri", "forest_hdri", "dark_showcase"):
+    info = LD.setup_studio_hdri_rig(sc, preset=pname, exposure=0.1, bg_strength=1.0, turntable_floor=True, floor_z=0.0)
+    w_types = sorted({{n.type for n in sc.world.node_tree.nodes}})
+    preset_reports[pname] = {{
+        "info": info,
+        "world_node_types": w_types,
+        "has_floor": info["floor"] in bpy.data.objects,
+    }}
+
+proc_info = LD.setup_studio_hdri_rig(sc, preset="studio_hdri", force_procedural=True, turntable_floor=False)
+proc_types = sorted({{n.type for n in sc.world.node_tree.nodes}})
+
+# Final render under dark_showcase with a beveled sphere
+final_info = LD.setup_studio_hdri_rig(sc, preset="dark_showcase", exposure=0.0, bg_strength=1.0, turntable_floor=True, floor_z=0.0)
+bpy.ops.mesh.primitive_uv_sphere_add(radius=0.14, location=(0.0, 0.0, 0.14))
+sph = bpy.context.active_object
+PSM.apply_smart_material(sph, "brushed_titanium", wear=0.45, grime=0.25)
+
+cam_d = bpy.data.cameras.new("Cam")
+cam = bpy.data.objects.new("Cam", cam_d)
+sc.collection.objects.link(cam)
+cam.location = (0.45, -0.55, 0.34)
+cam.rotation_euler = (Vector((0.0, 0.0, 0.14)) - cam.location).to_track_quat("-Z", "Y").to_euler()
+sc.camera = cam
+
+out_png = os.path.join({tmp!r}, "hdri_lookdev_check.png")
+sc.render.filepath = out_png
+bpy.ops.render.render(write_still=True)
+
+img = bpy.data.images.load(out_png)
+px = np.empty(64 * 64 * 4, dtype=np.float32)
+img.pixels.foreach_get(px)
+rgb = px.reshape(64, 64, 4)[..., :3]
+
+res = {{
+    "presets": preset_reports,
+    "proc_info": proc_info,
+    "proc_types": proc_types,
+    "final_info": final_info,
+    "render_exists": os.path.isfile(out_png),
+    "render_mean": round(float(rgb.mean()), 4),
+    "render_std": round(float(rgb.std()), 4),
+}}
+print("JSON_RESULT:" + json.dumps(res))
+"""
+            res = _run_blender_snippet(snippet, timeout=120)
+            for pname in ("studio_hdri", "forest_hdri", "dark_showcase"):
+                rep = res["presets"][pname]
+                info = rep["info"]
+                self.assertEqual(info["preset"], pname)
+                self.assertEqual(info["view_transform"], "AgX")
+                self.assertTrue(info["hdri_source"] == "builtin_exr", f"Expected builtin EXR for {pname}, got {info}")
+                self.assertTrue(os.path.isfile(info["hdri_path"]))
+                self.assertIn("TEX_ENVIRONMENT", rep["world_node_types"])
+                self.assertIn("MAPPING", rep["world_node_types"])
+                self.assertIn("LIGHT_PATH", rep["world_node_types"])
+                self.assertGreaterEqual(len(info["lights"]), 2)
+                self.assertTrue(rep["has_floor"])
+
+            # Procedural 3-softbox fallback works without EXR
+            self.assertEqual(res["proc_info"]["hdri_source"], "procedural_softbox")
+            self.assertIsNone(res["proc_info"]["hdri_path"])
+            self.assertNotIn("TEX_ENVIRONMENT", res["proc_types"])
+            self.assertIsNone(res["proc_info"]["floor"])
+
+            # Render succeeded cleanly with clear contrast
+            self.assertTrue(res["render_exists"])
+            self.assertGreater(res["render_mean"], 0.02)
+            self.assertGreater(res["render_std"], 0.02)
 
 
 if __name__ == "__main__":
