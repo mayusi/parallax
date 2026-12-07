@@ -1,0 +1,1624 @@
+{
+ "version": 3,
+ "tier": "simple",
+ "mode": "burst",
+ "scale_tier": "micro",
+ "art_style": "realistic_pbr",
+ "gameplay_role": "muzzle",
+ "duration": 0.72,
+ "hits": [
+  0.05
+ ],
+ "about": "Tactical Muzzle Tracer (Wave 1 Multi-Style Showcase): Micro 0.72s photorealistic PBR rifle muzzle blast with 3-plane crossed compensator flash cards, brass shell casing ejection, supersonic ballistic tracer, directional cooling ricochet sparks, concrete chips, 5-way directional lit dust/gunsmoke plumes, and matte scorch decal on the duel stage.",
+ "palette": {
+  "flash_hot": [
+   255,
+   240,
+   192
+  ],
+  "flash_orange": [
+   255,
+   162,
+   48
+  ],
+  "spark_hot": [
+   255,
+   224,
+   146
+  ],
+  "spark_amber": [
+   255,
+   130,
+   32
+  ],
+  "spark_ember": [
+   186,
+   54,
+   18
+  ],
+  "brass": [
+   240,
+   202,
+   96
+  ],
+  "gunsmoke": [
+   174,
+   168,
+   158
+  ],
+  "concrete_light": [
+   180,
+   172,
+   158
+  ],
+  "concrete_dark": [
+   94,
+   88,
+   80
+  ],
+  "soot": [
+   24,
+   22,
+   20
+  ],
+  "white": [
+   255,
+   255,
+   255
+  ]
+ },
+ "points": {
+  "muzzle": [
+   0.0,
+   3.7,
+   -1.6
+  ],
+  "muzzle_mid": [
+   0.0,
+   3.7,
+   -3.2
+  ],
+  "muzzle_front": [
+   0.0,
+   3.7,
+   -1.9
+  ],
+  "muzzle_bounce": [
+   0.0,
+   3.5,
+   -6.8
+  ],
+  "ejection_port": [
+   0.45,
+   3.75,
+   -0.55
+  ],
+  "eject_aim": [
+   4.4,
+   5.4,
+   -0.1
+  ],
+  "tracer_end": [
+   0.0,
+   3.4,
+   -17.5
+  ],
+  "impact": [
+   0.0,
+   3.4,
+   -17.5
+  ],
+  "impact_ground": [
+   0.0,
+   0.12,
+   -17.5
+  ],
+  "impact_aim_back": [
+   0.0,
+   4.4,
+   -12.0
+  ]
+ },
+ "beats": {
+  "muzzle_ignition": 0.01,
+  "supersonic_tracer": 0.08,
+  "concrete_impact": 0.22,
+  "gunsmoke_settle": 0.48
+ },
+ "booth": {
+  "scene": "bare",
+  "stage": "duel",
+  "targetPos": [
+   0,
+   0,
+   -18
+  ],
+  "sky": "night",
+  "ground": "Basalt",
+  "hideMarkers": true,
+  "views": [
+   "hero",
+   "side",
+   "front",
+   "top"
+  ],
+  "motion": {
+   "actor": false,
+   "weapon": false
+  },
+  "viewDefs": {
+   "hero": {
+    "pos": [
+     12.4,
+     6.2,
+     -4.2
+    ],
+    "look": [
+     0.0,
+     3.1,
+     -9.2
+    ],
+    "fov": 52
+   },
+   "side": {
+    "pos": [
+     16.8,
+     4.5,
+     -9.0
+    ],
+    "look": [
+     0.0,
+     3.1,
+     -9.0
+    ],
+    "fov": 52
+   },
+   "front": {
+    "pos": [
+     3.8,
+     4.6,
+     -22.2
+    ],
+    "look": [
+     0.0,
+     3.2,
+     -8.5
+    ],
+    "fov": 50
+   },
+   "top": {
+    "pos": [
+     0.0,
+     22.0,
+     -9.0
+    ],
+    "look": [
+     0.0,
+     2.0,
+     -9.0
+    ],
+    "fov": 54
+   }
+  }
+ },
+ "layers": [
+  {
+   "name": "m1_muzzle_flash_vert",
+   "kind": "mesh",
+   "beat": "1",
+   "at": 0.025,
+   "life": 0.115,
+   "point": "muzzle_mid",
+   "rotate": [
+    0,
+    90,
+    0
+   ],
+   "shape": "cards",
+   "params": {
+    "count": 1,
+    "width": 1.0,
+    "height": 1.0
+   },
+   "material": "ForceField",
+   "texture": "real_muzzle_flash_side",
+   "surface": 1,
+   "color": [
+    [
+     0.0,
+     "white"
+    ],
+    [
+     0.5,
+     "flash_hot"
+    ],
+    [
+     1.0,
+     "flash_orange"
+    ]
+   ],
+   "glow": [
+    [
+     0.0,
+     1.45
+    ],
+    [
+     0.55,
+     1.25
+    ],
+    [
+     1.0,
+     0.85
+    ]
+   ],
+   "scale": [
+    [
+     0.0,
+     [
+      2.8,
+      1.7,
+      1.0
+     ]
+    ],
+    [
+     0.25,
+     [
+      3.9,
+      2.4,
+      1.0
+     ]
+    ],
+    [
+     0.65,
+     [
+      3.4,
+      2.0,
+      1.0
+     ]
+    ],
+    [
+     1.0,
+     [
+      1.2,
+      0.8,
+      1.0
+     ]
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.04
+    ],
+    [
+     0.5,
+     0.06
+    ],
+    [
+     0.78,
+     0.42
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ]
+  },
+  {
+   "name": "m1_muzzle_flash_horiz",
+   "kind": "mesh",
+   "beat": "1",
+   "at": 0.025,
+   "life": 0.115,
+   "point": "muzzle_mid",
+   "rotate": [
+    90,
+    0,
+    -90
+   ],
+   "shape": "cards",
+   "params": {
+    "count": 1,
+    "width": 1.0,
+    "height": 1.0
+   },
+   "material": "ForceField",
+   "texture": "real_muzzle_flash_side",
+   "surface": 1,
+   "color": [
+    [
+     0.0,
+     "white"
+    ],
+    [
+     0.5,
+     "flash_hot"
+    ],
+    [
+     1.0,
+     "flash_orange"
+    ]
+   ],
+   "glow": [
+    [
+     0.0,
+     1.45
+    ],
+    [
+     0.55,
+     1.25
+    ],
+    [
+     1.0,
+     0.85
+    ]
+   ],
+   "scale": [
+    [
+     0.0,
+     [
+      2.8,
+      1.7,
+      1.0
+     ]
+    ],
+    [
+     0.25,
+     [
+      3.9,
+      2.4,
+      1.0
+     ]
+    ],
+    [
+     0.65,
+     [
+      3.4,
+      2.0,
+      1.0
+     ]
+    ],
+    [
+     1.0,
+     [
+      1.2,
+      0.8,
+      1.0
+     ]
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.06
+    ],
+    [
+     0.5,
+     0.08
+    ],
+    [
+     0.78,
+     0.45
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ]
+  },
+  {
+   "name": "m1_muzzle_flash_front",
+   "kind": "mesh",
+   "beat": "1",
+   "at": 0.025,
+   "life": 0.11,
+   "point": "muzzle_front",
+   "rotate": [
+    0,
+    0,
+    14
+   ],
+   "shape": "cards",
+   "params": {
+    "count": 1,
+    "width": 1.0,
+    "height": 1.0
+   },
+   "material": "ForceField",
+   "texture": "real_muzzle_flash_front",
+   "surface": 1,
+   "color": [
+    [
+     0.0,
+     "white"
+    ],
+    [
+     0.5,
+     "flash_hot"
+    ],
+    [
+     1.0,
+     "flash_orange"
+    ]
+   ],
+   "glow": [
+    [
+     0.0,
+     1.45
+    ],
+    [
+     0.55,
+     1.2
+    ],
+    [
+     1.0,
+     0.85
+    ]
+   ],
+   "scale": [
+    [
+     0.0,
+     [
+      2.0,
+      2.0,
+      1.0
+     ]
+    ],
+    [
+     0.25,
+     [
+      3.0,
+      3.0,
+      1.0
+     ]
+    ],
+    [
+     0.65,
+     [
+      2.4,
+      2.4,
+      1.0
+     ]
+    ],
+    [
+     1.0,
+     [
+      0.9,
+      0.9,
+      1.0
+     ]
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.04
+    ],
+    [
+     0.5,
+     0.08
+    ],
+    [
+     0.78,
+     0.45
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ]
+  },
+  {
+   "name": "m1_muzzle_light",
+   "kind": "light",
+   "beat": "1",
+   "at": 0.02,
+   "life": 0.145,
+   "point": "muzzle_front",
+   "color": [
+    [
+     0.0,
+     "flash_hot"
+    ],
+    [
+     0.55,
+     "flash_orange"
+    ],
+    [
+     1.0,
+     "spark_ember"
+    ]
+   ],
+   "range": [
+    [
+     0.0,
+     36
+    ],
+    [
+     0.55,
+     30
+    ],
+    [
+     1.0,
+     8
+    ]
+   ],
+   "brightness": [
+    [
+     0.0,
+     8.8
+    ],
+    [
+     0.58,
+     7.6
+    ],
+    [
+     0.82,
+     3.5
+    ],
+    [
+     1.0,
+     0.0
+    ]
+   ]
+  },
+  {
+   "name": "m1_muzzle_ground_fill",
+   "kind": "light",
+   "beat": "1",
+   "at": 0.02,
+   "life": 0.16,
+   "point": "muzzle_bounce",
+   "color": [
+    [
+     0.0,
+     "flash_orange"
+    ],
+    [
+     0.6,
+     "spark_amber"
+    ],
+    [
+     1.0,
+     "spark_ember"
+    ]
+   ],
+   "range": [
+    [
+     0.0,
+     32
+    ],
+    [
+     0.6,
+     26
+    ],
+    [
+     1.0,
+     6
+    ]
+   ],
+   "brightness": [
+    [
+     0.0,
+     4.6
+    ],
+    [
+     0.52,
+     4.0
+    ],
+    [
+     0.78,
+     1.8
+    ],
+    [
+     1.0,
+     0.0
+    ]
+   ]
+  },
+  {
+   "name": "m1_muzzle_sparks",
+   "kind": "sprite",
+   "beat": "1",
+   "at": 0.03,
+   "count": 30,
+   "point": "muzzle",
+   "aim": "tracer_end",
+   "texture": "real_spark_streak",
+   "speed": [
+    16,
+    44
+   ],
+   "spread": 24,
+   "drag": 4.0,
+   "acceleration": [
+    0,
+    -14,
+    0
+   ],
+   "lifetime": [
+    0.1,
+    0.24
+   ],
+   "orientation": "VelocityParallel",
+   "squash": [
+    [
+     0.0,
+     1.8
+    ],
+    [
+     0.6,
+     0.9
+    ],
+    [
+     1.0,
+     0.3
+    ]
+   ],
+   "size": [
+    [
+     0.0,
+     0.56
+    ],
+    [
+     0.5,
+     0.34
+    ],
+    [
+     1.0,
+     0.06
+    ]
+   ],
+   "color": [
+    [
+     0.0,
+     "flash_hot"
+    ],
+    [
+     0.35,
+     "spark_amber"
+    ],
+    [
+     0.8,
+     "spark_ember"
+    ],
+    [
+     1.0,
+     "soot"
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.04
+    ],
+    [
+     0.65,
+     0.25
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ],
+   "lightEmission": 0.88,
+   "brightness": 1.15
+  },
+  {
+   "name": "m1_muzzle_gunsmoke_lit",
+   "kind": "sprite",
+   "beat": "1",
+   "at": 0.045,
+   "count": 1,
+   "point": "muzzle_front",
+   "aim": "tracer_end",
+   "orientation": "FacingCameraWorldUp",
+   "texture": "real_dust_plume_fb",
+   "lit": {
+    "top": "real_dust_plume_fb_lit_top",
+    "left": "real_dust_plume_fb_lit_left",
+    "right": "real_dust_plume_fb_lit_right",
+    "back": "real_dust_plume_fb_lit_back",
+    "front": "real_dust_plume_fb_lit_front"
+   },
+   "flipbook": {
+    "layout": "4x4",
+    "mode": "OneShot",
+    "fps": 22
+   },
+   "lifetime": 0.64,
+   "speed": [
+    2.4,
+    4.4
+   ],
+   "spread": 18,
+   "drag": 3.4,
+   "acceleration": [
+    0,
+    1.2,
+    0
+   ],
+   "size": [
+    [
+     0.0,
+     1.0
+    ],
+    [
+     0.35,
+     2.8
+    ],
+    [
+     1.0,
+     4.0
+    ]
+   ],
+   "rotation": [
+    0,
+    360
+   ],
+   "rotSpeed": [
+    -20,
+    20
+   ],
+   "color": [
+    [
+     0.0,
+     "gunsmoke"
+    ],
+    [
+     0.65,
+     "concrete_dark"
+    ],
+    [
+     1.0,
+     "soot"
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.7
+    ],
+    [
+     0.18,
+     0.4
+    ],
+    [
+     0.76,
+     0.72
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ],
+   "lightEmission": 0.14,
+   "lightInfluence": 0.75,
+   "brightness": 1.0
+  },
+  {
+   "name": "m1_muzzle_side_vents",
+   "kind": "sprite",
+   "beat": "1",
+   "at": 0.04,
+   "count": 4,
+   "point": "muzzle",
+   "orientation": "FacingCameraWorldUp",
+   "texture": "real_dust_plume_fb",
+   "flipbook": {
+    "layout": "4x4",
+    "mode": "OneShot",
+    "fps": 24,
+    "startRandom": true
+   },
+   "speed": [
+    3.2,
+    6.2
+   ],
+   "spread": 82,
+   "drag": 4.2,
+   "acceleration": [
+    0,
+    1.5,
+    0
+   ],
+   "lifetime": [
+    0.34,
+    0.52
+   ],
+   "size": [
+    [
+     0.0,
+     0.6
+    ],
+    [
+     0.45,
+     2.0
+    ],
+    [
+     1.0,
+     2.8
+    ]
+   ],
+   "rotation": [
+    0,
+    360
+   ],
+   "rotSpeed": [
+    -26,
+    26
+   ],
+   "color": [
+    [
+     0.0,
+     "gunsmoke"
+    ],
+    [
+     0.65,
+     "concrete_dark"
+    ],
+    [
+     1.0,
+     "soot"
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.72
+    ],
+    [
+     0.22,
+     0.5
+    ],
+    [
+     0.78,
+     0.78
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ],
+   "lightEmission": 0.12,
+   "brightness": 0.95
+  },
+  {
+   "name": "m1_brass_casing_eject",
+   "kind": "debris",
+   "beat": "1",
+   "at": 0.042,
+   "life": 0.64,
+   "point": "ejection_port",
+   "aim": "eject_aim",
+   "count": 1,
+   "shape": "block",
+   "material": "SmoothPlastic",
+   "color": "brass",
+   "size": [
+    0.28,
+    0.3
+   ],
+   "speed": [
+    9.0,
+    10.0
+   ],
+   "spread": 6,
+   "gravity": 34,
+   "floor": "world"
+  },
+  {
+   "name": "m1_recoil_shake",
+   "kind": "shake",
+   "beat": "1",
+   "at": 0.03,
+   "life": 0.14,
+   "amplitude": [
+    [
+     0.0,
+     0.38
+    ],
+    [
+     0.35,
+     0.16
+    ],
+    [
+     1.0,
+     0.0
+    ]
+   ],
+   "kick": [
+    0.14,
+    0.42
+   ]
+  },
+  {
+   "name": "m1_muzzle_anamorphic_lens",
+   "kind": "lens",
+   "beat": "1",
+   "at": 0.025,
+   "life": 0.12,
+   "point": "muzzle_front",
+   "flare": {
+    "strength": [
+     [
+      0.0,
+      0.34
+     ],
+     [
+      0.45,
+      0.18
+     ],
+     [
+      1.0,
+      0.0
+     ]
+    ],
+    "ghosts": 2,
+    "size": 0.11,
+    "streak": 0.48,
+    "squeeze": 2.2,
+    "color": [
+     [
+      0.0,
+      "flash_hot"
+     ],
+     [
+      1.0,
+      "flash_orange"
+     ]
+    ]
+   }
+  },
+  {
+   "name": "m2_supersonic_tracer_beam",
+   "kind": "beam",
+   "beat": "2",
+   "at": 0.035,
+   "life": 0.125,
+   "from": "muzzle",
+   "to": "tracer_end",
+   "texture": "real_spark_streak",
+   "textureSpeed": -9.0,
+   "textureLength": 16.0,
+   "grow": 0.065,
+   "width": [
+    [
+     0.0,
+     0.34
+    ],
+    [
+     0.45,
+     0.28
+    ],
+    [
+     1.0,
+     0.04
+    ]
+   ],
+   "taper": [
+    0.5,
+    1.0
+   ],
+   "color": "flash_hot",
+   "lightEmission": 0.9,
+   "brightness": [
+    [
+     0.0,
+     1.4
+    ],
+    [
+     0.55,
+     1.2
+    ],
+    [
+     1.0,
+     0.3
+    ]
+   ],
+   "fade": [
+    [
+     0.0,
+     0.0
+    ],
+    [
+     0.68,
+     0.12
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ],
+   "softEnds": 0.04
+  },
+  {
+   "name": "m2_tracer_vapor_wake",
+   "kind": "beam",
+   "beat": "2",
+   "at": 0.048,
+   "life": 0.44,
+   "from": "muzzle",
+   "to": "tracer_end",
+   "texture": "dust",
+   "textureSpeed": -0.6,
+   "textureLength": 12.0,
+   "grow": 0.075,
+   "width": [
+    [
+     0.0,
+     0.2
+    ],
+    [
+     0.45,
+     0.48
+    ],
+    [
+     1.0,
+     0.7
+    ]
+   ],
+   "taper": [
+    0.8,
+    1.0
+   ],
+   "color": "gunsmoke",
+   "lightEmission": 0.1,
+   "brightness": 0.88,
+   "fade": [
+    [
+     0.0,
+     0.7
+    ],
+    [
+     0.28,
+     0.72
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ],
+   "softEnds": 0.1
+  },
+  {
+   "name": "m2_tracer_flight_streak",
+   "kind": "sprite",
+   "beat": "2",
+   "at": 0.038,
+   "count": 8,
+   "point": "muzzle",
+   "aim": "tracer_end",
+   "texture": "real_spark_streak",
+   "speed": [
+    125,
+    160
+   ],
+   "spread": 2.0,
+   "drag": 0.4,
+   "lifetime": [
+    0.085,
+    0.115
+   ],
+   "orientation": "VelocityParallel",
+   "squash": 2.4,
+   "size": [
+    [
+     0.0,
+     0.4
+    ],
+    [
+     0.6,
+     0.3
+    ],
+    [
+     1.0,
+     0.1
+    ]
+   ],
+   "color": [
+    [
+     0.0,
+     "flash_hot"
+    ],
+    [
+     0.6,
+     "spark_amber"
+    ],
+    [
+     1.0,
+     "spark_ember"
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.0
+    ],
+    [
+     0.75,
+     0.15
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ],
+   "lightEmission": 0.92,
+   "brightness": 1.2
+  },
+  {
+   "name": "m3_impact_flash_glint",
+   "kind": "sprite",
+   "beat": "3",
+   "at": 0.112,
+   "count": 1,
+   "point": "impact",
+   "texture": "real_muzzle_flash_front",
+   "lifetime": 0.1,
+   "speed": 0,
+   "rotation": [
+    0,
+    360
+   ],
+   "size": [
+    [
+     0.0,
+     1.1
+    ],
+    [
+     0.28,
+     2.8
+    ],
+    [
+     1.0,
+     0.6
+    ]
+   ],
+   "color": [
+    [
+     0.0,
+     "spark_hot"
+    ],
+    [
+     0.5,
+     "spark_amber"
+    ],
+    [
+     1.0,
+     "spark_ember"
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.08
+    ],
+    [
+     0.58,
+     0.4
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ],
+   "lightEmission": 0.88,
+   "brightness": 1.12
+  },
+  {
+   "name": "m3_impact_light",
+   "kind": "light",
+   "beat": "3",
+   "at": 0.105,
+   "life": 0.18,
+   "point": "impact",
+   "color": [
+    [
+     0.0,
+     "spark_hot"
+    ],
+    [
+     0.5,
+     "spark_amber"
+    ],
+    [
+     1.0,
+     "spark_ember"
+    ]
+   ],
+   "range": [
+    [
+     0.0,
+     42
+    ],
+    [
+     0.5,
+     30
+    ],
+    [
+     1.0,
+     6
+    ]
+   ],
+   "brightness": [
+    [
+     0.0,
+     13.5
+    ],
+    [
+     0.38,
+     8.8
+    ],
+    [
+     0.74,
+     2.8
+    ],
+    [
+     1.0,
+     0.0
+    ]
+   ]
+  },
+  {
+   "name": "m3_impact_ricochet_sparks",
+   "kind": "sprite",
+   "beat": "3",
+   "at": 0.115,
+   "count": 12,
+   "bursts": {
+    "count": 3,
+    "tilt": [
+     14,
+     52
+    ],
+    "cone": 32,
+    "stagger": 0.015,
+    "seed": 17
+   },
+   "point": "impact",
+   "aim": "impact_aim_back",
+   "texture": "real_spark_streak",
+   "speed": [
+    15,
+    36
+   ],
+   "spread": 48,
+   "drag": 1.6,
+   "acceleration": [
+    0,
+    -32,
+    0
+   ],
+   "lifetime": [
+    0.24,
+    0.48
+   ],
+   "orientation": "VelocityParallel",
+   "squash": [
+    [
+     0.0,
+     1.8
+    ],
+    [
+     0.55,
+     0.95
+    ],
+    [
+     1.0,
+     0.3
+    ]
+   ],
+   "size": [
+    [
+     0.0,
+     0.62
+    ],
+    [
+     0.5,
+     0.38
+    ],
+    [
+     1.0,
+     0.08
+    ]
+   ],
+   "color": [
+    [
+     0.0,
+     "spark_hot"
+    ],
+    [
+     0.35,
+     "spark_amber"
+    ],
+    [
+     0.78,
+     "spark_ember"
+    ],
+    [
+     1.0,
+     "soot"
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.0
+    ],
+    [
+     0.7,
+     0.24
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ],
+   "lightEmission": 0.9,
+   "brightness": 1.15
+  },
+  {
+   "name": "m3_impact_dust_plume_lit",
+   "kind": "sprite",
+   "beat": "3",
+   "at": 0.118,
+   "count": 2,
+   "point": "impact",
+   "aim": "impact_aim_back",
+   "orientation": "FacingCameraWorldUp",
+   "groundLift": 1.6,
+   "texture": "real_dust_plume_fb",
+   "lit": {
+    "top": "real_dust_plume_fb_lit_top",
+    "left": "real_dust_plume_fb_lit_left",
+    "right": "real_dust_plume_fb_lit_right",
+    "back": "real_dust_plume_fb_lit_back",
+    "front": "real_dust_plume_fb_lit_front"
+   },
+   "flipbook": {
+    "layout": "4x4",
+    "mode": "OneShot",
+    "fps": 24
+   },
+   "lifetime": 0.56,
+   "speed": [
+    2.6,
+    5.2
+   ],
+   "spread": 36,
+   "drag": 2.8,
+   "acceleration": [
+    0,
+    0.8,
+    0
+   ],
+   "size": [
+    [
+     0.0,
+     1.8
+    ],
+    [
+     0.35,
+     5.0
+    ],
+    [
+     1.0,
+     6.4
+    ]
+   ],
+   "rotation": [
+    0,
+    360
+   ],
+   "rotSpeed": [
+    -18,
+    18
+   ],
+   "color": [
+    [
+     0.0,
+     "concrete_light"
+    ],
+    [
+     0.6,
+     "concrete_dark"
+    ],
+    [
+     1.0,
+     "soot"
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.58
+    ],
+    [
+     0.18,
+     0.22
+    ],
+    [
+     0.76,
+     0.64
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ],
+   "lightEmission": 0.14,
+   "lightInfluence": 0.78,
+   "brightness": 1.05
+  },
+  {
+   "name": "m3_impact_dust_spray",
+   "kind": "sprite",
+   "beat": "3",
+   "at": 0.125,
+   "count": 6,
+   "point": "impact",
+   "aim": "impact_aim_back",
+   "orientation": "FacingCameraWorldUp",
+   "groundLift": 1.3,
+   "texture": "real_dust_plume_fb",
+   "flipbook": {
+    "layout": "4x4",
+    "mode": "OneShot",
+    "fps": 26,
+    "startRandom": true
+   },
+   "speed": [
+    3.5,
+    9.0
+   ],
+   "spread": 52,
+   "drag": 3.0,
+   "acceleration": [
+    0,
+    -2.2,
+    0
+   ],
+   "lifetime": [
+    0.42,
+    0.56
+   ],
+   "size": [
+    [
+     0.0,
+     1.4
+    ],
+    [
+     0.42,
+     3.6
+    ],
+    [
+     1.0,
+     4.8
+    ]
+   ],
+   "rotation": [
+    0,
+    360
+   ],
+   "rotSpeed": [
+    -24,
+    24
+   ],
+   "color": [
+    [
+     0.0,
+     "concrete_light"
+    ],
+    [
+     0.65,
+     "concrete_dark"
+    ],
+    [
+     1.0,
+     "soot"
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.66
+    ],
+    [
+     0.2,
+     0.32
+    ],
+    [
+     0.78,
+     0.72
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ],
+   "lightEmission": 0.12,
+   "brightness": 1.0
+  },
+  {
+   "name": "m3_impact_concrete_chips",
+   "kind": "debris",
+   "beat": "3",
+   "at": 0.118,
+   "life": 0.56,
+   "point": "impact",
+   "aim": "impact_aim_back",
+   "count": 12,
+   "shape": "rock",
+   "material": "Basalt",
+   "color": [
+    [
+     0.0,
+     "concrete_light"
+    ],
+    [
+     0.5,
+     "concrete_dark"
+    ],
+    [
+     1.0,
+     "soot"
+    ]
+   ],
+   "size": [
+    0.18,
+    0.42
+   ],
+   "speed": [
+    8,
+    22
+   ],
+   "spread": 52,
+   "gravity": 44,
+   "floor": "world"
+  },
+  {
+   "name": "m3_impact_scorch_decal",
+   "kind": "decal",
+   "beat": "3",
+   "at": 0.12,
+   "life": 0.56,
+   "point": "impact_ground",
+   "texture": "real_scorch_decal",
+   "size": [
+    [
+     0.0,
+     0.8
+    ],
+    [
+     0.12,
+     3.6
+    ],
+    [
+     1.0,
+     3.6
+    ]
+   ],
+   "color": "white",
+   "glow": 0.9,
+   "transparency": [
+    [
+     0.0,
+     0.65
+    ],
+    [
+     0.12,
+     0.16
+    ],
+    [
+     0.72,
+     0.28
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ]
+  }
+ ]
+}

@@ -1,0 +1,1111 @@
+{
+ "version": 3,
+ "tier": "simple",
+ "mode": "burst",
+ "scale_tier": "micro",
+ "art_style": "realistic_pbr",
+ "gameplay_role": "parry",
+ "duration": 0.65,
+ "hits": [
+  0.12
+ ],
+ "about": "Steel Parry Clash (micro 0.65s photorealistic PBR combat parry): Zero-Neon physically grounded steel blade-on-blade spark shower with real_spark_streak bursts + onDeath crackle sub-sparks, gravity-driven floor-bouncing swarm embers (onBounce), whisper-thin Glass micro acoustic ripple, subtle 5-way lit metallic heat wisp (real_dust_plume_fb), and tactile parry glint/shake.",
+ "palette": {
+  "white_hot": [
+   255,
+   250,
+   232
+  ],
+  "gold_spark": [
+   255,
+   206,
+   98
+  ],
+  "amber": [
+   255,
+   132,
+   28
+  ],
+  "dull_red": [
+   168,
+   34,
+   12
+  ],
+  "smoke_grey": [
+   112,
+   108,
+   104
+  ],
+  "soot_dark": [
+   38,
+   34,
+   32
+  ],
+  "steel_tint": [
+   205,
+   220,
+   235
+  ]
+ },
+ "points": {
+  "clash": [
+   0.0,
+   3.2,
+   -2.2
+  ],
+  "clash_l": [
+   -1.75,
+   2.55,
+   -2.2
+  ],
+  "clash_r": [
+   1.75,
+   3.85,
+   -2.2
+  ],
+  "clash_dn": [
+   -0.65,
+   1.95,
+   -2.2
+  ],
+  "clash_up": [
+   0.65,
+   4.45,
+   -2.2
+  ]
+ },
+ "beats": {
+  "steel_contact": 0.08,
+  "spark_shower": 0.16,
+  "floor_ricochet": 0.32,
+  "ember_cooldown": 0.48
+ },
+ "booth": {
+  "scene": "bare",
+  "stage": "duel",
+  "targetPos": [
+   0.0,
+   0.0,
+   -4.5
+  ],
+  "sky": "night",
+  "ground": "Basalt",
+  "hideMarkers": true,
+  "views": [
+   "hero",
+   "side",
+   "front",
+   "top"
+  ],
+  "motion": {
+   "actor": false,
+   "weapon": false
+  },
+  "viewDefs": {
+   "hero": {
+    "pos": [
+     7.2,
+     4.2,
+     1.8
+    ],
+    "look": [
+     0.0,
+     3.0,
+     -2.2
+    ],
+    "fov": 48
+   },
+   "side": {
+    "pos": [
+     8.4,
+     3.3,
+     -2.2
+    ],
+    "look": [
+     0.0,
+     3.0,
+     -2.2
+    ],
+    "fov": 48
+   },
+   "front": {
+    "pos": [
+     4.2,
+     4.0,
+     -8.8
+    ],
+    "look": [
+     0.0,
+     3.0,
+     -2.2
+    ],
+    "fov": 48
+   },
+   "top": {
+    "pos": [
+     0.0,
+     12.0,
+     0.4
+    ],
+    "look": [
+     0.0,
+     2.6,
+     -2.2
+    ],
+    "fov": 50
+   }
+  }
+ },
+ "layers": [
+  {
+   "name": "p1_clash_contact_glint",
+   "kind": "sprite",
+   "beat": "1",
+   "at": 0.06,
+   "count": 2,
+   "point": "clash",
+   "texture": "star",
+   "lifetime": [
+    0.12,
+    0.16
+   ],
+   "speed": 0,
+   "size": [
+    [
+     0.0,
+     1.05
+    ],
+    [
+     0.22,
+     3.45
+    ],
+    [
+     0.65,
+     1.65
+    ],
+    [
+     1.0,
+     0.05
+    ]
+   ],
+   "rotation": [
+    0,
+    90
+   ],
+   "rotSpeed": [
+    -120,
+    120
+   ],
+   "color": [
+    [
+     0.0,
+     "white_hot"
+    ],
+    [
+     0.4,
+     "gold_spark"
+    ],
+    [
+     0.8,
+     "amber"
+    ],
+    [
+     1.0,
+     "dull_red"
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.0
+    ],
+    [
+     0.55,
+     0.12
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ],
+   "lightEmission": 0.98,
+   "brightness": 1.55,
+   "zOffset": 0.8
+  },
+  {
+   "name": "p1_blade_edge_glint_a",
+   "kind": "beam",
+   "beat": "1",
+   "at": 0.06,
+   "life": 0.15,
+   "from": "clash_l",
+   "to": "clash_r",
+   "texture": "real_spark_streak",
+   "textureSpeed": 3.5,
+   "textureLength": 4.0,
+   "grow": 0.02,
+   "width": [
+    [
+     0.0,
+     0.4
+    ],
+    [
+     0.22,
+     0.78
+    ],
+    [
+     0.75,
+     0.28
+    ],
+    [
+     1.0,
+     0.02
+    ]
+   ],
+   "taper": [
+    0.1,
+    0.1
+   ],
+   "color": [
+    [
+     0.0,
+     "white_hot"
+    ],
+    [
+     0.45,
+     "gold_spark"
+    ],
+    [
+     1.0,
+     "amber"
+    ]
+   ],
+   "lightEmission": 0.96,
+   "brightness": 1.45,
+   "fade": [
+    [
+     0.0,
+     0.04
+    ],
+    [
+     0.65,
+     0.2
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ],
+   "softEnds": 0.18
+  },
+  {
+   "name": "p1_blade_edge_glint_b",
+   "kind": "beam",
+   "beat": "1",
+   "at": 0.06,
+   "life": 0.13,
+   "from": "clash_dn",
+   "to": "clash_up",
+   "texture": "real_spark_streak",
+   "textureSpeed": -3.2,
+   "textureLength": 3.5,
+   "grow": 0.02,
+   "width": [
+    [
+     0.0,
+     0.3
+    ],
+    [
+     0.24,
+     0.56
+    ],
+    [
+     0.75,
+     0.18
+    ],
+    [
+     1.0,
+     0.02
+    ]
+   ],
+   "taper": [
+    0.1,
+    0.1
+   ],
+   "color": [
+    [
+     0.0,
+     "white_hot"
+    ],
+    [
+     0.5,
+     "gold_spark"
+    ],
+    [
+     1.0,
+     "amber"
+    ]
+   ],
+   "lightEmission": 0.94,
+   "brightness": 1.38,
+   "fade": [
+    [
+     0.0,
+     0.06
+    ],
+    [
+     0.65,
+     0.24
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ],
+   "softEnds": 0.18
+  },
+  {
+   "name": "p2_steel_spark_jets",
+   "kind": "sprite",
+   "beat": "2",
+   "at": 0.065,
+   "count": 56,
+   "point": "clash",
+   "texture": "real_spark_streak",
+   "shape": {
+    "type": "Sphere",
+    "size": [
+     0.45,
+     0.45,
+     0.45
+    ],
+    "inOut": "Outward"
+   },
+   "speed": [
+    12.0,
+    28.0
+   ],
+   "spread": 36,
+   "drag": 2.0,
+   "acceleration": [
+    0.0,
+    -30.0,
+    0.0
+   ],
+   "lifetime": [
+    0.22,
+    0.38
+   ],
+   "orientation": "VelocityParallel",
+   "squash": [
+    [
+     0.0,
+     1.8
+    ],
+    [
+     0.45,
+     1.25
+    ],
+    [
+     1.0,
+     0.35
+    ]
+   ],
+   "size": [
+    [
+     0.0,
+     0.48
+    ],
+    [
+     0.22,
+     0.7
+    ],
+    [
+     0.7,
+     0.38
+    ],
+    [
+     1.0,
+     0.08
+    ]
+   ],
+   "color": [
+    [
+     0.0,
+     "white_hot"
+    ],
+    [
+     0.24,
+     "gold_spark"
+    ],
+    [
+     0.62,
+     "amber"
+    ],
+    [
+     1.0,
+     "dull_red"
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.0
+    ],
+    [
+     0.68,
+     0.12
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ],
+   "lightEmission": 0.98,
+   "brightness": 1.55,
+   "bursts": {
+    "count": 3,
+    "tilt": [
+     34,
+     78
+    ],
+    "cone": 24,
+    "stagger": 0.012,
+    "seed": 11
+   },
+   "onDeath": {
+    "ratio": 0.45,
+    "texture": "real_spark_streak",
+    "lifetime": [
+     0.08,
+     0.15
+    ],
+    "speed": [
+     4.0,
+     10.5
+    ],
+    "spread": 75,
+    "drag": 2.4,
+    "acceleration": [
+     0.0,
+     -26.0,
+     0.0
+    ],
+    "size": [
+     [
+      0.0,
+      0.24
+     ],
+     [
+      0.5,
+      0.15
+     ],
+     [
+      1.0,
+      0.03
+     ]
+    ],
+    "color": [
+     [
+      0.0,
+      "amber"
+     ],
+     [
+      1.0,
+      "dull_red"
+     ]
+    ],
+    "transparency": [
+     [
+      0.0,
+      0.1
+     ],
+     [
+      0.7,
+      0.38
+     ],
+     [
+      1.0,
+      1.0
+     ]
+    ],
+    "lightEmission": 0.9,
+    "brightness": 1.32
+   }
+  },
+  {
+   "name": "p2_clash_plane_spark_fan",
+   "kind": "sprite",
+   "beat": "2",
+   "at": 0.07,
+   "count": 62,
+   "point": "clash",
+   "texture": "real_spark_streak",
+   "shape": {
+    "type": "Disc",
+    "size": [
+     0.8,
+     0.14,
+     0.8
+    ],
+    "inOut": "Outward"
+   },
+   "speed": [
+    8.5,
+    22.5
+   ],
+   "spread": 56,
+   "drag": 2.1,
+   "acceleration": [
+    0.0,
+    -32.0,
+    0.0
+   ],
+   "lifetime": [
+    0.24,
+    0.48
+   ],
+   "orientation": "VelocityParallel",
+   "squash": [
+    [
+     0.0,
+     1.55
+    ],
+    [
+     0.5,
+     1.0
+    ],
+    [
+     1.0,
+     0.3
+    ]
+   ],
+   "size": [
+    [
+     0.0,
+     0.28
+    ],
+    [
+     0.3,
+     0.44
+    ],
+    [
+     0.75,
+     0.24
+    ],
+    [
+     1.0,
+     0.05
+    ]
+   ],
+   "color": [
+    [
+     0.0,
+     "white_hot"
+    ],
+    [
+     0.28,
+     "gold_spark"
+    ],
+    [
+     0.65,
+     "amber"
+    ],
+    [
+     1.0,
+     "dull_red"
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.02
+    ],
+    [
+     0.7,
+     0.16
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ],
+   "lightEmission": 0.96,
+   "brightness": 1.42
+  },
+  {
+   "name": "p3_bouncing_steel_embers",
+   "kind": "swarm",
+   "beat": "3",
+   "at": 0.065,
+   "life": 0.54,
+   "spawn": 0.03,
+   "count": 32,
+   "point": "clash",
+   "radius": 0.35,
+   "speed": [
+    7.5,
+    16.5
+   ],
+   "spread": 75,
+   "lifetime": [
+    0.36,
+    0.5
+   ],
+   "drag": 0.9,
+   "gravity": 34.0,
+   "floor": {
+    "y": 0.04,
+    "bounce": 0.58,
+    "onBounce": {
+     "count": 3,
+     "min": 3.5,
+     "max": 32,
+     "life": 0.14,
+     "speed": [
+      4.0,
+      11.0
+     ],
+     "spread": 58,
+     "size": 0.12,
+     "gravity": 32.0,
+     "color": [
+      255,
+      168,
+      48
+     ]
+    }
+   },
+   "trail": {
+    "lifetime": 0.075
+   },
+   "size": [
+    [
+     0.0,
+     0.14
+    ],
+    [
+     0.45,
+     0.12
+    ],
+    [
+     1.0,
+     0.04
+    ]
+   ],
+   "color": [
+    [
+     0.0,
+     "white_hot"
+    ],
+    [
+     0.3,
+     "gold_spark"
+    ],
+    [
+     0.68,
+     "amber"
+    ],
+    [
+     1.0,
+     "dull_red"
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.0
+    ],
+    [
+     0.72,
+     0.18
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ]
+  },
+  {
+   "name": "p2_micro_acoustic_ripple",
+   "kind": "mesh",
+   "beat": "2",
+   "at": 0.065,
+   "life": 0.22,
+   "point": "clash",
+   "rotate": [
+    74,
+    34,
+    16
+   ],
+   "shell": "shockwave_torus",
+   "shape": "torus",
+   "material": "Glass",
+   "roughness": 0.22,
+   "edgeFade": 0.25,
+   "color": "steel_tint",
+   "scale": [
+    [
+     0.0,
+     [
+      0.35,
+      0.25,
+      0.35
+     ]
+    ],
+    [
+     0.35,
+     [
+      1.85,
+      0.28,
+      1.85
+     ]
+    ],
+    [
+     1.0,
+     [
+      3.05,
+      0.18,
+      3.05
+     ]
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.74
+    ],
+    [
+     0.32,
+     0.84
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ]
+  },
+  {
+   "name": "p4_heat_wisp_lit",
+   "kind": "sprite",
+   "beat": "4",
+   "at": 0.1,
+   "count": 2,
+   "point": "clash",
+   "orientation": "FacingCameraWorldUp",
+   "texture": "real_dust_plume_fb",
+   "lit": {
+    "top": "real_dust_plume_fb_lit_top",
+    "left": "real_dust_plume_fb_lit_left",
+    "right": "real_dust_plume_fb_lit_right",
+    "back": "real_dust_plume_fb_lit_back",
+    "front": "real_dust_plume_fb_lit_front"
+   },
+   "flipbook": {
+    "layout": "4x4",
+    "mode": "OneShot",
+    "fps": 24
+   },
+   "lifetime": 0.5,
+   "speed": [
+    0.4,
+    1.0
+   ],
+   "spread": 65,
+   "drag": 2.2,
+   "acceleration": [
+    0.0,
+    2.0,
+    0.0
+   ],
+   "size": [
+    [
+     0.0,
+     0.85
+    ],
+    [
+     0.45,
+     2.05
+    ],
+    [
+     1.0,
+     2.8
+    ]
+   ],
+   "rotation": [
+    0,
+    360
+   ],
+   "rotSpeed": [
+    -22,
+    22
+   ],
+   "color": [
+    [
+     0.0,
+     "smoke_grey"
+    ],
+    [
+     0.55,
+     "soot_dark"
+    ],
+    [
+     1.0,
+     "soot_dark"
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.76
+    ],
+    [
+     0.22,
+     0.52
+    ],
+    [
+     0.76,
+     0.78
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ],
+   "lightEmission": 0.06,
+   "lightInfluence": 0.65,
+   "brightness": 1.05
+  },
+  {
+   "name": "p3_metal_slag_flecks",
+   "kind": "debris",
+   "beat": "3",
+   "at": 0.085,
+   "life": 0.5,
+   "point": "clash",
+   "count": 8,
+   "shape": "rock",
+   "material": "Metal",
+   "color": [
+    [
+     0.0,
+     "gold_spark"
+    ],
+    [
+     0.45,
+     "soot_dark"
+    ],
+    [
+     1.0,
+     "soot_dark"
+    ]
+   ],
+   "size": [
+    0.06,
+    0.14
+   ],
+   "speed": [
+    7.5,
+    16.5
+   ],
+   "spread": 72,
+   "gravity": 34.0,
+   "floor": "hit"
+  },
+  {
+   "name": "p1_clash_light",
+   "kind": "light",
+   "beat": "1",
+   "at": 0.06,
+   "life": 0.26,
+   "point": "clash",
+   "color": [
+    [
+     0.0,
+     "gold_spark"
+    ],
+    [
+     0.45,
+     "amber"
+    ],
+    [
+     1.0,
+     "dull_red"
+    ]
+   ],
+   "range": [
+    [
+     0.0,
+     11.5
+    ],
+    [
+     0.45,
+     9.5
+    ],
+    [
+     1.0,
+     3.5
+    ]
+   ],
+   "brightness": [
+    [
+     0.0,
+     2.25
+    ],
+    [
+     0.35,
+     1.65
+    ],
+    [
+     0.7,
+     0.65
+    ],
+    [
+     1.0,
+     0.0
+    ]
+   ]
+  },
+  {
+   "name": "p1_clash_lens_glint",
+   "kind": "lens",
+   "beat": "1",
+   "at": 0.06,
+   "life": 0.18,
+   "point": "clash",
+   "aberration": [
+    [
+     0.0,
+     0.1
+    ],
+    [
+     0.4,
+     0.04
+    ],
+    [
+     1.0,
+     0.0
+    ]
+   ],
+   "flare": {
+    "strength": [
+     [
+      0.0,
+      0.44
+     ],
+     [
+      0.3,
+      0.22
+     ],
+     [
+      1.0,
+      0.0
+     ]
+    ],
+    "ghosts": 3,
+    "size": 0.1,
+    "streak": 0.56,
+    "squeeze": 2.2,
+    "color": [
+     [
+      0.0,
+      "white_hot"
+     ],
+     [
+      0.5,
+      "gold_spark"
+     ],
+     [
+      1.0,
+      "amber"
+     ]
+    ]
+   }
+  },
+  {
+   "name": "p1_clash_micro_shake",
+   "kind": "shake",
+   "beat": "1",
+   "at": 0.06,
+   "life": 0.16,
+   "amplitude": [
+    [
+     0.0,
+     0.42
+    ],
+    [
+     0.3,
+     0.16
+    ],
+    [
+     1.0,
+     0.0
+    ]
+   ],
+   "kick": [
+    0.52,
+    -0.3
+   ]
+  },
+  {
+   "name": "p1_clash_screen_pop",
+   "kind": "screen",
+   "beat": "1",
+   "at": 0.06,
+   "life": 0.07,
+   "brightness": [
+    [
+     0.0,
+     0.06
+    ],
+    [
+     0.5,
+     0.02
+    ],
+    [
+     1.0,
+     0.0
+    ]
+   ],
+   "contrast": [
+    [
+     0.0,
+     0.14
+    ],
+    [
+     0.5,
+     0.07
+    ],
+    [
+     1.0,
+     0.0
+    ]
+   ],
+   "bloom": [
+    [
+     0.0,
+     0.2
+    ],
+    [
+     0.5,
+     0.08
+    ],
+    [
+     1.0,
+     0.0
+    ]
+   ],
+   "tint": "gold_spark",
+   "tintAmount": [
+    [
+     0.0,
+     0.07
+    ],
+    [
+     1.0,
+     0.0
+    ]
+   ]
+  }
+ ]
+}

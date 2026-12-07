@@ -1,0 +1,3362 @@
+{
+ "version": 3,
+ "tier": "simple",
+ "mode": "burst",
+ "scale_tier": "medium",
+ "art_style": "anime_sakuga",
+ "gameplay_role": "melee_combo",
+ "duration": 2.1,
+ "hits": [
+  0.48
+ ],
+ "hitstop": [
+  {
+   "at": 0.48,
+   "hold": 0.08,
+   "span": 0.04
+  }
+ ],
+ "about": "Yutapon Earth Uppercut (Wave 1 Multi-Style Showcase 5/6 \u2014 Medium Sakuga Melee): Classic anime ground-shattering uppercut featuring 44 toon-outlined Yutapon earth cubes (style='yutapon'), Nakamura cel-shaded sakuga_smoke_fb, Kanada Z-fork lightning bolts, rising stepped (step=12) cel-shaded shock cone with thick ink outline, neutral ground_fissure_mono, and 2-frame bw_ink manga freeze on the combat stage.",
+ "palette": {
+  "ink_black": [
+   6,
+   5,
+   10
+  ],
+  "charcoal": [
+   34,
+   30,
+   42
+  ],
+  "slate_cube": [
+   104,
+   96,
+   114
+  ],
+  "sandstone": [
+   214,
+   174,
+   128
+  ],
+  "ochre_dust": [
+   188,
+   146,
+   104
+  ],
+  "ember_red": [
+   255,
+   62,
+   34
+  ],
+  "amber_gold": [
+   255,
+   178,
+   36
+  ],
+  "stark_cream": [
+   255,
+   244,
+   214
+  ],
+  "kanada_cyan": [
+   64,
+   216,
+   255
+  ]
+ },
+ "points": {
+  "ground_crack": [
+   0.0,
+   0.08,
+   -1.2
+  ],
+  "ground": [
+   0.0,
+   0.16,
+   -1.2
+  ],
+  "ground_hi": [
+   0.0,
+   0.36,
+   -1.2
+  ],
+  "fist_low": [
+   0.6,
+   2.2,
+   -1.0
+  ],
+  "uppercut_mid": [
+   0.4,
+   6.5,
+   -2.0
+  ],
+  "fist_apex": [
+   0.6,
+   11.5,
+   -3.2
+  ],
+  "smoke_base": [
+   0.0,
+   0.4,
+   -1.5
+  ]
+ },
+ "beats": {
+  "coiled_charge": 0.06,
+  "cel_shock_uppercut": 0.48,
+  "yutapon_cube_shatter": 0.9,
+  "sakuga_snapout": 1.62
+ },
+ "booth": {
+  "scene": "bare",
+  "sky": "night",
+  "ground": "Basalt",
+  "stage": "combat",
+  "hideMarkers": true,
+  "views": [
+   "hero",
+   "side",
+   "front",
+   "top"
+  ],
+  "motion": {
+   "actor": false,
+   "weapon": false
+  },
+  "viewDefs": {
+   "hero": {
+    "pos": [
+     23.5,
+     11.0,
+     23.5
+    ],
+    "look": [
+     0.0,
+     6.4,
+     -0.5
+    ],
+    "fov": 52
+   },
+   "side": {
+    "pos": [
+     29.5,
+     8.8,
+     -1.0
+    ],
+    "look": [
+     0.0,
+     6.6,
+     -1.0
+    ],
+    "fov": 52
+   },
+   "front": {
+    "pos": [
+     2.0,
+     8.8,
+     -29.5
+    ],
+    "look": [
+     0.0,
+     6.6,
+     0.0
+    ],
+    "fov": 52
+   },
+   "top": {
+    "pos": [
+     0.0,
+     38.0,
+     6.5
+    ],
+    "look": [
+     0.0,
+     4.5,
+     -1.5
+    ],
+    "fov": 52
+   }
+  }
+ },
+ "layers": [
+  {
+   "name": "b1_fighter_charge_highlight",
+   "kind": "highlight",
+   "beat": "1",
+   "at": 0.04,
+   "life": 0.48,
+   "target": "@body",
+   "fill": [
+    [
+     0.0,
+     "amber_gold"
+    ],
+    [
+     0.75,
+     "ember_red"
+    ],
+    [
+     1.0,
+     "stark_cream"
+    ]
+   ],
+   "outline": [
+    [
+     0.0,
+     "stark_cream"
+    ],
+    [
+     0.6,
+     "amber_gold"
+    ],
+    [
+     1.0,
+     "ink_black"
+    ]
+   ],
+   "fillTransparency": [
+    [
+     0.0,
+     0.85
+    ],
+    [
+     0.4,
+     0.42
+    ],
+    [
+     0.85,
+     0.25
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ],
+   "outlineTransparency": [
+    [
+     0.0,
+     0.6
+    ],
+    [
+     0.3,
+     0.0
+    ],
+    [
+     0.88,
+     0.0
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ]
+  },
+  {
+   "name": "b1_ground_wind_pressure",
+   "kind": "mesh",
+   "beat": "1",
+   "at": 0.02,
+   "life": 0.44,
+   "point": "ground_hi",
+   "shell": "ground_crack_disc",
+   "shape": "disc",
+   "material": "Neon",
+   "texture": "flow_wind_pressure_fb",
+   "surface": 1,
+   "flipbook": {
+    "layout": "4x4",
+    "mode": "OneShot",
+    "fps": 22
+   },
+   "step": 12,
+   "edgeFade": 0.16,
+   "color": [
+    [
+     0.0,
+     "stark_cream"
+    ],
+    [
+     0.45,
+     "amber_gold"
+    ],
+    [
+     1.0,
+     "ochre_dust"
+    ]
+   ],
+   "spin": [
+    0,
+    95,
+    0
+   ],
+   "scale": [
+    [
+     0.0,
+     [
+      2.0,
+      1.0,
+      2.0
+     ]
+    ],
+    [
+     0.35,
+     [
+      6.8,
+      1.0,
+      6.8
+     ]
+    ],
+    [
+     1.0,
+     [
+      8.6,
+      1.0,
+      8.6
+     ]
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.72
+    ],
+    [
+     0.22,
+     0.18
+    ],
+    [
+     0.78,
+     0.42
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ]
+  },
+  {
+   "name": "b1_charge_pressure_torus",
+   "kind": "mesh",
+   "beat": "1",
+   "at": 0.04,
+   "life": 0.42,
+   "point": "ground_hi",
+   "shell": "shockwave_torus",
+   "shape": "torus",
+   "material": "SmoothPlastic",
+   "toon": true,
+   "step": 12,
+   "texture": "blade_slash_streak",
+   "surface": 1,
+   "outline": "ink_black",
+   "outlineWidth": 0.045,
+   "color": [
+    [
+     0.0,
+     "ochre_dust"
+    ],
+    [
+     0.55,
+     "amber_gold"
+    ],
+    [
+     1.0,
+     "ember_red"
+    ]
+   ],
+   "uvScroll": [
+    1.8,
+    0.0
+   ],
+   "spin": [
+    0,
+    160,
+    0
+   ],
+   "scale": [
+    [
+     0.0,
+     [
+      7.6,
+      0.9,
+      7.6
+     ]
+    ],
+    [
+     0.65,
+     [
+      4.2,
+      1.1,
+      4.2
+     ]
+    ],
+    [
+     1.0,
+     [
+      2.2,
+      0.8,
+      2.2
+     ]
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.85
+    ],
+    [
+     0.22,
+     0.12
+    ],
+    [
+     0.85,
+     0.16
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ]
+  },
+  {
+   "name": "b1_charge_kanada_cards",
+   "kind": "mesh",
+   "beat": "1",
+   "at": 0.05,
+   "life": 0.41,
+   "point": "fist_low",
+   "shape": "cards",
+   "params": {
+    "count": 3,
+    "width": 1.0,
+    "height": 1.0
+   },
+   "material": "Neon",
+   "texture": "sakuga_kanada_bolt_fb",
+   "surface": 1,
+   "flipbook": {
+    "layout": "4x4",
+    "mode": "Loop",
+    "fps": 18
+   },
+   "step": 12,
+   "color": [
+    [
+     0.0,
+     "amber_gold"
+    ],
+    [
+     0.5,
+     "stark_cream"
+    ],
+    [
+     1.0,
+     "ember_red"
+    ]
+   ],
+   "spin": [
+    15,
+    130,
+    -12
+   ],
+   "scale": [
+    [
+     0.0,
+     [
+      2.4,
+      2.4,
+      2.4
+     ]
+    ],
+    [
+     0.6,
+     [
+      5.6,
+      5.6,
+      5.6
+     ]
+    ],
+    [
+     1.0,
+     [
+      3.8,
+      3.8,
+      3.8
+     ]
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.65
+    ],
+    [
+     0.2,
+     0.1
+    ],
+    [
+     0.85,
+     0.18
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ]
+  },
+  {
+   "name": "b1_charge_kanada_sprites",
+   "kind": "sprite",
+   "beat": "1",
+   "at": 0.04,
+   "for": 0.38,
+   "rate": 16,
+   "point": "fist_low",
+   "texture": "sakuga_kanada_bolt_fb",
+   "flipbook": {
+    "layout": "4x4",
+    "mode": "Loop",
+    "fps": 20,
+    "startRandom": true
+   },
+   "shape": {
+    "type": "Sphere",
+    "size": [
+     5.2,
+     4.0,
+     5.2
+    ],
+    "inOut": "Inward"
+   },
+   "speed": [
+    2.0,
+    5.0
+   ],
+   "lifetime": [
+    0.16,
+    0.28
+   ],
+   "size": [
+    [
+     0.0,
+     1.6
+    ],
+    [
+     0.45,
+     3.4
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ],
+   "rotation": [
+    0,
+    360
+   ],
+   "rotSpeed": [
+    -55,
+    55
+   ],
+   "color": [
+    [
+     0.0,
+     "stark_cream"
+    ],
+    [
+     0.45,
+     "amber_gold"
+    ],
+    [
+     1.0,
+     "kanada_cyan"
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.4
+    ],
+    [
+     0.2,
+     0.05
+    ],
+    [
+     0.8,
+     0.25
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ],
+   "lightEmission": 0.85,
+   "brightness": 1.08
+  },
+  {
+   "name": "b1_charge_inward_streaks",
+   "kind": "sprite",
+   "beat": "1",
+   "at": 0.02,
+   "for": 0.4,
+   "rate": 55,
+   "point": "fist_low",
+   "texture": "real_spark_streak",
+   "shape": {
+    "type": "Sphere",
+    "size": [
+     11.5,
+     6.5,
+     11.5
+    ],
+    "style": "Surface",
+    "inOut": "Inward"
+   },
+   "speed": [
+    14,
+    24
+   ],
+   "lifetime": [
+    0.22,
+    0.36
+   ],
+   "drag": 0.4,
+   "orientation": "VelocityParallel",
+   "squash": [
+    [
+     0.0,
+     0.7
+    ],
+    [
+     0.5,
+     1.8
+    ],
+    [
+     1.0,
+     0.4
+    ]
+   ],
+   "size": [
+    [
+     0.0,
+     0.24
+    ],
+    [
+     0.4,
+     0.72
+    ],
+    [
+     1.0,
+     0.14
+    ]
+   ],
+   "color": [
+    [
+     0.0,
+     "ochre_dust"
+    ],
+    [
+     0.5,
+     "amber_gold"
+    ],
+    [
+     1.0,
+     "stark_cream"
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.75
+    ],
+    [
+     0.2,
+     0.1
+    ],
+    [
+     0.85,
+     0.2
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ],
+   "lightEmission": 0.85,
+   "brightness": 1.05
+  },
+  {
+   "name": "b1_charge_crouch_dust",
+   "kind": "sprite",
+   "beat": "1",
+   "at": 0.06,
+   "count": 6,
+   "point": "ground",
+   "orientation": "FacingCameraWorldUp",
+   "groundLift": 1.4,
+   "texture": "sakuga_smoke_fb",
+   "flipbook": {
+    "layout": "4x4",
+    "mode": "OneShot",
+    "fps": 18,
+    "startRandom": true
+   },
+   "shape": {
+    "type": "Disc",
+    "size": [
+     6.5,
+     0.4,
+     6.5
+    ],
+    "inOut": "Outward"
+   },
+   "speed": [
+    2.5,
+    6.0
+   ],
+   "spread": 45,
+   "drag": 2.4,
+   "acceleration": [
+    0,
+    1.2,
+    0
+   ],
+   "lifetime": [
+    0.34,
+    0.46
+   ],
+   "size": [
+    [
+     0.0,
+     1.8
+    ],
+    [
+     0.45,
+     3.6
+    ],
+    [
+     1.0,
+     4.4
+    ]
+   ],
+   "rotation": [
+    0,
+    360
+   ],
+   "rotSpeed": [
+    -22,
+    22
+   ],
+   "color": [
+    [
+     0.0,
+     "sandstone"
+    ],
+    [
+     0.55,
+     "ochre_dust"
+    ],
+    [
+     1.0,
+     "charcoal"
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.65
+    ],
+    [
+     0.22,
+     0.22
+    ],
+    [
+     0.78,
+     0.58
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ],
+   "lightEmission": 0.22,
+   "brightness": 0.98
+  },
+  {
+   "name": "b1_charge_fov_pinch",
+   "kind": "fov",
+   "beat": "1",
+   "at": 0.06,
+   "life": 0.38,
+   "delta": [
+    [
+     0.0,
+     0.0
+    ],
+    [
+     0.75,
+     -5.2
+    ],
+    [
+     1.0,
+     -6.8
+    ]
+   ]
+  },
+  {
+   "name": "b1_charge_light",
+   "kind": "light",
+   "beat": "1",
+   "at": 0.02,
+   "life": 0.44,
+   "point": "fist_low",
+   "color": [
+    [
+     0.0,
+     "amber_gold"
+    ],
+    [
+     0.75,
+     "ember_red"
+    ],
+    [
+     1.0,
+     "stark_cream"
+    ]
+   ],
+   "range": [
+    [
+     0.0,
+     12
+    ],
+    [
+     0.7,
+     22
+    ],
+    [
+     1.0,
+     26
+    ]
+   ],
+   "brightness": [
+    [
+     0.0,
+     0.9
+    ],
+    [
+     0.7,
+     3.2
+    ],
+    [
+     1.0,
+     4.0
+    ]
+   ]
+  },
+  {
+   "name": "b2_bw_ink_impact_freeze",
+   "kind": "impact",
+   "beat": "2",
+   "impactMode": "bw_ink",
+   "at": 0.475,
+   "life": 0.042,
+   "tint": "stark_cream"
+  },
+  {
+   "name": "b2_uppercut_lens_speedlines",
+   "kind": "lens",
+   "beat": "2",
+   "at": 0.46,
+   "life": 0.5,
+   "point": "uppercut_mid",
+   "zoom": [
+    [
+     0.0,
+     0.5
+    ],
+    [
+     0.3,
+     0.2
+    ],
+    [
+     0.7,
+     0.0
+    ],
+    [
+     1.0,
+     0.0
+    ]
+   ],
+   "aberration": [
+    [
+     0.0,
+     0.28
+    ],
+    [
+     0.35,
+     0.1
+    ],
+    [
+     1.0,
+     0.0
+    ]
+   ],
+   "streaks": [
+    [
+     0.0,
+     0.72
+    ],
+    [
+     0.38,
+     0.24
+    ],
+    [
+     1.0,
+     0.0
+    ]
+   ],
+   "streakSpeed": 2.6,
+   "zoomColor": "amber_gold"
+  },
+  {
+   "name": "b2_uppercut_shake",
+   "kind": "shake",
+   "beat": "2",
+   "at": 0.46,
+   "life": 0.54,
+   "amplitude": [
+    [
+     0.0,
+     0.0
+    ],
+    [
+     0.06,
+     1.55
+    ],
+    [
+     0.35,
+     0.65
+    ],
+    [
+     1.0,
+     0.0
+    ]
+   ],
+   "kick": [
+    0.35,
+    2.2
+   ]
+  },
+  {
+   "name": "b2_uppercut_fov_snap",
+   "kind": "fov",
+   "beat": "2",
+   "at": 0.46,
+   "life": 0.52,
+   "delta": [
+    [
+     0.0,
+     0.0
+    ],
+    [
+     0.08,
+     10.2
+    ],
+    [
+     0.4,
+     3.0
+    ],
+    [
+     1.0,
+     0.0
+    ]
+   ]
+  },
+  {
+   "name": "b2_cel_shock_cone_outer",
+   "kind": "mesh",
+   "beat": "2",
+   "at": 0.45,
+   "life": 0.54,
+   "point": "fist_low",
+   "rotate": [
+    -18.0,
+    0.0,
+    -6.0
+   ],
+   "shell": "beam_cone",
+   "shape": "cone",
+   "pivot": "base",
+   "material": "SmoothPlastic",
+   "toon": true,
+   "step": 12,
+   "texture": "blade_slash_streak",
+   "surface": 1,
+   "outline": "ink_black",
+   "outlineWidth": 0.05,
+   "color": [
+    [
+     0.0,
+     "amber_gold"
+    ],
+    [
+     0.28,
+     "ember_red"
+    ],
+    [
+     0.72,
+     "ochre_dust"
+    ],
+    [
+     1.0,
+     "ink_black"
+    ]
+   ],
+   "uvScroll": [
+    0.4,
+    -3.6
+   ],
+   "spin": [
+    0,
+    210,
+    0
+   ],
+   "scale": [
+    [
+     0.0,
+     [
+      1.4,
+      2.5,
+      1.4
+     ]
+    ],
+    [
+     0.14,
+     [
+      4.6,
+      13.5,
+      4.6
+     ]
+    ],
+    [
+     0.55,
+     [
+      5.0,
+      15.2,
+      5.0
+     ]
+    ],
+    [
+     1.0,
+     [
+      1.6,
+      16.0,
+      1.6
+     ]
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.25
+    ],
+    [
+     0.12,
+     0.04
+    ],
+    [
+     0.72,
+     0.2
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ]
+  },
+  {
+   "name": "b2_cel_shock_cone_inner",
+   "kind": "mesh",
+   "beat": "2",
+   "at": 0.45,
+   "life": 0.48,
+   "point": "fist_low",
+   "rotate": [
+    -18.0,
+    45.0,
+    -6.0
+   ],
+   "shell": "beam_cone",
+   "shape": "cone",
+   "pivot": "base",
+   "material": "Neon",
+   "step": 12,
+   "texture": "blade_slash_streak",
+   "surface": 1,
+   "color": [
+    [
+     0.0,
+     "stark_cream"
+    ],
+    [
+     0.25,
+     "amber_gold"
+    ],
+    [
+     0.68,
+     "ember_red"
+    ],
+    [
+     1.0,
+     "ink_black"
+    ]
+   ],
+   "uvScroll": [
+    -0.6,
+    -5.2
+   ],
+   "spin": [
+    0,
+    -320,
+    0
+   ],
+   "scale": [
+    [
+     0.0,
+     [
+      0.9,
+      3.0,
+      0.9
+     ]
+    ],
+    [
+     0.14,
+     [
+      2.8,
+      14.5,
+      2.8
+     ]
+    ],
+    [
+     0.58,
+     [
+      2.4,
+      15.8,
+      2.4
+     ]
+    ],
+    [
+     1.0,
+     [
+      0.3,
+      15.0,
+      0.3
+     ]
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.18
+    ],
+    [
+     0.12,
+     0.06
+    ],
+    [
+     0.74,
+     0.26
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ]
+  },
+  {
+   "name": "b2_uppercut_slash_crescent",
+   "kind": "mesh",
+   "beat": "2",
+   "at": 0.46,
+   "life": 0.46,
+   "point": "uppercut_mid",
+   "rotate": [
+    82.0,
+    -24.0,
+    78.0
+   ],
+   "shell": "slash_crescent",
+   "shape": "arc",
+   "material": "SmoothPlastic",
+   "toon": true,
+   "step": 12,
+   "texture": "blade_slash_streak",
+   "surface": 1,
+   "outline": "ink_black",
+   "outlineWidth": 0.045,
+   "edgeFade": 0.16,
+   "povTilt": 0.22,
+   "color": [
+    [
+     0.0,
+     "stark_cream"
+    ],
+    [
+     0.3,
+     "amber_gold"
+    ],
+    [
+     0.75,
+     "ember_red"
+    ],
+    [
+     1.0,
+     "ink_black"
+    ]
+   ],
+   "uvScroll": [
+    2.8,
+    0.0
+   ],
+   "spin": [
+    0,
+    140,
+    18
+   ],
+   "scale": [
+    [
+     0.0,
+     [
+      4.2,
+      2.8,
+      4.2
+     ]
+    ],
+    [
+     0.18,
+     [
+      7.8,
+      4.6,
+      7.8
+     ]
+    ],
+    [
+     0.75,
+     [
+      8.6,
+      5.0,
+      8.6
+     ]
+    ],
+    [
+     1.0,
+     [
+      6.2,
+      3.2,
+      6.2
+     ]
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.35
+    ],
+    [
+     0.14,
+     0.04
+    ],
+    [
+     0.74,
+     0.22
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ]
+  },
+  {
+   "name": "b2_sakuga_slash_arc_cards",
+   "kind": "mesh",
+   "beat": "2",
+   "at": 0.46,
+   "life": 0.52,
+   "point": "uppercut_mid",
+   "rotate": [
+    0.0,
+    22.0,
+    14.0
+   ],
+   "shape": "cards",
+   "params": {
+    "count": 3,
+    "width": 1.0,
+    "height": 1.0
+   },
+   "material": "Neon",
+   "texture": "sakuga_slash_arc_fb",
+   "surface": 1,
+   "flipbook": {
+    "layout": "4x4",
+    "mode": "OneShot",
+    "fps": 22
+   },
+   "step": 12,
+   "color": [
+    [
+     0.0,
+     "stark_cream"
+    ],
+    [
+     0.3,
+     "amber_gold"
+    ],
+    [
+     0.72,
+     "ember_red"
+    ],
+    [
+     1.0,
+     "ink_black"
+    ]
+   ],
+   "spin": [
+    0,
+    65,
+    0
+   ],
+   "scale": [
+    [
+     0.0,
+     [
+      5.5,
+      6.0,
+      5.5
+     ]
+    ],
+    [
+     0.22,
+     [
+      11.5,
+      13.0,
+      11.5
+     ]
+    ],
+    [
+     1.0,
+     [
+      13.5,
+      14.5,
+      13.5
+     ]
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.28
+    ],
+    [
+     0.16,
+     0.08
+    ],
+    [
+     0.74,
+     0.34
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ]
+  },
+  {
+   "name": "b2_sakuga_flame_lick_cards",
+   "kind": "mesh",
+   "beat": "2",
+   "at": 0.47,
+   "life": 0.62,
+   "point": "fist_low",
+   "move": [
+    [
+     0.0,
+     [
+      0.0,
+      2.2,
+      0.0
+     ]
+    ],
+    [
+     0.45,
+     [
+      0.0,
+      6.8,
+      -1.6
+     ]
+    ],
+    [
+     1.0,
+     [
+      0.0,
+      10.2,
+      -2.6
+     ]
+    ]
+   ],
+   "shape": "cards",
+   "params": {
+    "count": 3,
+    "width": 1.0,
+    "height": 1.0
+   },
+   "material": "Neon",
+   "texture": "sakuga_flame_lick_fb",
+   "surface": 1,
+   "flipbook": {
+    "layout": "4x4",
+    "mode": "OneShot",
+    "fps": 18
+   },
+   "step": 12,
+   "color": [
+    [
+     0.0,
+     "amber_gold"
+    ],
+    [
+     0.4,
+     "ember_red"
+    ],
+    [
+     0.8,
+     "ochre_dust"
+    ],
+    [
+     1.0,
+     "ink_black"
+    ]
+   ],
+   "spin": [
+    0,
+    95,
+    0
+   ],
+   "scale": [
+    [
+     0.0,
+     [
+      4.5,
+      5.5,
+      4.5
+     ]
+    ],
+    [
+     0.25,
+     [
+      8.6,
+      11.5,
+      8.6
+     ]
+    ],
+    [
+     1.0,
+     [
+      7.0,
+      10.0,
+      7.0
+     ]
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.3
+    ],
+    [
+     0.16,
+     0.1
+    ],
+    [
+     0.76,
+     0.38
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ]
+  },
+  {
+   "name": "b2_uppercut_spiral_wind",
+   "kind": "mesh",
+   "beat": "2",
+   "at": 0.46,
+   "life": 0.58,
+   "point": "fist_low",
+   "rotate": [
+    -18.0,
+    0.0,
+    -6.0
+   ],
+   "shell": "vortex_spiral",
+   "shape": "spiral",
+   "material": "SmoothPlastic",
+   "toon": true,
+   "step": 12,
+   "texture": "blade_slash_streak",
+   "surface": 1,
+   "outline": "ink_black",
+   "outlineWidth": 0.042,
+   "color": [
+    [
+     0.0,
+     "stark_cream"
+    ],
+    [
+     0.35,
+     "amber_gold"
+    ],
+    [
+     0.78,
+     "ember_red"
+    ],
+    [
+     1.0,
+     "charcoal"
+    ]
+   ],
+   "uvScroll": [
+    3.2,
+    0.0
+   ],
+   "spin": [
+    0,
+    380,
+    0
+   ],
+   "scale": [
+    [
+     0.0,
+     [
+      2.8,
+      6.0,
+      2.8
+     ]
+    ],
+    [
+     0.2,
+     [
+      5.6,
+      15.0,
+      5.6
+     ]
+    ],
+    [
+     0.75,
+     [
+      6.4,
+      16.5,
+      6.4
+     ]
+    ],
+    [
+     1.0,
+     [
+      4.0,
+      15.0,
+      4.0
+     ]
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.35
+    ],
+    [
+     0.14,
+     0.1
+    ],
+    [
+     0.74,
+     0.32
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ]
+  },
+  {
+   "name": "b2_midair_mach_torus",
+   "kind": "mesh",
+   "beat": "2",
+   "at": 0.48,
+   "life": 0.5,
+   "point": "uppercut_mid",
+   "rotate": [
+    -18.0,
+    0.0,
+    -6.0
+   ],
+   "shell": "shockwave_torus",
+   "shape": "torus",
+   "material": "SmoothPlastic",
+   "toon": true,
+   "step": 12,
+   "texture": "blade_slash_streak",
+   "surface": 1,
+   "outline": "ink_black",
+   "outlineWidth": 0.042,
+   "color": [
+    [
+     0.0,
+     "stark_cream"
+    ],
+    [
+     0.35,
+     "amber_gold"
+    ],
+    [
+     1.0,
+     "ochre_dust"
+    ]
+   ],
+   "uvScroll": [
+    2.2,
+    0.0
+   ],
+   "spin": [
+    0,
+    220,
+    0
+   ],
+   "scale": [
+    [
+     0.0,
+     [
+      2.0,
+      0.9,
+      2.0
+     ]
+    ],
+    [
+     0.24,
+     [
+      7.2,
+      1.5,
+      7.2
+     ]
+    ],
+    [
+     1.0,
+     [
+      9.5,
+      0.6,
+      9.5
+     ]
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.25
+    ],
+    [
+     0.2,
+     0.12
+    ],
+    [
+     0.75,
+     0.45
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ]
+  },
+  {
+   "name": "b2_uppercut_glass_dome",
+   "kind": "mesh",
+   "beat": "2",
+   "at": 0.47,
+   "life": 0.56,
+   "point": "ground",
+   "shell": "shockwave_dome",
+   "shape": "dome",
+   "material": "Glass",
+   "color": [
+    [
+     0.0,
+     "amber_gold"
+    ],
+    [
+     0.5,
+     "ember_red"
+    ],
+    [
+     1.0,
+     "ochre_dust"
+    ]
+   ],
+   "smooth": true,
+   "reflectance": 0.45,
+   "roughness": 0.18,
+   "scale": [
+    [
+     0.0,
+     [
+      2.4,
+      2.0,
+      2.4
+     ]
+    ],
+    [
+     0.28,
+     [
+      10.5,
+      8.2,
+      10.5
+     ]
+    ],
+    [
+     0.76,
+     [
+      13.2,
+      10.0,
+      13.2
+     ]
+    ],
+    [
+     1.0,
+     [
+      14.5,
+      10.8,
+      14.5
+     ]
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.62
+    ],
+    [
+     0.28,
+     0.74
+    ],
+    [
+     0.76,
+     0.88
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ]
+  },
+  {
+   "name": "b2_uppercut_kanada_cards",
+   "kind": "mesh",
+   "beat": "2",
+   "at": 0.46,
+   "life": 0.56,
+   "point": "uppercut_mid",
+   "shape": "cards",
+   "params": {
+    "count": 3,
+    "width": 1.0,
+    "height": 1.0
+   },
+   "material": "Neon",
+   "texture": "sakuga_kanada_bolt_fb",
+   "surface": 1,
+   "flipbook": {
+    "layout": "4x4",
+    "mode": "Loop",
+    "fps": 22
+   },
+   "step": 12,
+   "color": [
+    [
+     0.0,
+     "stark_cream"
+    ],
+    [
+     0.35,
+     "kanada_cyan"
+    ],
+    [
+     0.72,
+     "amber_gold"
+    ],
+    [
+     1.0,
+     "ember_red"
+    ]
+   ],
+   "spin": [
+    18,
+    -165,
+    -14
+   ],
+   "scale": [
+    [
+     0.0,
+     [
+      5.0,
+      6.5,
+      5.0
+     ]
+    ],
+    [
+     0.22,
+     [
+      9.5,
+      12.5,
+      9.5
+     ]
+    ],
+    [
+     1.0,
+     [
+      7.2,
+      10.0,
+      7.2
+     ]
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.24
+    ],
+    [
+     0.16,
+     0.1
+    ],
+    [
+     0.76,
+     0.36
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ]
+  },
+  {
+   "name": "b2_uppercut_fist_beam",
+   "kind": "beam",
+   "beat": "2",
+   "at": 0.45,
+   "life": 0.44,
+   "from": "fist_low",
+   "to": "fist_apex",
+   "texture": "blade_slash_streak",
+   "textureSpeed": -5.8,
+   "textureLength": 6.0,
+   "grow": 0.025,
+   "width": [
+    [
+     0.0,
+     1.0
+    ],
+    [
+     0.12,
+     2.3
+    ],
+    [
+     0.65,
+     1.4
+    ],
+    [
+     1.0,
+     0.05
+    ]
+   ],
+   "taper": [
+    0.9,
+    0.35
+   ],
+   "color": [
+    [
+     0.0,
+     "stark_cream"
+    ],
+    [
+     0.35,
+     "amber_gold"
+    ],
+    [
+     1.0,
+     "ember_red"
+    ]
+   ],
+   "lightEmission": 0.8,
+   "brightness": [
+    [
+     0.0,
+     1.15
+    ],
+    [
+     0.4,
+     1.02
+    ],
+    [
+     1.0,
+     0.15
+    ]
+   ],
+   "fade": [
+    [
+     0.0,
+     0.0
+    ],
+    [
+     0.72,
+     0.14
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ],
+   "softEnds": 0.06
+  },
+  {
+   "name": "b2_uppercut_impact_light",
+   "kind": "light",
+   "beat": "2",
+   "at": 0.45,
+   "life": 0.58,
+   "point": "uppercut_mid",
+   "color": [
+    [
+     0.0,
+     "stark_cream"
+    ],
+    [
+     0.25,
+     "amber_gold"
+    ],
+    [
+     0.75,
+     "ember_red"
+    ],
+    [
+     1.0,
+     "ochre_dust"
+    ]
+   ],
+   "range": [
+    [
+     0.0,
+     34
+    ],
+    [
+     0.5,
+     26
+    ],
+    [
+     1.0,
+     12
+    ]
+   ],
+   "brightness": [
+    [
+     0.0,
+     5.2
+    ],
+    [
+     0.2,
+     3.8
+    ],
+    [
+     0.7,
+     1.6
+    ],
+    [
+     1.0,
+     0.0
+    ]
+   ]
+  },
+  {
+   "name": "b3_yutapon_cubes_primary",
+   "kind": "debris",
+   "beat": "3",
+   "at": 0.48,
+   "life": 1.54,
+   "point": [
+    0.0,
+    0.45,
+    -1.4
+   ],
+   "count": 24,
+   "shape": "block",
+   "style": "yutapon",
+   "material": "SmoothPlastic",
+   "toon": true,
+   "outline": "ink_black",
+   "color": [
+    [
+     0.0,
+     "sandstone"
+    ],
+    [
+     0.55,
+     "ochre_dust"
+    ],
+    [
+     1.0,
+     "slate_cube"
+    ]
+   ],
+   "size": [
+    0.85,
+    1.85
+   ],
+   "speed": [
+    18,
+    34
+   ],
+   "spread": 48,
+   "gravity": 42,
+   "floor": "hit"
+  },
+  {
+   "name": "b3_yutapon_cubes_secondary",
+   "kind": "debris",
+   "beat": "3",
+   "at": 0.53,
+   "life": 1.5,
+   "point": [
+    0.6,
+    0.4,
+    -2.4
+   ],
+   "count": 20,
+   "shape": "block",
+   "style": "yutapon",
+   "material": "SmoothPlastic",
+   "toon": true,
+   "outline": "ink_black",
+   "color": [
+    [
+     0.0,
+     "slate_cube"
+    ],
+    [
+     0.55,
+     "sandstone"
+    ],
+    [
+     1.0,
+     "charcoal"
+    ]
+   ],
+   "size": [
+    0.55,
+    1.35
+   ],
+   "speed": [
+    14,
+    28
+   ],
+   "spread": 64,
+   "gravity": 44,
+   "floor": "hit"
+  },
+  {
+   "name": "b3_shatter_crater_rim",
+   "kind": "crater",
+   "beat": "3",
+   "at": 0.48,
+   "life": 1.54,
+   "point": "ground",
+   "radius": 8.2
+  },
+  {
+   "name": "b3_ground_fissure_glow",
+   "kind": "mesh",
+   "beat": "3",
+   "at": 0.47,
+   "life": 1.54,
+   "point": "ground_crack",
+   "shell": "ground_crack_disc",
+   "shape": "disc",
+   "material": "Neon",
+   "texture": "ground_fissure_mono",
+   "surface": 1,
+   "color": [
+    [
+     0.0,
+     "stark_cream"
+    ],
+    [
+     0.16,
+     "amber_gold"
+    ],
+    [
+     0.52,
+     "ember_red"
+    ],
+    [
+     1.0,
+     "ink_black"
+    ]
+   ],
+   "scale": [
+    [
+     0.0,
+     [
+      2.0,
+      1.0,
+      2.0
+     ]
+    ],
+    [
+     0.08,
+     [
+      9.6,
+      1.0,
+      9.6
+     ]
+    ],
+    [
+     0.75,
+     [
+      10.4,
+      1.0,
+      10.4
+     ]
+    ],
+    [
+     1.0,
+     [
+      10.6,
+      1.0,
+      10.6
+     ]
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.35
+    ],
+    [
+     0.08,
+     0.06
+    ],
+    [
+     0.72,
+     0.24
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ]
+  },
+  {
+   "name": "b3_ground_fissure_ink_shadow",
+   "kind": "mesh",
+   "beat": "3",
+   "at": 0.47,
+   "life": 1.56,
+   "point": [
+    0.0,
+    0.05,
+    -1.2
+   ],
+   "shell": "ground_crack_disc",
+   "shape": "disc",
+   "material": "SmoothPlastic",
+   "texture": "ground_fissure_mono",
+   "surface": 1,
+   "color": "ink_black",
+   "glow": 0.0,
+   "scale": [
+    [
+     0.0,
+     [
+      2.2,
+      1.0,
+      2.2
+     ]
+    ],
+    [
+     0.08,
+     [
+      10.4,
+      1.0,
+      10.4
+     ]
+    ],
+    [
+     0.75,
+     [
+      11.0,
+      1.0,
+      11.0
+     ]
+    ],
+    [
+     1.0,
+     [
+      11.2,
+      1.0,
+      11.2
+     ]
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.55
+    ],
+    [
+     0.08,
+     0.1
+    ],
+    [
+     0.76,
+     0.32
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ]
+  },
+  {
+   "name": "b3_ground_shock_torus_cel",
+   "kind": "mesh",
+   "beat": "3",
+   "at": 0.48,
+   "life": 0.62,
+   "point": "ground_hi",
+   "shell": "shockwave_torus",
+   "shape": "torus",
+   "material": "SmoothPlastic",
+   "toon": true,
+   "step": 12,
+   "texture": "blade_slash_streak",
+   "surface": 1,
+   "outline": "ink_black",
+   "outlineWidth": 0.042,
+   "color": [
+    [
+     0.0,
+     "stark_cream"
+    ],
+    [
+     0.3,
+     "amber_gold"
+    ],
+    [
+     0.75,
+     "ochre_dust"
+    ],
+    [
+     1.0,
+     "charcoal"
+    ]
+   ],
+   "uvScroll": [
+    1.8,
+    0.0
+   ],
+   "spin": [
+    0,
+    150,
+    0
+   ],
+   "scale": [
+    [
+     0.0,
+     [
+      2.6,
+      0.9,
+      2.6
+     ]
+    ],
+    [
+     0.24,
+     [
+      10.4,
+      1.5,
+      10.4
+     ]
+    ],
+    [
+     1.0,
+     [
+      13.2,
+      0.5,
+      13.2
+     ]
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.22
+    ],
+    [
+     0.2,
+     0.12
+    ],
+    [
+     0.75,
+     0.45
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ]
+  },
+  {
+   "name": "b3_ground_wind_pressure_blast",
+   "kind": "mesh",
+   "beat": "3",
+   "at": 0.48,
+   "life": 0.58,
+   "point": "ground_hi",
+   "shell": "ground_crack_disc",
+   "shape": "disc",
+   "material": "Neon",
+   "texture": "flow_wind_pressure_fb",
+   "surface": 1,
+   "flipbook": {
+    "layout": "4x4",
+    "mode": "OneShot",
+    "fps": 22
+   },
+   "step": 12,
+   "edgeFade": 0.16,
+   "color": [
+    [
+     0.0,
+     "amber_gold"
+    ],
+    [
+     0.45,
+     "ochre_dust"
+    ],
+    [
+     1.0,
+     "charcoal"
+    ]
+   ],
+   "spin": [
+    0,
+    -120,
+    0
+   ],
+   "scale": [
+    [
+     0.0,
+     [
+      3.0,
+      1.0,
+      3.0
+     ]
+    ],
+    [
+     0.28,
+     [
+      11.2,
+      1.0,
+      11.2
+     ]
+    ],
+    [
+     1.0,
+     [
+      13.8,
+      1.0,
+      13.8
+     ]
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.45
+    ],
+    [
+     0.2,
+     0.2
+    ],
+    [
+     0.76,
+     0.55
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ]
+  },
+  {
+   "name": "b3_nakamura_smoke_column",
+   "kind": "sprite",
+   "beat": "3",
+   "at": 0.5,
+   "count": 10,
+   "point": "smoke_base",
+   "orientation": "FacingCameraWorldUp",
+   "groundLift": 2.8,
+   "texture": "sakuga_smoke_fb",
+   "flipbook": {
+    "layout": "4x4",
+    "mode": "OneShot",
+    "fps": 14,
+    "startRandom": true
+   },
+   "shape": {
+    "type": "Disc",
+    "size": [
+     9.5,
+     1.2,
+     9.5
+    ],
+    "inOut": "Outward"
+   },
+   "speed": [
+    3.2,
+    8.2
+   ],
+   "spread": 52,
+   "drag": 2.1,
+   "acceleration": [
+    0,
+    4.4,
+    0
+   ],
+   "lifetime": [
+    0.85,
+    1.22
+   ],
+   "size": [
+    [
+     0.0,
+     3.4
+    ],
+    [
+     0.42,
+     7.6
+    ],
+    [
+     1.0,
+     9.2
+    ]
+   ],
+   "rotation": [
+    0,
+    360
+   ],
+   "rotSpeed": [
+    -18,
+    18
+   ],
+   "color": [
+    [
+     0.0,
+     "stark_cream"
+    ],
+    [
+     0.28,
+     "sandstone"
+    ],
+    [
+     0.68,
+     "ochre_dust"
+    ],
+    [
+     1.0,
+     "charcoal"
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.58
+    ],
+    [
+     0.18,
+     0.16
+    ],
+    [
+     0.74,
+     0.48
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ],
+   "lightEmission": 0.28,
+   "brightness": 1.02
+  },
+  {
+   "name": "b3_nakamura_smoke_skirt",
+   "kind": "sprite",
+   "beat": "3",
+   "at": 0.56,
+   "count": 12,
+   "point": "smoke_base",
+   "orientation": "FacingCameraWorldUp",
+   "groundLift": 2.0,
+   "texture": "sakuga_smoke_fb",
+   "flipbook": {
+    "layout": "4x4",
+    "mode": "OneShot",
+    "fps": 13,
+    "startRandom": true
+   },
+   "shape": {
+    "type": "Disc",
+    "size": [
+     14.0,
+     0.6,
+     14.0
+    ],
+    "style": "Surface",
+    "inOut": "Outward"
+   },
+   "speed": [
+    4.2,
+    10.0
+   ],
+   "spread": 58,
+   "drag": 2.2,
+   "acceleration": [
+    0,
+    2.2,
+    0
+   ],
+   "lifetime": [
+    0.8,
+    1.18
+   ],
+   "size": [
+    [
+     0.0,
+     2.8
+    ],
+    [
+     0.45,
+     6.4
+    ],
+    [
+     1.0,
+     8.2
+    ]
+   ],
+   "rotation": [
+    0,
+    360
+   ],
+   "rotSpeed": [
+    -22,
+    22
+   ],
+   "color": [
+    [
+     0.0,
+     "sandstone"
+    ],
+    [
+     0.45,
+     "ochre_dust"
+    ],
+    [
+     0.8,
+     "slate_cube"
+    ],
+    [
+     1.0,
+     "charcoal"
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.65
+    ],
+    [
+     0.2,
+     0.22
+    ],
+    [
+     0.76,
+     0.56
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ],
+   "lightEmission": 0.22,
+   "brightness": 0.98
+  },
+  {
+   "name": "b3_nakamura_smoke_cards_3d",
+   "kind": "mesh",
+   "beat": "3",
+   "at": 0.52,
+   "life": 0.96,
+   "point": [
+    0.2,
+    4.2,
+    -1.8
+   ],
+   "shape": "cards",
+   "params": {
+    "count": 3,
+    "width": 1.0,
+    "height": 1.0
+   },
+   "material": "SmoothPlastic",
+   "toon": true,
+   "step": 12,
+   "texture": "sakuga_smoke_fb",
+   "surface": 1,
+   "flipbook": {
+    "layout": "4x4",
+    "mode": "OneShot",
+    "fps": 16
+   },
+   "color": [
+    [
+     0.0,
+     "stark_cream"
+    ],
+    [
+     0.35,
+     "sandstone"
+    ],
+    [
+     0.75,
+     "ochre_dust"
+    ],
+    [
+     1.0,
+     "charcoal"
+    ]
+   ],
+   "spin": [
+    0,
+    42,
+    0
+   ],
+   "scale": [
+    [
+     0.0,
+     [
+      4.5,
+      4.0,
+      4.5
+     ]
+    ],
+    [
+     0.32,
+     [
+      11.2,
+      9.5,
+      11.2
+     ]
+    ],
+    [
+     1.0,
+     [
+      13.4,
+      11.0,
+      13.4
+     ]
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.5
+    ],
+    [
+     0.18,
+     0.16
+    ],
+    [
+     0.74,
+     0.52
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ]
+  },
+  {
+   "name": "b3_sakuga_flame_sprites",
+   "kind": "sprite",
+   "beat": "3",
+   "at": 0.49,
+   "count": 8,
+   "point": "fist_low",
+   "orientation": "FacingCameraWorldUp",
+   "groundLift": 2.4,
+   "texture": "sakuga_flame_lick_fb",
+   "flipbook": {
+    "layout": "4x4",
+    "mode": "OneShot",
+    "fps": 18,
+    "startRandom": true
+   },
+   "shape": {
+    "type": "Cylinder",
+    "size": [
+     5.5,
+     6.0,
+     5.5
+    ],
+    "inOut": "Outward"
+   },
+   "speed": [
+    5.0,
+    13.5
+   ],
+   "spread": 38,
+   "drag": 1.8,
+   "acceleration": [
+    0,
+    8.0,
+    0
+   ],
+   "lifetime": [
+    0.46,
+    0.78
+   ],
+   "size": [
+    [
+     0.0,
+     2.8
+    ],
+    [
+     0.35,
+     5.6
+    ],
+    [
+     1.0,
+     1.8
+    ]
+   ],
+   "rotation": [
+    -12,
+    12
+   ],
+   "color": [
+    [
+     0.0,
+     "stark_cream"
+    ],
+    [
+     0.3,
+     "amber_gold"
+    ],
+    [
+     0.72,
+     "ember_red"
+    ],
+    [
+     1.0,
+     "ink_black"
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.28
+    ],
+    [
+     0.18,
+     0.1
+    ],
+    [
+     0.76,
+     0.44
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ],
+   "lightEmission": 0.82,
+   "brightness": 1.08
+  },
+  {
+   "name": "b3_kanada_shatter_sparks",
+   "kind": "sprite",
+   "beat": "3",
+   "at": 0.49,
+   "count": 10,
+   "point": "uppercut_mid",
+   "texture": "sakuga_kanada_bolt_fb",
+   "flipbook": {
+    "layout": "4x4",
+    "mode": "Loop",
+    "fps": 22,
+    "startRandom": true
+   },
+   "shape": {
+    "type": "Sphere",
+    "size": [
+     9.5,
+     10.5,
+     9.5
+    ],
+    "inOut": "Outward"
+   },
+   "speed": [
+    5.0,
+    14.0
+   ],
+   "drag": 2.0,
+   "lifetime": [
+    0.38,
+    0.72
+   ],
+   "size": [
+    [
+     0.0,
+     2.4
+    ],
+    [
+     0.4,
+     5.0
+    ],
+    [
+     1.0,
+     1.4
+    ]
+   ],
+   "rotation": [
+    0,
+    360
+   ],
+   "rotSpeed": [
+    -55,
+    55
+   ],
+   "color": [
+    [
+     0.0,
+     "stark_cream"
+    ],
+    [
+     0.4,
+     "amber_gold"
+    ],
+    [
+     0.75,
+     "kanada_cyan"
+    ],
+    [
+     1.0,
+     "ember_red"
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.35
+    ],
+    [
+     0.18,
+     0.08
+    ],
+    [
+     0.78,
+     0.38
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ],
+   "lightEmission": 0.84,
+   "brightness": 1.06
+  },
+  {
+   "name": "b3_velocity_sparks_burst",
+   "kind": "sprite",
+   "beat": "3",
+   "at": 0.48,
+   "count": 75,
+   "point": "fist_low",
+   "groundLift": 1.0,
+   "texture": "real_spark_streak",
+   "direction": "Top",
+   "speed": [
+    18,
+    42
+   ],
+   "spread": 56,
+   "drag": 2.0,
+   "acceleration": [
+    0,
+    -18,
+    0
+   ],
+   "lifetime": [
+    0.4,
+    0.9
+   ],
+   "orientation": "VelocityParallel",
+   "squash": [
+    [
+     0.0,
+     1.8
+    ],
+    [
+     0.5,
+     1.0
+    ],
+    [
+     1.0,
+     0.25
+    ]
+   ],
+   "size": [
+    [
+     0.0,
+     0.95
+    ],
+    [
+     0.4,
+     0.62
+    ],
+    [
+     1.0,
+     0.12
+    ]
+   ],
+   "color": [
+    [
+     0.0,
+     "stark_cream"
+    ],
+    [
+     0.25,
+     "amber_gold"
+    ],
+    [
+     0.68,
+     "ember_red"
+    ],
+    [
+     1.0,
+     "ink_black"
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.0
+    ],
+    [
+     0.68,
+     0.16
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ],
+   "lightEmission": 0.88,
+   "brightness": 1.08
+  },
+  {
+   "name": "b3_shatter_ground_light",
+   "kind": "light",
+   "beat": "3",
+   "at": 0.49,
+   "life": 0.9,
+   "point": "ground_hi",
+   "color": [
+    [
+     0.0,
+     "amber_gold"
+    ],
+    [
+     0.45,
+     "ember_red"
+    ],
+    [
+     1.0,
+     "ochre_dust"
+    ]
+   ],
+   "range": [
+    [
+     0.0,
+     28
+    ],
+    [
+     0.55,
+     18
+    ],
+    [
+     1.0,
+     8
+    ]
+   ],
+   "brightness": [
+    [
+     0.0,
+     4.2
+    ],
+    [
+     0.25,
+     2.8
+    ],
+    [
+     0.75,
+     1.0
+    ],
+    [
+     1.0,
+     0.0
+    ]
+   ]
+  },
+  {
+   "name": "b4_snapout_nakamura_smoke",
+   "kind": "sprite",
+   "beat": "4",
+   "at": 1.42,
+   "count": 8,
+   "point": "smoke_base",
+   "orientation": "FacingCameraWorldUp",
+   "groundLift": 2.6,
+   "texture": "sakuga_smoke_fb",
+   "flipbook": {
+    "layout": "4x4",
+    "mode": "OneShot",
+    "fps": 18,
+    "startRandom": true
+   },
+   "shape": {
+    "type": "Disc",
+    "size": [
+     14.0,
+     1.0,
+     14.0
+    ],
+    "inOut": "Outward"
+   },
+   "speed": [
+    1.0,
+    2.8
+   ],
+   "spread": 48,
+   "drag": 2.2,
+   "acceleration": [
+    0,
+    3.0,
+    0
+   ],
+   "lifetime": [
+    0.42,
+    0.62
+   ],
+   "size": [
+    [
+     0.0,
+     4.2
+    ],
+    [
+     0.45,
+     6.8
+    ],
+    [
+     1.0,
+     3.6
+    ]
+   ],
+   "rotation": [
+    0,
+    360
+   ],
+   "rotSpeed": [
+    -16,
+    16
+   ],
+   "color": [
+    [
+     0.0,
+     "ochre_dust"
+    ],
+    [
+     0.5,
+     "slate_cube"
+    ],
+    [
+     1.0,
+     "charcoal"
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.65
+    ],
+    [
+     0.24,
+     0.34
+    ],
+    [
+     0.74,
+     0.68
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ],
+   "lightEmission": 0.18,
+   "brightness": 0.96
+  },
+  {
+   "name": "b4_snapout_ink_shreds",
+   "kind": "mesh",
+   "beat": "4",
+   "at": 1.44,
+   "life": 0.58,
+   "point": [
+    0.0,
+    3.8,
+    -1.5
+   ],
+   "shape": "cards",
+   "params": {
+    "count": 3,
+    "width": 1.0,
+    "height": 1.0
+   },
+   "material": "SmoothPlastic",
+   "texture": "dissolve_ink_shred_fb",
+   "surface": 1,
+   "flipbook": {
+    "layout": "4x4",
+    "mode": "OneShot",
+    "fps": 22
+   },
+   "step": 12,
+   "color": "ink_black",
+   "glow": 0.0,
+   "spin": [
+    0,
+    75,
+    0
+   ],
+   "scale": [
+    [
+     0.0,
+     [
+      7.5,
+      6.5,
+      7.5
+     ]
+    ],
+    [
+     0.5,
+     [
+      10.5,
+      8.5,
+      10.5
+     ]
+    ],
+    [
+     1.0,
+     [
+      11.5,
+      9.0,
+      11.5
+     ]
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.42
+    ],
+    [
+     0.22,
+     0.24
+    ],
+    [
+     0.75,
+     0.68
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ]
+  },
+  {
+   "name": "b4_snapout_embers",
+   "kind": "sprite",
+   "beat": "4",
+   "at": 1.4,
+   "for": 0.24,
+   "rate": 52,
+   "point": "ground",
+   "groundLift": 0.8,
+   "texture": "spark",
+   "direction": "Top",
+   "shape": {
+    "type": "Disc",
+    "size": [
+     14.0,
+     0.5,
+     14.0
+    ]
+   },
+   "speed": [
+    4.0,
+    10.0
+   ],
+   "spread": 32,
+   "drag": 1.4,
+   "acceleration": [
+    0,
+    3.6,
+    0
+   ],
+   "lifetime": [
+    0.26,
+    0.38
+   ],
+   "orientation": "VelocityParallel",
+   "squash": [
+    [
+     0.0,
+     0.5
+    ],
+    [
+     0.5,
+     1.1
+    ],
+    [
+     1.0,
+     0.2
+    ]
+   ],
+   "size": [
+    [
+     0.0,
+     0.28
+    ],
+    [
+     0.35,
+     0.72
+    ],
+    [
+     1.0,
+     0.1
+    ]
+   ],
+   "color": [
+    [
+     0.0,
+     "amber_gold"
+    ],
+    [
+     0.5,
+     "ember_red"
+    ],
+    [
+     1.0,
+     "ink_black"
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.55
+    ],
+    [
+     0.2,
+     0.14
+    ],
+    [
+     0.78,
+     0.52
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ],
+   "lightEmission": 0.85,
+   "brightness": 1.05
+  },
+  {
+   "name": "b4_cooling_fissure_light",
+   "kind": "light",
+   "beat": "4",
+   "at": 1.45,
+   "life": 0.6,
+   "point": "ground_hi",
+   "color": [
+    [
+     0.0,
+     "ember_red"
+    ],
+    [
+     0.55,
+     "ochre_dust"
+    ],
+    [
+     1.0,
+     "charcoal"
+    ]
+   ],
+   "range": [
+    [
+     0.0,
+     18
+    ],
+    [
+     0.55,
+     10
+    ],
+    [
+     1.0,
+     4
+    ]
+   ],
+   "brightness": [
+    [
+     0.0,
+     1.6
+    ],
+    [
+     0.5,
+     0.7
+    ],
+    [
+     1.0,
+     0.0
+    ]
+   ]
+  }
+ ]
+}
