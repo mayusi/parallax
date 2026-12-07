@@ -1,0 +1,787 @@
+"""showcase.py — 1-command deterministic 4-POV VFX showcase builder for Parallax.
+
+Runs all static parity/validation/taste gates, records all configured POVs
+(`hero`, `side`, `front`, `top`) via an ephemeral `capture.py serve` + headless
+Edge/Chrome (supporting `--clean` to hide booth debug markers), enforces
+`look_gate.py` on every recorded view, and outputs:
+  - <out>/<preset>_hero.gif              (smooth animated hero GIF)
+  - <out>/<preset>_4pov_grid.gif         (synchronized 2x2 4-POV animated GIF)
+  - <out>/<preset>_4pov_peak.png         (high-res static 2x2 4-POV detonation peak)
+  - <out>/<preset>_hero_showcase_2x2.png (labeled 4-beat progression montage)
+  - <out>/pack_banner_2x2.png            (optional --banner p1,p2,p3,p4 pack montage)
+
+Usage:
+  python kit/vfx/showcase.py <preset> [--port 8111] [--out <dir>] [--clean] [--fps 24]
+                                      [--skip-record] [--banner p1,p2,p3,p4]
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import re
+import shutil
+import subprocess
+import sys
+import tempfile
+import time
+import urllib.error
+import urllib.request
+from typing import Any
+
+from PIL import Image, ImageDraw
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+if HERE not in sys.path:
+    sys.path.insert(0, HERE)
+
+import gif_showcase as GS  # noqa: E402
+import look_gate as LG  # noqa: E402
+import parity_gate as PG  # noqa: E402
+
+BROWSERS = [
+    r"C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe",
+    r"C:\Program Files\Microsoft\Edge\Application\msedge.exe",
+    r"C:\Program Files\Google\Chrome\Application\chrome.exe",
+    "/usr/bin/google-chrome",
+    "/usr/bin/chromium",
+    "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
+]
+
+DEFAULT_VIEWS = ["hero", "side", "front", "top"]
+VIEW_LABELS = {
+    "hero": "HERO 3/4",
+    "side": "SIDE PROFILE",
+    "front": "FRONT BARREL",
+    "top": "TOP OVERHEAD",
+    "cine": "CINEMATIC",
+    "player": "PLAYER POV",
+}
+
+
+def find_browser() -> str | None:
+    """Auto-detect local Edge/Chrome/Chromium executable for headless WebGL recording."""
+    for path in BROWSERS:
+        if os.path.isfile(path):
+            return path
+    return shutil.which("msedge") or shutil.which("chrome") or shutil.which("chromium")
+
+
+def _kill_browser(proc: subprocess.Popen[Any], profile_dir: str) -> None:
+    try:
+        if os.name == "nt":
+            subprocess.run(["taskkill", "/F", "/T", "/PID", str(proc.pid)], capture_output=True, check=False)
+        else:
+            proc.kill()
+    except Exception:  # noqa: BLE001
+        pass
+    tag = os.path.basename(profile_dir)
+    if os.name == "nt":
+        ps = (
+            f"Get-CimInstance Win32_Process | Where-Object {{ $_.CommandLine -like '*{tag}*' -and $_.ProcessId -ne $PID }} | "
+            "ForEach-Object { taskkill /F /T /PID $_.ProcessId 2>$null | Out-Null }"
+        )
+        subprocess.run(["powershell", "-NoProfile", "-NonInteractive", "-Command", ps], capture_output=True, check=False)
+    else:
+        subprocess.run(["pkill", "-f", tag], capture_output=True, check=False)
+
+
+def _preset_stem(preset_arg: str) -> str:
+    base = os.path.basename(preset_arg)
+    return base[:-5] if base.lower().endswith(".json") else base
+
+
+def _resolve_preset_path(preset_arg: str, effects_dir: str = os.path.join("assets", "effects")) -> str:
+    if os.path.isfile(preset_arg):
+        return preset_arg
+    stem = _preset_stem(preset_arg)
+    return os.path.join(effects_dir, f"{stem}.json")
+
+
+def resolve_views(preset_doc: dict[str, Any]) -> list[str]:
+    """Return ordered list of views to record for the preset."""
+    booth = preset_doc.get("booth") if isinstance(preset_doc, dict) else None
+    if isinstance(booth, dict):
+        views = booth.get("views")
+        if isinstance(views, list) and views:
+            cleaned = [str(v).strip() for v in views if isinstance(v, str) and v.strip()]
+            if cleaned:
+                return cleaned
+        vdefs = booth.get("viewDefs")
+        if isinstance(vdefs, dict) and vdefs:
+            preferred = [v for v in DEFAULT_VIEWS if v in vdefs]
+            if preferred:
+                return preferred
+            return [str(k) for k in vdefs]
+    return list(DEFAULT_VIEWS)
+
+
+def build_record_url(preset_name: str, views: list[str], port: int, fps: int, clean: bool = False) -> str:
+    """Build the headless browser player recording URL."""
+    view_list = ",".join(views)
+    first = views[0] if views else "hero"
+    url = (
+        f"http://127.0.0.1:{port}/lib/index.html"
+        f"?name={preset_name}&view={first}&record=1&views={view_list}&fps={fps}"
+    )
+    if clean:
+        url += "&clean=1"
+    return url
+
+
+def pick_beat_timestamps(preset_doc: dict[str, Any]) -> list[tuple[str, float]]:
+    """Select 4 labeled beat timestamps for the 2x2 hero progression showcase."""
+    duration = float(preset_doc.get("duration") or 3.0)
+    beats_raw = preset_doc.get("beats")
+    parsed: list[tuple[float, str, float]] = []
+
+    if isinstance(beats_raw, dict):
+        for name, val in beats_raw.items():
+            t0: float | None = None
+            span = 0.35
+            if isinstance(val, (int, float)) and not isinstance(val, bool):
+                t0 = float(val)
+            elif isinstance(val, list) and val and isinstance(val[0], (int, float)):
+                t0 = float(val[0])
+                if len(val) >= 2 and isinstance(val[1], (int, float)):
+                    span = max(0.05, float(val[1]))
+            if t0 is not None:
+                parsed.append((t0, str(name), span))
+    elif isinstance(beats_raw, list):
+        for idx, row in enumerate(beats_raw):
+            if isinstance(row, dict) and isinstance(row.get("t"), (int, float)):
+                span = float(row.get("len") or 0.35)
+                parsed.append((float(row["t"]), str(row.get("beat") or f"beat_{idx + 1}"), span))
+
+    parsed.sort(key=lambda item: item[0])
+    if parsed:
+        # Pick up to 4 evenly distributed beats, sampling slightly into each beat so action is visible.
+        if len(parsed) > 4:
+            picks = [round(k * (len(parsed) - 1) / 3) for k in range(4)]
+            chosen = [parsed[i] for i in picks]
+        else:
+            chosen = list(parsed)
+        out: list[tuple[str, float]] = []
+        for idx, (t0, name, span) in enumerate(chosen):
+            next_t = chosen[idx + 1][0] if idx + 1 < len(chosen) else duration
+            window = max(0.1, min(span, next_t - t0)) if next_t > t0 else max(0.1, span)
+            sample_t = min(max(0.0, t0 + window * 0.45), max(0.0, duration - 0.05))
+            pretty = re.sub(r"[_-]+", " ", name).strip().upper()
+            out.append((f"BEAT {idx + 1}: {pretty}", round(sample_t, 3)))
+        while len(out) < 4:
+            frac = (len(out) + 0.5) / 4.0
+            t_fill = round(duration * frac, 3)
+            out.append((f"BEAT {len(out) + 1}", t_fill))
+        return out[:4]
+
+    defaults = [("BEAT 1: ANTICIPATION", 0.15), ("BEAT 2: BUILDUP", 0.38), ("BEAT 3: PEAK", 0.55), ("BEAT 4: AFTERGLOW", 0.80)]
+    return [(lbl, round(duration * frac, 3)) for lbl, frac in defaults]
+
+
+def _closest_frame_path(frame_map: dict[int, str], target_t: float, fps: float) -> tuple[int, str]:
+    indices = sorted(frame_map)
+    want_idx = max(1, int(round(target_t * max(fps, 1.0))) + 1)
+    best = min(indices, key=lambda idx: abs(idx - want_idx))
+    return best, frame_map[best]
+
+
+def build_hero_beats_2x2(
+    frames_dir: str,
+    preset_doc: dict[str, Any],
+    out_path: str,
+    view: str = "hero",
+    fps: float = 24.0,
+    width: int = 1280,
+) -> dict[str, Any]:
+    """Compose a sleek labeled 4-beat 2x2 showcase PNG from recorded frames."""
+    frame_map = GS._collect_view_frames(frames_dir, view)
+    if not frame_map:
+        return {"ok": False, "error": f"no {view}_NNN frames in {frames_dir}"}
+    beats = pick_beat_timestamps(preset_doc)
+    tile_paths: list[str] = []
+    labels: list[str] = []
+    picked_frames: list[int] = []
+    for title, t_val in beats:
+        idx, path = _closest_frame_path(frame_map, t_val, fps)
+        picked_frames.append(idx)
+        tile_paths.append(path)
+        actual_t = max(0.0, (idx - 1) / max(fps, 1.0))
+        labels.append(f"{title}  (t={actual_t:.2f}s)")
+
+    font = GS._load_font(max(14, width // 64))
+    grid = GS._compose_quad(tile_paths, labels, total_width=width, font=font)
+    os.makedirs(os.path.dirname(os.path.abspath(out_path)), exist_ok=True)
+    grid.save(out_path, format="PNG")
+    return {
+        "ok": True,
+        "out": out_path.replace("\\", "/"),
+        "frames": picked_frames,
+        "labels": labels,
+        "width": grid.size[0],
+        "height": grid.size[1],
+    }
+
+
+def _find_peak_image_for_item(item: str, booth_dir: str, showcase_root: str) -> tuple[str, str] | None:
+    """Resolve a banner item (image path or preset name) -> (image_path, badge_label)."""
+    if os.path.isfile(item) and item.lower().endswith((".png", ".jpg", ".jpeg")):
+        stem = os.path.splitext(os.path.basename(item))[0]
+        label = re.sub(r"[_-]+", " ", stem).strip().upper()
+        return item, label
+
+    stem = _preset_stem(item)
+    label = re.sub(r"[_-]+", " ", stem).strip().upper()
+
+    # Prefer recorded peak hero frame (clean single shot per cell) if present.
+    play_frames = os.path.join(booth_dir, f"{stem}_play")
+    fmap = GS._collect_view_frames(play_frames, "hero")
+    if fmap:
+        best_path = None
+        best_score = -2.0
+        for idx in sorted(fmap):
+            with Image.open(fmap[idx]) as im:
+                score = GS._energy_score(im.convert("RGB"))
+            if score > best_score:
+                best_score = score
+                best_path = fmap[idx]
+        if best_path:
+            return best_path, label
+
+    # Fallback: showcase peak PNG if present.
+    for cand in (
+        os.path.join(showcase_root, stem, f"{stem}_4pov_peak.png"),
+        os.path.join(showcase_root, f"{stem}_4pov_peak.png"),
+    ):
+        if os.path.isfile(cand):
+            return cand, label
+    return None
+
+
+def build_pack_banner(
+    items: list[str],
+    out_path: str,
+    booth_dir: str = os.path.join("build", "vfx", "booth"),
+    showcase_root: str = os.path.join("build", "vfx", "showcase"),
+    width: int = 1600,
+) -> dict[str, Any]:
+    """Compose a 2x2 pack banner PNG from 4 preset names or image paths."""
+    if len(items) != 4:
+        return {"ok": False, "error": f"--banner requires exactly 4 presets/images (got {len(items)})"}
+    tile_paths: list[str] = []
+    labels: list[str] = []
+    for item in items:
+        found = _find_peak_image_for_item(item, booth_dir=booth_dir, showcase_root=showcase_root)
+        if not found:
+            return {"ok": False, "error": f"could not locate frames or image for banner item {item!r}"}
+        tile_paths.append(found[0])
+        labels.append(found[1])
+
+    font = GS._load_font(max(16, width // 68))
+    grid = GS._compose_quad(tile_paths, labels, total_width=width, font=font)
+    os.makedirs(os.path.dirname(os.path.abspath(out_path)), exist_ok=True)
+    grid.save(out_path, format="PNG")
+    return {
+        "ok": True,
+        "out": out_path.replace("\\", "/"),
+        "labels": labels,
+        "width": grid.size[0],
+        "height": grid.size[1],
+    }
+
+
+def _run_lune_expand(preset_name: str, check: bool = False) -> tuple[bool, str]:
+    lune_bin = shutil.which("lune") or "lune"
+    args = [lune_bin, "run", "kit", "vfx", "expand", preset_name]
+    if check:
+        args.append("--check")
+    try:
+        res = subprocess.run(args, capture_output=True, text=True, timeout=120, encoding="utf-8", errors="replace")
+    except (OSError, subprocess.SubprocessError) as exc:
+        return False, str(exc)
+    out_text = (res.stdout or "").strip()
+    err_text = (res.stderr or "").strip()
+    return res.returncode == 0, out_text or err_text
+
+
+def _run_director_lint(preset_name: str) -> tuple[bool, dict[str, Any]]:
+    director_py = os.path.join(HERE, "director.py")
+    try:
+        res = subprocess.run(
+            [sys.executable, director_py, "lint", preset_name],
+            capture_output=True,
+            text=True,
+            timeout=120,
+            encoding="utf-8",
+            errors="replace",
+        )
+    except (OSError, subprocess.SubprocessError) as exc:
+        return False, {"status": "fail", "summary": str(exc)}
+    lines = [ln for ln in (res.stdout or "").splitlines() if ln.strip()]
+    if lines:
+        try:
+            verdict = json.loads(lines[-1])
+            return res.returncode == 0 and verdict.get("status") != "fail", verdict
+        except ValueError:
+            pass
+    return res.returncode == 0, {"status": "pass" if res.returncode == 0 else "fail", "summary": (res.stderr or res.stdout or "").strip()[-300:]}
+
+
+def build_play_bundle(
+    preset_name: str,
+    expanded_preset: dict[str, Any],
+    effects_dir: str = os.path.join("assets", "effects"),
+    play_dir: str = os.path.join("build", "vfx", "play"),
+) -> str:
+    """Write build/vfx/play/<preset>.json with textures, views, motion, calibration, and OBJ shells."""
+    os.makedirs(play_dir, exist_ok=True)
+    textures: dict[str, Any] = {}
+    tex_reg_path = os.path.join(effects_dir, "_textures.json")
+    if os.path.isfile(tex_reg_path):
+        try:
+            reg = json.load(open(tex_reg_path, encoding="utf-8"))
+            if isinstance(reg, dict):
+                for key, val in reg.items():
+                    if key.startswith("_") or not isinstance(val, dict):
+                        continue
+                    textures[key] = {"url": f"/textures/{key}.png", "grid": val.get("grid", 1)}
+        except (OSError, ValueError):
+            pass
+
+    views: dict[str, Any] = {}
+    views_path = os.path.join(HERE, "views.json")
+    if os.path.isfile(views_path):
+        try:
+            raw_views = json.load(open(views_path, encoding="utf-8"))
+            if isinstance(raw_views, dict):
+                views.update({k: v for k, v in raw_views.items() if not k.startswith("_")})
+        except (OSError, ValueError):
+            pass
+    booth = expanded_preset.get("booth") if isinstance(expanded_preset.get("booth"), dict) else {}
+    if isinstance(booth.get("viewDefs"), dict):
+        views.update(booth["viewDefs"])
+
+    shells: dict[str, Any] = {}
+    shell_reg_path = os.path.join(effects_dir, "_shells.json")
+    shell_reg: dict[str, Any] = {}
+    if os.path.isfile(shell_reg_path):
+        try:
+            doc = json.load(open(shell_reg_path, encoding="utf-8"))
+            if isinstance(doc, dict) and isinstance(doc.get("shells"), dict):
+                shell_reg = doc["shells"]
+        except (OSError, ValueError):
+            pass
+
+    needed_shells = {
+        el.get("shell")
+        for el in (expanded_preset.get("layers") or [])
+        if isinstance(el, dict) and isinstance(el.get("shell"), str) and el.get("shell")
+    }
+    for sh_name in sorted(needed_shells):
+        entry = shell_reg.get(sh_name) if isinstance(shell_reg.get(sh_name), dict) else {}
+        candidates = []
+        if isinstance(entry.get("obj"), str):
+            candidates.append(entry["obj"])
+        candidates.extend([
+            os.path.join("build", "vfxshells", f"{sh_name}.obj"),
+            os.path.join("build", "shells", f"{sh_name}.obj"),
+        ])
+        for cand in candidates:
+            if os.path.isfile(cand):
+                try:
+                    obj_text = open(cand, encoding="utf-8").read()
+                    shells[sh_name] = {"obj": obj_text, "pivot": entry.get("pivot")}
+                    break
+                except OSError:
+                    continue
+
+    calibration = None
+    cal_path = os.path.join(effects_dir, "_calibrated.json")
+    if os.path.isfile(cal_path):
+        try:
+            calibration = json.load(open(cal_path, encoding="utf-8"))
+        except (OSError, ValueError):
+            calibration = None
+
+    bundle = {
+        "name": preset_name,
+        "preset": expanded_preset,
+        "textures": textures,
+        "sounds": {},
+        "views": views,
+        "motion": booth.get("motion") or {},
+        "shells": shells,
+        "calibration": calibration,
+    }
+    out_path = os.path.join(play_dir, f"{preset_name}.json")
+    with open(out_path, "w", encoding="utf-8", newline="\n") as fh:
+        json.dump(bundle, fh)
+    return out_path
+
+
+def _wait_for_ping(port: int, proc: subprocess.Popen[Any], timeout: float = 30.0) -> bool:
+    deadline = time.time() + timeout
+    url = f"http://127.0.0.1:{port}/ping"
+    while time.time() < deadline:
+        if proc.poll() is not None:
+            return False
+        try:
+            with urllib.request.urlopen(url, timeout=1.5) as resp:
+                if resp.status == 200:
+                    return True
+        except (OSError, urllib.error.URLError):
+            pass
+        time.sleep(0.25)
+    return False
+
+
+def record_views(
+    preset_name: str,
+    views: list[str],
+    port: int = 8111,
+    fps: int = 24,
+    clean: bool = False,
+    booth_dir: str = os.path.join("build", "vfx", "booth"),
+    timeout: int = 300,
+) -> dict[str, Any]:
+    """Start ephemeral capture.py serve and record all views via headless Edge/Chrome."""
+    browser_bin = find_browser()
+    if not browser_bin:
+        return {"ok": False, "error": "no headless Edge/Chrome browser found"}
+
+    capture_py = os.path.join(HERE, "capture.py")
+    run_name = f"{preset_name}_play"
+    srv = subprocess.Popen(
+        [
+            sys.executable,
+            capture_py,
+            "serve",
+            "--name",
+            run_name,
+            "--preset",
+            preset_name,
+            "--port",
+            str(port),
+            "--out",
+            booth_dir,
+            "--fps",
+            str(fps),
+        ],
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE,
+        text=True,
+        encoding="utf-8",
+        errors="replace",
+    )
+    if not _wait_for_ping(port, srv):
+        err = ""
+        try:
+            _, stderr = srv.communicate(timeout=5)
+            err = (stderr or "").strip()[-300:]
+        except Exception:  # noqa: BLE001
+            srv.kill()
+        return {"ok": False, "error": f"capture server failed to start on port {port}: {err}"}
+
+    url = build_record_url(preset_name, views, port=port, fps=fps, clean=clean)
+    prof = tempfile.mkdtemp(prefix="showcase_br_")
+    br = subprocess.Popen(
+        [
+            browser_bin,
+            "--headless=new",
+            "--ignore-gpu-blocklist",
+            "--enable-webgl",
+            "--use-angle=d3d11",
+            "--enable-unsafe-swiftshader",
+            "--window-size=1280,720",
+            "--autoplay-policy=no-user-gesture-required",
+            "--mute-audio",
+            "--no-first-run",
+            "--disable-background-timer-throttling",
+            "--disable-renderer-backgrounding",
+            "--disable-backgrounding-occluded-windows",
+            f"--user-data-dir={prof}",
+            url,
+        ],
+        stdout=subprocess.DEVNULL,
+        stderr=subprocess.DEVNULL,
+    )
+    try:
+        stdout, stderr = srv.communicate(timeout=timeout)
+    except subprocess.TimeoutExpired:
+        if os.name == "nt":
+            subprocess.run(["taskkill", "/F", "/T", "/PID", str(srv.pid)], capture_output=True, check=False)
+        else:
+            srv.kill()
+        return {"ok": False, "error": f"recording timed out after {timeout}s for {url}"}
+    finally:
+        _kill_browser(br, prof)
+        time.sleep(0.5)
+        shutil.rmtree(prof, ignore_errors=True)
+
+    lines = [ln for ln in (stdout or "").splitlines() if ln.strip()]
+    capture_verdict = None
+    if lines:
+        try:
+            capture_verdict = json.loads(lines[-1])
+        except ValueError:
+            pass
+    ok = srv.returncode == 0 and (capture_verdict is None or capture_verdict.get("status") == "pass")
+    return {
+        "ok": ok,
+        "url": url,
+        "frames_dir": os.path.join(booth_dir, run_name).replace("\\", "/"),
+        "capture": capture_verdict,
+        "error": None if ok else ((stderr or stdout or "capture failed").strip()[-300:]),
+    }
+
+
+def run_showcase(
+    preset_arg: str | None,
+    port: int = 8111,
+    out_dir: str | None = None,
+    clean: bool = False,
+    fps: int = 24,
+    skip_record: bool = False,
+    banner: list[str] | None = None,
+    effects_dir: str = os.path.join("assets", "effects"),
+    booth_dir: str = os.path.join("build", "vfx", "booth"),
+) -> dict[str, Any]:
+    """Run full 4-POV showcase build + gate verification for one preset (and optional 2x2 banner)."""
+    if not preset_arg:
+        if banner:
+            target_out = out_dir or os.path.join("build", "vfx", "showcase")
+            banner_path = os.path.join(target_out, "pack_banner_2x2.png")
+            res = build_pack_banner(banner, banner_path, booth_dir=booth_dir, showcase_root=target_out)
+            ok = bool(res.get("ok"))
+            return {
+                "schema": 1,
+                "status": "pass" if ok else "fail",
+                "summary": f"showcase banner: {banner_path.replace(chr(92), '/')}" if ok else f"showcase banner failed: {res.get('error')}",
+                "gates": {},
+                "pov_metrics": {},
+                "outputs": {"pack_banner_2x2": res.get("out")} if ok else {},
+            }
+        return {
+            "schema": 1,
+            "status": "fail",
+            "summary": "showcase: provide <preset> or --banner p1,p2,p3,p4",
+            "gates": {},
+            "pov_metrics": {},
+            "outputs": {},
+        }
+
+    preset_name = _preset_stem(preset_arg)
+    preset_path = _resolve_preset_path(preset_arg, effects_dir=effects_dir)
+    if not os.path.isfile(preset_path):
+        return {
+            "schema": 1,
+            "status": "fail",
+            "preset": preset_name,
+            "summary": f"showcase: preset not found at {preset_path}",
+            "gates": {},
+            "pov_metrics": {},
+            "outputs": {},
+        }
+
+    with open(preset_path, encoding="utf-8") as fh:
+        preset_doc = json.load(fh)
+
+    target_out = out_dir or os.path.join("build", "vfx", "showcase", preset_name)
+    os.makedirs(target_out, exist_ok=True)
+    gates: dict[str, Any] = {}
+    pov_metrics: dict[str, Any] = {}
+    outputs: dict[str, Any] = {}
+
+    # 1. Static parity, VfxValidate3 (expand --check), and director taste lint gates
+    parity_res = PG.check_preset(preset_doc)
+    parity_ok = len(parity_res["problems"]) == 0
+    gates["parity_gate"] = {"ok": parity_ok, **parity_res}
+
+    expand_ok, expand_msg = _run_lune_expand(preset_name, check=True)
+    gates["vfx_validate3"] = {"ok": expand_ok, "detail": expand_msg[:300]}
+
+    director_ok, director_verdict = _run_director_lint(preset_name)
+    gates["director_lint"] = {"ok": director_ok, "summary": director_verdict.get("summary", "")}
+
+    if not (parity_ok and expand_ok and director_ok):
+        failed = [k for k, v in gates.items() if not v.get("ok")]
+        return {
+            "schema": 1,
+            "status": "fail",
+            "preset": preset_name,
+            "summary": f"showcase {preset_name}: pre-record gate(s) failed: {', '.join(failed)}",
+            "gates": gates,
+            "pov_metrics": pov_metrics,
+            "outputs": outputs,
+        }
+
+    # Resolve expanded preset for bundle & look_gate (skip any leading vault banner lines before JSON)
+    expanded_preset = preset_doc
+    exp_ok, exp_stdout = _run_lune_expand(preset_name, check=False)
+    if exp_ok and exp_stdout:
+        json_text = exp_stdout.lstrip()
+        if not json_text.startswith("{"):
+            brace = exp_stdout.find("\n{")
+            json_text = exp_stdout[brace + 1:] if brace >= 0 else ""
+        if json_text.startswith("{"):
+            try:
+                expanded_preset = json.loads(json_text)
+            except ValueError:
+                expanded_preset = preset_doc
+
+    views = resolve_views(expanded_preset)
+    frames_dir = os.path.join(booth_dir, f"{preset_name}_play")
+
+    # 2. Record all configured views (unless --skip-record)
+    if not skip_record:
+        build_play_bundle(preset_name, expanded_preset, effects_dir=effects_dir)
+        rec = record_views(preset_name, views, port=port, fps=fps, clean=clean, booth_dir=booth_dir)
+        gates["record"] = {"ok": rec["ok"], "views": views, "clean": clean, "url": rec.get("url"), "error": rec.get("error")}
+        if not rec["ok"]:
+            return {
+                "schema": 1,
+                "status": "fail",
+                "preset": preset_name,
+                "summary": f"showcase {preset_name}: recording failed — {rec.get('error')}",
+                "gates": gates,
+                "pov_metrics": pov_metrics,
+                "outputs": outputs,
+            }
+    else:
+        gates["record"] = {"ok": True, "skipped": True, "views": views, "clean": clean}
+
+    # 3. Look gate across every recorded view — fail loudly if any view fails
+    look_failures: list[str] = []
+    for v in views:
+        lg = LG.evaluate(expanded_preset, frames_dir=frames_dir, view=v, fps=float(fps))
+        checks_by = {c["name"]: c for c in lg.get("checks") or []}
+        pov_metrics[v] = {
+            "status": lg["status"],
+            "problems": lg["problems"],
+            "max_global_clip": checks_by.get("anti_whiteout", {}).get("max_global_clip"),
+            "max_bbox_clip": checks_by.get("anti_whiteout", {}).get("max_bbox_clip"),
+            "max_washout_frac": checks_by.get("saturation_burn", {}).get("max_washout_frac"),
+            "min_dynamic_range": checks_by.get("value_contrast", {}).get("min_dynamic_range"),
+            "min_fg_bg_separation": checks_by.get("value_contrast", {}).get("min_fg_bg_separation"),
+        }
+        if lg["status"] != "pass":
+            look_failures.append(f"{v}: {lg['summary']}")
+    gates["look_gate"] = {"ok": len(look_failures) == 0, "failures": look_failures}
+    if look_failures:
+        return {
+            "schema": 1,
+            "status": "fail",
+            "preset": preset_name,
+            "summary": f"showcase {preset_name}: look_gate failed on {len(look_failures)} view(s) — {look_failures[0]}",
+            "gates": gates,
+            "pov_metrics": pov_metrics,
+            "outputs": outputs,
+        }
+
+    # 4. Generate animated GIFs, 4-POV peak PNG, and 4-beat hero showcase PNG
+    primary_view = "hero" if "hero" in views else views[0]
+    hero_gif_path = os.path.join(target_out, f"{preset_name}_hero.gif")
+    hero_gif_res = GS.build_single_gif(frames_dir, view=primary_view, out_path=hero_gif_path, width=720, fps=20.0)
+    if hero_gif_res.get("status") != "pass":
+        return {
+            "schema": 1,
+            "status": "fail",
+            "preset": preset_name,
+            "summary": f"showcase {preset_name}: hero GIF failed — {hero_gif_res.get('summary')}",
+            "gates": gates,
+            "pov_metrics": pov_metrics,
+            "outputs": outputs,
+        }
+    outputs["hero_gif"] = hero_gif_res["out"]
+
+    if len(views) >= 4:
+        quad_views = [v for v in DEFAULT_VIEWS if v in views]
+        if len(quad_views) < 4:
+            quad_views = views[:4]
+        quad_labels = [VIEW_LABELS.get(v, v.upper()) for v in quad_views]
+        quad_gif_path = os.path.join(target_out, f"{preset_name}_4pov_grid.gif")
+        quad_peak_path = os.path.join(target_out, f"{preset_name}_4pov_peak.png")
+        quad_res = GS.build_quad_gif(
+            frames_dir,
+            views=quad_views,
+            labels=quad_labels,
+            out_path=quad_gif_path,
+            width=960,
+            fps=18.0,
+            peak_out=quad_peak_path,
+        )
+        if quad_res.get("status") != "pass":
+            return {
+                "schema": 1,
+                "status": "fail",
+                "preset": preset_name,
+                "summary": f"showcase {preset_name}: 4-POV GIF failed — {quad_res.get('summary')}",
+                "gates": gates,
+                "pov_metrics": pov_metrics,
+                "outputs": outputs,
+            }
+        outputs["quad_gif"] = quad_res["out"]
+        outputs["quad_peak_png"] = quad_res.get("peak_out")
+
+    beats_png_path = os.path.join(target_out, f"{preset_name}_hero_showcase_2x2.png")
+    beats_res = build_hero_beats_2x2(frames_dir, expanded_preset, beats_png_path, view=primary_view, fps=float(fps))
+    if beats_res.get("ok"):
+        outputs["hero_beats_2x2"] = beats_res["out"]
+
+    if banner:
+        banner_path = os.path.join(target_out, "pack_banner_2x2.png")
+        banner_res = build_pack_banner(banner, banner_path, booth_dir=booth_dir, showcase_root=os.path.dirname(target_out) or target_out)
+        if not banner_res.get("ok"):
+            return {
+                "schema": 1,
+                "status": "fail",
+                "preset": preset_name,
+                "summary": f"showcase {preset_name}: pack banner failed — {banner_res.get('error')}",
+                "gates": gates,
+                "pov_metrics": pov_metrics,
+                "outputs": outputs,
+            }
+        outputs["pack_banner_2x2"] = banner_res["out"]
+
+    return {
+        "schema": 1,
+        "status": "pass",
+        "preset": preset_name,
+        "summary": f"showcase {preset_name}: all gates & {len(views)} POV(s) passed -> {target_out.replace(chr(92), '/')}",
+        "gates": gates,
+        "pov_metrics": pov_metrics,
+        "outputs": outputs,
+    }
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(prog="showcase.py", description="1-command deterministic 4-POV VFX showcase builder.")
+    parser.add_argument("preset", nargs="?", default=None, help="Preset name or path (e.g. pulsar_star)")
+    parser.add_argument("--port", type=int, default=8111, help="Ephemeral capture server port (default: 8111)")
+    parser.add_argument("--out", default=None, help="Output directory for showcase GIFs & PNGs")
+    parser.add_argument("--clean", action="store_true", help="Hide booth moon/debug markers during recording (?clean=1)")
+    parser.add_argument("--fps", type=int, default=24, help="Recording frame rate (default: 24)")
+    parser.add_argument("--skip-record", action="store_true", help="Skip headless recording and reuse existing booth frames")
+    parser.add_argument("--banner", default=None, help="Optional comma-separated 4 presets/images for a 2x2 pack banner PNG")
+    parser.add_argument("--effects", default=os.path.join("assets", "effects"), help="Effects folder (default: assets/effects)")
+    parser.add_argument("--booth", default=os.path.join("build", "vfx", "booth"), help="Booth frames folder (default: build/vfx/booth)")
+    ns = parser.parse_args(argv)
+
+    banner_items = [s.strip() for s in ns.banner.split(",") if s.strip()] if ns.banner else None
+    res = run_showcase(
+        preset_arg=ns.preset,
+        port=ns.port,
+        out_dir=ns.out,
+        clean=ns.clean,
+        fps=ns.fps,
+        skip_record=ns.skip_record,
+        banner=banner_items,
+        effects_dir=ns.effects,
+        booth_dir=ns.booth,
+    )
+    print(json.dumps(res))
+    return 0 if res.get("status") == "pass" else 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())

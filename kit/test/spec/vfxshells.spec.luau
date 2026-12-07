@@ -67,12 +67,57 @@ return function()
 				check.equal(built.part._scrollV, -0.5)
 				check.is_true(built.part.Anchored == true and built.part.CanCollide == false)
 				built.destroy()
-				check.is_true(built.part.Destroyed == true)
+				-- Pooled by default: part is reset & returned to pool (not destroyed until clear/eviction)
+				check.is_true(built.part.Destroyed == false)
+				check.equal(built.part.Parent, nil)
+				check.equal(built.part.Transparency, 1)
+				check.equal(built.part._scrollU, 0)
+				check.equal(built.part._scrollV, 0)
+
+				-- Re-acquiring reuses the exact idle pooled MeshPart with a poolHit
+				local reused = VfxShells.acquire("slash_crescent")
+				check.is_true(reused ~= nil and reused.part == built.part)
+				if reused then
+					reused.destroy()
+				end
 			end
 			local st = VfxShells.stats()
-			check.equal(st.acquired, 1)
-			check.equal(st.released, 1)
-			check.equal(st.staticHits, 1)
+			check.equal(st.acquired, 2)
+			check.equal(st.released, 2)
+			check.equal(st.staticHits, 2)
+			check.equal(st.poolMisses, 1)
+			check.equal(st.poolHits, 1)
+			check.equal(st.active, 0)
+			check.equal(st.idle, 1)
+			VfxShells.clear()
+			if built then
+				check.is_true(built.part.Destroyed == true)
+			end
+		end)
+
+		test.case("VfxShells.setPoolCap evicts and destroys overflow clones cleanly", function()
+			VfxShells.clear()
+			VfxShells.setPoolCap(2)
+			VfxShells.register({
+				shockwave_ring = { part = makeMockPart("shockwave_ring"), native = { X = 2, Y = 0.05, Z = 2 } },
+			})
+			local a = VfxShells.acquire("shockwave_ring")
+			local b = VfxShells.acquire("shockwave_ring")
+			local c = VfxShells.acquire("shockwave_ring")
+			check.is_true(a ~= nil and b ~= nil and c ~= nil)
+			if a and b and c then
+				a.destroy()
+				b.destroy()
+				c.destroy() -- exceeds cap 2 -> evicted & destroyed
+				check.is_true(a.part.Destroyed == false)
+				check.is_true(b.part.Destroyed == false)
+				check.is_true(c.part.Destroyed == true)
+			end
+			local ps = VfxShells.poolStats()
+			check.equal(ps.cap, 2)
+			check.equal(ps.idle, 2)
+			check.equal(ps.active, 0)
+			check.equal(ps.evicted, 1)
 			VfxShells.clear()
 		end)
 
@@ -199,11 +244,16 @@ return function()
 			end
 		)
 
-		test.case("Vfx.luau auto-binds ReplicatedStorage.VfxShells on startup and ChildAdded", function()
+		test.case("Vfx.luau and booth.luau auto-bind ReplicatedStorage.VfxShells and expose telemetry", function()
 			local kit = fs.readFile("src/kit/Vfx.luau")
 			check.is_true(string.find(kit, 'ReplicatedStorage:FindFirstChild("VfxShells")', 1, true) ~= nil)
 			check.is_true(string.find(kit, "ReplicatedStorage.ChildAdded:Connect(", 1, true) ~= nil)
 			check.is_true(string.find(kit, "VfxShells.setFolder(", 1, true) ~= nil)
+
+			local booth = fs.readFile("kit/vfx/booth.luau")
+			check.is_true(string.find(booth, "VfxShells.setFolder(", 1, true) ~= nil)
+			check.is_true(string.find(booth, "final.shells = VfxShells.stats()", 1, true) ~= nil)
+			check.is_true(string.find(booth, "final.pools = VfxStage.poolStats()", 1, true) ~= nil)
 		end)
 	end)
 end

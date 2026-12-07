@@ -1,0 +1,12 @@
+{
+ "engine": "fx",
+ "recipe": "combat_sim_textures",
+ "generator": "kit/vfx/combat_sim_textures.py",
+ "frames": 1,
+ "grid": 1,
+ "size": [
+  1024,
+  512
+ ],
+ "mode": "TileU"
+}

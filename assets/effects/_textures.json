@@ -377,5 +377,113 @@
   "fallback": "rbxasset://textures/particles/smoke_main.dds",
   "grid": 4,
   "file": "build/textures/magic_shock_cloud_fb_lit_front.png"
+ },
+ "sim_volcano_fire_fb": {
+  "id": "",
+  "fallback": "rbxasset://textures/particles/fire_main.dds",
+  "grid": 4,
+  "file": "build/textures/sim_volcano_fire_fb.png"
+ },
+ "sim_volcano_fire_fb_lit_top": {
+  "id": "",
+  "fallback": "rbxasset://textures/particles/fire_main.dds",
+  "grid": 4,
+  "file": "build/textures/sim_volcano_fire_fb_lit_top.png"
+ },
+ "sim_volcano_fire_fb_lit_left": {
+  "id": "",
+  "fallback": "rbxasset://textures/particles/fire_main.dds",
+  "grid": 4,
+  "file": "build/textures/sim_volcano_fire_fb_lit_left.png"
+ },
+ "sim_volcano_fire_fb_lit_right": {
+  "id": "",
+  "fallback": "rbxasset://textures/particles/fire_main.dds",
+  "grid": 4,
+  "file": "build/textures/sim_volcano_fire_fb_lit_right.png"
+ },
+ "sim_volcano_fire_fb_lit_back": {
+  "id": "",
+  "fallback": "rbxasset://textures/particles/fire_main.dds",
+  "grid": 4,
+  "file": "build/textures/sim_volcano_fire_fb_lit_back.png"
+ },
+ "sim_volcano_fire_fb_lit_front": {
+  "id": "",
+  "fallback": "rbxasset://textures/particles/fire_main.dds",
+  "grid": 4,
+  "file": "build/textures/sim_volcano_fire_fb_lit_front.png"
+ },
+ "sim_pyroclastic_smoke_fb": {
+  "id": "",
+  "fallback": "rbxasset://textures/particles/smoke_main.dds",
+  "grid": 4,
+  "file": "build/textures/sim_pyroclastic_smoke_fb.png"
+ },
+ "sim_pyroclastic_smoke_fb_lit_top": {
+  "id": "",
+  "fallback": "rbxasset://textures/particles/smoke_main.dds",
+  "grid": 4,
+  "file": "build/textures/sim_pyroclastic_smoke_fb_lit_top.png"
+ },
+ "sim_pyroclastic_smoke_fb_lit_left": {
+  "id": "",
+  "fallback": "rbxasset://textures/particles/smoke_main.dds",
+  "grid": 4,
+  "file": "build/textures/sim_pyroclastic_smoke_fb_lit_left.png"
+ },
+ "sim_pyroclastic_smoke_fb_lit_right": {
+  "id": "",
+  "fallback": "rbxasset://textures/particles/smoke_main.dds",
+  "grid": 4,
+  "file": "build/textures/sim_pyroclastic_smoke_fb_lit_right.png"
+ },
+ "sim_pyroclastic_smoke_fb_lit_back": {
+  "id": "",
+  "fallback": "rbxasset://textures/particles/smoke_main.dds",
+  "grid": 4,
+  "file": "build/textures/sim_pyroclastic_smoke_fb_lit_back.png"
+ },
+ "sim_pyroclastic_smoke_fb_lit_front": {
+  "id": "",
+  "fallback": "rbxasset://textures/particles/smoke_main.dds",
+  "grid": 4,
+  "file": "build/textures/sim_pyroclastic_smoke_fb_lit_front.png"
+ },
+ "sim_water_spray_fb": {
+  "id": "",
+  "fallback": "rbxasset://textures/particles/smoke_main.dds",
+  "grid": 4,
+  "file": "build/textures/sim_water_spray_fb.png"
+ },
+ "sim_water_crown_fb": {
+  "id": "",
+  "fallback": "rbxasset://textures/particles/smoke_main.dds",
+  "grid": 4,
+  "file": "build/textures/sim_water_crown_fb.png"
+ },
+ "water_wave_ribbon": {
+  "id": "",
+  "fallback": "rbxasset://textures/particles/sparkles_main.dds",
+  "grid": 1,
+  "file": "build/textures/water_wave_ribbon.png"
+ },
+ "blade_slash_streak": {
+  "id": "",
+  "fallback": "rbxasset://textures/particles/sparkles_main.dds",
+  "grid": 1,
+  "file": "build/textures/blade_slash_streak.png"
+ },
+ "blade_impact_burst_fb": {
+  "id": "",
+  "fallback": "rbxasset://textures/particles/sparkles_main.dds",
+  "grid": 4,
+  "file": "build/textures/blade_impact_burst_fb.png"
+ },
+ "ground_scorch_fissure": {
+  "id": "",
+  "fallback": "rbxasset://textures/particles/smoke_main.dds",
+  "grid": 1,
+  "file": "build/textures/ground_scorch_fissure.png"
  }
 }

@@ -1,0 +1,15 @@
+{
+ "engine": "fx",
+ "recipe": "combat_sim_textures",
+ "generator": "kit/vfx/combat_sim_textures.py",
+ "frames": 16,
+ "grid": 4,
+ "size": [
+  512,
+  512
+ ],
+ "mode": "OneShot",
+ "of": "sim_volcano_fire_fb",
+ "light": "back",
+ "backend": "gpu_cuda"
+}

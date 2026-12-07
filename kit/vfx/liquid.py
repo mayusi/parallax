@@ -577,7 +577,86 @@ DIRS = ("--specs-dir", "--frames-dir", "--look-dir")
 ASKS = {"--solver": "solver", "--scene": "scene", "--gravity": "gravity", "--fill": "fill", "--seed": "seed", "--fps": "fps"}
 
 
+def bake_v3_crown_3d(
+    key,
+    out_dir=LOOK,
+    frames=16,
+    cell=64,
+    seed=1,
+    cols=24,
+    rows=10,
+    use_blender=False,
+    blender_exe=None,
+):
+    """v3.2 3D-depth delegation hook: radial 3D crown splash seq + 4-yaw Fresnel impostors via sim_fx."""
+    here = os.path.dirname(os.path.abspath(__file__))
+    if here not in sys.path:
+        sys.path.insert(0, here)
+    import sim_fx  # noqa: PLC0415
+
+    return sim_fx.bake_liquid_splash_3d(
+        name=key,
+        out_dir=out_dir,
+        frames=int(frames),
+        cell=int(cell),
+        seed=int(seed),
+        cols=int(cols),
+        rows=int(rows),
+        use_blender=bool(use_blender),
+        blender_exe=blender_exe,
+    )
+
+
+def _main_v3_3d(argv):
+    usage = "python kit/vfx/liquid.py <key> --v3 [--out-dir build/vfx/liquid] [--frames 16] [--cell 64] [--seed 1] [--cols 24] [--rows 10] [--blender]"
+    opts = {"--out-dir": LOOK, "--look-dir": LOOK, "--frames": "16", "--cell": "64", "--seed": "1", "--cols": "24", "--rows": "10", "--blender-exe": ""}
+    use_blender = False
+    names, i = [], 0
+    while i < len(argv):
+        tok = argv[i]
+        if tok in ("--v3", "--3d", "--sim-fx"):
+            i += 1
+        elif tok == "--blender":
+            use_blender = True
+            i += 1
+        elif tok in opts:
+            if i + 1 >= len(argv):
+                return out("fail", f"liquid --v3: {tok} has no value", usage)
+            opts[tok] = argv[i + 1]
+            i += 2
+        elif tok.startswith("--"):
+            return out("fail", f"liquid --v3: {tok} is not an option", usage)
+        else:
+            names.append(tok)
+            i += 1
+    if len(names) != 1 or not re.fullmatch(r"[a-z][a-z0-9_]*", names[0]):
+        return out("fail", "liquid --v3: needs a texture key (lower-case letters, digits, _)", usage)
+    key = names[0]
+    out_dir = opts["--out-dir"] if opts["--out-dir"] != LOOK else opts["--look-dir"]
+    res = bake_v3_crown_3d(
+        key=key,
+        out_dir=out_dir,
+        frames=int(opts["--frames"]),
+        cell=int(opts["--cell"]),
+        seed=int(opts["--seed"]),
+        cols=int(opts["--cols"]),
+        rows=int(opts["--rows"]),
+        use_blender=use_blender,
+        blender_exe=opts["--blender-exe"] or None,
+    )
+    return out(
+        "pass",
+        f"liquid --v3 {key}: {res['metrics']['frames']} frames, z_span={res['metrics']['z_depth_span']}, {res['metrics']['view_count']} yaw views ({res['metrics']['renderer']})",
+        "none",
+        mode="v3_sim_fx",
+        outputs=res["outputs"],
+        metrics=res["metrics"],
+    )
+
+
 def _main(argv):
+    if any(flag in argv for flag in ("--v3", "--3d", "--sim-fx")):
+        return _main_v3_3d(argv)
     if "--specs" in argv:
         return build_step(argv)
     usage = "lune run kit vfx liquid <key> [--solver flip|pbf] [--scene dam|drop|slosh] [--gravity 4] [--fill 0.4] [--seed 1] [--fps 24] [--grid 8|4] [--cell 128] [--no-foam]"

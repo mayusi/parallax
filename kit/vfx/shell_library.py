@@ -20,9 +20,10 @@ import json
 import math
 import os
 import shutil
+import struct
 import subprocess
 import sys
-from typing import Any, Callable
+from typing import Any, Callable, Iterable
 
 TAU = math.pi * 2.0
 
@@ -84,6 +85,40 @@ class ShellGeo:
             round(max(max(zs) - min(zs), 0.05), 4),
         )
 
+    def compute_normals(self) -> list[tuple[float, float, float]]:
+        """Compute smooth unit vertex normals (deduplicating back-face windings so normals never cancel)."""
+        n = len(self.verts)
+        acc = [[0.0, 0.0, 0.0] for _ in range(n)]
+        seen: set[tuple[int, int, int]] = set()
+        for a, b, c in self.tris:
+            key = tuple(sorted((a, b, c)))
+            if key in seen:
+                continue
+            seen.add(key)
+            ax, ay, az = self.verts[a]
+            bx, by, bz = self.verts[b]
+            cx, cy, cz = self.verts[c]
+            e1x, e1y, e1z = bx - ax, by - ay, bz - az
+            e2x, e2y, e2z = cx - ax, cy - ay, cz - az
+            nx = e1y * e2z - e1z * e2y
+            ny = e1z * e2x - e1x * e2z
+            nz = e1x * e2y - e1y * e2x
+            mag = math.sqrt(nx * nx + ny * ny + nz * nz)
+            if mag > 1e-10:
+                nx, ny, nz = nx / mag, ny / mag, nz / mag
+                for idx in (a, b, c):
+                    acc[idx][0] += nx
+                    acc[idx][1] += ny
+                    acc[idx][2] += nz
+        out: list[tuple[float, float, float]] = []
+        for nx, ny, nz in acc:
+            mag = math.sqrt(nx * nx + ny * ny + nz * nz)
+            if mag > 1e-8:
+                out.append((nx / mag, ny / mag, nz / mag))
+            else:
+                out.append((0.0, 1.0, 0.0))
+        return out
+
     def to_obj(self, name: str) -> str:
         lines = [f"# Parallax static VFX shell: {name}", f"o {name}"]
         for x, y, z in self.verts:
@@ -94,6 +129,229 @@ class ShellGeo:
             ia, ib, ic = a + 1, b + 1, c + 1
             lines.append(f"f {ia}/{ia} {ib}/{ib} {ic}/{ic}")
         return "\n".join(lines) + "\n"
+
+    def to_glb_bytes(self, name: str) -> bytes:
+        """Encode double-sided mesh as a valid glTF 2.0 binary (.glb) buffer (zero external deps)."""
+        normals = self.compute_normals()
+        pos_bytes = bytearray()
+        nrm_bytes = bytearray()
+        uv_bytes = bytearray()
+        min_p = [float("inf"), float("inf"), float("inf")]
+        max_p = [float("-inf"), float("-inf"), float("-inf")]
+
+        for (x, y, z), (nx, ny, nz), (u, v) in zip(self.verts, normals, self.uvs):
+            pos_bytes.extend(struct.pack("<fff", float(x), float(y), float(z)))
+            nrm_bytes.extend(struct.pack("<fff", float(nx), float(ny), float(nz)))
+            # glTF 2.0 UV origin is top-left (flip V from OBJ bottom-left)
+            uv_bytes.extend(struct.pack("<ff", _clamp01(u), _clamp01(1.0 - v)))
+            if x < min_p[0]:
+                min_p[0] = float(x)
+            if y < min_p[1]:
+                min_p[1] = float(y)
+            if z < min_p[2]:
+                min_p[2] = float(z)
+            if x > max_p[0]:
+                max_p[0] = float(x)
+            if y > max_p[1]:
+                max_p[1] = float(y)
+            if z > max_p[2]:
+                max_p[2] = float(z)
+
+        if not self.verts:
+            min_p = [0.0, 0.0, 0.0]
+            max_p = [0.0, 0.0, 0.0]
+
+        use_u16 = len(self.verts) < 65536
+        idx_fmt = "<HHH" if use_u16 else "<III"
+        idx_comp_type = 5123 if use_u16 else 5125
+        idx_bytes = bytearray()
+        for a, b, c in self.tris:
+            idx_bytes.extend(struct.pack(idx_fmt, a, b, c))
+
+        def _pad4(buf: bytearray, pad_byte: bytes = b"\x00") -> bytearray:
+            rem = len(buf) % 4
+            if rem:
+                buf.extend(pad_byte * (4 - rem))
+            return buf
+
+        bin_buf = bytearray()
+        pos_off = 0
+        bin_buf.extend(pos_bytes)
+        _pad4(bin_buf)
+
+        nrm_off = len(bin_buf)
+        bin_buf.extend(nrm_bytes)
+        _pad4(bin_buf)
+
+        uv_off = len(bin_buf)
+        bin_buf.extend(uv_bytes)
+        _pad4(bin_buf)
+
+        idx_off = len(bin_buf)
+        bin_buf.extend(idx_bytes)
+        _pad4(bin_buf)
+
+        gltf = {
+            "asset": {"version": "2.0", "generator": "Parallax shell_library.py"},
+            "scene": 0,
+            "scenes": [{"nodes": [0]}],
+            "nodes": [{"name": name, "mesh": 0}],
+            "materials": [
+                {
+                    "name": f"{name}_mat",
+                    "doubleSided": True,
+                    "pbrMetallicRoughness": {
+                        "baseColorFactor": [1.0, 1.0, 1.0, 1.0],
+                        "metallicFactor": 0.0,
+                        "roughnessFactor": 0.5,
+                    },
+                }
+            ],
+            "meshes": [
+                {
+                    "name": name,
+                    "primitives": [
+                        {
+                            "attributes": {"POSITION": 0, "NORMAL": 1, "TEXCOORD_0": 2},
+                            "indices": 3,
+                            "material": 0,
+                            "mode": 4,
+                        }
+                    ],
+                }
+            ],
+            "buffers": [{"byteLength": len(bin_buf)}],
+            "bufferViews": [
+                {"buffer": 0, "byteOffset": pos_off, "byteLength": len(pos_bytes), "target": 34962},
+                {"buffer": 0, "byteOffset": nrm_off, "byteLength": len(nrm_bytes), "target": 34962},
+                {"buffer": 0, "byteOffset": uv_off, "byteLength": len(uv_bytes), "target": 34962},
+                {"buffer": 0, "byteOffset": idx_off, "byteLength": len(idx_bytes), "target": 34963},
+            ],
+            "accessors": [
+                {
+                    "bufferView": 0,
+                    "componentType": 5126,
+                    "count": len(self.verts),
+                    "type": "VEC3",
+                    "min": [round(min_p[0], 6), round(min_p[1], 6), round(min_p[2], 6)],
+                    "max": [round(max_p[0], 6), round(max_p[1], 6), round(max_p[2], 6)],
+                },
+                {
+                    "bufferView": 1,
+                    "componentType": 5126,
+                    "count": len(self.verts),
+                    "type": "VEC3",
+                },
+                {
+                    "bufferView": 2,
+                    "componentType": 5126,
+                    "count": len(self.verts),
+                    "type": "VEC2",
+                },
+                {
+                    "bufferView": 3,
+                    "componentType": idx_comp_type,
+                    "count": len(self.tris) * 3,
+                    "type": "SCALAR",
+                },
+            ],
+        }
+        json_raw = bytearray(json.dumps(gltf, separators=(",", ":")).encode("utf-8"))
+        _pad4(json_raw, b" ")
+
+        total_len = 12 + 8 + len(json_raw) + 8 + len(bin_buf)
+        header = struct.pack("<4sII", b"glTF", 2, total_len)
+        json_chunk = struct.pack("<II", len(json_raw), 0x4E4F534A) + bytes(json_raw)
+        bin_chunk = struct.pack("<II", len(bin_buf), 0x004E4942) + bytes(bin_buf)
+        return header + json_chunk + bin_chunk
+
+    def to_fbx_ascii(self, name: str) -> str:
+        """Encode double-sided mesh as a valid pure-Python ASCII FBX 7.4 document."""
+        normals = self.compute_normals()
+        v_flat = ",".join(f"{x:.6f},{y:.6f},{z:.6f}" for x, y, z in self.verts)
+        # FBX PolygonVertexIndex negates and subtracts 1 on the last vertex of each polygon
+        idx_flat = ",".join(f"{a},{b},{-c - 1}" for a, b, c in self.tris)
+        n_flat = ",".join(f"{nx:.6f},{ny:.6f},{nz:.6f}" for nx, ny, nz in normals)
+        uv_flat = ",".join(f"{u:.6f},{v:.6f}" for u, v in self.uvs)
+        uv_idx = ",".join(f"{a},{b},{c}" for a, b, c in self.tris)
+        geom_id = 100001
+        model_id = 200001
+        return "\n".join(
+            [
+                "; FBX 7.4.0 project file",
+                f"; Parallax static VFX shell: {name}",
+                "FBXHeaderExtension:  {",
+                "    FBXHeaderVersion: 1003",
+                "    FBXVersion: 7400",
+                '    Creator: "Parallax shell_library.py"',
+                "}",
+                "GlobalSettings:  {",
+                "    Version: 1000",
+                "    Properties70:  {",
+                '        P: "UpAxis", "int", "Integer", "",1',
+                '        P: "UpAxisSign", "int", "Integer", "",1',
+                '        P: "FrontAxis", "int", "Integer", "",2',
+                '        P: "FrontAxisSign", "int", "Integer", "",1',
+                '        P: "CoordAxis", "int", "Integer", "",0',
+                '        P: "CoordAxisSign", "int", "Integer", "",1',
+                '        P: "UnitScaleFactor", "double", "Number", "",1',
+                "    }",
+                "}",
+                "Objects:  {",
+                f'    Geometry: {geom_id}, "Geometry::{name}", "Mesh" {{',
+                f"        Vertices: *{len(self.verts) * 3} {{",
+                f"            a: {v_flat}",
+                "        }",
+                f"        PolygonVertexIndex: *{len(self.tris) * 3} {{",
+                f"            a: {idx_flat}",
+                "        }",
+                "        GeometryVersion: 124",
+                "        LayerElementNormal: 0 {",
+                "            Version: 101",
+                '            Name: ""',
+                '            MappingInformationType: "ByVertice"',
+                '            ReferenceInformationType: "Direct"',
+                f"            Normals: *{len(normals) * 3} {{",
+                f"                a: {n_flat}",
+                "            }",
+                "        }",
+                "        LayerElementUV: 0 {",
+                "            Version: 101",
+                '            Name: "UVMap"',
+                '            MappingInformationType: "ByPolygonVertex"',
+                '            ReferenceInformationType: "IndexToDirect"',
+                f"            UV: *{len(self.uvs) * 2} {{",
+                f"                a: {uv_flat}",
+                "            }",
+                f"            UVIndex: *{len(self.tris) * 3} {{",
+                f"                a: {uv_idx}",
+                "            }",
+                "        }",
+                "        Layer: 0 {",
+                "            Version: 100",
+                "            LayerElement:  {",
+                '                Type: "LayerElementNormal"',
+                "                TypedIndex: 0",
+                "            }",
+                "            LayerElement:  {",
+                '                Type: "LayerElementUV"',
+                "                TypedIndex: 0",
+                "            }",
+                "        }",
+                "    }",
+                f'    Model: {model_id}, "Model::{name}", "Mesh" {{',
+                "        Version: 232",
+                '        Shading: T',
+                '        Culling: "CullingOff"',
+                "    }",
+                "}",
+                "Connections:  {",
+                f'    C: "OO",{geom_id},{model_id}',
+                f'    C: "OO",{model_id},0',
+                "}",
+                "",
+            ]
+        )
 
 
 def _build_slash_crescent() -> ShellGeo:
@@ -461,17 +719,26 @@ def find_blender(asked: str | None = None) -> str | None:
     return None
 
 
+def export_glb(geo: ShellGeo, name: str, glb_path: str) -> str:
+    """Write a pure-Python glTF 2.0 binary (.glb) file with POSITION, NORMAL, TEXCOORD_0, indices."""
+    os.makedirs(os.path.dirname(glb_path) or ".", exist_ok=True)
+    data = geo.to_glb_bytes(name)
+    with open(glb_path, "wb") as fh:
+        fh.write(data)
+    return glb_path
+
+
 def export_fbx_via_blender(
     obj_path: str,
     fbx_path: str,
     blender_exe: str | None = None,
 ) -> tuple[bool, str]:
-    """Convert a generated .obj shell to .fbx using headless Blender (optional)."""
+    """Convert a generated .obj shell to binary .fbx using headless Blender (optional)."""
     exe = find_blender(blender_exe)
     if not exe:
         return False, "blender executable not found"
     py_expr = (
-        "import bpy, sys; "
+        "import bpy; "
         "bpy.ops.wm.read_factory_settings(use_empty=True); "
         f"obj_p = {os.path.abspath(obj_path)!r}; fbx_p = {os.path.abspath(fbx_path)!r}; "
         "(bpy.ops.wm.obj_import(filepath=obj_p) if hasattr(bpy.ops.wm, 'obj_import') else bpy.ops.import_scene.obj(filepath=obj_p)); "
@@ -490,14 +757,160 @@ def export_fbx_via_blender(
     return True, fbx_path
 
 
+def export_fbx_batch_via_blender(
+    pairs: list[tuple[str, str]],
+    blender_exe: str,
+) -> dict[str, tuple[bool, str]]:
+    """Batch-convert multiple (obj_path, fbx_path) pairs to binary FBX in one headless Blender session."""
+    if not pairs:
+        return {}
+    abs_pairs = [(os.path.abspath(o), os.path.abspath(f)) for o, f in pairs]
+    py_expr = (
+        "import bpy\n"
+        f"pairs = {abs_pairs!r}\n"
+        "for obj_p, fbx_p in pairs:\n"
+        "    bpy.ops.wm.read_factory_settings(use_empty=True)\n"
+        "    if hasattr(bpy.ops.wm, 'obj_import'):\n"
+        "        bpy.ops.wm.obj_import(filepath=obj_p)\n"
+        "    else:\n"
+        "        bpy.ops.import_scene.obj(filepath=obj_p)\n"
+        "    bpy.ops.export_scene.fbx(filepath=fbx_p, use_selection=False, path_mode='AUTO')\n"
+    )
+    res = subprocess.run(
+        [blender_exe, "-b", "--factory-startup", "--python-exit-code", "2", "--python-expr", py_expr],
+        capture_output=True,
+        text=True,
+        timeout=240,
+        check=False,
+    )
+    out: dict[str, tuple[bool, str]] = {}
+    tail = " | ".join(ln.strip() for ln in (res.stdout + "\n" + res.stderr).splitlines() if ln.strip())[-300:]
+    for obj_p, fbx_p in pairs:
+        if res.returncode == 0 and os.path.isfile(fbx_p) and os.path.getsize(fbx_p) > 0:
+            out[fbx_p] = (True, fbx_p)
+        else:
+            out[fbx_p] = (False, tail or f"blender exited with code {res.returncode}")
+    return out
+
+
+def export_fbx(
+    geo: ShellGeo,
+    name: str,
+    fbx_path: str,
+    use_blender: bool = False,
+    blender_exe: str | None = None,
+    obj_path: str | None = None,
+) -> tuple[bool, str]:
+    """Export a shell to .fbx (Blender binary FBX when use_blender=True and available, else ASCII FBX 7.4)."""
+    os.makedirs(os.path.dirname(fbx_path) or ".", exist_ok=True)
+    if use_blender:
+        exe = find_blender(blender_exe)
+        if exe and obj_path and os.path.isfile(obj_path):
+            ok, info = export_fbx_via_blender(obj_path, fbx_path, blender_exe=exe)
+            if ok:
+                return True, fbx_path
+    with open(fbx_path, "w", encoding="utf-8", newline="\n") as fh:
+        fh.write(geo.to_fbx_ascii(name))
+    return True, fbx_path
+
+
+def validate_glb(glb_path: str) -> list[str]:
+    """Validate a glTF 2.0 binary (.glb) file header, chunks, attributes, and doubleSided flag."""
+    problems: list[str] = []
+    if not os.path.isfile(glb_path):
+        return [f"missing .glb file {glb_path!r}"]
+    data = open(glb_path, "rb").read()
+    if len(data) < 20:
+        return [f"{glb_path}: file too short ({len(data)} bytes)"]
+    magic, version, total_len = struct.unpack_from("<4sII", data, 0)
+    if magic != b"glTF":
+        problems.append(f"{glb_path}: invalid GLB magic {magic!r}")
+    if version != 2:
+        problems.append(f"{glb_path}: unsupported glTF version {version}")
+    if total_len != len(data):
+        problems.append(f"{glb_path}: header length {total_len} != file size {len(data)}")
+    if problems:
+        return problems
+    j_len, j_type = struct.unpack_from("<II", data, 12)
+    if j_type != 0x4E4F534A:
+        return [f"{glb_path}: first chunk is not JSON"]
+    try:
+        doc = json.loads(data[20 : 20 + j_len].decode("utf-8"))
+    except (UnicodeDecodeError, ValueError) as exc:
+        return [f"{glb_path}: invalid JSON chunk ({exc})"]
+    b_off = 20 + j_len
+    if b_off + 8 > len(data):
+        return [f"{glb_path}: missing BIN chunk"]
+    b_len, b_type = struct.unpack_from("<II", data, b_off)
+    if b_type != 0x004E4942 or b_off + 8 + b_len > len(data):
+        problems.append(f"{glb_path}: invalid BIN chunk")
+    meshes = doc.get("meshes") or []
+    if not meshes or not meshes[0].get("primitives"):
+        problems.append(f"{glb_path}: missing mesh primitive")
+    else:
+        attrs = meshes[0]["primitives"][0].get("attributes") or {}
+        for req in ("POSITION", "NORMAL", "TEXCOORD_0"):
+            if req not in attrs:
+                problems.append(f"{glb_path}: missing attribute {req}")
+        if "indices" not in meshes[0]["primitives"][0]:
+            problems.append(f"{glb_path}: missing primitive indices")
+    mats = doc.get("materials") or []
+    if not mats or not mats[0].get("doubleSided"):
+        problems.append(f"{glb_path}: material doubleSided must be true")
+    return problems
+
+
+def validate_fbx(fbx_path: str) -> list[str]:
+    """Validate an FBX file (binary Kaydara FBX 7.x or ASCII FBX 7.4)."""
+    if not os.path.isfile(fbx_path):
+        return [f"missing .fbx file {fbx_path!r}"]
+    data = open(fbx_path, "rb").read()
+    if len(data) < 27:
+        return [f"{fbx_path}: file too short ({len(data)} bytes)"]
+    if data.startswith(b"Kaydara FBX Binary  \x00"):
+        return []
+    try:
+        text = data.decode("utf-8")
+    except UnicodeDecodeError:
+        return [f"{fbx_path}: unrecognized binary FBX header"]
+    problems: list[str] = []
+    if "; FBX 7.4" not in text:
+        problems.append(f"{fbx_path}: missing ASCII FBX 7.4 header")
+    for token in ("Geometry:", "Vertices:", "PolygonVertexIndex:"):
+        if token not in text:
+            problems.append(f"{fbx_path}: missing {token}")
+    return problems
+
+
+def _normalize_formats(formats: str | Iterable[str] | None) -> tuple[str, ...]:
+    if formats is None:
+        return ("obj",)
+    if isinstance(formats, str):
+        key = formats.strip().lower()
+        if key == "all":
+            return ("obj", "glb", "fbx")
+        return (key,)
+    out: list[str] = []
+    for f in formats:
+        k = str(f).strip().lower()
+        if k == "all":
+            for item in ("obj", "glb", "fbx"):
+                if item not in out:
+                    out.append(item)
+        elif k not in out:
+            out.append(k)
+    return tuple(out) or ("obj",)
+
+
 def build_shells(
     names: list[str] | None = None,
     out_dir: str = os.path.join("build", "vfxshells"),
     registry_path: str = os.path.join("assets", "effects", "_shells.json"),
     use_blender: bool = False,
     blender_exe: str | None = None,
+    formats: str | Iterable[str] = ("obj",),
 ) -> dict[str, Any]:
-    """Generate requested static VFX shells (.obj, plus optional --blender .fbx) and update _shells.json."""
+    """Generate requested static VFX shells (.obj / .glb / .fbx) and update _shells.json."""
     targets = names if names else list(SHELL_DEFS.keys())
     unknown = [n for n in targets if n not in SHELL_DEFS]
     if unknown:
@@ -506,6 +919,17 @@ def build_shells(
             "status": "fail",
             "summary": f"unknown shell(s): {', '.join(unknown)}",
             "next_action": f"choose from: {', '.join(SHELL_DEFS.keys())}",
+            "shells": [],
+        }
+
+    fmt_set = _normalize_formats(formats)
+    bad_fmt = [f for f in fmt_set if f not in ("obj", "glb", "fbx")]
+    if bad_fmt:
+        return {
+            "schema": 1,
+            "status": "fail",
+            "summary": f"unknown format(s): {', '.join(bad_fmt)}",
+            "next_action": "choose from: obj, glb, fbx, all",
             "shells": [],
         }
 
@@ -524,24 +948,38 @@ def build_shells(
 
     shells_map = dict(existing)
     built: list[dict[str, Any]] = []
+    glb_exported: list[str] = []
     fbx_exported: list[str] = []
     warnings: list[str] = []
+
+    want_obj = "obj" in fmt_set
+    want_glb = "glb" in fmt_set
+    want_fbx_explicit = "fbx" in fmt_set
     resolved_blender = find_blender(blender_exe) if use_blender else None
     if use_blender and not resolved_blender:
-        warnings.append("blender not found; exported pure-Python .obj shells only")
+        warnings.append("blender not found; exported pure-Python shells only")
+
+    geos: dict[str, ShellGeo] = {}
+    blender_pairs: list[tuple[str, str, str]] = []  # (name, obj_path, fbx_path)
 
     for name in targets:
         spec = SHELL_DEFS[name]
         geo = spec["builder"]()
+        geos[name] = geo
+
+        prev_entry = existing.get(name) if isinstance(existing.get(name), dict) else {}
+        prev_id = prev_entry.get("assetId", "") if isinstance(prev_entry.get("assetId"), str) else ""
+
         obj_path = os.path.join(out_dir, f"{name}.obj").replace("\\", "/")
-        with open(obj_path, "w", encoding="utf-8", newline="\n") as fh:
-            fh.write(geo.to_obj(name))
-        prev_id = ""
-        if isinstance(existing.get(name), dict) and isinstance(existing[name].get("assetId"), str):
-            prev_id = existing[name]["assetId"]
+        need_obj_disk = want_obj or (use_blender and resolved_blender is not None)
+        if need_obj_disk:
+            with open(obj_path, "w", encoding="utf-8", newline="\n") as fh:
+                fh.write(geo.to_obj(name))
+
+        file_field = obj_path if want_obj else str(prev_entry.get("file") or obj_path)
         entry: dict[str, Any] = {
             "name": name,
-            "file": obj_path,
+            "file": file_field,
             "assetId": prev_id,
             "tris": len(geo.tris),
             "verts": len(geo.verts),
@@ -550,20 +988,66 @@ def build_shells(
             "doubleSided": True,
             "pivot": spec["pivot"],
         }
+        if want_obj:
+            entry["obj"] = obj_path
+        elif isinstance(prev_entry.get("obj"), str):
+            entry["obj"] = prev_entry["obj"]
+
+        if want_glb:
+            glb_path = os.path.join(out_dir, f"{name}.glb").replace("\\", "/")
+            export_glb(geo, name, glb_path)
+            entry["glb"] = glb_path
+            glb_exported.append(glb_path)
+        elif isinstance(prev_entry.get("glb"), str):
+            entry["glb"] = prev_entry["glb"]
+
         if use_blender and resolved_blender:
             fbx_path = os.path.join(out_dir, f"{name}.fbx").replace("\\", "/")
-            ok_fbx, info = export_fbx_via_blender(obj_path, fbx_path, blender_exe=resolved_blender)
-            if ok_fbx:
-                entry["fbx"] = fbx_path
-                fbx_exported.append(fbx_path)
-            else:
-                warnings.append(f"{name}: blender fbx export failed ({info})")
+            blender_pairs.append((name, obj_path, fbx_path))
+        elif want_fbx_explicit:
+            fbx_path = os.path.join(out_dir, f"{name}.fbx").replace("\\", "/")
+            export_fbx(geo, name, fbx_path, use_blender=False)
+            entry["fbx"] = fbx_path
+            fbx_exported.append(fbx_path)
+        elif isinstance(prev_entry.get("fbx"), str):
+            entry["fbx"] = prev_entry["fbx"]
+
         shells_map[name] = entry
         built.append(entry)
 
+    # Run Blender binary FBX export (single-shell uses export_fbx_via_blender, multi-shell batches in 1 process)
+    if blender_pairs and resolved_blender:
+        if len(blender_pairs) == 1:
+            nm, op, fp = blender_pairs[0]
+            ok_fbx, info = export_fbx_via_blender(op, fp, blender_exe=resolved_blender)
+            if ok_fbx:
+                shells_map[nm]["fbx"] = fp
+                fbx_exported.append(fp)
+            elif want_fbx_explicit:
+                export_fbx(geos[nm], nm, fp, use_blender=False)
+                shells_map[nm]["fbx"] = fp
+                fbx_exported.append(fp)
+                warnings.append(f"{nm}: blender fbx failed ({info}); fell back to ASCII FBX 7.4")
+            else:
+                warnings.append(f"{nm}: blender fbx export failed ({info})")
+        else:
+            batch_res = export_fbx_batch_via_blender([(op, fp) for _, op, fp in blender_pairs], resolved_blender)
+            for nm, _op, fp in blender_pairs:
+                ok_fbx, info = batch_res.get(fp, (False, "missing batch output"))
+                if ok_fbx:
+                    shells_map[nm]["fbx"] = fp
+                    fbx_exported.append(fp)
+                elif want_fbx_explicit:
+                    export_fbx(geos[nm], nm, fp, use_blender=False)
+                    shells_map[nm]["fbx"] = fp
+                    fbx_exported.append(fp)
+                    warnings.append(f"{nm}: blender fbx failed ({info}); fell back to ASCII FBX 7.4")
+                else:
+                    warnings.append(f"{nm}: blender fbx export failed ({info})")
+
     manifest = {
         "schema": 1,
-        "_help": "Pre-baked static MeshPart VFX shell library (kit/vfx/shell_library.py). Upload each .obj/.fbx in Studio and set assetId.",
+        "_help": "Pre-baked static MeshPart VFX shell library (kit/vfx/shell_library.py). Upload each .fbx/.obj in Studio or via Open Cloud and set assetId.",
         "shells": shells_map,
     }
     with open(registry_path, "w", encoding="utf-8", newline="\n") as fh:
@@ -573,16 +1057,37 @@ def build_shells(
     return {
         "schema": 1,
         "status": "pass",
-        "summary": f"built {len(built)} static VFX shell(s) -> {registry_path}",
+        "summary": f"built {len(built)} static VFX shell(s) ({','.join(fmt_set)}) -> {registry_path}",
         "next_action": "none",
+        "formats": list(fmt_set),
         "shells": built,
+        "glb_exported": glb_exported,
         "fbx_exported": fbx_exported,
         "warnings": warnings,
     }
 
 
+def generate_all(
+    names: list[str] | None = None,
+    out_dir: str = os.path.join("build", "shells"),
+    registry_path: str = os.path.join("assets", "effects", "_shells.json"),
+    formats: str | Iterable[str] = ("obj", "glb", "fbx"),
+    use_blender: bool = False,
+    blender_exe: str | None = None,
+) -> dict[str, Any]:
+    """Generate all canonical VFX shells across requested formats (default obj + glb + fbx) preserving assetIds."""
+    return build_shells(
+        names=names,
+        out_dir=out_dir,
+        registry_path=registry_path,
+        use_blender=use_blender,
+        blender_exe=blender_exe,
+        formats=formats,
+    )
+
+
 def verify_registry(registry_path: str = os.path.join("assets", "effects", "_shells.json")) -> dict[str, Any]:
-    """Verify _shells.json contains all 16 canonical shells and valid .obj geometry."""
+    """Verify _shells.json contains all 16 canonical shells and valid .obj/.glb/.fbx geometry."""
     problems: list[str] = []
     if not os.path.isfile(registry_path):
         problems.append(f"missing shell registry: {registry_path}")
@@ -615,7 +1120,7 @@ def verify_registry(registry_path: str = os.path.join("assets", "effects", "_she
         if not isinstance(entry, dict):
             problems.append(f"missing canonical shell '{name}'")
             continue
-        obj_file = entry.get("file", "")
+        obj_file = entry.get("obj") or entry.get("file", "")
         if not os.path.isfile(obj_file):
             problems.append(f"{name}: missing .obj file {obj_file!r}")
             continue
@@ -623,6 +1128,10 @@ def verify_registry(registry_path: str = os.path.join("assets", "effects", "_she
             problems.append(f"{name}: doubleSided must be true")
         if int(entry.get("tris", 0)) <= 0 or int(entry.get("tris", 0)) > 10000:
             problems.append(f"{name}: invalid tri count {entry.get('tris')}")
+        if entry.get("glb"):
+            problems.extend(validate_glb(entry["glb"]))
+        if entry.get("fbx"):
+            problems.extend(validate_fbx(entry["fbx"]))
         checked.append(entry)
 
     ok = len(problems) == 0
@@ -630,7 +1139,7 @@ def verify_registry(registry_path: str = os.path.join("assets", "effects", "_she
         "schema": 1,
         "status": "pass" if ok else "fail",
         "summary": f"verified {len(checked)}/{len(SHELL_DEFS)} static VFX shell(s)" if ok else "; ".join(problems),
-        "next_action": "none" if ok else "python kit/vfx/shell_library.py build",
+        "next_action": "none" if ok else "python kit/vfx/shell_library.py build --format all --out build/shells",
         "problems": problems,
         "shells": checked,
     }
@@ -640,14 +1149,15 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="shell_library.py")
     sub = parser.add_subparsers(dest="cmd", required=True)
 
-    p_build = sub.add_parser("build", help="Generate static VFX shell .obj files and _shells.json")
+    p_build = sub.add_parser("build", help="Generate static VFX shell .obj/.glb/.fbx files and _shells.json")
     p_build.add_argument("--out", default=os.path.join("build", "vfxshells"))
     p_build.add_argument("--registry", default=os.path.join("assets", "effects", "_shells.json"))
-    p_build.add_argument("--blender", action="store_true", help="Also export .fbx via headless Blender when available")
+    p_build.add_argument("--format", default="obj", choices=("obj", "glb", "fbx", "all"), help="Output mesh format(s)")
+    p_build.add_argument("--blender", action="store_true", help="Export binary .fbx via headless Blender when available")
     p_build.add_argument("--blender-exe", default=None, help="Explicit path to Blender executable")
     p_build.add_argument("names", nargs="*")
 
-    p_ver = sub.add_parser("verify", help="Verify _shells.json and generated shell .obj files")
+    p_ver = sub.add_parser("verify", help="Verify _shells.json and generated shell geometry files")
     p_ver.add_argument("--registry", default=os.path.join("assets", "effects", "_shells.json"))
 
     ns = parser.parse_args(argv)
@@ -658,6 +1168,7 @@ def main(argv: list[str] | None = None) -> int:
             registry_path=ns.registry,
             use_blender=ns.blender,
             blender_exe=ns.blender_exe,
+            formats=ns.format,
         )
     else:
         res = verify_registry(registry_path=ns.registry)

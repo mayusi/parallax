@@ -4,6 +4,7 @@
 --   build/models/*.fbx              Mesh       -> ids.models   } then src/models/<asset>.model.json is rewritten,
 --   build/models/textures/*.png     Image      -> ids.textures } so Models.spawn("<asset>") builds the real model
 --   build/vfxmeshes/*.fbx           Mesh       -> VFX mesh registry (replaces the stand-in shapes)
+--   build/shells/*.fbx              Mesh       -> assets/effects/_shells.json + src/vfx/VfxShells.model.json (static VfxShells)
 --   build/worldmeshes/*.fbx + .png  Mesh/Image -> ids.worldmeshes / ids.worldtextures (kit WorldMeshes places them)
 --   build/ui/art/*.png              Image      -> ids.ui (screens' "art:<name>" images; kit ui recompiles)
 --   build/sounds/*.ogg              Audio      -> ids.sounds (Assets.play)
@@ -70,6 +71,62 @@ end
 local function saveLedger(l: { [string]: any })
 	Config.ensureDir((string.match(LEDGER, "^(.*)/[^/]*$") or "."))
 	fs.writeFile(LEDGER, serde.encode("json", l, true) .. "\n")
+end
+
+-- static MeshPart VFX shells (kit/vfx/shell_library.py): build/shells/*.fbx -> Mesh, name from stem
+local function appendShellJobs(jobs: { Job })
+	local seen: { [string]: boolean } = {}
+	for _, j in jobs do
+		seen[j.file] = true
+	end
+	for _, f in UploadJobs.list(Config.build("shells"), "fbx") do
+		if not seen[f] then
+			local stem = string.match((string.gsub(f, "\\", "/")), "([^/]+)%.fbx$") or f
+			table.insert(jobs, { file = f, assetType = "Mesh", name = string.sub(stem, 1, 50) })
+		end
+	end
+end
+
+-- when a build/shells/<name>.fbx upload is recorded, write its rbxassetid:// into assets/effects/_shells.json
+-- and regenerate src/vfx/VfxShells.model.json automatically via kit/engines/roblox/vfx/manifest.py
+local function recordShellUpload(file: string, id: string): string?
+	local norm = string.gsub(file, "\\", "/")
+	local shellName = string.match(norm, "/shells/([%w_]+)%.fbx$") or string.match(norm, "^shells/([%w_]+)%.fbx$")
+	if not shellName then
+		return nil
+	end
+	local assetId = if string.match(id, "^%d+$") then "rbxassetid://" .. id else id
+	local regPath = Config.path("vfx") .. "/_shells.json"
+	if not fs.isFile(regPath) and fs.isFile("assets/effects/_shells.json") then
+		regPath = "assets/effects/_shells.json"
+	end
+	if not fs.isFile(regPath) then
+		return nil
+	end
+	local okDec, reg = pcall(serde.decode, "json" :: any, fs.readFile(regPath))
+	if not okDec or type(reg) ~= "table" or type(reg.shells) ~= "table" then
+		return nil
+	end
+	local entry = reg.shells[shellName]
+	if type(entry) ~= "table" then
+		entry = { name = shellName, file = norm }
+		reg.shells[shellName] = entry
+	end
+	entry.assetId = assetId
+	fs.writeFile(regPath, serde.encode("json", reg, true) .. "\n")
+	local manifestOut = "src/vfx/VfxShells.model.json"
+	local okRun, res = pcall(process.exec, Run.tool("python"), {
+		"kit/engines/roblox/vfx/manifest.py",
+		"--registry",
+		regPath,
+		"--out",
+		manifestOut,
+	})
+	if okRun and res.ok then
+		return ` + VfxShells "{shellName}" = {assetId} ({manifestOut} synced)`
+	end
+	local errMsg = if okRun then (string.match(res.stderr, "([^\n]+)%s*$") or res.stdout) else tostring(res)
+	return ` + VfxShells "{shellName}" = {assetId} (manifest sync warning: {errMsg})`
 end
 
 local function multipart(request: string, file: string, bytes: string): (string, string)
@@ -352,6 +409,10 @@ return function(Cli: any)
 					)
 				end
 				local recorded = AssetIds.record(file, id)
+				local shellNote = recordShellUpload(file, id)
+				if shellNote then
+					recorded ..= shellNote
+				end
 				local l = ledger()
 				l[file] =
 					{ id = id, assetType = entry.assetType, hash = entry.hash, at = Board.now(), via = "studio-mcp" }
@@ -467,6 +528,7 @@ return function(Cli: any)
 			end
 
 			local all = UploadJobs.jobs(cfg.name or "game")
+			appendShellJobs(all)
 			if flags.adopt then
 				-- assets uploaded earlier (by hand, kit asset-id, or a script): record them so they never go up twice
 				local ids = if fs.isFile(Config.path("ids"))
@@ -686,6 +748,10 @@ return function(Cli: any)
 				local id, problem = uploadOne(job, key, creator)
 				if id then
 					local recorded = AssetIds.record(job.file, id)
+					local shellNote = recordShellUpload(job.file, id)
+					if shellNote then
+						recorded ..= shellNote
+					end
 					l[job.file] = {
 						id = id,
 						assetType = job.assetType,

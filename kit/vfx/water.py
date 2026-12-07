@@ -425,7 +425,86 @@ def arguments(given):
     return a
 
 
+def bake_v3_spray(
+    name,
+    out_dir=LOOK,
+    frames=16,
+    cell=64,
+    seed=1,
+    cols=20,
+    rows=20,
+    use_blender=False,
+    blender_exe=None,
+):
+    """v3.2 3D-depth delegation hook: crest breakaway spray + foam + 4-yaw Fresnel impostors via sim_fx."""
+    here = os.path.dirname(os.path.abspath(__file__))
+    if here not in sys.path:
+        sys.path.insert(0, here)
+    import sim_fx  # noqa: PLC0415
+
+    return sim_fx.bake_water_spray(
+        name=name,
+        out_dir=out_dir,
+        frames=int(frames),
+        cell=int(cell),
+        seed=int(seed),
+        cols=int(cols),
+        rows=int(rows),
+        use_blender=bool(use_blender),
+        blender_exe=blender_exe,
+    )
+
+
+def _main_v3_spray(argv):
+    usage = "python kit/vfx/water.py <name> --v3 [--out-dir build/vfx/water] [--frames 16] [--cell 64] [--seed 1] [--cols 20] [--rows 20] [--blender]"
+    opts = {"--out-dir": LOOK, "--look-dir": LOOK, "--frames": "16", "--cell": "64", "--seed": "1", "--cols": "20", "--rows": "20", "--blender-exe": ""}
+    use_blender = False
+    names, i = [], 0
+    while i < len(argv):
+        tok = argv[i]
+        if tok in ("--v3", "--3d", "--sim-fx"):
+            i += 1
+        elif tok == "--blender":
+            use_blender = True
+            i += 1
+        elif tok in opts:
+            if i + 1 >= len(argv):
+                return out("fail", f"water --v3: {tok} has no value", usage)
+            opts[tok] = argv[i + 1]
+            i += 2
+        elif tok.startswith("--"):
+            return out("fail", f"water --v3: {tok} is not an option", usage)
+        else:
+            names.append(tok)
+            i += 1
+    if len(names) != 1 or not re.fullmatch(r"[a-z][a-z0-9_]*", names[0]):
+        return out("fail", "water --v3: name ONE sequence, in lowercase letters, digits and _", usage)
+    name = names[0]
+    out_dir = opts["--out-dir"] if opts["--out-dir"] != LOOK else opts["--look-dir"]
+    res = bake_v3_spray(
+        name=name,
+        out_dir=out_dir,
+        frames=int(opts["--frames"]),
+        cell=int(opts["--cell"]),
+        seed=int(opts["--seed"]),
+        cols=int(opts["--cols"]),
+        rows=int(opts["--rows"]),
+        use_blender=use_blender,
+        blender_exe=opts["--blender-exe"] or None,
+    )
+    return out(
+        "pass",
+        f"water --v3 {name}: {res['metrics']['frames']} frames, {res['metrics']['breakaway_droplets']} breakaway droplets, {res['metrics']['view_count']} yaw views ({res['metrics']['renderer']})",
+        "none",
+        mode="v3_sim_fx",
+        outputs=res["outputs"],
+        metrics=res["metrics"],
+    )
+
+
 def main(argv):
+    if any(flag in argv for flag in ("--v3", "--3d", "--sim-fx")):
+        return _main_v3_spray(argv)
     usage = ("lune run kit vfx water <name> --recipe drop|rain|slosh|dam|surge [--speed 0.6] [--depth 0.1] [--amount a] [--width w] [--at x,z] [--frames 40] [--fps 24] "
              "(a slosh's --loop needs a sequence a whole rocking long: --speed 0.75 --frames 64 at 24 frames a second)")
     o = dict(DEFAULTS, **{"--out-dir": OUT, "--look-dir": LOOK})

@@ -1,10 +1,10 @@
 {
   "schema": 1,
-  "_help": "Pre-baked static MeshPart VFX shell library (kit/vfx/shell_library.py). Upload each .obj/.fbx in Studio and set assetId.",
+  "_help": "Pre-baked static MeshPart VFX shell library (kit/vfx/shell_library.py). Upload each .fbx/.obj in Studio or via Open Cloud and set assetId.",
   "shells": {
     "slash_crescent": {
       "name": "slash_crescent",
-      "file": "build/vfxshells/slash_crescent.obj",
+      "file": "build/shells/slash_crescent.obj",
       "assetId": "",
       "tris": 640,
       "verts": 205,
@@ -15,11 +15,14 @@
       ],
       "uvScrollAxis": "u",
       "doubleSided": true,
-      "pivot": "center"
+      "pivot": "center",
+      "obj": "build/shells/slash_crescent.obj",
+      "glb": "build/shells/slash_crescent.glb",
+      "fbx": "build/shells/slash_crescent.fbx"
     },
     "beam_cone": {
       "name": "beam_cone",
-      "file": "build/vfxshells/beam_cone.obj",
+      "file": "build/shells/beam_cone.obj",
       "assetId": "",
       "tris": 1024,
       "verts": 297,
@@ -30,11 +33,14 @@
       ],
       "uvScrollAxis": "v",
       "doubleSided": true,
-      "pivot": "base"
+      "pivot": "base",
+      "obj": "build/shells/beam_cone.obj",
+      "glb": "build/shells/beam_cone.glb",
+      "fbx": "build/shells/beam_cone.fbx"
     },
     "shockwave_ring": {
       "name": "shockwave_ring",
-      "file": "build/vfxshells/shockwave_ring.obj",
+      "file": "build/shells/shockwave_ring.obj",
       "assetId": "",
       "tris": 384,
       "verts": 147,
@@ -45,11 +51,14 @@
       ],
       "uvScrollAxis": "v",
       "doubleSided": true,
-      "pivot": "center"
+      "pivot": "center",
+      "obj": "build/shells/shockwave_ring.obj",
+      "glb": "build/shells/shockwave_ring.glb",
+      "fbx": "build/shells/shockwave_ring.fbx"
     },
     "shockwave_dome": {
       "name": "shockwave_dome",
-      "file": "build/vfxshells/shockwave_dome.obj",
+      "file": "build/shells/shockwave_dome.obj",
       "assetId": "",
       "tris": 1280,
       "verts": 363,
@@ -60,11 +69,14 @@
       ],
       "uvScrollAxis": "v",
       "doubleSided": true,
-      "pivot": "center"
+      "pivot": "center",
+      "obj": "build/shells/shockwave_dome.obj",
+      "glb": "build/shells/shockwave_dome.glb",
+      "fbx": "build/shells/shockwave_dome.fbx"
     },
     "vortex_spiral": {
       "name": "vortex_spiral",
-      "file": "build/vfxshells/vortex_spiral.obj",
+      "file": "build/shells/vortex_spiral.obj",
       "assetId": "",
       "tris": 576,
       "verts": 219,
@@ -75,11 +87,14 @@
       ],
       "uvScrollAxis": "u",
       "doubleSided": true,
-      "pivot": "base"
+      "pivot": "base",
+      "obj": "build/shells/vortex_spiral.obj",
+      "glb": "build/shells/vortex_spiral.glb",
+      "fbx": "build/shells/vortex_spiral.fbx"
     },
     "lightning_bolt": {
       "name": "lightning_bolt",
-      "file": "build/vfxshells/lightning_bolt.obj",
+      "file": "build/shells/lightning_bolt.obj",
       "assetId": "",
       "tris": 384,
       "verts": 119,
@@ -90,11 +105,14 @@
       ],
       "uvScrollAxis": "v",
       "doubleSided": true,
-      "pivot": "base"
+      "pivot": "base",
+      "obj": "build/shells/lightning_bolt.obj",
+      "glb": "build/shells/lightning_bolt.glb",
+      "fbx": "build/shells/lightning_bolt.fbx"
     },
     "aura_crown": {
       "name": "aura_crown",
-      "file": "build/vfxshells/aura_crown.obj",
+      "file": "build/shells/aura_crown.obj",
       "assetId": "",
       "tris": 512,
       "verts": 320,
@@ -105,11 +123,14 @@
       ],
       "uvScrollAxis": "v",
       "doubleSided": true,
-      "pivot": "base"
+      "pivot": "base",
+      "obj": "build/shells/aura_crown.obj",
+      "glb": "build/shells/aura_crown.glb",
+      "fbx": "build/shells/aura_crown.fbx"
     },
     "ground_crack_disc": {
       "name": "ground_crack_disc",
-      "file": "build/vfxshells/ground_crack_disc.obj",
+      "file": "build/shells/ground_crack_disc.obj",
       "assetId": "",
       "tris": 576,
       "verts": 185,
@@ -120,11 +141,14 @@
       ],
       "uvScrollAxis": "none",
       "doubleSided": true,
-      "pivot": "center"
+      "pivot": "center",
+      "obj": "build/shells/ground_crack_disc.obj",
+      "glb": "build/shells/ground_crack_disc.glb",
+      "fbx": "build/shells/ground_crack_disc.fbx"
     },
     "slash_double_arc": {
       "name": "slash_double_arc",
-      "file": "build/vfxshells/slash_double_arc.obj",
+      "file": "build/shells/slash_double_arc.obj",
       "assetId": "",
       "tris": 912,
       "verts": 301,
@@ -135,11 +159,14 @@
       ],
       "uvScrollAxis": "u",
       "doubleSided": true,
-      "pivot": "center"
+      "pivot": "center",
+      "obj": "build/shells/slash_double_arc.obj",
+      "glb": "build/shells/slash_double_arc.glb",
+      "fbx": "build/shells/slash_double_arc.fbx"
     },
     "slash_thrust_lance": {
       "name": "slash_thrust_lance",
-      "file": "build/vfxshells/slash_thrust_lance.obj",
+      "file": "build/shells/slash_thrust_lance.obj",
       "assetId": "",
       "tris": 1344,
       "verts": 400,
@@ -150,11 +177,14 @@
       ],
       "uvScrollAxis": "v",
       "doubleSided": true,
-      "pivot": "base"
+      "pivot": "base",
+      "obj": "build/shells/slash_thrust_lance.obj",
+      "glb": "build/shells/slash_thrust_lance.glb",
+      "fbx": "build/shells/slash_thrust_lance.fbx"
     },
     "beam_cylinder_ribbed": {
       "name": "beam_cylinder_ribbed",
-      "file": "build/vfxshells/beam_cylinder_ribbed.obj",
+      "file": "build/shells/beam_cylinder_ribbed.obj",
       "assetId": "",
       "tris": 2048,
       "verts": 561,
@@ -165,11 +195,14 @@
       ],
       "uvScrollAxis": "v",
       "doubleSided": true,
-      "pivot": "base"
+      "pivot": "base",
+      "obj": "build/shells/beam_cylinder_ribbed.obj",
+      "glb": "build/shells/beam_cylinder_ribbed.glb",
+      "fbx": "build/shells/beam_cylinder_ribbed.fbx"
     },
     "shockwave_torus": {
       "name": "shockwave_torus",
-      "file": "build/vfxshells/shockwave_torus.obj",
+      "file": "build/shells/shockwave_torus.obj",
       "assetId": "",
       "tris": 1728,
       "verts": 481,
@@ -180,11 +213,14 @@
       ],
       "uvScrollAxis": "u",
       "doubleSided": true,
-      "pivot": "center"
+      "pivot": "center",
+      "obj": "build/shells/shockwave_torus.obj",
+      "glb": "build/shells/shockwave_torus.glb",
+      "fbx": "build/shells/shockwave_torus.fbx"
     },
     "ground_crater_bowl": {
       "name": "ground_crater_bowl",
-      "file": "build/vfxshells/ground_crater_bowl.obj",
+      "file": "build/shells/ground_crater_bowl.obj",
       "assetId": "",
       "tris": 1440,
       "verts": 407,
@@ -195,11 +231,14 @@
       ],
       "uvScrollAxis": "v",
       "doubleSided": true,
-      "pivot": "center"
+      "pivot": "center",
+      "obj": "build/shells/ground_crater_bowl.obj",
+      "glb": "build/shells/ground_crater_bowl.glb",
+      "fbx": "build/shells/ground_crater_bowl.fbx"
     },
     "impact_starburst": {
       "name": "impact_starburst",
-      "file": "build/vfxshells/impact_starburst.obj",
+      "file": "build/shells/impact_starburst.obj",
       "assetId": "",
       "tris": 336,
       "verts": 224,
@@ -210,11 +249,14 @@
       ],
       "uvScrollAxis": "v",
       "doubleSided": true,
-      "pivot": "center"
+      "pivot": "center",
+      "obj": "build/shells/impact_starburst.obj",
+      "glb": "build/shells/impact_starburst.glb",
+      "fbx": "build/shells/impact_starburst.fbx"
     },
     "energy_sphere_layered": {
       "name": "energy_sphere_layered",
-      "file": "build/vfxshells/energy_sphere_layered.obj",
+      "file": "build/shells/energy_sphere_layered.obj",
       "assetId": "",
       "tris": 1920,
       "verts": 550,
@@ -225,11 +267,14 @@
       ],
       "uvScrollAxis": "u",
       "doubleSided": true,
-      "pivot": "center"
+      "pivot": "center",
+      "obj": "build/shells/energy_sphere_layered.obj",
+      "glb": "build/shells/energy_sphere_layered.glb",
+      "fbx": "build/shells/energy_sphere_layered.fbx"
     },
     "wind_ribbon_wrap": {
       "name": "wind_ribbon_wrap",
-      "file": "build/vfxshells/wind_ribbon_wrap.obj",
+      "file": "build/shells/wind_ribbon_wrap.obj",
       "assetId": "",
       "tris": 768,
       "verts": 297,
@@ -240,7 +285,10 @@
       ],
       "uvScrollAxis": "u",
       "doubleSided": true,
-      "pivot": "base"
+      "pivot": "base",
+      "obj": "build/shells/wind_ribbon_wrap.obj",
+      "glb": "build/shells/wind_ribbon_wrap.glb",
+      "fbx": "build/shells/wind_ribbon_wrap.fbx"
     }
   }
 }

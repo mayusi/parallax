@@ -61,11 +61,11 @@ def _build_meshpart_node(name: str, entry: dict[str, Any]) -> dict[str, Any]:
             "MeshId": _format_mesh_id(entry.get("assetId")),
             "Size": size,
             "DoubleSided": bool(entry.get("doubleSided", True)),
-            "Attributes": {
-                "Pivot": str(entry.get("pivot", "center")),
-                "UvScrollAxis": str(entry.get("uvScrollAxis", "v")),
-                "Triangles": int(entry.get("tris", 0)),
-            },
+        },
+        "Attributes": {
+            "Pivot": str(entry.get("pivot", "center")),
+            "UvScrollAxis": str(entry.get("uvScrollAxis", "v")),
+            "Triangles": int(entry.get("tris", 0)),
         },
     }
 
@@ -141,26 +141,80 @@ def validate_rojo_shell_model(
     return problems
 
 
+def verify_shell_ids(
+    model: dict[str, Any],
+    expected_shells: tuple[str, ...] = CANONICAL_SHELL_NAMES,
+) -> dict[str, Any]:
+    """Inspect how many of the 16 canonical shells have populated rbxassetid:// MeshIds."""
+    children = model.get("Children") if isinstance(model, dict) and isinstance(model.get("Children"), list) else []
+    by_name: dict[str, dict[str, Any]] = {
+        ch["Name"]: ch for ch in children if isinstance(ch, dict) and isinstance(ch.get("Name"), str)
+    }
+    uploaded: dict[str, str] = {}
+    missing: list[str] = []
+    for name in expected_shells:
+        ch = by_name.get(name)
+        props = ch.get("Properties") if isinstance(ch, dict) and isinstance(ch.get("Properties"), dict) else {}
+        mesh_id = str(props.get("MeshId") or "").strip()
+        if mesh_id.startswith("rbxassetid://") and len(mesh_id) > len("rbxassetid://"):
+            uploaded[name] = mesh_id
+        else:
+            missing.append(name)
+    return {
+        "total": len(expected_shells),
+        "uploaded_count": len(uploaded),
+        "missing_ids": missing,
+        "uploaded_ids": uploaded,
+    }
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="manifest.py")
     parser.add_argument("--registry", default=os.path.join("assets", "effects", "_shells.json"))
     parser.add_argument("--out", default=None)
     parser.add_argument("--require-all", action="store_true")
+    parser.add_argument(
+        "--verify-ids",
+        action="store_true",
+        help="Report uploaded_count and missing_ids across the 16 canonical shells (warns without failing)",
+    )
+    parser.add_argument(
+        "--strict-publish",
+        action="store_true",
+        help="Fail non-zero if any canonical shell lacks a populated rbxassetid:// MeshId",
+    )
     ns = parser.parse_args(argv)
     model = emit_rojo_shell_model(ns.registry, out_path=ns.out, require_all_canonical=ns.require_all)
     problems = validate_rojo_shell_model(model)
+    warnings: list[str] = []
+    id_report: dict[str, Any] | None = None
+
+    if ns.verify_ids or ns.strict_publish:
+        id_report = verify_shell_ids(model)
+        if id_report["missing_ids"]:
+            msg = (
+                f"{id_report['uploaded_count']}/{id_report['total']} shells have rbxassetid:// MeshIds; "
+                f"missing {len(id_report['missing_ids'])}: {', '.join(id_report['missing_ids'])}"
+            )
+            if ns.strict_publish:
+                problems.append(msg)
+            else:
+                warnings.append(msg)
+
     ok = len(problems) == 0
-    print(
-        json.dumps(
-            {
-                "schema": 1,
-                "status": "pass" if ok else "fail",
-                "summary": f"emitted {len(model['Children'])} Rojo MeshPart(s)",
-                "problems": problems,
-                "out": ns.out,
-            }
-        )
-    )
+    payload: dict[str, Any] = {
+        "schema": 1,
+        "status": "pass" if ok else "fail",
+        "summary": f"emitted {len(model['Children'])} Rojo MeshPart(s)",
+        "problems": problems,
+        "warnings": warnings,
+        "out": ns.out,
+    }
+    if id_report is not None:
+        payload["uploaded_count"] = id_report["uploaded_count"]
+        payload["total_canonical"] = id_report["total"]
+        payload["missing_ids"] = id_report["missing_ids"]
+    print(json.dumps(payload))
     return 0 if ok else 1
 
 

@@ -76,31 +76,66 @@ return function()
 			check.equal(farLowFps.tier, "culled")
 		end)
 
-		test.case("VfxStage and Vfx wire part/attachment pooling, FPS EMA, and 4-tier LOD gating", function()
+		test.case("shouldStep throttles 60/30/15/0 Hz accumulators cleanly", function()
+			local dt = 1 / 60
+			local counts = { hero = 0, mid = 0, low = 0, culled = 0 }
+			local rates = { hero = 60, mid = 30, low = 15, culled = 0 }
+			for tier, rate in rates do
+				local accum = 0
+				for _ = 1, 60 do
+					local ok, nextAccum, effDt = VfxPool.shouldStep(rate, accum, dt)
+					accum = nextAccum
+					if ok then
+						counts[tier] += 1
+						check.is_true(effDt > 0)
+					else
+						check.equal(effDt, 0)
+					end
+				end
+			end
+			check.equal(counts.hero, 60)
+			check.equal(counts.mid, 30)
+			check.equal(counts.low, 15)
+			check.equal(counts.culled, 0)
+		end)
+
+		test.case("VfxStage and Vfx wire full zero-GC pools, FPS EMA, and 4-tier LOD stepRate throttling", function()
 			local stage = fs.readFile("src/kit/VfxStage.luau")
 			local kit = fs.readFile("src/kit/Vfx.luau")
 			check.is_true(string.find(stage, "local partPool = VfxPool.new(", 1, true) ~= nil)
 			check.is_true(string.find(stage, "local attachmentPool = VfxPool.new(", 1, true) ~= nil)
+			check.is_true(string.find(stage, "local emitterPool = VfxPool.new(", 1, true) ~= nil)
+			check.is_true(string.find(stage, "local lightPool = VfxPool.new(", 1, true) ~= nil)
+			check.is_true(string.find(stage, "local beamPool = VfxPool.new(", 1, true) ~= nil)
 			check.is_true(string.find(stage, "VfxPool.evaluateLOD(", 1, true) ~= nil)
+			check.is_true(string.find(stage, "VfxPool.shouldStep(lod.stepRate", 1, true) ~= nil)
 			check.is_true(string.find(stage, 'lod.tier == "culled" and not o.forceHero', 1, true) ~= nil)
 			check.is_true(string.find(stage, "lod.emitScale", 1, true) ~= nil)
 			check.is_true(string.find(stage, "lod.allowLights", 1, true) ~= nil)
 			check.is_true(string.find(stage, "lod.allowDistortion", 1, true) ~= nil)
 			check.is_true(string.find(stage, "fpsEma", 1, true) ~= nil)
-			-- Pooled attachments and parts are released BEFORE root:Destroy() (comments stripped)
+			-- poolStats exposes all 6 channels: parts, attachments, emitters, lights, beams, shells
+			check.is_true(string.find(stage, "emitters = emitterPool:stats(),", 1, true) ~= nil)
+			check.is_true(string.find(stage, "lights = lightPool:stats(),", 1, true) ~= nil)
+			check.is_true(string.find(stage, "beams = beamPool:stats(),", 1, true) ~= nil)
+			check.is_true(string.find(stage, "shells = VfxShells.stats(),", 1, true) ~= nil)
+			-- Pooled emitters, lights, beams, attachments, and parts are released BEFORE root:Destroy()
 			local stripped = {}
 			for line in string.gmatch(stage, "[^\n]+") do
 				local cut = string.find(line, "--", 1, true)
 				table.insert(stripped, if cut then string.sub(line, 1, cut - 1) else line)
 			end
 			local codeText = table.concat(stripped, "\n")
+			local relEmPos = string.find(codeText, "releasePooledEmitter(pe)", 1, true)
 			local relAttPos = string.find(codeText, "releasePooledAttachment(a)", 1, true)
 			local relPartPos = string.find(codeText, "releasePooledPart(p)", 1, true)
 			local rootDesPos = string.find(codeText, "root:Destroy()", 1, true)
 			check.is_true(
-				relAttPos ~= nil
+				relEmPos ~= nil
+					and relAttPos ~= nil
 					and relPartPos ~= nil
 					and rootDesPos ~= nil
+					and relEmPos < relAttPos
 					and relAttPos < relPartPos
 					and relPartPos < rootDesPos
 			)

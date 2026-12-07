@@ -2,6 +2,7 @@
 
 import json
 import os
+import struct
 import sys
 import tempfile
 import unittest
@@ -9,8 +10,10 @@ from unittest import mock
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.abspath(os.path.join(HERE, "..", "..", ".."))
+sys.path.insert(0, ROOT)
 sys.path.insert(0, os.path.join(HERE, "..", "..", "vfx"))
 import shell_library as SL  # noqa: E402
+from kit.engines.roblox.vfx import manifest as RM  # noqa: E402
 
 
 EXPECTED_SHELLS = (
@@ -108,6 +111,79 @@ class TestShellLibrary(unittest.TestCase):
                     manifest = json.load(fh)
                 self.assertEqual(manifest["shells"]["slash_crescent"]["fbx"], res2["fbx_exported"][0])
 
+    def test_generate_all_glb_and_fbx_and_preserve_asset_ids(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            out_dir = os.path.join(tmp, "shells")
+            reg_path = os.path.join(tmp, "_shells.json")
+
+            # Pre-seed an existing assetId to verify generate_all preserves it
+            os.makedirs(tmp, exist_ok=True)
+            with open(reg_path, "w", encoding="utf-8") as fh:
+                json.dump(
+                    {"schema": 1, "shells": {"slash_crescent": {"name": "slash_crescent", "assetId": "rbxassetid://123456789"}}},
+                    fh,
+                )
+
+            res = SL.generate_all(out_dir=out_dir, registry_path=reg_path, formats=("obj", "glb", "fbx"), use_blender=False)
+            self.assertEqual(res["status"], "pass", res)
+            self.assertEqual(len(res["glb_exported"]), 16)
+            self.assertEqual(len(res["fbx_exported"]), 16)
+
+            ver = SL.verify_registry(registry_path=reg_path)
+            self.assertEqual(ver["status"], "pass", ver)
+
+            with open(reg_path, encoding="utf-8") as fh:
+                manifest = json.load(fh)
+            self.assertEqual(manifest["shells"]["slash_crescent"]["assetId"], "rbxassetid://123456789")
+
+            for name in EXPECTED_SHELLS:
+                entry = manifest["shells"][name]
+                self.assertEqual(SL.validate_glb(entry["glb"]), [], name)
+                self.assertEqual(SL.validate_fbx(entry["fbx"]), [], name)
+
+                # Inspect GLB binary header + JSON chunk directly
+                raw = open(entry["glb"], "rb").read()
+                magic, version, total_len = struct.unpack_from("<4sII", raw, 0)
+                self.assertEqual(magic, b"glTF")
+                self.assertEqual(version, 2)
+                self.assertEqual(total_len, len(raw))
+                j_len, j_type = struct.unpack_from("<II", raw, 12)
+                self.assertEqual(j_type, 0x4E4F534A)
+                gltf = json.loads(raw[20 : 20 + j_len].decode("utf-8"))
+                pos_acc = gltf["accessors"][0]
+                self.assertEqual(pos_acc["count"], entry["verts"])
+                self.assertEqual(len(pos_acc["min"]), 3)
+                self.assertEqual(len(pos_acc["max"]), 3)
+                self.assertEqual(gltf["accessors"][3]["count"], entry["tris"] * 3)
+                self.assertTrue(gltf["materials"][0]["doubleSided"])
+
+    def test_manifest_verify_ids_and_strict_publish(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            out_dir = os.path.join(tmp, "shells")
+            reg_path = os.path.join(tmp, "_shells.json")
+            model_path = os.path.join(tmp, "VfxShells.model.json")
+            SL.generate_all(out_dir=out_dir, registry_path=reg_path, formats=("obj",))
+
+            # Missing IDs: --verify-ids passes with warning, --strict-publish fails non-zero
+            rc_warn = RM.main(["--registry", reg_path, "--out", model_path, "--require-all", "--verify-ids"])
+            self.assertEqual(rc_warn, 0)
+            rc_strict_fail = RM.main(["--registry", reg_path, "--require-all", "--strict-publish"])
+            self.assertEqual(rc_strict_fail, 1)
+
+            # Populate all 16 assetIds: --strict-publish passes with uploaded_count == 16
+            doc = json.load(open(reg_path, encoding="utf-8"))
+            for idx, name in enumerate(EXPECTED_SHELLS, start=1001):
+                doc["shells"][name]["assetId"] = f"rbxassetid://{idx}"
+            with open(reg_path, "w", encoding="utf-8") as fh:
+                json.dump(doc, fh)
+
+            model = RM.emit_rojo_shell_model(reg_path, out_path=model_path, require_all_canonical=True)
+            rep = RM.verify_shell_ids(model)
+            self.assertEqual(rep["uploaded_count"], 16)
+            self.assertEqual(rep["missing_ids"], [])
+            rc_strict_pass = RM.main(["--registry", reg_path, "--require-all", "--strict-publish"])
+            self.assertEqual(rc_strict_pass, 0)
+
     def test_repo_registry_contains_all_16_verified_shells(self):
         reg_path = os.path.join(ROOT, "assets", "effects", "_shells.json")
         self.assertTrue(os.path.isfile(reg_path))
@@ -115,6 +191,15 @@ class TestShellLibrary(unittest.TestCase):
             manifest = json.load(fh)
         for name in EXPECTED_SHELLS:
             self.assertIn(name, manifest["shells"])
+            entry = manifest["shells"][name]
+            self.assertIn("glb", entry)
+            self.assertIn("fbx", entry)
+            self.assertEqual(SL.validate_glb(os.path.join(ROOT, entry["glb"])), [], name)
+            self.assertEqual(SL.validate_fbx(os.path.join(ROOT, entry["fbx"])), [], name)
+        model_path = os.path.join(ROOT, "src", "vfx", "VfxShells.model.json")
+        self.assertTrue(os.path.isfile(model_path))
+        model = json.load(open(model_path, encoding="utf-8"))
+        self.assertEqual(RM.validate_rojo_shell_model(model), [])
 
 
 if __name__ == "__main__":

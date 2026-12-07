@@ -635,7 +635,7 @@ local function postStack(job: any): () -> ()
 		local effectGrade = false
 		for _, e in Lighting:GetChildren() do
 			if
-				(e.Name == "KitVfxStage" or e.Name == "KitVfxImpact")
+				(e.Name == "KitVfxStage" or e.Name == "KitVfxImpact" or e.Name == "KitVfxPostCC")
 				and e:IsA("ColorCorrectionEffect")
 				and e.Enabled
 			then
@@ -807,6 +807,37 @@ local function soundShim(ids: any): any
 	}
 end
 
+local function mountShells(kit: Instance, job: any): any?
+	local mod = kit:FindFirstChild("VfxShells")
+	if not mod then
+		return nil
+	end
+	local ok, VfxShells = pcall(function()
+		return (require :: any)(mod)
+	end)
+	if not ok or type(VfxShells) ~= "table" then
+		return nil
+	end
+	local shellsFolder: Instance? = nil
+	if job and typeof(job.shellsFolder) == "Instance" then
+		shellsFolder = job.shellsFolder
+	elseif job and type(job.shellsFolder) == "string" and job.shellsFolder ~= "" then
+		shellsFolder = ReplicatedStorage:FindFirstChild(job.shellsFolder) or kit:FindFirstChild(job.shellsFolder)
+	end
+	if not shellsFolder then
+		shellsFolder = ReplicatedStorage:FindFirstChild("VfxShells")
+			or kit:FindFirstChild("VfxShells")
+			or (function(): Instance?
+				local vfxDir = ReplicatedStorage:FindFirstChild("vfx")
+				return if vfxDir then vfxDir:FindFirstChild("VfxShells") else nil
+			end)()
+	end
+	if shellsFolder and type(VfxShells.setFolder) == "function" then
+		VfxShells.setFolder(shellsFolder)
+	end
+	return VfxShells
+end
+
 local function cache(folder: Instance, name: string, text: string)
 	local sv = Instance.new("StringValue")
 	sv.Name = name
@@ -826,6 +857,7 @@ local function replay(vname: string?): string
 	local preset = Bridge.decode((folder:FindFirstChild("PresetJson") :: StringValue).Value)
 	local textures = Bridge.decode((folder:FindFirstChild("TexturesJson") :: StringValue).Value)
 	local job = Bridge.decode((folder:FindFirstChild("JobJson") :: StringValue).Value)
+	mountShells(kit :: Instance, job)
 	stopSounds()
 	local anchors, pose, origin = stageScene(job)
 	local camera = Workspace.CurrentCamera
@@ -906,6 +938,7 @@ local function run(jobText: string): string
 	local kit = (placeKit :: Instance):Clone()
 	kit.Parent = folder
 	local VfxStage = (require :: any)(kit:FindFirstChild("VfxStage"))
+	local VfxShells = mountShells(kit, job)
 	local preset = job.presetDoc
 	if type(job.evolve) == "table" then -- an evolve variant (kit vfx evolve): over the preset's own overlay, this run
 		local baseOverlay = if type(preset.overlay) == "table" then preset.overlay else {}
@@ -1093,6 +1126,12 @@ local function run(jobText: string): string
 		local final = table.clone(base)
 		final.status = if ok and #grabs > 0 then "pass" else "fail"
 		final.grabs = grabs
+		if VfxShells and type(VfxShells.stats) == "function" then
+			final.shells = VfxShells.stats()
+		end
+		if type(VfxStage.poolStats) == "function" then
+			final.pools = VfxStage.poolStats()
+		end
 		final.summary = if ok
 			then `booth {job.name}: {#grabs} picture(s) signalled in {#views} view(s)` .. (if stale
 				then "; " .. stale

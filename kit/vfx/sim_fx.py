@@ -532,9 +532,13 @@ def _render_liquid_fresnel_frame(
     order = np.argsort(depth)
     for idx in order:
         d = float(depth[idx])
+        if not (math.isfinite(d) and math.isfinite(float(rx[idx])) and math.isfinite(float(py_cam[idx]))):
+            continue
         persp = 1.0 / max(0.55, 1.35 - 0.28 * d)
         sx_f = (rx[idx] * scale_xy * persp + 0.5) * (cell - 1)
         sy_f = (y_bias - py_cam[idx] * scale_xy * persp) * (cell - 1)
+        if not (math.isfinite(sx_f) and math.isfinite(sy_f)):
+            continue
         r_px = max(1.8, float(radii[idx]) * cell * persp)
         ir = int(math.ceil(r_px))
         x0 = max(0, int(math.floor(sx_f)) - ir)
@@ -623,22 +627,23 @@ def bake_water_spray(
     view_cells: dict[int, list[np.ndarray]] = {yaw: [] for yaw in IMPOSTOR_VIEWS}
     seq_frames: list[list[float]] = []
 
-    dt = 0.04
-    c2 = 1.8
+    # CFL-stable explicit 2D wave parameters: sqrt(c2) * dt / dx = 0.49 < 0.707
+    dt = 0.014
+    c2 = 1.2
     dx = 1.0 / n
     breakaway_count = 0
 
     for _f in range(frames):
-        for _ in range(3):
+        for _ in range(5):
             p = np.pad(h, 1, mode="edge")
             lap = (p[:-2, 1:-1] + p[2:, 1:-1] + p[1:-1, :-2] + p[1:-1, 2:] - 4.0 * h) / (dx * dx)
-            acc = c2 * lap - 0.35 * v
-            v += acc * dt
-            h += v * dt
+            acc = c2 * lap - 0.42 * v
+            v = np.clip(v + acc * dt, -6.0, 6.0)
+            h = np.clip(h + v * dt, -1.2, 1.2)
 
             gx, gy = np.gradient(h)
             steepness = np.sqrt(gx * gx + gy * gy)
-            crest = (steepness > 0.032) & (v > 0.10)
+            crest = (steepness > 0.025) & (np.abs(v) > 0.08)
             if np.any(crest):
                 foam[crest] = np.clip(foam[crest] + 0.45, 0.0, 1.0)
                 ys, xs = np.where(crest)

@@ -12,7 +12,9 @@ from PIL import Image
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, "..", "..", "vfx"))
+import liquid as LQ  # noqa: E402
 import sim_fx as SF  # noqa: E402
+import water as WT  # noqa: E402
 
 
 class TestSimFx(unittest.TestCase):
@@ -135,6 +137,22 @@ class TestSimFx(unittest.TestCase):
                 res2 = SF.bake_water_spray("cycles_ok", tmp, frames=4, cell=24, use_blender=True)
                 self.assertEqual(res2["metrics"]["renderer"], "blender_cycles")
                 self.assertTrue(os.path.isfile(res2["outputs"]["spray_sheet"]))
+
+    def test_water_and_liquid_v3_3d_delegation_hooks(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            w_dir = os.path.join(tmp, "water")
+            w_res = WT.bake_v3_spray("wave_crest", out_dir=w_dir, frames=6, cell=24)
+            self.assertGreater(w_res["metrics"]["breakaway_droplets"], 0)
+            self.assertEqual(set(w_res["outputs"]["views"].keys()), {"0", "90", "180", "270"})
+            self.assertEqual(WT.main(["wave_cli", "--v3", "--out-dir", w_dir, "--frames", "6", "--cell", "24"]), 0)
+            self.assertTrue(os.path.isfile(os.path.join(w_dir, "wave_cli_spray.png")))
+
+            l_dir = os.path.join(tmp, "liquid")
+            l_res = LQ.bake_v3_crown_3d("splash_crown", out_dir=l_dir, frames=6, cell=24)
+            self.assertGreater(l_res["metrics"]["z_depth_span"], 0.5)
+            self.assertEqual(set(l_res["outputs"]["views"].keys()), {"0", "90", "180", "270"})
+            self.assertEqual(LQ.main(["crown_cli", "--v3", "--out-dir", l_dir, "--frames", "6", "--cell", "24"]), 0)
+            self.assertTrue(os.path.isfile(os.path.join(l_dir, "crown_cli.seq.json")))
 
 
 if __name__ == "__main__":

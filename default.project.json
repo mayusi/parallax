@@ -6,6 +6,9 @@
       "$className": "ReplicatedStorage",
       "kit": {
         "$path": "src/kit"
+      },
+      "VfxShells": {
+        "$path": "src/vfx/VfxShells.model.json"
       }
     },
     "ServerScriptService": {

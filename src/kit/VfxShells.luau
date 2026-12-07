@@ -2,6 +2,9 @@
 -- Works in 100% of published Roblox games without EditableMesh or "Allow Mesh & Image APIs".
 -- Layers without per-vertex deformation (wobble / sweep / seq) route here first; VfxMesh.build()
 -- remains the fallback only when vertex deformation is required or a static template is absent.
+-- Each shell name is backed by a zero-GC VfxPool so repeat casts reuse idle MeshPart clones.
+local VfxPool = require("./VfxPool")
+
 local VfxShells = {}
 
 export type BuiltShell = {
@@ -54,14 +57,101 @@ VfxShells.SHELL_SPECS = {
 	wind_ribbon_wrap = { pivot = "base", uvScrollAxis = "u", native = { 1.9845, 1.4, 1.9304 } },
 }
 
+local DEFAULT_POOL_CAP = 16
+local poolCap = DEFAULT_POOL_CAP
 local templates: { [string]: any } = {}
 local templateFolder: any = nil
+local shellPools: { [string]: any } = {}
+local poolNatives: { [string]: any } = {}
 local stats = {
 	acquired = 0,
 	released = 0,
 	staticHits = 0,
 	fallbacks = 0,
+	poolHits = 0,
+	poolMisses = 0,
 }
+
+local function destroyPart(part: any)
+	if type(part) == "table" and type(part.Destroy) == "function" then
+		part:Destroy()
+	elseif type(part) ~= "table" and part ~= nil then
+		pcall(function()
+			part:Destroy()
+		end)
+	end
+end
+
+local function resetShellPart(part: any, native: any)
+	if part == nil then
+		return
+	end
+	pcall(function()
+		part.Parent = nil
+	end)
+	pcall(function()
+		part.Anchored = true
+		part.CanCollide = false
+		part.CanQuery = false
+		part.CanTouch = false
+		part.CastShadow = false
+		part.Massless = true
+		part.Transparency = 1
+		part.Reflectance = 0
+		if native ~= nil then
+			part.Size = native
+		end
+		if typeof ~= nil and CFrame ~= nil then
+			part.CFrame = CFrame.identity
+		end
+		if typeof ~= nil and Color3 ~= nil then
+			part.Color = Color3.new(1, 1, 1)
+		end
+		if typeof ~= nil and Enum ~= nil and Enum.Material ~= nil then
+			part.Material = Enum.Material.SmoothPlastic
+		end
+	end)
+	pcall(function()
+		local sa = if type(part) == "table"
+			then part.surfaceAppearance
+			else part:FindFirstChildOfClass("SurfaceAppearance")
+		if sa ~= nil then
+			if typeof ~= nil and Color3 ~= nil then
+				sa.EmissiveTint = Color3.new(1, 1, 1)
+				sa.Color = Color3.new(1, 1, 1)
+			end
+			sa.EmissiveStrength = 0
+		end
+	end)
+	pcall(function()
+		local list = if type(part) == "table" and type(part.textures) == "table"
+			then part.textures
+			else part:GetChildren()
+		for _, ch in list do
+			if type(ch) == "table" or (ch.IsA and ch:IsA("Texture")) then
+				pcall(function()
+					ch.OffsetStudsU = 0
+					ch.OffsetStudsV = 0
+				end)
+			end
+		end
+	end)
+	if type(part) == "table" then
+		part._scrollU = 0
+		part._scrollV = 0
+		part._cellCol = nil
+		part._cellRow = nil
+		part._cellIndex = nil
+	end
+end
+
+local function clearPools()
+	for _, pool in shellPools do
+		pool:clear()
+	end
+	table.clear(shellPools)
+	table.clear(poolNatives)
+end
 
 local function toVec3(x: number, y: number, z: number): any
 	if typeof ~= nil and Vector3 ~= nil then
@@ -114,21 +204,41 @@ end
 
 function VfxShells.register(map: { [string]: any })
 	for name, tmpl in map do
+		if shellPools[name] ~= nil then
+			shellPools[name]:clear()
+			shellPools[name] = nil
+			poolNatives[name] = nil
+		end
 		templates[name] = tmpl
 	end
 end
 
 function VfxShells.setFolder(folder: any)
+	if templateFolder ~= folder then
+		clearPools()
+	end
 	templateFolder = folder
 end
 
+function VfxShells.setPoolCap(cap: number)
+	local nextCap = math.max(0, math.floor(cap))
+	if nextCap ~= poolCap then
+		clearPools()
+		poolCap = nextCap
+	end
+end
+
 function VfxShells.clear()
+	clearPools()
 	table.clear(templates)
 	templateFolder = nil
+	poolCap = DEFAULT_POOL_CAP
 	stats.acquired = 0
 	stats.released = 0
 	stats.staticHits = 0
 	stats.fallbacks = 0
+	stats.poolHits = 0
+	stats.poolMisses = 0
 end
 
 function VfxShells.resolveName(el: any): string?
@@ -167,20 +277,52 @@ function VfxShells.recordFallback()
 	stats.fallbacks += 1
 end
 
+local function getShellPool(name: string, entry: any): any
+	local pool = shellPools[name]
+	if pool ~= nil then
+		return pool
+	end
+	local spec = VfxShells.SHELL_SPECS[name]
+	local fallbackNative = if spec then toVec3(spec.native[1], spec.native[2], spec.native[3]) else toVec3(1, 1, 1)
+	local newPool = VfxPool.new(function()
+		local part, native = cloneFrom(entry)
+		if native ~= nil then
+			poolNatives[name] = native
+		elseif poolNatives[name] == nil then
+			poolNatives[name] = fallbackNative
+		end
+		return part
+	end, function(part: any)
+		resetShellPart(part, poolNatives[name] or fallbackNative)
+	end, poolCap, destroyPart)
+	shellPools[name] = newPool
+	return newPool
+end
+
 function VfxShells.acquire(name: string, opts: any?): (BuiltShell?, string?)
 	local entry = lookupTemplate(name)
 	if entry == nil then
 		return nil, `no static shell template registered for "{name}"`
 	end
-	local part, native = cloneFrom(entry)
+	local pool = getShellPool(name, entry)
+	local before = pool:stats()
+	local part = pool:acquire()
 	if not part then
 		return nil, `failed to instantiate static shell "{name}"`
 	end
+	local after = pool:stats()
+	if after.hits > before.hits then
+		stats.poolHits += 1
+	else
+		stats.poolMisses += 1
+	end
 
 	local spec = VfxShells.SHELL_SPECS[name]
+	local native = poolNatives[name]
 	if native == nil then
 		local ns = if spec then spec.native else { 1, 1, 1 }
 		native = toVec3(ns[1], ns[2], ns[3])
+		poolNatives[name] = native
 	end
 
 	pcall(function()
@@ -341,12 +483,16 @@ function VfxShells.acquire(name: string, opts: any?): (BuiltShell?, string?)
 		end
 		destroyed = true
 		stats.released += 1
-		if type(part) == "table" and type(part.Destroy) == "function" then
-			part:Destroy()
-		elseif type(part) ~= "table" then
+		if swappedSurface ~= nil then
 			pcall(function()
-				part:Destroy()
+				swappedSurface:Destroy()
 			end)
+			swappedSurface = nil
+		end
+		if shellPools[name] == pool then
+			pool:release(part)
+		else
+			destroyPart(part)
 		end
 	end
 
@@ -361,12 +507,37 @@ function VfxShells.acquire(name: string, opts: any?): (BuiltShell?, string?)
 		nil
 end
 
+function VfxShells.poolStats()
+	local hits, misses, active, idle, evicted = 0, 0, 0, 0, 0
+	for _, pool in shellPools do
+		local st = pool:stats()
+		hits += st.hits
+		misses += st.misses
+		active += st.active
+		idle += st.idle
+		evicted += st.evicted
+	end
+	return {
+		hits = hits,
+		misses = misses,
+		active = active,
+		idle = idle,
+		evicted = evicted,
+		cap = poolCap,
+	}
+end
+
 function VfxShells.stats()
+	local ps = VfxShells.poolStats()
 	return {
 		acquired = stats.acquired,
 		released = stats.released,
 		staticHits = stats.staticHits,
 		fallbacks = stats.fallbacks,
+		poolHits = stats.poolHits,
+		poolMisses = stats.poolMisses,
+		active = ps.active,
+		idle = ps.idle,
 	}
 end
 

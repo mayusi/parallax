@@ -163,4 +163,24 @@ function VfxPool.evaluateLOD(
 	}
 end
 
+-- Step-rate throttle helper matching evaluateLOD().stepRate (60 / 30 / 15 / 0 Hz).
+-- Returns (shouldUpdate, nextAccum, effectiveDt):
+--   - stepRate <= 0 ("culled"): short-circuits visual layer updates
+--   - stepRate >= 60 ("hero"): updates every frame with exact dt
+--   - 30 / 15 Hz ("mid" / "low"): accumulates dt and steps at 1/stepRate intervals
+function VfxPool.shouldStep(stepRate: number, accum: number, dt: number): (boolean, number, number)
+	if stepRate <= 0 then
+		return false, 0, 0
+	end
+	if stepRate >= 60 then
+		return true, 0, dt
+	end
+	local interval = 1 / stepRate
+	local nextAccum = accum + math.max(0, dt)
+	if nextAccum >= interval - 1e-6 then
+		return true, math.max(0, nextAccum - interval), nextAccum
+	end
+	return false, nextAccum, 0
+end
+
 return VfxPool

@@ -1,0 +1,542 @@
+// layers/world.js — beam, decal, light, debris, trail, swarm, lens, crater, and world environment layers.
+import * as THREE from "/lib/vendor/three.module.js";
+import { numAt, colorAt, vecAt, rangeRand, ease, mulberry } from "../curves.js";
+import { TAU, DEG, v3, hashName, BASE_SHAPES, toonRamp } from "../pov.js";
+import { CAL, texture } from "./sprite.js";
+
+const worldRules = { SHAPES: BASE_SHAPES };
+export function configureWorldRules(rules) { Object.assign(worldRules, rules); }
+
+// ---------------------------------------------------------------- beams: a ribbon strip; texture V runs along the beam
+export class BeamLayer {
+  constructor(player, el) {
+    this.p = player; this.el = el; this.rng = mulberry(player.seed + hashName(el.name));
+    const copies = Math.max(1, el.copies || 1), plane = el.plane || "camera";
+    this.plane = plane; this.copies = copies;
+    this.strips = [];
+    const tex = texture(player.bundle, el.texture);
+    for (let c = 0; c < copies; c++) {
+      const jitter = (el.jitter || 0) * player.scale;
+      const off = new THREE.Vector3(this.rng() * 2 - 1, this.rng() * 2 - 1, this.rng() * 2 - 1).multiplyScalar(jitter);
+      const speed = rangeRand(el.textureSpeed == null ? 1 : el.textureSpeed, this.rng);
+      const faces = plane === "camera" ? [0] : [1, -1];
+      for (const face of faces) {
+        // soft ends fade the vertex rows near each end: a 1-segment strip has ONLY end rows, so it drew nothing at all
+        // (Roblox fades along the length with a sequence, whatever the segments: a straight beam gets >= 8 rows here)
+        // (only a STRAIGHT beam: a curved one keeps its segments - Roblox's Beam.Segments draws that polyline in game)
+        const straight = !el.curve || (el.curve[0] === 0 && el.curve[1] === 0);
+        const segs = Math.max(el.segments || 10, el.softEnds === 0 || !straight ? 1 : 8);
+        const geo = new THREE.BufferGeometry();
+        const n = (segs + 1) * 2;
+        geo.setAttribute("position", new THREE.BufferAttribute(new Float32Array(n * 3), 3));
+        geo.setAttribute("uv", new THREE.BufferAttribute(new Float32Array(n * 2), 2));
+        const idx = [];
+        for (let i = 0; i < segs; i++) { const a = i * 2; idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); }
+        geo.setIndex(idx);
+        const mat = new THREE.MeshBasicMaterial({ map: tex, transparent: true, depthWrite: false, side: THREE.DoubleSide,
+          blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, color: 0xffffff });
+        mat.onBeforeCompile = (sh) => { // premultiplied output + per-vertex alpha along the length + brightness
+          sh.uniforms.uBright = this.uBright = this.uBright || { value: 1 };
+          sh.uniforms.uLE = { value: el.lightEmission == null ? 1 : el.lightEmission };
+          sh.vertexShader = sh.vertexShader.replace("#include <common>", "#include <common>\nattribute float aAlpha; varying float vAlpha;").replace("#include <uv_vertex>", "#include <uv_vertex>\nvAlpha = aAlpha;");
+          sh.fragmentShader = sh.fragmentShader.replace("#include <common>", "#include <common>\nuniform float uBright; uniform float uLE; varying float vAlpha;")
+            .replace("#include <dithering_fragment>", "#include <dithering_fragment>\n float a = gl_FragColor.a * vAlpha; gl_FragColor = vec4(gl_FragColor.rgb * uBright * a, a * (1.0 - clamp(uLE, 0.0, 1.0)));");
+        };
+        geo.setAttribute("aAlpha", new THREE.BufferAttribute(new Float32Array(n), 1));
+        const mesh = new THREE.Mesh(geo, mat); mesh.frustumCulled = false; mesh.renderOrder = 20 + (el.zOffset || 0) + c * (el.zStep || 0.05);
+        mesh.visible = false; player.scene.add(mesh);
+        this.strips.push({ mesh, geo, mat, off, face, copy: c, speed, segs, scroll: 0 });
+      }
+    }
+  }
+  update(t, dt, frozen) {
+    const el = this.el, p = this.p;
+    const at = el.at || 0, life = Math.max(el.life || 1, 1e-3);
+    const u = (t - at) / life, alive = t >= at && u <= 1;
+    for (const s of this.strips) s.mesh.visible = alive;
+    if (!alive) return 0;
+    const p0 = p.worldPoint(el.from), p1 = p.worldPoint(el.to);
+    const grow = el.grow ? ease((t - at) / el.grow, el.growEase) : 1;
+    const w = numAt(el.width == null ? 1 : el.width, u, 1) * p.scale;
+    const vis = 1 - numAt(el.fade, u, 0);
+    const bright = numAt(el.brightness, u, 1);
+    const taper = el.taper || [1, 1];
+    const col = colorAt(el.color, 0, p.palette);
+    let dir = new THREE.Vector3().subVectors(p1, p0); if (dir.length() < 1e-4) dir.set(0, 0, 1); dir.normalize();
+    const camDir = new THREE.Vector3();
+    for (const s of this.strips) {
+      const k = this.copies > 1 ? s.copy / (this.copies - 1) : 0;
+      const wk = 1 + (el.widthSpread || 0) * (k - 0.5) * 2;
+      const q0 = p0.clone().addScaledVector(s.off, 0.25), q1 = p0.clone().lerp(p1, grow).add(s.off);
+      // width direction: camera-facing ribbon, or the wall's vY (up) / flat (sideways)
+      let wdir;
+      if (this.plane === "camera") { camDir.subVectors(p.camera.position, q0.clone().lerp(q1, 0.5)); wdir = new THREE.Vector3().crossVectors(dir, camDir).normalize(); if (wdir.length() < 1e-4) wdir.set(0, 1, 0); }
+      else if (this.plane === "flat") { wdir = new THREE.Vector3().crossVectors(dir, new THREE.Vector3(0, 1, 0)); if (wdir.length() < 1e-4) wdir.set(1, 0, 0); wdir.normalize(); }
+      else { const w0 = Math.abs(dir.y) < 0.95 ? new THREE.Vector3(0, 1, 0) : new THREE.Vector3(1, 0, 0); wdir = w0.clone().addScaledVector(dir, -dir.dot(w0)).normalize(); }
+      const pos = s.geo.attributes.position.array, uv = s.geo.attributes.uv.array, al = s.geo.attributes.aAlpha.array;
+      const len = q0.distanceTo(q1);
+      if (!frozen) s.scroll += s.speed * dt;
+      const reps = (el.textureMode || "Wrap") === "Wrap" ? len / ((el.textureLength || 10) * p.scale) : 1;
+      const cv = el.curve || [0, 0], cax = el.curveAxis ? new THREE.Vector3(el.curveAxis[0], el.curveAxis[1], el.curveAxis[2]).normalize() : (s.face === 0 ? new THREE.Vector3(1, 0, 0) : dir.clone());
+      const b1 = q0.clone().addScaledVector(cax, cv[0] * p.scale), b2 = q1.clone().addScaledVector(cax, -cv[1] * p.scale), curved = cv[0] !== 0 || cv[1] !== 0;
+      for (let i = 0; i <= s.segs; i++) {
+        const f = i / s.segs;
+        const c = curved ? q0.clone().multiplyScalar((1 - f) ** 3).addScaledVector(b1, 3 * (1 - f) ** 2 * f).addScaledVector(b2, 3 * (1 - f) * f * f).addScaledVector(q1, f ** 3) : q0.clone().lerp(q1, f);
+        const ww = w * (taper[0] + (taper[1] - taper[0]) * f) * wk;
+        const a = c.clone().addScaledVector(wdir, -ww / 2), b = c.clone().addScaledVector(wdir, ww / 2);
+        pos.set([a.x, a.y, a.z, b.x, b.y, b.z], i * 6);
+        // Roblox: the texture's vertical axis runs along the beam (TextureSpeed scrolls it)
+        const v = f * reps - s.scroll;
+        uv.set([0, v, 1, v], i * 4);
+        const tr = numAt(el.transparency == null ? 0 : el.transparency, f, 0);
+        const se = el.softEnds == null ? 0.12 : el.softEnds; // soft ends: no flat cap at either end of a beam
+        const endK = se > 0 ? Math.min(1, f / se) * Math.min(1, (1 - f) / se) : 1;
+        al[i * 2] = al[i * 2 + 1] = (1 - tr) * vis * endK * endK * (3 - 2 * endK);
+      }
+      s.geo.attributes.position.needsUpdate = s.geo.attributes.uv.needsUpdate = s.geo.attributes.aAlpha.needsUpdate = true;
+      s.mat.color.copy(col);
+      if (this.uBright) this.uBright.value = bright * CAL.beam;
+    }
+    return 0;
+  }
+  dispose() { for (const s of this.strips) { this.p.scene.remove(s.mesh); s.geo.dispose(); s.mat.dispose(); } }
+}
+
+// ---------------------------------------------------------------- decals, lights, debris, trail, swarm, lens, crater, world
+export class DecalLayer {
+  constructor(player, el) {
+    this.p = player; this.el = el;
+    this.mat = new THREE.MeshBasicMaterial({ map: texture(player.bundle, el.texture), transparent: true, depthWrite: false, blending: THREE.NormalBlending, color: 0xffffff });
+    this.mesh = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), this.mat); this.mesh.rotation.x = -Math.PI / 2; this.mesh.visible = false; this.mesh.renderOrder = 5; player.scene.add(this.mesh);
+  }
+  update(t) {
+    const el = this.el, p = this.p, at = el.at || 0, life = Math.max(el.life || 1, 1e-3), u = (t - at) / life, alive = t >= at && u <= 1;
+    this.mesh.visible = alive; if (!alive) return 0;
+    const sz = vecAt(el.size == null ? 10 : el.size, u).multiplyScalar(p.scale);
+    const rot = el.rotate || [0, 0, 0];
+    const pos = p.worldPoint(el.point || [0, 0, 0]);
+    this.mesh.position.set(pos.x, pos.y + 0.05, pos.z);
+    this.mesh.rotation.set(-Math.PI / 2, 0, -(rot[1] || 0) * DEG);
+    this.mesh.scale.set(sz.x, sz.z, 1);
+    const g = numAt(el.glow, u, 1);
+    this.mat.color.copy(colorAt(el.color, u, p.palette)).multiplyScalar(Math.min(g, 6));
+    this.mat.opacity = 1 - numAt(el.transparency, u, 0);
+    return 0;
+  }
+  dispose() { this.p.scene.remove(this.mesh); this.mat.dispose(); }
+}
+
+export class LightLayer { // type point | spot (a cone along the layer's +Y, aim / rotate) | surface (a wide cone from a panel)
+  constructor(player, el) {
+    this.p = player; this.el = el; this.type = el.type || "point";
+    if (this.type === "point") this.light = new THREE.PointLight(0xffffff, 0, 16, 1.5);
+    else { const half = Math.min(89, (el.angle || (this.type === "surface" ? 90 : 60)) / 2) * DEG; this.light = new THREE.SpotLight(0xffffff, 0, 16, half, this.type === "surface" ? 0.9 : 0.35, 1.5); player.scene.add(this.light.target); }
+    this.light.visible = false; player.scene.add(this.light);
+  }
+  update(t) {
+    const el = this.el, p = this.p, at = el.at || 0, life = Math.max(el.life || 1, 1e-3), u = (t - at) / life, alive = t >= at && u <= 1;
+    this.light.visible = alive; if (!alive) return 0;
+    const pos = p.worldPoint(el.point || [0, 0, 0]); this.light.position.copy(pos);
+    if (this.type !== "point") { const m = p.frameAt(el.point || [0, 0, 0], el.aim, el.rotate); const up = new THREE.Vector3(0, 1, 0).transformDirection(m); this.light.target.position.copy(pos).add(up.multiplyScalar(10)); this.light.target.updateMatrixWorld(); }
+    this.light.distance = Math.min(numAt(el.range, u, 16) * p.scale, 60); this.light.intensity = numAt(el.brightness, u, 1) * CAL.light; this.light.color.copy(colorAt(el.color, u, p.palette));
+    return 0;
+  }
+  dispose() { this.p.scene.remove(this.light); if (this.light.target) this.p.scene.remove(this.light.target); }
+}
+
+export class DebrisLayerBase {
+  constructor(player, el) { this.p = player; this.el = el; this.rng = mulberry(player.seed + hashName(el.name)); this.chunks = null; }
+  stepRest(live, dt, g) {
+    const met = worldRules.debrisMeet(live.map((c) => c.st), live.map((c) => c.shape), live.map((c) => c.hy), live.map((c) => c.hw), live.map((c) => c.area), dt, g, live[0].floor, live[0].yaw0, this.p.scale);
+    const got = met[0];
+    const same = !met[2] && live.every((c, i) => got[i][10] === 1 && got[i].every((v, k) => v === c.st[k]));
+    live.forEach((c, i) => { c.st = got[i]; });
+    if (dt * worldRules.DEBRIS_PART > worldRules.DEBRIS_NUDGE) this.stillAt = same ? live.length : null;
+  }
+  update(t, dt) {
+    const el = this.el, p = this.p, at = el.at || 0, life = Math.max(el.life || 1, 1e-3);
+    if (t < at) return 0;
+    const SHAPES = worldRules.SHAPES || BASE_SHAPES;
+    if (!this.chunks) {
+      this.chunks = [];
+      const frame = p.frameAt(el.point, el.aim, el.rotate), size = typeof el.size === "number" ? [el.size, el.size] : (el.size || [0.5, 1.5]), speed = typeof el.speed === "number" ? [el.speed, el.speed] : (el.speed || [20, 40]);
+      const spread = (el.spread || 60) * DEG, rock = el.shape === "rock", hot = el.material === "Neon";
+      // "pieces": a fracture plan's own pieces (VfxStage: the same rule) - each starts where it sat in the slab, is
+      // pushed as the plan says and leaves when the break reaches it
+      const plan = typeof el.pieces === "string" ? (p.bundle.fractures || {})[el.pieces] : null;
+      if (plan && Array.isArray(plan.pieces)) {
+        const thick = plan.size[2], made = plan.made && typeof plan.made.speed === "number" ? plan.made.speed : 0, push = typeof el.speed === "number" && made > 0 ? el.speed / made : 1;
+        const origin = new THREE.Vector3().setFromMatrixPosition(frame), turn = new THREE.Quaternion().setFromRotationMatrix(frame);
+        for (const pc of plan.pieces) {
+          const col = colorAt(el.color || [70, 60, 52], this.rng(), p.palette), glass = el.material === "Glass" || el.material === "Ice";
+          const mat = hot ? new THREE.MeshBasicMaterial({ color: col, side: THREE.DoubleSide })
+            : el.toon ? new THREE.MeshToonMaterial({ color: col, gradientMap: toonRamp(), side: THREE.DoubleSide, emissive: col.clone().multiplyScalar(0.25) }) // (a fracture's pieces read "toon" as thrown chunks do)
+            : new THREE.MeshLambertMaterial({ color: col, flatShading: true, side: THREE.DoubleSide, transparent: glass, opacity: glass ? 0.85 : 1, emissive: glass ? col.clone().multiplyScalar(0.3) : 0x000000 });
+          // (the game's MeshPart sits and TURNS on the middle of its mesh's box, not on the piece's own centre: the same here)
+          const xs = pc.points.map((q) => q[0]), zs = pc.points.map((q) => q[1]), ox = (Math.min(...xs) + Math.max(...xs)) / 2, oz = (Math.min(...zs) + Math.max(...zs)) / 2;
+          const mesh = new THREE.Mesh(SHAPES.piece({ points: pc.points, height: thick, centre: pc.centre, slab: [plan.size[0], plan.size[1]] }).translate(-ox, 0, -oz), mat); p.scene.add(mesh);
+          if (el.outline != null) { const o = new THREE.Mesh(mesh.geometry, new THREE.MeshBasicMaterial({ color: colorAt(el.outline, 0, p.palette), side: THREE.BackSide, depthWrite: false })); o.scale.setScalar(1.1); o.renderOrder = -1; mesh.add(o); }
+          mesh.userData.base = new THREE.Vector3(p.scale, p.scale, p.scale); mesh.userData.debris = true; mesh.quaternion.copy(turn); mesh.scale.copy(mesh.userData.base);
+          const [s0, hy0, hw0, s0shape] = worldRules.debrisStart(pc, thick, p.scale, push); // (the piece as it sits in the slab: VfxStage the same)
+          const pos = new THREE.Vector3(s0[0], s0[1], s0[2]).applyQuaternion(turn).add(origin);
+          mesh.position.copy(pos);
+          this.chunks.push({ mesh, pos, vel: new THREE.Vector3(s0[3], s0[4], s0[5]).applyQuaternion(turn), spin: new THREE.Vector3(pc.spin[0], pc.spin[1], pc.spin[2]).multiplyScalar(push), floor: p.origin.y, h: thick * p.scale / 2, wait: pc.delay });
+          if (el.rest === true) { const c = this.chunks[this.chunks.length - 1]; // comes to rest (debrisStep)
+            c.st = [c.pos.x, c.pos.y, c.pos.z, c.vel.x, c.vel.y, c.vel.z, 0, 0, s0[8], s0[9], 0]; c.hy = hy0; c.turn = turn.clone();
+            c.hw = hw0; mat.transparent = true; c.opacity = mat.opacity; // (it tips about its own X: the side that stands up is its Z)
+            c.shape = s0shape; // its flat outline in its OWN axes (debrisStart; debrisMeet turns it by the frame's yaw)
+            c.yaw0 = worldRules.frameYaw(turn);
+            c.area = Math.max(typeof pc.area === "number" ? pc.area : 0, 1e-6);
+            for (const o of mesh.children) o.material.transparent = true; }
+        }
+      } else if (typeof el.pieces === "string") {
+        console.warn(`debris layer "${el.name}": no fracture plan "${el.pieces}" in this bundle (kit vfx fracture, then kit vfx play again) - nothing flies`); // (VfxStage: the same)
+      } else for (let i = 0; i < (el.count || 6); i++) {
+        const s = rangeRand(size, this.rng) * p.scale;
+        const col = colorAt(el.color || [70, 60, 52], this.rng(), p.palette); // a colour per chunk, picked along the sequence (as the engine does)
+        const glass = el.material === "Glass" || el.material === "Ice";
+        const mat = hot ? new THREE.MeshBasicMaterial({ color: col })
+          : el.toon ? new THREE.MeshToonMaterial({ color: col, gradientMap: toonRamp(), emissive: col.clone().multiplyScalar(0.25) })
+          : new THREE.MeshLambertMaterial({ color: col, flatShading: rock, transparent: glass, opacity: glass ? 0.85 : 1, emissive: glass ? col.clone().multiplyScalar(0.3) : 0x000000 });
+        const sy = 0.5 + 0.5 * this.rng(), sz = 0.6 + 0.6 * this.rng();
+        const geo = rock ? SHAPES.rock({ seed: i + 1 + (el.seed || 0) * 37, cuts: el.cuts, jag: el.jag, spike: el.spike, flat: el.flat }) : new THREE.BoxGeometry(s, s * sy, s * sz);
+        const mesh = new THREE.Mesh(geo, mat); p.scene.add(mesh);
+        mesh.userData.base = rock ? new THREE.Vector3(s / 2, s * sy / 2, s * sz / 2) : new THREE.Vector3(1, 1, 1);
+        if (el.outline != null) { const o = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color: colorAt(el.outline, 0, p.palette), side: THREE.BackSide, depthWrite: false })); o.scale.setScalar(1.1); o.renderOrder = -1; mesh.add(o); }
+        const yaw = this.rng() * TAU, tilt = this.rng() * spread;
+        const dir = new THREE.Vector3(Math.sin(tilt) * Math.cos(yaw), Math.cos(tilt), Math.sin(tilt) * Math.sin(yaw)).transformDirection(frame);
+        const origin = new THREE.Vector3().setFromMatrixPosition(frame);
+        mesh.userData.debris = true; this.chunks.push({ mesh, pos: origin.clone(), vel: dir.multiplyScalar(rangeRand(speed, this.rng) * p.scale), spin: new THREE.Vector3(this.rng() * 12 - 6, this.rng() * 12 - 6, this.rng() * 12 - 6), floor: el.floor === "world" ? 0 : p.origin.y, h: s / 2 }); // floor "world" = the engine's real physics; here the stage's ground (y 0)
+      }
+    }
+    const u = (t - at) / life, g = (el.gravity || 120) * p.scale;
+    if (el.rest === true && u <= 1) { // "rest": the pieces that have left the slab take ONE step together (debrisMeet; VfxStage: the same)
+      const live = this.chunks.filter((c) => c.st && !(c.wait && t - at < c.wait));
+      if (live.length && this.stillAt !== live.length) this.stepRest(live, dt, g);
+    }
+    for (const c of this.chunks) {
+      if (u > 1) { c.mesh.visible = false; continue; }
+      if (c.wait && t - at < c.wait) continue; // the break has not reached this piece
+      if (c.st) { // "rest": lands, slides, tips flat and lies there; fades over the last 15 % of the life (VfxStage: the same)
+        const st = c.st; // (stepped above, all together)
+        c.mesh.position.set(st[0], st[1], st[2]); c.mesh.quaternion.copy(c.turn).multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), st[7])).multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), st[6]));
+        const seen = 1 - Math.min(Math.max((u - 0.85) / 0.15, 0), 1); c.mesh.material.opacity = c.opacity * seen; for (const o of c.mesh.children) o.material.opacity = seen; continue; }
+      c.vel.y -= g * dt; c.pos.addScaledVector(c.vel, dt);
+      if (c.pos.y < c.floor + c.h) { c.pos.y = c.floor + c.h; c.vel.set(c.vel.x * 0.5, -c.vel.y * 0.25, c.vel.z * 0.5); }
+      c.mesh.rotation.x += c.spin.x * dt; c.mesh.rotation.y += c.spin.y * dt; c.mesh.rotation.z += c.spin.z * dt;
+      const shrink = 1 - Math.min(Math.max((u - 0.7) / 0.3, 0), 1);
+      c.mesh.scale.copy(c.mesh.userData.base).multiplyScalar(Math.max(shrink, 0.01)); c.mesh.position.copy(c.pos);
+    }
+    return 0;
+  }
+  dispose() { if (this.chunks) for (const c of this.chunks) { this.p.scene.remove(c.mesh); c.mesh.geometry.dispose(); } }
+}
+
+// trail: a ribbon through the recent positions of two points (a sword's edge: "target": "@blade" + "span", or from/to)
+export class TrailLayer {
+  constructor(player, el) {
+    this.p = player; this.el = el; this.hist = []; this.maxSamples = 120;
+    const geo = new THREE.BufferGeometry();
+    const n = this.maxSamples * 2;
+    geo.setAttribute("position", new THREE.BufferAttribute(new Float32Array(n * 3), 3));
+    geo.setAttribute("uv", new THREE.BufferAttribute(new Float32Array(n * 2), 2));
+    geo.setAttribute("aAlpha", new THREE.BufferAttribute(new Float32Array(n), 1));
+    const idx = []; for (let i = 0; i < this.maxSamples - 1; i++) { const a = i * 2; idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); }
+    geo.setIndex(idx); geo.setDrawRange(0, 0);
+    this.mat = new THREE.MeshBasicMaterial({ map: texture(player.bundle, el.texture), transparent: true, depthWrite: false, side: THREE.DoubleSide, color: 0xffffff, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor });
+    this.mat.onBeforeCompile = (sh) => {
+      // "mesh": true = the engine's RIBBON (VfxMesh.ribbon): a SurfaceAppearance part - it blends (no LightEmission add),
+      // its colour is the texture's, its fade along the trail only the texture's alpha (the engine ignores vertex alpha)
+      sh.uniforms.uBright = { value: el.mesh ? 1 : (el.brightness == null ? 1 : el.brightness) * CAL.beam }; sh.uniforms.uLE = { value: el.mesh ? 0 : (el.lightEmission == null ? 1 : el.lightEmission) };
+      sh.vertexShader = sh.vertexShader.replace("#include <common>", "#include <common>\nattribute float aAlpha; varying float vAlpha;").replace("#include <uv_vertex>", "#include <uv_vertex>\nvAlpha = aAlpha;");
+      sh.fragmentShader = sh.fragmentShader.replace("#include <common>", "#include <common>\nuniform float uBright; uniform float uLE; varying float vAlpha;")
+        .replace("#include <dithering_fragment>", "#include <dithering_fragment>\n float a = gl_FragColor.a * vAlpha; gl_FragColor = vec4(gl_FragColor.rgb * uBright * a, a * (1.0 - clamp(uLE, 0.0, 1.0)));");
+    };
+    this.mesh = new THREE.Mesh(geo, this.mat); this.mesh.frustumCulled = false; this.mesh.renderOrder = 22; this.mesh.visible = false; player.scene.add(this.mesh);
+  }
+  ends() {
+    const el = this.el, p = this.p;
+    if (typeof el.target === "string" && el.target.startsWith("@")) {
+      const span = el.span || [[0, -1, 0], [0, 1, 0]];
+      const b = p.actor.blade; // the only part anchor the player has
+      return [v3(span[0]).multiplyScalar(p.scale).applyMatrix4(b.matrixWorld), v3(span[1]).multiplyScalar(p.scale).applyMatrix4(b.matrixWorld)];
+    }
+    return [p.worldPoint(el.from || [0, -1, 0]), p.worldPoint(el.to || [0, 1, 0])];
+  }
+  update(t, dt, frozen) {
+    const el = this.el, p = this.p, at = el.at || 0, life = Math.max(el.life || 1, 1e-3), u = (t - at) / life, alive = t >= at && u <= 1;
+    const lifetime = el.lifetime || 0.5;
+    if (alive && !frozen && dt > 0) { const [a, b] = this.ends(); this.hist.push({ t, a, b }); if (this.hist.length > this.maxSamples) this.hist.shift(); }
+    this.hist = this.hist.filter((h) => t - h.t <= lifetime);
+    const n = this.hist.length;
+    this.mesh.visible = n >= 2;
+    if (n < 2) return 0;
+    const pos = this.mesh.geometry.attributes.position.array, uv = this.mesh.geometry.attributes.uv.array, al = this.mesh.geometry.attributes.aAlpha.array;
+    for (let i = 0; i < n; i++) {
+      const h = this.hist[i]; const age = (t - h.t) / lifetime; const f = i / (n - 1);
+      const tr = el.mesh ? numAt(el.transparency == null ? 0 : el.transparency, Math.min(Math.max(u, 0), 1), 0) : numAt(el.transparency == null ? 0 : el.transparency, age, 0);
+      const ws = numAt(el.widthScale == null ? 1 : el.widthScale, age, 1);
+      const mid = h.a.clone().lerp(h.b, 0.5); const a = mid.clone().lerp(h.a, ws), b = mid.clone().lerp(h.b, ws);
+      pos.set([a.x, a.y, a.z, b.x, b.y, b.z], i * 6); uv.set([f, 0, f, 1], i * 4); al[i * 2] = al[i * 2 + 1] = 1 - tr;
+    }
+    const g = this.mesh.geometry; g.attributes.position.needsUpdate = g.attributes.uv.needsUpdate = g.attributes.aAlpha.needsUpdate = true; g.setDrawRange(0, (n - 1) * 6);
+    this.mat.color.copy(el.mesh ? new THREE.Color(1, 1, 1) : colorAt(el.color, 0, p.palette)); // a SurfaceAppearance ignores the part's Color
+    return 0;
+  }
+  dispose() { this.p.scene.remove(this.mesh); this.mesh.geometry.dispose(); this.mat.dispose(); }
+}
+
+export function hideLayer(l) { // peek: everything but one layer goes invisible for this frame (the next update restores it)
+  if (l.mesh) l.mesh.visible = false;
+  if (l.meshes) for (const m of l.meshes) m.visible = false; // (a swarm of stones draws by eight meshes)
+  if (l.strips) for (const s of l.strips) s.mesh.visible = false;
+  if (l.light) l.light.visible = false;
+  if (l.chunks) for (const c of l.chunks) c.mesh.visible = false;
+  if (l.twinLayer && l.twinLayer.mesh) l.twinLayer.mesh.visible = false;
+}
+
+// swarm: scripted particles (VfxStage builders.swarm, the same maths): curl-noise swirl, attraction / vortex, gravity,
+// drag, a floor to bounce on, a trail behind each. Spheres (or boxes) in one instanced mesh; trails as fading lines
+export function hash3(i, j, k) { const x = Math.sin(i * 127.1 + j * 311.7 + k * 74.7) * 43758.5453; return x - Math.floor(x); }
+export function noise3(x, y, z) {
+  const i = Math.floor(x), j = Math.floor(y), k = Math.floor(z), fx = x - i, fy = y - j, fz = z - k;
+  const ux = fx * fx * (3 - 2 * fx), uy = fy * fy * (3 - 2 * fy), uz = fz * fz * (3 - 2 * fz), L = (a, b, t) => a + (b - a) * t;
+  const x00 = L(hash3(i, j, k), hash3(i + 1, j, k), ux), x10 = L(hash3(i, j + 1, k), hash3(i + 1, j + 1, k), ux);
+  const x01 = L(hash3(i, j, k + 1), hash3(i + 1, j, k + 1), ux), x11 = L(hash3(i, j + 1, k + 1), hash3(i + 1, j + 1, k + 1), ux);
+  return L(L(x00, x10, uy), L(x01, x11, uy), uz) * 2 - 1;
+}
+export function curl3(x, y, z) {
+  const e = 0.1, psi = (px, py, pz) => [noise3(px, py, pz), noise3(px + 31.4, py + 7.1, pz + 2.9), noise3(px + 11.3, py + 53.7, pz + 17.2)];
+  const dx1 = psi(x + e, y, z), dx0 = psi(x - e, y, z), dy1 = psi(x, y + e, z), dy0 = psi(x, y - e, z), dz1 = psi(x, y, z + e), dz0 = psi(x, y, z - e), k = 1 / (2 * e);
+  return new THREE.Vector3(((dy1[2] - dy0[2]) - (dz1[1] - dz0[1])) * k, ((dz1[0] - dz0[0]) - (dx1[2] - dx0[2])) * k, ((dx1[1] - dx0[1]) - (dy1[0] - dy0[0])) * k);
+}
+
+export class SwarmLayerBase {
+  constructor(player, el) {
+    this.p = player; this.el = el; const n = this.n = Math.max(1, Math.min(el.shape === "Rock" ? 40 : 150, el.count || 40));
+    const r = mulberry((el.seed || 1) * 7919 + hashName(el.name));
+    const lt = el.lifetime == null ? [1, 1] : (typeof el.lifetime === "number" ? [el.lifetime, el.lifetime] : el.lifetime);
+    const sp = el.speed == null ? [4, 8] : (typeof el.speed === "number" ? [el.speed, el.speed] : el.speed);
+    this.q = [];
+    for (let i = 0; i < n; i++) {
+      const u = r() * 2 - 1, th = r() * Math.PI * 2, s = Math.sqrt(1 - u * u), dir = new THREE.Vector3(s * Math.cos(th), u, s * Math.sin(th));
+      this.q.push({ born: (el.at || 0) + (el.spawn || 0) * i / Math.max(n - 1, 1), life: lt[0] + (lt[1] - lt[0]) * r(), off: dir.clone().multiplyScalar((el.radius || 1) * Math.cbrt(r()) * player.scale),
+        vel0: dir.clone().multiplyScalar((sp[0] + (sp[1] - sp[0]) * r()) * player.scale), seed: r() * 100, pos: null, vel: null, hist: [] });
+    }
+    const SHAPES = worldRules.SHAPES || BASE_SHAPES;
+    // "shape": "Rock" - MESH PARTICLES: every particle a faceted stone that tumbles (VfxStage: the same; there each
+    // particle is its own stone of EIGHT, cycled; here the same eight, each drawn as instances of itself)
+    const rocky = el.shape === "Rock", rk = (rocky && el.rock && typeof el.rock === "object") ? el.rock : {};
+    let geo = el.shape === "Block" ? new THREE.BoxGeometry(1, 1, 1) : new THREE.SphereGeometry(0.5, 10, 8);
+    const stone = (k) => { const g = SHAPES.rock({ seed: 500 + k + (el.seed || 0) * 37, cuts: rk.cuts, jag: rk.jag, spike: rk.spike, flat: rk.flat }); g.computeBoundingBox(); // (VfxStage: seed 500 + (i - 1) % 8 + ...)
+      const bb = g.boundingBox, side = Math.max(bb.max.x - bb.min.x, bb.max.y - bb.min.y, bb.max.z - bb.min.z, 1e-3); // `size` is the stone's LONGEST side
+      g.translate(-(bb.max.x + bb.min.x) / 2, -(bb.max.y + bb.min.y) / 2, -(bb.max.z + bb.min.z) / 2); g.scale(1 / side, 1 / side, 1 / side); return g; };
+    if (rocky) { geo = stone(0);
+      const tum = Array.isArray(el.tumble) ? el.tumble : [2, 6]; // (drawn after every other number, so a swarm of balls keeps the numbers it had)
+      for (const q of this.q) { const u = r() * 2 - 1, th = r() * Math.PI * 2, s = Math.sqrt(1 - u * u); q.axis = new THREE.Vector3(s * Math.cos(th), u, s * Math.sin(th)); q.rate = tum[0] + (tum[1] - tum[0]) * r(); } }
+    const neon = (el.material || (rocky ? "Slate" : "Neon")) === "Neon"; // (a stone is stone unless said: VfxStage the same)
+    this.mat = neon ? new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending })
+      : el.reflectance > 0 // mirror beads (liquid metal): the meshes' metal on the booth sky; the engine sets Part.Reflectance
+      ? new THREE.MeshStandardMaterial({ transparent: true, flatShading: rocky, metalness: Math.min(1, el.reflectance), roughness: el.roughness == null ? 0.12 : el.roughness, envMap: player.envMap() })
+      : new THREE.MeshLambertMaterial({ transparent: true, flatShading: rocky }); // (a stone's facets show: the debris layer's stones the same)
+    this.mesh = new THREE.InstancedMesh(geo, this.mat, n); this.mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage); this.mesh.frustumCulled = false;
+    this.mesh.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(n * 3), 3); player.scene.add(this.mesh);
+    // the meshes a particle is drawn by: one for a swarm of balls or blocks; EIGHT for stones (particle i is stone i % 8, as
+    // the game cycles them) - every mesh holds a place for every particle, at no size where the particle is another's
+    this.meshes = [this.mesh];
+    if (rocky) { for (let k = 1; k < Math.min(8, n); k++) { const im = new THREE.InstancedMesh(stone(k), this.mat, n); im.instanceMatrix.setUsage(THREE.DynamicDrawUsage); im.frustumCulled = false;
+        im.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(n * 3), 3); player.scene.add(im); this.meshes.push(im); }
+      const none = new THREE.Matrix4().makeScale(0, 0, 0); for (const im of this.meshes) for (let i = 0; i < n; i++) im.setMatrixAt(i, none); }
+    if (el.trail) { this.trailMat = new THREE.LineBasicMaterial({ transparent: true, opacity: 0.6, blending: neon ? THREE.AdditiveBlending : THREE.NormalBlending, vertexColors: false }); this.trails = []; }
+    this.last = null; this.alive = 0;
+    // F1b: the bounce's own burst - small additive spheres (VfxStage: ONE ParticleEmitter, Emit(n) at the contact)
+    const ob = (el.floor && typeof el.floor === "object") ? el.floor.onBounce : null;
+    if (ob && typeof ob === "object") {
+      const cap = Math.min(600, (ob.max == null ? 24 : ob.max) * (ob.count == null ? 4 : ob.count));
+      this.sub = { spec: ob, used: 0, cap, live: [], rng: mulberry((el.seed || 1) * 104729 + 7),
+        mesh: new THREE.InstancedMesh(new THREE.SphereGeometry(0.5, 6, 4), new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
+          color: new THREE.Color(...(ob.color || [255, 236, 190]).map((c) => c / 255)) }), cap) };
+      this.sub.mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage); this.sub.mesh.frustumCulled = false; player.scene.add(this.sub.mesh);
+      const none = new THREE.Matrix4().makeScale(0, 0, 0); for (let i = 0; i < cap; i++) this.sub.mesh.setMatrixAt(i, none);
+    }
+    // "field": an AUTHORED vector field (kit vfx field; the bundle's fields) - VfxStage: the same rule
+    // "cloud": a POINT CLOUD (kit vfx points; the bundle's points) - VfxStage: the same rule
+    this.cloud = null;
+    if (el.cloud && typeof el.cloud === "object" && typeof el.cloud.name === "string") { const c = (player.bundle.points || {})[el.cloud.name];
+      if (c && Array.isArray(c.points) && c.points.length > 0) this.cloud = c.points; else console.warn(`swarm layer "${el.name}": no cloud "${el.cloud.name}" in this bundle (kit vfx points, then kit vfx play again)`); }
+    this.field = null;
+    if (el.field && typeof el.field === "object" && typeof el.field.name === "string") { const f = (player.bundle.fields || {})[el.field.name];
+      if (f && Array.isArray(f.elements) && f.elements.length > 0) this.field = f.elements; else console.warn(`swarm layer "${el.name}": no field "${el.field.name}" in this bundle (kit vfx field, then kit vfx play again)`); }
+  }
+  update(t) {
+    const el = this.el, p = this.p, dt = this.last == null ? 0 : Math.max(0, Math.min(t - this.last, 1 / 15)); this.last = t;
+    // drag may be a curve over the LAYER's life like attract (VfxStage: the same): held in a shell, then a free fall
+    const m = new THREE.Matrix4(), curl = el.curl, att = el.attract, grav = (el.gravity || 0) * p.scale, floor = el.floor;
+    const drag = numAt(el.drag || 0, Math.max(0, Math.min(1, (t - (el.at || 0)) / Math.max(el.life || 1, 1e-3))), 0);
+    let alive = 0, opacity = 0;
+    for (let i = 0; i < this.n; i++) {
+      const q = this.q[i], age = t - q.born;
+      if (age < 0 || age > q.life) { if (age < 0) q.pos = null; q.hist = []; q.dead = age > q.life; m.makeScale(0, 0, 0); this.meshes[i % this.meshes.length].setMatrixAt(i, m); continue; } q.dead = false; // a dead particle's trail goes with it (it drew on the ground for the rest of the effect)
+      if (!q.pos) { q.pos = p.worldPoint(el.point || [0, 0, 0]).add(q.off); q.vel = q.vel0.clone(); }
+      const v = q.vel, pos = q.pos;
+      if (curl) { const sc = (curl.scale || 4) * p.scale; v.addScaledVector(curl3(pos.x / sc + q.seed * 0.01, pos.y / sc + t * (curl.speed == null ? 0.3 : curl.speed), pos.z / sc), (curl.strength == null ? 10 : curl.strength) * p.scale * dt); }
+      // attract strength / swirl may be curves over the LAYER's life (VfxStage: the same): an implosion that lets go
+      if (att) { const lu = Math.max(0, Math.min(1, (t - (el.at || 0)) / Math.max(el.life || 1, 1e-3))), str = numAt(att.strength == null ? 20 : att.strength, lu, 20), sw = numAt(att.swirl || 0, lu, 0);
+        const to = p.worldPoint(att.point || el.point || [0, 0, 0]).sub(pos); const d = Math.max(to.length(), 0.5); to.normalize(); v.addScaledVector(to, str * p.scale * dt);
+        if (sw) v.addScaledVector(new THREE.Vector3().crossVectors(to, new THREE.Vector3(0, 1, 0)), sw * p.scale / Math.sqrt(d) * dt); }
+      if (this.field) { const lu = Math.max(0, Math.min(1, (t - (el.at || 0)) / Math.max(el.life || 1, 1e-3))), base = p.worldPoint(el.point || [0, 0, 0]);
+        const f = worldRules.fieldAt(this.field, (pos.x - base.x) / p.scale, (pos.y - base.y) / p.scale, (pos.z - base.z) / p.scale), g = p.scale * numAt(el.field.gain, lu, 1), k = 1 - Math.exp(-(typeof el.field.follow === "number" ? el.field.follow : 6) * dt); // (the same at any frame rate)
+        v.x += (f[0] * g - v.x) * k; v.y += (f[1] * g - v.y) * k; v.z += (f[2] * g - v.z) * k; }
+      v.y -= grav * dt; if (drag > 0) v.multiplyScalar(Math.exp(-drag * 0.693 * dt));
+      /* the cloud's pull LAST, on the speed everything else has made (VfxStage: the same place) */
+      if (this.cloud) { const lu = Math.max(0, Math.min(1, (t - (el.at || 0)) / Math.max(el.life || 1, 1e-3))), w = numAt(el.cloud.pull, lu, 8); /* a curve over the LAYER's life: 0 lets go */
+        if (w > 0) { const pt = this.cloud[i % this.cloud.length], reach = (typeof el.cloud.size === "number" ? el.cloud.size : 4) * p.scale, base = p.worldPoint(el.point || [0, 0, 0]);
+          v.set(worldRules.cloudPull(pos.x - (base.x + pt[0] * reach), v.x, w, dt), worldRules.cloudPull(pos.y - (base.y + pt[1] * reach), v.y, w, dt), worldRules.cloudPull(pos.z - (base.z + pt[2] * reach), v.z, w, dt)); } }
+      pos.addScaledVector(v, dt);
+      if (floor) { const fy = p.worldPoint([0, floor.y || 0, 0]).y; if (pos.y < fy) { const land = Math.max(-v.y, 0); pos.y = fy; v.set(v.x * 0.8, -v.y * (floor.bounce == null ? 0.4 : floor.bounce), v.z * 0.8);
+        if (this.sub) { const sb = this.sub, ob = sb.spec, nB = worldRules.bounceBurst(ob, land / p.scale, sb.used);
+          if (nB > 0) { sb.used++; const sp2 = ob.speed || [4, 10], spread = (ob.spread == null ? 35 : ob.spread) * DEG, life = ob.life == null ? 0.35 : ob.life;
+            for (let k = 0; k < nB && sb.live.length < sb.cap; k++) { const th = sb.rng() * Math.PI * 2, ph = spread * Math.sqrt(sb.rng()), spd = (sp2[0] + (sp2[1] - sp2[0]) * sb.rng()) * p.scale;
+              sb.live.push({ pos: pos.clone(), vel: new THREE.Vector3(Math.sin(ph) * Math.cos(th), Math.cos(ph), Math.sin(ph) * Math.sin(th)).multiplyScalar(spd), born: t, life: life * (0.7 + 0.3 * sb.rng()) }); } } } } }
+      const u = age / q.life, size = Math.max(numAt(el.size == null ? 0.3 : el.size, u, 0.3) * p.scale, 0.05), c = colorAt(el.color, u, p.palette);
+      opacity = Math.max(opacity, 1 - numAt(el.transparency, u, 0));
+      if (q.axis) m.compose(pos, new THREE.Quaternion().setFromAxisAngle(q.axis, q.rate * age), new THREE.Vector3(size, size, size)); else { m.makeScale(size, size, size); m.setPosition(pos); }
+      const im = this.meshes[i % this.meshes.length]; im.setMatrixAt(i, m); im.setColorAt(i, c);
+      if (this.trails) { q.hist.push(pos.clone()); const keep = Math.max(2, Math.round((el.trail.lifetime || 0.25) * 60)); if (q.hist.length > keep) q.hist.shift(); }
+      alive++;
+    }
+    if (this.sub) { const sb = this.sub, g2 = (sb.spec.gravity == null ? 40 : sb.spec.gravity) * p.scale, sz = (sb.spec.size == null ? 0.15 : sb.spec.size) * p.scale, mm = new THREE.Matrix4();
+      sb.live = sb.live.filter((s2) => t - s2.born <= s2.life);
+      for (const s2 of sb.live) { s2.vel.y -= g2 * dt; s2.pos.addScaledVector(s2.vel, dt); }
+      for (let i = 0; i < sb.cap; i++) { const s2 = sb.live[i]; if (s2) { const k2 = Math.max(0.001, sz * (1 - (t - s2.born) / s2.life)); mm.makeScale(k2, k2, k2); mm.setPosition(s2.pos); } else mm.makeScale(0, 0, 0); sb.mesh.setMatrixAt(i, mm); }
+      sb.mesh.instanceMatrix.needsUpdate = true; alive += sb.live.length; }
+    this.mat.opacity = opacity; for (const im of this.meshes) { im.visible = true; im.instanceMatrix.needsUpdate = true; if (im.instanceColor) im.instanceColor.needsUpdate = true; }
+    if (this.trails) {
+      for (const l of this.trails) { this.p.scene.remove(l); l.geometry.dispose(); } this.trails = [];
+      for (const q of this.q) if (q.pos && !q.dead && q.hist.length > 1) { const g = new THREE.BufferGeometry().setFromPoints(q.hist); const l = new THREE.Line(g, this.trailMat); this.p.scene.add(l); this.trails.push(l); }
+    }
+    this.alive = alive; return alive;
+  }
+  dispose() { if (this.sub) { this.p.scene.remove(this.sub.mesh); this.sub.mesh.geometry.dispose(); this.sub.mesh.material.dispose(); } for (const im of this.meshes) { this.p.scene.remove(im); im.geometry.dispose(); } this.mat.dispose(); if (this.trails) for (const l of this.trails) { this.p.scene.remove(l); l.geometry.dispose(); } }
+}
+
+// lens: the camera's marks on a huge hit, as full-screen images (VfxStage builders.lens: ImageLabels): vignette,
+// aberration (lens_fringe red + cyan at two sizes), dirt (tinted by color), zoom (radial streaks rushing in)
+export class LensLayer {
+  constructor(player, el) { this.p = player; this.el = el; }
+  update(t) {
+    const el = this.el, p = this.p, at = el.at || 0, life = Math.max(el.life || 1, 1e-3), u = (t - at) / life;
+    if (t < at || u > 1) return 0;
+    const k = p.falloff(el.radius), add = (key, alpha, tint, scale, z, rot, offset) => { const tex = texture(p.bundle, key); if (tex) p.lensOverlays.push({ tex, alpha: Math.max(0, Math.min(1, alpha * k)), tint, scale, z, rot: rot || 0, offset: offset || [0, 0] }); };
+    const white = new THREE.Color(1, 1, 1);
+    if (el.zoom != null) add("lens_zoom", numAt(el.zoom, u, 0), el.zoomColor ? colorAt(el.zoomColor, u, p.palette) : white, 1.25 - 0.25 * u, 1);
+    if (el.aberration != null) { const ab = Math.max(0, Math.min(1, numAt(el.aberration, u, 0))); add("lens_fringe", ab, new THREE.Color(1, 50 / 255, 40 / 255), 1 + 0.03 * ab, 2); add("lens_fringe", ab, new THREE.Color(40 / 255, 210 / 255, 1), 1 - 0.015 * ab, 2); }
+    if (el.dirt != null) add(el.dirtTexture || "lens_dirt", numAt(el.dirt, u, 0), colorAt(el.color || [255, 240, 220], u, p.palette), 1, 3);
+    if (el.vignette != null) add("lens_vignette", numAt(el.vignette, u, 0), white, 1, 4);
+    // STREAKS (research 2026-10-23: directional speed lines / motion streaks): parallel lines across the screen at
+    // `streakAngle` degrees (0 = level, counter-clockwise), sliding along it at `streakSpeed` screen widths a second;
+    // drawn oversized (1.6) so a turned overlay never shows its edge. VfxStage: a rotated ImageLabel, same numbers
+    if (el.streaks != null) { const a = (el.streakAngle || 0) * DEG, A = p.canvas.width / p.canvas.height, side = Math.sqrt(A * A + 1) * 1.02;
+      // streakSpeed screen widths a second -> the texture's u (the square spans `side` x the half-width; it shows half the sheet)
+      const uOff = ((((el.streakSpeed == null ? 1.5 : el.streakSpeed) * (t - at) * A) / side) * 0.5) % 0.5;
+      add("lens_streaks", numAt(el.streaks, u, 0), el.streakColor ? colorAt(el.streakColor, u, p.palette) : white, 1, 0.5, a, [0, 0]);
+      const o = p.lensOverlays[p.lensOverlays.length - 1]; if (o && o.tex && o.z === 0.5) { o.square = true; o.uvOff = uOff; } }
+    // FLARE: the lens answering a light at the layer's `point` (VfxStage: the same marks, as ImageLabels) - nothing
+    // when the point is behind the camera
+    // (the light is put on the screen in drawLens, with the camera THIS frame is drawn through: here the camera is
+    // still last frame's, and a shake or a fast turn would slide the glow off its light)
+    if (el.flare && typeof el.flare === "object") p.lensFlares.push({ f: el.flare, at: new THREE.Vector3().setFromMatrixPosition(p.frameAt(el.point, el.aim, el.rotate)), s: Math.max(0, Math.min(1, numAt(el.flare.strength, u, 1) * k)) });
+    return 0;
+  }
+  dispose() {}
+}
+
+// crater: the game carves terrain (VfxStage builders.crater) and restores it after `life`; the player shows the hole as a
+// dark sunken disc with a lighter torn rim on its floor. On a PART floor (a scene file's plate, G2) the game lays the
+// rock ring instead, and so does the player (the same plan, the rock_ring mark, chunks in the floor's colour)
+export class CraterLayerBase {
+  constructor(player, el, skipInit = false) {
+    this.p = player; this.el = el;
+    if (skipInit) return;
+    if (player.partFloor) { this.buildRing(player, el); return; }
+    this.buildHole(player);
+  }
+  buildHole(player) {
+    const c = document.createElement("canvas"); c.width = c.height = 128; const g = c.getContext("2d");
+    const rg = g.createRadialGradient(64, 64, 0, 64, 64, 64);
+    rg.addColorStop(0, "rgba(18,14,12,0.95)"); rg.addColorStop(0.62, "rgba(34,27,22,0.9)"); rg.addColorStop(0.78, "rgba(120,104,86,0.85)"); rg.addColorStop(0.9, "rgba(70,60,50,0.5)"); rg.addColorStop(1, "rgba(0,0,0,0)");
+    g.fillStyle = rg; g.fillRect(0, 0, 128, 128);
+    const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace;
+    this.mesh = new THREE.Mesh(new THREE.CircleGeometry(1, 48), new THREE.MeshLambertMaterial({ map: tex, transparent: true, depthWrite: false }));
+    this.mesh.rotation.x = -Math.PI / 2; this.mesh.visible = false; this.mesh.renderOrder = 1; player.scene.add(this.mesh);
+  }
+  buildRing(player, el) {
+    const seed = el.seed || 1, floor = player.partFloor;
+    this.ring = new THREE.Group(); this.ring.visible = false; player.scene.add(this.ring);
+    this.markMat = new THREE.MeshLambertMaterial({ map: texture(player.bundle, el.texture || "rock_ring"), color: floor.clone(), transparent: true, depthWrite: false });
+    this.mark = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), this.markMat); this.mark.rotation.x = -Math.PI / 2; this.mark.renderOrder = 1; this.ring.add(this.mark);
+    this.chunks = []; this.planned = null; this.seed = seed;
+  }
+  layRing(r) { // the game's chunks at their rest frame (VfxStage layRing: frame = fromMatrix(hit, side, up), flat floor: side +Z)
+    const p = this.p, seed = this.seed, frame = new THREE.Matrix4().makeBasis(new THREE.Vector3(0, 0, 1), new THREE.Vector3(0, 1, 0), new THREE.Vector3(-1, 0, 0));
+    worldRules.rockRingPlan(r, seed, this.el.rocks).forEach((rock, idx) => {
+      const out = new THREE.Vector3(Math.cos(rock.angle), 0, Math.sin(rock.angle));
+      const rest = frame.clone().multiply(new THREE.Matrix4().makeTranslation(out.x * rock.distance, 0, out.z * rock.distance))
+        .multiply(new THREE.Matrix4().makeRotationAxis(new THREE.Vector3(-out.z, 0, out.x).normalize(), -rock.tilt))
+        .multiply(new THREE.Matrix4().makeRotationY(rock.yaw));
+      const m = new THREE.Mesh(new THREE.BoxGeometry(rock.size[0], rock.size[1], rock.size[2]),
+        new THREE.MeshLambertMaterial({ color: p.partFloor.clone().lerp(new THREE.Color(0, 0, 0), 0.06 + 0.12 * worldRules.rockRingHash(idx + 1, 9, seed)) }));
+      m.matrixAutoUpdate = false; this.ring.add(m); this.chunks.push({ mesh: m, rest, height: rock.size[1] });
+    });
+    this.planned = r;
+  }
+  update(t) {
+    const el = this.el, p = this.p, at = el.at || 0, life = Math.max(el.life || 1, 1e-3);
+    if (this.ring) {
+      const alive = t >= at && t <= at + life; this.ring.visible = alive; if (!alive) return 0;
+      const pos = p.worldPoint(el.point || [0, 0, 0]), r = (el.radius || 6) * p.scale;
+      if (this.planned !== r) { for (const c of this.chunks) { this.ring.remove(c.mesh); c.mesh.geometry.dispose(); c.mesh.material.dispose(); } this.chunks = []; this.layRing(r); }
+      this.ring.position.set(pos.x, 0.02, pos.z);
+      const w = r / 0.32; this.mark.scale.set(w, w, 1); this.mark.position.y = 0.03;
+      const lt = t - at, up = worldRules.rockRingRise(lt, life);
+      for (const c of this.chunks) c.mesh.matrix.copy(c.rest).multiply(new THREE.Matrix4().makeTranslation(0, c.height * (up * 0.85 - 0.5), 0));
+      this.markMat.opacity = 1 - worldRules.rockRingFade(lt, life);
+      return 0;
+    }
+    const alive = t >= at && t <= at + life; this.mesh.visible = alive; if (!alive) return 0;
+    const pos = p.worldPoint(el.point || [0, 0, 0]); const r = (el.radius || 6) * p.scale * 1.15;
+    this.mesh.position.set(pos.x, 0.05, pos.z); this.mesh.scale.set(r, r, 1);
+    return 0;
+  }
+  dispose() {
+    if (this.ring) {
+      for (const c of this.chunks) { c.mesh.geometry.dispose(); c.mesh.material.dispose(); }
+      this.mark.geometry.dispose(); this.markMat.dispose(); this.p.scene.remove(this.ring); return;
+    }
+    this.p.scene.remove(this.mesh); this.mesh.geometry.dispose(); this.mesh.material.dispose();
+  }
+}
+
+// world: the whole scene reacts (exposure, fog / atmosphere, sky, sun, ambient, sun rays, depth of field). The game
+// drives Lighting / Atmosphere / SunRaysEffect / DepthOfFieldEffect (VfxStage builders.world); here the same curves move
+// the arena's fog, sky dome, hemisphere + sun lights and the post pass. Several world layers add up.
+export class WorldLayer {
+  constructor(player, el) { this.p = player; this.el = el; }
+  update(t) {
+    const el = this.el, p = this.p, at = el.at || 0, life = Math.max(el.life || 1, 1e-3), u = (t - at) / life;
+    if (t < at || u > 1) return 0;
+    const k = p.falloff(el.radius), w = p.world;
+    w.exposure += numAt(el.exposure, u, 0) * k;
+    w.fog *= 1 + (numAt(el.fog, u, 1) - 1) * k;
+    if (el.fogColor != null) { w.fogColor = colorAt(el.fogColor, u, p.palette); w.fogMix = Math.max(w.fogMix, numAt(el.fogAmount, u, 1) * k); }
+    if (el.sky != null) { w.sky = colorAt(el.sky, u, p.palette); w.skyMix = Math.max(w.skyMix, numAt(el.skyAmount, u, 1) * k); }
+    w.sun *= 1 + (numAt(el.sun, u, 1) - 1) * k;
+    w.ambient *= 1 + (numAt(el.ambient, u, 1) - 1) * k;
+    w.rays += numAt(el.sunRays, u, 0) * k;
+    w.dof += numAt(el.dof, u, 0) * k;
+    // the game's DepthOfFieldEffect: FocusDistance = focus x scale, else the camera's distance to the effect (VfxStage)
+    if (el.dof != null) w.dofFocus = el.focus != null ? el.focus * p.scale : p.camera.position.length();
+    return 0;
+  }
+  dispose() {}
+}
