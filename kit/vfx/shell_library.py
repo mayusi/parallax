@@ -73,6 +73,22 @@ class ShellGeo:
                 self.tris.append((a, c, b))
                 self.tris.append((a, d, c))
 
+    def count_degenerate_tris(self, eps: float = 1e-8) -> int:
+        """Count faces whose edge cross-product magnitude <= eps (zero-area / NaN-normal risk)."""
+        degen = 0
+        for a, b, c in self.tris:
+            ax, ay, az = self.verts[a]
+            bx, by, bz = self.verts[b]
+            cx, cy, cz = self.verts[c]
+            e1x, e1y, e1z = bx - ax, by - ay, bz - az
+            e2x, e2y, e2z = cx - ax, cy - ay, cz - az
+            nx = e1y * e2z - e1z * e2y
+            ny = e1z * e2x - e1x * e2z
+            nz = e1x * e2y - e1y * e2x
+            if math.sqrt(nx * nx + ny * ny + nz * nz) <= eps:
+                degen += 1
+        return degen
+
     def bounds(self) -> tuple[float, float, float]:
         if not self.verts:
             return (0.05, 0.05, 0.05)
@@ -361,7 +377,7 @@ def _build_slash_crescent() -> ShellGeo:
 
     def pos(u: float, v: float) -> tuple[float, float, float]:
         ang = (u - 0.5) * arc_rad
-        taper = math.sin(math.pi * u) ** 0.75
+        taper = max(0.015, math.sin(math.pi * u) ** 0.75)
         width = 0.42 * taper
         r_mid = 1.0
         r = r_mid + (v - 0.5) * width
@@ -379,7 +395,7 @@ def _build_slash_double_arc() -> ShellGeo:
 
     def pos_outer(u: float, v: float) -> tuple[float, float, float]:
         ang = (u - 0.5) * arc_outer
-        taper = math.sin(math.pi * u) ** 0.72
+        taper = max(0.015, math.sin(math.pi * u) ** 0.72)
         width = 0.38 * taper
         r = 1.0 + (v - 0.5) * width
         bow = math.sin(math.pi * v) * 0.045 * taper + 0.04
@@ -392,7 +408,7 @@ def _build_slash_double_arc() -> ShellGeo:
 
     def pos_inner(u: float, v: float) -> tuple[float, float, float]:
         ang = (u - 0.5) * arc_inner
-        taper = math.sin(math.pi * u) ** 0.8
+        taper = max(0.015, math.sin(math.pi * u) ** 0.8)
         width = 0.24 * taper
         r = 0.68 + (v - 0.5) * width
         bow = -0.06 + math.sin(math.pi * v) * 0.03 * taper
@@ -472,7 +488,8 @@ def _build_shockwave_dome() -> ShellGeo:
 
     def pos(u: float, v: float) -> tuple[float, float, float]:
         ang = u * TAU
-        lat = v * (math.pi * 0.5)
+        # Clamp polar latitude so top ring keeps non-zero radius (>= 0.018) and never emits NaN normals
+        lat = v * (math.pi * 0.494)
         r = math.cos(lat)
         return (math.cos(ang) * r, math.sin(lat), math.sin(ang) * r)
 
@@ -554,7 +571,7 @@ def _build_aura_crown() -> ShellGeo:
         for px, pz in ((-oz, ox), (ox, oz)):
             def pos(u: float, v: float, _ox=ox, _oz=oz, _px=px, _pz=pz, _r0=r0, _h=h, _w=w) -> tuple[float, float, float]:
                 rad = _r0 + lean * _h * (v ** 1.5)
-                sw = (u - 0.5) * _w * ((1.0 - v) ** 0.9) * min(1.0, v / 0.18 + 0.15)
+                sw = (u - 0.5) * _w * max(0.002, (1.0 - v) ** 0.9) * min(1.0, v / 0.18 + 0.15)
                 return (_ox * rad + _px * sw, _h * v, _oz * rad + _pz * sw)
 
             g.add_grid(1, rings, pos)
@@ -567,7 +584,8 @@ def _build_ground_crack_disc() -> ShellGeo:
 
     def pos(u: float, v: float) -> tuple[float, float, float]:
         ang = u * TAU
-        return (math.cos(ang) * v, 0.0, math.sin(ang) * v)
+        rad = max(0.008, v)
+        return (math.cos(ang) * rad, 0.0, math.sin(ang) * rad)
 
     def uv(u: float, v: float) -> tuple[float, float]:
         ang = u * TAU
@@ -584,6 +602,7 @@ def _build_ground_crater_bowl() -> ShellGeo:
 
     def pos(u: float, v: float) -> tuple[float, float, float]:
         ang = u * TAU
+        rad = max(0.008, v)
         if v < rim_split:
             t = v / rim_split
             y = -0.35 * (1.0 - t * t)
@@ -591,7 +610,7 @@ def _build_ground_crater_bowl() -> ShellGeo:
             t = (v - rim_split) / (1.0 - rim_split)
             jagged = 0.84 + 0.16 * math.sin(9.0 * ang + 0.7 * math.cos(5.0 * ang))
             y = 0.22 * math.sin(t * math.pi) * jagged
-        return (math.cos(ang) * v, y, math.sin(ang) * v)
+        return (math.cos(ang) * rad, y, math.sin(ang) * rad)
 
     def uv(u: float, v: float) -> tuple[float, float]:
         ang = u * TAU
@@ -639,7 +658,7 @@ def _build_impact_starburst() -> ShellGeo:
                 _len=length,
                 _mw=max_w,
             ) -> tuple[float, float, float]:
-                profile = math.sin(math.pi * v) * ((1.0 - v) ** 0.45)
+                profile = max(0.003, math.sin(math.pi * v) * ((1.0 - v) ** 0.45))
                 half_w = (u - 0.5) * 2.0 * _mw * profile
                 dist = v * _len
                 return (_dx * dist + _sx * half_w, _dy * dist + _sy * half_w, _dz * dist + _sz * half_w)
@@ -654,7 +673,7 @@ def _build_energy_sphere_layered() -> ShellGeo:
     for radius in (0.68, 1.0):
         def pos(u: float, v: float, _rad=radius) -> tuple[float, float, float]:
             ang = u * TAU
-            lat = (v - 0.5) * math.pi
+            lat = (v - 0.5) * (math.pi * 0.988)
             c_lat = math.cos(lat)
             return (math.cos(ang) * c_lat * _rad, math.sin(lat) * _rad, math.sin(ang) * c_lat * _rad)
 
@@ -673,7 +692,7 @@ def _build_wind_ribbon_wrap() -> ShellGeo:
 
         def pos(u: float, v: float, _phase=phase, _rb=r_bias) -> tuple[float, float, float]:
             ang = _phase + u * turns * TAU
-            taper = math.sin(math.pi * u) ** 0.7
+            taper = max(0.003, math.sin(math.pi * u) ** 0.7)
             width = 0.22 * taper
             r = _rb + 0.30 * u
             y = 1.4 * u + (v - 0.5) * width
@@ -741,7 +760,7 @@ def _build_claw_rake_triple() -> ShellGeo:
             _as=ang_shift,
         ) -> tuple[float, float, float]:
             ang = (u - 0.5) * arc_rad + _as
-            taper = math.sin(math.pi * u) ** 0.72
+            taper = max(0.004, math.sin(math.pi * u) ** 0.72)
             width = _mw * taper
             r = _rm + (v - 0.5) * width
             camber = math.sin(math.pi * v) * 0.035 * taper
@@ -779,7 +798,7 @@ def _build_meteor_boulder() -> ShellGeo:
 
     def pos(u: float, v: float) -> tuple[float, float, float]:
         ang = u * TAU
-        lat = (v - 0.5) * math.pi
+        lat = (v - 0.5) * (math.pi * 0.999)
         cl = math.cos(lat)
         sx, sy, sz = math.cos(ang) * cl, math.sin(lat), math.sin(ang) * cl
         # Continuous 3D spherical-harmonic crags so u=0 and u=1 seams match identically
@@ -893,9 +912,10 @@ def _build_portal_rift_tear() -> ShellGeo:
         # Diamond-like pinch toward top/bottom tips
         rx = 0.56 * (abs(ca) ** 1.25) * (1.0 if ca >= 0 else -1.0) * jag
         ry = 1.18 * (abs(sa) ** 0.85) * (1.0 if sa >= 0 else -1.0) * (0.94 + 0.06 * jag)
-        # Radial ring v in [0, 1] with inward dimensional funnel depth at center
+        # Radial ring v in [0, 1] with inward dimensional funnel depth at center (clamped >= 0.012)
+        rv = max(0.012, v)
         depth = -0.24 * ((1.0 - v) ** 1.4) + 0.04 * math.sin(5.0 * ang) * v
-        return (rx * v, ry * v, depth)
+        return (rx * rv, ry * rv, depth)
 
     def uv(u: float, v: float) -> tuple[float, float]:
         ang = u * TAU
@@ -912,7 +932,7 @@ def _build_shield_hex_dome() -> ShellGeo:
 
     def pos(u: float, v: float) -> tuple[float, float, float]:
         ang = u * TAU
-        lat = v * (math.pi * 0.5)
+        lat = v * (math.pi * 0.494)
         # Subtle 6-fold hexagonal facet ridges on the dome surface
         hex_ridge = 1.0 + 0.025 * math.cos(6.0 * ang) * math.cos(lat)
         r = math.cos(lat) * hex_ridge
@@ -946,7 +966,7 @@ def _build_wing_feather_fan() -> ShellGeo:
         ) -> tuple[float, float, float]:
             # u runs root (0) -> feather tip (1); v runs feather width (0..1)
             arch = 0.24 * math.sin(u * math.pi)
-            taper = math.sin(math.pi * (u ** 0.72)) ** 0.75
+            taper = max(0.004, math.sin(math.pi * (u ** 0.72)) ** 0.75)
             half_w = (v - 0.5) * _mw * taper
             px = math.cos(_elev) * (_len * u)
             py = max(0.0, math.sin(_elev) * (_len * u) + arch + half_w * math.cos(_elev))
@@ -1371,8 +1391,36 @@ def generate_all(
     )
 
 
+def count_obj_degenerate_tris(obj_path: str, eps: float = 1e-8) -> int:
+    """Parse an .obj file and count faces whose cross-product magnitude <= eps."""
+    verts: list[tuple[float, float, float]] = []
+    degen = 0
+    with open(obj_path, encoding="utf-8") as fh:
+        for line in fh:
+            if line.startswith("v "):
+                parts = line.split()
+                if len(parts) >= 4:
+                    verts.append((float(parts[1]), float(parts[2]), float(parts[3])))
+            elif line.startswith("f "):
+                parts = line.split()[1:]
+                if len(parts) < 3:
+                    continue
+                idxs = [int(p.split("/")[0]) - 1 for p in parts[:3]]
+                ax, ay, az = verts[idxs[0]]
+                bx, by, bz = verts[idxs[1]]
+                cx, cy, cz = verts[idxs[2]]
+                e1x, e1y, e1z = bx - ax, by - ay, bz - az
+                e2x, e2y, e2z = cx - ax, cy - ay, cz - az
+                nx = e1y * e2z - e1z * e2y
+                ny = e1z * e2x - e1x * e2z
+                nz = e1x * e2y - e1y * e2x
+                if math.sqrt(nx * nx + ny * ny + nz * nz) <= eps:
+                    degen += 1
+    return degen
+
+
 def verify_registry(registry_path: str = os.path.join("assets", "effects", "_shells.json")) -> dict[str, Any]:
-    """Verify _shells.json contains all 16 canonical shells and valid .obj/.glb/.fbx geometry."""
+    """Verify _shells.json contains all 25 canonical shells and valid non-degenerate .obj/.glb/.fbx geometry."""
     problems: list[str] = []
     if not os.path.isfile(registry_path):
         problems.append(f"missing shell registry: {registry_path}")
@@ -1400,6 +1448,7 @@ def verify_registry(registry_path: str = os.path.join("assets", "effects", "_she
         }
 
     checked: list[dict[str, Any]] = []
+    total_degen = 0
     for name in SHELL_DEFS:
         entry = shells.get(name)
         if not isinstance(entry, dict):
@@ -1413,6 +1462,10 @@ def verify_registry(registry_path: str = os.path.join("assets", "effects", "_she
             problems.append(f"{name}: doubleSided must be true")
         if int(entry.get("tris", 0)) <= 0 or int(entry.get("tris", 0)) > 10000:
             problems.append(f"{name}: invalid tri count {entry.get('tris')}")
+        degen = count_obj_degenerate_tris(obj_file)
+        total_degen += degen
+        if degen > 0:
+            problems.append(f"{name}: {degen} degenerate zero-area triangle(s) in {obj_file!r}")
         if entry.get("glb"):
             problems.extend(validate_glb(entry["glb"]))
         if entry.get("fbx"):
@@ -1423,8 +1476,9 @@ def verify_registry(registry_path: str = os.path.join("assets", "effects", "_she
     return {
         "schema": 1,
         "status": "pass" if ok else "fail",
-        "summary": f"verified {len(checked)}/{len(SHELL_DEFS)} static VFX shell(s)" if ok else "; ".join(problems),
+        "summary": f"verified {len(checked)}/{len(SHELL_DEFS)} static VFX shell(s) (degenerate_tris={total_degen})" if ok else "; ".join(problems),
         "next_action": "none" if ok else "python kit/vfx/shell_library.py build --format all --out build/shells",
+        "degenerate_tris": total_degen,
         "problems": problems,
         "shells": checked,
     }

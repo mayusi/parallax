@@ -454,13 +454,74 @@ def _run_director_lint(preset_name: str) -> tuple[bool, dict[str, Any]]:
     return res.returncode == 0, {"status": "pass" if res.returncode == 0 else "fail", "summary": (res.stderr or res.stdout or "").strip()[-300:]}
 
 
+def _load_scene_doc(scene_name: Any) -> dict[str, Any] | None:
+    """Load kit/vfx/scenes/<name>.json for named booth.scene values (ignoring 'bare')."""
+    if not isinstance(scene_name, str):
+        return None
+    clean_name = scene_name.strip()
+    if not clean_name or clean_name == "bare":
+        return None
+    scene_path = os.path.join(HERE, "scenes", f"{clean_name}.json")
+    if not os.path.isfile(scene_path):
+        return None
+    try:
+        doc = json.load(open(scene_path, encoding="utf-8"))
+        return doc if isinstance(doc, dict) else None
+    except (OSError, ValueError):
+        return None
+
+
+def find_missing_bundle_assets(bundle: dict[str, Any]) -> list[str]:
+    """Return sorted list of referenced fractures/seq/fields/points/shells missing from a play bundle."""
+    preset = bundle.get("preset") if isinstance(bundle, dict) else None
+    layers = preset.get("layers") if isinstance(preset, dict) else None
+    if not isinstance(layers, list):
+        return []
+    have_fractures = bundle.get("fractures") if isinstance(bundle.get("fractures"), dict) else {}
+    have_seq = bundle.get("seq") if isinstance(bundle.get("seq"), dict) else {}
+    have_fields = bundle.get("fields") if isinstance(bundle.get("fields"), dict) else {}
+    have_points = bundle.get("points") if isinstance(bundle.get("points"), dict) else {}
+    have_shells = bundle.get("shells") if isinstance(bundle.get("shells"), dict) else {}
+
+    missing: set[str] = set()
+    for el in layers:
+        if not isinstance(el, dict):
+            continue
+        sh_name = el.get("shell")
+        if isinstance(sh_name, str) and sh_name and sh_name not in have_shells:
+            missing.add(f"shells/{sh_name}.obj")
+        pieces_name = el.get("pieces")
+        if isinstance(pieces_name, str) and pieces_name and pieces_name not in have_fractures:
+            missing.add(f"fractures/{pieces_name}.json")
+        params = el.get("params")
+        seq_name = None
+        if el.get("shape") == "seq":
+            if isinstance(params, dict) and isinstance(params.get("seq"), str):
+                seq_name = params["seq"]
+            elif isinstance(el.get("seq"), str):
+                seq_name = el["seq"]
+        if seq_name and seq_name not in have_seq:
+            missing.add(f"seq/{seq_name}.json")
+        fld = el.get("field")
+        fname = fld.get("name") if isinstance(fld, dict) else (fld if isinstance(fld, str) else None)
+        if isinstance(fname, str) and fname and fname not in have_fields:
+            missing.add(f"fields/{fname}.json")
+        cloud = el.get("cloud")
+        cname = cloud.get("name") if isinstance(cloud, dict) else (cloud if isinstance(cloud, str) else None)
+        if isinstance(cname, str) and cname and cname not in have_points:
+            missing.add(f"points/{cname}.json")
+    return sorted(missing)
+
+
 def build_play_bundle(
     preset_name: str,
     expanded_preset: dict[str, Any],
     effects_dir: str = os.path.join("assets", "effects"),
     play_dir: str = os.path.join("build", "vfx", "play"),
+    build_root: str = "build",
+    strict: bool = False,
 ) -> str:
-    """Write build/vfx/play/<preset>.json with textures, views, motion, calibration, and OBJ shells."""
+    """Write build/vfx/play/<preset>.json with textures, views, scene, motion, calibration, shells, fractures, seq, fields, and points."""
     os.makedirs(play_dir, exist_ok=True)
     textures: dict[str, Any] = {}
     tex_reg_path = os.path.join(effects_dir, "_textures.json")
@@ -485,6 +546,9 @@ def build_play_bundle(
         except (OSError, ValueError):
             pass
     booth = expanded_preset.get("booth") if isinstance(expanded_preset.get("booth"), dict) else {}
+    scene_doc = _load_scene_doc(booth.get("scene"))
+    if isinstance(scene_doc, dict) and isinstance(scene_doc.get("views"), dict):
+        views.update(scene_doc["views"])
     if isinstance(booth.get("viewDefs"), dict):
         views.update(booth["viewDefs"])
 
@@ -506,14 +570,20 @@ def build_play_bundle(
     }
     for sh_name in sorted(needed_shells):
         entry = shell_reg.get(sh_name) if isinstance(shell_reg.get(sh_name), dict) else {}
-        candidates = []
-        if isinstance(entry.get("obj"), str):
-            candidates.append(entry["obj"])
-        candidates.extend([
-            os.path.join("build", "vfxshells", f"{sh_name}.obj"),
-            os.path.join("build", "shells", f"{sh_name}.obj"),
+        raw_cands: list[str] = []
+        for k in ("obj", "file"):
+            if isinstance(entry.get(k), str) and entry[k]:
+                raw_cands.append(entry[k])
+        raw_cands.extend([
+            os.path.join(build_root, "vfxshells", f"{sh_name}.obj"),
+            os.path.join(build_root, "shells", f"{sh_name}.obj"),
         ])
-        for cand in candidates:
+        seen_cands: set[str] = set()
+        for cand in raw_cands:
+            norm = os.path.normpath(cand)
+            if norm in seen_cands:
+                continue
+            seen_cands.add(norm)
             if os.path.isfile(cand):
                 try:
                     obj_text = open(cand, encoding="utf-8").read()
@@ -530,19 +600,21 @@ def build_play_bundle(
         except (OSError, ValueError):
             calibration = None
 
-    # Bundle referenced fracture.py Voronoi slabs, meshseq sequences, point clouds, and vector fields
+    # Bundle referenced fracture.py Voronoi slabs, meshseq/cloth/sand/soft/geonodes sequences, point clouds, and vector fields
     fractures: dict[str, Any] = {}
     seq_meshes: dict[str, Any] = {}
     points_clouds: dict[str, Any] = {}
     fields_map: dict[str, Any] = {}
 
-    def _load_first_json(candidates: list[str]) -> Any | None:
+    def _load_first_valid_json(candidates: list[str], validator: Any) -> Any | None:
         for cand in candidates:
             if os.path.isfile(cand):
                 try:
-                    return json.load(open(cand, encoding="utf-8"))
+                    doc = json.load(open(cand, encoding="utf-8"))
                 except (OSError, ValueError):
                     continue
+                if validator(doc):
+                    return doc
         return None
 
     for el in expanded_preset.get("layers") or []:
@@ -550,41 +622,65 @@ def build_play_bundle(
             continue
         pieces_name = el.get("pieces")
         if isinstance(pieces_name, str) and pieces_name and pieces_name not in fractures:
-            doc = _load_first_json([
-                os.path.join(effects_dir, "fractures", f"{pieces_name}.json"),
-                os.path.join(effects_dir, "meshes", f"{pieces_name}.json"),
-                os.path.join("build", "vfx", "fracture", f"{pieces_name}.json"),
-                os.path.join("build", "meshes", f"{pieces_name}.json"),
-            ])
+            doc = _load_first_valid_json(
+                [
+                    os.path.join(effects_dir, "fractures", f"{pieces_name}.json"),
+                    os.path.join(effects_dir, "meshes", f"{pieces_name}.json"),
+                    os.path.join(build_root, "vfx", "fracture", f"{pieces_name}.json"),
+                    os.path.join(build_root, "meshes", f"{pieces_name}.json"),
+                ],
+                lambda d: isinstance(d, dict) and isinstance(d.get("pieces"), list),
+            )
             if doc is not None:
                 fractures[pieces_name] = doc
+
         params = el.get("params")
-        if el.get("shape") == "seq" and isinstance(params, dict) and isinstance(params.get("seq"), str):
-            sname = params["seq"]
-            if sname and sname not in seq_meshes:
-                doc = _load_first_json([
+        sname = None
+        if el.get("shape") == "seq":
+            if isinstance(params, dict) and isinstance(params.get("seq"), str):
+                sname = params["seq"]
+            elif isinstance(el.get("seq"), str):
+                sname = el["seq"]
+        if sname and sname not in seq_meshes:
+            doc = _load_first_valid_json(
+                [
                     os.path.join(effects_dir, "seq", f"{sname}.json"),
                     os.path.join(effects_dir, "meshes", f"{sname}.json"),
-                    os.path.join("build", "meshes", f"{sname}.json"),
-                ])
-                if doc is not None:
-                    seq_meshes[sname] = doc
-        cloud = el.get("cloud")
-        if isinstance(cloud, dict) and isinstance(cloud.get("name"), str):
-            cname = cloud["name"]
-            if cname and cname not in points_clouds:
-                doc = _load_first_json([os.path.join(effects_dir, "points", f"{cname}.json")])
-                if doc is not None:
-                    points_clouds[cname] = doc
-        fld = el.get("field")
-        if isinstance(fld, dict) and isinstance(fld.get("name"), str):
-            fname = fld["name"]
-            if fname and fname not in fields_map:
-                doc = _load_first_json([os.path.join(effects_dir, "fields", f"{fname}.json")])
-                if doc is not None:
-                    fields_map[fname] = doc
+                    os.path.join(build_root, "meshes", f"{sname}.json"),
+                    os.path.join(build_root, "vfx", "seq", f"{sname}.json"),
+                ],
+                lambda d: isinstance(d, dict) and isinstance(d.get("frames"), list),
+            )
+            if doc is not None:
+                seq_meshes[sname] = doc
 
-    bundle = {
+        cloud = el.get("cloud")
+        cname = cloud.get("name") if isinstance(cloud, dict) else (cloud if isinstance(cloud, str) else None)
+        if isinstance(cname, str) and cname and cname not in points_clouds:
+            doc = _load_first_valid_json(
+                [
+                    os.path.join(effects_dir, "points", f"{cname}.json"),
+                    os.path.join(build_root, "vfx", "points", f"{cname}.json"),
+                ],
+                lambda d: isinstance(d, dict) and isinstance(d.get("points"), list) and len(d["points"]) > 0,
+            )
+            if doc is not None:
+                points_clouds[cname] = doc
+
+        fld = el.get("field")
+        fname = fld.get("name") if isinstance(fld, dict) else (fld if isinstance(fld, str) else None)
+        if isinstance(fname, str) and fname and fname not in fields_map:
+            doc = _load_first_valid_json(
+                [
+                    os.path.join(effects_dir, "fields", f"{fname}.json"),
+                    os.path.join(build_root, "vfx", "fields", f"{fname}.json"),
+                ],
+                lambda d: isinstance(d, dict) and isinstance(d.get("elements"), list) and len(d["elements"]) > 0,
+            )
+            if doc is not None:
+                fields_map[fname] = doc
+
+    bundle: dict[str, Any] = {
         "name": preset_name,
         "preset": expanded_preset,
         "textures": textures,
@@ -597,7 +693,14 @@ def build_play_bundle(
         "points": points_clouds,
         "fields": fields_map,
         "calibration": calibration,
+        "sky": str(booth.get("sky") or "night").strip().lower(),
     }
+    if scene_doc is not None:
+        bundle["scene"] = scene_doc
+    if strict:
+        missing = find_missing_bundle_assets(bundle)
+        if missing:
+            raise FileNotFoundError(f"missing bundle asset(s) for {preset_name}: {', '.join(missing)}")
     out_path = os.path.join(play_dir, f"{preset_name}.json")
     with open(out_path, "w", encoding="utf-8", newline="\n") as fh:
         json.dump(bundle, fh)
@@ -818,13 +921,34 @@ def run_showcase(
             except ValueError:
                 expanded_preset = preset_doc
 
+    # Preserve booth.stage & booth.targetPos if present in raw preset_doc
+    raw_booth = preset_doc.get("booth") if isinstance(preset_doc.get("booth"), dict) else {}
+    if raw_booth:
+        exp_booth = expanded_preset.setdefault("booth", {})
+        if isinstance(exp_booth, dict):
+            for key in ("stage", "targetPos"):
+                if key in raw_booth and key not in exp_booth:
+                    exp_booth[key] = raw_booth[key]
+
     views = resolve_views(expanded_preset)
     stage_mode = str(((expanded_preset.get("booth") or {}).get("stage") or "clean")).strip()
     frames_dir = os.path.join(booth_dir, f"{preset_name}_play")
 
     # 2. Record all configured views (unless --skip-record)
     if not skip_record:
-        build_play_bundle(preset_name, expanded_preset, effects_dir=effects_dir)
+        try:
+            build_play_bundle(preset_name, expanded_preset, effects_dir=effects_dir, strict=True)
+        except FileNotFoundError as exc:
+            gates["bundle"] = {"ok": False, "error": str(exc)}
+            return {
+                "schema": 1,
+                "status": "fail",
+                "preset": preset_name,
+                "summary": f"showcase {preset_name}: {exc}",
+                "gates": gates,
+                "pov_metrics": pov_metrics,
+                "outputs": outputs,
+            }
         rec = record_views(preset_name, views, port=port, fps=fps, clean=clean, booth_dir=booth_dir, stage=stage_mode)
         gates["record"] = {"ok": rec["ok"], "views": views, "clean": clean, "url": rec.get("url"), "error": rec.get("error")}
         if not rec["ok"]:

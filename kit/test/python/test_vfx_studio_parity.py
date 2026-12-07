@@ -165,30 +165,85 @@ class TestShowcaseHelpersAndCleanMode(unittest.TestCase):
         url_stage = SC.build_record_url("parry_demo", ["hero"], port=8123, fps=24, clean=True, stage="duel")
         self.assertIn("&stage=duel&clean=1", url_stage)
 
-    def test_build_play_bundle_bundles_fractures_and_seq(self):
+    def test_build_play_bundle_bundles_fractures_seq_fields_points_and_stage(self):
         with tempfile.TemporaryDirectory() as tmp:
             eff_dir = os.path.join(tmp, "effects")
             play_dir = os.path.join(tmp, "play")
+            build_root = os.path.join(tmp, "build")
             os.makedirs(os.path.join(eff_dir, "fractures"))
+            os.makedirs(os.path.join(eff_dir, "seq"))
             os.makedirs(os.path.join(eff_dir, "meshes"))
+            os.makedirs(os.path.join(eff_dir, "fields"))
+            os.makedirs(os.path.join(eff_dir, "points"))
+            os.makedirs(os.path.join(build_root, "meshes"))
+
             with open(os.path.join(eff_dir, "fractures", "slab_a.json"), "w", encoding="utf-8") as fh:
-                json.dump({"size": [6, 6, 0.5], "pieces": []}, fh)
+                json.dump({"size": [6, 6, 0.5], "pieces": [{"centre": [0, 0], "points": [[-1, -1], [1, -1], [0, 1]], "spin": [0, 0, 0], "delay": 0}]}, fh)
+            with open(os.path.join(eff_dir, "seq", "cloth_cape.json"), "w", encoding="utf-8") as fh:
+                json.dump({"cols": 2, "rows": 2, "frames": [[0.0] * 27]}, fh)
             with open(os.path.join(eff_dir, "meshes", "wave_seq.json"), "w", encoding="utf-8") as fh:
-                json.dump({"cols": 2, "rows": 2, "frames": []}, fh)
+                json.dump({"cols": 2, "rows": 2, "frames": [[0.0] * 27]}, fh)
+            with open(os.path.join(build_root, "meshes", "sand_dune.json"), "w", encoding="utf-8") as fh:
+                json.dump({"cols": 2, "rows": 2, "frames": [[0.0] * 27]}, fh)
+            with open(os.path.join(eff_dir, "fields", "vortex_f.json"), "w", encoding="utf-8") as fh:
+                json.dump({"elements": [{"kind": "vortex", "center": [0, 2, 0], "axis": [0, 1, 0], "radius": 8, "speed": 10}]}, fh)
+            with open(os.path.join(eff_dir, "points", "sigil_c.json"), "w", encoding="utf-8") as fh:
+                json.dump({"points": [[0, 1, 0], [1, 1, 0], [0, 2, 0]]}, fh)
 
             preset = {
                 "version": 3,
-                "duration": 1.2,
-                "booth": {"stage": "combat"},
+                "duration": 1.6,
+                "booth": {"stage": "duel", "targetPos": [0, 0, -9.5], "sky": "day", "scene": "g2"},
                 "layers": [
                     {"name": "deb", "kind": "debris", "pieces": "slab_a", "style": "yutapon"},
+                    {"name": "cloth", "kind": "mesh", "shape": "seq", "params": {"seq": "cloth_cape"}},
                     {"name": "ms", "kind": "mesh", "shape": "seq", "params": {"seq": "wave_seq"}},
+                    {"name": "sand", "kind": "mesh", "shape": "seq", "params": {"seq": "sand_dune"}},
+                    {"name": "sw", "kind": "swarm", "field": {"name": "vortex_f"}, "cloud": {"name": "sigil_c"}},
                 ],
             }
-            out_path = SC.build_play_bundle("demo_fx", preset, effects_dir=eff_dir, play_dir=play_dir)
+            out_path = SC.build_play_bundle(
+                "demo_fx",
+                preset,
+                effects_dir=eff_dir,
+                play_dir=play_dir,
+                build_root=build_root,
+                strict=True,
+            )
             bundle = json.load(open(out_path, encoding="utf-8"))
+            self.assertEqual(SC.find_missing_bundle_assets(bundle), [])
             self.assertIn("slab_a", bundle["fractures"])
-            self.assertIn("wave_seq", bundle["seq"])
+            self.assertEqual(sorted(bundle["seq"].keys()), ["cloth_cape", "sand_dune", "wave_seq"])
+            self.assertIn("vortex_f", bundle["fields"])
+            self.assertIn("sigil_c", bundle["points"])
+            self.assertEqual(bundle["sky"], "day")
+            self.assertEqual(bundle["preset"]["booth"]["stage"], "duel")
+            self.assertEqual(bundle["preset"]["booth"]["targetPos"], [0, 0, -9.5])
+            self.assertIn("scene", bundle)
+            self.assertIn("duel", bundle["views"])
+
+            # Verify stage URL forwarding for every stage mode
+            for stage_mode in ("combat", "duel", "colossal_scale"):
+                self.assertIn(f"&stage={stage_mode}", SC.build_record_url("demo_fx", ["hero"], port=8123, fps=24, clean=True, stage=stage_mode))
+            self.assertNotIn("&stage=", SC.build_record_url("demo_fx", ["hero"], port=8123, fps=24, clean=True, stage="clean"))
+
+            # Verify strict mode catches missing referenced seq/fracture/field/points cleanly
+            bad_preset = {
+                "version": 3,
+                "duration": 1.0,
+                "layers": [
+                    {"name": "m1", "kind": "mesh", "shape": "seq", "params": {"seq": "missing_seq"}},
+                    {"name": "s1", "kind": "swarm", "field": {"name": "missing_field"}, "cloud": {"name": "missing_cloud"}},
+                    {"name": "d1", "kind": "debris", "pieces": "missing_slab"},
+                ],
+            }
+            with self.assertRaises(FileNotFoundError) as ctx:
+                SC.build_play_bundle("bad_fx", bad_preset, effects_dir=eff_dir, play_dir=play_dir, build_root=build_root, strict=True)
+            msg = str(ctx.exception)
+            self.assertIn("seq/missing_seq.json", msg)
+            self.assertIn("fields/missing_field.json", msg)
+            self.assertIn("points/missing_cloud.json", msg)
+            self.assertIn("fractures/missing_slab.json", msg)
 
     def test_build_night_vs_day_strip(self):
         with tempfile.TemporaryDirectory() as tmp:

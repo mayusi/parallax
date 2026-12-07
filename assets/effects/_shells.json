@@ -11,7 +11,7 @@
       "native": [
         2.0463,
         0.05,
-        1.1228
+        1.1231
       ],
       "uvScrollAxis": "u",
       "doubleSided": true,
@@ -64,7 +64,7 @@
       "verts": 363,
       "native": [
         2.0,
-        1.0,
+        0.9998,
         2.0
       ],
       "uvScrollAxis": "v",
@@ -117,9 +117,9 @@
       "tris": 512,
       "verts": 320,
       "native": [
-        1.9596,
+        1.9601,
         0.9974,
-        1.9855
+        1.9859
       ],
       "uvScrollAxis": "v",
       "doubleSided": true,
@@ -155,7 +155,7 @@
       "native": [
         2.06,
         0.145,
-        1.1464
+        1.1465
       ],
       "uvScrollAxis": "u",
       "doubleSided": true,
@@ -243,9 +243,9 @@
       "tris": 336,
       "verts": 224,
       "native": [
-        1.8568,
-        1.7539,
-        1.6772
+        1.857,
+        1.7543,
+        1.6775
       ],
       "uvScrollAxis": "v",
       "doubleSided": true,
@@ -262,7 +262,7 @@
       "verts": 550,
       "native": [
         2.0,
-        2.0,
+        1.9996,
         2.0
       ],
       "uvScrollAxis": "u",
@@ -280,7 +280,7 @@
       "verts": 297,
       "native": [
         1.9845,
-        1.4,
+        1.4007,
         1.9304
       ],
       "uvScrollAxis": "u",
@@ -315,7 +315,7 @@
       "tris": 1152,
       "verts": 396,
       "native": [
-        2.0682,
+        2.0686,
         0.7103,
         1.0731
       ],
@@ -351,8 +351,8 @@
       "tris": 448,
       "verts": 135,
       "native": [
-        1.9092,
-        1.8168,
+        1.9091,
+        1.8161,
         1.8475
       ],
       "uvScrollAxis": "none",
@@ -424,7 +424,7 @@
       "verts": 133,
       "native": [
         2.05,
-        1.0,
+        1.0003,
         1.945
       ],
       "uvScrollAxis": "v",
@@ -442,8 +442,8 @@
       "verts": 273,
       "native": [
         1.8215,
-        1.1361,
-        0.4395
+        1.1363,
+        0.4396
       ],
       "uvScrollAxis": "u",
       "doubleSided": true,

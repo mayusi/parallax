@@ -50,6 +50,7 @@ ART_STYLES = ("realistic_pbr", "anime_sakuga", "sumi_ink", "scifi_holo", "avant_
 GAMEPLAY_ROLES = (
     "parry", "muzzle", "melee_combo", "projectile", "mobility_dash", "shield_counter",
     "heal_buff", "aura_loop", "tactical_breach", "line_advance", "sky_barrage", "colossal_ultimate",
+    "ambient_weather", "physics_sim",
 )
 
 # what `coverage` counts: layer kinds, mesh shapes, technique keys, parts (the pipeline's vocabulary; banned `erode` removed)
@@ -200,6 +201,9 @@ def coverage(quiet=False, exclude=None):
                     counts["yutapon"] += 1
                 if l.get("kind") == "debris" and l.get("pieces"):
                     counts["fracture"] += 1
+                if str(l.get("impactMode") or "").lower() == "slash_split":
+                    counts["split"] += 1
+                    counts["slash"] += 1
                 tex = str(l.get("texture") or "")
                 if tex.startswith("flow_"):
                     counts["flowbake"] += 1
@@ -234,7 +238,8 @@ def suggest(count=5, quiet=False):
     role_scale_hint = {
         "parry": "micro", "muzzle": "micro", "mobility_dash": "small", "melee_combo": "small",
         "projectile": "small", "shield_counter": "medium", "heal_buff": "medium", "aura_loop": "medium",
-        "tactical_breach": "medium", "line_advance": "large", "sky_barrage": "large", "colossal_ultimate": "colossal",
+        "tactical_breach": "medium", "physics_sim": "medium", "line_advance": "large", "sky_barrage": "large",
+        "ambient_weather": "large", "colossal_ultimate": "colossal",
     }
     suggestions = []
     used_roles = set()

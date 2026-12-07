@@ -197,6 +197,28 @@ class TestShellLibrary(unittest.TestCase):
             rc_strict_pass = RM.main(["--registry", reg_path, "--require-all", "--strict-publish"])
             self.assertEqual(rc_strict_pass, 0)
 
+    def test_zero_degenerate_triangles_and_verify_catches_zero_area_faces(self):
+        for name, spec in SL.SHELL_DEFS.items():
+            geo = spec["builder"]()
+            self.assertEqual(geo.count_degenerate_tris(), 0, f"{name} has degenerate zero-area tris")
+
+        # Verify verify_registry() fails loudly if an .obj contains a collapsed zero-area triangle
+        with tempfile.TemporaryDirectory() as tmp:
+            out_dir = os.path.join(tmp, "shells")
+            reg_path = os.path.join(tmp, "_shells.json")
+            SL.build_shells(out_dir=out_dir, registry_path=reg_path)
+            ok_ver = SL.verify_registry(registry_path=reg_path)
+            self.assertEqual(ok_ver["status"], "pass")
+            self.assertEqual(ok_ver["degenerate_tris"], 0)
+
+            bad_obj = os.path.join(out_dir, "shockwave_dome.obj")
+            with open(bad_obj, "w", encoding="utf-8") as fh:
+                fh.write("v 0 0 0\nv 0 0 0\nv 1 0 0\nvt 0 0\nvt 0 0\nvt 1 0\nf 1/1 2/2 3/3\n")
+            bad_ver = SL.verify_registry(registry_path=reg_path)
+            self.assertEqual(bad_ver["status"], "fail")
+            self.assertGreater(bad_ver["degenerate_tris"], 0)
+            self.assertTrue(any("degenerate" in p for p in bad_ver["problems"]), bad_ver["problems"])
+
     def test_repo_registry_contains_all_25_verified_shells(self):
         reg_path = os.path.join(ROOT, "assets", "effects", "_shells.json")
         self.assertTrue(os.path.isfile(reg_path))

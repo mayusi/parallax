@@ -67,6 +67,8 @@ class TestDirectorV2TaxonomiesAndCoverage(unittest.TestCase):
                 "line_advance",
                 "sky_barrage",
                 "colossal_ultimate",
+                "ambient_weather",
+                "physics_sim",
             },
         )
         self.assertNotIn("erode", director.TECH_KEYS)
@@ -91,6 +93,35 @@ class TestDirectorV2TaxonomiesAndCoverage(unittest.TestCase):
         self.assertEqual(set(data["scale_tiers"].keys()), set(director.SCALE_TIERS.keys()))
         self.assertEqual(set(data["art_styles"].keys()), set(director.ART_STYLES))
         self.assertEqual(set(data["gameplay_roles"].keys()), set(director.GAMEPLAY_ROLES))
+        self.assertGreaterEqual(data["keys"]["split"], 1)
+        self.assertGreaterEqual(data["keys"]["slash"], 1)
+
+    def test_coverage_credits_split_and_slash_for_slash_split_impact_mode(self):
+        tmp = tempfile.mkdtemp(prefix="director_cov_")
+        old_effects = director.EFFECTS
+        try:
+            preset = {
+                "version": 3,
+                "duration": 1.2,
+                "scale_tier": "small",
+                "art_style": "anime_sakuga",
+                "gameplay_role": "physics_sim",
+                "layers": [
+                    {"name": "cut", "kind": "impact", "at": 0.4, "life": 0.08, "impactMode": "slash_split"},
+                ],
+            }
+            with open(os.path.join(tmp, "sample_slash_split.json"), "w", encoding="utf-8") as fh:
+                json.dump(preset, fh)
+            director.EFFECTS = tmp
+            cov = director.coverage(quiet=True)
+            self.assertEqual(cov["keys"]["impactMode"], 1)
+            self.assertEqual(cov["keys"]["split"], 1)
+            self.assertEqual(cov["keys"]["slash"], 1)
+            self.assertEqual(cov["gameplay_roles"]["physics_sim"], 1)
+            self.assertEqual(cov["gameplay_roles"]["ambient_weather"], 0)
+        finally:
+            director.EFFECTS = old_effects
+            shutil.rmtree(tmp, ignore_errors=True)
 
     def test_suggest_cli_prioritizes_zero_count_gaps(self):
         proc = subprocess.run(
