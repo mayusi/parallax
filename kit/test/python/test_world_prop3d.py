@@ -71,6 +71,9 @@ def test_prop3d_cli_parsing_all_subcommands():
     a_new = ap.parse_args(["new", "hero_console", "--world", "Citadel", "--tier", "hero", "--route", "cad"])
     assert a_new.cmd == "new" and a_new.tier == "hero" and a_new.route == "cad"
 
+    a_bldg = ap.parse_args(["new", "medieval_tavern", "--tier", "hero", "--route", "building"])
+    assert a_bldg.cmd == "new" and a_bldg.route == "building"
+
     a_build = ap.parse_args(["build", "hero_console", "--geo", "--only", "Chassis"])
     assert a_build.cmd == "build" and a_build.geo and a_build.only == "Chassis"
 
@@ -208,6 +211,18 @@ def test_prop3d_rbx_asset_new_build_look_publish_and_manifest(tmp_path):
     assert audit["counts"]["photogrammetry_scan"] == 1
     assert audit["counts"]["missing"] == 1
     assert audit["props_manifest"] and os.path.isfile(audit["props_manifest"])
+
+    # 7. Scaffold multi-group --route building starter and verify R6/R15 doorway + glass group structure
+    b_scaf = prop3d_pipeline.scaffold_rbx_prop(
+        "test_gatehouse",
+        props_dir=str(props_dir),
+        world="TestKeep",
+        tier="prop",
+        route="building",
+    )
+    b_src = open(b_scaf["script"], encoding="utf-8").read()
+    assert 'group="walls"' in b_src and 'group="roof"' in b_src and 'group="glass"' in b_src
+    assert "DOOR_W, DOOR_H = 6.0, 10.0" in b_src
 
 
 def test_prop3d_end_to_end_clean_retopo_check_lookdev_and_cache(tmp_path):

@@ -402,19 +402,41 @@ def _starter_script(name: str, tier: str, route: str, world: str = "") -> str:
     world_note = f" for world '{world}'" if world else ""
     tier_comment = 'stage="master" (run `world prop optimize` before publish)' if tier in ("hero", "aaa") else "low=True (direct game-ready build)"
     stage_arg = 'stage="master"' if tier in ("hero", "aaa") else "low=True"
-    body_block = (
-        '    # Hard-surface / CAD-first starter (use a.cad(...) for machined profiles, a.box/a.cylinder/a.stamp for details)\n'
-        '    a.box("Plinth", size=(3.2, 0.45, 2.2), pos=(0, 0.225, 0), mat="steel", bevel=0.06)\n'
-        '    a.box("Chassis", size=(2.6, 2.2, 1.5), pos=(0, 1.55, 0), mat="body", bevel=0.08)\n'
-        '    a.box("AccentBand", size=(2.66, 0.14, 1.56), pos=(0, 2.15, 0), mat="accent", bevel=0.02)\n'
-        '    a.cylinder("PostL", radius=0.14, length=2.2, pos=(-1.15, 1.55, -0.62), mat="steel", axis="Y")\n'
-        '    a.cylinder("PostR", radius=0.14, length=2.2, pos=(1.15, 1.55, -0.62), mat="steel", axis="Y")\n'
-        if route != "sculpt"
-        else '    # Sculpt / hybrid starter: import a cleaned + retopoed GLB via a.import_mesh(low, high=high)\n'
-        '    # and compose precision rbx.Asset bases, collars, frames, and PBR wear layers around it.\n'
-        '    a.box("Base", size=(3.0, 0.4, 3.0), pos=(0, 0.2, 0), mat="steel", bevel=0.06)\n'
-        '    a.cylinder("Column", radius=0.85, length=2.6, pos=(0, 1.7, 0), mat="body", axis="Y")\n'
-    )
+    if route == "building":
+        body_block = (
+            '    # Multi-group walkable building starter (R6/R15 doorway clearances: DOOR_W >= 6.0, DOOR_H >= 10.0 studs)\n'
+            '    DOOR_W, DOOR_H = 6.0, 10.0\n'
+            '    a.material("wall", **rbx.look("concrete"), life="used")\n'
+            '    a.material("roof", **rbx.look("dark_wood"), life="used")\n'
+            '    a.material("trim", **rbx.look("oak_wood"), life="used")\n'
+            '    a.material("pane", color=(0.55, 0.72, 0.82), rough=0.08, metal=0.0)\n'
+            '    a.box("Plinth", size=(22.0, 1.0, 18.0), pos=(0, 0.5, 0), mat="wall", bevel=0.08, group="walls")\n'
+            '    a.box("WallBack", size=(21.0, 13.0, 1.2), pos=(0, 7.5, 8.2), mat="wall", bevel=0.06, group="walls")\n'
+            '    a.box("WallLeft", size=(1.2, 13.0, 16.4), pos=(-9.9, 7.5, 0), mat="wall", bevel=0.06, group="walls")\n'
+            '    a.box("WallRight", size=(1.2, 13.0, 16.4), pos=(9.9, 7.5, 0), mat="wall", bevel=0.06, group="walls")\n'
+            '    a.box("FrontL", size=(7.2, 13.0, 1.2), pos=(-6.9, 7.5, -8.2), mat="wall", bevel=0.06, group="walls")\n'
+            '    a.box("FrontR", size=(7.2, 13.0, 1.2), pos=(6.9, 7.5, -8.2), mat="wall", bevel=0.06, group="walls")\n'
+            '    a.box("DoorLintel", size=(DOOR_W + 1.2, 13.0 - DOOR_H, 1.2), pos=(0, 1.0 + DOOR_H + (13.0 - DOOR_H) * 0.5, -8.2), mat="trim", bevel=0.05, group="trim")\n'
+            '    a.box("RoofDeck", size=(23.6, 1.2, 19.6), pos=(0, 14.4, 0), mat="roof", bevel=0.10, group="roof")\n'
+            '    a.box("WindowGlassL", size=(2.6, 3.2, 0.14), pos=(-6.9, 7.4, -8.55), mat="pane", bevel=0.01, group="glass")\n'
+            '    a.box("WindowGlassR", size=(2.6, 3.2, 0.14), pos=(6.9, 7.4, -8.55), mat="pane", bevel=0.01, group="glass")\n'
+        )
+    elif route != "sculpt":
+        body_block = (
+            '    # Hard-surface / CAD-first starter (use a.cad(...) for machined profiles, a.box/a.cylinder/a.stamp for details)\n'
+            '    a.box("Plinth", size=(3.2, 0.45, 2.2), pos=(0, 0.225, 0), mat="steel", bevel=0.06)\n'
+            '    a.box("Chassis", size=(2.6, 2.2, 1.5), pos=(0, 1.55, 0), mat="body", bevel=0.08)\n'
+            '    a.box("AccentBand", size=(2.66, 0.14, 1.56), pos=(0, 2.15, 0), mat="accent", bevel=0.02)\n'
+            '    a.cylinder("PostL", radius=0.14, length=2.2, pos=(-1.15, 1.55, -0.62), mat="steel", axis="Y")\n'
+            '    a.cylinder("PostR", radius=0.14, length=2.2, pos=(1.15, 1.55, -0.62), mat="steel", axis="Y")\n'
+        )
+    else:
+        body_block = (
+            '    # Sculpt / hybrid starter: import a cleaned + retopoed GLB via a.import_mesh("SculptBody", low, high=high)\n'
+            '    # and compose precision rbx.Asset bases, collars, frames, and PBR wear layers around it.\n'
+            '    a.box("Base", size=(3.0, 0.4, 3.0), pos=(0, 0.2, 0), mat="steel", bevel=0.06)\n'
+            '    a.cylinder("Column", radius=0.85, length=2.6, pos=(0, 1.7, 0), mat="body", axis="Y")\n'
+        )
     return f'''"""build_{name}.py -- World 3D prop crafted with the integrated Parallax 3D engine (kit/world/prop3d/builder/rbx.py).
 
 Asset: {name}{world_note}
@@ -1173,7 +1195,6 @@ def build_world_prop(args: argparse.Namespace) -> dict[str, Any]:
     rbx_wrapper_path: str | None = None
     if getattr(args, "rbx_wrap", False):
         rbx_wrapper_path = os.path.join(work_dir, f"build_{name}.py")
-        high_arg = f", high={high_glb!r}" if (high_glb and os.path.isfile(high_glb)) else ""
         with open(rbx_wrapper_path, "w", encoding="utf-8") as fh:
             fh.write(
                 f'''"""build_{name}.py -- rbx.Asset wrapper around cleaned/retopoed mesh {name}."""
@@ -1183,7 +1204,7 @@ import rbx
 
 def build():
     a = rbx.Asset({name!r}, quality="prop", low=True)
-    a.import_mesh({os.path.abspath(cur_glb)!r}{high_arg}, height={float(height_studs):.4f})
+    a.import_mesh("SculptBody", {os.path.abspath(cur_glb)!r}, height={float(height_studs):.4f})
     return a.build()
 
 if __name__ == "__main__":
@@ -1241,7 +1262,7 @@ def build_parser() -> argparse.ArgumentParser:
     pn.add_argument("name", help="Prop name (letters, digits, underscores)")
     pn.add_argument("--world", default="", help="Target world name")
     pn.add_argument("--tier", choices=("prop", "hero", "aaa"), default="prop")
-    pn.add_argument("--route", choices=("cad", "sculpt", "hybrid"), default="cad")
+    pn.add_argument("--route", choices=("cad", "sculpt", "hybrid", "building"), default="cad")
     pn.add_argument("--dir", dest="props_dir", default="assets/worlds/props", help="Props scripts directory")
     pn.add_argument("--force", action="store_true", help="Overwrite existing build_<Name>.py")
 

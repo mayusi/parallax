@@ -1212,7 +1212,13 @@ def load_mesh_templates(worldmeshes_dir, mesh_names, extra_dirs=None, hlod_manif
             continue
 
         textured = False
-        if isinstance(src.get("pbr_maps"), dict):
+        if isinstance(reg.get(name), dict) and reg[name].get("glass"):
+            glass_mat = material(f"glass_{name}", (175, 205, 225), "Glass", 0.72)
+            for obj in objs:
+                obj.data.materials.clear()
+                obj.data.materials.append(glass_mat)
+            textured = True
+        elif isinstance(src.get("pbr_maps"), dict):
             # Prefer full multi-channel PBR maps (imported glTF/Poly Haven/TRELLIS.2 or arch_kit trim sheets)
             primary_maps = src["pbr_maps"]
             sec_maps = resolve_trim_maps(

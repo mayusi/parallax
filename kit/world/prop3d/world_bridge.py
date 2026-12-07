@@ -229,6 +229,17 @@ all_maps = set()
 for obj, g in loaded:
     obj.data.transform(xform)
     bpy.context.view_layer.update()
+    # Guard zero-thickness planar groups (e.g. single-sided glass panes after a.drop_hidden()):
+    # Roblox MeshParts & look_blender.py require positive non-zero extent on all 3 axes.
+    if min(obj.dimensions) < 0.01:
+        bpy.ops.object.select_all(action="DESELECT")
+        obj.select_set(True)
+        bpy.context.view_layer.objects.active = obj
+        mod = obj.modifiers.new("MinThickness", "SOLIDIFY")
+        mod.thickness = 0.02
+        mod.offset = 0.0
+        bpy.ops.object.modifier_apply(modifier=mod.name)
+        bpy.context.view_layer.update()
     pname = g["pname"]
     fbx_out = os.path.join(out, f"{{pname}}.fbx")
     json_out = os.path.join(out, f"{{pname}}.mesh.json")
@@ -238,6 +249,7 @@ for obj, g in loaded:
     sz = [round(data["max"][i] - data["min"][i], 4) for i in range(3)]
     maps = g["maps"]
     all_maps.update(maps.keys())
+    is_glass = g["group"].lower() == "glass" or g["group"].lower().endswith("_glass")
     reg[pname] = {{
         "kind": "piece",
         "tris": data["tris"],
@@ -245,6 +257,7 @@ for obj, g in loaded:
         "min": data["min"],
         "textured": bool(maps),
         "foliage": False,
+        "glass": is_glass,
         "fbx": f"{{pname}}.fbx",
         "texture": maps.get("color"),
         "maps": maps,
