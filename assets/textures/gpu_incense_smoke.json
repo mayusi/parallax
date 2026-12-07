@@ -1,0 +1,49 @@
+{
+  "engine": "fx",
+  "recipe": "gpu_smoke",
+  "frames": 16,
+  "grid": 4,
+  "cell": 256,
+  "seed": 7,
+  "about": "Rising curling incense smoke plume baked on GPU (kit/vfx/gpusim.py) with 8-angle impostor views",
+  "params": {
+    "res": [128, 128, 160],
+    "steps": 96,
+    "inflow_until": 0.65,
+    "emitter": 0.075,
+    "emitter_z": 0.1,
+    "velocity": 0.95,
+    "spread": 0.25,
+    "buoyancy": 0.8,
+    "weight": 0.03,
+    "vorticity": 1.25,
+    "turbulence": 0.55,
+    "cooling": 0.012,
+    "dissipation": 0.005,
+    "density": 140,
+    "albedo": [0.9, 0.91, 0.94],
+    "ambient": 0.14,
+    "light": "top",
+    "key": 1.7,
+    "fill": 0.35,
+    "sheet_start": 0.14,
+    "sheet_end": 0.78,
+    "maccormack": true,
+    "edge_fade": 0.12,
+    "edge_floor": true,
+    "swirl": {
+      "strength": 0.4,
+      "core": 0.08,
+      "rise": 0.25,
+      "inflow": 0.3,
+      "height": 0.18,
+      "until": 1.0
+    }
+  },
+  "post": {
+    "alpha": "coverage",
+    "tonemap": true,
+    "exposure": 1.1,
+    "border": 0.03
+  }
+}

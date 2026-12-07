@@ -1,0 +1,16 @@
+{
+ "engine": "fx",
+ "recipe": "import",
+ "about": "water_wave_ribbon baked along a swirl flow (kit/vfx/flowbake.py: two-phase flow map, loops): play as a Loop flipbook",
+ "pack": "kit generated (baked flow)",
+ "source": "_downloads/kit_generated/textures/flow_ribbon_sheet.png",
+ "frames": 16,
+ "grid": 4,
+ "cell": 256,
+ "premultiply": false,
+ "post": {
+  "alpha": "coverage",
+  "tonemap": false,
+  "border": 0.03
+ }
+}

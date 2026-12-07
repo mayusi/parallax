@@ -1,0 +1,19 @@
+{
+ "engine": "fx",
+ "recipe": "liquid",
+ "about": "a liquid bake (kit/vfx/liquid.py): drop, solved by flip, seen from the side. Never matched to a real scene",
+ "frames": 64,
+ "grid": 8,
+ "cell": 128,
+ "liquid": {
+  "solver": "flip",
+  "scene": "drop",
+  "gravity": 6,
+  "fill": 0.45
+ },
+ "post": {
+  "alpha": "coverage",
+  "tonemap": false,
+  "border": 0
+ }
+}

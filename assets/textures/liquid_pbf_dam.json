@@ -1,0 +1,19 @@
+{
+ "engine": "fx",
+ "recipe": "liquid",
+ "about": "a liquid bake (kit/vfx/liquid.py): dam, solved by pbf, seen from the side. Never matched to a real scene",
+ "frames": 64,
+ "grid": 8,
+ "cell": 128,
+ "liquid": {
+  "solver": "pbf",
+  "scene": "dam",
+  "gravity": 6,
+  "fill": 0.4
+ },
+ "post": {
+  "alpha": "coverage",
+  "tonemap": false,
+  "border": 0
+ }
+}

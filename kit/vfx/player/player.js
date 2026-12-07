@@ -19,7 +19,7 @@ import {
 } from "./layers/impact.js";
 import {
   configureWorldRules, BeamLayer, DecalLayer, LightLayer, DebrisLayerBase, TrailLayer,
-  SwarmLayerBase, LensLayer, CraterLayerBase, WorldLayer, hideLayer, buildStageSilhouettes,
+  SwarmLayerBase, LensLayer, CraterLayerBase, WorldLayer, hideLayer, buildStageSilhouettes, updateStageSilhouettes,
 } from "./layers/world.js";
 import {
   configurePostRules, setupPostFor, frameDataFor, noFrameObjectsFor, envMapFor, subjectMaskFor,
@@ -912,7 +912,7 @@ export class Player {
   }
   render(d, frozen) {
     const t = this.time;
-    this.pose(t); this.actor.group.updateMatrixWorld(true);
+    this.pose(t); this.actor.group.updateMatrixWorld(true); updateStageSilhouettes(this, t);
     this.feel.shake = 0; this.feel.fov = 0; this.feel.kickX = 0; this.feel.kickY = 0; this.post = this.freshPost(); this.plate = null; this.frame = null;
     this.world = this.freshWorld(); this.lensOverlays = []; this.lensFlares = [];
     let alive = 0;
@@ -951,7 +951,7 @@ export class Player {
     this.time = 0; this.finished = false; this.holdUntil = null; this.holdLeft = 0; this.frameTime = null; this.heldWindows = []; this.target = null; this.frozen = false;
     this.buildLayers();
     const dt = 1 / 60; const wasMute = this.muteSound; this.muteSound = true;
-    const sub = (d) => { this.time += d; this.pose(this.time); this.actor.group.updateMatrixWorld(true); this.feel.shake = 0; this.feel.fov = 0; this.feel.kickX = 0; this.feel.kickY = 0; this.post = this.freshPost(); this.world = this.freshWorld(); this.lensOverlays = []; this.lensFlares = []; for (const l of this.layers) l.update(this.time, d, false); };
+    const sub = (d) => { this.time += d; this.pose(this.time); this.actor.group.updateMatrixWorld(true); updateStageSilhouettes(this, this.time); this.feel.shake = 0; this.feel.fov = 0; this.feel.kickX = 0; this.feel.kickY = 0; this.post = this.freshPost(); this.world = this.freshWorld(); this.lensOverlays = []; this.lensFlares = []; for (const l of this.layers) l.update(this.time, d, false); };
     while (this.time + dt <= t) sub(dt);
     if (t - this.time > 1e-4) sub(t - this.time);
     this.muteSound = wasMute; this.frozen = true; this.render(0, true);

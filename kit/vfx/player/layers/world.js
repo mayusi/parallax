@@ -617,11 +617,12 @@ export function buildStageSilhouettes(player, stageMode) {
 
   const booth = (player.preset || {}).booth || {};
   const tgt = Array.isArray(booth.targetPos) && booth.targetPos.length === 3 ? booth.targetPos : [0, 0, -14];
+  const actorAnim = typeof booth.actorAnim === "string" ? booth.actorAnim : null;
   const casterYaw = stageMode === "duel" ? Math.atan2(-tgt[0], -tgt[2]) : 0;
   const caster = makeRig([0, 0, 0], casterYaw, 0x1e222e, stageMode === "colossal_scale");
   let target = null;
   let wall = null;
-  if (stageMode === "duel") {
+  if ((stageMode === "duel" || actorAnim === "spin_lock") && actorAnim !== "sandwich_vanish") {
     target = makeRig(tgt, Math.atan2(tgt[0], tgt[2]), 0x2b1f26, false);
     if (!player.victim) player.victim = target;
     player.sceneAnchors = player.sceneAnchors || {};
@@ -651,6 +652,66 @@ export function buildStageSilhouettes(player, stageMode) {
     player.sceneAnchors = player.sceneAnchors || {};
     if (!player.sceneAnchors.wall) player.sceneAnchors.wall = new THREE.Vector3(0, 3.2, -18.0);
   }
-  player.stageSilhouettes = { mode: stageMode, caster, target, wall };
+  player.stageSilhouettes = { mode: stageMode, caster, target, wall, actorAnim, targetPos: tgt.slice(), casterYaw };
   return player.stageSilhouettes;
+}
+
+export function updateStageSilhouettes(player, t) {
+  const st = player && player.stageSilhouettes;
+  if (!st || !st.actorAnim) return;
+  const tgt = st.targetPos || [0, 0, -14];
+  if (st.actorAnim === "sandwich_vanish") {
+    if (st.target) st.target.visible = false;
+    const c = st.caster;
+    if (!c) return;
+    if (t < 0.72) {
+      c.visible = true;
+      c.position.set(0, 0, 0);
+      c.scale.set(1, 1, 1);
+    } else if (t < 0.94) {
+      const k = Math.min(1, Math.max(0, (t - 0.72) / 0.22));
+      const s = k * k * (3 - 2 * k);
+      c.visible = true;
+      c.position.set(0, 0, 0);
+      c.scale.set(1 + 0.14 * s, 1 - 0.97 * s, 1 + 0.14 * s);
+    } else if (t < 1.72) {
+      c.visible = false;
+      c.position.set(tgt[0], tgt[1], tgt[2]);
+      c.scale.set(1, 0.03, 1);
+    } else if (t < 2.02) {
+      const k = Math.min(1, Math.max(0, (t - 1.72) / 0.30));
+      const s = k * k * (3 - 2 * k);
+      c.visible = true;
+      c.position.set(tgt[0], tgt[1], tgt[2]);
+      c.scale.set(1 + 0.12 * (1 - s), 0.03 + 0.97 * s, 1 + 0.12 * (1 - s));
+    } else {
+      c.visible = true;
+      c.position.set(tgt[0], tgt[1], tgt[2]);
+      c.scale.set(1, 1, 1);
+    }
+    c.updateMatrixWorld(true);
+  } else if (st.actorAnim === "spin_lock") {
+    const opp = st.target;
+    if (!opp) return;
+    const baseYaw = Math.atan2(tgt[0], tgt[2]);
+    if (t < 1.50) {
+      opp.position.set(tgt[0], tgt[1], tgt[2]);
+      opp.rotation.set(0, baseYaw, 0);
+      opp.scale.set(1, 1, 1);
+    } else if (t <= 3.15) {
+      const dt = t - 1.50;
+      const ramp = Math.min(1, dt / 0.18);
+      const ang = dt * 18.0;
+      opp.rotation.set(0, baseYaw + ang, 0);
+      opp.position.set(
+        tgt[0] + Math.cos(ang) * 0.25 * ramp,
+        tgt[1] - 0.35 * Math.abs(Math.sin(dt * 4.5)) * ramp,
+        tgt[2] + Math.sin(ang) * 0.25 * ramp
+      );
+    } else {
+      opp.position.set(tgt[0], tgt[1], tgt[2]);
+      opp.rotation.set(0, baseYaw + (3.15 - 1.50) * 18.0, 0);
+    }
+    opp.updateMatrixWorld(true);
+  }
 }

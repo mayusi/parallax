@@ -120,6 +120,19 @@ ValidateSchema.ART_STYLES = {
 	avant_garde = true,
 }
 ValidateSchema.BOOTH_STAGES = { clean = true, combat = true, duel = true, colossal_scale = true, wall_test = true }
+ValidateSchema.VFX_CATEGORIES = {
+	pure_slash = true,
+	spatial_fold = true,
+	mesh_aura = true,
+	liquid_water = true,
+	dissolve_stealth = true,
+	organic_strand = true,
+	curse_debuff = true,
+	optical_refraction = true,
+	environmental = true,
+	impact_explosion = true,
+}
+ValidateSchema.ACTOR_ANIMS = { sandwich_vanish = true, spin_lock = true }
 ValidateSchema.PARTICLES_ERROR = 1500
 ValidateSchema.PARTICLES_WARN = 800
 
@@ -487,6 +500,14 @@ function ValidateSchema.checkHeader(ctx: any, preset: any): (boolean, string, nu
 			err("gameplay_role", "gameplay_role must be a non-empty string")
 		end
 	end
+	if preset.vfx_category ~= nil then
+		if type(preset.vfx_category) ~= "string" or not ValidateSchema.VFX_CATEGORIES[preset.vfx_category] then
+			err(
+				"vfx_category",
+				'vfx_category must be "pure_slash" | "spatial_fold" | "mesh_aura" | "liquid_water" | "dissolve_stealth" | "organic_strand" | "curse_debuff" | "optical_refraction" | "environmental" | "impact_explosion"'
+			)
+		end
+	end
 	if preset.booth ~= nil then
 		if type(preset.booth) ~= "table" then
 			err("booth", "booth must be a table")
@@ -497,6 +518,14 @@ function ValidateSchema.checkHeader(ctx: any, preset: any): (boolean, string, nu
 						"booth.stage",
 						'booth.stage must be "clean" | "combat" | "duel" | "colossal_scale" | "wall_test"'
 					)
+				end
+			end
+			if preset.booth.actorAnim ~= nil then
+				if
+					type(preset.booth.actorAnim) ~= "string"
+					or not ValidateSchema.ACTOR_ANIMS[preset.booth.actorAnim]
+				then
+					err("booth.actorAnim", 'booth.actorAnim must be "sandwich_vanish" | "spin_lock"')
 				end
 			end
 			if preset.booth.targetPos ~= nil and not isVec(preset.booth.targetPos) then

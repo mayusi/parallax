@@ -65,15 +65,29 @@ def check_preset(preset: Any, spec: dict[str, Any] | None = None) -> dict[str, l
     supported_impact_modes = set(spec.get("impact_modes") or ["flash", "invert", "bw_ink", "slash_split"])
     supported_debris_styles = set(spec.get("debris_styles") or ["rock", "yutapon", "shard"])
     supported_stage_modes = set(spec.get("stage_modes") or ["clean", "combat", "duel", "colossal_scale", "wall_test"])
+    supported_categories = set(spec.get("vfx_categories") or [
+        "pure_slash", "spatial_fold", "mesh_aura", "liquid_water", "dissolve_stealth",
+        "organic_strand", "curse_debuff", "optical_refraction", "environmental", "impact_explosion",
+    ])
+    supported_actor_anims = set(spec.get("actor_anims") or ["sandwich_vanish", "spin_lock"])
     banned = spec.get("banned_features") or {}
     warn_rules = spec.get("parity_warnings") or {}
     pov_rules = spec.get("parity_safe_pov_keys") or {}
+
+    vcat = preset.get("vfx_category")
+    if vcat is not None:
+        if not isinstance(vcat, str) or vcat not in supported_categories:
+            problems.append(f"vfx_category: unsupported category {vcat!r} (allowed: {sorted(supported_categories)})")
 
     booth = preset.get("booth")
     if isinstance(booth, dict) and booth.get("stage") is not None:
         st = booth.get("stage")
         if not isinstance(st, str) or st not in supported_stage_modes:
             problems.append(f"booth.stage: unsupported stage mode {st!r} (allowed: {sorted(supported_stage_modes)})")
+    if isinstance(booth, dict) and booth.get("actorAnim") is not None:
+        anim = booth.get("actorAnim")
+        if not isinstance(anim, str) or anim not in supported_actor_anims:
+            problems.append(f"booth.actorAnim: unsupported actorAnim {anim!r} (allowed: {sorted(supported_actor_anims)})")
 
     def _check_pov_key(el: dict[str, Any], label: str, kind_name: str, key: str, default_lo: float, default_hi: float) -> None:
         if key not in el or el[key] is None:

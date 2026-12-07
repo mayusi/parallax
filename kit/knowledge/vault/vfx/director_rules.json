@@ -205,6 +205,13 @@
      "judged": "kit/selftest/vfx/owner_faults/flame_arc_keybeat/preset.json"
     }
    ]
+  },
+  {
+   "id": "no-unwanted-explosion",
+   "type": "no_unwanted_explosion",
+   "since": "2026-12-08",
+   "piece": "anti-explosion discipline",
+   "lesson": "non-explosion VFX categories (pure_slash, spatial_fold, mesh_aura, liquid_water, dissolve_stealth, organic_strand, curse_debuff, optical_refraction) must not carry craters, shockwave domes, ground_fissure / real_scorch_decal / magic_circle textures, or (for pure_slash, spatial_fold, dissolve_stealth, liquid_water, organic_strand) debris chunks - craft bespoke silhouette geometry instead of explosion boilerplate"
   }
  ],
  "praised": {}

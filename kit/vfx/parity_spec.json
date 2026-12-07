@@ -44,6 +44,22 @@
     "colossal_scale",
     "wall_test"
   ],
+  "vfx_categories": [
+    "pure_slash",
+    "spatial_fold",
+    "mesh_aura",
+    "liquid_water",
+    "dissolve_stealth",
+    "organic_strand",
+    "curse_debuff",
+    "optical_refraction",
+    "environmental",
+    "impact_explosion"
+  ],
+  "actor_anims": [
+    "sandwich_vanish",
+    "spin_lock"
+  ],
   "banned_features": {
     "mesh.erode": "Roblox ignores per-vertex alpha on runtime meshes; use a baked dissolve flipbook via kit/vfx/dissolve.py instead.",
     "mesh.seq_pivot_base": "Use pivot: \"origin\" on mesh sequences so Roblox MeshPart bounds match the browser player.",

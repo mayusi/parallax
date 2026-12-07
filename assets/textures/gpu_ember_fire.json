@@ -1,0 +1,40 @@
+{
+  "engine": "fx",
+  "recipe": "gpu_fire",
+  "frames": 16,
+  "grid": 4,
+  "cell": 256,
+  "seed": 11,
+  "about": "Compact rising hearth/ember flame simulated and volume-rendered on GPU (kit/vfx/gpusim.py)",
+  "params": {
+    "res": [128, 128, 160],
+    "steps": 96,
+    "inflow_until": 0.55,
+    "emitter": 0.09,
+    "emitter_z": 0.08,
+    "velocity": 0.9,
+    "spread": 0.32,
+    "buoyancy": 0.95,
+    "weight": 0.04,
+    "vorticity": 1.35,
+    "turbulence": 0.65,
+    "cooling": 0.022,
+    "dissipation": 0.006,
+    "density": 110,
+    "albedo": [0.22, 0.2, 0.19],
+    "ambient": 0.1,
+    "light": "top",
+    "sheet_start": 0.12,
+    "sheet_end": 0.74,
+    "maccormack": true,
+    "edge_fade": 0.12,
+    "edge_floor": true
+  },
+  "post": {
+    "alpha": "glow",
+    "tonemap": true,
+    "exposure": 1.15,
+    "glow": { "bloom": 0.25, "radius": 0.04 },
+    "border": 0.03
+  }
+}

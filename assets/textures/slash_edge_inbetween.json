@@ -1,0 +1,20 @@
+{
+  "engine": "fx",
+  "recipe": "slash_smear",
+  "frames": 8,
+  "grid": 4,
+  "cell": 256,
+  "about": "Sweeping anime slash crescent with motion-vector inbetweening and Sobel edge detection (kit/vfx/fxfinish.py)",
+  "post": {
+    "alpha": "coverage",
+    "tonemap": false,
+    "border": 0.03,
+    "inbetween": true,
+    "edges": {
+      "threshold": 0.08,
+      "grow": 1,
+      "color": [0.055, 0.063, 0.118],
+      "keep": true
+    }
+  }
+}

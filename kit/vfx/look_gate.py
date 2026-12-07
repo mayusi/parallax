@@ -56,6 +56,18 @@ MAX_IMPACT_MODE_SEC = 0.085
 MAX_HITSTOP_FLASH_FRAMES = 5
 FG_DIFF_THRESHOLD = 12.0
 IMPACT_MODES = ("flash", "invert", "bw_ink", "slash_split")
+SUBTLE_VFX_CATEGORIES = (
+    "pure_slash",
+    "spatial_fold",
+    "dissolve_stealth",
+    "liquid_water",
+    "organic_strand",
+    "environmental",
+    "optical_refraction",
+    "curse_debuff",
+)
+SUBTLE_MIN_DYNAMIC_RANGE = 0.18
+SUBTLE_MIN_FG_BG_SEPARATION = 0.10
 
 
 def _resolve_scale_tier(preset: dict[str, Any]) -> str:
@@ -348,9 +360,14 @@ def check_contrast(
             peak_candidates = [max(pool, key=lambda item: float(_luma_norm(item[1]).mean()))]
 
     scale_tier = _resolve_scale_tier(preset)
+    vfx_category = str(preset.get("vfx_category") or "").strip().lower() if isinstance(preset, dict) else ""
     bright_sky = _has_bright_sky_baseline(frame_arrays, preset)
-    min_dyn_req = 0.20 if (scale_tier == "micro" and bright_sky) else (0.22 if scale_tier == "micro" else MIN_DYNAMIC_RANGE)
-    min_sep_req = 0.12 if scale_tier == "micro" else MIN_FG_BG_SEPARATION
+    if vfx_category in SUBTLE_VFX_CATEGORIES:
+        min_dyn_req = SUBTLE_MIN_DYNAMIC_RANGE
+        min_sep_req = SUBTLE_MIN_FG_BG_SEPARATION
+    else:
+        min_dyn_req = 0.20 if (scale_tier == "micro" and bright_sky) else (0.22 if scale_tier == "micro" else MIN_DYNAMIC_RANGE)
+        min_sep_req = 0.12 if scale_tier == "micro" else MIN_FG_BG_SEPARATION
 
     problems: list[str] = []
     min_range = 1.0
@@ -385,6 +402,7 @@ def check_contrast(
         {
             "peak_frames_checked": len(peak_candidates),
             "scale_tier": scale_tier,
+            "vfx_category": vfx_category or None,
             "min_dynamic_range": round(min_range, 4),
             "min_fg_bg_separation": round(min_sep, 4),
         },

@@ -52,6 +52,17 @@ GAMEPLAY_ROLES = (
     "heal_buff", "aura_loop", "tactical_breach", "line_advance", "sky_barrage", "colossal_ultimate",
     "ambient_weather", "physics_sim",
 )
+VFX_CATEGORIES = (
+    "pure_slash", "spatial_fold", "mesh_aura", "liquid_water", "dissolve_stealth",
+    "organic_strand", "curse_debuff", "optical_refraction", "environmental", "impact_explosion",
+)
+NON_EXPLOSION_CATEGORIES = (
+    "pure_slash", "spatial_fold", "mesh_aura", "liquid_water", "dissolve_stealth",
+    "organic_strand", "curse_debuff", "optical_refraction",
+)
+NO_DEBRIS_CATEGORIES = (
+    "pure_slash", "spatial_fold", "dissolve_stealth", "liquid_water", "organic_strand",
+)
 
 # what `coverage` counts: layer kinds, mesh shapes, technique keys, parts (the pipeline's vocabulary; banned `erode` removed)
 TECH_KEYS = ["echo", "bursts", "flicker", "rim", "boil", "haze", "path", "onDeath", "lit", "views", "onMaterial", "sweep",
@@ -160,6 +171,39 @@ def learn():
                f"{len(orders)} orders -> {dest.replace(os.sep, '/')}", "lune run kit vfx director new <name> --idea \"...\"", profile=dest.replace(os.sep, "/"))
 
 
+def _load_methods_module():
+    """Import sibling kit/vfx/methods.py cleanly regardless of sys.path."""
+    here = os.path.dirname(os.path.abspath(__file__))
+    if here not in sys.path:
+        sys.path.insert(0, here)
+    import methods as methods_mod
+    return methods_mod
+
+
+def _owner_methods_coverage(loaded_presets):
+    """Evaluate kit/vfx/methods.py proofs across loaded presets -> (proven_count, total_provable, proven_ids, unused_ids)."""
+    try:
+        methods_mod = _load_methods_module()
+        all_methods, _ = methods_mod.load()
+    except (ImportError, OSError, ValueError):
+        return 0, 0, [], []
+    provable = [m for m in all_methods if methods_mod.usable(m) and m.get("proof")]
+    specs = methods_mod.Specs(os.path.join("assets", "textures"))
+    proven_ids, unused_ids = [], []
+    for m in provable:
+        hit = False
+        for d, set_name in loaded_presets:
+            layers = d.get("layers") or []
+            if methods_mod.proved(m, layers, specs, EFFECTS, set_name):
+                hit = True
+                break
+        if hit:
+            proven_ids.append(m["id"])
+        else:
+            unused_ids.append(m["id"])
+    return len(proven_ids), len(provable), proven_ids, unused_ids
+
+
 # ------------------------------------------------------------------ coverage: the vocabulary used, and never used
 def coverage(quiet=False, exclude=None):
     counts = {k: 0 for k in TECH_KEYS}
@@ -167,6 +211,8 @@ def coverage(quiet=False, exclude=None):
     scale_tiers = {t: 0 for t in SCALE_TIERS}
     art_styles = {s: 0 for s in ART_STYLES}
     gameplay_roles = {r: 0 for r in GAMEPLAY_ROLES}
+    vfx_categories = {c: 0 for c in VFX_CATEGORIES}
+    loaded_presets = []
     # exclude: the brief's OWN effect (review 2026-10-24: once built, its "new" technique stopped counting as new and
     # check failed the brief it had passed)
     files = [p for p in glob.glob(os.path.join(EFFECTS, "*.json")) if not os.path.basename(p).startswith("_")
@@ -178,6 +224,9 @@ def coverage(quiet=False, exclude=None):
             continue
         if not isinstance(d, dict):
             continue
+        scene = d.get("scene") if isinstance(d.get("scene"), dict) else {}
+        set_name = scene.get("set") if isinstance(scene.get("set"), str) else os.path.basename(p)[:-5]
+        loaded_presets.append((d, set_name))
         tier = infer_scale_tier(d)
         scale_tiers[tier] = scale_tiers.get(tier, 0) + 1
         st = d.get("art_style")
@@ -186,6 +235,9 @@ def coverage(quiet=False, exclude=None):
         role = d.get("gameplay_role")
         if isinstance(role, str) and role.lower() in gameplay_roles:
             gameplay_roles[role.lower()] += 1
+        cat = d.get("vfx_category")
+        if isinstance(cat, str) and cat.lower() in vfx_categories:
+            vfx_categories[cat.lower()] += 1
         for u in d.get("use") or []:
             if isinstance(u, dict) and u.get("part"):
                 parts[u["part"]] = parts.get(u["part"], 0) + 1
@@ -216,12 +268,16 @@ def coverage(quiet=False, exclude=None):
     all_parts = [os.path.basename(p)[:-5] for p in glob.glob(os.path.join(EFFECTS, "parts", "*.json"))]
     unused_parts = sorted(p for p in all_parts if not parts.get(p))
     rare = sorted((k for k in TECH_KEYS if counts[k] <= 2), key=lambda k: counts[k]) + sorted(sh for sh, n in shapes.items() if n <= 2)
+    om_proven, om_total, om_proven_ids, om_unused_ids = _owner_methods_coverage(loaded_presets)
     res = {"effects": len(files), "never_or_rarely_used_keys": rare, "unused_parts": unused_parts,
            "keys": counts, "kinds": kinds, "mesh_shapes": shapes, "parts": parts,
-           "scale_tiers": scale_tiers, "art_styles": art_styles, "gameplay_roles": gameplay_roles}
+           "scale_tiers": scale_tiers, "art_styles": art_styles, "gameplay_roles": gameplay_roles,
+           "vfx_categories": vfx_categories,
+           "owner_methods_proven": om_proven, "owner_methods_total": om_total,
+           "proven_owner_methods": om_proven_ids, "unused_owner_methods": om_unused_ids}
     if quiet:
         return res
-    return out("pass", f"director coverage: {len(files)} effects; rarely / never used: {', '.join(rare[:12]) or '-'}; parts never used: "
+    return out("pass", f"director coverage: {len(files)} effects; owner methods {om_proven}/{om_total}; rarely / never used: {', '.join(rare[:12]) or '-'}; parts never used: "
                f"{', '.join(unused_parts[:10]) or '-'}", "build a brief around one of them: lune run kit vfx director new <name> --idea \"...\"", **res)
 
 
@@ -278,6 +334,7 @@ def suggest(count=5, quiet=False):
                        f"style '{style}' ({cov['art_styles'].get(style, 0)} existing), "
                        f"role '{role}' ({cov['gameplay_roles'].get(role, 0)} existing)"),
         })
+    unused_owner_methods = cov.get("unused_owner_methods") or []
     res = {
         "effects": cov["effects"],
         "suggestions": suggestions,
@@ -285,6 +342,9 @@ def suggest(count=5, quiet=False):
         "zero_art_styles": zero_styles,
         "zero_gameplay_roles": zero_roles,
         "unused_methods": unused_methods,
+        "owner_methods_proven": cov.get("owner_methods_proven", 0),
+        "owner_methods_total": cov.get("owner_methods_total", 0),
+        "unused_owner_methods": unused_owner_methods,
     }
     if quiet:
         return res
@@ -938,8 +998,17 @@ def lint_thin_stack(p, rule):
     if not n:
         return []
     share = kinds.get("sprite", 0) / n
+    max_sprite_share = rule.get("max_sprite_share", 0.75)
+    cat = str(p.get("vfx_category") or "").strip().lower()
+    if cat in NON_EXPLOSION_CATEGORIES:
+        # Clean, focused 2-5 kind non-explosion Mesh/Cloth/Water/Dissolve VFX should not be forced to pad with
+        # debris/beam/crater boilerplate; still reject sprite-soup (> max_sprite_share) or single-kind flat stacks.
+        if len(kinds) >= 2 and share <= max_sprite_share:
+            return []
+        return [f"a thin stack ({cat}): {n} layers of {len(kinds)} kind(s) ({', '.join(f'{k} {c}' for k, c in kinds.most_common())}), "
+                f"{share:.0%} flat sprites - focused non-explosion VFX still need >= 2 kinds and <= {max_sprite_share:.0%} sprites"]
     thin = len(kinds) <= rule.get("max_kinds", 5)
-    flat = share >= rule.get("max_sprite_share", 0.75)
+    flat = share >= max_sprite_share
     if not (thin or flat):
         return []
     return [f"a thin stack: {n} layers of {len(kinds)} kinds ({', '.join(f'{k} {c}' for k, c in kinds.most_common())}), "
@@ -947,6 +1016,46 @@ def lint_thin_stack(p, rule):
 
 
 LINTS["thin_stack"] = lint_thin_stack
+
+
+def lint_no_unwanted_explosion(p, rule=None):
+    """Break the explosion habit: ban craters, shockwave domes, scorch/fissure/magic_circle textures, and (for pure
+    slash/spatial/dissolve/liquid/strand categories) debris on non-explosion VFX categories."""
+    cat = str(p.get("vfx_category") or "").strip().lower()
+    if cat not in NON_EXPLOSION_CATEGORIES:
+        return []
+    found = []
+    for l in p.get("layers") or []:
+        if not isinstance(l, dict):
+            continue
+        lname = str(l.get("name") or "?")
+        kind = str(l.get("kind") or "")
+        if kind == "crater":
+            found.append(f"{lname}: kind='crater' is disallowed on non-explosion vfx_category '{cat}'")
+        if cat in NO_DEBRIS_CATEGORIES and kind == "debris":
+            found.append(f"{lname}: kind='debris' is disallowed on non-explosion vfx_category '{cat}'")
+        shell = str(l.get("shell") or "").strip().lower()
+        shape = str(l.get("shape") or "").strip().lower()
+        if shell == "shockwave_dome" or (shape == "dome" and "shockwave" in lname.lower()):
+            found.append(f"{lname}: shockwave dome is disallowed on non-explosion vfx_category '{cat}'")
+        texs = []
+        if isinstance(l.get("texture"), str) and l["texture"]:
+            texs.append(l["texture"])
+        if isinstance(l.get("lit"), dict):
+            texs.extend(str(v) for v in l["lit"].values() if isinstance(v, str) and v)
+        if isinstance(l.get("views"), dict):
+            texs.extend(str(v) for v in l["views"].values() if isinstance(v, str) and v)
+        if isinstance(l.get("boil"), dict) and isinstance(l["boil"].get("texture"), str):
+            texs.append(l["boil"]["texture"])
+        for tex in texs:
+            tl = tex.strip().lower()
+            if tl.startswith("ground_fissure") or tl == "real_scorch_decal" or tl.startswith("magic_circle"):
+                found.append(f"{lname}: texture '{tex}' is disallowed on non-explosion vfx_category '{cat}'")
+                break
+    return found
+
+
+LINTS["no_unwanted_explosion"] = lint_no_unwanted_explosion
 
 
 def lint_realistic_pbr_style(p, rule=None):
