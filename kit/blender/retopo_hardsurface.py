@@ -94,8 +94,63 @@ def _mark_sharp_and_seams(bm, sharp_deg=30.0):
     return sharp_count, seam_count
 
 
+def _quad_is_sliver_3d(pts4):
+    """Return True if a 3D quad would fail `topo_audit` sliver gates (respecting `_good_quad_polys`)."""
+    import numpy as np  # noqa: PLC0415
+
+    n0 = np.cross(pts4[1] - pts4[0], pts4[2] - pts4[0])
+    n1 = np.cross(pts4[2] - pts4[0], pts4[3] - pts4[0])
+    ln0 = float(np.linalg.norm(n0))
+    ln1 = float(np.linalg.norm(n1))
+    good = False
+    if ln0 > 1e-12 and ln1 > 1e-12 and float(np.dot(n0 / ln0, n1 / ln1)) >= math.cos(math.radians(20.0)):
+        good = True
+        cos_c = math.cos(math.radians(50.0))
+        for k in range(4):
+            ep = pts4[(k - 1) % 4] - pts4[k]
+            en = pts4[(k + 1) % 4] - pts4[k]
+            lp = float(np.linalg.norm(ep))
+            ln = float(np.linalg.norm(en))
+            if lp <= 1e-12 or ln <= 1e-12 or abs(float(np.dot(ep / lp, en / ln))) > cos_c:
+                good = False
+                break
+    if good:
+        return False
+    for tri in ((0, 1, 2), (0, 2, 3)):
+        p = pts4[list(tri)]
+        e0, e1, e2 = p[1] - p[0], p[2] - p[1], p[0] - p[2]
+        l0 = float(np.linalg.norm(e0))
+        l1 = float(np.linalg.norm(e1))
+        l2 = float(np.linalg.norm(e2))
+        longest = max(l0, l1, l2)
+        area = 0.5 * float(np.linalg.norm(np.cross(e0, -e2)))
+        if area <= 1e-12:
+            return True
+        if (longest * longest) / (2.0 * area) <= 19.5:
+            continue
+
+        def _ang(u, v, lu, lv):
+            return math.degrees(math.acos(max(-1.0, min(1.0, float(np.dot(u, v)) / max(lu * lv, 1e-24)))))
+
+        if min(_ang(e0, -e2, l0, l2), _ang(-e0, e1, l0, l1), _ang(-e1, e2, l1, l2)) < 8.5:
+            return True
+    return False
+
+
 def _quad_fill_convex_cap(bm, face):
-    """Fill a flat convex n-gon (>= 6 verts) with parallel quad strips directly across the rim (zero interior verts)."""
+    """Fill a flat convex n-gon (>= 6 verts) with sliver-free quad strips or rounded-corner quad topology.
+
+    Strategy cascade (all preserving exact silhouette, UVs, and manifoldness):
+      Mode A: Exhaustive cyclic rotation search for parallel quad strips (zero interior verts).
+      Mode B: For rounded-rectangle caps (4 long sides + 4 short corner arcs), clip the 4 corner
+              arcs into clean corner quads and fill the inner polygon with rotation-optimized strips.
+      Mode C: For extreme-aspect rounded-rectangle caps where Mode B still forms diagonal slivers,
+              bisect the 4 long boundary edges via `bmesh.utils.edge_split` (manifold across side
+              walls, 0.0 mm deviation) and connect cleanly around 1 planar center vertex.
+    """
+    import bmesh  # noqa: PLC0415
+    import numpy as np  # noqa: PLC0415
+
     n = len(face.verts)
     if n < 6 or face.normal.length <= 1e-8:
         return False
@@ -111,6 +166,129 @@ def _quad_fill_convex_cap(bm, face):
         if (b - a).cross(c - b).dot(normal) <= 1e-9:
             return False
 
+    pts_np = np.array([tuple(p) for p in pts], dtype=np.float64)
+
+    def _eval_polys(p_arr, plist):
+        tris_t, ow_t = topo_audit._fan_polys(plist)
+        sl_t = topo_audit.sliver_triangles(p_arr, tris_t)
+        gq_t = topo_audit._good_quad_polys(p_arr, plist)
+        bad_sl = sum(1 for i in np.flatnonzero(sl_t["mask"]) if int(ow_t[i]) not in gq_t)
+        return bad_sl, float(sl_t["min_angle_deg"]), float(sl_t["worst_aspect"])
+
+    def _best_strip_rot(p_arr, idxs):
+        m = len(idxs)
+        best = None
+        for st in range(m):
+            rot = [idxs[(st + i) % m] for i in range(m)]
+            plist = [(rot[m - 1 - k], rot[k], rot[k + 1], rot[m - 2 - k]) for k in range((m - 2) // 2)]
+            if m % 2 == 1:
+                k = (m - 3) // 2
+                plist.append((rot[k + 1], rot[k + 2], rot[k + 3]))
+            bsl, ma, wa = _eval_polys(p_arr, plist)
+            sc = (-bsl, ma, -wa)
+            if best is None or sc > best[0]:
+                best = (sc, bsl, plist)
+        return best
+
+    # Mode A: rotation-optimized parallel quad strip (zero interior verts)
+    _sc_a, bsl_a, plist_a = _best_strip_rot(pts_np, list(range(n)))
+    chosen_polys = None
+    if bsl_a == 0:
+        chosen_polys = plist_a
+    else:
+        # Mode B: detect rounded-rectangle contour (4 long straight sides + 4 corner arcs)
+        elens = [float(np.linalg.norm(pts_np[(i + 1) % n] - pts_np[i])) for i in range(n)]
+        max_e = max(elens) if elens else 0.0
+        long_edges = [i for i, l in enumerate(elens) if max_e > 1e-12 and l > max_e * 0.15]
+        if len(long_edges) == 4:
+            corner_quads = []
+            core_idxs = []
+            arcs = []
+            ok_rr = True
+            for li in range(4):
+                e_a = long_edges[li]
+                e_b = long_edges[(li + 1) % 4]
+                start_v = (e_a + 1) % n
+                end_v = e_b
+                arc = [start_v]
+                cur = start_v
+                while cur != end_v:
+                    cur = (cur + 1) % n
+                    arc.append(cur)
+                arcs.append(arc)
+                if len(arc) in (3, 4):
+                    corner_quads.append(tuple(arc))
+                    core_idxs.append(arc[0])
+                    core_idxs.append(arc[-1])
+                elif len(arc) == 2:
+                    core_idxs.append(arc[0])
+                    core_idxs.append(arc[-1])
+                else:
+                    ok_rr = False
+                    break
+
+            if ok_rr and len(core_idxs) >= 4:
+                _, _bsl_b, core_p = _best_strip_rot(pts_np, core_idxs)
+                all_p = corner_quads + core_p
+                bsl_tot, _, _ = _eval_polys(pts_np, all_p)
+                if bsl_tot == 0:
+                    chosen_polys = all_p
+                elif all(len(a) in (3, 4) for a in arcs):
+                    # Mode C: extreme-aspect rounded-rectangle cap -> bisect the 4 long edges + 1 center vert
+                    vs = list(face.verts)
+                    mat_idx = face.material_index
+                    smooth = face.smooth
+                    uv_layers = list(bm.loops.layers.uv)
+                    vert_uvs = [{l.vert: l[uv].uv.copy() for l in face.loops} for uv in uv_layers]
+                    long_bm_edges = []
+                    can_split = True
+                    for e_idx in long_edges:
+                        va, vb = vs[e_idx], vs[(e_idx + 1) % n]
+                        ed = bm.edges.get((va, vb))
+                        if ed is None or not ed.is_valid:
+                            can_split = False
+                            break
+                        long_bm_edges.append((e_idx, va, vb, ed))
+                    if can_split:
+                        bm.faces.remove(face)
+                        mid_verts = {}
+                        for e_idx, va, vb, ed in long_bm_edges:
+                            _ne, mv = bmesh.utils.edge_split(ed, va, 0.5)
+                            mid_verts[e_idx] = mv
+                            for vmap in vert_uvs:
+                                if va in vmap and vb in vmap:
+                                    vmap[mv] = 0.5 * (vmap[va] + vmap[vb])
+                        c_vert = bm.verts.new(center)
+                        for vmap in vert_uvs:
+                            if vmap:
+                                vmap[c_vert] = sum(vmap.values(), next(iter(vmap.values())) * 0.0) / len(vmap)
+                        created = []
+                        for li in range(4):
+                            e_a = long_edges[li]
+                            e_b = long_edges[(li + 1) % 4]
+                            b_arc = [vs[i] for i in arcs[li]]
+                            ma = mid_verts[e_a]
+                            mb = mid_verts[e_b]
+                            for bvs in (
+                                tuple(b_arc),
+                                (c_vert, ma, b_arc[0], b_arc[-1]),
+                                (c_vert, b_arc[-1], mb),
+                            ):
+                                if len(set(bvs)) == len(bvs):
+                                    nf = bm.faces.new(bvs)
+                                    nf.material_index = mat_idx
+                                    nf.smooth = smooth
+                                    created.append(nf)
+                        for nf in created:
+                            for uv, vmap in zip(uv_layers, vert_uvs):
+                                for l in nf.loops:
+                                    if l.vert in vmap:
+                                        l[uv].uv = vmap[l.vert]
+                        return True
+
+    if chosen_polys is None:
+        chosen_polys = plist_a
+
     mat_idx = face.material_index
     smooth = face.smooth
     vs = list(face.verts)
@@ -119,21 +297,10 @@ def _quad_fill_convex_cap(bm, face):
     bm.faces.remove(face)
 
     created = []
-    for k in range((n - 2) // 2):
-        a = vs[k]
-        b = vs[k + 1]
-        c = vs[n - 2 - k]
-        d = vs[n - 1 - k]
-        if len({a, b, c, d}) == 4:
-            nf = bm.faces.new((d, a, b, c))
-            nf.material_index = mat_idx
-            nf.smooth = smooth
-            created.append(nf)
-    if n % 2 == 1:
-        k = (n - 3) // 2
-        a, b, c = vs[k + 1], vs[k + 2], vs[k + 3]
-        if len({a, b, c}) == 3:
-            nf = bm.faces.new((a, b, c))
+    for poly in chosen_polys:
+        bvs = tuple(vs[i] for i in poly)
+        if len(set(bvs)) == len(bvs):
+            nf = bm.faces.new(bvs)
             nf.material_index = mat_idx
             nf.smooth = smooth
             created.append(nf)
@@ -144,6 +311,296 @@ def _quad_fill_convex_cap(bm, face):
                 if l.vert in vmap:
                     l[uv].uv = vmap[l.vert]
     return True
+
+
+def _collapse_grazing_bevel_slivers(bm, min_angle_deg=8.0, max_disp_mm=0.03, mm_per_unit=1000.0, max_passes=6):
+    """Merge microscopic grazing bevel-corner sliver triangles while clamping displacement <= `max_disp_mm`.
+
+    Preserves watertightness (never collapses boundary-creating or non-manifold edges) and material borders.
+    """
+    import bmesh  # noqa: PLC0415
+    import numpy as np  # noqa: PLC0415
+
+    max_len = float(max_disp_mm) / max(float(mm_per_unit), 1e-9)
+    collapsed_total = 0
+
+    for _ in range(max_passes):
+        bm.normal_update()
+        candidates = []
+        seen_e = set()
+        for f in bm.faces:
+            if not f.is_valid or len(f.verts) != 3:
+                continue
+            p = [np.array(tuple(v.co), dtype=np.float64) for v in f.verts]
+            e0, e1, e2 = p[1] - p[0], p[2] - p[1], p[0] - p[2]
+            l0 = float(np.linalg.norm(e0))
+            l1 = float(np.linalg.norm(e1))
+            l2 = float(np.linalg.norm(e2))
+            longest = max(l0, l1, l2)
+            area = 0.5 * float(np.linalg.norm(np.cross(e0, -e2)))
+            if area <= 1e-12:
+                min_ang = 0.0
+                aspect = 1e9
+            else:
+                aspect = (longest * longest) / (2.0 * area)
+                if aspect <= 19.5:
+                    continue
+
+                def _ang(u, v, lu, lv):
+                    return math.degrees(math.acos(max(-1.0, min(1.0, float(np.dot(u, v)) / max(lu * lv, 1e-24)))))
+
+                min_ang = min(_ang(e0, -e2, l0, l2), _ang(-e0, e1, l0, l1), _ang(-e1, e2, l1, l2))
+            if min_ang >= float(min_angle_deg):
+                continue
+
+            # Pick the shortest non-boundary edge of this sliver triangle within displacement clamp.
+            f_edges = sorted((e for e in f.edges if e.is_valid), key=lambda ed: ed.calc_length())
+            for ed in f_edges:
+                if ed in seen_e or ed.is_boundary or len(ed.link_faces) != 2:
+                    continue
+                elen = ed.calc_length()
+                if elen > max_len * 2.0:
+                    continue
+                v0, v1 = ed.verts[0], ed.verts[1]
+                if v0.is_boundary or v1.is_boundary:
+                    continue
+                # Preserve material borders
+                mats = {lf.material_index for lf in list(v0.link_faces) + list(v1.link_faces)}
+                if len(mats) > 1:
+                    continue
+                # Link condition: avoid creating non-manifold edges (shared neighbors == 2 for closed 2-manifold)
+                n0 = {e.other_vert(v0) for e in v0.link_edges if e != ed}
+                n1 = {e.other_vert(v1) for e in v1.link_edges if e != ed}
+                if len(n0 & n1) != 2:
+                    continue
+                seen_e.add(ed)
+                candidates.append((elen, ed))
+                break
+
+        if not candidates:
+            break
+        candidates.sort(key=lambda x: x[0])
+        batch = []
+        used_vs = set()
+        for _elen, ed in candidates:
+            if not ed.is_valid:
+                continue
+            v0, v1 = ed.verts[0], ed.verts[1]
+            if v0 in used_vs or v1 in used_vs:
+                continue
+            used_vs.add(v0)
+            used_vs.add(v1)
+            batch.append(ed)
+        if not batch:
+            break
+        bmesh.ops.collapse(bm, edges=batch, uvs=True)
+        collapsed_total += len(batch)
+
+    loose = [v for v in bm.verts if v.is_valid and not v.link_faces]
+    if loose:
+        bmesh.ops.delete(bm, geom=loose, context="VERTS")
+    bm.normal_update()
+    return collapsed_total
+
+
+def collapse_grazing_bevel_slivers(obj, min_angle_deg=8.0, max_disp_mm=0.03, unit_scale="studs", mm_per_unit=None):
+    """Public wrapper around `_collapse_grazing_bevel_slivers` on a Blender mesh object."""
+    import bmesh  # noqa: PLC0415
+
+    _name, mm_per_u = _resolve_scale(unit_scale=unit_scale, mm_per_unit=mm_per_unit)
+    bm = bmesh.new()
+    bm.from_mesh(obj.data)
+    bm.normal_update()
+    collapsed = _collapse_grazing_bevel_slivers(
+        bm, min_angle_deg=min_angle_deg, max_disp_mm=max_disp_mm, mm_per_unit=mm_per_u
+    )
+    bm.to_mesh(obj.data)
+    bm.free()
+    obj.data.update()
+    return {"edges_collapsed": collapsed, "max_disp_mm": float(max_disp_mm)}
+
+
+def _coarsen_overtessellated_quad_loops(
+    bm,
+    max_disp_mm=0.035,
+    mm_per_unit=1000.0,
+    max_cross_turn_deg=22.0,
+    max_passes=12,
+):
+    """Dissolve alternating closed smooth quad loops whose chord error stays <= `max_disp_mm`.
+
+    Ideal for over-tessellated smooth/domed fasteners and recessed-head parts where individual
+    quad strips have < 1 deg local dihedral (triggering flat-waste) while spanning gently curved
+    shoulders. Sharp feature corners are strictly preserved via `max_cross_turn_deg`.
+    """
+    import bmesh  # noqa: PLC0415
+    import numpy as np  # noqa: PLC0415
+
+    max_disp = float(max_disp_mm) / max(float(mm_per_unit), 1e-9)
+    cos_cross = math.cos(math.radians(float(max_cross_turn_deg)))
+
+    def _edge_quad_ok(e):
+        if not e.is_valid or e.is_boundary or len(e.link_faces) != 2:
+            return False
+        if not e.smooth or e.seam:
+            return False
+        f0, f1 = e.link_faces
+        return len(f0.verts) == 4 and len(f1.verts) == 4 and f0.material_index == f1.material_index
+
+    def _vert_disp(v, cross_es):
+        va, vb = cross_es[0].other_vert(v), cross_es[1].other_vert(v)
+        ab = vb.co - va.co
+        l_ab = ab.length
+        if l_ab <= 1e-12:
+            return 1e9
+        t = max(0.0, min(1.0, (v.co - va.co).dot(ab) / (l_ab * l_ab)))
+        return (v.co - (va.co + ab * t)).length
+
+    def _trace(seed):
+        loop_e = [seed]
+        lset = {seed}
+        closed = False
+        ok = True
+        for sv in (seed.verts[1], seed.verts[0]):
+            if closed:
+                break
+            ce, cv = seed, sv
+            for _ in range(1024):
+                if len(cv.link_edges) != 4 or len(cv.link_faces) != 4:
+                    ok = False
+                    break
+                f0, f1 = ce.link_faces
+                cross = [le for le in cv.link_edges if le != ce and (f0 in le.link_faces or f1 in le.link_faces)]
+                if len(cross) != 2:
+                    ok = False
+                    break
+                d0 = cross[0].other_vert(cv).co - cv.co
+                d1 = cross[1].other_vert(cv).co - cv.co
+                if d0.length <= 1e-12 or d1.length <= 1e-12:
+                    ok = False
+                    break
+                if d0.normalized().dot(d1.normalized()) > -cos_cross:
+                    ok = False
+                    break
+                if _vert_disp(cv, cross) > max_disp:
+                    ok = False
+                    break
+                oth = [le for le in cv.link_edges if le != ce and le not in cross]
+                if len(oth) != 1:
+                    ok = False
+                    break
+                nxt = oth[0]
+                if nxt == seed:
+                    closed = True
+                    break
+                if nxt in lset or not _edge_quad_ok(nxt):
+                    ok = False
+                    break
+                nf0, nf1 = nxt.link_faces
+                nc = [le for le in cv.link_edges if le != nxt and (nf0 in le.link_faces or nf1 in le.link_faces)]
+                if set(nc) != set(cross):
+                    ok = False
+                    break
+                loop_e.append(nxt)
+                lset.add(nxt)
+                cv = nxt.other_vert(cv)
+                ce = nxt
+            if not ok:
+                break
+        return loop_e if (ok and closed) else None
+
+    total = 0
+    for _ in range(max_passes):
+        bm.normal_update()
+        visited = set()
+        touched = set()
+        batch = []
+        for seed in bm.edges:
+            if seed in visited or not _edge_quad_ok(seed):
+                continue
+            if seed.link_faces[0] in touched or seed.link_faces[1] in touched:
+                continue
+            lp = _trace(seed)
+            if not lp:
+                visited.add(seed)
+                continue
+            visited.update(lp)
+            cfaces = set()
+            conf = False
+            for le in lp:
+                for lf in le.link_faces:
+                    if lf in touched:
+                        conf = True
+                        break
+                    cfaces.add(lf)
+                if conf:
+                    break
+            if conf:
+                continue
+            # Per-loop sliver guard
+            bad_sliv = False
+            for e in lp:
+                f0, f1 = e.link_faces
+                v0, v1 = e.verts[0], e.verts[1]
+                l0 = [l.vert for l in f0.loops]
+                l1 = [l.vert for l in f1.loops]
+                i0 = l0.index(v0)
+                if l0[(i0 + 1) % 4] == v1:
+                    a, b = l0[(i0 + 2) % 4], l0[(i0 + 3) % 4]
+                    j1 = l1.index(v1)
+                    c, d = l1[(j1 + 2) % 4], l1[(j1 + 3) % 4]
+                else:
+                    i1 = l0.index(v1)
+                    a, b = l0[(i1 + 2) % 4], l0[(i1 + 3) % 4]
+                    j0 = l1.index(v0)
+                    c, d = l1[(j0 + 2) % 4], l1[(j0 + 3) % 4]
+                if _quad_is_sliver_3d(np.array([tuple(b.co), tuple(c.co), tuple(d.co), tuple(a.co)], dtype=np.float64)):
+                    bad_sliv = True
+                    break
+            if bad_sliv:
+                continue
+            touched.update(cfaces)
+            batch.extend(lp)
+        if not batch:
+            break
+        ve = [e for e in batch if e.is_valid]
+        if not ve:
+            break
+        bmesh.ops.dissolve_edges(bm, edges=ve, use_verts=True, use_face_split=False)
+        total += len(ve)
+    bm.normal_update()
+    return total
+
+
+def coarsen_smooth_quad_loops(
+    obj,
+    max_disp_mm=0.035,
+    unit_scale="studs",
+    mm_per_unit=None,
+    sharp_deg=30.0,
+    max_cross_turn_deg=22.0,
+    max_passes=12,
+):
+    """Public wrapper around `_coarsen_overtessellated_quad_loops` on a Blender mesh object."""
+    import bmesh  # noqa: PLC0415
+
+    _name, mm_per_u = _resolve_scale(unit_scale=unit_scale, mm_per_unit=mm_per_unit)
+    bm = bmesh.new()
+    bm.from_mesh(obj.data)
+    bm.normal_update()
+    _mark_sharp_and_seams(bm, sharp_deg=sharp_deg)
+    dissolved = _coarsen_overtessellated_quad_loops(
+        bm,
+        max_disp_mm=max_disp_mm,
+        mm_per_unit=mm_per_u,
+        max_cross_turn_deg=max_cross_turn_deg,
+        max_passes=max_passes,
+    )
+    _mark_sharp_and_seams(bm, sharp_deg=sharp_deg)
+    bm.to_mesh(obj.data)
+    bm.free()
+    obj.data.update()
+    return {"edges_dissolved": dissolved, "max_disp_mm": float(max_disp_mm)}
 
 
 def _fix_ngons_and_slivers(bm, angle_deg=1.0, min_edge=1e-4):

@@ -300,6 +300,76 @@ def _optimize_single_mesh_smart(
 
         _try_candidate("retopo_hardsurface", _run_hs)
 
+    # Candidate 4: Watertight BVH-clamped planar island, quad-strip & curved star-pole cleanup
+    if not best_audit["pass"] and hasattr(topo_holes, "clean_planar_islands_and_poles"):
+        _try_candidate(
+            "planar_islands_and_poles",
+            lambda o: topo_holes.clean_planar_islands_and_poles(
+                o,
+                flat_deg=0.95,
+                sharp_deg=sharp_deg,
+                unit_scale=unit_scale,
+                mm_per_unit=mm_per_unit,
+                max_dev_mm=0.025,
+                sync_seams=True,
+                loops_first=False,
+            ),
+        )
+    if not best_audit["pass"] and hasattr(topo_holes, "clean_planar_islands_and_poles"):
+        _try_candidate(
+            "planar_loops_then_islands",
+            lambda o: topo_holes.clean_planar_islands_and_poles(
+                o,
+                flat_deg=0.95,
+                sharp_deg=sharp_deg,
+                unit_scale=unit_scale,
+                mm_per_unit=mm_per_unit,
+                max_dev_mm=0.025,
+                sync_seams=True,
+                loops_first=True,
+            ),
+        )
+
+    # Candidate 5: Deviation-clamped smooth quad-loop coarsening + cap cleanup (dense domed/recessed fasteners)
+    if (
+        not best_audit["pass"]
+        and "flat_waste" in classify_failure_reasons(best_audit)
+        and best_audit["arity"]["quad_rate"] >= 0.85
+        and hasattr(retopo_hardsurface, "coarsen_smooth_quad_loops")
+    ):
+        def _run_coarsen_smooth(o):
+            retopo_hardsurface.coarsen_smooth_quad_loops(
+                o,
+                max_disp_mm=0.035,
+                unit_scale=unit_scale,
+                mm_per_unit=mm_per_unit,
+                sharp_deg=sharp_deg,
+                max_cross_turn_deg=22.0,
+                max_passes=12,
+            )
+            topo_holes.clean_quad_strips_and_caps(
+                o, flat_deg=1.0, sharp_deg=sharp_deg, preserve_uvs=True, sync_seams=True
+            )
+
+        _try_candidate("coarsen_smooth_quads_and_caps", _run_coarsen_smooth)
+
+    # Candidate 6: Grazing bevel-corner sliver collapse (microscopic chamfer slivers <= 0.03 mm)
+    if (
+        not best_audit["pass"]
+        and "slivers" in classify_failure_reasons(best_audit)
+        and hasattr(retopo_hardsurface, "collapse_grazing_bevel_slivers")
+    ):
+        _try_candidate(
+            "grazing_bevel_slivers",
+            lambda o: retopo_hardsurface.collapse_grazing_bevel_slivers(
+                o,
+                min_angle_deg=8.0,
+                max_disp_mm=0.03,
+                unit_scale=unit_scale,
+                mm_per_unit=mm_per_unit,
+            ),
+        )
+
     # Install winning mesh datablock and clean temporary backups
     old_me = obj.data
     obj.data = best_me

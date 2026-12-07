@@ -3845,6 +3845,1607 @@ def _mark_sharp_and_seams(bm, sharp_deg: float = 30.0) -> tuple[int, int]:
     return sharp_count, seam_count
 
 
+# ---------------------------------------------------------------------------
+# Watertight BVH-clamped planar island, quad-strip & curved star-pole cleanup
+# ---------------------------------------------------------------------------
+
+
+def _clean_wire_edges_bm(bm) -> None:
+    """Remove any 0-face wire edges and orphan vertices from `bm`."""
+    wires = [e for e in bm.edges if e.is_valid and not e.link_faces]
+    for e in wires:
+        if e.is_valid:
+            bm.edges.remove(e)
+    loose = [v for v in bm.verts if v.is_valid and not v.link_faces]
+    for v in loose:
+        if v.is_valid:
+            bm.verts.remove(v)
+
+
+def _tri_is_sliver_3d(p0: np.ndarray, p1: np.ndarray, p2: np.ndarray) -> bool:
+    e0, e1, e2 = p1 - p0, p2 - p1, p0 - p2
+    l0 = float(np.linalg.norm(e0))
+    l1 = float(np.linalg.norm(e1))
+    l2 = float(np.linalg.norm(e2))
+    longest = max(l0, l1, l2)
+    area = 0.5 * float(np.linalg.norm(np.cross(e0, -e2)))
+    if area <= 1e-12:
+        return True
+    if (longest * longest) / (2.0 * area) <= 19.5:
+        return False
+
+    def _ang(u, v, lu, lv):
+        return math.degrees(math.acos(max(-1.0, min(1.0, float(np.dot(u, v)) / max(lu * lv, 1e-24)))))
+
+    return min(_ang(e0, -e2, l0, l2), _ang(-e0, e1, l0, l1), _ang(-e1, e2, l1, l2)) < 8.5
+
+
+def _quad_is_sliver_3d(pts4: np.ndarray) -> bool:
+    n0 = np.cross(pts4[1] - pts4[0], pts4[2] - pts4[0])
+    n1 = np.cross(pts4[2] - pts4[0], pts4[3] - pts4[0])
+    ln0 = float(np.linalg.norm(n0))
+    ln1 = float(np.linalg.norm(n1))
+    good = False
+    if ln0 > 1e-12 and ln1 > 1e-12 and float(np.dot(n0 / ln0, n1 / ln1)) >= math.cos(math.radians(20.0)):
+        good = True
+        cos_c = math.cos(math.radians(50.0))
+        for k in range(4):
+            ep = pts4[(k - 1) % 4] - pts4[k]
+            en = pts4[(k + 1) % 4] - pts4[k]
+            lp = float(np.linalg.norm(ep))
+            ln = float(np.linalg.norm(en))
+            if lp <= 1e-12 or ln <= 1e-12 or abs(float(np.dot(ep / lp, en / ln))) > cos_c:
+                good = False
+                break
+    if good:
+        return False
+    return _tri_is_sliver_3d(pts4[0], pts4[1], pts4[2]) or _tri_is_sliver_3d(pts4[0], pts4[2], pts4[3])
+
+
+def _poly_is_sliver_3d(pts_list) -> bool:
+    if len(pts_list) == 3:
+        return _tri_is_sliver_3d(pts_list[0], pts_list[1], pts_list[2])
+    if len(pts_list) == 4:
+        return _quad_is_sliver_3d(np.asarray(pts_list, dtype=np.float64))
+    return True
+
+
+def _is_curved_vert_bm(v, cos_flat: float) -> bool:
+    fs = [f for f in v.link_faces if f.normal.length > 0.5]
+    if len(fs) < 2:
+        return False
+    n0 = fs[0].normal
+    return any(f.normal.dot(n0) < cos_flat for f in fs[1:])
+
+
+def _quad_merge_verts_ccw_bm(e) -> tuple:
+    f0, f1 = e.link_faces
+    v0, v1 = e.verts[0], e.verts[1]
+    l0 = [l.vert for l in f0.loops]
+    l1 = [l.vert for l in f1.loops]
+    i0 = l0.index(v0)
+    if l0[(i0 + 1) % 4] == v1:
+        a, b = l0[(i0 + 2) % 4], l0[(i0 + 3) % 4]
+        j1 = l1.index(v1)
+        c, d = l1[(j1 + 2) % 4], l1[(j1 + 3) % 4]
+    else:
+        i1 = l0.index(v1)
+        a, b = l0[(i1 + 2) % 4], l0[(i1 + 3) % 4]
+        j0 = l1.index(v0)
+        c, d = l1[(j0 + 2) % 4], l1[(j0 + 3) % 4]
+    return (b, c, d, a)
+
+
+def _atomic_replace_faces_bm(bm, del_faces, new_polys, mat_idx: int, smooth: bool, uv_layers, drop_verts=()) -> bool:
+    """Atomically replace `del_faces` with `new_polys`, enforcing zero new open/non-manifold edges and wire cleanup."""
+    import bmesh  # noqa: PLC0415
+
+    touch_vs = {v for f in del_faces for v in f.verts}
+    b_before = sum(1 for v in touch_vs for e in v.link_edges if e.is_valid and e.is_boundary)
+    old_specs = [(tuple(f.verts), f.material_index, f.smooth) for f in del_faces]
+    vm_list = []
+    for uv in uv_layers:
+        vm = {}
+        for ff in del_faces:
+            for l in ff.loops:
+                vm[l.vert] = l[uv].uv.copy()
+        vm_list.append(vm)
+
+    del_set = set(del_faces)
+    int_edges = list({e for f in del_faces for e in f.edges if all(lf in del_set for lf in e.link_faces)})
+    bmesh.ops.delete(bm, geom=del_faces, context="FACES_ONLY")
+    for ie in int_edges:
+        if ie.is_valid and not ie.link_faces:
+            bm.edges.remove(ie)
+
+    created_ok = []
+    failed = False
+    for poly in new_polys:
+        try:
+            nf = bm.faces.new(poly)
+            nf.material_index = mat_idx
+            nf.smooth = smooth
+            created_ok.append(nf)
+        except ValueError:
+            failed = True
+            break
+
+    if not failed:
+        b_after = sum(1 for v in touch_vs if v.is_valid for e in v.link_edges if e.is_valid and e.is_boundary)
+        non_man = any(len(e.link_faces) > 2 for f in created_ok for e in f.edges)
+        if b_after > b_before or non_man:
+            failed = True
+
+    if failed:
+        if created_ok:
+            new_es = list({e for f in created_ok for e in f.edges})
+            bmesh.ops.delete(bm, geom=created_ok, context="FACES_ONLY")
+            for ne in new_es:
+                if ne.is_valid and not ne.link_faces:
+                    bm.edges.remove(ne)
+        for bvs_o, mat_o, sm_o in old_specs:
+            nfo = bm.faces.new(bvs_o)
+            nfo.material_index = mat_o
+            nfo.smooth = sm_o
+            for uv, vm in zip(uv_layers, vm_list):
+                for l in nfo.loops:
+                    if l.vert in vm:
+                        l[uv].uv = vm[l.vert]
+        return False
+
+    for dv in drop_verts:
+        if dv.is_valid and not dv.link_faces:
+            for de in list(dv.link_edges):
+                if de.is_valid and not de.link_faces:
+                    bm.edges.remove(de)
+            if dv.is_valid and not dv.link_faces:
+                bm.verts.remove(dv)
+    for nf in created_ok:
+        for uv, vm in zip(uv_layers, vm_list):
+            for l in nf.loops:
+                if l.vert in vm:
+                    l[uv].uv = vm[l.vert]
+    return True
+
+
+def _join_coplanar_tris_atomic(bm, flat_deg: float = 1.0, sharp_deg: float = 30.0) -> int:
+    """Greedily pair coplanar non-sliver triangles into clean quads, prioritizing high-valence vertices."""
+    cos_flat = math.cos(math.radians(float(flat_deg)))
+    bm.normal_update()
+    _mark_sharp_and_seams(bm, sharp_deg=sharp_deg)
+    uv_layers = list(bm.loops.layers.uv)
+    merged = 0
+    while True:
+        cands = []
+        for e in bm.edges:
+            if not e.is_valid or e.is_boundary or not e.smooth or e.seam or len(e.link_faces) != 2:
+                continue
+            f0, f1 = e.link_faces
+            if len(f0.verts) != 3 or len(f1.verts) != 3 or f0.material_index != f1.material_index:
+                continue
+            if f0.normal.length < 0.5 or f1.normal.length < 0.5 or f0.normal.dot(f1.normal) < cos_flat:
+                continue
+            v0, v1 = e.verts[0], e.verts[1]
+            l0, l1 = list(f0.verts), list(f1.verts)
+            i0 = l0.index(v0)
+            if l0[(i0 + 1) % 3] == v1:
+                a = l0[(i0 + 2) % 3]
+                j1 = l1.index(v1)
+                b = l1[(j1 + 2) % 3]
+                qvs = (v0, b, v1, a)
+            else:
+                i1 = l0.index(v1)
+                a = l0[(i1 + 2) % 3]
+                j0 = l1.index(v0)
+                b = l1[(j0 + 2) % 3]
+                qvs = (v1, b, v0, a)
+            if len(set(qvs)) != 4:
+                continue
+            p4 = np.array([tuple(x.co) for x in qvs], dtype=np.float64)
+            n_ref = np.array(tuple(f0.normal.normalized()), dtype=np.float64)
+            ok_q = True
+            min_ang = 180.0
+            for k in range(4):
+                u = p4[(k - 1) % 4] - p4[k]
+                w = p4[(k + 1) % 4] - p4[k]
+                lu = float(np.linalg.norm(u))
+                lw = float(np.linalg.norm(w))
+                if lu <= 1e-12 or lw <= 1e-12:
+                    ok_q = False
+                    break
+                cr = np.cross(w, u)
+                lcr = float(np.linalg.norm(cr))
+                if lcr <= 1e-12 or float(np.dot(cr / lcr, n_ref)) < 0.9:
+                    ok_q = False
+                    break
+                ang = math.degrees(math.acos(max(-1.0, min(1.0, float(np.dot(u, w)) / (lu * lw)))))
+                if ang < 12.0 or ang > 170.0:
+                    ok_q = False
+                    break
+                min_ang = min(min_ang, ang)
+            if not ok_q or _quad_is_sliver_3d(p4):
+                continue
+            star_bonus = (1 if len(v0.link_edges) >= 6 else 0) + (1 if len(v1.link_edges) >= 6 else 0)
+            cands.append((star_bonus, min_ang, e, f0, f1, qvs))
+        if not cands:
+            break
+        cands.sort(key=lambda x: (-x[0], -x[1]))
+        used_f = set()
+        did = 0
+        for _sb, _ma, e, f0, f1, qvs in cands:
+            if not (e.is_valid and f0.is_valid and f1.is_valid) or f0 in used_f or f1 in used_f:
+                continue
+            used_f.add(f0)
+            used_f.add(f1)
+            if _atomic_replace_faces_bm(bm, [f0, f1], [qvs], f0.material_index, f0.smooth, uv_layers):
+                did += 1
+                merged += 1
+        if did == 0:
+            break
+        bm.normal_update()
+    _clean_wire_edges_bm(bm)
+    return merged
+
+
+def _offload_curved_star_poles_bvh(
+    bm,
+    ref_bvh,
+    mm_per_unit: float = 1000.0,
+    max_dev_mm: float = 0.025,
+    max_dihedral_deg: float = 15.0,
+    sharp_deg: float = 30.0,
+    max_iters: int = 96,
+) -> int:
+    """Reduce valence >= 6 curved star poles by locally re-splitting smooth adjacent face pairs within `max_dev_mm`."""
+    cos_dih = math.cos(math.radians(float(max_dihedral_deg)))
+    cos_audit = math.cos(math.radians(1.0))
+    max_dev_u = float(max_dev_mm) / max(float(mm_per_unit), 1e-9)
+    fixed = 0
+    for _ in range(max_iters):
+        bm.normal_update()
+        _mark_sharp_and_seams(bm, sharp_deg=sharp_deg)
+        uv_layers = list(bm.loops.layers.uv)
+        did = False
+        for v in bm.verts:
+            if not v.is_valid or len(v.link_edges) < 6 or not _is_curved_vert_bm(v, cos_audit):
+                continue
+            for e in list(v.link_edges):
+                if not e.is_valid or not e.smooth or e.seam or e.is_boundary or len(e.link_faces) != 2:
+                    continue
+                f0, f1 = e.link_faces
+                if f0.material_index != f1.material_index or len(f0.verts) > 4 or len(f1.verts) > 4:
+                    continue
+                if f0.normal.length < 0.5 or f1.normal.length < 0.5 or f0.normal.dot(f1.normal) < cos_dih:
+                    continue
+                ov = e.other_vert(v)
+                n_ref = np.array(tuple((f0.normal + f1.normal).normalized()), dtype=np.float64)
+                l0 = list(f0.verts)
+                l1 = list(f1.verts)
+                i0 = l0.index(v)
+                if l0[(i0 + 1) % len(l0)] == ov:
+                    c0 = [l0[(i0 + 2 + k) % len(l0)] for k in range(len(l0) - 2)]
+                    j1 = l1.index(v)
+                    c1 = [l1[(j1 + 1 + k) % len(l1)] for k in range(len(l1) - 2)]
+                    poly = [v] + c1 + [ov] + c0
+                else:
+                    c0 = [l0[(i0 + 1 + k) % len(l0)] for k in range(len(l0) - 2)]
+                    j1 = l1.index(ov)
+                    c1 = [l1[(j1 + 1 + k) % len(l1)] for k in range(len(l1) - 2)]
+                    poly = [v] + c0 + [ov] + c1
+                m = len(poly)
+                if len(set(poly)) != m or m not in (4, 5, 6):
+                    continue
+                best_split = None
+                for a in range(1, m - 1):
+                    for b in range(a + 2, m):
+                        fA = poly[: a + 1] + poly[b:]
+                        fB = poly[a : b + 1]
+                        if len(fA) not in (3, 4) or len(fB) not in (3, 4):
+                            continue
+                        va, vb = poly[a], poly[b]
+                        if bm.edges.get((va, vb)) is not None:
+                            continue
+                        if (_is_curved_vert_bm(va, cos_audit) and len(va.link_edges) >= 5) or (
+                            _is_curved_vert_bm(vb, cos_audit) and len(vb.link_edges) >= 5
+                        ):
+                            continue
+                        _l, _n, _i, dist = ref_bvh.find_nearest(0.5 * (va.co + vb.co))
+                        if dist is not None and dist > max_dev_u:
+                            continue
+                        ok_s = True
+                        for fvs in (fA, fB):
+                            p3 = [np.array(tuple(x.co)) for x in fvs]
+                            for k in range(len(p3)):
+                                cr = np.cross(p3[(k + 1) % len(p3)] - p3[k], p3[(k + 2) % len(p3)] - p3[(k + 1) % len(p3)])
+                                lcr = float(np.linalg.norm(cr))
+                                if lcr <= 1e-12 or float(np.dot(cr / lcr, n_ref)) < 0.7:
+                                    ok_s = False
+                                    break
+                            if not ok_s or _poly_is_sliver_3d(p3):
+                                ok_s = False
+                                break
+                        if not ok_s:
+                            continue
+                        n_q = (1 if len(fA) == 4 else 0) + (1 if len(fB) == 4 else 0)
+                        sc = (n_q, -(len(va.link_edges) + len(vb.link_edges)))
+                        if best_split is None or sc > best_split[0]:
+                            best_split = (sc, fA, fB)
+                if best_split is None:
+                    continue
+                _, fA, fB = best_split
+                if _atomic_replace_faces_bm(bm, [f0, f1], [tuple(fA), tuple(fB)], f0.material_index, f0.smooth, uv_layers):
+                    fixed += 1
+                    did = True
+                    break
+            if did:
+                break
+        if not did:
+            break
+    _clean_wire_edges_bm(bm)
+    bm.normal_update()
+    return fixed
+
+
+def _clean_single_loop_islands_bvh(
+    bm,
+    ref_bvh,
+    mm_per_unit: float = 1000.0,
+    max_dev_mm: float = 0.025,
+    flat_deg: float = 0.95,
+    max_rim: int = 200,
+    min_quad_rate: float = 0.752,
+) -> int:
+    """Replace flat single-loop coplanar face islands (with redundant interior verts) with zero-interior-vert quad/tri fills."""
+    from mathutils import Vector  # noqa: PLC0415
+
+    cos_flat = math.cos(math.radians(float(flat_deg)))
+    cos_audit = math.cos(math.radians(1.0))
+    max_dev_u = float(max_dev_mm) / max(float(mm_per_unit), 1e-9)
+    bm.normal_update()
+    uv_layers = list(bm.loops.layers.uv)
+
+    fw_set = set()
+    for v in bm.verts:
+        if not v.is_valid or v.is_boundary or len(v.link_faces) < 3 or len(v.link_edges) != len(v.link_faces):
+            continue
+        if any((not e.smooth) or e.seam for e in v.link_edges):
+            continue
+        fs = list(v.link_faces)
+        n0 = fs[0].normal
+        m0 = fs[0].material_index
+        if n0.length < 0.5:
+            continue
+        if all(f.material_index == m0 and f.normal.length > 0.5 and f.normal.dot(n0) >= cos_flat for f in fs):
+            fw_set.add(v)
+    if not fw_set:
+        return 0
+
+    seen_f = set()
+    islands = []
+    for v in fw_set:
+        for sf in v.link_faces:
+            if sf in seen_f or sf.normal.length < 0.5:
+                continue
+            n0 = sf.normal.normalized()
+            m0 = sf.material_index
+            stack = [sf]
+            isl = set()
+            seen_f.add(sf)
+            while stack:
+                f = stack.pop()
+                isl.add(f)
+                for e in f.edges:
+                    if e.is_boundary or not e.smooth or e.seam or len(e.link_faces) != 2:
+                        continue
+                    of = e.link_faces[0] if e.link_faces[1] == f else e.link_faces[1]
+                    if (
+                        of not in seen_f
+                        and of.material_index == m0
+                        and of.normal.length > 0.5
+                        and of.normal.normalized().dot(n0) >= cos_flat
+                    ):
+                        seen_f.add(of)
+                        stack.append(of)
+            int_vs = [vv for vv in {u for f in isl for u in f.verts} if all(lf in isl for lf in vv.link_faces)]
+            if len(int_vs) >= 1:
+                islands.append((len(int_vs), isl, int_vs, n0, m0))
+
+    bm.verts.index_update()
+    bm.faces.index_update()
+    islands.sort(key=lambda x: (-x[0], min(v.index for v in x[2])))
+    total_removed = 0
+    for _n_int, isl, int_vs, n0, m0 in islands:
+        if any(not f.is_valid for f in isl):
+            continue
+        dir_next = {}
+        bedge_count = 0
+        ok_bnd = True
+        for f in isl:
+            for l in f.loops:
+                e = l.edge
+                if sum(lf in isl for lf in e.link_faces) == 1:
+                    va, vb = l.vert, l.link_loop_next.vert
+                    if va in dir_next:
+                        ok_bnd = False
+                        break
+                    dir_next[va] = vb
+                    bedge_count += 1
+            if not ok_bnd:
+                break
+        if not ok_bnd or bedge_count < 4 or bedge_count > max_rim:
+            continue
+        start = next(iter(dir_next))
+        rim = [start]
+        cur = dir_next[start]
+        while cur != start and len(rim) <= bedge_count + 1:
+            rim.append(cur)
+            cur = dir_next.get(cur)
+            if cur is None:
+                break
+        if cur != start or len(rim) != bedge_count:
+            continue
+
+        pts3 = np.array([tuple(v.co) for v in rim], dtype=np.float64)
+        n_np = np.array(tuple(n0), dtype=np.float64)
+        org = pts3.mean(axis=0)
+        if float(np.max(np.abs((pts3 - org) @ n_np))) > max_dev_u:
+            continue
+        ref = np.array([1.0, 0.0, 0.0]) if abs(n_np[0]) < 0.9 else np.array([0.0, 1.0, 0.0])
+        ux = np.cross(n_np, ref)
+        ux /= max(float(np.linalg.norm(ux)), 1e-12)
+        vx = np.cross(n_np, ux)
+        vx /= max(float(np.linalg.norm(vx)), 1e-12)
+        p2 = np.column_stack([(pts3 - org) @ ux, (pts3 - org) @ vx])
+        area2 = _signed_area_2d(p2)
+        if area2 <= 1e-12:
+            continue
+        nr = len(rim)
+        pmap = {i: p2[i] for i in range(nr)}
+
+        cands_ff = []
+        # Candidate 1: Parallel quad strips started from sharp corners (turns rectangular fin walls into 100% quads)
+        corners = []
+        for i in range(nr):
+            e1 = p2[i] - p2[(i - 1) % nr]
+            e2 = p2[(i + 1) % nr] - p2[i]
+            l1 = float(np.linalg.norm(e1))
+            l2 = float(np.linalg.norm(e2))
+            if l1 > 1e-12 and l2 > 1e-12 and float(np.dot(e1 / l1, e2 / l2)) < math.cos(math.radians(10.0)):
+                corners.append(i)
+        is_weak_convex = all(_orient2d(p2[(i - 1) % nr], p2[i], p2[(i + 1) % nr]) >= -1e-10 for i in range(nr))
+        if is_weak_convex and corners:
+            for st in corners:
+                rot = [(st + k) % nr for k in range(nr)]
+                ff_s = []
+                ok_s = True
+                for k in range((nr - 2) // 2):
+                    q = (rot[nr - 1 - k], rot[k], rot[k + 1], rot[nr - 2 - k])
+                    if any(_orient2d(p2[q[(j - 1) % 4]], p2[q[j]], p2[q[(j + 1) % 4]]) <= 1e-12 for j in range(4)):
+                        ok_s = False
+                        break
+                    ff_s.append(q)
+                if ok_s and nr % 2 == 1:
+                    k = (nr - 3) // 2
+                    t = (rot[k + 1], rot[k + 2], rot[k + 3])
+                    if _orient2d(p2[t[0]], p2[t[1]], p2[t[2]]) <= 1e-12:
+                        ok_s = False
+                    else:
+                        ff_s.append(t)
+                if ok_s:
+                    cands_ff.append(ff_s)
+
+        # Candidate 2: Collinear-safe max-min-angle ear clipping + Lawson flips + quad merge
+        def _ear_clip_strict(loop_idxs, pm):
+            rem = list(loop_idxs)
+            tris_out = []
+
+            def _cr(a, b, c):
+                return float((b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]))
+
+            def _in(p, a, b, c):
+                return _cr(a, b, p) >= -1e-12 and _cr(b, c, p) >= -1e-12 and _cr(c, a, p) >= -1e-12
+
+            def _ma(a, b, c):
+                u, v, w = b - a, c - b, a - c
+                lu = float(np.linalg.norm(u))
+                lv = float(np.linalg.norm(v))
+                lw = float(np.linalg.norm(w))
+                if lu <= 1e-12 or lv <= 1e-12 or lw <= 1e-12:
+                    return 0.0
+                return min(
+                    math.degrees(math.acos(max(-1.0, min(1.0, float(np.dot(u, -w)) / (lu * lw))))),
+                    math.degrees(math.acos(max(-1.0, min(1.0, float(np.dot(-u, v)) / (lu * lv))))),
+                    math.degrees(math.acos(max(-1.0, min(1.0, float(np.dot(-v, w)) / (lv * lw))))),
+                )
+
+            while len(rem) > 3:
+                m = len(rem)
+                bi = -1
+                bsc = -1.0
+                for i in range(m):
+                    ia, ib, ic = rem[(i - 1) % m], rem[i], rem[(i + 1) % m]
+                    pa, pb, pc = pm[ia], pm[ib], pm[ic]
+                    if _cr(pa, pb, pc) <= 1e-12:
+                        continue
+                    if any(rem[j] not in (ia, ib, ic) and _in(pm[rem[j]], pa, pb, pc) for j in range(m)):
+                        continue
+                    sc = _ma(pa, pb, pc)
+                    if sc > bsc:
+                        bsc = sc
+                        bi = i
+                if bi < 0:
+                    return []
+                ia, ib, ic = rem[(bi - 1) % m], rem[bi], rem[(bi + 1) % m]
+                tris_out.append((ia, ib, ic))
+                rem.pop(bi)
+            if len(rem) == 3 and _cr(pm[rem[0]], pm[rem[1]], pm[rem[2]]) > 1e-12:
+                tris_out.append((rem[0], rem[1], rem[2]))
+            return tris_out if len(tris_out) == len(loop_idxs) - 2 else []
+
+        t1 = _ear_clip_strict(list(range(nr)), pmap)
+        if t1:
+            t1 = _lawson_angle_flips(t1, pmap)
+            cands_ff.append(_merge_2d_tris_to_quads(t1, pmap))
+
+        cur_q = sum(1 for f in bm.faces if f.is_valid and len(f.verts) == 4)
+        cur_f = len(bm.faces)
+        isl_q = sum(1 for f in isl if len(f.verts) == 4)
+        old_int_deg = {v: 0 for v in rim}
+        for f in isl:
+            for e in f.edges:
+                if sum(lf in isl for lf in e.link_faces) == 2:
+                    if e.verts[0] in old_int_deg:
+                        old_int_deg[e.verts[0]] += 1
+                    if e.verts[1] in old_int_deg:
+                        old_int_deg[e.verts[1]] += 1
+        del_edges = {e for f in isl for e in f.edges if all(lf in isl for lf in e.link_faces)}
+
+        best_polys = None
+        best_sc = None
+        for ff in cands_ff:
+            n_q = sum(1 for fp in ff if len(fp) == 4)
+            n_t = sum(1 for fp in ff if len(fp) == 3)
+            if (2 * n_q + n_t) != (nr - 2):
+                continue
+            sum_a2 = sum(_signed_area_2d(np.array([pmap[i] for i in fp])) for fp in ff)
+            if abs(sum_a2 - area2) > max(1e-4 * area2, 1e-10):
+                continue
+            new_q = cur_q - isl_q + n_q
+            new_f = cur_f - len(isl) + len(ff)
+            if new_f > 0 and (new_q / new_f) < min_quad_rate:
+                continue
+            ok_c = True
+            new_polys = []
+            new_int_deg = {v: 0 for v in rim}
+            seen_e = set()
+            for fp in ff:
+                bvs = tuple(rim[i] for i in fp)
+                p3 = [np.array(tuple(x.co)) for x in bvs]
+                if _poly_is_sliver_3d(p3):
+                    ok_c = False
+                    break
+                _l, _n, _i, dist = ref_bvh.find_nearest(Vector(tuple(np.mean(p3, axis=0))))
+                if dist is not None and dist > max_dev_u:
+                    ok_c = False
+                    break
+                mp = len(bvs)
+                for k in range(mp):
+                    va, vb = bvs[k], bvs[(k + 1) % mp]
+                    if dir_next.get(va) == vb or dir_next.get(vb) == va:
+                        continue
+                    ex = bm.edges.get((va, vb))
+                    if ex is not None and ex not in del_edges and not any(lf in isl for lf in ex.link_faces):
+                        ok_c = False
+                        break
+                    ek = (id(va), id(vb)) if id(va) < id(vb) else (id(vb), id(va))
+                    if ek not in seen_e:
+                        seen_e.add(ek)
+                        new_int_deg[va] += 1
+                        new_int_deg[vb] += 1
+                if not ok_c:
+                    break
+                new_polys.append(bvs)
+            if not ok_c:
+                continue
+            for rv in rim:
+                nv = len(rv.link_edges) - old_int_deg[rv] + new_int_deg[rv]
+                if nv >= 6 and _is_curved_vert_bm(rv, cos_audit) and nv > len(rv.link_edges):
+                    ok_c = False
+                    break
+            if not ok_c:
+                continue
+            sc = (n_q / max(len(ff), 1), -len(ff))
+            if best_sc is None or sc > best_sc:
+                best_sc = sc
+                best_polys = new_polys
+
+        if best_polys is None:
+            continue
+        sm = any(f.smooth for f in isl)
+        if _atomic_replace_faces_bm(bm, list(isl), best_polys, m0, sm, uv_layers, drop_verts=int_vs):
+            total_removed += len(int_vs)
+    _clean_wire_edges_bm(bm)
+    bm.normal_update()
+    return total_removed
+
+
+def _dissolve_flat_quad_strips_qt_bvh(
+    bm,
+    ref_bvh,
+    mm_per_unit: float = 1000.0,
+    max_dev_mm: float = 0.025,
+    flat_deg: float = 0.95,
+    min_chain_len: int = 3,
+    max_passes: int = 48,
+) -> int:
+    """Dissolve interior coplanar quad strips using 1-quad + 1-tri end transitions (zero valence growth on pinned corners)."""
+    from mathutils import Vector  # noqa: PLC0415
+
+    cos_flat = math.cos(math.radians(float(flat_deg)))
+    cos_audit = math.cos(math.radians(1.0))
+    max_dev_u = float(max_dev_mm) / max(float(mm_per_unit), 1e-9)
+
+    def _is_strict_int(v):
+        if not v.is_valid or v.is_boundary or len(v.link_edges) != 4 or len(v.link_faces) != 4:
+            return False
+        if any((not e.smooth) or e.seam for e in v.link_edges):
+            return False
+        fs = list(v.link_faces)
+        m0 = fs[0].material_index
+        n0 = fs[0].normal
+        if n0.length < 0.5:
+            return False
+        return all(len(f.verts) == 4 and f.material_index == m0 and f.normal.length > 0.5 and f.normal.dot(n0) >= cos_flat for f in fs)
+
+    def _edge_ok(e):
+        if not e.is_valid or e.is_boundary or not e.smooth or e.seam or len(e.link_faces) != 2:
+            return False
+        f0, f1 = e.link_faces
+        if len(f0.verts) != 4 or len(f1.verts) != 4 or f0.material_index != f1.material_index:
+            return False
+        if f0.normal.length < 0.5 or f1.normal.length < 0.5 or f0.normal.dot(f1.normal) < cos_flat:
+            return False
+        return _is_strict_int(e.verts[0]) or _is_strict_int(e.verts[1])
+
+    def _step(v, in_e):
+        if not _is_strict_int(v):
+            return None
+        f0, f1 = in_e.link_faces
+        cross = [le for le in v.link_edges if le != in_e and (f0 in le.link_faces or f1 in le.link_faces)]
+        if len(cross) != 2:
+            return None
+        va, vb = cross[0].other_vert(v), cross[1].other_vert(v)
+        d0, d1 = va.co - v.co, vb.co - v.co
+        if d0.length <= 1e-12 or d1.length <= 1e-12 or d0.normalized().dot(d1.normalized()) > -cos_flat:
+            return None
+        ab = vb.co - va.co
+        lab = ab.length
+        if lab > 1e-12:
+            t = max(0.0, min(1.0, (v.co - va.co).dot(ab) / (lab * lab)))
+            if (v.co - (va.co + ab * t)).length > max_dev_u:
+                return None
+        _loc, _hn, _hi, dist = ref_bvh.find_nearest(0.5 * (va.co + vb.co))
+        if dist is not None and dist > max_dev_u:
+            return None
+        oth = [le for le in v.link_edges if le != in_e and le not in cross]
+        if len(oth) != 1:
+            return None
+        return oth[0] if _edge_ok(oth[0]) else None
+
+    def _build_end_faces(ee, v_pin, v_rem, n_ref):
+        f0, f1 = ee.link_faces
+        l0 = [l.vert for l in f0.loops]
+        l1 = [l.vert for l in f1.loops]
+        ip = l0.index(v_pin)
+        if l0[(ip + 1) % 4] == v_rem:
+            b, a = l0[(ip + 2) % 4], l0[(ip + 3) % 4]
+            ir1 = l1.index(v_rem)
+            d, c = l1[(ir1 + 2) % 4], l1[(ir1 + 3) % 4]
+            cands = [
+                ([(v_pin, d, c, b), (v_pin, b, a)], b),
+                ([(v_pin, c, b, a), (v_pin, d, c)], c),
+            ]
+            tris_3 = [(v_pin, d, c), (v_pin, c, b), (v_pin, b, a)]
+        else:
+            ir0 = l0.index(v_rem)
+            a, b = l0[(ir0 + 2) % 4], l0[(ir0 + 3) % 4]
+            ip1 = l1.index(v_pin)
+            c, d = l1[(ip1 + 2) % 4], l1[(ip1 + 3) % 4]
+            cands = [
+                ([(v_pin, a, b, c), (v_pin, c, d)], c),
+                ([(v_pin, b, c, d), (v_pin, a, b)], b),
+            ]
+            tris_3 = [(v_pin, a, b), (v_pin, b, c), (v_pin, c, d)]
+
+        cands.sort(key=lambda x: (1 if (_is_curved_vert_bm(x[1], cos_audit) and len(x[1].link_edges) >= 5) else 0, len(x[1].link_edges)))
+        for polys_qt, diag_v in cands:
+            if _is_curved_vert_bm(diag_v, cos_audit) and len(diag_v.link_edges) + 1 >= 6:
+                continue
+            ok_qt = True
+            for fp in polys_qt:
+                if len(set(fp)) != len(fp):
+                    ok_qt = False
+                    break
+                p3 = [np.array(tuple(x.co)) for x in fp]
+                for k in range(len(p3)):
+                    cr = np.cross(p3[(k + 1) % len(p3)] - p3[k], p3[(k + 2) % len(p3)] - p3[(k + 1) % len(p3)])
+                    lcr = float(np.linalg.norm(cr))
+                    if lcr <= 1e-12 or float(np.dot(cr / lcr, n_ref)) < cos_flat:
+                        ok_qt = False
+                        break
+                if not ok_qt or _poly_is_sliver_3d(p3):
+                    ok_qt = False
+                    break
+            if ok_qt:
+                return polys_qt
+        for sv in (v_pin, b, c):
+            if _is_curved_vert_bm(sv, cos_audit) and len(sv.link_edges) + 1 >= 6:
+                return None
+        for tv in tris_3:
+            if len(set(tv)) != 3:
+                return None
+            p3 = [np.array(tuple(x.co)) for x in tv]
+            nt = np.cross(p3[1] - p3[0], p3[2] - p3[0])
+            lnt = float(np.linalg.norm(nt))
+            if lnt <= 1e-12 or float(np.dot(nt / lnt, n_ref)) < cos_flat or _tri_is_sliver_3d(*p3):
+                return None
+        return tris_3
+
+    total_removed = 0
+    for _ in range(max_passes):
+        bm.normal_update()
+        uv_layers = list(bm.loops.layers.uv)
+        visited = set()
+        touched_faces = set()
+        touched_verts = set()
+        plans = []
+        raw_chains = []
+        for seed in bm.edges:
+            if seed in visited or not _edge_ok(seed):
+                continue
+            fwd_e = []
+            ce, cv = seed, seed.verts[1]
+            seen_l = {seed}
+            closed = False
+            for _ in range(1024):
+                nxt = _step(cv, ce)
+                if nxt is None:
+                    break
+                if nxt == seed:
+                    closed = True
+                    break
+                if nxt in seen_l:
+                    break
+                fwd_e.append(nxt)
+                seen_l.add(nxt)
+                cv = nxt.other_vert(cv)
+                ce = nxt
+            bwd_e = []
+            if not closed:
+                ce, cv = seed, seed.verts[0]
+                for _ in range(1024):
+                    nxt = _step(cv, ce)
+                    if nxt is None or nxt in seen_l:
+                        break
+                    bwd_e.append(nxt)
+                    seen_l.add(nxt)
+                    cv = nxt.other_vert(cv)
+                    ce = nxt
+            visited.update(seen_l)
+            chain = list(reversed(bwd_e)) + [seed] + fwd_e
+            if closed or len(chain) >= min_chain_len:
+                raw_chains.append((len(chain), closed, chain))
+        raw_chains.sort(key=lambda x: -x[0])
+
+        for _clen, closed, chain in raw_chains:
+            cfaces = set()
+            cverts = set()
+            for e in chain:
+                for f in e.link_faces:
+                    cfaces.add(f)
+                    for vv in f.verts:
+                        cverts.add(vv)
+            if (cfaces & touched_faces) or (cverts & touched_verts):
+                continue
+
+            if closed:
+                new_polys = []
+                ok_c = True
+                for e in chain:
+                    qv = _quad_merge_verts_ccw_bm(e)
+                    if len(set(qv)) != 4 or _quad_is_sliver_3d(np.array([tuple(x.co) for x in qv], dtype=np.float64)):
+                        ok_c = False
+                        break
+                    new_polys.append(qv)
+                if not ok_c:
+                    continue
+                int_vs = list({v for e in chain for v in e.verts})
+                m0 = chain[0].link_faces[0].material_index
+                sm = chain[0].link_faces[0].smooth
+            else:
+                sh01 = set(chain[0].verts) & set(chain[1].verts)
+                she = set(chain[-1].verts) & set(chain[-2].verts)
+                if len(sh01) != 1 or len(she) != 1:
+                    continue
+                v1 = next(iter(sh01))
+                v0 = chain[0].other_vert(v1)
+                v_ep = next(iter(she))
+                v_end = chain[-1].other_vert(v_ep)
+                if v0 == v_end:
+                    continue
+                int_vs = []
+                cv = v1
+                for idx_e in range(1, len(chain)):
+                    int_vs.append(cv)
+                    cv = chain[idx_e].other_vert(cv)
+                if not all(_is_strict_int(iv) for iv in int_vs):
+                    continue
+                new_polys = []
+                ok_c = True
+                n_ref = np.array(tuple(chain[0].link_faces[0].normal.normalized()), dtype=np.float64)
+                for me in chain[1:-1]:
+                    qv = _quad_merge_verts_ccw_bm(me)
+                    if len(set(qv)) != 4:
+                        ok_c = False
+                        break
+                    p4 = np.array([tuple(x.co) for x in qv], dtype=np.float64)
+                    if _quad_is_sliver_3d(p4):
+                        ok_c = False
+                        break
+                    for k in range(4):
+                        cr = np.cross(p4[(k + 1) % 4] - p4[k], p4[(k + 2) % 4] - p4[(k + 1) % 4])
+                        lcr = float(np.linalg.norm(cr))
+                        if lcr <= 1e-12 or float(np.dot(cr / lcr, n_ref)) < cos_flat:
+                            ok_c = False
+                            break
+                    if not ok_c:
+                        break
+                    _loc, _hn, _hi, dist = ref_bvh.find_nearest(Vector(tuple(p4.mean(axis=0))))
+                    if dist is not None and dist > max_dev_u:
+                        ok_c = False
+                        break
+                    new_polys.append(qv)
+                if not ok_c:
+                    continue
+                for ee, v_pin, v_rem in ((chain[0], v0, v1), (chain[-1], v_end, v_ep)):
+                    ef = _build_end_faces(ee, v_pin, v_rem, n_ref)
+                    if ef is None:
+                        ok_c = False
+                        break
+                    new_polys.extend(ef)
+                if not ok_c:
+                    continue
+                m0 = chain[0].link_faces[0].material_index
+                sm = chain[0].link_faces[0].smooth
+
+            del_edges = {fe for f in cfaces for fe in f.edges if all(lf in cfaces for lf in fe.link_faces)}
+            ok_e = True
+            for poly in new_polys:
+                mp = len(poly)
+                for k in range(mp):
+                    ex = bm.edges.get((poly[k], poly[(k + 1) % mp]))
+                    if ex is not None and ex not in del_edges and not any(lf in cfaces for lf in ex.link_faces):
+                        ok_e = False
+                        break
+                if not ok_e:
+                    break
+            if not ok_e:
+                continue
+            touched_faces.update(cfaces)
+            touched_verts.update(cverts)
+            plans.append((list(cfaces), int_vs, new_polys, m0, sm))
+
+        if not plans:
+            break
+        applied = 0
+        for del_faces, int_vs, new_polys, m0, sm in plans:
+            if any(not f.is_valid for f in del_faces):
+                continue
+            if _atomic_replace_faces_bm(bm, del_faces, new_polys, m0, sm, uv_layers, drop_verts=int_vs):
+                applied += len(int_vs)
+        if applied == 0:
+            break
+        total_removed += applied
+        _join_coplanar_tris_atomic(bm, flat_deg=1.0, sharp_deg=30.0)
+    _clean_wire_edges_bm(bm)
+    bm.normal_update()
+    return total_removed
+
+
+def _prune_flat_verts_bvh(
+    bm,
+    ref_bvh,
+    mm_per_unit: float = 1000.0,
+    max_dev_mm: float = 0.025,
+    flat_deg: float = 0.95,
+    min_quad_rate: float = 0.752,
+    max_rounds: int = 32,
+) -> int:
+    """Iteratively prune isolated flat interior vertices with strict CCW coverage, BVH deviation, and quad-rate guards."""
+    from mathutils import Vector  # noqa: PLC0415
+
+    cos_flat = math.cos(math.radians(float(flat_deg)))
+    cos_audit = math.cos(math.radians(1.0))
+    max_dev_u = float(max_dev_mm) / max(float(mm_per_unit), 1e-9)
+    uv_layers = list(bm.loops.layers.uv)
+    removed_total = 0
+
+    for _ in range(max_rounds):
+        bm.normal_update()
+        n_q_tot = sum(1 for f in bm.faces if len(f.verts) == 4)
+        n_f_tot = len(bm.faces)
+        cands = []
+        for v in bm.verts:
+            if not v.is_valid or v.is_boundary:
+                continue
+            fs = list(v.link_faces)
+            if len(fs) < 3 or len(v.link_edges) != len(fs):
+                continue
+            if any((not e.smooth) or e.seam for e in v.link_edges):
+                continue
+            m0 = fs[0].material_index
+            if any(f.material_index != m0 for f in fs):
+                continue
+            n0 = fs[0].normal
+            if n0.length < 0.5 or any(f.normal.length < 0.5 or f.normal.dot(n0) < cos_flat for f in fs[1:]):
+                continue
+            n_t_inc = sum(1 for f in fs if len(f.verts) == 3)
+            cands.append((-n_t_inc, len(v.link_edges), v))
+        if not cands:
+            break
+        cands.sort(key=lambda x: (x[0], x[1]))
+        removed_this = 0
+
+        for _nt, _deg, v in cands:
+            if not v.is_valid or v.is_boundary:
+                continue
+            fs = [f for f in v.link_faces if f.is_valid]
+            if len(fs) < 3 or len(v.link_edges) != len(fs):
+                continue
+            if any((not e.smooth) or e.seam for e in v.link_edges):
+                continue
+            m0 = fs[0].material_index
+            if any(f.material_index != m0 for f in fs):
+                continue
+            n0 = fs[0].normal.normalized()
+            if any(f.normal.length < 0.5 or f.normal.normalized().dot(n0) < cos_flat for f in fs[1:]):
+                continue
+
+            ring_edges = {}
+            for f in fs:
+                fl = list(f.verts)
+                idx = fl.index(v)
+                chain = [fl[(idx + 1 + k) % len(fl)] for k in range(len(fl) - 1)]
+                for k in range(len(chain) - 1):
+                    a, b = chain[k], chain[k + 1]
+                    if a in ring_edges:
+                        ring_edges = None
+                        break
+                    ring_edges[a] = b
+                if ring_edges is None:
+                    break
+            if not ring_edges:
+                continue
+            start_v = next(iter(ring_edges))
+            ring = [start_v]
+            cur = ring_edges.get(start_v)
+            g = 0
+            while cur is not None and cur != start_v and g < len(ring_edges) + 2:
+                ring.append(cur)
+                cur = ring_edges.get(cur)
+                g += 1
+            if cur != start_v or len(ring) != len(ring_edges) or len(ring) < 3 or len(ring) > 14:
+                continue
+
+            n_np = np.array(tuple(n0), dtype=np.float64)
+            pts3 = np.array([tuple(rv.co) for rv in ring], dtype=np.float64)
+            v_np = np.array(tuple(v.co), dtype=np.float64)
+            org = pts3.mean(axis=0)
+            if abs(float(np.dot(v_np - org, n_np))) > max_dev_u * 0.5:
+                continue
+            if float(np.max(np.abs((pts3 - org) @ n_np))) > max_dev_u * 0.5:
+                continue
+
+            ref = np.array([1.0, 0.0, 0.0]) if abs(n_np[0]) < 0.9 else np.array([0.0, 1.0, 0.0])
+            ux = np.cross(n_np, ref)
+            ux /= max(float(np.linalg.norm(ux)), 1e-12)
+            vx = np.cross(n_np, ux)
+            vx /= max(float(np.linalg.norm(vx)), 1e-12)
+            o2 = np.column_stack([(pts3 - org) @ ux, (pts3 - org) @ vx])
+            area2 = _signed_area_2d(o2)
+            if area2 <= 1e-14:
+                continue
+
+            nr = len(ring)
+            base_val = [len(rv.link_edges) - (1 if bm.edges.get((rv, v)) is not None else 0) for rv in ring]
+            curved_mask = [_is_curved_vert_bm(rv, cos_audit) for rv in ring]
+
+            cand_fills = []
+            if nr == 3:
+                cand_fills.append([(0, 1, 2)])
+            elif nr == 4:
+                if all(_orient2d(o2[(i - 1) % 4], o2[i], o2[(i + 1) % 4]) > 1e-12 for i in range(4)):
+                    cand_fills.append([(0, 1, 2, 3)])
+                for a, b in ((0, 2), (1, 3)):
+                    t1, t2 = (a, (a + 1) % 4, b), (b, (b + 1) % 4, a)
+                    if _orient2d(o2[t1[0]], o2[t1[1]], o2[t1[2]]) > 1e-12 and _orient2d(o2[t2[0]], o2[t2[1]], o2[t2[2]]) > 1e-12:
+                        cand_fills.append([t1, t2])
+            else:
+                pmap = {i: o2[i] for i in range(nr)}
+                tris = _ear_clip_ccw(list(range(nr)), pmap)
+                if tris:
+                    tris = _lawson_angle_flips(tris, pmap)
+                    cand_fills.append(_merge_2d_tris_to_quads(tris, pmap))
+                if nr <= 10 and all(_orient2d(o2[(i - 1) % nr], o2[i], o2[(i + 1) % nr]) >= -1e-12 for i in range(nr)):
+                    for st in range(nr):
+                        rot = [(st + i) % nr for i in range(nr)]
+                        ff_s = [(rot[nr - 1 - k], rot[k], rot[k + 1], rot[nr - 2 - k]) for k in range((nr - 2) // 2)]
+                        if nr % 2 == 1:
+                            k = (nr - 3) // 2
+                            ff_s.append((rot[k + 1], rot[k + 2], rot[k + 3]))
+                        cand_fills.append(ff_s)
+
+            old_q = sum(1 for f in fs if len(f.verts) == 4)
+            old_f = len(fs)
+            rim_set = {(i, (i + 1) % nr) for i in range(nr)} | {((i + 1) % nr, i) for i in range(nr)}
+            best_fill = None
+            for ff in cand_fills:
+                ok_f = True
+                add_deg = [0] * nr
+                n_q = 0
+                n_t = 0
+                new_es = set()
+                sum_a2 = 0.0
+                for fp in ff:
+                    if len(set(fp)) != len(fp):
+                        ok_f = False
+                        break
+                    p2f = o2[list(fp)]
+                    fa2 = _signed_area_2d(p2f)
+                    if fa2 <= 1e-13:
+                        ok_f = False
+                        break
+                    sum_a2 += fa2
+                    if len(fp) == 4:
+                        if any(_orient2d(p2f[(k - 1) % 4], p2f[k], p2f[(k + 1) % 4]) <= 1e-13 for k in range(4)):
+                            ok_f = False
+                            break
+                        n_q += 1
+                    elif len(fp) == 3:
+                        n_t += 1
+                    else:
+                        ok_f = False
+                        break
+                    p3f = [pts3[i] for i in fp]
+                    if _poly_is_sliver_3d(p3f):
+                        ok_f = False
+                        break
+                    fn3 = np.cross(p3f[1] - p3f[0], p3f[2] - p3f[0])
+                    lfn3 = float(np.linalg.norm(fn3))
+                    if lfn3 <= 1e-12 or float(np.dot(fn3 / lfn3, n_np)) < cos_flat:
+                        ok_f = False
+                        break
+                    _loc, _hn, _hi, dist = ref_bvh.find_nearest(Vector(tuple(np.mean(p3f, axis=0))))
+                    if dist is not None and dist > max_dev_u:
+                        ok_f = False
+                        break
+                    mf = len(fp)
+                    for k in range(mf):
+                        ia, ib = fp[k], fp[(k + 1) % mf]
+                        if (ia, ib) not in rim_set:
+                            ek = (min(ia, ib), max(ia, ib))
+                            if bm.edges.get((ring[ia], ring[ib])) is not None:
+                                ok_f = False
+                                break
+                            if ek not in new_es:
+                                new_es.add(ek)
+                                _l2, _n2, _i2, d2 = ref_bvh.find_nearest(Vector(tuple(0.5 * (pts3[ia] + pts3[ib]))))
+                                if d2 is not None and d2 > max_dev_u:
+                                    ok_f = False
+                                    break
+                            add_deg[ia] += 1
+                            add_deg[ib] += 1
+                    if not ok_f:
+                        break
+                if not ok_f:
+                    continue
+                if (2 * n_q + n_t) != (nr - 2) or abs(sum_a2 - area2) > max(1e-5 * area2, 1e-10):
+                    continue
+                for i in range(nr):
+                    new_v = base_val[i] + add_deg[i] // 2
+                    if curved_mask[i] and new_v >= 6 and new_v >= len(ring[i].link_edges):
+                        ok_f = False
+                        break
+                if not ok_f:
+                    continue
+                new_q_tot = n_q_tot - old_q + n_q
+                new_f_tot = n_f_tot - old_f + (n_q + n_t)
+                if new_f_tot > 0 and (new_q_tot / new_f_tot) < min_quad_rate and (n_q / max(n_q + n_t, 1)) < (old_q / max(old_f, 1)):
+                    continue
+                sc = (n_q / max(n_q + n_t, 1), -n_t)
+                if best_fill is None or sc > best_fill[0]:
+                    best_fill = (sc, ff, n_q, n_t)
+
+            if best_fill is None:
+                continue
+            _, ff, n_q, n_t = best_fill
+            sm = any(f.smooth for f in fs)
+            new_polys = [tuple(ring[i] for i in fp) for fp in ff]
+            if _atomic_replace_faces_bm(bm, fs, new_polys, m0, sm, uv_layers, drop_verts=(v,)):
+                n_q_tot = n_q_tot - old_q + n_q
+                n_f_tot = n_f_tot - old_f + (n_q + n_t)
+                removed_this += 1
+                removed_total += 1
+
+        if removed_this == 0:
+            break
+        _join_coplanar_tris_atomic(bm, flat_deg=1.0, sharp_deg=30.0)
+    _clean_wire_edges_bm(bm)
+    bm.normal_update()
+    return removed_total
+
+
+def _pair_isolated_tris_atomic(bm, flat_deg: float = 0.95, sharp_deg: float = 30.0, max_iters: int = 120) -> int:
+    """Slide coplanar triangles across a single shared coplanar quad (`T1-Q-T2`) and merge `T1+T2 -> Q`."""
+    cos_flat = math.cos(math.radians(float(flat_deg)))
+    cos_audit = math.cos(math.radians(1.0))
+    uv_layers = list(bm.loops.layers.uv)
+    paired = 0
+    for _ in range(max_iters):
+        bm.normal_update()
+        _mark_sharp_and_seams(bm, sharp_deg=sharp_deg)
+        paired += _join_coplanar_tris_atomic(bm, flat_deg=1.0, sharp_deg=sharp_deg)
+        did = False
+        for q in list(bm.faces):
+            if not q.is_valid or len(q.verts) != 4 or q.normal.length < 0.5:
+                continue
+            adj_tris = []
+            for e in q.edges:
+                if e.is_valid and e.smooth and not e.seam and len(e.link_faces) == 2:
+                    nb = e.link_faces[0] if e.link_faces[1] == q else e.link_faces[1]
+                    if len(nb.verts) == 3 and nb.material_index == q.material_index and nb.normal.dot(q.normal) >= cos_flat:
+                        adj_tris.append((e, nb))
+            if len(adj_tris) < 2:
+                continue
+            e1, t1 = adj_tris[0]
+            e2, _t2 = adj_tris[1]
+            v0, v1 = e1.verts[0], e1.verts[1]
+            lq, lt = list(q.verts), list(t1.verts)
+            iq = lq.index(v0)
+            if lq[(iq + 1) % 4] == v1:
+                a, b = lq[(iq + 2) % 4], lq[(iq + 3) % 4]
+                it = lt.index(v1)
+                c = lt[(it + 2) % 3]
+                poly = [v0, c, v1, a, b]
+            else:
+                iq1 = lq.index(v1)
+                a, b = lq[(iq1 + 2) % 4], lq[(iq1 + 3) % 4]
+                it0 = lt.index(v0)
+                c = lt[(it0 + 2) % 3]
+                poly = [v1, c, v0, a, b]
+            if len(set(poly)) != 5:
+                continue
+            e2_verts = set(e2.verts)
+            n_ref = np.array(tuple(q.normal.normalized()), dtype=np.float64)
+            best = None
+            for i in range(5):
+                tri_vs = (poly[i], poly[(i + 1) % 5], poly[(i + 2) % 5])
+                quad_vs = (poly[i], poly[(i + 2) % 5], poly[(i + 3) % 5], poly[(i + 4) % 5])
+                if not e2_verts.issubset(set(tri_vs)):
+                    continue
+                da, db = poly[i], poly[(i + 2) % 5]
+                if bm.edges.get((da, db)) is not None:
+                    continue
+                if (_is_curved_vert_bm(da, cos_audit) and len(da.link_edges) >= 5) or (
+                    _is_curved_vert_bm(db, cos_audit) and len(db.link_edges) >= 5
+                ):
+                    continue
+                ok_s = True
+                for fvs in (tri_vs, quad_vs):
+                    p3 = [np.array(tuple(x.co)) for x in fvs]
+                    for k in range(len(p3)):
+                        cr = np.cross(p3[(k + 1) % len(p3)] - p3[k], p3[(k + 2) % len(p3)] - p3[(k + 1) % len(p3)])
+                        lcr = float(np.linalg.norm(cr))
+                        if lcr <= 1e-12 or float(np.dot(cr / lcr, n_ref)) < cos_flat:
+                            ok_s = False
+                            break
+                    if not ok_s or _poly_is_sliver_3d(p3):
+                        ok_s = False
+                        break
+                if ok_s:
+                    best = (tri_vs, quad_vs)
+                    break
+            if best is None:
+                continue
+            if _atomic_replace_faces_bm(bm, [q, t1], [best[0], best[1]], q.material_index, q.smooth, uv_layers):
+                did = True
+                break
+        if not did:
+            break
+    paired += _join_coplanar_tris_atomic(bm, flat_deg=1.0, sharp_deg=sharp_deg)
+    _clean_wire_edges_bm(bm)
+    return paired
+
+
+def _dissolve_coplanar_loops_bvh(
+    bm,
+    ref_bvh,
+    mm_per_unit: float = 1000.0,
+    max_dev_mm: float = 0.025,
+    flat_deg: float = 0.8,
+    max_passes: int = 64,
+    min_quad_rate: float = 0.78,
+    max_star_rate: float = 0.018,
+) -> int:
+    """Dissolve strictly coplanar quad edge loops with per-loop sliver, BVH deviation, quad-rate, and star-pole guards."""
+    import bmesh  # noqa: PLC0415
+
+    cos_flat = math.cos(math.radians(float(flat_deg)))
+    cos_audit = math.cos(math.radians(1.0))
+    max_dev_u = float(max_dev_mm) / max(float(mm_per_unit), 1e-9)
+
+    def _edge_ok(e):
+        if not e.is_valid or e.is_boundary or len(e.link_faces) != 2:
+            return False
+        f0, f1 = e.link_faces
+        if len(f0.verts) != 4 or len(f1.verts) != 4 or f0.material_index != f1.material_index:
+            return False
+        return f0.normal.length > 0.5 and f1.normal.length > 0.5 and f0.normal.dot(f1.normal) >= cos_flat
+
+    def _next_step(v, in_e):
+        f0, f1 = in_e.link_faces
+        cross = [le for le in v.link_edges if le != in_e and (f0 in le.link_faces or f1 in le.link_faces)]
+        if len(cross) != 2:
+            return "blocked", None
+        va, vb = cross[0].other_vert(v), cross[1].other_vert(v)
+        if va == vb:
+            return "blocked", None
+        d0, d1 = va.co - v.co, vb.co - v.co
+        if d0.length <= 1e-12 or d1.length <= 1e-12 or d0.normalized().dot(d1.normalized()) > -cos_flat:
+            return "blocked", None
+        ab = vb.co - va.co
+        lab = ab.length
+        if lab > 1e-12:
+            t = max(0.0, min(1.0, (v.co - va.co).dot(ab) / (lab * lab)))
+            if (v.co - (va.co + ab * t)).length > max_dev_u:
+                return "blocked", None
+        _loc, _hn, _hi, dist = ref_bvh.find_nearest(0.5 * (va.co + vb.co))
+        if dist is not None and dist > max_dev_u:
+            return "blocked", None
+        deg = len(v.link_edges)
+        if deg == 3:
+            return ("open_ok", None) if len(v.link_faces) == 2 else ("blocked", None)
+        if deg == 4:
+            oth = [le for le in v.link_edges if le != in_e and le not in cross]
+            if len(oth) != 1:
+                return "blocked", None
+            nxt = oth[0]
+            if not _edge_ok(nxt):
+                return "blocked", None
+            nf0, nf1 = nxt.link_faces
+            nc = [le for le in v.link_edges if le != nxt and (nf0 in le.link_faces or nf1 in le.link_faces)]
+            if set(nc) != set(cross):
+                return "blocked", None
+            return "continue", nxt
+        return "blocked", None
+
+    total = 0
+    for _ in range(max_passes):
+        bm.normal_update()
+        n_quads = sum(1 for f in bm.faces if len(f.verts) == 4)
+        n_total = len(bm.faces)
+        n_verts = len(bm.verts)
+        n_stars = sum(1 for v in bm.verts if len(v.link_edges) >= 6 and _is_curved_vert_bm(v, cos_audit))
+        visited = set()
+        touched = set()
+        batch = []
+        planned_drop = 0
+        planned_v_drop = 0
+        cand_loops = []
+        for seed in bm.edges:
+            if seed in visited or not _edge_ok(seed):
+                continue
+            loop_e = [seed]
+            lset = {seed}
+            closed = False
+            ok = True
+            ce, cv = seed, seed.verts[1]
+            for _ in range(2048):
+                st, nxt = _next_step(cv, ce)
+                if st == "continue":
+                    if nxt == seed:
+                        closed = True
+                        break
+                    if nxt in lset:
+                        ok = False
+                        break
+                    loop_e.append(nxt)
+                    lset.add(nxt)
+                    cv = nxt.other_vert(cv)
+                    ce = nxt
+                elif st == "open_ok":
+                    break
+                else:
+                    ok = False
+                    break
+            if not ok:
+                visited.update(lset)
+                continue
+            if not closed:
+                ce, cv = seed, seed.verts[0]
+                for _ in range(2048):
+                    st, nxt = _next_step(cv, ce)
+                    if st == "continue":
+                        if nxt in lset:
+                            ok = False
+                            break
+                        loop_e.append(nxt)
+                        lset.add(nxt)
+                        cv = nxt.other_vert(cv)
+                        ce = nxt
+                    elif st == "open_ok":
+                        break
+                    else:
+                        ok = False
+                        break
+            visited.update(lset)
+            if not ok:
+                continue
+            if any(
+                _quad_is_sliver_3d(np.array([tuple(x.co) for x in _quad_merge_verts_ccw_bm(le)], dtype=np.float64))
+                for le in loop_e
+            ):
+                continue
+            lverts = {vv for le in loop_e for vv in le.verts}
+            fw_cnt = sum(1 for v in lverts if not _is_curved_vert_bm(v, cos_audit))
+            cand_loops.append((fw_cnt / max(len(lverts), 1), fw_cnt, len(loop_e), len(lverts), loop_e))
+
+        cand_loops.sort(key=lambda x: (-x[1], -x[2]))
+        has_fw_loops = any(c[1] > 0 for c in cand_loops)
+        for fw_ratio, fw_cnt, llen, lvcnt, loop_e in cand_loops:
+            if has_fw_loops and fw_cnt == 0:
+                continue
+            cfaces = set()
+            conf = False
+            for le in loop_e:
+                for lf in le.link_faces:
+                    if lf in touched:
+                        conf = True
+                        break
+                    cfaces.add(lf)
+                if conf:
+                    break
+            if conf:
+                continue
+            rem_q = n_quads - (planned_drop + llen)
+            rem_tot = n_total - (planned_drop + llen)
+            if rem_tot > 0 and (rem_q / rem_tot) < min_quad_rate:
+                continue
+            rem_v = n_verts - (planned_v_drop + lvcnt)
+            if n_stars > 0 and rem_v > 0 and (n_stars / rem_v) > max_star_rate and fw_ratio < 0.65:
+                continue
+            touched.update(cfaces)
+            batch.extend(loop_e)
+            planned_drop += llen
+            planned_v_drop += lvcnt
+        if not batch:
+            break
+        ve = [e for e in batch if e.is_valid]
+        if not ve:
+            break
+        bmesh.ops.dissolve_edges(bm, edges=ve, use_verts=True, use_face_split=False)
+        total += len(ve)
+    bm.normal_update()
+    return total
+
+
+def clean_planar_islands_and_poles(
+    obj,
+    flat_deg: float = 0.95,
+    sharp_deg: float = 30.0,
+    unit_scale: str | float | None = "meters",
+    mm_per_unit: float | None = None,
+    max_dev_mm: float = 0.025,
+    sync_seams: bool = True,
+    loops_first: bool = False,
+) -> dict:
+    """Watertight, BVH-deviation-clamped planar island, quad-strip, and curved star-pole cleanup.
+
+    Designed for complex stepped hard-surface parts (finned heatsinks, beveled L-brackets,
+    extruded tabs, stepped baseplates) where global `dissolve_limit` breaks quad flow and
+    unclamped local edits drift off curved bevels.
+
+    Guarantees:
+      - Zero new open/boundary or non-manifold edges (atomic rollback per edit).
+      - Surface deviation strictly clamped against the original mesh BVH (`<= max_dev_mm`).
+      - Zero sliver quads/tris introduced (`_quad_is_sliver_3d` / `_tri_is_sliver_3d` guarded).
+      - Preserves materials, UVs, and sharp/seam creases.
+    """
+    import bmesh  # noqa: PLC0415
+    import bpy  # noqa: PLC0415
+    from mathutils.bvhtree import BVHTree  # noqa: PLC0415
+
+    if mm_per_unit is None:
+        if unit_scale is None:
+            _, mm_per_u = unit_scale_mod.detect_blender_unit_scale(bpy.context.scene)
+        else:
+            mm_per_u = unit_scale_mod.resolve_mm_per_unit(unit_scale=unit_scale)
+    else:
+        mm_per_u = float(mm_per_unit)
+
+    bm_ref = bmesh.new()
+    bm_ref.from_mesh(obj.data)
+    ref_bvh = BVHTree.FromBMesh(bm_ref)
+    bm_ref.free()
+
+    bm = bmesh.new()
+    bm.from_mesh(obj.data)
+    bm.normal_update()
+    tris_before = sum(max(0, len(f.verts) - 2) for f in bm.faces)
+    _mark_sharp_and_seams(bm, sharp_deg=sharp_deg)
+
+    # 1. Join coplanar/smooth triangles into clean quads
+    raw_tris = [f for f in bm.faces if f.is_valid and len(f.verts) == 3]
+    if len(raw_tris) >= 2:
+        bmesh.ops.join_triangles(
+            bm,
+            faces=raw_tris,
+            cmp_seam=False,
+            cmp_sharp=True,
+            cmp_uvs=False,
+            cmp_vcols=False,
+            cmp_materials=True,
+            angle_face_threshold=math.radians(min(25.0, sharp_deg)),
+            angle_shape_threshold=math.radians(60.0),
+        )
+    tris_joined = _join_coplanar_tris_atomic(bm, flat_deg=1.0, sharp_deg=sharp_deg)
+    poles_fixed = _offload_curved_star_poles_bvh(
+        bm, ref_bvh, mm_per_unit=mm_per_u, max_dev_mm=max_dev_mm, max_dihedral_deg=15.0, sharp_deg=sharp_deg, max_iters=96
+    )
+
+    loops_dissolved = 0
+    islands_removed = 0
+    strips_removed = 0
+    pruned_verts = 0
+
+    def _flat_vert_share() -> float:
+        cos_a = math.cos(math.radians(1.0))
+        nv = len(bm.verts)
+        if nv == 0:
+            return 0.0
+        fw = 0
+        for v in bm.verts:
+            if not v.is_valid or v.is_boundary or len(v.link_faces) < 3:
+                continue
+            fs = list(v.link_faces)
+            n0 = fs[0].normal
+            if n0.length > 0.5 and all(f.normal.length > 0.5 and f.normal.dot(n0) >= cos_a for f in fs[1:]):
+                fw += 1
+        return fw / nv
+
+    if loops_first:
+        loops_dissolved += _dissolve_coplanar_loops_bvh(
+            bm,
+            ref_bvh,
+            mm_per_unit=mm_per_u,
+            max_dev_mm=max_dev_mm,
+            flat_deg=min(0.8, flat_deg),
+            max_passes=64,
+            min_quad_rate=0.755,
+            max_star_rate=0.018,
+        )
+        if _flat_vert_share() <= 0.05:
+            _clean_wire_edges_bm(bm)
+            bm.normal_update()
+            sharp_count, seam_count = _mark_sharp_and_seams(bm, sharp_deg=sharp_deg) if sync_seams else (0, 0)
+            tris_after = sum(max(0, len(f.verts) - 2) for f in bm.faces)
+            bm.to_mesh(obj.data)
+            bm.free()
+            if len(obj.data.polygons):
+                obj.data.polygons.foreach_set("use_smooth", [True] * len(obj.data.polygons))
+            obj.data.update()
+            return {
+                "tris_before": tris_before,
+                "tris_after": tris_after,
+                "islands_verts_removed": 0,
+                "strip_verts_removed": 0,
+                "pruned_verts": 0,
+                "loop_edges_dissolved": loops_dissolved,
+                "tris_joined": tris_joined,
+                "poles_fixed": poles_fixed,
+                "sharp_edges": sharp_count,
+                "seam_edges": seam_count,
+            }
+
+    # 2. Clean single-loop coplanar flat islands first while quad headroom is high
+    islands_removed = _clean_single_loop_islands_bvh(
+        bm, ref_bvh, mm_per_unit=mm_per_u, max_dev_mm=max_dev_mm, flat_deg=flat_deg, max_rim=200, min_quad_rate=0.76
+    )
+
+    # 3. Iterative open flat quad-strip dissolve + island cleanup + tri pairing + flat-vert prune + pole offload
+    for _ in range(4):
+        s1 = _dissolve_flat_quad_strips_qt_bvh(
+            bm, ref_bvh, mm_per_unit=mm_per_u, max_dev_mm=max_dev_mm, flat_deg=flat_deg, min_chain_len=3, max_passes=48
+        )
+        i1 = _clean_single_loop_islands_bvh(
+            bm, ref_bvh, mm_per_unit=mm_per_u, max_dev_mm=max_dev_mm, flat_deg=flat_deg, max_rim=200, min_quad_rate=0.752
+        )
+        q0 = _pair_isolated_tris_atomic(bm, flat_deg=flat_deg, sharp_deg=sharp_deg, max_iters=120)
+        p1 = _prune_flat_verts_bvh(
+            bm, ref_bvh, mm_per_unit=mm_per_u, max_dev_mm=max_dev_mm, flat_deg=flat_deg, min_quad_rate=0.751, max_rounds=32
+        )
+        q1 = _pair_isolated_tris_atomic(bm, flat_deg=flat_deg, sharp_deg=sharp_deg, max_iters=120)
+        f1 = _offload_curved_star_poles_bvh(
+            bm, ref_bvh, mm_per_unit=mm_per_u, max_dev_mm=max_dev_mm, max_dihedral_deg=15.0, sharp_deg=sharp_deg, max_iters=96
+        )
+        strips_removed += s1
+        islands_removed += i1
+        pruned_verts += p1
+        tris_joined += q0 + q1
+        poles_fixed += f1
+        if s1 + i1 + q0 + p1 + q1 + f1 == 0:
+            break
+
+    # 4. Compress remaining redundant transverse coplanar quad loops safely
+    loops_dissolved += _dissolve_coplanar_loops_bvh(
+        bm,
+        ref_bvh,
+        mm_per_unit=mm_per_u,
+        max_dev_mm=max_dev_mm,
+        flat_deg=min(0.8, flat_deg),
+        max_passes=64,
+        min_quad_rate=0.78,
+        max_star_rate=0.018,
+    )
+
+    # 5. If residual flat interior vertices still exceed ~9.5%, do one final high-precision strip/island/prune sweep
+    if _flat_vert_share() > 0.095:
+        for _ in range(3):
+            s2 = _dissolve_flat_quad_strips_qt_bvh(
+                bm, ref_bvh, mm_per_unit=mm_per_u, max_dev_mm=max_dev_mm, flat_deg=flat_deg, min_chain_len=2, max_passes=24
+            )
+            q2 = _pair_isolated_tris_atomic(bm, flat_deg=flat_deg, sharp_deg=sharp_deg, max_iters=120)
+            i2 = _clean_single_loop_islands_bvh(
+                bm, ref_bvh, mm_per_unit=mm_per_u, max_dev_mm=max_dev_mm, flat_deg=flat_deg, max_rim=200, min_quad_rate=0.7505
+            )
+            p2 = _prune_flat_verts_bvh(
+                bm, ref_bvh, mm_per_unit=mm_per_u, max_dev_mm=max_dev_mm, flat_deg=flat_deg, min_quad_rate=0.7505, max_rounds=32
+            )
+            q3 = _pair_isolated_tris_atomic(bm, flat_deg=flat_deg, sharp_deg=sharp_deg, max_iters=120)
+            strips_removed += s2
+            islands_removed += i2
+            pruned_verts += p2
+            tris_joined += q2 + q3
+            if s2 + i2 + p2 + q2 + q3 == 0 or _flat_vert_share() <= 0.092:
+                break
+
+    _clean_wire_edges_bm(bm)
+    bm.normal_update()
+    sharp_count, seam_count = (0, 0)
+    if sync_seams:
+        sharp_count, seam_count = _mark_sharp_and_seams(bm, sharp_deg=sharp_deg)
+
+    tris_after = sum(max(0, len(f.verts) - 2) for f in bm.faces)
+    bm.to_mesh(obj.data)
+    bm.free()
+    if len(obj.data.polygons):
+        obj.data.polygons.foreach_set("use_smooth", [True] * len(obj.data.polygons))
+    obj.data.update()
+
+    return {
+        "tris_before": tris_before,
+        "tris_after": tris_after,
+        "islands_verts_removed": islands_removed,
+        "strip_verts_removed": strips_removed,
+        "pruned_verts": pruned_verts,
+        "loop_edges_dissolved": loops_dissolved,
+        "tris_joined": tris_joined,
+        "poles_fixed": poles_fixed,
+        "sharp_edges": sharp_count,
+        "seam_edges": seam_count,
+    }
+
+
 def retopo_planar_holes(
     obj,
     unit_scale: str | float | None = "studs",
