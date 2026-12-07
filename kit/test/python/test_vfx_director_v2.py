@@ -145,6 +145,9 @@ class TestDirectorV2TaxonomiesAndCoverage(unittest.TestCase):
             self.assertIn(top["art_style"], data["zero_art_styles"])
         if data["zero_gameplay_roles"]:
             self.assertIn(top["gameplay_role"], data["zero_gameplay_roles"])
+            # All remaining zero-count roles (up to count) should be prioritized ahead of non-zero roles
+            suggested_roles = [s["gameplay_role"] for s in data["suggestions"][: len(data["zero_gameplay_roles"])]]
+            self.assertTrue(all(r in data["zero_gameplay_roles"] for r in suggested_roles), suggested_roles)
 
 
 class TestDirectorV2RealisticPbrLint(unittest.TestCase):

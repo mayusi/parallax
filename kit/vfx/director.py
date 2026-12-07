@@ -241,16 +241,28 @@ def suggest(count=5, quiet=False):
         "tactical_breach": "medium", "physics_sim": "medium", "line_advance": "large", "sky_barrage": "large",
         "ambient_weather": "large", "colossal_ultimate": "colossal",
     }
+    zero_tiers = [t for t in SCALE_TIERS if cov["scale_tiers"].get(t, 0) == 0]
+    zero_styles = [s for s in ART_STYLES if cov["art_styles"].get(s, 0) == 0]
+    zero_roles = [r for r in GAMEPLAY_ROLES if cov["gameplay_roles"].get(r, 0) == 0]
+
     suggestions = []
     used_roles = set()
     n = max(1, int(count))
     for i in range(n):
         tier = tier_order[i % len(tier_order)]
         style = style_order[i % len(style_order)]
-        # Pick the highest-priority unused role matching this tier, else the next lowest-count role
-        role = next((r for r in role_order if r not in used_roles and role_scale_hint.get(r) == tier), None)
-        if role is None:
-            role = next((r for r in role_order if r not in used_roles), role_order[i % len(role_order)])
+        rem_zero_roles = [r for r in zero_roles if r not in used_roles]
+        if rem_zero_roles:
+            # Always prioritize zero-count roles before non-zero roles
+            role = next((r for r in rem_zero_roles if role_scale_hint.get(r) == tier), rem_zero_roles[0])
+            # When all scale tiers are already covered (non-zero), align tier to the role's natural scale
+            if cov["scale_tiers"].get(tier, 0) > 0:
+                tier = role_scale_hint.get(role, tier)
+        else:
+            # Pick the highest-priority unused role matching this tier, else the next lowest-count role
+            role = next((r for r in role_order if r not in used_roles and role_scale_hint.get(r) == tier), None)
+            if role is None:
+                role = next((r for r in role_order if r not in used_roles), role_order[i % len(role_order)])
         used_roles.add(role)
         m_start = (i * 3) % len(rare_methods)
         methods = [rare_methods[(m_start + k) % len(rare_methods)] for k in range(min(3, len(rare_methods)))]
@@ -266,9 +278,6 @@ def suggest(count=5, quiet=False):
                        f"style '{style}' ({cov['art_styles'].get(style, 0)} existing), "
                        f"role '{role}' ({cov['gameplay_roles'].get(role, 0)} existing)"),
         })
-    zero_tiers = [t for t in SCALE_TIERS if cov["scale_tiers"].get(t, 0) == 0]
-    zero_styles = [s for s in ART_STYLES if cov["art_styles"].get(s, 0) == 0]
-    zero_roles = [r for r in GAMEPLAY_ROLES if cov["gameplay_roles"].get(r, 0) == 0]
     res = {
         "effects": cov["effects"],
         "suggestions": suggestions,
