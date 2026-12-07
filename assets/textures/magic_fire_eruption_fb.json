@@ -1,0 +1,19 @@
+{
+ "engine": "fx",
+ "recipe": "magic_textures",
+ "generator": "kit/vfx/magic_textures.py",
+ "frames": 16,
+ "grid": 4,
+ "size": [
+  1024,
+  1024
+ ],
+ "mode": "OneShot",
+ "lit": {
+  "top": "magic_fire_eruption_fb_lit_top",
+  "left": "magic_fire_eruption_fb_lit_left",
+  "right": "magic_fire_eruption_fb_lit_right",
+  "back": "magic_fire_eruption_fb_lit_back",
+  "front": "magic_fire_eruption_fb_lit_front"
+ }
+}
