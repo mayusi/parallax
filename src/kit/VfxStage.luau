@@ -1971,10 +1971,21 @@ function VfxStage.play(preset: any, where: CFrame, opts: any?): Stage
 				gui:Destroy()
 			end)
 		end
-		local mode = el.mode or (if plate or frame then "none" else "white")
+		local mode = el.mode or (if plate or frame or el.impactMode ~= nil then "none" else "white")
+		local driveImpactMode = StagePost.makeImpactModeDriver(postStack, el, 50, function(_u: number)
+			return rgb(el.tint or { 255, 255, 255 }, palette)
+		end, cleanups)
 		table.insert(updaters, function(t)
 			local at = el.at or 0
 			local alive = t >= at and t <= at + life
+			if driveImpactMode then
+				driveImpactMode(
+					alive and falloff(where.Position, el.radius) > 0,
+					t,
+					at,
+					math.clamp((t - at) / life, 0, 1)
+				)
+			end
 			if plate then
 				plate.Enabled = alive
 			end

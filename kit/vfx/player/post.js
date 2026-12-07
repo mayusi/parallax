@@ -543,15 +543,27 @@ export function setupPostFor(p) {
     fragmentShader: "uniform sampler2D tex; uniform float threshold; varying vec2 vUv; void main(){ vec3 c = texture2D(tex, vUv).rgb; float l = max(c.r, max(c.g, c.b)); gl_FragColor = vec4(c * smoothstep(threshold * 0.6, threshold * 1.4, l), 1.0); }" });
   p.blurMat = new THREE.ShaderMaterial({ uniforms: { tex: { value: null }, dir: { value: new THREE.Vector2(1, 0) }, px: { value: new THREE.Vector2(1 / (w >> 2), 1 / (h >> 2)) }, spread: { value: 1.0 } }, vertexShader: "varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }",
     fragmentShader: "uniform sampler2D tex; uniform vec2 dir; uniform vec2 px; uniform float spread; varying vec2 vUv; void main(){ vec3 s = vec3(0.0); float w[5]; w[0]=0.227; w[1]=0.194; w[2]=0.121; w[3]=0.054; w[4]=0.016; s += texture2D(tex, vUv).rgb * w[0]; for (int i = 1; i < 5; i++) { vec2 o = dir * px * float(i) * spread; s += texture2D(tex, vUv + o).rgb * w[i]; s += texture2D(tex, vUv - o).rgb * w[i]; } gl_FragColor = vec4(s, 1.0); }" });
-  p.finalMat = new THREE.ShaderMaterial({ uniforms: { tex: { value: null }, bloom: { value: null }, blurTex: { value: null }, blurMix: { value: 0 }, depthTex: { value: null }, camNear: { value: 0.1 }, camFar: { value: 2000 }, dofK: { value: 0 }, dofFocus: { value: 30 }, dofRadius: { value: 30 }, bloomK: { value: 0.85 }, brightness: { value: 0 }, contrast: { value: 0 }, saturation: { value: 0 }, tint: { value: new THREE.Color(1, 1, 1) } },
+  p.finalMat = new THREE.ShaderMaterial({ uniforms: { tex: { value: null }, bloom: { value: null }, blurTex: { value: null }, blurMix: { value: 0 }, depthTex: { value: null }, camNear: { value: 0.1 }, camFar: { value: 2000 }, dofK: { value: 0 }, dofFocus: { value: 30 }, dofRadius: { value: 30 }, bloomK: { value: 0.85 }, brightness: { value: 0 }, contrast: { value: 0 }, saturation: { value: 0 }, tint: { value: new THREE.Color(1, 1, 1) }, impactMode: { value: 0 }, impactAmt: { value: 0 } },
     vertexShader: "varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }",
-    fragmentShader: `uniform sampler2D tex; uniform sampler2D bloom; uniform sampler2D blurTex; uniform float blurMix; uniform sampler2D depthTex; uniform float camNear; uniform float camFar; uniform float dofK; uniform float dofFocus; uniform float dofRadius; uniform float bloomK; uniform float brightness; uniform float contrast; uniform float saturation; uniform vec3 tint; varying vec2 vUv;
+    fragmentShader: `uniform sampler2D tex; uniform sampler2D bloom; uniform sampler2D blurTex; uniform float blurMix; uniform sampler2D depthTex; uniform float camNear; uniform float camFar; uniform float dofK; uniform float dofFocus; uniform float dofRadius; uniform float bloomK; uniform float brightness; uniform float contrast; uniform float saturation; uniform vec3 tint; uniform float impactMode; uniform float impactAmt; varying vec2 vUv;
         vec3 acesFilmic(vec3 x){ return clamp((x * (2.51 * x + 0.03)) / (x * (2.43 * x + 0.59) + 0.14), 0.0, 1.0); }
         void main(){ float bm = blurMix;
           if (dofK > 0.0) { float z = texture2D(depthTex, vUv).x * 2.0 - 1.0; float zl = 2.0 * camNear * camFar / (camFar + camNear - z * (camFar - camNear));
             bm = max(bm, dofK * smoothstep(dofFocus + dofRadius, dofFocus + dofRadius + 60.0, zl)); } // the far field blurs past the in-focus range
           vec3 c = mix(texture2D(tex, vUv).rgb, texture2D(blurTex, vUv).rgb, bm) + texture2D(bloom, vUv).rgb * bloomK; c = acesFilmic(max(c, 0.0)); c = pow(clamp(c, 0.0, 1.0), vec3(1.0 / 2.2));
-          c = c * tint; float l = dot(c, vec3(0.3, 0.59, 0.11)); c = mix(vec3(l), c, 1.0 + saturation); c = (c - 0.5) * (1.0 + contrast) + 0.5 + brightness; gl_FragColor = vec4(clamp(c, 0.0, 1.0), 1.0); }` });
+          if (impactMode > 2.5 && impactAmt > 0.0) { // bw_ink: 1-2f crisp monochrome anime ink-silhouette threshold
+            float ml = dot(c, vec3(0.2126, 0.7152, 0.0722));
+            float inkVal = smoothstep(0.26, 0.42, ml);
+            c = mix(c, vec3(inkVal) * tint, impactAmt);
+          } else if (impactMode > 1.5 && impactAmt > 0.0) { // invert: 1-2f negative-contrast anime flash (Roblox ColorCorrection parity)
+            vec3 inv = clamp((vec3(1.0) - c - 0.5) * 1.35 + 0.5, 0.0, 1.0);
+            float il = dot(inv, vec3(0.2126, 0.7152, 0.0722));
+            inv = mix(vec3(il), inv, 0.65);
+            c = mix(c, inv * tint, impactAmt);
+          } else {
+            c = c * tint; float l = dot(c, vec3(0.3, 0.59, 0.11)); c = mix(vec3(l), c, 1.0 + saturation); c = (c - 0.5) * (1.0 + contrast) + 0.5 + brightness;
+          }
+          gl_FragColor = vec4(clamp(c, 0.0, 1.0), 1.0); }` });
   p.postMesh = new THREE.Mesh(quad, p.finalMat); p.postScene.add(p.postMesh);
   p.plateMat = new THREE.ShaderMaterial({ uniforms: { tex: { value: null }, alpha: { value: 1 }, uvScale: { value: new THREE.Vector2(1, 1) }, uvOff: { value: new THREE.Vector2(0, 0) } }, transparent: true, depthTest: false, depthWrite: false,
     vertexShader: "varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }",
@@ -1001,6 +1013,9 @@ export function drawFor(p) {
   u.blurTex.value = p.rtD.texture; u.blurMix.value = Math.min(1, blurSize / 12);
   u.depthTex.value = p.rtScene.depthTexture; u.camNear.value = p.camera.near; u.camFar.value = p.camera.far; u.dofK.value = dofK; u.dofFocus.value = p.world.dofFocus || 30; u.dofRadius.value = 30;
   u.brightness.value = p.post.brightness; u.contrast.value = p.post.contrast; u.saturation.value = p.post.saturation; u.tint.value.copy(p.post.tint);
+  const imCode = p.post.impactMode === "flash" ? 1 : p.post.impactMode === "invert" ? 2 : p.post.impactMode === "bw_ink" ? 3 : 0;
+  u.impactMode.value = imCode;
+  u.impactAmt.value = imCode ? Math.min(1, Math.max(0, p.post.impactAmt == null ? 1 : p.post.impactAmt)) : 0;
   r.setRenderTarget(null); r.render(p.postScene, p.postCam);
   if (p.plate) { // a drawn impact plate over the whole frame (cover-fit: the picture's centre fills the view)
     const img = p.plate.tex.image; const ia = img && img.width ? img.width / img.height : 1, ca = p.canvas.width / p.canvas.height;

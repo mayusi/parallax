@@ -159,6 +159,26 @@ class TestShowcaseHelpersAndCleanMode(unittest.TestCase):
         self.assertIn("&clean=1", url_clean)
         self.assertIn("fps=24", url_clean)
 
+        url_day = SC.build_record_url("pulsar_star", ["hero"], port=8123, fps=24, clean=True, sky="day")
+        self.assertIn("&sky=day&clean=1", url_day)
+
+    def test_build_night_vs_day_strip(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            night_dir = os.path.join(tmp, "night_play")
+            day_dir = os.path.join(tmp, "day_play")
+            for idx in range(1, 5):
+                _save_frame(night_dir, f"hero_{idx:03d}.png", _make_vfx_frame(peak=120.0 + idx * 18.0, tint=(0.4, 0.8, 1.0)))
+                day_arr = np.clip(_make_vfx_frame(peak=140.0 + idx * 15.0, tint=(1.0, 0.65, 0.25)) + 70.0, 0, 255)
+                _save_frame(day_dir, f"hero_{idx:03d}.png", day_arr)
+
+            out_png = os.path.join(tmp, "out", "demo_night_vs_day.png")
+            res = SC.build_night_vs_day_strip(night_dir, day_dir, out_png, view="hero", width=960)
+            self.assertTrue(res["ok"], res)
+            self.assertTrue(os.path.isfile(out_png))
+            with Image.open(out_png) as im:
+                self.assertGreaterEqual(im.size[0], 950)
+                self.assertGreater(im.size[0], im.size[1] * 2)
+
     def test_pick_beat_timestamps_handles_dict_and_fallback(self):
         preset = {
             "duration": 3.4,

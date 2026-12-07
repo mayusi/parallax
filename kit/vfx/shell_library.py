@@ -683,6 +683,280 @@ def _build_wind_ribbon_wrap() -> ShellGeo:
     return g
 
 
+def _build_crystal_spire_cluster() -> ShellGeo:
+    """5-prism jagged faceted crystal/ice spike cluster rising cleanly from y=0."""
+    g = ShellGeo()
+    # (ox, oz, base_r, height, tilt_x, tilt_z, yaw)
+    spires = (
+        (0.0, 0.0, 0.34, 2.0, 0.04, -0.03, 0.2),
+        (0.32, 0.14, 0.24, 1.48, 0.32, 0.16, 0.7),
+        (-0.30, 0.20, 0.22, 1.32, -0.34, 0.22, 1.4),
+        (-0.22, -0.32, 0.23, 1.40, -0.20, -0.35, 2.1),
+        (0.28, -0.26, 0.20, 1.16, 0.36, -0.28, 2.9),
+    )
+    for ox, oz, base_r, h, tx, tz, yaw in spires:
+        def pos(
+            u: float,
+            v: float,
+            _ox=ox,
+            _oz=oz,
+            _br=base_r,
+            _h=h,
+            _tx=tx,
+            _tz=tz,
+            _yaw=yaw,
+        ) -> tuple[float, float, float]:
+            ang = _yaw + u * TAU
+            # Crisp faceted crystal shaft tapering cleanly above v=0.62 to a sharp point
+            if v < 0.62:
+                r = _br * (1.0 - 0.14 * (v / 0.62))
+            else:
+                t = (v - 0.62) / 0.38
+                r = max(0.008, _br * 0.86 * (1.0 - t))
+            y = _h * v
+            cx = _ox + _tx * y
+            cz = _oz + _tz * y
+            return (cx + math.cos(ang) * r, y, cz + math.sin(ang) * r)
+
+        g.add_grid(6, 4, pos)
+    return g
+
+
+def _build_claw_rake_triple() -> ShellGeo:
+    """3 parallel curved tapered beast-claw slash arcs offset across vertical strata."""
+    g = ShellGeo()
+    arc_rad = math.radians(165.0)
+    strata = (
+        (-0.34, 0.94, 0.19, -0.05),
+        (0.0, 1.04, 0.22, 0.04),
+        (0.34, 0.94, 0.19, -0.05),
+    )
+    for y_off, r_mid, max_w, ang_shift in strata:
+        def pos(
+            u: float,
+            v: float,
+            _y=y_off,
+            _rm=r_mid,
+            _mw=max_w,
+            _as=ang_shift,
+        ) -> tuple[float, float, float]:
+            ang = (u - 0.5) * arc_rad + _as
+            taper = math.sin(math.pi * u) ** 0.72
+            width = _mw * taper
+            r = _rm + (v - 0.5) * width
+            camber = math.sin(math.pi * v) * 0.035 * taper
+            return (math.sin(ang) * r, _y + camber, -math.cos(ang) * r)
+
+        g.add_grid(32, 3, pos)
+    return g
+
+
+def _build_wave_crest_curl() -> ShellGeo:
+    """3D curling crescent ocean wave wall with overhanging breaking lip rising from y=0."""
+    g = ShellGeo()
+    arc_rad = math.radians(115.0)
+
+    def pos(u: float, v: float) -> tuple[float, float, float]:
+        ang = (u - 0.5) * arc_rad
+        end_taper = 0.25 + 0.75 * (math.sin(math.pi * u) ** 0.45)
+        crest_ripple = 1.0 + 0.06 * math.sin(u * 5.0 * math.pi) * (v ** 1.5)
+        # Concave curling wave profile: rises smoothly then curls forward over an overhanging lip
+        curl_phase = v * math.pi * 0.88
+        h = (math.sin(curl_phase) * 1.18 + 0.18 * v) * end_taper * crest_ripple
+        r_base = 1.05
+        # Pull radius inward as the wave curls over itself (overhanging barrel)
+        r_curl = r_base - 0.48 * (1.0 - math.cos(curl_phase)) * end_taper
+        return (math.sin(ang) * r_curl, max(0.0, h), -math.cos(ang) * r_curl)
+
+    g.add_grid(36, 12, pos)
+    return g
+
+
+def _build_meteor_boulder() -> ShellGeo:
+    """Irregular faceted jagged 3D asteroid/boulder rock centered at origin."""
+    g = ShellGeo()
+    cols, rows = 14, 8
+
+    def pos(u: float, v: float) -> tuple[float, float, float]:
+        ang = u * TAU
+        lat = (v - 0.5) * math.pi
+        cl = math.cos(lat)
+        sx, sy, sz = math.cos(ang) * cl, math.sin(lat), math.sin(ang) * cl
+        # Continuous 3D spherical-harmonic crags so u=0 and u=1 seams match identically
+        crag = (
+            0.16 * math.sin(3.0 * sx + 2.5 * sy - 2.0 * sz)
+            + 0.12 * math.cos(5.0 * sy - 3.5 * sz + 2.0 * sx)
+            + 0.08 * math.sin(7.0 * sz + 4.0 * sx - 3.0 * sy)
+        )
+        r = 0.84 + crag
+        return (sx * r, sy * r * 0.92, sz * r)
+
+    g.add_grid(cols, rows, pos)
+    return g
+
+
+def _build_tendril_whip() -> ShellGeo:
+    """Tapered S-curved 3D serpentine dragon/whip/tentacle energy body rising from y=0."""
+    g = ShellGeo()
+
+    def center(v: float) -> tuple[float, float, float]:
+        cx = 0.42 * math.sin(v * 2.0 * math.pi) * (0.25 + 0.75 * v)
+        cy = 2.2 * v
+        cz = 0.26 * math.sin(v * 3.0 * math.pi + 0.5) * v
+        return (cx, cy, cz)
+
+    def pos(u: float, v: float) -> tuple[float, float, float]:
+        cx, cy, cz = center(v)
+        dv = 0.01
+        p0 = center(max(0.0, v - dv))
+        p1 = center(min(1.0, v + dv))
+        tx, ty, tz = p1[0] - p0[0], p1[1] - p0[1], p1[2] - p0[2]
+        tm = math.sqrt(tx * tx + ty * ty + tz * tz) + 1e-8
+        tx, ty, tz = tx / tm, ty / tm, tz / tm
+        # Orthonormal frame around tangent
+        ref = (1.0, 0.0, 0.0) if abs(tx) < 0.85 else (0.0, 0.0, 1.0)
+        nx = ty * ref[2] - tz * ref[1]
+        ny = tz * ref[0] - tx * ref[2]
+        nz = tx * ref[1] - ty * ref[0]
+        nm = math.sqrt(nx * nx + ny * ny + nz * nz) + 1e-8
+        nx, ny, nz = nx / nm, ny / nm, nz / nm
+        bx = ty * nz - tz * ny
+        by = tz * nx - tx * nz
+        bz = tx * ny - ty * nx
+
+        ang = u * TAU
+        r = max(0.014, 0.26 * ((1.0 - v) ** 0.85))
+        ca, sa = math.cos(ang), math.sin(ang)
+        return (
+            cx + (nx * ca + bx * sa) * r,
+            max(0.0, cy + (ny * ca + by * sa) * r),
+            cz + (nz * ca + bz * sa) * r,
+        )
+
+    g.add_grid(12, 28, pos)
+    return g
+
+
+def _build_chain_link_helix() -> ShellGeo:
+    """Interlocking stylized 3D arcane sealing chain ribbon helix rising from y=0."""
+    g = ShellGeo()
+    links = 10
+    major_a = 0.14  # half-width of oval link
+    major_b = 0.20  # half-height of oval link
+    tube_r = 0.042
+
+    for k in range(links):
+        t_c = (k + 0.5) / links
+        helix_ang = t_c * 1.25 * TAU
+        helix_r = 0.35 + 0.12 * math.sin(t_c * math.pi)
+        cx = math.cos(helix_ang) * helix_r
+        cy = 0.20 + t_c * 2.0
+        cz = math.sin(helix_ang) * helix_r
+        # Alternate link planes by 90 degrees so consecutive links interlock
+        plane_yaw = helix_ang + (0.0 if k % 2 == 0 else math.pi * 0.5)
+        cyaw, syaw = math.cos(plane_yaw), math.sin(plane_yaw)
+
+        def pos(
+            u: float,
+            v: float,
+            _cx=cx,
+            _cy=cy,
+            _cz=cz,
+            _cyaw=cyaw,
+            _syaw=syaw,
+        ) -> tuple[float, float, float]:
+            theta = u * TAU
+            phi = v * TAU
+            # Oval link centerline in local XY plane + tube cross-section
+            lx = (major_a + tube_r * math.cos(phi)) * math.cos(theta)
+            ly = (major_b + tube_r * math.cos(phi)) * math.sin(theta)
+            lz = tube_r * math.sin(phi)
+            wx = _cx + lx * _cyaw - lz * _syaw
+            wy = max(0.0, _cy + ly)
+            wz = _cz + lx * _syaw + lz * _cyaw
+            return (wx, wy, wz)
+
+        g.add_grid(14, 4, pos)
+    return g
+
+
+def _build_portal_rift_tear() -> ShellGeo:
+    """Jagged faceted diamond/lightning-edged dimensional space-crack aperture."""
+    g = ShellGeo()
+    cols, rows = 24, 6
+
+    def pos(u: float, v: float) -> tuple[float, float, float]:
+        ang = u * TAU
+        # Tall vertical diamond silhouette with jagged lightning perimeter teeth
+        ca, sa = math.cos(ang), math.sin(ang)
+        jag = 1.0 + 0.16 * math.sin(7.0 * ang + 0.4) + 0.10 * math.cos(13.0 * ang)
+        # Diamond-like pinch toward top/bottom tips
+        rx = 0.56 * (abs(ca) ** 1.25) * (1.0 if ca >= 0 else -1.0) * jag
+        ry = 1.18 * (abs(sa) ** 0.85) * (1.0 if sa >= 0 else -1.0) * (0.94 + 0.06 * jag)
+        # Radial ring v in [0, 1] with inward dimensional funnel depth at center
+        depth = -0.24 * ((1.0 - v) ** 1.4) + 0.04 * math.sin(5.0 * ang) * v
+        return (rx * v, ry * v, depth)
+
+    def uv(u: float, v: float) -> tuple[float, float]:
+        ang = u * TAU
+        return (0.5 + 0.5 * math.cos(ang) * v, 0.5 + 0.5 * math.sin(ang) * v)
+
+    g.add_grid(cols, rows, pos, uv)
+    return g
+
+
+def _build_shield_hex_dome() -> ShellGeo:
+    """Faceted geodesic/hexagonal protective barrier hemisphere centered at origin."""
+    g = ShellGeo()
+    cols, rows = 18, 6
+
+    def pos(u: float, v: float) -> tuple[float, float, float]:
+        ang = u * TAU
+        lat = v * (math.pi * 0.5)
+        # Subtle 6-fold hexagonal facet ridges on the dome surface
+        hex_ridge = 1.0 + 0.025 * math.cos(6.0 * ang) * math.cos(lat)
+        r = math.cos(lat) * hex_ridge
+        y = math.sin(lat) * hex_ridge
+        return (math.cos(ang) * r, y, math.sin(ang) * r)
+
+    g.add_grid(cols, rows, pos)
+    return g
+
+
+def _build_wing_feather_fan() -> ShellGeo:
+    """Layered arched energy-wing / seraph-pinion fan blade rising from root (0, 0, 0)."""
+    g = ShellGeo()
+    pinions = 7
+    for k in range(pinions):
+        frac = k / max(pinions - 1, 1)  # 0 inner lower -> 1 outer upper primary pinion
+        length = 1.15 + 0.78 * (math.sin(frac * math.pi * 0.78 + 0.25))
+        elev = math.radians(-12.0 + 62.0 * frac)
+        sweep = math.radians(18.0 - 22.0 * frac)
+        z_layer = (frac - 0.5) * 0.22
+        max_w = 0.16 + 0.05 * (1.0 - abs(frac - 0.55))
+
+        def pos(
+            u: float,
+            v: float,
+            _len=length,
+            _elev=elev,
+            _sweep=sweep,
+            _zl=z_layer,
+            _mw=max_w,
+        ) -> tuple[float, float, float]:
+            # u runs root (0) -> feather tip (1); v runs feather width (0..1)
+            arch = 0.24 * math.sin(u * math.pi)
+            taper = math.sin(math.pi * (u ** 0.72)) ** 0.75
+            half_w = (v - 0.5) * _mw * taper
+            px = math.cos(_elev) * (_len * u)
+            py = max(0.0, math.sin(_elev) * (_len * u) + arch + half_w * math.cos(_elev))
+            pz = _zl + math.sin(_sweep) * (_len * u) + math.sin(math.pi * v) * 0.025 * taper
+            return (px, py, pz)
+
+        g.add_grid(12, 2, pos)
+    return g
+
+
 SHELL_DEFS: dict[str, dict[str, Any]] = {
     "slash_crescent": {"builder": _build_slash_crescent, "pivot": "center", "uvScrollAxis": "u"},
     "slash_double_arc": {"builder": _build_slash_double_arc, "pivot": "center", "uvScrollAxis": "u"},
@@ -700,6 +974,15 @@ SHELL_DEFS: dict[str, dict[str, Any]] = {
     "impact_starburst": {"builder": _build_impact_starburst, "pivot": "center", "uvScrollAxis": "v"},
     "energy_sphere_layered": {"builder": _build_energy_sphere_layered, "pivot": "center", "uvScrollAxis": "u"},
     "wind_ribbon_wrap": {"builder": _build_wind_ribbon_wrap, "pivot": "base", "uvScrollAxis": "u"},
+    "crystal_spire_cluster": {"builder": _build_crystal_spire_cluster, "pivot": "base", "uvScrollAxis": "v"},
+    "claw_rake_triple": {"builder": _build_claw_rake_triple, "pivot": "center", "uvScrollAxis": "u"},
+    "wave_crest_curl": {"builder": _build_wave_crest_curl, "pivot": "base", "uvScrollAxis": "u"},
+    "meteor_boulder": {"builder": _build_meteor_boulder, "pivot": "center", "uvScrollAxis": "none"},
+    "tendril_whip": {"builder": _build_tendril_whip, "pivot": "base", "uvScrollAxis": "v"},
+    "chain_link_helix": {"builder": _build_chain_link_helix, "pivot": "base", "uvScrollAxis": "v"},
+    "portal_rift_tear": {"builder": _build_portal_rift_tear, "pivot": "center", "uvScrollAxis": "v"},
+    "shield_hex_dome": {"builder": _build_shield_hex_dome, "pivot": "center", "uvScrollAxis": "v"},
+    "wing_feather_fan": {"builder": _build_wing_feather_fan, "pivot": "base", "uvScrollAxis": "u"},
 }
 
 
@@ -1050,9 +1333,11 @@ def build_shells(
         "_help": "Pre-baked static MeshPart VFX shell library (kit/vfx/shell_library.py). Upload each .fbx/.obj in Studio or via Open Cloud and set assetId.",
         "shells": shells_map,
     }
-    with open(registry_path, "w", encoding="utf-8", newline="\n") as fh:
+    tmp_reg = f"{registry_path}.tmp.{os.getpid()}"
+    with open(tmp_reg, "w", encoding="utf-8", newline="\n") as fh:
         json.dump(manifest, fh, indent=2)
         fh.write("\n")
+    os.replace(tmp_reg, registry_path)
 
     return {
         "schema": 1,

@@ -4,12 +4,35 @@ import { numAt, rgb, colorAt } from "../curves.js";
 import { texture } from "./sprite.js";
 import { onomatopoeia, frameDraw } from "../post.js";
 
+export const IMPACT_MODES = Object.freeze(["flash", "invert", "bw_ink"]);
+// Hard cap on stylized full-screen impactMode bursts (<= 2 frames at 24fps, matching VfxImpactV2.MAX_FLASH_FRAMES)
+export const MAX_IMPACT_MODE_SEC = 0.085;
+
+function applyImpactMode(p, el, t, at, k = 1) {
+  const im = el.impactMode;
+  if (!im || !IMPACT_MODES.includes(im)) return false;
+  const dur = Math.min(Math.max(el.life || MAX_IMPACT_MODE_SEC, 1e-3), MAX_IMPACT_MODE_SEC);
+  const age = t - at;
+  if (age < 0 || age > dur) return true;
+  const amt = Math.min(1, Math.max(0, k));
+  p.post.impactMode = im;
+  p.post.impactAmt = Math.max(p.post.impactAmt || 0, amt);
+  if (im === "flash") {
+    p.post.brightness += 0.9 * amt;
+    p.post.contrast += 0.35 * amt;
+    p.post.saturation += -0.25 * amt;
+  }
+  if (el.tint && amt > 0) p.post.tint.lerp(rgb(el.tint, p.palette), amt);
+  return true;
+}
+
 export class ScreenLayer { // feeds the post pass: brightness / contrast / saturation / tint / bloom boost
   constructor(player, el) { this.p = player; this.el = el; }
   update(t) {
     const el = this.el, p = this.p, at = el.at || 0, life = Math.max(el.life || 1, 1e-3), u = (t - at) / life;
     if (!(t >= at && u <= 1)) return 0;
     const k = p.falloff(el.radius);
+    if (el.impactMode && applyImpactMode(p, el, t, at, k)) return 0;
     p.post.brightness += numAt(el.brightness, u, 0) * k; p.post.contrast += numAt(el.contrast, u, 0) * k; p.post.saturation += numAt(el.saturation, u, 0) * k;
     const amt = numAt(el.tintAmount, u, 1) * k; if (el.tint && amt > 0) { p.post.tint.lerp(colorAt(el.tint, u, p.palette), amt); }
     p.post.bloom += numAt(el.bloom, u, 0) * k; p.post.blur += numAt(el.blur, u, 0) * k;
@@ -83,6 +106,7 @@ export class ImpactLayer {
           split: k(L.split, 1), glint: k(L.glint, -1), trail: k(L.trail, 0), mid: this.textTex && this.textTex.userData.mid != null ? this.textTex.userData.mid : 0.49 }; })() : null, draw: frameDraw(el.draw || {}, el.exaggeration == null ? 1 : el.exaggeration), linesScale: el.linesScale == null ? 1.6 : el.linesScale, linesStrength: el.linesStrength == null ? 1 : el.linesStrength, hole: el.linesHole == null ? 0.08 : el.linesHole, focus: el.focus || el.point || "target", subject: el.subject || "actor", markT: en[0], hotT: en[1] };
       if (!el.mode) return 0;
     }
+    if (el.impactMode && applyImpactMode(p, el, t, at, 1)) return 0;
     const mode = el.mode || (el.image || el.style ? "none" : "white");
     if (mode === "none") return 0;
     if (mode === "flash") { p.post.brightness += 1; } // a flat white-out, as the engine's ColorCorrection at brightness 1

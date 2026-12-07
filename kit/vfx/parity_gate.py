@@ -62,6 +62,7 @@ def check_preset(preset: Any, spec: dict[str, Any] | None = None) -> dict[str, l
 
     supported_kinds = set(spec.get("supported_kinds") or [])
     supported_mats = set(spec.get("supported_mesh_materials") or [])
+    supported_impact_modes = set(spec.get("impact_modes") or ["flash", "invert", "bw_ink"])
     banned = spec.get("banned_features") or {}
     warn_rules = spec.get("parity_warnings") or {}
     pov_rules = spec.get("parity_safe_pov_keys") or {}
@@ -123,6 +124,15 @@ def check_preset(preset: Any, spec: dict[str, Any] | None = None) -> dict[str, l
             _check_pov_key(el, label, "mesh", "povTilt", 0.0, 1.0)
         elif kind == "sprite":
             _check_pov_key(el, label, "sprite", "groundLift", 0.0, 64.0)
+        elif kind in ("screen", "impact"):
+            im = el.get("impactMode")
+            if im is not None:
+                if not isinstance(im, str) or im not in supported_impact_modes:
+                    problems.append(
+                        f"{label}: unsupported impactMode {im!r} (allowed: {sorted(supported_impact_modes)})"
+                    )
+        if kind not in ("screen", "impact") and el.get("impactMode") is not None:
+            problems.append(f"{label}: impactMode is only supported on 'screen' or 'impact' layers")
     return {"problems": problems, "warnings": warnings}
 
 

@@ -10,6 +10,11 @@ local VfxShells = require("./VfxShells")
 local VfxImpactV2 = {}
 
 VfxImpactV2.MAX_FLASH_FRAMES = 2
+VfxImpactV2.IMPACT_MODES = {
+	flash = true,
+	invert = true,
+	bw_ink = true,
+}
 
 -- ---------------------------------------------------------------- 1. Single-coordinator PostStack
 export type PostStack = {
@@ -228,8 +233,18 @@ function VfxImpactV2.projectSpeedLines(hitPoint: any, cameraOrSpec: any, opts: a
 	}
 end
 
--- ---------------------------------------------------------------- 3. 1-2f Negative-Flash / Ink-Silhouette Inversion
-function VfxImpactV2.triggerFlash(stack: PostStack, opts: { mode: string?, frames: number?, priority: number? }?)
+-- ---------------------------------------------------------------- 3. 1-2f Negative-Flash / B&W Ink / Flash Impact Modes
+local function makeColor(r: number, g: number, b: number): any
+	if typeof ~= nil and Color3 ~= nil then
+		return Color3.new(r, g, b)
+	end
+	return { r, g, b }
+end
+
+function VfxImpactV2.triggerFlash(
+	stack: PostStack,
+	opts: { mode: string?, frames: number?, priority: number?, tintColor: any? }?
+)
 	local cfg = opts or {}
 	local frames = math.clamp(math.floor(cfg.frames or 1), 1, VfxImpactV2.MAX_FLASH_FRAMES)
 	local mode = cfg.mode or "invert"
@@ -237,21 +252,38 @@ function VfxImpactV2.triggerFlash(stack: PostStack, opts: { mode: string?, frame
 	local token = {}
 	local active = true
 
-	local grade = if mode == "ink_silhouette"
-		then {
-			contrast = 1.35,
+	local grade: { [string]: any }
+	if mode == "bw_ink" or mode == "ink_silhouette" then
+		-- Anime monochrome high-contrast ink silhouette: pure desaturation + crisp contrast snap
+		grade = {
+			contrast = 1.4,
 			saturation = -1.0,
 			brightness = 0.05,
-			exposure = -0.35,
+			exposure = -0.25,
 			bloomIntensity = 0.35,
+			tintColor = cfg.tintColor or makeColor(1, 1, 1),
 		}
-		else {
-			contrast = 1.6,
-			saturation = -1.0,
-			brightness = 0.15,
-			exposure = 0.15,
-			bloomIntensity = 0.9,
+	elseif mode == "flash" then
+		-- Crisp white/tinted exposure & brightness pop (capped <= 2 frames)
+		grade = {
+			contrast = 0.25,
+			saturation = -0.15,
+			brightness = 0.65,
+			exposure = 0.45,
+			bloomIntensity = 1.1,
+			tintColor = cfg.tintColor or makeColor(1, 1, 1),
 		}
+	else
+		-- Anime negative-flash inversion: negative contrast + desaturated stark tint
+		grade = {
+			contrast = -1.8,
+			saturation = -0.35,
+			brightness = 0.08,
+			exposure = 0.1,
+			bloomIntensity = 0.75,
+			tintColor = cfg.tintColor or makeColor(0.96, 0.97, 1),
+		}
+	end
 
 	stack:push(token, priority, grade)
 	local elapsedFrames = 0

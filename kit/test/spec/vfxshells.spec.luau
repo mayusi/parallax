@@ -156,7 +156,7 @@ return function()
 			check.equal(#goodIssues, 0)
 		end)
 
-		test.case("defines all 16 canonical shells matching _shells.json and resolves new aliases", function()
+		test.case("defines all 25 canonical shells matching _shells.json and resolves all aliases", function()
 			local manifest = serde.decode("json", fs.readFile("assets/effects/_shells.json"))
 			local expected = {
 				"slash_crescent",
@@ -175,14 +175,35 @@ return function()
 				"impact_starburst",
 				"energy_sphere_layered",
 				"wind_ribbon_wrap",
+				"crystal_spire_cluster",
+				"claw_rake_triple",
+				"wave_crest_curl",
+				"meteor_boulder",
+				"tendril_whip",
+				"chain_link_helix",
+				"portal_rift_tear",
+				"shield_hex_dome",
+				"wing_feather_fan",
 			}
+			check.equal(#expected, 25)
+			local specCount = 0
+			for _ in VfxShells.SHELL_SPECS do
+				specCount += 1
+			end
+			check.equal(specCount, 25)
 			for _, name in expected do
 				local spec = VfxShells.SHELL_SPECS[name]
 				check.is_true(spec ~= nil)
 				check.equal(VfxShells.resolveName({ shape = name }), name)
 				if manifest and manifest.shells and manifest.shells[name] then
-					check.equal(spec.pivot, manifest.shells[name].pivot)
-					check.equal(spec.uvScrollAxis, manifest.shells[name].uvScrollAxis)
+					local m = manifest.shells[name]
+					check.equal(spec.pivot, m.pivot)
+					check.equal(spec.uvScrollAxis, m.uvScrollAxis)
+					if type(m.native) == "table" and #m.native == 3 then
+						check.is_true(math.abs(spec.native[1] - m.native[1]) < 1e-3)
+						check.is_true(math.abs(spec.native[2] - m.native[2]) < 1e-3)
+						check.is_true(math.abs(spec.native[3] - m.native[3]) < 1e-3)
+					end
 				end
 			end
 			check.equal(VfxShells.resolveName({ shape = "double_arc" }), "slash_double_arc")
@@ -194,6 +215,36 @@ return function()
 			check.equal(VfxShells.resolveName({ shape = "corona" }), "impact_starburst")
 			check.equal(VfxShells.resolveName({ shape = "sphere" }), "energy_sphere_layered")
 			check.equal(VfxShells.resolveName({ shape = "ribbon" }), "wind_ribbon_wrap")
+			check.equal(VfxShells.resolveName({ shape = "crystal" }), "crystal_spire_cluster")
+			check.equal(VfxShells.resolveName({ shape = "claw" }), "claw_rake_triple")
+			check.equal(VfxShells.resolveName({ shape = "wave" }), "wave_crest_curl")
+			check.equal(VfxShells.resolveName({ shape = "meteor" }), "meteor_boulder")
+			check.equal(VfxShells.resolveName({ shape = "tendril" }), "tendril_whip")
+			check.equal(VfxShells.resolveName({ shape = "chain" }), "chain_link_helix")
+			check.equal(VfxShells.resolveName({ shape = "rift" }), "portal_rift_tear")
+			check.equal(VfxShells.resolveName({ shape = "hex_dome" }), "shield_hex_dome")
+			check.equal(VfxShells.resolveName({ shape = "wing" }), "wing_feather_fan")
+
+			-- Verify zero-GC pool reuse works cleanly for one of the 9 new shells too
+			VfxShells.clear()
+			VfxShells.register({
+				crystal_spire_cluster = {
+					part = makeMockPart("crystal_spire_cluster"),
+					native = { X = 1.5592, Y = 2.0, Z = 1.3574 },
+				},
+			})
+			local c1 = VfxShells.acquire("crystal_spire_cluster")
+			check.is_true(c1 ~= nil)
+			if c1 then
+				c1.destroy()
+				local c2 = VfxShells.acquire("crystal_spire_cluster")
+				check.is_true(c2 ~= nil and c2.part == c1.part)
+				if c2 then
+					c2.destroy()
+				end
+			end
+			check.equal(VfxShells.stats().poolHits, 1)
+			VfxShells.clear()
 		end)
 
 		test.case(

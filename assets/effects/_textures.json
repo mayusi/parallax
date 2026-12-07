@@ -485,5 +485,71 @@
   "fallback": "rbxasset://textures/particles/smoke_main.dds",
   "grid": 1,
   "file": "build/textures/ground_scorch_fissure.png"
+ },
+ "dissolve_fire_lick_fb": {
+  "id": "",
+  "fallback": "rbxasset://textures/particles/fire_main.dds",
+  "grid": 4,
+  "file": "build/textures/dissolve_fire_lick_fb.png"
+ },
+ "dissolve_ink_shred_fb": {
+  "id": "",
+  "fallback": "rbxasset://textures/particles/smoke_main.dds",
+  "grid": 4,
+  "file": "build/textures/dissolve_ink_shred_fb.png"
+ },
+ "dissolve_smoke_curl_fb": {
+  "id": "",
+  "fallback": "rbxasset://textures/particles/smoke_main.dds",
+  "grid": 4,
+  "file": "build/textures/dissolve_smoke_curl_fb.png"
+ },
+ "dissolve_ice_shatter_fb": {
+  "id": "",
+  "fallback": "rbxasset://textures/particles/sparkles_main.dds",
+  "grid": 4,
+  "file": "build/textures/dissolve_ice_shatter_fb.png"
+ },
+ "claw_rake_streak": {
+  "id": "",
+  "fallback": "rbxasset://textures/particles/sparkles_main.dds",
+  "grid": 1,
+  "file": "build/textures/claw_rake_streak.png"
+ },
+ "crystal_ice_facet": {
+  "id": "",
+  "fallback": "rbxasset://textures/particles/sparkles_main.dds",
+  "grid": 1,
+  "file": "build/textures/crystal_ice_facet.png"
+ },
+ "hex_shield_grid": {
+  "id": "",
+  "fallback": "rbxasset://textures/particles/sparkles_main.dds",
+  "grid": 1,
+  "file": "build/textures/hex_shield_grid.png"
+ },
+ "chain_rune_links": {
+  "id": "",
+  "fallback": "rbxasset://textures/particles/sparkles_main.dds",
+  "grid": 1,
+  "file": "build/textures/chain_rune_links.png"
+ },
+ "dragon_scale_energy": {
+  "id": "",
+  "fallback": "rbxasset://textures/particles/sparkles_main.dds",
+  "grid": 1,
+  "file": "build/textures/dragon_scale_energy.png"
+ },
+ "rift_void_crack": {
+  "id": "",
+  "fallback": "rbxasset://textures/particles/sparkles_main.dds",
+  "grid": 1,
+  "file": "build/textures/rift_void_crack.png"
+ },
+ "feather_energy_plume": {
+  "id": "",
+  "fallback": "rbxasset://textures/particles/sparkles_main.dds",
+  "grid": 1,
+  "file": "build/textures/feather_energy_plume.png"
  }
 }

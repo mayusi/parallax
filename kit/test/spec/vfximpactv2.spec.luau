@@ -5,6 +5,7 @@ local fs = require("@lune/fs")
 local test, check = frk.test, frk.check
 
 local VfxImpactV2 = require("../../../src/kit/VfxImpactV2")
+local VfxValidate3 = require("../../../src/kit/VfxValidate3")
 
 return function()
 	test.suite("VfxImpactV2", function()
@@ -38,24 +39,53 @@ return function()
 			check.equal(stack:holders(), 0)
 		end)
 
-		test.case("triggerFlash enforces 2-frame cap and pops PostStack automatically", function()
-			local live = { contrast = 0, saturation = 0, brightness = 0, exposure = 0, bloomIntensity = 0.1 }
+		test.case("triggerFlash supports bw_ink, invert, and flash modes with 2-frame cap and clean restore", function()
+			local live = {
+				contrast = 0,
+				saturation = 0,
+				brightness = 0,
+				exposure = 0,
+				bloomIntensity = 0.1,
+				tintColor = { 1, 1, 1 },
+			}
 			local stack = VfxImpactV2.newPostStack(function(k)
 				return live[k]
 			end, function(k, v)
 				live[k] = v
 			end)
 
-			local flash = VfxImpactV2.triggerFlash(stack, { mode = "invert", frames = 10 })
-			check.equal(flash.frames, 2)
-			check.is_true(flash.isActive())
-			check.equal(live.saturation, -1.0)
-
-			check.is_true(flash.step()) -- frame 1 -> still active for frame 2
-			check.is_true(not flash.step()) -- frame 2 -> ends & pops
-			check.is_true(not flash.isActive())
+			-- 1. invert mode: negative contrast (-1.8) + -0.35 saturation + stark tint, capped to 2 frames
+			local inv = VfxImpactV2.triggerFlash(stack, { mode = "invert", frames = 10 })
+			check.equal(inv.frames, VfxImpactV2.MAX_FLASH_FRAMES)
+			check.is_true(inv.isActive())
+			check.equal(live.contrast, -1.8)
+			check.equal(live.saturation, -0.35)
+			check.is_true(inv.step()) -- frame 1 -> still active for frame 2
+			check.is_true(not inv.step()) -- frame 2 -> ends & pops
+			check.is_true(not inv.isActive())
 			check.equal(live.contrast, 0)
 			check.equal(live.saturation, 0)
+			check.equal(live.bloomIntensity, 0.1)
+
+			-- 2. bw_ink mode: full desaturation (-1.0) + high contrast (1.4) + clean restore
+			local bw = VfxImpactV2.triggerFlash(stack, { mode = "bw_ink", frames = 5 })
+			check.equal(bw.frames, 2)
+			check.equal(live.saturation, -1.0)
+			check.equal(live.contrast, 1.4)
+			bw.cancel()
+			check.is_true(not bw.isActive())
+			check.equal(live.contrast, 0)
+			check.equal(live.saturation, 0)
+
+			-- 3. flash mode: crisp brightness + exposure pop + 1-frame duration
+			local fl = VfxImpactV2.triggerFlash(stack, { mode = "flash", frames = 1 })
+			check.equal(fl.frames, 1)
+			check.is_true(live.brightness > 0.5)
+			check.is_true(live.exposure > 0.3)
+			check.is_true(not fl.step())
+			check.equal(live.brightness, 0)
+			check.equal(live.exposure, 0)
+			check.equal(stack:holders(), 0)
 		end)
 
 		test.case("projectSpeedLines anchors radial rays onto projected world hit point", function()
@@ -138,5 +168,44 @@ return function()
 			end
 			check.equal(n, 1)
 		end)
+
+		test.case(
+			"StagePost wires el.impactMode to VfxImpactV2.triggerFlash and ValidateScreen checks impactMode",
+			function()
+				local post = fs.readFile("src/kit/vfx/StagePost.luau")
+				check.is_true(string.find(post, "VfxImpactV2.triggerFlash(", 1, true) ~= nil)
+				check.is_true(string.find(post, "el.impactMode", 1, true) ~= nil)
+
+				for _, mode in { "flash", "invert", "bw_ink" } do
+					local okPreset = {
+						version = 3,
+						duration = 1,
+						layers = {
+							{ name = "scr", kind = "screen", at = 0.1, life = 0.1, impactMode = mode },
+							{ name = "imp", kind = "impact", at = 0.2, life = 0.08, impactMode = mode },
+						},
+					}
+					local issues = VfxValidate3.preset("ok_" .. mode, okPreset, {})
+					check.equal(#issues, 0)
+				end
+
+				local badPreset = {
+					version = 3,
+					duration = 1,
+					layers = {
+						{ name = "scr", kind = "screen", at = 0.1, life = 0.1, impactMode = "bogus_mode" },
+						{ name = "imp", kind = "impact", at = 0.2, life = 0.08, impactMode = "bogus_mode" },
+					},
+				}
+				local badIssues = VfxValidate3.preset("bad_mode", badPreset, {})
+				local errCount = 0
+				for _, iss in badIssues do
+					if iss.severity == "error" and string.find(iss.path, "impactMode", 1, true) then
+						errCount += 1
+					end
+				end
+				check.equal(errCount, 2)
+			end
+		)
 	end)
 end

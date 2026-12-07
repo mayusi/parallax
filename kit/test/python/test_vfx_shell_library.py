@@ -33,19 +33,28 @@ EXPECTED_SHELLS = (
     "impact_starburst",
     "energy_sphere_layered",
     "wind_ribbon_wrap",
+    "crystal_spire_cluster",
+    "claw_rake_triple",
+    "wave_crest_curl",
+    "meteor_boulder",
+    "tendril_whip",
+    "chain_link_helix",
+    "portal_rift_tear",
+    "shield_hex_dome",
+    "wing_feather_fan",
 )
 
 
 class TestShellLibrary(unittest.TestCase):
-    def test_build_and_verify_all_16_canonical_shells(self):
-        self.assertEqual(len(EXPECTED_SHELLS), 16)
+    def test_build_and_verify_all_25_canonical_shells(self):
+        self.assertEqual(len(EXPECTED_SHELLS), 25)
         self.assertEqual(tuple(SL.SHELL_DEFS.keys()), EXPECTED_SHELLS)
         with tempfile.TemporaryDirectory() as tmp:
             out_dir = os.path.join(tmp, "shells")
             reg_path = os.path.join(tmp, "_shells.json")
             res = SL.build_shells(out_dir=out_dir, registry_path=reg_path)
             self.assertEqual(res["status"], "pass", res)
-            self.assertEqual(len(res["shells"]), 16)
+            self.assertEqual(len(res["shells"]), 25)
 
             ver = SL.verify_registry(registry_path=reg_path)
             self.assertEqual(ver["status"], "pass", ver)
@@ -126,8 +135,8 @@ class TestShellLibrary(unittest.TestCase):
 
             res = SL.generate_all(out_dir=out_dir, registry_path=reg_path, formats=("obj", "glb", "fbx"), use_blender=False)
             self.assertEqual(res["status"], "pass", res)
-            self.assertEqual(len(res["glb_exported"]), 16)
-            self.assertEqual(len(res["fbx_exported"]), 16)
+            self.assertEqual(len(res["glb_exported"]), 25)
+            self.assertEqual(len(res["fbx_exported"]), 25)
 
             ver = SL.verify_registry(registry_path=reg_path)
             self.assertEqual(ver["status"], "pass", ver)
@@ -170,7 +179,7 @@ class TestShellLibrary(unittest.TestCase):
             rc_strict_fail = RM.main(["--registry", reg_path, "--require-all", "--strict-publish"])
             self.assertEqual(rc_strict_fail, 1)
 
-            # Populate all 16 assetIds: --strict-publish passes with uploaded_count == 16
+            # Populate all 25 assetIds: --strict-publish passes with uploaded_count == 25
             doc = json.load(open(reg_path, encoding="utf-8"))
             for idx, name in enumerate(EXPECTED_SHELLS, start=1001):
                 doc["shells"][name]["assetId"] = f"rbxassetid://{idx}"
@@ -179,12 +188,16 @@ class TestShellLibrary(unittest.TestCase):
 
             model = RM.emit_rojo_shell_model(reg_path, out_path=model_path, require_all_canonical=True)
             rep = RM.verify_shell_ids(model)
-            self.assertEqual(rep["uploaded_count"], 16)
+            self.assertEqual(rep["uploaded_count"], 25)
             self.assertEqual(rep["missing_ids"], [])
+            # Verify Rojo 7 schema: Attributes is a sibling of Properties, not nested inside Properties
+            for ch in model["Children"]:
+                self.assertIn("Attributes", ch)
+                self.assertNotIn("Attributes", ch["Properties"])
             rc_strict_pass = RM.main(["--registry", reg_path, "--require-all", "--strict-publish"])
             self.assertEqual(rc_strict_pass, 0)
 
-    def test_repo_registry_contains_all_16_verified_shells(self):
+    def test_repo_registry_contains_all_25_verified_shells(self):
         reg_path = os.path.join(ROOT, "assets", "effects", "_shells.json")
         self.assertTrue(os.path.isfile(reg_path))
         with open(reg_path, encoding="utf-8") as fh:

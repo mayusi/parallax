@@ -289,6 +289,168 @@
       "obj": "build/shells/wind_ribbon_wrap.obj",
       "glb": "build/shells/wind_ribbon_wrap.glb",
       "fbx": "build/shells/wind_ribbon_wrap.fbx"
+    },
+    "crystal_spire_cluster": {
+      "name": "crystal_spire_cluster",
+      "file": "build/shells/crystal_spire_cluster.obj",
+      "assetId": "",
+      "tris": 480,
+      "verts": 175,
+      "native": [
+        1.5592,
+        2.0,
+        1.3574
+      ],
+      "uvScrollAxis": "v",
+      "doubleSided": true,
+      "pivot": "base",
+      "obj": "build/shells/crystal_spire_cluster.obj",
+      "glb": "build/shells/crystal_spire_cluster.glb",
+      "fbx": "build/shells/crystal_spire_cluster.fbx"
+    },
+    "claw_rake_triple": {
+      "name": "claw_rake_triple",
+      "file": "build/shells/claw_rake_triple.obj",
+      "assetId": "",
+      "tris": 1152,
+      "verts": 396,
+      "native": [
+        2.0682,
+        0.7103,
+        1.0731
+      ],
+      "uvScrollAxis": "u",
+      "doubleSided": true,
+      "pivot": "center",
+      "obj": "build/shells/claw_rake_triple.obj",
+      "glb": "build/shells/claw_rake_triple.glb",
+      "fbx": "build/shells/claw_rake_triple.fbx"
+    },
+    "wave_crest_curl": {
+      "name": "wave_crest_curl",
+      "file": "build/shells/wave_crest_curl.obj",
+      "assetId": "",
+      "tris": 1728,
+      "verts": 481,
+      "native": [
+        1.7711,
+        1.3183,
+        0.9263
+      ],
+      "uvScrollAxis": "u",
+      "doubleSided": true,
+      "pivot": "base",
+      "obj": "build/shells/wave_crest_curl.obj",
+      "glb": "build/shells/wave_crest_curl.glb",
+      "fbx": "build/shells/wave_crest_curl.fbx"
+    },
+    "meteor_boulder": {
+      "name": "meteor_boulder",
+      "file": "build/shells/meteor_boulder.obj",
+      "assetId": "",
+      "tris": 448,
+      "verts": 135,
+      "native": [
+        1.9092,
+        1.8168,
+        1.8475
+      ],
+      "uvScrollAxis": "none",
+      "doubleSided": true,
+      "pivot": "center",
+      "obj": "build/shells/meteor_boulder.obj",
+      "glb": "build/shells/meteor_boulder.glb",
+      "fbx": "build/shells/meteor_boulder.fbx"
+    },
+    "tendril_whip": {
+      "name": "tendril_whip",
+      "file": "build/shells/tendril_whip.obj",
+      "assetId": "",
+      "tris": 1344,
+      "verts": 377,
+      "native": [
+        0.806,
+        2.2118,
+        0.546
+      ],
+      "uvScrollAxis": "v",
+      "doubleSided": true,
+      "pivot": "base",
+      "obj": "build/shells/tendril_whip.obj",
+      "glb": "build/shells/tendril_whip.glb",
+      "fbx": "build/shells/tendril_whip.fbx"
+    },
+    "chain_link_helix": {
+      "name": "chain_link_helix",
+      "file": "build/shells/chain_link_helix.obj",
+      "assetId": "",
+      "tris": 2240,
+      "verts": 750,
+      "native": [
+        1.1428,
+        2.2719,
+        1.1602
+      ],
+      "uvScrollAxis": "v",
+      "doubleSided": true,
+      "pivot": "base",
+      "obj": "build/shells/chain_link_helix.obj",
+      "glb": "build/shells/chain_link_helix.glb",
+      "fbx": "build/shells/chain_link_helix.fbx"
+    },
+    "portal_rift_tear": {
+      "name": "portal_rift_tear",
+      "file": "build/shells/portal_rift_tear.obj",
+      "assetId": "",
+      "tris": 576,
+      "verts": 175,
+      "native": [
+        1.3239,
+        2.36,
+        0.28
+      ],
+      "uvScrollAxis": "v",
+      "doubleSided": true,
+      "pivot": "center",
+      "obj": "build/shells/portal_rift_tear.obj",
+      "glb": "build/shells/portal_rift_tear.glb",
+      "fbx": "build/shells/portal_rift_tear.fbx"
+    },
+    "shield_hex_dome": {
+      "name": "shield_hex_dome",
+      "file": "build/shells/shield_hex_dome.obj",
+      "assetId": "",
+      "tris": 432,
+      "verts": 133,
+      "native": [
+        2.05,
+        1.0,
+        1.945
+      ],
+      "uvScrollAxis": "v",
+      "doubleSided": true,
+      "pivot": "center",
+      "obj": "build/shells/shield_hex_dome.obj",
+      "glb": "build/shells/shield_hex_dome.glb",
+      "fbx": "build/shells/shield_hex_dome.fbx"
+    },
+    "wing_feather_fan": {
+      "name": "wing_feather_fan",
+      "file": "build/shells/wing_feather_fan.obj",
+      "assetId": "",
+      "tris": 672,
+      "verts": 273,
+      "native": [
+        1.8215,
+        1.1361,
+        0.4395
+      ],
+      "uvScrollAxis": "u",
+      "doubleSided": true,
+      "pivot": "base",
+      "obj": "build/shells/wing_feather_fan.obj",
+      "glb": "build/shells/wing_feather_fan.glb",
+      "fbx": "build/shells/wing_feather_fan.fbx"
     }
   }
 }

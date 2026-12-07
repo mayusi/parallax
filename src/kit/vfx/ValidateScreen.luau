@@ -1,6 +1,12 @@
 -- ValidateScreen.luau — screen, impact, lens, world, shake, and fov layer checks for VfxValidate3.
 local ValidateScreen = {}
 
+local IMPACT_MODES: { [string]: boolean } = {
+	flash = true,
+	invert = true,
+	bw_ink = true,
+}
+
 local LETTERING_RANGES: { [string]: { number } } = {
 	skew = { -0.6, 0.6 },
 	stagger = { 0, 2 },
@@ -182,7 +188,17 @@ function ValidateScreen.check(ctx: any, kind: string, p: string, el: any, life: 
 		if el.radius ~= nil then
 			num(0, 5000)(p .. ".radius", el.radius)
 		end
+		if el.impactMode ~= nil then
+			if type(el.impactMode) ~= "string" or not IMPACT_MODES[el.impactMode] then
+				err(p .. ".impactMode", 'impactMode must be "flash" | "invert" | "bw_ink"')
+			end
+		end
 	elseif kind == "impact" then
+		if el.impactMode ~= nil then
+			if type(el.impactMode) ~= "string" or not IMPACT_MODES[el.impactMode] then
+				err(p .. ".impactMode", 'impactMode must be "flash" | "invert" | "bw_ink"')
+			end
+		end
 		if
 			el.mode ~= nil
 			and el.mode ~= "white"

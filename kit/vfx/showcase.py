@@ -117,7 +117,14 @@ def resolve_views(preset_doc: dict[str, Any]) -> list[str]:
     return list(DEFAULT_VIEWS)
 
 
-def build_record_url(preset_name: str, views: list[str], port: int, fps: int, clean: bool = False) -> str:
+def build_record_url(
+    preset_name: str,
+    views: list[str],
+    port: int,
+    fps: int,
+    clean: bool = False,
+    sky: str | None = None,
+) -> str:
     """Build the headless browser player recording URL."""
     view_list = ",".join(views)
     first = views[0] if views else "hero"
@@ -125,6 +132,8 @@ def build_record_url(preset_name: str, views: list[str], port: int, fps: int, cl
         f"http://127.0.0.1:{port}/lib/index.html"
         f"?name={preset_name}&view={first}&record=1&views={view_list}&fps={fps}"
     )
+    if sky:
+        url += f"&sky={sky}"
     if clean:
         url += "&clean=1"
     return url
@@ -256,6 +265,87 @@ def _find_peak_image_for_item(item: str, booth_dir: str, showcase_root: str) -> 
         if os.path.isfile(cand):
             return cand, label
     return None
+
+
+def _pick_peak_frame_path(frames_dir: str, view: str = "hero") -> tuple[int, str] | None:
+    """Pick the highest-energy frame path for a recorded view."""
+    fmap = GS._collect_view_frames(frames_dir, view)
+    if not fmap:
+        return None
+    best_idx = None
+    best_path = None
+    best_score = -2.0
+    for idx in sorted(fmap):
+        with Image.open(fmap[idx]) as im:
+            score = GS._energy_score(im.convert("RGB"))
+        if score > best_score:
+            best_score = score
+            best_idx = idx
+            best_path = fmap[idx]
+    if best_idx is None or best_path is None:
+        return None
+    return best_idx, best_path
+
+
+def build_night_vs_day_strip(
+    night_frames_dir: str,
+    day_frames_dir: str,
+    out_path: str,
+    view: str = "hero",
+    left_label: str = "NIGHT SKY",
+    right_label: str = "DAYLIGHT SKY",
+    width: int = 1280,
+) -> dict[str, Any]:
+    """Compose a sleek labeled side-by-side Night vs. Daylight peak comparison strip."""
+    night_pick = _pick_peak_frame_path(night_frames_dir, view=view)
+    day_pick = _pick_peak_frame_path(day_frames_dir, view=view)
+    if not night_pick:
+        return {"ok": False, "error": f"no {view}_NNN frames in {night_frames_dir}"}
+    if not day_pick:
+        return {"ok": False, "error": f"no {view}_NNN frames in {day_frames_dir}"}
+
+    pad = 8
+    tile_w = max(160, (int(width) - pad * 3) // 2)
+    with Image.open(night_pick[1]) as im_n, Image.open(day_pick[1]) as im_d:
+        n_rgb = im_n.convert("RGB")
+        d_rgb = im_d.convert("RGB")
+        aspect = n_rgb.size[1] / max(n_rgb.size[0], 1)
+        tile_h = max(90, int(round(tile_w * aspect)))
+        n_res = n_rgb.resize((tile_w, tile_h), Image.Resampling.LANCZOS)
+        d_res = d_rgb.resize((tile_w, tile_h), Image.Resampling.LANCZOS)
+
+    total_w = tile_w * 2 + pad * 3
+    total_h = tile_h + pad * 2
+    canvas = Image.new("RGB", (total_w, total_h), (12, 13, 18))
+    canvas.paste(n_res, (pad, pad))
+    canvas.paste(d_res, (pad * 2 + tile_w, pad))
+
+    draw = ImageDraw.Draw(canvas, "RGBA")
+    font = GS._load_font(max(14, total_w // 68))
+    for x0, lbl in ((pad, left_label), (pad * 2 + tile_w, right_label)):
+        bbox = draw.textbbox((0, 0), lbl, font=font)
+        tw = bbox[2] - bbox[0]
+        th = bbox[3] - bbox[1]
+        bx0, by0 = x0 + 10, pad + 10
+        draw.rounded_rectangle(
+            [bx0, by0, bx0 + tw + 18, by0 + th + 12],
+            radius=6,
+            fill=(10, 12, 18, 195),
+            outline=(235, 240, 255, 110),
+            width=1,
+        )
+        draw.text((bx0 + 9, by0 + 5), lbl, fill=(245, 248, 255, 255), font=font)
+
+    os.makedirs(os.path.dirname(os.path.abspath(out_path)), exist_ok=True)
+    canvas.save(out_path, format="PNG")
+    return {
+        "ok": True,
+        "out": out_path.replace("\\", "/"),
+        "night_frame": night_pick[0],
+        "day_frame": day_pick[0],
+        "width": canvas.size[0],
+        "height": canvas.size[1],
+    }
 
 
 def build_pack_banner(
@@ -443,6 +533,8 @@ def record_views(
     clean: bool = False,
     booth_dir: str = os.path.join("build", "vfx", "booth"),
     timeout: int = 300,
+    sky: str | None = None,
+    run_name: str | None = None,
 ) -> dict[str, Any]:
     """Start ephemeral capture.py serve and record all views via headless Edge/Chrome."""
     browser_bin = find_browser()
@@ -450,14 +542,14 @@ def record_views(
         return {"ok": False, "error": "no headless Edge/Chrome browser found"}
 
     capture_py = os.path.join(HERE, "capture.py")
-    run_name = f"{preset_name}_play"
+    actual_run = run_name or f"{preset_name}_play"
     srv = subprocess.Popen(
         [
             sys.executable,
             capture_py,
             "serve",
             "--name",
-            run_name,
+            actual_run,
             "--preset",
             preset_name,
             "--port",
@@ -482,7 +574,7 @@ def record_views(
             srv.kill()
         return {"ok": False, "error": f"capture server failed to start on port {port}: {err}"}
 
-    url = build_record_url(preset_name, views, port=port, fps=fps, clean=clean)
+    url = build_record_url(preset_name, views, port=port, fps=fps, clean=clean, sky=sky)
     prof = tempfile.mkdtemp(prefix="showcase_br_")
     br = subprocess.Popen(
         [
@@ -529,7 +621,7 @@ def record_views(
     return {
         "ok": ok,
         "url": url,
-        "frames_dir": os.path.join(booth_dir, run_name).replace("\\", "/"),
+        "frames_dir": os.path.join(booth_dir, actual_run).replace("\\", "/"),
         "capture": capture_verdict,
         "error": None if ok else ((stderr or stdout or "capture failed").strip()[-300:]),
     }
@@ -545,6 +637,7 @@ def run_showcase(
     banner: list[str] | None = None,
     effects_dir: str = os.path.join("assets", "effects"),
     booth_dir: str = os.path.join("build", "vfx", "booth"),
+    skies: list[str] | None = None,
 ) -> dict[str, Any]:
     """Run full 4-POV showcase build + gate verification for one preset (and optional 2x2 banner)."""
     if not preset_arg:
@@ -728,6 +821,69 @@ def run_showcase(
     if beats_res.get("ok"):
         outputs["hero_beats_2x2"] = beats_res["out"]
 
+    # 5. Optional multi-sky verification (e.g. --skies night,day): record hero under extra skies, run look_gate, emit night_vs_day strip
+    sky_list = [s.strip().lower() for s in (skies or []) if s and s.strip()]
+    base_sky = str(((expanded_preset.get("booth") or {}).get("sky") or "night")).strip().lower()
+    extra_skies = [s for s in sky_list if s != base_sky]
+    sky_frames_dirs: dict[str, str] = {base_sky: frames_dir}
+    sky_failures: list[str] = []
+    for sky_name in extra_skies:
+        sky_bundle_name = f"{preset_name}_sky_{sky_name}"
+        sky_frames_dir = os.path.join(booth_dir, f"{sky_bundle_name}_play")
+        sky_frames_dirs[sky_name] = sky_frames_dir
+        sky_preset = json.loads(json.dumps(expanded_preset))
+        sky_booth = sky_preset.setdefault("booth", {})
+        if isinstance(sky_booth, dict):
+            sky_booth["sky"] = sky_name
+        if not skip_record:
+            build_play_bundle(sky_bundle_name, sky_preset, effects_dir=effects_dir)
+            srec = record_views(
+                sky_bundle_name,
+                [primary_view],
+                port=port,
+                fps=fps,
+                clean=clean,
+                booth_dir=booth_dir,
+                sky=sky_name,
+                run_name=f"{sky_bundle_name}_play",
+            )
+            gates[f"record_{sky_name}"] = {"ok": srec["ok"], "sky": sky_name, "url": srec.get("url"), "error": srec.get("error")}
+            if not srec["ok"]:
+                sky_failures.append(f"{sky_name} record: {srec.get('error')}")
+                continue
+        lg_sky = LG.evaluate(sky_preset, frames_dir=sky_frames_dir, view=primary_view, fps=float(fps))
+        checks_sky = {c["name"]: c for c in lg_sky.get("checks") or []}
+        pov_metrics[f"{primary_view}_{sky_name}"] = {
+            "status": lg_sky["status"],
+            "sky": sky_name,
+            "problems": lg_sky["problems"],
+            "max_global_clip": checks_sky.get("anti_whiteout", {}).get("max_global_clip"),
+            "max_bbox_clip": checks_sky.get("anti_whiteout", {}).get("max_bbox_clip"),
+            "max_washout_frac": checks_sky.get("saturation_burn", {}).get("max_washout_frac"),
+            "min_dynamic_range": checks_sky.get("value_contrast", {}).get("min_dynamic_range"),
+            "min_fg_bg_separation": checks_sky.get("value_contrast", {}).get("min_fg_bg_separation"),
+        }
+        if lg_sky["status"] != "pass":
+            sky_failures.append(f"{primary_view}({sky_name}): {lg_sky['summary']}")
+
+    if extra_skies:
+        gates["skies_look_gate"] = {"ok": len(sky_failures) == 0, "skies": sky_list, "failures": sky_failures}
+        if "night" in sky_frames_dirs and "day" in sky_frames_dirs:
+            nvd_path = os.path.join(target_out, f"{preset_name}_night_vs_day.png")
+            nvd_res = build_night_vs_day_strip(sky_frames_dirs["night"], sky_frames_dirs["day"], nvd_path, view=primary_view)
+            if nvd_res.get("ok"):
+                outputs["night_vs_day_png"] = nvd_res["out"]
+        if sky_failures:
+            return {
+                "schema": 1,
+                "status": "fail",
+                "preset": preset_name,
+                "summary": f"showcase {preset_name}: multi-sky check failed — {sky_failures[0]}",
+                "gates": gates,
+                "pov_metrics": pov_metrics,
+                "outputs": outputs,
+            }
+
     if banner:
         banner_path = os.path.join(target_out, "pack_banner_2x2.png")
         banner_res = build_pack_banner(banner, banner_path, booth_dir=booth_dir, showcase_root=os.path.dirname(target_out) or target_out)
@@ -762,12 +918,14 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--clean", action="store_true", help="Hide booth moon/debug markers during recording (?clean=1)")
     parser.add_argument("--fps", type=int, default=24, help="Recording frame rate (default: 24)")
     parser.add_argument("--skip-record", action="store_true", help="Skip headless recording and reuse existing booth frames")
+    parser.add_argument("--skies", default="night", help="Comma-separated skies to verify (e.g. night,day; default: night)")
     parser.add_argument("--banner", default=None, help="Optional comma-separated 4 presets/images for a 2x2 pack banner PNG")
     parser.add_argument("--effects", default=os.path.join("assets", "effects"), help="Effects folder (default: assets/effects)")
     parser.add_argument("--booth", default=os.path.join("build", "vfx", "booth"), help="Booth frames folder (default: build/vfx/booth)")
     ns = parser.parse_args(argv)
 
     banner_items = [s.strip() for s in ns.banner.split(",") if s.strip()] if ns.banner else None
+    sky_items = [s.strip() for s in ns.skies.split(",") if s.strip()] if ns.skies else ["night"]
     res = run_showcase(
         preset_arg=ns.preset,
         port=ns.port,
@@ -778,6 +936,7 @@ def main(argv: list[str] | None = None) -> int:
         banner=banner_items,
         effects_dir=ns.effects,
         booth_dir=ns.booth,
+        skies=sky_items,
     )
     print(json.dumps(res))
     return 0 if res.get("status") == "pass" else 1

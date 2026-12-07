@@ -6,6 +6,7 @@ local RunService = game:GetService("RunService")
 local Workspace = game:GetService("Workspace")
 
 local StageHelpers = require("./StageHelpers")
+local VfxImpactV2 = require("../VfxImpactV2")
 local VfxStageMath = require("../VfxStageMath")
 
 local StagePost = {}
@@ -283,6 +284,50 @@ function StagePost.createSpeedLinesGui(
 	return gui, slCfg, renderProjection
 end
 
+function StagePost.makeImpactModeDriver(
+	postStack: any,
+	el: any,
+	defaultPriority: number,
+	tintAtFn: ((number) -> any)?,
+	cleanups: { () -> () }
+): ((boolean, number, number, number) -> ())?
+	if type(el.impactMode) ~= "string" or not VfxImpactV2.IMPACT_MODES[el.impactMode] then
+		return nil
+	end
+	local flashHandle: any = nil
+	local fired = false
+	local function cancelFlash()
+		if flashHandle then
+			flashHandle.cancel()
+			flashHandle = nil
+		end
+	end
+	table.insert(cleanups, cancelFlash)
+	return function(activeNow: boolean, t: number, at: number, u: number)
+		if t < at then
+			fired = false
+			cancelFlash()
+			return
+		end
+		if activeNow then
+			if not fired then
+				fired = true
+				local tintCol = if tintAtFn and el.tint ~= nil then tintAtFn(u) else nil
+				flashHandle = VfxImpactV2.triggerFlash(postStack, {
+					mode = el.impactMode,
+					frames = VfxImpactV2.MAX_FLASH_FRAMES,
+					priority = (el.priority or defaultPriority) + 40,
+					tintColor = tintCol,
+				})
+			elseif flashHandle and flashHandle.isActive() then
+				flashHandle.step()
+			end
+		else
+			cancelFlash()
+		end
+	end
+end
+
 function StagePost.buildScreen(ctx: any, el: any)
 	if not (ctx.isClient or ctx.booth) then
 		return
@@ -297,6 +342,9 @@ function StagePost.buildScreen(ctx: any, el: any)
 		b.Parent = Lighting
 		blur = b
 	end
+	local driveImpactMode = StagePost.makeImpactModeDriver(ctx.postStack, el, 10, function(u: number)
+		return colorAt(el.tint, u, ctx.palette)
+	end, ctx.cleanups)
 	table.insert(ctx.cleanups, function()
 		ctx.postStack:pop(postToken)
 		if blur then
@@ -308,6 +356,9 @@ function StagePost.buildScreen(ctx: any, el: any)
 		local u = (t - at) / life
 		local alive = t >= at and u <= 1
 		local k = if alive then falloff(ctx.getWhere().Position, el.radius) else 0
+		if driveImpactMode then
+			driveImpactMode(alive and k > 0, t, at, math.clamp(u, 0, 1))
+		end
 		if alive and k > 0 then
 			local vals: { [string]: any } = {
 				brightness = numAt(el.brightness, u, 0) * k,

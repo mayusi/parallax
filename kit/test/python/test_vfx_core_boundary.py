@@ -55,7 +55,7 @@ class TestCoreVsEnginesBoundary(unittest.TestCase):
             for token in ROBLOX_FORBIDDEN_IN_CORE:
                 self.assertNotIn(token, text, f"{fn} leaked engine token {token!r}")
 
-    def test_core_exports_and_roblox_16_shell_rojo_model_emission(self):
+    def test_core_exports_and_roblox_25_shell_rojo_model_emission(self):
         self.assertTrue(callable(core_parity.validate_preset))
         self.assertTrue(callable(core_shells.build_shells))
         self.assertTrue(callable(core_ir.compile_preset_to_ir))
@@ -66,7 +66,7 @@ class TestCoreVsEnginesBoundary(unittest.TestCase):
             model = rbx_manifest.emit_rojo_shell_model(registry_path=reg, out_path=out_model, require_all_canonical=True)
             self.assertEqual(model["Name"], "VfxShells")
             self.assertEqual(model["ClassName"], "Folder")
-            self.assertEqual(len(model["Children"]), 16)
+            self.assertEqual(len(model["Children"]), 25)
             self.assertEqual(rbx_manifest.validate_rojo_shell_model(model), [])
             self.assertTrue(os.path.isfile(out_model))
 

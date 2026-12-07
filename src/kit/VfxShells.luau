@@ -36,6 +36,15 @@ VfxShells.ALIASES = {
 	starburst = "impact_starburst",
 	sphere = "energy_sphere_layered",
 	ribbon = "wind_ribbon_wrap",
+	crystal = "crystal_spire_cluster",
+	claw = "claw_rake_triple",
+	wave = "wave_crest_curl",
+	meteor = "meteor_boulder",
+	tendril = "tendril_whip",
+	chain = "chain_link_helix",
+	rift = "portal_rift_tear",
+	hex_dome = "shield_hex_dome",
+	wing = "wing_feather_fan",
 }
 
 VfxShells.SHELL_SPECS = {
@@ -55,6 +64,15 @@ VfxShells.SHELL_SPECS = {
 	impact_starburst = { pivot = "center", uvScrollAxis = "v", native = { 1.8568, 1.7539, 1.6772 } },
 	energy_sphere_layered = { pivot = "center", uvScrollAxis = "u", native = { 2.0, 2.0, 2.0 } },
 	wind_ribbon_wrap = { pivot = "base", uvScrollAxis = "u", native = { 1.9845, 1.4, 1.9304 } },
+	crystal_spire_cluster = { pivot = "base", uvScrollAxis = "v", native = { 1.5592, 2.0, 1.3574 } },
+	claw_rake_triple = { pivot = "center", uvScrollAxis = "u", native = { 2.0682, 0.7103, 1.0731 } },
+	wave_crest_curl = { pivot = "base", uvScrollAxis = "u", native = { 1.7711, 1.3183, 0.9263 } },
+	meteor_boulder = { pivot = "center", uvScrollAxis = "none", native = { 1.9092, 1.8168, 1.8475 } },
+	tendril_whip = { pivot = "base", uvScrollAxis = "v", native = { 0.806, 2.2118, 0.546 } },
+	chain_link_helix = { pivot = "base", uvScrollAxis = "v", native = { 1.1428, 2.2719, 1.1602 } },
+	portal_rift_tear = { pivot = "center", uvScrollAxis = "v", native = { 1.3239, 2.36, 0.28 } },
+	shield_hex_dome = { pivot = "center", uvScrollAxis = "v", native = { 2.05, 1.0, 1.945 } },
+	wing_feather_fan = { pivot = "base", uvScrollAxis = "u", native = { 1.8215, 1.1361, 0.4395 } },
 }
 
 local DEFAULT_POOL_CAP = 16

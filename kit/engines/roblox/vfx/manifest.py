@@ -25,6 +25,15 @@ CANONICAL_SHELL_NAMES: tuple[str, ...] = (
     "impact_starburst",
     "energy_sphere_layered",
     "wind_ribbon_wrap",
+    "crystal_spire_cluster",
+    "claw_rake_triple",
+    "wave_crest_curl",
+    "meteor_boulder",
+    "tendril_whip",
+    "chain_link_helix",
+    "portal_rift_tear",
+    "shield_hex_dome",
+    "wing_feather_fan",
 )
 
 
@@ -98,9 +107,11 @@ def emit_rojo_shell_model(
     }
     if out_path:
         os.makedirs(os.path.dirname(out_path) or ".", exist_ok=True)
-        with open(out_path, "w", encoding="utf-8", newline="\n") as fh:
+        tmp_out = f"{out_path}.tmp.{os.getpid()}"
+        with open(tmp_out, "w", encoding="utf-8", newline="\n") as fh:
             json.dump(model, fh, indent=2)
             fh.write("\n")
+        os.replace(tmp_out, out_path)
     return model
 
 
