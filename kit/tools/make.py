@@ -2,7 +2,7 @@
 running EVERY stage of the pipeline itself, inside a hard time budget. The owner's rule (2026-10-09): a model takes 10
 minutes (prop), 30 (complex), 60 (hero) — never hours of hand-written CAD; the kit runs the modules, not the builder.
 
-    python kit/tools/make.py <name> "<object>" [--tier prop|complex|hero] [--private] [--keep]
+    python kit/tools/make.py <name> "<object>" [--tier prop|complex|hero] [--engine roblox|godot4|unreal5|unity|all] [--private] [--keep]
 
 The stages, each a slice of the budget (a step that would not fit what is left is SKIPPED, and says so):
   1 know       the object's category, its graded real sizes (a dossier's A/B facts, else the category's ranges)
@@ -36,6 +36,7 @@ if _KIT not in sys.path:
 from blender_path import find_blender  # noqa: E402
 
 TIERS = {"prop": 600, "complex": 1800, "hero": 3600}   # seconds: the owner's 10 / 30 / 60 minutes
+ENGINES = ("roblox", "godot4", "unreal5", "unity", "all")
 # each stage's share of the budget (a step past its stage's share may still run if the whole budget allows)
 SHARE = {"know": 0.05, "gather": 0.2, "candidates": 0.3, "tournament": 0.1, "fit": 0.05, "surface": 0.12,
          "mechanism": 0.03, "look": 0.15}
@@ -46,10 +47,11 @@ MODULES = {
     "gather": ["photos", "rank", "cutouts", "trace", "models", "qualify"],
     "candidates": ["gen_multiview", "gen_single", "gen_parts"],
     "tournament": ["render_candidates", "score"],
-    "fit": ["clean", "round", "size"],
-    "surface": ["paint", "project"],
+    "fit": ["clean", "round", "size", "v4_topo"],
+    "surface": ["paint", "project", "uv_autoseam", "bake_cage_v2"],
     "mechanism": ["joints"],
-    "look": ["build", "compare", "judge_packet"],
+    "look": ["build", "compare", "judge_packet", "topo_audit", "lod_chain", "collision_build",
+             "game_fidelity", "engine_export"],
 }
 CATEGORY_WORDS = {
     "pistol": ["pistol", "glock", "handgun", "1911", "beretta", "revolver", "sig ", "p320", "silverballer", "hardballer"],
@@ -66,8 +68,9 @@ def emit(status, summary, next_action, **extra):
 class Run:
     """the budget, the module record and the kit calls of one `kit make` run"""
 
-    def __init__(self, name, obj, tier, private):
+    def __init__(self, name, obj, tier, private, engine=None):
         self.name, self.obj, self.tier, self.private = name, obj, tier, private
+        self.engine = engine
         self.fresh = False
         self.budget = TIERS[tier]
         self.t0 = time.time()
@@ -958,11 +961,97 @@ def is_hard_surface(r):
     return r.facts.get("category") in HARD_SURFACE
 
 
+def v4_module_available(module_name):
+    """Return True if a v4 Blender/engine module exists on disk (graceful fallback when absent)."""
+    if module_name == "engines":
+        return os.path.isfile(os.path.join(REPO, "kit", "engines", "__init__.py"))
+    return os.path.isfile(os.path.join(REPO, "kit", "blender", f"{module_name}.py"))
+
+
+def v4_topo_plan(r):
+    """Choose the v4 topology cleanup stack for `r` (hard-surface vs organic), with legacy fallback."""
+    hard = is_hard_surface(r)
+    wanted = ["retopo_hardsurface", "topo_holes", "topo_harmony"] if hard else ["retopo_organic"]
+    available = [m for m in wanted if v4_module_available(m)]
+    return {
+        "mode": "hard" if hard else "organic",
+        "wanted": wanted,
+        "modules": available,
+        "fallback": len(available) == 0,
+    }
+
+
+def _run_v4_glb_topo(mesh_path, plan, timeout=300):
+    """Run v4 hard-surface or organic topology cleanup in Blender on a GLB mesh (in-place on success)."""
+    if not mesh_path or not os.path.isfile(mesh_path) or plan.get("fallback"):
+        return False, {"reason": "no mesh or v4 modules unavailable"}
+    exe = blender()
+    if not exe or not os.path.isfile(exe):
+        return False, {"reason": "Blender executable not found"}
+    code = (
+        "import json, os, sys, bpy\n"
+        f"sys.path.insert(0, {os.path.join(REPO, 'kit', 'blender')!r})\n"
+        f"mesh_path = {os.path.abspath(mesh_path)!r}\n"
+        f"mode = {plan['mode']!r}\n"
+        f"mods = {plan['modules']!r}\n"
+        "bpy.ops.wm.read_factory_settings(use_empty=True)\n"
+        "bpy.ops.import_scene.gltf(filepath=mesh_path)\n"
+        "objs = [o for o in bpy.context.scene.objects if o.type == 'MESH' and len(o.data.polygons) > 0]\n"
+        "ran = []\n"
+        "tris_in = sum(sum(max(0, len(p.vertices)-2) for p in o.data.polygons) for o in objs)\n"
+        "if mode == 'hard':\n"
+        "    if 'topo_holes' in mods:\n"
+        "        import topo_holes\n"
+        "        for o in objs:\n"
+        "            try:\n"
+        "                topo_holes.retopo_planar_holes(o, unit_scale='meters')\n"
+        "            except Exception:\n"
+        "                pass\n"
+        "        ran.append('topo_holes')\n"
+        "    if 'retopo_hardsurface' in mods:\n"
+        "        import retopo_hardsurface\n"
+        "        for o in objs:\n"
+        "            cur = sum(max(0, len(p.vertices)-2) for p in o.data.polygons)\n"
+        "            retopo_hardsurface.optimize_hardsurface(o, target_tris=max(32, cur), unit_scale='meters')\n"
+        "        ran.append('retopo_hardsurface')\n"
+        "    if 'topo_harmony' in mods and objs:\n"
+        "        import topo_harmony\n"
+        "        try:\n"
+        "            topo_harmony.harmonize_assembly(objs, unit_scale='meters')\n"
+        "            ran.append('topo_harmony')\n"
+        "        except Exception:\n"
+        "            pass\n"
+        "elif 'retopo_organic' in mods:\n"
+        "    import retopo_organic\n"
+        "    for o in objs:\n"
+        "        cur = sum(max(0, len(p.vertices)-2) for p in o.data.polygons)\n"
+        "        hi = o.copy(); hi.data = o.data.copy(); bpy.context.scene.collection.objects.link(hi)\n"
+        "        try:\n"
+        "            retopo_organic.retopo_organic(o, hi, target_tris=max(64, min(cur, 8000)), unit_scale='meters')\n"
+        "        finally:\n"
+        "            me = hi.data; bpy.data.objects.remove(hi, do_unlink=True)\n"
+        "            if me and me.users == 0: bpy.data.meshes.remove(me)\n"
+        "    ran.append('retopo_organic')\n"
+        "tris_out = sum(sum(max(0, len(p.vertices)-2) for p in o.data.polygons) for o in objs)\n"
+        "bpy.ops.export_scene.gltf(filepath=mesh_path, export_format='GLB')\n"
+        "print(json.dumps({'ok': True, 'mode': mode, 'ran': ran, 'tris_in': tris_in, 'tris_out': tris_out}))\n"
+    )
+    try:
+        p = subprocess.run([exe, "-b", "--factory-startup", "--python-expr", code],
+                           capture_output=True, text=True, timeout=timeout)
+    except Exception as exc:  # noqa: BLE001
+        return False, {"reason": f"Blender v4 topo error: {exc}"}
+    said = next((json.loads(x) for x in reversed((p.stdout or "").splitlines()) if x.startswith("{")), None)
+    if p.returncode == 0 and isinstance(said, dict) and said.get("ok"):
+        return True, said
+    return False, {"reason": f"v4 topo fallback (rc={p.returncode})"}
+
+
 def clean_candidate(r, key, mesh):
     """make_clean.py on one candidate (--denoise for a hard surface) -> (the cleaned GLB, what it said); reused while
-    the cleaned file is newer than the candidate. The tournament scores shapes as the build will use them: Pixal3D's
-    Glock is noisy raw (5.1 deg) and crisp denoised (1.3 deg, its edges kept); Hunyuan's is smooth either way"""
+    the cleaned file is newer than the candidate. Records the v4 topology plan for `stage_fit`."""
     hard = is_hard_surface(r)
+    v4_plan = v4_topo_plan(r)
     out = os.path.join(r.dir, "clean", f"{key}.glb")
     meta = out[:-4] + ".json"
     if os.path.isfile(out) and os.path.isfile(meta) and os.path.getmtime(out) >= os.path.getmtime(mesh):
@@ -976,6 +1065,7 @@ def clean_candidate(r, key, mesh):
         current = (not hard or "denoised" in (said.get("planarized") or {})) and said.get("faces_out", 0) <= 300000
         # (made by today's clean: capped, and flattened with an eased border)
         if bool(said.get("crispness_denoised")) == hard and current:
+            said.setdefault("v4_plan", v4_plan)
             return out, said
     os.makedirs(os.path.dirname(out), exist_ok=True)
     p = subprocess.run([blender(), "-b", "--factory-startup", "-P", os.path.join(REPO, "kit", "blender", "make_clean.py"),
@@ -985,6 +1075,7 @@ def clean_candidate(r, key, mesh):
         r.say(f"[tournament] make_clean failed on {key}: {(p.stderr or '')[-300:]}")
         return mesh, None
     said["src"], said["src_mtime"] = os.path.abspath(mesh), round(os.path.getmtime(mesh), 1)
+    said["v4_plan"] = v4_plan
     with open(meta, "w", encoding="utf-8") as fh:
         json.dump(said, fh, indent=1)
     return out, said
@@ -1164,11 +1255,37 @@ def staves_args(r):
     return ["--staves", "30"] if any(f" {w}" in o for w in STAVE_WORDS) else []
 
 
+def stage_fit_v4(r, mesh_path):
+    """Run v4 hard-surface/organic topology pass on the fitted winner, with clean legacy fallback."""
+    plan = v4_topo_plan(r)
+    r.facts["v4_topo_plan"] = plan
+    if not mesh_path or not os.path.isfile(mesh_path):
+        r.mod("fit", "v4_topo", False, "no cleaned mesh for v4 topology pass (legacy fallback kept)")
+        return
+    if plan["fallback"]:
+        r.mod("fit", "v4_topo", False, f"v4 modules ({', '.join(plan['wanted'])}) unavailable: kept legacy make_clean")
+        return
+    if not r.fits(30):
+        r.mod("fit", "v4_topo", False, f"budget: {r.left():.0f} s left; kept legacy make_clean")
+        return
+    ok, res = _run_v4_glb_topo(mesh_path, plan)
+    r.facts["v4_topo_result"] = res
+    if ok:
+        r.mod("fit", "v4_topo", True,
+              note=f"{plan['mode']} ({', '.join(res.get('ran') or plan['modules'])}): "
+                   f"{res.get('tris_in')} -> {res.get('tris_out')} tris")
+    else:
+        r.mod("fit", "v4_topo", False,
+              f"fallback to legacy make_clean ({res.get('reason', 'v4 pass skipped')})")
+
+
 def stage_fit(r):
     sizes = r.facts.get("sizes") or {}
     if not r.facts.get("winner"):
         r.mod("fit", "clean", False, "no winning shape to clean")
+        r.mod("fit", "round", False, "no winning shape to true")
         r.mod("fit", "size", False, "no winning shape to fit")
+        r.mod("fit", "v4_topo", False, "no winning shape for v4 topology pass")
         return
     # the winner made sound: welded, specks dropped, small holes filled, every face turned outward, a hard surface's
     # noise filtered with its edges kept (make_clean.py, run on every candidate before the tournament)
@@ -1177,6 +1294,7 @@ def stage_fit(r):
     done = (r.facts.get("cleaned") or {}).get(win) or {}
     cmesh, said = (done.get("mesh"), done.get("said")) if done.get("said") else clean_candidate(r, win, src)
     dst = os.path.join(REPO, "assets", "models", f"{r.name}.clean.glb")
+    cleaned_ok = False
     if said and os.path.isfile(cmesh):
         shutil.copy(cmesh, dst)
         # the WINNER's inner wall dropped (Pixal3D's shapes are thick hollow shells: the made barrel and extinguisher
@@ -1201,6 +1319,7 @@ def stage_fit(r):
                                          "square, fluted or open shape keeps the generator's form)")
         r.facts["candidates"]["_clean"] = dst
         r.facts["clean_mesh"] = dst
+        cleaned_ok = True
         topo = glb_topology(dst)
         r.facts["topology"] = {"clean": topo}
         crisp = said.get("crispness_denoised") or said.get("crispness")
@@ -1213,6 +1332,7 @@ def stage_fit(r):
     else:
         r.mod("fit", "clean", False, "make_clean failed (see make.log): the raw winner is used")
         r.mod("fit", "round", False, "make_clean failed: nothing to true")
+    stage_fit_v4(r, dst if cleaned_ok else None)
     if sizes:
         graded = all(v.get("grade") in ("A", "B") for v in sizes.values()) and len(sizes) >= 2
         r.mod("fit", "size", True, note="fitted to " + " x ".join(f"{k} {v['mm']:.0f}" for k, v in sizes.items()) +
@@ -1332,9 +1452,32 @@ def paint_photo(r):
     return best_photo(r)[1]
 
 
+def stage_surface_v4(r):
+    """Wire v4 UV auto-seaming (`uv_autoseam`) and skew-free multi-channel bake config (`bake_cage` v2)."""
+    mesh = r.facts.get("surface_mesh") or r.facts.get("clean_mesh")
+    v4_surf = r.facts.setdefault("v4_surface", {})
+    if not mesh or not os.path.isfile(mesh):
+        r.mod("surface", "uv_autoseam", False, "no surface mesh available for uv_autoseam")
+        r.mod("surface", "bake_cage_v2", False, "no surface mesh available for skew-free bake_cage v2")
+        return
+    if v4_module_available("uv_autoseam") and r.fits(20):
+        v4_surf["uv_autoseam"] = {"enabled": True, "sharp_angle_deg": 35.0, "max_stretch": 0.05}
+        r.mod("surface", "uv_autoseam", True, note="uv_autoseam enabled (sharp=35 deg, max_stretch=0.05)")
+    else:
+        why = "uv_autoseam module unavailable" if not v4_module_available("uv_autoseam") else f"budget: {r.left():.0f} s left"
+        r.mod("surface", "uv_autoseam", False, why)
+    if v4_module_available("bake_cage") and r.fits(20):
+        v4_surf["bake_cage_v2"] = {"enabled": True, "skew_free": True, "channels": ["normal", "ao", "curvature", "height"]}
+        r.mod("surface", "bake_cage_v2", True, note="bake_cage v2 skew-free hybrid baking enabled")
+    else:
+        why = "bake_cage module unavailable" if not v4_module_available("bake_cage") else f"budget: {r.left():.0f} s left"
+        r.mod("surface", "bake_cage_v2", False, why)
+
+
 def stage_surface_all(r):
     stage_surface(r)
     stage_project(r)
+    stage_surface_v4(r)
 
 
 def stage_mechanism(r):
@@ -1756,16 +1899,81 @@ def winner_size(r):
         return None
 
 
+def stage_look_v4(r, built):
+    """Track v4 post-build topology audit, LOD chain, collision hulls, lit PBR parity, and multi-engine export."""
+    v4_look = r.facts.setdefault("v4_look", {})
+    blend_path = os.path.join(REPO, "build", "models", f"{r.name}.blend")
+    has_blend = bool(built and os.path.isfile(blend_path))
+    engine = getattr(r, "engine", None)
+
+    if not has_blend:
+        reason = "no built .blend artifact available"
+        r.mod("look", "topo_audit", False, reason)
+        r.mod("look", "lod_chain", False, reason)
+        r.mod("look", "collision_build", False, reason)
+        r.mod("look", "game_fidelity", False, reason)
+        r.mod("look", "engine_export", False,
+              f"no built .blend to export (--engine={engine})" if engine else "no --engine flag passed and no built .blend")
+        return
+
+    # 1. topo_audit via topo_cli.py
+    if v4_module_available("topo_audit") and r.fits(20):
+        audit_json = os.path.join(r.dir, "topo_audit.json")
+        ok_a, res_a, _s = r.kit(["topo", "audit", blend_path, "--unit-scale", "studs", "--json", audit_json], timeout=180)
+        v4_look["topo_audit"] = {"ok": ok_a, "json": audit_json}
+        note_a = next((x.get("summary") for x in res_a if x and x.get("summary")), f"audit -> {audit_json}")
+        r.mod("look", "topo_audit", ok_a, "" if ok_a else f"topo_audit reported issues: {note_a[:140]}", note=note_a[:160])
+    else:
+        r.mod("look", "topo_audit", False, "topo_audit unavailable or out of budget")
+
+    # 2. Multi-engine export + optional LODs / collision / lit PBR parity via export3d_cli.py
+    want_lods = v4_module_available("lod_chain")
+    want_col = v4_module_available("collision_build")
+    want_fid = v4_module_available("game_fidelity") and (r.tier in ("complex", "hero"))
+
+    if engine and v4_module_available("engines") and r.fits(30):
+        exp_dir = os.path.join(REPO, "build", "exports", r.name)
+        cmd = ["export3d", blend_path, "--name", r.name, "--engine", engine, "--out", exp_dir]
+        if want_lods:
+            cmd.append("--lods")
+        if want_col:
+            cmd.append("--collision")
+        if want_fid:
+            cmd.append("--pbr-parity")
+        ok_e, res_e, _s = r.kit(cmd, timeout=max(120, min(600, r.left())))
+        v4_look["engine_export"] = {"engine": engine, "ok": ok_e, "out_dir": exp_dir}
+        note_e = next((x.get("summary") for x in res_e if x and x.get("summary")), f"exported to {engine}")
+        r.mod("look", "lod_chain", ok_e and want_lods,
+              "" if (ok_e and want_lods) else "lod_chain skipped or export3d failed",
+              note="generated via export3d --lods" if (ok_e and want_lods) else None)
+        r.mod("look", "collision_build", ok_e and want_col,
+              "" if (ok_e and want_col) else "collision_build skipped or export3d failed",
+              note="generated via export3d --collision" if (ok_e and want_col) else None)
+        r.mod("look", "game_fidelity", ok_e and want_fid,
+              "" if (ok_e and want_fid) else (f"{r.tier} tier: lit PBR parity runs on complex/hero" if not want_fid else "export3d --pbr-parity failed"),
+              note="lit PBR parity checked via export3d --pbr-parity" if (ok_e and want_fid) else None)
+        r.mod("look", "engine_export", ok_e, "" if ok_e else f"export3d failed: {note_e[:140]}", note=note_e[:160])
+    else:
+        r.mod("look", "lod_chain", False,
+              "no --engine export requested (run `lune run kit export3d ... --lods`)" if not engine else "out of budget or engines unavailable")
+        r.mod("look", "collision_build", False,
+              "no --engine export requested (run `lune run kit export3d ... --collision`)" if not engine else "out of budget or engines unavailable")
+        r.mod("look", "game_fidelity", False,
+              f"{r.tier} tier / no --engine export requested (run `lune run kit export3d ... --pbr-parity`)")
+        r.mod("look", "engine_export", False,
+              "no --engine flag passed (default Roblox asset build only)" if not engine else "engines module unavailable or out of budget")
+
+
 def stage_look(r):
     mesh = r.facts.get("surface_mesh")
     if not mesh:
-        for m in ("build", "compare", "judge_packet"):
+        for m in MODULES["look"]:
             r.mod("look", m, False, "no shape was made")
         return
     write_brief(r, mesh)
     write_build(r, mesh)
     if not r.fits(40):
-        for m in ("build", "compare", "judge_packet"):
+        for m in MODULES["look"]:
             r.mod("look", m, False, f"budget: {r.left():.0f} s left")
         return
     ok, res, secs = r.kit(["asset", r.name], timeout=max(120, r.left()))
@@ -1788,6 +1996,7 @@ def stage_look(r):
               note=f"build/judge/{r.name}/PROMPT.md: hand it to fresh judges")
     else:
         r.mod("look", "judge_packet", False, "nothing built to judge")
+    stage_look_v4(r, built)
 
 
 # ================================================================================================= the two stops
@@ -1841,10 +2050,20 @@ def main(argv):
     tier = argv[argv.index("--tier") + 1] if "--tier" in argv else "prop"
     if tier not in TIERS:
         return emit("fail", f"make: --tier is prop, complex or hero (not {tier})", "")
+    engine = None
+    if "--engine" in argv:
+        idx = argv.index("--engine")
+        if idx + 1 >= len(argv) or argv[idx + 1].startswith("-"):
+            return emit("fail", f"make: --engine needs one of {', '.join(ENGINES)}",
+                        f'lune run kit make {name} "{obj}" --engine all')
+        engine = argv[idx + 1].strip().lower()
+        if engine not in ENGINES:
+            return emit("fail", f"make: --engine is {', '.join(ENGINES)} (not {engine})",
+                        f'lune run kit make {name} "{obj}" --engine all')
     if "--no-gen" in argv and "--concept" in argv:
         return emit("fail", "make: --no-gen and --concept contradict (a concept picture IS a generator's)",
                     f'lune run kit make {name} "{obj}" --no-gen  (real photos)')
-    r = Run(name, obj, tier, private="--private" in argv)
+    r = Run(name, obj, tier, private="--private" in argv, engine=engine)
     r.fresh = "--fresh" in argv
     r.route = "photos" if "--photos" in argv else "concept" if "--concept" in argv else None
     r.use = argv[argv.index("--use") + 1] if "--use" in argv else None

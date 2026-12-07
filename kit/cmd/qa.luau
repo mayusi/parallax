@@ -294,6 +294,23 @@ function Qa.floorsStep(): Run.Step
 	})
 end
 
+-- verify / selftest: lightweight pure-Python v4 3D suite (< 0.5s, zero Blender boot)
+function Qa.v4SuiteStep(): Run.Step
+	local step = Run.spawn(
+		"3d 3d_v4_suite (pure-Python v4 profiles, colab bridge, unit scale, retopo/bake math)",
+		Run.tool("python"),
+		{
+			"-m",
+			"unittest",
+			"kit/test/python/test_export_profiles.py",
+			"kit/test/python/test_colab_bridge.py",
+			"kit/test/python/test_unit_scale.py",
+			"kit/test/python/test_slice2_pure.py",
+		}
+	)
+	return step
+end
+
 -- verify: size / shape guards on every game's code (WARNINGS: a long service, a long function, a require cycle)
 function Qa.shapeStep(): Run.Step
 	local Shape = require("../qa/shape")
@@ -6073,6 +6090,25 @@ function Qa.register(Cli: any, Content: any)
 						{ "kit/selftest/prompt/run.py", "regress" }
 					)
 				end, { "held-out regression" }),
+				-- 3D v4 lightweight pure-Python verification hook (profiles, colab bridge, unit scale, retopo/bake math)
+				expectClean(
+					"3d 3d_v4_suite (pure-Python v4 profiles, colab bridge, unit scale, retopo/bake math)",
+					function()
+						for _, a in selftestArgs or {} do
+							if a == "--fast" then
+								return {
+									name = "3d 3d_v4_suite",
+									cmd = "(skipped: --fast)",
+									exit = 0,
+									ok = true,
+									tail = "skipped under --fast",
+								} :: any
+							end
+						end
+						return Qa.v4SuiteStep()
+					end,
+					{ "FAILED", "ERROR" }
+				),
 				function()
 					local tests = Run.spawn(
 						"kit specs (incl. audit + vfx + ui negatives)",
