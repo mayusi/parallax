@@ -166,14 +166,33 @@ class TestShowcaseHelpersAndCleanMode(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             night_dir = os.path.join(tmp, "night_play")
             day_dir = os.path.join(tmp, "day_play")
-            for idx in range(1, 5):
-                _save_frame(night_dir, f"hero_{idx:03d}.png", _make_vfx_frame(peak=120.0 + idx * 18.0, tint=(0.4, 0.8, 1.0)))
-                day_arr = np.clip(_make_vfx_frame(peak=140.0 + idx * 15.0, tint=(1.0, 0.65, 0.25)) + 70.0, 0, 255)
-                _save_frame(day_dir, f"hero_{idx:03d}.png", day_arr)
+            # Frame 2 (t=0.042s) is a bw_ink/invert impact flash; Frame 6 (t=0.208s) is the calm detonation peak.
+            flash_arr = np.full((90, 160, 3), 236.0, dtype=np.float64)
+            flash_arr[..., 2] = 248.0  # tinted pale silver-blue invert frame (below 248 clip on R/G!)
+            for idx in range(1, 8):
+                if idx == 2:
+                    _save_frame(night_dir, f"hero_{idx:03d}.png", flash_arr)
+                    _save_frame(day_dir, f"hero_{idx:03d}.png", flash_arr)
+                else:
+                    pk = 110.0 + (95.0 if idx == 6 else idx * 10.0)
+                    _save_frame(night_dir, f"hero_{idx:03d}.png", _make_vfx_frame(peak=pk, tint=(0.4, 0.8, 1.0)))
+                    day_arr = np.clip(_make_vfx_frame(peak=pk, tint=(1.0, 0.65, 0.25)) + 65.0, 0, 255)
+                    _save_frame(day_dir, f"hero_{idx:03d}.png", day_arr)
 
+            # Verify gif_showcase._energy_score skips tinted invert/bw_ink frames too
+            import gif_showcase as GS  # noqa: E402
+            self.assertEqual(GS._energy_score(Image.fromarray(flash_arr.astype(np.uint8))), -1.0)
+
+            preset = {
+                "duration": 0.5,
+                "layers": [{"name": "bw", "kind": "impact", "impactMode": "bw_ink", "at": 0.04, "life": 0.04}],
+            }
             out_png = os.path.join(tmp, "out", "demo_night_vs_day.png")
-            res = SC.build_night_vs_day_strip(night_dir, day_dir, out_png, view="hero", width=960)
+            res = SC.build_night_vs_day_strip(night_dir, day_dir, out_png, view="hero", width=960, preset_doc=preset, fps=24.0)
             self.assertTrue(res["ok"], res)
+            self.assertEqual(res["night_frame"], 6)
+            self.assertEqual(res["day_frame"], 6)
+            self.assertEqual(res["synced_frame"], 6)
             self.assertTrue(os.path.isfile(out_png))
             with Image.open(out_png) as im:
                 self.assertGreaterEqual(im.size[0], 950)

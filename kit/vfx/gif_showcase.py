@@ -122,13 +122,15 @@ def _save_gif(frames: list[Image.Image], out_path: str, fps: float, colors: int 
 
 
 def _energy_score(rgb: Image.Image) -> float:
-    """Score visual action energy of a frame (bright effect pixels, ignoring near-solid whiteout flash)."""
+    """Score visual action energy of a frame (bright effect pixels, ignoring full-screen flash/invert/bw_ink frames)."""
     small = rgb.resize((128, 72), Image.Resampling.BILINEAR)
     arr = np.asarray(small, dtype=np.float32)
     luma = 0.2126 * arr[..., 0] + 0.7152 * arr[..., 1] + 0.0722 * arr[..., 2]
     clipped = float(((arr[..., 0] >= 248) & (arr[..., 1] >= 248) & (arr[..., 2] >= 248)).mean())
     if clipped > 0.65:
         return -1.0  # skip full-screen 1-frame white impact flash when selecting static showcase peak
+    if float(luma.mean()) > 175.0 or float((luma > 210.0).mean()) > 0.50:
+        return -1.0  # skip full-screen tinted invert / bw_ink impact freeze frames when selecting color action peak
     chroma = (arr.max(axis=2) - arr.min(axis=2)) / 255.0
     bright = np.clip((luma - 28.0) / 227.0, 0.0, 1.0)
     return float((bright * (0.45 + 0.55 * chroma)).mean())

@@ -13,6 +13,7 @@ from __future__ import annotations
 import argparse
 import glob
 import json
+import math
 import os
 import re
 import sys
@@ -51,19 +52,112 @@ def _collect_frames(frames_dir: str, view: str) -> list[tuple[int, str]]:
     return found
 
 
+MAX_IMPACT_MODE_SEC = 0.085
+MAX_HITSTOP_FLASH_FRAMES = 5
+FG_DIFF_THRESHOLD = 12.0
+
+
+def _hitstops(preset: dict[str, Any]) -> list[tuple[float, float, float]]:
+    out: list[tuple[float, float, float]] = []
+    for h in preset.get("hitstop") or []:
+        if isinstance(h, dict) and isinstance(h.get("at"), (int, float)):
+            at = float(h["at"])
+            hold = max(0.0, float(h.get("hold") or 0.08))
+            span = max(0.0, float(h.get("span") or hold))
+            out.append((at, hold, span))
+    out.sort(key=lambda item: item[0])
+    return out
+
+
+def _hitstop_wall_offset(t_effect: float, stops: list[tuple[float, float, float]]) -> float:
+    """Cumulative wall-clock time added by hitstops strictly earlier than t_effect."""
+    return sum(hold for at, hold, _ in stops if at < t_effect - 0.04)
+
+
+def _overlapping_hitstop_hold(t0: float, t1: float, stops: list[tuple[float, float, float]]) -> float:
+    """Largest hitstop hold duration overlapping effect-time window [t0, t1]."""
+    best = 0.0
+    for at, hold, span in stops:
+        if at <= t1 + 0.06 and (at + max(hold, span)) >= t0 - 0.06:
+            best = max(best, hold, span)
+    return best
+
+
 def _impact_flash_windows(preset: dict[str, Any]) -> list[tuple[float, float]]:
-    """Return time windows where brief 1-2f white impact flashes are intentional."""
+    """Return time windows where brief 1-2f white/ink/invert impact flashes (and hitstop freezes) are intentional."""
+    stops = _hitstops(preset)
     windows: list[tuple[float, float]] = []
     for layer in preset.get("layers") or []:
-        if isinstance(layer, dict) and layer.get("kind") == "impact":
+        if not isinstance(layer, dict):
+            continue
+        kind = layer.get("kind")
+        im = layer.get("impactMode")
+        if kind == "impact" or (kind == "screen" and im in ("flash", "invert", "bw_ink")):
             at = float(layer.get("at") or 0.0)
-            life = float(layer.get("life") or 0.06)
-            windows.append((at - 0.04, at + life + 0.04))
+            raw_life = float(layer.get("life") or 0.06)
+            life = min(raw_life, MAX_IMPACT_MODE_SEC) if im in ("flash", "invert", "bw_ink") else raw_life
+            shift = _hitstop_wall_offset(at, stops)
+            extra = _overlapping_hitstop_hold(at, at + life, stops)
+            windows.append((at + shift - 0.04, at + shift + life + extra + 0.06))
     for hit in preset.get("hits") or []:
         t = hit if isinstance(hit, (int, float)) else (hit.get("t") if isinstance(hit, dict) else None)
         if isinstance(t, (int, float)):
-            windows.append((float(t) - 0.04, float(t) + 0.08))
+            ft = float(t)
+            shift = _hitstop_wall_offset(ft, stops)
+            extra = _overlapping_hitstop_hold(ft, ft + 0.08, stops)
+            windows.append((ft + shift - 0.04, ft + shift + 0.08 + extra))
+    for at, hold, span in stops:
+        shift = _hitstop_wall_offset(at, stops)
+        windows.append((at + shift - 0.04, at + shift + max(hold, span, 0.08) + 0.06))
     return windows
+
+
+def _max_flash_frames_at(t: float, preset: dict[str, Any], fps: float = 24.0) -> int:
+    """Allow up to ceil(hitstop.hold * fps) + 1 (capped at 5) consecutive flash frames during an explicit hitstop."""
+    stops = _hitstops(preset)
+    for at, hold, span in stops:
+        shift = _hitstop_wall_offset(at, stops)
+        lo = at + shift - 0.04
+        hi = at + shift + max(hold, span, 0.08) + 0.08
+        if lo <= t <= hi:
+            return max(MAX_CONSECUTIVE_FLASH_FRAMES, min(MAX_HITSTOP_FLASH_FRAMES, int(math.ceil(max(hold, span) * max(fps, 1.0))) + 1))
+    return MAX_CONSECUTIVE_FLASH_FRAMES
+
+
+def _impact_mode_windows(preset: dict[str, Any]) -> list[tuple[float, float]]:
+    """Return time windows for explicit impactMode ('bw_ink'/'invert'/'flash') bursts (incl. overlapping hitstop)."""
+    stops = _hitstops(preset)
+    windows: list[tuple[float, float]] = []
+    for layer in preset.get("layers") or []:
+        if not isinstance(layer, dict):
+            continue
+        kind = layer.get("kind")
+        im = layer.get("impactMode")
+        if kind in ("impact", "screen") and im in ("flash", "invert", "bw_ink"):
+            at = float(layer.get("at") or 0.0)
+            life = min(float(layer.get("life") or 0.06), MAX_IMPACT_MODE_SEC)
+            shift = _hitstop_wall_offset(at, stops)
+            extra = _overlapping_hitstop_hold(at, at + life, stops)
+            windows.append((at + shift - 0.04, at + shift + life + extra + 0.06))
+    return windows
+
+
+def _has_bright_sky_baseline(frame_arrays: list[tuple[float, np.ndarray]], preset: dict[str, Any]) -> bool:
+    """Return True when frame 0 is a non-clipped bright daylight/overcast/sunset sky baseline."""
+    if not frame_arrays:
+        return False
+    base_t, base_rgb = frame_arrays[0]
+    clipped0 = float(
+        ((base_rgb[..., 0] >= CLIP_THRESHOLD) & (base_rgb[..., 1] >= CLIP_THRESHOLD) & (base_rgb[..., 2] >= CLIP_THRESHOLD)).mean()
+    )
+    if clipped0 >= 0.05:
+        return False  # an already blown-out white frame is never a valid empty sky baseline
+    booth = preset.get("booth") if isinstance(preset, dict) else None
+    sky = str((booth or {}).get("sky") or "night").strip().lower() if isinstance(booth, dict) else "night"
+    if sky != "night":
+        return True
+    mean_l = float(_luma_norm(base_rgb).mean())
+    return base_t <= 0.05 and 0.35 <= mean_l <= 0.92
 
 
 def _in_windows(t: float, windows: list[tuple[float, float]]) -> bool:
@@ -73,12 +167,15 @@ def _in_windows(t: float, windows: list[tuple[float, float]]) -> bool:
 def check_whiteout(
     frame_arrays: list[tuple[float, np.ndarray]],
     preset: dict[str, Any],
+    fps: float = 24.0,
 ) -> tuple[bool, list[str], dict[str, Any]]:
     """Reject blown-out #FFFFFF additive soup while permitting 1-2f impact flashes."""
     if not frame_arrays:
         return True, [], {"frames_checked": 0}
 
     flash_windows = _impact_flash_windows(preset)
+    use_baseline = _has_bright_sky_baseline(frame_arrays, preset)
+    base_rgb = frame_arrays[0][1] if use_baseline else None
     problems: list[str] = []
     consecutive_flash_clips = 0
     max_global_clip = 0.0
@@ -86,12 +183,19 @@ def check_whiteout(
 
     for t, rgb in frame_arrays:
         clipped = (rgb[..., 0] >= CLIP_THRESHOLD) & (rgb[..., 1] >= CLIP_THRESHOLD) & (rgb[..., 2] >= CLIP_THRESHOLD)
-        global_frac = float(clipped.mean())
+        if base_rgb is not None:
+            fg_diff = np.abs(rgb - base_rgb).max(axis=2) > FG_DIFF_THRESHOLD
+            clipped_eff = clipped & fg_diff
+            active = (rgb.max(axis=2) >= 100) & fg_diff
+        else:
+            clipped_eff = clipped
+            active = rgb.max(axis=2) >= 100
+
+        global_frac = float(clipped_eff.mean())
         max_global_clip = max(max_global_clip, global_frac)
 
-        active = rgb.max(axis=2) >= 100
         if int(active.sum()) >= 16:
-            bbox_frac = float(clipped[active].mean())
+            bbox_frac = float(clipped_eff[active].mean())
         else:
             bbox_frac = global_frac
         max_bbox_clip = max(max_bbox_clip, bbox_frac)
@@ -100,7 +204,8 @@ def check_whiteout(
         if is_whiteout:
             if _in_windows(t, flash_windows):
                 consecutive_flash_clips += 1
-                if consecutive_flash_clips > MAX_CONSECUTIVE_FLASH_FRAMES:
+                max_allowed = _max_flash_frames_at(t, preset, fps=fps)
+                if consecutive_flash_clips > max_allowed:
                     problems.append(
                         f"sustained white-out across {consecutive_flash_clips} consecutive frames at t={t:.2f}s "
                         f"(global={global_frac:.3f}, bbox={bbox_frac:.3f})"
@@ -128,12 +233,20 @@ def check_whiteout(
 def check_saturation_burn(
     frame_arrays: list[tuple[float, np.ndarray]],
     preset: dict[str, Any],
+    fps: float = 24.0,
 ) -> tuple[bool, list[str], dict[str, Any]]:
     """Reject saturation-burn / pastel washout (high luma + collapsed chroma over >25% of active effect bbox)."""
     if not frame_arrays:
         return True, [], {"frames_checked": 0, "max_washout_frac": 0.0}
 
     flash_windows = _impact_flash_windows(preset)
+    use_baseline = _has_bright_sky_baseline(frame_arrays, preset)
+    base_rgb = frame_arrays[0][1] if use_baseline else None
+    base_washed = None
+    if base_rgb is not None:
+        base_luma = _luma_norm(base_rgb)
+        base_chroma = (base_rgb.max(axis=2) - base_rgb.min(axis=2)) / 255.0
+        base_washed = (base_luma >= SAT_BURN_LUMA_MIN) & (base_chroma <= SAT_BURN_CHROMA_MAX)
     problems: list[str] = []
     consecutive_flash = 0
     max_washout = 0.0
@@ -145,17 +258,28 @@ def check_saturation_burn(
         chroma = cmax - cmin
         washed = (luma >= SAT_BURN_LUMA_MIN) & (chroma <= SAT_BURN_CHROMA_MAX)
 
-        active = rgb.max(axis=2) >= 100
-        if int(active.sum()) >= 16:
-            wash_frac = float(washed[active].mean())
+        if base_rgb is not None and base_washed is not None:
+            # Subtract empty daylight sky/horizon baseline so bright skies & horizon shift never false-positive;
+            # genuine blown-out white/pastel VFX blobs still increase washout above baseline and get caught.
+            fg_diff = np.abs(rgb - base_rgb).max(axis=2) > FG_DIFF_THRESHOLD
+            active = (rgb.max(axis=2) >= 100) & fg_diff
+            if int(active.sum()) >= 16:
+                wash_frac = max(0.0, float(washed[active].mean()) - float(base_washed[active].mean()))
+            else:
+                wash_frac = 0.0
         else:
-            wash_frac = 0.0
+            active = rgb.max(axis=2) >= 100
+            if int(active.sum()) >= 16:
+                wash_frac = float(washed[active].mean())
+            else:
+                wash_frac = 0.0
         max_washout = max(max_washout, wash_frac)
 
         if wash_frac > SAT_BURN_BBOX_MAX:
             if _in_windows(t, flash_windows):
                 consecutive_flash += 1
-                if consecutive_flash > MAX_CONSECUTIVE_FLASH_FRAMES:
+                max_allowed = _max_flash_frames_at(t, preset, fps=fps)
+                if consecutive_flash > max_allowed:
                     problems.append(
                         f"sustained saturation-burn / pastel washout across {consecutive_flash} consecutive frames "
                         f"at t={t:.2f}s (washed={wash_frac:.3f} > {SAT_BURN_BBOX_MAX})"
@@ -189,8 +313,11 @@ def check_contrast(
         return True, [], {"peak_frames_checked": 0}
 
     flash_windows = _impact_flash_windows(preset)
+    impact_mode_windows = _impact_mode_windows(preset)
 
     def _is_full_flash(t: float, rgb: np.ndarray) -> bool:
+        if _in_windows(t, impact_mode_windows):
+            return True  # stylized 1-2f bw_ink / invert / flash freeze frames are intentionally high-key / monochrome
         if not _in_windows(t, flash_windows):
             return False
         clipped = (rgb[..., 0] >= CLIP_THRESHOLD) & (rgb[..., 1] >= CLIP_THRESHOLD) & (rgb[..., 2] >= CLIP_THRESHOLD)
@@ -200,8 +327,13 @@ def check_contrast(
     pool = non_flash if non_flash else frame_arrays
     peak_candidates = [(t, rgb) for t, rgb in pool if _in_windows(t, flash_windows)]
     if not peak_candidates:
-        # Pick the brightest non-flash frame as the effect peak
-        peak_candidates = [max(pool, key=lambda item: float(_luma_norm(item[1]).mean()))]
+        # On a bright daylight sky, a dark-core/ash/ink effect lowers mean luma, so pick the frame
+        # with the largest visual deviation from frame 0 rather than the empty bright sky frame.
+        if _has_bright_sky_baseline(frame_arrays, preset):
+            base_rgb = frame_arrays[0][1]
+            peak_candidates = [max(pool, key=lambda item: float(np.abs(item[1] - base_rgb).mean()))]
+        else:
+            peak_candidates = [max(pool, key=lambda item: float(_luma_norm(item[1]).mean()))]
 
     problems: list[str] = []
     min_range = 1.0
@@ -351,8 +483,8 @@ def evaluate(
             t = max(0.0, (idx - 1) / max(fps, 1.0))
             loaded_arrays.append((t, arr))
 
-    ok_w, prob_w, info_w = check_whiteout(loaded_arrays, preset)
-    ok_s, prob_s, info_s = check_saturation_burn(loaded_arrays, preset)
+    ok_w, prob_w, info_w = check_whiteout(loaded_arrays, preset, fps=fps)
+    ok_s, prob_s, info_s = check_saturation_burn(loaded_arrays, preset, fps=fps)
     ok_c, prob_c, info_c = check_contrast(loaded_arrays, preset)
     ok_b, prob_b, info_b = check_beat_clock(preset, chart)
 

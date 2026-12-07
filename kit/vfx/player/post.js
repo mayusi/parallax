@@ -560,6 +560,9 @@ export function setupPostFor(p) {
             float il = dot(inv, vec3(0.2126, 0.7152, 0.0722));
             inv = mix(vec3(il), inv, 0.65);
             c = mix(c, inv * tint, impactAmt);
+          } else if (impactMode > 0.5 && impactAmt > 0.0) { // flash: crisp multiplicative highlight exposure pop (preserves dark contrast)
+            vec3 pop = clamp(c * (1.0 + 1.8 * impactAmt) + 0.12 * impactAmt * tint, 0.0, 1.0);
+            c = mix(c, pop, impactAmt);
           } else {
             c = c * tint; float l = dot(c, vec3(0.3, 0.59, 0.11)); c = mix(vec3(l), c, 1.0 + saturation); c = (c - 0.5) * (1.0 + contrast) + 0.5 + brightness;
           }

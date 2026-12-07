@@ -17,11 +17,6 @@ function applyImpactMode(p, el, t, at, k = 1) {
   const amt = Math.min(1, Math.max(0, k));
   p.post.impactMode = im;
   p.post.impactAmt = Math.max(p.post.impactAmt || 0, amt);
-  if (im === "flash") {
-    p.post.brightness += 0.9 * amt;
-    p.post.contrast += 0.35 * amt;
-    p.post.saturation += -0.25 * amt;
-  }
   if (el.tint && amt > 0) p.post.tint.lerp(rgb(el.tint, p.palette), amt);
   return true;
 }

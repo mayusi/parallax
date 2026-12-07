@@ -77,6 +77,11 @@ class TestVfxRecipes(unittest.TestCase):
         )
         self.assertEqual(len(layers), 12)
         self.assertIn("move", layers[1])
+        # Under rotate.x = 180, local +Y points downward, so start move must be -drop_height to fall from sky
+        self.assertEqual(layers[1]["move"][0][1][1], -24.0)
+        self.assertEqual(layers[1]["move"][1][1][1], 0.0)
+        self.assertTrue(bool(layers[2].get("texture")))
+        self.assertEqual(layers[2].get("surface"), 1)
         self._assert_zero_parity_issues(layers)
 
     def test_homing_missile_fan(self):
@@ -126,6 +131,16 @@ class TestVfxRecipes(unittest.TestCase):
         layers += R.dissolve_burst_cards("end", "dissolve_ink_shred_fb", 2.2, 0.8, [0, 4, 0], 11.0, "#FF1E56")
         self.assertGreaterEqual(len(layers), 40)
         self._assert_zero_parity_issues(layers)
+        # Strict VfxValidate3 & director.py lint compliance: every mesh has glow <= 1.0,
+        # and every Neon mesh has a texture + surface: 1 (zero untextured-neon-mesh warnings).
+        for el in layers:
+            if el.get("kind") == "mesh":
+                g = el.get("glow")
+                if isinstance(g, (int, float)):
+                    self.assertLessEqual(g, 1.0, f"{el['name']} glow={g} > 1.0")
+                if el.get("material", "Neon") == "Neon":
+                    self.assertTrue(bool(el.get("texture")), f"{el['name']} untextured Neon mesh")
+                    self.assertEqual(el.get("surface"), 1, f"{el['name']} missing surface: 1")
 
 
 class TestImpactModeParityValidationAndShaders(unittest.TestCase):
@@ -165,6 +180,7 @@ class TestImpactModeParityValidationAndShaders(unittest.TestCase):
         self.assertIn("uniform float impactMode;", post_src)
         self.assertIn("uniform float impactAmt;", post_src)
         self.assertIn("u.impactMode.value", post_src)
+        self.assertIn("1.0 + 1.8 * impactAmt", post_src)
 
 
 if __name__ == "__main__":

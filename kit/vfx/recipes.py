@@ -60,6 +60,15 @@ def _scale_curve(target: Sequence[float] | float, peak_u: float = 0.22, start_k:
     return [[0.0, s0], [round(peak_u, 4), v], [1.0, s1]]
 
 
+def _clamp_glow(val: float, default: float = 0.9) -> float:
+    """Clamp mesh glow to [0.0, 1.0] for strict VfxValidate3 compliance."""
+    try:
+        g = float(val)
+    except (TypeError, ValueError):
+        g = default
+    return round(min(1.0, max(0.0, g)), 4)
+
+
 def magic_circle_tier(
     name: str,
     tex: str,
@@ -72,10 +81,11 @@ def magic_circle_tier(
     *,
     pos: Sequence[float] = (0.0, 0.0, 0.0),
     rim_color: Any | None = None,
+    rim_tex: str = "pulsar_ring_skin",
     pillar_tex: str | None = None,
     pillar_height: float = 0.0,
     edge_fade: float = 0.2,
-    glow: float = 1.65,
+    glow: float = 0.9,
     shell_disc: str = "ground_crack_disc",
     shell_rim: str = "shockwave_torus",
 ) -> list[dict[str, Any]]:
@@ -88,6 +98,7 @@ def magic_circle_tier(
     at_f = round(float(at), 4)
     life_f = max(0.05, round(float(life), 4))
     ef = max(0.0, min(1.0, float(edge_fade)))
+    g_val = _clamp_glow(glow, 0.9)
 
     layers: list[dict[str, Any]] = [
         {
@@ -104,7 +115,7 @@ def magic_circle_tier(
             "scale": _scale_curve([r, 1.0, r], peak_u=0.18, start_k=0.15, end_k=1.06),
             "spin": [0.0, round(float(spin), 3), 0.0],
             "color": col,
-            "glow": float(glow),
+            "glow": g_val,
             "edgeFade": ef,
             "transparency": [[0.0, 1.0], [0.12, 0.08], [0.78, 0.14], [1.0, 1.0]],
         },
@@ -113,6 +124,8 @@ def magic_circle_tier(
             "kind": "mesh",
             "shape": "torus",
             "shell": shell_rim,
+            "texture": rim_tex,
+            "surface": 1,
             "material": "Neon",
             "point": center,
             "at": at_f,
@@ -120,7 +133,7 @@ def magic_circle_tier(
             "scale": _scale_curve([r * 1.02, max(0.35, r * 0.12), r * 1.02], peak_u=0.2, start_k=0.2, end_k=1.1),
             "spin": [0.0, round(-float(spin) * 0.7, 3), 0.0],
             "color": rcol,
-            "glow": round(float(glow) * 1.05, 3),
+            "glow": _clamp_glow(g_val * 1.05, 0.95),
             "edgeFade": round(max(0.0, min(1.0, ef * 0.8)), 3),
             "transparency": [[0.0, 1.0], [0.15, 0.18], [0.8, 0.25], [1.0, 1.0]],
         },
@@ -145,7 +158,7 @@ def magic_circle_tier(
                 "spin": [0.0, round(float(spin) * 0.5, 3), 0.0],
                 "uvScroll": [0.35, -0.45],
                 "color": rcol,
-                "glow": float(glow),
+                "glow": g_val,
                 "transparency": [[0.0, 1.0], [0.16, 0.28], [0.76, 0.36], [1.0, 1.0]],
             }
         )
@@ -167,7 +180,7 @@ def slash_arc_hit(
     pov_tilt: float = 0.3,
     uv_scroll: Sequence[float] = (1.6, 0.0),
     spin: Sequence[float] = (0.0, 220.0, 0.0),
-    glow: float = 1.85,
+    glow: float = 0.95,
     spark_tex: str = "blade_impact_burst_fb",
     spark_color: Any | None = None,
     spark_count: int = 16,
@@ -181,6 +194,7 @@ def slash_arc_hit(
     at_f = round(float(at), 4)
     life_f = max(0.05, round(float(life), 4))
     max_s = max(sc)
+    g_val = _clamp_glow(glow, 0.95)
 
     layers: list[dict[str, Any]] = [
         {
@@ -199,7 +213,7 @@ def slash_arc_hit(
             "spin": _vec3(spin),
             "uvScroll": [round(float(uv_scroll[0]), 4), round(float(uv_scroll[1]), 4)],
             "color": col,
-            "glow": float(glow),
+            "glow": g_val,
             "edgeFade": max(0.0, min(1.0, float(edge_fade))),
             "povTilt": max(0.0, min(1.0, float(pov_tilt))),
             "transparency": [[0.0, 0.4], [0.1, 0.0], [0.62, 0.12], [1.0, 1.0]],
@@ -212,7 +226,7 @@ def slash_arc_hit(
             pos=pt,
             scale=round(max_s * 0.55, 4),
             color=scol,
-            glow=round(float(glow) * 0.95, 3),
+            glow=_clamp_glow(g_val * 0.95, 0.9),
             edge_fade=0.1,
             pov_tilt=0.25,
         ),
@@ -256,13 +270,15 @@ def advancing_ground_line(
     y: float = 0.15,
     life: float = 0.65,
     burst_tex: str | None = None,
-    glow: float = 1.75,
+    ring_tex: str = "pulsar_ring_skin",
+    glow: float = 0.95,
 ) -> list[dict[str, Any]]:
     """Ground-crawling sequential eruptions stepping cleanly from start_z -> end_z."""
     n = max(1, int(count))
     col = normalize_color(color)
     sc = _vec3(scale)
     max_s = max(sc)
+    g_val = _clamp_glow(glow, 0.95)
     layers: list[dict[str, Any]] = []
 
     for i in range(n):
@@ -278,6 +294,8 @@ def advancing_ground_line(
             "kind": "mesh",
             "shape": "cone",
             "shell": shell,
+            "texture": tex or "pulsar_ring_skin",
+            "surface": 1,
             "material": "Neon",
             "pivot": "base",
             "point": pt,
@@ -286,13 +304,10 @@ def advancing_ground_line(
             "scale": _scale_curve(sc_i, peak_u=0.16, start_k=0.15, end_k=0.92),
             "rotate": [0.0, round((i * 47) % 360, 2), 0.0],
             "color": col,
-            "glow": float(glow),
+            "glow": g_val,
             "edgeFade": 0.14,
             "transparency": [[0.0, 0.5], [0.14, 0.05], [0.72, 0.2], [1.0, 1.0]],
         }
-        if tex:
-            pillar["texture"] = tex
-            pillar["surface"] = 1
         layers.append(pillar)
 
         layers.append(
@@ -301,13 +316,15 @@ def advancing_ground_line(
                 "kind": "mesh",
                 "shape": "torus",
                 "shell": "shockwave_torus",
+                "texture": ring_tex,
+                "surface": 1,
                 "material": "Neon",
                 "point": [pt[0], round(pt[1] + 0.08, 4), pt[2]],
                 "at": t_i,
                 "life": round(max(0.12, float(life) * 0.72), 4),
                 "scale": _scale_curve([round(max_s * 0.9 * growth, 4), 0.45, round(max_s * 0.9 * growth, 4)], peak_u=0.25, start_k=0.2, end_k=1.35),
                 "color": col,
-                "glow": round(float(glow) * 0.9, 3),
+                "glow": _clamp_glow(g_val * 0.9, 0.85),
                 "edgeFade": 0.22,
                 "transparency": [[0.0, 0.3], [0.2, 0.1], [1.0, 1.0]],
             }
@@ -352,9 +369,10 @@ def sky_drop_barrage(
     fall_time: float = 0.22,
     stick_life: float = 0.85,
     portal_tex: str = "magic_arcane_burst_fb",
+    ring_tex: str = "pulsar_ring_skin",
     center: Sequence[float] = (0.0, 0.0, 0.0),
     scale: Sequence[float] | float = 2.4,
-    glow: float = 1.75,
+    glow: float = 0.95,
 ) -> list[dict[str, Any]]:
     """Sky portals + falling blades/meteors sticking into the ground + ground impact shockwave rings."""
     n = max(1, int(count))
@@ -367,6 +385,7 @@ def sky_drop_barrage(
     fall_s = max(0.06, float(fall_time))
     total_life = round(fall_s + max(0.15, float(stick_life)), 4)
     hit_u = round(min(0.85, max(0.08, fall_s / total_life)), 4)
+    g_val = _clamp_glow(glow, 0.95)
 
     layers: list[dict[str, Any]] = []
     golden = 2.399963229728653
@@ -394,33 +413,34 @@ def sky_drop_barrage(
                 "scale": _scale_curve([round(max_s * 1.4, 4), 1.0, round(max_s * 1.4, 4)], peak_u=0.25, start_k=0.1, end_k=0.2),
                 "spin": [0.0, 90.0, 0.0],
                 "color": col,
-                "glow": float(glow),
+                "glow": g_val,
                 "edgeFade": 0.2,
                 "transparency": [[0.0, 1.0], [0.2, 0.08], [0.75, 0.2], [1.0, 1.0]],
             }
         )
 
+        # Because `rotate.x = 180` flips local +Y downward, `move` starts at -dh in local space
+        # so the falling blade begins at world y = gy + dh (inside the sky portal) and drops DOWN to gy.
         drop_mesh: dict[str, Any] = {
             "name": f"{prefix}_drop_{i + 1}",
             "kind": "mesh",
             "shape": "cone",
             "shell": shell,
+            "texture": tex or "blade_slash_streak",
+            "surface": 1,
             "material": "Neon",
             "pivot": "base",
             "point": [gx, gy, gz],
-            "move": [[0.0, [0.0, dh, 0.0]], [hit_u, [0.0, 0.0, 0.0]], [1.0, [0.0, 0.0, 0.0]]],
+            "move": [[0.0, [0.0, -dh, 0.0]], [hit_u, [0.0, 0.0, 0.0]], [1.0, [0.0, 0.0, 0.0]]],
             "rotate": [180.0, round((ang * 180.0 / math.pi) % 360.0, 2), 0.0],
             "at": t_i,
             "life": total_life,
             "scale": sc,
             "color": col,
-            "glow": float(glow),
+            "glow": g_val,
             "edgeFade": 0.1,
             "transparency": [[0.0, 0.25], [hit_u, 0.0], [0.85, 0.15], [1.0, 1.0]],
         }
-        if tex:
-            drop_mesh["texture"] = tex
-            drop_mesh["surface"] = 1
         layers.append(drop_mesh)
 
         layers.append(
@@ -429,13 +449,15 @@ def sky_drop_barrage(
                 "kind": "mesh",
                 "shape": "torus",
                 "shell": "shockwave_torus",
+                "texture": ring_tex,
+                "surface": 1,
                 "material": "Neon",
                 "point": [gx, round(gy + 0.12, 4), gz],
                 "at": t_hit,
                 "life": round(max(0.22, float(stick_life) * 0.55), 4),
                 "scale": _scale_curve([round(max_s * 1.9, 4), 0.45, round(max_s * 1.9, 4)], peak_u=0.2, start_k=0.18, end_k=1.4),
                 "color": col,
-                "glow": round(float(glow) * 1.1, 3),
+                "glow": _clamp_glow(g_val, 0.95),
                 "edgeFade": 0.22,
                 "transparency": [[0.0, 0.2], [0.18, 0.08], [1.0, 1.0]],
             }
@@ -460,7 +482,7 @@ def homing_missile_fan(
     beam_tex: str = "blade_slash_streak",
     burst_tex: str = "blade_impact_burst_fb",
     scale: float = 1.35,
-    glow: float = 1.85,
+    glow: float = 0.95,
 ) -> list[dict[str, Any]]:
     """Arcing homing missile fan with curved glowing ribbons converging on target_pos + staggered impact bursts."""
     n = max(1, int(count))
@@ -472,6 +494,7 @@ def homing_missile_fan(
     dz = p1[2] - p0[2]
     dur = max(0.08, float(travel_s))
     sc = max(0.2, float(scale))
+    g_val = _clamp_glow(glow, 0.95)
 
     layers: list[dict[str, Any]] = []
     for i in range(n):
@@ -489,6 +512,8 @@ def homing_missile_fan(
             "kind": "mesh",
             "shape": "sphere",
             "shell": shell,
+            "texture": tex or "pulsar_ring_skin",
+            "surface": 1,
             "material": "Neon",
             "point": p0,
             "move": [[0.0, [0.0, 0.0, 0.0]], [0.35, mid1], [0.72, mid2], [1.0, [round(dx, 4), round(dy, 4), round(dz, 4)]]],
@@ -496,12 +521,9 @@ def homing_missile_fan(
             "life": round(dur, 4),
             "scale": [[0.0, [round(sc * 0.4, 4)] * 3], [0.2, [sc, sc, sc]], [0.95, [sc, sc, sc]], [1.0, [round(sc * 0.2, 4)] * 3]],
             "color": col,
-            "glow": float(glow),
+            "glow": g_val,
             "transparency": [[0.0, 0.2], [0.15, 0.0], [0.95, 0.05], [1.0, 1.0]],
         }
-        if tex:
-            proj["texture"] = tex
-            proj["surface"] = 1
         layers.append(proj)
 
         layers.append(
@@ -633,6 +655,7 @@ def floating_rubble_ring(
     gravity: float = 34.0,
     crater_radius: float | None = None,
     dust_tex: str = "magic_shock_cloud_fb_lit_top",
+    ring_tex: str = "pulsar_ring_skin",
 ) -> list[dict[str, Any]]:
     """Levitating/erupting faceted rock debris + ground crater + dust shockwave ring for auras & heavy slams."""
     col = normalize_color(color)
@@ -671,13 +694,15 @@ def floating_rubble_ring(
             "kind": "mesh",
             "shape": "torus",
             "shell": "shockwave_torus",
+            "texture": ring_tex,
+            "surface": 1,
             "material": "Neon",
             "point": [pt[0], round(pt[1] + 0.2, 4), pt[2]],
             "at": at_f,
             "life": round(life_f * 0.75, 4),
             "scale": _scale_curve([r, round(max(0.4, r * 0.14), 4), r], peak_u=0.22, start_k=0.25, end_k=1.22),
             "color": rcol,
-            "glow": 1.4,
+            "glow": 0.9,
             "edgeFade": 0.22,
             "transparency": [[0.0, 0.35], [0.2, 0.18], [1.0, 1.0]],
         },
@@ -717,7 +742,7 @@ def dissolve_burst_cards(
     fps: int = 20,
     count: int = 3,
     material: str = "Neon",
-    glow: float = 1.75,
+    glow: float = 0.95,
     edge_fade: float = 0.12,
     pov_tilt: float = 0.25,
     rot: Sequence[float] = (0.0, 0.0, 0.0),
@@ -746,7 +771,7 @@ def dissolve_burst_cards(
             "life": life_f,
             "scale": _scale_curve(sc, peak_u=0.22, start_k=0.35, end_k=1.18),
             "color": col,
-            "glow": float(glow),
+            "glow": _clamp_glow(glow, 0.95),
             "edgeFade": max(0.0, min(1.0, float(edge_fade))),
             "povTilt": max(0.0, min(1.0, float(pov_tilt))),
             "transparency": [[0.0, 0.15], [0.15, 0.0], [0.85, 0.12], [1.0, 1.0]],

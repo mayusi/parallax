@@ -267,15 +267,30 @@ def _find_peak_image_for_item(item: str, booth_dir: str, showcase_root: str) -> 
     return None
 
 
-def _pick_peak_frame_path(frames_dir: str, view: str = "hero") -> tuple[int, str] | None:
-    """Pick the highest-energy frame path for a recorded view."""
+def _pick_peak_frame_path(
+    frames_dir: str,
+    view: str = "hero",
+    exclude_windows: list[tuple[float, float]] | None = None,
+    fps: float = 24.0,
+    allowed_indices: set[int] | None = None,
+) -> tuple[int, str] | None:
+    """Pick the highest-energy (non-impact-flash) frame path for a recorded view."""
     fmap = GS._collect_view_frames(frames_dir, view)
     if not fmap:
         return None
+    indices = sorted(fmap)
+    if allowed_indices:
+        common = [idx for idx in indices if idx in allowed_indices]
+        if common:
+            indices = common
+    if exclude_windows:
+        calm = [idx for idx in indices if not LG._in_windows(max(0.0, (idx - 1) / max(fps, 1.0)), exclude_windows)]
+        if calm:
+            indices = calm
     best_idx = None
     best_path = None
     best_score = -2.0
-    for idx in sorted(fmap):
+    for idx in indices:
         with Image.open(fmap[idx]) as im:
             score = GS._energy_score(im.convert("RGB"))
         if score > best_score:
@@ -295,18 +310,30 @@ def build_night_vs_day_strip(
     left_label: str = "NIGHT SKY",
     right_label: str = "DAYLIGHT SKY",
     width: int = 1280,
+    preset_doc: dict[str, Any] | None = None,
+    fps: float = 24.0,
 ) -> dict[str, Any]:
-    """Compose a sleek labeled side-by-side Night vs. Daylight peak comparison strip."""
-    night_pick = _pick_peak_frame_path(night_frames_dir, view=view)
-    day_pick = _pick_peak_frame_path(day_frames_dir, view=view)
+    """Compose a sleek labeled side-by-side Night vs. Daylight strip synced to the exact same non-impact peak frame."""
+    day_map = GS._collect_view_frames(day_frames_dir, view)
+    if not day_map:
+        return {"ok": False, "error": f"no {view}_NNN frames in {day_frames_dir}"}
+    exclude_windows = LG._impact_flash_windows(preset_doc) if isinstance(preset_doc, dict) else None
+    night_pick = _pick_peak_frame_path(
+        night_frames_dir,
+        view=view,
+        exclude_windows=exclude_windows,
+        fps=fps,
+        allowed_indices=set(day_map),
+    )
     if not night_pick:
         return {"ok": False, "error": f"no {view}_NNN frames in {night_frames_dir}"}
-    if not day_pick:
-        return {"ok": False, "error": f"no {view}_NNN frames in {day_frames_dir}"}
+    peak_idx, night_path = night_pick
+    day_idx = peak_idx if peak_idx in day_map else min(day_map, key=lambda idx: abs(idx - peak_idx))
+    day_path = day_map[day_idx]
 
     pad = 8
     tile_w = max(160, (int(width) - pad * 3) // 2)
-    with Image.open(night_pick[1]) as im_n, Image.open(day_pick[1]) as im_d:
+    with Image.open(night_path) as im_n, Image.open(day_path) as im_d:
         n_rgb = im_n.convert("RGB")
         d_rgb = im_d.convert("RGB")
         aspect = n_rgb.size[1] / max(n_rgb.size[0], 1)
@@ -322,7 +349,8 @@ def build_night_vs_day_strip(
 
     draw = ImageDraw.Draw(canvas, "RGBA")
     font = GS._load_font(max(14, total_w // 68))
-    for x0, lbl in ((pad, left_label), (pad * 2 + tile_w, right_label)):
+    t_sync = max(0.0, (peak_idx - 1) / max(fps, 1.0))
+    for x0, lbl in ((pad, f"{left_label}  (t={t_sync:.2f}s)"), (pad * 2 + tile_w, f"{right_label}  (t={t_sync:.2f}s)")):
         bbox = draw.textbbox((0, 0), lbl, font=font)
         tw = bbox[2] - bbox[0]
         th = bbox[3] - bbox[1]
@@ -341,8 +369,9 @@ def build_night_vs_day_strip(
     return {
         "ok": True,
         "out": out_path.replace("\\", "/"),
-        "night_frame": night_pick[0],
-        "day_frame": day_pick[0],
+        "synced_frame": peak_idx,
+        "night_frame": peak_idx,
+        "day_frame": day_idx,
         "width": canvas.size[0],
         "height": canvas.size[1],
     }
@@ -391,7 +420,12 @@ def _run_lune_expand(preset_name: str, check: bool = False) -> tuple[bool, str]:
         return False, str(exc)
     out_text = (res.stdout or "").strip()
     err_text = (res.stderr or "").strip()
-    return res.returncode == 0, out_text or err_text
+    if res.returncode != 0:
+        detail = err_text if err_text else out_text
+        if err_text and out_text and err_text not in out_text:
+            detail = f"{err_text}\n{out_text}"
+        return False, detail
+    return True, out_text or err_text
 
 
 def _run_director_lint(preset_name: str) -> tuple[bool, dict[str, Any]]:
@@ -870,7 +904,14 @@ def run_showcase(
         gates["skies_look_gate"] = {"ok": len(sky_failures) == 0, "skies": sky_list, "failures": sky_failures}
         if "night" in sky_frames_dirs and "day" in sky_frames_dirs:
             nvd_path = os.path.join(target_out, f"{preset_name}_night_vs_day.png")
-            nvd_res = build_night_vs_day_strip(sky_frames_dirs["night"], sky_frames_dirs["day"], nvd_path, view=primary_view)
+            nvd_res = build_night_vs_day_strip(
+                sky_frames_dirs["night"],
+                sky_frames_dirs["day"],
+                nvd_path,
+                view=primary_view,
+                preset_doc=expanded_preset,
+                fps=float(fps),
+            )
             if nvd_res.get("ok"):
                 outputs["night_vs_day_png"] = nvd_res["out"]
         if sky_failures:

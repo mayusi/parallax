@@ -1,0 +1,5429 @@
+{
+ "version": 3,
+ "tier": "simple",
+ "mode": "burst",
+ "duration": 3.2,
+ "hits": [
+  1.42
+ ],
+ "hitstop": [
+  {
+   "at": 1.42,
+   "hold": 0.038,
+   "span": 0.022
+  }
+ ],
+ "about": "Crimson Beast Claw Rend (original feral anime beast-claw ultimate): Crisscrossing 3-prong claw_rake_triple static 3D shells wrapped in claw_rake_streak with Abyssal Ink Black shadow cores for crisp Night & Daylight readability, 4x4 baked alpha-erosion dissolve_ink_shred_fb on crossed cards & sprites, true 2-frame B&W monochrome ink-silhouette impact freeze (impactMode: bw_ink), real crater rock ring + 26 flying Basalt debris slabs, cleaved ground_scorch_fissure + ground_crater_bowl, Glass shockwave dome, and 5-way directional lit dust clouds.",
+ "palette": {
+  "void_night": [
+   6,
+   3,
+   5
+  ],
+  "ink_black": [
+   10,
+   4,
+   8
+  ],
+  "charcoal": [
+   34,
+   14,
+   18
+  ],
+  "ember": [
+   163,
+   11,
+   34
+  ],
+  "scarlet": [
+   255,
+   26,
+   60
+  ],
+  "bone": [
+   255,
+   242,
+   230
+  ],
+  "white": [
+   255,
+   255,
+   255
+  ]
+ },
+ "points": {
+  "ground_shadow": [
+   0.0,
+   0.06,
+   0.0
+  ],
+  "ground": [
+   0.0,
+   0.14,
+   0.0
+  ],
+  "ground_fissure": [
+   0.0,
+   0.22,
+   0.0
+  ],
+  "ground_hi": [
+   0.0,
+   0.36,
+   0.0
+  ],
+  "ground_rim": [
+   0.0,
+   0.44,
+   0.0
+  ],
+  "blast_low": [
+   0.0,
+   1.2,
+   0.0
+  ],
+  "claw_lo": [
+   0.0,
+   4.4,
+   0.0
+  ],
+  "claw_center": [
+   0.0,
+   5.0,
+   0.0
+  ],
+  "claw_hi": [
+   0.0,
+   6.0,
+   0.0
+  ],
+  "glint_l": [
+   -13.0,
+   5.0,
+   0.0
+  ],
+  "glint_r": [
+   13.0,
+   5.0,
+   0.0
+  ],
+  "cut_a1": [
+   -14.0,
+   1.4,
+   -10.0
+  ],
+  "cut_a2": [
+   14.0,
+   10.8,
+   10.0
+  ],
+  "cut_b1": [
+   14.0,
+   1.4,
+   -10.0
+  ],
+  "cut_b2": [
+   -14.0,
+   10.8,
+   10.0
+  ]
+ },
+ "beats": {
+  "feral_crouch": 0.0,
+  "triple_claw_rake": 0.8,
+  "bw_ink_cross_rend": 1.38,
+  "blood_scorch_aftermath": 2.25
+ },
+ "booth": {
+  "scene": "bare",
+  "sky": "night",
+  "ground": "Basalt",
+  "hideMarkers": true,
+  "views": [
+   "hero",
+   "side",
+   "front",
+   "top"
+  ],
+  "motion": {
+   "actor": false,
+   "weapon": false
+  },
+  "viewDefs": {
+   "hero": {
+    "pos": [
+     24.0,
+     12.5,
+     24.0
+    ],
+    "look": [
+     0.0,
+     4.8,
+     0.0
+    ],
+    "fov": 54
+   },
+   "side": {
+    "pos": [
+     30.5,
+     8.8,
+     0.0
+    ],
+    "look": [
+     0.0,
+     4.8,
+     0.0
+    ],
+    "fov": 54
+   },
+   "front": {
+    "pos": [
+     0.0,
+     8.8,
+     30.5
+    ],
+    "look": [
+     0.0,
+     4.8,
+     0.0
+    ],
+    "fov": 54
+   },
+   "top": {
+    "pos": [
+     0.0,
+     38.0,
+     12.0
+    ],
+    "look": [
+     0.0,
+     4.0,
+     0.0
+    ],
+    "fov": 54
+   }
+  }
+ },
+ "layers": [
+  {
+   "name": "b1_feral_ink_core",
+   "kind": "mesh",
+   "beat": "1",
+   "at": 0.0,
+   "life": 1.44,
+   "point": "claw_center",
+   "shape": "sphere",
+   "material": "SmoothPlastic",
+   "color": "ink_black",
+   "smooth": true,
+   "scale": [
+    [
+     0.0,
+     [
+      0.45,
+      0.45,
+      0.45
+     ]
+    ],
+    [
+     0.08,
+     [
+      2.15,
+      1.75,
+      2.15
+     ]
+    ],
+    [
+     0.52,
+     [
+      1.65,
+      1.45,
+      1.65
+     ]
+    ],
+    [
+     0.62,
+     [
+      2.45,
+      2.1,
+      2.45
+     ]
+    ],
+    [
+     0.94,
+     [
+      1.1,
+      1.1,
+      1.1
+     ]
+    ],
+    [
+     1.0,
+     [
+      0.1,
+      0.1,
+      0.1
+     ]
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.55
+    ],
+    [
+     0.06,
+     0.0
+    ],
+    [
+     0.92,
+     0.0
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ],
+   "glow": 0.0,
+   "outline": "scarlet",
+   "outlineWidth": 0.1
+  },
+  {
+   "name": "b1_crouch_ink_shadow_disc",
+   "kind": "mesh",
+   "beat": "1",
+   "at": 0.0,
+   "life": 0.85,
+   "point": "ground_shadow",
+   "shell": "ground_crack_disc",
+   "shape": "disc",
+   "material": "SmoothPlastic",
+   "color": "ink_black",
+   "scale": [
+    [
+     0.0,
+     [
+      13.5,
+      1.0,
+      13.5
+     ]
+    ],
+    [
+     0.2,
+     [
+      12.0,
+      1.0,
+      12.0
+     ]
+    ],
+    [
+     0.85,
+     [
+      7.5,
+      1.0,
+      7.5
+     ]
+    ],
+    [
+     1.0,
+     [
+      5.0,
+      1.0,
+      5.0
+     ]
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.8
+    ],
+    [
+     0.1,
+     0.24
+    ],
+    [
+     0.85,
+     0.28
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ],
+   "glow": 0.0
+  },
+  {
+   "name": "b1_claw_pressure_torus_ground",
+   "kind": "mesh",
+   "beat": "1",
+   "at": 0.0,
+   "life": 0.82,
+   "point": "ground_rim",
+   "shell": "shockwave_torus",
+   "shape": "torus",
+   "material": "Neon",
+   "texture": "claw_rake_streak",
+   "surface": 1,
+   "color": [
+    [
+     0.0,
+     "ember"
+    ],
+    [
+     0.45,
+     "scarlet"
+    ],
+    [
+     0.88,
+     "bone"
+    ],
+    [
+     1.0,
+     "scarlet"
+    ]
+   ],
+   "uvScroll": [
+    1.8,
+    0.0
+   ],
+   "spin": [
+    [
+     0.0,
+     [
+      0,
+      150,
+      0
+     ]
+    ],
+    [
+     0.85,
+     [
+      0,
+      440,
+      0
+     ]
+    ],
+    [
+     1.0,
+     [
+      0,
+      580,
+      0
+     ]
+    ]
+   ],
+   "scale": [
+    [
+     0.0,
+     [
+      14.8,
+      1.8,
+      14.8
+     ]
+    ],
+    [
+     0.18,
+     [
+      12.6,
+      2.0,
+      12.6
+     ]
+    ],
+    [
+     0.75,
+     [
+      7.0,
+      1.6,
+      7.0
+     ]
+    ],
+    [
+     1.0,
+     [
+      3.0,
+      1.0,
+      3.0
+     ]
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.8
+    ],
+    [
+     0.09,
+     0.14
+    ],
+    [
+     0.85,
+     0.1
+    ],
+    [
+     1.0,
+     0.9
+    ]
+   ]
+  },
+  {
+   "name": "b1_claw_pressure_torus_mid",
+   "kind": "mesh",
+   "beat": "1",
+   "at": 0.02,
+   "life": 0.8,
+   "point": "claw_center",
+   "rotate": [
+    16,
+    0,
+    -14
+   ],
+   "shell": "shockwave_torus",
+   "shape": "torus",
+   "material": "Neon",
+   "texture": "claw_rake_streak",
+   "surface": 1,
+   "color": [
+    [
+     0.0,
+     "scarlet"
+    ],
+    [
+     0.55,
+     "ember"
+    ],
+    [
+     0.9,
+     "bone"
+    ],
+    [
+     1.0,
+     "scarlet"
+    ]
+   ],
+   "uvScroll": [
+    -2.2,
+    0.0
+   ],
+   "spin": [
+    0,
+    -320,
+    0
+   ],
+   "scale": [
+    [
+     0.0,
+     [
+      10.5,
+      1.4,
+      10.5
+     ]
+    ],
+    [
+     0.18,
+     [
+      8.6,
+      1.6,
+      8.6
+     ]
+    ],
+    [
+     0.82,
+     [
+      4.2,
+      1.2,
+      4.2
+     ]
+    ],
+    [
+     1.0,
+     [
+      2.0,
+      0.7,
+      2.0
+     ]
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.82
+    ],
+    [
+     0.1,
+     0.18
+    ],
+    [
+     0.85,
+     0.14
+    ],
+    [
+     1.0,
+     0.9
+    ]
+   ]
+  },
+  {
+   "name": "b1_ground_suction_ring",
+   "kind": "mesh",
+   "beat": "1",
+   "at": 0.0,
+   "life": 0.82,
+   "point": "ground",
+   "shell": "shockwave_ring",
+   "shape": "ring",
+   "material": "Neon",
+   "texture": "claw_rake_streak",
+   "surface": 1,
+   "edgeFade": 0.18,
+   "color": [
+    [
+     0.0,
+     "ember"
+    ],
+    [
+     0.5,
+     "scarlet"
+    ],
+    [
+     0.9,
+     "bone"
+    ],
+    [
+     1.0,
+     "scarlet"
+    ]
+   ],
+   "uvScroll": [
+    -1.8,
+    0.0
+   ],
+   "spin": [
+    0,
+    -200,
+    0
+   ],
+   "scale": [
+    [
+     0.0,
+     [
+      15.5,
+      1.0,
+      15.5
+     ]
+    ],
+    [
+     0.2,
+     [
+      13.2,
+      1.0,
+      13.2
+     ]
+    ],
+    [
+     0.85,
+     [
+      6.5,
+      1.0,
+      6.5
+     ]
+    ],
+    [
+     1.0,
+     [
+      3.2,
+      1.0,
+      3.2
+     ]
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.82
+    ],
+    [
+     0.1,
+     0.18
+    ],
+    [
+     0.84,
+     0.14
+    ],
+    [
+     1.0,
+     0.9
+    ]
+   ]
+  },
+  {
+   "name": "b1_feral_crouch_ribbon",
+   "kind": "mesh",
+   "beat": "1",
+   "at": 0.03,
+   "life": 0.8,
+   "point": "ground_hi",
+   "shell": "wind_ribbon_wrap",
+   "shape": "spiral",
+   "material": "Neon",
+   "texture": "claw_rake_streak",
+   "surface": 1,
+   "color": [
+    [
+     0.0,
+     "ember"
+    ],
+    [
+     0.48,
+     "scarlet"
+    ],
+    [
+     0.9,
+     "bone"
+    ],
+    [
+     1.0,
+     "ember"
+    ]
+   ],
+   "uvScroll": [
+    2.4,
+    0.0
+   ],
+   "spin": [
+    0,
+    360,
+    0
+   ],
+   "scale": [
+    [
+     0.0,
+     [
+      10.8,
+      7.2,
+      10.8
+     ]
+    ],
+    [
+     0.55,
+     [
+      7.4,
+      6.2,
+      7.4
+     ]
+    ],
+    [
+     1.0,
+     [
+      4.0,
+      4.8,
+      4.0
+     ]
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.82
+    ],
+    [
+     0.14,
+     0.2
+    ],
+    [
+     0.85,
+     0.16
+    ],
+    [
+     1.0,
+     0.92
+    ]
+   ]
+  },
+  {
+   "name": "b1_crouch_ink_shred_cards",
+   "kind": "mesh",
+   "shape": "cards",
+   "params": {
+    "count": 3,
+    "width": 1.0,
+    "height": 1.0
+   },
+   "texture": "dissolve_ink_shred_fb",
+   "surface": 1,
+   "flipbook": {
+    "layout": "4x4",
+    "mode": "OneShot",
+    "fps": 18
+   },
+   "material": "SmoothPlastic",
+   "point": [
+    0.0,
+    4.6,
+    0.0
+   ],
+   "rotate": [
+    10.0,
+    20.0,
+    -8.0
+   ],
+   "at": 0.05,
+   "life": 0.76,
+   "scale": [
+    [
+     0.0,
+     [
+      3.675,
+      2.625,
+      3.675
+     ]
+    ],
+    [
+     0.22,
+     [
+      10.5,
+      7.5,
+      10.5
+     ]
+    ],
+    [
+     1.0,
+     [
+      12.39,
+      8.85,
+      12.39
+     ]
+    ]
+   ],
+   "color": "scarlet",
+   "glow": 0.0,
+   "edgeFade": 0.12,
+   "povTilt": 0.22,
+   "transparency": [
+    [
+     0.0,
+     0.15
+    ],
+    [
+     0.15,
+     0.0
+    ],
+    [
+     0.85,
+     0.12
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ],
+   "beat": "1"
+  },
+  {
+   "name": "b1_predator_glint_cards",
+   "kind": "mesh",
+   "beat": "1",
+   "at": 0.04,
+   "life": 0.78,
+   "point": "claw_center",
+   "shape": "cards",
+   "params": {
+    "count": 3,
+    "width": 1.0,
+    "height": 1.0
+   },
+   "material": "Neon",
+   "texture": "pulsar_core_flare_fb",
+   "surface": 1,
+   "flipbook": {
+    "layout": "4x4",
+    "mode": "Loop",
+    "fps": 18
+   },
+   "color": [
+    [
+     0.0,
+     "scarlet"
+    ],
+    [
+     0.4,
+     "bone"
+    ],
+    [
+     0.8,
+     "scarlet"
+    ],
+    [
+     1.0,
+     "bone"
+    ]
+   ],
+   "spin": [
+    8,
+    65,
+    -6
+   ],
+   "scale": [
+    [
+     0.0,
+     [
+      4.0,
+      1.8,
+      4.0
+     ]
+    ],
+    [
+     0.18,
+     [
+      10.5,
+      3.2,
+      10.5
+     ]
+    ],
+    [
+     0.75,
+     [
+      8.5,
+      2.6,
+      8.5
+     ]
+    ],
+    [
+     1.0,
+     [
+      13.0,
+      2.2,
+      13.0
+     ]
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.75
+    ],
+    [
+     0.12,
+     0.14
+    ],
+    [
+     0.85,
+     0.14
+    ],
+    [
+     1.0,
+     0.85
+    ]
+   ]
+  },
+  {
+   "name": "b1_claw_glint_beam",
+   "kind": "beam",
+   "beat": "1",
+   "at": 0.05,
+   "life": 0.74,
+   "from": "glint_l",
+   "to": "glint_r",
+   "texture": "claw_rake_streak",
+   "textureSpeed": 2.8,
+   "textureLength": 12.0,
+   "grow": 0.08,
+   "width": [
+    [
+     0.0,
+     0.3
+    ],
+    [
+     0.18,
+     1.8
+    ],
+    [
+     0.7,
+     1.2
+    ],
+    [
+     0.92,
+     2.3
+    ],
+    [
+     1.0,
+     0.1
+    ]
+   ],
+   "taper": [
+    0.15,
+    0.15
+   ],
+   "color": [
+    [
+     0.0,
+     "scarlet"
+    ],
+    [
+     0.4,
+     "bone"
+    ],
+    [
+     0.8,
+     "scarlet"
+    ],
+    [
+     1.0,
+     "bone"
+    ]
+   ],
+   "lightEmission": 0.85,
+   "brightness": 1.12,
+   "fade": [
+    [
+     0.0,
+     0.7
+    ],
+    [
+     0.14,
+     0.1
+    ],
+    [
+     0.85,
+     0.16
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ],
+   "softEnds": 0.16
+  },
+  {
+   "name": "b1_inward_pressure_sparks",
+   "kind": "sprite",
+   "beat": "1",
+   "at": 0.0,
+   "for": 0.78,
+   "rate": 80,
+   "point": "claw_center",
+   "texture": "spark",
+   "shape": {
+    "type": "Sphere",
+    "size": [
+     17.0,
+     9.0,
+     17.0
+    ],
+    "style": "Surface",
+    "inOut": "Inward"
+   },
+   "speed": [
+    12.0,
+    22.0
+   ],
+   "lifetime": [
+    0.38,
+    0.64
+   ],
+   "drag": 0.4,
+   "orientation": "VelocityParallel",
+   "squash": [
+    [
+     0.0,
+     0.5
+    ],
+    [
+     0.45,
+     1.4
+    ],
+    [
+     1.0,
+     0.2
+    ]
+   ],
+   "size": [
+    [
+     0.0,
+     0.26
+    ],
+    [
+     0.35,
+     0.95
+    ],
+    [
+     1.0,
+     0.14
+    ]
+   ],
+   "color": [
+    [
+     0.0,
+     "ember"
+    ],
+    [
+     0.45,
+     "scarlet"
+    ],
+    [
+     0.85,
+     "bone"
+    ],
+    [
+     1.0,
+     "scarlet"
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.78
+    ],
+    [
+     0.18,
+     0.1
+    ],
+    [
+     0.84,
+     0.18
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ],
+   "lightEmission": 0.9,
+   "brightness": 1.12
+  },
+  {
+   "name": "b1_crouch_orbit_swarm",
+   "kind": "swarm",
+   "beat": "1",
+   "at": 0.02,
+   "life": 0.8,
+   "spawn": 0.2,
+   "count": 46,
+   "point": "claw_center",
+   "radius": 10.5,
+   "speed": [
+    2.0,
+    4.0
+   ],
+   "lifetime": [
+    0.6,
+    0.78
+   ],
+   "drag": 0.7,
+   "attract": {
+    "point": "claw_center",
+    "strength": [
+     [
+      0.0,
+      18
+     ],
+     [
+      0.7,
+      40
+     ],
+     [
+      1.0,
+      64
+     ]
+    ],
+    "swirl": [
+     [
+      0.0,
+      30
+     ],
+     [
+      1.0,
+      58
+     ]
+    ]
+   },
+   "size": [
+    [
+     0.0,
+     0.36
+    ],
+    [
+     0.45,
+     0.48
+    ],
+    [
+     1.0,
+     0.24
+    ]
+   ],
+   "color": [
+    [
+     0.0,
+     "ember"
+    ],
+    [
+     0.55,
+     "scarlet"
+    ],
+    [
+     1.0,
+     "bone"
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.7
+    ],
+    [
+     0.18,
+     0.1
+    ],
+    [
+     0.85,
+     0.18
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ]
+  },
+  {
+   "name": "b1_crouch_dust_lit",
+   "kind": "sprite",
+   "beat": "1",
+   "at": 0.04,
+   "count": 2,
+   "point": "ground",
+   "orientation": "FacingCameraWorldUp",
+   "groundLift": 3.0,
+   "texture": "magic_shock_cloud_fb",
+   "lit": {
+    "top": "magic_shock_cloud_fb_lit_top",
+    "left": "magic_shock_cloud_fb_lit_left",
+    "right": "magic_shock_cloud_fb_lit_right",
+    "back": "magic_shock_cloud_fb_lit_back",
+    "front": "magic_shock_cloud_fb_lit_front"
+   },
+   "flipbook": {
+    "layout": "4x4",
+    "mode": "OneShot",
+    "fps": 14
+   },
+   "lifetime": 0.84,
+   "speed": [
+    0.8,
+    1.8
+   ],
+   "spread": 70,
+   "drag": 1.6,
+   "acceleration": [
+    0,
+    1.2,
+    0
+   ],
+   "size": [
+    [
+     0.0,
+     6.5
+    ],
+    [
+     0.5,
+     11.5
+    ],
+    [
+     1.0,
+     13.5
+    ]
+   ],
+   "rotation": [
+    0,
+    360
+   ],
+   "rotSpeed": [
+    -18,
+    18
+   ],
+   "color": [
+    [
+     0.0,
+     "ember"
+    ],
+    [
+     0.45,
+     "charcoal"
+    ],
+    [
+     1.0,
+     "ink_black"
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.72
+    ],
+    [
+     0.2,
+     0.32
+    ],
+    [
+     0.78,
+     0.6
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ],
+   "lightEmission": 0.22,
+   "lightInfluence": 0.35,
+   "brightness": 1.12
+  },
+  {
+   "name": "b1_crouch_dust_ring",
+   "kind": "sprite",
+   "beat": "1",
+   "at": 0.04,
+   "count": 10,
+   "point": "ground",
+   "orientation": "FacingCameraWorldUp",
+   "groundLift": 2.4,
+   "texture": "magic_shock_cloud_fb",
+   "flipbook": {
+    "layout": "4x4",
+    "mode": "OneShot",
+    "fps": 14,
+    "startRandom": true
+   },
+   "shape": {
+    "type": "Disc",
+    "size": [
+     14.5,
+     0.6,
+     14.5
+    ],
+    "inOut": "Inward"
+   },
+   "lifetime": [
+    0.68,
+    0.86
+   ],
+   "speed": [
+    3.5,
+    7.0
+   ],
+   "spread": 25,
+   "drag": 2.0,
+   "acceleration": [
+    0,
+    1.2,
+    0
+   ],
+   "size": [
+    [
+     0.0,
+     3.8
+    ],
+    [
+     0.5,
+     6.8
+    ],
+    [
+     1.0,
+     8.2
+    ]
+   ],
+   "rotation": [
+    0,
+    360
+   ],
+   "rotSpeed": [
+    -24,
+    24
+   ],
+   "color": [
+    [
+     0.0,
+     "ember"
+    ],
+    [
+     0.45,
+     "charcoal"
+    ],
+    [
+     1.0,
+     "ink_black"
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.76
+    ],
+    [
+     0.22,
+     0.38
+    ],
+    [
+     0.78,
+     0.66
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ],
+   "lightEmission": 0.2,
+   "brightness": 1.08
+  },
+  {
+   "name": "b1_crouch_fov_pull",
+   "kind": "fov",
+   "beat": "1",
+   "at": 0.24,
+   "life": 0.54,
+   "delta": [
+    [
+     0.0,
+     0.0
+    ],
+    [
+     0.75,
+     -5.0
+    ],
+    [
+     1.0,
+     -6.2
+    ]
+   ]
+  },
+  {
+   "name": "b1_crouch_light",
+   "kind": "light",
+   "beat": "1",
+   "at": 0.0,
+   "life": 0.8,
+   "point": "claw_center",
+   "color": [
+    [
+     0.0,
+     "ember"
+    ],
+    [
+     0.55,
+     "scarlet"
+    ],
+    [
+     1.0,
+     "bone"
+    ]
+   ],
+   "range": [
+    [
+     0.0,
+     22
+    ],
+    [
+     0.6,
+     36
+    ],
+    [
+     1.0,
+     28
+    ]
+   ],
+   "brightness": [
+    [
+     0.0,
+     1.2
+    ],
+    [
+     0.6,
+     3.4
+    ],
+    [
+     1.0,
+     2.2
+    ]
+   ]
+  },
+  {
+   "name": "b2_claw_lr_ink_shadow",
+   "kind": "mesh",
+   "beat": "2",
+   "at": 0.8,
+   "life": 0.62,
+   "point": "claw_lo",
+   "rotate": [
+    20,
+    -38,
+    -22
+   ],
+   "shell": "claw_rake_triple",
+   "shape": "arc",
+   "material": "SmoothPlastic",
+   "texture": "claw_rake_streak",
+   "surface": 1,
+   "edgeFade": 0.14,
+   "povTilt": 0.22,
+   "color": "ink_black",
+   "outline": "scarlet",
+   "outlineWidth": 0.075,
+   "uvScroll": [
+    3.2,
+    0.0
+   ],
+   "spin": [
+    [
+     0.0,
+     [
+      0,
+      520,
+      0
+     ]
+    ],
+    [
+     0.5,
+     [
+      0,
+      310,
+      0
+     ]
+    ],
+    [
+     1.0,
+     [
+      0,
+      90,
+      0
+     ]
+    ]
+   ],
+   "scale": [
+    [
+     0.0,
+     [
+      10.5,
+      4.2,
+      10.5
+     ]
+    ],
+    [
+     0.06,
+     [
+      15.8,
+      6.2,
+      15.8
+     ]
+    ],
+    [
+     0.64,
+     [
+      16.8,
+      5.6,
+      16.8
+     ]
+    ],
+    [
+     1.0,
+     [
+      13.5,
+      2.2,
+      13.5
+     ]
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.22
+    ],
+    [
+     0.08,
+     0.04
+    ],
+    [
+     0.74,
+     0.18
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ],
+   "glow": 0.0
+  },
+  {
+   "name": "b2_claw_lr_scarlet_primary",
+   "kind": "mesh",
+   "beat": "2",
+   "at": 0.8,
+   "life": 0.62,
+   "point": "claw_center",
+   "rotate": [
+    22,
+    -32,
+    -20
+   ],
+   "shell": "claw_rake_triple",
+   "shape": "arc",
+   "material": "Neon",
+   "texture": "claw_rake_streak",
+   "surface": 1,
+   "edgeFade": 0.16,
+   "povTilt": 0.24,
+   "color": [
+    [
+     0.0,
+     "bone"
+    ],
+    [
+     0.22,
+     "scarlet"
+    ],
+    [
+     0.68,
+     "ember"
+    ],
+    [
+     1.0,
+     "ink_black"
+    ]
+   ],
+   "uvScroll": [
+    3.8,
+    0.0
+   ],
+   "spin": [
+    [
+     0.0,
+     [
+      0,
+      560,
+      10
+     ]
+    ],
+    [
+     0.5,
+     [
+      0,
+      340,
+      5
+     ]
+    ],
+    [
+     1.0,
+     [
+      0,
+      110,
+      0
+     ]
+    ]
+   ],
+   "scale": [
+    [
+     0.0,
+     [
+      10.0,
+      3.8,
+      10.0
+     ]
+    ],
+    [
+     0.06,
+     [
+      15.2,
+      5.8,
+      15.2
+     ]
+    ],
+    [
+     0.62,
+     [
+      16.2,
+      5.2,
+      16.2
+     ]
+    ],
+    [
+     1.0,
+     [
+      13.0,
+      2.0,
+      13.0
+     ]
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.2
+    ],
+    [
+     0.06,
+     0.05
+    ],
+    [
+     0.74,
+     0.18
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ]
+  },
+  {
+   "name": "b2_claw_rl_ink_shadow",
+   "kind": "mesh",
+   "beat": "2",
+   "at": 0.9,
+   "life": 0.56,
+   "point": "claw_hi",
+   "rotate": [
+    -24,
+    46,
+    24
+   ],
+   "shell": "claw_rake_triple",
+   "shape": "arc",
+   "material": "SmoothPlastic",
+   "texture": "claw_rake_streak",
+   "surface": 1,
+   "edgeFade": 0.14,
+   "povTilt": 0.22,
+   "color": "ink_black",
+   "outline": "scarlet",
+   "outlineWidth": 0.075,
+   "uvScroll": [
+    -3.4,
+    0.0
+   ],
+   "spin": [
+    [
+     0.0,
+     [
+      0,
+      -540,
+      -10
+     ]
+    ],
+    [
+     0.5,
+     [
+      0,
+      -320,
+      -4
+     ]
+    ],
+    [
+     1.0,
+     [
+      0,
+      -90,
+      0
+     ]
+    ]
+   ],
+   "scale": [
+    [
+     0.0,
+     [
+      10.0,
+      4.0,
+      10.0
+     ]
+    ],
+    [
+     0.06,
+     [
+      15.4,
+      6.0,
+      15.4
+     ]
+    ],
+    [
+     0.64,
+     [
+      16.4,
+      5.4,
+      16.4
+     ]
+    ],
+    [
+     1.0,
+     [
+      13.0,
+      2.0,
+      13.0
+     ]
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.24
+    ],
+    [
+     0.08,
+     0.04
+    ],
+    [
+     0.74,
+     0.2
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ],
+   "glow": 0.0
+  },
+  {
+   "name": "b2_claw_rl_scarlet_primary",
+   "kind": "mesh",
+   "beat": "2",
+   "at": 0.9,
+   "life": 0.56,
+   "point": "claw_hi",
+   "rotate": [
+    -22,
+    42,
+    22
+   ],
+   "shell": "claw_rake_triple",
+   "shape": "arc",
+   "material": "Neon",
+   "texture": "claw_rake_streak",
+   "surface": 1,
+   "edgeFade": 0.16,
+   "povTilt": 0.24,
+   "color": [
+    [
+     0.0,
+     "bone"
+    ],
+    [
+     0.24,
+     "scarlet"
+    ],
+    [
+     0.7,
+     "ember"
+    ],
+    [
+     1.0,
+     "ink_black"
+    ]
+   ],
+   "uvScroll": [
+    -4.0,
+    0.0
+   ],
+   "spin": [
+    [
+     0.0,
+     [
+      0,
+      -580,
+      -12
+     ]
+    ],
+    [
+     0.5,
+     [
+      0,
+      -360,
+      -6
+     ]
+    ],
+    [
+     1.0,
+     [
+      0,
+      -110,
+      0
+     ]
+    ]
+   ],
+   "scale": [
+    [
+     0.0,
+     [
+      9.8,
+      3.8,
+      9.8
+     ]
+    ],
+    [
+     0.06,
+     [
+      14.8,
+      5.6,
+      14.8
+     ]
+    ],
+    [
+     0.64,
+     [
+      15.8,
+      5.0,
+      15.8
+     ]
+    ],
+    [
+     1.0,
+     [
+      12.5,
+      1.8,
+      12.5
+     ]
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.2
+    ],
+    [
+     0.06,
+     0.05
+    ],
+    [
+     0.74,
+     0.2
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ]
+  },
+  {
+   "name": "b2_claw_horizontal_bone_edge",
+   "kind": "mesh",
+   "beat": "2",
+   "at": 0.86,
+   "life": 0.58,
+   "point": "claw_center",
+   "rotate": [
+    6,
+    -15,
+    -6
+   ],
+   "shell": "slash_double_arc",
+   "shape": "arc",
+   "material": "Neon",
+   "texture": "claw_rake_streak",
+   "surface": 1,
+   "edgeFade": 0.16,
+   "povTilt": 0.24,
+   "color": [
+    [
+     0.0,
+     "bone"
+    ],
+    [
+     0.35,
+     "scarlet"
+    ],
+    [
+     0.78,
+     "ember"
+    ],
+    [
+     1.0,
+     "ink_black"
+    ]
+   ],
+   "uvScroll": [
+    4.2,
+    0.0
+   ],
+   "spin": [
+    0,
+    620,
+    8
+   ],
+   "scale": [
+    [
+     0.0,
+     [
+      9.5,
+      3.0,
+      9.5
+     ]
+    ],
+    [
+     0.08,
+     [
+      15.6,
+      4.4,
+      15.6
+     ]
+    ],
+    [
+     0.64,
+     [
+      16.6,
+      3.8,
+      16.6
+     ]
+    ],
+    [
+     1.0,
+     [
+      12.5,
+      1.4,
+      12.5
+     ]
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.24
+    ],
+    [
+     0.08,
+     0.08
+    ],
+    [
+     0.74,
+     0.24
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ]
+  },
+  {
+   "name": "b2_claw_wake_torus_3d",
+   "kind": "mesh",
+   "beat": "2",
+   "at": 0.84,
+   "life": 0.56,
+   "point": "claw_center",
+   "rotate": [
+    8,
+    0,
+    -8
+   ],
+   "shell": "shockwave_torus",
+   "shape": "torus",
+   "material": "Neon",
+   "texture": "claw_rake_streak",
+   "surface": 1,
+   "color": [
+    [
+     0.0,
+     "scarlet"
+    ],
+    [
+     0.48,
+     "ember"
+    ],
+    [
+     0.85,
+     "charcoal"
+    ],
+    [
+     1.0,
+     "ink_black"
+    ]
+   ],
+   "uvScroll": [
+    3.0,
+    0.0
+   ],
+   "spin": [
+    0,
+    410,
+    0
+   ],
+   "scale": [
+    [
+     0.0,
+     [
+      6.5,
+      1.6,
+      6.5
+     ]
+    ],
+    [
+     0.14,
+     [
+      14.4,
+      2.4,
+      14.4
+     ]
+    ],
+    [
+     0.7,
+     [
+      15.8,
+      2.0,
+      15.8
+     ]
+    ],
+    [
+     1.0,
+     [
+      17.0,
+      0.8,
+      17.0
+     ]
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.4
+    ],
+    [
+     0.12,
+     0.16
+    ],
+    [
+     0.74,
+     0.34
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ]
+  },
+  {
+   "name": "b2_ink_shred_cards_a",
+   "kind": "mesh",
+   "shape": "cards",
+   "params": {
+    "count": 3,
+    "width": 1.0,
+    "height": 1.0
+   },
+   "texture": "dissolve_ink_shred_fb",
+   "surface": 1,
+   "flipbook": {
+    "layout": "4x4",
+    "mode": "OneShot",
+    "fps": 20
+   },
+   "material": "SmoothPlastic",
+   "point": [
+    0.0,
+    4.8,
+    0.0
+   ],
+   "rotate": [
+    18.0,
+    30.0,
+    -14.0
+   ],
+   "at": 0.84,
+   "life": 0.62,
+   "scale": [
+    [
+     0.0,
+     [
+      5.775,
+      4.025,
+      5.775
+     ]
+    ],
+    [
+     0.22,
+     [
+      16.5,
+      11.5,
+      16.5
+     ]
+    ],
+    [
+     1.0,
+     [
+      19.47,
+      13.57,
+      19.47
+     ]
+    ]
+   ],
+   "color": "white",
+   "glow": 0.0,
+   "edgeFade": 0.12,
+   "povTilt": 0.22,
+   "transparency": [
+    [
+     0.0,
+     0.15
+    ],
+    [
+     0.15,
+     0.0
+    ],
+    [
+     0.85,
+     0.12
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ],
+   "beat": "2"
+  },
+  {
+   "name": "b2_ink_shred_cards_b",
+   "kind": "mesh",
+   "shape": "cards",
+   "params": {
+    "count": 3,
+    "width": 1.0,
+    "height": 1.0
+   },
+   "texture": "dissolve_ink_shred_fb",
+   "surface": 1,
+   "flipbook": {
+    "layout": "4x4",
+    "mode": "OneShot",
+    "fps": 20
+   },
+   "material": "Neon",
+   "point": [
+    0.0,
+    5.6,
+    0.0
+   ],
+   "rotate": [
+    -20.0,
+    -45.0,
+    18.0
+   ],
+   "at": 0.94,
+   "life": 0.56,
+   "scale": [
+    [
+     0.0,
+     [
+      5.425,
+      3.675,
+      5.425
+     ]
+    ],
+    [
+     0.22,
+     [
+      15.5,
+      10.5,
+      15.5
+     ]
+    ],
+    [
+     1.0,
+     [
+      18.29,
+      12.39,
+      18.29
+     ]
+    ]
+   ],
+   "color": "scarlet",
+   "glow": 0.95,
+   "edgeFade": 0.12,
+   "povTilt": 0.22,
+   "transparency": [
+    [
+     0.0,
+     0.15
+    ],
+    [
+     0.15,
+     0.0
+    ],
+    [
+     0.85,
+     0.12
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ],
+   "beat": "2"
+  },
+  {
+   "name": "b2_ink_shred_trail_sprites",
+   "kind": "sprite",
+   "beat": "2",
+   "at": 0.84,
+   "for": 0.52,
+   "rate": 24,
+   "point": "claw_center",
+   "orientation": "VelocityParallel",
+   "texture": "dissolve_ink_shred_fb",
+   "flipbook": {
+    "layout": "4x4",
+    "mode": "OneShot",
+    "fps": 22,
+    "startRandom": true
+   },
+   "shape": {
+    "type": "Disc",
+    "size": [
+     22.0,
+     3.0,
+     22.0
+    ],
+    "inOut": "Outward"
+   },
+   "speed": [
+    10.0,
+    22.0
+   ],
+   "lifetime": [
+    0.36,
+    0.58
+   ],
+   "drag": 2.2,
+   "size": [
+    [
+     0.0,
+     3.8
+    ],
+    [
+     0.35,
+     7.6
+    ],
+    [
+     1.0,
+     8.8
+    ]
+   ],
+   "rotation": [
+    0,
+    360
+   ],
+   "rotSpeed": [
+    -45,
+    45
+   ],
+   "color": [
+    [
+     0.0,
+     "white"
+    ],
+    [
+     0.45,
+     "scarlet"
+    ],
+    [
+     1.0,
+     "charcoal"
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.25
+    ],
+    [
+     0.2,
+     0.08
+    ],
+    [
+     0.75,
+     0.35
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ],
+   "lightEmission": 0.16,
+   "brightness": 1.05
+  },
+  {
+   "name": "b2_claw_ink_ribbon_wrap",
+   "kind": "mesh",
+   "beat": "2",
+   "at": 0.82,
+   "life": 0.6,
+   "point": "ground_hi",
+   "shell": "wind_ribbon_wrap",
+   "shape": "spiral",
+   "material": "Neon",
+   "texture": "claw_rake_streak",
+   "surface": 1,
+   "color": [
+    [
+     0.0,
+     "scarlet"
+    ],
+    [
+     0.45,
+     "ember"
+    ],
+    [
+     0.85,
+     "charcoal"
+    ],
+    [
+     1.0,
+     "ink_black"
+    ]
+   ],
+   "uvScroll": [
+    3.4,
+    0.0
+   ],
+   "spin": [
+    0,
+    440,
+    0
+   ],
+   "scale": [
+    [
+     0.0,
+     [
+      6.0,
+      4.5,
+      6.0
+     ]
+    ],
+    [
+     0.16,
+     [
+      13.8,
+      10.0,
+      13.8
+     ]
+    ],
+    [
+     0.72,
+     [
+      15.0,
+      11.2,
+      15.0
+     ]
+    ],
+    [
+     1.0,
+     [
+      11.5,
+      6.5,
+      11.5
+     ]
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.42
+    ],
+    [
+     0.12,
+     0.18
+    ],
+    [
+     0.74,
+     0.36
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ]
+  },
+  {
+   "name": "b2_claw_wake_beam_0",
+   "kind": "beam",
+   "beat": "2",
+   "at": 0.82,
+   "life": 0.5,
+   "from": "cut_a1",
+   "to": "cut_a2",
+   "texture": "claw_rake_streak",
+   "textureSpeed": -4.8,
+   "textureLength": 10.0,
+   "grow": 0.04,
+   "width": [
+    [
+     0.0,
+     0.6
+    ],
+    [
+     0.14,
+     2.5
+    ],
+    [
+     0.68,
+     1.6
+    ],
+    [
+     1.0,
+     0.05
+    ]
+   ],
+   "taper": [
+    0.22,
+    0.22
+   ],
+   "color": "bone",
+   "lightEmission": 0.84,
+   "brightness": 1.12,
+   "fade": [
+    [
+     0.0,
+     0.2
+    ],
+    [
+     0.1,
+     0.06
+    ],
+    [
+     0.75,
+     0.24
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ],
+   "softEnds": 0.12
+  },
+  {
+   "name": "b2_claw_wake_beam_1",
+   "kind": "beam",
+   "beat": "2",
+   "at": 0.9099999999999999,
+   "life": 0.5,
+   "from": "cut_b1",
+   "to": "cut_b2",
+   "texture": "claw_rake_streak",
+   "textureSpeed": -4.8,
+   "textureLength": 10.0,
+   "grow": 0.04,
+   "width": [
+    [
+     0.0,
+     0.6
+    ],
+    [
+     0.14,
+     2.5
+    ],
+    [
+     0.68,
+     1.6
+    ],
+    [
+     1.0,
+     0.05
+    ]
+   ],
+   "taper": [
+    0.22,
+    0.22
+   ],
+   "color": "scarlet",
+   "lightEmission": 0.84,
+   "brightness": 1.12,
+   "fade": [
+    [
+     0.0,
+     0.2
+    ],
+    [
+     0.1,
+     0.06
+    ],
+    [
+     0.75,
+     0.24
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ],
+   "softEnds": 0.12
+  },
+  {
+   "name": "b2_claw_spray_sparks",
+   "kind": "sprite",
+   "beat": "2",
+   "at": 0.82,
+   "for": 0.54,
+   "rate": 90,
+   "point": "claw_center",
+   "texture": "spark",
+   "shape": {
+    "type": "Disc",
+    "size": [
+     26.0,
+     3.0,
+     26.0
+    ],
+    "inOut": "Outward"
+   },
+   "speed": [
+    14.0,
+    28.0
+   ],
+   "lifetime": [
+    0.34,
+    0.6
+   ],
+   "drag": 2.0,
+   "orientation": "VelocityParallel",
+   "squash": [
+    [
+     0.0,
+     0.6
+    ],
+    [
+     0.35,
+     1.5
+    ],
+    [
+     1.0,
+     0.2
+    ]
+   ],
+   "size": [
+    [
+     0.0,
+     0.3
+    ],
+    [
+     0.3,
+     1.12
+    ],
+    [
+     1.0,
+     0.12
+    ]
+   ],
+   "color": [
+    [
+     0.0,
+     "bone"
+    ],
+    [
+     0.35,
+     "scarlet"
+    ],
+    [
+     0.78,
+     "ember"
+    ],
+    [
+     1.0,
+     "charcoal"
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.15
+    ],
+    [
+     0.7,
+     0.24
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ],
+   "lightEmission": 0.92,
+   "brightness": 1.14
+  },
+  {
+   "name": "b2_claw_rake_shake",
+   "kind": "shake",
+   "beat": "2",
+   "at": 0.82,
+   "life": 0.5,
+   "amplitude": [
+    [
+     0.0,
+     0.0
+    ],
+    [
+     0.12,
+     0.92
+    ],
+    [
+     0.55,
+     0.45
+    ],
+    [
+     1.0,
+     0.0
+    ]
+   ],
+   "kick": [
+    1.3,
+    0.45
+   ]
+  },
+  {
+   "name": "b2_claw_rake_lens",
+   "kind": "lens",
+   "beat": "2",
+   "at": 0.82,
+   "life": 0.52,
+   "aberration": [
+    [
+     0.0,
+     0.0
+    ],
+    [
+     0.2,
+     0.18
+    ],
+    [
+     1.0,
+     0.0
+    ]
+   ]
+  },
+  {
+   "name": "b2_claw_rake_light",
+   "kind": "light",
+   "beat": "2",
+   "at": 0.8,
+   "life": 0.56,
+   "point": "claw_center",
+   "color": [
+    [
+     0.0,
+     "bone"
+    ],
+    [
+     0.32,
+     "scarlet"
+    ],
+    [
+     1.0,
+     "ember"
+    ]
+   ],
+   "range": [
+    [
+     0.0,
+     32
+    ],
+    [
+     0.2,
+     52
+    ],
+    [
+     1.0,
+     38
+    ]
+   ],
+   "brightness": [
+    [
+     0.0,
+     2.2
+    ],
+    [
+     0.18,
+     4.4
+    ],
+    [
+     1.0,
+     2.0
+    ]
+   ]
+  },
+  {
+   "name": "b3_bw_ink_impact_freeze",
+   "kind": "impact",
+   "beat": "3",
+   "impactMode": "bw_ink",
+   "at": 1.418,
+   "life": 0.022,
+   "tint": "bone"
+  },
+  {
+   "name": "b3_rend_screen_punch",
+   "kind": "screen",
+   "beat": "3",
+   "at": 1.405,
+   "life": 0.1,
+   "brightness": [
+    [
+     0.0,
+     0.1
+    ],
+    [
+     0.5,
+     0.04
+    ],
+    [
+     1.0,
+     0.0
+    ]
+   ],
+   "contrast": [
+    [
+     0.0,
+     0.3
+    ],
+    [
+     0.5,
+     0.15
+    ],
+    [
+     1.0,
+     0.0
+    ]
+   ],
+   "saturation": [
+    [
+     0.0,
+     0.24
+    ],
+    [
+     0.6,
+     0.1
+    ],
+    [
+     1.0,
+     0.0
+    ]
+   ],
+   "bloom": [
+    [
+     0.0,
+     0.34
+    ],
+    [
+     0.5,
+     0.16
+    ],
+    [
+     1.0,
+     0.0
+    ]
+   ],
+   "tint": "scarlet",
+   "tintAmount": [
+    [
+     0.0,
+     0.14
+    ],
+    [
+     1.0,
+     0.0
+    ]
+   ]
+  },
+  {
+   "name": "b3_rend_fov_punch",
+   "kind": "fov",
+   "beat": "3",
+   "at": 1.38,
+   "life": 0.8,
+   "delta": [
+    [
+     0.0,
+     0.0
+    ],
+    [
+     0.06,
+     11.2
+    ],
+    [
+     0.36,
+     3.8
+    ],
+    [
+     1.0,
+     0.0
+    ]
+   ]
+  },
+  {
+   "name": "b3_rend_kick_shake",
+   "kind": "shake",
+   "beat": "3",
+   "at": 1.38,
+   "life": 0.86,
+   "amplitude": [
+    [
+     0.0,
+     0.0
+    ],
+    [
+     0.05,
+     1.6
+    ],
+    [
+     0.32,
+     0.75
+    ],
+    [
+     0.72,
+     0.22
+    ],
+    [
+     1.0,
+     0.0
+    ]
+   ],
+   "kick": [
+    1.85,
+    -1.1
+   ]
+  },
+  {
+   "name": "b3_rend_lens_speedlines",
+   "kind": "lens",
+   "beat": "3",
+   "at": 1.38,
+   "life": 0.88,
+   "point": "claw_center",
+   "aberration": [
+    [
+     0.0,
+     0.24
+    ],
+    [
+     0.28,
+     0.1
+    ],
+    [
+     1.0,
+     0.0
+    ]
+   ],
+   "zoom": [
+    [
+     0.0,
+     0.44
+    ],
+    [
+     0.24,
+     0.2
+    ],
+    [
+     0.62,
+     0.0
+    ],
+    [
+     1.0,
+     0.0
+    ]
+   ],
+   "zoomColor": "scarlet",
+   "flare": {
+    "strength": [
+     [
+      0.0,
+      0.56
+     ],
+     [
+      0.22,
+      0.4
+     ],
+     [
+      0.68,
+      0.14
+     ],
+     [
+      1.0,
+      0.0
+     ]
+    ],
+    "ghosts": 5,
+    "size": 0.15,
+    "streak": 0.68,
+    "squeeze": 1.9,
+    "color": [
+     [
+      0.0,
+      "bone"
+     ],
+     [
+      0.4,
+      "scarlet"
+     ],
+     [
+      1.0,
+      "ember"
+     ]
+    ]
+   }
+  },
+  {
+   "name": "b3_xclaw_a_ink_core",
+   "kind": "mesh",
+   "beat": "3",
+   "at": 1.37,
+   "life": 0.86,
+   "point": "claw_hi",
+   "rotate": [
+    56,
+    26,
+    -18
+   ],
+   "shell": "claw_rake_triple",
+   "shape": "arc",
+   "material": "SmoothPlastic",
+   "texture": "claw_rake_streak",
+   "surface": 1,
+   "edgeFade": 0.14,
+   "povTilt": 0.22,
+   "color": "ink_black",
+   "outline": "scarlet",
+   "outlineWidth": 0.085,
+   "uvScroll": [
+    3.4,
+    0.0
+   ],
+   "spin": [
+    10,
+    210,
+    -8
+   ],
+   "scale": [
+    [
+     0.0,
+     [
+      11.5,
+      4.8,
+      11.5
+     ]
+    ],
+    [
+     0.05,
+     [
+      17.0,
+      7.2,
+      17.0
+     ]
+    ],
+    [
+     0.58,
+     [
+      18.4,
+      6.4,
+      18.4
+     ]
+    ],
+    [
+     1.0,
+     [
+      14.0,
+      2.2,
+      14.0
+     ]
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.14
+    ],
+    [
+     0.05,
+     0.02
+    ],
+    [
+     0.7,
+     0.2
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ],
+   "glow": 0.0
+  },
+  {
+   "name": "b3_xclaw_a_scarlet_edge",
+   "kind": "mesh",
+   "beat": "3",
+   "at": 1.37,
+   "life": 0.86,
+   "point": "claw_hi",
+   "rotate": [
+    54,
+    24,
+    -16
+   ],
+   "shell": "claw_rake_triple",
+   "shape": "arc",
+   "material": "Neon",
+   "texture": "claw_rake_streak",
+   "surface": 1,
+   "edgeFade": 0.16,
+   "povTilt": 0.22,
+   "color": [
+    [
+     0.0,
+     "bone"
+    ],
+    [
+     0.24,
+     "scarlet"
+    ],
+    [
+     0.72,
+     "ember"
+    ],
+    [
+     1.0,
+     "ink_black"
+    ]
+   ],
+   "uvScroll": [
+    3.8,
+    0.0
+   ],
+   "spin": [
+    12,
+    225,
+    -10
+   ],
+   "scale": [
+    [
+     0.0,
+     [
+      11.0,
+      4.4,
+      11.0
+     ]
+    ],
+    [
+     0.05,
+     [
+      16.4,
+      6.8,
+      16.4
+     ]
+    ],
+    [
+     0.58,
+     [
+      17.8,
+      6.0,
+      17.8
+     ]
+    ],
+    [
+     1.0,
+     [
+      13.5,
+      2.0,
+      13.5
+     ]
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.14
+    ],
+    [
+     0.05,
+     0.05
+    ],
+    [
+     0.7,
+     0.22
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ]
+  },
+  {
+   "name": "b3_xclaw_b_ink_core",
+   "kind": "mesh",
+   "beat": "3",
+   "at": 1.37,
+   "life": 0.86,
+   "point": "claw_hi",
+   "rotate": [
+    -56,
+    -26,
+    20
+   ],
+   "shell": "claw_rake_triple",
+   "shape": "arc",
+   "material": "SmoothPlastic",
+   "texture": "claw_rake_streak",
+   "surface": 1,
+   "edgeFade": 0.14,
+   "povTilt": 0.22,
+   "color": "ink_black",
+   "outline": "scarlet",
+   "outlineWidth": 0.085,
+   "uvScroll": [
+    -3.4,
+    0.0
+   ],
+   "spin": [
+    -10,
+    -220,
+    10
+   ],
+   "scale": [
+    [
+     0.0,
+     [
+      11.0,
+      4.6,
+      11.0
+     ]
+    ],
+    [
+     0.05,
+     [
+      16.4,
+      7.0,
+      16.4
+     ]
+    ],
+    [
+     0.58,
+     [
+      17.6,
+      6.2,
+      17.6
+     ]
+    ],
+    [
+     1.0,
+     [
+      13.2,
+      2.2,
+      13.2
+     ]
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.16
+    ],
+    [
+     0.05,
+     0.02
+    ],
+    [
+     0.7,
+     0.22
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ],
+   "glow": 0.0
+  },
+  {
+   "name": "b3_xclaw_b_scarlet_edge",
+   "kind": "mesh",
+   "beat": "3",
+   "at": 1.37,
+   "life": 0.86,
+   "point": "claw_hi",
+   "rotate": [
+    -54,
+    -24,
+    18
+   ],
+   "shell": "claw_rake_triple",
+   "shape": "arc",
+   "material": "Neon",
+   "texture": "claw_rake_streak",
+   "surface": 1,
+   "edgeFade": 0.16,
+   "povTilt": 0.22,
+   "color": [
+    [
+     0.0,
+     "scarlet"
+    ],
+    [
+     0.3,
+     "bone"
+    ],
+    [
+     0.72,
+     "ember"
+    ],
+    [
+     1.0,
+     "ink_black"
+    ]
+   ],
+   "uvScroll": [
+    -3.8,
+    0.0
+   ],
+   "spin": [
+    -12,
+    -235,
+    10
+   ],
+   "scale": [
+    [
+     0.0,
+     [
+      10.6,
+      4.2,
+      10.6
+     ]
+    ],
+    [
+     0.05,
+     [
+      15.8,
+      6.6,
+      15.8
+     ]
+    ],
+    [
+     0.58,
+     [
+      17.0,
+      5.8,
+      17.0
+     ]
+    ],
+    [
+     1.0,
+     [
+      12.8,
+      2.0,
+      12.8
+     ]
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.16
+    ],
+    [
+     0.05,
+     0.06
+    ],
+    [
+     0.7,
+     0.24
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ]
+  },
+  {
+   "name": "b3_rend_horizon_torus",
+   "kind": "mesh",
+   "beat": "3",
+   "at": 1.37,
+   "life": 0.84,
+   "point": "claw_center",
+   "rotate": [
+    8,
+    0,
+    -6
+   ],
+   "shell": "shockwave_torus",
+   "shape": "torus",
+   "material": "Neon",
+   "texture": "claw_rake_streak",
+   "surface": 1,
+   "color": [
+    [
+     0.0,
+     "bone"
+    ],
+    [
+     0.22,
+     "scarlet"
+    ],
+    [
+     0.68,
+     "ember"
+    ],
+    [
+     1.0,
+     "ink_black"
+    ]
+   ],
+   "uvScroll": [
+    3.2,
+    0.0
+   ],
+   "spin": [
+    0,
+    320,
+    0
+   ],
+   "scale": [
+    [
+     0.0,
+     [
+      10.0,
+      2.4,
+      10.0
+     ]
+    ],
+    [
+     0.06,
+     [
+      16.5,
+      3.2,
+      16.5
+     ]
+    ],
+    [
+     0.65,
+     [
+      21.2,
+      2.4,
+      21.2
+     ]
+    ],
+    [
+     1.0,
+     [
+      24.0,
+      0.9,
+      24.0
+     ]
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.14
+    ],
+    [
+     0.06,
+     0.08
+    ],
+    [
+     0.72,
+     0.42
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ]
+  },
+  {
+   "name": "b3_blade_impact_burst_cards_a",
+   "kind": "mesh",
+   "beat": "3",
+   "at": 1.37,
+   "life": 0.88,
+   "point": "claw_center",
+   "shape": "cards",
+   "params": {
+    "count": 3,
+    "width": 1.0,
+    "height": 1.0
+   },
+   "material": "Neon",
+   "texture": "blade_impact_burst_fb",
+   "surface": 1,
+   "flipbook": {
+    "layout": "4x4",
+    "mode": "OneShot",
+    "fps": 17
+   },
+   "color": [
+    [
+     0.0,
+     "bone"
+    ],
+    [
+     0.28,
+     "scarlet"
+    ],
+    [
+     0.72,
+     "ember"
+    ],
+    [
+     1.0,
+     "ink_black"
+    ]
+   ],
+   "spin": [
+    12,
+    72,
+    -10
+   ],
+   "scale": [
+    [
+     0.0,
+     [
+      11.5,
+      11.5,
+      11.5
+     ]
+    ],
+    [
+     0.08,
+     [
+      19.8,
+      19.8,
+      19.8
+     ]
+    ],
+    [
+     0.68,
+     [
+      23.8,
+      23.8,
+      23.8
+     ]
+    ],
+    [
+     1.0,
+     [
+      25.5,
+      25.5,
+      25.5
+     ]
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.16
+    ],
+    [
+     0.08,
+     0.06
+    ],
+    [
+     0.72,
+     0.3
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ]
+  },
+  {
+   "name": "b3_ink_shred_explosion_cards",
+   "kind": "mesh",
+   "shape": "cards",
+   "params": {
+    "count": 3,
+    "width": 1.0,
+    "height": 1.0
+   },
+   "texture": "dissolve_ink_shred_fb",
+   "surface": 1,
+   "flipbook": {
+    "layout": "4x4",
+    "mode": "OneShot",
+    "fps": 18
+   },
+   "material": "SmoothPlastic",
+   "point": [
+    0.0,
+    5.4,
+    0.0
+   ],
+   "rotate": [
+    -14.0,
+    52.0,
+    16.0
+   ],
+   "at": 1.37,
+   "life": 0.88,
+   "scale": [
+    [
+     0.0,
+     [
+      7.525,
+      5.25,
+      7.525
+     ]
+    ],
+    [
+     0.22,
+     [
+      21.5,
+      15.0,
+      21.5
+     ]
+    ],
+    [
+     1.0,
+     [
+      25.37,
+      17.7,
+      25.37
+     ]
+    ]
+   ],
+   "color": "white",
+   "glow": 0.0,
+   "edgeFade": 0.1,
+   "povTilt": 0.22,
+   "transparency": [
+    [
+     0.0,
+     0.15
+    ],
+    [
+     0.15,
+     0.0
+    ],
+    [
+     0.85,
+     0.12
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ],
+   "beat": "3"
+  },
+  {
+   "name": "b3_blade_impact_burst_sprites",
+   "kind": "sprite",
+   "beat": "3",
+   "at": 1.38,
+   "count": 6,
+   "point": "claw_center",
+   "orientation": "FacingCameraWorldUp",
+   "groundLift": 4.4,
+   "texture": "blade_impact_burst_fb",
+   "flipbook": {
+    "layout": "4x4",
+    "mode": "OneShot",
+    "fps": 17,
+    "startRandom": true
+   },
+   "shape": {
+    "type": "Disc",
+    "size": [
+     14.0,
+     2.0,
+     14.0
+    ],
+    "inOut": "Outward"
+   },
+   "lifetime": [
+    0.62,
+    0.88
+   ],
+   "speed": [
+    4.0,
+    9.5
+   ],
+   "drag": 2.4,
+   "size": [
+    [
+     0.0,
+     8.0
+    ],
+    [
+     0.22,
+     13.0
+    ],
+    [
+     1.0,
+     15.0
+    ]
+   ],
+   "rotation": [
+    0,
+    360
+   ],
+   "rotSpeed": [
+    -42,
+    42
+   ],
+   "color": [
+    [
+     0.0,
+     "bone"
+    ],
+    [
+     0.35,
+     "scarlet"
+    ],
+    [
+     0.8,
+     "ember"
+    ],
+    [
+     1.0,
+     "charcoal"
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.2
+    ],
+    [
+     0.14,
+     0.1
+    ],
+    [
+     0.74,
+     0.4
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ],
+   "lightEmission": 0.78,
+   "brightness": 1.1
+  },
+  {
+   "name": "b3_rend_starburst_3d",
+   "kind": "mesh",
+   "beat": "3",
+   "at": 1.37,
+   "life": 0.84,
+   "point": "claw_center",
+   "shell": "impact_starburst",
+   "shape": "spikes",
+   "material": "Neon",
+   "texture": "claw_rake_streak",
+   "surface": 1,
+   "color": [
+    [
+     0.0,
+     "bone"
+    ],
+    [
+     0.28,
+     "scarlet"
+    ],
+    [
+     0.72,
+     "ember"
+    ],
+    [
+     1.0,
+     "ink_black"
+    ]
+   ],
+   "uvScroll": [
+    0.0,
+    -3.4
+   ],
+   "spin": [
+    22,
+    165,
+    -18
+   ],
+   "scale": [
+    [
+     0.0,
+     [
+      9.0,
+      9.0,
+      9.0
+     ]
+    ],
+    [
+     0.06,
+     [
+      15.0,
+      15.0,
+      15.0
+     ]
+    ],
+    [
+     0.62,
+     [
+      17.0,
+      17.0,
+      17.0
+     ]
+    ],
+    [
+     1.0,
+     [
+      7.0,
+      7.0,
+      7.0
+     ]
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.16
+    ],
+    [
+     0.08,
+     0.08
+    ],
+    [
+     0.72,
+     0.34
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ]
+  },
+  {
+   "name": "b3_glass_shockwave_dome",
+   "kind": "mesh",
+   "beat": "3",
+   "at": 1.37,
+   "life": 0.86,
+   "point": "ground",
+   "shell": "shockwave_dome",
+   "shape": "dome",
+   "material": "Glass",
+   "color": "scarlet",
+   "roughness": 0.22,
+   "scale": [
+    [
+     0.0,
+     [
+      9.0,
+      6.5,
+      9.0
+     ]
+    ],
+    [
+     0.12,
+     [
+      17.5,
+      12.0,
+      17.5
+     ]
+    ],
+    [
+     0.65,
+     [
+      22.0,
+      14.5,
+      22.0
+     ]
+    ],
+    [
+     1.0,
+     [
+      24.5,
+      16.0,
+      24.5
+     ]
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.42
+    ],
+    [
+     0.22,
+     0.56
+    ],
+    [
+     0.72,
+     0.8
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ]
+  },
+  {
+   "name": "b3_shockwave_rend_ring",
+   "kind": "mesh",
+   "beat": "3",
+   "at": 1.37,
+   "life": 0.84,
+   "point": "claw_center",
+   "shell": "shockwave_ring",
+   "shape": "ring",
+   "material": "Neon",
+   "texture": "claw_rake_streak",
+   "surface": 1,
+   "edgeFade": 0.2,
+   "povTilt": 0.18,
+   "color": [
+    [
+     0.0,
+     "bone"
+    ],
+    [
+     0.26,
+     "scarlet"
+    ],
+    [
+     0.7,
+     "ember"
+    ],
+    [
+     1.0,
+     "ink_black"
+    ]
+   ],
+   "uvScroll": [
+    2.8,
+    0.0
+   ],
+   "spin": [
+    0,
+    180,
+    0
+   ],
+   "scale": [
+    [
+     0.0,
+     [
+      10.5,
+      1.0,
+      10.5
+     ]
+    ],
+    [
+     0.1,
+     [
+      18.0,
+      1.0,
+      18.0
+     ]
+    ],
+    [
+     0.68,
+     [
+      23.0,
+      1.0,
+      23.0
+     ]
+    ],
+    [
+     1.0,
+     [
+      25.5,
+      1.0,
+      25.5
+     ]
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.12
+    ],
+    [
+     0.2,
+     0.16
+    ],
+    [
+     0.72,
+     0.46
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ]
+  },
+  {
+   "name": "b3_shockwave_torus_ground",
+   "kind": "mesh",
+   "beat": "3",
+   "at": 1.37,
+   "life": 0.86,
+   "point": "blast_low",
+   "shell": "shockwave_torus",
+   "shape": "torus",
+   "material": "Neon",
+   "texture": "pulsar_ring_skin",
+   "surface": 1,
+   "color": [
+    [
+     0.0,
+     "bone"
+    ],
+    [
+     0.22,
+     "scarlet"
+    ],
+    [
+     0.6,
+     "ember"
+    ],
+    [
+     1.0,
+     "ink_black"
+    ]
+   ],
+   "uvScroll": [
+    -2.2,
+    0.0
+   ],
+   "spin": [
+    0,
+    -140,
+    0
+   ],
+   "scale": [
+    [
+     0.0,
+     [
+      9.5,
+      2.2,
+      9.5
+     ]
+    ],
+    [
+     0.12,
+     [
+      16.2,
+      3.0,
+      16.2
+     ]
+    ],
+    [
+     0.7,
+     [
+      21.8,
+      2.2,
+      21.8
+     ]
+    ],
+    [
+     1.0,
+     [
+      24.2,
+      0.8,
+      24.2
+     ]
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.14
+    ],
+    [
+     0.22,
+     0.18
+    ],
+    [
+     0.72,
+     0.5
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ]
+  },
+  {
+   "name": "b3_feral_rend_crown",
+   "kind": "mesh",
+   "beat": "3",
+   "at": 1.37,
+   "life": 0.84,
+   "point": "ground",
+   "shell": "aura_crown",
+   "shape": "crown",
+   "material": "Neon",
+   "texture": "claw_rake_streak",
+   "surface": 1,
+   "color": [
+    [
+     0.0,
+     "scarlet"
+    ],
+    [
+     0.45,
+     "ember"
+    ],
+    [
+     0.8,
+     "charcoal"
+    ],
+    [
+     1.0,
+     "ink_black"
+    ]
+   ],
+   "uvScroll": [
+    0.6,
+    -3.2
+   ],
+   "spin": [
+    0,
+    125,
+    0
+   ],
+   "scale": [
+    [
+     0.0,
+     [
+      9.5,
+      8.0,
+      9.5
+     ]
+    ],
+    [
+     0.08,
+     [
+      14.0,
+      14.5,
+      14.0
+     ]
+    ],
+    [
+     0.62,
+     [
+      15.4,
+      12.0,
+      15.4
+     ]
+    ],
+    [
+     1.0,
+     [
+      10.5,
+      3.5,
+      10.5
+     ]
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.2
+    ],
+    [
+     0.1,
+     0.14
+    ],
+    [
+     0.72,
+     0.38
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ]
+  },
+  {
+   "name": "b3_ground_ink_scorch_base",
+   "kind": "mesh",
+   "beat": "3",
+   "at": 1.37,
+   "life": 1.78,
+   "point": "ground_shadow",
+   "shell": "ground_crack_disc",
+   "shape": "disc",
+   "material": "SmoothPlastic",
+   "color": "ink_black",
+   "scale": [
+    [
+     0.0,
+     [
+      11.5,
+      1.0,
+      11.5
+     ]
+    ],
+    [
+     0.06,
+     [
+      18.8,
+      1.0,
+      18.8
+     ]
+    ],
+    [
+     0.82,
+     [
+      18.8,
+      1.0,
+      18.8
+     ]
+    ],
+    [
+     1.0,
+     [
+      16.5,
+      1.0,
+      16.5
+     ]
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.6
+    ],
+    [
+     0.06,
+     0.16
+    ],
+    [
+     0.78,
+     0.3
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ],
+   "glow": 0.0
+  },
+  {
+   "name": "b3_ground_scorch_fissure",
+   "kind": "mesh",
+   "beat": "3",
+   "at": 1.37,
+   "life": 1.78,
+   "point": "ground_fissure",
+   "shell": "ground_crack_disc",
+   "shape": "disc",
+   "material": "Neon",
+   "texture": "ground_scorch_fissure",
+   "surface": 1,
+   "edgeFade": 0.14,
+   "color": [
+    [
+     0.0,
+     "bone"
+    ],
+    [
+     0.1,
+     "scarlet"
+    ],
+    [
+     0.68,
+     "ember"
+    ],
+    [
+     1.0,
+     "ink_black"
+    ]
+   ],
+   "scale": [
+    [
+     0.0,
+     [
+      11.5,
+      1.0,
+      11.5
+     ]
+    ],
+    [
+     0.05,
+     [
+      17.8,
+      1.0,
+      17.8
+     ]
+    ],
+    [
+     0.84,
+     [
+      18.0,
+      1.0,
+      18.0
+     ]
+    ],
+    [
+     1.0,
+     [
+      16.5,
+      1.0,
+      16.5
+     ]
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.22
+    ],
+    [
+     0.05,
+     0.06
+    ],
+    [
+     0.68,
+     0.2
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ]
+  },
+  {
+   "name": "b3_ground_crater_bowl",
+   "kind": "mesh",
+   "beat": "3",
+   "at": 1.37,
+   "life": 1.74,
+   "point": "ground",
+   "shell": "ground_crater_bowl",
+   "shape": "dome",
+   "material": "Neon",
+   "texture": "ground_scorch_fissure",
+   "surface": 1,
+   "color": [
+    [
+     0.0,
+     "scarlet"
+    ],
+    [
+     0.42,
+     "ember"
+    ],
+    [
+     0.78,
+     "charcoal"
+    ],
+    [
+     1.0,
+     "ink_black"
+    ]
+   ],
+   "scale": [
+    [
+     0.0,
+     [
+      9.5,
+      1.6,
+      9.5
+     ]
+    ],
+    [
+     0.06,
+     [
+      14.6,
+      2.6,
+      14.6
+     ]
+    ],
+    [
+     0.82,
+     [
+      14.8,
+      2.3,
+      14.8
+     ]
+    ],
+    [
+     1.0,
+     [
+      13.0,
+      1.0,
+      13.0
+     ]
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.35
+    ],
+    [
+     0.08,
+     0.18
+    ],
+    [
+     0.72,
+     0.4
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ]
+  },
+  {
+   "name": "b3_claw_ground_crater_slabs",
+   "kind": "crater",
+   "beat": "3",
+   "at": 1.38,
+   "life": 1.72,
+   "point": "ground",
+   "radius": 12.5,
+   "count": 14,
+   "height": 2.4,
+   "color": "charcoal",
+   "material": "Basalt",
+   "outline": "scarlet"
+  },
+  {
+   "name": "b3_flying_rock_slabs_debris",
+   "kind": "debris",
+   "beat": "3",
+   "at": 1.38,
+   "life": 1.66,
+   "point": "ground_hi",
+   "count": 26,
+   "shape": "rock",
+   "material": "Basalt",
+   "color": [
+    [
+     0.0,
+     "charcoal"
+    ],
+    [
+     0.45,
+     "ink_black"
+    ],
+    [
+     1.0,
+     "charcoal"
+    ]
+   ],
+   "outline": "scarlet",
+   "size": [
+    0.8,
+    1.85
+   ],
+   "speed": [
+    18.0,
+    36.0
+   ],
+   "spread": 66,
+   "gravity": 38.0,
+   "floor": "hit"
+  },
+  {
+   "name": "b3_shock_cloud_lit_hero",
+   "kind": "sprite",
+   "beat": "3",
+   "at": 1.38,
+   "count": 2,
+   "point": "ground",
+   "orientation": "FacingCameraWorldUp",
+   "groundLift": 5.2,
+   "texture": "magic_shock_cloud_fb",
+   "lit": {
+    "top": "magic_shock_cloud_fb_lit_top",
+    "left": "magic_shock_cloud_fb_lit_left",
+    "right": "magic_shock_cloud_fb_lit_right",
+    "back": "magic_shock_cloud_fb_lit_back",
+    "front": "magic_shock_cloud_fb_lit_front"
+   },
+   "flipbook": {
+    "layout": "4x4",
+    "mode": "OneShot",
+    "fps": 15
+   },
+   "lifetime": 1.02,
+   "speed": [
+    1.8,
+    3.6
+   ],
+   "spread": 68,
+   "drag": 1.8,
+   "acceleration": [
+    0,
+    2.2,
+    0
+   ],
+   "size": [
+    [
+     0.0,
+     12.5
+    ],
+    [
+     0.42,
+     18.8
+    ],
+    [
+     1.0,
+     21.8
+    ]
+   ],
+   "rotation": [
+    0,
+    360
+   ],
+   "rotSpeed": [
+    -18,
+    18
+   ],
+   "color": [
+    [
+     0.0,
+     "scarlet"
+    ],
+    [
+     0.38,
+     "charcoal"
+    ],
+    [
+     1.0,
+     "ink_black"
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.42
+    ],
+    [
+     0.14,
+     0.22
+    ],
+    [
+     0.74,
+     0.54
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ],
+   "lightEmission": 0.28,
+   "lightInfluence": 0.35,
+   "brightness": 1.15
+  },
+  {
+   "name": "b3_shock_cloud_ring_unlit",
+   "kind": "sprite",
+   "beat": "3",
+   "at": 1.38,
+   "count": 14,
+   "point": "ground",
+   "orientation": "FacingCameraWorldUp",
+   "groundLift": 4.0,
+   "texture": "magic_shock_cloud_fb",
+   "flipbook": {
+    "layout": "4x4",
+    "mode": "OneShot",
+    "fps": 15,
+    "startRandom": true
+   },
+   "shape": {
+    "type": "Disc",
+    "size": [
+     19.0,
+     1.0,
+     19.0
+    ],
+    "inOut": "Outward"
+   },
+   "lifetime": [
+    0.8,
+    1.12
+   ],
+   "speed": [
+    6.5,
+    14.0
+   ],
+   "spread": 32,
+   "drag": 2.3,
+   "acceleration": [
+    0,
+    2.4,
+    0
+   ],
+   "size": [
+    [
+     0.0,
+     7.2
+    ],
+    [
+     0.42,
+     12.0
+    ],
+    [
+     1.0,
+     14.4
+    ]
+   ],
+   "rotation": [
+    0,
+    360
+   ],
+   "rotSpeed": [
+    -26,
+    26
+   ],
+   "color": [
+    [
+     0.0,
+     "ember"
+    ],
+    [
+     0.42,
+     "charcoal"
+    ],
+    [
+     1.0,
+     "ink_black"
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.46
+    ],
+    [
+     0.16,
+     0.26
+    ],
+    [
+     0.74,
+     0.6
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ],
+   "lightEmission": 0.22,
+   "brightness": 1.1
+  },
+  {
+   "name": "b3_rend_sparks_outward",
+   "kind": "sprite",
+   "beat": "3",
+   "at": 1.38,
+   "count": 82,
+   "point": "claw_center",
+   "texture": "spark",
+   "shape": {
+    "type": "Sphere",
+    "size": [
+     7.0,
+     6.0,
+     7.0
+    ],
+    "inOut": "Outward"
+   },
+   "speed": [
+    18.0,
+    38.0
+   ],
+   "lifetime": [
+    0.5,
+    0.88
+   ],
+   "drag": 2.4,
+   "acceleration": [
+    0,
+    -7.0,
+    0
+   ],
+   "orientation": "VelocityParallel",
+   "squash": [
+    [
+     0.0,
+     0.6
+    ],
+    [
+     0.35,
+     1.6
+    ],
+    [
+     1.0,
+     0.2
+    ]
+   ],
+   "size": [
+    [
+     0.0,
+     0.32
+    ],
+    [
+     0.3,
+     1.2
+    ],
+    [
+     1.0,
+     0.12
+    ]
+   ],
+   "color": [
+    [
+     0.0,
+     "bone"
+    ],
+    [
+     0.28,
+     "scarlet"
+    ],
+    [
+     0.72,
+     "ember"
+    ],
+    [
+     1.0,
+     "charcoal"
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.08
+    ],
+    [
+     0.68,
+     0.22
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ],
+   "lightEmission": 0.94,
+   "brightness": 1.14
+  },
+  {
+   "name": "b3_rend_light",
+   "kind": "light",
+   "beat": "3",
+   "at": 1.37,
+   "life": 0.94,
+   "point": "claw_center",
+   "color": [
+    [
+     0.0,
+     "bone"
+    ],
+    [
+     0.26,
+     "scarlet"
+    ],
+    [
+     0.72,
+     "ember"
+    ],
+    [
+     1.0,
+     "charcoal"
+    ]
+   ],
+   "range": [
+    [
+     0.0,
+     36
+    ],
+    [
+     0.12,
+     58
+    ],
+    [
+     0.72,
+     42
+    ],
+    [
+     1.0,
+     20
+    ]
+   ],
+   "brightness": [
+    [
+     0.0,
+     2.4
+    ],
+    [
+     0.08,
+     4.8
+    ],
+    [
+     0.45,
+     3.4
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ]
+  },
+  {
+   "name": "b4_blood_gouge_echo",
+   "kind": "mesh",
+   "beat": "4",
+   "at": 2.12,
+   "life": 1.04,
+   "point": "ground_hi",
+   "rotate": [
+    0,
+    35,
+    0
+   ],
+   "shell": "ground_crack_disc",
+   "shape": "disc",
+   "material": "Neon",
+   "texture": "ground_scorch_fissure",
+   "surface": 1,
+   "edgeFade": 0.15,
+   "color": [
+    [
+     0.0,
+     "scarlet"
+    ],
+    [
+     0.45,
+     "ember"
+    ],
+    [
+     1.0,
+     "ink_black"
+    ]
+   ],
+   "scale": [
+    [
+     0.0,
+     [
+      15.5,
+      1.0,
+      15.5
+     ]
+    ],
+    [
+     0.65,
+     [
+      16.2,
+      1.0,
+      16.2
+     ]
+    ],
+    [
+     1.0,
+     [
+      14.5,
+      1.0,
+      14.5
+     ]
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.62
+    ],
+    [
+     0.18,
+     0.22
+    ],
+    [
+     0.72,
+     0.5
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ]
+  },
+  {
+   "name": "b4_lingering_claw_ribbon",
+   "kind": "mesh",
+   "beat": "4",
+   "at": 2.12,
+   "life": 1.02,
+   "point": "ground_hi",
+   "shell": "wind_ribbon_wrap",
+   "shape": "spiral",
+   "material": "Neon",
+   "texture": "claw_rake_streak",
+   "surface": 1,
+   "color": [
+    [
+     0.0,
+     "scarlet"
+    ],
+    [
+     0.48,
+     "ember"
+    ],
+    [
+     1.0,
+     "ink_black"
+    ]
+   ],
+   "uvScroll": [
+    1.2,
+    0.0
+   ],
+   "spin": [
+    [
+     0.0,
+     [
+      0,
+      145,
+      0
+     ]
+    ],
+    [
+     1.0,
+     [
+      0,
+      24,
+      0
+     ]
+    ]
+   ],
+   "scale": [
+    [
+     0.0,
+     [
+      12.5,
+      9.0,
+      12.5
+     ]
+    ],
+    [
+     0.55,
+     [
+      10.8,
+      7.8,
+      10.8
+     ]
+    ],
+    [
+     1.0,
+     [
+      7.2,
+      4.2,
+      7.2
+     ]
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.66
+    ],
+    [
+     0.18,
+     0.26
+    ],
+    [
+     0.74,
+     0.58
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ]
+  },
+  {
+   "name": "b4_drifting_ink_shreds",
+   "kind": "sprite",
+   "beat": "4",
+   "at": 2.14,
+   "count": 12,
+   "point": "claw_center",
+   "orientation": "FacingCameraWorldUp",
+   "groundLift": 3.2,
+   "texture": "dissolve_ink_shred_fb",
+   "flipbook": {
+    "layout": "4x4",
+    "mode": "OneShot",
+    "fps": 16,
+    "startRandom": true
+   },
+   "shape": {
+    "type": "Sphere",
+    "size": [
+     18.0,
+     8.0,
+     18.0
+    ],
+    "inOut": "Outward"
+   },
+   "lifetime": [
+    0.68,
+    1.0
+   ],
+   "speed": [
+    1.5,
+    3.8
+   ],
+   "drag": 2.0,
+   "acceleration": [
+    0,
+    2.0,
+    0
+   ],
+   "size": [
+    [
+     0.0,
+     4.5
+    ],
+    [
+     0.45,
+     7.5
+    ],
+    [
+     1.0,
+     8.5
+    ]
+   ],
+   "rotation": [
+    0,
+    360
+   ],
+   "rotSpeed": [
+    -30,
+    30
+   ],
+   "color": [
+    [
+     0.0,
+     "white"
+    ],
+    [
+     0.45,
+     "scarlet"
+    ],
+    [
+     1.0,
+     "ink_black"
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.45
+    ],
+    [
+     0.18,
+     0.14
+    ],
+    [
+     0.74,
+     0.5
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ],
+   "lightEmission": 0.18,
+   "brightness": 1.05
+  },
+  {
+   "name": "b4_ash_smoke_lit_plume",
+   "kind": "sprite",
+   "beat": "4",
+   "at": 2.15,
+   "count": 2,
+   "point": "ground",
+   "orientation": "FacingCameraWorldUp",
+   "groundLift": 4.5,
+   "texture": "magic_shock_cloud_fb",
+   "lit": {
+    "top": "magic_shock_cloud_fb_lit_top",
+    "left": "magic_shock_cloud_fb_lit_left",
+    "right": "magic_shock_cloud_fb_lit_right",
+    "back": "magic_shock_cloud_fb_lit_back",
+    "front": "magic_shock_cloud_fb_lit_front"
+   },
+   "flipbook": {
+    "layout": "4x4",
+    "mode": "OneShot",
+    "fps": 14
+   },
+   "lifetime": 1.0,
+   "speed": [
+    0.8,
+    1.6
+   ],
+   "spread": 70,
+   "drag": 1.6,
+   "acceleration": [
+    0,
+    1.8,
+    0
+   ],
+   "size": [
+    [
+     0.0,
+     8.5
+    ],
+    [
+     0.5,
+     14.5
+    ],
+    [
+     1.0,
+     17.5
+    ]
+   ],
+   "rotation": [
+    0,
+    360
+   ],
+   "rotSpeed": [
+    -14,
+    14
+   ],
+   "color": [
+    [
+     0.0,
+     "ember"
+    ],
+    [
+     0.48,
+     "charcoal"
+    ],
+    [
+     1.0,
+     "ink_black"
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.72
+    ],
+    [
+     0.22,
+     0.34
+    ],
+    [
+     0.76,
+     0.66
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ],
+   "lightEmission": 0.2,
+   "lightInfluence": 0.35,
+   "brightness": 1.12
+  },
+  {
+   "name": "b4_ash_wisps_unlit",
+   "kind": "sprite",
+   "beat": "4",
+   "at": 2.16,
+   "count": 10,
+   "point": "ground",
+   "orientation": "FacingCameraWorldUp",
+   "groundLift": 3.4,
+   "texture": "magic_shock_cloud_fb",
+   "flipbook": {
+    "layout": "4x4",
+    "mode": "OneShot",
+    "fps": 14,
+    "startRandom": true
+   },
+   "shape": {
+    "type": "Disc",
+    "size": [
+     19.0,
+     1.0,
+     19.0
+    ],
+    "inOut": "Outward"
+   },
+   "lifetime": [
+    0.7,
+    0.98
+   ],
+   "speed": [
+    1.4,
+    3.2
+   ],
+   "spread": 45,
+   "drag": 1.8,
+   "acceleration": [
+    0,
+    2.2,
+    0
+   ],
+   "size": [
+    [
+     0.0,
+     4.2
+    ],
+    [
+     0.55,
+     7.8
+    ],
+    [
+     1.0,
+     10.2
+    ]
+   ],
+   "rotation": [
+    0,
+    360
+   ],
+   "rotSpeed": [
+    -22,
+    22
+   ],
+   "color": [
+    [
+     0.0,
+     "ember"
+    ],
+    [
+     0.45,
+     "charcoal"
+    ],
+    [
+     1.0,
+     "ink_black"
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.76
+    ],
+    [
+     0.22,
+     0.38
+    ],
+    [
+     0.76,
+     0.72
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ],
+   "lightEmission": 0.18,
+   "brightness": 1.08
+  },
+  {
+   "name": "b4_blood_embers",
+   "kind": "sprite",
+   "beat": "4",
+   "at": 2.16,
+   "count": 58,
+   "point": "claw_center",
+   "texture": "star",
+   "shape": {
+    "type": "Sphere",
+    "size": [
+     22.0,
+     12.0,
+     22.0
+    ],
+    "inOut": "Outward"
+   },
+   "lifetime": [
+    0.65,
+    1.0
+   ],
+   "speed": [
+    1.8,
+    4.8
+   ],
+   "drag": 2.1,
+   "acceleration": [
+    0,
+    2.8,
+    0
+   ],
+   "size": [
+    [
+     0.0,
+     0.75
+    ],
+    [
+     0.35,
+     1.15
+    ],
+    [
+     0.75,
+     0.62
+    ],
+    [
+     1.0,
+     0.04
+    ]
+   ],
+   "rotation": [
+    0,
+    360
+   ],
+   "rotSpeed": [
+    -42,
+    42
+   ],
+   "color": [
+    [
+     0.0,
+     "bone"
+    ],
+    [
+     0.35,
+     "scarlet"
+    ],
+    [
+     0.76,
+     "ember"
+    ],
+    [
+     1.0,
+     "charcoal"
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.48
+    ],
+    [
+     0.16,
+     0.08
+    ],
+    [
+     0.74,
+     0.34
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ],
+   "lightEmission": 0.9,
+   "brightness": 1.12
+  },
+  {
+   "name": "b4_aftermath_motes_swarm",
+   "kind": "swarm",
+   "beat": "4",
+   "at": 2.16,
+   "life": 0.98,
+   "spawn": 0.2,
+   "count": 38,
+   "point": "claw_center",
+   "radius": 14.0,
+   "speed": [
+    1.4,
+    3.2
+   ],
+   "lifetime": [
+    0.68,
+    0.94
+   ],
+   "drag": 1.3,
+   "attract": {
+    "point": "claw_hi",
+    "strength": 10,
+    "swirl": 18
+   },
+   "size": [
+    [
+     0.0,
+     0.38
+    ],
+    [
+     0.45,
+     0.46
+    ],
+    [
+     1.0,
+     0.12
+    ]
+   ],
+   "color": [
+    [
+     0.0,
+     "scarlet"
+    ],
+    [
+     0.55,
+     "ember"
+    ],
+    [
+     1.0,
+     "charcoal"
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.62
+    ],
+    [
+     0.2,
+     0.12
+    ],
+    [
+     0.78,
+     0.44
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ]
+  },
+  {
+   "name": "b4_scorch_afterglow_light",
+   "kind": "light",
+   "beat": "4",
+   "at": 2.24,
+   "life": 0.92,
+   "point": "claw_center",
+   "color": [
+    [
+     0.0,
+     "scarlet"
+    ],
+    [
+     0.5,
+     "ember"
+    ],
+    [
+     1.0,
+     "ink_black"
+    ]
+   ],
+   "range": [
+    [
+     0.0,
+     36
+    ],
+    [
+     1.0,
+     8
+    ]
+   ],
+   "brightness": [
+    [
+     0.0,
+     2.2
+    ],
+    [
+     0.5,
+     0.8
+    ],
+    [
+     1.0,
+     0.0
+    ]
+   ]
+  }
+ ]
+}
