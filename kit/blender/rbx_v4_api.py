@@ -34,6 +34,11 @@ V4_METHODS = (
     "audit_topology",
     "check_pbr_parity",
     "kitbash",
+    "bevel_hierarchy",
+    "shadow_gap",
+    "counterbore_seat",
+    "mating_collar",
+    "knurl_band",
 )
 
 
@@ -445,6 +450,173 @@ class V4AuthoringMixin:
         )
         return self._v4_register_part(obj, mat=mat, group=group, pos=pos, rot=rot, scale=scale, register=register)
 
+    # ------------------------------------------------------------------
+    # 7. Hard-Surface Structural Detail Craft Grammar (`rbx_detail_craft`)
+    # ------------------------------------------------------------------
+
+    def bevel_hierarchy(
+        self,
+        obj,
+        primary_mm=2.0,
+        secondary_mm=0.8,
+        micro_mm=0.25,
+        segments=2,
+        *,
+        unit_scale=None,
+        weighted_normal=True,
+        **kwargs,
+    ):
+        """Apply 3-tier variable bevel weights + live BEVEL/WeightedNormal via `rbx_detail_craft.apply_bevel_hierarchy`."""
+        import rbx_detail_craft  # noqa: PLC0415
+
+        target = self._v4_resolve_obj(obj)
+        scale_val = self._v4_unit_scale(unit_scale, default="meters")
+        return rbx_detail_craft.apply_bevel_hierarchy(
+            target,
+            primary_mm=primary_mm,
+            secondary_mm=secondary_mm,
+            micro_mm=micro_mm,
+            segments=segments,
+            unit_scale=scale_val,
+            weighted_normal=weighted_normal,
+            **kwargs,
+        )
+
+    def shadow_gap(
+        self,
+        obj,
+        plane_point,
+        plane_normal,
+        gap_mm=0.8,
+        depth_mm=1.2,
+        bevel_mm=0.2,
+        *,
+        unit_scale=None,
+        **kwargs,
+    ):
+        """Cut a recessed panel separation shadow gap via `rbx_detail_craft.add_shadow_gap_seam`."""
+        import rbx_detail_craft  # noqa: PLC0415
+
+        target = self._v4_resolve_obj(obj)
+        scale_val = self._v4_unit_scale(unit_scale, default="meters")
+        return rbx_detail_craft.add_shadow_gap_seam(
+            target,
+            plane_point,
+            plane_normal,
+            gap_mm=gap_mm,
+            depth_mm=depth_mm,
+            bevel_mm=bevel_mm,
+            unit_scale=scale_val,
+            **kwargs,
+        )
+
+    def counterbore_seat(
+        self,
+        host_obj,
+        center,
+        normal,
+        bolt_dia_mm=6.0,
+        seat_dia_mm=None,
+        seat_depth_mm=2.5,
+        chamfer_mm=0.5,
+        *,
+        unit_scale=None,
+        **kwargs,
+    ):
+        """Build a 100%-quad machined counterbore pocket + datum via `rbx_detail_craft.add_counterbored_seat`."""
+        import rbx_detail_craft  # noqa: PLC0415
+
+        target = self._v4_resolve_obj(host_obj)
+        scale_val = self._v4_unit_scale(unit_scale, default="meters")
+        return rbx_detail_craft.add_counterbored_seat(
+            target,
+            center,
+            normal,
+            bolt_dia_mm=bolt_dia_mm,
+            seat_dia_mm=seat_dia_mm,
+            seat_depth_mm=seat_depth_mm,
+            chamfer_mm=chamfer_mm,
+            unit_scale=scale_val,
+            **kwargs,
+        )
+
+    def mating_collar(
+        self,
+        name,
+        center=(0.0, 0.0, 0.0),
+        axis="Z",
+        *,
+        radius_mm=18.0,
+        flange_width_mm=4.5,
+        collar_height_mm=5.0,
+        gasket_mm=1.2,
+        bolts=6,
+        mat=None,
+        gasket_mat=None,
+        bolt_mat=None,
+        group="main",
+        unit_scale=None,
+        register=True,
+        **kwargs,
+    ):
+        """Build a machined mounting collar + rubber gasket + bolt ring via `rbx_detail_craft.add_mating_collar_gasket`."""
+        import rbx_detail_craft  # noqa: PLC0415
+
+        col = kwargs.pop("collection", None) or self._v4_collection()
+        scale_val = self._v4_unit_scale(unit_scale, default="meters")
+        res = rbx_detail_craft.add_mating_collar_gasket(
+            name,
+            center,
+            axis=axis,
+            radius_mm=radius_mm,
+            flange_width_mm=flange_width_mm,
+            collar_height_mm=collar_height_mm,
+            gasket_mm=gasket_mm,
+            bolts=bolts,
+            unit_scale=scale_val,
+            collection=col,
+            **kwargs,
+        )
+        self._v4_register_part(res["collar"], mat=mat, group=group, register=register)
+        self._v4_register_part(res["gasket"], mat=gasket_mat, group=group, register=register)
+        if res.get("bolts_obj") is not None:
+            self._v4_register_part(res["bolts_obj"], mat=bolt_mat if bolt_mat is not None else mat, group=group, register=register)
+        return res
+
+    def knurl_band(
+        self,
+        name,
+        radius_mm=22.0,
+        length_mm=14.0,
+        pitch_mm=2.0,
+        depth_mm=0.4,
+        *,
+        mat=None,
+        group="main",
+        pos=None,
+        rot=None,
+        scale=None,
+        unit_scale=None,
+        register=True,
+        **kwargs,
+    ):
+        """Build a 100%-quad beveled diamond-knurl grip ring via `rbx_detail_craft.add_machined_knurl_band`."""
+        import rbx_detail_craft  # noqa: PLC0415
+
+        col = kwargs.pop("collection", None) or self._v4_collection()
+        scale_val = self._v4_unit_scale(unit_scale, default="meters")
+        obj = rbx_detail_craft.add_machined_knurl_band(
+            name,
+            radius_mm=radius_mm,
+            length_mm=length_mm,
+            pitch_mm=pitch_mm,
+            depth_mm=depth_mm,
+            unit_scale=scale_val,
+            collection=col,
+            **kwargs,
+        )
+        return self._v4_register_part(obj, mat=mat, group=group, pos=pos, rot=rot, scale=scale, register=register)
+
 
 # Module-level unbound references mirroring rbx_cad_bridge / rbx_bake / rbx_export convention.
 patch_loft = V4AuthoringMixin.patch_loft
@@ -461,6 +633,11 @@ atlas_consolidate = V4AuthoringMixin.atlas_consolidate
 audit_topology = V4AuthoringMixin.audit_topology
 check_pbr_parity = V4AuthoringMixin.check_pbr_parity
 kitbash = V4AuthoringMixin.kitbash
+bevel_hierarchy = V4AuthoringMixin.bevel_hierarchy
+shadow_gap = V4AuthoringMixin.shadow_gap
+counterbore_seat = V4AuthoringMixin.counterbore_seat
+mating_collar = V4AuthoringMixin.mating_collar
+knurl_band = V4AuthoringMixin.knurl_band
 
 __all__ = [
     "V4AuthoringMixin",
