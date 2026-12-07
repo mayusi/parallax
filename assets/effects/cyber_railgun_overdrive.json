@@ -1,0 +1,4054 @@
+{
+ "version": 3,
+ "tier": "simple",
+ "mode": "burst",
+ "scale_tier": "medium",
+ "art_style": "scifi_holo",
+ "gameplay_role": "projectile",
+ "duration": 2.45,
+ "hits": [
+  0.98
+ ],
+ "hitstop": [
+  {
+   "at": 0.98,
+   "hold": 0.045,
+   "span": 0.03
+  }
+ ],
+ "about": "Cyber Railgun Overdrive (Wave 2 Showcase 2/6): 45-stud sci-fi cyberpunk holographic railgun featuring 4 coaxial cyber_scanline_grid / hex_shield_grid accelerator gates, flicker capacitor arcs, RGB cyber_glitch_burst_fb overload, 2-frame invert discharge, piercing hyper-velocity rail beam ringed by 5 supersonic Mach shock cones, target Glass dome detonation, and pressurized barrel steam vent on the 45-stud duel stage.",
+ "palette": {
+  "carbon": [
+   7,
+   11,
+   20
+  ],
+  "cyan": [
+   0,
+   245,
+   255
+  ],
+  "deep_cyan": [
+   0,
+   124,
+   176
+  ],
+  "magenta": [
+   255,
+   30,
+   156
+  ],
+  "deep_magenta": [
+   156,
+   12,
+   92
+  ],
+  "data_white": [
+   242,
+   252,
+   255
+  ],
+  "steam": [
+   188,
+   210,
+   224
+  ],
+  "white": [
+   255,
+   255,
+   255
+  ]
+ },
+ "points": {
+  "muzzle": [
+   0.0,
+   3.6,
+   -1.5
+  ],
+  "gate_1": [
+   0.0,
+   3.6,
+   -3.5
+  ],
+  "gate_2": [
+   0.0,
+   3.6,
+   -7.5
+  ],
+  "gate_3": [
+   0.0,
+   3.6,
+   -11.5
+  ],
+  "gate_4": [
+   0.0,
+   3.6,
+   -15.5
+  ],
+  "mach_1": [
+   0.0,
+   3.6,
+   -9.0
+  ],
+  "mach_2": [
+   0.0,
+   3.6,
+   -16.5
+  ],
+  "mach_3": [
+   0.0,
+   3.6,
+   -24.0
+  ],
+  "mach_4": [
+   0.0,
+   3.6,
+   -31.5
+  ],
+  "mach_5": [
+   0.0,
+   3.6,
+   -39.0
+  ],
+  "rail_mid": [
+   0.0,
+   3.6,
+   -22.5
+  ],
+  "target": [
+   0.0,
+   3.6,
+   -45.0
+  ],
+  "target_ground": [
+   0.0,
+   0.14,
+   -45.0
+  ],
+  "target_rim": [
+   0.0,
+   0.42,
+   -45.0
+  ],
+  "barrel_end": [
+   0.0,
+   3.6,
+   -46.5
+  ]
+ },
+ "beats": {
+  "capacitor_lock": 0.28,
+  "glitch_discharge": 0.86,
+  "railgun_pierce": 1.14,
+  "heat_vent_decay": 1.88
+ },
+ "booth": {
+  "scene": "bare",
+  "stage": "duel",
+  "targetPos": [
+   0,
+   0,
+   -45
+  ],
+  "sky": "night",
+  "ground": "Basalt",
+  "hideMarkers": true,
+  "views": [
+   "hero",
+   "side",
+   "front",
+   "top"
+  ],
+  "motion": {
+   "actor": false,
+   "weapon": false
+  },
+  "viewDefs": {
+   "hero": {
+    "pos": [
+     28.0,
+     13.5,
+     -10.0
+    ],
+    "look": [
+     0.0,
+     3.6,
+     -22.0
+    ],
+    "fov": 54
+   },
+   "side": {
+    "pos": [
+     44.0,
+     9.5,
+     -22.0
+    ],
+    "look": [
+     0.0,
+     3.6,
+     -22.0
+    ],
+    "fov": 52
+   },
+   "front": {
+    "pos": [
+     10.0,
+     8.8,
+     -56.0
+    ],
+    "look": [
+     0.0,
+     3.6,
+     -22.0
+    ],
+    "fov": 54
+   },
+   "top": {
+    "pos": [
+     12.0,
+     44.0,
+     -22.0
+    ],
+    "look": [
+     0.0,
+     2.5,
+     -22.0
+    ],
+    "fov": 56
+   }
+  }
+ },
+ "layers": [
+  {
+   "name": "c1_holo_gate_1",
+   "kind": "mesh",
+   "beat": "1",
+   "at": 0.02,
+   "life": 2.18,
+   "point": "gate_1",
+   "rotate": [
+    90,
+    0,
+    0
+   ],
+   "shell": "shockwave_ring",
+   "shape": "ring",
+   "material": "Neon",
+   "texture": "cyber_scanline_grid",
+   "surface": 1,
+   "edgeFade": 0.2,
+   "povTilt": 0.18,
+   "outline": "carbon",
+   "outlineWidth": 0.06,
+   "color": [
+    [
+     0.0,
+     "deep_cyan"
+    ],
+    [
+     0.35,
+     "cyan"
+    ],
+    [
+     0.52,
+     "magenta"
+    ],
+    [
+     0.85,
+     "deep_cyan"
+    ],
+    [
+     1.0,
+     "carbon"
+    ]
+   ],
+   "glow": 1.15,
+   "flicker": {
+    "amount": 0.34,
+    "rate": 16,
+    "field": "glow",
+    "seed": 11
+   },
+   "uvScroll": [
+    1.4,
+    0.0
+   ],
+   "spin": [
+    0,
+    210,
+    0
+   ],
+   "scale": [
+    [
+     0.0,
+     [
+      1.26,
+      1.0,
+      1.26
+     ]
+    ],
+    [
+     0.1,
+     [
+      3.6,
+      1.0,
+      3.6
+     ]
+    ],
+    [
+     0.45,
+     [
+      4.032000000000001,
+      1.0,
+      4.032000000000001
+     ]
+    ],
+    [
+     0.82,
+     [
+      3.456,
+      1.0,
+      3.456
+     ]
+    ],
+    [
+     1.0,
+     [
+      1.26,
+      1.0,
+      1.26
+     ]
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.92
+    ],
+    [
+     0.08,
+     0.18
+    ],
+    [
+     0.45,
+     0.1
+    ],
+    [
+     0.82,
+     0.28
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ]
+  },
+  {
+   "name": "c1_holo_gate_2",
+   "kind": "mesh",
+   "beat": "1",
+   "at": 0.1,
+   "life": 2.12,
+   "point": "gate_2",
+   "rotate": [
+    90,
+    0,
+    0
+   ],
+   "shell": "shockwave_ring",
+   "shape": "ring",
+   "material": "Neon",
+   "texture": "hex_shield_grid",
+   "surface": 1,
+   "edgeFade": 0.2,
+   "povTilt": 0.18,
+   "outline": "carbon",
+   "outlineWidth": 0.06,
+   "color": [
+    [
+     0.0,
+     "deep_magenta"
+    ],
+    [
+     0.35,
+     "magenta"
+    ],
+    [
+     0.52,
+     "cyan"
+    ],
+    [
+     0.85,
+     "deep_cyan"
+    ],
+    [
+     1.0,
+     "carbon"
+    ]
+   ],
+   "glow": 1.15,
+   "flicker": {
+    "amount": 0.34,
+    "rate": 16,
+    "field": "glow",
+    "seed": 23
+   },
+   "uvScroll": [
+    1.4,
+    0.0
+   ],
+   "spin": [
+    0,
+    -240,
+    0
+   ],
+   "scale": [
+    [
+     0.0,
+     [
+      1.1199999999999999,
+      1.0,
+      1.1199999999999999
+     ]
+    ],
+    [
+     0.1,
+     [
+      3.2,
+      1.0,
+      3.2
+     ]
+    ],
+    [
+     0.45,
+     [
+      3.5840000000000005,
+      1.0,
+      3.5840000000000005
+     ]
+    ],
+    [
+     0.82,
+     [
+      3.072,
+      1.0,
+      3.072
+     ]
+    ],
+    [
+     1.0,
+     [
+      1.1199999999999999,
+      1.0,
+      1.1199999999999999
+     ]
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.92
+    ],
+    [
+     0.08,
+     0.18
+    ],
+    [
+     0.45,
+     0.1
+    ],
+    [
+     0.82,
+     0.28
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ]
+  },
+  {
+   "name": "c1_holo_gate_3",
+   "kind": "mesh",
+   "beat": "1",
+   "at": 0.18,
+   "life": 2.06,
+   "point": "gate_3",
+   "rotate": [
+    90,
+    0,
+    0
+   ],
+   "shell": "shockwave_ring",
+   "shape": "ring",
+   "material": "Neon",
+   "texture": "cyber_scanline_grid",
+   "surface": 1,
+   "edgeFade": 0.2,
+   "povTilt": 0.18,
+   "outline": "carbon",
+   "outlineWidth": 0.06,
+   "color": [
+    [
+     0.0,
+     "deep_cyan"
+    ],
+    [
+     0.35,
+     "cyan"
+    ],
+    [
+     0.52,
+     "magenta"
+    ],
+    [
+     0.85,
+     "deep_cyan"
+    ],
+    [
+     1.0,
+     "carbon"
+    ]
+   ],
+   "glow": 1.15,
+   "flicker": {
+    "amount": 0.34,
+    "rate": 16,
+    "field": "glow",
+    "seed": 37
+   },
+   "uvScroll": [
+    1.4,
+    0.0
+   ],
+   "spin": [
+    0,
+    270,
+    0
+   ],
+   "scale": [
+    [
+     0.0,
+     [
+      0.9799999999999999,
+      1.0,
+      0.9799999999999999
+     ]
+    ],
+    [
+     0.1,
+     [
+      2.8,
+      1.0,
+      2.8
+     ]
+    ],
+    [
+     0.45,
+     [
+      3.136,
+      1.0,
+      3.136
+     ]
+    ],
+    [
+     0.82,
+     [
+      2.6879999999999997,
+      1.0,
+      2.6879999999999997
+     ]
+    ],
+    [
+     1.0,
+     [
+      0.9799999999999999,
+      1.0,
+      0.9799999999999999
+     ]
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.92
+    ],
+    [
+     0.08,
+     0.18
+    ],
+    [
+     0.45,
+     0.1
+    ],
+    [
+     0.82,
+     0.28
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ]
+  },
+  {
+   "name": "c1_holo_gate_4",
+   "kind": "mesh",
+   "beat": "1",
+   "at": 0.26,
+   "life": 2.0,
+   "point": "gate_4",
+   "rotate": [
+    90,
+    0,
+    0
+   ],
+   "shell": "shockwave_ring",
+   "shape": "ring",
+   "material": "Neon",
+   "texture": "hex_shield_grid",
+   "surface": 1,
+   "edgeFade": 0.2,
+   "povTilt": 0.18,
+   "outline": "carbon",
+   "outlineWidth": 0.06,
+   "color": [
+    [
+     0.0,
+     "deep_magenta"
+    ],
+    [
+     0.35,
+     "magenta"
+    ],
+    [
+     0.52,
+     "cyan"
+    ],
+    [
+     0.85,
+     "deep_cyan"
+    ],
+    [
+     1.0,
+     "carbon"
+    ]
+   ],
+   "glow": 1.15,
+   "flicker": {
+    "amount": 0.34,
+    "rate": 16,
+    "field": "glow",
+    "seed": 49
+   },
+   "uvScroll": [
+    1.4,
+    0.0
+   ],
+   "spin": [
+    0,
+    -300,
+    0
+   ],
+   "scale": [
+    [
+     0.0,
+     [
+      0.84,
+      1.0,
+      0.84
+     ]
+    ],
+    [
+     0.1,
+     [
+      2.4,
+      1.0,
+      2.4
+     ]
+    ],
+    [
+     0.45,
+     [
+      2.688,
+      1.0,
+      2.688
+     ]
+    ],
+    [
+     0.82,
+     [
+      2.304,
+      1.0,
+      2.304
+     ]
+    ],
+    [
+     1.0,
+     [
+      0.84,
+      1.0,
+      0.84
+     ]
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.92
+    ],
+    [
+     0.08,
+     0.18
+    ],
+    [
+     0.45,
+     0.1
+    ],
+    [
+     0.82,
+     0.28
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ]
+  },
+  {
+   "name": "c1_rail_coil_torus_1",
+   "kind": "mesh",
+   "beat": "1",
+   "at": 0.05,
+   "life": 1.98,
+   "point": "gate_1",
+   "rotate": [
+    90,
+    0,
+    0
+   ],
+   "shell": "shockwave_torus",
+   "shape": "torus",
+   "material": "Neon",
+   "texture": "cyber_scanline_grid",
+   "surface": 1,
+   "outline": "carbon",
+   "outlineWidth": 0.05,
+   "color": [
+    [
+     0.0,
+     "cyan"
+    ],
+    [
+     0.5,
+     "magenta"
+    ],
+    [
+     1.0,
+     "carbon"
+    ]
+   ],
+   "uvScroll": [
+    1.8,
+    0.4
+   ],
+   "spin": [
+    0,
+    320,
+    0
+   ],
+   "scale": [
+    [
+     0.0,
+     [
+      1.2400000000000002,
+      0.6,
+      1.2400000000000002
+     ]
+    ],
+    [
+     0.12,
+     [
+      3.1,
+      1.1,
+      3.1
+     ]
+    ],
+    [
+     0.82,
+     [
+      3.2550000000000003,
+      1.0,
+      3.2550000000000003
+     ]
+    ],
+    [
+     1.0,
+     [
+      1.2400000000000002,
+      0.4,
+      1.2400000000000002
+     ]
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.9
+    ],
+    [
+     0.1,
+     0.22
+    ],
+    [
+     0.82,
+     0.34
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ]
+  },
+  {
+   "name": "c1_rail_coil_torus_3",
+   "kind": "mesh",
+   "beat": "1",
+   "at": 0.2,
+   "life": 1.98,
+   "point": "gate_3",
+   "rotate": [
+    90,
+    0,
+    0
+   ],
+   "shell": "shockwave_torus",
+   "shape": "torus",
+   "material": "Neon",
+   "texture": "cyber_scanline_grid",
+   "surface": 1,
+   "outline": "carbon",
+   "outlineWidth": 0.05,
+   "color": [
+    [
+     0.0,
+     "magenta"
+    ],
+    [
+     0.5,
+     "cyan"
+    ],
+    [
+     1.0,
+     "carbon"
+    ]
+   ],
+   "uvScroll": [
+    1.8,
+    0.4
+   ],
+   "spin": [
+    0,
+    -320,
+    0
+   ],
+   "scale": [
+    [
+     0.0,
+     [
+      1.0,
+      0.6,
+      1.0
+     ]
+    ],
+    [
+     0.12,
+     [
+      2.5,
+      1.1,
+      2.5
+     ]
+    ],
+    [
+     0.82,
+     [
+      2.625,
+      1.0,
+      2.625
+     ]
+    ],
+    [
+     1.0,
+     [
+      1.0,
+      0.4,
+      1.0
+     ]
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.9
+    ],
+    [
+     0.1,
+     0.22
+    ],
+    [
+     0.82,
+     0.34
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ]
+  },
+  {
+   "name": "c1_target_hud_reticle",
+   "kind": "mesh",
+   "beat": "1",
+   "at": 0.08,
+   "life": 0.92,
+   "point": "target",
+   "rotate": [
+    90,
+    0,
+    0
+   ],
+   "shell": "shockwave_ring",
+   "shape": "ring",
+   "material": "Neon",
+   "texture": "cyber_scanline_grid",
+   "surface": 1,
+   "edgeFade": 0.18,
+   "povTilt": 0.2,
+   "outline": "carbon",
+   "outlineWidth": 0.06,
+   "color": [
+    [
+     0.0,
+     "magenta"
+    ],
+    [
+     0.65,
+     "cyan"
+    ],
+    [
+     1.0,
+     "magenta"
+    ]
+   ],
+   "glow": 1.1,
+   "flicker": {
+    "amount": 0.3,
+    "rate": 14,
+    "field": "glow",
+    "seed": 61
+   },
+   "uvScroll": [
+    -1.8,
+    0.0
+   ],
+   "spin": [
+    [
+     0.0,
+     [
+      0,
+      140,
+      0
+     ]
+    ],
+    [
+     1.0,
+     [
+      0,
+      520,
+      0
+     ]
+    ]
+   ],
+   "scale": [
+    [
+     0.0,
+     [
+      8.5,
+      1.0,
+      8.5
+     ]
+    ],
+    [
+     0.55,
+     [
+      5.4,
+      1.0,
+      5.4
+     ]
+    ],
+    [
+     0.95,
+     [
+      3.6,
+      1.0,
+      3.6
+     ]
+    ],
+    [
+     1.0,
+     [
+      2.2,
+      1.0,
+      2.2
+     ]
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.9
+    ],
+    [
+     0.15,
+     0.16
+    ],
+    [
+     0.85,
+     0.14
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ]
+  },
+  {
+   "name": "c1_target_floor_hex_grid",
+   "kind": "mesh",
+   "beat": "1",
+   "at": 0.1,
+   "life": 1.05,
+   "point": "target_ground",
+   "shell": "ground_crack_disc",
+   "shape": "disc",
+   "material": "Neon",
+   "texture": "hex_shield_grid",
+   "surface": 1,
+   "edgeFade": 0.18,
+   "color": [
+    [
+     0.0,
+     "deep_cyan"
+    ],
+    [
+     0.55,
+     "cyan"
+    ],
+    [
+     0.88,
+     "magenta"
+    ],
+    [
+     1.0,
+     "carbon"
+    ]
+   ],
+   "spin": [
+    0,
+    -80,
+    0
+   ],
+   "scale": [
+    [
+     0.0,
+     [
+      2.5,
+      1.0,
+      2.5
+     ]
+    ],
+    [
+     0.25,
+     [
+      7.6,
+      1.0,
+      7.6
+     ]
+    ],
+    [
+     0.85,
+     [
+      6.2,
+      1.0,
+      6.2
+     ]
+    ],
+    [
+     1.0,
+     [
+      4.0,
+      1.0,
+      4.0
+     ]
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.9
+    ],
+    [
+     0.18,
+     0.24
+    ],
+    [
+     0.85,
+     0.28
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ]
+  },
+  {
+   "name": "c1_target_laser_sight",
+   "kind": "beam",
+   "beat": "1",
+   "at": 0.06,
+   "life": 0.88,
+   "from": "muzzle",
+   "to": "target",
+   "texture": "cyber_scanline_grid",
+   "textureSpeed": -4.5,
+   "textureLength": 10.0,
+   "grow": 0.16,
+   "width": [
+    [
+     0.0,
+     0.32
+    ],
+    [
+     0.55,
+     0.44
+    ],
+    [
+     0.95,
+     0.68
+    ],
+    [
+     1.0,
+     0.14
+    ]
+   ],
+   "taper": [
+    0.85,
+    1.0
+   ],
+   "color": "magenta",
+   "lightEmission": 0.88,
+   "brightness": [
+    [
+     0.0,
+     1.25
+    ],
+    [
+     0.85,
+     1.4
+    ],
+    [
+     1.0,
+     0.4
+    ]
+   ],
+   "fade": [
+    [
+     0.0,
+     0.08
+    ],
+    [
+     0.82,
+     0.06
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ],
+   "softEnds": 0.04
+  },
+  {
+   "name": "c1_capacitor_arcs_front",
+   "kind": "mesh",
+   "beat": "1",
+   "at": 0.08,
+   "life": 0.82,
+   "point": "gate_1",
+   "shape": "cards",
+   "params": {
+    "count": 3,
+    "width": 1.0,
+    "height": 1.0
+   },
+   "material": "Neon",
+   "texture": "sakuga_kanada_bolt_fb",
+   "surface": 1,
+   "flipbook": {
+    "layout": "4x4",
+    "mode": "Loop",
+    "fps": 24
+   },
+   "color": [
+    [
+     0.0,
+     "cyan"
+    ],
+    [
+     0.55,
+     "magenta"
+    ],
+    [
+     1.0,
+     "cyan"
+    ]
+   ],
+   "glow": 1.1,
+   "flicker": {
+    "amount": 0.42,
+    "rate": 20,
+    "field": "glow",
+    "seed": 71
+   },
+   "spin": [
+    15,
+    220,
+    -15
+   ],
+   "scale": [
+    [
+     0.0,
+     [
+      2.8,
+      2.8,
+      2.8
+     ]
+    ],
+    [
+     0.5,
+     [
+      6.4,
+      5.8,
+      6.4
+     ]
+    ],
+    [
+     1.0,
+     [
+      4.2,
+      4.2,
+      4.2
+     ]
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.84
+    ],
+    [
+     0.16,
+     0.22
+    ],
+    [
+     0.84,
+     0.26
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ]
+  },
+  {
+   "name": "c1_capacitor_arcs_mid",
+   "kind": "mesh",
+   "beat": "1",
+   "at": 0.24,
+   "life": 0.82,
+   "point": "gate_3",
+   "shape": "cards",
+   "params": {
+    "count": 3,
+    "width": 1.0,
+    "height": 1.0
+   },
+   "material": "Neon",
+   "texture": "sakuga_kanada_bolt_fb",
+   "surface": 1,
+   "flipbook": {
+    "layout": "4x4",
+    "mode": "Loop",
+    "fps": 24
+   },
+   "color": [
+    [
+     0.0,
+     "magenta"
+    ],
+    [
+     0.55,
+     "cyan"
+    ],
+    [
+     1.0,
+     "magenta"
+    ]
+   ],
+   "glow": 1.1,
+   "flicker": {
+    "amount": 0.42,
+    "rate": 20,
+    "field": "glow",
+    "seed": 83
+   },
+   "spin": [
+    15,
+    220,
+    -15
+   ],
+   "scale": [
+    [
+     0.0,
+     [
+      2.8,
+      2.8,
+      2.8
+     ]
+    ],
+    [
+     0.5,
+     [
+      6.4,
+      5.8,
+      6.4
+     ]
+    ],
+    [
+     1.0,
+     [
+      4.2,
+      4.2,
+      4.2
+     ]
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.84
+    ],
+    [
+     0.16,
+     0.22
+    ],
+    [
+     0.84,
+     0.26
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ]
+  },
+  {
+   "name": "c1_capacitor_sparks",
+   "kind": "sprite",
+   "beat": "1",
+   "at": 0.08,
+   "for": 0.8,
+   "rate": 42,
+   "point": "gate_2",
+   "texture": "real_spark_streak",
+   "shape": {
+    "type": "Box",
+    "size": [
+     4.5,
+     4.5,
+     13.0
+    ]
+   },
+   "speed": [
+    6.0,
+    18.0
+   ],
+   "drag": 2.2,
+   "acceleration": [
+    0,
+    -6.0,
+    0
+   ],
+   "lifetime": [
+    0.22,
+    0.42
+   ],
+   "orientation": "VelocityParallel",
+   "squash": [
+    [
+     0.0,
+     1.6
+    ],
+    [
+     1.0,
+     0.35
+    ]
+   ],
+   "size": [
+    [
+     0.0,
+     0.65
+    ],
+    [
+     0.5,
+     0.4
+    ],
+    [
+     1.0,
+     0.08
+    ]
+   ],
+   "color": [
+    [
+     0.0,
+     "cyan"
+    ],
+    [
+     0.5,
+     "magenta"
+    ],
+    [
+     1.0,
+     "deep_cyan"
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.14
+    ],
+    [
+     0.7,
+     0.28
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ],
+   "lightEmission": 0.88,
+   "brightness": 1.02
+  },
+  {
+   "name": "c1_capacitor_charge_light",
+   "kind": "light",
+   "beat": "1",
+   "at": 0.02,
+   "life": 0.92,
+   "point": "gate_2",
+   "color": [
+    [
+     0.0,
+     "deep_cyan"
+    ],
+    [
+     0.45,
+     "cyan"
+    ],
+    [
+     0.85,
+     "magenta"
+    ],
+    [
+     1.0,
+     "cyan"
+    ]
+   ],
+   "range": [
+    [
+     0.0,
+     18
+    ],
+    [
+     0.5,
+     32
+    ],
+    [
+     1.0,
+     42
+    ]
+   ],
+   "brightness": [
+    [
+     0.0,
+     1.4
+    ],
+    [
+     0.5,
+     3.2
+    ],
+    [
+     0.95,
+     4.4
+    ],
+    [
+     1.0,
+     3.0
+    ]
+   ],
+   "flicker": {
+    "amount": 0.36,
+    "rate": 18,
+    "field": "brightness",
+    "seed": 19
+   }
+  },
+  {
+   "name": "c1_charge_fov",
+   "kind": "fov",
+   "beat": "1",
+   "at": 0.08,
+   "life": 0.84,
+   "delta": [
+    [
+     0.0,
+     0.0
+    ],
+    [
+     0.7,
+     -4.2
+    ],
+    [
+     1.0,
+     0.0
+    ]
+   ]
+  },
+  {
+   "name": "c2_glitch_overload_muzzle",
+   "kind": "mesh",
+   "beat": "2",
+   "at": 0.84,
+   "life": 0.36,
+   "point": "gate_1",
+   "shape": "cards",
+   "params": {
+    "count": 3,
+    "width": 1.0,
+    "height": 1.0
+   },
+   "material": "Neon",
+   "texture": "cyber_glitch_burst_fb",
+   "surface": 1,
+   "flipbook": {
+    "layout": "4x4",
+    "mode": "OneShot",
+    "fps": 24
+   },
+   "color": [
+    [
+     0.0,
+     "cyan"
+    ],
+    [
+     0.5,
+     "magenta"
+    ],
+    [
+     1.0,
+     "deep_cyan"
+    ]
+   ],
+   "spin": [
+    0,
+    140,
+    0
+   ],
+   "scale": [
+    [
+     0.0,
+     [
+      4.8,
+      4.8,
+      4.8
+     ]
+    ],
+    [
+     0.35,
+     [
+      10.5,
+      8.8,
+      10.5
+     ]
+    ],
+    [
+     1.0,
+     [
+      11.5,
+      9.2,
+      11.5
+     ]
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.45
+    ],
+    [
+     0.18,
+     0.08
+    ],
+    [
+     0.76,
+     0.32
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ]
+  },
+  {
+   "name": "c2_glitch_overload_target",
+   "kind": "mesh",
+   "beat": "2",
+   "at": 0.93,
+   "life": 0.48,
+   "point": "target",
+   "shape": "cards",
+   "params": {
+    "count": 3,
+    "width": 1.0,
+    "height": 1.0
+   },
+   "material": "Neon",
+   "texture": "cyber_glitch_burst_fb",
+   "surface": 1,
+   "flipbook": {
+    "layout": "4x4",
+    "mode": "OneShot",
+    "fps": 22
+   },
+   "color": "white",
+   "spin": [
+    0,
+    -160,
+    0
+   ],
+   "scale": [
+    [
+     0.0,
+     [
+      5.5,
+      5.5,
+      5.5
+     ]
+    ],
+    [
+     0.35,
+     [
+      13.5,
+      11.5,
+      13.5
+     ]
+    ],
+    [
+     1.0,
+     [
+      15.5,
+      12.5,
+      15.5
+     ]
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.42
+    ],
+    [
+     0.18,
+     0.08
+    ],
+    [
+     0.76,
+     0.34
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ]
+  },
+  {
+   "name": "c2_invert_discharge_impact",
+   "kind": "impact",
+   "beat": "2",
+   "at": 0.965,
+   "life": 0.042,
+   "impactMode": "invert",
+   "mode": "invert",
+   "tint": "cyan"
+  },
+  {
+   "name": "c2_selective_neon_pop",
+   "kind": "screen",
+   "beat": "2",
+   "at": 0.92,
+   "life": 0.16,
+   "brightness": [
+    [
+     0.0,
+     0.06
+    ],
+    [
+     0.5,
+     0.03
+    ],
+    [
+     1.0,
+     0.0
+    ]
+   ],
+   "contrast": [
+    [
+     0.0,
+     0.26
+    ],
+    [
+     0.5,
+     0.14
+    ],
+    [
+     1.0,
+     0.0
+    ]
+   ],
+   "saturation": [
+    [
+     0.0,
+     0.38
+    ],
+    [
+     0.55,
+     0.18
+    ],
+    [
+     1.0,
+     0.0
+    ]
+   ],
+   "bloom": [
+    [
+     0.0,
+     0.26
+    ],
+    [
+     0.5,
+     0.12
+    ],
+    [
+     1.0,
+     0.0
+    ]
+   ],
+   "tint": "magenta",
+   "tintAmount": [
+    [
+     0.0,
+     0.14
+    ],
+    [
+     1.0,
+     0.0
+    ]
+   ]
+  },
+  {
+   "name": "c2_aberration_flare_lens",
+   "kind": "lens",
+   "beat": "2",
+   "at": 0.93,
+   "life": 0.78,
+   "point": "target",
+   "aberration": [
+    [
+     0.0,
+     0.36
+    ],
+    [
+     0.25,
+     0.18
+    ],
+    [
+     0.7,
+     0.05
+    ],
+    [
+     1.0,
+     0.0
+    ]
+   ],
+   "zoom": [
+    [
+     0.0,
+     0.36
+    ],
+    [
+     0.22,
+     0.16
+    ],
+    [
+     0.55,
+     0.0
+    ],
+    [
+     1.0,
+     0.0
+    ]
+   ],
+   "zoomColor": "cyan",
+   "flare": {
+    "strength": [
+     [
+      0.0,
+      0.48
+     ],
+     [
+      0.25,
+      0.32
+     ],
+     [
+      0.7,
+      0.1
+     ],
+     [
+      1.0,
+      0.0
+     ]
+    ],
+    "ghosts": 4,
+    "size": 0.14,
+    "streak": 0.58,
+    "squeeze": 2.1,
+    "color": [
+     [
+      0.0,
+      "cyan"
+     ],
+     [
+      0.5,
+      "magenta"
+     ],
+     [
+      1.0,
+      "deep_cyan"
+     ]
+    ]
+   }
+  },
+  {
+   "name": "c2_discharge_fov",
+   "kind": "fov",
+   "beat": "2",
+   "at": 0.94,
+   "life": 0.68,
+   "delta": [
+    [
+     0.0,
+     0.0
+    ],
+    [
+     0.08,
+     10.5
+    ],
+    [
+     0.4,
+     3.2
+    ],
+    [
+     1.0,
+     0.0
+    ]
+   ]
+  },
+  {
+   "name": "c2_discharge_shake",
+   "kind": "shake",
+   "beat": "2",
+   "at": 0.94,
+   "life": 0.78,
+   "amplitude": [
+    [
+     0.0,
+     0.0
+    ],
+    [
+     0.06,
+     1.35
+    ],
+    [
+     0.35,
+     0.62
+    ],
+    [
+     0.72,
+     0.18
+    ],
+    [
+     1.0,
+     0.0
+    ]
+   ],
+   "kick": [
+    0.45,
+    1.15
+   ]
+  },
+  {
+   "name": "c3_rail_beam_ribbed",
+   "kind": "mesh",
+   "beat": "3",
+   "at": 0.93,
+   "life": 0.9,
+   "point": "muzzle",
+   "aim": "barrel_end",
+   "shell": "beam_cylinder_ribbed",
+   "shape": "tube",
+   "material": "Neon",
+   "texture": "cyber_scanline_grid",
+   "surface": 1,
+   "outline": "carbon",
+   "outlineWidth": 0.05,
+   "color": [
+    [
+     0.0,
+     "cyan"
+    ],
+    [
+     0.35,
+     "cyan"
+    ],
+    [
+     0.72,
+     "magenta"
+    ],
+    [
+     1.0,
+     "deep_magenta"
+    ]
+   ],
+   "uvScroll": [
+    0.6,
+    -6.5
+   ],
+   "spin": [
+    0,
+    340,
+    0
+   ],
+   "scale": [
+    [
+     0.0,
+     [
+      1.2,
+      42.0,
+      1.2
+     ]
+    ],
+    [
+     0.05,
+     [
+      2.1,
+      45.5,
+      2.1
+     ]
+    ],
+    [
+     0.45,
+     [
+      1.9,
+      45.5,
+      1.9
+     ]
+    ],
+    [
+     0.8,
+     [
+      0.95,
+      45.0,
+      0.95
+     ]
+    ],
+    [
+     1.0,
+     [
+      0.12,
+      42.0,
+      0.12
+     ]
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.22
+    ],
+    [
+     0.06,
+     0.1
+    ],
+    [
+     0.72,
+     0.22
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ]
+  },
+  {
+   "name": "c3_rail_helix_sheath",
+   "kind": "mesh",
+   "beat": "3",
+   "at": 0.94,
+   "life": 0.88,
+   "point": "muzzle",
+   "aim": "barrel_end",
+   "shell": "vortex_spiral",
+   "shape": "spiral",
+   "material": "Neon",
+   "texture": "blade_slash_streak",
+   "surface": 1,
+   "color": [
+    [
+     0.0,
+     "magenta"
+    ],
+    [
+     0.45,
+     "cyan"
+    ],
+    [
+     0.8,
+     "deep_magenta"
+    ],
+    [
+     1.0,
+     "carbon"
+    ]
+   ],
+   "uvScroll": [
+    -4.4,
+    0.0
+   ],
+   "spin": [
+    0,
+    -480,
+    0
+   ],
+   "scale": [
+    [
+     0.0,
+     [
+      2.2,
+      32.0,
+      2.2
+     ]
+    ],
+    [
+     0.08,
+     [
+      3.6,
+      36.5,
+      3.6
+     ]
+    ],
+    [
+     0.65,
+     [
+      3.8,
+      36.5,
+      3.8
+     ]
+    ],
+    [
+     1.0,
+     [
+      1.8,
+      33.0,
+      1.8
+     ]
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.36
+    ],
+    [
+     0.08,
+     0.16
+    ],
+    [
+     0.74,
+     0.28
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ]
+  },
+  {
+   "name": "c3_rail_beam_core",
+   "kind": "beam",
+   "beat": "3",
+   "at": 0.93,
+   "life": 0.86,
+   "from": "muzzle",
+   "to": "barrel_end",
+   "texture": "blade_slash_streak",
+   "textureSpeed": -7.5,
+   "textureLength": 10.0,
+   "grow": 0.025,
+   "width": [
+    [
+     0.0,
+     1.2
+    ],
+    [
+     0.06,
+     2.2
+    ],
+    [
+     0.5,
+     1.7
+    ],
+    [
+     0.85,
+     0.5
+    ],
+    [
+     1.0,
+     0.05
+    ]
+   ],
+   "taper": [
+    0.9,
+    1.0
+   ],
+   "color": "cyan",
+   "lightEmission": 0.82,
+   "brightness": [
+    [
+     0.0,
+     1.08
+    ],
+    [
+     0.45,
+     0.98
+    ],
+    [
+     0.82,
+     0.65
+    ],
+    [
+     1.0,
+     0.15
+    ]
+   ],
+   "fade": [
+    [
+     0.0,
+     0.06
+    ],
+    [
+     0.74,
+     0.16
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ],
+   "softEnds": 0.03
+  },
+  {
+   "name": "c3_rail_beam_magenta_rim",
+   "kind": "beam",
+   "beat": "3",
+   "at": 0.935,
+   "life": 0.88,
+   "from": "muzzle",
+   "to": "barrel_end",
+   "texture": "cyber_scanline_grid",
+   "textureSpeed": -5.8,
+   "textureLength": 12.0,
+   "grow": 0.03,
+   "width": [
+    [
+     0.0,
+     2.0
+    ],
+    [
+     0.08,
+     3.6
+    ],
+    [
+     0.55,
+     2.8
+    ],
+    [
+     0.88,
+     0.8
+    ],
+    [
+     1.0,
+     0.1
+    ]
+   ],
+   "taper": [
+    0.85,
+    1.15
+   ],
+   "color": "magenta",
+   "lightEmission": 0.72,
+   "brightness": [
+    [
+     0.0,
+     0.96
+    ],
+    [
+     0.5,
+     0.88
+    ],
+    [
+     1.0,
+     0.2
+    ]
+   ],
+   "fade": [
+    [
+     0.0,
+     0.14
+    ],
+    [
+     0.7,
+     0.24
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ],
+   "softEnds": 0.04
+  },
+  {
+   "name": "c3_mach_cone_1",
+   "kind": "mesh",
+   "beat": "3",
+   "at": 0.94,
+   "life": 0.78,
+   "point": "mach_1",
+   "aim": "muzzle",
+   "shell": "beam_cone",
+   "shape": "cone",
+   "material": "Neon",
+   "texture": "blade_slash_streak",
+   "surface": 1,
+   "outline": "carbon",
+   "outlineWidth": 0.05,
+   "color": [
+    [
+     0.0,
+     "cyan"
+    ],
+    [
+     0.55,
+     "magenta"
+    ],
+    [
+     1.0,
+     "carbon"
+    ]
+   ],
+   "uvScroll": [
+    0.0,
+    3.6
+   ],
+   "spin": [
+    0,
+    280,
+    0
+   ],
+   "scale": [
+    [
+     0.0,
+     [
+      1.8900000000000001,
+      4.08,
+      1.8900000000000001
+     ]
+    ],
+    [
+     0.14,
+     [
+      4.2,
+      6.8,
+      4.2
+     ]
+    ],
+    [
+     0.72,
+     [
+      4.83,
+      7.14,
+      4.83
+     ]
+    ],
+    [
+     1.0,
+     [
+      5.25,
+      5.44,
+      5.25
+     ]
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.42
+    ],
+    [
+     0.12,
+     0.16
+    ],
+    [
+     0.72,
+     0.34
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ]
+  },
+  {
+   "name": "c3_mach_cone_3",
+   "kind": "mesh",
+   "beat": "3",
+   "at": 0.96,
+   "life": 0.78,
+   "point": "mach_3",
+   "aim": "muzzle",
+   "shell": "beam_cone",
+   "shape": "cone",
+   "material": "Neon",
+   "texture": "hex_shield_grid",
+   "surface": 1,
+   "outline": "carbon",
+   "outlineWidth": 0.05,
+   "color": [
+    [
+     0.0,
+     "magenta"
+    ],
+    [
+     0.55,
+     "cyan"
+    ],
+    [
+     1.0,
+     "carbon"
+    ]
+   ],
+   "uvScroll": [
+    0.0,
+    3.6
+   ],
+   "spin": [
+    0,
+    -280,
+    0
+   ],
+   "scale": [
+    [
+     0.0,
+     [
+      2.16,
+      4.56,
+      2.16
+     ]
+    ],
+    [
+     0.14,
+     [
+      4.8,
+      7.6,
+      4.8
+     ]
+    ],
+    [
+     0.72,
+     [
+      5.52,
+      7.9799999999999995,
+      5.52
+     ]
+    ],
+    [
+     1.0,
+     [
+      6.0,
+      6.08,
+      6.0
+     ]
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.42
+    ],
+    [
+     0.12,
+     0.16
+    ],
+    [
+     0.72,
+     0.34
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ]
+  },
+  {
+   "name": "c3_mach_cone_5",
+   "kind": "mesh",
+   "beat": "3",
+   "at": 0.98,
+   "life": 0.78,
+   "point": "mach_5",
+   "aim": "muzzle",
+   "shell": "beam_cone",
+   "shape": "cone",
+   "material": "Neon",
+   "texture": "blade_slash_streak",
+   "surface": 1,
+   "outline": "carbon",
+   "outlineWidth": 0.05,
+   "color": [
+    [
+     0.0,
+     "cyan"
+    ],
+    [
+     0.55,
+     "magenta"
+    ],
+    [
+     1.0,
+     "carbon"
+    ]
+   ],
+   "uvScroll": [
+    0.0,
+    3.6
+   ],
+   "spin": [
+    0,
+    280,
+    0
+   ],
+   "scale": [
+    [
+     0.0,
+     [
+      2.43,
+      4.919999999999999,
+      2.43
+     ]
+    ],
+    [
+     0.14,
+     [
+      5.4,
+      8.2,
+      5.4
+     ]
+    ],
+    [
+     0.72,
+     [
+      6.21,
+      8.61,
+      6.21
+     ]
+    ],
+    [
+     1.0,
+     [
+      6.75,
+      6.56,
+      6.75
+     ]
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.42
+    ],
+    [
+     0.12,
+     0.16
+    ],
+    [
+     0.72,
+     0.34
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ]
+  },
+  {
+   "name": "c3_mach_torus_2",
+   "kind": "mesh",
+   "beat": "3",
+   "at": 0.95,
+   "life": 0.78,
+   "point": "mach_2",
+   "rotate": [
+    90,
+    0,
+    0
+   ],
+   "shell": "shockwave_torus",
+   "shape": "torus",
+   "material": "Neon",
+   "texture": "cyber_scanline_grid",
+   "surface": 1,
+   "outline": "carbon",
+   "outlineWidth": 0.05,
+   "color": [
+    [
+     0.0,
+     "magenta"
+    ],
+    [
+     0.5,
+     "deep_magenta"
+    ],
+    [
+     1.0,
+     "carbon"
+    ]
+   ],
+   "uvScroll": [
+    2.2,
+    0.3
+   ],
+   "spin": [
+    0,
+    310,
+    0
+   ],
+   "scale": [
+    [
+     0.0,
+     [
+      2.2,
+      0.8,
+      2.2
+     ]
+    ],
+    [
+     0.2,
+     [
+      5.8,
+      1.3,
+      5.8
+     ]
+    ],
+    [
+     0.75,
+     [
+      7.25,
+      1.1,
+      7.25
+     ]
+    ],
+    [
+     1.0,
+     [
+      8.12,
+      0.7,
+      8.12
+     ]
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.32
+    ],
+    [
+     0.14,
+     0.14
+    ],
+    [
+     0.72,
+     0.38
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ]
+  },
+  {
+   "name": "c3_mach_torus_4",
+   "kind": "mesh",
+   "beat": "3",
+   "at": 0.97,
+   "life": 0.78,
+   "point": "mach_4",
+   "rotate": [
+    90,
+    0,
+    0
+   ],
+   "shell": "shockwave_torus",
+   "shape": "torus",
+   "material": "Neon",
+   "texture": "cyber_scanline_grid",
+   "surface": 1,
+   "outline": "carbon",
+   "outlineWidth": 0.05,
+   "color": [
+    [
+     0.0,
+     "cyan"
+    ],
+    [
+     0.5,
+     "deep_cyan"
+    ],
+    [
+     1.0,
+     "carbon"
+    ]
+   ],
+   "uvScroll": [
+    2.2,
+    0.3
+   ],
+   "spin": [
+    0,
+    310,
+    0
+   ],
+   "scale": [
+    [
+     0.0,
+     [
+      2.2,
+      0.8,
+      2.2
+     ]
+    ],
+    [
+     0.2,
+     [
+      6.4,
+      1.3,
+      6.4
+     ]
+    ],
+    [
+     0.75,
+     [
+      8.0,
+      1.1,
+      8.0
+     ]
+    ],
+    [
+     1.0,
+     [
+      8.959999999999999,
+      0.7,
+      8.959999999999999
+     ]
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.32
+    ],
+    [
+     0.14,
+     0.14
+    ],
+    [
+     0.72,
+     0.38
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ]
+  },
+  {
+   "name": "c3_victim_cyber_highlight",
+   "kind": "highlight",
+   "beat": "3",
+   "at": 0.94,
+   "life": 0.76,
+   "target": "@victim",
+   "fill": [
+    [
+     0.0,
+     "cyan"
+    ],
+    [
+     0.45,
+     "magenta"
+    ],
+    [
+     1.0,
+     "deep_cyan"
+    ]
+   ],
+   "fillTransparency": [
+    [
+     0.0,
+     0.2
+    ],
+    [
+     0.65,
+     0.45
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ],
+   "outline": [
+    [
+     0.0,
+     "magenta"
+    ],
+    [
+     0.5,
+     "cyan"
+    ],
+    [
+     1.0,
+     "carbon"
+    ]
+   ],
+   "outlineTransparency": [
+    [
+     0.0,
+     0.0
+    ],
+    [
+     0.75,
+     0.15
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ]
+  },
+  {
+   "name": "c3_target_glass_dome",
+   "kind": "mesh",
+   "beat": "3",
+   "at": 0.94,
+   "life": 0.84,
+   "point": "target_ground",
+   "shell": "shockwave_dome",
+   "shape": "dome",
+   "material": "Glass",
+   "color": [
+    [
+     0.0,
+     "cyan"
+    ],
+    [
+     0.45,
+     "magenta"
+    ],
+    [
+     1.0,
+     "deep_cyan"
+    ]
+   ],
+   "smooth": true,
+   "reflectance": 0.44,
+   "roughness": 0.18,
+   "scale": [
+    [
+     0.0,
+     [
+      3.8,
+      2.8,
+      3.8
+     ]
+    ],
+    [
+     0.22,
+     [
+      10.5,
+      7.6,
+      10.5
+     ]
+    ],
+    [
+     0.68,
+     [
+      14.0,
+      9.8,
+      14.0
+     ]
+    ],
+    [
+     1.0,
+     [
+      15.5,
+      10.6,
+      15.5
+     ]
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.56
+    ],
+    [
+     0.24,
+     0.7
+    ],
+    [
+     0.75,
+     0.86
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ]
+  },
+  {
+   "name": "c3_target_blast_torus",
+   "kind": "mesh",
+   "beat": "3",
+   "at": 0.94,
+   "life": 0.88,
+   "point": "target_rim",
+   "shell": "shockwave_torus",
+   "shape": "torus",
+   "material": "Neon",
+   "texture": "cyber_scanline_grid",
+   "surface": 1,
+   "outline": "carbon",
+   "outlineWidth": 0.06,
+   "color": [
+    [
+     0.0,
+     "magenta"
+    ],
+    [
+     0.42,
+     "cyan"
+    ],
+    [
+     0.8,
+     "deep_cyan"
+    ],
+    [
+     1.0,
+     "carbon"
+    ]
+   ],
+   "uvScroll": [
+    2.4,
+    0.35
+   ],
+   "spin": [
+    0,
+    260,
+    0
+   ],
+   "scale": [
+    [
+     0.0,
+     [
+      4.0,
+      1.4,
+      4.0
+     ]
+    ],
+    [
+     0.18,
+     [
+      12.0,
+      1.9,
+      12.0
+     ]
+    ],
+    [
+     0.65,
+     [
+      16.5,
+      1.6,
+      16.5
+     ]
+    ],
+    [
+     1.0,
+     [
+      18.5,
+      1.0,
+      18.5
+     ]
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.22
+    ],
+    [
+     0.16,
+     0.14
+    ],
+    [
+     0.7,
+     0.34
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ]
+  },
+  {
+   "name": "c3_target_glitch_shatter",
+   "kind": "sprite",
+   "beat": "3",
+   "at": 0.95,
+   "count": 6,
+   "point": "target",
+   "groundLift": 3.0,
+   "texture": "cyber_glitch_burst_fb",
+   "flipbook": {
+    "layout": "4x4",
+    "mode": "OneShot",
+    "fps": 20,
+    "startRandom": true
+   },
+   "shape": {
+    "type": "Sphere",
+    "size": [
+     7.0,
+     6.0,
+     7.0
+    ],
+    "inOut": "Outward"
+   },
+   "speed": [
+    3.5,
+    9.0
+   ],
+   "drag": 2.4,
+   "lifetime": [
+    0.55,
+    0.82
+   ],
+   "size": [
+    [
+     0.0,
+     4.5
+    ],
+    [
+     0.35,
+     9.2
+    ],
+    [
+     1.0,
+     11.2
+    ]
+   ],
+   "rotation": [
+    -18,
+    18
+   ],
+   "color": "white",
+   "transparency": [
+    [
+     0.0,
+     0.26
+    ],
+    [
+     0.22,
+     0.12
+    ],
+    [
+     0.74,
+     0.42
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ],
+   "lightEmission": 0.78,
+   "brightness": 0.96
+  },
+  {
+   "name": "c3_target_impact_burst",
+   "kind": "sprite",
+   "beat": "3",
+   "at": 0.94,
+   "count": 2,
+   "point": "target",
+   "groundLift": 3.8,
+   "texture": "blade_impact_burst_fb",
+   "flipbook": {
+    "layout": "4x4",
+    "mode": "OneShot",
+    "fps": 22
+   },
+   "lifetime": 0.56,
+   "speed": 0,
+   "rotation": [
+    0,
+    360
+   ],
+   "size": [
+    [
+     0.0,
+     5.5
+    ],
+    [
+     0.25,
+     13.5
+    ],
+    [
+     0.75,
+     16.0
+    ],
+    [
+     1.0,
+     10.0
+    ]
+   ],
+   "color": [
+    [
+     0.0,
+     "cyan"
+    ],
+    [
+     0.45,
+     "magenta"
+    ],
+    [
+     1.0,
+     "deep_cyan"
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.18
+    ],
+    [
+     0.6,
+     0.3
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ],
+   "lightEmission": 0.78,
+   "brightness": 0.96
+  },
+  {
+   "name": "c3_target_fissure_crater",
+   "kind": "mesh",
+   "beat": "3",
+   "at": 0.95,
+   "life": 1.46,
+   "point": "target_ground",
+   "shell": "ground_crack_disc",
+   "shape": "disc",
+   "material": "Neon",
+   "texture": "ground_fissure_mono",
+   "surface": 1,
+   "color": [
+    [
+     0.0,
+     "cyan"
+    ],
+    [
+     0.4,
+     "magenta"
+    ],
+    [
+     0.78,
+     "deep_cyan"
+    ],
+    [
+     1.0,
+     "carbon"
+    ]
+   ],
+   "scale": [
+    [
+     0.0,
+     [
+      5.5,
+      1.0,
+      5.5
+     ]
+    ],
+    [
+     0.08,
+     [
+      15.0,
+      1.0,
+      15.0
+     ]
+    ],
+    [
+     0.82,
+     [
+      15.5,
+      1.0,
+      15.5
+     ]
+    ],
+    [
+     1.0,
+     [
+      14.8,
+      1.0,
+      14.8
+     ]
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.45
+    ],
+    [
+     0.08,
+     0.08
+    ],
+    [
+     0.72,
+     0.22
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ]
+  },
+  {
+   "name": "c3_target_scorch_decal",
+   "kind": "decal",
+   "beat": "3",
+   "at": 0.95,
+   "life": 1.46,
+   "point": "target_ground",
+   "texture": "real_scorch_decal",
+   "size": [
+    [
+     0.0,
+     4.0
+    ],
+    [
+     0.1,
+     15.5
+    ],
+    [
+     0.85,
+     15.5
+    ],
+    [
+     1.0,
+     15.0
+    ]
+   ],
+   "color": "white",
+   "glow": 0.9,
+   "transparency": [
+    [
+     0.0,
+     0.65
+    ],
+    [
+     0.1,
+     0.14
+    ],
+    [
+     0.76,
+     0.24
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ]
+  },
+  {
+   "name": "c3_target_shrapnel_sparks",
+   "kind": "sprite",
+   "beat": "3",
+   "at": 0.95,
+   "count": 90,
+   "point": "target",
+   "groundLift": 0.8,
+   "texture": "real_spark_streak",
+   "shape": {
+    "type": "Sphere",
+    "size": [
+     3.5,
+     3.5,
+     3.5
+    ],
+    "inOut": "Outward"
+   },
+   "speed": [
+    18,
+    44
+   ],
+   "drag": 2.0,
+   "acceleration": [
+    0,
+    -20,
+    0
+   ],
+   "lifetime": [
+    0.42,
+    0.92
+   ],
+   "orientation": "VelocityParallel",
+   "squash": [
+    [
+     0.0,
+     1.8
+    ],
+    [
+     0.55,
+     0.95
+    ],
+    [
+     1.0,
+     0.28
+    ]
+   ],
+   "size": [
+    [
+     0.0,
+     0.95
+    ],
+    [
+     0.45,
+     0.58
+    ],
+    [
+     1.0,
+     0.1
+    ]
+   ],
+   "color": [
+    [
+     0.0,
+     "cyan"
+    ],
+    [
+     0.35,
+     "magenta"
+    ],
+    [
+     0.75,
+     "deep_cyan"
+    ],
+    [
+     1.0,
+     "carbon"
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.06
+    ],
+    [
+     0.68,
+     0.22
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ],
+   "lightEmission": 0.86,
+   "brightness": 1.02
+  },
+  {
+   "name": "c3_target_carbon_debris",
+   "kind": "debris",
+   "beat": "3",
+   "at": 0.95,
+   "life": 1.4,
+   "point": "target_ground",
+   "count": 16,
+   "shape": "rock",
+   "material": "Basalt",
+   "color": [
+    [
+     0.0,
+     "carbon"
+    ],
+    [
+     0.45,
+     "deep_cyan"
+    ],
+    [
+     1.0,
+     "carbon"
+    ]
+   ],
+   "outline": "cyan",
+   "size": [
+    0.55,
+    1.35
+   ],
+   "speed": [
+    14,
+    30
+   ],
+   "spread": 66,
+   "gravity": 42,
+   "floor": "world"
+  },
+  {
+   "name": "c3_target_shock_dust_lit",
+   "kind": "sprite",
+   "beat": "3",
+   "at": 0.96,
+   "count": 2,
+   "point": "target_ground",
+   "orientation": "FacingCameraWorldUp",
+   "groundLift": 4.4,
+   "texture": "real_dust_plume_fb",
+   "lit": {
+    "top": "real_dust_plume_fb_lit_top",
+    "left": "real_dust_plume_fb_lit_left",
+    "right": "real_dust_plume_fb_lit_right",
+    "back": "real_dust_plume_fb_lit_back",
+    "front": "real_dust_plume_fb_lit_front"
+   },
+   "flipbook": {
+    "layout": "4x4",
+    "mode": "OneShot",
+    "fps": 16
+   },
+   "lifetime": 1.15,
+   "speed": [
+    1.0,
+    2.2
+   ],
+   "spread": 50,
+   "drag": 2.2,
+   "acceleration": [
+    0,
+    1.6,
+    0
+   ],
+   "size": [
+    [
+     0.0,
+     6.2
+    ],
+    [
+     0.35,
+     13.5
+    ],
+    [
+     1.0,
+     17.5
+    ]
+   ],
+   "rotation": [
+    0,
+    360
+   ],
+   "rotSpeed": [
+    -14,
+    14
+   ],
+   "color": [
+    [
+     0.0,
+     "deep_cyan"
+    ],
+    [
+     0.42,
+     "carbon"
+    ],
+    [
+     1.0,
+     "carbon"
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.6
+    ],
+    [
+     0.16,
+     0.22
+    ],
+    [
+     0.76,
+     0.58
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ],
+   "lightEmission": 0.22,
+   "lightInfluence": 0.45,
+   "brightness": 1.0
+  },
+  {
+   "name": "c3_target_detonation_light",
+   "kind": "light",
+   "beat": "3",
+   "at": 0.93,
+   "life": 0.96,
+   "point": "target",
+   "color": [
+    [
+     0.0,
+     "cyan"
+    ],
+    [
+     0.35,
+     "magenta"
+    ],
+    [
+     0.75,
+     "deep_cyan"
+    ],
+    [
+     1.0,
+     "carbon"
+    ]
+   ],
+   "range": [
+    [
+     0.0,
+     60
+    ],
+    [
+     0.5,
+     48
+    ],
+    [
+     1.0,
+     16
+    ]
+   ],
+   "brightness": [
+    [
+     0.0,
+     9.6
+    ],
+    [
+     0.26,
+     7.6
+    ],
+    [
+     0.65,
+     3.2
+    ],
+    [
+     1.0,
+     0.0
+    ]
+   ]
+  },
+  {
+   "name": "c3_rail_mid_light",
+   "kind": "light",
+   "beat": "3",
+   "at": 0.93,
+   "life": 0.88,
+   "point": "rail_mid",
+   "color": [
+    [
+     0.0,
+     "cyan"
+    ],
+    [
+     0.5,
+     "magenta"
+    ],
+    [
+     1.0,
+     "deep_cyan"
+    ]
+   ],
+   "range": [
+    [
+     0.0,
+     56
+    ],
+    [
+     0.6,
+     44
+    ],
+    [
+     1.0,
+     14
+    ]
+   ],
+   "brightness": [
+    [
+     0.0,
+     8.2
+    ],
+    [
+     0.38,
+     6.2
+    ],
+    [
+     1.0,
+     0.0
+    ]
+   ]
+  },
+  {
+   "name": "c4_barrel_heat_vent_lit",
+   "kind": "sprite",
+   "beat": "4",
+   "at": 1.78,
+   "count": 2,
+   "point": "gate_2",
+   "orientation": "FacingCameraWorldUp",
+   "groundLift": 2.0,
+   "texture": "real_dust_plume_fb",
+   "lit": {
+    "top": "real_dust_plume_fb_lit_top",
+    "left": "real_dust_plume_fb_lit_left",
+    "right": "real_dust_plume_fb_lit_right",
+    "back": "real_dust_plume_fb_lit_back",
+    "front": "real_dust_plume_fb_lit_front"
+   },
+   "flipbook": {
+    "layout": "4x4",
+    "mode": "OneShot",
+    "fps": 22
+   },
+   "lifetime": 0.64,
+   "speed": [
+    1.8,
+    4.2
+   ],
+   "spread": 45,
+   "drag": 2.4,
+   "acceleration": [
+    0,
+    4.2,
+    0
+   ],
+   "size": [
+    [
+     0.0,
+     3.2
+    ],
+    [
+     0.4,
+     6.8
+    ],
+    [
+     1.0,
+     9.2
+    ]
+   ],
+   "rotation": [
+    0,
+    360
+   ],
+   "rotSpeed": [
+    -18,
+    18
+   ],
+   "color": [
+    [
+     0.0,
+     "steam"
+    ],
+    [
+     0.5,
+     "deep_cyan"
+    ],
+    [
+     1.0,
+     "carbon"
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.72
+    ],
+    [
+     0.18,
+     0.34
+    ],
+    [
+     0.74,
+     0.68
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ],
+   "lightEmission": 0.24,
+   "lightInfluence": 0.55,
+   "brightness": 1.0
+  },
+  {
+   "name": "c4_barrel_heat_vent_spray",
+   "kind": "sprite",
+   "beat": "4",
+   "at": 1.8,
+   "count": 8,
+   "point": "gate_3",
+   "orientation": "FacingCameraWorldUp",
+   "groundLift": 1.8,
+   "texture": "real_dust_plume_fb",
+   "flipbook": {
+    "layout": "4x4",
+    "mode": "OneShot",
+    "fps": 24,
+    "startRandom": true
+   },
+   "shape": {
+    "type": "Box",
+    "size": [
+     3.5,
+     2.0,
+     12.0
+    ]
+   },
+   "speed": [
+    2.2,
+    5.4
+   ],
+   "spread": 55,
+   "drag": 2.4,
+   "acceleration": [
+    0,
+    3.6,
+    0
+   ],
+   "lifetime": [
+    0.46,
+    0.62
+   ],
+   "size": [
+    [
+     0.0,
+     2.2
+    ],
+    [
+     0.45,
+     5.2
+    ],
+    [
+     1.0,
+     7.2
+    ]
+   ],
+   "rotation": [
+    0,
+    360
+   ],
+   "rotSpeed": [
+    -22,
+    22
+   ],
+   "color": [
+    [
+     0.0,
+     "steam"
+    ],
+    [
+     0.55,
+     "deep_cyan"
+    ],
+    [
+     1.0,
+     "carbon"
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.76
+    ],
+    [
+     0.22,
+     0.42
+    ],
+    [
+     0.76,
+     0.74
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ],
+   "lightEmission": 0.2,
+   "brightness": 0.96
+  },
+  {
+   "name": "c4_glitch_decay_barrel",
+   "kind": "mesh",
+   "beat": "4",
+   "at": 1.82,
+   "life": 0.58,
+   "point": "gate_2",
+   "shape": "cards",
+   "params": {
+    "count": 3,
+    "width": 1.0,
+    "height": 1.0
+   },
+   "material": "Neon",
+   "texture": "cyber_glitch_burst_fb",
+   "surface": 1,
+   "flipbook": {
+    "layout": "4x4",
+    "mode": "OneShot",
+    "fps": 22
+   },
+   "color": [
+    [
+     0.0,
+     "cyan"
+    ],
+    [
+     0.5,
+     "magenta"
+    ],
+    [
+     1.0,
+     "deep_cyan"
+    ]
+   ],
+   "glow": 1.05,
+   "flicker": {
+    "amount": 0.36,
+    "rate": 18,
+    "field": "glow",
+    "seed": 91
+   },
+   "spin": [
+    0,
+    90,
+    0
+   ],
+   "scale": [
+    [
+     0.0,
+     [
+      7.8,
+      6.2,
+      7.8
+     ]
+    ],
+    [
+     1.0,
+     [
+      3.2,
+      2.6,
+      3.2
+     ]
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.55
+    ],
+    [
+     0.2,
+     0.24
+    ],
+    [
+     0.76,
+     0.62
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ]
+  },
+  {
+   "name": "c4_glitch_decay_target",
+   "kind": "mesh",
+   "beat": "4",
+   "at": 1.84,
+   "life": 0.56,
+   "point": "target",
+   "shape": "cards",
+   "params": {
+    "count": 3,
+    "width": 1.0,
+    "height": 1.0
+   },
+   "material": "Neon",
+   "texture": "cyber_glitch_burst_fb",
+   "surface": 1,
+   "flipbook": {
+    "layout": "4x4",
+    "mode": "OneShot",
+    "fps": 22
+   },
+   "color": [
+    [
+     0.0,
+     "magenta"
+    ],
+    [
+     0.5,
+     "cyan"
+    ],
+    [
+     1.0,
+     "deep_magenta"
+    ]
+   ],
+   "spin": [
+    0,
+    -100,
+    0
+   ],
+   "scale": [
+    [
+     0.0,
+     [
+      10.5,
+      8.2,
+      10.5
+     ]
+    ],
+    [
+     1.0,
+     [
+      4.2,
+      3.4,
+      4.2
+     ]
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.58
+    ],
+    [
+     0.2,
+     0.28
+    ],
+    [
+     0.76,
+     0.64
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ]
+  },
+  {
+   "name": "c4_residual_arcs_target",
+   "kind": "sprite",
+   "beat": "4",
+   "at": 1.82,
+   "for": 0.32,
+   "rate": 14,
+   "point": "target_ground",
+   "groundLift": 2.4,
+   "texture": "sakuga_kanada_bolt_fb",
+   "flipbook": {
+    "layout": "4x4",
+    "mode": "Loop",
+    "fps": 22,
+    "startRandom": true
+   },
+   "shape": {
+    "type": "Disc",
+    "size": [
+     11.0,
+     0.5,
+     11.0
+    ],
+    "inOut": "Outward"
+   },
+   "direction": "Top",
+   "speed": [
+    2.0,
+    5.2
+   ],
+   "spread": 32,
+   "drag": 1.6,
+   "acceleration": [
+    0,
+    3.0,
+    0
+   ],
+   "lifetime": [
+    0.18,
+    0.26
+   ],
+   "size": [
+    [
+     0.0,
+     2.4
+    ],
+    [
+     0.45,
+     5.0
+    ],
+    [
+     1.0,
+     1.4
+    ]
+   ],
+   "rotation": [
+    0,
+    360
+   ],
+   "color": [
+    [
+     0.0,
+     "cyan"
+    ],
+    [
+     0.55,
+     "magenta"
+    ],
+    [
+     1.0,
+     "deep_cyan"
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.48
+    ],
+    [
+     0.22,
+     0.16
+    ],
+    [
+     0.78,
+     0.48
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ],
+   "lightEmission": 0.84,
+   "brightness": 0.98
+  },
+  {
+   "name": "c4_cooldown_light",
+   "kind": "light",
+   "beat": "4",
+   "at": 1.82,
+   "life": 0.6,
+   "point": "target",
+   "color": [
+    [
+     0.0,
+     "magenta"
+    ],
+    [
+     0.5,
+     "deep_cyan"
+    ],
+    [
+     1.0,
+     "carbon"
+    ]
+   ],
+   "range": [
+    [
+     0.0,
+     30
+    ],
+    [
+     1.0,
+     8
+    ]
+   ],
+   "brightness": [
+    [
+     0.0,
+     2.2
+    ],
+    [
+     0.55,
+     0.8
+    ],
+    [
+     1.0,
+     0.0
+    ]
+   ]
+  }
+ ]
+}
