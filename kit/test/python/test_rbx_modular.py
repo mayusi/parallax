@@ -1,5 +1,7 @@
 """Unit + Blender 5.2 integration tests for Phase 0.3, 1.1, 1.2, and 1.5:
-  - Modular rbx.py extraction (rbx_core, rbx_export, rbx_bake, rbx_cad_bridge) & facade parity
+  - Modular rbx.py extraction (rbx_core, rbx_export, rbx_bake, rbx_cad_bridge, rbx_primitives,
+    rbx_matops, rbx_surface_ops, rbx_build_pipeline) & facade parity (< 2,500 lines)
+  - Opt-in Asset.cut(..., clean=True) -> topo_boolean and Asset._unwrap(..., auto_seams=True) -> uv_autoseam
   - unit_scale ("studs" vs "meters") across topo_audit, retopo_hardsurface, retopo_organic, bake_cage
   - rbx_optimize v3.2 defaults (retopo_hardsurface / retopo_organic) + legacy=True fallback + lod_chain delegation
   - rbx_quality tiered hard/warn topology gating (hero/aaa game builds vs prop/draft/--geo/master)
@@ -24,9 +26,13 @@ sys.path.insert(0, os.path.join(ROOT, "kit", "tools"))
 import bake_cage as BC  # noqa: E402
 import cad_check  # noqa: E402
 import rbx_bake  # noqa: E402
+import rbx_build_pipeline  # noqa: E402
 import rbx_cad_bridge  # noqa: E402
 import rbx_core  # noqa: E402
 import rbx_export  # noqa: E402
+import rbx_matops  # noqa: E402
+import rbx_primitives  # noqa: E402
+import rbx_surface_ops  # noqa: E402
 import retopo_hardsurface as RHS  # noqa: E402
 import retopo_organic as RO  # noqa: E402
 import topo_audit as TA  # noqa: E402
@@ -51,7 +57,16 @@ evaluate_topology_gate = _load_evaluate_topology_gate()
 
 class TestModularExtractionPure(unittest.TestCase):
     def test_extracted_modules_import_and_expose_expected_symbols(self):
-        for mod in (rbx_core, rbx_export, rbx_bake, rbx_cad_bridge):
+        for mod in (
+            rbx_core,
+            rbx_export,
+            rbx_bake,
+            rbx_cad_bridge,
+            rbx_primitives,
+            rbx_matops,
+            rbx_surface_ops,
+            rbx_build_pipeline,
+        ):
             self.assertTrue(hasattr(mod, "__all__"))
             self.assertGreater(len(mod.__all__), 5)
 
@@ -85,18 +100,69 @@ class TestModularExtractionPure(unittest.TestCase):
         self.assertTrue(callable(rbx_bake.build_v32_bake_cage))
         self.assertTrue(callable(rbx_bake.bake_v32_maps))
 
+        # rbx_primitives
+        self.assertTrue(hasattr(rbx_primitives, "PrimitivesMixin"))
+        for name in (
+            "box", "wedge", "extrude", "carve", "cylinder", "sphere", "loft",
+            "tube", "sweep", "moulding", "slab", "mesh", "adaptive_segments",
+        ):
+            self.assertTrue(hasattr(rbx_primitives.PrimitivesMixin, name), name)
+            self.assertTrue(hasattr(rbx_primitives, name), name)
+
+        # rbx_matops
+        self.assertTrue(hasattr(rbx_matops, "MaterialOpsMixin"))
+        for name in (
+            "material", "_scan_material", "_stamp_bump", "stamp", "ornament",
+            "contact", "mask", "vertex_paint", "trim_sheet", "decal", "_wood_attrs",
+            "CONTACT_KINDS",
+        ):
+            self.assertTrue(hasattr(rbx_matops.MaterialOpsMixin, name), name)
+            self.assertTrue(hasattr(rbx_matops, name), name)
+
+        # rbx_surface_ops
+        self.assertTrue(hasattr(rbx_surface_ops, "SurfaceOpsMixin"))
+        for name in (
+            "cut", "_cut_out", "_unwrap", "flow", "cloth", "sculpt", "fracture",
+            "relief", "kitbash", "import_mesh", "PRIVATE_ONLY_ENGINES",
+        ):
+            self.assertTrue(hasattr(rbx_surface_ops.SurfaceOpsMixin, name), name)
+            self.assertTrue(hasattr(rbx_surface_ops, name), name)
+
+        # rbx_build_pipeline
+        self.assertTrue(hasattr(rbx_build_pipeline, "BuildPipelineMixin"))
+        for name in (
+            "build", "_topology_check", "_seam_check", "_exploded", "_emit",
+            "_sheet_finish", "_join", "GEN_QUAD_BAR", "GEN_TOPO_MIN",
+        ):
+            self.assertTrue(hasattr(rbx_build_pipeline.BuildPipelineMixin, name), name)
+            self.assertTrue(hasattr(rbx_build_pipeline, name), name)
+
     def test_rbx_py_declares_mixin_inheritance_and_keeps_ast_hooks(self):
         with open(os.path.join(BLENDER_DIR, "rbx.py"), encoding="utf-8") as fh:
             src = fh.read()
+        line_count = len(src.splitlines())
+        self.assertLess(line_count, 2500, f"rbx.py must stay strictly < 2500 lines (got {line_count})")
         tree = ast.parse(src)
         asset_cls = next(n for n in tree.body if isinstance(n, ast.ClassDef) and n.name == "Asset")
         bases = [ast.unparse(b) for b in asset_cls.bases]
-        self.assertIn("rbx_cad_bridge.CadBridgeMixin", bases)
-        self.assertIn("rbx_bake.BakeMixin", bases)
-        self.assertIn("rbx_export.ExportMixin", bases)
+        for expected_base in (
+            "rbx_primitives.PrimitivesMixin",
+            "rbx_matops.MaterialOpsMixin",
+            "rbx_surface_ops.SurfaceOpsMixin",
+            "rbx_build_pipeline.BuildPipelineMixin",
+            "rbx_cad_bridge.CadBridgeMixin",
+            "rbx_bake.BakeMixin",
+            "rbx_export.ExportMixin",
+            "rbx_v4_api.V4AuthoringMixin",
+        ):
+            self.assertIn(expected_base, bases)
+        # SurfaceOpsMixin must precede V4AuthoringMixin so Asset.kitbash handles both legacy and v4 dispatch
+        self.assertLess(bases.index("rbx_surface_ops.SurfaceOpsMixin"), bases.index("rbx_v4_api.V4AuthoringMixin"))
         # Ensure AST/regex compatibility hooks remain in rbx.py
         self.assertTrue(any(isinstance(n, ast.FunctionDef) and n.name == "grain_axis" for n in tree.body))
+        self.assertTrue(any(isinstance(n, ast.FunctionDef) and n.name == "_count_calls" for n in tree.body))
         self.assertIn("PATTERNS = (", src)
+        self.assertIn("PRIVATE_ONLY_ENGINES", src)
 
 
 class TestUnitScalePure(unittest.TestCase):
@@ -266,11 +332,15 @@ sys.path.insert(0, os.path.join(ROOT, "kit", "blender"))
 import bake_cage as BC
 import rbx
 import rbx_bake
+import rbx_build_pipeline
 import rbx_cad_bridge
 import rbx_core
 import rbx_export
+import rbx_matops
 import rbx_optimize as O
+import rbx_primitives
 import rbx_quality as Q
+import rbx_surface_ops
 import retopo_hardsurface as RHS
 import retopo_organic as RO
 import topo_audit as TA
@@ -324,6 +394,10 @@ facade_checks = {
     "is_cad_mixin": issubclass(rbx.Asset, rbx_cad_bridge.CadBridgeMixin),
     "is_bake_mixin": issubclass(rbx.Asset, rbx_bake.BakeMixin),
     "is_export_mixin": issubclass(rbx.Asset, rbx_export.ExportMixin),
+    "is_primitives_mixin": issubclass(rbx.Asset, rbx_primitives.PrimitivesMixin),
+    "is_matops_mixin": issubclass(rbx.Asset, rbx_matops.MaterialOpsMixin),
+    "is_surface_ops_mixin": issubclass(rbx.Asset, rbx_surface_ops.SurfaceOpsMixin),
+    "is_build_pipeline_mixin": issubclass(rbx.Asset, rbx_build_pipeline.BuildPipelineMixin),
     "asset_has_cad": hasattr(rbx.Asset, "cad"),
     "asset_has_cast": hasattr(rbx.Asset, "cast"),
     "asset_has_pillow": hasattr(rbx.Asset, "pillow"),
@@ -331,7 +405,45 @@ facade_checks = {
     "asset_has_export_glb": hasattr(rbx.Asset, "_export_glb"),
     "asset_has_bake_inner": hasattr(rbx.Asset, "_bake_inner"),
     "asset_has_bake_cage": hasattr(rbx.Asset, "bake_cage"),
+    "asset_has_box": hasattr(rbx.Asset, "box"),
+    "asset_has_sweep": hasattr(rbx.Asset, "sweep"),
+    "asset_has_adaptive_segments": hasattr(rbx.Asset, "adaptive_segments"),
+    "asset_has_material": hasattr(rbx.Asset, "material"),
+    "asset_has_scan_material": hasattr(rbx.Asset, "_scan_material"),
+    "asset_has_stamp_bump": hasattr(rbx.Asset, "_stamp_bump"),
+    "asset_has_cut": hasattr(rbx.Asset, "cut"),
+    "asset_has_cut_out": hasattr(rbx.Asset, "_cut_out"),
+    "asset_has_unwrap": hasattr(rbx.Asset, "_unwrap"),
+    "asset_has_kitbash": hasattr(rbx.Asset, "kitbash"),
+    "asset_has_build": hasattr(rbx.Asset, "build"),
+    "asset_has_topology_check": hasattr(rbx.Asset, "_topology_check"),
+    "asset_has_seam_check": hasattr(rbx.Asset, "_seam_check"),
+    "asset_has_exploded": hasattr(rbx.Asset, "_exploded"),
+    "asset_has_emit": hasattr(rbx.Asset, "_emit"),
+    "asset_has_sheet_finish": hasattr(rbx.Asset, "_sheet_finish"),
+    "all_primitives_bound": all(hasattr(rbx.Asset, n) for n in rbx_primitives.__all__ if n != "PrimitivesMixin"),
+    "all_matops_bound": all(hasattr(rbx.Asset, n) for n in rbx_matops.__all__ if n != "MaterialOpsMixin"),
+    "all_surface_ops_bound": all(hasattr(rbx.Asset, n) for n in rbx_surface_ops.__all__ if n != "SurfaceOpsMixin"),
+    "all_build_pipeline_bound": all(hasattr(rbx.Asset, n) for n in rbx_build_pipeline.__all__ if n != "BuildPipelineMixin"),
 }
+
+# 1b. Verify opt-in Asset.cut(..., clean=True) and Asset._unwrap(..., auto_seams=True) in Blender 5.2
+a_opt = rbx.Asset("_selftest_modular_optin", wipe=True)
+a_opt.material("steel", color=(0.55, 0.57, 0.60), metal=0.9, rough=0.35)
+a_opt.material("dark", color=(0.10, 0.10, 0.12), metal=0.0, rough=0.6)
+body = a_opt.box("CutBlock", size=(2.0, 1.0, 2.0), pos=(0.0, 0.5, 0.0), mat="steel", bevel=0.0)
+cutter = a_opt.cylinder("CutHole", radius=0.35, length=2.0, pos=(0.0, 0.5, 0.0), mat="dark", axis="Y")
+cut_obj = a_opt.cut("CutBlock", cutter, clean=True)
+cut_audit = TA.audit_object(cut_obj, profile="hardsurface")
+cut_clean_entries = list(a_opt.design.get("boolean_clean") or [])
+
+cyl_uv = a_opt.cylinder("AutoSeamCyl", radius=0.4, length=1.6, pos=(3.0, 0.8, 0.0), mat="steel", axis="Y")
+autoseam_rep = a_opt._unwrap(cyl_uv, group="main", auto_seams=True)
+autoseam_has_uvs = bool(cyl_uv.data.uv_layers and len(cyl_uv.data.uv_layers.active.data) == len(cyl_uv.data.loops))
+autoseam_seams_marked = sum(1 for e in cyl_uv.data.edges if e.use_seam)
+adaptive_segs_studs = a_opt.adaptive_segments(US.mm_to_units(30.0, "studs"), unit_scale="studs")
+adaptive_segs_meters = a_opt.adaptive_segments(US.mm_to_units(30.0, "meters"), unit_scale="meters")
+clear_scene()
 
 # 2. Verify rbx_optimize v3.2 defaults & legacy fallback
 hs_default = make_hs_box_cyl("HS_Default", scale=1.0)
@@ -418,6 +530,17 @@ gate_prop = Q.evaluate_topology_gate(topo_agg, tier="prop", stage="game")
 
 out = {
     "facade": facade_checks,
+    "optin_ops": {
+        "cut_clean_count": len(cut_clean_entries),
+        "cut_ngons": cut_audit["arity"]["ngons"],
+        "cut_clean_ok": bool(cut_clean_entries and isinstance(cut_clean_entries[0].get("result"), dict)),
+        "autoseam_ok": bool(isinstance(autoseam_rep, dict) and autoseam_rep.get("seam_edges", 0) > 0),
+        "autoseam_seam_edges": int(autoseam_rep.get("seam_edges", 0)) if isinstance(autoseam_rep, dict) else 0,
+        "autoseam_has_uvs": autoseam_has_uvs,
+        "autoseam_seams_marked": autoseam_seams_marked,
+        "adaptive_segs_studs": adaptive_segs_studs,
+        "adaptive_segs_meters": adaptive_segs_meters,
+    },
     "optimize": {
         "hs_default_method": method_hs_def,
         "hs_default_tris": tris_hs_def,
@@ -500,6 +623,18 @@ class TestModularAndScaleBlender(unittest.TestCase):
     def test_rbx_facade_matches_extracted_modules(self):
         for k, v in self.data["facade"].items():
             self.assertTrue(v, f"Facade check failed: {k}")
+
+    def test_optin_cut_clean_and_unwrap_autoseams_in_blender(self):
+        op = self.data["optin_ops"]
+        self.assertEqual(op["cut_clean_count"], 1)
+        self.assertTrue(op["cut_clean_ok"])
+        self.assertEqual(op["cut_ngons"], 0)
+        self.assertTrue(op["autoseam_ok"])
+        self.assertGreater(op["autoseam_seam_edges"], 0)
+        self.assertTrue(op["autoseam_has_uvs"])
+        self.assertGreater(op["autoseam_seams_marked"], 0)
+        self.assertEqual(op["adaptive_segs_studs"], 12)
+        self.assertEqual(op["adaptive_segs_meters"], 12)
 
     def test_rbx_optimize_v32_defaults_and_legacy_fallback(self):
         opt = self.data["optimize"]
