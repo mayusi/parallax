@@ -64,7 +64,8 @@ export type Part = {
 	shape: string?,
 	spawn: boolean?,
 	axisAligned: boolean,
-	attributes: { [string]: any }?, -- (breakable: KitBreakable + KitHealth, read by the game)
+	attributes: { [string]: any }?, -- (breakable: KitBreakable + KitHealth, POI metadata, read by the game)
+	tags: { string }?, -- CollectionService tags (e.g. KitPoiDoor, KitPoiSwitch, KitPoiArea)
 	children: { any }?, -- lights / particle emitters / a decal
 	castShadow: boolean?, -- false: it throws no shadow (a decal's unseen part)
 	cover: boolean?, -- a slab of snow or dust laid on another part (kit/lib/worldcover.luau)
@@ -758,6 +759,7 @@ function World.compile(bp: any, opts: any?): (any?, { Part }, { Issue }, any)
 			axisAligned = isIdentity(r),
 			backdrop = spec.backdrop,
 			attributes = if type(spec.attributes) == "table" then table.clone(spec.attributes) else nil,
+			tags = if type(spec.tags) == "table" then table.clone(spec.tags) else nil,
 		}
 		-- glows and particles ride as children of the part (PointLight / SpotLight, ParticleEmitter presets)
 		if spec.light or spec.particles then

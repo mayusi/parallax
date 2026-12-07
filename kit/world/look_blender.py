@@ -892,7 +892,7 @@ def _wire_procedural_pbr_shader(nt, bsdf, col, mat_name):
 
 def material(name, rgb, mat, transparency, scan_overrides=None):
     nm_low = str(name or "").lower()
-    is_water = any(tok in nm_low for tok in ("water", "lagoon", "waterfall", "river", "pool")) and mat in ("Glass", "Water", "Neon")
+    is_water = any(tok in nm_low for tok in ("water", "ocean", "gulf", "sea", "lagoon", "waterfall", "river", "pool")) and mat in ("Glass", "Water", "Neon")
     kind_tag = "water" if is_water else str(mat)
     key = f"{kind_tag}_{rgb}_{round(float(transparency or 0), 2)}"
     m = bpy.data.materials.get(key)
@@ -919,24 +919,49 @@ def material(name, rgb, mat, transparency, scan_overrides=None):
         return m
 
     if is_water:
-        # Rippled reflective Fresnel subterranean water / waterfall shader
-        tc = nt.nodes.new("ShaderNodeTexCoord")
-        n1 = nt.nodes.new("ShaderNodeTexNoise")
-        n1.inputs["Scale"].default_value = 0.55 if "waterfall" not in nm_low else 1.8
-        n1.inputs["Detail"].default_value = 6.0
-        n1.inputs["Roughness"].default_value = 0.5
-        nt.links.new(tc.outputs["Object"], n1.inputs["Vector"])
+        # Scale-invariant multi-octave displaced ocean / lagoon / pool waves using World Position!
+        # Link wave bump to BOTH Base Normal and Coat Normal so clearcoat never flattens the swells into a mirror.
+        geo = nt.nodes.new("ShaderNodeNewGeometry")
+        n_swell = nt.nodes.new("ShaderNodeTexNoise")
+        n_swell.inputs["Scale"].default_value = 0.055 if "waterfall" not in nm_low else 1.4
+        n_swell.inputs["Detail"].default_value = 6.0
+        n_swell.inputs["Roughness"].default_value = 0.58
+        nt.links.new(geo.outputs["Position"], n_swell.inputs["Vector"])
+
+        n_chop = nt.nodes.new("ShaderNodeTexNoise")
+        n_chop.inputs["Scale"].default_value = 0.28 if "waterfall" not in nm_low else 3.2
+        n_chop.inputs["Detail"].default_value = 8.0
+        n_chop.inputs["Roughness"].default_value = 0.62
+        nt.links.new(geo.outputs["Position"], n_chop.inputs["Vector"])
+
+        mix_w = nt.nodes.new("ShaderNodeMath")
+        mix_w.operation = "ADD"
+        mul_s = nt.nodes.new("ShaderNodeMath")
+        mul_s.operation = "MULTIPLY"
+        mul_s.inputs[1].default_value = 0.62
+        mul_c = nt.nodes.new("ShaderNodeMath")
+        mul_c.operation = "MULTIPLY"
+        mul_c.inputs[1].default_value = 0.38
+        nt.links.new(n_swell.outputs["Fac"], mul_s.inputs[0])
+        nt.links.new(n_chop.outputs["Fac"], mul_c.inputs[0])
+        nt.links.new(mul_s.outputs["Value"], mix_w.inputs[0])
+        nt.links.new(mul_c.outputs["Value"], mix_w.inputs[1])
+
         bump = nt.nodes.new("ShaderNodeBump")
-        bump.inputs["Strength"].default_value = 0.28 if "waterfall" not in nm_low else 0.55
-        bump.inputs["Distance"].default_value = 0.2
-        nt.links.new(n1.outputs["Fac"], bump.inputs["Height"])
+        bump.inputs["Strength"].default_value = 0.56 if "waterfall" not in nm_low else 0.72
+        bump.inputs["Distance"].default_value = 0.90
+        nt.links.new(mix_w.outputs["Value"], bump.inputs["Height"])
         nt.links.new(bump.outputs["Normal"], bsdf.inputs["Normal"])
-        bsdf.inputs["Roughness"].default_value = 0.04 if "waterfall" not in nm_low else 0.16
+        bsdf.inputs["Roughness"].default_value = 0.045 if "waterfall" not in nm_low else 0.16
         bsdf.inputs["IOR"].default_value = 1.333
         if "Coat Weight" in bsdf.inputs:
             bsdf.inputs["Coat Weight"].default_value = 0.65
+        if "Coat Roughness" in bsdf.inputs:
+            bsdf.inputs["Coat Roughness"].default_value = 0.03
+        if "Coat Normal" in bsdf.inputs:
+            nt.links.new(bump.outputs["Normal"], bsdf.inputs["Coat Normal"])
         if "Transmission Weight" in bsdf.inputs:
-            bsdf.inputs["Transmission Weight"].default_value = 0.45 if "waterfall" not in nm_low else 0.65
+            bsdf.inputs["Transmission Weight"].default_value = 0.18 if "waterfall" not in nm_low else 0.65
         elif transparency and transparency > 0:
             bsdf.inputs["Alpha"].default_value = max(0.2, 1.0 - transparency)
         return m
@@ -1039,6 +1064,8 @@ def add_part(p):
     obj.data.materials.append(material(p["name"], tuple(p.get("color") or (163, 162, 165)), p.get("material") or "Plastic", p.get("transparency") or 0))
     if any(ch.get("kind") == "light" for ch in (p.get("children") or [])) and hasattr(obj, "visible_shadow"):
         obj.visible_shadow = False  # (a lamp's head holds its own light: in Roblox its own part never blocks it)
+    if float(p.get("transparency") or 0) >= 0.99:
+        obj.hide_render = True
     return obj
 
 
@@ -1212,11 +1239,24 @@ def load_mesh_templates(worldmeshes_dir, mesh_names, extra_dirs=None, hlod_manif
             continue
 
         textured = False
-        if isinstance(reg.get(name), dict) and reg[name].get("glass"):
+        reg_entry = reg.get(name) if isinstance(reg.get(name), dict) else {}
+        if reg_entry.get("glass"):
             glass_mat = material(f"glass_{name}", (175, 205, 225), "Glass", 0.72)
             for obj in objs:
                 obj.data.materials.clear()
                 obj.data.materials.append(glass_mat)
+            textured = True
+        elif reg_entry.get("tiling_pbr"):
+            import arch_pbr  # noqa: PLC0415
+
+            tmat = arch_pbr.build_cycles_tiling_material(
+                f"archpbr_{name}",
+                reg_entry["tiling_pbr"],
+                load_img_fn=_load_image_cached,
+            )
+            for obj in objs:
+                obj.data.materials.clear()
+                obj.data.materials.append(tmat)
             textured = True
         elif isinstance(src.get("pbr_maps"), dict):
             # Prefer full multi-channel PBR maps (imported glTF/Poly Haven/TRELLIS.2 or arch_kit trim sheets)
@@ -1651,6 +1691,8 @@ def apply_world_atmosphere_and_grade(scene, converted, is_cycles=False, world_bo
             scene.view_settings.view_transform = vt
             break
     look_want = cc_cfg.get("look")
+    if not look_want and scene.view_settings.view_transform == "AgX":
+        look_want = "AgX - Medium High Contrast"
     if look_want and hasattr(scene.view_settings, "look"):
         try:
             avail_looks = [i.identifier for i in scene.view_settings.bl_rna.properties["look"].enum_items]
@@ -1853,8 +1895,12 @@ def main(argv):
                 sky.sun_direction = (math.cos(math.radians(elev)) * math.sin(math.radians(35)), -math.cos(math.radians(elev)) * math.cos(math.radians(35)), math.sin(math.radians(elev)))
             if hasattr(sky, "sun_disc"):
                 sky.sun_disc = False
+            if hasattr(sky, "air_density") and elev < 24.0:
+                sky.air_density = 1.45
+            if hasattr(sky, "dust_density") and elev < 24.0:
+                sky.dust_density = 1.85
             nt.links.new(sky.outputs["Color"], bg.inputs["Color"])
-            bg.inputs["Strength"].default_value = 0.35
+            bg.inputs["Strength"].default_value = 0.42
         except Exception:  # noqa: BLE001 — an older Blender: the flat ambient colour, as before
             sky = None
         if sky is None:

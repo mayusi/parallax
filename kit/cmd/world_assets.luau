@@ -746,6 +746,32 @@ function WorldAssets.register(ctx: any)
 			)
 		end,
 	})
+	ctx.add("building", {
+		usage = "world building build <spec.json> [--out build/worldmeshes] | world building roles",
+		about = "compile a photoreal enterable multi-floor architectural building shell with punched apertures, 2K tiling PBR materials, recessed glazing, and walkable stairs via kit/world/building_shell.py",
+		run = function(args: { string }): number
+			return ctx.runPythonSub(
+				"building",
+				"kit/world/building_shell.py",
+				args,
+				"lune run kit world building build <spec.json> [--out build/worldmeshes]",
+				false
+			)
+		end,
+	})
+	ctx.add("poi", {
+		usage = "world poi compile <poi_spec.json> [--out out.json] | world poi validate <poi_spec.json>",
+		about = "compile enterable building & area POI interactables (hinged/sliding doors, elevators, light switches, terminals, seats, area triggers) with R6/R15 clearance checks via kit/world/poi_builder.py",
+		run = function(args: { string }): number
+			return ctx.runPythonSub(
+				"poi",
+				"kit/world/poi_builder.py",
+				args,
+				"lune run kit world poi compile <poi_spec.json> [--out out.json]",
+				false
+			)
+		end,
+	})
 end
 
 return WorldAssets

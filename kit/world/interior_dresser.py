@@ -284,7 +284,80 @@ def _try_place(rect, placed_rects, keepouts, room_bounds):
     return True
 
 
-def dress_room(room, style="medieval_stone", seed=1):
+# Default semantic mapping from dressed furniture/street item names to high-craft prop3d mesh names.
+# When a candidate mesh exists in the active meshes.json registry, `resolve_prop3d_meshes` binds it
+# directly so interiors & streets use real sculpted/CAD 3D props instead of bare colored boxes.
+PROP3D_FURNITURE_MAP = {
+    "Cabinet": ("oak_cabinet_multigroup", "oak_cabinet", "display_cabinet"),
+    "Wardrobe": ("oak_cabinet_multigroup", "wardrobe_prop"),
+    "DisplayShelf": ("oak_cabinet_multigroup", "display_shelf"),
+    "CounterBar": ("cafe_espresso_counter", "shop_counter", "bar_counter"),
+    "ShopCounter": ("cafe_espresso_counter", "shop_counter"),
+    "PrepCounter": ("cafe_espresso_counter", "prep_counter"),
+    "Table": ("cafe_bistro_table", "bistro_table", "wood_table"),
+    "Desk": ("tactical_command_console", "office_desk", "oak_desk"),
+    "ExecutiveDesk": ("tactical_command_console", "executive_desk"),
+    "LampPost": ("street_lantern_cad", "street_lamp"),
+    "Brazier": ("street_lantern_cad", "iron_brazier"),
+    "Altar": ("guardian_statue_hybrid", "stone_altar"),
+}
+
+
+def resolve_prop3d_meshes(parts, meshes_dir=None, overrides=None):
+    """Attach registered prop3d mesh names to dressed furniture/street parts when present in meshes.json.
+
+    Returns the number of parts upgraded with a real prop3d mesh binding.
+    """
+    if not meshes_dir:
+        return 0
+    reg_path = os.path.join(meshes_dir, "meshes.json")
+    if not os.path.isfile(reg_path):
+        return 0
+    try:
+        with open(reg_path, encoding="utf-8") as fh:
+            reg = json.load(fh)
+    except (OSError, ValueError):
+        return 0
+    if not isinstance(reg, dict):
+        return 0
+
+    # Index both exact mesh keys and multi-piece group prefixes (`foo__bar` -> `foo`)
+    available = set(reg.keys())
+    groups = {}
+    for key in reg.keys():
+        if "__" in key:
+            prefix = key.split("__", 1)[0]
+            groups.setdefault(prefix, []).append(key)
+
+    mapping = dict(PROP3D_FURNITURE_MAP)
+    if isinstance(overrides, dict):
+        for k, v in overrides.items():
+            mapping[k] = (v,) if isinstance(v, str) else tuple(v)
+
+    upgraded = 0
+    for part in parts or []:
+        if not isinstance(part, dict):
+            continue
+        pname = str(part.get("name") or "")
+        candidates = mapping.get(pname)
+        if not candidates:
+            continue
+        for cand in candidates:
+            if cand in available:
+                part["mesh"] = cand
+                part["propMesh"] = cand
+                upgraded += 1
+                break
+            if cand in groups:
+                part["mesh"] = cand
+                part["propMesh"] = cand
+                part["meshPieces"] = sorted(groups[cand])
+                upgraded += 1
+                break
+    return upgraded
+
+
+def dress_room(room, style="medieval_stone", seed=1, meshes_dir=None):
     """Populate a room semantically without blocking doorways, stairs, or walk lanes.
 
     Returns `{role, style, parts, keepouts, clearance}`.
@@ -372,11 +445,19 @@ def dress_room(room, style="medieval_stone", seed=1):
                 placed_rects.append(brect)
             break
 
+    upgraded = resolve_prop3d_meshes(parts, meshes_dir=meshes_dir)
     clearance = verify_clearance(parts, keepouts)
-    return {"role": role_name, "style": style, "parts": parts, "keepouts": keepouts, "clearance": clearance}
+    return {
+        "role": role_name,
+        "style": style,
+        "parts": parts,
+        "keepouts": keepouts,
+        "clearance": clearance,
+        "prop3d_bound": upgraded,
+    }
 
 
-def dress_street(segments, style="medieval_stone", seed=1, footpath_width=7.5):
+def dress_street(segments, style="medieval_stone", seed=1, footpath_width=7.5, meshes_dir=None):
     """Dress street edges with vignette clusters while reserving >= 7.5-stud clear footpaths."""
     pal = STYLE_PALETTES.get(style, STYLE_PALETTES["medieval_stone"])
     rng = random.Random(int(seed))
@@ -470,8 +551,9 @@ def dress_street(segments, style="medieval_stone", seed=1, footpath_width=7.5):
                 parts.extend(cands)
                 placed_rects.extend(col_rects)
 
+    upgraded = resolve_prop3d_meshes(parts, meshes_dir=meshes_dir)
     clearance = verify_clearance(parts, keepouts)
-    return {"style": style, "parts": parts, "keepouts": keepouts, "clearance": clearance}
+    return {"style": style, "parts": parts, "keepouts": keepouts, "clearance": clearance, "prop3d_bound": upgraded}
 
 
 def verify_clearance(parts, keepouts):
@@ -499,12 +581,24 @@ def main(argv):
         spec = json.load(fh)
     style = spec.get("style") or "medieval_stone"
     seed = int(spec.get("seed") or 1)
-    rooms_out = [dress_room(r, style=style, seed=seed + i) for i, r in enumerate(spec.get("rooms") or [])]
-    streets_out = dress_street(spec.get("streets") or [], style=style, seed=seed) if spec.get("streets") else None
+    meshes_dir = spec.get("meshes_dir")
+    if "--meshes" in argv:
+        idx = argv.index("--meshes")
+        if idx + 1 < len(argv):
+            meshes_dir = argv[idx + 1]
+    rooms_out = [dress_room(r, style=style, seed=seed + i, meshes_dir=meshes_dir) for i, r in enumerate(spec.get("rooms") or [])]
+    streets_out = dress_street(spec.get("streets") or [], style=style, seed=seed, meshes_dir=meshes_dir) if spec.get("streets") else None
     all_parts = [p for r in rooms_out for p in r["parts"]] + (streets_out["parts"] if streets_out else [])
     passed = all(r["clearance"]["passed"] for r in rooms_out) and (streets_out is None or streets_out["clearance"]["passed"])
-    payload = {"status": "pass" if passed else "fail", "style": style, "parts": all_parts,
-               "rooms": len(rooms_out), "part_count": len(all_parts)}
+    bound_count = sum(r.get("prop3d_bound", 0) for r in rooms_out) + (streets_out.get("prop3d_bound", 0) if streets_out else 0)
+    payload = {
+        "status": "pass" if passed else "fail",
+        "style": style,
+        "parts": all_parts,
+        "rooms": len(rooms_out),
+        "part_count": len(all_parts),
+        "prop3d_bound": bound_count,
+    }
     if "--out" in argv:
         out_path = argv[argv.index("--out") + 1]
         os.makedirs(os.path.dirname(out_path) or ".", exist_ok=True)

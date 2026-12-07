@@ -181,8 +181,15 @@ function RojoEmitter.partModel(p: any, particles: { [string]: any }?): any
 		props.Neutral = true
 		props.Duration = 0
 	end
-	if p.attributes then
-		props.Attributes = RojoEmitter.encodeAttributes(p.attributes)
+	if p.attributes or (type(p.tags) == "table" and #p.tags > 0) then
+		local merged = if type(p.attributes) == "table" then table.clone(p.attributes) else {}
+		if type(p.tags) == "table" and #p.tags > 0 then
+			if merged.KitPoiTags == nil then
+				merged.KitPoiTags = table.concat(p.tags, ",")
+			end
+			props.Tags = p.tags
+		end
+		props.Attributes = RojoEmitter.encodeAttributes(merged)
 	end
 	local kids = RojoEmitter.encodeChildren(p.children, particles)
 	return { Name = p.name, ClassName = p.class, Properties = props, Children = kids }
