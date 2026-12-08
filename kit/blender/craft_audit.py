@@ -2003,10 +2003,704 @@ def _extract_sharp_edges_if_blender(obj):
 
 
 # ---------------------------------------------------------------------------
-# 6. Composite Anti-AI Asset Craft Gate
+# 6. Craft Audit v2: UV Distortion, Wear Restraint, Trim Grounding & 60/30/10 Balance
 # ---------------------------------------------------------------------------
 
-def _suggest_fixes(pillars: dict, profile: str) -> list[str]:
+UV_STRETCH_LIMIT = 1.45
+UV_STRETCH_AREA_SHARE_LIMIT = 0.10
+WEAR_FLAT_CURVATURE_LIMIT = 0.56
+WEAR_FLAT_BLEED_LIMIT = 0.08
+PRIMER_BARE_RATIO_LIMIT = 1.80
+
+_TRIM_MATERIAL_TOKENS = (
+    "trim",
+    "tiling",
+    "tile_",
+    "_tile",
+    "decal_strip",
+    "atlas_strip",
+    "trimsheet",
+    "trim_sheet",
+)
+
+_GROUND_UV_TOKENS = (
+    "uv_ground",
+    "ground",
+    "ao",
+    "lightmap",
+    "uv1",
+    "uv_1",
+    "bake",
+)
+
+_GROUND_IMG_TOKENS = (
+    "ao",
+    "ambient",
+    "occlusion",
+    "ground",
+    "cavity",
+    "dirt",
+    "orm",
+    "arm",
+    "curv",
+)
+
+
+def _extract_uv_triangles(item) -> tuple[np.ndarray, np.ndarray, bool]:
+    """Return ``(tri_3d (T,3,3), tri_uv (T,3,2), has_uvs)`` from a Blender object or dict."""
+    # Pure-Python dict input
+    if isinstance(item, dict):
+        if "tri_3d" in item and "tri_uv" in item:
+            t3 = np.asarray(item["tri_3d"], dtype=np.float64).reshape(-1, 3, 3)
+            tu = np.asarray(item["tri_uv"], dtype=np.float64).reshape(-1, 3, 2)
+            return t3, tu, len(t3) > 0 and len(tu) == len(t3)
+
+        verts = np.asarray(item.get("verts", []), dtype=np.float64).reshape(-1, 3)
+        faces = [tuple(int(i) for i in f) for f in item.get("faces", []) if len(f) >= 3]
+        face_uvs = item.get("face_uvs")
+        uvs = item.get("uvs")
+        if face_uvs is not None and len(faces) == len(face_uvs):
+            t3_list = []
+            tu_list = []
+            for poly, fuv in zip(faces, face_uvs):
+                p = verts[np.asarray(poly, dtype=np.int64)]
+                u = np.asarray(fuv, dtype=np.float64).reshape(-1, 2)
+                if len(u) != len(poly):
+                    continue
+                for k in range(1, len(poly) - 1):
+                    t3_list.append((p[0], p[k], p[k + 1]))
+                    tu_list.append((u[0], u[k], u[k + 1]))
+            if t3_list:
+                return np.asarray(t3_list, dtype=np.float64), np.asarray(tu_list, dtype=np.float64), True
+            return np.zeros((0, 3, 3)), np.zeros((0, 3, 2)), False
+
+        if uvs is None or len(verts) == 0 or len(faces) == 0:
+            return np.zeros((0, 3, 3)), np.zeros((0, 3, 2)), False
+
+        uv_arr = np.asarray(uvs, dtype=np.float64).reshape(-1, 2)
+        total_loops = sum(len(f) for f in faces)
+        t3_list = []
+        tu_list = []
+        if len(uv_arr) == len(verts):
+            # Per-vertex UVs
+            for poly in faces:
+                p = verts[np.asarray(poly, dtype=np.int64)]
+                u = uv_arr[np.asarray(poly, dtype=np.int64)]
+                for k in range(1, len(poly) - 1):
+                    t3_list.append((p[0], p[k], p[k + 1]))
+                    tu_list.append((u[0], u[k], u[k + 1]))
+        elif len(uv_arr) == total_loops:
+            # Per-loop UVs
+            off = 0
+            for poly in faces:
+                m = len(poly)
+                p = verts[np.asarray(poly, dtype=np.int64)]
+                u = uv_arr[off : off + m]
+                off += m
+                for k in range(1, m - 1):
+                    t3_list.append((p[0], p[k], p[k + 1]))
+                    tu_list.append((u[0], u[k], u[k + 1]))
+        else:
+            return np.zeros((0, 3, 3)), np.zeros((0, 3, 2)), False
+
+        if not t3_list:
+            return np.zeros((0, 3, 3)), np.zeros((0, 3, 2)), False
+        return np.asarray(t3_list, dtype=np.float64), np.asarray(tu_list, dtype=np.float64), True
+
+    # Blender mesh object
+    if hasattr(item, "data") and hasattr(item, "matrix_world") and getattr(item, "type", "MESH") == "MESH":
+        me = item.data
+        uv_layers = getattr(me, "uv_layers", None)
+        if not uv_layers or len(uv_layers) == 0:
+            return np.zeros((0, 3, 3)), np.zeros((0, 3, 2)), False
+        # For Dual-UV grounded trim meshes, evaluate unique metric aspect distortion on UV_Ground
+        # (UVMap is intentionally snapped to narrow horizontal trim strips while UV_Ground is 1:1 metric).
+        uv_layer = uv_layers.get("UV_Ground") if (item.get("trim_role") and "UV_Ground" in uv_layers) else None
+        if uv_layer is None:
+            uv_layer = uv_layers.active or uv_layers[0]
+        if uv_layer is None or len(uv_layer.data) == 0:
+            return np.zeros((0, 3, 3)), np.zeros((0, 3, 2)), False
+
+        mw = item.matrix_world
+        verts = np.array([tuple(mw @ v.co) for v in me.vertices], dtype=np.float64).reshape(-1, 3)
+        loop_uvs = np.empty(len(me.loops) * 2, dtype=np.float32)
+        uv_layer.data.foreach_get("uv", loop_uvs)
+        loop_uvs = loop_uvs.reshape(-1, 2).astype(np.float64)
+
+        t3_list = []
+        tu_list = []
+        for poly in me.polygons:
+            lstart = poly.loop_start
+            ltotal = poly.loop_total
+            if ltotal < 3:
+                continue
+            v_ids = [me.loops[lstart + k].vertex_index for k in range(ltotal)]
+            p = verts[v_ids]
+            u = loop_uvs[lstart : lstart + ltotal]
+            for k in range(1, ltotal - 1):
+                t3_list.append((p[0], p[k], p[k + 1]))
+                tu_list.append((u[0], u[k], u[k + 1]))
+        if not t3_list:
+            return np.zeros((0, 3, 3)), np.zeros((0, 3, 2)), False
+        return np.asarray(t3_list, dtype=np.float64), np.asarray(tu_list, dtype=np.float64), True
+
+    return np.zeros((0, 3, 3)), np.zeros((0, 3, 2)), False
+
+
+def _weighted_quantile(values: np.ndarray, weights: np.ndarray, q: float) -> float:
+    if len(values) == 0:
+        return 1.0
+    order = np.argsort(values)
+    v = values[order]
+    w = weights[order]
+    cw = np.cumsum(w)
+    tot = float(cw[-1])
+    if tot <= 1e-18:
+        return float(np.quantile(v, q))
+    idx = int(np.searchsorted(cw, q * tot, side="left"))
+    return float(v[min(idx, len(v) - 1)])
+
+
+def audit_uv_distortion(objs_or_uv_data) -> dict:
+    """Measure area-weighted per-face UV aspect stretch ``max(su/sv, sv/su)``.
+
+    Flags >10% surface area exceeding 1.45x stretch (immediately catches stretched
+    leatherette/wood/trim projections such as 7:1 aspect distortion).
+    """
+    if objs_or_uv_data is None:
+        items = []
+    elif isinstance(objs_or_uv_data, (list, tuple)):
+        items = list(objs_or_uv_data)
+    else:
+        items = [objs_or_uv_data]
+
+    t3_chunks = []
+    tu_chunks = []
+    any_uvs = False
+    for it in items:
+        t3, tu, has_uv = _extract_uv_triangles(it)
+        if has_uv and len(t3) > 0:
+            any_uvs = True
+            t3_chunks.append(t3)
+            tu_chunks.append(tu)
+
+    if not any_uvs:
+        return {
+            "score": 100.0,
+            "has_uvs": False,
+            "triangles_evaluated": 0,
+            "stretched_area_share": 0.0,
+            "severe_stretch_area_share": 0.0,
+            "degenerate_uv_area_share": 0.0,
+            "p50_stretch": 1.0,
+            "p90_stretch": 1.0,
+            "max_stretch": 1.0,
+            "tells": [],
+        }
+
+    tri3 = np.concatenate(t3_chunks, axis=0)
+    triu = np.concatenate(tu_chunks, axis=0)
+
+    e1 = tri3[:, 1, :] - tri3[:, 0, :]
+    e2 = tri3[:, 2, :] - tri3[:, 0, :]
+    cross = np.cross(e1, e2)
+    area3 = 0.5 * np.linalg.norm(cross, axis=1)
+    valid = area3 > 1e-12
+    if not np.any(valid):
+        return {
+            "score": 100.0,
+            "has_uvs": True,
+            "triangles_evaluated": 0,
+            "stretched_area_share": 0.0,
+            "severe_stretch_area_share": 0.0,
+            "degenerate_uv_area_share": 0.0,
+            "p50_stretch": 1.0,
+            "p90_stretch": 1.0,
+            "max_stretch": 1.0,
+            "tells": [],
+        }
+
+    e1 = e1[valid]
+    e2 = e2[valid]
+    area3 = area3[valid]
+    du1 = triu[valid, 1, :] - triu[valid, 0, :]
+    du2 = triu[valid, 2, :] - triu[valid, 0, :]
+
+    # Orthonormal 2D local coordinates of each 3D triangle: (x1, 0) and (x2, y2)
+    x1 = np.linalg.norm(e1, axis=1)
+    t1 = e1 / np.maximum(x1[:, None], 1e-12)
+    x2 = np.sum(e2 * t1, axis=1)
+    e2_perp = e2 - x2[:, None] * t1
+    y2 = np.linalg.norm(e2_perp, axis=1)
+
+    ok_geom = (x1 > 1e-12) & (y2 > 1e-12)
+    area3 = area3[ok_geom]
+    x1 = x1[ok_geom]
+    x2 = x2[ok_geom]
+    y2 = y2[ok_geom]
+    du1 = du1[ok_geom]
+    du2 = du2[ok_geom]
+
+    # Columns of 2x2 Jacobian J = d(u,v)/d(x,y)
+    j0 = du1 / x1[:, None]
+    j1 = (du2 - (x2 / x1)[:, None] * du1) / y2[:, None]
+
+    # Singular values su, sv of 2x2 Jacobian J via eigenvalues of J^T J
+    a = np.sum(j0 * j0, axis=1)
+    b = np.sum(j1 * j1, axis=1)
+    c = np.sum(j0 * j1, axis=1)
+    tr = a + b
+    disc = np.sqrt(np.maximum((a - b) ** 2 + 4.0 * c * c, 0.0))
+    l1 = np.maximum(0.5 * (tr + disc), 0.0)
+    l2 = np.maximum(0.5 * (tr - disc), 0.0)
+    su = np.sqrt(l1)
+    sv = np.sqrt(l2)
+
+    uv_area2 = 0.5 * np.abs(du1[:, 0] * du2[:, 1] - du1[:, 1] * du2[:, 0])
+    degen_uv = (uv_area2 < 1e-12) | (sv < 1e-9) | (su < 1e-9)
+    stretch = np.where(degen_uv, 50.0, np.clip(su / np.maximum(sv, 1e-12), 1.0, 50.0))
+
+    tot_area = float(np.sum(area3))
+    stretched_share = float(np.sum(area3[stretch > UV_STRETCH_LIMIT]) / max(tot_area, 1e-18))
+    severe_share = float(np.sum(area3[stretch > 2.5]) / max(tot_area, 1e-18))
+    degen_share = float(np.sum(area3[degen_uv]) / max(tot_area, 1e-18))
+    p50 = _weighted_quantile(stretch, area3, 0.50)
+    p90 = _weighted_quantile(stretch, area3, 0.90)
+    max_s = float(np.max(stretch))
+
+    score = 100.0
+    tells: list[str] = []
+
+    if stretched_share > UV_STRETCH_AREA_SHARE_LIMIT:
+        # Strict penalty proportional to stretched surface share & severity
+        excess = stretched_share - UV_STRETCH_AREA_SHARE_LIMIT
+        score -= min(55.0, 14.0 + excess * 75.0)
+        if p90 > 2.0:
+            score -= min(28.0, (p90 - 1.45) * 7.5)
+        tells.append(
+            f"UV aspect stretch distortion ({stretched_share * 100:.1f}% of surface area > {UV_STRETCH_LIMIT:.2f}x, "
+            f"p90={p90:.2f}x, max={max_s:.1f}x) — re-unwrap with conformal seams / cube projection"
+        )
+    elif p90 > 1.85:
+        score -= min(18.0, (p90 - 1.45) * 18.0)
+        tells.append(f"Localized UV stretch spikes (p90={p90:.2f}x, max={max_s:.1f}x)")
+
+    if degen_share > 0.02:
+        score -= min(25.0, degen_share * 120.0)
+        tells.append(f"Collapsed/zero-area UV faces ({degen_share * 100:.1f}% of surface area)")
+
+    score = round(max(0.0, min(100.0, score)), 2)
+    return {
+        "score": score,
+        "has_uvs": True,
+        "triangles_evaluated": int(len(stretch)),
+        "stretched_area_share": round(stretched_share, 4),
+        "severe_stretch_area_share": round(severe_share, 4),
+        "degenerate_uv_area_share": round(degen_share, 4),
+        "p50_stretch": round(p50, 3),
+        "p90_stretch": round(p90, 3),
+        "max_stretch": round(max_s, 3),
+        "tells": tells,
+    }
+
+
+def _resize_2d_nearest(arr: np.ndarray, target_hw: tuple[int, int]) -> np.ndarray:
+    h, w = target_hw
+    if arr.shape[:2] == (h, w):
+        return arr
+    ys = np.linspace(0, arr.shape[0] - 1, h).astype(np.int64)
+    xs = np.linspace(0, arr.shape[1] - 1, w).astype(np.int64)
+    if arr.ndim == 3:
+        return arr[np.ix_(ys, xs, np.arange(arr.shape[2]))]
+    return arr[np.ix_(ys, xs)]
+
+
+def audit_wear_restraint(
+    albedo_rgb,
+    wear_mask,
+    curvature=None,
+    primer_mask=None,
+    bare_mask=None,
+) -> dict:
+    """Detect mid-panel camo wear bleed and primer band dominance.
+
+    Flags:
+      - >8% of wear occurring on flat/low-curvature regions (``curvature < 0.56``)
+        or >8% of flat area covered by wear bleed
+      - Primer band dominance where ``primer_area > 1.8 * bare_area``
+      - Excessive global wear coverage (>45% of surface looks like camo blotches)
+    """
+    alb = _to_unit_float(albedo_rgb)
+    if alb.ndim == 2:
+        alb = np.stack([alb, alb, alb], axis=-1)
+    if alb.ndim != 3 or alb.shape[2] < 3:
+        raise ValueError(f"albedo_rgb must be (H, W, 3+), got {alb.shape}")
+    alb = alb[:, :, :3]
+
+    wm = _to_unit_float(wear_mask)
+    if wm.ndim == 3:
+        wm = wm[:, :, 0]
+    hw = wm.shape[:2]
+    if alb.shape[:2] != hw:
+        alb = _resize_2d_nearest(alb, hw)
+
+    wear_bin = wm > 0.25
+    wear_coverage = float(np.mean(wear_bin))
+    wear_sum = float(np.sum(wm))
+
+    flat_wear_bleed_ratio = 0.0
+    flat_area_wear_share = 0.0
+    curvature_provided = curvature is not None
+
+    if curvature is not None:
+        curv = _to_unit_float(curvature)
+        if curv.ndim == 3:
+            curv = curv[:, :, 0]
+        if curv.shape[:2] != hw:
+            curv = _resize_2d_nearest(curv, hw)
+        flat_mask = curv < WEAR_FLAT_CURVATURE_LIMIT
+        n_flat = int(np.sum(flat_mask))
+        if wear_sum > 1e-8:
+            flat_wear_bleed_ratio = float(np.sum(wm * flat_mask) / wear_sum)
+        if n_flat > 0:
+            flat_area_wear_share = float(np.sum(wear_bin & flat_mask) / float(n_flat))
+
+    primer_area = None
+    bare_area = None
+    primer_to_bare_ratio = None
+    if primer_mask is not None and bare_mask is not None:
+        pm = _to_unit_float(primer_mask)
+        bm = _to_unit_float(bare_mask)
+        if pm.ndim == 3:
+            pm = pm[:, :, 0]
+        if bm.ndim == 3:
+            bm = bm[:, :, 0]
+        if pm.shape[:2] != hw:
+            pm = _resize_2d_nearest(pm, hw)
+        if bm.shape[:2] != hw:
+            bm = _resize_2d_nearest(bm, hw)
+        primer_area = float(np.mean(pm > 0.25))
+        bare_area = float(np.mean(bm > 0.25))
+        if bare_area > 1e-6:
+            primer_to_bare_ratio = primer_area / bare_area
+        elif primer_area > 1e-4:
+            primer_to_bare_ratio = 99.0
+        else:
+            primer_to_bare_ratio = 0.0
+
+    # Albedo contrast check between worn and unworn regions
+    albedo_wear_delta = 0.0
+    if np.any(wear_bin) and np.any(~wear_bin):
+        albedo_wear_delta = float(np.linalg.norm(alb[wear_bin].mean(axis=0) - alb[~wear_bin].mean(axis=0)))
+
+    score = 100.0
+    tells: list[str] = []
+
+    if curvature_provided:
+        bleed_metric = max(flat_wear_bleed_ratio, flat_area_wear_share)
+        if bleed_metric > WEAR_FLAT_BLEED_LIMIT:
+            excess = bleed_metric - WEAR_FLAT_BLEED_LIMIT
+            score -= min(48.0, 14.0 + excess * 75.0)
+            tells.append(
+                f"Mid-panel camo wear bleed ({flat_wear_bleed_ratio * 100:.1f}% of wear on flat curv<{WEAR_FLAT_CURVATURE_LIMIT:.2f}, "
+                f"{flat_area_wear_share * 100:.1f}% flat area affected) — tighten curvature mask onto convex edges"
+            )
+
+    if primer_to_bare_ratio is not None and primer_area is not None and primer_area > 0.005:
+        if primer_to_bare_ratio > PRIMER_BARE_RATIO_LIMIT:
+            score -= min(34.0, 12.0 + (primer_to_bare_ratio - PRIMER_BARE_RATIO_LIMIT) * 10.0)
+            tells.append(
+                f"Primer band dominance (primer/bare ratio={primer_to_bare_ratio:.2f}x > {PRIMER_BARE_RATIO_LIMIT:.1f}x) "
+                f"— narrow primer halo around bare metal edge chips"
+            )
+
+    if wear_coverage > 0.45:
+        score -= min(30.0, (wear_coverage - 0.45) * 70.0)
+        tells.append(
+            f"Over-weathered surface ({wear_coverage * 100:.1f}% wear coverage) — reads as noisy camo instead of restrained edge wear"
+        )
+
+    score = round(max(0.0, min(100.0, score)), 2)
+    return {
+        "score": score,
+        "wear_coverage": round(wear_coverage, 4),
+        "curvature_provided": bool(curvature_provided),
+        "flat_wear_bleed_ratio": round(flat_wear_bleed_ratio, 4),
+        "flat_area_wear_share": round(flat_area_wear_share, 4),
+        "primer_area": round(primer_area, 4) if primer_area is not None else None,
+        "bare_area": round(bare_area, 4) if bare_area is not None else None,
+        "primer_to_bare_ratio": round(primer_to_bare_ratio, 3) if primer_to_bare_ratio is not None else None,
+        "albedo_wear_delta": round(albedo_wear_delta, 4),
+        "tells": tells,
+    }
+
+
+def _inspect_trim_grounding_item(item, idx: int) -> dict | None:
+    """Inspect a Blender mesh object or descriptor dict for trim-sheet UVs & grounding AO."""
+    # Pure-Python descriptor dict (for fast unit tests & offline checks)
+    if isinstance(item, dict):
+        name = str(item.get("name", f"part_{idx}"))
+        trim_prop = bool(item.get("trim_role"))
+        mat_names = [str(m).lower() for m in item.get("materials", [])]
+        mat_is_trim = any(any(tok in mn for tok in _TRIM_MATERIAL_TOKENS) for mn in mat_names)
+        uv_arr = item.get("uvs")
+        uv_outside = False
+        if uv_arr is not None:
+            u = np.asarray(uv_arr, dtype=np.float64).reshape(-1, 2)
+            if len(u) > 0:
+                uv_outside = bool(np.any(u < -0.02) or np.any(u > 1.02))
+        if not (trim_prop or mat_is_trim or uv_outside):
+            return None
+
+        uv_layers = [str(n) for n in item.get("uv_layers", [])]
+        has_ground_uv = len(uv_layers) >= 2 or any(
+            any(tok in ln.lower() for tok in _GROUND_UV_TOKENS) for ln in uv_layers
+        )
+        has_ground_img = bool(item.get("has_ground_ao_image") or item.get("has_baked_ao"))
+        has_vcol = bool(item.get("has_vertex_ao") or item.get("color_attributes"))
+        return {
+            "name": name,
+            "is_trim": True,
+            "uv_outside_01": uv_outside,
+            "has_ground_uv": has_ground_uv,
+            "has_ground_img": has_ground_img,
+            "has_vcol": has_vcol,
+            "grounded": bool(has_ground_uv or has_ground_img or has_vcol),
+        }
+
+    # Blender object
+    if not (hasattr(item, "data") and getattr(item, "type", "") == "MESH" and item.data is not None):
+        return None
+    me = item.data
+    name = str(item.name)
+
+    # 1. Detect trim usage: custom prop `trim_role`, trim-named material, or UVs outside [0, 1]
+    trim_prop = bool(item.get("trim_role")) if hasattr(item, "get") else False
+    mats = [m for m in getattr(me, "materials", []) if m is not None]
+    mat_is_trim = any(any(tok in m.name.lower() for tok in _TRIM_MATERIAL_TOKENS) for m in mats)
+
+    uv_layers = list(getattr(me, "uv_layers", []))
+    uv_outside = False
+    if uv_layers and len(me.loops) > 0:
+        uv0 = me.uv_layers.active or uv_layers[0]
+        buf = np.empty(len(me.loops) * 2, dtype=np.float32)
+        uv0.data.foreach_get("uv", buf)
+        if len(buf) > 0:
+            uv_outside = bool(np.any(buf < -0.02) or np.any(buf > 1.02))
+
+    if not (trim_prop or mat_is_trim or uv_outside):
+        return None
+
+    # 2. Check grounding channels: UV_Ground / 2+ UV layers, baked AO image/node, or vertex color AO
+    uv_names = [u.name.lower() for u in uv_layers]
+    has_ground_uv = len(uv_layers) >= 2 or any(
+        any(tok in un for tok in _GROUND_UV_TOKENS) for un in uv_names
+    )
+
+    has_ground_img = False
+    for m in mats:
+        if not (m.use_nodes and m.node_tree):
+            continue
+        for node in m.node_tree.nodes:
+            if node.type == "TEX_IMAGE" and node.image is not None:
+                lbl = (node.image.name + " " + node.name + " " + getattr(node, "label", "")).lower()
+                if any(tok in lbl for tok in _GROUND_IMG_TOKENS):
+                    has_ground_img = True
+                    break
+            elif node.type == "AMBIENT_OCCLUSION":
+                # Live AO node wired into shader counts as grounding only if linked out
+                if any(out.is_linked for out in node.outputs):
+                    has_ground_img = True
+                    break
+        if has_ground_img:
+            break
+
+    color_attrs = list(getattr(me, "color_attributes", []))
+    has_vcol = len(color_attrs) > 0
+
+    return {
+        "name": name,
+        "is_trim": True,
+        "uv_outside_01": uv_outside,
+        "has_ground_uv": has_ground_uv,
+        "has_ground_img": has_ground_img,
+        "has_vcol": has_vcol,
+        "grounded": bool(has_ground_uv or has_ground_img or has_vcol),
+    }
+
+
+def audit_trim_grounding(objs) -> dict:
+    """Verify meshes using repeating/trim-sheet UVs carry secondary UV1 AO/grounding."""
+    if objs is None:
+        items = []
+    elif isinstance(objs, (list, tuple)):
+        items = list(objs)
+    else:
+        items = [objs]
+
+    trim_records = []
+    for i, it in enumerate(items):
+        rec = _inspect_trim_grounding_item(it, i)
+        if rec is not None:
+            trim_records.append(rec)
+
+    if not trim_records:
+        return {
+            "score": 100.0,
+            "trim_meshes_checked": 0,
+            "ungrounded_trim_meshes": [],
+            "grounded_trim_meshes": [],
+            "tells": [],
+        }
+
+    ungrounded = [r["name"] for r in trim_records if not r["grounded"]]
+    grounded = [r["name"] for r in trim_records if r["grounded"]]
+    ratio = len(grounded) / float(len(trim_records))
+    score = round(100.0 * ratio, 2)
+    tells: list[str] = []
+    if ungrounded:
+        sample = ", ".join(ungrounded[:4])
+        tells.append(
+            f"Ungrounded repeating trim wallpaper on {len(ungrounded)}/{len(trim_records)} mesh(es) ({sample}) "
+            f"— add secondary UV_Ground + baked AO/grime or vertex AO grounding"
+        )
+    return {
+        "score": score,
+        "trim_meshes_checked": int(len(trim_records)),
+        "ungrounded_trim_meshes": ungrounded,
+        "grounded_trim_meshes": grounded,
+        "tells": tells,
+    }
+
+
+def audit_detail_rest_balance(objs) -> dict:
+    """Measure 60/30/10 primary quiet surface area vs secondary forms vs small greeble clutter."""
+    if objs is None:
+        items = []
+    elif isinstance(objs, (list, tuple)):
+        items = list(objs)
+    else:
+        items = [objs]
+
+    parts = []
+    for i, it in enumerate(items):
+        rec = _extract_part_record(it, i)
+        if len(rec["verts"]) > 0 and len(rec["faces"]) > 0:
+            parts.append(rec)
+
+    if not parts:
+        return {
+            "score": 0.0,
+            "primary_quiet_ratio": 0.0,
+            "secondary_ratio": 0.0,
+            "tertiary_greeble_ratio": 0.0,
+            "greeble_part_count": 0,
+            "total_parts": 0,
+            "tells": ["No valid geometry provided for 60/30/10 detail/rest balance audit"],
+        }
+
+    all_v = np.vstack([p["verts"] for p in parts])
+    total_span = float(np.linalg.norm(all_v.max(axis=0) - all_v.min(axis=0)))
+    total_span = max(total_span, 1e-9)
+
+    primary_area = 0.0
+    secondary_area = 0.0
+    tertiary_area = 0.0
+    greeble_part_count = 0
+
+    for p in parts:
+        verts = p["verts"]
+        faces = p["faces"]
+        topo = _build_topology_tables(verts, faces)
+        areas = topo["areas"]
+        p_area = float(np.sum(areas))
+        if p_area <= 1e-12:
+            continue
+
+        span = float(np.linalg.norm(verts.max(axis=0) - verts.min(axis=0)))
+        rel_span = span / total_span
+
+        # Face-level quiet vs busy classification on this part
+        edge_dih = topo["edge_dihedrals"]
+        med_face_area = float(np.median(areas[areas > 1e-12])) if np.any(areas > 1e-12) else p_area
+        quiet_face_area = 0.0
+        busy_face_area = 0.0
+        for fi, poly in enumerate(topo["polys"]):
+            m = len(poly)
+            max_dih = max(
+                (edge_dih.get(_norm_edge(poly[k], poly[(k + 1) % m]), 0.0) for k in range(m)),
+                default=0.0,
+            )
+            # Small high-crease facets read as high-frequency detail; broad low-crease faces read as quiet rest
+            if max_dih >= 35.0 and areas[fi] <= med_face_area * 0.65:
+                busy_face_area += float(areas[fi])
+            else:
+                quiet_face_area += float(areas[fi])
+
+        if len(parts) == 1:
+            # Monolithic mesh: classify purely by face area tiers & crease busyness
+            big_thresh = med_face_area * 1.4
+            small_thresh = med_face_area * 0.45
+            pri_f = float(np.sum(areas[areas >= big_thresh]))
+            ter_f = float(np.sum(areas[areas <= small_thresh]))
+            sec_f = max(0.0, p_area - pri_f - ter_f)
+            # Blend with face quietness
+            primary_area += 0.5 * (pri_f + quiet_face_area)
+            tertiary_area += 0.5 * (ter_f + busy_face_area)
+            secondary_area += max(0.0, p_area - 0.5 * (pri_f + quiet_face_area) - 0.5 * (ter_f + busy_face_area))
+        else:
+            if rel_span < 0.12:
+                greeble_part_count += 1
+                tertiary_area += p_area
+            elif rel_span < 0.34:
+                secondary_area += quiet_face_area * 0.85
+                tertiary_area += busy_face_area + quiet_face_area * 0.15
+            else:
+                primary_area += quiet_face_area
+                secondary_area += busy_face_area * 0.70
+                tertiary_area += busy_face_area * 0.30
+
+    tot_area = max(primary_area + secondary_area + tertiary_area, 1e-12)
+    pri_r = primary_area / tot_area
+    sec_r = secondary_area / tot_area
+    ter_r = tertiary_area / tot_area
+
+    # Also detect sheer greeble-count spam (e.g., >16 tiny scattered greebles dominating part count)
+    greeble_count_share = greeble_part_count / float(len(parts))
+
+    score = 100.0
+    tells: list[str] = []
+
+    if ter_r > 0.30 or pri_r < 0.38 or (greeble_part_count >= 12 and greeble_count_share > 0.75 and pri_r < 0.55):
+        pen = min(45.0, max(0.0, ter_r - 0.25) * 90.0 + max(0.0, 0.42 - pri_r) * 80.0 + (10.0 if greeble_part_count >= 12 else 0.0))
+        score -= max(18.0, pen)
+        tells.append(
+            f"Over-greebled detail clutter (Primary quiet {pri_r * 100:.0f}% / Secondary {sec_r * 100:.0f}% / "
+            f"Tertiary {ter_r * 100:.0f}%, {greeble_part_count} tiny greeble parts) — restore 60/30/10 visual rest zones"
+        )
+    elif pri_r > 0.92 and ter_r < 0.015 and len(parts) <= 2:
+        score -= 14.0
+        tells.append(
+            f"Overly bare massing ({pri_r * 100:.0f}% quiet surface, <2% focal detail) — add deliberate secondary/tertiary accents"
+        )
+
+    score = round(max(0.0, min(100.0, score)), 2)
+    return {
+        "score": score,
+        "primary_quiet_ratio": round(pri_r, 4),
+        "secondary_ratio": round(sec_r, 4),
+        "tertiary_greeble_ratio": round(ter_r, 4),
+        "greeble_part_count": int(greeble_part_count),
+        "total_parts": int(len(parts)),
+        "tells": tells,
+    }
+
+
+# ---------------------------------------------------------------------------
+# 7. Composite Anti-AI Asset Craft Gate
+# ---------------------------------------------------------------------------
+
+def _suggest_fixes(pillars: dict, profile: str, diagnostics: dict | None = None) -> list[str]:
     """Generate concise, actionable engineering fixes from detected craft tells."""
     fixes: list[str] = []
     wf = pillars.get("wireframe_rhythm", {})
@@ -2035,6 +2729,23 @@ def _suggest_fixes(pillars: dict, profile: str) -> list[str]:
     if sil.get("score", 100.0) < 75.0:
         fixes.append("Strengthen primary silhouette massing and 70/30 detail-to-rest hierarchy at 32px thumbnail scale")
 
+    if diagnostics:
+        uv_d = diagnostics.get("uv_distortion", {})
+        if uv_d.get("has_uvs") and uv_d.get("stretched_area_share", 0.0) > UV_STRETCH_AREA_SHARE_LIMIT:
+            fixes.append("Re-unwrap stretched UV islands with conformal seams/cube projection to keep aspect stretch < 1.45x")
+
+        wr_d = diagnostics.get("wear_restraint", {})
+        if wr_d and wr_d.get("tells"):
+            fixes.append("Restrict edge wear strictly to convex curvature >= 0.56 and keep primer halo narrower than 1.8x bare metal")
+
+        tr_d = diagnostics.get("trim_grounding", {})
+        if tr_d.get("ungrounded_trim_meshes"):
+            fixes.append("Add secondary UV_Ground + baked AO/grime or vertex AO grounding on repeating trim-sheet meshes")
+
+        dr_d = diagnostics.get("detail_rest_balance", {})
+        if dr_d.get("score", 100.0) < 75.0:
+            fixes.append("Rebalance primary quiet rest zones vs small greeble clusters toward a 60/30/10 hierarchy")
+
     return fixes
 
 
@@ -2046,7 +2757,7 @@ def audit_asset_craft(
     profile: str = "hardsurface",
     mm_per_unit: float | None = None,
 ) -> dict:
-    """Run all 5 Anti-AI visual craft pillars and return composite craft_score + grade."""
+    """Run all 5 Anti-AI visual craft pillars + v2 diagnostics and return composite craft_score + grade."""
     mm_u = _unit_scale.resolve_mm_per_unit(unit_scale=unit_scale, mm_per_unit=mm_per_unit)
     prof = str(profile or "hardsurface").strip().lower()
     if prof not in PROFILE_WEIGHTS:
@@ -2075,6 +2786,7 @@ def audit_asset_craft(
             "unit_scale": str(unit_scale),
             "mm_per_unit": float(mm_u),
             "pillars": {},
+            "diagnostics": {},
             "weights_used": {},
             "anti_ai_tells": ["No valid mesh geometry provided to audit_asset_craft"],
             "actionable_fixes": ["Provide one or more non-empty mesh objects or part dicts"],
@@ -2113,6 +2825,28 @@ def audit_asset_craft(
         views_in = _rasterize_ortho_silhouettes(parts, res=128)
     sil_res = audit_silhouette_massing(views_in) if views_in else None
 
+    # 6. Craft Audit v2 diagnostics (UV distortion, wear restraint, trim grounding, 60/30/10 detail/rest)
+    uv_res = audit_uv_distortion(items)
+    trim_res = audit_trim_grounding(items)
+    dr_res = audit_detail_rest_balance(items)
+    wear_res = None
+    if pbr_in is not None and "wear_mask" in pbr_in and "albedo_rgb" in pbr_in:
+        wear_res = audit_wear_restraint(
+            pbr_in["albedo_rgb"],
+            pbr_in["wear_mask"],
+            curvature=pbr_in.get("curvature"),
+            primer_mask=pbr_in.get("primer_mask"),
+            bare_mask=pbr_in.get("bare_mask"),
+        )
+
+    diagnostics = {
+        "uv_distortion": uv_res,
+        "trim_grounding": trim_res,
+        "detail_rest_balance": dr_res,
+    }
+    if wear_res is not None:
+        diagnostics["wear_restraint"] = wear_res
+
     pillars = {
         "wireframe_rhythm": wf_res,
         "bevel_hierarchy": bv_res,
@@ -2138,6 +2872,21 @@ def audit_asset_craft(
         if sf_res is not None and sf_res["roughness_std"] < 0.015 and sf_res["albedo_std"] < 0.015:
             craft_score = min(craft_score, 68.0)
 
+    # Craft Audit v2 severe-defect penalties (honest deductions only when real defects are detected)
+    if uv_res["has_uvs"] and uv_res["stretched_area_share"] > UV_STRETCH_AREA_SHARE_LIMIT:
+        craft_score -= min(18.0, (100.0 - uv_res["score"]) * 0.28)
+        if uv_res["stretched_area_share"] > 0.25 and uv_res["p90_stretch"] > 2.5:
+            craft_score = min(craft_score, 72.0)
+
+    if wear_res is not None and wear_res["score"] < 80.0:
+        craft_score -= min(15.0, (100.0 - wear_res["score"]) * 0.25)
+
+    if trim_res["trim_meshes_checked"] > 0 and trim_res["ungrounded_trim_meshes"]:
+        craft_score -= min(14.0, (100.0 - trim_res["score"]) * 0.18)
+
+    if dr_res["score"] < 70.0 and (dr_res["tertiary_greeble_ratio"] > 0.30 or dr_res["primary_quiet_ratio"] < 0.38):
+        craft_score -= min(12.0, (100.0 - dr_res["score"]) * 0.22)
+
     craft_score = round(max(0.0, min(100.0, craft_score)), 2)
     grade = score_to_grade(craft_score)
 
@@ -2145,8 +2894,14 @@ def audit_asset_craft(
     for k in ("wireframe_rhythm", "bevel_hierarchy", "junction_craft", "surface_storytelling", "silhouette_massing"):
         if k in pillars:
             anti_ai_tells.extend(pillars[k].get("tells", []))
+    for dk in ("uv_distortion", "wear_restraint", "trim_grounding", "detail_rest_balance"):
+        if dk in diagnostics:
+            # Only surface severe detail/rest tells into top-level anti_ai_tells (avoid nagging minimal 2-box fixtures)
+            if dk == "detail_rest_balance" and diagnostics[dk]["score"] >= 75.0:
+                continue
+            anti_ai_tells.extend(diagnostics[dk].get("tells", []))
 
-    actionable_fixes = _suggest_fixes(pillars, prof)
+    actionable_fixes = _suggest_fixes(pillars, prof, diagnostics=diagnostics)
 
     return {
         "craft_score": craft_score,
@@ -2155,6 +2910,7 @@ def audit_asset_craft(
         "unit_scale": str(unit_scale),
         "mm_per_unit": float(mm_u),
         "pillars": pillars,
+        "diagnostics": diagnostics,
         "weights_used": norm_w,
         "anti_ai_tells": anti_ai_tells,
         "actionable_fixes": actionable_fixes,
