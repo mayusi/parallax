@@ -59,9 +59,15 @@ class TestGauntletModels125(unittest.TestCase):
             self.assertEqual(ta["total_ngons"], 0, ta)
             self.assertLess(ta["sliver_share"], 0.005, ta)
             self.assertGreaterEqual(ta["min_sharp_seam_sync"], 0.999, ta)
-            self.assertGreaterEqual(ta["mean_quad_rate"], 0.95, ta)
-            self.assertGreaterEqual(data["craft_score"], 80.0, data)
+            self.assertGreaterEqual(ta["mean_quad_rate"], 0.99, ta)
+            self.assertGreaterEqual(data["craft_score"], 85.0, data)
             self.assertEqual(data["flow1_stage"]["part_graph_symmetry"], "X")
+            self.assertTrue(data["blueprint_proportions"]["pass"], data["blueprint_proportions"])
+            self.assertTrue(data["detail_rest_ratio"]["pass"], data["detail_rest_ratio"])
+            self.assertTrue(data["uv_metric"]["pass"], data["uv_metric"])
+            self.assertGreaterEqual(data["diagnostics"]["uv_distortion"]["score"], 90.0, data["diagnostics"])
+            self.assertGreaterEqual(data["pillars"]["junction_craft"], 95.0, data["pillars"])
+            self.assertGreaterEqual(data["pillars"]["surface_storytelling"], 90.0, data["pillars"])
             self.assertTrue(os.path.isfile(os.path.join(tmp, "flow1_survey_quadcopter.blend")))
 
     def test_flow2_cine_rangefinder(self):

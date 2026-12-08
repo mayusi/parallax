@@ -81,8 +81,19 @@ class TestGauntlet6AirlockBulkhead(unittest.TestCase):
         self.assertGreaterEqual(ta["quad_rate"], 0.99)
 
         ca = self.data["craft_audit"]
-        self.assertGreaterEqual(ca["craft_score"], 85.0, ca)
+        self.assertGreaterEqual(ca["craft_score"], 88.0, ca)
         self.assertIn(ca["grade"], ("A+", "A", "A-"), ca)
+
+        # Craft Audit v2 Dual-UV Trim Grounding & UV Distortion checks
+        diag = ca.get("diagnostics", {})
+        self.assertEqual(diag.get("trim_grounding", {}).get("score"), 100.0, diag)
+        self.assertEqual(diag.get("trim_grounding", {}).get("ungrounded_count"), 0, diag)
+        self.assertGreaterEqual(diag.get("uv_distortion", {}).get("score", 0.0), 90.0, diag)
+
+        gnd = self.data.get("dual_uv_grounding", {})
+        self.assertTrue(gnd.get("ok"), gnd)
+        self.assertTrue(gnd.get("uv0_preserved"), gnd)
+        self.assertGreater(gnd.get("uv1_islands", 0), 0, gnd)
 
 
 if __name__ == "__main__":

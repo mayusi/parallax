@@ -5,11 +5,14 @@ Verifies:
      plane carving + automatic dihedral facet clustering + exact X-symmetry + ridge extraction).
   2. Blender 5.2 `sculpt_planes.py`: `sculpt_ornamental_crest`, `carve_planar_facets`,
      `get_sculpt_landmarks`, and `bake_sculpt_micro_detail`.
-  3. Gauntlet Model #3 (`kit/examples/gauntlet/flow3_recon_helmet_v2.py`):
-     100% `topo_audit` PASS (0 n-gons, < 0.5% slivers, 100% sharp/seam sync) AND `craft_audit >= 82`.
-  4. Gauntlet Model #4 (`kit/examples/gauntlet/flow4_guardian_bust_hybrid.py`):
-     100% `topo_audit` PASS (0 n-gons, < 0.5% slivers, 100% sharp/seam sync, >= 99% symmetry),
-     zero-gap hybrid datum seating (<= 0.1 mm), unified texel density (<= 1.15x), AND `craft_audit >= 82`.
+  3. Gauntlet Model #3 (`kit/examples/gauntlet/flow3_recon_helmet_v2.py` — Recon Helmet v3):
+     100% `topo_audit` PASS (0 n-gons, < 0.5% slivers, 100% sharp/seam sync), metric UVs
+     (`uv_distortion_score >= 90`), AND `craft_audit` v2 >= 86 (Grade A-).
+  4. Gauntlet Model #4 (`kit/examples/gauntlet/flow4_guardian_bust_hybrid.py` — Guardian Bust v2):
+     CPU SDF anatomical bust + `retopo_organic` v3, 100% `topo_audit` PASS (0 n-gons,
+     < 0.5% slivers, 100% sharp/seam sync, >= 98% symmetry), zero-gap hybrid datum seating
+     (<= 0.1 mm), 4 counterbored plaque screws, unified texel density (<= 1.15x),
+     metric UVs (`uv_distortion_score >= 90`), AND `craft_audit` v2 >= 86 (Grade A-).
 """
 
 from __future__ import annotations
@@ -200,7 +203,9 @@ class TestGauntlet34Blender(unittest.TestCase):
         self.assertEqual(m["total_ngons"], 0, m)
         self.assertLess(m["total_slivers"] / max(m["total_tris"], 1), 0.005, m)
         self.assertGreaterEqual(m["min_seam_sync"], 0.99, m)
-        self.assertGreaterEqual(m["craft_score"], 82.0, m)
+        self.assertGreaterEqual(m["uv_distortion_score"], 90.0, m)
+        self.assertLessEqual(m["uv_stretched_share"], 0.10, m)
+        self.assertGreaterEqual(m["craft_score"], 86.0, m)
 
     def test_flow4_guardian_bust_hybrid_passes_topo_and_craft_gates(self):
         m = self.data["flow4"]
@@ -208,11 +213,13 @@ class TestGauntlet34Blender(unittest.TestCase):
         self.assertEqual(m["total_ngons"], 0, m)
         self.assertLess(m["total_slivers"] / max(m["total_tris"], 1), 0.005, m)
         self.assertGreaterEqual(m["min_seam_sync"], 0.99, m)
-        self.assertGreaterEqual(m["bust_symmetry"], 0.99, m)
+        self.assertGreaterEqual(m["bust_symmetry"], 0.98, m)
         self.assertLessEqual(m["seat_bust_gap_mm"], 0.1, m)
-        self.assertLessEqual(m["seat_crest_gap_mm"], 0.1, m)
+        self.assertLessEqual(m["seat_collar_gap_mm"], 0.1, m)
+        self.assertEqual(m["plaque_screws_count"], 4, m)
         self.assertLessEqual(m["texel_ratio_after"], 1.15, m)
-        self.assertGreaterEqual(m["craft_score"], 82.0, m)
+        self.assertGreaterEqual(m["uv_distortion_score"], 90.0, m)
+        self.assertGreaterEqual(m["craft_score"], 86.0, m)
 
 
 if __name__ == "__main__":

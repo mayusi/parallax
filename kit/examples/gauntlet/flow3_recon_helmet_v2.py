@@ -1,29 +1,32 @@
-"""flow3_recon_helmet_v2.py — Gauntlet Model #3: Tactical Recon Helmet & Ballistic Visor v2 (Flow 3).
+"""flow3_recon_helmet_v2.py — Gauntlet Model #3: Tactical Recon Helmet v3 & Ballistic Visor (Flow 3).
 
 Portfolio-grade MIT-safe hard-surface & compound-curved tactical recon helmet built in
-Blender 5.2+ using Parallax v3.2 Wave B/C authoring tools:
-  - Compound-curved anatomical multi-plate carapace (`rbx_subd_kit.patch_loft`) with
-    swept crown crest, brow overhang, temple flank armor plates, and articulated mandible
-  - Clean Boolean rear cooling-vent recesses via upgraded `topo_boolean.boolean_clean`
+Blender 5.2+ using Parallax v3.2 Wave 3–5 authoring tools:
+  - Seamless high-cut Ops-Core / FAST ballistic shell via `rbx_functional_kits.build_tactical_helmet_kit`
+    (O-grid dome, zero onion-ring bands, zero floating forehead box, zero stapler chin slab):
+      * Continuous wrapped elastomer edge trim gasket hugging the exact high-cut shell rim
+      * Low-profile brow-hugging 3-hole CNC dovetail NVG shroud + elastomer gasket + dovetail seat + 3 screws
+      * Left & right curved Ops-Core ARC rails with recessed C-channel slots & comms clamp brackets
+      * Tucked contoured Peltor/AMP acoustic comms earcups + plush leatherette cushions + wire arms + boom mic
+      * Smoked wrap-around ballistic visor with recessed rubber brow seal over a dark optical interior baffle
+      * Contoured breathable mandible chin guard with recessed louver bars & CNC side pivot latches
+      * Sleek low-profile rear occipital counterweight/strobe pack with clean Boolean cooling port
+  - Clean Boolean rear cooling-vent port via `topo_boolean.boolean_clean`
     (0 n-gons, machined cut-rim chamfer bevel, 100% sharp/UV seam sync, `WeightedNormal`)
-  - Wave B2 `rbx_detail_craft`:
-      * 3-tier variable bevel hierarchy (`apply_bevel_hierarchy`: 2.0 / 0.8 / 0.25 mm)
-      * 0.8 mm recessed panel shadow gaps (`add_shadow_gap_seam`) between brow/crown/occipital plates
-      * Counterbored visor pivot pockets (`add_counterbored_seat`) with seated machined hex bolts
-      * Precision side comms mounting collar + dark elastomer gasket + 6 flange bolts
-        (`add_mating_collar_gasket`) + diamond-knurled rotary comms dial (`add_machined_knurl_band`)
-      * Forehead CNC NVG shroud, left ARC accessory rail, rear battery pack with vent grille & LED,
-        braided comms cable, boom microphone, stitched leather cheek liner, and smoked reflective
-        ballistic visor with recessed peripheral gasket
-  - Wave B3 `pbr_smart_materials` v2:
-      * Composed 1024px 3-layer worn `painted_armor_olive` (Olive Drab topcoat -> Zinc-Chromate
-        primer halo -> Exposed Bare Titanium edges) + `rbx_stamps` (rivets, panel lines, vent slots,
-        stitched cheek liner) + chipped `RCN-07` stencil decal (`stamp_technical_decal`)
-      * Live/composed `anodized_gunmetal`, `brushed_titanium`, `tactical_polymer`, `worn_leather`,
-        and smoked AR-coated ballistic visor glass
-  - Wave B4 `rbx_lookdev.setup_studio_hdri_rig` AgX HDRI Cycles studio lighting
+  - `rbx_detail_craft`: 3-tier variable bevel hierarchy, recessed shadow gap seam,
+    mating collar/gasket bezels, and counterbored mandible latch pivot seats with titanium hex bolts
+  - Smart PBR v3 (`pbr_smart_materials`) — restrained, crisp, zero mustard camo blobs:
+      * Ballistic shell & mandible: `painted_armor_olive` (wear=0.24, grime=0.22, tight convex
+        edge-only Voronoi micro-chipping + muted zinc-oxide 0.08 rim, 92%+ crisp olive paint)
+      * Flush curved flank callsign panels with crisp unobstructed `"RCN-07"` stencil on 1:1 metric UVs
+      * NVG shroud, ARC rails, earcup shells, counterweight housing: `matte_anodized_black`
+      * Fasteners, pivot bolts, wire arms, dovetail plate, vents: `satin_chrome` / `brushed_titanium`
+      * Rim gasket, brow seal, boom mic: `tactical_polymer`; earcup pads: `vulcanite_leatherette`
+      * Visor: deep dark smoked `ar_optical_glass` (`base_color=(0.06, 0.09, 0.11)`, `roughness=0.015`,
+        Thin Film AR amber/emerald sheen) over `apply_optical_baffle_material` dark interior baffle
+  - Metric UV enforcement via `uv_autoseam.enforce_metric_uv_scale` (`uv_distortion` PASS)
   - Verified against BOTH `topo_audit` (100% PASS, 0 n-gons, <0.5% slivers, 100% seam sync)
-    AND `craft_audit` (>= 84, Grade A-/A).
+    AND `craft_audit` v2 (>= 86, Grade A-/A).
 """
 
 from __future__ import annotations
@@ -48,8 +51,55 @@ for _p in (
 
 
 # ---------------------------------------------------------------------------
-# Clean Pure-Quad Geometry Helpers (meters scale, 1000 mm/unit)
+# Clean Pure-Quad Geometry & Metric UV Helpers (meters scale, 1000 mm/unit)
 # ---------------------------------------------------------------------------
+
+
+def _assign_clean_metric_box_uvs(obj, uv_per_m: float = 4.0, fit_unit_square: bool = False):
+    """Assign 1:1 distortion-free 6-axis box projection UVs in world meters.
+
+    Prevents stretched 1-island curved-patch UVs and keeps aspect stretch ~1.0x across
+    all outer faces, inner faces, and chamfered rim walls.
+    """
+    import bmesh  # noqa: PLC0415
+
+    bm = bmesh.new()
+    bm.from_mesh(obj.data)
+    if not len(bm.verts) or not len(bm.faces):
+        bm.free()
+        return
+
+    mw = obj.matrix_world
+    world_pts = [mw @ v.co for v in bm.verts]
+    xs = [p.x for p in world_pts]
+    ys = [p.y for p in world_pts]
+    zs = [p.z for p in world_pts]
+    lo = (min(xs), min(ys), min(zs))
+    span = max(max(xs) - lo[0], max(ys) - lo[1], max(zs) - lo[2], 1e-6)
+    scale = (0.92 / span) if fit_unit_square else float(uv_per_m)
+    offset = 0.04 if fit_unit_square else 0.0
+
+    uv_layer = bm.loops.layers.uv.active or bm.loops.layers.uv.new("UVMap")
+    for f in bm.faces:
+        # Compute world-space face normal
+        n_w = (mw.to_3x3() @ f.normal)
+        ax, ay, az = abs(n_w.x), abs(n_w.y), abs(n_w.z)
+        for lp in f.loops:
+            p = mw @ lp.vert.co
+            if az >= ax and az >= ay:
+                u_v = offset + (p.x - lo[0]) * scale
+                v_v = offset + (p.y - lo[1]) * scale
+            elif ay >= ax and ay >= az:
+                u_v = offset + (p.x - lo[0]) * scale
+                v_v = offset + (p.z - lo[2]) * scale
+            else:
+                u_v = offset + (p.y - lo[1]) * scale
+                v_v = offset + (p.z - lo[2]) * scale
+            lp[uv_layer].uv = (u_v, v_v)
+
+    bm.to_mesh(obj.data)
+    bm.free()
+    obj.data.update()
 
 
 def _sync_and_wn(obj, sharp_deg: float = 30.0, explicit_sharp_deg: float = 42.0, add_wn: bool = True):
@@ -60,26 +110,6 @@ def _sync_and_wn(obj, sharp_deg: float = 30.0, explicit_sharp_deg: float = 42.0,
     if len(bm.faces):
         bmesh.ops.recalc_face_normals(bm, faces=bm.faces[:])
     bm.normal_update()
-
-    uv_layer = bm.loops.layers.uv.active
-    if uv_layer is None and len(bm.verts):
-        uv_layer = bm.loops.layers.uv.new("UVMap")
-        coords = np.array([tuple(v.co) for v in bm.verts], dtype=np.float64)
-        lo = coords.min(axis=0)
-        hi = coords.max(axis=0)
-        span = max(float(np.max(hi - lo)), 1e-6)
-        inv = 1.0 / span
-        for f in bm.faces:
-            n = f.normal
-            ax, ay, az = abs(n.x), abs(n.y), abs(n.z)
-            for lp in f.loops:
-                p = lp.vert.co
-                if az >= ax and az >= ay:
-                    lp[uv_layer].uv = ((p.x - lo[0]) * inv, (p.y - lo[1]) * inv)
-                elif ay >= ax and ay >= az:
-                    lp[uv_layer].uv = ((p.x - lo[0]) * inv, (p.z - lo[2]) * inv)
-                else:
-                    lp[uv_layer].uv = ((p.y - lo[1]) * inv, (p.z - lo[2]) * inv)
 
     for f in bm.faces:
         f.smooth = True
@@ -119,8 +149,62 @@ def _sync_and_wn(obj, sharp_deg: float = 30.0, explicit_sharp_deg: float = 42.0,
     return obj
 
 
+def _chamfer_razor_edges(obj, min_angle_deg: float = 52.0, offset_mm: float = 0.65, segments: int = 2):
+    """Apply a clean quad-preserving physical chamfer to raw >52 deg silhouette edges.
+
+    Guards against introducing n-gons or slivers by rolling back if `topo_audit` regresses.
+    """
+    import bmesh  # noqa: PLC0415
+    import topo_audit as TA  # noqa: PLC0415
+
+    bm_orig = bmesh.new()
+    bm_orig.from_mesh(obj.data)
+
+    bm = bmesh.new()
+    bm.from_mesh(obj.data)
+    bm.normal_update()
+    cos_lim = math.cos(math.radians(float(min_angle_deg)))
+    sharp_edges = []
+    for e in bm.edges:
+        if len(e.link_faces) == 2:
+            n0, n1 = e.link_faces[0].normal, e.link_faces[1].normal
+            if n0.length > 0.5 and n1.length > 0.5 and n0.dot(n1) <= cos_lim:
+                sharp_edges.append(e)
+
+    if not sharp_edges:
+        bm.free()
+        bm_orig.free()
+        return False
+
+    bmesh.ops.bevel(
+        bm,
+        geom=sharp_edges,
+        offset=float(offset_mm) / 1000.0,
+        offset_type="OFFSET",
+        segments=max(1, int(segments)),
+        profile=0.55 if segments > 1 else 0.5,
+        affect="EDGES",
+        clamp_overlap=True,
+    )
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces[:])
+    bm.to_mesh(obj.data)
+    bm.free()
+    _sync_and_wn(obj, sharp_deg=30.0, explicit_sharp_deg=44.0)
+
+    aud = TA.audit_object(obj, profile="hardsurface", unit_scale="meters")
+    if aud["arity"]["ngons"] > 0 or not aud["pass"]:
+        # Roll back cleanly if bevel would degrade topology
+        bm_orig.to_mesh(obj.data)
+        bm_orig.free()
+        _sync_and_wn(obj, sharp_deg=30.0, explicit_sharp_deg=44.0)
+        return False
+
+    bm_orig.free()
+    return True
+
+
 def _quad_cap_ladder(bm, ring_verts, flip: bool = False):
-    """Cap an even vertex loop with clean 100%-quad chord strips (0 extra verts, 0 n-gons, 0 star poles)."""
+    """Cap an even vertex loop with clean 100%-quad chord strips (0 extra verts, 0 n-gons, 0 poles)."""
     seq = list(reversed(ring_verts)) if flip else list(ring_verts)
     left, right = 0, len(seq) - 1
     while right - left >= 3:
@@ -174,268 +258,8 @@ def _build_beveled_box(
     return _sync_and_wn(obj)
 
 
-def _build_curved_shell_solid(
-    name: str,
-    grid_pts: np.ndarray,
-    thickness_m: float,
-    bevel_mm: float = 1.0,
-    bevel_segs: int = 2,
-    shadow_gap_rows: tuple[int, ...] = (),
-    shadow_gap_cols: tuple[int, ...] = (),
-    gap_depth_m: float = 0.0016,
-    collection=None,
-):
-    """Build a watertight, 100%-quad compound-curved armored shell with chamfered rims & optional recessed shadow gaps.
-
-    Uses pure-quad structured rim bevel rings (outer -> outer chamfer -> side wall -> inner chamfer -> inner)
-    so there are strictly 0 n-gons, 0 slivers, 0 corner poles, and physical light-catching rim bevels!
-    """
-    import bmesh  # noqa: PLC0415
-    import bpy  # noqa: PLC0415
-    import rbx_detail_craft as DC  # noqa: PLC0415
-
-    nv, nu, _ = grid_pts.shape
-    v_nrm = np.zeros_like(grid_pts)
-    for j in range(nv - 1):
-        for i in range(nu - 1):
-            p00 = grid_pts[j, i]
-            p10 = grid_pts[j, i + 1]
-            p11 = grid_pts[j + 1, i + 1]
-            p01 = grid_pts[j + 1, i]
-            n = np.cross(p10 - p00, p01 - p00) + np.cross(p01 - p11, p10 - p11)
-            v_nrm[j, i] += n
-            v_nrm[j, i + 1] += n
-            v_nrm[j + 1, i + 1] += n
-            v_nrm[j + 1, i] += n
-    nl = np.linalg.norm(v_nrm, axis=2, keepdims=True)
-    v_nrm = v_nrm / np.maximum(nl, 1e-12)
-    center = np.array([0.0, 0.0, 0.125], dtype=np.float64)
-    if float(np.sum((grid_pts - center) * v_nrm)) < 0.0:
-        v_nrm = -v_nrm
-
-    # Subtle chamfer inset along outer/inner perimeter ring for crisp 2-step physical rim bevels (100% quads!)
-    ch = min(max(0.0004, bevel_mm / 1000.0), thickness_m * 0.28)
-    outer_pts = grid_pts.copy()
-    inner_pts = grid_pts - float(thickness_m) * v_nrm
-
-    # Perimeter ring helper: compute ordered CCW boundary indices around the (nv, nu) grid
-    perim_idx = []
-    for i in range(nu):
-        perim_idx.append((0, i))
-    for j in range(1, nv):
-        perim_idx.append((j, nu - 1))
-    for i in range(nu - 2, -1, -1):
-        perim_idx.append((nv - 1, i))
-    for j in range(nv - 2, 0, -1):
-        perim_idx.append((j, 0))
-
-    bm = bmesh.new()
-    outer_v = [[bm.verts.new(tuple(outer_pts[j, i])) for i in range(nu)] for j in range(nv)]
-    inner_v = [[bm.verts.new(tuple(inner_pts[j, i])) for i in range(nu)] for j in range(nv)]
-
-    # Build intermediate chamfered rim rings along the thickness wall (4 rings: outer -> o_ch -> i_ch -> inner)
-    # Offset outer/inner perimeter slightly inward in tangent plane to form a true 45-deg light-catching rim bevel!
-    mid_ring_top = []
-    mid_ring_bot = []
-    for (j, i) in perim_idx:
-        p_out = outer_pts[j, i]
-        n_v = v_nrm[j, i]
-        # Estimate outward tangent vector along boundary away from interior neighbor
-        j_in = min(nv - 1, max(0, j + (1 if j == 0 else (-1 if j == nv - 1 else 0))))
-        i_in = min(nu - 1, max(0, i + (1 if i == 0 else (-1 if i == nu - 1 else 0))))
-        t_out = p_out - outer_pts[j_in, i_in]
-        tl = float(np.linalg.norm(t_out))
-        t_dir = (t_out / tl) if tl > 1e-9 else np.zeros(3)
-        # Pull outer perimeter vert slightly back along -t_dir so the chamfer stays strictly outside the shell
-        is_corner = (j in (0, nv - 1)) and (i in (0, nu - 1))
-        pull = ch * (0.48 if is_corner else 0.68)
-        outer_v[j][i].co = tuple(p_out - pull * t_dir)
-        inner_v[j][i].co = tuple(inner_pts[j, i] - pull * t_dir)
-        mid_ring_top.append(bm.verts.new(tuple(p_out - ch * n_v)))
-        mid_ring_bot.append(bm.verts.new(tuple(inner_pts[j, i] + ch * n_v)))
-
-    outer_grid_faces = {}
-    for j in range(nv - 1):
-        for i in range(nu - 1):
-            fo = bm.faces.new((outer_v[j][i], outer_v[j][i + 1], outer_v[j + 1][i + 1], outer_v[j + 1][i]))
-            outer_grid_faces[(j, i)] = fo
-            bm.faces.new((inner_v[j][i], inner_v[j + 1][i], inner_v[j + 1][i + 1], inner_v[j][i + 1]))
-
-    # Bridge the 3 perimeter chamfer-wall rings (100% clean quads, zero corner poles or triangles!)
-    m_p = len(perim_idx)
-    o_perim = [outer_v[j][i] for (j, i) in perim_idx]
-    i_perim = [inner_v[j][i] for (j, i) in perim_idx]
-    for k in range(m_p):
-        kn = (k + 1) % m_p
-        bm.faces.new((o_perim[k], mid_ring_top[k], mid_ring_top[kn], o_perim[kn]))
-        bm.faces.new((mid_ring_top[k], mid_ring_bot[k], mid_ring_bot[kn], mid_ring_top[kn]))
-        bm.faces.new((mid_ring_bot[k], i_perim[k], i_perim[kn], mid_ring_bot[kn]))
-
-    bmesh.ops.recalc_face_normals(bm, faces=bm.faces[:])
-    bm.normal_update()
-
-    # Optional structured anatomical shadow-gap grooves running cleanly across full quad strips (0 slivers, 100% quads!)
-    gap_faces_sel = []
-    for r_idx in shadow_gap_rows:
-        if 1 <= r_idx < nv - 2:
-            for i in range(0, nu - 1):
-                f = outer_grid_faces.get((r_idx, i))
-                if f is not None and f.is_valid:
-                    gap_faces_sel.append(f)
-    for c_idx in shadow_gap_cols:
-        if 1 <= c_idx < nu - 2:
-            for j in range(0, nv - 1):
-                f = outer_grid_faces.get((j, c_idx))
-                if f is not None and f.is_valid:
-                    gap_faces_sel.append(f)
-
-    has_gap = False
-    if gap_faces_sel:
-        # Clean single-step recessed shadow-gap trough with zero end-miter pinching
-        res_trough = bmesh.ops.inset_region(
-            bm,
-            faces=gap_faces_sel,
-            thickness=0.0004,
-            depth=-float(gap_depth_m),
-            use_boundary=False,
-            use_even_offset=True,
-            use_relative_offset=False,
-        )
-        for f in [ff for ff in gap_faces_sel if ff.is_valid] + [sf for sf in res_trough.get("faces", []) if sf.is_valid]:
-            f.material_index = 1
-        has_gap = True
-
-    bmesh.ops.recalc_face_normals(bm, faces=bm.faces[:])
-    bm.normal_update()
-
-    # Assign clean parametric UVs across all faces
-    uv_layer = bm.loops.layers.uv.new("UVMap")
-    v_to_uv = {}
-    for j in range(nv):
-        tv = j / float(max(nv - 1, 1))
-        for i in range(nu):
-            tu = i / float(max(nu - 1, 1))
-            v_to_uv[outer_v[j][i]] = (0.04 + 0.92 * tu, 0.04 + 0.92 * tv)
-            v_to_uv[inner_v[j][i]] = (0.04 + 0.92 * tu, 0.04 + 0.92 * tv)
-    for k, (j, i) in enumerate(perim_idx):
-        uv_p = v_to_uv[outer_v[j][i]]
-        v_to_uv[mid_ring_top[k]] = uv_p
-        v_to_uv[mid_ring_bot[k]] = uv_p
-    for f in bm.faces:
-        for lp in f.loops:
-            if lp.vert in v_to_uv:
-                lp[uv_layer].uv = v_to_uv[lp.vert]
-            else:
-                p = lp.vert.co
-                lp[uv_layer].uv = (max(0.02, min(0.98, 0.5 + p.x * 3.0)), max(0.02, min(0.98, 0.5 + p.y * 3.0)))
-
-    me = bpy.data.meshes.new(name)
-    bm.to_mesh(me)
-    bm.free()
-    obj = bpy.data.objects.new(name, me)
-    col = collection or bpy.context.scene.collection
-    col.objects.link(obj)
-    if has_gap:
-        # Ensure slot 0 (base) + slot 1 (dark recessed shadow-gap) exist cleanly
-        base_tmp = DC._get_or_create_material(f"{name}_BaseTmp", (0.21, 0.26, 0.165), 0.06, 0.48)
-        gap_mat = DC._get_or_create_material("DetailCraft_ShadowGap", (0.014, 0.016, 0.019), 0.06, 0.86)
-        obj.data.materials.append(base_tmp)
-        obj.data.materials.append(gap_mat)
-    return _sync_and_wn(obj)
-
-
-def _helmet_dome_point(theta: float, phi: float, scale_offset: float = 0.0) -> np.ndarray:
-    """Parametric anatomical tactical recon helmet surface point in meters.
-
-    theta: azimuth around Z, 0 = front (-Y), +pi/2 = right (+X), -pi/2 = left (-X), +-pi = rear (+Y)
-    phi  : elevation from equator (0 = brow/temple level, +pi/2 = crown apex, -0.35 = nape/ear skirt)
-    """
-    ct, st = math.cos(theta), math.sin(theta)
-    cp, sp = math.cos(phi), math.sin(phi)
-
-    # Base cranial ellipsoid: narrower X (0.106m), elongated front-back Y (0.128m), tall Z (0.118m)
-    rx = 0.106 + scale_offset
-    ry = 0.128 + scale_offset
-    rz = 0.118 + scale_offset
-
-    # Anatomical rear occipital bulge (+Y) and crisp armored brow overhang (-Y)
-    rear_factor = max(0.0, -ct)  # 1 at rear (+Y), 0 at front (-Y)
-    front_factor = max(0.0, ct)  # 1 at front (-Y)
-    ry_mod = ry * (1.0 + 0.07 * rear_factor * math.exp(-((phi - 0.12) / 0.55) ** 2))
-    rx_mod = rx * (1.0 - 0.06 * front_factor * max(0.0, -sp) + 0.04 * rear_factor * (1.0 - abs(sp)))
-
-    # Subtle planarized stealth armor facet flattening along upper temple cheeks & brow
-    abs_st = abs(st)
-    temple_flat = 0.0045 * math.exp(-((abs_st - 0.82) / 0.24) ** 2) * math.exp(-((phi - 0.42) / 0.35) ** 2)
-
-    # Raised central tactical spine ridge running front-to-back over crown (theta ~= 0 or pi, phi > 0.25)
-    ridge_env = math.exp(-(st / 0.20) ** 2) * max(0.0, min(1.0, (phi - 0.22) * 2.2))
-    ridge_h = 0.0085 * ridge_env
-
-    # Forward brow visor hood flare along front equator
-    brow_flare = 0.011 * (front_factor ** 2.2) * math.exp(-((phi - 0.14) / 0.22) ** 2)
-
-    x = (rx_mod - temple_flat) * cp * st
-    y = -(ry_mod + brow_flare) * cp * ct
-    z = 0.132 + (rz + ridge_h) * sp
-    return np.array([x, y, z], dtype=np.float64)
-
-
-def _build_swept_quad_cable(name: str, pts, radius_m: float = 0.0042, sides: int = 8, collection=None):
-    """Build a watertight 100%-quad parallel-transport tactical braided comms cable with beveled collars."""
-    import bmesh  # noqa: PLC0415
-    import bpy  # noqa: PLC0415
-    from mathutils import Vector  # noqa: PLC0415
-
-    bm = bmesh.new()
-    vs_pts = [Vector(p) for p in pts]
-    n = len(vs_pts)
-    t0 = (vs_pts[1] - vs_pts[0]).normalized()
-    ref = Vector((0.0, 0.0, 1.0)) if abs(t0.z) < 0.9 else Vector((1.0, 0.0, 0.0))
-    u = t0.cross(ref).normalized()
-    v = t0.cross(u).normalized()
-
-    rings = []
-    for idx, p in enumerate(vs_pts):
-        if idx == 0:
-            t = (vs_pts[1] - vs_pts[0]).normalized()
-        elif idx == n - 1:
-            t = (vs_pts[-1] - vs_pts[-2]).normalized()
-        else:
-            t = (vs_pts[idx + 1] - vs_pts[idx - 1]).normalized()
-        u = u - t * u.dot(t)
-        if u.length < 1e-6:
-            ref2 = Vector((0.0, 0.0, 1.0)) if abs(t.z) < 0.9 else Vector((1.0, 0.0, 0.0))
-            u = t.cross(ref2)
-        u.normalize()
-        v = t.cross(u).normalized()
-        # Subtle ribbed strain-relief sleeves at start and end
-        r_loc = radius_m * (1.35 if idx in (1, n - 2) else 1.0)
-        ring = []
-        for k in range(sides):
-            ang = 2.0 * math.pi * k / sides
-            ring.append(bm.verts.new(p + u * (r_loc * math.cos(ang)) + v * (r_loc * math.sin(ang))))
-        rings.append(ring)
-
-    for idx in range(n - 1):
-        r0, r1 = rings[idx], rings[idx + 1]
-        for k in range(sides):
-            kn = (k + 1) % sides
-            bm.faces.new((r0[k], r0[kn], r1[kn], r1[k]))
-    _quad_cap_ladder(bm, rings[0], flip=True)
-    _quad_cap_ladder(bm, rings[-1], flip=False)
-
-    me = bpy.data.meshes.new(name)
-    bm.to_mesh(me)
-    bm.free()
-    obj = bpy.data.objects.new(name, me)
-    col = collection or bpy.context.scene.collection
-    col.objects.link(obj)
-    return _sync_and_wn(obj)
-
-
-def _build_seated_hex_bolt(name: str, origin, normal, dia_mm: float = 6.0, head_h_mm: float = 2.8, collection=None):
-    """Build a 100%-quad chamfered machined titanium hex socket bolt seated cleanly at `origin`."""
+def _build_seated_hex_bolt(name: str, origin, normal, dia_mm: float = 5.6, head_h_mm: float = 2.2, collection=None):
+    """Build a 100%-quad chamfered machined hex socket bolt seated cleanly at `origin`."""
     import bmesh  # noqa: PLC0415
     import bpy  # noqa: PLC0415
     import rbx_detail_craft as DC  # noqa: PLC0415
@@ -484,14 +308,231 @@ def _build_seated_hex_bolt(name: str, origin, normal, dia_mm: float = 6.0, head_
     return _sync_and_wn(obj)
 
 
-# ---------------------------------------------------------------------------
-# Composed Wave B3 Smart PBR Texture Sets (3-Layer Wear + Stamps + Stencils)
-# ---------------------------------------------------------------------------
-
-
-def _build_helmet_materials(tex_dir: str, tex_res: int = 512) -> dict:
-    """Synthesize and wire rich `pbr_smart_materials` v2 materials with 3-layer wear, stamps, and `RCN-07` stencil."""
+def _build_visor_interior_baffle(name: str, head_center: np.ndarray, collection=None):
+    """Build a dark curved optical interior baffle behind the ballistic visor (zero see-through sky)."""
+    import bmesh  # noqa: PLC0415
     import bpy  # noqa: PLC0415
+    import rbx_functional_kits as FK  # noqa: PLC0415
+
+    bm = bmesh.new()
+    nv_z, nv_t = 6, 13
+    o_grid = np.zeros((nv_z, nv_t, 3), dtype=np.float64)
+    i_grid = np.zeros((nv_z, nv_t, 3), dtype=np.float64)
+    thick = 0.0040
+    for it in range(nv_t):
+        ut = -1.0 + 2.0 * it / (nv_t - 1)
+        th = ut * math.radians(58.0)
+        z_top = FK._helmet_rim_z(th) + 0.002
+        # Keep bottom edge cleanly above mandible top rim (zero mandible clipping!)
+        nasal_arch = 0.013 * math.exp(-((ut / 0.24) ** 2))
+        cheek_taper = 0.015 * (ut ** 2)
+        z_bot = -0.022 + nasal_arch + cheek_taper
+        st, ct = math.sin(th), math.cos(th)
+        for iz in range(nv_z):
+            vz = iz / (nv_z - 1)
+            z_rel = z_bot + vz * (z_top - z_bot)
+            r_x = 0.102 - 0.004 * (1.0 - vz)
+            r_y = 0.125 - 0.005 * (1.0 - vz) + 0.003 * math.sin(math.pi * vz)
+            o_grid[iz, it] = head_center + np.array([r_x * st, -r_y * ct, z_rel], dtype=np.float64)
+            i_grid[iz, it] = head_center + np.array([(r_x - thick) * st, -(r_y - thick) * ct, z_rel], dtype=np.float64)
+
+    FK._add_thick_curved_patch(bm, o_grid, i_grid, chamfer_rim=True, assign_grid_uv=False)
+    me = bpy.data.meshes.new(name)
+    bm.to_mesh(me)
+    bm.free()
+    obj = bpy.data.objects.new(name, me)
+    col = collection or bpy.context.scene.collection
+    col.objects.link(obj)
+    return _sync_and_wn(obj, sharp_deg=30.0, explicit_sharp_deg=44.0)
+
+
+def _build_curved_callsign_panel(
+    name: str,
+    head_center: np.ndarray,
+    side_sign: float = 1.0,
+    collection=None,
+):
+    """Build a sleek flush-conforming curved ballistic flank callsign bezel with 0 slivers and 1:1 metric UVs.
+
+    Positioned on the clean upper parietal flank directly above the Ops-Core ARC rail
+    (`theta in [50 deg, 108 deg]`, `z_rel in [60 mm, 88 mm]`, thickness `2.8 mm`).
+    Outer & inner faces map cleanly into a true 1:1 physical-aspect UV window so `"RCN-07"`
+    reads razor-crisp, while perimeter rim faces get clean metric box UVs (0% stretch!).
+    """
+    import bmesh  # noqa: PLC0415
+    import bpy  # noqa: PLC0415
+    import rbx_functional_kits as FK  # noqa: PLC0415
+
+    nz, nt = 5, 12
+    o_grid = np.zeros((nz, nt, 3), dtype=np.float64)
+    c_grid = np.zeros((nz, nt, 3), dtype=np.float64)
+    i_grid = np.zeros((nz, nt, 3), dtype=np.float64)
+
+    th_a = math.radians(52.0) * side_sign
+    th_b = math.radians(104.0) * side_sign
+    th_seq = np.linspace(th_a, th_b, nt) if side_sign > 0 else np.linspace(th_b, th_a, nt)
+
+    z_lo = 0.060
+    z_hi = 0.088
+    # Build an inset outer face + 45-deg light-catching chamfer ring + flush inner base (0 slivers, 100% quads!)
+    for iz in range(nz):
+        vz = iz / float(nz - 1)
+        z_rel = z_lo + vz * (z_hi - z_lo)
+        # Inset outer top face slightly at top/bottom borders for a physical 1.3 mm chamfer
+        z_out = z_rel + (0.0013 if iz == 0 else (-0.0013 if iz == nz - 1 else 0.0))
+        for it, th in enumerate(th_seq):
+            th_step = (th_seq[-1] - th_seq[0]) / float(nt - 1)
+            th_inset = th + (0.18 * th_step if it == 0 else (-0.18 * th_step if it == nt - 1 else 0.0))
+            o_grid[iz, it] = FK._helmet_surface_at_theta_z(head_center, float(th_inset), z_out, radial_offset=0.0032)
+            c_grid[iz, it] = FK._helmet_surface_at_theta_z(head_center, float(th), z_rel, radial_offset=0.0019)
+            i_grid[iz, it] = FK._helmet_surface_at_theta_z(head_center, float(th), z_rel, radial_offset=0.00015)
+
+    bm = bmesh.new()
+    ov = [[bm.verts.new(tuple(o_grid[j, i])) for i in range(nt)] for j in range(nz)]
+    iv = [[bm.verts.new(tuple(i_grid[j, i])) for i in range(nt)] for j in range(nz)]
+    for j in range(nz - 1):
+        for i in range(nt - 1):
+            bm.faces.new((ov[j][i], ov[j][i + 1], ov[j + 1][i + 1], ov[j + 1][i]))
+            bm.faces.new((iv[j][i], iv[j + 1][i], iv[j + 1][i + 1], iv[j][i + 1]))
+
+    perim_idx = (
+        [(0, i) for i in range(nt)]
+        + [(j, nt - 1) for j in range(1, nz)]
+        + [(nz - 1, i) for i in range(nt - 2, -1, -1)]
+        + [(j, 0) for j in range(nz - 2, 0, -1)]
+    )
+    o_per = [ov[j][i] for (j, i) in perim_idx]
+    c_per = [bm.verts.new(tuple(c_grid[j, i])) for (j, i) in perim_idx]
+    i_per = [iv[j][i] for (j, i) in perim_idx]
+    m_p = len(perim_idx)
+    for k in range(m_p):
+        kn = (k + 1) % m_p
+        bm.faces.new((o_per[k], c_per[k], c_per[kn], o_per[kn]))
+        bm.faces.new((c_per[k], i_per[k], i_per[kn], c_per[kn]))
+
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces[:])
+    bm.normal_update()
+
+    # Exact physical panel width & height for 1:1 isometric UV window
+    mid_row = o_grid[nz // 2]
+    phys_w = float(np.sum(np.linalg.norm(np.diff(mid_row, axis=0), axis=1)))
+    mid_col = o_grid[:, nt // 2]
+    phys_h = float(np.sum(np.linalg.norm(np.diff(mid_col, axis=0), axis=1)))
+    aspect = phys_h / max(phys_w, 1e-6)
+
+    u_span = 0.88
+    v_span = min(0.80, max(0.20, u_span * aspect))
+    u0 = 0.5 - 0.5 * u_span
+    v0 = 0.5 - 0.5 * v_span
+    uv_per_m = u_span / max(phys_w, 1e-6)
+
+    th_min = min(th_a, th_b)
+    th_max = max(th_a, th_b)
+    uv_layer = bm.loops.layers.uv.active or bm.loops.layers.uv.new("UVMap")
+
+    # Map broad front/back panel faces onto the 1:1 isometric stencil window;
+    # map narrow edge/chamfer rim faces with clean local metric projection in border olive zone (0% UV stretch!)
+    for f in bm.faces:
+        fc = np.array(tuple(f.calc_center_median()), dtype=np.float64) - head_center
+        rad_dir = np.array([fc[0], fc[1], 0.0], dtype=np.float64)
+        rl = float(np.linalg.norm(rad_dir))
+        if rl > 1e-9:
+            rad_dir /= rl
+        fn = np.array(tuple(f.normal), dtype=np.float64)
+        is_broad = abs(float(np.dot(fn, rad_dir))) > 0.65
+
+        if is_broad:
+            for lp in f.loops:
+                p = np.array(tuple(lp.vert.co), dtype=np.float64) - head_center
+                th_p = math.atan2(p[0], -p[1])
+                if side_sign > 0:
+                    tu = (th_p - th_min) / max(th_max - th_min, 1e-6)
+                else:
+                    tu = (th_max - th_p) / max(th_max - th_min, 1e-6)
+                tv = (p[2] - z_lo) / max(z_hi - z_lo, 1e-6)
+                lp[uv_layer].uv = (
+                    u0 + max(0.0, min(1.0, tu)) * u_span,
+                    v0 + max(0.0, min(1.0, tv)) * v_span,
+                )
+        else:
+            # Clean isometric orthonormal local basis for rim wall faces mapped into clean olive border strip
+            t_ax = np.array([0.0, 0.0, 1.0], dtype=np.float64)
+            if abs(float(np.dot(fn, t_ax))) > 0.85:
+                t_ax = np.array([1.0, 0.0, 0.0], dtype=np.float64)
+            u_ax = np.cross(t_ax, fn)
+            u_ax /= max(float(np.linalg.norm(u_ax)), 1e-9)
+            v_ax = np.cross(fn, u_ax)
+            v_ax /= max(float(np.linalg.norm(v_ax)), 1e-9)
+            p0 = np.array(tuple(f.loops[0].vert.co), dtype=np.float64)
+            for lp in f.loops:
+                dp = np.array(tuple(lp.vert.co), dtype=np.float64) - p0
+                lp[uv_layer].uv = (
+                    max(0.02, min(0.98, 0.50 + float(np.dot(dp, u_ax)) * uv_per_m)),
+                    max(0.02, min(0.16, 0.08 + float(np.dot(dp, v_ax)) * uv_per_m)),
+                )
+
+    me = bpy.data.meshes.new(name)
+    bm.to_mesh(me)
+    bm.free()
+    obj = bpy.data.objects.new(name, me)
+    col = collection or bpy.context.scene.collection
+    col.objects.link(obj)
+    return _sync_and_wn(obj, sharp_deg=30.0, explicit_sharp_deg=44.0), (u0, v0, u0 + u_span, v0 + v_span)
+
+
+def _build_nvg_gasket_ring(name: str, head_center: np.ndarray, collection=None):
+    """Build a thin dark elastomer seating gasket framing the base of the 3-hole NVG shroud."""
+    import bmesh  # noqa: PLC0415
+    import bpy  # noqa: PLC0415
+    import rbx_functional_kits as FK  # noqa: PLC0415
+
+    pts = []
+    # Perimeter around the Ops-Core brow shroud footprint
+    top_n = 7
+    side_n = 6
+    # Bottom edge (left -> right)
+    for k in range(top_n):
+        ut = -1.0 + 2.0 * k / (top_n - 1)
+        pts.append(FK._helmet_surface_at_theta_z(head_center, ut * math.radians(13.4), 0.0325, radial_offset=0.0018))
+    # Right edge (bottom -> top)
+    for k in range(1, side_n):
+        vz = k / float(side_n)
+        z_rel = 0.0325 + vz * 0.051
+        th_h = math.radians(13.4 - 4.8 * (vz ** 1.35))
+        pts.append(FK._helmet_surface_at_theta_z(head_center, th_h, z_rel, radial_offset=0.0018))
+    # Top edge (right -> left)
+    for k in range(top_n):
+        ut = 1.0 - 2.0 * k / (top_n - 1)
+        pts.append(FK._helmet_surface_at_theta_z(head_center, ut * math.radians(8.6), 0.0835, radial_offset=0.0018))
+    # Left edge (top -> bottom)
+    for k in range(1, side_n):
+        vz = 1.0 - k / float(side_n)
+        z_rel = 0.0325 + vz * 0.051
+        th_h = math.radians(13.4 - 4.8 * (vz ** 1.35))
+        pts.append(FK._helmet_surface_at_theta_z(head_center, -th_h, z_rel, radial_offset=0.0018))
+
+    bm = bmesh.new()
+    FK._add_tube_along_path(bm, np.asarray(pts, dtype=np.float64), 0.0022, n_seg=8, rx_scale=1.1, ry_scale=0.85, cap_ends=False, closed_loop=True)
+    me = bpy.data.meshes.new(name)
+    bm.to_mesh(me)
+    bm.free()
+    obj = bpy.data.objects.new(name, me)
+    col = collection or bpy.context.scene.collection
+    col.objects.link(obj)
+    return _sync_and_wn(obj, sharp_deg=30.0, explicit_sharp_deg=44.0)
+
+
+# ---------------------------------------------------------------------------
+# Restrained Smart PBR v3 Material Suite (Zero Mustard Camo Blobs!)
+# ---------------------------------------------------------------------------
+
+
+def _build_helmet_materials(
+    tex_dir: str,
+    stencil_uv_box: tuple[float, float, float, float],
+    tex_res: int = 512,
+) -> dict:
+    """Build crisp, restrained Smart PBR v3 materials for Tactical Recon Helmet v3."""
     import pbr_smart_materials as PSM  # noqa: PLC0415
 
     os.makedirs(tex_dir, exist_ok=True)
@@ -500,172 +541,238 @@ def _build_helmet_materials(tex_dir: str, tex_res: int = 512) -> dict:
     u = xx / float(w)
     v = yy / float(h)
 
-    # Synthetic multi-scale curvature & AO matching armor plate edge rims + recessed seam troughs
-    edge_dist = np.minimum(np.minimum(u, 1.0 - u), np.minimum(v, 1.0 - v))
-    rim_curv = np.clip(1.0 - edge_dist / 0.085, 0.0, 1.0)
-    # Central spine & brow ridge wear band
-    ridge_curv = np.exp(-(((u - 0.50) / 0.045) ** 2)) * 0.72 + np.exp(-(((v - 0.14) / 0.045) ** 2)) * 0.65
-    macro_noise = PSM._tileable_fbm_noise((h, w), seed=107, octaves=((6, 6, 0.50), (16, 16, 0.30), (48, 48, 0.20)))
-    curv = np.clip(0.50 + 0.44 * np.maximum(rim_curv, ridge_curv) * (0.65 + 0.60 * macro_noise), 0.0, 1.0).astype(np.float32)
-    # Cavity AO darkening near panel edges & lower visor crease
-    ao = np.clip(0.94 - 0.48 * np.exp(-((edge_dist / 0.035) ** 2)) - 0.24 * (1.0 - macro_noise), 0.22, 1.0).astype(np.float32)
-    # Upward-facing bent normal bias for subtle top-surface field dust
+    u0, v0, u1, v1 = stencil_uv_box
+
+    # Clean, restrained curvature strictly around the outer chamfer rim of the callsign plate
+    # Interior around `"RCN-07"` stays flat at 0.50 -> ZERO wear blotches over the lettering!
+    du = np.minimum(np.abs(u - u0), np.abs(u1 - u))
+    dv = np.minimum(np.abs(v - v0), np.abs(v1 - v))
+    rim_d = np.minimum(du, dv)
+    inside_panel = (u >= u0) & (u <= u1) & (v >= v0) & (v <= v1)
+    edge_rim = np.where(inside_panel, np.clip(1.0 - rim_d / 0.026, 0.0, 1.0), 0.25)
+    macro_noise = PSM._tileable_fbm_noise((h, w), seed=107, octaves=((2, 2, 0.78), (5, 5, 0.22)))
+    curv = np.clip(0.50 + 0.30 * edge_rim * (0.72 + 0.45 * macro_noise), 0.0, 1.0).astype(np.float32)
+    # Realistic macro AO darkening around recessed bezel perimeter + smooth low-frequency sheen modulation
+    ao = np.clip(
+        0.98 - 0.52 * np.exp(-((rim_d / 0.042) ** 2)) - 0.26 * (1.0 - macro_noise),
+        0.24,
+        1.0,
+    ).astype(np.float32)
     bn = np.zeros((h, w, 3), dtype=np.float32)
     bn[:, :, 0] = 0.5
     bn[:, :, 1] = 0.5
-    bn[:, :, 2] = np.clip(0.55 + 0.40 * v, 0.0, 1.0)
+    bn[:, :, 2] = np.clip(0.58 + 0.30 * v, 0.0, 1.0)
 
-    # 1. Olive Armored Carapace (3-layer: olive topcoat -> zinc-chromate primer halo -> bare titanium edges)
-    olive_maps = PSM.compose_smart_pbr_maps(
-        "painted_armor_olive",
+    # 1. Restrained Olive Callsign Stencil Plate (92%+ clean crisp olive ballistic paint + crisp RCN-07!)
+    olive_stencil_preset = {
+        "base_preset": "painted_armor_olive",
+        "name": "recon_v3_olive_stencil",
+        "base_color": (0.195, 0.24, 0.155),
+        "metallic": 0.05,
+        "roughness": 0.42,
+        "primer_width": 0.08,
+        "primer_color": (0.36, 0.37, 0.32),
+        "bump_strength": 0.06,
+        "roughness_variation": 0.06,
+        "albedo_variation": 0.03,
+        "edge_strength": 0.78,
+        "cavity_strength": 0.88,
+        "dust_up_strength": 0.24,
+    }
+    stencil_maps = PSM.compose_smart_pbr_maps(
+        olive_stencil_preset,
         {"curvature": curv, "ao": ao, "bent_normal": bn},
-        wear=0.62,
-        grime=0.42,
-        seed=7,
+        wear=0.24,
+        grime=0.22,
+        seed=17,
     )
-    olive_maps = PSM.apply_detail_stamps_to_maps(
-        olive_maps,
+    # Subtle recessed tactical panel border + corner micro-rivets outside the RCN-07 zone
+    stencil_maps = PSM.apply_detail_stamps_to_maps(
+        stencil_maps,
         [
-            {"kind": "panel_line", "uv_box": (0.06, 0.08, 0.94, 0.92), "opts": {"width_mm": 0.9, "depth_mm": 0.65}},
-            {"kind": "rivets", "uv_box": (0.10, 0.12, 0.90, 0.18), "opts": {"count": 10, "radius_mm": 1.8}},
-            {"kind": "rivets", "uv_box": (0.10, 0.82, 0.90, 0.88), "opts": {"count": 10, "radius_mm": 1.8}},
-            {"kind": "vent", "uv_box": (0.74, 0.48, 0.90, 0.66), "opts": {"slats": 6, "depth_mm": 1.1}},
+            {
+                "kind": "panel_line",
+                "uv_box": (u0 + 0.02, v0 + 0.02, u1 - 0.02, v1 - 0.02),
+                "opts": {"width_mm": 0.7, "depth_mm": 0.45},
+            },
         ],
-        tex_size_mm=(220.0, 220.0),
+        tex_size_mm=(110.0, 110.0),
     )
-    # Clean tactical rivets, panel lines, vent slots & hazard stripe on crown carapace (keep RCN-07 exclusively on temple plate!)
-    olive_maps = PSM.stamp_technical_decal(
-        olive_maps,
-        kind="hazard_chevrons",
-        uv_box=(0.14, 0.68, 0.42, 0.75),
-        color=(0.86, 0.64, 0.16),
-        opacity=0.84,
-        wear_chipping=0.72,
-        opts={"stripes": 7, "border": True},
-        seed=81,
-    )
-    olive_paths = PSM.save_smart_pbr_set(olive_maps, tex_dir, "recon_olive_armor", engine="roblox")["files"]
-    mat_olive = PSM.apply_smart_material(None, "painted_armor_olive", baked_paths=olive_paths, name="ReconV2_OliveArmor")
-
-    # 2. Temple Plate Olive + dedicated unobstructed crisp RCN-07 side stencil positioned cleanly above/behind visor pivot!
-    temple_maps = PSM.compose_smart_pbr_maps(
-        "painted_armor_olive",
-        {"curvature": curv, "ao": ao, "bent_normal": bn},
-        wear=0.62,
-        grime=0.38,
-        seed=19,
-    )
-    temple_maps = PSM.apply_detail_stamps_to_maps(
-        temple_maps,
-        [
-            {"kind": "panel_line", "uv_box": (0.06, 0.08, 0.94, 0.92), "opts": {"width_mm": 0.8, "depth_mm": 0.6}},
-            {"kind": "rivets", "uv_box": (0.10, 0.84, 0.90, 0.90), "opts": {"count": 7, "radius_mm": 1.6}},
-            {"kind": "vent", "uv_box": (0.68, 0.16, 0.90, 0.34), "opts": {"slats": 5, "depth_mm": 1.0}},
-        ],
-        tex_size_mm=(140.0, 120.0),
-    )
-    temple_maps = PSM.stamp_technical_decal(
-        temple_maps,
+    pad_u = (u1 - u0) * 0.10
+    pad_v = (v1 - v0) * 0.17
+    stencil_maps = PSM.stamp_technical_decal(
+        stencil_maps,
         kind="serial_text",
-        uv_box=(0.34, 0.56, 0.90, 0.80),
+        uv_box=(u0 + pad_u, v0 + pad_v, u1 - pad_u, v1 - pad_v),
         text="RCN-07",
-        color=(0.94, 0.90, 0.76),
+        color=(0.91, 0.90, 0.83),
         opacity=0.95,
-        wear_chipping=0.62,
-        engrave_depth=0.10,
+        wear_chipping=0.14,
+        engrave_depth=0.05,
+        roughness=0.72,      # matte chalky tactical stencil ink over satin-matte olive paint!
+        metalness=0.0,
         opts={"frame": True, "padding": 0.14},
         seed=91,
     )
-    temple_paths = PSM.save_smart_pbr_set(temple_maps, tex_dir, "recon_temple_stencil", engine="roblox")["files"]
-    mat_temple = PSM.apply_smart_material(None, "painted_armor_olive", baked_paths=temple_paths, name="ReconV2_TempleArmor")
-
-    # 3. Stitched Worn Leather Cheek Liner (`worn_leather` + `rbx_stamps.stitches`)
-    leather_maps = PSM.compose_smart_pbr_maps(
-        "worn_leather",
-        {"curvature": curv * 0.85, "ao": ao, "bent_normal": bn},
-        wear=0.48,
-        grime=0.38,
-        seed=31,
+    stencil_paths = PSM.save_smart_pbr_set(stencil_maps, tex_dir, "recon_v3_olive_stencil", engine="roblox")["files"]
+    mat_stencil = PSM.apply_smart_material(
+        None,
+        olive_stencil_preset,
+        baked_paths=stencil_paths,
+        name="ReconV3_OliveStencil",
     )
-    leather_maps = PSM.apply_detail_stamps_to_maps(
-        leather_maps,
-        [
-            {"kind": "stitches", "uv_box": (0.08, 0.14, 0.92, 0.22), "opts": {"pitch_mm": 4.2, "thread_mm": 0.9}},
-            {"kind": "stitches", "uv_box": (0.08, 0.78, 0.92, 0.86), "opts": {"pitch_mm": 4.2, "thread_mm": 0.9}},
-        ],
-        tex_size_mm=(160.0, 100.0),
-    )
-    leather_paths = PSM.save_smart_pbr_set(leather_maps, tex_dir, "recon_stitched_liner", engine="roblox")["files"]
-    mat_leather = PSM.apply_smart_material(None, "worn_leather", baked_paths=leather_paths, name="ReconV2_StitchedLiner")
 
-    # 4. Live Cycles Smart PBR materials for CNC hardware, titanium bolts, polymer shell, and smoked visor
-    mat_gunmetal = PSM.apply_smart_material(None, "anodized_gunmetal", wear=0.58, grime=0.40, name="ReconV2_Gunmetal")
-    mat_titanium = PSM.apply_smart_material(None, "brushed_titanium", wear=0.45, grime=0.28, name="ReconV2_Titanium")
-    mat_polymer = PSM.apply_smart_material(None, "tactical_polymer", wear=0.38, grime=0.45, name="ReconV2_Polymer")
-    mat_gasket = PSM.apply_smart_material(
+    # 2. Main Ballistic Shell & Mandible: Live Smart PBR v3 `painted_armor_olive` (wear=0.24, grime=0.22)
+    olive_shell_preset = {
+        "base_preset": "painted_armor_olive",
+        "name": "recon_v3_olive_shell",
+        "base_color": (0.195, 0.24, 0.155),
+        "metallic": 0.05,
+        "roughness": 0.46,
+        "primer_width": 0.08,
+        "primer_color": (0.36, 0.37, 0.32),
+        "bump_strength": 0.11,
+        "edge_strength": 0.78,
+        "cavity_strength": 0.72,
+        "dust_up_strength": 0.18,
+    }
+    mat_olive_shell = PSM.apply_smart_material(
+        None,
+        olive_shell_preset,
+        wear=0.24,
+        grime=0.22,
+        name="ReconV3_OliveArmor",
+        brush_mode="triplanar",
+    )
+
+    # 3. Hardware: NVG shroud, ARC rails, counterweight pack -> `matte_anodized_black`
+    mat_anodized_black = PSM.apply_smart_material(
+        None,
+        "matte_anodized_black",
+        wear=0.25,
+        grime=0.18,
+        name="ReconV3_MatteAnodizedBlack",
+        brush_mode="triplanar",
+    )
+
+    # 3b. Contoured tactical polymer comms earcup shells (clean matte dark polymer, zero blotchy edge glare!)
+    mat_earcup_shell = PSM.apply_smart_material(
         None,
         {
             "base_preset": "tactical_polymer",
-            "name": "ballistic_gasket",
-            "base_color": (0.025, 0.028, 0.032),
-            "roughness": 0.78,
-            "wear_color": (0.08, 0.085, 0.092),
+            "name": "recon_v3_earcup_polymer",
+            "base_color": (0.065, 0.070, 0.078),
+            "metallic": 0.08,
+            "roughness": 0.44,
+            "wear_color": (0.17, 0.18, 0.195),
+            "wear_metallic": 0.18,
+            "wear_roughness": 0.34,
+            "bump_strength": 0.09,
         },
-        wear=0.22,
-        grime=0.40,
-        name="ReconV2_GasketRubber",
+        wear=0.16,
+        grime=0.16,
+        name="ReconV3_CommsEarcupPolymer",
+        brush_mode="triplanar",
     )
 
-    # Smoked reflective iridescent-amber/teal ballistic visor glass (Catches studio HDRI sweeps dramatically!)
-    mat_visor = bpy.data.materials.new("ReconV2_BallisticVisor")
-    if mat_visor.node_tree is None:
-        mat_visor.use_nodes = True
-    nt = mat_visor.node_tree
-    nt.nodes.clear()
-    out = nt.nodes.new("ShaderNodeOutputMaterial")
-    bsdf = nt.nodes.new("ShaderNodeBsdfPrincipled")
-    lw = nt.nodes.new("ShaderNodeLayerWeight")
-    lw.inputs["Blend"].default_value = 0.35
-    mix_col = nt.nodes.new("ShaderNodeMix")
-    mix_col.data_type = "RGBA"
-    # Center: deep smoked obsidian-amber; grazing Fresnel: gold-titanium ballistic reflection!
-    mix_col.inputs["A"].default_value = (0.028, 0.042, 0.052, 1.0)
-    mix_col.inputs["B"].default_value = (0.58, 0.38, 0.14, 1.0)
-    nt.links.new(lw.outputs["Facing"], mix_col.inputs["Factor"])
-    nt.links.new(mix_col.outputs["Result"], bsdf.inputs["Base Color"])
-    bsdf.inputs["Metallic"].default_value = 0.86
-    bsdf.inputs["Roughness"].default_value = 0.055
-    if "Coat Weight" in bsdf.inputs:
-        bsdf.inputs["Coat Weight"].default_value = 1.0
-        bsdf.inputs["Coat Roughness"].default_value = 0.02
-    if "IOR" in bsdf.inputs:
-        bsdf.inputs["IOR"].default_value = 1.58
-    nt.links.new(bsdf.outputs["BSDF"], out.inputs["Surface"])
+    # 4. Precision CNC hardware: dovetail plate, mandible vents, rear vent port -> `brushed_titanium`
+    mat_titanium = PSM.apply_smart_material(
+        None,
+        "brushed_titanium",
+        wear=0.22,
+        grime=0.16,
+        name="ReconV3_BrushedTitanium",
+        brush_mode="triplanar",
+    )
 
-    # Tactical amber-cyan telemetry LED on rear pack
-    mat_led = PSM.apply_smart_material(
+    # 5. Fasteners, screws, wire suspension arms, pivot bolts -> `satin_chrome`
+    mat_chrome = PSM.apply_smart_material(
+        None,
+        "satin_chrome",
+        wear=0.18,
+        grime=0.14,
+        name="ReconV3_SatinChrome",
+        brush_mode="triplanar",
+    )
+
+    # 6. Rim gasket, visor brow seal, boom mic, NVG gasket -> `tactical_polymer` (dark matte elastomer)
+    mat_elastomer = PSM.apply_smart_material(
+        None,
+        {
+            "base_preset": "tactical_polymer",
+            "name": "recon_v3_elastomer",
+            "base_color": (0.040, 0.043, 0.048),
+            "roughness": 0.68,
+            "wear_color": (0.11, 0.115, 0.122),
+            "bump_strength": 0.12,
+        },
+        wear=0.15,
+        grime=0.20,
+        name="ReconV3_TacticalElastomer",
+        brush_mode="triplanar",
+    )
+
+    # 7. Earcup cushions -> `vulcanite_leatherette`
+    mat_leatherette = PSM.apply_smart_material(
+        None,
+        "vulcanite_leatherette",
+        wear=0.15,
+        grime=0.20,
+        name="ReconV3_EarcupLeatherette",
+        brush_mode="uv",
+    )
+
+    # 8. Smoked Ballistic Visor: deep dark smoked `ar_optical_glass` with Thin Film AR amber/emerald sheen!
+    visor_preset = {
+        "base_preset": "ar_optical_glass",
+        "name": "recon_v3_smoked_ar_visor",
+        "base_color": (0.06, 0.09, 0.11),
+        "metallic": 0.0,
+        "roughness": 0.015,
+        "coat_weight": 1.0,
+        "coat_roughness": 0.012,
+        "transmission": 0.86,
+        "ior": 1.54,
+        "thin_film_thickness": 430.0,
+        "thin_film_ior": 1.38,
+        "glass_clean_aperture": True,
+    }
+    mat_visor = PSM.apply_smart_material(
+        None,
+        visor_preset,
+        wear=0.05,
+        grime=0.04,
+        name="ReconV3_SmokedARVisor",
+    )
+
+    # 9. Dark Optical Interior Visor Baffle (1.2% reflectance optical black cavity!)
+    mat_baffle = PSM.apply_optical_baffle_material(None, name="ReconV3_VisorOpticalBaffle")
+
+    # 10. Rear IR / Strobe Beacon Lens
+    mat_strobe = PSM.apply_smart_material(
         None,
         "optical_glass",
-        wear=0.05,
-        grime=0.05,
-        name="ReconV2_StatusLED",
-        emission_color=(0.08, 0.88, 0.72),
-        emission_strength=5.5,
+        wear=0.04,
+        grime=0.04,
+        name="ReconV3_RearStrobeLED",
+        emission_color=(0.95, 0.22, 0.06),
+        emission_strength=3.2,
     )
 
     return {
-        "olive": mat_olive,
-        "temple": mat_temple,
-        "leather": mat_leather,
-        "gunmetal": mat_gunmetal,
+        "olive": mat_olive_shell,
+        "stencil": mat_stencil,
+        "anodized_black": mat_anodized_black,
+        "earcup_shell": mat_earcup_shell,
         "titanium": mat_titanium,
-        "polymer": mat_polymer,
-        "gasket": mat_gasket,
+        "chrome": mat_chrome,
+        "elastomer": mat_elastomer,
+        "leatherette": mat_leatherette,
         "visor": mat_visor,
-        "led": mat_led,
-        "olive_paths": olive_paths,
-        "temple_paths": temple_paths,
-        "leather_paths": leather_paths,
+        "baffle": mat_baffle,
+        "strobe": mat_strobe,
+        "stencil_paths": stencil_paths,
+        "stencil_maps": stencil_maps,
     }
 
 
@@ -679,7 +786,7 @@ def _assign_mat(obj, mat, replace_slot0_only: bool = False):
 
 
 # ---------------------------------------------------------------------------
-# Main Hero Builder: Tactical Recon Helmet & Ballistic Visor v2
+# Main Hero Builder: Tactical Recon Helmet v3 & Ballistic Visor
 # ---------------------------------------------------------------------------
 
 
@@ -690,108 +797,174 @@ def build_recon_helmet_v2(
     lookdev_preset: str = "dark_showcase",
     clear_scene: bool = True,
 ) -> dict:
-    """Build the full Tactical Recon Helmet & Ballistic Visor v2 inside Blender 5.2+."""
-    import bmesh  # noqa: PLC0415
+    """Build the rebuilt Tactical Recon Helmet v3 inside Blender 5.2+."""
     import bpy  # noqa: PLC0415
     from mathutils import Vector  # noqa: PLC0415
 
     import craft_audit as CA  # noqa: PLC0415
     import rbx_detail_craft as DC  # noqa: PLC0415
+    import rbx_functional_kits as FK  # noqa: PLC0415
     import rbx_lookdev as LD  # noqa: PLC0415
     import topo_audit as TA  # noqa: PLC0415
     import topo_boolean as TB  # noqa: PLC0415
+    import uv_autoseam as UV  # noqa: PLC0415
 
     if clear_scene:
         bpy.ops.wm.read_factory_settings(use_empty=True)
 
     sc = bpy.context.scene
-    work_dir = out_dir or tempfile.mkdtemp(prefix="recon_helmet_v2_")
+    work_dir = out_dir or tempfile.mkdtemp(prefix="recon_helmet_v3_")
     os.makedirs(work_dir, exist_ok=True)
     tex_dir = os.path.join(work_dir, "textures")
-    mats = _build_helmet_materials(tex_dir, tex_res=tex_res)
 
-    parts = []
+    head_center = np.array([0.0, 0.0, 0.125], dtype=np.float64)
 
     # -----------------------------------------------------------------------
-    # 1. Inner Ballistic Cranial Sub-Shell (compound-curved polymer dome)
+    # 1. Wave 3 Ops-Core / FAST Tactical Helmet Functional Kit (100% Pure Quads)
     # -----------------------------------------------------------------------
-    nu_in, nv_in = 24, 10
-    thetas_in = np.linspace(-math.pi * 0.96, math.pi * 0.96, nu_in)
-    phis_in = np.linspace(-0.22, math.pi * 0.42, nv_in)
-    grid_in = np.zeros((nv_in, nu_in, 3), dtype=np.float64)
-    for j, ph in enumerate(phis_in):
-        for i, th in enumerate(thetas_in):
-            front_cut = 0.22 * max(0.0, math.cos(th)) ** 2.0
-            ph_eff = ph + front_cut * (1.0 - j / float(nv_in - 1))
-            grid_in[j, i] = _helmet_dome_point(th, ph_eff, scale_offset=-0.0055)
-    inner_shell = _build_curved_shell_solid(
-        "Helmet_InnerShell", grid_in, thickness_m=0.006, bevel_mm=1.0, bevel_segs=2
+    kit = FK.build_tactical_helmet_kit("ReconV3", head_center=tuple(head_center.tolist()))
+    parts = list(kit["objects"])
+
+    shell_obj = kit["shell"]
+    rim_gasket = kit["rim_gasket"]
+    nvg_frame = kit["nvg_shroud"]["frame"]
+    nvg_plate = kit["nvg_shroud"]["plate"]
+    nvg_screws = kit["nvg_shroud"]["screws"]
+    arc_rails = list(kit["arc_rails"])
+    comms_cups = list(kit["comms_headset"]["cups"])
+    comms_pads = list(kit["comms_headset"]["pads"])
+    comms_arms = kit["comms_headset"]["arms"]
+    boom_mic = kit["boom_mic"]
+    visor_obj = kit["visor"]["shield"]
+    brow_seal = kit["visor"]["brow_seal"]
+    mandible_obj = kit["mandible"]["guard"]
+    mandible_vents = kit["mandible"]["vents"]
+    battery_pack = kit["battery_pack"]["housing"]
+    strobe_lens = kit["battery_pack"]["strobe"]
+
+    # Clarify mechanical mating roles on kit mount hardware
+    nvg_frame.name = "ReconV3_NVGShroudMount"
+    nvg_plate.name = "ReconV3_NVGShroudSeatPlate"
+    nvg_screws.name = "ReconV3_NVGShroudSeatScrews"
+    comms_arms.name = "ReconV3_CommsArmBracket"
+    boom_mic.name = "ReconV3_BoomMicMount"
+
+    # Elastomer seating gasket framing the brow NVG shroud mount
+    nvg_gasket = _build_nvg_gasket_ring("ReconV3_NVGShroudGasket", head_center)
+    parts.append(nvg_gasket)
+
+    # Machined boom-mic entry collar on left comms earcup
+    mic_collar_res = DC.add_mating_collar_gasket(
+        "ReconV3_BoomMicCollar",
+        center=tuple((head_center + np.array([0.118, -0.014, -0.026])).tolist()),
+        axis="+X",
+        radius_mm=4.2,
+        flange_width_mm=2.2,
+        collar_height_mm=3.8,
+        gasket_mm=1.0,
+        bolts=0,
+        unit_scale="meters",
     )
-    _assign_mat(inner_shell, mats["polymer"])
-    parts.append(inner_shell)
+    parts.extend(mic_collar_res["objects"])
 
     # -----------------------------------------------------------------------
-    # 2. Armored Upper Brow & Crown Carapace + Structured 0.9mm Shadow Gaps!
+    # 2. Dark Optical Interior Visor Baffle (backs the smoked AR glass cleanly!)
     # -----------------------------------------------------------------------
-    nu_cr, nv_cr = 24, 12
-    thetas_cr = np.linspace(-math.pi * 0.86, math.pi * 0.86, nu_cr)
-    phis_cr = np.linspace(0.08, math.pi * 0.43, nv_cr)
-    grid_cr = np.zeros((nv_cr, nu_cr, 3), dtype=np.float64)
-    for j, ph in enumerate(phis_cr):
-        for i, th in enumerate(thetas_cr):
-            brow_dip = -0.055 * math.exp(-((th / 0.34) ** 2)) * (1.0 - j / float(nv_cr - 1))
-            rear_drop = -0.20 * max(0.0, -math.cos(th)) ** 1.6 * (1.0 - j / float(nv_cr - 1))
-            grid_cr[j, i] = _helmet_dome_point(th, ph + brow_dip + rear_drop, scale_offset=0.0055)
-
-    crown = _build_curved_shell_solid(
-        "Helmet_CrownCarapace",
-        grid_cr,
-        thickness_m=0.0095,
-        bevel_mm=2.0,
-        bevel_segs=2,
-        shadow_gap_rows=(3, 7),
-        gap_depth_m=0.0018,
-    )
-    _assign_mat(crown, mats["olive"], replace_slot0_only=True)
-    parts.append(crown)
+    visor_baffle = _build_visor_interior_baffle("ReconV3_VisorInteriorBaffle", head_center)
+    parts.append(visor_baffle)
 
     # -----------------------------------------------------------------------
-    # 3. Rear Armored Exhaust Housing (Mated via Collar/Gasket + Upgraded Flow 3 Boolean Cut!)
+    # 3. Flush Curved Flank Callsign Stencil Bezels (`RCN-07` on 1:1 metric UVs!)
     # -----------------------------------------------------------------------
-    rear_collar = _build_beveled_box(
-        "Helmet_RearPackCollar",
-        size=(0.086, 0.018, 0.062),
-        loc=(0.0, 0.146, 0.132),
-        rot_deg=(12.0, 0.0, 0.0),
-        bevel_mm=1.4,
+    callsign_objs = []
+    stencil_uv_box = (0.06, 0.36, 0.94, 0.64)
+    for tag, sgn in (("L", 1.0), ("R", -1.0)):
+        cs_obj, box_uv = _build_curved_callsign_panel(
+            f"ReconV3_CallsignBezel_{tag}",
+            head_center,
+            side_sign=sgn,
+        )
+        stencil_uv_box = box_uv
+        callsign_objs.append(cs_obj)
+        parts.append(cs_obj)
+
+    # -----------------------------------------------------------------------
+    # 4. Left & Right CNC Mandible Pivot Mounts + Counterbored Seats + Hex Bolts
+    # -----------------------------------------------------------------------
+    counterbore_reports = []
+    pivot_mounts = []
+    pivot_bolts = []
+    for tag, sgn in (("L", 1.0), ("R", -1.0)):
+        p_surf = FK._helmet_surface_at_theta_z(head_center, sgn * math.radians(60.0), 0.012, radial_offset=0.004)
+        out_n = np.array([sgn * math.sin(math.radians(60.0)), -math.cos(math.radians(60.0)), 0.0], dtype=np.float64)
+        out_n /= max(float(np.linalg.norm(out_n)), 1e-9)
+        yaw_deg = sgn * 30.0
+
+        pm = _build_beveled_box(
+            f"ReconV3_MandiblePivotMount_{tag}",
+            size=(0.010, 0.026, 0.022),
+            loc=tuple(p_surf.tolist()),
+            rot_deg=(0.0, 0.0, -yaw_deg),
+            bevel_mm=0.0,
+            segments=2,
+        )
+        DC.apply_bevel_hierarchy(
+            pm,
+            primary_mm=1.4,
+            secondary_mm=0.7,
+            micro_mm=0.25,
+            segments=2,
+            unit_scale="meters",
+            apply_modifier=True,
+        )
+        seat_pt = p_surf + out_n * 0.0052
+        cb_res = DC.add_counterbored_seat(
+            shell_obj,
+            center=tuple(seat_pt.tolist()),
+            normal=tuple(out_n.tolist()),
+            bolt_dia_mm=4.4,
+            seat_dia_mm=8.4,
+            seat_depth_mm=2.2,
+            chamfer_mm=0.55,
+            unit_scale="meters",
+        )
+        counterbore_reports.append(cb_res)
+        bolt_obj = _build_seated_hex_bolt(
+            f"ReconV3_MandiblePivotBolt_{tag}",
+            origin=cb_res["seat_origin"],
+            normal=cb_res["seat_normal"],
+            dia_mm=6.2,
+            head_h_mm=2.0,
+        )
+        pivot_mounts.append(pm)
+        pivot_bolts.append(bolt_obj)
+        parts.extend([pm, bolt_obj])
+
+    # -----------------------------------------------------------------------
+    # 5. Clean Boolean Rear Cooling-Vent Port on Occipital Pack (`topo_boolean.boolean_clean`)
+    # -----------------------------------------------------------------------
+    p_rear = FK._helmet_surface_at_theta_z(head_center, math.pi, -0.008, radial_offset=0.0155)
+    rear_port = _build_beveled_box(
+        "ReconV3_RearVentPortBezel",
+        size=(0.058, 0.015, 0.032),
+        loc=tuple(p_rear.tolist()),
+        rot_deg=(8.0, 0.0, 0.0),
+        bevel_mm=1.6,
         segments=2,
     )
-    _assign_mat(rear_collar, mats["gasket"])
-    parts.append(rear_collar)
-
-    # Start with clean pre-segmented quad housing so Boolean cut keeps 0 n-gons, 0 slivers, and <2% star poles!
-    rear_pack = _build_beveled_box(
-        "Helmet_RearVentHousing",
-        size=(0.094, 0.032, 0.068),
-        loc=(0.0, 0.168, 0.130),
-        rot_deg=(12.0, 0.0, 0.0),
-        bevel_mm=2.0,
-        segments=2,
-    )
-    # Cut a clean central rear cooling vent slot via upgraded `topo_boolean.boolean_clean` with machined chamfer!
-    bool_reports = []
     cutter = _build_beveled_box(
-        "_tmp_vent_cutter",
-        size=(0.044, 0.022, 0.018),
-        loc=(0.0, 0.184, 0.128),
-        rot_deg=(12.0, 0.0, 0.0),
+        "_tmp_rear_port_cutter",
+        size=(0.032, 0.016, 0.010),
+        loc=(float(p_rear[0]), float(p_rear[1] + 0.006), float(p_rear[2] - 0.004)),
+        rot_deg=(8.0, 0.0, 0.0),
         bevel_mm=0.0,
     )
+    bool_reports = []
     bres = TB.boolean_clean(
-        rear_pack,
+        rear_port,
         cutter,
         operation="DIFFERENCE",
-        chamfer_mm=1.1,
+        chamfer_mm=0.90,
         chamfer_segments=1,
         unit_scale="meters",
         weighted_normal=True,
@@ -803,423 +976,39 @@ def build_recon_helmet_v2(
     if cdata.users == 0:
         bpy.data.meshes.remove(cdata)
 
-    # Apply real `DC.add_shadow_gap_seam` horizontally across the planar upper rear pack (0 slivers, 100% clean!)
     DC.add_shadow_gap_seam(
-        rear_pack,
-        plane_point=(0.0, 0.168, 0.150),
-        plane_normal=(0.0, -math.sin(math.radians(12.0)), math.cos(math.radians(12.0))),
-        gap_mm=0.85,
-        depth_mm=1.2,
+        rear_port,
+        plane_point=(float(p_rear[0]), float(p_rear[1]), float(p_rear[2] + 0.009)),
+        plane_normal=(0.0, -math.sin(math.radians(8.0)), math.cos(math.radians(8.0))),
+        gap_mm=0.75,
+        depth_mm=1.0,
         bevel_mm=0.22,
         unit_scale="meters",
     )
-    TB.enforce_sharp_seams(rear_pack, sharp_deg=30.0)
-    _assign_mat(rear_pack, mats["gunmetal"], replace_slot0_only=True)
-    parts.append(rear_pack)
-
-    # Rear status LED indicator seated cleanly atop bezel on rear pack
-    led_bezel = _build_beveled_box(
-        "Helmet_RearLEDBezel",
-        size=(0.022, 0.008, 0.009),
-        loc=(0.0, 0.186, 0.154),
-        rot_deg=(12.0, 0.0, 0.0),
-        bevel_mm=0.6,
-        segments=2,
-    )
-    _assign_mat(led_bezel, mats["titanium"])
-    parts.append(led_bezel)
-
-    led_lens = _build_beveled_box(
-        "Helmet_RearStatusLED",
-        size=(0.014, 0.005, 0.0045),
-        loc=(0.0, 0.190, 0.154),
-        rot_deg=(12.0, 0.0, 0.0),
-        bevel_mm=0.4,
-        segments=2,
-    )
-    _assign_mat(led_lens, mats["led"])
-    parts.append(led_lens)
+    TB.enforce_sharp_seams(rear_port, sharp_deg=30.0)
+    parts.append(rear_port)
 
     # -----------------------------------------------------------------------
-    # 4. Left & Right Swept Temple Armor Plates + Counterbored Visor Pivot Seats + Hex Bolts
+    # 6. Physical Light-Catching Silhouette Chamfers on Kit Parts (0 razor edges!)
     # -----------------------------------------------------------------------
-    counterbore_reports = []
-    for side_sign, tag in ((1.0, "R"), (-1.0, "L")):
-        nu_t, nv_t = 10, 8
-        th_vals = np.linspace(math.radians(52.0), math.radians(130.0), nu_t) * side_sign
-        if side_sign < 0:
-            th_vals = th_vals[::-1]
-        ph_vals = np.linspace(-0.22, 0.26, nv_t)
-        grid_t = np.zeros((nv_t, nu_t, 3), dtype=np.float64)
-        for j, ph in enumerate(ph_vals):
-            for i, th in enumerate(th_vals):
-                grid_t[j, i] = _helmet_dome_point(th, ph, scale_offset=0.0115)
-        t_plate = _build_curved_shell_solid(
-            f"Helmet_TemplePlate_{tag}", grid_t, thickness_m=0.0085, bevel_mm=1.4, bevel_segs=2
-        )
-        _assign_mat(t_plate, mats["temple"])
-        parts.append(t_plate)
-
-        # Precision 3-tier beveled visor pivot housing + flush-seated 100%-quad counterbored bezel pocket!
-        pivot_center = (side_sign * 0.120, -0.022, 0.122)
-        pivot_housing = _build_beveled_box(
-            f"Helmet_VisorPivotMount_{tag}",
-            size=(0.014, 0.044, 0.040),
-            loc=pivot_center,
-            rot_deg=(0.0, 0.0, side_sign * -6.0),
-            bevel_mm=0.0,
-            segments=2,
-        )
-        DC.apply_bevel_hierarchy(
-            pivot_housing,
-            primary_mm=1.8,
-            secondary_mm=0.8,
-            micro_mm=0.25,
-            segments=2,
-            unit_scale="meters",
-            apply_modifier=True,
-        )
-        out_n = (side_sign * math.cos(math.radians(6.0)), -math.sin(math.radians(6.0)), 0.0)
-        # Offset slightly onto the flush-seated machined boss bezel plane so add_counterbored_seat builds
-        # a 100%-quad pole-free concentric machined counterbore pocket (0 fan hubs, wf=100, exact seat_origin!)
-        seat_pt = (
-            pivot_center[0] + out_n[0] * 0.007,
-            pivot_center[1] + out_n[1] * 0.007,
-            pivot_center[2],
-        )
-        cb_res = DC.add_counterbored_seat(
-            t_plate,
-            center=seat_pt,
-            normal=out_n,
-            bolt_dia_mm=6.2,
-            seat_dia_mm=12.0,
-            seat_depth_mm=3.2,
-            chamfer_mm=0.75,
-            unit_scale="meters",
-        )
-        counterbore_reports.append(cb_res)
-        _assign_mat(pivot_housing, mats["gunmetal"])
-        parts.append(pivot_housing)
-
-        # Seated titanium hex pivot bolt resting at exact counterbore seat_origin!
-        bolt_obj = _build_seated_hex_bolt(
-            f"Helmet_VisorPivotBolt_{tag}",
-            origin=cb_res["seat_origin"],
-            normal=cb_res["seat_normal"],
-            dia_mm=9.2,
-            head_h_mm=3.0,
-        )
-        _assign_mat(bolt_obj, mats["titanium"])
-        parts.append(bolt_obj)
-
-    # -----------------------------------------------------------------------
-    # 5. Smoked Reflective Compound-Curved Ballistic Visor + Recessed Peripheral Seal Gasket
-    # -----------------------------------------------------------------------
-    nu_v, nv_v = 22, 10
-    th_vis = np.linspace(-math.radians(62.0), math.radians(62.0), nu_v)
-    ph_vis = np.linspace(-0.22, 0.16, nv_v)
-    grid_v = np.zeros((nv_v, nu_v, 3), dtype=np.float64)
-    grid_gk = np.zeros((nv_v, nu_v, 3), dtype=np.float64)
-    for j, ph in enumerate(ph_vis):
-        v_t = j / float(nv_v - 1)
-        for i, th in enumerate(th_vis):
-            # Angular faceted stealth visor silhouette (protruding nose ridge + swept cheek wings)
-            nose_kink = 0.014 * (1.0 - min(1.0, abs(th) / 0.55)) * (1.0 - 0.5 * v_t)
-            chin_dip = -0.045 * (1.0 - min(1.0, abs(th) / 0.65)) * (1.0 - v_t)
-            pt = _helmet_dome_point(th, ph + chin_dip, scale_offset=0.0085)
-            pt[1] -= nose_kink
-            grid_v[j, i] = pt
-            # Recessed gasket slightly inset behind visor perimeter
-            pt_g = _helmet_dome_point(th * 1.03, (ph + chin_dip) * 1.06, scale_offset=0.0030)
-            pt_g[1] -= nose_kink * 0.72
-            grid_gk[j, i] = pt_g
-
-    visor = _build_curved_shell_solid(
-        "Helmet_BallisticVisor", grid_v, thickness_m=0.005, bevel_mm=0.75, bevel_segs=2
-    )
-    _assign_mat(visor, mats["visor"])
-    parts.append(visor)
-
-    visor_gasket = _build_curved_shell_solid(
-        "Helmet_VisorGasket", grid_gk, thickness_m=0.006, bevel_mm=1.0, bevel_segs=2
-    )
-    _assign_mat(visor_gasket, mats["gasket"])
-    parts.append(visor_gasket)
-
-    # -----------------------------------------------------------------------
-    # 6. Articulated Ballistic Jaw / Mandible Guard + Recessed Respirator Grille
-    # -----------------------------------------------------------------------
-    nu_m, nv_m = 24, 9
-    th_man = np.linspace(-math.radians(74.0), math.radians(74.0), nu_m)
-    ph_man = np.linspace(-0.62, -0.24, nv_m)
-    grid_m = np.zeros((nv_m, nu_m, 3), dtype=np.float64)
-    for j, ph in enumerate(ph_man):
-        v_t = j / float(nv_m - 1)
-        for i, th in enumerate(th_man):
-            # Aggressive forward-jutting tactical chin prow tapering cleanly back toward cheek hinges
-            ct = math.cos(th)
-            prow = 0.026 * (max(0.0, ct) ** 1.8) * (1.0 - 0.35 * v_t)
-            cheek_in = -0.012 * (1.0 - max(0.0, ct)) * (1.0 - v_t)
-            pt = _helmet_dome_point(th, ph, scale_offset=0.0075 + cheek_in)
-            pt[1] -= prow
-            # Flatten chin underside cleanly so helmet sits proudly on the turntable
-            pt[2] = max(0.012, pt[2] - 0.008 * max(0.0, ct))
-            grid_m[j, i] = pt
-
-    mandible = _build_curved_shell_solid(
-        "Helmet_MandibleGuard",
-        grid_m,
-        thickness_m=0.009,
-        bevel_mm=1.6,
-        bevel_segs=2,
-        shadow_gap_cols=(7, 15),
-        gap_depth_m=0.0015,
-    )
-    _assign_mat(mandible, mats["olive"], replace_slot0_only=True)
-    parts.append(mandible)
-
-    # Frontal Respirator Intake Bezel + 4 Beveled Louver Vent Slats (100% pure quads with segments=2!)
-    chin_bezel = _build_beveled_box(
-        "Helmet_ChinVentBezel",
-        size=(0.064, 0.018, 0.036),
-        loc=(0.0, -0.154, 0.056),
-        rot_deg=(-14.0, 0.0, 0.0),
-        bevel_mm=1.4,
-        segments=2,
-    )
-    _assign_mat(chin_bezel, mats["gunmetal"])
-    parts.append(chin_bezel)
-
-    for k in range(4):
-        z_slat = 0.045 + k * 0.0072
-        slat = _build_beveled_box(
-            f"Helmet_ChinVentSlat_{k}",
-            size=(0.052, 0.010, 0.0038),
-            loc=(0.0, -0.161 - 0.0018 * (k - 1.5), z_slat),
-            rot_deg=(-26.0, 0.0, 0.0),
-            bevel_mm=0.45,
-            segments=2,
-        )
-        _assign_mat(slat, mats["titanium"])
-        parts.append(slat)
-
-    # -----------------------------------------------------------------------
-    # 7. Forehead CNC NVG Shroud Mount + Seated Corner Fasteners
-    # -----------------------------------------------------------------------
-    nvg_mount = _build_beveled_box(
-        "Helmet_NVG_ShroudMount",
-        size=(0.056, 0.020, 0.046),
-        loc=(0.0, -0.136, 0.172),
-        rot_deg=(24.0, 0.0, 0.0),
-        bevel_mm=0.0,
-        segments=2,
-    )
-    DC.apply_bevel_hierarchy(
-        nvg_mount,
-        primary_mm=2.0,
-        secondary_mm=0.8,
-        micro_mm=0.25,
-        segments=2,
-        unit_scale="meters",
-        apply_modifier=True,
-    )
-    _assign_mat(nvg_mount, mats["gunmetal"])
-    parts.append(nvg_mount)
-
-    # Inner titanium dovetail latch plate on NVG shroud
-    nvg_plate = _build_beveled_box(
-        "Helmet_NVG_DovetailBezel",
-        size=(0.036, 0.010, 0.030),
-        loc=(0.0, -0.144, 0.175),
-        rot_deg=(24.0, 0.0, 0.0),
-        bevel_mm=0.75,
-        segments=2,
-    )
-    _assign_mat(nvg_plate, mats["titanium"])
-    parts.append(nvg_plate)
-
-    # 3 recessed-looking machined bolts on NVG shroud corners
-    nvg_nrm = (0.0, -math.cos(math.radians(24.0)), math.sin(math.radians(24.0)))
-    for bi, (bx, bz) in enumerate(((-0.020, 0.186), (0.020, 0.186), (0.0, 0.158))):
-        by = -0.145 + (bz - 0.172) * math.tan(math.radians(24.0))
-        b_nvg = _build_seated_hex_bolt(
-            f"Helmet_NVG_Bolt_{bi}",
-            origin=(bx, by, bz),
-            normal=nvg_nrm,
-            dia_mm=4.6,
-            head_h_mm=1.8,
-        )
-        _assign_mat(b_nvg, mats["titanium"])
-        parts.append(b_nvg)
-
-    # -----------------------------------------------------------------------
-    # 8. Hero Right-Side Machined Comms Collar + Gasket + Knurled Dial + Boom Mic + Braided Cable
-    # -----------------------------------------------------------------------
-    comms_origin = (0.118, 0.036, 0.104)
-    comms_res = DC.add_mating_collar_gasket(
-        "Helmet_CommsCollar_R",
-        center=comms_origin,
-        axis="+X",
-        radius_mm=18.5,
-        flange_width_mm=5.5,
-        collar_height_mm=8.5,
-        gasket_mm=1.6,
-        bolts=6,
-        unit_scale="meters",
-    )
-    _assign_mat(comms_res["collar"], mats["gunmetal"])
-    _assign_mat(comms_res["gasket"], mats["gasket"])
-    if comms_res["bolts_obj"] is not None:
-        _assign_mat(comms_res["bolts_obj"], mats["titanium"])
-    parts.extend(comms_res["objects"])
-
-    # CNC fluted rotary tactical channel dial seated atop comms collar (100% pure quads, 0 slivers, 0 poles!)
-    bm_dial = bmesh.new()
-    n_flutes = 16
-    n_ring_d = n_flutes * 2  # alternating crest & valley -> 32-seg pure quad ring
-    r_inner_d = 0.0095
-    r_val_d = 0.0136
-    r_cr_d = 0.0152
-    h_d = 0.0092
-    ch_d = 0.0010
-    prof_d = [
-        (r_inner_d, 0.0, False),
-        (r_val_d - ch_d, 0.0, False),
-        (r_val_d, ch_d, False),
-        (r_val_d, ch_d * 1.4, True),
-        (r_val_d, h_d - ch_d * 1.4, True),
-        (r_val_d, h_d - ch_d, False),
-        (r_val_d - ch_d, h_d, False),
-        (r_inner_d, h_d, False),
+    chamfer_targets = [
+        (shell_obj, 50.0, 0.90, 2),
+        (nvg_frame, 50.0, 0.65, 2),
+        (nvg_plate, 50.0, 0.50, 2),
+        (arc_rails[0], 50.0, 0.55, 2),
+        (arc_rails[1], 50.0, 0.55, 2),
+        (comms_cups[0], 50.0, 0.70, 2),
+        (comms_cups[1], 50.0, 0.70, 2),
+        (visor_obj, 50.0, 0.50, 2),
+        (visor_baffle, 50.0, 0.55, 2),
+        (mandible_obj, 50.0, 0.75, 2),
+        (battery_pack, 50.0, 0.75, 2),
     ]
-    rings_d = []
-    for r_base, z_d, is_fluted in prof_d:
-        ring = []
-        for k in range(n_ring_d):
-            ang = 2.0 * math.pi * k / n_ring_d
-            r_k = (r_cr_d if (k % 2 == 0) else r_val_d) if is_fluted else r_base
-            ring.append(bm_dial.verts.new((r_k * math.cos(ang), r_k * math.sin(ang), z_d)))
-        rings_d.append(ring)
-    for i in range(len(rings_d)):
-        r0 = rings_d[i]
-        r1 = rings_d[(i + 1) % len(rings_d)]
-        for k in range(n_ring_d):
-            kn = (k + 1) % n_ring_d
-            bm_dial.faces.new((r0[k], r0[kn], r1[kn], r1[k]))
-    me_dial = bpy.data.meshes.new("Helmet_CommsKnurlDial")
-    bm_dial.to_mesh(me_dial)
-    bm_dial.free()
-    knurl_dial = bpy.data.objects.new("Helmet_CommsKnurlDial", me_dial)
-    sc.collection.objects.link(knurl_dial)
-    _sync_and_wn(knurl_dial)
-    knurl_dial.rotation_euler = (0.0, math.radians(90.0), 0.0)
-    knurl_dial.location = (comms_origin[0] + 0.010, comms_origin[1], comms_origin[2])
-    _assign_mat(knurl_dial, mats["titanium"])
-    parts.append(knurl_dial)
-
-    # Comms end cap housing seated cleanly inside knurl dial
-    comms_cap = _build_beveled_box(
-        "Helmet_CommsCapBezel",
-        size=(0.008, 0.020, 0.020),
-        loc=(comms_origin[0] + 0.019, comms_origin[1], comms_origin[2]),
-        bevel_mm=1.2,
-        segments=2,
-    )
-    _assign_mat(comms_cap, mats["gunmetal"])
-    parts.append(comms_cap)
-
-    # Machined cable gland collar on right side of rear pack so cable terminates with 0 raw clipping!
-    cable_gland = DC.add_mating_collar_gasket(
-        "Helmet_CableGlandCollar",
-        center=(0.048, 0.162, 0.122),
-        axis="+X",
-        radius_mm=4.5,
-        flange_width_mm=2.4,
-        collar_height_mm=4.2,
-        gasket_mm=1.0,
-        bolts=0,
-        unit_scale="meters",
-    )
-    _assign_mat(cable_gland["collar"], mats["titanium"])
-    _assign_mat(cable_gland["gasket"], mats["gasket"])
-    parts.extend(cable_gland["objects"])
-
-    # Braided tactical comms cable sweeping cleanly from comms collar back to rear cable gland collar!
-    cable_pts = [
-        (0.128, 0.056, 0.098),
-        (0.132, 0.088, 0.096),
-        (0.122, 0.126, 0.104),
-        (0.096, 0.154, 0.114),
-        (0.068, 0.162, 0.120),
-        (0.052, 0.162, 0.122),
-    ]
-    comms_cable = _build_swept_quad_cable("Helmet_CommsCable", cable_pts, radius_m=0.0040, sides=8)
-    _assign_mat(comms_cable, mats["gasket"])
-    parts.append(comms_cable)
-
-    # Left side (-X): Machined ARC/Picatinny Accessory Rail + Comms Ear Collar
-    comms_l = DC.add_mating_collar_gasket(
-        "Helmet_CommsCollar_L",
-        center=(-0.118, 0.036, 0.104),
-        axis="-X",
-        radius_mm=16.5,
-        flange_width_mm=4.8,
-        collar_height_mm=6.5,
-        gasket_mm=1.4,
-        bolts=6,
-        unit_scale="meters",
-    )
-    _assign_mat(comms_l["collar"], mats["gunmetal"])
-    _assign_mat(comms_l["gasket"], mats["gasket"])
-    if comms_l["bolts_obj"] is not None:
-        _assign_mat(comms_l["bolts_obj"], mats["titanium"])
-    parts.extend(comms_l["objects"])
-
-    rail_base = _build_beveled_box(
-        "Helmet_SideRail_L",
-        size=(0.012, 0.096, 0.018),
-        loc=(-0.122, -0.010, 0.148),
-        rot_deg=(0.0, 6.0, 8.0),
-        bevel_mm=0.9,
-        segments=2,
-    )
-    _assign_mat(rail_base, mats["gunmetal"])
-    parts.append(rail_base)
-
-    for rk in range(5):
-        ry = -0.042 + rk * 0.016
-        lug = _build_beveled_box(
-            f"Helmet_SideRailLug_{rk}",
-            size=(0.008, 0.009, 0.014),
-            loc=(-0.128, ry, 0.149),
-            rot_deg=(0.0, 6.0, 8.0),
-            bevel_mm=0.55,
-            segments=2,
-        )
-        _assign_mat(lug, mats["titanium"])
-        parts.append(lug)
+    for obj_c, ang_c, off_c, seg_c in chamfer_targets:
+        _chamfer_razor_edges(obj_c, min_angle_deg=ang_c, offset_mm=off_c, segments=seg_c)
 
     # -----------------------------------------------------------------------
-    # 9. Padded Stitched Leather Cheek & Nape Liner Collar (tucked cleanly beneath mandible, 0 clipping!)
-    # -----------------------------------------------------------------------
-    nu_l, nv_l = 24, 7
-    th_lin = np.linspace(-math.radians(150.0), math.radians(150.0), nu_l)
-    ph_lin = np.linspace(-0.78, -0.58, nv_l)
-    grid_lin = np.zeros((nv_l, nu_l, 3), dtype=np.float64)
-    for j, ph in enumerate(ph_lin):
-        v_t = j / float(nv_l - 1)
-        for i, th in enumerate(th_lin):
-            pt = _helmet_dome_point(th, ph, scale_offset=-0.0115 + 0.003 * math.sin(math.pi * v_t))
-            pt[2] -= 0.006
-            grid_lin[j, i] = pt
-    cheek_liner = _build_curved_shell_solid(
-        "Helmet_StitchedCheekLiner", grid_lin, thickness_m=0.0085, bevel_mm=1.8, bevel_segs=2
-    )
-    _assign_mat(cheek_liner, mats["leather"])
-    parts.append(cheek_liner)
-
-    # -----------------------------------------------------------------------
-    # Seat entire helmet cleanly onto Z = 0.0 studio turntable datum!
+    # 7. Seat Entire Helmet Assembly Cleanly onto Z = 0.0 Studio Turntable Datum
     # -----------------------------------------------------------------------
     bpy.context.view_layer.update()
     min_z = min(min((o.matrix_world @ Vector(c)).z for c in o.bound_box) for o in parts)
@@ -1228,7 +1017,66 @@ def build_recon_helmet_v2(
     bpy.context.view_layer.update()
 
     # -----------------------------------------------------------------------
-    # Lookdev Rig (AgX HDRI Cycles Studio)
+    # 8. Clean 1:1 Metric Box UVs + `uv_autoseam.enforce_metric_uv_scale`
+    # -----------------------------------------------------------------------
+    callsign_set = set(callsign_objs)
+    uv_reports = {}
+    for o in parts:
+        TB.enforce_sharp_seams(o, sharp_deg=30.0)
+        if o not in callsign_set:
+            # Keep optical interior baffle UVs strictly inside [0, 1] so it never reads as tiled trim
+            fit_sq = (o is visor_baffle)
+            _assign_clean_metric_box_uvs(o, uv_per_m=4.0, fit_unit_square=fit_sq)
+            if not fit_sq:
+                uv_reports[o.name] = UV.enforce_metric_uv_scale(
+                    o,
+                    texels_per_m=1024.0,
+                    unit_scale="meters",
+                )
+
+    # -----------------------------------------------------------------------
+    # 9. Build & Assign Restrained Smart PBR v3 Materials
+    # -----------------------------------------------------------------------
+    mats = _build_helmet_materials(tex_dir, stencil_uv_box=stencil_uv_box, tex_res=tex_res)
+
+    _assign_mat(shell_obj, mats["olive"])
+    _assign_mat(mandible_obj, mats["olive"])
+    for cs_obj in callsign_objs:
+        _assign_mat(cs_obj, mats["stencil"])
+
+    _assign_mat(nvg_frame, mats["anodized_black"])
+    for rl in arc_rails:
+        _assign_mat(rl, mats["anodized_black"])
+    for cup in comms_cups:
+        _assign_mat(cup, mats["earcup_shell"])
+    _assign_mat(battery_pack, mats["anodized_black"])
+    for pm in pivot_mounts:
+        _assign_mat(pm, mats["anodized_black"])
+    _assign_mat(mic_collar_res["collar"], mats["anodized_black"])
+
+    _assign_mat(nvg_plate, mats["titanium"])
+    _assign_mat(mandible_vents, mats["titanium"])
+    _assign_mat(rear_port, mats["titanium"], replace_slot0_only=True)
+
+    _assign_mat(nvg_screws, mats["chrome"])
+    _assign_mat(comms_arms, mats["chrome"])
+    for pb in pivot_bolts:
+        _assign_mat(pb, mats["chrome"])
+
+    _assign_mat(rim_gasket, mats["elastomer"])
+    _assign_mat(nvg_gasket, mats["elastomer"])
+    _assign_mat(mic_collar_res["gasket"], mats["elastomer"])
+    _assign_mat(brow_seal, mats["elastomer"])
+    _assign_mat(boom_mic, mats["elastomer"])
+    for pad in comms_pads:
+        _assign_mat(pad, mats["leatherette"])
+
+    _assign_mat(visor_obj, mats["visor"])
+    _assign_mat(visor_baffle, mats["baffle"])
+    _assign_mat(strobe_lens, mats["strobe"])
+
+    # -----------------------------------------------------------------------
+    # 10. AgX HDRI Cycles Lookdev Rig (`rbx_lookdev.setup_studio_hdri_rig`)
     # -----------------------------------------------------------------------
     lookdev_info = None
     if apply_lookdev:
@@ -1244,7 +1092,7 @@ def build_recon_helmet_v2(
         )
 
     # -----------------------------------------------------------------------
-    # Full Topology Audit (`topo_audit`) & Anti-AI Craft Audit (`craft_audit`)
+    # 11. Full Topology Audit (`topo_audit`) & Anti-AI Craft Audit v2 (`craft_audit`)
     # -----------------------------------------------------------------------
     part_audits = {}
     all_topo_pass = True
@@ -1277,15 +1125,19 @@ def build_recon_helmet_v2(
         unit_scale="meters",
         profile="hardsurface",
     )
+    uv_diag = craft_res.get("diagnostics", {}).get("uv_distortion", {})
 
     metrics = {
-        "asset": "flow3_recon_helmet_v2",
+        "asset": "flow3_recon_helmet_v3",
         "parts_count": len(parts),
         "total_tris": int(total_tris),
         "total_ngons": int(total_ngons),
         "total_slivers": int(total_slivers),
         "min_seam_sync": round(float(min_seam_sync), 6),
         "all_topo_pass": bool(all_topo_pass),
+        "uv_distortion_score": float(uv_diag.get("score", 100.0)),
+        "uv_stretched_share": float(uv_diag.get("stretched_area_share", 0.0)),
+        "uv_p90_stretch": float(uv_diag.get("p90_stretch", 1.0)),
         "craft_score": craft_res["craft_score"],
         "craft_grade": craft_res["grade"],
         "craft_pillars": {k: v["score"] for k, v in craft_res["pillars"].items()},
@@ -1296,6 +1148,7 @@ def build_recon_helmet_v2(
 
     return {
         "objects": parts,
+        "kit": kit,
         "materials": mats,
         "lookdev": lookdev_info,
         "part_audits": part_audits,
