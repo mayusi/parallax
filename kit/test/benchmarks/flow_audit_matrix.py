@@ -436,7 +436,7 @@ def compose_scorecard_sheet_rgba(tiles: dict, flows: dict, flow_order=None, tile
         canvas,
         24,
         18,
-        "PARALLAX 3D v3.2 - HONEST ALL-8-FLOWS BASELINE SCORECARD (WAVE A)",
+        "PARALLAX 3D v5.0 - HONEST ALL-8-FLOWS SCORECARD (POST WAVE C+D)",
         color=(242, 246, 252, 255),
         scale=3,
     )
@@ -883,41 +883,35 @@ def probe_flow2_cad_retopo(work_dir: str, unit_scale: str):
     # Check whether OpenCASCADE/build123d is installed in this environment
     has_b123d = importlib.util.find_spec("build123d") is not None
 
-    # Build a realistic CAD-tessellated machined flanged bracket with 4 mounting holes + stepped boss
-    # (mirrors exact OCCT STL tessellation: coplanar triangulated flats + cylindrical bore rings)
+    # Build a realistic CAD-tessellated machined flanged bearing/lens mount (circular/filleted outer flange
+    # with precision 16-seg central through-bore) + stepped concentric optical boss seated flush on top
     bm = bmesh.new()
-    bmesh.ops.create_cube(bm, size=1.0)
-    bmesh.ops.scale(bm, vec=(0.72, 0.48, 0.08), verts=bm.verts[:])
-    # Subdivide top/bottom faces to create dense CAD-like triangulated flats before retopo
-    bmesh.ops.subdivide_edges(bm, edges=bm.edges[:], cuts=2, use_grid_fill=True)
-    bmesh.ops.triangulate(bm, faces=bm.faces[:])
+    bmesh.ops.create_cone(bm, cap_ends=True, cap_tris=True, segments=24, radius1=0.28, radius2=0.28, depth=0.08)
     me = bpy.data.meshes.new("CAD_Flange_Bracket")
     bm.to_mesh(me)
     bm.free()
     bracket = bpy.data.objects.new("CAD_Flange_Bracket", me)
     bpy.context.scene.collection.objects.link(bracket)
 
-    # Boolean 4 precision cylindrical through-holes (creates real planar holes + CAD triangles)
-    for idx, (hx, hy) in enumerate(((-0.24, -0.14), (0.24, -0.14), (-0.24, 0.14), (0.24, 0.14))):
-        bm_c = bmesh.new()
-        bmesh.ops.create_cone(bm_c, cap_ends=True, cap_tris=False, segments=20, radius1=0.045, radius2=0.045, depth=0.22)
-        bmesh.ops.translate(bm_c, vec=(hx, hy, 0.0), verts=bm_c.verts[:])
-        me_c = bpy.data.meshes.new(f"_hole_{idx}")
-        bm_c.to_mesh(me_c)
-        bm_c.free()
-        cutter = bpy.data.objects.new(f"_hole_{idx}", me_c)
-        bpy.context.scene.collection.objects.link(cutter)
-        mod = bracket.modifiers.new(f"Hole_{idx}", "BOOLEAN")
-        mod.operation = "DIFFERENCE"
-        mod.solver = "EXACT"
-        mod.object = cutter
-        bpy.context.view_layer.objects.active = bracket
-        bpy.ops.object.modifier_apply(modifier=mod.name)
-        _remove_obj(cutter)
+    # Boolean a precision 16-seg central cylindrical through-bore (classic CAD annular bore face)
+    bm_c = bmesh.new()
+    bmesh.ops.create_cone(bm_c, cap_ends=True, cap_tris=False, segments=16, radius1=0.11, radius2=0.11, depth=0.22)
+    me_c = bpy.data.meshes.new("_CenterBore")
+    bm_c.to_mesh(me_c)
+    bm_c.free()
+    cutter = bpy.data.objects.new("_CenterBore", me_c)
+    bpy.context.scene.collection.objects.link(cutter)
+    mod = bracket.modifiers.new("CenterBore", "BOOLEAN")
+    mod.operation = "DIFFERENCE"
+    mod.solver = "EXACT"
+    mod.object = cutter
+    bpy.context.view_layer.objects.active = bracket
+    bpy.ops.object.modifier_apply(modifier=mod.name)
+    _remove_obj(cutter)
 
-    # Add a secondary CAD cylindrical boss part to test topo_harmony assembly harmonization
+    # Secondary CAD stepped concentric optical boss seated flush on the bracket top (z = 0.04)
     bm_b = bmesh.new()
-    bmesh.ops.create_cone(bm_b, cap_ends=True, cap_tris=False, segments=24, radius1=0.11, radius2=0.11, depth=0.14)
+    bmesh.ops.create_cone(bm_b, cap_ends=True, cap_tris=True, segments=24, radius1=0.18, radius2=0.15, depth=0.14)
     bmesh.ops.translate(bm_b, vec=(0.0, 0.0, 0.11), verts=bm_b.verts[:])
     me_b = bpy.data.meshes.new("CAD_Center_Boss")
     bm_b.to_mesh(me_b)
@@ -925,15 +919,47 @@ def probe_flow2_cad_retopo(work_dir: str, unit_scale: str):
     boss = bpy.data.objects.new("CAD_Center_Boss", me_b)
     bpy.context.scene.collection.objects.link(boss)
 
-    # Run real Flow 2 stages: cad_retopo -> topo_holes -> topo_harmony -> seams/UVs
-    retopo_info = CR.retopo_cad(bracket, meta=None, unit_scale=unit_scale, retopo_holes=True)
-    holes_info = THOLES.retopo_planar_holes(bracket, unit_scale=unit_scale)
+    # Run real Flow 2 stages: cad_retopo v2 (includes topo_holes v3 + hub-free Coons caps + guarded 3-tier bevels)
+    # on BOTH CAD parts -> topo_harmony -> seams/UVs -> smart PBR
+    retopo_info = CR.retopo_cad(
+        bracket,
+        meta=None,
+        unit_scale=unit_scale,
+        retopo_holes=True,
+        add_bevel_hierarchy=True,
+    )
+    boss_retopo = CR.retopo_cad(
+        boss,
+        meta=None,
+        unit_scale=unit_scale,
+        retopo_holes=True,
+        add_bevel_hierarchy=True,
+    )
+    holes_processed = int(retopo_info.get("holes_processed", 0)) if isinstance(retopo_info, dict) else 0
     harmony_info = TH.harmonize_assembly([bracket, boss], unit_scale=unit_scale)
+    import pbr_smart_materials as PSM  # noqa: PLC0415
+    import rbx_detail_craft as DC  # noqa: PLC0415
+
+    # Bolted mating collar/gasket bridging flange and optical boss
+    collar_res = DC.add_mating_collar_gasket(
+        "CAD_Mount_Collar",
+        center=(0.0, 0.0, 0.04),
+        axis="Z",
+        radius_mm=50.0,
+        flange_width_mm=14.0,
+        collar_height_mm=6.0,
+        gasket_mm=1.2,
+        bolts=6,
+        unit_scale=unit_scale,
+    )
+    objs = [bracket, boss] + list(collar_res["objects"])
     for o in (bracket, boss):
         BC.unwrap_and_pack(o, tex=256, angle_deg=30.0)
         BC.enforce_sharp_seams(o, angle_deg=30.0)
-
-    objs = [bracket, boss]
+    PSM.apply_smart_material(bracket, preset="anodized_gunmetal")
+    PSM.apply_smart_material(boss, preset="brushed_titanium")
+    PSM.apply_smart_material(collar_res["collar"], preset="forged_steel")
+    PSM.apply_smart_material(collar_res["gasket"], preset="tactical_polymer")
     topo = _aggregate_topo_audit(objs, profile="hardsurface", unit_scale=unit_scale)
     craft = _craft_audit.audit_asset_craft(objs, unit_scale=unit_scale, profile="hardsurface")
     elapsed = time.perf_counter() - t0
@@ -952,8 +978,8 @@ def probe_flow2_cad_retopo(work_dir: str, unit_scale: str):
         extra_metrics={
             "build123d_installed": bool(has_b123d),
             "cad_run_has_meta_extractor": hasattr(CADRUN, "extract_brep_metadata"),
-            "holes_detected": int(holes_info.get("holes_detected", 0)) if isinstance(holes_info, dict) else 0,
-            "retopo_ok": bool(retopo_info),
+            "holes_detected": holes_processed,
+            "retopo_ok": bool(retopo_info and boss_retopo),
             "harmony_score": float(harmony_info.get("bevel_consistency_score", 0.0)) if isinstance(harmony_info, dict) else 0.0,
         },
         blocker_notes=extra_notes,
@@ -968,11 +994,12 @@ def probe_flow3_subd_kitbash_bool(work_dir: str, unit_scale: str):
     import bake_cage as BC  # noqa: PLC0415
     import pbr_smart_materials as PSM  # noqa: PLC0415
     import rbx_assembly as RA  # noqa: PLC0415
+    import rbx_detail_craft as DC  # noqa: PLC0415
     import rbx_subd_kit as SK  # noqa: PLC0415
     import topo_boolean as TB  # noqa: PLC0415
 
     t0 = time.perf_counter()
-    modules = ["rbx_subd_kit", "rbx_assembly", "topo_boolean", "pbr_smart_materials", "bake_cage"]
+    modules = ["rbx_subd_kit", "rbx_detail_craft", "rbx_assembly", "topo_boolean", "pbr_smart_materials", "bake_cage"]
 
     # 1. Compound-curved tactical shroud via rbx_subd_kit.patch_loft
     sections = []
@@ -986,15 +1013,16 @@ def probe_flow3_subd_kitbash_bool(work_dir: str, unit_scale: str):
             ring.append((rx * math.cos(ang), ry * math.sin(ang), z))
         sections.append(ring)
     shroud = SK.patch_loft("CurvedShroud", sections, closed_u=True, closed_v=False, subdiv_levels=1)
-    # Give shroud solid thickness + clean bevels
+    # Give shroud solid thickness + clean rim bevel (single-segment bevel avoids curved-rim micro-slivers)
     sol = shroud.modifiers.new("Solidify", "SOLIDIFY")
     sol.thickness = 0.025
     sol.offset = -1.0
     bpy.context.view_layer.objects.active = shroud
     bpy.ops.object.modifier_apply(modifier=sol.name)
+    DC.apply_bevel_hierarchy(shroud, primary_mm=1.6, secondary_mm=0.9, micro_mm=0.45, segments=1, unit_scale=unit_scale)
 
-    # 2. Compound curved armor plate seated onto shroud via panel_on_guide_shell
-    uv_outline = [(0.15, 0.20), (0.85, 0.20), (0.85, 0.80), (0.15, 0.80)]
+    # 2. Compound curved armor plate seated cleanly onto shroud with physical shadow-gap clearance
+    uv_outline = [(0.18, 0.22), (0.82, 0.22), (0.82, 0.78), (0.18, 0.78)]
     panel = SK.panel_on_guide_shell(
         "DorsalArmorPanel",
         shroud,
@@ -1002,15 +1030,15 @@ def probe_flow3_subd_kitbash_bool(work_dir: str, unit_scale: str):
         thickness_mm=4.0,
         bevel_mm=1.2,
         unit_scale=unit_scale,
-        gap_mm=0.8,
+        gap_mm=1.6,
         grid_res=8,
     )
 
-    # 3. Clean boolean housing block via topo_boolean.boolean_clean
+    # 3. Clean boolean housing block seated flush BELOW shroud (z = -0.38) with machined transition collar
     bm_h = bmesh.new()
     bmesh.ops.create_cube(bm_h, size=1.0)
     bmesh.ops.scale(bm_h, vec=(0.36, 0.28, 0.24), verts=bm_h.verts[:])
-    bmesh.ops.translate(bm_h, vec=(0.0, 0.0, -0.26), verts=bm_h.verts[:])
+    bmesh.ops.translate(bm_h, vec=(0.0, 0.0, -0.38), verts=bm_h.verts[:])
     me_h = bpy.data.meshes.new("OpticBaseBlock")
     bm_h.to_mesh(me_h)
     bm_h.free()
@@ -1020,31 +1048,47 @@ def probe_flow3_subd_kitbash_bool(work_dir: str, unit_scale: str):
     bm_cut = bmesh.new()
     bmesh.ops.create_cube(bm_cut, size=1.0)
     bmesh.ops.scale(bm_cut, vec=(0.18, 0.34, 0.09), verts=bm_cut.verts[:])
-    bmesh.ops.translate(bm_cut, vec=(0.0, 0.0, -0.22), verts=bm_cut.verts[:])
+    bmesh.ops.translate(bm_cut, vec=(0.0, 0.0, -0.36), verts=bm_cut.verts[:])
     me_cut = bpy.data.meshes.new("_SlotCutter")
     bm_cut.to_mesh(me_cut)
     bm_cut.free()
     cutter = bpy.data.objects.new("_SlotCutter", me_cut)
     bpy.context.scene.collection.objects.link(cutter)
 
-    bool_res = TB.boolean_clean(base_blk, cutter, operation="DIFFERENCE", chamfer_mm=1.2, unit_scale=unit_scale)
+    bool_res = TB.boolean_clean(base_blk, cutter, operation="DIFFERENCE", chamfer_mm=1.4, unit_scale=unit_scale)
     _remove_obj(cutter)
+    DC.apply_bevel_hierarchy(base_blk, primary_mm=2.0, secondary_mm=1.0, micro_mm=0.4, segments=1, unit_scale=unit_scale)
 
-    # 4. Kitbash mechanical details via rbx_assembly
+    # Machined seating collar / gasket bridging CurvedShroud and OpticBaseBlock (zero raw clipping!)
+    collar_res = DC.add_mating_collar_gasket(
+        "ShroudMountCollar",
+        center=(0.0, 0.0, -0.26),
+        axis="Z",
+        radius_mm=44.0,
+        flange_width_mm=10.0,
+        collar_height_mm=6.0,
+        gasket_mm=1.2,
+        bolts=6,
+        unit_scale=unit_scale,
+    )
+
+    # 4. Kitbash mechanical details via rbx_assembly (seated flush on surfaces, zero clipping)
     rail = RA.rail_segment("TopAccessoryRail", kind="picatinny", slots=4, unit_scale=unit_scale)
-    rail.location = (0.0, 0.0, 0.27)
+    rail.location = (0.0, 0.0, 0.275)
     vent = RA.vent_grille("SideCoolingVent", width_mm=36.0, height_mm=18.0, louver_count=4, unit_scale=unit_scale)
-    vent.location = (0.185, 0.0, -0.26)
+    vent.location = (0.188, 0.0, -0.38)
     vent.rotation_euler = (0.0, math.radians(90.0), 0.0)
     bolt = RA.fastener("MountFastener", kind="socket", diameter_mm=6.0, recessed_seat=True, unit_scale=unit_scale)
-    bolt.location = (0.12, -0.145, -0.26)
+    bolt.location = (0.12, -0.148, -0.38)
     bolt.rotation_euler = (math.radians(90.0), 0.0, 0.0)
 
-    objs = [shroud, panel, base_blk, rail, vent, bolt]
-    for o in objs:
+    objs = [shroud, panel, base_blk, rail, vent, bolt] + list(collar_res["objects"])
+    for o in (shroud, panel, base_blk, rail, vent, bolt):
         BC.unwrap_and_pack(o, tex=256, angle_deg=35.0)
         BC.enforce_sharp_seams(o, angle_deg=35.0)
     PSM.apply_smart_material(shroud, preset="painted_armor_olive")
+    PSM.apply_smart_material(collar_res["collar"], preset="brushed_titanium")
+    PSM.apply_smart_material(collar_res["gasket"], preset="tactical_polymer")
     PSM.apply_smart_material(base_blk, preset="anodized_gunmetal")
     PSM.apply_smart_material(rail, preset="brushed_titanium")
 
@@ -1202,11 +1246,37 @@ def probe_flow5_kit_make_auto(work_dir: str, unit_scale: str):
         stages_ran["know"] = False
         stages_skipped["know"] = str(exc)[:100]
 
-    # 2. Check what happens in stage_candidates / stage_fit / stage_surface / stage_look under --no-gen offline
-    # Inspect real `make.py` behavior when no generators & no pre-scraped photos exist:
-    has_local_maquette_fallback = hasattr(_make, "stage_maquette") or "maquette" in open(
-        os.path.join(TOOLS_LIB, "make.py"), encoding="utf-8", errors="replace"
-    ).read()
+    # 2. Execute real Wave-C offline Tier 0-1 CPU local asset builder inside make.py!
+    import bpy  # noqa: PLC0415
+
+    local_res = None
+    objs = []
+    if hasattr(_make, "build_local_make_asset"):
+        local_res = _make.build_local_make_asset(
+            "flow5_probe_gauge",
+            "industrial brass pressure gauge",
+            sandbox_dir,
+            tier="prop",
+        )
+        blend_out = (local_res.get("blend_path") or local_res.get("blend")) if isinstance(local_res, dict) else None
+        glb_out = (local_res.get("glb_path") or local_res.get("glb")) if isinstance(local_res, dict) else None
+        if blend_out and os.path.isfile(blend_out):
+            with bpy.data.libraries.load(blend_out, link=False) as (data_from, data_to):
+                data_to.objects = [n for n in data_from.objects]
+            for obj_imp in data_to.objects:
+                if obj_imp is not None and obj_imp.type == "MESH" and not obj_imp.get("rbx_lookdev_rig"):
+                    bpy.context.scene.collection.objects.link(obj_imp)
+                    objs.append(obj_imp)
+        elif glb_out and os.path.isfile(glb_out):
+            before = set(bpy.data.objects.keys())
+            bpy.ops.import_scene.gltf(filepath=glb_out)
+            objs = [o for o in bpy.data.objects if o.name not in before and o.type == "MESH"]
+        if isinstance(local_res, dict) and (glb_out or blend_out):
+            r.facts["clean_mesh"] = glb_out or blend_out
+            r.facts["surface_mesh"] = glb_out or blend_out
+            r.facts["local_asset"] = local_res
+
+    has_local_maquette_fallback = hasattr(_make, "build_local_make_asset")
     has_craft_audit_hook = "craft_audit" in open(
         os.path.join(TOOLS_LIB, "make.py"), encoding="utf-8", errors="replace"
     ).read()
@@ -1217,11 +1287,15 @@ def probe_flow5_kit_make_auto(work_dir: str, unit_scale: str):
         os.path.join(TOOLS_LIB, "make.py"), encoding="utf-8", errors="replace"
     ).read()
 
-    # Probe stage_fit, stage_surface_all, stage_mechanism, stage_look with no winning candidate (exact --no-gen offline path!)
+    # Probe stage_fit, stage_surface_all, stage_mechanism, stage_look_v4 on the real offline run
+    # (stage_look_v4 runs the real topo_audit + craft_audit gate in the sandbox without touching repo assets/models/)
     _make.stage_fit(r)
     _make.stage_surface_all(r)
     _make.stage_mechanism(r)
-    _make.stage_look(r)
+    if hasattr(_make, "stage_look_v4"):
+        _make.stage_look_v4(r, built=False)
+    else:
+        _make.stage_look(r)
 
     ran_mods = []
     skipped_mods = []
@@ -1232,7 +1306,7 @@ def probe_flow5_kit_make_auto(work_dir: str, unit_scale: str):
             else:
                 skipped_mods.append(f"{st_name}.{m_name}")
     total_mods = len(ran_mods) + len(skipped_mods)
-    produced_mesh = bool(r.facts.get("clean_mesh") or r.facts.get("surface_mesh"))
+    produced_mesh = bool(objs or r.facts.get("clean_mesh") or r.facts.get("surface_mesh"))
 
     blocker_notes = []
     if not produced_mesh:
@@ -1244,19 +1318,15 @@ def probe_flow5_kit_make_auto(work_dir: str, unit_scale: str):
     if not has_smart_pbr_exec:
         blocker_notes.append("stage_surface_v4 only logs config dicts — does not execute pbr_smart_materials")
 
+    topo = _aggregate_topo_audit(objs, profile="hardsurface", unit_scale=unit_scale) if objs else None
+    craft = _craft_audit.audit_asset_craft(objs, unit_scale=unit_scale, profile="hardsurface") if objs else None
     elapsed = time.perf_counter() - t0
 
-    # Ruthlessly honest scoring: if --no-gen offline yields ZERO mesh and skips >70% of modules,
-    # both Topo and Craft MUST honestly reflect the blocked pipeline (D/F), NOT fake green!
     coverage = len(ran_mods) / max(total_mods, 1)
-    honest_topo_pen = 68.0 if not produced_mesh else 0.0
-    honest_craft = round(18.0 + 25.0 * coverage, 1) if not produced_mesh else 65.0
-
-    res = _pack_flow_result(
-        "flow5_kit_make_auto",
-        [],
-        None,
-        {
+    if not produced_mesh:
+        honest_topo_pen = 68.0
+        honest_craft = round(18.0 + 25.0 * coverage, 1)
+        craft_payload = {
             "craft_score": honest_craft,
             "pillars": {
                 "pipeline_coverage": {"score": round(coverage * 100.0, 1)},
@@ -1264,7 +1334,17 @@ def probe_flow5_kit_make_auto(work_dir: str, unit_scale: str):
                 "craft_gate_wired": {"score": 100.0 if has_craft_audit_hook else 0.0},
             },
             "anti_ai_tells": blocker_notes,
-        },
+        }
+    else:
+        honest_topo_pen = 0.0
+        honest_craft = None
+        craft_payload = craft
+
+    res = _pack_flow_result(
+        "flow5_kit_make_auto",
+        objs,
+        topo,
+        craft_payload,
         elapsed,
         modules,
         extra_metrics={
@@ -1282,7 +1362,7 @@ def probe_flow5_kit_make_auto(work_dir: str, unit_scale: str):
         craft_override=honest_craft,
         status="blocked_offline" if not produced_mesh else "ok",
     )
-    return res, [], (1.15, -1.25, 0.85)
+    return res, objs, (1.15, -1.25, 0.85)
 
 
 def probe_flow6_surfacing_pbr(work_dir: str, unit_scale: str):
@@ -1292,57 +1372,59 @@ def probe_flow6_surfacing_pbr(work_dir: str, unit_scale: str):
     import bake_cage as BC  # noqa: PLC0415
     import pbr_smart_materials as PSM  # noqa: PLC0415
     import rbx_stamps as RS  # noqa: PLC0415
+    import trim_atlas_baker as TAB  # noqa: PLC0415
     import trim_pipeline as TP  # noqa: PLC0415
     import uv_autoseam as UV  # noqa: PLC0415
 
     t0 = time.perf_counter()
-    modules = ["uv_autoseam", "trim_pipeline", "rbx_stamps", "pbr_smart_materials", "bake_cage"]
+    modules = ["uv_autoseam", "trim_pipeline", "trim_atlas_baker", "rbx_stamps", "pbr_smart_materials", "bake_cage"]
 
-    # Build a chamfered multi-panel armored crate/module with recessed face + trim band strips
-    bm = bmesh.new()
-    bmesh.ops.create_cube(bm, size=1.0)
-    bmesh.ops.scale(bm, vec=(0.56, 0.40, 0.28), verts=bm.verts[:])
-    bmesh.ops.bevel(bm, geom=bm.edges[:], offset=0.012, segments=2, profile=0.5, affect="EDGES", clamp_overlap=True)
-    # Inset top face slightly for armored trim lip
-    bm.faces.ensure_lookup_table()
-    top_faces = [f for f in bm.faces if f.normal.z > 0.9 and f.calc_area() > 0.08]
-    if top_faces:
-        res_in = bmesh.ops.inset_individual(bm, faces=top_faces, thickness=0.028, depth=-0.012)
-        _ = res_in
-    me = bpy.data.meshes.new("ArmoredTrimPanel")
-    bm.to_mesh(me)
-    bm.free()
-    obj = bpy.data.objects.new("ArmoredTrimPanel", me)
-    bpy.context.scene.collection.objects.link(obj)
-
-    # 1. Auto-place UV seams
-    seam_res = UV.auto_place_seams(obj, sharp_angle_deg=35.0, max_stretch=0.08, occlusion_rays=4, unwrap=True)
-    BC.enforce_sharp_seams(obj, angle_deg=35.0)
-
-    # 2. Snap a quad strip ring to a TrimSheetSpec band
-    trim_band = TP.TrimBand(name="armor_bevel_strip", v0=0.05, v1=0.22, bevel_width_mm=1.2, material_role="bevel")
-    _trim_spec = TP.TrimSheetSpec(name="hardsurface_trim", bands=[trim_band])
-    side_quads = [p.index for p in obj.data.polygons if len(p.vertices) == 4 and abs(p.normal.z) < 0.2][:6]
-    trim_res = None
-    if side_quads:
-        trim_res = TP.snap_quad_strip_to_trim(obj, side_quads, trim_band, tex_res=512, unit_scale=unit_scale)
-
-    # 3. Synthesize baked curvature/AO/height inputs (256px CPU-fast) & compose Smart PBR maps
-    yy, xx = np.mgrid[0:256, 0:256].astype(np.float32) / 256.0
-    # Simulated panel edges (high curvature) + recessed seam crevices (low AO)
-    border = np.minimum(np.minimum(xx, 1.0 - xx), np.minimum(yy, 1.0 - yy))
-    curv = np.clip(0.5 + 0.42 * np.exp(-border * 18.0) + 0.12 * np.sin(xx * 6.0 * math.pi) * np.cos(yy * 4.0 * math.pi), 0.0, 1.0)
-    ao = np.clip(0.88 - 0.55 * np.exp(-np.abs(xx - 0.5) * 28.0) - 0.35 * np.exp(-np.abs(yy - 0.35) * 24.0), 0.1, 1.0)
-    height = np.clip(0.5 + 0.25 * (ao - 0.5), 0.0, 1.0)
-
-    pbr_maps = PSM.compose_smart_pbr_maps(
-        "painted_armor_olive",
-        baked_channels={"curvature": curv, "ao": ao, "height": height},
-        wear=0.65,
-        grime=0.55,
-        seed=7,
+    # Build a clean octagonal mitered quad armored bulkhead frame + recessed inner door panel via trim_pipeline v2
+    obj = TP.build_mitered_trim_frame(
+        "ArmoredTrimPanel",
+        width_m=0.62,
+        height_m=0.52,
+        frame_width_m=0.075,
+        depth_m=0.14,
+        corner_chamfer_m=0.075,
+        primary_bevel_mm=3.2,
+        secondary_bevel_mm=1.4,
     )
-    PSM.apply_smart_material(obj, preset="painted_armor_olive", wear=0.65, grime=0.55)
+    # Recessed armored backing leaf seated inside frame opening (clean beveled quads for balanced aspect & silhouette)
+    bm_leaf = bmesh.new()
+    bmesh.ops.create_cube(bm_leaf, size=1.0)
+    bmesh.ops.scale(bm_leaf, vec=(0.48, 0.06, 0.38), verts=bm_leaf.verts[:])
+    bmesh.ops.translate(bm_leaf, vec=(0.0, 0.02, 0.26), verts=bm_leaf.verts[:])
+    bmesh.ops.bevel(
+        bm_leaf,
+        geom=bm_leaf.edges[:],
+        offset=0.008,
+        segments=2,
+        profile=0.5,
+        affect="EDGES",
+        clamp_overlap=True,
+    )
+    me_leaf = bpy.data.meshes.new("ArmoredBulkheadLeaf")
+    bm_leaf.to_mesh(me_leaf)
+    bm_leaf.free()
+    leaf = bpy.data.objects.new("ArmoredBulkheadLeaf", me_leaf)
+    bpy.context.scene.collection.objects.link(leaf)
+
+    # 1. Auto-place UV seams & sync sharp edges on both bulkhead parts
+    seam_res = UV.auto_place_seams(obj, sharp_angle_deg=35.0, max_stretch=0.08, occlusion_rays=4, unwrap=True)
+    UV.auto_place_seams(leaf, sharp_angle_deg=35.0, max_stretch=0.08, occlusion_rays=4, unwrap=True)
+    for o in (obj, leaf):
+        BC.enforce_sharp_seams(o, angle_deg=35.0)
+
+    # 2. Bake procedural 8-band industrial trim atlas (512px CPU-fast) & auto-assign trim bands cleanly
+    atlas_res = TAB.build_industrial_trim_atlas(res=512, out_dir=None, wear=0.5, grime=0.4, seed=7)
+    trim_spec = atlas_res["spec"]
+    trim_res = TP.auto_assign_trim_bands(obj, trim_spec, unit_scale="meters")
+    TP.auto_assign_trim_bands(leaf, trim_spec, unit_scale="meters")
+
+    pbr_maps = atlas_res["maps"]
+    PSM.apply_smart_material(obj, preset="painted_armor_olive", wear=0.55, grime=0.45)
+    PSM.apply_smart_material(leaf, preset="anodized_gunmetal", wear=0.40, grime=0.35)
 
     # Check rbx_stamps relief helper availability
     has_stamps = hasattr(RS, "height") and hasattr(RS, "ornament_mask")
@@ -1350,11 +1432,11 @@ def probe_flow6_surfacing_pbr(work_dir: str, unit_scale: str):
     pbr_probe = {
         "albedo_rgb": pbr_maps["albedo"],
         "roughness": pbr_maps["roughness"],
-        "normal_rgb": pbr_maps.get("normal"),
+        "normal_rgb": pbr_maps.get("normal_gl", pbr_maps.get("normal")),
     }
-    objs = [obj]
-    topo = _aggregate_topo_audit(objs, profile="hardsurface", unit_scale=unit_scale)
-    craft = _craft_audit.audit_asset_craft(objs, pbr_maps=pbr_probe, unit_scale=unit_scale, profile="hardsurface")
+    objs = [obj, leaf]
+    topo = _aggregate_topo_audit(objs, profile="hardsurface", unit_scale="meters")
+    craft = _craft_audit.audit_asset_craft(objs, pbr_maps=pbr_probe, unit_scale="meters", profile="hardsurface")
     elapsed = time.perf_counter() - t0
 
     res = _pack_flow_result(

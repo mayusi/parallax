@@ -229,9 +229,17 @@ class TestFlowAuditMatrixLiveBlender(unittest.TestCase):
                     f"Flow {fid} crashed during live probe: {fdata.get('top_bottleneck')} | {fdata.get('metrics')}",
                 )
 
-            # Verify honest grading: Flow 5 (`make.py --no-gen` offline) MUST honestly flag its blocked pipeline!
+            # Verify Post-Wave-C+D v5.0 bar: Flow 5 (`make.py --no-gen`) produces a real offline Tier 0-1 CPU mesh
+            # with craft_audit wired, and overall 8-flow average stays at B / A- or higher!
             f5 = report["flows"]["flow5_kit_make_auto"]
-            self.assertIn(f5["craft_grade"], ("C", "D", "F"), f"Flow 5 should honestly flag offline bottleneck: {f5}")
+            self.assertEqual(f5["status"], "ok", f"Flow 5 offline build should succeed cleanly: {f5}")
+            self.assertTrue(f5["metrics"].get("produced_mesh_offline"), f"Flow 5 must produce a local mesh offline: {f5}")
+            self.assertGreaterEqual(f5["craft_score"], 75.0, f"Flow 5 craft score regressed below B-: {f5}")
+            self.assertGreaterEqual(
+                report["summary"]["avg_overall_score"],
+                80.0,
+                f"8-flow average overall score regressed below 80.0: {report['summary']}",
+            )
 
             # Verify PNG scorecard exists and is valid non-trivial PNG
             png_path = os.path.join(render_dir, "all_8_flows_baseline_scorecard.png")
