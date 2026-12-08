@@ -156,6 +156,8 @@ META_PATH = sys.argv[sys.argv.index("--") + 3]
 sys.path.insert(0, os.path.join(ROOT, "kit", "blender"))
 
 import cad_retopo
+import craft_audit
+import pbr_smart_materials
 import topo_audit
 
 
@@ -258,6 +260,29 @@ if NPZ_PATH and os.path.isfile(NPZ_PATH) and META_PATH and os.path.isfile(META_P
         "weighted_normal": res_cad["weighted_normal_applied"],
     }
 
+# 4. Flow 2 v2: cad_retopo with add_bevel_hierarchy=True + craft_audit >= 80 & 0 cap fan hubs
+cyl_v2 = build_triangulated_cylinder_and_fillet_fixture()
+cyl_v2.name = "TriCylinderV2"
+res_v2 = cad_retopo.retopo_cad(
+    cyl_v2,
+    meta=None,
+    unit_scale="studs",
+    add_bevel_hierarchy=True,
+    weighted_normal=True,
+)
+pbr_smart_materials.apply_smart_material(cyl_v2, "brushed_titanium", wear=0.45, grime=0.35, name="CadRetopoV2_Ti")
+ca_v2 = craft_audit.audit_asset_craft([cyl_v2], unit_scale="studs", profile="hardsurface")
+out["cylinder_v2_bevel_craft"] = {
+    "ngons": res_v2["ngons_after"],
+    "quad_rate": res_v2["audit"]["arity"]["quad_rate"],
+    "sliver_share": res_v2["audit"]["slivers"]["share"],
+    "sharp_seam_sync": res_v2["audit"]["sharp_seam"]["sync_rate"],
+    "radial_fan_hubs": int(ca_v2["pillars"]["wireframe_rhythm"]["radial_fan_hubs"]),
+    "wireframe_score": float(ca_v2["pillars"]["wireframe_rhythm"]["score"]),
+    "bevel_score": float(ca_v2["pillars"]["bevel_hierarchy"]["score"]),
+    "craft_score": float(ca_v2["craft_score"]),
+}
+
 print("CAD_RETOPO_RESULT " + json.dumps(out))
 """
 
@@ -355,6 +380,16 @@ class TestCadRetopoBlender(unittest.TestCase):
         self.assertGreaterEqual(d["quad_rate"], 0.75)
         self.assertGreaterEqual(d["sharp_seam_sync"], 0.99)
         self.assertTrue(d["weighted_normal"])
+
+    def test_cad_retopo_v2_bevel_hierarchy_and_craft_audit(self):
+        d = self.data["cylinder_v2_bevel_craft"]
+        self.assertEqual(d["ngons"], 0)
+        self.assertGreaterEqual(d["quad_rate"], 0.85)
+        self.assertEqual(d["sliver_share"], 0.0)
+        self.assertGreaterEqual(d["sharp_seam_sync"], 0.999)
+        self.assertEqual(d["radial_fan_hubs"], 0)
+        self.assertGreaterEqual(d["bevel_score"], 85.0)
+        self.assertGreaterEqual(d["craft_score"], 80.0, d)
 
 
 if __name__ == "__main__":

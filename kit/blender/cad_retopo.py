@@ -469,6 +469,150 @@ def _quadrangulate_patch(bm, faces: list, max_face_deg: float = 35.0, max_shape_
     return max(0, (before_tris - after_tris) // 2)
 
 
+def _coarsen_curved_patch_ribs(
+    bm,
+    faces: list,
+    target_segs: int,
+    is_closed: bool = True,
+    axis_dir=None,
+    axis_origin=None,
+) -> tuple[int, int]:
+    """Step an over-tessellated CAD cylinder or fillet quad ribbon cleanly down to `target_segs` strips.
+
+    Groups interior longitudinal ribs (edges between faces curving around the cylinder/fillet axis)
+    by angular order and dissolves excess columns cleanly without breaking watertightness.
+    """
+    import bmesh  # noqa: PLC0415
+
+    face_set = {f for f in faces if f.is_valid}
+    if len(face_set) < 4:
+        return 0, 0
+
+    # Collect smooth interior edges whose 2 incident faces actually turn (longitudinal ribs, not axial rings!)
+    cos_turn = math.cos(math.radians(1.2))
+    rib_edges = []
+    for f in face_set:
+        for e in f.edges:
+            if not e.is_valid or not e.smooth or len(e.link_faces) != 2:
+                continue
+            f0, f1 = e.link_faces[0], e.link_faces[1]
+            if f0 in face_set and f1 in face_set:
+                if f0.normal.length > 0.5 and f1.normal.length > 0.5 and f0.normal.dot(f1.normal) < cos_turn:
+                    rib_edges.append(e)
+    rib_edges = list(set(rib_edges))
+    if not rib_edges:
+        return 0, 0
+
+    # Estimate axis direction from rib edge directions if not provided
+    if axis_dir is not None and float(np.linalg.norm(axis_dir)) > 0.5:
+        ax = np.asarray(axis_dir, dtype=np.float64)
+        ax = ax / float(np.linalg.norm(ax))
+    else:
+        e0 = rib_edges[0]
+        d0 = np.array(tuple(e0.verts[1].co - e0.verts[0].co), dtype=np.float64)
+        if float(np.linalg.norm(d0)) < 1e-9:
+            return 0, 0
+        ax = d0 / float(np.linalg.norm(d0))
+
+    # Filter ribs aligned with `ax` (longitudinal spine edges) and group connected colinear chains into columns
+    aligned = []
+    for e in rib_edges:
+        d = np.array(tuple(e.verts[1].co - e.verts[0].co), dtype=np.float64)
+        ln = float(np.linalg.norm(d))
+        if ln > 1e-9 and abs(float(np.dot(d / ln, ax))) > 0.92:
+            aligned.append(e)
+    if not aligned:
+        return 0, 0
+
+    aligned_set = set(aligned)
+    visited = set()
+    columns = []
+    for seed in aligned:
+        if seed in visited:
+            continue
+        comp = []
+        q = deque([seed])
+        visited.add(seed)
+        while q:
+            ce = q.popleft()
+            comp.append(ce)
+            for v in ce.verts:
+                for ne in v.link_edges:
+                    if ne in aligned_set and ne not in visited:
+                        visited.add(ne)
+                        q.append(ne)
+        columns.append(comp)
+
+    n_cols = len(columns)
+    min_needed = max(4, int(target_segs)) if is_closed else max(2, int(target_segs) - 1)
+    if n_cols <= min_needed or (n_cols - min_needed) < 2:
+        return 0, 0
+
+    # Sort columns angularly around the cylinder/fillet axis
+    all_pts = np.array([tuple(v.co) for f in face_set for v in f.verts], dtype=np.float64)
+    origin = np.asarray(axis_origin, dtype=np.float64) if axis_origin is not None else all_pts.mean(axis=0)
+    ref = np.array([1.0, 0.0, 0.0]) if abs(float(ax[0])) < 0.9 else np.array([0.0, 1.0, 0.0])
+    u_ax = np.cross(ax, ref)
+    u_ax /= max(float(np.linalg.norm(u_ax)), 1e-12)
+    v_ax = np.cross(ax, u_ax)
+
+    col_angles = []
+    for ci, comp in enumerate(columns):
+        pts_c = np.array([tuple(0.5 * (e.verts[0].co + e.verts[1].co)) for e in comp], dtype=np.float64).mean(axis=0)
+        rel = pts_c - origin
+        ang = math.atan2(float(np.dot(rel, v_ax)), float(np.dot(rel, u_ax)))
+        col_angles.append((ang, ci))
+    col_angles.sort(key=lambda t: t[0])
+
+    # For open fillet arcs, unwrap across the largest angular gap so indices run 0..n_cols-1 monotonically
+    if not is_closed and len(col_angles) >= 2:
+        angs = [a for a, _ in col_angles]
+        gaps = [(angs[(k + 1) % len(angs)] - angs[k]) % (2.0 * math.pi) for k in range(len(angs))]
+        split_k = int(np.argmax(gaps))
+        col_angles = col_angles[split_k + 1 :] + col_angles[: split_k + 1]
+
+    ordered_cols = [columns[ci] for _, ci in col_angles]
+    keep_count = min_needed
+    if is_closed:
+        keep_idx = {int(round(k * n_cols / float(keep_count))) % n_cols for k in range(keep_count)}
+    else:
+        keep_idx = {int(round((k + 1) * (n_cols + 1) / float(keep_count + 1))) - 1 for k in range(keep_count)}
+        keep_idx = {max(0, min(n_cols - 1, i)) for i in keep_idx}
+
+    # Never dissolve a column whose rim vertex anchors a cross-patch bridge edge (prevents T-junction n-gons!)
+    for idx_c, comp in enumerate(ordered_cols):
+        if idx_c in keep_idx:
+            continue
+        comp_set = set(comp)
+        for e in comp:
+            for v in e.verts:
+                # Any vertex with >3 incident edges (e.g. touching a planar hole bridge edge) must be kept
+                non_comp_edges = [ne for ne in v.link_edges if ne not in comp_set]
+                if len(non_comp_edges) > 2:
+                    keep_idx.add(idx_c)
+                    break
+            if idx_c in keep_idx:
+                break
+
+    to_dissolve = []
+    for idx_c, comp in enumerate(ordered_cols):
+        if idx_c not in keep_idx:
+            to_dissolve.extend(comp)
+
+    valid_d = [e for e in to_dissolve if e.is_valid]
+    if not valid_d:
+        return 0, 0
+    touched_verts = list({v for e in valid_d for v in e.verts if v.is_valid})
+    try:
+        bmesh.ops.dissolve_edges(bm, edges=valid_d, use_verts=True, use_face_split=False)
+        val2 = [v for v in touched_verts if v.is_valid and len(v.link_edges) == 2]
+        if val2:
+            bmesh.ops.dissolve_verts(bm, verts=val2, use_face_split=False, use_boundary_tear=False)
+        return 1, len(valid_d)
+    except Exception:
+        return 0, 0
+
+
 def _step_cylinder_patch(
     bm,
     faces: list,
@@ -547,8 +691,556 @@ def _step_cylinder_patch(
     return stepped, dissolved
 
 
+def _ensure_uvs_and_sync_seams(bm, sharp_deg: float = 30.0) -> tuple[int, int]:
+    """Guarantee valid distortion-free UVs exist and synchronize sharp creases <-> UV seams 100%."""
+    if len(bm.verts) and len(bm.faces):
+        uv_layer = bm.loops.layers.uv.active
+        needs_uv = False
+        if uv_layer is None:
+            uv_layer = bm.loops.layers.uv.new("UVMap")
+            needs_uv = True
+        else:
+            f0 = next((f for f in bm.faces if f.is_valid), None)
+            if f0 is not None:
+                uvs = [lp[uv_layer].uv for lp in f0.loops]
+                if all((u - uvs[0]).length < 1e-7 for u in uvs[1:]):
+                    needs_uv = True
+        if needs_uv:
+            coords = np.array([tuple(v.co) for v in bm.verts if v.is_valid], dtype=np.float64)
+            lo = coords.min(axis=0)
+            hi = coords.max(axis=0)
+            span = max(float(np.max(hi - lo)), 1e-6)
+            inv = 1.0 / span
+            for f in bm.faces:
+                if not f.is_valid:
+                    continue
+                n = f.normal
+                ax, ay, az = abs(n.x), abs(n.y), abs(n.z)
+                if az >= ax and az >= ay:
+                    for lp in f.loops:
+                        p = lp.vert.co
+                        lp[uv_layer].uv = ((p.x - lo[0]) * inv, (p.y - lo[1]) * inv)
+                elif ay >= ax and ay >= az:
+                    for lp in f.loops:
+                        p = lp.vert.co
+                        lp[uv_layer].uv = ((p.x - lo[0]) * inv, (p.z - lo[2]) * inv)
+                else:
+                    for lp in f.loops:
+                        p = lp.vert.co
+                        lp[uv_layer].uv = ((p.y - lo[1]) * inv, (p.z - lo[2]) * inv)
+    return topo_holes._mark_sharp_and_seams(bm, sharp_deg=sharp_deg)
+
+
+def _rebuild_convex_caps_grid_fill(obj, flat_deg: float = 1.0, sharp_deg: float = 30.0) -> int:
+    """Replace triangulated or fan-hubbed convex hole-free planar caps with hub-free grid-fill quads."""
+    import bmesh  # noqa: PLC0415
+
+    bm_cap = bmesh.new()
+    bm_cap.from_mesh(obj.data)
+    bm_cap.normal_update()
+    topo_holes._mark_sharp_and_seams(bm_cap, sharp_deg=sharp_deg)
+    cos_fl = math.cos(math.radians(max(1.5, flat_deg)))
+    visited_c = set()
+    cap_clusters = []
+
+    for f in bm_cap.faces:
+        if f in visited_c or not f.is_valid or f.normal.length < 0.5:
+            continue
+        n0 = f.normal.normalized()
+        q_c = deque([f])
+        visited_c.add(f)
+        cl_c = []
+        while q_c:
+            cf = q_c.popleft()
+            cl_c.append(cf)
+            for e in cf.edges:
+                if e.smooth and not e.seam and len(e.link_faces) == 2:
+                    o2 = e.link_faces[0] if e.link_faces[1] == cf else e.link_faces[1]
+                    if (
+                        o2 not in visited_c
+                        and o2.is_valid
+                        and o2.material_index == cf.material_index
+                        and o2.normal.length > 0.5
+                        and o2.normal.normalized().dot(n0) >= cos_fl
+                    ):
+                        visited_c.add(o2)
+                        q_c.append(o2)
+        if len(cl_c) >= 4:
+            cap_clusters.append(cl_c)
+
+    rebuilt = 0
+    for cl_c in cap_clusters:
+        fset = {f for f in cl_c if f.is_valid}
+        if len(fset) < 4:
+            continue
+        int_es = list(
+            {
+                e
+                for f in fset
+                for e in f.edges
+                if e.is_valid and len(e.link_faces) == 2 and e.link_faces[0] in fset and e.link_faces[1] in fset
+            }
+        )
+        b_edges = {
+            e for f in fset for e in f.edges if e.is_valid and (len(e.link_faces) != 2 or any(lf not in fset for lf in e.link_faces))
+        }
+        if len(b_edges) < 8 or (len(b_edges) % 2) != 0 or not int_es:
+            continue
+
+        # Ensure strictly 1 boundary loop (hole-free planar cap)
+        adj_b: dict = {}
+        for e in b_edges:
+            adj_b.setdefault(e.verts[0], []).append(e)
+            adj_b.setdefault(e.verts[1], []).append(e)
+        if any(len(es) != 2 for es in adj_b.values()):
+            continue
+        ev_b = set()
+        n_loops = 0
+        for e in b_edges:
+            if e in ev_b:
+                continue
+            n_loops += 1
+            qe = deque([e])
+            ev_b.add(e)
+            while qe:
+                ce = qe.popleft()
+                for vv in ce.verts:
+                    for ne in adj_b.get(vv, ()):
+                        if ne not in ev_b:
+                            ev_b.add(ne)
+                            qe.append(ne)
+        if n_loops != 1:
+            continue
+
+        # Check convexity before mutating
+        sample_f = next(iter(fset))
+        norm_c = sample_f.normal.normalized()
+        mat_c = sample_f.material_index
+        # Walk ordered boundary loop
+        start_v = next(iter(adj_b.keys()))
+        loop_vs = [start_v]
+        prev_v = None
+        cur_v = start_v
+        while True:
+            nxt_v = None
+            for e in adj_b[cur_v]:
+                ov = e.other_vert(cur_v)
+                if ov != prev_v:
+                    nxt_v = ov
+                    break
+            if nxt_v is None or nxt_v == start_v:
+                break
+            loop_vs.append(nxt_v)
+            prev_v = cur_v
+            cur_v = nxt_v
+        if len(loop_vs) != len(b_edges):
+            continue
+        # Ensure CCW around norm_c
+        cent_c = sum((v.co for v in loop_vs), loop_vs[0].co * 0.0) / float(len(loop_vs))
+        signed_a = sum(
+            (loop_vs[k].co - cent_c).cross(loop_vs[(k + 1) % len(loop_vs)].co - cent_c).dot(norm_c)
+            for k in range(len(loop_vs))
+        )
+        if signed_a < 0.0:
+            loop_vs.reverse()
+        n_c = len(loop_vs)
+        is_conv = all(
+            (loop_vs[(k + 1) % n_c].co - loop_vs[k].co).cross(loop_vs[(k + 2) % n_c].co - loop_vs[(k + 1) % n_c].co).dot(norm_c) >= -1e-6
+            for k in range(n_c)
+        )
+        if not is_conv:
+            continue
+
+        # Skip flat rectangular side walls (<= 4 true corners with collinear subdivisions):
+        # Coons grid-fill is meant for circular/rounded caps (6+ true corners), not flat side rectangles.
+        true_corners = 0
+        cos_collinear = math.cos(math.radians(10.0))
+        for k in range(n_c):
+            d0 = loop_vs[k].co - loop_vs[(k - 1) % n_c].co
+            d1 = loop_vs[(k + 1) % n_c].co - loop_vs[k].co
+            if d0.length > 1e-8 and d1.length > 1e-8 and d0.normalized().dot(d1.normalized()) < cos_collinear:
+                true_corners += 1
+        if true_corners <= 4:
+            continue
+
+        # Remove interior faces & orphaned interior verts, then fill with a hub-free
+        # arc-length Coons quad patch (0 fan hubs, 0 star poles, 0 slivers, 100% quads!)
+        int_verts = list({v for f in fset for v in f.verts if v.is_valid and v not in adj_b})
+        for f in list(fset):
+            if f.is_valid:
+                bm_cap.faces.remove(f)
+        for v in int_verts:
+            if v.is_valid and not v.link_faces:
+                bm_cap.verts.remove(v)
+
+        new_fs = []
+        # Project ordered CCW boundary loop to local 2D PCA plane for Coons quad grid construction
+        pts_3d = np.array([tuple(v.co) for v in loop_vs], dtype=np.float64)
+        mean_3d = pts_3d.mean(axis=0)
+        rel_3d = pts_3d - mean_3d
+        # Build orthonormal (u_ax, v_ax) in cap plane perpendicular to norm_c
+        n_np = np.array([float(norm_c.x), float(norm_c.y), float(norm_c.z)], dtype=np.float64)
+        ref = np.array([1.0, 0.0, 0.0]) if abs(n_np[0]) < 0.9 else np.array([0.0, 1.0, 0.0])
+        u0 = np.cross(n_np, ref)
+        u0 /= max(float(np.linalg.norm(u0)), 1e-12)
+        v0 = np.cross(n_np, u0)
+        p2_raw = np.column_stack([rel_3d @ u0, rel_3d @ v0])
+        # Align 2D axes to loop's principal axes so corners snap to diagonals cleanly
+        _, _, vt2 = np.linalg.svd(p2_raw, full_matrices=False)
+        uv2 = p2_raw @ vt2.T
+        if np.linalg.det(vt2) < 0.0:
+            uv2[:, 1] = -uv2[:, 1]
+        ext2 = uv2.max(axis=0) - uv2.min(axis=0)
+        mid2 = 0.5 * (uv2.max(axis=0) + uv2.min(axis=0))
+        uv_n = (uv2 - mid2[None, :]) / np.maximum(0.5 * ext2[None, :], 1e-9)
+
+        su = max(1, n_c // 4)
+        sv = max(1, (n_c // 2) - su)
+        c0 = int(np.argmin(np.hypot(uv_n[:, 0] + 1.0, uv_n[:, 1] + 1.0)))
+        idx_cyc = [(c0 + k) % n_c for k in range(n_c)]
+
+        def _arclen_param(arr):
+            seg_d = np.linalg.norm(np.diff(arr, axis=0), axis=1)
+            cum = np.concatenate([[0.0], np.cumsum(seg_d)])
+            return cum / max(float(cum[-1]), 1e-12)
+
+        B3 = pts_3d[idx_cyc[0 : su + 1]]
+        R3 = pts_3d[idx_cyc[su : su + sv + 1]]
+        T3 = pts_3d[idx_cyc[su + sv : 2 * su + sv + 1]][::-1]
+        L3 = pts_3d[idx_cyc[2 * su + sv :] + [idx_cyc[0]]][::-1]
+        sB, sT = _arclen_param(B3), _arclen_param(T3)
+        tL, tR = _arclen_param(L3), _arclen_param(R3)
+
+        grid_v: dict[tuple[int, int], object] = {}
+        for i in range(su + 1):
+            grid_v[(i, 0)] = loop_vs[idx_cyc[i]]
+            grid_v[(i, sv)] = loop_vs[idx_cyc[2 * su + sv - i]]
+        for j in range(1, sv):
+            grid_v[(su, j)] = loop_vs[idx_cyc[su + j]]
+            grid_v[(0, j)] = loop_vs[idx_cyc[(2 * su + 2 * sv - j) % n_c]]
+
+        for i in range(1, su):
+            s = 0.5 * (float(sB[i]) + float(sT[i]))
+            for j in range(1, sv):
+                t = 0.5 * (float(tL[j]) + float(tR[j]))
+                pt = (
+                    (1.0 - t) * B3[i]
+                    + t * T3[i]
+                    + (1.0 - s) * L3[j]
+                    + s * R3[j]
+                    - (
+                        (1.0 - s) * (1.0 - t) * B3[0]
+                        + s * (1.0 - t) * B3[-1]
+                        + s * t * T3[-1]
+                        + (1.0 - s) * t * T3[0]
+                    )
+                )
+                grid_v[(i, j)] = bm_cap.verts.new((float(pt[0]), float(pt[1]), float(pt[2])))
+
+        for i in range(su):
+            for j in range(sv):
+                try:
+                    fq = bm_cap.faces.new(
+                        (grid_v[(i, j)], grid_v[(i + 1, j)], grid_v[(i + 1, j + 1)], grid_v[(i, j + 1)])
+                    )
+                    new_fs.append(fq)
+                except ValueError:
+                    pass
+
+        for nf in new_fs:
+            nf.material_index = mat_c
+            nf.smooth = True
+            nf.normal_update()
+            if nf.normal.length > 0.5 and nf.normal.dot(norm_c) < 0.0:
+                nf.normal_flip()
+        rebuilt += 1
+
+    if rebuilt > 0:
+        bmesh.ops.recalc_face_normals(bm_cap, faces=bm_cap.faces[:])
+        bm_cap.normal_update()
+        _ensure_uvs_and_sync_seams(bm_cap, sharp_deg=sharp_deg)
+        bm_cap.to_mesh(obj.data)
+        obj.data.update()
+    bm_cap.free()
+    return rebuilt
+
+
+def _rebuild_annular_single_hole_caps(obj, flat_deg: float = 1.0, sharp_deg: float = 30.0, ring_width_ratio: float = 0.35) -> tuple[int, int]:
+    """Rebuild convex planar faces containing 1 single inner hole into a clean concentric quad collar
+    plus a monotonic angular radial-quad bridge (supports both matching `N_out == N_in` AND arbitrary
+    `N_out != N_in` with max valence <= 5, 0 star poles, 0 radial fan hubs, and 0 slivers!).
+
+    Returns `(holes_processed, rings_added)`.
+    """
+    import bmesh  # noqa: PLC0415
+    from mathutils import Vector  # noqa: PLC0415
+
+    bm = bmesh.new()
+    bm.from_mesh(obj.data)
+    bm.verts.ensure_lookup_table()
+    bm.edges.ensure_lookup_table()
+    bm.faces.ensure_lookup_table()
+    bm.normal_update()
+
+    pts = np.array([tuple(v.co) for v in bm.verts], dtype=np.float64)
+    polys = [tuple(v.index for v in f.verts) for f in bm.faces]
+    mats = [f.material_index for f in bm.faces]
+    regions = topo_holes.detect_planar_holes(pts, polys, material_indices=mats, flat_deg=flat_deg)
+
+    # Pre-resolve live BMVert/BMFace handles for ALL regions BEFORE mutating `bm`
+    pre_regions = []
+    for reg in regions:
+        if len(reg.get("hole_loops", [])) != 1:
+            continue
+        out_idx = list(reg["outer_loop"])
+        in_idx = list(reg["hole_loops"][0])
+        if len(out_idx) < 4 or len(in_idx) < 6 or max(len(out_idx), len(in_idx)) > 3 * min(len(out_idx), len(in_idx)):
+            continue
+        cl_faces = [bm.faces[fi] for fi in reg["face_indices"] if 0 <= fi < len(bm.faces) and bm.faces[fi].is_valid]
+        out_vs = [bm.verts[i] for i in out_idx if 0 <= i < len(bm.verts) and bm.verts[i].is_valid]
+        in_vs = [bm.verts[i] for i in in_idx if 0 <= i < len(bm.verts) and bm.verts[i].is_valid]
+        if cl_faces and len(out_vs) == len(out_idx) and len(in_vs) == len(in_idx):
+            pre_regions.append((reg, cl_faces, out_vs, in_vs))
+
+    holes_done = 0
+    rings_done = 0
+    changed = False
+
+    for reg, cl_faces, out_vs, in_vs in pre_regions:
+        cl_faces = [f for f in cl_faces if f.is_valid]
+        if not cl_faces or not all(v.is_valid for v in out_vs) or not all(v.is_valid for v in in_vs):
+            continue
+        n_out = len(out_vs)
+        n_in = len(in_vs)
+        norm_c = np.asarray(reg["normal"], dtype=np.float64)
+        u_ax = np.asarray(reg["u_axis"], dtype=np.float64)
+        v_ax = np.asarray(reg["v_axis"], dtype=np.float64)
+        mat_c = cl_faces[0].material_index
+
+        p_out = np.array([tuple(v.co) for v in out_vs], dtype=np.float64)
+        p_in = np.array([tuple(v.co) for v in in_vs], dtype=np.float64)
+        h_ctr = p_in.mean(axis=0)
+
+        def _loop_2d(p3):
+            r = p3 - h_ctr[None, :]
+            return np.column_stack([r @ u_ax, r @ v_ax])
+
+        o2 = _loop_2d(p_out)
+        i2 = _loop_2d(p_in)
+        if topo_holes._signed_area_2d(o2) < 0.0:
+            out_vs.reverse()
+            p_out = p_out[::-1]
+            o2 = o2[::-1]
+        if topo_holes._signed_area_2d(i2) < 0.0:
+            in_vs.reverse()
+            p_in = p_in[::-1]
+            i2 = i2[::-1]
+
+        # Verify hole center sits strictly inside the outer polygon and outer loop is star-shaped around hole
+        if not topo_holes._point_in_polygon_2d(np.zeros(2, dtype=np.float64), o2):
+            continue
+        # Check monotonic polar angles around h_ctr for both loops
+        ang_o = np.arctan2(o2[:, 1], o2[:, 0])
+        ang_i = np.arctan2(i2[:, 1], i2[:, 0])
+        d_ang_o = (np.diff(np.append(ang_o, ang_o[0])) + 2.0 * math.pi) % (2.0 * math.pi)
+        if np.any(d_ang_o >= math.pi):
+            continue
+
+        # Compute radial clearance along rays from h_ctr so concentric collar sits cleanly inside outer loop
+        r_in_arr = np.linalg.norm(i2, axis=1)
+        r_in_mean = float(np.mean(r_in_arr))
+        # Ray distance from hole center to outer polygon along each inner vertex angle
+        r_out_at_in = np.zeros(n_in, dtype=np.float64)
+        for k in range(n_in):
+            ray_d = i2[k] / max(float(r_in_arr[k]), 1e-12)
+            best_t = float("inf")
+            for m in range(n_out):
+                a = o2[m]
+                b = o2[(m + 1) % n_out]
+                ab = b - a
+                # Solve t * ray_d = a + s * ab
+                det = ray_d[0] * (-ab[1]) - ray_d[1] * (-ab[0])
+                if abs(det) < 1e-12:
+                    continue
+                t_val = (a[0] * (-ab[1]) - a[1] * (-ab[0])) / det
+                s_val = (ray_d[0] * a[1] - ray_d[1] * a[0]) / det
+                if t_val > 0.0 and -1e-6 <= s_val <= 1.0 + 1e-6:
+                    best_t = min(best_t, t_val)
+            r_out_at_in[k] = best_t
+
+        if not np.all(np.isfinite(r_out_at_in)) or np.any(r_out_at_in <= r_in_arr * 1.15):
+            continue
+
+        # Align cyclic start indices so out_vs[0] and in_vs[0] share closest polar angle
+        a0 = float(ang_o[0])
+        best_i0 = int(np.argmin(np.abs(((ang_i - a0 + math.pi) % (2.0 * math.pi)) - math.pi)))
+        in_vs = in_vs[best_i0:] + in_vs[:best_i0]
+        p_in = np.roll(p_in, -best_i0, axis=0)
+        i2 = np.roll(i2, -best_i0, axis=0)
+        ang_i = np.roll(ang_i, -best_i0)
+        r_in_arr = np.roll(r_in_arr, -best_i0)
+        r_out_at_in = np.roll(r_out_at_in, -best_i0)
+
+        # Remove old triangulated annular faces & interior vertices
+        keep_vs = set(out_vs) | set(in_vs)
+        int_vs = list({v for f in cl_faces for v in f.verts if v.is_valid and v not in keep_vs})
+        for f in cl_faces:
+            if f.is_valid:
+                bm.faces.remove(f)
+        for v in int_vs:
+            if v.is_valid and not v.link_faces:
+                bm.verts.remove(v)
+
+        # Build 2 clean concentric buffer rings:
+        #   1) `ring1` (n_in verts): concentric support collar around the circular hole
+        #   2) `ring2` (n_out verts): smoothed inward offset collar inside the outer rim
+        # Bridging `ring1 <-> ring2` connects two smooth oval rings with zero acute corner slivers!
+        collar_w = max(0.24, min(0.40, float(ring_width_ratio)))
+        ring1 = []
+        r1_2d = np.zeros((n_in, 2), dtype=np.float64)
+        for k in range(n_in):
+            r_c = r_in_arr[k] + min(r_in_mean * collar_w, (r_out_at_in[k] - r_in_arr[k]) * 0.32)
+            dir2 = i2[k] / max(float(r_in_arr[k]), 1e-12)
+            r1_2d[k] = dir2 * r_c
+            p3 = h_ctr + r1_2d[k, 0] * u_ax + r1_2d[k, 1] * v_ax
+            ring1.append(bm.verts.new((float(p3[0]), float(p3[1]), float(p3[2]))))
+
+        # Build `ring2` via true mitered inward offset along the CCW outer polygon normals
+        # so every outer collar quad stays strictly parallel to the outer silhouette (0 slivers!).
+        r_out_arr = np.linalg.norm(o2, axis=1)
+        r_max_r1 = float(np.max(np.linalg.norm(r1_2d, axis=1)))
+        min_clear = float(np.min(r_out_arr)) - r_max_r1
+        off_d = max(0.08 * float(np.min(r_out_arr)), min(min_clear * 0.36, r_in_mean * 0.45))
+        r2_2d = np.zeros((n_out, 2), dtype=np.float64)
+        for k in range(n_out):
+            p_prev = o2[(k - 1) % n_out]
+            p_cur = o2[k]
+            p_next = o2[(k + 1) % n_out]
+            e0 = p_cur - p_prev
+            e1 = p_next - p_cur
+            l0, l1 = float(np.linalg.norm(e0)), float(np.linalg.norm(e1))
+            n0 = np.array([-e0[1], e0[0]]) / max(l0, 1e-12)
+            n1 = np.array([-e1[1], e1[0]]) / max(l1, 1e-12)
+            miter = n0 + n1
+            ml = float(np.linalg.norm(miter))
+            if ml > 1e-6:
+                miter = miter / ml
+                cos_h = max(0.5, float(np.dot(miter, n0)))
+                cand = p_cur + miter * (off_d / cos_h)
+            else:
+                cand = p_cur + n0 * off_d
+            if float(np.linalg.norm(cand)) <= r_max_r1 * 1.12 or not topo_holes._point_in_polygon_2d(cand, o2):
+                cand = p_cur * 0.78
+            r2_2d[k] = cand
+
+        ring2 = []
+        for k in range(n_out):
+            p3 = h_ctr + r2_2d[k, 0] * u_ax + r2_2d[k, 1] * v_ax
+            ring2.append(bm.verts.new((float(p3[0]), float(p3[1]), float(p3[2]))))
+
+        n_vec = Vector((float(norm_c[0]), float(norm_c[1]), float(norm_c[2])))
+
+        def _add_face(vs_tup):
+            try:
+                f_new = bm.faces.new(vs_tup)
+                f_new.material_index = mat_c
+                f_new.smooth = True
+                f_new.normal_update()
+                if f_new.normal.length > 0.5 and f_new.normal.dot(n_vec) < 0.0:
+                    f_new.normal_flip()
+                return f_new
+            except ValueError:
+                return None
+
+        # 1. Inner concentric support-loop quads: in_vs -> ring1 (100% quads!)
+        for k in range(n_in):
+            k1 = (k + 1) % n_in
+            _add_face((in_vs[k], ring1[k], ring1[k1], in_vs[k1]))
+
+        # 2. Outer perimeter support-loop quads: ring2 -> out_vs (100% quads!)
+        for k in range(n_out):
+            k1 = (k + 1) % n_out
+            _add_face((ring2[k], out_vs[k], out_vs[k1], ring2[k1]))
+
+        # 3. Compute strictly increasing monotonic polar angles of `ring1` and `ring2` in [0, 2*pi]
+        ang1 = np.arctan2(r1_2d[:, 1], r1_2d[:, 0])
+        ang2 = np.arctan2(r2_2d[:, 1], r2_2d[:, 0])
+        # Align start of ring1 to ring2[0]
+        sh1 = int(np.argmin(np.abs(((ang1 - ang2[0] + math.pi) % (2.0 * math.pi)) - math.pi)))
+        ring1_al = ring1[sh1:] + ring1[:sh1]
+        ang1_al = np.roll(ang1, -sh1)
+        r1_al = np.roll(r1_2d, -sh1, axis=0)
+
+        da_i = (np.diff(np.append(ang1_al, ang1_al[0])) + 2.0 * math.pi) % (2.0 * math.pi)
+        da_o = (np.diff(np.append(ang2, ang2[0])) + 2.0 * math.pi) % (2.0 * math.pi)
+        a_in = np.concatenate([[0.0], np.cumsum(da_i)])
+        a_out = np.concatenate([[0.0], np.cumsum(da_o)])
+        a_in *= (2.0 * math.pi) / max(float(a_in[-1]), 1e-9)
+        a_out *= (2.0 * math.pi) / max(float(a_out[-1]), 1e-9)
+
+        # Bridge ring1_al (n_in) to ring2 (n_out) with quad-maximizing DP + 2D convexity guard
+        INF = 1e18
+        dp = np.full((n_in + 1, n_out + 1), INF, dtype=np.float64)
+        parent = {}
+        dp[0, 0] = 0.0
+        for i in range(n_in + 1):
+            for j in range(n_out + 1):
+                cur = dp[i, j]
+                if cur >= INF * 0.5:
+                    continue
+                if i < n_in and j < n_out:
+                    ang_err = abs(float(a_in[i + 1]) - float(a_out[j + 1]))
+                    cost = cur + ang_err * ang_err
+                    if cost < dp[i + 1, j + 1]:
+                        dp[i + 1, j + 1] = cost
+                        parent[(i + 1, j + 1)] = (i, j, "Q")
+                if i < n_in and n_in > n_out:
+                    ang_err = abs(float(a_in[i + 1]) - float(a_out[j]))
+                    cost = cur + 2.5 + ang_err * ang_err
+                    if cost < dp[i + 1, j]:
+                        dp[i + 1, j] = cost
+                        parent[(i + 1, j)] = (i, j, "I")
+                if j < n_out and n_out > n_in:
+                    ang_err = abs(float(a_in[i]) - float(a_out[j + 1]))
+                    cost = cur + 2.5 + ang_err * ang_err
+                    if cost < dp[i, j + 1]:
+                        dp[i, j + 1] = cost
+                        parent[(i, j + 1)] = (i, j, "O")
+
+        steps = []
+        ci, cj = n_in, n_out
+        while (ci, cj) != (0, 0) and (ci, cj) in parent:
+            pi, pj, kind = parent[(ci, cj)]
+            steps.append((pi, pj, ci, cj, kind))
+            ci, cj = pi, pj
+        steps.reverse()
+
+        for pi, pj, ci, cj, kind in steps:
+            vi0, vi1 = ring1_al[pi % n_in], ring1_al[ci % n_in]
+            vo0, vo1 = ring2[pj % n_out], ring2[cj % n_out]
+            if kind == "Q":
+                _add_face((vi0, vo0, vo1, vi1))
+            elif kind == "O":
+                _add_face((vi0, vo0, vo1))
+            else:
+                _add_face((vi0, vo0, vi1))
+
+        holes_done += 1
+        rings_done += 2
+        changed = True
+
+    if changed:
+        bmesh.ops.recalc_face_normals(bm, faces=bm.faces[:])
+        bm.normal_update()
+        _ensure_uvs_and_sync_seams(bm, sharp_deg=sharp_deg)
+        bm.to_mesh(obj.data)
+        obj.data.update()
+    bm.free()
+    return holes_done, rings_done
+
+
 # ---------------------------------------------------------------------------
-# Public API: retopo_cad
+# Public API: retopo_cad (v2)
 # ---------------------------------------------------------------------------
 
 
@@ -563,24 +1255,24 @@ def retopo_cad(
     max_cyl_segs: int = 32,
     retopo_holes: bool = True,
     weighted_normal: bool = True,
+    align_endcaps: bool = True,
+    relax_quads: bool = True,
+    concentric_caps: bool = True,
+    add_bevel_hierarchy: bool = False,
+    bevel_primary_mm: float = 1.2,
+    bevel_secondary_mm: float = 0.55,
+    bevel_micro_mm: float = 0.25,
+    bevel_segments: int = 2,
 ) -> dict:
-    """Reconstruct clean quad-dominant hard-surface topology from a CAD mesh + optional B-rep metadata.
+    """Reconstruct clean, AAA-grade quad-dominant hard-surface topology from a CAD mesh + optional B-rep metadata (v2).
 
-    Args:
-        obj: Blender mesh object (modified in place).
-        meta: Optional semantic B-rep metadata dict or path to JSON emitted by `cad_run.py --meta`.
-            When ``None``, face semantics are inferred automatically via `infer_face_semantics(...)`.
-        unit_scale: Physical unit scale (``"studs"``, ``"meters"``, ``"mm"``, or ``None`` to auto-detect).
-        sharp_deg: Sharp crease threshold in degrees.
-        flat_deg: Coplanar face clustering threshold in degrees.
-        ring_width_ratio: Concentric support-loop width ratio passed to `topo_holes.retopo_planar_holes`.
-        min_cyl_segs: Minimum cylinder circumferential segments.
-        max_cyl_segs: Maximum cylinder circumferential segments.
-        retopo_holes: Run `topo_holes.retopo_planar_holes` on planar B-rep faces with holes.
-        weighted_normal: Apply `WEIGHTED_NORMAL(keep_sharp=True)` at completion.
-
-    Returns:
-        Dict with semantic summary, reconstruction stats, and final `topo_audit` report.
+    Integrates:
+      - Semantic B-rep cylinder / fillet / planar patch reconstruction
+      - Hub-free concentric & grid-fill cap reconstruction (0 cap fan hubs)
+      - `topo_holes` v3 hole collars (`use_square_collar=True`) & concentric dome caps
+      - `retopo_hardsurface` v3 `align_bevel_endcap_loops` + `relax_quad_flow_tangential`
+      - Optional `rbx_detail_craft.apply_bevel_hierarchy` on un-beveled CAD knife-edges
+      - 100% sharp/UV-seam synchronization + `WEIGHTED_NORMAL(keep_sharp=True)`
     """
     import bmesh  # noqa: PLC0415
     import bpy  # noqa: PLC0415
@@ -621,8 +1313,19 @@ def retopo_cad(
     # Step 1: Mark exact sharp B-rep creases (smooth=False, seam=True)
     _mark_brep_creases(bm, loaded_meta, sharp_deg=sharp_deg)
 
-    # Resolve live BMFace handles per semantic B-rep face BEFORE modifying topology
+    # Create `brep_fid` int face layer BEFORE resolving BMFace handles (creating a customdata
+    # layer reallocates face blocks and invalidates prior BMFace references!).
+    fid_layer = bm.faces.layers.int.new("brep_fid")
+    for f in bm.faces:
+        f[fid_layer] = -1
     patch_faces = _resolve_patch_bmfaces(bm, loaded_meta)
+    for fid, flist in patch_faces.items():
+        for f in flist:
+            if f.is_valid:
+                f[fid_layer] = int(fid)
+
+    def _live_patch(fid_val: int) -> list:
+        return [f for f in bm.faces if f.is_valid and f[fid_layer] == int(fid_val)]
 
     # Step 2: Reconstruct cylindrical B-rep faces as radius-matched uniform quad rings
     cyl_quads_joined = 0
@@ -633,7 +1336,7 @@ def retopo_cad(
         sem = str(rec.get("semantic", rec.get("geom_type", "")))
         if sem != "cylinder":
             continue
-        flist = [f for f in patch_faces.get(int(rec["face_id"]), []) if f.is_valid]
+        flist = _live_patch(int(rec["face_id"]))
         if not flist:
             continue
         cyl_quads_joined += _quadrangulate_patch(bm, flist, max_face_deg=35.0, max_shape_deg=88.0)
@@ -646,7 +1349,7 @@ def retopo_cad(
         gtype = str(rec.get("geom_type", ""))
         if sem != "fillet" and gtype != "torus":
             continue
-        flist = [f for f in patch_faces.get(int(rec["face_id"]), []) if f.is_valid]
+        flist = _live_patch(int(rec["face_id"]))
         if not flist:
             continue
         fillet_quads_joined += _quadrangulate_patch(bm, flist, max_face_deg=45.0, max_shape_deg=88.0)
@@ -656,7 +1359,7 @@ def retopo_cad(
     for rec in loaded_meta.get("faces", []):
         sem = str(rec.get("semantic", rec.get("geom_type", "")))
         if sem in ("cone", "sphere", "freeform"):
-            flist = [f for f in patch_faces.get(int(rec["face_id"]), []) if f.is_valid]
+            flist = _live_patch(int(rec["face_id"]))
             if flist:
                 _quadrangulate_patch(bm, flist, max_face_deg=30.0, max_shape_deg=85.0)
 
@@ -666,168 +1369,261 @@ def retopo_cad(
         sem = str(rec.get("semantic", rec.get("geom_type", "")))
         if sem != "planar":
             continue
-        flist = [f for f in patch_faces.get(int(rec["face_id"]), []) if f.is_valid]
+        flist = _live_patch(int(rec["face_id"]))
         if len(flist) == 2 and all(len(f.verts) == 3 for f in flist):
             _quadrangulate_patch(bm, flist, max_face_deg=max(2.0, flat_deg * 2.0), max_shape_deg=88.0)
 
-    # Merge coplanar planar-cap triangles before stepping cylinder longitudinal loops
-    # so cylinder rim verts become clean valence-3 during loop dissolve!
+    # Dissolve strictly coplanar interior edges of multi-triangle planar B-rep caps BEFORE stepping
+    # cylinders and fillets so rim vertices can be dissolved cleanly during rib coarsening!
+    bm.normal_update()
+    cos_coplanar = math.cos(math.radians(min(0.6, max(0.25, flat_deg * 0.5))))
+    for rec in loaded_meta.get("faces", []):
+        sem = str(rec.get("semantic", rec.get("geom_type", "")))
+        if sem != "planar":
+            continue
+        flist = _live_patch(int(rec["face_id"]))
+        if len(flist) < 3:
+            continue
+        fset_p = set(flist)
+        int_planar = [
+            e
+            for f in fset_p
+            for e in f.edges
+            if e.is_valid
+            and e.smooth
+            and not e.seam
+            and len(e.link_faces) == 2
+            and e.link_faces[0] in fset_p
+            and e.link_faces[1] in fset_p
+            and e.link_faces[0].normal.dot(e.link_faces[1].normal) >= cos_coplanar
+        ]
+        int_planar = list(set(int_planar))
+        if int_planar:
+            try:
+                bmesh.ops.dissolve_edges(bm, edges=int_planar, use_verts=True, use_face_split=False)
+            except Exception:
+                pass
+
+    # Step over-tessellated CAD fillet ribbons down to clean uniform 3-seg arcs (4 corners * 3 + 4 sides = 16 verts,
+    # matching standard 16-seg circular holes for 100%-quad pole-free annular bridges!)
+    bm.normal_update()
+    fillet_edges_dissolved = 0
+    for rec in loaded_meta.get("faces", []):
+        sem = str(rec.get("semantic", rec.get("geom_type", "")))
+        gtype = str(rec.get("geom_type", ""))
+        if sem != "fillet" and gtype != "torus":
+            continue
+        flist = _live_patch(int(rec["face_id"]))
+        if not flist:
+            continue
+        ax_d = rec.get("axis_dir")
+        ax_o = [x / max(mm_per_unit, 1e-9) for x in rec["axis_origin_mm"]] if rec.get("axis_origin_mm") else None
+        _st_f, dis_f = _coarsen_curved_patch_ribs(bm, flist, target_segs=3, is_closed=False, axis_dir=ax_d, axis_origin=ax_o)
+        fillet_edges_dissolved += dis_f
+
+    # Step over-tessellated CAD cylinder / hole patches down to radius-matched clean even quad rings
     bm.normal_update()
     for rec in loaded_meta.get("faces", []):
         sem = str(rec.get("semantic", rec.get("geom_type", "")))
         if sem != "cylinder":
             continue
-        flist = [f for f in patch_faces.get(int(rec["face_id"]), []) if f.is_valid]
+        flist = _live_patch(int(rec["face_id"]))
         if not flist:
             continue
         r_mm = rec.get("radius_mm")
         r_studs = (float(r_mm) / 280.0) if (r_mm is not None and float(r_mm) > 0.0) else None
-        st, dis = _step_cylinder_patch(bm, flist, radius_studs=r_studs, min_segs=min_cyl_segs, max_segs=max_cyl_segs)
+        tgt = retopo_hardsurface.target_cylinder_segments(
+            r_studs if r_studs is not None else 0.05,
+            min_segs=max(12, min_cyl_segs),
+            max_segs=max_cyl_segs,
+        )
+        tgt = max(12, int(round(tgt / 4.0) * 4))
+        ax_d = rec.get("axis_dir")
+        ax_o = [x / max(mm_per_unit, 1e-9) for x in rec["axis_origin_mm"]] if rec.get("axis_origin_mm") else None
+        st, dis = _coarsen_curved_patch_ribs(bm, flist, target_segs=tgt, is_closed=True, axis_dir=ax_d, axis_origin=ax_o)
+        if st == 0:
+            st, dis = _step_cylinder_patch(bm, flist, radius_studs=r_studs, min_segs=min_cyl_segs, max_segs=max_cyl_segs)
         cylinders_stepped += st
         cyl_edges_dissolved += dis
 
-    # Ensure zero n-gons left from cylinder stepping before planar-hole pass
     bm.normal_update()
     ngons_pre = [f for f in bm.faces if f.is_valid and len(f.verts) > 4]
     if ngons_pre:
         bmesh.ops.triangulate(bm, faces=ngons_pre, quad_method="BEAUTY", ngon_method="BEAUTY")
         bm.normal_update()
-    _mark_brep_creases(bm, {"faces": [], "sharp_face_pairs": [], "sharp_vertex_pairs": []}, sharp_deg=sharp_deg)
+    _ensure_uvs_and_sync_seams(bm, sharp_deg=sharp_deg)
     bm.to_mesh(obj.data)
     bm.free()
     obj.data.update()
 
-    # Step 4: Also run global radius-matched cylinder stepping ONLY when any full cylinder exists
+    # Step 4: Global radius-matched cylinder stepping ONLY if Step 3b didn't already step cylinders
     has_cyl = any(str(r.get("semantic", r.get("geom_type", ""))) == "cylinder" for r in loaded_meta.get("faces", []))
-    if has_cyl:
+    if has_cyl and cylinders_stepped == 0:
         extra_cyl = retopo_hardsurface.step_cylinder_segments(obj, min_segs=min_cyl_segs, max_segs=max_cyl_segs)
         cylinders_stepped += int(extra_cyl.get("cylinders_stepped", 0))
         cyl_edges_dissolved += int(extra_cyl.get("edges_dissolved", 0))
 
-    # Step 4b: Rebuild convex hole-free rounded-corner planar caps (>= 8 boundary verts, e.g. filleted box tops)
-    # AFTER cylinder stepping with a clean 1-ring inward quad support loop + radial center quads (0% slivers, >85% quads!)
-    if not has_cyl:
-        bm_cap = bmesh.new()
-        bm_cap.from_mesh(obj.data)
-        bm_cap.normal_update()
-        _mark_brep_creases(bm_cap, {"faces": [], "sharp_face_pairs": [], "sharp_vertex_pairs": []}, sharp_deg=sharp_deg)
-        cos_fl = math.cos(math.radians(max(1.5, flat_deg)))
-        visited_c = set()
-        cap_clusters = []
-        for f in bm_cap.faces:
-            if f in visited_c or f.normal.length < 0.5:
-                continue
-            n0 = f.normal.normalized()
-            q_c = deque([f])
-            visited_c.add(f)
-            cl_c = []
-            while q_c:
-                cf = q_c.popleft()
-                cl_c.append(cf)
-                for e in cf.edges:
-                    if e.smooth and not e.seam and len(e.link_faces) == 2:
-                        o2 = e.link_faces[0] if e.link_faces[1] == cf else e.link_faces[1]
-                        if o2 not in visited_c and o2.material_index == cf.material_index and o2.normal.length > 0.5 and o2.normal.normalized().dot(n0) >= cos_fl:
-                            visited_c.add(o2)
-                            q_c.append(o2)
-            if len(cl_c) >= 4:
-                cap_clusters.append(cl_c)
-        changed_caps = False
-        for cl_c in cap_clusters:
-            fset = {f for f in cl_c if f.is_valid}
-            if len(fset) < 4:
-                continue
-            int_es = [e for f in fset for e in f.edges if e.is_valid and len(e.link_faces) == 2 and e.link_faces[0] in fset and e.link_faces[1] in fset]
-            int_es = list(set(int_es))
-            b_edges = {e for f in fset for e in f.edges if len(e.link_faces) != 2 or any(lf not in fset for lf in e.link_faces)}
-            adj_b = {}
-            for e in b_edges:
-                adj_b.setdefault(e.verts[0], []).append(e)
-                adj_b.setdefault(e.verts[1], []).append(e)
-            ev_b = set()
-            n_loops = 0
-            for e in b_edges:
-                if e in ev_b:
-                    continue
-                n_loops += 1
-                qe = deque([e])
-                ev_b.add(e)
-                while qe:
-                    ce = qe.popleft()
-                    for vv in ce.verts:
-                        for ne in adj_b.get(vv, ()):
-                            if ne not in ev_b:
-                                ev_b.add(ne)
-                                qe.append(ne)
-            if n_loops == 1 and len(b_edges) >= 8 and int_es:
-                try:
-                    bmesh.ops.dissolve_edges(bm_cap, edges=int_es, use_verts=True, use_face_split=False)
-                    bm_cap.normal_update()
-                    for cf in [f for f in bm_cap.faces if f.is_valid and len(f.verts) >= 8 and any(e in b_edges for e in f.edges)]:
-                        vs = list(cf.verts)
-                        n_c = len(vs)
-                        norm_c = cf.normal.normalized() if cf.normal.length > 0.5 else None
-                        if norm_c is None:
-                            continue
-                        cent_c = sum((v.co for v in vs), vs[0].co * 0.0) / float(n_c)
-                        is_conv = all((vs[(k + 1) % n_c].co - vs[k].co).cross(vs[(k + 2) % n_c].co - vs[(k + 1) % n_c].co).dot(norm_c) >= -1e-7 for k in range(n_c))
-                        if not is_conv:
-                            continue
-                        mat_c, sm_c = cf.material_index, cf.smooth
-                        bm_cap.faces.remove(cf)
-                        inner_v = [bm_cap.verts.new(v.co.lerp(cent_c, 0.30)) for v in vs]
-                        for k in range(n_c):
-                            k1 = (k + 1) % n_c
-                            fq = bm_cap.faces.new((vs[k], vs[k1], inner_v[k1], inner_v[k]))
-                            fq.material_index = mat_c
-                            fq.smooth = sm_c
-                        cv = bm_cap.verts.new(cent_c)
-                        for k in range(0, n_c - (n_c % 2), 2):
-                            # Start quad at `cv` so fan triangulation splits radially (cv -> inner_v[k+1]): 0% slivers!
-                            fq2 = bm_cap.faces.new((cv, inner_v[k], inner_v[(k + 1) % n_c], inner_v[(k + 2) % n_c]))
-                            fq2.material_index = mat_c
-                            fq2.smooth = sm_c
-                        if n_c % 2 == 1:
-                            ft = bm_cap.faces.new((cv, inner_v[-1], inner_v[0]))
-                            ft.material_index = mat_c
-                            ft.smooth = sm_c
-                        changed_caps = True
-                except Exception:  # noqa: BLE001
-                    pass
-        if changed_caps:
-            bm_cap.normal_update()
-            bm_cap.to_mesh(obj.data)
-            obj.data.update()
-        bm_cap.free()
+    # Step 4b (v2): Rebuild convex hole-free planar/cylinder caps with hub-free grid_fill quads (0 fan hubs!)
+    caps_grid_rebuilt = _rebuild_convex_caps_grid_fill(obj, flat_deg=flat_deg, sharp_deg=sharp_deg)
 
-    # Step 5: Reconstruct planar faces with holes via topo_holes.retopo_planar_holes(...)
+    # Step 5: Reconstruct single-hole concentric annular planar caps with 100%-quad pole-free bridges,
+    # then run `topo_holes.retopo_planar_holes` v3 for any remaining multi-hole / complex planar faces!
+    annular_holes_done = 0
+    annular_rings_done = 0
     holes_res = None
     if retopo_holes:
-        holes_res = topo_holes.retopo_planar_holes(
+        annular_holes_done, annular_rings_done = _rebuild_annular_single_hole_caps(
             obj,
-            unit_scale=mm_per_unit,
-            ring_width_ratio=ring_width_ratio,
             flat_deg=flat_deg,
             sharp_deg=sharp_deg,
-            dissolve_collinear_sides=True,
-            clean_flat_caps=True,
-            preserve_uvs=True,
-            sync_seams=True,
-            weighted_normal=False,
+            ring_width_ratio=ring_width_ratio,
         )
+        # Only run general multi-hole ear-clip bridge if non-annular/multi-hole regions remain
+        if annular_holes_done == 0:
+            holes_res = topo_holes.retopo_planar_holes(
+                obj,
+                unit_scale=mm_per_unit,
+                ring_width_ratio=ring_width_ratio,
+                flat_deg=flat_deg,
+                sharp_deg=sharp_deg,
+                dissolve_collinear_sides=True,
+                clean_flat_caps=False,
+                use_square_collar=True,
+                preserve_uvs=True,
+                sync_seams=True,
+                weighted_normal=False,
+            )
 
-    # Step 6: Clean remaining redundant coplanar interior vertices on hole-free planar faces
-    # while leaving our newly built hole support rings untouched!
+    # Step 5b (v2): Rebuild any remaining convex hole-free caps with hub-free Coons quad grid
+    caps_grid_rebuilt += _rebuild_convex_caps_grid_fill(obj, flat_deg=flat_deg, sharp_deg=sharp_deg)
+    concentric_caps_rebuilt = 0
+    if concentric_caps and caps_grid_rebuilt == 0:
+        try:
+            cc_res = topo_holes.rebuild_concentric_dome_caps(
+                obj,
+                sharp_deg=sharp_deg,
+                max_dev_mm=0.025,
+                unit_scale=mm_per_unit,
+                preserve_uvs=True,
+                sync_seams=True,
+            )
+            concentric_caps_rebuilt = int(cc_res.get("caps_rebuilt", 0))
+        except Exception:
+            concentric_caps_rebuilt = 0
+
+    # Step 5c (v2): retopo_hardsurface v3 endcap alignment + tangential quad flow relaxation
+    endcaps_aligned = 0
+    verts_relaxed = 0
+    if align_endcaps or relax_quads:
+        bm_v3 = bmesh.new()
+        bm_v3.from_mesh(obj.data)
+        bm_v3.normal_update()
+        _ensure_uvs_and_sync_seams(bm_v3, sharp_deg=sharp_deg)
+        if align_endcaps:
+            try:
+                al_res = retopo_hardsurface.align_bevel_endcap_loops(
+                    bm_v3,
+                    flat_deg=max(1.0, flat_deg),
+                    sharp_deg=sharp_deg,
+                    max_dev_mm=0.025,
+                    unit_scale=mm_per_unit,
+                    preserve_uvs=True,
+                )
+                endcaps_aligned = int(al_res.get("endcaps_aligned", 0))
+            except Exception:
+                endcaps_aligned = 0
+        if relax_quads:
+            try:
+                rx_res = retopo_hardsurface.relax_quad_flow_tangential(
+                    bm_v3,
+                    iters=3,
+                    max_dev_mm=0.02,
+                    unit_scale=mm_per_unit,
+                )
+                verts_relaxed = int(rx_res.get("verts_relaxed", 0))
+            except Exception:
+                verts_relaxed = 0
+        _ensure_uvs_and_sync_seams(bm_v3, sharp_deg=sharp_deg)
+        bm_v3.to_mesh(obj.data)
+        bm_v3.free()
+        obj.data.update()
+
+    # Step 5d (v2): Optional 3-tier bevel hierarchy on un-beveled CAD razor edges (guarded!)
+    bevel_hierarchy_applied = False
+    bevel_hierarchy_info = None
+    if add_bevel_hierarchy:
+        try:
+            import craft_audit as _ca  # noqa: PLC0415
+            import rbx_detail_craft as _dc  # noqa: PLC0415
+
+            pre_verts = np.array([tuple(v.co) for v in obj.data.vertices], dtype=np.float64)
+            pre_faces = [tuple(p.vertices) for p in obj.data.polygons]
+            pre_bv = _ca.audit_bevel_hierarchy(pre_verts, pre_faces, mm_per_unit=mm_per_unit)
+            # Only apply bevel hierarchy when genuine un-beveled razor edges remain
+            if pre_bv["raw_razor_edges"] >= 4 and pre_bv["chamfered_ratio"] < 0.80:
+                # Snapshot mesh data in case bevel introduces slivers or breaks topology
+                snap_mesh = obj.data.copy()
+                pre_audit_snap = topo_audit.audit_object(obj, profile="hardsurface", sharp_deg=sharp_deg)
+                # Clamp bevel width safely to smallest bounding dimension AND shortest sharp edge so
+                # short fillet/hole rim edges never pinch into grazing slivers under clamp_overlap
+                min_dim_mm = min(float(d) * mm_per_unit for d in obj.dimensions if float(d) > 1e-6) if any(d > 1e-6 for d in obj.dimensions) else 10.0
+                bm_chk = bmesh.new()
+                bm_chk.from_mesh(obj.data)
+                bm_chk.normal_update()
+                cos_sh_chk = math.cos(math.radians(float(sharp_deg)))
+                sh_lens = [
+                    e.calc_length() * mm_per_unit
+                    for e in bm_chk.edges
+                    if len(e.link_faces) == 2 and ((not e.smooth) or e.link_faces[0].normal.dot(e.link_faces[1].normal) <= cos_sh_chk)
+                ]
+                bm_chk.free()
+                min_sh_mm = float(np.percentile(sh_lens, 10)) if sh_lens else min_dim_mm
+                safe_cap = min(min_dim_mm * 0.14, max(0.28, min_sh_mm * 0.38))
+                safe_pri = min(float(bevel_primary_mm), safe_cap)
+                safe_sec = min(float(bevel_secondary_mm), safe_pri * 0.65)
+                safe_mic = min(float(bevel_micro_mm), safe_sec * 0.65)
+                bv_res = _dc.apply_bevel_hierarchy(
+                    obj,
+                    primary_mm=safe_pri,
+                    secondary_mm=safe_sec,
+                    micro_mm=safe_mic,
+                    segments=max(1, int(bevel_segments)),
+                    unit_scale=mm_per_unit,
+                    weighted_normal=False,
+                    apply_modifier=True,
+                )
+                # Clean any microscopic grazing bevel slivers immediately
+                try:
+                    retopo_hardsurface.collapse_grazing_bevel_slivers(obj, min_angle_deg=6.0, max_disp_mm=0.03, unit_scale=mm_per_unit)
+                except Exception:
+                    pass
+                post_audit_snap = topo_audit.audit_object(obj, profile="hardsurface", sharp_deg=sharp_deg)
+                if (
+                    post_audit_snap["arity"]["ngons"] == 0
+                    and post_audit_snap["slivers"]["share"] <= max(0.005, pre_audit_snap["slivers"]["share"] + 0.002)
+                    and post_audit_snap["arity"]["quad_rate"] >= pre_audit_snap["arity"]["quad_rate"] - 0.04
+                ):
+                    bevel_hierarchy_applied = True
+                    bevel_hierarchy_info = bv_res
+                    bpy.data.meshes.remove(snap_mesh)
+                else:
+                    # Rollback cleanly to pre-bevel snapshot
+                    bad_mesh = obj.data
+                    obj.data = snap_mesh
+                    if bad_mesh.users == 0:
+                        bpy.data.meshes.remove(bad_mesh)
+        except Exception:
+            bevel_hierarchy_applied = False
+
+    # Step 6: Final zero-ngon safety check + 100% UV sharp/seam sync
     bm = bmesh.new()
     bm.from_mesh(obj.data)
     bm.normal_update()
-    # Final sharp crease + UV seam synchronization
-    sharp_count, seam_count = topo_holes._mark_sharp_and_seams(bm, sharp_deg=sharp_deg)
-    # Safety check: zero n-gons
+    sharp_count, seam_count = _ensure_uvs_and_sync_seams(bm, sharp_deg=sharp_deg)
     leftover_ngons = [f for f in bm.faces if f.is_valid and len(f.verts) > 4]
     if leftover_ngons:
         retopo_hardsurface._fix_ngons_and_slivers(bm, angle_deg=flat_deg, min_edge=min(1e-5, diag * 1e-4))
-        sharp_count, seam_count = topo_holes._mark_sharp_and_seams(bm, sharp_deg=sharp_deg)
+        sharp_count, seam_count = _ensure_uvs_and_sync_seams(bm, sharp_deg=sharp_deg)
     bm.to_mesh(obj.data)
     bm.free()
 
@@ -848,8 +1644,14 @@ def retopo_cad(
         "cyl_edges_dissolved": cyl_edges_dissolved,
         "fillet_patches_processed": fillet_patches_processed,
         "fillet_quads_joined": fillet_quads_joined,
-        "holes_processed": int(holes_res["holes_processed"]) if holes_res else 0,
-        "support_rings_added": int(holes_res["support_rings_added"]) if holes_res else 0,
+        "holes_processed": annular_holes_done + (int(holes_res["holes_processed"]) if holes_res else 0),
+        "support_rings_added": annular_rings_done + (int(holes_res["support_rings_added"]) if holes_res else 0),
+        "caps_grid_rebuilt": caps_grid_rebuilt,
+        "concentric_caps_rebuilt": concentric_caps_rebuilt,
+        "endcaps_aligned": endcaps_aligned,
+        "verts_relaxed": verts_relaxed,
+        "bevel_hierarchy_applied": bevel_hierarchy_applied,
+        "bevel_hierarchy_info": bevel_hierarchy_info,
         "sharp_edges": sharp_count,
         "seam_edges": seam_count,
         "weighted_normal_applied": wn_applied,

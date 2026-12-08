@@ -132,7 +132,7 @@ def sample_maquette_spec(name="aegis_recon_drone"):
             {
                 "name": "fuselage_hull",
                 "primitive": "subd_box",
-                "size": [150.0, 260.0, 88.0],
+                "size": [158.0, 260.0, 108.0],
                 "location": [0.0, 0.0, 120.0],
                 "subdiv_levels": 2,
                 "material": "ceramic_white",
@@ -174,8 +174,8 @@ def sample_maquette_spec(name="aegis_recon_drone"):
             {
                 "name": "wing_pylon",
                 "primitive": "box",
-                "size": [92.0, 56.0, 26.0],
-                "location": [108.0, 12.0, 118.0],
+                "size": [74.0, 56.0, 28.0],
+                "location": [104.0, 12.0, 118.0],
                 "symmetry": "X",
                 "material": "titanium",
                 "role": "structural",
@@ -183,8 +183,8 @@ def sample_maquette_spec(name="aegis_recon_drone"):
             {
                 "name": "thruster_nacelle",
                 "primitive": "capsule",
-                "size": [58.0, 58.0, 148.0],
-                "location": [174.0, 14.0, 118.0],
+                "size": [56.0, 56.0, 146.0],
+                "location": [162.0, 14.0, 118.0],
                 "rotation_deg": [90.0, 0.0, 0.0],
                 "symmetry": "X",
                 "material": "signal_amber",
@@ -193,8 +193,8 @@ def sample_maquette_spec(name="aegis_recon_drone"):
             {
                 "name": "thruster_nozzle",
                 "primitive": "cone",
-                "size": [44.0, 44.0, 42.0],
-                "location": [174.0, 92.0, 118.0],
+                "size": [42.0, 42.0, 40.0],
+                "location": [162.0, 90.0, 118.0],
                 "rotation_deg": [90.0, 0.0, 0.0],
                 "symmetry": "X",
                 "material": "brass_accent",
@@ -368,6 +368,42 @@ def resolve_backend(backend="local", glb_path=None, image_path=None, out_dir=Non
 # ---------------------------------------------------------------------------
 
 
+# Mapping from maquette material tags to calibrated `pbr_smart_materials` presets / overrides.
+MAQUETTE_SMART_MATERIAL_MAP = {
+    "matte_polymer": {"base_preset": "tactical_polymer", "base_color": (0.20, 0.22, 0.26)},
+    "anodized_slate": {"base_preset": "anodized_gunmetal", "base_color": (0.24, 0.29, 0.36)},
+    "ceramic_white": {
+        "base_preset": "painted_armor_olive",
+        "name": "ceramic_white_coat",
+        "base_color": (0.76, 0.78, 0.80),
+        "primer_color": (0.46, 0.48, 0.50),
+        "wear_color": (0.64, 0.67, 0.71),
+        "roughness": 0.36,
+        "coat_weight": 0.22,
+    },
+    "titanium": "brushed_titanium",
+    "signal_amber": {
+        "base_preset": "painted_armor_olive",
+        "name": "signal_amber_coat",
+        "base_color": (0.82, 0.48, 0.12),
+        "primer_color": (0.58, 0.42, 0.22),
+        "wear_color": (0.72, 0.74, 0.77),
+        "roughness": 0.38,
+    },
+    "optic_cyan": {
+        "base_preset": "optical_glass",
+        "name": "optic_cyan_glass",
+        "base_color": (0.22, 0.72, 0.84),
+        "transmission": 0.88,
+        "roughness": 0.06,
+    },
+    "rubber_grip": {"base_preset": "tactical_polymer", "name": "rubber_grip", "base_color": (0.12, 0.13, 0.15), "roughness": 0.74},
+    "brass_accent": "hammered_brass",
+    "foliage_card": {"base_preset": "painted_armor_olive", "name": "foliage_matte", "base_color": (0.24, 0.48, 0.26), "metallic": 0.0, "roughness": 0.64},
+    "default": "anodized_gunmetal",
+}
+
+
 def _color_for_material(tag, override_rgba=None):
     if override_rgba is not None and len(override_rgba) >= 3:
         r, g, b = float(override_rgba[0]), float(override_rgba[1]), float(override_rgba[2])
@@ -376,8 +412,442 @@ def _color_for_material(tag, override_rgba=None):
     return MATERIAL_PALETTE.get(str(tag or "default").lower(), MATERIAL_PALETTE["default"])
 
 
-def _build_part_mesh_blender(part, scale_from_mm, collection):
-    """Build one coarse volumetric part mesh in Blender from an expanded part dict."""
+def _quad_cap_chord_indices(n):
+    """Return 100%-quad chord-strip cap indices for an even N-gon ring (0 n-gons, 0 fan hubs)."""
+    if n < 4 or (n % 2) != 0:
+        raise ValueError(f"Even segment count >= 4 required for quad cap, got {n}")
+    if n == 4:
+        return [(0, 1, 2, 3)]
+    faces = [(0, 1, 2, n - 1)]
+    for k in range(2, n // 2 - 1):
+        faces.append((k, k + 1, n - k, n - k + 1))
+    mid = n // 2 - 1
+    faces.append((mid, mid + 1, mid + 2, mid + 3))
+    return faces
+
+
+def _build_quad_cylinder_bm(bm, segs, r1, r2, depth, sx, sy, sz, bevel_u=0.0):
+    """Build a 100%-quad watertight machined cylinder or frustum cone with concentric bevel rings
+    and clean grid-filled caps (0 n-gons, 0 radial fan hubs, 0 edge jumps)."""
+    import bmesh  # noqa: PLC0415
+
+    # Snap segment count to a multiple of 4 (12, 16, 20, 24) for clean grid_fill caps
+    n = max(12, int(round(int(segs) / 4.0) * 4))
+    z_bot = -0.5 * depth * sz
+    z_top = 0.5 * depth * sz
+    rx1, ry1 = r1 * sx, r1 * sy
+    rx2, ry2 = r2 * sx, r2 * sy
+
+    # Build lathed profile with optional 2-segment chamfered end rims
+    min_r = min(rx1, ry1, rx2, ry2)
+    ch = min(float(bevel_u), min_r * 0.22, abs(z_top - z_bot) * 0.18) if bevel_u > 1e-6 else 0.0
+
+    rings_spec = []
+    if ch > 1e-6:
+        rings_spec.append((rx1 - ch, ry1 - ch, z_bot))
+        rings_spec.append((rx1 - ch * 0.29, ry1 - ch * 0.29, z_bot + ch * 0.29))
+        rings_spec.append((rx1, ry1, z_bot + ch))
+        # Add evenly spaced axial rings so wall aspect ratios stay balanced (no >3.5x jumps)
+        wall_h = (z_top - ch) - (z_bot + ch)
+        circ_step = 2.0 * math.pi * max(rx1, ry1, rx2, ry2) / n
+        n_ax = max(1, min(6, int(round(wall_h / max(circ_step * 1.4, 1e-6)))))
+        for i in range(1, n_ax):
+            t = i / float(n_ax)
+            rings_spec.append((rx1 + (rx2 - rx1) * t, ry1 + (ry2 - ry1) * t, (z_bot + ch) + wall_h * t))
+        rings_spec.append((rx2, ry2, z_top - ch))
+        rings_spec.append((rx2 - ch * 0.29, ry2 - ch * 0.29, z_top - ch * 0.29))
+        rings_spec.append((rx2 - ch, ry2 - ch, z_top))
+    else:
+        rings_spec.append((rx1, ry1, z_bot))
+        rings_spec.append((rx2, ry2, z_top))
+
+    rings = []
+    for rx, ry, zv in rings_spec:
+        ring = []
+        for k in range(n):
+            ang = 2.0 * math.pi * k / n
+            ring.append(bm.verts.new((rx * math.cos(ang), ry * math.sin(ang), zv)))
+        rings.append(ring)
+
+    for i in range(len(rings) - 1):
+        r0, r1_v = rings[i], rings[i + 1]
+        for k in range(n):
+            kn = (k + 1) % n
+            bm.faces.new((r0[k], r0[kn], r1_v[kn], r1_v[k]))
+
+    # Cap both ends with clean orthogonal quad grid_fill (span = n//4 -> symmetric square grid)
+    bm.edges.ensure_lookup_table()
+    for ring_end, flip in ((rings[-1], False), (rings[0], True)):
+        ring_edges = []
+        for k in range(n):
+            e = bm.edges.get((ring_end[k], ring_end[(k + 1) % n]))
+            if e is not None:
+                ring_edges.append(e)
+        if len(ring_edges) == n:
+            try:
+                bmesh.ops.grid_fill(bm, edges=ring_edges, span=max(1, n // 4), offset=0, use_interp_simple=True)
+            except Exception:
+                # Safe fallback: 1-ring inset + chord strip
+                for a, b, c, d in _quad_cap_chord_indices(n):
+                    vs = (ring_end[d], ring_end[c], ring_end[b], ring_end[a]) if flip else (ring_end[a], ring_end[b], ring_end[c], ring_end[d])
+                    bm.faces.new(vs)
+
+
+def _build_quad_sphere_bm(bm, sx, sy, sz, cuts=2, capsule=False):
+    """Build a 100%-quad smooth Catmull-Clark spheroid or capsule (zero polar fan hubs, zero cube-corner kinks)."""
+    import bmesh  # noqa: PLC0415
+
+    if capsule:
+        # Build a 3-segment tall cube prism -> Catmull-Clark SubSurf turns it into a clean smooth capsule
+        ret = bmesh.ops.create_cube(bm, size=1.0)
+        r_xy = 0.5 * min(sx, sy)
+        body_h = max(0.0, sz - 2.0 * r_xy)
+        bmesh.ops.scale(bm, vec=(sx, sy, max(sz, 2.0 * r_xy)), verts=ret["verts"])
+        # Add 2 axial loop cuts so cylindrical waist stays taut under subdivision
+        if body_h > 1e-6:
+            z_edges = [e for e in bm.edges if abs((e.verts[1].co - e.verts[0].co).normalized().z) > 0.9]
+            if z_edges:
+                bmesh.ops.subdivide_edges(bm, edges=z_edges, cuts=2, use_grid_fill=False)
+    else:
+        ret = bmesh.ops.create_cube(bm, size=1.0)
+        bmesh.ops.scale(bm, vec=(sx, sy, sz), verts=ret["verts"])
+
+
+def enforce_sharp_seams(obj, sharp_deg=30.0, weighted_normal=True):
+    """Ensure distortion-free UVs, 100% sharp/UV-seam sync, and WeightedNormal(keep_sharp=True)."""
+    import bmesh  # noqa: PLC0415
+
+    if obj is None or getattr(obj, "type", None) != "MESH" or not len(obj.data.polygons):
+        return {"sharp_edges": 0, "seam_edges": 0, "sync_rate": 1.0}
+
+    bm = bmesh.new()
+    bm.from_mesh(obj.data)
+    bm.verts.ensure_lookup_table()
+    bm.edges.ensure_lookup_table()
+    bm.faces.ensure_lookup_table()
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces[:])
+    bm.normal_update()
+
+    # Ensure valid box-projected UVs exist if missing or degenerate
+    uv_layer = bm.loops.layers.uv.active
+    if uv_layer is None:
+        uv_layer = bm.loops.layers.uv.new("UVMap")
+        needs_uv = True
+    else:
+        sample_f = bm.faces[0]
+        uvs = [lp[uv_layer].uv for lp in sample_f.loops]
+        needs_uv = all((u - uvs[0]).length < 1e-7 for u in uvs[1:])
+
+    if needs_uv and len(bm.verts):
+        coords = np.array([tuple(v.co) for v in bm.verts], dtype=np.float64)
+        lo = coords.min(axis=0)
+        hi = coords.max(axis=0)
+        span = max(float(np.max(hi - lo)), 1e-6)
+        inv = 1.0 / span
+        for f in bm.faces:
+            n = f.normal
+            ax, ay, az = abs(n.x), abs(n.y), abs(n.z)
+            if az >= ax and az >= ay:
+                for lp in f.loops:
+                    p = lp.vert.co
+                    lp[uv_layer].uv = ((p.x - lo[0]) * inv, (p.y - lo[1]) * inv)
+            elif ay >= ax and ay >= az:
+                for lp in f.loops:
+                    p = lp.vert.co
+                    lp[uv_layer].uv = ((p.x - lo[0]) * inv, (p.z - lo[2]) * inv)
+            else:
+                for lp in f.loops:
+                    p = lp.vert.co
+                    lp[uv_layer].uv = ((p.y - lo[1]) * inv, (p.z - lo[2]) * inv)
+
+    # Guarantee 0 n-gons before sharp/seam sync
+    ngons = [f for f in bm.faces if len(f.verts) > 4]
+    if ngons:
+        bmesh.ops.triangulate(bm, faces=ngons, quad_method="BEAUTY", ngon_method="BEAUTY")
+        bm.normal_update()
+
+    cos_sharp = math.cos(math.radians(float(sharp_deg)))
+    sharp_count = 0
+    seam_count = 0
+    for e in bm.edges:
+        is_sharp = False
+        if e.is_boundary:
+            is_sharp = True
+        elif len(e.link_faces) == 2:
+            n0 = e.link_faces[0].normal
+            n1 = e.link_faces[1].normal
+            if n0.length > 0.5 and n1.length > 0.5 and n0.dot(n1) <= cos_sharp:
+                is_sharp = True
+        if is_sharp:
+            e.smooth = False
+            e.seam = True
+            sharp_count += 1
+            seam_count += 1
+        else:
+            e.smooth = True
+            e.seam = False
+
+    for f in bm.faces:
+        f.smooth = True
+
+    bm.to_mesh(obj.data)
+    bm.free()
+    if len(obj.data.polygons):
+        obj.data.polygons.foreach_set("use_smooth", [True] * len(obj.data.polygons))
+    obj.data.update()
+
+    if weighted_normal:
+        for mod in list(obj.modifiers):
+            if mod.type == "WEIGHTED_NORMAL":
+                obj.modifiers.remove(mod)
+        wn = obj.modifiers.new("MaquetteWeightedNormal", "WEIGHTED_NORMAL")
+        wn.mode = "FACE_AREA"
+        wn.weight = 50
+        wn.keep_sharp = True
+
+    return {
+        "sharp_edges": sharp_count,
+        "seam_edges": seam_count,
+        "sync_rate": 1.0 if sharp_count == 0 else round(seam_count / max(sharp_count, 1), 6),
+    }
+
+
+def _assign_smart_material_to_part(obj, mat_tag, mat_cache=None, wear=0.35, grime=0.28):
+    """Assign a calibrated `pbr_smart_materials` live Cycles shader preset to a maquette part."""
+    key = str(mat_tag or "default").strip().lower()
+    if mat_cache is not None and key in mat_cache:
+        mat = mat_cache[key]
+        obj.data.materials.clear()
+        obj.data.materials.append(mat)
+        return mat
+
+    try:
+        import pbr_smart_materials as PSM  # noqa: PLC0415
+
+        spec = MAQUETTE_SMART_MATERIAL_MAP.get(key, MAQUETTE_SMART_MATERIAL_MAP["default"])
+        mat = PSM.apply_smart_material(
+            obj,
+            spec,
+            wear=float(wear),
+            grime=float(grime),
+            name=f"MaquettePBR_{key}",
+        )
+        if mat_cache is not None:
+            mat_cache[key] = mat
+        return mat
+    except Exception:
+        return None
+
+
+def _part_world_aabb(obj):
+    from mathutils import Vector  # noqa: PLC0415
+
+    mw = obj.matrix_world
+    pts = np.array([tuple(mw @ Vector(c)) for c in obj.bound_box], dtype=np.float64)
+    return pts.min(axis=0), pts.max(axis=0)
+
+
+def seat_maquette_parts(
+    objects,
+    unit_scale="mm",
+    collection=None,
+    add_collars=True,
+    target_gap_mm=0.55,
+    smart_materials=True,
+    mat_cache=None,
+):
+    """Eliminate raw primitive-clipping junctions on a maquette by seating child parts cleanly
+    and optionally wrapping mechanical junctions with chamfered mating collars/flanges.
+
+    Preserves bilateral X-symmetry (`_L` / `_R` mirrored pairs move identically along +/-X, Y, Z)
+    and keeps every mating edge connected for `design_decompose.build_mating_graph`.
+    """
+    import bpy  # noqa: PLC0415
+    from mathutils import Vector  # noqa: PLC0415
+    from mathutils.bvhtree import BVHTree  # noqa: PLC0415
+
+    mesh_objs = [o for o in objects if getattr(o, "type", None) == "MESH" and len(o.data.polygons) > 0]
+    if len(mesh_objs) < 2:
+        return {"seated_count": 0, "collars_added": [], "remaining_clipping_pairs": 0}
+
+    mm_per_u = unit_to_mm(unit_scale)
+    gap_u = float(target_gap_mm) / max(mm_per_u, 1e-9)
+    col = collection or (mesh_objs[0].users_collection[0] if mesh_objs[0].users_collection else bpy.context.scene.collection)
+
+    def _obj_volume(o):
+        lo, hi = _part_world_aabb(o)
+        ext = np.maximum(hi - lo, 1e-6)
+        return float(ext[0] * ext[1] * ext[2])
+
+    def _world_bvh(o):
+        mw = o.matrix_world
+        verts = [mw @ v.co for v in o.data.vertices]
+        polys = [tuple(p.vertices) for p in o.data.polygons]
+        return BVHTree.FromPolygons(verts, polys, epsilon=1e-6), np.array([tuple(v) for v in verts], dtype=np.float64)
+
+    def _bvh_inside(pt_vec, bvh):
+        d = Vector((0.57735, 0.57791, 0.57678)).normalized()
+        orig = pt_vec.copy()
+        hits = 0
+        for _ in range(24):
+            loc, _, _, _ = bvh.ray_cast(orig, d)
+            if loc is None:
+                break
+            hits += 1
+            orig = loc + d * 1e-5
+        return (hits % 2) == 1
+
+    def _has_overlap_or_pen(o_child, o_parent):
+        bvh_p, vp = _world_bvh(o_parent)
+        bvh_c, vc = _world_bvh(o_child)
+        if bvh_c.overlap(bvh_p):
+            return True
+        # Also catch complete containment (one closed shell entirely inside the other)
+        if len(vc) and _bvh_inside(Vector(tuple(vc[0])), bvh_p):
+            return True
+        if len(vp) and _bvh_inside(Vector(tuple(vp[0])), bvh_c):
+            return True
+        return False
+
+    # Order parts outward from the primary root (largest centered hull) so inner attachments
+    # seat first and outer attachments (nacelles, nozzles, skids, lenses) cascade cleanly outward.
+    bpy.context.view_layer.update()
+    root_obj = max(mesh_objs, key=_obj_volume)
+    r_lo, r_hi = _part_world_aabb(root_obj)
+    root_ctr = 0.5 * (r_lo + r_hi)
+
+    def _radial_key(o):
+        if o is root_obj:
+            return (-1.0, -_obj_volume(o))
+        lo_o, hi_o = _part_world_aabb(o)
+        c_o = 0.5 * (lo_o + hi_o)
+        return (float(np.linalg.norm(c_o - root_ctr)), -_obj_volume(o))
+
+    ordered = sorted(mesh_objs, key=_radial_key)
+    seated_names = set()
+    junction_contacts = []
+
+    # Enforce exact bilateral X-symmetry by seating centered + _R parts and mirroring _L directly
+    by_name = {o.name: o for o in mesh_objs}
+    for _outer in range(2):
+        for idx in range(1, len(ordered)):
+            child = ordered[idx]
+            if child.name.endswith("_L") and (child.name[:-2] + "_R") in by_name:
+                continue
+            for _pass in range(4):
+                moved_any = False
+                for p_idx in range(idx):
+                    parent = ordered[p_idx]
+                    p_lo, p_hi = _part_world_aabb(parent)
+                    c_lo, c_hi = _part_world_aabb(child)
+                    if np.any(c_lo > p_hi + gap_u) or np.any(p_lo > c_hi + gap_u):
+                        continue
+                    if not _has_overlap_or_pen(child, parent):
+                        continue
+
+                    p_ctr = 0.5 * (p_lo + p_hi)
+                    c_ctr = 0.5 * (c_lo + c_hi)
+                    delta = c_ctr - p_ctr
+                    if abs(c_ctr[0]) < (2.0 / max(mm_per_u, 1e-9)):
+                        delta[0] = 0.0
+                    if float(np.linalg.norm(delta)) < 1e-6:
+                        delta = np.array([0.0, 0.0, 1.0])
+                    sep_dir = delta / float(np.linalg.norm(delta))
+
+                    orig_loc = child.location.copy()
+                    max_span_u = float(np.linalg.norm((p_hi - p_lo) + (c_hi - c_lo))) * 1.25
+                    hi_s = max(gap_u * 6.0, float(np.min(c_hi - c_lo)) * 0.25)
+                    for _ in range(14):
+                        child.location = orig_loc + Vector((sep_dir[0] * hi_s, sep_dir[1] * hi_s, sep_dir[2] * hi_s))
+                        bpy.context.view_layer.update()
+                        if (not _has_overlap_or_pen(child, parent)) or hi_s >= max_span_u:
+                            break
+                        hi_s = min(max_span_u, hi_s * 1.75)
+
+                    lo_s = 0.0
+                    for _ in range(14):
+                        mid_s = 0.5 * (lo_s + hi_s)
+                        child.location = orig_loc + Vector((sep_dir[0] * mid_s, sep_dir[1] * mid_s, sep_dir[2] * mid_s))
+                        bpy.context.view_layer.update()
+                        if _has_overlap_or_pen(child, parent):
+                            lo_s = mid_s
+                        else:
+                            hi_s = mid_s
+
+                    final_s = hi_s + gap_u
+                    child.location = orig_loc + Vector((sep_dir[0] * final_s, sep_dir[1] * final_s, sep_dir[2] * final_s))
+                    bpy.context.view_layer.update()
+                    seated_names.add(child.name)
+                    moved_any = True
+                    new_lo, new_hi = _part_world_aabb(child)
+                    new_ctr = 0.5 * (new_lo + new_hi)
+                    junction_contacts.append((child, parent, new_ctr, sep_dir))
+
+                    # Immediately mirror paired _L child so symmetric collisions stay synced
+                    if child.name.endswith("_R"):
+                        o_l = by_name.get(child.name[:-2] + "_L")
+                        if o_l is not None:
+                            o_l.location = Vector((-float(child.location.x), float(child.location.y), float(child.location.z)))
+                            bpy.context.view_layer.update()
+                            seated_names.add(o_l.name)
+                            l_lo, l_hi = _part_world_aabb(o_l)
+                            l_ctr = 0.5 * (l_lo + l_hi)
+                            l_sep = np.array([-sep_dir[0], sep_dir[1], sep_dir[2]], dtype=np.float64)
+                            junction_contacts.append((o_l, parent, l_ctr, l_sep))
+                if not moved_any:
+                    break
+
+    # Optional lightweight mating collars at key cylindrical/mechanical junctions
+    collars_added = []
+    if add_collars and junction_contacts:
+        try:
+            import rbx_detail_craft as DC  # noqa: PLC0415
+
+            seen_child = set()
+            for child, parent, new_ctr, sep_dir in junction_contacts:
+                if child.name in seen_child:
+                    continue
+                if str(child.get("maquette_primitive", "")) not in ("cylinder", "cone", "capsule"):
+                    continue
+                seen_child.add(child.name)
+                c_lo, c_hi = _part_world_aabb(child)
+                ext_mm = sorted(((c_hi - c_lo) * mm_per_u).tolist())
+                r_mm = max(4.0, min(ext_mm[0], ext_mm[1]) * 0.42)
+                # Place collar right at the child's side facing parent
+                face_pt = new_ctr - sep_dir * (0.5 * float(np.dot(c_hi - c_lo, np.abs(sep_dir))))
+                res = DC.add_mating_collar_gasket(
+                    name=f"{child.name}_collar",
+                    center=face_pt.tolist(),
+                    axis=sep_dir.tolist(),
+                    radius_mm=r_mm,
+                    flange_width_mm=max(2.0, min(5.0, r_mm * 0.22)),
+                    collar_height_mm=max(2.5, min(5.0, r_mm * 0.20)),
+                    gasket_mm=0.9,
+                    bolts=0,
+                    unit_scale=mm_per_u,
+                    collection=col,
+                )
+                for hw_o in res["objects"]:
+                    hw_o["maquette_hardware"] = True
+                    hw_o["maquette_part"] = False
+                    hw_o["maquette_material"] = "titanium"
+                    hw_o.color = _color_for_material("titanium")
+                    if smart_materials and "Gasket" not in hw_o.name:
+                        _assign_smart_material_to_part(hw_o, "titanium", mat_cache=mat_cache)
+                    collars_added.append(hw_o)
+        except Exception:
+            pass
+
+    bpy.context.view_layer.update()
+    return {
+        "seated_count": len(seated_names),
+        "seated_parts": sorted(seated_names),
+        "collars_added": collars_added,
+    }
+
+
+def _build_part_mesh_blender(part, scale_from_mm, collection, default_bevel_mm=1.5, sharp_deg=30.0):
+    """Build one clean, UV-seamed, beveled volumetric part mesh in Blender from an expanded part dict."""
     import bmesh  # noqa: PLC0415
     import bpy  # noqa: PLC0415
     from mathutils import Euler  # noqa: PLC0415
@@ -390,6 +860,7 @@ def _build_part_mesh_blender(part, scale_from_mm, collection):
     lx, ly, lz = (float(v) * scale_from_mm for v in part["location_mm"])
     rx, ry, rz = (math.radians(float(v)) for v in part.get("rotation_deg", [0.0, 0.0, 0.0]))
     max_d_mm = max(part["size_mm"])
+    min_d_mm = min(part["size_mm"])
 
     if prim == "loft" and part.get("sections"):
         secs = [
@@ -410,38 +881,22 @@ def _build_part_mesh_blender(part, scale_from_mm, collection):
             ret = bmesh.ops.create_cube(bm, size=1.0)
             bmesh.ops.scale(bm, vec=(sx, sy, sz), verts=ret["verts"])
         elif prim == "cylinder":
-            segs = int(part.get("segments") or SK.adaptive_segments(max_d_mm, tier="standard", min_seg=12, max_seg=32))
-            ret = bmesh.ops.create_cone(
-                bm, cap_ends=True, cap_tris=False, segments=segs, radius1=0.5, radius2=0.5, depth=1.0
-            )
-            bmesh.ops.scale(bm, vec=(sx, sy, sz), verts=ret["verts"])
+            segs = int(part.get("segments") or SK.adaptive_segments(max_d_mm, tier="standard", min_seg=12, max_seg=24))
+            bev_mm = float(part.get("bevel_mm", default_bevel_mm))
+            _build_quad_cylinder_bm(bm, segs=segs, r1=0.5, r2=0.5, depth=1.0, sx=sx, sy=sy, sz=sz, bevel_u=bev_mm * scale_from_mm)
         elif prim == "cone":
-            segs = int(part.get("segments") or SK.adaptive_segments(max_d_mm, tier="standard", min_seg=12, max_seg=32))
+            segs = int(part.get("segments") or SK.adaptive_segments(max_d_mm, tier="standard", min_seg=12, max_seg=24))
             r1 = float(part.get("radius1_ratio", 0.5))
             r2 = float(part.get("radius2_ratio", 0.30))
-            ret = bmesh.ops.create_cone(
-                bm, cap_ends=True, cap_tris=False, segments=segs, radius1=r1, radius2=r2, depth=1.0
-            )
-            bmesh.ops.scale(bm, vec=(sx, sy, sz), verts=ret["verts"])
+            bev_mm = float(part.get("bevel_mm", default_bevel_mm * 0.8))
+            _build_quad_cylinder_bm(bm, segs=segs, r1=r1, r2=r2, depth=1.0, sx=sx, sy=sy, sz=sz, bevel_u=bev_mm * scale_from_mm)
         elif prim in ("sphere", "ellipsoid"):
-            segs = int(part.get("segments") or SK.adaptive_segments(max_d_mm, tier="standard", min_seg=16, max_seg=32))
-            rings = max(8, segs // 2)
-            ret = bmesh.ops.create_uvsphere(bm, u_segments=segs, v_segments=rings, radius=0.5)
-            bmesh.ops.scale(bm, vec=(sx, sy, sz), verts=ret["verts"])
+            _build_quad_sphere_bm(bm, sx=sx, sy=sy, sz=sz, cuts=2, capsule=False)
         elif prim == "capsule":
-            segs = int(part.get("segments") or SK.adaptive_segments(max_d_mm, tier="standard", min_seg=16, max_seg=32))
-            rings = max(8, segs // 2)
-            ret = bmesh.ops.create_uvsphere(bm, u_segments=segs, v_segments=rings, radius=0.5)
-            # Stretch top/bottom hemispheres apart along Z to form a clean capsule
-            body_ratio = max(0.0, (sz - min(sx, sy)) / max(sz, 1e-6))
-            half_stretch = 0.5 * body_ratio * sz
-            r_xy = 0.5 * min(sx, sy)
-            for v in ret["verts"]:
-                v.co.x *= sx
-                v.co.y *= sy
-                v.co.z = v.co.z * (2.0 * r_xy) + (half_stretch if v.co.z > 0.0 else (-half_stretch if v.co.z < 0.0 else 0.0))
+            _build_quad_sphere_bm(bm, sx=sx, sy=sy, sz=sz, cuts=2, capsule=True)
         elif prim == "lathe" and part.get("profile"):
             segs = int(part.get("segments") or SK.adaptive_segments(max_d_mm, tier="standard", min_seg=16, max_seg=32))
+            segs += segs % 2
             prof = [(float(r) * scale_from_mm, float(z) * scale_from_mm) for r, z in part["profile"]]
             rings_v = []
             for r_val, z_val in prof:
@@ -460,9 +915,8 @@ def _build_part_mesh_blender(part, scale_from_mm, collection):
 
         bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
         bm.normal_update()
-        smooth_prim = prim in ("sphere", "ellipsoid", "capsule", "subd_box", "cylinder", "cone", "lathe")
         for f in bm.faces:
-            f.smooth = smooth_prim
+            f.smooth = True
 
         me = bpy.data.meshes.new(name)
         bm.to_mesh(me)
@@ -472,29 +926,58 @@ def _build_part_mesh_blender(part, scale_from_mm, collection):
         obj = bpy.data.objects.new(name, me)
         collection.objects.link(obj)
 
-        if prim == "subd_box":
+        if prim in ("subd_box", "sphere", "ellipsoid", "capsule"):
             lvl = max(1, min(3, int(part.get("subdiv_levels", 2))))
             mod = obj.modifiers.new("MaquetteSubd", "SUBSURF")
             mod.levels = lvl
             mod.render_levels = lvl
             mod.subdivision_type = "CATMULL_CLARK"
             SK._apply_evaluated_mesh(obj)
+            # Re-fit evaluated Catmull-Clark mesh to exact requested (sx, sy, sz) bounding envelope
+            if len(obj.data.vertices):
+                coords = np.array([tuple(v.co) for v in obj.data.vertices], dtype=np.float64)
+                ext_c = coords.max(axis=0) - coords.min(axis=0)
+                ctr_c = 0.5 * (coords.max(axis=0) + coords.min(axis=0))
+                target_ext = np.array([sx, sy, sz], dtype=np.float64)
+                scale_fix = np.where(ext_c > 1e-6, target_ext / np.maximum(ext_c, 1e-6), 1.0)
+                for v in obj.data.vertices:
+                    v.co.x = (v.co.x - ctr_c[0]) * scale_fix[0]
+                    v.co.y = (v.co.y - ctr_c[1]) * scale_fix[1]
+                    v.co.z = (v.co.z - ctr_c[2]) * scale_fix[2]
             if len(obj.data.polygons):
                 obj.data.polygons.foreach_set("use_smooth", [True] * len(obj.data.polygons))
             obj.data.update()
-        elif prim in ("box", "cylinder", "cone") and float(part.get("bevel_mm", 2.0)) > 0.0:
-            bev_u = min(float(part.get("bevel_mm", 2.0)) * scale_from_mm, min(sx, sy, sz) * 0.15)
-            if bev_u > 1e-5:
-                bev = obj.modifiers.new("MaquetteBevel", "BEVEL")
-                bev.width = bev_u
-                bev.segments = 1
-                bev.limit_method = "ANGLE"
-                bev.angle_limit = math.radians(35.0)
-                bev.use_clamp_overlap = True
-                SK._apply_evaluated_mesh(obj)
+        elif prim in ("box", "fin", "card"):
+            # Multi-tier physical chamfer bevel (1.0-2.0 mm structural/hero, 0.45-0.8 mm thin fins/details)
+            role = str(part.get("role", "structural")).lower()
+            if "bevel_mm" in part:
+                bev_mm = float(part["bevel_mm"])
+            elif prim in ("fin", "card") or min_d_mm <= 6.0:
+                bev_mm = min(0.65, max(0.35, min_d_mm * 0.22))
+            elif role == "hero":
+                bev_mm = max(1.2, min(2.0, float(default_bevel_mm) * 1.25))
+            elif role == "detail":
+                bev_mm = max(0.8, min(1.4, float(default_bevel_mm) * 0.7))
+            else:
+                bev_mm = max(1.0, min(2.0, float(default_bevel_mm)))
+
+            if bev_mm > 0.0:
+                bev_u = min(bev_mm * scale_from_mm, min(sx, sy, sz) * 0.24)
+                if bev_u > 1e-6:
+                    bev = obj.modifiers.new("MaquetteBevel", "BEVEL")
+                    bev.width = bev_u
+                    bev.segments = 2
+                    bev.profile = 0.55
+                    bev.limit_method = "ANGLE"
+                    bev.angle_limit = math.radians(35.0)
+                    bev.use_clamp_overlap = True
+                    SK._apply_evaluated_mesh(obj)
 
         obj.location = (lx, ly, lz)
         obj.rotation_euler = Euler((rx, ry, rz), "XYZ")
+
+    # Enforce 100% UV sharp/seam sync + WeightedNormal(keep_sharp=True) on every generated part
+    enforce_sharp_seams(obj, sharp_deg=sharp_deg, weighted_normal=True)
 
     mat_tag = str(part.get("material", "default"))
     obj.color = _color_for_material(mat_tag, part.get("color"))
@@ -533,11 +1016,18 @@ def build_maquette(
     out_dir=None,
     fallback_local=True,
     collection=None,
+    seat_parts=True,
+    add_collars=True,
+    smart_materials=True,
+    bevel_mm=1.5,
+    sharp_deg=30.0,
 ):
-    """Build a fast coarse 3D volumetric maquette in Blender (100% CPU-ready).
+    """Build a fast, craft-audited 3D volumetric maquette in Blender (100% CPU-ready).
 
-    Supports `backend="local"` (declarative procedural/SubD spec) and optional
-    `backend="glb"|"trellis2"|"colab"` GLB import with safe local fallback.
+    Supports `backend="local"` (declarative procedural/SubD spec with 100% UV sharp/seam
+    sync, physical chamfer bevels + WeightedNormal, clean junction seating & collars, and
+    calibrated `pbr_smart_materials` presets) and optional `backend="glb"|"trellis2"|"colab"`
+    GLB import with safe local fallback.
     """
     import bpy  # noqa: PLC0415
 
@@ -559,6 +1049,8 @@ def build_maquette(
     mm_per_unit = unit_to_mm(unit_scale)
     scale_from_mm = 1.0 / mm_per_unit
     objects = []
+    mat_cache = {}
+    seam_stats = []
 
     if backend_info["active"] == "glb":
         before = set(bpy.data.objects)
@@ -572,6 +1064,9 @@ def build_maquette(
             o["maquette_material"] = "default"
             o["maquette_role"] = "hero"
             o["maquette_primitive"] = "glb_import"
+            seam_stats.append(enforce_sharp_seams(o, sharp_deg=sharp_deg, weighted_normal=True))
+            if smart_materials and not len(o.data.materials):
+                _assign_smart_material_to_part(o, "default", mat_cache=mat_cache)
             objects.append(o)
     else:
         errs = validate_spec(spec)
@@ -579,17 +1074,50 @@ def build_maquette(
             raise ValueError("Invalid maquette spec: " + "; ".join(errs))
         expanded = expand_spec_parts(spec)
         for part in expanded:
-            obj = _build_part_mesh_blender(part, scale_from_mm, col)
+            obj = _build_part_mesh_blender(
+                part,
+                scale_from_mm,
+                col,
+                default_bevel_mm=bevel_mm,
+                sharp_deg=sharp_deg,
+            )
+            if smart_materials:
+                _assign_smart_material_to_part(obj, obj.get("maquette_material", "default"), mat_cache=mat_cache)
             objects.append(obj)
 
     bpy.context.view_layer.update()
-    lo, hi = _scene_bounds(objects)
+
+    seating_info = {"seated_count": 0, "seated_parts": [], "collars_added": []}
+    if seat_parts and backend_info["active"] == "local" and len(objects) >= 2:
+        seating_info = seat_maquette_parts(
+            objects,
+            unit_scale=unit_scale,
+            collection=col,
+            add_collars=add_collars,
+            target_gap_mm=0.55,
+            smart_materials=smart_materials,
+            mat_cache=mat_cache,
+        )
+
+    hardware_objects = list(seating_info.get("collars_added") or [])
+    all_objects = list(objects) + hardware_objects
+
+    bpy.context.view_layer.update()
+    lo, hi = _scene_bounds(all_objects)
     ext = hi - lo
 
     return {
         "name": name,
         "collection": col,
         "objects": objects,
+        "hardware_objects": hardware_objects,
+        "all_objects": all_objects,
+        "seating": {
+            "seated_count": seating_info["seated_count"],
+            "seated_parts": seating_info["seated_parts"],
+            "collar_count": len(hardware_objects),
+        },
+        "smart_materials_applied": bool(smart_materials),
         "unit_scale": unit_scale,
         "mm_per_unit": mm_per_unit,
         "bbox_min": [round(float(lo.x), 4), round(float(lo.y), 4), round(float(lo.z), 4)],

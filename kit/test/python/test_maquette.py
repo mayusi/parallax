@@ -105,11 +105,14 @@ import bpy
 
 ROOT = sys.argv[sys.argv.index("--") + 1]
 OUT_DIR = sys.argv[sys.argv.index("--") + 2]
+sys.path.insert(0, os.path.join(ROOT, "kit", "blender"))
 sys.path.insert(0, os.path.join(ROOT, "kit", "gen"))
 sys.path.insert(0, os.path.join(ROOT, "kit", "tools"))
 
+import craft_audit as CA
 import design_decompose as DD
 import maquette as MQ
+import topo_audit as TA
 
 bpy.ops.wm.read_factory_settings(use_empty=True)
 spec = MQ.sample_maquette_spec("aegis_recon_drone")
@@ -125,6 +128,17 @@ rendered = MQ.render_maquette_views(
 manifest = DD.decompose_blender_objects(built["objects"], name=built["name"], unit_scale="mm")
 written = DD.write_manifest_and_brief(manifest, OUT_DIR)
 
+ngons = 0
+slivers = 0
+min_sync = 1.0
+for o in built["objects"]:
+    ta = TA.audit_object(o)
+    ngons += int(ta["arity"]["ngons"])
+    slivers += int(ta["slivers"]["count"])
+    min_sync = min(min_sync, float(ta["sharp_seam"]["sync_rate"]))
+craft = CA.audit_asset_craft(built["objects"], unit_scale="mm", profile="hardsurface")
+smart_mat_parts = sum(1 for o in built["objects"] if o.data.materials and o.data.materials[0] is not None)
+
 with open(os.path.join(OUT_DIR, "test_result.json"), "w", encoding="utf-8") as fh:
     json.dump(
         {
@@ -135,6 +149,18 @@ with open(os.path.join(OUT_DIR, "test_result.json"), "w", encoding="utf-8") as f
             "manifest_symmetry": manifest["symmetry"],
             "manifest_routes": manifest["route_summary"],
             "written": written,
+            "topo": {
+                "total_ngons": ngons,
+                "total_slivers": slivers,
+                "min_sharp_seam_sync": round(min_sync, 6),
+            },
+            "craft": {
+                "craft_score": float(craft["craft_score"]),
+                "grade": craft["grade"],
+                "junction_raw_clipping_pairs": len(craft["pillars"]["junction_craft"]["raw_clipping_pairs"]),
+                "surface_score": float(craft["pillars"]["surface_storytelling"]["score"]),
+            },
+            "smart_material_parts": smart_mat_parts,
         },
         fh,
         indent=2,
@@ -184,6 +210,15 @@ class TestMaquetteBlender(unittest.TestCase):
             self.assertGreaterEqual(res["manifest_routes"]["cards"], 2)
             self.assertTrue(os.path.isfile(res["written"]["manifest_json"]))
             self.assertTrue(os.path.isfile(res["written"]["brief_md"]))
+
+            # Flow 1 craft upgrade gates: 100% sharp/seam sync, 0 n-gons/slivers, 0 raw clipping pairs, smart PBR & A- craft!
+            self.assertEqual(res["topo"]["total_ngons"], 0)
+            self.assertEqual(res["topo"]["total_slivers"], 0)
+            self.assertGreaterEqual(res["topo"]["min_sharp_seam_sync"], 0.999)
+            self.assertEqual(res["craft"]["junction_raw_clipping_pairs"], 0)
+            self.assertGreaterEqual(res["craft"]["craft_score"], 85.0, res["craft"])
+            self.assertGreaterEqual(res["craft"]["surface_score"], 80.0, res["craft"])
+            self.assertEqual(res["smart_material_parts"], res["part_count"])
 
 
 if __name__ == "__main__":
