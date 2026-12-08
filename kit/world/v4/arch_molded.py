@@ -65,6 +65,38 @@ class _BMGroup:
                 clamp_overlap=True,
             )
 
+    def box_local(
+        self,
+        x0: float,
+        x1: float,
+        y0: float,
+        y1: float,
+        z0: float,
+        z1: float,
+        xform,
+        bevel: float = 0.0,
+    ):
+        import bmesh
+        from mathutils import Matrix
+
+        sx, sy, sz = abs(x1 - x0), abs(y1 - y0), abs(z1 - z0)
+        if sx < 1e-4 or sy < 1e-4 or sz < 1e-4:
+            return
+        cx, cy, cz = 0.5 * (x0 + x1), 0.5 * (y0 + y1), 0.5 * (z0 + z1)
+        m = xform @ Matrix.Translation((cx, cy, cz)) @ Matrix.Diagonal((sx, sy, sz, 1.0))
+        ret = bmesh.ops.create_cube(self.bm, size=1.0, matrix=m)
+        if bevel > 0.002:
+            verts = set(ret["verts"])
+            edges = [e for e in self.bm.edges if e.verts[0] in verts and e.verts[1] in verts]
+            bmesh.ops.bevel(
+                self.bm,
+                geom=edges,
+                offset=min(bevel, min(sx, sy, sz) * 0.22),
+                segments=2,
+                affect="EDGES",
+                clamp_overlap=True,
+            )
+
     def cyl_z(self, cx: float, cy: float, z0: float, z1: float, r: float, segs: int = 12):
         import bmesh
         from mathutils import Matrix
@@ -421,17 +453,25 @@ def build_molded_building(
                         rz0, rz1 = z_bot + 0.05, z_bot + 2.15
                         seg(u0 - 0.35, u1 + 0.35, rz1 - 0.10, rz1 + 0.06, -0.82, -0.68, "iron", bevel=0.02)
                         seg(u0 - 0.35, u1 + 0.35, rz0, rz0 + 0.10, -0.82, -0.68, "iron", bevel=0.02)
-                        # Side returns into masonry
-                        seg(u0 - 0.35, u0 - 0.22, rz1 - 0.10, rz1 + 0.06, -0.82, 0.05, "iron")
-                        seg(u1 + 0.22, u1 + 0.35, rz1 - 0.10, rz1 + 0.06, -0.82, 0.05, "iron")
-                        seg(u0 - 0.35, u0 - 0.22, rz0, rz0 + 0.10, -0.82, 0.05, "iron")
-                        seg(u1 + 0.22, u1 + 0.35, rz0, rz0 + 0.10, -0.82, 0.05, "iron")
+                        # Side returns anchored cleanly into masonry with forged wall flange plates
+                        seg(u0 - 0.35, u0 - 0.22, rz1 - 0.10, rz1 + 0.06, -0.82, 0.08, "iron")
+                        seg(u1 + 0.22, u1 + 0.35, rz1 - 0.10, rz1 + 0.06, -0.82, 0.08, "iron")
+                        seg(u0 - 0.35, u0 - 0.22, rz0, rz0 + 0.10, -0.82, 0.08, "iron")
+                        seg(u1 + 0.22, u1 + 0.35, rz0, rz0 + 0.10, -0.82, 0.08, "iron")
+                        # Side return intermediate vertical balusters
+                        seg(u0 - 0.32, u0 - 0.25, rz0, rz1, -0.45, -0.39, "iron")
+                        seg(u1 + 0.25, u1 + 0.32, rz0, rz1, -0.45, -0.39, "iron")
+                        # Wall-mounting flange plates flush on brick (bottom flanges sit cleanly atop stone sill)
+                        seg(u0 - 0.44, u0 - 0.13, rz1 - 0.20, rz1 + 0.16, -0.07, 0.04, "iron", bevel=0.015)
+                        seg(u1 + 0.13, u1 + 0.44, rz1 - 0.20, rz1 + 0.16, -0.07, 0.04, "iron", bevel=0.015)
+                        seg(u0 - 0.44, u0 - 0.13, rz0 + 0.01, rz0 + 0.26, -0.07, 0.04, "iron", bevel=0.015)
+                        seg(u1 + 0.13, u1 + 0.44, rz0 + 0.01, rz0 + 0.26, -0.07, 0.04, "iron", bevel=0.015)
                         n_bal = max(4, int(round((u1 - u0) / 0.62)))
                         for bk in range(n_bal + 1):
                             bu = u0 - 0.28 + (u1 - u0 + 0.56) * (bk / n_bal)
                             seg(bu - 0.04, bu + 0.04, rz0, rz1, -0.78, -0.72, "iron")
                 else:
-                    # REAL PUNCHED DOORWAY: threshold sill + overhead transom + HINGED WOOD-AND-GLASS DOOR AJAR 38°!
+                    # REAL PUNCHED DOORWAY: threshold sill + overhead transom + HINGED WOOD-AND-GLASS DOOR AJAR 42°!
                     seg(u0 - 0.15, u1 + 0.15, fz0 - 0.02, fz0 + 0.15, -0.15, WT + 0.10, "plinth", bevel=0.02)
                     # Transom bar & transom glass at top 1.8 studs of doorway
                     door_h = min(8.2, (z_top - z_bot) - 1.7)
@@ -447,9 +487,12 @@ def build_molded_building(
                         "z_base": z_bot,
                     })
                     if hero_detail and axis == "X" and facade == "front":
-                        # Build a separate hinged open door sub-assembly (pivoting inward 42 deg around left jamb u0!)
+                        # Build a separate hinged open door sub-assembly pivoting inward 42 deg around true left-jamb hinge axis
+                        hinge_x = u0 + ft + 0.02
+                        hinge_y = p_outer + inward * 0.88
+                        hinge_z0 = z_bot + 0.15
                         door_empty = bpy.data.objects.new(f"{name}_HingedDoor_{fl}", None)
-                        door_empty.location = (u0 + ft, p_outer + inward * 0.72, z_bot + 0.15)
+                        door_empty.location = (hinge_x, hinge_y, hinge_z0)
                         door_empty.rotation_euler = (0.0, 0.0, math.radians(42.0))
                         collection.objects.link(door_empty)
                         door_empty.parent = root
@@ -458,21 +501,32 @@ def build_molded_building(
                         dg_w = _BMGroup(f"{name}_DoorLeafWood_{fl}", mats["wood_dark"])
                         dg_b = _BMGroup(f"{name}_DoorLeafBrass_{fl}", mats["brass"])
                         dg_g = _BMGroup(f"{name}_DoorLeafGlass_{fl}", mats["glass"])
-                        # Stiles, bottom rail, kick panel, top rail, mid rail
-                        dg_w.box(0.0, 0.52, -0.16, 0.16, 0.0, dh, bevel=0.025)
-                        dg_w.box(dw - 0.52, dw, -0.16, 0.16, 0.0, dh, bevel=0.025)
-                        dg_w.box(0.50, dw - 0.50, -0.16, 0.16, 0.0, 2.35, bevel=0.025)
-                        dg_w.box(0.50, dw - 0.50, -0.16, 0.16, dh - 0.55, dh, bevel=0.025)
-                        dg_w.box(0.50, dw - 0.50, -0.12, 0.12, 4.95, 5.15, bevel=0.015)
+                        # Stiles, bottom rail, kick panel, top rail, mid rail (inward face aligned to hinge axis y=0.02)
+                        dg_w.box(0.02, 0.54, -0.30, 0.02, 0.0, dh, bevel=0.025)
+                        dg_w.box(dw - 0.52, dw, -0.30, 0.02, 0.0, dh, bevel=0.025)
+                        dg_w.box(0.52, dw - 0.50, -0.30, 0.02, 0.0, 2.35, bevel=0.025)
+                        dg_w.box(0.52, dw - 0.50, -0.30, 0.02, dh - 0.55, dh, bevel=0.025)
+                        dg_w.box(0.52, dw - 0.50, -0.26, -0.02, 4.95, 5.15, bevel=0.015)
+                        # Brass butt-hinge barrels (with ball-tip finials) & mortise leaves connecting door leaf to left jamb
+                        for hz in (1.05, 0.5 * dh, dh - 0.85):
+                            wz = hinge_z0 + hz
+                            # Stationary hinge barrel + top/bottom finials + jamb leaf plate mounted on left jamb
+                            g["brass"].cyl_z(hinge_x, hinge_y, wz - 0.24, wz + 0.24, 0.055, segs=12)
+                            g["brass"].cyl_z(hinge_x, hinge_y, wz + 0.24, wz + 0.30, 0.068, segs=10)
+                            g["brass"].cyl_z(hinge_x, hinge_y, wz - 0.30, wz - 0.24, 0.068, segs=10)
+                            g["brass"].box(u0 + ft - 0.02, hinge_x + 0.01, hinge_y - 0.26, hinge_y + 0.02, wz - 0.22, wz + 0.22, bevel=0.008)
+                            # Rotating door-side brass hinge leaf wrapping onto left stile
+                            dg_b.box(-0.01, 0.18, -0.03, 0.04, hz - 0.22, hz + 0.22, bevel=0.008)
+                            dg_b.box(-0.01, 0.04, -0.24, 0.03, hz - 0.22, hz + 0.22, bevel=0.008)
                         # Brass kickplate & curved vertical brass push/pull handles on BOTH faces!
-                        dg_b.box(0.18, dw - 0.18, -0.19, -0.16, 0.05, 0.78, bevel=0.01)
-                        dg_b.box(0.18, dw - 0.18, 0.16, 0.19, 0.05, 0.78, bevel=0.01)
-                        for side_y in (-0.34, 0.34):
+                        dg_b.box(0.20, dw - 0.18, -0.33, -0.30, 0.05, 0.78, bevel=0.01)
+                        dg_b.box(0.20, dw - 0.18, 0.02, 0.05, 0.05, 0.78, bevel=0.01)
+                        for side_y in (-0.48, 0.20):
                             dg_b.cyl_z(dw - 0.30, side_y, 3.05, 4.35, 0.06, segs=10)
-                            dg_b.box(dw - 0.36, dw - 0.24, min(0.0, side_y), max(0.0, side_y), 3.15, 3.27)
-                            dg_b.box(dw - 0.36, dw - 0.24, min(0.0, side_y), max(0.0, side_y), 4.13, 4.25)
+                            dg_b.box(dw - 0.36, dw - 0.24, min(-0.14, side_y), max(-0.14, side_y), 3.15, 3.27)
+                            dg_b.box(dw - 0.36, dw - 0.24, min(-0.14, side_y), max(-0.14, side_y), 4.13, 4.25)
                         # Door clear glass upper pane
-                        dg_g.box(0.48, dw - 0.48, -0.04, 0.04, 2.32, dh - 0.52)
+                        dg_g.box(0.50, dw - 0.48, -0.18, -0.10, 2.32, dh - 0.52)
                         for sub_g in (dg_w, dg_b, dg_g):
                             o = sub_g.finalize(collection, parent_empty=door_empty)
                             if o:
@@ -516,18 +570,34 @@ def build_molded_building(
             # Pilaster base & capital plinths
             g["cornice"].box(px - 0.78, px + 0.78, py - 0.78, py + 0.78, PLINTH, PLINTH + 1.1, bevel=0.05)
             g["cornice"].box(px - 0.78, px + 0.78, py - 0.78, py + 0.78, TOTAL_H - 1.55, TOTAL_H - 0.8, bevel=0.05)
-    # Curved elbow metal rain downspouts near front-left and rear-right corners!
+    # Curved elbow metal rain downspouts near front-left and rear-right corners with iron wall-mounting collar straps!
     if hero_detail:
         for dx, dy in ((-W / 2 - 0.26, -D / 2 + 1.8), (W / 2 + 0.26, D / 2 - 1.8)):
+            sgn = 1.0 if dx > 0 else -1.0
+            x_wall = sgn * (W / 2)
             g["iron"].tube_pts(
                 [
                     (dx, dy, TOTAL_H - 0.4),
-                    (dx, dy, PLINTH + 1.2),
-                    (dx + (0.6 if dx > 0 else -0.6), dy, PLINTH + 0.25),
+                    (dx, dy, PLINTH + 1.35),
+                    (dx + 0.16 * sgn, dy, PLINTH + 0.72),
+                    (dx + 0.60 * sgn, dy, PLINTH + 0.25),
                 ],
                 r=0.20,
                 segs=10,
             )
+            # Top leader collar under cornice
+            g["iron"].cyl_z(dx, dy, TOTAL_H - 1.05, TOTAL_H - 0.65, 0.26, segs=12)
+            # Subtle iron wall-mounting collar straps anchoring downspout cleanly to brick wall (avoiding stone belt courses)
+            for fl in range(FLOORS):
+                fl_base = PLINTH + fl * FH
+                for strap_z in (fl_base + 2.6, fl_base + FH - 3.2):
+                    if strap_z >= TOTAL_H - 1.3:
+                        continue
+                    g["iron"].cyl_z(dx, dy, strap_z - 0.11, strap_z + 0.11, 0.245, segs=12)
+                    x_embed = x_wall - 0.05 * sgn
+                    g["iron"].box(min(dx, x_embed), max(dx, x_embed), dy - 0.09, dy + 0.09, strap_z - 0.09, strap_z + 0.09)
+                    x_f0, x_f1 = x_wall - 0.04 * sgn, x_wall + 0.06 * sgn
+                    g["iron"].box(min(x_f0, x_f1), max(x_f0, x_f1), dy - 0.34, dy + 0.34, strap_z - 0.15, strap_z + 0.15, bevel=0.015)
 
     # 4. Hero Storefront Details: Scalloped Curved Cloth Awning + Framed "ROAST & BLOOM" Signboard + Gooseneck Lamps!
     if hero_detail:
@@ -536,21 +606,30 @@ def build_molded_building(
         aw_z_top = PLINTH + 11.1
         aw_out = 4.6
         n_ribs = 12
-        n_steps_y = 6
+        n_steps_y = 10
+
+        def _aw_y(ty: float) -> float:
+            return -D / 2 - ty * aw_out
+
+        def _aw_z_base(ty: float) -> float:
+            return aw_z_top - ty * 1.95 - math.sin(math.pi * ty) * 0.22
+
+        def _aw_z(x: float, ty: float) -> float:
+            tx = max(0.0, min(1.0, (x - aw_x0) / max(1e-4, aw_x1 - aw_x0)))
+            rib_phase = (tx * n_ribs) % 1.0
+            sag = math.sin(math.pi * rib_phase) * 0.08 * ty
+            return _aw_z_base(ty) - sag
+
         bm_aw = g["awning"].bm
         grid = []
         for iy in range(n_steps_y + 1):
             ty = iy / n_steps_y
-            y = -D / 2 - ty * aw_out
-            z_base = aw_z_top - ty * 1.95 - math.sin(math.pi * ty) * 0.22
+            y = _aw_y(ty)
             row = []
             for ix in range(n_ribs * 3 + 1):
                 tx = ix / (n_ribs * 3)
                 x = aw_x0 + (aw_x1 - aw_x0) * tx
-                # Subtle fabric sag between iron rafters
-                rib_phase = (tx * n_ribs) % 1.0
-                sag = math.sin(math.pi * rib_phase) * 0.08 * ty
-                row.append(bm_aw.verts.new((x, y, z_base - sag)))
+                row.append(bm_aw.verts.new((x, y, _aw_z(x, ty))))
             grid.append(row)
         # Hanging scalloped front valance flap
         val_row = []
@@ -566,10 +645,57 @@ def build_molded_building(
                     bm_aw.faces.new((r0[c], r0[c + 1], r1[c + 1], r1[c]))
                 except ValueError:
                     pass
-        # Forged iron awning brackets + valance bar
-        g["iron"].tube_pts([(aw_x0, -D / 2 - aw_out + 0.08, aw_z_top - 2.02), (aw_x1, -D / 2 - aw_out + 0.08, aw_z_top - 2.02)], r=0.09, segs=8)
-        for bx in (aw_x0 + 0.2, -2.2, aw_x1 - 0.2):
-            g["iron"].tube_pts([(bx, -D / 2, aw_z_top - 2.9), (bx, -D / 2 - aw_out * 0.68, aw_z_top - 1.45)], r=0.08, segs=8)
+
+        # Crisp forged-iron wall-ledger bar + ledger end-caps flush against brick where awning meets wall
+        g["iron"].box(aw_x0 - 0.14, aw_x1 + 0.14, -D / 2 - 0.08, -D / 2 + 0.05, aw_z_top - 0.24, aw_z_top + 0.04, bevel=0.015)
+        for ex in (aw_x0 - 0.08, aw_x1 + 0.08):
+            g["iron"].box(ex - 0.10, ex + 0.10, -D / 2 - 0.14, -D / 2 + 0.05, aw_z_top - 0.30, aw_z_top + 0.07, bevel=0.015)
+
+        # Front valance crossbar tucked cleanly strictly underneath & behind awning crease + forged side end-cap finials
+        aw_y_bar = -D / 2 - aw_out + 0.16
+        aw_z_bar = aw_z_top - 2.13
+        ty_bar = (aw_out - 0.16) / aw_out
+        g["iron"].tube_pts([(aw_x0, aw_y_bar, aw_z_bar), (aw_x1, aw_y_bar, aw_z_bar)], r=0.072, segs=10)
+        g["iron"].tube_pts([(aw_x0 - 0.10, aw_y_bar, aw_z_bar), (aw_x0 + 0.06, aw_y_bar, aw_z_bar)], r=0.105, segs=10)
+        g["iron"].tube_pts([(aw_x1 - 0.06, aw_y_bar, aw_z_bar), (aw_x1 + 0.10, aw_y_bar, aw_z_bar)], r=0.105, segs=10)
+
+        def _rafter_z(x: float, ty: float) -> float:
+            u = min(1.0, ty / max(1e-4, ty_bar))
+            return _aw_z(x, ty) - 0.14 - 0.08 * (u * u)
+
+        # Clean underside iron rafters along canopy underside (strictly below cloth so zero metal pokes through top!)
+        bx_left = aw_x0 + 0.08
+        bx_mid = aw_x0 + (5.0 / n_ribs) * (aw_x1 - aw_x0)
+        bx_right = aw_x1 - 0.08
+        rafter_xs = (
+            bx_left,
+            aw_x0 + (3.0 / n_ribs) * (aw_x1 - aw_x0),
+            bx_mid,
+            aw_x0 + (8.0 / n_ribs) * (aw_x1 - aw_x0),
+            bx_right,
+        )
+        for rx in rafter_xs:
+            rpts = [(rx, -D / 2 - 0.04, aw_z_top - 0.14)]
+            for iy in range(1, n_steps_y):
+                ty = (iy / n_steps_y) * ty_bar
+                rpts.append((rx, _aw_y(ty), _rafter_z(rx, ty)))
+            rpts.append((rx, aw_y_bar, aw_z_bar))
+            g["iron"].tube_pts(rpts, r=0.052, segs=8)
+
+        # Authentic forged-iron wall mounting flange plates + angled underside support struts meeting exact underside curve
+        ty_hit = 0.64
+        z_wall_mount = aw_z_top - 2.65
+        for bx in (bx_left, bx_mid, bx_right):
+            # Beveled forged-iron wall flange backplate + upper/lower mounting bolt bosses + clevis ear
+            g["iron"].box(bx - 0.22, bx + 0.22, -D / 2 - 0.11, -D / 2 + 0.05, z_wall_mount - 0.40, z_wall_mount + 0.40, bevel=0.02)
+            g["iron"].box(bx - 0.06, bx + 0.06, -D / 2 - 0.16, -D / 2 - 0.09, z_wall_mount + 0.20, z_wall_mount + 0.32, bevel=0.015)
+            g["iron"].box(bx - 0.06, bx + 0.06, -D / 2 - 0.16, -D / 2 - 0.09, z_wall_mount - 0.32, z_wall_mount - 0.20, bevel=0.015)
+            g["iron"].box(bx - 0.09, bx + 0.09, -D / 2 - 0.22, -D / 2 - 0.07, z_wall_mount - 0.11, z_wall_mount + 0.11, bevel=0.015)
+            # Angled underside support strut terminating flush against exact underside rafter inside saddle collar
+            y_hit = _aw_y(ty_hit)
+            z_hit = _rafter_z(bx, ty_hit)
+            g["iron"].tube_pts([(bx, -D / 2 - 0.14, z_wall_mount), (bx, y_hit, z_hit)], r=0.058, segs=10)
+            g["iron"].box(bx - 0.09, bx + 0.09, y_hit - 0.11, y_hit + 0.11, z_hit - 0.09, z_hit + 0.065, bevel=0.015)
 
         # Framed Illuminated Storefront Fascia Signboard above the awning!
         sx0, sx1 = -9.6, 9.6
@@ -589,15 +715,31 @@ def build_molded_building(
                 parent=root,
             )
             extra_objs.append(q)
-        # 3 Forged Iron Gooseneck Sign Downlights washing warm amber light onto the signboard!
+        # 3 Forged Iron Gooseneck Sign Downlights with circular brick wall-escutcheon rosettes & smooth curved pipes!
         for lx in (-6.0, 0.0, 6.0):
-            g["iron"].tube_pts(
-                [(lx, -D / 2, sz1 + 0.45), (lx, -D / 2 - 1.25, sz1 + 1.05), (lx, -D / 2 - 2.15, sz1 + 0.52)],
-                r=0.08,
-                segs=8,
-            )
-            g["iron"].cyl_z(lx, -D / 2 - 2.15, sz1 + 0.12, sz1 + 0.54, 0.42, segs=12)
-            g["bulb"].cyl_z(lx, -D / 2 - 2.15, sz1 - 0.02, sz1 + 0.22, 0.22, segs=10)
+            z_ros = sz1 + 0.56
+            y_lamp = -D / 2 - 2.15
+            # Circular iron wall-escutcheon mounting rosette + stepped hub collar flush on brick
+            g["iron"].tube_pts([(lx, -D / 2 + 0.04, z_ros), (lx, -D / 2 - 0.09, z_ros)], r=0.24, segs=16)
+            g["iron"].tube_pts([(lx, -D / 2 - 0.07, z_ros), (lx, -D / 2 - 0.16, z_ros)], r=0.14, segs=12)
+            # Smooth cubic Bezier gooseneck arm curving vertically into top neck collar of lamp hood (zero gap/pass-through)
+            p0 = (-D / 2 - 0.06, z_ros)
+            p1 = (-D / 2 - 0.90, sz1 + 1.34)
+            p2 = (y_lamp, sz1 + 1.34)
+            p3 = (y_lamp, sz1 + 0.50)
+            n_arc = 10
+            arc_pts = []
+            for ai in range(n_arc + 1):
+                t = ai / n_arc
+                mt = 1.0 - t
+                ay = (mt ** 3) * p0[0] + 3.0 * (mt ** 2) * t * p1[0] + 3.0 * mt * (t ** 2) * p2[0] + (t ** 3) * p3[0]
+                az = (mt ** 3) * p0[1] + 3.0 * (mt ** 2) * t * p1[1] + 3.0 * mt * (t ** 2) * p2[1] + (t ** 3) * p3[1]
+                arc_pts.append((lx, ay, az))
+            g["iron"].tube_pts(arc_pts, r=0.072, segs=10)
+            # Stepped socket neck collar + cylindrical lamp hood + warm glowing bulb
+            g["iron"].cyl_z(lx, y_lamp, sz1 + 0.50, sz1 + 0.65, 0.155, segs=12)
+            g["iron"].cyl_z(lx, y_lamp, sz1 + 0.12, sz1 + 0.54, 0.42, segs=16)
+            g["bulb"].cyl_z(lx, y_lamp, sz1 - 0.02, sz1 + 0.22, 0.22, segs=12)
 
         # Built-in walnut back-bar floating shelving behind the ground-floor espresso counter (Y ≈ D/2 - WT - 0.3)
         sh_y1 = D / 2 - WT - 0.05
@@ -607,23 +749,76 @@ def build_molded_building(
             for bkx in (-0.8, 3.0, 6.6, 9.6):
                 g["brass"].box(bkx - 0.08, bkx + 0.08, sh_y0 + 0.12, sh_y1, sz - 0.55, sz - 0.12)
 
-        # Hinged Sidewalk A-Frame Chalkboard Menu standing right outside the cafe storefront!
+        # Hinged Sidewalk A-Frame Chalkboard Menu (~10 deg angled wooden A-frame with brass hinges, stay arms & dual inset faces!)
+        from mathutils import Matrix, Vector
+
         afx, afy, afz = -1.6, -D / 2 - 3.6, 0.0
-        g["wood_dark"].box(afx - 1.18, afx + 1.18, afy - 0.16, afy + 0.16, afz + 0.15, afz + 3.55, bevel=0.03)
-        g["wood_dark"].box(afx - 1.18, afx - 0.98, afy - 0.9, afy + 0.9, afz, afz + 0.35)
-        g["wood_dark"].box(afx + 0.98, afx + 1.18, afy - 0.9, afy + 0.9, afz, afz + 0.35)
-        if graphics.get("chalk_mat") is not None:
-            q2 = _add_textured_quad(
-                f"{name}_ChalkboardFace",
-                (afx - 1.02, afy - 0.19, afz + 0.45),
-                (afx + 1.02, afy - 0.19, afz + 0.45),
-                (afx + 1.02, afy - 0.19, afz + 3.38),
-                (afx - 1.02, afy - 0.19, afz + 3.38),
-                graphics["chalk_mat"],
-                collection,
-                parent=root,
+        af_hw = 1.16
+        af_h = 3.55
+        af_tilt = math.radians(10.0)
+        af_leaf_t = 0.12
+        af_stile = 0.16
+        af_len = af_h / math.cos(af_tilt) + 0.015
+        af_apex = Vector((afx, afy, afz + af_h))
+        # Hinged top spine cap + brass top hinge barrels
+        g["wood_dark"].box(afx - af_hw - 0.01, afx + af_hw + 0.01, afy - 0.13, afy + 0.13, afz + af_h - 0.03, afz + af_h + 0.06, bevel=0.02)
+        for hx0, hx1 in ((afx - 0.78, afx - 0.48), (afx + 0.48, afx + 0.78)):
+            g["brass"].tube_pts([(hx0, afy, afz + af_h + 0.075), (hx1, afy, afz + af_h + 0.075)], r=0.042, segs=10)
+            g["brass"].box(hx0 + 0.02, hx1 - 0.02, afy - 0.14, afy + 0.14, afz + af_h + 0.045, afz + af_h + 0.075)
+        # Front (s=-1, facing street -Y) and Back (s=+1, facing building +Y) angled wooden A-frame leaves
+        for side_s in (-1.0, 1.0):
+            xform = Matrix.Translation(af_apex) @ Matrix.Rotation(side_s * af_tilt, 4, "X")
+            ly0, ly1 = min(0.0, side_s * af_leaf_t), max(0.0, side_s * af_leaf_t)
+            # Left & right angled legs extending cleanly to sidewalk
+            g["wood_dark"].box_local(-af_hw, -af_hw + af_stile, ly0, ly1, -af_len, 0.0, xform, bevel=0.018)
+            g["wood_dark"].box_local(af_hw - af_stile, af_hw, ly0, ly1, -af_len, 0.0, xform, bevel=0.018)
+            # Top & bottom cross-rails + recessed wood backing panel creating a real inset chalkboard pocket
+            g["wood_dark"].box_local(-af_hw + af_stile, af_hw - af_stile, ly0, ly1, -0.18, 0.0, xform, bevel=0.015)
+            g["wood_dark"].box_local(-af_hw + af_stile, af_hw - af_stile, ly0, ly1, -af_len + 0.36, -af_len + 0.56, xform, bevel=0.015)
+            bk0, bk1 = min(0.0, side_s * (af_leaf_t * 0.55)), max(0.0, side_s * (af_leaf_t * 0.55))
+            g["wood_dark"].box_local(-af_hw + af_stile, af_hw - af_stile, bk0, bk1, -af_len + 0.56, -0.18, xform)
+            # Inset chalkboard graphic quad on BOTH sides (upright & unmirrored from each side!)
+            if graphics.get("chalk_mat") is not None:
+                lx_in = af_hw - af_stile + 0.01
+                lz_bot, lz_top = -af_len + 0.55, -0.17
+                ly_face = side_s * (af_leaf_t * 0.55 + 0.012)
+                if side_s < 0.0:
+                    p00 = xform @ Vector((-lx_in, ly_face, lz_bot))
+                    p10 = xform @ Vector((lx_in, ly_face, lz_bot))
+                    p11 = xform @ Vector((lx_in, ly_face, lz_top))
+                    p01 = xform @ Vector((-lx_in, ly_face, lz_top))
+                    qname = f"{name}_ChalkboardFace"
+                else:
+                    p00 = xform @ Vector((lx_in, ly_face, lz_bot))
+                    p10 = xform @ Vector((-lx_in, ly_face, lz_bot))
+                    p11 = xform @ Vector((-lx_in, ly_face, lz_top))
+                    p01 = xform @ Vector((lx_in, ly_face, lz_top))
+                    qname = f"{name}_ChalkboardFaceBack"
+                q2 = _add_textured_quad(
+                    qname,
+                    (p00.x, p00.y, p00.z),
+                    (p10.x, p10.y, p10.z),
+                    (p11.x, p11.y, p11.z),
+                    (p01.x, p01.y, p01.z),
+                    graphics["chalk_mat"],
+                    collection,
+                    parent=root,
+                )
+                extra_objs.append(q2)
+        # Folding brass side stay arms + pivot rivets on both left & right sides of the A-frame
+        z_stay = afz + 1.15
+        dy_stay = (af_h - 1.15) * math.tan(af_tilt) + 0.04
+        for sx_side in (-1.0, 1.0):
+            x_stay = afx + sx_side * (af_hw + 0.025)
+            g["brass"].tube_pts(
+                [(x_stay, afy - dy_stay, z_stay), (x_stay, afy, z_stay + 0.05), (x_stay, afy + dy_stay, z_stay)],
+                r=0.026,
+                segs=8,
             )
-            extra_objs.append(q2)
+            for py_riv, pz_riv, is_mid in ((afy - dy_stay, z_stay, False), (afy, z_stay + 0.05, True), (afy + dy_stay, z_stay, False)):
+                rx0 = x_stay - 0.032 if is_mid else x_stay - sx_side * 0.05
+                rx1 = x_stay + 0.032 if is_mid else x_stay + sx_side * 0.03
+                g["brass"].tube_pts([(rx0, py_riv, pz_riv), (rx1, py_riv, pz_riv)], r=0.042, segs=8)
 
         # Framed Interior Wall Art Canvases (Ground floor left & back wall + Upstairs studio wall!)
         art_placements = [

@@ -272,23 +272,96 @@ class _AssetLibrary:
         bpy.ops.object.parent_clear(type="CLEAR_KEEP_TRANSFORM")
         bpy.ops.object.transform_apply(location=True, rotation=True, scale=True)
 
-        # Deduplicate Poly Haven multi-variant packs (e.g. clean + rusted side-by-side fire hydrants / trash cans /
-        # AC units / multi-tree packs) so placing 1 prop never spawns 2 hydrants or stray offset trees!
-        if len(meshes) > 1 and "set" not in asset_id.lower() and "cart" not in asset_id.lower() and "table" not in asset_id.lower() and "lamp" not in asset_id.lower():
-            # Group mesh objects by spatial proximity of their XY centroids (within 0.45m -> same object)
-            def _xy_center(obj):
+        # Deduplicate Poly Haven multi-variant packs (e.g. clean + aged/rusted fire hydrants, trash cans,
+        # AC units, or multi-variant fern/shrub sheets) without splitting multi-part assemblies (cabinets,
+        # power box + hinged door, laptops, potted plants, table sets)!
+        if (
+            len(meshes) > 1
+            and "set" not in asset_id.lower()
+            and "cart" not in asset_id.lower()
+            and "table" not in asset_id.lower()
+            and "lamp" not in asset_id.lower()
+            and "pipe" not in asset_id.lower()
+        ):
+            import re
+
+            def _mesh_aabb(obj):
                 vs = obj.data.vertices
                 if not vs:
-                    return (0.0, 0.0)
-                return (
-                    0.5 * (min(v.co.x for v in vs) + max(v.co.x for v in vs)),
-                    0.5 * (min(v.co.y for v in vs) + max(v.co.y for v in vs)),
-                )
+                    return (0.0, 0.0, 0.0, 0.0, 0.0, 0.0)
+                xs = [v.co.x for v in vs]
+                ys = [v.co.y for v in vs]
+                zs = [v.co.z for v in vs]
+                return (min(xs), max(xs), min(ys), max(ys), min(zs), max(zs))
 
-            centers = [(o, _xy_center(o)) for o in meshes]
-            # Pick the cluster closest to the glTF origin (0, 0)
-            best_o, best_c = min(centers, key=lambda pair: pair[1][0] ** 2 + pair[1][1] ** 2)
-            kept = [o for o, c in centers if math.hypot(c[0] - best_c[0], c[1] - best_c[1]) <= 0.45]
+            def _group_dist2(group):
+                x0 = min(aabbs[o][0] for o in group)
+                x1 = max(aabbs[o][1] for o in group)
+                y0 = min(aabbs[o][2] for o in group)
+                y1 = max(aabbs[o][3] for o in group)
+                cx, cy = 0.5 * (x0 + x1), 0.5 * (y0 + y1)
+                return cx * cx + cy * cy
+
+            aabbs = {o: _mesh_aabb(o) for o in meshes}
+            kept = None
+
+            # 1) Explicit variant token split (_aged, _rusted, _rust) or lettered sheet (_a, _b, _c, _d)
+            variant_groups: dict[str, list] = {}
+            has_explicit_variants = False
+            for o in meshes:
+                nm = o.name.lower()
+                if re.search(r"(?:^|_)(aged|rusted|rust)(?:_|$)", nm):
+                    tok = re.search(r"(?:^|_)(aged|rusted|rust)(?:_|$)", nm).group(1)
+                    variant_groups.setdefault(tok, []).append(o)
+                else:
+                    variant_groups.setdefault("base", []).append(o)
+            if len(variant_groups) > 1 and "base" in variant_groups:
+                has_explicit_variants = True
+            else:
+                letter_groups: dict[str, list] = {}
+                for o in meshes:
+                    m = re.match(r"^(.+)_([a-z])$", o.name.lower())
+                    if m:
+                        letter_groups.setdefault(m.group(2), []).append(o)
+                if len(letter_groups) >= 2 and sum(len(v) for v in letter_groups.values()) == len(meshes):
+                    variant_groups = letter_groups
+                    has_explicit_variants = True
+
+            if has_explicit_variants:
+                best_key = min(variant_groups.keys(), key=lambda k: (_group_dist2(variant_groups[k]), k))
+                kept = variant_groups[best_key]
+            else:
+                # 2) Connected components by padded 3D AABB overlap (keeps multi-part assemblies intact!)
+                pad = 0.04
+                parent = list(range(len(meshes)))
+
+                def _find(i):
+                    while parent[i] != i:
+                        parent[i] = parent[parent[i]]
+                        i = parent[i]
+                    return i
+
+                for i in range(len(meshes)):
+                    ai = aabbs[meshes[i]]
+                    for j in range(i + 1, len(meshes)):
+                        aj = aabbs[meshes[j]]
+                        if (
+                            ai[0] <= aj[1] + pad
+                            and aj[0] <= ai[1] + pad
+                            and ai[2] <= aj[3] + pad
+                            and aj[2] <= ai[3] + pad
+                            and ai[4] <= aj[5] + pad
+                            and aj[4] <= ai[5] + pad
+                        ):
+                            ri, rj = _find(i), _find(j)
+                            if ri != rj:
+                                parent[rj] = ri
+                comps: dict[int, list] = {}
+                for i, o in enumerate(meshes):
+                    comps.setdefault(_find(i), []).append(o)
+                if len(comps) > 1:
+                    kept = min(comps.values(), key=_group_dist2)
+
             if kept and len(kept) < len(meshes):
                 for o in meshes:
                     if o not in kept:
@@ -327,6 +400,13 @@ class _AssetLibrary:
             v.co.y -= cy
             v.co.z -= z0
         merged.data.update()
+        # Fix Poly Haven glTF picture-frame / clock glass panes that import opaque (Transmission=0, Alpha=1)
+        # so the real framed artwork & clock faces show cleanly through subtle reflective thin glass!
+        if any(tok in asset_id.lower() for tok in ("frame", "clock")):
+            clear_glass = env_materials.build_glass_material("v4_arch_glass")
+            for mi, mat in enumerate(merged.data.materials):
+                if mat is not None and "glass" in mat.name.lower():
+                    merged.data.materials[mi] = clear_glass
         merged.location = (0.0, 0.0, 0.0)
         merged.rotation_euler = (0.0, 0.0, 0.0)
         merged.scale = (1.0, 1.0, 1.0)
@@ -567,7 +647,21 @@ def build_and_render_scene(spec: dict[str, Any]) -> dict[str, Any]:
         scene.collection.children.link(c)
 
     # Generate crisp graphic storytelling textures (signboard, chalkboard, wall art, leaf sprig)
-    gfx_paths = env_materials.generate_graphic_textures(os.path.join(out_dir, "graphics"))
+    gfx_dir = os.path.join(out_dir, "graphics")
+    gfx_paths = None
+    try:
+        import importlib.util
+        import inspect
+
+        if (
+            importlib.util.find_spec("PIL") is not None
+            and "force" in inspect.signature(env_materials.generate_graphic_textures).parameters
+        ):
+            gfx_paths = env_materials.generate_graphic_textures(gfx_dir, force=True)
+    except Exception:
+        gfx_paths = None
+    if gfx_paths is None:
+        gfx_paths = env_materials.generate_graphic_textures(gfx_dir)
 
     # Build multi-layer v4 architectural & street PBR materials
     mats = {

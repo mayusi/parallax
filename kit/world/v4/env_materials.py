@@ -42,6 +42,7 @@ V4_TEXTURE_ROLES: dict[str, dict[str, Any]] = {
         "disp_scale": 0.06,
         "grime": 0.36,
         "macro_var": 0.24,
+        "micro_bump": 0.06,
     },
     "brick_aged_brown": {
         "ph": "brick_wall_04",
@@ -53,6 +54,7 @@ V4_TEXTURE_ROLES: dict[str, dict[str, Any]] = {
         "disp_scale": 0.06,
         "grime": 0.38,
         "macro_var": 0.26,
+        "micro_bump": 0.06,
     },
     "alley_brick_paver": {
         "ph": "brick_pavement_02",
@@ -65,6 +67,7 @@ V4_TEXTURE_ROLES: dict[str, dict[str, Any]] = {
         "grime": 0.22,
         "macro_var": 0.28,
         "wetness": 0.45,
+        "micro_bump": 0.07,
     },
     "sidewalk_paver": {
         "ph": "concrete_pavers_01",
@@ -77,6 +80,8 @@ V4_TEXTURE_ROLES: dict[str, dict[str, Any]] = {
         "grime": 0.18,
         "macro_var": 0.24,
         "wetness": 0.30,
+        "micro_bump": 0.09,
+        "rough_var": 0.06,
     },
     "asphalt_wet": {
         "ph": "asphalt_02",
@@ -89,6 +94,8 @@ V4_TEXTURE_ROLES: dict[str, dict[str, Any]] = {
         "grime": 0.12,
         "macro_var": 0.30,
         "wetness": 0.72,
+        "micro_bump": 0.08,
+        "rough_var": 0.10,
     },
     "plaster_cafe_warm": {
         "ph": "plastered_wall",
@@ -155,6 +162,7 @@ V4_TEXTURE_ROLES: dict[str, dict[str, Any]] = {
         "disp_scale": 0.02,
         "grime": 0.26,
         "macro_var": 0.18,
+        "micro_bump": 0.08,
     },
     "granite_curb": {
         "ph": None,
@@ -167,6 +175,7 @@ V4_TEXTURE_ROLES: dict[str, dict[str, Any]] = {
         "grime": 0.28,
         "macro_var": 0.22,
         "wetness": 0.35,
+        "micro_bump": 0.10,
     },
     "wood_trim_espresso": {
         "ph": None,
@@ -217,24 +226,32 @@ V4_TEXTURE_ROLES: dict[str, dict[str, Any]] = {
     "awning_forest_canvas": {
         "ph": None,
         "fallback": "fabric_awning",
-        "tile_studs": 3.5,
+        "tile_studs": 2.2,
         "tint": (0.14, 0.30, 0.24),
         "rough_mul": 1.05,
-        "normal_str": 0.95,
+        "normal_str": 1.32,
         "disp_scale": 0.01,
         "grime": 0.14,
         "macro_var": 0.18,
+        "sheen": 0.05,
+        "sheen_roughness": 0.75,
+        "specular_ior_level": 0.26,
+        "canvas_weave_bump": 0.22,
     },
     "awning_burgundy_canvas": {
         "ph": None,
         "fallback": "fabric_awning",
-        "tile_studs": 3.5,
+        "tile_studs": 2.2,
         "tint": (0.42, 0.14, 0.15),
         "rough_mul": 1.05,
-        "normal_str": 0.95,
+        "normal_str": 1.32,
         "disp_scale": 0.01,
         "grime": 0.14,
         "macro_var": 0.18,
+        "sheen": 0.05,
+        "sheen_roughness": 0.75,
+        "specular_ior_level": 0.26,
+        "canvas_weave_bump": 0.22,
     },
 }
 
@@ -281,7 +298,7 @@ def _load_font(size: int, bold: bool = False):
     return ImageFont.load_default()
 
 
-def generate_graphic_textures(out_dir: str) -> dict[str, str]:
+def generate_graphic_textures(out_dir: str, force: bool = False) -> dict[str, str]:
     """Generate crisp, authentic graphic storytelling textures (storefront signboard, chalkboard menu,
     interior menu board, framed wall art paintings, and botanical leaf alpha sprite)."""
     os.makedirs(out_dir, exist_ok=True)
@@ -292,44 +309,127 @@ def generate_graphic_textures(out_dir: str) -> dict[str, str]:
         "wall_art_2": os.path.join(out_dir, "wall_art_2.png"),
         "leaf_sprig": os.path.join(out_dir, "botanical_leaf_sprig.png"),
     }
-    if all(os.path.isfile(p) and os.path.getsize(p) > 0 for p in expected.values()):
+    if (not force) and all(os.path.isfile(p) and os.path.getsize(p) > 0 for p in expected.values()):
         return expected
 
-    from PIL import Image, ImageDraw, ImageFilter
+    from PIL import Image, ImageChops, ImageDraw, ImageFilter
 
     out: dict[str, str] = {}
 
     # 1. Storefront Fascia Signboard: "ROAST & BLOOM" in warm brushed gold on deep forest enamel!
     sign_path = os.path.join(out_dir, "sign_roast_bloom.png")
-    img = Image.new("RGB", (1536, 384), (20, 42, 34))
-    draw = ImageDraw.Draw(img)
-    # Subtle vintage enamel grain & border molding
     rng = random.Random(42)
-    for _ in range(1800):
-        x, y = rng.randrange(1536), rng.randrange(384)
-        v = rng.randint(-6, 6)
-        draw.point((x, y), fill=(max(0, 20 + v), max(0, 42 + v), max(0, 34 + v)))
+    # Subtle baked-enamel field variation & dark edge-vignette (built smoothly at low-res then upscaled)
+    sw, sh = 192, 48
+    enamel_lo = Image.new("RGB", (sw, sh))
+    epix = enamel_lo.load()
+    for y in range(sh):
+        ny = abs((y + 0.5) / sh - 0.5) * 2.0  # 0 at center -> 1 at edge
+        for x in range(sw):
+            nx = abs((x + 0.5) / sw - 0.5) * 2.0
+            edge = max(0.0, max(nx, ny) - 0.72) / 0.28
+            corner = math.hypot(max(0.0, nx - 0.65), max(0.0, ny - 0.55))
+            vig = max(0.70, 1.0 - 0.22 * (edge ** 1.6) - 0.14 * (corner ** 1.8))
+            mottle = 1.0 + rng.uniform(-0.035, 0.035)
+            k = vig * mottle
+            epix[x, y] = (
+                max(0, min(255, int(round(20 * k)))),
+                max(0, min(255, int(round(42 * k)))),
+                max(0, min(255, int(round(34 * k)))),
+            )
+    img = enamel_lo.filter(ImageFilter.GaussianBlur(radius=1.1)).resize((1536, 384), Image.BICUBIC)
+    # Fine subtle vintage enamel micro-grain tile (blended lightly so flat regions have porcelain tooth)
+    tile_e = Image.new("RGB", (128, 128))
+    tp_e = tile_e.load()
+    for ty in range(128):
+        row_shift = rng.randint(-1, 1)
+        for tx in range(128):
+            dv = rng.randint(-5, 5) + row_shift
+            tp_e[tx, ty] = (
+                max(0, min(255, 20 + dv)),
+                max(0, min(255, 42 + dv)),
+                max(0, min(255, 34 + dv)),
+            )
+    grain_e = Image.new("RGB", (1536, 384))
+    for gy in range(0, 384, 128):
+        for gx in range(0, 1536, 128):
+            grain_e.paste(tile_e, (gx, gy))
+    img = Image.blend(img, grain_e, 0.16)
+    draw = ImageDraw.Draw(img)
+    # Recessed enamel frame shadow & beveled gold molding depth along outer/inner gold frames
+    draw.rectangle([20, 20, 1520, 368], outline=(9, 20, 16), width=5)
     draw.rectangle([18, 18, 1518, 366], outline=(212, 174, 98), width=5)
+    # Top/left warm-gold bevel highlight & bottom/right antique-gold shadow on outer frame
+    draw.line([(17, 17), (1518, 17)], fill=(242, 212, 140), width=1)
+    draw.line([(17, 17), (17, 366)], fill=(242, 212, 140), width=1)
+    draw.line([(18, 367), (1519, 367)], fill=(146, 114, 54), width=1)
+    draw.line([(1519, 18), (1519, 367)], fill=(146, 114, 54), width=1)
+    draw.rectangle([23, 23, 1513, 361], outline=(11, 24, 19), width=2)
+    draw.rectangle([32, 32, 1508, 356], outline=(10, 22, 17), width=2)
     draw.rectangle([30, 30, 1506, 354], outline=(168, 134, 72), width=2)
+    draw.line([(30, 30), (1506, 30)], fill=(202, 168, 98), width=1)
+    draw.line([(30, 30), (30, 354)], fill=(202, 168, 98), width=1)
     f_big = _load_font(128, bold=True)
     f_sub = _load_font(44, bold=False)
+    # Ultra-subtle gilded relief drop-shadow behind typography
+    draw.text((770, 151), "ROAST & BLOOM", fill=(10, 22, 17), font=f_big, anchor="mm")
     draw.text((768, 148), "ROAST & BLOOM", fill=(238, 204, 128), font=f_big, anchor="mm")
+    draw.text((769, 288), "ARTISAN ESPRESSO  •  BAKERY  •  EST. 1928", fill=(10, 22, 17), font=f_sub, anchor="mm")
     draw.text((768, 286), "ARTISAN ESPRESSO  •  BAKERY  •  EST. 1928", fill=(214, 198, 164), font=f_sub, anchor="mm")
     img.save(sign_path)
     out["sign_storefront"] = sign_path
 
     # 2. Sidewalk A-Frame Chalkboard Menu
     chalk_path = os.path.join(out_dir, "chalkboard_menu.png")
-    ch = Image.new("RGB", (768, 1024), (28, 31, 33))
-    d2 = ImageDraw.Draw(ch)
-    for _ in range(3000):
-        x, y = rng.randrange(768), rng.randrange(1024)
-        v = rng.randint(24, 42)
-        d2.point((x, y), fill=(v, v + 2, v + 3))
-    d2.rectangle([28, 28, 740, 996], outline=(228, 224, 210), width=4)
-    d2.text((384, 120), "FRESH BREWED", fill=(246, 216, 136), font=_load_font(68, bold=True), anchor="mm")
-    d2.text((384, 196), "DAILY SPECIALS", fill=(232, 232, 226), font=_load_font(42, bold=False), anchor="mm")
-    d2.line([(120, 244), (648, 244)], fill=(210, 205, 192), width=3)
+    # Organic dusty slate background with faint chalk-eraser wipe clouds & recessed frame edge vignette
+    cw, ch_h = 96, 128
+    slate_lo = Image.new("RGB", (cw, ch_h))
+    spix = slate_lo.load()
+    for y in range(ch_h):
+        ny = abs((y + 0.5) / ch_h - 0.5) * 2.0
+        for x in range(cw):
+            nx = abs((x + 0.5) / cw - 0.5) * 2.0
+            edge = max(0.0, max(nx, ny) - 0.80) / 0.20
+            vig = max(0.76, 1.0 - 0.22 * (edge ** 1.5))
+            # Faint chalk-dust halo slightly stronger near center writing zone
+            dust = rng.uniform(-2.5, 4.5) * (1.0 - 0.45 * max(nx, ny))
+            spix[x, y] = (
+                max(0, min(255, int(round((28 + dust) * vig)))),
+                max(0, min(255, int(round((31 + dust) * vig)))),
+                max(0, min(255, int(round((33 + dust) * vig)))),
+            )
+    d_wipe = ImageDraw.Draw(slate_lo, "RGBA")
+    # Soft sweeping diagonal/curved eraser-dust wipes across the slate
+    for _ in range(9):
+        x0 = rng.randint(8, cw - 20)
+        y0 = rng.randint(14, ch_h - 24)
+        dx = rng.randint(-28, 28)
+        dy = rng.randint(-12, 14)
+        alpha = rng.randint(10, 22)
+        d_wipe.line([(x0, y0), (x0 + dx, y0 + dy)], fill=(175, 178, 176, alpha), width=rng.randint(6, 14))
+    ch = slate_lo.filter(ImageFilter.GaussianBlur(radius=3.8)).resize((768, 1024), Image.BICUBIC)
+    # Fine mineral slate & residual chalk-dust micro-grain tile
+    tile_c = Image.new("RGB", (128, 128))
+    tp_c = tile_c.load()
+    for ty in range(128):
+        for tx in range(128):
+            v = rng.randint(22, 42)
+            if rng.random() < 0.04:
+                v += rng.randint(6, 16)
+            tp_c[tx, ty] = (min(255, v), min(255, v + 2), min(255, v + 3))
+    grain_c = Image.new("RGB", (768, 1024))
+    for gy in range(0, 1024, 128):
+        for gx in range(0, 768, 128):
+            grain_c.paste(tile_c, (gx, gy))
+    ch = Image.blend(ch, grain_c, 0.28)
+
+    # Render chalk lettering & border onto an RGBA overlay so strokes pick up faint chalk-tooth grain & dust halo
+    txt_layer = Image.new("RGBA", (768, 1024), (0, 0, 0, 0))
+    d2 = ImageDraw.Draw(txt_layer)
+    d2.rectangle([28, 28, 740, 996], outline=(228, 224, 210, 255), width=4)
+    d2.text((384, 120), "FRESH BREWED", fill=(246, 216, 136, 255), font=_load_font(68, bold=True), anchor="mm")
+    d2.text((384, 196), "DAILY SPECIALS", fill=(232, 232, 226, 255), font=_load_font(42, bold=False), anchor="mm")
+    d2.line([(120, 244), (648, 244)], fill=(210, 205, 192, 255), width=3)
     items = [
         ("Espresso Double", "$4.50"),
         ("Honey Oat Latte", "$5.75"),
@@ -341,10 +441,33 @@ def generate_graphic_textures(out_dir: str) -> dict[str, str]:
     f_it = _load_font(40, bold=False)
     for idx, (label, price) in enumerate(items):
         yy = 325 + idx * 96
-        d2.text((84, yy), label, fill=(236, 234, 226), font=f_it, anchor="lm")
-        d2.text((684, yy), price, fill=(242, 208, 134), font=f_it, anchor="rm")
-    d2.text((384, 922), "COME ON IN — OPEN TIL 9PM", fill=(182, 218, 186), font=_load_font(34, bold=True), anchor="mm")
-    ch.save(chalk_path)
+        d2.text((84, yy), label, fill=(236, 234, 226, 255), font=f_it, anchor="lm")
+        d2.text((684, yy), price, fill=(242, 208, 134, 255), font=f_it, anchor="rm")
+    d2.text((384, 922), "COME ON IN — OPEN TIL 9PM", fill=(182, 218, 186, 255), font=_load_font(34, bold=True), anchor="mm")
+
+    # Subtle chalk-dust halo behind strokes + subtle slate-tooth alpha modulation (keeps lettering crisp & organic)
+    halo = txt_layer.filter(ImageFilter.GaussianBlur(radius=1.8))
+    hr, hg, hb, ha = halo.split()
+    ha = ha.point(lambda a: int(a * 0.16))
+    halo = Image.merge("RGBA", (hr, hg, hb, ha))
+
+    tooth_tile = Image.new("L", (64, 64))
+    tt_p = tooth_tile.load()
+    for ty in range(64):
+        for tx in range(64):
+            tt_p[tx, ty] = rng.randint(214, 255)
+    tooth = Image.new("L", (768, 1024))
+    for gy in range(0, 1024, 64):
+        for gx in range(0, 768, 64):
+            tooth.paste(tooth_tile, (gx, gy))
+    tr, tg, tb, ta = txt_layer.split()
+    ta = ImageChops.multiply(ta, tooth)
+    txt_layer = Image.merge("RGBA", (tr, tg, tb, ta))
+
+    ch_rgba = ch.convert("RGBA")
+    ch_rgba.alpha_composite(halo)
+    ch_rgba.alpha_composite(txt_layer)
+    ch_rgba.convert("RGB").save(chalk_path)
     out["chalkboard_menu"] = chalk_path
 
     # 3. Framed Wall Art Paintings (2 warm painterly abstract/architectural prints!)
@@ -437,12 +560,21 @@ def build_v4_material(
     grime_amt = float(cfg.get("grime", 0.20))
     macro_var = float(cfg.get("macro_var", 0.20))
     wetness = float(cfg.get("wetness", 0.0))
+    sheen_w = float(cfg.get("sheen", 0.0))
+    sheen_rough = float(cfg.get("sheen_roughness", 0.62))
+    spec_ior_lvl = cfg.get("specular_ior_level")
+    canvas_weave_bump = float(cfg.get("canvas_weave_bump", 0.0))
+    micro_bump = float(cfg.get("micro_bump", 0.0))
+    rough_var = float(cfg.get("rough_var", 0.0))
 
     if style_mode == "stylized_aaa":
         norm_str *= 0.48
         macro_var *= 0.65
         rough_mul = max(0.55, rough_mul * 1.12)
         disp_scale = 0.0
+        canvas_weave_bump *= 0.45
+        micro_bump *= 0.45
+        rough_var *= 0.50
 
     mat = bpy.data.materials.new(mat_name)
     mat.use_nodes = True
@@ -511,19 +643,32 @@ def build_v4_material(
         rgb.outputs[0].default_value = (*tint, 1.0)
         col_out = rgb.outputs[0]
 
-    # Dual-scale low-frequency world-space macro weathering variation (breaks repeating patterns!)
+    # Dual-scale world-space macro + medium weathering variation (breaks repeating brick/stone/asphalt patterns!)
     if macro_var > 0.01:
         n_mac = nt.nodes.new("ShaderNodeTexNoise")
         n_mac.inputs["Scale"].default_value = 0.09
         n_mac.inputs["Detail"].default_value = 5.0
         n_mac.inputs["Roughness"].default_value = 0.62
         nt.links.new(geo.outputs["Position"], n_mac.inputs["Vector"])
+
+        n_med = nt.nodes.new("ShaderNodeTexNoise")
+        n_med.inputs["Scale"].default_value = 0.34
+        n_med.inputs["Detail"].default_value = 4.0
+        n_med.inputs["Roughness"].default_value = 0.58
+        nt.links.new(geo.outputs["Position"], n_med.inputs["Vector"])
+
+        mix_nm = nt.nodes.new("ShaderNodeMix")
+        mix_nm.data_type = "FLOAT"
+        mix_nm.inputs["Factor"].default_value = 0.32
+        nt.links.new(n_mac.outputs["Fac"], mix_nm.inputs["A"])
+        nt.links.new(n_med.outputs["Fac"], mix_nm.inputs["B"])
+
         ramp_m = nt.nodes.new("ShaderNodeValToRGB")
         ramp_m.color_ramp.elements[0].position = 0.28
         ramp_m.color_ramp.elements[0].color = (0.70, 0.68, 0.64, 1.0)
         ramp_m.color_ramp.elements[1].position = 0.76
         ramp_m.color_ramp.elements[1].color = (1.06, 1.04, 1.02, 1.0)
-        nt.links.new(n_mac.outputs["Fac"], ramp_m.inputs["Fac"])
+        nt.links.new(mix_nm.outputs["Result"], ramp_m.inputs["Fac"])
         mix_mac = nt.nodes.new("ShaderNodeMix")
         mix_mac.data_type = "RGBA"
         mix_mac.blend_type = "MULTIPLY"
@@ -578,12 +723,36 @@ def build_v4_material(
         val_r.outputs[0].default_value = max(0.08, min(0.95, 0.56 * rough_mul))
         rough_out = val_r.outputs[0]
 
+    # Subtle world-space roughness breakup outside puddles (eliminates specular tiling on large asphalt/sidewalks!)
+    if rough_var > 0.005:
+        n_rv = nt.nodes.new("ShaderNodeTexNoise")
+        n_rv.inputs["Scale"].default_value = 0.14
+        n_rv.inputs["Detail"].default_value = 4.0
+        n_rv.inputs["Roughness"].default_value = 0.58
+        nt.links.new(geo.outputs["Position"], n_rv.inputs["Vector"])
+        mr_rv = nt.nodes.new("ShaderNodeMapRange")
+        mr_rv.clamp = True
+        mr_rv.inputs["From Min"].default_value = 0.25
+        mr_rv.inputs["From Max"].default_value = 0.75
+        mr_rv.inputs["To Min"].default_value = 1.0 - rough_var
+        mr_rv.inputs["To Max"].default_value = 1.0 + rough_var
+        nt.links.new(n_rv.outputs["Fac"], mr_rv.inputs["Value"])
+        mul_rv = nt.nodes.new("ShaderNodeMath")
+        mul_rv.operation = "MULTIPLY"
+        mul_rv.use_clamp = True
+        nt.links.new(rough_out, mul_rv.inputs[0])
+        nt.links.new(mr_rv.outputs["Result"], mul_rv.inputs[1])
+        rough_out = mul_rv.outputs["Value"]
+
     puddle_mask = None
+    inv_p_val = None
     if wetness > 0.05 and style_mode != "stylized_aaa":
         n_pud = nt.nodes.new("ShaderNodeTexNoise")
-        n_pud.inputs["Scale"].default_value = 0.075
-        n_pud.inputs["Detail"].default_value = 5.0
-        n_pud.inputs["Roughness"].default_value = 0.55
+        n_pud.inputs["Scale"].default_value = 0.068
+        n_pud.inputs["Detail"].default_value = 6.0
+        n_pud.inputs["Roughness"].default_value = 0.52
+        if "Distortion" in n_pud.inputs:
+            n_pud.inputs["Distortion"].default_value = 0.16
         nt.links.new(geo.outputs["Position"], n_pud.inputs["Vector"])
         ramp_p = nt.nodes.new("ShaderNodeValToRGB")
         lo_t = max(0.28, 0.64 - wetness * 0.30)
@@ -594,6 +763,13 @@ def build_v4_material(
         nt.links.new(n_pud.outputs["Fac"], ramp_p.inputs["Fac"])
         puddle_mask = ramp_p.outputs["Color"]
 
+        inv_p = nt.nodes.new("ShaderNodeMath")
+        inv_p.operation = "SUBTRACT"
+        inv_p.use_clamp = True
+        inv_p.inputs[0].default_value = 1.0
+        nt.links.new(puddle_mask, inv_p.inputs[1])
+        inv_p_val = inv_p.outputs["Value"]
+
         # Darken wet asphalt/stone albedo inside puddles (realistic wet absorption!)
         mix_wc = nt.nodes.new("ShaderNodeMix")
         mix_wc.data_type = "RGBA"
@@ -603,10 +779,10 @@ def build_v4_material(
         nt.links.new(col_out, mix_wc.inputs[6])
         col_out = mix_wc.outputs[2]
 
-        # Drop puddle roughness to 0.025 mirror sheen!
+        # Drop puddle roughness to crisp 0.020 mirror sheen!
         mix_wr = nt.nodes.new("ShaderNodeMix")
         mix_wr.data_type = "FLOAT"
-        mix_wr.inputs["B"].default_value = 0.025
+        mix_wr.inputs["B"].default_value = 0.020
         nt.links.new(puddle_mask, mix_wr.inputs["Factor"])
         nt.links.new(rough_out, mix_wr.inputs["A"])
         rough_out = mix_wr.outputs["Result"]
@@ -614,10 +790,23 @@ def build_v4_material(
         if "Coat Weight" in bsdf.inputs:
             nt.links.new(puddle_mask, bsdf.inputs["Coat Weight"])
         if "Coat Roughness" in bsdf.inputs:
-            bsdf.inputs["Coat Roughness"].default_value = 0.015
+            bsdf.inputs["Coat Roughness"].default_value = 0.012
 
     nt.links.new(col_out, bsdf.inputs["Base Color"])
     nt.links.new(rough_out, bsdf.inputs["Roughness"])
+
+    # Fabric Sheen & Specular IOR Level (makes woven awning canvas read like matte cloth without washing out dark hues!)
+    if sheen_w > 0.001:
+        if "Sheen Weight" in bsdf.inputs:
+            bsdf.inputs["Sheen Weight"].default_value = sheen_w
+        elif "Sheen" in bsdf.inputs:
+            bsdf.inputs["Sheen"].default_value = sheen_w
+        if "Sheen Roughness" in bsdf.inputs:
+            bsdf.inputs["Sheen Roughness"].default_value = sheen_rough
+        if "Sheen Tint" in bsdf.inputs and getattr(bsdf.inputs["Sheen Tint"], "type", "") == "RGBA":
+            bsdf.inputs["Sheen Tint"].default_value = (*tint, 1.0)
+    if spec_ior_lvl is not None and "Specular IOR Level" in bsdf.inputs:
+        bsdf.inputs["Specular IOR Level"].default_value = float(spec_ior_lvl)
 
     # Metallic
     if maps.get("metallic") and metal_val > 0.05:
@@ -626,31 +815,92 @@ def build_v4_material(
     else:
         bsdf.inputs["Metallic"].default_value = metal_val
 
-    # 3. Normal Map (flattened cleanly inside mirror rain puddles!)
+    # 3. Normal Map + Optional Woven Canvas / Fine Mineral Micro-Bump (all flattened cleanly inside mirror rain puddles!)
+    normal_chain = None
     if maps.get("normal"):
         t_n = _tex(maps["normal"], non_color=True)
         nm = nt.nodes.new("ShaderNodeNormalMap")
-        if puddle_mask is not None:
-            inv_p = nt.nodes.new("ShaderNodeMath")
-            inv_p.operation = "SUBTRACT"
-            inv_p.inputs[0].default_value = 1.0
-            nt.links.new(puddle_mask, inv_p.inputs[1])
+        if inv_p_val is not None:
             mul_ns = nt.nodes.new("ShaderNodeMath")
             mul_ns.operation = "MULTIPLY"
             mul_ns.inputs[1].default_value = norm_str
-            nt.links.new(inv_p.outputs["Value"], mul_ns.inputs[0])
+            nt.links.new(inv_p_val, mul_ns.inputs[0])
             nt.links.new(mul_ns.outputs["Value"], nm.inputs["Strength"])
         else:
             nm.inputs["Strength"].default_value = norm_str
         nt.links.new(t_n.outputs["Color"], nm.inputs["Color"])
-        nt.links.new(nm.outputs["Normal"], bsdf.inputs["Normal"])
+        normal_chain = nm.outputs["Normal"]
 
-    # 4. Subtle Cycles Bump/Displacement relief in cinema_blender mode
+    if canvas_weave_bump > 0.001:
+        wx = nt.nodes.new("ShaderNodeTexWave")
+        wx.wave_type = "BANDS"
+        wx.bands_direction = "X"
+        wx.wave_profile = "SIN"
+        wx.inputs["Scale"].default_value = 26.0
+        wx.inputs["Distortion"].default_value = 0.35
+        wx.inputs["Detail"].default_value = 2.0
+        nt.links.new(mp.outputs["Vector"], wx.inputs["Vector"])
+
+        wy = nt.nodes.new("ShaderNodeTexWave")
+        wy.wave_type = "BANDS"
+        wy.bands_direction = "Y"
+        wy.wave_profile = "SIN"
+        wy.inputs["Scale"].default_value = 26.0
+        wy.inputs["Distortion"].default_value = 0.35
+        wy.inputs["Detail"].default_value = 2.0
+        nt.links.new(mp.outputs["Vector"], wy.inputs["Vector"])
+
+        w_mul = nt.nodes.new("ShaderNodeMath")
+        w_mul.operation = "MULTIPLY"
+        nt.links.new(wx.outputs["Fac"], w_mul.inputs[0])
+        nt.links.new(wy.outputs["Fac"], w_mul.inputs[1])
+
+        b_weave = nt.nodes.new("ShaderNodeBump")
+        b_weave.inputs["Strength"].default_value = canvas_weave_bump
+        b_weave.inputs["Distance"].default_value = 0.008
+        nt.links.new(w_mul.outputs["Value"], b_weave.inputs["Height"])
+        if normal_chain is not None:
+            nt.links.new(normal_chain, b_weave.inputs["Normal"])
+        normal_chain = b_weave.outputs["Normal"]
+
+    if micro_bump > 0.001:
+        n_mb = nt.nodes.new("ShaderNodeTexNoise")
+        n_mb.inputs["Scale"].default_value = 16.0
+        n_mb.inputs["Detail"].default_value = 6.0
+        n_mb.inputs["Roughness"].default_value = 0.68
+        nt.links.new(geo.outputs["Position"], n_mb.inputs["Vector"])
+
+        b_mic = nt.nodes.new("ShaderNodeBump")
+        b_mic.inputs["Distance"].default_value = 0.006
+        if inv_p_val is not None:
+            mul_mb = nt.nodes.new("ShaderNodeMath")
+            mul_mb.operation = "MULTIPLY"
+            mul_mb.inputs[1].default_value = micro_bump
+            nt.links.new(inv_p_val, mul_mb.inputs[0])
+            nt.links.new(mul_mb.outputs["Value"], b_mic.inputs["Strength"])
+        else:
+            b_mic.inputs["Strength"].default_value = micro_bump
+        nt.links.new(n_mb.outputs["Fac"], b_mic.inputs["Height"])
+        if normal_chain is not None:
+            nt.links.new(normal_chain, b_mic.inputs["Normal"])
+        normal_chain = b_mic.outputs["Normal"]
+
+    if normal_chain is not None:
+        nt.links.new(normal_chain, bsdf.inputs["Normal"])
+
+    # 4. Subtle Cycles Bump/Displacement relief in cinema_blender mode (cleanly flattened inside puddles for crisp reflections!)
     if maps.get("displacement") and style_mode == "cinema_blender" and disp_scale > 0.002:
         t_d = _tex(maps["displacement"], non_color=True)
         disp = nt.nodes.new("ShaderNodeDisplacement")
         disp.inputs["Midlevel"].default_value = 0.5
-        disp.inputs["Scale"].default_value = disp_scale
+        if inv_p_val is not None:
+            mul_ds = nt.nodes.new("ShaderNodeMath")
+            mul_ds.operation = "MULTIPLY"
+            mul_ds.inputs[1].default_value = disp_scale
+            nt.links.new(inv_p_val, mul_ds.inputs[0])
+            nt.links.new(mul_ds.outputs["Value"], disp.inputs["Scale"])
+        else:
+            disp.inputs["Scale"].default_value = disp_scale
         nt.links.new(t_d.outputs["Color"], disp.inputs["Height"])
         nt.links.new(disp.outputs["Displacement"], out_node.inputs["Displacement"])
 
@@ -702,10 +952,45 @@ def build_image_material(mat_name: str, image_path: str, roughness: float = 0.35
     tn = nt.nodes.new("ShaderNodeTexImage")
     tn.image = bpy.data.images.load(image_path, check_existing=True)
     nt.links.new(tn.outputs["Color"], bsdf.inputs["Base Color"])
-    bsdf.inputs["Roughness"].default_value = roughness
-    if emit_strength > 0.0 and "Emission Color" in bsdf.inputs:
-        nt.links.new(tn.outputs["Color"], bsdf.inputs["Emission Color"])
-        bsdf.inputs["Emission Strength"].default_value = emit_strength
+    if emit_strength > 0.0:
+        bsdf.inputs["Roughness"].default_value = roughness
+        if "Emission Color" in bsdf.inputs:
+            nt.links.new(tn.outputs["Color"], bsdf.inputs["Emission Color"])
+            bsdf.inputs["Emission Strength"].default_value = emit_strength
+    else:
+        # Ultra-subtle procedural surface micro-roughness & enamel/slate finish so graphics never look flat-digital
+        tc = nt.nodes.new("ShaderNodeTexCoord")
+        n_surf = nt.nodes.new("ShaderNodeTexNoise")
+        n_surf.inputs["Scale"].default_value = 18.0
+        n_surf.inputs["Detail"].default_value = 4.0
+        n_surf.inputs["Roughness"].default_value = 0.60
+        nt.links.new(tc.outputs["UV"], n_surf.inputs["Vector"])
+        mr_r = nt.nodes.new("ShaderNodeMapRange")
+        mr_r.clamp = True
+        mr_r.inputs["From Min"].default_value = 0.25
+        mr_r.inputs["From Max"].default_value = 0.75
+        mr_r.inputs["To Min"].default_value = max(0.05, roughness - 0.04)
+        mr_r.inputs["To Max"].default_value = min(0.98, roughness + 0.04)
+        nt.links.new(n_surf.outputs["Fac"], mr_r.inputs["Value"])
+        nt.links.new(mr_r.outputs["Result"], bsdf.inputs["Roughness"])
+        if roughness <= 0.35:
+            # Subtle baked porcelain-enamel clearcoat on fascia signboard
+            if "Coat Weight" in bsdf.inputs:
+                bsdf.inputs["Coat Weight"].default_value = 0.18
+            if "Coat Roughness" in bsdf.inputs:
+                bsdf.inputs["Coat Roughness"].default_value = 0.14
+        elif roughness >= 0.70:
+            # Subtle mineral slate grain micro-bump on matte chalkboard
+            n_sl = nt.nodes.new("ShaderNodeTexNoise")
+            n_sl.inputs["Scale"].default_value = 65.0
+            n_sl.inputs["Detail"].default_value = 5.0
+            n_sl.inputs["Roughness"].default_value = 0.65
+            nt.links.new(tc.outputs["UV"], n_sl.inputs["Vector"])
+            b_sl = nt.nodes.new("ShaderNodeBump")
+            b_sl.inputs["Strength"].default_value = 0.035
+            b_sl.inputs["Distance"].default_value = 0.004
+            nt.links.new(n_sl.outputs["Fac"], b_sl.inputs["Height"])
+            nt.links.new(b_sl.outputs["Normal"], bsdf.inputs["Normal"])
     return mat
 
 
