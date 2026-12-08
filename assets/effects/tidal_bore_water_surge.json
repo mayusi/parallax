@@ -144,7 +144,7 @@
       "params": {
         "seq": "pond_rain_ripples",
         "fps": 24,
-        "loop": true
+        "loop": false
       },
       "material": "SmoothPlastic",
       "smooth": true,
@@ -241,7 +241,7 @@
       "params": {
         "seq": "pond_rain_ripples",
         "fps": 24,
-        "loop": true
+        "loop": false
       },
       "material": "Glass",
       "smooth": true,
@@ -335,7 +335,7 @@
       "params": {
         "seq": "pond_rain_ripples",
         "fps": 24,
-        "loop": true
+        "loop": false
       },
       "material": "ForceField",
       "smooth": true,
@@ -733,7 +733,7 @@
       "params": {
         "seq": "tidal_bore_surge",
         "fps": 24,
-        "loop": true
+        "loop": false
       },
       "material": "SmoothPlastic",
       "smooth": true,
@@ -834,7 +834,7 @@
       "params": {
         "seq": "tidal_bore_surge",
         "fps": 24,
-        "loop": true
+        "loop": false
       },
       "material": "Glass",
       "smooth": true,
@@ -932,7 +932,7 @@
       "params": {
         "seq": "tidal_bore_surge",
         "fps": 24,
-        "loop": true
+        "loop": false
       },
       "material": "ForceField",
       "smooth": true,
@@ -1958,7 +1958,7 @@
       "params": {
         "seq": "pond_rain_ripples",
         "fps": 24,
-        "loop": true
+        "loop": false
       },
       "material": "SmoothPlastic",
       "smooth": true,
@@ -2047,7 +2047,7 @@
       "params": {
         "seq": "pond_rain_ripples",
         "fps": 24,
-        "loop": true
+        "loop": false
       },
       "material": "Glass",
       "smooth": true,
