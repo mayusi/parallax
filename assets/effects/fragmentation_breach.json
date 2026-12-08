@@ -1,2148 +1,2148 @@
 {
- "version": 3,
- "tier": "simple",
- "mode": "burst",
- "scale_tier": "medium",
- "art_style": "realistic_pbr",
- "gameplay_role": "tactical_breach",
- "duration": 2.3,
- "hits": [
-  0.72
- ],
- "about": "Fragmentation Breach (Wave 1 Multi-Style Showcase 3/6): Zero-Neon photorealistic daylight tactical explosive breach with real `fracture.py` Voronoi shattering concrete slab (`concrete_breach_slab`), RTX 5070 CUDA fuel combustion & pitch-black diesel smoke column, dry concrete dust shock collar, asymmetrical `bursts` shrapnel sparks, Glass overpressure dome + `haze` heat shimmer, matte charred `real_scorch_decal`, and camera lens `dirt`.",
- "palette": {
-  "soot_black": [
-   16,
-   15,
-   14
+  "version": 3,
+  "tier": "simple",
+  "mode": "burst",
+  "scale_tier": "medium",
+  "art_style": "realistic_pbr",
+  "gameplay_role": "tactical_breach",
+  "duration": 2.3,
+  "hits": [
+    0.72
   ],
-  "charcoal": [
-   38,
-   34,
-   30
-  ],
-  "diesel_warm": [
-   72,
-   46,
-   32
-  ],
-  "concrete_dark": [
-   84,
-   78,
-   72
-  ],
-  "concrete_mid": [
-   126,
-   118,
-   110
-  ],
-  "concrete_slab": [
-   138,
-   132,
-   124
-  ],
-  "concrete_dust": [
-   170,
-   158,
-   142
-  ],
-  "ember_red": [
-   196,
-   44,
-   8
-  ],
-  "fuel_orange": [
-   255,
-   110,
-   14
-  ],
-  "hot_core": [
-   255,
-   206,
-   112
+  "about": "Fragmentation Breach (Wave 1 Multi-Style Showcase 3/6): Zero-Neon photorealistic daylight tactical explosive breach with real `fracture.py` Voronoi shattering concrete slab (`concrete_breach_slab`), RTX 5070 CUDA fuel combustion & pitch-black diesel smoke column, dry concrete dust shock collar, asymmetrical `bursts` shrapnel sparks, Glass overpressure dome + `haze` heat shimmer, matte charred `real_scorch_decal`, and camera lens `dirt`.",
+  "palette": {
+    "soot_black": [
+      16,
+      15,
+      14
+    ],
+    "charcoal": [
+      38,
+      34,
+      30
+    ],
+    "diesel_warm": [
+      72,
+      46,
+      32
+    ],
+    "concrete_dark": [
+      84,
+      78,
+      72
+    ],
+    "concrete_mid": [
+      126,
+      118,
+      110
+    ],
+    "concrete_slab": [
+      138,
+      132,
+      124
+    ],
+    "concrete_dust": [
+      170,
+      158,
+      142
+    ],
+    "ember_red": [
+      196,
+      44,
+      8
+    ],
+    "fuel_orange": [
+      255,
+      110,
+      14
+    ],
+    "hot_core": [
+      255,
+      206,
+      112
+    ]
+  },
+  "points": {
+    "ground": [
+      0.0,
+      0.14,
+      0.0
+    ],
+    "ground_hi": [
+      0.0,
+      0.42,
+      0.0
+    ],
+    "charge": [
+      0.0,
+      1.2,
+      1.6
+    ],
+    "blast_lo": [
+      0.0,
+      1.8,
+      0.0
+    ],
+    "blast_mid": [
+      0.0,
+      4.2,
+      0.0
+    ],
+    "plume_mid": [
+      0.0,
+      7.2,
+      0.0
+    ]
+  },
+  "beats": {
+    "prime": 0.0,
+    "breach": 0.22,
+    "plume": 0.72,
+    "settle": 1.55
+  },
+  "booth": {
+    "stage": "combat",
+    "scene": "bare",
+    "sky": "day",
+    "ground": "Concrete",
+    "hideMarkers": true,
+    "views": [
+      "hero",
+      "side",
+      "front",
+      "top"
+    ],
+    "motion": {
+      "actor": false,
+      "weapon": false
+    },
+    "viewDefs": {
+      "hero": {
+        "pos": [
+          21.0,
+          10.5,
+          21.0
+        ],
+        "look": [
+          0.0,
+          4.5,
+          0.0
+        ],
+        "fov": 52
+      },
+      "side": {
+        "pos": [
+          25.0,
+          8.0,
+          0.0
+        ],
+        "look": [
+          0.0,
+          4.5,
+          0.0
+        ],
+        "fov": 52
+      },
+      "front": {
+        "pos": [
+          0.0,
+          8.0,
+          25.0
+        ],
+        "look": [
+          0.0,
+          4.5,
+          0.0
+        ],
+        "fov": 52
+      },
+      "top": {
+        "pos": [
+          0.0,
+          27.0,
+          4.5
+        ],
+        "look": [
+          0.0,
+          2.0,
+          0.0
+        ],
+        "fov": 52
+      }
+    }
+  },
+  "layers": [
+    {
+      "name": "b1_charge_detonator_flash",
+      "kind": "sprite",
+      "beat": "1",
+      "at": 0.03,
+      "count": 1,
+      "point": "charge",
+      "texture": "real_muzzle_flash_front",
+      "lifetime": 0.19,
+      "speed": 0,
+      "size": [
+        [
+          0.0,
+          2.0
+        ],
+        [
+          0.45,
+          5.2
+        ],
+        [
+          1.0,
+          1.0
+        ]
+      ],
+      "rotation": [
+        0,
+        360
+      ],
+      "color": [
+        [
+          0.0,
+          "hot_core"
+        ],
+        [
+          0.45,
+          "fuel_orange"
+        ],
+        [
+          1.0,
+          "ember_red"
+        ]
+      ],
+      "transparency": [
+        [
+          0.0,
+          0.16
+        ],
+        [
+          0.55,
+          0.1
+        ],
+        [
+          1.0,
+          1.0
+        ]
+      ],
+      "lightEmission": 0.88,
+      "brightness": 1.08
+    },
+    {
+      "name": "b1_charge_priming_sparks",
+      "kind": "sprite",
+      "beat": "1",
+      "at": 0.02,
+      "count": 32,
+      "point": "charge",
+      "groundLift": 0.4,
+      "texture": "real_spark_streak",
+      "direction": "Top",
+      "speed": [
+        8.0,
+        18.0
+      ],
+      "spread": 58,
+      "drag": 2.0,
+      "acceleration": [
+        0,
+        -24,
+        0
+      ],
+      "lifetime": [
+        0.16,
+        0.28
+      ],
+      "orientation": "VelocityParallel",
+      "squash": [
+        [
+          0.0,
+          1.5
+        ],
+        [
+          0.6,
+          0.9
+        ],
+        [
+          1.0,
+          0.35
+        ]
+      ],
+      "size": [
+        [
+          0.0,
+          0.52
+        ],
+        [
+          0.5,
+          0.34
+        ],
+        [
+          1.0,
+          0.08
+        ]
+      ],
+      "color": [
+        [
+          0.0,
+          "hot_core"
+        ],
+        [
+          0.45,
+          "fuel_orange"
+        ],
+        [
+          1.0,
+          "ember_red"
+        ]
+      ],
+      "transparency": [
+        [
+          0.0,
+          0.06
+        ],
+        [
+          0.7,
+          0.18
+        ],
+        [
+          1.0,
+          1.0
+        ]
+      ],
+      "lightEmission": 0.94,
+      "brightness": 1.08
+    },
+    {
+      "name": "b1_primer_dust_puff",
+      "kind": "sprite",
+      "beat": "1",
+      "at": 0.06,
+      "count": 3,
+      "point": "ground",
+      "orientation": "FacingCameraWorldUp",
+      "groundLift": 1.4,
+      "texture": "real_dust_plume_fb",
+      "flipbook": {
+        "layout": "4x4",
+        "mode": "OneShot",
+        "fps": 18,
+        "startRandom": true
+      },
+      "shape": {
+        "type": "Disc",
+        "size": [
+          3.5,
+          0.3,
+          3.5
+        ],
+        "inOut": "Outward"
+      },
+      "speed": [
+        1.8,
+        4.0
+      ],
+      "spread": 38,
+      "drag": 2.4,
+      "acceleration": [
+        0,
+        1.4,
+        0
+      ],
+      "lifetime": [
+        0.2,
+        0.32
+      ],
+      "size": [
+        [
+          0.0,
+          2.0
+        ],
+        [
+          0.5,
+          4.0
+        ],
+        [
+          1.0,
+          4.8
+        ]
+      ],
+      "rotation": [
+        -16,
+        16
+      ],
+      "color": [
+        [
+          0.0,
+          "concrete_dust"
+        ],
+        [
+          0.6,
+          "concrete_mid"
+        ],
+        [
+          1.0,
+          "charcoal"
+        ]
+      ],
+      "transparency": [
+        [
+          0.0,
+          0.62
+        ],
+        [
+          0.25,
+          0.3
+        ],
+        [
+          1.0,
+          1.0
+        ]
+      ],
+      "lightEmission": 0.04,
+      "brightness": 1.0
+    },
+    {
+      "name": "b2_voronoi_concrete_slab",
+      "kind": "debris",
+      "beat": "2",
+      "at": 0.22,
+      "life": 2.04,
+      "point": "ground",
+      "pieces": "concrete_breach_slab",
+      "rest": true,
+      "material": "Concrete",
+      "color": "concrete_slab",
+      "gravity": 48,
+      "floor": "hit"
+    },
+    {
+      "name": "b2_concrete_rubble_chunks",
+      "kind": "debris",
+      "beat": "2",
+      "at": 0.23,
+      "life": 1.88,
+      "point": "ground",
+      "count": 24,
+      "shape": "rock",
+      "material": "Concrete",
+      "color": [
+        [
+          0.0,
+          "charcoal"
+        ],
+        [
+          0.45,
+          "concrete_dark"
+        ],
+        [
+          1.0,
+          "concrete_mid"
+        ]
+      ],
+      "size": [
+        0.3,
+        0.82
+      ],
+      "speed": [
+        15,
+        32
+      ],
+      "spread": 58,
+      "gravity": 44,
+      "floor": "hit",
+      "bursts": {
+        "count": 3,
+        "tilt": [
+          22,
+          66
+        ],
+        "cone": 24,
+        "stagger": 0.02,
+        "seed": 11
+      }
+    },
+    {
+      "name": "b2_breach_crater_ring",
+      "kind": "crater",
+      "beat": "2",
+      "at": 0.22,
+      "life": 2.04,
+      "point": "ground",
+      "radius": 8.4
+    },
+    {
+      "name": "b2_matte_scorch_decal",
+      "kind": "decal",
+      "beat": "2",
+      "at": 0.22,
+      "life": 2.04,
+      "point": "ground",
+      "texture": "real_scorch_decal",
+      "size": [
+        [
+          0.0,
+          [
+            8.0,
+            0.2,
+            8.0
+          ]
+        ],
+        [
+          0.05,
+          [
+            18.5,
+            0.2,
+            18.5
+          ]
+        ],
+        [
+          0.76,
+          [
+            19.0,
+            0.2,
+            19.0
+          ]
+        ],
+        [
+          1.0,
+          [
+            19.0,
+            0.2,
+            19.0
+          ]
+        ]
+      ],
+      "color": "soot_black",
+      "transparency": [
+        [
+          0.0,
+          0.45
+        ],
+        [
+          0.05,
+          0.04
+        ],
+        [
+          0.78,
+          0.14
+        ],
+        [
+          1.0,
+          1.0
+        ]
+      ]
+    },
+    {
+      "name": "b2_concrete_crack_decal",
+      "kind": "decal",
+      "beat": "2",
+      "at": 0.23,
+      "life": 2.0,
+      "point": "ground",
+      "texture": "ground_fissure_mono",
+      "size": [
+        [
+          0.0,
+          [
+            6.0,
+            0.2,
+            6.0
+          ]
+        ],
+        [
+          0.05,
+          [
+            15.5,
+            0.2,
+            15.5
+          ]
+        ],
+        [
+          1.0,
+          [
+            16.0,
+            0.2,
+            16.0
+          ]
+        ]
+      ],
+      "color": "soot_black",
+      "transparency": [
+        [
+          0.0,
+          0.55
+        ],
+        [
+          0.05,
+          0.1
+        ],
+        [
+          0.78,
+          0.24
+        ],
+        [
+          1.0,
+          1.0
+        ]
+      ]
+    },
+    {
+      "name": "b2_glass_overpressure_dome",
+      "kind": "mesh",
+      "beat": "2",
+      "at": 0.22,
+      "life": 0.36,
+      "point": "ground",
+      "shape": "Ball",
+      "material": "Glass",
+      "color": "concrete_dust",
+      "smooth": true,
+      "haze": {
+        "scale": 1.18,
+        "strength": 0.65,
+        "wobble": [
+          0.05,
+          4.0,
+          6.0
+        ]
+      },
+      "scale": [
+        [
+          0.0,
+          [
+            4.5,
+            3.6,
+            4.5
+          ]
+        ],
+        [
+          0.3,
+          [
+            18.0,
+            13.0,
+            18.0
+          ]
+        ],
+        [
+          0.75,
+          [
+            24.0,
+            16.5,
+            24.0
+          ]
+        ],
+        [
+          1.0,
+          [
+            26.0,
+            17.5,
+            26.0
+          ]
+        ]
+      ],
+      "transparency": [
+        [
+          0.0,
+          0.88
+        ],
+        [
+          0.3,
+          0.92
+        ],
+        [
+          0.76,
+          0.96
+        ],
+        [
+          1.0,
+          1.0
+        ]
+      ]
+    },
+    {
+      "name": "b2_glass_shock_ring",
+      "kind": "mesh",
+      "beat": "2",
+      "at": 0.22,
+      "life": 0.38,
+      "point": "ground_hi",
+      "shell": "shockwave_torus",
+      "shape": "torus",
+      "material": "Glass",
+      "color": "concrete_dust",
+      "smooth": true,
+      "scale": [
+        [
+          0.0,
+          [
+            3.0,
+            0.55,
+            3.0
+          ]
+        ],
+        [
+          0.3,
+          [
+            11.5,
+            1.05,
+            11.5
+          ]
+        ],
+        [
+          1.0,
+          [
+            16.5,
+            0.45,
+            16.5
+          ]
+        ]
+      ],
+      "transparency": [
+        [
+          0.0,
+          0.86
+        ],
+        [
+          0.34,
+          0.92
+        ],
+        [
+          1.0,
+          1.0
+        ]
+      ]
+    },
+    {
+      "name": "b2_real_fuel_blast_lit_core",
+      "kind": "sprite",
+      "beat": "2",
+      "at": 0.24,
+      "count": 2,
+      "point": "ground",
+      "orientation": "FacingCameraWorldUp",
+      "groundLift": 5.4,
+      "texture": "real_fuel_blast_fb",
+      "lit": {
+        "top": "real_fuel_blast_fb_lit_top",
+        "left": "real_fuel_blast_fb_lit_left",
+        "right": "real_fuel_blast_fb_lit_right",
+        "back": "real_fuel_blast_fb_lit_back",
+        "front": "real_fuel_blast_fb_lit_front"
+      },
+      "flipbook": {
+        "layout": "4x4",
+        "mode": "OneShot",
+        "fps": 18
+      },
+      "lifetime": 0.82,
+      "speed": [
+        1.0,
+        2.2
+      ],
+      "spread": 18,
+      "drag": 2.0,
+      "acceleration": [
+        0,
+        5.0,
+        0
+      ],
+      "size": [
+        [
+          0.0,
+          9.5
+        ],
+        [
+          0.32,
+          18.0
+        ],
+        [
+          0.7,
+          19.5
+        ],
+        [
+          1.0,
+          15.5
+        ]
+      ],
+      "rotation": [
+        -10,
+        10
+      ],
+      "color": [
+        [
+          0.0,
+          "hot_core"
+        ],
+        [
+          0.5,
+          "fuel_orange"
+        ],
+        [
+          0.8,
+          "ember_red"
+        ],
+        [
+          1.0,
+          "soot_black"
+        ]
+      ],
+      "transparency": [
+        [
+          0.0,
+          0.1
+        ],
+        [
+          0.1,
+          0.02
+        ],
+        [
+          0.78,
+          0.2
+        ],
+        [
+          1.0,
+          1.0
+        ]
+      ],
+      "lightEmission": 0.8,
+      "lightInfluence": 0.12,
+      "brightness": 1.18
+    },
+    {
+      "name": "b2_real_fuel_blast_lit_crown",
+      "kind": "sprite",
+      "beat": "2",
+      "at": 0.34,
+      "count": 2,
+      "point": "blast_mid",
+      "orientation": "FacingCamera",
+      "texture": "real_fuel_blast_fb",
+      "lit": {
+        "top": "real_fuel_blast_fb_lit_top",
+        "left": "real_fuel_blast_fb_lit_left",
+        "right": "real_fuel_blast_fb_lit_right",
+        "back": "real_fuel_blast_fb_lit_back",
+        "front": "real_fuel_blast_fb_lit_front"
+      },
+      "flipbook": {
+        "layout": "4x4",
+        "mode": "OneShot",
+        "fps": 18
+      },
+      "lifetime": 0.74,
+      "speed": [
+        1.8,
+        3.2
+      ],
+      "direction": "Top",
+      "spread": 16,
+      "drag": 1.9,
+      "acceleration": [
+        0,
+        5.2,
+        0
+      ],
+      "size": [
+        [
+          0.0,
+          8.5
+        ],
+        [
+          0.36,
+          16.0
+        ],
+        [
+          0.72,
+          17.5
+        ],
+        [
+          1.0,
+          13.5
+        ]
+      ],
+      "rotation": [
+        -14,
+        14
+      ],
+      "color": [
+        [
+          0.0,
+          "hot_core"
+        ],
+        [
+          0.52,
+          "fuel_orange"
+        ],
+        [
+          0.8,
+          "ember_red"
+        ],
+        [
+          1.0,
+          "soot_black"
+        ]
+      ],
+      "transparency": [
+        [
+          0.0,
+          0.14
+        ],
+        [
+          0.12,
+          0.04
+        ],
+        [
+          0.78,
+          0.24
+        ],
+        [
+          1.0,
+          1.0
+        ]
+      ],
+      "lightEmission": 0.8,
+      "lightInfluence": 0.14,
+      "brightness": 1.18
+    },
+    {
+      "name": "b2_fuel_base_flames",
+      "kind": "sprite",
+      "beat": "2",
+      "at": 0.26,
+      "count": 8,
+      "point": "ground",
+      "orientation": "FacingCameraWorldUp",
+      "groundLift": 3.0,
+      "texture": "real_fuel_blast_fb",
+      "flipbook": {
+        "layout": "4x4",
+        "mode": "OneShot",
+        "fps": 22,
+        "startRandom": true
+      },
+      "shape": {
+        "type": "Disc",
+        "size": [
+          10.0,
+          0.4,
+          10.0
+        ],
+        "inOut": "Outward"
+      },
+      "speed": [
+        3.5,
+        8.5
+      ],
+      "spread": 36,
+      "drag": 2.4,
+      "acceleration": [
+        0,
+        3.8,
+        0
+      ],
+      "lifetime": [
+        0.48,
+        0.66
+      ],
+      "size": [
+        [
+          0.0,
+          5.2
+        ],
+        [
+          0.38,
+          9.6
+        ],
+        [
+          1.0,
+          7.0
+        ]
+      ],
+      "rotation": [
+        -16,
+        16
+      ],
+      "color": [
+        [
+          0.0,
+          "hot_core"
+        ],
+        [
+          0.42,
+          "fuel_orange"
+        ],
+        [
+          0.76,
+          "ember_red"
+        ],
+        [
+          1.0,
+          "soot_black"
+        ]
+      ],
+      "transparency": [
+        [
+          0.0,
+          0.2
+        ],
+        [
+          0.14,
+          0.06
+        ],
+        [
+          0.76,
+          0.34
+        ],
+        [
+          1.0,
+          1.0
+        ]
+      ],
+      "lightEmission": 0.78,
+      "brightness": 1.12
+    },
+    {
+      "name": "b2_detonation_flash_core",
+      "kind": "sprite",
+      "beat": "2",
+      "at": 0.22,
+      "count": 1,
+      "point": "blast_lo",
+      "texture": "real_muzzle_flash_front",
+      "lifetime": 0.14,
+      "speed": 0,
+      "size": [
+        [
+          0.0,
+          4.2
+        ],
+        [
+          0.35,
+          7.8
+        ],
+        [
+          1.0,
+          2.8
+        ]
+      ],
+      "rotation": [
+        0,
+        360
+      ],
+      "color": [
+        [
+          0.0,
+          "hot_core"
+        ],
+        [
+          0.4,
+          "fuel_orange"
+        ],
+        [
+          1.0,
+          "ember_red"
+        ]
+      ],
+      "transparency": [
+        [
+          0.0,
+          0.1
+        ],
+        [
+          0.45,
+          0.2
+        ],
+        [
+          1.0,
+          1.0
+        ]
+      ],
+      "lightEmission": 0.88,
+      "brightness": 1.06
+    },
+    {
+      "name": "b2_shrapnel_spark_bursts",
+      "kind": "sprite",
+      "beat": "2",
+      "at": 0.24,
+      "count": 110,
+      "point": "blast_lo",
+      "groundLift": 0.6,
+      "texture": "real_spark_streak",
+      "shape": {
+        "type": "Sphere",
+        "size": [
+          2.4,
+          2.0,
+          2.4
+        ],
+        "inOut": "Outward"
+      },
+      "speed": [
+        20,
+        48
+      ],
+      "spread": 58,
+      "drag": 1.9,
+      "acceleration": [
+        0,
+        -32,
+        0
+      ],
+      "lifetime": [
+        0.48,
+        1.02
+      ],
+      "orientation": "VelocityParallel",
+      "squash": [
+        [
+          0.0,
+          1.9
+        ],
+        [
+          0.45,
+          1.1
+        ],
+        [
+          1.0,
+          0.3
+        ]
+      ],
+      "size": [
+        [
+          0.0,
+          0.78
+        ],
+        [
+          0.35,
+          0.52
+        ],
+        [
+          1.0,
+          0.08
+        ]
+      ],
+      "color": [
+        [
+          0.0,
+          "hot_core"
+        ],
+        [
+          0.32,
+          "fuel_orange"
+        ],
+        [
+          0.72,
+          "ember_red"
+        ],
+        [
+          1.0,
+          "charcoal"
+        ]
+      ],
+      "transparency": [
+        [
+          0.0,
+          0.04
+        ],
+        [
+          0.68,
+          0.16
+        ],
+        [
+          1.0,
+          1.0
+        ]
+      ],
+      "lightEmission": 0.94,
+      "brightness": 1.1,
+      "bursts": {
+        "count": 4,
+        "tilt": [
+          24,
+          72
+        ],
+        "cone": 24,
+        "stagger": 0.025,
+        "seed": 7
+      }
+    },
+    {
+      "name": "b2_breach_camera_shake",
+      "kind": "shake",
+      "beat": "2",
+      "at": 0.22,
+      "life": 0.58,
+      "amplitude": [
+        [
+          0.0,
+          0.0
+        ],
+        [
+          0.05,
+          1.2
+        ],
+        [
+          0.3,
+          0.52
+        ],
+        [
+          0.75,
+          0.14
+        ],
+        [
+          1.0,
+          0.0
+        ]
+      ],
+      "kick": [
+        1.15,
+        -0.75
+      ]
+    },
+    {
+      "name": "b2_breach_fov_kick",
+      "kind": "fov",
+      "beat": "2",
+      "at": 0.22,
+      "life": 0.5,
+      "delta": [
+        [
+          0.0,
+          0.0
+        ],
+        [
+          0.08,
+          5.2
+        ],
+        [
+          0.42,
+          1.6
+        ],
+        [
+          1.0,
+          0.0
+        ]
+      ]
+    },
+    {
+      "name": "b2_camera_lens_dirt",
+      "kind": "lens",
+      "beat": "2",
+      "at": 0.22,
+      "life": 1.2,
+      "point": "blast_lo",
+      "aberration": [
+        [
+          0.0,
+          0.09
+        ],
+        [
+          0.18,
+          0.03
+        ],
+        [
+          0.45,
+          0.0
+        ],
+        [
+          1.0,
+          0.0
+        ]
+      ],
+      "dirt": [
+        [
+          0.0,
+          0.0
+        ],
+        [
+          0.06,
+          0.14
+        ],
+        [
+          0.45,
+          0.08
+        ],
+        [
+          0.8,
+          0.02
+        ],
+        [
+          1.0,
+          0.0
+        ]
+      ],
+      "vignette": [
+        [
+          0.0,
+          0.0
+        ],
+        [
+          0.1,
+          0.18
+        ],
+        [
+          0.6,
+          0.06
+        ],
+        [
+          1.0,
+          0.0
+        ]
+      ],
+      "vignetteColor": "soot_black"
+    },
+    {
+      "name": "b2_blast_screen_punch",
+      "kind": "screen",
+      "beat": "2",
+      "at": 0.22,
+      "life": 0.1,
+      "brightness": [
+        [
+          0.0,
+          0.04
+        ],
+        [
+          0.5,
+          0.02
+        ],
+        [
+          1.0,
+          0.0
+        ]
+      ],
+      "contrast": [
+        [
+          0.0,
+          0.18
+        ],
+        [
+          0.5,
+          0.09
+        ],
+        [
+          1.0,
+          0.0
+        ]
+      ],
+      "bloom": [
+        [
+          0.0,
+          0.14
+        ],
+        [
+          0.5,
+          0.06
+        ],
+        [
+          1.0,
+          0.0
+        ]
+      ],
+      "tint": "fuel_orange",
+      "tintAmount": [
+        [
+          0.0,
+          0.08
+        ],
+        [
+          1.0,
+          0.0
+        ]
+      ]
+    },
+    {
+      "name": "b2_combustion_light",
+      "kind": "light",
+      "beat": "2",
+      "at": 0.22,
+      "life": 0.96,
+      "point": "blast_mid",
+      "color": [
+        [
+          0.0,
+          "hot_core"
+        ],
+        [
+          0.55,
+          "fuel_orange"
+        ],
+        [
+          1.0,
+          "ember_red"
+        ]
+      ],
+      "range": [
+        [
+          0.0,
+          44
+        ],
+        [
+          0.62,
+          56
+        ],
+        [
+          1.0,
+          22
+        ]
+      ],
+      "brightness": [
+        [
+          0.0,
+          4.4
+        ],
+        [
+          0.54,
+          5.8
+        ],
+        [
+          0.84,
+          5.0
+        ],
+        [
+          1.0,
+          0.0
+        ]
+      ]
+    },
+    {
+      "name": "b3_diesel_smoke_column_lit_base",
+      "kind": "sprite",
+      "beat": "3",
+      "at": 0.26,
+      "count": 2,
+      "point": "ground",
+      "orientation": "FacingCameraWorldUp",
+      "groundLift": 6.2,
+      "texture": "real_diesel_smoke_fb",
+      "lit": {
+        "top": "real_diesel_smoke_fb_lit_top",
+        "left": "real_diesel_smoke_fb_lit_left",
+        "right": "real_diesel_smoke_fb_lit_right",
+        "back": "real_diesel_smoke_fb_lit_back",
+        "front": "real_diesel_smoke_fb_lit_front"
+      },
+      "flipbook": {
+        "layout": "4x4",
+        "mode": "OneShot",
+        "fps": 11
+      },
+      "lifetime": 1.62,
+      "speed": [
+        0.8,
+        2.0
+      ],
+      "spread": 22,
+      "drag": 1.6,
+      "acceleration": [
+        0,
+        3.8,
+        0
+      ],
+      "size": [
+        [
+          0.0,
+          8.5
+        ],
+        [
+          0.26,
+          17.0
+        ],
+        [
+          0.72,
+          21.5
+        ],
+        [
+          1.0,
+          23.5
+        ]
+      ],
+      "rotation": [
+        -12,
+        12
+      ],
+      "color": [
+        [
+          0.0,
+          "diesel_warm"
+        ],
+        [
+          0.22,
+          "charcoal"
+        ],
+        [
+          1.0,
+          "soot_black"
+        ]
+      ],
+      "transparency": [
+        [
+          0.0,
+          0.42
+        ],
+        [
+          0.12,
+          0.06
+        ],
+        [
+          0.76,
+          0.34
+        ],
+        [
+          1.0,
+          1.0
+        ]
+      ],
+      "lightEmission": 0.04,
+      "lightInfluence": 0.35,
+      "brightness": 1.0
+    },
+    {
+      "name": "b3_diesel_smoke_column_lit_cap",
+      "kind": "sprite",
+      "beat": "3",
+      "at": 0.4,
+      "count": 2,
+      "point": "plume_mid",
+      "orientation": "FacingCamera",
+      "texture": "real_diesel_smoke_fb",
+      "lit": {
+        "top": "real_diesel_smoke_fb_lit_top",
+        "left": "real_diesel_smoke_fb_lit_left",
+        "right": "real_diesel_smoke_fb_lit_right",
+        "back": "real_diesel_smoke_fb_lit_back",
+        "front": "real_diesel_smoke_fb_lit_front"
+      },
+      "flipbook": {
+        "layout": "4x4",
+        "mode": "OneShot",
+        "fps": 11
+      },
+      "lifetime": 1.6,
+      "speed": [
+        1.2,
+        2.6
+      ],
+      "direction": "Top",
+      "spread": 20,
+      "drag": 1.5,
+      "acceleration": [
+        0,
+        4.0,
+        0
+      ],
+      "size": [
+        [
+          0.0,
+          8.0
+        ],
+        [
+          0.32,
+          16.0
+        ],
+        [
+          0.76,
+          20.0
+        ],
+        [
+          1.0,
+          22.5
+        ]
+      ],
+      "rotation": [
+        -16,
+        16
+      ],
+      "color": [
+        [
+          0.0,
+          "charcoal"
+        ],
+        [
+          0.4,
+          "soot_black"
+        ],
+        [
+          1.0,
+          "soot_black"
+        ]
+      ],
+      "transparency": [
+        [
+          0.0,
+          0.56
+        ],
+        [
+          0.15,
+          0.08
+        ],
+        [
+          0.76,
+          0.38
+        ],
+        [
+          1.0,
+          1.0
+        ]
+      ],
+      "lightEmission": 0.03,
+      "lightInfluence": 0.35,
+      "brightness": 1.0
+    },
+    {
+      "name": "b3_diesel_smoke_billows",
+      "kind": "sprite",
+      "beat": "3",
+      "at": 0.3,
+      "count": 8,
+      "point": "ground",
+      "orientation": "FacingCamera",
+      "groundLift": 4.2,
+      "texture": "real_diesel_smoke_fb",
+      "flipbook": {
+        "layout": "4x4",
+        "mode": "OneShot",
+        "fps": 12,
+        "startRandom": true
+      },
+      "shape": {
+        "type": "Disc",
+        "size": [
+          10.0,
+          0.8,
+          10.0
+        ],
+        "inOut": "Outward"
+      },
+      "speed": [
+        2.2,
+        5.0
+      ],
+      "spread": 36,
+      "drag": 1.8,
+      "acceleration": [
+        0,
+        4.2,
+        0
+      ],
+      "lifetime": [
+        1.08,
+        1.52
+      ],
+      "size": [
+        [
+          0.0,
+          6.2
+        ],
+        [
+          0.38,
+          12.6
+        ],
+        [
+          1.0,
+          15.2
+        ]
+      ],
+      "rotation": [
+        -20,
+        20
+      ],
+      "color": [
+        [
+          0.0,
+          "diesel_warm"
+        ],
+        [
+          0.3,
+          "charcoal"
+        ],
+        [
+          1.0,
+          "soot_black"
+        ]
+      ],
+      "transparency": [
+        [
+          0.0,
+          0.54
+        ],
+        [
+          0.16,
+          0.12
+        ],
+        [
+          0.76,
+          0.44
+        ],
+        [
+          1.0,
+          1.0
+        ]
+      ],
+      "lightEmission": 0.03,
+      "brightness": 1.0
+    },
+    {
+      "name": "b3_concrete_dust_collar_lit",
+      "kind": "sprite",
+      "beat": "3",
+      "at": 0.25,
+      "count": 2,
+      "point": "ground",
+      "orientation": "FacingCameraWorldUp",
+      "groundLift": 3.8,
+      "texture": "real_dust_plume_fb",
+      "lit": {
+        "top": "real_dust_plume_fb_lit_top",
+        "left": "real_dust_plume_fb_lit_left",
+        "right": "real_dust_plume_fb_lit_right",
+        "back": "real_dust_plume_fb_lit_back",
+        "front": "real_dust_plume_fb_lit_front"
+      },
+      "flipbook": {
+        "layout": "4x4",
+        "mode": "OneShot",
+        "fps": 13
+      },
+      "lifetime": 1.42,
+      "speed": [
+        1.4,
+        3.0
+      ],
+      "spread": 48,
+      "drag": 2.0,
+      "acceleration": [
+        0,
+        2.0,
+        0
+      ],
+      "size": [
+        [
+          0.0,
+          7.8
+        ],
+        [
+          0.36,
+          15.5
+        ],
+        [
+          1.0,
+          18.5
+        ]
+      ],
+      "rotation": [
+        -18,
+        18
+      ],
+      "color": [
+        [
+          0.0,
+          "concrete_dust"
+        ],
+        [
+          0.55,
+          "concrete_mid"
+        ],
+        [
+          1.0,
+          "concrete_dark"
+        ]
+      ],
+      "transparency": [
+        [
+          0.0,
+          0.54
+        ],
+        [
+          0.16,
+          0.16
+        ],
+        [
+          0.76,
+          0.48
+        ],
+        [
+          1.0,
+          1.0
+        ]
+      ],
+      "lightEmission": 0.04,
+      "lightInfluence": 0.35,
+      "brightness": 1.0
+    },
+    {
+      "name": "b3_concrete_dust_surge_ring",
+      "kind": "sprite",
+      "beat": "3",
+      "at": 0.24,
+      "count": 10,
+      "point": "ground",
+      "orientation": "FacingCameraWorldUp",
+      "groundLift": 2.8,
+      "texture": "real_dust_plume_fb",
+      "flipbook": {
+        "layout": "4x4",
+        "mode": "OneShot",
+        "fps": 14,
+        "startRandom": true
+      },
+      "shape": {
+        "type": "Disc",
+        "size": [
+          12.0,
+          0.5,
+          12.0
+        ],
+        "inOut": "Outward"
+      },
+      "speed": [
+        4.5,
+        10.5
+      ],
+      "spread": 52,
+      "drag": 2.3,
+      "acceleration": [
+        0,
+        1.4,
+        0
+      ],
+      "lifetime": [
+        0.95,
+        1.4
+      ],
+      "size": [
+        [
+          0.0,
+          4.8
+        ],
+        [
+          0.42,
+          9.8
+        ],
+        [
+          1.0,
+          12.5
+        ]
+      ],
+      "rotation": [
+        -24,
+        24
+      ],
+      "color": [
+        [
+          0.0,
+          "concrete_dust"
+        ],
+        [
+          0.55,
+          "concrete_mid"
+        ],
+        [
+          1.0,
+          "concrete_dark"
+        ]
+      ],
+      "transparency": [
+        [
+          0.0,
+          0.6
+        ],
+        [
+          0.18,
+          0.22
+        ],
+        [
+          0.76,
+          0.54
+        ],
+        [
+          1.0,
+          1.0
+        ]
+      ],
+      "lightEmission": 0.04,
+      "brightness": 1.0
+    },
+    {
+      "name": "b4_lingering_diesel_soot_lit",
+      "kind": "sprite",
+      "beat": "4",
+      "at": 1.24,
+      "count": 2,
+      "point": "plume_mid",
+      "orientation": "FacingCamera",
+      "texture": "real_diesel_smoke_fb",
+      "lit": {
+        "top": "real_diesel_smoke_fb_lit_top",
+        "left": "real_diesel_smoke_fb_lit_left",
+        "right": "real_diesel_smoke_fb_lit_right",
+        "back": "real_diesel_smoke_fb_lit_back",
+        "front": "real_diesel_smoke_fb_lit_front"
+      },
+      "flipbook": {
+        "layout": "4x4",
+        "mode": "OneShot",
+        "fps": 14
+      },
+      "lifetime": 1.02,
+      "speed": [
+        0.8,
+        1.8
+      ],
+      "direction": "Top",
+      "spread": 24,
+      "drag": 1.5,
+      "acceleration": [
+        0,
+        3.0,
+        0
+      ],
+      "size": [
+        [
+          0.0,
+          10.5
+        ],
+        [
+          0.45,
+          16.5
+        ],
+        [
+          1.0,
+          19.5
+        ]
+      ],
+      "rotation": [
+        -16,
+        16
+      ],
+      "color": [
+        [
+          0.0,
+          "charcoal"
+        ],
+        [
+          0.5,
+          "soot_black"
+        ],
+        [
+          1.0,
+          "soot_black"
+        ]
+      ],
+      "transparency": [
+        [
+          0.0,
+          0.68
+        ],
+        [
+          0.22,
+          0.26
+        ],
+        [
+          0.75,
+          0.58
+        ],
+        [
+          1.0,
+          1.0
+        ]
+      ],
+      "lightEmission": 0.03,
+      "lightInfluence": 0.35,
+      "brightness": 1.0
+    },
+    {
+      "name": "b4_settling_concrete_dust",
+      "kind": "sprite",
+      "beat": "4",
+      "at": 1.32,
+      "count": 6,
+      "point": "ground",
+      "orientation": "FacingCameraWorldUp",
+      "groundLift": 2.4,
+      "texture": "real_dust_plume_fb",
+      "flipbook": {
+        "layout": "4x4",
+        "mode": "OneShot",
+        "fps": 15,
+        "startRandom": true
+      },
+      "shape": {
+        "type": "Disc",
+        "size": [
+          14.0,
+          0.4,
+          14.0
+        ],
+        "inOut": "Outward"
+      },
+      "speed": [
+        1.0,
+        2.8
+      ],
+      "spread": 44,
+      "drag": 2.2,
+      "acceleration": [
+        0,
+        1.2,
+        0
+      ],
+      "lifetime": [
+        0.65,
+        0.94
+      ],
+      "size": [
+        [
+          0.0,
+          4.5
+        ],
+        [
+          0.45,
+          8.2
+        ],
+        [
+          1.0,
+          10.2
+        ]
+      ],
+      "rotation": [
+        -20,
+        20
+      ],
+      "color": [
+        [
+          0.0,
+          "concrete_mid"
+        ],
+        [
+          0.55,
+          "concrete_dark"
+        ],
+        [
+          1.0,
+          "charcoal"
+        ]
+      ],
+      "transparency": [
+        [
+          0.0,
+          0.72
+        ],
+        [
+          0.24,
+          0.36
+        ],
+        [
+          0.76,
+          0.68
+        ],
+        [
+          1.0,
+          1.0
+        ]
+      ],
+      "lightEmission": 0.04,
+      "brightness": 1.0
+    },
+    {
+      "name": "b4_drifting_breach_embers",
+      "kind": "sprite",
+      "beat": "4",
+      "at": 1.28,
+      "count": 32,
+      "point": "blast_mid",
+      "texture": "real_spark_streak",
+      "shape": {
+        "type": "Sphere",
+        "size": [
+          14.0,
+          10.0,
+          14.0
+        ],
+        "inOut": "Outward"
+      },
+      "speed": [
+        1.2,
+        3.6
+      ],
+      "drag": 1.8,
+      "acceleration": [
+        0,
+        2.2,
+        0
+      ],
+      "lifetime": [
+        0.55,
+        0.96
+      ],
+      "orientation": "VelocityParallel",
+      "squash": [
+        [
+          0.0,
+          0.8
+        ],
+        [
+          0.5,
+          0.5
+        ],
+        [
+          1.0,
+          0.25
+        ]
+      ],
+      "size": [
+        [
+          0.0,
+          0.28
+        ],
+        [
+          0.4,
+          0.22
+        ],
+        [
+          1.0,
+          0.06
+        ]
+      ],
+      "color": [
+        [
+          0.0,
+          "fuel_orange"
+        ],
+        [
+          0.55,
+          "ember_red"
+        ],
+        [
+          1.0,
+          "charcoal"
+        ]
+      ],
+      "transparency": [
+        [
+          0.0,
+          0.6
+        ],
+        [
+          0.22,
+          0.2
+        ],
+        [
+          0.78,
+          0.55
+        ],
+        [
+          1.0,
+          1.0
+        ]
+      ],
+      "lightEmission": 0.85,
+      "brightness": 1.0
+    }
   ]
- },
- "points": {
-  "ground": [
-   0.0,
-   0.14,
-   0.0
-  ],
-  "ground_hi": [
-   0.0,
-   0.42,
-   0.0
-  ],
-  "charge": [
-   0.0,
-   1.2,
-   1.6
-  ],
-  "blast_lo": [
-   0.0,
-   1.8,
-   0.0
-  ],
-  "blast_mid": [
-   0.0,
-   4.2,
-   0.0
-  ],
-  "plume_mid": [
-   0.0,
-   7.2,
-   0.0
-  ]
- },
- "beats": {
-  "prime": 0.0,
-  "breach": 0.22,
-  "plume": 0.72,
-  "settle": 1.55
- },
- "booth": {
-  "stage": "combat",
-  "scene": "bare",
-  "sky": "day",
-  "ground": "Concrete",
-  "hideMarkers": true,
-  "views": [
-   "hero",
-   "side",
-   "front",
-   "top"
-  ],
-  "motion": {
-   "actor": false,
-   "weapon": false
-  },
-  "viewDefs": {
-   "hero": {
-    "pos": [
-     21.0,
-     10.5,
-     21.0
-    ],
-    "look": [
-     0.0,
-     4.5,
-     0.0
-    ],
-    "fov": 52
-   },
-   "side": {
-    "pos": [
-     25.0,
-     8.0,
-     0.0
-    ],
-    "look": [
-     0.0,
-     4.5,
-     0.0
-    ],
-    "fov": 52
-   },
-   "front": {
-    "pos": [
-     0.0,
-     8.0,
-     25.0
-    ],
-    "look": [
-     0.0,
-     4.5,
-     0.0
-    ],
-    "fov": 52
-   },
-   "top": {
-    "pos": [
-     0.0,
-     27.0,
-     4.5
-    ],
-    "look": [
-     0.0,
-     2.0,
-     0.0
-    ],
-    "fov": 52
-   }
-  }
- },
- "layers": [
-  {
-   "name": "b1_charge_detonator_flash",
-   "kind": "sprite",
-   "beat": "1",
-   "at": 0.03,
-   "count": 1,
-   "point": "charge",
-   "texture": "real_muzzle_flash_front",
-   "lifetime": 0.19,
-   "speed": 0,
-   "size": [
-    [
-     0.0,
-     2.0
-    ],
-    [
-     0.45,
-     5.2
-    ],
-    [
-     1.0,
-     1.0
-    ]
-   ],
-   "rotation": [
-    0,
-    360
-   ],
-   "color": [
-    [
-     0.0,
-     "hot_core"
-    ],
-    [
-     0.45,
-     "fuel_orange"
-    ],
-    [
-     1.0,
-     "ember_red"
-    ]
-   ],
-   "transparency": [
-    [
-     0.0,
-     0.16
-    ],
-    [
-     0.55,
-     0.1
-    ],
-    [
-     1.0,
-     1.0
-    ]
-   ],
-   "lightEmission": 0.88,
-   "brightness": 1.08
-  },
-  {
-   "name": "b1_charge_priming_sparks",
-   "kind": "sprite",
-   "beat": "1",
-   "at": 0.02,
-   "count": 32,
-   "point": "charge",
-   "groundLift": 0.4,
-   "texture": "real_spark_streak",
-   "direction": "Top",
-   "speed": [
-    8.0,
-    18.0
-   ],
-   "spread": 58,
-   "drag": 2.0,
-   "acceleration": [
-    0,
-    -24,
-    0
-   ],
-   "lifetime": [
-    0.16,
-    0.28
-   ],
-   "orientation": "VelocityParallel",
-   "squash": [
-    [
-     0.0,
-     1.5
-    ],
-    [
-     0.6,
-     0.9
-    ],
-    [
-     1.0,
-     0.35
-    ]
-   ],
-   "size": [
-    [
-     0.0,
-     0.52
-    ],
-    [
-     0.5,
-     0.34
-    ],
-    [
-     1.0,
-     0.08
-    ]
-   ],
-   "color": [
-    [
-     0.0,
-     "hot_core"
-    ],
-    [
-     0.45,
-     "fuel_orange"
-    ],
-    [
-     1.0,
-     "ember_red"
-    ]
-   ],
-   "transparency": [
-    [
-     0.0,
-     0.06
-    ],
-    [
-     0.7,
-     0.18
-    ],
-    [
-     1.0,
-     1.0
-    ]
-   ],
-   "lightEmission": 0.94,
-   "brightness": 1.08
-  },
-  {
-   "name": "b1_primer_dust_puff",
-   "kind": "sprite",
-   "beat": "1",
-   "at": 0.06,
-   "count": 3,
-   "point": "ground",
-   "orientation": "FacingCameraWorldUp",
-   "groundLift": 1.4,
-   "texture": "real_dust_plume_fb",
-   "flipbook": {
-    "layout": "4x4",
-    "mode": "OneShot",
-    "fps": 18,
-    "startRandom": true
-   },
-   "shape": {
-    "type": "Disc",
-    "size": [
-     3.5,
-     0.3,
-     3.5
-    ],
-    "inOut": "Outward"
-   },
-   "speed": [
-    1.8,
-    4.0
-   ],
-   "spread": 38,
-   "drag": 2.4,
-   "acceleration": [
-    0,
-    1.4,
-    0
-   ],
-   "lifetime": [
-    0.2,
-    0.32
-   ],
-   "size": [
-    [
-     0.0,
-     2.0
-    ],
-    [
-     0.5,
-     4.0
-    ],
-    [
-     1.0,
-     4.8
-    ]
-   ],
-   "rotation": [
-    -16,
-    16
-   ],
-   "color": [
-    [
-     0.0,
-     "concrete_dust"
-    ],
-    [
-     0.6,
-     "concrete_mid"
-    ],
-    [
-     1.0,
-     "charcoal"
-    ]
-   ],
-   "transparency": [
-    [
-     0.0,
-     0.62
-    ],
-    [
-     0.25,
-     0.3
-    ],
-    [
-     1.0,
-     1.0
-    ]
-   ],
-   "lightEmission": 0.04,
-   "brightness": 1.0
-  },
-  {
-   "name": "b2_voronoi_concrete_slab",
-   "kind": "debris",
-   "beat": "2",
-   "at": 0.22,
-   "life": 2.04,
-   "point": "ground",
-   "pieces": "concrete_breach_slab",
-   "rest": true,
-   "material": "Concrete",
-   "color": "concrete_slab",
-   "gravity": 48,
-   "floor": "hit"
-  },
-  {
-   "name": "b2_concrete_rubble_chunks",
-   "kind": "debris",
-   "beat": "2",
-   "at": 0.23,
-   "life": 1.88,
-   "point": "ground",
-   "count": 24,
-   "shape": "rock",
-   "material": "Concrete",
-   "color": [
-    [
-     0.0,
-     "charcoal"
-    ],
-    [
-     0.45,
-     "concrete_dark"
-    ],
-    [
-     1.0,
-     "concrete_mid"
-    ]
-   ],
-   "size": [
-    0.3,
-    0.82
-   ],
-   "speed": [
-    15,
-    32
-   ],
-   "spread": 58,
-   "gravity": 44,
-   "floor": "hit",
-   "bursts": {
-    "count": 3,
-    "tilt": [
-     22,
-     66
-    ],
-    "cone": 24,
-    "stagger": 0.02,
-    "seed": 11
-   }
-  },
-  {
-   "name": "b2_breach_crater_ring",
-   "kind": "crater",
-   "beat": "2",
-   "at": 0.22,
-   "life": 2.04,
-   "point": "ground",
-   "radius": 8.4
-  },
-  {
-   "name": "b2_matte_scorch_decal",
-   "kind": "decal",
-   "beat": "2",
-   "at": 0.22,
-   "life": 2.04,
-   "point": "ground",
-   "texture": "real_scorch_decal",
-   "size": [
-    [
-     0.0,
-     [
-      8.0,
-      0.2,
-      8.0
-     ]
-    ],
-    [
-     0.05,
-     [
-      18.5,
-      0.2,
-      18.5
-     ]
-    ],
-    [
-     0.76,
-     [
-      19.0,
-      0.2,
-      19.0
-     ]
-    ],
-    [
-     1.0,
-     [
-      19.0,
-      0.2,
-      19.0
-     ]
-    ]
-   ],
-   "color": "soot_black",
-   "transparency": [
-    [
-     0.0,
-     0.45
-    ],
-    [
-     0.05,
-     0.04
-    ],
-    [
-     0.78,
-     0.14
-    ],
-    [
-     1.0,
-     1.0
-    ]
-   ]
-  },
-  {
-   "name": "b2_concrete_crack_decal",
-   "kind": "decal",
-   "beat": "2",
-   "at": 0.23,
-   "life": 2.0,
-   "point": "ground",
-   "texture": "ground_fissure_mono",
-   "size": [
-    [
-     0.0,
-     [
-      6.0,
-      0.2,
-      6.0
-     ]
-    ],
-    [
-     0.05,
-     [
-      15.5,
-      0.2,
-      15.5
-     ]
-    ],
-    [
-     1.0,
-     [
-      16.0,
-      0.2,
-      16.0
-     ]
-    ]
-   ],
-   "color": "soot_black",
-   "transparency": [
-    [
-     0.0,
-     0.55
-    ],
-    [
-     0.05,
-     0.1
-    ],
-    [
-     0.78,
-     0.24
-    ],
-    [
-     1.0,
-     1.0
-    ]
-   ]
-  },
-  {
-   "name": "b2_glass_overpressure_dome",
-   "kind": "mesh",
-   "beat": "2",
-   "at": 0.22,
-   "life": 0.36,
-   "point": "ground",
-   "shape": "Ball",
-   "material": "Glass",
-   "color": "concrete_dust",
-   "smooth": true,
-   "haze": {
-    "scale": 1.18,
-    "strength": 0.65,
-    "wobble": [
-     0.05,
-     4.0,
-     6.0
-    ]
-   },
-   "scale": [
-    [
-     0.0,
-     [
-      4.5,
-      3.6,
-      4.5
-     ]
-    ],
-    [
-     0.3,
-     [
-      18.0,
-      13.0,
-      18.0
-     ]
-    ],
-    [
-     0.75,
-     [
-      24.0,
-      16.5,
-      24.0
-     ]
-    ],
-    [
-     1.0,
-     [
-      26.0,
-      17.5,
-      26.0
-     ]
-    ]
-   ],
-   "transparency": [
-    [
-     0.0,
-     0.84
-    ],
-    [
-     0.3,
-     0.9
-    ],
-    [
-     0.76,
-     0.95
-    ],
-    [
-     1.0,
-     1.0
-    ]
-   ]
-  },
-  {
-   "name": "b2_glass_shock_ring",
-   "kind": "mesh",
-   "beat": "2",
-   "at": 0.22,
-   "life": 0.38,
-   "point": "ground_hi",
-   "shell": "shockwave_torus",
-   "shape": "torus",
-   "material": "Glass",
-   "color": "concrete_dust",
-   "smooth": true,
-   "scale": [
-    [
-     0.0,
-     [
-      3.0,
-      0.55,
-      3.0
-     ]
-    ],
-    [
-     0.3,
-     [
-      11.5,
-      1.05,
-      11.5
-     ]
-    ],
-    [
-     1.0,
-     [
-      16.5,
-      0.45,
-      16.5
-     ]
-    ]
-   ],
-   "transparency": [
-    [
-     0.0,
-     0.86
-    ],
-    [
-     0.34,
-     0.92
-    ],
-    [
-     1.0,
-     1.0
-    ]
-   ]
-  },
-  {
-   "name": "b2_real_fuel_blast_lit_core",
-   "kind": "sprite",
-   "beat": "2",
-   "at": 0.24,
-   "count": 2,
-   "point": "ground",
-   "orientation": "FacingCameraWorldUp",
-   "groundLift": 5.4,
-   "texture": "real_fuel_blast_fb",
-   "lit": {
-    "top": "real_fuel_blast_fb_lit_top",
-    "left": "real_fuel_blast_fb_lit_left",
-    "right": "real_fuel_blast_fb_lit_right",
-    "back": "real_fuel_blast_fb_lit_back",
-    "front": "real_fuel_blast_fb_lit_front"
-   },
-   "flipbook": {
-    "layout": "4x4",
-    "mode": "OneShot",
-    "fps": 18
-   },
-   "lifetime": 0.82,
-   "speed": [
-    1.0,
-    2.2
-   ],
-   "spread": 18,
-   "drag": 2.0,
-   "acceleration": [
-    0,
-    5.0,
-    0
-   ],
-   "size": [
-    [
-     0.0,
-     9.5
-    ],
-    [
-     0.32,
-     18.0
-    ],
-    [
-     0.7,
-     19.5
-    ],
-    [
-     1.0,
-     15.5
-    ]
-   ],
-   "rotation": [
-    -10,
-    10
-   ],
-   "color": [
-    [
-     0.0,
-     "hot_core"
-    ],
-    [
-     0.5,
-     "fuel_orange"
-    ],
-    [
-     0.8,
-     "ember_red"
-    ],
-    [
-     1.0,
-     "soot_black"
-    ]
-   ],
-   "transparency": [
-    [
-     0.0,
-     0.1
-    ],
-    [
-     0.1,
-     0.02
-    ],
-    [
-     0.78,
-     0.2
-    ],
-    [
-     1.0,
-     1.0
-    ]
-   ],
-   "lightEmission": 0.8,
-   "lightInfluence": 0.12,
-   "brightness": 1.18
-  },
-  {
-   "name": "b2_real_fuel_blast_lit_crown",
-   "kind": "sprite",
-   "beat": "2",
-   "at": 0.34,
-   "count": 2,
-   "point": "blast_mid",
-   "orientation": "FacingCamera",
-   "texture": "real_fuel_blast_fb",
-   "lit": {
-    "top": "real_fuel_blast_fb_lit_top",
-    "left": "real_fuel_blast_fb_lit_left",
-    "right": "real_fuel_blast_fb_lit_right",
-    "back": "real_fuel_blast_fb_lit_back",
-    "front": "real_fuel_blast_fb_lit_front"
-   },
-   "flipbook": {
-    "layout": "4x4",
-    "mode": "OneShot",
-    "fps": 18
-   },
-   "lifetime": 0.74,
-   "speed": [
-    1.8,
-    3.2
-   ],
-   "direction": "Top",
-   "spread": 16,
-   "drag": 1.9,
-   "acceleration": [
-    0,
-    5.2,
-    0
-   ],
-   "size": [
-    [
-     0.0,
-     8.5
-    ],
-    [
-     0.36,
-     16.0
-    ],
-    [
-     0.72,
-     17.5
-    ],
-    [
-     1.0,
-     13.5
-    ]
-   ],
-   "rotation": [
-    -14,
-    14
-   ],
-   "color": [
-    [
-     0.0,
-     "hot_core"
-    ],
-    [
-     0.52,
-     "fuel_orange"
-    ],
-    [
-     0.8,
-     "ember_red"
-    ],
-    [
-     1.0,
-     "soot_black"
-    ]
-   ],
-   "transparency": [
-    [
-     0.0,
-     0.14
-    ],
-    [
-     0.12,
-     0.04
-    ],
-    [
-     0.78,
-     0.24
-    ],
-    [
-     1.0,
-     1.0
-    ]
-   ],
-   "lightEmission": 0.8,
-   "lightInfluence": 0.14,
-   "brightness": 1.18
-  },
-  {
-   "name": "b2_fuel_base_flames",
-   "kind": "sprite",
-   "beat": "2",
-   "at": 0.26,
-   "count": 8,
-   "point": "ground",
-   "orientation": "FacingCameraWorldUp",
-   "groundLift": 3.0,
-   "texture": "real_fuel_blast_fb",
-   "flipbook": {
-    "layout": "4x4",
-    "mode": "OneShot",
-    "fps": 22,
-    "startRandom": true
-   },
-   "shape": {
-    "type": "Disc",
-    "size": [
-     10.0,
-     0.4,
-     10.0
-    ],
-    "inOut": "Outward"
-   },
-   "speed": [
-    3.5,
-    8.5
-   ],
-   "spread": 36,
-   "drag": 2.4,
-   "acceleration": [
-    0,
-    3.8,
-    0
-   ],
-   "lifetime": [
-    0.48,
-    0.66
-   ],
-   "size": [
-    [
-     0.0,
-     5.2
-    ],
-    [
-     0.38,
-     9.6
-    ],
-    [
-     1.0,
-     7.0
-    ]
-   ],
-   "rotation": [
-    -16,
-    16
-   ],
-   "color": [
-    [
-     0.0,
-     "hot_core"
-    ],
-    [
-     0.42,
-     "fuel_orange"
-    ],
-    [
-     0.76,
-     "ember_red"
-    ],
-    [
-     1.0,
-     "soot_black"
-    ]
-   ],
-   "transparency": [
-    [
-     0.0,
-     0.2
-    ],
-    [
-     0.14,
-     0.06
-    ],
-    [
-     0.76,
-     0.34
-    ],
-    [
-     1.0,
-     1.0
-    ]
-   ],
-   "lightEmission": 0.78,
-   "brightness": 1.12
-  },
-  {
-   "name": "b2_detonation_flash_core",
-   "kind": "sprite",
-   "beat": "2",
-   "at": 0.22,
-   "count": 1,
-   "point": "blast_lo",
-   "texture": "real_muzzle_flash_front",
-   "lifetime": 0.14,
-   "speed": 0,
-   "size": [
-    [
-     0.0,
-     4.2
-    ],
-    [
-     0.35,
-     7.8
-    ],
-    [
-     1.0,
-     2.8
-    ]
-   ],
-   "rotation": [
-    0,
-    360
-   ],
-   "color": [
-    [
-     0.0,
-     "hot_core"
-    ],
-    [
-     0.4,
-     "fuel_orange"
-    ],
-    [
-     1.0,
-     "ember_red"
-    ]
-   ],
-   "transparency": [
-    [
-     0.0,
-     0.1
-    ],
-    [
-     0.45,
-     0.2
-    ],
-    [
-     1.0,
-     1.0
-    ]
-   ],
-   "lightEmission": 0.88,
-   "brightness": 1.06
-  },
-  {
-   "name": "b2_shrapnel_spark_bursts",
-   "kind": "sprite",
-   "beat": "2",
-   "at": 0.24,
-   "count": 110,
-   "point": "blast_lo",
-   "groundLift": 0.6,
-   "texture": "real_spark_streak",
-   "shape": {
-    "type": "Sphere",
-    "size": [
-     2.4,
-     2.0,
-     2.4
-    ],
-    "inOut": "Outward"
-   },
-   "speed": [
-    20,
-    48
-   ],
-   "spread": 58,
-   "drag": 1.9,
-   "acceleration": [
-    0,
-    -32,
-    0
-   ],
-   "lifetime": [
-    0.48,
-    1.02
-   ],
-   "orientation": "VelocityParallel",
-   "squash": [
-    [
-     0.0,
-     1.9
-    ],
-    [
-     0.45,
-     1.1
-    ],
-    [
-     1.0,
-     0.3
-    ]
-   ],
-   "size": [
-    [
-     0.0,
-     0.78
-    ],
-    [
-     0.35,
-     0.52
-    ],
-    [
-     1.0,
-     0.08
-    ]
-   ],
-   "color": [
-    [
-     0.0,
-     "hot_core"
-    ],
-    [
-     0.32,
-     "fuel_orange"
-    ],
-    [
-     0.72,
-     "ember_red"
-    ],
-    [
-     1.0,
-     "charcoal"
-    ]
-   ],
-   "transparency": [
-    [
-     0.0,
-     0.04
-    ],
-    [
-     0.68,
-     0.16
-    ],
-    [
-     1.0,
-     1.0
-    ]
-   ],
-   "lightEmission": 0.94,
-   "brightness": 1.1,
-   "bursts": {
-    "count": 4,
-    "tilt": [
-     24,
-     72
-    ],
-    "cone": 24,
-    "stagger": 0.025,
-    "seed": 7
-   }
-  },
-  {
-   "name": "b2_breach_camera_shake",
-   "kind": "shake",
-   "beat": "2",
-   "at": 0.22,
-   "life": 0.58,
-   "amplitude": [
-    [
-     0.0,
-     0.0
-    ],
-    [
-     0.05,
-     1.2
-    ],
-    [
-     0.3,
-     0.52
-    ],
-    [
-     0.75,
-     0.14
-    ],
-    [
-     1.0,
-     0.0
-    ]
-   ],
-   "kick": [
-    1.15,
-    -0.75
-   ]
-  },
-  {
-   "name": "b2_breach_fov_kick",
-   "kind": "fov",
-   "beat": "2",
-   "at": 0.22,
-   "life": 0.5,
-   "delta": [
-    [
-     0.0,
-     0.0
-    ],
-    [
-     0.08,
-     5.2
-    ],
-    [
-     0.42,
-     1.6
-    ],
-    [
-     1.0,
-     0.0
-    ]
-   ]
-  },
-  {
-   "name": "b2_camera_lens_dirt",
-   "kind": "lens",
-   "beat": "2",
-   "at": 0.22,
-   "life": 1.2,
-   "point": "blast_lo",
-   "aberration": [
-    [
-     0.0,
-     0.09
-    ],
-    [
-     0.18,
-     0.03
-    ],
-    [
-     0.45,
-     0.0
-    ],
-    [
-     1.0,
-     0.0
-    ]
-   ],
-   "dirt": [
-    [
-     0.0,
-     0.0
-    ],
-    [
-     0.06,
-     0.14
-    ],
-    [
-     0.45,
-     0.08
-    ],
-    [
-     0.8,
-     0.02
-    ],
-    [
-     1.0,
-     0.0
-    ]
-   ],
-   "vignette": [
-    [
-     0.0,
-     0.0
-    ],
-    [
-     0.1,
-     0.18
-    ],
-    [
-     0.6,
-     0.06
-    ],
-    [
-     1.0,
-     0.0
-    ]
-   ],
-   "vignetteColor": "soot_black"
-  },
-  {
-   "name": "b2_blast_screen_punch",
-   "kind": "screen",
-   "beat": "2",
-   "at": 0.22,
-   "life": 0.1,
-   "brightness": [
-    [
-     0.0,
-     0.04
-    ],
-    [
-     0.5,
-     0.02
-    ],
-    [
-     1.0,
-     0.0
-    ]
-   ],
-   "contrast": [
-    [
-     0.0,
-     0.18
-    ],
-    [
-     0.5,
-     0.09
-    ],
-    [
-     1.0,
-     0.0
-    ]
-   ],
-   "bloom": [
-    [
-     0.0,
-     0.14
-    ],
-    [
-     0.5,
-     0.06
-    ],
-    [
-     1.0,
-     0.0
-    ]
-   ],
-   "tint": "fuel_orange",
-   "tintAmount": [
-    [
-     0.0,
-     0.08
-    ],
-    [
-     1.0,
-     0.0
-    ]
-   ]
-  },
-  {
-   "name": "b2_combustion_light",
-   "kind": "light",
-   "beat": "2",
-   "at": 0.22,
-   "life": 0.96,
-   "point": "blast_mid",
-   "color": [
-    [
-     0.0,
-     "hot_core"
-    ],
-    [
-     0.55,
-     "fuel_orange"
-    ],
-    [
-     1.0,
-     "ember_red"
-    ]
-   ],
-   "range": [
-    [
-     0.0,
-     44
-    ],
-    [
-     0.62,
-     56
-    ],
-    [
-     1.0,
-     22
-    ]
-   ],
-   "brightness": [
-    [
-     0.0,
-     4.4
-    ],
-    [
-     0.54,
-     5.8
-    ],
-    [
-     0.84,
-     5.0
-    ],
-    [
-     1.0,
-     0.0
-    ]
-   ]
-  },
-  {
-   "name": "b3_diesel_smoke_column_lit_base",
-   "kind": "sprite",
-   "beat": "3",
-   "at": 0.26,
-   "count": 2,
-   "point": "ground",
-   "orientation": "FacingCameraWorldUp",
-   "groundLift": 6.2,
-   "texture": "real_diesel_smoke_fb",
-   "lit": {
-    "top": "real_diesel_smoke_fb_lit_top",
-    "left": "real_diesel_smoke_fb_lit_left",
-    "right": "real_diesel_smoke_fb_lit_right",
-    "back": "real_diesel_smoke_fb_lit_back",
-    "front": "real_diesel_smoke_fb_lit_front"
-   },
-   "flipbook": {
-    "layout": "4x4",
-    "mode": "OneShot",
-    "fps": 11
-   },
-   "lifetime": 1.62,
-   "speed": [
-    0.8,
-    2.0
-   ],
-   "spread": 22,
-   "drag": 1.6,
-   "acceleration": [
-    0,
-    3.8,
-    0
-   ],
-   "size": [
-    [
-     0.0,
-     8.5
-    ],
-    [
-     0.26,
-     17.0
-    ],
-    [
-     0.72,
-     21.5
-    ],
-    [
-     1.0,
-     23.5
-    ]
-   ],
-   "rotation": [
-    -12,
-    12
-   ],
-   "color": [
-    [
-     0.0,
-     "diesel_warm"
-    ],
-    [
-     0.22,
-     "charcoal"
-    ],
-    [
-     1.0,
-     "soot_black"
-    ]
-   ],
-   "transparency": [
-    [
-     0.0,
-     0.42
-    ],
-    [
-     0.12,
-     0.06
-    ],
-    [
-     0.76,
-     0.34
-    ],
-    [
-     1.0,
-     1.0
-    ]
-   ],
-   "lightEmission": 0.04,
-   "lightInfluence": 0.35,
-   "brightness": 1.0
-  },
-  {
-   "name": "b3_diesel_smoke_column_lit_cap",
-   "kind": "sprite",
-   "beat": "3",
-   "at": 0.4,
-   "count": 2,
-   "point": "plume_mid",
-   "orientation": "FacingCamera",
-   "texture": "real_diesel_smoke_fb",
-   "lit": {
-    "top": "real_diesel_smoke_fb_lit_top",
-    "left": "real_diesel_smoke_fb_lit_left",
-    "right": "real_diesel_smoke_fb_lit_right",
-    "back": "real_diesel_smoke_fb_lit_back",
-    "front": "real_diesel_smoke_fb_lit_front"
-   },
-   "flipbook": {
-    "layout": "4x4",
-    "mode": "OneShot",
-    "fps": 11
-   },
-   "lifetime": 1.6,
-   "speed": [
-    1.2,
-    2.6
-   ],
-   "direction": "Top",
-   "spread": 20,
-   "drag": 1.5,
-   "acceleration": [
-    0,
-    4.0,
-    0
-   ],
-   "size": [
-    [
-     0.0,
-     8.0
-    ],
-    [
-     0.32,
-     16.0
-    ],
-    [
-     0.76,
-     20.0
-    ],
-    [
-     1.0,
-     22.5
-    ]
-   ],
-   "rotation": [
-    -16,
-    16
-   ],
-   "color": [
-    [
-     0.0,
-     "charcoal"
-    ],
-    [
-     0.4,
-     "soot_black"
-    ],
-    [
-     1.0,
-     "soot_black"
-    ]
-   ],
-   "transparency": [
-    [
-     0.0,
-     0.56
-    ],
-    [
-     0.15,
-     0.08
-    ],
-    [
-     0.76,
-     0.38
-    ],
-    [
-     1.0,
-     1.0
-    ]
-   ],
-   "lightEmission": 0.03,
-   "lightInfluence": 0.35,
-   "brightness": 1.0
-  },
-  {
-   "name": "b3_diesel_smoke_billows",
-   "kind": "sprite",
-   "beat": "3",
-   "at": 0.3,
-   "count": 8,
-   "point": "ground",
-   "orientation": "FacingCamera",
-   "groundLift": 4.2,
-   "texture": "real_diesel_smoke_fb",
-   "flipbook": {
-    "layout": "4x4",
-    "mode": "OneShot",
-    "fps": 12,
-    "startRandom": true
-   },
-   "shape": {
-    "type": "Disc",
-    "size": [
-     10.0,
-     0.8,
-     10.0
-    ],
-    "inOut": "Outward"
-   },
-   "speed": [
-    2.2,
-    5.0
-   ],
-   "spread": 36,
-   "drag": 1.8,
-   "acceleration": [
-    0,
-    4.2,
-    0
-   ],
-   "lifetime": [
-    1.08,
-    1.52
-   ],
-   "size": [
-    [
-     0.0,
-     6.2
-    ],
-    [
-     0.38,
-     12.6
-    ],
-    [
-     1.0,
-     15.2
-    ]
-   ],
-   "rotation": [
-    -20,
-    20
-   ],
-   "color": [
-    [
-     0.0,
-     "diesel_warm"
-    ],
-    [
-     0.3,
-     "charcoal"
-    ],
-    [
-     1.0,
-     "soot_black"
-    ]
-   ],
-   "transparency": [
-    [
-     0.0,
-     0.54
-    ],
-    [
-     0.16,
-     0.12
-    ],
-    [
-     0.76,
-     0.44
-    ],
-    [
-     1.0,
-     1.0
-    ]
-   ],
-   "lightEmission": 0.03,
-   "brightness": 1.0
-  },
-  {
-   "name": "b3_concrete_dust_collar_lit",
-   "kind": "sprite",
-   "beat": "3",
-   "at": 0.25,
-   "count": 2,
-   "point": "ground",
-   "orientation": "FacingCameraWorldUp",
-   "groundLift": 3.8,
-   "texture": "real_dust_plume_fb",
-   "lit": {
-    "top": "real_dust_plume_fb_lit_top",
-    "left": "real_dust_plume_fb_lit_left",
-    "right": "real_dust_plume_fb_lit_right",
-    "back": "real_dust_plume_fb_lit_back",
-    "front": "real_dust_plume_fb_lit_front"
-   },
-   "flipbook": {
-    "layout": "4x4",
-    "mode": "OneShot",
-    "fps": 13
-   },
-   "lifetime": 1.42,
-   "speed": [
-    1.4,
-    3.0
-   ],
-   "spread": 48,
-   "drag": 2.0,
-   "acceleration": [
-    0,
-    2.0,
-    0
-   ],
-   "size": [
-    [
-     0.0,
-     7.8
-    ],
-    [
-     0.36,
-     15.5
-    ],
-    [
-     1.0,
-     18.5
-    ]
-   ],
-   "rotation": [
-    -18,
-    18
-   ],
-   "color": [
-    [
-     0.0,
-     "concrete_dust"
-    ],
-    [
-     0.55,
-     "concrete_mid"
-    ],
-    [
-     1.0,
-     "concrete_dark"
-    ]
-   ],
-   "transparency": [
-    [
-     0.0,
-     0.54
-    ],
-    [
-     0.16,
-     0.16
-    ],
-    [
-     0.76,
-     0.48
-    ],
-    [
-     1.0,
-     1.0
-    ]
-   ],
-   "lightEmission": 0.04,
-   "lightInfluence": 0.35,
-   "brightness": 1.0
-  },
-  {
-   "name": "b3_concrete_dust_surge_ring",
-   "kind": "sprite",
-   "beat": "3",
-   "at": 0.24,
-   "count": 10,
-   "point": "ground",
-   "orientation": "FacingCameraWorldUp",
-   "groundLift": 2.8,
-   "texture": "real_dust_plume_fb",
-   "flipbook": {
-    "layout": "4x4",
-    "mode": "OneShot",
-    "fps": 14,
-    "startRandom": true
-   },
-   "shape": {
-    "type": "Disc",
-    "size": [
-     12.0,
-     0.5,
-     12.0
-    ],
-    "inOut": "Outward"
-   },
-   "speed": [
-    4.5,
-    10.5
-   ],
-   "spread": 52,
-   "drag": 2.3,
-   "acceleration": [
-    0,
-    1.4,
-    0
-   ],
-   "lifetime": [
-    0.95,
-    1.4
-   ],
-   "size": [
-    [
-     0.0,
-     4.8
-    ],
-    [
-     0.42,
-     9.8
-    ],
-    [
-     1.0,
-     12.5
-    ]
-   ],
-   "rotation": [
-    -24,
-    24
-   ],
-   "color": [
-    [
-     0.0,
-     "concrete_dust"
-    ],
-    [
-     0.55,
-     "concrete_mid"
-    ],
-    [
-     1.0,
-     "concrete_dark"
-    ]
-   ],
-   "transparency": [
-    [
-     0.0,
-     0.6
-    ],
-    [
-     0.18,
-     0.22
-    ],
-    [
-     0.76,
-     0.54
-    ],
-    [
-     1.0,
-     1.0
-    ]
-   ],
-   "lightEmission": 0.04,
-   "brightness": 1.0
-  },
-  {
-   "name": "b4_lingering_diesel_soot_lit",
-   "kind": "sprite",
-   "beat": "4",
-   "at": 1.24,
-   "count": 2,
-   "point": "plume_mid",
-   "orientation": "FacingCamera",
-   "texture": "real_diesel_smoke_fb",
-   "lit": {
-    "top": "real_diesel_smoke_fb_lit_top",
-    "left": "real_diesel_smoke_fb_lit_left",
-    "right": "real_diesel_smoke_fb_lit_right",
-    "back": "real_diesel_smoke_fb_lit_back",
-    "front": "real_diesel_smoke_fb_lit_front"
-   },
-   "flipbook": {
-    "layout": "4x4",
-    "mode": "OneShot",
-    "fps": 14
-   },
-   "lifetime": 1.02,
-   "speed": [
-    0.8,
-    1.8
-   ],
-   "direction": "Top",
-   "spread": 24,
-   "drag": 1.5,
-   "acceleration": [
-    0,
-    3.0,
-    0
-   ],
-   "size": [
-    [
-     0.0,
-     10.5
-    ],
-    [
-     0.45,
-     16.5
-    ],
-    [
-     1.0,
-     19.5
-    ]
-   ],
-   "rotation": [
-    -16,
-    16
-   ],
-   "color": [
-    [
-     0.0,
-     "charcoal"
-    ],
-    [
-     0.5,
-     "soot_black"
-    ],
-    [
-     1.0,
-     "soot_black"
-    ]
-   ],
-   "transparency": [
-    [
-     0.0,
-     0.68
-    ],
-    [
-     0.22,
-     0.26
-    ],
-    [
-     0.75,
-     0.58
-    ],
-    [
-     1.0,
-     1.0
-    ]
-   ],
-   "lightEmission": 0.03,
-   "lightInfluence": 0.35,
-   "brightness": 1.0
-  },
-  {
-   "name": "b4_settling_concrete_dust",
-   "kind": "sprite",
-   "beat": "4",
-   "at": 1.32,
-   "count": 6,
-   "point": "ground",
-   "orientation": "FacingCameraWorldUp",
-   "groundLift": 2.4,
-   "texture": "real_dust_plume_fb",
-   "flipbook": {
-    "layout": "4x4",
-    "mode": "OneShot",
-    "fps": 15,
-    "startRandom": true
-   },
-   "shape": {
-    "type": "Disc",
-    "size": [
-     14.0,
-     0.4,
-     14.0
-    ],
-    "inOut": "Outward"
-   },
-   "speed": [
-    1.0,
-    2.8
-   ],
-   "spread": 44,
-   "drag": 2.2,
-   "acceleration": [
-    0,
-    1.2,
-    0
-   ],
-   "lifetime": [
-    0.65,
-    0.94
-   ],
-   "size": [
-    [
-     0.0,
-     4.5
-    ],
-    [
-     0.45,
-     8.2
-    ],
-    [
-     1.0,
-     10.2
-    ]
-   ],
-   "rotation": [
-    -20,
-    20
-   ],
-   "color": [
-    [
-     0.0,
-     "concrete_mid"
-    ],
-    [
-     0.55,
-     "concrete_dark"
-    ],
-    [
-     1.0,
-     "charcoal"
-    ]
-   ],
-   "transparency": [
-    [
-     0.0,
-     0.72
-    ],
-    [
-     0.24,
-     0.36
-    ],
-    [
-     0.76,
-     0.68
-    ],
-    [
-     1.0,
-     1.0
-    ]
-   ],
-   "lightEmission": 0.04,
-   "brightness": 1.0
-  },
-  {
-   "name": "b4_drifting_breach_embers",
-   "kind": "sprite",
-   "beat": "4",
-   "at": 1.28,
-   "count": 32,
-   "point": "blast_mid",
-   "texture": "real_spark_streak",
-   "shape": {
-    "type": "Sphere",
-    "size": [
-     14.0,
-     10.0,
-     14.0
-    ],
-    "inOut": "Outward"
-   },
-   "speed": [
-    1.2,
-    3.6
-   ],
-   "drag": 1.8,
-   "acceleration": [
-    0,
-    2.2,
-    0
-   ],
-   "lifetime": [
-    0.55,
-    0.96
-   ],
-   "orientation": "VelocityParallel",
-   "squash": [
-    [
-     0.0,
-     0.8
-    ],
-    [
-     0.5,
-     0.5
-    ],
-    [
-     1.0,
-     0.25
-    ]
-   ],
-   "size": [
-    [
-     0.0,
-     0.28
-    ],
-    [
-     0.4,
-     0.22
-    ],
-    [
-     1.0,
-     0.06
-    ]
-   ],
-   "color": [
-    [
-     0.0,
-     "fuel_orange"
-    ],
-    [
-     0.55,
-     "ember_red"
-    ],
-    [
-     1.0,
-     "charcoal"
-    ]
-   ],
-   "transparency": [
-    [
-     0.0,
-     0.6
-    ],
-    [
-     0.22,
-     0.2
-    ],
-    [
-     0.78,
-     0.55
-    ],
-    [
-     1.0,
-     1.0
-    ]
-   ],
-   "lightEmission": 0.85,
-   "brightness": 1.0
-  }
- ]
 }
