@@ -107,13 +107,26 @@ def bevel_tier_weights(
     }
 
 
+KNURL_STYLES = ("diamond", "straight_flute", "coin_edge")
+
+
 def knurl_grid_dimensions(
     radius_mm: float = 22.0,
     length_mm: float = 14.0,
     pitch_mm: float = 2.0,
     depth_mm: float = 0.4,
+    style: str = "diamond",
 ) -> dict:
-    """Pure-Python planner for a symmetric 100%-quad beveled diamond-knurl ring."""
+    """Pure-Python planner for a symmetric 100%-quad machined knurl ring.
+
+    Supports ``style`` in ``("diamond", "straight_flute", "coin_edge")``:
+      - ``"diamond"``: beveled 45-degree truncated diamond-pyramid grip ring.
+      - ``"straight_flute"``: vertical CNC axial flutes (Leica/Zeiss lens barrels).
+      - ``"coin_edge"``: fine high-density precision coin-edge serrations (shutter/aperture dials).
+    """
+    style_key = str(style).strip().lower()
+    if style_key not in KNURL_STYLES:
+        raise ValueError(f"Unknown knurl style {style!r}; expected one of {KNURL_STYLES}")
     r = float(radius_mm)
     length = float(length_mm)
     pitch = float(pitch_mm)
@@ -121,20 +134,48 @@ def knurl_grid_dimensions(
     if r <= 0.0 or length <= 0.0 or pitch <= 0.0 or depth <= 0.0:
         raise ValueError("radius_mm, length_mm, pitch_mm, and depth_mm must all be > 0")
     circumference = 2.0 * math.pi * r
-    raw_nu = max(12, int(round(circumference / max(pitch, 0.4))))
-    # Snap to multiple of 4 for bilateral X/Y symmetry, bounded to stay lean on Tier 0-1 CPUs.
-    nu = max(12, min(96, int(round(raw_nu / 4.0) * 4)))
-    end_collar = max(0.6, min(1.8, 0.14 * length))
-    knurl_len = max(pitch * 1.2, length - 2.0 * end_collar)
-    if knurl_len >= length * 0.92:
-        end_collar = length * 0.08
-        knurl_len = length - 2.0 * end_collar
-    nv = max(2, min(24, int(round(knurl_len / max(pitch, 0.4)))))
-    eff_pitch_u = circumference / nu
-    eff_pitch_v = knurl_len / nv
-    safe_depth = min(depth, 0.42 * min(eff_pitch_u, eff_pitch_v), 0.25 * r)
+    if style_key == "diamond":
+        raw_nu = max(12, int(round(circumference / max(pitch, 0.4))))
+        # Snap to multiple of 4 for bilateral X/Y symmetry, bounded to stay lean on Tier 0-1 CPUs.
+        nu = max(12, min(96, int(round(raw_nu / 4.0) * 4)))
+        end_collar = max(0.6, min(1.8, 0.14 * length))
+        knurl_len = max(pitch * 1.2, length - 2.0 * end_collar)
+        if knurl_len >= length * 0.92:
+            end_collar = length * 0.08
+            knurl_len = length - 2.0 * end_collar
+        nv = max(2, min(24, int(round(knurl_len / max(pitch, 0.4)))))
+        eff_pitch_u = circumference / nu
+        eff_pitch_v = knurl_len / nv
+        safe_depth = min(depth, 0.42 * min(eff_pitch_u, eff_pitch_v), 0.25 * r)
+    elif style_key == "straight_flute":
+        raw_nu = max(16, int(round(circumference / max(pitch, 0.5))))
+        # Cap at 72 flutes (288 verts/ring) so every curved ring dihedral stays > 1.2 deg (0 flat waste).
+        nu = max(16, min(72, int(round(raw_nu / 4.0) * 4)))
+        end_collar = max(0.55, min(1.8, 0.14 * length))
+        knurl_len = max(0.45 * length, length - 2.0 * end_collar)
+        if knurl_len >= length * 0.92:
+            end_collar = length * 0.08
+            knurl_len = length - 2.0 * end_collar
+        nv = 1
+        eff_pitch_u = circumference / nu
+        eff_pitch_v = knurl_len
+        safe_depth = min(depth, 0.42 * eff_pitch_u, 0.18 * r)
+    else:  # coin_edge
+        raw_nu = max(20, int(round(circumference / max(pitch, 0.45))))
+        nu = max(20, min(72, int(round(raw_nu / 4.0) * 4)))
+        end_collar = max(0.30, min(0.95, 0.09 * length))
+        knurl_len = max(0.55 * length, length - 2.0 * end_collar)
+        if knurl_len >= length * 0.94:
+            end_collar = length * 0.05
+            knurl_len = length - 2.0 * end_collar
+        nv = 1
+        eff_pitch_u = circumference / nu
+        eff_pitch_v = knurl_len
+        safe_depth = min(depth, 0.38 * eff_pitch_u, 0.16 * r)
+
     wall_thickness = max(1.2, min(4.0, 0.18 * r))
     return {
+        "style": style_key,
         "nu": int(nu),
         "nv": int(nv),
         "end_collar_mm": round(end_collar, 4),
@@ -1679,6 +1720,145 @@ def _ordered_boundary_loop(bm, z_sign: float) -> list:
     return loop
 
 
+def _build_axial_flute_knurl_bm(
+    bm,
+    r_u: float,
+    len_u: float,
+    knurl_len_u: float,
+    depth_u: float,
+    wall_u: float,
+    nu: int,
+    style_key: str,
+    mm_per_u: float,
+):
+    """Build a 100%-quad axial CNC flute or coin-edge grip ring directly in `bm`.
+
+    Every vertex in the entire ring has valence 4 (zero star poles, zero triangles,
+    zero n-gons, zero slivers), with crisp beveled crest/valley ribs transitioning
+    smoothly into chamfered top & bottom end-bezel collars and an inner bore.
+    """
+    n_ring = 4 * nu
+    r_val = r_u - depth_u * (0.45 if style_key == "straight_flute" else 0.40)
+    r_peak = r_val + depth_u
+    if style_key == "straight_flute":
+        # Smooth anodized end bezels sit slightly recessed below ridge peaks so flutes read clearly.
+        r_collar = r_val + depth_u * 0.22
+        # 4 phase offsets within each flute period [0, 1): valley_L, peak_L, peak_R, valley_R
+        # Crisp flat-topped machined CNC rib (~38% crest, ~26% valley, ~18% beveled flanks).
+        phases = (0.0, 0.18, 0.56, 0.74)
+        is_peak = (False, True, True, False)
+    else:  # coin_edge
+        # Tight precision coin-edge serrations (Leica shutter speed dial / aperture ring).
+        r_collar = r_val + depth_u * 0.14
+        phases = (0.0, 0.22, 0.54, 0.76)
+        is_peak = (False, True, True, False)
+
+    r_inner = max(r_u * 0.52, r_u - wall_u)
+    z_half = 0.5 * len_u
+    collar_margin = max(0.5 * (len_u - knurl_len_u), _mm(0.28, unit_scale=mm_per_u))
+    end_cham = min(_mm(0.45 if style_key == "straight_flute" else 0.30, unit_scale=mm_per_u), collar_margin * 0.42, wall_u * 0.24)
+    ramp_h = min(max(_mm(0.32, unit_scale=mm_per_u), depth_u * 1.15), collar_margin * 0.65)
+    z_col_in = max(0.5 * knurl_len_u + 0.15 * ramp_h, z_half - end_cham - max(0.22 * collar_margin, _mm(0.18, unit_scale=mm_per_u)))
+    z_flute_top = max(0.15 * len_u, min(0.5 * knurl_len_u, z_col_in - ramp_h * 0.75))
+
+    angles = []
+    radii_flute = []
+    dtheta = (2.0 * math.pi) / nu
+    for i in range(nu):
+        base_a = i * dtheta
+        for ph, pk in zip(phases, is_peak):
+            angles.append(base_a + ph * dtheta)
+            radii_flute.append(r_peak if pk else r_val)
+
+    def make_const_ring(r: float, z: float) -> list:
+        return [bm.verts.new((r * math.cos(a), r * math.sin(a), z)) for a in angles]
+
+    def make_flute_ring(z: float) -> list:
+        return [bm.verts.new((rf * math.cos(a), rf * math.sin(a), z)) for a, rf in zip(angles, radii_flute)]
+
+    def bridge_rings(r0: list, r1: list) -> None:
+        m = len(r0)
+        for k in range(m):
+            kn = (k + 1) % m
+            bm.faces.new((r0[k], r0[kn], r1[kn], r1[k]))
+
+    # Closed axial quad profile loop (100% valence-4 everywhere, single-span flats -> 0 flat waste)
+    rings = [
+        make_const_ring(r_collar, z_col_in),
+        make_const_ring(r_collar, z_half - end_cham),
+        make_const_ring(r_collar - end_cham, z_half),
+        make_const_ring(r_inner + end_cham * 0.65, z_half),
+        make_const_ring(r_inner, z_half - end_cham * 0.65),
+        make_const_ring(r_inner, -(z_half - end_cham * 0.65)),
+        make_const_ring(r_inner + end_cham * 0.65, -z_half),
+        make_const_ring(r_collar - end_cham, -z_half),
+        make_const_ring(r_collar, -(z_half - end_cham)),
+        make_const_ring(r_collar, -z_col_in),
+        make_flute_ring(-z_flute_top),
+        make_flute_ring(z_flute_top),
+    ]
+    n_rings = len(rings)
+    for i in range(n_rings):
+        bridge_rings(rings[i], rings[(i + 1) % n_rings])
+
+    # Assign clean metric cylindrical UVs (zero stretching on flutes and collars)
+    bm.normal_update()
+    uv_layer = bm.loops.layers.uv.new("UVMap")
+    # Compute cumulative axial perimeter arc-length for V coordinates
+    r_mid_prof = [
+        r_collar,
+        r_collar,
+        r_collar - end_cham,
+        r_inner + end_cham * 0.65,
+        r_inner,
+        r_inner,
+        r_inner + end_cham * 0.65,
+        r_collar - end_cham,
+        r_collar,
+        r_collar,
+        0.5 * (r_val + r_peak),
+        0.5 * (r_val + r_peak),
+    ]
+    z_prof = [
+        z_col_in,
+        z_half - end_cham,
+        z_half,
+        z_half,
+        z_half - end_cham * 0.65,
+        -(z_half - end_cham * 0.65),
+        -z_half,
+        -z_half,
+        -(z_half - end_cham),
+        -z_col_in,
+        -z_flute_top,
+        z_flute_top,
+    ]
+    v_arc = [0.0]
+    for i in range(n_rings):
+        j = (i + 1) % n_rings
+        ds = math.hypot(r_mid_prof[j] - r_mid_prof[i], z_prof[j] - z_prof[i])
+        v_arc.append(v_arc[-1] + ds)
+    circ = 2.0 * math.pi * r_u
+    # Map ring index + angular index directly onto each created quad face
+    bm.faces.ensure_lookup_table()
+    # Mark k=0 seam column cleanly so cylindrical UV wraps without distortion
+    for i in range(n_rings):
+        v0 = v_arc[i]
+        v1 = v_arc[i + 1]
+        base_f = i * n_ring
+        for k in range(n_ring):
+            f = bm.faces[base_f + k]
+            u0 = circ * (angles[k] / (2.0 * math.pi))
+            u1 = circ if (k + 1) == n_ring else circ * (angles[k + 1] / (2.0 * math.pi))
+            uvs = ((u0, v0), (u1, v0), (u1, v1), (u0, v1))
+            for loop, uv in zip(f.loops, uvs):
+                loop[uv_layer].uv = uv
+        # Mark seam along k=0 edge
+        e0 = bm.edges.get((rings[i][0], rings[(i + 1) % n_rings][0]))
+        if e0 is not None:
+            e0.seam = True
+
+
 def add_machined_knurl_band(
     name: str,
     radius_mm: float = 22.0,
@@ -1687,13 +1867,21 @@ def add_machined_knurl_band(
     depth_mm: float = 0.4,
     unit_scale: str | float = "meters",
     collection=None,
+    style: str = "diamond",
 ):
-    """Build a watertight 100%-quad beveled 45-degree diamond-knurl grip ring.
+    """Build a watertight 100%-quad machined knurl grip ring.
 
-    Constructs a real valence-<=5 beveled diamond-pyramid knurl surface (zero
-    star poles, zero triangles, zero n-gons, zero slivers) seamlessly bridged
-    into smooth chamfered end-bezel collars and an inner mounting bore, with
-    clean cylindrical/triplanar UVs and `WeightedNormal(keep_sharp=True)`.
+    Supports three calibrated precision CNC styles via ``style``:
+      - ``"diamond"`` (default): valence-<=5 beveled 45-degree truncated diamond-pyramid
+        grip ring (zero star poles, zero triangles, zero n-gons, zero slivers).
+      - ``"straight_flute"``: clean vertical CNC flutes with beveled crests & anodized
+        end collars (Leica/Zeiss camera lens focus rings).
+      - ``"coin_edge"``: fine high-density coin-edge gripping ridges (mechanical shutter
+        speed dials, aperture rings, precision instrument bezels).
+
+    All styles respect ``depth_mm`` down to ``0.25-0.65 mm`` without spiky distortion,
+    produce 100% pure quads with 0 n-gons, 0 slivers, 100% sharp/UV seam sync, metric
+    UVs, and ``WeightedNormal(keep_sharp=True)``.
     """
     import bmesh  # noqa: PLC0415
 
@@ -1702,7 +1890,9 @@ def add_machined_knurl_band(
         length_mm=length_mm,
         pitch_mm=pitch_mm,
         depth_mm=depth_mm,
+        style=style,
     )
+    style_key = plan["style"]
     mm_per_u = resolve_detail_scale(unit_scale=unit_scale)
 
     r_u = _mm(radius_mm, unit_scale=mm_per_u)
@@ -1714,12 +1904,47 @@ def add_machined_knurl_band(
 
     nu = plan["nu"]
     nv = plan["nv"]
-    r_val = r_u - depth_u * 0.40
-    r_collar = r_u + depth_u * 0.15
-    r_inner = max(r_u * 0.55, r_u - wall_u)
-    end_cham = min(_mm(0.55, unit_scale=mm_per_u), (len_u - knurl_len_u) * 0.32, wall_u * 0.25)
 
     bm = bmesh.new()
+
+    if style_key in ("straight_flute", "coin_edge"):
+        _build_axial_flute_knurl_bm(
+            bm=bm,
+            r_u=r_u,
+            len_u=len_u,
+            knurl_len_u=knurl_len_u,
+            depth_u=depth_u,
+            wall_u=wall_u,
+            nu=nu,
+            style_key=style_key,
+            mm_per_u=mm_per_u,
+        )
+        # Preserve custom metric cylindrical UVs while syncing sharp edges -> UV seams
+        import bpy  # noqa: PLC0415
+
+        bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=1e-7)
+        _ensure_uvs_and_sync(bm, sharp_deg=24.0, explicit_sharp_deg=28.0, preserve_existing_uvs=True)
+        me = bpy.data.meshes.new(name)
+        bm.to_mesh(me)
+        bm.free()
+        _set_smooth_polygons(me, True)
+        me.update()
+        obj = bpy.data.objects.new(name, me)
+        col = collection or bpy.context.scene.collection
+        if obj.name not in col.objects:
+            col.objects.link(obj)
+        _attach_weighted_normal(obj, weight=50, mode="FACE_AREA", keep_sharp=True)
+        obj["detail_craft_kind"] = "machined_knurl_band"
+        obj["detail_craft_knurl_style"] = style_key
+        obj["detail_craft_knurl_nu"] = int(nu)
+        obj["detail_craft_knurl_nv"] = int(nv)
+        return obj
+
+    # Style == "diamond" (calibrated tactile truncated-pyramid diamond knurl)
+    r_val = r_u - depth_u * 0.45
+    r_collar = r_u + depth_u * 0.12
+    r_inner = max(r_u * 0.55, r_u - wall_u)
+    end_cham = min(_mm(0.55, unit_scale=mm_per_u), (len_u - knurl_len_u) * 0.32, wall_u * 0.25)
 
     # 1. Build staggered 45-degree pure-quad diamond lattice:
     #    vertices at (iu, iv) with (iu + iv) % 2 == 0, iu in [0..2*nu-1], iv in [0..2*nv]
@@ -1757,7 +1982,6 @@ def add_machined_knurl_band(
     z_half = 0.5 * len_u
     z_col_in = 0.5 * knurl_len_u + 0.35 * (z_half - 0.5 * knurl_len_u)
     ring_angles = [2.0 * math.pi * (iu / (2.0 * nu)) for iu in range(2 * nu)]
-    n_ring = 2 * nu
 
     def make_ring(angles: list[float], r: float, z: float) -> list:
         return [bm.verts.new((r * math.cos(a), r * math.sin(a), z)) for a in angles]
@@ -1808,19 +2032,21 @@ def add_machined_knurl_band(
         clamp_overlap=True,
     )
 
-    # 4. Extrude/inset each individual diamond outward into a crisp beveled truncated pyramid!
+    # 4. Extrude/inset each individual diamond outward into a clean calibrated truncated pyramid
+    #    (respecting exact depth_mm down to 0.25-0.65 mm without spiky gear distortion).
     valid_diamonds = [f for f in diamond_faces if f.is_valid]
     bmesh.ops.inset_individual(
         bm,
         faces=valid_diamonds,
-        thickness=pitch_u * 0.22,
-        depth=depth_u * 1.15,
+        thickness=pitch_u * 0.24,
+        depth=depth_u * 1.0,
         use_even_offset=True,
     )
 
     # Mark diamond knurl facets sharp (>= 22 deg) so WeightedNormal preserves crisp light-catching facets
     obj, _arity = _finalize_new_object(bm, name, collection=collection, sharp_deg=22.0, explicit_sharp_deg=22.0)
     obj["detail_craft_kind"] = "machined_knurl_band"
+    obj["detail_craft_knurl_style"] = style_key
     obj["detail_craft_knurl_nu"] = int(nu)
     obj["detail_craft_knurl_nv"] = int(nv)
     return obj
@@ -1828,6 +2054,7 @@ def add_machined_knurl_band(
 
 __all__ = [
     "DETAIL_OPERATORS",
+    "KNURL_STYLES",
     "resolve_detail_scale",
     "bevel_tier_weights",
     "knurl_grid_dimensions",
