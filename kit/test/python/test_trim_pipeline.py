@@ -124,6 +124,45 @@ class TestTrimPipelinePure(unittest.TestCase):
         self.assertAlmostEqual(res["strip_length_m"], expected_circ, delta=0.02)
         self.assertAlmostEqual(res["u_span"], expected_circ * (512.0 / 2048.0), delta=0.02)
 
+    def test_industrial_8band_spec_json_and_mitered_frame_uvs(self):
+        spec = TP.TrimSheetSpec.default_industrial_8band(tex_res=2048)
+        val = spec.validate()
+        self.assertTrue(val["ok"], val)
+        self.assertEqual(val["band_count"], 8)
+        self.assertAlmostEqual(val["coverage"], 1.0, places=4)
+
+        # JSON roundtrip
+        with tempfile.TemporaryDirectory() as td:
+            jp = spec.to_json(os.path.join(td, "trim_spec.json"))
+            loaded = TP.TrimSheetSpec.from_json(jp)
+            self.assertEqual(loaded.name, spec.name)
+            self.assertEqual(len(loaded.bands), 8)
+            self.assertEqual(loaded.get_band("treadplate").name, "treadplate_deck")
+            self.assertEqual(loaded.get_band("hazard").name, "hazard_stencil")
+
+        # Pure-NumPy mitered rectangular frame (4 trapezoidal mitered quads, outer 2.0m x 2.0m, inner 1.6m x 1.6m)
+        verts = [
+            [-1.0, 0.0, 0.0], [1.0, 0.0, 0.0], [1.0, 0.0, 2.0], [-1.0, 0.0, 2.0],
+            [-0.8, 0.0, 0.2], [0.8, 0.0, 0.2], [0.8, 0.0, 1.8], [-0.8, 0.0, 1.8],
+        ]
+        quads = [
+            (0, 1, 5, 4),
+            (1, 2, 6, 5),
+            (2, 3, 7, 6),
+            (3, 0, 4, 7),
+        ]
+        band = spec.get_band("weld_flange")
+        rect = TP.rectify_frame_quads_uvs(
+            verts, quads, band, texel_density_px_per_m=512.0, tex_res=2048, unit_scale="meters", miter_compensate=True
+        )
+        self.assertEqual(rect["strips"], 1)
+        self.assertEqual(rect["v_bleed"], 0.0)
+        self.assertGreaterEqual(rect["v_min"], band.v0)
+        self.assertLessEqual(rect["v_max"], band.v1)
+        self.assertTrue(rect["miter_compensated"])
+        # Outer perimeter is 8.0m -> at 512/2048 = 0.25 U/m => u_span == 2.0
+        self.assertAlmostEqual(rect["u_span"], 2.0, delta=0.02)
+
 
 _BLENDER_DRIVER = r"""
 import json
@@ -236,6 +275,76 @@ base_nm_i = nt_i.nodes.new("ShaderNodeNormalMap")
 nt_i.links.new(base_nm_i.outputs["Normal"], bsdf_i.inputs["Normal"])
 det_img = TP.attach_detail_normal_node(mat_img, detail_strength=0.30, detail_scale=10.0, detail_normal_image=img)
 
+# 6. v2 Sliver-free mitered frame snapping: intentionally inject 4 corner sliver tris on a mitered frame!
+bm_sliv = bmesh.new()
+outer_pts = [(-1.0, 0.0, 0.0), (1.0, 0.0, 0.0), (1.0, 0.0, 2.0), (-1.0, 0.0, 2.0)]
+inner_pts = [(-0.82, 0.0, 0.18), (0.82, 0.0, 0.18), (0.82, 0.0, 1.82), (-0.82, 0.0, 1.82)]
+ov = [bm_sliv.verts.new(p) for p in outer_pts]
+iv = [bm_sliv.verts.new(p) for p in inner_pts]
+# Create 4 mitered quads + 4 needle corner sliver triangles (aspect > 40) matching the Wave A failure case!
+sliv_v = [
+    bm_sliv.verts.new((-0.998, 0.0, 0.002)),
+    bm_sliv.verts.new((0.998, 0.0, 0.002)),
+    bm_sliv.verts.new((0.998, 0.0, 1.998)),
+    bm_sliv.verts.new((-0.998, 0.0, 1.998)),
+]
+for k in range(4):
+    kn = (k + 1) % 4
+    bm_sliv.faces.new((sliv_v[k], ov[kn], iv[kn], iv[k]))
+    bm_sliv.faces.new((ov[k], sliv_v[k], iv[k]))  # corner sliver tri!
+me_sliv = bpy.data.meshes.new("SliverFrame")
+bm_sliv.to_mesh(me_sliv)
+bm_sliv.free()
+sliv_obj = bpy.data.objects.new("SliverFrame", me_sliv)
+bpy.context.scene.collection.objects.link(sliv_obj)
+
+ind_spec = TP.TrimSheetSpec.default_industrial_8band(tex_res=2048)
+snap_frame_res = TP.snap_frame_to_trim_band(
+    sliv_obj,
+    None,
+    ind_spec.get_band("weld_flange"),
+    texel_density_px_per_m=512.0,
+    tex_res=2048,
+    unit_scale="meters",
+    clean_corner_slivers=True,
+)
+
+# 7. v2 build_mitered_trim_frame + auto_assign_trim_bands on multi-part assembly
+miter_frame_obj = TP.build_mitered_trim_frame(
+    "OctaFrame",
+    width_m=2.0,
+    height_m=2.2,
+    frame_width_m=0.20,
+    depth_m=0.24,
+    corner_chamfer_m=0.32,
+    primary_bevel_mm=3.5,
+    secondary_bevel_mm=1.2,
+)
+bm_vent = bmesh.new()
+bmesh.ops.create_cube(bm_vent, size=0.4)
+me_vent = bpy.data.meshes.new("CoolingVent_Panel")
+bm_vent.to_mesh(me_vent)
+bm_vent.free()
+vent_obj = bpy.data.objects.new("CoolingVent_Panel", me_vent)
+bpy.context.scene.collection.objects.link(vent_obj)
+
+bm_deck = bmesh.new()
+bmesh.ops.create_cube(bm_deck, size=0.5)
+me_deck = bpy.data.meshes.new("Threshold_TreadDeck")
+bm_deck.to_mesh(me_deck)
+bm_deck.free()
+deck_obj = bpy.data.objects.new("Threshold_TreadDeck", me_deck)
+bpy.context.scene.collection.objects.link(deck_obj)
+
+auto_assign_res = TP.auto_assign_trim_bands(
+    [miter_frame_obj, vent_obj, deck_obj],
+    ind_spec,
+    unit_scale="meters",
+    texel_density_px_per_m=512.0,
+)
+import topo_audit as TA
+miter_topo = TA.audit_object(miter_frame_obj, profile="hardsurface", unit_scale="meters")
+
 payload = {
     "snap_ring": snap_ring,
     "ring_uv_check": {"v_min": round(ring_v_min, 6), "v_max": round(ring_v_max, 6), "u_max": round(ring_u_max, 5)},
@@ -246,6 +355,15 @@ payload = {
     "det_preserved_2": det_preserved_2,
     "idempotent_node_counts": [node_count_1, node_count_2],
     "det_img": det_img,
+    "snap_frame_res": snap_frame_res,
+    "auto_assign_res": auto_assign_res,
+    "miter_topo": {
+        "pass": miter_topo["pass"],
+        "quad_rate": miter_topo["arity"]["quad_rate"],
+        "ngons": miter_topo["arity"]["ngons"],
+        "sliver_rate": miter_topo["slivers"]["share"],
+        "sharp_seam_sync": miter_topo["sharp_seam"]["sync_rate"],
+    },
 }
 print("TRIM_PIPELINE_RESULT " + json.dumps(payload))
 """
@@ -325,6 +443,31 @@ class TestTrimPipelineBlender(unittest.TestCase):
         self.assertEqual(di["mode"], "image")
         self.assertTrue(di["normal_linked"])
         self.assertTrue(di["preserved_base_normal"])
+
+    def test_v2_sliver_free_frame_snap_and_auto_assign_bands(self):
+        sf = self.data["snap_frame_res"]
+        self.assertTrue(sf["ok"], sf)
+        self.assertGreaterEqual(sf["initial_slivers"], 4)
+        self.assertEqual(sf["remaining_slivers"], 0)
+        self.assertEqual(sf["sliver_rate"], 0.0)
+        self.assertEqual(sf["quad_rate"], 1.0)
+        self.assertEqual(sf["ngon_count"], 0)
+        self.assertEqual(sf["v_bleed"], 0.0)
+
+        mt = self.data["miter_topo"]
+        self.assertTrue(mt["pass"], mt)
+        self.assertEqual(mt["quad_rate"], 1.0)
+        self.assertEqual(mt["ngons"], 0)
+        self.assertEqual(mt["sliver_rate"], 0.0)
+        self.assertEqual(mt["sharp_seam_sync"], 1.0)
+
+        aa = self.data["auto_assign_res"]
+        self.assertTrue(aa["ok"], aa)
+        self.assertEqual(aa["objects_processed"], 3)
+        self.assertEqual(aa["max_v_bleed"], 0.0)
+        self.assertIn("louver_vent", aa["band_assignments"])
+        self.assertIn("treadplate_deck", aa["band_assignments"])
+        self.assertGreaterEqual(len(aa["band_assignments"]), 4)
 
 
 if __name__ == "__main__":
