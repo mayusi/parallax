@@ -838,13 +838,28 @@ def panel_on_guide_shell(
         bev.limit_method = "ANGLE"
         bev.angle_limit = math.radians(35.0)
         bev.use_clamp_overlap = True
-        bev.miter_outer = "MITER_ARC"
+        bev.miter_outer = "MITER_SHARP"
         bev.harden_normals = False
         _apply_evaluated_mesh(obj)
 
-    # 3. Ensure consistent outward normals, smooth shading, and 100% sharp<->UV seam sync.
+    # 3. Ensure consistent outward normals, zero n-gons, smooth shading, and 100% sharp<->UV seam sync.
     bm_fin = bmesh.new()
     bm_fin.from_mesh(obj.data)
+    ngons = [f for f in bm_fin.faces if len(f.verts) > 4]
+    if ngons:
+        tri_res = bmesh.ops.triangulate(bm_fin, faces=ngons, quad_method="BEAUTY", ngon_method="BEAUTY")
+        new_tris = [f for f in tri_res.get("faces", []) if f.is_valid]
+        if new_tris:
+            bmesh.ops.join_triangles(
+                bm_fin,
+                faces=new_tris,
+                cmp_seam=True,
+                cmp_sharp=True,
+                cmp_uvs=True,
+                cmp_materials=True,
+                angle_face_threshold=math.radians(35.0),
+                angle_shape_threshold=math.radians(145.0),
+            )
     bmesh.ops.recalc_face_normals(bm_fin, faces=bm_fin.faces)
     bm_fin.normal_update()
     for f in bm_fin.faces:

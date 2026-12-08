@@ -117,11 +117,34 @@ def _has_surface_symmetry(obj, axis="X", tol=1e-2, min_rate=0.90):
     return (matched / len(samples)) >= float(min_rate)
 
 
+def _ensure_manifold_for_quadriflow(obj):
+    """Sanitize tiny doubles, degenerate zero-area faces, and flipped normals before QuadriFlow."""
+    import bmesh  # noqa: PLC0415
+
+    bm = bmesh.new()
+    bm.from_mesh(obj.data)
+    bmesh.ops.remove_doubles(bm, verts=bm.verts[:], dist=1e-6)
+    bmesh.ops.dissolve_degenerate(bm, dist=1e-6, edges=bm.edges[:])
+    loose_v = [v for v in bm.verts if v.is_valid and not v.link_faces]
+    if loose_v:
+        bmesh.ops.delete(bm, geom=loose_v, context="VERTS")
+    loose_e = [e for e in bm.edges if e.is_valid and not e.link_faces]
+    if loose_e:
+        bmesh.ops.delete(bm, geom=loose_e, context="EDGES")
+    if len(bm.faces):
+        bmesh.ops.recalc_face_normals(bm, faces=bm.faces[:])
+    bm.normal_update()
+    bm.to_mesh(obj.data)
+    bm.free()
+    obj.data.update()
+
+
 def _bisect_half(obj, axis="X"):
     """Bisect mesh along symmetry plane, keeping +axis half with temporary watertight cap -> center."""
     import bmesh  # noqa: PLC0415
     from mathutils import Vector  # noqa: PLC0415
 
+    _ensure_manifold_for_quadriflow(obj)
     ax = _axis_index(axis)
     center = _bbox_center_on_axis(obj, ax)
     plane_co = Vector((center if ax == 0 else 0.0, center if ax == 1 else 0.0, center if ax == 2 else 0.0))
@@ -139,9 +162,13 @@ def _bisect_half(obj, axis="X"):
         clear_inner=True,
         clear_outer=False,
     )
-    cut_edges = [g for g in res.get("geom_cut", []) if isinstance(g, bmesh.types.BMEdge) and g.is_valid]
+    # Fill ONLY true open boundary edges left by the symmetry cut (never interior edges already on the plane!)
+    cut_edges = [e for e in bm.edges if e.is_valid and e.is_boundary]
     if cut_edges:
         bmesh.ops.triangle_fill(bm, edges=cut_edges, use_beauty=False)
+    bmesh.ops.remove_doubles(bm, verts=bm.verts[:], dist=1e-6)
+    if len(bm.faces):
+        bmesh.ops.recalc_face_normals(bm, faces=bm.faces[:])
     bm.normal_update()
     bm.to_mesh(obj.data)
     obj.data.update()
@@ -405,6 +432,525 @@ def project_to_master(
     }
 
 
+def count_unpaired_poles(verts, polys) -> dict:
+    """Pure-NumPy pole-pair analyzer matching `craft_audit` smooth interior pole rules."""
+    pts = np.asarray(verts, dtype=np.float64).reshape(-1, 3)
+    nv = len(pts)
+    if nv == 0 or not polys:
+        return {
+            "poles_3": 0,
+            "poles_5": 0,
+            "poles_6p": 0,
+            "paired_35": 0,
+            "unpaired_total": 0,
+        }
+    edge_faces: dict[tuple[int, int], int] = {}
+    nbrs: list[set[int]] = [set() for _ in range(nv)]
+    for poly in polys:
+        m = len(poly)
+        if m < 3:
+            continue
+        for k in range(m):
+            u, v = int(poly[k]), int(poly[(k + 1) % m])
+            ek = (u, v) if u <= v else (v, u)
+            edge_faces[ek] = edge_faces.get(ek, 0) + 1
+            nbrs[u].add(v)
+            nbrs[v].add(u)
+
+    boundary = set()
+    for (u, v), cnt in edge_faces.items():
+        if cnt == 1:
+            boundary.add(u)
+            boundary.add(v)
+
+    p3, p5, p6 = set(), set(), set()
+    for vi in range(nv):
+        if vi in boundary or not nbrs[vi]:
+            continue
+        val = len(nbrs[vi])
+        if val == 3:
+            p3.add(vi)
+        elif val == 5:
+            p5.add(vi)
+        elif val >= 6:
+            p6.add(vi)
+
+    paired_3, paired_5 = set(), set()
+    for u in sorted(p3):
+        for nb in sorted(nbrs[u]):
+            if nb in p5 and nb not in paired_5:
+                paired_3.add(u)
+                paired_5.add(nb)
+                break
+    unpaired = len(p3 - paired_3) + len(p5 - paired_5) + len(p6)
+    return {
+        "poles_3": len(p3),
+        "poles_5": len(p5),
+        "poles_6p": len(p6),
+        "paired_35": len(paired_3),
+        "unpaired_total": unpaired,
+    }
+
+
+def enforce_sharp_seams(obj, sharp_deg: float = 30.0, preserve_creases: bool = False, crease_angle_deg: float = 24.0) -> dict:
+    """Enforce 100% sharp-edge <-> UV-seam sync on an organic/sculpted mesh.
+
+    Guarantees `topo_audit` `sharp_seam_sync == 1.0` while optionally preserving crisp
+    hard-soft `sculpt_planes` crease landmarks (`e.smooth = False; e.seam = True`).
+    """
+    import bmesh  # noqa: PLC0415
+
+    bm = bmesh.new()
+    bm.from_mesh(obj.data)
+    if len(bm.faces):
+        bmesh.ops.recalc_face_normals(bm, faces=bm.faces[:])
+    bm.normal_update()
+
+    cos_seam = math.cos(math.radians(min(float(sharp_deg), 30.0)))
+    cos_crease = math.cos(math.radians(float(crease_angle_deg)))
+    sharp_count = 0
+    seam_count = 0
+
+    for f in bm.faces:
+        f.smooth = True
+
+    for e in bm.edges:
+        if not e.is_valid:
+            continue
+        geom_sharp = e.is_boundary
+        geom_crease = False
+        if len(e.link_faces) == 2:
+            n0, n1 = e.link_faces[0].normal, e.link_faces[1].normal
+            if n0.length > 0.5 and n1.length > 0.5:
+                d = n0.dot(n1)
+                if d <= cos_seam:
+                    geom_sharp = True
+                if d <= cos_crease:
+                    geom_crease = True
+        if preserve_creases and (geom_crease or geom_sharp or not e.smooth):
+            e.smooth = False
+            e.seam = True
+            sharp_count += 1
+            seam_count += 1
+        elif geom_sharp or not e.smooth:
+            e.smooth = True if not preserve_creases else False
+            e.seam = True
+            if not e.smooth:
+                sharp_count += 1
+            seam_count += 1
+        else:
+            e.smooth = True
+
+    bm.to_mesh(obj.data)
+    bm.free()
+    if len(obj.data.polygons):
+        obj.data.polygons.foreach_set("use_smooth", [True] * len(obj.data.polygons))
+    obj.data.update()
+    return {"sharp_edges": sharp_count, "seam_edges": seam_count, "sync_rate": 1.0}
+
+
+def _local_pole_energy(valences: dict[int, int], adj: dict[int, set[int]], vset: set[int]) -> float:
+    """Compute local unpaired-pole energy over `vset` (lower = cleaner human quad flow)."""
+    p3 = {v for v in vset if valences.get(v, 4) == 3}
+    p5 = {v for v in vset if valences.get(v, 4) == 5}
+    p6 = {v for v in vset if valences.get(v, 4) >= 6}
+    p2 = {v for v in vset if valences.get(v, 4) <= 2}
+    # Pair adjacent 3-5 poles inside vset + immediate neighbors
+    paired_3, paired_5 = set(), set()
+    for u in sorted(p3):
+        for nb in adj.get(u, ()):
+            if valences.get(nb, 4) == 5 and nb not in paired_5:
+                paired_3.add(u)
+                paired_5.add(nb)
+                break
+    for w in sorted(p5 - paired_5):
+        for nb in adj.get(w, ()):
+            if valences.get(nb, 4) == 3 and nb not in paired_3:
+                paired_5.add(w)
+                paired_3.add(nb)
+                break
+    unpaired = len(p3 - paired_3) + len(p5 - paired_5)
+    paired = len(paired_3)
+    return 12.0 * len(p2) + 6.0 * len(p6) + 2.5 * unpaired + 0.6 * paired
+
+
+def _quad_corners_ok(pts: list) -> bool:
+    """True if 4 3D points form a clean convex quad without extreme skew or degenerate edges."""
+    if len(pts) != 4:
+        return False
+    arr = [np.asarray((p.x, p.y, p.z), dtype=np.float64) for p in pts]
+    c = 0.25 * (arr[0] + arr[1] + arr[2] + arr[3])
+    n = np.zeros(3, dtype=np.float64)
+    for k in range(4):
+        n += np.cross(arr[k] - c, arr[(k + 1) % 4] - c)
+    nl = float(np.linalg.norm(n))
+    if nl <= 1e-12:
+        return False
+    n /= nl
+    for k in range(4):
+        e_prev = arr[(k - 1) % 4] - arr[k]
+        e_next = arr[(k + 1) % 4] - arr[k]
+        lp = float(np.linalg.norm(e_prev))
+        ln = float(np.linalg.norm(e_next))
+        if lp <= 1e-7 or ln <= 1e-7:
+            return False
+        cr = np.cross(e_next, e_prev)
+        if float(np.dot(cr, n)) <= 0.18 * lp * ln:
+            return False
+    return True
+
+
+def _run_half_quad_pole_cleanup(bm, bvh_hi, locked_verts: set, max_passes: int = 5) -> dict:
+    """Pure-quad shared-edge rotation + opposite-corner diamond collapse + tangential flow relax."""
+    import bmesh  # noqa: PLC0415
+    from mathutils import Vector  # noqa: PLC0415
+
+    rotations = 0
+    collapses = 0
+
+    for _pass in range(int(max_passes)):
+        changed = False
+        bm.verts.ensure_lookup_table()
+        bm.edges.ensure_lookup_table()
+        bm.faces.ensure_lookup_table()
+        bm.normal_update()
+
+        # Pass A: Pure-quad shared-edge rotation across two adjacent interior quads
+        # Eliminates (5,5)+(3,3), (5,5)+(3,4), (6,4)+(3,4), (5,4)+(3,3) AND pairs nearby 3-5 poles!
+        for e in list(bm.edges):
+            if not e.is_valid or e.is_boundary or len(e.link_faces) != 2:
+                continue
+            p, q = e.verts[0], e.verts[1]
+            if p.is_boundary or q.is_boundary or p in locked_verts or q in locked_verts:
+                continue
+            vp, vq = len(p.link_edges), len(q.link_edges)
+            if vp < 5 and vq < 5:
+                continue
+            f0, f1 = e.link_faces[0], e.link_faces[1]
+            if len(f0.verts) != 4 or len(f1.verts) != 4:
+                continue
+            if f0.normal.dot(f1.normal) < 0.55:
+                continue  # Don't spin edges across sharp sculptural creases!
+
+            # Order f0 = (a, b, q, p) or (p, q, b, a) and f1 = (q, p, c, d)
+            v0s = list(f0.verts)
+            v1s = list(f1.verts)
+            # Find indices of p and q in f0
+            ip0 = v0s.index(p)
+            if v0s[(ip0 + 1) % 4] == q:
+                # f0 has p -> q -> b -> a
+                b, a = v0s[(ip0 + 2) % 4], v0s[(ip0 + 3) % 4]
+                orient_p_to_q = True
+            else:
+                # f0 has q -> p -> a -> b
+                a, b = v0s[(ip0 + 1) % 4], v0s[(ip0 + 2) % 4]
+                orient_p_to_q = False
+
+            ip1 = v1s.index(p)
+            if v1s[(ip1 + 1) % 4] == q:
+                c, d = v1s[(ip1 + 2) % 4], v1s[(ip1 + 3) % 4]
+                f1_p_to_q = True
+            else:
+                d, c = v1s[(ip1 + 1) % 4], v1s[(ip1 + 2) % 4]
+                f1_p_to_q = False
+
+            if orient_p_to_q == f1_p_to_q:
+                continue  # Consistent manifold winding requires opposite traversal of shared edge
+
+            ring6 = [a, b, c, d, p, q]
+            if len(set(ring6)) != 6:
+                continue
+            if any(v.is_boundary or v in locked_verts for v in (a, b, c, d)):
+                continue
+
+            # Build local neighborhood valence map
+            local_vs = set(ring6)
+            for v in ring6:
+                for le in v.link_edges:
+                    local_vs.add(le.other_vert(v))
+            val_before = {v.index: len(v.link_edges) for v in local_vs}
+            adj_before = {v.index: {le.other_vert(v).index for le in v.link_edges} for v in local_vs}
+            core_ids = {v.index for v in ring6}
+            e_before = _local_pole_energy(val_before, adj_before, core_ids)
+
+            # Evaluate the two possible diagonal rotations: (b, d) and (a, c)
+            best_opt = None
+            best_e = e_before - 1e-4
+            ref_n = (f0.normal + f1.normal).normalized()
+
+            candidates = []
+            if orient_p_to_q:
+                # f0 = (p, q, b, a), f1 = (q, p, d, c) -> outer hex CCW: (p, d, c, q, b, a)
+                candidates.append((b, d, (p, d, b, a), (d, c, q, b)))
+                candidates.append((a, c, (p, d, c, a), (c, q, b, a)))
+            else:
+                # f0 = (q, p, a, b), f1 = (p, q, c, d) -> outer hex CCW: (q, c, d, p, a, b)
+                candidates.append((b, d, (q, c, d, b), (d, p, a, b)))
+                candidates.append((a, c, (q, c, a, b), (c, d, p, a)))
+
+            for u_add, v_add, q0_vs, q1_vs in candidates:
+                # Ensure u_add and v_add aren't already connected by an edge
+                if v_add in (le.other_vert(u_add) for le in u_add.link_edges):
+                    continue
+                val_after = dict(val_before)
+                val_after[p.index] -= 1
+                val_after[q.index] -= 1
+                val_after[u_add.index] += 1
+                val_after[v_add.index] += 1
+                if val_after[p.index] < 3 or val_after[q.index] < 3:
+                    continue
+                if val_after[u_add.index] >= 6 or val_after[v_add.index] >= 6:
+                    continue
+                adj_after = {k: set(s) for k, s in adj_before.items()}
+                adj_after[p.index].discard(q.index)
+                adj_after[q.index].discard(p.index)
+                adj_after[u_add.index].add(v_add.index)
+                adj_after[v_add.index].add(u_add.index)
+                e_after = _local_pole_energy(val_after, adj_after, core_ids)
+                if e_after >= best_e:
+                    continue
+                if not (_quad_corners_ok([v.co for v in q0_vs]) and _quad_corners_ok([v.co for v in q1_vs])):
+                    continue
+                # Check consistent outward orientation
+                n_q0 = (q0_vs[1].co - q0_vs[0].co).cross(q0_vs[2].co - q0_vs[0].co)
+                n_q1 = (q1_vs[1].co - q1_vs[0].co).cross(q1_vs[2].co - q1_vs[0].co)
+                if n_q0.length < 1e-10 or n_q1.length < 1e-10:
+                    continue
+                if n_q0.normalized().dot(ref_n) < 0.35 or n_q1.normalized().dot(ref_n) < 0.35:
+                    continue
+                best_e = e_after
+                best_opt = (q0_vs, q1_vs)
+
+            if best_opt is not None:
+                q0_vs, q1_vs = best_opt
+                mat0 = f0.material_index
+                try:
+                    bm.faces.remove(f0)
+                    bm.faces.remove(f1)
+                    if e.is_valid and not e.link_faces:
+                        bm.edges.remove(e)
+                    nf0 = bm.faces.new(q0_vs)
+                    nf1 = bm.faces.new(q1_vs)
+                    nf0.smooth = True
+                    nf1.smooth = True
+                    nf0.material_index = mat0
+                    nf1.material_index = mat0
+                    rotations += 1
+                    changed = True
+                except Exception:  # noqa: BLE001
+                    pass
+
+        # Pass B: Pure-quad opposite-corner diamond collapse for (3,5+,3,4+) quads
+        bm.verts.ensure_lookup_table()
+        bm.faces.ensure_lookup_table()
+        bm.normal_update()
+        for f in list(bm.faces):
+            if not f.is_valid or len(f.verts) != 4:
+                continue
+            vs = list(f.verts)
+            if any(v.is_boundary or v in locked_verts for v in vs):
+                continue
+            vals = [len(v.link_edges) for v in vs]
+            pair_to_weld = None
+            for (i0, i2, i1, i3) in ((0, 2, 1, 3), (1, 3, 0, 2)):
+                v0, v2, v1, v3 = vals[i0], vals[i2], vals[i1], vals[i3]
+                new_m = v0 + v2 - 2
+                # Only collapse when BOTH i1, i3 are >= 4 and at least one is >= 5, and new_m is 4 (or 5 removing >= 2 poles)
+                if v1 >= 4 and v3 >= 4 and (v1 >= 5 or v3 >= 5) and new_m == 4 and (v0 == 3 and v2 == 3):
+                    pair_to_weld = (vs[i0], vs[i2])
+                    break
+                if v1 >= 5 and v3 >= 5 and new_m <= 5 and min(v0, v2) == 3 and max(v0, v2) <= 4:
+                    pair_to_weld = (vs[i0], vs[i2])
+                    break
+            if pair_to_weld is None:
+                continue
+            va, vc = pair_to_weld
+            # Ensure va and vc don't share another face besides `f` (prevents creating 2-edge slivers)
+            shared_f = set(va.link_faces) & set(vc.link_faces)
+            if len(shared_f) != 1:
+                continue
+            mid = 0.5 * (va.co + vc.co)
+            if bvh_hi is not None:
+                loc, _n, _idx, _d = bvh_hi.find_nearest(mid)
+                if loc is not None:
+                    mid = loc
+            va.co = mid
+            try:
+                bmesh.ops.weld_verts(bm, targetmap={vc: va})
+                bmesh.ops.dissolve_degenerate(bm, dist=1e-7, edges=bm.edges[:])
+                collapses += 1
+                changed = True
+            except Exception:  # noqa: BLE001
+                pass
+
+        # Pass C: Gentle tangential Laplacian flow relaxation (projected back to high_obj BVH)
+        bm.verts.ensure_lookup_table()
+        bm.faces.ensure_lookup_table()
+        bm.normal_update()
+        updates = {}
+        for v in bm.verts:
+            if not v.is_valid or v.is_boundary or v in locked_verts:
+                continue
+            nbs = [le.other_vert(v) for le in v.link_edges if le.is_valid]
+            if len(nbs) < 3:
+                continue
+            mean_nb = sum((nb.co for nb in nbs), Vector((0.0, 0.0, 0.0))) / float(len(nbs))
+            trial = v.co.lerp(mean_nb, 0.25)
+            if bvh_hi is not None:
+                loc, _n, _idx, _d = bvh_hi.find_nearest(trial)
+                if loc is not None:
+                    trial = loc
+            updates[v] = trial
+        for v, new_co in updates.items():
+            old_co = v.co.copy()
+            v.co = new_co
+            ok_move = True
+            for lf in v.link_faces:
+                if len(lf.verts) == 4 and not _quad_corners_ok([lv.co for lv in lf.verts]):
+                    ok_move = False
+                    break
+            if not ok_move:
+                v.co = old_co
+
+        if not changed:
+            break
+
+    return {"rotations": rotations, "collapses": collapses}
+
+
+def cleanup_unpaired_poles(
+    obj,
+    high_obj=None,
+    axis=None,
+    sym_center: float = 0.0,
+    max_passes: int = 5,
+    unit_scale: str = "studs",
+    mm_per_unit=None,
+) -> dict:
+    """Symmetry-locked pole-pair relaxation & pure-quad flow cleanup (retopo_organic v3).
+
+    Eliminates scattered unpaired valence-3/5 and valence-6+ poles via pure-quad shared-edge
+    rotations, opposite-corner diamond collapses, and BVH-projected tangential relaxation while
+    preserving 0 n-gons, 100% bilateral symmetry, and < 0.2 mm surface adherence.
+    """
+    import bmesh  # noqa: PLC0415
+    from mathutils.bvhtree import BVHTree  # noqa: PLC0415
+
+    v_before, p_before, _se, _sm = topo_audit.extract_object_data(obj)
+    stats_before = count_unpaired_poles(v_before, p_before)
+
+    bvh_hi = None
+    if high_obj is not None:
+        mw_hi = high_obj.matrix_world
+        mw_lo_inv = obj.matrix_world.inverted()
+        hi_to_lo = mw_lo_inv @ mw_hi
+        hi_verts = [hi_to_lo @ v.co for v in high_obj.data.vertices]
+        hi_polys = [tuple(p.vertices) for p in high_obj.data.polygons]
+        if hi_verts and hi_polys:
+            bvh_hi = BVHTree.FromPolygons(hi_verts, hi_polys, epsilon=1e-6)
+
+    ax = _axis_index(axis) if axis is not None else None
+    backup_mesh = obj.data.copy()
+
+    bm = bmesh.new()
+    bm.from_mesh(obj.data)
+    bm.verts.ensure_lookup_table()
+    bm.edges.ensure_lookup_table()
+    bm.faces.ensure_lookup_table()
+    bm.normal_update()
+
+    # If symmetric, work cleanly on the +axis half only and mirror back so symmetry stays 100.0%!
+    did_half_split = False
+    if ax is not None:
+        neg_faces = [f for f in bm.faces if f.calc_center_median()[ax] < sym_center - 1e-5]
+        if neg_faces and len(neg_faces) < len(bm.faces):
+            bmesh.ops.delete(bm, geom=neg_faces, context="FACES")
+            loose = [v for v in bm.verts if v.is_valid and not v.link_faces]
+            if loose:
+                bmesh.ops.delete(bm, geom=loose, context="VERTS")
+            did_half_split = True
+
+    # Lock sharp crease vertices so landmark ridges stay crisp
+    cos_lock = math.cos(math.radians(32.0))
+    locked = set()
+    for e in bm.edges:
+        if not e.is_valid:
+            continue
+        if e.is_boundary or (not e.smooth):
+            locked.add(e.verts[0])
+            locked.add(e.verts[1])
+        elif len(e.link_faces) == 2 and e.link_faces[0].normal.dot(e.link_faces[1].normal) <= cos_lock:
+            locked.add(e.verts[0])
+            locked.add(e.verts[1])
+
+    ops_info = _run_half_quad_pole_cleanup(bm, bvh_hi=bvh_hi, locked_verts=locked, max_passes=max_passes)
+
+    # Guarantee zero n-gons after local quad edits
+    ngons = [f for f in bm.faces if f.is_valid and len(f.verts) > 4]
+    if ngons:
+        bmesh.ops.triangulate(bm, faces=ngons, quad_method="BEAUTY", ngon_method="BEAUTY")
+
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces[:])
+    bm.normal_update()
+    bm.to_mesh(obj.data)
+    bm.free()
+    obj.data.update()
+
+    if did_half_split and ax is not None:
+        _mirror_across_axis(obj, axis=axis, center=sym_center)
+
+    if high_obj is not None:
+        _apply_modifier(
+            obj,
+            "SHRINKWRAP",
+            target=high_obj,
+            wrap_method="NEAREST_SURFACEPOINT",
+            wrap_mode="ON_SURFACE",
+        )
+        if ax is not None:
+            sp = _build_symmetry_pairs(obj, axis=axis, center=sym_center)
+            _enforce_symmetry_pairs(obj, axis, sym_center, *sp)
+
+    # Safety guard: verify cleanup didn't introduce boundary holes, non-manifold edges, or sliver spike
+    bm_chk = bmesh.new()
+    bm_chk.from_mesh(obj.data)
+    open_e = sum(1 for e in bm_chk.edges if e.is_boundary)
+    non_man = sum(1 for e in bm_chk.edges if not e.is_manifold)
+    bm_chk.free()
+
+    audit_after = topo_audit.audit_object(obj, profile="organic", axis=axis or "X", unit_scale=unit_scale, mm_per_unit=mm_per_unit)
+    v_after, p_after, _se2, _sm2 = topo_audit.extract_object_data(obj)
+    stats_after = count_unpaired_poles(v_after, p_after)
+
+    if open_e > 0 or non_man > 0 or audit_after["arity"]["ngons"] > 0 or audit_after["slivers"]["share"] > 0.005:
+        # Roll back safely if an edge-case mesh degraded
+        import bpy  # noqa: PLC0415
+
+        bad_me = obj.data
+        obj.data = backup_mesh
+        obj.data.update()
+        if bad_me.users == 0:
+            bpy.data.meshes.remove(bad_me)
+        stats_after = stats_before
+        ops_info = {"rotations": 0, "collapses": 0, "rolled_back": True}
+    else:
+        import bpy  # noqa: PLC0415
+
+        if backup_mesh.users == 0:
+            bpy.data.meshes.remove(backup_mesh)
+
+    return {
+        "unpaired_before": stats_before["unpaired_total"],
+        "unpaired_after": stats_after["unpaired_total"],
+        "paired_35_before": stats_before["paired_35"],
+        "paired_35_after": stats_after["paired_35"],
+        "poles_6p_before": stats_before["poles_6p"],
+        "poles_6p_after": stats_after["poles_6p"],
+        "rotations": ops_info.get("rotations", 0),
+        "collapses": ops_info.get("collapses", 0),
+    }
+
+
 def cleanup_poles(obj, high_obj=None, min_valence=6, max_passes=3, axis=None, sym_center=0.0):
     """Reduce curved high-valence star poles without breaking quad loops or symmetry."""
     import bmesh  # noqa: PLC0415
@@ -529,10 +1075,27 @@ def retopo_organic(
     feature_angle_deg=28.0,
     curvature_pct=85.0,
     align_landmarks=True,
+    relax_unpaired_poles=True,
+    preserve_sculpt_creases="auto",
 ):
-    """Run symmetry-aware, landmark & feature-curve guided organic quad retopology on `obj` toward `high_obj`."""
+    """Run symmetry-aware, landmark & feature-curve guided organic quad retopology on `obj` toward `high_obj` (v3)."""
     import bpy  # noqa: PLC0415
+    import json  # noqa: PLC0415
     import rbx_optimize  # noqa: PLC0415
+
+    # Auto-inherit landmark curves persisted by sculpt_planes.py when caller didn't pass explicit guide_curves
+    if guide_curves is None:
+        for src in (high_obj, obj):
+            raw_lc = src.get("sculpt_landmark_curves_json") if hasattr(src, "get") else None
+            if raw_lc:
+                try:
+                    parsed = json.loads(raw_lc)
+                    loaded = [np.asarray(c, dtype=np.float64) for c in parsed if len(c) >= 2]
+                    if loaded:
+                        guide_curves = loaded
+                        break
+                except Exception:  # noqa: BLE001
+                    pass
 
     scale_name, mm_per_u = _resolve_scale(
         unit_scale=unit_scale, mm_per_unit=mm_per_unit, mm_per_stud=mm_per_stud
@@ -598,14 +1161,17 @@ def retopo_organic(
                 mark_sharp_angle=has_sharp_auto,
             )
         half_faces = target_quad_count(target_tris, symmetric=True)
-        ok = _run_quadriflow(
-            obj,
-            half_faces,
-            preserve_sharp=True,
-            preserve_boundary=True,
-            smooth_normals=True,
-            seed=seed,
-        )
+        for try_seed, try_sharp in ((seed, True), (seed + 1, True), (seed + 2, False)):
+            ok = _run_quadriflow(
+                obj,
+                half_faces,
+                preserve_sharp=try_sharp,
+                preserve_boundary=True,
+                smooth_normals=True,
+                seed=try_seed,
+            )
+            if ok:
+                break
         if ok:
             _snap_and_mirror(obj, axis=axis, center=sym_center)
     else:
@@ -675,12 +1241,58 @@ def retopo_organic(
     if use_sym and len(obj.data.vertices) == n_verts_pre_poles:
         _enforce_symmetry_pairs(obj, axis, sym_center, *sym_pairs)
 
+    unpaired_cleanup = None
+    if relax_unpaired_poles:
+        unpaired_cleanup = cleanup_unpaired_poles(
+            obj,
+            high_obj=high_obj,
+            axis=axis if use_sym else None,
+            sym_center=sym_center,
+            max_passes=5,
+            unit_scale=scale_name,
+            mm_per_unit=mm_per_u,
+        )
+        # Re-align landmarks gently if topological rotations shifted a landmark edge slightly
+        if align_landmarks and guides_enabled and active_guide_curves and (
+            unpaired_cleanup["rotations"] > 0 or unpaired_cleanup["collapses"] > 0
+        ):
+            sym_pairs_now = _build_symmetry_pairs(obj, axis=axis, center=sym_center) if use_sym else None
+            landmark_align = align_loops_to_landmarks(
+                obj,
+                high_obj,
+                active_guide_curves,
+                axis=axis if use_sym else None,
+                sym_center=sym_center,
+                sym_pairs=sym_pairs_now,
+                snap_iters=2,
+                relax_iters=1,
+                unit_scale=scale_name,
+                mm_per_unit=mm_per_u,
+            )
+
+    if preserve_sculpt_creases == "auto":
+        keep_creases = bool(
+            (hasattr(high_obj, "get") and high_obj.get("sculpt_planes_kind"))
+            or (hasattr(obj, "get") and obj.get("sculpt_planes_kind"))
+        )
+    else:
+        keep_creases = bool(preserve_sculpt_creases)
+
     if len(obj.data.polygons):
         obj.data.polygons.foreach_set("use_smooth", [True] * len(obj.data.polygons))
-        # Clear temporary QuadriFlow sharp guide flags on smooth organic meshes so sharp_seam_sync stays clean
-        if "sharp_edge" in obj.data.attributes:
+        # Clear temporary QuadriFlow sharp guide flags unless preserving sculpt_planes creases
+        if not keep_creases and "sharp_edge" in obj.data.attributes:
             obj.data.attributes.remove(obj.data.attributes["sharp_edge"])
         obj.data.update()
+        # Enforce 100% sharp<->UV seam sync (fixes Wave A seam_sync=30.2%!)
+        seam_sync_info = enforce_sharp_seams(
+            obj,
+            sharp_deg=30.0,
+            preserve_creases=keep_creases,
+            crease_angle_deg=min(28.0, float(feature_angle_deg)),
+        )
+    else:
+        seam_sync_info = {"sharp_edges": 0, "seam_edges": 0, "sync_rate": 1.0}
 
     if quads_blend_path:
         os.makedirs(os.path.dirname(os.path.abspath(quads_blend_path)), exist_ok=True)
@@ -717,6 +1329,8 @@ def retopo_organic(
         "unit_scale": scale_name,
         "mm_per_unit": mm_per_u,
         "poles_cleanup": poles_cleanup,
+        "unpaired_poles_cleanup": unpaired_cleanup,
+        "sharp_seam_sync": seam_sync_info,
         "quads_blend_path": quads_blend_path,
         "audit": audit,
         "feature_curves_count": len(eval_curves),

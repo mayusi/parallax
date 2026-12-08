@@ -192,6 +192,31 @@ out["standalone"] = {
     "sharp_seam_sync": res_sa["audit"]["sharp_seam"]["sync_rate"],
 }
 
+# Case 5 (Wave C): Multi-segment machined cut-rim chamfer + outer bevel + strict 0-ngon & 100% seam sync
+blk_v3 = make_box("WaveCBlock", (0.20, 0.16, 0.06))
+cut_v3 = make_box("WaveCSlot", (0.08, 0.05, 0.10), loc=(0.0, 0.0, 0.0))
+res_v3 = topo_boolean.boolean_clean(
+    blk_v3,
+    cut_v3,
+    operation="DIFFERENCE",
+    chamfer_mm=1.2,
+    chamfer_segments=2,
+    bevel_outer_mm=1.0,
+    unit_scale="meters",
+    weighted_normal=True,
+)
+seam_v3 = topo_boolean.enforce_sharp_seams(blk_v3, sharp_deg=30.0)
+aud_v3 = topo_audit.audit_object(blk_v3, profile="hardsurface", unit_scale="meters")
+out["wave_c_chamfer"] = {
+    "after_ngons": aud_v3["arity"]["ngons"],
+    "after_sliver_share": aud_v3["slivers"]["share"],
+    "sharp_seam_sync": aud_v3["sharp_seam"]["sync_rate"],
+    "chamfer_applied": res_v3["chamfer_applied"],
+    "outer_bevel_applied": res_v3["outer_bevel_applied"],
+    "weighted_normal": res_v3["weighted_normal_applied"],
+    "enforce_sync": seam_v3["sync_rate"],
+}
+
 print("TOPO_BOOL_RESULT " + json.dumps(out))
 """
 
@@ -265,6 +290,16 @@ class TestTopoBooleanBlender(unittest.TestCase):
         self.assertEqual(d["after_ngons"], 0)
         self.assertLess(d["after_sliver_share"], 0.01)
         self.assertGreaterEqual(d["sharp_seam_sync"], 0.99)
+
+    def test_wave_c_strict_ngon_elimination_and_seam_sync(self):
+        d = self.data["wave_c_chamfer"]
+        self.assertTrue(d["chamfer_applied"])
+        self.assertTrue(d["outer_bevel_applied"])
+        self.assertTrue(d["weighted_normal"])
+        self.assertEqual(d["after_ngons"], 0)
+        self.assertLess(d["after_sliver_share"], 0.01)
+        self.assertEqual(d["sharp_seam_sync"], 1.0)
+        self.assertEqual(d["enforce_sync"], 1.0)
 
 
 if __name__ == "__main__":

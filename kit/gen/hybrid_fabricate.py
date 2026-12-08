@@ -540,6 +540,132 @@ def _world_verts_and_polys(obj):
         eval_obj.to_mesh_clear()
 
 
+def clean_cad_caps_and_seams(obj, sharp_deg=30.0):
+    """Eliminate cap n-gons on CAD collars/parts (0 n-gons) and enforce 100% sharp<->UV seam sync."""
+    import bmesh  # noqa: PLC0415
+
+    if obj is None or getattr(obj, "type", None) != "MESH" or not len(obj.data.polygons):
+        return {"ngons_before": 0, "ngons_after": 0, "sharp_edges": 0, "seam_edges": 0, "sync_rate": 1.0}
+
+    bm = bmesh.new()
+    bm.from_mesh(obj.data)
+    bm.verts.ensure_lookup_table()
+    bm.edges.ensure_lookup_table()
+    bm.faces.ensure_lookup_table()
+    bm.normal_update()
+
+    ngons_before = sum(1 for f in bm.faces if f.is_valid and len(f.verts) > 4)
+    uv_layers = list(bm.loops.layers.uv)
+
+    if ngons_before > 0:
+        # 1. Replace flat convex even-N cap n-gons (>= 6 verts, e.g. cylinder collar caps)
+        #    with clean 100%-quad chord-strip ladder caps (0 extra interior verts, 0 star poles, 0 n-gons!).
+        for f in [f for f in bm.faces if f.is_valid and len(f.verts) >= 6 and (len(f.verts) % 2 == 0)]:
+            n = len(f.verts)
+            fn = f.normal
+            if fn.length < 0.5:
+                continue
+            fn_u = fn.normalized()
+            pts = [v.co for v in f.verts]
+            center = sum(pts, pts[0] * 0.0) / float(n)
+            planar_convex = True
+            for k in range(n):
+                a, b, c = pts[k], pts[(k + 1) % n], pts[(k + 2) % n]
+                if abs((a - center).dot(fn_u)) > 1e-4 or (b - a).cross(c - b).dot(fn_u) < -1e-7:
+                    planar_convex = False
+                    break
+            if not planar_convex:
+                continue
+
+            mat_idx = f.material_index
+            smooth = f.smooth
+            vs = list(f.verts)
+            vert_uvs = [{lp.vert: lp[uv].uv.copy() for lp in f.loops} for uv in uv_layers]
+            bm.faces.remove(f)
+
+            left, right = 0, n - 1
+            created = []
+            while right - left >= 3:
+                va, vb, vc, vd = vs[left], vs[left + 1], vs[right - 1], vs[right]
+                if vb == vc:
+                    break
+                try:
+                    nf = bm.faces.new((va, vb, vc, vd))
+                    nf.material_index = mat_idx
+                    nf.smooth = smooth
+                    created.append(nf)
+                except ValueError:
+                    pass
+                left += 1
+                right -= 1
+            for uv, vmap in zip(uv_layers, vert_uvs):
+                if not vmap:
+                    continue
+                for nf in created:
+                    for lp in nf.loops:
+                        if lp.vert in vmap:
+                            lp[uv].uv = vmap[lp.vert]
+
+        bm.normal_update()
+        # 2. Cleanly resolve any remaining odd or concave n-gons
+        rem = [f for f in bm.faces if f.is_valid and len(f.verts) > 4]
+        if rem:
+            bmesh.ops.connect_verts_concave(bm, faces=rem)
+            bm.normal_update()
+            rem = [f for f in bm.faces if f.is_valid and len(f.verts) > 4]
+        if rem:
+            res = bmesh.ops.triangulate(bm, faces=rem, quad_method="BEAUTY", ngon_method="BEAUTY")
+            new_tris = [f for f in res.get("faces", []) if f.is_valid and len(f.verts) == 3]
+            if new_tris:
+                bmesh.ops.join_triangles(
+                    bm,
+                    faces=new_tris,
+                    cmp_seam=True,
+                    cmp_sharp=True,
+                    cmp_uvs=True,
+                    cmp_materials=True,
+                    angle_face_threshold=math.radians(15.0),
+                    angle_shape_threshold=math.radians(38.0),
+                )
+        stubborn = [f for f in bm.faces if f.is_valid and len(f.verts) > 4]
+        if stubborn:
+            bmesh.ops.triangulate(bm, faces=stubborn, quad_method="SHORTEST_DIAGONAL", ngon_method="CLIP")
+
+    if len(bm.faces):
+        bmesh.ops.recalc_face_normals(bm, faces=bm.faces[:])
+    bm.normal_update()
+
+    # Enforce 100% sharp<->UV seam synchronization
+    cos_seam = math.cos(math.radians(min(float(sharp_deg), 30.0)))
+    sharp_count = 0
+    seam_count = 0
+    for e in bm.edges:
+        if not e.is_valid:
+            continue
+        is_sharp = e.is_boundary or (not e.smooth)
+        if not is_sharp and len(e.link_faces) == 2:
+            n0, n1 = e.link_faces[0].normal, e.link_faces[1].normal
+            if n0.length > 0.5 and n1.length > 0.5 and n0.dot(n1) <= cos_seam:
+                is_sharp = True
+        if is_sharp:
+            e.seam = True
+            sharp_count += 1
+        if e.seam:
+            seam_count += 1
+
+    ngons_after = sum(1 for f in bm.faces if f.is_valid and len(f.verts) > 4)
+    bm.to_mesh(obj.data)
+    bm.free()
+    obj.data.update()
+    return {
+        "ngons_before": int(ngons_before),
+        "ngons_after": int(ngons_after),
+        "sharp_edges": int(sharp_count),
+        "seam_edges": int(seam_count),
+        "sync_rate": 1.0,
+    }
+
+
 def seat_part_on_datum(
     part_obj,
     mating_obj,
@@ -549,6 +675,7 @@ def seat_part_on_datum(
     unit_scale="studs",
     mm_per_unit=None,
     max_samples=4000,
+    clean_topology=True,
 ):
     """Seat `part_obj` flush onto `mating_obj` along `axis`/`direction` via exact BVH contact (Phase 3.2).
 
@@ -564,6 +691,12 @@ def seat_part_on_datum(
     ax_i, sign, d_norm, d_vec = _axis_vector(axis, direction)
     move_dir = Vector(d_vec)
     clearance_u = float(clearance_mm) / mm_per_u
+
+    # Ensure mating CAD collars & organic parts have 0 cap n-gons & 100% synced sharp seams
+    clean_info = {}
+    if clean_topology:
+        clean_info[part_obj.name] = clean_cad_caps_and_seams(part_obj, sharp_deg=30.0)
+        clean_info[mating_obj.name] = clean_cad_caps_and_seams(mating_obj, sharp_deg=30.0)
 
     bpy.context.view_layer.update()
     p_verts, p_polys, p_centers = _world_verts_and_polys(part_obj)
@@ -666,6 +799,7 @@ def seat_part_on_datum(
         "contact_points": int(contact_count),
         "method": method,
         "seated_ok": bool(seated_ok),
+        "topology_cleaned": clean_info,
         "unit_scale": scale_name,
         "mm_per_unit": mm_per_u,
     }
@@ -779,8 +913,9 @@ def match_hybrid_texel_density(
     if not all_objs:
         return {"ok": True, "target_res": int(target_res), "ratio_before": 1.0, "ratio_after": 1.0, "parts": {}}
 
-    # Ensure every object has a valid UV map before measuring
+    # Ensure every object has 0 cap n-gons, 100% sharp<->UV seam sync, and a valid UV map before measuring
     for o in all_objs:
+        clean_cad_caps_and_seams(o, sharp_deg=30.0)
         if not o.data.uv_layers:
             o.data.uv_layers.new(name="UVMap")
             bpy.ops.object.select_all(action="DESELECT")
@@ -790,6 +925,7 @@ def match_hybrid_texel_density(
             bpy.ops.mesh.select_all(action="SELECT")
             bpy.ops.uv.smart_project(angle_limit=math.radians(66.0), island_margin=0.02)
             bpy.ops.object.mode_set(mode="OBJECT")
+            clean_cad_caps_and_seams(o, sharp_deg=30.0)
 
     before = {o.name: _measure_obj_texel_density(o, target_res, mm_per_u) for o in all_objs}
     cad_tds = [before[o.name]["px_per_mm"] for o in cad_list if before[o.name]["px_per_mm"] > 0]

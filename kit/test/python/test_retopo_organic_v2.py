@@ -82,6 +82,12 @@ class TestRetopoOrganicV2Pure(unittest.TestCase):
         self.assertLessEqual(sc_diag["score"], 0.15)
         self.assertGreater(sc_diag["mean_angle_deg"], 40.0)
 
+    def test_count_unpaired_poles_pure_grid(self):
+        verts, polys = _make_creased_grid(nx=6, ny=6, ridge_height=0.0)
+        stats = RO.count_unpaired_poles(verts, polys)
+        self.assertEqual(stats["unpaired_total"], 0)
+        self.assertEqual(stats["poles_6p"], 0)
+
 
 _BLENDER_DRIVER = r"""
 import json
@@ -279,6 +285,8 @@ payload = {
         "landmark_alignment": res_guided["landmark_alignment"],
         "watertight": wt_guided,
         "vert_p95_mm": p95_mm_guided,
+        "unpaired_poles_cleanup": res_guided.get("unpaired_poles_cleanup"),
+        "sharp_seam_sync_info": res_guided.get("sharp_seam_sync"),
         "audit": res_guided["audit"],
     },
 }
@@ -352,7 +360,13 @@ class TestRetopoOrganicV2Blender(unittest.TestCase):
         self.assertGreaterEqual(audit["arity"]["quad_rate"], 0.90)
         self.assertGreaterEqual(audit["symmetry"]["rate"], 0.99)
         self.assertLessEqual(audit["slivers"]["share"], 0.005)
+        self.assertGreaterEqual(audit["sharp_seam"]["sync_rate"], 0.99)
         self.assertLessEqual(g["vert_p95_mm"], 0.20, f"Vertex p95 deviation too high: {g['vert_p95_mm']} mm")
+        self.assertIsNotNone(g["unpaired_poles_cleanup"])
+        self.assertLessEqual(
+            g["unpaired_poles_cleanup"]["unpaired_after"],
+            g["unpaired_poles_cleanup"]["unpaired_before"],
+        )
 
 
 if __name__ == "__main__":

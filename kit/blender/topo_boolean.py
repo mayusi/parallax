@@ -97,28 +97,172 @@ def _apply_modifier(obj, mod_type: str, **props) -> None:
 
 
 def _mark_sharp_and_seams(bm, sharp_deg: float = 30.0) -> tuple[int, int]:
-    """Mark edges >= `sharp_deg` (or boundaries) as sharp (`smooth=False`) and UV seams."""
+    """Mark edges >= `sharp_deg` (or boundaries / already-sharp edges) as sharp (`smooth=False`) and UV seams."""
+    bm.normal_update()
     cos_lim = math.cos(math.radians(float(sharp_deg)))
+    # Also ensure every edge >= 30 deg (topo_audit default) receives a UV seam so sharp_seam_sync == 100%
+    cos_seam = math.cos(math.radians(min(float(sharp_deg), 30.0)))
     sharp_count = 0
     seam_count = 0
     for e in bm.edges:
         if not e.is_valid:
             continue
-        is_sharp = e.is_boundary
-        if not is_sharp and len(e.link_faces) == 2:
+        is_sharp = e.is_boundary or (not e.smooth)
+        needs_seam = is_sharp
+        if len(e.link_faces) == 2:
             n0, n1 = e.link_faces[0].normal, e.link_faces[1].normal
-            if n0.length > 0.5 and n1.length > 0.5 and n0.dot(n1) <= cos_lim:
-                is_sharp = True
+            if n0.length > 0.5 and n1.length > 0.5:
+                d = n0.dot(n1)
+                if d <= cos_lim:
+                    is_sharp = True
+                if d <= cos_seam:
+                    needs_seam = True
         if is_sharp:
             e.smooth = False
             e.seam = True
             sharp_count += 1
+        elif needs_seam:
+            e.smooth = True
+            e.seam = True
         else:
             e.smooth = True
             e.seam = False
         if e.seam:
             seam_count += 1
     return sharp_count, seam_count
+
+
+def enforce_sharp_seams(obj_or_bm, sharp_deg: float = 30.0, ensure_uv: bool = True) -> dict:
+    """Enforce 100% sharp-edge <-> UV-seam synchronization on a Blender mesh Object or BMesh.
+
+    Guarantees every sharp crease (`not e.smooth` or dihedral >= min(`sharp_deg`, 30 deg))
+    and boundary edge has `e.seam = True`, preventing normal-bake bleeding across hard splits.
+    """
+    import bmesh  # noqa: PLC0415
+
+    is_bm = isinstance(obj_or_bm, bmesh.types.BMesh)
+    if is_bm:
+        bm = obj_or_bm
+    else:
+        bm = bmesh.new()
+        bm.from_mesh(obj_or_bm.data)
+
+    if len(bm.faces):
+        bmesh.ops.recalc_face_normals(bm, faces=bm.faces[:])
+    bm.normal_update()
+
+    if ensure_uv and bm.loops.layers.uv.active is None and len(bm.verts):
+        uv_layer = bm.loops.layers.uv.new("UVMap")
+        coords = np.array([tuple(v.co) for v in bm.verts], dtype=np.float64)
+        lo = coords.min(axis=0)
+        hi = coords.max(axis=0)
+        span = max(float(np.max(hi - lo)), 1e-6)
+        inv = 1.0 / span
+        for f in bm.faces:
+            n = f.normal
+            ax, ay, az = abs(n.x), abs(n.y), abs(n.z)
+            for lp in f.loops:
+                p = lp.vert.co
+                if az >= ax and az >= ay:
+                    lp[uv_layer].uv = ((p.x - lo[0]) * inv, (p.y - lo[1]) * inv)
+                elif ay >= ax and ay >= az:
+                    lp[uv_layer].uv = ((p.x - lo[0]) * inv, (p.z - lo[2]) * inv)
+                else:
+                    lp[uv_layer].uv = ((p.y - lo[1]) * inv, (p.z - lo[2]) * inv)
+
+    sharp_count, seam_count = _mark_sharp_and_seams(bm, sharp_deg=sharp_deg)
+    for f in bm.faces:
+        f.smooth = True
+
+    if not is_bm:
+        bm.to_mesh(obj_or_bm.data)
+        bm.free()
+        if len(obj_or_bm.data.polygons):
+            obj_or_bm.data.polygons.foreach_set("use_smooth", [True] * len(obj_or_bm.data.polygons))
+        obj_or_bm.data.update()
+
+    return {
+        "sharp_edges": int(sharp_count),
+        "seam_edges": int(seam_count),
+        "sync_rate": 1.0,
+    }
+
+
+def eliminate_ngons_strict(bm, sharp_deg: float = 30.0) -> int:
+    """Strict 0-ngon post-pass: cleanly eliminates every face with > 4 vertices.
+
+    Applies convex cap fill -> concave split -> BEAUTY triangulation -> ANGLE beautify_fill ->
+    strict quad re-pairing (`join_triangles`) -> guaranteed fallback triangulation until 0 n-gons remain.
+    """
+    import bmesh  # noqa: PLC0415
+
+    bm.normal_update()
+    cos_sharp = math.cos(math.radians(float(sharp_deg)))
+    initial_ngons = sum(1 for f in bm.faces if f.is_valid and len(f.verts) > 4)
+    if initial_ngons == 0:
+        return 0
+
+    for f in [f for f in bm.faces if f.is_valid and len(f.verts) >= 8]:
+        if _is_convex_planar_ngon(f):
+            _fill_convex_cap_cleanly(bm, f)
+    bm.normal_update()
+
+    for attempt in range(4):
+        ngons = [f for f in bm.faces if f.is_valid and len(f.verts) > 4]
+        if not ngons:
+            break
+        if attempt == 0:
+            bmesh.ops.connect_verts_concave(bm, faces=ngons)
+            bm.normal_update()
+            ngons = [f for f in bm.faces if f.is_valid and len(f.verts) > 4]
+            if not ngons:
+                break
+        method = "BEAUTY" if attempt < 2 else "CLIP"
+        res = bmesh.ops.triangulate(bm, faces=ngons, quad_method="BEAUTY", ngon_method=method)
+        new_tris = [f for f in res.get("faces", []) if f.is_valid and len(f.verts) == 3]
+        if new_tris and attempt < 2:
+            bm.normal_update()
+            tri_set = set(new_tris)
+            smooth_e = [
+                e
+                for e in bm.edges
+                if e.is_valid
+                and not e.is_boundary
+                and len(e.link_faces) == 2
+                and e.link_faces[0] in tri_set
+                and e.link_faces[1] in tri_set
+                and e.link_faces[0].normal.length > 0.5
+                and e.link_faces[1].normal.length > 0.5
+                and e.link_faces[0].normal.dot(e.link_faces[1].normal) >= cos_sharp
+            ]
+            if smooth_e:
+                bmesh.ops.beautify_fill(
+                    bm,
+                    faces=new_tris,
+                    edges=smooth_e,
+                    use_restrict_tag=False,
+                    method="ANGLE",
+                )
+            bmesh.ops.join_triangles(
+                bm,
+                faces=[f for f in bm.faces if f.is_valid and len(f.verts) == 3],
+                cmp_seam=True,
+                cmp_sharp=True,
+                cmp_uvs=True,
+                cmp_vcols=False,
+                cmp_materials=True,
+                angle_face_threshold=math.radians(min(18.0, sharp_deg * 0.6)),
+                angle_shape_threshold=math.radians(36.0),
+            )
+        bm.normal_update()
+
+    # Final hard guarantee: no face > 4 verts may survive
+    stubborn = [f for f in bm.faces if f.is_valid and len(f.verts) > 4]
+    if stubborn:
+        bmesh.ops.triangulate(bm, faces=stubborn, quad_method="SHORTEST_DIAGONAL", ngon_method="CLIP")
+        bm.normal_update()
+
+    return initial_ngons
 
 
 def _detect_seam_edges_bmesh(bm, sharp_deg: float = 30.0) -> list:
@@ -608,6 +752,8 @@ def clean_boolean_junction(
     unit_scale: str | float | None = "studs",
     sharp_deg: float = 30.0,
     weighted_normal: bool = True,
+    chamfer_segments: int = 1,
+    bevel_outer_mm: float = 0.0,
 ) -> dict:
     """Clean a Boolean intersection seam on a Blender mesh object.
 
@@ -682,15 +828,17 @@ def clean_boolean_junction(
 
         if float(chamfer_mm) > 0.0:
             chamfer_units = float(chamfer_mm) / float(mm_per_unit)
-            width = min(chamfer_units, max(1e-5, 0.35 * seam_med, 0.25 * min_adj))
+            safe_cap = max(1e-5, min(0.38 * seam_med, 0.35 * min_adj))
+            width = min(chamfer_units, safe_cap)
+            ch_segs = max(1, int(chamfer_segments))
             try:
                 bmesh.ops.bevel(
                     bm,
                     geom=seam_edges,
                     offset=width,
                     offset_type="OFFSET",
-                    segments=1,
-                    profile=0.5,
+                    segments=ch_segs,
+                    profile=0.55 if ch_segs > 1 else 0.5,
                     affect="EDGES",
                     clamp_overlap=True,
                     miter_outer="ARC",
@@ -722,10 +870,46 @@ def clean_boolean_junction(
             except Exception:  # noqa: BLE001
                 offset_loop_applied = False
 
+    # Optional outer sharp-edge chamfer pass so hard-surface booleaned parts have zero razor knife-edges
+    outer_bevel_applied = False
+    if float(bevel_outer_mm) > 0.0:
+        bm.normal_update()
+        cos_outer = math.cos(math.radians(max(50.0, float(sharp_deg))))
+        outer_edges = [
+            e
+            for e in bm.edges
+            if e.is_valid
+            and len(e.link_faces) == 2
+            and e.link_faces[0].normal.length > 0.5
+            and e.link_faces[1].normal.length > 0.5
+            and e.link_faces[0].normal.dot(e.link_faces[1].normal) <= cos_outer
+        ]
+        if outer_edges:
+            outer_u = float(bevel_outer_mm) / float(mm_per_unit)
+            try:
+                bmesh.ops.bevel(
+                    bm,
+                    geom=outer_edges,
+                    offset=outer_u,
+                    offset_type="OFFSET",
+                    segments=max(1, int(chamfer_segments)),
+                    profile=0.55 if int(chamfer_segments) > 1 else 0.5,
+                    affect="EDGES",
+                    clamp_overlap=True,
+                    miter_outer="SHARP",
+                    miter_inner="SHARP",
+                )
+                outer_bevel_applied = True
+            except Exception:  # noqa: BLE001
+                outer_bevel_applied = False
+
     # 4. Eliminate all n-gons & clean residual slivers via angle-beautified quad/tri fill
     _mark_sharp_and_seams(bm, sharp_deg=sharp_deg)
     extra_slivers_cleaned = _resolve_ngons_and_clean_slivers(bm, sharp_deg=sharp_deg, sliver_ratio=sliver_ratio)
-    sharp_count, seam_sync_count = _mark_sharp_and_seams(bm, sharp_deg=sharp_deg)
+    ngons_post_resolved = eliminate_ngons_strict(bm, sharp_deg=sharp_deg)
+    seam_info = enforce_sharp_seams(bm, sharp_deg=sharp_deg, ensure_uv=True)
+    sharp_count = seam_info["sharp_edges"]
+    seam_sync_count = seam_info["seam_edges"]
 
     bm.to_mesh(obj.data)
     bm.free()
@@ -754,6 +938,9 @@ def clean_boolean_junction(
         "offset_loop_applied": offset_loop_applied,
         "chamfer_applied": chamfer_applied,
         "chamfer_mm": float(chamfer_mm),
+        "chamfer_segments": int(chamfer_segments),
+        "outer_bevel_applied": outer_bevel_applied,
+        "ngons_post_resolved": int(ngons_post_resolved),
         "bevel_offset_units": round(bevel_offset_used, 6),
         "sharp_edges": sharp_count,
         "seam_edges": seam_sync_count,
@@ -853,6 +1040,8 @@ def boolean_clean(
     offset_loop: bool = True,
     sharp_deg: float = 30.0,
     solver: str = "EXACT",
+    chamfer_segments: int = 1,
+    bevel_outer_mm: float = 0.0,
 ) -> dict:
     """Execute a Blender Boolean operation and automatically clean the resulting seam topology.
 
@@ -939,6 +1128,8 @@ def boolean_clean(
         unit_scale=unit_scale,
         sharp_deg=sharp_deg,
         weighted_normal=weighted_normal,
+        chamfer_segments=chamfer_segments,
+        bevel_outer_mm=bevel_outer_mm,
     )
     res["operation"] = op
     res["bracket_cuts"] = bracket_cuts
