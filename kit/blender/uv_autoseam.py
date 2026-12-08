@@ -1200,3 +1200,670 @@ def auto_place_seams(
             or (metrics["max_stretch"] <= max_stretch and metrics["crushed_share"] <= 0.01)
         ),
     }
+
+
+# ---------------------------------------------------------------------------
+# Metric UV Aspect Distortion, World-Metric Island Normalization & Cylindrical Metric UV
+# ---------------------------------------------------------------------------
+
+def _weighted_quantile(values: np.ndarray, weights: np.ndarray, q: float) -> float:
+    """Compute area-weighted quantile in [0, 1] for 1D arrays."""
+    if not len(values):
+        return 1.0
+    order = np.argsort(values)
+    w_sorted = weights[order]
+    w_sum = float(w_sorted.sum())
+    if w_sum <= 1e-30:
+        return float(np.quantile(values, q))
+    cum = np.cumsum(w_sorted) / w_sum
+    idx = min(int(np.searchsorted(cum, float(q))), len(order) - 1)
+    return float(values[order[idx]])
+
+
+def compute_uv_aspect_distortion_numpy(
+    verts,
+    faces,
+    face_uvs,
+    stretch_threshold: float = 1.45,
+) -> dict:
+    """Compute pure-NumPy area-weighted UV aspect stretch distortion (`max(su/sv, sv/su)`).
+
+    Evaluates the exact singular-value aspect ratio `s_max / s_min` of the UV -> 3D
+    surface Jacobian for every triangle (which equals `max(su/sv, sv/su)` for orthogonal
+    UV axes and also catches shear distortion regardless of UV island rotation).
+
+    Parameters
+    ----------
+    verts : array-like (V, 3)
+        3D vertex positions (ideally in world space / meters).
+    faces : sequence of vertex-index sequences
+        Polygon vertex index tuples/lists (tris, quads, or n-gons).
+    face_uvs : sequence of (k, 2) UV arrays, (F, 3, 2) array, or (V, 2) per-vertex UV array
+        UV coordinates aligned with ``faces`` (or per-vertex).
+    stretch_threshold : float
+        Aspect stretch ratio above which surface area is counted in ``stretched_area_share``
+        (default ``1.45``).
+
+    Returns
+    -------
+    dict with:
+      - ``median_stretch``: area-weighted median aspect ratio (`>= 1.0`, `1.0` = exact 1:1)
+      - ``p90_stretch``: area-weighted 90th-percentile aspect ratio
+      - ``worst_stretch``: maximum aspect stretch ratio across faces
+      - ``mean_stretch``: area-weighted mean aspect ratio across non-crushed faces
+      - ``stretched_area_share``: fraction of 3D area exceeding ``stretch_threshold`` (or crushed)
+      - ``crushed_share``: fraction of 3D area with zero/degenerate UV area
+      - ``per_face_stretch``: ``np.ndarray`` of shape ``(F,)`` (area-weighted aspect ratio per face)
+      - ``total_area_3d`` / ``total_area_uv``: float total surface areas
+      - ``ok``: bool (`stretched_area_share <= 0.10 and p90_stretch <= stretch_threshold`)
+    """
+    n_faces = len(faces)
+    tri_pts, tri_uvs, tri_face = _extract_triangle_data(verts, faces, face_uvs)
+    if len(tri_pts) == 0:
+        return {
+            "median_stretch": 1.0,
+            "p90_stretch": 1.0,
+            "worst_stretch": 1.0,
+            "mean_stretch": 1.0,
+            "stretched_area_share": 0.0,
+            "crushed_share": 0.0,
+            "per_face_stretch": np.ones(n_faces, dtype=np.float64),
+            "total_area_3d": 0.0,
+            "total_area_uv": 0.0,
+            "ok": True,
+        }
+
+    d1 = tri_pts[:, 1] - tri_pts[:, 0]
+    d2 = tri_pts[:, 2] - tri_pts[:, 0]
+    a3 = 0.5 * np.linalg.norm(np.cross(d1, d2), axis=1)
+
+    e1 = tri_uvs[:, 1] - tri_uvs[:, 0]
+    e2 = tri_uvs[:, 2] - tri_uvs[:, 0]
+    det = e1[:, 0] * e2[:, 1] - e1[:, 1] * e2[:, 0]
+    a2 = 0.5 * np.abs(det)
+
+    real = a3 > 1e-14
+    total_a3 = float(a3[real].sum())
+    total_a2 = float(a2[real].sum())
+    if total_a3 <= 1e-14:
+        return {
+            "median_stretch": 1.0,
+            "p90_stretch": 1.0,
+            "worst_stretch": 1.0,
+            "mean_stretch": 1.0,
+            "stretched_area_share": 0.0,
+            "crushed_share": 0.0,
+            "per_face_stretch": np.ones(n_faces, dtype=np.float64),
+            "total_area_3d": 0.0,
+            "total_area_uv": 0.0,
+            "ok": True,
+        }
+
+    crushed = real & (a2 <= 1e-14)
+    good = real & ~crushed
+
+    tri_ratio = np.ones(len(tri_pts), dtype=np.float64)
+    tri_ratio[crushed] = 999.0
+    if good.any():
+        inv = 1.0 / det[good]
+        # UV -> 3D surface Jacobian J = [ju, jv]
+        ju = (d1[good] * e2[good, 1][:, None] - d2[good] * e1[good, 1][:, None]) * inv[:, None]
+        jv = (d2[good] * e1[good, 0][:, None] - d1[good] * e2[good, 0][:, None]) * inv[:, None]
+        a = (ju * ju).sum(axis=1)
+        b = (ju * jv).sum(axis=1)
+        c = (jv * jv).sum(axis=1)
+        mid = 0.5 * (a + c)
+        off = np.sqrt(np.maximum(0.0, (0.5 * (a - c)) ** 2 + b * b))
+        s_max_sq = np.maximum(mid + off, 1e-30)
+        s_min_sq = np.maximum(mid - off, 1e-30)
+        tri_ratio[good] = np.maximum(1.0, np.sqrt(s_max_sq / s_min_sq))
+
+    w_real = a3[real]
+    r_real = tri_ratio[real]
+    median_s = _weighted_quantile(r_real, w_real, 0.50)
+    p90_s = _weighted_quantile(r_real, w_real, 0.90)
+    worst_s = float(r_real.max()) if len(r_real) else 1.0
+    mean_s = float((tri_ratio[good] * a3[good]).sum() / max(float(a3[good].sum()), 1e-30)) if good.any() else 999.0
+
+    thresh = float(stretch_threshold)
+    stretched_mask = real & (crushed | (tri_ratio > thresh))
+    stretched_share = float(a3[stretched_mask].sum() / total_a3)
+    crushed_share = float(a3[crushed].sum() / total_a3)
+
+    face_w = np.bincount(tri_face, weights=a3, minlength=n_faces)
+    face_r = np.bincount(tri_face, weights=tri_ratio * a3, minlength=n_faces)
+    per_face_stretch = np.where(face_w > 1e-14, face_r / np.maximum(face_w, 1e-14), 1.0)
+
+    return {
+        "median_stretch": round(float(median_s), 5),
+        "p90_stretch": round(float(p90_s), 5),
+        "worst_stretch": round(float(worst_s), 5),
+        "mean_stretch": round(float(mean_s), 5),
+        "stretched_area_share": round(float(stretched_share), 5),
+        "crushed_share": round(float(crushed_share), 5),
+        "per_face_stretch": per_face_stretch,
+        "total_area_3d": round(float(total_a3), 6),
+        "total_area_uv": round(float(total_a2), 6),
+        "ok": bool(stretched_share <= 0.10 and p90_s <= thresh),
+    }
+
+
+def _read_world_mesh_and_uv(obj, uv_name: str | None = None):
+    """Extract world-space vertices, polygon vertex lists, loop UVs, and resolved UV layer."""
+    me = obj.data
+    if uv_name is not None:
+        uv_layer = me.uv_layers.get(uv_name)
+        if uv_layer is None:
+            raise KeyError(f"UV layer {uv_name!r} not found on object {obj.name!r}")
+    else:
+        uv_layer = me.uv_layers.active
+
+    n_verts = len(me.vertices)
+    if n_verts == 0 or not me.polygons:
+        return np.zeros((0, 3), dtype=np.float64), [], [], np.zeros((0, 2), dtype=np.float64), uv_layer
+
+    local_v = np.empty(n_verts * 3, dtype=np.float64)
+    me.vertices.foreach_get("co", local_v)
+    local_v = local_v.reshape(-1, 3)
+
+    mw = np.array(obj.matrix_world, dtype=np.float64)
+    verts_w = local_v @ mw[:3, :3].T + mw[:3, 3]
+
+    if uv_layer is None:
+        return verts_w, [tuple(p.vertices) for p in me.polygons], None, None, None
+
+    all_uv = np.empty(len(me.loops) * 2, dtype=np.float64)
+    uv_layer.data.foreach_get("uv", all_uv)
+    all_uv = all_uv.reshape(-1, 2)
+
+    faces = []
+    face_uvs = []
+    for p in me.polygons:
+        faces.append(tuple(p.vertices))
+        ls = p.loop_start
+        lt = p.loop_total
+        face_uvs.append(all_uv[ls : ls + lt])
+    return verts_w, faces, face_uvs, all_uv, uv_layer
+
+
+def compute_uv_aspect_distortion(
+    obj,
+    uv_name: str | None = None,
+    stretch_threshold: float = 1.45,
+) -> dict:
+    """Blender mesh wrapper around ``compute_uv_aspect_distortion_numpy`` (uses world-space scale)."""
+    verts_w, faces, face_uvs, _all_uv, uv_layer = _read_world_mesh_and_uv(obj, uv_name=uv_name)
+    if uv_layer is None:
+        n_faces = len(faces)
+        return {
+            "object": getattr(obj, "name", ""),
+            "uv_layer": None,
+            "median_stretch": 999.0 if n_faces else 1.0,
+            "p90_stretch": 999.0 if n_faces else 1.0,
+            "worst_stretch": 999.0 if n_faces else 1.0,
+            "mean_stretch": 999.0 if n_faces else 1.0,
+            "stretched_area_share": 1.0 if n_faces else 0.0,
+            "crushed_share": 1.0 if n_faces else 0.0,
+            "per_face_stretch": np.full(n_faces, 999.0, dtype=np.float64),
+            "total_area_3d": 0.0,
+            "total_area_uv": 0.0,
+            "ok": n_faces == 0,
+        }
+
+    res = compute_uv_aspect_distortion_numpy(verts_w, faces, face_uvs, stretch_threshold=stretch_threshold)
+    res["object"] = getattr(obj, "name", "")
+    res["uv_layer"] = uv_layer.name
+    return res
+
+
+def _partition_uv_islands(me, all_uv: np.ndarray, eps: float = 1e-5) -> list[list[int]]:
+    """Group mesh polygons into connected UV islands (shared mesh edge + matching loop UVs)."""
+    n_polys = len(me.polygons)
+    if n_polys == 0:
+        return []
+
+    parent = list(range(n_polys))
+
+    def find(x: int) -> int:
+        while parent[x] != x:
+            parent[x] = parent[parent[x]]
+            x = parent[x]
+        return x
+
+    def union(a: int, b: int) -> None:
+        ra, rb = find(a), find(b)
+        if ra != rb:
+            parent[max(ra, rb)] = min(ra, rb)
+
+    # Map undirected vertex-pair mesh edge -> list of (poly_idx, uv_v0, uv_v1)
+    edge_uses: dict[tuple[int, int], list[tuple[int, np.ndarray, np.ndarray]]] = {}
+    for pi, p in enumerate(me.polygons):
+        ls = p.loop_start
+        lt = p.loop_total
+        vs = p.vertices
+        for j in range(lt):
+            va = int(vs[j])
+            vb = int(vs[(j + 1) % lt])
+            uva = all_uv[ls + j]
+            uvb = all_uv[ls + ((j + 1) % lt)]
+            if va < vb:
+                ekey = (va, vb)
+                entry = (pi, uva, uvb)
+            else:
+                ekey = (vb, va)
+                entry = (pi, uvb, uva)
+            edge_uses.setdefault(ekey, []).append(entry)
+
+    eps2 = float(eps) * float(eps)
+    for uses in edge_uses.values():
+        if len(uses) < 2:
+            continue
+        p0, u0a, u0b = uses[0]
+        for pi, uia, uib in uses[1:]:
+            d0 = float(np.sum((u0a - uia) ** 2))
+            d1 = float(np.sum((u0b - uib) ** 2))
+            if d0 <= eps2 and d1 <= eps2:
+                union(p0, pi)
+
+    groups: dict[int, list[int]] = {}
+    for pi in range(n_polys):
+        groups.setdefault(find(pi), []).append(pi)
+    return [groups[k] for k in sorted(groups)]
+
+
+def _resolve_uv_units_per_m(texels_per_m: float, unit_scale) -> tuple[float, bool]:
+    """Return (uv_units_per_meter, pack_normalized)."""
+    tpm = max(1e-3, float(texels_per_m))
+    base_per_m = tpm / 1024.0  # 1024 texels/m on a 1024px base tile -> 1.0 UV unit per meter
+    if isinstance(unit_scale, (int, float)) and not isinstance(unit_scale, bool):
+        return 1.0 / max(1e-6, float(unit_scale)), False
+    key = str(unit_scale or "meters").strip().lower()
+    if key in ("meters", "meter", "m"):
+        return base_per_m, False
+    if key in ("decimeters", "decimeter", "dm"):
+        return base_per_m * 10.0, False
+    if key in ("centimeters", "centimeter", "cm"):
+        return base_per_m * 100.0, False
+    if key in ("millimeters", "millimeter", "mm"):
+        return base_per_m * 1000.0, False
+    if key in ("normalized", "atlas", "unit"):
+        return base_per_m, True
+    raise ValueError(
+        f"Unknown unit_scale {unit_scale!r}; expected 'meters', 'centimeters', 'millimeters', 'normalized', or float"
+    )
+
+
+def enforce_metric_uv_scale(
+    obj,
+    texels_per_m: float = 1024.0,
+    uv_name: str | None = None,
+    unit_scale: str | float = "meters",
+) -> dict:
+    """Normalize every UV island's aspect ratio (1:1) and world-metric scale in-place.
+
+    For each connected UV island, computes the area-weighted 2x2 first fundamental form
+    ``G = mean(J^T J)`` mapping UV space to world-space meters and applies its symmetric
+    matrix square root ``A = G^{1/2}`` scaled by ``uv_units_per_m``. This removes affine
+    aspect stretching (e.g. 7:1 stretched cylindrical wraps or stretched box panels) and
+    locks texel density to real-world metric units so circular pebbles & grain never smear.
+    """
+    me = obj.data
+    if uv_name is not None:
+        uv_layer = me.uv_layers.get(uv_name)
+        if uv_layer is None:
+            uv_layer = me.uv_layers.new(name=uv_name)
+    else:
+        uv_layer = me.uv_layers.active or me.uv_layers.new(name="UVMap")
+
+    uv_layer_name = str(uv_layer.name)
+    uv_per_m, normalize_box = _resolve_uv_units_per_m(texels_per_m, unit_scale)
+    verts_w, faces, face_uvs, all_uv, uv_layer = _read_world_mesh_and_uv(obj, uv_name=uv_layer_name)
+    before = compute_uv_aspect_distortion_numpy(verts_w, faces, face_uvs) if faces else compute_uv_aspect_distortion_numpy(np.zeros((0, 3)), [], [])
+    if not faces or all_uv is None:
+        return {
+            "ok": True,
+            "object": getattr(obj, "name", ""),
+            "uv_layer": uv_layer.name,
+            "islands": 0,
+            "texels_per_m": float(texels_per_m),
+            "unit_scale": unit_scale,
+            "uv_units_per_m": round(float(uv_per_m), 6),
+            "before": {k: v for k, v in before.items() if k != "per_face_stretch"},
+            "after": {k: v for k, v in before.items() if k != "per_face_stretch"},
+        }
+
+    islands = _partition_uv_islands(me, all_uv)
+    new_uv = all_uv.copy()
+
+    for isl_polys in islands:
+        # Gather loop indices and triangles belonging to this UV island
+        loop_indices: list[int] = []
+        g_sum = np.zeros((2, 2), dtype=np.float64)
+        w_sum = 0.0
+        n_sum = np.zeros(3, dtype=np.float64)
+
+        for pi in isl_polys:
+            p = me.polygons[pi]
+            ls = p.loop_start
+            lt = p.loop_total
+            loop_indices.extend(range(ls, ls + lt))
+            if lt < 3:
+                continue
+            v_idx = list(p.vertices)
+            p_pts = verts_w[v_idx]
+            q_pts = all_uv[ls : ls + lt]
+            for j in range(1, lt - 1):
+                d1 = p_pts[j] - p_pts[0]
+                d2 = p_pts[j + 1] - p_pts[0]
+                cr = np.cross(d1, d2)
+                a3 = 0.5 * float(np.linalg.norm(cr))
+                if a3 <= 1e-14:
+                    continue
+                n_sum += cr
+                e1 = q_pts[j] - q_pts[0]
+                e2 = q_pts[j + 1] - q_pts[0]
+                det = float(e1[0] * e2[1] - e1[1] * e2[0])
+                if abs(det) <= 2e-14:
+                    continue
+                inv = 1.0 / det
+                ju = (d1 * e2[1] - d2 * e1[1]) * inv
+                jv = (d2 * e1[0] - d1 * e2[0]) * inv
+                g_tri = np.array(
+                    [[float(np.dot(ju, ju)), float(np.dot(ju, jv))], [float(np.dot(ju, jv)), float(np.dot(jv, jv))]],
+                    dtype=np.float64,
+                )
+                g_sum += a3 * g_tri
+                w_sum += a3
+
+        if not loop_indices:
+            continue
+
+        l_idx = np.asarray(loop_indices, dtype=np.int64)
+        if w_sum > 1e-14:
+            g_avg = g_sum / w_sum
+            evals, evecs = np.linalg.eigh(g_avg)
+            evals = np.maximum(evals, 1e-12)
+            # Symmetric positive-definite square root A = G^{1/2}: removes aspect stretch & sets world-meter scale
+            a_mat = (evecs * np.sqrt(evals)[None, :]) @ evecs.T
+            isl_uv = all_uv[l_idx]
+            uv_anchor = isl_uv.min(axis=0)
+            transformed = ((isl_uv - uv_anchor) @ a_mat.T) * uv_per_m
+            # Shift cleanly so island's lower-left sits at original anchor (or >= 0)
+            t_min = transformed.min(axis=0)
+            new_uv[l_idx] = (transformed - t_min) + uv_anchor
+        else:
+            # Degenerate/crushed UV island: recover 1:1 planar metric projection from island's 3D normal
+            nl = float(np.linalg.norm(n_sum))
+            n_dir = n_sum / nl if nl > 1e-12 else np.array([0.0, 0.0, 1.0], dtype=np.float64)
+            ref = np.array([1.0, 0.0, 0.0]) if abs(n_dir[0]) < 0.85 else np.array([0.0, 1.0, 0.0])
+            t1 = np.cross(n_dir, ref)
+            t1 /= max(float(np.linalg.norm(t1)), 1e-12)
+            t2 = np.cross(n_dir, t1)
+            t2 /= max(float(np.linalg.norm(t2)), 1e-12)
+            vert_ids = np.array([me.loops[li].vertex_index for li in l_idx], dtype=np.int64)
+            pts_i = verts_w[vert_ids]
+            u_p = (pts_i @ t1) * uv_per_m
+            v_p = (pts_i @ t2) * uv_per_m
+            u_p -= float(u_p.min())
+            v_p -= float(v_p.min())
+            new_uv[l_idx, 0] = u_p
+            new_uv[l_idx, 1] = v_p
+
+    if normalize_box and len(new_uv):
+        uv_min = new_uv.min(axis=0)
+        uv_max = new_uv.max(axis=0)
+        span = max(float(uv_max[0] - uv_min[0]), float(uv_max[1] - uv_min[1]), 1e-9)
+        new_uv = (new_uv - uv_min) * (0.98 / span) + 0.01
+
+    uv_layer.data.foreach_set("uv", new_uv.reshape(-1))
+    me.update()
+
+    after = compute_uv_aspect_distortion(obj, uv_name=uv_layer_name)
+    return {
+        "ok": bool(after["p90_stretch"] <= 1.25 and after["stretched_area_share"] <= 0.10),
+        "object": getattr(obj, "name", ""),
+        "uv_layer": uv_layer_name,
+        "islands": len(islands),
+        "texels_per_m": float(texels_per_m),
+        "unit_scale": unit_scale,
+        "uv_units_per_m": round(float(uv_per_m), 6),
+        "before": {k: v for k, v in before.items() if k != "per_face_stretch"},
+        "after": {k: v for k, v in after.items() if k != "per_face_stretch"},
+    }
+
+
+def cylindrical_metric_uv(
+    obj,
+    axis: str = "Z",
+    seam_angle_rad: float = math.pi,
+    uv_name: str | None = None,
+) -> dict:
+    """Unwrap a cylindrical or rounded-body wrap with exact 1:1 metric `u_span = perimeter / height`.
+
+    Directly eliminates the classic 5:1-7:1 aspect stretch of normalized `[0, 1] x [0, 1]`
+    cylindrical wraps (e.g. camera body leatherette sleeves, lens grips, knurled rings).
+    Computes true arc-length perimeter around the cross-section (handling both circular
+    cylinders AND rounded-rectangle/stadium camera wraps!), keeps `v in [0, 1]` and
+    `u in [0, perimeter / height]` so 1 UV unit == `height` meters in both U and V,
+    prevents seam-straddling UV wrap-around artifacts, and projects any flat end-caps
+    at the exact same 1:1 metric scale.
+    """
+    axis_key = str(axis or "Z").strip().upper()
+    if axis_key == "Z":
+        e_u = np.array([1.0, 0.0, 0.0], dtype=np.float64)
+        e_v = np.array([0.0, 1.0, 0.0], dtype=np.float64)
+        e_ax = np.array([0.0, 0.0, 1.0], dtype=np.float64)
+    elif axis_key == "Y":
+        e_u = np.array([1.0, 0.0, 0.0], dtype=np.float64)
+        e_v = np.array([0.0, 0.0, 1.0], dtype=np.float64)
+        e_ax = np.array([0.0, 1.0, 0.0], dtype=np.float64)
+    elif axis_key == "X":
+        e_u = np.array([0.0, 1.0, 0.0], dtype=np.float64)
+        e_v = np.array([0.0, 0.0, 1.0], dtype=np.float64)
+        e_ax = np.array([1.0, 0.0, 0.0], dtype=np.float64)
+    else:
+        raise ValueError(f"Unknown cylindrical axis {axis!r}; expected 'X', 'Y', or 'Z'")
+
+    me = obj.data
+    if uv_name is not None:
+        uv_layer = me.uv_layers.get(uv_name)
+        if uv_layer is None:
+            uv_layer = me.uv_layers.new(name=uv_name)
+    else:
+        uv_layer = me.uv_layers.active or me.uv_layers.new(name="UVMap")
+
+    uv_layer_name = str(uv_layer.name)
+    n_verts = len(me.vertices)
+    if n_verts == 0 or not me.polygons:
+        return {
+            "ok": True,
+            "object": getattr(obj, "name", ""),
+            "uv_layer": uv_layer_name,
+            "axis": axis_key,
+            "seam_angle_rad": float(seam_angle_rad),
+            "perimeter": 0.0,
+            "height": 0.0,
+            "u_span": 0.0,
+            "v_span": 1.0,
+            "side_faces": 0,
+            "cap_faces": 0,
+            "distortion": {k: v for k, v in compute_uv_aspect_distortion(obj, uv_name=uv_layer_name).items() if k != "per_face_stretch"},
+        }
+
+    local_v = np.empty(n_verts * 3, dtype=np.float64)
+    me.vertices.foreach_get("co", local_v)
+    local_v = local_v.reshape(-1, 3)
+    mw = np.array(obj.matrix_world, dtype=np.float64)
+    verts_w = local_v @ mw[:3, :3].T + mw[:3, 3]
+
+    # Classify side-wall vs flat end-cap polygons in world space
+    faces_v = [tuple(p.vertices) for p in me.polygons]
+    face_normals_w, _ = _face_normals_and_centroids(verts_w, faces_v)
+    is_cap = np.abs(face_normals_w @ e_ax) > 0.85
+
+    side_vert_set: set[int] = set()
+    for fi, fvs in enumerate(faces_v):
+        if not is_cap[fi]:
+            side_vert_set.update(int(v) for v in fvs)
+    ref_verts = verts_w[sorted(side_vert_set)] if side_vert_set else verts_w
+
+    # Center radial coordinates on cross-section bbox midpoint for off-origin or asymmetric shells
+    ru_all = verts_w @ e_u
+    rv_all = verts_w @ e_v
+    ax_all = verts_w @ e_ax
+    ru_ref = ref_verts @ e_u
+    rv_ref = ref_verts @ e_v
+    ax_ref = ref_verts @ e_ax
+
+    cx = 0.5 * (float(ru_ref.min()) + float(ru_ref.max()))
+    cy = 0.5 * (float(rv_ref.min()) + float(rv_ref.max()))
+    x_rel = ru_all - cx
+    y_rel = rv_all - cy
+
+    z_min = float(ax_ref.min())
+    z_max = float(ax_ref.max())
+    height = max(z_max - z_min, 1e-6)
+
+    # Angular coordinate wrapped into [0, 2*pi) starting at seam_angle_rad
+    two_pi = 2.0 * math.pi
+    phi_all = (np.arctan2(y_rel, x_rel) - float(seam_angle_rad)) % two_pi
+    rad_all = np.hypot(x_rel, y_rel)
+
+    # Build true cross-section outer contour ordered by angle to integrate exact arc-length perimeter
+    side_ids = np.array(sorted(side_vert_set), dtype=np.int64) if side_vert_set else np.arange(n_verts, dtype=np.int64)
+    phi_s = phi_all[side_ids]
+    rad_s = rad_all[side_ids]
+    order = np.argsort(phi_s)
+    phi_sorted = phi_s[order]
+    rad_sorted = rad_s[order]
+
+    # Deduplicate vertices at identical angles (e.g. stacked cylinder rings) taking outer contour radius
+    ang_tol = 1e-3
+    c_phi_list: list[float] = []
+    c_rad_list: list[float] = []
+    for p_val, r_val in zip(phi_sorted, rad_sorted):
+        pf, rf = float(p_val), float(r_val)
+        if not c_phi_list or (pf - c_phi_list[-1]) > ang_tol:
+            c_phi_list.append(pf)
+            c_rad_list.append(rf)
+        else:
+            if rf > c_rad_list[-1]:
+                c_rad_list[-1] = rf
+    # Merge last bin into first if both sit right on the seam angle
+    if len(c_phi_list) >= 2 and (two_pi - c_phi_list[-1] + c_phi_list[0]) <= ang_tol:
+        c_rad_list[0] = max(c_rad_list[0], c_rad_list[-1])
+        c_phi_list.pop()
+        c_rad_list.pop()
+
+    if len(c_phi_list) >= 3:
+        c_phi = np.asarray(c_phi_list, dtype=np.float64)
+        c_rad = np.asarray(c_rad_list, dtype=np.float64)
+        theta_orig = c_phi + float(seam_angle_rad)
+        c_x = c_rad * np.cos(theta_orig)
+        c_y = c_rad * np.sin(theta_orig)
+
+        # Check whether wrap is a full closed cylinder or an open partial arc
+        seam_gap = (two_pi - float(c_phi[-1])) + float(c_phi[0])
+        is_closed_wrap = seam_gap < (0.45 * math.pi)
+
+        if is_closed_wrap:
+            # Interpolate exact seam crossing point at phi = 0 between last and first contour points
+            t_seam = (two_pi - float(c_phi[-1])) / max(seam_gap, 1e-12)
+            x0 = float(c_x[-1]) + t_seam * (float(c_x[0]) - float(c_x[-1]))
+            y0 = float(c_y[-1]) + t_seam * (float(c_y[0]) - float(c_y[-1]))
+            pts_x = np.concatenate([[x0], c_x, [x0]])
+            pts_y = np.concatenate([[y0], c_y, [y0]])
+            pts_phi = np.concatenate([[0.0], c_phi, [two_pi]])
+        else:
+            pts_x = c_x
+            pts_y = c_y
+            pts_phi = c_phi
+
+        seg_ds = np.hypot(np.diff(pts_x), np.diff(pts_y))
+        cum_s = np.concatenate([[0.0], np.cumsum(seg_ds)])
+        perimeter = max(float(cum_s[-1]), 1e-6)
+        s_vert = np.interp(phi_all, pts_phi, cum_s)
+    else:
+        mean_r = max(float(np.mean(rad_s)) if len(rad_s) else 0.1, 1e-6)
+        perimeter = two_pi * mean_r
+        s_vert = (phi_all / two_pi) * perimeter
+        is_closed_wrap = True
+
+    u_span = perimeter / height
+    u_vert = s_vert / height
+    v_vert = (ax_all - z_min) / height
+
+    new_uv = np.zeros((len(me.loops), 2), dtype=np.float64)
+    side_count = 0
+    cap_count = 0
+    cap_rad_span = max(float(np.max(rad_all)) / height, 0.25)
+
+    for fi, p in enumerate(me.polygons):
+        ls = p.loop_start
+        lt = p.loop_total
+        vs = p.vertices
+        if not is_cap[fi]:
+            side_count += 1
+            us = np.array([u_vert[int(vi)] for vi in vs], dtype=np.float64)
+            vs_uv = np.array([v_vert[int(vi)] for vi in vs], dtype=np.float64)
+            # Fix seam-straddling polygons cleanly so no quad stretches backwards across [0, u_span]
+            if is_closed_wrap and u_span > 1e-6 and (float(us.max()) - float(us.min())) > 0.5 * u_span:
+                us = np.where(us < 0.5 * u_span, us + u_span, us)
+            new_uv[ls : ls + lt, 0] = us
+            new_uv[ls : ls + lt, 1] = vs_uv
+        else:
+            cap_count += 1
+            is_top = float(face_normals_w[fi] @ e_ax) >= 0.0
+            u_off = cap_rad_span * (1.2 if is_top else 3.5)
+            v_off = 1.15 + cap_rad_span
+            for j in range(lt):
+                vi = int(vs[j])
+                new_uv[ls + j, 0] = (x_rel[vi] / height) + u_off
+                new_uv[ls + j, 1] = (y_rel[vi] / height) + v_off
+
+    uv_layer.data.foreach_set("uv", new_uv.reshape(-1))
+    me.update()
+
+    # Mark UV seam edges cleanly on the mesh (seam crossing edges + side/cap rim edges)
+    try:
+        import bmesh  # noqa: PLC0415
+
+        bm = bmesh.new()
+        bm.from_mesh(me)
+        bm.edges.ensure_lookup_table()
+        bm.faces.ensure_lookup_table()
+        uv_bm = bm.loops.layers.uv.get(uv_layer_name)
+        if uv_bm is not None:
+            for e in bm.edges:
+                if len(e.link_faces) == 2:
+                    f0, f1 = e.link_faces[0], e.link_faces[1]
+                    v0, v1 = e.verts[0], e.verts[1]
+                    l0a = next((l for l in f0.loops if l.vert == v0), None)
+                    l1a = next((l for l in f1.loops if l.vert == v0), None)
+                    l0b = next((l for l in f0.loops if l.vert == v1), None)
+                    l1b = next((l for l in f1.loops if l.vert == v1), None)
+                    if l0a and l1a and l0b and l1b:
+                        du_a = (l0a[uv_bm].uv - l1a[uv_bm].uv).length
+                        du_b = (l0b[uv_bm].uv - l1b[uv_bm].uv).length
+                        e.seam = (du_a > 1e-4) or (du_b > 1e-4)
+        bm.to_mesh(me)
+        bm.free()
+        me.update()
+    except Exception:
+        pass
+
+    distortion = compute_uv_aspect_distortion(obj, uv_name=uv_layer_name)
+    return {
+        "ok": bool(distortion["p90_stretch"] <= 1.15 and distortion["stretched_area_share"] <= 0.05),
+        "object": getattr(obj, "name", ""),
+        "uv_layer": uv_layer_name,
+        "axis": axis_key,
+        "seam_angle_rad": float(seam_angle_rad),
+        "perimeter": round(float(perimeter), 6),
+        "height": round(float(height), 6),
+        "u_span": round(float(u_span), 6),
+        "v_span": 1.0,
+        "side_faces": int(side_count),
+        "cap_faces": int(cap_count),
+        "distortion": {k: v for k, v in distortion.items() if k != "per_face_stretch"},
+    }

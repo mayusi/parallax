@@ -1,20 +1,24 @@
-"""Unit + Blender 5.2 tests for `kit/blender/pbr_smart_materials.py`.
+"""Unit + Blender 5.2 tests for `kit/blender/pbr_smart_materials.py` (v3).
 
 Verifies:
-  - All 10 curated MIT-safe production presets exist with physically plausible PBR values.
-  - `compute_wear_mask` produces strictly stronger wear on convex edges (>0.52 curvature)
-    than flat faces, respects AO cavity shielding, and is deterministic.
+  - All 16 curated MIT-safe production presets exist with physically plausible PBR values.
+  - `compute_wear_mask` produces strictly stronger wear on convex edges (>0.53 curvature)
+    than flat faces, keeps flat regions < 5% wear, respects AO cavity shielding, and is deterministic.
   - `compute_grime_mask` produces strictly stronger grime inside concave cavities (low AO)
     than open flats and accumulates dust on upward-facing bent normals.
   - `compose_smart_pbr_maps` synthesizes pixel-aligned albedo, roughness, metalness,
     +Y OpenGL normal, ao, wear_mask, and grime_mask in < 0.5s at 1024x1024 on CPU.
+  - Optical glass (`optical_glass`, `ar_optical_glass`) stays crystal clear across flat apertures
+    with Thin Film AR coating sockets, and `apply_optical_baffle_material` builds ultra-dark matte black.
+  - `brush_mode` ('auto'|'uv'|'radial_lathe'|'triplanar') routes concentric lathe coordinates on
+    turned cylinders and UV coordinates on wrapped/flat parts.
   - `compose_multi_id_smart_pbr` composites multiple smart presets cleanly across both
     integer label maps and RGB Material-ID atlases.
   - `save_smart_pbr_set(..., engine="all")` writes verified Roblox separate maps,
     Godot 4 ORM (+Y normal), Unreal 5 ORM (-Y DirectX normal), and Unity RGBA
     MetallicSmoothness/MaskMap via `kit/core/export_profiles.py`.
   - Blender 5.2 `apply_smart_material` builds valid live Cycles Principled BSDF node graphs
-    (both procedural AO/Bevel mode and baked-texture mode) and renders cleanly.
+    (both procedural AO/Bevel/Voronoi mode and baked-texture mode) and renders cleanly.
 """
 
 from __future__ import annotations
@@ -133,10 +137,16 @@ class TestPbrSmartMaterialsPure(unittest.TestCase):
         "painted_armor_olive",
         "pcb_soldermask",
         "optical_glass",
+        "satin_chrome",
+        "vulcanite_leatherette",
+        "matte_anodized_black",
+        "baked_enamel_cream",
+        "ar_optical_glass",
+        "honed_dark_basalt",
     )
 
-    def test_all_ten_presets_present_and_physically_plausible(self):
-        self.assertEqual(len(PSM.SMART_PRESETS), 10)
+    def test_all_sixteen_presets_present_and_physically_plausible(self):
+        self.assertEqual(len(PSM.SMART_PRESETS), 16)
         self.assertEqual(tuple(PSM.list_presets()), self.EXPECTED_PRESETS)
 
         required_keys = (
@@ -463,12 +473,19 @@ class TestPbrSmartMaterialsPure(unittest.TestCase):
         self.assertGreater(float(top_rgb[1]), float(top_rgb[0]))
         self.assertLess(float(maps["metalness"][top_zone].mean()), 0.15)
 
-        # Layer 2 (Primer Halo): zinc-chromate yellow-olive (R & G both >> B, low metalness, rougher than bare metal)
+        # Layer 2 (Primer Halo): realistic muted zinc-oxide undercoat (lighter than olive topcoat,
+        # warm-neutral not loud yellow mustard, low metalness, rougher than bare metal)
         pri_rgb = maps["albedo"][primer_zone].mean(axis=0)
-        self.assertGreater(float(pri_rgb[0]), float(top_rgb[0]) + 0.12)
-        self.assertGreater(float(pri_rgb[0]), float(pri_rgb[2]) + 0.10)
+        self.assertGreater(float(pri_rgb[0]), float(top_rgb[0]) + 0.10)
+        self.assertGreater(float(pri_rgb[0]), float(pri_rgb[2]))
+        self.assertLess(float(pri_rgb[0]) - float(pri_rgb[2]), 0.12, "Primer should be muted zinc-oxide, not loud mustard")
         self.assertLess(float(maps["metalness"][primer_zone].mean()), 0.35)
         self.assertGreater(float(maps["roughness"][primer_zone].mean()), float(maps["roughness"][bare_zone].mean()) + 0.15)
+
+        # Verify custom caller primer_width widens the primer halo as requested
+        _, primer_narrow, _ = PSM.compute_three_layer_wear_masks(maps["wear_mask"], primer_width=0.08)
+        _, primer_wide, _ = PSM.compute_three_layer_wear_masks(maps["wear_mask"], primer_width=0.24)
+        self.assertGreater(float(primer_wide.mean()), float(primer_narrow.mean()) * 1.6)
 
         # Layer 3 (Exposed Bare Metal): bright silver-steel (high metalness >= 0.85, low roughness ~0.24)
         self.assertGreaterEqual(float(maps["metalness"][bare_zone].mean()), 0.85)
@@ -599,6 +616,80 @@ class TestPbrSmartMaterialsPure(unittest.TestCase):
             by0, by1, bx0, bx1 = PSM._uv_box_to_slices(box, (h, w), uv_space=True)
             self.assertGreater(float(out["stencil_mask"][by0:by1, bx0:bx1].max()), 0.75)
 
+    def test_sharp_edge_wear_locality_flat_regions_under_5_percent(self):
+        syn = _make_synthetic_channels(256)
+        channels = {k: syn[k] for k in ("ao", "curvature", "bent_normal", "normal")}
+        flat_mask = (~syn["edge_band"]) & (~syn["groove"])
+
+        # Default restrained factory-used wear/grime (wear=0.30, grime=0.25)
+        maps = PSM.compose_smart_pbr_maps("painted_armor_olive", channels, seed=13)
+        flat_wear = maps["wear_mask"][flat_mask]
+        edge_wear = maps["wear_mask"][syn["edge_band"]]
+
+        # Flat panel regions must stay strictly < 5% wear (both mean and fraction > 0.05)
+        self.assertLess(float(flat_wear.mean()), 0.02)
+        self.assertLess(float((flat_wear > 0.05).mean()), 0.05)
+        # Sharp convex bevels still receive crisp localized wear
+        self.assertGreater(float(edge_wear.mean()), 0.12)
+        self.assertGreater(float(edge_wear.mean()), float(flat_wear.mean()) * 15.0)
+
+        # Restrained defaults on preset config
+        olive = PSM.get_preset("painted_armor_olive")
+        self.assertAlmostEqual(float(olive["primer_width"]), 0.08, places=4)
+        self.assertAlmostEqual(float(olive["primer_color"][0]), 0.38, places=3)
+        self.assertAlmostEqual(float(olive["primer_color"][1]), 0.39, places=3)
+        self.assertAlmostEqual(float(olive["primer_color"][2]), 0.34, places=3)
+
+    def test_studio_presets_and_optical_glass_clean_aperture(self):
+        syn = _make_synthetic_channels(128)
+        channels = {k: syn[k] for k in ("ao", "curvature", "bent_normal", "normal")}
+        flat_mask = (~syn["edge_band"]) & (~syn["groove"])
+
+        # Optical glass & AR optical glass: spotless center aperture, zero upward dust, low roughness
+        for gname in ("optical_glass", "ar_optical_glass"):
+            gcfg = PSM.get_preset(gname)
+            self.assertEqual(float(gcfg["dust_up_strength"]), 0.0)
+            self.assertEqual(float(gcfg["coat_weight"]), 1.0)
+            self.assertAlmostEqual(float(gcfg["coat_roughness"]), 0.008, places=4)
+            self.assertAlmostEqual(float(gcfg["ior"]), 1.52, places=3)
+            self.assertAlmostEqual(float(gcfg["thin_film_thickness"]), 380.0, places=2)
+            self.assertAlmostEqual(float(gcfg["thin_film_ior"]), 1.38, places=3)
+
+            gmaps = PSM.compose_smart_pbr_maps(gname, channels, wear=0.35, grime=0.35, seed=4)
+            self.assertLess(float(gmaps["roughness"][flat_mask].mean()), 0.022, f"{gname} center aperture frosted!")
+
+        # Satin chrome: bright silver metal, roughness ~0.20, zero blotches (very low roughness std)
+        sc = PSM.compose_smart_pbr_maps("satin_chrome", channels, wear=0.30, grime=0.20, seed=5)
+        self.assertGreater(float(sc["metalness"][flat_mask].mean()), 0.95)
+        self.assertAlmostEqual(float(sc["roughness"][flat_mask].mean()), 0.20, delta=0.04)
+        self.assertLess(float(sc["roughness"][flat_mask].std()), 0.03)
+
+        # Vulcanite leatherette: dark charcoal dielectric with crisp Voronoi pebbled bump & ~0.52 roughness
+        vl = PSM.compose_smart_pbr_maps("vulcanite_leatherette", channels, wear=0.20, grime=0.20, seed=5)
+        self.assertLess(float(vl["metalness"][flat_mask].mean()), 0.02)
+        self.assertLess(float(vl["albedo"][flat_mask].mean()), 0.10)
+        self.assertAlmostEqual(float(vl["roughness"][flat_mask].mean()), 0.52, delta=0.06)
+        n_tilt = np.hypot(vl["normal"][flat_mask, 0] - 0.5, vl["normal"][flat_mask, 1] - 0.5)
+        self.assertGreater(float(n_tilt.max()), 0.12)
+
+        # Matte anodized black: dark anodized CNC metal with bright aluminum edge catch
+        mab = PSM.compose_smart_pbr_maps("matte_anodized_black", channels, wear=0.55, grime=0.20, seed=5)
+        self.assertLess(float(mab["albedo"][flat_mask].mean()), 0.08)
+        self.assertGreater(float(mab["albedo"][syn["edge_band"]].mean()), float(mab["albedo"][flat_mask].mean()) + 0.15)
+
+        # Baked enamel cream: bright warm dial enamel with satin coat
+        bec = PSM.compose_smart_pbr_maps("baked_enamel_cream", channels, wear=0.20, grime=0.20, seed=5)
+        self.assertGreater(float(bec["albedo"][flat_mask].mean()), 0.72)
+        self.assertLess(float(bec["metalness"][flat_mask].mean()), 0.05)
+
+        # Honed dark basalt: matte dark volcanic stone, zero plastic shine
+        basalt_cfg = PSM.get_preset("honed_dark_basalt")
+        self.assertEqual(float(basalt_cfg["coat_weight"]), 0.0)
+        self.assertLessEqual(float(basalt_cfg["specular_ior_level"]), 0.30)
+        basalt = PSM.compose_smart_pbr_maps("honed_dark_basalt", channels, wear=0.20, grime=0.20, seed=5)
+        self.assertGreater(float(basalt["roughness"][flat_mask].mean()), 0.72)
+        self.assertLess(float(basalt["metalness"][flat_mask].mean()), 0.02)
+
 
 class TestPbrSmartMaterialsBlender(unittest.TestCase):
     def test_blender_apply_smart_material_procedural_and_baked(self):
@@ -648,12 +739,55 @@ obj_baked.name = "BakedPlate"
 mat_baked = PSM.apply_smart_material(obj_baked, "painted_armor_olive", baked_paths={baked_paths!r})
 node_types_baked = sorted({{n.type for n in mat_baked.node_tree.nodes}})
 
-# Verify all 10 presets build without error in Blender 5.2
+# Verify all 16 presets build without error in Blender 5.2
 all_presets_ok = True
 for pname in PSM.list_presets():
-    m = PSM.apply_smart_material(None, pname, wear=0.45, grime=0.35)
+    m = PSM.apply_smart_material(None, pname, wear=0.30, grime=0.25)
     if not m.use_nodes or not any(n.type == "BSDF_PRINCIPLED" for n in m.node_tree.nodes):
         all_presets_ok = False
+
+# Inspect tightened Bevel/Pointiness/Voronoi parameters on mat_proc
+bevel_nodes = [n for n in mat_proc.node_tree.nodes if n.type == "BEVEL"]
+bevel_radius = float(bevel_nodes[0].inputs["Radius"].default_value) if bevel_nodes else -1.0
+map_ranges = [n for n in mat_proc.node_tree.nodes if n.type == "MAP_RANGE"]
+inv_dot_from_min = next((float(n.inputs["From Min"].default_value) for n in map_ranges if abs(float(n.inputs["From Min"].default_value) - 0.91) < 1e-4), -1.0)
+pt_from_min = next((float(n.inputs["From Min"].default_value) for n in map_ranges if abs(float(n.inputs["From Min"].default_value) - 0.548) < 1e-4), -1.0)
+has_voronoi_chip = any(n.type == "TEX_VORONOI" for n in mat_proc.node_tree.nodes)
+
+# Verify optical_glass + ar_optical_glass Thin Film AR sockets & apply_optical_baffle_material
+bpy.ops.mesh.primitive_uv_sphere_add(radius=0.04, location=(-0.30, 0, 0))
+lens_obj = bpy.context.active_object
+lens_obj.name = "LensMeniscus"
+mat_ar = PSM.apply_smart_material(lens_obj, "ar_optical_glass", wear=0.30, grime=0.25)
+ar_bsdf = next(n for n in mat_ar.node_tree.nodes if n.type == "BSDF_PRINCIPLED")
+ar_thin_film = float(ar_bsdf.inputs["Thin Film Thickness"].default_value) if "Thin Film Thickness" in ar_bsdf.inputs else -1.0
+ar_thin_ior = float(ar_bsdf.inputs["Thin Film IOR"].default_value) if "Thin Film IOR" in ar_bsdf.inputs else -1.0
+ar_coat = float(ar_bsdf.inputs["Coat Weight"].default_value) if "Coat Weight" in ar_bsdf.inputs else -1.0
+
+bpy.ops.mesh.primitive_cylinder_add(radius=0.05, depth=0.08, location=(-0.45, 0, 0))
+baffle_obj = bpy.context.active_object
+baffle_obj.name = "LensBaffle"
+mat_baffle = PSM.apply_optical_baffle_material(baffle_obj)
+baf_bsdf = next(n for n in mat_baffle.node_tree.nodes if n.type == "BSDF_PRINCIPLED")
+baf_col = float(baf_bsdf.inputs["Base Color"].default_value[0])
+baf_rough = float(baf_bsdf.inputs["Roughness"].default_value)
+baf_spec = float(baf_bsdf.inputs["Specular IOR Level"].default_value) if "Specular IOR Level" in baf_bsdf.inputs else float(baf_bsdf.inputs["Specular"].default_value)
+
+# Verify brush_mode routing: turned lens cylinder -> radial_lathe, UV cube -> uv, explicit triplanar -> triplanar
+bpy.ops.mesh.primitive_cylinder_add(radius=0.04, depth=0.10, location=(0.65, 0, 0))
+cyl_obj = bpy.context.active_object
+cyl_obj.name = "LensBarrel"
+mat_lathe = PSM.apply_smart_material(cyl_obj, "brushed_titanium", brush_mode="auto")
+lathe_mode = str(mat_lathe.get("pbr_brush_mode", ""))
+lathe_has_atan2 = any(n.type == "MATH" and n.operation == "ARCTAN2" for n in mat_lathe.node_tree.nodes)
+
+mat_uv = PSM.apply_smart_material(obj_proc, "vulcanite_leatherette", brush_mode="uv")
+uv_mode = str(mat_uv.get("pbr_brush_mode", ""))
+mat_tp = PSM.apply_smart_material(obj_proc, "brushed_titanium", brush_mode="triplanar")
+tp_mode = str(mat_tp.get("pbr_brush_mode", ""))
+# Restore mat_proc onto obj_proc for render check
+obj_proc.data.materials.clear()
+obj_proc.data.materials.append(mat_proc)
 
 # Fast 64x64 Cycles render check to verify valid shading output
 cam_d = bpy.data.cameras.new("Cam")
@@ -691,6 +825,22 @@ res = {{
     "node_types_proc": node_types_proc,
     "node_types_baked": node_types_baked,
     "all_presets_ok": all_presets_ok,
+    "preset_count": len(PSM.list_presets()),
+    "bevel_radius": round(bevel_radius, 6),
+    "inv_dot_from_min": inv_dot_from_min,
+    "pt_from_min": pt_from_min,
+    "has_voronoi_chip": has_voronoi_chip,
+    "ar_thin_film": ar_thin_film,
+    "ar_thin_ior": ar_thin_ior,
+    "ar_coat": ar_coat,
+    "baffle_assigned": baffle_obj.data.materials[0].name == mat_baffle.name,
+    "baf_col": round(baf_col, 4),
+    "baf_rough": round(baf_rough, 4),
+    "baf_spec": round(baf_spec, 4),
+    "lathe_mode": lathe_mode,
+    "lathe_has_atan2": lathe_has_atan2,
+    "uv_mode": uv_mode,
+    "tp_mode": tp_mode,
     "render_exists": os.path.isfile(out_png),
     "render_mean": round(float(rgb.mean()), 4),
     "render_std": round(float(rgb.std()), 4),
@@ -701,12 +851,30 @@ print("JSON_RESULT:" + json.dumps(res))
             self.assertTrue(res["proc_assigned"])
             self.assertTrue(res["baked_assigned"])
             self.assertTrue(res["all_presets_ok"])
+            self.assertEqual(res["preset_count"], 16)
             self.assertIn("BSDF_PRINCIPLED", res["node_types_proc"])
             self.assertIn("AMBIENT_OCCLUSION", res["node_types_proc"])
             self.assertIn("BEVEL", res["node_types_proc"])
             self.assertIn("BUMP", res["node_types_proc"])
+            self.assertIn("TEX_VORONOI", res["node_types_proc"])
             self.assertIn("TEX_IMAGE", res["node_types_baked"])
             self.assertIn("NORMAL_MAP", res["node_types_baked"])
+            self.assertGreaterEqual(res["bevel_radius"], 0.0004)
+            self.assertLessEqual(res["bevel_radius"], 0.0025)
+            self.assertAlmostEqual(res["inv_dot_from_min"], 0.91, places=3)
+            self.assertAlmostEqual(res["pt_from_min"], 0.548, places=3)
+            self.assertTrue(res["has_voronoi_chip"])
+            self.assertAlmostEqual(res["ar_thin_film"], 380.0, places=1)
+            self.assertAlmostEqual(res["ar_thin_ior"], 1.38, places=2)
+            self.assertAlmostEqual(res["ar_coat"], 1.0, places=2)
+            self.assertTrue(res["baffle_assigned"])
+            self.assertAlmostEqual(res["baf_col"], 0.012, places=3)
+            self.assertAlmostEqual(res["baf_rough"], 0.94, places=2)
+            self.assertAlmostEqual(res["baf_spec"], 0.08, places=2)
+            self.assertEqual(res["lathe_mode"], "radial_lathe")
+            self.assertTrue(res["lathe_has_atan2"])
+            self.assertEqual(res["uv_mode"], "uv")
+            self.assertEqual(res["tp_mode"], "triplanar")
             self.assertTrue(res["render_exists"])
             self.assertGreater(res["render_mean"], 0.02)
             self.assertGreater(res["render_std"], 0.01)
