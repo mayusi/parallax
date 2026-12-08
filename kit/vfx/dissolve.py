@@ -60,6 +60,7 @@ BUILT = os.path.join("build", "textures")
 LOOK = os.path.join("build", "vfx", "dissolve")
 GRIDS = {4: 2, 16: 4, 64: 8}
 PATTERNS = ("patches", "dither")
+MASKS = ("none", "vignette", "wisp", "aura", "silhouette")
 SOURCE = 0.005   # a source covering less of its cell than this has nothing to dissolve
 WHOLE = 0.01     # cell 0 may differ from the source by this much alpha on average
 CLEAR = 0.02     # the last cell's strongest alpha
@@ -70,7 +71,7 @@ FADE = 0.45      # at the middle cell, the share of the covered pixels that may 
 BAYER = np.array([[0, 32, 8, 40, 2, 34, 10, 42], [48, 16, 56, 24, 50, 18, 58, 26], [12, 44, 4, 36, 14, 46, 6, 38],
                   [60, 28, 52, 20, 62, 30, 54, 22], [3, 35, 11, 43, 1, 33, 9, 41], [51, 19, 59, 27, 49, 17, 57, 25],
                   [15, 47, 7, 39, 13, 45, 5, 37], [63, 31, 55, 23, 61, 29, 53, 21]], dtype=np.float64)
-DEFAULTS = {"cells": 16, "cell": 256, "pattern": "patches", "scale": 5.0, "soft": 0.08, "edge": 0.0, "edge_color": None,
+DEFAULTS = {"cells": 16, "cell": 256, "pattern": "patches", "mask": "none", "scale": 5.0, "soft": 0.08, "edge": 0.0, "edge_color": None,
             "edge_gain": 1.6, "density": 0.35, "curve": 1.0, "seed": 7, "dot": 4, "tint": None}
 
 
@@ -105,15 +106,82 @@ def level(field, where):
     return levelled
 
 
+def make_mask(n, mask, seed=7):
+    """Organic silhouette alpha mask (0..1) with guaranteed 0 alpha along all outer borders (never a hard square)."""
+    if mask == "none":
+        return np.ones((n, n), dtype=np.float64)
+    yy, xx = np.mgrid[0:n, 0:n].astype(np.float64)
+    u = (xx + 0.5) / n
+    v = (yy + 0.5) / n  # 0 top .. 1 bottom
+    dx = u - 0.5
+    dy = v - 0.5
+    r = np.sqrt(dx * dx + dy * dy)
+    ang = np.arctan2(dy, dx)
+    nz = periodic_noise(n, 4.5, int(seed) + 31) - 0.5
+    nz_hi = periodic_noise(n, 9.0, int(seed) + 73) - 0.5
+
+    def smoothstep(e0, e1, x):
+        t = np.clip((x - e0) / np.maximum(e1 - e0, 1e-9), 0.0, 1.0)
+        return t * t * (3.0 - 2.0 * t)
+
+    if mask == "vignette":
+        rad = r + 0.045 * nz + 0.018 * nz_hi
+        m = 1.0 - smoothstep(0.26, 0.45, rad)
+    elif mask == "aura":
+        rad = r + 0.032 * nz + 0.015 * np.sin(5.0 * ang + 0.8)
+        m = smoothstep(0.14, 0.25, rad) * (1.0 - smoothstep(0.32, 0.45, rad))
+    elif mask == "wisp":
+        # Rising tapered flame/smoke wisp: wide soft lower belly narrowing into curling upper tongue
+        sway = 0.075 * np.sin(v * math.pi * 2.1 + 0.4) * (1.0 - v) ** 0.7
+        half_w = (0.04 + 0.26 * (v ** 0.72) * ((1.0 - v) ** 0.28) * 1.45)
+        dist_x = np.abs(dx - sway) / np.maximum(half_w, 0.02)
+        vert_env = smoothstep(0.05, 0.24, v) * (1.0 - smoothstep(0.80, 0.94, v))
+        dist = dist_x + 0.38 * nz + 0.16 * nz_hi
+        m = (1.0 - smoothstep(0.55, 1.15, dist)) * vert_env
+    elif mask == "silhouette":
+        # Standing hooded/cloaked humanoid phantom silhouette (head + sloped shoulders + flowing wispy cloak)
+        # Head ellipse centered at (0.5, 0.21)
+        head_d = np.sqrt((dx / 0.105) ** 2 + ((v - 0.205) / 0.095) ** 2)
+        head = 1.0 - smoothstep(0.75, 1.08, head_d + 0.08 * nz)
+        # Cloak & torso from shoulders (v=0.28) down to wispy hem (v=0.88)
+        t_body = np.clip((v - 0.27) / 0.62, 0.0, 1.0)
+        # Shoulders widen smoothly then flare gently into a draped phantom cloak hem
+        body_w = 0.13 + 0.14 * np.sin(np.minimum(t_body * 1.7, 1.0) * math.pi * 0.5) + 0.06 * (t_body ** 1.4)
+        sway = 0.025 * np.sin(t_body * math.pi * 1.8)
+        body_x = np.abs(dx - sway) / body_w
+        # Wispy frayed hem breakup at bottom (v > 0.74)
+        hem_cut = 0.89 + 0.055 * nz + 0.03 * np.sin(dx * 28.0 + 0.5)
+        body_v = smoothstep(0.25, 0.32, v) * (1.0 - smoothstep(hem_cut - 0.10, hem_cut, v))
+        body = (1.0 - smoothstep(0.68, 1.12, body_x + 0.18 * nz + 0.08 * nz_hi)) * body_v
+        m = np.maximum(head, body)
+    else:
+        m = np.ones((n, n), dtype=np.float64)
+
+    # Guarantee strict 0 alpha on outer border ring so cards NEVER show a rectangular edge
+    bd = max(4, n // 32)
+    b_fade = np.minimum(np.minimum(xx, n - 1 - xx), np.minimum(yy, n - 1 - yy))
+    b_mask = smoothstep(bd * 0.4, bd * 1.6, b_fade)
+    m = np.clip(m * b_mask, 0.0, 1.0)
+    m[:2, :] = 0.0
+    m[-2:, :] = 0.0
+    m[:, :2] = 0.0
+    m[:, -2:] = 0.0
+    return m
+
+
 def pattern_field(alpha, o):
     """0-1 per pixel: WHEN the pixel goes (low = first). patches: tiling noise steered by the texture's alpha;
-    dither: an ordered screen, the same everywhere"""
+    dither: an ordered screen (optionally steered inward from feathered silhouette edges when mask != none)"""
     n = alpha.shape[0]
     covered = alpha > 0.02
     if o["pattern"] == "dither":
         dot = max(1, int(o["dot"]))
         yy, xx = np.mgrid[0:n, 0:n]
-        return (BAYER[(yy // dot) % 8, (xx // dot) % 8] + 0.5) / 64.0
+        bayer = (BAYER[(yy // dot) % 8, (xx // dot) % 8] + 0.5) / 64.0
+        d = min(max(float(o["density"]), 0.0), 1.0)
+        if o.get("mask", "none") != "none" and d > 0.0 and covered.any():
+            return level(bayer * (1.0 - d) + np.clip(alpha, 0.0, 1.0) * d, covered)
+        return bayer
     noise = periodic_noise(n, o["scale"], int(o["seed"]))
     d = min(max(float(o["density"]), 0.0), 1.0)
     return level(noise * (1 - d) + np.clip(alpha, 0, 1) * d, covered)
@@ -240,13 +308,15 @@ def is_key(key):
     return isinstance(key, str) and re.fullmatch(r"[A-Za-z0-9_][A-Za-z0-9_.\-]*", key) is not None and ".." not in key
 
 
-def load_source(key, built, specs, cell, tint=None):
+def load_source(key, built, specs, cell, tint=None, mask="none", seed=7):
     """(straight RGBA 0-1 at cell x cell, the file it came from or None for plain); raises FileNotFoundError.
     A source is an FX texture (the kit packs those before it bakes a dissolve) or plain"""
     if key == "plain":
         px = np.ones((cell, cell, 4), dtype=np.float64)
         if tint is not None:
             px[..., :3] = np.asarray(tint, dtype=np.float64)[None, None, :]
+        if mask and mask != "none":
+            px[..., 3] *= make_mask(cell, mask, seed=seed)
         return px, None
     if not is_key(key):
         raise ValueError(f'"{key}" is not a texture key')
@@ -274,7 +344,10 @@ def load_source(key, built, specs, cell, tint=None):
     cols, rows = (grid, grid) if isinstance(grid, int) else (max(1, int(grid[0])), max(1, int(grid[1])))
     if cols > 1 or rows > 1:
         img = img.crop((0, 0, img.width // cols, img.height // rows))
-    return np.asarray(img.resize((cell, cell), Image.LANCZOS), dtype=np.float64) / 255.0, path
+    out_px = np.asarray(img.resize((cell, cell), Image.LANCZOS), dtype=np.float64) / 255.0
+    if mask and mask != "none":
+        out_px[..., 3] *= make_mask(cell, mask, seed=seed)
+    return out_px, path
 
 
 def checked(block):
@@ -296,6 +369,8 @@ def checked(block):
         raise ValueError("cell is 64, 128, 256 or 512 and the sheet at most 1024 px (16 cells of 256, 64 of 128)")
     if o["pattern"] not in PATTERNS:
         raise ValueError("pattern is " + " or ".join(PATTERNS))
+    if o["mask"] not in MASKS:
+        raise ValueError("mask is " + ", ".join(MASKS))
     if not (0 <= o["soft"] <= 1 and 0 <= o["edge"] <= 0.5 and 0 <= o["density"] <= 1 and 0.25 <= o["curve"] <= 4 and 0.5 <= o["scale"] <= 64 and 1 <= o["dot"] <= 64):
         raise ValueError("soft 0-1, edge 0-0.5, density 0-1, curve 0.25-4, scale 0.5-64, dot 1-64")
     if o["edge_color"] is not None:
@@ -316,6 +391,8 @@ def checked(block):
 def settings(o):
     """the options as a spec keeps them"""
     keep = {k: o[k] for k in ("pattern", "cells", "cell", "soft", "density", "curve", "seed")}
+    if o.get("mask", "none") != "none":
+        keep["mask"] = o["mask"]
     if o["pattern"] == "patches":
         keep["scale"] = o["scale"]
     else:
@@ -363,7 +440,7 @@ def bake(key, source, o, built, specs, frames_dir, look_dir=None, write_spec=Tru
     if o.get("tint") is not None and source != "plain":
         return ("fail", f"dissolve {key}: --tint colours a `plain` sheet; {source} has its own colours", "drop --tint, or bake --from plain", {})
     try:
-        src, src_path = load_source(source, built, specs, o["cell"], o.get("tint"))
+        src, src_path = load_source(source, built, specs, o["cell"], o.get("tint"), mask=o.get("mask", "none"), seed=o.get("seed", 7))
     except FileNotFoundError as e:
         return ("fail", f"dissolve {key}: no built texture {str(e).replace(os.sep, '/')}",
                 "build the source texture first (lune run kit vfx), or name `plain` for a shell with no texture", {})
@@ -464,7 +541,7 @@ def build_step(argv):
     return out("pass", (f"dissolve: {len(done)} sheet(s) baked again" if done else "dissolve: every dissolve sheet's frames are current") + tail, "none", baked=done, packed=keys if packed else [])
 
 
-FLAGS = {"--from": "source", "--tint": "tint", "--cells": "cells", "--cell": "cell", "--pattern": "pattern", "--scale": "scale", "--soft": "soft",
+FLAGS = {"--from": "source", "--tint": "tint", "--cells": "cells", "--cell": "cell", "--pattern": "pattern", "--mask": "mask", "--scale": "scale", "--soft": "soft",
          "--edge": "edge", "--edge-color": "edge_color", "--edge-gain": "edge_gain", "--density": "density", "--curve": "curve",
          "--seed": "seed", "--dot": "dot"}
 DIRS = ("--textures-dir", "--specs-dir", "--frames-dir", "--look-dir")
@@ -494,7 +571,7 @@ def _main(argv):
                 block[FLAGS[a] if a == "--tint" else "edge_color"] = [float(x) for x in v.split(",")]
             except ValueError:
                 return out("fail", f"dissolve: {a} is r,g,b", usage)
-        elif a in ("--from", "--pattern"):
+        elif a in ("--from", "--pattern", "--mask"):
             block[FLAGS[a]] = v
         else:
             try:

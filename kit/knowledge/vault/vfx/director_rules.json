@@ -212,6 +212,34 @@
    "since": "2026-12-08",
    "piece": "anti-explosion discipline",
    "lesson": "non-explosion VFX categories (pure_slash, spatial_fold, mesh_aura, liquid_water, dissolve_stealth, organic_strand, curse_debuff, optical_refraction) must not carry craters, shockwave domes, ground_fissure / real_scorch_decal / magic_circle textures, or (for pure_slash, spatial_fold, dissolve_stealth, liquid_water, organic_strand) debris chunks - craft bespoke silhouette geometry instead of explosion boilerplate"
+  },
+  {
+   "id": "plain-square-dissolve-card",
+   "type": "plain_square_dissolve_card",
+   "since": "2026-12-08",
+   "piece": "Creative Director v3",
+   "lesson": "dissolve/dither textures baked with from='plain' and no organic silhouette mask draw raw hard-edged rectangular boxes on mesh cards/discs: bake with an organic mask (--mask silhouette|wisp|aura|vignette) so outer borders feather cleanly to alpha 0"
+  },
+  {
+   "id": "opaque-haze-blob",
+   "type": "opaque_haze_blob",
+   "since": "2026-12-08",
+   "piece": "Creative Director v3",
+   "lesson": "a haze host layer with low transparency (< 0.82, or < 0.85 on large sphere/Ball/dome) renders as an opaque tinted egg instead of refractive air shimmer: keep haze hosts near-invisible (>= 0.85-0.94 transparency)"
+  },
+  {
+   "id": "square-water-tile",
+   "type": "square_water_tile",
+   "since": "2026-12-08",
+   "piece": "Creative Director v3",
+   "lesson": "a square-grid water.py seq rendered opaque (non-Glass, min transparency < 0.20) without --shape disc or a radial-feathered alpha texture reads as a hard-edged floating tank: bake water.py with --shape disc or feather the shoreline alpha"
+  },
+  {
+   "id": "mismatched-cloth-skin",
+   "type": "mismatched_cloth_skin",
+   "since": "2026-12-08",
+   "piece": "Creative Director v3",
+   "lesson": "skinning a cloth.py seq with a hard-framed geometric/prism/HUD/magic-circle texture makes draped fabric read like a rigid glowing signboard: pair cloth meshes with woven or feathered fabric textures"
   }
  ],
  "praised": {}

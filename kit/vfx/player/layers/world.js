@@ -618,6 +618,8 @@ export function buildStageSilhouettes(player, stageMode) {
   const booth = (player.preset || {}).booth || {};
   const tgt = Array.isArray(booth.targetPos) && booth.targetPos.length === 3 ? booth.targetPos : [0, 0, -14];
   const actorAnim = typeof booth.actorAnim === "string" ? booth.actorAnim : null;
+  const animTimes = Array.isArray(booth.animTimes) && booth.animTimes.length === 4 && booth.animTimes.every((x) => typeof x === "number" && Number.isFinite(x))
+    ? booth.animTimes.slice() : [0.72, 0.94, 1.72, 2.02];
   const casterYaw = stageMode === "duel" ? Math.atan2(-tgt[0], -tgt[2]) : 0;
   const caster = makeRig([0, 0, 0], casterYaw, 0x1e222e, stageMode === "colossal_scale");
   let target = null;
@@ -652,7 +654,7 @@ export function buildStageSilhouettes(player, stageMode) {
     player.sceneAnchors = player.sceneAnchors || {};
     if (!player.sceneAnchors.wall) player.sceneAnchors.wall = new THREE.Vector3(0, 3.2, -18.0);
   }
-  player.stageSilhouettes = { mode: stageMode, caster, target, wall, actorAnim, targetPos: tgt.slice(), casterYaw };
+  player.stageSilhouettes = { mode: stageMode, caster, target, wall, actorAnim, animTimes, targetPos: tgt.slice(), casterYaw };
   return player.stageSilhouettes;
 }
 
@@ -664,22 +666,23 @@ export function updateStageSilhouettes(player, t) {
     if (st.target) st.target.visible = false;
     const c = st.caster;
     if (!c) return;
-    if (t < 0.72) {
+    const [t0, t1, t2, t3] = st.animTimes || [0.72, 0.94, 1.72, 2.02];
+    if (t < t0) {
       c.visible = true;
       c.position.set(0, 0, 0);
       c.scale.set(1, 1, 1);
-    } else if (t < 0.94) {
-      const k = Math.min(1, Math.max(0, (t - 0.72) / 0.22));
+    } else if (t < t1) {
+      const k = Math.min(1, Math.max(0, (t - t0) / Math.max(0.02, t1 - t0)));
       const s = k * k * (3 - 2 * k);
       c.visible = true;
       c.position.set(0, 0, 0);
       c.scale.set(1 + 0.14 * s, 1 - 0.97 * s, 1 + 0.14 * s);
-    } else if (t < 1.72) {
+    } else if (t < t2) {
       c.visible = false;
       c.position.set(tgt[0], tgt[1], tgt[2]);
       c.scale.set(1, 0.03, 1);
-    } else if (t < 2.02) {
-      const k = Math.min(1, Math.max(0, (t - 1.72) / 0.30));
+    } else if (t < t3) {
+      const k = Math.min(1, Math.max(0, (t - t2) / Math.max(0.02, t3 - t2)));
       const s = k * k * (3 - 2 * k);
       c.visible = true;
       c.position.set(tgt[0], tgt[1], tgt[2]);

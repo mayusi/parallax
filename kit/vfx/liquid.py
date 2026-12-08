@@ -334,24 +334,71 @@ def simulate(a, n=NX, keep=None):
     return out
 
 
+def _splat_bilinear(grid, px_f, py_f, val):
+    """Sub-pixel bilinear particle splatting (eliminates integer-grid stair-stepping & pixelation)."""
+    h, w = grid.shape
+    x0 = np.clip(np.floor(px_f).astype(int), 0, w - 1)
+    y0 = np.clip(np.floor(py_f).astype(int), 0, h - 1)
+    x1 = np.minimum(x0 + 1, w - 1)
+    y1 = np.minimum(y0 + 1, h - 1)
+    fx = np.clip(px_f - x0, 0.0, 1.0)
+    fy = np.clip(py_f - y0, 0.0, 1.0)
+    np.add.at(grid, (y0, x0), val * (1.0 - fx) * (1.0 - fy))
+    np.add.at(grid, (y0, x1), val * fx * (1.0 - fy))
+    np.add.at(grid, (y1, x0), val * (1.0 - fx) * fy)
+    np.add.at(grid, (y1, x1), val * fx * fy)
+
+
 def render(frame, cell=128):
-    """a frame's particles -> its picture, premultiplied RGBA (linear): the body as one smooth shape (a blob a particle,
-    cut at half), foam and spray brighter. White: the layer's own colour tints it"""
+    """a frame's particles -> its picture, premultiplied RGBA (linear): smooth metaball liquid with 2D heightfield
+    normal lighting, Blinn-Phong specular glints, Fresnel meniscus rim, and bright aerated foam/spray."""
     from scipy.ndimage import gaussian_filter
 
     pos, _, foam, spray = frame
-    px = np.clip((pos[:, 0] * cell).astype(int), 0, cell - 1)
-    py = np.clip(((1 - pos[:, 1]) * cell).astype(int), 0, cell - 1)
+    px_f = np.clip(pos[:, 0] * (cell - 1), 0.0, cell - 1.0001)
+    py_f = np.clip((1.0 - pos[:, 1]) * (cell - 1), 0.0, cell - 1.0001)
     each = (cell / (NX * PER)) ** 2                                         # the picture's cells a particle fills
     dens, white, mist = np.zeros((cell, cell)), np.zeros((cell, cell)), np.zeros((cell, cell))
-    np.add.at(dens, (py[~spray], px[~spray]), each)
-    np.add.at(white, (py, px), each * foam)
-    np.add.at(mist, (py[spray], px[spray]), each)
-    blur = cell / NX * 0.9
-    dens, white, mist = gaussian_filter(dens, blur), gaussian_filter(white, blur), gaussian_filter(mist, blur * 0.7)
-    alpha = np.clip((dens - 0.35) / 0.3, 0.0, 1.0)
-    alpha = np.maximum(alpha, np.clip(mist * 9.0, 0.0, 0.9))                 # (one particle of spray is a dot you can see)
-    light = 0.55 + 0.45 * np.clip(np.maximum(1.6 * white / np.maximum(dens, 1e-6), mist * 9.0), 0.0, 1.0)
+    body_m = ~spray
+    if body_m.any():
+        _splat_bilinear(dens, px_f[body_m], py_f[body_m], each)
+    _splat_bilinear(white, px_f, py_f, each * foam)
+    if spray.any():
+        _splat_bilinear(mist, px_f[spray], py_f[spray], each)
+    blur = cell / NX * 0.85
+    dens = gaussian_filter(dens, blur)
+    white = gaussian_filter(white, blur * 0.85)
+    mist = gaussian_filter(mist, max(blur * 0.58, 0.9))
+
+    # Crisp smooth metaball silhouette + fine sparkling spray droplets
+    alpha = np.clip((dens - 0.34) / 0.26, 0.0, 1.0)
+    alpha = alpha * alpha * (3.0 - 2.0 * alpha)
+    alpha = np.maximum(alpha, np.clip(mist * 9.5, 0.0, 0.92))
+
+    # 2D heightfield gradient normal -> top-left key diffuse + Blinn-Phong specular glint + Fresnel rim
+    dens_n = gaussian_filter(dens, max(blur * 1.15, 1.2))
+    gy, gx = np.gradient(dens_n)
+    scale_g = max(cell / 48.0, 1.0)
+    nx = -gx * scale_g * 2.4
+    ny = -gy * scale_g * 2.4
+    nz = np.ones_like(nx) * 0.85
+    inv_len = 1.0 / np.sqrt(nx * nx + ny * ny + nz * nz + 1e-9)
+    nx, ny, nz = nx * inv_len, ny * inv_len, nz * inv_len
+
+    # Key light from upper-left-front (-0.38, -0.72, 0.58) in image coords (y down)
+    lx, ly, lz = -0.38, -0.72, 0.58
+    ndotl = np.clip(nx * lx + ny * ly + nz * lz, 0.0, 1.0)
+    # Half-vector with camera (0, 0, 1)
+    hx, hy, hz = lx, ly, lz + 1.0
+    h_inv = 1.0 / math.sqrt(hx * hx + hy * hy + hz * hz)
+    ndoth = np.clip(nx * hx * h_inv + ny * hy * h_inv + nz * hz * h_inv, 0.0, 1.0)
+    spec = (ndoth ** 18.0) * 0.16
+    # Bright Fresnel grazing meniscus along the liquid surface edge
+    fresnel = ((1.0 - nz) ** 2.2) * 0.14
+    # Deep water body normal shading stays <= 0.73 so > 0.75 is strictly genuine aerated foam & spray
+    body_shade = np.clip(0.38 + 0.19 * ndotl + spec + fresnel, 0.36, 0.73)
+    foam_mix = np.clip(np.maximum(1.75 * white / np.maximum(dens, 1e-6), mist * 10.0), 0.0, 1.0)
+    light = np.clip(body_shade * (1.0 - foam_mix) + 0.98 * foam_mix, 0.0, 1.0)
     return np.stack([light * alpha, light * alpha, light * alpha, alpha], -1)
 
 

@@ -88,6 +88,18 @@ def check_preset(preset: Any, spec: dict[str, Any] | None = None) -> dict[str, l
         anim = booth.get("actorAnim")
         if not isinstance(anim, str) or anim not in supported_actor_anims:
             problems.append(f"booth.actorAnim: unsupported actorAnim {anim!r} (allowed: {sorted(supported_actor_anims)})")
+    if isinstance(booth, dict) and booth.get("animTimes") is not None:
+        atimes = booth.get("animTimes")
+        if (
+            not isinstance(atimes, list)
+            or len(atimes) != 4
+            or not all(isinstance(x, (int, float)) and not isinstance(x, bool) and math.isfinite(float(x)) for x in atimes)
+        ):
+            problems.append("booth.animTimes: must be 4 finite numbers [flattenStart, flattenEnd, emergeStart, emergeEnd]")
+        else:
+            t0, t1, t2, t3 = (float(x) for x in atimes)
+            if not (0.0 <= t0 < t1 <= t2 < t3):
+                problems.append(f"booth.animTimes: expected 0 <= t0 < t1 <= t2 < t3 (got {atimes})")
 
     def _check_pov_key(el: dict[str, Any], label: str, kind_name: str, key: str, default_lo: float, default_hi: float) -> None:
         if key not in el or el[key] is None:

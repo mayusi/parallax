@@ -1,0 +1,7 @@
+{
+  "engine": "stage1d_procedural",
+  "recipe": "water_caustic_disc",
+  "size": 1024,
+  "grid": 1,
+  "about": "1024x1024 circular Voronoi water caustic and organic shoreline foam disc (max_border_alpha=0)"
+}

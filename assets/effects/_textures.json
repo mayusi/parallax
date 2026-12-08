@@ -25,22 +25,22 @@
     "id": ""
   },
   "comp_flame_graph": {
-    "id": "",
     "fallback": "rbxasset://textures/particles/fire_main.dds",
+    "file": "build/textures/comp_flame_graph.png",
     "grid": 4,
-    "file": "build/textures/comp_flame_graph.png"
+    "id": ""
   },
   "comp_halftone_burst": {
-    "id": "",
     "fallback": "rbxasset://textures/particles/sparkles_main.dds",
+    "file": "build/textures/comp_halftone_burst.png",
     "grid": 4,
-    "file": "build/textures/comp_halftone_burst.png"
+    "id": ""
   },
   "comp_warp_map": {
-    "id": "",
     "fallback": "rbxasset://textures/particles/sparkles_main.dds",
+    "file": "build/textures/comp_warp_map.png",
     "grid": 4,
-    "file": "build/textures/comp_warp_map.png"
+    "id": ""
   },
   "crystal_ice_facet": {
     "fallback": "rbxasset://textures/particles/sparkles_main.dds",
@@ -67,10 +67,10 @@
     "id": ""
   },
   "dissolve_bayer_dither": {
-    "id": "",
     "fallback": "rbxasset://textures/particles/smoke_main.dds",
+    "file": "build/textures/dissolve_bayer_dither.png",
     "grid": 4,
-    "file": "build/textures/dissolve_bayer_dither.png"
+    "id": ""
   },
   "dissolve_fire_lick_fb": {
     "fallback": "rbxasset://textures/particles/fire_main.dds",
@@ -91,10 +91,10 @@
     "id": ""
   },
   "dissolve_patch_burn": {
-    "id": "",
     "fallback": "rbxasset://textures/particles/smoke_main.dds",
+    "file": "build/textures/dissolve_patch_burn.png",
     "grid": 4,
-    "file": "build/textures/dissolve_patch_burn.png"
+    "id": ""
   },
   "dissolve_smoke_curl_fb": {
     "fallback": "rbxasset://textures/particles/smoke_main.dds",
@@ -133,10 +133,10 @@
     "id": ""
   },
   "flow_ribbon_sheet": {
-    "id": "",
     "fallback": "rbxasset://textures/particles/smoke_main.dds",
+    "file": "build/textures/flow_ribbon_sheet.png",
     "grid": 4,
-    "file": "build/textures/flow_ribbon_sheet.png"
+    "id": ""
   },
   "flow_water_caustic_fb": {
     "fallback": "rbxasset://textures/particles/sparkles_main.dds",
@@ -163,58 +163,58 @@
     "id": ""
   },
   "gpu_ember_fire": {
-    "id": "",
     "fallback": "rbxasset://textures/particles/fire_main.dds",
+    "file": "build/textures/gpu_ember_fire.png",
     "grid": 4,
-    "file": "build/textures/gpu_ember_fire.png"
+    "id": ""
   },
   "gpu_incense_smoke": {
-    "id": "",
     "fallback": "rbxasset://textures/particles/smoke_main.dds",
+    "file": "build/textures/gpu_incense_smoke.png",
     "grid": 4,
-    "file": "build/textures/gpu_incense_smoke.png"
+    "id": ""
   },
   "gpu_incense_smoke_v045": {
-    "id": "",
     "fallback": "rbxasset://textures/particles/smoke_main.dds",
+    "file": "build/textures/gpu_incense_smoke_v045.png",
     "grid": 4,
-    "file": "build/textures/gpu_incense_smoke_v045.png"
+    "id": ""
   },
   "gpu_incense_smoke_v090": {
-    "id": "",
     "fallback": "rbxasset://textures/particles/smoke_main.dds",
+    "file": "build/textures/gpu_incense_smoke_v090.png",
     "grid": 4,
-    "file": "build/textures/gpu_incense_smoke_v090.png"
+    "id": ""
   },
   "gpu_incense_smoke_v135": {
-    "id": "",
     "fallback": "rbxasset://textures/particles/smoke_main.dds",
+    "file": "build/textures/gpu_incense_smoke_v135.png",
     "grid": 4,
-    "file": "build/textures/gpu_incense_smoke_v135.png"
+    "id": ""
   },
   "gpu_incense_smoke_v180": {
-    "id": "",
     "fallback": "rbxasset://textures/particles/smoke_main.dds",
+    "file": "build/textures/gpu_incense_smoke_v180.png",
     "grid": 4,
-    "file": "build/textures/gpu_incense_smoke_v180.png"
+    "id": ""
   },
   "gpu_incense_smoke_v225": {
-    "id": "",
     "fallback": "rbxasset://textures/particles/smoke_main.dds",
+    "file": "build/textures/gpu_incense_smoke_v225.png",
     "grid": 4,
-    "file": "build/textures/gpu_incense_smoke_v225.png"
+    "id": ""
   },
   "gpu_incense_smoke_v270": {
-    "id": "",
     "fallback": "rbxasset://textures/particles/smoke_main.dds",
+    "file": "build/textures/gpu_incense_smoke_v270.png",
     "grid": 4,
-    "file": "build/textures/gpu_incense_smoke_v270.png"
+    "id": ""
   },
   "gpu_incense_smoke_v315": {
-    "id": "",
     "fallback": "rbxasset://textures/particles/smoke_main.dds",
+    "file": "build/textures/gpu_incense_smoke_v315.png",
     "grid": 4,
-    "file": "build/textures/gpu_incense_smoke_v315.png"
+    "id": ""
   },
   "ground_fissure_mono": {
     "fallback": "rbxasset://textures/particles/smoke_main.dds",
@@ -295,16 +295,16 @@
     "id": ""
   },
   "liquid_flip_drop": {
-    "id": "",
     "fallback": "rbxasset://textures/particles/smoke_main.dds",
-    "grid": 8,
-    "file": "build/textures/liquid_flip_drop.png"
+    "file": "build/textures/liquid_flip_drop.png",
+    "grid": 4,
+    "id": ""
   },
   "liquid_pbf_dam": {
-    "id": "",
     "fallback": "rbxasset://textures/particles/smoke_main.dds",
-    "grid": 8,
-    "file": "build/textures/liquid_pbf_dam.png"
+    "file": "build/textures/liquid_pbf_dam.png",
+    "grid": 4,
+    "id": ""
   },
   "magic_arcane_burst_fb": {
     "fallback": "rbxasset://textures/particles/sparkles_main.dds",
@@ -817,10 +817,10 @@
     "id": ""
   },
   "slash_edge_inbetween": {
-    "id": "",
     "fallback": "rbxasset://textures/particles/sparkles_main.dds",
+    "file": "build/textures/slash_edge_inbetween.png",
     "grid": 4,
-    "file": "build/textures/slash_edge_inbetween.png"
+    "id": ""
   },
   "smoke": {
     "fallback": "rbxasset://textures/particles/smoke_main.dds",
@@ -882,9 +882,21 @@
     "grid": 4,
     "id": ""
   },
+  "water_caustic_disc": {
+    "fallback": "rbxasset://textures/particles/sparkles_main.dds",
+    "file": "build/textures/water_caustic_disc.png",
+    "grid": 1,
+    "id": ""
+  },
   "water_wave_ribbon": {
     "fallback": "rbxasset://textures/particles/sparkles_main.dds",
     "file": "build/textures/water_wave_ribbon.png",
+    "grid": 1,
+    "id": ""
+  },
+  "woven_silk_drape": {
+    "fallback": "rbxasset://textures/particles/smoke_main.dds",
+    "file": "build/textures/woven_silk_drape.png",
     "grid": 1,
     "id": ""
   }

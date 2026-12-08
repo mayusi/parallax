@@ -60,14 +60,22 @@ export function spikeGrids(p, grid) {
   const n = Math.max(1, Math.round(p.count || 24)), R = p.radius == null ? 1.4 : p.radius, sp = p.spread == null ? 0.4 : p.spread;
   const h0 = p.h0 == null ? 3 : p.h0, h1 = p.h1 == null ? 7 : p.h1, lean = p.lean == null ? 0.5 : p.lean, W = p.width == null ? 0.35 : p.width;
   const rings = p.rings || 4, sd = p.seed || 0, cross = p.cross == null ? 1 : p.cross;
+  const curve = p.curve || 0, twist = p.twist || 0, cup = p.cup || 0, cols = cup > 0 ? 2 : 1;
   const h = (i) => { const x = Math.sin(i * 12.9898 + sd * 78.233) * 43758.5453; return x - Math.floor(x); };
   const out = [];
   for (let i = 0; i < n; i++) {
     const a = (i + h(4 * i) * 0.8) / n * TAU, r = R + (h(4 * i + 1) - 0.5) * 2 * sp, H = h0 + (h1 - h0) * h(4 * i + 2), w = W * (0.7 + 0.6 * h(4 * i + 3));
-    const ox = Math.cos(a), oz = Math.sin(a);
+    const ox = Math.cos(a), oz = Math.sin(a), tx = -oz, tz = ox;
     const planes = cross ? [[-oz, ox], [ox, oz]] : [[-oz, ox]];
-    for (const [px, pz] of planes) out.push(grid(1, rings, (u, v) => { const o = r + lean * H * Math.pow(v, 1.5), s = (u - 0.5) * w * Math.pow(1 - v, 0.9) * Math.min(1, v / 0.18 + 0.15); // thin at the root, widest low, a point at the tip
-      return [ox * o + px * s, H * v, oz * o + pz * s]; }));
+    for (const [px, pz] of planes) out.push(grid(cols, rings, (u, v) => {
+      const o = r + lean * H * Math.pow(v, 1.5), s = (u - 0.5) * w * Math.pow(1 - v, 0.9) * Math.min(1, v / 0.18 + 0.15);
+      const tang = curve ? curve * H * Math.pow(v, 1.8) : 0;
+      const rot = twist ? twist * v : 0, cr = Math.cos(rot), sr = Math.sin(rot);
+      const nx = -pz, nz = px, qx = px * cr + nx * sr, qz = pz * cr + nz * sr;
+      const ridge = cup > 0 ? cup * w * (1 - Math.abs(2 * u - 1)) * Math.pow(1 - v, 0.7) : 0;
+      const rx = -qz, rz = qx;
+      return [ox * o + tx * tang + qx * s + rx * ridge, H * v, oz * o + tz * tang + qz * s + rz * ridge];
+    }));
   }
   return out;
 }
@@ -153,12 +161,25 @@ export const BASE_SHAPES = {
     const g = n === 1 ? gs[0] : mergeGeo(gs); g.userData.grid = { cols, rows, strands: n }; return g; },
   // a flame shell round a body: a lathe from the feet (y 0) to the tip (y height), lobed; u around x `tiles`, v up x `vtiles`
   flame: (p) => { const R = p.radius == null ? 1 : p.radius, h = p.height == null ? 2 : p.height, tu = p.tiles || 2, tv = p.vtiles || 1;
-    const tw = (p.twist || 0) * DEG; // twist: degrees the shell turns from feet to tip (a fire whirl's helix)
-    return gridGeo(p.segments || 40, p.rings || 16, (u, v) => { const r = R * flameRadius(p, u, v), a = u * TAU + tw * v; return [Math.cos(a) * r, v * h, Math.sin(a) * r]; }, (u, v) => [u * tu, v * tv]); },
+    const tw = (p.twist || 0) * DEG, pinch = p.pinch || 0, jagged = p.jagged || 0, curl = p.curl || 0, lobes = p.lobes || 5, sd = p.seed || 0;
+    return gridGeo(p.segments || 40, p.rings || 16, (u, v) => {
+      let r = R * flameRadius(p, u, v);
+      if (pinch) r *= 1 - pinch * Math.sin(Math.PI * v) * (1 - v);
+      if (curl) r *= 1 + 0.15 * Math.abs(curl) * v * v;
+      const a = u * TAU + tw * v + curl * v * v;
+      const hMod = jagged ? 1 + jagged * (0.6 * Math.sin(lobes * u * TAU + sd) + 0.4 * Math.sin((lobes * 2 - 1) * u * TAU + sd * 1.7)) * Math.pow(v, 1.4) : 1;
+      return [Math.cos(a) * r, v * h * hMod, Math.sin(a) * r];
+    }, (u, v) => [u * tu, v * tv]); },
   // one flame tongue: a curved vertical ribbon on a cylinder of `radius`, `arc` degrees wide at the bottom, narrowing
   // by `taper` and leaning out by `lean` studs at the top; u across, v up
   tongue: (p) => { const R = p.radius == null ? 1 : p.radius, h = p.height == null ? 2 : p.height, span = (p.arc == null ? 40 : p.arc) * DEG, taper = p.taper == null ? 0.7 : p.taper, lean = p.lean || 0;
-    return gridGeo(p.segments || 8, p.rings || 12, (u, v) => { const a = (u - 0.5) * span * (1 - taper * v); const r = R + lean * v * v; return [Math.sin(a) * r, v * h, -Math.cos(a) * r]; }); },
+    const curl = p.curl || 0, cup = p.cup || 0;
+    return gridGeo(p.segments || 8, p.rings || 12, (u, v) => {
+      const a = (u - 0.5) * span * (1 - taper * v) + curl * 0.5 * v * v;
+      const wLocal = p.width == null ? R * span * (1 - taper * v) : p.width;
+      const r = R + lean * v * v + curl * 0.35 * v * v * h + (cup ? cup * (1 - Math.abs(2 * u - 1)) * wLocal : 0);
+      return [Math.sin(a) * r, v * h, -Math.cos(a) * r];
+    }); },
   // lightning: a thin jagged tube along +Y from 0 to `length`, `kinks` random bends `amp` studs off the line (3D, so it
   // reads as a zig-zag from every side), thinner at both ends; `seed` picks the bends. Same rule as VfxMesh boltAt.
   bolt: (p) => { const K = Math.max(2, Math.round(p.kinks || 8)), L = p.length == null ? 4 : p.length, A = p.amp == null ? 0.35 : p.amp, W = p.width == null ? 0.06 : p.width, sd = p.seed || 0;
@@ -296,6 +317,7 @@ export function deformMesh(layer, age) { // wobble [amp, freq, speed]: each poin
     arr[i] = b[i] + Math.cos(ang) * d; arr[i + 1] = b[i + 1]; arr[i + 2] = b[i + 2] + Math.sin(ang) * d;
   }
   a.needsUpdate = true;
+  layer.mesh.geometry.computeVertexNormals();
 }
 
 export function sweepArcMesh(layer, tail, head) {

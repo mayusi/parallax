@@ -419,33 +419,53 @@ class MeshLayer {
       }
     }
     this.solid = mat === "Glass" || mat === "SmoothPlastic" || !!el.toon;
+    const smoothShape = shape === "seq" || shape === "flame" || shape === "tongue" || shape === "sphere" || shape === "dome" || shape === "torus";
+    const flatShading = el.smooth === false ? true : (el.smooth === true ? false : !smoothShape);
     // Roblox Future rendering never GPU additive-blends MeshParts: under strictParity, use NormalBlending + linear emissive boost into Bloom
     const useAdditive = !player.strictParity && (mat === "Neon" || mat === "ForceField") && el.surface == null;
     this.parityEmissive = !this.solid && player.strictParity && (mat === "Neon" || mat === "ForceField") && el.surface == null;
     this.mat = el.toon
       ? new THREE.MeshToonMaterial({ map: tex, transparent: true, side: THREE.DoubleSide, color: 0xffffff, gradientMap: toonRamp(), emissive: 0x000000 })
-      : this.solid && el.reflectance > 0
-      ? new THREE.MeshStandardMaterial({ map: tex, transparent: true, side: THREE.DoubleSide, color: 0xffffff, metalness: Math.min(1, el.reflectance), roughness: el.roughness == null ? 0.12 : el.roughness, envMap: player.envMap(), flatShading: !el.smooth, emissive: 0x000000 })
+      : mat === "Glass"
+      ? new THREE.MeshStandardMaterial({ map: tex, transparent: true, depthWrite: false, side: THREE.DoubleSide, color: 0xffffff, metalness: el.reflectance > 0 ? Math.min(1, el.reflectance) : 0.05, roughness: el.roughness == null ? 0.06 : el.roughness, envMap: player.envMap(), envMapIntensity: 0.9, flatShading, emissive: 0x000000 })
       : this.solid
-      ? new THREE.MeshLambertMaterial({ map: tex, transparent: true, side: THREE.DoubleSide, color: 0xffffff, flatShading: !el.smooth, emissive: 0x000000 })
+      ? new THREE.MeshStandardMaterial({ map: tex, transparent: true, side: THREE.DoubleSide, color: 0xffffff, metalness: el.reflectance > 0 ? Math.min(1, el.reflectance) : 0.04, roughness: el.roughness == null ? (el.reflectance > 0 ? 0.12 : 0.62) : el.roughness, envMap: player.envMap(), envMapIntensity: el.reflectance > 0 ? 1.0 : 0.45, flatShading, emissive: 0x000000 })
       : new THREE.MeshBasicMaterial({ map: tex, transparent: true, depthWrite: false, side: THREE.DoubleSide, color: 0xffffff, vertexColors: !!geo.attributes.color,
         blending: useAdditive ? THREE.AdditiveBlending : THREE.NormalBlending });
     const forceFieldFresnel = mat === "ForceField" && el.surface == null && !this.solid;
+    const glassFresnel = mat === "Glass";
+    const cardGrazingFade = shape === "cards" && typeof el.edgeFade === "number" && el.edgeFade > 0;
     const suppressTexAlpha = !!(player.strictParity && el.texture != null && el.surface == null);
-    if (forceFieldFresnel || suppressTexAlpha) {
-      this.mat.customProgramCacheKey = () => `mesh_${forceFieldFresnel ? "ff" : ""}_${suppressTexAlpha ? "noa" : ""}`;
+    this.shUniforms = null;
+    if (forceFieldFresnel || glassFresnel || cardGrazingFade || suppressTexAlpha) {
+      const needFres = forceFieldFresnel || glassFresnel || cardGrazingFade;
+      this.shUniforms = { uGlassOp: { value: 1.0 }, uCardFade: { value: cardGrazingFade ? Math.max(0.09, Math.min(1.0, el.edgeFade)) : 0.0 } };
+      this.mat.customProgramCacheKey = () => `mesh_${forceFieldFresnel ? "ff" : ""}_${glassFresnel ? "gl" : ""}_${cardGrazingFade ? "cf" : ""}_${suppressTexAlpha ? "noa" : ""}`;
       this.mat.onBeforeCompile = (sh) => {
+        if (glassFresnel) sh.uniforms.uGlassOp = this.shUniforms.uGlassOp;
+        if (cardGrazingFade) sh.uniforms.uCardFade = this.shUniforms.uCardFade;
         if (suppressTexAlpha) {
           sh.fragmentShader = sh.fragmentShader.replace(
             "#include <map_fragment>",
             "#ifdef USE_MAP\n\tvec4 sampledDiffuseColor = texture2D( map, vMapUv );\n\tsampledDiffuseColor.a = 1.0;\n\tdiffuseColor *= sampledDiffuseColor;\n#endif"
           );
         }
-        if (forceFieldFresnel) {
+        if (needFres) {
           sh.vertexShader = sh.vertexShader.replace("#include <common>", "#include <common>\nvarying float vFres;")
             .replace("#include <project_vertex>", "#include <project_vertex>\nvFres = abs(dot(normalize(normalMatrix * normal), normalize(-mvPosition.xyz)));");
-          sh.fragmentShader = sh.fragmentShader.replace("#include <common>", "#include <common>\nvarying float vFres;")
-            .replace("#include <dithering_fragment>", "#include <dithering_fragment>\n gl_FragColor.rgb *= 0.12 + 0.88 * pow(1.0 - vFres, 2.5);");
+          let fragDecl = "varying float vFres;";
+          let fragBody = "";
+          if (forceFieldFresnel) fragBody += "\n gl_FragColor.rgb *= 0.12 + 0.88 * pow(1.0 - vFres, 2.5);";
+          if (glassFresnel) {
+            fragDecl += "\nuniform float uGlassOp;";
+            fragBody += "\n if (uGlassOp < 0.85) { float glRim = pow(1.0 - vFres, 2.6); gl_FragColor.a *= 0.10 + 0.90 * glRim; if (uGlassOp <= 0.08) { float hz = pow(1.0 - vFres, 3.2); gl_FragColor.rgb += vec3(0.45, 0.58, 0.72) * hz * 0.35; gl_FragColor.a = max(gl_FragColor.a, hz * 0.14 * clamp(uGlassOp / 0.04, 0.25, 1.0)); } }";
+          }
+          if (cardGrazingFade) {
+            fragDecl += "\nuniform float uCardFade;";
+            fragBody += "\n gl_FragColor.a *= smoothstep(0.08, max(0.09, uCardFade), vFres);";
+          }
+          sh.fragmentShader = sh.fragmentShader.replace("#include <common>", `#include <common>\n${fragDecl}`)
+            .replace("#include <dithering_fragment>", `#include <dithering_fragment>${fragBody}`);
         }
       };
     }
@@ -510,11 +530,12 @@ class MeshLayer {
     const used = forced ? sc.clone().multiplyScalar(forcedScale(p.viewAt(el.step ? at + age : t).pos.distanceTo(point), el.forced)) : sc;
     this.mesh.matrixAutoUpdate = false; this.mesh.matrix.copy(build(used, camPos));
     let opacity = 1 - numAt(el.transparency, u, 0);
-    if (typeof el.edgeFade === "number" && el.edgeFade > 0 && this._worldUp && this._worldPos) {
+    if (el.shape !== "cards" && typeof el.edgeFade === "number" && el.edgeFade > 0 && this._worldUp && this._worldPos) {
       const toCam = camPos.clone().sub(this._worldPos);
       if (toCam.lengthSq() > 1e-8) opacity *= povEdgeFade(this._worldUp.dot(toCam.normalize()), el.edgeFade);
     }
     this.mat.opacity = opacity;
+    if (this.shUniforms) this.shUniforms.uGlassOp.value = opacity;
     this.mat.color.copy(colorAt(el.color, u, p.palette));
     if (this.parityEmissive) {
       const boost = numAt(el.glow, u, (el.material || "Neon") === "ForceField" ? 1.45 : 1.85);
@@ -522,7 +543,7 @@ class MeshLayer {
     } else if (!this.solid && el.surface != null && el.glow != null) {
       this.mat.color.multiplyScalar(Math.max(1.0, numAt(el.glow, u, 1.0)));
     }
-    if (this.solid) { this.mat.emissive.copy(this.mat.color).multiplyScalar(numAt(el.glow, u, el.reflectance > 0 ? 0 : 0.3)); this.mat.depthWrite = this.mat.opacity > 0.85; }
+    if (this.solid) { this.mat.emissive.copy(this.mat.color).multiplyScalar(numAt(el.glow, u, 0)); this.mat.depthWrite = el.material === "Glass" ? false : this.mat.opacity > 0.85; }
     if (this.outlineMat) this.outlineMat.opacity = this.mat.opacity;
     if (el.uvScroll && this.mat.map) this.mat.map.offset.set(el.uvScroll[0] * age, el.uvScroll[1] * age);
     if (this.base) this.deform(age);
@@ -713,6 +734,7 @@ export class Player {
     if (K.background != null) s.background = new THREE.Color(K.background);
     const hemi = new THREE.HemisphereLight(K.hemi[0], K.hemi[1], K.hemi[2]); s.add(hemi);
     const sun = new THREE.DirectionalLight(K.sun[0], K.sun[1]); sun.position.set(K.sunPos[0], K.sunPos[1], K.sunPos[2]); s.add(sun);
+    if (!day) { const rim = new THREE.DirectionalLight(0x8ab4ff, 0.35); rim.position.set(45, 55, -70); s.add(rim); }
     const floor = new THREE.Mesh(new THREE.PlaneGeometry(900, 900, 1, 1), new THREE.MeshLambertMaterial({ color: K.floor })); floor.rotation.x = -Math.PI / 2; floor.position.set(0, 0, -200); s.add(floor);
     const rng = mulberry(7), rock = new THREE.MeshLambertMaterial({ color: 0x76685c }), lime = new THREE.MeshLambertMaterial({ color: 0xb0a28c });
     const camPts = []; for (const v of Object.values(this.views || {})) { if (v.pos) camPts.push(v3(v.pos)); for (const k of v.path || []) if (k.pos) camPts.push(v3(k.pos)); }

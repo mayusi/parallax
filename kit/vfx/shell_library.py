@@ -977,6 +977,105 @@ def _build_wing_feather_fan() -> ShellGeo:
     return g
 
 
+def _build_flame_lick_crown() -> ShellGeo:
+    """Sculpted asymmetric 7-tongue curling fire mantle hugging a fighter base at y=0."""
+    g = ShellGeo()
+    tongues = 7
+    for k in range(tongues):
+        base_ang = k * (TAU / tongues) + 0.14 * math.sin(k * 2.3)
+        height = 1.45 + 0.72 * (0.5 + 0.5 * math.sin(k * 1.9 + 0.6))
+        max_w = 0.28 + 0.10 * math.cos(k * 2.7)
+        r_base = 0.68 + 0.10 * math.sin(k * 3.1)
+        curl_dir = 1.0 if k % 2 == 0 else -1.0
+        curl_amp = 0.42 + 0.16 * math.sin(k * 1.7)
+
+        def pos(
+            u: float,
+            v: float,
+            _ba=base_ang,
+            _h=height,
+            _mw=max_w,
+            _rb=r_base,
+            _cd=curl_dir,
+            _ca=curl_amp,
+        ) -> tuple[float, float, float]:
+            # v runs base (0) -> curling licking flame tip (1); u runs across tongue width (0..1)
+            # Concave waist pinch hugging body, then outward tip flick
+            waist = 1.0 - 0.28 * math.sin(math.pi * (v ** 0.75)) + 0.32 * (v ** 2.1)
+            r = _rb * waist
+            ang = _ba + _cd * _ca * (v ** 1.6) + 0.14 * math.sin(v * math.pi * 2.2)
+            # Tapered width with non-zero floor (zero degenerate tris!)
+            taper = max(0.012, (math.sin(math.pi * (v ** 0.68)) ** 0.72) * (1.0 - 0.72 * (v ** 1.8)))
+            half_w = (u - 0.5) * _mw * taper
+            # Sculpted V-ridge cup across u so tongue catches 3D lighting from all angles
+            cup = (1.0 - abs(2.0 * u - 1.0)) * 0.085 * taper
+            ca, sa = math.cos(ang), math.sin(ang)
+            tx, tz = -sa, ca
+            px = ca * (r + cup) + tx * half_w
+            py = max(0.0, _h * (v + 0.05 * math.sin(v * math.pi)))
+            pz = sa * (r + cup) + tz * half_w
+            return (px, py, pz)
+
+        g.add_grid(4, 14, pos)
+    return g
+
+
+def _build_slash_smear_ribbon() -> ShellGeo:
+    """Variable-width tapered 3D curved anime katana smear arc with corkscrew bank roll."""
+    g = ShellGeo()
+    cols, rows = 44, 4
+    arc_rad = math.radians(215.0)
+
+    def pos(u: float, v: float) -> tuple[float, float, float]:
+        # u runs trailing whip tail (0) -> bold mid-smear -> razor leading tip (1)
+        ang = (u - 0.52) * arc_rad
+        # Dynamic variable radius: slight spiral flare toward leading edge
+        r_mid = 1.08 + 0.14 * math.sin(u * math.pi) + 0.08 * (u - 0.5)
+        # Asymmetric katana smear taper: narrow tail -> thick belly at u~0.68 -> razor tip (never 0)
+        belly = math.sin(math.pi * (u ** 0.78)) ** 0.85
+        w = max(0.012, 0.44 * belly)
+        # Banked corkscrew roll along arc so silhouette reads richly in 3D from every POV
+        bank = math.radians(24.0 * math.sin((u - 0.35) * math.pi) + 12.0 * (u - 0.5))
+        s = (v - 0.5) * 2.0  # -1..1 across ribbon width
+        # Slight concave hollow along blade cross-section
+        cup_y = (1.0 - s * s) * 0.045 * belly
+        dr = s * (w * 0.5) * math.cos(bank)
+        dy = s * (w * 0.5) * math.sin(bank) + cup_y + 0.10 * math.sin(u * math.pi * 1.5)
+        rr = max(0.12, r_mid + dr)
+        return (math.sin(ang) * rr, dy, -math.cos(ang) * rr)
+
+    g.add_grid(cols, rows, pos)
+    return g
+
+
+def _build_rift_curtain_tear() -> ShellGeo:
+    """Organic jagged vertical reality-tear aperture with 3D peeled-back curling lip margins."""
+    g = ShellGeo()
+    cols, rows = 36, 8
+
+    def pos(u: float, v: float) -> tuple[float, float, float]:
+        # u wraps around the vertical eye-slit perimeter; v runs inner slit lip (0) -> peeled-back outer curtain (1)
+        ang = u * TAU
+        ca, sa = math.cos(ang), math.sin(ang)
+        # Jagged organic space-crack perimeter teeth
+        jag = 1.0 + 0.14 * math.sin(9.0 * ang + 0.5) + 0.09 * math.cos(15.0 * ang - 0.3)
+        # Vertical almond/eye-slit base shape (narrow in X, tall in Y)
+        sx = (abs(ca) ** 1.35) * (1.0 if ca >= 0 else -1.0)
+        sy = (abs(sa) ** 0.82) * (1.0 if sa >= 0 else -1.0)
+        # Inner aperture radius -> outer jagged peeled curtain margin (strictly non-zero inner slit)
+        r_x = (0.14 + 0.56 * (v ** 0.88)) * jag
+        r_y = (0.48 + 0.78 * (v ** 0.82)) * (0.94 + 0.06 * jag)
+        # 3D peeled-back lip curvature: pinches forward near inner slit, peels backward asymmetrically outward
+        peel_z = 0.22 * math.sin(v * math.pi * 0.85) - 0.32 * (v ** 1.7) + 0.06 * math.sin(5.0 * ang + 0.8) * v
+        return (sx * r_x, sy * r_y, peel_z)
+
+    def uv(u: float, v: float) -> tuple[float, float]:
+        return (u, v)
+
+    g.add_grid(cols, rows, pos, uv)
+    return g
+
+
 SHELL_DEFS: dict[str, dict[str, Any]] = {
     "slash_crescent": {"builder": _build_slash_crescent, "pivot": "center", "uvScrollAxis": "u"},
     "slash_double_arc": {"builder": _build_slash_double_arc, "pivot": "center", "uvScrollAxis": "u"},
@@ -1003,6 +1102,9 @@ SHELL_DEFS: dict[str, dict[str, Any]] = {
     "portal_rift_tear": {"builder": _build_portal_rift_tear, "pivot": "center", "uvScrollAxis": "v"},
     "shield_hex_dome": {"builder": _build_shield_hex_dome, "pivot": "center", "uvScrollAxis": "v"},
     "wing_feather_fan": {"builder": _build_wing_feather_fan, "pivot": "base", "uvScrollAxis": "u"},
+    "flame_lick_crown": {"builder": _build_flame_lick_crown, "pivot": "base", "uvScrollAxis": "v"},
+    "slash_smear_ribbon": {"builder": _build_slash_smear_ribbon, "pivot": "center", "uvScrollAxis": "u"},
+    "rift_curtain_tear": {"builder": _build_rift_curtain_tear, "pivot": "center", "uvScrollAxis": "v"},
 }
 
 

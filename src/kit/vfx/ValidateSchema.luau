@@ -534,6 +534,23 @@ function ValidateSchema.checkHeader(ctx: any, preset: any): (boolean, string, nu
 			if preset.booth.hideMarkers ~= nil and type(preset.booth.hideMarkers) ~= "boolean" then
 				err("booth.hideMarkers", "booth.hideMarkers must be true or false")
 			end
+			if preset.booth.animTimes ~= nil then
+				local at = preset.booth.animTimes
+				if
+					type(at) ~= "table"
+					or #at ~= 4
+					or not (isNum(at[1]) and isNum(at[2]) and isNum(at[3]) and isNum(at[4]))
+					or at[1] < 0
+					or at[1] > at[2]
+					or at[2] > at[3]
+					or at[3] > at[4]
+				then
+					err(
+						"booth.animTimes",
+						"booth.animTimes must be [flattenStart, flattenEnd, emergeStart, emergeEnd] (4 non-decreasing numbers >= 0)"
+					)
+				end
+			end
 		end
 	end
 	if type(preset.layers) ~= "table" or #preset.layers == 0 then

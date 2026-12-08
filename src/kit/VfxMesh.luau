@@ -213,8 +213,16 @@ end
 -- a flame shell's radius at height v (the player's flameRadius)
 local function flameRadius(p: any, u: number, v: number): number
 	local base, tip, lobes, lobe = p.base or 0.55, p.tip or 0.12, p.lobes or 5, p.lobe or 0.12
+	local pinch, curl = p.pinch or 0, p.curl or 0
 	local r = base * (1 - v) + tip * v + (1 - 0.5 * (base + tip)) * math.sin(math.pi * v) ^ 0.9
-	return r * (1 + lobe * math.sin(lobes * u * TAU + (p.seed or 0)) * v)
+	if pinch ~= 0 then
+		r *= 1 - pinch * math.sin(math.pi * v) * (1 - v)
+	end
+	r *= 1 + lobe * math.sin(lobes * u * TAU + (p.seed or 0)) * v
+	if curl ~= 0 then
+		r *= 1 + 0.15 * math.abs(curl) * v * v
+	end
+	return r
 end
 
 -- a crown of sharp blades round the axis (an anime aura's strands): the player's spikeGrids, same rule
@@ -223,6 +231,8 @@ local function spikeGrids(p: any): { Grid }
 	local R, sp, h0, h1 = p.radius or 1.4, p.spread or 0.4, p.h0 or 3, p.h1 or 7
 	local lean, W, rings, sd = p.lean or 0.5, p.width or 0.35, math.max(1, p.rings or 4), p.seed or 0
 	local cross = if p.cross == nil then 1 else p.cross
+	local curve, twist, cup = p.curve or 0, p.twist or 0, p.cup or 0
+	local cols = if cup > 0 then 2 else 1
 	local function h(i: number): number
 		local x = math.sin(i * 12.9898 + sd * 78.233) * 43758.5453
 		return x - math.floor(x)
@@ -234,7 +244,8 @@ local function spikeGrids(p: any): { Grid }
 		local H = h0 + (h1 - h0) * h(4 * i + 2)
 		local w = W * (0.7 + 0.6 * h(4 * i + 3))
 		local ox, oz = math.cos(a), math.sin(a)
-		local planes: { { number } } = { { -oz, ox } }
+		local tx, tz = -oz, ox
+		local planes: { { number } } = { { tx, tz } }
 		if cross ~= 0 then
 			table.insert(planes, { ox, oz })
 		end
@@ -242,10 +253,23 @@ local function spikeGrids(p: any): { Grid }
 			local px, pz = pl[1], pl[2]
 			table.insert(
 				out,
-				grid(1, rings, function(u, v)
+				grid(cols, rings, function(u, v)
 					local o = r + lean * H * v ^ 1.5
-					local sw = (u - 0.5) * w * (1 - v) ^ 0.9 * math.min(1, v / 0.18 + 0.15) -- thin root, widest low, a point
-					return Vector3.new(ox * o + px * sw, H * v, oz * o + pz * sw)
+					local wv = w * (1 - v) ^ 0.9 * math.min(1, v / 0.18 + 0.15) -- thin root, widest low, a point
+					local sw = (u - 0.5) * wv
+					local rx, rz = px, pz
+					if twist ~= 0 then
+						local rot = twist * v
+						local cr, sr = math.cos(rot), math.sin(rot)
+						rx, rz = px * cr - pz * sr, px * sr + pz * cr
+					end
+					local tanShift = if curve ~= 0 then curve * H * v ^ 1.8 else 0
+					local ridge = if cup > 0 then cup * wv * (1 - math.abs(2 * u - 1)) else 0
+					return Vector3.new(
+						ox * o + tx * tanShift + rx * sw + rz * ridge,
+						H * v,
+						oz * o + tz * tanShift + rz * sw - rx * ridge
+					)
 				end)
 			)
 		end
@@ -464,9 +488,20 @@ local SHAPES: { [string]: (p: any) -> any } = {
 	flame = function(p)
 		local R, h, tu, tv = p.radius or 1, p.height or 2, p.tiles or 2, p.vtiles or 1
 		local tw = math.rad(p.twist or 0) -- twist: degrees the shell turns from feet to tip (a fire whirl's helix)
+		local jagged, curl = p.jagged or 0, p.curl or 0
+		local lobes, sd = p.lobes or 5, p.seed or 0
 		return grid(p.segments or 40, p.rings or 16, function(u, v)
-			local r, a = R * flameRadius(p, u, v), u * TAU + tw * v
-			return Vector3.new(math.cos(a) * r, v * h, math.sin(a) * r)
+			local r = R * flameRadius(p, u, v)
+			local a = u * TAU + tw * v + curl * v * v
+			local y = v * h
+			if jagged ~= 0 then
+				local hMod = 1
+					+ jagged
+						* (0.6 * math.sin(lobes * u * TAU + sd) + 0.4 * math.sin((lobes * 2 - 1) * u * TAU + sd * 1.7))
+						* v ^ 1.4
+				y = h * v * hMod
+			end
+			return Vector3.new(math.cos(a) * r, y, math.sin(a) * r)
 		end, function(u, v)
 			return Vector2.new(u * tu, -v * tv) -- Roblox's v runs DOWN the image (three.js: up): flipped, see FLIP_V
 		end)
@@ -475,9 +510,11 @@ local SHAPES: { [string]: (p: any) -> any } = {
 	tongue = function(p)
 		local R, h, span = p.radius or 1, p.height or 2, math.rad(p.arc or 40)
 		local taper, lean = p.taper or 0.7, p.lean or 0
+		local curl, cup = p.curl or 0, p.cup or 0
 		return grid(p.segments or 8, p.rings or 12, function(u, v)
-			local a = (u - 0.5) * span * (1 - taper * v)
-			local r = R + lean * v * v
+			local a = (u - 0.5) * span * (1 - taper * v) + curl * 0.5 * v * v
+			local width = R * span * (1 - taper * v)
+			local r = R + lean * v * v + curl * 0.35 * v * v * h + cup * (1 - math.abs(2 * u - 1)) * width
 			return Vector3.new(math.sin(a) * r, v * h, -math.cos(a) * r)
 		end, function(u, v)
 			return Vector2.new(u, -v)
@@ -1395,5 +1432,8 @@ function VfxMesh.sheet(cols: number, rows: number, reach: number, critical: bool
 	end
 	return kept, nil
 end
+
+VfxMesh.flameRadius = flameRadius
+VfxMesh._shapes = SHAPES
 
 return VfxMesh

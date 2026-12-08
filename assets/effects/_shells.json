@@ -451,6 +451,60 @@
       "obj": "build/shells/wing_feather_fan.obj",
       "glb": "build/shells/wing_feather_fan.glb",
       "fbx": "build/shells/wing_feather_fan.fbx"
+    },
+    "flame_lick_crown": {
+      "name": "flame_lick_crown",
+      "file": "build/shells/flame_lick_crown.obj",
+      "assetId": "",
+      "tris": 1568,
+      "verts": 525,
+      "native": [
+        1.5823,
+        2.1487,
+        1.5239
+      ],
+      "uvScrollAxis": "v",
+      "doubleSided": true,
+      "pivot": "base",
+      "obj": "build/shells/flame_lick_crown.obj",
+      "glb": "build/shells/flame_lick_crown.glb",
+      "fbx": "build/shells/flame_lick_crown.fbx"
+    },
+    "slash_smear_ribbon": {
+      "name": "slash_smear_ribbon",
+      "file": "build/shells/slash_smear_ribbon.obj",
+      "assetId": "",
+      "tris": 704,
+      "verts": 225,
+      "native": [
+        2.443,
+        0.2654,
+        1.8147
+      ],
+      "uvScrollAxis": "u",
+      "doubleSided": true,
+      "pivot": "center",
+      "obj": "build/shells/slash_smear_ribbon.obj",
+      "glb": "build/shells/slash_smear_ribbon.glb",
+      "fbx": "build/shells/slash_smear_ribbon.fbx"
+    },
+    "rift_curtain_tear": {
+      "name": "rift_curtain_tear",
+      "file": "build/shells/rift_curtain_tear.obj",
+      "assetId": "",
+      "tris": 1152,
+      "verts": 333,
+      "native": [
+        1.6373,
+        2.52,
+        0.4273
+      ],
+      "uvScrollAxis": "v",
+      "doubleSided": true,
+      "pivot": "center",
+      "obj": "build/shells/rift_curtain_tear.obj",
+      "glb": "build/shells/rift_curtain_tear.glb",
+      "fbx": "build/shells/rift_curtain_tear.fbx"
     }
   }
 }

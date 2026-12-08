@@ -1058,6 +1058,246 @@ def lint_no_unwanted_explosion(p, rule=None):
 LINTS["no_unwanted_explosion"] = lint_no_unwanted_explosion
 
 
+def _min_transparency(v):
+    """Return the lowest numeric transparency value reached across a constant, curve, or {from, to} dict."""
+    if isinstance(v, (int, float)) and not isinstance(v, bool):
+        return float(v)
+    if is_keys(v):
+        vals = [float(kp[1]) for kp in v if isinstance(kp[1], (int, float)) and not isinstance(kp[1], bool)]
+        return min(vals) if vals else 0.0
+    if isinstance(v, dict):
+        vals = [float(v[k]) for k in ("from", "to") if isinstance(v.get(k), (int, float)) and not isinstance(v.get(k), bool)]
+        return min(vals) if vals else 0.0
+    return 0.0
+
+
+def _max_scale_dim(v):
+    """Return the largest scalar scale dimension reached across a number, vector, curve, or {from, to} dict."""
+    if isinstance(v, (int, float)) and not isinstance(v, bool):
+        return abs(float(v))
+    if isinstance(v, list):
+        if is_keys(v):
+            return max((_max_scale_dim(kp[1]) for kp in v), default=1.0)
+        vals = [abs(float(x)) for x in v if isinstance(x, (int, float)) and not isinstance(x, bool)]
+        return max(vals) if vals else 1.0
+    if isinstance(v, dict):
+        vals = [_max_scale_dim(v[k]) for k in ("from", "to") if k in v]
+        return max(vals) if vals else 1.0
+    return 1.0
+
+
+def _png_border_alpha(tex_key, grid=4):
+    """Return mean outer-border alpha of cell 0 in build/textures/<tex_key>.png, or None if unavailable."""
+    png_path = os.path.join("build", "textures", f"{tex_key}.png")
+    if not os.path.isfile(png_path):
+        return None
+    try:
+        from PIL import Image
+        import numpy as np
+        with Image.open(png_path) as im:
+            rgba = np.asarray(im.convert("RGBA"), dtype=np.float64)
+        h, w = rgba.shape[:2]
+        g = max(1, int(grid or 1))
+        ch, cw = max(1, h // g), max(1, w // g)
+        cell0 = rgba[:ch, :cw, 3] / 255.0
+        border = np.concatenate([cell0[0, :], cell0[-1, :], cell0[:, 0], cell0[:, -1]])
+        return float(border.mean())
+    except Exception:  # noqa: BLE001
+        return None
+
+
+def _seq_doc(seq_name):
+    if not isinstance(seq_name, str) or not seq_name:
+        return None
+    p = os.path.join(EFFECTS, "seq", f"{seq_name}.json")
+    try:
+        return json.load(open(p, encoding="utf-8"))
+    except (OSError, ValueError):
+        return None
+
+
+def lint_plain_square_dissolve_card(p, rule=None):
+    """Reject mesh cards/disc using a recipe='dissolve' texture baked from='plain' with no organic silhouette mask."""
+    found = []
+    for l in p.get("layers") or []:
+        if not isinstance(l, dict) or l.get("kind") != "mesh":
+            continue
+        shape = str(l.get("shape") or "").strip().lower()
+        if shape not in ("cards", "disc"):
+            continue
+        tex = l.get("texture")
+        if not isinstance(tex, str) or not tex:
+            continue
+        sp = texture_spec(tex)
+        if not isinstance(sp, dict) or sp.get("recipe") != "dissolve":
+            continue
+        diss = sp.get("dissolve") if isinstance(sp.get("dissolve"), dict) else {}
+        src_from = str(sp.get("from") or "").strip().lower()
+        mask = str(diss.get("mask") or "").strip().lower()
+        has_mask = bool(mask) and mask != "none"
+        if src_from == "plain" and not has_mask:
+            found.append(
+                f"{l.get('name', '?')}: mesh '{shape}' uses dissolve texture '{tex}' baked from 'plain' "
+                "with no organic mask (draws a hard rectangular card box)"
+            )
+            continue
+        if not has_mask:
+            b_alpha = _png_border_alpha(tex, grid=sp.get("grid") or 4)
+            if b_alpha is not None and b_alpha > 0.15:
+                found.append(
+                    f"{l.get('name', '?')}: mesh '{shape}' uses dissolve texture '{tex}' with opaque outer border "
+                    f"(alpha={b_alpha:.2f} > 0.15) and no organic silhouette mask"
+                )
+    return found
+
+
+def lint_opaque_haze_blob(p, rule=None):
+    """Reject haze host layers with low transparency (< 0.82, or < 0.85 on large sphere/Ball/dome).
+
+    Handles both authored presets (layer carries `haze`) and expanded presets (VfxTech strips `haze`
+    from `<host>` and emits a sibling `<host>_haze` Glass refraction shell).
+    """
+    found = []
+    min_default = float((rule or {}).get("min_transparency", 0.82))
+    min_dome = float((rule or {}).get("min_dome_transparency", 0.85))
+    min_dome_scale = float((rule or {}).get("min_dome_scale", 3.0))
+    layers = [l for l in (p.get("layers") or []) if isinstance(l, dict)]
+    by_name = {str(l.get("name") or ""): l for l in layers if l.get("name")}
+    haze_hosts = []
+    seen = set()
+    for l in layers:
+        lname = str(l.get("name") or "")
+        if l.get("haze") and lname not in seen:
+            seen.add(lname)
+            haze_hosts.append(l)
+        m = re.match(r"^(.*)_haze$", lname)
+        if m:
+            host = by_name.get(m.group(1))
+            if host is not None and m.group(1) not in seen:
+                seen.add(m.group(1))
+                haze_hosts.append(host)
+    for l in haze_hosts:
+        lname = str(l.get("name") or "?")
+        shape = str(l.get("shape") or "").strip().lower()
+        min_tr = _min_transparency(l.get("transparency", 0.0))
+        max_sc = _max_scale_dim(l.get("scale", 1.0))
+        if shape in ("sphere", "ball", "dome") and max_sc >= min_dome_scale:
+            if min_tr < min_dome:
+                found.append(
+                    f"{lname}: large haze '{l.get('shape')}' (scale {max_sc:.1f}) has min transparency {min_tr:.2f} "
+                    f"< {min_dome:.2f} (reads as an opaque tinted egg instead of refractive shimmer)"
+                )
+        elif min_tr < min_default:
+            found.append(
+                f"{lname}: haze layer has min transparency {min_tr:.2f} < {min_default:.2f} "
+                "(keep haze host shells near-invisible >= 0.85-0.94)"
+            )
+    return found
+
+
+def _png_corner_alpha(tex_key, grid=1):
+    """Return mean alpha of the 4 outer corners (r > 0.92 from cell center) of cell 0, or None if unavailable."""
+    png_path = os.path.join("build", "textures", f"{tex_key}.png")
+    if not os.path.isfile(png_path):
+        return None
+    try:
+        from PIL import Image
+        import numpy as np
+        with Image.open(png_path) as im:
+            rgba = np.asarray(im.convert("RGBA"), dtype=np.float64)
+        h, w = rgba.shape[:2]
+        g = max(1, int(grid or 1))
+        ch, cw = max(1, h // g), max(1, w // g)
+        cell0 = rgba[:ch, :cw, 3] / 255.0
+        yy, xx = np.mgrid[0:ch, 0:cw].astype(np.float64)
+        nx = (xx - (cw - 1) * 0.5) / max(cw * 0.5, 1.0)
+        ny = (yy - (ch - 1) * 0.5) / max(ch * 0.5, 1.0)
+        corners = (nx * nx + ny * ny) >= (0.92 * 0.92)
+        return float(cell0[corners].mean()) if corners.any() else None
+    except Exception:  # noqa: BLE001
+        return None
+
+
+def lint_square_water_tile(p, rule=None):
+    """Reject square-grid water.py seq rendered opaque without --shape disc or radial-feathered alpha texture."""
+    found = []
+    for l in p.get("layers") or []:
+        if not isinstance(l, dict) or l.get("kind") != "mesh" or l.get("shape") != "seq":
+            continue
+        params = l.get("params") if isinstance(l.get("params"), dict) else {}
+        seq_name = params.get("seq")
+        if not isinstance(seq_name, str) or not seq_name:
+            continue
+        sd = _seq_doc(seq_name)
+        args = sd.get("args") if isinstance(sd, dict) and isinstance(sd.get("args"), dict) else {}
+        is_water = (
+            seq_name.startswith(("tidal_bore", "pond_rain"))
+            or (isinstance(sd, dict) and (sd.get("sim") == "water" or sd.get("kind") == "water"
+                or ("depth" in args and "damp" in args and "repose" not in args)))
+        )
+        if not is_water:
+            continue
+        if str(args.get("shape") or "").strip().lower() == "disc":
+            continue
+        mat = mesh_material(l)
+        min_tr = _min_transparency(l.get("transparency", 0.0))
+        if mat == "Glass" or min_tr >= 0.20:
+            continue
+        tex = str(l.get("texture") or "").strip()
+        tex_l = tex.lower()
+        sp = texture_spec(tex) if tex else None
+        sp_meta = json.dumps(sp).lower() if isinstance(sp, dict) else ""
+        has_radial_feather = (
+            "disc" in tex_l
+            or "radial" in tex_l
+            or (isinstance(sp, dict) and (
+                str((sp.get("post") or {}).get("mask") or "").lower() in ("radial", "disc", "vignette")
+                or '"radial_feather": true' in sp_meta
+            ))
+        )
+        if not has_radial_feather:
+            found.append(
+                f"{l.get('name', '?')}: square water seq '{seq_name}' rendered opaque ({mat}, min_tr={min_tr:.2f}) "
+                "without --shape disc or radial-feathered alpha texture (reads as a hard floating tank)"
+            )
+    return found
+
+
+def lint_mismatched_cloth_skin(p, rule=None):
+    """Reject cloth.py seq layers skinned with hard-framed geometric/prism/HUD/magic-circle textures."""
+    found = []
+    for l in p.get("layers") or []:
+        if not isinstance(l, dict) or l.get("kind") != "mesh" or l.get("shape") != "seq":
+            continue
+        params = l.get("params") if isinstance(l.get("params"), dict) else {}
+        seq_name = params.get("seq")
+        if not isinstance(seq_name, str) or not seq_name:
+            continue
+        sd = _seq_doc(seq_name)
+        args = sd.get("args") if isinstance(sd, dict) and isinstance(sd.get("args"), dict) else {}
+        sn_l = seq_name.lower()
+        is_cloth = (
+            any(tok in sn_l for tok in ("cloth", "banner", "veil", "flag"))
+            or (isinstance(sd, dict) and (sd.get("sim") == "cloth" or ("pin" in args and "stiff" not in args)))
+        )
+        if not is_cloth:
+            continue
+        tex = str(l.get("texture") or "").strip()
+        tl = tex.lower()
+        if tl == "dimension_rift_mirror" or tl.startswith("cyber_") or tl.startswith("magic_circle"):
+            found.append(
+                f"{l.get('name', '?')}: cloth seq '{seq_name}' skinned with hard-framed geometric texture '{tex}' "
+                "(use a woven or feathered cloth texture instead)"
+            )
+    return found
+
+
+LINTS["plain_square_dissolve_card"] = lint_plain_square_dissolve_card
+LINTS["opaque_haze_blob"] = lint_opaque_haze_blob
+LINTS["square_water_tile"] = lint_square_water_tile
+LINTS["mismatched_cloth_skin"] = lint_mismatched_cloth_skin
+
+
 def lint_realistic_pbr_style(p, rule=None):
     """Style-aware check for art_style == 'realistic_pbr': guard against excessive Neon meshes (>= 40%) or magic_circle_* textures."""
     if str(p.get("art_style") or "").lower() != "realistic_pbr":
@@ -1325,9 +1565,131 @@ def round_(name, force=False):
                sheet=sheet, failed=failed)
 
 
+def _find_craft_report(name, explicit_path=None):
+    candidates = [explicit_path] if explicit_path else []
+    candidates += [
+        os.path.join("build", "vfx", "showcase", name, f"{name}_craft_report.json"),
+        os.path.join("build", "vfx", name, f"{name}_craft_report.json"),
+        os.path.join("build", "vfx", "booth", f"{name}_craft_report.json"),
+    ]
+    for cand in candidates:
+        if cand and os.path.isfile(cand):
+            try:
+                return cand, json.load(open(cand, encoding="utf-8"))
+            except (OSError, ValueError):
+                pass
+    return None, None
+
+
+def review_v3(name, craft_report_path=None):
+    """Creative Director v3 structured 5-axis visual craft summary + craft_report diagnostics."""
+    p, broken = lint_findings(name)
+    if p is None:
+        return out("fail", f"director review --v3: cannot load/expand {name}", f"lune run kit vfx expand {name}")
+    cr_path, cr = _find_craft_report(name, craft_report_path)
+    broken_rules = {f["rule"]: f for f in broken}
+    cr_checks = {c["name"]: c for c in ((cr or {}).get("checks") or [])}
+
+    def _axis(axis_id, title, lint_ids, craft_ids, default_prompt):
+        issues = [f"[lint:{rid}] {broken_rules[rid]['problem']}" for rid in lint_ids if rid in broken_rules]
+        for cid in craft_ids:
+            chk = cr_checks.get(cid)
+            if chk and not chk.get("ok"):
+                issues.append(f"[craft:{cid}] {json.dumps(chk)[:160]}")
+            elif chk and chk.get("warnings"):
+                issues.append(f"[craft:{cid}:warn] {chk['warnings'][0]}")
+        status = "fail" if issues else ("pending_visual" if cr is None else "pass_auto_pending_eye")
+        return {"id": axis_id, "title": title, "status": status, "issues": issues, "eye_check": default_prompt}
+
+    rubric = [
+        _axis(
+            "silhouette_and_edge_feathering",
+            "1. Silhouette & Edge Feathering",
+            ("plain-square-dissolve-card", "square-water-tile", "ground-plate", "no-unwanted-explosion"),
+            ("hard_rect_edge",),
+            "Inspect 1:1 details PNG: zero hard rectangular card boxes, zero flat floating tank edges.",
+        ),
+        _axis(
+            "material_and_shading_realism",
+            "2. Material & Shading Realism",
+            ("opaque-haze-blob", "mismatched-cloth-skin", "untextured-solid-mesh", "untextured-neon-mesh", "realistic-pbr-style"),
+            ("opaque_smooth_blob",),
+            "Inspect folds/Fresnel/specular: real fabric creases, clear refractive Glass/haze, zero opaque eggs.",
+        ),
+        _axis(
+            "motion_and_beat_evolution",
+            "3. Motion & Beat Evolution",
+            ("thin-stack", "frames-need-shapes", "cut-frames-need-arc"),
+            ("beat_evolution",),
+            "Verify Beat 1 -> 2 -> 3 -> 4 silhouette transformation flows organically with zero frozen cards.",
+        ),
+        _axis(
+            "subject_world_grounding",
+            "4. Subject & World Grounding",
+            ("glow-decal-light-ground", "light-paints-plate", "neon-band-light-ground"),
+            ("floating_island_check",),
+            "Confirm cloth drapes cleanly over body/floor, decals sit flush, and elements connect to anchor.",
+        ),
+        _axis(
+            "concept_fidelity",
+            "5. Concept Fidelity",
+            ("no-unwanted-explosion",),
+            (),
+            "Confirm the render unmistakably reads as the intended phenomenon at a glance in Night & Daylight.",
+        ),
+    ]
+    failed_axes = [ax["id"] for ax in rubric if ax["status"] == "fail"]
+    os.makedirs(os.path.join("build", "vfx", "director"), exist_ok=True)
+    critique_path = os.path.join("build", "vfx", "director", f"{name}.critique.json")
+    critique_doc = {
+        "schema": 1,
+        "preset": name,
+        "vfx_category": p.get("vfx_category"),
+        "craft_report": cr_path.replace(os.sep, "/") if cr_path else None,
+        "craft_metrics": (cr or {}).get("metrics"),
+        "lint_findings": broken,
+        "rubric": rubric,
+        "failed_axes": failed_axes,
+    }
+    with open(critique_path, "w", encoding="utf-8", newline="\n") as fh:
+        json.dump(critique_doc, fh, indent=2)
+        fh.write("\n")
+
+    md_lines = [
+        f"# Director v3 Visual Craft Critique — {name}",
+        "",
+        f"- Category: `{p.get('vfx_category') or 'unspecified'}`",
+        f"- Craft report: `{cr_path.replace(os.sep, '/') if cr_path else 'none (run showcase.py first)'}`",
+        f"- Taste lint findings: `{len(broken)}`",
+        "",
+        "## 5-Axis Visual Craft Rubric",
+    ]
+    for ax in rubric:
+        md_lines.append(f"- **{ax['title']}** (`{ax['status']}`): {ax['eye_check']}")
+        for iss in ax["issues"]:
+            md_lines.append(f"  - DEFECT: {iss}")
+    md_path = os.path.join("build", "vfx", "director", f"{name}.review.md")
+    with open(md_path, "w", encoding="utf-8", newline="\n") as fh:
+        fh.write("\n".join(md_lines) + "\n")
+
+    ok = len(failed_axes) == 0 and (cr is None or cr.get("status") == "pass")
+    return out(
+        "pass" if ok else "warn",
+        f"director review --v3 {name}: {len(failed_axes)}/5 failed axis(es), {len(broken)} lint finding(s)"
+        + (f", craft_gate={cr.get('status')}" if cr else ", no craft_report yet"),
+        "fix every failed axis, re-run showcase.py, and visually inspect <preset>_details_1to1.png" if not ok else f"visually inspect <preset>_details_1to1.png against {md_path.replace(os.sep, '/')}",
+        rubric=rubric,
+        failed_axes=failed_axes,
+        findings=broken,
+        craft_report=cr,
+        review=md_path.replace(os.sep, "/"),
+        critique=critique_path.replace(os.sep, "/"),
+    )
+
+
 def main(argv):
     if not argv:
-        return out("fail", "director: learn | coverage | suggest [--count N] | new <name> --idea \"...\" | check <name> | lint <name> | calibrate | bisect <name> <check> [--view v] | round <name> [--force] | review <name>", "lune run kit vfx director learn")
+        return out("fail", "director: learn | coverage | suggest [--count N] | new <name> --idea \"...\" | check <name> | lint <name> | calibrate | bisect <name> <check> [--view v] | round <name> [--force] | review [--v3] <name>", "lune run kit vfx director learn")
     cmd, rest = argv[0], argv[1:]
     if cmd == "learn":
         return learn()
@@ -1351,7 +1713,12 @@ def main(argv):
     if cmd == "round":
         return round_(rest[0] if rest else "", "--force" in rest)
     if cmd == "review":
-        return review(rest[0] if rest else "")
+        v3 = "--v3" in rest
+        cr_path = rest[rest.index("--craft-report") + 1] if "--craft-report" in rest and rest.index("--craft-report") + 1 < len(rest) else None
+        skip_vals = {cr_path} if cr_path else set()
+        pos = [a for a in rest if not a.startswith("--") and a not in skip_vals]
+        target = pos[0] if pos else ""
+        return review_v3(target, craft_report_path=cr_path) if v3 else review(target)
     return out("fail", f"director: unknown command {cmd}", "lune run kit vfx director learn")
 
 

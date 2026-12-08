@@ -42,19 +42,22 @@ EXPECTED_SHELLS = (
     "portal_rift_tear",
     "shield_hex_dome",
     "wing_feather_fan",
+    "flame_lick_crown",
+    "slash_smear_ribbon",
+    "rift_curtain_tear",
 )
 
 
 class TestShellLibrary(unittest.TestCase):
-    def test_build_and_verify_all_25_canonical_shells(self):
-        self.assertEqual(len(EXPECTED_SHELLS), 25)
+    def test_build_and_verify_all_28_canonical_shells(self):
+        self.assertEqual(len(EXPECTED_SHELLS), 28)
         self.assertEqual(tuple(SL.SHELL_DEFS.keys()), EXPECTED_SHELLS)
         with tempfile.TemporaryDirectory() as tmp:
             out_dir = os.path.join(tmp, "shells")
             reg_path = os.path.join(tmp, "_shells.json")
             res = SL.build_shells(out_dir=out_dir, registry_path=reg_path)
             self.assertEqual(res["status"], "pass", res)
-            self.assertEqual(len(res["shells"]), 25)
+            self.assertEqual(len(res["shells"]), 28)
 
             ver = SL.verify_registry(registry_path=reg_path)
             self.assertEqual(ver["status"], "pass", ver)
@@ -135,8 +138,8 @@ class TestShellLibrary(unittest.TestCase):
 
             res = SL.generate_all(out_dir=out_dir, registry_path=reg_path, formats=("obj", "glb", "fbx"), use_blender=False)
             self.assertEqual(res["status"], "pass", res)
-            self.assertEqual(len(res["glb_exported"]), 25)
-            self.assertEqual(len(res["fbx_exported"]), 25)
+            self.assertEqual(len(res["glb_exported"]), 28)
+            self.assertEqual(len(res["fbx_exported"]), 28)
 
             ver = SL.verify_registry(registry_path=reg_path)
             self.assertEqual(ver["status"], "pass", ver)
@@ -188,7 +191,7 @@ class TestShellLibrary(unittest.TestCase):
 
             model = RM.emit_rojo_shell_model(reg_path, out_path=model_path, require_all_canonical=True)
             rep = RM.verify_shell_ids(model)
-            self.assertEqual(rep["uploaded_count"], 25)
+            self.assertEqual(rep["uploaded_count"], 28)
             self.assertEqual(rep["missing_ids"], [])
             # Verify Rojo 7 schema: Attributes is a sibling of Properties, not nested inside Properties
             for ch in model["Children"]:

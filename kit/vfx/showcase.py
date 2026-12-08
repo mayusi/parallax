@@ -36,7 +36,9 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 if HERE not in sys.path:
     sys.path.insert(0, HERE)
 
+import craft_gate as CG  # noqa: E402
 import gif_showcase as GS  # noqa: E402
+import judge as JG  # noqa: E402
 import look_gate as LG  # noqa: E402
 import parity_gate as PG  # noqa: E402
 
@@ -826,6 +828,58 @@ def record_views(
     }
 
 
+def build_details_1to1(
+    frames_dir: str,
+    preset_doc: dict[str, Any],
+    out_path: str,
+    view: str = "hero",
+    fps: float = 24.0,
+    cell: int = 640,
+) -> dict[str, Any]:
+    """Compose a 2x2 1:1 zoomed detail crop sheet of the 4 key beats using judge.detail_crop."""
+    fmap = GS._collect_view_frames(frames_dir, view)
+    if not fmap:
+        return {"ok": False, "error": f"no {view}_NNN frames in {frames_dir}"}
+    indices = sorted(fmap)
+    n = len(indices)
+    fracs = (("BEAT 1 (20%)", 0.20), ("BEAT 2 (45%)", 0.45), ("BEAT 3 (70%)", 0.70), ("BEAT 4 (90%)", 0.90))
+    picks: list[tuple[str, float, str]] = []
+    for lbl, f in fracs:
+        idx = indices[max(0, min(n - 1, int(round(f * (n - 1)))))]
+        t_s = max(0.0, (idx - 1) / max(fps, 1.0))
+        picks.append((lbl, t_s, fmap[idx]))
+
+    pad = 8
+    tile_w = int(cell)
+    tile_h = int(round(tile_w * 9 / 16))
+    canvas = Image.new("RGB", (tile_w * 2 + pad * 3, tile_h * 2 + pad * 3), (12, 13, 18))
+    draw = ImageDraw.Draw(canvas, "RGBA")
+    font = GS._load_font(max(14, tile_w // 38))
+
+    with tempfile.TemporaryDirectory(prefix="vfx_detail1to1_") as tmp:
+        for i, (lbl, t_s, src_path) in enumerate(picks):
+            dst = os.path.join(tmp, f"d_{i}.png")
+            cropped_name = JG.detail_crop(src_path, dst, size=tile_w)
+            crop_path = os.path.join(tmp, cropped_name) if cropped_name else src_path
+            with Image.open(crop_path) as im:
+                rgb = im.convert("RGB")
+                k = min(tile_w / max(rgb.width, 1), tile_h / max(rgb.height, 1))
+                res = rgb.resize((max(1, int(round(rgb.width * k))), max(1, int(round(rgb.height * k)))), Image.Resampling.LANCZOS)
+            col, row = i % 2, i // 2
+            x0 = pad + col * (tile_w + pad)
+            y0 = pad + row * (tile_h + pad)
+            canvas.paste(res, (x0 + (tile_w - res.width) // 2, y0 + (tile_h - res.height) // 2))
+            tag = f"{lbl}  t={t_s:.2f}s (1:1 ZOOM)"
+            bbox = draw.textbbox((0, 0), tag, font=font)
+            tw, th = bbox[2] - bbox[0], bbox[3] - bbox[1]
+            draw.rounded_rectangle([x0 + 8, y0 + 8, x0 + tw + 22, y0 + th + 18], radius=5, fill=(10, 12, 18, 200), outline=(235, 240, 255, 110), width=1)
+            draw.text((x0 + 15, y0 + 12), tag, fill=(245, 248, 255, 255), font=font)
+
+    os.makedirs(os.path.dirname(os.path.abspath(out_path)), exist_ok=True)
+    canvas.save(out_path, format="PNG")
+    return {"ok": True, "out": out_path.replace("\\", "/"), "width": canvas.width, "height": canvas.height}
+
+
 def run_showcase(
     preset_arg: str | None,
     port: int = 8111,
@@ -837,6 +891,7 @@ def run_showcase(
     effects_dir: str = os.path.join("assets", "effects"),
     booth_dir: str = os.path.join("build", "vfx", "booth"),
     skies: list[str] | None = None,
+    craft_gate: bool = True,
 ) -> dict[str, Any]:
     """Run full 4-POV showcase build + gate verification for one preset (and optional 2x2 banner)."""
     if not preset_arg:
@@ -926,7 +981,7 @@ def run_showcase(
     if raw_booth:
         exp_booth = expanded_preset.setdefault("booth", {})
         if isinstance(exp_booth, dict):
-            for key in ("stage", "targetPos"):
+            for key in ("stage", "targetPos", "actorAnim", "animTimes"):
                 if key in raw_booth and key not in exp_booth:
                     exp_booth[key] = raw_booth[key]
 
@@ -992,8 +1047,42 @@ def run_showcase(
             "outputs": outputs,
         }
 
-    # 4. Generate animated GIFs, 4-POV peak PNG, and 4-beat hero showcase PNG
+    # 3b. Creative Director v3 Craft Gate + 1:1 zoomed details sheet (always emitted for inspection)
     primary_view = "hero" if "hero" in views else views[0]
+    craft_report_path = os.path.join(target_out, f"{preset_name}_craft_report.json")
+    cg_res = CG.evaluate(
+        expanded_preset,
+        frames_dir=frames_dir,
+        view=primary_view,
+        fps=float(fps),
+        report_out=craft_report_path,
+    )
+    outputs["craft_report"] = craft_report_path.replace("\\", "/")
+    details_1to1_path = os.path.join(target_out, f"{preset_name}_details_1to1.png")
+    det_res = build_details_1to1(frames_dir, expanded_preset, details_1to1_path, view=primary_view, fps=float(fps))
+    if det_res.get("ok"):
+        outputs["details_1to1_png"] = det_res["out"]
+    cg_ok = (cg_res.get("status") == "pass") or (not craft_gate)
+    gates["craft_gate"] = {
+        "ok": cg_ok,
+        "enforced": craft_gate,
+        "status": cg_res.get("status"),
+        "problems": cg_res.get("problems", []),
+        "warnings": cg_res.get("warnings", []),
+        "metrics": cg_res.get("metrics", {}),
+    }
+    if craft_gate and cg_res.get("status") != "pass":
+        return {
+            "schema": 1,
+            "status": "fail",
+            "preset": preset_name,
+            "summary": f"showcase {preset_name}: {cg_res.get('summary')}",
+            "gates": gates,
+            "pov_metrics": pov_metrics,
+            "outputs": outputs,
+        }
+
+    # 4. Generate animated GIFs, 4-POV peak PNG, and 4-beat hero showcase PNG
     hero_gif_path = os.path.join(target_out, f"{preset_name}_hero.gif")
     hero_gif_res = GS.build_single_gif(frames_dir, view=primary_view, out_path=hero_gif_path, width=720, fps=20.0)
     if hero_gif_res.get("status") != "pass":
@@ -1151,6 +1240,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--banner", default=None, help="Optional comma-separated 4 presets/images for a 2x2 pack banner PNG")
     parser.add_argument("--effects", default=os.path.join("assets", "effects"), help="Effects folder (default: assets/effects)")
     parser.add_argument("--booth", default=os.path.join("build", "vfx", "booth"), help="Booth frames folder (default: build/vfx/booth)")
+    parser.add_argument("--no-craft-gate", action="store_true", help="Report craft_gate metrics without blocking showcase build (legacy comparison)")
     ns = parser.parse_args(argv)
 
     banner_items = [s.strip() for s in ns.banner.split(",") if s.strip()] if ns.banner else None
@@ -1166,6 +1256,7 @@ def main(argv: list[str] | None = None) -> int:
         effects_dir=ns.effects,
         booth_dir=ns.booth,
         skies=sky_items,
+        craft_gate=not ns.no_craft_gate,
     )
     print(json.dumps(res))
     return 0 if res.get("status") == "pass" else 1

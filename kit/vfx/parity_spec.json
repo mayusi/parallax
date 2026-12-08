@@ -60,6 +60,7 @@
     "sandwich_vanish",
     "spin_lock"
   ],
+  "booth_anim_times_len": 4,
   "banned_features": {
     "mesh.erode": "Roblox ignores per-vertex alpha on runtime meshes; use a baked dissolve flipbook via kit/vfx/dissolve.py instead.",
     "mesh.seq_pivot_base": "Use pivot: \"origin\" on mesh sequences so Roblox MeshPart bounds match the browser player.",
