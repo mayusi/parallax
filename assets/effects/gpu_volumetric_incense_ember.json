@@ -1,0 +1,1127 @@
+{
+ "version": 3,
+ "tier": "simple",
+ "mode": "burst",
+ "vfx_category": "environmental",
+ "scale_tier": "medium",
+ "art_style": "realistic_pbr",
+ "gameplay_role": "ambient_weather",
+ "duration": 3.2,
+ "hits": [
+  0.75,
+  1.85
+ ],
+ "about": "GPU Volumetric Incense Ember (medium 3.2s realistic PBR atmospheric temple brazier with ZERO explosions and 0% Neon): dark bronze/stone brazier beside the lone combat fighter radiates real RTX 5070 CUDA gpu_ember_fire hearth glow and self-shadowed gpu_incense_smoke rising through a full 8-angle view-dependent impostor ring (views 0..315 deg), wrapped in soft volumetric temple mist (world fog), warm flickering hearth lighting, slow curl-drifting embers, and quiet temple breeze & hearth crackle sound cues.",
+ "palette": {
+  "bronze_dark": [
+   56,
+   48,
+   42
+  ],
+  "bronze_patina": [
+   78,
+   62,
+   48
+  ],
+  "hearth_warm": [
+   248,
+   232,
+   204
+  ],
+  "ember_gold": [
+   248,
+   168,
+   24
+  ],
+  "ember_amber": [
+   236,
+   128,
+   20
+  ],
+  "ember_orange": [
+   222,
+   84,
+   18
+  ],
+  "ember_crimson": [
+   148,
+   32,
+   14
+  ],
+  "sandalwood_smoke": [
+   226,
+   186,
+   134
+  ],
+  "incense_ash": [
+   152,
+   124,
+   94
+  ],
+  "temple_dusk": [
+   64,
+   54,
+   50
+  ],
+  "temple_mist_slate": [
+   42,
+   46,
+   58
+  ]
+ },
+ "points": {
+  "brazier_base": [
+   2.8,
+   0.0,
+   2.2
+  ],
+  "brazier_bowl": [
+   2.8,
+   0.88,
+   2.2
+  ],
+  "brazier_hearth": [
+   2.8,
+   1.68,
+   2.2
+  ],
+  "brazier_hearth_fire": [
+   2.8,
+   2.45,
+   2.2
+  ],
+  "brazier_light": [
+   2.8,
+   3.1,
+   2.2
+  ],
+  "brazier_plume": [
+   2.8,
+   4.4,
+   2.2
+  ],
+  "brazier_plume_hi": [
+   3.0,
+   5.4,
+   2.0
+  ]
+ },
+ "beats": {
+  "hearth_kindle": 0.0,
+  "incense_plume_rise": 0.72,
+  "volumetric_temple_drift": 1.65,
+  "ember_calm_settle": 2.45
+ },
+ "booth": {
+  "scene": "bare",
+  "stage": "combat",
+  "sky": "night",
+  "ground": "Basalt",
+  "hideMarkers": true,
+  "views": [
+   "hero",
+   "side",
+   "front",
+   "top"
+  ],
+  "motion": {
+   "actor": false,
+   "weapon": false
+  },
+  "viewDefs": {
+   "hero": {
+    "pos": [
+     10.8,
+     5.2,
+     11.4
+    ],
+    "look": [
+     1.4,
+     3.0,
+     1.0
+    ],
+    "fov": 48
+   },
+   "side": {
+    "pos": [
+     14.5,
+     4.4,
+     1.0
+    ],
+    "look": [
+     1.4,
+     3.0,
+     1.0
+    ],
+    "fov": 48
+   },
+   "front": {
+    "pos": [
+     1.4,
+     4.4,
+     14.2
+    ],
+    "look": [
+     1.4,
+     3.0,
+     1.0
+    ],
+    "fov": 48
+   },
+   "top": {
+    "pos": [
+     1.4,
+     17.5,
+     5.5
+    ],
+    "look": [
+     1.4,
+     2.6,
+     1.0
+    ],
+    "fov": 50
+   }
+  }
+ },
+ "layers": [
+  {
+   "name": "sfx_temple_wind_ambience",
+   "kind": "sound",
+   "beat": "hearth_kindle",
+   "at": 0.05,
+   "sound": "temple_breeze_ambience",
+   "volume": 0.75,
+   "pitch": [
+    0.96,
+    1.04
+   ],
+   "point": [
+    2.8,
+    3.5,
+    2.2
+   ]
+  },
+  {
+   "name": "sfx_hearth_ember_crackle",
+   "kind": "sound",
+   "beat": "hearth_kindle",
+   "at": 0.28,
+   "sound": "brazier_hearth_crackle",
+   "volume": 0.85,
+   "pitch": [
+    0.94,
+    1.06
+   ],
+   "point": [
+    2.8,
+    1.8,
+    2.2
+   ]
+  },
+  {
+   "name": "sfx_incense_shimmer",
+   "kind": "sound",
+   "beat": "volumetric_temple_drift",
+   "at": 1.55,
+   "sound": "temple_incense_chime",
+   "volume": 0.65,
+   "pitch": [
+    0.98,
+    1.02
+   ],
+   "point": [
+    2.8,
+    4.5,
+    2.2
+   ]
+  },
+  {
+   "name": "b1_temple_mist_world",
+   "kind": "world",
+   "beat": "hearth_kindle",
+   "at": 0.02,
+   "life": 3.12,
+   "fog": [
+    [
+     0.0,
+     1.0
+    ],
+    [
+     0.22,
+     2.45
+    ],
+    [
+     0.82,
+     2.25
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ],
+   "fogColor": "temple_mist_slate",
+   "fogAmount": [
+    [
+     0.0,
+     0.0
+    ],
+    [
+     0.22,
+     0.34
+    ],
+    [
+     0.82,
+     0.3
+    ],
+    [
+     1.0,
+     0.0
+    ]
+   ],
+   "sun": [
+    [
+     0.0,
+     1.0
+    ],
+    [
+     0.15,
+     0.74
+    ],
+    [
+     0.84,
+     0.74
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ],
+   "ambient": [
+    [
+     0.0,
+     1.0
+    ],
+    [
+     0.15,
+     0.8
+    ],
+    [
+     0.84,
+     0.8
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ]
+  },
+  {
+   "name": "b1_temple_vignette_lens",
+   "kind": "lens",
+   "beat": "hearth_kindle",
+   "at": 0.02,
+   "life": 3.12,
+   "vignette": [
+    [
+     0.0,
+     0.0
+    ],
+    [
+     0.14,
+     0.46
+    ],
+    [
+     0.84,
+     0.44
+    ],
+    [
+     1.0,
+     0.0
+    ]
+   ]
+  },
+  {
+   "name": "b1_brazier_pedestal_base",
+   "kind": "mesh",
+   "beat": "hearth_kindle",
+   "at": 0.0,
+   "life": 3.16,
+   "point": "brazier_base",
+   "shape": "tube",
+   "params": {
+    "radiusBottom": 1.35,
+    "radiusTop": 0.85,
+    "height": 0.95,
+    "segments": 24
+   },
+   "material": "SmoothPlastic",
+   "texture": "sumi_dry_brush_stroke",
+   "surface": 1,
+   "color": "bronze_dark",
+   "glow": 0.0,
+   "reflectance": 0.35,
+   "roughness": 0.48,
+   "transparency": [
+    [
+     0.0,
+     0.4
+    ],
+    [
+     0.06,
+     0.0
+    ],
+    [
+     0.92,
+     0.0
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ]
+  },
+  {
+   "name": "b1_brazier_bowl_cup",
+   "kind": "mesh",
+   "beat": "hearth_kindle",
+   "at": 0.0,
+   "life": 3.16,
+   "point": "brazier_bowl",
+   "shape": "tube",
+   "params": {
+    "radiusBottom": 0.85,
+    "radiusTop": 1.65,
+    "height": 0.85,
+    "segments": 24
+   },
+   "material": "SmoothPlastic",
+   "texture": "sumi_dry_brush_stroke",
+   "surface": 1,
+   "color": "bronze_patina",
+   "glow": 0.0,
+   "reflectance": 0.42,
+   "roughness": 0.38,
+   "transparency": [
+    [
+     0.0,
+     0.4
+    ],
+    [
+     0.06,
+     0.0
+    ],
+    [
+     0.92,
+     0.0
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ]
+  },
+  {
+   "name": "b1_brazier_ember_bed",
+   "kind": "mesh",
+   "beat": "hearth_kindle",
+   "at": 0.0,
+   "life": 3.16,
+   "point": "brazier_hearth",
+   "shape": "disc",
+   "params": {
+    "segments": 24,
+    "rings": 3,
+    "planar": 1
+   },
+   "material": "SmoothPlastic",
+   "texture": "gpu_ember_fire",
+   "surface": 1,
+   "flipbook": {
+    "layout": "4x4",
+    "mode": "Loop",
+    "fps": 10
+   },
+   "color": "hearth_warm",
+   "glow": 0.72,
+   "scale": [
+    1.45,
+    1.0,
+    1.45
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.5
+    ],
+    [
+     0.08,
+     0.05
+    ],
+    [
+     0.9,
+     0.12
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ]
+  },
+  {
+   "name": "b2_gpu_ember_fire_cards",
+   "kind": "mesh",
+   "beat": "incense_plume_rise",
+   "at": 0.08,
+   "life": 2.9,
+   "point": "brazier_hearth_fire",
+   "shape": "cards",
+   "params": {
+    "count": 3,
+    "width": 2.5,
+    "height": 3.1
+   },
+   "material": "SmoothPlastic",
+   "texture": "gpu_ember_fire",
+   "surface": 1,
+   "flipbook": {
+    "layout": "4x4",
+    "mode": "Loop",
+    "fps": 12
+   },
+   "color": "hearth_warm",
+   "glow": 0.82,
+   "spin": [
+    0,
+    18,
+    0
+   ],
+   "scale": [
+    [
+     0.0,
+     [
+      0.75,
+      0.7,
+      0.75
+     ]
+    ],
+    [
+     0.15,
+     [
+      1.05,
+      1.05,
+      1.05
+     ]
+    ],
+    [
+     0.84,
+     [
+      1.0,
+      1.0,
+      1.0
+     ]
+    ],
+    [
+     1.0,
+     [
+      0.6,
+      0.55,
+      0.6
+     ]
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.65
+    ],
+    [
+     0.12,
+     0.12
+    ],
+    [
+     0.84,
+     0.18
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ]
+  },
+  {
+   "name": "b1_gpu_ember_fire_hearth_a",
+   "kind": "sprite",
+   "beat": "hearth_kindle",
+   "at": 0.04,
+   "count": 2,
+   "point": "brazier_hearth_fire",
+   "texture": "gpu_ember_fire",
+   "flipbook": {
+    "layout": "4x4",
+    "mode": "OneShot",
+    "fps": 12
+   },
+   "orientation": "FacingCameraWorldUp",
+   "lifetime": 1.7,
+   "speed": 0.25,
+   "spread": 14,
+   "size": [
+    [
+     0.0,
+     2.4
+    ],
+    [
+     0.42,
+     3.9
+    ],
+    [
+     1.0,
+     3.0
+    ]
+   ],
+   "color": "hearth_warm",
+   "transparency": [
+    [
+     0.0,
+     0.45
+    ],
+    [
+     0.16,
+     0.08
+    ],
+    [
+     0.8,
+     0.25
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ],
+   "lightEmission": 0.58,
+   "brightness": 1.25,
+   "groundLift": 1.2
+  },
+  {
+   "name": "b3_gpu_ember_fire_hearth_b",
+   "kind": "sprite",
+   "beat": "volumetric_temple_drift",
+   "at": 1.32,
+   "count": 2,
+   "point": "brazier_hearth_fire",
+   "texture": "gpu_ember_fire",
+   "flipbook": {
+    "layout": "4x4",
+    "mode": "OneShot",
+    "fps": 12
+   },
+   "orientation": "FacingCameraWorldUp",
+   "lifetime": 1.78,
+   "speed": 0.25,
+   "spread": 14,
+   "size": [
+    [
+     0.0,
+     2.6
+    ],
+    [
+     0.45,
+     4.0
+    ],
+    [
+     1.0,
+     2.6
+    ]
+   ],
+   "color": "hearth_warm",
+   "transparency": [
+    [
+     0.0,
+     0.45
+    ],
+    [
+     0.16,
+     0.08
+    ],
+    [
+     0.78,
+     0.28
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ],
+   "lightEmission": 0.58,
+   "brightness": 1.25,
+   "groundLift": 1.2
+  },
+  {
+   "name": "b2_gpu_incense_plume_a",
+   "kind": "sprite",
+   "beat": "incense_plume_rise",
+   "at": 0.12,
+   "count": 1,
+   "point": "brazier_plume",
+   "texture": "gpu_incense_smoke",
+   "views": {
+    "0": "gpu_incense_smoke",
+    "45": "gpu_incense_smoke_v045",
+    "90": "gpu_incense_smoke_v090",
+    "135": "gpu_incense_smoke_v135",
+    "180": "gpu_incense_smoke_v180",
+    "225": "gpu_incense_smoke_v225",
+    "270": "gpu_incense_smoke_v270",
+    "315": "gpu_incense_smoke_v315"
+   },
+   "flipbook": {
+    "layout": "4x4",
+    "mode": "OneShot",
+    "fps": 8
+   },
+   "orientation": "FacingCameraWorldUp",
+   "lifetime": 2.35,
+   "speed": 0.35,
+   "spread": 8,
+   "acceleration": [
+    0.35,
+    0.45,
+    -0.25
+   ],
+   "size": [
+    [
+     0.0,
+     4.4
+    ],
+    [
+     0.45,
+     7.8
+    ],
+    [
+     1.0,
+     9.2
+    ]
+   ],
+   "color": [
+    [
+     0.0,
+     "sandalwood_smoke"
+    ],
+    [
+     0.65,
+     "incense_ash"
+    ],
+    [
+     1.0,
+     "temple_dusk"
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.65
+    ],
+    [
+     0.15,
+     0.12
+    ],
+    [
+     0.78,
+     0.24
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ],
+   "lightEmission": 0.12,
+   "brightness": 1.12,
+   "groundLift": 2.2
+  },
+  {
+   "name": "b3_gpu_incense_plume_b",
+   "kind": "sprite",
+   "beat": "volumetric_temple_drift",
+   "at": 1.08,
+   "count": 1,
+   "point": "brazier_plume_hi",
+   "texture": "gpu_incense_smoke",
+   "views": {
+    "0": "gpu_incense_smoke",
+    "45": "gpu_incense_smoke_v045",
+    "90": "gpu_incense_smoke_v090",
+    "135": "gpu_incense_smoke_v135",
+    "180": "gpu_incense_smoke_v180",
+    "225": "gpu_incense_smoke_v225",
+    "270": "gpu_incense_smoke_v270",
+    "315": "gpu_incense_smoke_v315"
+   },
+   "flipbook": {
+    "layout": "4x4",
+    "mode": "OneShot",
+    "fps": 8
+   },
+   "orientation": "FacingCameraWorldUp",
+   "lifetime": 2.06,
+   "speed": 0.35,
+   "spread": 8,
+   "acceleration": [
+    0.4,
+    0.45,
+    -0.3
+   ],
+   "size": [
+    [
+     0.0,
+     4.8
+    ],
+    [
+     0.45,
+     8.4
+    ],
+    [
+     1.0,
+     9.8
+    ]
+   ],
+   "color": [
+    [
+     0.0,
+     "sandalwood_smoke"
+    ],
+    [
+     0.65,
+     "incense_ash"
+    ],
+    [
+     1.0,
+     "temple_dusk"
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.65
+    ],
+    [
+     0.15,
+     0.12
+    ],
+    [
+     0.78,
+     0.28
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ],
+   "lightEmission": 0.12,
+   "brightness": 1.12,
+   "groundLift": 2.4
+  },
+  {
+   "name": "b2_brazier_hearth_light",
+   "kind": "light",
+   "beat": "incense_plume_rise",
+   "at": 0.0,
+   "life": 3.12,
+   "point": "brazier_light",
+   "color": [
+    [
+     0.0,
+     "ember_amber"
+    ],
+    [
+     0.5,
+     "ember_gold"
+    ],
+    [
+     1.0,
+     "ember_amber"
+    ]
+   ],
+   "brightness": [
+    [
+     0.0,
+     2.8
+    ],
+    [
+     0.14,
+     7.8
+    ],
+    [
+     0.82,
+     7.4
+    ],
+    [
+     1.0,
+     0.0
+    ]
+   ],
+   "range": 36,
+   "flicker": {
+    "amount": 0.16,
+    "rate": 10,
+    "field": "brightness",
+    "seed": 42
+   }
+  },
+  {
+   "name": "b2_brazier_embers_rising",
+   "kind": "sprite",
+   "beat": "incense_plume_rise",
+   "at": 0.1,
+   "for": 2.15,
+   "rate": 14,
+   "point": "brazier_hearth",
+   "texture": "real_spark_streak",
+   "shape": {
+    "type": "Cylinder",
+    "size": [
+     1.4,
+     0.4,
+     1.4
+    ],
+    "style": "Volume"
+   },
+   "lifetime": [
+    0.65,
+    0.9
+   ],
+   "speed": [
+    1.4,
+    3.6
+   ],
+   "drag": 1.8,
+   "spread": 28,
+   "acceleration": [
+    0.55,
+    1.6,
+    -0.35
+   ],
+   "size": [
+    [
+     0.0,
+     0.14
+    ],
+    [
+     0.35,
+     0.24
+    ],
+    [
+     0.85,
+     0.16
+    ],
+    [
+     1.0,
+     0.02
+    ]
+   ],
+   "color": [
+    [
+     0.0,
+     "ember_gold"
+    ],
+    [
+     0.55,
+     "ember_orange"
+    ],
+    [
+     1.0,
+     "ember_crimson"
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.35
+    ],
+    [
+     0.15,
+     0.04
+    ],
+    [
+     0.82,
+     0.28
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ],
+   "lightEmission": 0.7,
+   "brightness": 1.4,
+   "rotation": [
+    -180,
+    180
+   ],
+   "groundLift": 0.6
+  },
+  {
+   "name": "b4_drifting_hearth_sparks_swarm",
+   "kind": "swarm",
+   "beat": "ember_calm_settle",
+   "at": 0.2,
+   "life": 2.94,
+   "spawn": 1.7,
+   "point": "brazier_hearth",
+   "shape": "Block",
+   "material": "SmoothPlastic",
+   "count": 34,
+   "radius": 1.2,
+   "lifetime": [
+    0.85,
+    1.2
+   ],
+   "speed": [
+    1.2,
+    3.2
+   ],
+   "size": [
+    [
+     0.0,
+     0.07
+    ],
+    [
+     0.3,
+     0.13
+    ],
+    [
+     0.85,
+     0.09
+    ],
+    [
+     1.0,
+     0.02
+    ]
+   ],
+   "color": [
+    [
+     0.0,
+     "ember_gold"
+    ],
+    [
+     0.55,
+     "ember_orange"
+    ],
+    [
+     1.0,
+     "ember_crimson"
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.25
+    ],
+    [
+     0.15,
+     0.0
+    ],
+    [
+     0.8,
+     0.25
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ],
+   "gravity": 0,
+   "drag": 1.5,
+   "curl": {
+    "strength": 7.5,
+    "scale": 3.6,
+    "speed": 1.1
+   }
+  },
+  {
+   "name": "b4_temple_incense_wisp_sprites",
+   "kind": "sprite",
+   "beat": "ember_calm_settle",
+   "at": 1.65,
+   "for": 0.65,
+   "rate": 8,
+   "point": "brazier_plume",
+   "texture": "flow_ink_mist_fb",
+   "flipbook": {
+    "layout": "4x4",
+    "mode": "OneShot",
+    "fps": 14
+   },
+   "lifetime": [
+    0.65,
+    0.88
+   ],
+   "speed": [
+    0.8,
+    2.0
+   ],
+   "drag": 2.4,
+   "spread": 35,
+   "acceleration": [
+    0.55,
+    1.1,
+    -0.35
+   ],
+   "size": [
+    [
+     0.0,
+     1.8
+    ],
+    [
+     0.45,
+     3.8
+    ],
+    [
+     1.0,
+     5.0
+    ]
+   ],
+   "color": [
+    [
+     0.0,
+     "sandalwood_smoke"
+    ],
+    [
+     0.65,
+     "incense_ash"
+    ],
+    [
+     1.0,
+     "temple_dusk"
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.6
+    ],
+    [
+     0.2,
+     0.24
+    ],
+    [
+     0.78,
+     0.45
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ],
+   "lightEmission": 0.08,
+   "brightness": 1.05,
+   "rotation": [
+    -180,
+    180
+   ],
+   "rotSpeed": [
+    -45,
+    45
+   ],
+   "groundLift": 2.0
+  }
+ ]
+}

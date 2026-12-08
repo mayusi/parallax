@@ -1,0 +1,1402 @@
+{
+ "version": 3,
+ "tier": "simple",
+ "mode": "burst",
+ "vfx_category": "dissolve_stealth",
+ "scale_tier": "small",
+ "art_style": "avant_garde",
+ "gameplay_role": "mobility_dash",
+ "duration": 2.0,
+ "hits": [
+  0.42,
+  0.96
+ ],
+ "about": "Phantom Dither Stealth Vanish (small 2.0s avant-garde stealth dematerialization with ZERO explosions): fighter drapes in a wrapped sumi_dry_brush_stroke shadow decal (wrap: true) and shallow depth-of-field rack focus (world dof), then silently dematerializes through shader-baked dissolve_patch_burn organic burn holes, ordered 8x8 dissolve_bayer_dither pixel shroud, stylized Spider-Verse comp_halftone_burst graphic stars, delicate violet-amber curl-turbulence dust motes, and hushed stealth vanish sound cues.",
+ "palette": {
+  "phantom_void": [
+   24,
+   14,
+   42
+  ],
+  "deep_indigo": [
+   58,
+   22,
+   128
+  ],
+  "phantom_violet": [
+   118,
+   34,
+   196
+  ],
+  "vivid_magenta": [
+   182,
+   34,
+   126
+  ],
+  "amber_gold": [
+   236,
+   152,
+   20
+  ],
+  "amber_burn": [
+   208,
+   92,
+   18
+  ],
+  "washi_ivory": [
+   238,
+   224,
+   204
+  ]
+ },
+ "points": {
+  "ground_decal": [
+   0.0,
+   0.0,
+   0.0
+  ],
+  "ground_decal_hi": [
+   0.0,
+   0.04,
+   0.0
+  ],
+  "fighter_low": [
+   0.0,
+   1.8,
+   0.0
+  ],
+  "fighter_mid": [
+   0.0,
+   2.75,
+   0.0
+  ],
+  "fighter_hi": [
+   0.0,
+   3.6,
+   0.0
+  ],
+  "light_rim": [
+   0.8,
+   4.2,
+   1.2
+  ]
+ },
+ "beats": {
+  "shadow_drape_focus": 0.0,
+  "patch_burn_dissolve": 0.42,
+  "bayer_dither_phase": 0.92,
+  "amber_mote_vanish": 1.42
+ },
+ "booth": {
+  "scene": "bare",
+  "stage": "combat",
+  "sky": "night",
+  "ground": "Basalt",
+  "hideMarkers": true,
+  "views": [
+   "hero",
+   "side",
+   "front",
+   "top"
+  ],
+  "motion": {
+   "actor": false,
+   "weapon": false
+  },
+  "viewDefs": {
+   "hero": {
+    "pos": [
+     10.5,
+     5.2,
+     11.5
+    ],
+    "look": [
+     0.0,
+     2.8,
+     0.0
+    ],
+    "fov": 48
+   },
+   "side": {
+    "pos": [
+     13.5,
+     4.4,
+     0.0
+    ],
+    "look": [
+     0.0,
+     2.8,
+     0.0
+    ],
+    "fov": 48
+   },
+   "front": {
+    "pos": [
+     0.0,
+     4.4,
+     13.5
+    ],
+    "look": [
+     0.0,
+     2.8,
+     0.0
+    ],
+    "fov": 48
+   },
+   "top": {
+    "pos": [
+     0.0,
+     16.5,
+     4.5
+    ],
+    "look": [
+     0.0,
+     2.5,
+     0.0
+    ],
+    "fov": 50
+   }
+  }
+ },
+ "layers": [
+  {
+   "name": "sfx_stealth_phase_in",
+   "kind": "sound",
+   "beat": "shadow_drape_focus",
+   "at": 0.08,
+   "sound": "stealth_dither_phase",
+   "volume": 0.85,
+   "pitch": [
+    0.96,
+    1.04
+   ],
+   "point": [
+    0.0,
+    2.8,
+    0.0
+   ]
+  },
+  {
+   "name": "sfx_halftone_vanish",
+   "kind": "sound",
+   "beat": "patch_burn_dissolve",
+   "at": 0.42,
+   "sound": "phantom_halftone_pop",
+   "volume": 0.9,
+   "pitch": [
+    0.95,
+    1.05
+   ],
+   "point": [
+    0.0,
+    2.8,
+    0.0
+   ]
+  },
+  {
+   "name": "sfx_shadow_dissolve_out",
+   "kind": "sound",
+   "beat": "bayer_dither_phase",
+   "at": 0.95,
+   "sound": "quiet_ash_vanish",
+   "volume": 0.75,
+   "pitch": [
+    0.94,
+    1.04
+   ],
+   "point": [
+    0.0,
+    3.0,
+    0.0
+   ]
+  },
+  {
+   "name": "b1_dof_stealth_world",
+   "kind": "world",
+   "beat": "shadow_drape_focus",
+   "at": 0.02,
+   "life": 1.92,
+   "dof": [
+    [
+     0.0,
+     0.0
+    ],
+    [
+     0.45,
+     0.55
+    ],
+    [
+     0.78,
+     0.42
+    ],
+    [
+     1.0,
+     0.0
+    ]
+   ],
+   "focus": 16,
+   "sun": [
+    [
+     0.0,
+     1.0
+    ],
+    [
+     0.14,
+     0.72
+    ],
+    [
+     0.8,
+     0.74
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ],
+   "ambient": [
+    [
+     0.0,
+     1.0
+    ],
+    [
+     0.14,
+     0.78
+    ],
+    [
+     0.8,
+     0.8
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ],
+   "fog": [
+    [
+     0.0,
+     1.0
+    ],
+    [
+     0.45,
+     1.55
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ],
+   "fogColor": "phantom_void",
+   "fogAmount": [
+    [
+     0.0,
+     0.0
+    ],
+    [
+     0.45,
+     0.2
+    ],
+    [
+     1.0,
+     0.0
+    ]
+   ]
+  },
+  {
+   "name": "b1_stealth_vignette_lens",
+   "kind": "lens",
+   "beat": "shadow_drape_focus",
+   "at": 0.02,
+   "life": 1.92,
+   "vignette": [
+    [
+     0.0,
+     0.0
+    ],
+    [
+     0.14,
+     0.5
+    ],
+    [
+     0.76,
+     0.46
+    ],
+    [
+     1.0,
+     0.0
+    ]
+   ],
+   "aberration": [
+    [
+     0.0,
+     0.0
+    ],
+    [
+     0.24,
+     0.24
+    ],
+    [
+     0.52,
+     0.32
+    ],
+    [
+     0.82,
+     0.1
+    ],
+    [
+     1.0,
+     0.0
+    ]
+   ]
+  },
+  {
+   "name": "b1_stealth_body_highlight",
+   "kind": "highlight",
+   "beat": "shadow_drape_focus",
+   "at": 0.04,
+   "life": 1.35,
+   "target": "@body",
+   "fill": [
+    [
+     0.0,
+     "phantom_violet"
+    ],
+    [
+     0.55,
+     "vivid_magenta"
+    ],
+    [
+     1.0,
+     "amber_gold"
+    ]
+   ],
+   "outline": "amber_gold",
+   "fillTransparency": [
+    [
+     0.0,
+     0.8
+    ],
+    [
+     0.2,
+     0.32
+    ],
+    [
+     0.8,
+     0.45
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ],
+   "outlineTransparency": [
+    [
+     0.0,
+     0.6
+    ],
+    [
+     0.18,
+     0.05
+    ],
+    [
+     0.85,
+     0.25
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ]
+  },
+  {
+   "name": "b1_wrapped_shadow_decal",
+   "kind": "decal",
+   "beat": "shadow_drape_focus",
+   "at": 0.04,
+   "life": 1.86,
+   "point": "ground_decal",
+   "size": 7.5,
+   "wrap": true,
+   "texture": "sumi_dry_brush_stroke",
+   "color": "phantom_void",
+   "transparency": [
+    [
+     0.0,
+     0.72
+    ],
+    [
+     0.12,
+     0.08
+    ],
+    [
+     0.82,
+     0.22
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ]
+  },
+  {
+   "name": "b1_wrapped_violet_brush_decal",
+   "kind": "decal",
+   "beat": "shadow_drape_focus",
+   "at": 0.08,
+   "life": 1.72,
+   "point": "ground_decal_hi",
+   "rotate": [
+    0,
+    90,
+    0
+   ],
+   "size": 6.4,
+   "wrap": true,
+   "texture": "sumi_dry_brush_stroke",
+   "color": [
+    [
+     0.0,
+     "phantom_violet"
+    ],
+    [
+     0.55,
+     "vivid_magenta"
+    ],
+    [
+     1.0,
+     "amber_burn"
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.78
+    ],
+    [
+     0.16,
+     0.22
+    ],
+    [
+     0.8,
+     0.36
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ]
+  },
+  {
+   "name": "b1_stealth_rack_fov",
+   "kind": "fov",
+   "beat": "shadow_drape_focus",
+   "at": 0.06,
+   "life": 1.4,
+   "delta": [
+    [
+     0.0,
+     0.0
+    ],
+    [
+     0.32,
+     -2.4
+    ],
+    [
+     0.72,
+     1.4
+    ],
+    [
+     1.0,
+     0.0
+    ]
+   ]
+  },
+  {
+   "name": "b2_patch_burn_shroud_cards",
+   "kind": "mesh",
+   "beat": "patch_burn_dissolve",
+   "at": 0.12,
+   "life": 1.54,
+   "point": "fighter_mid",
+   "shape": "cards",
+   "params": {
+    "count": 3,
+    "width": 3.6,
+    "height": 5.3
+   },
+   "material": "Neon",
+   "texture": "dissolve_patch_burn",
+   "surface": 1,
+   "flipbook": {
+    "layout": "4x4",
+    "mode": "OneShot",
+    "over": [
+     0.02,
+     0.9
+    ]
+   },
+   "color": [
+    [
+     0.0,
+     "deep_indigo"
+    ],
+    [
+     0.35,
+     "phantom_violet"
+    ],
+    [
+     0.72,
+     "amber_burn"
+    ],
+    [
+     1.0,
+     "amber_gold"
+    ]
+   ],
+   "glow": 1.0,
+   "spin": [
+    0,
+    24,
+    0
+   ],
+   "scale": [
+    [
+     0.0,
+     [
+      0.88,
+      0.92,
+      0.88
+     ]
+    ],
+    [
+     0.22,
+     [
+      1.04,
+      1.02,
+      1.04
+     ]
+    ],
+    [
+     0.85,
+     [
+      1.16,
+      1.08,
+      1.16
+     ]
+    ],
+    [
+     1.0,
+     [
+      1.22,
+      1.12,
+      1.22
+     ]
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.72
+    ],
+    [
+     0.12,
+     0.22
+    ],
+    [
+     0.84,
+     0.28
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ]
+  },
+  {
+   "name": "b2_bayer_dither_phantom_cards",
+   "kind": "mesh",
+   "beat": "bayer_dither_phase",
+   "at": 0.24,
+   "life": 1.5,
+   "point": "fighter_mid",
+   "rotate": [
+    0,
+    22,
+    0
+   ],
+   "shape": "cards",
+   "params": {
+    "count": 3,
+    "width": 2.9,
+    "height": 5.0
+   },
+   "material": "Neon",
+   "texture": "dissolve_bayer_dither",
+   "surface": 1,
+   "flipbook": {
+    "layout": "4x4",
+    "mode": "OneShot",
+    "over": [
+     0.06,
+     0.94
+    ]
+   },
+   "color": [
+    [
+     0.0,
+     "amber_burn"
+    ],
+    [
+     0.45,
+     "amber_gold"
+    ],
+    [
+     1.0,
+     "phantom_violet"
+    ]
+   ],
+   "glow": 1.0,
+   "spin": [
+    0,
+    -16,
+    0
+   ],
+   "scale": [
+    [
+     0.0,
+     [
+      0.94,
+      0.98,
+      0.94
+     ]
+    ],
+    [
+     0.35,
+     [
+      1.05,
+      1.03,
+      1.05
+     ]
+    ],
+    [
+     1.0,
+     [
+      1.16,
+      1.1,
+      1.16
+     ]
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.72
+    ],
+    [
+     0.14,
+     0.24
+    ],
+    [
+     0.84,
+     0.3
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ]
+  },
+  {
+   "name": "b3_bayer_dither_shadow_echo",
+   "kind": "mesh",
+   "beat": "bayer_dither_phase",
+   "at": 0.44,
+   "life": 1.38,
+   "point": "fighter_hi",
+   "rotate": [
+    0,
+    50,
+    0
+   ],
+   "shape": "cards",
+   "params": {
+    "count": 3,
+    "width": 3.2,
+    "height": 4.4
+   },
+   "material": "Neon",
+   "texture": "dissolve_bayer_dither",
+   "surface": 1,
+   "flipbook": {
+    "layout": "4x4",
+    "mode": "OneShot",
+    "over": [
+     0.12,
+     0.96
+    ]
+   },
+   "color": [
+    [
+     0.0,
+     "deep_indigo"
+    ],
+    [
+     0.55,
+     "phantom_violet"
+    ],
+    [
+     1.0,
+     "amber_gold"
+    ]
+   ],
+   "glow": 1.0,
+   "spin": [
+    0,
+    22,
+    0
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.75
+    ],
+    [
+     0.14,
+     0.28
+    ],
+    [
+     0.82,
+     0.38
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ]
+  },
+  {
+   "name": "b2_halftone_burst_cards",
+   "kind": "mesh",
+   "beat": "patch_burn_dissolve",
+   "at": 0.34,
+   "life": 0.88,
+   "point": "fighter_mid",
+   "rotate": [
+    8,
+    18,
+    -10
+   ],
+   "shape": "cards",
+   "params": {
+    "count": 3,
+    "width": 1.0,
+    "height": 1.0
+   },
+   "material": "Neon",
+   "texture": "comp_halftone_burst",
+   "surface": 1,
+   "flipbook": {
+    "layout": "4x4",
+    "mode": "OneShot",
+    "fps": 18
+   },
+   "color": "washi_ivory",
+   "glow": 1.18,
+   "spin": [
+    0,
+    38,
+    0
+   ],
+   "scale": [
+    [
+     0.0,
+     [
+      2.0,
+      2.0,
+      2.0
+     ]
+    ],
+    [
+     0.22,
+     [
+      6.4,
+      6.4,
+      6.4
+     ]
+    ],
+    [
+     0.8,
+     [
+      7.2,
+      7.2,
+      7.2
+     ]
+    ],
+    [
+     1.0,
+     [
+      7.6,
+      7.6,
+      7.6
+     ]
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.55
+    ],
+    [
+     0.12,
+     0.04
+    ],
+    [
+     0.78,
+     0.22
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ]
+  },
+  {
+   "name": "b3_halftone_vanish_cards",
+   "kind": "mesh",
+   "beat": "bayer_dither_phase",
+   "at": 0.86,
+   "life": 0.78,
+   "point": "fighter_hi",
+   "rotate": [
+    -12,
+    -35,
+    14
+   ],
+   "shape": "cards",
+   "params": {
+    "count": 3,
+    "width": 1.0,
+    "height": 1.0
+   },
+   "material": "Neon",
+   "texture": "comp_halftone_burst",
+   "surface": 1,
+   "flipbook": {
+    "layout": "4x4",
+    "mode": "OneShot",
+    "fps": 20
+   },
+   "color": [
+    [
+     0.0,
+     "washi_ivory"
+    ],
+    [
+     0.55,
+     "amber_gold"
+    ],
+    [
+     1.0,
+     "phantom_violet"
+    ]
+   ],
+   "glow": 1.22,
+   "spin": [
+    0,
+    -45,
+    0
+   ],
+   "scale": [
+    [
+     0.0,
+     [
+      1.8,
+      1.8,
+      1.8
+     ]
+    ],
+    [
+     0.24,
+     [
+      5.8,
+      5.8,
+      5.8
+     ]
+    ],
+    [
+     1.0,
+     [
+      6.8,
+      6.8,
+      6.8
+     ]
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.55
+    ],
+    [
+     0.14,
+     0.06
+    ],
+    [
+     0.78,
+     0.26
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ]
+  },
+  {
+   "name": "b2_stealth_amber_light",
+   "kind": "light",
+   "beat": "patch_burn_dissolve",
+   "at": 0.1,
+   "life": 1.68,
+   "point": "light_rim",
+   "color": [
+    [
+     0.0,
+     "amber_gold"
+    ],
+    [
+     0.45,
+     "amber_gold"
+    ],
+    [
+     0.8,
+     "amber_burn"
+    ],
+    [
+     1.0,
+     "phantom_violet"
+    ]
+   ],
+   "brightness": [
+    [
+     0.0,
+     1.6
+    ],
+    [
+     0.2,
+     6.8
+    ],
+    [
+     0.58,
+     7.2
+    ],
+    [
+     0.84,
+     4.0
+    ],
+    [
+     1.0,
+     0.0
+    ]
+   ],
+   "range": 34
+  },
+  {
+   "name": "b2_stealth_violet_fill_light",
+   "kind": "light",
+   "beat": "bayer_dither_phase",
+   "at": 0.24,
+   "life": 1.56,
+   "point": "fighter_low",
+   "color": [
+    [
+     0.0,
+     "phantom_violet"
+    ],
+    [
+     0.5,
+     "vivid_magenta"
+    ],
+    [
+     1.0,
+     "deep_indigo"
+    ]
+   ],
+   "brightness": [
+    [
+     0.0,
+     1.2
+    ],
+    [
+     0.25,
+     4.8
+    ],
+    [
+     0.72,
+     4.2
+    ],
+    [
+     1.0,
+     0.0
+    ]
+   ],
+   "range": 26
+  },
+  {
+   "name": "b2_stealth_ink_mist_wisps",
+   "kind": "sprite",
+   "beat": "patch_burn_dissolve",
+   "at": 0.16,
+   "for": 0.9,
+   "rate": 10,
+   "point": "fighter_mid",
+   "texture": "flow_ink_mist_fb",
+   "flipbook": {
+    "layout": "4x4",
+    "mode": "OneShot",
+    "fps": 18
+   },
+   "shape": {
+    "type": "Cylinder",
+    "size": [
+     2.4,
+     3.8,
+     2.4
+    ],
+    "style": "Volume"
+   },
+   "lifetime": [
+    0.55,
+    0.82
+   ],
+   "speed": [
+    1.2,
+    3.6
+   ],
+   "drag": 4.2,
+   "spread": 145,
+   "acceleration": [
+    0.0,
+    1.4,
+    0.0
+   ],
+   "size": [
+    [
+     0.0,
+     1.2
+    ],
+    [
+     0.38,
+     2.8
+    ],
+    [
+     1.0,
+     3.6
+    ]
+   ],
+   "color": [
+    [
+     0.0,
+     "phantom_violet"
+    ],
+    [
+     0.55,
+     "deep_indigo"
+    ],
+    [
+     1.0,
+     "phantom_void"
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.58
+    ],
+    [
+     0.2,
+     0.18
+    ],
+    [
+     0.76,
+     0.42
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ],
+   "lightEmission": 0.16,
+   "brightness": 1.15,
+   "rotation": [
+    -180,
+    180
+   ],
+   "rotSpeed": [
+    -55,
+    55
+   ],
+   "groundLift": 1.4
+  },
+  {
+   "name": "b3_halftone_spark_sprites",
+   "kind": "sprite",
+   "beat": "bayer_dither_phase",
+   "at": 0.4,
+   "count": 8,
+   "point": "fighter_mid",
+   "texture": "comp_halftone_burst",
+   "flipbook": {
+    "layout": "4x4",
+    "mode": "OneShot",
+    "fps": 22
+   },
+   "shape": {
+    "type": "Cylinder",
+    "size": [
+     2.8,
+     4.0,
+     2.8
+    ],
+    "style": "Surface"
+   },
+   "lifetime": [
+    0.55,
+    0.85
+   ],
+   "speed": [
+    1.2,
+    3.4
+   ],
+   "drag": 4.5,
+   "spread": 160,
+   "size": [
+    [
+     0.0,
+     0.8
+    ],
+    [
+     0.35,
+     1.9
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ],
+   "color": [
+    [
+     0.0,
+     "washi_ivory"
+    ],
+    [
+     0.55,
+     "amber_gold"
+    ],
+    [
+     1.0,
+     "phantom_violet"
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.4
+    ],
+    [
+     0.16,
+     0.08
+    ],
+    [
+     0.78,
+     0.3
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ],
+   "lightEmission": 0.45,
+   "brightness": 1.35,
+   "rotation": [
+    -180,
+    180
+   ],
+   "rotSpeed": [
+    -90,
+    90
+   ],
+   "groundLift": 1.0
+  },
+  {
+   "name": "b4_violet_amber_motes_swarm",
+   "kind": "swarm",
+   "beat": "amber_mote_vanish",
+   "at": 0.48,
+   "life": 1.48,
+   "spawn": 0.68,
+   "point": "fighter_mid",
+   "shape": "Block",
+   "material": "Neon",
+   "count": 44,
+   "radius": 2.2,
+   "lifetime": [
+    0.58,
+    0.78
+   ],
+   "speed": [
+    1.4,
+    4.6
+   ],
+   "size": [
+    [
+     0.0,
+     0.08
+    ],
+    [
+     0.25,
+     0.16
+    ],
+    [
+     0.8,
+     0.12
+    ],
+    [
+     1.0,
+     0.02
+    ]
+   ],
+   "color": [
+    [
+     0.0,
+     "amber_gold"
+    ],
+    [
+     0.45,
+     "vivid_magenta"
+    ],
+    [
+     1.0,
+     "phantom_violet"
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.25
+    ],
+    [
+     0.15,
+     0.0
+    ],
+    [
+     0.8,
+     0.22
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ],
+   "gravity": 0,
+   "drag": 2.0,
+   "curl": {
+    "strength": 11.0,
+    "scale": 3.0,
+    "speed": 1.4
+   }
+  },
+  {
+   "name": "b4_drifting_amber_ash_sprites",
+   "kind": "sprite",
+   "beat": "amber_mote_vanish",
+   "at": 0.88,
+   "count": 20,
+   "point": "fighter_mid",
+   "texture": "heal_petal_leaf",
+   "shape": {
+    "type": "Cylinder",
+    "size": [
+     2.8,
+     4.4,
+     2.8
+    ],
+    "style": "Volume"
+   },
+   "lifetime": [
+    0.65,
+    1.08
+   ],
+   "speed": [
+    1.2,
+    4.2
+   ],
+   "drag": 3.0,
+   "spread": 140,
+   "acceleration": [
+    0.6,
+    1.6,
+    0.4
+   ],
+   "size": [
+    [
+     0.0,
+     0.22
+    ],
+    [
+     0.32,
+     0.48
+    ],
+    [
+     0.82,
+     0.34
+    ],
+    [
+     1.0,
+     0.04
+    ]
+   ],
+   "color": [
+    [
+     0.0,
+     "amber_gold"
+    ],
+    [
+     0.5,
+     "vivid_magenta"
+    ],
+    [
+     1.0,
+     "phantom_violet"
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.35
+    ],
+    [
+     0.18,
+     0.06
+    ],
+    [
+     0.8,
+     0.28
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ],
+   "lightEmission": 0.48,
+   "brightness": 1.38,
+   "rotation": [
+    -180,
+    180
+   ],
+   "rotSpeed": [
+    -200,
+    200
+   ],
+   "groundLift": 0.8
+  }
+ ]
+}

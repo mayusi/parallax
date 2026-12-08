@@ -1,0 +1,1686 @@
+{
+ "version": 3,
+ "tier": "simple",
+ "mode": "burst",
+ "vfx_category": "organic_strand",
+ "scale_tier": "medium",
+ "art_style": "avant_garde",
+ "gameplay_role": "physics_sim",
+ "duration": 3.0,
+ "hits": [
+  1.25
+ ],
+ "about": "Spectral Mane Tendril Flow (medium 3.0s avant_garde PBD hair/strand & flow-map simulation, vfx_category: organic_strand, ZERO explosions): Real hair.py spectral_mane_cap seq (20 flowing PBD ribbon strands, 48f @ 24fps, loop: true) mounted on the 5.2-stud fighter's head/shoulders with flow_ribbon_sheet flow-map textures, moonlit silver-teal ForceField + Fresnel rim + midnight-indigo under-strands, curved 3D Bezier spline paths, graceful trail streamers, swirling tendril swarms, and ethereal wind whisper sound cues.",
+ "palette": {
+  "abyss_indigo": [
+   12,
+   16,
+   36
+  ],
+  "twilight_violet": [
+   56,
+   38,
+   128
+  ],
+  "ether_violet": [
+   124,
+   96,
+   248
+  ],
+  "moon_teal": [
+   42,
+   218,
+   212
+  ],
+  "lunar_silver": [
+   216,
+   244,
+   255
+  ]
+ },
+ "points": {
+  "feet": [
+   0.0,
+   0.15,
+   0.0
+  ],
+  "torso_low": [
+   0.0,
+   1.8,
+   0.0
+  ],
+  "torso_mid": [
+   0.0,
+   3.4,
+   0.0
+  ],
+  "mane_under": [
+   0.0,
+   4.86,
+   0.0
+  ],
+  "mane_head": [
+   0.0,
+   4.92,
+   0.0
+  ],
+  "mane_crest": [
+   0.0,
+   5.02,
+   0.0
+  ]
+ },
+ "beats": {
+  "strand_awaken": 0.25,
+  "mane_tendril_flow": 1.25,
+  "lunar_wind_swell": 1.85,
+  "whisper_settle": 2.6
+ },
+ "booth": {
+  "scene": "bare",
+  "stage": "combat",
+  "sky": "night",
+  "ground": "Basalt",
+  "hideMarkers": true,
+  "views": [
+   "hero",
+   "side",
+   "front",
+   "top"
+  ],
+  "motion": {
+   "actor": false,
+   "weapon": true
+  },
+  "viewDefs": {
+   "hero": {
+    "pos": [
+     10.8,
+     6.2,
+     10.8
+    ],
+    "look": [
+     0.0,
+     3.8,
+     0.0
+    ],
+    "fov": 50
+   },
+   "side": {
+    "pos": [
+     14.2,
+     4.8,
+     0.0
+    ],
+    "look": [
+     0.0,
+     3.8,
+     0.0
+    ],
+    "fov": 50
+   },
+   "front": {
+    "pos": [
+     0.0,
+     4.8,
+     -14.2
+    ],
+    "look": [
+     0.0,
+     3.8,
+     0.0
+    ],
+    "fov": 50
+   },
+   "top": {
+    "pos": [
+     0.0,
+     16.5,
+     2.2
+    ],
+    "look": [
+     0.0,
+     2.6,
+     0.0
+    ],
+    "fov": 52
+   }
+  }
+ },
+ "layers": [
+  {
+   "name": "b1_caster_lunar_highlight",
+   "kind": "highlight",
+   "beat": "1",
+   "at": 0.05,
+   "life": 2.82,
+   "target": "@body",
+   "fill": "abyss_indigo",
+   "outline": "moon_teal",
+   "fillTransparency": [
+    [
+     0.0,
+     1.0
+    ],
+    [
+     0.14,
+     0.76
+    ],
+    [
+     0.82,
+     0.78
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ],
+   "outlineTransparency": [
+    [
+     0.0,
+     1.0
+    ],
+    [
+     0.12,
+     0.18
+    ],
+    [
+     0.84,
+     0.26
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ]
+  },
+  {
+   "name": "b1_spectral_mane_ink_understrands",
+   "kind": "mesh",
+   "beat": "1",
+   "at": 0.06,
+   "life": 2.84,
+   "point": "mane_under",
+   "shape": "seq",
+   "pivot": "origin",
+   "params": {
+    "seq": "spectral_mane_cap",
+    "fps": 24,
+    "loop": true
+   },
+   "material": "SmoothPlastic",
+   "texture": "flow_ribbon_sheet",
+   "surface": 1,
+   "flipbook": {
+    "layout": "4x4",
+    "mode": "Loop",
+    "fps": 18
+   },
+   "outline": "moon_teal",
+   "outlineWidth": 0.045,
+   "glow": 0.0,
+   "color": [
+    [
+     0.0,
+     "abyss_indigo"
+    ],
+    [
+     0.45,
+     "twilight_violet"
+    ],
+    [
+     0.8,
+     "abyss_indigo"
+    ],
+    [
+     1.0,
+     "abyss_indigo"
+    ]
+   ],
+   "scale": [
+    [
+     0.0,
+     [
+      2.0,
+      2.0,
+      2.0
+     ]
+    ],
+    [
+     0.12,
+     [
+      3.35,
+      3.35,
+      3.35
+     ]
+    ],
+    [
+     0.45,
+     [
+      3.65,
+      3.65,
+      3.65
+     ]
+    ],
+    [
+     0.84,
+     [
+      3.4,
+      3.4,
+      3.4
+     ]
+    ],
+    [
+     1.0,
+     [
+      2.2,
+      2.2,
+      2.2
+     ]
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.85
+    ],
+    [
+     0.1,
+     0.08
+    ],
+    [
+     0.84,
+     0.16
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ]
+  },
+  {
+   "name": "b1_spectral_mane_silver_teal_hero",
+   "kind": "mesh",
+   "beat": "1",
+   "at": 0.06,
+   "life": 2.84,
+   "point": "mane_head",
+   "shape": "seq",
+   "pivot": "origin",
+   "params": {
+    "seq": "spectral_mane_cap",
+    "fps": 24,
+    "loop": true
+   },
+   "material": "ForceField",
+   "texture": "flow_ribbon_sheet",
+   "surface": 1,
+   "flipbook": {
+    "layout": "4x4",
+    "mode": "Loop",
+    "fps": 20
+   },
+   "color": [
+    [
+     0.0,
+     "moon_teal"
+    ],
+    [
+     0.38,
+     "lunar_silver"
+    ],
+    [
+     0.72,
+     "ether_violet"
+    ],
+    [
+     1.0,
+     "moon_teal"
+    ]
+   ],
+   "scale": [
+    [
+     0.0,
+     [
+      2.1,
+      2.1,
+      2.1
+     ]
+    ],
+    [
+     0.12,
+     [
+      3.5,
+      3.5,
+      3.5
+     ]
+    ],
+    [
+     0.45,
+     [
+      3.82,
+      3.82,
+      3.82
+     ]
+    ],
+    [
+     0.84,
+     [
+      3.55,
+      3.55,
+      3.55
+     ]
+    ],
+    [
+     1.0,
+     [
+      2.3,
+      2.3,
+      2.3
+     ]
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.88
+    ],
+    [
+     0.1,
+     0.2
+    ],
+    [
+     0.84,
+     0.26
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ],
+   "rim": {
+    "color": "lunar_silver",
+    "scale": 1.045,
+    "transparency": [
+     [
+      0.0,
+      0.92
+     ],
+     [
+      0.12,
+      0.42
+     ],
+     [
+      0.84,
+      0.48
+     ],
+     [
+      1.0,
+      1.0
+     ]
+    ]
+   }
+  },
+  {
+   "name": "b2_spectral_mane_outer_crest",
+   "kind": "mesh",
+   "beat": "2",
+   "at": 0.14,
+   "life": 2.74,
+   "point": "mane_crest",
+   "shape": "seq",
+   "pivot": "origin",
+   "params": {
+    "seq": "spectral_mane_cap",
+    "fps": 24,
+    "loop": true
+   },
+   "material": "Neon",
+   "texture": "flow_ribbon_sheet",
+   "surface": 1,
+   "flipbook": {
+    "layout": "4x4",
+    "mode": "Loop",
+    "fps": 22
+   },
+   "glow": 0.78,
+   "rotate": [
+    0,
+    34,
+    0
+   ],
+   "color": [
+    [
+     0.0,
+     "ether_violet"
+    ],
+    [
+     0.35,
+     "moon_teal"
+    ],
+    [
+     0.7,
+     "lunar_silver"
+    ],
+    [
+     1.0,
+     "twilight_violet"
+    ]
+   ],
+   "scale": [
+    [
+     0.0,
+     [
+      2.2,
+      2.2,
+      2.2
+     ]
+    ],
+    [
+     0.16,
+     [
+      3.7,
+      3.7,
+      3.7
+     ]
+    ],
+    [
+     0.48,
+     [
+      4.15,
+      4.15,
+      4.15
+     ]
+    ],
+    [
+     0.84,
+     [
+      3.75,
+      3.75,
+      3.75
+     ]
+    ],
+    [
+     1.0,
+     [
+      2.4,
+      2.4,
+      2.4
+     ]
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.9
+    ],
+    [
+     0.14,
+     0.3
+    ],
+    [
+     0.82,
+     0.38
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ]
+  },
+  {
+   "name": "b1_sfx_spectral_mane_whisper",
+   "kind": "sound",
+   "beat": "1",
+   "at": 0.12,
+   "sound": "spectral_mane_whisper",
+   "volume": 0.92,
+   "pitch": [
+    0.94,
+    1.06
+   ],
+   "point": "mane_head"
+  },
+  {
+   "name": "b2_ethereal_veil_ink",
+   "kind": "mesh",
+   "beat": "2",
+   "at": 0.24,
+   "life": 2.52,
+   "point": "torso_low",
+   "shell": "wind_ribbon_wrap",
+   "shape": "spiral",
+   "material": "SmoothPlastic",
+   "texture": "flow_ribbon_sheet",
+   "surface": 1,
+   "flipbook": {
+    "layout": "4x4",
+    "mode": "Loop",
+    "fps": 18
+   },
+   "glow": 0.0,
+   "color": [
+    [
+     0.0,
+     "abyss_indigo"
+    ],
+    [
+     0.5,
+     "twilight_violet"
+    ],
+    [
+     1.0,
+     "abyss_indigo"
+    ]
+   ],
+   "spin": [
+    0,
+    74,
+    0
+   ],
+   "scale": [
+    [
+     0.0,
+     [
+      1.6,
+      1.2,
+      1.6
+     ]
+    ],
+    [
+     0.2,
+     [
+      3.2,
+      2.8,
+      3.2
+     ]
+    ],
+    [
+     0.52,
+     [
+      3.7,
+      3.3,
+      3.7
+     ]
+    ],
+    [
+     0.84,
+     [
+      3.3,
+      2.9,
+      3.3
+     ]
+    ],
+    [
+     1.0,
+     [
+      1.8,
+      1.4,
+      1.8
+     ]
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.88
+    ],
+    [
+     0.16,
+     0.24
+    ],
+    [
+     0.82,
+     0.34
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ]
+  },
+  {
+   "name": "b2_ethereal_veil_teal",
+   "kind": "mesh",
+   "beat": "2",
+   "at": 0.28,
+   "life": 2.48,
+   "point": "torso_mid",
+   "shell": "wind_ribbon_wrap",
+   "shape": "spiral",
+   "material": "ForceField",
+   "texture": "flow_ribbon_sheet",
+   "surface": 1,
+   "flipbook": {
+    "layout": "4x4",
+    "mode": "Loop",
+    "fps": 22
+   },
+   "color": [
+    [
+     0.0,
+     "moon_teal"
+    ],
+    [
+     0.45,
+     "lunar_silver"
+    ],
+    [
+     0.8,
+     "ether_violet"
+    ],
+    [
+     1.0,
+     "moon_teal"
+    ]
+   ],
+   "spin": [
+    0,
+    -96,
+    0
+   ],
+   "scale": [
+    [
+     0.0,
+     [
+      1.8,
+      1.4,
+      1.8
+     ]
+    ],
+    [
+     0.2,
+     [
+      3.8,
+      3.2,
+      3.8
+     ]
+    ],
+    [
+     0.5,
+     [
+      4.3,
+      3.8,
+      4.3
+     ]
+    ],
+    [
+     0.82,
+     [
+      3.8,
+      3.2,
+      3.8
+     ]
+    ],
+    [
+     1.0,
+     [
+      2.0,
+      1.4,
+      2.0
+     ]
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.9
+    ],
+    [
+     0.16,
+     0.26
+    ],
+    [
+     0.82,
+     0.36
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ]
+  },
+  {
+   "name": "b2_spline_ribbon_wisp_a",
+   "kind": "mesh",
+   "beat": "2",
+   "at": 0.34,
+   "life": 2.15,
+   "point": "torso_mid",
+   "shape": "tongue",
+   "params": {
+    "radius": 1.4,
+    "height": 3.8,
+    "arc": 58,
+    "taper": 0.84,
+    "lean": 0.8
+   },
+   "material": "Neon",
+   "texture": "flow_ribbon_sheet",
+   "surface": 1,
+   "flipbook": {
+    "layout": "4x4",
+    "mode": "Loop",
+    "fps": 22
+   },
+   "edgeFade": 0.3,
+   "glow": 0.8,
+   "color": [
+    [
+     0.0,
+     "moon_teal"
+    ],
+    [
+     0.45,
+     "lunar_silver"
+    ],
+    [
+     1.0,
+     "ether_violet"
+    ]
+   ],
+   "spin": [
+    0,
+    145,
+    0
+   ],
+   "path": {
+    "points": [
+     [
+      -3.2,
+      -1.4,
+      2.4
+     ],
+     [
+      2.8,
+      1.6,
+      3.0
+     ],
+     [
+      3.4,
+      2.8,
+      -2.6
+     ],
+     [
+      -2.6,
+      0.8,
+      -2.8
+     ]
+    ],
+    "keys": 20,
+    "ease": "inOutCubic"
+   },
+   "scale": [
+    [
+     0.0,
+     [
+      0.45,
+      0.45,
+      0.45
+     ]
+    ],
+    [
+     0.18,
+     [
+      1.05,
+      1.05,
+      1.05
+     ]
+    ],
+    [
+     0.8,
+     [
+      0.95,
+      0.95,
+      0.95
+     ]
+    ],
+    [
+     1.0,
+     [
+      0.35,
+      0.35,
+      0.35
+     ]
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.9
+    ],
+    [
+     0.16,
+     0.22
+    ],
+    [
+     0.8,
+     0.34
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ]
+  },
+  {
+   "name": "b2_spline_ribbon_wisp_b",
+   "kind": "mesh",
+   "beat": "2",
+   "at": 0.56,
+   "life": 2.08,
+   "point": "torso_mid",
+   "shape": "tongue",
+   "params": {
+    "radius": 1.3,
+    "height": 3.4,
+    "arc": 62,
+    "taper": 0.84,
+    "lean": 0.9
+   },
+   "material": "ForceField",
+   "texture": "flow_ribbon_sheet",
+   "surface": 1,
+   "flipbook": {
+    "layout": "4x4",
+    "mode": "Loop",
+    "fps": 22
+   },
+   "edgeFade": 0.3,
+   "color": [
+    [
+     0.0,
+     "ether_violet"
+    ],
+    [
+     0.5,
+     "moon_teal"
+    ],
+    [
+     1.0,
+     "lunar_silver"
+    ]
+   ],
+   "spin": [
+    0,
+    -135,
+    0
+   ],
+   "path": {
+    "points": [
+     [
+      3.0,
+      -1.2,
+      -2.4
+     ],
+     [
+      -2.8,
+      1.4,
+      -2.8
+     ],
+     [
+      -3.4,
+      2.6,
+      2.6
+     ],
+     [
+      2.6,
+      1.2,
+      2.8
+     ]
+    ],
+    "keys": 20,
+    "ease": "inOutCubic"
+   },
+   "scale": [
+    [
+     0.0,
+     [
+      0.45,
+      0.45,
+      0.45
+     ]
+    ],
+    [
+     0.18,
+     [
+      1.05,
+      1.05,
+      1.05
+     ]
+    ],
+    [
+     0.8,
+     [
+      0.95,
+      0.95,
+      0.95
+     ]
+    ],
+    [
+     1.0,
+     [
+      0.35,
+      0.35,
+      0.35
+     ]
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.9
+    ],
+    [
+     0.16,
+     0.24
+    ],
+    [
+     0.8,
+     0.36
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ]
+  },
+  {
+   "name": "b2_spline_mote_stream",
+   "kind": "sprite",
+   "beat": "2",
+   "at": 0.38,
+   "for": 1.85,
+   "rate": 32,
+   "point": [
+    0.0,
+    3.6,
+    0.0
+   ],
+   "texture": "star",
+   "path": {
+    "points": [
+     [
+      -3.6,
+      -1.2,
+      2.6
+     ],
+     [
+      3.4,
+      1.4,
+      2.8
+     ],
+     [
+      3.2,
+      2.6,
+      -2.8
+     ],
+     [
+      -3.0,
+      0.6,
+      -2.6
+     ]
+    ],
+    "segments": 10,
+    "ease": "linear"
+   },
+   "speed": [
+    0.6,
+    1.8
+   ],
+   "drag": 2.0,
+   "acceleration": [
+    0.0,
+    1.2,
+    0.0
+   ],
+   "lifetime": [
+    0.45,
+    0.72
+   ],
+   "size": [
+    [
+     0.0,
+     0.24
+    ],
+    [
+     0.35,
+     0.5
+    ],
+    [
+     0.78,
+     0.24
+    ],
+    [
+     1.0,
+     0.02
+    ]
+   ],
+   "rotation": [
+    0,
+    360
+   ],
+   "rotSpeed": [
+    -48,
+    48
+   ],
+   "color": [
+    [
+     0.0,
+     "lunar_silver"
+    ],
+    [
+     0.4,
+     "moon_teal"
+    ],
+    [
+     0.8,
+     "ether_violet"
+    ],
+    [
+     1.0,
+     "twilight_violet"
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.4
+    ],
+    [
+     0.2,
+     0.1
+    ],
+    [
+     0.76,
+     0.44
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ],
+   "lightEmission": 0.9,
+   "brightness": 1.12
+  },
+  {
+   "name": "b2_spectral_streamer_trail",
+   "kind": "trail",
+   "beat": "2",
+   "at": 0.4,
+   "life": 1.85,
+   "target": "@blade",
+   "span": [
+    [
+     0.0,
+     -2.2,
+     0.0
+    ],
+    [
+     0.0,
+     2.0,
+     0.0
+    ]
+   ],
+   "texture": "water_wave_ribbon",
+   "lifetime": 0.55,
+   "widthScale": [
+    [
+     0.0,
+     1.0
+    ],
+    [
+     0.5,
+     0.72
+    ],
+    [
+     1.0,
+     0.08
+    ]
+   ],
+   "color": [
+    [
+     0.0,
+     "lunar_silver"
+    ],
+    [
+     0.45,
+     "moon_teal"
+    ],
+    [
+     1.0,
+     "ether_violet"
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.18
+    ],
+    [
+     0.65,
+     0.34
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ],
+   "lightEmission": 0.85,
+   "brightness": 1.15
+  },
+  {
+   "name": "b2_spectral_tendril_swarm_teal",
+   "kind": "swarm",
+   "beat": "2",
+   "at": 0.3,
+   "life": 2.48,
+   "spawn": 0.45,
+   "count": 46,
+   "point": "torso_mid",
+   "radius": 3.4,
+   "speed": [
+    2.2,
+    5.2
+   ],
+   "lifetime": [
+    1.55,
+    2.02
+   ],
+   "drag": 0.65,
+   "curl": {
+    "strength": 5.5,
+    "scale": 0.35,
+    "speed": 1.4
+   },
+   "attract": {
+    "point": [
+     0.0,
+     4.2,
+     0.0
+    ],
+    "strength": 4.8,
+    "swirl": 7.8
+   },
+   "trail": {
+    "lifetime": 0.46
+   },
+   "size": [
+    [
+     0.0,
+     0.14
+    ],
+    [
+     0.35,
+     0.24
+    ],
+    [
+     0.8,
+     0.18
+    ],
+    [
+     1.0,
+     0.02
+    ]
+   ],
+   "color": [
+    [
+     0.0,
+     "lunar_silver"
+    ],
+    [
+     0.38,
+     "moon_teal"
+    ],
+    [
+     0.76,
+     "ether_violet"
+    ],
+    [
+     1.0,
+     "twilight_violet"
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.3
+    ],
+    [
+     0.2,
+     0.1
+    ],
+    [
+     0.8,
+     0.32
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ]
+  },
+  {
+   "name": "b2_spectral_tendril_swarm_ink",
+   "kind": "swarm",
+   "beat": "2",
+   "at": 0.32,
+   "life": 2.46,
+   "spawn": 0.45,
+   "count": 36,
+   "point": "torso_mid",
+   "radius": 3.8,
+   "speed": [
+    2.0,
+    4.8
+   ],
+   "lifetime": [
+    1.5,
+    1.98
+   ],
+   "drag": 0.65,
+   "material": "SmoothPlastic",
+   "curl": {
+    "strength": 5.0,
+    "scale": 0.38,
+    "speed": 1.2
+   },
+   "attract": {
+    "point": [
+     0.0,
+     3.8,
+     0.0
+    ],
+    "strength": 4.4,
+    "swirl": -7.2
+   },
+   "trail": {
+    "lifetime": 0.42
+   },
+   "size": [
+    [
+     0.0,
+     0.16
+    ],
+    [
+     0.35,
+     0.28
+    ],
+    [
+     0.8,
+     0.2
+    ],
+    [
+     1.0,
+     0.02
+    ]
+   ],
+   "color": [
+    [
+     0.0,
+     "abyss_indigo"
+    ],
+    [
+     0.5,
+     "twilight_violet"
+    ],
+    [
+     1.0,
+     "abyss_indigo"
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.35
+    ],
+    [
+     0.18,
+     0.08
+    ],
+    [
+     0.8,
+     0.3
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ]
+  },
+  {
+   "name": "b3_rising_flow_spiral_ribbon",
+   "kind": "mesh",
+   "beat": "3",
+   "at": 0.88,
+   "life": 1.88,
+   "point": "feet",
+   "shell": "vortex_spiral",
+   "shape": "spiral",
+   "material": "ForceField",
+   "texture": "flow_ribbon_sheet",
+   "surface": 1,
+   "flipbook": {
+    "layout": "4x4",
+    "mode": "Loop",
+    "fps": 22
+   },
+   "color": [
+    [
+     0.0,
+     "moon_teal"
+    ],
+    [
+     0.45,
+     "lunar_silver"
+    ],
+    [
+     0.8,
+     "ether_violet"
+    ],
+    [
+     1.0,
+     "twilight_violet"
+    ]
+   ],
+   "spin": [
+    0,
+    130,
+    0
+   ],
+   "scale": [
+    [
+     0.0,
+     [
+      2.0,
+      1.2,
+      2.0
+     ]
+    ],
+    [
+     0.24,
+     [
+      3.6,
+      3.4,
+      3.6
+     ]
+    ],
+    [
+     0.76,
+     [
+      4.2,
+      4.0,
+      4.2
+     ]
+    ],
+    [
+     1.0,
+     [
+      2.6,
+      2.2,
+      2.6
+     ]
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.88
+    ],
+    [
+     0.18,
+     0.26
+    ],
+    [
+     0.78,
+     0.42
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ]
+  },
+  {
+   "name": "b3_rising_flow_spiral_ink",
+   "kind": "mesh",
+   "beat": "3",
+   "at": 0.84,
+   "life": 1.92,
+   "point": "feet",
+   "shell": "vortex_spiral",
+   "shape": "spiral",
+   "material": "SmoothPlastic",
+   "texture": "flow_ribbon_sheet",
+   "surface": 1,
+   "flipbook": {
+    "layout": "4x4",
+    "mode": "Loop",
+    "fps": 18
+   },
+   "glow": 0.0,
+   "color": "abyss_indigo",
+   "spin": [
+    0,
+    -88,
+    0
+   ],
+   "scale": [
+    [
+     0.0,
+     [
+      2.2,
+      1.1,
+      2.2
+     ]
+    ],
+    [
+     0.24,
+     [
+      3.9,
+      3.0,
+      3.9
+     ]
+    ],
+    [
+     0.78,
+     [
+      4.3,
+      3.2,
+      4.3
+     ]
+    ],
+    [
+     1.0,
+     [
+      2.8,
+      1.8,
+      2.8
+     ]
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.86
+    ],
+    [
+     0.18,
+     0.16
+    ],
+    [
+     0.8,
+     0.34
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ]
+  },
+  {
+   "name": "b3_sfx_spectral_wind_chime",
+   "kind": "sound",
+   "beat": "3",
+   "at": 1.2,
+   "sound": "spectral_wind_chime",
+   "volume": 0.82,
+   "pitch": [
+    0.96,
+    1.06
+   ],
+   "point": "mane_head"
+  },
+  {
+   "name": "b3_moonlit_halo_light",
+   "kind": "light",
+   "beat": "2",
+   "at": 0.12,
+   "life": 2.7,
+   "point": "mane_head",
+   "color": [
+    [
+     0.0,
+     "moon_teal"
+    ],
+    [
+     0.5,
+     "lunar_silver"
+    ],
+    [
+     1.0,
+     "ether_violet"
+    ]
+   ],
+   "range": [
+    [
+     0.0,
+     7
+    ],
+    [
+     0.4,
+     10
+    ],
+    [
+     1.0,
+     4
+    ]
+   ],
+   "brightness": [
+    [
+     0.0,
+     0.35
+    ],
+    [
+     0.4,
+     1.05
+    ],
+    [
+     0.82,
+     0.85
+    ],
+    [
+     1.0,
+     0.0
+    ]
+   ]
+  },
+  {
+   "name": "b4_moonlit_drift_motes",
+   "kind": "sprite",
+   "beat": "4",
+   "at": 0.25,
+   "for": 2.0,
+   "rate": 22,
+   "point": "torso_mid",
+   "texture": "star",
+   "shape": {
+    "type": "Sphere",
+    "size": [
+     6.6,
+     6.2,
+     6.6
+    ],
+    "inOut": "Outward"
+   },
+   "speed": [
+    0.8,
+    2.4
+   ],
+   "drag": 1.8,
+   "acceleration": [
+    0.0,
+    2.2,
+    0.0
+   ],
+   "lifetime": [
+    0.48,
+    0.72
+   ],
+   "size": [
+    [
+     0.0,
+     0.22
+    ],
+    [
+     0.38,
+     0.44
+    ],
+    [
+     0.78,
+     0.2
+    ],
+    [
+     1.0,
+     0.02
+    ]
+   ],
+   "rotation": [
+    0,
+    360
+   ],
+   "rotSpeed": [
+    -42,
+    42
+   ],
+   "color": [
+    [
+     0.0,
+     "lunar_silver"
+    ],
+    [
+     0.45,
+     "moon_teal"
+    ],
+    [
+     0.82,
+     "ether_violet"
+    ],
+    [
+     1.0,
+     "twilight_violet"
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.42
+    ],
+    [
+     0.22,
+     0.1
+    ],
+    [
+     0.76,
+     0.46
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ],
+   "lightEmission": 0.9,
+   "brightness": 1.12
+  }
+ ]
+}
