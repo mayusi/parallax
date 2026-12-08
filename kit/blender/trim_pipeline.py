@@ -1,4 +1,4 @@
-"""trim_pipeline.py — Full PBR trim-sheet & tileable micro-detail normal pipeline (v2).
+"""trim_pipeline.py — Full PBR trim-sheet, Dual-UV 3D grounding & micro-detail pipeline (v3).
 
 Builds cleanly on top of ``kit/blender/rbx_trim.py`` and ``kit/blender/unit_scale.py``:
   - ``TrimBand`` / ``TrimSheetSpec`` declarative horizontal/vertical trim-sheet band
@@ -14,6 +14,11 @@ Builds cleanly on top of ``kit/blender/rbx_trim.py`` and ``kit/blender/unit_scal
     mapping beveled strips, flat armor faces, recessed frames, vent faces, gaskets,
     rails, hazard strips, and treadplate strips of multi-part assets onto matching
     horizontal bands with calibrated world-scale texel density.
+  - v3 AAA Dual-UV Trim + 3D Mesh Grounding pipeline (Unreal / Star-Citizen style):
+    ``build_uv1_grounding_layout``, ``synthesize_grounding_mask_from_geometry``,
+    ``bake_trim_grounding_mask``, and ``setup_dual_uv_trim_material`` combining
+    UV0 (2K trim atlas) with unique non-overlapping UV1 3D AO / Edge Curvature /
+    World-Z Gravity Grime grounding masks.
   - ``attach_detail_normal_node`` wiring a secondary tileable micro-detail normal &
     roughness mask blend into a Blender Principled BSDF shader graph for 2x-4x
     closer-up surface crispness.
@@ -25,7 +30,10 @@ from dataclasses import dataclass, field
 import json
 import math
 import os
+import struct
 import sys
+import time
+import zlib
 
 import numpy as np
 
@@ -1874,3 +1882,1575 @@ def auto_assign_trim_bands(
         "texel_density_px_per_m": float(texel_density_px_per_m),
         "unit_scale": str(unit_scale),
     }
+
+
+# ---------------------------------------------------------------------------
+# v3: AAA Dual-UV Trim + 3D Mesh Grounding Pipeline (UV0 Trim + UV1 Grounding)
+# ---------------------------------------------------------------------------
+
+def _write_rgb_png_linear(path: str, img: np.ndarray) -> str:
+    """Write a linear float32 [0,1] or uint8 RGB/RGBA/Gray image to PNG without view-transform distortion."""
+    arr = np.asarray(img)
+    if arr.dtype != np.uint8:
+        f = arr.astype(np.float32)
+        if f.size and float(np.nanmax(f)) <= 1.001:
+            f = f * np.float32(255.0)
+        arr = np.clip(np.rint(f), 0, 255).astype(np.uint8)
+
+    abs_path = os.path.abspath(path)
+    os.makedirs(os.path.dirname(abs_path), exist_ok=True)
+    try:
+        from PIL import Image  # type: ignore  # noqa: PLC0415
+
+        Image.fromarray(arr).save(abs_path, format="PNG", compress_level=1)
+        return abs_path
+    except Exception:
+        pass
+
+    if arr.ndim == 2:
+        h, w = arr.shape
+        color_type = 0
+        raw_rows = arr
+    elif arr.ndim == 3 and arr.shape[2] == 3:
+        h, w, _ = arr.shape
+        color_type = 2
+        raw_rows = arr.reshape(h, w * 3)
+    elif arr.ndim == 3 and arr.shape[2] == 4:
+        h, w, _ = arr.shape
+        color_type = 6
+        raw_rows = arr.reshape(h, w * 4)
+    else:
+        raise ValueError(f"Unsupported PNG array shape: {arr.shape}")
+
+    def _chunk(ctype: bytes, data: bytes) -> bytes:
+        return struct.pack(">I", len(data)) + ctype + data + struct.pack(">I", zlib.crc32(ctype + data) & 0xFFFFFFFF)
+
+    filtered = np.concatenate([np.zeros((h, 1), dtype=np.uint8), np.ascontiguousarray(raw_rows)], axis=1)
+    compressed = zlib.compress(filtered.tobytes(), level=3)
+    ihdr = struct.pack(">IIBBBBB", w, h, 8, color_type, 0, 0, 0)
+    payload = b"\x89PNG\r\n\x1a\n" + _chunk(b"IHDR", ihdr) + _chunk(b"IDAT", compressed) + _chunk(b"IEND", b"")
+    with open(abs_path, "wb") as fh:
+        fh.write(payload)
+    return abs_path
+
+
+def _value_noise_2d(shape: tuple[int, int], grid_y: int, grid_x: int, seed: int) -> np.ndarray:
+    """Fast pure-NumPy tileable 2D value noise in [0, 1] (float32)."""
+    h, w = int(shape[0]), int(shape[1])
+    gy = max(2, min(int(grid_y), h))
+    gx = max(2, min(int(grid_x), w))
+    rng = np.random.default_rng(int(seed) & 0xFFFFFFFF)
+    grid = rng.random((gy, gx), dtype=np.float32)
+
+    y = np.linspace(0.0, float(gy), h, endpoint=False, dtype=np.float32)
+    x = np.linspace(0.0, float(gx), w, endpoint=False, dtype=np.float32)
+    y0 = np.floor(y).astype(np.int32) % gy
+    x0 = np.floor(x).astype(np.int32) % gx
+    y1 = (y0 + 1) % gy
+    x1 = (x0 + 1) % gx
+    wy = y - np.floor(y)
+    wx = x - np.floor(x)
+    wy = wy * wy * (np.float32(3.0) - np.float32(2.0) * wy)
+    wx = wx * wx * (np.float32(3.0) - np.float32(2.0) * wx)
+
+    tmp0 = grid[:, x0]
+    tmp = tmp0 + (grid[:, x1] - tmp0) * wx[None, :]
+    out = tmp[y0, :] + (tmp[y1, :] - tmp[y0, :]) * wy[:, None]
+    return np.clip(out, 0.0, 1.0).astype(np.float32, copy=False)
+
+
+def _dilate_uv_gutters(rgb: np.ndarray, cov: np.ndarray, iterations: int = 4) -> np.ndarray:
+    """Dilate covered UV island border pixels outward into empty gutters so bilinear sampling never bleeds black."""
+    out = rgb.copy()
+    mask = cov.copy()
+    for _ in range(max(0, int(iterations))):
+        if np.all(mask):
+            break
+        acc = np.zeros_like(out, dtype=np.float32)
+        cnt = np.zeros(mask.shape, dtype=np.float32)
+        for dy, dx in ((-1, 0), (1, 0), (0, -1), (0, 1), (-1, -1), (-1, 1), (1, -1), (1, 1)):
+            m_pad = np.pad(mask, ((1, 1), (1, 1)), mode="constant", constant_values=False)
+            c_pad = np.pad(out, ((1, 1), (1, 1), (0, 0)), mode="edge")
+            sy = slice(1 + dy, 1 + dy + mask.shape[0])
+            sx = slice(1 + dx, 1 + dx + mask.shape[1])
+            nm = m_pad[sy, sx]
+            w = np.float32(1.0 if (dy == 0 or dx == 0) else 0.7)
+            acc += c_pad[sy, sx] * (nm.astype(np.float32) * w)[..., None]
+            cnt += nm.astype(np.float32) * w
+        fill = (~mask) & (cnt > 0.0)
+        if not np.any(fill):
+            break
+        out[fill] = acc[fill] / cnt[fill, None]
+        mask[fill] = True
+    return out
+
+
+def _compute_grounding_stats(rgb: np.ndarray, cov: np.ndarray | None = None) -> dict:
+    """Compute diagnostic statistics for a 3-channel RGB grounding mask (R=AO, G=Curvature, B=Grime)."""
+    arr = np.asarray(rgb, dtype=np.float32)
+    if cov is not None and np.any(cov):
+        r = arr[..., 0][cov]
+        g = arr[..., 1][cov]
+        b = arr[..., 2][cov]
+        coverage = float(np.mean(cov))
+    else:
+        r = arr[..., 0].ravel()
+        g = arr[..., 1].ravel()
+        b = arr[..., 2].ravel()
+        coverage = 1.0
+
+    ao_std = float(np.std(r)) if r.size else 0.0
+    curv_std = float(np.std(g)) if g.size else 0.0
+    grime_std = float(np.std(b)) if b.size else 0.0
+    edge_share = float(np.mean(g > 0.65)) if g.size else 0.0
+    flat_share = float(np.mean(np.abs(g - 0.50) <= 0.08)) if g.size else 0.0
+    return {
+        "coverage": round(coverage, 4),
+        "ao_min": round(float(np.min(r)) if r.size else 1.0, 4),
+        "ao_mean": round(float(np.mean(r)) if r.size else 1.0, 4),
+        "ao_std": round(ao_std, 5),
+        "curvature_mean": round(float(np.mean(g)) if g.size else 0.5, 4),
+        "curvature_p95": round(float(np.percentile(g, 95)) if g.size else 0.5, 4),
+        "curvature_max": round(float(np.max(g)) if g.size else 0.5, 4),
+        "curvature_std": round(curv_std, 5),
+        "curvature_edge_share": round(edge_share, 5),
+        "curvature_flat_share": round(flat_share, 5),
+        "grime_mean": round(float(np.mean(b)) if b.size else 0.0, 4),
+        "grime_max": round(float(np.max(b)) if b.size else 0.0, 4),
+        "grime_std": round(grime_std, 5),
+        "non_trivial_channels": bool(ao_std > 0.015 and curv_std > 0.015 and grime_std > 0.015),
+    }
+
+
+def synthesize_grounding_mask_from_geometry(
+    verts,
+    faces: list[tuple[int, ...]],
+    uv1_face_uvs: list[np.ndarray],
+    res: int = 512,
+    unit_scale: str | float = "meters",
+    ao_radius_m: float = 0.24,
+    curvature_sharp_deg: float = 28.0,
+    grime_height_frac: float = 0.28,
+    edge_band_px: float = 2.6,
+    seed: int = 42,
+) -> dict:
+    """Pure-NumPy 3D Mesh Grounding Mask synthesizer into UV1 (R=AO, G=Edge Curvature, B=Gravity Grime).
+
+    Fast & unit-testable even without Cycles/Blender, and also serves as the analytical
+    fallback for ``bake_trim_grounding_mask``:
+      - **R (3D Mesh AO)**: Concave crease darkening + real hemisphere proximity contact AO
+        where bolts, bars, frames, vents, and portholes meet adjacent panels.
+      - **G (3D Edge Curvature)**: Strictly localizes sharp convex 3D edge highlights (> 0.65)
+        along actual 3D convex mesh edges (dihedral >= ``curvature_sharp_deg``), keeping flat
+        panel interiors cleanly neutral (~0.50).
+      - **B (World-Z Gravity Grime & Drips)**: Bottom kickplate contact dirt gradient +
+        downward streak modulation + concave overhang/crevice accumulation.
+    """
+    size = max(32, int(res))
+    pts_raw = np.asarray(verts, dtype=np.float64).reshape(-1, 3)
+    n_verts = len(pts_raw)
+    n_faces = len(faces)
+    if n_verts == 0 or n_faces == 0:
+        empty = np.zeros((size, size, 3), dtype=np.float32)
+        empty[..., 0] = 1.0
+        empty[..., 1] = 0.5
+        return {
+            "ok": False,
+            "res": size,
+            "mask": empty,
+            "ao": empty[..., 0],
+            "curvature": empty[..., 1],
+            "grime": empty[..., 2],
+            "coverage": 0.0,
+            "stats": _compute_grounding_stats(empty, None),
+        }
+
+    mm_per_unit = US.resolve_mm_per_unit(unit_scale=unit_scale)
+    meters_per_unit = mm_per_unit / 1000.0
+    pts = pts_raw * meters_per_unit
+
+    # 1. Face normals, centroids, areas, and edge adjacency
+    f_normals = np.zeros((n_faces, 3), dtype=np.float64)
+    f_centers = np.zeros((n_faces, 3), dtype=np.float64)
+    f_areas = np.zeros(n_faces, dtype=np.float64)
+    v_normals = np.zeros((n_verts, 3), dtype=np.float64)
+    edge_to_faces: dict[tuple[int, int], list[int]] = {}
+
+    poly_list = [tuple(int(v) for v in f) for f in faces]
+    for fi, vids in enumerate(poly_list):
+        m = len(vids)
+        if m < 3:
+            continue
+        p = pts[np.asarray(vids, dtype=np.int64)]
+        c = p.mean(axis=0)
+        nxt = np.roll(p, -1, axis=0)
+        cr = np.cross(p - c, nxt - c).sum(axis=0)
+        ln = float(np.linalg.norm(cr))
+        area = 0.5 * ln
+        nrm = (cr / ln) if ln > 1e-12 else np.array([0.0, 0.0, 1.0], dtype=np.float64)
+        f_normals[fi] = nrm
+        f_centers[fi] = c
+        f_areas[fi] = area
+        for v in vids:
+            v_normals[v] += nrm * max(area, 1e-9)
+        for k in range(m):
+            edge_to_faces.setdefault(_undirected(vids[k], vids[(k + 1) % m]), []).append(fi)
+
+    vn_lens = np.linalg.norm(v_normals, axis=1, keepdims=True)
+    v_normals = np.where(vn_lens > 1e-12, v_normals / np.maximum(vn_lens, 1e-12), np.array([0.0, 0.0, 1.0]))
+
+    # 2. Signed dihedral angles -> convex 3D edge sharpness & concave crevice AO
+    edge_convex: dict[tuple[int, int], float] = {}
+    edge_concave: dict[tuple[int, int], float] = {}
+    sharp_thr = float(max(8.0, curvature_sharp_deg))
+    v_ao = np.ones(n_verts, dtype=np.float64)
+
+    for ek, fids in edge_to_faces.items():
+        if len(fids) == 2:
+            fa, fb = fids
+            dot_n = max(-1.0, min(1.0, float(np.dot(f_normals[fa], f_normals[fb]))))
+            ang_deg = math.degrees(math.acos(dot_n))
+            if ang_deg < 10.0:
+                continue
+            # Convexity test: if fb's centroid lies behind fa's tangent plane -> convex edge
+            d_ab = f_centers[fb] - f_centers[fa]
+            sign_val = float(np.dot(d_ab, f_normals[fa]))
+            if sign_val <= 1e-9:
+                if ang_deg >= sharp_thr:
+                    strength = min(1.0, max(0.38, (ang_deg - sharp_thr * 0.55) / max(90.0 - sharp_thr * 0.55, 10.0)))
+                    edge_convex[ek] = strength
+            else:
+                conc = min(1.0, max(0.0, (ang_deg - 10.0) / 80.0))
+                edge_concave[ek] = conc
+                a, b = ek
+                v_ao[a] *= (1.0 - 0.36 * conc)
+                v_ao[b] *= (1.0 - 0.36 * conc)
+
+    # 3. Build dense surface occluder sample points (including 3x3 subsamples on large faces so big slabs cast real contact AO)
+    occ_pts_list: list[np.ndarray] = []
+    occ_nrm_list: list[np.ndarray] = []
+    occ_area_list: list[float] = []
+    for fi, vids in enumerate(poly_list):
+        area = float(f_areas[fi])
+        if area <= 1e-10:
+            continue
+        nrm = f_normals[fi]
+        if len(vids) == 4 and area > 0.04:
+            p0, p1, p2, p3 = pts[vids[0]], pts[vids[1]], pts[vids[2]], pts[vids[3]]
+            sub_a = area / 9.0
+            for su in (0.17, 0.50, 0.83):
+                for sv in (0.17, 0.50, 0.83):
+                    pt = (1.0 - su) * (1.0 - sv) * p0 + su * (1.0 - sv) * p1 + su * sv * p2 + (1.0 - su) * sv * p3
+                    occ_pts_list.append(pt)
+                    occ_nrm_list.append(nrm)
+                    occ_area_list.append(sub_a)
+        else:
+            occ_pts_list.append(f_centers[fi])
+            occ_nrm_list.append(nrm)
+            occ_area_list.append(area)
+
+    if occ_pts_list:
+        occ_pts_all = np.asarray(occ_pts_list, dtype=np.float32)
+        occ_nrm_all = np.asarray(occ_nrm_list, dtype=np.float32)
+        occ_area_all = np.asarray(occ_area_list, dtype=np.float32)
+        max_occ = 360
+        if len(occ_pts_all) > max_occ:
+            rng_occ = np.random.default_rng(int(seed) + 701)
+            probs = occ_area_all / max(float(occ_area_all.sum()), 1e-12)
+            sel = rng_occ.choice(len(occ_pts_all), size=max_occ, replace=False, p=probs)
+            area_scale = float(occ_area_all.sum()) / max(float(occ_area_all[sel].sum()), 1e-12)
+            occ_pts = occ_pts_all[sel]
+            occ_nrm = occ_nrm_all[sel]
+            occ_area = occ_area_all[sel] * np.float32(area_scale)
+        else:
+            occ_pts = occ_pts_all
+            occ_nrm = occ_nrm_all
+            occ_area = occ_area_all
+    else:
+        occ_pts = np.zeros((0, 3), dtype=np.float32)
+        occ_nrm = np.zeros((0, 3), dtype=np.float32)
+        occ_area = np.zeros((0,), dtype=np.float32)
+
+    z_vals = pts[:, 2]
+    z_min = float(z_vals.min())
+    z_max = float(z_vals.max())
+    z_span = max(z_max - z_min, 1e-4)
+    gf = float(np.clip(grime_height_frac, 0.05, 0.90))
+
+    # 4. Vectorized barycentric UV1 rasterization (capturing world pos, world normal, crease AO, and razor-sharp 3D edge curvature)
+    img_r = np.ones((size, size), dtype=np.float32)
+    img_g = np.full((size, size), 0.50, dtype=np.float32)
+    img_b = np.zeros((size, size), dtype=np.float32)
+    px_pos_map = np.zeros((size, size, 3), dtype=np.float32)
+    px_nrm_map = np.zeros((size, size, 3), dtype=np.float32)
+    cov = np.zeros((size, size), dtype=bool)
+
+    sigma_edge = max(float(edge_band_px) * 0.55, 0.65)
+    inv_2sig2 = np.float32(1.0 / (2.0 * sigma_edge * sigma_edge))
+    sigma_conc = max(float(edge_band_px) * 1.15, 1.25)
+    inv_2conc2 = np.float32(1.0 / (2.0 * sigma_conc * sigma_conc))
+
+    def _pt_seg_dist2(px: np.ndarray, py: np.ndarray, ax: float, ay: float, bx: float, by: float) -> np.ndarray:
+        vx, vy = bx - ax, by - ay
+        l2 = vx * vx + vy * vy
+        if l2 <= 1e-10:
+            return (px - ax) ** 2 + (py - ay) ** 2
+        t = np.clip(((px - ax) * vx + (py - ay) * vy) / np.float32(l2), 0.0, 1.0)
+        dx = px - (np.float32(ax) + t * np.float32(vx))
+        dy = py - (np.float32(ay) + t * np.float32(vy))
+        return dx * dx + dy * dy
+
+    for fi, vids in enumerate(poly_list):
+        m = len(vids)
+        if m < 3 or fi >= len(uv1_face_uvs) or uv1_face_uvs[fi] is None:
+            continue
+        f_uv = np.asarray(uv1_face_uvs[fi], dtype=np.float64)
+        if f_uv.shape[0] != m:
+            continue
+
+        # Convert UV [0, 1] -> pixel center coords (x in [0..size], y=0 top -> v=1)
+        px_poly = f_uv[:, 0] * float(size)
+        py_poly = (1.0 - f_uv[:, 1]) * float(size)
+        fn_f32 = f_normals[fi].astype(np.float32)
+
+        # Fan-triangulate polygon (v0, vk, v{k+1}); only original polygon boundary edges carry 3D edge curvature!
+        for k in range(1, m - 1):
+            i0, i1, i2 = 0, k, k + 1
+            v0, v1, v2 = vids[i0], vids[i1], vids[i2]
+            x0, y0 = float(px_poly[i0]), float(py_poly[i0])
+            x1, y1 = float(px_poly[i1]), float(py_poly[i1])
+            x2, y2 = float(px_poly[i2]), float(py_poly[i2])
+
+            denom = (y1 - y2) * (x0 - x2) + (x2 - x1) * (y0 - y2)
+            if abs(denom) < 1e-7:
+                continue
+
+            bx0 = max(0, int(math.floor(min(x0, x1, x2))))
+            bx1 = min(size, int(math.ceil(max(x0, x1, x2))) + 1)
+            by0 = max(0, int(math.floor(min(y0, y1, y2))))
+            by1 = min(size, int(math.ceil(max(y0, y1, y2))) + 1)
+            if bx0 >= bx1 or by0 >= by1:
+                continue
+
+            xs = np.arange(bx0, bx1, dtype=np.float32) + np.float32(0.5)
+            ys = np.arange(by0, by1, dtype=np.float32) + np.float32(0.5)
+            gx, gy = np.meshgrid(xs, ys)
+
+            inv_d = np.float32(1.0 / denom)
+            w0 = ((np.float32(y1 - y2) * (gx - np.float32(x2))) + (np.float32(x2 - x1) * (gy - np.float32(y2)))) * inv_d
+            w1 = ((np.float32(y2 - y0) * (gx - np.float32(x2))) + (np.float32(x0 - x2) * (gy - np.float32(y2)))) * inv_d
+            w2 = np.float32(1.0) - w0 - w1
+            inside = (w0 >= -1e-4) & (w1 >= -1e-4) & (w2 >= -1e-4)
+            if not np.any(inside):
+                continue
+
+            tri_edges = (
+                (k == 1, _undirected(v0, v1), x0, y0, x1, y1),
+                (True, _undirected(v1, v2), x1, y1, x2, y2),
+                (k == m - 2, _undirected(v2, v0), x2, y2, x0, y0),
+            )
+
+            px_in = gx[inside]
+            py_in = gy[inside]
+            w0_in = np.clip(w0[inside], 0.0, 1.0)
+            w1_in = np.clip(w1[inside], 0.0, 1.0)
+            w2_in = np.clip(w2[inside], 0.0, 1.0)
+            wsum = np.maximum(w0_in + w1_in + w2_in, np.float32(1e-6))
+            w0_in /= wsum
+            w1_in /= wsum
+            w2_in /= wsum
+
+            p0_3d = pts[v0].astype(np.float32)
+            p1_3d = pts[v1].astype(np.float32)
+            p2_3d = pts[v2].astype(np.float32)
+            world_p = w0_in[:, None] * p0_3d[None, :] + w1_in[:, None] * p1_3d[None, :] + w2_in[:, None] * p2_3d[None, :]
+
+            ao_val = (
+                w0_in * np.float32(v_ao[v0])
+                + w1_in * np.float32(v_ao[v1])
+                + w2_in * np.float32(v_ao[v2])
+            )
+            curv_boost = np.zeros_like(ao_val)
+            conc_boost = np.zeros_like(ao_val)
+
+            for is_bnd, ek, eax, eay, ebx, eby in tri_edges:
+                if not is_bnd:
+                    continue
+                ec = edge_convex.get(ek, 0.0)
+                if ec > 0.0:
+                    d2_e = _pt_seg_dist2(px_in, py_in, eax, eay, ebx, eby)
+                    curv_boost = np.maximum(curv_boost, np.float32(ec) * np.exp(-d2_e * inv_2sig2))
+                cc = edge_concave.get(ek, 0.0)
+                if cc > 0.0:
+                    d2_e = _pt_seg_dist2(px_in, py_in, eax, eay, ebx, eby)
+                    conc_boost = np.maximum(conc_boost, np.float32(cc) * np.exp(-d2_e * inv_2conc2))
+
+            ao_final = np.clip(ao_val * (np.float32(1.0) - np.float32(0.55) * conc_boost), 0.05, 1.0)
+            curv_final = np.clip(
+                np.float32(0.50) + np.float32(0.48) * curv_boost - np.float32(0.28) * conc_boost,
+                0.0,
+                1.0,
+            )
+
+            sub_cov = cov[by0:by1, bx0:bx1]
+            sub_r = img_r[by0:by1, bx0:bx1]
+            sub_g = img_g[by0:by1, bx0:bx1]
+            sub_p = px_pos_map[by0:by1, bx0:bx1]
+            sub_n = px_nrm_map[by0:by1, bx0:bx1]
+            sub_cov[inside] = True
+            sub_r[inside] = ao_final
+            sub_g[inside] = curv_final
+            sub_p[inside] = world_p
+            sub_n[inside] = fn_f32
+
+    # 5. Fast pixel-space 3D hemisphere contact AO (captures bolt/bar/frame contact shadows even on 1-quad panels!)
+    if len(occ_pts) > 0 and np.any(cov):
+        step = max(1, int(math.ceil(size / 96.0)))
+        sub_cov_g = cov[::step, ::step]
+        sy_idx, sx_idx = np.where(sub_cov_g)
+        if len(sy_idx) > 0:
+            gp = px_pos_map[::step, ::step][sy_idx, sx_idx]
+            gn = px_nrm_map[::step, ::step][sy_idx, sx_idx]
+            rad = np.float32(max(float(ao_radius_m), 1e-3))
+            rad2 = rad * rad
+            occ_acc = np.zeros(len(sy_idx), dtype=np.float32)
+            chunk = 512
+            for s0 in range(0, len(sy_idx), chunk):
+                s1 = min(len(sy_idx), s0 + chunk)
+                vp = gp[s0:s1]
+                vn = gn[s0:s1]
+                diff = occ_pts[None, :, :] - vp[:, None, :]
+                d2 = np.sum(diff * diff, axis=2)
+                in_r = (d2 > np.float32(1e-5)) & (d2 < rad2)
+                if not np.any(in_r):
+                    continue
+                d = np.sqrt(np.maximum(d2, np.float32(1e-8)))
+                inv_d = np.float32(1.0) / d
+                cos_v = np.sum(diff * vn[:, None, :], axis=2) * inv_d
+                # Occluder lies in front of the pixel normal (positive hemisphere contact/overhang)
+                vis = in_r & (cos_v > np.float32(0.05))
+                falloff = np.maximum(np.float32(0.0), np.float32(1.0) - d / rad)
+                solid = np.where(
+                    vis,
+                    np.maximum(np.float32(0.0), cos_v)
+                    * (falloff * falloff)
+                    * (occ_area[None, :] / (d2 + occ_area[None, :] * np.float32(0.45) + np.float32(1e-4))),
+                    np.float32(0.0),
+                )
+                occ_acc[s0:s1] = np.sum(solid, axis=1)
+
+            prox_sub = np.ones(sub_cov_g.shape, dtype=np.float32)
+            prox_sub[sy_idx, sx_idx] = np.clip(np.float32(1.0) / (np.float32(1.0) + np.float32(1.85) * occ_acc), 0.08, 1.0)
+            # Upsample cleanly back to full (size, size)
+            if step == 1:
+                prox_full = prox_sub
+            else:
+                sh, sw = prox_sub.shape
+                yi = np.clip(np.arange(size) // step, 0, sh - 1)
+                xi = np.clip(np.arange(size) // step, 0, sw - 1)
+                prox_full = prox_sub[yi[:, None], xi[None, :]]
+            img_r = np.where(cov, np.clip(img_r * prox_full, 0.06, 1.0), np.float32(1.0))
+
+    # 6. Exact pixel-world-Z Gravity Grime & Drip Mask (B) + vertically stretched drip streak modulation
+    z_norm_px = np.clip((px_pos_map[..., 2] - np.float32(z_min)) / np.float32(z_span), 0.0, 1.0)
+    kick_px = np.clip(np.float32(1.0) - z_norm_px / np.float32(gf), 0.0, 1.0) ** np.float32(1.35)
+    crev_px = np.clip(np.float32(1.0) - img_r, 0.0, 1.0) * np.float32(0.65)
+    over_px = np.clip(-px_nrm_map[..., 2], 0.0, 1.0) * np.float32(0.32) * (np.float32(1.0) - np.float32(0.45) * z_norm_px)
+    streak_n = (
+        np.float32(0.60) * _value_noise_2d((size, size), grid_y=10, grid_x=48, seed=int(seed) + 311)
+        + np.float32(0.40) * _value_noise_2d((size, size), grid_y=28, grid_x=112, seed=int(seed) + 523)
+    )
+    raw_b = np.clip(np.float32(0.84) * kick_px + crev_px + over_px, 0.0, 1.0)
+    img_b = np.where(cov, np.clip(raw_b * (np.float32(0.65) + np.float32(0.62) * streak_n), 0.0, 1.0), np.float32(0.0))
+
+    rgb = np.stack([img_r, img_g, img_b], axis=-1).astype(np.float32, copy=False)
+    rgb = _dilate_uv_gutters(rgb, cov, iterations=4)
+    stats = _compute_grounding_stats(rgb, cov)
+    return {
+        "ok": bool(stats["coverage"] > 0.0),
+        "res": size,
+        "mask": rgb,
+        "ao": rgb[..., 0],
+        "curvature": rgb[..., 1],
+        "grime": rgb[..., 2],
+        "coverage": stats["coverage"],
+        "stats": stats,
+    }
+
+
+def _pack_rectangles_shelf(
+    sizes: list[tuple[float, float]],
+    margin: float,
+) -> tuple[list[tuple[float, float]], float]:
+    """Pack rectangles `(w_i, h_i)` cleanly into `[0, 1] x [0, 1]` with guaranteed non-overlapping shelf layout.
+
+    Uses binary search over global scale factor ``S`` so relative metric island scale is
+    100% preserved across all objects and zero islands overlap or leave `[0, 1]^2`.
+    """
+    n = len(sizes)
+    if n == 0:
+        return [], 0.0
+
+    # Clamp effective margin gracefully only if island count is huge so packing ALWAYS fits inside [0, 1]^2
+    grid_side = max(1.0, math.sqrt(float(n)))
+    eff_margin = min(max(float(margin), 0.001), 0.36 / (grid_side + 1.0))
+
+    # Sort tallest-first for tight shelf packing
+    order = sorted(range(n), key=lambda i: (-sizes[i][1], -sizes[i][0]))
+
+    def _try_pack(scale: float) -> list[tuple[float, float]] | None:
+        placed: list[tuple[float, float] | None] = [None] * n
+        x = eff_margin
+        y = eff_margin
+        shelf_h = 0.0
+        for idx in order:
+            w = max(sizes[idx][0] * scale, 1e-5)
+            h = max(sizes[idx][1] * scale, 1e-5)
+            if w + 2.0 * eff_margin > 1.0 or h + 2.0 * eff_margin > 1.0:
+                return None
+            if x + w + eff_margin > 1.0:
+                x = eff_margin
+                y += shelf_h + eff_margin
+                shelf_h = 0.0
+            if y + h + eff_margin > 1.0:
+                return None
+            placed[idx] = (x, y)
+            x += w + eff_margin
+            if h > shelf_h:
+                shelf_h = h
+        return [p for p in placed if p is not None]
+
+    # Compute sensible upper bound from total area & max dimension
+    total_area = sum(max(w * h, 1e-9) for w, h in sizes)
+    max_dim = max(max(w, h) for w, h in sizes)
+    avail = max(0.05, 1.0 - 2.0 * eff_margin)
+    s_hi = min(avail / max(max_dim, 1e-9), math.sqrt(avail * avail / max(total_area, 1e-9)) * 1.15)
+    s_lo = 1e-6
+
+    best_pos = _try_pack(s_lo)
+    best_s = s_lo
+    if _try_pack(s_hi) is not None:
+        best_s = s_hi
+        best_pos = _try_pack(s_hi)
+    else:
+        for _ in range(28):
+            mid = 0.5 * (s_lo + s_hi)
+            res = _try_pack(mid)
+            if res is not None:
+                best_s = mid
+                best_pos = res
+                s_lo = mid
+            else:
+                s_hi = mid
+
+    if best_pos is None:
+        # Degenerate fallback: uniform grid
+        cols = max(1, int(math.ceil(math.sqrt(n))))
+        rows = max(1, int(math.ceil(n / float(cols))))
+        cw = (1.0 - (cols + 1) * eff_margin) / cols
+        ch = (1.0 - (rows + 1) * eff_margin) / rows
+        best_s = min(cw, ch) / max(max_dim, 1e-6)
+        best_pos = [
+            (eff_margin + (i % cols) * (cw + eff_margin), eff_margin + (i // cols) * (ch + eff_margin))
+            for i in range(n)
+        ]
+
+    return best_pos, best_s
+
+
+def build_uv1_grounding_layout(
+    objs,
+    uv_name: str = "UV_Ground",
+    island_margin: float = 0.025,
+    angle_limit_deg: float = 48.0,
+) -> dict:
+    """Create a clean, non-overlapping UV1 layout (``UV_Ground``) across mesh(es) while preserving UV0 untouched.
+
+    Never modifies UV0 (``UVMap`` trim atlas) coordinates and keeps UV0 as the active &
+    active-render UV layer on every mesh. Clusters faces across all supplied objects into
+    low-distortion dihedral islands, projects each island into world-metric tangent space
+    (V aligned to world +Z on vertical walls for clean gravity drips), and packs all islands
+    non-overlapping into ``[0, 1] x [0, 1]`` with guaranteed ``island_margin`` gutters.
+    """
+    obj_list = list(objs) if isinstance(objs, (list, tuple)) else [objs]
+    mesh_objs = [o for o in obj_list if o is not None and getattr(o, "type", "") == "MESH" and len(o.data.polygons) > 0]
+    if not mesh_objs:
+        return {
+            "ok": False,
+            "uv_name": str(uv_name),
+            "objects_processed": 0,
+            "island_count": 0,
+            "island_margin": float(island_margin),
+            "uv_bounds": [0.0, 0.0, 0.0, 0.0],
+            "packing_efficiency": 0.0,
+            "uv0_preserved": True,
+        }
+
+    cos_lim = math.cos(math.radians(float(np.clip(angle_limit_deg, 10.0, 85.0))))
+    cos_spread = math.cos(math.radians(min(72.0, float(angle_limit_deg) + 18.0)))
+
+    # Each island entry: (obj_idx, face_indices, local_uvs_list, bbox_w, bbox_h)
+    islands: list[tuple[int, list[int], list[np.ndarray], float, float]] = []
+    mesh_records = []
+
+    for obj_idx, o in enumerate(mesh_objs):
+        me = o.data
+        # Ensure UV0 exists before creating UV1 so UV0 trim coordinates are never displaced!
+        if not me.uv_layers:
+            me.uv_layers.new(name="UVMap")
+        orig_active_name = me.uv_layers.active.name if me.uv_layers.active else me.uv_layers[0].name
+        orig_render_name = next((u.name for u in me.uv_layers if u.active_render), me.uv_layers[0].name)
+
+        n_verts = len(me.vertices)
+        verts_l = np.empty(n_verts * 3, dtype=np.float64)
+        me.vertices.foreach_get("co", verts_l)
+        verts_l = verts_l.reshape(-1, 3)
+        mw = np.array(o.matrix_world, dtype=np.float64)
+        verts_w = verts_l @ mw[:3, :3].T + mw[:3, 3]
+
+        n_polys = len(me.polygons)
+        polys = [tuple(int(v) for v in p.vertices) for p in me.polygons]
+        f_normals = np.zeros((n_polys, 3), dtype=np.float64)
+        f_areas = np.zeros(n_polys, dtype=np.float64)
+        edge_to_f: dict[tuple[int, int], list[int]] = {}
+        seam_edges: set[tuple[int, int]] = set()
+        for e in me.edges:
+            if e.use_seam:
+                seam_edges.add(_undirected(int(e.vertices[0]), int(e.vertices[1])))
+
+        for fi, vids in enumerate(polys):
+            p = verts_w[np.asarray(vids, dtype=np.int64)]
+            c = p.mean(axis=0)
+            nxt = np.roll(p, -1, axis=0)
+            cr = np.cross(p - c, nxt - c).sum(axis=0)
+            ln = float(np.linalg.norm(cr))
+            f_areas[fi] = 0.5 * ln
+            f_normals[fi] = (cr / ln) if ln > 1e-12 else np.array([0.0, 0.0, 1.0])
+            m = len(vids)
+            for k in range(m):
+                edge_to_f.setdefault(_undirected(vids[k], vids[(k + 1) % m]), []).append(fi)
+
+        f_nbrs: list[list[int]] = [[] for _ in range(n_polys)]
+        for ek, fids in edge_to_f.items():
+            if len(fids) == 2 and ek not in seam_edges:
+                a, b = fids
+                if float(np.dot(f_normals[a], f_normals[b])) >= cos_lim:
+                    f_nbrs[a].append(b)
+                    f_nbrs[b].append(a)
+
+        # Flood-fill connected smooth/planar face islands with bounded normal spread
+        visited = [False] * n_polys
+        obj_island_count = 0
+        for seed_f in range(n_polys):
+            if visited[seed_f]:
+                continue
+            visited[seed_f] = True
+            seed_n = f_normals[seed_f]
+            comp = [seed_f]
+            queue = [seed_f]
+            while queue:
+                cur = queue.pop()
+                for nb in f_nbrs[cur]:
+                    if not visited[nb] and float(np.dot(f_normals[nb], seed_n)) >= cos_spread:
+                        visited[nb] = True
+                        comp.append(nb)
+                        queue.append(nb)
+
+            # Area-weighted island normal -> orthonormal tangent frame (V aligned to world +Z for vertical surfaces)
+            avg_n = np.sum(f_normals[comp] * np.maximum(f_areas[comp], 1e-9)[:, None], axis=0)
+            nlen = float(np.linalg.norm(avg_n))
+            avg_n = (avg_n / nlen) if nlen > 1e-12 else np.array([0.0, 0.0, 1.0])
+            if abs(avg_n[2]) > 0.72:
+                u_ax = np.array([1.0, 0.0, 0.0], dtype=np.float64)
+                v_ax = np.cross(avg_n, u_ax)
+                v_ax /= max(float(np.linalg.norm(v_ax)), 1e-12)
+                u_ax = np.cross(v_ax, avg_n)
+                u_ax /= max(float(np.linalg.norm(u_ax)), 1e-12)
+            else:
+                up = np.array([0.0, 0.0, 1.0], dtype=np.float64)
+                u_ax = np.cross(up, avg_n)
+                ulen = float(np.linalg.norm(u_ax))
+                u_ax = (u_ax / ulen) if ulen > 1e-9 else np.array([1.0, 0.0, 0.0])
+                v_ax = np.cross(avg_n, u_ax)
+                v_ax /= max(float(np.linalg.norm(v_ax)), 1e-12)
+
+            raw_uvs = []
+            umin = float("inf")
+            vmin = float("inf")
+            umax = float("-inf")
+            vmax = float("-inf")
+            for fi in comp:
+                p = verts_w[np.asarray(polys[fi], dtype=np.int64)]
+                u = p @ u_ax
+                v = p @ v_ax
+                umin = min(umin, float(u.min()))
+                vmin = min(vmin, float(v.min()))
+                umax = max(umax, float(u.max()))
+                vmax = max(vmax, float(v.max()))
+                raw_uvs.append(np.stack([u, v], axis=1))
+
+            bw = max(umax - umin, 1e-5)
+            bh = max(vmax - vmin, 1e-5)
+            norm_uvs = [uv - np.array([umin, vmin], dtype=np.float64) for uv in raw_uvs]
+            islands.append((obj_idx, comp, norm_uvs, bw, bh))
+            obj_island_count += 1
+
+        mesh_records.append((o, orig_active_name, orig_render_name, obj_island_count))
+
+    # Pack all islands across all objects non-overlapping into [0, 1]^2
+    sizes = [(isl[3], isl[4]) for isl in islands]
+    grid_side = max(1.0, math.sqrt(float(max(1, len(sizes)))))
+    eff_margin = min(max(float(island_margin), 0.001), 0.36 / (grid_side + 1.0))
+    offsets, scale = _pack_rectangles_shelf(sizes, margin=eff_margin)
+
+    # Allocate per-object UV1 loop buffers
+    obj_uv1_bufs: list[np.ndarray] = [np.zeros((len(o.data.loops), 2), dtype=np.float64) for o in mesh_objs]
+    total_uv_area = 0.0
+    u_lo, v_lo = 1.0, 1.0
+    u_hi, v_hi = 0.0, 0.0
+
+    for (obj_idx, comp, norm_uvs, bw, bh), (ox, oy) in zip(islands, offsets):
+        me = mesh_objs[obj_idx].data
+        buf = obj_uv1_bufs[obj_idx]
+        total_uv_area += (bw * scale) * (bh * scale)
+        for fi, luv in zip(comp, norm_uvs):
+            poly = me.polygons[fi]
+            ls = poly.loop_start
+            puv = np.empty_like(luv)
+            puv[:, 0] = np.clip(ox + luv[:, 0] * scale, 0.0, 1.0)
+            puv[:, 1] = np.clip(oy + luv[:, 1] * scale, 0.0, 1.0)
+            u_lo = min(u_lo, float(puv[:, 0].min()))
+            v_lo = min(v_lo, float(puv[:, 1].min()))
+            u_hi = max(u_hi, float(puv[:, 0].max()))
+            v_hi = max(v_hi, float(puv[:, 1].max()))
+            for k in range(poly.loop_total):
+                buf[ls + k] = puv[k]
+
+    # Write ONLY UV_Ground; restore UV0 (UVMap) active & active_render untouched!
+    per_obj_info: dict[str, dict] = {}
+    for obj_idx, (o, orig_active_name, orig_render_name, isl_cnt) in enumerate(mesh_records):
+        me = o.data
+        uv1 = me.uv_layers.get(uv_name)
+        if uv1 is None:
+            uv1 = me.uv_layers.new(name=uv_name)
+        uv1.data.foreach_set("uv", obj_uv1_bufs[obj_idx].ravel())
+
+        # Restore original UV0 active & active_render flags explicitly
+        if orig_active_name in me.uv_layers:
+            me.uv_layers.active = me.uv_layers[orig_active_name]
+        if orig_render_name in me.uv_layers:
+            me.uv_layers[orig_render_name].active_render = True
+        me.update()
+        per_obj_info[o.name] = {
+            "uv0": orig_active_name,
+            "uv1": uv1.name,
+            "islands": isl_cnt,
+            "uv_layers": [u.name for u in me.uv_layers],
+        }
+
+    return {
+        "ok": True,
+        "uv_name": str(uv_name),
+        "objects_processed": len(mesh_objs),
+        "island_count": len(islands),
+        "island_margin": round(float(eff_margin), 6),
+        "requested_margin": float(island_margin),
+        "uv_bounds": [round(u_lo, 6), round(v_lo, 6), round(u_hi, 6), round(v_hi, 6)],
+        "packing_efficiency": round(float(min(1.0, total_uv_area)), 4),
+        "uv0_preserved": True,
+        "per_object": per_obj_info,
+    }
+
+
+def _collect_combined_geometry_for_uv1(mesh_objs, uv_name: str) -> tuple[np.ndarray, list[tuple[int, ...]], list[np.ndarray]]:
+    """Gather combined world-space vertices, faces, and UV1 face coordinates across multiple Blender objects."""
+    verts_chunks: list[np.ndarray] = []
+    all_faces: list[tuple[int, ...]] = []
+    all_uvs: list[np.ndarray] = []
+    v_offset = 0
+
+    for o in mesh_objs:
+        me = o.data
+        uv1 = me.uv_layers.get(uv_name)
+        if uv1 is None:
+            continue
+        nv = len(me.vertices)
+        vl = np.empty(nv * 3, dtype=np.float64)
+        me.vertices.foreach_get("co", vl)
+        vl = vl.reshape(-1, 3)
+        mw = np.array(o.matrix_world, dtype=np.float64)
+        vw = vl @ mw[:3, :3].T + mw[:3, 3]
+        verts_chunks.append(vw)
+
+        uv_buf = np.empty(len(me.loops) * 2, dtype=np.float64)
+        uv1.data.foreach_get("uv", uv_buf)
+        uv_buf = uv_buf.reshape(-1, 2)
+
+        for p in me.polygons:
+            vids = tuple(int(v) + v_offset for v in p.vertices)
+            all_faces.append(vids)
+            ls = p.loop_start
+            all_uvs.append(uv_buf[ls : ls + p.loop_total].copy())
+        v_offset += nv
+
+    verts_all = np.vstack(verts_chunks) if verts_chunks else np.zeros((0, 3), dtype=np.float64)
+    return verts_all, all_faces, all_uvs
+
+
+def _build_cycles_grounding_bake_material(
+    bake_image,
+    z_min: float,
+    z_max: float,
+    ao_dist_units: float,
+    bevel_rad_units: float,
+    ao_samples: int,
+):
+    """Build a single-pass Cycles EMIT shader packing R=3D AO, G=3D Edge Curvature, B=World-Z Grime."""
+    import bpy  # noqa: PLC0415
+
+    mat = bpy.data.materials.new(name="_Temp_DualUV_GroundingBake_Mat")
+    mat.use_nodes = True
+    nt = mat.node_tree
+    nodes = nt.nodes
+    links = nt.links
+    nodes.clear()
+
+    out = nodes.new("ShaderNodeOutputMaterial")
+    out.location = (900, 0)
+    emit = nodes.new("ShaderNodeEmission")
+    emit.location = (660, 0)
+    emit.inputs["Strength"].default_value = 1.0
+    links.new(emit.outputs["Emission"], out.inputs["Surface"])
+
+    comb = nodes.new("ShaderNodeCombineColor")
+    comb.location = (440, 0)
+    links.new(comb.outputs["Color"], emit.inputs["Color"])
+
+    # Active bake target Image Texture node (unconnected, selected & active for Cycles bake!)
+    img_node = nodes.new("ShaderNodeTexImage")
+    img_node.name = "GroundBakeTarget"
+    img_node.location = (440, -320)
+    img_node.image = bake_image
+    for n in nodes:
+        n.select = False
+    img_node.select = True
+    nodes.active = img_node
+
+    geom = nodes.new("ShaderNodeNewGeometry")
+    geom.location = (-820, 0)
+
+    # --- R: Real 3D Mesh Ambient Occlusion (cross-object contact darkening!) ---
+    ao_node = nodes.new("ShaderNodeAmbientOcclusion")
+    ao_node.samples = max(4, min(16, int(ao_samples)))
+    ao_node.only_local = False
+    ao_node.location = (-440, 260)
+    ao_node.inputs["Distance"].default_value = float(ao_dist_units)
+    links.new(ao_node.outputs["AO"], comb.inputs["Red"])
+
+    # --- G: Real 3D Edge Curvature (strictly on actual 3D convex edges, flat panels == 0.50!) ---
+    bev = nodes.new("ShaderNodeBevel")
+    bev.samples = 4
+    bev.location = (-560, 20)
+    bev.inputs["Radius"].default_value = float(bevel_rad_units)
+
+    vdot = nodes.new("ShaderNodeVectorMath")
+    vdot.operation = "DOT_PRODUCT"
+    vdot.location = (-340, 20)
+    links.new(bev.outputs["Normal"], vdot.inputs[0])
+    links.new(geom.outputs["Normal"], vdot.inputs[1])
+
+    edge_map = nodes.new("ShaderNodeMapRange")
+    edge_map.clamp = True
+    edge_map.location = (-140, 20)
+    # 0.97 (~14 deg) -> 0.72 (~44 deg) saturates crisp 90-deg 3D edges cleanly to G=0.80..1.00 while flat faces (dot=1.0) stay strictly 0.50
+    edge_map.inputs["From Min"].default_value = 0.97
+    edge_map.inputs["From Max"].default_value = 0.72
+    edge_map.inputs["To Min"].default_value = 0.0
+    edge_map.inputs["To Max"].default_value = 1.0
+    links.new(vdot.outputs["Value"], edge_map.inputs["Value"])
+
+    # Gate edge curvature by AO exposure so concave crevices don't register as convex wear edges
+    ao_gate = nodes.new("ShaderNodeMapRange")
+    ao_gate.clamp = True
+    ao_gate.location = (-140, 220)
+    ao_gate.inputs["From Min"].default_value = 0.42
+    ao_gate.inputs["From Max"].default_value = 0.78
+    ao_gate.inputs["To Min"].default_value = 0.0
+    ao_gate.inputs["To Max"].default_value = 1.0
+    links.new(ao_node.outputs["AO"], ao_gate.inputs["Value"])
+
+    edge_convex = nodes.new("ShaderNodeMath")
+    edge_convex.operation = "MULTIPLY"
+    edge_convex.use_clamp = True
+    edge_convex.location = (60, 60)
+    links.new(edge_map.outputs["Result"], edge_convex.inputs[0])
+    links.new(ao_gate.outputs["Result"], edge_convex.inputs[1])
+
+    # Map convex edge [0..1] into [0.50..1.00] (flat = 0.50, convex 3D edges > 0.65)
+    g_scale = nodes.new("ShaderNodeMath")
+    g_scale.operation = "MULTIPLY_ADD"
+    g_scale.use_clamp = True
+    g_scale.location = (240, 60)
+    links.new(edge_convex.outputs["Value"], g_scale.inputs[0])
+    g_scale.inputs[1].default_value = 0.50
+    g_scale.inputs[2].default_value = 0.50
+    links.new(g_scale.outputs["Value"], comb.inputs["Green"])
+
+    # --- B: World-Z Gravity Grime & Drip Mask (kickplate dirt + vertical streaks + crevice overhang grime) ---
+    sep_pos = nodes.new("ShaderNodeSeparateXYZ")
+    sep_pos.location = (-560, -240)
+    links.new(geom.outputs["Position"], sep_pos.inputs["Vector"])
+
+    z_span = max(float(z_max - z_min), 1e-3)
+    kick_map = nodes.new("ShaderNodeMapRange")
+    kick_map.clamp = True
+    kick_map.location = (-340, -240)
+    kick_map.inputs["From Min"].default_value = float(z_min)
+    kick_map.inputs["From Max"].default_value = float(z_min + z_span * 0.32)
+    kick_map.inputs["To Min"].default_value = 0.85
+    kick_map.inputs["To Max"].default_value = 0.0
+    links.new(sep_pos.outputs["Z"], kick_map.inputs["Value"])
+
+    # Vertically stretched 3D noise for subtle gravity drip streaks
+    drip_map = nodes.new("ShaderNodeMapping")
+    drip_map.location = (-560, -440)
+    drip_scale_xy = max(1.0, 3.2 / max(z_span, 0.2))
+    drip_map.inputs["Scale"].default_value = (drip_scale_xy, drip_scale_xy, drip_scale_xy * 0.22)
+    links.new(geom.outputs["Position"], drip_map.inputs["Vector"])
+
+    drip_noise = nodes.new("ShaderNodeTexNoise")
+    drip_noise.location = (-340, -440)
+    drip_noise.inputs["Scale"].default_value = 2.8
+    drip_noise.inputs["Detail"].default_value = 4.0
+    drip_noise.inputs["Roughness"].default_value = 0.55
+    links.new(drip_map.outputs["Vector"], drip_noise.inputs["Vector"])
+
+    drip_mod = nodes.new("ShaderNodeMapRange")
+    drip_mod.clamp = True
+    drip_mod.location = (-140, -440)
+    drip_mod.inputs["From Min"].default_value = 0.25
+    drip_mod.inputs["From Max"].default_value = 0.78
+    drip_mod.inputs["To Min"].default_value = 0.52
+    drip_mod.inputs["To Max"].default_value = 1.18
+    links.new(drip_noise.outputs["Fac"], drip_mod.inputs["Value"])
+
+    kick_streaked = nodes.new("ShaderNodeMath")
+    kick_streaked.operation = "MULTIPLY"
+    kick_streaked.use_clamp = True
+    kick_streaked.location = (60, -240)
+    links.new(kick_map.outputs["Result"], kick_streaked.inputs[0])
+    links.new(drip_mod.outputs["Result"], kick_streaked.inputs[1])
+
+    # Crevice / overhang grime: (1 - AO) * 0.62
+    inv_ao = nodes.new("ShaderNodeMath")
+    inv_ao.operation = "SUBTRACT"
+    inv_ao.use_clamp = True
+    inv_ao.location = (-140, -140)
+    inv_ao.inputs[0].default_value = 1.0
+    links.new(ao_node.outputs["AO"], inv_ao.inputs[1])
+
+    crev_g = nodes.new("ShaderNodeMath")
+    crev_g.operation = "MULTIPLY"
+    crev_g.use_clamp = True
+    crev_g.location = (60, -120)
+    links.new(inv_ao.outputs["Value"], crev_g.inputs[0])
+    crev_g.inputs[1].default_value = 0.65
+
+    grime_sum = nodes.new("ShaderNodeMath")
+    grime_sum.operation = "ADD"
+    grime_sum.use_clamp = True
+    grime_sum.location = (240, -180)
+    links.new(kick_streaked.outputs["Value"], grime_sum.inputs[0])
+    links.new(crev_g.outputs["Value"], grime_sum.inputs[1])
+    links.new(grime_sum.outputs["Value"], comb.inputs["Blue"])
+
+    return mat
+
+
+def bake_trim_grounding_mask(
+    objs,
+    out_path: str,
+    res: int = 512,
+    samples: int = 16,
+    uv_name: str = "UV_Ground",
+    unit_scale: str | float = "meters",
+    fast_analytical: bool = False,
+) -> dict:
+    """Bake a 3-channel RGB 3D Grounding Mask into UV1 (``UV_Ground``) and write to ``out_path``.
+
+    Packs three physical 3D grounding channels into a single linear RGB PNG:
+      - **R**: Real 3D Mesh Ambient Occlusion (contact darkening where bolts, bars, frames, vents meet panels)
+      - **G**: Real 3D Edge Curvature (strictly on actual 3D edges > 0.65, flat panel centers ~0.50)
+      - **B**: World-Z Gravity Grime & Drip Mask (bottom kickplate dirt + vertical streaks + crevice grime)
+
+    Runs a fast single-pass Tier 0-1 CPU Cycles ``EMIT`` bake by default inside Blender, with an
+    automatic pure-NumPy analytical fallback (``synthesize_grounding_mask_from_geometry``) when
+    ``fast_analytical=True`` or Cycles is unavailable. Restores all scene/material/UV states cleanly.
+    """
+    t0 = time.perf_counter()
+    size = max(32, int(res))
+    abs_out = os.path.abspath(out_path)
+    obj_list = list(objs) if isinstance(objs, (list, tuple)) else [objs]
+    mesh_objs = [o for o in obj_list if o is not None and getattr(o, "type", "") == "MESH" and len(o.data.polygons) > 0]
+    if not mesh_objs:
+        return {"ok": False, "out_path": abs_out, "mode": "none", "res": size, "samples": int(samples), "stats": {}}
+
+    # Ensure UV1 (UV_Ground) exists on every object without disturbing UV0
+    if any(o.data.uv_layers.get(uv_name) is None for o in mesh_objs):
+        build_uv1_grounding_layout(mesh_objs, uv_name=uv_name)
+
+    mm_per_unit = US.resolve_mm_per_unit(unit_scale=unit_scale)
+    meters_per_unit = mm_per_unit / 1000.0
+    units_per_meter = 1.0 / max(meters_per_unit, 1e-9)
+
+    # Try fast single-pass Cycles CPU EMIT bake first unless fast_analytical is requested
+    baked_rgb: np.ndarray | None = None
+    bake_mode = "analytical"
+    cycles_error: str | None = None
+
+    if not fast_analytical:
+        try:
+            import bpy  # noqa: PLC0415
+
+            sc = bpy.context.scene
+            vl = bpy.context.view_layer
+
+            # World Z bounds across all target mesh objects
+            z_lo, z_hi = float("inf"), float("-inf")
+            for o in mesh_objs:
+                mw = np.array(o.matrix_world, dtype=np.float64)
+                nv = len(o.data.vertices)
+                vl_co = np.empty(nv * 3, dtype=np.float64)
+                o.data.vertices.foreach_get("co", vl_co)
+                vw = vl_co.reshape(-1, 3) @ mw[:3, :3].T + mw[:3, 3]
+                z_lo = min(z_lo, float(vw[:, 2].min()))
+                z_hi = max(z_hi, float(vw[:, 2].max()))
+            if not math.isfinite(z_lo):
+                z_lo, z_hi = 0.0, 1.0
+
+            # Save scene & object states to restore cleanly in finally
+            orig_engine = sc.render.engine
+            orig_device = getattr(sc.cycles, "device", "CPU")
+            orig_samples = getattr(sc.cycles, "samples", 16)
+            orig_adaptive = getattr(sc.cycles, "use_adaptive_sampling", False)
+            orig_denoise = getattr(sc.cycles, "use_denoising", False)
+            orig_bounces = getattr(sc.cycles, "max_bounces", 4)
+            orig_clear = sc.render.bake.use_clear
+            orig_margin = sc.render.bake.margin
+            orig_selected = [o for o in sc.objects if o.select_get()]
+            orig_active = vl.objects.active
+
+            saved_objs = []
+            for o in mesh_objs:
+                me = o.data
+                orig_mats = list(me.materials)
+                orig_uv_act = me.uv_layers.active.name if me.uv_layers.active else None
+                orig_uv_ren = next((u.name for u in me.uv_layers if u.active_render), None)
+                orig_hide = o.hide_render
+                saved_objs.append((o, orig_mats, orig_uv_act, orig_uv_ren, orig_hide))
+
+            bake_img = bpy.data.images.new(
+                name="_Temp_DualUV_GroundMask",
+                width=size,
+                height=size,
+                alpha=False,
+                float_buffer=True,
+            )
+            try:
+                bake_img.colorspace_settings.name = "Non-Color"
+            except Exception:
+                pass
+            # Initialize neutral background (R=1, G=0.5, B=0, A=1)
+            init_px = np.zeros((size * size, 4), dtype=np.float32)
+            init_px[:, 0] = 1.0
+            init_px[:, 1] = 0.5
+            init_px[:, 3] = 1.0
+            bake_img.pixels.foreach_set(init_px.ravel())
+
+            bake_mat = _build_cycles_grounding_bake_material(
+                bake_image=bake_img,
+                z_min=z_lo,
+                z_max=z_hi,
+                ao_dist_units=0.26 * units_per_meter,
+                bevel_rad_units=max(0.006 * units_per_meter, (z_hi - z_lo) * 0.0085),
+                ao_samples=max(4, min(16, int(samples))),
+            )
+
+            try:
+                sc.render.engine = "CYCLES"
+                sc.cycles.device = "CPU"
+                sc.cycles.samples = max(4, int(samples))
+                sc.cycles.use_adaptive_sampling = False
+                sc.cycles.use_denoising = False
+                sc.cycles.max_bounces = 0
+                sc.render.bake.use_clear = True
+                sc.render.bake.margin = 4
+
+                for o in sc.objects:
+                    o.select_set(False)
+                for o in mesh_objs:
+                    o.hide_render = False
+                    o.select_set(True)
+                    me = o.data
+                    me.materials.clear()
+                    me.materials.append(bake_mat)
+                    if uv_name in me.uv_layers:
+                        me.uv_layers.active = me.uv_layers[uv_name]
+                vl.objects.active = mesh_objs[0]
+
+                bpy.ops.object.bake(type="EMIT", margin=4, use_clear=True)
+
+                buf = np.empty(size * size * 4, dtype=np.float32)
+                bake_img.pixels.foreach_get(buf)
+                # Flip vertically from Blender bottom-up pixels to standard top-down image layout
+                rgba = buf.reshape(size, size, 4)[::-1].copy()
+                baked_rgb = np.clip(rgba[..., :3], 0.0, 1.0)
+                bake_mode = "cycles"
+            finally:
+                for o, orig_mats, orig_uv_act, orig_uv_ren, orig_hide in saved_objs:
+                    me = o.data
+                    me.materials.clear()
+                    for m in orig_mats:
+                        me.materials.append(m)
+                    if orig_uv_act and orig_uv_act in me.uv_layers:
+                        me.uv_layers.active = me.uv_layers[orig_uv_act]
+                    if orig_uv_ren and orig_uv_ren in me.uv_layers:
+                        me.uv_layers[orig_uv_ren].active_render = True
+                    o.hide_render = orig_hide
+                for o in sc.objects:
+                    o.select_set(o in orig_selected)
+                vl.objects.active = orig_active
+
+                sc.render.engine = orig_engine
+                sc.cycles.device = orig_device
+                sc.cycles.samples = orig_samples
+                sc.cycles.use_adaptive_sampling = orig_adaptive
+                sc.cycles.use_denoising = orig_denoise
+                sc.cycles.max_bounces = orig_bounces
+                sc.render.bake.use_clear = orig_clear
+                sc.render.bake.margin = orig_margin
+
+                if bake_mat.name in bpy.data.materials:
+                    bpy.data.materials.remove(bake_mat)
+                if bake_img.name in bpy.data.images:
+                    bpy.data.images.remove(bake_img)
+        except Exception as exc:
+            cycles_error = str(exc)
+            baked_rgb = None
+
+    # Analytical fallback if fast_analytical=True or Cycles unavailable/failed
+    cov_mask = None
+    if baked_rgb is None:
+        verts_all, faces_all, uvs_all = _collect_combined_geometry_for_uv1(mesh_objs, uv_name=uv_name)
+        synth = synthesize_grounding_mask_from_geometry(
+            verts_all,
+            faces_all,
+            uvs_all,
+            res=size,
+            unit_scale=unit_scale,
+        )
+        baked_rgb = synth["mask"]
+        stats = synth["stats"]
+        bake_mode = "analytical"
+    else:
+        # Compute coverage mask from UV1 layout for accurate stats (ignoring unbaked gutter pixels)
+        verts_all, faces_all, uvs_all = _collect_combined_geometry_for_uv1(mesh_objs, uv_name=uv_name)
+        # Estimate non-background pixels cleanly: Cycles clears unbaked pixels to (0,0,0) when use_clear=True
+        cov_mask = np.any(baked_rgb > 1e-4, axis=2)
+        if np.any(cov_mask) and not np.all(cov_mask):
+            baked_rgb = _dilate_uv_gutters(baked_rgb, cov_mask, iterations=4)
+        stats = _compute_grounding_stats(baked_rgb, cov_mask if np.any(cov_mask) else None)
+
+    written_path = _write_rgb_png_linear(abs_out, baked_rgb)
+    elapsed_s = time.perf_counter() - t0
+    res_dict = {
+        "ok": bool(os.path.isfile(written_path)),
+        "out_path": written_path,
+        "mode": bake_mode,
+        "res": size,
+        "samples": int(samples),
+        "uv_name": str(uv_name),
+        "objects_baked": len(mesh_objs),
+        "elapsed_s": round(float(elapsed_s), 4),
+        "stats": stats,
+    }
+    if cycles_error is not None:
+        res_dict["cycles_fallback_reason"] = cycles_error
+    return res_dict
+
+
+def setup_dual_uv_trim_material(
+    objs,
+    trim_maps_paths: dict,
+    grounding_mask_path: str | None = None,
+    uv_trim: str = "UVMap",
+    uv_ground: str = "UV_Ground",
+    ao_strength: float = 0.68,
+    edge_wear_strength: float = 0.35,
+    grime_strength: float = 0.32,
+    name: str = "DualUV_TrimMat",
+    normal_strength: float = 1.05,
+):
+    """Build & assign an AAA Blender 5.2 Dual-UV Cycles Principled BSDF shader (UV0 Trim + UV1 Grounding).
+
+    - Reads ``uv_trim`` (UV0, default ``'UVMap'``) via explicit ``ShaderNodeUVMap`` for the
+      2K trim atlas (``albedo``, ``orm`` or individual ``roughness``/``metalness``/``ao``, ``normal_gl``).
+    - Reads ``uv_ground`` (UV1, default ``'UV_Ground'``) via explicit ``ShaderNodeUVMap`` for
+      the baked 3-channel RGB 3D Grounding Mask (or uses live Cycles AO + sharp-edge Bevel +
+      World-Z Gravity Grime fallback when ``grounding_mask_path=None``):
+        * **R (3D Mesh AO)**: Multiplies contact darkening into Albedo crevices & darkens crevice specular.
+        * **G (3D Edge Curvature > 0.65)**: Mixes crisp bare-steel micro-edge highlights strictly on 3D edges.
+        * **B (World-Z Gravity Grime)**: Adds subtle matte contact dirt along lower kickplates & drips.
+    """
+    import bpy  # noqa: PLC0415
+
+    # Unwrap full atlas_result dict from trim_atlas_baker.build_industrial_trim_atlas seamlessly
+    paths = dict(trim_maps_paths.get("files") if isinstance(trim_maps_paths, dict) and isinstance(trim_maps_paths.get("files"), dict) else (trim_maps_paths or {}))
+
+    mat = bpy.data.materials.new(name=str(name))
+    mat.use_nodes = True
+    nt = mat.node_tree
+    nodes = nt.nodes
+    links = nt.links
+    nodes.clear()
+
+    out = nodes.new("ShaderNodeOutputMaterial")
+    out.location = (1260, 0)
+    bsdf = nodes.new("ShaderNodeBsdfPrincipled")
+    bsdf.location = (940, 0)
+    links.new(bsdf.outputs["BSDF"], out.inputs["Surface"])
+
+    # --- Explicit UV0 (Trim Atlas) & UV1 (3D Grounding Mask) ShaderNodeUVMap nodes ---
+    uv0_node = nodes.new("ShaderNodeUVMap")
+    uv0_node.name = "DualUV_TrimUV"
+    uv0_node.label = f"UV0 ({uv_trim})"
+    uv0_node.uv_map = str(uv_trim)
+    uv0_node.location = (-1180, 220)
+
+    uv1_node = nodes.new("ShaderNodeUVMap")
+    uv1_node.name = "DualUV_GroundUV"
+    uv1_node.label = f"UV1 ({uv_ground})"
+    uv1_node.uv_map = str(uv_ground)
+    uv1_node.location = (-1180, -360)
+
+    def _load_trim_tex(key: str, cs: str, loc: tuple[float, float]):
+        p = paths.get(key)
+        if not p or not os.path.isfile(str(p)):
+            return None
+        tex = nodes.new("ShaderNodeTexImage")
+        tex.name = f"DualUV_Trim_{key}"
+        tex.label = f"Trim {key}"
+        tex.location = loc
+        tex.extension = "REPEAT"
+        img = bpy.data.images.load(os.path.abspath(str(p)), check_existing=False)
+        img.name = f"DualUV_{name}_{key}"
+        try:
+            img.colorspace_settings.name = cs
+        except Exception:
+            pass
+        tex.image = img
+        links.new(uv0_node.outputs["UV"], tex.inputs["Vector"])
+        return tex
+
+    t_alb = _load_trim_tex("albedo", "sRGB", (-820, 440))
+    t_rough = _load_trim_tex("roughness", "Non-Color", (-820, 140))
+    t_metal = _load_trim_tex("metalness", "Non-Color", (-820, -100))
+    t_ao_trim = _load_trim_tex("ao", "Non-Color", (-820, 680))
+    t_orm = None
+    if t_rough is None or t_metal is None:
+        t_orm = _load_trim_tex("orm", "Non-Color", (-820, 40))
+    t_norm = _load_trim_tex("normal_gl", "Non-Color", (-820, -760))
+    if t_norm is None:
+        t_norm = _load_trim_tex("normal", "Non-Color", (-820, -760))
+
+    # Resolve trim base sockets (Albedo, Roughness, Metalness, Trim AO)
+    if t_alb is not None:
+        base_col_sock = t_alb.outputs["Color"]
+    else:
+        rgb_fb = nodes.new("ShaderNodeRGB")
+        rgb_fb.location = (-820, 440)
+        rgb_fb.outputs[0].default_value = (0.18, 0.20, 0.23, 1.0)
+        base_col_sock = rgb_fb.outputs[0]
+
+    orm_sep = None
+    if t_orm is not None:
+        orm_sep = nodes.new("ShaderNodeSeparateColor")
+        orm_sep.name = "DualUV_TrimORM_Sep"
+        orm_sep.location = (-520, 40)
+        links.new(t_orm.outputs["Color"], orm_sep.inputs["Color"])
+
+    if t_rough is not None:
+        base_rough_sock = t_rough.outputs["Color"]
+    elif orm_sep is not None:
+        base_rough_sock = orm_sep.outputs["Green"]
+    else:
+        val_r = nodes.new("ShaderNodeValue")
+        val_r.location = (-520, 140)
+        val_r.outputs[0].default_value = 0.42
+        base_rough_sock = val_r.outputs[0]
+
+    if t_metal is not None:
+        base_metal_sock = t_metal.outputs["Color"]
+    elif orm_sep is not None:
+        base_metal_sock = orm_sep.outputs["Blue"]
+    else:
+        val_m = nodes.new("ShaderNodeValue")
+        val_m.location = (-520, -100)
+        val_m.outputs[0].default_value = 0.35
+        base_metal_sock = val_m.outputs[0]
+
+    trim_ao_sock = t_ao_trim.outputs["Color"] if t_ao_trim is not None else (orm_sep.outputs["Red"] if orm_sep is not None else None)
+
+    # --- UV1 Grounding Mask (R=3D AO, G=3D Edge Curvature, B=World-Z Grime) OR Live Cycles Fallback ---
+    use_ground_tex = bool(grounding_mask_path and os.path.isfile(str(grounding_mask_path)))
+    if use_ground_tex:
+        t_ground = nodes.new("ShaderNodeTexImage")
+        t_ground.name = "DualUV_GroundMaskTex"
+        t_ground.label = "UV1 Grounding Mask (R=AO G=Curv B=Grime)"
+        t_ground.location = (-820, -400)
+        t_ground.extension = "EXTEND"
+        g_img = bpy.data.images.load(os.path.abspath(str(grounding_mask_path)), check_existing=False)
+        g_img.name = f"DualUV_{name}_GroundMask"
+        try:
+            g_img.colorspace_settings.name = "Non-Color"
+        except Exception:
+            pass
+        t_ground.image = g_img
+        links.new(uv1_node.outputs["UV"], t_ground.inputs["Vector"])
+
+        g_sep = nodes.new("ShaderNodeSeparateColor")
+        g_sep.name = "DualUV_GroundSep"
+        g_sep.location = (-520, -400)
+        links.new(t_ground.outputs["Color"], g_sep.inputs["Color"])
+        ao3d_sock = g_sep.outputs["Red"]
+        curv3d_sock = g_sep.outputs["Green"]
+        grime3d_sock = g_sep.outputs["Blue"]
+    else:
+        # Live Cycles AO + sharp-edge Bevel + World-Z Gravity Grime fallback
+        geom = nodes.new("ShaderNodeNewGeometry")
+        geom.name = "DualUV_LiveGeom"
+        geom.location = (-960, -440)
+
+        live_ao = nodes.new("ShaderNodeAmbientOcclusion")
+        live_ao.name = "DualUV_LiveAO"
+        live_ao.samples = 8
+        live_ao.only_local = False
+        live_ao.location = (-680, -300)
+        live_ao.inputs["Distance"].default_value = 0.24
+        ao3d_sock = live_ao.outputs["AO"]
+
+        live_bev = nodes.new("ShaderNodeBevel")
+        live_bev.name = "DualUV_LiveBevel"
+        live_bev.samples = 4
+        live_bev.location = (-680, -460)
+        live_bev.inputs["Radius"].default_value = 0.0025
+
+        live_dot = nodes.new("ShaderNodeVectorMath")
+        live_dot.operation = "DOT_PRODUCT"
+        live_dot.location = (-480, -460)
+        links.new(live_bev.outputs["Normal"], live_dot.inputs[0])
+        links.new(geom.outputs["Normal"], live_dot.inputs[1])
+
+        live_edge = nodes.new("ShaderNodeMapRange")
+        live_edge.clamp = True
+        live_edge.location = (-280, -460)
+        live_edge.inputs["From Min"].default_value = 0.94
+        live_edge.inputs["From Max"].default_value = 0.56
+        live_edge.inputs["To Min"].default_value = 0.50
+        live_edge.inputs["To Max"].default_value = 1.00
+        links.new(live_dot.outputs["Value"], live_edge.inputs["Value"])
+        curv3d_sock = live_edge.outputs["Result"]
+
+        sep_z = nodes.new("ShaderNodeSeparateXYZ")
+        sep_z.location = (-680, -620)
+        links.new(geom.outputs["Position"], sep_z.inputs["Vector"])
+
+        live_grime = nodes.new("ShaderNodeMapRange")
+        live_grime.name = "DualUV_LiveGrime"
+        live_grime.clamp = True
+        live_grime.location = (-440, -620)
+        live_grime.inputs["From Min"].default_value = 0.0
+        live_grime.inputs["From Max"].default_value = 0.65
+        live_grime.inputs["To Min"].default_value = 0.78
+        live_grime.inputs["To Max"].default_value = 0.0
+        links.new(sep_z.outputs["Z"], live_grime.inputs["Value"])
+        grime3d_sock = live_grime.outputs["Result"]
+
+    # --- 1. Combine Trim AO + 3D Grounding AO (R) into Base Color & Crevice Specular ---
+    ao_str = float(np.clip(ao_strength, 0.0, 1.0))
+    col_sock = base_col_sock
+    if trim_ao_sock is not None:
+        mix_trim_ao = nodes.new("ShaderNodeMix")
+        mix_trim_ao.name = "DualUV_TrimAOMul"
+        mix_trim_ao.data_type = "RGBA"
+        mix_trim_ao.blend_type = "MULTIPLY"
+        mix_trim_ao.location = (-220, 440)
+        mix_trim_ao.inputs["Factor"].default_value = 0.38
+        links.new(col_sock, mix_trim_ao.inputs["A"])
+        links.new(trim_ao_sock, mix_trim_ao.inputs["B"])
+        col_sock = mix_trim_ao.outputs["Result"]
+
+    if ao_str > 1e-4:
+        mix_3d_ao = nodes.new("ShaderNodeMix")
+        mix_3d_ao.name = "DualUV_GroundAOMul"
+        mix_3d_ao.data_type = "RGBA"
+        mix_3d_ao.blend_type = "MULTIPLY"
+        mix_3d_ao.location = (0, 440)
+        mix_3d_ao.inputs["Factor"].default_value = ao_str
+        links.new(col_sock, mix_3d_ao.inputs["A"])
+        links.new(ao3d_sock, mix_3d_ao.inputs["B"])
+        col_sock = mix_3d_ao.outputs["Result"]
+
+        # Darken crevice specular so deep contact shadows never carry plastic specular halos
+        if "Specular IOR Level" in bsdf.inputs:
+            spec_ao = nodes.new("ShaderNodeMapRange")
+            spec_ao.name = "DualUV_CreviceSpecAO"
+            spec_ao.clamp = True
+            spec_ao.location = (560, -140)
+            spec_ao.inputs["From Min"].default_value = 0.0
+            spec_ao.inputs["From Max"].default_value = 1.0
+            spec_ao.inputs["To Min"].default_value = max(0.06, 0.50 * (1.0 - 0.72 * ao_str))
+            spec_ao.inputs["To Max"].default_value = 0.50
+            links.new(ao3d_sock, spec_ao.inputs["Value"])
+            links.new(spec_ao.outputs["Result"], bsdf.inputs["Specular IOR Level"])
+
+    # --- 2. 3D Edge Curvature (G > 0.65) -> Crisp Bare-Steel Micro-Edge Highlights ---
+    ew_str = float(np.clip(edge_wear_strength, 0.0, 1.0))
+    rough_sock = base_rough_sock
+    metal_sock = base_metal_sock
+
+    if ew_str > 1e-4:
+        curv_thr = nodes.new("ShaderNodeMapRange")
+        curv_thr.name = "DualUV_CurvThreshold"
+        curv_thr.clamp = True
+        curv_thr.location = (-20, -260)
+        curv_thr.inputs["From Min"].default_value = 0.65
+        curv_thr.inputs["From Max"].default_value = 0.92
+        curv_thr.inputs["To Min"].default_value = 0.0
+        curv_thr.inputs["To Max"].default_value = 1.0
+        links.new(curv3d_sock, curv_thr.inputs["Value"])
+
+        # Fine micro-chip breakup driven in UV1 space so 3D edge wear looks naturally chipped
+        chip_n = nodes.new("ShaderNodeTexNoise")
+        chip_n.name = "DualUV_EdgeChipNoise"
+        chip_n.location = (-220, -480)
+        chip_n.inputs["Scale"].default_value = 38.0
+        chip_n.inputs["Detail"].default_value = 6.0
+        chip_n.inputs["Roughness"].default_value = 0.65
+        links.new(uv1_node.outputs["UV"], chip_n.inputs["Vector"])
+
+        chip_rng = nodes.new("ShaderNodeMapRange")
+        chip_rng.clamp = True
+        chip_rng.location = (-20, -480)
+        chip_rng.inputs["From Min"].default_value = 0.32
+        chip_rng.inputs["From Max"].default_value = 0.72
+        chip_rng.inputs["To Min"].default_value = 0.38
+        chip_rng.inputs["To Max"].default_value = 1.12
+        links.new(chip_n.outputs["Fac"], chip_rng.inputs["Value"])
+
+        ew_mod = nodes.new("ShaderNodeMath")
+        ew_mod.operation = "MULTIPLY"
+        ew_mod.use_clamp = True
+        ew_mod.location = (180, -320)
+        links.new(curv_thr.outputs["Result"], ew_mod.inputs[0])
+        links.new(chip_rng.outputs["Result"], ew_mod.inputs[1])
+
+        ew_fac = nodes.new("ShaderNodeMath")
+        ew_fac.name = "DualUV_EdgeWearFactor"
+        ew_fac.operation = "MULTIPLY"
+        ew_fac.use_clamp = True
+        ew_fac.location = (340, -320)
+        links.new(ew_mod.outputs["Value"], ew_fac.inputs[0])
+        ew_fac.inputs[1].default_value = ew_str
+
+        mix_ew_col = nodes.new("ShaderNodeMix")
+        mix_ew_col.name = "DualUV_EdgeWearAlbedo"
+        mix_ew_col.data_type = "RGBA"
+        mix_ew_col.blend_type = "MIX"
+        mix_ew_col.location = (280, 400)
+        links.new(ew_fac.outputs["Value"], mix_ew_col.inputs["Factor"])
+        links.new(col_sock, mix_ew_col.inputs["A"])
+        mix_ew_col.inputs["B"].default_value = (0.74, 0.77, 0.81, 1.0)
+        col_sock = mix_ew_col.outputs["Result"]
+
+        mix_ew_r = nodes.new("ShaderNodeMix")
+        mix_ew_r.name = "DualUV_EdgeWearRough"
+        mix_ew_r.data_type = "FLOAT"
+        mix_ew_r.location = (320, 140)
+        links.new(ew_fac.outputs["Value"], mix_ew_r.inputs["Factor"])
+        links.new(rough_sock, mix_ew_r.inputs["A"])
+        mix_ew_r.inputs["B"].default_value = 0.22
+        rough_sock = mix_ew_r.outputs["Result"]
+
+        mix_ew_m = nodes.new("ShaderNodeMix")
+        mix_ew_m.name = "DualUV_EdgeWearMetal"
+        mix_ew_m.data_type = "FLOAT"
+        mix_ew_m.location = (320, -40)
+        links.new(ew_fac.outputs["Value"], mix_ew_m.inputs["Factor"])
+        links.new(metal_sock, mix_ew_m.inputs["A"])
+        mix_ew_m.inputs["B"].default_value = 0.94
+        metal_sock = mix_ew_m.outputs["Result"]
+
+    # --- 3. World-Z Gravity Grime & Drip Mask (B) -> Matte Contact Dirt ---
+    gr_str = float(np.clip(grime_strength, 0.0, 1.0))
+    if gr_str > 1e-4:
+        gr_fac = nodes.new("ShaderNodeMath")
+        gr_fac.name = "DualUV_GrimeFactor"
+        gr_fac.operation = "MULTIPLY"
+        gr_fac.use_clamp = True
+        gr_fac.location = (440, -520)
+        links.new(grime3d_sock, gr_fac.inputs[0])
+        gr_fac.inputs[1].default_value = gr_str
+
+        mix_gr_col = nodes.new("ShaderNodeMix")
+        mix_gr_col.name = "DualUV_GrimeAlbedo"
+        mix_gr_col.data_type = "RGBA"
+        mix_gr_col.blend_type = "MIX"
+        mix_gr_col.location = (580, 380)
+        links.new(gr_fac.outputs["Value"], mix_gr_col.inputs["Factor"])
+        links.new(col_sock, mix_gr_col.inputs["A"])
+        mix_gr_col.inputs["B"].default_value = (0.055, 0.052, 0.046, 1.0)
+        col_sock = mix_gr_col.outputs["Result"]
+
+        mix_gr_r = nodes.new("ShaderNodeMix")
+        mix_gr_r.name = "DualUV_GrimeRough"
+        mix_gr_r.data_type = "FLOAT"
+        mix_gr_r.location = (580, 140)
+        links.new(gr_fac.outputs["Value"], mix_gr_r.inputs["Factor"])
+        links.new(rough_sock, mix_gr_r.inputs["A"])
+        mix_gr_r.inputs["B"].default_value = 0.86
+        rough_sock = mix_gr_r.outputs["Result"]
+
+        mix_gr_m = nodes.new("ShaderNodeMix")
+        mix_gr_m.name = "DualUV_GrimeMetal"
+        mix_gr_m.data_type = "FLOAT"
+        mix_gr_m.location = (580, -40)
+        links.new(gr_fac.outputs["Value"], mix_gr_m.inputs["Factor"])
+        links.new(metal_sock, mix_gr_m.inputs["A"])
+        mix_gr_m.inputs["B"].default_value = 0.04
+        metal_sock = mix_gr_m.outputs["Result"]
+
+    links.new(col_sock, bsdf.inputs["Base Color"])
+    links.new(rough_sock, bsdf.inputs["Roughness"])
+    links.new(metal_sock, bsdf.inputs["Metallic"])
+
+    # --- 4. Trim Atlas Tangent-Space Normal Map bound strictly to UV0 (uv_trim) ---
+    if t_norm is not None:
+        nmap = nodes.new("ShaderNodeNormalMap")
+        nmap.name = "DualUV_TrimNormalMap"
+        nmap.location = (560, -720)
+        nmap.space = "TANGENT"
+        nmap.uv_map = str(uv_trim)
+        nmap.inputs["Strength"].default_value = float(normal_strength)
+        links.new(t_norm.outputs["Color"], nmap.inputs["Color"])
+        links.new(nmap.outputs["Normal"], bsdf.inputs["Normal"])
+
+    # Assign material cleanly to all mesh objects supplied in `objs`
+    if objs is not None:
+        obj_list = list(objs) if isinstance(objs, (list, tuple)) else [objs]
+        for o in obj_list:
+            if o is not None and getattr(o, "type", "") == "MESH":
+                o.data.materials.clear()
+                o.data.materials.append(mat)
+
+    return mat

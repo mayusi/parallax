@@ -163,6 +163,79 @@ class TestTrimPipelinePure(unittest.TestCase):
         # Outer perimeter is 8.0m -> at 512/2048 = 0.25 U/m => u_span == 2.0
         self.assertAlmostEqual(rect["u_span"], 2.0, delta=0.02)
 
+    def test_v3_synthesize_grounding_mask_from_geometry_pure_numpy(self):
+        # Build a 2-part 3D assembly in meters:
+        # Part A: Vertical armor slab (2.0m wide x 0.1m thick x 2.0m tall, Z in [0, 2.0])
+        # Part B: Protruding bolted hardware boss seated flush on the slab front face (Y = -0.05 -> -0.20)
+        def _box_verts_faces(cx, cy, cz, sx, sy, sz, v_off):
+            hx, hy, hz = sx * 0.5, sy * 0.5, sz * 0.5
+            vs = [
+                [cx - hx, cy - hy, cz - hz],
+                [cx + hx, cy - hy, cz - hz],
+                [cx + hx, cy + hy, cz - hz],
+                [cx - hx, cy + hy, cz - hz],
+                [cx - hx, cy - hy, cz + hz],
+                [cx + hx, cy - hy, cz + hz],
+                [cx + hx, cy + hy, cz + hz],
+                [cx - hx, cy + hy, cz + hz],
+            ]
+            fs = [
+                (0, 3, 2, 1),  # bottom -Z
+                (4, 5, 6, 7),  # top +Z
+                (0, 1, 5, 4),  # front -Y
+                (2, 3, 7, 6),  # back +Y
+                (1, 2, 6, 5),  # right +X
+                (3, 0, 4, 7),  # left -X
+            ]
+            return vs, [tuple(i + v_off for i in f) for f in fs]
+
+        va, fa = _box_verts_faces(0.0, 0.0, 1.0, 2.0, 0.10, 2.0, 0)
+        vb, fb = _box_verts_faces(0.0, -0.125, 1.0, 0.45, 0.15, 0.45, len(va))
+        verts = np.array(va + vb, dtype=np.float64)
+        faces = fa + fb
+
+        # Lay out all 12 faces non-overlapping on a clean 4x3 grid in UV1 [0, 1]^2
+        uv1_faces = []
+        cols, rows = 4, 3
+        pad = 0.02
+        cw = (1.0 - (cols + 1) * pad) / cols
+        ch = (1.0 - (rows + 1) * pad) / rows
+        for idx in range(len(faces)):
+            c, r = idx % cols, idx // cols
+            u0 = pad + c * (cw + pad)
+            v0 = pad + r * (ch + pad)
+            uv1_faces.append(
+                np.array(
+                    [[u0, v0], [u0 + cw, v0], [u0 + cw, v0 + ch], [u0, v0 + ch]],
+                    dtype=np.float64,
+                )
+            )
+
+        res = TP.synthesize_grounding_mask_from_geometry(
+            verts, faces, uv1_faces, res=256, unit_scale="meters", ao_radius_m=0.35
+        )
+        self.assertTrue(res["ok"], res)
+        self.assertEqual(res["mask"].shape, (256, 256, 3))
+        st = res["stats"]
+        self.assertGreater(st["coverage"], 0.40)
+        # R: Real 3D contact AO where protruding boss meets front armor panel
+        self.assertLess(st["ao_min"], 0.85, st)
+        self.assertGreater(st["ao_std"], 0.015, st)
+        # G: Sharp 3D convex edges (>0.65) localized on actual 3D edges while flat panel centers stay neutral (~0.50)
+        self.assertGreater(st["curvature_p95"], 0.65, st)
+        self.assertGreater(st["curvature_edge_share"], 0.02, st)
+        self.assertGreater(st["curvature_flat_share"], 0.45, st)
+        # B: World-Z gravity grime stronger near kickplate (Z=0) than upper top (Z=2.0)
+        self.assertGreater(st["grime_max"], 0.40, st)
+        self.assertGreater(st["grime_std"], 0.02, st)
+        # Specifically verify bottom face (idx 0, Z=0) has much higher grime than top face (idx 1, Z=2)
+        g_map = res["grime"]
+        # Bottom face is col 0, row 0 (v near 0 -> bottom rows of image); top face is col 1, row 0
+        y_bot = int((1.0 - (pad + 0.5 * ch)) * 256)
+        x_f0 = int((pad + 0.5 * cw) * 256)
+        x_f1 = int((pad + 1 * (cw + pad) + 0.5 * cw) * 256)
+        self.assertGreater(float(g_map[y_bot, x_f0]), float(g_map[y_bot, x_f1]) + 0.25)
+
 
 _BLENDER_DRIVER = r"""
 import json
@@ -345,6 +418,126 @@ auto_assign_res = TP.auto_assign_trim_bands(
 import topo_audit as TA
 miter_topo = TA.audit_object(miter_frame_obj, profile="hardsurface", unit_scale="meters")
 
+# 8. v3 Dual-UV Grounding Layout (UV1), 3D Grounding Mask Bake (Cycles + Analytical), and Dual-UV Material Wiring!
+import tempfile
+import trim_atlas_baker as TAB
+
+# Build a multi-part assembly: armored door panel + protruding lock bar seated flush on front face + miter_frame_obj
+bm_door = bmesh.new()
+bmesh.ops.create_cube(bm_door, size=1.0)
+for v in bm_door.verts:
+    v.co.x *= 1.50
+    v.co.y *= 0.10
+    v.co.z = (v.co.z + 0.5) * 1.90
+me_door = bpy.data.meshes.new("ArmorDoor_Leaf")
+bm_door.to_mesh(me_door)
+bm_door.free()
+door_obj = bpy.data.objects.new("ArmorDoor_Leaf", me_door)
+bpy.context.scene.collection.objects.link(door_obj)
+
+bm_bar = bmesh.new()
+bmesh.ops.create_cube(bm_bar, size=1.0)
+for v in bm_bar.verts:
+    v.co.x *= 0.90
+    v.co.y = (v.co.y - 0.5) * 0.14 - 0.045
+    v.co.z = (v.co.z + 0.5) * 0.18 + 0.85
+me_bar = bpy.data.meshes.new("LockBar_Rail")
+bm_bar.to_mesh(me_bar)
+bm_bar.free()
+bar_obj = bpy.data.objects.new("LockBar_Rail", me_bar)
+bpy.context.scene.collection.objects.link(bar_obj)
+
+dual_objs = [miter_frame_obj, door_obj, bar_obj]
+TP.auto_assign_trim_bands(dual_objs, ind_spec, unit_scale="meters", texel_density_px_per_m=512.0)
+
+# Snapshot UV0 (UVMap) before building UV1 so we can prove 0.0 bit-exact preservation!
+uv0_before = {}
+for o in dual_objs:
+    buf = np.empty(len(o.data.loops) * 2, dtype=np.float64)
+    o.data.uv_layers["UVMap"].data.foreach_get("uv", buf)
+    uv0_before[o.name] = buf.copy()
+
+uv1_res = TP.build_uv1_grounding_layout(dual_objs, uv_name="UV_Ground", island_margin=0.025)
+
+max_uv0_diff = 0.0
+active_uv_names = {}
+uv1_present_all = True
+for o in dual_objs:
+    buf = np.empty(len(o.data.loops) * 2, dtype=np.float64)
+    o.data.uv_layers["UVMap"].data.foreach_get("uv", buf)
+    max_uv0_diff = max(max_uv0_diff, float(np.max(np.abs(buf - uv0_before[o.name]))))
+    active_uv_names[o.name] = o.data.uv_layers.active.name if o.data.uv_layers.active else ""
+    if "UV_Ground" not in o.data.uv_layers:
+        uv1_present_all = False
+
+with tempfile.TemporaryDirectory() as td_dual:
+    mask_cycles_path = os.path.join(td_dual, "grounding_cycles.png")
+    mask_ana_path = os.path.join(td_dual, "grounding_analytical.png")
+
+    bake_cycles = TP.bake_trim_grounding_mask(
+        dual_objs, mask_cycles_path, res=256, samples=8, uv_name="UV_Ground", unit_scale="meters"
+    )
+    bake_ana = TP.bake_trim_grounding_mask(
+        dual_objs, mask_ana_path, res=256, samples=8, uv_name="UV_Ground", unit_scale="meters", fast_analytical=True
+    )
+
+    # Bake 512px trim atlas & build Dual-UV material (both baked mask mode & live fallback mode)
+    atlas_dir = os.path.join(td_dual, "trim_atlas")
+    atlas_512 = TAB.build_industrial_trim_atlas(res=512, out_dir=atlas_dir, wear=0.45, grime=0.35, seed=42)
+
+    dual_mat = TP.setup_dual_uv_trim_material(
+        dual_objs,
+        atlas_512["files"],
+        grounding_mask_path=mask_cycles_path,
+        uv_trim="UVMap",
+        uv_ground="UV_Ground",
+        ao_strength=0.68,
+        edge_wear_strength=0.35,
+        grime_strength=0.32,
+        name="DualUV_AirlockMat",
+    )
+    live_mat = TP.setup_dual_uv_trim_material(
+        None,
+        atlas_512,
+        grounding_mask_path=None,
+        uv_trim="UVMap",
+        uv_ground="UV_Ground",
+        name="DualUV_LiveFallbackMat",
+    )
+
+    nt_d = dual_mat.node_tree
+    bsdf_d = next(n for n in nt_d.nodes if n.type == "BSDF_PRINCIPLED")
+    uv_trim_node = nt_d.nodes.get("DualUV_TrimUV")
+    uv_ground_node = nt_d.nodes.get("DualUV_GroundUV")
+    ground_tex_node = nt_d.nodes.get("DualUV_GroundMaskTex")
+    nmap_node = nt_d.nodes.get("DualUV_TrimNormalMap")
+
+    nt_l = live_mat.node_tree
+    dual_mat_check = {
+        "name": dual_mat.name,
+        "assigned_all": all(len(o.data.materials) > 0 and o.data.materials[0] == dual_mat for o in dual_objs),
+        "uv_trim_map": uv_trim_node.uv_map if uv_trim_node else "",
+        "uv_ground_map": uv_ground_node.uv_map if uv_ground_node else "",
+        "ground_tex_linked_to_uv1": bool(
+            ground_tex_node
+            and ground_tex_node.inputs["Vector"].is_linked
+            and ground_tex_node.inputs["Vector"].links[0].from_node == uv_ground_node
+        ),
+        "nmap_uv_map": nmap_node.uv_map if nmap_node else "",
+        "base_color_linked": bool(bsdf_d.inputs["Base Color"].is_linked),
+        "roughness_linked": bool(bsdf_d.inputs["Roughness"].is_linked),
+        "metallic_linked": bool(bsdf_d.inputs["Metallic"].is_linked),
+        "normal_linked": bool(bsdf_d.inputs["Normal"].is_linked),
+        "spec_ao_linked": bool("Specular IOR Level" in bsdf_d.inputs and bsdf_d.inputs["Specular IOR Level"].is_linked),
+        "has_curv_threshold": nt_d.nodes.get("DualUV_CurvThreshold") is not None,
+        "has_grime_albedo": nt_d.nodes.get("DualUV_GrimeAlbedo") is not None,
+        "live_has_ao": nt_l.nodes.get("DualUV_LiveAO") is not None,
+        "live_has_bevel": nt_l.nodes.get("DualUV_LiveBevel") is not None,
+        "live_has_grime": nt_l.nodes.get("DualUV_LiveGrime") is not None,
+    }
+    cycles_png_exists = os.path.isfile(mask_cycles_path)
+    ana_png_exists = os.path.isfile(mask_ana_path)
+
 payload = {
     "snap_ring": snap_ring,
     "ring_uv_check": {"v_min": round(ring_v_min, 6), "v_max": round(ring_v_max, 6), "u_max": round(ring_u_max, 5)},
@@ -363,6 +556,17 @@ payload = {
         "ngons": miter_topo["arity"]["ngons"],
         "sliver_rate": miter_topo["slivers"]["share"],
         "sharp_seam_sync": miter_topo["sharp_seam"]["sync_rate"],
+    },
+    "v3_dual_uv": {
+        "uv1_res": uv1_res,
+        "max_uv0_diff": max_uv0_diff,
+        "active_uv_names": active_uv_names,
+        "uv1_present_all": uv1_present_all,
+        "bake_cycles": bake_cycles,
+        "bake_ana": bake_ana,
+        "cycles_png_exists": cycles_png_exists,
+        "ana_png_exists": ana_png_exists,
+        "dual_mat_check": dual_mat_check,
     },
 }
 print("TRIM_PIPELINE_RESULT " + json.dumps(payload))
@@ -468,6 +672,62 @@ class TestTrimPipelineBlender(unittest.TestCase):
         self.assertIn("louver_vent", aa["band_assignments"])
         self.assertIn("treadplate_deck", aa["band_assignments"])
         self.assertGreaterEqual(len(aa["band_assignments"]), 4)
+
+    def test_v3_dual_uv_grounding_layout_bake_and_shader_wiring(self):
+        v3 = self.data["v3_dual_uv"]
+        uv1 = v3["uv1_res"]
+        self.assertTrue(uv1["ok"], uv1)
+        self.assertEqual(uv1["uv_name"], "UV_Ground")
+        self.assertEqual(uv1["objects_processed"], 3)
+        self.assertGreaterEqual(uv1["island_count"], 12)
+        self.assertTrue(v3["uv1_present_all"])
+        # UV0 (UVMap) must be 100% bit-exact untouched and remain active on every object!
+        self.assertEqual(v3["max_uv0_diff"], 0.0, "build_uv1_grounding_layout modified UV0 coordinates!")
+        for oname, act_uv in v3["active_uv_names"].items():
+            self.assertEqual(act_uv, "UVMap", f"{oname} active UV changed to {act_uv}")
+        # UV1 bounds must stay strictly inside [0, 1]^2
+        u0, v0, u1, v1 = uv1["uv_bounds"]
+        self.assertGreaterEqual(u0, 0.0)
+        self.assertGreaterEqual(v0, 0.0)
+        self.assertLessEqual(u1, 1.0)
+        self.assertLessEqual(v1, 1.0)
+
+        # Cycles CPU 3D grounding bake produces real non-trivial AO/Curvature/Grime channels
+        bc = v3["bake_cycles"]
+        self.assertTrue(bc["ok"], bc)
+        self.assertTrue(v3["cycles_png_exists"])
+        self.assertEqual(bc["mode"], "cycles", bc)
+        st_c = bc["stats"]
+        self.assertLess(st_c["ao_min"], 0.85, st_c)
+        self.assertGreater(st_c["ao_std"], 0.015, st_c)
+        self.assertGreater(st_c["curvature_max"], 0.65, st_c)
+        self.assertGreater(st_c["grime_max"], 0.30, st_c)
+        self.assertGreater(st_c["grime_std"], 0.02, st_c)
+
+        # Analytical fallback bake also produces real non-trivial channels
+        ba = v3["bake_ana"]
+        self.assertTrue(ba["ok"], ba)
+        self.assertTrue(v3["ana_png_exists"])
+        self.assertEqual(ba["mode"], "analytical")
+        self.assertTrue(ba["stats"]["non_trivial_channels"], ba["stats"])
+
+        # Dual-UV Cycles material wires both UVMap (UV0) and UV_Ground (UV1) cleanly + live fallback works
+        dm = v3["dual_mat_check"]
+        self.assertTrue(dm["assigned_all"])
+        self.assertEqual(dm["uv_trim_map"], "UVMap")
+        self.assertEqual(dm["uv_ground_map"], "UV_Ground")
+        self.assertTrue(dm["ground_tex_linked_to_uv1"])
+        self.assertEqual(dm["nmap_uv_map"], "UVMap")
+        self.assertTrue(dm["base_color_linked"])
+        self.assertTrue(dm["roughness_linked"])
+        self.assertTrue(dm["metallic_linked"])
+        self.assertTrue(dm["normal_linked"])
+        self.assertTrue(dm["spec_ao_linked"])
+        self.assertTrue(dm["has_curv_threshold"])
+        self.assertTrue(dm["has_grime_albedo"])
+        self.assertTrue(dm["live_has_ao"])
+        self.assertTrue(dm["live_has_bevel"])
+        self.assertTrue(dm["live_has_grime"])
 
 
 if __name__ == "__main__":

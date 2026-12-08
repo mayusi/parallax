@@ -71,16 +71,16 @@ def _band_row_slices(v0: float, v1: float, res: int) -> tuple[int, int]:
 def _chamfer_height_profile(bh: int, bw: int, bevel_frac: float = 0.14, height_mm: float = 4.0) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
     """Generate top/bottom 45-deg chamfer ramp height (mm), convex curvature [0..1], and edge AO [0..1]."""
     v_lin = np.linspace(0.0, 1.0, bh, dtype=np.float32)  # 0=top of band, 1=bottom of band
-    bf = float(np.clip(bevel_frac, 0.03, 0.35))
+    bf = float(np.clip(bevel_frac, 0.015, 0.35))
     dist_edge = np.minimum(v_lin, np.float32(1.0) - v_lin)
 
     # Smooth 45-degree chamfer ramp rising from 0 at band border to height_mm on plateau
     t = np.clip(dist_edge / np.float32(bf), 0.0, 1.0)
-    # Softly rounded shoulder transition so the bevel catches a broad realistic specular rim
+    # Softly rounded shoulder transition so the bevel catches a crisp realistic specular rim
     ramp = np.where(t < 0.85, t / np.float32(0.85), np.float32(1.0))
-    # Subtle shoulder curve right at the crease (0.75..1.05 * bf)
-    shoulder_peak = np.exp(-((dist_edge - np.float32(bf * 0.86)) / np.float32(max(bf * 0.22, 0.015))) ** 2)
-    outer_groove = np.exp(-(dist_edge / np.float32(max(bf * 0.18, 0.01))) ** 2)
+    # Tight shoulder curve localized strictly to the chamfer crease (0.75..1.05 * bf)
+    shoulder_peak = np.exp(-((dist_edge - np.float32(bf * 0.86)) / np.float32(max(bf * 0.20, 0.005))) ** 2)
+    outer_groove = np.exp(-(dist_edge / np.float32(max(bf * 0.18, 0.004))) ** 2)
 
     h_1d = (ramp * np.float32(height_mm)).astype(np.float32)
     curv_1d = np.clip(np.float32(0.50) + np.float32(0.42) * shoulder_peak - np.float32(0.28) * outer_groove, 0.0, 1.0)
@@ -195,82 +195,108 @@ def _write_png_fast(path: str, img: np.ndarray) -> str:
 # Band-Specific Procedural Synthesizers (8 Reusable Industrial Trim Bands)
 # ---------------------------------------------------------------------------
 
+HAZARD_CHEVRON_COUNT = 16
+
+
 def _bake_band_0_armor_bevel(bh: int, bw: int, sheet_w_mm: float, band_h_mm: float, wear: float, grime: float, seed: int) -> dict[str, np.ndarray]:
-    """Band 0 (0.00-0.16): Beveled heavy steel armor plating + 45-deg chamfers + 3-layer paint/primer/metal wear."""
+    """Band 0 (0.00-0.16): Clean heavy painted steel armor plate with crisp hairline edge chamfer & panel seams."""
     mm_x = sheet_w_mm / float(bw)
     mm_y = band_h_mm / float(bh)
 
-    # Top & bottom 45-degree chamfer ramps (strong normal ramp tilt for macro edge light catch!)
-    chamf_h, chamf_curv, chamf_ao = _chamfer_height_profile(bh, bw, bevel_frac=0.15, height_mm=max(6.0, band_h_mm * 0.04))
+    # Subtle crisp hairline edge chamfer (bevel_frac=0.035) so real 3D bevels lead and flat plates stay clean!
+    chamf_h, chamf_curv, chamf_ao = _chamfer_height_profile(
+        bh, bw, bevel_frac=0.035, height_mm=max(2.4, band_h_mm * 0.014)
+    )
 
-    # Vertical armor plate panel seams every 500 mm (4 plates across 2000 mm sheet) via rbx_stamps.panel_line
-    tile_w = bw // 4
-    seam_x = np.abs(np.arange(bw, dtype=np.float32) % max(tile_w, 1) - np.float32(0.5 * tile_w))
-    # Place crisp recessed vertical panel seam at tile boundaries (U = 0, 0.25, 0.5, 0.75)
-    dist_seam_px = np.minimum(np.arange(bw, dtype=np.float32) % max(tile_w, 1), max(tile_w, 1) - (np.arange(bw, dtype=np.float32) % max(tile_w, 1)))
-    seam_w_px = max(2.0, 4.5 / max(mm_x, 0.1))
-    seam_groove = -np.float32(3.2) * np.sqrt(np.clip(np.float32(1.0) - (dist_seam_px / np.float32(seam_w_px)) ** 2, 0.0, 1.0))
+    # Crisp hairline vertical armor plate panel seams every 500 mm (4 plates across 2000 mm sheet)
+    tile_w = max(1, bw // 4)
+    x_mod = np.arange(bw, dtype=np.float32) % np.float32(tile_w)
+    dist_seam_px = np.minimum(x_mod, np.float32(tile_w) - x_mod)
+    seam_w_px = max(1.4, 2.2 / max(mm_x, 0.1))
+    seam_groove = -np.float32(2.2) * np.sqrt(np.clip(np.float32(1.0) - (dist_seam_px / np.float32(seam_w_px)) ** 2, 0.0, 1.0))
     seam_h = np.broadcast_to(seam_groove[None, :], (bh, bw))
 
-    # Subtle inset horizontal architectural panel line near mid-upper plate via rbx_stamps.panel_line
+    # Subtle hairline horizontal architectural panel seam via rbx_stamps.panel_line
     pline = _tile_stamp_horizontally(
         "panel_line",
         bh,
         bw,
         tiles_x=4,
         tile_size_mm=(sheet_w_mm / 4.0, band_h_mm),
-        opts={"width_mm": max(2.2, band_h_mm * 0.012), "depth_mm": 1.6, "line": False},
+        opts={"width_mm": max(1.4, band_h_mm * 0.006), "depth_mm": 1.35, "line": False},
         crop_x_px=0,
     )
 
-    total_h = chamf_h + seam_h + pline * np.float32(0.85)
-    base_nrm, stamp_curv = _height_to_normal_and_curvature(total_h, mm_x, mm_y, normal_strength=1.35, periodic_x=True)
+    total_h = chamf_h + seam_h + pline * np.float32(0.80)
+    base_nrm, stamp_curv = _height_to_normal_and_curvature(total_h, mm_x, mm_y, normal_strength=1.20, periodic_x=True)
 
-    # Combine chamfer shoulder curvature + panel seam shoulders for crisp 3-layer paint chipping
-    seam_shoulder = np.exp(-((dist_seam_px - np.float32(seam_w_px * 1.45)) / np.float32(max(seam_w_px * 0.7, 1.2))) ** 2)
+    # Keep interior armor plate cleanly neutral (~0.50); concentrate subtle curvature strictly on hairline seams/edges
+    seam_shoulder = np.exp(-((dist_seam_px - np.float32(seam_w_px * 1.35)) / np.float32(max(seam_w_px * 0.55, 0.9))) ** 2)
     curv = np.clip(
-        np.maximum(chamf_curv, stamp_curv) + np.float32(0.28) * seam_shoulder[None, :],
+        np.float32(0.50)
+        + np.float32(0.75) * (chamf_curv - np.float32(0.50))
+        + np.float32(0.60) * (stamp_curv - np.float32(0.50))
+        + np.float32(0.14) * seam_shoulder[None, :],
         0.0,
         1.0,
     ).astype(np.float32)
-    seam_cavity = np.clip(-seam_h / np.float32(3.2), 0.0, 1.0)
-    pline_cavity = np.clip(-pline / np.float32(1.6), 0.0, 1.0)
-    ao = np.clip(chamf_ao * (np.float32(1.0) - np.float32(0.55) * seam_cavity - np.float32(0.45) * pline_cavity), 0.15, 1.0)
 
-    # Custom 3-layer painted heavy industrial armor preset (Battleship Slate-Steel -> Warm Primer -> Bare Steel edges)
+    seam_cavity = np.clip(-seam_h / np.float32(2.2), 0.0, 1.0)
+    pline_cavity = np.clip(-pline / np.float32(1.35), 0.0, 1.0)
+    ao = np.clip(
+        chamf_ao * (np.float32(1.0) - np.float32(0.52) * seam_cavity - np.float32(0.42) * pline_cavity),
+        0.18,
+        1.0,
+    )
+
+    # Restrained heavy painted battleship-slate steel armor:
+    # Subtle desaturated cool-oxide primer (no loud yellow stripes!), fine micro-brushed tonal depth.
     armor_preset = {
         "base_preset": "painted_armor_olive",
         "name": "industrial_armor_slate",
-        "base_color": (0.16, 0.195, 0.235),
-        "metallic": 0.22,
-        "roughness": 0.44,
-        "primer_color": (0.48, 0.44, 0.28),
-        "primer_metallic": 0.10,
-        "primer_roughness": 0.58,
-        "primer_width": 0.24,
-        "wear_color": (0.72, 0.76, 0.80),
-        "wear_metallic": 0.96,
-        "wear_roughness": 0.22,
-        "grime_color": (0.045, 0.050, 0.056),
-        "grime_roughness": 0.84,
-        "bump_strength": 0.10,
-        "edge_strength": 0.85,
+        "base_color": (0.165, 0.192, 0.222),
+        "metallic": 0.26,
+        "roughness": 0.42,
+        "primer_color": (0.29, 0.31, 0.34),
+        "primer_metallic": 0.14,
+        "primer_roughness": 0.54,
+        "primer_width": 0.08,
+        "wear_color": (0.68, 0.72, 0.76),
+        "wear_metallic": 0.94,
+        "wear_roughness": 0.24,
+        "grime_color": (0.048, 0.053, 0.060),
+        "grime_roughness": 0.82,
+        "grain_type": "brushed",
+        "brush_axis": "u",
+        "micro_grain_scale": 124.0,
+        "micro_grain_aniso": 6.5,
+        "albedo_variation": 0.036,
+        "roughness_variation": 0.065,
+        "bump_strength": 0.09,
+        "edge_strength": 0.48,
+        "dust_up_strength": 0.08,
     }
-    return PSM.compose_smart_pbr_maps(
+    maps = PSM.compose_smart_pbr_maps(
         armor_preset,
         {"ao": ao, "curvature": curv, "normal": base_nrm},
-        wear=wear * 0.95,
-        grime=grime * 1.15,
+        wear=wear * 0.45,
+        grime=grime * 0.80,
         seed=seed + 11,
     )
+    # Subtle broad rolled-steel tonal mottling across flat plates for tactile depth without blotchy stripes
+    plate_tone = PSM._tileable_fbm_noise((bh, bw), seed=seed + 17, octaves=((4, 16, 0.55), (12, 48, 0.45)))
+    tone_mod = np.float32(0.955) + np.float32(0.09) * plate_tone
+    maps["albedo"] = np.clip(maps["albedo"] * tone_mod[..., None], 0.0, 1.0)
+    maps["roughness"] = np.clip(maps["roughness"] + np.float32(0.04) * (plate_tone - np.float32(0.5)), 0.12, 0.96)
+    return maps
 
 
 def _bake_band_1_rivet_bolt_seam(bh: int, bw: int, sheet_w_mm: float, band_h_mm: float, wear: float, grime: float, seed: int) -> dict[str, np.ndarray]:
-    """Band 1 (0.16-0.28): Counterbored rivet & bolted seam strip (rbx_stamps.bolts + panel_line)."""
+    """Band 1 (0.16-0.28): Sharpened counterbored hex bolts & bolted seam strip with deep crevice AO."""
     mm_x = sheet_w_mm / float(bw)
     mm_y = band_h_mm / float(bh)
 
-    chamf_h, chamf_curv, chamf_ao = _chamfer_height_profile(bh, bw, bevel_frac=0.11, height_mm=max(3.5, band_h_mm * 0.03))
+    chamf_h, chamf_curv, chamf_ao = _chamfer_height_profile(bh, bw, bevel_frac=0.085, height_mm=max(3.5, band_h_mm * 0.028))
 
     # Central horizontal seam groove via rbx_stamps.panel_line
     groove = _tile_stamp_horizontally(
@@ -279,11 +305,11 @@ def _bake_band_1_rivet_bolt_seam(bh: int, bw: int, sheet_w_mm: float, band_h_mm:
         bw,
         tiles_x=4,
         tile_size_mm=(sheet_w_mm / 4.0, band_h_mm),
-        opts={"width_mm": max(2.5, band_h_mm * 0.04), "depth_mm": 2.4, "line": True},
+        opts={"width_mm": max(2.2, band_h_mm * 0.036), "depth_mm": 2.8, "line": True},
         crop_x_px=max(2, bw // 256),
     )
 
-    # Counterbored hex bolts row along the strip (rbx_stamps.bolts) + machined circular counterbore pockets
+    # Counterbored hex bolts row along the strip (rbx_stamps.bolts) + sharp machined counterbore pockets
     bolts_h = _tile_stamp_horizontally(
         "bolts",
         bh,
@@ -293,110 +319,131 @@ def _bake_band_1_rivet_bolt_seam(bh: int, bw: int, sheet_w_mm: float, band_h_mm:
         opts={"count": 4, "radius_mm": band_h_mm * 0.16},
         crop_x_px=0,
     )
-    # Build matching counterbore pocket rings around each bolt (recessed annular seat)
     n_bolts = 16
     tile_w = bw / float(n_bolts)
     xs = (np.arange(bw, dtype=np.float32) % np.float32(tile_w)) - np.float32(0.5 * tile_w)
     ys = np.arange(bh, dtype=np.float32) - np.float32(0.5 * bh)
     r_px = np.hypot(xs[None, :] * np.float32(mm_x), ys[:, None] * np.float32(mm_y))
     r_bolt = float(band_h_mm * 0.16)
-    r_cb_in = r_bolt * 1.05
-    r_cb_out = r_bolt * 1.48
+    r_cb_in = r_bolt * 1.02
+    r_cb_out = r_bolt * 1.46
     in_cb = (r_px >= r_cb_in) & (r_px <= r_cb_out)
-    cb_lip = np.exp(-((r_px - np.float32(r_cb_out * 1.08)) / np.float32(max(r_bolt * 0.16, 1.0))) ** 2)
-    cb_depth = np.where(in_cb, -np.float32(2.6), np.float32(0.0))
+    cb_inner_ring = np.exp(-((r_px - np.float32(r_cb_in * 1.06)) / np.float32(max(r_bolt * 0.14, 0.8))) ** 2)
+    cb_lip = np.exp(-((r_px - np.float32(r_cb_out * 1.05)) / np.float32(max(r_bolt * 0.12, 0.8))) ** 2)
+    cb_depth = np.where(in_cb, -np.float32(3.4), np.float32(0.0))
 
-    total_h = chamf_h + groove * np.float32(0.75) + cb_depth + bolts_h * np.float32(1.25)
-    base_nrm, stamp_curv = _height_to_normal_and_curvature(total_h, mm_x, mm_y, normal_strength=1.35, periodic_x=True)
+    total_h = chamf_h + groove * np.float32(0.85) + cb_depth + bolts_h * np.float32(1.45)
+    base_nrm, stamp_curv = _height_to_normal_and_curvature(total_h, mm_x, mm_y, normal_strength=1.48, periodic_x=True)
 
     bolt_crown = np.clip(bolts_h / max(float(bolts_h.max()), 1e-4), 0.0, 1.0)
     curv = np.clip(
-        np.maximum(chamf_curv, stamp_curv) + np.float32(0.32) * bolt_crown + np.float32(0.24) * cb_lip,
+        np.maximum(chamf_curv, stamp_curv) + np.float32(0.36) * bolt_crown + np.float32(0.28) * cb_lip,
         0.0,
         1.0,
     ).astype(np.float32)
+    groove_cav = np.clip(-groove / np.float32(2.8), 0.0, 1.0)
+    # Deeper crevice AO inside counterbore pockets and bolt roots
     ao = np.clip(
         chamf_ao
-        * (np.float32(1.0) - np.float32(0.58) * in_cb.astype(np.float32))
-        * (np.float32(1.0) - np.float32(0.40) * np.clip(-groove / np.float32(2.4), 0.0, 1.0)),
-        0.12,
+        * (np.float32(1.0) - np.float32(0.72) * in_cb.astype(np.float32) - np.float32(0.22) * cb_inner_ring)
+        * (np.float32(1.0) - np.float32(0.54) * groove_cav),
+        0.08,
         1.0,
     )
 
     maps = PSM.compose_smart_pbr_maps(
         "anodized_gunmetal",
         {"ao": ao, "curvature": curv, "normal": base_nrm},
-        wear=wear * 1.10,
-        grime=grime * 1.15,
+        wear=wear * 0.95,
+        grime=grime * 1.20,
         seed=seed + 23,
     )
-    # Slightly brighten machined stainless bolt heads for crisp read against gunmetal strip
-    bolt_mask = (bolt_crown > 0.25).astype(np.float32)
+    # Crisp machined stainless hex bolt heads for high-contrast hardware readability
+    bolt_mask = (bolt_crown > 0.22).astype(np.float32)
     maps["albedo"] = np.clip(
-        maps["albedo"] * (np.float32(1.0) - np.float32(0.55) * bolt_mask[..., None])
-        + np.array([[[0.58, 0.61, 0.65]]], dtype=np.float32) * (np.float32(0.55) * bolt_mask[..., None]),
+        maps["albedo"] * (np.float32(1.0) - np.float32(0.62) * bolt_mask[..., None])
+        + np.array([[[0.62, 0.65, 0.69]]], dtype=np.float32) * (np.float32(0.62) * bolt_mask[..., None]),
         0.0,
         1.0,
     )
-    maps["metalness"] = np.clip(np.maximum(maps["metalness"], bolt_mask * np.float32(0.95)), 0.0, 1.0)
-    maps["roughness"] = np.clip(maps["roughness"] * (np.float32(1.0) - np.float32(0.35) * bolt_mask), 0.14, 0.99)
+    maps["metalness"] = np.clip(np.maximum(maps["metalness"], bolt_mask * np.float32(0.96)), 0.0, 1.0)
+    maps["roughness"] = np.clip(maps["roughness"] * (np.float32(1.0) - np.float32(0.42) * bolt_mask), 0.14, 0.99)
     return maps
 
 
 def _bake_band_2_louver_vent(bh: int, bw: int, sheet_w_mm: float, band_h_mm: float, wear: float, grime: float, seed: int) -> dict[str, np.ndarray]:
-    """Band 2 (0.28-0.42): Angled louver cooling vent band (rbx_stamps.louver + deep cavity AO)."""
+    """Band 2 (0.28-0.42): Sharpened angled louver cooling vent band with deep cavities & clean slat highlights."""
     mm_x = sheet_w_mm / float(bw)
     mm_y = band_h_mm / float(bh)
 
-    chamf_h, chamf_curv, chamf_ao = _chamfer_height_profile(bh, bw, bevel_frac=0.09, height_mm=max(3.5, band_h_mm * 0.025))
+    chamf_h, chamf_curv, chamf_ao = _chamfer_height_profile(bh, bw, bevel_frac=0.075, height_mm=max(3.2, band_h_mm * 0.022))
 
-    # Generate horizontal louver slats rotated 90 deg so slats stack vertically inside 4 modular vent bays!
+    # Generate horizontal louver slats rotated 90 deg so slats stack vertically inside 4 modular vent bays
     n_bays = 4
     bay_w_px = max(8, bw // n_bays)
     bay_w_mm = sheet_w_mm / float(n_bays)
-    # In rbx_stamps.louver, slats cut across the long side; by swapping (w, h) and rotating 90 deg we get horizontal slats!
     px_per_mm = max(bh / max(band_h_mm, 1.0), bay_w_px / max(bay_w_mm, 1.0), 0.5)
     raw_louver = rbx_stamps.height(
         "louver",
         size_mm=(band_h_mm * 0.88, bay_w_mm * 0.92),
         px_per_mm=px_per_mm,
         slats=7,
-        depth_mm=max(5.5, band_h_mm * 0.032),
+        depth_mm=max(6.8, band_h_mm * 0.040),
     )
-    # Rotate so slats run horizontally along X and step vertically down Y
     rot_louver = np.rot90(raw_louver, k=1)
     bay_louver = PSM._resize_bilinear_2d(rot_louver, bh, bay_w_px, periodic=False)
     louver_h = np.tile(bay_louver, (1, n_bays))
     if louver_h.shape[1] != bw:
         louver_h = PSM._resize_bilinear_2d(louver_h, bh, bw, periodic=False)
 
-    total_h = chamf_h + louver_h * np.float32(1.4)
-    base_nrm, stamp_curv = _height_to_normal_and_curvature(total_h, mm_x, mm_y, normal_strength=1.55, periodic_x=True)
+    total_h = chamf_h + louver_h * np.float32(1.55)
+    base_nrm, stamp_curv = _height_to_normal_and_curvature(total_h, mm_x, mm_y, normal_strength=1.68, periodic_x=True)
 
     peak = max(float(np.max(np.abs(louver_h))), 1e-4)
     recess = np.clip(-louver_h / np.float32(peak), 0.0, 1.0)
     proud = np.clip(louver_h / np.float32(peak), 0.0, 1.0)
+    # Crisp slat lip highlight along leading edge of proud louver slats
+    slat_lip = np.clip((proud - np.float32(0.45)) * np.float32(2.4), 0.0, 1.0)
 
-    # Deep dark cavity AO inside louver throats + bright specular edge wear on proud louver lips!
-    ao = np.clip(chamf_ao * (np.float32(1.0) - np.float32(0.84) * np.sqrt(recess + np.float32(1e-6))), 0.08, 1.0)
-    curv = np.clip(np.maximum(chamf_curv, stamp_curv) + np.float32(0.30) * proud - np.float32(0.25) * recess, 0.0, 1.0)
+    # Deep dark cavity AO inside louver throats + crisp specular highlights on proud louver lips
+    ao = np.clip(chamf_ao * (np.float32(1.0) - np.float32(0.88) * np.sqrt(recess + np.float32(1e-6))), 0.06, 1.0)
+    curv = np.clip(
+        np.maximum(chamf_curv, stamp_curv) + np.float32(0.34) * slat_lip - np.float32(0.28) * recess,
+        0.0,
+        1.0,
+    )
 
     vent_preset = {
         "base_preset": "anodized_gunmetal",
         "name": "louver_vent_housing",
-        "base_color": (0.14, 0.155, 0.175),
-        "roughness": 0.42,
-        "grime_color": (0.022, 0.024, 0.028),
-        "grime_roughness": 0.90,
-        "cavity_strength": 1.15,
+        "base_color": (0.145, 0.160, 0.182),
+        "roughness": 0.38,
+        "wear_color": (0.68, 0.72, 0.76),
+        "wear_roughness": 0.20,
+        "grime_color": (0.018, 0.020, 0.024),
+        "grime_roughness": 0.92,
+        "cavity_strength": 1.22,
     }
-    return PSM.compose_smart_pbr_maps(
+    maps = PSM.compose_smart_pbr_maps(
         vent_preset,
         {"ao": ao, "curvature": curv, "normal": base_nrm},
-        wear=wear * 0.95,
+        wear=wear * 0.90,
         grime=grime * 1.35,
         seed=seed + 37,
     )
+    # Subtle metallic highlight along crisp slat lips + darkened matte vent cavity throats
+    maps["albedo"] = np.clip(
+        maps["albedo"] * (np.float32(1.0) + np.float32(0.28) * slat_lip[..., None])
+        * (np.float32(1.0) - np.float32(0.42) * recess[..., None]),
+        0.0,
+        1.0,
+    )
+    maps["roughness"] = np.clip(
+        maps["roughness"] - np.float32(0.10) * slat_lip + np.float32(0.16) * recess,
+        0.14,
+        0.98,
+    )
+    return maps
 
 
 def _bake_band_3_treadplate_deck(bh: int, bw: int, sheet_w_mm: float, band_h_mm: float, wear: float, grime: float, seed: int) -> dict[str, np.ndarray]:
@@ -504,7 +551,7 @@ def _bake_band_5_weld_flange(bh: int, bw: int, sheet_w_mm: float, band_h_mm: flo
     mm_x = sheet_w_mm / float(bw)
     mm_y = band_h_mm / float(bh)
 
-    chamf_h, chamf_curv, chamf_ao = _chamfer_height_profile(bh, bw, bevel_frac=0.12, height_mm=max(3.5, band_h_mm * 0.028))
+    chamf_h, chamf_curv, chamf_ao = _chamfer_height_profile(bh, bw, bevel_frac=0.10, height_mm=max(3.4, band_h_mm * 0.026))
 
     # Central weld bead running continuously along X (cropped past tapered ends so it tiles seamlessly!)
     weld_h_full = _tile_stamp_horizontally(
@@ -559,9 +606,9 @@ def _bake_band_5_weld_flange(bh: int, bw: int, sheet_w_mm: float, band_h_mm: flo
         grime=grime * 1.05,
         seed=seed + 89,
     )
-    # Subtle warm heat-affected zone (HAZ) tempering tint along weld toe
-    haz_tint = np.array([[[0.36, 0.27, 0.18]]], dtype=np.float32)
-    haz_m = (weld_toe * np.float32(0.32))[..., None]
+    # Subtle structural steel heat-affected zone (HAZ) tempering tint along weld toe
+    haz_tint = np.array([[[0.30, 0.25, 0.20]]], dtype=np.float32)
+    haz_m = (weld_toe * np.float32(0.18))[..., None]
     maps["albedo"] = np.clip(maps["albedo"] * (np.float32(1.0) - haz_m) + haz_tint * haz_m, 0.0, 1.0)
     return maps
 
@@ -599,17 +646,32 @@ def _bake_band_6_brushed_rail(bh: int, bw: int, sheet_w_mm: float, band_h_mm: fl
 
 
 def _bake_band_7_hazard_stencil(bh: int, bw: int, sheet_w_mm: float, band_h_mm: float, wear: float, grime: float, seed: int) -> dict[str, np.ndarray]:
-    """Band 7 (0.88-1.00): Technical yellow-black hazard chevron & stenciled serial strip (chipped by wear)."""
+    """Band 7 (0.88-1.00): Exact integer-tiled (16x) 45-deg yellow-black hazard chevron strip with dark framing borders."""
     mm_x = sheet_w_mm / float(bw)
     mm_y = band_h_mm / float(bh)
 
-    chamf_h, chamf_curv, chamf_ao = _chamfer_height_profile(bh, bw, bevel_frac=0.11, height_mm=max(3.8, band_h_mm * 0.028))
-    base_nrm, stamp_curv = _height_to_normal_and_curvature(chamf_h, mm_x, mm_y, normal_strength=1.25, periodic_x=True)
+    chamf_h, chamf_curv, chamf_ao = _chamfer_height_profile(bh, bw, bevel_frac=0.08, height_mm=max(3.2, band_h_mm * 0.024))
 
-    # Boost edge-wear curvature along top/bottom chamfer shoulders + organic wear patches so hazard paint chips cleanly
-    wear_patches = PSM._tileable_fbm_noise((bh, bw), seed=seed + 131, octaves=((8, 24, 0.55), (24, 72, 0.45)))
+    # Crisp dark framing border rails (top 14% & bottom 14% of band) separated by hairline recessed grooves
+    v_frac = (np.arange(bh, dtype=np.float32) + np.float32(0.5)) / np.float32(bh)
+    border_frac = np.float32(0.14)
+    groove_w = np.float32(max(0.018, 2.0 / max(float(bh), 1.0)))
+    d_top_g = np.abs(v_frac - border_frac)
+    d_bot_g = np.abs(v_frac - (np.float32(1.0) - border_frac))
+    border_groove = -np.float32(1.8) * np.maximum(
+        np.sqrt(np.clip(np.float32(1.0) - (d_top_g / groove_w) ** 2, 0.0, 1.0)),
+        np.sqrt(np.clip(np.float32(1.0) - (d_bot_g / groove_w) ** 2, 0.0, 1.0)),
+    )
+    total_h = chamf_h + border_groove[:, None]
+    base_nrm, stamp_curv = _height_to_normal_and_curvature(total_h, mm_x, mm_y, normal_strength=1.25, periodic_x=True)
+
+    # Restrained edge wear strictly on borders/grooves so chevrons stay crisp & never look smeared
+    g_cav = np.clip(-border_groove / np.float32(1.8), 0.0, 1.0)[:, None]
+    ao = np.clip(chamf_ao * (np.float32(1.0) - np.float32(0.58) * g_cav), 0.14, 1.0)
     curv = np.clip(
-        np.maximum(chamf_curv, stamp_curv) + np.float32(0.18) * np.clip(wear_patches - np.float32(0.52), 0.0, 1.0),
+        np.float32(0.50)
+        + np.float32(0.85) * (chamf_curv - np.float32(0.50))
+        + np.float32(0.65) * (stamp_curv - np.float32(0.50)),
         0.0,
         1.0,
     ).astype(np.float32)
@@ -617,94 +679,63 @@ def _bake_band_7_hazard_stencil(bh: int, bw: int, sheet_w_mm: float, band_h_mm: 
     base_preset = {
         "base_preset": "anodized_gunmetal",
         "name": "hazard_charcoal_plate",
-        "base_color": (0.085, 0.092, 0.105),
-        "metallic": 0.65,
-        "roughness": 0.46,
-        "wear_color": (0.72, 0.75, 0.79),
-        "wear_metallic": 0.96,
+        "base_color": (0.068, 0.074, 0.084),
+        "metallic": 0.52,
+        "roughness": 0.44,
+        "wear_color": (0.68, 0.72, 0.76),
+        "wear_metallic": 0.94,
         "wear_roughness": 0.24,
-        "edge_strength": 0.95,
+        "primer_width": 0.08,
+        "edge_strength": 0.65,
     }
     maps = PSM.compose_smart_pbr_maps(
         base_preset,
-        {"ao": chamf_ao, "curvature": curv, "normal": base_nrm},
-        wear=wear * 1.15,
-        grime=grime * 0.95,
+        {"ao": ao, "curvature": curv, "normal": base_nrm},
+        wear=wear * 0.65,
+        grime=grime * 0.85,
         seed=seed + 127,
     )
 
-    # Stamp bold industrial amber-yellow 45-deg hazard chevrons on left & right wings (uv_space=True)
-    hazard_yellow = (0.94, 0.68, 0.05)
-    maps = PSM.stamp_technical_decal(
-        maps,
-        kind="hazard_chevrons",
-        uv_box=(0.00, 0.10, 0.35, 0.90),
-        color=hazard_yellow,
-        opacity=0.98,
-        wear_chipping=0.38,
-        engrave_depth=0.08,
-        roughness=0.40,
-        metalness=0.02,
-        opts={"stripes": 7, "duty": 0.52, "angle_deg": 45.0, "border": True},
-        uv_space=True,
-        seed=seed + 141,
-    )
-    maps = PSM.stamp_technical_decal(
-        maps,
-        kind="hazard_chevrons",
-        uv_box=(0.65, 0.10, 1.00, 0.90),
-        color=hazard_yellow,
-        opacity=0.98,
-        wear_chipping=0.38,
-        engrave_depth=0.08,
-        roughness=0.40,
-        metalness=0.02,
-        opts={"stripes": 7, "duty": 0.52, "angle_deg": 45.0, "border": True},
-        uv_space=True,
-        seed=seed + 149,
-    )
+    # Exact integer-repeat (HAZARD_CHEVRON_COUNT=16) 45-deg periodic chevrons across full U=0..1 width!
+    # Every row wraps bit-exact at U=0 and U=1 so hazard stripes NEVER clip mid-chevron.
+    n_chev = int(HAZARD_CHEVRON_COUNT)
+    u_col = (np.arange(bw, dtype=np.float32) + np.float32(0.5)) / np.float32(bw)  # pixel-centered [0, 1) periodic
+    v_shift = (np.arange(bh, dtype=np.float32) * np.float32(mm_y)) / np.float32(max(sheet_w_mm, 1e-4))
+    phase = np.mod(np.float32(n_chev) * (u_col[None, :] + v_shift[:, None]), np.float32(1.0))
 
-    # Center framed technical serial plate + directional alignment arrows
-    maps = PSM.stamp_technical_decal(
-        maps,
-        kind="warning_arrow",
-        uv_box=(0.36, 0.22, 0.405, 0.78),
-        color=hazard_yellow,
-        opacity=0.96,
-        wear_chipping=0.32,
-        engrave_depth=0.05,
-        roughness=0.42,
-        opts={"direction": "right"},
-        uv_space=True,
-        seed=seed + 157,
+    # Crisp anti-aliased 50% duty cycle stripe mask strictly inside the dark framing borders
+    aa_u = np.float32(max(0.012, 1.25 * float(n_chev) / max(float(bw), 1.0)))
+    duty = np.float32(0.50)
+    stripe = PSM._smoothstep(0.0, float(aa_u), phase) * (np.float32(1.0) - PSM._smoothstep(float(duty - aa_u), float(duty), phase))
+    # Anti-aliased top/bottom interior mask leaving crisp dark framing borders at [0..border_frac] and [1-border_frac..1]
+    aa_v = np.float32(max(0.008, 1.5 / max(float(bh), 1.0)))
+    inner_v = PSM._smoothstep(float(border_frac + groove_w * 0.5), float(border_frac + groove_w * 0.5 + aa_v), v_frac) * (
+        np.float32(1.0)
+        - PSM._smoothstep(
+            float(1.0 - border_frac - groove_w * 0.5 - aa_v),
+            float(1.0 - border_frac - groove_w * 0.5),
+            v_frac,
+        )
     )
-    maps = PSM.stamp_technical_decal(
-        maps,
-        kind="serial_text",
-        uv_box=(0.41, 0.14, 0.59, 0.86),
-        text="AIRLOCK-06",
-        color=(0.95, 0.93, 0.86),
-        opacity=0.98,
-        wear_chipping=0.30,
-        engrave_depth=-0.12,
-        roughness=0.44,
-        opts={"padding": 0.14, "frame": True},
-        uv_space=True,
-        seed=seed + 163,
+    chev_mask = (stripe * inner_v[:, None]).astype(np.float32)
+
+    # Subtle micro-chipping along worn edges only (preserves crisp clean industrial hazard bars)
+    chip_noise = PSM._tileable_fbm_noise((bh, bw), seed=seed + 141, octaves=((8, 32, 0.55), (24, 96, 0.45)))
+    edge_chip = np.clip((curv - np.float32(0.58)) * np.float32(2.8), 0.0, 1.0) * np.clip(
+        (chip_noise - np.float32(0.45)) * np.float32(2.2), 0.0, 1.0
     )
-    maps = PSM.stamp_technical_decal(
-        maps,
-        kind="warning_arrow",
-        uv_box=(0.595, 0.22, 0.64, 0.78),
-        color=hazard_yellow,
-        opacity=0.96,
-        wear_chipping=0.32,
-        engrave_depth=0.05,
-        roughness=0.42,
-        opts={"direction": "left"},
-        uv_space=True,
-        seed=seed + 173,
-    )
+    paint_alpha = np.clip(chev_mask * (np.float32(1.0) - np.float32(0.32 * min(wear, 1.0)) * edge_chip), 0.0, 1.0)
+
+    # Darken framing borders slightly for bold industrial contrast
+    border_mask = (np.float32(1.0) - inner_v[:, None]).astype(np.float32)
+    maps["albedo"] = np.clip(maps["albedo"] * (np.float32(1.0) - np.float32(0.28) * border_mask[..., None]), 0.0, 1.0)
+
+    # Composite crisp amber-yellow hazard paint onto charcoal metal substrate
+    hazard_yellow = np.array([[[0.92, 0.66, 0.05]]], dtype=np.float32)
+    a3 = paint_alpha[..., None]
+    maps["albedo"] = np.clip(maps["albedo"] * (np.float32(1.0) - a3) + hazard_yellow * a3, 0.0, 1.0)
+    maps["roughness"] = np.clip(maps["roughness"] * (np.float32(1.0) - paint_alpha) + np.float32(0.38) * paint_alpha, 0.14, 0.98)
+    maps["metalness"] = np.clip(maps["metalness"] * (np.float32(1.0) - paint_alpha) + np.float32(0.03) * paint_alpha, 0.0, 1.0)
     return maps
 
 
@@ -818,7 +849,7 @@ def build_industrial_trim_atlas(
         nx_dev = bn[..., 0] - np.float32(0.5)
         ny_dev = bn[..., 1] - np.float32(0.5)
         tilt_rms = float(np.sqrt(np.mean(nx_dev * nx_dev + ny_dev * ny_dev)))
-        band_stats[band.name] = {
+        st_dict = {
             "v0": band.v0,
             "v1": band.v1,
             "rows": [int(y0), int(y1)],
@@ -830,6 +861,9 @@ def build_industrial_trim_atlas(
             "metalness_mean": round(float(np.mean(bmaps["metalness"])), 4),
             "ao_min": round(float(np.min(bmaps["ao"])), 4),
         }
+        if band.name == "hazard_stencil":
+            st_dict["chevron_count"] = int(HAZARD_CHEVRON_COUNT)
+        band_stats[band.name] = st_dict
 
     # Quantize normal_gl to uint8 first so normal_dx has bit-exact G_+Y + G_-Y == 255
     nrm_gl_u8 = np.clip(np.rint(normal_gl * np.float32(255.0)), 0, 255).astype(np.uint8)
