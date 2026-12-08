@@ -772,6 +772,19 @@ function WorldAssets.register(ctx: any)
 			)
 		end,
 	})
+	ctx.add("v4", {
+		usage = "world v4 <status|fetch|build|critique|export-roblox> ...",
+		about = "Blender-native World v4 environment pipeline: CC0 Poly Haven HDRIs/models/4K PBR, molded architecture, botanical foliage, multi-layer wet/weathered shaders, 3 style modes, Qwen3-VL visual critic, and Roblox Studio MeshPart+POI export via kit/world/v4/cli.py",
+		run = function(args: { string }): number
+			return ctx.runPythonSub(
+				"v4",
+				"kit/world/v4/cli.py",
+				args,
+				"lune run kit world v4 <status|fetch|build|critique|export-roblox>",
+				false
+			)
+		end,
+	})
 end
 
 return WorldAssets
