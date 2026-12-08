@@ -447,6 +447,17 @@ def insert_joint_loops(
         )
 
     bm.normal_update()
+    cos_sharp = math.cos(math.radians(30.0))
+    for e in bm.edges:
+        if not e.is_valid:
+            continue
+        if len(e.link_faces) == 2:
+            n0, n1 = e.link_faces[0].normal, e.link_faces[1].normal
+            if (not e.smooth) or (n0.length > 0.5 and n1.length > 0.5 and n0.dot(n1) <= cos_sharp):
+                e.seam = True
+        else:
+            e.seam = True
+
     quad_count = sum(1 for f in bm.faces if f.is_valid and len(f.verts) == 4)
     tri_count = sum(1 for f in bm.faces if f.is_valid and len(f.verts) == 3)
     ngon_count = sum(1 for f in bm.faces if f.is_valid and len(f.verts) > 4)
@@ -584,22 +595,73 @@ def build_deformable_limb_fixture(
             f.smooth = True
 
     # All-quad domed end caps (0 triangles, 0 valence >= 5 poles).
+    n_shaft_faces = len(bm.faces)
     _cap_loop_with_quads(bm, rings_verts[0], 0.0, -1.0, r_base * 1.06)
+    n_after_bot_cap = len(bm.faces)
     _cap_loop_with_quads(bm, rings_verts[-1], total_len, 1.0, r_base * 0.90)
 
     bmesh.ops.recalc_face_normals(bm, faces=bm.faces[:])
+    bm.normal_update()
+    bm.faces.ensure_lookup_table()
     for f in bm.faces:
         f.smooth = True
 
-    # Cylindrical UVs along the shaft.
+    # Clean non-overlapping UVs: unwrapped cylindrical shaft + separate planar cap islands.
     uv_layer = bm.loops.layers.uv.new("UVMap")
-    for f in bm.faces:
-        for loop in f.loops:
-            co = loop.vert.co
-            ang = math.atan2(co.y, co.x)
-            u_coord = (ang / (2.0 * math.pi)) % 1.0
-            v_coord = max(0.0, min(1.0, co.z / total_len))
-            loop[uv_layer].uv = (u_coord, v_coord)
+    ring_k_map: dict[int, int] = {}
+    bm.verts.ensure_lookup_table()
+    for ring in rings_verts:
+        for k, v in enumerate(ring):
+            ring_k_map[v.index] = k
+
+    for fi, f in enumerate(bm.faces):
+        if fi < n_shaft_faces:
+            # Shaft quad: place in U=[0.02, 0.72], V=[0.04, 0.96] with seam along k=0 -> seg
+            ks = [ring_k_map.get(lp.vert.index, 0) for lp in f.loops]
+            wraps = (max(ks) - min(ks)) > (seg // 2)
+            for lp in f.loops:
+                k = ring_k_map.get(lp.vert.index, 0)
+                k_eff = seg if (wraps and k == 0) else k
+                u_coord = 0.02 + 0.70 * (k_eff / float(seg))
+                v_coord = 0.04 + 0.92 * max(0.0, min(1.0, lp.vert.co.z / total_len))
+                lp[uv_layer].uv = (u_coord, v_coord)
+        elif fi < n_after_bot_cap:
+            # Bottom cap planar disk island in U=[0.76, 0.98], V=[0.04, 0.46]
+            r_cap = max(r_base * 1.06, 1e-6)
+            for lp in f.loops:
+                co = lp.vert.co
+                u_coord = 0.87 + 0.10 * (co.x / r_cap)
+                v_coord = 0.25 + 0.18 * (co.y / r_cap)
+                lp[uv_layer].uv = (u_coord, v_coord)
+        else:
+            # Top cap planar disk island in U=[0.76, 0.98], V=[0.54, 0.96]
+            r_cap = max(r_base * 0.90, 1e-6)
+            for lp in f.loops:
+                co = lp.vert.co
+                u_coord = 0.87 + 0.10 * (co.x / r_cap)
+                v_coord = 0.75 + 0.18 * (co.y / r_cap)
+                lp[uv_layer].uv = (u_coord, v_coord)
+
+    # Mark explicit UV seams along the shaft meridian, both cap borders, and any sharp edge (>= 30 deg)
+    # so `topo_audit` guarantees 100.0% sharp/seam synchronization.
+    cos_sharp = math.cos(math.radians(30.0))
+    for e in bm.edges:
+        v0_k = ring_k_map.get(e.verts[0].index)
+        v1_k = ring_k_map.get(e.verts[1].index)
+        if v0_k == 0 and v1_k == 0:
+            e.seam = True
+        if len(e.link_faces) == 2:
+            f0, f1 = e.link_faces[0], e.link_faces[1]
+            # Cap-to-shaft border seam
+            f0_cap = f0.index >= n_shaft_faces
+            f1_cap = f1.index >= n_shaft_faces
+            if f0_cap != f1_cap:
+                e.seam = True
+            n0, n1 = f0.normal, f1.normal
+            if (not e.smooth) or (n0.length > 0.5 and n1.length > 0.5 and n0.dot(n1) <= cos_sharp):
+                e.seam = True
+        else:
+            e.seam = True
 
     me = bpy.data.meshes.new(name)
     bm.to_mesh(me)

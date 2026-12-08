@@ -184,12 +184,16 @@ payload = {
     "skin_audit": skin_audit,
     "bend_res": bend_res,
     "limb_topo": {
+        "pass": bool(limb_topo["pass"]),
+        "issues": limb_topo["issues"],
         "quad_rate": limb_topo["arity"]["quad_rate"],
         "ngons": limb_topo["arity"]["ngons"],
         "tris": limb_topo["arity"]["tris"],
         "slivers": limb_topo["slivers"]["count"],
         "star_poles": limb_topo["poles"]["star_pole_count"],
         "max_valence": limb_topo["poles"]["max_valence"],
+        "sharp_seam_sync": limb_topo["sharp_seam"]["sync_rate"],
+        "sharp_without_seam": limb_topo["sharp_seam"]["sharp_without_seam"],
     },
 }
 print("TOPO_DEFORM_RESULT " + json.dumps(payload))
@@ -278,12 +282,15 @@ class TestTopoDeformBlender(unittest.TestCase):
         self.assertGreaterEqual(bend["min_radius_ratio"], 0.30)
 
         topo = self.data["limb_topo"]
+        self.assertTrue(topo["pass"], topo["issues"])
         self.assertEqual(topo["quad_rate"], 1.0)
         self.assertEqual(topo["ngons"], 0)
         self.assertEqual(topo["tris"], 0)
         self.assertEqual(topo["slivers"], 0)
         self.assertEqual(topo["star_poles"], 0)
         self.assertLessEqual(topo["max_valence"], 4)
+        self.assertEqual(topo["sharp_seam_sync"], 1.0)
+        self.assertEqual(topo["sharp_without_seam"], 0)
 
 
 if __name__ == "__main__":
