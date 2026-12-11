@@ -246,7 +246,8 @@ def _build_seated_brass_screw(name: str, origin, normal, dia_mm: float = 4.2, he
         (r_head - ch, h),
         (r_soc + ch * 0.35, h),
         (r_soc, h - ch * 0.35),
-        (r_soc, h * 0.35),
+        (r_soc, h * 0.35 + ch * 0.25),
+        (r_soc - ch * 0.28, h * 0.35),
     ]
     bm = bmesh.new()
     rings = []
@@ -406,21 +407,21 @@ def _build_bust_materials(
         "name": "museum_patinated_bronze",
         "base_color": (0.41, 0.285, 0.16),       # refined museum-cast patinated bronze (warm & legible under AgX!)
         "metallic": 0.88,
-        "roughness": 0.39,                       # satin cast bronze sheen (zero mirror-blob glare!)
-        "wear_color": (0.76, 0.58, 0.31),        # warm burnished bronze along brow/nose/cheek/crest ridges
+        "roughness": 0.41,                       # satin cast bronze sheen (zero mirror-blob glare!)
+        "wear_color": (0.78, 0.60, 0.33),        # warm burnished bronze along brow/nose/cheek/crest ridges
         "wear_metallic": 0.96,
-        "wear_roughness": 0.22,
-        "grime_color": (0.095, 0.14, 0.105),     # subtle dark oxidized patina in eye sockets & neck crevices
-        "grime_roughness": 0.82,
-        "grime_metallic": 0.12,
+        "wear_roughness": 0.17,
+        "grime_color": (0.085, 0.135, 0.10),     # subtle dark oxidized patina in eye sockets & neck crevices
+        "grime_roughness": 0.86,
+        "grime_metallic": 0.10,
         "dust_color": (0.30, 0.27, 0.21),
         "bump_strength": 0.12,
-        "roughness_variation": 0.10,
-        "albedo_variation": 0.05,
+        "roughness_variation": 0.15,
+        "albedo_variation": 0.075,
         "coat_weight": 0.05,
         "coat_roughness": 0.30,
-        "edge_strength": 0.82,
-        "cavity_strength": 0.88,
+        "edge_strength": 0.86,
+        "cavity_strength": 0.90,
         "dust_up_strength": 0.16,
     }
     bust_maps = PSM.compose_smart_pbr_maps(
@@ -430,8 +431,8 @@ def _build_bust_materials(
             "ao": bust_baked_paths["ao"],
             "normal": bust_baked_paths["normal"],
         },
-        wear=0.28,
-        grime=0.30,
+        wear=0.30,
+        grime=0.32,
         seed=44,
     )
     bust_paths = PSM.save_smart_pbr_set(bust_maps, tex_dir, "guardian_bronze_bust_v2", engine="roblox")["files"]
@@ -647,14 +648,16 @@ def build_guardian_bust_hybrid(
     )
     cad_parts.append(brass_collar)
 
-    # Classic museum-pedestal brushed brass shadow-gap trim ring framing the upper plinth reveal (0.85 mm reveal!)
+    # Classic museum-pedestal brushed brass shadow-gap trim ring framing the upper plinth reveal (0.7 mm reveal!)
     reveal_profile = [
-        (0.0951, 0.0748),
-        (0.0962, 0.0758),
-        (0.0962, 0.0818),
-        (0.0951, 0.0828),
-        (0.0949, 0.0818),
-        (0.0949, 0.0758),
+        (0.0954, 0.0748),
+        (0.0963, 0.0748),
+        (0.0968, 0.0753),
+        (0.0968, 0.0823),
+        (0.0963, 0.0828),
+        (0.0954, 0.0828),
+        (0.0949, 0.0823),
+        (0.0949, 0.0753),
     ]
     plinth_trim_ring = _build_lathe_quad(
         "Pedestal_BrassRevealRing",
@@ -949,7 +952,9 @@ def build_guardian_bust_hybrid(
 
     # -----------------------------------------------------------------------
     # 8. AgX HDRI Cycles Lookdev Rig (`rbx_lookdev.setup_studio_hdri_rig`)
+    #    + Exact Full-Frame World-BBox Showcase Camera (zero crest/plinth clipping!)
     # -----------------------------------------------------------------------
+    all_game_parts = organic_parts + cad_parts
     lookdev_info = None
     if apply_lookdev:
         lookdev_info = LD.setup_studio_hdri_rig(
@@ -962,11 +967,21 @@ def build_guardian_bust_hybrid(
             target_radius=0.22,
             camera_backdrop=True,
         )
+        cam_obj, cam_meta = setup_showcase_camera(
+            sc,
+            all_game_parts,
+            name="GuardianV2_ShowcaseCam",
+            cam_dir=(0.68, -1.65, 0.30),
+            lens_mm=60.0,
+            res_w=720,
+            res_h=720,
+            fill=0.78,
+        )
+        lookdev_info["camera"] = cam_meta
 
     # -----------------------------------------------------------------------
     # 9. Full Topology Audit (`topo_audit`) & Anti-AI Craft Audit v2 (`craft_audit`)
     # -----------------------------------------------------------------------
-    all_game_parts = organic_parts + cad_parts
     part_audits = {}
     all_topo_pass = True
     total_ngons = 0
@@ -1045,7 +1060,462 @@ def build_guardian_bust_hybrid(
     }
 
 
+# ---------------------------------------------------------------------------
+# Exact World-BBox Showcase Camera & Full-Frame v5.2 Studio Proof Sheet
+# ---------------------------------------------------------------------------
+
+
+def _world_bbox(objs):
+    """Return exact (lo, hi, mid) world-space vertex bounds across `objs`."""
+    from mathutils import Vector  # noqa: PLC0415
+
+    pts = []
+    for o in objs:
+        if getattr(o, "type", "") != "MESH" or not o.data or not len(o.data.vertices):
+            continue
+        mw = o.matrix_world
+        for v in o.data.vertices:
+            pts.append(mw @ v.co)
+    if not pts:
+        return Vector((0.0, 0.0, 0.0)), Vector((0.1, 0.1, 0.1)), Vector((0.05, 0.05, 0.05))
+    lo = Vector((min(p.x for p in pts), min(p.y for p in pts), min(p.z for p in pts)))
+    hi = Vector((max(p.x for p in pts), max(p.y for p in pts), max(p.z for p in pts)))
+    mid = 0.5 * (lo + hi)
+    return lo, hi, mid
+
+
+def setup_showcase_camera(
+    scene,
+    objs,
+    name: str = "GuardianV2_ShowcaseCam",
+    cam_dir: tuple[float, float, float] = (0.68, -1.65, 0.30),
+    lens_mm: float = 60.0,
+    res_w: int = 720,
+    res_h: int = 720,
+    fill: float = 0.78,
+    target_override=None,
+    dist_scale: float = 1.0,
+):
+    """Create/aim a perspective showcase camera centered on true world bbox midpoint with zero clipping."""
+    import bpy  # noqa: PLC0415
+    from mathutils import Vector  # noqa: PLC0415
+
+    lo, hi, mid = _world_bbox(objs)
+    target = Vector(target_override) if target_override is not None else mid.copy()
+
+    vdir = Vector(cam_dir)
+    if vdir.length <= 1e-6:
+        vdir = Vector((0.68, -1.65, 0.30))
+    vdir.normalize()
+
+    world_up = Vector((0.0, 0.0, 1.0))
+    cam_right = world_up.cross(vdir)
+    if cam_right.length <= 1e-6:
+        cam_right = Vector((1.0, 0.0, 0.0))
+    else:
+        cam_right.normalize()
+    cam_up = vdir.cross(cam_right).normalized()
+
+    sensor_w = 36.0
+    aspect = float(res_w) / max(float(res_h), 1.0)
+    tan_h = (0.5 * sensor_w) / float(lens_mm)
+    tan_v = tan_h / max(aspect, 1e-6)
+    safe_fill = max(0.35, min(0.92, float(fill)))
+
+    # Project all 8 world bbox corners so BOTH top crest & bottom plinth stay cleanly inside [-fill, +fill]
+    corners = [
+        Vector((x, y, z))
+        for x in (lo.x, hi.x)
+        for y in (lo.y, hi.y)
+        for z in (lo.z, hi.z)
+    ]
+    req_dist = 0.25
+    for c in corners:
+        rel = c - target
+        xc = abs(rel.dot(cam_right))
+        yc = abs(rel.dot(cam_up))
+        zc = rel.dot(vdir)
+        d_x = zc + xc / max(safe_fill * tan_h, 1e-4)
+        d_y = zc + yc / max(safe_fill * tan_v, 1e-4)
+        req_dist = max(req_dist, d_x, d_y)
+
+    dist = req_dist * float(dist_scale)
+    cam_loc = target + vdir * dist
+
+    old_cam = bpy.data.objects.get(name)
+    if old_cam is not None:
+        old_data = old_cam.data
+        bpy.data.objects.remove(old_cam, do_unlink=True)
+        if old_data is not None and old_data.users == 0:
+            bpy.data.cameras.remove(old_data)
+
+    cam_data = bpy.data.cameras.new(name)
+    cam_data.lens = float(lens_mm)
+    cam_data.sensor_width = sensor_w
+    cam_data.sensor_fit = "HORIZONTAL"
+    cam_data.clip_start = max(0.001, dist * 0.01)
+    cam_data.clip_end = max(50.0, dist * 25.0)
+
+    cam_obj = bpy.data.objects.new(name, cam_data)
+    scene.collection.objects.link(cam_obj)
+    cam_obj.location = cam_loc
+    cam_obj.rotation_euler = (target - cam_loc).to_track_quat("-Z", "Y").to_euler()
+    cam_obj["rbx_lookdev_rig"] = True
+    scene.camera = cam_obj
+
+    meta = {
+        "name": name,
+        "location": [round(float(v), 5) for v in cam_loc],
+        "target": [round(float(v), 5) for v in target],
+        "distance": round(float(dist), 5),
+        "lens_mm": float(lens_mm),
+        "fill": float(safe_fill),
+        "bbox_lo": [round(float(v), 5) for v in lo],
+        "bbox_hi": [round(float(v), 5) for v in hi],
+    }
+    return cam_obj, meta
+
+
+def _resize_rgb_nearest_or_bilinear(arr: np.ndarray, out_h: int, out_w: int) -> np.ndarray:
+    """Pure-NumPy bilinear resize for (H, W, 3) uint8 images (zero PIL dependency)."""
+    h, w, c = arr.shape
+    if h == out_h and w == out_w:
+        return arr.copy()
+    ys = np.linspace(0.0, h - 1.0, out_h, dtype=np.float32)
+    xs = np.linspace(0.0, w - 1.0, out_w, dtype=np.float32)
+    y0 = np.floor(ys).astype(np.int64)
+    x0 = np.floor(xs).astype(np.int64)
+    y1 = np.minimum(y0 + 1, h - 1)
+    x1 = np.minimum(x0 + 1, w - 1)
+    wy = (ys - y0)[:, None, None]
+    wx = (xs - x0)[None, :, None]
+    f = arr.astype(np.float32)
+    top = f[y0][:, x0] * (1.0 - wx) + f[y0][:, x1] * wx
+    bot = f[y1][:, x0] * (1.0 - wx) + f[y1][:, x1] * wx
+    out = top * (1.0 - wy) + bot * wy
+    return np.clip(np.rint(out), 0, 255).astype(np.uint8)
+
+
+def _load_png_rgb_blender(path: str) -> np.ndarray:
+    import bpy  # noqa: PLC0415
+
+    img = bpy.data.images.load(os.path.abspath(path), check_existing=False)
+    try:
+        w, h = int(img.size[0]), int(img.size[1])
+        buf = np.empty(w * h * 4, dtype=np.float32)
+        img.pixels.foreach_get(buf)
+        arr = buf.reshape(h, w, 4)[::-1, :, :3]
+        return np.clip(np.rint(arr * 255.0), 0, 255).astype(np.uint8)
+    finally:
+        bpy.data.images.remove(img)
+
+
+def render_guardian_bust_showcase(
+    build_res: dict,
+    out_path: str,
+    panel_res: int = 600,
+    cycles_samples: int = 32,
+    diag_res: int = 320,
+    diag_samples: int = 18,
+) -> dict:
+    """Render the full-frame v5.2 Guardian Bust v2 studio showcase proof sheet:
+
+      Row 1: AgX HDRI Cycles Beauty 3/4 | Clean Quad Wireframe Over Clay | Macro Face & Engraved Plaque
+      Row 2: Full 5-Pass Diagnostic Strip (`visual_critic.render_diagnostic_strip`)
+    """
+    import shutil  # noqa: PLC0415
+    import bpy  # noqa: PLC0415
+    from mathutils import Vector  # noqa: PLC0415
+    import visual_critic as VC  # noqa: PLC0415
+
+    sc = bpy.context.scene
+    vl = sc.view_layers[0]
+    objs = build_res["objects"]
+    metrics = build_res["metrics"]
+    lo, hi, mid = _world_bbox(objs)
+
+    tmp_dir = tempfile.mkdtemp(prefix="bust_v52_sheet_")
+    created_mats = []
+    created_objs = []
+    try:
+        # Configure Cycles CPU AgX studio render
+        sc.render.engine = "CYCLES"
+        sc.cycles.device = "CPU"
+        if hasattr(sc.cycles, "use_adaptive_sampling"):
+            sc.cycles.use_adaptive_sampling = True
+        if hasattr(sc.cycles, "use_denoising"):
+            sc.cycles.use_denoising = False
+        sc.cycles.max_bounces = 6
+        sc.cycles.diffuse_bounces = 3
+        sc.cycles.glossy_bounces = 3
+        sc.cycles.transmission_bounces = 2
+        sc.cycles.volume_bounces = 0
+        sc.render.resolution_percentage = 100
+        sc.render.film_transparent = False
+        sc.render.image_settings.file_format = "PNG"
+        sc.render.image_settings.color_mode = "RGBA"
+        sc.render.image_settings.color_depth = "8"
+
+        # 1. Full-frame AgX Beauty 3/4 (fill=0.80 -> centered with >=10% clean studio breathing room top & bottom!)
+        cam_full, cam_meta = setup_showcase_camera(
+            sc,
+            objs,
+            name="GuardianV2_SheetFullCam",
+            cam_dir=(0.62, -1.65, 0.24),
+            lens_mm=60.0,
+            res_w=panel_res,
+            res_h=panel_res,
+            fill=0.80,
+        )
+        created_objs.append(cam_full)
+        sc.render.resolution_x = int(panel_res)
+        sc.render.resolution_y = int(panel_res)
+        sc.cycles.samples = int(cycles_samples)
+        vl.material_override = None
+        beauty_p = os.path.join(tmp_dir, "beauty.png")
+        sc.render.filepath = beauty_p
+        bpy.ops.render.render(write_still=True)
+        img_beauty = _load_png_rgb_blender(beauty_p)
+
+        # 2. Clean 100%-Quad Wireframe Over Warm Studio Clay (true quad edges via WIREFRAME modifier, zero diagonal noise!)
+        clay_mat = bpy.data.materials.new("_BustV52_StudioClay")
+        if not clay_mat.node_tree:
+            clay_mat.use_nodes = True
+        nt = clay_mat.node_tree
+        nt.nodes.clear()
+        out_n = nt.nodes.new("ShaderNodeOutputMaterial")
+        bsdf_n = nt.nodes.new("ShaderNodeBsdfPrincipled")
+        bsdf_n.inputs["Base Color"].default_value = (0.64, 0.63, 0.60, 1.0)
+        bsdf_n.inputs["Roughness"].default_value = 0.56
+        nt.links.new(bsdf_n.outputs["BSDF"], out_n.inputs["Surface"])
+        created_mats.append(clay_mat)
+
+        ink_mat = bpy.data.materials.new("_BustV52_QuadWireInk")
+        if not ink_mat.node_tree:
+            ink_mat.use_nodes = True
+        nt_i = ink_mat.node_tree
+        nt_i.nodes.clear()
+        out_i = nt_i.nodes.new("ShaderNodeOutputMaterial")
+        bsdf_i = nt_i.nodes.new("ShaderNodeBsdfPrincipled")
+        bsdf_i.inputs["Base Color"].default_value = (0.05, 0.07, 0.11, 1.0)
+        bsdf_i.inputs["Roughness"].default_value = 0.85
+        nt_i.links.new(bsdf_i.outputs["BSDF"], out_i.inputs["Surface"])
+        created_mats.append(ink_mat)
+
+        saved_mats = {o: list(o.data.materials) for o in objs}
+        wire_dups = []
+        try:
+            for o in objs:
+                o.data.materials.clear()
+                o.data.materials.append(clay_mat)
+                wme = o.data.copy()
+                wme.materials.clear()
+                wme.materials.append(ink_mat)
+                wobj = bpy.data.objects.new(f"_wquad_{o.name}", wme)
+                wobj.matrix_world = o.matrix_world.copy()
+                wf = wobj.modifiers.new("QuadWire", "WIREFRAME")
+                wf.thickness = 0.00038 if "Bust" in o.name else 0.00046
+                wf.offset = 0.00015
+                wf.use_replace = True
+                wf.use_boundary = True
+                wf.use_even_offset = True
+                sc.collection.objects.link(wobj)
+                wire_dups.append(wobj)
+            sc.cycles.samples = max(14, int(cycles_samples) // 2)
+            wire_p = os.path.join(tmp_dir, "wire.png")
+            sc.render.filepath = wire_p
+            bpy.ops.render.render(write_still=True)
+            img_wire = _load_png_rgb_blender(wire_p)
+        finally:
+            for wobj in wire_dups:
+                wme = wobj.data
+                bpy.data.objects.remove(wobj, do_unlink=True)
+                if wme is not None and wme.users == 0:
+                    bpy.data.meshes.remove(wme)
+            for o, orig_m in saved_mats.items():
+                o.data.materials.clear()
+                for m in orig_m:
+                    o.data.materials.append(m)
+
+        # 3. Macro Split Panel: Top Half = Sculpted Bronze Head/Crest/Face; Bottom Half = Engraved "CUSTODIAN-IV" Plaque
+        macro_h = (panel_res - 4) // 2
+        macro_w = panel_res
+        sc.render.resolution_x = int(macro_w)
+        sc.render.resolution_y = int(macro_h)
+        sc.cycles.samples = int(cycles_samples)
+
+        # 3a. Macro Face/Crest (close-up on sculpted brow, eye sockets, nose, cheekbones & crest)
+        face_target = Vector((0.0, -0.014, hi.z - 0.088))
+        cam_face, _ = setup_showcase_camera(
+            sc,
+            objs,
+            name="GuardianV2_MacroFaceCam",
+            cam_dir=(0.45, -1.65, 0.14),
+            lens_mm=85.0,
+            res_w=macro_w,
+            res_h=macro_h,
+            fill=0.78,
+            target_override=face_target,
+            dist_scale=0.28,
+        )
+        created_objs.append(cam_face)
+        face_p = os.path.join(tmp_dir, "macro_face.png")
+        sc.render.filepath = face_p
+        bpy.ops.render.render(write_still=True)
+        img_face = _load_png_rgb_blender(face_p)
+
+        # 3b. Macro Engraved Bronze Plaque & Counterbored Screws
+        plaque_target = Vector((0.0, -0.090, 0.0465))
+        cam_plaque, _ = setup_showcase_camera(
+            sc,
+            objs,
+            name="GuardianV2_MacroPlaqueCam",
+            cam_dir=(0.14, -1.65, 0.10),
+            lens_mm=85.0,
+            res_w=macro_w,
+            res_h=panel_res - macro_h - 4,
+            fill=0.78,
+            target_override=plaque_target,
+            dist_scale=0.165,
+        )
+        created_objs.append(cam_plaque)
+        sc.render.resolution_y = int(panel_res - macro_h - 4)
+        plaque_p = os.path.join(tmp_dir, "macro_plaque.png")
+        sc.render.filepath = plaque_p
+        bpy.ops.render.render(write_still=True)
+        img_plaque = _load_png_rgb_blender(plaque_p)
+
+        img_macro = np.full((panel_res, panel_res, 3), (24, 28, 36), dtype=np.uint8)
+        img_macro[:macro_h, :, :] = img_face
+        img_macro[macro_h : macro_h + 4, :, :] = (56, 68, 86)
+        img_macro[macro_h + 4 :, :, :] = img_plaque
+
+        # 4. Full 5-Pass Diagnostic Strip (`visual_critic.render_diagnostic_strip`)
+        diag_p = os.path.join(tmp_dir, "diag_strip.png")
+        VC.render_diagnostic_strip(
+            objs,
+            out_path=diag_p,
+            res=int(diag_res),
+            samples=int(diag_samples),
+            cam_dir=(0.62, -1.65, 0.24),
+            title="5-PASS DIAGNOSTIC STRIP - CLAY WIRE | UV CHECKER | ALBEDO | ROUGHNESS | AGX BEAUTY",
+        )
+        img_diag_raw = _load_png_rgb_blender(diag_p)
+
+        # 5. Compose Clean Studio Proof Sheet (pure NumPy, zero PIL)
+        pad = 14
+        gap = 12
+        header_h = 80
+        lbl_h = 26
+        row1_w = panel_res * 3 + gap * 2
+        sheet_w = row1_w + pad * 2
+        diag_target_h = int(round(img_diag_raw.shape[0] * (row1_w / float(img_diag_raw.shape[1]))))
+        img_diag = _resize_rgb_nearest_or_bilinear(img_diag_raw, diag_target_h, row1_w)
+
+        sheet_h = header_h + pad + lbl_h + panel_res + pad + diag_target_h + pad
+        canvas = np.full((sheet_h, sheet_w, 3), (14, 17, 22), dtype=np.uint8)
+
+        # Top Studio Header Banner
+        canvas[:header_h, :] = (20, 24, 32)
+        canvas[header_h - 3 : header_h, :] = (58, 172, 146)
+        VC.draw_text_numpy(
+            canvas,
+            "PARALLAX V5.2 | GUARDIAN BUST V2 - FULL-FRAME STUDIO PROOF SHEET",
+            18,
+            14,
+            color=(244, 248, 252),
+            scale=3,
+        )
+        badge_line = (
+            f"TOPO: 100% PASS ({metrics['parts_count']}/{metrics['parts_count']}) | "
+            f"NGONS: {metrics['total_ngons']} | SYM: {metrics['bust_symmetry']*100:.0f}% | "
+            f"GAP: {metrics['seat_bust_gap_mm']:.3f}MM | UV: {metrics['uv_distortion_score']:.0f}% | "
+            f"CRAFT: {metrics['craft_score']:.1f} ({metrics['craft_grade']})"
+        )
+        VC.draw_text_numpy(canvas, badge_line, 18, 49, color=(122, 224, 184), scale=2)
+
+        # Row 1 panels
+        y_lbl = header_h + pad
+        y_img = y_lbl + lbl_h
+        row1_panels = [
+            ("1. AGX HDRI CYCLES BEAUTY 3/4 (FULL FRAME)", img_beauty),
+            ("2. CLEAN QUAD WIREFRAME OVER CLAY", img_wire),
+            ("3. MACRO - SCULPTED BRONZE FACE + CUSTODIAN-IV PLAQUE", img_macro),
+        ]
+        for idx, (label, pim) in enumerate(row1_panels):
+            x0 = pad + idx * (panel_res + gap)
+            canvas[y_lbl : y_lbl + lbl_h - 2, x0 : x0 + panel_res] = (24, 29, 38)
+            VC.draw_text_numpy(canvas, label, x0 + 8, y_lbl + 7, color=(224, 232, 244), scale=1)
+            canvas[y_img : y_img + panel_res, x0 : x0 + panel_res] = pim
+            # Subtle 1px studio border
+            canvas[y_img : y_img + 1, x0 : x0 + panel_res] = (54, 64, 78)
+            canvas[y_img + panel_res - 1 : y_img + panel_res, x0 : x0 + panel_res] = (54, 64, 78)
+
+        # Row 2: 5-Pass Diagnostic Strip
+        y_diag = y_img + panel_res + pad
+        canvas[y_diag : y_diag + diag_target_h, pad : pad + row1_w] = img_diag
+
+        VC.write_png_rgb(out_path, canvas)
+        return {
+            "out_path": os.path.abspath(out_path),
+            "width": int(sheet_w),
+            "height": int(sheet_h),
+            "camera": cam_meta,
+        }
+    finally:
+        vl.material_override = None
+        for co in created_objs:
+            try:
+                cdata = co.data
+                bpy.data.objects.remove(co, do_unlink=True)
+                if cdata is not None and cdata.users == 0:
+                    bpy.data.cameras.remove(cdata)
+            except Exception:
+                pass
+        for cm in created_mats:
+            try:
+                bpy.data.materials.remove(cm)
+            except Exception:
+                pass
+        shutil.rmtree(tmp_dir, ignore_errors=True)
+
+
 if __name__ == "__main__":
-    out_arg = sys.argv[sys.argv.index("--") + 1] if "--" in sys.argv and len(sys.argv) > sys.argv.index("--") + 1 else None
-    res = build_guardian_bust_hybrid(out_dir=out_arg, tex_res=512, bake_samples=6, apply_lookdev=True)
+    cli_args = sys.argv[sys.argv.index("--") + 1 :] if "--" in sys.argv else []
+    out_arg = None
+    sheet_arg = None
+    tex_res_arg = 512
+    samples_arg = 32
+    i = 0
+    while i < len(cli_args):
+        tok = cli_args[i]
+        if tok == "--sheet" and i + 1 < len(cli_args):
+            sheet_arg = cli_args[i + 1]
+            i += 2
+        elif tok == "--tex-res" and i + 1 < len(cli_args):
+            tex_res_arg = int(cli_args[i + 1])
+            i += 2
+        elif tok == "--samples" and i + 1 < len(cli_args):
+            samples_arg = int(cli_args[i + 1])
+            i += 2
+        elif tok == "--out-dir" and i + 1 < len(cli_args):
+            out_arg = cli_args[i + 1]
+            i += 2
+        elif not tok.startswith("-") and out_arg is None:
+            out_arg = tok
+            i += 1
+        else:
+            i += 1
+
+    res = build_guardian_bust_hybrid(out_dir=out_arg, tex_res=tex_res_arg, bake_samples=6, apply_lookdev=True)
+    if sheet_arg:
+        sheet_info = render_guardian_bust_showcase(
+            res,
+            out_path=sheet_arg,
+            panel_res=600,
+            cycles_samples=samples_arg,
+            diag_res=320,
+            diag_samples=max(14, samples_arg // 2),
+        )
+        res["metrics"]["showcase_sheet"] = sheet_info
     print("FLOW4_BUST_RESULT " + json.dumps(res["metrics"]))

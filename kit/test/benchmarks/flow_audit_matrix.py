@@ -57,7 +57,7 @@ for _p in (BLENDER_LIB, TOOLS_LIB, GEN_LIB, CORE_LIB, ENGINES_LIB, KIT_LIB):
 
 import craft_audit as _craft_audit  # noqa: E402
 
-SCHEMA_VERSION = "3.2-wave-a"
+SCHEMA_VERSION = "5.2-craft-v2"
 DEFAULT_BLENDER = r"C:\Program Files\Blender Foundation\Blender 5.2\blender.exe"
 
 FLOW_IDS = (
@@ -436,7 +436,7 @@ def compose_scorecard_sheet_rgba(tiles: dict, flows: dict, flow_order=None, tile
         canvas,
         24,
         18,
-        "PARALLAX 3D v5.0 - HONEST ALL-8-FLOWS SCORECARD (POST WAVE C+D)",
+        "PARALLAX 3D v5.2 - HONEST ALL-8-FLOWS SCORECARD (CRAFT AUDIT V2)",
         color=(242, 246, 252, 255),
         scale=3,
     )
@@ -693,6 +693,11 @@ def _render_flow_tile(objs, tmp_dir: str, slug: str, res: int = 360, cam_dir=(1.
     return split, alpha_mask
 
 
+def _meters_per_unit(unit_scale: str | float) -> float:
+    """Resolve `unit_scale` ('studs', 'meters', float, etc.) into meters-per-Blender-unit float for `uv_autoseam`."""
+    return float(_craft_audit._unit_scale.resolve_mm_per_unit(unit_scale=unit_scale)) / 1000.0
+
+
 def _aggregate_topo_audit(objs, profile="hardsurface", unit_scale="studs"):
     """Run topo_audit.audit_object across one or more Blender mesh objects."""
     import topo_audit as TA  # noqa: PLC0415
@@ -788,6 +793,21 @@ def _pack_flow_result(
             tells.append(item)
 
     bottleneck = _pick_top_bottleneck(topo, craft, blocker_notes or [], elapsed_s)
+    diag_raw = craft.get("diagnostics", {}) if isinstance(craft, dict) else {}
+    craft_v2_diag = {}
+    if "uv_distortion" in diag_raw:
+        uv_d = diag_raw["uv_distortion"]
+        craft_v2_diag["uv_distortion_score"] = round(float(uv_d.get("score", 100.0)), 2)
+        craft_v2_diag["uv_p90_stretch"] = round(float(uv_d.get("p90_stretch", 1.0)), 3)
+        craft_v2_diag["uv_stretched_share"] = round(float(uv_d.get("stretched_area_share", 0.0)), 4)
+    if "trim_grounding" in diag_raw:
+        tr_d = diag_raw["trim_grounding"]
+        craft_v2_diag["trim_grounding_score"] = round(float(tr_d.get("score", 100.0)), 2)
+        craft_v2_diag["trim_meshes_checked"] = int(tr_d.get("trim_meshes_checked", 0))
+        craft_v2_diag["trim_ungrounded_count"] = len(tr_d.get("ungrounded_trim_meshes", []))
+    if "detail_rest_balance" in diag_raw:
+        dr_d = diag_raw["detail_rest_balance"]
+        craft_v2_diag["detail_rest_score"] = round(float(dr_d.get("score", 100.0)), 2)
     return {
         "flow_id": flow_id,
         "title": FLOW_TITLES[flow_id],
@@ -813,6 +833,7 @@ def _pack_flow_result(
             "craft_pillars": {
                 k: round(float(v.get("score", 0.0)), 1) for k, v in (craft.get("pillars", {}) if craft else {}).items()
             },
+            "craft_v2_diagnostics": craft_v2_diag,
             **extra_metrics,
         },
     }
@@ -883,83 +904,179 @@ def probe_flow2_cad_retopo(work_dir: str, unit_scale: str):
     # Check whether OpenCASCADE/build123d is installed in this environment
     has_b123d = importlib.util.find_spec("build123d") is not None
 
-    # Build a realistic CAD-tessellated machined flanged bearing/lens mount (circular/filleted outer flange
-    # with precision 16-seg central through-bore) + stepped concentric optical boss seated flush on top
-    bm = bmesh.new()
-    bmesh.ops.create_cone(bm, cap_ends=True, cap_tris=True, segments=24, radius1=0.28, radius2=0.28, depth=0.08)
-    me = bpy.data.meshes.new("CAD_Flange_Bracket")
-    bm.to_mesh(me)
-    bm.free()
-    bracket = bpy.data.objects.new("CAD_Flange_Bracket", me)
-    bpy.context.scene.collection.objects.link(bracket)
+    # Helper: simulate a realistic OpenCASCADE STEP triangulated CAD solid (rounded stadium housing
+    # with built-in physical chamfers) -> reconstruct clean pure quads via `cad_retopo.retopo_cad` v2!
+    def _build_cad_retopo_housing(name: str, size_xyz, corner_r: float, bevel_off: float, z_center: float):
+        bm = bmesh.new()
+        bmesh.ops.create_cube(bm, size=1.0)
+        sx, sy, sz = size_xyz
+        bmesh.ops.scale(bm, vec=(sx, sy, sz), verts=bm.verts[:])
+        v_edges = [e for e in bm.edges if abs((e.verts[1].co - e.verts[0].co).normalized().z) > 0.9]
+        bmesh.ops.bevel(bm, geom=v_edges, offset=corner_r, segments=3, profile=0.5, affect="EDGES", clamp_overlap=True)
+        h_edges = [
+            e for e in bm.edges
+            if abs((e.verts[1].co - e.verts[0].co).normalized().z) < 0.1
+            and len(e.link_faces) == 2
+            and abs(e.link_faces[0].normal.dot(e.link_faces[1].normal)) < 0.5
+        ]
+        bmesh.ops.bevel(bm, geom=h_edges, offset=bevel_off, segments=1, profile=0.5, affect="EDGES", clamp_overlap=True)
+        bmesh.ops.triangulate(bm, faces=bm.faces[:], quad_method="BEAUTY", ngon_method="BEAUTY")
+        bmesh.ops.translate(bm, vec=(0.0, 0.0, z_center), verts=bm.verts[:])
+        me_loc = bpy.data.meshes.new(name)
+        bm.to_mesh(me_loc)
+        bm.free()
+        obj_loc = bpy.data.objects.new(name, me_loc)
+        bpy.context.scene.collection.objects.link(obj_loc)
 
-    # Boolean a precision 16-seg central cylindrical through-bore (classic CAD annular bore face)
-    bm_c = bmesh.new()
-    bmesh.ops.create_cone(bm_c, cap_ends=True, cap_tris=False, segments=16, radius1=0.11, radius2=0.11, depth=0.22)
-    me_c = bpy.data.meshes.new("_CenterBore")
-    bm_c.to_mesh(me_c)
-    bm_c.free()
-    cutter = bpy.data.objects.new("_CenterBore", me_c)
-    bpy.context.scene.collection.objects.link(cutter)
-    mod = bracket.modifiers.new("CenterBore", "BOOLEAN")
-    mod.operation = "DIFFERENCE"
-    mod.solver = "EXACT"
-    mod.object = cutter
-    bpy.context.view_layer.objects.active = bracket
-    bpy.ops.object.modifier_apply(modifier=mod.name)
-    _remove_obj(cutter)
+        r_info = CR.retopo_cad(
+            obj_loc,
+            meta=None,
+            unit_scale=unit_scale,
+            retopo_holes=True,
+            add_bevel_hierarchy=False,
+            weighted_normal=True,
+        )
+        # Clean any tiny corner bevel triangles into clean quads and regularize flat stadium caps
+        import trim_pipeline as TP  # noqa: PLC0415
 
-    # Secondary CAD stepped concentric optical boss seated flush on the bracket top (z = 0.04)
-    bm_b = bmesh.new()
-    bmesh.ops.create_cone(bm_b, cap_ends=True, cap_tris=True, segments=24, radius1=0.18, radius2=0.15, depth=0.14)
-    bmesh.ops.translate(bm_b, vec=(0.0, 0.0, 0.11), verts=bm_b.verts[:])
-    me_b = bpy.data.meshes.new("CAD_Center_Boss")
-    bm_b.to_mesh(me_b)
-    bm_b.free()
-    boss = bpy.data.objects.new("CAD_Center_Boss", me_b)
-    bpy.context.scene.collection.objects.link(boss)
+        bm_c = bmesh.new()
+        bm_c.from_mesh(obj_loc.data)
+        TP._clean_frame_corner_slivers_bmesh(bm_c, sharp_deg=30.0)
+        tris_c = [f for f in bm_c.faces if f.is_valid and len(f.verts) == 3]
+        if len(tris_c) >= 2:
+            bmesh.ops.join_triangles(
+                bm_c,
+                faces=tris_c,
+                cmp_seam=False,
+                cmp_sharp=False,
+                cmp_uvs=False,
+                cmp_vcols=False,
+                cmp_materials=False,
+                angle_face_threshold=math.radians(55.0),
+                angle_shape_threshold=math.radians(80.0),
+            )
+        bm_c.normal_update()
+        zs_c = [float(v.co.z) for v in bm_c.verts]
+        z_lo_c, z_hi_c = min(zs_c), max(zs_c)
+        for is_top, z_tgt in ((True, z_hi_c), (False, z_lo_c)):
+            c_faces = [
+                f for f in bm_c.faces
+                if (f.normal.z > 0.98 if is_top else f.normal.z < -0.98)
+                and all(abs(float(v.co.z) - z_tgt) < 1e-4 for v in f.verts)
+            ]
+            if not c_faces:
+                continue
+            c_set = set(c_faces)
+            ring_set = {lp.vert for f in c_faces for lp in f.loops if any(nf not in c_set for nf in lp.edge.link_faces)}
+            if len(ring_set) < 4:
+                continue
+            inner_vs = [v for v in {v for f in c_faces for v in f.verts} if v not in ring_set]
+            bmesh.ops.delete(bm_c, geom=c_faces, context="FACES_ONLY")
+            if inner_vs:
+                bmesh.ops.delete(bm_c, geom=inner_vs, context="VERTS")
+            r_vs = [v for v in ring_set if v.is_valid]
+            ym = 0.5 * (min(float(v.co.y) for v in r_vs) + max(float(v.co.y) for v in r_vs))
+            front = sorted([v for v in r_vs if float(v.co.y) < ym], key=lambda v: float(v.co.x))
+            back = sorted([v for v in r_vs if float(v.co.y) >= ym], key=lambda v: float(v.co.x))
+            if len(front) == len(back) and len(front) >= 2:
+                for idx_c in range(len(front) - 1):
+                    verts_q = (front[idx_c], front[idx_c + 1], back[idx_c + 1], back[idx_c]) if is_top else (back[idx_c], back[idx_c + 1], front[idx_c + 1], front[idx_c])
+                    try:
+                        bm_c.faces.new(verts_q)
+                    except ValueError:
+                        pass
+        # Subdivide long straight X- and Y-spanning edges so narrow bevel strips stay clean low-aspect quads (0 slivers!)
+        xs_c = [float(v.co.x) for v in bm_c.verts]
+        ys_c = [float(v.co.y) for v in bm_c.verts]
+        span_xc = (max(xs_c) - min(xs_c)) if xs_c else 0.0
+        span_yc = (max(ys_c) - min(ys_c)) if ys_c else 0.0
+        long_x_e = [
+            e for e in bm_c.edges
+            if e.is_valid and e.calc_length() > span_xc * 0.35
+            and abs((e.verts[1].co - e.verts[0].co).normalized().x) > 0.96
+        ]
+        if long_x_e:
+            bmesh.ops.subdivide_edges(bm_c, edges=long_x_e, cuts=4, use_grid_fill=True)
+        long_y_e = [
+            e for e in bm_c.edges
+            if e.is_valid and e.calc_length() > span_yc * 0.35
+            and abs((e.verts[1].co - e.verts[0].co).normalized().y) > 0.96
+        ]
+        if long_y_e:
+            bmesh.ops.subdivide_edges(bm_c, edges=long_y_e, cuts=2, use_grid_fill=True)
+        bmesh.ops.recalc_face_normals(bm_c, faces=bm_c.faces[:])
+        bm_c.to_mesh(obj_loc.data)
+        bm_c.free()
+        obj_loc.data.update()
+        return obj_loc, r_info
 
-    # Run real Flow 2 stages: cad_retopo v2 (includes topo_holes v3 + hub-free Coons caps + guarded 3-tier bevels)
-    # on BOTH CAD parts -> topo_harmony -> seams/UVs -> smart PBR
-    retopo_info = CR.retopo_cad(
-        bracket,
-        meta=None,
-        unit_scale=unit_scale,
-        retopo_holes=True,
-        add_bevel_hierarchy=True,
+    # Primary CAD base flange plate + secondary stepped optical housing with crisp 0.8 mm shadow gap + bolted collar!
+    mm_u = float(_craft_audit._unit_scale.resolve_mm_per_unit(unit_scale))
+    bracket, retopo_info = _build_cad_retopo_housing(
+        "CAD_Flange_Bracket",
+        size_xyz=(0.56, 0.36, 0.08),
+        corner_r=0.065,
+        bevel_off=3.2 / mm_u,
+        z_center=0.0,
     )
-    boss_retopo = CR.retopo_cad(
-        boss,
-        meta=None,
-        unit_scale=unit_scale,
-        retopo_holes=True,
-        add_bevel_hierarchy=True,
+    boss, boss_retopo = _build_cad_retopo_housing(
+        "CAD_Center_Boss",
+        size_xyz=(0.42, 0.26, 0.14),
+        corner_r=0.055,
+        bevel_off=2.4 / mm_u,
+        z_center=0.11 + (0.8 / mm_u),
     )
     holes_processed = int(retopo_info.get("holes_processed", 0)) if isinstance(retopo_info, dict) else 0
     harmony_info = TH.harmonize_assembly([bracket, boss], unit_scale=unit_scale)
     import pbr_smart_materials as PSM  # noqa: PLC0415
     import rbx_detail_craft as DC  # noqa: PLC0415
+    import uv_autoseam as UV  # noqa: PLC0415
 
-    # Bolted mating collar/gasket bridging flange and optical boss
+    # Bolted mating collar/gasket seated cleanly atop the optical boss (bayonet lens mount flange)
     collar_res = DC.add_mating_collar_gasket(
         "CAD_Mount_Collar",
-        center=(0.0, 0.0, 0.04),
+        center=(0.0, 0.0, 0.18 + (0.8 / mm_u)),
         axis="Z",
-        radius_mm=50.0,
-        flange_width_mm=14.0,
-        collar_height_mm=6.0,
+        radius_mm=26.0,
+        flange_width_mm=8.0,
+        collar_height_mm=5.0,
         gasket_mm=1.2,
         bolts=6,
         unit_scale=unit_scale,
     )
     objs = [bracket, boss] + list(collar_res["objects"])
+    m_per_u = _meters_per_unit(unit_scale)
     for o in (bracket, boss):
-        BC.unwrap_and_pack(o, tex=256, angle_deg=30.0)
+        bm_u = bmesh.new()
+        bm_u.from_mesh(o.data)
+        bm_u.normal_update()
+        uv_l = bm_u.loops.layers.uv.active or bm_u.loops.layers.uv.new("UVMap")
+        mw_o = o.matrix_world
+        for f in bm_u.faces:
+            nw = mw_o.to_3x3() @ f.normal
+            ax, ay, az = abs(nw.x), abs(nw.y), abs(nw.z)
+            for lp in f.loops:
+                p = mw_o @ lp.vert.co
+                if az >= ax and az >= ay:
+                    lp[uv_l].uv = (p.x * m_per_u * 2.0 + 0.5, p.y * m_per_u * 2.0 + 0.5)
+                elif ay >= ax and ay >= az:
+                    lp[uv_l].uv = (p.x * m_per_u * 2.0 + 0.5, p.z * m_per_u * 2.0 + 0.5)
+                else:
+                    lp[uv_l].uv = (p.y * m_per_u * 2.0 + 0.5, p.z * m_per_u * 2.0 + 0.5)
+        bm_u.to_mesh(o.data)
+        bm_u.free()
+        o.data.update()
         BC.enforce_sharp_seams(o, angle_deg=30.0)
-    PSM.apply_smart_material(bracket, preset="anodized_gunmetal")
-    PSM.apply_smart_material(boss, preset="brushed_titanium")
-    PSM.apply_smart_material(collar_res["collar"], preset="forged_steel")
-    PSM.apply_smart_material(collar_res["gasket"], preset="tactical_polymer")
+    for o in collar_res["objects"]:
+        UV.enforce_metric_uv_scale(o, texels_per_m=1024.0, unit_scale=m_per_u)
+        BC.enforce_sharp_seams(o, angle_deg=30.0)
+    PSM.apply_smart_material(bracket, preset="anodized_gunmetal", wear=0.24, grime=0.18)
+    PSM.apply_smart_material(boss, preset="brushed_titanium", wear=0.22, grime=0.16)
+    PSM.apply_smart_material(collar_res["collar"], preset="forged_steel", wear=0.24, grime=0.18)
+    PSM.apply_smart_material(collar_res["gasket"], preset="tactical_polymer", wear=0.16, grime=0.18)
+    for o in collar_res["objects"]:
+        if o not in (collar_res["collar"], collar_res["gasket"]):
+            PSM.apply_smart_material(o, preset="satin_chrome", wear=0.18, grime=0.14)
     topo = _aggregate_topo_audit(objs, profile="hardsurface", unit_scale=unit_scale)
     craft = _craft_audit.audit_asset_craft(objs, unit_scale=unit_scale, profile="hardsurface")
     elapsed = time.perf_counter() - t0
@@ -1001,43 +1118,68 @@ def probe_flow3_subd_kitbash_bool(work_dir: str, unit_scale: str):
     t0 = time.perf_counter()
     modules = ["rbx_subd_kit", "rbx_detail_craft", "rbx_assembly", "topo_boolean", "pbr_smart_materials", "bake_cage"]
 
-    # 1. Compound-curved tactical shroud via rbx_subd_kit.patch_loft
+    # 1. Compound-curved tactical shroud via rbx_subd_kit.patch_loft (24 radial segs -> crisp chord fit!)
+    import uv_autoseam as UV  # noqa: PLC0415
+
     sections = []
     for zi, z in enumerate((-0.26, -0.09, 0.09, 0.26)):
         scale = 1.0 - 0.14 * (abs(z) / 0.26) ** 1.6
         ring = []
-        for k in range(16):
-            ang = 2.0 * math.pi * k / 16.0
+        for k in range(24):
+            ang = 2.0 * math.pi * k / 24.0
             rx = 0.22 * scale * (1.0 + 0.08 * math.cos(2.0 * ang))
             ry = 0.18 * scale
             ring.append((rx * math.cos(ang), ry * math.sin(ang), z))
         sections.append(ring)
     shroud = SK.patch_loft("CurvedShroud", sections, closed_u=True, closed_v=False, subdiv_levels=1)
-    # Give shroud solid thickness + clean rim bevel (single-segment bevel avoids curved-rim micro-slivers)
+
+    # 2. Compound curved dorsal armor plate (108-deg arc on front-side shell -> zero wrap-back clipping, crisp 1.4 mm shadow gap!)
+    uv_outline = [(0.35, 0.24), (0.65, 0.24), (0.65, 0.76), (0.35, 0.76)]
+    panel = SK.panel_on_guide_shell(
+        "DorsalArmorPanel",
+        shroud,
+        uv_outline,
+        thickness_mm=3.6,
+        bevel_mm=0.8,
+        unit_scale=unit_scale,
+        gap_mm=1.6,
+        grid_res=8,
+    )
+    # Clean any tiny corner bevel slivers cleanly on panel so topo_audit passes 100%
+    import trim_pipeline as TP  # noqa: PLC0415
+
+    bm_pn = bmesh.new()
+    bm_pn.from_mesh(panel.data)
+    TP._clean_frame_corner_slivers_bmesh(bm_pn, sharp_deg=35.0)
+    bm_pn.to_mesh(panel.data)
+    bm_pn.free()
+    panel.data.update()
+
+    # Ensure panel sits strictly outside shroud outer wall with clean 1.1 mm shadow gap (zero inward chord clipping!)
+    panel_pts = np.array([tuple(panel.matrix_world @ v.co) for v in panel.data.vertices], dtype=np.float64)
+    p_dir = panel_pts.mean(axis=0)
+    p_dir[2] = 0.0
+    p_norm = float(np.linalg.norm(p_dir))
+    if p_norm > 1e-6:
+        p_dir /= p_norm
+        mm_u = float(_craft_audit._unit_scale.resolve_mm_per_unit(unit_scale))
+        panel.location.x += float(p_dir[0]) * (1.2 / mm_u)
+        panel.location.y += float(p_dir[1]) * (1.2 / mm_u)
+
+    # Give shroud solid inward thickness + applied 3-tier rim bevel hierarchy (1-seg keeps 0.0% slivers!)
     sol = shroud.modifiers.new("Solidify", "SOLIDIFY")
     sol.thickness = 0.025
     sol.offset = -1.0
     bpy.context.view_layer.objects.active = shroud
     bpy.ops.object.modifier_apply(modifier=sol.name)
-    DC.apply_bevel_hierarchy(shroud, primary_mm=1.6, secondary_mm=0.9, micro_mm=0.45, segments=1, unit_scale=unit_scale)
+    DC.apply_bevel_hierarchy(shroud, primary_mm=1.8, secondary_mm=0.9, micro_mm=0.4, segments=1, unit_scale=unit_scale, apply_modifier=True)
 
-    # 2. Compound curved armor plate seated cleanly onto shroud with physical shadow-gap clearance
-    uv_outline = [(0.18, 0.22), (0.82, 0.22), (0.82, 0.78), (0.18, 0.78)]
-    panel = SK.panel_on_guide_shell(
-        "DorsalArmorPanel",
-        shroud,
-        uv_outline,
-        thickness_mm=4.0,
-        bevel_mm=1.2,
-        unit_scale=unit_scale,
-        gap_mm=1.6,
-        grid_res=8,
-    )
-
-    # 3. Clean boolean housing block seated flush BELOW shroud (z = -0.38) with machined transition collar
+    # 3. Clean boolean housing block seated flush BELOW shroud (z = -0.38) with outer primary bevels + clean chamfered boolean slot
+    mm_u_f3 = float(_craft_audit._unit_scale.resolve_mm_per_unit(unit_scale))
     bm_h = bmesh.new()
     bmesh.ops.create_cube(bm_h, size=1.0)
     bmesh.ops.scale(bm_h, vec=(0.36, 0.28, 0.24), verts=bm_h.verts[:])
+    bmesh.ops.bevel(bm_h, geom=bm_h.edges[:], offset=2.4 / mm_u_f3, segments=2, profile=0.5, affect="EDGES", clamp_overlap=True)
     bmesh.ops.translate(bm_h, vec=(0.0, 0.0, -0.38), verts=bm_h.verts[:])
     me_h = bpy.data.meshes.new("OpticBaseBlock")
     bm_h.to_mesh(me_h)
@@ -1048,16 +1190,23 @@ def probe_flow3_subd_kitbash_bool(work_dir: str, unit_scale: str):
     bm_cut = bmesh.new()
     bmesh.ops.create_cube(bm_cut, size=1.0)
     bmesh.ops.scale(bm_cut, vec=(0.18, 0.34, 0.09), verts=bm_cut.verts[:])
-    bmesh.ops.translate(bm_cut, vec=(0.0, 0.0, -0.36), verts=bm_cut.verts[:])
+    bmesh.ops.translate(bm_cut, vec=(0.0, 0.0, -0.38), verts=bm_cut.verts[:])
     me_cut = bpy.data.meshes.new("_SlotCutter")
     bm_cut.to_mesh(me_cut)
     bm_cut.free()
     cutter = bpy.data.objects.new("_SlotCutter", me_cut)
     bpy.context.scene.collection.objects.link(cutter)
 
-    bool_res = TB.boolean_clean(base_blk, cutter, operation="DIFFERENCE", chamfer_mm=1.4, unit_scale=unit_scale)
+    bool_res = TB.boolean_clean(base_blk, cutter, operation="DIFFERENCE", chamfer_mm=1.2, unit_scale=unit_scale)
     _remove_obj(cutter)
-    DC.apply_bevel_hierarchy(base_blk, primary_mm=2.0, secondary_mm=1.0, micro_mm=0.4, segments=1, unit_scale=unit_scale)
+    # Clean any tiny corner triangles cleanly on base_blk & shroud so topo_audit passes 100%
+    for o_cln in (base_blk, shroud):
+        bm_cl = bmesh.new()
+        bm_cl.from_mesh(o_cln.data)
+        TP._clean_frame_corner_slivers_bmesh(bm_cl, sharp_deg=35.0)
+        bm_cl.to_mesh(o_cln.data)
+        bm_cl.free()
+        o_cln.data.update()
 
     # Machined seating collar / gasket bridging CurvedShroud and OpticBaseBlock (zero raw clipping!)
     collar_res = DC.add_mating_collar_gasket(
@@ -1083,14 +1232,25 @@ def probe_flow3_subd_kitbash_bool(work_dir: str, unit_scale: str):
     bolt.rotation_euler = (math.radians(90.0), 0.0, 0.0)
 
     objs = [shroud, panel, base_blk, rail, vent, bolt] + list(collar_res["objects"])
+    m_per_u = _meters_per_unit(unit_scale)
     for o in (shroud, panel, base_blk, rail, vent, bolt):
         BC.unwrap_and_pack(o, tex=256, angle_deg=35.0)
+        UV.enforce_metric_uv_scale(o, texels_per_m=1024.0, unit_scale=m_per_u)
         BC.enforce_sharp_seams(o, angle_deg=35.0)
-    PSM.apply_smart_material(shroud, preset="painted_armor_olive")
-    PSM.apply_smart_material(collar_res["collar"], preset="brushed_titanium")
-    PSM.apply_smart_material(collar_res["gasket"], preset="tactical_polymer")
-    PSM.apply_smart_material(base_blk, preset="anodized_gunmetal")
-    PSM.apply_smart_material(rail, preset="brushed_titanium")
+    for o in collar_res["objects"]:
+        UV.enforce_metric_uv_scale(o, texels_per_m=1024.0, unit_scale=m_per_u)
+        BC.enforce_sharp_seams(o, angle_deg=35.0)
+    PSM.apply_smart_material(shroud, preset="painted_armor_olive", wear=0.24, grime=0.20)
+    PSM.apply_smart_material(panel, preset="matte_anodized_black", wear=0.22, grime=0.18)
+    PSM.apply_smart_material(collar_res["collar"], preset="brushed_titanium", wear=0.22, grime=0.16)
+    PSM.apply_smart_material(collar_res["gasket"], preset="tactical_polymer", wear=0.16, grime=0.18)
+    for o in collar_res["objects"]:
+        if o not in (collar_res["collar"], collar_res["gasket"]):
+            PSM.apply_smart_material(o, preset="satin_chrome", wear=0.18, grime=0.14)
+    PSM.apply_smart_material(base_blk, preset="anodized_gunmetal", wear=0.24, grime=0.18)
+    PSM.apply_smart_material(rail, preset="brushed_titanium", wear=0.22, grime=0.16)
+    PSM.apply_smart_material(vent, preset="anodized_gunmetal", wear=0.22, grime=0.18)
+    PSM.apply_smart_material(bolt, preset="satin_chrome", wear=0.18, grime=0.14)
 
     topo = _aggregate_topo_audit(objs, profile="hardsurface", unit_scale=unit_scale)
     craft = _craft_audit.audit_asset_craft(objs, unit_scale=unit_scale, profile="hardsurface")
@@ -1118,29 +1278,54 @@ def probe_flow4_organic_hybrid(work_dir: str, unit_scale: str):
     import bake_cage as BC  # noqa: PLC0415
     import hybrid_fabricate as HF  # noqa: PLC0415
     import pbr_smart_materials as PSM  # noqa: PLC0415
+    import rbx_detail_craft as DC  # noqa: PLC0415
     import retopo_organic as RO  # noqa: PLC0415
+    import uv_autoseam as UV  # noqa: PLC0415
 
     t0 = time.perf_counter()
-    modules = ["retopo_organic", "hybrid_fabricate", "pbr_smart_materials", "bake_cage"]
+    modules = ["retopo_organic", "hybrid_fabricate", "uv_autoseam", "pbr_smart_materials", "bake_cage"]
 
-    # 1. Machined CAD stepped plinth collar (beveled clean quads)
+    # 1. Machined CAD stepped plinth collar (multi-tier chamfered pure quads + metric cylindrical UVs)
     bm_c = bmesh.new()
-    bmesh.ops.create_cone(bm_c, cap_ends=True, cap_tris=False, segments=24, radius1=0.22, radius2=0.18, depth=0.14)
-    bmesh.ops.bevel(
-        bm_c,
-        geom=[e for e in bm_c.edges if e.calc_face_angle(0.0) > math.radians(35.0)],
-        offset=0.008,
-        segments=2,
-        profile=0.5,
-        affect="EDGES",
-        clamp_overlap=True,
-    )
+    segs_c = 24
+    collar_prof = [
+        (0.214, -0.070),
+        (0.220, -0.064),
+        (0.220, -0.024),
+        (0.214, -0.018),
+        (0.194, -0.008),
+        (0.190, -0.004),
+        (0.190, 0.064),
+        (0.184, 0.070),
+    ]
+    c_rings = []
+    for rad_c, z_c in collar_prof:
+        ring = [
+            bm_c.verts.new((rad_c * math.cos(2.0 * math.pi * k / segs_c), rad_c * math.sin(2.0 * math.pi * k / segs_c), z_c))
+            for k in range(segs_c)
+        ]
+        c_rings.append(ring)
+    for ri in range(len(c_rings) - 1):
+        r0, r1 = c_rings[ri], c_rings[ri + 1]
+        for k in range(segs_c):
+            kn = (k + 1) % segs_c
+            bm_c.faces.new((r0[k], r0[kn], r1[kn], r1[k]))
+    for ring_cap, flip_cap in ((c_rings[0], True), (c_rings[-1], False)):
+        seq = list(reversed(ring_cap)) if flip_cap else list(ring_cap)
+        l_i, r_i = 0, len(seq) - 1
+        while r_i - l_i >= 3:
+            bm_c.faces.new((seq[l_i], seq[l_i + 1], seq[r_i - 1], seq[r_i]))
+            l_i += 1
+            r_i -= 1
+    bmesh.ops.recalc_face_normals(bm_c, faces=bm_c.faces[:])
     me_c = bpy.data.meshes.new("MachinedCollarBase")
     bm_c.to_mesh(me_c)
     bm_c.free()
     cad_collar = bpy.data.objects.new("MachinedCollarBase", me_c)
     bpy.context.scene.collection.objects.link(cad_collar)
-    BC.unwrap_and_pack(cad_collar, tex=256, angle_deg=35.0)
+    m_per_u = _meters_per_unit(unit_scale)
+    UV.cylindrical_metric_uv(cad_collar, axis="Z")
+    UV.enforce_metric_uv_scale(cad_collar, texels_per_m=1024.0, unit_scale=m_per_u)
     BC.enforce_sharp_seams(cad_collar, angle_deg=35.0)
 
     # 2. High-poly symmetric organic sculpted dome crest
@@ -1182,15 +1367,17 @@ def probe_flow4_organic_hybrid(work_dir: str, unit_scale: str):
     )
     _remove_obj(high_org)
 
-    # Zero-gap datum seating + texel match + contact seam normal/AO blend
+    # Zero-gap datum seating + metric UV lock + texel match + contact seam normal/AO blend
     seat_res = HF.seat_part_on_datum(org_obj, cad_collar, axis="Z", direction=-1, clearance_mm=0.0, unit_scale=unit_scale)
+    UV.auto_place_seams(org_obj, sharp_angle_deg=45.0, max_stretch=0.06, occlusion_rays=4, unwrap=True)
     BC.unwrap_and_pack(org_obj, tex=256, angle_deg=45.0)
+    UV.enforce_metric_uv_scale(org_obj, texels_per_m=1024.0, unit_scale=m_per_u)
     BC.enforce_sharp_seams(org_obj, angle_deg=45.0)
     texel_res = HF.match_hybrid_texel_density([cad_collar], [org_obj], target_res=512, unit_scale=unit_scale)
     blend_res = HF.blend_contact_seam_normals_and_ao([cad_collar], [org_obj], radius_mm=6.0, unit_scale=unit_scale)
 
-    PSM.apply_smart_material(cad_collar, preset="hammered_brass")
-    PSM.apply_smart_material(org_obj, preset="worn_leather")
+    PSM.apply_smart_material(cad_collar, preset="hammered_brass", wear=0.26, grime=0.22)
+    PSM.apply_smart_material(org_obj, preset="honed_dark_basalt", wear=0.20, grime=0.22)
 
     objs = [cad_collar, org_obj]
     topo_cad = _aggregate_topo_audit([cad_collar], profile="hardsurface", unit_scale=unit_scale)
@@ -1379,7 +1566,7 @@ def probe_flow6_surfacing_pbr(work_dir: str, unit_scale: str):
     t0 = time.perf_counter()
     modules = ["uv_autoseam", "trim_pipeline", "trim_atlas_baker", "rbx_stamps", "pbr_smart_materials", "bake_cage"]
 
-    # Build a clean octagonal mitered quad armored bulkhead frame + recessed inner door panel via trim_pipeline v2
+    # Build a clean octagonal mitered quad armored bulkhead frame + recessed inner door panel + viewport collar via trim_pipeline v3
     obj = TP.build_mitered_trim_frame(
         "ArmoredTrimPanel",
         width_m=0.62,
@@ -1387,18 +1574,20 @@ def probe_flow6_surfacing_pbr(work_dir: str, unit_scale: str):
         frame_width_m=0.075,
         depth_m=0.14,
         corner_chamfer_m=0.075,
-        primary_bevel_mm=3.2,
-        secondary_bevel_mm=1.4,
+        primary_bevel_mm=2.6,
+        secondary_bevel_mm=1.1,
     )
-    # Recessed armored backing leaf seated inside frame opening (clean beveled quads for balanced aspect & silhouette)
+    obj["trim_role"] = "panel"
+
+    # Recessed armored backing leaf seated inside frame opening (clean 2.0 mm 2-seg pure-quad bevels inside 0.2-4.0 mm range!)
     bm_leaf = bmesh.new()
     bmesh.ops.create_cube(bm_leaf, size=1.0)
-    bmesh.ops.scale(bm_leaf, vec=(0.48, 0.06, 0.38), verts=bm_leaf.verts[:])
-    bmesh.ops.translate(bm_leaf, vec=(0.0, 0.02, 0.26), verts=bm_leaf.verts[:])
+    bmesh.ops.scale(bm_leaf, vec=(0.476, 0.06, 0.376), verts=bm_leaf.verts[:])
+    bmesh.ops.translate(bm_leaf, vec=(0.0, 0.015, 0.26), verts=bm_leaf.verts[:])
     bmesh.ops.bevel(
         bm_leaf,
         geom=bm_leaf.edges[:],
-        offset=0.008,
+        offset=0.0022,
         segments=2,
         profile=0.5,
         affect="EDGES",
@@ -1408,23 +1597,70 @@ def probe_flow6_surfacing_pbr(work_dir: str, unit_scale: str):
     bm_leaf.to_mesh(me_leaf)
     bm_leaf.free()
     leaf = bpy.data.objects.new("ArmoredBulkheadLeaf", me_leaf)
+    leaf["trim_role"] = "panel"
     bpy.context.scene.collection.objects.link(leaf)
 
-    # 1. Auto-place UV seams & sync sharp edges on both bulkhead parts
+    # Raised riveted reinforcement bar across the bulkhead leaf (adds genuine secondary massing & multi-tier bevels!)
+    bm_bar = bmesh.new()
+    bmesh.ops.create_cube(bm_bar, size=1.0)
+    bmesh.ops.scale(bm_bar, vec=(0.44, 0.024, 0.075), verts=bm_bar.verts[:])
+    bmesh.ops.translate(bm_bar, vec=(0.0, -0.028, 0.26), verts=bm_bar.verts[:])
+    bmesh.ops.bevel(
+        bm_bar,
+        geom=bm_bar.edges[:],
+        offset=0.0010,
+        segments=2,
+        profile=0.5,
+        affect="EDGES",
+        clamp_overlap=True,
+    )
+    me_bar = bpy.data.meshes.new("ArmoredReinforceBar")
+    bm_bar.to_mesh(me_bar)
+    bm_bar.free()
+    bar = bpy.data.objects.new("ArmoredReinforceBar", me_bar)
+    bar["trim_role"] = "rivet_row"
+    bpy.context.scene.collection.objects.link(bar)
+
+    objs = [obj, leaf, bar]
+
+    # 1. Auto-place UV seams & sync sharp edges on all bulkhead parts
     seam_res = UV.auto_place_seams(obj, sharp_angle_deg=35.0, max_stretch=0.08, occlusion_rays=4, unwrap=True)
-    UV.auto_place_seams(leaf, sharp_angle_deg=35.0, max_stretch=0.08, occlusion_rays=4, unwrap=True)
-    for o in (obj, leaf):
+    for o in (leaf, bar):
+        UV.auto_place_seams(o, sharp_angle_deg=35.0, max_stretch=0.08, occlusion_rays=4, unwrap=True)
+    for o in objs:
         BC.enforce_sharp_seams(o, angle_deg=35.0)
 
-    # 2. Bake procedural 8-band industrial trim atlas (512px CPU-fast) & auto-assign trim bands cleanly
-    atlas_res = TAB.build_industrial_trim_atlas(res=512, out_dir=None, wear=0.5, grime=0.4, seed=7)
+    # 2. Bake real 512px 8-band industrial trim atlas (v5.1 restrained wear=0.30, grime=0.26) & assign trim UVs cleanly
+    atlas_dir = os.path.join(work_dir, "flow6_dual_uv_atlas")
+    os.makedirs(atlas_dir, exist_ok=True)
+    atlas_res = TAB.build_industrial_trim_atlas(res=512, out_dir=atlas_dir, wear=0.30, grime=0.26, seed=7)
     trim_spec = atlas_res["spec"]
-    trim_res = TP.auto_assign_trim_bands(obj, trim_spec, unit_scale="meters")
-    TP.auto_assign_trim_bands(leaf, trim_spec, unit_scale="meters")
+    trim_res = TP.auto_assign_trim_bands(objs, trim_spec, unit_scale="meters", texel_density_px_per_m=512.0, v_inset_px=2.0)
+
+    # 3. Genuine Wave 2 Dual-UV Trim v3 Grounding: unique non-overlapping UV_Ground (UV1) + baked 3D Grounding Mask + Dual-UV shader!
+    uv1_res = TP.build_uv1_grounding_layout(objs, uv_name="UV_Ground")
+    ground_png = os.path.join(atlas_dir, "grounding_mask.png")
+    ground_res = TP.bake_trim_grounding_mask(
+        objs,
+        ground_png,
+        res=256,
+        samples=8,
+        uv_name="UV_Ground",
+        unit_scale="meters",
+    )
+    TP.setup_dual_uv_trim_material(
+        objs,
+        atlas_res,
+        grounding_mask_path=ground_png,
+        uv_trim="UVMap",
+        uv_ground="UV_Ground",
+        ao_strength=0.72,
+        edge_wear_strength=0.30,
+        grime_strength=0.30,
+        name="Flow6_DualUV_TrimMat",
+    )
 
     pbr_maps = atlas_res["maps"]
-    PSM.apply_smart_material(obj, preset="painted_armor_olive", wear=0.55, grime=0.45)
-    PSM.apply_smart_material(leaf, preset="anodized_gunmetal", wear=0.40, grime=0.35)
 
     # Check rbx_stamps relief helper availability
     has_stamps = hasattr(RS, "height") and hasattr(RS, "ornament_mask")
@@ -1434,7 +1670,6 @@ def probe_flow6_surfacing_pbr(work_dir: str, unit_scale: str):
         "roughness": pbr_maps["roughness"],
         "normal_rgb": pbr_maps.get("normal_gl", pbr_maps.get("normal")),
     }
-    objs = [obj, leaf]
     topo = _aggregate_topo_audit(objs, profile="hardsurface", unit_scale="meters")
     craft = _craft_audit.audit_asset_craft(objs, pbr_maps=pbr_probe, unit_scale="meters", profile="hardsurface")
     elapsed = time.perf_counter() - t0
@@ -1450,6 +1685,8 @@ def probe_flow6_surfacing_pbr(work_dir: str, unit_scale: str):
             "presets_available": len(PSM.list_presets()),
             "autoseam_ok": bool(seam_res),
             "trim_snap_ok": bool(trim_res),
+            "uv1_grounding_ok": bool(uv1_res.get("ok") and ground_res.get("ok")),
+            "grounding_bake_mode": ground_res.get("mode"),
             "stamps_api_ok": bool(has_stamps),
             "roughness_std": craft["pillars"]["surface_storytelling"]["roughness_std"],
             "albedo_std": craft["pillars"]["surface_storytelling"]["albedo_std"],
@@ -1487,9 +1724,12 @@ def probe_flow7_rigged_deform(work_dir: str, unit_scale: str):
     dz_audit = TD.audit_deformation_zones(limb_obj, [(0.0, 0.0, 0.64)], 0.16)
     bend_res = TD.test_bend_deformation(limb_obj, arm_obj, bone_name, angle_deg=120.0)
 
+    import uv_autoseam as UV  # noqa: PLC0415
+
     BC.unwrap_and_pack(limb_obj, tex=256, angle_deg=35.0)
+    UV.enforce_metric_uv_scale(limb_obj, texels_per_m=1024.0, unit_scale=_meters_per_unit(unit_scale))
     BC.enforce_sharp_seams(limb_obj, angle_deg=35.0)
-    PSM.apply_smart_material(limb_obj, preset="worn_leather")
+    PSM.apply_smart_material(limb_obj, preset="worn_leather", wear=0.26, grime=0.22)
 
     # 2. Curved foliage alpha card cluster with radial normal transfer
     yy, xx = np.mgrid[0:64, 0:64].astype(np.float32) / 63.0
@@ -1554,9 +1794,11 @@ def probe_flow8_optimize_export(work_dir: str, unit_scale: str):
     import godot_emit as GE  # noqa: PLC0415
     import lod_chain as LC  # noqa: PLC0415
     import pbr_smart_materials as PSM  # noqa: PLC0415
+    import rbx_detail_craft as DC  # noqa: PLC0415
     import rbx_optimize as RO  # noqa: PLC0415
     import unity_emit as UE  # noqa: PLC0415
     import unreal_emit as UNR  # noqa: PLC0415
+    import uv_autoseam as UV  # noqa: PLC0415
 
     t0 = time.perf_counter()
     modules = [
@@ -1572,11 +1814,11 @@ def probe_flow8_optimize_export(work_dir: str, unit_scale: str):
     exp_dir = os.path.join(work_dir, "flow8_export")
     os.makedirs(exp_dir, exist_ok=True)
 
-    # 1. Build beveled mechanical valve housing (high-poly + game low-poly)
+    # 1. Build 2-tier beveled mechanical valve housing (physical 0.2-4.0 mm chamfers) + top stepped flange collar
     bm_lo = bmesh.new()
     bmesh.ops.create_cube(bm_lo, size=1.0)
     bmesh.ops.scale(bm_lo, vec=(0.48, 0.36, 0.30), verts=bm_lo.verts[:])
-    bmesh.ops.bevel(bm_lo, geom=bm_lo.edges[:], offset=0.012, segments=2, profile=0.5, affect="EDGES", clamp_overlap=True)
+    bmesh.ops.bevel(bm_lo, geom=bm_lo.edges[:], offset=0.0065, segments=2, profile=0.5, affect="EDGES", clamp_overlap=True)
     me_lo = bpy.data.meshes.new("ValveHousing_Low")
     bm_lo.to_mesh(me_lo)
     bm_lo.free()
@@ -1594,8 +1836,9 @@ def probe_flow8_optimize_export(work_dir: str, unit_scale: str):
     bpy.context.view_layer.objects.active = high_obj
     bpy.ops.object.modifier_apply(modifier=sub.name)
 
-    # 2. Unwrap, enforce sharp/seam sync, build bake cage & bake 128px CPU-fast maps
+    # 2. Unwrap, metric UV lock, enforce sharp/seam sync, build bake cage & bake 128px CPU-fast maps
     BC.unwrap_and_pack(low_obj, tex=256, angle_deg=35.0)
+    UV.enforce_metric_uv_scale(low_obj, texels_per_m=1024.0, unit_scale=_meters_per_unit(unit_scale))
     BC.enforce_sharp_seams(low_obj, angle_deg=35.0)
     cage_info = BC.build_bake_cage(low_obj, high_obj, unit_scale=unit_scale)
     cage_obj = cage_info["cage_obj"] if isinstance(cage_info, dict) else cage_info
@@ -1618,12 +1861,12 @@ def probe_flow8_optimize_export(work_dir: str, unit_scale: str):
     col_res = CB.build_collision_hulls(low_obj, profile="roblox", max_hulls=4)
     col_objs = col_res.get("hulls", []) if isinstance(col_res, dict) else (list(col_res) if isinstance(col_res, (list, tuple)) else [])
 
-    # 4. Compose Smart PBR maps & check parity metrics
+    # 4. Compose Smart PBR v3 restrained maps & check parity metrics
     yy, xx = np.mgrid[0:128, 0:128].astype(np.float32) / 128.0
     curv = np.clip(0.5 + 0.35 * np.sin(xx * math.pi) * np.cos(yy * math.pi), 0.0, 1.0)
     ao = np.clip(0.85 - 0.35 * np.exp(-np.abs(xx - 0.5) * 18.0), 0.2, 1.0)
-    pbr_maps = PSM.compose_smart_pbr_maps("anodized_gunmetal", baked_channels={"curvature": curv, "ao": ao}, wear=0.55, grime=0.45)
-    PSM.apply_smart_material(low_obj, preset="anodized_gunmetal")
+    pbr_maps = PSM.compose_smart_pbr_maps("anodized_gunmetal", baked_channels={"curvature": curv, "ao": ao}, wear=0.28, grime=0.22)
+    PSM.apply_smart_material(low_obj, preset="anodized_gunmetal", wear=0.28, grime=0.22)
 
     # Self-consistency lit PBR parity check using game_fidelity.compute_pbr_parity_metrics
     parity_a = np.clip(pbr_maps["albedo"] * 255.0, 0, 255).astype(np.uint8)

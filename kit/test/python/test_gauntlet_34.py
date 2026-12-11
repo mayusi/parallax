@@ -151,6 +151,7 @@ with tempfile.TemporaryDirectory(prefix="test_gauntlet_34_") as tmp:
         },
         "flow3": f3_res["metrics"],
         "flow4": f4_res["metrics"],
+        "flow4_camera": (f4_res.get("lookdev") or {}).get("camera"),
     }
     print("GAUNTLET_34_RESULT " + json.dumps(payload))
 """
@@ -218,8 +219,13 @@ class TestGauntlet34Blender(unittest.TestCase):
         self.assertLessEqual(m["seat_collar_gap_mm"], 0.1, m)
         self.assertEqual(m["plaque_screws_count"], 4, m)
         self.assertLessEqual(m["texel_ratio_after"], 1.15, m)
-        self.assertGreaterEqual(m["uv_distortion_score"], 90.0, m)
+        self.assertGreaterEqual(m["uv_distortion_score"], 92.0, m)
         self.assertGreaterEqual(m["craft_score"], 86.0, m)
+        cam = self.data.get("flow4_camera")
+        self.assertIsNotNone(cam, "Guardian Bust v2 lookdev must configure a framed studio showcase camera")
+        bbox_mid_z = 0.5 * (cam["bbox_lo"][2] + cam["bbox_hi"][2])
+        self.assertAlmostEqual(cam["target"][2], bbox_mid_z, places=3)
+        self.assertLessEqual(cam["fill"], 0.85)
 
 
 if __name__ == "__main__":

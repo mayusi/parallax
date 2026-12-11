@@ -229,16 +229,31 @@ class TestFlowAuditMatrixLiveBlender(unittest.TestCase):
                     f"Flow {fid} crashed during live probe: {fdata.get('top_bottleneck')} | {fdata.get('metrics')}",
                 )
 
-            # Verify Post-Wave-C+D v5.0 bar: Flow 5 (`make.py --no-gen`) produces a real offline Tier 0-1 CPU mesh
-            # with craft_audit wired, and overall 8-flow average stays at B / A- or higher!
+            # Verify v5.2 Craft Audit v2 bar: Flow 5 (`make.py --no-gen`) produces a real offline Tier 0-1 CPU mesh,
+            # Flow 6 uses genuine Dual-UV Trim v3 grounding (UV_Ground + 0 ungrounded), ZERO C/D/F overall grades,
+            # and overall 8-flow average hits >= 85.0 (A-)!
             f5 = report["flows"]["flow5_kit_make_auto"]
             self.assertEqual(f5["status"], "ok", f"Flow 5 offline build should succeed cleanly: {f5}")
             self.assertTrue(f5["metrics"].get("produced_mesh_offline"), f"Flow 5 must produce a local mesh offline: {f5}")
             self.assertGreaterEqual(f5["craft_score"], 75.0, f"Flow 5 craft score regressed below B-: {f5}")
+
+            f6 = report["flows"]["flow6_surfacing_pbr"]
+            self.assertTrue(f6["metrics"].get("uv1_grounding_ok"), f"Flow 6 must build & bake genuine UV_Ground: {f6}")
+            f6_v2 = f6["metrics"].get("craft_v2_diagnostics", {})
+            self.assertEqual(f6_v2.get("trim_ungrounded_count", -1), 0, f"Flow 6 has ungrounded trim meshes: {f6_v2}")
+            self.assertGreaterEqual(f6_v2.get("uv_distortion_score", 0.0), 92.0, f"Flow 6 UV distortion failed: {f6_v2}")
+
+            for fid, fdata in report["flows"].items():
+                self.assertNotIn(
+                    fdata["overall_grade"],
+                    ("C", "D", "F"),
+                    f"Flow {fid} regressed to C/D/F overall grade: {fdata}",
+                )
+
             self.assertGreaterEqual(
                 report["summary"]["avg_overall_score"],
-                80.0,
-                f"8-flow average overall score regressed below 80.0: {report['summary']}",
+                85.0,
+                f"8-flow average overall score regressed below 85.0 (A-): {report['summary']}",
             )
 
             # Verify PNG scorecard exists and is valid non-trivial PNG
