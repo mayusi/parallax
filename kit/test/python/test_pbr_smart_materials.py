@@ -1,7 +1,13 @@
 """Unit + Blender 5.2 tests for `kit/blender/pbr_smart_materials.py` (v3).
 
 Verifies:
-  - All 16 curated MIT-safe production presets exist with physically plausible PBR values.
+  - All 24 curated MIT-safe production presets exist with physically plausible PBR values.
+  - Pure-NumPy analytic SDF vector stroke font (`_sdf_segment_2d`, `_sdf_arc_2d`, `_rasterize_stencil_text`)
+    renders A-Z, a-z, 0-9, and technical symbols (`- / . : + _ ( ) % ° ± × µ Ω`) with proportional
+    kerning, smooth 1.0px analytic AA, and zero 5x7 staircase blockiness at macro zoom.
+  - `scale_ring` supports both `mode="circular"` and `circular=True` with `arc_deg` & `start_deg`.
+  - New woven canvas (`grain_type="weave"`) and carved limestone (`grain_type="stone"`) micro-grains
+    synthesize in < 0.5s at 1024x1024 on CPU.
   - `compute_wear_mask` produces strictly stronger wear on convex edges (>0.53 curvature)
     than flat faces, keeps flat regions < 5% wear, respects AO cavity shielding, and is deterministic.
   - `compute_grime_mask` produces strictly stronger grime inside concave cavities (low AO)
@@ -143,10 +149,18 @@ class TestPbrSmartMaterialsPure(unittest.TestCase):
         "baked_enamel_cream",
         "ar_optical_glass",
         "honed_dark_basalt",
+        "weathered_oak",
+        "carved_limestone",
+        "glazed_ceramic",
+        "waxed_canvas",
+        "wrought_iron_rust",
+        "amber_apothecary_glass",
+        "industrial_yellow_enamel",
+        "polished_blade_steel",
     )
 
-    def test_all_sixteen_presets_present_and_physically_plausible(self):
-        self.assertEqual(len(PSM.SMART_PRESETS), 16)
+    def test_all_twenty_four_presets_present_and_physically_plausible(self):
+        self.assertEqual(len(PSM.SMART_PRESETS), 24)
         self.assertEqual(tuple(PSM.list_presets()), self.EXPECTED_PRESETS)
 
         required_keys = (
@@ -336,6 +350,14 @@ class TestPbrSmartMaterialsPure(unittest.TestCase):
 
         self.assertEqual(maps["albedo"].shape, (1024, 1024, 3))
         self.assertLess(elapsed, 0.50, f"1024px smart PBR composition took {elapsed:.3f}s (budget < 0.50s)")
+
+        # Verify new weave & stone micro-grain presets also stay under 0.50s at 1024px on CPU
+        for pname in ("waxed_canvas", "carved_limestone"):
+            t1 = time.perf_counter()
+            m_new = PSM.compose_smart_pbr_maps(pname, channels, wear=0.40, grime=0.30, seed=11)
+            dt_new = time.perf_counter() - t1
+            self.assertEqual(m_new["albedo"].shape, (1024, 1024, 3))
+            self.assertLess(dt_new, 0.50, f"1024px {pname} composition took {dt_new:.3f}s (budget < 0.50s)")
 
     def test_save_smart_pbr_set_all_engines_channel_contracts(self):
         syn = _make_synthetic_channels(64)
@@ -690,6 +712,173 @@ class TestPbrSmartMaterialsPure(unittest.TestCase):
         self.assertGreater(float(basalt["roughness"][flat_mask].mean()), 0.72)
         self.assertLess(float(basalt["metalness"][flat_mask].mean()), 0.02)
 
+    def test_eight_new_organic_and_architectural_presets_and_grains(self):
+        syn = _make_synthetic_channels(128)
+        channels = {k: syn[k] for k in ("ao", "curvature", "bent_normal", "normal")}
+        flat_mask = (~syn["edge_band"]) & (~syn["groove"])
+
+        # 1. weathered_oak: matte timber (roughness ~0.68, metallic 0, wood cathedral grain, silvered edge wear)
+        oak_cfg = PSM.get_preset("weathered_oak")
+        self.assertAlmostEqual(float(oak_cfg["roughness"]), 0.68, places=2)
+        self.assertEqual(float(oak_cfg["metallic"]), 0.0)
+        self.assertEqual(oak_cfg["grain_type"], "wood")
+        oak = PSM.compose_smart_pbr_maps("weathered_oak", channels, wear=0.55, grime=0.35, seed=3)
+        self.assertGreater(float(oak["albedo"][syn["edge_band"]].mean()), float(oak["albedo"][flat_mask].mean()) + 0.04)
+        self.assertLess(float(oak["albedo"][syn["groove"]].mean()), float(oak["albedo"][flat_mask].mean()) - 0.05)
+
+        # 2. carved_limestone: stone micro-grain, roughness 0.78, subtle green-olive cavity moss patina
+        lime_cfg = PSM.get_preset("carved_limestone")
+        self.assertAlmostEqual(float(lime_cfg["roughness"]), 0.78, places=2)
+        self.assertEqual(float(lime_cfg["metallic"]), 0.0)
+        self.assertEqual(lime_cfg["grain_type"], "stone")
+        lime = PSM.compose_smart_pbr_maps("carved_limestone", channels, wear=0.35, grime=0.55, seed=3)
+        groove_rgb = lime["albedo"][syn["groove"]].mean(axis=0)
+        self.assertGreater(float(groove_rgb[1]), float(groove_rgb[2]) + 0.02, "Expected green-olive moss cavity patina")
+        self.assertGreater(float(lime["roughness"][flat_mask].mean()), 0.70)
+
+        # 3. glazed_ceramic: glossy clearcoat (roughness 0.14, coat_weight 0.85) + matte terracotta edge chips
+        cer_cfg = PSM.get_preset("glazed_ceramic")
+        self.assertAlmostEqual(float(cer_cfg["roughness"]), 0.14, places=2)
+        self.assertAlmostEqual(float(cer_cfg["coat_weight"]), 0.85, places=2)
+        cer = PSM.compose_smart_pbr_maps("glazed_ceramic", channels, wear=0.75, grime=0.10, seed=3)
+        self.assertLess(float(cer["roughness"][flat_mask].mean()), 0.22)
+        self.assertGreater(float(cer["roughness"][syn["edge_band"]].mean()), float(cer["roughness"][flat_mask].mean()) + 0.20)
+        edge_rgb = cer["albedo"][syn["edge_band"]].mean(axis=0)
+        self.assertGreater(float(edge_rgb[0]), float(edge_rgb[2]) + 0.08, "Expected warm terracotta chip underlayer")
+
+        # 4. waxed_canvas: woven cross-hatch micro-grain, matte roughness 0.82
+        can_cfg = PSM.get_preset("waxed_canvas")
+        self.assertEqual(can_cfg["grain_type"], "weave")
+        self.assertAlmostEqual(float(can_cfg["roughness"]), 0.82, places=2)
+        weave_g = PSM._woven_fabric_grain((128, 128), seed=7, base_freq=32)
+        self.assertEqual(weave_g.shape, (128, 128))
+        self.assertGreater(float(weave_g.std()), 0.12)
+        can = PSM.compose_smart_pbr_maps("waxed_canvas", channels, wear=0.40, grime=0.30, seed=3)
+        self.assertGreater(float(can["roughness"][flat_mask].mean()), 0.74)
+
+        # 5. wrought_iron_rust: forged dark iron (metallic 0.86, roughness 0.50) + rust-oxide crevice accents
+        iron_cfg = PSM.get_preset("wrought_iron_rust")
+        self.assertAlmostEqual(float(iron_cfg["metallic"]), 0.86, places=2)
+        self.assertAlmostEqual(float(iron_cfg["roughness"]), 0.50, places=2)
+        iron = PSM.compose_smart_pbr_maps("wrought_iron_rust", channels, wear=0.45, grime=0.60, seed=3)
+        iron_groove_rgb = iron["albedo"][syn["groove"]].mean(axis=0)
+        self.assertGreater(float(iron_groove_rgb[0]), float(iron_groove_rgb[2]) + 0.08, "Expected warm rust-oxide crevice tint")
+
+        # 6. amber_apothecary_glass: transmission 0.90, roughness 0.02, IOR 1.52, warm amber tint
+        amb_cfg = PSM.get_preset("amber_apothecary_glass")
+        self.assertAlmostEqual(float(amb_cfg["transmission"]), 0.90, places=2)
+        self.assertAlmostEqual(float(amb_cfg["roughness"]), 0.02, places=3)
+        self.assertAlmostEqual(float(amb_cfg["ior"]), 1.52, places=2)
+        amb = PSM.compose_smart_pbr_maps("amber_apothecary_glass", channels, wear=0.30, grime=0.30, seed=3)
+        self.assertLess(float(amb["roughness"][flat_mask].mean()), 0.04)
+        amb_flat = amb["albedo"][flat_mask].mean(axis=0)
+        self.assertGreater(float(amb_flat[0]), float(amb_flat[2]) + 0.35)
+
+        # 7. industrial_yellow_enamel: base_color (0.82, 0.60, 0.07), coat_weight 0.35, 3-layer primer+steel chips
+        yel_cfg = PSM.get_preset("industrial_yellow_enamel")
+        self.assertAlmostEqual(float(yel_cfg["base_color"][0]), 0.82, places=2)
+        self.assertAlmostEqual(float(yel_cfg["base_color"][1]), 0.60, places=2)
+        self.assertAlmostEqual(float(yel_cfg["base_color"][2]), 0.07, places=2)
+        self.assertAlmostEqual(float(yel_cfg["coat_weight"]), 0.35, places=2)
+        self.assertIsNotNone(yel_cfg.get("primer_color"))
+        yel = PSM.compose_smart_pbr_maps("industrial_yellow_enamel", channels, wear=0.70, grime=0.25, seed=3)
+        self.assertGreater(float(yel["metalness"][syn["edge_band"]].mean()), float(yel["metalness"][flat_mask].mean()) + 0.25)
+
+        # 8. polished_blade_steel: metallic 0.98, roughness 0.16, longitudinal directional polish
+        blade_cfg = PSM.get_preset("polished_blade_steel")
+        self.assertAlmostEqual(float(blade_cfg["metallic"]), 0.98, places=2)
+        self.assertAlmostEqual(float(blade_cfg["roughness"]), 0.16, places=2)
+        blade = PSM.compose_smart_pbr_maps("polished_blade_steel", channels, wear=0.45, grime=0.15, seed=3)
+        self.assertGreater(float(blade["metalness"][flat_mask].mean()), 0.94)
+        self.assertLess(float(blade["roughness"][flat_mask].mean()), 0.22)
+
+    def test_analytic_sdf_vector_font_smoothness_coverage_and_kerning(self):
+        # 1. Exact analytic SDF primitive sanity checks
+        gx = np.array([[0.0, 0.5, 1.0, 2.0]], dtype=np.float32)
+        gy = np.array([[0.0, 0.0, 0.0, 0.0]], dtype=np.float32)
+        d_seg = PSM._sdf_segment_2d(gx, gy, 0.0, 0.0, 1.0, 0.0)
+        np.testing.assert_allclose(d_seg, [[0.0, 0.0, 0.0, 1.0]], atol=1e-5)
+
+        # Full-circle and partial-arc SDF checks
+        d_circ = PSM._sdf_arc_2d(np.array([[1.0, 0.0, 2.0]], dtype=np.float32), np.zeros((1, 3), dtype=np.float32), 0.0, 0.0, 1.0, 0.0, 360.0)
+        np.testing.assert_allclose(d_circ, [[0.0, 1.0, 1.0]], atol=1e-5)
+        # Upper semicircle (180..360 deg): top (0, -1) is on arc (d=0), bottom (0, +1) is sqrt(2) from endpoints (+-1, 0)
+        d_semi = PSM._sdf_arc_2d(np.array([[0.0, 0.0]], dtype=np.float32), np.array([[-1.0, 1.0]], dtype=np.float32), 0.0, 0.0, 1.0, 180.0, 360.0)
+        np.testing.assert_allclose(d_semi, [[0.0, np.sqrt(2.0)]], atol=1e-4)
+
+        # 2. Full required glyph coverage (A-Z, a-z, 0-9, technical symbols)
+        all_chars = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-/.:+_()%°±×µΩ"
+        for ch in all_chars:
+            mask = PSM._rasterize_stencil_text(ch, 48, 48, padding=0.14)
+            self.assertEqual(mask.shape, (48, 48))
+            self.assertEqual(mask.dtype, np.float32)
+            self.assertGreater(float(mask.max()), 0.90, f"Glyph {ch!r} failed to render solid ink")
+            aa_px = int(((mask > 0.05) & (mask < 0.95)).sum())
+            self.assertGreater(aa_px, 4, f"Glyph {ch!r} lacked smooth analytic anti-aliasing")
+
+        # 3. Zero 5x7 staircasing at macro zoom: diagonal '/' centroid must follow a smooth sub-pixel line (RMS < 0.35 px)
+        slash = PSM._rasterize_stencil_text("/", 160, 120, padding=0.14)
+        rows = []
+        xs_c = []
+        x_idx = np.arange(slash.shape[1], dtype=np.float64)
+        for r in range(34, 126):
+            row = slash[r].astype(np.float64)
+            s_w = row.sum()
+            if s_w > 2.0:
+                rows.append(float(r))
+                xs_c.append(float((row * x_idx).sum() / s_w))
+        self.assertGreater(len(rows), 70)
+        coeffs = np.polyfit(np.array(rows), np.array(xs_c), 1)
+        fit = np.polyval(coeffs, np.array(rows))
+        rms_err = float(np.sqrt(np.mean((np.array(xs_c) - fit) ** 2)))
+        self.assertLess(rms_err, 0.25, f"Diagonal '/' showed staircase jitter (RMS={rms_err:.3f}px)")
+
+        # Verify smooth circular curve on 'O' has rich fractional AA edge transition
+        o_mask = PSM._rasterize_stencil_text("O", 128, 128, padding=0.14)
+        o_aa = int(((o_mask > 0.05) & (o_mask < 0.95)).sum())
+        self.assertGreater(o_aa, 120)
+
+        # 4. Proportional widths: "IIIII" ink bbox is strictly narrower than "WWWWW"
+        m_i = PSM._rasterize_stencil_text("IIIII", 64, 320, padding=0.14)
+        m_w = PSM._rasterize_stencil_text("WWWWW", 64, 320, padding=0.14)
+        w_i = int((m_i > 0.5).any(axis=0).sum())
+        w_w = int((m_w > 0.5).any(axis=0).sum())
+        self.assertLess(w_i, w_w * 0.65, f"Expected proportional width: IIIII={w_i}px vs WWWWW={w_w}px")
+
+        # 5. Optional TTF fast-path cleanly falls back to SDF if ttf_path does not exist
+        m_fb = PSM._rasterize_stencil_text("PG-160", 64, 220, opts={"use_ttf": True, "ttf_path": "/nonexistent_font_xyz.ttf"})
+        self.assertGreater(float(m_fb.max()), 0.90)
+
+    def test_scale_ring_circular_dial_opts_and_270_degree_sweep(self):
+        # make.py passes opts={"circular": True, "arc_deg": 270.0, "start_deg": 135.0, ...}
+        opts_bool = {"circular": True, "major_ticks": 12, "minor_per_major": 4, "arc_deg": 270.0, "start_deg": 135.0}
+        opts_mode = {"mode": "circular", "major_ticks": 12, "minor_per_major": 4, "arc_deg": 270.0, "start_deg": 135.0}
+        dial_bool = PSM._rasterize_scale_ring(256, 256, opts_bool)
+        dial_mode = PSM._rasterize_scale_ring(256, 256, opts_mode)
+
+        # Both circular=True and mode="circular" must produce identical 270-deg dials
+        np.testing.assert_allclose(dial_bool, dial_mode, atol=1e-6)
+
+        # Center hub must stay empty (not a linear bar running across center)
+        self.assertLess(float(dial_bool[100:156, 100:156].max()), 0.01)
+
+        # Top (12 o'clock), Left (9 o'clock), Right (3 o'clock) must have crisp ticks/ring
+        self.assertGreater(float(dial_bool[4:48, 112:144].max()), 0.85)
+        self.assertGreater(float(dial_bool[112:144, 4:48].max()), 0.85)
+        self.assertGreater(float(dial_bool[112:144, 208:252].max()), 0.85)
+
+        # Bottom opening gap (6 o'clock, outside 135..405 deg sweep) must remain clean & empty!
+        self.assertLess(float(dial_bool[212:254, 108:148].max()), 0.01)
+
+        # Full 360-deg dial DOES draw ticks at 6 o'clock
+        dial_360 = PSM._rasterize_scale_ring(256, 256, {"circular": True, "major_ticks": 12, "minor_per_major": 4, "arc_deg": 360.0})
+        self.assertGreater(float(dial_360[212:254, 108:148].max()), 0.85)
+
+        # bezel_ring=False omits the outer bezel arc while keeping radial ticks
+        dial_no_ring = PSM._rasterize_scale_ring(256, 256, {**opts_bool, "bezel_ring": False})
+        self.assertGreater(float(dial_no_ring.max()), 0.85)
+        self.assertLess(float(dial_no_ring.mean()), float(dial_bool.mean()))
+
 
 class TestPbrSmartMaterialsBlender(unittest.TestCase):
     def test_blender_apply_smart_material_procedural_and_baked(self):
@@ -739,7 +928,7 @@ obj_baked.name = "BakedPlate"
 mat_baked = PSM.apply_smart_material(obj_baked, "painted_armor_olive", baked_paths={baked_paths!r})
 node_types_baked = sorted({{n.type for n in mat_baked.node_tree.nodes}})
 
-# Verify all 16 presets build without error in Blender 5.2
+# Verify all 24 presets build without error in Blender 5.2
 all_presets_ok = True
 for pname in PSM.list_presets():
     m = PSM.apply_smart_material(None, pname, wear=0.30, grime=0.25)
@@ -851,7 +1040,7 @@ print("JSON_RESULT:" + json.dumps(res))
             self.assertTrue(res["proc_assigned"])
             self.assertTrue(res["baked_assigned"])
             self.assertTrue(res["all_presets_ok"])
-            self.assertEqual(res["preset_count"], 16)
+            self.assertEqual(res["preset_count"], 24)
             self.assertIn("BSDF_PRINCIPLED", res["node_types_proc"])
             self.assertIn("AMBIENT_OCCLUSION", res["node_types_proc"])
             self.assertIn("BEVEL", res["node_types_proc"])

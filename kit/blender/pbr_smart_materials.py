@@ -1,18 +1,18 @@
 """pbr_smart_materials.py — Curvature/AO/Bent-Normal-Driven Procedural Smart PBR Material System (v3).
 
 Pure-NumPy, CPU-fast (< 0.5s at 1024px on Tier 0-1 CPUs) smart mask synthesis,
-16 curated MIT-safe production material presets with restrained factory-used 3-layer
+24 curated MIT-safe production material presets with restrained factory-used 3-layer
 physical paint wear (Topcoat -> Narrow Primer Halo -> Exposed Bare Metal), razor-sharp
 Voronoi + fine-noise thresholded chipping, directional anisotropic brushed metal
-(UV, radial lathe, and triplanar coordinates) & organic/mineral micro-grain, full
+(UV, radial lathe, and triplanar coordinates) & organic/mineral/woven micro-grain, full
 `rbx_stamps.py` height-field detail stamp projection with Reoriented Normal Mapping
-(RNM), procedural chipped technical stencils & engravings, single- and multi-Material-ID
+(RNM), procedural chipped analytic-SDF vector stencils & circular/linear dials, single- and multi-Material-ID
 PBR map composition, multi-engine channel export (Roblox, Godot 4, Unreal 5, Unity via
 ``kit/core/export_profiles.py``), optical AR glass & matte optical baffle materials,
 and a live Blender 5.2+ Cycles Principled BSDF shader graph builder.
 
 Pure-NumPy API (zero Blender or GPU dependencies):
-  - ``SMART_PRESETS`` (16 curated production presets)
+  - ``SMART_PRESETS`` (24 curated production presets)
   - ``list_presets()`` / ``get_preset(preset)``
   - ``compute_wear_mask(curvature, ao=None, noise_seed=42, edge_strength=0.75, wear_amount=0.30)``
   - ``compute_three_layer_wear_masks(wear_mask, primer_width=0.08, bare_threshold=0.42)``
@@ -56,7 +56,7 @@ except ImportError:  # pragma: no cover - pure-Python mode
 
 
 # ---------------------------------------------------------------------------
-# Curated MIT-Safe Production Smart Material Presets (16 presets)
+# Curated MIT-Safe Production Smart Material Presets (24 presets)
 # ---------------------------------------------------------------------------
 
 SMART_PRESETS: dict[str, dict[str, Any]] = {
@@ -529,6 +529,245 @@ SMART_PRESETS: dict[str, dict[str, Any]] = {
         "cavity_strength": 0.78,
         "dust_up_strength": 0.28,
     },
+    "weathered_oak": {
+        "name": "weathered_oak",
+        "label": "Weathered Oak",
+        "category": "wood",
+        "base_color": (0.36, 0.28, 0.20),
+        "metallic": 0.0,
+        "roughness": 0.68,
+        "wear_color": (0.58, 0.55, 0.50),  # subtle silvered sun-weathered edge wear
+        "wear_metallic": 0.0,
+        "wear_roughness": 0.74,
+        "grime_color": (0.11, 0.085, 0.06),  # dark crevice grime in joints & grain splits
+        "grime_roughness": 0.88,
+        "grime_metallic": 0.0,
+        "dust_color": (0.44, 0.41, 0.36),
+        "micro_grain_scale": 58.0,
+        "micro_grain_aniso": 7.0,
+        "grain_type": "wood",
+        "brush_axis": "u",
+        "bump_strength": 0.22,
+        "roughness_variation": 0.11,
+        "albedo_variation": 0.10,
+        "coat_weight": 0.0,
+        "coat_roughness": 0.45,
+        "transmission": 0.0,
+        "ior": 1.48,
+        "edge_strength": 0.65,
+        "cavity_strength": 0.82,
+        "dust_up_strength": 0.34,
+    },
+    "carved_limestone": {
+        "name": "carved_limestone",
+        "label": "Carved Limestone",
+        "category": "stone",
+        "base_color": (0.64, 0.60, 0.52),
+        "metallic": 0.0,
+        "roughness": 0.78,
+        "wear_color": (0.76, 0.73, 0.66),  # chalky abraded ashlar stone arris
+        "wear_metallic": 0.0,
+        "wear_roughness": 0.84,
+        "grime_color": (0.20, 0.25, 0.14),  # subtle green-olive cavity moss/lichen patina
+        "grime_roughness": 0.92,
+        "grime_metallic": 0.0,
+        "dust_color": (0.56, 0.53, 0.46),
+        "micro_grain_scale": 92.0,
+        "micro_grain_aniso": 1.0,
+        "grain_type": "stone",
+        "bump_strength": 0.26,
+        "roughness_variation": 0.09,
+        "albedo_variation": 0.07,
+        "coat_weight": 0.0,
+        "coat_roughness": 0.55,
+        "specular_ior_level": 0.26,
+        "transmission": 0.0,
+        "ior": 1.44,
+        "edge_strength": 0.62,
+        "cavity_strength": 0.84,
+        "dust_up_strength": 0.36,
+    },
+    "glazed_ceramic": {
+        "name": "glazed_ceramic",
+        "label": "Glazed Ceramic",
+        "category": "ceramic",
+        "base_color": (0.79, 0.83, 0.78),  # kiln-glazed cream/celadon porcelain
+        "metallic": 0.0,
+        "roughness": 0.14,
+        "primer_color": (0.74, 0.64, 0.54),  # unglazed stoneware slip rim halo
+        "primer_metallic": 0.0,
+        "primer_roughness": 0.62,
+        "primer_width": 0.07,
+        "wear_color": (0.56, 0.30, 0.19),  # matte terracotta clay chip underlayer
+        "wear_metallic": 0.0,
+        "wear_roughness": 0.80,
+        "grime_color": (0.24, 0.22, 0.18),
+        "grime_roughness": 0.74,
+        "grime_metallic": 0.0,
+        "dust_color": (0.58, 0.56, 0.50),
+        "micro_grain_scale": 145.0,
+        "micro_grain_aniso": 1.0,
+        "grain_type": "beadblast",
+        "bump_strength": 0.06,
+        "roughness_variation": 0.03,
+        "albedo_variation": 0.025,
+        "coat_weight": 0.85,
+        "coat_roughness": 0.06,
+        "transmission": 0.0,
+        "ior": 1.52,
+        "edge_strength": 0.72,
+        "cavity_strength": 0.66,
+        "dust_up_strength": 0.22,
+    },
+    "waxed_canvas": {
+        "name": "waxed_canvas",
+        "label": "Waxed Canvas",
+        "category": "fabric",
+        "base_color": (0.34, 0.31, 0.23),  # heavy woven field pack duck canvas
+        "metallic": 0.0,
+        "roughness": 0.82,
+        "wear_color": (0.48, 0.44, 0.34),  # lighter wax-burnished creases & fold crowns
+        "wear_metallic": 0.0,
+        "wear_roughness": 0.64,
+        "grime_color": (0.13, 0.12, 0.09),
+        "grime_roughness": 0.92,
+        "grime_metallic": 0.0,
+        "dust_color": (0.46, 0.43, 0.36),
+        "micro_grain_scale": 120.0,
+        "micro_grain_aniso": 1.0,
+        "grain_type": "weave",
+        "bump_strength": 0.26,
+        "roughness_variation": 0.08,
+        "albedo_variation": 0.06,
+        "coat_weight": 0.0,
+        "coat_roughness": 0.50,
+        "specular_ior_level": 0.28,
+        "transmission": 0.0,
+        "ior": 1.46,
+        "edge_strength": 0.66,
+        "cavity_strength": 0.80,
+        "dust_up_strength": 0.36,
+    },
+    "wrought_iron_rust": {
+        "name": "wrought_iron_rust",
+        "label": "Wrought Iron Rust",
+        "category": "metal",
+        "base_color": (0.14, 0.14, 0.15),  # dark forged/cast architectural wrought iron
+        "metallic": 0.86,
+        "roughness": 0.50,
+        "wear_color": (0.54, 0.56, 0.59),  # burnished bare iron highlights on raised edges
+        "wear_metallic": 0.96,
+        "wear_roughness": 0.26,
+        "grime_color": (0.36, 0.16, 0.07),  # muted rust-oxide crevice patina
+        "grime_roughness": 0.90,
+        "grime_metallic": 0.04,
+        "dust_color": (0.32, 0.22, 0.15),
+        "micro_grain_scale": 46.0,
+        "micro_grain_aniso": 1.8,
+        "grain_type": "hammered",
+        "brush_axis": "u",
+        "bump_strength": 0.26,
+        "roughness_variation": 0.12,
+        "albedo_variation": 0.06,
+        "coat_weight": 0.0,
+        "coat_roughness": 0.35,
+        "transmission": 0.0,
+        "ior": 1.45,
+        "edge_strength": 0.78,
+        "cavity_strength": 0.88,
+        "dust_up_strength": 0.30,
+    },
+    "amber_apothecary_glass": {
+        "name": "amber_apothecary_glass",
+        "label": "Amber Apothecary Glass",
+        "category": "glass",
+        "base_color": (0.68, 0.34, 0.08),  # deep warm amber laboratory/apothecary glass
+        "metallic": 0.0,
+        "roughness": 0.02,
+        "wear_color": (0.76, 0.44, 0.14),
+        "wear_metallic": 0.0,
+        "wear_roughness": 0.09,
+        "grime_color": (0.26, 0.15, 0.06),
+        "grime_roughness": 0.12,
+        "grime_metallic": 0.0,
+        "dust_color": (0.48, 0.38, 0.26),
+        "micro_grain_scale": 160.0,
+        "micro_grain_aniso": 1.0,
+        "grain_type": "beadblast",
+        "bump_strength": 0.008,
+        "roughness_variation": 0.006,
+        "albedo_variation": 0.015,
+        "coat_weight": 0.92,
+        "coat_roughness": 0.015,
+        "transmission": 0.90,
+        "ior": 1.52,
+        "glass_clean_aperture": True,
+        "edge_strength": 0.25,
+        "cavity_strength": 0.20,
+        "dust_up_strength": 0.0,
+    },
+    "industrial_yellow_enamel": {
+        "name": "industrial_yellow_enamel",
+        "label": "Industrial Yellow Enamel",
+        "category": "coated_metal",
+        "base_color": (0.82, 0.60, 0.07),  # safety-yellow heavy machinery powder-coat enamel
+        "metallic": 0.04,
+        "roughness": 0.32,
+        "primer_color": (0.46, 0.24, 0.16),  # tight oxide primer halo
+        "primer_metallic": 0.06,
+        "primer_roughness": 0.62,
+        "primer_width": 0.07,
+        "wear_color": (0.72, 0.74, 0.77),  # exposed steel edge chips
+        "wear_metallic": 0.96,
+        "wear_roughness": 0.22,
+        "grime_color": (0.10, 0.09, 0.07),
+        "grime_roughness": 0.84,
+        "grime_metallic": 0.0,
+        "dust_color": (0.48, 0.44, 0.36),
+        "micro_grain_scale": 110.0,
+        "micro_grain_aniso": 1.2,
+        "grain_type": "beadblast",
+        "bump_strength": 0.11,
+        "roughness_variation": 0.07,
+        "albedo_variation": 0.035,
+        "coat_weight": 0.35,
+        "coat_roughness": 0.16,
+        "transmission": 0.0,
+        "ior": 1.50,
+        "edge_strength": 0.86,
+        "cavity_strength": 0.82,
+        "dust_up_strength": 0.38,
+    },
+    "polished_blade_steel": {
+        "name": "polished_blade_steel",
+        "label": "Polished Blade Steel",
+        "category": "metal",
+        "base_color": (0.76, 0.78, 0.81),  # satin-honed fullered weapon/tool steel
+        "metallic": 0.98,
+        "roughness": 0.16,
+        "wear_color": (0.93, 0.94, 0.96),  # crisp specular honed bevel edge highlight
+        "wear_metallic": 1.00,
+        "wear_roughness": 0.07,
+        "grime_color": (0.14, 0.145, 0.155),
+        "grime_roughness": 0.66,
+        "grime_metallic": 0.22,
+        "dust_color": (0.44, 0.44, 0.43),
+        "micro_grain_scale": 148.0,
+        "micro_grain_aniso": 11.0,
+        "grain_type": "brushed",
+        "brush_axis": "u",
+        "anisotropic": 0.55,
+        "bump_strength": 0.06,
+        "roughness_variation": 0.05,
+        "albedo_variation": 0.025,
+        "coat_weight": 0.08,
+        "coat_roughness": 0.10,
+        "transmission": 0.0,
+        "ior": 1.45,
+        "edge_strength": 0.78,
+        "cavity_strength": 0.68,
+        "dust_up_strength": 0.14,
+    },
 }
 
 _PRESET_DEFAULTS: dict[str, Any] = {
@@ -980,8 +1219,47 @@ def _mineral_speckle_grain(shape: tuple[int, int], seed: int = 719, base_freq: i
     return np.clip(np.float32(0.74) * stone + np.float32(0.26) * speckle, 0.0, 1.0)
 
 
+def _woven_fabric_grain(shape: tuple[int, int], seed: int = 821, base_freq: int = 48) -> np.ndarray:
+    """Fast pure-NumPy crisp woven canvas cross-hatch (warp/weft over-under + yarn slub) in `[0, 1]`."""
+    h, w = int(shape[0]), int(shape[1])
+    threads = max(16, min(max(16, min(h, w) // 4), int(round(base_freq * 1.35))))
+    u_lin = np.linspace(0.0, float(threads), w, endpoint=False, dtype=np.float32)
+    v_lin = np.linspace(0.0, float(threads), h, endpoint=False, dtype=np.float32)
+
+    warp_prof = np.abs(np.sin(u_lin * np.float32(math.pi)))[None, :]
+    weft_prof = np.abs(np.sin(v_lin * np.float32(math.pi)))[:, None]
+    parity = (((np.floor(u_lin).astype(np.int32)[None, :] + np.floor(v_lin).astype(np.int32)[:, None]) & 1) == 0)
+
+    warp_crown = warp_prof * (np.float32(0.56) + np.float32(0.44) * weft_prof)
+    weft_crown = weft_prof * (np.float32(0.56) + np.float32(0.44) * warp_prof)
+    weave = np.where(parity, warp_crown, weft_crown).astype(np.float32, copy=False)
+
+    f_lo = max(6, min(min(h, w) // 4, threads // 4))
+    f_hi = max(12, min(min(h, w) // 2, threads // 2))
+    slub = _tileable_fbm_noise(shape, seed=int(seed) + 821, octaves=((f_lo, f_lo, 0.55), (f_hi, f_hi, 0.45)))
+    return np.clip(np.float32(0.78) * weave + np.float32(0.22) * slub, 0.0, 1.0)
+
+
+def _stone_mineral_grain(shape: tuple[int, int], seed: int = 911, base_freq: int = 40) -> np.ndarray:
+    """Fast pure-NumPy carved architectural limestone sedimentary bedding + mineral fleck grain in `[0, 1]`."""
+    h, w = int(shape[0]), int(shape[1])
+    f_bed_y = max(6, min(h // 2, int(round(base_freq * 0.45))))
+    f_bed_x = max(4, min(w // 2, int(round(base_freq * 0.22))))
+    f_mid = max(12, min(min(h, w) // 2, base_freq))
+    f_fine = max(24, min(min(h, w), base_freq * 2))
+    strata = _tileable_fbm_noise(
+        shape,
+        seed=int(seed) + 911,
+        octaves=((f_bed_y, f_bed_x, 0.42), (f_mid, f_mid, 0.34), (f_fine, f_fine, 0.24)),
+    )
+    cells = max(14, min(max(14, min(h, w) // 3), int(round(base_freq * 1.15))))
+    f1 = _voronoi_f1_periodic(shape, cells=cells, seed=int(seed) + 59, jitter=0.92)
+    flecks = _smoothstep(0.50, 0.86, np.float32(1.0) - f1)
+    return np.clip(np.float32(0.76) * strata + np.float32(0.24) * flecks, 0.0, 1.0)
+
+
 def _synthesize_micro_grain(shape: tuple[int, int], cfg: dict[str, Any], seed: int) -> np.ndarray:
-    """Dispatch material-specific micro-surface grain (brushed, Voronoi pebble, beadblast, mineral, leather, wood, hammered)."""
+    """Dispatch material-specific micro-surface grain (brushed, Voronoi pebble, beadblast, mineral, stone, weave, leather, wood, hammered)."""
     h, w = shape
     aniso = float(cfg.get("micro_grain_aniso", 1.0))
     scale = float(cfg.get("micro_grain_scale", 80.0))
@@ -995,6 +1273,10 @@ def _synthesize_micro_grain(shape: tuple[int, int], cfg: dict[str, Any], seed: i
         return _beadblast_grain(shape, seed=int(seed) + 509, base_freq=base_freq)
     if gtype == "mineral_speckle":
         return _mineral_speckle_grain(shape, seed=int(seed) + 509, base_freq=base_freq)
+    if gtype == "stone":
+        return _stone_mineral_grain(shape, seed=int(seed) + 509, base_freq=base_freq)
+    if gtype == "weave":
+        return _woven_fabric_grain(shape, seed=int(seed) + 509, base_freq=base_freq)
     if gtype == "leather":
         return _leather_pebble_grain(shape, seed=int(seed) + 509, base_freq=base_freq)
     if gtype == "wood":
@@ -1698,58 +1980,233 @@ def apply_detail_stamps_to_maps(
 
 
 # ---------------------------------------------------------------------------
-# Procedural Technical Stencil & Engraving Decal Layer (Pure NumPy)
+# Procedural Technical Stencil & Engraving Decal Layer (Pure-NumPy Analytic SDF)
 # ---------------------------------------------------------------------------
 
-_STENCIL_FONT_5X7: dict[str, tuple[str, ...]] = {
-    "A": (".###.", "#...#", "#...#", "#####", "#...#", "#...#", "#...#"),
-    "B": ("####.", "#...#", "#...#", "####.", "#...#", "#...#", "####."),
-    "C": (".####", "#....", "#....", "#....", "#....", "#....", ".####"),
-    "D": ("####.", "#...#", "#...#", "#...#", "#...#", "#...#", "####."),
-    "E": ("#####", "#....", "#....", "####.", "#....", "#....", "#####"),
-    "F": ("#####", "#....", "#....", "####.", "#....", "#....", "#...."),
-    "G": (".####", "#....", "#....", "#..##", "#...#", "#...#", ".####"),
-    "H": ("#...#", "#...#", "#...#", "#####", "#...#", "#...#", "#...#"),
-    "I": (".###.", "..#..", "..#..", "..#..", "..#..", "..#..", ".###."),
-    "J": ("..###", "...#.", "...#.", "...#.", "#..#.", "#..#.", ".##.."),
-    "K": ("#...#", "#..#.", "#.#..", "##...", "#.#..", "#..#.", "#...#"),
-    "L": ("#....", "#....", "#....", "#....", "#....", "#....", "#####"),
-    "M": ("#...#", "##.##", "#.#.#", "#...#", "#...#", "#...#", "#...#"),
-    "N": ("#...#", "##..#", "#.#.#", "#..##", "#...#", "#...#", "#...#"),
-    "O": (".###.", "#...#", "#...#", "#...#", "#...#", "#...#", ".###."),
-    "P": ("####.", "#...#", "#...#", "####.", "#....", "#....", "#...."),
-    "Q": (".###.", "#...#", "#...#", "#...#", "#.#.#", "#..#.", ".##.#"),
-    "R": ("####.", "#...#", "#...#", "####.", "#.#..", "#..#.", "#...#"),
-    "S": (".####", "#....", "#....", ".###.", "....#", "....#", "####."),
-    "T": ("#####", "..#..", "..#..", "..#..", "..#..", "..#..", "..#.."),
-    "U": ("#...#", "#...#", "#...#", "#...#", "#...#", "#...#", ".###."),
-    "V": ("#...#", "#...#", "#...#", "#...#", "#...#", ".#.#.", "..#.."),
-    "W": ("#...#", "#...#", "#...#", "#...#", "#.#.#", "##.##", "#...#"),
-    "X": ("#...#", "#...#", ".#.#.", "..#..", ".#.#.", "#...#", "#...#"),
-    "Y": ("#...#", "#...#", ".#.#.", "..#..", "..#..", "..#..", "..#.."),
-    "Z": ("#####", "....#", "...#.", "..#..", ".#...", "#....", "#####"),
-    "0": (".###.", "#..##", "#.#.#", "#.#.#", "##..#", "#...#", ".###."),
-    "1": ("..#..", ".##..", "..#..", "..#..", "..#..", "..#..", ".###."),
-    "2": (".###.", "#...#", "....#", "..##.", ".#...", "#....", "#####"),
-    "3": ("####.", "....#", "....#", ".###.", "....#", "....#", "####."),
-    "4": ("#..#.", "#..#.", "#..#.", "#####", "...#.", "...#.", "...#."),
-    "5": ("#####", "#....", "####.", "....#", "....#", "#...#", ".###."),
-    "6": (".###.", "#....", "####.", "#...#", "#...#", "#...#", ".###."),
-    "7": ("#####", "....#", "...#.", "..#..", ".#...", ".#...", ".#..."),
-    "8": (".###.", "#...#", "#...#", ".###.", "#...#", "#...#", ".###."),
-    "9": (".###.", "#...#", "#...#", ".####", "....#", "...#.", ".##.."),
-    "-": (".....", ".....", ".....", "#####", ".....", ".....", "....."),
-    ".": (".....", ".....", ".....", ".....", ".....", ".##..", ".##.."),
-    "/": ("....#", "...#.", "...#.", "..#..", ".#...", ".#...", "#...."),
-    ":": (".....", "..#..", "..#..", ".....", "..#..", "..#..", "....."),
-    "_": (".....", ".....", ".....", ".....", ".....", ".....", "#####"),
-    "+": (".....", "..#..", "..#..", "#####", "..#..", "..#..", "....."),
-    "#": (".#.#.", "#####", ".#.#.", ".#.#.", "#####", ".#.#.", "....."),
-    "%": ("##..#", "##.#.", "..#..", ".#...", "#.##.", "#..##", "....."),
-    "(": ("...#.", "..#..", ".#...", ".#...", ".#...", "..#..", "...#."),
-    ")": (".#...", "..#..", "...#.", "...#.", "...#.", "..#..", ".#..."),
-    " ": (".....", ".....", ".....", ".....", ".....", ".....", "....."),
+def _sdf_segment_2d(
+    px: np.ndarray,
+    py: np.ndarray,
+    ax: float,
+    ay: float,
+    bx: float,
+    by: float,
+) -> np.ndarray:
+    """Exact pure-NumPy 2D Euclidean distance from pixel grid `(px, py)` to segment `(a -> b)`."""
+    pax = px - np.float32(ax)
+    pay = py - np.float32(ay)
+    bax = np.float32(bx - ax)
+    bay = np.float32(by - ay)
+    denom = float(bax * bax + bay * bay)
+    if denom <= 1e-12:
+        return np.hypot(pax, pay)
+    h = np.clip((pax * bax + pay * bay) * np.float32(1.0 / denom), np.float32(0.0), np.float32(1.0))
+    return np.hypot(pax - bax * h, pay - bay * h)
+
+
+def _sdf_arc_2d(
+    px: np.ndarray,
+    py: np.ndarray,
+    cx: float,
+    cy: float,
+    radius: float,
+    a0_deg: float,
+    a1_deg: float,
+) -> np.ndarray:
+    """Exact pure-NumPy 2D Euclidean distance to a circular arc in screen coords (`0=+x, 90=+y`)."""
+    dx = px - np.float32(cx)
+    dy = py - np.float32(cy)
+    r_f = np.float32(max(1e-6, float(radius)))
+    span_deg = abs(float(a1_deg) - float(a0_deg))
+    if span_deg >= 359.99:
+        return np.abs(np.hypot(dx, dy) - r_f)
+
+    mid = math.radians(0.5 * (float(a0_deg) + float(a1_deg)))
+    half_span = math.radians(0.5 * span_deg)
+    c_m = np.float32(math.cos(mid))
+    s_m = np.float32(math.sin(mid))
+    ux = dx * c_m + dy * s_m
+    uy = np.abs(-dx * s_m + dy * c_m)
+
+    sc_x = np.float32(math.cos(half_span))
+    sc_y = np.float32(math.sin(half_span))
+    in_sector = (ux * sc_y) >= (uy * sc_x)
+    d_arc = np.abs(np.hypot(ux, uy) - r_f)
+    d_end = np.hypot(ux - r_f * sc_x, uy - r_f * sc_y)
+    return np.where(in_sector, d_arc, d_end)
+
+
+# Industrial DIN / engineering geometric vector stroke font.
+# Each entry maps character -> (advance_width, tuple_of_primitives), where cap height spans y in [0.0, 1.0]:
+#   ("S", ax, ay, bx, by)       : straight stroke segment
+#   ("A", cx, cy, r, a0, a1)    : circular arc (degrees, 0=+x, 90=+y down)
+#   ("D", cx, cy, r_extra)      : filled circular dot
+_VECTOR_FONT_DIN: dict[str, tuple[float, tuple[tuple[Any, ...], ...]]] = {
+    # Uppercase A-Z
+    "A": (0.66, (("S", 0.04, 1.0, 0.33, 0.0), ("S", 0.33, 0.0, 0.62, 1.0), ("S", 0.14, 0.68, 0.52, 0.68))),
+    "B": (0.60, (("S", 0.06, 0.0, 0.06, 1.0), ("S", 0.06, 0.0, 0.30, 0.0), ("S", 0.06, 0.48, 0.32, 0.48), ("S", 0.06, 1.0, 0.32, 1.0), ("A", 0.30, 0.24, 0.24, -90.0, 90.0), ("A", 0.32, 0.74, 0.26, -90.0, 90.0))),
+    "C": (0.60, (("A", 0.32, 0.28, 0.28, 180.0, 330.0), ("S", 0.04, 0.28, 0.04, 0.72), ("A", 0.32, 0.72, 0.28, 30.0, 180.0))),
+    "D": (0.62, (("S", 0.06, 0.0, 0.06, 1.0), ("S", 0.06, 0.0, 0.26, 0.0), ("S", 0.06, 1.0, 0.26, 1.0), ("A", 0.26, 0.32, 0.32, 270.0, 360.0), ("S", 0.58, 0.32, 0.58, 0.68), ("A", 0.26, 0.68, 0.32, 0.0, 90.0))),
+    "E": (0.54, (("S", 0.06, 0.0, 0.06, 1.0), ("S", 0.06, 0.0, 0.50, 0.0), ("S", 0.06, 0.48, 0.44, 0.48), ("S", 0.06, 1.0, 0.50, 1.0))),
+    "F": (0.52, (("S", 0.06, 0.0, 0.06, 1.0), ("S", 0.06, 0.0, 0.48, 0.0), ("S", 0.06, 0.48, 0.42, 0.48))),
+    "G": (0.64, (("A", 0.32, 0.28, 0.28, 180.0, 335.0), ("S", 0.04, 0.28, 0.04, 0.72), ("A", 0.32, 0.72, 0.28, 0.0, 180.0), ("S", 0.60, 0.52, 0.60, 0.72), ("S", 0.36, 0.52, 0.60, 0.52))),
+    "H": (0.62, (("S", 0.06, 0.0, 0.06, 1.0), ("S", 0.56, 0.0, 0.56, 1.0), ("S", 0.06, 0.48, 0.56, 0.48))),
+    "I": (0.26, (("S", 0.13, 0.0, 0.13, 1.0),)),
+    "J": (0.48, (("S", 0.42, 0.0, 0.42, 0.76), ("A", 0.18, 0.76, 0.24, 0.0, 145.0))),
+    "K": (0.60, (("S", 0.06, 0.0, 0.06, 1.0), ("S", 0.55, 0.0, 0.08, 0.54), ("S", 0.24, 0.37, 0.56, 1.0))),
+    "L": (0.50, (("S", 0.06, 0.0, 0.06, 1.0), ("S", 0.06, 1.0, 0.47, 1.0))),
+    "M": (0.76, (("S", 0.06, 1.0, 0.06, 0.0), ("S", 0.06, 0.0, 0.38, 0.66), ("S", 0.38, 0.66, 0.70, 0.0), ("S", 0.70, 0.0, 0.70, 1.0))),
+    "N": (0.64, (("S", 0.06, 1.0, 0.06, 0.0), ("S", 0.06, 0.0, 0.58, 1.0), ("S", 0.58, 1.0, 0.58, 0.0))),
+    "O": (0.64, (("A", 0.32, 0.28, 0.28, 180.0, 360.0), ("S", 0.04, 0.28, 0.04, 0.72), ("S", 0.60, 0.28, 0.60, 0.72), ("A", 0.32, 0.72, 0.28, 0.0, 180.0))),
+    "P": (0.58, (("S", 0.06, 0.0, 0.06, 1.0), ("S", 0.06, 0.0, 0.29, 0.0), ("S", 0.06, 0.54, 0.29, 0.54), ("A", 0.29, 0.27, 0.27, -90.0, 90.0))),
+    "Q": (0.64, (("A", 0.32, 0.28, 0.28, 180.0, 360.0), ("S", 0.04, 0.28, 0.04, 0.72), ("S", 0.60, 0.28, 0.60, 0.72), ("A", 0.32, 0.72, 0.28, 0.0, 180.0), ("S", 0.40, 0.78, 0.62, 1.04))),
+    "R": (0.60, (("S", 0.06, 0.0, 0.06, 1.0), ("S", 0.06, 0.0, 0.29, 0.0), ("S", 0.06, 0.54, 0.29, 0.54), ("A", 0.29, 0.27, 0.27, -90.0, 90.0), ("S", 0.35, 0.54, 0.57, 1.0))),
+    "S": (0.60, (("A", 0.30, 0.24, 0.24, 106.1, 335.0), ("S", 0.2335, 0.4706, 0.3693, 0.5098), ("A", 0.30, 0.75, 0.25, -73.9, 155.0))),
+    "T": (0.58, (("S", 0.02, 0.0, 0.56, 0.0), ("S", 0.29, 0.0, 0.29, 1.0))),
+    "U": (0.62, (("S", 0.05, 0.0, 0.05, 0.74), ("A", 0.31, 0.74, 0.26, 0.0, 180.0), ("S", 0.57, 0.0, 0.57, 0.74))),
+    "V": (0.64, (("S", 0.04, 0.0, 0.32, 1.0), ("S", 0.32, 1.0, 0.60, 0.0))),
+    "W": (0.84, (("S", 0.04, 0.0, 0.22, 1.0), ("S", 0.22, 1.0, 0.42, 0.28), ("S", 0.42, 0.28, 0.62, 1.0), ("S", 0.62, 1.0, 0.80, 0.0))),
+    "X": (0.60, (("S", 0.05, 0.0, 0.55, 1.0), ("S", 0.55, 0.0, 0.05, 1.0))),
+    "Y": (0.60, (("S", 0.04, 0.0, 0.30, 0.50), ("S", 0.56, 0.0, 0.30, 0.50), ("S", 0.30, 0.50, 0.30, 1.0))),
+    "Z": (0.56, (("S", 0.04, 0.0, 0.52, 0.0), ("S", 0.52, 0.0, 0.04, 1.0), ("S", 0.04, 1.0, 0.52, 1.0))),
+    # Digits 0-9
+    "0": (0.58, (("A", 0.29, 0.25, 0.25, 180.0, 360.0), ("S", 0.04, 0.25, 0.04, 0.75), ("S", 0.54, 0.25, 0.54, 0.75), ("A", 0.29, 0.75, 0.25, 0.0, 180.0))),
+    "1": (0.42, (("S", 0.08, 0.20, 0.26, 0.0), ("S", 0.26, 0.0, 0.26, 1.0))),
+    "2": (0.58, (("A", 0.29, 0.25, 0.25, 195.0, 396.9), ("S", 0.49, 0.40, 0.04, 1.0), ("S", 0.04, 1.0, 0.54, 1.0))),
+    "3": (0.58, (("A", 0.29, 0.24, 0.24, 215.0, 450.0), ("S", 0.20, 0.48, 0.29, 0.48), ("A", 0.29, 0.74, 0.26, -90.0, 150.0))),
+    "4": (0.60, (("S", 0.44, 1.0, 0.44, 0.0), ("S", 0.44, 0.0, 0.04, 0.68), ("S", 0.04, 0.68, 0.56, 0.68))),
+    "5": (0.58, (("S", 0.52, 0.0, 0.08, 0.0), ("S", 0.08, 0.0, 0.06, 0.44), ("S", 0.06, 0.44, 0.29, 0.44), ("A", 0.29, 0.72, 0.28, -90.0, 150.0))),
+    "6": (0.60, (("A", 0.30, 0.73, 0.27, 0.0, 360.0), ("S", 0.03, 0.27, 0.03, 0.73), ("A", 0.30, 0.27, 0.27, 180.0, 330.0))),
+    "7": (0.56, (("S", 0.04, 0.0, 0.52, 0.0), ("S", 0.52, 0.0, 0.20, 1.0))),
+    "8": (0.60, (("A", 0.30, 0.24, 0.24, 0.0, 360.0), ("A", 0.30, 0.74, 0.26, 0.0, 360.0))),
+    "9": (0.60, (("A", 0.30, 0.27, 0.27, 0.0, 360.0), ("S", 0.57, 0.27, 0.57, 0.73), ("A", 0.30, 0.73, 0.27, 0.0, 150.0))),
+    # Lowercase a-z (clean DIN x-height 0.32..1.0, descender to 1.22)
+    "a": (0.54, (("A", 0.27, 0.50, 0.18, 210.0, 360.0), ("S", 0.45, 0.50, 0.45, 1.0), ("A", 0.26, 0.81, 0.19, 0.0, 360.0))),
+    "b": (0.56, (("S", 0.06, 0.0, 0.06, 1.0), ("A", 0.28, 0.54, 0.22, 180.0, 360.0), ("S", 0.50, 0.54, 0.50, 0.78), ("A", 0.28, 0.78, 0.22, 0.0, 180.0))),
+    "c": (0.50, (("A", 0.27, 0.54, 0.22, 180.0, 330.0), ("S", 0.05, 0.54, 0.05, 0.78), ("A", 0.27, 0.78, 0.22, 30.0, 180.0))),
+    "d": (0.56, (("S", 0.50, 0.0, 0.50, 1.0), ("A", 0.28, 0.54, 0.22, 180.0, 360.0), ("S", 0.06, 0.54, 0.06, 0.78), ("A", 0.28, 0.78, 0.22, 0.0, 180.0))),
+    "e": (0.54, (("S", 0.05, 0.64, 0.49, 0.64), ("S", 0.49, 0.54, 0.49, 0.64), ("A", 0.27, 0.54, 0.22, 180.0, 360.0), ("S", 0.05, 0.54, 0.05, 0.78), ("A", 0.27, 0.78, 0.22, 30.0, 180.0))),
+    "f": (0.38, (("A", 0.28, 0.14, 0.14, 180.0, 290.0), ("S", 0.14, 0.14, 0.14, 1.0), ("S", 0.03, 0.34, 0.33, 0.34))),
+    "g": (0.56, (("S", 0.50, 0.32, 0.50, 1.00), ("A", 0.28, 1.00, 0.22, 0.0, 145.0), ("A", 0.28, 0.54, 0.22, 180.0, 360.0), ("S", 0.06, 0.54, 0.06, 0.76), ("A", 0.28, 0.76, 0.22, 0.0, 180.0))),
+    "h": (0.54, (("S", 0.06, 0.0, 0.06, 1.0), ("A", 0.27, 0.53, 0.21, 180.0, 360.0), ("S", 0.48, 0.53, 0.48, 1.0))),
+    "i": (0.24, (("S", 0.12, 0.34, 0.12, 1.0), ("D", 0.12, 0.12, 0.015))),
+    "j": (0.30, (("S", 0.20, 0.34, 0.20, 1.06), ("A", 0.06, 1.06, 0.14, 0.0, 110.0), ("D", 0.20, 0.12, 0.015))),
+    "k": (0.52, (("S", 0.06, 0.0, 0.06, 1.0), ("S", 0.46, 0.32, 0.08, 0.72), ("S", 0.22, 0.58, 0.48, 1.0))),
+    "l": (0.26, (("S", 0.13, 0.0, 0.13, 0.88), ("A", 0.25, 0.88, 0.12, 90.0, 180.0))),
+    "m": (0.78, (("S", 0.06, 0.32, 0.06, 1.0), ("A", 0.22, 0.48, 0.16, 180.0, 360.0), ("S", 0.38, 0.48, 0.38, 1.0), ("A", 0.54, 0.48, 0.16, 180.0, 360.0), ("S", 0.70, 0.48, 0.70, 1.0))),
+    "n": (0.54, (("S", 0.06, 0.32, 0.06, 1.0), ("A", 0.27, 0.53, 0.21, 180.0, 360.0), ("S", 0.48, 0.53, 0.48, 1.0))),
+    "o": (0.54, (("A", 0.27, 0.54, 0.22, 180.0, 360.0), ("S", 0.05, 0.54, 0.05, 0.78), ("S", 0.49, 0.54, 0.49, 0.78), ("A", 0.27, 0.78, 0.22, 0.0, 180.0))),
+    "p": (0.56, (("S", 0.06, 0.32, 0.06, 1.22), ("A", 0.28, 0.54, 0.22, 180.0, 360.0), ("S", 0.50, 0.54, 0.50, 0.78), ("A", 0.28, 0.78, 0.22, 0.0, 180.0))),
+    "q": (0.56, (("S", 0.50, 0.32, 0.50, 1.22), ("A", 0.28, 0.54, 0.22, 180.0, 360.0), ("S", 0.06, 0.54, 0.06, 0.78), ("A", 0.28, 0.78, 0.22, 0.0, 180.0))),
+    "r": (0.38, (("S", 0.06, 0.32, 0.06, 1.0), ("A", 0.24, 0.50, 0.18, 180.0, 305.0))),
+    "s": (0.48, (("A", 0.24, 0.48, 0.16, 108.0, 335.0), ("S", 0.19, 0.632, 0.292, 0.678), ("A", 0.24, 0.83, 0.17, -72.0, 155.0))),
+    "t": (0.38, (("S", 0.16, 0.08, 0.16, 0.86), ("A", 0.30, 0.86, 0.14, 90.0, 180.0), ("S", 0.04, 0.34, 0.33, 0.34))),
+    "u": (0.54, (("S", 0.06, 0.32, 0.06, 0.79), ("A", 0.27, 0.79, 0.21, 0.0, 180.0), ("S", 0.48, 0.32, 0.48, 1.0))),
+    "v": (0.52, (("S", 0.04, 0.32, 0.26, 1.0), ("S", 0.26, 1.0, 0.48, 0.32))),
+    "w": (0.74, (("S", 0.04, 0.32, 0.20, 1.0), ("S", 0.20, 1.0, 0.37, 0.44), ("S", 0.37, 0.44, 0.54, 1.0), ("S", 0.54, 1.0, 0.70, 0.32))),
+    "x": (0.50, (("S", 0.05, 0.32, 0.45, 1.0), ("S", 0.45, 0.32, 0.05, 1.0))),
+    "y": (0.52, (("S", 0.04, 0.32, 0.26, 0.98), ("S", 0.48, 0.32, 0.16, 1.22))),
+    "z": (0.48, (("S", 0.04, 0.32, 0.44, 0.32), ("S", 0.44, 0.32, 0.04, 1.0), ("S", 0.04, 1.0, 0.44, 1.0))),
+    # Space & Technical Punctuation / Engineering Symbols
+    " ": (0.36, ()),
+    "-": (0.44, (("S", 0.06, 0.52, 0.38, 0.52),)),
+    "/": (0.46, (("S", 0.40, 0.0, 0.06, 1.0),)),
+    ".": (0.22, (("D", 0.11, 0.95, 0.025),)),
+    ",": (0.24, (("D", 0.13, 0.94, 0.02), ("S", 0.14, 0.95, 0.08, 1.12))),
+    ":": (0.22, (("D", 0.11, 0.38, 0.025), ("D", 0.11, 0.92, 0.025))),
+    "+": (0.56, (("S", 0.06, 0.52, 0.50, 0.52), ("S", 0.28, 0.30, 0.28, 0.74))),
+    "=": (0.56, (("S", 0.06, 0.38, 0.50, 0.38), ("S", 0.06, 0.66, 0.50, 0.66))),
+    "_": (0.56, (("S", 0.04, 1.04, 0.52, 1.04),)),
+    "(": (0.38, (("A", 0.66, 0.52, 0.58, 124.0, 236.0),)),
+    ")": (0.38, (("A", -0.28, 0.52, 0.58, -56.0, 56.0),)),
+    "[": (0.30, (("S", 0.24, 0.0, 0.08, 0.0), ("S", 0.08, 0.0, 0.08, 1.02), ("S", 0.08, 1.02, 0.24, 1.02))),
+    "]": (0.30, (("S", 0.06, 0.0, 0.22, 0.0), ("S", 0.22, 0.0, 0.22, 1.02), ("S", 0.06, 1.02, 0.22, 1.02))),
+    "#": (0.62, (("S", 0.20, 0.04, 0.14, 0.96), ("S", 0.48, 0.04, 0.42, 0.96), ("S", 0.06, 0.34, 0.56, 0.34), ("S", 0.04, 0.68, 0.54, 0.68))),
+    "%": (0.74, (("A", 0.17, 0.18, 0.13, 0.0, 360.0), ("S", 0.13, 0.98, 0.61, 0.02), ("A", 0.57, 0.82, 0.13, 0.0, 360.0))),
+    "\u00b0": (0.34, (("A", 0.17, 0.16, 0.12, 0.0, 360.0),)),  # ° degree
+    "\u00b1": (0.56, (("S", 0.06, 0.44, 0.50, 0.44), ("S", 0.28, 0.22, 0.28, 0.66), ("S", 0.06, 0.90, 0.50, 0.90))),  # ± plus-minus
+    "\u00d7": (0.52, (("S", 0.08, 0.30, 0.44, 0.74), ("S", 0.44, 0.30, 0.08, 0.74))),  # × multiplication
+    "\u00b5": (0.58, (("S", 0.08, 0.32, 0.08, 1.22), ("A", 0.29, 0.79, 0.21, 0.0, 180.0), ("S", 0.50, 0.32, 0.50, 1.0))),  # µ micro
+    "\u03bc": (0.58, (("S", 0.08, 0.32, 0.08, 1.22), ("A", 0.29, 0.79, 0.21, 0.0, 180.0), ("S", 0.50, 0.32, 0.50, 1.0))),  # μ Greek mu alias
+    "\u03a9": (0.68, (("A", 0.34, 0.36, 0.30, 125.0, 415.0), ("S", 0.168, 0.606, 0.24, 0.98), ("S", 0.04, 0.98, 0.24, 0.98), ("S", 0.512, 0.606, 0.44, 0.98), ("S", 0.44, 0.98, 0.64, 0.98))),  # Ω Ohm
+    "\u2126": (0.68, (("A", 0.34, 0.36, 0.30, 125.0, 415.0), ("S", 0.168, 0.606, 0.24, 0.98), ("S", 0.04, 0.98, 0.24, 0.98), ("S", 0.512, 0.606, 0.44, 0.98), ("S", 0.44, 0.98, 0.64, 0.98))),  # Ω Ohm sign alias
+    "!": (0.24, (("S", 0.12, 0.0, 0.12, 0.70), ("D", 0.12, 0.95, 0.025))),
+    "?": (0.52, (("A", 0.26, 0.22, 0.22, 195.0, 405.0), ("S", 0.415, 0.375, 0.26, 0.56), ("S", 0.26, 0.56, 0.26, 0.72), ("D", 0.26, 0.95, 0.025))),
 }
+
+# Proportional optical kerning adjustments (in cap-height units) for common industrial glyph pairs
+_VECTOR_FONT_KERNING: dict[tuple[str, str], float] = {
+    ("A", "V"): -0.07, ("V", "A"): -0.07,
+    ("A", "W"): -0.06, ("W", "A"): -0.06,
+    ("A", "T"): -0.06, ("T", "A"): -0.06,
+    ("A", "Y"): -0.06, ("Y", "A"): -0.06,
+    ("L", "T"): -0.07, ("L", "V"): -0.07, ("L", "Y"): -0.07, ("L", "W"): -0.05,
+    ("P", "A"): -0.06, ("F", "A"): -0.06,
+    ("P", "."): -0.06, ("F", "."): -0.06, ("T", "."): -0.06, ("V", "."): -0.06, ("Y", "."): -0.06,
+    ("T", "o"): -0.05, ("T", "r"): -0.05, ("T", "e"): -0.05, ("T", "a"): -0.05,
+    ("V", "o"): -0.05, ("W", "o"): -0.04, ("Y", "o"): -0.05,
+    ("7", "."): -0.06, ("1", "1"): -0.04,
+    ("/", "A"): -0.06, ("A", "/"): -0.04, ("/", "4"): -0.05, ("/", "P"): -0.03,
+    ("B", "A"): -0.02, ("P", "G"): -0.02, ("R", "/"): -0.03,
+}
+
+
+def _try_rasterize_ttf_text(
+    text: str,
+    box_h: int,
+    box_w: int,
+    padding: float,
+    ttf_path: str | None = None,
+) -> np.ndarray | None:
+    """Optional Pillow TTF fast-path when caller sets `opts={'use_ttf': True}` and PIL+TTF exist."""
+    try:
+        from PIL import Image, ImageDraw, ImageFont  # type: ignore  # noqa: PLC0415
+    except Exception:
+        return None
+
+    candidates: list[str] = []
+    if ttf_path:
+        candidates.append(str(ttf_path))
+    win_fonts = os.path.join(os.environ.get("WINDIR", r"C:\Windows"), "Fonts")
+    for fname in ("bahnschrift.ttf", "consolab.ttf", "arialbd.ttf", "DejaVuSans-Bold.ttf", "LiberationSans-Bold.ttf"):
+        candidates.append(os.path.join(win_fonts, fname))
+        candidates.append(os.path.join("/usr/share/fonts/truetype/dejavu", fname))
+        candidates.append(os.path.join("/usr/share/fonts/truetype/liberation", fname))
+
+    font_file = next((p for p in candidates if os.path.isfile(p)), None)
+    if font_file is None:
+        return None
+
+    pad = float(np.clip(padding, 0.02, 0.35))
+    ss = 2
+    sh, sw = max(4, box_h * ss), max(4, box_w * ss)
+    inner_w = max(2, int(round(sw * (1.0 - 2.0 * pad))))
+    inner_h = max(2, int(round(sh * (1.0 - 2.0 * pad))))
+
+    try:
+        ref_size = max(12, inner_h)
+        font = ImageFont.truetype(font_file, size=ref_size)
+        probe = Image.new("L", (16, 16), 0)
+        pdraw = ImageDraw.Draw(probe)
+        bb = pdraw.textbbox((0, 0), text, font=font)
+        tw = max(1, bb[2] - bb[0])
+        th = max(1, bb[3] - bb[1])
+        scale = min(inner_w / float(tw), inner_h / float(th))
+        final_size = max(8, int(round(ref_size * scale)))
+        font = ImageFont.truetype(font_file, size=final_size)
+        bb = pdraw.textbbox((0, 0), text, font=font)
+        tw = max(1, bb[2] - bb[0])
+        th = max(1, bb[3] - bb[1])
+
+        canvas = Image.new("L", (sw, sh), 0)
+        draw = ImageDraw.Draw(canvas)
+        ox = (sw - tw) * 0.5 - bb[0]
+        oy = (sh - th) * 0.5 - bb[1]
+        draw.text((ox, oy), text, fill=255, font=font)
+        resample = getattr(getattr(Image, "Resampling", Image), "LANCZOS", Image.BILINEAR)
+        out_img = canvas.resize((box_w, box_h), resample=resample)
+        return np.clip(np.asarray(out_img, dtype=np.float32) / np.float32(255.0), 0.0, 1.0)
+    except Exception:
+        return None
 
 
 def _rasterize_stencil_text(
@@ -1758,58 +2215,137 @@ def _rasterize_stencil_text(
     box_w: int,
     padding: float = 0.14,
     frame: bool = False,
+    opts: dict[str, Any] | None = None,
 ) -> np.ndarray:
-    """Rasterize crisp industrial stencil text into a float32 `(box_h, box_w)` mask in `[0, 1]`."""
-    s = str(text or "").upper()
+    """Rasterize razor-sharp industrial DIN vector text into a float32 `(box_h, box_w)` mask in `[0, 1]`.
+
+    Uses pure-NumPy analytic signed-distance evaluation (`_sdf_segment_2d`, `_sdf_arc_2d`)
+    with proportional kerning and smooth `1.0 px` analytic anti-aliasing by default (zero
+    external dependencies — identical macro-clean curves in Blender 5.2 embedded Python 3.13
+    without PIL and in System Python 3.11).
+
+    When ``opts={"use_ttf": True}`` is requested and Pillow + a system TTF font are installed,
+    uses the optional supersampled TTF fast-path and falls back cleanly to analytic SDF otherwise.
+    """
+    opt = dict(opts or {})
+    s = str(text or "")
+    if opt.get("uppercase", False):
+        s = s.upper()
     if not s:
         return np.zeros((box_h, box_w), dtype=np.float32)
 
-    glyph_w, glyph_h, gap = 5, 7, 1
-    grid_w = len(s) * glyph_w + max(0, len(s) - 1) * gap
-    grid_h = glyph_h
-    bitmap = np.zeros((grid_h, grid_w), dtype=np.float32)
-    for idx, ch in enumerate(s):
-        rows = _STENCIL_FONT_5X7.get(ch, _STENCIL_FONT_5X7[" "])
-        col0 = idx * (glyph_w + gap)
-        for r, row_str in enumerate(rows):
-            for c, px in enumerate(row_str):
-                if px == "#":
-                    bitmap[r, col0 + c] = 1.0
+    out = None
+    if bool(opt.get("use_ttf", False)):
+        out = _try_rasterize_ttf_text(s, box_h, box_w, padding=padding, ttf_path=opt.get("ttf_path"))
 
-    # Fit bitmap cleanly inside box_h x box_w while preserving glyph aspect ratio
-    pad = float(np.clip(padding, 0.02, 0.35))
-    inner_w = max(2, int(round(box_w * (1.0 - 2.0 * pad))))
-    inner_h = max(2, int(round(box_h * (1.0 - 2.0 * pad))))
-    scale = min(inner_w / float(grid_w), inner_h / float(grid_h))
-    draw_w = max(1, min(inner_w, int(round(grid_w * scale))))
-    draw_h = max(1, min(inner_h, int(round(grid_h * scale))))
+    if out is None:
+        # Pure-NumPy analytic SDF vector stroke renderer (deterministic default)
+        tracking = float(opt.get("tracking", 0.14))
+        stroke_ratio = float(np.clip(opt.get("stroke_weight", 0.062), 0.025, 0.14))
 
-    # Nearest-upsample glyph grid then apply subtle 3x3 AA blend for crisp industrial edges
-    yi = np.clip((np.arange(draw_h) * grid_h) // draw_h, 0, grid_h - 1)
-    xi = np.clip((np.arange(draw_w) * grid_w) // draw_w, 0, grid_w - 1)
-    drawn = bitmap[yi[:, None], xi[None, :]]
+        # Layout glyph x-origins with proportional advances + optical pair kerning
+        glyph_placements: list[tuple[float, tuple[tuple[Any, ...], ...], float]] = []
+        cursor = 0.0
+        has_descender = False
+        prev_ch: str | None = None
+        for ch in s:
+            entry = _VECTOR_FONT_DIN.get(ch)
+            if entry is None:
+                entry = _VECTOR_FONT_DIN.get(ch.upper(), _VECTOR_FONT_DIN[" "])
+            adv, prims = entry
+            if prev_ch is not None:
+                kern = _VECTOR_FONT_KERNING.get((prev_ch, ch), 0.0)
+                cursor += tracking + kern
+            if ch in ("g", "j", "p", "q", "y", "\u00b5", "\u03bc", ",", "Q"):
+                has_descender = True
+            glyph_placements.append((cursor, prims, adv))
+            cursor += adv
+            prev_ch = ch
 
-    out = np.zeros((box_h, box_w), dtype=np.float32)
-    ox = (box_w - draw_w) // 2
-    oy = (box_h - draw_h) // 2
-    out[oy : oy + draw_h, ox : ox + draw_w] = drawn
+        total_w = max(0.25, cursor)
+        y_min_g = -stroke_ratio
+        y_max_g = (1.22 if has_descender else 1.0) + stroke_ratio
+        x_min_g = -stroke_ratio
+        x_max_g = total_w + stroke_ratio
+        span_x = max(1e-4, x_max_g - x_min_g)
+        span_y = max(1e-4, y_max_g - y_min_g)
+
+        pad = float(np.clip(padding, 0.02, 0.35))
+        if frame:
+            pad = max(pad, 0.12)
+        inner_w = max(2.0, float(box_w) * (1.0 - 2.0 * pad))
+        inner_h = max(2.0, float(box_h) * (1.0 - 2.0 * pad))
+        scale_px = min(inner_w / span_x, inner_h / span_y)
+
+        draw_w_px = span_x * scale_px
+        draw_h_px = span_y * scale_px
+        ox = 0.5 * (float(box_w) - draw_w_px) - x_min_g * scale_px
+        oy = 0.5 * (float(box_h) - draw_h_px) - y_min_g * scale_px
+
+        # Analytic stroke half-width in pixels (floor to 0.58px so tiny stamps stay legible)
+        half_w_px = max(0.58, stroke_ratio * scale_px)
+        aa_half = np.float32(0.55)  # smooth 1.1px (~1.0px) analytic anti-aliasing band
+        inv_scale = np.float32(1.0 / max(scale_px, 1e-6))
+        scale_f = np.float32(scale_px)
+
+        min_dist_px = np.full((box_h, box_w), np.float32(1e6), dtype=np.float32)
+        margin_px = int(math.ceil(half_w_px + 2.5))
+
+        for gx0, prims, adv in glyph_placements:
+            if not prims:
+                continue
+            # Local pixel ROI for this glyph -> O(pixels_per_glyph), super fast at 1024px+
+            px0 = max(0, int(math.floor(ox + (gx0 - 0.15) * scale_px)) - margin_px)
+            px1 = min(box_w, int(math.ceil(ox + (gx0 + adv + 0.15) * scale_px)) + margin_px)
+            py0 = max(0, int(math.floor(oy - 0.12 * scale_px)) - margin_px)
+            py1 = min(box_h, int(math.ceil(oy + (1.28 if has_descender else 1.08) * scale_px)) + margin_px)
+            if px1 <= px0 or py1 <= py0:
+                continue
+
+            xs = (np.arange(px0, px1, dtype=np.float32) + np.float32(0.5) - np.float32(ox)) * inv_scale - np.float32(gx0)
+            ys = (np.arange(py0, py1, dtype=np.float32) + np.float32(0.5) - np.float32(oy)) * inv_scale
+            gx_grid = xs[None, :]
+            gy_grid = ys[:, None]
+
+            g_dist = np.full((py1 - py0, px1 - px0), np.float32(1e6), dtype=np.float32)
+            for prim in prims:
+                ptype = prim[0]
+                if ptype == "S":
+                    d = _sdf_segment_2d(gx_grid, gy_grid, prim[1], prim[2], prim[3], prim[4])
+                elif ptype == "A":
+                    d = _sdf_arc_2d(gx_grid, gy_grid, prim[1], prim[2], prim[3], prim[4], prim[5])
+                elif ptype == "D":
+                    d = np.maximum(np.float32(0.0), np.hypot(gx_grid - np.float32(prim[1]), gy_grid - np.float32(prim[2])) - np.float32(prim[3]))
+                else:
+                    continue
+                np.minimum(g_dist, d, out=g_dist)
+
+            g_dist *= scale_f
+            np.minimum(min_dist_px[py0:py1, px0:px1], g_dist, out=min_dist_px[py0:py1, px0:px1])
+
+        sd_px = min_dist_px - np.float32(half_w_px)
+        out = np.float32(1.0) - _smoothstep(-float(aa_half), float(aa_half), sd_px)
 
     if frame:
-        bw = max(1, int(round(min(box_h, box_w) * 0.045)))
-        m_y = max(1, int(round(box_h * 0.04)))
-        m_x = max(1, int(round(box_w * 0.03)))
-        out[m_y : m_y + bw, m_x : box_w - m_x] = 1.0
-        out[box_h - m_y - bw : box_h - m_y, m_x : box_w - m_x] = 1.0
-        out[m_y : box_h - m_y, m_x : m_x + bw] = 1.0
-        out[m_y : box_h - m_y, box_w - m_x - bw : box_w - m_x] = 1.0
+        # Analytic anti-aliased crisp rectangular frame
+        yy_f, xx_f = np.mgrid[0:box_h, 0:box_w].astype(np.float32)
+        xx_f += np.float32(0.5)
+        yy_f += np.float32(0.5)
+        bw = max(1.0, min(box_h, box_w) * 0.045)
+        m_y = max(1.5, box_h * 0.04 + 0.5 * bw)
+        m_x = max(1.5, box_w * 0.03 + 0.5 * bw)
+        cx_f = 0.5 * box_w
+        cy_f = 0.5 * box_h
+        hx = max(1.0, cx_f - m_x)
+        hy = max(1.0, cy_f - m_y)
+        qx = np.abs(xx_f - np.float32(cx_f)) - np.float32(hx)
+        qy = np.abs(yy_f - np.float32(cy_f)) - np.float32(hy)
+        box_sd = np.hypot(np.maximum(qx, np.float32(0.0)), np.maximum(qy, np.float32(0.0))) + np.minimum(np.maximum(qx, qy), np.float32(0.0))
+        frame_sd = np.abs(box_sd) - np.float32(0.5 * bw)
+        frame_alpha = np.float32(1.0) - _smoothstep(-0.55, 0.55, frame_sd)
+        out = np.maximum(out, frame_alpha)
 
-    # Subtle 1px antialiasing filter to avoid harsh jagged stairs on diagonal strokes
-    p = np.pad(out, ((1, 1), (1, 1)), mode="constant")
-    aa = (
-        np.float32(0.52) * p[1:-1, 1:-1]
-        + np.float32(0.12) * (p[:-2, 1:-1] + p[2:, 1:-1] + p[1:-1, :-2] + p[1:-1, 2:])
-    )
-    return np.clip(aa * np.float32(1.15), 0.0, 1.0).astype(np.float32, copy=False)
+    return np.clip(out, 0.0, 1.0).astype(np.float32, copy=False)
 
 
 def _rasterize_scale_ring(
@@ -1817,63 +2353,133 @@ def _rasterize_scale_ring(
     box_w: int,
     opts: dict[str, Any],
 ) -> np.ndarray:
-    """Rasterize crisp graduated scale ticks (linear ruler or circular optic/elevation dial)."""
-    mode = str(opts.get("mode", "linear")).strip().lower()
-    major_ticks = max(2, int(opts.get("major_ticks", 8 if mode == "linear" else 12)))
-    minor_per_major = max(1, int(opts.get("minor_per_major", 4)))
-    out = np.zeros((box_h, box_w), dtype=np.float32)
+    """Rasterize crisp analytic-AA graduated scale ticks (linear ruler or circular gauge/optic dial).
 
-    if mode == "circular":
+    Circular mode activates whenever ``opts.get("circular")`` is truthy OR ``opts.get("mode")``
+    is ``"circular"`` / ``"dial"`` / ``"arc"``. Supports ``arc_deg`` (e.g. `270.0` gauge sweep),
+    ``start_deg`` (e.g. `135.0` bottom-left start), ``major_ticks``, ``minor_per_major``,
+    and optional ``bezel_ring`` (default `True`).
+    """
+    mode_str = str(opts.get("mode", "linear")).strip().lower()
+    is_circular = bool(opts.get("circular", False)) or mode_str in ("circular", "dial", "arc", "radial")
+    major_ticks = max(2, int(opts.get("major_ticks", 12 if is_circular else 8)))
+    minor_per_major = max(1, int(opts.get("minor_per_major", 4)))
+
+    if is_circular:
         yy, xx = np.mgrid[0:box_h, 0:box_w].astype(np.float32)
-        cx, cy = (box_w - 1) * 0.5, (box_h - 1) * 0.5
+        xx += np.float32(0.5)
+        yy += np.float32(0.5)
+        cx = 0.5 * float(box_w)
+        cy = 0.5 * float(box_h)
         rad_max = min(cx, cy) * 0.94
-        dx = xx - cx
-        dy = yy - cy
+        dx = xx - np.float32(cx)
+        dy = yy - np.float32(cy)
         r = np.hypot(dx, dy)
-        ang = (np.arctan2(dy, dx) + np.float32(2.0 * math.pi)) % np.float32(2.0 * math.pi)
+
+        arc_deg = float(np.clip(opts.get("arc_deg", 360.0), 10.0, 360.0))
+        start_deg = float(opts.get("start_deg", 0.0))
+        is_full_circle = arc_deg >= 359.5
+        bezel_ring = bool(opts.get("bezel_ring", opts.get("ring", True)))
+
+        start_rad = math.radians(start_deg)
+        arc_rad = math.radians(360.0 if is_full_circle else arc_deg)
         total_ticks = major_ticks * minor_per_major
-        step = np.float32(2.0 * math.pi / total_ticks)
-        idx = np.round(ang / step).astype(np.int32) % total_ticks
-        ang_dist = np.abs(ang - np.round(ang / step) * step)
-        arc_dist = ang_dist * np.maximum(r, np.float32(1.0))
+        step = arc_rad / float(total_ticks)
+
+        ang = np.arctan2(dy, dx)
+        rel = (ang - np.float32(start_rad)) % np.float32(2.0 * math.pi)
+        if not is_full_circle:
+            gap_mid = np.float32(0.5 * (arc_rad + 2.0 * math.pi))
+            rel = np.where(rel > gap_mid, rel - np.float32(2.0 * math.pi), rel)
+            idx = np.clip(np.rint(rel / np.float32(step)), 0.0, float(total_ticks)).astype(np.int32)
+        else:
+            idx = (np.rint(rel / np.float32(step)).astype(np.int32)) % total_ticks
+
+        tick_ang = np.float32(start_rad) + idx.astype(np.float32) * np.float32(step)
+        cos_t = np.cos(tick_ang)
+        sin_t = np.sin(tick_ang)
+        t_along = dx * cos_t + dy * sin_t
+        t_perp = np.abs(-dx * sin_t + dy * cos_t)
 
         is_major = (idx % minor_per_major) == 0
-        major_w = max(1.0, rad_max * 0.022)
-        minor_w = max(0.7, rad_max * 0.012)
-        in_major = is_major & (r >= rad_max * 0.68) & (r <= rad_max * 0.96) & (arc_dist <= major_w)
-        in_minor = (~is_major) & (r >= rad_max * 0.78) & (r <= rad_max * 0.96) & (arc_dist <= minor_w)
-        ring_line = np.abs(r - rad_max * 0.96) <= max(0.9, rad_max * 0.016)
-        out[in_major | in_minor | ring_line] = 1.0
-    else:
-        # Linear precision scale (f-stop / elevation / mil strip along horizontal or vertical long axis)
-        horiz = box_w >= box_h
-        L, S = (box_w, box_h) if horiz else (box_h, box_w)
-        strip = np.zeros((S, L), dtype=np.float32)
-        total_ticks = major_ticks * minor_per_major
-        margin = max(2, int(round(L * 0.04)))
-        span = max(1, L - 2 * margin - 1)
-        base_thick = max(1, int(round(S * 0.07)))
-        strip[S - base_thick : S, margin : L - margin] = 1.0
+        has_mid = (minor_per_major % 2 == 0) and (minor_per_major >= 2)
+        is_mid = (~is_major) & ((idx % (minor_per_major // 2)) == 0) if has_mid else np.zeros_like(is_major)
 
-        for k in range(total_ticks + 1):
-            pos = margin + int(round(k * span / float(total_ticks)))
-            if k % minor_per_major == 0:
-                th = max(1, int(round(L * 0.008)))
-                tick_len = int(round(S * 0.72))
-            elif (minor_per_major % 2 == 0) and (k % (minor_per_major // 2) == 0):
-                th = max(1, int(round(L * 0.0055)))
-                tick_len = int(round(S * 0.50))
+        r_outer = np.float32(rad_max * 0.96)
+        r_in_major = np.float32(rad_max * 0.72)
+        r_in_mid = np.float32(rad_max * 0.80)
+        r_in_minor = np.float32(rad_max * 0.85)
+        r_in = np.where(is_major, r_in_major, np.where(is_mid, r_in_mid, r_in_minor))
+
+        hw_major = np.float32(max(0.95, rad_max * 0.0145))
+        hw_mid = np.float32(max(0.75, rad_max * 0.0100))
+        hw_minor = np.float32(max(0.60, rad_max * 0.0072))
+        half_w = np.where(is_major, hw_major, np.where(is_mid, hw_mid, hw_minor))
+
+        d_rad = np.maximum(np.float32(0.0), np.maximum(r_in - t_along, t_along - r_outer))
+        sd = np.hypot(t_perp, d_rad) - half_w
+
+        if bezel_ring:
+            ring_hw = np.float32(max(0.85, rad_max * 0.011))
+            if is_full_circle:
+                d_ring = np.abs(r - r_outer) - ring_hw
             else:
-                th = max(1, int(round(L * 0.004)))
-                tick_len = int(round(S * 0.34))
-            x0 = max(0, pos - th // 2)
-            x1 = min(L, x0 + th)
-            strip[max(0, S - base_thick - tick_len) : S, x0:x1] = 1.0
-        out = strip if horiz else strip.T
+                d_ring = _sdf_arc_2d(xx, yy, cx, cy, float(r_outer), start_deg, start_deg + arc_deg) - ring_hw
+            sd = np.minimum(sd, d_ring)
 
-    p = np.pad(out, ((1, 1), (1, 1)), mode="constant")
-    aa = np.float32(0.6) * p[1:-1, 1:-1] + np.float32(0.1) * (p[:-2, 1:-1] + p[2:, 1:-1] + p[1:-1, :-2] + p[1:-1, 2:])
-    return np.clip(aa * np.float32(1.1), 0.0, 1.0).astype(np.float32, copy=False)
+        if bool(opts.get("inner_ring", False)):
+            in_ring_hw = np.float32(max(0.65, rad_max * 0.0075))
+            if is_full_circle:
+                d_in = np.abs(r - r_in_major) - in_ring_hw
+            else:
+                d_in = _sdf_arc_2d(xx, yy, cx, cy, float(r_in_major), start_deg, start_deg + arc_deg) - in_ring_hw
+            sd = np.minimum(sd, d_in)
+
+        out = np.float32(1.0) - _smoothstep(-0.55, 0.55, sd)
+        return np.clip(out, 0.0, 1.0).astype(np.float32, copy=False)
+
+    # Linear precision scale (f-stop / elevation / mil strip along horizontal or vertical long axis)
+    horiz = box_w >= box_h
+    L, S = (box_w, box_h) if horiz else (box_h, box_w)
+    yy_l, xx_l = np.mgrid[0:S, 0:L].astype(np.float32)
+    xx_l += np.float32(0.5)
+    yy_l += np.float32(0.5)
+
+    total_ticks = major_ticks * minor_per_major
+    margin = max(2.0, float(L) * 0.04)
+    span = max(1.0, float(L) - 2.0 * margin)
+    step_x = span / float(total_ticks)
+
+    base_thick = max(1.0, float(S) * 0.07)
+    base_y = float(S) - 0.5 * base_thick
+    sd_base = _sdf_segment_2d(xx_l, yy_l, margin, base_y, float(L) - margin, base_y) - np.float32(0.5 * base_thick)
+
+    idx_l = np.clip(np.rint((xx_l - np.float32(margin)) / np.float32(step_x)), 0.0, float(total_ticks)).astype(np.int32)
+    tick_x = np.float32(margin) + idx_l.astype(np.float32) * np.float32(step_x)
+    dx_t = np.abs(xx_l - tick_x)
+
+    is_major = (idx_l % minor_per_major) == 0
+    has_mid = (minor_per_major % 2 == 0) and (minor_per_major >= 2)
+    is_mid = (~is_major) & ((idx_l % (minor_per_major // 2)) == 0) if has_mid else np.zeros_like(is_major)
+
+    y_bot = np.float32(float(S) - 0.5 * base_thick)
+    y_top_maj = np.float32(max(1.0, float(S) - base_thick - float(S) * 0.72))
+    y_top_mid = np.float32(max(1.0, float(S) - base_thick - float(S) * 0.50))
+    y_top_min = np.float32(max(1.0, float(S) - base_thick - float(S) * 0.34))
+    y_top = np.where(is_major, y_top_maj, np.where(is_mid, y_top_mid, y_top_min))
+
+    hw_maj = np.float32(max(0.70, float(L) * 0.0042))
+    hw_mid = np.float32(max(0.58, float(L) * 0.0030))
+    hw_min = np.float32(max(0.50, float(L) * 0.0022))
+    hw_l = np.where(is_major, hw_maj, np.where(is_mid, hw_mid, hw_min))
+
+    dy_t = np.maximum(np.float32(0.0), np.maximum(y_top - yy_l, yy_l - y_bot))
+    sd_ticks = np.hypot(dx_t, dy_t) - hw_l
+    sd_lin = np.minimum(sd_base, sd_ticks)
+
+    strip = np.float32(1.0) - _smoothstep(-0.55, 0.55, sd_lin)
+    out = strip if horiz else strip.T
+    return np.clip(out, 0.0, 1.0).astype(np.float32, copy=False)
 
 
 def _rasterize_hazard_chevrons(box_h: int, box_w: int, opts: dict[str, Any]) -> np.ndarray:
@@ -1999,6 +2605,7 @@ def stamp_technical_decal(
             box_w=box_w,
             padding=float(opt.get("padding", 0.14)),
             frame=bool(opt.get("frame", False)),
+            opts=opt,
         )
     elif k in ("scale_ring", "graduated_scale", "dial", "ticks"):
         raw_mask = _rasterize_scale_ring(box_h, box_w, opt)
@@ -2642,8 +3249,8 @@ def apply_smart_material(
             pebble_map.inputs["To Max"].default_value = 0.0
             links.new(pebble_vor.outputs["Distance"], pebble_map.inputs["Value"])
             grain_fac_socket = pebble_map.outputs["Result"]
-        elif gtype == "mineral_speckle":
-            # Matte volcanic stone: fine isotropic noise blended with Voronoi mineral micro-speckles
+        elif gtype in ("mineral_speckle", "stone"):
+            # Matte volcanic/carved stone: fine isotropic noise blended with Voronoi mineral micro-speckles
             stone_noise = nodes.new("ShaderNodeTexNoise")
             stone_noise.location = (-620, -220)
             stone_noise.inputs["Scale"].default_value = micro_scale
@@ -2666,6 +3273,31 @@ def apply_smart_material(
             links.new(stone_noise.outputs["Fac"], mix_stone.inputs["A"])
             links.new(speck_vor.outputs["Distance"], mix_stone.inputs["B"])
             grain_fac_socket = mix_stone.outputs["Result"]
+        elif gtype == "weave":
+            # Crisp woven canvas cross-hatch: orthogonal X/Y wave threads blended with fine yarn slub noise
+            warp_wave = nodes.new("ShaderNodeTexWave")
+            warp_wave.location = (-640, -180)
+            warp_wave.wave_type = "BANDS"
+            warp_wave.bands_direction = "X"
+            warp_wave.inputs["Scale"].default_value = micro_scale * 0.65
+            warp_wave.inputs["Distortion"].default_value = 0.4
+            links.new(grain_vec_sock, warp_wave.inputs["Vector"])
+
+            weft_wave = nodes.new("ShaderNodeTexWave")
+            weft_wave.location = (-640, -360)
+            weft_wave.wave_type = "BANDS"
+            weft_wave.bands_direction = "Y"
+            weft_wave.inputs["Scale"].default_value = micro_scale * 0.65
+            weft_wave.inputs["Distortion"].default_value = 0.4
+            links.new(grain_vec_sock, weft_wave.inputs["Vector"])
+
+            mix_weave = nodes.new("ShaderNodeMix")
+            mix_weave.data_type = "FLOAT"
+            mix_weave.location = (-420, -260)
+            mix_weave.inputs["Factor"].default_value = 0.50
+            links.new(warp_wave.outputs["Fac"], mix_weave.inputs["A"])
+            links.new(weft_wave.outputs["Fac"], mix_weave.inputs["B"])
+            grain_fac_socket = mix_weave.outputs["Result"]
         else:
             grain_noise = nodes.new("ShaderNodeTexNoise")
             grain_noise.location = (-600, -260)
