@@ -8,9 +8,9 @@
  "gameplay_role": "mobility_dash",
  "duration": 3.4,
  "hits": [
-  2.0
+  2.15
  ],
- "about": "Cloth Sandwich Hop (Stage 2 AAA Centerpiece Rebuild \u2014 Zero-Explosion Spatial Fold, Medium 3.4s): Silent, eerie dimension-sandwich hop synced to `actorAnim: \"sandwich_vanish\"` (`animTimes: [0.85, 1.15, 1.85, 2.20]`). Real PBR matte woven crimson silk (`cloth_body_drape` + `woven_silk_drape`, `smooth: true`, `roughness: 0.72`, `glow: 0`) drops from overhead, drapes in real folded pleats over the fighter, and collapses flat onto the floor while an organic cloaked silhouette (`dissolve_bayer_dither`, `edgeFade: 0.45`) pixel-dissolves underneath; at [0, 0, -14], a second silk sheet (`cloth_peel_lift`) peels smoothly upward off the rising fighter beside a sculpted 3D `rift_curtain_tear`, cloaked humanoid `echo` afterimages, ultra-subtle Fresnel Glass `haze` (`transparency >= 0.95`), and `world.dof` rack focus \u2014 ZERO explosions.",
+ "about": "Cloth Sandwich Hop (AAA Phase 2 Re-Forge \u2014 Zero-Explosion Spatial Fold, Medium 3.4s): Silent, eerie dimension-sandwich hop synced to tucked `actorAnim: \"sandwich_vanish\"` (`animTimes: [0.85, 1.15, 1.85, 2.20]`). Real matte PBR woven crimson silk (`cloth_body_drape` + `woven_silk_drape`, 0 penetrations, DoubleSide PBR) drapes smoothly over the fighter and collapses pleated onto `y=0.04` beneath a razor-thin shimmering asymmetric `rift_curtain_tear` seam (`tipFade`/`rootFade`/`fresnelFade`) and delicate `ember_spark_soft` spatial dust; at [0, 0, -14], a 3D diagonal-billowing silk sheet (`cloth_peel_lift`) curls cleanly off the rising fighter beside a sculpted asymmetric `rift_curtain_tear`, seam-hugging Glass refraction `haze` (zero bubble), actor-aligned fine `--dot 2` `dissolve_bayer_dither` humanoid `echo` afterimages, and warm crimson/silver Beat 4 seam resolution under 3-point Booth lighting \u2014 ZERO explosions.",
  "palette": {
   "ink_midnight": [
    10,
@@ -28,19 +28,19 @@
    48
   ],
   "crimson_silk": [
-   184,
+   188,
    34,
    68
   ],
   "rose_sheen": [
-   232,
-   76,
-   132
+   230,
+   82,
+   128
   ],
   "crimson_key": [
    255,
-   114,
-   152
+   118,
+   156
   ],
   "deep_indigo": [
    28,
@@ -48,14 +48,14 @@
    86
   ],
   "seam_cyan": [
-   28,
+   38,
    178,
    224
   ],
-  "pale_cyan": [
-   96,
-   216,
-   252
+  "silver_mist": [
+   168,
+   214,
+   238
   ]
  },
  "points": {
@@ -81,10 +81,10 @@
   ]
  },
  "beats": {
-  "silk_body_drape": 0.56,
-  "bayer_silhouette_vanish": 1.08,
-  "cloth_peel_rift_emerge": 2.0,
-  "quiet_seam_closure": 3.04
+  "silk_body_drape": 0.58,
+  "collapsed_silk_seam": 1.35,
+  "cloth_peel_rift_emerge": 2.15,
+  "resolving_silk_closure": 3.04
  },
  "booth": {
   "scene": "bare",
@@ -117,16 +117,16 @@
   "viewDefs": {
    "hero": {
     "pos": [
-     13.4,
-     6.9,
-     2.5
+     12.2,
+     7.1,
+     0.5
     ],
     "look": [
      0.0,
-     2.6,
-     -7.0
+     2.5,
+     -7.6
     ],
-    "fov": 48
+    "fov": 47
    },
    "side": {
     "pos": [
@@ -200,8 +200,8 @@
    "name": "b1_caster_sandwich_highlight",
    "kind": "highlight",
    "beat": "1",
-   "at": 0.62,
-   "life": 0.52,
+   "at": 0.6,
+   "life": 0.54,
    "target": "@body",
    "fill": [
     [
@@ -228,7 +228,7 @@
     ],
     [
      1.0,
-     "pale_cyan"
+     "silver_mist"
     ]
    ],
    "fillTransparency": [
@@ -238,7 +238,7 @@
     ],
     [
      0.45,
-     0.68
+     0.72
     ],
     [
      1.0,
@@ -252,11 +252,11 @@
     ],
     [
      0.35,
-     0.14
+     0.16
     ],
     [
      0.85,
-     0.2
+     0.24
     ],
     [
      1.0,
@@ -268,11 +268,11 @@
    "name": "b1_cloth_body_drape_silk",
    "kind": "mesh",
    "beat": "1",
-   "at": 0.05,
-   "life": 1.84,
+   "at": 0.04,
+   "life": 1.92,
    "point": [
     0.0,
-    0.25,
+    0.0,
     0.0
    ],
    "shape": "seq",
@@ -291,14 +291,18 @@
    "color": [
     [
      0.0,
+     "deep_plum"
+    ],
+    [
+     0.12,
      "crimson_silk"
     ],
     [
-     0.45,
+     0.52,
      "crimson_silk"
     ],
     [
-     0.78,
+     0.82,
      "deep_plum"
     ],
     [
@@ -310,14 +314,14 @@
    "transparency": [
     [
      0.0,
-     0.45
+     0.08
     ],
     [
-     0.08,
+     0.06,
      0.02
     ],
     [
-     0.82,
+     0.84,
      0.06
     ],
     [
@@ -330,12 +334,12 @@
    "name": "b1_cloth_pleat_key_light",
    "kind": "light",
    "beat": "1",
-   "at": 0.42,
-   "life": 1.14,
+   "at": 0.36,
+   "life": 1.48,
    "point": [
-    4.8,
-    6.8,
-    4.4
+    3.8,
+    6.4,
+    3.6
    ],
    "color": [
     [
@@ -354,29 +358,33 @@
    "range": [
     [
      0.0,
+     10
+    ],
+    [
+     0.4,
+     14
+    ],
+    [
+     0.82,
      12
     ],
     [
-     0.45,
-     16
-    ],
-    [
      1.0,
-     8
+     5
     ]
    ],
    "brightness": [
     [
      0.0,
-     0.8
+     0.7
     ],
     [
-     0.45,
-     2.2
+     0.4,
+     1.9
     ],
     [
-     0.8,
-     1.0
+     0.82,
+     1.1
     ],
     [
      1.0,
@@ -388,12 +396,12 @@
    "name": "b1_cloth_pleat_rim_light",
    "kind": "light",
    "beat": "1",
-   "at": 0.42,
-   "life": 1.12,
+   "at": 0.36,
+   "life": 1.48,
    "point": [
-    -4.6,
-    6.6,
-    -4.2
+    -3.8,
+    6.2,
+    -3.6
    ],
    "color": [
     [
@@ -402,7 +410,7 @@
     ],
     [
      0.5,
-     "pale_cyan"
+     "silver_mist"
     ],
     [
      1.0,
@@ -412,29 +420,33 @@
    "range": [
     [
      0.0,
-     12
+     10
     ],
     [
-     0.45,
-     15
+     0.4,
+     13
+    ],
+    [
+     0.82,
+     11
     ],
     [
      1.0,
-     8
+     5
     ]
    ],
    "brightness": [
     [
      0.0,
-     0.6
+     0.5
     ],
     [
-     0.45,
-     1.8
+     0.4,
+     1.5
     ],
     [
-     0.8,
-     0.8
+     0.82,
+     0.9
     ],
     [
      1.0,
@@ -443,146 +455,144 @@
    ]
   },
   {
-   "name": "b2_bayer_silhouette_vanish",
+   "name": "b2_origin_rift_seam_core",
    "kind": "mesh",
    "beat": "2",
-   "at": 0.84,
-   "life": 0.9,
+   "at": 0.74,
+   "life": 1.18,
    "point": [
     0.0,
-    2.45,
-    0.0
-   ],
-   "shape": "cards",
-   "params": {
-    "count": 3,
-    "width": 1.0,
-    "height": 1.0
-   },
-   "material": "Neon",
-   "texture": "dissolve_bayer_dither",
-   "surface": 1,
-   "edgeFade": 0.45,
-   "flipbook": {
-    "layout": "4x4",
-    "mode": "OneShot",
-    "over": [
-     0.05,
-     0.95
-    ]
-   },
-   "color": [
-    [
-     0.0,
-     "seam_cyan"
-    ],
-    [
-     0.42,
-     "seam_cyan"
-    ],
-    [
-     0.74,
-     "rose_sheen"
-    ],
-    [
-     1.0,
-     "deep_indigo"
-    ]
-   ],
-   "scale": [
-    [
-     0.0,
-     [
-      4.6,
-      5.4,
-      4.6
-     ]
-    ],
-    [
-     0.32,
-     [
-      5.0,
-      4.2,
-      5.0
-     ]
-    ],
-    [
-     0.74,
-     [
-      4.6,
-      1.6,
-      4.6
-     ]
-    ],
-    [
-     1.0,
-     [
-      3.4,
-      0.35,
-      3.4
-     ]
-    ]
-   ],
-   "transparency": [
-    [
-     0.0,
-     0.58
-    ],
-    [
-     0.14,
-     0.24
-    ],
-    [
-     0.76,
-     0.4
-    ],
-    [
-     1.0,
-     1.0
-    ]
-   ]
-  },
-  {
-   "name": "b2_bayer_silhouette_glint",
-   "kind": "mesh",
-   "beat": "2",
-   "at": 0.86,
-   "life": 0.84,
-   "point": [
-    0.0,
-    2.25,
-    0.08
+    3.35,
+    -0.35
    ],
    "rotate": [
     0.0,
-    35.0,
+    32.0,
     0.0
    ],
+   "shell": "rift_curtain_tear",
    "shape": "cards",
-   "params": {
-    "count": 2,
-    "width": 1.0,
-    "height": 1.0
-   },
-   "material": "ForceField",
-   "texture": "dissolve_bayer_dither",
+   "material": "SmoothPlastic",
+   "smooth": true,
+   "glow": 0.0,
+   "roughness": 0.32,
+   "texture": "flow_ink_mist_fb",
    "surface": 1,
-   "edgeFade": 0.45,
    "flipbook": {
     "layout": "4x4",
-    "mode": "OneShot",
-    "over": [
-     0.05,
-     0.95
-    ]
+    "mode": "Loop",
+    "fps": 14
    },
+   "tipFade": 0.36,
+   "rootFade": 0.32,
+   "fresnelFade": 0.28,
+   "color": [
+    [
+     0.0,
+     "deep_indigo"
+    ],
+    [
+     0.45,
+     "midnight_plum"
+    ],
+    [
+     1.0,
+     "ink_midnight"
+    ]
+   ],
+   "scale": [
+    [
+     0.0,
+     [
+      0.22,
+      3.8,
+      0.22
+     ]
+    ],
+    [
+     0.14,
+     [
+      1.7,
+      6.8,
+      1.45
+     ]
+    ],
+    [
+     0.74,
+     [
+      1.25,
+      5.2,
+      1.05
+     ]
+    ],
+    [
+     1.0,
+     [
+      0.05,
+      1.4,
+      0.06
+     ]
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.66
+    ],
+    [
+     0.1,
+     0.14
+    ],
+    [
+     0.76,
+     0.28
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ]
+  },
+  {
+   "name": "b2_origin_rift_seam_rim",
+   "kind": "mesh",
+   "beat": "2",
+   "at": 0.74,
+   "life": 1.16,
+   "point": [
+    0.0,
+    3.65,
+    -0.28
+   ],
+   "rotate": [
+    0.0,
+    32.0,
+    0.0
+   ],
+   "shell": "rift_curtain_tear",
+   "shape": "cards",
+   "material": "ForceField",
+   "texture": "flow_ink_mist_fb",
+   "surface": 1,
+   "flipbook": {
+    "layout": "4x4",
+    "mode": "Loop",
+    "fps": 14
+   },
+   "tipFade": 0.34,
+   "rootFade": 0.3,
+   "fresnelFade": 0.22,
    "color": [
     [
      0.0,
      "seam_cyan"
     ],
     [
-     0.55,
+     0.45,
+     "silver_mist"
+    ],
+    [
+     0.8,
      "rose_sheen"
     ],
     [
@@ -594,40 +604,48 @@
     [
      0.0,
      [
-      4.4,
-      5.2,
-      4.4
+      0.3,
+      4.6,
+      0.3
      ]
     ],
     [
-     0.42,
+     0.14,
      [
-      4.8,
-      3.4,
-      4.8
+      2.25,
+      7.8,
+      1.95
+     ]
+    ],
+    [
+     0.74,
+     [
+      1.75,
+      6.4,
+      1.5
      ]
     ],
     [
      1.0,
      [
-      3.2,
-      0.35,
-      3.2
+      0.06,
+      1.6,
+      0.08
      ]
     ]
    ],
    "transparency": [
     [
      0.0,
-     0.68
+     0.56
     ],
     [
-     0.16,
-     0.34
+     0.1,
+     0.02
     ],
     [
      0.76,
-     0.56
+     0.16
     ],
     [
      1.0,
@@ -636,14 +654,119 @@
    ]
   },
   {
-   "name": "b2_origin_surface_fold_crease",
+   "name": "b2_origin_rift_seam_glow",
    "kind": "mesh",
    "beat": "2",
-   "at": 0.86,
+   "at": 0.74,
+   "life": 1.14,
+   "point": [
+    0.0,
+    3.65,
+    -0.24
+   ],
+   "rotate": [
+    0.0,
+    32.0,
+    0.0
+   ],
+   "shell": "rift_curtain_tear",
+   "shape": "cards",
+   "material": "Neon",
+   "texture": "flow_ink_mist_fb",
+   "surface": 1,
+   "flipbook": {
+    "layout": "4x4",
+    "mode": "Loop",
+    "fps": 14
+   },
+   "tipFade": 0.36,
+   "rootFade": 0.3,
+   "fresnelFade": 0.22,
+   "color": [
+    [
+     0.0,
+     "seam_cyan"
+    ],
+    [
+     0.48,
+     "silver_mist"
+    ],
+    [
+     0.82,
+     "rose_sheen"
+    ],
+    [
+     1.0,
+     "deep_indigo"
+    ]
+   ],
+   "scale": [
+    [
+     0.0,
+     [
+      0.2,
+      4.2,
+      0.2
+     ]
+    ],
+    [
+     0.14,
+     [
+      1.3,
+      7.4,
+      1.1
+     ]
+    ],
+    [
+     0.74,
+     [
+      0.95,
+      5.8,
+      0.82
+     ]
+    ],
+    [
+     1.0,
+     [
+      0.04,
+      1.4,
+      0.05
+     ]
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.6
+    ],
+    [
+     0.1,
+     0.04
+    ],
+    [
+     0.76,
+     0.22
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ]
+  },
+  {
+   "name": "b2_origin_seam_hairline",
+   "kind": "mesh",
+   "beat": "2",
+   "at": 0.9,
    "life": 0.98,
    "point": [
     0.0,
-    0.09,
+    0.14,
+    0.0
+   ],
+   "rotate": [
+    0.0,
+    22.0,
     0.0
    ],
    "shape": "disc",
@@ -662,41 +785,41 @@
      "seam_cyan"
     ],
     [
-     0.45,
-     "seam_cyan"
+     0.48,
+     "silver_mist"
     ],
     [
-     0.8,
-     "deep_indigo"
+     0.84,
+     "rose_sheen"
     ],
     [
      1.0,
-     "midnight_plum"
+     "deep_indigo"
     ]
    ],
    "scale": [
     [
      0.0,
      [
-      1.6,
       1.0,
-      0.22
+      1.0,
+      0.12
      ]
     ],
     [
-     0.2,
+     0.22,
      [
-      7.8,
+      6.8,
       1.0,
-      0.68
+      0.56
      ]
     ],
     [
      0.74,
      [
-      6.4,
+      5.4,
       1.0,
-      0.38
+      0.36
      ]
     ],
     [
@@ -704,8 +827,99 @@
      [
       0.4,
       1.0,
-      0.06
+      0.05
      ]
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.76
+    ],
+    [
+     0.2,
+     0.12
+    ],
+    [
+     0.76,
+     0.3
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ]
+  },
+  {
+   "name": "b2_origin_spatial_sparks",
+   "kind": "sprite",
+   "beat": "2",
+   "at": 0.76,
+   "for": 0.74,
+   "rate": 28,
+   "point": [
+    0.0,
+    2.2,
+    0.0
+   ],
+   "texture": "ember_spark_soft",
+   "shape": {
+    "type": "Box",
+    "size": [
+     3.4,
+     3.6,
+     1.6
+    ]
+   },
+   "speed": [
+    0.4,
+    1.4
+   ],
+   "spread": 30,
+   "drag": 2.2,
+   "acceleration": [
+    0,
+    1.1,
+    -0.7
+   ],
+   "lifetime": [
+    0.34,
+    0.46
+   ],
+   "size": [
+    [
+     0.0,
+     0.18
+    ],
+    [
+     0.42,
+     0.54
+    ],
+    [
+     1.0,
+     0.08
+    ]
+   ],
+   "rotation": [
+    -18,
+    18
+   ],
+   "rotSpeed": [
+    -14,
+    14
+   ],
+   "color": [
+    [
+     0.0,
+     "silver_mist"
+    ],
+    [
+     0.45,
+     "seam_cyan"
+    ],
+    [
+     1.0,
+     "rose_sheen"
     ]
    ],
    "transparency": [
@@ -714,18 +928,20 @@
      0.68
     ],
     [
-     0.14,
-     0.22
+     0.22,
+     0.1
     ],
     [
-     0.76,
-     0.42
+     0.78,
+     0.48
     ],
     [
      1.0,
      1.0
     ]
-   ]
+   ],
+   "lightEmission": 0.88,
+   "brightness": 1.3
   },
   {
    "name": "b2_origin_slipstream_wisp",
@@ -735,7 +951,7 @@
    "count": 5,
    "point": "origin_ground",
    "orientation": "FacingCameraWorldUp",
-   "groundLift": 0.9,
+   "groundLift": 0.65,
    "texture": "flow_ink_mist_fb",
    "flipbook": {
     "layout": "4x4",
@@ -746,39 +962,39 @@
    "shape": {
     "type": "Disc",
     "size": [
-     4.8,
-     0.4,
-     2.0
+     4.4,
+     0.35,
+     1.8
     ],
     "inOut": "Outward"
    },
    "speed": [
-    0.6,
-    1.8
+    0.5,
+    1.5
    ],
-   "spread": 28,
+   "spread": 26,
    "drag": 2.4,
    "acceleration": [
     0,
-    0.5,
-    -1.6
+    0.45,
+    -1.4
    ],
    "lifetime": [
     0.54,
-    0.76
+    0.78
    ],
    "size": [
     [
      0.0,
-     1.4
+     1.3
     ],
     [
      0.45,
-     2.8
+     2.5
     ],
     [
      1.0,
-     3.6
+     3.2
     ]
    ],
    "rotation": [
@@ -795,7 +1011,7 @@
      "seam_cyan"
     ],
     [
-     0.45,
+     0.48,
      "deep_indigo"
     ],
     [
@@ -806,22 +1022,22 @@
    "transparency": [
     [
      0.0,
-     0.78
+     0.8
     ],
     [
      0.24,
-     0.44
+     0.48
     ],
     [
      0.78,
-     0.76
+     0.78
     ],
     [
      1.0,
      1.0
     ]
    ],
-   "lightEmission": 0.12,
+   "lightEmission": 0.14,
    "brightness": 0.92
   },
   {
@@ -829,84 +1045,29 @@
    "kind": "world",
    "beat": "3",
    "at": 1.62,
-   "life": 1.56,
+   "life": 1.68,
    "dof": [
     [
      0.0,
      0.0
     ],
     [
-     0.45,
-     0.45
+     0.42,
+     0.26
     ],
     [
      1.0,
      0.0
     ]
    ],
-   "focus": 16,
-   "exposure": [
-    [
-     0.0,
-     0.0
-    ],
-    [
-     0.16,
-     -0.32
-    ],
-    [
-     0.76,
-     -0.24
-    ],
-    [
-     1.0,
-     0.0
-    ]
-   ],
-   "sun": [
-    [
-     0.0,
-     1.0
-    ],
-    [
-     0.16,
-     0.7
-    ],
-    [
-     0.76,
-     0.76
-    ],
-    [
-     1.0,
-     1.0
-    ]
-   ],
-   "fogColor": "deep_indigo",
-   "fogAmount": [
-    [
-     0.0,
-     0.0
-    ],
-    [
-     0.18,
-     0.12
-    ],
-    [
-     0.76,
-     0.08
-    ],
-    [
-     1.0,
-     0.0
-    ]
-   ]
+   "focus": 16
   },
   {
    "name": "b3_caster_emerge_highlight",
    "kind": "highlight",
    "beat": "3",
    "at": 1.85,
-   "life": 0.56,
+   "life": 0.62,
    "target": "@body",
    "fill": [
     [
@@ -925,7 +1086,7 @@
    "outline": [
     [
      0.0,
-     "pale_cyan"
+     "silver_mist"
     ],
     [
      0.5,
@@ -939,11 +1100,11 @@
    "fillTransparency": [
     [
      0.0,
-     0.62
+     0.68
     ],
     [
      0.55,
-     0.74
+     0.78
     ],
     [
      1.0,
@@ -953,11 +1114,11 @@
    "outlineTransparency": [
     [
      0.0,
-     0.08
+     0.12
     ],
     [
      0.75,
-     0.22
+     0.28
     ],
     [
      1.0,
@@ -969,8 +1130,8 @@
    "name": "b3_cloth_peel_lift_silk",
    "kind": "mesh",
    "beat": "3",
-   "at": 1.52,
-   "life": 1.16,
+   "at": 1.56,
+   "life": 1.78,
    "point": [
     0.0,
     0.0,
@@ -980,7 +1141,7 @@
    "pivot": "origin",
    "params": {
     "seq": "cloth_peel_lift",
-    "fps": 30,
+    "fps": 24,
     "loop": false
    },
    "material": "SmoothPlastic",
@@ -995,91 +1156,39 @@
      "deep_plum"
     ],
     [
-     0.24,
+     0.2,
      "crimson_silk"
-    ],
-    [
-     0.68,
-     "crimson_silk"
-    ],
-    [
-     1.0,
-     "midnight_plum"
-    ]
-   ],
-   "scale": 9.0,
-   "transparency": [
-    [
-     0.0,
-     0.65
-    ],
-    [
-     0.12,
-     0.02
-    ],
-    [
-     0.74,
-     0.12
-    ],
-    [
-     1.0,
-     1.0
-    ]
-   ]
-  },
-  {
-   "name": "b3_cloth_peel_lift_sheen",
-   "kind": "mesh",
-   "beat": "3",
-   "at": 1.52,
-   "life": 1.14,
-   "point": [
-    0.0,
-    0.08,
-    -13.86
-   ],
-   "shape": "seq",
-   "pivot": "origin",
-   "params": {
-    "seq": "cloth_peel_lift",
-    "fps": 30,
-    "loop": false
-   },
-   "material": "ForceField",
-   "smooth": true,
-   "texture": "woven_silk_drape",
-   "surface": 1,
-   "color": [
-    [
-     0.0,
-     "deep_plum"
-    ],
-    [
-     0.24,
-     "crimson_silk"
-    ],
-    [
-     0.64,
-     "crimson_silk"
-    ],
-    [
-     1.0,
-     "deep_plum"
-    ]
-   ],
-   "scale": 9.0,
-   "transparency": [
-    [
-     0.0,
-     0.72
-    ],
-    [
-     0.14,
-     0.32
     ],
     [
      0.72,
-     0.48
+     "crimson_silk"
+    ],
+    [
+     0.92,
+     "rose_sheen"
+    ],
+    [
+     1.0,
+     "deep_plum"
+    ]
+   ],
+   "scale": 8.6,
+   "transparency": [
+    [
+     0.0,
+     0.62
+    ],
+    [
+     0.1,
+     0.02
+    ],
+    [
+     0.78,
+     0.08
+    ],
+    [
+     0.92,
+     0.34
     ],
     [
      1.0,
@@ -1095,15 +1204,15 @@
    "life": 1.64,
    "point": [
     0.0,
-    2.8,
-    -14.35
+    2.85,
+    -14.65
    ],
    "shell": "rift_curtain_tear",
    "shape": "cards",
    "material": "SmoothPlastic",
    "smooth": true,
    "glow": 0.0,
-   "roughness": 0.35,
+   "roughness": 0.34,
    "texture": "flow_ink_mist_fb",
    "surface": 1,
    "flipbook": {
@@ -1111,6 +1220,9 @@
     "mode": "Loop",
     "fps": 14
    },
+   "tipFade": 0.35,
+   "rootFade": 0.28,
+   "fresnelFade": 0.55,
    "color": [
     [
      0.0,
@@ -1121,8 +1233,8 @@
      "midnight_plum"
     ],
     [
-     0.72,
-     "deep_indigo"
+     0.75,
+     "deep_plum"
     ],
     [
      1.0,
@@ -1135,39 +1247,39 @@
      [
       0.18,
       1.8,
-      0.25
+      0.24
      ]
     ],
     [
-     0.14,
+     0.16,
      [
-      2.1,
-      6.2,
-      2.1
-     ]
-    ],
-    [
-     0.64,
-     [
-      1.9,
+      2.0,
       6.0,
       1.9
      ]
     ],
     [
+     0.68,
+     [
+      1.75,
+      5.8,
+      1.7
+     ]
+    ],
+    [
      0.88,
      [
-      0.4,
-      5.2,
-      0.45
+      0.68,
+      5.0,
+      0.65
      ]
     ],
     [
      1.0,
      [
-      0.04,
-      2.4,
-      0.06
+      0.05,
+      2.2,
+      0.08
      ]
     ]
    ],
@@ -1181,8 +1293,12 @@
      0.14
     ],
     [
-     0.72,
+     0.76,
      0.22
+    ],
+    [
+     0.92,
+     0.52
     ],
     [
      1.0,
@@ -1195,11 +1311,11 @@
    "kind": "mesh",
    "beat": "3",
    "at": 1.74,
-   "life": 1.6,
+   "life": 1.62,
    "point": [
     0.0,
-    2.8,
-    -14.28
+    2.85,
+    -14.56
    ],
    "shell": "rift_curtain_tear",
    "shape": "cards",
@@ -1211,63 +1327,70 @@
     "mode": "Loop",
     "fps": 14
    },
+   "tipFade": 0.32,
+   "rootFade": 0.24,
+   "fresnelFade": 0.32,
    "color": [
     [
      0.0,
-     "pale_cyan"
-    ],
-    [
-     0.38,
      "seam_cyan"
     ],
     [
-     0.74,
+     0.35,
+     "silver_mist"
+    ],
+    [
+     0.72,
      "rose_sheen"
     ],
     [
+     0.9,
+     "crimson_silk"
+    ],
+    [
      1.0,
-     "deep_indigo"
+     "deep_plum"
     ]
    ],
    "scale": [
     [
      0.0,
      [
-      0.22,
-      1.9,
+      0.24,
+      2.0,
       0.3
      ]
     ],
     [
-     0.14,
+     0.16,
      [
-      2.32,
-      6.45,
-      2.32
+      2.9,
+      6.6,
+      2.65
      ]
     ],
     [
-     0.64,
+     0.68,
      [
-      2.12,
+      2.5,
       6.25,
-      2.12
+      2.3
      ]
     ],
     [
      0.88,
      [
-      0.46,
+      0.95,
       5.4,
-      0.5
+      0.9
      ]
     ],
     [
      1.0,
      [
       0.06,
-      2.5,
-      0.08
+      2.3,
+      0.1
      ]
     ]
    ],
@@ -1278,11 +1401,213 @@
     ],
     [
      0.14,
+     0.04
+    ],
+    [
+     0.76,
+     0.14
+    ],
+    [
+     0.92,
+     0.42
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ]
+  },
+  {
+   "name": "b3_arrival_rift_seam_glow",
+   "kind": "mesh",
+   "beat": "3",
+   "at": 1.76,
+   "life": 1.54,
+   "point": [
+    0.0,
+    2.85,
+    -14.52
+   ],
+   "shell": "rift_curtain_tear",
+   "shape": "cards",
+   "material": "Neon",
+   "texture": "flow_ink_mist_fb",
+   "surface": 1,
+   "flipbook": {
+    "layout": "4x4",
+    "mode": "Loop",
+    "fps": 14
+   },
+   "tipFade": 0.34,
+   "rootFade": 0.28,
+   "fresnelFade": 0.32,
+   "color": [
+    [
+     0.0,
+     "seam_cyan"
+    ],
+    [
+     0.36,
+     "silver_mist"
+    ],
+    [
+     0.74,
+     "rose_sheen"
+    ],
+    [
+     1.0,
+     "crimson_silk"
+    ]
+   ],
+   "scale": [
+    [
+     0.0,
+     [
+      0.16,
+      1.6,
+      0.18
+     ]
+    ],
+    [
+     0.16,
+     [
+      1.9,
+      6.1,
+      1.72
+     ]
+    ],
+    [
+     0.68,
+     [
+      1.6,
+      5.8,
+      1.48
+     ]
+    ],
+    [
+     0.88,
+     [
+      0.62,
+      5.0,
+      0.58
+     ]
+    ],
+    [
+     1.0,
+     [
+      0.04,
+      2.0,
+      0.06
+     ]
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.78
+    ],
+    [
+     0.16,
      0.12
     ],
     [
-     0.72,
-     0.22
+     0.76,
+     0.24
+    ],
+    [
+     0.92,
+     0.5
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ]
+  },
+  {
+   "name": "b3_arrival_rift_refraction_haze",
+   "kind": "mesh",
+   "beat": "3",
+   "at": 1.76,
+   "life": 1.38,
+   "point": [
+    0.0,
+    2.85,
+    -14.48
+   ],
+   "shell": "rift_curtain_tear",
+   "shape": "cards",
+   "material": "Glass",
+   "smooth": true,
+   "reflectance": 0.06,
+   "roughness": 0.48,
+   "tipFade": 0.42,
+   "rootFade": 0.38,
+   "fresnelFade": 0.65,
+   "haze": {
+    "scale": 1.06,
+    "strength": 0.28
+   },
+   "color": [
+    [
+     0.0,
+     "silver_mist"
+    ],
+    [
+     0.5,
+     "seam_cyan"
+    ],
+    [
+     1.0,
+     "deep_indigo"
+    ]
+   ],
+   "scale": [
+    [
+     0.0,
+     [
+      0.4,
+      2.2,
+      0.4
+     ]
+    ],
+    [
+     0.24,
+     [
+      2.35,
+      6.2,
+      2.2
+     ]
+    ],
+    [
+     0.78,
+     [
+      2.05,
+      5.9,
+      1.95
+     ]
+    ],
+    [
+     1.0,
+     [
+      0.4,
+      2.6,
+      0.4
+     ]
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.98
+    ],
+    [
+     0.22,
+     0.96
+    ],
+    [
+     0.8,
+     0.97
     ],
     [
      1.0,
@@ -1298,8 +1623,8 @@
    "life": 1.56,
    "point": [
     0.0,
-    0.09,
-    -14.0
+    0.08,
+    -14.05
    ],
    "shape": "disc",
    "material": "Neon",
@@ -1314,19 +1639,19 @@
    "color": [
     [
      0.0,
-     "pale_cyan"
-    ],
-    [
-     0.45,
      "seam_cyan"
     ],
     [
-     0.85,
-     "deep_indigo"
+     0.42,
+     "silver_mist"
+    ],
+    [
+     0.76,
+     "rose_sheen"
     ],
     [
      1.0,
-     "ink_midnight"
+     "deep_plum"
     ]
    ],
    "scale": [
@@ -1335,7 +1660,7 @@
      [
       0.8,
       1.0,
-      0.14
+      0.16
      ]
     ],
     [
@@ -1343,38 +1668,38 @@
      [
       7.2,
       1.0,
-      0.62
+      0.86
      ]
     ],
     [
-     0.72,
+     0.78,
      [
-      5.8,
+      5.4,
       1.0,
-      0.34
+      0.48
      ]
     ],
     [
      1.0,
      [
-      0.3,
+      0.4,
       1.0,
-      0.05
+      0.08
      ]
     ]
    ],
    "transparency": [
     [
      0.0,
-     0.68
+     0.7
     ],
     [
      0.16,
-     0.14
+     0.1
     ],
     [
-     0.76,
-     0.36
+     0.8,
+     0.34
     ],
     [
      1.0,
@@ -1383,39 +1708,39 @@
    ]
   },
   {
-   "name": "b3_emerge_echo_afterimages",
+   "name": "b3_emerge_bayer_echo",
    "kind": "mesh",
    "beat": "3",
-   "at": 1.88,
-   "life": 0.86,
+   "at": 1.9,
+   "life": 0.84,
    "point": [
     0.0,
-    2.75,
-    -14.15
+    2.65,
+    -14.42
    ],
    "move": [
     [
      0.0,
      [
       0.0,
-      -0.6,
-      -0.35
+      0.0,
+      -0.44
      ]
     ],
     [
-     0.42,
+     0.45,
      [
       0.0,
-      0.05,
-      0.55
+      0.0,
+      -0.18
      ]
     ],
     [
      1.0,
      [
       0.0,
-      0.2,
-      1.65
+      0.0,
+      -0.02
      ]
     ]
    ],
@@ -1429,24 +1754,25 @@
    "texture": "dissolve_bayer_dither",
    "surface": 1,
    "edgeFade": 0.45,
+   "fresnelFade": 0.45,
    "flipbook": {
     "layout": "4x4",
     "mode": "OneShot",
     "over": [
-     0.1,
-     0.88
+     0.14,
+     0.9
     ]
    },
    "echo": {
-    "count": 4,
-    "lag": 0.055,
-    "fade": 0.45,
-    "shrink": 0.95
+    "count": 3,
+    "lag": 0.06,
+    "fade": 0.5,
+    "shrink": 0.97
    },
    "color": [
     [
      0.0,
-     "pale_cyan"
+     "silver_mist"
     ],
     [
      0.42,
@@ -1465,32 +1791,24 @@
     [
      0.0,
      [
-      2.8,
-      2.6,
-      1.0
-     ]
-    ],
-    [
-     0.26,
-     [
       4.2,
-      5.8,
+      5.1,
       1.0
      ]
     ],
     [
-     0.78,
+     0.45,
      [
       4.4,
-      6.0,
+      5.2,
       1.0
      ]
     ],
     [
      1.0,
      [
-      3.0,
-      4.8,
+      4.0,
+      5.0,
       1.0
      ]
     ]
@@ -1498,102 +1816,15 @@
    "transparency": [
     [
      0.0,
-     0.62
+     0.7
     ],
     [
-     0.16,
-     0.16
+     0.2,
+     0.24
     ],
     [
      0.76,
-     0.44
-    ],
-    [
-     1.0,
-     1.0
-    ]
-   ]
-  },
-  {
-   "name": "b3_spatial_refraction_haze",
-   "kind": "mesh",
-   "beat": "3",
-   "at": 1.76,
-   "life": 1.08,
-   "point": [
-    0.0,
-    2.9,
-    -14.0
-   ],
-   "shape": "sphere",
-   "material": "Glass",
-   "smooth": true,
-   "reflectance": 0.18,
-   "roughness": 0.28,
-   "haze": {
-    "scale": 1.14,
-    "strength": 0.4
-   },
-   "color": [
-    [
-     0.0,
-     "pale_cyan"
-    ],
-    [
-     0.5,
-     "seam_cyan"
-    ],
-    [
-     1.0,
-     "deep_indigo"
-    ]
-   ],
-   "scale": [
-    [
-     0.0,
-     [
-      1.6,
-      2.4,
-      1.6
-     ]
-    ],
-    [
-     0.28,
-     [
-      3.6,
-      5.4,
-      3.6
-     ]
-    ],
-    [
-     0.78,
-     [
-      4.0,
-      5.6,
-      4.0
-     ]
-    ],
-    [
-     1.0,
-     [
-      2.2,
-      3.8,
-      2.2
-     ]
-    ]
-   ],
-   "transparency": [
-    [
-     0.0,
-     0.98
-    ],
-    [
-     0.24,
-     0.95
-    ],
-    [
-     0.78,
-     0.96
+     0.48
     ],
     [
      1.0,
@@ -1609,7 +1840,7 @@
    "count": 5,
    "point": "arrival_ground",
    "orientation": "FacingCameraWorldUp",
-   "groundLift": 1.3,
+   "groundLift": 1.2,
    "texture": "flow_ink_mist_fb",
    "flipbook": {
     "layout": "4x4",
@@ -1620,38 +1851,38 @@
    "shape": {
     "type": "Box",
     "size": [
-     2.2,
-     3.6,
-     1.0
+     2.0,
+     3.4,
+     0.9
     ]
    },
    "speed": [
-    0.6,
-    1.8
+    0.5,
+    1.5
    ],
-   "spread": 26,
+   "spread": 24,
    "drag": 2.4,
    "acceleration": [
     0,
-    0.5,
-    1.0
+    0.45,
+    0.8
    ],
    "lifetime": [
-    0.58,
-    0.84
+    0.62,
+    0.9
    ],
    "size": [
     [
      0.0,
-     1.5
+     1.4
     ],
     [
      0.45,
-     3.0
+     2.8
     ],
     [
      1.0,
-     3.8
+     3.5
     ]
    ],
    "rotation": [
@@ -1679,127 +1910,131 @@
    "transparency": [
     [
      0.0,
-     0.78
+     0.8
     ],
     [
      0.24,
-     0.44
+     0.48
     ],
     [
      0.78,
-     0.76
+     0.78
     ],
     [
      1.0,
      1.0
     ]
    ],
-   "lightEmission": 0.12,
+   "lightEmission": 0.14,
    "brightness": 0.92
   },
   {
-   "name": "b4_quiet_seam_motes",
+   "name": "b4_resolving_seam_sparks",
    "kind": "sprite",
    "beat": "4",
-   "at": 1.92,
-   "for": 0.78,
-   "rate": 14,
+   "at": 2.16,
+   "for": 0.68,
+   "rate": 24,
    "point": [
     0.0,
     2.8,
-    -14.2
+    -14.45
    ],
-   "texture": "star",
+   "texture": "ember_spark_soft",
    "shape": {
     "type": "Box",
     "size": [
-     1.4,
-     3.6,
-     0.7
+     1.8,
+     3.8,
+     0.9
     ]
    },
    "speed": [
-    0.2,
-    0.8
+    0.3,
+    1.1
    ],
-   "spread": 24,
-   "drag": 2.4,
+   "spread": 28,
+   "drag": 2.2,
    "acceleration": [
     0,
-    0.4,
-    0
+    0.8,
+    0.25
    ],
    "lifetime": [
-    0.34,
-    0.52
+    0.36,
+    0.54
    ],
    "size": [
     [
      0.0,
-     0.12
+     0.18
     ],
     [
-     0.45,
-     0.28
+     0.42,
+     0.52
     ],
     [
      1.0,
-     0.05
+     0.08
     ]
    ],
    "rotation": [
-    0,
-    360
+    -20,
+    20
    ],
    "rotSpeed": [
-    -26,
-    26
+    -18,
+    18
    ],
    "color": [
     [
      0.0,
-     "pale_cyan"
+     "silver_mist"
     ],
     [
-     0.5,
-     "seam_cyan"
+     0.45,
+     "rose_sheen"
+    ],
+    [
+     0.82,
+     "crimson_silk"
     ],
     [
      1.0,
-     "rose_sheen"
+     "deep_plum"
     ]
    ],
    "transparency": [
     [
      0.0,
-     0.76
+     0.7
     ],
     [
-     0.25,
-     0.28
+     0.22,
+     0.14
     ],
     [
-     0.8,
-     0.66
+     0.78,
+     0.52
     ],
     [
      1.0,
      1.0
     ]
    ],
-   "lightEmission": 0.7,
-   "brightness": 0.96
+   "lightEmission": 0.85,
+   "brightness": 1.25
   },
   {
    "name": "b3_peel_cloth_key_light",
    "kind": "light",
    "beat": "3",
-   "at": 1.72,
-   "life": 1.52,
+   "at": 1.66,
+   "life": 1.68,
    "point": [
-    4.6,
-    6.2,
-    -10.0
+    3.2,
+    5.2,
+    -11.4
    ],
    "color": [
     [
@@ -1811,6 +2046,10 @@
      "rose_sheen"
     ],
     [
+     0.85,
+     "crimson_silk"
+    ],
+    [
      1.0,
      "deep_plum"
     ]
@@ -1818,19 +2057,19 @@
    "range": [
     [
      0.0,
-     16
+     11
     ],
     [
      0.24,
-     24
+     15
     ],
     [
-     0.75,
-     16
+     0.82,
+     13
     ],
     [
      1.0,
-     4
+     5
     ]
    ],
    "brightness": [
@@ -1840,11 +2079,11 @@
     ],
     [
      0.24,
-     2.8
+     3.3
     ],
     [
-     0.7,
-     1.4
+     0.82,
+     1.6
     ],
     [
      1.0,
@@ -1856,12 +2095,12 @@
    "name": "b3_arrival_seam_rim_light",
    "kind": "light",
    "beat": "3",
-   "at": 1.76,
-   "life": 1.5,
+   "at": 1.7,
+   "life": 1.64,
    "point": [
-    -4.4,
-    6.0,
-    -17.2
+    -3.0,
+    5.0,
+    -16.2
    ],
    "color": [
     [
@@ -1870,11 +2109,11 @@
     ],
     [
      0.45,
-     "pale_cyan"
+     "silver_mist"
     ],
     [
      0.82,
-     "seam_cyan"
+     "rose_sheen"
     ],
     [
      1.0,
@@ -1884,19 +2123,19 @@
    "range": [
     [
      0.0,
-     14
+     10
     ],
     [
      0.24,
-     22
-    ],
-    [
-     0.75,
      14
     ],
     [
+     0.82,
+     12
+    ],
+    [
      1.0,
-     4
+     5
     ]
    ],
    "brightness": [
@@ -1906,11 +2145,11 @@
     ],
     [
      0.24,
-     2.4
+     2.2
     ],
     [
-     0.7,
-     1.2
+     0.82,
+     1.3
     ],
     [
      1.0,

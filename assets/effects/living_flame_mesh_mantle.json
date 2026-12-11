@@ -10,32 +10,37 @@
  "hits": [
   1.08
  ],
- "about": "Living Flame Mesh Mantle (Stage 2 AAA Rebuild \u2014 medium 3.0s anime_sakuga 100% pure procedural VfxMesh aura, vfx_category: mesh_aura, ZERO explosions): Sculpted jagged curling shape='flame' mantle (pinch=0.36, jagged=0.48, curl=1.35, smooth=true, wobble + boil + echo + comp_flame_graph), curled/cupped shape='tongue' ribbons (curl=1.25, cup=0.45, comp_warp_map), 3D V-ridge shape='spikes' (curve=0.55, twist=0.9, cup=0.45), twin flame_lick_crown canonical shells, transparent >=0.94 Fresnel Glass haze refraction layers, torso corona starburst, 10% ember sprites, and spatial flame crackle sound.",
+ "about": "Living Flame Mesh Mantle (AAA Phase 2 Re-Forge \u2014 medium 3.0s anime_sakuga 100% pure procedural VfxMesh aura, vfx_category: mesh_aura, ZERO explosions, booth.actorAnim: flame_stance): Pure thermal fire palette (ivory core -> solar gold -> molten orange -> crimson flame -> warm soot, zero purple/green artifacts), tipFade/rootFade/fresnelFade across curled incandescent spikes, jagged curling shape='flame' (wobble + boil + echo + comp_flame_graph), cupped shape='tongue' ribbons (sakuga_flame_lick_fb), twin flame_lick_crown shells, transparent >=0.96 Fresnel Glass haze refraction layers, torso corona starburst, ember_spark_soft rising embers, and spatial crackle sound.",
  "palette": {
-  "ink_void": [
-   14,
-   8,
-   18
+  "soot_char": [
+   24,
+   10,
+   6
   ],
-  "crimson_core": [
-   168,
+  "deep_ember": [
+   128,
    22,
-   24
+   8
   ],
-  "vermilion": [
-   242,
-   76,
+  "crimson_flame": [
+   216,
+   42,
+   12
+  ],
+  "molten_orange": [
+   255,
+   114,
    22
   ],
-  "ember_gold": [
+  "solar_gold": [
    255,
-   182,
-   48
+   198,
+   56
   ],
-  "solar_ivory": [
+  "ivory_core": [
    255,
-   242,
-   198
+   246,
+   210
   ]
  },
  "points": {
@@ -74,6 +79,7 @@
  "booth": {
   "scene": "bare",
   "stage": "combat",
+  "actorAnim": "flame_stance",
   "sky": "night",
   "ground": "Basalt",
   "hideMarkers": true,
@@ -130,8 +136,8 @@
    "top": {
     "pos": [
      0.0,
-     20.5,
-     2.5
+     17.2,
+     2.2
     ],
     "look": [
      0.0,
@@ -148,10 +154,10 @@
    "kind": "highlight",
    "beat": "1",
    "at": 0.05,
-   "life": 2.82,
+   "life": 2.84,
    "target": "@body",
-   "fill": "crimson_core",
-   "outline": "ember_gold",
+   "fill": "deep_ember",
+   "outline": "solar_gold",
    "fillTransparency": [
     [
      0.0,
@@ -159,7 +165,7 @@
     ],
     [
      0.12,
-     0.76
+     0.74
     ],
     [
      0.82,
@@ -177,7 +183,7 @@
     ],
     [
      0.1,
-     0.16
+     0.14
     ],
     [
      0.84,
@@ -190,59 +196,64 @@
    ]
   },
   {
-   "name": "b1_ground_spikes_crown_toon",
+   "name": "b1_ground_spikes_crown_ember",
    "kind": "mesh",
    "beat": "1",
    "at": 0.06,
    "life": 2.74,
    "point": "feet",
    "shape": "spikes",
+   "smooth": true,
    "params": {
-    "count": 12,
-    "radius": 2.75,
-    "height": 3.2,
-    "width": 0.74,
-    "curve": 0.55,
-    "twist": 0.9,
-    "cup": 0.45
+    "count": 14,
+    "radius": 2.6,
+    "height": 3.0,
+    "width": 0.66,
+    "curve": 0.65,
+    "twist": 1.05,
+    "cup": 0.48
    },
-   "material": "SmoothPlastic",
-   "texture": "comp_flame_graph",
+   "material": "Neon",
+   "texture": "sakuga_flame_lick_fb",
    "surface": 1,
    "flipbook": {
     "layout": "4x4",
     "mode": "Loop",
-    "fps": 18
+    "fps": 20
    },
-   "toon": true,
-   "outline": "ink_void",
-   "outlineWidth": 0.06,
-   "glow": 0.0,
+   "tipFade": 0.5,
+   "rootFade": 0.36,
+   "fresnelFade": 0.45,
+   "glow": 0.82,
    "color": [
     [
      0.0,
-     "ink_void"
+     "deep_ember"
     ],
     [
-     0.22,
-     "crimson_core"
+     0.24,
+     "crimson_flame"
     ],
     [
-     0.75,
-     "ink_void"
+     0.64,
+     "molten_orange"
+    ],
+    [
+     0.88,
+     "crimson_flame"
     ],
     [
      1.0,
-     "ink_void"
+     "deep_ember"
     ]
    ],
    "spin": [
     0,
-    36,
+    38,
     0
    ],
    "wobble": [
-    0.14,
+    0.15,
     5,
     8
    ],
@@ -251,16 +262,16 @@
      0.0,
      [
       0.55,
-      0.25,
+      0.22,
       0.55
      ]
     ],
     [
      0.14,
      [
-      0.95,
-      0.72,
-      0.95
+      0.98,
+      0.74,
+      0.98
      ]
     ],
     [
@@ -272,7 +283,7 @@
      ]
     ],
     [
-     0.72,
+     0.74,
      [
       1.08,
       1.02,
@@ -282,24 +293,24 @@
     [
      1.0,
      [
-      0.35,
-      0.15,
-      0.35
+      0.38,
+      0.16,
+      0.38
      ]
     ]
    ],
    "transparency": [
     [
      0.0,
-     0.76
+     0.82
     ],
     [
      0.1,
-     0.08
+     0.14
     ],
     [
-     0.84,
-     0.18
+     0.82,
+     0.28
     ],
     [
      1.0,
@@ -308,52 +319,56 @@
    ]
   },
   {
-   "name": "b1_ground_spikes_crown_glow",
+   "name": "b1_ground_spikes_crown_gold",
    "kind": "mesh",
    "beat": "1",
    "at": 0.08,
    "life": 2.7,
    "point": "feet",
    "shape": "spikes",
+   "smooth": true,
    "params": {
-    "count": 10,
-    "radius": 2.25,
-    "height": 2.9,
-    "width": 0.6,
-    "curve": 0.62,
-    "twist": -0.95,
-    "cup": 0.48
+    "count": 12,
+    "radius": 2.15,
+    "height": 2.8,
+    "width": 0.54,
+    "curve": 0.7,
+    "twist": -1.1,
+    "cup": 0.5
    },
    "material": "Neon",
-   "texture": "comp_warp_map",
+   "texture": "comp_flame_graph",
    "surface": 1,
    "flipbook": {
     "layout": "4x4",
     "mode": "Loop",
     "fps": 20
    },
-   "glow": 0.86,
+   "tipFade": 0.46,
+   "rootFade": 0.32,
+   "fresnelFade": 0.4,
+   "glow": 0.88,
    "color": [
     [
      0.0,
-     "vermilion"
+     "molten_orange"
     ],
     [
      0.35,
-     "ember_gold"
+     "solar_gold"
     ],
     [
      0.75,
-     "crimson_core"
+     "crimson_flame"
     ],
     [
      1.0,
-     "ink_void"
+     "deep_ember"
     ]
    ],
    "spin": [
     0,
-    -54,
+    -56,
     0
    ],
    "wobble": [
@@ -366,24 +381,24 @@
      0.0,
      [
       0.5,
-      0.22,
+      0.2,
       0.5
      ]
     ],
     [
      0.14,
      [
-      0.9,
-      0.68,
-      0.9
+      0.92,
+      0.7,
+      0.92
      ]
     ],
     [
      0.38,
      [
-      1.2,
-      1.26,
-      1.2
+      1.18,
+      1.24,
+      1.18
      ]
     ],
     [
@@ -397,24 +412,24 @@
     [
      1.0,
      [
-      0.3,
-      0.12,
-      0.3
+      0.32,
+      0.14,
+      0.32
      ]
     ]
    ],
    "transparency": [
     [
      0.0,
-     0.8
+     0.82
     ],
     [
      0.12,
-     0.2
+     0.18
     ],
     [
      0.82,
-     0.3
+     0.32
     ],
     [
      1.0,
@@ -423,7 +438,7 @@
    ]
   },
   {
-   "name": "b1_flame_lick_crown_ink",
+   "name": "b1_flame_lick_crown_soot",
    "kind": "mesh",
    "beat": "1",
    "at": 0.1,
@@ -433,38 +448,38 @@
    "shape": "crown",
    "smooth": true,
    "material": "SmoothPlastic",
-   "texture": "comp_flame_graph",
+   "texture": "sakuga_flame_lick_fb",
    "surface": 1,
    "flipbook": {
     "layout": "4x4",
     "mode": "Loop",
     "fps": 18
    },
-   "toon": true,
-   "outline": "ink_void",
-   "outlineWidth": 0.055,
+   "tipFade": 0.46,
+   "rootFade": 0.34,
+   "fresnelFade": 0.48,
    "glow": 0.0,
    "color": [
     [
      0.0,
-     "crimson_core"
+     "soot_char"
     ],
     [
-     0.4,
-     "ink_void"
+     0.32,
+     "deep_ember"
     ],
     [
-     0.75,
-     "crimson_core"
+     0.7,
+     "soot_char"
     ],
     [
      1.0,
-     "ink_void"
+     "soot_char"
     ]
    ],
    "spin": [
     0,
-    -28,
+    -30,
     0
    ],
    "scale": [
@@ -479,33 +494,33 @@
     [
      0.14,
      [
-      2.6,
+      2.7,
       1.5,
-      2.6
+      2.7
      ]
     ],
     [
      0.38,
      [
-      4.1,
-      3.6,
-      4.1
+      4.2,
+      3.5,
+      4.2
      ]
     ],
     [
      0.72,
      [
-      3.6,
-      3.2,
-      3.6
+      3.7,
+      3.1,
+      3.7
      ]
     ],
     [
      1.0,
      [
-      1.4,
-      0.6,
-      1.4
+      1.5,
+      0.7,
+      1.5
      ]
     ]
    ],
@@ -516,11 +531,11 @@
     ],
     [
      0.1,
-     0.12
+     0.1
     ],
     [
-     0.82,
-     0.24
+     0.8,
+     0.28
     ],
     [
      1.0,
@@ -552,22 +567,24 @@
     "mode": "Loop",
     "fps": 18
    },
+   "tipFade": 0.45,
+   "fresnelFade": 0.35,
    "color": [
     [
      0.0,
-     "ember_gold"
+     "solar_gold"
     ],
     [
      0.38,
-     "solar_ivory"
+     "ivory_core"
     ],
     [
      0.72,
-     "vermilion"
+     "molten_orange"
     ],
     [
      1.0,
-     "crimson_core"
+     "crimson_flame"
     ]
    ],
    "spin": [
@@ -587,9 +604,9 @@
     [
      0.18,
      [
-      0.85,
-      0.85,
-      0.85
+      0.86,
+      0.86,
+      0.86
      ]
     ],
     [
@@ -654,7 +671,7 @@
    "kind": "mesh",
    "beat": "2",
    "at": 0.44,
-   "life": 2.26,
+   "life": 2.28,
    "point": "feet",
    "shell": "flame_lick_crown",
    "shape": "crown",
@@ -667,6 +684,9 @@
     "mode": "Loop",
     "fps": 22
    },
+   "tipFade": 0.42,
+   "rootFade": 0.28,
+   "fresnelFade": 0.36,
    "glow": 0.88,
    "rotate": [
     0,
@@ -681,19 +701,19 @@
    "color": [
     [
      0.0,
-     "ember_gold"
+     "solar_gold"
     ],
     [
      0.35,
-     "vermilion"
+     "molten_orange"
     ],
     [
      0.75,
-     "ember_gold"
+     "solar_gold"
     ],
     [
      1.0,
-     "crimson_core"
+     "crimson_flame"
     ]
    ],
    "scale": [
@@ -724,9 +744,9 @@
     [
      1.0,
      [
-      1.5,
-      0.8,
-      1.5
+      1.6,
+      0.9,
+      1.6
      ]
     ]
    ],
@@ -761,7 +781,7 @@
    "params": {
     "radius": 2.55,
     "height": 6.8,
-    "base": 0.62,
+    "base": 0.6,
     "tip": 0.06,
     "lobes": 7,
     "lobe": 0.28,
@@ -781,27 +801,30 @@
     "mode": "Loop",
     "fps": 20
    },
+   "tipFade": 0.44,
+   "rootFade": 0.3,
+   "fresnelFade": 0.36,
    "glow": 0.88,
    "color": [
     [
      0.0,
-     "ember_gold"
+     "ivory_core"
     ],
     [
-     0.32,
-     "vermilion"
+     0.26,
+     "solar_gold"
     ],
     [
-     0.65,
-     "ember_gold"
+     0.62,
+     "molten_orange"
     ],
     [
      0.88,
-     "crimson_core"
+     "crimson_flame"
     ],
     [
      1.0,
-     "ink_void"
+     "deep_ember"
     ]
    ],
    "spin": [
@@ -815,7 +838,7 @@
     8
    ],
    "boil": {
-    "texture": "comp_warp_map",
+    "texture": "sakuga_flame_lick_fb",
     "uvScroll": [
      0.35,
      -1.6
@@ -828,11 +851,11 @@
      ],
      [
       0.14,
-      0.38
+      0.34
      ],
      [
       0.82,
-      0.46
+      0.44
      ],
      [
       1.0,
@@ -908,17 +931,17 @@
    ]
   },
   {
-   "name": "b2_hero_flame_mantle_ink",
+   "name": "b2_hero_flame_mantle_soot",
    "kind": "mesh",
    "beat": "2",
    "at": 0.48,
-   "life": 2.28,
+   "life": 2.26,
    "point": "mantle_base",
    "shape": "flame",
    "smooth": true,
    "params": {
-    "radius": 2.45,
-    "height": 6.4,
+    "radius": 2.48,
+    "height": 6.3,
     "base": 0.48,
     "tip": 0.04,
     "lobes": 7,
@@ -932,33 +955,33 @@
     "seed": 11
    },
    "material": "SmoothPlastic",
-   "texture": "comp_flame_graph",
+   "texture": "sakuga_flame_lick_fb",
    "surface": 1,
    "flipbook": {
     "layout": "4x4",
     "mode": "Loop",
     "fps": 18
    },
-   "toon": true,
-   "outline": "ink_void",
-   "outlineWidth": 0.07,
+   "tipFade": 0.5,
+   "rootFade": 0.38,
+   "fresnelFade": 0.52,
    "glow": 0.0,
    "color": [
     [
      0.0,
-     "ink_void"
+     "soot_char"
     ],
     [
      0.35,
-     "crimson_core"
+     "deep_ember"
     ],
     [
      0.75,
-     "ink_void"
+     "soot_char"
     ],
     [
      1.0,
-     "ink_void"
+     "soot_char"
     ]
    ],
    "spin": [
@@ -1020,11 +1043,11 @@
     ],
     [
      0.14,
-     0.24
+     0.22
     ],
     [
      0.8,
-     0.34
+     0.36
     ],
     [
      1.0,
@@ -1065,18 +1088,20 @@
     "fps": 20
    },
    "roughness": 0.1,
+   "tipFade": 0.45,
+   "rootFade": 0.3,
    "color": [
     [
      0.0,
-     "ember_gold"
+     "crimson_flame"
     ],
     [
      0.5,
-     "vermilion"
+     "deep_ember"
     ],
     [
      1.0,
-     "crimson_core"
+     "soot_char"
     ]
    ],
    "spin": [
@@ -1142,11 +1167,11 @@
     ],
     [
      0.16,
-     0.95
+     0.96
     ],
     [
      0.8,
-     0.96
+     0.97
     ],
     [
      1.0,
@@ -1164,16 +1189,16 @@
    "shape": "tongue",
    "smooth": true,
    "params": {
-    "radius": 3.1,
+    "radius": 2.55,
     "height": 6.4,
     "arc": 64,
     "taper": 0.85,
-    "lean": 1.15,
+    "lean": 1.05,
     "curl": 1.25,
     "cup": 0.45
    },
    "material": "Neon",
-   "texture": "comp_warp_map",
+   "texture": "sakuga_flame_lick_fb",
    "surface": 1,
    "flipbook": {
     "layout": "4x4",
@@ -1181,23 +1206,26 @@
     "fps": 22
    },
    "edgeFade": 0.3,
-   "glow": 0.86,
+   "tipFade": 0.48,
+   "rootFade": 0.35,
+   "fresnelFade": 0.42,
+   "glow": 0.88,
    "color": [
     [
      0.0,
-     "vermilion"
+     "molten_orange"
     ],
     [
      0.3,
-     "ember_gold"
+     "solar_gold"
     ],
     [
      0.68,
-     "vermilion"
+     "molten_orange"
     ],
     [
      1.0,
-     "crimson_core"
+     "crimson_flame"
     ]
    ],
    "rotate": [
@@ -1264,7 +1292,7 @@
     ],
     [
      0.12,
-     0.18
+     0.16
     ],
     [
      0.8,
@@ -1286,16 +1314,16 @@
    "shape": "tongue",
    "smooth": true,
    "params": {
-    "radius": 3.55,
+    "radius": 2.85,
     "height": 5.8,
     "arc": 68,
     "taper": 0.86,
-    "lean": 1.25,
+    "lean": 1.1,
     "curl": -1.3,
     "cup": 0.45
    },
    "material": "Neon",
-   "texture": "comp_warp_map",
+   "texture": "comp_flame_graph",
    "surface": 1,
    "flipbook": {
     "layout": "4x4",
@@ -1303,23 +1331,26 @@
     "fps": 20
    },
    "edgeFade": 0.3,
-   "glow": 0.8,
+   "tipFade": 0.48,
+   "rootFade": 0.35,
+   "fresnelFade": 0.44,
+   "glow": 0.82,
    "color": [
     [
      0.0,
-     "crimson_core"
+     "crimson_flame"
     ],
     [
      0.4,
-     "vermilion"
+     "molten_orange"
     ],
     [
      0.8,
-     "crimson_core"
+     "crimson_flame"
     ],
     [
      1.0,
-     "ink_void"
+     "deep_ember"
     ]
    ],
    "rotate": [
@@ -1386,7 +1417,7 @@
     ],
     [
      0.12,
-     0.2
+     0.18
     ],
     [
      0.8,
@@ -1417,7 +1448,7 @@
     "cup": 0.45
    },
    "material": "Glass",
-   "texture": "comp_warp_map",
+   "texture": "sakuga_flame_lick_fb",
    "surface": 1,
    "flipbook": {
     "layout": "4x4",
@@ -1426,18 +1457,20 @@
    },
    "roughness": 0.12,
    "edgeFade": 0.3,
+   "tipFade": 0.45,
+   "rootFade": 0.3,
    "color": [
     [
      0.0,
-     "vermilion"
+     "molten_orange"
     ],
     [
      0.5,
-     "crimson_core"
+     "crimson_flame"
     ],
     [
      1.0,
-     "ink_void"
+     "deep_ember"
     ]
    ],
    "rotate": [
@@ -1508,11 +1541,11 @@
     ],
     [
      0.16,
-     0.95
+     0.96
     ],
     [
      0.8,
-     0.96
+     0.97
     ],
     [
      1.0,
@@ -1538,56 +1571,209 @@
    "kind": "light",
    "beat": "2",
    "at": 0.14,
-   "life": 2.66,
+   "life": 2.74,
    "point": "torso",
    "color": [
     [
      0.0,
-     "vermilion"
+     "molten_orange"
     ],
     [
      0.4,
-     "ember_gold"
+     "solar_gold"
     ],
     [
      0.8,
-     "vermilion"
+     "molten_orange"
     ],
     [
      1.0,
-     "crimson_core"
+     "crimson_flame"
     ]
    ],
    "range": [
     [
      0.0,
-     7
+     6
     ],
     [
      0.3,
-     11
+     9
     ],
     [
-     0.8,
-     10
+     0.82,
+     8
     ],
     [
      1.0,
-     4
+     3
     ]
    ],
    "brightness": [
     [
      0.0,
-     0.4
+     0.3
     ],
     [
      0.3,
-     1.25
+     0.95
     ],
     [
-     0.8,
-     1.05
+     0.82,
+     0.75
+    ],
+    [
+     1.0,
+     0.0
+    ]
+   ]
+  },
+  {
+   "name": "b2_thermal_soot_wisp_lit",
+   "kind": "sprite",
+   "beat": "2",
+   "at": 0.44,
+   "count": 2,
+   "point": "mantle_base",
+   "orientation": "FacingCameraWorldUp",
+   "groundLift": 2.4,
+   "texture": "real_diesel_smoke_fb",
+   "lit": {
+    "top": "real_diesel_smoke_fb_lit_top",
+    "left": "real_diesel_smoke_fb_lit_left",
+    "right": "real_diesel_smoke_fb_lit_right",
+    "back": "real_diesel_smoke_fb_lit_back",
+    "front": "real_diesel_smoke_fb_lit_front"
+   },
+   "flipbook": {
+    "layout": "4x4",
+    "mode": "OneShot",
+    "fps": 14
+   },
+   "lifetime": 2.15,
+   "speed": [
+    0.4,
+    1.1
+   ],
+   "spread": 32,
+   "drag": 2.0,
+   "acceleration": [
+    0.0,
+    1.8,
+    0.0
+   ],
+   "size": [
+    [
+     0.0,
+     4.6
+    ],
+    [
+     0.35,
+     9.0
+    ],
+    [
+     1.0,
+     10.6
+    ]
+   ],
+   "rotation": [
+    0,
+    360
+   ],
+   "rotSpeed": [
+    -14,
+    14
+   ],
+   "color": [
+    [
+     0.0,
+     "soot_char"
+    ],
+    [
+     0.65,
+     "soot_char"
+    ],
+    [
+     1.0,
+     "deep_ember"
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.56
+    ],
+    [
+     0.16,
+     0.24
+    ],
+    [
+     0.76,
+     0.64
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ],
+   "lightEmission": 0.0,
+   "lightInfluence": 0.12,
+   "brightness": 0.9
+  },
+  {
+   "name": "b2_thermal_iris_world",
+   "kind": "world",
+   "beat": "2",
+   "at": 0.44,
+   "life": 2.08,
+   "sun": [
+    [
+     0.0,
+     1.0
+    ],
+    [
+     0.18,
+     0.55
+    ],
+    [
+     0.78,
+     0.64
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ],
+   "ambient": [
+    [
+     0.0,
+     1.0
+    ],
+    [
+     0.18,
+     0.58
+    ],
+    [
+     0.78,
+     0.68
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ],
+   "exposure": [
+    [
+     0.0,
+     0.0
+    ],
+    [
+     0.18,
+     -0.18
+    ],
+    [
+     0.78,
+     -0.12
     ],
     [
      1.0,
@@ -1606,7 +1792,7 @@
    "smooth": true,
    "params": {
     "radius": 2.1,
-    "height": 6.6,
+    "height": 6.4,
     "base": 0.52,
     "tip": 0.04,
     "lobes": 5,
@@ -1627,23 +1813,26 @@
     "mode": "Loop",
     "fps": 22
    },
+   "tipFade": 0.46,
+   "rootFade": 0.3,
+   "fresnelFade": 0.36,
    "glow": 0.88,
    "color": [
     [
      0.0,
-     "solar_ivory"
+     "ivory_core"
     ],
     [
      0.25,
-     "ember_gold"
+     "solar_gold"
     ],
     [
      0.68,
-     "vermilion"
+     "molten_orange"
     ],
     [
      1.0,
-     "crimson_core"
+     "crimson_flame"
     ]
    ],
    "spin": [
@@ -1668,17 +1857,17 @@
     [
      0.24,
      [
-      1.14,
-      1.22,
-      1.14
+      1.12,
+      1.18,
+      1.12
      ]
     ],
     [
      0.68,
      [
-      1.04,
-      1.08,
-      1.04
+      1.02,
+      1.06,
+      1.02
      ]
     ],
     [
@@ -1697,7 +1886,7 @@
     ],
     [
      0.16,
-     0.22
+     0.2
     ],
     [
      0.78,
@@ -1719,16 +1908,16 @@
    "shape": "tongue",
    "smooth": true,
    "params": {
-    "radius": 4.2,
-    "height": 5.6,
+    "radius": 3.05,
+    "height": 5.4,
     "arc": 72,
     "taper": 0.84,
-    "lean": 1.35,
+    "lean": 1.1,
     "curl": 1.45,
     "cup": 0.5
    },
    "material": "ForceField",
-   "texture": "comp_warp_map",
+   "texture": "sakuga_flame_lick_fb",
    "surface": 1,
    "flipbook": {
     "layout": "4x4",
@@ -1736,22 +1925,25 @@
     "fps": 22
    },
    "edgeFade": 0.3,
+   "tipFade": 0.5,
+   "rootFade": 0.36,
+   "fresnelFade": 0.44,
    "color": [
     [
      0.0,
-     "ember_gold"
+     "solar_gold"
     ],
     [
      0.45,
-     "vermilion"
+     "molten_orange"
     ],
     [
      0.85,
-     "crimson_core"
+     "crimson_flame"
     ],
     [
      1.0,
-     "ink_void"
+     "deep_ember"
     ]
    ],
    "rotate": [
@@ -1781,17 +1973,17 @@
     [
      0.24,
      [
-      1.14,
-      1.18,
-      1.14
+      1.12,
+      1.16,
+      1.12
      ]
     ],
     [
      0.75,
      [
-      1.02,
       1.0,
-      1.02
+      0.98,
+      1.0
      ]
     ],
     [
@@ -1810,7 +2002,7 @@
     ],
     [
      0.16,
-     0.2
+     0.18
     ],
     [
      0.78,
@@ -1865,15 +2057,15 @@
     "color": [
      [
       0.0,
-      "solar_ivory"
+      "ivory_core"
      ],
      [
       0.5,
-      "ember_gold"
+      "solar_gold"
      ],
      [
       1.0,
-      "vermilion"
+      "molten_orange"
      ]
     ]
    }
@@ -1882,194 +2074,299 @@
    "name": "b4_rising_ember_sparks",
    "kind": "sprite",
    "beat": "4",
-   "at": 0.18,
-   "for": 2.1,
-   "rate": 24,
+   "at": 0.14,
+   "for": 2.14,
+   "rate": 32,
    "point": "mantle_base",
-   "texture": "star",
+   "texture": "ember_spark_soft",
    "shape": {
     "type": "Disc",
     "size": [
-     6.4,
+     6.2,
      0.6,
-     6.4
+     6.2
     ],
     "inOut": "Outward"
    },
    "speed": [
-    1.8,
-    4.6
+    2.0,
+    5.2
    ],
-   "drag": 1.4,
+   "drag": 1.3,
    "acceleration": [
     0.0,
-    4.5,
+    5.2,
     0.0
    ],
    "lifetime": [
-    0.42,
-    0.7
+    0.44,
+    0.68
    ],
-   "size": [
+   "orientation": "VelocityParallel",
+   "squash": [
     [
      0.0,
-     0.28
+     0.8
     ],
     [
      0.35,
-     0.54
-    ],
-    [
-     0.75,
-     0.26
+     1.4
     ],
     [
      1.0,
-     0.02
+     0.3
     ]
-   ],
-   "rotation": [
-    0,
-    360
-   ],
-   "rotSpeed": [
-    -55,
-    55
-   ],
-   "color": [
-    [
-     0.0,
-     "solar_ivory"
-    ],
-    [
-     0.32,
-     "ember_gold"
-    ],
-    [
-     0.7,
-     "vermilion"
-    ],
-    [
-     1.0,
-     "crimson_core"
-    ]
-   ],
-   "transparency": [
-    [
-     0.0,
-     0.45
-    ],
-    [
-     0.2,
-     0.1
-    ],
-    [
-     0.76,
-     0.44
-    ],
-    [
-     1.0,
-     1.0
-    ]
-   ],
-   "lightEmission": 0.9,
-   "brightness": 1.14
-  },
-  {
-   "name": "b4_taper_ash_flecks",
-   "kind": "sprite",
-   "beat": "4",
-   "at": 1.68,
-   "count": 28,
-   "point": "torso",
-   "texture": "spark",
-   "shape": {
-    "type": "Sphere",
-    "size": [
-     5.6,
-     6.0,
-     5.6
-    ],
-    "inOut": "Outward"
-   },
-   "speed": [
-    1.2,
-    3.6
-   ],
-   "drag": 1.8,
-   "acceleration": [
-    0.0,
-    3.2,
-    0.0
-   ],
-   "lifetime": [
-    0.72,
-    1.28
    ],
    "size": [
-    [
-     0.0,
-     0.26
-    ],
-    [
-     0.4,
-     0.44
-    ],
-    [
-     0.8,
-     0.22
-    ],
-    [
-     1.0,
-     0.02
-    ]
-   ],
-   "rotation": [
-    0,
-    360
-   ],
-   "rotSpeed": [
-    -60,
-    60
-   ],
-   "color": [
-    [
-     0.0,
-     "ember_gold"
-    ],
-    [
-     0.45,
-     "vermilion"
-    ],
-    [
-     0.8,
-     "crimson_core"
-    ],
-    [
-     1.0,
-     "ink_void"
-    ]
-   ],
-   "transparency": [
     [
      0.0,
      0.4
     ],
     [
-     0.2,
-     0.12
+     0.35,
+     0.72
+    ],
+    [
+     0.75,
+     0.38
+    ],
+    [
+     1.0,
+     0.04
+    ]
+   ],
+   "color": [
+    [
+     0.0,
+     "ivory_core"
+    ],
+    [
+     0.3,
+     "solar_gold"
+    ],
+    [
+     0.7,
+     "molten_orange"
+    ],
+    [
+     1.0,
+     "crimson_flame"
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.35
+    ],
+    [
+     0.18,
+     0.06
     ],
     [
      0.76,
-     0.46
+     0.38
     ],
     [
      1.0,
      1.0
     ]
    ],
-   "lightEmission": 0.75,
-   "brightness": 1.1
+   "lightEmission": 0.92,
+   "brightness": 1.18
+  },
+  {
+   "name": "b4_residual_ember_drift",
+   "kind": "sprite",
+   "beat": "4",
+   "at": 2.12,
+   "for": 0.56,
+   "rate": 52,
+   "point": "torso",
+   "texture": "ember_spark_soft",
+   "shape": {
+    "type": "Sphere",
+    "size": [
+     5.4,
+     5.8,
+     5.4
+    ],
+    "inOut": "Outward"
+   },
+   "speed": [
+    1.4,
+    4.2
+   ],
+   "drag": 1.6,
+   "acceleration": [
+    0.0,
+    4.0,
+    0.0
+   ],
+   "lifetime": [
+    0.24,
+    0.3
+   ],
+   "orientation": "VelocityParallel",
+   "squash": [
+    [
+     0.0,
+     0.9
+    ],
+    [
+     0.4,
+     1.3
+    ],
+    [
+     1.0,
+     0.3
+    ]
+   ],
+   "size": [
+    [
+     0.0,
+     0.42
+    ],
+    [
+     0.35,
+     0.76
+    ],
+    [
+     0.75,
+     0.42
+    ],
+    [
+     1.0,
+     0.04
+    ]
+   ],
+   "color": [
+    [
+     0.0,
+     "ivory_core"
+    ],
+    [
+     0.35,
+     "solar_gold"
+    ],
+    [
+     0.72,
+     "molten_orange"
+    ],
+    [
+     1.0,
+     "crimson_flame"
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.3
+    ],
+    [
+     0.18,
+     0.05
+    ],
+    [
+     0.78,
+     0.36
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ],
+   "lightEmission": 0.92,
+   "brightness": 1.2
+  },
+  {
+   "name": "b4_dying_ember_crown",
+   "kind": "mesh",
+   "beat": "4",
+   "at": 2.28,
+   "life": 0.68,
+   "point": "feet",
+   "shell": "flame_lick_crown",
+   "shape": "crown",
+   "smooth": true,
+   "material": "Neon",
+   "texture": "sakuga_flame_lick_fb",
+   "surface": 1,
+   "flipbook": {
+    "layout": "4x4",
+    "mode": "Loop",
+    "fps": 18
+   },
+   "tipFade": 0.55,
+   "rootFade": 0.4,
+   "fresnelFade": 0.55,
+   "glow": 0.85,
+   "spin": [
+    0,
+    34,
+    0
+   ],
+   "color": [
+    [
+     0.0,
+     "solar_gold"
+    ],
+    [
+     0.45,
+     "molten_orange"
+    ],
+    [
+     0.85,
+     "crimson_flame"
+    ],
+    [
+     1.0,
+     "deep_ember"
+    ]
+   ],
+   "scale": [
+    [
+     0.0,
+     [
+      2.6,
+      1.8,
+      2.6
+     ]
+    ],
+    [
+     0.35,
+     [
+      2.2,
+      1.4,
+      2.2
+     ]
+    ],
+    [
+     1.0,
+     [
+      1.0,
+      0.4,
+      1.0
+     ]
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.68
+    ],
+    [
+     0.24,
+     0.24
+    ],
+    [
+     0.78,
+     0.62
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ]
   }
  ]
 }
