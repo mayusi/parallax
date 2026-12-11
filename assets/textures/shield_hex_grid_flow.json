@@ -1,0 +1,17 @@
+{
+  "engine": "procedural",
+  "recipe": "expanded_bakers",
+  "family": "shield",
+  "generator": "kit/vfx/expanded_bakers.py",
+  "frames": 1,
+  "grid": 1,
+  "cell": 1024,
+  "size": [
+    1024,
+    1024
+  ],
+  "mode": "Static",
+  "tiling": true,
+  "tiling_axes": "xy",
+  "about": "H+V seamless translucent cyan-gold hexagonal honeycomb energy matrix with glowing node junctions and dark negative-space cell interiors"
+}

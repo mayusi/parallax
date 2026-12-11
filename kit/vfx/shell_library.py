@@ -1353,6 +1353,185 @@ def _build_crescent_slash_blade() -> ShellGeo:
     return g
 
 
+def _hex_radius(ang: float) -> float:
+    """Exact regular hexagon radius at polar angle `ang` (point-top oriented, flat sides vertical)."""
+    sector = math.pi / 3.0
+    # Shift by pi/2 so hex vertices sit cleanly at top (+Y) and bottom (-Y)
+    a = ((ang - math.pi * 0.5) % sector) - sector * 0.5
+    # Slight smooth corner rounding keeps bevel normals ultra-clean without losing sharp hex silhouette
+    return math.cos(math.pi / 6.0) / max(math.cos(a * 0.96), 0.2)
+
+
+def _build_hex_aegis_buckler() -> ShellGeo:
+    """Curved convex/concave hexagonal energy shield buckler (~2.4W x 2.6H) with beveled glowing rim ring & planar UV."""
+    g = ShellGeo()
+    cols, rows = 36, 10
+    scale_x, scale_y = 1.18, 1.28
+
+    # 1. Main curved hexagonal shield face with planar [0,1] UV for hex grids & concentric ripple impacts
+    def face_pos(u: float, v: float) -> tuple[float, float, float]:
+        ang = u * TAU
+        rn = 0.035 + 0.965 * v  # non-zero center aperture -> 0 degenerate tris
+        hr = _hex_radius(ang) * rn
+        x = math.cos(ang) * hr * scale_x
+        y = math.sin(ang) * hr * scale_y
+        # Smooth convex buckler dome bulging forward (-Z)
+        z = -0.34 * (1.0 - rn * rn)
+        return (x, y, z)
+
+    def face_uv(u: float, v: float) -> tuple[float, float]:
+        ang = u * TAU
+        rn = 0.035 + 0.965 * v
+        hr = _hex_radius(ang) * rn
+        ux = 0.5 + math.cos(ang) * hr * 0.46
+        vy = 0.5 + math.sin(ang) * hr * 0.46
+        return (max(0.0, min(1.0, ux)), max(0.0, min(1.0, vy)))
+
+    g.add_grid(cols, rows, face_pos, face_uv)
+
+    # 2. Sculpted beveled outer hex rim frame (catches bright golden-cyan edge rim highlights!)
+    rim_prof = (
+        (0.93, -0.02),
+        (0.97, -0.10),
+        (1.03, -0.09),
+        (1.06, 0.02),
+        (0.98, 0.05),
+    )
+    n_rp = len(rim_prof) - 1
+
+    def rim_pos(u: float, v: float) -> tuple[float, float, float]:
+        ang = u * TAU
+        s = v * n_rp
+        idx = min(int(s), n_rp - 1)
+        f = s - idx
+        rn = rim_prof[idx][0] + (rim_prof[idx + 1][0] - rim_prof[idx][0]) * f
+        dz = rim_prof[idx][1] + (rim_prof[idx + 1][1] - rim_prof[idx][1]) * f
+        hr = _hex_radius(ang) * rn
+        x = math.cos(ang) * hr * scale_x
+        y = math.sin(ang) * hr * scale_y
+        z = -0.34 * max(0.0, 1.0 - min(rn, 1.0) ** 2) + dz
+        return (x, y, z)
+
+    g.add_grid(cols, n_rp, rim_pos)
+    return g
+
+
+def _build_lotus_petal_bloom() -> ShellGeo:
+    """Unfurling botanical lotus crown: 2 staggered rings of 8 gracefully curved sculptural lotus petals, v=0..1 base-to-tip."""
+    g = ShellGeo()
+    rings = (
+        # (count, phase, base_r, height, lean_out, max_w, curl_tip)
+        (8, 0.0, 0.34, 1.48, 0.68, 0.44, 0.14),          # Inner upright cupping petals
+        (8, math.pi / 8.0, 0.42, 1.18, 1.16, 0.50, 0.22),  # Outer lush unfurled petals
+    )
+    for count, phase, base_r, height, lean_out, max_w, curl_tip in rings:
+        for k in range(count):
+            ang = k * (TAU / count) + phase
+            ca, sa = math.cos(ang), math.sin(ang)
+            tx, tz = -sa, ca
+
+            def petal_pos(
+                u: float,
+                v: float,
+                _ca=ca,
+                _sa=sa,
+                _tx=tx,
+                _tz=tz,
+                _br=base_r,
+                _h=height,
+                _lo=lean_out,
+                _mw=max_w,
+                _ct=curl_tip,
+            ) -> tuple[float, float, float]:
+                # v runs base (0) -> pointed petal tip (1); u runs across petal width (-1..1)
+                s = (u - 0.5) * 2.0
+                # Iconic lotus petal teardrop outline: narrow stem base -> lush mid-belly (v~0.48) -> graceful pointed tip
+                w_prof = max(0.018, (math.sin(math.pi * (v ** 0.78)) ** 0.82) * (1.0 - 0.15 * v))
+                half_w = s * (_mw * 0.5) * w_prof
+                # Concave spoon cupping across petal width (curves inward along center spine!)
+                cup_r = (1.0 - s * s) * 0.14 * math.sin(v * math.pi)
+                # Graceful outward botanical arch + slight outward tip curl
+                r_out = _br + _lo * (v ** 1.25) + _ct * (v ** 3.2) - cup_r
+                y = _h * (v ** 0.88) - 0.16 * _ct * (v ** 3.5)
+                px = _ca * r_out + _tx * half_w
+                pz = _sa * r_out + _tz * half_w
+                return (px, max(0.0, y), pz)
+
+            g.add_grid(6, 12, petal_pos)
+    return g
+
+
+def _build_glacial_crystal_cluster() -> ShellGeo:
+    """Asymmetric cluster of 7 razor-faceted hexagonal glacial ice spires erupting upward at varied lean angles & heights."""
+    g = ShellGeo()
+    # (offset_x, offset_z, height, radius, lean_ang_rad, lean_tilt_rad, twist_rad)
+    spires = (
+        (0.00, 0.00, 2.68, 0.42, 0.45, 0.12, 0.10),   # Hero central spire
+        (0.36, -0.18, 2.05, 0.33, 0.35, 0.30, 0.42),  # Mid-front-right
+        (-0.38, -0.14, 1.92, 0.31, 2.75, 0.34, 0.85),  # Mid-front-left
+        (0.06, 0.40, 1.78, 0.30, 1.52, 0.36, 0.25),   # Mid-back
+        (0.54, 0.26, 1.34, 0.24, 0.85, 0.56, 0.60),   # Outer shard 1
+        (-0.52, 0.28, 1.22, 0.23, 2.38, 0.60, 1.05),  # Outer shard 2
+        (-0.08, -0.46, 1.06, 0.22, -1.65, 0.64, 0.30),  # Outer shard 3
+    )
+    # Hexagonal prism shaft + beveled crystal crown shoulder -> sharp pyramidal tip
+    profile = (
+        (0.00, 1.00),
+        (0.35, 1.06),
+        (0.72, 0.96),
+        (0.86, 0.62),
+        (0.95, 0.24),
+        (1.00, 0.045),  # non-zero apex -> 0 degenerate tris
+    )
+    n_p = len(profile) - 1
+
+    for ox, oz, height, rad, lean_ang, tilt, twist in spires:
+        la_x, la_z = math.cos(lean_ang), math.sin(lean_ang)
+        ct, st = math.cos(tilt), math.sin(tilt)
+        # Orthonormal frame tilted along (la_x, la_z) by `tilt`
+        up_x, up_y, up_z = la_x * st, ct, la_z * st
+        # Right & forward axes perpendicular to tilted crystal spine
+        r1_x, r1_y, r1_z = la_x * ct, -st, la_z * ct
+        r2_x, r2_y, r2_z = -la_z, 0.0, la_x
+
+        def spire_pos(
+            u: float,
+            v: float,
+            _ox=ox,
+            _oz=oz,
+            _h=height,
+            _rad=rad,
+            _tw=twist,
+            _ux=up_x,
+            _uy=up_y,
+            _uz=up_z,
+            _r1x=r1_x,
+            _r1y=r1_y,
+            _r1z=r1_z,
+            _r2x=r2_x,
+            _r2y=r2_y,
+            _r2z=r2_z,
+        ) -> tuple[float, float, float]:
+            ang = u * TAU + _tw
+            s = v * n_p
+            idx = min(int(s), n_p - 1)
+            f = s - idx
+            h_f = profile[idx][0] + (profile[idx + 1][0] - profile[idx][0]) * f
+            r_f = profile[idx][1] + (profile[idx + 1][1] - profile[idx][1]) * f
+            # Slight asymmetric crystal facet elongation for natural mineral realism
+            rr = _rad * r_f * (1.0 + 0.08 * math.cos(2.0 * ang))
+            ca, sa = math.cos(ang), math.sin(ang)
+            dist_h = h_f * _h
+            px = _ox + _ux * dist_h + (_r1x * ca + _r2x * sa) * rr
+            py = max(0.0, _uy * dist_h + (_r1y * ca + _r2y * sa) * rr)
+            pz = _oz + _uz * dist_h + (_r1z * ca + _r2z * sa) * rr
+            return (px, py, pz)
+
+        # 6 columns = crisp faceted hexagonal crystal prism!
+        g.add_grid(6, n_p, spire_pos)
+    return g
+
+
 SHELL_DEFS: dict[str, dict[str, Any]] = {
     "slash_crescent": {"builder": _build_slash_crescent, "pivot": "center", "uvScrollAxis": "u"},
     "slash_double_arc": {"builder": _build_slash_double_arc, "pivot": "center", "uvScrollAxis": "u"},
@@ -1389,6 +1568,9 @@ SHELL_DEFS: dict[str, dict[str, Any]] = {
     "water_splash_crown": {"builder": _build_water_splash_crown, "pivot": "base", "uvScrollAxis": "v"},
     "vortex_lance_helix": {"builder": _build_vortex_lance_helix, "pivot": "base", "uvScrollAxis": "u"},
     "crescent_slash_blade": {"builder": _build_crescent_slash_blade, "pivot": "center", "uvScrollAxis": "u"},
+    "hex_aegis_buckler": {"builder": _build_hex_aegis_buckler, "pivot": "center", "uvScrollAxis": "none"},
+    "lotus_petal_bloom": {"builder": _build_lotus_petal_bloom, "pivot": "base", "uvScrollAxis": "v"},
+    "glacial_crystal_cluster": {"builder": _build_glacial_crystal_cluster, "pivot": "base", "uvScrollAxis": "v"},
 }
 
 

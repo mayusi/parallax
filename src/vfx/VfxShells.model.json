@@ -841,6 +841,78 @@
         "UvScrollAxis": "u",
         "Triangles": 1920
       }
+    },
+    {
+      "Name": "hex_aegis_buckler",
+      "ClassName": "MeshPart",
+      "Properties": {
+        "Anchored": true,
+        "CanCollide": false,
+        "CanQuery": false,
+        "CanTouch": false,
+        "CastShadow": false,
+        "Massless": true,
+        "MeshId": "",
+        "Size": [
+          2.1664,
+          2.6818,
+          0.3761
+        ],
+        "DoubleSided": true
+      },
+      "Attributes": {
+        "Pivot": "center",
+        "UvScrollAxis": "none",
+        "Triangles": 2016
+      }
+    },
+    {
+      "Name": "lotus_petal_bloom",
+      "ClassName": "MeshPart",
+      "Properties": {
+        "Anchored": true,
+        "CanCollide": false,
+        "CanQuery": false,
+        "CanTouch": false,
+        "CastShadow": false,
+        "Massless": true,
+        "MeshId": "",
+        "Size": [
+          3.3294,
+          1.4576,
+          3.3294
+        ],
+        "DoubleSided": true
+      },
+      "Attributes": {
+        "Pivot": "base",
+        "UvScrollAxis": "v",
+        "Triangles": 4608
+      }
+    },
+    {
+      "Name": "glacial_crystal_cluster",
+      "ClassName": "MeshPart",
+      "Properties": {
+        "Anchored": true,
+        "CanCollide": false,
+        "CanQuery": false,
+        "CanTouch": false,
+        "CastShadow": false,
+        "Massless": true,
+        "MeshId": "",
+        "Size": [
+          2.1502,
+          2.6632,
+          2.2511
+        ],
+        "DoubleSided": true
+      },
+      "Attributes": {
+        "Pivot": "base",
+        "UvScrollAxis": "v",
+        "Triangles": 840
+      }
     }
   ]
 }

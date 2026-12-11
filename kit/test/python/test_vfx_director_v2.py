@@ -698,5 +698,117 @@ class TestDirectorV4RulesAndCritique(unittest.TestCase):
             shutil.rmtree(tmp, ignore_errors=True)
 
 
+class TestCleanResetFamiliesAndRecipes(unittest.TestCase):
+    def test_all_9_clean_reset_recipe_builders_are_restrained_and_director_clean(self):
+        recipes_mod = _load_mod("vfx_recipes_clean_reset", os.path.join(ROOT, "kit", "vfx", "recipes.py"))
+        expected_builders = (
+            ("shader_looks", "shader_phase_veil"),
+            ("water_liquid", "ocean_wave_arc"),
+            ("mesh_silhouettes", "sculpted_vortex_lance"),
+            ("anime_sakuga", "sakuga_ink_slash"),
+            ("trails_character", "blade_combo_trail"),
+            ("physics_daylight_pbr", "daylight_kinetic_shatter"),
+            ("shield_parry", "aegis_hex_shield"),
+            ("healing_support", "lotus_heal_sanctuary"),
+            ("ice_crystallization", "glacial_spire_freeze"),
+        )
+        self.assertEqual(set(recipes_mod.CLEAN_RESET_FAMILY_BUILDERS.keys()), {fid for fid, _ in expected_builders})
+
+        tmp = tempfile.mkdtemp(prefix="recipes_clean_reset_")
+        try:
+            for fid, fn_name in expected_builders:
+                fn = getattr(recipes_mod, fn_name)
+                preset = fn()
+                self.assertEqual(preset["version"], 3)
+                self.assertLessEqual(len(preset["layers"]), 22, f"{fn_name} exceeded 22 layers")
+                self.assertGreaterEqual(len(preset["layers"]), 4, f"{fn_name} too sparse")
+                self.assertEqual(preset["meta"]["clean_reset_family"], fid)
+                self.assertGreaterEqual(len(preset["meta"]["visual_read"]), 15)
+                self.assertNotIn('"erode"', json.dumps(preset))
+
+                # Every textured mesh carries surface: 1
+                for l in preset["layers"]:
+                    if l.get("kind") == "mesh" and l.get("texture"):
+                        self.assertEqual(l.get("surface"), 1, f"{fn_name}.{l.get('name')} missing surface: 1")
+
+                # layers_only=True returns exact layer list
+                layers_only = fn(layers_only=True)
+                self.assertIsInstance(layers_only, list)
+                self.assertEqual(len(layers_only), len(preset["layers"]))
+
+                # Zero Director v4 hard or v4_warn findings!
+                p_path = os.path.join(tmp, f"{fn_name}.json")
+                with open(p_path, "w", encoding="utf-8") as fh:
+                    json.dump(preset, fh)
+                _p, hard, v4_warn = director.lint_all(p_path)
+                self.assertEqual(hard, [], f"{fn_name} failed hard lint: {hard}")
+                self.assertEqual(v4_warn, [], f"{fn_name} failed v4 lint: {v4_warn}")
+
+                # Zero parity_gate problems/warnings (ignoring targetAnim if parity_spec is updated concurrently)
+                chk = parity_gate.check_preset(preset)
+                self.assertEqual(chk["problems"], [], f"{fn_name} failed parity_gate: {chk}")
+                self.assertEqual(chk["warnings"], [], f"{fn_name} had parity_gate warnings: {chk}")
+
+            # Verify duel targetAnim defaults on Shield & Ice builders
+            aegis = recipes_mod.aegis_hex_shield()
+            self.assertEqual(aegis["booth"]["stage"], "duel")
+            self.assertEqual(aegis["booth"]["targetAnim"], "guard_brace")
+            self.assertEqual(len(aegis["booth"]["targetAnimTimes"]), 4)
+            frost = recipes_mod.glacial_spire_freeze()
+            self.assertEqual(frost["booth"]["stage"], "duel")
+            self.assertEqual(frost["booth"]["targetAnim"], "hit_stagger")
+            self.assertEqual(len(frost["booth"]["targetAnimTimes"]), 4)
+        finally:
+            shutil.rmtree(tmp, ignore_errors=True)
+
+    def test_director_families_cli_and_suggest_integration(self):
+        proc = subprocess.run(
+            [sys.executable, DIRECTOR_PY, "families"],
+            cwd=ROOT,
+            capture_output=True,
+            text=True,
+            timeout=60,
+            check=False,
+        )
+        self.assertEqual(proc.returncode, 0, proc.stderr or proc.stdout)
+        data = json.loads(proc.stdout.strip().splitlines()[-1])
+        self.assertEqual(data["status"], "pass")
+        self.assertEqual(data["total_families"], 9)
+        by_id = {f["id"]: f for f in data["families"]}
+        for fid in (
+            "shader_looks",
+            "water_liquid",
+            "mesh_silhouettes",
+            "anime_sakuga",
+            "trails_character",
+            "physics_daylight_pbr",
+            "shield_parry",
+            "healing_support",
+            "ice_crystallization",
+        ):
+            self.assertIn(fid, by_id)
+            self.assertTrue(by_id[fid]["recipe_builder"])
+            self.assertTrue(by_id[fid]["bakers"])
+        # Core 6 families already have restrained showcases in assets/effects/
+        for fid in ("shader_looks", "water_liquid", "mesh_silhouettes", "anime_sakuga", "trails_character", "physics_daylight_pbr"):
+            self.assertEqual(by_id[fid]["status"], "covered", by_id[fid])
+            self.assertTrue(by_id[fid]["restrained_showcases"], by_id[fid])
+
+        # Verify suggest also surfaces clean_reset_families & missing_restrained_families
+        proc_s = subprocess.run(
+            [sys.executable, DIRECTOR_PY, "suggest", "--count", "3"],
+            cwd=ROOT,
+            capture_output=True,
+            text=True,
+            timeout=60,
+            check=False,
+        )
+        self.assertEqual(proc_s.returncode, 0, proc_s.stderr or proc_s.stdout)
+        s_data = json.loads(proc_s.stdout.strip().splitlines()[-1])
+        self.assertIn("clean_reset_families", s_data)
+        self.assertIn("missing_restrained_families", s_data)
+        self.assertEqual(len(s_data["clean_reset_families"]), 9)
+
+
 if __name__ == "__main__":
     unittest.main()

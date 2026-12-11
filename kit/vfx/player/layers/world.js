@@ -687,6 +687,7 @@ export function buildStageSilhouettes(player, stageMode) {
   const booth = (player.preset || {}).booth || {};
   const tgt = Array.isArray(booth.targetPos) && booth.targetPos.length === 3 ? booth.targetPos : [0, 0, -14];
   const actorAnim = typeof booth.actorAnim === "string" && booth.actorAnim !== "none" ? booth.actorAnim : null;
+  const targetAnim = typeof booth.targetAnim === "string" && booth.targetAnim !== "none" ? booth.targetAnim : null;
   const defaultTimesMap = {
     stealth_cloak: [0.35, 1.05, 1.85, 2.25],
     blade_draw: [0.25, 0.45, 1.05, 1.55],
@@ -697,6 +698,15 @@ export function buildStageSilhouettes(player, stageMode) {
   const defaultTimes = defaultTimesMap[actorAnim] || [0.72, 0.94, 1.72, 2.02];
   const animTimes = Array.isArray(booth.animTimes) && booth.animTimes.length === 4 && booth.animTimes.every((x) => typeof x === "number" && Number.isFinite(x))
     ? booth.animTimes.slice() : defaultTimes;
+  const defaultTargetTimesMap = {
+    guard_brace: [0.15, 0.55, 1.35, 1.90],
+    hit_stagger: [0.35, 0.70, 1.45, 1.95],
+    knockback_slide: [0.30, 0.65, 1.35, 1.90],
+    shatter_recoil: [0.30, 0.70, 1.40, 1.95],
+  };
+  const defaultTargetTimes = defaultTargetTimesMap[targetAnim] || [0.30, 0.65, 1.35, 1.90];
+  const targetAnimTimes = Array.isArray(booth.targetAnimTimes) && booth.targetAnimTimes.length === 4 && booth.targetAnimTimes.every((x) => typeof x === "number" && Number.isFinite(x))
+    ? booth.targetAnimTimes.slice() : defaultTargetTimes;
   const casterYaw = stageMode === "duel" ? Math.atan2(-tgt[0], -tgt[2]) : 0;
   const showKatana = actorAnim === "blade_draw" || actorAnim === "blade_combo";
   const caster = makeRig([0, 0, 0], casterYaw, 0x1e222e, stageMode === "colossal_scale", showKatana);
@@ -705,7 +715,7 @@ export function buildStageSilhouettes(player, stageMode) {
   }
   let target = null;
   let wall = null;
-  if ((stageMode === "duel" || actorAnim === "spin_lock") && actorAnim !== "sandwich_vanish") {
+  if ((stageMode === "duel" || actorAnim === "spin_lock" || targetAnim != null) && actorAnim !== "sandwich_vanish") {
     target = makeRig(tgt, Math.atan2(tgt[0], tgt[2]), 0x2b1f26, false);
     if (!player.victim) player.victim = target;
     player.sceneAnchors = player.sceneAnchors || {};
@@ -735,13 +745,13 @@ export function buildStageSilhouettes(player, stageMode) {
     player.sceneAnchors = player.sceneAnchors || {};
     if (!player.sceneAnchors.wall) player.sceneAnchors.wall = new THREE.Vector3(0, 3.2, -18.0);
   }
-  player.stageSilhouettes = { mode: stageMode, caster, target, wall, actorAnim, animTimes, targetPos: tgt.slice(), casterYaw };
+  player.stageSilhouettes = { mode: stageMode, caster, target, wall, actorAnim, animTimes, targetAnim, targetAnimTimes, targetPos: tgt.slice(), casterYaw };
   return player.stageSilhouettes;
 }
 
 export function updateStageSilhouettes(player, t) {
   const st = player && player.stageSilhouettes;
-  if (!st || !st.actorAnim) return;
+  if (!st || (!st.actorAnim && !st.targetAnim)) return;
   const tgt = st.targetPos || [0, 0, -14];
   const setRigOpacity = (g, op) => {
     const r = g && g.userData && g.userData.rig;
@@ -1059,5 +1069,118 @@ export function updateStageSilhouettes(player, t) {
       opp.rotation.set(0, baseYaw + (3.15 - 1.50) * 18.0, 0);
     }
     opp.updateMatrixWorld(true);
+  }
+
+  // Independent Duel Target Reaction Animations (`booth.targetAnim` & `booth.targetAnimTimes`)
+  if (st.targetAnim && st.target && st.actorAnim !== "spin_lock") {
+    const opp = st.target, r = opp.userData && opp.userData.rig;
+    if (r) {
+      const baseYaw = Math.atan2(tgt[0], tgt[2]);
+      const distXZ = Math.hypot(tgt[0], tgt[2]);
+      const awayX = distXZ > 1e-4 ? tgt[0] / distXZ : 0;
+      const awayZ = distXZ > 1e-4 ? tgt[2] / distXZ : -1;
+      const [t0, t1, t2, t3] = st.targetAnimTimes || [0.30, 0.65, 1.35, 1.90];
+      opp.visible = true; setRigOpacity(opp, 1); opp.scale.set(1, 1, 1);
+      let back = 0, crouch = 0, ubRx = 0, ubRy = 0, aLx = 0.18, aLz = 0.12, aRx = 0.18, aRz = -0.12, legAng = 0.06;
+
+      if (st.targetAnim === "guard_brace") {
+        if (t < t0) {
+          const s = ss(t / Math.max(0.02, t0));
+          crouch = 0.14 * s; ubRx = -0.14 * s; legAng = 0.06 + 0.18 * s;
+          aLx = lerp(0.18, 1.38, s); aLz = lerp(0.12, -0.58, s);
+          aRx = lerp(0.18, 1.38, s); aRz = lerp(-0.12, 0.58, s);
+        } else if (t < t1) {
+          const k = Math.min(1, Math.max(0, (t - t0) / Math.max(0.02, t1 - t0)));
+          const hit = Math.pow(k, 3); // crisp recoil right as bolt strikes buckler at t1
+          back = 0.35 * hit; crouch = 0.14 + 0.08 * hit;
+          ubRx = lerp(-0.14, 0.10, hit); legAng = 0.24 + 0.12 * hit;
+          aLx = 1.38 + 0.08 * hit; aLz = -0.58;
+          aRx = 1.38 + 0.08 * hit; aRz = 0.58;
+        } else if (t < t2) {
+          const s = ss((t - t1) / Math.max(0.05, t2 - t1));
+          back = lerp(0.35, 0.28, s); crouch = lerp(0.22, 0.16, s);
+          ubRx = lerp(0.10, -0.10, s); legAng = lerp(0.36, 0.24, s);
+          aLx = 1.40; aLz = -0.56; aRx = 1.40; aRz = 0.56;
+        } else if (t < t3) {
+          const s = ss((t - t2) / Math.max(0.02, t3 - t2));
+          back = lerp(0.28, 0, s); crouch = lerp(0.16, 0, s);
+          ubRx = lerp(-0.10, 0, s); legAng = lerp(0.24, 0.06, s);
+          aLx = lerp(1.40, 0.18, s); aLz = lerp(-0.56, 0.12, s);
+          aRx = lerp(1.40, 0.18, s); aRz = lerp(0.56, -0.12, s);
+        }
+      } else if (st.targetAnim === "hit_stagger") {
+        if (t < t0) {
+          // Alert neutral at tgt
+        } else if (t < t1) {
+          const k = Math.min(1, Math.max(0, (t - t0) / Math.max(0.02, t1 - t0)));
+          const s = 1 - Math.pow(1 - k, 3);
+          back = 0.55 * s; crouch = 0.12 * s; ubRx = 0.44 * s; ubRy = 0.18 * s; legAng = 0.06 + 0.22 * s;
+          aLx = lerp(0.18, 0.55, s); aLz = lerp(0.12, 0.72, s);
+          aRx = lerp(0.18, 0.45, s); aRz = lerp(-0.12, -0.78, s);
+        } else if (t < t2) {
+          back = 0.55; crouch = 0.12; ubRx = 0.44; ubRy = 0.18; legAng = 0.28;
+          aLx = 0.55; aLz = 0.72; aRx = 0.45; aRz = -0.78;
+        } else if (t < t3) {
+          const s = ss((t - t2) / Math.max(0.02, t3 - t2));
+          back = lerp(0.55, 0, s); crouch = lerp(0.12, 0, s);
+          ubRx = lerp(0.44, 0, s); ubRy = lerp(0.18, 0, s); legAng = lerp(0.28, 0.06, s);
+          aLx = lerp(0.55, 0.18, s); aLz = lerp(0.72, 0.12, s);
+          aRx = lerp(0.45, 0.18, s); aRz = lerp(-0.78, -0.12, s);
+        }
+      } else if (st.targetAnim === "knockback_slide") {
+        if (t < t0) {
+          // Alert neutral at tgt
+        } else if (t < t1) {
+          const k = Math.min(1, Math.max(0, (t - t0) / Math.max(0.02, t1 - t0)));
+          const s = 1 - Math.pow(1 - k, 3);
+          back = 2.8 * s; crouch = 0.24 * s; ubRx = 0.48 * s; legAng = 0.06 + 0.38 * s;
+          aLx = lerp(0.18, 0.65, s); aLz = lerp(0.12, 0.85, s);
+          aRx = lerp(0.18, 0.65, s); aRz = lerp(-0.12, -0.85, s);
+        } else if (t < t2) {
+          const s = ss((t - t1) / Math.max(0.05, t2 - t1));
+          back = 2.8; crouch = lerp(0.24, 0.30, s); ubRx = lerp(0.48, -0.24, s); legAng = lerp(0.44, 0.36, s);
+          aLx = lerp(0.65, 0.85, s); aLz = lerp(0.85, 0.35, s);
+          aRx = lerp(0.65, 0.85, s); aRz = lerp(-0.85, -0.35, s);
+        } else if (t < t3) {
+          const s = ss((t - t2) / Math.max(0.02, t3 - t2));
+          back = lerp(2.8, 0, s); crouch = lerp(0.30, 0, s);
+          ubRx = lerp(-0.24, 0, s); legAng = lerp(0.36, 0.06, s);
+          aLx = lerp(0.85, 0.18, s); aLz = lerp(0.35, 0.12, s);
+          aRx = lerp(0.85, 0.18, s); aRz = lerp(-0.35, -0.12, s);
+        }
+      } else if (st.targetAnim === "shatter_recoil") {
+        if (t < t0) {
+          // Alert neutral at tgt
+        } else if (t < t1) {
+          const k = Math.min(1, Math.max(0, (t - t0) / Math.max(0.02, t1 - t0)));
+          const s = 1 - Math.pow(1 - k, 3);
+          back = 0.65 * s; crouch = 0.18 * s; ubRx = 0.26 * s; ubRy = -0.68 * s; legAng = 0.06 + 0.24 * s;
+          aLx = lerp(0.18, 1.45, s); aLz = lerp(0.12, -0.52, s);
+          aRx = lerp(0.18, 1.15, s); aRz = lerp(-0.12, 0.35, s);
+        } else if (t < t2) {
+          const s = ss((t - t1) / Math.max(0.05, t2 - t1));
+          back = lerp(0.65, 0.55, s); crouch = lerp(0.18, 0.14, s);
+          ubRx = lerp(0.26, 0.16, s); ubRy = lerp(-0.68, -0.52, s); legAng = lerp(0.30, 0.22, s);
+          aLx = lerp(1.45, 1.28, s); aLz = -0.48;
+          aRx = lerp(1.15, 1.02, s); aRz = 0.30;
+        } else if (t < t3) {
+          const s = ss((t - t2) / Math.max(0.02, t3 - t2));
+          back = lerp(0.55, 0, s); crouch = lerp(0.14, 0, s);
+          ubRx = lerp(0.16, 0, s); ubRy = lerp(-0.52, 0, s); legAng = lerp(0.22, 0.06, s);
+          aLx = lerp(1.28, 0.18, s); aLz = lerp(-0.48, 0.12, s);
+          aRx = lerp(1.02, 0.18, s); aRz = lerp(0.30, -0.12, s);
+        }
+      }
+
+      opp.position.set(tgt[0] + awayX * back, tgt[1] - crouch * 0.3, tgt[2] + awayZ * back);
+      opp.rotation.set(0, baseYaw, 0);
+      r.upperBody.position.set(0, 2.05 - crouch * 0.5, 0);
+      r.upperBody.rotation.set(ubRx, ubRy, 0);
+      r.legL.rotation.set(legAng, 0, 0.04);
+      r.legR.rotation.set(-legAng, 0, -0.04);
+      r.armL.rotation.set(aLx, 0, aLz);
+      r.armR.rotation.set(aRx, 0, aRz);
+      opp.updateMatrixWorld(true);
+    }
   }
 }

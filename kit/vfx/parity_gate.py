@@ -73,6 +73,9 @@ def check_preset(preset: Any, spec: dict[str, Any] | None = None) -> dict[str, l
         "none", "sandwich_vanish", "spin_lock", "stealth_cloak", "flame_stance",
         "blade_draw", "blade_combo", "ground_slam", "cast_thrust",
     ])
+    supported_target_anims = set(spec.get("target_anims") or [
+        "none", "guard_brace", "hit_stagger", "knockback_slide", "shatter_recoil",
+    ])
     banned = spec.get("banned_features") or {}
     warn_rules = spec.get("parity_warnings") or {}
     pov_rules = spec.get("parity_safe_pov_keys") or {}
@@ -91,6 +94,22 @@ def check_preset(preset: Any, spec: dict[str, Any] | None = None) -> dict[str, l
         anim = booth.get("actorAnim")
         if not isinstance(anim, str) or anim not in supported_actor_anims:
             problems.append(f"booth.actorAnim: unsupported actorAnim {anim!r} (allowed: {sorted(supported_actor_anims)})")
+    if isinstance(booth, dict) and booth.get("targetAnim") is not None:
+        tanim = booth.get("targetAnim")
+        if not isinstance(tanim, str) or tanim not in supported_target_anims:
+            problems.append(f"booth.targetAnim: unsupported targetAnim {tanim!r} (allowed: {sorted(supported_target_anims)})")
+    if isinstance(booth, dict) and booth.get("targetAnimTimes") is not None:
+        tatimes = booth.get("targetAnimTimes")
+        if (
+            not isinstance(tatimes, list)
+            or len(tatimes) != 4
+            or not all(isinstance(x, (int, float)) and not isinstance(x, bool) and math.isfinite(float(x)) for x in tatimes)
+        ):
+            problems.append("booth.targetAnimTimes: must be 4 finite numbers [t0, t1, t2, t3]")
+        else:
+            t0, t1, t2, t3 = (float(x) for x in tatimes)
+            if not (0.0 <= t0 < t1 <= t2 < t3):
+                problems.append(f"booth.targetAnimTimes: expected 0 <= t0 < t1 <= t2 < t3 (got {tatimes})")
     if isinstance(booth, dict) and booth.get("animTimes") is not None:
         atimes = booth.get("animTimes")
         if (

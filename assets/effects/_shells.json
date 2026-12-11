@@ -631,6 +631,60 @@
       "obj": "build/shells/crescent_slash_blade.obj",
       "glb": "build/shells/crescent_slash_blade.glb",
       "fbx": "build/shells/crescent_slash_blade.fbx"
+    },
+    "hex_aegis_buckler": {
+      "name": "hex_aegis_buckler",
+      "file": "build/shells/hex_aegis_buckler.obj",
+      "assetId": "",
+      "tris": 2016,
+      "verts": 592,
+      "native": [
+        2.1664,
+        2.6818,
+        0.3761
+      ],
+      "uvScrollAxis": "none",
+      "doubleSided": true,
+      "pivot": "center",
+      "obj": "build/shells/hex_aegis_buckler.obj",
+      "glb": "build/shells/hex_aegis_buckler.glb",
+      "fbx": "build/shells/hex_aegis_buckler.fbx"
+    },
+    "lotus_petal_bloom": {
+      "name": "lotus_petal_bloom",
+      "file": "build/shells/lotus_petal_bloom.obj",
+      "assetId": "",
+      "tris": 4608,
+      "verts": 1456,
+      "native": [
+        3.3294,
+        1.4576,
+        3.3294
+      ],
+      "uvScrollAxis": "v",
+      "doubleSided": true,
+      "pivot": "base",
+      "obj": "build/shells/lotus_petal_bloom.obj",
+      "glb": "build/shells/lotus_petal_bloom.glb",
+      "fbx": "build/shells/lotus_petal_bloom.fbx"
+    },
+    "glacial_crystal_cluster": {
+      "name": "glacial_crystal_cluster",
+      "file": "build/shells/glacial_crystal_cluster.obj",
+      "assetId": "",
+      "tris": 840,
+      "verts": 294,
+      "native": [
+        2.1502,
+        2.6632,
+        2.2511
+      ],
+      "uvScrollAxis": "v",
+      "doubleSided": true,
+      "pivot": "base",
+      "obj": "build/shells/glacial_crystal_cluster.obj",
+      "glb": "build/shells/glacial_crystal_cluster.glb",
+      "fbx": "build/shells/glacial_crystal_cluster.fbx"
     }
   }
 }

@@ -315,6 +315,64 @@ return function()
 			end
 		)
 
+		test.case("VfxValidate3 validates all 5 booth.targetAnim values and booth.targetAnimTimes bounds", function()
+			for _, targetAnim in { "none", "guard_brace", "hit_stagger", "knockback_slide", "shatter_recoil" } do
+				local preset = {
+					version = 3,
+					duration = 2.2,
+					booth = {
+						stage = "duel",
+						targetPos = { 0, 0, -9 },
+						targetAnim = targetAnim,
+						targetAnimTimes = { 0.25, 0.65, 1.35, 1.9 },
+					},
+					layers = {
+						{ name = "m", kind = "mesh", shape = "ring", at = 0, life = 1.2 },
+					},
+				}
+				local issues = VfxValidate3.preset("target_" .. targetAnim, preset, {})
+				check.equal(#issues, 0)
+			end
+
+			-- invalid targetAnim rejected
+			local badTarget = {
+				version = 3,
+				duration = 1.5,
+				booth = { stage = "duel", targetAnim = "ragdoll_fly" },
+				layers = { { name = "m", kind = "mesh", shape = "ring", at = 0, life = 1 } },
+			}
+			local foundBadTarget = false
+			for _, iss in VfxValidate3.preset("bad_target", badTarget, {}) do
+				if iss.severity == "error" and string.find(iss.path, "booth.targetAnim", 1, true) then
+					foundBadTarget = true
+				end
+			end
+			check.is_true(foundBadTarget)
+
+			-- targetAnimTimes validation: 0 <= t0 < t1 <= t2 < t3
+			local function hasTargetAnimTimesErr(times: any): boolean
+				local p = {
+					version = 3,
+					duration = 2.2,
+					booth = { stage = "duel", targetAnim = "guard_brace", targetAnimTimes = times },
+					layers = { { name = "m", kind = "mesh", shape = "ring", at = 0, life = 1 } },
+				}
+				for _, iss in VfxValidate3.preset("bad_tat", p, {}) do
+					if iss.severity == "error" and string.find(iss.path, "booth.targetAnimTimes", 1, true) then
+						return true
+					end
+				end
+				return false
+			end
+			check.is_true(hasTargetAnimTimesErr({ 0.2, 0.5, 1.0 })) -- too short
+			check.is_true(hasTargetAnimTimesErr({ -0.1, 0.5, 1.0, 1.5 })) -- negative
+			check.is_true(hasTargetAnimTimesErr({ 0.5, 0.5, 1.0, 1.5 })) -- t0 == t1
+			check.is_true(hasTargetAnimTimesErr({ 0.2, 1.2, 1.0, 1.5 })) -- t1 > t2
+			check.is_true(hasTargetAnimTimesErr({ 0.2, 0.6, 1.5, 1.5 })) -- t2 == t3
+			check.is_true(hasTargetAnimTimesErr("0.2,0.6,1.2,1.8")) -- not a table
+			check.is_false(hasTargetAnimTimesErr({ 0.15, 0.55, 0.55, 1.4 })) -- t1 == t2 valid
+		end)
+
 		test.case(
 			"StageMesh and VfxMesh.alphaAt deliver 1:1 tipFade/rootFade/fresnelFade math with zero-op defaults",
 			function()

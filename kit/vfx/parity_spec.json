@@ -67,6 +67,13 @@
     "ground_slam",
     "cast_thrust"
   ],
+  "target_anims": [
+    "none",
+    "guard_brace",
+    "hit_stagger",
+    "knockback_slide",
+    "shatter_recoil"
+  ],
   "booth_anim_times_len": 4,
   "banned_features": {
     "mesh.erode": "Roblox ignores per-vertex alpha on runtime meshes; use a baked dissolve flipbook via kit/vfx/dissolve.py instead.",

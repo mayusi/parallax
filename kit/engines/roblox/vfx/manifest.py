@@ -44,6 +44,9 @@ CANONICAL_SHELL_NAMES: tuple[str, ...] = (
     "water_splash_crown",
     "vortex_lance_helix",
     "crescent_slash_blade",
+    "hex_aegis_buckler",
+    "lotus_petal_bloom",
+    "glacial_crystal_cluster",
 )
 
 

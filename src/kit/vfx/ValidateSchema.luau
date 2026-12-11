@@ -143,6 +143,13 @@ ValidateSchema.ACTOR_ANIMS = {
 	ground_slam = true,
 	cast_thrust = true,
 }
+ValidateSchema.TARGET_ANIMS = {
+	none = true,
+	guard_brace = true,
+	hit_stagger = true,
+	knockback_slide = true,
+	shatter_recoil = true,
+}
 ValidateSchema.PARTICLES_ERROR = 1500
 ValidateSchema.PARTICLES_WARN = 800
 
@@ -561,6 +568,34 @@ function ValidateSchema.checkHeader(ctx: any, preset: any): (boolean, string, nu
 					err(
 						"booth.animTimes",
 						"booth.animTimes must be [flattenStart, flattenEnd, emergeStart, emergeEnd] (0 <= t0 < t1 <= t2 < t3)"
+					)
+				end
+			end
+			if preset.booth.targetAnim ~= nil then
+				if
+					type(preset.booth.targetAnim) ~= "string"
+					or not ValidateSchema.TARGET_ANIMS[preset.booth.targetAnim]
+				then
+					err(
+						"booth.targetAnim",
+						'booth.targetAnim must be "none" | "guard_brace" | "hit_stagger" | "knockback_slide" | "shatter_recoil"'
+					)
+				end
+			end
+			if preset.booth.targetAnimTimes ~= nil then
+				local tat = preset.booth.targetAnimTimes
+				if
+					type(tat) ~= "table"
+					or #tat ~= 4
+					or not (isNum(tat[1]) and isNum(tat[2]) and isNum(tat[3]) and isNum(tat[4]))
+					or tat[1] < 0
+					or tat[1] >= tat[2]
+					or tat[2] > tat[3]
+					or tat[3] >= tat[4]
+				then
+					err(
+						"booth.targetAnimTimes",
+						"booth.targetAnimTimes must be [t0, t1, t2, t3] (0 <= t0 < t1 <= t2 < t3)"
 					)
 				end
 			end

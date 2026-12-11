@@ -156,6 +156,24 @@
     "grid": 4,
     "id": ""
   },
+  "frost_crystal_refract": {
+    "fallback": "rbxasset://textures/particles/smoke_main.dds",
+    "file": "build/textures/frost_crystal_refract.png",
+    "grid": 1,
+    "id": ""
+  },
+  "frost_ground_rime_decal": {
+    "fallback": "rbxasset://textures/particles/smoke_main.dds",
+    "file": "build/textures/frost_ground_rime_decal.png",
+    "grid": 1,
+    "id": ""
+  },
+  "frost_mist_shard_fb": {
+    "fallback": "rbxasset://textures/particles/smoke_main.dds",
+    "file": "build/textures/frost_mist_shard_fb.png",
+    "grid": 4,
+    "id": ""
+  },
   "glow": {
     "fallback": "rbxasset://textures/particles/sparkles_main.dds",
     "file": "build/textures/glow.png",
@@ -234,9 +252,27 @@
     "grid": 1,
     "id": ""
   },
+  "heal_botanical_decal": {
+    "fallback": "rbxasset://textures/particles/smoke_main.dds",
+    "file": "build/textures/heal_botanical_decal.png",
+    "grid": 1,
+    "id": ""
+  },
+  "heal_petal_drift_fb": {
+    "fallback": "rbxasset://textures/particles/sparkles_main.dds",
+    "file": "build/textures/heal_petal_drift_fb.png",
+    "grid": 4,
+    "id": ""
+  },
   "heal_petal_leaf": {
     "fallback": "rbxasset://textures/particles/sparkles_main.dds",
     "file": "build/textures/heal_petal_leaf.png",
+    "grid": 1,
+    "id": ""
+  },
+  "heal_ribbon_flow": {
+    "fallback": "rbxasset://textures/particles/smoke_main.dds",
+    "file": "build/textures/heal_ribbon_flow.png",
     "grid": 1,
     "id": ""
   },
@@ -436,6 +472,12 @@
     "fallback": "rbxasset://textures/particles/smoke_main.dds",
     "file": "build/textures/mesh_slash_energy_arc.png",
     "grid": 1,
+    "id": ""
+  },
+  "parry_deflect_spark_fb": {
+    "fallback": "rbxasset://textures/particles/sparkles_main.dds",
+    "file": "build/textures/parry_deflect_spark_fb.png",
+    "grid": 4,
     "id": ""
   },
   "pbr_gravel_debris_spray": {
@@ -820,6 +862,18 @@
     "fallback": "rbxasset://textures/particles/smoke_main.dds",
     "file": "build/textures/shader_shadow_pool_decal.png",
     "grid": 1,
+    "id": ""
+  },
+  "shield_hex_grid_flow": {
+    "fallback": "rbxasset://textures/particles/smoke_main.dds",
+    "file": "build/textures/shield_hex_grid_flow.png",
+    "grid": 1,
+    "id": ""
+  },
+  "shield_hex_ripple_fb": {
+    "fallback": "rbxasset://textures/particles/sparkles_main.dds",
+    "file": "build/textures/shield_hex_ripple_fb.png",
+    "grid": 4,
     "id": ""
   },
   "sim_pyroclastic_smoke_fb": {

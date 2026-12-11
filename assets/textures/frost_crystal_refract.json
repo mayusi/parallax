@@ -1,0 +1,17 @@
+{
+  "engine": "procedural",
+  "recipe": "expanded_bakers",
+  "family": "ice",
+  "generator": "kit/vfx/expanded_bakers.py",
+  "frames": 1,
+  "grid": 1,
+  "cell": 1024,
+  "size": [
+    1024,
+    1024
+  ],
+  "mode": "Static",
+  "tiling": true,
+  "tiling_axes": "xy",
+  "about": "H+V seamless gleaming glacial ice-blue and frost-white Voronoi crystal facets with bright specular edge veins and deep arctic-cobalt interior depth"
+}

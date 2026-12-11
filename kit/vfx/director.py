@@ -64,6 +64,136 @@ NO_DEBRIS_CATEGORIES = (
     "pure_slash", "spatial_fold", "dissolve_stealth", "liquid_water", "organic_strand",
 )
 
+# Clean Reset Core & Expansion VFX Families (9 restrained, family-authentic templates)
+CLEAN_RESET_FAMILIES = (
+    {
+        "id": "shader_looks",
+        "name": "Shader-Style Looks",
+        "recipe_builder": "shader_phase_veil",
+        "canonical_showcases": ["shadow_phase_step"],
+        "shells": [],
+        "bakers": ["kit/vfx/shader_bake.py"],
+        "signature_textures": [
+            "shader_erode_veil_fb", "shader_erode_ribbon_fb", "shader_flow_wisp_fb",
+            "shader_shadow_pool_decal", "shader_rim_streak",
+        ],
+        "default_stage": "combat",
+        "default_actor_anim": "stealth_cloak",
+        "default_target_anim": "none",
+    },
+    {
+        "id": "water_liquid",
+        "name": "Water & Liquid",
+        "recipe_builder": "ocean_wave_arc",
+        "canonical_showcases": ["ocean_wave_sweep", "tidal_bore_water_surge"],
+        "shells": ["water_crescent_wave", "water_bore_crest"],
+        "bakers": ["kit/vfx/family_bakers.py", "kit/vfx/water.py", "kit/vfx/liquid.py"],
+        "signature_textures": [
+            "water_caustic_flow", "water_crest_foam_streak", "water_splash_arc_fb",
+            "water_wet_trail_decal", "water_foam_wisp",
+        ],
+        "default_stage": "combat",
+        "default_actor_anim": "cast_thrust",
+        "default_target_anim": "none",
+    },
+    {
+        "id": "mesh_silhouettes",
+        "name": "Mesh & Silhouettes",
+        "recipe_builder": "sculpted_vortex_lance",
+        "canonical_showcases": ["golden_vortex_lance", "living_flame_mesh_mantle", "infinite_spiral_curse"],
+        "shells": ["vortex_lance_helix", "crescent_slash_blade", "spiral_torsion_ribbons", "flame_lick_crown"],
+        "bakers": ["kit/vfx/family_bakers.py", "kit/vfx/shell_library.py"],
+        "signature_textures": ["mesh_golden_vortex_flow", "mesh_slash_energy_arc"],
+        "default_stage": "combat",
+        "default_actor_anim": "cast_thrust",
+        "default_target_anim": "none",
+    },
+    {
+        "id": "anime_sakuga",
+        "name": "2D Anime / Sakuga",
+        "recipe_builder": "sakuga_ink_slash",
+        "canonical_showcases": ["sakuga_draw_slash"],
+        "shells": ["crescent_slash_blade"],
+        "unique_shells": [],
+        "bakers": ["kit/vfx/family_bakers.py"],
+        "signature_textures": [
+            "sakuga_draw_slash_fb", "sakuga_cel_sparks_fb", "sakuga_ink_burst_fb", "sakuga_speed_slash_cut",
+        ],
+        "default_stage": "combat",
+        "default_actor_anim": "blade_draw",
+        "default_target_anim": "none",
+    },
+    {
+        "id": "trails_character",
+        "name": "Trails & Character-Attached",
+        "recipe_builder": "blade_combo_trail",
+        "canonical_showcases": ["storm_blade_combo"],
+        "shells": ["crescent_slash_blade"],
+        "unique_shells": [],
+        "bakers": ["kit/vfx/family_bakers.py"],
+        "signature_textures": ["pulsar_ribbon_skin", "blade_slash_streak", "ember_spark_soft"],
+        "default_stage": "combat",
+        "default_actor_anim": "blade_combo",
+        "default_target_anim": "none",
+    },
+    {
+        "id": "physics_daylight_pbr",
+        "name": "Physics & Daylight PBR",
+        "recipe_builder": "daylight_kinetic_shatter",
+        "canonical_showcases": ["daylight_ground_shatter", "gpu_volumetric_incense_ember"],
+        "shells": ["impact_slab_chunk", "ornate_incense_censer"],
+        "bakers": ["kit/vfx/family_bakers.py", "kit/vfx/gpusim.py"],
+        "signature_textures": [
+            "pbr_ground_crater_decal", "pbr_matte_dust_plume_fb", "pbr_gravel_debris_spray",
+        ],
+        "default_stage": "combat",
+        "default_actor_anim": "ground_slam",
+        "default_target_anim": "none",
+    },
+    {
+        "id": "shield_parry",
+        "name": "Shield & Parry",
+        "recipe_builder": "aegis_hex_shield",
+        "canonical_showcases": [],
+        "shells": ["hex_aegis_buckler"],
+        "bakers": ["kit/vfx/expanded_bakers.py", "kit/vfx/shell_library.py"],
+        "signature_textures": [
+            "shield_hex_grid_flow", "shield_hex_ripple_fb", "parry_deflect_spark_fb",
+        ],
+        "default_stage": "duel",
+        "default_actor_anim": "cast_thrust",
+        "default_target_anim": "guard_brace",
+    },
+    {
+        "id": "healing_support",
+        "name": "Healing & Support",
+        "recipe_builder": "lotus_heal_sanctuary",
+        "canonical_showcases": [],
+        "shells": ["lotus_petal_bloom"],
+        "bakers": ["kit/vfx/expanded_bakers.py", "kit/vfx/shell_library.py"],
+        "signature_textures": [
+            "heal_petal_drift_fb", "heal_ribbon_flow", "heal_botanical_decal",
+        ],
+        "default_stage": "combat",
+        "default_actor_anim": "flame_stance",
+        "default_target_anim": "none",
+    },
+    {
+        "id": "ice_crystallization",
+        "name": "Ice & Crystallization",
+        "recipe_builder": "glacial_spire_freeze",
+        "canonical_showcases": [],
+        "shells": ["glacial_crystal_cluster"],
+        "bakers": ["kit/vfx/expanded_bakers.py", "kit/vfx/shell_library.py"],
+        "signature_textures": [
+            "frost_crystal_refract", "frost_ground_rime_decal", "frost_mist_shard_fb",
+        ],
+        "default_stage": "duel",
+        "default_actor_anim": "cast_thrust",
+        "default_target_anim": "hit_stagger",
+    },
+)
+
 # what `coverage` counts: layer kinds, mesh shapes, technique keys, parts (the pipeline's vocabulary; banned `erode` removed)
 TECH_KEYS = ["echo", "bursts", "flicker", "rim", "boil", "haze", "path", "onDeath", "lit", "views", "onMaterial", "sweep",
              "wobble", "step", "outline", "toon", "kick", "streaks", "aberration", "zoom", "dirt", "vignette",
@@ -335,6 +465,7 @@ def suggest(count=5, quiet=False):
                        f"role '{role}' ({cov['gameplay_roles'].get(role, 0)} existing)"),
         })
     unused_owner_methods = cov.get("unused_owner_methods") or []
+    fam_info = families(quiet=True)
     res = {
         "effects": cov["effects"],
         "suggestions": suggestions,
@@ -345,6 +476,8 @@ def suggest(count=5, quiet=False):
         "owner_methods_proven": cov.get("owner_methods_proven", 0),
         "owner_methods_total": cov.get("owner_methods_total", 0),
         "unused_owner_methods": unused_owner_methods,
+        "clean_reset_families": fam_info["families"],
+        "missing_restrained_families": fam_info["missing_restrained_families"],
     }
     if quiet:
         return res
@@ -352,9 +485,99 @@ def suggest(count=5, quiet=False):
     return out(
         "pass",
         f"director suggest ({cov['effects']} effects): {len(zero_tiers)} zero scale tier(s), "
-        f"{len(zero_styles)} zero art style(s), {len(unused_methods)} unused method(s) — "
+        f"{len(zero_styles)} zero art style(s), {len(unused_methods)} unused method(s), "
+        f"{len(fam_info['missing_restrained_families'])}/{len(CLEAN_RESET_FAMILIES)} Clean Reset family gap(s) — "
         f"top pick: {top['scale_tier']} / {top['art_style']} / {top['gameplay_role']}",
         f"lune run kit vfx director new <name> --idea \"{top['scale_tier']} {top['art_style']} {top['gameplay_role']}\"",
+        **res,
+    )
+
+
+def families(quiet=False):
+    """Report all 9 Clean Reset VFX Families, covering showcases, sculpted shells, bakers, and missing restrained showcases."""
+    loaded = []
+    for path in sorted(glob.glob(os.path.join(EFFECTS, "*.json"))):
+        base = os.path.basename(path)
+        if base.startswith("_"):
+            continue
+        try:
+            d = json.load(open(path, encoding="utf-8"))
+        except (OSError, ValueError):
+            continue
+        if isinstance(d, dict):
+            loaded.append((base[:-5], d))
+
+    out_families = []
+    missing_ids = []
+    for spec in CLEAN_RESET_FAMILIES:
+        fid = spec["id"]
+        canon = set(spec["canonical_showcases"])
+        sig_shells = set(spec["unique_shells"]) if "unique_shells" in spec else set(spec["shells"])
+        sig_texs = set(spec["signature_textures"])
+        showcases = []
+        restrained_showcases = []
+
+        for pname, d in loaded:
+            layers = [l for l in (d.get("layers") or []) if isinstance(l, dict)]
+            meta = d.get("meta") if isinstance(d.get("meta"), dict) else {}
+            declared_fam = str(meta.get("clean_reset_family") or "").strip().lower()
+            used_shells = {str(l.get("shell") or "") for l in layers if l.get("shell")}
+            used_texs = {str(l.get("texture") or "") for l in layers if l.get("texture")}
+            has_blade_trail = fid == "trails_character" and any(
+                l.get("kind") == "trail" and str(l.get("target") or "") == "@blade" for l in layers
+            )
+            matched = (
+                pname in canon
+                or declared_fam == fid
+                or has_blade_trail
+                or (bool(sig_shells) and bool(used_shells & sig_shells))
+                or (fid != "trails_character" and bool(sig_texs) and len(used_texs & sig_texs) >= 2)
+            )
+            if not matched:
+                continue
+            showcases.append(pname)
+            vr_ok, vr_val = _extract_visual_read(d)
+            has_vr = vr_ok and isinstance(vr_val, str) and len(vr_val.strip()) >= 15
+            if len(layers) <= 26 and (has_vr or pname in canon):
+                restrained_showcases.append(pname)
+
+        has_restrained = len(restrained_showcases) > 0
+        if not has_restrained:
+            missing_ids.append(fid)
+        out_families.append({
+            "id": fid,
+            "name": spec["name"],
+            "recipe_builder": spec["recipe_builder"],
+            "shells": list(spec["shells"]),
+            "bakers": list(spec["bakers"]),
+            "signature_textures": list(spec["signature_textures"]),
+            "default_stage": spec["default_stage"],
+            "default_actor_anim": spec["default_actor_anim"],
+            "default_target_anim": spec["default_target_anim"],
+            "showcases": sorted(set(showcases)),
+            "restrained_showcases": sorted(set(restrained_showcases)),
+            "status": "covered" if has_restrained else "missing_restrained_showcase",
+        })
+
+    covered = len(out_families) - len(missing_ids)
+    res = {
+        "total_families": len(out_families),
+        "covered_families": covered,
+        "missing_restrained_families": missing_ids,
+        "families": out_families,
+    }
+    if quiet:
+        return res
+    next_msg = (
+        f"author restrained showcase(s) using recipes.py builders for: {', '.join(missing_ids)}"
+        if missing_ids
+        else "all 9 Clean Reset VFX families have restrained showcases"
+    )
+    return out(
+        "pass",
+        f"director families: {covered}/{len(out_families)} Clean Reset VFX families covered; "
+        f"missing restrained showcase: {', '.join(missing_ids) or 'none'}",
+        next_msg,
         **res,
     )
 
@@ -2441,12 +2664,14 @@ def review_v4(name, craft_report_path=None):
 
 def main(argv):
     if not argv:
-        return out("fail", "director: learn | coverage | suggest [--count N] | new <name> --idea \"...\" | check <name> | lint [--v4] <name> | critique <name> [--craft-report <json>] [--text] | calibrate | bisect <name> <check> [--view v] | round <name> [--force] | review [--v3|--v4] <name>", "lune run kit vfx director learn")
+        return out("fail", "director: learn | coverage | families | suggest [--count N] | new <name> --idea \"...\" | check <name> | lint [--v4] <name> | critique <name> [--craft-report <json>] [--text] | calibrate | bisect <name> <check> [--view v] | round <name> [--force] | review [--v3|--v4] <name>", "lune run kit vfx director learn")
     cmd, rest = argv[0], argv[1:]
     if cmd == "learn":
         return learn()
     if cmd == "coverage":
         return coverage()
+    if cmd == "families":
+        return families()
     if cmd == "suggest":
         cnt = int(rest[rest.index("--count") + 1]) if "--count" in rest and rest.index("--count") + 1 < len(rest) else 5
         return suggest(count=cnt)
