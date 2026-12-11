@@ -1,0 +1,17 @@
+{
+  "engine": "procedural",
+  "recipe": "family_bakers",
+  "family": "water",
+  "generator": "kit/vfx/family_bakers.py",
+  "frames": 1,
+  "grid": 1,
+  "cell": 1024,
+  "size": [
+    1024,
+    1024
+  ],
+  "mode": "Static",
+  "tiling": false,
+  "tiling_axes": "none",
+  "about": "Elongated sweeping splash/caustic ground trail decal with organic lacy shoreline edges blending cleanly into Night and Daylight floors"
+}

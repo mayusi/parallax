@@ -244,9 +244,21 @@ return function()
 		)
 
 		test.case(
-			"VfxValidate3 validates tipFade/rootFade/fresnelFade [0,1] and all 5 booth.actorAnim values",
+			"VfxValidate3 validates tipFade/rootFade/fresnelFade [0,1] and all 9 booth.actorAnim values",
 			function()
-				for _, anim in { "none", "sandwich_vanish", "spin_lock", "stealth_cloak", "flame_stance" } do
+				for _, anim in
+					{
+						"none",
+						"sandwich_vanish",
+						"spin_lock",
+						"stealth_cloak",
+						"flame_stance",
+						"blade_draw",
+						"blade_combo",
+						"ground_slam",
+						"cast_thrust",
+					}
+				do
 					local preset = {
 						version = 3,
 						duration = 2.0,

@@ -559,6 +559,78 @@
       "obj": "build/shells/water_bore_crest.obj",
       "glb": "build/shells/water_bore_crest.glb",
       "fbx": "build/shells/water_bore_crest.fbx"
+    },
+    "water_crescent_wave": {
+      "name": "water_crescent_wave",
+      "file": "build/shells/water_crescent_wave.obj",
+      "assetId": "",
+      "tris": 3328,
+      "verts": 901,
+      "native": [
+        2.7385,
+        1.2128,
+        0.8362
+      ],
+      "uvScrollAxis": "u",
+      "doubleSided": true,
+      "pivot": "base",
+      "obj": "build/shells/water_crescent_wave.obj",
+      "glb": "build/shells/water_crescent_wave.glb",
+      "fbx": "build/shells/water_crescent_wave.fbx"
+    },
+    "water_splash_crown": {
+      "name": "water_splash_crown",
+      "file": "build/shells/water_splash_crown.obj",
+      "assetId": "",
+      "tris": 3072,
+      "verts": 833,
+      "native": [
+        2.9872,
+        1.6467,
+        2.9622
+      ],
+      "uvScrollAxis": "v",
+      "doubleSided": true,
+      "pivot": "base",
+      "obj": "build/shells/water_splash_crown.obj",
+      "glb": "build/shells/water_splash_crown.glb",
+      "fbx": "build/shells/water_splash_crown.fbx"
+    },
+    "vortex_lance_helix": {
+      "name": "vortex_lance_helix",
+      "file": "build/shells/vortex_lance_helix.obj",
+      "assetId": "",
+      "tris": 3072,
+      "verts": 975,
+      "native": [
+        1.5264,
+        2.5601,
+        1.4334
+      ],
+      "uvScrollAxis": "u",
+      "doubleSided": true,
+      "pivot": "base",
+      "obj": "build/shells/vortex_lance_helix.obj",
+      "glb": "build/shells/vortex_lance_helix.glb",
+      "fbx": "build/shells/vortex_lance_helix.fbx"
+    },
+    "crescent_slash_blade": {
+      "name": "crescent_slash_blade",
+      "file": "build/shells/crescent_slash_blade.obj",
+      "assetId": "",
+      "tris": 1920,
+      "verts": 539,
+      "native": [
+        2.0864,
+        0.1157,
+        0.9539
+      ],
+      "uvScrollAxis": "u",
+      "doubleSided": true,
+      "pivot": "center",
+      "obj": "build/shells/crescent_slash_blade.obj",
+      "glb": "build/shells/crescent_slash_blade.glb",
+      "fbx": "build/shells/crescent_slash_blade.fbx"
     }
   }
 }

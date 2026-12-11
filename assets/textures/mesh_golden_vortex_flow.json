@@ -1,0 +1,17 @@
+{
+  "engine": "procedural",
+  "recipe": "family_bakers",
+  "family": "mesh",
+  "generator": "kit/vfx/family_bakers.py",
+  "frames": 1,
+  "grid": 1,
+  "cell": 1024,
+  "size": [
+    1024,
+    1024
+  ],
+  "mode": "Static",
+  "tiling": true,
+  "tiling_axes": "xy",
+  "about": "H+V seamless burnished-gold and incandescent ivory directional helical energy streaks separated by crisp negative-space channels"
+}

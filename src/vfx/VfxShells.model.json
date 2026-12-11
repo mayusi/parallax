@@ -745,6 +745,102 @@
         "UvScrollAxis": "u",
         "Triangles": 2688
       }
+    },
+    {
+      "Name": "water_crescent_wave",
+      "ClassName": "MeshPart",
+      "Properties": {
+        "Anchored": true,
+        "CanCollide": false,
+        "CanQuery": false,
+        "CanTouch": false,
+        "CastShadow": false,
+        "Massless": true,
+        "MeshId": "",
+        "Size": [
+          2.7385,
+          1.2128,
+          0.8362
+        ],
+        "DoubleSided": true
+      },
+      "Attributes": {
+        "Pivot": "base",
+        "UvScrollAxis": "u",
+        "Triangles": 3328
+      }
+    },
+    {
+      "Name": "water_splash_crown",
+      "ClassName": "MeshPart",
+      "Properties": {
+        "Anchored": true,
+        "CanCollide": false,
+        "CanQuery": false,
+        "CanTouch": false,
+        "CastShadow": false,
+        "Massless": true,
+        "MeshId": "",
+        "Size": [
+          2.9872,
+          1.6467,
+          2.9622
+        ],
+        "DoubleSided": true
+      },
+      "Attributes": {
+        "Pivot": "base",
+        "UvScrollAxis": "v",
+        "Triangles": 3072
+      }
+    },
+    {
+      "Name": "vortex_lance_helix",
+      "ClassName": "MeshPart",
+      "Properties": {
+        "Anchored": true,
+        "CanCollide": false,
+        "CanQuery": false,
+        "CanTouch": false,
+        "CastShadow": false,
+        "Massless": true,
+        "MeshId": "",
+        "Size": [
+          1.5264,
+          2.5601,
+          1.4334
+        ],
+        "DoubleSided": true
+      },
+      "Attributes": {
+        "Pivot": "base",
+        "UvScrollAxis": "u",
+        "Triangles": 3072
+      }
+    },
+    {
+      "Name": "crescent_slash_blade",
+      "ClassName": "MeshPart",
+      "Properties": {
+        "Anchored": true,
+        "CanCollide": false,
+        "CanQuery": false,
+        "CanTouch": false,
+        "CastShadow": false,
+        "Massless": true,
+        "MeshId": "",
+        "Size": [
+          2.0864,
+          0.1157,
+          0.9539
+        ],
+        "DoubleSided": true
+      },
+      "Attributes": {
+        "Pivot": "center",
+        "UvScrollAxis": "u",
+        "Triangles": 1920
+      }
     }
   ]
 }

@@ -61,7 +61,11 @@
     "sandwich_vanish",
     "spin_lock",
     "stealth_cloak",
-    "flame_stance"
+    "flame_stance",
+    "blade_draw",
+    "blade_combo",
+    "ground_slam",
+    "cast_thrust"
   ],
   "booth_anim_times_len": 4,
   "banned_features": {

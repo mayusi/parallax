@@ -69,7 +69,10 @@ def check_preset(preset: Any, spec: dict[str, Any] | None = None) -> dict[str, l
         "pure_slash", "spatial_fold", "mesh_aura", "liquid_water", "dissolve_stealth",
         "organic_strand", "curse_debuff", "optical_refraction", "environmental", "impact_explosion",
     ])
-    supported_actor_anims = set(spec.get("actor_anims") or ["none", "sandwich_vanish", "spin_lock", "stealth_cloak", "flame_stance"])
+    supported_actor_anims = set(spec.get("actor_anims") or [
+        "none", "sandwich_vanish", "spin_lock", "stealth_cloak", "flame_stance",
+        "blade_draw", "blade_combo", "ground_slam", "cast_thrust",
+    ])
     banned = spec.get("banned_features") or {}
     warn_rules = spec.get("parity_warnings") or {}
     pov_rules = spec.get("parity_safe_pov_keys") or {}

@@ -295,13 +295,16 @@ export class TrailLayer {
     const idx = []; for (let i = 0; i < this.maxSamples - 1; i++) { const a = i * 2; idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); }
     geo.setIndex(idx); geo.setDrawRange(0, 0);
     this.mat = new THREE.MeshBasicMaterial({ map: texture(player.bundle, el.texture), transparent: true, depthWrite: false, side: THREE.DoubleSide, color: 0xffffff, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor });
+    const hasTrailTex = !!this.mat.map;
+    this.mat.customProgramCacheKey = () => `trail_${hasTrailTex ? "tex" : "soft"}`;
     this.mat.onBeforeCompile = (sh) => {
       // "mesh": true = the engine's RIBBON (VfxMesh.ribbon): a SurfaceAppearance part - it blends (no LightEmission add),
       // its colour is the texture's, its fade along the trail only the texture's alpha (the engine ignores vertex alpha)
       sh.uniforms.uBright = { value: el.mesh ? 1 : (el.brightness == null ? 1 : el.brightness) * CAL.beam }; sh.uniforms.uLE = { value: el.mesh ? 0 : (el.lightEmission == null ? 1 : el.lightEmission) };
-      sh.vertexShader = sh.vertexShader.replace("#include <common>", "#include <common>\nattribute float aAlpha; varying float vAlpha;").replace("#include <uv_vertex>", "#include <uv_vertex>\nvAlpha = aAlpha;");
-      sh.fragmentShader = sh.fragmentShader.replace("#include <common>", "#include <common>\nuniform float uBright; uniform float uLE; varying float vAlpha;")
-        .replace("#include <dithering_fragment>", "#include <dithering_fragment>\n float a = gl_FragColor.a * vAlpha; gl_FragColor = vec4(gl_FragColor.rgb * uBright * a, a * (1.0 - clamp(uLE, 0.0, 1.0)));");
+      sh.vertexShader = sh.vertexShader.replace("#include <common>", "#include <common>\nattribute float aAlpha; varying float vAlpha; varying vec2 vTrailUv;").replace("#include <uv_vertex>", "#include <uv_vertex>\nvAlpha = aAlpha; vTrailUv = uv;");
+      const crossEdge = hasTrailTex ? "" : " a *= smoothstep(0.0, 0.24, vTrailUv.y) * smoothstep(1.0, 0.76, vTrailUv.y);";
+      sh.fragmentShader = sh.fragmentShader.replace("#include <common>", "#include <common>\nuniform float uBright; uniform float uLE; varying float vAlpha; varying vec2 vTrailUv;")
+        .replace("#include <dithering_fragment>", `#include <dithering_fragment>\n float a = gl_FragColor.a * vAlpha;${crossEdge} gl_FragColor = vec4(gl_FragColor.rgb * uBright * a, a * (1.0 - clamp(uLE, 0.0, 1.0)));`);
     };
     this.mesh = new THREE.Mesh(geo, this.mat); this.mesh.frustumCulled = false; this.mesh.renderOrder = 22; this.mesh.visible = false; player.scene.add(this.mesh);
   }
@@ -309,7 +312,8 @@ export class TrailLayer {
     const el = this.el, p = this.p;
     if (typeof el.target === "string" && el.target.startsWith("@")) {
       const span = el.span || [[0, -1, 0], [0, 1, 0]];
-      const b = p.actor.blade; // the only part anchor the player has
+      const useStageBlade = !!(p.stageKatanaBlade && p.actor && p.actor.group && p.actor.group.userData && p.actor.group.userData.hidden);
+      const b = useStageBlade ? p.stageKatanaBlade : p.actor.blade;
       return [v3(span[0]).multiplyScalar(p.scale).applyMatrix4(b.matrixWorld), v3(span[1]).multiplyScalar(p.scale).applyMatrix4(b.matrixWorld)];
     }
     return [p.worldPoint(el.from || [0, -1, 0]), p.worldPoint(el.to || [0, 1, 0])];
@@ -328,7 +332,9 @@ export class TrailLayer {
       const tr = el.mesh ? numAt(el.transparency == null ? 0 : el.transparency, Math.min(Math.max(u, 0), 1), 0) : numAt(el.transparency == null ? 0 : el.transparency, age, 0);
       const ws = numAt(el.widthScale == null ? 1 : el.widthScale, age, 1);
       const mid = h.a.clone().lerp(h.b, 0.5); const a = mid.clone().lerp(h.a, ws), b = mid.clone().lerp(h.b, ws);
-      pos.set([a.x, a.y, a.z, b.x, b.y, b.z], i * 6); uv.set([f, 0, f, 1], i * 4); al[i * 2] = al[i * 2 + 1] = 1 - tr;
+      const endK = Math.min(1, f / 0.14) * Math.min(1, (1 - f) / 0.08);
+      const softCap = endK * endK * (3 - 2 * endK);
+      pos.set([a.x, a.y, a.z, b.x, b.y, b.z], i * 6); uv.set([f, 0, f, 1], i * 4); al[i * 2] = al[i * 2 + 1] = (1 - tr) * softCap;
     }
     const g = this.mesh.geometry; g.attributes.position.needsUpdate = g.attributes.uv.needsUpdate = g.attributes.aAlpha.needsUpdate = true; g.setDrawRange(0, (n - 1) * 6);
     this.mat.color.copy(el.mesh ? new THREE.Color(1, 1, 1) : colorAt(el.color, 0, p.palette)); // a SurfaceAppearance ignores the part's Color
@@ -597,14 +603,15 @@ export class WorldLayer {
 export const STAGE_MODES = Object.freeze(["clean", "combat", "duel", "colossal_scale", "wall_test"]);
 export function buildStageSilhouettes(player, stageMode) {
   player.stageObstacles = [];
+  player.stageKatanaBlade = null;
   if (!stageMode || stageMode === "clean") return null;
   const s = player.scene;
-  const makeRig = (pos, yaw, accentHex, addRim) => {
+  const makeRig = (pos, yaw, accentHex, addRim, withKatana = false) => {
     const g = new THREE.Group();
     const bodyMat = new THREE.MeshStandardMaterial({ color: accentHex, roughness: 0.74, metalness: 0.12, emissive: 0x0c0f18, emissiveIntensity: 0.42, transparent: true, opacity: 1.0 });
     const headMat = new THREE.MeshStandardMaterial({ color: 0x2a3040, roughness: 0.70, metalness: 0.1, emissive: 0x111522, emissiveIntensity: 0.42, transparent: true, opacity: 1.0 });
     const rimMat = addRim ? new THREE.MeshBasicMaterial({ color: 0x090b12, side: THREE.BackSide, transparent: true, opacity: 1.0 }) : null;
-    const part = (geo, mat, x, y, z, rx = 0, rz = 0) => {
+    const part = (parent, geo, mat, x, y, z, rx = 0, rz = 0) => {
       const m = new THREE.Mesh(geo, mat);
       m.position.set(x, y, z);
       m.rotation.set(rx, 0, rz);
@@ -613,21 +620,60 @@ export function buildStageSilhouettes(player, stageMode) {
         rim.scale.setScalar(1.06);
         m.add(rim);
       }
-      g.add(m);
+      parent.add(m);
       return m;
     };
-    // Exact ~5.2 Roblox stud R15 proportion (legs 0..2.1, torso 2.1..3.95, head 4.05..5.2)
-    const legL = part(new THREE.BoxGeometry(0.72, 2.05, 0.78), bodyMat, -0.44, 1.025, 0.08, 0.06, 0.04);
-    const legR = part(new THREE.BoxGeometry(0.72, 2.05, 0.78), bodyMat, 0.44, 1.025, -0.08, -0.06, -0.04);
-    const torso = part(new THREE.BoxGeometry(1.72, 1.85, 0.92), bodyMat, 0, 3.0, 0);
-    const armL = part(new THREE.BoxGeometry(0.56, 1.75, 0.62), bodyMat, -1.2, 2.95, -0.1, 0.18, 0.12);
-    const armR = part(new THREE.BoxGeometry(0.56, 1.75, 0.62), bodyMat, 1.2, 2.95, -0.1, 0.18, -0.12);
-    const head = part(new THREE.SphereGeometry(0.56, 14, 10), headMat, 0, 4.62, 0);
+    // Exact ~5.2 Roblox stud R15 proportion (legs 0..2.1, torso 2.1..3.95, head 4.05..5.2) with articulated waist & shoulder pivots
+    const legL = part(g, new THREE.BoxGeometry(0.72, 2.05, 0.78), bodyMat, -0.44, 1.025, 0.08, 0.06, 0.04);
+    const legR = part(g, new THREE.BoxGeometry(0.72, 2.05, 0.78), bodyMat, 0.44, 1.025, -0.08, -0.06, -0.04);
+    const upperBody = new THREE.Group();
+    upperBody.position.set(0, 2.05, 0);
+    g.add(upperBody);
+    const torso = part(upperBody, new THREE.BoxGeometry(1.72, 1.85, 0.92), bodyMat, 0, 0.95, 0);
+    const head = part(upperBody, new THREE.SphereGeometry(0.56, 14, 10), headMat, 0, 2.57, 0);
+    const armL = new THREE.Group();
+    armL.position.set(-1.2, 1.72, 0);
+    armL.rotation.set(0.18, 0, 0.12);
+    upperBody.add(armL);
+    part(armL, new THREE.BoxGeometry(0.56, 1.75, 0.62), bodyMat, 0, -0.82, -0.08);
+    const armR = new THREE.Group();
+    armR.position.set(1.2, 1.72, 0);
+    armR.rotation.set(0.18, 0, -0.12);
+    upperBody.add(armR);
+    part(armR, new THREE.BoxGeometry(0.56, 1.75, 0.62), bodyMat, 0, -0.82, -0.08);
+
+    // Optional sleek dark-steel katana prop attached cleanly to right hand pivot (visible ONLY on blade_draw / blade_combo)
+    let katana = null;
+    let katanaBlade = null;
+    if (withKatana) {
+      katana = new THREE.Group();
+      katana.position.set(0, -1.62, -0.18);
+      const hiltMat = new THREE.MeshStandardMaterial({ color: 0x161820, roughness: 0.85, metalness: 0.15 });
+      const guardMat = new THREE.MeshStandardMaterial({ color: 0x363d4d, roughness: 0.42, metalness: 0.72 });
+      const bladeMat = new THREE.MeshStandardMaterial({ color: 0xc2cde0, roughness: 0.24, metalness: 0.82, emissive: 0x182030, emissiveIntensity: 0.28 });
+      const hilt = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.13, 0.82), hiltMat);
+      hilt.position.set(0, 0, 0.22);
+      katana.add(hilt);
+      const tsuba = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.22, 0.06, 12), guardMat);
+      tsuba.rotation.x = Math.PI / 2;
+      tsuba.position.set(0, 0, -0.20);
+      katana.add(tsuba);
+      const bladeLower = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.13, 2.0), bladeMat);
+      bladeLower.position.set(0, 0.01, -1.22);
+      katana.add(bladeLower);
+      const bladeTip = new THREE.Mesh(new THREE.BoxGeometry(0.032, 0.095, 1.45), bladeMat);
+      bladeTip.position.set(0, 0.055, -2.92);
+      bladeTip.rotation.x = 0.05;
+      katana.add(bladeTip);
+      katanaBlade = bladeLower;
+      armR.add(katana);
+    }
+
     const shMat = new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.36, depthWrite: false });
     const sh = new THREE.Mesh(new THREE.CircleGeometry(1.45, 24), shMat);
     sh.rotation.x = -Math.PI / 2; sh.position.set(0, 0.03, 0); g.add(sh);
     g.userData.rig = {
-      bodyMat, headMat, rimMat, shMat, legL, legR, torso, armL, armR, head,
+      bodyMat, headMat, rimMat, shMat, upperBody, legL, legR, torso, armL, armR, head, katana, katanaBlade,
       baseBodyCol: bodyMat.color.clone(), baseHeadCol: headMat.color.clone(),
       baseBodyEm: bodyMat.emissive.clone(), baseHeadEm: headMat.emissive.clone(),
     };
@@ -641,11 +687,22 @@ export function buildStageSilhouettes(player, stageMode) {
   const booth = (player.preset || {}).booth || {};
   const tgt = Array.isArray(booth.targetPos) && booth.targetPos.length === 3 ? booth.targetPos : [0, 0, -14];
   const actorAnim = typeof booth.actorAnim === "string" && booth.actorAnim !== "none" ? booth.actorAnim : null;
-  const defaultTimes = actorAnim === "stealth_cloak" ? [0.35, 1.05, 1.85, 2.25] : [0.72, 0.94, 1.72, 2.02];
+  const defaultTimesMap = {
+    stealth_cloak: [0.35, 1.05, 1.85, 2.25],
+    blade_draw: [0.25, 0.45, 1.05, 1.55],
+    blade_combo: [0.20, 0.70, 1.25, 1.80],
+    ground_slam: [0.15, 0.55, 1.35, 1.95],
+    cast_thrust: [0.20, 0.55, 1.35, 1.85],
+  };
+  const defaultTimes = defaultTimesMap[actorAnim] || [0.72, 0.94, 1.72, 2.02];
   const animTimes = Array.isArray(booth.animTimes) && booth.animTimes.length === 4 && booth.animTimes.every((x) => typeof x === "number" && Number.isFinite(x))
     ? booth.animTimes.slice() : defaultTimes;
   const casterYaw = stageMode === "duel" ? Math.atan2(-tgt[0], -tgt[2]) : 0;
-  const caster = makeRig([0, 0, 0], casterYaw, 0x1e222e, stageMode === "colossal_scale");
+  const showKatana = actorAnim === "blade_draw" || actorAnim === "blade_combo";
+  const caster = makeRig([0, 0, 0], casterYaw, 0x1e222e, stageMode === "colossal_scale", showKatana);
+  if (showKatana && caster.userData.rig && caster.userData.rig.katanaBlade) {
+    player.stageKatanaBlade = caster.userData.rig.katanaBlade;
+  }
   let target = null;
   let wall = null;
   if ((stageMode === "duel" || actorAnim === "spin_lock") && actorAnim !== "sandwich_vanish") {
@@ -699,11 +756,13 @@ export function updateStageSilhouettes(player, t) {
     const r = g && g.userData && g.userData.rig;
     if (!r) return;
     const k = Math.min(1, Math.max(0, tuck));
-    r.armL.position.set(-1.2 + 0.48 * k, 2.95 - 0.15 * k, -0.1 + 0.12 * k);
-    r.armR.position.set(1.2 - 0.48 * k, 2.95 - 0.15 * k, -0.1 + 0.12 * k);
+    r.armL.position.set(-1.2 + 0.48 * k, 1.72 - 0.12 * k, 0.08 * k);
+    r.armR.position.set(1.2 - 0.48 * k, 1.72 - 0.12 * k, 0.08 * k);
     r.armL.rotation.set(0.18 * (1 - k), 0, 0.12 - 0.28 * k);
     r.armR.rotation.set(0.18 * (1 - k), 0, -0.12 + 0.28 * k);
   };
+  const ss = (x) => { const k = Math.min(1, Math.max(0, x)); return k * k * (3 - 2 * k); };
+  const lerp = (a, b, k) => a + (b - a) * k;
   if (st.actorAnim === "sandwich_vanish") {
     if (st.target) st.target.visible = false;
     const c = st.caster;
@@ -813,6 +872,169 @@ export function updateStageSilhouettes(player, t) {
       r.armL.rotation.set(-0.28, 0, 0.28 + breath * 1.5);
       r.armR.rotation.set(-0.28, 0, -0.28 - breath * 1.5);
     }
+    c.updateMatrixWorld(true);
+  } else if (st.actorAnim === "blade_draw") {
+    const c = st.caster, r = c && c.userData && c.userData.rig;
+    if (!c || !r) return;
+    const [t0, t1, t2, t3] = st.animTimes || [0.25, 0.45, 1.05, 1.55];
+    const baseYaw = st.casterYaw || 0;
+    c.visible = true; setRigOpacity(c, 1); c.scale.set(1, 1, 1);
+    let z = 0, crouch = 0, ubRx = 0, ubRy = 0, aLx = 0.18, aLz = 0.12, aRx = 0.18, aRy = 0, aRz = -0.12;
+    if (t < t0) {
+      const s = ss(t / Math.max(0.02, t0));
+      crouch = 0.42 * s; ubRx = -0.45 * s; ubRy = -0.38 * s;
+      aLx = lerp(0.18, 0.65, s); aLz = lerp(0.12, -0.45, s);
+      aRx = lerp(0.18, 0.55, s); aRy = -0.95 * s; aRz = lerp(-0.12, 0.55, s);
+    } else if (t < t1) {
+      const k = Math.min(1, Math.max(0, (t - t0) / Math.max(0.02, t1 - t0)));
+      const s = 1 - Math.pow(1 - k, 3); // snappy explosive lunge
+      z = lerp(0, -2.2, s); crouch = lerp(0.42, 0.34, s);
+      ubRx = lerp(-0.45, -0.32, s); ubRy = lerp(-0.38, 0.88, s);
+      aLx = lerp(0.65, -0.45, s); aLz = lerp(-0.45, 0.55, s);
+      aRx = lerp(0.55, 1.48, s); aRy = lerp(-0.95, 1.35, s); aRz = lerp(0.55, -1.18, s);
+    } else if (t < t2) {
+      const settle = ss((t - t1) / Math.max(0.05, t2 - t1)) * 0.08;
+      z = -2.2; crouch = 0.34 - settle * 0.4;
+      ubRx = -0.32 + settle; ubRy = 0.88;
+      aLx = -0.45; aLz = 0.55;
+      aRx = 1.48; aRy = 1.35; aRz = -1.18;
+    } else if (t < t3) {
+      const s = ss((t - t2) / Math.max(0.02, t3 - t2));
+      z = lerp(-2.2, -1.8, s); crouch = lerp(0.31, 0, s);
+      ubRx = lerp(-0.24, 0, s); ubRy = lerp(0.88, 0, s);
+      aLx = lerp(-0.45, 0.18, s); aLz = lerp(0.55, 0.12, s);
+      aRx = lerp(1.48, 0.25, s); aRy = lerp(1.35, 0, s); aRz = lerp(-1.18, -0.14, s);
+    } else {
+      z = -1.8; aRx = 0.25; aRz = -0.14;
+    }
+    c.position.set(0, -crouch * 0.35, z);
+    c.rotation.set(0, baseYaw, 0);
+    r.upperBody.position.set(0, 2.05 - crouch * 0.65, 0);
+    r.upperBody.rotation.set(ubRx, ubRy, 0);
+    r.legL.rotation.set(0.06 + crouch * 0.55, 0, 0.04);
+    r.legR.rotation.set(-0.06 - crouch * 0.55, 0, -0.04);
+    r.armL.rotation.set(aLx, 0, aLz);
+    r.armR.rotation.set(aRx, aRy, aRz);
+    c.updateMatrixWorld(true);
+  } else if (st.actorAnim === "blade_combo") {
+    const c = st.caster, r = c && c.userData && c.userData.rig;
+    if (!c || !r) return;
+    const [t0, t1, t2, t3] = st.animTimes || [0.20, 0.70, 1.25, 1.80];
+    const baseYaw = st.casterYaw || 0;
+    c.visible = true; setRigOpacity(c, 1); c.scale.set(1, 1, 1);
+    let z = 0, spinY = 0, crouch = 0, ubRx = 0, ubRy = 0, aLx = 0.18, aLz = 0.12, aRx = 0.18, aRy = 0, aRz = -0.12;
+    if (t < t0) {
+      const s = ss(t / Math.max(0.02, t0));
+      crouch = 0.18 * s; ubRx = -0.12 * s; ubRy = -0.58 * s;
+      aLx = lerp(0.18, 0.75, s); aLz = lerp(0.12, 0.35, s);
+      aRx = lerp(0.18, 2.55, s); aRy = -0.35 * s; aRz = lerp(-0.12, -0.52, s);
+    } else if (t < t1) {
+      const s = ss((t - t0) / Math.max(0.02, t1 - t0));
+      z = lerp(0, -1.5, s); crouch = lerp(0.18, 0.28, s);
+      ubRx = lerp(-0.12, -0.32, s); ubRy = lerp(-0.58, 0.78, s);
+      aLx = lerp(0.75, -0.42, s); aLz = lerp(0.35, 0.45, s);
+      aRx = lerp(2.55, 0.38, s); aRy = lerp(-0.35, 0.85, s); aRz = lerp(-0.52, 0.78, s);
+    } else if (t < t2) {
+      const s = ss((t - t1) / Math.max(0.02, t2 - t1));
+      z = lerp(-1.5, -3.0, s); spinY = TAU * s; crouch = lerp(0.28, 0.22, s);
+      ubRx = lerp(-0.32, -0.18, s); ubRy = lerp(0.78, -0.55, s);
+      aLx = lerp(-0.42, 0.65, s); aLz = lerp(0.45, 0.65, s);
+      aRx = lerp(0.38, 2.25, s); aRy = lerp(0.85, -0.65, s); aRz = lerp(0.78, -1.08, s);
+    } else if (t < t3) {
+      const s = ss((t - t2) / Math.max(0.02, t3 - t2));
+      z = -3.0; crouch = lerp(0.22, 0, s);
+      ubRx = lerp(-0.18, 0, s); ubRy = lerp(-0.55, 0, s);
+      aLx = lerp(0.65, 0.18, s); aLz = lerp(0.65, 0.12, s);
+      aRx = lerp(2.25, 0.35, s); aRy = lerp(-0.65, 0, s); aRz = lerp(-1.08, -0.16, s);
+    } else {
+      z = -3.0; aRx = 0.35; aRz = -0.16;
+    }
+    c.position.set(0, -crouch * 0.25, z);
+    c.rotation.set(0, baseYaw + spinY, 0);
+    r.upperBody.position.set(0, 2.05 - crouch * 0.5, 0);
+    r.upperBody.rotation.set(ubRx, ubRy, 0);
+    r.legL.rotation.set(0.06 + crouch * 0.45, 0, 0.04);
+    r.legR.rotation.set(-0.06 - crouch * 0.45, 0, -0.04);
+    r.armL.rotation.set(aLx, 0, aLz);
+    r.armR.rotation.set(aRx, aRy, aRz);
+    c.updateMatrixWorld(true);
+  } else if (st.actorAnim === "ground_slam") {
+    const c = st.caster, r = c && c.userData && c.userData.rig;
+    if (!c || !r) return;
+    const [t0, t1, t2, t3] = st.animTimes || [0.15, 0.55, 1.35, 1.95];
+    const baseYaw = st.casterYaw || 0;
+    c.visible = true; setRigOpacity(c, 1); c.scale.set(1, 1, 1);
+    let y = 0, ubY = 2.05, ubRx = 0, aLx = 0.18, aLz = 0.12, aRx = 0.18, aRz = -0.12, legAng = 0.06;
+    if (t < t0) {
+      const s = ss(t / Math.max(0.02, t0));
+      y = -0.4 * s; ubY = 2.05 - 0.25 * s; ubRx = -0.42 * s; legAng = 0.06 + 0.55 * s;
+      aLx = lerp(0.18, -0.55, s); aRx = lerp(0.18, -0.55, s);
+    } else if (t < t1) {
+      const u = Math.min(1, Math.max(0, (t - t0) / Math.max(0.02, t1 - t0)));
+      if (u < 0.62) {
+        const upK = ss(u / 0.62);
+        y = lerp(-0.4, 3.2, upK); ubRx = lerp(-0.42, 0.18, upK); legAng = lerp(0.61, -0.25, upK);
+        aLx = lerp(-0.55, 2.75, upK); aLz = 0.22 * upK;
+        aRx = lerp(-0.55, 2.75, upK); aRz = -0.22 * upK;
+      } else {
+        const dnK = (u - 0.62) / 0.38;
+        const slam = dnK * dnK; // accelerating gravity slam
+        y = lerp(3.2, 0.0, slam); ubY = lerp(2.05, 1.72, slam); ubRx = lerp(0.18, -0.58, slam);
+        legAng = lerp(-0.25, 0.65, slam);
+        aLx = lerp(2.75, -0.65, slam); aLz = lerp(0.22, 0.45, slam);
+        aRx = lerp(2.75, 1.08, slam); aRz = lerp(-0.22, -0.12, slam);
+      }
+    } else if (t < t2) {
+      const settle = ss((t - t1) / Math.max(0.05, t2 - t1));
+      y = lerp(-0.48, -0.42, settle); ubY = 1.72; ubRx = -0.58; legAng = 0.65;
+      aLx = -0.65; aLz = 0.45; aRx = 1.08; aRz = -0.12;
+    } else if (t < t3) {
+      const s = ss((t - t2) / Math.max(0.02, t3 - t2));
+      y = lerp(-0.42, 0, s); ubY = lerp(1.72, 2.05, s); ubRx = lerp(-0.58, 0, s); legAng = lerp(0.65, 0.06, s);
+      aLx = lerp(-0.65, 0.18, s); aLz = lerp(0.45, 0.12, s);
+      aRx = lerp(1.08, 0.18, s); aRz = lerp(-0.12, -0.12, s);
+    }
+    c.position.set(0, y, 0);
+    c.rotation.set(0, baseYaw, 0);
+    r.upperBody.position.set(0, ubY, 0);
+    r.upperBody.rotation.set(ubRx, 0, 0);
+    r.legL.rotation.set(legAng, 0, 0.04);
+    r.legR.rotation.set(-legAng, 0, -0.04);
+    r.armL.rotation.set(aLx, 0, aLz);
+    r.armR.rotation.set(aRx, 0, aRz);
+    c.updateMatrixWorld(true);
+  } else if (st.actorAnim === "cast_thrust") {
+    const c = st.caster, r = c && c.userData && c.userData.rig;
+    if (!c || !r) return;
+    const [t0, t1, t2, t3] = st.animTimes || [0.20, 0.55, 1.35, 1.85];
+    const baseYaw = st.casterYaw || 0;
+    c.visible = true; setRigOpacity(c, 1); c.scale.set(1, 1, 1);
+    let z = 0, ubRx = 0, aX = 0.18, aZ = 0.12;
+    if (t < t0) {
+      const s = ss(t / Math.max(0.02, t0));
+      z = 0.45 * s; ubRx = 0.16 * s; aX = lerp(0.18, -0.58, s); aZ = lerp(0.12, 0.34, s);
+    } else if (t < t1) {
+      const k = Math.min(1, Math.max(0, (t - t0) / Math.max(0.02, t1 - t0)));
+      const s = 1 - Math.pow(1 - k, 3);
+      z = lerp(0.45, -0.68, s); ubRx = lerp(0.16, -0.32, s);
+      aX = lerp(-0.58, 1.54, s); aZ = lerp(0.34, 0.08, s);
+    } else if (t < t2) {
+      const s = ss((t - t1) / Math.max(0.05, t2 - t1));
+      z = lerp(-0.68, -0.54, s); ubRx = lerp(-0.32, -0.24, s);
+      aX = lerp(1.54, 1.44, s); aZ = 0.08;
+    } else if (t < t3) {
+      const s = ss((t - t2) / Math.max(0.02, t3 - t2));
+      z = lerp(-0.54, 0, s); ubRx = lerp(-0.24, 0, s);
+      aX = lerp(1.44, 0.18, s); aZ = lerp(0.08, 0.12, s);
+    }
+    c.position.set(0, 0, z);
+    c.rotation.set(0, baseYaw, 0);
+    r.upperBody.position.set(0, 2.05, 0);
+    r.upperBody.rotation.set(ubRx, 0, 0);
+    r.legL.rotation.set(0.06 - z * 0.25, 0, 0.04);
+    r.legR.rotation.set(-0.06 + z * 0.25, 0, -0.04);
+    r.armL.rotation.set(aX, 0, aZ);
+    r.armR.rotation.set(aX, 0, -aZ);
     c.updateMatrixWorld(true);
   } else if (st.actorAnim === "spin_lock") {
     const opp = st.target;

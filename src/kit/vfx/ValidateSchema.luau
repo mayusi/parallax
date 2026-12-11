@@ -138,6 +138,10 @@ ValidateSchema.ACTOR_ANIMS = {
 	spin_lock = true,
 	stealth_cloak = true,
 	flame_stance = true,
+	blade_draw = true,
+	blade_combo = true,
+	ground_slam = true,
+	cast_thrust = true,
 }
 ValidateSchema.PARTICLES_ERROR = 1500
 ValidateSchema.PARTICLES_WARN = 800
@@ -533,7 +537,7 @@ function ValidateSchema.checkHeader(ctx: any, preset: any): (boolean, string, nu
 				then
 					err(
 						"booth.actorAnim",
-						'booth.actorAnim must be "none" | "sandwich_vanish" | "spin_lock" | "stealth_cloak" | "flame_stance"'
+						'booth.actorAnim must be "none" | "sandwich_vanish" | "spin_lock" | "stealth_cloak" | "flame_stance" | "blade_draw" | "blade_combo" | "ground_slam" | "cast_thrust"'
 					)
 				end
 			end

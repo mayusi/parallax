@@ -426,6 +426,36 @@
     "grid": 4,
     "id": ""
   },
+  "mesh_golden_vortex_flow": {
+    "fallback": "rbxasset://textures/particles/smoke_main.dds",
+    "file": "build/textures/mesh_golden_vortex_flow.png",
+    "grid": 1,
+    "id": ""
+  },
+  "mesh_slash_energy_arc": {
+    "fallback": "rbxasset://textures/particles/smoke_main.dds",
+    "file": "build/textures/mesh_slash_energy_arc.png",
+    "grid": 1,
+    "id": ""
+  },
+  "pbr_gravel_debris_spray": {
+    "fallback": "rbxasset://textures/particles/smoke_main.dds",
+    "file": "build/textures/pbr_gravel_debris_spray.png",
+    "grid": 1,
+    "id": ""
+  },
+  "pbr_ground_crater_decal": {
+    "fallback": "rbxasset://textures/particles/smoke_main.dds",
+    "file": "build/textures/pbr_ground_crater_decal.png",
+    "grid": 1,
+    "id": ""
+  },
+  "pbr_matte_dust_plume_fb": {
+    "fallback": "rbxasset://textures/particles/smoke_main.dds",
+    "file": "build/textures/pbr_matte_dust_plume_fb.png",
+    "grid": 4,
+    "id": ""
+  },
   "pulsar_accretion_ring": {
     "fallback": "rbxasset://textures/particles/sparkles_main.dds",
     "file": "build/textures/pulsar_accretion_ring.png",
@@ -714,9 +744,27 @@
     "grid": 1,
     "id": ""
   },
+  "sakuga_cel_sparks_fb": {
+    "fallback": "rbxasset://textures/particles/sparkles_main.dds",
+    "file": "build/textures/sakuga_cel_sparks_fb.png",
+    "grid": 4,
+    "id": ""
+  },
+  "sakuga_draw_slash_fb": {
+    "fallback": "rbxasset://textures/particles/sparkles_main.dds",
+    "file": "build/textures/sakuga_draw_slash_fb.png",
+    "grid": 4,
+    "id": ""
+  },
   "sakuga_flame_lick_fb": {
     "fallback": "rbxasset://textures/particles/fire_main.dds",
     "file": "build/textures/sakuga_flame_lick_fb.png",
+    "grid": 4,
+    "id": ""
+  },
+  "sakuga_ink_burst_fb": {
+    "fallback": "rbxasset://textures/particles/smoke_main.dds",
+    "file": "build/textures/sakuga_ink_burst_fb.png",
     "grid": 4,
     "id": ""
   },
@@ -736,6 +784,12 @@
     "fallback": "rbxasset://textures/particles/smoke_main.dds",
     "file": "build/textures/sakuga_smoke_fb.png",
     "grid": 4,
+    "id": ""
+  },
+  "sakuga_speed_slash_cut": {
+    "fallback": "rbxasset://textures/particles/sparkles_main.dds",
+    "file": "build/textures/sakuga_speed_slash_cut.png",
+    "grid": 1,
     "id": ""
   },
   "shader_erode_ribbon_fb": {
@@ -924,15 +978,39 @@
     "grid": 1,
     "id": ""
   },
+  "water_caustic_flow": {
+    "fallback": "rbxasset://textures/particles/smoke_main.dds",
+    "file": "build/textures/water_caustic_flow.png",
+    "grid": 1,
+    "id": ""
+  },
+  "water_crest_foam_streak": {
+    "fallback": "rbxasset://textures/particles/smoke_main.dds",
+    "file": "build/textures/water_crest_foam_streak.png",
+    "grid": 1,
+    "id": ""
+  },
   "water_foam_wisp": {
     "fallback": "rbxasset://textures/particles/smoke_main.dds",
     "file": "build/textures/water_foam_wisp.png",
     "grid": 1,
     "id": ""
   },
+  "water_splash_arc_fb": {
+    "fallback": "rbxasset://textures/particles/smoke_main.dds",
+    "file": "build/textures/water_splash_arc_fb.png",
+    "grid": 4,
+    "id": ""
+  },
   "water_wave_ribbon": {
     "fallback": "rbxasset://textures/particles/sparkles_main.dds",
     "file": "build/textures/water_wave_ribbon.png",
+    "grid": 1,
+    "id": ""
+  },
+  "water_wet_trail_decal": {
+    "fallback": "rbxasset://textures/particles/smoke_main.dds",
+    "file": "build/textures/water_wet_trail_decal.png",
     "grid": 1,
     "id": ""
   },

@@ -1225,6 +1225,134 @@ def _build_water_bore_crest() -> ShellGeo:
     return g
 
 
+def _build_water_crescent_wave() -> ShellGeo:
+    """Bold, forward-rushing 160-deg ocean wave crescent: concave barrel face + curled overhanging lip + tapered horns."""
+    g = ShellGeo()
+    cols, rows = 52, 16
+    arc_rad = math.radians(160.0)
+
+    def pos(u: float, v: float) -> tuple[float, float, float]:
+        # u sweeps along the 160-deg forward-rushing crescent; v runs grounded apron (0) -> barrel -> curled lip (1)
+        ang = (u - 0.5) * arc_rad
+        flank = max(0.025, math.sin(math.pi * u) ** 0.58)
+        # Forward-sweeping crescent curvature: tips sweep forward (-Z) like crashing wave horns
+        horn_fwd = 0.36 * (1.0 - flank)
+        # Organic secondary crest undulation along the breaking lip
+        undul = 1.0 + 0.055 * math.sin(u * 5.0 * math.pi + 0.4) * (v ** 1.1)
+        # Concave curling barrel profile (v=0 grounded base -> v=0.68 steep wall -> v=1.0 overhanging curl lip)
+        curl_th = v * math.pi * 1.18
+        y = max(0.0, (math.sin(min(curl_th, math.pi * 0.94)) * 1.12 + 0.14 * (v ** 0.85)) * flank * undul)
+        # Radial barrel scoops back slightly then throws the crest lip boldly forward (-Z)
+        r_base = 1.18
+        scoop = -0.34 * math.sin(v * math.pi * 0.78) * flank
+        lip_throw = 0.42 * (v ** 1.85) * flank
+        r_cur = r_base + scoop + lip_throw
+        x = math.sin(ang) * r_cur * 1.15
+        z = -math.cos(ang) * r_cur - horn_fwd + 0.35
+        return (x, y, z)
+
+    g.add_grid(cols, rows, pos)
+    return g
+
+
+def _build_water_splash_crown() -> ShellGeo:
+    """Organic asymmetrical 48-segment upward-fanning liquid splash crown with sculpted tapered liquid fingers."""
+    g = ShellGeo()
+    cols, rows = 48, 16
+
+    def pos(u: float, v: float) -> tuple[float, float, float]:
+        ang = u * TAU
+        # Asymmetrical 9-finger crown height modulation using strictly integer harmonics (seamless wrap!)
+        fingers = (
+            0.52
+            + 0.22 * math.sin(5.0 * ang + 0.4)
+            + 0.18 * math.cos(7.0 * ang - 0.7)
+            + 0.16 * math.sin(9.0 * ang + 1.2)
+            + 0.10 * math.cos(3.0 * ang + 0.2)
+        )
+        fingers = max(0.32, fingers)
+        # Height rises from grounded pool base (y=0) up to dramatic sculpted liquid fingers at v=1
+        y_base = v * 0.62
+        y_finger = (v ** 1.65) * 0.95 * fingers
+        y = y_base + y_finger
+        # Graceful concave splash-crown flare: narrows slightly at neck then fans outward into curled droplets/tips
+        r_neck = 0.68 + 0.56 * (v ** 0.82) - 0.10 * math.sin(v * math.pi)
+        # Fingers pinch slightly narrower radially at tips and flick outward at the rim
+        r_mod = 1.0 + 0.14 * (v ** 1.3) * math.sin(9.0 * ang + 1.2) + 0.08 * (v ** 1.5) * math.cos(5.0 * ang + 0.4)
+        rr = r_neck * r_mod
+        # Slight splash-crown outward overhang lip on tallest fingers
+        flick = 0.08 * (v ** 3.0) * fingers
+        return (math.cos(ang) * (rr + flick), y, math.sin(ang) * (rr + flick))
+
+    g.add_grid(cols, rows, pos)
+    return g
+
+
+def _build_vortex_lance_helix() -> ShellGeo:
+    """Tapered conical 3-strand beveled helical vortex lance pointing +Y (orient forward via rotate) with clean UV."""
+    g = ShellGeo()
+    strands = (
+        (0.0, 1.00, 2.75, 0.24),
+        (TAU / 3.0, 0.92, 2.75, 0.21),
+        (2.0 * TAU / 3.0, 0.84, 2.75, 0.19),
+    )
+    for phase, r_scale, turns, base_w in strands:
+        def pos(
+            u: float,
+            v: float,
+            _ph=phase,
+            _rs=r_scale,
+            _turns=turns,
+            _bw=base_w,
+        ) -> tuple[float, float, float]:
+            # u runs base (0) -> razor-sharp spearhead tip (1); v runs beveled ribbon width (0..1)
+            ang = u * _turns * TAU + _ph
+            # Smooth conical envelope from wide swirling mouth (r=0.78) down to tight spearhead tip (r=0.025)
+            cone = (1.0 - u) ** 0.86
+            r_center = (0.025 + 0.76 * cone) * _rs
+            # Ribbon width tapers gracefully at both base intake and spearhead apex (non-zero -> 0 degenerate tris)
+            w_env = max(0.018, (math.sin(math.pi * (0.05 + 0.90 * u)) ** 0.65) * (0.28 + 0.72 * cone))
+            s = (v - 0.5) * 2.0  # -1..1
+            # Crisp beveled V-ridge cross-section catches specular highlights along the spiraling lance
+            bevel_r = (1.0 - abs(s)) * 0.075 * w_env
+            half_y = s * (_bw * 0.5) * w_env
+            py = max(0.0, u * 2.55 + half_y)
+            rr = r_center + bevel_r
+            return (math.cos(ang) * rr, py, math.sin(ang) * rr)
+
+        g.add_grid(64, 4, pos)
+    return g
+
+
+def _build_crescent_slash_blade() -> ShellGeo:
+    """Sleek 150-deg beveled 3D action slash crescent: razor leading edge tapering to pointed tips + smooth inner tail."""
+    g = ShellGeo()
+    cols, rows = 48, 10
+    arc_rad = math.radians(150.0)
+
+    def pos(u: float, v: float) -> tuple[float, float, float]:
+        # u runs tail (0) -> sweeping cutting tip (1); v runs trailing inner edge (0) -> razor leading blade edge (1)
+        ang = (u - 0.5) * arc_rad
+        # Asymmetric action-slash blade width: slender tail -> bold sweeping belly (u~0.62) -> razor pointed tip
+        skew = math.sin(math.pi * (u ** 0.78))
+        blade_w = max(0.022, 0.58 * (skew ** 0.72))
+        # Outer cutting radius sweeps slightly outward toward the striking tip for kinetic anime velocity
+        r_lead = 1.05 + 0.14 * math.sin(math.pi * u) + 0.06 * u
+        r_tail = max(0.18, r_lead - blade_w)
+        r = r_tail + (r_lead - r_tail) * v
+        # Sculpted aerodynamic blade bevel: paper-thin at trailing edge (v=0) and leading edge (v=1), crisp ridge at v=0.72
+        ridge = math.sin(math.pi * (v ** 1.35))
+        bevel_y = 0.065 * ridge * (skew ** 0.85)
+        # Subtle 3D dynamic camber tilt along the swing arc so it catches light from all angles
+        camber_y = 0.08 * math.sin((u - 0.5) * math.pi) * (v - 0.35)
+        x = math.sin(ang) * r
+        z = -math.cos(ang) * r
+        return (x, bevel_y + camber_y, z)
+
+    g.add_grid(cols, rows, pos)
+    return g
+
+
 SHELL_DEFS: dict[str, dict[str, Any]] = {
     "slash_crescent": {"builder": _build_slash_crescent, "pivot": "center", "uvScrollAxis": "u"},
     "slash_double_arc": {"builder": _build_slash_double_arc, "pivot": "center", "uvScrollAxis": "u"},
@@ -1257,6 +1385,10 @@ SHELL_DEFS: dict[str, dict[str, Any]] = {
     "ornate_incense_censer": {"builder": _build_ornate_incense_censer, "pivot": "base", "uvScrollAxis": "none"},
     "spiral_torsion_ribbons": {"builder": _build_spiral_torsion_ribbons, "pivot": "base", "uvScrollAxis": "u"},
     "water_bore_crest": {"builder": _build_water_bore_crest, "pivot": "base", "uvScrollAxis": "u"},
+    "water_crescent_wave": {"builder": _build_water_crescent_wave, "pivot": "base", "uvScrollAxis": "u"},
+    "water_splash_crown": {"builder": _build_water_splash_crown, "pivot": "base", "uvScrollAxis": "v"},
+    "vortex_lance_helix": {"builder": _build_vortex_lance_helix, "pivot": "base", "uvScrollAxis": "u"},
+    "crescent_slash_blade": {"builder": _build_crescent_slash_blade, "pivot": "center", "uvScrollAxis": "u"},
 }
 
 

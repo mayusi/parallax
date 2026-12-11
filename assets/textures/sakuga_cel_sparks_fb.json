@@ -1,0 +1,17 @@
+{
+  "engine": "procedural",
+  "recipe": "family_bakers",
+  "family": "sakuga",
+  "generator": "kit/vfx/family_bakers.py",
+  "frames": 16,
+  "grid": 4,
+  "cell": 256,
+  "size": [
+    1024,
+    1024
+  ],
+  "mode": "OneShot",
+  "tiling": false,
+  "tiling_axes": "none",
+  "about": "Snappy hand-drawn 2D angular 4-point anime star glints and curved cel motion-streak sparks with crisp inked edges (4x4 OneShot)"
+}
