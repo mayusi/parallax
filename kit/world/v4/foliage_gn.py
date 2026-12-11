@@ -3072,3 +3072,958 @@ def build_japanese_maple(
     collection.objects.link(ob_l)
 
     return [ob_w, ob_l, *created]
+
+
+
+# ------------------------------------------------------------------ Venetian / Mediterranean Materials
+def build_olive_bark_material(mat_name: str = "v4_olive_bark", style_mode: str = "cinema_blender"):
+    """Gnarled silvery-grey-brown Mediterranean olive bark shader with crevice AO and high-relief fissures."""
+    import bpy
+
+    if mat_name in bpy.data.materials:
+        return bpy.data.materials[mat_name]
+    maps = arch_pbr.resolve_scan_maps("Bark012") or arch_pbr.resolve_scan_maps("Bark014")
+    mat = bpy.data.materials.new(mat_name)
+    mat.use_nodes = True
+    nt = mat.node_tree
+    bsdf = next(n for n in nt.nodes if n.type == "BSDF_PRINCIPLED")
+    tc = nt.nodes.new("ShaderNodeTexCoord")
+    geo = nt.nodes.new("ShaderNodeNewGeometry")
+    mp = nt.nodes.new("ShaderNodeMapping")
+    mp.inputs["Scale"].default_value = (1.55, 1.55, 1.55)
+    nt.links.new(tc.outputs["UV"], mp.inputs["Vector"])
+
+    def _load(p, non_color):
+        im = bpy.data.images.load(p, check_existing=True)
+        try:
+            im.colorspace_settings.name = "Non-Color" if non_color else "sRGB"
+        except Exception:
+            pass
+        return im
+
+    if maps.get("color"):
+        t = nt.nodes.new("ShaderNodeTexImage")
+        t.image = _load(maps["color"], False)
+        nt.links.new(mp.outputs["Vector"], t.inputs["Vector"])
+        col_out = t.outputs["Color"]
+    else:
+        rgb = nt.nodes.new("ShaderNodeRGB")
+        rgb.outputs[0].default_value = (0.28, 0.25, 0.22, 1.0)
+        col_out = rgb.outputs[0]
+
+    # Silvery-taupe sun-bleached Mediterranean olive bark tint
+    mix_t = nt.nodes.new("ShaderNodeMix")
+    mix_t.data_type = "RGBA"
+    mix_t.blend_type = "MULTIPLY"
+    mix_t.inputs["Factor"].default_value = 1.0
+    mix_t.inputs[7].default_value = (0.64, 0.60, 0.54, 1.0)
+    nt.links.new(col_out, mix_t.inputs[6])
+    col_out = mix_t.outputs[2]
+
+    ao = nt.nodes.new("ShaderNodeAmbientOcclusion")
+    ao.samples = 8
+    ao.inputs["Distance"].default_value = 1.5
+    nt.links.new(col_out, ao.inputs["Color"])
+    mix_ao = nt.nodes.new("ShaderNodeMix")
+    mix_ao.data_type = "RGBA"
+    mix_ao.blend_type = "MULTIPLY"
+    mix_ao.inputs["Factor"].default_value = 0.50 if style_mode != "stylized_aaa" else 0.30
+    nt.links.new(col_out, mix_ao.inputs[6])
+    nt.links.new(ao.outputs["AO"], mix_ao.inputs[7])
+    nt.links.new(mix_ao.outputs[2], bsdf.inputs["Base Color"])
+
+    bsdf.inputs["Roughness"].default_value = 0.86
+    n_f = nt.nodes.new("ShaderNodeTexNoise")
+    n_f.inputs["Scale"].default_value = 5.5
+    n_f.inputs["Detail"].default_value = 6.0
+    nt.links.new(geo.outputs["Position"], n_f.inputs["Vector"])
+    bump = nt.nodes.new("ShaderNodeBump")
+    bump.inputs["Strength"].default_value = 0.28 if style_mode != "stylized_aaa" else 0.12
+    bump.inputs["Distance"].default_value = 0.04
+    nt.links.new(n_f.outputs["Fac"], bump.inputs["Height"])
+    if maps.get("normal"):
+        tn = nt.nodes.new("ShaderNodeTexImage")
+        tn.image = _load(maps["normal"], True)
+        nt.links.new(mp.outputs["Vector"], tn.inputs["Vector"])
+        nm = nt.nodes.new("ShaderNodeNormalMap")
+        nm.inputs["Strength"].default_value = 1.35 if style_mode != "stylized_aaa" else 0.55
+        nt.links.new(tn.outputs["Color"], nm.inputs["Color"])
+        nt.links.new(nm.outputs["Normal"], bump.inputs["Normal"])
+    nt.links.new(bump.outputs["Normal"], bsdf.inputs["Normal"])
+    return mat
+
+
+def build_olive_leaf_material(
+    leaf_image_path: str | None = None,
+    mat_name: str = "v4_olive_leaves",
+    style_mode: str = "cinema_blender",
+    leaf_tint: tuple[float, float, float] = (0.42, 0.52, 0.36),
+):
+    """Silvery-sage Mediterranean olive foliage shader (`leaf_tint=(0.48, 0.56, 0.42)` via env_materials or backlit fallback)."""
+    import bpy
+    import inspect
+
+    if mat_name in bpy.data.materials:
+        return bpy.data.materials[mat_name]
+
+    img_path = leaf_image_path
+    if not img_path:
+        for im in bpy.data.images:
+            fp = bpy.path.abspath(im.filepath) if im.filepath else ""
+            if "leaf_sprig" in im.name.lower() or "leaf_sprig" in fp.lower():
+                if fp and os.path.isfile(fp):
+                    img_path = fp
+                    break
+
+    if img_path and os.path.isfile(img_path):
+        try:
+            import env_materials  # type: ignore
+
+            builder = getattr(env_materials, "build_botanical_leaf_material", None)
+            if callable(builder) and "leaf_tint" in inspect.signature(builder).parameters:
+                return builder(img_path, mat_name=mat_name, style_mode=style_mode, leaf_tint=leaf_tint)
+        except Exception:
+            pass
+
+    mat = bpy.data.materials.new(mat_name)
+    mat.use_nodes = True
+    nt = mat.node_tree
+    nt.nodes.clear()
+    out = nt.nodes.new("ShaderNodeOutputMaterial")
+    geo = nt.nodes.new("ShaderNodeNewGeometry")
+
+    n_v = nt.nodes.new("ShaderNodeTexNoise")
+    n_v.inputs["Scale"].default_value = 0.65
+    nt.links.new(geo.outputs["Position"], n_v.inputs["Vector"])
+
+    ramp = nt.nodes.new("ShaderNodeValToRGB")
+    ramp.color_ramp.elements[0].position = 0.22
+    ramp.color_ramp.elements[0].color = (leaf_tint[0] * 0.42, leaf_tint[1] * 0.46, leaf_tint[2] * 0.40, 1.0)
+    el_m = ramp.color_ramp.elements.new(0.55)
+    el_m.color = (leaf_tint[0] * 0.68, leaf_tint[1] * 0.72, leaf_tint[2] * 0.64, 1.0)
+    ramp.color_ramp.elements[2].position = 0.85
+    ramp.color_ramp.elements[2].color = (min(1.0, leaf_tint[0] * 1.05), min(1.0, leaf_tint[1] * 1.06), min(1.0, leaf_tint[2] * 1.02), 1.0)
+    nt.links.new(n_v.outputs["Fac"], ramp.inputs["Fac"])
+
+    bsdf = nt.nodes.new("ShaderNodeBsdfPrincipled")
+    bsdf.inputs["Roughness"].default_value = 0.48
+    if "Sheen Weight" in bsdf.inputs:
+        bsdf.inputs["Sheen Weight"].default_value = 0.16
+    nt.links.new(ramp.outputs["Color"], bsdf.inputs["Base Color"])
+
+    transl = nt.nodes.new("ShaderNodeBsdfTranslucent")
+    nt.links.new(ramp.outputs["Color"], transl.inputs["Color"])
+    mix_tl = nt.nodes.new("ShaderNodeMixShader")
+    mix_tl.inputs["Fac"].default_value = 0.30
+    nt.links.new(bsdf.outputs["BSDF"], mix_tl.inputs[1])
+    nt.links.new(transl.outputs["BSDF"], mix_tl.inputs[2])
+
+    if img_path and os.path.isfile(img_path):
+        tex = nt.nodes.new("ShaderNodeTexImage")
+        tex.image = bpy.data.images.load(img_path, check_existing=True)
+        transp = nt.nodes.new("ShaderNodeBsdfTransparent")
+        mix_a = nt.nodes.new("ShaderNodeMixShader")
+        nt.links.new(tex.outputs["Alpha"], mix_a.inputs["Fac"])
+        nt.links.new(transp.outputs["BSDF"], mix_a.inputs[1])
+        nt.links.new(mix_tl.outputs["Shader"], mix_a.inputs[2])
+        nt.links.new(mix_a.outputs["Shader"], out.inputs["Surface"])
+    else:
+        nt.links.new(mix_tl.outputs["Shader"], out.inputs["Surface"])
+    return mat
+
+
+def build_istrian_urn_material(mat_name: str = "v4_venetian_istrian_stone", style_mode: str = "cinema_blender"):
+    """Carved Venetian Istrian limestone urn material (prefers env_materials `venetian_istrian_stone` / `travertine_stone`)."""
+    import bpy
+
+    for cand_name, cand_role in (
+        (mat_name, "venetian_istrian_stone"),
+        ("venetian_istrian_stone", "venetian_istrian_stone"),
+        ("v4_travertine_stone", "travertine_stone"),
+        ("v4_limestone", "limestone_facade"),
+    ):
+        existing = _try_env_v4_material(cand_name, cand_role, style_mode=style_mode)
+        if existing is not None:
+            return existing
+
+    mat = bpy.data.materials.new(mat_name)
+    mat.use_nodes = True
+    nt = mat.node_tree
+    bsdf = next(n for n in nt.nodes if n.type == "BSDF_PRINCIPLED")
+    geo = nt.nodes.new("ShaderNodeNewGeometry")
+    n = nt.nodes.new("ShaderNodeTexNoise")
+    n.inputs["Scale"].default_value = 4.2
+    n.inputs["Detail"].default_value = 6.0
+    nt.links.new(geo.outputs["Position"], n.inputs["Vector"])
+    ramp = nt.nodes.new("ShaderNodeValToRGB")
+    ramp.color_ramp.elements[0].position = 0.22
+    ramp.color_ramp.elements[0].color = (0.58, 0.56, 0.51, 1.0)
+    ramp.color_ramp.elements[1].position = 0.78
+    ramp.color_ramp.elements[1].color = (0.82, 0.80, 0.75, 1.0)
+    nt.links.new(n.outputs["Fac"], ramp.inputs["Fac"])
+    ao = nt.nodes.new("ShaderNodeAmbientOcclusion")
+    ao.samples = 8
+    ao.inputs["Distance"].default_value = 1.2
+    nt.links.new(ramp.outputs["Color"], ao.inputs["Color"])
+    mix_ao = nt.nodes.new("ShaderNodeMix")
+    mix_ao.data_type = "RGBA"
+    mix_ao.blend_type = "MULTIPLY"
+    mix_ao.inputs["Factor"].default_value = 0.45
+    nt.links.new(ramp.outputs["Color"], mix_ao.inputs[6])
+    nt.links.new(ao.outputs["AO"], mix_ao.inputs[7])
+    nt.links.new(mix_ao.outputs[2], bsdf.inputs["Base Color"])
+    bsdf.inputs["Roughness"].default_value = 0.64
+    bump = nt.nodes.new("ShaderNodeBump")
+    bump.inputs["Strength"].default_value = 0.18 if style_mode != "stylized_aaa" else 0.08
+    bump.inputs["Distance"].default_value = 0.02
+    nt.links.new(n.outputs["Fac"], bump.inputs["Height"])
+    nt.links.new(bump.outputs["Normal"], bsdf.inputs["Normal"])
+    return mat
+
+
+def build_terracotta_pot_material(mat_name: str = "v4_venetian_terracotta_pot", style_mode: str = "cinema_blender"):
+    """Warm weathered Italian fired-clay terracotta flower trough material with subtle mineral patina."""
+    import bpy
+
+    if mat_name in bpy.data.materials:
+        return bpy.data.materials[mat_name]
+    mat = bpy.data.materials.new(mat_name)
+    mat.use_nodes = True
+    nt = mat.node_tree
+    bsdf = next(n for n in nt.nodes if n.type == "BSDF_PRINCIPLED")
+    geo = nt.nodes.new("ShaderNodeNewGeometry")
+
+    n = nt.nodes.new("ShaderNodeTexNoise")
+    n.inputs["Scale"].default_value = 4.8
+    n.inputs["Detail"].default_value = 6.0
+    n.inputs["Roughness"].default_value = 0.68
+    nt.links.new(geo.outputs["Position"], n.inputs["Vector"])
+
+    ramp = nt.nodes.new("ShaderNodeValToRGB")
+    ramp.color_ramp.elements[0].position = 0.22
+    ramp.color_ramp.elements[0].color = (0.36, 0.14, 0.08, 1.0)
+    el_m = ramp.color_ramp.elements.new(0.55)
+    el_m.color = (0.56, 0.24, 0.14, 1.0)
+    ramp.color_ramp.elements[2].position = 0.86
+    ramp.color_ramp.elements[2].color = (0.72, 0.44, 0.30, 1.0)  # subtle chalky mineral efflorescence
+    nt.links.new(n.outputs["Fac"], ramp.inputs["Fac"])
+
+    ao = nt.nodes.new("ShaderNodeAmbientOcclusion")
+    ao.samples = 8
+    ao.inputs["Distance"].default_value = 0.9
+    nt.links.new(ramp.outputs["Color"], ao.inputs["Color"])
+    mix_ao = nt.nodes.new("ShaderNodeMix")
+    mix_ao.data_type = "RGBA"
+    mix_ao.blend_type = "MULTIPLY"
+    mix_ao.inputs["Factor"].default_value = 0.42
+    nt.links.new(ramp.outputs["Color"], mix_ao.inputs[6])
+    nt.links.new(ao.outputs["AO"], mix_ao.inputs[7])
+    nt.links.new(mix_ao.outputs[2], bsdf.inputs["Base Color"])
+
+    bsdf.inputs["Roughness"].default_value = 0.78
+    bump = nt.nodes.new("ShaderNodeBump")
+    bump.inputs["Strength"].default_value = 0.22 if style_mode != "stylized_aaa" else 0.10
+    bump.inputs["Distance"].default_value = 0.02
+    nt.links.new(n.outputs["Fac"], bump.inputs["Height"])
+    nt.links.new(bump.outputs["Normal"], bsdf.inputs["Normal"])
+    return mat
+
+
+def build_venetian_bloom_material(mat_name: str = "v4_venetian_blooms", style_mode: str = "cinema_blender"):
+    """Vivid backlit Venetian balcony geranium & bougainvillea blossom shader (crimson, coral-vermilion, magenta-rose)."""
+    import bpy
+
+    if mat_name in bpy.data.materials:
+        return bpy.data.materials[mat_name]
+    mat = bpy.data.materials.new(mat_name)
+    mat.use_nodes = True
+    nt = mat.node_tree
+    nt.nodes.clear()
+    out = nt.nodes.new("ShaderNodeOutputMaterial")
+    geo = nt.nodes.new("ShaderNodeNewGeometry")
+
+    n = nt.nodes.new("ShaderNodeTexNoise")
+    n.inputs["Scale"].default_value = 1.45
+    n.inputs["Detail"].default_value = 3.0
+    nt.links.new(geo.outputs["Position"], n.inputs["Vector"])
+
+    ramp = nt.nodes.new("ShaderNodeValToRGB")
+    ramp.color_ramp.elements[0].position = 0.20
+    ramp.color_ramp.elements[0].color = (0.52, 0.028, 0.075, 1.0)  # deep Venetian crimson
+    el_m = ramp.color_ramp.elements.new(0.54)
+    el_m.color = (0.76, 0.075, 0.085, 1.0)                         # rich scarlet geranium
+    ramp.color_ramp.elements[2].position = 0.84
+    ramp.color_ramp.elements[2].color = (0.64, 0.038, 0.22, 1.0)   # luminous bougainvillea magenta
+    nt.links.new(n.outputs["Fac"], ramp.inputs["Fac"])
+
+    bsdf = nt.nodes.new("ShaderNodeBsdfPrincipled")
+    bsdf.inputs["Roughness"].default_value = 0.44
+    if "Sheen Weight" in bsdf.inputs:
+        bsdf.inputs["Sheen Weight"].default_value = 0.24
+    nt.links.new(ramp.outputs["Color"], bsdf.inputs["Base Color"])
+
+    hsv_tl = nt.nodes.new("ShaderNodeHueSaturation")
+    hsv_tl.inputs["Saturation"].default_value = 1.15
+    hsv_tl.inputs["Value"].default_value = 1.38
+    nt.links.new(ramp.outputs["Color"], hsv_tl.inputs["Color"])
+
+    transl = nt.nodes.new("ShaderNodeBsdfTranslucent")
+    nt.links.new(hsv_tl.outputs["Color"], transl.inputs["Color"])
+
+    mix_sh = nt.nodes.new("ShaderNodeMixShader")
+    mix_sh.inputs["Fac"].default_value = 0.38
+    nt.links.new(bsdf.outputs["BSDF"], mix_sh.inputs[1])
+    nt.links.new(transl.outputs["BSDF"], mix_sh.inputs[2])
+    nt.links.new(mix_sh.outputs["Shader"], out.inputs["Surface"])
+    return mat
+
+
+# ------------------------------------------------------------------ Venetian Olive Tree in Classical Urn
+def _build_classical_venetian_urn(
+    name: str,
+    origin: tuple[float, float, float],
+    urn_h: float,
+    r_rim: float,
+    urn_mat,
+    soil_mat,
+    collection,
+    rng: random.Random,
+):
+    """Build a carved classical fluted Istrian-stone Venetian piazza urn on a beveled square Attic plinth with dark mulch."""
+    import bmesh
+    import bpy
+    from mathutils import Euler, Matrix
+
+    bm = bmesh.new()
+    uv = bm.loops.layers.uv.verify()
+
+    # 1. Grounded beveled square Attic stone plinth base (embedded -0.04 so ZERO floating urn!)
+    plinth_h = max(0.24, urn_h * 0.14)
+    plinth_hw = r_rim * 0.84
+    _add_beveled_box(bm, uv, -plinth_hw, plinth_hw, -plinth_hw, plinth_hw, -0.04, plinth_h, bevel=0.025, segments=1, mat_index=0, tile=3.6)
+    _add_beveled_box(
+        bm, uv, -plinth_hw * 0.88, plinth_hw * 0.88, -plinth_hw * 0.88, plinth_hw * 0.88, plinth_h - 0.01, plinth_h + 0.09, bevel=0.018, segments=1, mat_index=0, tile=3.6
+    )
+
+    # 2. Turned classical campana/Medici stone urn profile with sculpted vertical fluting on the belly!
+    z0 = plinth_h + 0.08
+    body_h = max(1.15, urn_h - z0)
+    # (z_frac, r_mul, flute_amp)
+    profile = [
+        (0.00, 0.58, 0.00),
+        (0.08, 0.50, 0.00),  # tapered pedestal waist
+        (0.15, 0.64, 0.00),  # torus collar ring
+        (0.21, 0.58, 0.01),
+        (0.32, 0.76, 0.045),  # lower fluted belly
+        (0.52, 0.90, 0.055),  # mid fluted belly
+        (0.72, 0.96, 0.045),  # upper fluted shoulder
+        (0.84, 0.92, 0.00),   # neck recess below lip
+        (0.90, 1.07, 0.00),   # classical projecting molded rim lip
+        (0.98, 1.09, 0.00),   # top rim outer edge
+        (1.00, 0.92, 0.00),   # top rim inner edge
+        (0.86, 0.85, 0.00),   # inner bowl wall descending to soil
+    ]
+    n_seg = 24
+    n_flutes = 12
+    rings = []
+    for zf, rm, fl_amp in profile:
+        z = z0 + zf * body_h
+        ring = []
+        for s in range(n_seg):
+            ang = 2.0 * math.pi * (s / n_seg)
+            flute = math.cos(n_flutes * ang) * fl_amp if fl_amp > 0.0 else 0.0
+            rad = r_rim * (rm + flute)
+            ring.append(bm.verts.new((math.cos(ang) * rad, math.sin(ang) * rad, z)))
+        rings.append((ring, zf))
+
+    urn_faces = []
+    for (r0, v0), (r1, v1) in zip(rings[:-1], rings[1:]):
+        for s in range(n_seg):
+            sn = (s + 1) % n_seg
+            try:
+                f = bm.faces.new((r0[s], r0[sn], r1[sn], r1[s]))
+                f.smooth = True
+                f.material_index = 0
+                f.loops[0][uv].uv = (s / n_seg * 2.0, v0 * 1.4)
+                f.loops[1][uv].uv = ((s + 1) / n_seg * 2.0, v0 * 1.4)
+                f.loops[2][uv].uv = ((s + 1) / n_seg * 2.0, v1 * 1.4)
+                f.loops[3][uv].uv = (s / n_seg * 2.0, v1 * 1.4)
+                urn_faces.append(f)
+            except ValueError:
+                pass
+
+    # 3. Recessed dark organic mulch soil mound inside the urn rim
+    z_soil_edge = urn_h - 0.19
+    z_soil_peak = urn_h - 0.08
+    r_soil = r_rim * 0.88
+    n_rad = 4
+    n_ang = 16
+    ph = rng.uniform(0.0, 6.28)
+
+    def _sz(x: float, y: float) -> float:
+        r = math.hypot(x, y)
+        mound = math.exp(-((r / max(0.35, r_soil * 0.64)) ** 2))
+        return z_soil_edge + (z_soil_peak - z_soil_edge) * mound + 0.012 * math.sin(x * 6.0 + ph) * math.cos(y * 6.0)
+
+    vc = bm.verts.new((0.0, 0.0, _sz(0.0, 0.0)))
+    s_rings = []
+    for ir in range(1, n_rad + 1):
+        rad = r_soil * (ir / n_rad)
+        s_ring = []
+        for ia in range(n_ang):
+            a = 2.0 * math.pi * (ia / n_ang)
+            x, y = math.cos(a) * rad, math.sin(a) * rad
+            s_ring.append(bm.verts.new((x, y, _sz(x, y))))
+        s_rings.append(s_ring)
+
+    for ia in range(n_ang):
+        ian = (ia + 1) % n_ang
+        try:
+            f = bm.faces.new((vc, s_rings[0][ia], s_rings[0][ian]))
+            f.smooth = True
+            f.material_index = 1
+            for lp in f.loops:
+                lp[uv].uv = (lp.vert.co.x * 0.8, lp.vert.co.y * 0.8)
+        except ValueError:
+            pass
+    for r0, r1 in zip(s_rings[:-1], s_rings[1:]):
+        for ia in range(n_ang):
+            ian = (ia + 1) % n_ang
+            try:
+                f = bm.faces.new((r0[ia], r1[ia], r1[ian], r0[ian]))
+                f.smooth = True
+                f.material_index = 1
+                for lp in f.loops:
+                    lp[uv].uv = (lp.vert.co.x * 0.8, lp.vert.co.y * 0.8)
+            except ValueError:
+                pass
+
+    # Subtle mulch chips resting inside the urn soil
+    for _ in range(14):
+        a = rng.uniform(0.0, 6.28)
+        rad = rng.uniform(0.28, r_soil * 0.82)
+        cx, cy = math.cos(a) * rad, math.sin(a) * rad
+        cz = _sz(cx, cy) + 0.008
+        tm = (
+            Matrix.Translation((cx, cy, cz))
+            @ Euler((rng.uniform(-0.2, 0.2), rng.uniform(-0.2, 0.2), rng.uniform(0.0, 6.28)), "XYZ").to_matrix().to_4x4()
+            @ Matrix.Diagonal((rng.uniform(0.06, 0.12), rng.uniform(0.04, 0.08), rng.uniform(0.02, 0.04), 1.0))
+        )
+        res = bmesh.ops.create_cube(bm, size=1.0, matrix=tm)
+        for f in {f for v in res["verts"] for f in v.link_faces}:
+            f.material_index = 1
+            f.smooth = False
+
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    me = bpy.data.meshes.new(f"{name}_Planter")
+    bm.to_mesh(me)
+    bm.free()
+    me.materials.append(urn_mat)
+    me.materials.append(soil_mat)
+    ob = bpy.data.objects.new(f"{name}_Planter", me)
+    ob.location = origin
+    collection.objects.link(ob)
+    return ob, z_soil_peak
+
+
+def build_olive_tree(
+    name: str,
+    origin: tuple[float, float, float],
+    height: float,
+    collection,
+    bark_mat=None,
+    leaf_mat=None,
+    urn_mat=None,
+    soil_mat=None,
+    seed: int = 41,
+    add_planter: bool = True,
+    style_mode: str = "cinema_blender",
+) -> list[Any]:
+    """Generate a sculptural gnarled Mediterranean olive tree (`Olea europaea`) with twisted silvery-brown
+    multi-forked trunk, airy spreading branches, delicate V-folded silvery-sage compound foliage, and an
+    optional carved classical fluted Istrian-stone Venetian piazza urn filled with dark mulch soil."""
+    import bmesh
+    import bpy
+    from mathutils import Matrix, Vector
+
+    rng = random.Random(seed)
+    b_mat = bark_mat or build_olive_bark_material(style_mode=style_mode)
+    l_mat = leaf_mat or build_olive_leaf_material(style_mode=style_mode)
+
+    created: list[Any] = []
+    soil_z = 0.04
+    urn_h = max(1.65, min(2.40, height * 0.21))
+    r_rim = max(1.08, urn_h * 0.60)
+    if add_planter:
+        u_mat = urn_mat or build_istrian_urn_material(style_mode=style_mode)
+        s_mat = soil_mat or build_soil_material(style_mode=style_mode)
+        ob_urn, soil_z = _build_classical_venetian_urn(
+            name=name,
+            origin=origin,
+            urn_h=urn_h,
+            r_rim=r_rim,
+            urn_mat=u_mat,
+            soil_mat=s_mat,
+            collection=collection,
+            rng=rng,
+        )
+        created.append(ob_urn)
+
+    bm_wood = bmesh.new()
+    bm_leaf = bmesh.new()
+    uv_wood = bm_wood.loops.layers.uv.verify()
+    uv_leaf = bm_leaf.loops.layers.uv.verify()
+
+    tree_h = max(5.2, height - (soil_z if add_planter else 0.0))
+    h_scale = max(0.45, tree_h / 10.0)
+    trunk_h = tree_h * rng.uniform(0.36, 0.43)
+    r_base = max(0.28, tree_h * 0.036)
+    r_top = r_base * rng.uniform(0.62, 0.72)
+
+    # 1. Twisted gnarled olive trunk with sculpted root flare gripping the urn soil
+    lean_az = rng.uniform(0.0, 2.0 * math.pi)
+    dx, dy = math.cos(lean_az), math.sin(lean_az)
+    gnarl_a = rng.uniform(0.24, 0.48) * h_scale
+    gnarl_b = rng.uniform(-0.34, 0.34) * h_scale
+    root_lobes = 5
+    root_phase = rng.uniform(0.0, 6.28)
+
+    trunk_ctrl = [
+        Vector((0.0, 0.0, max(-0.08, soil_z - 0.22))),
+        Vector((dx * gnarl_a * 0.45 - dy * gnarl_b * 0.55, dy * gnarl_a * 0.45 + dx * gnarl_b * 0.55, soil_z + trunk_h * 0.35)),
+        Vector((dx * gnarl_a * 0.85 + dy * gnarl_b * 0.45, dy * gnarl_a * 0.85 - dx * gnarl_b * 0.45, soil_z + trunk_h * 0.72)),
+        Vector((dx * gnarl_a, dy * gnarl_a, soil_z + trunk_h)),
+    ]
+    trunk_pts = _sample_spline(trunk_ctrl, steps_per_seg=4)
+    _add_smooth_tube(
+        bm_wood,
+        uv_wood,
+        trunk_pts,
+        r_start=r_base,
+        r_end=r_top,
+        segs=14,
+        taper_power=0.80,
+        root_flare=0.40,
+        root_lobes=root_lobes,
+        root_phase=root_phase,
+        bark_roughness=0.075,
+        bark_phase=rng.uniform(0.0, 6.28),
+        cap_tip=True,
+    )
+
+    # 4 low gnarled surface roots hugging the trunk collar & sinking cleanly into the dark urn mulch
+    r_root_lim = (r_rim * 0.64) if add_planter else (r_base * 1.95)
+    for ri in range(4):
+        ra = (2.0 * math.pi * ri / 4.0) + rng.uniform(-0.24, 0.24)
+        ca, sa = math.cos(ra), math.sin(ra)
+        reach = rng.uniform(0.68, 0.92) * r_root_lim
+        bend = rng.uniform(-0.10, 0.10)
+        p0 = Vector((ca * r_base * 0.36, sa * r_base * 0.36, soil_z + 0.20 * h_scale))
+        p1 = Vector((ca * r_base * 0.92 - sa * bend, sa * r_base * 0.92 + ca * bend, soil_z + 0.055))
+        p2 = Vector((ca * reach, sa * reach, soil_z - 0.12))
+        _add_smooth_tube(
+            bm_wood,
+            uv_wood,
+            _sample_spline([p0, p1, p2], steps_per_seg=3),
+            r_start=r_base * 0.32,
+            r_end=r_base * 0.09,
+            segs=6,
+            cap_tip=True,
+        )
+
+    def _trunk_at(tf: float):
+        idx_f = max(0.0, min(1.0, tf)) * (len(trunk_pts) - 1)
+        i0 = min(len(trunk_pts) - 2, int(math.floor(idx_f)))
+        return trunk_pts[i0].lerp(trunk_pts[i0 + 1], idx_f - i0), (r_top + (r_base - r_top) * ((1.0 - tf) ** 0.80))
+
+    # 2. Multi-forked crooked Mediterranean olive boughs (5 spreading boughs + 1 central crown leader) -> twigs
+    twig_nodes: list[tuple[Vector, Vector, float]] = []
+    bough_az0 = rng.uniform(0.0, 6.28)
+    bough_specs = []
+    for bi in range(5):
+        t_dep = 0.72 + 0.26 * ((bi * 0.618034) % 1.0)
+        az = bough_az0 + (2.0 * math.pi * bi / 5.0) + rng.uniform(-0.28, 0.28)
+        el = rng.uniform(0.42, 0.82)
+        blen = tree_h * rng.uniform(0.32, 0.44)
+        bough_specs.append((t_dep, az, el, blen, False))
+    bough_specs.append((0.96, rng.uniform(0.0, 6.28), rng.uniform(1.12, 1.32), tree_h * rng.uniform(0.36, 0.44), True))
+
+    for t_dep, az, el, blen, is_leader in bough_specs:
+        p0, r_tr = _trunk_at(t_dep)
+        d0 = Vector((math.cos(az) * math.cos(el), math.sin(az) * math.cos(el), math.sin(el))).normalized()
+        lat = Vector((-math.sin(az), math.cos(az), 0.0))
+        crook = rng.choice((-1.0, 1.0)) * rng.uniform(0.36, 0.72) * h_scale
+        p1 = p0 + d0 * (blen * 0.36) + lat * (crook * 0.55) + Vector((0.0, 0.0, 0.24 * h_scale))
+        p2 = p0 + d0 * (blen * 0.72) - lat * (crook * 0.35) + Vector((0.0, 0.0, 0.34 * h_scale))
+        p3 = p0 + d0 * blen + lat * (crook * 0.35) + Vector((0.0, 0.0, rng.uniform(-0.15, 0.22) * h_scale))
+        b_pts = _sample_spline([p0, p1, p2, p3], steps_per_seg=3)
+        r_b0 = r_tr * (0.86 if is_leader else rng.uniform(0.44, 0.56))
+        r_b1 = max(0.04, r_base * 0.16)
+        _add_smooth_tube(
+            bm_wood,
+            uv_wood,
+            b_pts,
+            r_start=r_b0,
+            r_end=r_b1,
+            segs=8,
+            taper_power=0.88,
+            bark_roughness=0.05,
+            bark_phase=rng.uniform(0.0, 6.28),
+            cap_tip=True,
+        )
+
+        # 3 secondary crooked olive limbs per bough -> 2 fine twigs each
+        for si in range(3):
+            sf = 0.36 + 0.54 * (si / 2.0)
+            i0 = min(len(b_pts) - 2, int(sf * (len(b_pts) - 1)))
+            s_orig = b_pts[i0].lerp(b_pts[i0 + 1], 0.5)
+            side = 1.0 if (si % 2 == 0) else -1.0
+            s_az = az + side * rng.uniform(0.42, 1.05)
+            s_el = rng.uniform(0.22, 0.78)
+            s_len = blen * rng.uniform(0.44, 0.66)
+            s_dir = Vector((math.cos(s_az) * math.cos(s_el), math.sin(s_az) * math.cos(s_el), math.sin(s_el))).normalized()
+            s_mid = s_orig + s_dir * (s_len * 0.52) + Vector((0.0, 0.0, 0.16 * h_scale))
+            s_tip = s_orig + s_dir * s_len + Vector((0.0, 0.0, rng.uniform(-0.12, 0.16) * h_scale))
+            s_pts = _sample_spline([s_orig, s_mid, s_tip], steps_per_seg=2)
+            _add_smooth_tube(
+                bm_wood,
+                uv_wood,
+                s_pts,
+                r_start=max(0.038, r_b0 * 0.44),
+                r_end=max(0.016, r_base * 0.065),
+                segs=6,
+                cap_tip=True,
+            )
+            twig_nodes.append((s_mid, s_dir, 0.96))
+            twig_nodes.append((s_tip, (s_tip - s_mid).normalized(), 0.88))
+
+            for ti in range(2):
+                t_orig = s_mid.lerp(s_tip, 0.45 + 0.45 * ti)
+                t_az = s_az + (1.0 if ti == 0 else -1.0) * rng.uniform(0.40, 0.88)
+                t_el = rng.uniform(0.08, 0.68)
+                t_len = s_len * rng.uniform(0.38, 0.58)
+                t_dir = Vector((math.cos(t_az) * math.cos(t_el), math.sin(t_az) * math.cos(t_el), math.sin(t_el))).normalized()
+                t_tip = t_orig + t_dir * t_len
+                _add_smooth_tube(
+                    bm_wood,
+                    uv_wood,
+                    [t_orig, t_orig.lerp(t_tip, 0.5) + Vector((0.0, 0.0, 0.06 * h_scale)), t_tip],
+                    r_start=max(0.018, r_base * 0.065),
+                    r_end=0.010,
+                    segs=5,
+                    cap_tip=True,
+                )
+                twig_nodes.append((t_tip, t_dir, 0.82))
+
+        twig_nodes.append((b_pts[-1], (b_pts[-1] - b_pts[-2]).normalized(), 1.0))
+
+    # 3. Delicate airy V-folded silvery-sage olive foliage clusters
+    crown_c = Vector((dx * gnarl_a, dy * gnarl_a, soil_z + trunk_h + tree_h * 0.28))
+    min_leaf_z = soil_z + trunk_h * 0.90
+    for pos_n, tdir, n_sc in twig_nodes:
+        n_cl = rng.randint(4, 6)
+        for _ in range(n_cl):
+            rad_j = rng.uniform(0.14, 0.95) * h_scale
+            az_j = rng.uniform(0.0, 6.28)
+            el_j = rng.uniform(-0.48, 0.68)
+            pos = pos_n + Vector((math.cos(az_j) * math.cos(el_j), math.sin(az_j) * math.cos(el_j), math.sin(el_j))) * rad_j
+            if pos.z < min_leaf_z:
+                continue
+            out_c = pos - crown_c
+            out_c = out_c.normalized() if out_c.length > 1e-3 else Vector((0.0, 0.0, 1.0))
+            aim = (tdir * 0.42 + out_c * 0.42 + Vector((rng.uniform(-0.4, 0.4), rng.uniform(-0.4, 0.4), rng.uniform(-0.18, 0.36)))).normalized()
+            q = Vector((0.0, 0.0, 1.0)).rotation_difference(aim)
+            base_m = Matrix.Translation(pos) @ q.to_matrix().to_4x4()
+            sc = 1.28 * n_sc * rng.uniform(0.68, 1.24) * h_scale
+            roll0 = rng.uniform(0.0, 6.28)
+            for ci, tw in enumerate((roll0, roll0 + rng.uniform(0.42 * math.pi, 0.56 * math.pi))):
+                tm = base_m @ Matrix.Rotation(tw, 4, "Z") @ Matrix.Rotation(rng.uniform(-0.20, 0.20), 4, "X")
+                _add_vfolded_sprig_card(
+                    bm_leaf,
+                    uv_leaf,
+                    tm=tm,
+                    width=sc * rng.uniform(0.56, 0.72),
+                    length=sc * (1.0 if ci == 0 else rng.uniform(0.84, 1.06)),
+                    v_fold=rng.uniform(0.18, 0.28),
+                    arch=rng.uniform(0.14, 0.24),
+                    droop=rng.uniform(0.06, 0.14),
+                )
+
+    bmesh.ops.recalc_face_normals(bm_wood, faces=bm_wood.faces)
+    me_w = bpy.data.meshes.new(f"{name}_Trunk")
+    bm_wood.to_mesh(me_w)
+    bm_wood.free()
+    me_w.materials.append(b_mat)
+    ob_w = bpy.data.objects.new(f"{name}_Trunk", me_w)
+    ob_w.location = origin
+    collection.objects.link(ob_w)
+
+    me_l = bpy.data.meshes.new(f"{name}_Canopy")
+    bm_leaf.to_mesh(me_l)
+    bm_leaf.free()
+    me_l.materials.append(l_mat)
+    ob_l = bpy.data.objects.new(f"{name}_Canopy", me_l)
+    ob_l.location = origin
+    collection.objects.link(ob_l)
+
+    return [ob_w, ob_l, *created]
+
+
+# ------------------------------------------------------------------ Venetian Balcony Flower Trough & Cascading Blooms
+def build_balcony_flowers(
+    name: str,
+    origin: tuple[float, float, float],
+    length: float,
+    facing_normal: tuple[float, float, float],
+    collection,
+    trough_mat=None,
+    leaf_mat=None,
+    bloom_mat=None,
+    seed: int = 53,
+    style_mode: str = "cinema_blender",
+) -> list[Any]:
+    """Build a classic Venetian balcony terracotta flower trough filled with dark soil, lush upright &
+    cascading leafy geranium/ivy stems, and vivid crimson/coral/magenta 3D blossom clusters draping
+    naturally over the front stone balcony edge along `facing_normal` (zero floating flowers, zero wall clipping!)."""
+    import bmesh
+    import bpy
+    from mathutils import Matrix, Vector
+
+    rng = random.Random(seed)
+    orig = Vector(origin)
+    nrm = Vector((facing_normal[0], facing_normal[1], 0.0))
+    nrm = nrm.normalized() if nrm.length > 1e-4 else Vector((1.0, 0.0, 0.0))
+    up_v = Vector((0.0, 0.0, 1.0))
+    tang = up_v.cross(nrm).normalized()
+
+    # Local basis: X = tang (along trough length), Y = nrm (outward over balcony edge), Z = up
+    basis = Matrix((
+        (tang.x, nrm.x, up_v.x, 0.0),
+        (tang.y, nrm.y, up_v.y, 0.0),
+        (tang.z, nrm.z, up_v.z, 0.0),
+        (0.0, 0.0, 0.0, 1.0),
+    ))
+
+    tr_mat = trough_mat or build_terracotta_pot_material(style_mode=style_mode)
+    s_mat = build_soil_material(style_mode=style_mode)
+    bl_mat = bloom_mat or build_venetian_bloom_material(style_mode=style_mode)
+    stem_mat = build_bark_material("v4_ivy_vine_stem", style_mode=style_mode)
+
+    # Resolve crisp leaf material (reusing existing v4_botanical_leaves / leaf_sprig if loaded, else olive/weed green)
+    if leaf_mat is not None:
+        lf_mat = leaf_mat
+    else:
+        lf_mat = bpy.data.materials.get("v4_botanical_leaves")
+        if lf_mat is None:
+            for im in bpy.data.images:
+                fp = bpy.path.abspath(im.filepath) if im.filepath else ""
+                if "leaf_sprig" in im.name.lower() or "leaf_sprig" in fp.lower():
+                    if fp and os.path.isfile(fp):
+                        lf_mat = build_leaf_material(fp, style_mode=style_mode)
+                        break
+        if lf_mat is None:
+            lf_mat = build_weed_grass_material("v4_balcony_foliage", style_mode=style_mode)
+
+    t_len = max(1.6, float(length))
+    hl = t_len * 0.5
+    depth_top = 0.88
+    depth_bot = 0.66
+    t_h = 0.76
+    soil_z = t_h - 0.11
+
+    # 1. Classical tapered terracotta flower trough + molded collar rim + feet + recessed soil bed
+    bm_tr = bmesh.new()
+    uv_tr = bm_tr.loops.layers.uv.verify()
+
+    # Small resting plinth feet underneath trough so it sits solidly on stone balcony sills
+    n_feet = 3 if t_len >= 3.6 else 2
+    for fi in range(n_feet):
+        fx = -hl * 0.76 + (t_len * 0.76) * (fi / max(1, n_feet - 1))
+        _add_beveled_box(bm_tr, uv_tr, fx - 0.16, fx + 0.16, -depth_bot * 0.44, depth_bot * 0.44, -0.01, 0.08, bevel=0.012, segments=1, mat_index=0, tile=2.5)
+
+    # Tapered terracotta body (8-vert frustum)
+    hb_x, hb_y = hl * 0.90, depth_bot * 0.5
+    ht_x, ht_y = hl * 0.98, depth_top * 0.5
+    b_verts = [
+        bm_tr.verts.new((-hb_x, -hb_y, 0.06)),
+        bm_tr.verts.new((hb_x, -hb_y, 0.06)),
+        bm_tr.verts.new((hb_x, hb_y, 0.06)),
+        bm_tr.verts.new((-hb_x, hb_y, 0.06)),
+    ]
+    t_verts = [
+        bm_tr.verts.new((-ht_x, -ht_y, t_h - 0.11)),
+        bm_tr.verts.new((ht_x, -ht_y, t_h - 0.11)),
+        bm_tr.verts.new((ht_x, ht_y, t_h - 0.11)),
+        bm_tr.verts.new((-ht_x, ht_y, t_h - 0.11)),
+    ]
+    body_faces = []
+    for k in range(4):
+        kn = (k + 1) % 4
+        body_faces.append(bm_tr.faces.new((b_verts[k], b_verts[kn], t_verts[kn], t_verts[k])))
+    body_faces.append(bm_tr.faces.new((b_verts[3], b_verts[2], b_verts[1], b_verts[0])))
+    for f in body_faces:
+        f.material_index = 0
+        f.smooth = False
+    _assign_box_uvs_faces(body_faces, uv_tr, tile=3.0)
+
+    # Projecting molded beveled terracotta upper rim collar (4 rim rails framing recessed dark soil)
+    rim_t = 0.10
+    r_x = hl + 0.05
+    r_y = depth_top * 0.5 + 0.05
+    _add_beveled_box(bm_tr, uv_tr, -r_x, r_x, r_y - rim_t, r_y, t_h - 0.13, t_h, bevel=0.018, segments=1, mat_index=0, tile=3.0)
+    _add_beveled_box(bm_tr, uv_tr, -r_x, r_x, -r_y, -r_y + rim_t, t_h - 0.13, t_h, bevel=0.018, segments=1, mat_index=0, tile=3.0)
+    _add_beveled_box(bm_tr, uv_tr, r_x - rim_t, r_x, -r_y + rim_t, r_y - rim_t, t_h - 0.13, t_h, bevel=0.018, segments=1, mat_index=0, tile=3.0)
+    _add_beveled_box(bm_tr, uv_tr, -r_x, -r_x + rim_t, -r_y + rim_t, r_y - rim_t, t_h - 0.13, t_h, bevel=0.018, segments=1, mat_index=0, tile=3.0)
+
+    # Recessed dark organic potting soil surface inside the trough
+    nx_s, ny_s = max(4, int(round(t_len * 2.2))), 3
+    s_grid = []
+    for iy in range(ny_s + 1):
+        ly = -(r_y - rim_t + 0.02) + 2.0 * (r_y - rim_t + 0.02) * (iy / ny_s)
+        row = []
+        for ix in range(nx_s + 1):
+            lx = -(r_x - rim_t + 0.02) + 2.0 * (r_x - rim_t + 0.02) * (ix / nx_s)
+            mound = 0.045 * (1.0 - (ly / max(0.2, r_y)) ** 2) + 0.014 * math.sin(lx * 5.2 + seed)
+            row.append(bm_tr.verts.new((lx, ly, soil_z + mound)))
+        s_grid.append(row)
+    for iy in range(ny_s):
+        for ix in range(nx_s):
+            f = bm_tr.faces.new((s_grid[iy][ix], s_grid[iy][ix + 1], s_grid[iy + 1][ix + 1], s_grid[iy + 1][ix]))
+            f.smooth = True
+            f.material_index = 1
+            for lp in f.loops:
+                lp[uv_tr].uv = (lp.vert.co.x * 0.8, lp.vert.co.y * 0.8)
+
+    bmesh.ops.recalc_face_normals(bm_tr, faces=bm_tr.faces)
+    me_tr = bpy.data.meshes.new(f"{name}_Trough")
+    bm_tr.to_mesh(me_tr)
+    bm_tr.free()
+    me_tr.materials.append(tr_mat)
+    me_tr.materials.append(s_mat)
+    ob_tr = bpy.data.objects.new(f"{name}_Trough", me_tr)
+    ob_tr.matrix_world = Matrix.Translation(orig) @ basis
+    collection.objects.link(ob_tr)
+
+    # 2. Upright bushy geranium stems + cascading trailing ivy vines draping over +Y (facing_normal!)
+    bm_fol = bmesh.new()
+    uv_fol = bm_fol.loops.layers.uv.verify()
+    bm_bl = bmesh.new()
+    uv_bl = bm_bl.loops.layers.uv.verify()
+
+    bloom_anchors: list[tuple[Vector, Vector, float]] = []  # (local_pos, outward_dir, umbel_scale)
+    min_back_y = -(depth_top * 0.42)  # strictly prevents backward wall/railing clipping!
+
+    def _add_foliage_sprig(pos: Vector, aim_dir: Vector, sc: float):
+        d = aim_dir.normalized() if aim_dir.length > 1e-4 else Vector((0.0, 0.6, 0.8)).normalized()
+        q = Vector((0.0, 0.0, 1.0)).rotation_difference(d)
+        tm = Matrix.Translation(pos) @ q.to_matrix().to_4x4() @ Matrix.Rotation(rng.uniform(-0.85, 0.85), 4, "Z")
+        _add_vfolded_sprig_card(
+            bm_fol,
+            uv_fol,
+            tm=tm,
+            width=sc * rng.uniform(0.62, 0.78),
+            length=sc,
+            v_fold=rng.uniform(0.16, 0.26),
+            arch=rng.uniform(0.14, 0.22),
+            droop=rng.uniform(0.06, 0.14),
+            mat_index=0,
+        )
+
+    # 2a. Upright bushy mounded stems planted cleanly across the trough soil
+    n_bushes = max(6, int(round(t_len * 2.6)))
+    for bi in range(n_bushes):
+        bx = -(hl - 0.28) + max(0.2, t_len - 0.56) * ((bi + rng.uniform(0.15, 0.85)) / n_bushes)
+        by = rng.uniform(-0.12, 0.24)
+        bh = rng.uniform(0.55, 1.05)
+        out_y = rng.uniform(0.14, 0.48)
+        p0 = Vector((bx, by, soil_z - 0.06))
+        p1 = Vector((bx + rng.uniform(-0.14, 0.14), by + out_y * 0.45, soil_z + bh * 0.55))
+        p2 = Vector((bx + rng.uniform(-0.22, 0.22), by + out_y, soil_z + bh))
+        s_pts = _sample_spline([p0, p1, p2], steps_per_seg=2)
+        _add_smooth_tube(bm_fol, uv_fol, s_pts, r_start=0.017, r_end=0.008, segs=4, cap_tip=True, mat_index=1)
+        for sp in (s_pts[1], s_pts[2], s_pts[-1]):
+            for _ in range(2):
+                aim = Vector((rng.uniform(-0.68, 0.68), rng.uniform(0.15, 0.88), rng.uniform(0.20, 0.90)))
+                _add_foliage_sprig(sp, aim, rng.uniform(0.52, 0.84))
+        bloom_anchors.append((p2 + Vector((0.0, 0.04, 0.05)), Vector((rng.uniform(-0.3, 0.3), 0.55, 0.85)).normalized(), rng.uniform(0.95, 1.32)))
+
+    # 2b. Lush sinuous cascading trailing vines draping smoothly over the front terracotta lip (+Y)!
+    n_vines = max(6, int(round(t_len * 2.6)))
+    for vi in range(n_vines):
+        vx = -(hl - 0.22) + max(0.2, t_len - 0.44) * ((vi + rng.uniform(0.1, 0.9)) / n_vines)
+        drape_drop = rng.uniform(0.75, 1.65)
+        sway = rng.choice((-1.0, 1.0)) * rng.uniform(0.22, 0.52)
+        p0 = Vector((vx, rng.uniform(0.08, 0.28), soil_z - 0.05))
+        p1 = Vector((vx + sway * 0.18, r_y + 0.03, t_h + rng.uniform(0.02, 0.08)))   # hugs front terracotta rim smoothly!
+        p2 = Vector((vx + sway * 0.75, r_y + rng.uniform(0.20, 0.40), t_h - drape_drop * 0.48))
+        p3 = Vector((vx + sway * 0.35, r_y + rng.uniform(0.16, 0.38), t_h - drape_drop))
+        v_pts = _sample_spline([p0, p1, p2, p3], steps_per_seg=3)
+        _add_smooth_tube(bm_fol, uv_fol, v_pts, r_start=0.015, r_end=0.007, segs=4, cap_tip=True, mat_index=1)
+        for pi in range(2, len(v_pts)):
+            aim = Vector((rng.uniform(-0.55, 0.55), rng.uniform(0.45, 0.95), rng.uniform(-0.50, 0.22)))
+            _add_foliage_sprig(v_pts[pi], aim, rng.uniform(0.48, 0.78))
+        # Abundant crimson/coral flower clusters cascading right at the rim lip & mid-drape!
+        bloom_anchors.append((v_pts[3], Vector((rng.uniform(-0.3, 0.3), 0.85, 0.35)).normalized(), rng.uniform(0.92, 1.24)))
+        if rng.random() < 0.78:
+            bloom_anchors.append((v_pts[6], Vector((rng.uniform(-0.3, 0.3), 0.92, -0.15)).normalized(), rng.uniform(0.78, 1.08)))
+
+    # Clamp foliage vertices strictly forward of back trough plane (zero wall/balustrade clipping!)
+    for v in bm_fol.verts:
+        if v.co.y < min_back_y:
+            v.co.y = min_back_y
+
+    bmesh.ops.recalc_face_normals(bm_fol, faces=bm_fol.faces)
+    me_fol = bpy.data.meshes.new(f"{name}_Foliage")
+    bm_fol.to_mesh(me_fol)
+    bm_fol.free()
+    me_fol.materials.append(lf_mat)
+    me_fol.materials.append(stem_mat)
+    ob_fol = bpy.data.objects.new(f"{name}_Foliage", me_fol)
+    ob_fol.matrix_world = Matrix.Translation(orig) @ basis
+    collection.objects.link(ob_fol)
+
+    # 3. Sculpted 3D Venetian geranium / bougainvillea blossom umbels anchored directly to stem tips!
+    def _add_floret(pos: Vector, normal_dir: Vector, rad: float):
+        q = Vector((0.0, 0.0, 1.0)).rotation_difference(normal_dir.normalized())
+        tm = Matrix.Translation(pos) @ q.to_matrix().to_4x4() @ Matrix.Rotation(rng.uniform(0.0, 6.28), 4, "Z")
+        vc = bm_bl.verts.new(tm @ Vector((0.0, 0.0, -rad * 0.12)))
+        n_pet = 5
+        for pi in range(n_pet):
+            a = 2.0 * math.pi * (pi / n_pet)
+            a_l = a - 0.44
+            a_r = a + 0.44
+            cup_z = rad * rng.uniform(0.24, 0.44)
+            v1 = bm_bl.verts.new(tm @ Vector((math.cos(a_l) * rad * 0.72, math.sin(a_l) * rad * 0.72, cup_z * 0.65)))
+            v2 = bm_bl.verts.new(tm @ Vector((math.cos(a) * rad, math.sin(a) * rad, cup_z)))
+            v3 = bm_bl.verts.new(tm @ Vector((math.cos(a_r) * rad * 0.72, math.sin(a_r) * rad * 0.72, cup_z * 0.65)))
+            try:
+                f = bm_bl.faces.new((vc, v1, v2, v3))
+                f.smooth = True
+                for lp in f.loops:
+                    lp[uv_bl].uv = (0.5, 0.5)
+            except ValueError:
+                pass
+
+    for b_pos, b_dir, b_sc in bloom_anchors:
+        n_fl = rng.randint(6, 9)
+        umbel_r = 0.18 * b_sc
+        for fi in range(n_fl):
+            fa = (2.0 * math.pi * fi / n_fl) + rng.uniform(-0.28, 0.28)
+            fe = rng.uniform(-0.35, 0.75)
+            off = Vector((math.cos(fa) * math.cos(fe), math.sin(fa) * math.cos(fe), math.sin(fe))) * (umbel_r * rng.uniform(0.45, 1.0))
+            fl_pos = b_pos + off
+            if fl_pos.y < min_back_y + 0.05:
+                fl_pos.y = min_back_y + 0.05
+            fl_dir = (b_dir * 0.65 + off.normalized() * 0.35).normalized()
+            _add_floret(fl_pos, fl_dir, rad=rng.uniform(0.085, 0.145) * b_sc)
+
+    bmesh.ops.recalc_face_normals(bm_bl, faces=bm_bl.faces)
+    me_bl = bpy.data.meshes.new(f"{name}_Blooms")
+    bm_bl.to_mesh(me_bl)
+    bm_bl.free()
+    me_bl.materials.append(bl_mat)
+    ob_bl = bpy.data.objects.new(f"{name}_Blooms", me_bl)
+    ob_bl.matrix_world = Matrix.Translation(orig) @ basis
+    collection.objects.link(ob_bl)
+
+    return [ob_tr, ob_fol, ob_bl]

@@ -2067,3 +2067,1653 @@ def build_timber_shophouse(
         "shelves": shelves_meta,
         "lantern_positions": lantern_positions,
     }
+
+
+# ---------------------------------------------------------------------------
+# Venetian Classical Architecture Helpers & Builders (Piazza San Lorenzo)
+# ---------------------------------------------------------------------------
+
+
+def _add_turned_baluster(
+    grp: _BMGroup,
+    cx: float,
+    cy: float,
+    z0: float,
+    z1: float,
+    r_max: float = 0.145,
+    segs: int = 8,
+):
+    """Add a classical Renaissance turned Istrian-stone vase baluster via lathe_z."""
+    h = z1 - z0
+    if h < 0.25:
+        return
+    # Classic Italian pear/vase baluster silhouette (8-ring, 8-seg -> ~128 tris each, crisp & Roblox-friendly)
+    profile = [
+        (r_max * 0.96, z0),
+        (r_max * 0.96, z0 + h * 0.10),
+        (r_max * 0.62, z0 + h * 0.20),
+        (r_max * 1.00, z0 + h * 0.40),
+        (r_max * 0.52, z0 + h * 0.68),
+        (r_max * 0.72, z0 + h * 0.84),
+        (r_max * 0.94, z0 + h * 0.92),
+        (r_max * 0.94, z1),
+    ]
+    grp.lathe_z(cx, cy, profile, segs=segs)
+
+
+def _add_classical_column(
+    grp: _BMGroup,
+    cx: float,
+    cy: float,
+    z0: float,
+    z1: float,
+    r: float = 0.50,
+    segs: int = 14,
+    fluted: bool = True,
+):
+    """Build a classical Istrian-stone column (Attic plinth, torus base, fluted entasis shaft, carved capital & impost)."""
+    h = z1 - z0
+    if h < 1.5:
+        return
+    plinth_h = min(0.56, h * 0.08)
+    cap_h = min(0.76, h * 0.11)
+    # Square Attic plinth base
+    grp.box(cx - r * 1.38, cx + r * 1.38, cy - r * 1.38, cy + r * 1.38, z0, z0 + plinth_h, bevel=0.03)
+    # Torus/scotia molded circular base + entasis shaft + echinus bell capital
+    z_s0 = z0 + plinth_h
+    z_s1 = z1 - cap_h
+    sh_h = max(0.5, z_s1 - z_s0)
+    profile = [
+        (r * 1.24, z_s0),
+        (r * 1.26, z_s0 + 0.14),
+        (r * 1.04, z_s0 + 0.28),
+        (r * 1.14, z_s0 + 0.40),
+        (r * 1.00, z_s0 + 0.52),
+        (r * 0.98, z_s0 + sh_h * 0.35),
+        (r * 0.92, z_s0 + sh_h * 0.72),
+        (r * 0.86, z_s1 - 0.10),
+        (r * 0.96, z_s1),
+        (r * 1.18, z_s1 + cap_h * 0.45),
+        (r * 1.28, z_s1 + cap_h * 0.70),
+    ]
+    grp.lathe_z(cx, cy, profile, segs=segs)
+    # Subtle classical vertical fluting reeds around shaft when requested
+    if fluted and sh_h > 1.8:
+        n_flutes = 10
+        for fk in range(n_flutes):
+            ang = 2.0 * math.pi * (fk / n_flutes)
+            r_mid = r * 0.94
+            fx = cx + r_mid * math.cos(ang)
+            fy = cy + r_mid * math.sin(ang)
+            grp.cyl_z(fx, fy, z_s0 + 0.56, z_s1 - 0.14, r * 0.09, segs=6)
+    # Overhanging classical abacus + impost block crowning the capital
+    grp.box(cx - r * 1.36, cx + r * 1.36, cy - r * 1.36, cy + r * 1.36, z1 - cap_h * 0.36, z1, bevel=0.035)
+
+
+def _add_semicircular_arch_spandrel(
+    g_wall: _BMGroup,
+    g_stone: _BMGroup,
+    u_center: float,
+    d0: float,
+    d1: float,
+    z_spring: float,
+    radius: float,
+    z_top: float,
+    u_left: float,
+    u_right: float,
+    axis: str = "X",
+    out_dir: float = -1.0,
+    n_seg: int = 12,
+    keystone: bool = True,
+    archivolt: bool = True,
+):
+    """Build a watertight semicircular stone arch spandrel + radial carved voussoir archivolt + sculpted keystone.
+
+    `axis="X"` puts the arch in the X-Z plane (extruded in Y `[d0, d1]`, exterior face at `d0` if `out_dir < 0` else `d1`).
+    `axis="Y"` puts the arch in the Y-Z plane (extruded in X `[d0, d1]`).
+    """
+    from mathutils import Matrix
+
+    bm_w = g_wall.bm
+    d_lo, d_hi = min(d0, d1), max(d0, d1)
+    d_ext = d_lo if out_dir < 0 else d_hi
+
+    def _pt(u: float, d: float, z: float):
+        return (u, d, z) if axis == "X" else (d, u, z)
+
+    # Spandrel masonry solid from curved intrados up to z_top across [u_left, u_right]
+    # Build two mirrored half-spans (left: pi..pi/2, right: pi/2..0) cleanly filling up to z_top
+    angles = [math.pi * (1.0 - k / n_seg) for k in range(n_seg + 1)]
+    inner_f = []
+    inner_b = []
+    outer_f = []
+    outer_b = []
+    for k, a in enumerate(angles):
+        iu = u_center + radius * math.cos(a)
+        iz = z_spring + radius * math.sin(a)
+        # Outer boundary stays on [u_left, u_right] at z_top (clamping first/last to corners)
+        if k == 0:
+            ou, oz = u_left, z_spring
+        elif k == n_seg:
+            ou, oz = u_right, z_spring
+        else:
+            ou = max(u_left, min(u_right, iu))
+            oz = z_top
+        inner_f.append(bm_w.verts.new(_pt(iu, d_lo, iz)))
+        inner_b.append(bm_w.verts.new(_pt(iu, d_hi, iz)))
+        outer_f.append(bm_w.verts.new(_pt(ou, d_lo, oz)))
+        outer_b.append(bm_w.verts.new(_pt(ou, d_hi, oz)))
+
+    # Corner spandrel fill triangles/quads at upper-left (u_left, z_top) and upper-right (u_right, z_top)
+    ul_f = bm_w.verts.new(_pt(u_left, d_lo, z_top))
+    ul_b = bm_w.verts.new(_pt(u_left, d_hi, z_top))
+    ur_f = bm_w.verts.new(_pt(u_right, d_lo, z_top))
+    ur_b = bm_w.verts.new(_pt(u_right, d_hi, z_top))
+
+    # Left & right vertical jamb spandrel fillets between u_left..u_center-radius and u_center+radius..u_right
+    for (p0f, p1f, p2f, p3f, p0b, p1b, p2b, p3b) in (
+        (outer_f[0], inner_f[0], inner_f[1], ul_f, outer_b[0], inner_b[0], inner_b[1], ul_b),
+        (inner_f[-1], outer_f[-1], ur_f, inner_f[-2], inner_b[-1], outer_b[-1], ur_b, inner_b[-2]),
+    ):
+        for face in (
+            (p0f, p1f, p2f, p3f),
+            (p3b, p2b, p1b, p0b),
+            (p0f, p0b, p3b, p3f),
+            (p1f, p1b, p2b, p2f),
+        ):
+            try:
+                bm_w.faces.new(face)
+            except ValueError:
+                pass
+    # Connect upper corner vertices cleanly to outer_f[1] and outer_f[-2]
+    for (cf, cb, of, ob, inf, inb) in (
+        (ul_f, ul_b, outer_f[1], outer_b[1], inner_f[1], inner_b[1]),
+        (outer_f[-2], outer_b[-2], ur_f, ur_b, inner_f[-2], inner_b[-2]),
+    ):
+        for face in ((cf, inf, of), (ob, inb, cb), (cf, cb, ob, of)):
+            try:
+                bm_w.faces.new(face)
+            except ValueError:
+                pass
+
+    # Main arch spandrel quads across k = 1 .. n_seg - 2
+    for k in range(1, n_seg - 1):
+        for face in (
+            (inner_f[k], inner_f[k + 1], outer_f[k + 1], outer_f[k]),
+            (outer_b[k], outer_b[k + 1], inner_b[k + 1], inner_b[k]),
+            (inner_f[k], inner_b[k], inner_b[k + 1], inner_f[k + 1]),
+            (outer_f[k], outer_f[k + 1], outer_b[k + 1], outer_b[k]),
+        ):
+            try:
+                bm_w.faces.new(face)
+            except ValueError:
+                pass
+
+    # Protruding carved Istrian stone radial voussoir archivolt ring + sculpted crown keystone!
+    if archivolt:
+        vous_t = max(0.24, min(0.46, radius * 0.16))
+        vous_d = 0.20
+        d_v0 = d_ext + (out_dir * vous_d)
+        d_v1 = d_ext - (out_dir * 0.08)
+        d_vc = 0.5 * (d_v0 + d_v1)
+        d_vs = abs(d_v1 - d_v0)
+        for k in range(n_seg):
+            a_mid = 0.5 * (angles[k] + angles[k + 1])
+            seg_arc = radius * abs(angles[k] - angles[k + 1]) + 0.04
+            r_mid = radius + vous_t * 0.45
+            vu = u_center + r_mid * math.cos(a_mid)
+            vz = z_spring + r_mid * math.sin(a_mid)
+            if axis == "X":
+                xf = Matrix.Translation((vu, d_vc, vz)) @ Matrix.Rotation(-(a_mid - math.pi * 0.5), 4, "Y")
+                g_stone.box_local(-seg_arc * 0.52, seg_arc * 0.52, -d_vs * 0.5, d_vs * 0.5, -vous_t * 0.5, vous_t * 0.5, xf, bevel=0.0)
+            else:
+                xf = Matrix.Translation((d_vc, vu, vz)) @ Matrix.Rotation((a_mid - math.pi * 0.5), 4, "X")
+                g_stone.box_local(-d_vs * 0.5, d_vs * 0.5, -seg_arc * 0.52, seg_arc * 0.52, -vous_t * 0.5, vous_t * 0.5, xf, bevel=0.0)
+
+    if keystone:
+        kw = max(0.46, min(0.84, radius * 0.28))
+        kh = max(0.68, min(1.15, radius * 0.36))
+        d_k0 = d_ext + out_dir * 0.34
+        d_k1 = d_ext - out_dir * 0.10
+        lo_k, hi_k = min(d_k0, d_k1), max(d_k0, d_k1)
+        kz_mid = z_spring + radius + kh * 0.30
+        if axis == "X":
+            g_stone.box(u_center - kw * 0.5, u_center + kw * 0.5, lo_k, hi_k, kz_mid - kh * 0.5, kz_mid + kh * 0.5, bevel=0.03)
+        else:
+            g_stone.box(lo_k, hi_k, u_center - kw * 0.5, u_center + kw * 0.5, kz_mid - kh * 0.5, kz_mid + kh * 0.5, bevel=0.03)
+
+
+def _add_venetian_globe_lantern(
+    g_iron: _BMGroup,
+    g_glass: _BMGroup,
+    cx: float,
+    cy: float,
+    z_anchor: float,
+    scale: float = 1.0,
+    hanging: bool = False,
+) -> tuple[float, float, float]:
+    """Build an ornate wrought-iron Venetian globe lantern (standing on plinth or hanging from loggia ceiling).
+
+    Returns local `(cx, cy, z_globe_center)` for practical light placement.
+    """
+    s = float(scale)
+    if hanging:
+        # Ceiling iron rosette + suspension chain rod + scalloped cupola + warm amber lantern globe + bottom finial
+        g_iron.cyl_z(cx, cy, z_anchor - 0.10 * s, z_anchor + 0.05 * s, 0.24 * s, segs=10)
+        z_top = z_anchor - 1.05 * s
+        g_iron.cyl_z(cx, cy, z_top, z_anchor - 0.06 * s, 0.035 * s, segs=6)
+        z_gl_top = z_top - 0.28 * s
+        z_gl_bot = z_gl_top - 0.96 * s
+        g_iron.lathe_z(
+            cx,
+            cy,
+            [(0.04 * s, z_top + 0.08 * s), (0.14 * s, z_top - 0.06 * s), (0.44 * s, z_gl_top + 0.04 * s), (0.48 * s, z_gl_top - 0.02 * s)],
+            segs=10,
+        )
+        g_glass.lathe_z(
+            cx,
+            cy,
+            [
+                (0.24 * s, z_gl_bot),
+                (0.36 * s, z_gl_bot + 0.24 * s),
+                (0.42 * s, z_gl_bot + 0.58 * s),
+                (0.38 * s, z_gl_top),
+            ],
+            segs=10,
+        )
+        # 4 delicate exterior iron cage ribs + bottom finial
+        for k in range(4):
+            a = k * math.pi * 0.5
+            g_iron.tube_pts(
+                [
+                    (cx + 0.41 * s * math.cos(a), cy + 0.41 * s * math.sin(a), z_gl_top),
+                    (cx + 0.45 * s * math.cos(a), cy + 0.45 * s * math.sin(a), 0.5 * (z_gl_top + z_gl_bot)),
+                    (cx + 0.27 * s * math.cos(a), cy + 0.27 * s * math.sin(a), z_gl_bot),
+                ],
+                r=0.022 * s,
+                segs=6,
+            )
+        g_iron.lathe_z(cx, cy, [(0.03 * s, z_gl_bot - 0.30 * s), (0.12 * s, z_gl_bot - 0.10 * s), (0.26 * s, z_gl_bot + 0.02 * s)], segs=8)
+        return (cx, cy, 0.5 * (z_gl_top + z_gl_bot))
+
+    # Standing ornate wrought-iron Venetian bridge/quay lantern mounted on stone plinth at z_anchor
+    g_iron.box(cx - 0.34 * s, cx + 0.34 * s, cy - 0.34 * s, cy + 0.34 * s, z_anchor, z_anchor + 0.16 * s, bevel=0.02)
+    z_neck = z_anchor + 1.55 * s
+    g_iron.lathe_z(
+        cx,
+        cy,
+        [
+            (0.28 * s, z_anchor + 0.14 * s),
+            (0.16 * s, z_anchor + 0.46 * s),
+            (0.10 * s, z_anchor + 0.90 * s),
+            (0.08 * s, z_neck - 0.15 * s),
+            (0.22 * s, z_neck),
+        ],
+        segs=10,
+    )
+    z_gl_bot = z_neck
+    z_gl_top = z_gl_bot + 1.12 * s
+    g_glass.lathe_z(
+        cx,
+        cy,
+        [
+            (0.22 * s, z_gl_bot),
+            (0.38 * s, z_gl_bot + 0.32 * s),
+            (0.46 * s, z_gl_bot + 0.72 * s),
+            (0.40 * s, z_gl_top),
+        ],
+        segs=10,
+    )
+    for k in range(4):
+        a = k * math.pi * 0.5
+        g_iron.tube_pts(
+            [
+                (cx + 0.25 * s * math.cos(a), cy + 0.25 * s * math.sin(a), z_gl_bot),
+                (cx + 0.48 * s * math.cos(a), cy + 0.48 * s * math.sin(a), z_gl_bot + 0.65 * s),
+                (cx + 0.44 * s * math.cos(a), cy + 0.44 * s * math.sin(a), z_gl_top + 0.04 * s),
+            ],
+            r=0.026 * s,
+            segs=6,
+        )
+    # Scalloped Venetian iron cupola cap + spire finial
+    g_iron.lathe_z(
+        cx,
+        cy,
+        [
+            (0.52 * s, z_gl_top - 0.02 * s),
+            (0.44 * s, z_gl_top + 0.16 * s),
+            (0.18 * s, z_gl_top + 0.42 * s),
+            (0.06 * s, z_gl_top + 0.65 * s),
+            (0.02 * s, z_gl_top + 0.90 * s),
+        ],
+        segs=10,
+    )
+    return (cx, cy, 0.5 * (z_gl_bot + z_gl_top))
+
+
+def build_venetian_bridge(
+    name: str,
+    center: tuple[float, float, float],
+    span_x: float,
+    width_y: float,
+    water_z: float,
+    quay_z: float,
+    arch_rise: float,
+    mats: dict[str, Any],
+    collection,
+) -> dict[str, Any]:
+    """Build an iconic curved Venetian Istrian-marble arched footbridge spanning across a canal.
+
+    World Z of water and quays is honored directly (`root.location = (cx, cy, 0.0)`).
+    Features a true parabolic vaulted stone underside arch, protruding carved voussoir arch rings + keystones,
+    walkable white-marble stepped ramps (`step_rise <= 0.42`, R6/R15 walkable), turned classical Istrian balusters,
+    curved beveled marble handrails, and 4 corner stone plinths topped with ornate glowing wrought-iron globe lanterns.
+    """
+    import bpy
+    from mathutils import Matrix
+
+    L = max(14.0, float(span_x))
+    WY = max(6.0, float(width_y))
+    wz = float(water_z)
+    qz = float(quay_z)
+    rise = max(2.5, float(arch_rise))
+    apex_z = qz + rise
+
+    m_stone = _pick_mat(mats, "venetian_istrian_stone", "istrian", "travertine_stone", "cornice", "limestone")
+    m_paver = _pick_mat(mats, "venetian_piazza_pavers", "plinth", "venetian_istrian_stone", "cornice")
+    m_iron = _pick_mat(mats, "iron", "bronze_arch", "verdigris_bronze")
+    m_lantern = _pick_mat(mats, "venetian_lantern_glass", "lantern_glass", "paper_lantern_warm", "bulb")
+
+    root = bpy.data.objects.new(name, None)
+    root.location = (float(center[0]), float(center[1]), 0.0)
+    collection.objects.link(root)
+
+    g_deck = _BMGroup(f"{name}_BridgeDeck", m_stone)
+    g_arch = _BMGroup(f"{name}_BridgeArch", m_stone)
+    g_bal = _BMGroup(f"{name}_BridgeBalustrade", m_stone)
+    g_iron = _BMGroup(f"{name}_BridgeLanternIron", m_iron)
+    g_glass = _BMGroup(f"{name}_BridgeLanternGlass", m_lantern)
+
+    half_l = L * 0.5
+    half_clear = half_l - 0.85
+    half_w = WY * 0.5
+    landing_hw = min(2.6, half_l * 0.22)
+    ramp_end = half_l + 1.45  # descends cleanly onto both canal quays
+    z_spring = wz + 0.55
+    z_crown = apex_z - 1.12
+
+    def _z_intrados(x: float) -> float:
+        u = max(-1.0, min(1.0, x / max(1e-4, half_clear)))
+        return z_spring + (z_crown - z_spring) * (1.0 - u * u)
+
+    def _z_deck(x: float) -> float:
+        ax = abs(x)
+        if ax <= landing_hw:
+            return apex_z
+        t = min(1.0, (ax - landing_hw) / max(1e-4, ramp_end - landing_hw))
+        # Smooth arch-deck curve (steepest near quay, easing flat into central landing)
+        return apex_z - rise * (t * t * 0.65 + t * 0.35)
+
+    # 1. Watertight recessed stone quay abutments seated cleanly into both embankments
+    for sgn in (-1.0, 1.0):
+        ax0 = sgn * (half_clear - 0.20)
+        ax1 = sgn * (half_l + 2.40)
+        g_arch.box(min(ax0, ax1), max(ax0, ax1), -half_w - 0.22, half_w + 0.22, wz - 1.6, qz + 0.06, bevel=0.04)
+
+    # 2. True parabolic vaulted underside stone arch body + spandrel walls
+    n_arch = 26
+    xs_a = [-half_clear + (2.0 * half_clear) * (i / n_arch) for i in range(n_arch + 1)]
+    _build_curved_slab_mesh(
+        g_arch.bm,
+        xs_a,
+        [-half_w, half_w],
+        lambda tx, ty: _z_intrados(-half_clear + 2.0 * half_clear * tx),
+        lambda tx, ty: _z_deck(-half_clear + 2.0 * half_clear * tx) - 0.16,
+    )
+    # Ramp masonry skirts from half_clear out to ramp_end
+    for sgn in (-1.0, 1.0):
+        x_a = sgn * half_clear
+        x_b = sgn * ramp_end
+        xs_s = [min(x_a, x_b) + abs(x_b - x_a) * (i / 6.0) for i in range(7)]
+        _build_curved_slab_mesh(
+            g_arch.bm,
+            xs_s,
+            [-half_w, half_w],
+            lambda tx, ty: qz - 0.25,
+            lambda tx, ty, x0=min(x_a, x_b), dx=abs(x_b - x_a): _z_deck(x0 + dx * tx) - 0.14,
+        )
+
+    # 3. Protruding carved Istrian stone voussoir arch rings + sculpted keystones + curved side stringcourses
+    n_vous = 20
+    for i in range(n_vous):
+        x0 = -half_clear + (2.0 * half_clear) * (i / n_vous)
+        x1 = -half_clear + (2.0 * half_clear) * ((i + 1) / n_vous)
+        xm = 0.5 * (x0 + x1)
+        z0, z1 = _z_intrados(x0), _z_intrados(x1)
+        zm = 0.5 * (z0 + z1)
+        dx, dz = x1 - x0, z1 - z0
+        seg_len = math.hypot(dx, dz) + 0.05
+        slope_ang = math.atan2(dz, dx)
+        for sgn_y in (-1.0, 1.0):
+            yc = sgn_y * (half_w + 0.10)
+            xf = Matrix.Translation((xm, yc, zm + 0.18)) @ Matrix.Rotation(-slope_ang, 4, "Y")
+            g_bal.box_local(-seg_len * 0.52, seg_len * 0.52, -0.16, 0.16, -0.24, 0.26, xf, bevel=0.0)
+    # Sculpted crown keystones on both canal-facing sides
+    for sgn_y in (-1.0, 1.0):
+        yc = sgn_y * (half_w + 0.18)
+        g_bal.box(-0.48, 0.48, yc - 0.22, yc + 0.22, z_crown - 0.12, z_crown + 1.05, bevel=0.04)
+
+    # Curved molded exterior side stringcourse tracing the deck profile
+    for sgn_y in (-1.0, 1.0):
+        pts_sc = []
+        for i in range(25):
+            x_p = -ramp_end + (2.0 * ramp_end) * (i / 24.0)
+            pts_sc.append((x_p, sgn_y * (half_w + 0.12), _z_deck(x_p) - 0.10))
+        g_bal.tube_pts(pts_sc, r=0.14, segs=8)
+
+    # 4. Walkable white-marble stepped bridge deck (`step_rise <= 0.42`, R6/R15 walkable!)
+    # Central flat overlook landing
+    g_deck.box(-landing_hw, landing_hw, -half_w + 0.08, half_w - 0.08, apex_z - 0.26, apex_z, bevel=0.025)
+    # Stepped ramps descending gently to quay_z on both sides
+    n_steps = max(10, int(math.ceil(rise / 0.40)))
+    step_span = ramp_end - landing_hw
+    step_run = step_span / n_steps
+    for sgn in (-1.0, 1.0):
+        for si in range(n_steps):
+            x_hi = landing_hw + si * step_run
+            x_lo = landing_hw + (si + 1) * step_run
+            x_mid = 0.5 * (x_hi + x_lo)
+            zs_top = _z_deck(x_mid)
+            ax0, ax1 = sgn * (x_hi - 0.04), sgn * (x_lo + 0.05)
+            g_deck.box(min(ax0, ax1), max(ax0, ax1), -half_w + 0.12, half_w - 0.12, zs_top - 0.46, zs_top, bevel=0.02)
+
+    # 5. Molded stone curb rails + turned classical Istrian stone balusters + curved wide marble handrails + 4 corner globe lanterns
+    y_rail = half_w - 0.36
+    rail_h = 2.80
+    for sgn_y in (-1.0, 1.0):
+        ry = sgn_y * y_rail
+        # Curved stone base curb rail + wide beveled marble top handrail coping
+        pts_curb = []
+        pts_hand = []
+        n_rail = 24
+        for i in range(n_rail + 1):
+            x_r = -ramp_end + (2.0 * ramp_end) * (i / n_rail)
+            zd = _z_deck(x_r)
+            pts_curb.append((x_r, ry, zd + 0.24))
+            pts_hand.append((x_r, ry, zd + rail_h))
+        g_bal.tube_pts(pts_curb, r=0.22, segs=8)
+        # Wide sculpted marble handrail coping segments
+        for i in range(n_rail):
+            x0 = -ramp_end + (2.0 * ramp_end) * (i / n_rail)
+            x1 = -ramp_end + (2.0 * ramp_end) * ((i + 1) / n_rail)
+            xm = 0.5 * (x0 + x1)
+            z0 = _z_deck(x0) + rail_h
+            z1 = _z_deck(x1) + rail_h
+            zm = 0.5 * (z0 + z1)
+            seg_len = math.hypot(x1 - x0, z1 - z0) + 0.06
+            ang = math.atan2(z1 - z0, x1 - x0)
+            xf = Matrix.Translation((xm, ry, zm)) @ Matrix.Rotation(-ang, 4, "Y")
+            g_bal.box_local(-seg_len * 0.52, seg_len * 0.52, -0.34, 0.34, -0.14, 0.15, xf, bevel=0.03)
+        # Turned classical Istrian balusters along both ramps & landing (skipping center apex newel)
+        n_bal = max(14, int(round((2.0 * ramp_end - 1.6) / 0.96)))
+        for bi in range(n_bal + 1):
+            xb = -(ramp_end - 0.75) + (2.0 * (ramp_end - 0.75)) * (bi / n_bal)
+            if abs(xb) < 0.65:
+                continue
+            zd = _z_deck(xb)
+            _add_turned_baluster(g_bal, xb, ry, zd + 0.34, zd + rail_h - 0.12, r_max=0.145, segs=8)
+        # Center apex stone newel pedestal
+        g_bal.box(-0.44, 0.44, ry - 0.40, ry + 0.40, apex_z, apex_z + rail_h + 0.24, bevel=0.04)
+
+    # 4 Grand corner stone plinths topped with ornate wrought-iron Venetian globe lanterns!
+    lantern_positions = []
+    for sgn_x in (-1.0, 1.0):
+        for sgn_y in (-1.0, 1.0):
+            px = sgn_x * (ramp_end + 0.42)
+            py = sgn_y * y_rail
+            pl_top = qz + rail_h + 0.48
+            g_bal.box(px - 0.56, px + 0.56, py - 0.56, py + 0.56, qz - 0.10, pl_top, bevel=0.04)
+            g_bal.box(px - 0.66, px + 0.66, py - 0.66, py + 0.66, pl_top - 0.22, pl_top + 0.08, bevel=0.03)
+            lx, ly, lz = _add_venetian_globe_lantern(g_iron, g_glass, px, py, pl_top + 0.06, scale=1.08, hanging=False)
+            lantern_positions.append({"local": [lx, ly, lz], "world": [float(center[0]) + lx, float(center[1]) + ly, lz]})
+
+    objs = []
+    for grp, pk, pv in (
+        (g_deck, "v4_support_role", "floor"),
+        (g_arch, "v4_support_role", "bridge"),
+        (g_bal, None, None),
+        (g_iron, None, None),
+        (g_glass, None, None),
+    ):
+        o = grp.finalize(collection, parent_empty=root)
+        if o is not None:
+            if pk is not None:
+                o[pk] = pv
+            objs.append(o)
+
+    return {
+        "name": name,
+        "root": root,
+        "objects": objs,
+        "apex_z": apex_z,
+        "span_x": L,
+        "width_y": WY,
+        "quay_z": qz,
+        "water_z": wz,
+        "ramp_end_x": ramp_end,
+        "lantern_positions": lantern_positions,
+    }
+
+
+def build_venetian_palazzo(
+    name: str,
+    center: tuple[float, float, float],
+    width: float,
+    depth: float,
+    floors: int,
+    floor_h: float,
+    mats: dict[str, Any],
+    collection,
+    hero_detail: bool = True,
+    facing: str = "front",
+    spec: dict[str, Any] | None = None,
+) -> dict[str, Any]:
+    """Build an authentic Venetian classical Palazzo with ground-floor vaulted arched stone colonnade loggia,
+    Piano Nobile Venetian `trifora` triple-arch windows & balustraded stone balconies, terracotta barrel-tile roof,
+    and (when `hero_detail=True`) an enterable Carrara-marble gallery & espresso bar salon with chandelier & grand staircase!
+    """
+    import bpy
+
+    spec = spec or {}
+    W = max(18.0, float(width))
+    D = max(14.0, float(depth))
+    FLOORS = max(2, int(floors))
+    FH = max(11.5, float(floor_h))
+    WT = float(spec.get("wall_thickness", 1.35))
+    PLINTH = float(spec.get("plinth_height", 0.45))
+    FLOOR_Z = PLINTH + 0.12
+    LOGGIA_D = float(spec.get("loggia_depth", 4.6 if hero_detail else 3.2))
+    TOTAL_H = PLINTH + FLOORS * FH
+    graphics = spec.get("graphics") or {}
+
+    facing_yaw = {"front": 0.0, "south": 0.0, "right": 90.0, "east": 90.0, "back": 180.0, "north": 180.0, "left": -90.0, "west": -90.0}
+    if "yaw" in spec or "yaw_deg" in spec:
+        yaw_deg = float(spec.get("yaw", spec.get("yaw_deg", 0.0)))
+    else:
+        yaw_deg = facing_yaw.get(str(facing).lower(), 0.0)
+
+    # Resolve customizable Venetian plaster wall hue (`terracotta` | `ochre` | `cream`)
+    wall_pref = str(spec.get("wall_mat", "cream" if hero_detail else "terracotta")).lower()
+    if "ochre" in wall_pref:
+        m_plaster = _pick_mat(mats, "venetian_ochre_plaster", "ochre", "venetian_cream_plaster", "exterior")
+    elif "terracotta" in wall_pref:
+        m_plaster = _pick_mat(mats, "venetian_terracotta_plaster", "terracotta", "venetian_ochre_plaster", "exterior")
+    else:
+        m_plaster = _pick_mat(mats, "venetian_cream_plaster", "cream", "travertine_stone", "limestone", "exterior")
+
+    m_stone = _pick_mat(mats, "venetian_istrian_stone", "istrian", "travertine_stone", "cornice", "limestone")
+    m_marble = _pick_mat(mats, "carrara_marble_check", "marble_floor", "floor", "venetian_istrian_stone")
+    m_interior = _pick_mat(mats, "interior", "venetian_cream_plaster", "trim_cream")
+    m_wood = _pick_mat(mats, "wood_dark", "gondola_mahogany", "dark_cedar_yakisugi")
+    m_roof = _pick_mat(mats, "terracotta_roof_tile", "terracotta_roof", "roof_tile_slate", "roof")
+    m_bronze = _pick_mat(mats, "bronze_arch", "bronze", "iron")
+    m_iron = _pick_mat(mats, "iron", "bronze_arch")
+    m_brass = _pick_mat(mats, "brass", "verdigris_bronze", "bronze_arch")
+    m_glass = _pick_mat(mats, "glass")
+    m_lantern = _pick_mat(mats, "venetian_lantern_glass", "lantern_glass", "paper_lantern_warm", "bulb")
+    m_win_glow = _pick_mat(mats, "venetian_window_warm", "window_warm", "shoji_screen_warm", "shoji", "venetian_lantern_glass", "bulb")
+    m_sign = _pick_mat(graphics, "sign_mat", "sign_san_lorenzo", "sign_biome") or _pick_mat(mats, "sign_mat", "sign_san_lorenzo", "sign_biome")
+
+    root = bpy.data.objects.new(name, None)
+    root.location = tuple(float(v) for v in center)
+    root.rotation_euler = (0.0, 0.0, math.radians(yaw_deg))
+    collection.objects.link(root)
+
+    g_loggia = _BMGroup(f"{name}_LoggiaFloor", m_stone)
+    g_floor = _BMGroup(f"{name}_Floor", m_marble if hero_detail else m_stone)
+    g_ext = _BMGroup(f"{name}_PalazzoWall", m_plaster)
+    g_stone = _BMGroup(f"{name}_IstrianStone", m_stone)
+    g_interior = _BMGroup(f"{name}_Interior", m_interior)
+    g_wood = _BMGroup(f"{name}_WalnutTrim", m_wood)
+    g_roof = _BMGroup(f"{name}_TerracottaRoof", m_roof)
+    g_bronze = _BMGroup(f"{name}_BronzeFrame", m_bronze)
+    g_iron = _BMGroup(f"{name}_WroughtIron", m_iron)
+    g_brass = _BMGroup(f"{name}_BrassHardware", m_brass)
+    g_glass = _BMGroup(f"{name}_GlassWall", m_glass)
+    g_lantern = _BMGroup(f"{name}_LanternGlow", m_lantern)
+    g_glow_win = _BMGroup(f"{name}_WindowGlow", m_win_glow)
+    extra_objs = []
+    lantern_positions = []
+
+    rad_yaw = math.radians(yaw_deg)
+
+    def _to_world(lx: float, ly: float, lz: float) -> list[float]:
+        wx = float(center[0]) + lx * math.cos(rad_yaw) - ly * math.sin(rad_yaw)
+        wy = float(center[1]) + lx * math.sin(rad_yaw) + ly * math.cos(rad_yaw)
+        return [wx, wy, float(center[2]) + lz]
+
+    y_front = -D / 2
+    y_back = D / 2
+    y_gal_front = y_front + LOGGIA_D  # inner salon facade wall behind the covered arched loggia
+
+    # 1. Ground Istrian plinth, walkable loggia arcade floor & checkerboard Carrara marble gallery floor!
+    g_loggia.box(-W / 2 - 0.25, W / 2 + 0.25, y_front - 0.65, y_gal_front + 0.35, 0.0, PLINTH, bevel=0.04)
+    g_loggia.box(-W / 2 - 0.65, W / 2 + 0.65, y_front - 1.35, y_front - 0.55, 0.0, PLINTH * 0.52, bevel=0.03)
+    g_floor.box(-W / 2 + WT * 0.4, W / 2 - WT * 0.4, y_gal_front, y_back - WT * 0.4, 0.0, FLOOR_Z)
+    floor_zs = [FLOOR_Z]
+
+    # Stairwell cutout on back-left corner when hero_detail
+    STAIR_W = 5.0
+    STAIR_X0 = -W / 2 + WT + 0.35
+    STAIR_X1 = STAIR_X0 + STAIR_W
+    STAIR_Y0 = y_back - WT - 12.2
+    STAIR_Y1 = y_back - WT - 0.35
+
+    for fl in range(1, FLOORS):
+        fz = PLINTH + fl * FH
+        floor_zs.append(fz)
+        slab_t = 0.68
+        x_in0, x_in1 = -W / 2 + WT * 0.4, W / 2 - WT * 0.4
+        y_in0, y_in1 = y_front + 0.35, y_back - WT * 0.4
+        if hero_detail and fl == 1:
+            g_floor.box(STAIR_X1, x_in1, y_in0, y_in1, fz - slab_t, fz)
+            g_floor.box(x_in0, STAIR_X1, y_in0, STAIR_Y0, fz - slab_t, fz)
+            g_interior.box(STAIR_X1, x_in1, y_gal_front, y_in1, fz - slab_t - 0.08, fz - slab_t)
+            g_interior.box(x_in0, STAIR_X1, y_gal_front, STAIR_Y0, fz - slab_t - 0.08, fz - slab_t)
+            # Coffered gallery ceiling beams
+            bx_c = STAIR_X1 + 2.4
+            while bx_c < x_in1 - 1.2:
+                g_stone.box(bx_c - 0.24, bx_c + 0.24, y_gal_front + 0.2, y_in1 - 0.2, fz - slab_t - 0.58, fz - slab_t - 0.06, bevel=0.025)
+                bx_c += 5.2
+            # Grand marble & wrought-iron staircase climbing cleanly to Piano Nobile Floor 2!
+            n_st = int(math.ceil((fz - FLOOR_Z) / 0.80))
+            st_rise = (fz - FLOOR_Z) / n_st
+            st_run = max(0.55, (STAIR_Y1 - STAIR_Y0 - 1.6) / n_st)
+            y_h0, z_h0 = STAIR_Y0 + 0.35, FLOOR_Z + 3.20
+            y_h1, z_h1 = STAIR_Y1 - 1.25, fz + 3.20
+            for si in range(n_st):
+                sz0 = FLOOR_Z + si * st_rise
+                sz1 = FLOOR_Z + (si + 1) * st_rise
+                sy0 = STAIR_Y0 + 0.4 + si * st_run
+                sy1 = sy0 + st_run
+                g_stone.box(STAIR_X0 + 0.04, STAIR_X1 - 0.20, sy0, sy0 + 0.14, sz0, sz1 - 0.12)
+                g_stone.box(STAIR_X0, STAIR_X1 - 0.16, sy0 - 0.12, sy1 + 0.08, sz1 - 0.16, sz1, bevel=0.025)
+                if si % 2 == 0:
+                    yb = sy0 + st_run * 0.5
+                    tb = max(0.0, min(1.0, (yb - y_h0) / max(1e-4, y_h1 - y_h0)))
+                    zr = z_h0 + tb * (z_h1 - z_h0)
+                    g_iron.cyl_z(STAIR_X1 - 0.30, yb, sz1 - 0.02, zr, 0.05, segs=8)
+            g_wood.tube_pts([(STAIR_X1 - 0.30, y_h0, z_h0), (STAIR_X1 - 0.30, y_h1, z_h1)], r=0.14, segs=10)
+            g_stone.box(STAIR_X1 - 0.54, STAIR_X1 - 0.06, STAIR_Y0 + 0.10, STAIR_Y0 + 0.58, FLOOR_Z, FLOOR_Z + 3.55, bevel=0.04)
+            # Upper Floor 2 stairwell balustrade resting cleanly on slab edge
+            g_wood.box(STAIR_X1 + 0.08, STAIR_X1 + 0.32, STAIR_Y0 - 0.20, STAIR_Y1 - 1.15, fz + 3.08, fz + 3.30, bevel=0.03)
+            g_wood.box(STAIR_X0, STAIR_X1 + 0.32, STAIR_Y0 - 0.32, STAIR_Y0 - 0.08, fz + 3.08, fz + 3.30, bevel=0.03)
+            by_u = STAIR_Y0 + 0.35
+            while by_u < STAIR_Y1 - 1.45:
+                g_iron.cyl_z(STAIR_X1 + 0.20, by_u, fz - 0.02, fz + 3.12, 0.048, segs=8)
+                by_u += 0.85
+        else:
+            g_floor.box(x_in0, x_in1, y_in0, y_in1, fz - slab_t, fz)
+
+    # Top ceiling slab
+    g_interior.box(-W / 2 + WT * 0.4, W / 2 - WT * 0.4, y_front + 0.4, y_back - WT * 0.4, TOTAL_H - 0.48, TOTAL_H)
+
+    # 2. Ground-Floor Vaulted Arched Stone Colonnade Loggia (5 classical bays along front facade!)
+    n_bays = 5 if W >= 26.0 else 3
+    col_margin = 1.25
+    col_xs = [(-W / 2 + col_margin) + ((W - 2.0 * col_margin) * (k / n_bays)) for k in range(n_bays + 1)]
+    bay_w = (W - 2.0 * col_margin) / n_bays
+    col_r = min(0.54, bay_w * 0.10)
+    arch_r = max(1.6, bay_w * 0.5 - col_r * 1.12)
+    z_f1 = PLINTH + FH
+    z_spring = min(z_f1 - arch_r - 1.25, PLINTH + FH * 0.62)
+    y_col = y_front + 0.65
+
+    # Corner stone piers at ±W/2 framing the colonnade cleanly
+    for sgn in (-1.0, 1.0):
+        px = sgn * (W / 2 - 0.55)
+        g_stone.box(px - 0.58, px + 0.58, y_front, y_gal_front + 0.3, PLINTH, z_f1, bevel=0.04)
+    # 6 Fluted Classical Istrian Stone Columns + 5 True Semicircular Arches + Coffered Loggia Vault Ceiling!
+    for cx_c in col_xs:
+        _add_classical_column(g_stone, cx_c, y_col, PLINTH, z_spring, r=col_r, segs=12, fluted=True)
+        # Transverse stone loggia vault rib connecting column capital back to inner palazzo wall
+        g_stone.box(cx_c - 0.34, cx_c + 0.34, y_col, y_gal_front + 0.20, z_spring - 0.15, z_f1 - 0.65, bevel=0.03)
+    # Loggia ceiling soffit above arches
+    g_stone.box(-W / 2 + 0.2, W / 2 - 0.2, y_front + 0.15, y_gal_front + 0.25, z_f1 - 0.72, z_f1 - 0.35)
+
+    for bi in range(n_bays):
+        u_l, u_r = col_xs[bi], col_xs[bi + 1]
+        u_mid = 0.5 * (u_l + u_r)
+        _add_semicircular_arch_spandrel(
+            g_stone,
+            g_stone,
+            u_center=u_mid,
+            d0=y_front,
+            d1=y_front + 1.28,
+            z_spring=z_spring,
+            radius=arch_r,
+            z_top=z_f1 - 0.25,
+            u_left=u_l,
+            u_right=u_r,
+            axis="X",
+            out_dir=-1.0,
+            n_seg=12,
+            keystone=True,
+            archivolt=True,
+        )
+        # Hanging ornate wrought-iron Venetian loggia lantern centered inside arched bays!
+        if hero_detail or (bi % 2 == 0):
+            ly_lan = y_front + LOGGIA_D * 0.52
+            lx_l, ly_l, lz_l = _add_venetian_globe_lantern(g_iron, g_lantern, u_mid, ly_lan, z_f1 - 0.72, scale=0.95, hanging=True)
+            lantern_positions.append({"local": [lx_l, ly_l, lz_l], "world": _to_world(lx_l, ly_l, lz_l), "zone": "loggia"})
+
+    # Molded Istrian stone frieze & Floor 2 stringcourse crowning the colonnade!
+    g_stone.box(-W / 2 - 0.32, W / 2 + 0.32, y_front - 0.38, y_front + 0.35, z_f1 - 0.40, z_f1 + 0.28, bevel=0.04)
+    g_stone.box(-W / 2 - 0.48, W / 2 + 0.48, y_front - 0.56, y_front + 0.35, z_f1 + 0.18, z_f1 + 0.48, bevel=0.04)
+
+    # Framed gilded fascia signboard ("CAFFÈ SAN LORENZO") centered cleanly in the frieze above central loggia arch!
+    if hero_detail and m_sign is not None:
+        sg_hw = min(6.2, W * 0.20)
+        sg_z0 = z_f1 - 1.55
+        sg_z1 = z_f1 - 0.28
+        sg_y = y_front - 0.16
+        g_wood.box(-sg_hw - 0.24, sg_hw + 0.24, sg_y - 0.12, y_front + 0.08, sg_z0 - 0.16, sg_z1 + 0.16, bevel=0.03)
+        g_brass.box(-sg_hw - 0.08, sg_hw + 0.08, sg_y - 0.17, sg_y - 0.08, sg_z0 - 0.06, sg_z1 + 0.06, bevel=0.015)
+        q_sg = _add_textured_quad(
+            f"{name}_SignFace",
+            (-sg_hw, sg_y - 0.19, sg_z0),
+            (sg_hw, sg_y - 0.19, sg_z0),
+            (sg_hw, sg_y - 0.19, sg_z1),
+            (-sg_hw, sg_y - 0.19, sg_z1),
+            m_sign,
+            collection,
+            parent=root,
+        )
+        extra_objs.append(q_sg)
+
+    # 3. Ground-Floor Inner Palazzo Facade Wall (behind covered loggia) + Open Bronze-Glass Arched Double Doors!
+    ext_t = WT * 0.62
+    door_hw = min(3.9, W * 0.13)  # 7.8 studs clear walkable width!
+    door_z1 = FLOOR_Z + min(8.8, FH - 3.6)
+    if hero_detail:
+        # Solid wall segments flanking wide central doorway & two flanking tall arched gallery display windows
+        win_hw = min(3.2, (W * 0.5 - door_hw - 2.6) * 0.42)
+        win_cx = 0.5 * (door_hw + (W * 0.5 - WT))
+        openings_g = sorted([(-win_cx, win_hw, "win"), (0.0, door_hw, "door"), (win_cx, win_hw, "win")], key=lambda t: t[0])
+        cur_x = -W / 2 + WT
+        for oc, ohw, okind in openings_g:
+            u0, u1 = oc - ohw, oc + ohw
+            if u0 > cur_x + 0.1:
+                g_ext.box(cur_x, u0, y_gal_front, y_gal_front + ext_t, PLINTH, z_f1)
+                g_interior.box(cur_x, u0, y_gal_front + ext_t, y_gal_front + WT, PLINTH, z_f1)
+            z_op_bot = FLOOR_Z if okind == "door" else FLOOR_Z + 1.45
+            if z_op_bot > PLINTH + 0.2:
+                g_ext.box(u0, u1, y_gal_front, y_gal_front + ext_t, PLINTH, z_op_bot)
+                g_interior.box(u0, u1, y_gal_front + ext_t, y_gal_front + WT, PLINTH, z_op_bot)
+                g_stone.box(u0 - 0.25, u1 + 0.25, y_gal_front - 0.24, y_gal_front + WT + 0.16, z_op_bot - 0.30, z_op_bot + 0.05, bevel=0.03)
+            g_ext.box(u0, u1, y_gal_front, y_gal_front + ext_t, door_z1, z_f1)
+            g_interior.box(u0, u1, y_gal_front + ext_t, y_gal_front + WT, door_z1, z_f1)
+            # Bronze frame jambs & header
+            g_bronze.box(u0, u0 + 0.22, y_gal_front + 0.30, y_gal_front + 0.85, z_op_bot, door_z1, bevel=0.015)
+            g_bronze.box(u1 - 0.22, u1, y_gal_front + 0.30, y_gal_front + 0.85, z_op_bot, door_z1, bevel=0.015)
+            g_bronze.box(u0, u1, y_gal_front + 0.30, y_gal_front + 0.85, door_z1 - 0.24, door_z1, bevel=0.015)
+            if okind == "win":
+                g_bronze.box(u0, u1, y_gal_front + 0.30, y_gal_front + 0.85, z_op_bot, z_op_bot + 0.20, bevel=0.015)
+                g_bronze.box(oc - 0.08, oc + 0.08, y_gal_front + 0.38, y_gal_front + 0.78, z_op_bot, door_z1)
+                g_bronze.box(u0, u1, y_gal_front + 0.38, y_gal_front + 0.78, z_op_bot + 3.4, z_op_bot + 3.56)
+                g_glass.box(u0 + 0.18, u1 - 0.18, y_gal_front + 0.54, y_gal_front + 0.62, z_op_bot + 0.18, door_z1 - 0.20)
+            else:
+                # Wide open bronze-and-glass Palazzo double doors hinged ajar 56 deg inward!
+                leaf_w = (u1 - u0 - 0.52) * 0.5
+                leaf_h = door_z1 - FLOOR_Z - 0.30
+                for d_sgn, piv_x, ang_d in ((-1.0, u0 + 0.24, 56.0), (1.0, u1 - 0.24, -56.0)):
+                    de = bpy.data.objects.new(f"{name}_PalazzoDoor_{'L' if d_sgn < 0 else 'R'}", None)
+                    de.location = (piv_x, y_gal_front + 0.82, FLOOR_Z + 0.02)
+                    de.rotation_euler = (0.0, 0.0, math.radians(ang_d))
+                    collection.objects.link(de)
+                    de.parent = root
+                    dx0, dx1 = (0.0, leaf_w) if d_sgn < 0 else (-leaf_w, 0.0)
+                    dg_fr = _BMGroup(f"{de.name}_Frame", m_bronze)
+                    dg_gl = _BMGroup(f"{de.name}_Glass", m_glass)
+                    dg_br = _BMGroup(f"{de.name}_Brass", m_brass)
+                    dg_fr.box(dx0, dx0 + 0.38, -0.22, 0.02, 0.0, leaf_h, bevel=0.02)
+                    dg_fr.box(dx1 - 0.38, dx1, -0.22, 0.02, 0.0, leaf_h, bevel=0.02)
+                    dg_fr.box(dx0, dx1, -0.22, 0.02, 0.0, 1.55, bevel=0.02)
+                    dg_fr.box(dx0, dx1, -0.22, 0.02, leaf_h - 0.42, leaf_h, bevel=0.02)
+                    dg_gl.box(dx0 + 0.34, dx1 - 0.34, -0.14, -0.06, 1.52, leaf_h - 0.38)
+                    dg_br.box(dx0 + 0.14, dx1 - 0.14, -0.25, -0.22, 0.04, 0.65, bevel=0.008)
+                    px_pull = (dx1 - 0.22) if d_sgn < 0 else (dx0 + 0.22)
+                    for sy_p in (-0.36, 0.16):
+                        dg_br.cyl_z(px_pull, sy_p, 2.8, 4.3, 0.055, segs=10)
+                        dg_br.box(px_pull - 0.05, px_pull + 0.05, min(-0.10, sy_p), max(-0.10, sy_p), 2.95, 3.08)
+                        dg_br.box(px_pull - 0.05, px_pull + 0.05, min(-0.10, sy_p), max(-0.10, sy_p), 4.08, 4.21)
+                    for sub_g in (dg_fr, dg_gl, dg_br):
+                        o_d = sub_g.finalize(collection, parent_empty=de)
+                        if o_d:
+                            extra_objs.append(o_d)
+            cur_x = u1
+        if W / 2 - WT > cur_x + 0.1:
+            g_ext.box(cur_x, W / 2 - WT, y_gal_front, y_gal_front + ext_t, PLINTH, z_f1)
+            g_interior.box(cur_x, W / 2 - WT, y_gal_front + ext_t, y_gal_front + WT, PLINTH, z_f1)
+    else:
+        # Flanking Venetian palazzi: recessed warm glowing paned shopfront/courtyard windows behind loggia
+        g_ext.box(-W / 2 + WT, W / 2 - WT, y_gal_front, y_gal_front + ext_t, PLINTH, z_f1)
+        for bi in range(n_bays):
+            u_mid = 0.5 * (col_xs[bi] + col_xs[bi + 1])
+            gz0, gz1 = PLINTH + 1.4, z_f1 - 2.4
+            g_stone.box(u_mid - 1.55, u_mid + 1.55, y_gal_front - 0.14, y_gal_front + 0.15, gz0 - 0.20, gz1 + 0.20, bevel=0.03)
+            g_glow_win.box(u_mid - 1.32, u_mid + 1.32, y_gal_front - 0.05, y_gal_front + 0.02, gz0, gz1)
+            # Slender dark-bronze Venetian casement frame & cross mullions
+            g_bronze.box(u_mid - 1.34, u_mid - 1.24, y_gal_front - 0.13, y_gal_front - 0.01, gz0, gz1)
+            g_bronze.box(u_mid + 1.24, u_mid + 1.34, y_gal_front - 0.13, y_gal_front - 0.01, gz0, gz1)
+            g_bronze.box(u_mid - 1.34, u_mid + 1.34, y_gal_front - 0.13, y_gal_front - 0.01, gz0, gz0 + 0.10)
+            g_bronze.box(u_mid - 1.34, u_mid + 1.34, y_gal_front - 0.13, y_gal_front - 0.01, gz1 - 0.10, gz1)
+            g_bronze.box(u_mid - 0.055, u_mid + 0.055, y_gal_front - 0.12, y_gal_front - 0.01, gz0, gz1)
+            for frac_h in (0.33, 0.66):
+                hz_m = gz0 + (gz1 - gz0) * frac_h
+                g_bronze.box(u_mid - 1.30, u_mid + 1.30, y_gal_front - 0.11, y_gal_front - 0.01, hz_m - 0.045, hz_m + 0.045)
+
+    # Side walls (left/right) + rear wall across all storeys
+    g_ext.box(-W / 2, W / 2, y_back - ext_t, y_back, PLINTH, TOTAL_H)
+    g_interior.box(-W / 2 + WT, W / 2 - WT, y_back - WT, y_back - ext_t, PLINTH, TOTAL_H)
+    for sgn in (-1.0, 1.0):
+        xo = sgn * (W / 2)
+        xm = sgn * (W / 2 - ext_t)
+        xi = sgn * (W / 2 - WT)
+        g_ext.box(min(xo, xm), max(xo, xm), y_front + (LOGGIA_D if sgn != 0 else 0.0), y_back, PLINTH, z_f1)
+        g_ext.box(min(xo, xm), max(xo, xm), y_front, y_back, z_f1, TOTAL_H)
+        g_interior.box(min(xm, xi), max(xm, xi), y_gal_front, y_back - WT, PLINTH, TOTAL_H)
+    # Interior classical baseboard & dado wainscoting along back & side walls (ground floor)
+    if hero_detail:
+        g_stone.box(-W / 2 + WT, W / 2 - WT, y_back - WT - 0.12, y_back - WT + 0.02, FLOOR_Z - 0.01, FLOOR_Z + 0.65, bevel=0.02)
+        g_stone.box(-W / 2 + WT, W / 2 - WT, y_back - WT - 0.10, y_back - WT + 0.02, FLOOR_Z + 3.40, FLOOR_Z + 3.62, bevel=0.02)
+
+    # 4. Floor 2+ Venetian Piano Nobile Facade: Central Triple-Arch `Trifora` + Flanking Arched Windows + Stone Balconies!
+    balcony_meta = None
+    for fl in range(1, FLOORS):
+        fz0 = PLINTH + fl * FH
+        fz1 = fz0 + FH
+        # Central Venetian `trifora` (3 linked arches on slender marble colonnettes!)
+        tri_w = min(10.8, W * 0.36)
+        tri_bay = tri_w / 3.0
+        tri_r = tri_bay * 0.44
+        win_z0 = fz0 + (0.20 if (hero_detail and fl == 1) else 2.15)
+        win_z_sp = fz1 - tri_r - 2.15
+        # Flanking single arched windows left & right
+        flank_w = min(3.4, (W * 0.5 - tri_w * 0.5 - 2.2) * 0.55)
+        flank_cx = 0.5 * (tri_w * 0.5 + (W * 0.5 - 1.2))
+        has_flanks = flank_w >= 1.8
+
+        # Lower sill wall + upper frieze band
+        g_ext.box(-W / 2, W / 2, y_front, y_front + ext_t, win_z_sp + tri_r + 0.45, fz1)
+        g_interior.box(-W / 2 + WT, W / 2 - WT, y_front + ext_t, y_front + WT, win_z_sp + tri_r + 0.45, fz1)
+        if win_z0 > fz0 + 0.4:
+            g_ext.box(-W / 2, W / 2, y_front, y_front + ext_t, fz0, win_z0)
+            g_interior.box(-W / 2 + WT, W / 2 - WT, y_front + ext_t, y_front + WT, fz0, win_z0)
+        else:
+            # Accessible Piano Nobile balcony doorway: solid sill wall only outside trifora!
+            g_ext.box(-W / 2, -tri_w * 0.5, y_front, y_front + ext_t, fz0, fz0 + 2.15)
+            g_ext.box(tri_w * 0.5, W / 2, y_front, y_front + ext_t, fz0, fz0 + 2.15)
+
+        # Build solid wall piers around trifora & flanking arched windows
+        win_spans = [(-tri_w * 0.5, tri_w * 0.5, "trifora")]
+        if has_flanks:
+            win_spans.insert(0, (-flank_cx - flank_w * 0.5, -flank_cx + flank_w * 0.5, "single"))
+            win_spans.append((flank_cx - flank_w * 0.5, flank_cx + flank_w * 0.5, "single"))
+        cur_u = -W / 2
+        for wu0, wu1, wkind in win_spans:
+            if wu0 > cur_u + 0.05:
+                g_ext.box(cur_u, wu0, y_front, y_front + ext_t, fz0, win_z_sp + tri_r + 0.48)
+                g_interior.box(cur_u, wu0, y_front + ext_t, y_front + WT, fz0, win_z_sp + tri_r + 0.48)
+            if wkind == "trifora":
+                # 3 linked Venetian semicircular arches + 2 slender marble colonnettes
+                for ti in range(3):
+                    tu0 = wu0 + ti * tri_bay
+                    tu1 = tu0 + tri_bay
+                    tmid = 0.5 * (tu0 + tu1)
+                    _add_semicircular_arch_spandrel(
+                        g_ext,
+                        g_stone,
+                        u_center=tmid,
+                        d0=y_front,
+                        d1=y_front + ext_t,
+                        z_spring=win_z_sp,
+                        radius=tri_r,
+                        z_top=win_z_sp + tri_r + 0.48,
+                        u_left=tu0,
+                        u_right=tu1,
+                        axis="X",
+                        out_dir=-1.0,
+                        n_seg=10,
+                        keystone=True,
+                        archivolt=True,
+                    )
+                    if ti > 0:
+                        _add_classical_column(g_stone, tu0, y_front + 0.35, win_z0, win_z_sp, r=0.22, segs=10, fluted=False)
+                # Side Istrian stone surrounds + clear glass (center bay open onto hero Floor 2 balcony!)
+                g_stone.box(wu0 - 0.30, wu0 + 0.14, y_front - 0.18, y_front + 0.55, win_z0, win_z_sp + 0.15, bevel=0.025)
+                g_stone.box(wu1 - 0.14, wu1 + 0.30, y_front - 0.18, y_front + 0.55, win_z0, win_z_sp + 0.15, bevel=0.025)
+                if hero_detail and fl == 1:
+                    # Left & right trifora bays glazed; center bay open walkable onto Piano Nobile canal balcony!
+                    g_glass.box(wu0 + 0.12, wu0 + tri_bay - 0.12, y_front + 0.48, y_front + 0.54, win_z0, win_z_sp + tri_r)
+                    g_glass.box(wu1 - tri_bay + 0.12, wu1 - 0.12, y_front + 0.48, y_front + 0.54, win_z0, win_z_sp + tri_r)
+                else:
+                    g_glow_win.box(wu0 + 0.12, wu1 - 0.12, y_front + 0.44, y_front + 0.52, win_z0, win_z_sp + tri_r)
+                    # Crisp slender dark-bronze Venetian leaded-pane cross mullions across all 3 trifora arches
+                    for ti in range(3):
+                        tu0 = wu0 + ti * tri_bay
+                        tu1 = tu0 + tri_bay
+                        tmid = 0.5 * (tu0 + tu1)
+                        # Center vertical mullion + horizontal spring-line transom + 2 casement muntin bars
+                        g_bronze.box(tmid - 0.048, tmid + 0.048, y_front + 0.34, y_front + 0.47, win_z0, win_z_sp + tri_r - 0.05)
+                        g_bronze.box(tu0 + 0.08, tu1 - 0.08, y_front + 0.34, y_front + 0.47, win_z_sp - 0.055, win_z_sp + 0.055)
+                        for frac_h in (0.34, 0.67):
+                            hz_m = win_z0 + (win_z_sp - win_z0) * frac_h
+                            g_bronze.box(tu0 + 0.08, tu1 - 0.08, y_front + 0.35, y_front + 0.47, hz_m - 0.04, hz_m + 0.04)
+            else:
+                # Flanking single arched Venetian window + molded stone sill + dark wooden shutters (non-hero)
+                s_r = min(tri_r, (wu1 - wu0) * 0.46)
+                s_sp = win_z_sp + (tri_r - s_r)
+                w_z0_s = fz0 + 2.15
+                _add_semicircular_arch_spandrel(
+                    g_ext,
+                    g_stone,
+                    u_center=0.5 * (wu0 + wu1),
+                    d0=y_front,
+                    d1=y_front + ext_t,
+                    z_spring=s_sp,
+                    radius=s_r,
+                    z_top=win_z_sp + tri_r + 0.48,
+                    u_left=wu0,
+                    u_right=wu1,
+                    axis="X",
+                    out_dir=-1.0,
+                    n_seg=10,
+                    keystone=True,
+                    archivolt=True,
+                )
+                g_stone.box(wu0 - 0.42, wu1 + 0.42, y_front - 0.44, y_front + WT + 0.14, w_z0_s - 0.38, w_z0_s + 0.06, bevel=0.03)
+                g_stone.box(wu0 - 0.24, wu0 + 0.10, y_front - 0.16, y_front + 0.45, w_z0_s, s_sp + 0.10, bevel=0.02)
+                g_stone.box(wu1 - 0.10, wu1 + 0.24, y_front - 0.16, y_front + 0.45, w_z0_s, s_sp + 0.10, bevel=0.02)
+                if hero_detail:
+                    g_glass.box(wu0 + 0.10, wu1 - 0.10, y_front + 0.48, y_front + 0.54, w_z0_s + 0.06, s_sp + s_r)
+                    g_bronze.box(0.5 * (wu0 + wu1) - 0.06, 0.5 * (wu0 + wu1) + 0.06, y_front + 0.42, y_front + 0.58, w_z0_s, s_sp + s_r)
+                else:
+                    g_glow_win.box(wu0 + 0.10, wu1 - 0.10, y_front + 0.44, y_front + 0.52, w_z0_s + 0.06, s_sp + s_r)
+                    # Crisp slender dark-bronze Venetian leaded-pane sash & cross mullions (no flat white cutout!)
+                    wmid = 0.5 * (wu0 + wu1)
+                    g_bronze.box(wu0 + 0.08, wu0 + 0.18, y_front + 0.34, y_front + 0.47, w_z0_s + 0.04, s_sp + 0.04)
+                    g_bronze.box(wu1 - 0.18, wu1 - 0.08, y_front + 0.34, y_front + 0.47, w_z0_s + 0.04, s_sp + 0.04)
+                    g_bronze.box(wmid - 0.052, wmid + 0.052, y_front + 0.34, y_front + 0.47, w_z0_s + 0.04, s_sp + s_r - 0.05)
+                    g_bronze.box(wu0 + 0.08, wu1 - 0.08, y_front + 0.34, y_front + 0.47, s_sp - 0.055, s_sp + 0.055)
+                    for frac_h in (0.34, 0.67):
+                        hz_m = w_z0_s + (s_sp - w_z0_s) * frac_h
+                        g_bronze.box(wu0 + 0.10, wu1 - 0.10, y_front + 0.35, y_front + 0.47, hz_m - 0.042, hz_m + 0.042)
+                    # Open dark-walnut Venetian louvered shutters flanking non-hero windows
+                    sh_w = min(1.35, (wu1 - wu0) * 0.45)
+                    g_wood.box(wu0 - sh_w - 0.20, wu0 - 0.22, y_front - 0.22, y_front - 0.04, w_z0_s + 0.06, s_sp + 0.10, bevel=0.015)
+                    g_wood.box(wu1 + 0.22, wu1 + sh_w + 0.20, y_front - 0.22, y_front - 0.04, w_z0_s + 0.06, s_sp + 0.10, bevel=0.015)
+            cur_u = wu1
+        if W / 2 > cur_u + 0.05:
+            g_ext.box(cur_u, W / 2, y_front, y_front + ext_t, fz0, win_z_sp + tri_r + 0.48)
+            g_interior.box(cur_u, W / 2, y_front + ext_t, y_front + WT, fz0, win_z_sp + tri_r + 0.48)
+
+        # Projecting Istrian Stone Piano Nobile Balcony with carved corbels & turned classical balusters!
+        if fl == 1:
+            bal_hw = tri_w * 0.5 + 1.05
+            bal_d = 2.85 if hero_detail else 1.85
+            bal_y0 = y_front - bal_d
+            bal_z = fz0 + 0.04
+            g_bal_deck = _BMGroup(f"{name}_Balcony", m_stone)
+            g_bal_deck.box(-bal_hw, bal_hw, bal_y0, y_front + 0.20, bal_z - 0.44, bal_z, bevel=0.04)
+            ob_bal = g_bal_deck.finalize(collection, parent_empty=root)
+            if ob_bal is not None:
+                ob_bal["v4_support_role"] = "terrace"
+                extra_objs.append(ob_bal)
+            # Carved stone console corbel brackets supporting the balcony underneath
+            for k in range(5):
+                cx_cb = -bal_hw + 0.55 + (2.0 * bal_hw - 1.10) * (k / 4.0)
+                g_stone.box(cx_cb - 0.22, cx_cb + 0.22, bal_y0 + 0.25, y_front + 0.15, bal_z - 1.15, bal_z - 0.40, bevel=0.03)
+                g_stone.box(cx_cb - 0.18, cx_cb + 0.18, y_front - bal_d * 0.52, y_front + 0.15, bal_z - 1.70, bal_z - 1.05, bevel=0.025)
+            # Turned classical stone balusters + wide marble balcony coping handrail
+            bh = 2.65
+            g_stone.box(-bal_hw - 0.10, bal_hw + 0.10, bal_y0 - 0.06, bal_y0 + 0.48, bal_z + bh - 0.24, bal_z + bh + 0.04, bevel=0.035)
+            for sgn_s in (-1.0, 1.0):
+                sx_e = sgn_s * (bal_hw - 0.22)
+                g_stone.box(sx_e - 0.24, sx_e + 0.24, bal_y0, y_front + 0.12, bal_z + bh - 0.24, bal_z + bh + 0.04, bevel=0.03)
+                g_stone.box(sx_e - 0.28, sx_e + 0.28, bal_y0 - 0.04, bal_y0 + 0.52, bal_z, bal_z + bh + 0.12, bevel=0.035)
+            n_bb = max(8, int(round((2.0 * bal_hw - 1.2) / 0.85)))
+            for bk in range(n_bb + 1):
+                bx_b = -(bal_hw - 0.62) + (2.0 * (bal_hw - 0.62)) * (bk / n_bb)
+                _add_turned_baluster(g_stone, bx_b, bal_y0 + 0.21, bal_z, bal_z + bh - 0.24, r_max=0.13, segs=8)
+            for sgn_s in (-1.0, 1.0):
+                sx_e = sgn_s * (bal_hw - 0.22)
+                for by_s in (bal_y0 + 0.95, bal_y0 + 1.80):
+                    if by_s < y_front - 0.35:
+                        _add_turned_baluster(g_stone, sx_e, by_s, bal_z, bal_z + bh - 0.24, r_max=0.13, segs=8)
+            balcony_meta = {
+                "x": [-bal_hw, bal_hw],
+                "y": [bal_y0, y_front],
+                "z_deck": bal_z,
+                "z_deck_world": float(center[2]) + bal_z,
+                "z_rail_world": float(center[2]) + bal_z + bh,
+            }
+
+    # 5. Stepped Classical Stone Dentil Cornice + Warm Terracotta Barrel-Tile Pitched Roof!
+    g_stone.box(-W / 2 - 0.38, W / 2 + 0.38, y_front - 0.42, y_back + 0.38, TOTAL_H - 1.15, TOTAL_H - 0.62, bevel=0.04)
+    g_stone.box(-W / 2 - 0.68, W / 2 + 0.68, y_front - 0.92, y_back + 0.68, TOTAL_H - 0.64, TOTAL_H + 0.15, bevel=0.05)
+    du = -W / 2 + 0.55
+    while du < W / 2 - 0.45:
+        g_stone.box(du - 0.20, du + 0.20, y_front - 0.85, y_front - 0.20, TOTAL_H - 1.05, TOTAL_H - 0.62, bevel=0.02)
+        du += 1.25
+    # Low-pitched Venetian hipped/gabled terracotta barrel-tile roof
+    rf_z0 = TOTAL_H + 0.10
+    rf_z_ridge = TOTAL_H + 4.40
+    rf_x0, rf_x1 = -W / 2 - 1.05, W / 2 + 1.05
+    rf_y0, rf_y1 = y_front - 1.25, y_back + 1.15
+    _build_curved_slab_mesh(
+        g_roof.bm,
+        [rf_x0, rf_x1],
+        [rf_y0, 0.0],
+        lambda tx, ty: rf_z0 + ty * (rf_z_ridge - rf_z0),
+        lambda tx, ty: rf_z0 + ty * (rf_z_ridge - rf_z0) + 0.30,
+    )
+    _build_curved_slab_mesh(
+        g_roof.bm,
+        [rf_x0, rf_x1],
+        [0.0, rf_y1],
+        lambda tx, ty: rf_z_ridge - ty * (rf_z_ridge - rf_z0),
+        lambda tx, ty: rf_z_ridge - ty * (rf_z_ridge - rf_z0) + 0.30,
+    )
+    # Sculpted terracotta barrel-tile ribs along front visible roof slope + ridge cap
+    tx_t = rf_x0 + 0.45
+    while tx_t <= rf_x1 - 0.40:
+        g_roof.tube_pts([(tx_t, 0.0, rf_z_ridge + 0.34), (tx_t, rf_y0 - 0.04, rf_z0 + 0.34)], r=0.11, segs=6)
+        tx_t += 1.05
+    g_roof.box(rf_x0 - 0.08, rf_x1 + 0.08, -0.32, 0.32, rf_z_ridge + 0.20, rf_z_ridge + 0.62, bevel=0.04)
+
+    # 6. Enterable Palazzo Interior (`hero_detail=True`): Carved Marble & Walnut Bar Counter + 2 Illuminated Shelves + Chandelier!
+    counter_meta = None
+    shelves_meta = []
+    if hero_detail:
+        y_back_in = y_back - WT
+        bar_x0 = max(STAIR_X1 + 1.2, -2.5)
+        bar_x1 = min(W / 2 - WT - 1.8, 9.6)
+        bar_y0 = y_back_in - 6.0
+        bar_y1 = y_back_in - 3.45
+        bar_z_top = FLOOR_Z + 3.45
+        # Paneled walnut bar body + antique brass trim bands + toe kick
+        g_bronze.box(bar_x0 + 0.18, bar_x1 - 0.18, bar_y0 + 0.24, bar_y1 - 0.08, FLOOR_Z, FLOOR_Z + 0.32)
+        g_wood.box(bar_x0 + 0.12, bar_x1 - 0.12, bar_y0 + 0.14, bar_y1 - 0.06, FLOOR_Z + 0.30, bar_z_top - 0.28, bevel=0.025)
+        g_brass.box(bar_x0 + 0.08, bar_x1 - 0.08, bar_y0 + 0.10, bar_y0 + 0.18, FLOOR_Z + 0.65, FLOOR_Z + 0.76)
+        g_brass.box(bar_x0 + 0.08, bar_x1 - 0.08, bar_y0 + 0.10, bar_y0 + 0.18, bar_z_top - 0.56, bar_z_top - 0.45)
+        # Dedicated carved marble bar countertop mesh tagged `v4_support_role = "counter"` for BVH grounding!
+        g_bar_top = _BMGroup(f"{name}_BarCounter", m_stone)
+        g_bar_top.box(bar_x0, bar_x1, bar_y0, bar_y1, bar_z_top - 0.30, bar_z_top, bevel=0.035)
+        bar_obj = g_bar_top.finalize(collection, parent_empty=root)
+        if bar_obj is not None:
+            bar_obj["v4_support_role"] = "counter"
+            extra_objs.append(bar_obj)
+        counter_meta = {
+            "name": f"{name}_BarCounter",
+            "x": [bar_x0, bar_x1],
+            "y": [bar_y0, bar_y1],
+            "z_top": bar_z_top,
+            "z_top_world": float(center[2]) + bar_z_top,
+        }
+
+        # 2 Illuminated Walnut Back-Bar Shelves (`*_Shelf_1..2`, `v4_support_role = "shelf"`) flush into back plaster wall!
+        sh_x0, sh_x1 = bar_x0 + 0.35, bar_x1 - 0.35
+        sh_y1 = y_back_in + 0.04
+        sh_y0 = y_back_in - 1.38
+        sh_thick = 0.26
+        for s_idx, dz_top in enumerate((4.60, 6.90), start=1):
+            z_top_sh = FLOOR_Z + dz_top
+            z_bot_sh = z_top_sh - sh_thick
+            sh_name = f"{name}_Shelf_{s_idx}"
+            sg = _BMGroup(sh_name, m_wood)
+            sg.box(sh_x0, sh_x1, sh_y0, sh_y1, z_bot_sh, z_top_sh, bevel=0.025)
+            sh_obj = sg.finalize(collection, parent_empty=root)
+            if sh_obj is not None:
+                sh_obj["v4_support_role"] = "shelf"
+                extra_objs.append(sh_obj)
+            # Warm concealed under-shelf light bar + antique brass L-brackets
+            g_lantern.box(sh_x0 + 0.28, sh_x1 - 0.28, y_back_in - 0.32, y_back_in - 0.20, z_bot_sh - 0.04, z_bot_sh + 0.01)
+            for fk in range(4):
+                bkx = sh_x0 + 0.70 + (sh_x1 - sh_x0 - 1.40) * (fk / 3.0)
+                g_brass.box(bkx - 0.08, bkx + 0.08, y_back_in - 0.09, y_back_in + 0.04, z_bot_sh - 0.52, z_bot_sh + 0.02, bevel=0.012)
+                g_brass.box(bkx - 0.07, bkx + 0.07, sh_y0 + 0.16, y_back_in + 0.02, z_bot_sh - 0.11, z_bot_sh + 0.02, bevel=0.012)
+            shelves_meta.append({
+                "name": sh_name,
+                "x": [sh_x0, sh_x1],
+                "y_usable": [sh_y0, y_back_in],
+                "y_mesh": [sh_y0, sh_y1],
+                "z_bot": z_bot_sh,
+                "z_top": z_top_sh,
+                "z_top_world": float(center[2]) + z_top_sh,
+            })
+
+        # Ornate Multi-Arm Brass & Glowing Amber Venetian Palazzo Chandelier suspended from coffered gallery ceiling!
+        ch_x = 0.5 * (STAIR_X1 + (W / 2 - WT))
+        ch_y = 0.5 * (y_gal_front + bar_y0)
+        ch_z_ceil = z_f1 - 0.76
+        ch_z_hub = FLOOR_Z + 8.35
+        g_brass.cyl_z(ch_x, ch_y, ch_z_ceil - 0.18, ch_z_ceil + 0.04, 0.38, segs=12)
+        g_brass.cyl_z(ch_x, ch_y, ch_z_hub, ch_z_ceil - 0.14, 0.06, segs=8)
+        g_brass.lathe_z(
+            ch_x,
+            ch_y,
+            [
+                (0.05, ch_z_hub - 0.65),
+                (0.28, ch_z_hub - 0.32),
+                (0.36, ch_z_hub),
+                (0.16, ch_z_hub + 0.35),
+                (0.24, ch_z_hub + 0.75),
+                (0.10, ch_z_hub + 1.15),
+            ],
+            segs=12,
+        )
+        # Lower ring of 6 sweeping curved brass arms + upper ring of 4 arms with glowing amber globes
+        for tier_n, tier_r, tier_z, phase in ((6, 1.85, ch_z_hub + 0.12, 0.0), (4, 1.15, ch_z_hub + 0.78, math.pi * 0.25)):
+            for ak in range(tier_n):
+                ang = phase + 2.0 * math.pi * (ak / tier_n)
+                ca, sa = math.cos(ang), math.sin(ang)
+                arm_pts = [
+                    (ch_x + 0.24 * ca, ch_y + 0.24 * sa, tier_z - 0.10),
+                    (ch_x + tier_r * 0.55 * ca, ch_y + tier_r * 0.55 * sa, tier_z - 0.42),
+                    (ch_x + tier_r * ca, ch_y + tier_r * sa, tier_z + 0.05),
+                ]
+                g_brass.tube_pts(arm_pts, r=0.038, segs=6)
+                gx_b, gy_b = ch_x + tier_r * ca, ch_y + tier_r * sa
+                g_brass.cyl_z(gx_b, gy_b, tier_z + 0.02, tier_z + 0.12, 0.18, segs=10)
+                g_lantern.lathe_z(
+                    gx_b,
+                    gy_b,
+                    [(0.09, tier_z + 0.10), (0.18, tier_z + 0.32), (0.16, tier_z + 0.52), (0.05, tier_z + 0.68)],
+                    segs=10,
+                )
+        lantern_positions.append({"local": [ch_x, ch_y, ch_z_hub + 0.2], "world": _to_world(ch_x, ch_y, ch_z_hub + 0.2), "zone": "chandelier"})
+
+    objs = []
+    for grp, pk, pv in (
+        (g_loggia, "v4_support_role", "loggia"),
+        (g_floor, "v4_support_role", "floor"),
+        (g_ext, "v4_wall_role", "wall"),
+        (g_stone, "v4_wall_role", "wall"),
+        (g_interior, "v4_wall_role", "wall"),
+        (g_wood, None, None),
+        (g_roof, None, None),
+        (g_bronze, None, None),
+        (g_iron, None, None),
+        (g_brass, None, None),
+        (g_glass, "v4_wall_role", "glass"),
+        (g_lantern, None, None),
+        (g_glow_win, None, None),
+    ):
+        o = grp.finalize(collection, parent_empty=root)
+        if o is not None:
+            if pk is not None:
+                o[pk] = pv
+            objs.append(o)
+    objs.extend(extra_objs)
+
+    return {
+        "name": name,
+        "root": root,
+        "objects": objs,
+        "width": W,
+        "depth": D,
+        "floors": FLOORS,
+        "floor_height": FH,
+        "floor_z": FLOOR_Z,
+        "floor_z_world": float(center[2]) + FLOOR_Z,
+        "floor_zs": floor_zs,
+        "loggia_depth": LOGGIA_D,
+        "total_height": rf_z_ridge + 0.65,
+        "doorway": {
+            "x": [-door_hw, door_hw],
+            "y": y_gal_front + 0.55,
+            "z_base": FLOOR_Z,
+            "height": door_z1 - FLOOR_Z - 0.26,
+        },
+        "counter": counter_meta,
+        "shelves": shelves_meta,
+        "balcony": balcony_meta,
+        "lantern_positions": lantern_positions,
+    }
+
+
+def build_venetian_fountain(
+    name: str,
+    center: tuple[float, float, float],
+    radius: float,
+    base_z: float,
+    mats: dict[str, Any],
+    collection,
+) -> dict[str, Any]:
+    """Build a carved octagonal stepped Istrian-stone Venetian piazza fountain with water basin, 4 bronze spouts,
+    and a central baroque stone pedestal (`v4_support_role="counter"`) ready for a bronze Winged-Lion monument statue!
+    """
+    import bpy
+    from mathutils import Matrix
+
+    R = max(3.2, float(radius))
+    bz = float(base_z)
+
+    m_stone = _pick_mat(mats, "venetian_istrian_stone", "istrian", "travertine_stone", "cornice")
+    m_water = _pick_mat(mats, "v4_venetian_canal", "canal_water", "water", "glass")
+    m_bronze = _pick_mat(mats, "verdigris_bronze", "brass", "bronze_arch", "iron")
+
+    root = bpy.data.objects.new(name, None)
+    root.location = (float(center[0]), float(center[1]), bz)
+    collection.objects.link(root)
+
+    g_steps = _BMGroup(f"{name}_FountainSteps", m_stone)
+    g_basin = _BMGroup(f"{name}_FountainBasin", m_stone)
+    g_ped = _BMGroup(f"{name}_FountainPedestal", m_stone)
+    g_water = _BMGroup(f"{name}_FountainWater", m_water)
+    g_bronze = _BMGroup(f"{name}_FountainSpouts", m_bronze)
+
+    # 1. Two wide octagonal Istrian stone plaza steps
+    g_steps.cyl_z(0.0, 0.0, 0.0, 0.42, R + 1.55, segs=8)
+    g_steps.cyl_z(0.0, 0.0, 0.40, 0.84, R + 0.80, segs=8)
+
+    # 2. Carved octagonal fountain basin walls + overhanging seat coping rim + 8 corner relief piers
+    wall_z0, wall_z1 = 0.80, 2.38
+    side_half = R * math.tan(math.pi / 8.0) + 0.08
+    for k in range(8):
+        ang = (k + 0.5) * (math.pi / 4.0)
+        ca, sa = math.cos(ang), math.sin(ang)
+        r_mid = R * math.cos(math.pi / 8.0)
+        xf = Matrix.Translation((r_mid * ca, r_mid * sa, 0.0)) @ Matrix.Rotation(ang, 4, "Z")
+        g_basin.box_local(-0.34, 0.34, -side_half, side_half, wall_z0, wall_z1, xf, bevel=0.03)
+        g_basin.box_local(-0.48, 0.48, -side_half - 0.14, side_half + 0.14, wall_z1 - 0.14, wall_z1 + 0.22, xf, bevel=0.035)
+        # Corner pilaster relief blocks
+        ca_c, sa_c = math.cos(k * math.pi / 4.0), math.sin(k * math.pi / 4.0)
+        g_basin.box(R * ca_c - 0.32, R * ca_c + 0.32, R * sa_c - 0.32, R * sa_c + 0.32, wall_z0, wall_z1 + 0.16, bevel=0.03)
+    # Recessed dark stone basin floor below water
+    g_basin.cyl_z(0.0, 0.0, 0.78, 1.12, R - 0.30, segs=8)
+
+    # 3. Shimmering octagonal fountain water surface (named `*FountainWater` so placement_audit excludes it!)
+    water_z_local = 2.08
+    g_water.cyl_z(0.0, 0.0, water_z_local - 0.06, water_z_local, R - 0.32, segs=8)
+
+    # 4. Central carved tiered baroque Istrian stone pedestal (`pedestal_top_z = base_z + 3.40`, `v4_support_role="counter"`)
+    ped_top = 3.40
+    g_ped.cyl_z(0.0, 0.0, 1.05, 1.65, 2.15, segs=8)
+    g_ped.cyl_z(0.0, 0.0, 1.62, 2.22, 1.82, segs=8)
+    g_ped.lathe_z(
+        0.0,
+        0.0,
+        [
+            (1.68, 2.18),
+            (1.42, 2.48),
+            (1.30, 2.82),
+            (1.52, 3.08),
+            (1.78, 3.22),
+        ],
+        segs=8,
+    )
+    # Crisp flat beveled classical square plinth cap (3.44 x 3.44 studs) so bronze Winged Lion rests dead-flush with zero overhang!
+    g_ped.box(-1.72, 1.72, -1.72, 1.72, 3.16, ped_top, bevel=0.04)
+
+    # 5. Four carved antique verdigris-bronze water spouts + graceful water jet arcs into basin
+    for k in range(4):
+        ang = k * (math.pi * 0.5)
+        ca, sa = math.cos(ang), math.sin(ang)
+        # Bronze rosette medallion + curved spout pipe
+        g_bronze.tube_pts([(1.32 * ca, 1.32 * sa, 2.66), (1.52 * ca, 1.52 * sa, 2.66)], r=0.22, segs=10)
+        g_bronze.tube_pts(
+            [(1.48 * ca, 1.48 * sa, 2.66), (1.84 * ca, 1.84 * sa, 2.62), (2.04 * ca, 2.04 * sa, 2.52)],
+            r=0.075,
+            segs=8,
+        )
+        # Parabolic sparkling water arc falling into the fountain basin
+        arc_pts = []
+        for ai in range(9):
+            t = ai / 8.0
+            rr = 2.02 + t * max(1.0, (R - 2.65))
+            zz = 2.52 + 0.14 * t - 0.62 * (t * t)
+            arc_pts.append((rr * ca, rr * sa, zz))
+        g_water.tube_pts(arc_pts, r=0.036, segs=6)
+
+    objs = []
+    for grp, pk, pv in (
+        (g_steps, "v4_support_role", "steps"),
+        (g_basin, "v4_support_role", "fountain"),
+        (g_ped, "v4_support_role", "counter"),
+        (g_water, None, None),
+        (g_bronze, None, None),
+    ):
+        o = grp.finalize(collection, parent_empty=root)
+        if o is not None:
+            if pk is not None:
+                o[pk] = pv
+            objs.append(o)
+
+    return {
+        "name": name,
+        "root": root,
+        "objects": objs,
+        "basin_radius": R,
+        "outer_radius": R + 1.55,
+        "base_z": bz,
+        "pedestal_top_local": ped_top,
+        "pedestal_top_z": bz + ped_top,
+        "water_z": bz + water_z_local,
+    }
+
+
+def build_venetian_gondola(
+    name: str,
+    center: tuple[float, float, float],
+    yaw_deg: float,
+    water_z: float,
+    mats: dict[str, Any],
+    collection,
+) -> list:
+    """Build a gracefully curved glossy dark-mahogany Venetian gondola seated at `water_z` with polished 6-prong
+    steel/brass `ferro` prow ornament, carved wooden `forcola` oarlock & oar, plush tufted crimson velvet passenger
+    bench with gilded brass side scrolls, and warm glowing brass bow lantern.
+    """
+    import bpy
+
+    m_hull = _pick_mat(mats, "gondola_mahogany", "mahogany", "wood_dark", "dark_cedar_yakisugi")
+    m_cedar = _pick_mat(mats, "cedar_slats", "floor", "wood_dark")
+    m_velvet = _pick_mat(mats, "crimson_velvet", "velvet", "awning_burg", "awning")
+    m_brass = _pick_mat(mats, "brass", "bronze_arch", "verdigris_bronze")
+    m_iron = _pick_mat(mats, "iron", "bronze_arch")
+    m_lantern = _pick_mat(mats, "venetian_lantern_glass", "lantern_glass", "paper_lantern_warm", "bulb")
+
+    root = bpy.data.objects.new(name, None)
+    root.location = (float(center[0]), float(center[1]), float(water_z))
+    root.rotation_euler = (0.0, 0.0, math.radians(float(yaw_deg)))
+    collection.objects.link(root)
+
+    g_hull = _BMGroup(f"{name}_Hull", m_hull)
+    g_deck = _BMGroup(f"{name}_Deck", m_cedar)
+    g_velvet = _BMGroup(f"{name}_VelvetSeat", m_velvet)
+    g_brass = _BMGroup(f"{name}_BrassFerro", m_brass)
+    g_iron = _BMGroup(f"{name}_IronHardware", m_iron)
+    g_lantern = _BMGroup(f"{name}_BowLantern", m_lantern)
+
+    # 1. Lofted curved Venetian gondola hull (~17.2 studs long, ~3.2 beam, sweeping upturned bow & stern rocker!)
+    L_half = 8.6
+    n_st = 16
+    bm_h = g_hull.bm
+    # Cross-section at each station: 7 profile points (port gunwale -> port chine -> keel -> stbd chine -> stbd gunwale + inner rim)
+    outer_rings = []
+    inner_rings = []
+    for i in range(n_st + 1):
+        u = -1.0 + 2.0 * (i / n_st)  # -1 = stern, +1 = bow
+        y = u * L_half
+        # Slender curved beam profile (zero at bow/stern tips, max ~1.62 half-beam midship)
+        beam = max(0.06, 1.62 * math.sin(math.pi * (i / n_st)) ** 0.78)
+        # Signature graceful Venetian rocker curving up at bow & stern!
+        rocker = 1.65 * (abs(u) ** 2.65)
+        z_keel = -0.34 + rocker
+        z_chine = 0.02 + rocker * 0.92
+        z_gun = 0.76 + rocker * 0.88 + (0.28 if u > 0 else 0.14) * (abs(u) ** 3.0)
+        b_bot = beam * 0.62
+        o_pts = [
+            (-beam, y, z_gun),
+            (-b_bot, y, z_chine),
+            (0.0, y, z_keel),
+            (b_bot, y, z_chine),
+            (beam, y, z_gun),
+        ]
+        t_wall = min(0.14, beam * 0.35)
+        i_pts = [
+            (-(beam - t_wall), y, z_gun - 0.02),
+            (-(b_bot - t_wall * 0.8), y, z_chine + 0.12),
+            (0.0, y, z_keel + 0.16),
+            ((b_bot - t_wall * 0.8), y, z_chine + 0.12),
+            ((beam - t_wall), y, z_gun - 0.02),
+        ]
+        outer_rings.append([bm_h.verts.new(p) for p in o_pts])
+        inner_rings.append([bm_h.verts.new(p) for p in i_pts])
+
+    for i in range(n_st):
+        o0, o1 = outer_rings[i], outer_rings[i + 1]
+        in0, in1 = inner_rings[i], inner_rings[i + 1]
+        for k in range(4):
+            try:
+                bm_h.faces.new((o0[k], o1[k], o1[k + 1], o0[k + 1]))
+                bm_h.faces.new((in0[k + 1], in1[k + 1], in1[k], in0[k]))
+            except ValueError:
+                pass
+        # Top gunwale rails connecting outer & inner rims on both port & starboard
+        for idx_r in (0, 4):
+            try:
+                bm_h.faces.new((o0[idx_r], in0[idx_r], in1[idx_r], o1[idx_r]))
+            except ValueError:
+                pass
+    # Close bow & stern tip caps
+    for r_o, r_i in ((outer_rings[0], inner_rings[0]), (outer_rings[-1], inner_rings[-1])):
+        for k in range(4):
+            try:
+                bm_h.faces.new((r_o[k], r_o[k + 1], r_i[k + 1], r_i[k]))
+            except ValueError:
+                pass
+
+    # Fore & aft arched mahogany deck caps (`trasto`) + interior cedar floorboards
+    g_hull.box(-0.98, 0.98, 3.3, 6.2, 0.78, 0.98, bevel=0.05)
+    g_hull.box(-0.92, 0.92, -6.2, -3.5, 0.76, 0.96, bevel=0.05)
+    g_deck.box(-0.95, 0.95, -3.5, 3.4, -0.02, 0.12, bevel=0.015)
+
+    # 2. Iconic 6-Prong Polished Brass/Steel Venetian `Ferro` Prow Ornament at bow (+Y)
+    g_brass.tube_pts(
+        [(0.0, L_half - 0.15, 1.85), (0.0, L_half + 0.15, 2.55), (0.0, L_half + 0.35, 3.22), (0.0, L_half + 0.05, 3.68)],
+        r=0.07,
+        segs=8,
+    )
+    # Upper curved axe-blade prow crest (Doge's cap `corno` silhouette!)
+    g_brass.box(-0.04, 0.04, L_half - 0.28, L_half + 0.44, 3.26, 3.84, bevel=0.018)
+    # 6 forward horizontal teeth (6 Venetian sestieri) + 1 rear Giudecca prong
+    for tk in range(6):
+        tz = 2.02 + tk * 0.19
+        g_brass.box(-0.032, 0.032, L_half + 0.12, L_half + 0.62, tz - 0.045, tz + 0.045, bevel=0.008)
+    g_brass.box(-0.032, 0.032, L_half - 0.44, L_half + 0.02, 2.48, 2.58, bevel=0.008)
+
+    # 3. Plush tufted crimson velvet passenger armchair bench + gilded brass seahorse side scrolls
+    g_velvet.box(-1.08, 1.08, -1.65, 0.45, 0.14, 0.72, bevel=0.09)
+    g_velvet.box(-1.10, 1.10, -1.88, -1.28, 0.62, 1.72, bevel=0.10)
+    # Side cushions + sculpted gilded brass scrolled armrests
+    for sgn in (-1.0, 1.0):
+        g_velvet.box(sgn * 0.88 - 0.20, sgn * 0.88 + 0.20, -1.55, 0.35, 0.65, 1.15, bevel=0.06)
+        g_brass.tube_pts(
+            [
+                (sgn * 1.16, 0.42, 0.72),
+                (sgn * 1.20, 0.20, 1.18),
+                (sgn * 1.18, -0.80, 1.24),
+                (sgn * 1.16, -1.60, 1.56),
+            ],
+            r=0.055,
+            segs=8,
+        )
+
+    # 4. Carved wooden `forcola` oarlock + long wooden oar resting cleanly along starboard gunwale
+    g_deck.tube_pts([(1.18, -4.4, 0.86), (1.30, -4.4, 1.52), (1.14, -4.25, 1.92)], r=0.085, segs=8)
+    g_deck.tube_pts([(1.28, -5.8, 1.48), (1.22, -4.4, 1.66), (1.02, 2.2, 1.04)], r=0.06, segs=8)
+    g_deck.box(0.88, 1.16, 1.95, 3.55, 0.96, 1.06, bevel=0.015)
+
+    # 5. Warm glowing brass bow lantern mounted on foredeck
+    _add_venetian_globe_lantern(g_iron, g_lantern, 0.0, 4.65, 0.96, scale=0.68, hanging=False)
+
+    objs = [root]
+    for grp in (g_hull, g_deck, g_velvet, g_brass, g_iron, g_lantern):
+        o = grp.finalize(collection, parent_empty=root)
+        if o is not None:
+            objs.append(o)
+    return objs
+
+
+def build_venetian_campanile(
+    name: str,
+    center: tuple[float, float, float],
+    width: float,
+    height: float,
+    base_z: float,
+    mats: dict[str, Any],
+    collection,
+) -> list:
+    """Build a soaring iconic Venetian brick & Istrian-stone Campanile bell tower with vertical recessed brick
+    pilasters, open 3-arch marble belfry loggia + suspended bronze bell, sculpted attic parapet, and steep
+    pyramidal terracotta/copper spire crowned by a gilded golden angel finial.
+    """
+    import bpy
+
+    W = max(10.0, float(width))
+    H = max(55.0, float(height))
+    bz = float(base_z)
+
+    m_brick = _pick_mat(mats, "exterior", "brick_heritage", "venetian_terracotta_plaster", "terracotta")
+    m_stone = _pick_mat(mats, "venetian_istrian_stone", "istrian", "travertine_stone", "cornice", "limestone")
+    m_roof = _pick_mat(mats, "terracotta_roof_tile", "terracotta_roof", "verdigris_bronze", "roof")
+    m_bronze = _pick_mat(mats, "verdigris_bronze", "iron", "bronze_arch")
+    m_gold = _pick_mat(mats, "brass", "venetian_lantern_glass")
+
+    root = bpy.data.objects.new(name, None)
+    root.location = (float(center[0]), float(center[1]), bz)
+    collection.objects.link(root)
+
+    g_brick = _BMGroup(f"{name}_BrickShaft", m_brick)
+    g_stone = _BMGroup(f"{name}_StoneBelfry", m_stone)
+    g_spire = _BMGroup(f"{name}_Spire", m_roof)
+    g_bell = _BMGroup(f"{name}_Bell", m_bronze)
+    g_gold = _BMGroup(f"{name}_GoldenFinial", m_gold)
+
+    hw = W * 0.5
+    z_plinth = H * 0.065
+    z_shaft_top = H * 0.635
+    z_belfry_top = H * 0.775
+    z_attic_top = H * 0.840
+    z_spire_tip = H * 0.972
+
+    # 1. Stepped Istrian stone plinth base
+    g_stone.box(-hw - 0.95, hw + 0.95, -hw - 0.95, hw + 0.95, 0.0, z_plinth * 0.52, bevel=0.06)
+    g_stone.box(-hw - 0.55, hw + 0.55, -hw - 0.55, hw + 0.55, z_plinth * 0.48, z_plinth, bevel=0.05)
+
+    # 2. Soaring Venetian brick shaft with 4 vertical projecting brick pilasters per face + stone stringcourses
+    g_brick.box(-hw, hw, -hw, hw, z_plinth, z_shaft_top)
+    for k in range(4):
+        u_p = -hw + 0.45 + (W - 0.90) * (k / 3.0)
+        for sgn in (-1.0, 1.0):
+            g_brick.box(u_p - 0.48, u_p + 0.48, sgn * hw - 0.28, sgn * hw + 0.28, z_plinth, z_shaft_top, bevel=0.03)
+            g_brick.box(sgn * hw - 0.28, sgn * hw + 0.28, u_p - 0.48, u_p + 0.48, z_plinth, z_shaft_top, bevel=0.03)
+    # Stone stringcourse cornices encircling shaft & belfry base
+    for z_sc, out_sc in ((z_plinth + 0.1, 0.62), (z_shaft_top - 1.2, 0.85), (z_shaft_top, 1.15)):
+        g_stone.box(-hw - out_sc, hw + out_sc, -hw - out_sc, hw + out_sc, z_sc - 0.55, z_sc + 0.45, bevel=0.05)
+
+    # 3. Open 3-Arch White-Marble Belfry Loggia (3 semicircular arches on ALL 4 faces + suspended bronze bell!)
+    bw = hw - 0.20
+    bay_span = (2.0 * bw - 1.8) / 3.0
+    col_r_b = max(0.28, bay_span * 0.11)
+    arch_r_b = bay_span * 0.42
+    z_b_spring = z_belfry_top - arch_r_b - 1.45
+    # Corner belfry piers
+    for sx in (-1.0, 1.0):
+        for sy in (-1.0, 1.0):
+            g_stone.box(sx * bw - 0.95, sx * bw + 0.95, sy * bw - 0.95, sy * bw + 0.95, z_shaft_top, z_belfry_top, bevel=0.04)
+    # 3 open arches on North, South, East, West faces
+    for axis, out_dir in (("X", -1.0), ("X", 1.0), ("Y", -1.0), ("Y", 1.0)):
+        d_ext = out_dir * bw
+        d_in = out_dir * (bw - 1.10)
+        for bi in range(3):
+            u0 = -(bw - 0.90) + bi * bay_span
+            u1 = u0 + bay_span
+            u_mid = 0.5 * (u0 + u1)
+            _add_semicircular_arch_spandrel(
+                g_stone,
+                g_stone,
+                u_center=u_mid,
+                d0=min(d_ext, d_in),
+                d1=max(d_ext, d_in),
+                z_spring=z_b_spring,
+                radius=arch_r_b,
+                z_top=z_belfry_top,
+                u_left=u0,
+                u_right=u1,
+                axis=axis,
+                out_dir=out_dir,
+                n_seg=8,
+                keystone=True,
+                archivolt=True,
+            )
+            if bi > 0:
+                col_d = out_dir * (bw - 0.55)
+                cx_c, cy_c = (u0, col_d) if axis == "X" else (col_d, u0)
+                _add_classical_column(g_stone, cx_c, cy_c, z_shaft_top + 0.45, z_b_spring, r=col_r_b, segs=10, fluted=False)
+    # Low stone balustrade parapet around belfry floor + sculpted verdigris-bronze bell suspended inside!
+    g_stone.box(-bw, bw, -bw, bw, z_shaft_top, z_shaft_top + 1.15)
+    z_bell_top = z_belfry_top - 2.4
+    g_bell.box(-bw + 0.8, bw - 0.8, -0.35, 0.35, z_bell_top + 0.25, z_bell_top + 0.85)
+    g_bell.lathe_z(
+        0.0,
+        0.0,
+        [
+            (2.25, z_bell_top - 4.4),
+            (1.95, z_bell_top - 3.7),
+            (1.42, z_bell_top - 2.2),
+            (1.18, z_bell_top - 0.7),
+            (0.62, z_bell_top),
+            (0.28, z_bell_top + 0.45),
+        ],
+        segs=14,
+    )
+
+    # 4. Sculpted Attic Parapet Cube + Molded Cornice + Corner Acroteria Finials
+    g_stone.box(-hw - 0.95, hw + 0.95, -hw - 0.95, hw + 0.95, z_belfry_top - 0.25, z_belfry_top + 0.75, bevel=0.05)
+    g_stone.box(-hw + 0.10, hw - 0.10, -hw + 0.10, hw - 0.10, z_belfry_top + 0.65, z_attic_top, bevel=0.05)
+    g_stone.box(-hw - 0.65, hw + 0.65, -hw - 0.65, hw + 0.65, z_attic_top - 0.55, z_attic_top + 0.45, bevel=0.05)
+    for sx in (-1.0, 1.0):
+        for sy in (-1.0, 1.0):
+            g_stone.cyl_z(sx * (hw + 0.10), sy * (hw + 0.10), z_attic_top + 0.35, z_attic_top + 2.15, 0.42, segs=8)
+
+    # 5. Steep Pyramidal Spire + Gilded Golden Sphere & Winged Angel Weathervane Finial!
+    bm_sp = g_spire.bm
+    sp_hw = hw - 0.35
+    v_b0 = bm_sp.verts.new((-sp_hw, -sp_hw, z_attic_top + 0.35))
+    v_b1 = bm_sp.verts.new((sp_hw, -sp_hw, z_attic_top + 0.35))
+    v_b2 = bm_sp.verts.new((sp_hw, sp_hw, z_attic_top + 0.35))
+    v_b3 = bm_sp.verts.new((-sp_hw, sp_hw, z_attic_top + 0.35))
+    v_tip = bm_sp.verts.new((0.0, 0.0, z_spire_tip))
+    for f_sp in ((v_b0, v_b1, v_tip), (v_b1, v_b2, v_tip), (v_b2, v_b3, v_tip), (v_b3, v_b0, v_tip), (v_b3, v_b2, v_b1, v_b0)):
+        try:
+            bm_sp.faces.new(f_sp)
+        except ValueError:
+            pass
+    # Crisp corner stone/metal hip ribs running up all 4 edges of the pyramid
+    for sx in (-1.0, 1.0):
+        for sy in (-1.0, 1.0):
+            g_stone.tube_pts([(sx * sp_hw, sy * sp_hw, z_attic_top + 0.35), (0.0, 0.0, z_spire_tip)], r=0.22, segs=6)
+    # Gilded golden orb + stylized golden angel weathervane crowning the spire!
+    g_gold.lathe_z(
+        0.0,
+        0.0,
+        [
+            (0.25, z_spire_tip - 0.15),
+            (0.75, z_spire_tip + 0.35),
+            (0.75, z_spire_tip + 0.95),
+            (0.20, z_spire_tip + 1.40),
+            (0.32, z_spire_tip + 2.45),
+            (0.18, z_spire_tip + 3.15),
+        ],
+        segs=10,
+    )
+    g_gold.box(-1.35, 1.35, -0.14, 0.14, z_spire_tip + 1.85, z_spire_tip + 2.65, bevel=0.04)
+
+    objs = [root]
+    for grp, pk, pv in (
+        (g_brick, "v4_wall_role", "wall"),
+        (g_stone, "v4_wall_role", "wall"),
+        (g_spire, None, None),
+        (g_bell, None, None),
+        (g_gold, None, None),
+    ):
+        o = grp.finalize(collection, parent_empty=root)
+        if o is not None:
+            if pk is not None:
+                o[pk] = pv
+            objs.append(o)
+    return objs

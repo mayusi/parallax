@@ -378,7 +378,7 @@ def test_placement_audit_classify_scene_objects_multi_biome():
 
 
 def test_polyhaven_curated_multi_biome_packs():
-    for pack_name in ("urban_bistro", "coastal_pavilion", "twilight_alley"):
+    for pack_name in ("urban_bistro", "coastal_pavilion", "twilight_alley", "venetian_piazza"):
         assert pack_name in PH.CURATED_PACKS, f"Missing curated pack '{pack_name}'"
         pack = PH.CURATED_PACKS[pack_name]
         assert isinstance(pack.get("hdris"), list) and len(pack["hdris"]) >= 3
@@ -388,6 +388,30 @@ def test_polyhaven_curated_multi_biome_packs():
             ids = pack[kind]
             assert all(isinstance(x, str) and x.strip() for x in ids)
             assert len(ids) == len(set(ids)), f"Duplicate IDs in {pack_name}.{kind}"
+
+
+def test_venetian_material_roles_and_graphics(tmp_path):
+    venetian_roles = (
+        "venetian_istrian_stone",
+        "venetian_terracotta_plaster",
+        "venetian_ochre_plaster",
+        "venetian_cream_plaster",
+        "carrara_marble_check",
+        "venetian_piazza_pavers",
+        "verdigris_bronze",
+        "gondola_mahogany",
+        "crimson_velvet",
+        "terracotta_roof_tile",
+        "venetian_lantern_glass",
+    )
+    for role in venetian_roles:
+        cfg, maps = env_materials.resolve_v4_maps(role)
+        assert cfg["tile_studs"] > 0
+        assert isinstance(maps, dict)
+
+    gfx = env_materials.generate_graphic_textures(str(tmp_path / "gfx_venice"), force=True, biome="venetian_piazza")
+    for key in ("sign_san_lorenzo", "chalkboard_san_lorenzo", "sign_biome", "chalkboard_biome"):
+        assert key in gfx and os.path.isfile(gfx[key]) and os.path.getsize(gfx[key]) > 500
 
 
 def test_visual_critic_contact_gate_rubric_concept_and_siglip2(tmp_path, monkeypatch):
@@ -502,8 +526,156 @@ def test_roblox_export_tri_budget_lighting_collision_and_cli_parsing():
     )
     assert a_build.no_audit_cams is True and a_build.force_graphics is True and a_build.cams == "01_hero"
 
-    a_crit = parser.parse_args(["critique", "01.png", "--no-vlm", "--contact-audit", "contact_audit.json"])
-    assert a_crit.cmd == "critique" and a_crit.contact_audit == "contact_audit.json"
+    a_crit = parser.parse_args(
+        ["critique", "01.png", "--no-vlm", "--contact-audit", "contact_audit.json", "--concept", "concept.png"]
+    )
+    assert a_crit.cmd == "critique" and a_crit.contact_audit == "contact_audit.json" and a_crit.concept == "concept.png"
+
+
+def test_placement_audit_venetian_classification_and_water_mount(tmp_path):
+    class _FakeMesh:
+        def __init__(self, name: str, obj_type: str = "MESH", props: dict | None = None):
+            self.name = name
+            self.type = obj_type
+            self._props = props or {}
+
+        def get(self, key: str, default=None):
+            return self._props.get(key, default)
+
+    objs = [
+        _FakeMesh("Piazza_SanLorenzo_Pavers"),
+        _FakeMesh("Venetian_Quay_West"),
+        _FakeMesh("Canal_Riva_Steps"),
+        _FakeMesh("SanLorenzo_Bridge_Deck"),
+        _FakeMesh("Palazzo_Loggia_Floor"),
+        _FakeMesh("HeroPalazzo_Gallery"),
+        _FakeMesh("SanLorenzo_Fountain_Basin"),
+        _FakeMesh("Fountain_Lion_Pedestal"),
+        _FakeMesh("CustomPedestal", props={"v4_support_role": "pedestal"}),
+        # Walls
+        _FakeMesh("HeroPalazzo_Exterior"),
+        _FakeMesh("HeroPalazzo_Interior"),
+        _FakeMesh("HeroPalazzo_GlassWall"),
+        _FakeMesh("Palazzo_EastWall"),
+        # Water planes (MUST be excluded from solid supports by default!)
+        _FakeMesh("Grand_CanalWater"),
+        _FakeMesh("SanLorenzo_FountainWater"),
+        _FakeMesh("Venetian_Ocean"),
+        _FakeMesh("Lagoon_Water"),
+    ]
+    supports, walls = PA.classify_scene_objects(objs)
+    sup_names = {o.name for o in supports}
+    wall_names = {o.name for o in walls}
+
+    assert {
+        "Piazza_SanLorenzo_Pavers",
+        "Venetian_Quay_West",
+        "Canal_Riva_Steps",
+        "SanLorenzo_Bridge_Deck",
+        "Palazzo_Loggia_Floor",
+        "HeroPalazzo_Gallery",
+        "SanLorenzo_Fountain_Basin",
+        "Fountain_Lion_Pedestal",
+        "CustomPedestal",
+    } == sup_names
+    assert {
+        "HeroPalazzo_Exterior",
+        "HeroPalazzo_Interior",
+        "HeroPalazzo_GlassWall",
+        "Palazzo_EastWall",
+    } == wall_names
+    for wname in ("Grand_CanalWater", "SanLorenzo_FountainWater", "Venetian_Ocean", "Lagoon_Water"):
+        assert wname not in sup_names and wname not in wall_names
+
+    # mount="water" inference
+    assert PA.infer_prop_mount({"name": "Canal_Gondola_1", "mount": "water"}) == "water"
+    assert PA.infer_prop_mount({"name": "Mooring_Pole_1", "snap_to": "water"}) == "water"
+    assert PA.infer_prop_mount({"name": "Venetian_Gondola", "asset": "gondola_01"}) == "water"
+
+    # Real headless Blender check: mount="water" gondola passes with 0 errors even over empty canal,
+    # while a floating piazza prop is still strictly caught!
+    blender = P.find_blender()
+    assert blender
+    script = tmp_path / "run_venetian_water_mount.py"
+    script.write_text(
+        f"""
+import sys, bpy, bmesh
+from mathutils import Matrix
+
+sys.path.insert(0, {V4_DIR!r})
+import placement_audit as PA
+
+bpy.ops.wm.read_factory_settings(use_empty=True)
+col = bpy.context.scene.collection
+
+def make_box(name, x0, x1, y0, y1, z0, z1):
+    bm = bmesh.new()
+    sx, sy, sz = x1 - x0, y1 - y0, z1 - z0
+    cx, cy = 0.5 * (x0 + x1), 0.5 * (y0 + y1)
+    bmesh.ops.create_cube(bm, size=1.0, matrix=Matrix.Translation((0.0, 0.0, sz * 0.5)) @ Matrix.Diagonal((sx, sy, sz, 1.0)))
+    me = bpy.data.meshes.new(name)
+    bm.to_mesh(me)
+    bm.free()
+    obj = bpy.data.objects.new(name, me)
+    obj.location = (cx, cy, z0)
+    col.objects.link(obj)
+    return obj
+
+quay = make_box("Venetian_Quay_West", -30.0, -13.0, -20.0, 20.0, 0.0, 2.60)
+canal_water = make_box("Grand_CanalWater", -13.0, 13.0, -20.0, 20.0, -0.1, 0.0)
+gondola = make_box("Canal_Gondola_1", -4.0, -2.0, -4.0, 4.0, -0.2, 0.9)
+mooring_pole = make_box("Mooring_Pole_1", -4.4, -4.1, -0.2, 0.2, -1.0, 5.0)
+fountain_ped = make_box("Fountain_Pedestal", -22.0, -18.0, -2.0, 2.0, 2.60, 5.40)
+lion_statue = make_box("WingedLion", -20.8, -19.2, -0.8, 0.8, 5.40, 8.20)
+floating_chair = make_box("FloatingPiazzaChair", -16.0, -14.5, 4.0, 5.5, 3.20, 6.00)
+
+supports, walls = PA.classify_scene_objects([quay, canal_water, fountain_ped])
+assert canal_water not in supports and quay in supports and fountain_ped in supports
+
+# With floating_chair included -> caught; gondola + mooring_pole + lion_statue produce 0 issues
+rep_bad = PA.audit_scene_contacts(
+    [
+        {{"name": "Canal_Gondola_1", "obj": gondola, "mount": "water"}},
+        {{"name": "Mooring_Pole_1", "obj": mooring_pole, "mount": "water"}},
+        {{"name": "WingedLion", "obj": lion_statue, "mount": "surface"}},
+        {{"name": "FloatingPiazzaChair", "obj": floating_chair, "mount": "floor"}},
+    ],
+    supports,
+    walls,
+)
+assert rep_bad["passed"] is False
+assert [i["prop"] for i in rep_bad["issues"]] == ["FloatingPiazzaChair"]
+assert rep_bad["issues"][0]["defect"] == "floating"
+
+# Snap FloatingPiazzaChair onto quay -> full Venetian scene passes with 0 errors!
+PA.snap_prop_to_support(floating_chair, supports)
+rep_ok = PA.audit_scene_contacts(
+    [
+        {{"name": "Canal_Gondola_1", "obj": gondola, "mount": "water"}},
+        {{"name": "Mooring_Pole_1", "obj": mooring_pole, "mount": "water"}},
+        {{"name": "WingedLion", "obj": lion_statue, "mount": "surface"}},
+        {{"name": "FloatingPiazzaChair", "obj": floating_chair, "mount": "floor"}},
+    ],
+    supports,
+    walls,
+)
+assert rep_ok["passed"] is True and rep_ok["error_count"] == 0
+print("VENETIAN_WATER_MOUNT_OK")
+""",
+        encoding="utf-8",
+    )
+    proc = subprocess.run(
+        [blender, "-b", "--factory-startup", "--python-exit-code", "2", "-P", str(script)],
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        errors="replace",
+        timeout=60,
+        check=False,
+    )
+    assert proc.returncode == 0, f"Venetian water mount test failed:\n{proc.stderr}\n{proc.stdout[-800:]}"
+    assert "VENETIAN_WATER_MOUNT_OK" in proc.stdout
+
 
 
 

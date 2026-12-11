@@ -60,6 +60,7 @@ _CARDINAL_AXES: tuple[tuple[str, int, float], ...] = (
 )
 
 _CEILING_ASSET_TOKENS = ("hanging_industrial_lamp", "ceiling_lamp", "chandelier", "pendant")
+_WATER_ASSET_TOKENS = ("gondola", "mooring_pole", "pali_da_casada")
 _WALL_ASSET_TOKENS = (
     "wall_sconce",
     "picture_frame",
@@ -308,17 +309,22 @@ def check_aabb_sibling_overlap(
 def infer_prop_mount(prop_spec: dict[str, Any]) -> str:
     """Infer prop mount category from explicit spec fields or well-known asset tokens.
 
-    Returns one of: `'floor'`, `'surface'`, `'shelf'`, `'table'`, `'wall'`, `'ceiling'`, `'inset'`.
+    Returns one of: `'floor'`, `'surface'`, `'shelf'`, `'table'`, `'wall'`, `'ceiling'`, `'inset'`, `'water'`.
     """
     explicit = prop_spec.get("mount")
     if explicit:
         return str(explicit).strip().lower()
-    if prop_spec.get("wall_snap_axis") or prop_spec.get("wall_axis") or str(prop_spec.get("snap_to") or "").lower() == "wall":
+    snap_to = str(prop_spec.get("snap_to") or "").strip().lower()
+    if snap_to == "water":
+        return "water"
+    if prop_spec.get("wall_snap_axis") or prop_spec.get("wall_axis") or snap_to == "wall":
         return "wall"
     asset = str(prop_spec.get("asset") or "").lower()
     name = str(prop_spec.get("name") or "").lower()
     if any(tok in asset or tok in name for tok in _CEILING_ASSET_TOKENS):
         return "ceiling"
+    if any(tok in asset or tok in name for tok in _WATER_ASSET_TOKENS):
+        return "water"
     if any(tok in asset for tok in _WALL_ASSET_TOKENS):
         return "wall"
     return "surface"
@@ -1153,7 +1159,7 @@ def audit_scene_contacts(
     if include_props_as_supports:
         seen_sup = {id(o) for o in all_supports if o is not None}
         for r in resolved:
-            if r["mount"] not in ("wall", "ceiling") and id(r["obj"]) not in seen_sup:
+            if r["mount"] not in ("wall", "ceiling", "water") and id(r["obj"]) not in seen_sup:
                 all_supports.append(r["obj"])
                 seen_sup.add(id(r["obj"]))
 
@@ -1220,8 +1226,8 @@ def audit_scene_contacts(
                         )
             continue
 
-        # 2) Ceiling-hung items skip downward floor contact & wall-penetration checks
-        if mount == "ceiling":
+        # 2) Ceiling-hung items and water-mounted craft/mooring poles skip solid-ground contact checks
+        if mount in ("ceiling", "water"):
             continue
 
         # 3) Vertical contact check: sunk_into_support & floating
@@ -1325,12 +1331,12 @@ def audit_scene_contacts(
     n = len(resolved)
     for i in range(n):
         ra = resolved[i]
-        if ra["ignore_overlap"] or ra["mount"] in ("wall", "ceiling", "inset"):
+        if ra["ignore_overlap"] or ra["mount"] in ("wall", "ceiling", "inset", "water"):
             continue
         ea = ra["entry"]
         for j in range(i + 1, n):
             rb = resolved[j]
-            if rb["ignore_overlap"] or rb["mount"] in ("wall", "ceiling", "inset"):
+            if rb["ignore_overlap"] or rb["mount"] in ("wall", "ceiling", "inset", "water"):
                 continue
             eb = rb["entry"]
             if not aabb_intersects_3d(ea["aabb"], eb["aabb"]):
@@ -1419,6 +1425,14 @@ def classify_scene_objects(
         "boardwalk",
         "steps",
         "plinth",
+        "piazza",
+        "quay",
+        "riva",
+        "bridge",
+        "loggia",
+        "palazzo",
+        "fountain",
+        "pedestal",
     }
     support_tokens = (
         "_floor",
@@ -1442,6 +1456,14 @@ def classify_scene_objects(
         "coastal_",
         "alleycobble_",
         "yokocho_",
+        "piazza",
+        "quay",
+        "riva",
+        "bridge",
+        "loggia",
+        "palazzo",
+        "fountain",
+        "pedestal",
         "rug_",
     )
 
@@ -1463,10 +1485,12 @@ def classify_scene_objects(
             support_objs.append(obj)
             continue
 
-        # Exclude ocean/water planes from solid prop supports unless explicitly requested
+        # Exclude ocean/canal/fountain water planes from solid prop supports unless explicitly requested
         # (guard against architectural names containing "waterfront" or explicit support/wall suffixes)
         is_water = (
-            "ocean" in nm
+            "canalwater" in nm
+            or "fountainwater" in nm
+            or "ocean" in nm
             or (
                 "water" in nm
                 and "waterfront" not in nm
@@ -1493,9 +1517,11 @@ def classify_scene_objects(
                 support_objs.append(obj)
             continue
 
-        # Wall classification (checked before broad biome prefixes like coastal_/yokocho_, and before _glass skip)
-        is_shophouse_or_pavilion_wall = ("wall" in nm) and ("_shophouse" in nm or "shophouse" in nm or "_pavilion" in nm or "pavilion" in nm)
-        if nm.endswith(wall_suffixes) or any(tok in nm for tok in wall_substrings) or is_shophouse_or_pavilion_wall:
+        # Wall classification (checked before broad biome tokens like coastal_/yokocho_/palazzo, and before _glass skip)
+        is_biome_wall = ("wall" in nm) and (
+            "shophouse" in nm or "pavilion" in nm or "palazzo" in nm
+        )
+        if nm.endswith(wall_suffixes) or any(tok in nm for tok in wall_substrings) or is_biome_wall:
             wall_objs.append(obj)
             continue
 

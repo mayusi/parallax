@@ -430,6 +430,173 @@ V4_TEXTURE_ROLES: dict[str, dict[str, Any]] = {
         "shoji_color": (1.0, 0.76, 0.44),
         "shoji_strength": 2.0,
     },
+    # ---- Crown-Jewel Venetian Piazza & Palazzo Roles ----
+    "venetian_istrian_stone": {
+        "ph": "white_sandstone_blocks_02",
+        "ph_raw": True,
+        "fallback": "travertine",
+        "tile_studs": 7.0,
+        "tint": (0.93, 0.90, 0.84),
+        "rough_mul": 0.86,
+        "normal_str": 0.90,
+        "disp_scale": 0.02,
+        "grime": 0.14,
+        "macro_var": 0.20,
+        "micro_bump": 0.08,
+        "rain_streaks": 0.22,
+        "canal_moss": 0.58,
+    },
+    "venetian_terracotta_plaster": {
+        "ph": "red_plaster_weathered",
+        "fallback": "plaster_warm",
+        "tile_studs": 7.5,
+        "tint": (0.94, 0.78, 0.70),
+        "rough_mul": 0.94,
+        "normal_str": 0.95,
+        "disp_scale": 0.022,
+        "grime": 0.24,
+        "macro_var": 0.28,
+        "micro_bump": 0.07,
+        "splash_damp": 0.26,
+        "rain_streaks": 0.24,
+    },
+    "venetian_ochre_plaster": {
+        "ph": "yellow_plaster_02",
+        "fallback": "plaster_warm",
+        "tile_studs": 7.5,
+        "tint": (0.96, 0.88, 0.72),
+        "rough_mul": 0.92,
+        "normal_str": 0.92,
+        "disp_scale": 0.022,
+        "grime": 0.22,
+        "macro_var": 0.26,
+        "micro_bump": 0.07,
+        "rough_var": 0.08,
+        "splash_damp": 0.22,
+        "rain_streaks": 0.22,
+    },
+    "venetian_cream_plaster": {
+        "ph": "worn_plaster_wall",
+        "fallback": "plaster_warm",
+        "tile_studs": 8.0,
+        "tint": (0.96, 0.92, 0.84),
+        "rough_mul": 0.92,
+        "normal_str": 0.82,
+        "disp_scale": 0.018,
+        "grime": 0.18,
+        "macro_var": 0.22,
+        "micro_bump": 0.05,
+        "splash_damp": 0.18,
+        "rain_streaks": 0.18,
+    },
+    "carrara_marble_check": {
+        "ph": None,
+        "fallback": None,
+        "tile_studs": 2.6,
+        "tint": (0.90, 0.89, 0.86),
+        "rough_mul": 0.22,
+        "normal_str": 0.0,
+        "disp_scale": 0.0,
+        "grime": 0.0,
+        "macro_var": 0.0,
+        "carrara_check": True,
+    },
+    "venetian_piazza_pavers": {
+        "ph": "monastery_stone_floor",
+        "fallback": "stone_dark",
+        "tile_studs": 6.5,
+        "tint": (0.62, 0.60, 0.56),
+        "rough_mul": 0.72,
+        "normal_str": 1.25,
+        "disp_scale": 0.035,
+        "grime": 0.18,
+        "macro_var": 0.26,
+        "wetness": 0.56,
+        "micro_bump": 0.08,
+        "rough_var": 0.09,
+    },
+    "verdigris_bronze": {
+        "ph": None,
+        "fallback": "metal_brushed",
+        "tile_studs": 3.5,
+        "tint": (0.34, 0.26, 0.16),
+        "rough_mul": 0.46,
+        "metal": 0.86,
+        "normal_str": 0.55,
+        "disp_scale": 0.005,
+        "grime": 0.10,
+        "macro_var": 0.16,
+        "micro_bump": 0.06,
+        "verdigris": 0.62,
+    },
+    "gondola_mahogany": {
+        "ph": None,
+        "scan": "Wood096",
+        "fallback": "timber_dark",
+        "tile_studs": 4.5,
+        "tint": (0.18, 0.075, 0.045),
+        "rough_mul": 0.22,
+        "normal_str": 0.40,
+        "disp_scale": 0.004,
+        "grime": 0.0,
+        "macro_var": 0.08,
+        "coat_weight": 0.55,
+        "coat_roughness": 0.04,
+    },
+    "crimson_velvet": {
+        "ph": None,
+        "fallback": "fabric_awning",
+        "tile_studs": 1.8,
+        "tint": (0.48, 0.055, 0.075),
+        "rough_mul": 1.05,
+        "normal_str": 0.65,
+        "disp_scale": 0.005,
+        "grime": 0.0,
+        "macro_var": 0.10,
+        "sheen": 0.45,
+        "sheen_roughness": 0.48,
+        "sheen_tint_boost": 1.45,
+        "specular_ior_level": 0.20,
+    },
+    "terracotta_roof_tile": {
+        "ph": "clay_roof_tiles_02",
+        "ph_raw": True,
+        "fallback": "brick_red",
+        "tile_studs": 5.5,
+        "tint": (0.86, 0.56, 0.42),
+        "rough_mul": 0.90,
+        "normal_str": 1.35,
+        "disp_scale": 0.05,
+        "grime": 0.18,
+        "macro_var": 0.24,
+        "micro_bump": 0.07,
+    },
+    "venetian_lantern_glass": {
+        "ph": None,
+        "fallback": None,
+        "tile_studs": 2.0,
+        "tint": (1.0, 0.58, 0.16),
+        "rough_mul": 0.28,
+        "normal_str": 0.0,
+        "disp_scale": 0.0,
+        "grime": 0.0,
+        "macro_var": 0.0,
+        "lantern_glass_color": (1.0, 0.58, 0.16),
+        "lantern_glass_strength": 3.2,
+    },
+    "venetian_window_warm": {
+        "ph": None,
+        "fallback": None,
+        "tile_studs": 3.0,
+        "tint": (1.0, 0.62, 0.24),
+        "rough_mul": 0.08,
+        "normal_str": 0.0,
+        "disp_scale": 0.0,
+        "grime": 0.0,
+        "macro_var": 0.0,
+        "venetian_window_color": (1.0, 0.62, 0.24),
+        "venetian_window_strength": 1.45,
+    },
 }
 
 
@@ -514,21 +681,32 @@ def generate_graphic_textures(
     }
     want_coastal = biome_key in ("coastal_pavilion", "all")
     want_twilight = biome_key in ("twilight_alley", "all")
+    want_venetian = biome_key in ("venetian_piazza", "all")
     if want_coastal:
         expected["sign_azure_sail"] = os.path.join(out_dir, "sign_azure_sail.png")
     if want_twilight:
         expected["sign_kurogane_ramen"] = os.path.join(out_dir, "sign_kurogane_ramen.png")
         expected["noren_kurogane"] = os.path.join(out_dir, "noren_kurogane.png")
         expected["lantern_kanji"] = os.path.join(out_dir, "lantern_kanji.png")
+        expected["chalkboard_kurogane"] = os.path.join(out_dir, "chalkboard_kurogane.png")
+    if want_venetian:
+        expected["sign_san_lorenzo"] = os.path.join(out_dir, "sign_san_lorenzo.png")
+        expected["chalkboard_san_lorenzo"] = os.path.join(out_dir, "chalkboard_san_lorenzo.png")
 
     if (not force) and all(os.path.isfile(p) and os.path.getsize(p) > 0 for p in expected.values()):
         res = dict(expected)
-        if want_coastal:
+        if want_venetian:
+            res["sign_biome"] = res["sign_san_lorenzo"]
+            res["chalkboard_biome"] = res["chalkboard_san_lorenzo"]
+        elif want_coastal:
             res["sign_biome"] = res["sign_azure_sail"]
+            res["chalkboard_biome"] = res["chalkboard_menu"]
         elif want_twilight:
             res["sign_biome"] = res["sign_kurogane_ramen"]
+            res["chalkboard_biome"] = res["chalkboard_kurogane"]
         else:
             res["sign_biome"] = res["sign_storefront"]
+            res["chalkboard_biome"] = res["chalkboard_menu"]
         return res
 
     from PIL import Image, ImageChops, ImageDraw, ImageFilter
@@ -1132,12 +1310,173 @@ def generate_graphic_textures(
         lk.save(lk_path)
         out["lantern_kanji"] = lk_path
 
-    if want_coastal:
+        # 6d. Kurogane Ramen Sidewalk Chalkboard Menu (`chalkboard_kurogane.png`, 768x1024)
+        ck_path = os.path.join(out_dir, "chalkboard_kurogane.png")
+        ck_lo = Image.new("RGB", (96, 128))
+        ckp = ck_lo.load()
+        for y in range(128):
+            ny = abs((y + 0.5) / 128 - 0.5) * 2.0
+            for x in range(96):
+                nx = abs((x + 0.5) / 96 - 0.5) * 2.0
+                edge = max(0.0, max(nx, ny) - 0.80) / 0.20
+                vig = max(0.75, 1.0 - 0.22 * (edge ** 1.5))
+                dust = krng.uniform(-2.5, 4.5) * (1.0 - 0.45 * max(nx, ny))
+                ckp[x, y] = (
+                    max(0, min(255, int(round((27 + dust) * vig)))),
+                    max(0, min(255, int(round((29 + dust) * vig)))),
+                    max(0, min(255, int(round((32 + dust) * vig)))),
+                )
+        ck = ck_lo.filter(ImageFilter.GaussianBlur(radius=3.6)).resize((768, 1024), Image.BICUBIC)
+        ck = Image.blend(ck, grain_c, 0.26)
+        tk_layer = Image.new("RGBA", (768, 1024), (0, 0, 0, 0))
+        dk2 = ImageDraw.Draw(tk_layer)
+        dk2.rectangle([28, 28, 740, 996], outline=(228, 220, 204, 255), width=4)
+        dk2.rectangle([38, 38, 730, 986], outline=(196, 68, 48, 220), width=2)
+        dk2.text((384, 118), "KUROGANE RAMEN", fill=(246, 214, 134, 255), font=_load_font(54, bold=True), anchor="mm")
+        dk2.text((384, 188), "TONIGHT'S SPECIALS", fill=(232, 230, 222, 255), font=_load_font(38, bold=False), anchor="mm")
+        dk2.line([(116, 238), (652, 238)], fill=(214, 102, 78, 255), width=3)
+        k_items = [
+            ("Tonkotsu Ramen", "¥1,200"),
+            ("Black Garlic Shoyu", "¥1,350"),
+            ("Spicy Miso Ramen", "¥1,300"),
+            ("Crispy Pork Gyoza", "¥650"),
+            ("Warm Junmai Sake", "¥800"),
+            ("Yuzu Highball", "¥750"),
+        ]
+        f_kit = _load_font(38, bold=False)
+        for idx, (label, price) in enumerate(k_items):
+            yy = 320 + idx * 96
+            dk2.text((80, yy), label, fill=(238, 234, 224, 255), font=f_kit, anchor="lm")
+            dk2.text((688, yy), price, fill=(242, 206, 132, 255), font=f_kit, anchor="rm")
+        dk2.text((384, 922), "IRASSHAIMASE — OPEN TIL 2AM", fill=(236, 146, 122, 255), font=_load_font(31, bold=True), anchor="mm")
+        tkr, tkg, tkb, tka = tk_layer.split()
+        tka = ImageChops.multiply(tka, tooth)
+        ck_rgba = ck.convert("RGBA")
+        ck_rgba.alpha_composite(Image.merge("RGBA", (tkr, tkg, tkb, tka)))
+        ck_rgba.convert("RGB").save(ck_path)
+        out["chalkboard_kurogane"] = ck_path
+
+    # 7. Venetian Piazza San Lorenzo Signage & Italian Chalkboard (`sign_san_lorenzo.png`, `chalkboard_san_lorenzo.png`)
+    if want_venetian:
+        vrng = random.Random(417)
+
+        # 7a. Ornate Antique Gold-Leaf on Deep Venetian Emerald-Black Enamel (`sign_san_lorenzo.png`, 1536x384)
+        sl_path = os.path.join(out_dir, "sign_san_lorenzo.png")
+        vw, vh = 192, 48
+        ven_lo = Image.new("RGB", (vw, vh))
+        vpix = ven_lo.load()
+        for y in range(vh):
+            ny = abs((y + 0.5) / vh - 0.5) * 2.0
+            for x in range(vw):
+                nx = abs((x + 0.5) / vw - 0.5) * 2.0
+                edge = max(0.0, max(nx, ny) - 0.70) / 0.30
+                corner = math.hypot(max(0.0, nx - 0.62), max(0.0, ny - 0.52))
+                vig = max(0.66, 1.0 - 0.24 * (edge ** 1.5) - 0.16 * (corner ** 1.8))
+                k = vig * (1.0 + vrng.uniform(-0.035, 0.035))
+                vpix[x, y] = (
+                    max(0, min(255, int(round(13 * k)))),
+                    max(0, min(255, int(round(31 * k)))),
+                    max(0, min(255, int(round(26 * k)))),
+                )
+        sl = ven_lo.filter(ImageFilter.GaussianBlur(radius=1.1)).resize((1536, 384), Image.BICUBIC)
+        sl = Image.blend(sl, grain_e, 0.14)
+        ds = ImageDraw.Draw(sl)
+        # Filigree antique-gold double border with corner medallions & inset enamel shadow
+        ds.rectangle([20, 20, 1520, 368], outline=(6, 14, 11), width=5)
+        ds.rectangle([18, 18, 1518, 366], outline=(218, 182, 104), width=5)
+        ds.line([(17, 17), (1518, 17)], fill=(246, 220, 148), width=1)
+        ds.line([(17, 17), (17, 366)], fill=(246, 220, 148), width=1)
+        ds.rectangle([32, 32, 1504, 352], outline=(176, 142, 76), width=2)
+        ds.rectangle([40, 40, 1496, 344], outline=(112, 92, 52), width=1)
+        # Ornate Venetian diamond/quatrefoil corner filigree medallions
+        for cx_c, cy_c in ((56, 56), (1480, 56), (56, 328), (1480, 328)):
+            ds.ellipse([cx_c - 18, cy_c - 18, cx_c + 18, cy_c + 18], fill=(13, 31, 26), outline=(218, 182, 104), width=2)
+            ds.polygon([(cx_c, cy_c - 11), (cx_c + 11, cy_c), (cx_c, cy_c + 11), (cx_c - 11, cy_c)], fill=(224, 190, 112))
+            ds.ellipse([cx_c - 4, cy_c - 4, cx_c + 4, cy_c + 4], fill=(13, 31, 26))
+        # Subtle gold center rule flourishes flanking subtitle
+        ds.line([(208, 286), (372, 286)], fill=(182, 148, 82), width=2)
+        ds.line([(1164, 286), (1328, 286)], fill=(182, 148, 82), width=2)
+        for dx_f in (384, 1152):
+            ds.polygon([(dx_f, 280), (dx_f + 6, 286), (dx_f, 292), (dx_f - 6, 286)], fill=(218, 182, 104))
+
+        t_ven = sign_title or "CAFFÈ SAN LORENZO"
+        s_ven = sign_subtitle or "VENEZIA  •  DAL 1742"
+        f_v_big = _load_font(104, bold=True)
+        f_v_sub = _load_font(42, bold=False)
+        ds.text((770, 151), t_ven, fill=(6, 15, 12), font=f_v_big, anchor="mm")
+        ds.text((768, 148), t_ven, fill=(242, 210, 134), font=f_v_big, anchor="mm")
+        ds.text((769, 288), s_ven, fill=(6, 15, 12), font=f_v_sub, anchor="mm")
+        ds.text((768, 286), s_ven, fill=(220, 200, 154), font=f_v_sub, anchor="mm")
+        sl.save(sl_path)
+        out["sign_san_lorenzo"] = sl_path
+
+        # 7b. Venetian Sidewalk Chalkboard Menu (`chalkboard_san_lorenzo.png`, 768x1024)
+        cv_path = os.path.join(out_dir, "chalkboard_san_lorenzo.png")
+        cv_lo = Image.new("RGB", (96, 128))
+        cvp = cv_lo.load()
+        for y in range(128):
+            ny = abs((y + 0.5) / 128 - 0.5) * 2.0
+            for x in range(96):
+                nx = abs((x + 0.5) / 96 - 0.5) * 2.0
+                edge = max(0.0, max(nx, ny) - 0.80) / 0.20
+                vig = max(0.75, 1.0 - 0.22 * (edge ** 1.5))
+                dust = vrng.uniform(-2.5, 4.5) * (1.0 - 0.45 * max(nx, ny))
+                cvp[x, y] = (
+                    max(0, min(255, int(round((24 + dust) * vig)))),
+                    max(0, min(255, int(round((30 + dust) * vig)))),
+                    max(0, min(255, int(round((29 + dust) * vig)))),
+                )
+        d_vw = ImageDraw.Draw(cv_lo, "RGBA")
+        for _ in range(8):
+            x0 = vrng.randint(8, 76)
+            y0 = vrng.randint(14, 104)
+            d_vw.line([(x0, y0), (x0 + vrng.randint(-26, 26), y0 + vrng.randint(-12, 12))], fill=(178, 182, 178, vrng.randint(10, 20)), width=vrng.randint(6, 13))
+        cv = cv_lo.filter(ImageFilter.GaussianBlur(radius=3.6)).resize((768, 1024), Image.BICUBIC)
+        cv = Image.blend(cv, grain_c, 0.26)
+        tv_layer = Image.new("RGBA", (768, 1024), (0, 0, 0, 0))
+        dv2 = ImageDraw.Draw(tv_layer)
+        dv2.rectangle([26, 26, 742, 998], outline=(228, 212, 174, 255), width=4)
+        dv2.rectangle([38, 38, 730, 986], outline=(176, 152, 102, 220), width=2)
+        dv2.text((384, 114), "CAFFÈ SAN LORENZO", fill=(246, 214, 134, 255), font=_load_font(52, bold=True), anchor="mm")
+        dv2.text((384, 184), "VENEZIA  •  DAL 1742", fill=(228, 224, 212, 255), font=_load_font(34, bold=False), anchor="mm")
+        dv2.line([(106, 232), (662, 232)], fill=(214, 186, 124, 255), width=3)
+        v_items = [
+            ("Espresso Veneziano", "€3.50"),
+            ("Bellini Classico", "€9.00"),
+            ("Spritz Veneziano", "€7.50"),
+            ("Tiramisù della Casa", "€6.50"),
+            ("Cicchetti Misti", "€8.00"),
+            ("Cappuccino Cremoso", "€4.50"),
+        ]
+        f_vit = _load_font(37, bold=False)
+        for idx, (label, price) in enumerate(v_items):
+            yy = 314 + idx * 96
+            dv2.text((78, yy), label, fill=(238, 234, 224, 255), font=f_vit, anchor="lm")
+            dv2.text((690, yy), price, fill=(242, 206, 132, 255), font=f_vit, anchor="rm")
+        dv2.text((384, 924), "BENVENUTI — TERRAZZA SUL CANALE", fill=(186, 220, 190, 255), font=_load_font(28, bold=True), anchor="mm")
+        vhalo = tv_layer.filter(ImageFilter.GaussianBlur(radius=1.6))
+        vhr, vhg, vhb, vha = vhalo.split()
+        vha = vha.point(lambda a: int(a * 0.15))
+        tvr, tvg, tvb, tva = tv_layer.split()
+        tva = ImageChops.multiply(tva, tooth)
+        cv_rgba = cv.convert("RGBA")
+        cv_rgba.alpha_composite(Image.merge("RGBA", (vhr, vhg, vhb, vha)))
+        cv_rgba.alpha_composite(Image.merge("RGBA", (tvr, tvg, tvb, tva)))
+        cv_rgba.convert("RGB").save(cv_path)
+        out["chalkboard_san_lorenzo"] = cv_path
+
+    if want_venetian:
+        out["sign_biome"] = out["sign_san_lorenzo"]
+        out["chalkboard_biome"] = out["chalkboard_san_lorenzo"]
+    elif want_coastal:
         out["sign_biome"] = out["sign_azure_sail"]
+        out["chalkboard_biome"] = out["chalkboard_menu"]
     elif want_twilight:
         out["sign_biome"] = out["sign_kurogane_ramen"]
+        out["chalkboard_biome"] = out["chalkboard_kurogane"]
     else:
         out["sign_biome"] = out["sign_storefront"]
+        out["chalkboard_biome"] = out["chalkboard_menu"]
 
     return out
 
@@ -1160,7 +1499,7 @@ def build_v4_material(
     if overrides:
         cfg.update(overrides)
 
-    # Delegate emissive lantern / shoji roles cleanly to their specialized backlit washi builders!
+    # Delegate specialized Venetian/twilight procedural roles cleanly to their builders!
     if cfg.get("lantern_color"):
         return build_emissive_lantern_material(
             mat_name=mat_name,
@@ -1175,6 +1514,26 @@ def build_v4_material(
             strength=float(cfg.get("shoji_strength", 2.0)),
             style_mode=style_mode,
         )
+    if cfg.get("carrara_check"):
+        return build_carrara_marble_check_material(
+            mat_name=mat_name,
+            style_mode=style_mode,
+            tile_size=float(cfg.get("tile_studs", 2.6)),
+        )
+    if cfg.get("lantern_glass_color"):
+        return build_venetian_lantern_glass_material(
+            mat_name=mat_name,
+            color=tuple(cfg["lantern_glass_color"]),
+            strength=float(cfg.get("lantern_glass_strength", 3.2)),
+            style_mode=style_mode,
+        )
+    if cfg.get("venetian_window_color"):
+        return build_venetian_window_warm_material(
+            mat_name=mat_name,
+            color=tuple(cfg["venetian_window_color"]),
+            strength=float(cfg.get("venetian_window_strength", 1.45)),
+            style_mode=style_mode,
+        )
 
     tile_studs = max(0.5, float(cfg.get("tile_studs", 7.0)))
     tint = tuple(float(c) for c in (cfg.get("tint") or (1.0, 1.0, 1.0))[:3])
@@ -1187,6 +1546,7 @@ def build_v4_material(
     wetness = float(cfg.get("wetness", 0.0))
     sheen_w = float(cfg.get("sheen", 0.0))
     sheen_rough = float(cfg.get("sheen_roughness", 0.62))
+    sheen_tint_boost = float(cfg.get("sheen_tint_boost", 1.0))
     spec_ior_lvl = cfg.get("specular_ior_level")
     coat_w = float(cfg.get("coat_weight", 0.0))
     coat_r = float(cfg.get("coat_roughness", 0.18))
@@ -1197,19 +1557,22 @@ def build_v4_material(
     rough_var = float(cfg.get("rough_var", 0.0))
     splash_damp = float(cfg.get("splash_damp", 0.0))
     rain_streaks = float(cfg.get("rain_streaks", 0.0))
+    canal_moss = float(cfg.get("canal_moss", 0.0))
+    verdigris = float(cfg.get("verdigris", 0.0))
 
     if style_mode == "stylized_aaa":
-        norm_str *= 0.48
-        macro_var *= 0.65
+        norm_str *= 0.42
+        macro_var *= 0.55
         rough_mul = max(0.55, rough_mul * 1.12)
         disp_scale = 0.0
-        canvas_weave_bump *= 0.45
-        sand_ripple_bump *= 0.45
-        sand_sparkle *= 0.35
-        micro_bump *= 0.45
-        rough_var *= 0.50
+        canvas_weave_bump *= 0.35
+        sand_ripple_bump *= 0.40
+        sand_sparkle *= 0.25
+        micro_bump *= 0.25
+        rough_var *= 0.35
         splash_damp *= 0.45
-        rain_streaks *= 0.45
+        rain_streaks *= 0.40
+        canal_moss *= 0.65
 
     mat = bpy.data.materials.new(mat_name)
     mat.use_nodes = True
@@ -1251,8 +1614,8 @@ def build_v4_material(
 
         if style_mode == "stylized_aaa":
             hsv = nt.nodes.new("ShaderNodeHueSaturation")
-            hsv.inputs["Saturation"].default_value = 1.24
-            hsv.inputs["Value"].default_value = 1.06
+            hsv.inputs["Saturation"].default_value = 1.34
+            hsv.inputs["Value"].default_value = 1.08
             nt.links.new(col_out, hsv.inputs["Color"])
             col_out = hsv.outputs["Color"]
 
@@ -1317,17 +1680,33 @@ def build_v4_material(
     ao.samples = 8
     ao.inputs["Distance"].default_value = 2.6
     nt.links.new(col_out, ao.inputs["Color"])
-    mix_ao = nt.nodes.new("ShaderNodeMix")
-    mix_ao.data_type = "RGBA"
-    mix_ao.blend_type = "MULTIPLY"
-    mix_ao.inputs["Factor"].default_value = 0.48 if style_mode != "stylized_aaa" else 0.35
-    nt.links.new(col_out, mix_ao.inputs[6])
-    nt.links.new(ao.outputs["AO"], mix_ao.inputs[7])
-    col_out = mix_ao.outputs[2]
+    if style_mode == "stylized_aaa":
+        # Stylized warm-key / cool-indigo crevice AO shift for bold painterly separation from photoreal_roblox!
+        ramp_sao = nt.nodes.new("ShaderNodeValToRGB")
+        ramp_sao.color_ramp.elements[0].position = 0.18
+        ramp_sao.color_ramp.elements[0].color = (0.46, 0.52, 0.74, 1.0)
+        ramp_sao.color_ramp.elements[1].position = 0.85
+        ramp_sao.color_ramp.elements[1].color = (1.03, 1.00, 0.96, 1.0)
+        nt.links.new(ao.outputs["AO"], ramp_sao.inputs["Fac"])
+        mix_ao = nt.nodes.new("ShaderNodeMix")
+        mix_ao.data_type = "RGBA"
+        mix_ao.blend_type = "MULTIPLY"
+        mix_ao.inputs["Factor"].default_value = 0.58
+        nt.links.new(col_out, mix_ao.inputs[6])
+        nt.links.new(ramp_sao.outputs["Color"], mix_ao.inputs[7])
+        col_out = mix_ao.outputs[2]
+    else:
+        mix_ao = nt.nodes.new("ShaderNodeMix")
+        mix_ao.data_type = "RGBA"
+        mix_ao.blend_type = "MULTIPLY"
+        mix_ao.inputs["Factor"].default_value = 0.48
+        nt.links.new(col_out, mix_ao.inputs[6])
+        nt.links.new(ao.outputs["AO"], mix_ao.inputs[7])
+        col_out = mix_ao.outputs[2]
 
-    # World-Z base-of-wall rising dampness / sidewalk splash grime
+    # World-Z base-of-wall rising dampness / sidewalk splash grime / Venetian canal waterline moss patina
     sep_xyz = None
-    if grime_amt > 0.01 or splash_damp > 0.01:
+    if grime_amt > 0.01 or splash_damp > 0.01 or canal_moss > 0.01:
         sep_xyz = nt.nodes.new("ShaderNodeSeparateXYZ")
         nt.links.new(geo.outputs["Position"], sep_xyz.inputs["Vector"])
 
@@ -1417,6 +1796,87 @@ def build_v4_material(
         nt.links.new(streak_mask, mix_rs.inputs["Factor"])
         nt.links.new(col_out, mix_rs.inputs[6])
         col_out = mix_rs.outputs[2]
+
+    # Venetian low-Z damp olive-moss canal patina band (Z < 3.2 along canal quays, bridge abutments & plinths)
+    moss_mask = None
+    if canal_moss > 0.01:
+        n_ms = nt.nodes.new("ShaderNodeTexNoise")
+        n_ms.inputs["Scale"].default_value = 0.42
+        n_ms.inputs["Detail"].default_value = 5.0
+        n_ms.inputs["Roughness"].default_value = 0.65
+        nt.links.new(geo.outputs["Position"], n_ms.inputs["Vector"])
+
+        mr_ms_j = nt.nodes.new("ShaderNodeMapRange")
+        mr_ms_j.clamp = True
+        mr_ms_j.inputs["From Min"].default_value = 0.25
+        mr_ms_j.inputs["From Max"].default_value = 0.75
+        mr_ms_j.inputs["To Min"].default_value = -0.55
+        mr_ms_j.inputs["To Max"].default_value = 0.55
+        nt.links.new(n_ms.outputs["Fac"], mr_ms_j.inputs["Value"])
+
+        z_ms = nt.nodes.new("ShaderNodeMath")
+        z_ms.operation = "ADD"
+        nt.links.new(sep_xyz.outputs["Z"], z_ms.inputs[0])
+        nt.links.new(mr_ms_j.outputs["Result"], z_ms.inputs[1])
+
+        mr_ms = nt.nodes.new("ShaderNodeMapRange")
+        mr_ms.clamp = True
+        mr_ms.inputs["From Min"].default_value = 0.15
+        mr_ms.inputs["From Max"].default_value = 3.20
+        mr_ms.inputs["To Min"].default_value = canal_moss
+        mr_ms.inputs["To Max"].default_value = 0.0
+        nt.links.new(z_ms.outputs["Value"], mr_ms.inputs["Value"])
+        moss_mask = mr_ms.outputs["Result"]
+
+        mix_ms = nt.nodes.new("ShaderNodeMix")
+        mix_ms.data_type = "RGBA"
+        mix_ms.inputs[7].default_value = (0.16, 0.23, 0.13, 1.0)
+        nt.links.new(moss_mask, mix_ms.inputs["Factor"])
+        nt.links.new(col_out, mix_ms.inputs[6])
+        col_out = mix_ms.outputs[2]
+
+    # Antique Renaissance bronze crevice turquoise verdigris oxidation patina
+    verdigris_mask = None
+    if verdigris > 0.01:
+        inv_ao = nt.nodes.new("ShaderNodeMath")
+        inv_ao.operation = "SUBTRACT"
+        inv_ao.use_clamp = True
+        inv_ao.inputs[0].default_value = 1.0
+        nt.links.new(ao.outputs["AO"], inv_ao.inputs[1])
+
+        n_vg = nt.nodes.new("ShaderNodeTexNoise")
+        n_vg.inputs["Scale"].default_value = 1.4
+        n_vg.inputs["Detail"].default_value = 5.0
+        n_vg.inputs["Roughness"].default_value = 0.62
+        nt.links.new(geo.outputs["Position"], n_vg.inputs["Vector"])
+
+        mr_vg = nt.nodes.new("ShaderNodeMapRange")
+        mr_vg.clamp = True
+        mr_vg.inputs["From Min"].default_value = 0.28
+        mr_vg.inputs["From Max"].default_value = 0.72
+        mr_vg.inputs["To Min"].default_value = 0.25
+        mr_vg.inputs["To Max"].default_value = 1.0
+        nt.links.new(n_vg.outputs["Fac"], mr_vg.inputs["Value"])
+
+        mul_vg1 = nt.nodes.new("ShaderNodeMath")
+        mul_vg1.operation = "MULTIPLY"
+        mul_vg1.use_clamp = True
+        nt.links.new(inv_ao.outputs["Value"], mul_vg1.inputs[0])
+        nt.links.new(mr_vg.outputs["Result"], mul_vg1.inputs[1])
+
+        mul_vg2 = nt.nodes.new("ShaderNodeMath")
+        mul_vg2.operation = "MULTIPLY"
+        mul_vg2.use_clamp = True
+        mul_vg2.inputs[1].default_value = verdigris * 1.45
+        nt.links.new(mul_vg1.outputs["Value"], mul_vg2.inputs[0])
+        verdigris_mask = mul_vg2.outputs["Value"]
+
+        mix_vg = nt.nodes.new("ShaderNodeMix")
+        mix_vg.data_type = "RGBA"
+        mix_vg.inputs[7].default_value = (0.16, 0.46, 0.40, 1.0)
+        nt.links.new(verdigris_mask, mix_vg.inputs["Factor"])
+        nt.links.new(col_out, mix_vg.inputs[6])
+        col_out = mix_vg.outputs[2]
 
     # 2. Roughness + Wet Rain Puddles (Mirror Reflections on Wet Street & Sidewalk!)
     if maps.get("roughness"):
@@ -1557,10 +2017,39 @@ def build_v4_material(
         nt.links.new(rough_out, mix_spkl.inputs["A"])
         rough_out = mix_spkl.outputs["Result"]
 
+    # Simplify stylized_aaa roughness into crisp painted bands (distinct from photoreal_roblox!)
+    if style_mode == "stylized_aaa":
+        ramp_sr = nt.nodes.new("ShaderNodeValToRGB")
+        ramp_sr.color_ramp.interpolation = "EASE"
+        ramp_sr.color_ramp.elements[0].position = 0.22
+        ramp_sr.color_ramp.elements[0].color = (0.34, 0.34, 0.34, 1.0)
+        ramp_sr.color_ramp.elements[1].position = 0.78
+        ramp_sr.color_ramp.elements[1].color = (0.84, 0.84, 0.84, 1.0)
+        e_mid = ramp_sr.color_ramp.elements.new(0.50)
+        e_mid.color = (0.60, 0.60, 0.60, 1.0)
+        nt.links.new(rough_out, ramp_sr.inputs["Fac"])
+        rough_out = ramp_sr.outputs["Color"]
+
+    # Damp sheen on Venetian canal moss & chalky matte roughness on bronze verdigris oxidation
+    if moss_mask is not None:
+        mix_mr = nt.nodes.new("ShaderNodeMix")
+        mix_mr.data_type = "FLOAT"
+        mix_mr.inputs["B"].default_value = 0.32
+        nt.links.new(moss_mask, mix_mr.inputs["Factor"])
+        nt.links.new(rough_out, mix_mr.inputs["A"])
+        rough_out = mix_mr.outputs["Result"]
+    if verdigris_mask is not None:
+        mix_vr = nt.nodes.new("ShaderNodeMix")
+        mix_vr.data_type = "FLOAT"
+        mix_vr.inputs["B"].default_value = 0.74
+        nt.links.new(verdigris_mask, mix_vr.inputs["Factor"])
+        nt.links.new(rough_out, mix_vr.inputs["A"])
+        rough_out = mix_vr.outputs["Result"]
+
     nt.links.new(col_out, bsdf.inputs["Base Color"])
     nt.links.new(rough_out, bsdf.inputs["Roughness"])
 
-    # Fabric Sheen & Specular IOR Level (makes woven awning canvas read like matte cloth without washing out dark hues!)
+    # Fabric Sheen & Specular IOR Level (makes woven awning canvas & plush velvet read authentically without grey washout!)
     if sheen_w > 0.001:
         if "Sheen Weight" in bsdf.inputs:
             bsdf.inputs["Sheen Weight"].default_value = sheen_w
@@ -1569,12 +2058,20 @@ def build_v4_material(
         if "Sheen Roughness" in bsdf.inputs:
             bsdf.inputs["Sheen Roughness"].default_value = sheen_rough
         if "Sheen Tint" in bsdf.inputs and getattr(bsdf.inputs["Sheen Tint"], "type", "") == "RGBA":
-            bsdf.inputs["Sheen Tint"].default_value = (*tint, 1.0)
+            st = tuple(min(1.0, c * sheen_tint_boost) for c in tint)
+            bsdf.inputs["Sheen Tint"].default_value = (*st, 1.0)
     if spec_ior_lvl is not None and "Specular IOR Level" in bsdf.inputs:
         bsdf.inputs["Specular IOR Level"].default_value = float(spec_ior_lvl)
 
-    # Metallic
-    if maps.get("metallic") and metal_val > 0.05:
+    # Metallic (attenuated cleanly in turquoise verdigris oxidation pockets!)
+    if verdigris_mask is not None and metal_val > 0.05:
+        mix_vm = nt.nodes.new("ShaderNodeMix")
+        mix_vm.data_type = "FLOAT"
+        mix_vm.inputs["A"].default_value = metal_val
+        mix_vm.inputs["B"].default_value = 0.16
+        nt.links.new(verdigris_mask, mix_vm.inputs["Factor"])
+        nt.links.new(mix_vm.outputs["Result"], bsdf.inputs["Metallic"])
+    elif maps.get("metallic") and metal_val > 0.05:
         t_m = _tex(maps["metallic"], non_color=True)
         nt.links.new(t_m.outputs["Color"], bsdf.inputs["Metallic"])
     else:
@@ -1894,9 +2391,9 @@ def build_botanical_leaf_material(
     nt.links.new(tex.outputs["Color"], b_vein.inputs["Height"])
     nt.links.new(b_vein.outputs["Normal"], bsdf.inputs["Normal"])
 
-    # Warm chlorophyll backlit Translucent BSDF glow so golden-hour sun filters softly through leaves!
+    # Warm chlorophyll / blossom backlit Translucent BSDF glow so sunlight filters softly through foliage!
     hsv_tl = nt.nodes.new("ShaderNodeHueSaturation")
-    hsv_tl.inputs["Hue"].default_value = 0.478
+    hsv_tl.inputs["Hue"].default_value = 0.478 if leaf_tint is None else 0.496
     hsv_tl.inputs["Saturation"].default_value = 1.16
     hsv_tl.inputs["Value"].default_value = 1.18
     nt.links.new(hsv.outputs["Color"], hsv_tl.inputs["Color"])
@@ -2298,6 +2795,350 @@ def build_shoji_screen_material(
     b_p.inputs["Distance"].default_value = 0.005
     nt.links.new(n_p.outputs["Fac"], b_p.inputs["Height"])
     nt.links.new(b_p.outputs["Normal"], bsdf.inputs["Normal"])
+    return mat
+
+
+def build_venetian_canal_water(
+    mat_name: str = "v4_venetian_canal",
+    style_mode: str = "cinema_blender",
+    canal_half_width: float = 13.0,
+):
+    """Build deep moody emerald-sapphire Venetian canal water shader with slow multi-scale boat-wake
+    ripples linked to BOTH Normal & Coat Normal so bridge lanterns & lit palazzo arches stretch into
+    luminous liquid ribbons across the water (never flat grey!)."""
+    import bpy
+
+    if mat_name in bpy.data.materials:
+        return bpy.data.materials[mat_name]
+    mat = bpy.data.materials.new(mat_name)
+    mat.use_nodes = True
+    nt = mat.node_tree
+    bsdf = next(n for n in nt.nodes if n.type == "BSDF_PRINCIPLED")
+
+    geo = nt.nodes.new("ShaderNodeNewGeometry")
+    sep = nt.nodes.new("ShaderNodeSeparateXYZ")
+    nt.links.new(geo.outputs["Position"], sep.inputs["Vector"])
+
+    # Grade canal body color from mossy dark emerald near quay walls (|X| -> canal_half_width) to deep sapphire-teal center
+    abs_x = nt.nodes.new("ShaderNodeMath")
+    abs_x.operation = "ABSOLUTE"
+    nt.links.new(sep.outputs["X"], abs_x.inputs[0])
+
+    mr_quay = nt.nodes.new("ShaderNodeMapRange")
+    mr_quay.clamp = True
+    mr_quay.inputs["From Min"].default_value = 0.0
+    mr_quay.inputs["From Max"].default_value = max(2.0, float(canal_half_width))
+    mr_quay.inputs["To Min"].default_value = 0.0
+    mr_quay.inputs["To Max"].default_value = 1.0
+    nt.links.new(abs_x.outputs["Value"], mr_quay.inputs["Value"])
+
+    n_eddy = nt.nodes.new("ShaderNodeTexNoise")
+    n_eddy.inputs["Scale"].default_value = 0.08
+    n_eddy.inputs["Detail"].default_value = 4.0
+    n_eddy.inputs["Roughness"].default_value = 0.55
+    nt.links.new(geo.outputs["Position"], n_eddy.inputs["Vector"])
+
+    mix_col_fac = nt.nodes.new("ShaderNodeMix")
+    mix_col_fac.data_type = "FLOAT"
+    mix_col_fac.inputs["Factor"].default_value = 0.35
+    nt.links.new(mr_quay.outputs["Result"], mix_col_fac.inputs["A"])
+    nt.links.new(n_eddy.outputs["Fac"], mix_col_fac.inputs["B"])
+
+    ramp_c = nt.nodes.new("ShaderNodeValToRGB")
+    ramp_c.color_ramp.interpolation = "EASE"
+    ramp_c.color_ramp.elements[0].position = 0.0
+    ramp_c.color_ramp.elements[0].color = (0.005, 0.068, 0.125, 1.0)  # deep Venetian sapphire-teal center
+    ramp_c.color_ramp.elements[1].position = 1.0
+    ramp_c.color_ramp.elements[1].color = (0.012, 0.135, 0.095, 1.0)  # mossy dark emerald quay edge
+    e_mid = ramp_c.color_ramp.elements.new(0.55)
+    e_mid.color = (0.008, 0.105, 0.115, 1.0)
+    nt.links.new(mix_col_fac.outputs["Result"], ramp_c.inputs["Fac"])
+    nt.links.new(ramp_c.outputs["Color"], bsdf.inputs["Base Color"])
+
+    bsdf.inputs["Roughness"].default_value = 0.045 if style_mode != "stylized_aaa" else 0.08
+    if "IOR" in bsdf.inputs:
+        bsdf.inputs["IOR"].default_value = 1.28
+    if "Specular IOR Level" in bsdf.inputs:
+        bsdf.inputs["Specular IOR Level"].default_value = 0.45
+    if "Coat Weight" in bsdf.inputs:
+        bsdf.inputs["Coat Weight"].default_value = 0.14
+    if "Coat Roughness" in bsdf.inputs:
+        bsdf.inputs["Coat Roughness"].default_value = 0.025
+
+    # 3-scale slow boat-wake swell + canal chop + fine shimmering twilight ripples -> BOTH Normal & Coat Normal!
+    mp_wk = nt.nodes.new("ShaderNodeMapping")
+    mp_wk.inputs["Scale"].default_value = (0.14, 0.065, 0.08)
+    nt.links.new(geo.outputs["Position"], mp_wk.inputs["Vector"])
+
+    n_wk = nt.nodes.new("ShaderNodeTexNoise")
+    n_wk.inputs["Scale"].default_value = 1.35
+    n_wk.inputs["Detail"].default_value = 4.0
+    n_wk.inputs["Roughness"].default_value = 0.50
+    if "Distortion" in n_wk.inputs:
+        n_wk.inputs["Distortion"].default_value = 0.32
+    nt.links.new(mp_wk.outputs["Vector"], n_wk.inputs["Vector"])
+
+    b_wk = nt.nodes.new("ShaderNodeBump")
+    b_wk.inputs["Strength"].default_value = 0.38 if style_mode != "stylized_aaa" else 0.22
+    b_wk.inputs["Distance"].default_value = 0.14
+    nt.links.new(n_wk.outputs["Fac"], b_wk.inputs["Height"])
+
+    n_ch = nt.nodes.new("ShaderNodeTexNoise")
+    n_ch.inputs["Scale"].default_value = 0.55
+    n_ch.inputs["Detail"].default_value = 5.0
+    n_ch.inputs["Roughness"].default_value = 0.55
+    nt.links.new(geo.outputs["Position"], n_ch.inputs["Vector"])
+
+    b_ch = nt.nodes.new("ShaderNodeBump")
+    b_ch.inputs["Strength"].default_value = 0.30 if style_mode != "stylized_aaa" else 0.16
+    b_ch.inputs["Distance"].default_value = 0.06
+    nt.links.new(n_ch.outputs["Fac"], b_ch.inputs["Height"])
+    nt.links.new(b_wk.outputs["Normal"], b_ch.inputs["Normal"])
+
+    n_fn = nt.nodes.new("ShaderNodeTexNoise")
+    n_fn.inputs["Scale"].default_value = 2.0
+    n_fn.inputs["Detail"].default_value = 6.0
+    n_fn.inputs["Roughness"].default_value = 0.58
+    nt.links.new(geo.outputs["Position"], n_fn.inputs["Vector"])
+
+    b_fn = nt.nodes.new("ShaderNodeBump")
+    b_fn.inputs["Strength"].default_value = 0.18 if style_mode != "stylized_aaa" else 0.09
+    b_fn.inputs["Distance"].default_value = 0.022
+    nt.links.new(n_fn.outputs["Fac"], b_fn.inputs["Height"])
+    nt.links.new(b_ch.outputs["Normal"], b_fn.inputs["Normal"])
+
+    nt.links.new(b_fn.outputs["Normal"], bsdf.inputs["Normal"])
+    if "Coat Normal" in bsdf.inputs:
+        nt.links.new(b_fn.outputs["Normal"], bsdf.inputs["Coat Normal"])
+    return mat
+
+
+def build_carrara_marble_check_material(
+    mat_name: str = "v4_carrara_marble_check",
+    style_mode: str = "cinema_blender",
+    tile_size: float = 2.6,
+):
+    """Build polished diagonal checkerboard Carrara white & Verde Alpi dark emerald-grey marble
+    palazzo gallery floor with mineral veining and crisp stone grout micro-bevel."""
+    import bpy
+
+    if mat_name in bpy.data.materials:
+        return bpy.data.materials[mat_name]
+    mat = bpy.data.materials.new(mat_name)
+    mat.use_nodes = True
+    nt = mat.node_tree
+    bsdf = next(n for n in nt.nodes if n.type == "BSDF_PRINCIPLED")
+
+    geo = nt.nodes.new("ShaderNodeNewGeometry")
+    mp = nt.nodes.new("ShaderNodeMapping")
+    mp.inputs["Rotation"].default_value = (0.0, 0.0, math.radians(45.0))
+    nt.links.new(geo.outputs["Position"], mp.inputs["Vector"])
+
+    # Checkerboard tile selector (white Carrara vs dark Verde Alpi emerald-grey)
+    chk = nt.nodes.new("ShaderNodeTexChecker")
+    chk.inputs["Scale"].default_value = 1.0 / max(0.5, float(tile_size))
+    nt.links.new(mp.outputs["Vector"], chk.inputs["Vector"])
+
+    # Mineral marble veining wave texture
+    w_vn = nt.nodes.new("ShaderNodeTexWave")
+    w_vn.wave_type = "BANDS"
+    w_vn.wave_profile = "SIN"
+    w_vn.inputs["Scale"].default_value = 0.55
+    w_vn.inputs["Distortion"].default_value = 6.5
+    w_vn.inputs["Detail"].default_value = 5.0
+    w_vn.inputs["Detail Roughness"].default_value = 0.62
+    nt.links.new(geo.outputs["Position"], w_vn.inputs["Vector"])
+
+    ramp_white = nt.nodes.new("ShaderNodeValToRGB")
+    ramp_white.color_ramp.elements[0].position = 0.12
+    ramp_white.color_ramp.elements[0].color = (0.62, 0.63, 0.65, 1.0)
+    ramp_white.color_ramp.elements[1].position = 0.42
+    ramp_white.color_ramp.elements[1].color = (0.91, 0.90, 0.87, 1.0)
+    nt.links.new(w_vn.outputs["Fac"], ramp_white.inputs["Fac"])
+
+    ramp_dark = nt.nodes.new("ShaderNodeValToRGB")
+    ramp_dark.color_ramp.elements[0].position = 0.14
+    ramp_dark.color_ramp.elements[0].color = (0.28, 0.36, 0.31, 1.0)
+    ramp_dark.color_ramp.elements[1].position = 0.38
+    ramp_dark.color_ramp.elements[1].color = (0.075, 0.135, 0.105, 1.0)
+    nt.links.new(w_vn.outputs["Fac"], ramp_dark.inputs["Fac"])
+
+    mix_tile = nt.nodes.new("ShaderNodeMix")
+    mix_tile.data_type = "RGBA"
+    nt.links.new(chk.outputs["Fac"], mix_tile.inputs["Factor"])
+    nt.links.new(ramp_dark.outputs["Color"], mix_tile.inputs[6])
+    nt.links.new(ramp_white.outputs["Color"], mix_tile.inputs[7])
+
+    # Recessed stone grout lines matching tile_size cleanly
+    brk = nt.nodes.new("ShaderNodeTexBrick")
+    brk.offset = 0.0
+    brk.inputs["Scale"].default_value = 1.0
+    brk.inputs["Brick Width"].default_value = max(0.5, float(tile_size))
+    brk.inputs["Row Height"].default_value = max(0.5, float(tile_size))
+    brk.inputs["Mortar Size"].default_value = 0.022
+    brk.inputs["Mortar Smooth"].default_value = 0.30
+    nt.links.new(mp.outputs["Vector"], brk.inputs["Vector"])
+
+    # Invert Brick Fac (1 on mortar -> grout darkening & roughness lift)
+    inv_gr = nt.nodes.new("ShaderNodeMath")
+    inv_gr.operation = "SUBTRACT"
+    inv_gr.use_clamp = True
+    inv_gr.inputs[0].default_value = 1.0
+    nt.links.new(brk.outputs["Fac"], inv_gr.inputs[1])
+
+    mix_col = nt.nodes.new("ShaderNodeMix")
+    mix_col.data_type = "RGBA"
+    mix_col.inputs[7].default_value = (0.26, 0.25, 0.23, 1.0)
+    nt.links.new(inv_gr.outputs["Value"], mix_col.inputs["Factor"])
+    nt.links.new(mix_tile.outputs[2], mix_col.inputs[6])
+    nt.links.new(mix_col.outputs[2], bsdf.inputs["Base Color"])
+
+    base_r = 0.12 if style_mode != "stylized_aaa" else 0.22
+    mix_r = nt.nodes.new("ShaderNodeMix")
+    mix_r.data_type = "FLOAT"
+    mix_r.inputs["A"].default_value = base_r
+    mix_r.inputs["B"].default_value = 0.65
+    nt.links.new(inv_gr.outputs["Value"], mix_r.inputs["Factor"])
+    nt.links.new(mix_r.outputs["Result"], bsdf.inputs["Roughness"])
+
+    if "Coat Weight" in bsdf.inputs:
+        bsdf.inputs["Coat Weight"].default_value = 0.35 if style_mode != "stylized_aaa" else 0.15
+    if "Coat Roughness" in bsdf.inputs:
+        bsdf.inputs["Coat Roughness"].default_value = 0.06
+
+    b_gr = nt.nodes.new("ShaderNodeBump")
+    b_gr.inputs["Strength"].default_value = 0.16 if style_mode != "stylized_aaa" else 0.08
+    b_gr.inputs["Distance"].default_value = 0.015
+    nt.links.new(brk.outputs["Fac"], b_gr.inputs["Height"])
+    nt.links.new(b_gr.outputs["Normal"], bsdf.inputs["Normal"])
+    return mat
+
+
+def build_venetian_lantern_glass_material(
+    mat_name: str = "v4_venetian_lantern_glass",
+    color=(1.0, 0.58, 0.16),
+    strength: float = 3.2,
+    style_mode: str = "cinema_blender",
+):
+    """Build warm 2400K golden-amber frosted Venetian globe lantern glass shader with rich amber core-to-rim
+    falloff tuned cleanly for AgX (zero white clipping!)."""
+    import bpy
+
+    if mat_name in bpy.data.materials:
+        return bpy.data.materials[mat_name]
+    mat = bpy.data.materials.new(mat_name)
+    mat.use_nodes = True
+    nt = mat.node_tree
+    bsdf = next(n for n in nt.nodes if n.type == "BSDF_PRINCIPLED")
+
+    lw = nt.nodes.new("ShaderNodeLayerWeight")
+    lw.inputs["Blend"].default_value = 0.42
+
+    col_rgb = tuple(float(c) for c in color[:3])
+    core_col = (min(1.0, col_rgb[0]), min(1.0, col_rgb[1] * 1.08), min(1.0, col_rgb[2] * 1.15), 1.0)
+    rim_col = (col_rgb[0] * 0.90, col_rgb[1] * 0.62, col_rgb[2] * 0.36, 1.0)
+
+    mix_g = nt.nodes.new("ShaderNodeMix")
+    mix_g.data_type = "RGBA"
+    nt.links.new(lw.outputs["Facing"], mix_g.inputs["Factor"])
+    mix_g.inputs[6].default_value = core_col
+    mix_g.inputs[7].default_value = rim_col
+
+    nt.links.new(mix_g.outputs[2], bsdf.inputs["Base Color"])
+    bsdf.inputs["Roughness"].default_value = 0.28
+    if "Coat Weight" in bsdf.inputs:
+        bsdf.inputs["Coat Weight"].default_value = 0.30
+    if "Coat Roughness" in bsdf.inputs:
+        bsdf.inputs["Coat Roughness"].default_value = 0.08
+    if "Emission Color" in bsdf.inputs:
+        nt.links.new(mix_g.outputs[2], bsdf.inputs["Emission Color"])
+    if "Emission Strength" in bsdf.inputs:
+        mr_s = nt.nodes.new("ShaderNodeMapRange")
+        mr_s.clamp = True
+        mr_s.inputs["From Min"].default_value = 0.0
+        mr_s.inputs["From Max"].default_value = 1.0
+        mr_s.inputs["To Min"].default_value = float(strength) * 1.05
+        mr_s.inputs["To Max"].default_value = float(strength) * 0.48
+        nt.links.new(lw.outputs["Facing"], mr_s.inputs["Value"])
+        nt.links.new(mr_s.outputs["Result"], bsdf.inputs["Emission Strength"])
+    return mat
+
+
+def build_venetian_window_warm_material(
+    mat_name: str = "v4_venetian_window_warm",
+    color=(1.0, 0.62, 0.24),
+    strength: float = 1.45,
+    style_mode: str = "cinema_blender",
+):
+    """Build candlelit Venetian palazzo interior window shader: warm amber room glow modulated by subtle
+    dark interior drapes/room shadows beneath reflective leaded glass (never flat white cutouts under AgX!)."""
+    import bpy
+
+    if mat_name in bpy.data.materials:
+        return bpy.data.materials[mat_name]
+    mat = bpy.data.materials.new(mat_name)
+    mat.use_nodes = True
+    nt = mat.node_tree
+    bsdf = next(n for n in nt.nodes if n.type == "BSDF_PRINCIPLED")
+
+    geo = nt.nodes.new("ShaderNodeNewGeometry")
+
+    # Vertical curtain/drape folds + broader interior room shadow modulation
+    mp_dr = nt.nodes.new("ShaderNodeMapping")
+    mp_dr.inputs["Scale"].default_value = (0.55, 0.55, 0.18)
+    nt.links.new(geo.outputs["Position"], mp_dr.inputs["Vector"])
+
+    n_dr = nt.nodes.new("ShaderNodeTexNoise")
+    n_dr.inputs["Scale"].default_value = 1.65
+    n_dr.inputs["Detail"].default_value = 4.0
+    n_dr.inputs["Roughness"].default_value = 0.58
+    nt.links.new(mp_dr.outputs["Vector"], n_dr.inputs["Vector"])
+
+    n_rm = nt.nodes.new("ShaderNodeTexNoise")
+    n_rm.inputs["Scale"].default_value = 0.22
+    n_rm.inputs["Detail"].default_value = 3.0
+    n_rm.inputs["Roughness"].default_value = 0.50
+    nt.links.new(geo.outputs["Position"], n_rm.inputs["Vector"])
+
+    mix_n = nt.nodes.new("ShaderNodeMix")
+    mix_n.data_type = "FLOAT"
+    mix_n.inputs["Factor"].default_value = 0.45
+    nt.links.new(n_dr.outputs["Fac"], mix_n.inputs["A"])
+    nt.links.new(n_rm.outputs["Fac"], mix_n.inputs["B"])
+
+    mr_int = nt.nodes.new("ShaderNodeMapRange")
+    mr_int.clamp = True
+    mr_int.inputs["From Min"].default_value = 0.26
+    mr_int.inputs["From Max"].default_value = 0.74
+    mr_int.inputs["To Min"].default_value = 0.22
+    mr_int.inputs["To Max"].default_value = 1.0
+    nt.links.new(mix_n.outputs["Result"], mr_int.inputs["Value"])
+
+    col_rgb = tuple(float(c) for c in color[:3])
+    ramp_c = nt.nodes.new("ShaderNodeValToRGB")
+    ramp_c.color_ramp.interpolation = "EASE"
+    ramp_c.color_ramp.elements[0].position = 0.18
+    ramp_c.color_ramp.elements[0].color = (0.14, 0.08, 0.04, 1.0)
+    ramp_c.color_ramp.elements[1].position = 0.85
+    ramp_c.color_ramp.elements[1].color = (*col_rgb, 1.0)
+    nt.links.new(mr_int.outputs["Result"], ramp_c.inputs["Fac"])
+
+    nt.links.new(ramp_c.outputs["Color"], bsdf.inputs["Base Color"])
+    bsdf.inputs["Roughness"].default_value = 0.08
+    if "IOR" in bsdf.inputs:
+        bsdf.inputs["IOR"].default_value = 1.50
+    if "Coat Weight" in bsdf.inputs:
+        bsdf.inputs["Coat Weight"].default_value = 0.55
+    if "Coat Roughness" in bsdf.inputs:
+        bsdf.inputs["Coat Roughness"].default_value = 0.04
+    if "Emission Color" in bsdf.inputs:
+        nt.links.new(ramp_c.outputs["Color"], bsdf.inputs["Emission Color"])
+    if "Emission Strength" in bsdf.inputs:
+        mul_s = nt.nodes.new("ShaderNodeMath")
+        mul_s.operation = "MULTIPLY"
+        mul_s.inputs[1].default_value = float(strength)
+        nt.links.new(mr_int.outputs["Result"], mul_s.inputs[0])
+        nt.links.new(mul_s.outputs["Value"], bsdf.inputs["Emission Strength"])
     return mat
 
 

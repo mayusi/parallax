@@ -115,6 +115,14 @@ def _setup_hdri_and_atmosphere(scene, cfg: dict[str, Any], style_mode: str, ligh
             "volumetric_density": 0.0014,
             "haze_color": (0.58, 0.68, 0.90),
         },
+        "venetian_twilight": {
+            "hdri": "venice_sunset",
+            "hdri_rot_deg": 42.0,
+            "hdri_strength": 1.18,
+            "exposure": 0.05,
+            "volumetric_density": 0.00105,
+            "haze_color": (1.0, 0.85, 0.65),
+        },
     }.get(mood, {})
 
     hdri_id = str(cfg.get("hdri") or mood_defaults.get("hdri") or "belfast_sunset_puresky")
@@ -258,6 +266,10 @@ class _AssetLibrary:
 
         if asset_id in self.cache:
             return self.cache[asset_id]
+        if custom_path and not os.path.isabs(custom_path):
+            cand_rel = os.path.join(REPO_ROOT, custom_path)
+            if os.path.isfile(cand_rel):
+                custom_path = cand_rel
         path = custom_path or self._find_gltf(asset_id)
         if not path or not os.path.isfile(path):
             print(f"[v4] WARN: missing asset '{asset_id}' (skipped)")
@@ -921,6 +933,347 @@ def _add_catenary_lantern_string(
     return created
 
 
+def _build_venetian_canal_ground(mats: dict[str, Any], col_street, col_arch, spec: dict[str, Any]):
+    """Build sunken Venetian Grand Canal (`X in [-13, +13]`), mossy Istrian stone canal embankment quays,
+    stepped water landings (`riva`), dark wet-sheen Venetian `masegni` piazza flagstones with geometric
+    Istrian stone `listoni` inlay bands, and Ring-3 twilight Venetian skyline palazzi + Baroque dome!"""
+    import bmesh
+    import bpy
+
+    canal_hw = float(spec.get("canal_half_width", 13.0))
+    water_z = float(spec.get("water_z", 0.0))
+    quay_z = float(spec.get("quay_z", 2.60))
+
+    m_canal = mats.get("venetian_canal") or mats.get("coastal_ocean") or mats["glass"]
+    m_paver = mats.get("venetian_piazza_pavers") or mats["sidewalk"]
+    m_stone = mats.get("venetian_istrian_stone") or mats.get("travertine") or mats["cornice"]
+    m_plaster_t = mats.get("venetian_terracotta_plaster") or mats["exterior"]
+    m_plaster_o = mats.get("venetian_ochre_plaster") or mats["limestone"]
+    m_plaster_c = mats.get("venetian_cream_plaster") or mats["limestone"]
+    m_roof = mats.get("terracotta_roof_tile") or mats["roof"]
+    m_win = mats.get("venetian_window_warm") or mats.get("shoji") or mats.get("venetian_lantern_glass") or mats["bulb"]
+    m_bed = mats.get("wet_alley_cobble") or mats["asphalt"]
+
+    # 1. Subdivided Rippled Venetian Canal Water Surface (`Z = water_z`)
+    bm_w = bmesh.new()
+    nx, ny = 24, 68
+    wx0, wx1 = -(canal_hw + 0.45), (canal_hw + 0.45)
+    wy0, wy1 = -125.0, 155.0
+    grid = []
+    for iy in range(ny + 1):
+        ty = iy / ny
+        y = wy0 + (wy1 - wy0) * ty
+        row = []
+        for ix in range(nx + 1):
+            tx = ix / nx
+            x = wx0 + (wx1 - wx0) * tx
+            row.append(bm_w.verts.new((x, y, water_z)))
+        grid.append(row)
+    for r0, r1 in zip(grid[:-1], grid[1:]):
+        for c in range(nx):
+            f = bm_w.faces.new((r0[c], r0[c + 1], r1[c + 1], r1[c]))
+            f.smooth = True
+    bmesh.ops.recalc_face_normals(bm_w, faces=bm_w.faces)
+    arch_molded._assign_box_uvs(bm_w)
+    me_w = bpy.data.meshes.new("Venetian_CanalWater")
+    bm_w.to_mesh(me_w)
+    bm_w.free()
+    me_w.materials.append(m_canal)
+    ob_w = bpy.data.objects.new("Venetian_CanalWater", me_w)
+    col_street.objects.link(ob_w)
+
+    # 2. Dark Mossy Underwater Canal Bed (`Z = water_z - 3.2`)
+    g_bed = arch_molded._BMGroup("Venetian_CanalBed", m_bed)
+    g_bed.box(-canal_hw - 1.5, canal_hw + 1.5, wy0, wy1, water_z - 3.6, water_z - 3.0)
+    g_bed.finalize(col_street)
+
+    # 3. West & East Piazza / Canal Quay Flagstone Decks (`masegni` dark wet trachyte stones)
+    g_piazza = arch_molded._BMGroup("Venetian_PiazzaFloor", m_paver)
+    g_piazza.box(-76.0, -canal_hw - 0.55, -118.0, 165.0, quay_z - 0.70, quay_z)
+    g_piazza.box(canal_hw + 0.55, 76.0, -118.0, 165.0, quay_z - 0.70, quay_z)
+    # Far North canal island plaza closing distant vista cleanly under Campanile & North Palazzi
+    g_piazza.box(-76.0, 76.0, 105.0, 165.0, quay_z - 0.70, quay_z)
+    ob_piazza = g_piazza.finalize(col_street)
+    if ob_piazza is not None:
+        ob_piazza["v4_support_role"] = "piazza"
+
+    # 4. Mossy Istrian-Stone Canal Quay Embankment Walls, Beveled Coping & Stepped Water Landings (`Riva`)
+    g_quay = arch_molded._BMGroup("Venetian_QuayWalls", m_stone)
+    for sgn in (-1.0, 1.0):
+        # Battered stone quay wall plunging into dark canal water
+        qx_in = sgn * canal_hw
+        qx_out = sgn * (canal_hw + 1.85)
+        g_quay.box(min(qx_in, qx_out), max(qx_in, qx_out), -118.0, 106.5, water_z - 3.2, quay_z - 0.24, bevel=0.04)
+        # Projecting beveled Istrian-stone coping curb flush with piazza flagstones
+        cx0 = sgn * (canal_hw - 0.14)
+        cx1 = sgn * (canal_hw + 1.35)
+        g_quay.box(min(cx0, cx1), max(cx0, cx1), -118.0, 106.5, quay_z - 0.26, quay_z + 0.02, bevel=0.04)
+        # Periodic stone drainage pilasters & vertical quay buttresses along waterline
+        yp = -64.0
+        while yp <= 96.0:
+            bx0 = sgn * (canal_hw - 0.24)
+            bx1 = sgn * (canal_hw + 0.18)
+            g_quay.box(min(bx0, bx1), max(bx0, bx1), yp - 0.42, yp + 0.42, water_z - 2.6, quay_z - 0.24, bevel=0.02)
+            yp += 12.0
+
+    # Solid mossy Istrian-stone North Canal Island Embankment Wall plunging into dark canal water
+    # (seats Campanile_SanLorenzo & North Vista Palazzi rock-solid with ZERO floating waterline gap!)
+    g_quay.box(-76.0, 76.0, 104.2, 165.0, water_z - 3.2, quay_z - 0.24, bevel=0.04)
+    g_quay.box(-canal_hw - 1.5, canal_hw + 1.5, 103.85, 105.6, quay_z - 0.26, quay_z + 0.02, bevel=0.04)
+    # Matching stepped stone water landing on North Campanile island embankment
+    for si in range(3):
+        sz_top = quay_z - (si + 1) * 0.62
+        g_quay.box(-6.5, 6.5, 103.85 - (si + 1) * 0.56, 103.85 - si * 0.50, water_z - 2.4, sz_top, bevel=0.03)
+
+    # Stepped Istrian-stone water landings (`Riva`) on East & West quays for gondolier boarding!
+    for sgn, y_r0, y_r1 in ((1.0, -21.0, -11.0), (-1.0, -24.0, -15.5), (1.0, 22.0, 30.0)):
+        for si in range(4):
+            sz_top = quay_z - (si + 1) * 0.56
+            sx0 = sgn * (canal_hw - 0.15 - si * 0.52)
+            sx1 = sgn * (canal_hw - 0.15 - (si + 1) * 0.58)
+            g_quay.box(min(sx0, sx1), max(sx0, sx1), y_r0, y_r1, water_z - 2.4, sz_top, bevel=0.03)
+
+    # Geometric Venetian `listoni` cream Istrian-stone inlay strips framing Piazza San Lorenzo!
+    for ix in (-34.5, -24.8, -15.2):
+        g_quay.box(ix - 0.36, ix + 0.36, -14.0, 22.0, quay_z - 0.05, quay_z + 0.008, bevel=0.01)
+    for iy in (-12.5, -1.5, 9.5, 20.5):
+        g_quay.box(-35.0, -14.8, iy - 0.36, iy + 0.36, quay_z - 0.05, quay_z + 0.008, bevel=0.01)
+
+    ob_quay = g_quay.finalize(col_street)
+    if ob_quay is not None:
+        ob_quay["v4_support_role"] = "quay"
+
+    # 5. Ring-3 Distant Venetian Skyline Palazzi & Baroque Lagoon Dome (closing EVERY horizon sightline!)
+    g_far_t = arch_molded._BMGroup("Venetian_SkylineTerracotta", m_plaster_t)
+    g_far_o = arch_molded._BMGroup("Venetian_SkylineOchre", m_plaster_o)
+    g_far_c = arch_molded._BMGroup("Venetian_SkylineCream", m_plaster_c)
+    g_far_st = arch_molded._BMGroup("Venetian_SkylineStone", m_stone)
+    g_far_rf = arch_molded._BMGroup("Venetian_SkylineRoofs", m_roof)
+    g_far_wn = arch_molded._BMGroup("Venetian_SkylineWindows", m_win)
+
+    far_blocks = [
+        # Distant North Canal Closing Palazzi behind Campanile (Y = +154 .. +170, cleanly behind Campanile at Y=142!)
+        (-54, 154, 34, 20, 34, 0),
+        (-20, 160, 34, 20, 36, 2),
+        (28, 160, 34, 20, 36, 1),
+        (60, 152, 32, 20, 32, 0),
+        # Distant South Canal Closing Palazzi behind camera 01 (for water reflections & reverse shots!)
+        (-46, -86, 36, 22, 36, 1),
+        (-6, -94, 38, 22, 34, 2),
+        (36, -88, 36, 22, 38, 0),
+        (-74, 10, 24, 78, 36, 1),
+        (74, 10, 24, 78, 34, 0),
+    ]
+    for idx, (bx, by, bw, bd, bh, tone_k) in enumerate(far_blocks):
+        tgt = (g_far_t, g_far_o, g_far_c)[tone_k % 3]
+        tgt.box(bx - bw * 0.5, bx + bw * 0.5, by - bd * 0.5, by + bd * 0.5, quay_z, quay_z + bh)
+        g_far_st.box(bx - bw * 0.5 - 0.5, bx + bw * 0.5 + 0.5, by - bd * 0.5 - 0.5, by + bd * 0.5 + 0.5, quay_z + bh - 0.9, quay_z + bh + 0.4)
+        g_far_rf.box(bx - bw * 0.46, bx + bw * 0.46, by - bd * 0.46, by + bd * 0.46, quay_z + bh + 0.4, quay_z + bh + 2.8)
+        for fl in range(1, 3):
+            wz = quay_z + fl * 11.2 + 2.5
+            for wi in range(-2, 3):
+                if (idx * 5 + fl * 3 + wi) % 2 == 0:
+                    wx = bx + wi * (bw * 0.17)
+                    g_far_wn.box(wx - 1.1, wx + 1.1, by - bd * 0.5 - 0.14, by + bd * 0.5 + 0.14, wz, wz + 4.4)
+
+    # Distant Baroque Venetian Church Dome (Salute-inspired cupola rising left of the Campanile in twilight mist!)
+    dx_d, dy_d, dz_d = -36.0, 146.0, quay_z + 28.0
+    g_far_st.cyl_z(dx_d, dy_d, quay_z, dz_d, 13.5, segs=16)
+    g_far_st.lathe_z(
+        dx_d,
+        dy_d,
+        [
+            (13.2, dz_d),
+            (13.0, dz_d + 4.5),
+            (11.6, dz_d + 10.5),
+            (8.6, dz_d + 15.8),
+            (4.5, dz_d + 19.2),
+            (2.2, dz_d + 20.6),
+            (2.4, dz_d + 25.0),
+            (1.6, dz_d + 27.6),
+            (0.25, dz_d + 31.5),
+        ],
+        segs=16,
+    )
+
+    for grp in (g_far_t, g_far_o, g_far_c, g_far_st, g_far_rf, g_far_wn):
+        grp.finalize(col_arch)
+
+
+def _build_venetian_mooring_poles(poles_cfg: list[dict[str, Any]], mats: dict[str, Any], collection):
+    """Build iconic Venetian spiral-striped wooden mooring poles (`pali da casada`) rising out of the canal."""
+    import bmesh
+    import bpy
+    from mathutils import Matrix
+
+    if not poles_cfg:
+        return []
+
+    m_white = mats.get("venetian_istrian_stone") or mats["trim_cream"]
+    m_red = mats.get("crimson_velvet") or mats["awning_burg"]
+    m_gold = mats.get("brass") or mats.get("verdigris_bronze")
+    m_base = mats.get("gondola_mahogany") or mats["wood_dark"]
+
+    bm = bmesh.new()
+    used_mats = [m_base, m_white, m_red, m_gold]
+
+    for idx, p in enumerate(poles_cfg):
+        px, py = float(p["location"][0]), float(p["location"][1])
+        wz = float(p.get("water_z", 0.0))
+        top_z = float(p.get("top_z", 7.8))
+        rad = float(p.get("radius", 0.34))
+        tilt_x = math.radians(float(p.get("tilt_x", 1.2 if idx % 2 == 0 else -1.0)))
+        tilt_y = math.radians(float(p.get("tilt_y", -0.8 if idx % 3 == 0 else 1.1)))
+        xf = Matrix.Translation((px, py, wz)) @ Matrix.Rotation(tilt_x, 4, "X") @ Matrix.Rotation(tilt_y, 4, "Y")
+
+        # Wet timber lower shaft below/near waterline (`-3.2 .. +0.65`)
+        segs = 12
+        n_bands = 14
+        z_s0 = 0.60
+        z_s1 = top_z - 0.55
+
+        def _add_ring_tube(z0_l: float, z1_l: float, r0_l: float, r1_l: float, mat_idx: int, phase_twist: float = 0.0):
+            ring0 = []
+            ring1 = []
+            for s in range(segs):
+                a0 = 2.0 * math.pi * (s / segs) + phase_twist
+                a1 = 2.0 * math.pi * (s / segs) + phase_twist + 0.35
+                ring0.append(bm.verts.new(xf @ Matrix.Translation((math.cos(a0) * r0_l, math.sin(a0) * r0_l, z0_l)).to_translation()))
+                ring1.append(bm.verts.new(xf @ Matrix.Translation((math.cos(a1) * r1_l, math.sin(a1) * r1_l, z1_l)).to_translation()))
+            for s in range(segs):
+                sn = (s + 1) % segs
+                try:
+                    f = bm.faces.new((ring0[s], ring0[sn], ring1[sn], ring1[s]))
+                    f.material_index = mat_idx
+                    f.smooth = True
+                except ValueError:
+                    pass
+
+        _add_ring_tube(-3.2, z_s0, rad * 1.06, rad * 1.02, 0)
+        # Iconic helical Venetian candy-stripe bands (`crimson` & `ivory white`)
+        dz = (z_s1 - z_s0) / n_bands
+        for bi in range(n_bands):
+            zb0 = z_s0 + bi * dz
+            zb1 = zb0 + dz
+            r_b0 = rad * (1.02 - 0.10 * (bi / n_bands))
+            r_b1 = rad * (1.02 - 0.10 * ((bi + 1) / n_bands))
+            ring0 = []
+            ring1 = []
+            for s in range(segs):
+                a = 2.0 * math.pi * (s / segs)
+                ring0.append(bm.verts.new(xf @ Matrix.Translation((math.cos(a) * r_b0, math.sin(a) * r_b0, zb0)).to_translation()))
+                ring1.append(bm.verts.new(xf @ Matrix.Translation((math.cos(a) * r_b1, math.sin(a) * r_b1, zb1)).to_translation()))
+            for s in range(segs):
+                sn = (s + 1) % segs
+                # Diagonal helical stripe phase
+                stripe_idx = ((s + bi) // 2) % 2
+                mi = 2 if stripe_idx == 0 else 1
+                try:
+                    f = bm.faces.new((ring0[s], ring0[sn], ring1[sn], ring1[s]))
+                    f.material_index = mi
+                    f.smooth = True
+                except ValueError:
+                    pass
+
+        # Turned gilded finial knob crowning the pole!
+        fin_prof = [
+            (rad * 0.96, z_s1),
+            (rad * 1.16, z_s1 + 0.12),
+            (rad * 0.72, z_s1 + 0.24),
+            (rad * 1.18, z_s1 + 0.56),
+            (rad * 0.92, z_s1 + 0.84),
+            (rad * 0.20, z_s1 + 0.98),
+        ]
+        prev_r = None
+        for rf, zf in fin_prof:
+            cur_r = [
+                bm.verts.new(xf @ Matrix.Translation((math.cos(2.0 * math.pi * s / segs) * rf, math.sin(2.0 * math.pi * s / segs) * rf, zf)).to_translation())
+                for s in range(segs)
+            ]
+            if prev_r is not None:
+                for s in range(segs):
+                    sn = (s + 1) % segs
+                    try:
+                        f = bm.faces.new((prev_r[s], prev_r[sn], cur_r[sn], cur_r[s]))
+                        f.material_index = 3
+                        f.smooth = True
+                    except ValueError:
+                        pass
+            prev_r = cur_r
+
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    arch_molded._assign_box_uvs(bm)
+    me = bpy.data.meshes.new("Venetian_MooringPoles")
+    bm.to_mesh(me)
+    bm.free()
+    for m in used_mats:
+        me.materials.append(m)
+    ob = bpy.data.objects.new("Venetian_MooringPoles", me)
+    collection.objects.link(ob)
+    return [ob]
+
+
+def _build_venetian_quay_lamps(lamps_cfg: list[dict[str, Any]], mats: dict[str, Any], col_arch, col_lights):
+    """Build ornate classic cast-iron Venetian globe streetlamps along the piazza & canal quays."""
+    if not lamps_cfg:
+        return []
+
+    m_stone = mats.get("venetian_istrian_stone") or mats["curb"]
+    m_iron = mats["iron"]
+    m_glass = mats.get("venetian_lantern_glass") or mats["bulb"]
+
+    g_plinth = arch_molded._BMGroup("Venetian_QuayLampPlinths", m_stone)
+    g_iron = arch_molded._BMGroup("Venetian_QuayLampIron", m_iron)
+    g_glass = arch_molded._BMGroup("Venetian_QuayLampGlass", m_glass)
+    lights = []
+
+    for idx, lp in enumerate(lamps_cfg):
+        lx, ly, lz = float(lp["location"][0]), float(lp["location"][1]), float(lp["location"][2])
+        h = float(lp.get("height", 11.4))
+        # Carved octagonal Istrian stone plinth + fluted cast-iron column
+        g_plinth.cyl_z(lx, ly, lz - 0.04, lz + 1.05, 0.56, segs=8)
+        g_plinth.cyl_z(lx, ly, lz + 1.02, lz + 1.24, 0.44, segs=8)
+        g_iron.lathe_z(
+            lx,
+            ly,
+            [
+                (0.38, lz + 1.22),
+                (0.24, lz + 2.0),
+                (0.16, lz + 3.2),
+                (0.11, lz + h - 2.6),
+                (0.20, lz + h - 2.2),
+                (0.14, lz + h - 1.9),
+            ],
+            segs=10,
+        )
+        # Ornate globe lantern head via arch_molded helper (or inline fallback)
+        if hasattr(arch_molded, "_add_venetian_globe_lantern"):
+            gx, gy, gz = arch_molded._add_venetian_globe_lantern(g_iron, g_glass, lx, ly, lz + h - 2.0, scale=1.08, hanging=False)
+        else:
+            gx, gy, gz = lx, ly, lz + h - 0.8
+            g_glass.cyl_z(lx, ly, gz - 0.55, gz + 0.55, 0.44, segs=12)
+
+        if lp.get("emit_light", True):
+            lights.append(
+                _add_point_light(
+                    f"Venetian_QuayLampLt_{idx}",
+                    (gx, gy, gz - 0.15),
+                    energy=float(lp.get("energy", 340.0)),
+                    color=(1.0, 0.74, 0.36),
+                    radius=0.55,
+                    collection=col_lights,
+                )
+            )
+
+    created = []
+    for grp in (g_plinth, g_iron, g_glass):
+        ob = grp.finalize(col_arch)
+        if ob is not None:
+            created.append(ob)
+    created.extend(lights)
+    return created
+
+
 def _build_procedural_prop(p_cfg: dict[str, Any], mats: dict[str, Any], collection):
     """Build crisp procedural interior/cafe storytelling props (`proc:*`) with local bottom at Z=0.
 
@@ -1254,6 +1607,91 @@ def _build_procedural_prop(p_cfg: dict[str, Any], mats: dict[str, Any], collecti
         # Two tiny ochoko cups
         for cx_c, cy_c in ((0.22, -0.11), (0.24, 0.13)):
             _add_cyl(cx_c, cy_c, 0.06, 0.26, 0.075, 0.105, m_cer, segs=16)
+
+    elif kind == "venetian_menu_easel":
+        # Dark walnut & brass A-frame Venetian cafe menu chalkboard displaying `chalkboard_san_lorenzo.png`!
+        h = float(p_cfg.get("height", 3.6))
+        w = h * 0.56
+        m_fr = mats.get("gondola_mahogany") or mats["wood_dark"]
+        m_br = mats["brass"]
+        m_slate = mats.get("chalkboard_san_lorenzo") or mats.get("chalk_mat") or mats["iron"]
+        tilt = math.radians(11.0)
+        # Front & back angled A-frame stiles
+        for side_s in (-1.0, 1.0):
+            # Front leg (sloping back from y=-0.42 at z=0 to y=-0.04 at z=h)
+            _add_box(side_s * (w * 0.46) - 0.07, side_s * (w * 0.46) + 0.07, -0.44, -0.30, 0.0, h * 0.96, m_fr, bevel=0.01)
+            # Rear leg angled back
+            _add_box(side_s * (w * 0.46) - 0.07, side_s * (w * 0.46) + 0.07, 0.26, 0.40, 0.0, h * 0.94, m_fr, bevel=0.01)
+            # Brass side stay bar
+            _add_box(side_s * (w * 0.46) - 0.02, side_s * (w * 0.46) + 0.02, -0.34, 0.30, h * 0.34, h * 0.39, m_br)
+        # Top cap rail & bottom slate rail
+        _add_box(-w * 0.52, w * 0.52, -0.45, 0.41, h * 0.92, h, m_fr, bevel=0.015)
+        _add_box(-w * 0.50, w * 0.50, -0.46, -0.26, h * 0.18, h * 0.26, m_fr, bevel=0.012)
+        # Recessed wooden backing board
+        _add_box(-w * 0.46, w * 0.46, -0.40, -0.28, h * 0.24, h * 0.93, m_fr, bevel=0.008)
+        # Finish mesh with dedicated textured UV quad facing -Y for crisp readable Italian menu!
+        bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+        arch_molded._assign_box_uvs(bm)
+        # Add clean UV-mapped front slate face at y = -0.415
+        uv_layer = bm.loops.layers.uv.verify()
+        mi_sl = _mat_idx(m_slate)
+        v0 = bm.verts.new((-w * 0.41, -0.415, h * 0.27))
+        v1 = bm.verts.new((w * 0.41, -0.415, h * 0.27))
+        v2 = bm.verts.new((w * 0.41, -0.415, h * 0.90))
+        v3 = bm.verts.new((-w * 0.41, -0.415, h * 0.90))
+        f_sl = bm.faces.new((v0, v1, v2, v3))
+        f_sl.material_index = mi_sl
+        for lp, uv_c in zip(f_sl.loops, ((0.0, 0.0), (1.0, 0.0), (1.0, 1.0), (0.0, 1.0))):
+            lp[uv_layer].uv = uv_c
+        me = bpy.data.meshes.new(name)
+        bm.to_mesh(me)
+        bm.free()
+        me.update()
+        for m in used_mats:
+            me.materials.append(m)
+        ob = bpy.data.objects.new(name, me)
+        ob.location = loc
+        ob.rotation_euler = (0.0, 0.0, math.radians(yaw_deg))
+        collection.objects.link(ob)
+        return ob
+
+    elif kind == "spritz_glass":
+        # Venetian Aperol Spritz stemmed wine glass with translucent ruby-orange Aperol liquid (zero emission)!
+        h = float(p_cfg.get("height", 0.62))
+        m_gl = mats["glass"]
+        m_spritz = bpy.data.materials.get("v4_aperol_spritz_liquid")
+        if m_spritz is None:
+            m_spritz = bpy.data.materials.new("v4_aperol_spritz_liquid")
+            m_spritz.use_nodes = True
+            bsdf = m_spritz.node_tree.nodes.get("Principled BSDF")
+            if bsdf is not None:
+                bsdf.inputs["Base Color"].default_value = (0.95, 0.26, 0.04, 1.0)
+                bsdf.inputs["Roughness"].default_value = 0.04
+                if "IOR" in bsdf.inputs:
+                    bsdf.inputs["IOR"].default_value = 1.34
+                if "Transmission Weight" in bsdf.inputs:
+                    bsdf.inputs["Transmission Weight"].default_value = 0.65
+                if "Coat Weight" in bsdf.inputs:
+                    bsdf.inputs["Coat Weight"].default_value = 0.45
+                if "Emission Strength" in bsdf.inputs:
+                    bsdf.inputs["Emission Strength"].default_value = 0.0
+        _add_cyl(0.0, 0.0, 0.0, 0.025, 0.14, 0.13, m_gl, segs=18)
+        _add_cyl(0.0, 0.0, 0.02, h * 0.44, 0.022, 0.020, m_gl, segs=12)
+        _add_cyl(0.0, 0.0, h * 0.42, h * 0.68, 0.04, 0.16, m_gl, segs=18)
+        _add_cyl(0.0, 0.0, h * 0.68, h, 0.16, 0.135, m_gl, segs=18)
+        _add_cyl(0.0, 0.0, h * 0.48, h * 0.84, 0.06, 0.138, m_spritz, segs=16)
+
+    elif kind == "espresso_cup":
+        # Italian white porcelain espresso demitasse cup on fluted saucer with brass demitasse spoon!
+        h = float(p_cfg.get("height", 0.34))
+        m_porc = mats["trim_cream"]
+        _add_cyl(0.0, 0.0, 0.0, 0.04, 0.18, 0.24, m_porc, segs=20)
+        _add_cyl(0.0, 0.0, 0.035, h * 0.35, 0.085, 0.115, m_porc, segs=18)
+        _add_cyl(0.0, 0.0, h * 0.35, h, 0.115, 0.145, m_porc, segs=18)
+        _add_cyl(0.0, 0.0, h * 0.82, h * 0.88, 0.125, 0.125, mats["wood_dark"], segs=16)
+        _add_box(0.12, 0.22, -0.025, 0.025, h * 0.34, h * 0.82, m_porc, bevel=0.01)
+        _add_box(-0.20, 0.22, 0.14, 0.18, 0.038, 0.055, mats["brass"], bevel=0.005, rot_z=18.0)
+
     else:
         return None
 
@@ -1436,7 +1874,7 @@ def build_and_render_scene(spec: dict[str, Any]) -> dict[str, Any]:
         "bulb": env_materials.build_emissive_filament_material("v4_edison_warm", (1.0, 0.72, 0.34), strength=16.0),
     }
 
-    # Register multi-biome PBR roles & coastal/twilight shaders when available in env_materials
+    # Register multi-biome PBR roles & coastal/twilight/venetian shaders when available in env_materials
     v4_roles = getattr(env_materials, "V4_TEXTURE_ROLES", {})
     for m_key, m_name, m_role in (
         ("travertine", "v4_travertine_stone", "travertine_stone"),
@@ -1447,6 +1885,18 @@ def build_and_render_scene(spec: dict[str, Any]) -> dict[str, Any]:
         ("wet_alley_cobble", "v4_wet_alley_cobble", "wet_alley_cobble"),
         ("bronze", "v4_bronze_arch", "bronze_arch"),
         ("shoji", "v4_shoji_screen_warm", "shoji_screen_warm"),
+        ("istrian", "v4_venetian_istrian_stone", "venetian_istrian_stone"),
+        ("terracotta", "v4_venetian_terracotta_plaster", "venetian_terracotta_plaster"),
+        ("ochre", "v4_venetian_ochre_plaster", "venetian_ochre_plaster"),
+        ("cream", "v4_venetian_cream_plaster", "venetian_cream_plaster"),
+        ("marble_floor", "v4_carrara_marble_check", "carrara_marble_check"),
+        ("piazza_pavers", "v4_venetian_piazza_pavers", "venetian_piazza_pavers"),
+        ("verdigris_bronze", "v4_verdigris_bronze", "verdigris_bronze"),
+        ("gondola_mahogany", "v4_gondola_mahogany", "gondola_mahogany"),
+        ("crimson_velvet", "v4_crimson_velvet", "crimson_velvet"),
+        ("terracotta_roof", "v4_terracotta_roof_tile", "terracotta_roof_tile"),
+        ("lantern_glass", "v4_venetian_lantern_glass", "venetian_lantern_glass"),
+        ("venetian_window_warm", "v4_venetian_window_warm", "venetian_window_warm"),
     ):
         if m_role in v4_roles:
             built = env_materials.build_v4_material(m_name, m_role, style_mode=style_mode)
@@ -1458,6 +1908,15 @@ def build_and_render_scene(spec: dict[str, Any]) -> dict[str, Any]:
             style_mode=style_mode,
             shoreline_y=float(spec.get("shoreline_y", -27.5)),
         )
+    if hasattr(env_materials, "build_venetian_canal_water"):
+        canal_mat = env_materials.build_venetian_canal_water(
+            "v4_venetian_canal",
+            style_mode=style_mode,
+            canal_half_width=float(spec.get("canal_half_width", 13.0)),
+        )
+        mats["venetian_canal"] = canal_mat
+        mats["v4_venetian_canal"] = canal_mat
+        mats["canal_water"] = canal_mat
     if hasattr(env_materials, "build_emissive_lantern_material"):
         l_img = gfx_paths.get("lantern_kanji") if isinstance(gfx_paths, dict) else None
         mats["lantern_warm"] = env_materials.build_emissive_lantern_material(
@@ -1488,12 +1947,29 @@ def build_and_render_scene(spec: dict[str, Any]) -> dict[str, Any]:
             "v4_noren_kurogane", gfx_paths["noren_kurogane"], roughness=0.84
         )
         gfx_mats["noren_mat"] = gfx_mats["noren_kurogane"]
+    if gfx_paths.get("sign_san_lorenzo") and os.path.isfile(gfx_paths["sign_san_lorenzo"]):
+        gfx_mats["sign_san_lorenzo"] = env_materials.build_image_material(
+            "v4_sign_san_lorenzo", gfx_paths["sign_san_lorenzo"], roughness=0.24, emit_strength=0.35
+        )
+    if gfx_paths.get("chalkboard_san_lorenzo") and os.path.isfile(gfx_paths["chalkboard_san_lorenzo"]):
+        gfx_mats["chalkboard_san_lorenzo"] = env_materials.build_image_material(
+            "v4_chalkboard_san_lorenzo", gfx_paths["chalkboard_san_lorenzo"], roughness=0.76
+        )
+        mats["chalkboard_san_lorenzo"] = gfx_mats["chalkboard_san_lorenzo"]
+    if gfx_paths.get("chalkboard_kurogane") and os.path.isfile(gfx_paths["chalkboard_kurogane"]):
+        gfx_mats["chalkboard_kurogane"] = env_materials.build_image_material(
+            "v4_chalkboard_kurogane", gfx_paths["chalkboard_kurogane"], roughness=0.76
+        )
+        mats["chalkboard_kurogane"] = gfx_mats["chalkboard_kurogane"]
+    mats["chalk_mat"] = gfx_mats["chalk_mat"]
 
     # 1. Multi-Biome Sculpted Ground & Horizon Framing!
     if ground_mode == "coastal_waterfront":
         _build_coastal_waterfront_ground(mats, col_street, col_arch, spec)
     elif ground_mode == "twilight_alley":
         _build_twilight_alley_ground(mats, col_street, col_arch, spec)
+    elif ground_mode == "venetian_canal":
+        _build_venetian_canal_ground(mats, col_street, col_arch, spec)
     else:
         _build_sculpted_street_and_alley(mats, col_street)
         _build_distant_skyline_ring(mats, col_arch)
@@ -1555,6 +2031,36 @@ def build_and_render_scene(spec: dict[str, Any]) -> dict[str, Any]:
                             radius=0.55,
                             collection=col_lights,
                         )
+        elif b_style == "venetian_palazzo" and hasattr(arch_molded, "build_venetian_palazzo"):
+            bmats.update(gfx_mats)
+            if "sign_san_lorenzo" in gfx_mats:
+                bmats["sign_mat"] = gfx_mats["sign_san_lorenzo"]
+            meta = arch_molded.build_venetian_palazzo(
+                name=b_cfg["name"],
+                center=tuple(b_cfg.get("location", (0.0, 0.0, 2.60))),
+                width=float(b_cfg.get("width", 36.0)),
+                depth=float(b_cfg.get("depth", 20.0)),
+                floors=int(b_cfg.get("floors", 2)),
+                floor_h=float(b_cfg.get("floor_height", 13.0)),
+                mats=bmats,
+                collection=col_arch,
+                hero_detail=bool(b_cfg.get("hero_detail", True)),
+                facing=str(b_cfg.get("facing") or "front"),
+                spec=b_cfg,
+            )
+            if b_cfg.get("emit_lantern_lights", True):
+                for li, lp in enumerate(meta.get("lantern_positions") or []):
+                    wpos = lp.get("world")
+                    if wpos:
+                        is_chand = str(lp.get("zone") or "") == "chandelier"
+                        _add_point_light(
+                            f"{b_cfg['name']}_LanternLt_{li}",
+                            (float(wpos[0]), float(wpos[1]), float(wpos[2]) - (0.35 if is_chand else 0.45)),
+                            energy=float(b_cfg.get("chandelier_energy", 620.0) if is_chand else b_cfg.get("lantern_energy", 290.0)),
+                            color=(1.0, 0.78, 0.46) if is_chand else (1.0, 0.72, 0.36),
+                            radius=0.75 if is_chand else 0.55,
+                            collection=col_lights,
+                        )
         else:
             meta = arch_molded.build_molded_building(
                 name=b_cfg["name"],
@@ -1567,6 +2073,80 @@ def build_and_render_scene(spec: dict[str, Any]) -> dict[str, Any]:
                 hero_detail=bool(b_cfg.get("hero_detail", False)),
             )
         buildings_meta[b_cfg["name"]] = meta
+
+    # 2b. Optional Venetian Architectural Landmarks (Curved Bridges, Fountains, Gondolas, Campaniles, Mooring Poles, Quay Lamps)
+    for br_cfg in spec.get("bridges") or []:
+        if hasattr(arch_molded, "build_venetian_bridge"):
+            br_meta = arch_molded.build_venetian_bridge(
+                name=br_cfg["name"],
+                center=tuple(br_cfg.get("location", (0.0, 0.0, 0.0))),
+                span_x=float(br_cfg.get("span_x", 26.4)),
+                width_y=float(br_cfg.get("width_y", 9.6)),
+                water_z=float(br_cfg.get("water_z", 0.0)),
+                quay_z=float(br_cfg.get("quay_z", 2.60)),
+                arch_rise=float(br_cfg.get("arch_rise", 5.2)),
+                mats=mats,
+                collection=col_arch,
+            )
+            if br_cfg.get("emit_lantern_lights", True):
+                for li, lp in enumerate(br_meta.get("lantern_positions") or []):
+                    wpos = lp.get("world")
+                    if wpos:
+                        _add_point_light(
+                            f"{br_cfg['name']}_LanternLt_{li}",
+                            (float(wpos[0]), float(wpos[1]), float(wpos[2]) + 0.05),
+                            energy=float(br_cfg.get("lantern_energy", 340.0)),
+                            color=(1.0, 0.74, 0.36),
+                            radius=0.55,
+                            collection=col_lights,
+                        )
+    for ft_cfg in spec.get("fountains") or []:
+        if hasattr(arch_molded, "build_venetian_fountain"):
+            arch_molded.build_venetian_fountain(
+                name=ft_cfg["name"],
+                center=tuple(ft_cfg["location"]),
+                radius=float(ft_cfg.get("radius", 4.5)),
+                base_z=float(ft_cfg.get("base_z", ft_cfg["location"][2])),
+                mats=mats,
+                collection=col_arch,
+            )
+    for gn_cfg in spec.get("gondolas") or []:
+        if hasattr(arch_molded, "build_venetian_gondola"):
+            arch_molded.build_venetian_gondola(
+                name=gn_cfg["name"],
+                center=tuple(gn_cfg["location"]),
+                yaw_deg=float(gn_cfg.get("yaw", 0.0)),
+                water_z=float(gn_cfg.get("water_z", 0.0)),
+                mats=mats,
+                collection=col_props,
+            )
+            if gn_cfg.get("emit_lantern_light", True):
+                yaw_r = math.radians(float(gn_cfg.get("yaw", 0.0)))
+                gx = float(gn_cfg["location"][0]) - math.sin(yaw_r) * 6.2
+                gy = float(gn_cfg["location"][1]) + math.cos(yaw_r) * 6.2
+                _add_point_light(
+                    f"{gn_cfg['name']}_BowLt",
+                    (gx, gy, float(gn_cfg.get("water_z", 0.0)) + 2.35),
+                    energy=float(gn_cfg.get("lantern_energy", 120.0)),
+                    color=(1.0, 0.72, 0.34),
+                    radius=0.35,
+                    collection=col_lights,
+                )
+    for cp_cfg in spec.get("campaniles") or []:
+        if hasattr(arch_molded, "build_venetian_campanile"):
+            arch_molded.build_venetian_campanile(
+                name=cp_cfg["name"],
+                center=tuple(cp_cfg["location"]),
+                width=float(cp_cfg.get("width", 15.0)),
+                height=float(cp_cfg.get("height", 104.0)),
+                base_z=float(cp_cfg.get("base_z", cp_cfg["location"][2])),
+                mats=mats,
+                collection=col_arch,
+            )
+    if spec.get("mooring_poles"):
+        _build_venetian_mooring_poles(spec["mooring_poles"], mats, col_street)
+    if spec.get("quay_lamps"):
+        _build_venetian_quay_lamps(spec["quay_lamps"], mats, col_arch, col_lights)
 
     # 3. Overhead Catenary Warm Edison String Lights OR Twilight Paper Lantern Strings!
     for sl in spec.get("string_lights") or []:
@@ -1631,6 +2211,17 @@ def build_and_render_scene(spec: dict[str, Any]) -> dict[str, Any]:
                 add_planter=bool(t_cfg.get("add_planter", True)),
                 style_mode=style_mode,
             )
+        elif t_kind == "olive" and hasattr(foliage_gn, "build_olive_tree"):
+            foliage_gn.build_olive_tree(
+                name=t_cfg["name"],
+                origin=tuple(t_cfg["location"]),
+                height=float(t_cfg.get("height", 10.5)),
+                collection=col_foliage,
+                urn_mat=mats.get("venetian_istrian_stone") or mats.get("travertine") or mats["curb"],
+                seed=int(t_cfg.get("seed", 41)),
+                add_planter=bool(t_cfg.get("add_planter", True)),
+                style_mode=style_mode,
+            )
         else:
             t_kwargs: dict[str, Any] = {
                 "name": t_cfg["name"],
@@ -1667,6 +2258,18 @@ def build_and_render_scene(spec: dict[str, Any]) -> dict[str, Any]:
         if "bark_mat" in ivy_sig:
             iv_kwargs["bark_mat"] = bark_mat
         foliage_gn.scatter_wall_ivy(**iv_kwargs)
+
+    if spec.get("balcony_flowers") and hasattr(foliage_gn, "build_balcony_flowers"):
+        for bf in spec["balcony_flowers"]:
+            foliage_gn.build_balcony_flowers(
+                name=bf["name"],
+                origin=tuple(bf["location"]),
+                length=float(bf.get("length", 4.6)),
+                facing_normal=tuple(bf.get("normal", (1.0, 0.0, 0.0))),
+                collection=col_foliage,
+                seed=int(bf.get("seed", 53)),
+                style_mode=style_mode,
+            )
 
     if spec.get("curb_foliage") and hasattr(foliage_gn, "scatter_curb_weeds_and_leaves"):
         foliage_gn.scatter_curb_weeds_and_leaves(
@@ -1736,7 +2339,7 @@ def build_and_render_scene(spec: dict[str, Any]) -> dict[str, Any]:
     # 6b. Automated Blender BVH Contact Grounding & Scene Contact Audit (`placement_audit.py`)!
     bvh_cache = placement_audit.BVHCache()
     scene_mesh_objs = list(col_arch.objects) + list(col_street.objects) + list(col_props.objects)
-    support_prop_objs = [e["obj"] for e in prop_entries if e["mount"] not in ("wall", "ceiling", "inset")]
+    support_prop_objs = [e["obj"] for e in prop_entries if e["mount"] not in ("wall", "ceiling", "inset", "water")]
     support_objs, wall_objs = placement_audit.classify_scene_objects(scene_mesh_objs, prop_objs=support_prop_objs)
 
     # First snap architectural built-in bookcases cleanly onto floor & clear of walls so stocked items land on them!
@@ -1759,7 +2362,7 @@ def build_and_render_scene(spec: dict[str, Any]) -> dict[str, Any]:
         cfg = entry["cfg"]
         snap_to = str(cfg.get("snap_to") or "").strip().lower()
         mount = entry["mount"]
-        if snap_to == "none" or mount == "ceiling":
+        if snap_to == "none" or mount in ("ceiling", "water"):
             continue
         if snap_to == "wall" or (mount == "wall" and entry["wall_snap_axis"]):
             if entry["wall_snap_axis"]:

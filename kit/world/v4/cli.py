@@ -73,6 +73,7 @@ def build_parser() -> argparse.ArgumentParser:
     pc.add_argument("--bar", type=float, default=8.0)
     pc.add_argument("--contact-audit", default=None, help="Optional path to contact_audit.json (auto-discovered if omitted)")
     pc.add_argument("--ref", default=None, help="Optional concept image path or prompt text for SigLIP2 alignment scoring")
+    pc.add_argument("--concept", default=None, help="Optional FLUX.2 concept PNG path for SigLIP2 alignment scoring (alias for --ref)")
     pc.add_argument("--out", default=None)
 
     pe = sub.add_parser("export-roblox", help="Export World v4 .blend to Roblox Studio MeshParts + POIs")
@@ -259,12 +260,13 @@ def main(argv: list[str] | None = None) -> int:
         return 1
 
     if args.cmd == "critique":
+        ref_arg = args.concept or args.ref
         return visual_critic.main(
             list(args.images)
             + (["--no-vlm"] if args.no_vlm else [])
             + ["--bar", str(args.bar)]
             + (["--contact-audit", args.contact_audit] if args.contact_audit else [])
-            + (["--ref", args.ref] if args.ref else [])
+            + (["--ref", ref_arg] if ref_arg else [])
             + (["--out", args.out] if args.out else [])
         )
 
