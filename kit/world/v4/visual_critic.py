@@ -74,31 +74,35 @@ Return ONLY valid JSON with these exact top-level keys (keep `"overall"` at top 
 {"scores": {"architectural_detail": <float>, ...}, "overall": <float 0-10>, "defects": [], "micro_defects": [], "fix_tickets": []}"""
 
 
-FORENSIC_CLOSEUP_PROMPT = """You are a strict, fair AAA Technical Art & Forensic QA Inspector examining a MACRO CLOSE-UP audit render.
-This shot exists to verify physical micro-detail quality up close — report real visible flaws precisely, and NEVER fabricate defects for objects that are not in this frame.
+FORENSIC_CLOSEUP_PROMPT = """You are a brutally strict AAA Film & Game-Prop Technical Art Director / Forensic QA Inspector (Naughty Dog / Rockstar / Unreal Engine 5 hero-prop inspection standard) examining a MACRO CLOSE-UP audit render.
+This shot exists to catch close-up geometric, contact, and mesh-craftsmanship defects that ruin photorealism up close. Be skeptical and honest: typical good game renders score 7.0-8.8; reserve 9.5-10.0 ONLY for flawless film-VFX craft indistinguishable from a real photograph.
 
 STRICT FRAME-SCOPING RULE (MANDATORY):
 - Inspect ONLY the objects, surfaces, and joints visibly shown inside THIS close-up frame.
-- Do NOT mention or penalize out-of-frame items (e.g. do not mention trees on an indoor shelf close-up, or shelves on a sidewalk curb close-up).
-- Only report concrete defects you directly see in THIS image; if the close-up is physically clean, return empty `defects`/`micro_defects`/`fix_tickets` lists.
+- Do NOT mention or penalize out-of-frame items (e.g. do not mention trees on an indoor shelf close-up, or shelves on a canal/sidewalk close-up).
+- Only report defects you directly observe on specific visible objects in THIS image.
 
-INSPECT VISIBLE ELEMENTS CAREFULLY FOR:
-1. Contact grounding: do visible props sit dead-flush on shelves, tabletops, floors, or ground with zero sinking/phasing and zero hovering air gaps?
-2. Attachment & hardware joints: do visible brackets, struts, rosettes, wall mounts, frames, or trim meet their supporting walls cleanly with zero floating gaps, piercing, or awkward seams?
-3. Botanical & tree-pit grounding (ONLY if a tree/plant is visible): does a tree base flare naturally into a recessed stone curb + soil/grate pit, with crisp leaf and vine detail?
-4. Clearance & orientation: are visible frames forward-facing with clear glass, and do adjacent props/hardware clear each other cleanly?
-5. Close-up material & shading fidelity: check for crisp PBR detail, clean UVs, natural contact shadows, and zero z-fighting or lighting glitches.
+MANDATORY AAA CLOSE-UP DEFECT CAP (`overall <= 6.5`):
+You MUST deduct heavy points (`overall <= 6.5`) and report concrete `defects`, `micro_defects`, and `fix_tickets` whenever ANY visible close-up object exhibits:
+1. Internal sub-part pass-through / hull clipping: flat deck boards, shelves, stairs, planks, or brackets visibly jutting out or poking through curved walls, boat hulls, trim, or enclosing shells.
+2. Crude blocky primitive craftsmanship: sharp un-beveled cubes or rigid boxy blocks used for soft cushions, upholstery, seats, or organic furniture, OR chunky faceted angular sticks/rods used where smooth curved metalwork, armrests, handles, or scrollwork belong.
+3. Disconnected joints or floating bases: lantern, lamp, statue, vase, mug, or fixture bases not sitting dead-flush on their pedestal, deck, shelf, or wall (visible air gap, sinking/phasing, or open seam crack).
 
-Score each VISIBLE forensic dimension from 0.0 to 10.0 (omit or set `null` if not applicable to this frame):
-1. contact_grounding (zero phasing/sinking, zero floating air gaps on visible supports)
-2. hardware_craftsmanship (clean structural joints, brackets, struts, hinges, trim, zero piercing)
-3. clipping_and_orientation (zero visible prop/wall/foliage overlap, proper orientation)
-4. micro_material_fidelity (crisp PBR normal/roughness breakup up close)
-5. lighting_and_shading (clean contact shadows, natural reflections, zero z-fighting or lighting glitches)
-6. overall_realism (does this close-up pass AAA production inspection based strictly on what is visible?)
+CALIBRATION STEP (OUTPUT IN THIS EXACT KEY ORDER so you inspect BEFORE scoring):
+1. `visible_objects`: list the 3-6 main objects actually visible in THIS close-up.
+2. `observations`: 2-4 blunt sentences describing the actual geometry, edge smoothness, sub-part intersections, and contact seams you see on those visible objects (note any flat boards poking through curved sides, sharp boxy cushions, faceted sticks, or gaps).
+3. `defects` / `micro_defects` / `fix_tickets`: list every concrete flaw observed in `observations` (empty list only if `observations` found zero flaws).
+4. `scores` (0.0-10.0 per VISIBLE dimension; omit/null if not in frame):
+   - `contact_grounding` (zero pass-through/hull clipping, zero phasing/sinking, zero floating bases/gaps)
+   - `mesh_craftsmanship` (AAA sculpted curves, bevels, plush cushions, smooth metalwork — zero blocky cubes or faceted sticks)
+   - `hardware_craftsmanship` (clean structural joints, brackets, struts, hinges, trim, zero piercing or open cracks)
+   - `clipping_and_orientation` (zero visible prop/wall/hull/foliage overlap, proper orientation)
+   - `micro_material_fidelity` (crisp PBR normal/roughness breakup up close)
+   - `lighting_and_shading` (clean contact shadows, natural reflections, zero z-fighting or lighting glitches)
+5. `overall` (float 0.0-10.0 at top level; MUST be <= 6.5 if ANY defect from 1-3 above was observed).
 
-Return ONLY valid JSON with these exact top-level keys (keep `"overall"` at top level):
-{"scores": {"contact_grounding": <float>, ...}, "overall": <float 0-10>, "defects": [], "micro_defects": [], "fix_tickets": []}"""
+Return ONLY valid JSON in this exact key order:
+{"visible_objects": ["..."], "observations": "...", "defects": ["..."], "micro_defects": ["..."], "fix_tickets": ["..."], "scores": {"contact_grounding": <float>, "mesh_craftsmanship": <float>, "hardware_craftsmanship": <float>, "clipping_and_orientation": <float>, "micro_material_fidelity": <float>, "lighting_and_shading": <float>}, "overall": <float 0-10>}"""
 
 
 _QWEN_RUNNER = r'''
@@ -777,7 +781,9 @@ def critique_render(
         vlm_defects = [str(d) for d in (vlm_parsed.get("defects") or [])]
         vlm_micro = [str(d) for d in (vlm_parsed.get("micro_defects") or [])]
         vlm_tickets = [str(t) for t in (vlm_parsed.get("fix_tickets") or [])]
-        return {
+        vlm_obs = str(vlm_parsed.get("observations") or "").strip()
+        vlm_vis = [str(o) for o in (vlm_parsed.get("visible_objects") or []) if str(o).strip()]
+        out_rec: dict[str, Any] = {
             "status": status,
             "passed": passed,
             "blocked_by_contact_audit": blocked_by_contact,
@@ -795,6 +801,11 @@ def critique_render(
             "contact_audit": contact_eval,
             "metrics": metrics,
         }
+        if vlm_vis:
+            out_rec["visible_objects"] = vlm_vis
+        if vlm_obs:
+            out_rec["observations"] = vlm_obs
+        return out_rec
 
     return {
         "status": "fail" if blocked_by_contact else "metrics_only",

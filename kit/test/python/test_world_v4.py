@@ -677,5 +677,194 @@ print("VENETIAN_WATER_MOUNT_OK")
     assert "VENETIAN_WATER_MOUNT_OK" in proc.stdout
 
 
+def test_hull_containment_and_hero_craft_helpers(tmp_path):
+    # Pure-Python PCA frame & mesh craft telemetry checks
+    (_, ax_l, ax_t) = PA.compute_horizontal_pca_frame([(-5.0, 0.0), (5.0, 0.0), (0.0, -1.0), (0.0, 1.0)])
+    assert abs(abs(ax_l[0]) - 1.0) < 1e-6 and abs(abs(ax_t[1]) - 1.0) < 1e-6
+
+    boxy = PA.evaluate_mesh_craft_telemetry("CubeBench", verts=8, polys=6, tris=12, smooth_polys=0, axis_aligned_ratio=1.0)
+    assert boxy["boxy_primitive_warning"] is True and boxy["has_smooth_shading"] is False
+    sculpted = PA.evaluate_mesh_craft_telemetry("TuftedChair", verts=240, polys=220, tris=440, smooth_polys=220, axis_aligned_ratio=0.1)
+    assert sculpted["boxy_primitive_warning"] is False and sculpted["has_smooth_shading"] is True
+
+    # Headless Blender synthetic test: curved tapered hull catches poking flat foredeck & passes conforming deck
+    blender = P.find_blender()
+    assert blender
+    script = tmp_path / "run_hull_containment_synthetic.py"
+    script.write_text(
+        f"""
+import math, sys, bpy, bmesh
+from mathutils import Matrix
+
+sys.path.insert(0, {V4_DIR!r})
+import placement_audit as PA
+
+bpy.ops.wm.read_factory_settings(use_empty=True)
+col = bpy.context.scene.collection
+
+# Build a yaw-rotated tapered curved boat hull (L=16, max half-beam=1.5)
+bm = bmesh.new()
+rings = []
+for i in range(17):
+    u = -1.0 + 2.0 * (i / 16.0)
+    y = u * 8.0
+    b = max(0.08, 1.5 * math.sin(math.pi * (i / 16.0)) ** 0.8)
+    pts = [(-b, y, 1.2), (-b * 0.6, y, 0.2), (0.0, y, 0.0), (b * 0.6, y, 0.2), (b, y, 1.2)]
+    rings.append([bm.verts.new(p) for p in pts])
+for r0, r1 in zip(rings[:-1], rings[1:]):
+    for k in range(4):
+        bm.faces.new((r0[k], r1[k], r1[k + 1], r0[k + 1]))
+me = bpy.data.meshes.new("CurvedHull")
+bm.to_mesh(me)
+bm.free()
+hull = bpy.data.objects.new("CurvedHull", me)
+hull.rotation_euler = (0.0, 0.0, math.radians(33.0))
+col.objects.link(hull)
+
+def make_local_box(name, x0, x1, y0, y1, z0, z1):
+    b2 = bmesh.new()
+    m = Matrix.Translation((0.5 * (x0 + x1), 0.5 * (y0 + y1), 0.5 * (z0 + z1))) @ Matrix.Diagonal((x1 - x0, y1 - y0, z1 - z0, 1.0))
+    bmesh.ops.create_cube(b2, size=1.0, matrix=m)
+    m2 = bpy.data.meshes.new(name)
+    b2.to_mesh(m2)
+    b2.free()
+    o = bpy.data.objects.new(name, m2)
+    o.rotation_euler = hull.rotation_euler
+    col.objects.link(o)
+    return o
+
+# Flat wide foredeck poking outside the tapered bow (at y=6.0 hull half-beam is ~0.69, deck is ±1.10!)
+poking_deck = make_local_box("PokingForedeck", -1.10, 1.10, 3.0, 6.0, 0.85, 0.95)
+# Conforming narrow deck well inside the hull
+clean_deck = make_local_box("CleanMidDeck", -0.75, 0.75, -2.0, 2.0, 0.45, 0.55)
+
+res_bad = PA.audit_hull_containment(hull, [poking_deck], tolerance=0.02)
+assert res_bad["passed"] is False and res_bad["violation_count"] == 1
+assert res_bad["max_overshoot"] > 0.30, f"Expected overshoot > 0.30, got {{res_bad}}"
+
+res_ok = PA.audit_hull_containment(hull, [clean_deck], tolerance=0.02)
+assert res_ok["passed"] is True and res_ok["violation_count"] == 0, f"Expected clean pass, got {{res_ok}}"
+
+# Hero mesh craft: 8-vert cube triggers boxy_primitive_warning; smooth sphere passes
+craft_box = PA.audit_hero_mesh_craft(clean_deck, min_smooth_verts=40)
+assert craft_box["boxy_primitive_warning"] is True and craft_box["verts"] == 8
+
+bm_s = bmesh.new()
+bmesh.ops.create_uvsphere(bm_s, u_segments=16, v_segments=12, radius=1.0)
+me_s = bpy.data.meshes.new("SmoothCushion")
+bm_s.to_mesh(me_s)
+bm_s.free()
+for p in me_s.polygons:
+    p.use_smooth = True
+smooth_obj = bpy.data.objects.new("SmoothCushion", me_s)
+col.objects.link(smooth_obj)
+craft_ok = PA.audit_hero_mesh_craft(smooth_obj, min_smooth_verts=40)
+assert craft_ok["boxy_primitive_warning"] is False and craft_ok["has_smooth_shading"] is True
+print("HULL_AND_CRAFT_SYNTHETIC_OK")
+""",
+        encoding="utf-8",
+    )
+    proc = subprocess.run(
+        [blender, "-b", "--factory-startup", "--python-exit-code", "2", "-P", str(script)],
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        errors="replace",
+        timeout=60,
+        check=False,
+    )
+    assert proc.returncode == 0, f"Synthetic hull/craft test failed:\n{proc.stderr}\n{proc.stdout[-800:]}"
+    assert "HULL_AND_CRAFT_SYNTHETIC_OK" in proc.stdout
+
+
+def test_venetian_gondola_hull_containment_and_craft(tmp_path):
+    blender = P.find_blender()
+    assert blender, "Blender executable required for Venetian gondola craft regression test"
+
+    script = tmp_path / "run_venetian_gondola_craft.py"
+    script.write_text(
+        f"""
+import math, sys, bpy
+from mathutils import Vector
+
+sys.path.insert(0, {V4_DIR!r})
+import arch_molded
+import placement_audit as PA
+
+bpy.ops.wm.read_factory_settings(use_empty=True)
+col = bpy.context.scene.collection
+
+mats = {{
+    k: bpy.data.materials.new(f"mat_{{k}}")
+    for k in ("gondola_mahogany", "cedar_slats", "crimson_velvet", "brass", "iron", "venetian_lantern_glass")
+}}
+
+objs = arch_molded.build_venetian_gondola("AuditGondola", (2.5, -4.0, 0.0), 17.0, 0.0, mats, col)
+bpy.context.view_layer.update()
+
+by_suffix = {{o.name.split("AuditGondola_", 1)[1]: o for o in objs if o.type == "MESH" and "AuditGondola_" in o.name}}
+hull = by_suffix["Hull"]
+foredeck = by_suffix["Foredeck"]
+deck = by_suffix["Deck"]
+chair_frame = by_suffix["ChairFrame"]
+velvet_seat = by_suffix["VelvetSeat"]
+brass_armrests = by_suffix["BrassArmrests"]
+brass_ferro = by_suffix["BrassFerro"]
+bow_lantern = by_suffix["BowLantern"]
+
+# 1) Zero vertices of foredeck/stern-deck/floorboards/chair/velvet/armrests may poke outside curved hull
+cache = PA.BVHCache()
+containment = PA.audit_hull_containment(
+    hull,
+    [foredeck, deck, chair_frame, velvet_seat, brass_armrests],
+    tolerance=0.02,
+    bvh_cache=cache,
+)
+assert containment["passed"] is True and containment["violation_count"] == 0, f"Hull poke-through: {{containment}}"
+
+# 2) Bow lantern brass base flange must sit dead-flush on the curved foredeck plinth
+lan_aabb = PA.get_world_aabb(bow_lantern, update_scene=False)
+lx, ly = 0.5 * (lan_aabb[0][0] + lan_aabb[1][0]), 0.5 * (lan_aabb[0][1] + lan_aabb[1][1])
+ferro_entry = cache.get(brass_ferro)
+lan_base_zs = [float(v.z) for v in ferro_entry["verts"] if math.hypot(float(v.x) - lx, float(v.y) - ly) <= 0.40]
+assert lan_base_zs, "Missing bow lantern base flange vertices under BowLantern"
+lan_min_z = min(lan_base_zs)
+
+fd_entry = cache.get(foredeck)
+loc_fd, _n_fd, _i_fd, _d_fd = fd_entry["bvh"].ray_cast(Vector((lx, ly, lan_min_z + 1.0)), Vector((0.0, 0.0, -1.0)), 3.0)
+assert loc_fd is not None, "Foredeck BVH raycast missed beneath bow lantern"
+lan_gap = abs(lan_min_z - float(loc_fd.z))
+assert lan_gap <= 0.01, f"Bow lantern base not flush on foredeck (gap={{lan_gap:.5f}}, lan_min_z={{lan_min_z:.4f}}, fd_z={{loc_fd.z:.4f}})"
+
+# 3) Sculpted smooth-shaded hero craft (zero 8-vert cubes) & total gondola tris <= 20,000
+total_tris = 0
+for suf, o in by_suffix.items():
+    tel = PA.audit_hero_mesh_craft(o, min_smooth_verts=40)
+    total_tris += tel["tris"]
+    if suf in ("Hull", "Foredeck", "ChairFrame", "VelvetSeat", "BrassArmrests", "BowLantern"):
+        assert tel["has_smooth_shading"] is True, f"{{suf}} missing smooth shading: {{tel}}"
+        assert tel["boxy_primitive_warning"] is False, f"{{suf}} triggered boxy primitive warning: {{tel}}"
+
+assert total_tris <= 20000, f"Gondola exceeds 20k tri budget: {{total_tris}}"
+print(f"GONDOLA_CRAFT_OK tris={{total_tris}} lan_gap={{lan_gap:.5f}} checked_verts={{containment['checked_vertices']}}")
+""",
+        encoding="utf-8",
+    )
+
+    proc = subprocess.run(
+        [blender, "-b", "--factory-startup", "--python-exit-code", "2", "-P", str(script)],
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        errors="replace",
+        timeout=90,
+        check=False,
+    )
+    assert proc.returncode == 0, f"Venetian gondola hull/craft test failed:\n{proc.stderr}\n{proc.stdout[-800:]}"
+    assert "GONDOLA_CRAFT_OK" in proc.stdout
+
+
+
+
 
 

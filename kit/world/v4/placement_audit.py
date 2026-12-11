@@ -22,6 +22,7 @@ importable and testable outside Blender without `bpy`.
 from __future__ import annotations
 
 import json
+import math
 from pathlib import Path
 from typing import Any, Iterable
 
@@ -346,6 +347,67 @@ def build_audit_report(
         "checked_props": int(checked_props),
         "issues": list(issues),
         "snapped": list(snapped or []),
+    }
+
+
+def compute_horizontal_pca_frame(
+    points_xy: Iterable[tuple[float, float]],
+) -> tuple[tuple[float, float], tuple[float, float], tuple[float, float]]:
+    """Compute centroid `(cx, cy)` and orthonormal 2D principal axes `(axis_major, axis_minor)`.
+
+    Works identically regardless of object yaw or whether transforms were baked into vertices.
+    """
+    pts = [(float(x), float(y)) for x, y in points_xy]
+    if not pts:
+        return ((0.0, 0.0), (1.0, 0.0), (0.0, 1.0))
+    n = float(len(pts))
+    cx = sum(x for x, _ in pts) / n
+    cy = sum(y for _, y in pts) / n
+    cxx = sum((x - cx) * (x - cx) for x, _ in pts) / n
+    cyy = sum((y - cy) * (y - cy) for _, y in pts) / n
+    cxy = sum((x - cx) * (y - cy) for x, y in pts) / n
+    theta = 0.5 * math.atan2(2.0 * cxy, cxx - cyy)
+    ax_l = (math.cos(theta), math.sin(theta))
+    ax_t = (-ax_l[1], ax_l[0])
+    return ((cx, cy), ax_l, ax_t)
+
+
+def evaluate_mesh_craft_telemetry(
+    name: str,
+    verts: int,
+    polys: int,
+    tris: int,
+    smooth_polys: int,
+    axis_aligned_ratio: float = 0.0,
+    *,
+    min_smooth_verts: int = 40,
+) -> dict[str, Any]:
+    """Pure-Python hero-mesh craft evaluator flagging crude blocky primitive regressions."""
+    v_cnt = int(verts)
+    p_cnt = int(polys)
+    t_cnt = int(tris)
+    s_cnt = int(smooth_polys)
+    smooth_ratio = round(s_cnt / max(1, p_cnt), 4)
+    has_smooth = s_cnt > 0
+    warnings: list[str] = []
+
+    if v_cnt < int(min_smooth_verts):
+        warnings.append(f"low_vertex_count({v_cnt} < {int(min_smooth_verts)})")
+    if not has_smooth and t_cnt <= 24:
+        warnings.append(f"flat_boxy_primitive(tris={t_cnt}, smooth_polys=0)")
+    if axis_aligned_ratio >= 0.99 and v_cnt < max(int(min_smooth_verts), 64):
+        warnings.append(f"all_axis_aligned_faces(verts={v_cnt})")
+
+    return {
+        "object": str(name),
+        "verts": v_cnt,
+        "polys": p_cnt,
+        "tris": t_cnt,
+        "smooth_polys": s_cnt,
+        "smooth_ratio": smooth_ratio,
+        "has_smooth_shading": has_smooth,
+        "boxy_primitive_warning": len(warnings) > 0,
+        "warnings": warnings,
     }
 
 
@@ -1533,3 +1595,255 @@ def classify_scene_objects(
             support_objs.append(obj)
 
     return (support_objs, wall_objs)
+
+
+def audit_hull_containment(
+    hull_obj,
+    interior_objs,
+    *,
+    tolerance: float = 0.02,
+    bvh_cache: BVHCache | None = None,
+) -> dict[str, Any]:
+    """Verify every vertex of each interior mesh stays within the XY cross-section envelope of `hull_obj`
+    at that vertex's Z height (catching flat decks/seats/floorboards poking through curved boat hulls).
+
+    Works at any world-space yaw (auto-aligns via 2D horizontal PCA) and handles both elongated curved
+    hulls (gondolas, boats) and circular/octagonal basins via exact Blender `BVHTree` raycasts.
+    """
+    from mathutils import Vector
+
+    cache = bvh_cache if bvh_cache is not None else BVHCache()
+    _ensure_view_layer_updated()
+
+    hull_entry = cache.get(hull_obj)
+    if hull_entry is None:
+        raise ValueError("audit_hull_containment requires a valid Blender MESH hull_obj")
+
+    h_verts = hull_entry["verts"]
+    h_bvh = hull_entry["bvh"]
+    (cx, cy), ax_l, ax_t = compute_horizontal_pca_frame((v.x, v.y) for v in h_verts)
+
+    # Project hull vertices into principal (s, t, z) coordinates
+    h_proj: list[tuple[float, float, float]] = []
+    for v in h_verts:
+        dx, dy = float(v.x) - cx, float(v.y) - cy
+        s = dx * ax_l[0] + dy * ax_l[1]
+        t = dx * ax_t[0] + dy * ax_t[1]
+        h_proj.append((s, t, float(v.z)))
+
+    s_min = min(p[0] for p in h_proj)
+    s_max = max(p[0] for p in h_proj)
+    t_abs_max = max(abs(p[1]) for p in h_proj)
+    r_max = max(math.hypot(p[0], p[1]) for p in h_proj)
+    hull_z_min = min(p[2] for p in h_proj)
+    hull_z_max = max(p[2] for p in h_proj)
+    s_span = max(1e-4, s_max - s_min)
+    aspect_ratio = s_span / max(1e-4, 2.0 * t_abs_max)
+    slice_ds = max(0.55, s_span / 16.0)
+
+    # Precompute local Z bounds per longitudinal bin for fast O(1) gunwale/keel checks
+    n_bins = 48
+    bin_z_min = [hull_z_max] * n_bins
+    bin_z_max = [hull_z_min] * n_bins
+    bin_has = [False] * n_bins
+    for s, _t, z in h_proj:
+        bi = min(n_bins - 1, max(0, int(((s - s_min) / s_span) * n_bins)))
+        if z < bin_z_min[bi]:
+            bin_z_min[bi] = z
+        if z > bin_z_max[bi]:
+            bin_z_max[bi] = z
+        bin_has[bi] = True
+
+    def _local_z_span(s_val: float) -> tuple[float, float]:
+        bi = min(n_bins - 1, max(0, int(((s_val - s_min) / s_span) * n_bins)))
+        z0, z1 = hull_z_max, hull_z_min
+        found = False
+        for off in (-1, 0, 1):
+            k = bi + off
+            if 0 <= k < n_bins and bin_has[k]:
+                z0 = min(z0, bin_z_min[k])
+                z1 = max(z1, bin_z_max[k])
+                found = True
+        if found:
+            return (z0, z1)
+        near = [p[2] for p in h_proj if abs(p[0] - s_val) <= slice_ds]
+        if near:
+            return (min(near), max(near))
+        return (hull_z_min, hull_z_max)
+
+    far_t = t_abs_max + 2.0
+    ray_len = 2.0 * far_t
+    dir_pos_t = Vector((ax_t[0], ax_t[1], 0.0))
+    dir_neg_t = Vector((-ax_t[0], -ax_t[1], 0.0))
+
+    def _lateral_envelope_at(s_val: float, z_val: float) -> tuple[float | None, float | None]:
+        sx = cx + s_val * ax_l[0]
+        sy = cy + s_val * ax_l[1]
+        for z_try in (z_val, z_val + 0.025, z_val - 0.025):
+            o_pos = Vector((sx + far_t * ax_t[0], sy + far_t * ax_t[1], z_try))
+            o_neg = Vector((sx - far_t * ax_t[0], sy - far_t * ax_t[1], z_try))
+            loc_p, _np, _ip, _dp = h_bvh.ray_cast(o_pos, dir_neg_t, ray_len)
+            loc_n, _nn, _in, _dn = h_bvh.ray_cast(o_neg, dir_pos_t, ray_len)
+            if loc_p is not None and loc_n is not None:
+                tp = (float(loc_p.x) - cx) * ax_t[0] + (float(loc_p.y) - cy) * ax_t[1]
+                tn = (float(loc_n.x) - cx) * ax_t[0] + (float(loc_n.y) - cy) * ax_t[1]
+                if tn > tp:
+                    tn, tp = tp, tn
+                return (tn, tp)
+        return (None, None)
+
+    if hasattr(interior_objs, "type"):
+        obj_list = [interior_objs]
+    else:
+        obj_list = list(interior_objs or [])
+
+    tol = float(tolerance)
+    checked_objects = 0
+    checked_vertices = 0
+    total_violation_verts = 0
+    global_max_overshoot = 0.0
+    violations: list[dict[str, Any]] = []
+
+    for iobj in obj_list:
+        if iobj is None or iobj is hull_obj or getattr(iobj, "type", None) != "MESH":
+            continue
+        ientry = cache.get(iobj)
+        if ientry is None:
+            continue
+        iverts = ientry["verts"]
+        checked_objects += 1
+        checked_vertices += len(iverts)
+
+        obj_viol_count = 0
+        obj_max_over = 0.0
+        obj_worst_pt: list[float] | None = None
+        obj_worst_reason = ""
+
+        for v in iverts:
+            vx, vy, vz = float(v.x), float(v.y), float(v.z)
+            dx, dy = vx - cx, vy - cy
+            overshoot = 0.0
+            reason = ""
+
+            if aspect_ratio >= 1.35:
+                s_p = dx * ax_l[0] + dy * ax_l[1]
+                t_p = dx * ax_t[0] + dy * ax_t[1]
+                if s_p < s_min - tol:
+                    overshoot = s_min - s_p
+                    reason = "longitudinal_overshoot"
+                elif s_p > s_max + tol:
+                    overshoot = s_p - s_max
+                    reason = "longitudinal_overshoot"
+                else:
+                    lz0, lz1 = _local_z_span(s_p)
+                    if vz < lz0 - tol:
+                        overshoot = lz0 - vz
+                        reason = "below_keel"
+                    elif vz <= lz1 + tol:
+                        tn, tp = _lateral_envelope_at(s_p, vz)
+                        if tn is not None and tp is not None:
+                            if t_p > tp + tol:
+                                overshoot = t_p - tp
+                                reason = "lateral_poke_through"
+                            elif t_p < tn - tol:
+                                overshoot = tn - t_p
+                                reason = "lateral_poke_through"
+                        elif vz <= lz1 - 0.05:
+                            # Fallback near sharp tapered bow/stern tips
+                            near_t = [abs(p[1]) for p in h_proj if abs(p[0] - s_p) <= slice_ds and abs(p[2] - vz) <= 0.35]
+                            lim_t = max(near_t) if near_t else 0.0
+                            if abs(t_p) > lim_t + tol:
+                                overshoot = abs(t_p) - lim_t
+                                reason = "lateral_poke_through"
+            else:
+                r_p = math.hypot(dx, dy)
+                if r_p > 1e-4 and (hull_z_min - tol <= vz <= hull_z_max + tol):
+                    ux, uy = dx / r_p, dy / r_p
+                    far_r = r_max + 2.0
+                    o_rad = Vector((cx + far_r * ux, cy + far_r * uy, vz))
+                    loc_r, _nr, _ir, _dr = h_bvh.ray_cast(o_rad, Vector((-ux, -uy, 0.0)), far_r * 2.0)
+                    if loc_r is not None:
+                        r_out = math.hypot(float(loc_r.x) - cx, float(loc_r.y) - cy)
+                        if r_p > r_out + tol:
+                            overshoot = r_p - r_out
+                            reason = "radial_poke_through"
+
+            if overshoot > 0.0:
+                obj_viol_count += 1
+                if overshoot > obj_max_over:
+                    obj_max_over = overshoot
+                    obj_worst_pt = [round(vx, 4), round(vy, 4), round(vz, 4)]
+                    obj_worst_reason = reason
+
+        if obj_viol_count > 0:
+            total_violation_verts += obj_viol_count
+            global_max_overshoot = max(global_max_overshoot, obj_max_over)
+            violations.append(
+                {
+                    "object": iobj.name,
+                    "violation_verts": obj_viol_count,
+                    "total_verts": len(iverts),
+                    "max_overshoot": round(float(obj_max_over), 4),
+                    "worst_vertex_world": obj_worst_pt,
+                    "reason": obj_worst_reason,
+                }
+            )
+
+    return {
+        "passed": len(violations) == 0,
+        "hull": hull_obj.name,
+        "checked_objects": checked_objects,
+        "checked_vertices": checked_vertices,
+        "violation_count": len(violations),
+        "violation_vertices": total_violation_verts,
+        "max_overshoot": round(float(global_max_overshoot), 4),
+        "tolerance": tol,
+        "violations": violations,
+    }
+
+
+def audit_hero_mesh_craft(obj, *, min_smooth_verts: int = 40) -> dict[str, Any]:
+    """Report mesh craftsmanship telemetry (`verts`, `tris`, `has_smooth_shading`, `boxy_primitive_warning`)
+    for a Blender hero mesh so procedural assets never regress to crude 8-vert primitive cubes.
+    """
+    import bpy
+
+    if obj is None or getattr(obj, "type", None) != "MESH" or obj.data is None:
+        raise ValueError("audit_hero_mesh_craft requires a valid Blender MESH object")
+
+    use_eval = bool(getattr(obj, "modifiers", None))
+    eval_obj = None
+    if use_eval:
+        dg = bpy.context.evaluated_depsgraph_get()
+        eval_obj = obj.evaluated_get(dg)
+        me = eval_obj.to_mesh()
+    else:
+        me = obj.data
+
+    try:
+        verts = len(me.vertices)
+        polys = len(me.polygons)
+        tris = 0
+        smooth_polys = 0
+        axis_aligned = 0
+        for p in me.polygons:
+            tris += max(1, len(p.vertices) - 2)
+            if getattr(p, "use_smooth", False):
+                smooth_polys += 1
+            n = p.normal
+            if max(abs(float(n.x)), abs(float(n.y)), abs(float(n.z))) > 0.995:
+                axis_aligned += 1
+        axis_ratio = axis_aligned / max(1, polys)
+    finally:
+        if eval_obj is not None:
+            eval_obj.to_mesh_clear()
+
+    return evaluate_mesh_craft_telemetry(
+        obj.name,
+        verts=verts,
+        polys=polys,
+        tris=tris,
+        smooth_polys=smooth_polys,
+        axis_aligned_ratio=axis_ratio,
+        min_smooth_verts=min_smooth_verts,
+    )
