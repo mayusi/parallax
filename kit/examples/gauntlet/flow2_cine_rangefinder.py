@@ -1044,7 +1044,7 @@ def build_cine_rangefinder(
     bp_props = BG.validate_asset_proportions(parts, "camera", unit_scale="meters")
     bp_rest = BG.measure_detail_rest_ratio(parts)
 
-    # Setup Marmoset-grade AgX HDRI Studio Lookdev Rig
+    # Setup Marmoset-grade AgX HDRI Studio Lookdev Rig (without turntable floor in saved .blend!)
     lo, hi = MQ._scene_bounds(parts)
     ext = hi - lo
     rig_info = LD.setup_studio_hdri_rig(
@@ -1054,8 +1054,18 @@ def build_cine_rangefinder(
         bg_strength=1.15,
         floor_z=float(lo.z) - 0.0005,
         target_radius=max(0.10, float(ext.length) * 0.55),
-        turntable_floor=True,
+        turntable_floor=False,
     )
+
+    # Remove any lookdev helper meshes (e.g. Lookdev_Studio_Floor) before saving clean exportable .blend
+    for lo_obj in list(bpy.data.objects):
+        if lo_obj.type == "MESH" and (
+            "Lookdev" in lo_obj.name or "Studio_Floor" in lo_obj.name or lo_obj.get("rbx_lookdev_rig")
+        ):
+            d_me = lo_obj.data
+            bpy.data.objects.remove(lo_obj, do_unlink=True)
+            if d_me and d_me.users == 0:
+                bpy.data.meshes.remove(d_me)
 
     blend_path = None
     if out_dir:

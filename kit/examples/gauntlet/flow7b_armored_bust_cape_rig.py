@@ -127,6 +127,14 @@ def _sync_mesh_seams_and_uvs(obj, sharp_deg: float = 30.0, apply_wn: bool = Fals
         with bpy.context.temp_override(object=obj, active_object=obj, selected_objects=[obj]):
             bpy.ops.object.modifier_apply(modifier=mod.name)
 
+    import uv_autoseam  # noqa: PLC0415
+
+    uv_res = uv_autoseam.enforce_metric_uv_scale(obj, texels_per_m=1024.0, unit_scale="meters")
+    after_uv = uv_res.get("after") or {}
+    if float(after_uv.get("stretched_area_share", 0.0)) > 0.10 or float(after_uv.get("p90_stretch", 1.0)) > 1.45:
+        uv_autoseam.auto_place_seams(obj, sharp_angle_deg=float(sharp_deg))
+        uv_autoseam.enforce_metric_uv_scale(obj, texels_per_m=1024.0, unit_scale="meters")
+
 
 def _cap_ring_coons_quads(bm, ring_verts, z_cap: float, dome_sign: float, rx: float, ry: float) -> list[Any]:
     """Watertight all-quad Coons grid cap on a `4*m`-vertex ring (0 tris, max valence 4)."""
@@ -628,6 +636,13 @@ def _build_armored_bust_rig(
         if vals[2] > 0.0:
             vg_w.add([v.index], vals[2], "REPLACE")
 
+    def _parent_to_rig_keep_world(obj_to_parent):
+        mw_orig = obj_to_parent.matrix_world.copy()
+        obj_to_parent.parent = rig_obj
+        obj_to_parent.parent_type = "OBJECT"
+        obj_to_parent.matrix_parent_inverse = rig_obj.matrix_world.inverted()
+        obj_to_parent.matrix_world = mw_orig
+
     for mod in list(arm_obj.modifiers):
         if mod.type == "ARMATURE":
             arm_obj.modifiers.remove(mod)
@@ -635,6 +650,7 @@ def _build_armored_bust_rig(
     m_arm.object = rig_obj
     m_arm.use_vertex_groups = True
     m_arm.use_deform_preserve_volume = True
+    _parent_to_rig_keep_world(arm_obj)
 
     # Bind rigid armor plates cleanly to their respective arm bones so they flex in multi-pose renders!
     def _bind_rigid(objs_list, bone_name: str):
@@ -645,6 +661,7 @@ def _build_armored_bust_rig(
             mod = o.modifiers.new("Armature", "ARMATURE")
             mod.object = rig_obj
             mod.use_vertex_groups = True
+            _parent_to_rig_keep_world(o)
 
     _bind_rigid(pauldron_objs, "UpperArm")
     _bind_rigid(forearm_armor_objs, "Forearm")
@@ -657,6 +674,7 @@ def _build_armored_bust_rig(
     m_cape.object = rig_obj
     m_cape.use_vertex_groups = True
     m_cape.use_deform_preserve_volume = True
+    _parent_to_rig_keep_world(cape_obj)
 
     return rig_obj
 
@@ -1312,7 +1330,7 @@ def build_armored_bust_cape_rig(
     engine_file_sizes: dict[str, int] = {}
     if export_engines:
         lod_objs_list = [lod_res["objects"][k] for k in sorted((lod_res.get("objects") or {}).keys()) if k != "LOD0"]
-        col_objs_list = list(col_res.get("hull_objects") or [])
+        col_objs_list = list(col_res.get("collider_objects") or [])
         tex_bundle = {
             "albedo": smart_maps["albedo"],
             "normal": smart_maps["normal"],

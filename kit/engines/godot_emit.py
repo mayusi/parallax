@@ -21,6 +21,7 @@ with zero mandatory GPU, PIL, or Godot binary dependencies.
 from __future__ import annotations
 
 import os
+import re
 import shutil
 import struct
 import subprocess
@@ -238,8 +239,482 @@ def _scale_factor_to_profile(source_unit_scale: str, target_profile: str | expor
 
 def _to_res_path(rel_path: str, resource_root: str = "res://") -> str:
     norm = rel_path.replace("\\", "/").lstrip("/")
-    root = resource_root.rstrip("/")
-    return f"{root}/{norm}"
+    root = str(resource_root or "res://").strip()
+    if root.endswith("://"):
+        return f"{root}{norm}"
+    if "://" in root:
+        scheme, rest = root.split("://", 1)
+        rest = rest.strip("/")
+        return f"{scheme}://{rest}/{norm}" if rest else f"{scheme}://{norm}"
+    return f"{root.rstrip('/')}/{norm}"
+
+
+# ---------------------------------------------------------------------------
+# Shared Multi-Part LOD Grouping, Armature Preservation & Image Utilities
+# ---------------------------------------------------------------------------
+
+_LOD_SUFFIX_RE = re.compile(r"_LOD(\d+)$", re.IGNORECASE)
+
+
+def _resize_image_u8(arr: np.ndarray, max_res: int, *, is_normal: bool = False) -> np.ndarray:
+    """Pure-numpy high-quality resize clamping ``max(H, W) <= max_res`` (renormalizes tangent normals)."""
+    a = np.asarray(arr)
+    if a.dtype != np.uint8:
+        f = a.astype(np.float32)
+        if f.size and float(np.nanmax(f)) <= 1.001:
+            f = f * 255.0
+        a = np.clip(np.rint(f), 0, 255).astype(np.uint8)
+    h, w = int(a.shape[0]), int(a.shape[1])
+    lim = max(1, int(max_res))
+    if max(h, w) <= lim:
+        return a.copy()
+
+    scale = float(lim) / float(max(h, w))
+    new_h = max(1, int(round(h * scale)))
+    new_w = max(1, int(round(w * scale)))
+
+    was_2d = a.ndim == 2
+    src = a[..., None].astype(np.float32) if was_2d else a.astype(np.float32)
+
+    # Bilinear resize in pure numpy (fast, deterministic, zero PIL dependency)
+    ys = np.linspace(0.0, max(h - 1, 0), new_h, dtype=np.float32)
+    xs = np.linspace(0.0, max(w - 1, 0), new_w, dtype=np.float32)
+    y0 = np.floor(ys).astype(np.int32)
+    x0 = np.floor(xs).astype(np.int32)
+    y1 = np.minimum(y0 + 1, h - 1)
+    x1 = np.minimum(x0 + 1, w - 1)
+    wy = (ys - y0)[:, None, None]
+    wx = (xs - x0)[None, :, None]
+
+    # Separable area/box pre-filter when downscaling >= 2x to avoid aliasing
+    ratio = max(h / float(new_h), w / float(new_w))
+    if ratio >= 1.9:
+        factor = int(ratio)
+        if h >= factor * new_h and w >= factor * new_w and (h % factor == 0) and (w % factor == 0):
+            # Exact integer block average (e.g. 2048 -> 1024 or 512)
+            out_f = src.reshape(h // factor, factor, w // factor, factor, src.shape[2]).mean(axis=(1, 3))
+            if out_f.shape[0] != new_h or out_f.shape[1] != new_w:
+                sh, sw = out_f.shape[0], out_f.shape[1]
+                ys2 = np.linspace(0.0, max(sh - 1, 0), new_h, dtype=np.float32)
+                xs2 = np.linspace(0.0, max(sw - 1, 0), new_w, dtype=np.float32)
+                y0_2 = np.floor(ys2).astype(np.int32)
+                x0_2 = np.floor(xs2).astype(np.int32)
+                y1_2 = np.minimum(y0_2 + 1, sh - 1)
+                x1_2 = np.minimum(x0_2 + 1, sw - 1)
+                wy2 = (ys2 - y0_2)[:, None, None]
+                wx2 = (xs2 - x0_2)[None, :, None]
+                top = out_f[y0_2][:, x0_2] * (1.0 - wx2) + out_f[y0_2][:, x1_2] * wx2
+                bot = out_f[y1_2][:, x0_2] * (1.0 - wx2) + out_f[y1_2][:, x1_2] * wx2
+                out_f = top * (1.0 - wy2) + bot * wy2
+        else:
+            top = src[y0][:, x0] * (1.0 - wx) + src[y0][:, x1] * wx
+            bot = src[y1][:, x0] * (1.0 - wx) + src[y1][:, x1] * wx
+            out_f = top * (1.0 - wy) + bot * wy
+    else:
+        top = src[y0][:, x0] * (1.0 - wx) + src[y0][:, x1] * wx
+        bot = src[y1][:, x0] * (1.0 - wx) + src[y1][:, x1] * wx
+        out_f = top * (1.0 - wy) + bot * wy
+
+    if is_normal and out_f.shape[2] >= 3:
+        n = (out_f[..., :3] / 255.0) * 2.0 - 1.0
+        lens = np.maximum(np.linalg.norm(n, axis=-1, keepdims=True), 1e-6)
+        n = n / lens
+        out_f = out_f.copy()
+        out_f[..., :3] = np.clip((n * 0.5 + 0.5) * 255.0, 0.0, 255.0)
+
+    out_u8 = np.clip(np.rint(out_f), 0, 255).astype(np.uint8)
+    return out_u8[..., 0] if was_2d else out_u8
+
+
+def _parse_lod_level(name_or_key: Any, default: int = 0) -> int:
+    if isinstance(name_or_key, (int, np.integer)):
+        return max(0, int(name_or_key))
+    s = str(name_or_key or "").strip()
+    m = _LOD_SUFFIX_RE.search(s)
+    if m:
+        return int(m.group(1))
+    m2 = re.match(r"^LOD(\d+)$", s, re.IGNORECASE)
+    if m2:
+        return int(m2.group(1))
+    return int(default)
+
+
+def _group_lod_objects(
+    clean_name: str,
+    base_objs: list[Any],
+    lod_objs: Any,
+    prof: str | export_profiles.ExportProfile,
+) -> tuple[dict[int, list[Any]], dict[int, list[str]], bool]:
+    """Group LOD0 (base_objs) + LOD1..N cleanly without dropping LOD0 or scrambling multi-part names.
+
+    Returns ``(lod_groups, level_names, is_multipart)`` where:
+      - ``lod_groups`` maps ``lod_level (int) -> list of objects/strings``
+      - ``level_names`` maps ``lod_level (int) -> list of engine-formatted target names``
+      - ``is_multipart`` is True when any LOD level contains multiple distinct parts.
+    """
+    profile = export_profiles.get_profile(prof)
+
+    def _is_mesh(o: Any) -> bool:
+        return getattr(o, "type", None) == "MESH"
+
+    has_blender = bpy is not None and (
+        any(_is_mesh(o) for o in base_objs)
+        or (
+            isinstance(lod_objs, dict)
+            and any(_is_mesh(o) for vs in lod_objs.values() for o in (vs if isinstance(vs, (list, tuple)) else [vs]))
+        )
+        or (isinstance(lod_objs, (list, tuple)) and any(_is_mesh(o) for o in lod_objs))
+    )
+
+    lod_groups: dict[int, list[Any]] = {}
+
+    if isinstance(lod_objs, dict):
+        for k, v in lod_objs.items():
+            lvl = _parse_lod_level(k, default=0)
+            items = list(v) if isinstance(v, (list, tuple)) else [v]
+            if has_blender:
+                items = [o for o in items if _is_mesh(o)]
+            if items:
+                lod_groups.setdefault(lvl, []).extend(items)
+        # Never drop LOD0 base_objs if caller only passed LOD1..3 in dict
+        if 0 not in lod_groups and base_objs:
+            b_items = [o for o in base_objs if _is_mesh(o)] if has_blender else list(base_objs)
+            if b_items:
+                lod_groups[0] = b_items
+    elif not has_blender:
+        # Pure-Python mode (strings/placeholders): preserve full backward compatibility
+        if lod_objs is not None:
+            raw_lods = list(lod_objs)
+            if raw_lods:
+                for i, item in enumerate(raw_lods):
+                    lod_groups[i] = [item]
+            else:
+                lod_groups[0] = list(base_objs) if base_objs else [export_profiles.format_lod_name(clean_name, 0, profile)]
+        elif base_objs:
+            lod_groups[0] = list(base_objs)
+        else:
+            lod_groups[0] = [export_profiles.format_lod_name(clean_name, 0, profile)]
+    else:
+        # Blender MESH mode
+        base_meshes = [o for o in base_objs if _is_mesh(o)]
+        if lod_objs is None:
+            lod_groups[0] = base_meshes
+        else:
+            lod_meshes = [o for o in lod_objs if _is_mesh(o)]
+            base_ids = {id(o) for o in base_meshes}
+            lod_ids = {id(o) for o in lod_meshes}
+            base_in_lods = bool(base_meshes) and base_ids.issubset(lod_ids)
+
+            if base_in_lods:
+                # Caller included LOD0 inside lod_objs (e.g. [lod0, lod1, lod2])
+                if all(_LOD_SUFFIX_RE.search(o.name) for o in lod_meshes):
+                    for o in lod_meshes:
+                        lvl = _parse_lod_level(o.name, default=0)
+                        lod_groups.setdefault(lvl, []).append(o)
+                elif len(base_meshes) <= 1:
+                    for idx, o in enumerate(lod_meshes):
+                        lod_groups[idx] = [o]
+                else:
+                    lod_groups[0] = list(base_meshes)
+                    for o in lod_meshes:
+                        if id(o) not in base_ids:
+                            lvl = _parse_lod_level(o.name, default=1)
+                            lod_groups.setdefault(max(1, lvl), []).append(o)
+            else:
+                # Caller passed base_objs as LOD0 and lod_objs as LOD1..N (NEVER drop LOD0!)
+                if base_meshes:
+                    lod_groups[0] = list(base_meshes)
+                non_base_lods = [o for o in lod_meshes if id(o) not in base_ids]
+                if len(base_meshes) <= 1 and non_base_lods and not any(_LOD_SUFFIX_RE.search(o.name) for o in non_base_lods):
+                    for idx, o in enumerate(non_base_lods, start=1):
+                        lod_groups[idx] = [o]
+                else:
+                    for o in non_base_lods:
+                        m = _LOD_SUFFIX_RE.search(o.name)
+                        lvl = int(m.group(1)) if m else 1
+                        if lvl == 0 and base_meshes:
+                            # Skip duplicate LOD0 clone if base_meshes already provides LOD0
+                            continue
+                        lod_groups.setdefault(lvl, []).append(o)
+
+    if not lod_groups:
+        lod_groups = {0: [export_profiles.format_lod_name(clean_name, 0, profile)]}
+
+    lod_groups = {lvl: lod_groups[lvl] for lvl in sorted(lod_groups.keys())}
+    is_multipart = any(len(objs) > 1 for objs in lod_groups.values())
+
+    level_names: dict[int, list[str]] = {}
+    used_names: set[str] = set()
+    for lvl, objs in lod_groups.items():
+        names_here: list[str] = []
+        for src in objs:
+            if not is_multipart:
+                cand = export_profiles.format_lod_name(clean_name, lvl, profile)
+            else:
+                raw_n = src.name if hasattr(src, "name") else str(src)
+                stem = _clean_name(_LOD_SUFFIX_RE.sub("", raw_n))
+                cand = export_profiles.format_lod_name(stem, lvl, profile)
+                if cand in used_names:
+                    suffix_idx = 2
+                    while True:
+                        alt = export_profiles.format_lod_name(f"{stem}_{suffix_idx:02d}", lvl, profile)
+                        if alt not in used_names:
+                            cand = alt
+                            break
+                        suffix_idx += 1
+            used_names.add(cand)
+            names_here.append(cand)
+        level_names[lvl] = names_here
+
+    return lod_groups, level_names, is_multipart
+
+
+def _collect_linked_armatures(mesh_objs: list[Any], extra_armatures: list[Any] | None = None) -> list[Any]:
+    """Collect unique Blender ARMATURE objects referenced by modifiers or parents of ``mesh_objs``."""
+    if bpy is None:
+        return []
+    found: list[Any] = []
+    seen: set[int] = set()
+
+    def _add(arm: Any) -> None:
+        if arm is not None and getattr(arm, "type", None) == "ARMATURE" and id(arm) not in seen:
+            seen.add(id(arm))
+            found.append(arm)
+
+    for arm in (extra_armatures or []):
+        _add(arm)
+    for obj in mesh_objs:
+        if obj is None or getattr(obj, "type", None) != "MESH":
+            continue
+        if getattr(obj, "parent", None) is not None and getattr(obj.parent, "type", None) == "ARMATURE":
+            _add(obj.parent)
+        for mod in getattr(obj, "modifiers", ()):
+            if getattr(mod, "type", None) == "ARMATURE" and getattr(mod, "object", None) is not None:
+                _add(mod.object)
+    return found
+
+
+def _find_mesh_armature(obj: Any) -> Any | None:
+    if obj is None or getattr(obj, "type", None) != "MESH":
+        return None
+    for mod in getattr(obj, "modifiers", ()):
+        if getattr(mod, "type", None) == "ARMATURE" and getattr(mod, "object", None) is not None:
+            if getattr(mod.object, "type", None) == "ARMATURE":
+                return mod.object
+    if getattr(obj, "parent", None) is not None and getattr(obj.parent, "type", None) == "ARMATURE":
+        return obj.parent
+    return None
+
+
+def _normalize_skin_weights(obj: Any, valid_bone_names: set[str] | None = None, max_influences: int = 4) -> dict[str, int]:
+    """Normalize vertex group weights on ``obj`` so every skinned vertex has sum==1.0 and <=4 influences."""
+    me = obj.data
+    if not obj.vertex_groups or len(me.vertices) == 0:
+        return {"skinned_verts": 0, "normalized": 0}
+    idx_to_vg = {vg.index: vg for vg in obj.vertex_groups}
+    valid_indices: set[int] | None = None
+    if valid_bone_names:
+        matched = {vg.index for vg in obj.vertex_groups if vg.name in valid_bone_names}
+        if matched:
+            valid_indices = matched
+
+    skinned = 0
+    normalized = 0
+    for v in me.vertices:
+        entries = []
+        to_remove = []
+        for g in v.groups:
+            if valid_indices is not None and g.group not in valid_indices:
+                to_remove.append(g.group)
+            elif g.weight > 1e-6:
+                entries.append((g.group, float(g.weight)))
+            else:
+                to_remove.append(g.group)
+        if not entries:
+            for gidx in to_remove:
+                idx_to_vg[gidx].remove([v.index])
+            continue
+        skinned += 1
+        entries.sort(key=lambda pair: -pair[1])
+        if len(entries) > max_influences:
+            for gidx, _w in entries[max_influences:]:
+                to_remove.append(gidx)
+            entries = entries[:max_influences]
+        tot = sum(w for _g, w in entries)
+        if tot <= 1e-9:
+            continue
+        needs_fix = bool(to_remove) or abs(tot - 1.0) > 1e-5
+        if needs_fix:
+            for gidx in to_remove:
+                idx_to_vg[gidx].remove([v.index])
+            for gidx, w in entries:
+                idx_to_vg[gidx].add([v.index], w / tot, "REPLACE")
+            normalized += 1
+    return {"skinned_verts": skinned, "normalized": normalized}
+
+
+def _duplicate_armature_scaled(
+    src_arm: Any,
+    scale_mat: Any,
+    tmp_col: Any,
+    *,
+    name: str | None = None,
+) -> tuple[Any, Any]:
+    """Duplicate ``src_arm`` and bake ``scale_mat @ src_arm.matrix_world`` cleanly into edit bones."""
+    dup_arm_data = src_arm.data.copy()
+    target_name = name or src_arm.name
+    dup_arm_data.name = f"{target_name}_Data"
+    dup_arm = src_arm.copy()
+    dup_arm.data = dup_arm_data
+    dup_arm.name = target_name
+    dup_arm.parent = None
+    tmp_col.objects.link(dup_arm)
+    dup_arm.hide_viewport = False
+    dup_arm.hide_set(False)
+
+    # Reset pose transforms to rest pose & strip custom bone shape meshes so glTF/FBX never emit stray meshes
+    if dup_arm.pose:
+        for pb in dup_arm.pose.bones:
+            pb.location = (0.0, 0.0, 0.0)
+            pb.rotation_quaternion = (1.0, 0.0, 0.0, 0.0)
+            pb.rotation_euler = (0.0, 0.0, 0.0)
+            pb.scale = (1.0, 1.0, 1.0)
+            pb.custom_shape = None
+
+    arm_mw = scale_mat @ src_arm.matrix_world
+    is_ident = all(
+        abs(arm_mw[r][c] - (1.0 if r == c else 0.0)) < 1e-6
+        for r in range(4)
+        for c in range(4)
+    )
+    if not is_ident:
+        bpy.ops.object.select_all(action="DESELECT")
+        dup_arm.select_set(True)
+        bpy.context.view_layer.objects.active = dup_arm
+        bpy.ops.object.mode_set(mode="EDIT")
+        try:
+            for eb in dup_arm_data.edit_bones:
+                eb.head = arm_mw @ eb.head
+                eb.tail = arm_mw @ eb.tail
+        finally:
+            bpy.ops.object.mode_set(mode="OBJECT")
+        dup_arm.matrix_world = Matrix.Identity(4)
+    else:
+        dup_arm.matrix_world = Matrix.Identity(4)
+
+    return dup_arm, dup_arm_data
+
+
+def _apply_non_armature_modifiers(dup: Any) -> None:
+    """Apply non-ARMATURE modifiers cleanly on an export duplicate while preserving ARMATURE skinning."""
+    non_arm_mods = [m for m in list(dup.modifiers) if m.type != "ARMATURE"]
+    if not non_arm_mods:
+        return
+    # Temporarily disable ARMATURE modifiers while applying static modifiers (e.g. WEIGHTED_NORMAL)
+    arm_states = []
+    for m in dup.modifiers:
+        if m.type == "ARMATURE":
+            arm_states.append((m, m.show_viewport))
+            m.show_viewport = False
+    try:
+        bpy.ops.object.select_all(action="DESELECT")
+        dup.select_set(True)
+        bpy.context.view_layer.objects.active = dup
+        for m in non_arm_mods:
+            try:
+                with bpy.context.temp_override(object=dup, active_object=dup, selected_objects=[dup]):
+                    bpy.ops.object.modifier_apply(modifier=m.name)
+            except Exception:
+                try:
+                    dup.modifiers.remove(m)
+                except Exception:
+                    pass
+    finally:
+        for m, prev in arm_states:
+            m.show_viewport = prev
+
+
+def _stash_conflicting_names(
+    names_needed: list[str],
+    exclude_objs: set[int] | None = None,
+) -> tuple[list[tuple[Any, str]], list[tuple[Any, str]]]:
+    """Temporarily rename existing scene objects/meshes whose names collide with export target names.
+
+    Prevents Blender from silently appending ``.001`` (e.g. ``Part_LOD1.001``) during export,
+    and returns ``(stashed_objs, stashed_meshes)`` to restore verbatim in ``finally``.
+    """
+    if bpy is None:
+        return [], []
+    needed = set(names_needed)
+    excl = exclude_objs or set()
+    stashed_objs: list[tuple[Any, str]] = []
+    stashed_meshes: list[tuple[Any, str]] = []
+    counter = 0
+    for obj in list(bpy.data.objects):
+        if id(obj) in excl:
+            continue
+        if obj.name in needed:
+            orig = obj.name
+            counter += 1
+            obj.name = f"__parallax_stash_{counter}_{orig}"
+            stashed_objs.append((obj, orig))
+    for me in list(bpy.data.meshes):
+        if me.name in needed:
+            orig = me.name
+            counter += 1
+            me.name = f"__parallax_stash_m_{counter}_{orig}"
+            stashed_meshes.append((me, orig))
+    return stashed_objs, stashed_meshes
+
+
+def _restore_stashed_names(
+    stashed_objs: list[tuple[Any, str]],
+    stashed_meshes: list[tuple[Any, str]],
+) -> None:
+    for obj, orig in stashed_objs:
+        try:
+            obj.name = orig
+        except ReferenceError:
+            pass
+    for me, orig in stashed_meshes:
+        try:
+            me.name = orig
+        except ReferenceError:
+            pass
+
+
+def _prepare_export_material_copy(mat: Any, *, for_fbx: bool = False) -> Any:
+    """Clone ``mat`` and preserve glass/transmission/metallic/roughness defaults across FBX & glTF."""
+    if mat is None:
+        return None
+    dup_mat = mat.copy()
+    if not dup_mat.use_nodes or not dup_mat.node_tree:
+        return dup_mat
+    nt = dup_mat.node_tree
+    bsdf = next((n for n in nt.nodes if n.type == "BSDF_PRINCIPLED"), None)
+    if bsdf is None:
+        return dup_mat
+
+    # Preserve glass transmission cleanly: in FBX, mirror Transmission Weight into Alpha/Opacity so glass stays transparent
+    trans_sock = bsdf.inputs.get("Transmission Weight")
+    alpha_sock = bsdf.inputs.get("Alpha")
+    trans_val = float(trans_sock.default_value) if (trans_sock is not None and not trans_sock.is_linked) else 0.0
+    if for_fbx and trans_val > 0.1 and alpha_sock is not None and not alpha_sock.is_linked:
+        if float(alpha_sock.default_value) >= 0.98:
+            alpha_sock.default_value = max(0.06, round(1.0 - 0.88 * trans_val, 4))
+        dup_mat["parallax_transmission_weight"] = trans_val
+        ior_sock = bsdf.inputs.get("IOR")
+        if ior_sock is not None:
+            dup_mat["parallax_ior"] = float(ior_sock.default_value)
+
+    # Also mirror scalar Roughness/Metallic onto material-level fallback attributes for PrincipledBSDFWrapper
+    r_sock = bsdf.inputs.get("Roughness")
+    m_sock = bsdf.inputs.get("Metallic")
+    if r_sock is not None:
+        dup_mat.roughness = float(r_sock.default_value)
+    if m_sock is not None:
+        dup_mat.metallic = float(m_sock.default_value)
+    return dup_mat
 
 
 # ---------------------------------------------------------------------------
@@ -379,13 +854,14 @@ def generate_godot_tscn(
     lines.append('metadata/parallax_engine = "godot4"')
     lines.append("")
 
-    # LOD MeshInstance3D hierarchy
+    # LOD MeshInstance3D hierarchy (each mesh inherits the visibility range of its actual LOD level)
     for i, lod_name in enumerate(lods):
-        if i < len(ranges):
-            r_begin, r_end = ranges[i]
+        lvl = _parse_lod_level(lod_name, default=i)
+        if lvl < len(ranges):
+            r_begin, r_end = ranges[lvl]
         else:
             prev_end = ranges[-1][1] if ranges else 15.0
-            r_begin = prev_end * (2.0 ** (i - len(ranges)))
+            r_begin = prev_end * (2.0 ** (lvl - len(ranges)))
             r_end = r_begin * 2.5
         lines.append(f'[node name="{lod_name}" type="MeshInstance3D" parent="."]')
         lines.append(f"visibility_range_begin = {float(r_begin):.2f}")
@@ -443,17 +919,22 @@ def check_godot_cli(scene_path: str | None = None, project_dir: str | None = Non
 def _export_godot_glb(
     clean_name: str,
     glb_path: str,
-    lod_objs: list[Any],
+    lod_groups: dict[int, list[Any]],
+    level_names: dict[int, list[str]],
     collision_objs: list[Any],
     *,
+    armature_objs: list[Any] | None = None,
     source_unit_scale: str = "meters",
-) -> tuple[list[str], list[str]]:
-    """Export LOD0..N and ``-col`` collision hulls to a meters-scaled ``.glb``."""
+) -> tuple[list[str], list[str], list[str]]:
+    """Export grouped LOD0..N, linked Armatures (skinned meshes parented cleanly), and ``-col`` hulls to ``.glb``."""
     if bpy is None:
         raise RuntimeError("_export_godot_glb requires Blender bpy")
 
     scale = _scale_factor_to_profile(source_unit_scale, "godot4")
     scale_mat = Matrix.Scale(scale, 4)
+
+    all_lod_meshes = [o for objs in lod_groups.values() for o in objs if getattr(o, "type", None) == "MESH"]
+    linked_arms = _collect_linked_armatures(all_lod_meshes, extra_armatures=armature_objs)
 
     prev_sel = list(bpy.context.selected_objects)
     prev_act = bpy.context.view_layer.objects.active
@@ -461,29 +942,91 @@ def _export_godot_glb(
     bpy.context.scene.collection.children.link(tmp_col)
     created_objs: list[Any] = []
     created_meshes: list[Any] = []
+    created_arm_datas: list[Any] = []
+    created_mats: list[Any] = []
 
     lod_names: list[str] = []
     col_names: list[str] = []
+    arm_names: list[str] = []
+    arm_map: dict[int, Any] = {}
+    arm_bone_names: dict[int, set[str]] = {}
+    mat_cache: dict[int, Any] = {}
+    stashed_objs: list[tuple[Any, str]] = []
+    stashed_meshes: list[tuple[Any, str]] = []
+
     try:
+        is_single_col = len(collision_objs) == 1
+        planned_names = [n for lvl in sorted(level_names.keys()) for n in level_names[lvl]]
+        planned_names.extend(
+            export_profiles.format_collision_name(clean_name, idx, "godot4", single=is_single_col)
+            for idx in range(len(collision_objs))
+        )
+        stashed_objs, stashed_meshes = _stash_conflicting_names(planned_names)
+
+        for src_arm in linked_arms:
+            dup_arm, dup_arm_data = _duplicate_armature_scaled(src_arm, scale_mat, tmp_col)
+            created_objs.append(dup_arm)
+            created_arm_datas.append(dup_arm_data)
+            arm_map[id(src_arm)] = dup_arm
+            arm_bone_names[id(src_arm)] = {b.name for b in dup_arm_data.bones}
+            arm_names.append(dup_arm.name)
+
         bpy.ops.object.select_all(action="DESELECT")
 
-        for idx, src in enumerate(lod_objs):
-            if src is None or getattr(src, "type", None) != "MESH":
-                continue
-            target_name = export_profiles.format_lod_name(clean_name, idx, "godot4")
-            dup_me = src.data.copy()
-            dup_me.name = target_name
-            dup = src.copy()
-            dup.data = dup_me
-            dup.name = target_name
-            dup.matrix_world = scale_mat @ src.matrix_world
-            tmp_col.objects.link(dup)
-            dup.hide_viewport = False
-            dup.hide_set(False)
-            dup.select_set(True)
-            created_objs.append(dup)
-            created_meshes.append(dup_me)
-            lod_names.append(target_name)
+        for lvl in sorted(lod_groups.keys()):
+            objs = lod_groups[lvl]
+            names = level_names.get(lvl, [])
+            for src, target_name in zip(objs, names):
+                if src is None or getattr(src, "type", None) != "MESH":
+                    continue
+                dup_me = src.data.copy()
+                dup_me.name = target_name
+                # Clone materials non-destructively so glTF preserves PBR & glass cleanly
+                for slot_i in range(len(dup_me.materials)):
+                    src_m = dup_me.materials[slot_i]
+                    if src_m is not None:
+                        if id(src_m) not in mat_cache:
+                            dm = _prepare_export_material_copy(src_m, for_fbx=False)
+                            mat_cache[id(src_m)] = dm
+                            created_mats.append(dm)
+                        dup_me.materials[slot_i] = mat_cache[id(src_m)]
+
+                dup = src.copy()
+                dup.data = dup_me
+                dup.name = target_name
+                dup.parent = None
+                tmp_col.objects.link(dup)
+                dup.hide_viewport = False
+                dup.hide_set(False)
+
+                src_arm = _find_mesh_armature(src)
+                if src_arm is not None and id(src_arm) in arm_map:
+                    dup_arm = arm_map[id(src_arm)]
+                    _apply_non_armature_modifiers(dup)
+                    dup_me.transform(scale_mat @ src.matrix_world)
+                    dup.matrix_world = Matrix.Identity(4)
+                    # Retarget or add ARMATURE modifier + parent cleanly to armature (zero glTF warnings!)
+                    has_arm_mod = False
+                    for mod in dup.modifiers:
+                        if mod.type == "ARMATURE":
+                            mod.object = dup_arm
+                            has_arm_mod = True
+                    if not has_arm_mod:
+                        am = dup.modifiers.new("Armature", "ARMATURE")
+                        am.object = dup_arm
+                        am.use_vertex_groups = True
+                    dup.parent = dup_arm
+                    dup.parent_type = "OBJECT"
+                    dup.matrix_parent_inverse = Matrix.Identity(4)
+                    dup.matrix_world = Matrix.Identity(4)
+                    _normalize_skin_weights(dup, valid_bone_names=arm_bone_names.get(id(src_arm)), max_influences=4)
+                else:
+                    _apply_non_armature_modifiers(dup)
+                    dup.matrix_world = scale_mat @ src.matrix_world
+
+                created_objs.append(dup)
+                created_meshes.append(dup_me)
+                lod_names.append(target_name)
 
         is_single_col = len(collision_objs) == 1
         for idx, src in enumerate(collision_objs):
@@ -497,33 +1040,51 @@ def _export_godot_glb(
             dup = src.copy()
             dup.data = dup_me
             dup.name = target_name
+            dup.parent = None
             dup.matrix_world = scale_mat @ src.matrix_world
             tmp_col.objects.link(dup)
             dup.hide_viewport = False
             dup.hide_set(False)
-            dup.select_set(True)
             created_objs.append(dup)
             created_meshes.append(dup_me)
             col_names.append(target_name)
 
         if created_objs:
+            bpy.ops.object.select_all(action="DESELECT")
+            for obj in created_objs:
+                obj.select_set(True)
             bpy.context.view_layer.objects.active = created_objs[0]
             bpy.context.view_layer.update()
             os.makedirs(os.path.dirname(os.path.abspath(glb_path)), exist_ok=True)
-            bpy.ops.export_scene.gltf(
-                filepath=os.path.abspath(glb_path),
-                export_format="GLB",
-                use_selection=True,
-                export_yup=True,
-                export_apply=True,
-            )
-        return lod_names, col_names
+            export_kw: dict[str, Any] = {
+                "filepath": os.path.abspath(glb_path),
+                "export_format": "GLB",
+                "use_selection": True,
+                "export_yup": True,
+                "export_apply": False,
+                "export_normals": True,
+            }
+            if arm_names:
+                export_kw["export_skins"] = True
+                export_kw["export_def_bones"] = False
+            bpy.ops.export_scene.gltf(**export_kw)
+        return lod_names, col_names, arm_names
     finally:
         for obj in created_objs:
-            bpy.data.objects.remove(obj, do_unlink=True)
+            if obj.name in bpy.data.objects:
+                bpy.data.objects.remove(obj, do_unlink=True)
         for me in created_meshes:
-            bpy.data.meshes.remove(me)
-        bpy.data.collections.remove(tmp_col)
+            if me.name in bpy.data.meshes:
+                bpy.data.meshes.remove(me)
+        for ad in created_arm_datas:
+            if ad.name in bpy.data.armatures:
+                bpy.data.armatures.remove(ad)
+        for dm in created_mats:
+            if dm.name in bpy.data.materials:
+                bpy.data.materials.remove(dm)
+        if tmp_col.name in bpy.data.collections:
+            bpy.data.collections.remove(tmp_col)
+        _restore_stashed_names(stashed_objs, stashed_meshes)
         bpy.ops.object.select_all(action="DESELECT")
         for obj in prev_sel:
             try:
@@ -546,10 +1107,11 @@ def emit_godot4_asset(
     mesh_objs: Any,
     out_dir: str,
     textures: dict[str, Any] | None = None,
-    lod_objs: list[Any] | None = None,
+    lod_objs: Any = None,
     collision_objs: list[Any] | None = None,
     export_glb: bool = True,
     *,
+    armature_objs: list[Any] | None = None,
     source_unit_scale: str = "meters",
     source_normal_y: str = "+Y",
     lod_ranges: list[tuple[float, float]] | None = None,
@@ -570,9 +1132,8 @@ def emit_godot4_asset(
     else:
         base_objs = [mesh_objs]
 
-    effective_lods = list(lod_objs) if lod_objs is not None else list(base_objs)
-    if not effective_lods:
-        effective_lods = [export_profiles.format_lod_name(clean, 0, prof)]
+    lod_groups, level_names, is_multipart = _group_lod_objects(clean, base_objs, lod_objs, prof)
+    effective_lods = [o for lvl in sorted(lod_groups.keys()) for o in lod_groups[lvl]]
     effective_cols = list(collision_objs) if collision_objs is not None else []
 
     # 1. Export textures (Albedo, OpenGL +Y Normal, glTF ORM R=AO G=Rough B=Metal)
@@ -623,6 +1184,7 @@ def emit_godot4_asset(
     # 2. Export GLB (when running inside Blender with Blender MESH objects)
     glb_path: str | None = None
     glb_rel: str | None = None
+    arm_names: list[str] = []
     has_blender_meshes = bpy is not None and any(
         getattr(o, "type", None) == "MESH" for o in (effective_lods + effective_cols)
     )
@@ -630,15 +1192,17 @@ def emit_godot4_asset(
     if export_glb and has_blender_meshes:
         glb_rel = f"{clean}.glb"
         glb_path = os.path.join(abs_out, glb_rel)
-        lod_names, col_names = _export_godot_glb(
+        lod_names, col_names, arm_names = _export_godot_glb(
             clean,
             glb_path,
-            effective_lods,
+            lod_groups,
+            level_names,
             effective_cols,
+            armature_objs=armature_objs,
             source_unit_scale=source_unit_scale,
         )
     else:
-        lod_names = [export_profiles.format_lod_name(clean, i, prof) for i in range(len(effective_lods))]
+        lod_names = [n for lvl in sorted(level_names.keys()) for n in level_names[lvl]]
         is_single_col = len(effective_cols) == 1
         col_names = [
             export_profiles.format_collision_name(clean, i, prof, single=is_single_col)
@@ -689,7 +1253,11 @@ def emit_godot4_asset(
         "tres_path": tres_path,
         "textures": written_textures,
         "lod_names": lod_names,
+        "lod_levels": {f"LOD{lvl}": level_names[lvl] for lvl in sorted(level_names.keys())},
+        "is_multipart": bool(is_multipart),
         "collision_names": col_names,
+        "armature_names": arm_names,
+        "is_rigged": bool(arm_names),
         "normal_y": prof.normal_y,
         "orm_packing": dict(prof.orm_packing or {}),
         "scale_factor": _scale_factor_to_profile(source_unit_scale, prof),

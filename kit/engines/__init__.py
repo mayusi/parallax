@@ -1,12 +1,14 @@
-"""Multi-engine scene & asset emitters for Parallax (Phase 7.2 & 7.3).
+"""Multi-engine scene & asset emitters for Parallax (Phase 7.2, 7.3 & v6.0).
 
 Unified entry point ``emit_asset(engine, ...)`` targeting:
+  - ``"roblox"``  — Roblox Studio (studs ``.fbx``, <=1024px ``SurfaceAppearance``
+    separate PBR maps, Dual-UV->Single-UV0 flattener, 10k-tri splitter)
   - ``"godot4"``  — Godot 4 (``.glb``, ORM, ``+Y`` normals, ``.tres``, ``.tscn``)
   - ``"unreal5"`` — Unreal Engine 5 (cm ``.fbx``, DirectX ``-Y`` normals, ORM,
     ``UCX_`` collision, ``_ue5_manifest.json``, ``_import_ue5.py``)
   - ``"unity"``   — Unity URP/HDRP (m ``.fbx``, MetallicSmoothness RGBA, ``+Y``
     normals, ``.mat``, ``.prefab`` with ``LODGroup`` + ``MeshCollider``, ``.meta``)
-  - ``"all"``     — Export one single master asset simultaneously to all three engines
+  - ``"all"``     — Export one single master asset simultaneously to multiple engines
 """
 
 from __future__ import annotations
@@ -29,6 +31,15 @@ from godot_emit import (  # noqa: E402
     generate_godot_tres,
     generate_godot_tscn,
 )
+from roblox_emit import (  # noqa: E402
+    ROBLOX_MAX_TEX_RES,
+    ROBLOX_MAX_TRIS_PER_MESH,
+    bake_pbr_maps_cycles,
+    emit_roblox_asset,
+    flatten_dual_uv_to_single_uv,
+    generate_roblox_surface_appearance_manifest,
+    split_mesh_to_tri_budget,
+)
 from unity_emit import (  # noqa: E402
     deterministic_unity_guid,
     emit_unity_asset,
@@ -45,10 +56,17 @@ from unreal_emit import (  # noqa: E402
 
 __all__ = [
     "SUPPORTED_ENGINES",
+    "ROBLOX_MAX_TRIS_PER_MESH",
+    "ROBLOX_MAX_TEX_RES",
     "emit_asset",
+    "emit_roblox_asset",
     "emit_godot4_asset",
     "emit_unreal5_asset",
     "emit_unity_asset",
+    "bake_pbr_maps_cycles",
+    "flatten_dual_uv_to_single_uv",
+    "split_mesh_to_tri_budget",
+    "generate_roblox_surface_appearance_manifest",
     "generate_godot_tscn",
     "generate_godot_tres",
     "check_godot_cli",
@@ -61,7 +79,7 @@ __all__ = [
     "pack_unity_metallic_smoothness",
 ]
 
-SUPPORTED_ENGINES: tuple[str, ...] = ("godot4", "unreal5", "unity")
+SUPPORTED_ENGINES: tuple[str, ...] = ("roblox", "godot4", "unreal5", "unity")
 
 
 def _resolve_engine_key(engine: str) -> str:
@@ -92,6 +110,16 @@ def emit_asset(
     ``"ue5"``, ``"unity_urp"``).
     """
     target = _resolve_engine_key(engine)
+    if target == "roblox":
+        return emit_roblox_asset(
+            name,
+            mesh_objs,
+            out_dir,
+            textures=textures,
+            lod_objs=lod_objs,
+            collision_objs=collision_objs,
+            **kwargs,
+        )
     if target == "godot4":
         return emit_godot4_asset(
             name,
@@ -123,13 +151,14 @@ def emit_asset(
             **kwargs,
         )
 
-    # target == "all": emit simultaneously to Godot 4, Unreal 5, and Unity subfolders
+    # target == "all": emit simultaneously to engine subfolders
     abs_out = os.path.abspath(out_dir)
     os.makedirs(abs_out, exist_ok=True)
+    include_roblox = bool(kwargs.get("include_roblox", False))
     common_kw = {
         k: v
         for k, v in kwargs.items()
-        if k in ("source_unit_scale", "source_normal_y")
+        if k in ("source_unit_scale", "source_normal_y", "armature_objs")
     }
     res_godot = emit_godot4_asset(
         name,
@@ -167,11 +196,26 @@ def emit_asset(
         "unreal5": res_unreal,
         "unity": res_unity,
     }
+    if include_roblox:
+        results["roblox"] = emit_roblox_asset(
+            name,
+            mesh_objs,
+            os.path.join(abs_out, "roblox"),
+            textures=textures,
+            lod_objs=lod_objs,
+            collision_objs=collision_objs,
+            export_fbx=kwargs.get("export_fbx", True),
+            max_tris_per_mesh=kwargs.get("max_tris_per_mesh", ROBLOX_MAX_TRIS_PER_MESH),
+            max_tex_res=kwargs.get("max_tex_res", ROBLOX_MAX_TEX_RES),
+            flatten_dual_uv=kwargs.get("flatten_dual_uv", True),
+            prebaked_uv_name=kwargs.get("prebaked_uv_name"),
+            **common_kw,
+        )
     return {
         "engine": "all",
         "name": export_profiles._clean_base_name(name),
         "out_dir": abs_out,
-        "engines": list(SUPPORTED_ENGINES),
+        "engines": list(results.keys()),
         "results": results,
         "ok": all(bool(r.get("ok")) for r in results.values()),
     }

@@ -33,6 +33,18 @@ if _CORE_DIR not in sys.path:
     sys.path.insert(0, _CORE_DIR)
 
 import export_profiles  # noqa: E402
+from godot_emit import (  # noqa: E402
+    _apply_non_armature_modifiers,
+    _collect_linked_armatures,
+    _duplicate_armature_scaled,
+    _find_mesh_armature,
+    _group_lod_objects,
+    _normalize_skin_weights,
+    _parse_lod_level,
+    _prepare_export_material_copy,
+    _restore_stashed_names,
+    _stash_conflicting_names,
+)
 
 try:
     import bpy  # type: ignore
@@ -236,6 +248,9 @@ def generate_ue5_manifest(
     collision_names: list[str] | None = None,
     scale_factor: float = 100.0,
     content_path: str | None = None,
+    is_skeletal: bool = False,
+    armature_names: list[str] | None = None,
+    bone_count: int = 0,
 ) -> dict[str, Any]:
     """Generate a clean JSON-serializable Unreal Engine 5 import & material manifest."""
     prof = export_profiles.get_profile("unreal5")
@@ -246,9 +261,16 @@ def generate_ue5_manifest(
     ue_content = content_path or f"/Game/Parallax/{clean}"
 
     lod_entries = []
+    distinct_levels: set[int] = set()
     for idx, lname in enumerate(lods):
-        ss = DEFAULT_UE5_LOD_SCREEN_SIZES[idx] if idx < len(DEFAULT_UE5_LOD_SCREEN_SIZES) else round(0.1 / (2 ** (idx - 3)), 4)
-        lod_entries.append({"index": idx, "mesh_name": lname, "screen_size": float(ss)})
+        lvl = _parse_lod_level(lname, default=idx)
+        distinct_levels.add(lvl)
+        ss = (
+            DEFAULT_UE5_LOD_SCREEN_SIZES[lvl]
+            if lvl < len(DEFAULT_UE5_LOD_SCREEN_SIZES)
+            else round(0.1 / (2 ** (lvl - 3)), 4)
+        )
+        lod_entries.append({"index": lvl, "mesh_name": lname, "screen_size": float(ss)})
 
     tex_specs: dict[str, dict[str, Any]] = {}
     if "albedo" in tex:
@@ -292,12 +314,17 @@ def generate_ue5_manifest(
             "glb_file": glb_file,
             "import_settings": {
                 "import_mesh": True,
-                "import_as_skeletal": False,
+                "import_as_skeletal": bool(is_skeletal),
                 "combine_meshes": False,
-                "import_mesh_lods": len(lods) > 1,
+                "import_mesh_lods": len(distinct_levels) > 1,
                 "auto_generate_collision": False,
                 "one_convex_hull_per_ucx": True,
                 "normal_import_method": "FBXNIM_IMPORT_NORMALS_AND_TANGENTS",
+            },
+            "skeleton": {
+                "is_skeletal": bool(is_skeletal),
+                "armatures": list(armature_names or []),
+                "bone_count": int(bone_count),
             },
             "lods": lod_entries,
         },
@@ -348,14 +375,17 @@ def import_parallax_asset(manifest_path=None):
     asset_tools = unreal.AssetToolsHelpers.get_asset_tools()
     tasks = []
 
-    # 1. StaticMesh FBX import (centimeter scale, UCX_ hulls, LOD0..N)
-    fbx_rel = manifest.get("mesh", {{}}).get("fbx_file")
+    # 1. StaticMesh / SkeletalMesh FBX import (centimeter scale, UCX_ hulls, LOD0..N)
+    mesh_cfg = manifest.get("mesh", {{}})
+    imp_cfg = mesh_cfg.get("import_settings", {{}})
+    is_skeletal = bool(imp_cfg.get("import_as_skeletal", False))
+    fbx_rel = mesh_cfg.get("fbx_file")
     if fbx_rel:
         fbx_abs = os.path.join(here, fbx_rel)
         mesh_task = unreal.AssetImportTask()
         mesh_task.filename = fbx_abs
         mesh_task.destination_path = dest_path
-        mesh_task.destination_name = f"SM_{{asset_name}}"
+        mesh_task.destination_name = f"SK_{{asset_name}}" if is_skeletal else f"SM_{{asset_name}}"
         mesh_task.replace_existing = True
         mesh_task.automated = True
         mesh_task.save = True
@@ -364,12 +394,14 @@ def import_parallax_asset(manifest_path=None):
         opts.import_mesh = True
         opts.import_textures = False
         opts.import_materials = False
-        opts.import_as_skeletal = False
+        opts.import_as_skeletal = is_skeletal
+        if is_skeletal and hasattr(unreal, "FBXImportType"):
+            opts.mesh_type_to_import = unreal.FBXImportType.FBXIT_SKELETAL_MESH
         sm_data = opts.static_mesh_import_data
         sm_data.combine_meshes = False
         sm_data.auto_generate_collision = False
         sm_data.one_convex_hull_per_ucx = True
-        sm_data.import_mesh_lo_ds = len(manifest.get("mesh", {{}}).get("lods", [])) > 1
+        sm_data.import_mesh_lo_ds = bool(imp_cfg.get("import_mesh_lods", False))
         sm_data.normal_import_method = unreal.FBXNormalImportMethod.FBXNIM_IMPORT_NORMALS_AND_TANGENTS
         mesh_task.options = opts
         tasks.append(mesh_task)
@@ -453,17 +485,22 @@ def _export_ue5_meshes(
     clean_name: str,
     fbx_path: str | None,
     glb_path: str | None,
-    lod_objs: list[Any],
+    lod_groups: dict[int, list[Any]],
+    level_names: dict[int, list[str]],
     collision_objs: list[Any],
     *,
+    armature_objs: list[Any] | None = None,
     source_unit_scale: str = "meters",
-) -> tuple[list[str], list[str], float]:
-    """Export centimeter-scaled LOD0..N + ``UCX_<Name>_01..N`` meshes from Blender."""
+) -> tuple[list[str], list[str], list[str], int, float]:
+    """Export centimeter-scaled LOD0..N, linked Armatures, and ``UCX_<Name>_01..N`` meshes from Blender."""
     if bpy is None:
         raise RuntimeError("_export_ue5_meshes requires Blender bpy")
 
     scale = _scale_factor_to_profile(source_unit_scale, "unreal5")
     scale_mat = Matrix.Scale(scale, 4)
+
+    all_lod_meshes = [o for objs in lod_groups.values() for o in objs if getattr(o, "type", None) == "MESH"]
+    linked_arms = _collect_linked_armatures(all_lod_meshes, extra_armatures=armature_objs)
 
     prev_sel = list(bpy.context.selected_objects)
     prev_act = bpy.context.view_layer.objects.active
@@ -471,31 +508,90 @@ def _export_ue5_meshes(
     bpy.context.scene.collection.children.link(tmp_col)
     created_objs: list[Any] = []
     created_meshes: list[Any] = []
+    created_arm_datas: list[Any] = []
+    created_mats: list[Any] = []
 
     lod_names: list[str] = []
     col_names: list[str] = []
+    arm_names: list[str] = []
+    bone_count = 0
+    arm_map: dict[int, Any] = {}
+    arm_bone_names: dict[int, set[str]] = {}
+    mat_cache: dict[int, Any] = {}
+    stashed_objs: list[tuple[Any, str]] = []
+    stashed_meshes: list[tuple[Any, str]] = []
+
     try:
+        planned_names = [n for lvl in sorted(level_names.keys()) for n in level_names[lvl]]
+        planned_names.extend(
+            export_profiles.format_collision_name(clean_name, idx, "unreal5")
+            for idx in range(len(collision_objs))
+        )
+        stashed_objs, stashed_meshes = _stash_conflicting_names(planned_names)
+
+        for src_arm in linked_arms:
+            dup_arm, dup_arm_data = _duplicate_armature_scaled(src_arm, scale_mat, tmp_col)
+            created_objs.append(dup_arm)
+            created_arm_datas.append(dup_arm_data)
+            arm_map[id(src_arm)] = dup_arm
+            bnames = {b.name for b in dup_arm_data.bones}
+            arm_bone_names[id(src_arm)] = bnames
+            bone_count += len(bnames)
+            arm_names.append(dup_arm.name)
+
         bpy.ops.object.select_all(action="DESELECT")
 
-        for idx, src in enumerate(lod_objs):
-            if src is None or getattr(src, "type", None) != "MESH":
-                continue
-            target_name = export_profiles.format_lod_name(clean_name, idx, "unreal5")
-            dup_me = src.data.copy()
-            dup_me.name = target_name
-            dup = src.copy()
-            dup.data = dup_me
-            dup.name = target_name
-            # Bake centimeter world transform into mesh vertices for clean UE5 unit scale
-            dup_me.transform(scale_mat @ src.matrix_world)
-            dup.matrix_world = Matrix.Identity(4)
-            tmp_col.objects.link(dup)
-            dup.hide_viewport = False
-            dup.hide_set(False)
-            dup.select_set(True)
-            created_objs.append(dup)
-            created_meshes.append(dup_me)
-            lod_names.append(target_name)
+        for lvl in sorted(lod_groups.keys()):
+            objs = lod_groups[lvl]
+            names = level_names.get(lvl, [])
+            for src, target_name in zip(objs, names):
+                if src is None or getattr(src, "type", None) != "MESH":
+                    continue
+                dup_me = src.data.copy()
+                dup_me.name = target_name
+                for slot_i in range(len(dup_me.materials)):
+                    src_m = dup_me.materials[slot_i]
+                    if src_m is not None:
+                        if id(src_m) not in mat_cache:
+                            dm = _prepare_export_material_copy(src_m, for_fbx=True)
+                            mat_cache[id(src_m)] = dm
+                            created_mats.append(dm)
+                        dup_me.materials[slot_i] = mat_cache[id(src_m)]
+
+                dup = src.copy()
+                dup.data = dup_me
+                dup.name = target_name
+                dup.parent = None
+                tmp_col.objects.link(dup)
+                dup.hide_viewport = False
+                dup.hide_set(False)
+
+                _apply_non_armature_modifiers(dup)
+                # Bake centimeter world transform into mesh vertices for clean UE5 unit scale
+                dup_me.transform(scale_mat @ src.matrix_world)
+                dup.matrix_world = Matrix.Identity(4)
+
+                src_arm = _find_mesh_armature(src)
+                if src_arm is not None and id(src_arm) in arm_map:
+                    dup_arm = arm_map[id(src_arm)]
+                    has_arm_mod = False
+                    for mod in dup.modifiers:
+                        if mod.type == "ARMATURE":
+                            mod.object = dup_arm
+                            has_arm_mod = True
+                    if not has_arm_mod:
+                        am = dup.modifiers.new("Armature", "ARMATURE")
+                        am.object = dup_arm
+                        am.use_vertex_groups = True
+                    dup.parent = dup_arm
+                    dup.parent_type = "OBJECT"
+                    dup.matrix_parent_inverse = Matrix.Identity(4)
+                    dup.matrix_world = Matrix.Identity(4)
+                    _normalize_skin_weights(dup, valid_bone_names=arm_bone_names.get(id(src_arm)), max_influences=4)
+
+                created_objs.append(dup)
+                created_meshes.append(dup_me)
+                lod_names.append(target_name)
 
         for idx, src in enumerate(collision_objs):
             if src is None or getattr(src, "type", None) != "MESH":
@@ -506,17 +602,20 @@ def _export_ue5_meshes(
             dup = src.copy()
             dup.data = dup_me
             dup.name = target_name
+            dup.parent = None
             dup_me.transform(scale_mat @ src.matrix_world)
             dup.matrix_world = Matrix.Identity(4)
             tmp_col.objects.link(dup)
             dup.hide_viewport = False
             dup.hide_set(False)
-            dup.select_set(True)
             created_objs.append(dup)
             created_meshes.append(dup_me)
             col_names.append(target_name)
 
         if created_objs:
+            bpy.ops.object.select_all(action="DESELECT")
+            for obj in created_objs:
+                obj.select_set(True)
             bpy.context.view_layer.objects.active = created_objs[0]
             bpy.context.view_layer.update()
             if fbx_path:
@@ -524,6 +623,7 @@ def _export_ue5_meshes(
                 bpy.ops.export_scene.fbx(
                     filepath=os.path.abspath(fbx_path),
                     use_selection=True,
+                    object_types={"ARMATURE", "MESH"} if arm_names else {"MESH"},
                     global_scale=1.0,
                     apply_unit_scale=False,
                     apply_scale_options="FBX_SCALE_NONE",
@@ -531,25 +631,42 @@ def _export_ue5_meshes(
                     axis_up="Z",
                     mesh_smooth_type="FACE",
                     use_mesh_modifiers=True,
+                    use_armature_deform_only=False,
                     add_leaf_bones=False,
                     bake_anim=False,
+                    use_custom_props=True,
                 )
             if glb_path:
                 os.makedirs(os.path.dirname(os.path.abspath(glb_path)), exist_ok=True)
-                bpy.ops.export_scene.gltf(
-                    filepath=os.path.abspath(glb_path),
-                    export_format="GLB",
-                    use_selection=True,
-                    export_yup=True,
-                    export_apply=True,
-                )
-        return lod_names, col_names, scale
+                glb_kw: dict[str, Any] = {
+                    "filepath": os.path.abspath(glb_path),
+                    "export_format": "GLB",
+                    "use_selection": True,
+                    "export_yup": True,
+                    "export_apply": False,
+                    "export_normals": True,
+                }
+                if arm_names:
+                    glb_kw["export_skins"] = True
+                    glb_kw["export_def_bones"] = False
+                bpy.ops.export_scene.gltf(**glb_kw)
+        return lod_names, col_names, arm_names, bone_count, scale
     finally:
         for obj in created_objs:
-            bpy.data.objects.remove(obj, do_unlink=True)
+            if obj.name in bpy.data.objects:
+                bpy.data.objects.remove(obj, do_unlink=True)
         for me in created_meshes:
-            bpy.data.meshes.remove(me)
-        bpy.data.collections.remove(tmp_col)
+            if me.name in bpy.data.meshes:
+                bpy.data.meshes.remove(me)
+        for ad in created_arm_datas:
+            if ad.name in bpy.data.armatures:
+                bpy.data.armatures.remove(ad)
+        for dm in created_mats:
+            if dm.name in bpy.data.materials:
+                bpy.data.materials.remove(dm)
+        if tmp_col.name in bpy.data.collections:
+            bpy.data.collections.remove(tmp_col)
+        _restore_stashed_names(stashed_objs, stashed_meshes)
         bpy.ops.object.select_all(action="DESELECT")
         for obj in prev_sel:
             try:
@@ -572,10 +689,11 @@ def emit_unreal5_asset(
     mesh_objs: Any,
     out_dir: str,
     textures: dict[str, Any] | None = None,
-    lod_objs: list[Any] | None = None,
+    lod_objs: Any = None,
     collision_objs: list[Any] | None = None,
     export_fbx: bool = True,
     *,
+    armature_objs: list[Any] | None = None,
     export_glb: bool = False,
     source_unit_scale: str = "meters",
     source_normal_y: str = "+Y",
@@ -595,9 +713,8 @@ def emit_unreal5_asset(
     else:
         base_objs = [mesh_objs]
 
-    effective_lods = list(lod_objs) if lod_objs is not None else list(base_objs)
-    if not effective_lods:
-        effective_lods = [export_profiles.format_lod_name(clean, 0, prof)]
+    lod_groups, level_names, is_multipart = _group_lod_objects(clean, base_objs, lod_objs, prof)
+    effective_lods = [o for lvl in sorted(lod_groups.keys()) for o in lod_groups[lvl]]
     effective_cols = list(collision_objs) if collision_objs is not None else []
 
     # 1. Export textures: Albedo, DirectX -Y Normal (green-swizzled), ORM (R=AO G=Rough B=Metal)
@@ -651,6 +768,8 @@ def emit_unreal5_asset(
     glb_rel = f"{clean}.glb" if export_glb else None
     fbx_path: str | None = None
     glb_path: str | None = None
+    arm_names: list[str] = []
+    bone_count = 0
 
     has_blender_meshes = bpy is not None and any(
         getattr(o, "type", None) == "MESH" for o in (effective_lods + effective_cols)
@@ -658,12 +777,14 @@ def emit_unreal5_asset(
     if (export_fbx or export_glb) and has_blender_meshes:
         fbx_target = os.path.join(abs_out, fbx_rel) if fbx_rel else None
         glb_target = os.path.join(abs_out, glb_rel) if glb_rel else None
-        lod_names, col_names, scale_factor = _export_ue5_meshes(
+        lod_names, col_names, arm_names, bone_count, scale_factor = _export_ue5_meshes(
             clean,
             fbx_target,
             glb_target,
-            effective_lods,
+            lod_groups,
+            level_names,
             effective_cols,
+            armature_objs=armature_objs,
             source_unit_scale=source_unit_scale,
         )
         if fbx_target and os.path.isfile(fbx_target):
@@ -671,8 +792,12 @@ def emit_unreal5_asset(
         if glb_target and os.path.isfile(glb_target):
             glb_path = glb_target
     else:
-        lod_names = [export_profiles.format_lod_name(clean, i, prof) for i in range(len(effective_lods))]
+        lod_names = [n for lvl in sorted(level_names.keys()) for n in level_names[lvl]]
         col_names = [export_profiles.format_collision_name(clean, i, prof) for i in range(len(effective_cols))]
+        if armature_objs:
+            arm_names = [getattr(a, "name", str(a)) for a in armature_objs]
+
+    is_skeletal = bool(arm_names)
 
     # 3. Write <name>_ue5_manifest.json and <name>_import_ue5.py
     manifest_rel = f"{clean}_ue5_manifest.json"
@@ -686,6 +811,9 @@ def emit_unreal5_asset(
         collision_names=col_names,
         scale_factor=scale_factor,
         content_path=content_path,
+        is_skeletal=is_skeletal,
+        armature_names=arm_names,
+        bone_count=bone_count,
     )
     with open(manifest_path, "w", encoding="utf-8") as f:
         json.dump(manifest, f, indent=2)
@@ -708,7 +836,13 @@ def emit_unreal5_asset(
         "manifest": manifest,
         "textures": written_textures,
         "lod_names": lod_names,
+        "lod_levels": {f"LOD{lvl}": level_names[lvl] for lvl in sorted(level_names.keys())},
+        "is_multipart": bool(is_multipart),
         "collision_names": col_names,
+        "armature_names": arm_names,
+        "bone_count": int(bone_count),
+        "is_rigged": bool(is_skeletal),
+        "import_as_skeletal": bool(is_skeletal),
         "normal_y": prof.normal_y,
         "orm_packing": dict(prof.orm_packing or {}),
         "scale_factor": scale_factor,
