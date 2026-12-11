@@ -429,27 +429,47 @@ class TwoStops(unittest.TestCase):
 
 
 class LocalArchetypesRouting(unittest.TestCase):
-    """kit make --no-gen routes all 12 real-world prompt classes to dedicated archetypes, never a generic box."""
+    """kit make --no-gen routes all 15 real-world prompt classes + sub-variants + part_graph OOD fallback."""
 
     def test_infer_local_maquette_spec_routes_all_blind_prompts(self):
         cases = {
-            "medieval broadsword": "bladed_weapon",
-            "wooden tavern chair": "seating_furniture",
-            "sci-fi plasma rifle": "ranged_weapon",
-            "stone gothic archway": "architectural_arch",
-            "ceramic apothecary bottle": "vessel_bottle",
-            "articulated robotic hand": "articulated_hand",
-            "industrial forklift": "industrial_vehicle",
-            "vintage brass telescope": "optical_instrument",
-            "leather field backpack": "pack_container",
-            "ornate iron street lamp": "street_lamp",
-            "industrial brass pressure gauge": "pressure_gauge",
-            "brass oil field lantern": "lantern",
+            "medieval broadsword": ("bladed_weapon", "broadsword"),
+            "samurai katana": ("bladed_weapon", "katana"),
+            "wooden tavern chair": ("seating_furniture", "tavern_chair"),
+            "oak tavern barstool": ("seating_furniture", "barstool"),
+            "sci-fi plasma rifle": ("ranged_weapon", "plasma_rifle"),
+            "stone gothic archway": ("architectural_arch", "gothic_arch"),
+            "ceramic apothecary bottle": ("vessel_bottle", "apothecary_bottle"),
+            "coffee mug on saucer": ("vessel_bottle", "mug_saucer"),
+            "articulated robotic hand": ("articulated_hand", "robotic_hand"),
+            "industrial forklift": ("industrial_vehicle", "forklift"),
+            "classic cafe racer motorcycle": ("industrial_vehicle", "motorcycle"),
+            "vintage brass telescope": ("optical_instrument", "brass_telescope"),
+            "leather field backpack": ("pack_container", "field_backpack"),
+            "ornate iron street lamp": ("street_lamp", "street_lamp"),
+            "industrial brass pressure gauge": ("pressure_gauge", "pressure_gauge"),
+            "brass oil field lantern": ("lantern", "oil_lantern"),
+            "retro arcade cabinet": ("cabinet_console", "arcade_cabinet"),
+            "grand piano": ("musical_instrument", "grand_piano"),
+            "medieval dragon statue": ("sculpted_statue", "dragon_statue"),
         }
-        for desc, want in cases.items():
+        for desc, (want_arch, want_var) in cases.items():
             spec = MK.infer_local_maquette_spec("test_prop", desc)
-            self.assertEqual(spec["archetype"], want, f"{desc!r} -> {spec['archetype']!r}")
+            self.assertEqual(spec["archetype"], want_arch, f"{desc!r} -> {spec['archetype']!r}")
+            self.assertEqual(spec["variant"], want_var, f"{desc!r} -> {spec['variant']!r}")
+            self.assertFalse(spec["fallback"], desc)
             self.assertEqual(spec["prompt"], desc)
+
+    def test_infer_local_maquette_spec_ood_routes_to_part_graph_honestly(self):
+        spec_m = MK.infer_local_maquette_spec("alien_mono", "alien crystal monolith")
+        spec_a = MK.infer_local_maquette_spec("astro", "clockwork astrolabe")
+        spec_e = MK.infer_local_maquette_spec("espr", "steampunk espresso machine")
+        for sp, want_fc in ((spec_m, "monolith_spire"), (spec_a, "orrery_ring"), (spec_e, "machine_appliance")):
+            self.assertEqual(sp["archetype"], "mechanical_prop")
+            self.assertTrue(sp["fallback"])
+            self.assertEqual(sp["fallback_mode"], "part_graph")
+            self.assertEqual(sp["variant"], want_fc)
+            self.assertIn("part_graph", sp)
 
     def test_infer_local_maquette_spec_records_real_sizes_cleanly(self):
         spec = MK.infer_local_maquette_spec(
@@ -459,3 +479,11 @@ class LocalArchetypesRouting(unittest.TestCase):
         )
         self.assertEqual(spec["archetype"], "seating_furniture")
         self.assertEqual(spec["requested_sizes_mm"]["height"], 890.0)
+
+    def test_colab_gen_handoff_plumbing_creates_bundle_cleanly(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            out_zip = os.path.join(tmp, "dragon_colab.zip")
+            res = MK.prepare_colab_mesh_gen_handoff("medieval dragon statue", out_zip, backend="auto")
+            self.assertIn(res["status"], ("bundle_created", "pending_bridge"))
+            if res["status"] == "bundle_created":
+                self.assertTrue(os.path.isfile(out_zip))

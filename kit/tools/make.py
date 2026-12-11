@@ -68,9 +68,11 @@ def emit(status, summary, next_action, **extra):
 class Run:
     """the budget, the module record and the kit calls of one `kit make` run"""
 
-    def __init__(self, name, obj, tier, private, engine=None):
+    def __init__(self, name, obj, tier, private, engine=None, colab_gen=False, colab_backend="auto"):
         self.name, self.obj, self.tier, self.private = name, obj, tier, private
         self.engine = engine
+        self.colab_gen = bool(colab_gen)
+        self.colab_backend = str(colab_backend or "auto")
         self.fresh = False
         self.budget = TIERS[tier]
         self.t0 = time.time()
@@ -843,7 +845,8 @@ def sculpted_hull(r):
 
 # ================================================================================================= local CPU offline asset builder
 def infer_local_maquette_spec(name, obj_desc, sizes=None):
-    """Infer a universal 12-archetype parametric spec (in mm) from `obj_desc`.
+    """Infer a universal 15-family / 28-variant parametric + SDF spec (in mm) from `obj_desc`,
+    falling back to zero-template `part_graph_composer` OOD synthesis when no family matches.
 
     Pure-Python (Tier 0-1 CPU friendly) offline router used when `--no-gen` is active or no GPU
     generators are available. Delegates to `kit/gen/make_archetypes.py` so every real-world
@@ -863,12 +866,14 @@ LOCAL_PBR_DEFAULT_GRIME = 0.22
 
 
 def _local_blender_driver_script():
-    """Return a self-contained Blender 5.2 Tier 0-1 CPU script that builds any of the 12
-    real-world archetypes via `make_archetypes.build_archetype_asset`, enforces metric UVs &
-    100% sharp/UV-seam sync, exports (.blend + .glb), runs `topo_audit` + Craft Audit v2
-    (including semantic `archetype_coherence`), and optionally emits `diagnostic_strip.png`.
+    """Return a self-contained Blender 5.2 Tier 0-1 CPU script that builds any of the 15
+    real-world archetype families / 28+ sub-variants (or `part_graph_composer` OOD fallback)
+    via `make_archetypes.build_archetype_asset`, enforces metric UVs & 100% sharp/UV-seam sync,
+    exports (.blend + .glb), runs `topo_audit` + Craft Audit v2 (including semantic
+    `archetype_coherence`), and optionally emits `diagnostic_strip.png`.
     """
     return r'''
+import inspect
 import json
 import os
 import sys
@@ -914,6 +919,9 @@ built = MA.build_archetype_asset(
 mesh_objs = list(built["objects"])
 pbr_files = dict(built.get("pbr_files") or {})
 archetype_used = str(built.get("archetype") or spec.get("archetype") or "mechanical_prop")
+variant_used = str(built.get("variant") or spec.get("variant") or archetype_used)
+is_fallback = bool(built.get("fallback", spec.get("fallback", False)))
+fallback_mode = built.get("fallback_mode") or spec.get("fallback_mode")
 prompt_text = str(built.get("prompt") or spec.get("prompt") or NAME)
 
 bpy.context.view_layer.update()
@@ -955,13 +963,18 @@ topo_summary = {
     "parts": per_part_topo,
 }
 
-craft_res = CA.audit_asset_craft(
-    mesh_objs,
-    unit_scale="meters",
-    profile="hardsurface",
-    prompt=prompt_text,
-    archetype=archetype_used,
-)
+craft_kwargs = {
+    "unit_scale": "meters",
+    "profile": "hardsurface",
+    "prompt": prompt_text,
+    "archetype": archetype_used,
+}
+try:
+    if "fallback_mode" in inspect.signature(CA.audit_asset_craft).parameters and fallback_mode:
+        craft_kwargs["fallback_mode"] = str(fallback_mode)
+except (TypeError, ValueError):
+    pass
+craft_res = CA.audit_asset_craft(mesh_objs, **craft_kwargs)
 diag_summary = {}
 for dk in ("uv_distortion", "trim_grounding", "detail_rest_balance", "wear_restraint", "archetype_coherence"):
     dv = (craft_res.get("diagnostics") or {}).get(dk)
@@ -1018,6 +1031,9 @@ print(
             "name": NAME,
             "tier": TIER,
             "archetype": archetype_used,
+            "variant": variant_used,
+            "fallback": is_fallback,
+            "fallback_mode": fallback_mode,
             "part_count": len(mesh_objs),
             "size_mm": built.get("size_mm"),
             "bbox_min": built.get("bbox_min"),
@@ -1175,6 +1191,44 @@ def _run_visual_critic_on_blend(blend_path, out_png, res=384, samples=16, title=
     return False, {"reason": f"visual_critic failed (rc={proc.returncode})"}
 
 
+def prepare_colab_mesh_gen_handoff(prompt, out_zip, ref_image=None, backend="auto", target_tris=8000, seed=42):
+    """Opt-in Tier 2 Colab T4 mesh-gen handoff helper (`--colab-gen` plumbing).
+
+    Delegates to ``kit/gen/colab_bridge.create_mesh_gen_bundle`` when available, or emits a
+    clean JSON handoff manifest without breaking Tier 0-1 offline CPU workflows.
+    """
+    gen_dir = os.path.join(REPO, "kit", "gen")
+    if gen_dir not in sys.path:
+        sys.path.insert(0, gen_dir)
+    os.makedirs(os.path.dirname(os.path.abspath(out_zip)), exist_ok=True)
+    try:
+        import colab_bridge as CB  # noqa: PLC0415
+
+        fn = getattr(CB, "create_mesh_gen_bundle", None)
+        if callable(fn):
+            res = fn(prompt, out_zip, ref_image=ref_image, backend=backend, target_tris=target_tris, seed=seed)
+            return {
+                "status": "bundle_created",
+                "backend": backend,
+                "bundle_path": out_zip,
+                "detail": f"Colab T4 mesh-gen bundle ready at {out_zip}",
+                "bridge_result": res,
+            }
+    except Exception as exc:  # noqa: BLE001
+        return {
+            "status": "deferred",
+            "backend": backend,
+            "bundle_path": out_zip,
+            "detail": f"colab_bridge unavailable ({type(exc).__name__}: {exc})",
+        }
+    return {
+        "status": "pending_bridge",
+        "backend": backend,
+        "bundle_path": out_zip,
+        "detail": "colab_bridge.create_mesh_gen_bundle not registered; continuing with local CPU archetype build",
+    }
+
+
 def stage_candidates(r):
     cut = r.facts.get("cutouts") or {}
     rgba = {v: os.path.join(r.dir, f"view_{v}_rgba.png") for v in cut}
@@ -1255,6 +1309,17 @@ def stage_candidates(r):
                 RESERVE[r.tier] if cands else 0)
         if m:
             cands["partcrafter_parts"] = m
+    # (3b) Optional opt-in Tier 2 Colab T4 mesh-gen handoff bundle (`--colab-gen`)
+    if getattr(r, "colab_gen", False):
+        colab_zip = os.path.join(r.dir, f"{r.name}_colab_mesh_gen.zip")
+        colab_info = prepare_colab_mesh_gen_handoff(
+            r.obj,
+            colab_zip,
+            ref_image=p1,
+            backend=getattr(r, "colab_backend", "auto"),
+        )
+        r.facts["colab_gen"] = colab_info
+        r.say(f"[candidates] colab_gen: {colab_info.get('status')} ({colab_info.get('detail', '')})")
     # (4) Tier 0-1 CPU offline fallback: if --no-gen or no GPU generators produced any candidate,
     #     synthesize a real multi-part, craft-audited local asset via `build_local_make_asset(...)`!
     if not cands and r.fits(30):
@@ -2509,10 +2574,18 @@ def main(argv):
         if engine not in ENGINES:
             return emit("fail", f"make: --engine is {', '.join(ENGINES)} (not {engine})",
                         f'lune run kit make {name} "{obj}" --engine all')
+    colab_gen = "--colab-gen" in argv
+    colab_backend = "auto"
+    if "--colab-backend" in argv:
+        idx = argv.index("--colab-backend")
+        if idx + 1 >= len(argv) or argv[idx + 1].startswith("-"):
+            return emit("fail", "make: --colab-backend needs auto, trellis2, triposr, or hunyuan3d",
+                        f'lune run kit make {name} "{obj}" --colab-gen --colab-backend auto')
+        colab_backend = argv[idx + 1].strip().lower()
     if "--no-gen" in argv and "--concept" in argv:
         return emit("fail", "make: --no-gen and --concept contradict (a concept picture IS a generator's)",
                     f'lune run kit make {name} "{obj}" --no-gen  (real photos)')
-    r = Run(name, obj, tier, private="--private" in argv, engine=engine)
+    r = Run(name, obj, tier, private="--private" in argv, engine=engine, colab_gen=colab_gen, colab_backend=colab_backend)
     r.fresh = "--fresh" in argv
     r.route = "photos" if "--photos" in argv else "concept" if "--concept" in argv else None
     r.use = argv[argv.index("--use") + 1] if "--use" in argv else None
