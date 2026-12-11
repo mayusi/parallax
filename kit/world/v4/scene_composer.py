@@ -32,6 +32,7 @@ for _p in (HERE, WORLD_DIR):
 import arch_molded  # noqa: E402
 import env_materials  # noqa: E402
 import foliage_gn  # noqa: E402
+import placement_audit  # noqa: E402
 import polyhaven_catalog as PH  # noqa: E402
 
 
@@ -523,19 +524,354 @@ def _build_sculpted_street_and_alley(mats: dict[str, Any], collection):
             sx = gx - 1.1 + sl * 0.36
             g_iron.box(sx - 0.06, sx + 0.06, -19.15, -18.22, 0.04, 0.09)
 
-    # Cast-iron sidewalk tree pit collars & grates (for our botanical street trees!)
-    for tx, ty in ((-19.5, -15.4), (35.5, -15.4), (-14.0, -46.8), (24.0, -46.8)):
-        g_curb.box(tx - 2.4, tx + 2.4, ty - 2.1, ty + 2.1, 0.45, 0.64, bevel=0.05)
-        g_iron.box(tx - 2.1, tx + 2.1, ty - 1.8, ty + 1.8, 0.56, 0.62, bevel=0.01)
+    # Weathered pedestrian crosswalk stripes conformed tightly to the parabolic road crown!
+    # (Zero floating concrete slabs above the sloped gutter!)
+    def _road_crown_z(y_val: float) -> float:
+        ty = max(0.0, min(1.0, (y_val - y0) / (y1 - y0)))
+        return 0.16 * (1.0 - (2.0 * ty - 1.0) ** 2)
 
-    # Weathered pedestrian crosswalk stripes across the wet avenue
+    bm_paint = g_paint.bm
     for i in range(6):
         cy = -40.5 + i * 3.8
-        g_paint.box(-26.0, -18.2, cy - 0.85, cy + 0.85, 0.08, 0.14)
-        g_paint.box(16.0, 23.8, cy - 0.85, cy + 0.85, 0.08, 0.14)
+        for sx0, sx1 in ((-26.0, -18.2), (16.0, 23.8)):
+            sy_steps = 4
+            y_vals = [cy - 0.85 + 1.70 * (k / sy_steps) for k in range(sy_steps + 1)]
+            rows = []
+            for yv in y_vals:
+                zv = _road_crown_z(yv) + 0.012
+                rows.append((bm_paint.verts.new((sx0, yv, zv)), bm_paint.verts.new((sx1, yv, zv))))
+            for r0, r1 in zip(rows[:-1], rows[1:]):
+                try:
+                    bm_paint.faces.new((r0[0], r0[1], r1[1], r1[0]))
+                except ValueError:
+                    pass
 
     for grp in (g_sw, g_curb, g_alley, g_iron, g_paint):
         grp.finalize(collection)
+
+
+def _build_procedural_prop(p_cfg: dict[str, Any], mats: dict[str, Any], collection):
+    """Build crisp procedural interior/cafe storytelling props (`proc:*`) with local bottom at Z=0.
+
+    Supported asset kinds:
+      - `proc:cafe_mug`        -- glazed ceramic coffee mug with turned foot, espresso fill & curved handle
+      - `proc:coffee_canister` -- matte enamel artisan coffee tin with stepped brass lid & knob
+      - `proc:book_stack`      -- staggered stack of 3 beveled hardcover books with recessed cream pages
+      - `proc:glass_carafe`    -- slender pour-over glass carafe with brass neck collar & espresso base
+      - `proc:wood_shelving`   -- warm espresso-oak 5-tier open cafe display bookcase (`v4_support_role="shelf"`)
+    """
+    import bmesh
+    import bpy
+    from mathutils import Matrix
+
+    asset_id = str(p_cfg.get("asset") or "")
+    kind = asset_id.split(":", 1)[1].strip().lower() if ":" in asset_id else asset_id.strip().lower()
+    name = str(p_cfg.get("name") or f"Proc_{kind}")
+    loc = tuple(float(v) for v in p_cfg.get("location", (0.0, 0.0, 0.0)))
+    yaw_deg = float(p_cfg.get("yaw", 0.0))
+    tone = str(p_cfg.get("tone") or "cream").strip().lower()
+
+    tone_mat_map = {
+        "cream": mats["trim_cream"],
+        "forest": mats["awning"],
+        "burgundy": mats["awning_burg"],
+        "espresso": mats["wood_dark"],
+        "brass": mats["brass"],
+        "iron": mats["iron"],
+        "plaster": mats["interior"],
+    }
+    primary_mat = tone_mat_map.get(tone, mats["trim_cream"])
+
+    bm = bmesh.new()
+    used_mats: list[Any] = []
+
+    def _mat_idx(m) -> int:
+        if m not in used_mats:
+            used_mats.append(m)
+        return used_mats.index(m)
+
+    def _add_box(x0, x1, y0, y1, z0, z1, mat, bevel=0.0, rot_z=0.0):
+        sx, sy, sz = abs(x1 - x0), abs(y1 - y0), abs(z1 - z0)
+        if sx < 1e-4 or sy < 1e-4 or sz < 1e-4:
+            return
+        cx, cy, cz = 0.5 * (x0 + x1), 0.5 * (y0 + y1), 0.5 * (z0 + z1)
+        m = (
+            Matrix.Translation((cx, cy, cz))
+            @ Matrix.Rotation(math.radians(rot_z), 4, "Z")
+            @ Matrix.Diagonal((sx, sy, sz, 1.0))
+        )
+        ret = bmesh.ops.create_cube(bm, size=1.0, matrix=m)
+        verts = set(ret["verts"])
+        if bevel > 0.002:
+            edges = [e for e in bm.edges if e.verts[0] in verts and e.verts[1] in verts]
+            bev = bmesh.ops.bevel(
+                bm,
+                geom=edges,
+                offset=min(bevel, min(sx, sy, sz) * 0.22),
+                segments=2,
+                affect="EDGES",
+                clamp_overlap=True,
+            )
+            verts |= set(bev.get("verts", []))
+        mi = _mat_idx(mat)
+        for f in {f for v in verts if v.is_valid for f in v.link_faces}:
+            f.material_index = mi
+
+    def _add_cyl(cx, cy, z0, z1, r1, r2, mat, segs=18):
+        h = abs(z1 - z0)
+        if h < 1e-4:
+            return
+        ret = bmesh.ops.create_cone(
+            bm,
+            cap_ends=True,
+            cap_tris=False,
+            segments=segs,
+            radius1=r1,
+            radius2=r2,
+            depth=h,
+            matrix=Matrix.Translation((cx, cy, 0.5 * (z0 + z1))),
+        )
+        mi = _mat_idx(mat)
+        for f in {f for v in ret["verts"] if v.is_valid for f in v.link_faces}:
+            f.material_index = mi
+            f.smooth = True
+
+    if kind == "cafe_mug":
+        h = float(p_cfg.get("height", 0.42))
+        r = h * 0.40
+        _add_cyl(0.0, 0.0, 0.0, h * 0.10, r * 0.86, r * 0.94, primary_mat, segs=20)
+        _add_cyl(0.0, 0.0, h * 0.08, h, r * 0.94, r * 1.02, primary_mat, segs=20)
+        # Warm dark espresso coffee top inset
+        _add_cyl(0.0, 0.0, h * 0.92, h * 1.005, r * 0.80, r * 0.80, mats["wood_dark"], segs=18)
+        # Sculpted C-handle
+        _add_box(r * 0.85, r * 1.50, -r * 0.14, r * 0.14, h * 0.68, h * 0.82, primary_mat, bevel=0.012)
+        _add_box(r * 0.85, r * 1.50, -r * 0.14, r * 0.14, h * 0.22, h * 0.36, primary_mat, bevel=0.012)
+        _add_box(r * 1.32, r * 1.54, -r * 0.14, r * 0.14, h * 0.22, h * 0.82, primary_mat, bevel=0.015)
+
+    elif kind == "coffee_canister":
+        h = float(p_cfg.get("height", 0.92))
+        r = h * 0.32
+        _add_cyl(0.0, 0.0, 0.0, h * 0.84, r, r * 1.01, primary_mat, segs=22)
+        # Subtle brass accent band + stepped brass lid & knob
+        _add_cyl(0.0, 0.0, h * 0.78, h * 0.86, r * 1.03, r * 1.03, mats["brass"], segs=22)
+        _add_cyl(0.0, 0.0, h * 0.85, h * 0.93, r * 0.98, r * 0.92, mats["brass"], segs=22)
+        _add_cyl(0.0, 0.0, h * 0.92, h, r * 0.22, r * 0.28, mats["brass"], segs=14)
+
+    elif kind == "book_stack":
+        h_total = float(p_cfg.get("height", 0.56))
+        bw = float(p_cfg.get("width", 1.02))
+        bd = float(p_cfg.get("depth", 0.74))
+        books = [
+            (bw, bd, h_total * 0.36, 0.0, mats["awning"]),
+            (bw * 0.93, bd * 0.92, h_total * 0.34, 7.5, mats["awning_burg"]),
+            (bw * 0.84, bd * 0.86, h_total * 0.30, -11.0, mats["wood_dark"]),
+        ]
+        z_cur = 0.0
+        for w_i, d_i, h_i, rot_i, cover_m in books:
+            # Cover slabs + spine
+            _add_box(-w_i * 0.5, w_i * 0.5, -d_i * 0.5, d_i * 0.5, z_cur, z_cur + h_i * 0.16, cover_m, bevel=0.008, rot_z=rot_i)
+            _add_box(-w_i * 0.5, w_i * 0.5, -d_i * 0.5, d_i * 0.5, z_cur + h_i * 0.84, z_cur + h_i, cover_m, bevel=0.008, rot_z=rot_i)
+            _add_box(-w_i * 0.5, -w_i * 0.42, -d_i * 0.5, d_i * 0.5, z_cur, z_cur + h_i, cover_m, bevel=0.008, rot_z=rot_i)
+            # Cream recessed page block
+            _add_box(-w_i * 0.43, w_i * 0.46, -d_i * 0.46, d_i * 0.46, z_cur + h_i * 0.14, z_cur + h_i * 0.86, mats["trim_cream"], bevel=0.004, rot_z=rot_i)
+            z_cur += h_i
+
+    elif kind == "glass_carafe":
+        h = float(p_cfg.get("height", 1.15))
+        r = h * 0.24
+        # Base dark espresso fill + tapered glass body + brass neck collar + flared lip
+        _add_cyl(0.0, 0.0, 0.0, h * 0.36, r * 0.94, r * 1.0, mats["wood_dark"], segs=20)
+        _add_cyl(0.0, 0.0, h * 0.34, h * 0.72, r * 1.0, r * 0.44, mats["glass"], segs=20)
+        _add_cyl(0.0, 0.0, h * 0.66, h * 0.78, r * 0.48, r * 0.46, mats["brass"], segs=18)
+        _add_cyl(0.0, 0.0, h * 0.77, h, r * 0.44, r * 0.56, mats["glass"], segs=20)
+
+    elif kind == "wood_shelving":
+        w = float(p_cfg.get("width", 3.6))
+        d = float(p_cfg.get("depth", 1.16))
+        h = float(p_cfg.get("height", 7.6))
+        hw, hd = w * 0.5, d * 0.5
+        t_side = 0.16
+        t_plank = 0.14
+        # Plinth base + crown top cap + side uprights + warm back panel
+        _add_box(-hw, hw, -hd, hd, 0.0, 0.36, mats["wood_dark"], bevel=0.02)
+        _add_box(-hw - 0.06, hw + 0.06, -hd - 0.06, hd + 0.02, h - 0.22, h, mats["wood_dark"], bevel=0.025)
+        _add_box(-hw, -hw + t_side, -hd, hd, 0.34, h - 0.20, mats["wood_dark"], bevel=0.015)
+        _add_box(hw - t_side, hw, -hd, hd, 0.34, h - 0.20, mats["wood_dark"], bevel=0.015)
+        _add_box(-hw + t_side * 0.5, hw - t_side * 0.5, hd - 0.10, hd, 0.34, h - 0.20, mats["floor"], bevel=0.005)
+        # 4 interior oak display shelves (top Zs: 1.80, 3.25, 4.70, 6.15 above base!)
+        for sz in (1.80, 3.25, 4.70, 6.15):
+            if sz < h - 0.4:
+                _add_box(-hw + t_side, hw - t_side, -hd + 0.02, hd - 0.08, sz - t_plank, sz, mats["floor"], bevel=0.015)
+                # Subtle brass shelf pin accents
+                for sx in (-hw + t_side + 0.06, hw - t_side - 0.06):
+                    _add_box(sx - 0.04, sx + 0.04, -hd + 0.18, -hd + 0.26, sz - t_plank - 0.06, sz - t_plank, mats["brass"])
+
+    elif kind == "alley_conduit_pipes":
+        # Continuous bolted industrial iron utility risers + T-manifold + brick wall clamps + AC conduits + valve wheel!
+        # Local +Y is the brick wall mounting plane (y_wall = +0.34); local -Y projects into the alley.
+        from mathutils import Vector
+
+        y_wall = 0.34
+
+        def _add_tube(pts: list[tuple[float, float, float]], r: float, mat, segs: int = 14):
+            vecs = [Vector(p) for p in pts]
+            if len(vecs) < 2:
+                return
+            rings = []
+            for idx, p in enumerate(vecs):
+                if idx == 0:
+                    t = (vecs[1] - vecs[0]).normalized()
+                elif idx == len(vecs) - 1:
+                    t = (vecs[-1] - vecs[-2]).normalized()
+                else:
+                    t = (vecs[idx + 1] - vecs[idx - 1]).normalized()
+                up = Vector((0.0, 0.0, 1.0)) if abs(t.z) < 0.92 else Vector((1.0, 0.0, 0.0))
+                u = t.cross(up).normalized()
+                v = t.cross(u).normalized()
+                ring = [bm.verts.new(p + (u * math.cos(2.0 * math.pi * s / segs) + v * math.sin(2.0 * math.pi * s / segs)) * r) for s in range(segs)]
+                rings.append(ring)
+            mi = _mat_idx(mat)
+            for r0, r1 in zip(rings[:-1], rings[1:]):
+                for s in range(segs):
+                    sn = (s + 1) % segs
+                    try:
+                        f = bm.faces.new((r0[s], r0[sn], r1[sn], r1[s]))
+                        f.material_index = mi
+                        f.smooth = True
+                    except ValueError:
+                        pass
+            for cap in (list(reversed(rings[0])), rings[-1]):
+                try:
+                    f = bm.faces.new(cap)
+                    f.material_index = mi
+                except ValueError:
+                    pass
+
+        def _add_elbow_pts(p0, p_corner, p1, n_arc: int = 6):
+            v0, vc, v1 = Vector(p0), Vector(p_corner), Vector(p1)
+            out = []
+            for k in range(n_arc + 1):
+                t = k / n_arc
+                p = ((1 - t) ** 2) * v0 + 2 * (1 - t) * t * vc + (t ** 2) * v1
+                out.append((p.x, p.y, p.z))
+            return out
+
+        def _add_flange_z(cx, cy, cz, r_flange, h_flange=0.14):
+            _add_cyl(cx, cy, cz - h_flange * 0.5, cz + h_flange * 0.5, r_flange, r_flange, mats["iron"], segs=18)
+            for bi in range(6):
+                a = 2.0 * math.pi * (bi / 6.0)
+                bx, by = cx + math.cos(a) * (r_flange * 0.80), cy + math.sin(a) * (r_flange * 0.80)
+                _add_cyl(bx, by, cz - h_flange * 0.72, cz + h_flange * 0.72, 0.028, 0.028, mats["brass"], segs=6)
+
+        def _add_wall_clamp(cx, cy, cz, r_pipe):
+            # Collar hugging pipe + rear standoff neck + bolted square brick mounting plate flush at y_wall
+            _add_cyl(cx, cy, cz - 0.08, cz + 0.08, r_pipe + 0.045, r_pipe + 0.045, mats["iron"], segs=16)
+            _add_box(cx - 0.08, cx + 0.08, cy + r_pipe * 0.5, y_wall - 0.05, cz - 0.08, cz + 0.08, mats["iron"], bevel=0.01)
+            pw = max(0.32, r_pipe * 1.8)
+            _add_box(cx - pw, cx + pw, y_wall - 0.06, y_wall, cz - 0.16, cz + 0.16, mats["iron"], bevel=0.015)
+            for sx in (-pw * 0.65, pw * 0.65):
+                _add_box(cx + sx - 0.035, cx + sx + 0.035, y_wall - 0.095, y_wall - 0.04, cz - 0.035, cz + 0.035, mats["brass"])
+
+        def _add_wall_escutcheon(cx, cz, r_esc):
+            # Circular brick-mounted flange collar where a pipe elbows cleanly into the masonry
+            pts_c = [(cx, y_wall - 0.07, cz), (cx, y_wall, cz)]
+            _add_tube(pts_c, r_esc, mats["iron"], segs=18)
+
+        # 1. Main 6-inch Vertical Cast-Iron Riser (x = +0.55, y = -0.10, z = 0.0 .. 12.6 -> elbows cleanly into brick wall)
+        x1, y1, r1 = 0.55, -0.10, 0.24
+        main_pts = [(x1, y1, 0.0), (x1, y1, 11.95)] + _add_elbow_pts((x1, y1, 11.95), (x1, y1, 12.55), (x1, y_wall, 12.55), n_arc=6)[1:]
+        _add_tube(main_pts, r1, mats["iron"], segs=16)
+        _add_flange_z(x1, y1, 0.10, r1 + 0.12, h_flange=0.20)
+        for fz in (3.1, 6.8, 10.3):
+            _add_flange_z(x1, y1, fz, r1 + 0.10, h_flange=0.14)
+        for cz in (1.8, 5.1, 8.6, 11.5):
+            _add_wall_clamp(x1, y1, cz, r1)
+        _add_wall_escutcheon(x1, 12.55, r1 + 0.12)
+
+        # 2. Secondary 4-inch Parallel Vertical Utility Pipe (x = -0.68, y = -0.04, z = 0.0 .. 11.7 -> elbows into brick wall)
+        x2, y2, r2 = -0.68, -0.04, 0.17
+        sec_pts = [(x2, y2, 0.0), (x2, y2, 11.15)] + _add_elbow_pts((x2, y2, 11.15), (x2, y2, 11.68), (x2, y_wall, 11.68), n_arc=6)[1:]
+        _add_tube(sec_pts, r2, mats["iron"], segs=14)
+        _add_flange_z(x2, y2, 0.09, r2 + 0.10, h_flange=0.18)
+        for fz in (3.9, 8.2):
+            _add_flange_z(x2, y2, fz, r2 + 0.08, h_flange=0.12)
+        for cz in (2.2, 6.2, 9.8):
+            _add_wall_clamp(x2, y2, cz, r2)
+        _add_wall_escutcheon(x2, 11.68, r2 + 0.10)
+
+        # 3. Connected Horizontal T-Manifold Cross-Pipe joining Main Riser (x1) <-> Secondary Pipe (x2) at z = 5.6
+        z_t = 5.6
+        _add_tube([(x2, y2, z_t), (x1, y1, z_t)], 0.15, mats["iron"], segs=12)
+        # Molded T-junction collars at both pipe intersections
+        _add_cyl(x1, y1, z_t - 0.24, z_t + 0.24, r1 + 0.06, r1 + 0.06, mats["iron"], segs=16)
+        _add_cyl(x2, y2, z_t - 0.22, z_t + 0.22, r2 + 0.055, r2 + 0.055, mats["iron"], segs=14)
+
+        # 4. Industrial Shutoff Gate-Valve Handwheel mounted cleanly onto Main Riser at z = 4.15
+        z_v = 4.15
+        y_wheel = y1 - r1 - 0.42
+        _add_cyl(x1, y1, z_v - 0.18, z_v + 0.18, r1 + 0.065, r1 + 0.065, mats["iron"], segs=16)
+        _add_tube([(x1, y1 - r1 + 0.04, z_v), (x1, y_wheel - 0.04, z_v)], 0.055, mats["brass"], segs=10)
+        # Circular burgundy/crimson cast-iron valve rim + 4 spokes
+        r_wh = 0.44
+        n_wh = 18
+        rim_pts = [(x1 + math.cos(2.0 * math.pi * k / n_wh) * r_wh, y_wheel, z_v + math.sin(2.0 * math.pi * k / n_wh) * r_wh) for k in range(n_wh + 1)]
+        _add_tube(rim_pts, 0.042, mats["awning_burg"], segs=8)
+        for sp in range(4):
+            a = sp * (math.pi * 0.5)
+            _add_tube(
+                [(x1, y_wheel, z_v), (x1 + math.cos(a) * r_wh, y_wheel, z_v + math.sin(a) * r_wh)],
+                0.032,
+                mats["awning_burg"],
+                segs=8,
+            )
+
+        # 5. Slender Continuous AC Condensate / Refrigerant Conduits connecting smoothly behind AC_Unit_1 & AC_Unit_2!
+        r_c = 0.072
+        y_c = y_wall - 0.15
+        # South conduit (local +X -> World -Y toward Alley_AC_Unit_1 at Y=-2.5 / local x=+4.0, Z=9.64 / local z=9.2)
+        c1_pts = (
+            [(1.32, y_c, 0.0), (1.32, y_c, 9.05)]
+            + _add_elbow_pts((1.32, y_c, 9.05), (1.32, y_c, 9.48), (1.78, y_c, 9.48), n_arc=5)[1:]
+            + [(2.75, y_c, 9.48)]
+            + _add_elbow_pts((2.75, y_c, 9.48), (3.12, y_c, 9.48), (3.12, y_wall, 9.48), n_arc=4)[1:]
+        )
+        _add_tube(c1_pts, r_c, mats["iron"], segs=10)
+        for cz in (1.6, 4.4, 7.2):
+            _add_wall_clamp(1.32, y_c, cz, r_c)
+        _add_wall_escutcheon(3.12, 9.48, r_c + 0.07)
+
+        # North conduit (local -X -> World +Y toward Alley_AC_Unit_2 at Y=+4.5 / local x=-3.0, Z=9.64 / local z=9.2)
+        c2_pts = (
+            [(-1.38, y_c, 0.0), (-1.38, y_c, 9.05)]
+            + _add_elbow_pts((-1.38, y_c, 9.05), (-1.38, y_c, 9.48), (-1.82, y_c, 9.48), n_arc=5)[1:]
+            + [(-2.35, y_c, 9.48)]
+            + _add_elbow_pts((-2.35, y_c, 9.48), (-2.68, y_c, 9.48), (-2.68, y_wall, 9.48), n_arc=4)[1:]
+        )
+        _add_tube(c2_pts, r_c, mats["iron"], segs=10)
+        for cz in (1.6, 4.4, 7.2):
+            _add_wall_clamp(-1.38, y_c, cz, r_c)
+        _add_wall_escutcheon(-2.68, 9.48, r_c + 0.07)
+    else:
+        return None
+
+    if len(bm.faces) == 0:
+        bm.free()
+        return None
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    arch_molded._assign_box_uvs(bm)
+    me = bpy.data.meshes.new(name)
+    bm.to_mesh(me)
+    bm.free()
+    me.update()
+    for m in used_mats:
+        me.materials.append(m)
+    ob = bpy.data.objects.new(name, me)
+    ob.location = loc
+    ob.rotation_euler = (0.0, 0.0, math.radians(yaw_deg))
+    if kind == "wood_shelving":
+        ob["v4_support_role"] = "shelf"
+    collection.objects.link(ob)
+    return ob
 
 
 def _build_distant_skyline_ring(mats: dict[str, Any], collection):
@@ -734,51 +1070,63 @@ def build_and_render_scene(spec: dict[str, Any]) -> dict[str, Any]:
             add_point_lights=bool(sl.get("emit_lights", True)),
         )
 
-    # 4. Real Botanical Branching Street Trees + Creeping Wall Ivy!
+    # 4. Real Botanical Branching Street Trees (with recessed stone/iron tree pits) + Creeping Wall Ivy + Curb Flora!
+    import inspect
+
     bark_mat = foliage_gn.build_bark_material(style_mode=style_mode)
-    leaf_mat = foliage_gn.build_leaf_material(gfx_paths["leaf_sprig"], style_mode=style_mode)
+    if hasattr(env_materials, "build_botanical_leaf_material"):
+        leaf_mat = env_materials.build_botanical_leaf_material(gfx_paths["leaf_sprig"], style_mode=style_mode)
+    else:
+        leaf_mat = foliage_gn.build_leaf_material(gfx_paths["leaf_sprig"], style_mode=style_mode)
+
+    tree_sig = inspect.signature(foliage_gn.build_botanical_tree).parameters
     for t_cfg in spec.get("trees") or []:
-        foliage_gn.build_botanical_tree(
-            name=t_cfg["name"],
-            location=tuple(t_cfg["location"]),
-            height=float(t_cfg.get("height", 24.0)),
-            bark_mat=bark_mat,
-            leaf_mat=leaf_mat,
-            collection=col_foliage,
-            seed=int(t_cfg.get("seed", 7)),
-        )
+        t_kwargs: dict[str, Any] = {
+            "name": t_cfg["name"],
+            "location": tuple(t_cfg["location"]),
+            "height": float(t_cfg.get("height", 24.0)),
+            "bark_mat": bark_mat,
+            "leaf_mat": leaf_mat,
+            "collection": col_foliage,
+            "seed": int(t_cfg.get("seed", 7)),
+        }
+        if "add_tree_pit" in tree_sig:
+            t_kwargs["add_tree_pit"] = bool(t_cfg.get("add_tree_pit", True))
+        if "add_tree_grate" in tree_sig:
+            t_kwargs["add_tree_grate"] = bool(t_cfg.get("add_tree_grate", True))
+        if "pit_size" in tree_sig and t_cfg.get("pit_size") is not None:
+            t_kwargs["pit_size"] = float(t_cfg["pit_size"])
+        if "curb_mat" in tree_sig:
+            t_kwargs["curb_mat"] = mats["curb"]
+        foliage_gn.build_botanical_tree(**t_kwargs)
+
+    ivy_sig = inspect.signature(foliage_gn.scatter_wall_ivy).parameters
     for iv in spec.get("ivy") or []:
-        foliage_gn.scatter_wall_ivy(
-            name=iv["name"],
-            wall_origin=tuple(iv["origin"]),
-            wall_normal=tuple(iv["normal"]),
-            width=float(iv.get("width", 7.0)),
-            height=float(iv.get("height", 16.0)),
-            leaf_mat=leaf_mat,
+        iv_kwargs: dict[str, Any] = {
+            "name": iv["name"],
+            "wall_origin": tuple(iv["origin"]),
+            "wall_normal": tuple(iv["normal"]),
+            "width": float(iv.get("width", 7.0)),
+            "height": float(iv.get("height", 16.0)),
+            "leaf_mat": leaf_mat,
+            "collection": col_foliage,
+            "count": int(iv.get("count", 90)),
+            "seed": int(iv.get("seed", 17)),
+        }
+        if "bark_mat" in ivy_sig:
+            iv_kwargs["bark_mat"] = bark_mat
+        foliage_gn.scatter_wall_ivy(**iv_kwargs)
+
+    if spec.get("curb_foliage") and hasattr(foliage_gn, "scatter_curb_weeds_and_leaves"):
+        foliage_gn.scatter_curb_weeds_and_leaves(
+            name=f"{name}_CurbFlora",
+            zones=spec["curb_foliage"],
             collection=col_foliage,
-            count=int(iv.get("count", 90)),
-            seed=int(iv.get("seed", 17)),
+            seed=31,
+            style_mode=style_mode,
         )
 
-    # 5. Place Dense Real CC0 Poly Haven Photogrammetry Models & Local Props!
-    lib = _AssetLibrary(col_props)
-    placed_props = 0
-    for p_cfg in spec.get("props") or []:
-        ob = lib.place(
-            asset_id=p_cfg["asset"],
-            location=tuple(p_cfg["location"]),
-            yaw_deg=float(p_cfg.get("yaw", 0.0)),
-            height_studs=p_cfg.get("height"),
-            scale_mul=float(p_cfg.get("scale", 1.0)),
-            name=p_cfg.get("name"),
-            pitch_deg=float(p_cfg.get("pitch", 0.0)),
-            roll_deg=float(p_cfg.get("roll", 0.0)),
-            custom_path=p_cfg.get("path"),
-        )
-        if ob is not None:
-            placed_props += 1
-
-    # 6. Warm Interior Woven Floor Rugs & Practical Lights!
+    # 5. Warm Interior Woven Floor Rugs (placed BEFORE props so furniture BVH-snaps cleanly on top of rugs!)
     for rug in spec.get("rugs") or []:
         rmat = env_materials.build_v4_material(
             f"v4_rug_{rug['name']}",
@@ -789,7 +1137,123 @@ def build_and_render_scene(spec: dict[str, Any]) -> dict[str, Any]:
         rx, ry, rz = rug["location"]
         rw, rd = rug["size"]
         gr.box(rx - rw * 0.5, rx + rw * 0.5, ry - rd * 0.5, ry + rd * 0.5, rz, rz + 0.08, bevel=0.02)
-        gr.finalize(col_props)
+        rug_ob = gr.finalize(col_props)
+        if rug_ob is not None:
+            rug_ob["v4_support_role"] = "floor"
+
+    # 6. Place Dense Real CC0 Poly Haven Photogrammetry Models & Procedural Cafe Storytelling Props!
+    lib = _AssetLibrary(col_props)
+    placed_props = 0
+    prop_entries: list[dict[str, Any]] = []
+    arch_shelving_entries: list[dict[str, Any]] = []
+    for p_cfg in spec.get("props") or []:
+        asset_str = str(p_cfg.get("asset") or "")
+        is_arch_shelving = asset_str == "proc:wood_shelving"
+        if asset_str.startswith("proc:") or p_cfg.get("procedural"):
+            ob = _build_procedural_prop(p_cfg, mats, col_arch if is_arch_shelving else col_props)
+        else:
+            ob = lib.place(
+                asset_id=asset_str,
+                location=tuple(p_cfg["location"]),
+                yaw_deg=float(p_cfg.get("yaw", 0.0)),
+                height_studs=p_cfg.get("height"),
+                scale_mul=float(p_cfg.get("scale", 1.0)),
+                name=p_cfg.get("name"),
+                pitch_deg=float(p_cfg.get("pitch", 0.0)),
+                roll_deg=float(p_cfg.get("roll", 0.0)),
+                custom_path=p_cfg.get("path"),
+            )
+        if ob is not None:
+            placed_props += 1
+            mount = placement_audit.infer_prop_mount(p_cfg)
+            wall_axis = p_cfg.get("wall_snap_axis") or p_cfg.get("wall_axis")
+            rec = {
+                "name": str(p_cfg.get("name") or ob.name),
+                "obj": ob,
+                "cfg": p_cfg,
+                "mount": mount,
+                "wall_snap_axis": wall_axis,
+                "ignore_overlap": bool(p_cfg.get("ignore_overlap", False)),
+                "init_z": float(p_cfg["location"][2]),
+                "snapped": None,
+            }
+            if is_arch_shelving:
+                arch_shelving_entries.append(rec)
+            else:
+                prop_entries.append(rec)
+
+    # 6b. Automated Blender BVH Contact Grounding & Scene Contact Audit (`placement_audit.py`)!
+    bvh_cache = placement_audit.BVHCache()
+    scene_mesh_objs = list(col_arch.objects) + list(col_street.objects) + list(col_props.objects)
+    support_prop_objs = [e["obj"] for e in prop_entries if e["mount"] not in ("wall", "ceiling", "inset")]
+    support_objs, wall_objs = placement_audit.classify_scene_objects(scene_mesh_objs, prop_objs=support_prop_objs)
+
+    # First snap architectural built-in bookcases cleanly onto floor & clear of walls so stocked items land on them!
+    for entry in arch_shelving_entries:
+        cfg = entry["cfg"]
+        res_snap = placement_audit.snap_prop_to_support(
+            entry["obj"],
+            support_objs,
+            max_search_up=float(cfg.get("snap_up", 1.8)),
+            max_search_down=float(cfg.get("snap_down", 3.5)),
+            wall_objs=wall_objs if cfg.get("wall_push", True) else None,
+            wall_clearance=float(cfg.get("wall_clearance", 0.02)),
+            bvh_cache=bvh_cache,
+        )
+        entry["snapped"] = res_snap
+        bvh_cache.invalidate(entry["obj"])
+
+    # Snap bottom-to-top by initial Z so tables/shelves/crates land first, then tabletop/shelf items land on them!
+    for entry in sorted(prop_entries, key=lambda e: e["init_z"]):
+        cfg = entry["cfg"]
+        snap_to = str(cfg.get("snap_to") or "").strip().lower()
+        mount = entry["mount"]
+        if snap_to == "none" or mount == "ceiling":
+            continue
+        if snap_to == "wall" or (mount == "wall" and entry["wall_snap_axis"]):
+            if entry["wall_snap_axis"]:
+                res_snap = placement_audit.snap_prop_to_support(
+                    entry["obj"],
+                    support_objs,
+                    wall_objs=wall_objs,
+                    wall_snap_axis=entry["wall_snap_axis"],
+                    bvh_cache=bvh_cache,
+                )
+                entry["snapped"] = res_snap
+                bvh_cache.invalidate(entry["obj"])
+        elif snap_to == "support" or mount not in ("wall", "ceiling", "inset"):
+            res_snap = placement_audit.snap_prop_to_support(
+                entry["obj"],
+                support_objs,
+                max_search_up=float(cfg.get("snap_up", 1.8)),
+                max_search_down=float(cfg.get("snap_down", 3.5)),
+                wall_objs=wall_objs if (cfg.get("wall_push", True) and mount != "inset") else None,
+                wall_clearance=float(cfg.get("wall_clearance", 0.02)),
+                bvh_cache=bvh_cache,
+            )
+            entry["snapped"] = res_snap
+            bvh_cache.invalidate(entry["obj"])
+
+    contact_audit_path = os.path.join(out_dir, "contact_audit.json")
+    audit_report = placement_audit.audit_scene_contacts(
+        prop_records=prop_entries,
+        support_objs=support_objs,
+        wall_objs=wall_objs,
+        output_json=contact_audit_path,
+        bvh_cache=bvh_cache,
+        include_props_as_supports=False,
+    )
+    # Mirror contact_audit.json into renders_dir so visual_critic.py auto-discovers it in either folder!
+    try:
+        with open(os.path.join(renders_dir, "contact_audit.json"), "w", encoding="utf-8") as fh:
+            json.dump(audit_report, fh, indent=2)
+    except Exception:
+        pass
+    print(
+        f"[v4] contact_audit: passed={audit_report['passed']} "
+        f"errors={audit_report['error_count']} warnings={audit_report['warning_count']} "
+        f"checked={audit_report['checked_props']}"
+    )
 
     for lt in spec.get("lights") or []:
         if lt.get("type") == "spot":
@@ -816,9 +1280,8 @@ def build_and_render_scene(spec: dict[str, Any]) -> dict[str, Any]:
     blend_path = os.path.join(out_dir, f"{name}_{style_mode}.blend")
     bpy.ops.wm.save_as_mainfile(filepath=blend_path)
 
-    # 7. Render Every Curated Camera Station at 1080p Cycles OptiX!
-    rendered_paths = {}
-    for view in spec.get("views") or []:
+    # 7. Render Every Curated Hero Camera Station + Optional Forensic Close-Up Audit Cameras!
+    def _render_cam(view: dict[str, Any]) -> str:
         vname = view["name"]
         cam_d = bpy.data.cameras.new(f"Cam_{vname}")
         cam_d.lens_unit = "FOV"
@@ -836,10 +1299,24 @@ def build_and_render_scene(spec: dict[str, Any]) -> dict[str, Any]:
         scene.collection.objects.link(cam_o)
         scene.camera = cam_o
 
+        orig_rx, orig_ry = scene.render.resolution_x, scene.render.resolution_y
+        if view.get("resolution"):
+            scene.render.resolution_x = int(view["resolution"][0])
+            scene.render.resolution_y = int(view["resolution"][1])
         out_png = os.path.join(renders_dir, f"{vname}.png")
         scene.render.filepath = out_png
         bpy.ops.render.render(write_still=True)
-        rendered_paths[vname] = out_png
+        scene.render.resolution_x, scene.render.resolution_y = orig_rx, orig_ry
+        return out_png
+
+    rendered_paths = {}
+    for view in spec.get("views") or []:
+        rendered_paths[view["name"]] = _render_cam(view)
+
+    audit_rendered_paths = {}
+    if not spec.get("skip_audit_cameras", False):
+        for aview in spec.get("audit_cameras") or []:
+            audit_rendered_paths[aview["name"]] = _render_cam(aview)
 
     summary = {
         "status": "pass",
@@ -847,7 +1324,15 @@ def build_and_render_scene(spec: dict[str, Any]) -> dict[str, Any]:
         "style_mode": style_mode,
         "blend": blend_path.replace("\\", "/"),
         "placed_props": placed_props,
+        "contact_audit": {
+            "passed": audit_report["passed"],
+            "error_count": audit_report["error_count"],
+            "warning_count": audit_report["warning_count"],
+            "checked_props": audit_report["checked_props"],
+            "path": contact_audit_path.replace("\\", "/"),
+        },
         "renders": {k: v.replace("\\", "/") for k, v in rendered_paths.items()},
+        "audit_renders": {k: v.replace("\\", "/") for k, v in audit_rendered_paths.items()},
         "time_s": round(time.time() - t0, 2),
     }
     meta_out = os.path.join(out_dir, f"build_{style_mode}.json")
@@ -868,4 +1353,6 @@ if __name__ == "__main__":
         spec["style_mode"] = argv[argv.index("--style") + 1]
     if "--samples" in argv:
         spec["samples"] = int(argv[argv.index("--samples") + 1])
+    if "--no-audit-cams" in argv:
+        spec["skip_audit_cameras"] = True
     build_and_render_scene(spec)

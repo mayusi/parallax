@@ -43,6 +43,8 @@ V4_TEXTURE_ROLES: dict[str, dict[str, Any]] = {
         "grime": 0.36,
         "macro_var": 0.24,
         "micro_bump": 0.06,
+        "splash_damp": 0.24,
+        "rain_streaks": 0.22,
     },
     "brick_aged_brown": {
         "ph": "brick_wall_04",
@@ -55,6 +57,8 @@ V4_TEXTURE_ROLES: dict[str, dict[str, Any]] = {
         "grime": 0.38,
         "macro_var": 0.26,
         "micro_bump": 0.06,
+        "splash_damp": 0.26,
+        "rain_streaks": 0.24,
     },
     "alley_brick_paver": {
         "ph": "brick_pavement_02",
@@ -129,6 +133,9 @@ V4_TEXTURE_ROLES: dict[str, dict[str, Any]] = {
         "disp_scale": 0.03,
         "grime": 0.28,
         "macro_var": 0.22,
+        "micro_bump": 0.06,
+        "splash_damp": 0.22,
+        "rain_streaks": 0.26,
     },
     "hardwood_oak": {
         "ph": "wood_floor",
@@ -163,6 +170,8 @@ V4_TEXTURE_ROLES: dict[str, dict[str, Any]] = {
         "grime": 0.26,
         "macro_var": 0.18,
         "micro_bump": 0.08,
+        "splash_damp": 0.16,
+        "rain_streaks": 0.24,
     },
     "granite_curb": {
         "ph": None,
@@ -176,6 +185,7 @@ V4_TEXTURE_ROLES: dict[str, dict[str, Any]] = {
         "macro_var": 0.22,
         "wetness": 0.35,
         "micro_bump": 0.10,
+        "splash_damp": 0.20,
     },
     "wood_trim_espresso": {
         "ph": None,
@@ -253,6 +263,34 @@ V4_TEXTURE_ROLES: dict[str, dict[str, Any]] = {
         "specular_ior_level": 0.26,
         "canvas_weave_bump": 0.22,
     },
+    "tree_pit_soil": {
+        "ph": None,
+        "scan": "Ground108@1K",
+        "fallback": "asphalt_dark",
+        "tile_studs": 3.0,
+        "tint": (0.28, 0.21, 0.15),
+        "rough_mul": 0.96,
+        "normal_str": 1.35,
+        "disp_scale": 0.03,
+        "grime": 0.12,
+        "macro_var": 0.28,
+        "wetness": 0.22,
+        "micro_bump": 0.14,
+    },
+    "tree_pit_iron": {
+        "ph": None,
+        "fallback": "metal_dark",
+        "tile_studs": 3.5,
+        "tint": (0.13, 0.14, 0.15),
+        "rough_mul": 0.72,
+        "metal": 0.84,
+        "normal_str": 0.85,
+        "disp_scale": 0.008,
+        "grime": 0.26,
+        "macro_var": 0.22,
+        "wetness": 0.20,
+        "micro_bump": 0.09,
+    },
 }
 
 
@@ -275,6 +313,8 @@ def resolve_v4_maps(role: str) -> tuple[dict[str, Any], dict[str, str]]:
                         break
                 except Exception:
                     pass
+    if not maps.get("color") and cfg.get("scan"):
+        maps = dict(arch_pbr.resolve_scan_maps(str(cfg["scan"])) or {})
     if not maps.get("color"):
         fb = arch_pbr.resolve_role_spec(str(cfg.get("fallback") or "concrete_weathered"))
         maps = dict(fb.get("maps") or {})
@@ -493,41 +533,206 @@ def generate_graphic_textures(out_dir: str, force: bool = False) -> dict[str, st
         art.save(ap)
         out[f"wall_art_{idx+1}"] = ap
 
-    # 4. Crisp Botanical Leaf Sprig Alpha Sprite (512x512 RGBA for Geometry Nodes street trees & ivy!)
+    # 4. Crisp Compound Multi-Leaf Botanical Twig Sprig (1024x1024 RGBA for street trees & wall ivy!)
     leaf_path = os.path.join(out_dir, "botanical_leaf_sprig.png")
-    lf = Image.new("RGBA", (512, 512), (0, 0, 0, 0))
+    LSIZE = 1024
+    lf = Image.new("RGBA", (LSIZE, LSIZE), (0, 0, 0, 0))
     dl = ImageDraw.Draw(lf)
-    # Woody central twig
-    dl.line([(256, 498), (256, 72)], fill=(78, 58, 38, 255), width=9)
-    # 9 overlapping organic botanical leaves with midrib veins & subtle hue variation
+    lrng = random.Random(108)
+
+    # Gently curved, tapered dark woody central twig stem
+    def _stem_x(y: float) -> float:
+        t = (995.0 - y) / 670.0
+        return 512.0 + math.sin(t * math.pi * 1.12) * 18.0 - 6.0 * t
+
+    stem_ys = [995 - i * 16 for i in range(43)]  # 995 down to 323
+    for idx in range(len(stem_ys) - 1):
+        y0, y1 = stem_ys[idx], stem_ys[idx + 1]
+        x0, x1 = _stem_x(y0), _stem_x(y1)
+        t = idx / max(1, len(stem_ys) - 2)
+        w_stem = max(4, int(round(13 * (1.0 - 0.65 * t))))
+        dl.line([(x0, y0), (x1, y1)], fill=(68, 50, 33, 255), width=w_stem)
+        if w_stem >= 6:
+            dl.line([(x0 - 2, y0), (x1 - 2, y1)], fill=(96, 74, 49, 210), width=max(2, w_stem // 3))
+
+    def _draw_serrated_leaf(
+        length: float,
+        half_w: float,
+        base_col: tuple[int, int, int],
+        tip_col: tuple[int, int, int],
+        asym: float,
+        n_teeth: int,
+        seed_rng: random.Random,
+    ):
+        """Render one realistic pointed, serrated, pinnately veined leaf centered at its petiole base."""
+        cs = 512
+        cx_l, by_l = 256.0, 444.0
+        sub = Image.new("RGBA", (cs, cs), (0, 0, 0, 0))
+
+        # Build high-res ovate-lanceolate leaf outline with delicate forward-angled marginal serrations
+        def _width_profile(s: float) -> float:
+            # s=0 at petiole base -> s=1 at sharp acuminate tip; widest near s=0.38
+            if s <= 0.0 or s >= 1.0:
+                return 0.0
+            body = (math.sin(math.pi * (s ** 0.78)) ** 0.92) * (1.0 - 0.14 * s)
+            return max(0.0, body)
+
+        right_pts: list[tuple[float, float]] = []
+        left_pts: list[tuple[float, float]] = []
+        steps = 96
+        for i in range(steps + 1):
+            s = i / steps
+            w_base = half_w * _width_profile(s)
+            # Subtle sawtooth serrations along s in [0.14, 0.94]
+            tooth_r = 0.0
+            tooth_l = 0.0
+            if 0.14 < s < 0.94 and w_base > 6.0:
+                env = math.sin(math.pi * (s - 0.14) / 0.80)
+                ph_r = ((s - 0.14) / 0.80) * n_teeth
+                ph_l = ph_r + 0.35
+                # Asymmetric forward-pointing sawtooth wave (steep upper notch, gentle lower rise)
+                fr_r = ph_r - math.floor(ph_r)
+                fr_l = ph_l - math.floor(ph_l)
+                saw_r = (fr_r / 0.72) if fr_r < 0.72 else (1.0 - (fr_r - 0.72) / 0.28)
+                saw_l = (fr_l / 0.72) if fr_l < 0.72 else (1.0 - (fr_l - 0.72) / 0.28)
+                amp = half_w * 0.085 * env
+                tooth_r = amp * (saw_r - 0.35)
+                tooth_l = amp * (saw_l - 0.35)
+            curve_x = asym * math.sin(math.pi * s) * 14.0
+            y = by_l - s * length
+            right_pts.append((cx_l + curve_x + max(0.0, w_base * (1.0 + 0.04 * asym) + tooth_r), y))
+            left_pts.append((cx_l + curve_x - max(0.0, w_base * (1.0 - 0.04 * asym) + tooth_l), y))
+        poly = [(cx_l, by_l + 2.0)] + right_pts[1:-1] + [(cx_l + asym * 2.0, by_l - length)] + list(reversed(left_pts[1:-1]))
+
+        # Crisp leaf silhouette mask
+        mask = Image.new("L", (cs, cs), 0)
+        ImageDraw.Draw(mask).polygon(poly, fill=255)
+
+        # Shaded chlorophyll blade gradient (richer deep green at base & one half, warm sunlit green toward tip/margin)
+        lo_s = 64
+        blade_lo = Image.new("RGB", (lo_s, lo_s))
+        bp = blade_lo.load()
+        for gy in range(lo_s):
+            py = (gy + 0.5) * (cs / lo_s)
+            s = max(0.0, min(1.0, (by_l - py) / max(1.0, length)))
+            for gx in range(lo_s):
+                px = (gx + 0.5) * (cs / lo_s)
+                dx = (px - cx_l) / max(1.0, half_w)
+                side_shade = 0.94 if dx < 0.0 else 1.04  # natural gentle fold light/shadow across midrib
+                edge_lift = 1.0 + 0.08 * min(1.0, abs(dx))
+                mottle = 1.0 + seed_rng.uniform(-0.055, 0.055)
+                k = side_shade * edge_lift * mottle
+                r = int(round((base_col[0] * (1.0 - s) + tip_col[0] * s) * k))
+                g = int(round((base_col[1] * (1.0 - s) + tip_col[1] * s) * k))
+                b = int(round((base_col[2] * (1.0 - s) + tip_col[2] * s) * k))
+                bp[gx, gy] = (max(0, min(255, r)), max(0, min(255, g)), max(0, min(255, b)))
+        blade = blade_lo.filter(ImageFilter.GaussianBlur(radius=0.8)).resize((cs, cs), Image.BICUBIC)
+        sub.paste(blade, (0, 0), mask)
+
+        # Delicate central midrib + curved pinnate lateral veins clipped strictly to leaf mask
+        vein_layer = Image.new("RGBA", (cs, cs), (0, 0, 0, 0))
+        dv = ImageDraw.Draw(vein_layer)
+        vein_hi = (
+            min(255, int(base_col[0] * 0.45 + tip_col[0] * 0.55 + 36)),
+            min(255, int(base_col[1] * 0.45 + tip_col[1] * 0.55 + 40)),
+            min(255, int(base_col[2] * 0.45 + tip_col[2] * 0.55 + 22)),
+            215,
+        )
+        vein_soft = (vein_hi[0], vein_hi[1], vein_hi[2], 145)
+        mid_shadow = (max(0, base_col[0] - 18), max(0, base_col[1] - 22), max(0, base_col[2] - 12), 110)
+
+        # Tapered central midrib
+        mid_segs = 18
+        for mi in range(mid_segs):
+            s0 = mi / mid_segs
+            s1 = (mi + 1) / mid_segs
+            mx0 = cx_l + asym * math.sin(math.pi * s0) * 14.0
+            my0 = by_l - s0 * length
+            mx1 = cx_l + asym * math.sin(math.pi * s1) * 14.0
+            my1 = by_l - s1 * length
+            mw = max(1, int(round(4.8 * (1.0 - 0.78 * s0))))
+            dv.line([(mx0 + 1.5, my0), (mx1 + 1.5, my1)], fill=mid_shadow, width=mw)
+            dv.line([(mx0, my0), (mx1, my1)], fill=vein_hi, width=mw)
+
+        # 7 pairs of smoothly curved quadratic-Bezier pinnate lateral veins arcing forward toward serrations
+        for vi in range(7):
+            sv = 0.14 + vi * 0.105
+            for side in (-1.0, 1.0):
+                s_start = sv + (0.025 if side > 0 else 0.0)
+                if s_start > 0.84:
+                    continue
+                mx = cx_l + asym * math.sin(math.pi * s_start) * 14.0
+                my = by_l - s_start * length
+                s_end = min(0.95, s_start + 0.17)
+                w_end = half_w * _width_profile(s_end) * 0.88
+                ex = cx_l + asym * math.sin(math.pi * s_end) * 14.0 + side * w_end
+                ey = by_l - s_end * length
+                # Smooth quadratic Bezier control point curving gracefully outward then forward
+                cx_m = mx + side * w_end * 0.62
+                cy_m = my - (my - ey) * 0.28
+                vpts = []
+                for bi in range(7):
+                    bt = bi / 6.0
+                    omt = 1.0 - bt
+                    bx = omt * omt * mx + 2.0 * omt * bt * cx_m + bt * bt * ex
+                    by = omt * omt * my + 2.0 * omt * bt * cy_m + bt * bt * ey
+                    vpts.append((bx, by))
+                vw = 2 if vi < 4 else 1
+                dv.line(vpts, fill=vein_soft, width=vw)
+
+        # Clip veins cleanly to leaf blade mask & composite
+        vr, vg, vb, va = vein_layer.split()
+        va = ImageChops.multiply(va, mask)
+        sub.alpha_composite(Image.merge("RGBA", (vr, vg, vb, va)))
+
+        # Crisp dark petiole stem nub at leaf base
+        ds_sub = ImageDraw.Draw(sub)
+        ds_sub.line([(cx_l, by_l + 20), (cx_l, by_l - 6)], fill=(74, 56, 36, 255), width=5)
+        return sub
+
+    # 7 naturally staggered compound twig leaves (all cleanly inside 1024x1024 with >=24px alpha margin!)
+    # Format: (stem_y, side_sign, ang_deg, length, half_w, base_col, tip_col, asym, n_teeth, petiole_len)
     leaf_specs = [
-        (256, 92, 0.0, 62, 118, (64, 118, 46)),
-        (178, 168, -42.0, 56, 112, (56, 108, 42)),
-        (334, 168, 42.0, 56, 112, (70, 124, 50)),
-        (158, 266, -54.0, 62, 122, (52, 102, 38)),
-        (354, 266, 54.0, 62, 122, (66, 118, 46)),
-        (174, 368, -46.0, 54, 108, (48, 96, 36)),
-        (338, 368, 46.0, 54, 108, (60, 110, 44)),
-        (210, 212, -22.0, 46, 94, (74, 130, 52)),
-        (302, 314, 24.0, 48, 96, (58, 112, 44)),
+        (805, -1, -55.0, 295.0, 88.0, (42, 86, 32), (62, 114, 42), -0.6, 11, 30),
+        (778, +1, +52.0, 300.0, 90.0, (46, 92, 34), (68, 118, 44), +0.5, 11, 30),
+        (630, -1, -48.0, 325.0, 98.0, (48, 96, 36), (74, 124, 46), -0.4, 12, 28),
+        (600, +1, +46.0, 320.0, 96.0, (52, 100, 38), (78, 128, 48), +0.6, 12, 28),
+        (462, -1, -38.0, 295.0, 88.0, (54, 104, 38), (82, 134, 50), -0.3, 10, 24),
+        (438, +1, +36.0, 290.0, 86.0, (58, 108, 40), (86, 138, 52), +0.4, 10, 24),
+        (332,  0,  -2.5, 290.0, 88.0, (60, 112, 42), (92, 144, 54), +0.2, 11, 16),
     ]
-    for cx, cy, ang_deg, rw, rh, col in leaf_specs:
-        sub = Image.new("RGBA", (256, 256), (0, 0, 0, 0))
-        ds = ImageDraw.Draw(sub)
-        # Pointed oval leaf silhouette
-        pts = []
-        for k in range(28):
-            th = 2.0 * math.pi * (k / 28.0)
-            px = 128 + math.sin(th) * rw * (0.85 + 0.15 * math.cos(th))
-            py = 128 - math.cos(th) * rh * 0.5
-            pts.append((px, py))
-        ds.polygon(pts, fill=(*col, 255))
-        # Lighter midrib + side veins
-        vein = (min(255, col[0] + 24), min(255, col[1] + 28), min(255, col[2] + 16), 220)
-        ds.line([(128, 128 + rh * 0.45), (128, 128 - rh * 0.42)], fill=vein, width=3)
-        rot = sub.rotate(-ang_deg, resample=Image.BICUBIC, expand=False)
-        lf.alpha_composite(rot, dest=(int(cx - 128), int(cy - 128)))
-    lf.save(leaf_path)
+    for sy, side, ang_deg, l_len, hw, bcol, tcol, asym, teeth, plen in leaf_specs:
+        sx = _stem_x(sy)
+        rad = math.radians(ang_deg)
+        # Branching woody petiole connecting central twig cleanly to leaf base
+        px = sx + math.sin(rad) * plen
+        py = sy - math.cos(rad) * plen
+        dl.line([(sx, sy), (px, py)], fill=(72, 54, 35, 255), width=5)
+
+        leaf_img = _draw_serrated_leaf(l_len, hw, bcol, tcol, asym, teeth, lrng)
+        # Rotate around leaf base (256, 444) so petiole aligns seamlessly with (px, py)
+        rot = leaf_img.rotate(-ang_deg, resample=Image.BICUBIC, center=(256, 444), expand=False)
+        dest_x = int(round(px - 256))
+        dest_y = int(round(py - 444))
+        # Subtle soft drop shadow onto lower overlapping leaves
+        sh_alpha = rot.split()[3].filter(ImageFilter.GaussianBlur(radius=4.0)).point(lambda a: int(a * 0.28))
+        sh_img = Image.new("RGBA", rot.size, (18, 34, 14, 0))
+        sh_img.putalpha(sh_alpha)
+        # Only cast shadow onto existing opaque sprig pixels (never muddy the transparent background!)
+        existing_a = lf.split()[3]
+        sh_full = Image.new("RGBA", (LSIZE, LSIZE), (0, 0, 0, 0))
+        sh_full.alpha_composite(sh_img, dest=(dest_x + 4, dest_y + 6))
+        sr, sg, sb, sa = sh_full.split()
+        sa = ImageChops.multiply(sa, existing_a)
+        lf.alpha_composite(Image.merge("RGBA", (sr, sg, sb, sa)))
+        lf.alpha_composite(rot, dest=(dest_x, dest_y))
+
+    # Color-bleed transparent pixels to deep leaf-green RGB (keeping Alpha=0) to eliminate Cycles bilinear edge fringes!
+    lr, lg, lb, la = lf.split()
+    bg_pad = Image.new("RGB", (LSIZE, LSIZE), (48, 90, 36))
+    bleed = Image.composite(lf.convert("RGB"), bg_pad, la)
+    br, bg_c, bb = bleed.split()
+    Image.merge("RGBA", (br, bg_c, bb, la)).save(leaf_path)
     out["leaf_sprig"] = leaf_path
 
     return out
@@ -566,6 +771,8 @@ def build_v4_material(
     canvas_weave_bump = float(cfg.get("canvas_weave_bump", 0.0))
     micro_bump = float(cfg.get("micro_bump", 0.0))
     rough_var = float(cfg.get("rough_var", 0.0))
+    splash_damp = float(cfg.get("splash_damp", 0.0))
+    rain_streaks = float(cfg.get("rain_streaks", 0.0))
 
     if style_mode == "stylized_aaa":
         norm_str *= 0.48
@@ -575,6 +782,8 @@ def build_v4_material(
         canvas_weave_bump *= 0.45
         micro_bump *= 0.45
         rough_var *= 0.50
+        splash_damp *= 0.45
+        rain_streaks *= 0.45
 
     mat = bpy.data.materials.new(mat_name)
     mat.use_nodes = True
@@ -691,16 +900,19 @@ def build_v4_material(
     col_out = mix_ao.outputs[2]
 
     # World-Z base-of-wall rising dampness / sidewalk splash grime
+    sep_xyz = None
+    if grime_amt > 0.01 or splash_damp > 0.01:
+        sep_xyz = nt.nodes.new("ShaderNodeSeparateXYZ")
+        nt.links.new(geo.outputs["Position"], sep_xyz.inputs["Vector"])
+
     if grime_amt > 0.01:
-        sep = nt.nodes.new("ShaderNodeSeparateXYZ")
-        nt.links.new(geo.outputs["Position"], sep.inputs["Vector"])
         mr = nt.nodes.new("ShaderNodeMapRange")
         mr.clamp = True
         mr.inputs["From Min"].default_value = 0.2
         mr.inputs["From Max"].default_value = 3.8
         mr.inputs["To Min"].default_value = grime_amt
         mr.inputs["To Max"].default_value = 0.0
-        nt.links.new(sep.outputs["Z"], mr.inputs["Value"])
+        nt.links.new(sep_xyz.outputs["Z"], mr.inputs["Value"])
         mix_g = nt.nodes.new("ShaderNodeMix")
         mix_g.data_type = "RGBA"
         mix_g.blend_type = "MULTIPLY"
@@ -708,6 +920,77 @@ def build_v4_material(
         nt.links.new(mr.outputs["Result"], mix_g.inputs["Factor"])
         nt.links.new(col_out, mix_g.inputs[6])
         col_out = mix_g.outputs[2]
+
+    # Organic noise-modulated foundation dampness / sidewalk splashback (bottom ~0..1.8 studs above sidewalk)
+    splash_mask = None
+    if splash_damp > 0.01:
+        n_sp = nt.nodes.new("ShaderNodeTexNoise")
+        n_sp.inputs["Scale"].default_value = 0.36
+        n_sp.inputs["Detail"].default_value = 4.0
+        n_sp.inputs["Roughness"].default_value = 0.60
+        nt.links.new(geo.outputs["Position"], n_sp.inputs["Vector"])
+
+        mr_sp_jit = nt.nodes.new("ShaderNodeMapRange")
+        mr_sp_jit.clamp = True
+        mr_sp_jit.inputs["From Min"].default_value = 0.25
+        mr_sp_jit.inputs["From Max"].default_value = 0.75
+        mr_sp_jit.inputs["To Min"].default_value = -0.42
+        mr_sp_jit.inputs["To Max"].default_value = 0.42
+        nt.links.new(n_sp.outputs["Fac"], mr_sp_jit.inputs["Value"])
+
+        z_pert = nt.nodes.new("ShaderNodeMath")
+        z_pert.operation = "ADD"
+        nt.links.new(sep_xyz.outputs["Z"], z_pert.inputs[0])
+        nt.links.new(mr_sp_jit.outputs["Result"], z_pert.inputs[1])
+
+        mr_sp = nt.nodes.new("ShaderNodeMapRange")
+        mr_sp.clamp = True
+        mr_sp.inputs["From Min"].default_value = 0.45
+        mr_sp.inputs["From Max"].default_value = 2.35
+        mr_sp.inputs["To Min"].default_value = splash_damp
+        mr_sp.inputs["To Max"].default_value = 0.0
+        nt.links.new(z_pert.outputs["Value"], mr_sp.inputs["Value"])
+        splash_mask = mr_sp.outputs["Result"]
+
+        mix_sp = nt.nodes.new("ShaderNodeMix")
+        mix_sp.data_type = "RGBA"
+        mix_sp.blend_type = "MULTIPLY"
+        mix_sp.inputs[7].default_value = (0.62, 0.60, 0.58, 1.0)
+        nt.links.new(splash_mask, mix_sp.inputs["Factor"])
+        nt.links.new(col_out, mix_sp.inputs[6])
+        col_out = mix_sp.outputs[2]
+
+    # Delicate vertical rain-streak / crevice runoff weathering on exterior brick & stone masonry
+    streak_mask = None
+    if rain_streaks > 0.01:
+        mp_rs = nt.nodes.new("ShaderNodeMapping")
+        mp_rs.inputs["Scale"].default_value = (0.55, 0.55, 0.085)
+        nt.links.new(geo.outputs["Position"], mp_rs.inputs["Vector"])
+
+        n_rs = nt.nodes.new("ShaderNodeTexNoise")
+        n_rs.inputs["Scale"].default_value = 1.6
+        n_rs.inputs["Detail"].default_value = 5.0
+        n_rs.inputs["Roughness"].default_value = 0.62
+        if "Distortion" in n_rs.inputs:
+            n_rs.inputs["Distortion"].default_value = 0.12
+        nt.links.new(mp_rs.outputs["Vector"], n_rs.inputs["Vector"])
+
+        mr_rs = nt.nodes.new("ShaderNodeMapRange")
+        mr_rs.clamp = True
+        mr_rs.inputs["From Min"].default_value = 0.48
+        mr_rs.inputs["From Max"].default_value = 0.78
+        mr_rs.inputs["To Min"].default_value = 0.0
+        mr_rs.inputs["To Max"].default_value = rain_streaks
+        nt.links.new(n_rs.outputs["Fac"], mr_rs.inputs["Value"])
+        streak_mask = mr_rs.outputs["Result"]
+
+        mix_rs = nt.nodes.new("ShaderNodeMix")
+        mix_rs.data_type = "RGBA"
+        mix_rs.blend_type = "MULTIPLY"
+        mix_rs.inputs[7].default_value = (0.76, 0.74, 0.70, 1.0)
+        nt.links.new(streak_mask, mix_rs.inputs["Factor"])
+        nt.links.new(col_out, mix_rs.inputs[6])
+        col_out = mix_rs.outputs[2]
 
     # 2. Roughness + Wet Rain Puddles (Mirror Reflections on Wet Street & Sidewalk!)
     if maps.get("roughness"):
@@ -722,6 +1005,36 @@ def build_v4_material(
         val_r = nt.nodes.new("ShaderNodeValue")
         val_r.outputs[0].default_value = max(0.08, min(0.95, 0.56 * rough_mul))
         rough_out = val_r.outputs[0]
+
+    # Subtle dampness sheen along foundation splashback & delicate roughness nuance on rain streaks
+    if splash_mask is not None:
+        mr_sr = nt.nodes.new("ShaderNodeMapRange")
+        mr_sr.clamp = True
+        mr_sr.inputs["From Min"].default_value = 0.0
+        mr_sr.inputs["From Max"].default_value = 1.0
+        mr_sr.inputs["To Min"].default_value = 1.0
+        mr_sr.inputs["To Max"].default_value = 0.74
+        nt.links.new(splash_mask, mr_sr.inputs["Value"])
+        mul_sr = nt.nodes.new("ShaderNodeMath")
+        mul_sr.operation = "MULTIPLY"
+        mul_sr.use_clamp = True
+        nt.links.new(rough_out, mul_sr.inputs[0])
+        nt.links.new(mr_sr.outputs["Result"], mul_sr.inputs[1])
+        rough_out = mul_sr.outputs["Value"]
+    if streak_mask is not None:
+        mr_rr = nt.nodes.new("ShaderNodeMapRange")
+        mr_rr.clamp = True
+        mr_rr.inputs["From Min"].default_value = 0.0
+        mr_rr.inputs["From Max"].default_value = 1.0
+        mr_rr.inputs["To Min"].default_value = 1.0
+        mr_rr.inputs["To Max"].default_value = 0.88
+        nt.links.new(streak_mask, mr_rr.inputs["Value"])
+        mul_rr = nt.nodes.new("ShaderNodeMath")
+        mul_rr.operation = "MULTIPLY"
+        mul_rr.use_clamp = True
+        nt.links.new(rough_out, mul_rr.inputs[0])
+        nt.links.new(mr_rr.outputs["Result"], mul_rr.inputs[1])
+        rough_out = mul_rr.outputs["Value"]
 
     # Subtle world-space roughness breakup outside puddles (eliminates specular tiling on large asphalt/sidewalks!)
     if rough_var > 0.005:
@@ -992,6 +1305,136 @@ def build_image_material(mat_name: str, image_path: str, roughness: float = 0.35
             nt.links.new(n_sl.outputs["Fac"], b_sl.inputs["Height"])
             nt.links.new(b_sl.outputs["Normal"], bsdf.inputs["Normal"])
     return mat
+
+
+def build_botanical_leaf_material(
+    leaf_image_path: str,
+    mat_name: str = "v4_botanical_leaves",
+    style_mode: str = "cinema_blender",
+):
+    """Build backlit translucent alpha-cutout foliage shader with per-instance & world-space hue/value
+    variation, subtle leaf cuticle specular sheen, vein micro-bump, and sunlit Translucent BSDF glow."""
+    import bpy
+
+    if mat_name in bpy.data.materials:
+        return bpy.data.materials[mat_name]
+    mat = bpy.data.materials.new(mat_name)
+    mat.use_nodes = True
+    nt = mat.node_tree
+    nt.nodes.clear()
+    out = nt.nodes.new("ShaderNodeOutputMaterial")
+
+    tex = nt.nodes.new("ShaderNodeTexImage")
+    im = bpy.data.images.load(leaf_image_path, check_existing=True)
+    try:
+        im.colorspace_settings.name = "sRGB"
+    except Exception:
+        pass
+    tex.image = im
+
+    geo = nt.nodes.new("ShaderNodeNewGeometry")
+    obj_info = nt.nodes.new("ShaderNodeObjectInfo")
+
+    # Per-instance + dual-scale world-space variation (mixes warm sunlit yellow-green tips with deep emerald canopy!)
+    n_canopy = nt.nodes.new("ShaderNodeTexNoise")
+    n_canopy.inputs["Scale"].default_value = 0.18
+    n_canopy.inputs["Detail"].default_value = 3.0
+    nt.links.new(geo.outputs["Position"], n_canopy.inputs["Vector"])
+
+    n_cluster = nt.nodes.new("ShaderNodeTexNoise")
+    n_cluster.inputs["Scale"].default_value = 0.72
+    n_cluster.inputs["Detail"].default_value = 3.0
+    nt.links.new(geo.outputs["Position"], n_cluster.inputs["Vector"])
+
+    mix_var = nt.nodes.new("ShaderNodeMix")
+    mix_var.data_type = "FLOAT"
+    mix_var.inputs["Factor"].default_value = 0.42
+    nt.links.new(n_canopy.outputs["Fac"], mix_var.inputs["A"])
+    nt.links.new(n_cluster.outputs["Fac"], mix_var.inputs["B"])
+
+    mix_inst = nt.nodes.new("ShaderNodeMix")
+    mix_inst.data_type = "FLOAT"
+    mix_inst.inputs["Factor"].default_value = 0.22
+    nt.links.new(mix_var.outputs["Result"], mix_inst.inputs["A"])
+    nt.links.new(obj_info.outputs["Random"], mix_inst.inputs["B"])
+
+    mr_h = nt.nodes.new("ShaderNodeMapRange")
+    mr_h.clamp = True
+    mr_h.inputs["From Min"].default_value = 0.22
+    mr_h.inputs["From Max"].default_value = 0.78
+    mr_h.inputs["To Min"].default_value = 0.455 if style_mode != "stylized_aaa" else 0.43
+    mr_h.inputs["To Max"].default_value = 0.535
+    nt.links.new(mix_inst.outputs["Result"], mr_h.inputs["Value"])
+
+    mr_v = nt.nodes.new("ShaderNodeMapRange")
+    mr_v.clamp = True
+    mr_v.inputs["From Min"].default_value = 0.22
+    mr_v.inputs["From Max"].default_value = 0.78
+    mr_v.inputs["To Min"].default_value = 0.76
+    mr_v.inputs["To Max"].default_value = 1.14
+    nt.links.new(n_cluster.outputs["Fac"], mr_v.inputs["Value"])
+
+    hsv = nt.nodes.new("ShaderNodeHueSaturation")
+    hsv.inputs["Saturation"].default_value = 1.06 if style_mode != "stylized_aaa" else 1.22
+    nt.links.new(mr_h.outputs["Result"], hsv.inputs["Hue"])
+    nt.links.new(mr_v.outputs["Result"], hsv.inputs["Value"])
+    nt.links.new(tex.outputs["Color"], hsv.inputs["Color"])
+
+    # Principled BSDF with waxy leaf cuticle specular sheen (Roughness ~0.42) & delicate vein micro-bump
+    bsdf = nt.nodes.new("ShaderNodeBsdfPrincipled")
+    nt.links.new(hsv.outputs["Color"], bsdf.inputs["Base Color"])
+    if "Specular IOR Level" in bsdf.inputs:
+        bsdf.inputs["Specular IOR Level"].default_value = 0.42
+
+    mr_rough = nt.nodes.new("ShaderNodeMapRange")
+    mr_rough.clamp = True
+    mr_rough.inputs["From Min"].default_value = 0.25
+    mr_rough.inputs["From Max"].default_value = 0.75
+    mr_rough.inputs["To Min"].default_value = 0.36
+    mr_rough.inputs["To Max"].default_value = 0.48
+    nt.links.new(n_cluster.outputs["Fac"], mr_rough.inputs["Value"])
+    nt.links.new(mr_rough.outputs["Result"], bsdf.inputs["Roughness"])
+
+    b_vein = nt.nodes.new("ShaderNodeBump")
+    b_vein.inputs["Strength"].default_value = 0.08 if style_mode != "stylized_aaa" else 0.04
+    b_vein.inputs["Distance"].default_value = 0.005
+    nt.links.new(tex.outputs["Color"], b_vein.inputs["Height"])
+    nt.links.new(b_vein.outputs["Normal"], bsdf.inputs["Normal"])
+
+    # Warm chlorophyll backlit Translucent BSDF glow so golden-hour sun filters softly through leaves!
+    hsv_tl = nt.nodes.new("ShaderNodeHueSaturation")
+    hsv_tl.inputs["Hue"].default_value = 0.478
+    hsv_tl.inputs["Saturation"].default_value = 1.16
+    hsv_tl.inputs["Value"].default_value = 1.18
+    nt.links.new(hsv.outputs["Color"], hsv_tl.inputs["Color"])
+
+    transl = nt.nodes.new("ShaderNodeBsdfTranslucent")
+    nt.links.new(hsv_tl.outputs["Color"], transl.inputs["Color"])
+
+    mix_tl = nt.nodes.new("ShaderNodeMixShader")
+    mix_tl.inputs["Fac"].default_value = 0.36 if style_mode != "stylized_aaa" else 0.28
+    nt.links.new(bsdf.outputs["BSDF"], mix_tl.inputs[1])
+    nt.links.new(transl.outputs["BSDF"], mix_tl.inputs[2])
+
+    # Crisp serrated alpha cutout (clamped ramp prevents semi-transparent edge halo)
+    mr_a = nt.nodes.new("ShaderNodeMapRange")
+    mr_a.clamp = True
+    mr_a.inputs["From Min"].default_value = 0.15
+    mr_a.inputs["From Max"].default_value = 0.55
+    mr_a.inputs["To Min"].default_value = 0.0
+    mr_a.inputs["To Max"].default_value = 1.0
+    nt.links.new(tex.outputs["Alpha"], mr_a.inputs["Value"])
+
+    transp = nt.nodes.new("ShaderNodeBsdfTransparent")
+    mix_a = nt.nodes.new("ShaderNodeMixShader")
+    nt.links.new(mr_a.outputs["Result"], mix_a.inputs["Fac"])
+    nt.links.new(transp.outputs["BSDF"], mix_a.inputs[1])
+    nt.links.new(mix_tl.outputs["Shader"], mix_a.inputs[2])
+    nt.links.new(mix_a.outputs["Shader"], out.inputs["Surface"])
+    return mat
+
+
+build_leaf_material = build_botanical_leaf_material
 
 
 def build_emissive_filament_material(mat_name: str = "v4_edison_warm", color=(1.0, 0.72, 0.34), strength: float = 18.0):

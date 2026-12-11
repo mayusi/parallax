@@ -1,0 +1,1430 @@
+"""placement_audit.py -- Blender-Native Contact Grounding & Penetration Audit Engine (World v4).
+
+Prevents and automatically detects physical placement defects across World v4 scenes:
+  - Vertical contact snapping (`snap_prop_to_support`): multi-point BVHTree raycasting onto real
+    support meshes (shelves, tabletops, counters, floors, sidewalks, curbs, stacked props) so
+    `prop_min_z == support_top_z` with 0.000 gap and 0.000 shelf/tabletop phasing.
+  - Wall-clearance push-out (`wall_objs`): shifts floor/table/shelf props along wall normals by the
+    minimal offset needed to clear wall geometry while staying supported on their shelf/table.
+  - Flush wall-mount snapping (`wall_snap_axis`): casts horizontally onto wall geometry so frames,
+    mirrors, AC units, sconces, and power boxes sit dead-flush against brick/plaster walls.
+  - Full-scene contact audit (`audit_scene_contacts`): checks every placed prop for:
+      1. `floating`          -- gap > 0.03 studs above highest support mesh under footprint
+      2. `sunk_into_support` -- prop_min_z < support_top_z - 0.02 AND intersects support mesh
+      3. `wall_penetration`  -- non-wall-mounted prop penetrates wall geometry by > 0.04 studs
+      4. `sibling_overlap`   -- two separate props collide in 3D beyond tolerance (allowing
+                                legitimate vertical stacking and flat rug-under-furniture)
+
+Pure-Python schema, AABB, footprint-sampling, elevation-selection, and report-building helpers are
+importable and testable outside Blender without `bpy`.
+"""
+
+from __future__ import annotations
+
+import json
+from pathlib import Path
+from typing import Any, Iterable
+
+SCHEMA_VERSION = 1
+
+DEFAULT_THRESHOLDS: dict[str, float] = {
+    "floating_gap": 0.03,
+    "sunk_depth": 0.02,
+    "wall_penetration": 0.04,
+    "wall_clearance": 0.02,
+    "wall_mount_flush_eps": 0.002,
+    "overlap_volume": 0.15,
+    "overlap_min_axis": 0.05,
+    "overlap_min_rel": 0.12,
+    "vertical_stack_tol": 0.08,
+    "rug_max_height": 0.15,
+    "band_tol": 0.08,
+}
+
+WALL_MOUNT_AXES: dict[str, tuple[int, float]] = {
+    "+X": (0, 1.0),
+    "X+": (0, 1.0),
+    "-X": (0, -1.0),
+    "X-": (0, -1.0),
+    "+Y": (1, 1.0),
+    "Y+": (1, 1.0),
+    "-Y": (1, -1.0),
+    "Y-": (1, -1.0),
+}
+
+_CARDINAL_AXES: tuple[tuple[str, int, float], ...] = (
+    ("+X", 0, 1.0),
+    ("-X", 0, -1.0),
+    ("+Y", 1, 1.0),
+    ("-Y", 1, -1.0),
+)
+
+_CEILING_ASSET_TOKENS = ("hanging_industrial_lamp", "ceiling_lamp", "chandelier", "pendant")
+_WALL_ASSET_TOKENS = (
+    "wall_sconce",
+    "picture_frame",
+    "ornate_mirror",
+    "aircon_unit",
+    "power_box",
+    "industrial_pipes",
+)
+
+AABB = tuple[tuple[float, float, float], tuple[float, float, float]]
+
+
+# ---------------------------------------------------------------------------
+# Pure-Python Geometry, Selection & Schema Helpers (usable outside Blender)
+# ---------------------------------------------------------------------------
+
+
+def parse_axis(axis: str) -> tuple[int, float]:
+    """Parse a cardinal horizontal axis string (`'+X'`, `'-X'`, `'+Y'`, `'-Y'`) -> `(index, sign)`."""
+    key = str(axis).strip().upper()
+    if key not in WALL_MOUNT_AXES:
+        raise ValueError(f"Unsupported wall_snap_axis {axis!r}; expected one of '+X', '-X', '+Y', '-Y'")
+    return WALL_MOUNT_AXES[key]
+
+
+def canonical_axis_name(axis_idx: int, sign: float) -> str:
+    """Return canonical axis label (`'+X'`, `'-X'`, `'+Y'`, `'-Y'`)."""
+    letter = "X" if axis_idx == 0 else "Y"
+    return f"{'+' if sign >= 0.0 else '-'}{letter}"
+
+
+def aabb_size(aabb: AABB) -> tuple[float, float, float]:
+    lo, hi = aabb
+    return (max(0.0, hi[0] - lo[0]), max(0.0, hi[1] - lo[1]), max(0.0, hi[2] - lo[2]))
+
+
+def aabb_center(aabb: AABB) -> tuple[float, float, float]:
+    lo, hi = aabb
+    return (0.5 * (lo[0] + hi[0]), 0.5 * (lo[1] + hi[1]), 0.5 * (lo[2] + hi[2]))
+
+
+def aabb_volume(aabb: AABB) -> float:
+    sx, sy, sz = aabb_size(aabb)
+    return sx * sy * sz
+
+
+def aabb_overlap_extents(aabb_a: AABB, aabb_b: AABB) -> tuple[float, float, float]:
+    """Return per-axis overlap extents `(ox, oy, oz)` clamped to >= 0."""
+    alo, ahi = aabb_a
+    blo, bhi = aabb_b
+    ox = max(0.0, min(ahi[0], bhi[0]) - max(alo[0], blo[0]))
+    oy = max(0.0, min(ahi[1], bhi[1]) - max(alo[1], blo[1]))
+    oz = max(0.0, min(ahi[2], bhi[2]) - max(alo[2], blo[2]))
+    return (ox, oy, oz)
+
+
+def aabb_intersection_volume(aabb_a: AABB, aabb_b: AABB) -> float:
+    ox, oy, oz = aabb_overlap_extents(aabb_a, aabb_b)
+    return ox * oy * oz
+
+
+def aabb_intersects_xy(aabb_a: AABB, aabb_b: AABB, pad: float = 0.0) -> bool:
+    alo, ahi = aabb_a
+    blo, bhi = aabb_b
+    return (
+        alo[0] <= bhi[0] + pad
+        and blo[0] <= ahi[0] + pad
+        and alo[1] <= bhi[1] + pad
+        and blo[1] <= ahi[1] + pad
+    )
+
+
+def aabb_intersects_3d(aabb_a: AABB, aabb_b: AABB, pad: float = 0.0) -> bool:
+    alo, ahi = aabb_a
+    blo, bhi = aabb_b
+    return (
+        alo[0] <= bhi[0] + pad
+        and blo[0] <= ahi[0] + pad
+        and alo[1] <= bhi[1] + pad
+        and blo[1] <= ahi[1] + pad
+        and alo[2] <= bhi[2] + pad
+        and blo[2] <= ahi[2] + pad
+    )
+
+
+def aabb_to_list(aabb: AABB) -> list[list[float]]:
+    lo, hi = aabb
+    return [
+        [round(float(lo[0]), 4), round(float(lo[1]), 4), round(float(lo[2]), 4)],
+        [round(float(hi[0]), 4), round(float(hi[1]), 4), round(float(hi[2]), 4)],
+    ]
+
+
+def sample_footprint_xy(aabb: AABB, inset_ratio: float = 0.65) -> list[tuple[float, float]]:
+    """Return a 9-point footprint grid: center + 4 inset corners + 4 inset edge midpoints."""
+    lo, hi = aabb
+    cx = 0.5 * (lo[0] + hi[0])
+    cy = 0.5 * (lo[1] + hi[1])
+    hx = max(0.0, 0.5 * (hi[0] - lo[0]) * inset_ratio)
+    hy = max(0.0, 0.5 * (hi[1] - lo[1]) * inset_ratio)
+    pts: list[tuple[float, float]] = [(cx, cy)]
+    if hx > 1e-4 and hy > 1e-4:
+        pts.extend(
+            [
+                (cx - hx, cy - hy),
+                (cx + hx, cy - hy),
+                (cx + hx, cy + hy),
+                (cx - hx, cy + hy),
+                (cx - hx, cy),
+                (cx + hx, cy),
+                (cx, cy - hy),
+                (cx, cy + hy),
+            ]
+        )
+    elif hx > 1e-4:
+        pts.extend([(cx - hx, cy), (cx + hx, cy)])
+    elif hy > 1e-4:
+        pts.extend([(cx, cy - hy), (cx, cy + hy)])
+    return pts
+
+
+def cluster_elevations(hits: list[dict[str, Any]], band_tol: float = 0.08) -> list[dict[str, Any]]:
+    """Cluster vertical ray hits into elevation bands (sorted by `max_z` ascending).
+
+    Each input hit dict has keys: `z` (float), `support` (str), `penetrated` (bool, optional),
+    `is_center` (bool, optional).
+    """
+    if not hits:
+        return []
+    ordered = sorted(hits, key=lambda h: float(h["z"]))
+    bands: list[list[dict[str, Any]]] = [[ordered[0]]]
+    for h in ordered[1:]:
+        if float(h["z"]) - float(bands[-1][-1]["z"]) <= band_tol:
+            bands[-1].append(h)
+        else:
+            bands.append([h])
+
+    out: list[dict[str, Any]] = []
+    for grp in bands:
+        top_hit = max(grp, key=lambda h: float(h["z"]))
+        out.append(
+            {
+                "max_z": float(top_hit["z"]),
+                "min_z": float(min(h["z"] for h in grp)),
+                "count": len(grp),
+                "support": str(top_hit.get("support") or ""),
+                "penetrated": any(bool(h.get("penetrated", False)) for h in grp),
+                "has_center": any(bool(h.get("is_center", False)) for h in grp),
+            }
+        )
+    return out
+
+
+def select_support_elevation(
+    prop_min_z: float,
+    prop_max_z: float,
+    hits: list[dict[str, Any]],
+    *,
+    band_tol: float = 0.08,
+    rest_tol: float = 0.03,
+) -> dict[str, Any] | None:
+    """Select the intended support surface band for a prop at `[prop_min_z, prop_max_z]`.
+
+    Rules:
+      1. Cluster footprint hits into distinct elevation bands.
+      2. An elevation band strictly ABOVE `prop_min_z + rest_tol` is eligible ONLY when the prop
+         is actually sunk into / penetrating that support (`penetrated=True` or
+         `z <= prop_max_z + 0.02` with penetration verified). This prevents a prop floating in
+         open air below an upper shelf or ceiling from jumping upward onto the ceiling.
+      3. Among eligible bands:
+         - If a band is already within `rest_tol` of `prop_min_z`, prefer it (prevents tall
+           props seated on a lower shelf from snapping up to a higher shelf they graze).
+         - Otherwise choose the band closest to `prop_min_z` (breaking near-ties in favor of
+           penetrated supports, then center coverage, then higher elevation).
+    """
+    bands = cluster_elevations(hits, band_tol=band_tol)
+    if not bands:
+        return None
+
+    eligible: list[dict[str, Any]] = []
+    for b in bands:
+        z = b["max_z"]
+        if z <= prop_min_z + rest_tol:
+            eligible.append(b)
+        elif b["penetrated"]:
+            eligible.append(b)
+
+    if not eligible:
+        return None
+
+    # Already cleanly seated on a surface within rest_tol: keep highest seated band
+    seated = [b for b in eligible if abs(b["max_z"] - prop_min_z) <= rest_tol]
+    if seated:
+        return max(seated, key=lambda b: (b["has_center"], b["count"], b["max_z"]))
+
+    # Otherwise pick closest eligible band (preferring penetrated support when distance is similar)
+    def _rank(b: dict[str, Any]) -> tuple[float, int, int, float]:
+        dist = abs(b["max_z"] - prop_min_z)
+        return (round(dist, 3), 0 if b["penetrated"] else 1, 0 if b["has_center"] else 1, -b["max_z"])
+
+    return min(eligible, key=_rank)
+
+
+def check_aabb_sibling_overlap(
+    aabb_a: AABB,
+    aabb_b: AABB,
+    *,
+    volume_tol: float = DEFAULT_THRESHOLDS["overlap_volume"],
+    min_axis_tol: float = DEFAULT_THRESHOLDS["overlap_min_axis"],
+    min_rel_tol: float = DEFAULT_THRESHOLDS["overlap_min_rel"],
+    vertical_stack_tol: float = DEFAULT_THRESHOLDS["vertical_stack_tol"],
+    rug_max_height: float = DEFAULT_THRESHOLDS["rug_max_height"],
+) -> dict[str, Any]:
+    """Pure-Python 3D AABB sibling overlap check allowing vertical stacking and flat rugs."""
+    ox, oy, oz = aabb_overlap_extents(aabb_a, aabb_b)
+    vol = ox * oy * oz
+    if ox <= min_axis_tol or oy <= min_axis_tol or oz <= min_axis_tol:
+        return {"overlaps": False, "volume": vol, "extents": [ox, oy, oz], "rel_ratio": 0.0, "reason": "disjoint_or_grazing"}
+
+    # Legitimate vertical stacking (e.g. table under laptop, crate on crate)
+    alo, ahi = aabb_a
+    blo, bhi = aabb_b
+    if alo[2] >= bhi[2] - vertical_stack_tol or blo[2] >= ahi[2] - vertical_stack_tol:
+        return {"overlaps": False, "volume": vol, "extents": [ox, oy, oz], "rel_ratio": 0.0, "reason": "vertical_stack"}
+
+    # Legitimate flat floor covering (e.g. woven rug underneath table/chairs/sofa)
+    ha = ahi[2] - alo[2]
+    hb = bhi[2] - blo[2]
+    if ha <= rug_max_height and ahi[2] <= blo[2] + rug_max_height + 0.04:
+        return {"overlaps": False, "volume": vol, "extents": [ox, oy, oz], "rel_ratio": 0.0, "reason": "flat_rug_under_prop"}
+    if hb <= rug_max_height and bhi[2] <= alo[2] + rug_max_height + 0.04:
+        return {"overlaps": False, "volume": vol, "extents": [ox, oy, oz], "rel_ratio": 0.0, "reason": "flat_rug_under_prop"}
+
+    min_vol = max(1e-6, min(aabb_volume(aabb_a), aabb_volume(aabb_b)))
+    rel_ratio = vol / min_vol
+    exceeds = (vol > volume_tol) or (vol > 0.02 and rel_ratio > min_rel_tol)
+    return {
+        "overlaps": bool(exceeds),
+        "volume": round(vol, 4),
+        "extents": [round(ox, 4), round(oy, 4), round(oz, 4)],
+        "rel_ratio": round(rel_ratio, 4),
+        "reason": "aabb_volume_exceeded" if exceeds else "below_tolerance",
+    }
+
+
+def infer_prop_mount(prop_spec: dict[str, Any]) -> str:
+    """Infer prop mount category from explicit spec fields or well-known asset tokens.
+
+    Returns one of: `'floor'`, `'surface'`, `'shelf'`, `'table'`, `'wall'`, `'ceiling'`, `'inset'`.
+    """
+    explicit = prop_spec.get("mount")
+    if explicit:
+        return str(explicit).strip().lower()
+    if prop_spec.get("wall_snap_axis") or prop_spec.get("wall_axis") or str(prop_spec.get("snap_to") or "").lower() == "wall":
+        return "wall"
+    asset = str(prop_spec.get("asset") or "").lower()
+    name = str(prop_spec.get("name") or "").lower()
+    if any(tok in asset or tok in name for tok in _CEILING_ASSET_TOKENS):
+        return "ceiling"
+    if any(tok in asset for tok in _WALL_ASSET_TOKENS):
+        return "wall"
+    return "surface"
+
+
+def build_audit_report(
+    issues: list[dict[str, Any]],
+    checked_props: int,
+    snapped: list[dict[str, Any]] | None = None,
+) -> dict[str, Any]:
+    """Construct the canonical `contact_audit.json` payload."""
+    err_count = sum(1 for i in issues if i.get("severity", "error") == "error")
+    warn_count = sum(1 for i in issues if i.get("severity") == "warning")
+    return {
+        "schema_version": SCHEMA_VERSION,
+        "passed": err_count == 0,
+        "error_count": err_count,
+        "warning_count": warn_count,
+        "checked_props": int(checked_props),
+        "issues": list(issues),
+        "snapped": list(snapped or []),
+    }
+
+
+# ---------------------------------------------------------------------------
+# Blender-Native Geometry & BVHTree Engine
+# ---------------------------------------------------------------------------
+
+
+def _ensure_view_layer_updated() -> None:
+    import bpy
+
+    if bpy.context is not None and getattr(bpy.context, "view_layer", None) is not None:
+        bpy.context.view_layer.update()
+
+
+def _extract_world_mesh_data(obj, depsgraph=None) -> tuple[list, list[tuple[int, ...]]]:
+    """Extract evaluated world-space vertex positions and polygon vertex-index tuples."""
+    import bpy
+
+    if obj is None or obj.type != "MESH" or obj.data is None:
+        return ([], [])
+
+    use_eval = bool(getattr(obj, "modifiers", None))
+    if use_eval:
+        dg = depsgraph or bpy.context.evaluated_depsgraph_get()
+        eval_obj = obj.evaluated_get(dg)
+        me = eval_obj.to_mesh()
+        try:
+            mw = eval_obj.matrix_world.copy()
+            verts = [mw @ v.co for v in me.vertices]
+            polys = [tuple(p.vertices) for p in me.polygons]
+            return (verts, polys)
+        finally:
+            eval_obj.to_mesh_clear()
+
+    me = obj.data
+    mw = obj.matrix_world.copy()
+    verts = [mw @ v.co for v in me.vertices]
+    polys = [tuple(p.vertices) for p in me.polygons]
+    return (verts, polys)
+
+
+def get_world_aabb(obj, *, depsgraph=None, update_scene: bool = True) -> AABB:
+    """Compute exact evaluated world-space `(min_xyz, max_xyz)` AABB from transformed mesh vertices.
+
+    Handles joined meshes, parent hierarchies, rotations, scales, and active modifiers accurately.
+    """
+    from mathutils import Vector
+
+    if update_scene:
+        _ensure_view_layer_updated()
+
+    if obj is None:
+        raise ValueError("get_world_aabb requires a valid Blender object")
+
+    verts, _ = _extract_world_mesh_data(obj, depsgraph=depsgraph)
+    if verts:
+        xs = [v.x for v in verts]
+        ys = [v.y for v in verts]
+        zs = [v.z for v in verts]
+        return ((min(xs), min(ys), min(zs)), (max(xs), max(ys), max(zs)))
+
+    # Fallback for empties or zero-vertex objects
+    mw = obj.matrix_world.copy()
+    if getattr(obj, "bound_box", None):
+        pts = [mw @ Vector(corner) for corner in obj.bound_box]
+        xs = [p.x for p in pts]
+        ys = [p.y for p in pts]
+        zs = [p.z for p in pts]
+        return ((min(xs), min(ys), min(zs)), (max(xs), max(ys), max(zs)))
+
+    loc = mw.translation
+    t = (float(loc.x), float(loc.y), float(loc.z))
+    return (t, t)
+
+
+class BVHCache:
+    """Caches world-space `BVHTree` and AABB data per Blender mesh object for fast batch snapping/auditing."""
+
+    def __init__(self) -> None:
+        self._entries: dict[int, dict[str, Any]] = {}
+
+    def invalidate(self, obj) -> None:
+        if obj is not None:
+            self._entries.pop(id(obj), None)
+
+    def clear(self) -> None:
+        self._entries.clear()
+
+    def get(self, obj, *, update_scene: bool = False) -> dict[str, Any] | None:
+        from mathutils import Vector
+        from mathutils.bvhtree import BVHTree
+
+        if obj is None or obj.type != "MESH" or obj.data is None:
+            return None
+        key = id(obj)
+        cached = self._entries.get(key)
+        if cached is not None:
+            return cached
+
+        if update_scene:
+            _ensure_view_layer_updated()
+        verts, polys = _extract_world_mesh_data(obj)
+        if not verts or not polys:
+            return None
+
+        xs = [v.x for v in verts]
+        ys = [v.y for v in verts]
+        zs = [v.z for v in verts]
+        aabb: AABB = ((min(xs), min(ys), min(zs)), (max(xs), max(ys), max(zs)))
+
+        # Fan-triangulate quads/n-gons so BVHTree.overlap & ray_cast are exact on all Blender versions
+        tris: list[tuple[int, int, int]] = []
+        for poly in polys:
+            if len(poly) == 3:
+                tris.append((poly[0], poly[1], poly[2]))
+            elif len(poly) > 3:
+                p0 = poly[0]
+                for k in range(1, len(poly) - 1):
+                    tris.append((p0, poly[k], poly[k + 1]))
+        if not tris:
+            return None
+
+        bvh = BVHTree.FromPolygons(verts, tris, all_triangles=True)
+
+        # Precompute triangle world normals & centroids for exact wall-plane penetration depth
+        poly_normals: list[Vector] = []
+        poly_centers: list[Vector] = []
+        for tri in tris:
+            v0, v1, v2 = verts[tri[0]], verts[tri[1]], verts[tri[2]]
+            n = (v1 - v0).cross(v2 - v0)
+            if n.length > 1e-9:
+                n.normalize()
+            else:
+                n = Vector((0.0, 0.0, 1.0))
+            c = (v0 + v1 + v2) / 3.0
+            poly_normals.append(n)
+            poly_centers.append(c)
+
+        entry = {
+            "obj": obj,
+            "name": obj.name,
+            "bvh": bvh,
+            "aabb": aabb,
+            "verts": verts,
+            "polys": tris,
+            "poly_normals": poly_normals,
+            "poly_centers": poly_centers,
+        }
+        self._entries[key] = entry
+        return entry
+
+
+def _raycast_vertical_hits(
+    bvh,
+    x: float,
+    y: float,
+    z_top: float,
+    z_bot: float,
+    *,
+    max_hits: int = 32,
+) -> list[tuple[float, float]]:
+    """Cast downward from `(x, y, z_top)` to `z_bot`, returning all `(hit_z, normal_z)` tuples."""
+    from mathutils import Vector
+
+    hits: list[tuple[float, float]] = []
+    direction = Vector((0.0, 0.0, -1.0))
+    cur_z = float(z_top)
+    eps = 1e-3
+    for _ in range(max_hits):
+        rem = cur_z - z_bot
+        if rem <= eps:
+            break
+        loc, normal, _idx, _dist = bvh.ray_cast(Vector((x, y, cur_z)), direction, rem)
+        if loc is None:
+            break
+        hits.append((float(loc.z), float(normal.z)))
+        cur_z = float(loc.z) - eps
+    return hits
+
+
+def _is_point_inside_bvh_vertically(
+    bvh,
+    x: float,
+    y: float,
+    z: float,
+    search_up: float,
+    search_down: float = 4.0,
+) -> tuple[bool, float | None]:
+    """Check if `(x, y, z)` lies strictly inside a closed support slab by casting `+Z` and `-Z`.
+
+    Inside a closed mesh, going `+Z` hits the interior of the top face (`normal.z > 0.5`) and going
+    `-Z` hits the interior of the bottom face (`normal.z < -0.5`). Requiring both prevents false
+    positives beneath single-sided planes or ceilings.
+    """
+    from mathutils import Vector
+
+    loc_up, norm_up, _idx_u, _dist_u = bvh.ray_cast(
+        Vector((x, y, z + 1e-4)), Vector((0.0, 0.0, 1.0)), max(0.05, search_up)
+    )
+    if loc_up is None or float(norm_up.z) <= 0.5:
+        return (False, None)
+    loc_dn, norm_dn, _idx_d, _dist_d = bvh.ray_cast(
+        Vector((x, y, z - 1e-4)), Vector((0.0, 0.0, -1.0)), max(0.05, search_down)
+    )
+    if loc_dn is not None and float(norm_dn.z) < -0.5:
+        return (True, float(loc_up.z))
+    return (False, None)
+
+
+def _collect_vertical_support_hits(
+    prop_obj,
+    prop_aabb: AABB,
+    support_objs: Iterable,
+    cache: BVHCache,
+    *,
+    max_search_up: float,
+    max_search_down: float,
+    prop_entry: dict[str, Any] | None = None,
+) -> list[dict[str, Any]]:
+    """Trace a 9-point footprint grid across `support_objs` to find all candidate top surfaces."""
+    pts = sample_footprint_xy(prop_aabb)
+    prop_min_z = prop_aabb[0][2]
+    prop_max_z = prop_aabb[1][2]
+    z_top = prop_min_z + max(0.05, float(max_search_up))
+    z_bot = prop_min_z - max(0.05, float(max_search_down))
+
+    all_hits: list[dict[str, Any]] = []
+    seen_ids: set[int] = set()
+    for sup in support_objs or ():
+        if sup is None or sup is prop_obj or id(sup) in seen_ids:
+            continue
+        seen_ids.add(id(sup))
+        entry = cache.get(sup)
+        if entry is None:
+            continue
+        saabb = entry["aabb"]
+        if not aabb_intersects_xy(prop_aabb, saabb, pad=0.02):
+            continue
+        if saabb[1][2] < z_bot - 0.05 or saabb[0][2] > z_top + 0.05:
+            continue
+
+        bvh = entry["bvh"]
+        # Determine exact Z intervals where prop triangles actually overlap this support mesh
+        overlap_z_ranges: list[tuple[float, float]] = []
+        if prop_entry is not None and aabb_intersects_3d(prop_aabb, saabb, pad=0.01):
+            ov_pairs = prop_entry["bvh"].overlap(bvh)
+            if ov_pairs:
+                s_polys = entry["polys"]
+                s_verts = entry["verts"]
+                z_vals = []
+                for _pi, si in ov_pairs:
+                    for vi in s_polys[si]:
+                        z_vals.append(float(s_verts[vi].z))
+                if z_vals:
+                    overlap_z_ranges.append((min(z_vals), max(z_vals)))
+
+        for idx_pt, (px, py) in enumerate(pts):
+            is_center = idx_pt == 0
+            raw_hits = _raycast_vertical_hits(bvh, px, py, z_top, z_bot)
+            inside_solid, inside_top_z = _is_point_inside_bvh_vertically(
+                bvh, px, py, prop_min_z, max_search_up, max_search_down
+            )
+
+            for hz, nz in raw_hits:
+                if nz <= 0.5:
+                    continue
+                penetrated = False
+                if hz > prop_min_z + 1e-3:
+                    # Strictly inside solid below top face -> definitely sunk into this support
+                    if inside_solid and inside_top_z is not None and abs(hz - inside_top_z) <= 0.06:
+                        penetrated = True
+                    # Support top slices through prop height AND (BVH triangles overlap near hz or
+                    # no bottom-face-above-prop separation)
+                    elif hz <= prop_max_z + 0.02:
+                        if overlap_z_ranges:
+                            for oz0, oz1 in overlap_z_ranges:
+                                if oz0 - 0.15 <= hz <= oz1 + 0.15:
+                                    penetrated = True
+                                    break
+                        elif prop_entry is None:
+                            penetrated = True
+                all_hits.append(
+                    {
+                        "z": hz,
+                        "support": entry["name"],
+                        "support_obj": sup,
+                        "penetrated": penetrated,
+                        "is_center": is_center,
+                    }
+                )
+    return all_hits
+
+
+def _probe_wall_along_axis(
+    prop_aabb: AABB,
+    wall_objs: Iterable,
+    prop_obj,
+    cache: BVHCache,
+    axis_idx: int,
+    sign: float,
+    *,
+    search_dist: float,
+    start_back_pad: float = 0.5,
+) -> tuple[float | None, str | None]:
+    """Cast a 5-point horizontal grid along `(axis_idx, sign)` onto `wall_objs`.
+
+    Returns `(wall_coord, wall_name)` for the closest wall face whose outward normal opposes the
+    cast direction (`normal[axis_idx] * sign < -0.5`).
+    """
+    from mathutils import Vector
+
+    lo, hi = prop_aabb
+    other_h = 1 - axis_idx
+    c_h = 0.5 * (lo[other_h] + hi[other_h])
+    h_half = max(0.0, 0.5 * (hi[other_h] - lo[other_h]) * 0.65)
+    c_z = 0.5 * (lo[2] + hi[2])
+    z_half = max(0.0, 0.5 * (hi[2] - lo[2]) * 0.65)
+
+    sample_offsets = [(0.0, 0.0)]
+    if h_half > 1e-4 and z_half > 1e-4:
+        sample_offsets.extend(
+            [(-h_half, -z_half), (h_half, -z_half), (h_half, z_half), (-h_half, z_half)]
+        )
+    elif z_half > 1e-4:
+        sample_offsets.extend([(0.0, -z_half), (0.0, z_half)])
+    elif h_half > 1e-4:
+        sample_offsets.extend([(-h_half, 0.0), (h_half, 0.0)])
+
+    start_coord = (lo[axis_idx] - start_back_pad) if sign > 0.0 else (hi[axis_idx] + start_back_pad)
+    span = (hi[axis_idx] - lo[axis_idx]) + start_back_pad + max(0.05, search_dist)
+    direction = Vector((sign, 0.0, 0.0)) if axis_idx == 0 else Vector((0.0, sign, 0.0))
+
+    best_coord: float | None = None
+    best_wall: str | None = None
+    seen_ids: set[int] = set()
+
+    for wobj in wall_objs or ():
+        if wobj is None or wobj is prop_obj or id(wobj) in seen_ids:
+            continue
+        seen_ids.add(id(wobj))
+        entry = cache.get(wobj)
+        if entry is None:
+            continue
+        waabb = entry["aabb"]
+        # Fast perpendicular + Z bounds filter
+        if waabb[1][2] < lo[2] - 0.05 or waabb[0][2] > hi[2] + 0.05:
+            continue
+        if waabb[1][other_h] < lo[other_h] - 0.05 or waabb[0][other_h] > hi[other_h] + 0.05:
+            continue
+
+        bvh = entry["bvh"]
+        for dh, dz in sample_offsets:
+            origin = [0.0, 0.0, c_z + dz]
+            origin[axis_idx] = start_coord
+            origin[other_h] = c_h + dh
+            cur_origin = Vector(origin)
+            rem = span
+            for _ in range(12):
+                if rem <= 1e-4:
+                    break
+                loc, normal, _idx, dist = bvh.ray_cast(cur_origin, direction, rem)
+                if loc is None:
+                    break
+                n_comp = float(normal[axis_idx])
+                if n_comp * sign < -0.5:
+                    coord = float(loc[axis_idx])
+                    # Choose the face closest to the room side so backplate never slices brick/trim
+                    if best_coord is None or (sign > 0.0 and coord < best_coord) or (sign < 0.0 and coord > best_coord):
+                        best_coord = coord
+                        best_wall = entry["name"]
+                    break
+                step = float(dist) + 1e-3
+                cur_origin = cur_origin + direction * step
+                rem -= step
+
+    return (best_coord, best_wall)
+
+
+def _measure_wall_penetration(
+    prop_entry: dict[str, Any],
+    wall_objs: Iterable,
+    cache: BVHCache,
+) -> list[dict[str, Any]]:
+    """Measure exact horizontal wall penetrations for `prop_entry` against `wall_objs`.
+
+    Uses `BVHTree.overlap` to eliminate false positives inside hollow building AABBs, then
+    computes penetration depth and push-out direction along the opposing wall normal.
+    """
+    prop_obj = prop_entry["obj"]
+    paabb = prop_entry["aabb"]
+    plo, phi = paabb
+    penetrations: list[dict[str, Any]] = []
+    seen_ids: set[int] = set()
+
+    for wobj in wall_objs or ():
+        if wobj is None or wobj is prop_obj or id(wobj) in seen_ids:
+            continue
+        seen_ids.add(id(wobj))
+        wentry = cache.get(wobj)
+        if wentry is None:
+            continue
+        if not aabb_intersects_3d(paabb, wentry["aabb"], pad=0.01):
+            continue
+
+        ov_pairs = prop_entry["bvh"].overlap(wentry["bvh"])
+        if not ov_pairs:
+            continue
+
+        # Method 1: Cardinal raycast penetration across the prop AABB into this wall.
+        # Pick the MINIMAL escape penetration (so a thin wall pulls back instead of pushing through).
+        cardinal_candidates: list[tuple[float, int, float]] = []
+        for _ax_name, ax_idx, cast_sign in _CARDINAL_AXES:
+            w_coord, _ = _probe_wall_along_axis(
+                paabb,
+                [wobj],
+                prop_obj,
+                cache,
+                ax_idx,
+                cast_sign,
+                search_dist=0.05,
+                start_back_pad=0.08,
+            )
+            if w_coord is None:
+                continue
+            pen = (phi[ax_idx] - w_coord) if cast_sign > 0.0 else (w_coord - plo[ax_idx])
+            if 0.0 < pen < (phi[ax_idx] - plo[ax_idx]) + 0.05:
+                cardinal_candidates.append((float(pen), ax_idx, -cast_sign))
+
+        best_depth = 0.0
+        best_axis_idx: int | None = None
+        best_push_sign = 0.0
+
+        if cardinal_candidates:
+            best_depth, best_axis_idx, best_push_sign = min(cardinal_candidates, key=lambda c: c[0])
+        else:
+            # Method 2 fallback: Vertex depth behind intersecting vertical wall face planes
+            # (handles corner-only or angled walls that missed the 5-point cardinal grid)
+            p_verts = prop_entry["verts"]
+            p_polys = prop_entry["polys"]
+            w_normals = wentry["poly_normals"]
+            w_centers = wentry["poly_centers"]
+            seen_w_faces: set[int] = set()
+            for pi, wi in ov_pairs:
+                if wi in seen_w_faces:
+                    continue
+                seen_w_faces.add(wi)
+                wn = w_normals[wi]
+                if abs(float(wn.z)) > 0.35:
+                    continue  # horizontal face (floor/ceiling/sill), not a vertical wall face
+                wc = w_centers[wi]
+                if abs(float(wn.x)) >= abs(float(wn.y)):
+                    ax_i = 0
+                    push_s = 1.0 if float(wn.x) >= 0.0 else -1.0
+                else:
+                    ax_i = 1
+                    push_s = 1.0 if float(wn.y) >= 0.0 else -1.0
+
+                max_v_pen = 0.0
+                for vi in p_polys[pi]:
+                    d = float((wc - p_verts[vi]).dot(wn))
+                    if d > max_v_pen:
+                        max_v_pen = d
+                max_v_pen = min(max_v_pen, float(phi[ax_i] - plo[ax_i]))
+                if max_v_pen > best_depth:
+                    best_depth = max_v_pen
+                    best_axis_idx = ax_i
+                    best_push_sign = push_s
+
+        if best_depth > 1e-4 and best_axis_idx is not None:
+            penetrations.append(
+                {
+                    "wall": wentry["name"],
+                    "wall_obj": wobj,
+                    "axis_idx": best_axis_idx,
+                    "push_sign": best_push_sign,
+                    "push_axis": canonical_axis_name(best_axis_idx, best_push_sign),
+                    "depth": round(float(best_depth), 4),
+                }
+            )
+
+    return penetrations
+
+
+def _is_overlap_center_inside_both(entry_a: dict[str, Any], entry_b: dict[str, Any]) -> bool:
+    """Return True if the center of the 3D AABB intersection lies inside both closed solids."""
+    alo, ahi = entry_a["aabb"]
+    blo, bhi = entry_b["aabb"]
+    ix0, ix1 = max(alo[0], blo[0]), min(ahi[0], bhi[0])
+    iy0, iy1 = max(alo[1], blo[1]), min(ahi[1], bhi[1])
+    iz0, iz1 = max(alo[2], blo[2]), min(ahi[2], bhi[2])
+    if ix1 <= ix0 or iy1 <= iy0 or iz1 <= iz0:
+        return False
+    cx, cy, cz = 0.5 * (ix0 + ix1), 0.5 * (iy0 + iy1), 0.5 * (iz0 + iz1)
+    span_a = max(1.0, ahi[2] - alo[2] + 1.0)
+    span_b = max(1.0, bhi[2] - blo[2] + 1.0)
+    in_a, _ = _is_point_inside_bvh_vertically(entry_a["bvh"], cx, cy, cz, span_a, span_a)
+    if not in_a:
+        return False
+    in_b, _ = _is_point_inside_bvh_vertically(entry_b["bvh"], cx, cy, cz, span_b, span_b)
+    return in_b
+
+
+def _is_prop_strictly_inside(inner_entry: dict[str, Any], outer_entry: dict[str, Any]) -> bool:
+    """Detect when one solid prop is strictly nested inside another without surface triangles crossing."""
+    from mathutils import Vector
+
+    ilo, ihi = inner_entry["aabb"]
+    olo, ohi = outer_entry["aabb"]
+    if not (
+        ilo[0] >= olo[0] - 1e-3
+        and ihi[0] <= ohi[0] + 1e-3
+        and ilo[1] >= olo[1] - 1e-3
+        and ihi[1] <= ohi[1] + 1e-3
+        and ilo[2] >= olo[2] - 1e-3
+        and ihi[2] <= ohi[2] + 1e-3
+    ):
+        return False
+    cx, cy, cz = aabb_center(inner_entry["aabb"])
+    # Cast +Z from center; if first hit on outer_entry has normal.z > 0, center is inside outer solid
+    loc, normal, _idx, _dist = outer_entry["bvh"].ray_cast(
+        Vector((cx, cy, cz)), Vector((0.0, 0.0, 1.0)), (ohi[2] - olo[2]) + 1.0
+    )
+    return loc is not None and float(normal.z) > 0.2
+
+
+def snap_prop_to_support(
+    prop_obj,
+    support_objs: list,
+    max_search_up: float = 2.5,
+    max_search_down: float = 4.0,
+    wall_objs: list | None = None,
+    wall_clearance: float = 0.02,
+    wall_snap_axis: str | None = None,
+    *,
+    bvh_cache: BVHCache | None = None,
+) -> dict[str, Any]:
+    """Snap `prop_obj` cleanly onto real Blender support or wall geometry using BVHTree raycasts.
+
+    Modes:
+      - `wall_snap_axis` is None (default): casts a 9-point footprint grid vertically against
+        `support_objs` to find the true highest support top surface Z under the prop and translates
+        `prop_obj.location.z` so `prop_min_z == support_top_z` (0.000 gap, 0.000 sinking).
+        If `wall_objs` is supplied and the prop penetrates a wall behind a shelf/counter, pushes
+        the prop along the wall normal by the minimal offset to clear the wall while remaining
+        supported on its shelf/table.
+      - `wall_snap_axis` in `{'+X', '-X', '+Y', '-Y'}`: casts horizontally toward the wall along
+        `wall_snap_axis` onto `wall_objs` (falling back to `support_objs` if `wall_objs` is None)
+        so the prop backplate sits dead-flush against the wall surface.
+    """
+    cache = bvh_cache if bvh_cache is not None else BVHCache()
+    _ensure_view_layer_updated()
+    cache.invalidate(prop_obj)
+
+    before_aabb = get_world_aabb(prop_obj, update_scene=False)
+    start_loc = (float(prop_obj.location.x), float(prop_obj.location.y), float(prop_obj.location.z))
+
+    # --- Mode A: Flush horizontal wall-mount snapping ---
+    if wall_snap_axis is not None:
+        axis_idx, sign = parse_axis(wall_snap_axis)
+        targets = wall_objs if wall_objs is not None else support_objs
+        flush_eps = DEFAULT_THRESHOLDS["wall_mount_flush_eps"]
+        wall_coord, wall_name = _probe_wall_along_axis(
+            before_aabb,
+            targets,
+            prop_obj,
+            cache,
+            axis_idx,
+            sign,
+            search_dist=max(float(max_search_down), float(max_search_up)),
+            start_back_pad=max(0.5, float(max_search_up)),
+        )
+        snapped = False
+        if wall_coord is not None:
+            if sign > 0.0:
+                delta = (wall_coord - flush_eps) - before_aabb[1][axis_idx]
+            else:
+                delta = (wall_coord + flush_eps) - before_aabb[0][axis_idx]
+            if axis_idx == 0:
+                prop_obj.location.x += delta
+            else:
+                prop_obj.location.y += delta
+            _ensure_view_layer_updated()
+            cache.invalidate(prop_obj)
+            snapped = True
+
+        after_aabb = get_world_aabb(prop_obj, update_scene=False)
+        delta_xyz = [
+            round(float(prop_obj.location.x) - start_loc[0], 5),
+            round(float(prop_obj.location.y) - start_loc[1], 5),
+            round(float(prop_obj.location.z) - start_loc[2], 5),
+        ]
+        return {
+            "prop": prop_obj.name,
+            "snapped": snapped,
+            "mode": "wall",
+            "support": wall_name,
+            "support_z": None,
+            "wall_coord": round(float(wall_coord), 5) if wall_coord is not None else None,
+            "wall_snap_axis": canonical_axis_name(axis_idx, sign),
+            "delta_xyz": delta_xyz,
+            "before_aabb": aabb_to_list(before_aabb),
+            "after_aabb": aabb_to_list(after_aabb),
+            "wall_adjustment": None,
+        }
+
+    # --- Mode B: Vertical support contact snapping (+ optional wall clearance push-out) ---
+    prop_entry = cache.get(prop_obj)
+    hits = _collect_vertical_support_hits(
+        prop_obj,
+        before_aabb,
+        support_objs,
+        cache,
+        max_search_up=max_search_up,
+        max_search_down=max_search_down,
+        prop_entry=prop_entry,
+    )
+    chosen = select_support_elevation(
+        before_aabb[0][2],
+        before_aabb[1][2],
+        hits,
+        band_tol=DEFAULT_THRESHOLDS["band_tol"],
+    )
+
+    snapped = False
+    support_name: str | None = None
+    support_z: float | None = None
+    if chosen is not None:
+        support_z = float(chosen["max_z"])
+        support_name = str(chosen["support"])
+        dz = support_z - before_aabb[0][2]
+        if abs(dz) > 1e-6:
+            prop_obj.location.z += dz
+            _ensure_view_layer_updated()
+            cache.invalidate(prop_obj)
+        snapped = True
+
+    # Optional wall-clearance push-out while staying supported on the same shelf/table/floor
+    wall_adjustment: dict[str, Any] | None = None
+    if wall_objs:
+        for _pass in range(2):
+            cur_entry = cache.get(prop_obj)
+            if cur_entry is None:
+                break
+            pens = _measure_wall_penetration(cur_entry, wall_objs, cache)
+            if not pens:
+                break
+            worst = max(pens, key=lambda p: p["depth"])
+            if worst["depth"] <= 1e-4:
+                break
+
+            ax_idx = worst["axis_idx"]
+            push_sign = worst["push_sign"]
+            desired_shift = push_sign * (worst["depth"] + float(wall_clearance))
+            orig_coord = float(prop_obj.location[ax_idx])
+
+            def _apply_shift(shift_val: float) -> bool:
+                prop_obj.location[ax_idx] = orig_coord + shift_val
+                _ensure_view_layer_updated()
+                cache.invalidate(prop_obj)
+                if support_z is None:
+                    return True
+                cand_aabb = get_world_aabb(prop_obj, update_scene=False)
+                cand_hits = _collect_vertical_support_hits(
+                    prop_obj,
+                    cand_aabb,
+                    support_objs,
+                    cache,
+                    max_search_up=0.25,
+                    max_search_down=0.35,
+                    prop_entry=None,
+                )
+                # Confirm at least center or 2 footprint points stay on the same support elevation
+                on_sup = [h for h in cand_hits if abs(h["z"] - support_z) <= 0.12]
+                return any(h["is_center"] for h in on_sup) or len(on_sup) >= 2
+
+            clamped = False
+            applied_shift = desired_shift
+            if not _apply_shift(desired_shift):
+                # Binary-search largest push that keeps the prop supported on its shelf/table
+                lo_t, hi_t = 0.0, 1.0
+                best_t = 0.0
+                for _ in range(8):
+                    mid_t = 0.5 * (lo_t + hi_t)
+                    if _apply_shift(desired_shift * mid_t):
+                        best_t = mid_t
+                        lo_t = mid_t
+                    else:
+                        hi_t = mid_t
+                applied_shift = desired_shift * best_t
+                _apply_shift(applied_shift)
+                clamped = True
+
+            # Re-level Z cleanly if the shifted footprint sits on a slightly sloped/crowned surface
+            if support_z is not None and abs(applied_shift) > 1e-5:
+                shifted_aabb = get_world_aabb(prop_obj, update_scene=False)
+                re_hits = _collect_vertical_support_hits(
+                    prop_obj,
+                    shifted_aabb,
+                    support_objs,
+                    cache,
+                    max_search_up=0.25,
+                    max_search_down=0.35,
+                    prop_entry=cache.get(prop_obj),
+                )
+                re_chosen = select_support_elevation(
+                    shifted_aabb[0][2],
+                    shifted_aabb[1][2],
+                    re_hits,
+                    band_tol=DEFAULT_THRESHOLDS["band_tol"],
+                )
+                if re_chosen is not None and abs(re_chosen["max_z"] - support_z) <= 0.20:
+                    support_z = float(re_chosen["max_z"])
+                    dz2 = support_z - shifted_aabb[0][2]
+                    if abs(dz2) > 1e-6:
+                        prop_obj.location.z += dz2
+                        _ensure_view_layer_updated()
+                        cache.invalidate(prop_obj)
+
+            wall_adjustment = {
+                "wall": worst["wall"],
+                "axis": worst["push_axis"],
+                "delta": round(float(applied_shift), 5),
+                "penetration_before": worst["depth"],
+                "clamped_to_support": clamped,
+            }
+            if clamped or abs(applied_shift) <= 1e-5:
+                break
+
+    after_aabb = get_world_aabb(prop_obj, update_scene=False)
+    delta_xyz = [
+        round(float(prop_obj.location.x) - start_loc[0], 5),
+        round(float(prop_obj.location.y) - start_loc[1], 5),
+        round(float(prop_obj.location.z) - start_loc[2], 5),
+    ]
+    return {
+        "prop": prop_obj.name,
+        "snapped": snapped,
+        "mode": "vertical",
+        "support": support_name,
+        "support_z": round(float(support_z), 5) if support_z is not None else None,
+        "wall_coord": None,
+        "wall_snap_axis": None,
+        "delta_xyz": delta_xyz,
+        "before_aabb": aabb_to_list(before_aabb),
+        "after_aabb": aabb_to_list(after_aabb),
+        "wall_adjustment": wall_adjustment,
+    }
+
+
+def audit_scene_contacts(
+    prop_records: list[dict[str, Any]],
+    support_objs: list,
+    wall_objs: list,
+    output_json: Path | str | None = None,
+    *,
+    bvh_cache: BVHCache | None = None,
+    include_props_as_supports: bool = True,
+    thresholds: dict[str, float] | None = None,
+) -> dict[str, Any]:
+    """Audit EVERY placed prop in a Blender scene for floating, support sinking, wall penetration,
+    and sibling prop overlap. Optionally writes `contact_audit.json`.
+
+    Each item in `prop_records` is a dict containing at minimum `{"obj": bpy_obj}` (or `{"name": str}`
+    matching an object in `bpy.data.objects`), plus optional keys:
+      - `name`: display name (defaults to `obj.name`)
+      - `mount`: `'floor' | 'surface' | 'shelf' | 'table' | 'wall' | 'ceiling' | 'inset'`
+      - `wall_snap_axis`: `'+X' | '-X' | '+Y' | '-Y'` (implies `mount='wall'` if `mount` omitted)
+      - `ignore_overlap`: bool (skip sibling overlap checks for rugs / intentional planter foliage)
+      - `snapped`: optional dict returned by `snap_prop_to_support()`
+    """
+    import bpy
+
+    cfg = dict(DEFAULT_THRESHOLDS)
+    if thresholds:
+        cfg.update(thresholds)
+
+    cache = bvh_cache if bvh_cache is not None else BVHCache()
+    _ensure_view_layer_updated()
+
+    # Resolve live Blender objects for each record
+    resolved: list[dict[str, Any]] = []
+    snapped_log: list[dict[str, Any]] = []
+    for rec in prop_records or []:
+        obj = rec.get("obj")
+        if obj is None and rec.get("name"):
+            obj = bpy.data.objects.get(str(rec["name"]))
+        if obj is None or obj.type != "MESH":
+            continue
+        entry = cache.get(obj)
+        if entry is None:
+            continue
+        name = str(rec.get("name") or obj.name)
+        wall_axis = rec.get("wall_snap_axis") or rec.get("wall_axis")
+        mount = str(rec.get("mount") or ("wall" if wall_axis else "surface")).strip().lower()
+        if rec.get("snapped"):
+            snapped_log.append(rec["snapped"])
+        resolved.append(
+            {
+                "name": name,
+                "obj": obj,
+                "entry": entry,
+                "mount": mount,
+                "wall_snap_axis": wall_axis,
+                "ignore_overlap": bool(rec.get("ignore_overlap", False)),
+            }
+        )
+
+    # Candidate support objects: explicit supports + optionally other floor/surface props
+    all_supports = list(support_objs or [])
+    if include_props_as_supports:
+        seen_sup = {id(o) for o in all_supports if o is not None}
+        for r in resolved:
+            if r["mount"] not in ("wall", "ceiling") and id(r["obj"]) not in seen_sup:
+                all_supports.append(r["obj"])
+                seen_sup.add(id(r["obj"]))
+
+    issues: list[dict[str, Any]] = []
+    float_tol = float(cfg["floating_gap"])
+    sunk_tol = float(cfg["sunk_depth"])
+    wall_pen_tol = float(cfg["wall_penetration"])
+
+    # --- Per-prop checks: floating, sunk_into_support, wall_penetration ---
+    for r in resolved:
+        obj = r["obj"]
+        entry = r["entry"]
+        aabb = entry["aabb"]
+        aabb_json = aabb_to_list(aabb)
+        mount = r["mount"]
+        prop_min_z = aabb[0][2]
+        prop_max_z = aabb[1][2]
+
+        # 1) Wall-mounted item flushness check (when wall_snap_axis is explicitly provided)
+        if mount == "wall":
+            if r["wall_snap_axis"]:
+                ax_idx, sign = parse_axis(r["wall_snap_axis"])
+                targets = wall_objs if wall_objs else support_objs
+                w_coord, w_name = _probe_wall_along_axis(
+                    aabb,
+                    targets,
+                    obj,
+                    cache,
+                    ax_idx,
+                    sign,
+                    search_dist=4.0,
+                    start_back_pad=1.5,
+                )
+                if w_coord is None:
+                    issues.append(
+                        {
+                            "prop": r["name"],
+                            "other": None,
+                            "defect": "floating",
+                            "severity": "error",
+                            "delta_studs": None,
+                            "overlap_volume": None,
+                            "prop_aabb": aabb_json,
+                            "message": f"Wall-mounted prop '{r['name']}' has no wall geometry along {r['wall_snap_axis']}.",
+                        }
+                    )
+                else:
+                    gap = (w_coord - aabb[1][ax_idx]) if sign > 0.0 else (aabb[0][ax_idx] - w_coord)
+                    if gap > float_tol:
+                        issues.append(
+                            {
+                                "prop": r["name"],
+                                "other": w_name,
+                                "defect": "floating",
+                                "severity": "error",
+                                "delta_studs": round(float(gap), 4),
+                                "overlap_volume": None,
+                                "prop_aabb": aabb_json,
+                                "message": (
+                                    f"Wall-mounted prop '{r['name']}' floats {gap:.3f} studs off "
+                                    f"wall '{w_name}' along {r['wall_snap_axis']}."
+                                ),
+                            }
+                        )
+            continue
+
+        # 2) Ceiling-hung items skip downward floor contact & wall-penetration checks
+        if mount == "ceiling":
+            continue
+
+        # 3) Vertical contact check: sunk_into_support & floating
+        hits = _collect_vertical_support_hits(
+            obj,
+            aabb,
+            all_supports,
+            cache,
+            max_search_up=2.5,
+            max_search_down=8.0,
+            prop_entry=entry,
+        )
+
+        # Check for sinking into any penetrated support surface first
+        pen_hits = [h for h in hits if h["penetrated"] and h["z"] > prop_min_z + sunk_tol]
+        seated_hits = [h for h in hits if abs(h["z"] - prop_min_z) <= float_tol]
+        sunk_flagged = False
+        if pen_hits and mount != "inset":
+            # Choose the penetrated band closest to prop_min_z
+            pen_bands = cluster_elevations(pen_hits, band_tol=cfg["band_tol"])
+            worst_pen = min(pen_bands, key=lambda b: abs(b["max_z"] - prop_min_z))
+            # If prop is NOT cleanly seated at its own base, OR the penetrated support cuts right across its base
+            base_sunk = (not seated_hits) or (worst_pen["max_z"] - prop_min_z < max(0.35, 0.5 * (prop_max_z - prop_min_z)))
+            if base_sunk:
+                delta = prop_min_z - worst_pen["max_z"]  # negative = sunk depth
+                issues.append(
+                    {
+                        "prop": r["name"],
+                        "other": worst_pen["support"],
+                        "defect": "sunk_into_support",
+                        "severity": "error",
+                        "delta_studs": round(float(delta), 4),
+                        "overlap_volume": None,
+                        "prop_aabb": aabb_json,
+                        "message": (
+                            f"Prop '{r['name']}' is sunk {abs(delta):.3f} studs into support "
+                            f"'{worst_pen['support']}' (prop_min_z={prop_min_z:.3f}, support_top_z={worst_pen['max_z']:.3f})."
+                        ),
+                    }
+                )
+                sunk_flagged = True
+
+        # Check for floating above highest support below prop_min_z
+        if not sunk_flagged:
+            below_hits = [h for h in hits if h["z"] <= prop_min_z + sunk_tol]
+            if not below_hits:
+                issues.append(
+                    {
+                        "prop": r["name"],
+                        "other": None,
+                        "defect": "floating",
+                        "severity": "error",
+                        "delta_studs": None,
+                        "overlap_volume": None,
+                        "prop_aabb": aabb_json,
+                        "message": f"Prop '{r['name']}' has no support mesh underneath its footprint.",
+                    }
+                )
+            else:
+                highest_below = max(below_hits, key=lambda h: float(h["z"]))
+                gap = prop_min_z - float(highest_below["z"])
+                if gap > float_tol:
+                    issues.append(
+                        {
+                            "prop": r["name"],
+                            "other": highest_below["support"],
+                            "defect": "floating",
+                            "severity": "error",
+                            "delta_studs": round(float(gap), 4),
+                            "overlap_volume": None,
+                            "prop_aabb": aabb_json,
+                            "message": (
+                                f"Prop '{r['name']}' floats {gap:.3f} studs above support "
+                                f"'{highest_below['support']}' (prop_min_z={prop_min_z:.3f}, support_top_z={highest_below['z']:.3f})."
+                            ),
+                        }
+                    )
+
+        # 4) Wall penetration check (non-wall-mounted, non-inset props)
+        if wall_objs and mount != "inset":
+            pens = _measure_wall_penetration(entry, wall_objs, cache)
+            for p in pens:
+                if p["depth"] > wall_pen_tol:
+                    issues.append(
+                        {
+                            "prop": r["name"],
+                            "other": p["wall"],
+                            "defect": "wall_penetration",
+                            "severity": "error",
+                            "delta_studs": round(float(p["depth"]), 4),
+                            "overlap_volume": None,
+                            "prop_aabb": aabb_json,
+                            "message": (
+                                f"Prop '{r['name']}' penetrates wall '{p['wall']}' by {p['depth']:.3f} studs "
+                                f"(push along {p['push_axis']})."
+                            ),
+                        }
+                    )
+
+    # --- Pairwise check: sibling_overlap ---
+    n = len(resolved)
+    for i in range(n):
+        ra = resolved[i]
+        if ra["ignore_overlap"] or ra["mount"] in ("wall", "ceiling", "inset"):
+            continue
+        ea = ra["entry"]
+        for j in range(i + 1, n):
+            rb = resolved[j]
+            if rb["ignore_overlap"] or rb["mount"] in ("wall", "ceiling", "inset"):
+                continue
+            eb = rb["entry"]
+            if not aabb_intersects_3d(ea["aabb"], eb["aabb"]):
+                continue
+
+            chk = check_aabb_sibling_overlap(
+                ea["aabb"],
+                eb["aabb"],
+                volume_tol=cfg["overlap_volume"],
+                min_axis_tol=cfg["overlap_min_axis"],
+                min_rel_tol=cfg["overlap_min_rel"],
+                vertical_stack_tol=cfg["vertical_stack_tol"],
+                rug_max_height=cfg["rug_max_height"],
+            )
+            if not chk["overlaps"]:
+                continue
+
+            # Confirm real 3D mesh intersection or containment (prevents false positives for chairs tucked under tables!)
+            mesh_hit = (
+                bool(ea["bvh"].overlap(eb["bvh"]))
+                or _is_overlap_center_inside_both(ea, eb)
+                or _is_prop_strictly_inside(ea, eb)
+                or _is_prop_strictly_inside(eb, ea)
+            )
+            if not mesh_hit:
+                continue
+
+            issues.append(
+                {
+                    "prop": ra["name"],
+                    "other": rb["name"],
+                    "defect": "sibling_overlap",
+                    "severity": "error",
+                    "delta_studs": round(float(min(chk["extents"])), 4),
+                    "overlap_volume": chk["volume"],
+                    "prop_aabb": aabb_to_list(ea["aabb"]),
+                    "message": (
+                        f"Props '{ra['name']}' and '{rb['name']}' overlap in 3D "
+                        f"(volume={chk['volume']:.3f} studs^3, extents={chk['extents']})."
+                    ),
+                }
+            )
+
+    report = build_audit_report(issues, checked_props=len(resolved), snapped=snapped_log)
+    if output_json is not None:
+        out_path = Path(output_json)
+        out_path.parent.mkdir(parents=True, exist_ok=True)
+        out_path.write_text(json.dumps(report, indent=2), encoding="utf-8")
+    return report
+
+
+def classify_scene_objects(
+    objects: Iterable,
+    *,
+    prop_objs: Iterable | None = None,
+) -> tuple[list, list]:
+    """Convenience helper that partitions World v4 Blender mesh objects into `(support_objs, wall_objs)`.
+
+    Excludes atmosphere volumes, prototypes, distant skyline, glass panes, bulbs, wires, and lights.
+    Includes building floors, plinths, dark-wood shelves/counters, roofs, sidewalks, alleys, curbs,
+    grates, rugs, and non-wall/non-ceiling props in `support_objs`, and building `_Exterior`/`_Interior`
+    wall shells in `wall_objs`.
+    """
+    prop_set = {id(o) for o in (prop_objs or []) if o is not None}
+    support_objs: list = []
+    wall_objs: list = []
+
+    skip_tokens = ("atmosphere", "proto_", "skyline_", "_glass", "_bulbs", "_wire", "_signface", "_chalkboard")
+    wall_suffixes = ("_exterior", "_interior")
+    support_tokens = (
+        "_floor",
+        "_plinth",
+        "_shelf",
+        "_shelves",
+        "_wooddark",
+        "_roof",
+        "street_sidewalk",
+        "street_alley",
+        "street_wetasphalt",
+        "street_granitecurb",
+        "street_irongrate",
+        "rug_",
+    )
+
+    for obj in objects or ():
+        if obj is None or getattr(obj, "type", None) != "MESH":
+            continue
+        nm = obj.name.lower()
+        if any(tok in nm for tok in skip_tokens):
+            continue
+        role = str(obj.get("v4_support_role", "")).lower() if hasattr(obj, "get") else ""
+        if role == "wall" or nm.endswith(wall_suffixes):
+            wall_objs.append(obj)
+        elif role in ("shelf", "floor", "support", "table", "counter") or id(obj) in prop_set or any(tok in nm for tok in support_tokens):
+            support_objs.append(obj)
+
+    return (support_objs, wall_objs)

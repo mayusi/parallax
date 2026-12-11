@@ -290,11 +290,14 @@ def build_molded_building(
                     g["wood_dark"].box(bx - 0.24, bx + 0.24, y_in0 + 0.3, y_in1 - 0.3, beam_z0, beam_z1, bevel=0.03)
                     bx += 4.6
 
-            # Refined walkable bullnose hardwood staircase + white risers + balusters + continuous handrail!
+            # Refined walkable bullnose hardwood staircase + white risers + sloped stringer + exact balusters + continuous handrail!
             n_steps = int(math.ceil(FH / 0.84))
-            rise = FH / n_steps
-            run = (STAIR_Y1 - STAIR_Y0 - 1.8) / n_steps
             z_bot = PLINTH + (fl - 1) * FH + 0.14
+            total_rise = fz - z_bot
+            rise = total_rise / n_steps
+            run = (STAIR_Y1 - STAIR_Y0 - 1.8) / n_steps
+            y_h0, z_h0 = STAIR_Y0 + 0.35, z_bot + 3.22
+            y_h1, z_h1 = STAIR_Y1 - 1.27, fz + 3.22
             for s in range(n_steps):
                 sz0 = z_bot + s * rise
                 sz1 = z_bot + (s + 1) * rise
@@ -302,30 +305,39 @@ def build_molded_building(
                 sy1 = sy0 + run
                 # Cream-painted vertical riser
                 g["trim_cream"].box(STAIR_X0 + 0.05, STAIR_X1 - 0.22, sy0, sy0 + 0.14, sz0, sz1 - 0.12)
-                # Overhanging bullnose hardwood tread!
+                # Overhanging bullnose hardwood tread landing flush with Floor 2 at top step!
                 g["floor"].box(STAIR_X0, STAIR_X1 - 0.18, sy0 - 0.14, sy1 + 0.08, sz1 - 0.16, sz1, bevel=0.03)
-                # Iron baluster on every second step
+                # Iron baluster on every second step terminating squarely into sloped handrail centerline
                 if s % 2 == 0:
-                    g["iron"].cyl_z(STAIR_X1 - 0.32, sy0 + run * 0.5, sz1, sz1 + 3.15, 0.055, segs=8)
-            # Sloped wood stringer + sloped handrail
+                    y_bal = sy0 + run * 0.5
+                    t_bal = max(0.0, min(1.0, (y_bal - y_h0) / max(1e-4, y_h1 - y_h0)))
+                    z_rail = z_h0 + t_bal * (z_h1 - z_h0)
+                    g["iron"].cyl_z(STAIR_X1 - 0.32, y_bal, sz1 - 0.02, z_rail, 0.055, segs=8)
+            # Sloped outer wood stringer carriage beam underneath treads + continuous sloped handrail
             g["wood_dark"].tube_pts(
-                [(STAIR_X1 - 0.32, STAIR_Y0 + 0.4, z_bot + 3.2), (STAIR_X1 - 0.32, STAIR_Y1 - 1.3, fz + 3.25)],
+                [(STAIR_X1 - 0.22, STAIR_Y0 + 0.35, z_bot + 0.15), (STAIR_X1 - 0.22, STAIR_Y1 - 1.35, fz - 0.25)],
+                r=0.22,
+                segs=8,
+            )
+            g["wood_dark"].tube_pts(
+                [(STAIR_X1 - 0.32, y_h0, z_h0), (STAIR_X1 - 0.32, y_h1, z_h1)],
                 r=0.14,
                 segs=10,
             )
-            # Molded newel posts at bottom & top of stair + upper landing guardrail with balusters!
-            g["wood_dark"].box(STAIR_X1 - 0.55, STAIR_X1 - 0.09, STAIR_Y0 + 0.12, STAIR_Y0 + 0.58, z_bot, z_bot + 3.6, bevel=0.04)
-            g["wood_dark"].box(STAIR_X1 - 0.55, STAIR_X1 - 0.09, STAIR_Y1 - 1.5, STAIR_Y1 - 1.04, fz, fz + 3.6, bevel=0.04)
-            # Upper stairwell landing guardrail along STAIR_Y0 and STAIR_X1
-            g["wood_dark"].box(STAIR_X1 - 0.42, STAIR_X1 - 0.18, STAIR_Y0 - 0.2, STAIR_Y1 - 1.2, fz + 3.1, fz + 3.32, bevel=0.03)
-            g["wood_dark"].box(STAIR_X0, STAIR_X1 - 0.18, STAIR_Y0 - 0.32, STAIR_Y0 - 0.08, fz + 3.1, fz + 3.32, bevel=0.03)
-            by = STAIR_Y0 + 0.4
-            while by < STAIR_Y1 - 1.6:
-                g["iron"].cyl_z(STAIR_X1 - 0.30, by, fz, fz + 3.15, 0.05, segs=8)
+            # Molded newel posts at bottom of stair & grounded solidly on Floor 2 landing slab corners!
+            g["wood_dark"].box(STAIR_X1 - 0.55, STAIR_X1 - 0.09, STAIR_Y0 + 0.12, STAIR_Y0 + 0.58, z_bot - 0.02, z_bot + 3.6, bevel=0.04)
+            g["wood_dark"].box(STAIR_X1 - 0.02, STAIR_X1 + 0.44, STAIR_Y1 - 1.50, STAIR_Y1 - 1.04, fz - 0.04, fz + 3.6, bevel=0.04)
+            g["wood_dark"].box(STAIR_X1 - 0.02, STAIR_X1 + 0.44, STAIR_Y0 - 0.43, STAIR_Y0 + 0.03, fz - 0.04, fz + 3.6, bevel=0.04)
+            # Upper stairwell landing guardrail resting cleanly ON the Floor 2 slab edge (zero void overhang!)
+            g["wood_dark"].box(STAIR_X1 + 0.09, STAIR_X1 + 0.33, STAIR_Y0 - 0.20, STAIR_Y1 - 1.20, fz + 3.10, fz + 3.32, bevel=0.03)
+            g["wood_dark"].box(STAIR_X0, STAIR_X1 + 0.33, STAIR_Y0 - 0.32, STAIR_Y0 - 0.08, fz + 3.10, fz + 3.32, bevel=0.03)
+            by = STAIR_Y0 + 0.35
+            while by < STAIR_Y1 - 1.55:
+                g["iron"].cyl_z(STAIR_X1 + 0.21, by, fz - 0.02, fz + 3.15, 0.05, segs=8)
                 by += 0.85
             bx_r = STAIR_X0 + 0.4
-            while bx_r < STAIR_X1 - 0.5:
-                g["iron"].cyl_z(bx_r, STAIR_Y0 - 0.20, fz, fz + 3.15, 0.05, segs=8)
+            while bx_r < STAIR_X1 - 0.15:
+                g["iron"].cyl_z(bx_r, STAIR_Y0 - 0.20, fz - 0.02, fz + 3.15, 0.05, segs=8)
                 bx_r += 0.85
         else:
             g["floor"].box(x_in0, x_in1, y_in0, y_in1, fz - slab_t, fz)
@@ -346,6 +358,7 @@ def build_molded_building(
 
     # 2. Punched Facade Walls + Molded Cornices + Keystones + Juliet Balconies + Interior Baseboards & Crown Moldings
     doors_meta = []
+    shelves_meta = []
     extra_objs = []
 
     def build_wall(facade: str, span: float, p_outer: float, inward: float, axis: str):
@@ -369,9 +382,14 @@ def build_molded_building(
             end_u = half - (WT if axis == "Y" else 0.0)
             ext_t = WT * 0.68
 
-            # Interior crown molding along top of room wall
+            # Interior crown molding flush against actual ceiling plaster underside on EVERY storey
             if hero_detail:
-                seg(cursor + 0.2, end_u - 0.2, fz1 - 1.15, fz1 - 0.76, WT - 0.02, WT + 0.24, "trim_cream", bevel=0.04)
+                ceil_z = (fz1 - 0.50) if (fl == FLOORS - 1) else (fz1 - 0.78)
+                seg(cursor + 0.2, end_u - 0.2, ceil_z - 0.38, ceil_z + 0.02, WT - 0.02, WT + 0.24, "trim_cream", bevel=0.04)
+
+            bb_start = cursor
+            bb_z0 = fz0 - 0.01
+            bb_z1 = fz0 + (0.68 if fl == 0 else 0.58)
 
             for op in fl_ops:
                 ow = float(op["width"])
@@ -386,22 +404,24 @@ def build_molded_building(
                 z_bot = fz0 + sill
                 z_top = min(fz1 - 1.1, z_bot + oh)
 
-                # Solid wall left of opening + interior baseboard!
+                # Solid wall left of opening
                 if u0 > cursor + 0.02:
                     seg(cursor, u0, fz0, fz1, 0.0, ext_t, "exterior")
                     seg(cursor, u0, fz0, fz1, ext_t, WT, "interior")
-                    if hero_detail:
-                        seg(cursor, u0, fz0 + 0.10, fz0 + 0.68, WT - 0.02, WT + 0.14, "trim_cream", bevel=0.025)
 
                 # Wall BELOW window sill (none for door -> true punched walkable doorway!)
                 if z_bot > fz0 + 0.05:
                     seg(u0, u1, fz0, z_bot, 0.0, ext_t, "exterior")
                     seg(u0, u1, fz0, z_bot, ext_t, WT, "interior")
                     if hero_detail:
-                        seg(u0, u1, fz0 + 0.10, fz0 + 0.68, WT - 0.02, WT + 0.14, "trim_cream", bevel=0.025)
                         # Molded wood wainscot rail below storefront windows
                         if kind == "storefront":
                             seg(u0 - 0.25, u1 + 0.25, fz0 + 0.05, z_bot - 0.1, -0.14, 0.05, "wood_dark", bevel=0.04)
+                else:
+                    # Break continuous interior baseboard cleanly at full-height doorways (zero seam cuts under windows!)
+                    if hero_detail and u0 > bb_start + 0.05:
+                        seg(bb_start, u0, bb_z0, bb_z1, WT - 0.02, WT + 0.14, "trim_cream", bevel=0.025)
+                    bb_start = u1
 
                 # Wall ABOVE lintel
                 if z_top < fz1 - 0.02:
@@ -409,20 +429,25 @@ def build_molded_building(
                     seg(u0, u1, z_top, fz1, ext_t, WT, "interior")
 
                 # Stepped stone lintel + raised architectural keystone!
-                seg(u0 - 0.55, u1 + 0.55, z_top - 0.05, z_top + 0.72, -0.34, 0.32, "cornice", bevel=0.05)
-                seg(u0 - 0.72, u1 + 0.72, z_top + 0.55, z_top + 0.88, -0.48, 0.18, "cornice", bevel=0.04)
-                if kind == "window":
-                    mid_u = 0.5 * (u0 + u1)
-                    seg(mid_u - 0.42, mid_u + 0.42, z_top - 0.12, z_top + 1.02, -0.58, 0.15, "cornice", bevel=0.05)
+                # Ground-floor front openings sheltered directly under the hero storefront awning use a flush
+                # header lintel cleanly below the awning ledger so zero stone blocks protrude through the canvas!
+                if hero_detail and fl == 0 and facade == "front":
+                    seg(u0 - 0.12, u1 + 0.12, z_top - 0.05, z_top + 0.42, -0.04, 0.34, "cornice", bevel=0.025)
+                else:
+                    seg(u0 - 0.55, u1 + 0.55, z_top - 0.05, z_top + 0.72, -0.34, 0.32, "cornice", bevel=0.05)
+                    seg(u0 - 0.72, u1 + 0.72, z_top + 0.55, z_top + 0.88, -0.48, 0.18, "cornice", bevel=0.04)
+                    if kind == "window":
+                        mid_u = 0.5 * (u0 + u1)
+                        seg(mid_u - 0.42, mid_u + 0.42, z_top - 0.12, z_top + 1.02, -0.58, 0.15, "cornice", bevel=0.05)
 
-                # Sloped projecting stone windowsill + interior wood casing!
+                # Sloped projecting stone windowsill + crisp non-overlapping interior wood casing!
                 if kind != "door":
                     seg(u0 - 0.48, u1 + 0.48, z_bot - 0.44, z_bot + 0.06, -0.52, WT + 0.22, "cornice", bevel=0.04)
                     if hero_detail:
-                        # Interior wood window casing & sill lip
-                        seg(u0 - 0.28, u0 + 0.05, z_bot, z_top + 0.22, WT - 0.04, WT + 0.15, "trim_cream", bevel=0.02)
-                        seg(u1 - 0.05, u1 + 0.28, z_bot, z_top + 0.22, WT - 0.04, WT + 0.15, "trim_cream", bevel=0.02)
-                        seg(u0 - 0.32, u1 + 0.32, z_top - 0.02, z_top + 0.30, WT - 0.04, WT + 0.16, "trim_cream", bevel=0.02)
+                        # Vertical side casings terminate squarely atop stone sill & underneath proud header casing (zero corner z-fighting)
+                        seg(u0 - 0.28, u0 + 0.05, z_bot + 0.06, z_top - 0.02, WT - 0.04, WT + 0.15, "trim_cream", bevel=0.02)
+                        seg(u1 - 0.05, u1 + 0.28, z_bot + 0.06, z_top - 0.02, WT - 0.04, WT + 0.15, "trim_cream", bevel=0.02)
+                        seg(u0 - 0.32, u1 + 0.32, z_top - 0.02, z_top + 0.32, WT - 0.04, WT + 0.18, "trim_cream", bevel=0.02)
 
                 # Recessed dark iron window/door jambs + mullions + clear thin glass
                 ft = 0.22
@@ -497,7 +522,7 @@ def build_molded_building(
                         collection.objects.link(door_empty)
                         door_empty.parent = root
                         dw = (u1 - u0) - 2.0 * ft - 0.10
-                        dh = door_h - 0.22
+                        dh = door_h - 0.29
                         dg_w = _BMGroup(f"{name}_DoorLeafWood_{fl}", mats["wood_dark"])
                         dg_b = _BMGroup(f"{name}_DoorLeafBrass_{fl}", mats["brass"])
                         dg_g = _BMGroup(f"{name}_DoorLeafGlass_{fl}", mats["glass"])
@@ -518,13 +543,18 @@ def build_molded_building(
                             # Rotating door-side brass hinge leaf wrapping onto left stile
                             dg_b.box(-0.01, 0.18, -0.03, 0.04, hz - 0.22, hz + 0.22, bevel=0.008)
                             dg_b.box(-0.01, 0.04, -0.24, 0.03, hz - 0.22, hz + 0.22, bevel=0.008)
-                        # Brass kickplate & curved vertical brass push/pull handles on BOTH faces!
+                        # Brass kickplate, mortise latch faceplate & curved vertical brass push/pull handles with escutcheon roses!
                         dg_b.box(0.20, dw - 0.18, -0.33, -0.30, 0.05, 0.78, bevel=0.01)
                         dg_b.box(0.20, dw - 0.18, 0.02, 0.05, 0.05, 0.78, bevel=0.01)
+                        dg_b.box(dw - 0.01, dw + 0.018, -0.19, -0.09, 3.45, 4.05, bevel=0.004)
                         for side_y in (-0.48, 0.20):
                             dg_b.cyl_z(dw - 0.30, side_y, 3.05, 4.35, 0.06, segs=10)
                             dg_b.box(dw - 0.36, dw - 0.24, min(-0.14, side_y), max(-0.14, side_y), 3.15, 3.27)
                             dg_b.box(dw - 0.36, dw - 0.24, min(-0.14, side_y), max(-0.14, side_y), 4.13, 4.25)
+                            y_surf = -0.30 if side_y < -0.14 else 0.02
+                            y_dir = -1.0 if side_y < -0.14 else 1.0
+                            for rz in (3.21, 4.19):
+                                dg_b.tube_pts([(dw - 0.30, y_surf - y_dir * 0.01, rz), (dw - 0.30, y_surf + y_dir * 0.03, rz)], r=0.095, segs=12)
                         # Door clear glass upper pane
                         dg_g.box(0.50, dw - 0.48, -0.18, -0.10, 2.32, dh - 0.52)
                         for sub_g in (dg_w, dg_b, dg_g):
@@ -534,12 +564,12 @@ def build_molded_building(
 
                 cursor = u1
 
-            # Remaining right-hand wall segment
+            # Remaining right-hand wall segment + seamless trailing interior baseboard
             if end_u > cursor + 0.02:
                 seg(cursor, end_u, fz0, fz1, 0.0, ext_t, "exterior")
                 seg(cursor, end_u, fz0, fz1, ext_t, WT, "interior")
-                if hero_detail:
-                    seg(cursor, end_u, fz0 + 0.10, fz0 + 0.68, WT - 0.02, WT + 0.14, "trim_cream", bevel=0.025)
+            if hero_detail and end_u > bb_start + 0.05:
+                seg(bb_start, end_u, bb_z0, bb_z1, WT - 0.02, WT + 0.14, "trim_cream", bevel=0.025)
 
             # Molded horizontal stone floor belt course between storeys
             if fl > 0:
@@ -561,12 +591,14 @@ def build_molded_building(
     build_wall("left", D, -W / 2, +1.0, "Y")
     build_wall("right", D, W / 2, -1.0, "Y")
 
-    # 3. Corner Chamfered Stone Pilasters + Galvanized Rain Downspouts
+    # 3. Corner Chamfered Stone Pilasters (with grounded granite footings!) + Galvanized Rain Downspouts
     for sx in (-1.0, 1.0):
         for sy in (-1.0, 1.0):
             px = sx * (W / 2 + 0.06)
             py = sy * (D / 2 + 0.06)
             g["cornice"].box(px - 0.62, px + 0.62, py - 0.62, py + 0.62, PLINTH, TOTAL_H - 0.8, bevel=0.06)
+            # Grounded granite footing extending pilaster pedestal solidly to sidewalk Z=0 (zero mid-air overhang!)
+            g["plinth"].box(px - 0.78, px + 0.78, py - 0.78, py + 0.78, 0.0, PLINTH, bevel=0.04)
             # Pilaster base & capital plinths
             g["cornice"].box(px - 0.78, px + 0.78, py - 0.78, py + 0.78, PLINTH, PLINTH + 1.1, bevel=0.05)
             g["cornice"].box(px - 0.78, px + 0.78, py - 0.78, py + 0.78, TOTAL_H - 1.55, TOTAL_H - 0.8, bevel=0.05)
@@ -646,10 +678,11 @@ def build_molded_building(
                 except ValueError:
                     pass
 
-        # Crisp forged-iron wall-ledger bar + ledger end-caps flush against brick where awning meets wall
-        g["iron"].box(aw_x0 - 0.14, aw_x1 + 0.14, -D / 2 - 0.08, -D / 2 + 0.05, aw_z_top - 0.24, aw_z_top + 0.04, bevel=0.015)
+        # Crisp continuous forged-iron wall-ledger / weather-hood flashing bar + end-caps flush against brick
+        # Canvas emerges seamlessly from inside this unbroken horizontal head-box with zero stone steps!
+        g["iron"].box(aw_x0 - 0.14, aw_x1 + 0.14, -D / 2 - 0.14, -D / 2 + 0.05, aw_z_top - 0.24, aw_z_top + 0.04, bevel=0.02)
         for ex in (aw_x0 - 0.08, aw_x1 + 0.08):
-            g["iron"].box(ex - 0.10, ex + 0.10, -D / 2 - 0.14, -D / 2 + 0.05, aw_z_top - 0.30, aw_z_top + 0.07, bevel=0.015)
+            g["iron"].box(ex - 0.10, ex + 0.10, -D / 2 - 0.18, -D / 2 + 0.05, aw_z_top - 0.30, aw_z_top + 0.06, bevel=0.015)
 
         # Front valance crossbar tucked cleanly strictly underneath & behind awning crease + forged side end-cap finials
         aw_y_bar = -D / 2 - aw_out + 0.16
@@ -741,13 +774,40 @@ def build_molded_building(
             g["iron"].cyl_z(lx, y_lamp, sz1 + 0.12, sz1 + 0.54, 0.42, segs=16)
             g["bulb"].cyl_z(lx, y_lamp, sz1 - 0.02, sz1 + 0.22, 0.22, segs=12)
 
-        # Built-in walnut back-bar floating shelving behind the ground-floor espresso counter (Y ≈ D/2 - WT - 0.3)
-        sh_y1 = D / 2 - WT - 0.05
-        sh_y0 = sh_y1 - 1.15
-        for sz in (PLINTH + 5.0, PLINTH + 7.2, PLINTH + 9.4):
-            g["wood_dark"].box(-1.5, 10.2, sh_y0, sh_y1, sz - 0.14, sz + 0.14, bevel=0.025)
+        # Built-in walnut back-bar floating shelving behind the ground-floor espresso counter
+        # Built as dedicated `*_Shelf_1..3` mesh objects so BVH contact grounding detects exact plank top Zs!
+        sh_x0, sh_x1 = -1.5, 10.2
+        sh_y_wall = D / 2 - WT
+        sh_y1 = sh_y_wall + 0.04  # embedded 0.04 into back plaster wall (zero back gap)
+        sh_y0 = sh_y_wall - 1.38  # 1.38 studs clear usable depth in front of plaster wall
+        sh_thick = 0.26
+        for s_idx, z_top in enumerate((PLINTH + 5.14, PLINTH + 7.34, PLINTH + 9.54), start=1):
+            z_bot_sh = z_top - sh_thick
+            sh_name = f"{name}_Shelf_{s_idx}"
+            sg = _BMGroup(sh_name, mats["wood_dark"])
+            sg.box(sh_x0, sh_x1, sh_y0, sh_y1, z_bot_sh, z_top, bevel=0.025)
+            sh_obj = sg.finalize(collection, parent_empty=root)
+            if sh_obj is not None:
+                sh_obj["v4_support_role"] = "shelf"
+                extra_objs.append(sh_obj)
+            shelves_meta.append({
+                "name": sh_name,
+                "x": [sh_x0, sh_x1],
+                "y_usable": [sh_y0, sh_y_wall],
+                "y_mesh": [sh_y0, sh_y1],
+                "z_bot": z_bot_sh,
+                "z_top": z_top,
+                "z_top_world": float(location[2]) + z_top,
+            })
+            # Brass L-brackets with flush wall plate, under-shelf arm & diagonal gusset brace
             for bkx in (-0.8, 3.0, 6.6, 9.6):
-                g["brass"].box(bkx - 0.08, bkx + 0.08, sh_y0 + 0.12, sh_y1, sz - 0.55, sz - 0.12)
+                g["brass"].box(bkx - 0.09, bkx + 0.09, sh_y_wall - 0.09, sh_y_wall + 0.04, z_bot_sh - 0.54, z_bot_sh + 0.02, bevel=0.012)
+                g["brass"].box(bkx - 0.08, bkx + 0.08, sh_y0 + 0.16, sh_y_wall + 0.02, z_bot_sh - 0.12, z_bot_sh + 0.02, bevel=0.012)
+                g["brass"].tube_pts(
+                    [(bkx, sh_y_wall - 0.06, z_bot_sh - 0.44), (bkx, sh_y0 + 0.36, z_bot_sh - 0.08)],
+                    r=0.032,
+                    segs=8,
+                )
 
         # Hinged Sidewalk A-Frame Chalkboard Menu (~10 deg angled wooden A-frame with brass hinges, stay arms & dual inset faces!)
         from mathutils import Matrix, Vector
@@ -876,6 +936,7 @@ def build_molded_building(
         "floor_zs": floor_zs,
         "total_height": TOTAL_H + par_h + 0.42,
         "doors": doors_meta,
+        "shelves": shelves_meta,
         "stairwell": {"x": [STAIR_X0, STAIR_X1], "y": [STAIR_Y0, STAIR_Y1]},
     }
 
