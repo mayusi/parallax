@@ -1744,6 +1744,369 @@ def _build_void_singularity_horizon() -> ShellGeo:
     return g
 
 
+def _build_marionette_crossbar_3d() -> ShellGeo:
+    """Beveled gothic wooden puppeteer crossbar with tapered arms, central collar, and 4 eyelet rings."""
+    g = ShellGeo()
+
+    def add_beveled_bar(axis: str, half_len: float, hw: float, hh: float) -> None:
+        # 12 axial stations with flared collar center, sleek tapered arms, and sculpted gothic spear finials
+        stations = (
+            (-1.00, 0.20, 0.20),
+            (-0.92, 1.12, 1.12),
+            (-0.82, 0.72, 0.76),
+            (-0.74, 0.92, 0.94),
+            (-0.22, 0.96, 0.98),
+            (-0.10, 1.24, 1.26),
+            (0.10, 1.24, 1.26),
+            (0.22, 0.96, 0.98),
+            (0.74, 0.92, 0.94),
+            (0.82, 0.72, 0.76),
+            (0.92, 1.12, 1.12),
+            (1.00, 0.20, 0.20),
+        )
+        # Octagonal chamfered cross-section angles
+        n_ring = 8
+        rings = []
+        for frac, sx, sy in stations:
+            s_pos = frac * half_len
+            ring = []
+            for i in range(n_ring):
+                ang = (i + 0.5) * (TAU / n_ring)
+                ca, sa = math.cos(ang), math.sin(ang)
+                a1 = ca * hw * sx
+                a2 = sa * hh * sy
+                if axis == "x":
+                    ring.append((s_pos, a2, a1))
+                else:
+                    ring.append((a1, a2, s_pos))
+            rings.append((frac, ring))
+
+        # Side quads
+        for r_i in range(len(rings) - 1):
+            f0, ring0 = rings[r_i]
+            f1, ring1 = rings[r_i + 1]
+            v0 = 0.5 + 0.5 * f0
+            v1 = 0.5 + 0.5 * f1
+            for i in range(n_ring):
+                j = (i + 1) % n_ring
+                u0 = i / n_ring
+                u1 = (i + 1) / n_ring
+                g.add_tri(ring0[i], ring1[i], ring1[j], (u0, v0), (u0, v1), (u1, v1))
+                g.add_tri(ring0[i], ring1[j], ring0[j], (u0, v0), (u1, v1), (u1, v0))
+
+        # End caps (non-degenerate fan around sharp finial apex)
+        for sign_end, ring_end in ((-1.0, rings[0][1]), (1.0, rings[-1][1])):
+            tip = (sign_end * (half_len + 0.12), 0.0, 0.0) if axis == "x" else (0.0, 0.0, sign_end * (half_len + 0.12))
+            for i in range(n_ring):
+                j = (i + 1) % n_ring
+                if sign_end > 0:
+                    g.add_tri(ring_end[i], tip, ring_end[j], (0.5, 0.95), (0.5, 1.0), (0.6, 0.95))
+                else:
+                    g.add_tri(ring_end[j], tip, ring_end[i], (0.5, 0.05), (0.5, 0.0), (0.4, 0.05))
+
+    # Main crossbar (X) + perpendicular secondary bar (Z)
+    add_beveled_bar("x", 1.32, 0.105, 0.082)
+    add_beveled_bar("z", 1.04, 0.095, 0.074)
+
+    # Ornate central beveled octagonal collar block + top suspension ring
+    c_cols, c_rows = 8, 4
+    c_prof = ((-0.13, 0.15), (-0.09, 0.21), (0.09, 0.21), (0.13, 0.15))
+
+    def collar_pos(u: float, v: float) -> tuple[float, float, float]:
+        ang = u * TAU + math.pi / 8.0
+        idx_f = v * (len(c_prof) - 1)
+        i0 = min(len(c_prof) - 2, int(idx_f))
+        t = idx_f - i0
+        yy = c_prof[i0][0] * (1.0 - t) + c_prof[i0 + 1][0] * t
+        rr = c_prof[i0][1] * (1.0 - t) + c_prof[i0 + 1][1] * t
+        return (math.cos(ang) * rr, yy, math.sin(ang) * rr)
+
+    g.add_grid(c_cols, c_rows, collar_pos)
+
+    def add_eyelet_torus(cx: float, cy: float, cz: float, major_r: float, minor_r: float, in_xy: bool = True) -> None:
+        def t_pos(u: float, v: float) -> tuple[float, float, float]:
+            a = u * TAU
+            b = v * TAU
+            r_tot = major_r + minor_r * math.cos(b)
+            if in_xy:
+                return (cx + math.cos(a) * r_tot, cy + math.sin(a) * r_tot, cz + minor_r * math.sin(b))
+            return (cx + minor_r * math.sin(b), cy + math.sin(a) * r_tot, cz + math.cos(a) * r_tot)
+
+        g.add_grid(16, 8, t_pos)
+
+    # Top suspension ring + 4 downward eyelet tie-off rings beneath the 4 crossbar tips
+    add_eyelet_torus(0.0, 0.22, 0.0, 0.11, 0.024, in_xy=True)
+    add_eyelet_torus(-1.12, -0.145, 0.0, 0.085, 0.020, in_xy=True)
+    add_eyelet_torus(1.12, -0.145, 0.0, 0.085, 0.020, in_xy=True)
+    add_eyelet_torus(0.0, -0.140, -0.86, 0.085, 0.020, in_xy=False)
+    add_eyelet_torus(0.0, -0.140, 0.86, 0.085, 0.020, in_xy=False)
+
+    return g
+
+
+def _build_glitch_rift_shard() -> ShellGeo:
+    """Jagged stepped 3D spatial fracture prism cluster with displaced planar shatter steps."""
+    g = ShellGeo()
+    # 11 displaced stepped architectural glitch-shatter slabs forming a sharp diagonal spatial rift
+    # (cx, cy, cz, half_w, half_h, half_d, shear_x, yaw, pitch, seed)
+    slabs = (
+        (0.00, 0.00, 0.00, 0.62, 0.24, 0.08, 0.16, 0.12, 0.05, 101),
+        (-0.34, 0.34, 0.14, 0.56, 0.16, 0.06, -0.22, -0.18, 0.08, 107),
+        (0.42, -0.32, -0.12, 0.58, 0.18, 0.07, 0.26, 0.22, -0.06, 113),
+        (0.28, 0.64, -0.18, 0.48, 0.13, 0.055, 0.18, -0.10, 0.14, 127),
+        (-0.46, -0.58, 0.20, 0.52, 0.15, 0.06, -0.20, 0.26, -0.12, 131),
+        (-0.68, 0.88, 0.08, 0.36, 0.10, 0.045, -0.14, -0.32, 0.18, 137),
+        (0.66, -0.86, -0.08, 0.38, 0.11, 0.05, 0.22, 0.34, -0.16, 139),
+        (0.58, 0.22, 0.26, 0.34, 0.08, 0.04, 0.28, -0.24, 0.06, 149),
+        (-0.64, -0.18, -0.24, 0.38, 0.09, 0.045, -0.26, 0.18, -0.10, 151),
+        (0.14, 1.18, -0.06, 0.28, 0.09, 0.04, 0.15, 0.08, 0.22, 157),
+        (-0.18, -1.16, 0.10, 0.30, 0.085, 0.04, -0.18, -0.14, -0.20, 163),
+    )
+
+    for idx, (cx, cy, cz, hw, hh, hd, shx, yaw, pitch, sd) in enumerate(slabs):
+        cyw, syw = math.cos(yaw), math.sin(yaw)
+        cp, sp = math.cos(pitch), math.sin(pitch)
+
+        def xf(lx: float, ly: float, lz: float) -> tuple[float, float, float]:
+            # Apply stepped shear along X for razor glitch-tear look
+            sx = lx + (ly / max(hh, 0.01)) * shx * 0.45
+            x1 = sx * cyw + lz * syw
+            y1 = ly
+            z1 = -sx * syw + lz * cyw
+            x2 = x1
+            y2 = y1 * cp - z1 * sp
+            z2 = y1 * sp + z1 * cp
+            return (cx + x2, cy + y2, cz + z2)
+
+        # Stepped 6-vertex jagged trapezoid profile in XY (stepped notch on one end for unmistakable glitch shift)
+        notch = 0.22 + 0.18 * _hash(idx, sd)
+        prof = (
+            (-hw, -hh),
+            (hw * (0.72 + 0.25 * _hash(idx + 3, sd)), -hh),
+            (hw, -hh * 0.15),
+            (hw * (1.0 - notch), hh),
+            (-hw * (0.78 + 0.20 * _hash(idx + 7, sd)), hh),
+            (-hw * 0.92, hh * 0.20),
+        )
+        front = [xf(px, py, hd) for px, py in prof]
+        back = [xf(px, py, -hd) for px, py in prof]
+        cf = xf(0.0, 0.0, hd * 1.18)
+        cb = xf(0.0, 0.0, -hd * 1.18)
+        p_uv = [(_clamp01(0.5 + px / (2.2 * hw)), _clamp01(0.5 + py / (2.2 * hh))) for px, py in prof]
+        n_v = len(prof)
+        for i in range(n_v):
+            j = (i + 1) % n_v
+            # Beveled front/back fracture facets + razor stepped rim sides
+            g.add_tri(cf, front[i], front[j], (0.5, 0.5), p_uv[i], p_uv[j])
+            g.add_tri(cb, back[j], back[i], (0.5, 0.5), p_uv[j], p_uv[i])
+            u0, u1 = i / n_v, (i + 1) / n_v
+            g.add_tri(front[i], back[i], back[j], (u0, 0.0), (u0, 1.0), (u1, 1.0))
+            g.add_tri(front[i], back[j], front[j], (u0, 0.0), (u1, 1.0), (u1, 0.0))
+
+    return g
+
+
+def _build_abyssal_jelly_bell() -> ShellGeo:
+    """Translucent scalloped domed deep-sea jellyfish bell (48 radial segments) + 8 curving inner oral arms."""
+    g = ShellGeo()
+
+    # 1. Scalloped dome bell (48 radial segments x 18 meridional bands) with delicate 16-lobe ribbed margin
+    def bell_pos(u: float, v: float) -> tuple[float, float, float]:
+        ang = u * TAU
+        # v=0: small non-degenerate apex crown; v=1: undulating 16-lobe scalloped skirt rim tucked slightly inward
+        theta = 0.045 + v * (math.pi * 0.62)
+        base_r = 1.24 * math.sin(theta)
+        # Subtle graceful flare then slight tuck at very rim (classic Pelagia / Chrysaora bell silhouette!)
+        tuck = 1.0 - 0.10 * max(0.0, (v - 0.82) / 0.18) ** 2
+        scallop_amp = (v ** 1.9) * 0.072
+        rib_amp = math.sin(v * math.pi) * 0.026
+        rr = max(0.03, base_r * tuck + scallop_amp * math.cos(16.0 * ang) + rib_amp * math.cos(8.0 * ang))
+        yy = 0.18 + 1.04 * math.cos(theta) + (v ** 2.2) * 0.052 * math.cos(16.0 * ang)
+        return (math.cos(ang) * rr, yy, math.sin(ang) * rr)
+
+    g.add_grid(48, 18, bell_pos)
+
+    # 2. Translucent inner subumbrella diaphragm lip curving upward inside the bell
+    def sub_pos(u: float, v: float) -> tuple[float, float, float]:
+        ang = u * TAU
+        rr = 1.06 * (1.0 - 0.72 * v) + 0.045 * (1.0 - v) * math.cos(16.0 * ang)
+        yy = -0.14 + 0.72 * math.sin(v * math.pi * 0.55)
+        return (math.cos(ang) * rr, yy, math.sin(ang) * rr)
+
+    g.add_grid(48, 6, sub_pos)
+
+    # 3. 8 graceful sinuous inner oral arms / frilled ribbon streamers trailing beneath the bell
+    for arm_i in range(8):
+        a0 = arm_i * (TAU / 8.0) + 0.18
+        r_root = 0.24 if (arm_i % 2 == 0) else 0.44
+        arm_len = 1.78 if (arm_i % 2 == 0) else 1.48
+        phase = arm_i * 0.95
+        tw_dir = 1.0 if (arm_i % 2 == 0) else -1.0
+
+        def arm_pos(
+            u: float,
+            v: float,
+            _a0=a0,
+            _rr=r_root,
+            _len=arm_len,
+            _ph=phase,
+            _tw=tw_dir,
+        ) -> tuple[float, float, float]:
+            # v=0: attached inside subumbrella; v=1: gracefully tapering flowing ribbon tip
+            yy = 0.36 - v * _len
+            sway_ang = _a0 + _tw * (0.42 * v + 0.22 * math.sin(v * 5.2 + _ph))
+            rad_c = _rr * (1.0 + 0.55 * v) + 0.14 * math.sin(v * 4.4 + _ph) * v
+            cx = math.cos(sway_ang) * rad_c
+            cz = math.sin(sway_ang) * rad_c
+            # Ribbon half-width with organic ruffled edge along v
+            half_w = (0.115 * (1.0 - 0.82 * v) + 0.022) * (1.0 + 0.25 * math.sin(v * 14.0 + _ph))
+            s = (u - 0.5) * 2.0
+            # Local tangent + slight helical ribbon twist
+            tw_ang = sway_ang + 0.5 * math.pi + _tw * v * 2.6
+            ox = math.cos(tw_ang) * half_w * s
+            oz = math.sin(tw_ang) * half_w * s
+            oy = 0.028 * math.sin(v * 12.0 + _ph) * s
+            return (cx + ox, yy + oy, cz + oz)
+
+        g.add_grid(4, 14, arm_pos)
+
+    return g
+
+
+def _build_ferrofluid_spike_crown() -> ShellGeo:
+    """Smooth liquid ferrofluid pool erupting into 13 sharp magnetic Rosensweig cone spikes with concave base fillets."""
+    g = ShellGeo()
+
+    # 13 magnetic Rosensweig instability spikes: (sx, sz, height, fillet_sigma)
+    spikes: list[tuple[float, float, float, float]] = [(0.0, 0.0, 1.48, 0.30)]
+    for i in range(5):
+        a = i * (TAU / 5.0) + 0.22
+        r_s = 0.58
+        spikes.append((math.cos(a) * r_s, math.sin(a) * r_s, 1.02 + 0.08 * math.sin(i * 2.1), 0.24))
+    for i in range(7):
+        a = i * (TAU / 7.0) + 0.55
+        r_s = 1.02
+        spikes.append((math.cos(a) * r_s, math.sin(a) * r_s, 0.64 + 0.09 * math.cos(i * 1.9), 0.20))
+
+    # Continuous smooth polar surface (56 radial x 32 rings -> 7168 double-sided tris, silky liquid chrome normals!)
+    def pool_pos(u: float, v: float) -> tuple[float, float, float]:
+        ang = u * TAU
+        r_max = 1.56
+        # Non-degenerate tiny pole radius r_min = 0.008 so apex is needle-sharp with zero degenerate tris
+        rr = 0.008 + (r_max - 0.008) * (v ** 1.08)
+        x = math.cos(ang) * rr
+        z = math.sin(ang) * rr
+
+        # Smooth rounded liquid meniscus pool base (drops cleanly to y=0 at perimeter r=r_max)
+        edge_t = max(0.0, 1.0 - (rr / r_max) ** 2.4)
+        base_h = 0.20 * (edge_t ** 0.58)
+
+        # Sum smooth hyperbolic concave-fillet Rosensweig magnetic spikes
+        spike_h = 0.0
+        for sx, sz, sh, sig in spikes:
+            d = math.hypot(x - sx, z - sz)
+            # Hyperbolic cusp-like peak (smoothly differentiable everywhere, crisp liquid spike apex + concave base!)
+            spike_h += sh * math.exp(-((d / sig) ** 1.32))
+
+        # Slight pool rim containment so spikes never clip past perimeter
+        y = max(0.0, base_h + spike_h * (edge_t ** 0.35))
+        return (x, y, z)
+
+    g.add_grid(56, 32, pool_pos)
+    return g
+
+
+def _build_cathedral_rose_window() -> ShellGeo:
+    """Circular gothic tracery rose-window frame with radial stone ribs, outer ring molding, and recessed lancet panes."""
+    g = ShellGeo()
+
+    def uv_xy(x: float, y: float) -> tuple[float, float]:
+        return (_clamp01(0.5 + x / 3.04), _clamp01(0.5 + y / 3.04))
+
+    def add_stone_ring(r_in: float, r_out: float, half_z: float, segs: int) -> None:
+        # 6-point molded stone cross-section around circumference in XY plane
+        r_mid = 0.5 * (r_in + r_out)
+        prof = (
+            (r_in, -half_z * 0.55),
+            (r_in + (r_out - r_in) * 0.22, -half_z),
+            (r_out - (r_out - r_in) * 0.18, -half_z),
+            (r_out, 0.0),
+            (r_out - (r_out - r_in) * 0.18, half_z),
+            (r_in + (r_out - r_in) * 0.22, half_z),
+            (r_in, half_z * 0.55),
+            (r_mid * 0.0 + r_in, 0.0),
+        )
+        n_p = len(prof)
+        for i in range(segs):
+            a0 = (i / segs) * TAU
+            a1 = ((i + 1) / segs) * TAU
+            c0, s0 = math.cos(a0), math.sin(a0)
+            c1, s1 = math.cos(a1), math.sin(a1)
+            for p_i in range(n_p):
+                p_j = (p_i + 1) % n_p
+                rp0, zp0 = prof[p_i]
+                rp1, zp1 = prof[p_j]
+                p00 = (c0 * rp0, s0 * rp0, zp0)
+                p10 = (c1 * rp0, s1 * rp0, zp0)
+                p11 = (c1 * rp1, s1 * rp1, zp1)
+                p01 = (c0 * rp1, s0 * rp1, zp1)
+                g.add_tri(p00, p10, p11, uv_xy(p00[0], p00[1]), uv_xy(p10[0], p10[1]), uv_xy(p11[0], p11[1]))
+                g.add_tri(p00, p11, p01, uv_xy(p00[0], p00[1]), uv_xy(p11[0], p11[1]), uv_xy(p01[0], p01[1]))
+
+    # 1. Outer gothic stone bezel ring + middle tracery ring + inner oculus ring
+    add_stone_ring(1.34, 1.50, 0.105, 48)
+    add_stone_ring(0.86, 0.94, 0.068, 48)
+    add_stone_ring(0.32, 0.41, 0.082, 32)
+
+    # 2. 12 sculpted radial stone mullion ribs + 12 outer gothic pointed lancet arch ribs
+    def add_rib_bar(x0: float, y0: float, x1: float, y1: float, half_w: float, half_z: float) -> None:
+        dx, dy = x1 - x0, y1 - y0
+        ln = math.hypot(dx, dy)
+        if ln < 1e-4:
+            return
+        tx, ty = -dy / ln, dx / ln
+        # 4-sided diamond/beveled stone mullion cross-section
+        offs = ((tx * half_w, ty * half_w, 0.0), (0.0, 0.0, half_z), (-tx * half_w, -ty * half_w, 0.0), (0.0, 0.0, -half_z))
+        for k in range(4):
+            kn = (k + 1) % 4
+            ox0, oy0, oz0 = offs[k]
+            ox1, oy1, oz1 = offs[kn]
+            a = (x0 + ox0, y0 + oy0, oz0)
+            b = (x1 + ox0, y1 + oy0, oz0)
+            c = (x1 + ox1, y1 + oy1, oz1)
+            d = (x0 + ox1, y0 + oy1, oz1)
+            g.add_tri(a, b, c, uv_xy(a[0], a[1]), uv_xy(b[0], b[1]), uv_xy(c[0], c[1]))
+            g.add_tri(a, c, d, uv_xy(a[0], a[1]), uv_xy(c[0], c[1]), uv_xy(d[0], d[1]))
+
+    n_spokes = 12
+    for i in range(n_spokes):
+        ang = i * (TAU / n_spokes)
+        ca, sa = math.cos(ang), math.sin(ang)
+        add_rib_bar(ca * 0.36, sa * 0.36, ca * 1.40, sa * 1.40, 0.036, 0.072)
+
+        # Pointed gothic arch between adjacent mullions across the outer lancet gallery
+        ang_next = (i + 1) * (TAU / n_spokes)
+        ang_mid = 0.5 * (ang + ang_next)
+        p_l = (math.cos(ang) * 0.92, math.sin(ang) * 0.92)
+        p_r = (math.cos(ang_next) * 0.92, math.sin(ang_next) * 0.92)
+        p_apex = (math.cos(ang_mid) * 1.36, math.sin(ang_mid) * 1.36)
+        add_rib_bar(p_l[0], p_l[1], p_apex[0], p_apex[1], 0.026, 0.056)
+        add_rib_bar(p_r[0], p_r[1], p_apex[0], p_apex[1], 0.026, 0.056)
+
+    # 3. Recessed stained-glass lancet pane plane (r = 0.02..1.37 at z = 0.0, planar UV aligned 1:1 with cathedral_stained_rose)
+    def pane_pos(u: float, v: float) -> tuple[float, float, float]:
+        ang = u * TAU
+        rr = 0.02 + 1.35 * v
+        return (math.cos(ang) * rr, math.sin(ang) * rr, 0.0)
+
+    def pane_uv(u: float, v: float) -> tuple[float, float]:
+        px, py, _ = pane_pos(u, v)
+        return uv_xy(px, py)
+
+    g.add_grid(48, 8, pane_pos, uv_fn=pane_uv)
+    return g
+
+
 SHELL_DEFS: dict[str, dict[str, Any]] = {
     "slash_crescent": {"builder": _build_slash_crescent, "pivot": "center", "uvScrollAxis": "u"},
     "slash_double_arc": {"builder": _build_slash_double_arc, "pivot": "center", "uvScrollAxis": "u"},
@@ -1787,6 +2150,11 @@ SHELL_DEFS: dict[str, dict[str, Any]] = {
     "time_mirror_shards": {"builder": _build_time_mirror_shards, "pivot": "base", "uvScrollAxis": "none"},
     "cymatic_wave_lens": {"builder": _build_cymatic_wave_lens, "pivot": "center", "uvScrollAxis": "v"},
     "void_singularity_horizon": {"builder": _build_void_singularity_horizon, "pivot": "center", "uvScrollAxis": "u"},
+    "marionette_crossbar_3d": {"builder": _build_marionette_crossbar_3d, "pivot": "center", "uvScrollAxis": "none"},
+    "glitch_rift_shard": {"builder": _build_glitch_rift_shard, "pivot": "center", "uvScrollAxis": "v"},
+    "abyssal_jelly_bell": {"builder": _build_abyssal_jelly_bell, "pivot": "center", "uvScrollAxis": "v"},
+    "ferrofluid_spike_crown": {"builder": _build_ferrofluid_spike_crown, "pivot": "base", "uvScrollAxis": "none"},
+    "cathedral_rose_window": {"builder": _build_cathedral_rose_window, "pivot": "center", "uvScrollAxis": "none"},
 }
 
 

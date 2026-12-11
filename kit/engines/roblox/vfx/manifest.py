@@ -51,6 +51,11 @@ CANONICAL_SHELL_NAMES: tuple[str, ...] = (
     "time_mirror_shards",
     "cymatic_wave_lens",
     "void_singularity_horizon",
+    "marionette_crossbar_3d",
+    "glitch_rift_shard",
+    "abyssal_jelly_bell",
+    "ferrofluid_spike_crown",
+    "cathedral_rose_window",
 )
 
 

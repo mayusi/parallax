@@ -119,7 +119,22 @@ ValidateSchema.ART_STYLES = {
 	scifi_holo = true,
 	avant_garde = true,
 }
-ValidateSchema.BOOTH_STAGES = { clean = true, combat = true, duel = true, colossal_scale = true, wall_test = true }
+ValidateSchema.BOOTH_STAGES = {
+	clean = true,
+	combat = true,
+	duel = true,
+	colossal_scale = true,
+	wall_test = true,
+	studio = true,
+}
+ValidateSchema.BOOTH_SKIES = {
+	night = true,
+	day = true,
+	overcast = true,
+	sunset = true,
+	studio_dark = true,
+	studio_light = true,
+}
 ValidateSchema.VFX_CATEGORIES = {
 	pure_slash = true,
 	spatial_fold = true,
@@ -535,7 +550,15 @@ function ValidateSchema.checkHeader(ctx: any, preset: any): (boolean, string, nu
 				if type(preset.booth.stage) ~= "string" or not ValidateSchema.BOOTH_STAGES[preset.booth.stage] then
 					err(
 						"booth.stage",
-						'booth.stage must be "clean" | "combat" | "duel" | "colossal_scale" | "wall_test"'
+						'booth.stage must be "clean" | "combat" | "duel" | "colossal_scale" | "wall_test" | "studio"'
+					)
+				end
+			end
+			if preset.booth.sky ~= nil then
+				if type(preset.booth.sky) ~= "string" or not ValidateSchema.BOOTH_SKIES[preset.booth.sky] then
+					err(
+						"booth.sky",
+						'booth.sky must be "night" | "day" | "overcast" | "sunset" | "studio_dark" | "studio_light"'
 					)
 				end
 			end

@@ -30,13 +30,38 @@ import {
 export { texturesSettled, arcPoint };
 
 const Q = Object.fromEntries(new URL(location.href).searchParams.entries());
+function readQuery() {
+  try { return Object.fromEntries(new URL(location.href).searchParams.entries()); } catch (_) { return Q; }
+}
 // the judging skies (booth.sky): night = the original arena, day = the original daylight; overcast / sunset added
-// 2026-10-18 for realism judging (a big blast must read under the light the game will actually have)
+// 2026-10-18 for realism judging; studio_dark / studio_light added for Pro Studio cyclorama presentation
 const SKIES = {
   night: { fog: 0x0d0a12, density: 0.0018, background: null, hemi: [0x50506a, 0x1e1a18, 0.07], sun: [0xffb070, 0.17], sunPos: [-60, 40, 60], floor: 0x3f3626, zenith: 0x05061a, horizon: 0x0e0c17, ground: 0x06050a },
   day: { fog: 0xbcd8f2, density: 0.0011, background: 0x8fc0f0, hemi: [0xcfe4ff, 0x8a7a64, 1.05], sun: [0xfff6e6, 1.5], sunPos: [-60, 90, 60], floor: 0xc2ab84, zenith: 0x2f78e0, horizon: 0xc4e2ff, ground: 0x9c8b70 },
   overcast: { fog: 0xa9adb3, density: 0.0024, background: 0x9da2a8, hemi: [0xc9ccd2, 0x6d675f, 1.15], sun: [0xe8ecf0, 0.35], sunPos: [-20, 120, 30], floor: 0x8f8574, zenith: 0x7f858e, horizon: 0xb7bbc0, ground: 0x6f685e },
   sunset: { fog: 0xc98a62, density: 0.0016, background: 0xd88a55, hemi: [0xffb98a, 0x4a3a40, 0.55], sun: [0xff9a52, 1.6], sunPos: [-120, 18, 40], floor: 0x9a7552, zenith: 0x3a4a86, horizon: 0xffa866, ground: 0x4a3830 },
+  studio_dark: {
+    studio: true, dark: true,
+    fog: 0x090b12, density: 0.00045, background: 0x07090f,
+    hemi: [0x7888a8, 0x161a24, 0.34],
+    sun: [0xfff4e6, 0.95], sunPos: [-28, 42, 36],
+    rim: [0x9cc4ff, 0.78], rimPos: [36, 34, -44],
+    fill: [0x506488, 0.26], fillPos: [24, 12, 32],
+    floor: 0x11141c, floorRoughness: 0.36, floorMetalness: 0.18, floorEnvIntensity: 0.9,
+    gridColor: 0xa8b8d8, gridOpacity: 0.045,
+    zenith: 0x06070c, horizon: 0x10131d, ground: 0x06070c,
+  },
+  studio_light: {
+    studio: true, dark: false,
+    fog: 0xcfd4dc, density: 0.00035, background: 0xcfd4dc,
+    hemi: [0xf4f6fa, 0x8c929e, 1.10],
+    sun: [0xffffff, 1.25], sunPos: [-32, 64, 42],
+    rim: [0xc8d8f0, 0.52], rimPos: [40, 36, -48],
+    fill: [0xdce2ec, 0.24], fillPos: [26, 16, 34],
+    floor: 0xcfd4dc, floorRoughness: 0.55, floorMetalness: 0.04, floorEnvIntensity: 0.65,
+    gridColor: 0x5c6472, gridOpacity: 0.055,
+    zenith: 0xb8bec9, horizon: 0xdde1e8, ground: 0xc5cbd6,
+  },
 };
 
 // SpriteLayer vertex shader in ./layers/sprite.js declares: uniform float groundLift;
@@ -783,23 +808,35 @@ export function previewNotes(el) {
 // ---------------------------------------------------------------- Player stage facade
 export class Player {
   constructor(canvas, bundle, opts = {}) {
+    const Q = readQuery();
+    this._q = Q;
     if (Q.res && +Q.res > 1) { const k = Math.min(3, +Q.res); canvas.width = Math.round(1280 * k); canvas.height = Math.round(720 * k); }
     this.canvas = canvas; this.bundle = bundle; this.preset = bundle.preset; this.palette = this.preset.palette || {}; this.points = this.preset.points || {};
     this.scale = opts.scale || 1; this.seed = opts.seed || 7; this.muteSound = !!opts.muteSound; this.strictParity = Q.strictParity !== "0";
-    this.cleanMode = !!opts.clean || Q.clean === "1" || Q.clean === "true" || !!(((this.preset || {}).booth || {}).hideMarkers);
-    this.renderer = new THREE.WebGLRenderer({ canvas, antialias: false, preserveDrawingBuffer: true, alpha: false });
+    this.studioMode = Q.studio === "1" || Q.studio === "true" || opts.studio === true;
+    const withActor = Q.withActor === "1" || Q.withActor === "true" || opts.withActor === true;
+    const presetStage = ((this.preset || {}).booth || {}).stage || "clean";
+    this.hideActors = Q.noactor === "1" || Q.noactor === "true" || opts.noactor === true || ((this.studioMode || presetStage === "studio") && !withActor);
+    this.cleanMode = !!opts.clean || Q.clean === "1" || Q.clean === "true" || this.studioMode || presetStage === "studio" || !!(((this.preset || {}).booth || {}).hideMarkers);
+    const orbitDeg = opts.orbit != null ? Number(opts.orbit) : Number(Q.orbit || 0);
+    this.turntableOrbitDeg = Number.isFinite(orbitDeg) ? orbitDeg : 0;
+    const wantAA = this.studioMode || Q.aa === "1" || Q.aa === "true" || opts.aa === true;
+    this.renderer = new THREE.WebGLRenderer({ canvas, antialias: wantAA, preserveDrawingBuffer: true, alpha: false });
     this.renderer.setPixelRatio(1); this.renderer.outputColorSpace = THREE.SRGBColorSpace; this.renderer.toneMapping = THREE.NoToneMapping;
     this.scene = new THREE.Scene(); this.scene.background = new THREE.Color(0x07081a);
     this.camera = new THREE.PerspectiveCamera(70, 16 / 9, 0.3, 2000);
     this.origin = new THREE.Vector3(0, 0, 0); this.originM = new THREE.Matrix4();
     this.views = bundle.views || {};
-    this.calFrom = applyCalibration(bundle.calibration, ((this.preset || {}).booth || {}).sky || "night");
+    const boothSky = ((this.preset || {}).booth || {}).sky;
+    this.resolvedSky = Q.sky || opts.sky || (this.studioMode ? "studio_dark" : (boothSky || "night"));
+    const calSky = this.resolvedSky === "studio_dark" ? "night" : (this.resolvedSky === "studio_light" ? "day" : this.resolvedSky);
+    this.calFrom = applyCalibration(bundle.calibration, calSky);
     this.buildArena(); this.buildActor();
     this.time = 0; this.timeScale = 1; this.frozen = false; this.holdUntil = null; this.finished = false;
     this.muted = new Set(opts.mute || []);
     this.layers = []; this.feel = { shake: 0, fov: 0, kickX: 0, kickY: 0 }; this.post = this.freshPost(); this.world = this.freshWorld();
     this.view = opts.view || "hero";
-    this.metrics = { frames: [], view: this.view, cal: { ...CAL }, cal_from: this.calFrom, scene: this.sceneInfo || null, sky: this.skyName };
+    this.metrics = { frames: [], view: this.view, cal: { ...CAL }, cal_from: this.calFrom, scene: this.sceneInfo || null, sky: this.skyName, studio: this.studioMode };
     this.buildLayers();
     this.setupPost();
     this.noise = mulberry(99);
@@ -821,48 +858,114 @@ export class Player {
   freshPost() { return { brightness: 0, contrast: 0, saturation: 0, tint: new THREE.Color(1, 1, 1), bloom: 0, blur: 0 }; }
   buildArena() {
     const s = this.scene;
-    const skyName = ((this.preset || {}).booth || {}).sky || "night", K = SKIES[skyName] || SKIES.night;
-    const day = skyName !== "night"; this.day = day; this.skyName = skyName;
+    const q = this._q || Q;
+    const skyName = this.resolvedSky || q.sky || (((this.preset || {}).booth || {}).sky || "night");
+    const K = SKIES[skyName] || SKIES.night;
+    const isStudio = !!K.studio;
+    const day = isStudio ? !K.dark : skyName !== "night";
+    this.day = day; this.skyName = skyName; this.isStudioSky = isStudio;
     this.wind = ((this.preset || {}).booth || {}).wind || [6, 0, 2];
     s.fog = new THREE.FogExp2(K.fog, K.density);
     if (K.background != null) s.background = new THREE.Color(K.background);
-    const hemi = new THREE.HemisphereLight(day ? K.hemi[0] : 0x6a7898, day ? K.hemi[1] : 0x28242c, day ? K.hemi[2] : 0.24); s.add(hemi);
+    const hemi = new THREE.HemisphereLight(
+      isStudio ? K.hemi[0] : (day ? K.hemi[0] : 0x6a7898),
+      isStudio ? K.hemi[1] : (day ? K.hemi[1] : 0x28242c),
+      isStudio ? K.hemi[2] : (day ? K.hemi[2] : 0.24)
+    );
+    s.add(hemi);
     const sun = new THREE.DirectionalLight(K.sun[0], K.sun[1]); sun.position.set(K.sunPos[0], K.sunPos[1], K.sunPos[2]); s.add(sun);
-    if (!day) {
+    if (isStudio) {
+      if (K.rim) { const rim = new THREE.DirectionalLight(K.rim[0], K.rim[1]); rim.position.set(K.rimPos[0], K.rimPos[1], K.rimPos[2]); s.add(rim); }
+      if (K.fill) { const fill = new THREE.DirectionalLight(K.fill[0], K.fill[1]); fill.position.set(K.fillPos[0], K.fillPos[1], K.fillPos[2]); s.add(fill); }
+    } else if (!day) {
       const rim = new THREE.DirectionalLight(0x9ec0ff, 0.46); rim.position.set(45, 52, -72); s.add(rim);
       const fill = new THREE.DirectionalLight(0xd8ccb8, 0.20); fill.position.set(35, 22, 48); s.add(fill);
     }
-    const floor = new THREE.Mesh(new THREE.PlaneGeometry(900, 900, 1, 1), new THREE.MeshLambertMaterial({ color: K.floor })); floor.rotation.x = -Math.PI / 2; floor.position.set(0, 0, -200); s.add(floor);
-    const rng = mulberry(7), rock = new THREE.MeshLambertMaterial({ color: 0x76685c }), lime = new THREE.MeshLambertMaterial({ color: 0xb0a28c });
-    const camPts = []; for (const v of Object.values(this.views || {})) { if (v.pos) camPts.push(v3(v.pos)); for (const k of v.path || []) if (k.pos) camPts.push(v3(k.pos)); }
-    const bare = ((this.preset || {}).booth || {}).scene === "bare" || !!(this.bundle && this.bundle.scene);
-    if (!bare) for (let i = 1; i <= 26; i++) { const z = -(30 + rng() * 300), x = (26 + rng() * 44) * (i % 2 === 0 ? 1 : -1), sz = 3 + rng() * 6; const bx = rng() * 0.6 - 0.3, by = rng() * 6, bz = rng() * 0.6 - 0.3; if (camPts.some((c) => c.distanceTo(new THREE.Vector3(x, sz * 0.3, z)) < 40)) continue; const m = new THREE.Mesh(new THREE.BoxGeometry(sz, sz * (0.5 + rng() * 0.7), sz * (0.7 + rng() * 0.6)), rock); m.position.set(x, sz * 0.3, z); m.rotation.set(bx, by, bz); s.add(m); }
-    if (!bare) for (let i = 1; i <= 6; i++) { const z = -70 - i * 38; for (const side of [-1, 1]) { const h = 26 + i * 2; const m = new THREE.Mesh(new THREE.BoxGeometry(5, h, 5), lime); m.position.set(side * (34 + i * 3), h / 2, z); s.add(m); } }
-    const wall = new THREE.Mesh(new THREE.BoxGeometry(70, 30, 8), new THREE.MeshLambertMaterial({ color: 0x8c7e6e })); wall.position.set(0, 15, -300); if (!bare) s.add(wall);
-    const skyMat = new THREE.ShaderMaterial({ side: THREE.BackSide, depthWrite: false, fog: false,
-      uniforms: { zenith: { value: new THREE.Color(K.zenith) }, horizon: { value: new THREE.Color(K.horizon) }, ground: { value: new THREE.Color(K.ground) } },
-      vertexShader: "varying vec3 vW; void main(){ vW = (modelMatrix * vec4(position, 1.0)).xyz; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }",
-      fragmentShader: "uniform vec3 zenith; uniform vec3 horizon; uniform vec3 ground; varying vec3 vW; void main(){ float y = normalize(vW).y; vec3 c = y > 0.0 ? mix(horizon, zenith, pow(min(y * 1.6, 1.0), 0.55)) : mix(horizon, ground, min(-y * 6.0, 1.0)); gl_FragColor = vec4(c, 1.0); }" });
+
+    const skyMat = isStudio
+      ? new THREE.ShaderMaterial({
+        side: THREE.BackSide, depthWrite: false, fog: false,
+        uniforms: { zenith: { value: new THREE.Color(K.zenith) }, horizon: { value: new THREE.Color(K.horizon) }, ground: { value: new THREE.Color(K.ground) } },
+        vertexShader: "varying vec3 vW; void main(){ vW = (modelMatrix * vec4(position, 1.0)).xyz; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }",
+        fragmentShader: "uniform vec3 zenith; uniform vec3 horizon; uniform vec3 ground; varying vec3 vW; void main(){ vec3 d = normalize(vW); float y = d.y; float cove = exp(-pow((y - 0.10) * 2.4, 2.0)); vec3 base = y >= 0.0 ? mix(horizon, zenith, pow(min(y * 1.35, 1.0), 0.72)) : mix(horizon, ground, smoothstep(0.0, 0.38, -y)); vec3 c = mix(base, horizon, cove * 0.45); gl_FragColor = vec4(c, 1.0); }",
+      })
+      : new THREE.ShaderMaterial({
+        side: THREE.BackSide, depthWrite: false, fog: false,
+        uniforms: { zenith: { value: new THREE.Color(K.zenith) }, horizon: { value: new THREE.Color(K.horizon) }, ground: { value: new THREE.Color(K.ground) } },
+        vertexShader: "varying vec3 vW; void main(){ vW = (modelMatrix * vec4(position, 1.0)).xyz; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }",
+        fragmentShader: "uniform vec3 zenith; uniform vec3 horizon; uniform vec3 ground; varying vec3 vW; void main(){ float y = normalize(vW).y; vec3 c = y > 0.0 ? mix(horizon, zenith, pow(min(y * 1.6, 1.0), 0.55)) : mix(horizon, ground, min(-y * 6.0, 1.0)); gl_FragColor = vec4(c, 1.0); }",
+      });
     s.add(new THREE.Mesh(new THREE.SphereGeometry(900, 24, 12), skyMat));
     this.env = { fog: s.fog, density: K.density, fogColor: new THREE.Color(K.fog), hemi, hemiI: K.hemi[2], sun, sunI: K.sun[1], skyMat,
       zenith: new THREE.Color(K.zenith), horizon: new THREE.Color(K.horizon), ground: new THREE.Color(K.ground == null ? 0x302820 : K.ground), background: s.background ? s.background.clone() : null };
-    const gridMat = new THREE.LineBasicMaterial({ color: 0x5a5146, transparent: true, opacity: 0.1, fog: true });
-    const gp = []; for (let i = -40; i <= 40; i++) { const x = i * 4; gp.push(x, 0.02, 60, x, 0.02, -340); gp.push(-160, 0.02, -x - 140, 160, 0.02, -x - 140); }
-    const gGeo = new THREE.BufferGeometry(); gGeo.setAttribute("position", new THREE.Float32BufferAttribute(gp, 3)); s.add(new THREE.LineSegments(gGeo, gridMat));
-    if (!this.cleanMode) {
-      const ringPts = []; for (let i = 0; i <= 64; i++) { const a = (i / 64) * Math.PI * 2; ringPts.push(Math.cos(a) * 10, 0.03, Math.sin(a) * 10); }
-      const ringGeo = new THREE.BufferGeometry(); ringGeo.setAttribute("position", new THREE.Float32BufferAttribute(ringPts, 3));
-      s.add(new THREE.Line(ringGeo, new THREE.LineBasicMaterial({ color: 0x8a7a5c, transparent: true, opacity: 0.5 })));
-      const axisGeo = new THREE.BufferGeometry(); axisGeo.setAttribute("position", new THREE.Float32BufferAttribute([0, 0.03, 0, 0, 0.03, -20], 3));
-      s.add(new THREE.Line(axisGeo, new THREE.LineBasicMaterial({ color: 0x8a7a5c, transparent: true, opacity: 0.5 })));
+
+    if (isStudio) {
+      const floorMat = new THREE.MeshStandardMaterial({
+        color: K.floor,
+        roughness: K.floorRoughness != null ? K.floorRoughness : 0.36,
+        metalness: K.floorMetalness != null ? K.floorMetalness : 0.18,
+        envMap: this.envMap(),
+        envMapIntensity: K.floorEnvIntensity != null ? K.floorEnvIntensity : 0.9,
+        fog: false,
+      });
+      // Seamlessly dissolve studio floor perimeter into cyclorama backdrop (exact horizon match, zero seam!)
+      const edgeCol = new THREE.Color(K.horizon);
+      floorMat.customProgramCacheKey = () => `studio_floor_${K.dark ? "dark" : "light"}`;
+      floorMat.onBeforeCompile = (sh) => {
+        sh.uniforms.uStudioEdge = { value: edgeCol };
+        sh.vertexShader = sh.vertexShader
+          .replace("#include <common>", "#include <common>\nvarying vec3 vStudioW;")
+          .replace("#include <worldpos_vertex>", "#include <worldpos_vertex>\nvStudioW = (modelMatrix * vec4(transformed, 1.0)).xyz;");
+        sh.fragmentShader = sh.fragmentShader
+          .replace("#include <common>", "#include <common>\nuniform vec3 uStudioEdge;\nvarying vec3 vStudioW;")
+          .replace("#include <opaque_fragment>", "#include <opaque_fragment>\nfloat stR = length(vStudioW.xz); float stKeep = smoothstep(70.0, 22.0, stR); gl_FragColor.rgb = mix(uStudioEdge, gl_FragColor.rgb, stKeep);");
+      };
+      const floor = new THREE.Mesh(new THREE.PlaneGeometry(900, 900, 1, 1), floorMat);
+      floor.rotation.x = -Math.PI / 2; floor.position.set(0, 0, 0); s.add(floor);
+      // Shader-faded hairline studio grid fading smoothly to 0 across r = 14..26 studs
+      const gp = [];
+      for (let i = -14; i <= 14; i++) {
+        const x = i * 2;
+        gp.push(x, 0.015, -28, x, 0.015, 28);
+        gp.push(-28, 0.015, x, 28, 0.015, x);
+      }
+      const gGeo = new THREE.BufferGeometry();
+      gGeo.setAttribute("position", new THREE.Float32BufferAttribute(gp, 3));
+      const gridMat = new THREE.ShaderMaterial({
+        transparent: true, depthWrite: false, fog: false,
+        uniforms: { uColor: { value: new THREE.Color(K.gridColor || 0xa8b8d8) }, uOpacity: { value: K.gridOpacity != null ? K.gridOpacity : 0.045 } },
+        vertexShader: "varying vec3 vPos; void main(){ vPos = (modelMatrix * vec4(position, 1.0)).xyz; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }",
+        fragmentShader: "uniform vec3 uColor; uniform float uOpacity; varying vec3 vPos; void main(){ float r = length(vPos.xz); float fade = smoothstep(26.0, 14.0, r); if (fade <= 0.001) discard; gl_FragColor = vec4(uColor, uOpacity * fade); }",
+      });
+      s.add(new THREE.LineSegments(gGeo, gridMat));
+    } else {
+      const floor = new THREE.Mesh(new THREE.PlaneGeometry(900, 900, 1, 1), new THREE.MeshLambertMaterial({ color: K.floor })); floor.rotation.x = -Math.PI / 2; floor.position.set(0, 0, -200); s.add(floor);
+      const rng = mulberry(7), rock = new THREE.MeshLambertMaterial({ color: 0x76685c }), lime = new THREE.MeshLambertMaterial({ color: 0xb0a28c });
+      const camPts = []; for (const v of Object.values(this.views || {})) { if (v.pos) camPts.push(v3(v.pos)); for (const k of v.path || []) if (k.pos) camPts.push(v3(k.pos)); }
+      const bare = ((this.preset || {}).booth || {}).scene === "bare" || !!(this.bundle && this.bundle.scene);
+      if (!bare) for (let i = 1; i <= 26; i++) { const z = -(30 + rng() * 300), x = (26 + rng() * 44) * (i % 2 === 0 ? 1 : -1), sz = 3 + rng() * 6; const bx = rng() * 0.6 - 0.3, by = rng() * 6, bz = rng() * 0.6 - 0.3; if (camPts.some((c) => c.distanceTo(new THREE.Vector3(x, sz * 0.3, z)) < 40)) continue; const m = new THREE.Mesh(new THREE.BoxGeometry(sz, sz * (0.5 + rng() * 0.7), sz * (0.7 + rng() * 0.6)), rock); m.position.set(x, sz * 0.3, z); m.rotation.set(bx, by, bz); s.add(m); }
+      if (!bare) for (let i = 1; i <= 6; i++) { const z = -70 - i * 38; for (const side of [-1, 1]) { const h = 26 + i * 2; const m = new THREE.Mesh(new THREE.BoxGeometry(5, h, 5), lime); m.position.set(side * (34 + i * 3), h / 2, z); s.add(m); } }
+      const wall = new THREE.Mesh(new THREE.BoxGeometry(70, 30, 8), new THREE.MeshLambertMaterial({ color: 0x8c7e6e })); wall.position.set(0, 15, -300); if (!bare) s.add(wall);
+      const gridMat = new THREE.LineBasicMaterial({ color: 0x5a5146, transparent: true, opacity: 0.1, fog: true });
+      const gp = []; for (let i = -40; i <= 40; i++) { const x = i * 4; gp.push(x, 0.02, 60, x, 0.02, -340); gp.push(-160, 0.02, -x - 140, 160, 0.02, -x - 140); }
+      const gGeo = new THREE.BufferGeometry(); gGeo.setAttribute("position", new THREE.Float32BufferAttribute(gp, 3)); s.add(new THREE.LineSegments(gGeo, gridMat));
+      if (!this.cleanMode) {
+        const ringPts = []; for (let i = 0; i <= 64; i++) { const a = (i / 64) * Math.PI * 2; ringPts.push(Math.cos(a) * 10, 0.03, Math.sin(a) * 10); }
+        const ringGeo = new THREE.BufferGeometry(); ringGeo.setAttribute("position", new THREE.Float32BufferAttribute(ringPts, 3));
+        s.add(new THREE.Line(ringGeo, new THREE.LineBasicMaterial({ color: 0x8a7a5c, transparent: true, opacity: 0.5 })));
+        const axisGeo = new THREE.BufferGeometry(); axisGeo.setAttribute("position", new THREE.Float32BufferAttribute([0, 0.03, 0, 0, 0.03, -20], 3));
+        s.add(new THREE.Line(axisGeo, new THREE.LineBasicMaterial({ color: 0x8a7a5c, transparent: true, opacity: 0.5 })));
+      }
+      const moon = new THREE.Mesh(new THREE.SphereGeometry(10, 16, 12), new THREE.MeshBasicMaterial({ color: 0x8c8c9c, fog: false })); moon.position.set(-250, 160, -500); if (!day && !this.cleanMode) s.add(moon);
     }
+
     const shadow = new THREE.Mesh(new THREE.CircleGeometry(1.6, 24), new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.45, depthWrite: false }));
-    shadow.rotation.x = -Math.PI / 2; shadow.position.set(0, 0.04, 0); if ((((this.preset || {}).booth || {}).motion || {}).actor !== false) s.add(shadow);
-    const moon = new THREE.Mesh(new THREE.SphereGeometry(10, 16, 12), new THREE.MeshBasicMaterial({ color: 0x8c8c9c, fog: false })); moon.position.set(-250, 160, -500); if (!day && !this.cleanMode) s.add(moon);
+    shadow.rotation.x = -Math.PI / 2; shadow.position.set(0, 0.04, 0);
+    if (!this.hideActors && (((this.preset || {}).booth || {}).motion || {}).actor !== false) s.add(shadow);
     this.victim = null; this.sceneAnchors = {};
-    if (this.bundle && this.bundle.scene) this.buildScene(this.bundle.scene);
-    this.stageMode = Q.stage || (((this.preset || {}).booth || {}).stage || "clean");
-    if (this.stageMode !== "clean") buildStageSilhouettes(this, this.stageMode);
+    if (this.bundle && this.bundle.scene && !isStudio) this.buildScene(this.bundle.scene);
+    this.stageMode = q.stage || (((this.preset || {}).booth || {}).stage || "clean");
+    if (!this.hideActors && this.stageMode !== "clean" && this.stageMode !== "studio") buildStageSilhouettes(this, this.stageMode);
   }
   buildScene(sc) {
     const s = this.scene, a = sc.arena || {}, size = a.size || 24, c = a.center || [0, 0, 0], curb = a.curb || {};
@@ -905,7 +1008,7 @@ export class Player {
     this.actor = { group: g, arms, blade };
     if (this.victim) this.actor.victim = this.victim;
     const m = (this.bundle.motion || {});
-    if (m.actor === false) { g.visible = false; g.userData.hidden = true; }
+    if (m.actor === false || this.hideActors) { g.visible = false; g.userData.hidden = true; }
     if (m.weapon === false) { blade.visible = false; for (const c of arms.children) if (c !== blade && c.geometry && c.geometry.parameters.height < 1) c.visible = false; }
     this.motion = { raise: m.raise || 0.6, swingAt: m.swingAt || 2.5, swingTime: m.swingTime || 0.14, rest: (m.rest == null ? 150 : m.rest) * DEG, up: (m.up || 0) * DEG, down: (m.down == null ? 105 : m.down) * DEG };
   }
@@ -990,7 +1093,17 @@ export class Player {
       return { pos: f.pos.clone(), look: f.pos.clone().add(dir), fov: f.fov };
     }
     const v = this.views[this.view] || this.views.hero || { pos: [-15, 5, -24], look: [0, 7, 0], fov: 66 };
-    const frame = (pos, look, fov) => this.applyOrbit({ pos: v3(pos).applyMatrix4(this.originM), look: v3(look).applyMatrix4(this.originM), fov: fov || 70 });
+    const applyTurntable = (f) => {
+      const deg = this.turntableOrbitDeg;
+      if (!deg) return f;
+      const dur = Math.max((this.preset && this.preset.duration) || 5, 1e-3);
+      const u = Math.min(1, Math.max(0, t / dur));
+      const ease = u * u * (3 - 2 * u);
+      const yaw = (ease - 0.5) * deg * DEG;
+      const rel = f.pos.clone().sub(f.look).applyAxisAngle(new THREE.Vector3(0, 1, 0), yaw);
+      return { pos: f.look.clone().add(rel), look: f.look, fov: f.fov };
+    };
+    const frame = (pos, look, fov) => this.applyOrbit(applyTurntable({ pos: v3(pos).applyMatrix4(this.originM), look: v3(look).applyMatrix4(this.originM), fov: fov || 70 }));
     if (!v.path) return frame(v.pos, v.look, v.fov);
     const k = v.path; if (t <= k[0].t) return frame(k[0].pos, k[0].look, k[0].fov);
     for (let i = 0; i < k.length - 1; i++) { const a = k[i], b = k[i + 1]; if (t <= b.t) { let u = (t - a.t) / Math.max(b.t - a.t, 1e-3); u = u * u * (3 - 2 * u); return frame(v3(a.pos).lerp(v3(b.pos), u).toArray(), v3(a.look).lerp(v3(b.look), u).toArray(), (a.fov || 70) + ((b.fov || 70) - (a.fov || 70)) * u); } }
@@ -1061,7 +1174,9 @@ export class Player {
     const t = this.time, wasFrozen = this.frozen;
     this.bundle = bundle; this.preset = bundle.preset; this.palette = this.preset.palette || {}; this.points = this.preset.points || {};
     if (bundle.views) this.views = bundle.views;
-    this.calFrom = applyCalibration(bundle.calibration, ((this.preset || {}).booth || {}).sky || "night");
+    const reloadSky = this.resolvedSky || ((this.preset || {}).booth || {}).sky || "night";
+    const reloadCalSky = reloadSky === "studio_dark" ? "night" : (reloadSky === "studio_light" ? "day" : reloadSky);
+    this.calFrom = applyCalibration(bundle.calibration, reloadCalSky);
     this.metrics.cal = { ...CAL }; this.metrics.cal_from = this.calFrom;
     for (const l of this.layers) l.dispose(); this.layers = [];
     this.seek(Math.min(t, this.preset.duration || 5)); this.frozen = wasFrozen; if (!wasFrozen) this.render(0, false);
@@ -1078,7 +1193,48 @@ export class Player {
   setupPost() { setupPostFor(this); }
   frameData(f) { return frameDataFor(this, f); }
   noFrameObjects() { return noFrameObjectsFor(this); }
-  envMap() { return envMapFor(this); }
+  envMap() {
+    if (this.envTex) return this.envTex;
+    if (!this.isStudioSky || typeof document === "undefined") return envMapFor(this);
+    // Museum-grade studio softbox PMREM for liquid chrome (Metal) & stained-glass (Glass) reflections
+    const dark = this.skyName === "studio_dark";
+    const c = document.createElement("canvas"); c.width = 512; c.height = 256;
+    const g = c.getContext("2d");
+    const gr = g.createLinearGradient(0, 0, 0, 256);
+    if (dark) {
+      gr.addColorStop(0.0, "#0c101c");
+      gr.addColorStop(0.32, "#192136");
+      gr.addColorStop(0.49, "#2d3a58");
+      gr.addColorStop(0.52, "#121622");
+      gr.addColorStop(1.0, "#080a10");
+    } else {
+      gr.addColorStop(0.0, "#c8d0dc");
+      gr.addColorStop(0.35, "#eef2f8");
+      gr.addColorStop(0.50, "#f8fafc");
+      gr.addColorStop(0.56, "#bcc4d0");
+      gr.addColorStop(1.0, "#9aa2b0");
+    }
+    g.fillStyle = gr; g.fillRect(0, 0, 512, 256);
+    // Softbox specular strips for crisp sculptural highlights on chrome & glass
+    const box = (x, y, w, h, col) => { g.fillStyle = col; g.fillRect(x, y, w, h); };
+    if (dark) {
+      box(56, 26, 150, 22, "rgba(255,248,236,0.92)");   // key softbox
+      box(310, 44, 130, 18, "rgba(170,208,255,0.82)");  // cool rim strip
+      box(170, 94, 190, 12, "rgba(130,156,210,0.48)");  // horizon accent strip
+      box(40, 168, 432, 16, "rgba(64,78,108,0.28)");    // subtle glossy floor bounce
+    } else {
+      box(64, 20, 180, 26, "rgba(255,255,255,0.96)");   // bright overhead cove softbox
+      box(320, 48, 120, 22, "rgba(220,235,255,0.85)");  // cool architectural fill
+      box(220, 100, 56, 36, "rgba(70,78,92,0.32)");     // studio negative-fill contrast flag
+    }
+    const t = new THREE.CanvasTexture(c);
+    t.mapping = THREE.EquirectangularReflectionMapping;
+    t.colorSpace = THREE.SRGBColorSpace;
+    const pm = new THREE.PMREMGenerator(this.renderer);
+    this.envTex = pm.fromEquirectangular(t).texture;
+    pm.dispose(); t.dispose();
+    return this.envTex;
+  }
   subjectMask(energy, sil) { return subjectMaskFor(this, energy, sil); }
   frameOnSubject(f, energy, sil) { frameOnSubjectFor(this, f, energy, sil); }
   frameCamera(f, data) { frameCameraFor(this, f, data); }

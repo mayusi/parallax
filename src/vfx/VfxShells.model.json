@@ -1009,6 +1009,126 @@
         "UvScrollAxis": "u",
         "Triangles": 4800
       }
+    },
+    {
+      "Name": "marionette_crossbar_3d",
+      "ClassName": "MeshPart",
+      "Properties": {
+        "Anchored": true,
+        "CanCollide": false,
+        "CanQuery": false,
+        "CanTouch": false,
+        "CastShadow": false,
+        "Massless": true,
+        "MeshId": "",
+        "Size": [
+          2.88,
+          0.604,
+          2.32
+        ],
+        "DoubleSided": true
+      },
+      "Attributes": {
+        "Pivot": "center",
+        "UvScrollAxis": "none",
+        "Triangles": 3456
+      }
+    },
+    {
+      "Name": "glitch_rift_shard",
+      "ClassName": "MeshPart",
+      "Properties": {
+        "Anchored": true,
+        "CanCollide": false,
+        "CanQuery": false,
+        "CanTouch": false,
+        "CastShadow": false,
+        "Massless": true,
+        "MeshId": "",
+        "Size": [
+          2.0965,
+          2.5387,
+          0.7456
+        ],
+        "DoubleSided": true
+      },
+      "Attributes": {
+        "Pivot": "center",
+        "UvScrollAxis": "v",
+        "Triangles": 528
+      }
+    },
+    {
+      "Name": "abyssal_jelly_bell",
+      "ClassName": "MeshPart",
+      "Properties": {
+        "Anchored": true,
+        "CanCollide": false,
+        "CanQuery": false,
+        "CanTouch": false,
+        "CastShadow": false,
+        "Massless": true,
+        "MeshId": "",
+        "Size": [
+          2.6026,
+          2.6662,
+          2.6026
+        ],
+        "DoubleSided": true
+      },
+      "Attributes": {
+        "Pivot": "center",
+        "UvScrollAxis": "v",
+        "Triangles": 6400
+      }
+    },
+    {
+      "Name": "ferrofluid_spike_crown",
+      "ClassName": "MeshPart",
+      "Properties": {
+        "Anchored": true,
+        "CanCollide": false,
+        "CanQuery": false,
+        "CanTouch": false,
+        "CastShadow": false,
+        "Massless": true,
+        "MeshId": "",
+        "Size": [
+          3.12,
+          1.8785,
+          3.12
+        ],
+        "DoubleSided": true
+      },
+      "Attributes": {
+        "Pivot": "base",
+        "UvScrollAxis": "none",
+        "Triangles": 7168
+      }
+    },
+    {
+      "Name": "cathedral_rose_window",
+      "ClassName": "MeshPart",
+      "Properties": {
+        "Anchored": true,
+        "CanCollide": false,
+        "CanQuery": false,
+        "CanTouch": false,
+        "CastShadow": false,
+        "Massless": true,
+        "MeshId": "",
+        "Size": [
+          3.0,
+          3.0,
+          0.21
+        ],
+        "DoubleSided": true
+      },
+      "Attributes": {
+        "Pivot": "center",
+        "UvScrollAxis": "none",
+        "Triangles": 6208
+      }
     }
   ]
 }

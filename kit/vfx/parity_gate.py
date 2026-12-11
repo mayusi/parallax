@@ -64,7 +64,8 @@ def check_preset(preset: Any, spec: dict[str, Any] | None = None) -> dict[str, l
     supported_mats = set(spec.get("supported_mesh_materials") or [])
     supported_impact_modes = set(spec.get("impact_modes") or ["flash", "invert", "bw_ink", "slash_split"])
     supported_debris_styles = set(spec.get("debris_styles") or ["rock", "yutapon", "shard"])
-    supported_stage_modes = set(spec.get("stage_modes") or ["clean", "combat", "duel", "colossal_scale", "wall_test"])
+    supported_stage_modes = set(spec.get("stage_modes") or ["clean", "combat", "duel", "colossal_scale", "wall_test", "studio"])
+    supported_skies = set(spec.get("booth_skies") or ["night", "day", "overcast", "sunset", "studio_dark", "studio_light"])
     supported_categories = set(spec.get("vfx_categories") or [
         "pure_slash", "spatial_fold", "mesh_aura", "liquid_water", "dissolve_stealth",
         "organic_strand", "curse_debuff", "optical_refraction", "environmental", "impact_explosion",
@@ -91,6 +92,10 @@ def check_preset(preset: Any, spec: dict[str, Any] | None = None) -> dict[str, l
         st = booth.get("stage")
         if not isinstance(st, str) or st not in supported_stage_modes:
             problems.append(f"booth.stage: unsupported stage mode {st!r} (allowed: {sorted(supported_stage_modes)})")
+    if isinstance(booth, dict) and booth.get("sky") is not None:
+        sky = booth.get("sky")
+        if not isinstance(sky, str) or sky not in supported_skies:
+            problems.append(f"booth.sky: unsupported sky {sky!r} (allowed: {sorted(supported_skies)})")
     if isinstance(booth, dict) and booth.get("actorAnim") is not None:
         anim = booth.get("actorAnim")
         if not isinstance(anim, str) or anim not in supported_actor_anims:

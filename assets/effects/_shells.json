@@ -757,6 +757,96 @@
       "obj": "build/shells/void_singularity_horizon.obj",
       "glb": "build/shells/void_singularity_horizon.glb",
       "fbx": "build/shells/void_singularity_horizon.fbx"
+    },
+    "marionette_crossbar_3d": {
+      "name": "marionette_crossbar_3d",
+      "file": "build/shells/marionette_crossbar_3d.obj",
+      "assetId": "",
+      "tris": 3456,
+      "verts": 1962,
+      "native": [
+        2.88,
+        0.604,
+        2.32
+      ],
+      "uvScrollAxis": "none",
+      "doubleSided": true,
+      "pivot": "center",
+      "obj": "build/shells/marionette_crossbar_3d.obj",
+      "glb": "build/shells/marionette_crossbar_3d.glb",
+      "fbx": "build/shells/marionette_crossbar_3d.fbx"
+    },
+    "glitch_rift_shard": {
+      "name": "glitch_rift_shard",
+      "file": "build/shells/glitch_rift_shard.obj",
+      "assetId": "",
+      "tris": 528,
+      "verts": 792,
+      "native": [
+        2.0965,
+        2.5387,
+        0.7456
+      ],
+      "uvScrollAxis": "v",
+      "doubleSided": true,
+      "pivot": "center",
+      "obj": "build/shells/glitch_rift_shard.obj",
+      "glb": "build/shells/glitch_rift_shard.glb",
+      "fbx": "build/shells/glitch_rift_shard.fbx"
+    },
+    "abyssal_jelly_bell": {
+      "name": "abyssal_jelly_bell",
+      "file": "build/shells/abyssal_jelly_bell.obj",
+      "assetId": "",
+      "tris": 6400,
+      "verts": 1874,
+      "native": [
+        2.6026,
+        2.6662,
+        2.6026
+      ],
+      "uvScrollAxis": "v",
+      "doubleSided": true,
+      "pivot": "center",
+      "obj": "build/shells/abyssal_jelly_bell.obj",
+      "glb": "build/shells/abyssal_jelly_bell.glb",
+      "fbx": "build/shells/abyssal_jelly_bell.fbx"
+    },
+    "ferrofluid_spike_crown": {
+      "name": "ferrofluid_spike_crown",
+      "file": "build/shells/ferrofluid_spike_crown.obj",
+      "assetId": "",
+      "tris": 7168,
+      "verts": 1881,
+      "native": [
+        3.12,
+        1.8785,
+        3.12
+      ],
+      "uvScrollAxis": "none",
+      "doubleSided": true,
+      "pivot": "base",
+      "obj": "build/shells/ferrofluid_spike_crown.obj",
+      "glb": "build/shells/ferrofluid_spike_crown.glb",
+      "fbx": "build/shells/ferrofluid_spike_crown.fbx"
+    },
+    "cathedral_rose_window": {
+      "name": "cathedral_rose_window",
+      "file": "build/shells/cathedral_rose_window.obj",
+      "assetId": "",
+      "tris": 6208,
+      "verts": 7449,
+      "native": [
+        3.0,
+        3.0,
+        0.21
+      ],
+      "uvScrollAxis": "none",
+      "doubleSided": true,
+      "pivot": "center",
+      "obj": "build/shells/cathedral_rose_window.obj",
+      "glb": "build/shells/cathedral_rose_window.glb",
+      "fbx": "build/shells/cathedral_rose_window.fbx"
     }
   }
 }

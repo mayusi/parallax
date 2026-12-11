@@ -1,0 +1,17 @@
+{
+  "schema": 1,
+  "engine": "procedural",
+  "name": "cathedral_stained_rose",
+  "concept": "cathedral",
+  "about": "Rich backlit translucent ruby, sapphire, amber-gold, and emerald leaded Gothic stained-glass rose window",
+  "size": [
+    1024,
+    1024
+  ],
+  "grid": 1,
+  "frames": 1,
+  "tiling": false,
+  "tiling_axes": "none",
+  "mode": "Static",
+  "baker": "kit/vfx/frontier_bakers.py"
+}

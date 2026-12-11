@@ -1,0 +1,17 @@
+{
+  "schema": 1,
+  "engine": "procedural",
+  "name": "abyssal_biolum_veins",
+  "concept": "abyssal",
+  "about": "H+V seamless iridescent cyan-violet-magenta deep-sea bioluminescent neural vein filaments",
+  "size": [
+    1024,
+    1024
+  ],
+  "grid": 1,
+  "frames": 1,
+  "tiling": true,
+  "tiling_axes": "xy",
+  "mode": "Static",
+  "baker": "kit/vfx/frontier_bakers.py"
+}

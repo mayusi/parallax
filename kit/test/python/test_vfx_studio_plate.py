@@ -1,0 +1,379 @@
+"""Tests for kit/vfx/studio_plate.py and showcase.py --studio / --orbit integration."""
+
+from __future__ import annotations
+
+import importlib.util
+import json
+import os
+import re
+import sys
+import tempfile
+import unittest
+from unittest import mock
+
+import numpy as np
+from PIL import Image, ImageDraw
+
+ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..", ".."))
+STUDIO_PLATE_PY = os.path.join(ROOT, "kit", "vfx", "studio_plate.py")
+SHOWCASE_PY = os.path.join(ROOT, "kit", "vfx", "showcase.py")
+
+
+def _load_mod(name: str, path: str):
+    spec = importlib.util.spec_from_file_location(name, path)
+    assert spec and spec.loader
+    mod = importlib.util.module_from_spec(spec)
+    sys.modules[name] = mod
+    spec.loader.exec_module(mod)
+    return mod
+
+
+SP = _load_mod("vfx_studio_plate_test", STUDIO_PLATE_PY)
+SC = _load_mod("vfx_showcase_studio_test", SHOWCASE_PY)
+
+
+def _make_studio_frame(
+    path: str,
+    bg: tuple[int, int, int] = (12, 15, 22),
+    blobs: list[tuple[int, int, int, tuple[int, int, int]]] | None = None,
+    size: tuple[int, int] = (640, 360),
+) -> str:
+    """Create a synthetic 16:9 studio VFX frame with clean cyclorama backdrop and glowing accents."""
+    img = Image.new("RGB", size, bg)
+    draw = ImageDraw.Draw(img)
+    for cx, cy, r, col in (blobs or []):
+        draw.ellipse([cx - r, cy - r, cx + r, cy + r], fill=col)
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    img.save(path, format="PNG")
+    return path
+
+
+class TestStudioPlate(unittest.TestCase):
+    def test_extract_palette_swatches_dark_cyclorama_ignores_background(self):
+        with tempfile.TemporaryDirectory(prefix="sp_pal_") as tmp:
+            hero = _make_studio_frame(
+                os.path.join(tmp, "hero.png"),
+                bg=(11, 13, 19),
+                blobs=[
+                    (220, 175, 42, (255, 195, 45)),   # gold
+                    (320, 180, 46, (35, 220, 245)),   # cyan
+                    (420, 175, 40, (230, 55, 150)),   # magenta
+                    (280, 120, 34, (130, 75, 245)),   # violet
+                    (370, 230, 34, (245, 70, 45)),    # crimson
+                ],
+            )
+            swatches = SP.extract_palette_swatches(hero, count=5)
+            self.assertEqual(len(swatches), 5)
+            for sw in swatches:
+                self.assertRegex(sw["hex"], r"^#[0-9A-F]{6}$")
+                r, g, b = sw["rgb"]
+                # None of the swatches should collapse to near-black obsidian cyclorama background.
+                bg_dist = ((r - 11) ** 2 + (g - 13) ** 2 + (b - 19) ** 2) ** 0.5
+                self.assertGreater(bg_dist, 40.0, f"swatch too close to dark cyclorama: {sw}")
+
+    def test_extract_palette_swatches_light_cyclorama_and_monochrome_fallback(self):
+        with tempfile.TemporaryDirectory(prefix="sp_pal_mono_") as tmp:
+            light_hero = _make_studio_frame(
+                os.path.join(tmp, "light_hero.png"),
+                bg=(198, 195, 190),
+                blobs=[
+                    (300, 180, 50, (25, 90, 210)),
+                    (360, 170, 36, (235, 85, 30)),
+                ],
+            )
+            sw_light = SP.extract_palette_swatches(light_hero, count=5)
+            self.assertEqual(len(sw_light), 5)
+            self.assertTrue(any(sw["rgb"][2] > 150 and sw["rgb"][0] < 90 for sw in sw_light), sw_light)
+
+            mono_hero = _make_studio_frame(
+                os.path.join(tmp, "mono_hero.png"),
+                bg=(10, 11, 15),
+                blobs=[(320, 180, 24, (220, 224, 232))],
+            )
+            sw_mono = SP.extract_palette_swatches(mono_hero, count=5)
+            self.assertEqual(len(sw_mono), 5)
+            for sw in sw_mono:
+                self.assertRegex(sw["hex"], r"^#[0-9A-F]{6}$")
+
+    def test_build_studio_hero_gif_borderless_960x540_loop0(self):
+        with tempfile.TemporaryDirectory(prefix="sp_gif_") as tmp:
+            frames = []
+            for i in range(8):
+                p = _make_studio_frame(
+                    os.path.join(tmp, f"hero_{i + 1:03d}.png"),
+                    bg=(10, 12, 18),
+                    blobs=[(200 + i * 30, 180, 28 + i * 3, (40, 210, 240))],
+                )
+                frames.append(p)
+            out_gif = os.path.join(tmp, "test_studio_hero.gif")
+            res = SP.build_studio_hero_gif(frames, out_gif, size=(960, 540), fps=24)
+            self.assertTrue(res["ok"], res)
+            self.assertEqual((res["width"], res["height"]), (960, 540))
+            self.assertEqual(res["frames"], 8)
+            self.assertTrue(os.path.isfile(out_gif))
+
+            with Image.open(out_gif) as gif:
+                self.assertEqual(gif.size, (960, 540))
+                self.assertEqual(gif.n_frames, 8)
+                self.assertEqual(gif.info.get("loop"), 0)
+                # Zero overlaid HUD badges in top-left / top-right corners (must stay dark backdrop).
+                rgb0 = gif.convert("RGB")
+                for cx, cy in ((20, 20), (940, 20), (20, 520), (940, 520)):
+                    r, g, b = rgb0.getpixel((cx, cy))
+                    self.assertLess(max(r, g, b), 45, f"unexpected overlay pixel at {(cx, cy)}: {(r, g, b)}")
+
+    def test_build_studio_plate_2400x1350_matte_clean_hero_and_bottom_captions(self):
+        with tempfile.TemporaryDirectory(prefix="sp_plate_") as tmp:
+            onset = _make_studio_frame(os.path.join(tmp, "b1.png"), blobs=[(320, 180, 22, (60, 190, 240))])
+            climax = _make_studio_frame(
+                os.path.join(tmp, "b2.png"),
+                blobs=[
+                    (320, 180, 58, (35, 225, 245)),
+                    (320, 180, 26, (255, 205, 70)),
+                    (385, 160, 20, (235, 65, 155)),
+                ],
+            )
+            resolve = _make_studio_frame(os.path.join(tmp, "b3.png"), blobs=[(320, 180, 32, (95, 120, 220))])
+            light = _make_studio_frame(
+                os.path.join(tmp, "light.png"),
+                bg=(208, 206, 202),
+                blobs=[(320, 180, 56, (20, 140, 195)), (320, 180, 24, (235, 155, 30))],
+            )
+
+            out_png = os.path.join(tmp, "my_effect_studio_plate.png")
+            res = SP.build_studio_plate(
+                hero_path=climax,
+                beat_paths=[onset, climax, resolve],
+                light_path=light,
+                out_png=out_png,
+                title="ASTRAL CONVERGENCE",
+                subtitle="Arcane Burst · Pure-VFX Studio Breakdown · Parallax",
+                metrics_line="DUR 2.40s · 14 LAYERS · 58 FRAMES @ 24 FPS · ORBIT 14° · ROBLOX PARITY",
+            )
+            self.assertTrue(res["ok"], res)
+            self.assertEqual((res["width"], res["height"]), (2400, 1350))
+            self.assertEqual(len(res["swatches"]), 5)
+            self.assertEqual(res["labels"], ["01 · ONSET", "02 · CLIMAX", "03 · RESOLVE", "04 · STUDIO LIGHT"])
+            # Captions MUST sit strictly below the strip images (never overlaid on artwork).
+            self.assertGreater(res["caption_y"], res["strip_y"] + res["strip_tile_size"][1])
+
+            with Image.open(out_png) as plate:
+                self.assertEqual(plate.size, (2400, 1350))
+                # Outer 44px matte corners must be exact #090b10.
+                for pt in ((10, 10), (2390, 10), (10, 1340), (2390, 1340)):
+                    self.assertEqual(plate.getpixel(pt), SP.MATTE_BG)
+                # Hero panel must have ZERO overlaid text/badges: corners of hero panel stay clean studio backdrop.
+                hx0, hy0, hx1, hy1 = res["hero_box"]
+                for pt in ((hx0 + 18, hy0 + 18), (hx1 - 18, hy0 + 18), (hx0 + 18, hy1 - 18)):
+                    r, g, b = plate.getpixel(pt)
+                    self.assertLess(max(r, g, b), 35, f"overlay detected inside hero panel at {pt}: {(r, g, b)}")
+
+    def test_build_gallery_sheet_2400x1500_clean_cards(self):
+        with tempfile.TemporaryDirectory(prefix="sp_gal_") as tmp:
+            items = []
+            colors = [
+                (40, 210, 240),
+                (250, 175, 40),
+                (230, 65, 145),
+                (110, 235, 130),
+                (145, 95, 245),
+                (245, 90, 55),
+            ]
+            for i, col in enumerate(colors):
+                p = _make_studio_frame(
+                    os.path.join(tmp, f"item_{i}.png"),
+                    bg=(11, 14, 21),
+                    blobs=[(320, 180, 55, col)],
+                )
+                items.append({"image": p, "title": f"EFFECT {i + 1:02d}", "subtitle": "Studio Dark · Roblox Parity"})
+
+            out_png = os.path.join(tmp, "gallery_sheet.png")
+            res = SP.build_gallery_sheet(
+                items,
+                out_png,
+                cols=3,
+                title="PARALLAX VFX — STUDIO SHOWCASE",
+                subtitle="6 Pure-VFX Captures · Zero HUD Overlays",
+            )
+            self.assertTrue(res["ok"], res)
+            self.assertEqual((res["width"], res["height"]), (2400, 1500))
+            self.assertEqual(res["count"], 6)
+            self.assertEqual((res["cols"], res["rows"]), (3, 2))
+            for card in res["cards"]:
+                self.assertGreater(card["caption_y"], card["image_box"][3])
+
+            with Image.open(out_png) as img:
+                self.assertEqual(img.size, (2400, 1500))
+                self.assertEqual(img.getpixel((12, 12)), SP.MATTE_BG)
+
+    def test_export_mp4_if_available_graceful_when_ffmpeg_missing(self):
+        with tempfile.TemporaryDirectory(prefix="sp_mp4_") as tmp:
+            f0 = _make_studio_frame(os.path.join(tmp, "f0.png"), blobs=[(320, 180, 30, (80, 200, 240))])
+            out_mp4 = os.path.join(tmp, "out.mp4")
+            with mock.patch.object(SP.shutil, "which", return_value=None):
+                res = SP.export_mp4_if_available([f0], out_mp4, fps=24)
+            self.assertFalse(res["ok"])
+            self.assertTrue(res["skipped"])
+            self.assertFalse(os.path.isfile(out_mp4))
+
+
+class TestShowcaseStudioWiring(unittest.TestCase):
+    def test_build_record_url_studio_and_backward_compat(self):
+        url_dark = SC.build_record_url(
+            "solar_bloom",
+            ["hero"],
+            port=8111,
+            fps=24,
+            clean=True,
+            sky="studio_dark",
+            studio=True,
+            noactor=True,
+            orbit=14.0,
+        )
+        self.assertIn("studio=1", url_dark)
+        self.assertIn("noactor=1", url_dark)
+        self.assertIn("clean=1", url_dark)
+        self.assertIn("sky=studio_dark", url_dark)
+        self.assertIn("orbit=14", url_dark)
+
+        url_light = SC.build_record_url(
+            "solar_bloom",
+            ["hero"],
+            port=8111,
+            fps=24,
+            clean=True,
+            sky="studio_light",
+            studio=True,
+            noactor=True,
+            orbit=0.0,
+        )
+        self.assertIn("studio=1", url_light)
+        self.assertIn("noactor=1", url_light)
+        self.assertIn("clean=1", url_light)
+        self.assertIn("sky=studio_light", url_light)
+        self.assertIn("orbit=0", url_light)
+
+        url_legacy = SC.build_record_url("solar_bloom", ["hero", "side"], port=8111, fps=24)
+        self.assertNotIn("studio=", url_legacy)
+        self.assertNotIn("noactor=", url_legacy)
+        self.assertNotIn("orbit=", url_legacy)
+        self.assertEqual(
+            url_legacy,
+            "http://127.0.0.1:8111/lib/index.html?name=solar_bloom&view=hero&record=1&views=hero,side&fps=24",
+        )
+
+    def test_run_showcase_studio_skip_record_end_to_end(self):
+        with tempfile.TemporaryDirectory(prefix="sc_studio_") as tmp:
+            effects_dir = os.path.join(tmp, "effects")
+            booth_dir = os.path.join(tmp, "booth")
+            out_dir = os.path.join(tmp, "out")
+            os.makedirs(effects_dir, exist_ok=True)
+
+            preset = {
+                "version": 3,
+                "name": "studio_demo_fx",
+                "category": "energy_burst",
+                "duration": 1.0,
+                "booth": {"views": ["hero"], "sky": "studio_dark", "stage": "studio"},
+                "layers": [
+                    {
+                        "id": "core_ring",
+                        "kind": "mesh",
+                        "shape": "ring_band",
+                        "at": 0.1,
+                        "life": 0.7,
+                        "color": [0.2, 0.85, 0.98],
+                        "opacity": 0.85,
+                    }
+                ],
+            }
+            preset_path = os.path.join(effects_dir, "studio_demo_fx.json")
+            with open(preset_path, "w", encoding="utf-8") as fh:
+                json.dump(preset, fh)
+
+            dark_dir = os.path.join(booth_dir, "studio_demo_fx_studio_dark_play")
+            light_dir = os.path.join(booth_dir, "studio_demo_fx_studio_light_play")
+            for i in range(1, 13):
+                # Smooth onset -> climax (frame 6) -> resolve envelope with rich contrast & zero whiteout
+                env = max(0.15, 1.0 - abs(i - 6) / 6.5)
+                r_main = int(round(18 + 48 * env))
+                _make_studio_frame(
+                    os.path.join(dark_dir, f"hero_{i:03d}.png"),
+                    bg=(10, 12, 18),
+                    blobs=[
+                        (320, 180, r_main, (25, int(175 * env + 40), int(215 * env + 30))),
+                        (320, 180, max(6, r_main // 3), (235, int(155 * env + 40), 35)),
+                    ],
+                )
+                # Realistic studio_light cyclorama has soft architectural gradient + dark-rimmed VFX silhouette
+                light_img = Image.new("RGB", (640, 360), (206, 204, 200))
+                ldraw = ImageDraw.Draw(light_img)
+                # Subtle architectural floor/cyclorama tonal gradient
+                for y in range(360):
+                    shade = int(round(196 + 22 * (1.0 - abs(y - 165) / 195.0)))
+                    ldraw.line([(0, y), (639, y)], fill=(shade, shade - 2, shade - 5))
+                if i > 1:
+                    r_outer = int(round(48 + 76 * env))
+                    r_inner = max(14, r_outer // 2)
+                    ldraw.ellipse([320 - r_outer, 180 - r_outer, 320 + r_outer, 180 + r_outer], fill=(18, 42, 78))
+                    ldraw.ellipse([320 - r_inner, 180 - r_inner, 320 + r_inner, 180 + r_inner], fill=(225, 118, 22))
+                os.makedirs(light_dir, exist_ok=True)
+                light_img.save(os.path.join(light_dir, f"hero_{i:03d}.png"), format="PNG")
+
+            fake_cg = {"status": "pass", "problems": [], "warnings": [], "metrics": {}, "summary": "pass"}
+            with (
+                mock.patch.object(SC.PG, "check_preset", return_value={"problems": [], "warnings": []}),
+                mock.patch.object(SC, "_run_lune_expand", side_effect=[(True, "ok"), (True, json.dumps(preset))]),
+                mock.patch.object(SC, "_run_director_lint", return_value=(True, {"summary": "pass"})),
+                mock.patch.object(SC.CG, "evaluate", return_value=fake_cg),
+                mock.patch.object(SC.SP.shutil, "which", return_value=None),
+            ):
+                res = SC.run_showcase(
+                    "studio_demo_fx",
+                    out_dir=out_dir,
+                    fps=24,
+                    skip_record=True,
+                    effects_dir=effects_dir,
+                    booth_dir=booth_dir,
+                    studio=True,
+                )
+
+            self.assertEqual(res["status"], "pass", res)
+            self.assertTrue(res["studio"])
+            self.assertEqual(res["orbit"], 14.0)
+            self.assertIn("studio_hero_gif", res["outputs"])
+            self.assertIn("studio_plate_png", res["outputs"])
+            self.assertIn("craft_report", res["outputs"])
+            self.assertTrue(os.path.isfile(res["outputs"]["studio_hero_gif"]))
+            self.assertTrue(os.path.isfile(res["outputs"]["studio_plate_png"]))
+
+            with Image.open(res["outputs"]["studio_hero_gif"]) as gif:
+                self.assertEqual(gif.size, (960, 540))
+                self.assertEqual(gif.n_frames, 12)
+            with Image.open(res["outputs"]["studio_plate_png"]) as plate:
+                self.assertEqual(plate.size, (2400, 1350))
+
+    def test_cli_main_studio_and_orbit_flags(self):
+        captured: dict[str, object] = {}
+
+        def _fake_run_showcase(**kwargs):
+            captured.update(kwargs)
+            return {"schema": 1, "status": "pass", "summary": "ok"}
+
+        with mock.patch.object(SC, "run_showcase", side_effect=_fake_run_showcase):
+            rc = SC.main(["demo_fx", "--studio", "--orbit", "20", "--skip-record"])
+        self.assertEqual(rc, 0)
+        self.assertTrue(captured["studio"])
+        self.assertEqual(captured["orbit"], 20.0)
+        self.assertTrue(captured["skip_record"])
+
+        captured.clear()
+        with mock.patch.object(SC, "run_showcase", side_effect=_fake_run_showcase):
+            rc2 = SC.main(["demo_fx", "--studio"])
+        self.assertEqual(rc2, 0)
+        self.assertTrue(captured["studio"])
+        self.assertIsNone(captured["orbit"])  # run_showcase defaults None -> 14.0 when studio=True
+
+
+if __name__ == "__main__":
+    unittest.main()

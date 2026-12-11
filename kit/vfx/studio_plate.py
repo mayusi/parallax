@@ -1,0 +1,667 @@
+"""studio_plate.py — Museum-grade ArtStation studio plate & GIF exporter for Parallax VFX.
+
+Renders clean, borderless pure-VFX animated hero GIFs and architectural matte-canvas
+breakdown plates with zero HUD overlays or neon boxes stamped over the artwork.
+
+Public API:
+  - extract_palette_swatches(image_path, count=5)
+  - build_studio_hero_gif(frame_paths, out_gif, size=(960, 540), fps=24)
+  - build_studio_plate(hero_path, beat_paths, light_path, out_png, title, subtitle, metrics_line=None, swatches=None)
+  - build_gallery_sheet(items, out_png, cols=3, title=..., subtitle=...)
+  - export_mp4_if_available(frame_paths, out_mp4, fps=24, size=(1280, 720))
+"""
+
+from __future__ import annotations
+
+import math
+import os
+import shutil
+import subprocess
+import tempfile
+from typing import Any, Sequence
+
+import numpy as np
+from PIL import Image, ImageDraw, ImageFont
+
+MATTE_BG = (9, 11, 16)          # #090b10 architectural obsidian matte
+PANEL_BG = (13, 16, 23)         # #0d1017 subtle inset backplate
+HAIRLINE = (38, 44, 58)         # #262c3a 1px hairline rule & panel frame
+TEXT_PRIMARY = (242, 245, 251)  # #f2f5fb sleek title white
+TEXT_MUTED = (146, 157, 178)    # #929db2 understated subtitle / captions
+TEXT_DIM = (104, 115, 138)      # #68738a metrics & swatch hex labels
+
+PLATE_W = 2400
+PLATE_H = 1350
+GALLERY_W = 2400
+GALLERY_H = 1500
+MARGIN = 44
+
+DEFAULT_BEAT_LABELS = ("01 · ONSET", "02 · CLIMAX", "03 · RESOLVE", "04 · STUDIO LIGHT")
+
+_BOLD_FONT_CANDIDATES = (
+    r"C:\Windows\Fonts\segoeuib.ttf",
+    r"C:\Windows\Fonts\arialbd.ttf",
+    r"C:\Windows\Fonts\calibrib.ttf",
+    "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf",
+    "/System/Library/Fonts/Supplemental/Arial Bold.ttf",
+)
+
+_REGULAR_FONT_CANDIDATES = (
+    r"C:\Windows\Fonts\segoeui.ttf",
+    r"C:\Windows\Fonts\arial.ttf",
+    r"C:\Windows\Fonts\calibri.ttf",
+    "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf",
+    "/System/Library/Fonts/Supplemental/Arial.ttf",
+)
+
+_MONO_FONT_CANDIDATES = (
+    r"C:\Windows\Fonts\consola.ttf",
+    r"C:\Windows\Fonts\lucon.ttf",
+    "/usr/share/fonts/truetype/dejavu/DejaVuSansMono.ttf",
+    "/System/Library/Fonts/Supplemental/Courier New.ttf",
+)
+
+
+def _load_font(size: int, weight: str = "regular") -> ImageFont.FreeTypeFont | ImageFont.ImageFont:
+    if weight == "bold":
+        candidates = _BOLD_FONT_CANDIDATES + _REGULAR_FONT_CANDIDATES
+    elif weight == "mono":
+        candidates = _MONO_FONT_CANDIDATES + _REGULAR_FONT_CANDIDATES
+    else:
+        candidates = _REGULAR_FONT_CANDIDATES + _BOLD_FONT_CANDIDATES
+    for path in candidates:
+        if os.path.isfile(path):
+            try:
+                return ImageFont.truetype(path, max(8, int(size)))
+            except OSError:
+                continue
+    return ImageFont.load_default()
+
+
+def _fit_cover(img: Image.Image, target_w: int, target_h: int) -> Image.Image:
+    """Resize and center-crop img to fill (target_w, target_h) cleanly without distortion."""
+    rgb = img.convert("RGB")
+    sw, sh = rgb.size
+    if sw <= 0 or sh <= 0:
+        return Image.new("RGB", (target_w, target_h), PANEL_BG)
+    scale = max(target_w / sw, target_h / sh)
+    nw = max(target_w, int(round(sw * scale)))
+    nh = max(target_h, int(round(sh * scale)))
+    resized = rgb.resize((nw, nh), Image.Resampling.LANCZOS)
+    x0 = (nw - target_w) // 2
+    y0 = (nh - target_h) // 2
+    return resized.crop((x0, y0, x0 + target_w, y0 + target_h))
+
+
+def _fit_contain(img: Image.Image, target_w: int, target_h: int, bg: tuple[int, int, int] = PANEL_BG) -> Image.Image:
+    """Letterbox-fit img inside (target_w, target_h) preserving full framing."""
+    rgb = img.convert("RGB")
+    sw, sh = rgb.size
+    if sw <= 0 or sh <= 0:
+        return Image.new("RGB", (target_w, target_h), bg)
+    scale = min(target_w / sw, target_h / sh)
+    nw = max(1, min(target_w, int(round(sw * scale))))
+    nh = max(1, min(target_h, int(round(sh * scale))))
+    resized = rgb.resize((nw, nh), Image.Resampling.LANCZOS)
+    if nw == target_w and nh == target_h:
+        return resized
+    out = Image.new("RGB", (target_w, target_h), bg)
+    out.paste(resized, ((target_w - nw) // 2, (target_h - nh) // 2))
+    return out
+
+
+def _truncate_text(
+    draw: ImageDraw.ImageDraw,
+    text: str,
+    font: ImageFont.FreeTypeFont | ImageFont.ImageFont,
+    max_width: int,
+) -> str:
+    if max_width <= 0 or not text:
+        return ""
+    if draw.textlength(text, font=font) <= max_width:
+        return text
+    ell = "…"
+    lo, hi = 0, len(text)
+    while lo < hi:
+        mid = (lo + hi + 1) // 2
+        if draw.textlength(text[:mid].rstrip() + ell, font=font) <= max_width:
+            lo = mid
+        else:
+            hi = mid - 1
+    return (text[:lo].rstrip() + ell) if lo > 0 else ""
+
+
+def _rgb_to_hex(rgb: Sequence[int]) -> str:
+    r = max(0, min(255, int(round(rgb[0]))))
+    g = max(0, min(255, int(round(rgb[1]))))
+    b = max(0, min(255, int(round(rgb[2]))))
+    return f"#{r:02X}{g:02X}{b:02X}"
+
+
+def extract_palette_swatches(image_path: str, count: int = 5) -> list[dict[str, Any]]:
+    """Extract dominant non-background VFX accent colors from a hero peak frame.
+
+    Ignores dark/neutral studio cyclorama backdrops and returns `count` deterministic
+    swatches as `[{"rgb": [r, g, b], "hex": "#RRGGBB"}, ...]`.
+    """
+    n_target = max(1, int(count))
+    with Image.open(image_path) as im:
+        small = im.convert("RGB").resize((240, 135), Image.Resampling.LANCZOS)
+        arr = np.asarray(small, dtype=np.float32)
+
+    h, w, _ = arr.shape
+    border_pixels = np.concatenate(
+        [
+            arr[: max(2, h // 10), :, :].reshape(-1, 3),
+            arr[-max(2, h // 10) :, :, :].reshape(-1, 3),
+            arr[:, : max(2, w // 12), :].reshape(-1, 3),
+            arr[:, -max(2, w // 12) :, :].reshape(-1, 3),
+        ],
+        axis=0,
+    )
+    bg_rgb = np.median(border_pixels, axis=0)
+
+    flat = arr.reshape(-1, 3)
+    cmax = flat.max(axis=1)
+    cmin = flat.min(axis=1)
+    sat = np.where(cmax > 1e-3, (cmax - cmin) / np.maximum(cmax, 1e-3), 0.0)
+    val = cmax / 255.0
+    bg_dist = np.linalg.norm(flat - bg_rgb, axis=1)
+
+    # Primary mask: vivid or strongly luminous VFX accents distinct from cyclorama (ignore dark AA fringes).
+    mask = (bg_dist >= 32.0) & (((sat >= 0.18) & (val >= 0.24)) | ((val >= 0.40) & (bg_dist >= 46.0)))
+    candidates = flat[mask]
+
+    # Relaxed mask for subtle monochrome / silver / negative-space void VFX.
+    if len(candidates) < max(24, n_target * 6):
+        mask2 = (bg_dist >= 16.0) & (val >= 0.08)
+        candidates = flat[mask2]
+    if len(candidates) < n_target:
+        # Final fallback: pick highest-contrast pixels against background.
+        order = np.argsort(-bg_dist)
+        candidates = flat[order[: max(n_target * 8, min(len(flat), 200))]]
+
+    # Deterministic farthest-point seeding starting from highest chroma-weighted pixel.
+    cand_max = candidates.max(axis=1)
+    cand_min = candidates.min(axis=1)
+    cand_sat = np.where(cand_max > 1e-3, (cand_max - cand_min) / np.maximum(cand_max, 1e-3), 0.0)
+    cand_lum = (0.2126 * candidates[:, 0] + 0.7152 * candidates[:, 1] + 0.0722 * candidates[:, 2]) / 255.0
+    seed_score = cand_sat * 0.65 + cand_lum * 0.35
+
+    k = min(n_target, len(candidates))
+    centroids = np.zeros((k, 3), dtype=np.float32)
+    centroids[0] = candidates[int(np.argmax(seed_score))]
+    for ci in range(1, k):
+        dists = np.min(
+            np.linalg.norm(candidates[:, None, :] - centroids[None, :ci, :], axis=2),
+            axis=1,
+        )
+        # Bias farthest-point selection toward vivid luminous VFX colors rather than dark edge fringes.
+        weighted = dists * (0.45 + 0.35 * cand_sat + 0.20 * cand_lum)
+        centroids[ci] = candidates[int(np.argmax(weighted))]
+
+    # Deterministic Lloyd k-means refinement (12 iterations).
+    labels = np.zeros(len(candidates), dtype=np.int32)
+    for _ in range(12):
+        dmat = np.linalg.norm(candidates[:, None, :] - centroids[None, :, :], axis=2)
+        new_labels = np.argmin(dmat, axis=1)
+        if np.array_equal(new_labels, labels):
+            break
+        labels = new_labels
+        for ci in range(k):
+            pts = candidates[labels == ci]
+            if len(pts) > 0:
+                centroids[ci] = pts.mean(axis=0)
+
+    # Deduplicate overly close centroids while keeping prominence counts.
+    clusters: list[tuple[int, np.ndarray]] = []
+    for ci in range(k):
+        cnt = int(np.sum(labels == ci))
+        if cnt > 0:
+            clusters.append((cnt, centroids[ci]))
+    clusters.sort(key=lambda item: -item[0])
+
+    deduped: list[np.ndarray] = []
+    for _, rgb in clusters:
+        if all(float(np.linalg.norm(rgb - prev)) >= 22.0 for prev in deduped):
+            deduped.append(rgb)
+
+    # Pad cleanly if monochrome/flat frame yielded fewer than n_target distinct hues.
+    if not deduped:
+        deduped.append(np.array([180.0, 190.0, 210.0], dtype=np.float32))
+    base = deduped[0]
+    step_factors = (1.35, 0.72, 1.60, 0.48, 0.28)
+    idx_step = 0
+    while len(deduped) < n_target:
+        fac = step_factors[idx_step % len(step_factors)]
+        idx_step += 1
+        synth = np.clip(base * fac + (18.0 if fac > 1.0 else -6.0), 18.0, 248.0)
+        deduped.append(synth)
+
+    deduped = deduped[:n_target]
+    # Sort from brightest / most luminous highlight to deepest accent for editorial rhythm.
+    deduped.sort(
+        key=lambda c: -(0.2126 * float(c[0]) + 0.7152 * float(c[1]) + 0.0722 * float(c[2]))
+    )
+
+    swatches: list[dict[str, Any]] = []
+    for c in deduped:
+        rgb_int = [int(max(0, min(255, round(float(v))))) for v in c]
+        swatches.append({"rgb": rgb_int, "hex": _rgb_to_hex(rgb_int)})
+    return swatches
+
+
+def build_studio_hero_gif(
+    frame_paths: Sequence[str],
+    out_gif: str,
+    size: tuple[int, int] = (960, 540),
+    fps: int = 24,
+) -> dict[str, Any]:
+    """Build a borderless, full-bleed high-color adaptive hero GIF with zero overlays."""
+    valid_paths = [p for p in frame_paths if p and os.path.isfile(p)]
+    if not valid_paths:
+        return {"ok": False, "error": "no valid frame paths supplied", "out": None}
+
+    tw, th = max(32, int(size[0])), max(32, int(size[1]))
+    fps_val = max(1, int(round(fps)))
+    duration_ms = max(20, int(round(1000.0 / fps_val)))
+
+    quantized: list[Image.Image] = []
+    for path in valid_paths:
+        with Image.open(path) as im:
+            frame = _fit_cover(im, tw, th)
+            q = frame.quantize(
+                colors=256,
+                method=Image.Quantize.MEDIANCUT,
+                dither=Image.Dither.FLOYDSTEINBERG,
+            )
+            quantized.append(q)
+
+    os.makedirs(os.path.dirname(os.path.abspath(out_gif)), exist_ok=True)
+    quantized[0].save(
+        out_gif,
+        format="GIF",
+        save_all=True,
+        append_images=quantized[1:],
+        duration=duration_ms,
+        loop=0,
+        optimize=False,
+        disposal=2,
+    )
+    return {
+        "ok": True,
+        "out": out_gif.replace("\\", "/"),
+        "frames": len(quantized),
+        "width": tw,
+        "height": th,
+        "fps": fps_val,
+        "size_bytes": os.path.getsize(out_gif),
+    }
+
+
+def _normalize_beat_entries(
+    beat_paths: Sequence[str | tuple[str, str] | dict[str, str]],
+    light_path: str | None,
+) -> list[tuple[str, str]]:
+    """Normalize beat inputs + studio light frame into exactly 4 (label, path) tuples."""
+    entries: list[tuple[str, str]] = []
+    for i, item in enumerate(beat_paths[:3]):
+        default_lbl = DEFAULT_BEAT_LABELS[i] if i < 3 else f"0{i + 1} · BEAT"
+        if isinstance(item, dict):
+            lbl = str(item.get("label") or default_lbl).strip().upper()
+            path = str(item.get("path") or "")
+        elif isinstance(item, (tuple, list)) and len(item) >= 2:
+            lbl = str(item[0] or default_lbl).strip().upper()
+            path = str(item[1] or "")
+        else:
+            lbl = default_lbl
+            path = str(item or "")
+        if path:
+            entries.append((lbl, path))
+
+    while len(entries) < 3 and entries:
+        entries.append((DEFAULT_BEAT_LABELS[len(entries)], entries[-1][1]))
+
+    if light_path:
+        entries.append((DEFAULT_BEAT_LABELS[3], str(light_path)))
+    elif len(beat_paths) >= 4:
+        item = beat_paths[3]
+        if isinstance(item, dict):
+            entries.append((str(item.get("label") or DEFAULT_BEAT_LABELS[3]).strip().upper(), str(item.get("path") or "")))
+        elif isinstance(item, (tuple, list)) and len(item) >= 2:
+            entries.append((str(item[0] or DEFAULT_BEAT_LABELS[3]).strip().upper(), str(item[1] or "")))
+        else:
+            entries.append((DEFAULT_BEAT_LABELS[3], str(item or "")))
+    elif entries:
+        entries.append((DEFAULT_BEAT_LABELS[3], entries[-1][1]))
+
+    return entries[:4]
+
+
+def _draw_hairline_frame(
+    draw: ImageDraw.ImageDraw,
+    x0: int,
+    y0: int,
+    w: int,
+    h: int,
+    color: tuple[int, int, int] = HAIRLINE,
+) -> None:
+    draw.rectangle([x0 - 1, y0 - 1, x0 + w, y0 + h], outline=color, width=1)
+
+
+def build_studio_plate(
+    hero_path: str,
+    beat_paths: Sequence[str | tuple[str, str] | dict[str, str]],
+    light_path: str | None,
+    out_png: str,
+    title: str,
+    subtitle: str = "",
+    metrics_line: str | None = None,
+    swatches: Sequence[dict[str, Any]] | None = None,
+) -> dict[str, Any]:
+    """Render a museum-grade 2400x1350 ArtStation breakdown plate on #090b10 matte canvas.
+
+    Layout:
+      - 44px outer matte margin on all sides
+      - Clean architectural header: uppercase title, muted subtitle, optional metrics line,
+        5 extracted palette swatch chips with hex codes, and a 1px #262c3a hairline rule
+      - Large 16:9 Pure-VFX Hero Beauty panel with ZERO text/badges overlaid on the artwork
+      - Bottom 4-panel strip (01 · ONSET, 02 · CLIMAX, 03 · RESOLVE, 04 · STUDIO LIGHT)
+        with understated captions placed strictly beneath each frame in the matte margin
+    """
+    if not hero_path or not os.path.isfile(hero_path):
+        return {"ok": False, "error": f"hero_path not found: {hero_path}", "out": None}
+
+    palette = list(swatches) if swatches else extract_palette_swatches(hero_path, count=5)
+    palette = palette[:5]
+
+    canvas = Image.new("RGB", (PLATE_W, PLATE_H), MATTE_BG)
+    draw = ImageDraw.Draw(canvas)
+
+    font_title = _load_font(30, weight="bold")
+    font_sub = _load_font(15, weight="regular")
+    font_meta = _load_font(12, weight="mono")
+    font_hex = _load_font(12, weight="mono")
+    font_caption = _load_font(13, weight="regular")
+
+    # 1. Header zone (y = 44..132)
+    swatch_w = 104
+    swatch_h = 34
+    swatch_gap = 14
+    n_sw = len(palette)
+    swatch_block_w = n_sw * swatch_w + max(0, n_sw - 1) * swatch_gap
+    swatch_x0 = PLATE_W - MARGIN - swatch_block_w
+
+    max_title_w = max(400, swatch_x0 - MARGIN - 40)
+    clean_title = _truncate_text(draw, str(title or "PARALLAX VFX").strip().upper(), font_title, max_title_w)
+    draw.text((MARGIN, MARGIN - 2), clean_title, fill=TEXT_PRIMARY, font=font_title)
+
+    sub_text = str(subtitle or "").strip()
+    if sub_text:
+        clean_sub = _truncate_text(draw, sub_text, font_sub, max_title_w)
+        draw.text((MARGIN, MARGIN + 38), clean_sub, fill=TEXT_MUTED, font=font_sub)
+
+    if metrics_line:
+        clean_meta = _truncate_text(draw, str(metrics_line).strip(), font_meta, max_title_w)
+        draw.text((MARGIN, MARGIN + 62), clean_meta, fill=TEXT_DIM, font=font_meta)
+
+    # Right-aligned 5 color-palette swatch chips + hex labels
+    chip_y = MARGIN + 4
+    for i, sw in enumerate(palette):
+        rgb_raw = sw.get("rgb", [180, 185, 195])
+        rgb = (int(rgb_raw[0]), int(rgb_raw[1]), int(rgb_raw[2]))
+        hex_code = str(sw.get("hex") or _rgb_to_hex(rgb)).upper()
+        sx = swatch_x0 + i * (swatch_w + swatch_gap)
+        draw.rounded_rectangle(
+            [sx, chip_y, sx + swatch_w, chip_y + swatch_h],
+            radius=5,
+            fill=rgb,
+            outline=HAIRLINE,
+            width=1,
+        )
+        hw = draw.textlength(hex_code, font=font_hex)
+        draw.text((sx + (swatch_w - hw) / 2.0, chip_y + swatch_h + 7), hex_code, fill=TEXT_MUTED, font=font_hex)
+
+    # 1px hairline rule separating header from artwork
+    header_rule_y = 132
+    draw.line([(MARGIN, header_rule_y), (PLATE_W - MARGIN, header_rule_y)], fill=HAIRLINE, width=1)
+
+    # 2. Bottom 4-panel strip geometry (exact 16:9 tiles spanning full inner width 2312px)
+    inner_w = PLATE_W - 2 * MARGIN  # 2312
+    strip_gap = 20
+    tile_w = (inner_w - 3 * strip_gap) // 4  # 563
+    tile_h = int(round(tile_w * 9 / 16))     # 317
+    caption_h = 28
+    strip_y = PLATE_H - MARGIN - caption_h - tile_h  # 961
+
+    # 3. Hero Beauty Panel (exact 16:9 centered between header rule and bottom strip; ZERO overlays)
+    hero_top_gap = 24
+    hero_bot_gap = 24
+    avail_hero_h = strip_y - header_rule_y - hero_top_gap - hero_bot_gap  # 781
+    hero_h = max(360, avail_hero_h)
+    hero_w = min(inner_w, int(round(hero_h * 16 / 9)))
+    hero_h = int(round(hero_w * 9 / 16))
+    hero_x = (PLATE_W - hero_w) // 2
+    hero_y = header_rule_y + hero_top_gap + (avail_hero_h - hero_h) // 2
+
+    with Image.open(hero_path) as im_hero:
+        hero_img = _fit_cover(im_hero, hero_w, hero_h)
+    canvas.paste(hero_img, (hero_x, hero_y))
+    _draw_hairline_frame(draw, hero_x, hero_y, hero_w, hero_h)
+
+    # 4. Paste bottom 4-panel strip with captions strictly beneath each frame
+    strip_entries = _normalize_beat_entries(beat_paths, light_path)
+    if not strip_entries:
+        strip_entries = [(lbl, hero_path) for lbl in DEFAULT_BEAT_LABELS]
+    while len(strip_entries) < 4:
+        strip_entries.append((DEFAULT_BEAT_LABELS[len(strip_entries)], hero_path))
+
+    caption_y = strip_y + tile_h + 10
+    for i, (lbl, img_path) in enumerate(strip_entries[:4]):
+        tx = MARGIN + i * (tile_w + strip_gap)
+        if img_path and os.path.isfile(img_path):
+            with Image.open(img_path) as im_tile:
+                tile_img = _fit_cover(im_tile, tile_w, tile_h)
+        else:
+            tile_img = Image.new("RGB", (tile_w, tile_h), PANEL_BG)
+        canvas.paste(tile_img, (tx, strip_y))
+        _draw_hairline_frame(draw, tx, strip_y, tile_w, tile_h)
+        clean_cap = _truncate_text(draw, lbl, font_caption, tile_w)
+        draw.text((tx, caption_y), clean_cap, fill=TEXT_MUTED, font=font_caption)
+
+    os.makedirs(os.path.dirname(os.path.abspath(out_png)), exist_ok=True)
+    canvas.save(out_png, format="PNG")
+    return {
+        "ok": True,
+        "out": out_png.replace("\\", "/"),
+        "width": PLATE_W,
+        "height": PLATE_H,
+        "swatches": palette,
+        "hero_box": [hero_x, hero_y, hero_x + hero_w, hero_y + hero_h],
+        "strip_y": strip_y,
+        "strip_tile_size": [tile_w, tile_h],
+        "caption_y": caption_y,
+        "labels": [lbl for lbl, _ in strip_entries[:4]],
+    }
+
+
+def build_gallery_sheet(
+    items: Sequence[dict[str, Any] | tuple[str, str] | str],
+    out_png: str,
+    cols: int = 3,
+    title: str = "PARALLAX VFX — STUDIO GALLERY",
+    subtitle: str = "Pure-VFX Studio Captures · Roblox Parity Ready",
+) -> dict[str, Any]:
+    """Render a clean 2400x1500 ArtStation portfolio contact sheet on #090b10 matte canvas.
+
+    Every frame has a crisp 1px hairline border with captions strictly beneath the image.
+    """
+    normalized: list[dict[str, str]] = []
+    for idx, item in enumerate(items):
+        if isinstance(item, dict):
+            path = str(item.get("image") or item.get("path") or "")
+            t = str(item.get("title") or item.get("label") or f"ITEM {idx + 1:02d}")
+            sub = str(item.get("subtitle") or "")
+        elif isinstance(item, (tuple, list)) and len(item) >= 2:
+            path = str(item[0] or "")
+            t = str(item[1] or f"ITEM {idx + 1:02d}")
+            sub = str(item[2]) if len(item) >= 3 else ""
+        else:
+            path = str(item or "")
+            stem = os.path.splitext(os.path.basename(path))[0]
+            t = stem.replace("_", " ").upper() or f"ITEM {idx + 1:02d}"
+            sub = ""
+        normalized.append({"image": path, "title": t.strip().upper(), "subtitle": sub.strip()})
+
+    if not normalized:
+        return {"ok": False, "error": "no gallery items provided", "out": None}
+
+    n_cols = max(1, int(cols))
+    n_rows = max(1, int(math.ceil(len(normalized) / n_cols)))
+
+    canvas = Image.new("RGB", (GALLERY_W, GALLERY_H), MATTE_BG)
+    draw = ImageDraw.Draw(canvas)
+
+    font_title = _load_font(30, weight="bold")
+    font_sub = _load_font(15, weight="regular")
+    font_card_title = _load_font(15, weight="bold")
+    font_card_sub = _load_font(12, weight="regular")
+
+    # Header
+    inner_w = GALLERY_W - 2 * MARGIN
+    clean_title = _truncate_text(draw, str(title or "").strip().upper(), font_title, inner_w)
+    draw.text((MARGIN, MARGIN - 2), clean_title, fill=TEXT_PRIMARY, font=font_title)
+    if subtitle:
+        clean_sub = _truncate_text(draw, str(subtitle).strip(), font_sub, inner_w)
+        draw.text((MARGIN, MARGIN + 38), clean_sub, fill=TEXT_MUTED, font=font_sub)
+
+    header_rule_y = 122
+    draw.line([(MARGIN, header_rule_y), (GALLERY_W - MARGIN, header_rule_y)], fill=HAIRLINE, width=1)
+
+    # Grid layout preserving 16:9 frames and generous caption margin below every card
+    grid_top = header_rule_y + 28
+    grid_h = GALLERY_H - MARGIN - grid_top
+    col_gap = 28
+    row_gap = 30
+    has_sub = any(bool(it["subtitle"]) for it in normalized)
+    caption_block_h = 46 if has_sub else 28
+
+    max_tile_w = (inner_w - (n_cols - 1) * col_gap) // n_cols
+    max_tile_h = (grid_h - (n_rows - 1) * row_gap) // n_rows - caption_block_h
+    max_tile_h = max(90, max_tile_h)
+
+    tile_w = min(max_tile_w, int(round(max_tile_h * 16 / 9)))
+    tile_h = int(round(tile_w * 9 / 16))
+    if tile_h > max_tile_h:
+        tile_h = max_tile_h
+        tile_w = int(round(tile_h * 16 / 9))
+
+    total_grid_w = n_cols * tile_w + (n_cols - 1) * col_gap
+    total_grid_h = n_rows * (tile_h + caption_block_h) + (n_rows - 1) * row_gap
+    origin_x = (GALLERY_W - total_grid_w) // 2
+    origin_y = grid_top + max(0, (grid_h - total_grid_h) // 2)
+
+    card_boxes: list[dict[str, Any]] = []
+    for idx, item in enumerate(normalized):
+        row = idx // n_cols
+        col = idx % n_cols
+        cx = origin_x + col * (tile_w + col_gap)
+        cy = origin_y + row * (tile_h + caption_block_h + row_gap)
+
+        img_path = item["image"]
+        if img_path and os.path.isfile(img_path):
+            with Image.open(img_path) as im:
+                tile = _fit_cover(im, tile_w, tile_h)
+        else:
+            tile = Image.new("RGB", (tile_w, tile_h), PANEL_BG)
+
+        canvas.paste(tile, (cx, cy))
+        _draw_hairline_frame(draw, cx, cy, tile_w, tile_h)
+
+        ty = cy + tile_h + 10
+        ct = _truncate_text(draw, item["title"], font_card_title, tile_w)
+        draw.text((cx, ty), ct, fill=TEXT_PRIMARY, font=font_card_title)
+        if item["subtitle"]:
+            cs = _truncate_text(draw, item["subtitle"], font_card_sub, tile_w)
+            draw.text((cx, ty + 20), cs, fill=TEXT_MUTED, font=font_card_sub)
+
+        card_boxes.append({"title": item["title"], "image_box": [cx, cy, cx + tile_w, cy + tile_h], "caption_y": ty})
+
+    os.makedirs(os.path.dirname(os.path.abspath(out_png)), exist_ok=True)
+    canvas.save(out_png, format="PNG")
+    return {
+        "ok": True,
+        "out": out_png.replace("\\", "/"),
+        "width": GALLERY_W,
+        "height": GALLERY_H,
+        "cols": n_cols,
+        "rows": n_rows,
+        "count": len(normalized),
+        "cards": card_boxes,
+    }
+
+
+def export_mp4_if_available(
+    frame_paths: Sequence[str],
+    out_mp4: str,
+    fps: int = 24,
+    size: tuple[int, int] = (1280, 720),
+) -> dict[str, Any]:
+    """Emit a crisp H.264 MP4 when ffmpeg is available on PATH; never fail if missing."""
+    ffmpeg = shutil.which("ffmpeg")
+    if not ffmpeg:
+        return {"ok": False, "skipped": True, "reason": "ffmpeg not found on PATH", "out": None}
+
+    valid_paths = [p for p in frame_paths if p and os.path.isfile(p)]
+    if not valid_paths:
+        return {"ok": False, "skipped": True, "reason": "no valid frame paths supplied", "out": None}
+
+    tw, th = max(32, int(size[0])), max(32, int(size[1]))
+    # H.264 yuv420p requires even dimensions.
+    tw -= tw % 2
+    th -= th % 2
+    fps_val = max(1, int(round(fps)))
+
+    os.makedirs(os.path.dirname(os.path.abspath(out_mp4)), exist_ok=True)
+    with tempfile.TemporaryDirectory(prefix="vfx_studio_mp4_") as tmp:
+        for i, src in enumerate(valid_paths):
+            dst = os.path.join(tmp, f"f_{i:05d}.png")
+            with Image.open(src) as im:
+                _fit_cover(im, tw, th).save(dst, format="PNG")
+
+        cmd = [
+            ffmpeg,
+            "-y",
+            "-framerate",
+            str(fps_val),
+            "-i",
+            os.path.join(tmp, "f_%05d.png"),
+            "-c:v",
+            "libx264",
+            "-pix_fmt",
+            "yuv420p",
+            "-crf",
+            "17",
+            "-movflags",
+            "+faststart",
+            out_mp4,
+        ]
+        try:
+            proc = subprocess.run(cmd, capture_output=True, text=True, check=False, timeout=120)
+        except (OSError, subprocess.SubprocessError) as exc:
+            return {"ok": False, "skipped": True, "reason": str(exc), "out": None}
+
+        if proc.returncode != 0 or not os.path.isfile(out_mp4):
+            err = (proc.stderr or proc.stdout or "ffmpeg failed").strip()[-240:]
+            return {"ok": False, "skipped": True, "reason": err, "out": None}
+
+    return {
+        "ok": True,
+        "skipped": False,
+        "out": out_mp4.replace("\\", "/"),
+        "frames": len(valid_paths),
+        "width": tw,
+        "height": th,
+        "fps": fps_val,
+        "size_bytes": os.path.getsize(out_mp4),
+    }

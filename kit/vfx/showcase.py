@@ -41,6 +41,7 @@ import gif_showcase as GS  # noqa: E402
 import judge as JG  # noqa: E402
 import look_gate as LG  # noqa: E402
 import parity_gate as PG  # noqa: E402
+import studio_plate as SP  # noqa: E402
 
 BROWSERS = [
     r"C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe",
@@ -127,6 +128,9 @@ def build_record_url(
     clean: bool = False,
     sky: str | None = None,
     stage: str | None = None,
+    studio: bool = False,
+    noactor: bool = False,
+    orbit: float | None = None,
 ) -> str:
     """Build the headless browser player recording URL."""
     view_list = ",".join(views)
@@ -141,6 +145,14 @@ def build_record_url(
         url += f"&stage={stage}"
     if clean:
         url += "&clean=1"
+    if studio:
+        url += "&studio=1"
+    if noactor:
+        url += "&noactor=1"
+    if orbit is not None:
+        orbit_val = float(orbit)
+        orbit_str = str(int(round(orbit_val))) if abs(orbit_val - round(orbit_val)) < 1e-6 else f"{orbit_val:g}"
+        url += f"&orbit={orbit_str}"
     return url
 
 
@@ -736,6 +748,9 @@ def record_views(
     sky: str | None = None,
     run_name: str | None = None,
     stage: str | None = None,
+    studio: bool = False,
+    noactor: bool = False,
+    orbit: float | None = None,
 ) -> dict[str, Any]:
     """Start ephemeral capture.py serve and record all views via headless Edge/Chrome."""
     browser_bin = find_browser()
@@ -775,7 +790,18 @@ def record_views(
             srv.kill()
         return {"ok": False, "error": f"capture server failed to start on port {port}: {err}"}
 
-    url = build_record_url(preset_name, views, port=port, fps=fps, clean=clean, sky=sky, stage=stage)
+    url = build_record_url(
+        preset_name,
+        views,
+        port=port,
+        fps=fps,
+        clean=clean,
+        sky=sky,
+        stage=stage,
+        studio=studio,
+        noactor=noactor,
+        orbit=orbit,
+    )
     prof = tempfile.mkdtemp(prefix="showcase_br_")
     br = subprocess.Popen(
         [
@@ -880,6 +906,82 @@ def build_details_1to1(
     return {"ok": True, "out": out_path.replace("\\", "/"), "width": canvas.width, "height": canvas.height}
 
 
+def _pick_studio_beats(
+    dark_frames_dir: str,
+    light_frames_dir: str | None,
+    preset_doc: dict[str, Any],
+    view: str = "hero",
+    fps: float = 24.0,
+) -> dict[str, Any]:
+    """Select studio hero peak, onset/climax/resolve dark beats, and synced studio light frame."""
+    dark_map = GS._collect_view_frames(dark_frames_dir, view)
+    if not dark_map:
+        return {"ok": False, "error": f"no {view}_NNN frames in {dark_frames_dir}"}
+
+    light_map = GS._collect_view_frames(light_frames_dir, view) if light_frames_dir else {}
+    indices = sorted(dark_map)
+    n = len(indices)
+
+    exclude_windows = LG._impact_flash_windows(preset_doc) if isinstance(preset_doc, dict) else None
+    peak_pick = _pick_peak_frame_path(
+        dark_frames_dir,
+        view=view,
+        exclude_windows=exclude_windows,
+        fps=fps,
+    )
+    if peak_pick:
+        climax_idx, hero_path = peak_pick
+    else:
+        climax_idx = indices[n // 2]
+        hero_path = dark_map[climax_idx]
+
+    peak_pos = indices.index(climax_idx) if climax_idx in indices else (n // 2)
+    if n >= 3:
+        onset_pos = max(0, min(peak_pos - 1, int(round(peak_pos * 0.42)))) if peak_pos >= 1 else 0
+        if onset_pos == 0 and peak_pos >= 2:
+            onset_pos = max(1, int(round(peak_pos * 0.45)))
+        resolve_pos = min(n - 1, max(peak_pos + 1, int(round(peak_pos + (n - 1 - peak_pos) * 0.58))))
+    else:
+        onset_pos = 0
+        resolve_pos = n - 1
+
+    onset_idx = indices[onset_pos]
+    resolve_idx = indices[resolve_pos]
+
+    if light_map:
+        light_idx = climax_idx if climax_idx in light_map else min(light_map, key=lambda i: abs(i - climax_idx))
+        light_path: str | None = light_map[light_idx]
+    else:
+        light_path = None
+
+    return {
+        "ok": True,
+        "hero_path": hero_path,
+        "ordered_paths": [dark_map[i] for i in indices],
+        "beat_entries": [
+            ("01 · ONSET", dark_map[onset_idx]),
+            ("02 · CLIMAX", dark_map[climax_idx]),
+            ("03 · RESOLVE", dark_map[resolve_idx]),
+        ],
+        "light_path": light_path,
+        "indices": {"onset": onset_idx, "climax": climax_idx, "resolve": resolve_idx},
+    }
+
+
+def _studio_plate_copy(preset_name: str, preset_doc: dict[str, Any], n_frames: int, fps: int, orbit_deg: float) -> tuple[str, str, str]:
+    """Format clean ArtStation title, subtitle, and technical telemetry line for a studio plate."""
+    raw_title = preset_doc.get("title") if isinstance(preset_doc, dict) else None
+    title = str(raw_title).strip() if isinstance(raw_title, str) and raw_title.strip() else re.sub(r"[_-]+", " ", preset_name).strip()
+    cat = str(preset_doc.get("category") or preset_doc.get("family") or "REAL-TIME VFX").strip()
+    cat_clean = re.sub(r"[_-]+", " ", cat).strip().title()
+    subtitle = f"{cat_clean}  ·  Pure-VFX Studio Breakdown  ·  Parallax"
+    dur = float(preset_doc.get("duration") or 0.0)
+    n_layers = len(preset_doc.get("layers") or []) if isinstance(preset_doc, dict) else 0
+    orbit_str = str(int(round(orbit_deg))) if abs(orbit_deg - round(orbit_deg)) < 1e-6 else f"{orbit_deg:g}"
+    metrics = f"DUR {dur:.2f}s  ·  {n_layers} LAYERS  ·  {n_frames} FRAMES @ {fps} FPS  ·  ORBIT {orbit_str}°  ·  ROBLOX PARITY"
+    return title.upper(), subtitle, metrics
+
+
 def run_showcase(
     preset_arg: str | None,
     port: int = 8111,
@@ -892,6 +994,8 @@ def run_showcase(
     booth_dir: str = os.path.join("build", "vfx", "booth"),
     skies: list[str] | None = None,
     craft_gate: bool = True,
+    studio: bool = False,
+    orbit: float | None = None,
 ) -> dict[str, Any]:
     """Run full 4-POV showcase build + gate verification for one preset (and optional 2x2 banner)."""
     if not preset_arg:
@@ -976,18 +1080,275 @@ def run_showcase(
             except ValueError:
                 expanded_preset = preset_doc
 
-    # Preserve booth.stage & booth.targetPos if present in raw preset_doc
+    # Preserve booth fields if present in raw preset_doc
     raw_booth = preset_doc.get("booth") if isinstance(preset_doc.get("booth"), dict) else {}
     if raw_booth:
         exp_booth = expanded_preset.setdefault("booth", {})
         if isinstance(exp_booth, dict):
-            for key in ("stage", "targetPos", "actorAnim", "animTimes"):
+            for key in ("stage", "targetPos", "actorAnim", "animTimes", "targetAnim", "targetAnimTimes", "sky"):
                 if key in raw_booth and key not in exp_booth:
                     exp_booth[key] = raw_booth[key]
 
     views = resolve_views(expanded_preset)
     stage_mode = str(((expanded_preset.get("booth") or {}).get("stage") or "clean")).strip()
     frames_dir = os.path.join(booth_dir, f"{preset_name}_play")
+
+    # Pro Studio Presentation Mode (--studio): pure-VFX dark + daylight studio captures, ArtStation plate & full-bleed hero GIF
+    if studio:
+        orbit_deg = 14.0 if orbit is None else float(orbit)
+        primary_view = "hero" if "hero" in views else views[0]
+        dark_run_name = f"{preset_name}_studio_dark_play"
+        light_run_name = f"{preset_name}_studio_light_play"
+        dark_frames_dir = os.path.join(booth_dir, dark_run_name)
+        light_frames_dir = os.path.join(booth_dir, light_run_name)
+
+        if not skip_record:
+            try:
+                build_play_bundle(preset_name, expanded_preset, effects_dir=effects_dir, strict=True)
+            except FileNotFoundError as exc:
+                gates["bundle"] = {"ok": False, "error": str(exc)}
+                return {
+                    "schema": 1,
+                    "status": "fail",
+                    "preset": preset_name,
+                    "summary": f"showcase {preset_name}: {exc}",
+                    "gates": gates,
+                    "pov_metrics": pov_metrics,
+                    "outputs": outputs,
+                }
+            rec_dark = record_views(
+                preset_name,
+                [primary_view],
+                port=port,
+                fps=fps,
+                clean=True,
+                booth_dir=booth_dir,
+                sky="studio_dark",
+                run_name=dark_run_name,
+                stage=None,
+                studio=True,
+                noactor=True,
+                orbit=orbit_deg,
+            )
+            gates["record_studio_dark"] = {
+                "ok": rec_dark["ok"],
+                "views": [primary_view],
+                "sky": "studio_dark",
+                "orbit": orbit_deg,
+                "url": rec_dark.get("url"),
+                "error": rec_dark.get("error"),
+            }
+            gates["record"] = gates["record_studio_dark"]
+            if not rec_dark["ok"]:
+                return {
+                    "schema": 1,
+                    "status": "fail",
+                    "preset": preset_name,
+                    "summary": f"showcase {preset_name}: studio_dark recording failed — {rec_dark.get('error')}",
+                    "gates": gates,
+                    "pov_metrics": pov_metrics,
+                    "outputs": outputs,
+                }
+
+            rec_light = record_views(
+                preset_name,
+                [primary_view],
+                port=port,
+                fps=fps,
+                clean=True,
+                booth_dir=booth_dir,
+                sky="studio_light",
+                run_name=light_run_name,
+                stage=None,
+                studio=True,
+                noactor=True,
+                orbit=0.0,
+            )
+            gates["record_studio_light"] = {
+                "ok": rec_light["ok"],
+                "views": [primary_view],
+                "sky": "studio_light",
+                "orbit": 0.0,
+                "url": rec_light.get("url"),
+                "error": rec_light.get("error"),
+            }
+            if not rec_light["ok"]:
+                return {
+                    "schema": 1,
+                    "status": "fail",
+                    "preset": preset_name,
+                    "summary": f"showcase {preset_name}: studio_light recording failed — {rec_light.get('error')}",
+                    "gates": gates,
+                    "pov_metrics": pov_metrics,
+                    "outputs": outputs,
+                }
+        else:
+            gates["record"] = {
+                "ok": True,
+                "skipped": True,
+                "studio": True,
+                "orbit": orbit_deg,
+                "views": [primary_view],
+            }
+            if not GS._collect_view_frames(dark_frames_dir, primary_view) and GS._collect_view_frames(frames_dir, primary_view):
+                dark_frames_dir = frames_dir
+
+        # Evaluate look_gate on studio_dark (strict dark-backdrop evaluation) and studio_light (bright cyclorama baseline)
+        dark_preset = json.loads(json.dumps(expanded_preset))
+        dark_preset.setdefault("booth", {})["sky"] = "night"
+        lg_dark = LG.evaluate(dark_preset, frames_dir=dark_frames_dir, view=primary_view, fps=float(fps))
+        checks_dark = {c["name"]: c for c in lg_dark.get("checks") or []}
+        pov_metrics[f"{primary_view}_studio_dark"] = {
+            "status": lg_dark["status"],
+            "sky": "studio_dark",
+            "problems": lg_dark["problems"],
+            "max_global_clip": checks_dark.get("anti_whiteout", {}).get("max_global_clip"),
+            "max_bbox_clip": checks_dark.get("anti_whiteout", {}).get("max_bbox_clip"),
+            "max_washout_frac": checks_dark.get("saturation_burn", {}).get("max_washout_frac"),
+            "min_dynamic_range": checks_dark.get("value_contrast", {}).get("min_dynamic_range"),
+            "min_fg_bg_separation": checks_dark.get("value_contrast", {}).get("min_fg_bg_separation"),
+        }
+        look_failures: list[str] = []
+        if lg_dark["status"] != "pass":
+            look_failures.append(f"{primary_view}(studio_dark): {lg_dark['summary']}")
+
+        has_light_frames = bool(GS._collect_view_frames(light_frames_dir, primary_view))
+        if has_light_frames:
+            light_preset = json.loads(json.dumps(expanded_preset))
+            light_preset.setdefault("booth", {})["sky"] = "studio_light"
+            lg_light = LG.evaluate(light_preset, frames_dir=light_frames_dir, view=primary_view, fps=float(fps))
+            checks_light = {c["name"]: c for c in lg_light.get("checks") or []}
+            pov_metrics[f"{primary_view}_studio_light"] = {
+                "status": lg_light["status"],
+                "sky": "studio_light",
+                "problems": lg_light["problems"],
+                "max_global_clip": checks_light.get("anti_whiteout", {}).get("max_global_clip"),
+                "max_bbox_clip": checks_light.get("anti_whiteout", {}).get("max_bbox_clip"),
+                "max_washout_frac": checks_light.get("saturation_burn", {}).get("max_washout_frac"),
+                "min_dynamic_range": checks_light.get("value_contrast", {}).get("min_dynamic_range"),
+                "min_fg_bg_separation": checks_light.get("value_contrast", {}).get("min_fg_bg_separation"),
+            }
+            if lg_light["status"] != "pass":
+                look_failures.append(f"{primary_view}(studio_light): {lg_light['summary']}")
+
+        gates["look_gate"] = {"ok": len(look_failures) == 0, "failures": look_failures}
+        if look_failures:
+            return {
+                "schema": 1,
+                "status": "fail",
+                "preset": preset_name,
+                "summary": f"showcase {preset_name}: studio look_gate failed — {look_failures[0]}",
+                "gates": gates,
+                "pov_metrics": pov_metrics,
+                "outputs": outputs,
+            }
+
+        craft_report_path = os.path.join(target_out, f"{preset_name}_craft_report.json")
+        cg_res = CG.evaluate(
+            expanded_preset,
+            frames_dir=dark_frames_dir,
+            view=primary_view,
+            fps=float(fps),
+            report_out=craft_report_path,
+        )
+        outputs["craft_report"] = craft_report_path.replace("\\", "/")
+        cg_ok = (cg_res.get("status") == "pass") or (not craft_gate)
+        gates["craft_gate"] = {
+            "ok": cg_ok,
+            "enforced": craft_gate,
+            "status": cg_res.get("status"),
+            "problems": cg_res.get("problems", []),
+            "warnings": cg_res.get("warnings", []),
+            "metrics": cg_res.get("metrics", {}),
+        }
+        if craft_gate and cg_res.get("status") != "pass":
+            return {
+                "schema": 1,
+                "status": "fail",
+                "preset": preset_name,
+                "summary": f"showcase {preset_name}: {cg_res.get('summary')}",
+                "gates": gates,
+                "pov_metrics": pov_metrics,
+                "outputs": outputs,
+            }
+
+        beats = _pick_studio_beats(
+            dark_frames_dir,
+            light_frames_dir if has_light_frames else None,
+            expanded_preset,
+            view=primary_view,
+            fps=float(fps),
+        )
+        if not beats.get("ok"):
+            return {
+                "schema": 1,
+                "status": "fail",
+                "preset": preset_name,
+                "summary": f"showcase {preset_name}: studio frame selection failed — {beats.get('error')}",
+                "gates": gates,
+                "pov_metrics": pov_metrics,
+                "outputs": outputs,
+            }
+
+        studio_gif_path = os.path.join(target_out, f"{preset_name}_studio_hero.gif")
+        gif_res = SP.build_studio_hero_gif(beats["ordered_paths"], studio_gif_path, size=(960, 540), fps=fps)
+        if not gif_res.get("ok"):
+            return {
+                "schema": 1,
+                "status": "fail",
+                "preset": preset_name,
+                "summary": f"showcase {preset_name}: studio hero GIF failed — {gif_res.get('error')}",
+                "gates": gates,
+                "pov_metrics": pov_metrics,
+                "outputs": outputs,
+            }
+        outputs["studio_hero_gif"] = gif_res["out"]
+
+        plate_title, plate_sub, plate_meta = _studio_plate_copy(
+            preset_name,
+            expanded_preset,
+            len(beats["ordered_paths"]),
+            fps,
+            orbit_deg,
+        )
+        studio_plate_path = os.path.join(target_out, f"{preset_name}_studio_plate.png")
+        plate_res = SP.build_studio_plate(
+            hero_path=beats["hero_path"],
+            beat_paths=beats["beat_entries"],
+            light_path=beats["light_path"],
+            out_png=studio_plate_path,
+            title=plate_title,
+            subtitle=plate_sub,
+            metrics_line=plate_meta,
+        )
+        if not plate_res.get("ok"):
+            return {
+                "schema": 1,
+                "status": "fail",
+                "preset": preset_name,
+                "summary": f"showcase {preset_name}: studio plate failed — {plate_res.get('error')}",
+                "gates": gates,
+                "pov_metrics": pov_metrics,
+                "outputs": outputs,
+            }
+        outputs["studio_plate_png"] = plate_res["out"]
+
+        studio_mp4_path = os.path.join(target_out, f"{preset_name}_studio_hero.mp4")
+        mp4_res = SP.export_mp4_if_available(beats["ordered_paths"], studio_mp4_path, fps=fps, size=(1280, 720))
+        if mp4_res.get("ok"):
+            outputs["studio_hero_mp4"] = mp4_res["out"]
+
+        return {
+            "schema": 1,
+            "status": "pass",
+            "preset": preset_name,
+            "studio": True,
+            "orbit": orbit_deg,
+            "summary": f"showcase {preset_name} (studio): gates & plate passed -> {target_out.replace(chr(92), '/')}",
+            "gates": gates,
+            "pov_metrics": pov_metrics,
+            "outputs": outputs,
+        }
 
     # 2. Record all configured views (unless --skip-record)
     if not skip_record:
@@ -1241,6 +1602,8 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--effects", default=os.path.join("assets", "effects"), help="Effects folder (default: assets/effects)")
     parser.add_argument("--booth", default=os.path.join("build", "vfx", "booth"), help="Booth frames folder (default: build/vfx/booth)")
     parser.add_argument("--no-craft-gate", action="store_true", help="Report craft_gate metrics without blocking showcase build (legacy comparison)")
+    parser.add_argument("--studio", action="store_true", help="Pro Studio presentation mode: pure-VFX cyclorama captures, full-bleed 960x540 hero GIF, and 2400x1350 ArtStation breakdown plate")
+    parser.add_argument("--orbit", type=float, default=None, help="Smooth turntable camera orbit sweep in degrees for --studio mode (default: 14.0 when --studio is set)")
     ns = parser.parse_args(argv)
 
     banner_items = [s.strip() for s in ns.banner.split(",") if s.strip()] if ns.banner else None
@@ -1257,6 +1620,8 @@ def main(argv: list[str] | None = None) -> int:
         booth_dir=ns.booth,
         skies=sky_items,
         craft_gate=not ns.no_craft_gate,
+        studio=ns.studio,
+        orbit=ns.orbit,
     )
     print(json.dumps(res))
     return 0 if res.get("status") == "pass" else 1

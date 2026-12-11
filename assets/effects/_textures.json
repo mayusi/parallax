@@ -1,5 +1,23 @@
 {
   "_help": "id = rbxassetid://<n> after uploading vfx/out/<key>.png (Studio Asset Manager). Empty id -> fallback (built-in texture, flipbook disabled). grid must match the generated texture spec.",
+  "abyssal_biolum_veins": {
+    "id": "",
+    "file": "build/textures/abyssal_biolum_veins.png",
+    "grid": 1,
+    "fallback": "rbxasset://textures/particles/sparkles_main.dds"
+  },
+  "abyssal_plankton_motes": {
+    "id": "",
+    "file": "build/textures/abyssal_plankton_motes.png",
+    "grid": 1,
+    "fallback": "rbxasset://textures/particles/sparkles_main.dds"
+  },
+  "abyssal_tentacle_ribbon": {
+    "id": "",
+    "file": "build/textures/abyssal_tentacle_ribbon.png",
+    "grid": 1,
+    "fallback": "rbxasset://textures/particles/sparkles_main.dds"
+  },
   "acoustic_pressure_ring": {
     "fallback": "rbxasset://textures/particles/smoke_main.dds",
     "file": "build/textures/acoustic_pressure_ring.png",
@@ -17,6 +35,18 @@
     "file": "build/textures/blade_slash_streak.png",
     "grid": 1,
     "id": ""
+  },
+  "cathedral_prism_godray": {
+    "id": "",
+    "file": "build/textures/cathedral_prism_godray.png",
+    "grid": 1,
+    "fallback": "rbxasset://textures/particles/sparkles_main.dds"
+  },
+  "cathedral_stained_rose": {
+    "id": "",
+    "file": "build/textures/cathedral_stained_rose.png",
+    "grid": 1,
+    "fallback": "rbxasset://textures/particles/sparkles_main.dds"
   },
   "chain_rune_links": {
     "fallback": "rbxasset://textures/particles/sparkles_main.dds",
@@ -71,6 +101,12 @@
     "file": "build/textures/cymatic_chladni_pattern.png",
     "grid": 1,
     "id": ""
+  },
+  "cymatic_sand_nodes_fb": {
+    "id": "",
+    "file": "build/textures/cymatic_sand_nodes_fb.png",
+    "grid": 4,
+    "fallback": "rbxasset://textures/particles/sparkles_main.dds"
   },
   "dimension_rift_mirror": {
     "fallback": "rbxasset://textures/particles/sparkles_main.dds",
@@ -138,6 +174,18 @@
     "grid": 1,
     "id": ""
   },
+  "ferrofluid_chrome_ripple": {
+    "id": "",
+    "file": "build/textures/ferrofluid_chrome_ripple.png",
+    "grid": 1,
+    "fallback": "rbxasset://textures/particles/smoke_main.dds"
+  },
+  "ferrofluid_magnetic_pool": {
+    "id": "",
+    "file": "build/textures/ferrofluid_magnetic_pool.png",
+    "grid": 1,
+    "fallback": "rbxasset://textures/particles/smoke_main.dds"
+  },
   "fire": {
     "fallback": "rbxasset://textures/particles/fire_main.dds",
     "file": "build/textures/fire.png",
@@ -191,6 +239,12 @@
     "file": "build/textures/glitch_corrupt_grid.png",
     "grid": 1,
     "id": ""
+  },
+  "glitch_pixelsort_fb": {
+    "id": "",
+    "file": "build/textures/glitch_pixelsort_fb.png",
+    "grid": 4,
+    "fallback": "rbxasset://textures/particles/sparkles_main.dds"
   },
   "glitch_rgb_slice_fb": {
     "fallback": "rbxasset://textures/particles/sparkles_main.dds",
@@ -1067,6 +1121,12 @@
     "file": "build/textures/void_accretion_streak.png",
     "grid": 1,
     "id": ""
+  },
+  "void_lensing_halo": {
+    "id": "",
+    "file": "build/textures/void_lensing_halo.png",
+    "grid": 1,
+    "fallback": "rbxasset://textures/particles/sparkles_main.dds"
   },
   "void_suction_dust_fb": {
     "fallback": "rbxasset://textures/particles/smoke_main.dds",

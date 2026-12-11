@@ -1,0 +1,17 @@
+{
+  "schema": 1,
+  "engine": "procedural",
+  "name": "cymatic_sand_nodes_fb",
+  "concept": "cymatic_rework",
+  "about": "4x4 OneShot shimmering quartz sand grains vibrating across evolving harmonic Chladni nodal curves",
+  "size": [
+    1024,
+    1024
+  ],
+  "grid": 4,
+  "frames": 16,
+  "tiling": false,
+  "tiling_axes": "none",
+  "mode": "OneShot",
+  "baker": "kit/vfx/frontier_bakers.py"
+}

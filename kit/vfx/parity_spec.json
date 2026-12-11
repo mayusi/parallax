@@ -42,7 +42,16 @@
     "combat",
     "duel",
     "colossal_scale",
-    "wall_test"
+    "wall_test",
+    "studio"
+  ],
+  "booth_skies": [
+    "night",
+    "day",
+    "overcast",
+    "sunset",
+    "studio_dark",
+    "studio_light"
   ],
   "vfx_categories": [
     "pure_slash",

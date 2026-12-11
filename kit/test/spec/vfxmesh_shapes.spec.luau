@@ -383,6 +383,56 @@ return function()
 			check.is_false(hasTargetAnimTimesErr({ 0.15, 0.55, 0.55, 1.4 })) -- t1 == t2 valid
 		end)
 
+		test.case("VfxValidate3 validates booth.stage studio and booth.sky studio_dark/studio_light", function()
+			for _, stage in { "clean", "combat", "duel", "colossal_scale", "wall_test", "studio" } do
+				local preset = {
+					version = 3,
+					duration = 1.6,
+					booth = { stage = stage, sky = "studio_dark" },
+					layers = { { name = "m", kind = "mesh", shape = "ring", at = 0, life = 1 } },
+				}
+				check.equal(#VfxValidate3.preset("stage_" .. stage, preset, {}), 0)
+			end
+
+			for _, sky in { "night", "day", "overcast", "sunset", "studio_dark", "studio_light" } do
+				local preset = {
+					version = 3,
+					duration = 1.6,
+					booth = { stage = "studio", sky = sky },
+					layers = { { name = "m", kind = "mesh", shape = "ring", at = 0, life = 1 } },
+				}
+				check.equal(#VfxValidate3.preset("sky_" .. sky, preset, {}), 0)
+			end
+
+			local badStage = {
+				version = 3,
+				duration = 1.6,
+				booth = { stage = "arena_invalid", sky = "studio_dark" },
+				layers = { { name = "m", kind = "mesh", shape = "ring", at = 0, life = 1 } },
+			}
+			local foundBadStage = false
+			for _, iss in VfxValidate3.preset("bad_stage", badStage, {}) do
+				if iss.severity == "error" and string.find(iss.path, "booth.stage", 1, true) then
+					foundBadStage = true
+				end
+			end
+			check.is_true(foundBadStage)
+
+			local badSky = {
+				version = 3,
+				duration = 1.6,
+				booth = { stage = "studio", sky = "neon_void_invalid" },
+				layers = { { name = "m", kind = "mesh", shape = "ring", at = 0, life = 1 } },
+			}
+			local foundBadSky = false
+			for _, iss in VfxValidate3.preset("bad_sky", badSky, {}) do
+				if iss.severity == "error" and string.find(iss.path, "booth.sky", 1, true) then
+					foundBadSky = true
+				end
+			end
+			check.is_true(foundBadSky)
+		end)
+
 		test.case(
 			"StageMesh and VfxMesh.alphaAt deliver 1:1 tipFade/rootFade/fresnelFade math with zero-op defaults",
 			function()

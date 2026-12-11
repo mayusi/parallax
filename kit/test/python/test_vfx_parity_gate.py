@@ -234,6 +234,27 @@ class TestParityPreset(unittest.TestCase):
         self.assertTrue(any("booth.stage" in p for p in probs), probs)
         self.assertTrue(any("unsupported debris style" in p for p in probs), probs)
 
+    def test_studio_stage_and_skies_validated(self):
+        for sky in ("night", "day", "overcast", "sunset", "studio_dark", "studio_light"):
+            good = {
+                "version": 3,
+                "duration": 1.6,
+                "booth": {"stage": "studio", "sky": sky},
+                "layers": [{"name": "core", "kind": "mesh", "shape": "ring", "life": 0.8}],
+            }
+            checked = PG.check_preset(good)
+            self.assertEqual(checked["problems"], [], f"sky={sky}: {checked}")
+            self.assertEqual(checked["warnings"], [], f"sky={sky}: {checked}")
+
+        bad = {
+            "version": 3,
+            "duration": 1.0,
+            "booth": {"stage": "studio", "sky": "neon_void_bogus"},
+            "layers": [{"name": "core", "kind": "mesh", "shape": "ring", "life": 0.5}],
+        }
+        probs = PG.validate_preset(bad)
+        self.assertTrue(any("booth.sky" in p for p in probs), probs)
+
 
 class TestPlayerStrictParityAndShells(unittest.TestCase):
     def test_player_strict_parity_guards_are_wired(self):
@@ -249,6 +270,11 @@ class TestPlayerStrictParityAndShells(unittest.TestCase):
         self.assertIn("typeof el.edgeFade === \"number\"", src)
         self.assertIn("uniform float groundLift;", src)
         self.assertIn("ClampToEdgeWrapping", src)
+        self.assertIn("studio_dark:", src)
+        self.assertIn("studio_light:", src)
+        self.assertIn("this.hideActors", src)
+        self.assertIn("this.turntableOrbitDeg", src)
+        self.assertIn("antialias: wantAA", src)
 
     @unittest.skipIf(shutil.which("node") is None, "node is not installed")
     def test_pov_edge_fade_math_in_node(self):
