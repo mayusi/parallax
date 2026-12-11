@@ -1,0 +1,2105 @@
+{
+  "version": 3,
+  "tier": "simple",
+  "mode": "burst",
+  "name": "acoustic_cymatic_pulse",
+  "about": "Original #5 Acoustic Cymatic Pulse (`optical_refraction`, 0% Neon, ZERO glow sparks, ZERO magic rings, ZERO radial explosions, 20 focused layers): three rhythmic acoustic bass pulses surge horizontally along the duel corridor as sculpted 3D Glass `cymatic_wave_lens` air-compression waves paired with cool-slate refraction anchors, snapping razor-fine silver-white `cymatic_chladni_pattern` standing-wave nodal planes into midair and floor resonance while knocking the target back (`knockback_slide`), then ringing down cleanly to 0.",
+  "meta": {
+    "visual_read": "Three rhythmic acoustic bass pulses ripple outward as transparent glass air-compression lenses, materializing razor-fine silver-white Chladni standing-wave nodal patterns vibrating in midair and along the floor.",
+    "uniqueness_brief": {
+      "metaphor": "Acoustic Bass Pressure & Chladni Cymatics",
+      "spatial_origin": "asymmetric_midair",
+      "rhythm_mode": "multi_pulse",
+      "value_strategy": "refractive_transparent",
+      "banned_cliches": [
+        "no_neon",
+        "no_glow_sparks",
+        "no_magic_ring",
+        "no_radial_explosion"
+      ]
+    }
+  },
+  "vfx_category": "optical_refraction",
+  "scale_tier": "medium",
+  "art_style": "realistic_pbr",
+  "gameplay_role": "line_advance",
+  "duration": 2.3,
+  "beats": {
+    "bass_pulse_1": 0.28,
+    "bass_pulse_2": 0.72,
+    "bass_pulse_3": 1.18,
+    "harmonic_ringdown": 1.68
+  },
+  "booth": {
+    "scene": "bare",
+    "stage": "duel",
+    "sky": "night",
+    "ground": "Basalt",
+    "targetPos": [
+      0,
+      0,
+      -12
+    ],
+    "actorAnim": "cast_thrust",
+    "animTimes": [
+      0.12,
+      0.35,
+      1.55,
+      2.05
+    ],
+    "targetAnim": "knockback_slide",
+    "targetAnimTimes": [
+      0.42,
+      0.95,
+      1.55,
+      2.05
+    ],
+    "hideMarkers": true,
+    "motion": {
+      "actor": false,
+      "weapon": false
+    },
+    "views": [
+      "hero",
+      "side",
+      "front",
+      "top"
+    ],
+    "viewDefs": {
+      "hero": {
+        "pos": [
+          14.5,
+          6.0,
+          -17.5
+        ],
+        "look": [
+          0,
+          2.5,
+          -6.5
+        ],
+        "fov": 48
+      },
+      "side": {
+        "pos": [
+          18.5,
+          4.4,
+          -6.5
+        ],
+        "look": [
+          0,
+          2.5,
+          -6.5
+        ],
+        "fov": 48
+      },
+      "front": {
+        "pos": [
+          0,
+          5.2,
+          -23.5
+        ],
+        "look": [
+          0,
+          2.5,
+          -6.0
+        ],
+        "fov": 48
+      },
+      "top": {
+        "pos": [
+          0,
+          22.5,
+          -4.0
+        ],
+        "look": [
+          0,
+          0.5,
+          -6.5
+        ],
+        "fov": 50
+      }
+    }
+  },
+  "palette": {
+    "air_shadow_deep": [
+      26,
+      36,
+      52
+    ],
+    "slate_density": [
+      72,
+      92,
+      118
+    ],
+    "cool_slate_mid": [
+      100,
+      116,
+      139
+    ],
+    "glacier_glass": [
+      142,
+      182,
+      218
+    ],
+    "silver_ice": [
+      196,
+      220,
+      244
+    ],
+    "nodal_silver": [
+      219,
+      234,
+      254
+    ],
+    "chladni_crest": [
+      244,
+      248,
+      255
+    ]
+  },
+  "layers": [
+    {
+      "name": "bass_lens_pulse_1",
+      "kind": "mesh",
+      "shell": "cymatic_wave_lens",
+      "material": "Glass",
+      "smooth": true,
+      "glow": 0.62,
+      "reflectance": 0.34,
+      "roughness": 0.08,
+      "texture": "acoustic_pressure_ring",
+      "surface": 1,
+      "fresnelFade": 0.36,
+      "tipFade": 0.14,
+      "rootFade": 0.12,
+      "point": [
+        0,
+        2.85,
+        -1.6
+      ],
+      "move": {
+        "from": [
+          0,
+          0,
+          0
+        ],
+        "to": [
+          0,
+          -11.4,
+          0
+        ],
+        "ease": "cubicOut"
+      },
+      "rotate": [
+        90,
+        0,
+        0
+      ],
+      "spin": [
+        0,
+        26,
+        0
+      ],
+      "at": 0.28,
+      "life": 0.72,
+      "scale": [
+        [
+          0.0,
+          [
+            1.3,
+            1.3,
+            1.3
+          ]
+        ],
+        [
+          0.14,
+          [
+            2.3,
+            2.4,
+            2.3
+          ]
+        ],
+        [
+          0.52,
+          [
+            3.1,
+            2.6,
+            3.1
+          ]
+        ],
+        [
+          0.82,
+          [
+            3.6,
+            2.1,
+            3.6
+          ]
+        ],
+        [
+          1.0,
+          [
+            3.9,
+            1.4,
+            3.9
+          ]
+        ]
+      ],
+      "color": [
+        [
+          0.0,
+          "silver_ice"
+        ],
+        [
+          0.35,
+          "glacier_glass"
+        ],
+        [
+          0.75,
+          "cool_slate_mid"
+        ],
+        [
+          1.0,
+          "slate_density"
+        ]
+      ],
+      "transparency": [
+        [
+          0.0,
+          0.84
+        ],
+        [
+          0.12,
+          0.18
+        ],
+        [
+          0.58,
+          0.28
+        ],
+        [
+          0.84,
+          0.64
+        ],
+        [
+          1.0,
+          1.0
+        ]
+      ],
+      "beat": "bass_pulse_1"
+    },
+    {
+      "name": "bass_lens_density_1",
+      "kind": "mesh",
+      "shell": "cymatic_wave_lens",
+      "material": "SmoothPlastic",
+      "smooth": true,
+      "glow": 0.0,
+      "roughness": 0.38,
+      "texture": "acoustic_pressure_ring",
+      "surface": 1,
+      "fresnelFade": 0.34,
+      "tipFade": 0.16,
+      "rootFade": 0.14,
+      "point": [
+        0,
+        2.85,
+        -1.85
+      ],
+      "move": {
+        "from": [
+          0,
+          0,
+          0
+        ],
+        "to": [
+          0,
+          -11.1,
+          0
+        ],
+        "ease": "cubicOut"
+      },
+      "rotate": [
+        90,
+        0,
+        0
+      ],
+      "spin": [
+        0,
+        20,
+        0
+      ],
+      "at": 0.29,
+      "life": 0.68,
+      "scale": [
+        [
+          0.0,
+          [
+            1.4,
+            1.0,
+            1.4
+          ]
+        ],
+        [
+          0.16,
+          [
+            2.42,
+            2.0,
+            2.42
+          ]
+        ],
+        [
+          0.55,
+          [
+            3.22,
+            2.15,
+            3.22
+          ]
+        ],
+        [
+          1.0,
+          [
+            4.0,
+            1.2,
+            4.0
+          ]
+        ]
+      ],
+      "color": [
+        [
+          0.0,
+          "air_shadow_deep"
+        ],
+        [
+          0.45,
+          "slate_density"
+        ],
+        [
+          1.0,
+          "air_shadow_deep"
+        ]
+      ],
+      "transparency": [
+        [
+          0.0,
+          0.92
+        ],
+        [
+          0.14,
+          0.38
+        ],
+        [
+          0.6,
+          0.5
+        ],
+        [
+          0.86,
+          0.8
+        ],
+        [
+          1.0,
+          1.0
+        ]
+      ],
+      "beat": "bass_pulse_1"
+    },
+    {
+      "name": "chladni_midair_node_1",
+      "kind": "mesh",
+      "shape": "cards",
+      "params": {
+        "count": 2,
+        "width": 1.0,
+        "height": 1.0
+      },
+      "material": "Glass",
+      "smooth": true,
+      "glow": 0.68,
+      "reflectance": 0.34,
+      "roughness": 0.08,
+      "texture": "cymatic_chladni_pattern",
+      "surface": 1,
+      "edgeFade": 0.14,
+      "point": [
+        -0.85,
+        3.05,
+        -4.4
+      ],
+      "rotate": [
+        16,
+        26,
+        10
+      ],
+      "spin": [
+        0,
+        14,
+        0
+      ],
+      "at": 0.34,
+      "life": 0.66,
+      "scale": [
+        [
+          0.0,
+          [
+            3.0,
+            3.0,
+            3.0
+          ]
+        ],
+        [
+          0.14,
+          [
+            4.9,
+            4.9,
+            4.9
+          ]
+        ],
+        [
+          0.32,
+          [
+            4.65,
+            4.65,
+            4.65
+          ]
+        ],
+        [
+          0.54,
+          [
+            5.3,
+            5.3,
+            5.3
+          ]
+        ],
+        [
+          0.76,
+          [
+            5.05,
+            5.05,
+            5.05
+          ]
+        ],
+        [
+          1.0,
+          [
+            5.65,
+            5.65,
+            5.65
+          ]
+        ]
+      ],
+      "color": [
+        [
+          0.0,
+          "glacier_glass"
+        ],
+        [
+          0.2,
+          "silver_ice"
+        ],
+        [
+          0.52,
+          "nodal_silver"
+        ],
+        [
+          0.84,
+          "glacier_glass"
+        ],
+        [
+          1.0,
+          "cool_slate_mid"
+        ]
+      ],
+      "transparency": [
+        [
+          0.0,
+          0.94
+        ],
+        [
+          0.14,
+          0.12
+        ],
+        [
+          0.64,
+          0.22
+        ],
+        [
+          0.86,
+          0.64
+        ],
+        [
+          1.0,
+          1.0
+        ]
+      ],
+      "beat": "bass_pulse_1"
+    },
+    {
+      "name": "chladni_midair_slate_1",
+      "kind": "mesh",
+      "shape": "cards",
+      "params": {
+        "count": 2,
+        "width": 1.0,
+        "height": 1.0
+      },
+      "material": "SmoothPlastic",
+      "smooth": true,
+      "glow": 0.0,
+      "roughness": 0.42,
+      "texture": "cymatic_chladni_pattern",
+      "surface": 1,
+      "edgeFade": 0.18,
+      "point": [
+        -0.85,
+        3.05,
+        -4.55
+      ],
+      "rotate": [
+        16,
+        26,
+        12
+      ],
+      "spin": [
+        0,
+        14,
+        0
+      ],
+      "at": 0.34,
+      "life": 0.64,
+      "scale": [
+        [
+          0.0,
+          [
+            3.12,
+            3.12,
+            3.12
+          ]
+        ],
+        [
+          0.14,
+          [
+            5.05,
+            5.05,
+            5.05
+          ]
+        ],
+        [
+          0.54,
+          [
+            5.45,
+            5.45,
+            5.45
+          ]
+        ],
+        [
+          1.0,
+          [
+            5.8,
+            5.8,
+            5.8
+          ]
+        ]
+      ],
+      "color": [
+        [
+          0.0,
+          "air_shadow_deep"
+        ],
+        [
+          0.5,
+          "slate_density"
+        ],
+        [
+          1.0,
+          "air_shadow_deep"
+        ]
+      ],
+      "transparency": [
+        [
+          0.0,
+          0.96
+        ],
+        [
+          0.14,
+          0.34
+        ],
+        [
+          0.64,
+          0.46
+        ],
+        [
+          0.86,
+          0.78
+        ],
+        [
+          1.0,
+          1.0
+        ]
+      ],
+      "beat": "bass_pulse_1"
+    },
+    {
+      "name": "bass_lens_pulse_2",
+      "kind": "mesh",
+      "shell": "cymatic_wave_lens",
+      "material": "Glass",
+      "smooth": true,
+      "glow": 0.68,
+      "reflectance": 0.36,
+      "roughness": 0.08,
+      "texture": "acoustic_pressure_ring",
+      "surface": 1,
+      "fresnelFade": 0.38,
+      "tipFade": 0.14,
+      "rootFade": 0.12,
+      "point": [
+        0,
+        2.9,
+        -1.6
+      ],
+      "move": {
+        "from": [
+          0,
+          0,
+          0
+        ],
+        "to": [
+          0,
+          -11.9,
+          0
+        ],
+        "ease": "cubicOut"
+      },
+      "rotate": [
+        90,
+        0,
+        0
+      ],
+      "spin": [
+        0,
+        -30,
+        0
+      ],
+      "at": 0.72,
+      "life": 0.78,
+      "scale": [
+        [
+          0.0,
+          [
+            1.5,
+            1.4,
+            1.5
+          ]
+        ],
+        [
+          0.14,
+          [
+            2.7,
+            2.8,
+            2.7
+          ]
+        ],
+        [
+          0.52,
+          [
+            3.55,
+            3.0,
+            3.55
+          ]
+        ],
+        [
+          0.84,
+          [
+            4.05,
+            2.3,
+            4.05
+          ]
+        ],
+        [
+          1.0,
+          [
+            4.35,
+            1.5,
+            4.35
+          ]
+        ]
+      ],
+      "color": [
+        [
+          0.0,
+          "nodal_silver"
+        ],
+        [
+          0.32,
+          "glacier_glass"
+        ],
+        [
+          0.72,
+          "silver_ice"
+        ],
+        [
+          1.0,
+          "slate_density"
+        ]
+      ],
+      "transparency": [
+        [
+          0.0,
+          0.84
+        ],
+        [
+          0.12,
+          0.16
+        ],
+        [
+          0.58,
+          0.26
+        ],
+        [
+          0.84,
+          0.62
+        ],
+        [
+          1.0,
+          1.0
+        ]
+      ],
+      "beat": "bass_pulse_2"
+    },
+    {
+      "name": "bass_lens_density_2",
+      "kind": "mesh",
+      "shell": "cymatic_wave_lens",
+      "material": "SmoothPlastic",
+      "smooth": true,
+      "glow": 0.0,
+      "roughness": 0.36,
+      "texture": "acoustic_pressure_ring",
+      "surface": 1,
+      "fresnelFade": 0.36,
+      "tipFade": 0.16,
+      "rootFade": 0.14,
+      "point": [
+        0,
+        2.9,
+        -1.86
+      ],
+      "move": {
+        "from": [
+          0,
+          0,
+          0
+        ],
+        "to": [
+          0,
+          -11.6,
+          0
+        ],
+        "ease": "cubicOut"
+      },
+      "rotate": [
+        90,
+        0,
+        0
+      ],
+      "spin": [
+        0,
+        -24,
+        0
+      ],
+      "at": 0.73,
+      "life": 0.74,
+      "scale": [
+        [
+          0.0,
+          [
+            1.6,
+            1.15,
+            1.6
+          ]
+        ],
+        [
+          0.16,
+          [
+            2.85,
+            2.35,
+            2.85
+          ]
+        ],
+        [
+          0.55,
+          [
+            3.68,
+            2.45,
+            3.68
+          ]
+        ],
+        [
+          1.0,
+          [
+            4.45,
+            1.3,
+            4.45
+          ]
+        ]
+      ],
+      "color": [
+        [
+          0.0,
+          "air_shadow_deep"
+        ],
+        [
+          0.45,
+          "slate_density"
+        ],
+        [
+          1.0,
+          "air_shadow_deep"
+        ]
+      ],
+      "transparency": [
+        [
+          0.0,
+          0.92
+        ],
+        [
+          0.14,
+          0.36
+        ],
+        [
+          0.58,
+          0.48
+        ],
+        [
+          0.86,
+          0.78
+        ],
+        [
+          1.0,
+          1.0
+        ]
+      ],
+      "beat": "bass_pulse_2"
+    },
+    {
+      "name": "chladni_midair_node_2",
+      "kind": "mesh",
+      "shape": "cards",
+      "params": {
+        "count": 2,
+        "width": 1.0,
+        "height": 1.0
+      },
+      "material": "Glass",
+      "smooth": true,
+      "glow": 0.72,
+      "reflectance": 0.36,
+      "roughness": 0.08,
+      "texture": "cymatic_chladni_pattern",
+      "surface": 1,
+      "edgeFade": 0.14,
+      "point": [
+        0.95,
+        3.15,
+        -7.8
+      ],
+      "rotate": [
+        -16,
+        -28,
+        -12
+      ],
+      "spin": [
+        0,
+        -18,
+        0
+      ],
+      "at": 0.78,
+      "life": 0.72,
+      "scale": [
+        [
+          0.0,
+          [
+            3.4,
+            3.4,
+            3.4
+          ]
+        ],
+        [
+          0.14,
+          [
+            5.8,
+            5.8,
+            5.8
+          ]
+        ],
+        [
+          0.32,
+          [
+            5.45,
+            5.45,
+            5.45
+          ]
+        ],
+        [
+          0.54,
+          [
+            6.2,
+            6.2,
+            6.2
+          ]
+        ],
+        [
+          0.76,
+          [
+            5.95,
+            5.95,
+            5.95
+          ]
+        ],
+        [
+          1.0,
+          [
+            6.55,
+            6.55,
+            6.55
+          ]
+        ]
+      ],
+      "color": [
+        [
+          0.0,
+          "glacier_glass"
+        ],
+        [
+          0.18,
+          "silver_ice"
+        ],
+        [
+          0.52,
+          "nodal_silver"
+        ],
+        [
+          0.84,
+          "silver_ice"
+        ],
+        [
+          1.0,
+          "cool_slate_mid"
+        ]
+      ],
+      "transparency": [
+        [
+          0.0,
+          0.94
+        ],
+        [
+          0.12,
+          0.1
+        ],
+        [
+          0.64,
+          0.2
+        ],
+        [
+          0.86,
+          0.62
+        ],
+        [
+          1.0,
+          1.0
+        ]
+      ],
+      "beat": "bass_pulse_2"
+    },
+    {
+      "name": "chladni_midair_slate_2",
+      "kind": "mesh",
+      "shape": "cards",
+      "params": {
+        "count": 2,
+        "width": 1.0,
+        "height": 1.0
+      },
+      "material": "SmoothPlastic",
+      "smooth": true,
+      "glow": 0.0,
+      "roughness": 0.4,
+      "texture": "cymatic_chladni_pattern",
+      "surface": 1,
+      "edgeFade": 0.18,
+      "point": [
+        0.95,
+        3.15,
+        -7.96
+      ],
+      "rotate": [
+        -16,
+        -28,
+        -10
+      ],
+      "spin": [
+        0,
+        -18,
+        0
+      ],
+      "at": 0.78,
+      "life": 0.7,
+      "scale": [
+        [
+          0.0,
+          [
+            3.55,
+            3.55,
+            3.55
+          ]
+        ],
+        [
+          0.14,
+          [
+            5.96,
+            5.96,
+            5.96
+          ]
+        ],
+        [
+          0.54,
+          [
+            6.36,
+            6.36,
+            6.36
+          ]
+        ],
+        [
+          1.0,
+          [
+            6.7,
+            6.7,
+            6.7
+          ]
+        ]
+      ],
+      "color": [
+        [
+          0.0,
+          "air_shadow_deep"
+        ],
+        [
+          0.5,
+          "slate_density"
+        ],
+        [
+          1.0,
+          "air_shadow_deep"
+        ]
+      ],
+      "transparency": [
+        [
+          0.0,
+          0.96
+        ],
+        [
+          0.14,
+          0.3
+        ],
+        [
+          0.62,
+          0.44
+        ],
+        [
+          0.86,
+          0.78
+        ],
+        [
+          1.0,
+          1.0
+        ]
+      ],
+      "beat": "bass_pulse_2"
+    },
+    {
+      "name": "bass_lens_pulse_3",
+      "kind": "mesh",
+      "shell": "cymatic_wave_lens",
+      "material": "Glass",
+      "smooth": true,
+      "glow": 0.72,
+      "reflectance": 0.38,
+      "roughness": 0.08,
+      "texture": "acoustic_pressure_ring",
+      "surface": 1,
+      "fresnelFade": 0.38,
+      "tipFade": 0.14,
+      "rootFade": 0.12,
+      "point": [
+        0,
+        2.95,
+        -1.6
+      ],
+      "move": {
+        "from": [
+          0,
+          0,
+          0
+        ],
+        "to": [
+          0,
+          -12.6,
+          0
+        ],
+        "ease": "cubicOut"
+      },
+      "rotate": [
+        90,
+        0,
+        0
+      ],
+      "spin": [
+        0,
+        32,
+        0
+      ],
+      "at": 1.18,
+      "life": 0.96,
+      "scale": [
+        [
+          0.0,
+          [
+            1.65,
+            1.5,
+            1.65
+          ]
+        ],
+        [
+          0.14,
+          [
+            3.05,
+            3.2,
+            3.05
+          ]
+        ],
+        [
+          0.5,
+          [
+            3.9,
+            3.35,
+            3.9
+          ]
+        ],
+        [
+          0.8,
+          [
+            4.45,
+            2.45,
+            4.45
+          ]
+        ],
+        [
+          1.0,
+          [
+            4.85,
+            1.5,
+            4.85
+          ]
+        ]
+      ],
+      "color": [
+        [
+          0.0,
+          "nodal_silver"
+        ],
+        [
+          0.3,
+          "glacier_glass"
+        ],
+        [
+          0.68,
+          "silver_ice"
+        ],
+        [
+          1.0,
+          "slate_density"
+        ]
+      ],
+      "transparency": [
+        [
+          0.0,
+          0.84
+        ],
+        [
+          0.1,
+          0.14
+        ],
+        [
+          0.54,
+          0.24
+        ],
+        [
+          0.8,
+          0.6
+        ],
+        [
+          1.0,
+          1.0
+        ]
+      ],
+      "beat": "bass_pulse_3"
+    },
+    {
+      "name": "bass_lens_density_3",
+      "kind": "mesh",
+      "shell": "cymatic_wave_lens",
+      "material": "SmoothPlastic",
+      "smooth": true,
+      "glow": 0.0,
+      "roughness": 0.36,
+      "texture": "acoustic_pressure_ring",
+      "surface": 1,
+      "fresnelFade": 0.36,
+      "tipFade": 0.16,
+      "rootFade": 0.14,
+      "point": [
+        0,
+        2.95,
+        -1.88
+      ],
+      "move": {
+        "from": [
+          0,
+          0,
+          0
+        ],
+        "to": [
+          0,
+          -12.3,
+          0
+        ],
+        "ease": "cubicOut"
+      },
+      "rotate": [
+        90,
+        0,
+        0
+      ],
+      "spin": [
+        0,
+        26,
+        0
+      ],
+      "at": 1.19,
+      "life": 0.9,
+      "scale": [
+        [
+          0.0,
+          [
+            1.75,
+            1.25,
+            1.75
+          ]
+        ],
+        [
+          0.16,
+          [
+            3.2,
+            2.65,
+            3.2
+          ]
+        ],
+        [
+          0.52,
+          [
+            4.06,
+            2.75,
+            4.06
+          ]
+        ],
+        [
+          1.0,
+          [
+            4.95,
+            1.35,
+            4.95
+          ]
+        ]
+      ],
+      "color": [
+        [
+          0.0,
+          "air_shadow_deep"
+        ],
+        [
+          0.45,
+          "slate_density"
+        ],
+        [
+          1.0,
+          "air_shadow_deep"
+        ]
+      ],
+      "transparency": [
+        [
+          0.0,
+          0.92
+        ],
+        [
+          0.14,
+          0.34
+        ],
+        [
+          0.56,
+          0.46
+        ],
+        [
+          0.84,
+          0.78
+        ],
+        [
+          1.0,
+          1.0
+        ]
+      ],
+      "beat": "bass_pulse_3"
+    },
+    {
+      "name": "chladni_midair_node_3",
+      "kind": "mesh",
+      "shape": "cards",
+      "params": {
+        "count": 2,
+        "width": 1.0,
+        "height": 1.0
+      },
+      "material": "Glass",
+      "smooth": true,
+      "glow": 0.72,
+      "reflectance": 0.36,
+      "roughness": 0.08,
+      "texture": "cymatic_chladni_pattern",
+      "surface": 1,
+      "edgeFade": 0.14,
+      "point": [
+        -0.55,
+        3.2,
+        -11.2
+      ],
+      "rotate": [
+        20,
+        22,
+        14
+      ],
+      "spin": [
+        0,
+        16,
+        0
+      ],
+      "at": 1.24,
+      "life": 0.94,
+      "scale": [
+        [
+          0.0,
+          [
+            3.8,
+            3.8,
+            3.8
+          ]
+        ],
+        [
+          0.12,
+          [
+            6.4,
+            6.4,
+            6.4
+          ]
+        ],
+        [
+          0.28,
+          [
+            6.05,
+            6.05,
+            6.05
+          ]
+        ],
+        [
+          0.48,
+          [
+            6.85,
+            6.85,
+            6.85
+          ]
+        ],
+        [
+          0.72,
+          [
+            7.2,
+            7.2,
+            7.2
+          ]
+        ],
+        [
+          1.0,
+          [
+            7.6,
+            7.6,
+            7.6
+          ]
+        ]
+      ],
+      "color": [
+        [
+          0.0,
+          "glacier_glass"
+        ],
+        [
+          0.16,
+          "silver_ice"
+        ],
+        [
+          0.45,
+          "nodal_silver"
+        ],
+        [
+          0.76,
+          "silver_ice"
+        ],
+        [
+          1.0,
+          "cool_slate_mid"
+        ]
+      ],
+      "transparency": [
+        [
+          0.0,
+          0.94
+        ],
+        [
+          0.12,
+          0.1
+        ],
+        [
+          0.54,
+          0.2
+        ],
+        [
+          0.78,
+          0.56
+        ],
+        [
+          1.0,
+          1.0
+        ]
+      ],
+      "beat": "harmonic_ringdown"
+    },
+    {
+      "name": "chladni_midair_slate_3",
+      "kind": "mesh",
+      "shape": "cards",
+      "params": {
+        "count": 2,
+        "width": 1.0,
+        "height": 1.0
+      },
+      "material": "SmoothPlastic",
+      "smooth": true,
+      "glow": 0.0,
+      "roughness": 0.4,
+      "texture": "cymatic_chladni_pattern",
+      "surface": 1,
+      "edgeFade": 0.18,
+      "point": [
+        -0.55,
+        3.2,
+        -11.38
+      ],
+      "rotate": [
+        20,
+        22,
+        16
+      ],
+      "spin": [
+        0,
+        16,
+        0
+      ],
+      "at": 1.24,
+      "life": 0.9,
+      "scale": [
+        [
+          0.0,
+          [
+            3.95,
+            3.95,
+            3.95
+          ]
+        ],
+        [
+          0.12,
+          [
+            6.56,
+            6.56,
+            6.56
+          ]
+        ],
+        [
+          0.48,
+          [
+            7.02,
+            7.02,
+            7.02
+          ]
+        ],
+        [
+          1.0,
+          [
+            7.78,
+            7.78,
+            7.78
+          ]
+        ]
+      ],
+      "color": [
+        [
+          0.0,
+          "air_shadow_deep"
+        ],
+        [
+          0.5,
+          "slate_density"
+        ],
+        [
+          1.0,
+          "air_shadow_deep"
+        ]
+      ],
+      "transparency": [
+        [
+          0.0,
+          0.96
+        ],
+        [
+          0.12,
+          0.28
+        ],
+        [
+          0.54,
+          0.42
+        ],
+        [
+          0.8,
+          0.74
+        ],
+        [
+          1.0,
+          1.0
+        ]
+      ],
+      "beat": "harmonic_ringdown"
+    },
+    {
+      "name": "floor_cymatic_nodal_plate",
+      "kind": "decal",
+      "texture": "cymatic_chladni_pattern",
+      "point": [
+        0,
+        0.04,
+        -7.8
+      ],
+      "at": 0.32,
+      "life": 1.86,
+      "size": [
+        [
+          0.0,
+          4.6
+        ],
+        [
+          0.12,
+          7.8
+        ],
+        [
+          0.26,
+          7.4
+        ],
+        [
+          0.42,
+          9.8
+        ],
+        [
+          0.58,
+          9.4
+        ],
+        [
+          0.74,
+          11.4
+        ],
+        [
+          1.0,
+          12.2
+        ]
+      ],
+      "color": [
+        [
+          0.0,
+          "slate_density"
+        ],
+        [
+          0.24,
+          "glacier_glass"
+        ],
+        [
+          0.52,
+          "silver_ice"
+        ],
+        [
+          0.78,
+          "glacier_glass"
+        ],
+        [
+          1.0,
+          "slate_density"
+        ]
+      ],
+      "transparency": [
+        [
+          0.0,
+          1.0
+        ],
+        [
+          0.1,
+          0.28
+        ],
+        [
+          0.22,
+          0.5
+        ],
+        [
+          0.34,
+          0.2
+        ],
+        [
+          0.48,
+          0.44
+        ],
+        [
+          0.62,
+          0.16
+        ],
+        [
+          0.82,
+          0.62
+        ],
+        [
+          1.0,
+          1.0
+        ]
+      ],
+      "beat": "bass_pulse_2"
+    },
+    {
+      "name": "floor_victim_pressure_ripple",
+      "kind": "decal",
+      "texture": "acoustic_pressure_ring",
+      "point": [
+        0,
+        0.05,
+        -12.0
+      ],
+      "at": 0.78,
+      "life": 1.4,
+      "size": [
+        [
+          0.0,
+          3.0
+        ],
+        [
+          0.2,
+          6.2
+        ],
+        [
+          0.5,
+          8.8
+        ],
+        [
+          0.8,
+          10.4
+        ],
+        [
+          1.0,
+          11.4
+        ]
+      ],
+      "color": [
+        [
+          0.0,
+          "air_shadow_deep"
+        ],
+        [
+          0.28,
+          "glacier_glass"
+        ],
+        [
+          0.62,
+          "silver_ice"
+        ],
+        [
+          1.0,
+          "slate_density"
+        ]
+      ],
+      "transparency": [
+        [
+          0.0,
+          1.0
+        ],
+        [
+          0.14,
+          0.28
+        ],
+        [
+          0.36,
+          0.48
+        ],
+        [
+          0.54,
+          0.2
+        ],
+        [
+          0.82,
+          0.66
+        ],
+        [
+          1.0,
+          1.0
+        ]
+      ],
+      "beat": "harmonic_ringdown"
+    },
+    {
+      "name": "acoustic_wavefront_light",
+      "kind": "light",
+      "point": [
+        0,
+        3.8,
+        -7.6
+      ],
+      "at": 0.28,
+      "life": 1.84,
+      "color": [
+        [
+          0.0,
+          "glacier_glass"
+        ],
+        [
+          0.35,
+          "silver_ice"
+        ],
+        [
+          0.7,
+          "glacier_glass"
+        ],
+        [
+          1.0,
+          "cool_slate_mid"
+        ]
+      ],
+      "brightness": [
+        [
+          0.0,
+          0.0
+        ],
+        [
+          0.08,
+          1.8
+        ],
+        [
+          0.22,
+          0.6
+        ],
+        [
+          0.32,
+          2.3
+        ],
+        [
+          0.48,
+          0.75
+        ],
+        [
+          0.58,
+          2.7
+        ],
+        [
+          0.82,
+          0.7
+        ],
+        [
+          1.0,
+          0.0
+        ]
+      ],
+      "range": 30,
+      "beat": "bass_pulse_2"
+    },
+    {
+      "name": "victim_acoustic_vibration_highlight",
+      "kind": "highlight",
+      "target": "@victim",
+      "at": 0.42,
+      "life": 1.62,
+      "depthMode": "Occluded",
+      "fill": [
+        [
+          0.0,
+          "air_shadow_deep"
+        ],
+        [
+          0.3,
+          "slate_density"
+        ],
+        [
+          0.65,
+          "glacier_glass"
+        ],
+        [
+          1.0,
+          "air_shadow_deep"
+        ]
+      ],
+      "outline": [
+        [
+          0.0,
+          "glacier_glass"
+        ],
+        [
+          0.28,
+          "silver_ice"
+        ],
+        [
+          0.58,
+          "nodal_silver"
+        ],
+        [
+          1.0,
+          "cool_slate_mid"
+        ]
+      ],
+      "fillTransparency": [
+        [
+          0.0,
+          1.0
+        ],
+        [
+          0.14,
+          0.92
+        ],
+        [
+          0.42,
+          0.9
+        ],
+        [
+          0.68,
+          0.88
+        ],
+        [
+          0.86,
+          0.95
+        ],
+        [
+          1.0,
+          1.0
+        ]
+      ],
+      "outlineTransparency": [
+        [
+          0.0,
+          1.0
+        ],
+        [
+          0.12,
+          0.44
+        ],
+        [
+          0.36,
+          0.58
+        ],
+        [
+          0.58,
+          0.36
+        ],
+        [
+          0.84,
+          0.72
+        ],
+        [
+          1.0,
+          1.0
+        ]
+      ],
+      "beat": "bass_pulse_3"
+    },
+    {
+      "name": "acoustic_bass_fov_thump",
+      "kind": "fov",
+      "at": 0.28,
+      "life": 1.56,
+      "delta": [
+        [
+          0.0,
+          0.0
+        ],
+        [
+          0.05,
+          2.2
+        ],
+        [
+          0.14,
+          -0.5
+        ],
+        [
+          0.26,
+          0.0
+        ],
+        [
+          0.32,
+          2.8
+        ],
+        [
+          0.44,
+          -0.6
+        ],
+        [
+          0.56,
+          0.0
+        ],
+        [
+          0.62,
+          3.4
+        ],
+        [
+          0.76,
+          -0.8
+        ],
+        [
+          1.0,
+          0.0
+        ]
+      ],
+      "beat": "bass_pulse_3"
+    },
+    {
+      "name": "acoustic_pressure_world_lens",
+      "kind": "world",
+      "at": 0.24,
+      "life": 1.92,
+      "exposure": [
+        [
+          0.0,
+          0.0
+        ],
+        [
+          0.1,
+          -0.14
+        ],
+        [
+          0.24,
+          -0.06
+        ],
+        [
+          0.36,
+          -0.18
+        ],
+        [
+          0.5,
+          -0.08
+        ],
+        [
+          0.62,
+          -0.2
+        ],
+        [
+          0.86,
+          -0.06
+        ],
+        [
+          1.0,
+          0.0
+        ]
+      ],
+      "ambient": [
+        [
+          0.0,
+          1.0
+        ],
+        [
+          0.12,
+          0.8
+        ],
+        [
+          0.64,
+          0.76
+        ],
+        [
+          0.88,
+          0.9
+        ],
+        [
+          1.0,
+          1.0
+        ]
+      ],
+      "fogColor": "air_shadow_deep",
+      "fogAmount": [
+        [
+          0.0,
+          0.0
+        ],
+        [
+          0.16,
+          0.04
+        ],
+        [
+          0.62,
+          0.05
+        ],
+        [
+          0.88,
+          0.02
+        ],
+        [
+          1.0,
+          0.0
+        ]
+      ],
+      "beat": "bass_pulse_2"
+    },
+    {
+      "name": "sfx_cymatic_bass_pulse_1",
+      "kind": "sound",
+      "at": 0.28,
+      "sound": "crystal_resonance_pulse",
+      "volume": 0.72,
+      "pitch": [
+        0.64,
+        0.7
+      ],
+      "point": [
+        0,
+        2.8,
+        -3.5
+      ],
+      "beat": "bass_pulse_1"
+    },
+    {
+      "name": "sfx_cymatic_bass_pulse_3",
+      "kind": "sound",
+      "at": 1.18,
+      "sound": "crystal_resonance_pulse",
+      "volume": 0.92,
+      "pitch": [
+        0.54,
+        0.6
+      ],
+      "point": [
+        0,
+        2.9,
+        -10.5
+      ],
+      "beat": "bass_pulse_3"
+    }
+  ]
+}

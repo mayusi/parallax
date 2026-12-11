@@ -1,0 +1,1978 @@
+{
+ "version": 3,
+ "tier": "simple",
+ "mode": "burst",
+ "vfx_category": "curse_debuff",
+ "scale_tier": "medium",
+ "art_style": "sumi_ink",
+ "gameplay_role": "status_debuff",
+ "duration": 2.4,
+ "hits": [
+  0.92,
+  1.52
+ ],
+ "meta": {
+  "visual_read": "Crisp matte cream paper talismans and folded origami cranes swarm out in an asymmetric spiraling midair flock around the target, snap into a suspended geometric paper cage, then singe cleanly into floating ash along vermilion ink edges.",
+  "uniqueness_brief": {
+   "metaphor": "Living Origami Paper-Talisman Flock",
+   "spatial_origin": "asymmetric_midair",
+   "rhythm_mode": "staccato_stop_motion",
+   "value_strategy": "matte_physical",
+   "banned_cliches": [
+    "no_ground_decal",
+    "no_center_shell",
+    "no_neon",
+    "no_magic_ring"
+   ]
+  }
+ },
+ "about": "Living Origami Swarm (Uniqueness Overhaul Original #4 — 2.4s matte physical folded paper flock & burning calligraphic talisman cage, 0% Neon, ZERO ground decals, ZERO center cylinders, ZERO magic rings): 5 flat-faceted matte SmoothPlastic origami_crane_folded shells swoop in asymmetric staccato 12fps S-arcs alongside fluttering matte origami_talisman_paper slips, snap into a suspended 3D geometric calligraphic cage around the target, then singe cleanly inward along vermilion ember edges via origami_burn_edge_fb into drifting charcoal paper ash as the target recoils.",
+ "palette": {
+  "washi_cream": [
+   192,
+   166,
+   120
+  ],
+  "washi_warm": [
+   176,
+   146,
+   102
+  ],
+  "washi_vermilion": [
+   206,
+   38,
+   32
+  ],
+  "sumi_ink": [
+   24,
+   24,
+   27
+  ],
+  "ash_charcoal": [
+   52,
+   48,
+   52
+  ],
+  "singe_vermilion": [
+   232,
+   68,
+   28
+  ],
+  "paper_fill": [
+   234,
+   194,
+   130
+  ]
+ },
+ "points": {
+  "crane_flank_a": [
+   -3.0,
+   3.6,
+   -2.8
+  ],
+  "crane_flank_b": [
+   3.2,
+   4.3,
+   -3.0
+  ],
+  "crane_flank_c": [
+   -3.2,
+   2.4,
+   -5.2
+  ],
+  "crane_flank_d": [
+   3.0,
+   5.0,
+   -6.0
+  ],
+  "crane_flank_e": [
+   -3.4,
+   3.2,
+   -7.4
+  ],
+  "flock_stream_mid": [
+   0.0,
+   3.4,
+   -5.2
+  ],
+  "cage_front_left": [
+   -2.6,
+   3.2,
+   -9.2
+  ],
+  "cage_front_right": [
+   2.7,
+   3.8,
+   -9.5
+  ],
+  "cage_rear_left": [
+   -2.5,
+   2.6,
+   -12.6
+  ],
+  "cage_rear_right": [
+   2.6,
+   4.2,
+   -12.5
+  ],
+  "target_cage_mid": [
+   0.0,
+   3.4,
+   -11.0
+  ],
+  "target_cage_high": [
+   0.0,
+   4.1,
+   -11.0
+  ],
+  "aerial_fill_light": [
+   1.2,
+   6.2,
+   -13.8
+  ]
+ },
+ "beats": {
+  "origami_flock_launch": 0.16,
+  "talisman_cage_snap": 0.85,
+  "vermilion_edge_singe": 1.48,
+  "drifting_paper_ash": 1.98
+ },
+ "booth": {
+  "scene": "bare",
+  "stage": "duel",
+  "targetPos": [
+   0,
+   0,
+   -11
+  ],
+  "sky": "night",
+  "ground": "Basalt",
+  "actorAnim": "cast_thrust",
+  "animTimes": [
+   0.15,
+   0.5,
+   1.55,
+   2.05
+  ],
+  "targetAnim": "shatter_recoil",
+  "targetAnimTimes": [
+   0.85,
+   1.25,
+   1.75,
+   2.15
+  ],
+  "hideMarkers": true,
+  "views": [
+   "hero",
+   "side",
+   "front",
+   "top"
+  ],
+  "motion": {
+   "actor": false,
+   "weapon": false
+  },
+  "viewDefs": {
+   "hero": {
+    "pos": [
+     10.6,
+     5.2,
+     -3.4
+    ],
+    "look": [
+     0.0,
+     3.2,
+     -8.0
+    ],
+    "fov": 48
+   },
+   "side": {
+    "pos": [
+     13.4,
+     4.4,
+     -7.2
+    ],
+    "look": [
+     0.0,
+     3.2,
+     -7.6
+    ],
+    "fov": 48
+   },
+   "front": {
+    "pos": [
+     2.8,
+     4.6,
+     -19.2
+    ],
+    "look": [
+     0.0,
+     3.2,
+     -8.8
+    ],
+    "fov": 48
+   },
+   "top": {
+    "pos": [
+     0.0,
+     17.8,
+     -6.2
+    ],
+    "look": [
+     0.0,
+     2.0,
+     -8.4
+    ],
+    "fov": 50
+   }
+  }
+ },
+ "layers": [
+  {
+   "name": "sfx_paper_flock_flutter",
+   "kind": "sound",
+   "beat": "origami_flock_launch",
+   "at": 0.08,
+   "sound": "origami_paper_flutter_swarm",
+   "volume": 0.78,
+   "pitch": [
+    0.96,
+    1.06
+   ],
+   "point": [
+    0.0,
+    3.5,
+    -5.0
+   ]
+  },
+  {
+   "name": "sfx_talisman_cage_snap",
+   "kind": "sound",
+   "beat": "talisman_cage_snap",
+   "at": 0.62,
+   "sound": "paper_talisman_snap_lock",
+   "volume": 0.88,
+   "pitch": [
+    0.95,
+    1.04
+   ],
+   "point": [
+    0.0,
+    3.4,
+    -11.0
+   ]
+  },
+  {
+   "name": "sfx_talisman_singe_crackle",
+   "kind": "sound",
+   "beat": "vermilion_edge_singe",
+   "at": 1.28,
+   "sound": "paper_singe_ember_crackle",
+   "volume": 0.84,
+   "pitch": [
+    0.94,
+    1.05
+   ],
+   "point": [
+    0.0,
+    3.4,
+    -11.0
+   ]
+  },
+  {
+   "name": "b1_origami_paper_studio_light",
+   "kind": "light",
+   "beat": "origami_flock_launch",
+   "at": 0.28,
+   "life": 1.98,
+   "point": "aerial_fill_light",
+   "color": [
+    [
+     0.0,
+     "paper_fill"
+    ],
+    [
+     0.46,
+     "paper_fill"
+    ],
+    [
+     0.62,
+     "singe_vermilion"
+    ],
+    [
+     0.86,
+     "washi_warm"
+    ],
+    [
+     1.0,
+     "paper_fill"
+    ]
+   ],
+   "brightness": [
+    [
+     0.0,
+     0.3
+    ],
+    [
+     0.18,
+     1.1
+    ],
+    [
+     0.52,
+     1.25
+    ],
+    [
+     0.64,
+     1.65
+    ],
+    [
+     0.86,
+     0.75
+    ],
+    [
+     1.0,
+     0.0
+    ]
+   ],
+   "range": 12.0
+  },
+  {
+   "name": "b1_origami_crane_lead_vermilion",
+   "kind": "mesh",
+   "beat": "origami_flock_launch",
+   "at": 0.04,
+   "life": 1.92,
+   "point": "crane_flank_b",
+   "rotate": [
+    12,
+    22,
+    -24
+   ],
+   "shell": "origami_crane_folded",
+   "smooth": false,
+   "material": "SmoothPlastic",
+   "color": "washi_vermilion",
+   "glow": 0.0,
+   "reflectance": 0.31,
+   "roughness": 0.94,
+   "step": 12,
+   "spin": [
+    -8,
+    -52,
+    14
+   ],
+   "move": [
+    [
+     0.0,
+     [
+      0.0,
+      0.0,
+      0.0
+     ]
+    ],
+    [
+     0.3,
+     [
+      -2.6,
+      -0.8,
+      -4.0
+     ]
+    ],
+    [
+     0.6,
+     [
+      -6.2,
+      -1.1,
+      -7.8
+     ]
+    ],
+    [
+     0.86,
+     [
+      -5.0,
+      -0.2,
+      -10.0
+     ]
+    ],
+    [
+     1.0,
+     [
+      -3.4,
+      1.8,
+      -10.2
+     ]
+    ]
+   ],
+   "scale": [
+    [
+     0.0,
+     [
+      0.4,
+      0.4,
+      0.4
+     ]
+    ],
+    [
+     0.12,
+     [
+      1.26,
+      1.26,
+      1.26
+     ]
+    ],
+    [
+     0.86,
+     [
+      1.18,
+      1.18,
+      1.18
+     ]
+    ],
+    [
+     1.0,
+     [
+      0.45,
+      0.45,
+      0.45
+     ]
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.75
+    ],
+    [
+     0.08,
+     0.0
+    ],
+    [
+     0.86,
+     0.0
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ]
+  },
+  {
+   "name": "b1_origami_crane_cream_arc",
+   "kind": "mesh",
+   "beat": "origami_flock_launch",
+   "at": 0.12,
+   "life": 1.88,
+   "point": "crane_flank_a",
+   "rotate": [
+    -10,
+    -18,
+    22
+   ],
+   "shell": "origami_crane_folded",
+   "smooth": false,
+   "material": "SmoothPlastic",
+   "color": "washi_cream",
+   "glow": 0.0,
+   "reflectance": 0.31,
+   "roughness": 0.94,
+   "step": 12,
+   "spin": [
+    6,
+    44,
+    -12
+   ],
+   "move": [
+    [
+     0.0,
+     [
+      0.0,
+      0.0,
+      0.0
+     ]
+    ],
+    [
+     0.28,
+     [
+      2.4,
+      0.9,
+      -4.0
+     ]
+    ],
+    [
+     0.58,
+     [
+      6.0,
+      1.1,
+      -7.6
+     ]
+    ],
+    [
+     0.85,
+     [
+      4.8,
+      1.6,
+      -9.8
+     ]
+    ],
+    [
+     1.0,
+     [
+      2.6,
+      2.8,
+      -9.4
+     ]
+    ]
+   ],
+   "scale": [
+    [
+     0.0,
+     [
+      0.4,
+      0.4,
+      0.4
+     ]
+    ],
+    [
+     0.12,
+     [
+      1.2,
+      1.2,
+      1.2
+     ]
+    ],
+    [
+     0.86,
+     [
+      1.14,
+      1.14,
+      1.14
+     ]
+    ],
+    [
+     1.0,
+     [
+      0.42,
+      0.42,
+      0.42
+     ]
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.75
+    ],
+    [
+     0.08,
+     0.0
+    ],
+    [
+     0.86,
+     0.0
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ]
+  },
+  {
+   "name": "b1_origami_crane_low_swoop",
+   "kind": "mesh",
+   "beat": "origami_flock_launch",
+   "at": 0.18,
+   "life": 1.76,
+   "point": "crane_flank_c",
+   "rotate": [
+    -14,
+    -26,
+    16
+   ],
+   "shell": "origami_crane_folded",
+   "smooth": false,
+   "material": "SmoothPlastic",
+   "color": "washi_warm",
+   "glow": 0.0,
+   "reflectance": 0.31,
+   "roughness": 0.94,
+   "step": 12,
+   "spin": [
+    8,
+    58,
+    -10
+   ],
+   "move": [
+    [
+     0.0,
+     [
+      0.0,
+      0.0,
+      0.0
+     ]
+    ],
+    [
+     0.32,
+     [
+      3.6,
+      0.4,
+      -3.4
+     ]
+    ],
+    [
+     0.64,
+     [
+      5.8,
+      1.6,
+      -6.8
+     ]
+    ],
+    [
+     1.0,
+     [
+      4.2,
+      3.2,
+      -8.0
+     ]
+    ]
+   ],
+   "scale": [
+    [
+     0.0,
+     [
+      0.35,
+      0.35,
+      0.35
+     ]
+    ],
+    [
+     0.14,
+     [
+      1.1,
+      1.1,
+      1.1
+     ]
+    ],
+    [
+     0.84,
+     [
+      1.04,
+      1.04,
+      1.04
+     ]
+    ],
+    [
+     1.0,
+     [
+      0.36,
+      0.36,
+      0.36
+     ]
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.78
+    ],
+    [
+     0.1,
+     0.0
+    ],
+    [
+     0.85,
+     0.0
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ]
+  },
+  {
+   "name": "b1_origami_crane_high_sentinel",
+   "kind": "mesh",
+   "beat": "origami_flock_launch",
+   "at": 0.26,
+   "life": 1.86,
+   "point": "crane_flank_d",
+   "rotate": [
+    8,
+    16,
+    -18
+   ],
+   "shell": "origami_crane_folded",
+   "smooth": false,
+   "material": "SmoothPlastic",
+   "color": "washi_vermilion",
+   "glow": 0.0,
+   "reflectance": 0.31,
+   "roughness": 0.94,
+   "step": 12,
+   "spin": [
+    -6,
+    -46,
+    10
+   ],
+   "move": [
+    [
+     0.0,
+     [
+      0.0,
+      0.0,
+      0.0
+     ]
+    ],
+    [
+     0.34,
+     [
+      -2.2,
+      0.5,
+      -2.8
+     ]
+    ],
+    [
+     0.68,
+     [
+      -5.8,
+      0.4,
+      -5.0
+     ]
+    ],
+    [
+     1.0,
+     [
+      -4.6,
+      2.2,
+      -6.0
+     ]
+    ]
+   ],
+   "scale": [
+    [
+     0.0,
+     [
+      0.35,
+      0.35,
+      0.35
+     ]
+    ],
+    [
+     0.14,
+     [
+      1.14,
+      1.14,
+      1.14
+     ]
+    ],
+    [
+     0.85,
+     [
+      1.08,
+      1.08,
+      1.08
+     ]
+    ],
+    [
+     1.0,
+     [
+      0.38,
+      0.38,
+      0.38
+     ]
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.78
+    ],
+    [
+     0.1,
+     0.0
+    ],
+    [
+     0.85,
+     0.0
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ]
+  },
+  {
+   "name": "b4_origami_crane_final_soar",
+   "kind": "mesh",
+   "beat": "drifting_paper_ash",
+   "at": 0.44,
+   "life": 1.92,
+   "point": "crane_flank_e",
+   "rotate": [
+    -18,
+    -32,
+    24
+   ],
+   "shell": "origami_crane_folded",
+   "smooth": false,
+   "material": "SmoothPlastic",
+   "color": "washi_cream",
+   "glow": 0.0,
+   "reflectance": 0.31,
+   "roughness": 0.94,
+   "step": 12,
+   "spin": [
+    -12,
+    64,
+    -16
+   ],
+   "move": [
+    [
+     0.0,
+     [
+      0.0,
+      0.0,
+      0.0
+     ]
+    ],
+    [
+     0.34,
+     [
+      1.8,
+      0.6,
+      -3.4
+     ]
+    ],
+    [
+     0.66,
+     [
+      6.0,
+      1.4,
+      -4.2
+     ]
+    ],
+    [
+     0.85,
+     [
+      4.8,
+      3.4,
+      -2.8
+     ]
+    ],
+    [
+     1.0,
+     [
+      3.2,
+      5.2,
+      -1.4
+     ]
+    ]
+   ],
+   "scale": [
+    [
+     0.0,
+     [
+      0.35,
+      0.35,
+      0.35
+     ]
+    ],
+    [
+     0.12,
+     [
+      1.18,
+      1.18,
+      1.18
+     ]
+    ],
+    [
+     0.86,
+     [
+      1.12,
+      1.12,
+      1.12
+     ]
+    ],
+    [
+     1.0,
+     [
+      0.4,
+      0.4,
+      0.4
+     ]
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.78
+    ],
+    [
+     0.1,
+     0.0
+    ],
+    [
+     0.86,
+     0.0
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ]
+  },
+  {
+   "name": "b1_talisman_flock_flutter_sprites",
+   "kind": "sprite",
+   "beat": "origami_flock_launch",
+   "at": 0.24,
+   "count": 14,
+   "point": "flock_stream_mid",
+   "texture": "origami_talisman_paper",
+   "shape": {
+    "type": "Box",
+    "size": [
+     5.2,
+     3.2,
+     6.5
+    ],
+    "style": "Volume"
+   },
+   "lifetime": [
+    0.72,
+    1.04
+   ],
+   "speed": [
+    2.4,
+    5.4
+   ],
+   "direction": "Front",
+   "spread": 32,
+   "drag": 2.4,
+   "acceleration": [
+    0.0,
+    0.6,
+    -5.8
+   ],
+   "size": [
+    [
+     0.0,
+     0.8
+    ],
+    [
+     0.2,
+     1.75
+    ],
+    [
+     0.8,
+     1.65
+    ],
+    [
+     1.0,
+     0.5
+    ]
+   ],
+   "color": [
+    [
+     0.0,
+     "washi_cream"
+    ],
+    [
+     0.7,
+     "washi_warm"
+    ],
+    [
+     1.0,
+     "washi_cream"
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.72
+    ],
+    [
+     0.14,
+     0.04
+    ],
+    [
+     0.82,
+     0.12
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ],
+   "lightEmission": 0.22,
+   "lightInfluence": 0.78,
+   "brightness": 0.95,
+   "rotation": [
+    -35,
+    35
+   ],
+   "rotSpeed": [
+    -75,
+    75
+   ],
+   "groundLift": 0.5
+  },
+  {
+   "name": "b2_talisman_cage_front_left",
+   "kind": "mesh",
+   "beat": "talisman_cage_snap",
+   "at": 0.56,
+   "life": 0.72,
+   "point": "cage_front_left",
+   "rotate": [
+    12,
+    24,
+    -16
+   ],
+   "shape": "cards",
+   "params": {
+    "count": 1,
+    "width": 4.2,
+    "height": 4.4
+   },
+   "material": "SmoothPlastic",
+   "texture": "origami_talisman_paper",
+   "surface": 1,
+   "color": "washi_cream",
+   "glow": 0.12,
+   "roughness": 0.92,
+   "step": 12,
+   "spin": [
+    0,
+    8,
+    6
+   ],
+   "move": [
+    [
+     0.0,
+     [
+      -1.6,
+      1.1,
+      2.4
+     ]
+    ],
+    [
+     0.18,
+     [
+      0.0,
+      0.0,
+      0.0
+     ]
+    ],
+    [
+     1.0,
+     [
+      0.0,
+      0.16,
+      0.0
+     ]
+    ]
+   ],
+   "scale": [
+    [
+     0.0,
+     [
+      0.3,
+      0.3,
+      0.3
+     ]
+    ],
+    [
+     0.16,
+     [
+      1.0,
+      1.0,
+      1.0
+     ]
+    ],
+    [
+     1.0,
+     [
+      1.0,
+      1.0,
+      1.0
+     ]
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.85
+    ],
+    [
+     0.12,
+     0.0
+    ],
+    [
+     0.94,
+     0.0
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ]
+  },
+  {
+   "name": "b2_talisman_cage_front_right",
+   "kind": "mesh",
+   "beat": "talisman_cage_snap",
+   "at": 0.62,
+   "life": 0.7,
+   "point": "cage_front_right",
+   "rotate": [
+    -10,
+    -26,
+    18
+   ],
+   "shape": "cards",
+   "params": {
+    "count": 1,
+    "width": 4.2,
+    "height": 4.4
+   },
+   "material": "SmoothPlastic",
+   "texture": "origami_talisman_paper",
+   "surface": 1,
+   "color": "washi_cream",
+   "glow": 0.12,
+   "roughness": 0.92,
+   "step": 12,
+   "spin": [
+    0,
+    -10,
+    -6
+   ],
+   "move": [
+    [
+     0.0,
+     [
+      1.8,
+      0.9,
+      2.2
+     ]
+    ],
+    [
+     0.18,
+     [
+      0.0,
+      0.0,
+      0.0
+     ]
+    ],
+    [
+     1.0,
+     [
+      0.0,
+      -0.14,
+      0.0
+     ]
+    ]
+   ],
+   "scale": [
+    [
+     0.0,
+     [
+      0.3,
+      0.3,
+      0.3
+     ]
+    ],
+    [
+     0.16,
+     [
+      1.0,
+      1.0,
+      1.0
+     ]
+    ],
+    [
+     1.0,
+     [
+      1.0,
+      1.0,
+      1.0
+     ]
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.85
+    ],
+    [
+     0.12,
+     0.0
+    ],
+    [
+     0.94,
+     0.0
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ]
+  },
+  {
+   "name": "b2_talisman_cage_rear_left",
+   "kind": "mesh",
+   "beat": "talisman_cage_snap",
+   "at": 0.68,
+   "life": 0.68,
+   "point": "cage_rear_left",
+   "rotate": [
+    14,
+    16,
+    15
+   ],
+   "shape": "cards",
+   "params": {
+    "count": 1,
+    "width": 4.2,
+    "height": 4.4
+   },
+   "material": "SmoothPlastic",
+   "texture": "origami_talisman_paper",
+   "surface": 1,
+   "color": "washi_warm",
+   "glow": 0.12,
+   "roughness": 0.92,
+   "step": 12,
+   "spin": [
+    0,
+    10,
+    -6
+   ],
+   "move": [
+    [
+     0.0,
+     [
+      -1.4,
+      -0.8,
+      1.8
+     ]
+    ],
+    [
+     0.18,
+     [
+      0.0,
+      0.0,
+      0.0
+     ]
+    ],
+    [
+     1.0,
+     [
+      0.0,
+      0.18,
+      0.0
+     ]
+    ]
+   ],
+   "scale": [
+    [
+     0.0,
+     [
+      0.3,
+      0.3,
+      0.3
+     ]
+    ],
+    [
+     0.16,
+     [
+      1.0,
+      1.0,
+      1.0
+     ]
+    ],
+    [
+     1.0,
+     [
+      1.0,
+      1.0,
+      1.0
+     ]
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.85
+    ],
+    [
+     0.12,
+     0.0
+    ],
+    [
+     0.94,
+     0.0
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ]
+  },
+  {
+   "name": "b2_talisman_cage_rear_right",
+   "kind": "mesh",
+   "beat": "talisman_cage_snap",
+   "at": 0.74,
+   "life": 0.66,
+   "point": "cage_rear_right",
+   "rotate": [
+    -14,
+    28,
+    -18
+   ],
+   "shape": "cards",
+   "params": {
+    "count": 1,
+    "width": 4.2,
+    "height": 4.4
+   },
+   "material": "SmoothPlastic",
+   "texture": "origami_talisman_paper",
+   "surface": 1,
+   "color": "washi_cream",
+   "glow": 0.12,
+   "roughness": 0.92,
+   "step": 12,
+   "spin": [
+    0,
+    -8,
+    8
+   ],
+   "move": [
+    [
+     0.0,
+     [
+      1.6,
+      1.2,
+      1.6
+     ]
+    ],
+    [
+     0.18,
+     [
+      0.0,
+      0.0,
+      0.0
+     ]
+    ],
+    [
+     1.0,
+     [
+      0.0,
+      -0.12,
+      0.0
+     ]
+    ]
+   ],
+   "scale": [
+    [
+     0.0,
+     [
+      0.3,
+      0.3,
+      0.3
+     ]
+    ],
+    [
+     0.16,
+     [
+      1.0,
+      1.0,
+      1.0
+     ]
+    ],
+    [
+     1.0,
+     [
+      1.0,
+      1.0,
+      1.0
+     ]
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.85
+    ],
+    [
+     0.12,
+     0.0
+    ],
+    [
+     0.94,
+     0.0
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ]
+  },
+  {
+   "name": "b3_talisman_burn_front_left",
+   "kind": "mesh",
+   "beat": "vermilion_edge_singe",
+   "at": 1.24,
+   "life": 0.76,
+   "point": "cage_front_left",
+   "rotate": [
+    12,
+    30,
+    -12
+   ],
+   "shape": "cards",
+   "params": {
+    "count": 1,
+    "width": 4.2,
+    "height": 4.4
+   },
+   "material": "SmoothPlastic",
+   "texture": "origami_burn_edge_fb",
+   "surface": 1,
+   "flipbook": {
+    "layout": "4x4",
+    "mode": "OneShot",
+    "over": [
+     0.02,
+     0.96
+    ]
+   },
+   "color": "washi_cream",
+   "glow": 0.42,
+   "roughness": 0.88,
+   "step": 12,
+   "move": [
+    [
+     0.0,
+     [
+      0.0,
+      0.16,
+      0.0
+     ]
+    ],
+    [
+     1.0,
+     [
+      -0.2,
+      0.75,
+      0.1
+     ]
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.0
+    ],
+    [
+     0.86,
+     0.05
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ]
+  },
+  {
+   "name": "b3_talisman_burn_front_right",
+   "kind": "mesh",
+   "beat": "vermilion_edge_singe",
+   "at": 1.28,
+   "life": 0.76,
+   "point": "cage_front_right",
+   "rotate": [
+    -10,
+    -32,
+    14
+   ],
+   "shape": "cards",
+   "params": {
+    "count": 1,
+    "width": 4.2,
+    "height": 4.4
+   },
+   "material": "SmoothPlastic",
+   "texture": "origami_burn_edge_fb",
+   "surface": 1,
+   "flipbook": {
+    "layout": "4x4",
+    "mode": "OneShot",
+    "over": [
+     0.02,
+     0.96
+    ]
+   },
+   "color": "washi_cream",
+   "glow": 0.42,
+   "roughness": 0.88,
+   "step": 12,
+   "move": [
+    [
+     0.0,
+     [
+      0.0,
+      -0.14,
+      0.0
+     ]
+    ],
+    [
+     1.0,
+     [
+      0.22,
+      0.55,
+      0.12
+     ]
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.0
+    ],
+    [
+     0.86,
+     0.05
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ]
+  },
+  {
+   "name": "b3_talisman_burn_rear_left",
+   "kind": "mesh",
+   "beat": "vermilion_edge_singe",
+   "at": 1.32,
+   "life": 0.76,
+   "point": "cage_rear_left",
+   "rotate": [
+    14,
+    22,
+    12
+   ],
+   "shape": "cards",
+   "params": {
+    "count": 1,
+    "width": 4.2,
+    "height": 4.4
+   },
+   "material": "SmoothPlastic",
+   "texture": "origami_burn_edge_fb",
+   "surface": 1,
+   "flipbook": {
+    "layout": "4x4",
+    "mode": "OneShot",
+    "over": [
+     0.02,
+     0.96
+    ]
+   },
+   "color": "washi_warm",
+   "glow": 0.42,
+   "roughness": 0.88,
+   "step": 12,
+   "move": [
+    [
+     0.0,
+     [
+      0.0,
+      0.18,
+      0.0
+     ]
+    ],
+    [
+     1.0,
+     [
+      -0.25,
+      0.85,
+      -0.15
+     ]
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.0
+    ],
+    [
+     0.86,
+     0.05
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ]
+  },
+  {
+   "name": "b3_talisman_burn_rear_right",
+   "kind": "mesh",
+   "beat": "vermilion_edge_singe",
+   "at": 1.36,
+   "life": 0.76,
+   "point": "cage_rear_right",
+   "rotate": [
+    -14,
+    22,
+    -12
+   ],
+   "shape": "cards",
+   "params": {
+    "count": 1,
+    "width": 4.2,
+    "height": 4.4
+   },
+   "material": "SmoothPlastic",
+   "texture": "origami_burn_edge_fb",
+   "surface": 1,
+   "flipbook": {
+    "layout": "4x4",
+    "mode": "OneShot",
+    "over": [
+     0.02,
+     0.96
+    ]
+   },
+   "color": "washi_cream",
+   "glow": 0.42,
+   "roughness": 0.88,
+   "step": 12,
+   "move": [
+    [
+     0.0,
+     [
+      0.0,
+      -0.12,
+      0.0
+     ]
+    ],
+    [
+     1.0,
+     [
+      0.24,
+      0.65,
+      -0.15
+     ]
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.0
+    ],
+    [
+     0.86,
+     0.05
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ]
+  },
+  {
+   "name": "b3_burning_talisman_swarm_sprites",
+   "kind": "sprite",
+   "beat": "vermilion_edge_singe",
+   "at": 1.24,
+   "count": 12,
+   "point": "target_cage_mid",
+   "texture": "origami_burn_edge_fb",
+   "flipbook": {
+    "layout": "4x4",
+    "mode": "OneShot",
+    "fps": 18
+   },
+   "shape": {
+    "type": "Cylinder",
+    "size": [
+     5.8,
+     3.4,
+     5.8
+    ],
+    "style": "Surface"
+   },
+   "lifetime": [
+    0.66,
+    0.88
+   ],
+   "speed": [
+    1.2,
+    2.8
+   ],
+   "drag": 2.8,
+   "spread": 140,
+   "acceleration": [
+    0.2,
+    1.4,
+    -0.1
+   ],
+   "size": [
+    [
+     0.0,
+     1.6
+    ],
+    [
+     0.2,
+     2.5
+    ],
+    [
+     0.82,
+     2.4
+    ],
+    [
+     1.0,
+     1.6
+    ]
+   ],
+   "color": [
+    [
+     0.0,
+     "washi_cream"
+    ],
+    [
+     0.55,
+     "singe_vermilion"
+    ],
+    [
+     1.0,
+     "ash_charcoal"
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.35
+    ],
+    [
+     0.12,
+     0.02
+    ],
+    [
+     0.82,
+     0.18
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ],
+   "lightEmission": 0.36,
+   "lightInfluence": 0.64,
+   "brightness": 1.05,
+   "rotation": [
+    -35,
+    35
+   ],
+   "rotSpeed": [
+    -65,
+    65
+   ],
+   "groundLift": 0.5
+  },
+  {
+   "name": "b3_vermilion_singe_ash_flurry",
+   "kind": "sprite",
+   "beat": "vermilion_edge_singe",
+   "at": 1.32,
+   "count": 24,
+   "point": "target_cage_mid",
+   "texture": "heal_petal_leaf",
+   "shape": {
+    "type": "Cylinder",
+    "size": [
+     5.8,
+     2.8,
+     5.8
+    ],
+    "style": "Surface"
+   },
+   "lifetime": [
+    0.66,
+    0.98
+   ],
+   "speed": [
+    1.2,
+    3.6
+   ],
+   "drag": 2.6,
+   "spread": 145,
+   "acceleration": [
+    0.45,
+    1.75,
+    -0.25
+   ],
+   "size": [
+    [
+     0.0,
+     0.18
+    ],
+    [
+     0.25,
+     0.38
+    ],
+    [
+     0.8,
+     0.26
+    ],
+    [
+     1.0,
+     0.04
+    ]
+   ],
+   "color": [
+    [
+     0.0,
+     "singe_vermilion"
+    ],
+    [
+     0.32,
+     "ash_charcoal"
+    ],
+    [
+     1.0,
+     "sumi_ink"
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.3
+    ],
+    [
+     0.14,
+     0.04
+    ],
+    [
+     0.78,
+     0.3
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ],
+   "lightEmission": 0.14,
+   "lightInfluence": 0.86,
+   "brightness": 1.04,
+   "rotation": [
+    -180,
+    180
+   ],
+   "rotSpeed": [
+    -210,
+    210
+   ],
+   "groundLift": 0.5
+  },
+  {
+   "name": "b4_drifting_charcoal_ash",
+   "kind": "sprite",
+   "beat": "drifting_paper_ash",
+   "at": 1.66,
+   "count": 18,
+   "point": "target_cage_high",
+   "texture": "heal_petal_leaf",
+   "shape": {
+    "type": "Cylinder",
+    "size": [
+     6.2,
+     2.4,
+     6.2
+    ],
+    "style": "Volume"
+   },
+   "lifetime": [
+    0.48,
+    0.68
+   ],
+   "speed": [
+    0.8,
+    2.4
+   ],
+   "drag": 2.4,
+   "spread": 130,
+   "acceleration": [
+    0.55,
+    1.95,
+    -0.3
+   ],
+   "size": [
+    [
+     0.0,
+     0.16
+    ],
+    [
+     0.3,
+     0.32
+    ],
+    [
+     0.82,
+     0.2
+    ],
+    [
+     1.0,
+     0.03
+    ]
+   ],
+   "color": [
+    [
+     0.0,
+     "ash_charcoal"
+    ],
+    [
+     0.55,
+     "sumi_ink"
+    ],
+    [
+     1.0,
+     "sumi_ink"
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.4
+    ],
+    [
+     0.16,
+     0.1
+    ],
+    [
+     0.78,
+     0.42
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ],
+   "lightEmission": 0.04,
+   "lightInfluence": 0.96,
+   "brightness": 0.95,
+   "rotation": [
+    -180,
+    180
+   ],
+   "rotSpeed": [
+    -160,
+    160
+   ],
+   "groundLift": 0.6
+  }
+ ]
+}

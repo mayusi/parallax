@@ -1,0 +1,1339 @@
+{
+ "version": 3,
+ "tier": "simple",
+ "mode": "burst",
+ "meta": {
+  "visual_read": "Ambient light and debris are violently sucked inward into a stark pitch-black void singularity, holding in eerie darkened silence before snapping outward in a razor-sharp monochrome shock-cut.",
+  "uniqueness_brief": {
+   "metaphor": "Silent Gravitational Singularity Implosion",
+   "spatial_origin": "inward_implosion",
+   "rhythm_mode": "freeze_and_snap",
+   "value_strategy": "negative_space_void",
+   "banned_cliches": [
+    "no_ground_decal",
+    "no_radial_explosion",
+    "no_magic_ring"
+   ]
+  }
+ },
+ "vfx_category": "spatial_fold",
+ "scale_tier": "medium",
+ "art_style": "anime_sakuga",
+ "gameplay_role": "tactical_breach",
+ "duration": 2.3,
+ "hits": [
+  0.42,
+  1.5
+ ],
+ "about": "Silent Void Implosion (Uniqueness Overhaul \u2014 Original #2: Pitch-Black Negative-Space Gravity Collapse, 18 stark layers, 0% Neon, ZERO ground decals / magic rings / radial explosions): Dual-fighter duel stage with booth.targetAnim='void_pull' dragging target inward toward a midair pitch-black SmoothPlastic singularity (#020205, glow:0, roughness:0.98) rimmed with razor-white outline and contracting void_singularity_horizon Einstein lensing arches, void_suction_dust_fb inward collapse, world ambient eclipse, 1-2f bw_ink monochrome shock-cut, and clean vacuum snap-shut.",
+ "palette": {
+  "void_black": [
+   2,
+   2,
+   5
+  ],
+  "void_obsidian": [
+   12,
+   10,
+   22
+  ],
+  "uv_fringe": [
+   109,
+   40,
+   217
+  ],
+  "uv_violet_bright": [
+   148,
+   86,
+   248
+  ],
+  "slate_ash": [
+   132,
+   128,
+   152
+  ],
+  "horizon_silver": [
+   136,
+   120,
+   218
+  ],
+  "horizon_white": [
+   244,
+   246,
+   255
+  ]
+ },
+ "points": {
+  "singularity": [
+   0.0,
+   3.2,
+   -5.8
+  ],
+  "singularity_light": [
+   0.0,
+   4.0,
+   -5.8
+  ],
+  "target_torso": [
+   0.0,
+   2.8,
+   -10.2
+  ],
+  "sky_drain": [
+   -1.8,
+   8.6,
+   -5.2
+  ],
+  "snap_left": [
+   -7.4,
+   3.2,
+   -5.8
+  ],
+  "snap_right": [
+   7.4,
+   3.2,
+   -5.8
+  ]
+ },
+ "beats": {
+  "inward_suction": 0.36,
+  "silent_compression_freeze": 1.12,
+  "monochrome_shock_cut": 1.54,
+  "vacuum_snap_shut": 1.92
+ },
+ "booth": {
+  "scene": "bare",
+  "stage": "duel",
+  "targetPos": [
+   0,
+   0,
+   -11
+  ],
+  "actorAnim": "cast_thrust",
+  "animTimes": [
+   0.15,
+   0.45,
+   1.55,
+   2.05
+  ],
+  "targetAnim": "void_pull",
+  "targetAnimTimes": [
+   0.2,
+   0.85,
+   1.55,
+   2.05
+  ],
+  "sky": "night",
+  "ground": "Basalt",
+  "hideMarkers": true,
+  "views": [
+   "hero",
+   "side",
+   "front",
+   "top"
+  ],
+  "motion": {
+   "actor": false,
+   "weapon": false
+  },
+  "viewDefs": {
+   "hero": {
+    "pos": [
+     11.0,
+     5.2,
+     -1.6
+    ],
+    "look": [
+     0.0,
+     2.8,
+     -5.8
+    ],
+    "fov": 48
+   },
+   "side": {
+    "pos": [
+     12.4,
+     3.8,
+     -5.8
+    ],
+    "look": [
+     0.0,
+     2.8,
+     -5.8
+    ],
+    "fov": 48
+   },
+   "front": {
+    "pos": [
+     2.2,
+     4.0,
+     -14.8
+    ],
+    "look": [
+     0.0,
+     2.8,
+     -5.8
+    ],
+    "fov": 48
+   },
+   "top": {
+    "pos": [
+     0.0,
+     17.6,
+     -5.8
+    ],
+    "look": [
+     0.0,
+     2.4,
+     -5.8
+    ],
+    "fov": 50
+   }
+  }
+ },
+ "layers": [
+  {
+   "name": "sfx_void_inward_suction",
+   "kind": "sound",
+   "beat": "inward_suction",
+   "at": 0.06,
+   "sound": "void_gravity_inhale",
+   "volume": 1.05,
+   "pitch": [
+    0.82,
+    0.92
+   ],
+   "point": "singularity"
+  },
+  {
+   "name": "sfx_void_silence_hold",
+   "kind": "sound",
+   "beat": "silent_compression_freeze",
+   "at": 0.86,
+   "sound": "void_sub_hum",
+   "volume": 0.55,
+   "pitch": [
+    0.68,
+    0.74
+   ],
+   "point": "singularity"
+  },
+  {
+   "name": "sfx_void_monochrome_snap",
+   "kind": "sound",
+   "beat": "monochrome_shock_cut",
+   "at": 1.48,
+   "sound": "void_vacuum_snap_cut",
+   "volume": 1.35,
+   "pitch": [
+    1.05,
+    1.15
+   ],
+   "point": "singularity"
+  },
+  {
+   "name": "b1_void_ambient_eclipse",
+   "kind": "world",
+   "beat": "inward_suction",
+   "at": 0.08,
+   "life": 2.1,
+   "exposure": [
+    [
+     0.0,
+     0.0
+    ],
+    [
+     0.34,
+     -0.14
+    ],
+    [
+     0.66,
+     -0.22
+    ],
+    [
+     0.74,
+     0.04
+    ],
+    [
+     1.0,
+     0.0
+    ]
+   ],
+   "sun": [
+    [
+     0.0,
+     1.0
+    ],
+    [
+     0.34,
+     0.42
+    ],
+    [
+     0.66,
+     0.28
+    ],
+    [
+     0.76,
+     0.88
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ]
+  },
+  {
+   "name": "b1_void_pitch_black_core",
+   "kind": "mesh",
+   "beat": "inward_suction",
+   "at": 0.04,
+   "life": 2.18,
+   "point": "singularity",
+   "shape": "sphere",
+   "material": "SmoothPlastic",
+   "glow": 0,
+   "roughness": 0.98,
+   "toon": true,
+   "outline": "horizon_silver",
+   "outlineWidth": 0.048,
+   "color": "void_black",
+   "scale": [
+    [
+     0.0,
+     [
+      0.22,
+      0.22,
+      0.22
+     ]
+    ],
+    [
+     0.24,
+     [
+      1.85,
+      1.85,
+      1.85
+     ]
+    ],
+    [
+     0.38,
+     [
+      2.1,
+      2.1,
+      2.1
+     ]
+    ],
+    [
+     0.44,
+     [
+      1.55,
+      1.55,
+      1.55
+     ]
+    ],
+    [
+     0.54,
+     [
+      1.44,
+      1.44,
+      1.44
+     ]
+    ],
+    [
+     0.64,
+     [
+      1.52,
+      1.52,
+      1.52
+     ]
+    ],
+    [
+     0.68,
+     [
+      1.18,
+      1.18,
+      1.18
+     ]
+    ],
+    [
+     0.74,
+     [
+      1.62,
+      1.62,
+      1.62
+     ]
+    ],
+    [
+     0.86,
+     [
+      0.42,
+      0.42,
+      0.42
+     ]
+    ],
+    [
+     1.0,
+     [
+      0.04,
+      0.04,
+      0.04
+     ]
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.35
+    ],
+    [
+     0.06,
+     0.0
+    ],
+    [
+     0.92,
+     0.0
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ]
+  },
+  {
+   "name": "b1_void_accretion_horizon_primary",
+   "kind": "mesh",
+   "beat": "inward_suction",
+   "at": 0.06,
+   "life": 2.1,
+   "point": "singularity",
+   "rotate": [
+    12.0,
+    0.0,
+    -14.0
+   ],
+   "shell": "void_singularity_horizon",
+   "shape": "disc",
+   "material": "ForceField",
+   "texture": "void_accretion_streak",
+   "surface": 1,
+   "uvScroll": [
+    -2.6,
+    0.0
+   ],
+   "tipFade": 0.2,
+   "rootFade": 0.14,
+   "fresnelFade": 0.24,
+   "spin": [
+    0.0,
+    -110.0,
+    0.0
+   ],
+   "color": [
+    [
+     0.0,
+     "uv_fringe"
+    ],
+    [
+     0.28,
+     "horizon_silver"
+    ],
+    [
+     0.68,
+     "horizon_silver"
+    ],
+    [
+     0.84,
+     "uv_fringe"
+    ],
+    [
+     1.0,
+     "void_obsidian"
+    ]
+   ],
+   "scale": [
+    [
+     0.0,
+     [
+      3.8,
+      2.6,
+      3.8
+     ]
+    ],
+    [
+     0.38,
+     [
+      2.15,
+      1.65,
+      2.15
+     ]
+    ],
+    [
+     0.66,
+     [
+      1.62,
+      1.32,
+      1.62
+     ]
+    ],
+    [
+     0.72,
+     [
+      2.45,
+      1.55,
+      2.45
+     ]
+    ],
+    [
+     0.88,
+     [
+      0.65,
+      0.55,
+      0.65
+     ]
+    ],
+    [
+     1.0,
+     [
+      0.12,
+      0.1,
+      0.12
+     ]
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.58
+    ],
+    [
+     0.1,
+     0.3
+    ],
+    [
+     0.66,
+     0.48
+    ],
+    [
+     0.78,
+     0.42
+    ],
+    [
+     0.92,
+     0.76
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ]
+  },
+  {
+   "name": "b1_void_accretion_horizon_uv",
+   "kind": "mesh",
+   "beat": "inward_suction",
+   "at": 0.1,
+   "life": 2.02,
+   "point": "singularity",
+   "rotate": [
+    -20.0,
+    48.0,
+    22.0
+   ],
+   "shell": "void_singularity_horizon",
+   "shape": "disc",
+   "material": "ForceField",
+   "texture": "void_accretion_streak",
+   "surface": 1,
+   "uvScroll": [
+    2.0,
+    0.0
+   ],
+   "tipFade": 0.22,
+   "rootFade": 0.18,
+   "fresnelFade": 0.28,
+   "spin": [
+    0.0,
+    82.0,
+    0.0
+   ],
+   "color": [
+    [
+     0.0,
+     "uv_fringe"
+    ],
+    [
+     0.5,
+     "uv_fringe"
+    ],
+    [
+     0.76,
+     "uv_violet_bright"
+    ],
+    [
+     1.0,
+     "void_obsidian"
+    ]
+   ],
+   "scale": [
+    [
+     0.0,
+     [
+      4.2,
+      2.9,
+      4.2
+     ]
+    ],
+    [
+     0.38,
+     [
+      2.35,
+      1.8,
+      2.35
+     ]
+    ],
+    [
+     0.68,
+     [
+      1.78,
+      1.44,
+      1.78
+     ]
+    ],
+    [
+     0.74,
+     [
+      2.6,
+      1.65,
+      2.6
+     ]
+    ],
+    [
+     0.9,
+     [
+      0.7,
+      0.55,
+      0.7
+     ]
+    ],
+    [
+     1.0,
+     [
+      0.14,
+      0.12,
+      0.14
+     ]
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.68
+    ],
+    [
+     0.14,
+     0.38
+    ],
+    [
+     0.68,
+     0.44
+    ],
+    [
+     0.82,
+     0.56
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ]
+  },
+  {
+   "name": "b2_void_gravity_lens_glass",
+   "kind": "mesh",
+   "beat": "silent_compression_freeze",
+   "at": 0.42,
+   "life": 1.2,
+   "point": "singularity",
+   "shape": "sphere",
+   "material": "Glass",
+   "color": "void_obsidian",
+   "scale": [
+    [
+     0.0,
+     [
+      3.4,
+      3.4,
+      3.4
+     ]
+    ],
+    [
+     0.35,
+     [
+      2.3,
+      2.3,
+      2.3
+     ]
+    ],
+    [
+     0.82,
+     [
+      2.02,
+      2.02,
+      2.02
+     ]
+    ],
+    [
+     0.92,
+     [
+      2.6,
+      2.6,
+      2.6
+     ]
+    ],
+    [
+     1.0,
+     [
+      0.4,
+      0.4,
+      0.4
+     ]
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.98
+    ],
+    [
+     0.24,
+     0.88
+    ],
+    [
+     0.8,
+     0.86
+    ],
+    [
+     0.92,
+     0.94
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ]
+  },
+  {
+   "name": "b1_void_suction_dust_spiral",
+   "kind": "sprite",
+   "beat": "inward_suction",
+   "at": 0.05,
+   "count": 2,
+   "point": "singularity",
+   "orientation": "FacingCamera",
+   "texture": "void_suction_dust_fb",
+   "flipbook": {
+    "layout": "4x4",
+    "mode": "OneShot",
+    "fps": 18
+   },
+   "lifetime": [
+    0.84,
+    0.9
+   ],
+   "speed": [
+    0.0,
+    0.1
+   ],
+   "size": [
+    [
+     0.0,
+     14.5
+    ],
+    [
+     0.55,
+     8.2
+    ],
+    [
+     1.0,
+     1.6
+    ]
+   ],
+   "color": [
+    [
+     0.0,
+     "uv_violet_bright"
+    ],
+    [
+     0.45,
+     "horizon_silver"
+    ],
+    [
+     0.85,
+     "uv_fringe"
+    ],
+    [
+     1.0,
+     "void_black"
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.3
+    ],
+    [
+     0.16,
+     0.04
+    ],
+    [
+     0.82,
+     0.12
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ],
+   "lightEmission": 0.62,
+   "brightness": 1.12,
+   "rotation": [
+    -25,
+    25
+   ]
+  },
+  {
+   "name": "b1_void_suction_dust_second_wave",
+   "kind": "sprite",
+   "beat": "inward_suction",
+   "at": 0.42,
+   "count": 2,
+   "point": "singularity",
+   "orientation": "FacingCamera",
+   "texture": "void_suction_dust_fb",
+   "flipbook": {
+    "layout": "4x4",
+    "mode": "OneShot",
+    "fps": 18
+   },
+   "lifetime": [
+    0.84,
+    0.9
+   ],
+   "speed": [
+    0.0,
+    0.1
+   ],
+   "size": [
+    [
+     0.0,
+     12.2
+    ],
+    [
+     0.55,
+     6.4
+    ],
+    [
+     1.0,
+     1.2
+    ]
+   ],
+   "color": [
+    [
+     0.0,
+     "horizon_silver"
+    ],
+    [
+     0.5,
+     "uv_violet_bright"
+    ],
+    [
+     1.0,
+     "void_black"
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.35
+    ],
+    [
+     0.18,
+     0.06
+    ],
+    [
+     0.82,
+     0.16
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ],
+   "lightEmission": 0.6,
+   "brightness": 1.1,
+   "rotation": [
+    60,
+    110
+   ]
+  },
+  {
+   "name": "b1_void_pull_stream_target",
+   "kind": "beam",
+   "beat": "inward_suction",
+   "at": 0.16,
+   "life": 1.32,
+   "from": "target_torso",
+   "to": "singularity",
+   "copies": 2,
+   "jitter": 0.24,
+   "curve": [
+    1.5,
+    -1.1
+   ],
+   "segments": 14,
+   "texture": "void_accretion_streak",
+   "textureSpeed": 3.8,
+   "width": [
+    [
+     0.0,
+     0.1
+    ],
+    [
+     0.22,
+     0.56
+    ],
+    [
+     0.78,
+     0.34
+    ],
+    [
+     1.0,
+     0.0
+    ]
+   ],
+   "taper": [
+    0.42,
+    0.06
+   ],
+   "color": "uv_violet_bright",
+   "fade": [
+    [
+     0.0,
+     0.25
+    ],
+    [
+     0.16,
+     0.04
+    ],
+    [
+     0.82,
+     0.18
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ],
+   "lightEmission": 0.78,
+   "brightness": 1.22
+  },
+  {
+   "name": "b1_void_pull_stream_upper",
+   "kind": "beam",
+   "beat": "inward_suction",
+   "at": 0.2,
+   "life": 1.26,
+   "from": "sky_drain",
+   "to": "singularity",
+   "copies": 2,
+   "jitter": 0.2,
+   "curve": [
+    -1.2,
+    0.9
+   ],
+   "segments": 12,
+   "texture": "void_accretion_streak",
+   "textureSpeed": 3.5,
+   "width": [
+    [
+     0.0,
+     0.08
+    ],
+    [
+     0.24,
+     0.42
+    ],
+    [
+     0.78,
+     0.22
+    ],
+    [
+     1.0,
+     0.0
+    ]
+   ],
+   "taper": [
+    0.38,
+    0.05
+   ],
+   "color": "uv_fringe",
+   "fade": [
+    [
+     0.0,
+     0.3
+    ],
+    [
+     0.18,
+     0.08
+    ],
+    [
+     0.8,
+     0.24
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ],
+   "lightEmission": 0.75,
+   "brightness": 1.18
+  },
+  {
+   "name": "b2_void_gravity_fov_pull",
+   "kind": "fov",
+   "beat": "silent_compression_freeze",
+   "at": 0.16,
+   "life": 1.72,
+   "delta": [
+    [
+     0.0,
+     0.0
+    ],
+    [
+     0.42,
+     -3.2
+    ],
+    [
+     0.76,
+     -4.0
+    ],
+    [
+     0.82,
+     2.4
+    ],
+    [
+     1.0,
+     0.0
+    ]
+   ]
+  },
+  {
+   "name": "b2_void_uv_horizon_light",
+   "kind": "light",
+   "beat": "silent_compression_freeze",
+   "at": 0.14,
+   "life": 1.56,
+   "point": "singularity_light",
+   "color": [
+    [
+     0.0,
+     "uv_fringe"
+    ],
+    [
+     0.52,
+     "uv_fringe"
+    ],
+    [
+     0.84,
+     "uv_fringe"
+    ],
+    [
+     1.0,
+     "void_black"
+    ]
+   ],
+   "brightness": [
+    [
+     0.0,
+     0.0
+    ],
+    [
+     0.26,
+     2.1
+    ],
+    [
+     0.74,
+     1.6
+    ],
+    [
+     0.86,
+     2.0
+    ],
+    [
+     0.94,
+     0.5
+    ],
+    [
+     1.0,
+     0.0
+    ]
+   ],
+   "range": 9.5
+  },
+  {
+   "name": "b3_void_bw_ink_cut",
+   "kind": "screen",
+   "beat": "monochrome_shock_cut",
+   "at": 1.48,
+   "life": 0.06,
+   "impactMode": "bw_ink",
+   "contrast": [
+    [
+     0.0,
+     1.25
+    ],
+    [
+     1.0,
+     0.0
+    ]
+   ],
+   "bloom": [
+    [
+     0.0,
+     0.28
+    ],
+    [
+     1.0,
+     0.0
+    ]
+   ]
+  },
+  {
+   "name": "b3_void_spatial_cut_arc",
+   "kind": "mesh",
+   "beat": "monochrome_shock_cut",
+   "at": 1.48,
+   "life": 0.3,
+   "point": "singularity",
+   "rotate": [
+    6.0,
+    12.0,
+    -8.0
+   ],
+   "shell": "crescent_slash_blade",
+   "shape": "arc",
+   "material": "ForceField",
+   "texture": "blade_slash_streak",
+   "surface": 1,
+   "uvScroll": [
+    3.4,
+    0.0
+   ],
+   "tipFade": 0.24,
+   "rootFade": 0.18,
+   "fresnelFade": 0.2,
+   "spin": [
+    0.0,
+    210.0,
+    0.0
+   ],
+   "color": [
+    [
+     0.0,
+     "horizon_silver"
+    ],
+    [
+     0.35,
+     "uv_violet_bright"
+    ],
+    [
+     0.75,
+     "uv_fringe"
+    ],
+    [
+     1.0,
+     "void_black"
+    ]
+   ],
+   "scale": [
+    [
+     0.0,
+     [
+      0.8,
+      0.16,
+      0.8
+     ]
+    ],
+    [
+     0.22,
+     [
+      6.4,
+      0.42,
+      6.4
+     ]
+    ],
+    [
+     1.0,
+     [
+      7.2,
+      0.08,
+      7.2
+     ]
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.25
+    ],
+    [
+     0.14,
+     0.0
+    ],
+    [
+     0.68,
+     0.18
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ]
+  },
+  {
+   "name": "b3_void_snap_horizon_line",
+   "kind": "beam",
+   "beat": "monochrome_shock_cut",
+   "at": 1.48,
+   "life": 0.26,
+   "from": "snap_left",
+   "to": "snap_right",
+   "copies": 1,
+   "jitter": 0.06,
+   "segments": 12,
+   "texture": "blade_slash_streak",
+   "textureSpeed": 4.2,
+   "width": [
+    [
+     0.0,
+     0.06
+    ],
+    [
+     0.18,
+     0.62
+    ],
+    [
+     0.68,
+     0.2
+    ],
+    [
+     1.0,
+     0.0
+    ]
+   ],
+   "taper": [
+    0.08,
+    0.08
+   ],
+   "color": "horizon_silver",
+   "fade": [
+    [
+     0.0,
+     0.12
+    ],
+    [
+     0.16,
+     0.0
+    ],
+    [
+     0.72,
+     0.28
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ],
+   "lightEmission": 0.9,
+   "brightness": 1.38
+  },
+  {
+   "name": "b4_void_drifting_dust_motes",
+   "kind": "sprite",
+   "beat": "vacuum_snap_shut",
+   "at": 1.66,
+   "for": 0.24,
+   "rate": 32,
+   "point": "singularity",
+   "orientation": "FacingCamera",
+   "texture": "ember_spark_soft",
+   "shape": {
+    "type": "Sphere",
+    "size": [
+     3.2,
+     2.4,
+     3.2
+    ],
+    "inOut": "Outward"
+   },
+   "lifetime": [
+    0.24,
+    0.34
+   ],
+   "speed": [
+    0.6,
+    2.2
+   ],
+   "direction": "Top",
+   "spread": 180,
+   "drag": 4.0,
+   "size": [
+    [
+     0.0,
+     0.18
+    ],
+    [
+     0.35,
+     0.28
+    ],
+    [
+     1.0,
+     0.02
+    ]
+   ],
+   "color": [
+    [
+     0.0,
+     "horizon_white"
+    ],
+    [
+     0.45,
+     "slate_ash"
+    ],
+    [
+     1.0,
+     "void_obsidian"
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.35
+    ],
+    [
+     0.2,
+     0.12
+    ],
+    [
+     0.78,
+     0.45
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ],
+   "lightEmission": 0.35,
+   "brightness": 0.95
+  }
+ ]
+}

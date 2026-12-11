@@ -1,0 +1,1488 @@
+{
+ "version": 3,
+ "tier": "simple",
+ "mode": "burst",
+ "meta": {
+  "visual_read": "Air fractures into suspended jagged crystalline mirror shards and a shattered floating Roman clock face ticking in eerie staccato stop-motion, freezing dead still before violently rewinding backward in reverse.",
+  "uniqueness_brief": {
+   "metaphor": "Frozen Mirror-Space Clockwork Fracture",
+   "spatial_origin": "asymmetric_midair",
+   "rhythm_mode": "reverse_rewind",
+   "value_strategy": "refractive_transparent",
+   "banned_cliches": [
+    "no_ground_decal",
+    "no_center_shell",
+    "no_radial_explosion"
+   ]
+  }
+ },
+ "vfx_category": "optical_refraction",
+ "scale_tier": "medium",
+ "art_style": "avant_garde",
+ "gameplay_role": "crowd_control",
+ "duration": 2.3,
+ "hits": [
+  0.38,
+  1.52
+ ],
+ "about": "Stop-Motion Time Fracture (Uniqueness Overhaul \u2014 Original #3): 19-layer asymmetric midair chrono-mirror fracture synced to `cast_thrust` + `hit_stagger` (ZERO ground decals, ZERO center shells, ZERO radial explosions). Features a shattered floating Roman clock face (`time_clockwork_fracture`, `step: 5`) and 3 asymmetric midair `time_mirror_shards` clusters (`Glass` silver mirror + `SmoothPlastic` dark-slate facets + antique-gold glass, `step: 6`) that snap open in staccato jumps, freeze dead still across two hairline clock-tick pulses, violently rewind backward in reverse, and seal shut in a razor-thin antique-gold vertical chime.",
+ "palette": {
+  "slate_void": [
+   15,
+   23,
+   42
+  ],
+  "cool_slate": [
+   30,
+   41,
+   59
+  ],
+  "antique_bronze": [
+   168,
+   134,
+   74
+  ],
+  "antique_gold": [
+   233,
+   213,
+   161
+  ],
+  "silver_glass": [
+   226,
+   241,
+   255
+  ],
+  "pure_glint": [
+   255,
+   252,
+   242
+  ]
+ },
+ "points": {
+  "clock_face_pt": [
+   2.45,
+   3.9,
+   -7.4
+  ],
+  "clock_face_back": [
+   2.55,
+   3.9,
+   -7.58
+  ],
+  "shards_main_pt": [
+   0.6,
+   0.85,
+   -6.2
+  ],
+  "shards_right_pt": [
+   2.65,
+   1.2,
+   -8.8
+  ],
+  "shards_left_pt": [
+   -2.55,
+   1.05,
+   -7.8
+  ],
+  "chrono_light_hi": [
+   1.2,
+   6.0,
+   -7.6
+  ],
+  "tick_slash_a_hi": [
+   3.8,
+   6.2,
+   -7.2
+  ],
+  "tick_slash_a_lo": [
+   0.6,
+   1.6,
+   -7.6
+  ],
+  "tick_slash_b_hi": [
+   -2.2,
+   5.8,
+   -7.0
+  ],
+  "tick_slash_b_lo": [
+   2.2,
+   2.0,
+   -8.2
+  ],
+  "seam_seal_center": [
+   1.2,
+   3.6,
+   -7.2
+  ],
+  "seam_seal_hi": [
+   1.2,
+   6.8,
+   -7.2
+  ],
+  "seam_seal_lo": [
+   1.2,
+   0.9,
+   -7.2
+  ]
+ },
+ "beats": {
+  "staccato_fracture": 0.0,
+  "frozen_tick": 0.65,
+  "reverse_rewind": 1.36,
+  "seam_seal": 1.94
+ },
+ "booth": {
+  "stage": "duel",
+  "targetPos": [
+   0.0,
+   0.0,
+   -10.0
+  ],
+  "actorAnim": "cast_thrust",
+  "animTimes": [
+   0.12,
+   0.38,
+   1.55,
+   2.05
+  ],
+  "targetAnim": "hit_stagger",
+  "targetAnimTimes": [
+   0.22,
+   0.48,
+   1.58,
+   2.1
+  ],
+  "scene": "bare",
+  "sky": "night",
+  "ground": "Basalt",
+  "hideMarkers": true,
+  "views": [
+   "hero",
+   "side",
+   "front",
+   "top"
+  ],
+  "motion": {
+   "actor": false,
+   "weapon": false
+  },
+  "viewDefs": {
+   "hero": {
+    "pos": [
+     13.5,
+     6.8,
+     3.2
+    ],
+    "look": [
+     0.5,
+     3.4,
+     -7.2
+    ],
+    "fov": 48
+   },
+   "side": {
+    "pos": [
+     18.5,
+     5.2,
+     -6.2
+    ],
+    "look": [
+     0.0,
+     3.4,
+     -6.2
+    ],
+    "fov": 48
+   },
+   "front": {
+    "pos": [
+     6.2,
+     5.6,
+     -20.5
+    ],
+    "look": [
+     0.4,
+     3.4,
+     -7.6
+    ],
+    "fov": 48
+   },
+   "top": {
+    "pos": [
+     0.0,
+     23.5,
+     -5.0
+    ],
+    "look": [
+     0.4,
+     1.0,
+     -6.8
+    ],
+    "fov": 48
+   }
+  }
+ },
+ "layers": [
+  {
+   "name": "s1_fracture_snap",
+   "kind": "sound",
+   "beat": "1",
+   "at": 0.08,
+   "sound": "golden_ratio_lock",
+   "volume": 0.95,
+   "pitch": [
+    1.18,
+    1.24
+   ],
+   "point": [
+    0.6,
+    3.6,
+    -6.5
+   ]
+  },
+  {
+   "name": "s2_clock_tick_pulse",
+   "kind": "sound",
+   "beat": "2",
+   "at": 0.72,
+   "sound": "light_curtain_part",
+   "volume": 0.9,
+   "pitch": [
+    1.34,
+    1.42
+   ],
+   "point": [
+    2.45,
+    3.9,
+    -7.4
+   ]
+  },
+  {
+   "name": "s3_reverse_rewind_chime",
+   "kind": "sound",
+   "beat": "3",
+   "at": 1.36,
+   "sound": "infinite_spin_hum",
+   "volume": 1.0,
+   "pitch": [
+    1.22,
+    1.3
+   ],
+   "point": [
+    0.6,
+    3.6,
+    -6.5
+   ]
+  },
+  {
+   "name": "b1_chrono_stillness_world",
+   "kind": "world",
+   "beat": "1",
+   "at": 0.04,
+   "life": 2.22,
+   "exposure": [
+    [
+     0.0,
+     0.0
+    ],
+    [
+     0.16,
+     -0.06
+    ],
+    [
+     0.78,
+     -0.06
+    ],
+    [
+     1.0,
+     0.0
+    ]
+   ],
+   "sun": [
+    [
+     0.0,
+     1.0
+    ],
+    [
+     0.16,
+     0.58
+    ],
+    [
+     0.78,
+     0.6
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ],
+   "dof": [
+    [
+     0.0,
+     0.0
+    ],
+    [
+     0.18,
+     0.16
+    ],
+    [
+     0.78,
+     0.14
+    ],
+    [
+     1.0,
+     0.0
+    ]
+   ],
+   "focus": 16.0
+  },
+  {
+   "name": "b1_clockwork_fracture_face",
+   "kind": "mesh",
+   "beat": "1",
+   "at": 0.06,
+   "life": 1.3,
+   "point": "clock_face_pt",
+   "shell": "ground_crack_disc",
+   "shape": "disc",
+   "material": "ForceField",
+   "surface": 1,
+   "texture": "time_clockwork_fracture",
+   "fresnelFade": 0.22,
+   "step": 5,
+   "rotate": [
+    90,
+    -22,
+    10
+   ],
+   "spin": [
+    0,
+    0,
+    14
+   ],
+   "color": [
+    [
+     0.0,
+     "pure_glint"
+    ],
+    [
+     0.22,
+     "antique_gold"
+    ],
+    [
+     0.85,
+     "antique_gold"
+    ],
+    [
+     1.0,
+     "pure_glint"
+    ]
+   ],
+   "glow": 1.24,
+   "scale": [
+    [
+     0.0,
+     [
+      0.9,
+      0.14,
+      0.9
+     ]
+    ],
+    [
+     0.24,
+     [
+      6.4,
+      0.14,
+      6.4
+     ]
+    ],
+    [
+     1.0,
+     [
+      6.4,
+      0.14,
+      6.4
+     ]
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.85
+    ],
+    [
+     0.16,
+     0.1
+    ],
+    [
+     0.94,
+     0.12
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ]
+  },
+  {
+   "name": "b1_clockwork_slate_backing",
+   "kind": "mesh",
+   "beat": "1",
+   "at": 0.06,
+   "life": 1.3,
+   "point": "clock_face_back",
+   "shell": "ground_crack_disc",
+   "shape": "disc",
+   "material": "SmoothPlastic",
+   "roughness": 0.24,
+   "reflectance": 0.52,
+   "surface": 1,
+   "texture": "time_clockwork_fracture",
+   "step": 5,
+   "rotate": [
+    90,
+    -22,
+    10
+   ],
+   "spin": [
+    0,
+    0,
+    14
+   ],
+   "color": [
+    [
+     0.0,
+     "slate_void"
+    ],
+    [
+     0.5,
+     "cool_slate"
+    ],
+    [
+     1.0,
+     "slate_void"
+    ]
+   ],
+   "glow": 0.0,
+   "scale": [
+    [
+     0.0,
+     [
+      0.95,
+      0.14,
+      0.95
+     ]
+    ],
+    [
+     0.24,
+     [
+      6.6,
+      0.14,
+      6.6
+     ]
+    ],
+    [
+     1.0,
+     [
+      6.6,
+      0.14,
+      6.6
+     ]
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.88
+    ],
+    [
+     0.16,
+     0.14
+    ],
+    [
+     0.94,
+     0.18
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ]
+  },
+  {
+   "name": "b1_mirror_shards_hero_glass",
+   "kind": "mesh",
+   "beat": "1",
+   "at": 0.08,
+   "life": 1.28,
+   "point": "shards_main_pt",
+   "shell": "time_mirror_shards",
+   "shape": "spikes",
+   "material": "Glass",
+   "roughness": 0.08,
+   "reflectance": 0.72,
+   "surface": 1,
+   "texture": "time_mirror_glint",
+   "fresnelFade": 0.32,
+   "step": 6,
+   "color": [
+    [
+     0.0,
+     "pure_glint"
+    ],
+    [
+     0.28,
+     "silver_glass"
+    ],
+    [
+     0.85,
+     "silver_glass"
+    ],
+    [
+     1.0,
+     "antique_gold"
+    ]
+   ],
+   "glow": 0.36,
+   "scale": [
+    [
+     0.0,
+     [
+      0.45,
+      0.5,
+      0.4
+     ]
+    ],
+    [
+     0.26,
+     [
+      4.2,
+      4.6,
+      3.8
+     ]
+    ],
+    [
+     1.0,
+     [
+      4.2,
+      4.6,
+      3.8
+     ]
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.86
+    ],
+    [
+     0.2,
+     0.18
+    ],
+    [
+     0.94,
+     0.2
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ]
+  },
+  {
+   "name": "b1_mirror_shards_slate_facets",
+   "kind": "mesh",
+   "beat": "1",
+   "at": 0.1,
+   "life": 1.26,
+   "point": "shards_right_pt",
+   "shell": "time_mirror_shards",
+   "shape": "spikes",
+   "material": "SmoothPlastic",
+   "roughness": 0.16,
+   "reflectance": 0.68,
+   "surface": 1,
+   "texture": "time_mirror_glint",
+   "fresnelFade": 0.24,
+   "step": 6,
+   "rotate": [
+    0,
+    52,
+    8
+   ],
+   "color": [
+    [
+     0.0,
+     "cool_slate"
+    ],
+    [
+     0.3,
+     "slate_void"
+    ],
+    [
+     0.85,
+     "cool_slate"
+    ],
+    [
+     1.0,
+     "slate_void"
+    ]
+   ],
+   "glow": 0.06,
+   "scale": [
+    [
+     0.0,
+     [
+      0.4,
+      0.45,
+      0.35
+     ]
+    ],
+    [
+     0.26,
+     [
+      3.6,
+      4.0,
+      3.4
+     ]
+    ],
+    [
+     1.0,
+     [
+      3.6,
+      4.0,
+      3.4
+     ]
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.86
+    ],
+    [
+     0.2,
+     0.1
+    ],
+    [
+     0.94,
+     0.14
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ]
+  },
+  {
+   "name": "b1_mirror_shards_left_gold",
+   "kind": "mesh",
+   "beat": "1",
+   "at": 0.12,
+   "life": 1.24,
+   "point": "shards_left_pt",
+   "shell": "time_mirror_shards",
+   "shape": "spikes",
+   "material": "Glass",
+   "roughness": 0.1,
+   "reflectance": 0.7,
+   "surface": 1,
+   "texture": "time_mirror_glint",
+   "fresnelFade": 0.3,
+   "step": 6,
+   "rotate": [
+    6,
+    -48,
+    -6
+   ],
+   "color": [
+    [
+     0.0,
+     "pure_glint"
+    ],
+    [
+     0.28,
+     "antique_gold"
+    ],
+    [
+     0.85,
+     "silver_glass"
+    ],
+    [
+     1.0,
+     "antique_gold"
+    ]
+   ],
+   "glow": 0.32,
+   "scale": [
+    [
+     0.0,
+     [
+      0.35,
+      0.4,
+      0.32
+     ]
+    ],
+    [
+     0.26,
+     [
+      3.3,
+      3.7,
+      3.1
+     ]
+    ],
+    [
+     1.0,
+     [
+      3.3,
+      3.7,
+      3.1
+     ]
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.86
+    ],
+    [
+     0.2,
+     0.22
+    ],
+    [
+     0.94,
+     0.24
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ]
+  },
+  {
+   "name": "b1_target_time_freeze_highlight",
+   "kind": "highlight",
+   "beat": "1",
+   "at": 0.2,
+   "life": 1.76,
+   "target": "@victim",
+   "fill": [
+    [
+     0.0,
+     "cool_slate"
+    ],
+    [
+     0.45,
+     "silver_glass"
+    ],
+    [
+     0.85,
+     "antique_gold"
+    ],
+    [
+     1.0,
+     "slate_void"
+    ]
+   ],
+   "outline": "antique_gold",
+   "fillTransparency": [
+    [
+     0.0,
+     0.8
+    ],
+    [
+     0.16,
+     0.56
+    ],
+    [
+     0.85,
+     0.62
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ],
+   "outlineTransparency": [
+    [
+     0.0,
+     0.72
+    ],
+    [
+     0.14,
+     0.1
+    ],
+    [
+     0.86,
+     0.2
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ]
+  },
+  {
+   "name": "b1_chrono_key_light",
+   "kind": "light",
+   "beat": "1",
+   "at": 0.08,
+   "life": 1.92,
+   "point": "chrono_light_hi",
+   "color": [
+    [
+     0.0,
+     "pure_glint"
+    ],
+    [
+     0.45,
+     "antique_gold"
+    ],
+    [
+     0.85,
+     "silver_glass"
+    ],
+    [
+     1.0,
+     "antique_gold"
+    ]
+   ],
+   "range": 18,
+   "brightness": [
+    [
+     0.0,
+     0.0
+    ],
+    [
+     0.16,
+     1.3
+    ],
+    [
+     0.82,
+     1.2
+    ],
+    [
+     1.0,
+     0.0
+    ]
+   ]
+  },
+  {
+   "name": "b2_tick_glint_pulse_1",
+   "kind": "beam",
+   "beat": "2",
+   "at": 0.7,
+   "life": 0.22,
+   "from": "tick_slash_a_hi",
+   "to": "tick_slash_a_lo",
+   "texture": "glow",
+   "width": [
+    [
+     0.0,
+     0.05
+    ],
+    [
+     0.28,
+     0.62
+    ],
+    [
+     0.72,
+     0.18
+    ],
+    [
+     1.0,
+     0.03
+    ]
+   ],
+   "color": [
+    [
+     0.0,
+     "pure_glint"
+    ],
+    [
+     0.45,
+     "antique_gold"
+    ],
+    [
+     1.0,
+     "silver_glass"
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.65
+    ],
+    [
+     0.22,
+     0.04
+    ],
+    [
+     0.74,
+     0.3
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ],
+   "lightEmission": 0.96,
+   "segments": 6,
+   "faceCamera": true
+  },
+  {
+   "name": "b2_tick_glint_pulse_2",
+   "kind": "beam",
+   "beat": "2",
+   "at": 1.06,
+   "life": 0.22,
+   "from": "tick_slash_b_hi",
+   "to": "tick_slash_b_lo",
+   "texture": "glow",
+   "width": [
+    [
+     0.0,
+     0.05
+    ],
+    [
+     0.28,
+     0.64
+    ],
+    [
+     0.72,
+     0.18
+    ],
+    [
+     1.0,
+     0.03
+    ]
+   ],
+   "color": [
+    [
+     0.0,
+     "silver_glass"
+    ],
+    [
+     0.45,
+     "pure_glint"
+    ],
+    [
+     1.0,
+     "antique_gold"
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.65
+    ],
+    [
+     0.22,
+     0.04
+    ],
+    [
+     0.74,
+     0.3
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ],
+   "lightEmission": 0.96,
+   "segments": 6,
+   "faceCamera": true
+  },
+  {
+   "name": "b3_clockwork_rewind_face",
+   "kind": "mesh",
+   "beat": "3",
+   "at": 1.34,
+   "life": 0.64,
+   "point": "clock_face_pt",
+   "shell": "ground_crack_disc",
+   "shape": "disc",
+   "material": "ForceField",
+   "surface": 1,
+   "texture": "time_clockwork_fracture",
+   "fresnelFade": 0.24,
+   "rotate": [
+    90,
+    -22,
+    10
+   ],
+   "spin": [
+    0,
+    0,
+    -280
+   ],
+   "color": [
+    [
+     0.0,
+     "antique_gold"
+    ],
+    [
+     0.4,
+     "pure_glint"
+    ],
+    [
+     0.8,
+     "antique_gold"
+    ],
+    [
+     1.0,
+     "antique_bronze"
+    ]
+   ],
+   "glow": 1.28,
+   "scale": [
+    [
+     0.0,
+     [
+      6.4,
+      0.14,
+      6.4
+     ]
+    ],
+    [
+     0.55,
+     [
+      3.6,
+      0.14,
+      3.6
+     ]
+    ],
+    [
+     1.0,
+     [
+      0.35,
+      0.14,
+      0.35
+     ]
+    ]
+   ],
+   "move": [
+    [
+     0.0,
+     [
+      0.0,
+      0.0,
+      0.0
+     ]
+    ],
+    [
+     1.0,
+     [
+      -1.0,
+      -0.2,
+      0.4
+     ]
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.12
+    ],
+    [
+     0.75,
+     0.22
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ]
+  },
+  {
+   "name": "b3_mirror_shards_rewind_glass",
+   "kind": "mesh",
+   "beat": "3",
+   "at": 1.34,
+   "life": 0.64,
+   "point": "shards_main_pt",
+   "shell": "time_mirror_shards",
+   "shape": "spikes",
+   "material": "Glass",
+   "roughness": 0.08,
+   "reflectance": 0.74,
+   "surface": 1,
+   "texture": "time_mirror_glint",
+   "fresnelFade": 0.32,
+   "spin": [
+    0,
+    -190,
+    0
+   ],
+   "color": [
+    [
+     0.0,
+     "silver_glass"
+    ],
+    [
+     0.4,
+     "pure_glint"
+    ],
+    [
+     0.85,
+     "antique_gold"
+    ],
+    [
+     1.0,
+     "antique_bronze"
+    ]
+   ],
+   "glow": 0.4,
+   "scale": [
+    [
+     0.0,
+     [
+      4.2,
+      4.6,
+      3.8
+     ]
+    ],
+    [
+     0.58,
+     [
+      2.2,
+      2.5,
+      2.0
+     ]
+    ],
+    [
+     1.0,
+     [
+      0.25,
+      0.35,
+      0.25
+     ]
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.18
+    ],
+    [
+     0.78,
+     0.32
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ]
+  },
+  {
+   "name": "b3_mirror_shards_rewind_slate",
+   "kind": "mesh",
+   "beat": "3",
+   "at": 1.34,
+   "life": 0.62,
+   "point": "shards_right_pt",
+   "shell": "time_mirror_shards",
+   "shape": "spikes",
+   "material": "SmoothPlastic",
+   "roughness": 0.16,
+   "reflectance": 0.68,
+   "surface": 1,
+   "texture": "time_mirror_glint",
+   "fresnelFade": 0.24,
+   "rotate": [
+    0,
+    52,
+    8
+   ],
+   "spin": [
+    0,
+    165,
+    0
+   ],
+   "color": [
+    [
+     0.0,
+     "cool_slate"
+    ],
+    [
+     0.45,
+     "slate_void"
+    ],
+    [
+     1.0,
+     "antique_bronze"
+    ]
+   ],
+   "glow": 0.08,
+   "scale": [
+    [
+     0.0,
+     [
+      3.6,
+      4.0,
+      3.4
+     ]
+    ],
+    [
+     0.58,
+     [
+      1.9,
+      2.1,
+      1.7
+     ]
+    ],
+    [
+     1.0,
+     [
+      0.22,
+      0.3,
+      0.22
+     ]
+    ]
+   ],
+   "move": [
+    [
+     0.0,
+     [
+      0.0,
+      0.0,
+      0.0
+     ]
+    ],
+    [
+     1.0,
+     [
+      -1.4,
+      0.2,
+      1.4
+     ]
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.12
+    ],
+    [
+     0.78,
+     0.28
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ]
+  },
+  {
+   "name": "b3_rewind_inward_motes",
+   "kind": "sprite",
+   "beat": "3",
+   "at": 1.34,
+   "count": 34,
+   "point": "seam_seal_center",
+   "texture": "ember_spark_soft",
+   "shape": {
+    "type": "Sphere",
+    "size": [
+     7.5,
+     5.2,
+     6.2
+    ],
+    "inOut": "Inward"
+   },
+   "speed": [
+    5.5,
+    11.5
+   ],
+   "drag": 1.4,
+   "lifetime": [
+    0.36,
+    0.58
+   ],
+   "orientation": "VelocityParallel",
+   "squash": [
+    [
+     0.0,
+     1.3
+    ],
+    [
+     0.5,
+     0.9
+    ],
+    [
+     1.0,
+     0.3
+    ]
+   ],
+   "size": [
+    [
+     0.0,
+     0.24
+    ],
+    [
+     0.5,
+     0.18
+    ],
+    [
+     1.0,
+     0.04
+    ]
+   ],
+   "color": [
+    [
+     0.0,
+     "silver_glass"
+    ],
+    [
+     0.45,
+     "antique_gold"
+    ],
+    [
+     1.0,
+     "pure_glint"
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.18
+    ],
+    [
+     0.68,
+     0.34
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ],
+   "lightEmission": 0.86,
+   "brightness": 1.02
+  },
+  {
+   "name": "b4_chrono_seam_seal_beam",
+   "kind": "beam",
+   "beat": "4",
+   "at": 1.92,
+   "life": 0.36,
+   "from": "seam_seal_hi",
+   "to": "seam_seal_lo",
+   "texture": "glow",
+   "width": [
+    [
+     0.0,
+     0.04
+    ],
+    [
+     0.24,
+     0.76
+    ],
+    [
+     0.62,
+     0.22
+    ],
+    [
+     1.0,
+     0.02
+    ]
+   ],
+   "color": [
+    [
+     0.0,
+     "antique_gold"
+    ],
+    [
+     0.3,
+     "pure_glint"
+    ],
+    [
+     0.75,
+     "antique_gold"
+    ],
+    [
+     1.0,
+     "cool_slate"
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.72
+    ],
+    [
+     0.22,
+     0.04
+    ],
+    [
+     0.72,
+     0.32
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ],
+   "lightEmission": 0.96,
+   "segments": 8,
+   "faceCamera": true
+  },
+  {
+   "name": "b4_seam_chime_glint",
+   "kind": "sprite",
+   "beat": "4",
+   "at": 1.96,
+   "count": 1,
+   "point": "seam_seal_center",
+   "texture": "star",
+   "lifetime": 0.3,
+   "speed": 0,
+   "size": [
+    [
+     0.0,
+     0.6
+    ],
+    [
+     0.3,
+     3.2
+    ],
+    [
+     1.0,
+     0.1
+    ]
+   ],
+   "color": [
+    [
+     0.0,
+     "pure_glint"
+    ],
+    [
+     0.45,
+     "antique_gold"
+    ],
+    [
+     1.0,
+     "antique_bronze"
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.42
+    ],
+    [
+     0.22,
+     0.08
+    ],
+    [
+     0.72,
+     0.48
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ],
+   "lightEmission": 0.94,
+   "brightness": 1.06
+  }
+ ]
+}
