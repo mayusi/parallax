@@ -81,6 +81,31 @@ function Prebuild.heroOk(lane: string, ...: string): boolean
 	return false
 end
 
+-- warn when a spec declares hero / aaa (60 min) without owner approval: lanecheck caps it at complex (30 min)
+-- without weakening the owner gate — surfacing this clearly up front prevents silent mid-build budget surprises
+function Prebuild.heroBudgetWarning(lane: string, dir: string, piece: string, heroApproved: boolean): string?
+	if heroApproved then
+		return nil
+	end
+	local path = `{dir}/{piece}.json`
+	if not fs.isFile(path) then
+		return nil
+	end
+	local ok, spec = pcall(serde.decode, "json" :: any, fs.readFile(path))
+	if not ok or type(spec) ~= "table" then
+		return nil
+	end
+	local said = if lane == "ui" then spec.quality else spec.tier
+	if type(said) ~= "string" then
+		return nil
+	end
+	local low = string.lower(said)
+	if low ~= "hero" and low ~= "aaa" then
+		return nil
+	end
+	return `[warn] {lane} {piece}: spec is "{low}" (60 min) without owner approval — budget capped at 30 min (complex) until: lune run kit approve {lane} {piece} "<owner words>" --by owner`
+end
+
 -- run lanecheck: its lines printed, -> nil to build, or the refusal { summary, next_action }
 local function check(argv: { string }, what: string): { summary: string, next_action: string }?
 	local res = process.exec(Run.tool("python"), argv)
@@ -148,8 +173,15 @@ function Prebuild.lane(lane: string, name: string, look: boolean?): { summary: s
 		return nil -- (no such piece, or a clip no dossier builds: the lane's own command says what it needs)
 	end
 	piece = Prebuild.stem(dir, piece)
+	local heroApproved = Prebuild.heroOk(lane, piece, name)
+	if not look then
+		local heroWarn = Prebuild.heroBudgetWarning(lane, dir, piece, heroApproved)
+		if heroWarn then
+			print(heroWarn)
+		end
+	end
 	local argv = { "kit/tools/lanecheck.py", "prebuild", lane, piece, "--dir", dir }
-	if Prebuild.heroOk(lane, piece, name) then
+	if heroApproved then
 		table.insert(argv, "--hero-ok")
 	end
 	if look then
@@ -183,10 +215,28 @@ function Prebuild.all(lane: string, laneDir: string): { summary: string, next_ac
 	local approvals = Locks.load().approvals
 	local mine = if type(approvals) == "table" then approvals[lane] else nil
 	local heroes = {}
+	local approvedSet: { [string]: boolean } = {}
 	if type(mine) == "table" then
 		for n, rec in mine do
 			if type(n) == "string" and Locks.isOwner(rec) then
 				table.insert(heroes, n)
+				approvedSet[string.lower(n)] = true
+			end
+		end
+	end
+	if fs.isDir(laneDir) then
+		local files = fs.readDir(laneDir)
+		table.sort(files)
+		for _, f in files do
+			if string.sub(f, -5) == ".json" and string.sub(f, 1, 1) ~= "_" then
+				local stem = string.sub(f, 1, -6)
+				if not string.find(stem, ".", 1, true) then
+					local heroWarn =
+						Prebuild.heroBudgetWarning(lane, laneDir, stem, approvedSet[string.lower(stem)] == true)
+					if heroWarn then
+						print(heroWarn)
+					end
+				end
 			end
 		end
 	end

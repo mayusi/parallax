@@ -20,15 +20,19 @@ import argparse
 import json
 import os
 import shutil
+import ssl
+import subprocess
 import sys
 import time
+import urllib.error
 import urllib.parse
 import urllib.request
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import refsdb  # noqa: E402
 
-UA = {"User-Agent": "Mozilla/5.0 (roblox-kit refs; local, non-commercial reference gathering)"}
+# Wikimedia Commons User-Agent policy: <client>/<version> (<contact/project>; <purpose>)
+UA = {"User-Agent": "ParallaxUIKit/9.0 (https://github.com/parallax-kit/parallax; local non-commercial reference gathering) Python-urllib"}
 
 
 def emit(status, summary, next_action, **extra):
@@ -36,16 +40,102 @@ def emit(status, summary, next_action, **extra):
     return 0 if status == "pass" else 1
 
 
+def _ssl_context():
+    """Prefer OS trust store (truststore) or certifi so Windows machines with updated system roots avoid CERTIFICATE_VERIFY_FAILED."""
+    try:
+        import truststore  # type: ignore[import-not-found]
+        return truststore.SSLContext(ssl.PROTOCOL_TLS_CLIENT)
+    except Exception:  # noqa: BLE001
+        pass
+    try:
+        import certifi  # type: ignore[import-not-found]
+        return ssl.create_default_context(cafile=certifi.where())
+    except Exception:  # noqa: BLE001
+        pass
+    return ssl.create_default_context()
+
+
+def _is_ssl_error(exc):
+    if isinstance(exc, ssl.SSLError):
+        return True
+    if isinstance(exc, urllib.error.URLError) and isinstance(getattr(exc, "reason", None), ssl.SSLError):
+        return True
+    return "CERTIFICATE_VERIFY_FAILED" in str(exc)
+
+
+def _fetch_via_curl(url, timeout=40):
+    """Windows SChannel / system curl fallback when Python's bundled OpenSSL store lacks a root certificate."""
+    curl_bin = shutil.which("curl.exe") or shutil.which("curl")
+    if not curl_bin:
+        return None, None
+    marker = b"\n__HTTP_CODE__:"
+    cmd = [
+        curl_bin,
+        "-sSL",
+        "--max-time",
+        str(max(1, int(timeout))),
+        "-A",
+        UA["User-Agent"],
+        "-w",
+        "\n__HTTP_CODE__:%{http_code}",
+        url,
+    ]
+    res = subprocess.run(cmd, capture_output=True)
+    if res.returncode != 0:
+        raise urllib.error.URLError(res.stderr.decode("utf-8", "replace").strip() or f"curl exited {res.returncode}")
+    raw = res.stdout
+    idx = raw.rfind(marker)
+    if idx == -1:
+        return raw, 200
+    body = raw[:idx]
+    try:
+        code = int(raw[idx + len(marker):].strip())
+    except ValueError:
+        code = 200
+    return body, code
+
+
+def _fetch_raw(url, timeout=40, retries=3, base_delay=1.5):
+    """Fetch URL bytes with compliant UA, OS-trust/curl SChannel SSL fallback, and polite retry/backoff on HTTP 429/503."""
+    ctx = _ssl_context()
+    last_err = None
+    for attempt in range(retries + 1):
+        try:
+            req = urllib.request.Request(url, headers=UA)
+            with urllib.request.urlopen(req, timeout=timeout, context=ctx) as r:
+                return r.read()
+        except urllib.error.HTTPError as e:
+            last_err = e
+            if e.code in (429, 503) and attempt < retries:
+                ra = e.headers.get("Retry-After") if e.headers else None
+                try:
+                    wait = min(15.0, float(ra)) if ra else min(15.0, base_delay * (2 ** attempt))
+                except ValueError:
+                    wait = min(15.0, base_delay * (2 ** attempt))
+                time.sleep(wait)
+                continue
+            raise
+        except Exception as e:  # noqa: BLE001
+            last_err = e
+            if _is_ssl_error(e):
+                body, code = _fetch_via_curl(url, timeout=timeout)
+                if body is not None:
+                    if code in (429, 503) and attempt < retries:
+                        time.sleep(min(15.0, base_delay * (2 ** attempt)))
+                        continue
+                    if code and code >= 400:
+                        raise urllib.error.HTTPError(url, code, f"HTTP {code} via curl", {}, None)
+                    return body
+            raise
+    raise last_err
+
+
 def fetch_json(url, timeout=20):
-    req = urllib.request.Request(url, headers=UA)
-    with urllib.request.urlopen(req, timeout=timeout) as r:
-        return json.loads(r.read().decode("utf-8", "replace"))
+    return json.loads(_fetch_raw(url, timeout=timeout).decode("utf-8", "replace"))
 
 
 def fetch_bytes(url, timeout=40):
-    req = urllib.request.Request(url, headers=UA)
-    with urllib.request.urlopen(req, timeout=timeout) as r:
-        return r.read()
+    return _fetch_raw(url, timeout=timeout)
 
 
 def steam_candidates(game, appid=None, limit=12):
@@ -242,9 +332,11 @@ def main():
         return emit("pass", f"refs: kept {len(kept)} reference(s) in {folder}: {', '.join(kept)}", f"measure them: lune run kit ui measure {folder}/{kept[0] if kept else '<file>'}", kept=kept)
     cands = []
     notes = []
-    st, note = steam_candidates(a.game, a.steam, a.max)
-    cands += st
-    notes.append(note)
+    # Skip Steam store lookup when --wiki is explicitly passed for non-game references (unless --steam is also set)
+    if not a.wiki or a.steam:
+        st, note = steam_candidates(a.game, a.steam, a.max)
+        cands += st
+        notes.append(note)
     if a.wiki:
         wk, note = wiki_candidates(a.wiki, f"{a.game} {a.words}", a.max)
         if not wk:  # (a wiki that names its files its own way — Inkipedia's 'S3 ...' — matches the words alone)

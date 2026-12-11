@@ -56,11 +56,14 @@ def edge(model, case):
                 p["Text"] = "9,999,999"
         if (a.get("Kit_Digits") or {}).get("String") and case == "max":
             cells = [c for c in inst.get("Children") or [] if str(c.get("Name", "")).startswith("C")]
+            cap_attr = (a.get("Kit_DigitCells") or {}).get("Float64")
+            cap = max(len(cells), int(cap_attr)) if cap_attr is not None else len(cells)
             shown = str((a.get("Kit_Number") or {}).get("String") or "")
-            need = len(shown) + 2
-            if sum(ch.isdigit() for ch in shown) >= 2 and need > len(cells):  # (a NUMBER: a rank letter does not widen)
-                narrow.append((path, f"a digit-set number with {len(cells)} cells: a value 2 digits wider ({need}) cannot draw — "
-                                     "give it more cells (its \"text\" sets the count) or a short format"))
+            digit_count = sum(ch.isdigit() for ch in shown)
+            need = len(shown) if digit_count >= 7 else len(shown) + 2
+            if digit_count >= 2 and cap < need:  # (a NUMBER: a rank letter does not widen)
+                narrow.append((path, f"a digit-set number with {cap} allocated cells for \"{shown}\": a value up to {need} chars cannot draw — "
+                                     f"set \"cells\": {need} on the number node or use a short format"))
         for c in inst.get("Children") or []:
             walk(c, f"{path}.{c.get('Name')}")
 

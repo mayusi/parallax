@@ -144,6 +144,37 @@ def one(inst, cls):
 GUI = {"Frame", "TextLabel", "TextButton", "TextBox", "ImageLabel", "ImageButton", "ScrollingFrame", "CanvasGroup", "ViewportFrame"}
 ART_DIR = None  # set in main(): build/ui/art
 _art_cache = {}
+_art_meta_cache = {}
+
+
+def art_meta(name):
+    """Read piece metadata (size, slice, safe_inset, ...) from ART_DIR/[<identity>/]art.json."""
+    if not ART_DIR or not name:
+        return None
+    key = (ART_DIR, name)
+    if key not in _art_meta_cache:
+        meta = None
+        if "/" in name:
+            ident, piece = name.split("/", 1)
+            p = os.path.join(ART_DIR, ident, "art.json")
+            if os.path.isfile(p):
+                try:
+                    with open(p, encoding="utf-8") as fh:
+                        d = json.load(fh)
+                    meta = d.get(piece) or d.get(name)
+                except (OSError, ValueError):
+                    meta = None
+        if meta is None:
+            p = os.path.join(ART_DIR, "art.json")
+            if os.path.isfile(p):
+                try:
+                    with open(p, encoding="utf-8") as fh:
+                        d = json.load(fh)
+                    meta = d.get(name)
+                except (OSError, ValueError):
+                    meta = None
+        _art_meta_cache[key] = meta if isinstance(meta, dict) else None
+    return _art_meta_cache[key]
 
 
 GROUND_DIR = "assets/ui/grounds"  # the game frames identities are judged over (kit ui ground; never uploaded)
@@ -338,6 +369,40 @@ class Layout:
             gap = udim(lp.get("Padding"))
             gap = (ch if vertical else cw) * gap[0] + gap[1]
             sizes = [self.size_of(c, cw, ch) for c in children]
+            # UIFlexItem simulation: expand/shrink items along the list's primary axis (Grow / Fill / Shrink / Custom)
+            grows, shrinks = [], []
+            for c in children:
+                fx = one(c, "UIFlexItem")
+                g, sh_r = 0.0, 0.0
+                if fx:
+                    fp = fx.get("Properties", {})
+                    mode = fp.get("FlexMode", "None")
+                    if mode == "Grow":
+                        g = 1.0
+                    elif mode == "Fill":
+                        g, sh_r = 1.0, 1.0
+                    elif mode == "Shrink":
+                        sh_r = 1.0
+                    elif mode == "Custom":
+                        g = float(fp.get("GrowRatio", 0) or 0)
+                        sh_r = float(fp.get("ShrinkRatio", 0) or 0)
+                grows.append(max(0.0, g))
+                shrinks.append(max(0.0, sh_r))
+            avail = ch if vertical else cw
+            base_run = sum((h_ if vertical else w_) for w_, h_ in sizes) + gap * max(0, len(children) - 1)
+            spare = avail - base_run
+            total_grow = sum(grows)
+            if spare > 0 and total_grow > 0:
+                sizes = [
+                    (w_, h_ + spare * (g / total_grow)) if vertical else (w_ + spare * (g / total_grow), h_)
+                    for (w_, h_), g in zip(sizes, grows)
+                ]
+            elif spare < 0 and sum(shrinks) > 0:
+                total_shrink = sum(shrinks)
+                sizes = [
+                    (w_, max(0.0, h_ + spare * (sh_r / total_shrink))) if vertical else (max(0.0, w_ + spare * (sh_r / total_shrink)), h_)
+                    for (w_, h_), sh_r in zip(sizes, shrinks)
+                ]
             run = sum((h_ if vertical else w_) for w_, h_ in sizes) + gap * max(0, len(children) - 1)
             # where the run sits along the list's own axis (the engine's VerticalAlignment / HorizontalAlignment)
             if vertical:
@@ -525,9 +590,10 @@ def ImageChops_subtract(a, b):
     return ImageChops.subtract(a, b)
 
 
-def busy_contrast(img, layer, box, color, ring=None):
+def busy_contrast(img, layer, box, color, ring=None, opaque_mask=None):
     """the text colour's contrast against the WORST 10% of what is behind its box (the composed screen so far + the
-    node's own fill); None when the ground is calm (one colour: the compiler's contrast gate already measures it)"""
+    node's own fill); None when the ground is calm (one colour: the compiler's contrast gate already measures it).
+    Pixels covered by an opaque ancestor frame plate (opaque_mask >= 200) are masked out."""
     import numpy as np
     x, y, w, h = (int(v) for v in box)
     x0, y0 = max(0, x), max(0, y)
@@ -536,9 +602,14 @@ def busy_contrast(img, layer, box, color, ring=None):
         return None
     behind = Image.alpha_composite(img.crop((x0, y0, x1, y1)).convert("RGBA"), layer.crop((x0, y0, x1, y1)))
     lum = wcag_lum(np.asarray(behind)[..., :3])
+    keep = None
     if ring is not None:  # (only the ground right around the glyphs' strokes: the glyph mask grown 4 px, minus itself)
         g = ring.crop((x0, y0, x1, y1))
         keep = np.asarray(ImageChops_subtract(g.filter(ImageFilter.MaxFilter(9)), g)) > 0
+    if opaque_mask is not None:
+        om = np.asarray(opaque_mask.crop((x0, y0, x1, y1))) >= 200
+        keep = (~om) if keep is None else (keep & (~om))
+    if keep is not None:
         if keep.sum() < 8:
             return None
         lum = lum[keep]
@@ -652,6 +723,27 @@ def draw_screen(model, sw, sh, anim=None, inset_px=None, bare=False):
     boxes = {pth: (bx, (ins.get("Properties", {}).get("Rotation") or 0)) for ins, bx, _c, pth in lay.order}
     ALL_BOXES.clear()
     ALL_BOXES.update({pth: tuple(round(v, 1) for v in bx) for pth, (bx, _r) in boxes.items()})
+    # Collect safe_inset contracts from 9-slice plates (art.json safe_inset: [l, t, r, b])
+    safe_insets = {}
+    for ins, (bx, by, bw, bh), _c, pth in lay.order:
+        if ins.get("ClassName") in ("ImageLabel", "ImageButton") and bw > 0 and bh > 0:
+            ip = ins.get("Properties", {})
+            aname = attr(ins, "KitArt")
+            if ip.get("ScaleType") == "Slice" and aname:
+                meta = art_meta(aname)
+                si = meta.get("safe_inset") if isinstance(meta, dict) else None
+                if isinstance(si, (list, tuple)) and len(si) == 4:
+                    try:
+                        sscale = float(ip.get("SliceScale", 1.0) or 1.0)
+                        il, it, ir, ib = (max(0.0, float(v) * sscale) for v in si)
+                    except (TypeError, ValueError):
+                        continue
+                    owner = pth.rpartition(".")[0] if ins.get("Name") == "Plate" and "." in pth else pth
+                    safe_insets[owner] = (
+                        aname,
+                        (bx + min(il, bw / 2), by + min(it, bh / 2), bx + bw - min(ir, bw / 2), by + bh - min(ib, bh / 2)),
+                    )
+    opaque_plates = {}  # owner_path -> "L" alpha channel of rendered opaque parent frame plates
     for inst, (x, y, w, h), clip, path in lay.paint_order():
         cls = inst["ClassName"]
         p = inst.get("Properties", {})
@@ -821,7 +913,18 @@ def draw_screen(model, sw, sh, anim=None, inset_px=None, bare=False):
             # the ground right AROUND its strokes, not the box's average (a white word over a sky with one bright cloud
             # fails on the cloud; a dark letter on an amber diamond does not fail on the box corners outside it)
             if busy_ok and gmask is not None:
-                worst = busy_contrast(img, layer, (x, y, w, h), color, gmask)
+                anc_mask = None
+                anc_p = path.rpartition(".")[0]
+                while anc_p:
+                    pm = opaque_plates.get(anc_p)
+                    if pm is not None:
+                        if anc_mask is None:
+                            anc_mask = pm
+                        else:
+                            from PIL import ImageChops
+                            anc_mask = ImageChops.lighter(anc_mask, pm)
+                    anc_p = anc_p.rpartition(".")[0]
+                worst = busy_contrast(img, layer, (x, y, w, h), color, gmask, opaque_mask=anc_mask)
                 bar = 3.0 if size >= 24 else 4.5  # (WCAG / XAG: large text, 24 px and up, needs 3:1; body text 4.5:1)
                 if worst is not None and worst < bar:
                     checks.append(("busy_contrast", path, f"over its busy ground the text reaches only {worst:.1f}:1 (bar {bar:g}:1) at the worst 10% "
@@ -883,6 +986,34 @@ def draw_screen(model, sw, sh, anim=None, inset_px=None, bare=False):
             ImageDraw.Draw(mask).rectangle([clip[0], clip[1], clip[0] + clip[2], clip[1] + clip[3]], fill=255)
             alpha = layer.getchannel("A")
             layer.putalpha(Image.composite(alpha, mask, mask))
+        # Record opaque parent frame plate alpha so child text busy_contrast masks out designed opaque frame interiors
+        if cls in ("ImageLabel", "ImageButton") and (inst.get("Name") == "Plate" or p.get("ScaleType") == "Slice") and (p.get("ImageTransparency") or 0) <= 0.25 and w > 0 and h > 0:
+            plate_owner = path.rpartition(".")[0] if inst.get("Name") == "Plate" and "." in path else path
+            la_ch = layer.getchannel("A")
+            if plate_owner in opaque_plates:
+                from PIL import ImageChops
+                opaque_plates[plate_owner] = ImageChops.lighter(opaque_plates[plate_owner], la_ch)
+            else:
+                opaque_plates[plate_owner] = la_ch
+        # Enforce safe_inset border contract for child text/icons inside a parent's 9-slice plate
+        if anim is None and safe_insets and w > 0 and h > 0 and not str(inst.get("Name") or "").startswith("Fx_") and inst.get("Name") not in ("Plate", "Shadow"):
+            is_text_child = cls in TEXT and bool(str(p.get("Text") or "").strip()) and (p.get("TextTransparency") or 0) < 0.95
+            is_icon_child = cls in ("ImageLabel", "ImageButton") and bool(p.get("Image") or attr(inst, "KitArt")) and (p.get("ImageTransparency") or 0) < 0.95
+            if is_text_child or is_icon_child:
+                anc_s = path.rpartition(".")[0]
+                while anc_s and anc_s not in safe_insets:
+                    anc_s = anc_s.rpartition(".")[0]
+                if anc_s:
+                    plate_nm, (sx0, sy0, sx1, sy1) = safe_insets[anc_s]
+                    anc_box = boxes[anc_s][0]
+                    full_bg_icon = is_icon_child and (w * h >= 0.85 * max(1.0, anc_box[2] * anc_box[3]))
+                    if not full_bg_icon and sx1 > sx0 and sy1 > sy0:
+                        ink_bb = layer.getbbox()
+                        if ink_bb is not None and (ink_bb[0] < sx0 - 1 or ink_bb[1] < sy0 - 1 or ink_bb[2] > sx1 + 1 or ink_bb[3] > sy1 + 1):
+                            over = max(sx0 - ink_bb[0], sy0 - ink_bb[1], ink_bb[2] - sx1, ink_bb[3] - sy1)
+                            checks.append(("border_clip", path,
+                                           f"encroaches {int(round(over))}px into parent {anc_s}'s 9-slice plate ({plate_nm}) safe_inset — "
+                                           "add padding >= safe_inset or inset the child so it does not clip the frame border"))
         # inherited rotation: every rotated ancestor's turn composed into ONE affine map, applied to the drawn box only
         M = None
         anc = path.rpartition(".")[0]
@@ -933,7 +1064,20 @@ def draw_screen(model, sw, sh, anim=None, inset_px=None, bare=False):
             cls in ("ImageLabel", "ImageButton") and (p.get("Image") or (((p.get("Attributes") or {}).get("Attributes") or {}).get("KitArt")))))
         if shows and w > 0 and h > 0 and w * h < 0.6 * sw * sh:
             LAST_BOXES[path] = (x / sw, y / sh, w / sw, h / sh, cls in TEXT)  # (the squeeze check compares viewports in screen fractions)
-        if w > 0 and h > 0 and not overlaps((x, y, w, h), (0, 0, sw, sh)):
+        # Offscreen checks: for children clipped by a ClipsDescendants/ScrollingFrame ancestor (e.g. compass.Strip),
+        # evaluate only the visible clipped intersection; elements clipped away inside an on-screen clipper are intentional.
+        if clip is not None:
+            vis_box = intersect((x, y, w, h), clip)
+            if vis_box[2] > 0.5 and vis_box[3] > 0.5:
+                vx, vy, vw, vh = vis_box
+                if not overlaps(vis_box, (0, 0, sw, sh)):
+                    gone.append(path)
+                    if not hidden_parent:
+                        checks.append(("offscreen", path, f"entirely off the {sw}x{sh} screen at {int(vx)},{int(vy)} — invisible. Hugging an edge? pos [24, \"100%-24\"] + anchor \"bottomleft\""))
+                elif cls in INTERACTIVE or cls in TEXT:
+                    if vx < -1 or vy < -1 or vx + vw > sw + 1 or vy + vh > sh + 1:
+                        checks.append(("offscreen", path, f"{int(vx)},{int(vy)} {int(vw)}x{int(vh)} goes past the {sw}x{sh} screen — anchor it to the edge it hugs (pos + anchor) or use % sizes"))
+        elif w > 0 and h > 0 and not overlaps((x, y, w, h), (0, 0, sw, sh)):
             gone.append(path)
             if not hidden_parent:
                 checks.append(("offscreen", path, f"entirely off the {sw}x{sh} screen at {int(x)},{int(y)} — invisible. Hugging an edge? pos [24, \"100%-24\"] + anchor \"bottomleft\""))
@@ -1325,6 +1469,69 @@ def cvd_sheet(name, out):
     return path.replace(chr(92), "/")
 
 
+def visible_squint_boxes(model, boxes, focus=None):
+    """Filter desktop boxes for squint saliency attribution: skip invisible/transparent containers (e.g. a resting
+    `damage` ring whose Wedge is Visible=False) so empty transparent frames never steal saliency attribution."""
+    m = with_at(model, VIEWPORTS[0][0])
+    visible_nodes = {}
+
+    def walk(inst, path, parent_vis=True, group_a=1.0):
+        p = inst.get("Properties", {})
+        vis = parent_vis and (p.get("Visible", True) is not False)
+        cls = inst.get("ClassName", "")
+        ga = group_a * (1.0 - float(p.get("GroupTransparency") or 0.0)) if cls == "CanvasGroup" else group_a
+        if not vis or ga <= 0.02:
+            visible_nodes[path] = (False, False)
+            return False
+        paints = False
+        if (p.get("BackgroundTransparency", 0) or 0) < 0.95:
+            paints = True
+        elif any((st.get("Properties", {}).get("Transparency") or 0) < 0.95 for st in kids(inst, "UIStroke")):
+            paints = True
+        elif attr(inst, "Kit_Path"):
+            paints = True
+        elif cls in TEXT and str(p.get("Text") or p.get("PlaceholderText") or "").strip() and (p.get("TextTransparency") or 0) < 0.95:
+            paints = True
+        elif cls in ("ImageLabel", "ImageButton") and (p.get("Image") or attr(inst, "KitArt")) and (p.get("ImageTransparency") or 0) < 0.95:
+            paints = True
+        elif any(
+            c.get("Name") == "Plate"
+            and c.get("ClassName") == "ImageLabel"
+            and c.get("Properties", {}).get("Visible", True) is not False
+            and (c.get("Properties", {}).get("ImageTransparency") or 0) < 0.95
+            for c in inst.get("Children") or []
+        ):
+            paints = True
+        desc = False
+        for c in inst.get("Children") or []:
+            if c.get("ClassName") in GUI:
+                if walk(c, f"{path}.{c['Name']}", vis, ga):
+                    desc = True
+        visible_nodes[path] = (paints, desc)
+        return paints or desc
+
+    for r in m.get("Children") or []:
+        if r.get("ClassName") in GUI:
+            walk(r, r["Name"])
+
+    out = {}
+    for path, box in boxes.items():
+        info = visible_nodes.get(path)
+        if info is None:
+            out[path] = box
+            continue
+        paints, desc = info
+        if not paints and not desc:
+            continue
+        if paints or path == focus or (focus and (path.startswith(focus + ".") or focus.startswith(path + "."))):
+            out[path] = box
+        elif desc:
+            has_painted_child = any(p2.startswith(path + ".") and visible_nodes.get(p2, (False, False))[0] for p2 in boxes)
+            if not has_painted_child:
+                out[path] = box
+    return out
+
+
 def sheet(name, model, out):
     shots, all_checks = [], []
     sa_ = screen_attrs(model)
@@ -1353,7 +1560,8 @@ def sheet(name, model, out):
                 all_checks.append({"name": kd, "viewport": "desktop", "path": pth, "severity": "warn", "fix": msg})
             focus_ = ((screen_attrs(model).get("Kit_Focus") or {}).get("String"))
             if focus_:
-                rank_, scores_ = _hier.squint(im, dict(ALL_BOXES), focus_)
+                squint_boxes = visible_squint_boxes(model, dict(ALL_BOXES), focus_)
+                rank_, scores_ = _hier.squint(im, squint_boxes, focus_)
                 if rank_ is not None and rank_ > 3:
                     wins_ = next((p_ for _, p_ in scores_ if not (p_ == focus_ or p_.startswith(focus_ + ".") or focus_.startswith(p_ + "."))), "?")
                     all_checks.append({"name": "squint", "viewport": "desktop", "path": focus_, "severity": "warn",

@@ -770,7 +770,15 @@ def draw_element(el, pal, tv):
             d.arc(bb, 0, 360, fill=colour(pal, el["track"]) + (120,), width=wd)
         d.arc(bb, -90, -90 + 360 * float(el.get("value", 1)), fill=colour(pal, el.get("color", "accent")) + (a,), width=wd)
     elif k == "line":
-        d.line([tuple(p) for p in el["points"]], fill=colour(pal, el.get("color", "ink")) + (a,), width=int(el.get("width", 3)))
+        if el.get("points"):
+            pts = [tuple(p) for p in el["points"]]
+        elif all(coord in el for coord in ("x1", "y1", "x2", "y2")):
+            pts = [(el["x1"], el["y1"]), (el["x2"], el["y2"])]
+        elif el.get("from") and el.get("to"):
+            pts = [tuple(el["from"]), tuple(el["to"])]
+        else:
+            raise KeyError("line element needs 'points' or 'x1','y1','x2','y2'")
+        d.line(pts, fill=colour(pal, el.get("color", "ink")) + (a,), width=int(el.get("width", 3)))
     elif k == "dots":
         x, y, w, h = el["box"]
         pitch, r = el.get("pitch", 10), el.get("r", 2.5)
@@ -967,17 +975,103 @@ h3{{margin:14px 0 4px;color:#cfd2ff;font-size:14px;text-transform:uppercase;lett
 
 
 # ------------------------------------------------------------------ pick
+def _rgb_hex(rgb):
+    return "#{:02x}{:02x}{:02x}".format(*(max(0, min(255, int(round(c)))) for c in rgb))
+
+
+def _rel_lum(rgb):
+    def lin(c):
+        c /= 255.0
+        return c / 12.92 if c <= 0.03928 else ((c + 0.055) / 1.055) ** 2.4
+    r, g, b = (lin(c) for c in rgb)
+    return 0.2126 * r + 0.7152 * g + 0.0722 * b
+
+
+def _wcag_contrast(a, b):
+    la, lb = _rel_lum(a), _rel_lum(b)
+    hi, lo = max(la, lb), min(la, lb)
+    return (hi + 0.05) / (lo + 0.05)
+
+
+def _ensure_contrast(color_hex, ground_hex, ink_hex, min_ratio=4.5):
+    """Return a valid #rrggbb color derived from color_hex that achieves >= min_ratio contrast against ground_hex."""
+    bg = hex_rgb(ground_hex) or (16, 16, 20)
+    fg = hex_rgb(color_hex)
+    target = hex_rgb(ink_hex) or ((245, 245, 245) if _rel_lum(bg) < 0.5 else (18, 18, 20))
+    if _wcag_contrast(target, bg) < min_ratio:
+        target = (255, 255, 255) if _rel_lum(bg) < 0.5 else (0, 0, 0)
+    if fg is None:
+        return _rgb_hex(target)
+    if _wcag_contrast(fg, bg) >= min_ratio:
+        return _rgb_hex(fg)
+    for step in range(1, 21):
+        t = step / 20.0
+        cand = tuple(fg[i] + (target[i] - fg[i]) * t for i in range(3))
+        if _wcag_contrast(cand, bg) >= min_ratio:
+            return _rgb_hex(cand)
+    return _rgb_hex(target)
+
+
+def _infer_enter(verb, axes):
+    """Map a direction's verb/axes to a valid compiler motion.enter {type, duration, ease}."""
+    v = str(verb or "").lower()
+    if any(w in v for w in ("slam", "stamp", "punch", "impact", "drop-slam")):
+        return {"type": "slam", "duration": 0.28, "ease": "back"}
+    if any(w in v for w in ("wipe", "tear", "rip", "unroll", "peel")):
+        return {"type": "wipe", "duration": 0.30, "ease": "quad"}
+    if any(w in v for w in ("sweep", "slide", "rail", "glide", "pan")):
+        return {"type": "sweep", "duration": 0.30, "ease": "expo"}
+    if any(w in v for w in ("drop", "fall", "descend", "sink")):
+        return {"type": "drop", "duration": 0.32, "ease": "quad"}
+    if any(w in v for w in ("pop", "snap", "click", "tick", "bounce")):
+        return {"type": "pop", "duration": 0.25, "ease": "back"}
+    if any(w in v for w in ("rise", "lift", "climb", "swell", "pressur")):
+        return {"type": "rise", "duration": 0.32, "ease": "quad"}
+    loud = (axes or {}).get("volume") == "loud"
+    return {"type": "pop" if loud else "fade", "duration": 0.28 if loud else 0.35, "ease": "back" if loud else "quad"}
+
+
+def _resolve_hex(val, tokens, pal, fallback):
+    if isinstance(val, str):
+        if hex_rgb(val):
+            return _rgb_hex(hex_rgb(val))
+        for src in (tokens, pal):
+            if isinstance(src, dict) and isinstance(src.get(val), str) and hex_rgb(src[val]):
+                return _rgb_hex(hex_rgb(src[val]))
+    return _rgb_hex(hex_rgb(fallback) or (136, 136, 136))
+
+
 def draft_identity(d, x, ident):
     pal = x.get("palette") or {}
     tv = x.get("type_voice") or {}
-    ground, ink, accent = pal.get("ground"), pal.get("ink"), pal.get("accent")
-    support = pal.get("support") or accent
+    ground = _resolve_hex(pal.get("ground"), {}, pal, "#14161a")
+    ink = _resolve_hex(pal.get("ink"), {}, pal, "#f2f2f2")
+    accent = _resolve_hex(pal.get("accent"), {}, pal, "#d99b26")
+    support = _resolve_hex(pal.get("support"), {}, pal, accent)
+    muted = _ensure_contrast(pal.get("muted") or support, ground, ink, min_ratio=4.5)
+    danger = _ensure_contrast(pal.get("danger") or accent, ground, ink, min_ratio=3.0)
+    good = _ensure_contrast(pal.get("good") or support, ground, ink, min_ratio=3.0)
+    warn = _ensure_contrast(pal.get("warn") or accent, ground, ink, min_ratio=3.0)
     tokens = {"bg": ground, "panel": ground, "panel2": support, "line": ink, "line2": support, "accent": accent,
-              "accent2": support, "text": ink, "muted": support, "danger": pal.get("danger") or accent,
-              "good": pal.get("good") or support, "warn": pal.get("warn") or accent, "focus": accent, "shadow": "#000000"}
+              "accent2": support, "text": ink, "muted": muted, "danger": danger,
+              "good": good, "warn": warn, "focus": accent, "shadow": "#000000"}
     for k, v in pal.items():
-        if k not in ("why", "ground", "ink", "accent", "support") and hex_rgb(v):
-            tokens[k] = v
+        if k not in ("why", "ground", "ink", "accent", "support", "muted", "danger", "good", "warn") and hex_rgb(v):
+            tokens[k] = _rgb_hex(hex_rgb(v))
+    raw_shape = x.get("shape") if isinstance(x.get("shape"), dict) else {}
+    shape = {
+        "line": _resolve_hex(raw_shape.get("line"), tokens, pal, tokens["line"]),
+        "line2": _resolve_hex(raw_shape.get("line2"), tokens, pal, tokens["line2"]),
+        "fill": _resolve_hex(raw_shape.get("fill"), tokens, pal, tokens["panel"]),
+        "fill_alpha": float(raw_shape.get("fill_alpha", 0.92)),
+        "width": raw_shape.get("width", 2),
+        "corner": raw_shape.get("corner") if isinstance(raw_shape.get("corner"), str) else "none",
+        "chamfer": raw_shape.get("chamfer", 0),
+        "glow": _resolve_hex(raw_shape.get("glow"), tokens, pal, tokens["accent"]),
+    }
+    for k, v in raw_shape.items():
+        if k not in shape:
+            shape[k] = v
     return {
         "name": ident, "direction": {"brief": d["name"], "key": x["key"], "game": d.get("game")},
         "about": f"{x.get('title')}: {x.get('big_idea')}",
@@ -989,9 +1083,9 @@ def draft_identity(d, x, ident):
                   "body": {"size": 20, "font": "font"}, "hint": {"size": 16, "font": "font", "color": "muted"},
                   "number": {"size": 40, "font": "titleFont"}},
         "minimums": {"text": 16, "button": 44, "icon": 30},
-        "shape": {"line": "line", "line2": "line2", "fill": "panel", "fill_alpha": 0.92, "width": 2, "corner": "none",
-                  "chamfer": 0, "glow": 0, **{k: v for k, v in (x.get("shape") or {}).items()}},
-        "motion": {"enter": x.get("verb"), "signature": x.get("signature_moment")},
+        "shape": shape,
+        "motion": {"enter": _infer_enter(x.get("verb"), x.get("axes")), "verb": x.get("verb"),
+                   "signature": x.get("signature_moment")},
         "bans": list(x.get("not") or []),
         "references": [{"game": s.get("what"), "screen": s.get("kind"), "image": "", "take": f"TO GATHER: {s.get('look_for') or ''}"}
                        for s in x.get("sources") or []],

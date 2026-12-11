@@ -596,8 +596,10 @@ function UI._expand(n: any): any
 					textSize = if #label == 1 then 18 else 14,
 					textColor = if bearing == 0 then (n.northColor or "accent") else color,
 					textOutline = "shadow",
-					size = { 40, 20 },
-					pos = { x - 20, 2 },
+					size = { 48, 24 },
+					autosize = "x",
+					anchor = "top",
+					pos = { x, 2 },
 					align = "center",
 				})
 			else
@@ -1829,6 +1831,22 @@ function UI.compile(
 		for i = 1, #text do
 			total += advOf(string.sub(text, i, i))
 		end
+		local cellCount = #text
+		if raw.cells ~= nil then
+			if
+				type(raw.cells) ~= "number"
+				or raw.cells ~= math.floor(raw.cells)
+				or raw.cells < math.max(1, #text)
+				or raw.cells > 24
+			then
+				err(
+					path .. ".cells",
+					`cells must be a whole number >= {#text} and <= 24 (the pre-allocated digit capacity)`
+				)
+			else
+				cellCount = math.floor(raw.cells)
+			end
+		end
 		local align = raw.align or "center"
 		local kids = {}
 		local slot = 0
@@ -1859,12 +1877,26 @@ function UI.compile(
 				kit = true,
 			})
 		end
+		local fallbackChar = if #charset > 0 then string.sub(charset, 1, 1) else "0"
+		for i = #text + 1, cellCount do
+			table.insert(kids, {
+				type = "image",
+				name = `C{i}`,
+				image = `art:{digits}_{glyphCode(fallbackChar)}`,
+				fit = "fit",
+				size = { cw, "100%" },
+				pos = { 0, 0 },
+				visible = false,
+				kit = true,
+			})
+		end
 		local attrs = table.clone(raw.attributes or {})
 		attrs.Kit_Number = text
 		attrs.Kit_Digits = digits
 		attrs.Kit_DigitIds = table.concat(glyphIds, ";")
 		attrs.Kit_DigitCell = adv
 		attrs.Kit_DigitWidth = cw
+		attrs.Kit_DigitCells = cellCount
 		if #narrowAttr > 0 then
 			attrs.Kit_DigitNarrow = table.concat(narrowAttr, ";")
 		end
@@ -2002,10 +2034,11 @@ function UI.compile(
 		PAD_KEYS[k] = true
 	end
 	local navNodes: { [string]: string } = {} -- root-relative path -> class
+	local runtimePaths: { [string]: string } = {} -- logical root-relative path -> compiled runtime path (when Content wraps layout+plate)
 	local interactive: { string } = {}
-	local pendingNav: { { at: string, to: string } } = {}
+	local pendingNav: { { at: string, to: string, key: string, props: any } } = {}
 
-	local function navBlock(n: any, path: string, attrs: any)
+	local function navBlock(n: any, path: string, attrs: any, props: any)
 		if type(n.nav) ~= "table" then
 			err(path .. ".nav", 'nav: {"up": "<path from the root>", "down": ..., "left": ..., "right": ...}')
 			return
@@ -2018,7 +2051,7 @@ function UI.compile(
 				err(`{path}.nav.{k}`, `nav.{k} is a node path from the screen's root ("Shop.Window.Tabs.TabCoins")`)
 			else
 				attrs["Kit_Nav" .. dir] = v
-				table.insert(pendingNav, { at = `{path}.nav.{k}`, to = v })
+				table.insert(pendingNav, { at = `{path}.nav.{k}`, to = v, key = "Kit_Nav" .. dir, props = props })
 			end
 		end
 	end
@@ -2726,7 +2759,14 @@ function UI.compile(
 		end
 	end
 
-	local function node(raw: any, path: string, parentBg: { number }?, inLayout: boolean, internal: boolean): any
+	local function node(
+		raw: any,
+		path: string,
+		parentBg: { number }?,
+		inLayout: boolean,
+		internal: boolean,
+		runtimeParent: string?
+	): any
 		if type(raw) ~= "table" then
 			err(path, "node must be an object")
 			return nil
@@ -2971,7 +3011,9 @@ function UI.compile(
 			err(path .. ".name", "every node needs a name (letters, digits, _) — scripts find it by name")
 			return nil
 		end
+		local rParent = runtimeParent or path
 		path = path .. "." .. n.name
+		local rPath = rParent .. "." .. n.name
 		local props: { [string]: any } = {}
 		local attrs: { [string]: any } = {}
 		local slot = n.slot and UI.SLOTS[n.slot]
@@ -3314,19 +3356,22 @@ function UI.compile(
 					})
 				end
 			end
-			if effectiveBg and not n.textOutline then
-				local ratio = UI.contrast(tc, effectiveBg)
-				local shown = math.floor(ratio * 10) / 10
-				if ratio < 3 then
-					err(path, `text contrast {shown}:1 is unreadable (need ≥ 4.5) — change textColor or color`)
-				elseif ratio < 4.5 then
-					warn(path, `text contrast {shown}:1 is below 4.5 (hard to read on phones)`)
+			local hasRenderedText = props.Text ~= "" or (class == "TextBox" and (props.PlaceholderText or "") ~= "")
+			if hasRenderedText then
+				if effectiveBg and not n.textOutline then
+					local ratio = UI.contrast(tc, effectiveBg)
+					local shown = math.floor(ratio * 10) / 10
+					if ratio < 3 then
+						err(path, `text contrast {shown}:1 is unreadable (need ≥ 4.5) — change textColor or color`)
+					elseif ratio < 4.5 then
+						warn(path, `text contrast {shown}:1 is below 4.5 (hard to read on phones)`)
+					end
+				elseif not effectiveBg and not n.textOutline and not internal then
+					warn(
+						path,
+						'text over the game world with no background: add "textOutline": "shadow" so it reads on any scene'
+					)
 				end
-			elseif not effectiveBg and not n.textOutline and not internal then
-				warn(
-					path,
-					'text over the game world with no background: add "textOutline": "shadow" so it reads on any scene'
-				)
 			end
 			if class == "TextButton" or class == "TextBox" then
 				props.AutoButtonColor = if class == "TextButton" then not n.motion else nil
@@ -3823,15 +3868,27 @@ function UI.compile(
 				},
 			})
 		end
+		local hasLayout = n.layout ~= nil
+		-- When a node has BOTH a compiler-injected plate (Plate/Shadow) AND a layout (UIListLayout/UIGridLayout),
+		-- putting Layout directly on the node causes Roblox and preview.py to stack Plate/Shadow as list/grid items.
+		-- Keep Shadow/Plate directly on the node and isolate Padding + Layout + children in a transparent Content frame.
+		local wrapLayoutContent = n.plate ~= nil
+			and hasLayout
+			and (
+				(class == "Frame" and n.type == "panel")
+				or class == "ImageButton"
+				or class == "TextLabel"
+				or class == "TextButton"
+			)
+		local layoutTarget = if wrapLayoutContent then {} else children
 		if n.padding then
 			local p = { UDim = { 0, math.floor((tonumber(n.padding) or 0) + 0.5) } } -- (a UDim offset is whole pixels: Rojo refuses 2.6)
-			table.insert(children, {
+			table.insert(layoutTarget, {
 				Name = "Padding",
 				ClassName = "UIPadding",
 				Properties = { PaddingTop = p, PaddingBottom = p, PaddingLeft = p, PaddingRight = p },
 			})
 		end
-		local hasLayout = n.layout ~= nil
 		if n.layout and n.layout.grid then
 			local g = n.layout.grid
 			if n.layout.flex ~= nil or n.layout.lineAlign ~= nil then
@@ -3843,7 +3900,7 @@ function UI.compile(
 			if type(g) ~= "table" or type(g[1]) ~= "number" or type(g[2]) ~= "number" then
 				err(path .. ".layout.grid", "grid must be [cellWidth, cellHeight] in pixels")
 			else
-				table.insert(children, {
+				table.insert(layoutTarget, {
 					Name = "Layout",
 					ClassName = "UIGridLayout",
 					Properties = {
@@ -3928,7 +3985,7 @@ function UI.compile(
 					layoutProps.ItemLineAlignment = la
 				end
 			end
-			table.insert(children, { Name = "Layout", ClassName = "UIListLayout", Properties = layoutProps })
+			table.insert(layoutTarget, { Name = "Layout", ClassName = "UIListLayout", Properties = layoutProps })
 		end
 		-- motion v2: "enter" and "loop" are a word or a choreography {type, delay, duration, ease} (+ stagger);
 		-- an identity's motion.enter fills in what the node did not say; "stagger" on a container spaces its children
@@ -4229,6 +4286,16 @@ function UI.compile(
 		parentStagger = if type(n.motion) == "table" and type(n.motion.stagger) == "number" then n.motion.stagger else 0
 		local savedList = parentList
 		parentList = type(n.layout) == "table" and n.layout.grid == nil
+		local contentName = "Content"
+		if wrapLayoutContent then
+			for _, child in n.children or {} do
+				if type(child) == "table" and child.name == "Content" then
+					contentName = "KitContent"
+					break
+				end
+			end
+		end
+		local childRuntimeParent = if wrapLayoutContent then `{rPath}.{contentName}` else rPath
 		for i, child in n.children or {} do
 			if type(child) == "table" and type(child.name) == "string" then
 				if seen[child.name] then
@@ -4236,11 +4303,29 @@ function UI.compile(
 				end
 				seen[child.name] = true
 			end
-			local compiled = node(child, path, effectiveBg, hasLayout, internal)
+			local compiled = node(child, path, effectiveBg, hasLayout, internal, childRuntimeParent)
 			if compiled then
 				compiled.Properties.LayoutOrder = i
-				table.insert(children, compiled)
+				table.insert(layoutTarget, compiled)
 			end
+		end
+		if wrapLayoutContent then
+			local contentProps: { [string]: any } = {
+				Size = { UDim2 = { { 1, 0 }, { 1, 0 } } },
+				BackgroundTransparency = 1,
+				BorderSizePixel = 0,
+				ZIndex = 2,
+			}
+			if attrs.Motion_stagger ~= nil then
+				contentProps.Attributes = { Attributes = { Motion_stagger = { Float64 = attrs.Motion_stagger } } }
+				attrs.Motion_stagger = nil
+			end
+			table.insert(children, {
+				Name = contentName,
+				ClassName = "Frame",
+				Properties = contentProps,
+				Children = if #layoutTarget > 0 then layoutTarget else nil,
+			})
 		end
 		parentStagger = savedStagger
 		parentList = savedList
@@ -4254,13 +4339,16 @@ function UI.compile(
 		end
 		do
 			local rel = string.sub(path, #spec.name + 2)
+			local rRel = string.sub(rPath, #spec.name + 2)
 			navNodes[rel] = class
+			navNodes[rRel] = class
+			runtimePaths[rel] = rRel
 			if (class == "TextButton" or class == "ImageButton") and not internal then
 				table.insert(interactive, rel)
 			end
 		end
 		if n.nav ~= nil then
-			navBlock(n, path, attrs)
+			navBlock(n, path, attrs, props)
 		end
 		if n.glyph ~= nil then
 			glyphBlock(n, path, attrs)
@@ -4407,6 +4495,11 @@ function UI.compile(
 			)
 		elseif cls ~= "TextButton" and cls ~= "ImageButton" then
 			err(pn.at, `"{pn.to}" is a {cls}: the d-pad only lands on buttons`)
+		elseif runtimePaths[pn.to] and runtimePaths[pn.to] ~= pn.to then
+			local attrTable = pn.props and pn.props.Attributes and pn.props.Attributes.Attributes
+			if attrTable then
+				attrTable[pn.key] = { String = runtimePaths[pn.to] }
+			end
 		end
 	end
 	if spec.firstFocus ~= nil then
@@ -4841,10 +4934,10 @@ function UI.compile(
 	tokens.Kit_Kind = { String = kind }
 	tokens.Kit_Quality = { String = quality }
 	if type(spec.focus) == "string" then
-		tokens.Kit_Focus = { String = spec.focus }
+		tokens.Kit_Focus = { String = runtimePaths[spec.focus] or spec.focus }
 	end
 	if type(spec.firstFocus) == "string" then
-		tokens.Kit_FirstFocus = { String = spec.firstFocus }
+		tokens.Kit_FirstFocus = { String = runtimePaths[spec.firstFocus] or spec.firstFocus }
 	end
 	-- "console": true (v7.11): the preview checks the TV's title-safe 90% and 24 px text for this screen
 	if spec.console ~= nil then

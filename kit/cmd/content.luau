@@ -2665,14 +2665,24 @@ end
 
 -- Load the BUILT place and check every compiled node really became an instance.
 function Content.uiInspect(names: { string }, place: string): Run.Step
+	if #names == 0 then
+		return Run.step(`ui inspect {place}`, true, "", {
+			summary = "0 screen(s) present",
+		})
+	end
 	local roblox = require("@lune/roblox")
 	local missing = {}
 	local ok, err = pcall(function()
 		local game = roblox.deserializePlace(fs.readFile(place))
 		local starterGui = game:GetService("StarterGui")
+		local kitScreens = starterGui:FindFirstChild("KitScreens")
 		for _, name in names do
-			local spec = serde.decode("json", fs.readFile(`{Config.path("uiOut")}/{name}.model.json`))
-			local gui = starterGui:FindFirstChild(name)
+			local modelPath = `{Config.path("uiOut")}/{name}.model.json`
+			if not fs.isFile(modelPath) then
+				continue
+			end
+			local spec = serde.decode("json", fs.readFile(modelPath))
+			local gui = starterGui:FindFirstChild(name) or (if kitScreens then kitScreens:FindFirstChild(name) else nil)
 			if not gui then
 				table.insert(
 					missing,
@@ -4573,10 +4583,19 @@ function Content.register(Cli: any, Steps: any)
 				or sub == "glance"
 				or sub == "direct"
 				or sub == "saliency"
+				or sub == "align"
+				or sub == "svg"
+				or sub == "surface"
+				or sub == "paint"
+				or sub == "decompose"
+				or sub == "relight"
+				or sub == "coherence"
+				or sub == "typecraft"
 			then
 				-- v7.5 a bitmap font for any text (kit/ui/font.py), v7.6 motion measured from a clip (motionref.py),
 				-- v7.7 visual regression against the owner-approved goldens (diff.py), v7.16 an identity's style-guide
-				-- page (guide.py) and the five-second test packet (glance.py): every argument passes through
+				-- page (guide.py) and the five-second test packet (glance.py), v9 Human Craft Engine tools: every
+				-- argument passes through
 				local tool = ({
 					font = "kit/ui/font.py",
 					["motion-ref"] = "kit/ui/motionref.py",
@@ -4586,10 +4605,30 @@ function Content.register(Cli: any, Steps: any)
 					direct = "kit/ui/direct.py", -- v8 the creative director
 					-- V4 UI-X: the first look lands on the focus (UEyes / UIGaze; check / calibrate / gaze)
 					saliency = "kit/ui/saliency.py",
+					-- v9 Human Craft Engine tools
+					align = "kit/ui/align.py",
+					svg = "kit/ui/svg_render.py",
+					surface = "kit/ui/surface.py",
+					paint = "kit/ui/paint.py",
+					decompose = "kit/ui/decompose.py",
+					relight = "kit/ui/relight.py",
+					coherence = "kit/ui/coherence.py",
+					typecraft = "kit/ui/typecraft.py",
 				})[sub]
 				local args = { tool }
+				if sub == "align" and rawArgs[2] ~= "check" then
+					table.insert(args, "check")
+				end
+				local hasModels = false
 				for i = 2, #rawArgs do
+					if rawArgs[i] == "--models" then
+						hasModels = true
+					end
 					table.insert(args, rawArgs[i])
+				end
+				if sub == "align" and not hasModels then
+					table.insert(args, "--models")
+					table.insert(args, Config.path("uiOut"))
 				end
 				local step = Run.content(`ui {sub}`, Run.tool("python"), args)
 				local r = step.result or {}

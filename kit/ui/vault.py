@@ -131,9 +131,11 @@ def provenance(art_dir):
         m = re.match(r"\|\s*([^|]+?)\s*\|\s*(.+?)\s*\|", line)
         if m and m.group(1).lower() not in ("file", "---", "piece") and not set(m.group(1)) <= set("- "):
             for name in re.split(r"[,/]\s*", m.group(1)):
-                name = name.strip().replace("`", "")
+                name = re.sub(r"\.png\b", "", name.strip().replace("`", ""), flags=re.IGNORECASE)
                 for one in expand_range(name):  # (a flipbook's frames in one row: soul_0..soul_4, cards_0..4)
-                    rows[one] = m.group(2).strip()
+                    stem = re.sub(r"\.png$", "", one.strip(), flags=re.IGNORECASE)
+                    if stem:
+                        rows[stem] = m.group(2).strip()
     head = re.split(r"^## ", text, flags=re.M)[0]
     intro = " ".join(ln.strip() for ln in head.splitlines()[1:] if ln.strip())[:160]
     for sec in re.split(r"^## ", text, flags=re.M)[1:]:
@@ -141,7 +143,8 @@ def provenance(art_dir):
         desc = re.search(r"description:\s*(.+)", body)
         seed = re.search(r"seed:\s*(\S+)", body)
         line = (f"generated: {desc.group(1).strip()[:120]}" if desc else body.strip()[:140]) + (f" (seed {seed.group(1)})" if seed else "")
-        rows[name.strip()] = line + (f" — {intro}" if intro and not desc else "")
+        stem = re.sub(r"\.png$", "", name.strip().replace("`", ""), flags=re.IGNORECASE)
+        rows[stem] = line + (f" — {intro}" if intro and not desc else "")
     return rows
 
 
