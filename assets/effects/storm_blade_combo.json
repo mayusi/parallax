@@ -1,0 +1,1671 @@
+{
+ "version": 3,
+ "tier": "simple",
+ "mode": "burst",
+ "meta": {
+  "visual_read": "Fighter executes a fluid 2-hit storm-blade combo, carving wide electric-cyan tapered blade trails attached to the swinging katana with crackling branching lightning forks and ground sparks."
+ },
+ "vfx_category": "pure_slash",
+ "scale_tier": "small",
+ "art_style": "anime_sakuga",
+ "gameplay_role": "melee_combo",
+ "duration": 2.0,
+ "hits": [
+  0.5,
+  1.04
+ ],
+ "about": "Storm Blade Combo (Clean Reset \u2014 Family 5 Ribbons, Trails & Character-Attached VFX): Sleek 20-layer 2-hit electric katana combo synced to booth.actorAnim='blade_combo' with live katana-attached tapered ribbons (target:'@blade' with softCap end-taper), sculpted crescent_slash_blade arcs (mesh_slash_energy_arc + cobalt ink contours), branching lightning forks, jittered storm arcs, and ember_spark_soft ground sparks.",
+ "palette": {
+  "storm_ink": [
+   8,
+   16,
+   44
+  ],
+  "cobalt_deep": [
+   26,
+   70,
+   224
+  ],
+  "electric_blue": [
+   14,
+   140,
+   252
+  ],
+  "storm_cyan": [
+   18,
+   224,
+   255
+  ],
+  "ice_core": [
+   110,
+   242,
+   255
+  ]
+ },
+ "points": {
+  "coil_blade": [
+   1.0,
+   3.8,
+   0.1
+  ],
+  "hit1_center": [
+   0.0,
+   2.8,
+   -1.2
+  ],
+  "hit1_light": [
+   0.4,
+   3.8,
+   -1.4
+  ],
+  "hit1_bolt_base": [
+   2.2,
+   0.3,
+   -1.5
+  ],
+  "hit1_arc_start": [
+   2.8,
+   4.4,
+   -0.4
+  ],
+  "hit1_arc_end": [
+   -2.8,
+   1.2,
+   -2.2
+  ],
+  "hit2_center": [
+   0.0,
+   2.8,
+   -2.5
+  ],
+  "hit2_light": [
+   -0.4,
+   3.8,
+   -2.6
+  ],
+  "hit2_ground": [
+   0.0,
+   0.2,
+   -2.8
+  ],
+  "hit2_arc_start": [
+   -3.4,
+   1.5,
+   -1.8
+  ],
+  "hit2_arc_end": [
+   3.4,
+   4.6,
+   -3.2
+  ],
+  "bolt_a_base": [
+   -2.2,
+   0.3,
+   -2.4
+  ],
+  "bolt_b_base": [
+   2.4,
+   0.3,
+   -3.0
+  ],
+  "recovery_blade": [
+   0.8,
+   2.6,
+   -3.2
+  ]
+ },
+ "beats": {
+  "blade_charge_ignite": 0.14,
+  "hit1_forehand_sweep": 0.5,
+  "hit2_storm_finisher": 1.04,
+  "electric_recovery": 1.62
+ },
+ "booth": {
+  "scene": "bare",
+  "stage": "combat",
+  "actorAnim": "blade_combo",
+  "animTimes": [
+   0.2,
+   0.7,
+   1.25,
+   1.8
+  ],
+  "sky": "night",
+  "ground": "Basalt",
+  "hideMarkers": true,
+  "views": [
+   "hero",
+   "side",
+   "front",
+   "top"
+  ],
+  "motion": {
+   "actor": false,
+   "weapon": false
+  },
+  "viewDefs": {
+   "hero": {
+    "pos": [
+     6.0,
+     5.2,
+     -8.8
+    ],
+    "look": [
+     0.0,
+     2.5,
+     -1.6
+    ],
+    "fov": 48
+   },
+   "side": {
+    "pos": [
+     9.1,
+     4.3,
+     -1.6
+    ],
+    "look": [
+     0.0,
+     2.5,
+     -1.6
+    ],
+    "fov": 48
+   },
+   "front": {
+    "pos": [
+     -1.0,
+     4.2,
+     -10.4
+    ],
+    "look": [
+     0.0,
+     2.5,
+     -1.6
+    ],
+    "fov": 48
+   },
+   "top": {
+    "pos": [
+     0.0,
+     13.0,
+     -1.6
+    ],
+    "look": [
+     0.0,
+     2.0,
+     -1.6
+    ],
+    "fov": 50
+   }
+  }
+ },
+ "layers": [
+  {
+   "name": "sfx_blade_charge_spark",
+   "kind": "sound",
+   "beat": "blade_charge_ignite",
+   "at": 0.04,
+   "sound": "storm_blade_ignite",
+   "volume": 0.9,
+   "pitch": [
+    1.02,
+    1.12
+   ],
+   "point": [
+    0.9,
+    3.6,
+    0.2
+   ]
+  },
+  {
+   "name": "sfx_hit1_forehand_slash",
+   "kind": "sound",
+   "beat": "hit1_forehand_sweep",
+   "at": 0.34,
+   "sound": "storm_blade_slash_1",
+   "volume": 1.15,
+   "pitch": [
+    0.96,
+    1.06
+   ],
+   "point": [
+    0.0,
+    2.8,
+    -1.2
+   ]
+  },
+  {
+   "name": "sfx_hit2_storm_backhand",
+   "kind": "sound",
+   "beat": "hit2_storm_finisher",
+   "at": 0.86,
+   "sound": "storm_blade_finisher",
+   "volume": 1.25,
+   "pitch": [
+    0.92,
+    1.04
+   ],
+   "point": [
+    0.0,
+    3.0,
+    -2.6
+   ]
+  },
+  {
+   "name": "b1_katana_storm_ribbon_trail",
+   "kind": "trail",
+   "beat": "blade_charge_ignite",
+   "at": 0.06,
+   "life": 1.52,
+   "target": "@blade",
+   "span": [
+    [
+     0.0,
+     0.0,
+     0.45
+    ],
+    [
+     0.0,
+     0.0,
+     -2.55
+    ]
+   ],
+   "lifetime": 0.34,
+   "texture": "pulsar_ribbon_skin",
+   "color": "storm_cyan",
+   "widthScale": [
+    [
+     0.0,
+     1.02
+    ],
+    [
+     0.55,
+     0.74
+    ],
+    [
+     1.0,
+     0.06
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.04
+    ],
+    [
+     0.5,
+     0.22
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ],
+   "lightEmission": 0.92,
+   "brightness": 1.48
+  },
+  {
+   "name": "b1_katana_edge_core_trail",
+   "kind": "trail",
+   "beat": "blade_charge_ignite",
+   "at": 0.08,
+   "life": 1.48,
+   "target": "@blade",
+   "span": [
+    [
+     0.0,
+     0.0,
+     -1.05
+    ],
+    [
+     0.0,
+     0.0,
+     -2.62
+    ]
+   ],
+   "lifetime": 0.26,
+   "texture": "blade_slash_streak",
+   "color": "ice_core",
+   "widthScale": [
+    [
+     0.0,
+     0.98
+    ],
+    [
+     0.55,
+     0.6
+    ],
+    [
+     1.0,
+     0.04
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.02
+    ],
+    [
+     0.45,
+     0.24
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ],
+   "lightEmission": 0.96,
+   "brightness": 1.54
+  },
+  {
+   "name": "b1_coil_hilt_glint",
+   "kind": "sprite",
+   "beat": "blade_charge_ignite",
+   "at": 0.05,
+   "count": 2,
+   "point": "coil_blade",
+   "orientation": "FacingCamera",
+   "texture": "kanada_flare",
+   "flipbook": {
+    "layout": "4x4",
+    "mode": "OneShot",
+    "fps": 28
+   },
+   "lifetime": [
+    0.2,
+    0.26
+   ],
+   "speed": [
+    0.0,
+    0.3
+   ],
+   "size": [
+    [
+     0.0,
+     1.0
+    ],
+    [
+     0.32,
+     2.4
+    ],
+    [
+     1.0,
+     0.4
+    ]
+   ],
+   "color": [
+    [
+     0.0,
+     "ice_core"
+    ],
+    [
+     0.48,
+     "storm_cyan"
+    ],
+    [
+     1.0,
+     "cobalt_deep"
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.25
+    ],
+    [
+     0.22,
+     0.02
+    ],
+    [
+     0.75,
+     0.45
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ],
+   "lightEmission": 0.92,
+   "brightness": 1.2,
+   "rotation": [
+    -18,
+    18
+   ]
+  },
+  {
+   "name": "b1_coil_static_sparks",
+   "kind": "sprite",
+   "beat": "blade_charge_ignite",
+   "at": 0.06,
+   "count": 10,
+   "point": "coil_blade",
+   "orientation": "VelocityParallel",
+   "texture": "ember_spark_soft",
+   "squash": 2.2,
+   "lifetime": [
+    0.18,
+    0.28
+   ],
+   "speed": [
+    3.5,
+    8.5
+   ],
+   "direction": "Top",
+   "spread": 75,
+   "drag": 2.4,
+   "size": [
+    [
+     0.0,
+     0.14
+    ],
+    [
+     0.35,
+     0.26
+    ],
+    [
+     1.0,
+     0.04
+    ]
+   ],
+   "color": [
+    [
+     0.0,
+     "ice_core"
+    ],
+    [
+     0.45,
+     "storm_cyan"
+    ],
+    [
+     1.0,
+     "cobalt_deep"
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.25
+    ],
+    [
+     0.2,
+     0.02
+    ],
+    [
+     0.8,
+     0.45
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ],
+   "lightEmission": 0.92,
+   "brightness": 1.24
+  },
+  {
+   "name": "b2_hit1_crescent_slash_blade",
+   "kind": "mesh",
+   "beat": "hit1_forehand_sweep",
+   "at": 0.32,
+   "life": 0.44,
+   "point": "hit1_center",
+   "rotate": [
+    -18.0,
+    -24.0,
+    -32.0
+   ],
+   "shell": "crescent_slash_blade",
+   "shape": "arc",
+   "material": "ForceField",
+   "texture": "pulsar_ribbon_skin",
+   "surface": 1,
+   "uvScroll": [
+    2.4,
+    0.0
+   ],
+   "tipFade": 0.22,
+   "rootFade": 0.18,
+   "fresnelFade": 0.2,
+   "spin": [
+    0.0,
+    240.0,
+    0.0
+   ],
+   "color": [
+    [
+     0.0,
+     "ice_core"
+    ],
+    [
+     0.35,
+     "storm_cyan"
+    ],
+    [
+     0.75,
+     "electric_blue"
+    ],
+    [
+     1.0,
+     "cobalt_deep"
+    ]
+   ],
+   "scale": [
+    [
+     0.0,
+     [
+      2.8,
+      2.0,
+      2.8
+     ]
+    ],
+    [
+     0.24,
+     [
+      5.2,
+      2.8,
+      5.2
+     ]
+    ],
+    [
+     1.0,
+     [
+      5.5,
+      1.8,
+      5.5
+     ]
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.3
+    ],
+    [
+     0.12,
+     0.0
+    ],
+    [
+     0.76,
+     0.14
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ]
+  },
+  {
+   "name": "b2_hit1_cobalt_contour_arc",
+   "kind": "mesh",
+   "beat": "hit1_forehand_sweep",
+   "at": 0.33,
+   "life": 0.44,
+   "point": "hit1_center",
+   "rotate": [
+    -18.0,
+    -24.0,
+    -32.0
+   ],
+   "shell": "crescent_slash_blade",
+   "shape": "arc",
+   "material": "SmoothPlastic",
+   "texture": "blade_slash_streak",
+   "surface": 1,
+   "toon": true,
+   "outline": "storm_ink",
+   "outlineWidth": 0.07,
+   "uvScroll": [
+    2.5,
+    0.0
+   ],
+   "spin": [
+    0.0,
+    240.0,
+    0.0
+   ],
+   "color": [
+    [
+     0.0,
+     "cobalt_deep"
+    ],
+    [
+     0.55,
+     "storm_ink"
+    ],
+    [
+     1.0,
+     "storm_ink"
+    ]
+   ],
+   "scale": [
+    [
+     0.0,
+     [
+      3.0,
+      2.1,
+      3.0
+     ]
+    ],
+    [
+     0.24,
+     [
+      5.5,
+      2.9,
+      5.5
+     ]
+    ],
+    [
+     1.0,
+     [
+      5.7,
+      1.8,
+      5.7
+     ]
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.56
+    ],
+    [
+     0.16,
+     0.26
+    ],
+    [
+     0.74,
+     0.46
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ]
+  },
+  {
+   "name": "b2_hit1_crackling_bolt_beam",
+   "kind": "beam",
+   "beat": "hit1_forehand_sweep",
+   "at": 0.36,
+   "life": 0.36,
+   "from": "hit1_arc_start",
+   "to": "hit1_arc_end",
+   "copies": 2,
+   "jitter": 0.38,
+   "curve": [
+    1.8,
+    -1.6
+   ],
+   "segments": 14,
+   "texture": "blade_slash_streak",
+   "textureSpeed": 3.2,
+   "width": [
+    [
+     0.0,
+     0.14
+    ],
+    [
+     0.22,
+     0.64
+    ],
+    [
+     0.75,
+     0.24
+    ],
+    [
+     1.0,
+     0.0
+    ]
+   ],
+   "taper": [
+    0.35,
+    0.1
+   ],
+   "color": "ice_core",
+   "fade": [
+    [
+     0.0,
+     0.12
+    ],
+    [
+     0.14,
+     0.0
+    ],
+    [
+     0.75,
+     0.24
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ],
+   "lightEmission": 0.96,
+   "brightness": 1.62
+  },
+  {
+   "name": "b2_hit1_lightning_fork",
+   "kind": "mesh",
+   "beat": "hit1_forehand_sweep",
+   "at": 0.4,
+   "life": 0.32,
+   "point": "hit1_bolt_base",
+   "rotate": [
+    16.0,
+    -24.0,
+    -28.0
+   ],
+   "shape": "bolt",
+   "params": {
+    "height": 5.0,
+    "width": 0.28,
+    "jag": 0.74,
+    "forks": 3,
+    "seed": 11
+   },
+   "material": "ForceField",
+   "texture": "pulsar_beam_skin",
+   "surface": 1,
+   "uvScroll": [
+    0.0,
+    -4.6
+   ],
+   "color": [
+    [
+     0.0,
+     "ice_core"
+    ],
+    [
+     0.45,
+     "storm_cyan"
+    ],
+    [
+     1.0,
+     "electric_blue"
+    ]
+   ],
+   "scale": [
+    [
+     0.0,
+     [
+      0.55,
+      0.72,
+      0.55
+     ]
+    ],
+    [
+     0.16,
+     [
+      1.14,
+      1.08,
+      1.14
+     ]
+    ],
+    [
+     0.55,
+     [
+      0.98,
+      1.04,
+      0.98
+     ]
+    ],
+    [
+     1.0,
+     [
+      0.62,
+      0.92,
+      0.62
+     ]
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.42
+    ],
+    [
+     0.12,
+     0.0
+    ],
+    [
+     0.42,
+     0.06
+    ],
+    [
+     0.68,
+     0.04
+    ],
+    [
+     0.88,
+     0.45
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ]
+  },
+  {
+   "name": "b2_hit1_lightning_flash_fb",
+   "kind": "sprite",
+   "beat": "hit1_forehand_sweep",
+   "at": 0.44,
+   "count": 2,
+   "point": "hit1_center",
+   "orientation": "FacingCamera",
+   "texture": "pulsar_lightning_fb",
+   "flipbook": {
+    "layout": "4x4",
+    "mode": "OneShot",
+    "fps": 28
+   },
+   "lifetime": [
+    0.24,
+    0.3
+   ],
+   "speed": [
+    0.0,
+    0.4
+   ],
+   "size": [
+    [
+     0.0,
+     2.4
+    ],
+    [
+     0.3,
+     5.6
+    ],
+    [
+     1.0,
+     2.8
+    ]
+   ],
+   "color": [
+    [
+     0.0,
+     "ice_core"
+    ],
+    [
+     0.5,
+     "storm_cyan"
+    ],
+    [
+     1.0,
+     "electric_blue"
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.18
+    ],
+    [
+     0.18,
+     0.0
+    ],
+    [
+     0.78,
+     0.3
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ],
+   "lightEmission": 0.96,
+   "brightness": 1.65,
+   "rotation": [
+    -30,
+    30
+   ]
+  },
+  {
+   "name": "b2_hit1_storm_light",
+   "kind": "light",
+   "beat": "hit1_forehand_sweep",
+   "at": 0.33,
+   "life": 0.44,
+   "point": "hit1_light",
+   "color": [
+    [
+     0.0,
+     "cobalt_deep"
+    ],
+    [
+     0.5,
+     "cobalt_deep"
+    ],
+    [
+     1.0,
+     "storm_ink"
+    ]
+   ],
+   "brightness": [
+    [
+     0.0,
+     0.0
+    ],
+    [
+     0.22,
+     3.4
+    ],
+    [
+     0.68,
+     2.4
+    ],
+    [
+     1.0,
+     0.0
+    ]
+   ],
+   "range": 13
+  },
+  {
+   "name": "b3_hit2_storm_crescent_blade",
+   "kind": "mesh",
+   "beat": "hit2_storm_finisher",
+   "at": 0.84,
+   "life": 0.56,
+   "point": "hit2_center",
+   "rotate": [
+    -16.0,
+    18.0,
+    24.0
+   ],
+   "shell": "crescent_slash_blade",
+   "shape": "arc",
+   "material": "ForceField",
+   "texture": "pulsar_ribbon_skin",
+   "surface": 1,
+   "uvScroll": [
+    -2.6,
+    0.0
+   ],
+   "tipFade": 0.22,
+   "rootFade": 0.18,
+   "fresnelFade": 0.2,
+   "spin": [
+    0.0,
+    -290.0,
+    0.0
+   ],
+   "color": [
+    [
+     0.0,
+     "ice_core"
+    ],
+    [
+     0.52,
+     "storm_cyan"
+    ],
+    [
+     0.84,
+     "electric_blue"
+    ],
+    [
+     1.0,
+     "cobalt_deep"
+    ]
+   ],
+   "scale": [
+    [
+     0.0,
+     [
+      2.8,
+      2.0,
+      2.8
+     ]
+    ],
+    [
+     0.22,
+     [
+      5.2,
+      2.8,
+      5.2
+     ]
+    ],
+    [
+     1.0,
+     [
+      5.5,
+      1.8,
+      5.5
+     ]
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.28
+    ],
+    [
+     0.1,
+     0.0
+    ],
+    [
+     0.76,
+     0.1
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ]
+  },
+  {
+   "name": "b3_hit2_cobalt_contour_arc",
+   "kind": "mesh",
+   "beat": "hit2_storm_finisher",
+   "at": 0.85,
+   "life": 0.56,
+   "point": "hit2_center",
+   "rotate": [
+    -16.0,
+    18.0,
+    24.0
+   ],
+   "shell": "crescent_slash_blade",
+   "shape": "arc",
+   "material": "SmoothPlastic",
+   "texture": "blade_slash_streak",
+   "surface": 1,
+   "toon": true,
+   "outline": "storm_ink",
+   "outlineWidth": 0.075,
+   "uvScroll": [
+    -2.8,
+    0.0
+   ],
+   "spin": [
+    0.0,
+    -290.0,
+    0.0
+   ],
+   "color": [
+    [
+     0.0,
+     "cobalt_deep"
+    ],
+    [
+     0.55,
+     "storm_ink"
+    ],
+    [
+     1.0,
+     "storm_ink"
+    ]
+   ],
+   "scale": [
+    [
+     0.0,
+     [
+      3.0,
+      2.1,
+      3.0
+     ]
+    ],
+    [
+     0.22,
+     [
+      5.5,
+      2.9,
+      5.5
+     ]
+    ],
+    [
+     1.0,
+     [
+      5.7,
+      1.8,
+      5.7
+     ]
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.56
+    ],
+    [
+     0.14,
+     0.26
+    ],
+    [
+     0.74,
+     0.46
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ]
+  },
+  {
+   "name": "b3_hit2_lightning_fork_a",
+   "kind": "mesh",
+   "beat": "hit2_storm_finisher",
+   "at": 0.88,
+   "life": 0.44,
+   "point": "bolt_a_base",
+   "rotate": [
+    -16.0,
+    -22.0,
+    -24.0
+   ],
+   "shape": "bolt",
+   "params": {
+    "height": 5.4,
+    "width": 0.28,
+    "jag": 0.78,
+    "forks": 3,
+    "seed": 17
+   },
+   "material": "ForceField",
+   "texture": "pulsar_beam_skin",
+   "surface": 1,
+   "uvScroll": [
+    0.0,
+    -4.4
+   ],
+   "color": [
+    [
+     0.0,
+     "ice_core"
+    ],
+    [
+     0.45,
+     "storm_cyan"
+    ],
+    [
+     1.0,
+     "electric_blue"
+    ]
+   ],
+   "scale": [
+    [
+     0.0,
+     [
+      0.55,
+      0.72,
+      0.55
+     ]
+    ],
+    [
+     0.14,
+     [
+      1.14,
+      1.08,
+      1.14
+     ]
+    ],
+    [
+     0.36,
+     [
+      0.98,
+      1.04,
+      0.98
+     ]
+    ],
+    [
+     0.58,
+     [
+      1.1,
+      1.06,
+      1.1
+     ]
+    ],
+    [
+     1.0,
+     [
+      0.65,
+      0.95,
+      0.65
+     ]
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.42
+    ],
+    [
+     0.1,
+     0.0
+    ],
+    [
+     0.32,
+     0.08
+    ],
+    [
+     0.44,
+     0.02
+    ],
+    [
+     0.64,
+     0.14
+    ],
+    [
+     0.78,
+     0.06
+    ],
+    [
+     0.9,
+     0.48
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ]
+  },
+  {
+   "name": "b3_hit2_lightning_fork_b",
+   "kind": "mesh",
+   "beat": "hit2_storm_finisher",
+   "at": 0.92,
+   "life": 0.42,
+   "point": "bolt_b_base",
+   "rotate": [
+    14.0,
+    26.0,
+    26.0
+   ],
+   "shape": "bolt",
+   "params": {
+    "height": 5.1,
+    "width": 0.26,
+    "jag": 0.76,
+    "forks": 3,
+    "seed": 31
+   },
+   "material": "ForceField",
+   "texture": "pulsar_beam_skin",
+   "surface": 1,
+   "uvScroll": [
+    0.0,
+    -4.0
+   ],
+   "color": [
+    [
+     0.0,
+     "ice_core"
+    ],
+    [
+     0.45,
+     "storm_cyan"
+    ],
+    [
+     1.0,
+     "electric_blue"
+    ]
+   ],
+   "scale": [
+    [
+     0.0,
+     [
+      0.55,
+      0.72,
+      0.55
+     ]
+    ],
+    [
+     0.16,
+     [
+      1.12,
+      1.06,
+      1.12
+     ]
+    ],
+    [
+     0.42,
+     [
+      0.96,
+      1.02,
+      0.96
+     ]
+    ],
+    [
+     0.64,
+     [
+      1.08,
+      1.04,
+      1.08
+     ]
+    ],
+    [
+     1.0,
+     [
+      0.62,
+      0.92,
+      0.62
+     ]
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.45
+    ],
+    [
+     0.12,
+     0.02
+    ],
+    [
+     0.34,
+     0.1
+    ],
+    [
+     0.48,
+     0.02
+    ],
+    [
+     0.66,
+     0.16
+    ],
+    [
+     0.8,
+     0.08
+    ],
+    [
+     0.9,
+     0.5
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ]
+  },
+  {
+   "name": "b3_hit2_storm_beam_arc",
+   "kind": "beam",
+   "beat": "hit2_storm_finisher",
+   "at": 0.9,
+   "life": 0.44,
+   "from": "hit2_arc_start",
+   "to": "hit2_arc_end",
+   "copies": 2,
+   "jitter": 0.44,
+   "curve": [
+    -2.0,
+    1.8
+   ],
+   "segments": 14,
+   "texture": "blade_slash_streak",
+   "textureSpeed": -3.2,
+   "width": [
+    [
+     0.0,
+     0.14
+    ],
+    [
+     0.22,
+     0.64
+    ],
+    [
+     0.72,
+     0.24
+    ],
+    [
+     1.0,
+     0.0
+    ]
+   ],
+   "taper": [
+    0.3,
+    0.08
+   ],
+   "color": "ice_core",
+   "fade": [
+    [
+     0.0,
+     0.12
+    ],
+    [
+     0.14,
+     0.0
+    ],
+    [
+     0.74,
+     0.24
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ],
+   "lightEmission": 0.96,
+   "brightness": 1.62
+  },
+  {
+   "name": "b3_hit2_ground_storm_sparks",
+   "kind": "sprite",
+   "beat": "hit2_storm_finisher",
+   "at": 0.88,
+   "for": 0.48,
+   "rate": 46,
+   "point": "hit2_ground",
+   "orientation": "VelocityParallel",
+   "texture": "ember_spark_soft",
+   "squash": 2.8,
+   "shape": {
+    "type": "Disc",
+    "size": [
+     4.4,
+     0.3,
+     4.4
+    ],
+    "inOut": "Outward"
+   },
+   "lifetime": [
+    0.34,
+    0.54
+   ],
+   "speed": [
+    5.5,
+    13.5
+   ],
+   "direction": "Top",
+   "spread": 64,
+   "drag": 2.2,
+   "acceleration": [
+    0.0,
+    -9.0,
+    -1.5
+   ],
+   "size": [
+    [
+     0.0,
+     0.22
+    ],
+    [
+     0.35,
+     0.44
+    ],
+    [
+     0.85,
+     0.22
+    ],
+    [
+     1.0,
+     0.04
+    ]
+   ],
+   "color": [
+    [
+     0.0,
+     "ice_core"
+    ],
+    [
+     0.42,
+     "storm_cyan"
+    ],
+    [
+     1.0,
+     "cobalt_deep"
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.24
+    ],
+    [
+     0.15,
+     0.02
+    ],
+    [
+     0.8,
+     0.34
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ],
+   "lightEmission": 0.94,
+   "brightness": 1.48
+  },
+  {
+   "name": "b3_hit2_storm_light",
+   "kind": "light",
+   "beat": "hit2_storm_finisher",
+   "at": 0.86,
+   "life": 0.56,
+   "point": "hit2_light",
+   "color": [
+    [
+     0.0,
+     "electric_blue"
+    ],
+    [
+     0.62,
+     "electric_blue"
+    ],
+    [
+     0.85,
+     "cobalt_deep"
+    ],
+    [
+     1.0,
+     "storm_ink"
+    ]
+   ],
+   "brightness": [
+    [
+     0.0,
+     0.0
+    ],
+    [
+     0.18,
+     4.5
+    ],
+    [
+     0.58,
+     4.2
+    ],
+    [
+     1.0,
+     0.0
+    ]
+   ],
+   "range": 15
+  },
+  {
+   "name": "b3_storm_fov_snap",
+   "kind": "fov",
+   "beat": "hit2_storm_finisher",
+   "at": 0.84,
+   "life": 0.36,
+   "delta": [
+    [
+     0.0,
+     0.0
+    ],
+    [
+     0.2,
+     -2.4
+    ],
+    [
+     0.65,
+     0.6
+    ],
+    [
+     1.0,
+     0.0
+    ]
+   ]
+  },
+  {
+   "name": "b4_recovery_static_discharge",
+   "kind": "sprite",
+   "beat": "electric_recovery",
+   "at": 1.4,
+   "for": 0.28,
+   "rate": 26,
+   "point": "recovery_blade",
+   "orientation": "VelocityParallel",
+   "texture": "ember_spark_soft",
+   "squash": 2.2,
+   "lifetime": [
+    0.18,
+    0.26
+   ],
+   "speed": [
+    2.6,
+    6.2
+   ],
+   "direction": "Top",
+   "spread": 85,
+   "drag": 2.6,
+   "size": [
+    [
+     0.0,
+     0.2
+    ],
+    [
+     0.35,
+     0.34
+    ],
+    [
+     1.0,
+     0.04
+    ]
+   ],
+   "color": [
+    [
+     0.0,
+     "ice_core"
+    ],
+    [
+     0.45,
+     "storm_cyan"
+    ],
+    [
+     1.0,
+     "cobalt_deep"
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.28
+    ],
+    [
+     0.18,
+     0.04
+    ],
+    [
+     0.8,
+     0.38
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ],
+   "lightEmission": 0.92,
+   "brightness": 1.32
+  }
+ ]
+}

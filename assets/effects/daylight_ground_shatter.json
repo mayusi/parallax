@@ -1,0 +1,1059 @@
+{
+ "version": 3,
+ "tier": "simple",
+ "mode": "burst",
+ "vfx_category": "impact_explosion",
+ "scale_tier": "medium",
+ "art_style": "realistic_pbr",
+ "gameplay_role": "tactical_breach",
+ "duration": 2.4,
+ "hits": [
+  0.62
+ ],
+ "meta": {
+  "visual_read": "Fighter leaps and slams the ground in bright daylight, fracturing a real Voronoi concrete slab into flying weighted debris chunks, rolling matte tan dust plumes, and a cracked crater decal."
+ },
+ "about": "Daylight Ground Shatter (Clean Reset Family 6 — medium 2.4s realistic PBR kinetic impact, 0% Neon, ZERO magic rings): fighter leaps overhead and slams the basalt floor at t=0.55s (ground_slam), shattering a real fitted 18-piece Voronoi concrete_breach_slab and weighted concrete rubble chunks on gravity arcs, stamping a razor-crisp cracked pbr_ground_crater_decal, blasting faceted pbr_gravel_debris_spray splinters, and rolling sunlit self-shadowed matte tan pbr_matte_dust_plume_fb clouds outward with weighty camera shake and clean settle.",
+ "palette": {
+  "crater_neutral": [
+   240,
+   236,
+   228
+  ],
+  "concrete_slab": [
+   116,
+   112,
+   106
+  ],
+  "concrete_dark": [
+   48,
+   46,
+   44
+  ],
+  "concrete_charcoal": [
+   24,
+   22,
+   22
+  ],
+  "sandstone_dust": [
+   204,
+   184,
+   152
+  ],
+  "earth_ochre": [
+   158,
+   138,
+   108
+  ],
+  "dust_shadow": [
+   98,
+   86,
+   70
+  ],
+  "gravel_slate": [
+   104,
+   98,
+   92
+  ],
+  "kinetic_fill": [
+   236,
+   220,
+   196
+  ]
+ },
+ "points": {
+  "ground_impact": [
+   0.0,
+   0.0,
+   0.0
+  ],
+  "slab_origin": [
+   0.0,
+   0.1,
+   0.0
+  ],
+  "rubble_launch": [
+   0.0,
+   0.85,
+   0.0
+  ],
+  "shock_low": [
+   0.0,
+   0.32,
+   0.0
+  ],
+  "fallout_mid": [
+   0.0,
+   2.4,
+   0.0
+  ],
+  "dust_bounce_pt": [
+   1.8,
+   6.4,
+   3.4
+  ]
+ },
+ "beats": {
+  "leap_anticipation": 0.15,
+  "slab_shatter_impact": 0.55,
+  "matte_dust_billow": 0.82,
+  "rubble_settle": 1.68
+ },
+ "booth": {
+  "scene": "bare",
+  "stage": "combat",
+  "sky": "night",
+  "ground": "Basalt",
+  "actorAnim": "ground_slam",
+  "animTimes": [
+   0.15,
+   0.55,
+   1.35,
+   1.95
+  ],
+  "hideMarkers": true,
+  "views": [
+   "hero",
+   "side",
+   "front",
+   "top"
+  ],
+  "motion": {
+   "actor": false,
+   "weapon": false
+  },
+  "viewDefs": {
+   "hero": {
+    "pos": [
+     17.0,
+     8.2,
+     17.8
+    ],
+    "look": [
+     0.0,
+     2.0,
+     0.0
+    ],
+    "fov": 48
+   },
+   "side": {
+    "pos": [
+     21.5,
+     6.8,
+     0.0
+    ],
+    "look": [
+     0.0,
+     2.0,
+     0.0
+    ],
+    "fov": 48
+   },
+   "front": {
+    "pos": [
+     0.0,
+     6.8,
+     21.5
+    ],
+    "look": [
+     0.0,
+     2.0,
+     0.0
+    ],
+    "fov": 48
+   },
+   "top": {
+    "pos": [
+     0.0,
+     26.0,
+     6.0
+    ],
+    "look": [
+     0.0,
+     1.2,
+     0.0
+    ],
+    "fov": 50
+   }
+  }
+ },
+ "layers": [
+  {
+   "name": "sfx_leap_whoosh",
+   "kind": "sound",
+   "beat": "leap_anticipation",
+   "at": 0.14,
+   "sound": "heavy_leap_air_rush",
+   "volume": 0.68,
+   "pitch": [
+    0.94,
+    1.04
+   ],
+   "point": [
+    0.0,
+    2.0,
+    0.0
+   ]
+  },
+  {
+   "name": "sfx_concrete_shatter_boom",
+   "kind": "sound",
+   "beat": "slab_shatter_impact",
+   "at": 0.55,
+   "sound": "concrete_slab_shatter_thud",
+   "volume": 0.96,
+   "pitch": [
+    0.92,
+    1.02
+   ],
+   "point": [
+    0.0,
+    0.4,
+    0.0
+   ]
+  },
+  {
+   "name": "sfx_rubble_clatter",
+   "kind": "sound",
+   "beat": "matte_dust_billow",
+   "at": 0.92,
+   "sound": "concrete_rubble_tumble",
+   "volume": 0.78,
+   "pitch": [
+    0.95,
+    1.08
+   ],
+   "point": [
+    0.0,
+    0.6,
+    0.0
+   ]
+  },
+  {
+   "name": "b1_takeoff_dust_puff",
+   "kind": "sprite",
+   "beat": "leap_anticipation",
+   "at": 0.14,
+   "count": 6,
+   "point": "ground_impact",
+   "texture": "pbr_matte_dust_plume_fb",
+   "flipbook": {
+    "layout": "4x4",
+    "mode": "OneShot",
+    "fps": 18
+   },
+   "shape": {
+    "type": "Cylinder",
+    "size": [
+     2.0,
+     0.2,
+     2.0
+    ],
+    "style": "Surface"
+   },
+   "lifetime": [
+    0.34,
+    0.48
+   ],
+   "speed": [
+    2.2,
+    4.6
+   ],
+   "direction": "Top",
+   "spread": 75,
+   "drag": 4.2,
+   "size": [
+    [
+     0.0,
+     1.2
+    ],
+    [
+     0.4,
+     2.6
+    ],
+    [
+     1.0,
+     3.4
+    ]
+   ],
+   "color": [
+    [
+     0.0,
+     "sandstone_dust"
+    ],
+    [
+     0.6,
+     "earth_ochre"
+    ],
+    [
+     1.0,
+     "dust_shadow"
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.68
+    ],
+    [
+     0.2,
+     0.42
+    ],
+    [
+     0.78,
+     0.68
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ],
+   "lightEmission": 0.06,
+   "lightInfluence": 0.94,
+   "brightness": 1.0,
+   "rotation": [
+    -20,
+    20
+   ],
+   "groundLift": 0.65
+  },
+  {
+   "name": "b2_ground_crater_decal",
+   "kind": "decal",
+   "beat": "slab_shatter_impact",
+   "at": 0.55,
+   "life": 1.8,
+   "point": "ground_impact",
+   "size": [
+    [
+     0.0,
+     [
+      4.5,
+      1.0,
+      4.5
+     ]
+    ],
+    [
+     0.04,
+     [
+      14.2,
+      1.0,
+      14.2
+     ]
+    ],
+    [
+     0.86,
+     [
+      14.6,
+      1.0,
+      14.6
+     ]
+    ],
+    [
+     1.0,
+     [
+      14.6,
+      1.0,
+      14.6
+     ]
+    ]
+   ],
+   "wrap": true,
+   "texture": "pbr_ground_crater_decal",
+   "color": "crater_neutral",
+   "transparency": [
+    [
+     0.0,
+     0.6
+    ],
+    [
+     0.05,
+     0.02
+    ],
+    [
+     0.82,
+     0.08
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ]
+  },
+  {
+   "name": "b2_voronoi_concrete_slab",
+   "kind": "debris",
+   "beat": "slab_shatter_impact",
+   "at": 0.55,
+   "life": 1.78,
+   "point": "slab_origin",
+   "pieces": "concrete_breach_slab",
+   "rest": true,
+   "material": "Concrete",
+   "color": "concrete_slab",
+   "gravity": 48,
+   "floor": "hit"
+  },
+  {
+   "name": "b2_weighted_rubble_chunks",
+   "kind": "debris",
+   "beat": "slab_shatter_impact",
+   "at": 0.55,
+   "life": 1.74,
+   "point": "rubble_launch",
+   "count": 28,
+   "shape": "rock",
+   "material": "Concrete",
+   "color": [
+    [
+     0.0,
+     "concrete_charcoal"
+    ],
+    [
+     0.55,
+     "concrete_dark"
+    ],
+    [
+     1.0,
+     "concrete_slab"
+    ]
+   ],
+   "size": [
+    0.34,
+    0.92
+   ],
+   "speed": [
+    14,
+    28
+   ],
+   "spread": 62,
+   "gravity": 46,
+   "floor": "hit",
+   "bursts": {
+    "count": 3,
+    "tilt": [
+     20,
+     68
+    ],
+    "cone": 26,
+    "stagger": 0.02,
+    "seed": 19
+   }
+  },
+  {
+   "name": "b2_gravel_splinter_burst",
+   "kind": "sprite",
+   "beat": "slab_shatter_impact",
+   "at": 0.55,
+   "count": 16,
+   "point": "rubble_launch",
+   "texture": "pbr_gravel_debris_spray",
+   "shape": {
+    "type": "Cylinder",
+    "size": [
+     3.6,
+     0.4,
+     3.6
+    ],
+    "style": "Surface"
+   },
+   "lifetime": [
+    0.68,
+    1.04
+   ],
+   "speed": [
+    9.5,
+    19.5
+   ],
+   "direction": "Top",
+   "spread": 72,
+   "drag": 1.7,
+   "acceleration": [
+    0.0,
+    -30.0,
+    0.0
+   ],
+   "size": [
+    [
+     0.0,
+     1.8
+    ],
+    [
+     0.3,
+     4.0
+    ],
+    [
+     0.85,
+     4.4
+    ],
+    [
+     1.0,
+     3.4
+    ]
+   ],
+   "color": [
+    [
+     0.0,
+     "concrete_dark"
+    ],
+    [
+     0.6,
+     "concrete_charcoal"
+    ],
+    [
+     1.0,
+     "concrete_dark"
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.4
+    ],
+    [
+     0.1,
+     0.04
+    ],
+    [
+     0.72,
+     0.22
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ],
+   "lightEmission": 0.05,
+   "lightInfluence": 0.95,
+   "brightness": 1.0,
+   "rotation": [
+    -180,
+    180
+   ],
+   "rotSpeed": [
+    -140,
+    140
+   ],
+   "groundLift": 0.7
+  },
+  {
+   "name": "b2_impact_camera_shake",
+   "kind": "shake",
+   "beat": "slab_shatter_impact",
+   "at": 0.55,
+   "life": 0.52,
+   "amplitude": [
+    [
+     0.0,
+     0.0
+    ],
+    [
+     0.06,
+     1.15
+    ],
+    [
+     0.32,
+     0.46
+    ],
+    [
+     0.75,
+     0.12
+    ],
+    [
+     1.0,
+     0.0
+    ]
+   ],
+   "kick": [
+    0.95,
+    -0.85
+   ]
+  },
+  {
+   "name": "b2_impact_fov_punch",
+   "kind": "fov",
+   "beat": "slab_shatter_impact",
+   "at": 0.55,
+   "life": 0.56,
+   "delta": [
+    [
+     0.0,
+     0.0
+    ],
+    [
+     0.12,
+     2.8
+    ],
+    [
+     0.58,
+     -0.6
+    ],
+    [
+     1.0,
+     0.0
+    ]
+   ]
+  },
+  {
+   "name": "b2_sunlit_shadow_contrast_world",
+   "kind": "world",
+   "beat": "slab_shatter_impact",
+   "at": 0.52,
+   "life": 0.98,
+   "sun": [
+    [
+     0.0,
+     1.0
+    ],
+    [
+     0.06,
+     1.22
+    ],
+    [
+     0.65,
+     1.1
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ],
+   "ambient": [
+    [
+     0.0,
+     1.0
+    ],
+    [
+     0.06,
+     0.44
+    ],
+    [
+     0.65,
+     0.68
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ]
+  },
+  {
+   "name": "b2_dust_bounce_light",
+   "kind": "light",
+   "beat": "slab_shatter_impact",
+   "at": 0.52,
+   "life": 1.64,
+   "point": "dust_bounce_pt",
+   "color": [
+    [
+     0.0,
+     "kinetic_fill"
+    ],
+    [
+     0.45,
+     "sandstone_dust"
+    ],
+    [
+     1.0,
+     "earth_ochre"
+    ]
+   ],
+   "brightness": [
+    [
+     0.0,
+     0.0
+    ],
+    [
+     0.05,
+     2.85
+    ],
+    [
+     0.45,
+     1.85
+    ],
+    [
+     0.85,
+     0.75
+    ],
+    [
+     1.0,
+     0.0
+    ]
+   ],
+   "range": 28
+  },
+  {
+   "name": "b3_matte_dust_plume_inner",
+   "kind": "sprite",
+   "beat": "matte_dust_billow",
+   "at": 0.58,
+   "count": 10,
+   "point": "ground_impact",
+   "texture": "pbr_matte_dust_plume_fb",
+   "flipbook": {
+    "layout": "4x4",
+    "mode": "OneShot",
+    "fps": 14
+   },
+   "shape": {
+    "type": "Cylinder",
+    "size": [
+     4.4,
+     0.35,
+     4.4
+    ],
+    "style": "Surface"
+   },
+   "lifetime": [
+    0.95,
+    1.22
+   ],
+   "speed": [
+    5.2,
+    9.8
+   ],
+   "direction": "Top",
+   "spread": 78,
+   "drag": 3.4,
+   "acceleration": [
+    0.0,
+    0.65,
+    0.0
+   ],
+   "size": [
+    [
+     0.0,
+     2.2
+    ],
+    [
+     0.35,
+     5.8
+    ],
+    [
+     0.8,
+     7.2
+    ],
+    [
+     1.0,
+     7.6
+    ]
+   ],
+   "color": [
+    [
+     0.0,
+     "sandstone_dust"
+    ],
+    [
+     0.55,
+     "earth_ochre"
+    ],
+    [
+     1.0,
+     "dust_shadow"
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.65
+    ],
+    [
+     0.12,
+     0.14
+    ],
+    [
+     0.68,
+     0.34
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ],
+   "lightEmission": 0.08,
+   "lightInfluence": 0.92,
+   "brightness": 1.04,
+   "rotation": [
+    -14,
+    14
+   ],
+   "groundLift": 1.4
+  },
+  {
+   "name": "b3_matte_dust_plume_outer_ring",
+   "kind": "sprite",
+   "beat": "matte_dust_billow",
+   "at": 0.66,
+   "count": 12,
+   "point": "ground_impact",
+   "texture": "pbr_matte_dust_plume_fb",
+   "flipbook": {
+    "layout": "4x4",
+    "mode": "OneShot",
+    "fps": 12
+   },
+   "shape": {
+    "type": "Cylinder",
+    "size": [
+     6.8,
+     0.35,
+     6.8
+    ],
+    "style": "Surface"
+   },
+   "lifetime": [
+    1.02,
+    1.36
+   ],
+   "speed": [
+    6.8,
+    12.2
+   ],
+   "direction": "Top",
+   "spread": 84,
+   "drag": 3.8,
+   "acceleration": [
+    0.0,
+    0.35,
+    0.0
+   ],
+   "size": [
+    [
+     0.0,
+     2.6
+    ],
+    [
+     0.36,
+     6.6
+    ],
+    [
+     0.82,
+     8.4
+    ],
+    [
+     1.0,
+     8.8
+    ]
+   ],
+   "color": [
+    [
+     0.0,
+     "sandstone_dust"
+    ],
+    [
+     0.45,
+     "earth_ochre"
+    ],
+    [
+     1.0,
+     "dust_shadow"
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.68
+    ],
+    [
+     0.14,
+     0.2
+    ],
+    [
+     0.7,
+     0.42
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ],
+   "lightEmission": 0.07,
+   "lightInfluence": 0.93,
+   "brightness": 1.0,
+   "rotation": [
+    -12,
+    12
+   ],
+   "groundLift": 1.5
+  },
+  {
+   "name": "b4_settling_gravel_fallout",
+   "kind": "sprite",
+   "beat": "rubble_settle",
+   "at": 1.32,
+   "count": 10,
+   "point": "fallout_mid",
+   "texture": "pbr_gravel_debris_spray",
+   "shape": {
+    "type": "Cylinder",
+    "size": [
+     7.5,
+     2.0,
+     7.5
+    ],
+    "style": "Volume"
+   },
+   "lifetime": [
+    0.68,
+    0.98
+   ],
+   "speed": [
+    0.8,
+    2.2
+   ],
+   "drag": 2.2,
+   "acceleration": [
+    0.0,
+    -7.5,
+    0.0
+   ],
+   "size": [
+    [
+     0.0,
+     1.8
+    ],
+    [
+     0.35,
+     3.0
+    ],
+    [
+     1.0,
+     1.8
+    ]
+   ],
+   "color": [
+    [
+     0.0,
+     "gravel_slate"
+    ],
+    [
+     1.0,
+     "dust_shadow"
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.55
+    ],
+    [
+     0.18,
+     0.22
+    ],
+    [
+     0.78,
+     0.55
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ],
+   "lightEmission": 0.05,
+   "lightInfluence": 0.95,
+   "brightness": 0.98,
+   "rotation": [
+    -180,
+    180
+   ],
+   "rotSpeed": [
+    -90,
+    90
+   ],
+   "groundLift": 0.65
+  },
+  {
+   "name": "b4_crater_settling_haze",
+   "kind": "sprite",
+   "beat": "rubble_settle",
+   "at": 1.4,
+   "count": 6,
+   "point": "ground_impact",
+   "texture": "pbr_matte_dust_plume_fb",
+   "flipbook": {
+    "layout": "4x4",
+    "mode": "OneShot",
+    "fps": 14
+   },
+   "shape": {
+    "type": "Cylinder",
+    "size": [
+     5.8,
+     0.3,
+     5.8
+    ],
+    "style": "Volume"
+   },
+   "lifetime": [
+    0.68,
+    0.92
+   ],
+   "speed": [
+    1.0,
+    2.4
+   ],
+   "direction": "Top",
+   "spread": 75,
+   "drag": 3.5,
+   "acceleration": [
+    0.0,
+    0.45,
+    0.0
+   ],
+   "size": [
+    [
+     0.0,
+     2.4
+    ],
+    [
+     0.4,
+     4.8
+    ],
+    [
+     1.0,
+     5.6
+    ]
+   ],
+   "color": [
+    [
+     0.0,
+     "sandstone_dust"
+    ],
+    [
+     0.6,
+     "earth_ochre"
+    ],
+    [
+     1.0,
+     "dust_shadow"
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.72
+    ],
+    [
+     0.2,
+     0.44
+    ],
+    [
+     0.75,
+     0.68
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ],
+   "lightEmission": 0.06,
+   "lightInfluence": 0.94,
+   "brightness": 1.0,
+   "rotation": [
+    -15,
+    15
+   ],
+   "groundLift": 1.0
+  }
+ ]
+}
