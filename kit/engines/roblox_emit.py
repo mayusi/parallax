@@ -26,6 +26,7 @@ from __future__ import annotations
 import json
 import math
 import os
+import re
 import sys
 import xml.etree.ElementTree as ET
 from typing import Any
@@ -258,6 +259,428 @@ def _blender_mesh_studs_bounds(obj: Any) -> tuple[list[float], list[float]]:
     return size, center
 
 
+# ---------------------------------------------------------------------------
+# v8.0 Weapon Animation Sub-Assembly Grouping & Rigging Consolidation
+# ---------------------------------------------------------------------------
+
+WEAPON_SUBASSEMBLY_ORDER: tuple[str, ...] = (
+    "Receiver_Frame",
+    "Barrel_Muzzle",
+    "Stock_Grip",
+    "Optic_Sight",
+    "Blade_Hilt",
+    "Magazine_Ammo",
+    "Bolt_Slide_Action",
+    "Cylinder_Drum",
+    "Hammer_Trigger",
+)
+
+WEAPON_ANIMATED_SUBASSEMBLIES: frozenset[str] = frozenset({
+    "Magazine_Ammo",
+    "Bolt_Slide_Action",
+    "Cylinder_Drum",
+    "Hammer_Trigger",
+})
+
+_WEAPON_MOVING_NAME_ALIASES: frozenset[str] = frozenset({
+    "magazine",
+    "magazine_ammo",
+    "bolt_slide_action",
+    "cylinder_drum",
+    "hammer_trigger",
+})
+
+_CANONICAL_SUBASSEMBLY_BY_LOW: dict[str, str] = {n.lower(): n for n in WEAPON_SUBASSEMBLY_ORDER}
+
+_FASTENER_TOKENS: frozenset[str] = frozenset({
+    "screw", "screws", "rivet", "rivets", "washer", "washers", "nut", "nuts",
+    "fastener", "fasteners", "hexbolt", "socketbolt", "capscrew", "railtooth",
+    "railteeth", "tooth", "teeth", "serration", "serrations", "medallion",
+    "plaque", "decal", "engraving", "pin", "pins", "stud", "dowel",
+})
+
+_FASTENER_MODIFIERS: frozenset[str] = frozenset({
+    "hex", "socket", "m2", "m3", "m4", "m5", "m6", "m8", "m10", "m12",
+    "cap", "flange", "mount", "clamp", "plate", "frame", "receiver", "rail",
+    "picatinny", "side", "lower", "upper", "body", "housing", "screw", "nut",
+})
+
+
+def _tokenize_part_name(name: str) -> tuple[str, list[str], set[str]]:
+    raw = str(name or "").strip()
+    # Split camelCase & separators into lowercase tokens
+    spaced = re.sub(r"([a-z0-9])([A-Z])", r"\1_\2", raw)
+    spaced = re.sub(r"[^a-zA-Z0-9]+", "_", spaced).strip("_").lower()
+    raw_tokens = [t for t in spaced.split("_") if t]
+    # Strip trailing pure numeric indices when checking semantic words
+    word_tokens = [t for t in raw_tokens if not t.isdigit()]
+    return spaced, word_tokens, set(word_tokens)
+
+
+def classify_weapon_subassembly(name: str, role: str | None = None) -> str:
+    """Classify a weapon part name/role into one of the 9 canonical animation sub-assemblies."""
+    if role:
+        r_low = str(role).strip().lower()
+        if r_low in _CANONICAL_SUBASSEMBLY_BY_LOW:
+            return _CANONICAL_SUBASSEMBLY_BY_LOW[r_low]
+
+    norm, tokens, tok_set = _tokenize_part_name(name)
+    if norm in _CANONICAL_SUBASSEMBLY_BY_LOW:
+        return _CANONICAL_SUBASSEMBLY_BY_LOW[norm]
+
+    # Helper checks
+    def _has_any_tok(words: tuple[str, ...]) -> bool:
+        return any(w in tok_set for w in words)
+
+    def _has_any_sub(subs: tuple[str, ...]) -> bool:
+        return any(s in norm for s in subs)
+
+    # Detect fasteners / rail teeth first so `hex_bolt_01` doesn't get misclassified as `Bolt_Slide_Action`
+    is_fastener_bolt = ("bolt" in tok_set) and (
+        bool(tok_set & _FASTENER_MODIFIERS)
+        or _has_any_sub(("hex_bolt", "socket_bolt", "bolt_head", "bolt_pin", "screw_bolt", "fastener"))
+    )
+    is_rail_tooth = _has_any_sub(("rail_tooth", "rail_teeth", "picatinny_tooth", "picatinny_slot", "rail_slot", "mlok_slot"))
+    is_generic_fastener = is_fastener_bolt or is_rail_tooth or bool(tok_set & _FASTENER_TOKENS)
+
+    if is_generic_fastener:
+        # Route fasteners carrying an explicit parent assembly prefix to that assembly
+        if _has_any_tok(("cylinder", "drum", "ratchet", "chamber")):
+            return "Cylinder_Drum"
+        if _has_any_tok(("mag", "magazine", "ammo", "cartridge", "grenade", "shell", "baseplate")):
+            return "Magazine_Ammo"
+        if _has_any_tok(("hammer", "trigger", "sear", "selector")):
+            return "Hammer_Trigger"
+        if _has_any_tok(("optic", "sight", "scope", "reflex", "reddot", "lens", "holo")):
+            return "Optic_Sight"
+        if _has_any_tok(("barrel", "muzzle", "shroud", "handguard", "comp", "compensator", "suppressor", "brake", "coil")):
+            return "Barrel_Muzzle"
+        if _has_any_tok(("grip", "stock", "buttstock", "handle", "walnut", "foregrip", "recoil", "cheek", "lanyard")):
+            return "Stock_Grip"
+        if _has_any_tok(("blade", "tsuba", "hilt", "pommel", "saya", "scabbard", "katana", "sword", "habaki", "seppa")):
+            return "Blade_Hilt"
+        return "Receiver_Frame"
+
+    # Fixed receiver/frame structural features that contain moving keywords as substrings
+    if _has_any_sub(("trigger_guard", "triggerguard", "magwell", "mag_well")):
+        return "Receiver_Frame"
+
+    # 1. Cylinder / Rotary Drum (check before Magazine so drum_mag still goes to Magazine_Ammo)
+    if _has_any_sub(("drum_mag", "mag_drum")):
+        return "Magazine_Ammo"
+    if _has_any_tok(("cylinder", "drum", "chamber", "chambers", "ratchet", "crane", "yoke")) or _has_any_sub(("revolver_drum", "rotary_drum", "fluted_drum")):
+        return "Cylinder_Drum"
+
+    # 2. Magazine & Ammo
+    if _has_any_tok((
+        "magazine", "mag", "clip", "ammo", "cartridge", "cartridges", "bullet", "bullets",
+        "casing", "casings", "grenade", "grenades", "warhead", "warheads", "shell", "shells",
+        "primer", "primers", "ogive", "battery", "canister", "baseplate", "follower", "rounds",
+    )) or _has_any_sub(("power_cell", "plasma_cell", "ammo_box", "mag_body", "mag_lip")):
+        return "Magazine_Ammo"
+
+    # 3. Bolt / Slide / Charging Action
+    if _has_any_tok((
+        "slide", "breech", "bcg", "charging", "cocking", "carrier", "reciprocating", "pump", "ejector",
+    )) or _has_any_sub((
+        "bolt_carrier", "bolt_action", "bolt_handle", "charging_handle", "dust_cover",
+        "ejection_port", "action_bar", "pump_forend", "lever_action",
+    )) or ("bolt" in tok_set and not is_fastener_bolt):
+        return "Bolt_Slide_Action"
+
+    # 4. Hammer / Trigger / Fire Controls
+    if _has_any_tok((
+        "hammer", "trigger", "sear", "selector", "safety", "firecontrol",
+    )) or _has_any_sub((
+        "mag_release", "bolt_catch", "slide_stop", "fire_select", "spur_hammer", "trigger_shoe",
+    )):
+        return "Hammer_Trigger"
+
+    # 5. Optic / Sights / Aiming Modules
+    if _has_any_tok((
+        "optic", "optics", "sight", "sights", "scope", "reflex", "reddot", "reticle",
+        "holo", "eotech", "acog", "lens", "lenses", "emitter", "tritium", "quadrant",
+        "laser", "flashlight", "peq", "hud",
+    )) or _has_any_sub((
+        "red_dot", "iron_sight", "front_sight", "rear_sight", "front_post", "elevation_dial", "carry_handle",
+    )):
+        return "Optic_Sight"
+
+    # 6. Barrel / Muzzle / Handguard / Shroud / Coils
+    if _has_any_tok((
+        "barrel", "muzzle", "compensator", "comp", "suppressor", "silencer", "brake",
+        "bore", "underlug", "handguard", "mlok", "shroud", "coil", "coils", "accelerator",
+    )) or _has_any_sub((
+        "flash_hider", "gas_block", "gas_tube", "heat_shield", "vent_rib", "top_rib",
+        "ejector_rod", "sling_loop", "rail_barrel",
+    )):
+        return "Barrel_Muzzle"
+
+    # 7. Blade / Hilt / Sword Furniture
+    if _has_any_tok((
+        "blade", "sword", "katana", "tachi", "greatsword", "dagger", "fuller", "kissaki",
+        "yokote", "hamon", "habaki", "seppa", "tsuba", "fukurin", "crossguard", "ricasso",
+        "pariershaken", "saya", "scabbard", "koiguchi", "kojiri", "kurikata", "sageo",
+        "tsuka", "samegawa", "menuki", "fuchi", "kashira", "hilt", "pommel", "crest", "skull", "rune", "runes",
+    )) or _has_any_sub(("bo_hi", "parrying_lug", "cross_guard")):
+        return "Blade_Hilt"
+
+    # 8. Stock / Ergonomic Grip
+    if _has_any_tok((
+        "stock", "buttstock", "buttpad", "cheek", "grip", "foregrip", "handle",
+        "tang", "thumbhole", "sling", "lanyard",
+    )) or _has_any_sub((
+        "pistol_grip", "vertical_grip", "recoil_pad", "cheek_weld", "buffer_tube",
+        "walnut_scale", "grip_scale", "grip_panel",
+    )):
+        return "Stock_Grip"
+
+    # 9. Receiver / Frame (default structural anchor)
+    return "Receiver_Frame"
+
+
+def _compute_part_aabb_studs(pmeta: dict[str, Any]) -> tuple[list[float], list[float]]:
+    raw_size = pmeta.get("size_studs") or pmeta.get("size") or [0.2, 0.2, 0.2]
+    sz = [max(0.01, float(raw_size[i])) for i in range(3)]
+    if "cframe" in pmeta and pmeta["cframe"] is not None:
+        ctr = [float(pmeta["cframe"][i]) for i in range(3)]
+    else:
+        raw_ctr = pmeta.get("center_studs") or pmeta.get("position") or [0.0, 0.0, 0.0]
+        ctr = [float(raw_ctr[i]) for i in range(3)]
+    lo = [ctr[i] - 0.5 * sz[i] for i in range(3)]
+    hi = [ctr[i] + 0.5 * sz[i] for i in range(3)]
+    return lo, hi
+
+
+def _enforce_max_subassembly_groups(buckets: dict[str, list[Any]], max_groups: int) -> dict[str, list[Any]]:
+    """Collapse overflow static buckets into the root sub-assembly so len(buckets) <= max_groups."""
+    cap = max(1, int(max_groups))
+    if len(buckets) <= cap:
+        return buckets
+
+    out = {k: list(v) for k, v in buckets.items()}
+    root_key = "Receiver_Frame" if "Receiver_Frame" in out else max(out.keys(), key=lambda k: len(out[k]))
+
+    while len(out) > cap:
+        # Prefer merging smallest non-root static buckets first, preserving animated sub-assemblies
+        static_cands = [k for k in out if k != root_key and k not in WEAPON_ANIMATED_SUBASSEMBLIES]
+        if static_cands:
+            victim = min(static_cands, key=lambda k: (len(out[k]), WEAPON_SUBASSEMBLY_ORDER.index(k) if k in WEAPON_SUBASSEMBLY_ORDER else 99))
+        else:
+            other_cands = [k for k in out if k != root_key]
+            if not other_cands:
+                break
+            victim = min(other_cands, key=lambda k: len(out[k]))
+        out[root_key].extend(out.pop(victim))
+    return out
+
+
+def consolidate_weapon_subassemblies(
+    part_records: list[dict[str, Any] | str] | None,
+    max_groups: int = 8,
+) -> list[dict[str, Any]]:
+    """Consolidate fragmented weapon parts (e.g. 100+ bolts/screws/rail-teeth) into <= ``max_groups`` animation sub-assemblies.
+
+    Classifies each part into canonical riggable sub-assemblies:
+      ``Receiver_Frame``, ``Barrel_Muzzle``, ``Magazine_Ammo``, ``Bolt_Slide_Action``,
+      ``Cylinder_Drum``, ``Hammer_Trigger``, ``Optic_Sight``, ``Stock_Grip``, ``Blade_Hilt``.
+
+    Returns merged part metadata dicts ready for ``emit_roblox_rbxmx(...)`` with ``Receiver_Frame``
+    (or primary root) first and moving sub-assemblies tagged ``animated=True`` + ``parent_subassembly``.
+    Pure-Python (zero ``bpy`` dependency).
+    """
+    if not part_records:
+        return []
+
+    buckets: dict[str, list[dict[str, Any]]] = {}
+    for idx, raw in enumerate(part_records):
+        if isinstance(raw, str):
+            rec = {"name": raw, "tris": 0, "size_studs": [0.2, 0.2, 0.2], "center_studs": [0.0, 0.0, 0.0]}
+        else:
+            rec = dict(raw)
+        pname = str(rec.get("name") or f"Part_{idx + 1}")
+        rec["name"] = pname
+        role_hint = rec.get("subassembly_role") or rec.get("role")
+        group = classify_weapon_subassembly(pname, role=role_hint)
+        buckets.setdefault(group, []).append(rec)
+
+    buckets = _enforce_max_subassembly_groups(buckets, max_groups=max_groups)
+
+    root_key = "Receiver_Frame" if "Receiver_Frame" in buckets else max(
+        buckets.keys(),
+        key=lambda k: (
+            1 if k == "Blade_Hilt" else 0,
+            sum(int(r.get("tris", 0)) for r in buckets[k]),
+            len(buckets[k]),
+        ),
+    )
+
+    ordered_keys = [root_key] + [k for k in WEAPON_SUBASSEMBLY_ORDER if k in buckets and k != root_key]
+    for k in buckets:
+        if k not in ordered_keys:
+            ordered_keys.append(k)
+
+    consolidated: list[dict[str, Any]] = []
+    for gname in ordered_keys:
+        members = buckets[gname]
+        lo = [float("inf"), float("inf"), float("inf")]
+        hi = [float("-inf"), float("-inf"), float("-inf")]
+        tris_sum = 0
+        src_names: list[str] = []
+        col_fid = None
+        mesh_id = None
+        for m in members:
+            m_lo, m_hi = _compute_part_aabb_studs(m)
+            for i in range(3):
+                lo[i] = min(lo[i], m_lo[i])
+                hi[i] = max(hi[i], m_hi[i])
+            tris_sum += int(m.get("tris", 0))
+            src_names.append(str(m.get("name", "")))
+            if col_fid is None and m.get("collision_fidelity"):
+                col_fid = m["collision_fidelity"]
+            if mesh_id is None and (m.get("mesh_id") or m.get("fbx_rel")):
+                mesh_id = m.get("mesh_id") or m.get("fbx_rel")
+
+        size_studs = [round(max(hi[i] - lo[i], 0.05), 5) for i in range(3)]
+        center_studs = [round(0.5 * (lo[i] + hi[i]), 5) for i in range(3)]
+        cframe = center_studs + [1.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0]
+        is_root = gname == root_key
+        is_anim = (gname in WEAPON_ANIMATED_SUBASSEMBLIES) and (not is_root)
+
+        entry: dict[str, Any] = {
+            "name": gname,
+            "subassembly_role": gname,
+            "is_root": is_root,
+            "animated": is_anim,
+            "parent_subassembly": None if is_root else root_key,
+            "pivot_studs": list(center_studs),
+            "tris": int(tris_sum),
+            "uv_count": 1,
+            "split_from": None,
+            "size_studs": size_studs,
+            "center_studs": center_studs,
+            "cframe": cframe,
+            "source_parts": src_names,
+            "source_part_count": len(src_names),
+        }
+        if col_fid:
+            entry["collision_fidelity"] = col_fid
+        if mesh_id:
+            entry["mesh_id"] = mesh_id
+        consolidated.append(entry)
+
+    return consolidated
+
+
+def join_weapon_subassemblies_blender(
+    mesh_objs: list[Any],
+    max_groups: int = 8,
+    *,
+    collection: Any = None,
+    keep_originals: bool = False,
+) -> list[Any]:
+    """Join Blender mesh objects into <= ``max_groups`` clean riggable weapon sub-assembly MeshParts.
+
+    Preserves materials, UVs, sharp edges, and world-space transforms cleanly on CPU in Blender 5.2.
+    Tags each resulting object with ``weapon_subassembly``, ``weapon_animated``,
+    ``weapon_parent_subassembly``, and ``weapon_source_part_count`` custom properties.
+    """
+    meshes = [o for o in (mesh_objs or []) if o is not None and getattr(o, "type", None) == "MESH" and o.data]
+    if not meshes or bpy is None:
+        return list(meshes)
+
+    buckets: dict[str, list[Any]] = {}
+    for obj in meshes:
+        role_hint = obj.get("weapon_subassembly") if hasattr(obj, "get") else None
+        gname = classify_weapon_subassembly(obj.name, role=role_hint)
+        buckets.setdefault(gname, []).append(obj)
+
+    buckets = _enforce_max_subassembly_groups(buckets, max_groups=max_groups)
+    root_key = "Receiver_Frame" if "Receiver_Frame" in buckets else max(
+        buckets.keys(),
+        key=lambda k: (
+            1 if k == "Blade_Hilt" else 0,
+            sum(_mesh_tri_count(o) for o in buckets[k]),
+            len(buckets[k]),
+        ),
+    )
+
+    ordered_keys = [root_key] + [k for k in WEAPON_SUBASSEMBLY_ORDER if k in buckets and k != root_key]
+    for k in buckets:
+        if k not in ordered_keys:
+            ordered_keys.append(k)
+
+    target_col = collection or (
+        meshes[0].users_collection[0] if meshes[0].users_collection else bpy.context.scene.collection
+    )
+
+    prev_sel = list(bpy.context.selected_objects)
+    prev_act = bpy.context.view_layer.objects.active
+    joined_objs: list[Any] = []
+
+    try:
+        for gname in ordered_keys:
+            members = buckets[gname]
+            src_names = [m.name for m in members]
+            is_root = gname == root_key
+            is_anim = (gname in WEAPON_ANIMATED_SUBASSEMBLIES) and (not is_root)
+
+            work_objs: list[Any] = []
+            for m in members:
+                if keep_originals:
+                    d_me = m.data.copy()
+                    d_obj = m.copy()
+                    d_obj.data = d_me
+                    d_obj.parent = None
+                    d_obj.matrix_world = m.matrix_world.copy()
+                    target_col.objects.link(d_obj)
+                    d_obj.hide_viewport = False
+                    d_obj.hide_set(False)
+                    work_objs.append(d_obj)
+                else:
+                    if target_col not in m.users_collection:
+                        target_col.objects.link(m)
+                    m.hide_viewport = False
+                    m.hide_set(False)
+                    work_objs.append(m)
+
+            if len(work_objs) == 1:
+                out_obj = work_objs[0]
+            else:
+                bpy.ops.object.select_all(action="DESELECT")
+                for wo in work_objs:
+                    wo.select_set(True)
+                bpy.context.view_layer.objects.active = work_objs[0]
+                bpy.context.view_layer.update()
+                bpy.ops.object.join()
+                out_obj = bpy.context.view_layer.objects.active
+
+            out_obj.name = gname
+            if out_obj.data:
+                out_obj.data.name = gname
+            out_obj["weapon_subassembly"] = gname
+            out_obj["weapon_animated"] = bool(is_anim)
+            out_obj["weapon_parent_subassembly"] = "" if is_root else root_key
+            out_obj["weapon_source_part_count"] = int(len(src_names))
+            joined_objs.append(out_obj)
+    finally:
+        bpy.ops.object.select_all(action="DESELECT")
+        for o in prev_sel:
+            try:
+                if o.name in bpy.data.objects:
+                    o.select_set(True)
+            except ReferenceError:
+                pass
+        if prev_act is not None:
+            try:
+                if prev_act.name in bpy.data.objects:
+                    bpy.context.view_layer.objects.active = prev_act
+            except ReferenceError:
+                pass
+
+    return joined_objs
+
+
 def emit_roblox_rbxmx(
     asset_name: str,
     parts_meta: list[dict[str, Any]] | None,
@@ -268,6 +691,9 @@ def emit_roblox_rbxmx(
     mesh_file: str | None = None,
     alpha_mode: str = "Overlay",
     collision_fidelity: str = "PreciseConvexDecomposition",
+    consolidate_weapon: bool = False,
+    max_weapon_groups: int = 8,
+    auto_weapon_joints: bool = True,
 ) -> str:
     """Emit a schema-valid Roblox Studio XML `.rbxmx` (`<roblox version="4">`) model file.
 
@@ -276,7 +702,9 @@ def emit_roblox_rbxmx(
         `CollisionFidelity=PreciseConvexDecomposition` (token `3`), and `RenderFidelity=Precise`
       - Child `SurfaceAppearance` per `MeshPart` wired to `ColorMap`, `NormalMap`,
         `RoughnessMap`, `MetalnessMap`, and `AlphaMode=Overlay` (or `Transparency`)
-      - `Attachment` and `Motor6D` joint nodes when `bones` are present
+      - `Attachment` and `Motor6D` joint nodes when `bones` are present OR when weapon
+        animation sub-assemblies (`Magazine_Ammo`, `Bolt_Slide_Action`, `Cylinder_Drum`,
+        `Hammer_Trigger`) are connected to `Receiver_Frame`
 
     Pure-Python (zero `bpy` or PIL dependency). Returns the absolute path to `<AssetName>.rbxmx`.
     """
@@ -299,6 +727,8 @@ def emit_roblox_rbxmx(
     is_rigged = bool(bone_list)
 
     parts_in = list(parts_meta or [])
+    if consolidate_weapon and parts_in:
+        parts_in = consolidate_weapon_subassemblies(parts_in, max_groups=max_weapon_groups)
     if not parts_in:
         parts_in = [{"name": clean, "size_studs": [1.0, 1.0, 1.0], "center_studs": [0.0, 0.0, 0.0]}]
 
@@ -327,7 +757,15 @@ def emit_roblox_rbxmx(
     primary_ref_el = ET.SubElement(model_props, "Ref", {"name": "PrimaryPart"})
     _append_cframe(model_props, "WorldPivotData", [0.0, 0.0, 0.0])
 
-    part_refs: list[tuple[str, str, ET.Element, list[float]]] = []
+    # Pre-scan for weapon sub-assembly moving parts so motorized parts emit Anchored=false
+    def _is_weapon_moving_meta(pm: dict[str, Any], p_name: str) -> bool:
+        if pm.get("animated") is True:
+            return True
+        role_l = str(pm.get("subassembly_role") or "").strip().lower()
+        name_l = p_name.strip().lower()
+        return (role_l in _WEAPON_MOVING_NAME_ALIASES) or (name_l in _WEAPON_MOVING_NAME_ALIASES)
+
+    part_refs: list[tuple[str, str, ET.Element, list[float], dict[str, Any]]] = []
     default_mesh_url = mesh_file or f"{clean}_LOD0.fbx"
 
     for idx, pmeta in enumerate(parts_in):
@@ -347,6 +785,7 @@ def emit_roblox_rbxmx(
         p_col_fid = str(pmeta.get("collision_fidelity") or col_fid_default).strip()
         p_col_tok = _ROBLOX_COLLISION_FIDELITY_TOKENS.get(p_col_fid.lower(), 3)
         p_mesh_url = str(pmeta.get("mesh_id") or pmeta.get("fbx_rel") or default_mesh_url)
+        is_moving_sub = bool(auto_weapon_joints and _is_weapon_moving_meta(pmeta, p_name))
 
         p_ref = _next_ref()
         mp_item = ET.SubElement(model_item, "Item", {"class": "MeshPart", "referent": p_ref})
@@ -358,7 +797,7 @@ def emit_roblox_rbxmx(
         mp_props.append(ET.Comment(f" Enum.CollisionFidelity.{p_col_fid} "))
         ET.SubElement(mp_props, "token", {"name": "CollisionFidelity"}).text = str(p_col_tok)
         ET.SubElement(mp_props, "token", {"name": "RenderFidelity"}).text = "1"
-        ET.SubElement(mp_props, "bool", {"name": "Anchored"}).text = "false" if is_rigged else "true"
+        ET.SubElement(mp_props, "bool", {"name": "Anchored"}).text = "false" if (is_rigged or is_moving_sub) else "true"
         ET.SubElement(mp_props, "bool", {"name": "CanCollide"}).text = "true"
         ET.SubElement(mp_props, "bool", {"name": "DoubleSided"}).text = "false"
 
@@ -374,14 +813,28 @@ def emit_roblox_rbxmx(
         _append_content(sa_props, "RoughnessMap", rough_url)
         _append_content(sa_props, "MetalnessMap", metal_url)
 
-        part_refs.append((p_name, p_ref, mp_item, center_studs))
+        part_refs.append((p_name, p_ref, mp_item, center_studs, pmeta))
 
-    primary_ref_el.text = part_refs[0][1] if part_refs else "null"
+    # Prefer Receiver_Frame as PrimaryPart when present
+    receiver_entry = next(
+        (
+            entry for entry in part_refs
+            if entry[0].strip().lower() == "receiver_frame"
+            or str(entry[4].get("subassembly_role") or "").strip().lower() == "receiver_frame"
+            or entry[4].get("is_root") is True
+        ),
+        None,
+    )
+    if receiver_entry is not None:
+        primary_ref_el.text = receiver_entry[1]
+    else:
+        primary_ref_el.text = part_refs[0][1] if part_refs else "null"
 
     # Emit Attachment & Motor6D nodes when bones are present
+    emitted_motor_part1_refs: set[str] = set()
     if bone_list and part_refs:
-        root_part_name, root_part_ref, root_part_el, root_ctr = part_refs[0]
-        part_by_lower = {nm.lower(): (ref, el, ctr) for nm, ref, el, ctr in part_refs}
+        root_part_name, root_part_ref, root_part_el, root_ctr, _ = part_refs[0]
+        part_by_lower = {nm.lower(): (ref, el, ctr) for nm, ref, el, ctr, _ in part_refs}
 
         for b_idx, binfo in enumerate(bone_list):
             bname = str(binfo.get("name") or f"Bone_{b_idx}")
@@ -408,6 +861,7 @@ def emit_roblox_rbxmx(
                 part1_ref = part_by_lower[bname.lower()][0]
             elif len(part_refs) > 1:
                 part1_ref = part_refs[min(b_idx + 1, len(part_refs) - 1)][1]
+            emitted_motor_part1_refs.add(part1_ref)
 
             m6d_ref = _next_ref()
             m6d_item = ET.SubElement(root_part_el, "Item", {"class": "Motor6D", "referent": m6d_ref})
@@ -418,6 +872,42 @@ def emit_roblox_rbxmx(
             _append_cframe(m6d_props, "C0", b_cf)
             _append_cframe(m6d_props, "C1", [0.0, 0.0, 0.0])
             ET.SubElement(m6d_props, "bool", {"name": "Enabled"}).text = "true"
+
+    # v8.0 Automatic Weapon Sub-Assembly Motor6D & Attachment pivot rigging
+    if auto_weapon_joints and len(part_refs) >= 2:
+        anchor_entry = receiver_entry or part_refs[0]
+        anchor_name, anchor_ref, anchor_el, anchor_ctr, _ = anchor_entry
+        for p_name, p_ref, _mp_el, p_ctr, pmeta in part_refs:
+            if p_ref == anchor_ref or p_ref in emitted_motor_part1_refs:
+                continue
+            if not _is_weapon_moving_meta(pmeta, p_name):
+                continue
+
+            raw_piv = pmeta.get("pivot_studs") or p_ctr
+            pivot = [float(raw_piv[i]) for i in range(3)]
+            c0_offset = [pivot[i] - anchor_ctr[i] for i in range(3)]
+            c1_offset = [pivot[i] - p_ctr[i] for i in range(3)]
+            c0_cf = c0_offset + [1.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0]
+            c1_cf = c1_offset + [1.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0]
+
+            # Attachment pivot inside Receiver_Frame (anchor)
+            att_ref = _next_ref()
+            att_item = ET.SubElement(anchor_el, "Item", {"class": "Attachment", "referent": att_ref})
+            att_props = ET.SubElement(att_item, "Properties")
+            ET.SubElement(att_props, "string", {"name": "Name"}).text = f"{p_name}_Pivot_Attachment"
+            _append_cframe(att_props, "CFrame", c0_cf)
+
+            # Motor6D connecting Receiver_Frame (Part0) -> moving sub-assembly (Part1)
+            m6d_ref = _next_ref()
+            m6d_item = ET.SubElement(anchor_el, "Item", {"class": "Motor6D", "referent": m6d_ref})
+            m6d_props = ET.SubElement(m6d_item, "Properties")
+            ET.SubElement(m6d_props, "string", {"name": "Name"}).text = f"{p_name}_Motor6D"
+            ET.SubElement(m6d_props, "Ref", {"name": "Part0"}).text = anchor_ref
+            ET.SubElement(m6d_props, "Ref", {"name": "Part1"}).text = p_ref
+            _append_cframe(m6d_props, "C0", c0_cf)
+            _append_cframe(m6d_props, "C1", c1_cf)
+            ET.SubElement(m6d_props, "bool", {"name": "Enabled"}).text = "true"
+            emitted_motor_part1_refs.add(p_ref)
 
     if hasattr(ET, "indent"):
         ET.indent(root, space="  ")
@@ -1159,6 +1649,8 @@ def emit_roblox_asset(
     flatten_dual_uv: bool = True,
     prebaked_uv_name: str | None = None,
     export_lods_separate: bool = True,
+    consolidate_weapon: bool = False,
+    max_weapon_groups: int = 8,
 ) -> dict[str, Any]:
     """Emit a production Roblox Studio asset bundle solving all Roblox Studio constraints.
 
@@ -1451,7 +1943,7 @@ def emit_roblox_asset(
                         lod_names_flat.append(dup.name)
                         if lvl == 0:
                             d_size, d_ctr = _blender_mesh_studs_bounds(dup)
-                            part_records.append({
+                            rec_item: dict[str, Any] = {
                                 "name": dup.name,
                                 "tris": _mesh_tri_count(dup),
                                 "uv_count": len(dup.data.uv_layers),
@@ -1459,6 +1951,66 @@ def emit_roblox_asset(
                                 "size_studs": d_size,
                                 "center_studs": d_ctr,
                                 "cframe": d_ctr + [1.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0],
+                            }
+                            if hasattr(src, "get") and src.get("weapon_subassembly"):
+                                rec_item["subassembly_role"] = str(src.get("weapon_subassembly"))
+                                rec_item["animated"] = bool(src.get("weapon_animated", False))
+                                if src.get("weapon_parent_subassembly"):
+                                    rec_item["parent_subassembly"] = str(src.get("weapon_parent_subassembly"))
+                            part_records.append(rec_item)
+
+                if lvl == 0 and consolidate_weapon and len(lvl_objs_out) > 1:
+                    joined_lvl0 = join_weapon_subassemblies_blender(
+                        lvl_objs_out,
+                        max_groups=max_weapon_groups,
+                        collection=tmp_col,
+                        keep_originals=False,
+                    )
+                    lvl_objs_out = []
+                    part_records = []
+                    lod_names_flat = []
+                    for j_obj in joined_lvl0:
+                        if j_obj not in created_objs:
+                            created_objs.append(j_obj)
+                        if j_obj.data not in created_meshes:
+                            created_meshes.append(j_obj.data)
+                        if _mesh_tri_count(j_obj) > tri_cap:
+                            j_pieces = split_mesh_to_tri_budget(j_obj, max_tris=tri_cap, collection=tmp_col, name_prefix=j_obj.name)
+                            sub_role = str(j_obj.get("weapon_subassembly") or j_obj.name)
+                            sub_anim = bool(j_obj.get("weapon_animated", False))
+                            bpy.data.objects.remove(j_obj, do_unlink=True)
+                            for jp in j_pieces:
+                                created_objs.append(jp)
+                                created_meshes.append(jp.data)
+                                lvl_objs_out.append(jp)
+                                lod_names_flat.append(jp.name)
+                                p_sz, p_ct = _blender_mesh_studs_bounds(jp)
+                                part_records.append({
+                                    "name": jp.name,
+                                    "subassembly_role": sub_role,
+                                    "animated": sub_anim,
+                                    "tris": _mesh_tri_count(jp),
+                                    "uv_count": len(jp.data.uv_layers),
+                                    "split_from": sub_role,
+                                    "size_studs": p_sz,
+                                    "center_studs": p_ct,
+                                    "cframe": p_ct + [1.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0],
+                                })
+                        else:
+                            lvl_objs_out.append(j_obj)
+                            lod_names_flat.append(j_obj.name)
+                            j_sz, j_ct = _blender_mesh_studs_bounds(j_obj)
+                            part_records.append({
+                                "name": j_obj.name,
+                                "subassembly_role": str(j_obj.get("weapon_subassembly") or j_obj.name),
+                                "animated": bool(j_obj.get("weapon_animated", False)),
+                                "parent_subassembly": str(j_obj.get("weapon_parent_subassembly") or "") or None,
+                                "tris": _mesh_tri_count(j_obj),
+                                "uv_count": len(j_obj.data.uv_layers),
+                                "split_from": None,
+                                "size_studs": j_sz,
+                                "center_studs": j_ct,
+                                "cframe": j_ct + [1.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0],
                             })
 
                 if lvl_objs_out:
@@ -1501,20 +2053,35 @@ def emit_roblox_asset(
                     collision_fbx_path = col_abs
         finally:
             for obj in created_objs:
-                if obj.name in bpy.data.objects:
-                    bpy.data.objects.remove(obj, do_unlink=True)
+                try:
+                    if obj.name in bpy.data.objects:
+                        bpy.data.objects.remove(obj, do_unlink=True)
+                except ReferenceError:
+                    pass
             for me in created_meshes:
-                if me.name in bpy.data.meshes:
-                    bpy.data.meshes.remove(me)
+                try:
+                    if me.name in bpy.data.meshes:
+                        bpy.data.meshes.remove(me)
+                except ReferenceError:
+                    pass
             for ad in created_arm_datas:
-                if ad.name in bpy.data.armatures:
-                    bpy.data.armatures.remove(ad)
+                try:
+                    if ad.name in bpy.data.armatures:
+                        bpy.data.armatures.remove(ad)
+                except ReferenceError:
+                    pass
             for dm in created_mats:
-                if dm.name in bpy.data.materials:
-                    bpy.data.materials.remove(dm)
+                try:
+                    if dm.name in bpy.data.materials:
+                        bpy.data.materials.remove(dm)
+                except ReferenceError:
+                    pass
             for im in created_imgs:
-                if im.name in bpy.data.images:
-                    bpy.data.images.remove(im)
+                try:
+                    if im.name in bpy.data.images:
+                        bpy.data.images.remove(im)
+                except ReferenceError:
+                    pass
             if tmp_col.name in bpy.data.collections:
                 bpy.data.collections.remove(tmp_col)
             _restore_stashed_names(stashed_objs, stashed_meshes)
@@ -1546,6 +2113,8 @@ def emit_roblox_asset(
                 "center_studs": [0.0, 0.0, 0.0],
                 "cframe": [0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0],
             })
+        if consolidate_weapon and part_records:
+            part_records = consolidate_weapon_subassemblies(part_records, max_groups=max_weapon_groups)
         if armature_objs:
             for a in armature_objs:
                 if isinstance(a, dict):

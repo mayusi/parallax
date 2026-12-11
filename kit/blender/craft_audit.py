@@ -32,7 +32,10 @@ from __future__ import annotations
 
 import math
 import os
+import re
+import struct
 import sys
+import zlib
 from collections import defaultdict
 
 import numpy as np
@@ -2881,6 +2884,671 @@ def audit_archetype_coherence(
 
 
 # ---------------------------------------------------------------------------
+# 6b. v8.0 Honest Anti-Brick & Reference Silhouette Gates
+# ---------------------------------------------------------------------------
+
+REF_SILHOUETTE_IOU_PASS = 0.72
+REF_SILHOUETTE_IOU_SEVERE = 0.55
+REF_SILHOUETTE_CAP_MODERATE = 62.0
+REF_SILHOUETTE_CAP_SEVERE = 50.0
+
+ANTI_BRICK_FLAT_SLAB_AREA_LIMIT = 0.85
+ANTI_BRICK_MIN_PART_AREA_SHARE = 0.06
+ANTI_BRICK_FRAGMENTATION_LIMIT = 40
+ANTI_BRICK_ENV_FRAGMENTATION_LIMIT = 200
+
+_ERGONOMIC_PART_TOKENS = (
+    "pistol_grip",
+    "foregrip",
+    "handguard",
+    "hand_guard",
+    "grip",
+    "handle",
+    "stock",
+    "hilt",
+)
+
+_ERGONOMIC_HARDWARE_EXCLUDE_TOKENS = (
+    "boss",
+    "collar",
+    "ring",
+    "pin",
+    "screw",
+    "bolt",
+    "cap",
+    "ferrule",
+    "washer",
+    "bezel",
+)
+
+_ERGONOMIC_HARDWARE_SUBSTR_EXCLUDES = (
+    "boss",
+    "collar",
+    "ferrule",
+    "washer",
+    "bezel",
+    "screw",
+    "endcap",
+)
+
+_ENVIRONMENT_ASSET_KINDS = frozenset({
+    "environment",
+    "scene",
+    "architecture",
+    "building",
+    "level",
+    "world",
+    "room",
+    "interior",
+    "exterior",
+})
+
+
+def _read_png_rgba_pure(path: str) -> np.ndarray:
+    """Read a PNG into a uint8 numpy array (PIL when available -> pure-NumPy/zlib -> bpy)."""
+    try:
+        from PIL import Image  # type: ignore  # noqa: PLC0415
+
+        with Image.open(path) as im:
+            return np.asarray(im)
+    except Exception:
+        pass
+
+    try:
+        with open(path, "rb") as fh:
+            blob = fh.read()
+        if blob.startswith(b"\x89PNG\r\n\x1a\n"):
+            pos = 8
+            w = h = bit_depth = color_type = interlace = 0
+            idat = bytearray()
+            while pos + 8 <= len(blob):
+                length = struct.unpack(">I", blob[pos : pos + 4])[0]
+                ctype = blob[pos + 4 : pos + 8]
+                cdata = blob[pos + 8 : pos + 8 + length]
+                pos += 12 + length
+                if ctype == b"IHDR":
+                    w, h, bit_depth, color_type, _, _, interlace = struct.unpack(">IIBBBBB", cdata)
+                elif ctype == b"IDAT":
+                    idat.extend(cdata)
+                elif ctype == b"IEND":
+                    break
+            if bit_depth == 8 and interlace == 0 and color_type in (0, 2, 4, 6):
+                bpp = {0: 1, 2: 3, 4: 2, 6: 4}[color_type]
+                raw = zlib.decompress(bytes(idat))
+                stride = w * bpp
+                out = np.zeros((h, stride), dtype=np.uint8)
+                idx = 0
+                for y in range(h):
+                    flt = raw[idx]
+                    idx += 1
+                    row = np.frombuffer(raw[idx : idx + stride], dtype=np.uint8).astype(np.int32)
+                    idx += stride
+                    prev = out[y - 1].astype(np.int32) if y > 0 else np.zeros(stride, dtype=np.int32)
+                    if flt == 0:
+                        recon = row
+                    elif flt == 1:
+                        recon = row.copy()
+                        for i in range(bpp, stride):
+                            recon[i] = (recon[i] + recon[i - bpp]) & 0xFF
+                    elif flt == 2:
+                        recon = (row + prev) & 0xFF
+                    elif flt == 3:
+                        recon = row.copy()
+                        for i in range(stride):
+                            left = recon[i - bpp] if i >= bpp else 0
+                            recon[i] = (recon[i] + ((left + prev[i]) >> 1)) & 0xFF
+                    elif flt == 4:
+                        recon = row.copy()
+                        for i in range(stride):
+                            a = recon[i - bpp] if i >= bpp else 0
+                            b = prev[i]
+                            c = prev[i - bpp] if i >= bpp else 0
+                            p = a + b - c
+                            pa, pb, pc = abs(p - a), abs(p - b), abs(p - c)
+                            pr = a if (pa <= pb and pa <= pc) else (b if pb <= pc else c)
+                            recon[i] = (recon[i] + pr) & 0xFF
+                    else:
+                        raise ValueError(f"Unsupported PNG filter type {flt}")
+                    out[y] = recon.astype(np.uint8)
+                if bpp == 1:
+                    return out.reshape(h, w)
+                if bpp == 2:
+                    ga = out.reshape(h, w, 2)
+                    return np.stack([ga[:, :, 0], ga[:, :, 0], ga[:, :, 0], ga[:, :, 1]], axis=-1)
+                return out.reshape(h, w, bpp)
+    except Exception:
+        pass
+
+    try:
+        import bpy  # type: ignore  # noqa: PLC0415
+
+        img = bpy.data.images.load(os.path.abspath(path), check_existing=False)
+        try:
+            w, h = int(img.size[0]), int(img.size[1])
+            ch = int(img.channels)
+            buf = np.empty(w * h * ch, dtype=np.float32)
+            img.pixels.foreach_get(buf)
+            arr = buf.reshape(h, w, ch)[::-1]
+            return np.clip(np.rint(arr * 255.0), 0, 255).astype(np.uint8)
+        finally:
+            bpy.data.images.remove(img)
+    except Exception as exc:
+        raise ValueError(f"Unable to read reference PNG '{path}': {exc}") from exc
+
+
+def _canonicalize_silhouette_mask(mask: np.ndarray, canvas: int = 128, pad_frac: float = 0.08) -> tuple[np.ndarray, float]:
+    """Scale-and-translation center a binary silhouette mask onto a canonical square canvas.
+
+    Preserves true aspect ratio so a mismatched brick/box silhouette cannot cheat IoU
+    by stretching onto a sleek reference profile. Returns ``(centered_bool_mask, aspect_ratio)``.
+    """
+    m = np.asarray(mask, dtype=bool)
+    ys, xs = np.nonzero(m)
+    if len(ys) == 0:
+        return np.zeros((canvas, canvas), dtype=bool), 0.0
+    y0, y1 = int(ys.min()), int(ys.max()) + 1
+    x0, x1 = int(xs.min()), int(xs.max()) + 1
+    bh = max(1, y1 - y0)
+    bw = max(1, x1 - x0)
+    aspect_ratio = float(bw) / float(bh)
+
+    inner = max(8, int(round(canvas * (1.0 - 2.0 * pad_frac))))
+    scale = float(inner) / float(max(bh, bw))
+    th = max(1, min(canvas, int(round(bh * scale))))
+    tw = max(1, min(canvas, int(round(bw * scale))))
+
+    crop = m[y0:y1, x0:x1]
+    sy = np.clip(np.floor((np.arange(th, dtype=np.float64) + 0.5) * (bh / float(th))).astype(np.int64), 0, bh - 1)
+    sx = np.clip(np.floor((np.arange(tw, dtype=np.float64) + 0.5) * (bw / float(tw))).astype(np.int64), 0, bw - 1)
+    resized = crop[np.ix_(sy, sx)]
+
+    out = np.zeros((canvas, canvas), dtype=bool)
+    oy = (canvas - th) // 2
+    ox = (canvas - tw) // 2
+    out[oy : oy + th, ox : ox + tw] = resized
+    return out, aspect_ratio
+
+
+def _rasterize_canonical_ortho_views(parts: list[dict], res: int = 128) -> list[np.ndarray]:
+    """Rasterize canonical Front (-Y), Side (+X), and Top (+Z) orthographic silhouettes."""
+    all_v = np.vstack([p["verts"] for p in parts if len(p["verts"]) > 0])
+    if len(all_v) == 0:
+        return []
+    center = 0.5 * (all_v.min(axis=0) + all_v.max(axis=0))
+    span = float(np.linalg.norm(all_v.max(axis=0) - all_v.min(axis=0)))
+    if span <= 1e-9:
+        return []
+
+    tri_list = []
+    for p in parts:
+        tris = _fan_tris_arr(p["faces"])
+        if len(tris) > 0:
+            tv = p["verts"][tris]
+            if len(tv) > 6000:
+                step = max(1, len(tv) // 6000)
+                tv = tv[::step]
+            tri_list.append(tv)
+    if not tri_list:
+        return []
+    all_tv = np.concatenate(tri_list, axis=0) - center[None, None, :]
+
+    # Canonical ortho basis triples: (right, up) for Front (X,Z), Side (Y,Z), Top (X,Y)
+    bases = [
+        (np.array([1.0, 0.0, 0.0]), np.array([0.0, 0.0, 1.0])),  # Front / Rear (XZ)
+        (np.array([0.0, 1.0, 0.0]), np.array([0.0, 0.0, 1.0])),  # Side (YZ)
+        (np.array([1.0, 0.0, 0.0]), np.array([0.0, 1.0, 0.0])),  # Top / Plan (XY)
+    ]
+    masks: list[np.ndarray] = []
+    for right, up in bases:
+        px = np.sum(all_tv * right[None, None, :], axis=2)
+        py = np.sum(all_tv * up[None, None, :], axis=2)
+        px_min, px_max = float(px.min()), float(px.max())
+        py_min, py_max = float(py.min()), float(py.max())
+        view_span = max(px_max - px_min, py_max - py_min, 1e-9)
+        cx_v = 0.5 * (px_min + px_max)
+        cy_v = 0.5 * (py_min + py_max)
+        scale = (res * 0.84) / view_span
+        u = (px - cx_v) * scale + res * 0.5
+        v = -(py - cy_v) * scale + res * 0.5
+
+        mask = np.zeros((res, res), dtype=np.float32)
+        x0 = np.clip(np.floor(np.min(u, axis=1)).astype(np.int64), 0, res - 1)
+        x1 = np.clip(np.ceil(np.max(u, axis=1)).astype(np.int64), 0, res - 1)
+        y0 = np.clip(np.floor(np.min(v, axis=1)).astype(np.int64), 0, res - 1)
+        y1 = np.clip(np.ceil(np.max(v, axis=1)).astype(np.int64), 0, res - 1)
+
+        for ti in range(len(all_tv)):
+            ix0, ix1, iy0, iy1 = int(x0[ti]), int(x1[ti]), int(y0[ti]), int(y1[ti])
+            if ix1 < ix0 or iy1 < iy0:
+                continue
+            if ix1 - ix0 <= 1 and iy1 - iy0 <= 1:
+                mask[iy0 : iy1 + 1, ix0 : ix1 + 1] = 1.0
+                continue
+            u0, u1, u2 = u[ti, 0], u[ti, 1], u[ti, 2]
+            v0, v1, v2 = v[ti, 0], v[ti, 1], v[ti, 2]
+            area = (u1 - u0) * (v2 - v0) - (v1 - v0) * (u2 - u0)
+            if abs(area) < 1e-6:
+                continue
+            gx = np.arange(ix0, ix1 + 1, dtype=np.float64)[None, :] + 0.5
+            gy = np.arange(iy0, iy1 + 1, dtype=np.float64)[:, None] + 0.5
+            w0 = (u1 - gx) * (v2 - gy) - (v1 - gy) * (u2 - gx)
+            w1 = (u2 - gx) * (v0 - gy) - (v2 - gy) * (u0 - gx)
+            w2 = (u0 - gx) * (v1 - gy) - (v0 - gy) * (u1 - gx)
+            if area > 0:
+                inside = (w0 >= 0) & (w1 >= 0) & (w2 >= 0)
+            else:
+                inside = (w0 <= 0) & (w1 <= 0) & (w2 <= 0)
+            mask[iy0 : iy1 + 1, ix0 : ix1 + 1] = np.maximum(mask[iy0 : iy1 + 1, ix0 : ix1 + 1], inside)
+        masks.append(mask)
+    return masks
+
+
+def _rasterize_points_to_ortho_masks(pts: np.ndarray, res: int = 128) -> list[np.ndarray]:
+    """Rasterize a (N, 2) or (N, 3) point cloud into orthographic binary silhouette masks."""
+    arr = np.asarray(pts, dtype=np.float64)
+    if arr.ndim != 2 or len(arr) == 0:
+        return []
+    pairs = [(0, 1)] if arr.shape[1] == 2 else [(0, 2), (1, 2), (0, 1)]
+    masks: list[np.ndarray] = []
+    for ax_u, ax_v in pairs:
+        pu = arr[:, ax_u]
+        pv = arr[:, ax_v]
+        u0, u1 = float(pu.min()), float(pu.max())
+        v0, v1 = float(pv.min()), float(pv.max())
+        span = max(u1 - u0, v1 - v0, 1e-9)
+        scale = (res * 0.84) / span
+        iu = np.clip(np.rint((pu - 0.5 * (u0 + u1)) * scale + res * 0.5).astype(np.int64), 0, res - 1)
+        iv = np.clip(np.rint(-(pv - 0.5 * (v0 + v1)) * scale + res * 0.5).astype(np.int64), 0, res - 1)
+        m = np.zeros((res, res), dtype=bool)
+        m[iv, iu] = True
+        # 3x3 dilation so sparse point clouds form a solid readable silhouette
+        pad = np.pad(m, 1, mode="constant", constant_values=False)
+        dil = (
+            pad[:-2, :-2] | pad[:-2, 1:-1] | pad[:-2, 2:]
+            | pad[1:-1, :-2] | pad[1:-1, 1:-1] | pad[1:-1, 2:]
+            | pad[2:, :-2] | pad[2:, 1:-1] | pad[2:, 2:]
+        )
+        masks.append(dil.astype(np.float32))
+    return masks
+
+
+def _extract_candidate_silhouette_masks(render_alpha_or_pts, res: int = 128) -> list[np.ndarray]:
+    """Normalize flexible candidate input (alpha mask, RGBA render, PNG path, parts, verts/faces, pts) into binary masks."""
+    if render_alpha_or_pts is None:
+        return []
+
+    if isinstance(render_alpha_or_pts, (str, os.PathLike)):
+        arr = _read_png_rgba_pure(str(render_alpha_or_pts))
+        mask, _ = _extract_alpha_and_luma(arr)
+        return [mask]
+
+    if isinstance(render_alpha_or_pts, np.ndarray):
+        arr = render_alpha_or_pts
+        if arr.ndim == 2 and arr.shape[1] in (2, 3) and arr.shape[0] > 3 and arr.dtype.kind == "f" and float(np.nanmax(np.abs(arr))) > 1.001:
+            return [m > 0.5 for m in _rasterize_points_to_ortho_masks(arr, res=res)]
+        if arr.ndim == 2 and arr.shape[1] in (2, 3) and arr.shape[0] >= 8 and arr.shape[0] != arr.shape[1]:
+            return [m > 0.5 for m in _rasterize_points_to_ortho_masks(arr, res=res)]
+        mask, _ = _extract_alpha_and_luma(arr)
+        return [mask]
+
+    # Tuple of (verts, faces)
+    if (
+        isinstance(render_alpha_or_pts, tuple)
+        and len(render_alpha_or_pts) == 2
+        and isinstance(render_alpha_or_pts[1], (list, tuple))
+        and not isinstance(render_alpha_or_pts[0], (dict, str, os.PathLike))
+        and not hasattr(render_alpha_or_pts[0], "data")
+    ):
+        v_arr = np.asarray(render_alpha_or_pts[0], dtype=np.float64)
+        if v_arr.ndim == 2 and v_arr.shape[1] == 3:
+            rec = {"name": "candidate", "verts": v_arr, "faces": list(render_alpha_or_pts[1])}
+            return [m > 0.5 for m in _rasterize_canonical_ortho_views([rec], res=res)]
+
+    # Single dict or Blender mesh object
+    if isinstance(render_alpha_or_pts, dict) or (
+        hasattr(render_alpha_or_pts, "data") and getattr(render_alpha_or_pts, "type", None) == "MESH"
+    ):
+        rec = _extract_part_record(render_alpha_or_pts, 0)
+        if len(rec["verts"]) > 0 and len(rec["faces"]) > 0:
+            return [m > 0.5 for m in _rasterize_canonical_ortho_views([rec], res=res)]
+        if len(rec["verts"]) > 0:
+            return [m > 0.5 for m in _rasterize_points_to_ortho_masks(rec["verts"], res=res)]
+        return []
+
+    if isinstance(render_alpha_or_pts, (list, tuple)):
+        if len(render_alpha_or_pts) == 0:
+            return []
+        first = render_alpha_or_pts[0]
+        # List of part dicts or Blender mesh objects
+        if isinstance(first, dict) or (hasattr(first, "data") and getattr(first, "type", None) == "MESH"):
+            parts = []
+            for i, it in enumerate(render_alpha_or_pts):
+                rec = _extract_part_record(it, i)
+                if len(rec["verts"]) > 0 and len(rec["faces"]) > 0:
+                    parts.append(rec)
+            if parts:
+                return [m > 0.5 for m in _rasterize_canonical_ortho_views(parts, res=res)]
+            return []
+        # List of 2D/3D image views or paths
+        if isinstance(first, (np.ndarray, str, os.PathLike)):
+            out: list[np.ndarray] = []
+            for item in render_alpha_or_pts:
+                if isinstance(item, (str, os.PathLike)):
+                    m, _ = _extract_alpha_and_luma(_read_png_rgba_pure(str(item)))
+                else:
+                    m, _ = _extract_alpha_and_luma(np.asarray(item))
+                out.append(m)
+            return out
+        # Point list [[x,y,z], ...] or [[x,y], ...]
+        arr = np.asarray(render_alpha_or_pts, dtype=np.float64)
+        if arr.ndim == 2 and arr.shape[1] in (2, 3):
+            return [m > 0.5 for m in _rasterize_points_to_ortho_masks(arr, res=res)]
+
+    return []
+
+
+def audit_reference_silhouette(
+    render_alpha_or_pts,
+    ref_rgba_path,
+    *,
+    canvas: int = 128,
+    allow_horizontal_flip: bool = True,
+) -> dict:
+    """Compare orthographic 3D silhouette (or rendered alpha mask) against a reference cutout PNG.
+
+    Reads ``ref_rgba_path`` cleanly via PIL when available or pure-NumPy/zlib PNG decoding
+    (zero PIL requirement for Blender 5.2 Python 3.13). Computes exact scale-and-translation
+    centered **Silhouette IoU** and **Aspect-Ratio Parity**, applying honest hard caps when
+    the 3D model drifts from the concept silhouette:
+      - ``silhouette_iou < 0.72`` -> cap ``<= 62.0`` (C-)
+      - ``silhouette_iou < 0.55`` -> cap ``<= 50.0`` (D)
+    """
+    if isinstance(ref_rgba_path, (str, os.PathLike)):
+        ref_arr = _read_png_rgba_pure(str(ref_rgba_path))
+        ref_label = os.path.basename(str(ref_rgba_path))
+    else:
+        ref_arr = np.asarray(ref_rgba_path)
+        ref_label = "<array>"
+
+    ref_raw_mask, _ = _extract_alpha_and_luma(ref_arr)
+    ref_canon, ref_ar = _canonicalize_silhouette_mask(ref_raw_mask, canvas=int(canvas))
+
+    if not np.any(ref_canon):
+        return {
+            "score": 0.0,
+            "silhouette_iou": 0.0,
+            "aspect_ratio_parity": 0.0,
+            "ref_aspect_ratio": 0.0,
+            "cand_aspect_ratio": 0.0,
+            "matched_view_index": -1,
+            "flipped_horizontal": False,
+            "passed": False,
+            "hard_cap": REF_SILHOUETTE_CAP_SEVERE,
+            "ref_source": ref_label,
+            "tells": [f"Reference silhouette cutout '{ref_label}' has empty foreground alpha"],
+        }
+
+    cand_masks = _extract_candidate_silhouette_masks(render_alpha_or_pts, res=int(canvas))
+    if not cand_masks:
+        return {
+            "score": 0.0,
+            "silhouette_iou": 0.0,
+            "aspect_ratio_parity": 0.0,
+            "ref_aspect_ratio": round(ref_ar, 4),
+            "cand_aspect_ratio": 0.0,
+            "matched_view_index": -1,
+            "flipped_horizontal": False,
+            "passed": False,
+            "hard_cap": REF_SILHOUETTE_CAP_SEVERE,
+            "ref_source": ref_label,
+            "tells": ["No valid 3D geometry or silhouette mask provided for reference silhouette audit"],
+        }
+
+    best_iou = -1.0
+    best_ar_parity = 0.0
+    best_cand_ar = 0.0
+    best_view_idx = 0
+    best_flipped = False
+
+    flip_options = (False, True) if allow_horizontal_flip else (False,)
+    for v_idx, cmask in enumerate(cand_masks):
+        cand_canon, cand_ar = _canonicalize_silhouette_mask(cmask, canvas=int(canvas))
+        if not np.any(cand_canon):
+            continue
+        ar_parity = min(cand_ar, ref_ar) / max(cand_ar, ref_ar, 1e-9)
+        for do_flip in flip_options:
+            cmp_mask = np.fliplr(cand_canon) if do_flip else cand_canon
+            inter = int(np.sum(cmp_mask & ref_canon))
+            union = int(np.sum(cmp_mask | ref_canon))
+            iou = float(inter) / float(max(union, 1))
+            if iou > best_iou:
+                best_iou = iou
+                best_ar_parity = ar_parity
+                best_cand_ar = cand_ar
+                best_view_idx = v_idx
+                best_flipped = do_flip
+
+    if best_iou < 0.0:
+        best_iou = 0.0
+
+    tells: list[str] = []
+    hard_cap: float | None = None
+    passed = best_iou >= REF_SILHOUETTE_IOU_PASS
+
+    if best_iou < REF_SILHOUETTE_IOU_SEVERE:
+        hard_cap = REF_SILHOUETTE_CAP_SEVERE
+        score = max(0.0, min(REF_SILHOUETTE_CAP_SEVERE, best_iou / REF_SILHOUETTE_IOU_SEVERE * 48.0))
+        tells.append(
+            f"Severe silhouette mismatch vs reference '{ref_label}' (IoU={best_iou:.3f} < {REF_SILHOUETTE_IOU_SEVERE:.2f}, "
+            f"aspect parity={best_ar_parity:.2f}) — reads as programmer-art brick/wrong proportions (capped <= 50.0 D)"
+        )
+    elif best_iou < REF_SILHOUETTE_IOU_PASS:
+        hard_cap = REF_SILHOUETTE_CAP_MODERATE
+        frac = (best_iou - REF_SILHOUETTE_IOU_SEVERE) / max(REF_SILHOUETTE_IOU_PASS - REF_SILHOUETTE_IOU_SEVERE, 1e-6)
+        score = 50.0 + frac * (REF_SILHOUETTE_CAP_MODERATE - 50.0)
+        tells.append(
+            f"Reference silhouette drift vs '{ref_label}' (IoU={best_iou:.3f} < {REF_SILHOUETTE_IOU_PASS:.2f}, "
+            f"aspect parity={best_ar_parity:.2f}) — match primary profile proportions to concept (capped <= 62.0 C-)"
+        )
+    else:
+        # 0.72..1.00 -> 76..100 with mild weighting on aspect parity
+        frac = min(1.0, (best_iou - REF_SILHOUETTE_IOU_PASS) / (1.0 - REF_SILHOUETTE_IOU_PASS))
+        score = 76.0 + frac * 24.0
+        if best_ar_parity < 0.80:
+            score -= min(10.0, (0.80 - best_ar_parity) * 35.0)
+            tells.append(
+                f"Reference aspect-ratio drift (parity={best_ar_parity:.2f}, cand AR={best_cand_ar:.2f} vs ref AR={ref_ar:.2f})"
+            )
+
+    return {
+        "score": round(max(0.0, min(100.0, score)), 2),
+        "silhouette_iou": round(float(best_iou), 4),
+        "aspect_ratio_parity": round(float(best_ar_parity), 4),
+        "ref_aspect_ratio": round(float(ref_ar), 4),
+        "cand_aspect_ratio": round(float(best_cand_ar), 4),
+        "matched_view_index": int(best_view_idx),
+        "flipped_horizontal": bool(best_flipped),
+        "passed": bool(passed),
+        "hard_cap": hard_cap,
+        "ref_source": ref_label,
+        "tells": tells,
+    }
+
+
+def _analyze_planar_normal_collapse(verts: np.ndarray, faces, angle_tol_deg: float = 6.0) -> dict:
+    """Measure what fraction of a part's surface area collapses onto <= 6 planar face normal directions."""
+    topo = _build_topology_tables(verts, faces)
+    normals = topo["normals"]
+    areas = topo["areas"]
+    nf = len(topo["polys"])
+    if nf == 0:
+        return {"top6_area_share": 0.0, "dominant_dirs": 0, "total_clusters": 0, "face_count": 0}
+
+    norms_len = np.linalg.norm(normals, axis=1)
+    valid = (areas > 1e-12) & (norms_len > 0.5)
+    if not np.any(valid):
+        return {"top6_area_share": 0.0, "dominant_dirs": 0, "total_clusters": 0, "face_count": int(nf)}
+
+    v_normals = normals[valid] / norms_len[valid, None]
+    v_areas = areas[valid]
+    tot_area = float(np.sum(v_areas))
+    if tot_area <= 1e-12:
+        return {"top6_area_share": 0.0, "dominant_dirs": 0, "total_clusters": 0, "face_count": int(nf)}
+
+    order = np.argsort(-v_areas)
+    cos_tol = math.cos(math.radians(float(angle_tol_deg)))
+    clusters: list[list] = []  # [rep_normal_vec, area_sum]
+
+    for idx in order.tolist():
+        n = v_normals[idx]
+        a = float(v_areas[idx])
+        matched = False
+        for c in clusters:
+            if float(np.dot(n, c[0])) >= cos_tol:
+                c[1] += a
+                matched = True
+                break
+        if not matched:
+            clusters.append([n, a])
+
+    clusters.sort(key=lambda c: c[1], reverse=True)
+    top6_area = sum(c[1] for c in clusters[:6])
+    top6_share = top6_area / tot_area
+    dominant_dirs = sum(1 for c in clusters if c[1] >= 0.015 * tot_area)
+
+    return {
+        "top6_area_share": round(float(top6_share), 4),
+        "dominant_dirs": int(dominant_dirs),
+        "total_clusters": int(len(clusters)),
+        "face_count": int(nf),
+    }
+
+
+def _mesh_surface_area(verts: np.ndarray, faces) -> float:
+    """Compute total triangle-fanned surface area of a mesh part."""
+    tris = _fan_tris_arr(faces)
+    if len(tris) == 0:
+        return 0.0
+    tv = np.asarray(verts, dtype=np.float64)[tris]
+    cross = np.cross(tv[:, 1, :] - tv[:, 0, :], tv[:, 2, :] - tv[:, 0, :])
+    return float(0.5 * np.sum(np.linalg.norm(cross, axis=1)))
+
+
+def _is_ergonomic_part_name(name: str) -> bool:
+    raw = str(name or "").strip()
+    low = raw.lower()
+    if not low or not any(tok in low for tok in _ERGONOMIC_PART_TOKENS):
+        return False
+    if any(tok in low for tok in _ERGONOMIC_HARDWARE_SUBSTR_EXCLUDES):
+        return False
+    words = {w.lower() for w in re.findall(r"[A-Z]+(?=[A-Z][a-z]|[^A-Za-z]|$)|[A-Z]?[a-z]+", raw)}
+    if words.intersection(_ERGONOMIC_HARDWARE_EXCLUDE_TOKENS):
+        return False
+    return True
+
+
+def audit_anti_brick_craft(parts, asset_kind: str | None = None) -> dict:
+    """Catch flat-slab ergonomic parts (wedge/plank grips/stocks/handguards/hilts) & excessive part fragmentation.
+
+    Checks:
+      1. **Flat-slab ergonomic parts**: Any primary ergonomic body named ``grip``, ``handle``,
+         ``pistol_grip``, ``stock``, ``handguard``, ``hilt``, or ``foregrip`` (excluding small
+         decorative/mounting hardware such as ``boss``, ``collar``, ``ring``, ``pin``, ``screw``,
+         ``bolt``, ``cap``, ``ferrule``, ``washer``, ``bezel`` and tiny sub-parts representing
+         ``< 6%`` of the asset's total surface area) whose face normals collapse onto ``<= 6``
+         planar directions (``> 85%`` of surface area on flat slab faces).
+      2. **Excessive unmerged fragmentation**: A single hand weapon/prop split into ``> 40``
+         disconnected objects (e.g., 111 or 149 loose MeshParts) incurs an honest draw-call /
+         consolidation penalty (``part_fragmentation_penalty``).
+    """
+    if parts is None:
+        raw_items = []
+    elif isinstance(parts, (list, tuple)):
+        raw_items = list(parts)
+    else:
+        raw_items = [parts]
+
+    records = []
+    for i, it in enumerate(raw_items):
+        rec = _extract_part_record(it, i)
+        if len(rec["verts"]) > 0 and len(rec["faces"]) > 0:
+            records.append(rec)
+
+    kind_low = str(asset_kind or "").strip().lower()
+    frag_limit = ANTI_BRICK_ENV_FRAGMENTATION_LIMIT if kind_low in _ENVIRONMENT_ASSET_KINDS else ANTI_BRICK_FRAGMENTATION_LIMIT
+    part_count = len(records)
+
+    part_areas = [_mesh_surface_area(rec["verts"], rec["faces"]) for rec in records]
+    total_asset_area = float(sum(part_areas))
+
+    ergonomic_checked: list[str] = []
+    flat_slab_parts: list[dict] = []
+
+    for rec, part_area in zip(records, part_areas):
+        if not _is_ergonomic_part_name(rec["name"]):
+            continue
+        if total_asset_area > 1e-12 and (part_area / total_asset_area) < ANTI_BRICK_MIN_PART_AREA_SHARE:
+            continue
+        ergonomic_checked.append(rec["name"])
+        stats = _analyze_planar_normal_collapse(rec["verts"], rec["faces"])
+        if stats["top6_area_share"] > ANTI_BRICK_FLAT_SLAB_AREA_LIMIT:
+            flat_slab_parts.append({
+                "name": rec["name"],
+                "top6_normal_area_share": stats["top6_area_share"],
+                "area_share": round(part_area / total_asset_area, 4) if total_asset_area > 1e-12 else 1.0,
+                "dominant_normal_dirs": stats["dominant_dirs"],
+                "total_normal_clusters": stats["total_clusters"],
+                "face_count": stats["face_count"],
+            })
+
+    excessive_fragmentation = part_count > frag_limit
+    part_fragmentation_penalty = 0.0
+    if excessive_fragmentation:
+        part_fragmentation_penalty = round(min(30.0, 10.0 + (part_count - frag_limit) * 0.25), 2)
+
+    score = 100.0
+    tells: list[str] = []
+    hard_cap: float | None = None
+
+    if flat_slab_parts:
+        slab_pen = min(45.0, 26.0 + max(0, len(flat_slab_parts) - 1) * 10.0)
+        score -= slab_pen
+        sample = ", ".join(
+            f"{p['name']} ({p['top6_normal_area_share'] * 100:.0f}% on <=6 planes)"
+            for p in flat_slab_parts[:4]
+        )
+        tells.append(
+            f"Flat-slab ergonomic brick geometry on {len(flat_slab_parts)} part(s): {sample} "
+            f"— replace extruded plank/wedge with contoured lofted superellipse/palm-swell geometry"
+        )
+        hard_cap = 76.0
+
+    if excessive_fragmentation:
+        score -= part_fragmentation_penalty
+        tells.append(
+            f"Excessive unmerged part fragmentation ({part_count} separate objects > {frag_limit} limit, "
+            f"penalty={part_fragmentation_penalty:.1f}) — consolidate into 4-8 riggable animation sub-assemblies"
+        )
+        hard_cap = 68.0 if flat_slab_parts else 78.0
+
+    score = round(max(0.0, min(100.0, score)), 2)
+    return {
+        "score": score,
+        "asset_kind": kind_low or "default",
+        "part_count": int(part_count),
+        "fragmentation_limit": int(frag_limit),
+        "excessive_fragmentation": bool(excessive_fragmentation),
+        "part_fragmentation_penalty": float(part_fragmentation_penalty),
+        "ergonomic_parts_checked": ergonomic_checked,
+        "flat_slab_parts": flat_slab_parts,
+        "flat_slab_count": int(len(flat_slab_parts)),
+        "hard_cap": hard_cap,
+        "passed": bool((not flat_slab_parts) and (not excessive_fragmentation)),
+        "tells": tells,
+    }
+
+
+# ---------------------------------------------------------------------------
 # 7. Composite Anti-AI Asset Craft Gate
 # ---------------------------------------------------------------------------
 
@@ -2940,6 +3608,23 @@ def _suggest_fixes(pillars: dict, profile: str, diagnostics: dict | None = None)
             else:
                 fixes.append("Replace generic mechanical_prop fallback box with a domain-matched silhouette synthesizer")
 
+        rs_d = diagnostics.get("reference_silhouette", {})
+        if rs_d and not rs_d.get("passed", True):
+            fixes.append(
+                "Align primary 3D silhouette proportions to the reference cutout PNG (target Silhouette IoU >= 0.72, ideal >= 0.85)"
+            )
+
+        ab_d = diagnostics.get("anti_brick_craft", {})
+        if ab_d:
+            if ab_d.get("flat_slab_parts"):
+                fixes.append(
+                    "Replace flat-slab plank grips/stocks/hilts with multi-station contoured lofted superellipse geometry (cad_parts.loft_sections)"
+                )
+            if ab_d.get("excessive_fragmentation"):
+                fixes.append(
+                    "Consolidate loose fasteners/rail-teeth/sub-parts into 4-8 riggable animation sub-assemblies (roblox_emit.consolidate_weapon_subassemblies)"
+                )
+
     return fixes
 
 
@@ -2953,6 +3638,8 @@ def audit_asset_craft(
     prompt: str | None = None,
     archetype: str | None = None,
     fallback_mode: str | None = None,
+    ref_rgba_path: str | None = None,
+    asset_kind: str | None = None,
 ) -> dict:
     """Run all 5 Anti-AI visual craft pillars + v2 diagnostics and return composite craft_score + grade."""
     mm_u = _unit_scale.resolve_mm_per_unit(unit_scale=unit_scale, mm_per_unit=mm_per_unit)
@@ -3022,10 +3709,11 @@ def audit_asset_craft(
         views_in = _rasterize_ortho_silhouettes(parts, res=128)
     sil_res = audit_silhouette_massing(views_in) if views_in else None
 
-    # 6. Craft Audit v2 diagnostics (UV distortion, wear restraint, trim grounding, 60/30/10 detail/rest)
+    # 6. Craft Audit v2 + v8 diagnostics (UV distortion, wear restraint, trim grounding, 60/30/10 detail/rest, anti-brick, ref silhouette)
     uv_res = audit_uv_distortion(items)
     trim_res = audit_trim_grounding(items)
     dr_res = audit_detail_rest_balance(items)
+    anti_brick_res = audit_anti_brick_craft(parts, asset_kind=asset_kind)
     wear_res = None
     if pbr_in is not None and "wear_mask" in pbr_in and "albedo_rgb" in pbr_in:
         wear_res = audit_wear_restraint(
@@ -3036,13 +3724,21 @@ def audit_asset_craft(
             bare_mask=pbr_in.get("bare_mask"),
         )
 
+    ref_sil_res = None
+    if ref_rgba_path is not None:
+        sil_input = rendered_views if rendered_views is not None else parts
+        ref_sil_res = audit_reference_silhouette(sil_input, ref_rgba_path)
+
     diagnostics = {
         "uv_distortion": uv_res,
         "trim_grounding": trim_res,
         "detail_rest_balance": dr_res,
+        "anti_brick_craft": anti_brick_res,
     }
     if wear_res is not None:
         diagnostics["wear_restraint"] = wear_res
+    if ref_sil_res is not None:
+        diagnostics["reference_silhouette"] = ref_sil_res
 
     # Optional semantic archetype coherence check (explicit kwargs or Blender/dict metadata)
     resolved_arch = archetype
@@ -3121,6 +3817,18 @@ def audit_asset_craft(
         else:
             craft_score = min(craft_score - 22.0, 68.0)
 
+    # v8.0 Anti-brick ergonomic & part-fragmentation honest caps (never award B+ to brick grips or 100+ loose parts!)
+    if anti_brick_res["flat_slab_parts"]:
+        craft_score -= min(18.0, 10.0 + max(0, len(anti_brick_res["flat_slab_parts"]) - 1) * 4.0)
+    if anti_brick_res["excessive_fragmentation"]:
+        craft_score -= min(16.0, anti_brick_res["part_fragmentation_penalty"] * 0.5)
+    if anti_brick_res["hard_cap"] is not None:
+        craft_score = min(craft_score, float(anti_brick_res["hard_cap"]))
+
+    # v8.0 Reference silhouette IoU honest hard cap (kills false B+ on mismatched brick geometry!)
+    if ref_sil_res is not None and ref_sil_res["hard_cap"] is not None:
+        craft_score = min(craft_score, float(ref_sil_res["hard_cap"]))
+
     craft_score = round(max(0.0, min(100.0, craft_score)), 2)
     grade = score_to_grade(craft_score)
 
@@ -3128,7 +3836,15 @@ def audit_asset_craft(
     for k in ("wireframe_rhythm", "bevel_hierarchy", "junction_craft", "surface_storytelling", "silhouette_massing"):
         if k in pillars:
             anti_ai_tells.extend(pillars[k].get("tells", []))
-    for dk in ("uv_distortion", "wear_restraint", "trim_grounding", "detail_rest_balance", "archetype_coherence"):
+    for dk in (
+        "uv_distortion",
+        "wear_restraint",
+        "trim_grounding",
+        "detail_rest_balance",
+        "archetype_coherence",
+        "anti_brick_craft",
+        "reference_silhouette",
+    ):
         if dk in diagnostics:
             # Only surface severe detail/rest tells into top-level anti_ai_tells (avoid nagging minimal 2-box fixtures)
             if dk == "detail_rest_balance" and diagnostics[dk]["score"] >= 75.0:
