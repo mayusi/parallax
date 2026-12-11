@@ -131,18 +131,26 @@ export class BeamLayer {
 export class DecalLayer {
   constructor(player, el) {
     this.p = player; this.el = el;
-    this.mat = new THREE.MeshBasicMaterial({ map: texture(player.bundle, el.texture), transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.NormalBlending, color: 0xffffff });
+    this.mat = new THREE.MeshBasicMaterial({
+      map: texture(player.bundle, el.texture), transparent: true, depthWrite: false, side: THREE.DoubleSide,
+      blending: THREE.NormalBlending, premultipliedAlpha: false, alphaTest: 0,
+      polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2, color: 0xffffff,
+    });
     this.mesh = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), this.mat); this.mesh.rotation.x = -Math.PI / 2; this.mesh.visible = false; this.mesh.renderOrder = 5; player.scene.add(this.mesh);
   }
   update(t) {
     const el = this.el, p = this.p, at = el.at || 0, life = Math.max(el.life || 1, 1e-3), u = (t - at) / life, alive = t >= at && u <= 1;
     this.mesh.visible = alive; if (!alive) return 0;
     const sz = vecAt(el.size == null ? 10 : el.size, u).multiplyScalar(p.scale);
+    if (el.scale != null) {
+      const sc = vecAt(el.scale, u);
+      sz.multiply(sc);
+    }
     const rot = el.rotate || [0, 0, 0];
     const pos = p.worldPoint(el.point || [0, 0, 0]);
     const rx = rot[0] || 0, ry = rot[1] || 0, rz = rot[2] || 0;
     if (rx === 0 && rz === 0) {
-      this.mesh.position.set(pos.x, pos.y + 0.05, pos.z);
+      this.mesh.position.set(pos.x, Math.max(pos.y, 0) + 0.04, pos.z);
       this.mesh.rotation.set(-Math.PI / 2, 0, -ry * DEG);
       this.mesh.scale.set(sz.x, sz.z, 1);
     } else {
@@ -152,7 +160,16 @@ export class DecalLayer {
     }
     const g = numAt(el.glow, u, 1);
     this.mat.color.copy(colorAt(el.color, u, p.palette)).multiplyScalar(Math.min(g, 6));
-    this.mat.opacity = 1 - numAt(el.transparency, u, 0);
+    let op = 1 - numAt(el.transparency, u, 0);
+    if (typeof el.fadeIn === "number" && el.fadeIn > 0) {
+      const fi = Math.min(1, Math.max(0, u / Math.min(1, el.fadeIn)));
+      op *= fi * fi * (3 - 2 * fi);
+    }
+    if (typeof el.fadeOut === "number" && el.fadeOut > 0) {
+      const fo = Math.min(1, Math.max(0, (1 - u) / Math.min(1, el.fadeOut)));
+      op *= fo * fo * (3 - 2 * fo);
+    }
+    this.mat.opacity = Math.max(0, Math.min(1, op));
     return 0;
   }
   dispose() { this.p.scene.remove(this.mesh); this.mat.dispose(); }
@@ -609,7 +626,11 @@ export function buildStageSilhouettes(player, stageMode) {
     const shMat = new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.36, depthWrite: false });
     const sh = new THREE.Mesh(new THREE.CircleGeometry(1.45, 24), shMat);
     sh.rotation.x = -Math.PI / 2; sh.position.set(0, 0.03, 0); g.add(sh);
-    g.userData.rig = { bodyMat, headMat, rimMat, shMat, legL, legR, torso, armL, armR, head };
+    g.userData.rig = {
+      bodyMat, headMat, rimMat, shMat, legL, legR, torso, armL, armR, head,
+      baseBodyCol: bodyMat.color.clone(), baseHeadCol: headMat.color.clone(),
+      baseBodyEm: bodyMat.emissive.clone(), baseHeadEm: headMat.emissive.clone(),
+    };
     g.position.set(pos[0], pos[1], pos[2]);
     g.rotation.y = yaw;
     s.add(g);
@@ -731,27 +752,51 @@ export function updateStageSilhouettes(player, t) {
     const c = st.caster;
     if (!c) return;
     const [t0, t1, t2, t3] = st.animTimes || [0.35, 1.05, 1.85, 2.25];
+    const shadowCol = new THREE.Color(0x07050c);
+    const shadowEm = new THREE.Color(0x040208);
+    const applyShadowMix = (mix) => {
+      const r = c.userData && c.userData.rig;
+      if (!r || !r.baseBodyCol) return;
+      const m = Math.min(1, Math.max(0, mix));
+      r.bodyMat.color.copy(r.baseBodyCol).lerp(shadowCol, m);
+      r.headMat.color.copy(r.baseHeadCol).lerp(shadowCol, m);
+      r.bodyMat.emissive.copy(r.baseBodyEm).lerp(shadowEm, m);
+      r.headMat.emissive.copy(r.baseHeadEm).lerp(shadowEm, m);
+    };
     if (t < t0) {
       c.visible = true;
+      c.position.set(0, 0, 0);
+      c.scale.set(1, 1, 1);
       setRigOpacity(c, 1);
+      applyShadowMix(0);
     } else if (t < t1) {
       const k = Math.min(1, Math.max(0, (t - t0) / Math.max(0.02, t1 - t0)));
       const s = k * k * (3 - 2 * k);
-      const shimmer = 0.08 * Math.sin(t * 28.0) * (1 - k) * k * 4.0;
       c.visible = true;
-      setRigOpacity(c, Math.max(0.0, Math.min(1.0, (1 - s) + shimmer)));
+      c.position.set(0, -0.15 * s, 0);
+      c.scale.set(1 - 0.04 * s, 1 - 0.03 * s, 1 - 0.04 * s);
+      setRigOpacity(c, Math.pow(1 - s, 1.15));
+      applyShadowMix(Math.min(1, s * 1.25));
     } else if (t < t2) {
       c.visible = false;
+      c.position.set(0, -0.15, 0);
+      c.scale.set(0.96, 0.97, 0.96);
       setRigOpacity(c, 0);
+      applyShadowMix(1);
     } else if (t < t3) {
       const k = Math.min(1, Math.max(0, (t - t2) / Math.max(0.02, t3 - t2)));
       const s = k * k * (3 - 2 * k);
-      const shimmer = 0.08 * Math.sin(t * 28.0) * (1 - k) * k * 4.0;
       c.visible = true;
-      setRigOpacity(c, Math.max(0.0, Math.min(1.0, s + shimmer)));
+      c.position.set(0, -0.15 * (1 - s), 0);
+      c.scale.set(0.96 + 0.04 * s, 0.97 + 0.03 * s, 0.96 + 0.04 * s);
+      setRigOpacity(c, Math.pow(s, 1.1));
+      applyShadowMix(1 - s);
     } else {
       c.visible = true;
+      c.position.set(0, 0, 0);
+      c.scale.set(1, 1, 1);
       setRigOpacity(c, 1);
+      applyShadowMix(0);
     }
     c.updateMatrixWorld(true);
   } else if (st.actorAnim === "flame_stance") {

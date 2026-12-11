@@ -413,9 +413,13 @@ class MeshLayer {
       tex = loadTex(player.bundle.textures[el.texture].url); tex.colorSpace = THREE.SRGBColorSpace;
       const wrap = el.flipbook && !el.uvScroll ? THREE.ClampToEdgeWrapping : THREE.RepeatWrapping;
       tex.wrapS = tex.wrapT = wrap;
+      tex.premultiplyAlpha = false;
       if (el.flipbook) {
         const n = { "2x2": 2, "4x4": 4, "8x8": 8 }[el.flipbook.layout || "4x4"] || 4;
         tex.repeat.set(1 / n, 1 / n);
+        tex.generateMipmaps = false;
+        tex.minFilter = THREE.LinearFilter;
+        tex.magFilter = THREE.LinearFilter;
       }
     }
     this.solid = mat === "Glass" || mat === "SmoothPlastic" || mat === "Metal" || mat === "Fabric" || !!el.toon;
@@ -434,14 +438,18 @@ class MeshLayer {
     const fresnelFade = typeof el.fresnelFade === "number" && el.fresnelFade > 0 ? Math.min(1, el.fresnelFade) : 0;
     const hasGradFade = tipFade > 0 || rootFade > 0 || fresnelFade > 0;
     this.hasGradFade = hasGradFade;
+    const hasSurfaceAlpha = el.surface != null && el.texture != null;
+    this.hasSurfaceAlpha = hasSurfaceAlpha;
     this.mat = el.toon
-      ? new THREE.MeshToonMaterial({ map: tex, transparent: true, side: THREE.DoubleSide, color: 0xffffff, gradientMap: toonRamp(), emissive: 0x000000 })
+      ? new THREE.MeshToonMaterial({ map: tex, transparent: true, depthWrite: !(hasGradFade || hasSurfaceAlpha), side: THREE.DoubleSide, color: 0xffffff, gradientMap: toonRamp(), emissive: 0x000000 })
       : mat === "Glass"
       ? new THREE.MeshStandardMaterial({ map: tex, transparent: true, depthWrite: false, side: THREE.DoubleSide, color: 0xffffff, metalness: el.reflectance > 0 ? Math.min(0.85, el.reflectance) : 0.05, roughness: el.roughness == null ? 0.06 : el.roughness, envMap: player.envMap(), envMapIntensity: 0.9, flatShading, emissive: 0x000000 })
       : this.solid
-      ? new THREE.MeshStandardMaterial({ map: tex, transparent: true, depthWrite: !hasGradFade, side: THREE.DoubleSide, color: 0xffffff, metalness: stdMetal, roughness: stdRough, envMap: player.envMap(), envMapIntensity: stdEnvI, flatShading, emissive: 0x000000 })
+      ? new THREE.MeshStandardMaterial({ map: tex, transparent: true, depthWrite: !(hasGradFade || hasSurfaceAlpha), side: THREE.DoubleSide, color: 0xffffff, metalness: stdMetal, roughness: stdRough, envMap: player.envMap(), envMapIntensity: stdEnvI, flatShading, emissive: 0x000000 })
       : new THREE.MeshBasicMaterial({ map: tex, transparent: true, depthWrite: false, side: THREE.DoubleSide, color: 0xffffff, vertexColors: !!geo.attributes.color,
         blending: useAdditive ? THREE.AdditiveBlending : THREE.NormalBlending });
+    this.mat.premultipliedAlpha = false;
+    this.mat.alphaTest = 0;
     const forceFieldFresnel = mat === "ForceField" && el.surface == null && !this.solid;
     const glassFresnel = mat === "Glass";
     const cardGrazingFade = shape === "cards" && typeof el.edgeFade === "number" && el.edgeFade > 0;
@@ -450,20 +458,28 @@ class MeshLayer {
     if (forceFieldFresnel || glassFresnel || cardGrazingFade || suppressTexAlpha || hasGradFade) {
       const needFres = forceFieldFresnel || glassFresnel || cardGrazingFade || fresnelFade > 0;
       const needGradUv = tipFade > 0 || rootFade > 0;
+      const fadeYMin = bb ? bb.min.y : 0;
+      const fadeYRange = bb ? Math.max(0, bb.max.y - bb.min.y) : 0;
       this.shUniforms = {
         uGlassOp: { value: 1.0 },
         uCardFade: { value: cardGrazingFade ? Math.max(0.09, Math.min(1.0, el.edgeFade)) : 0.0 },
         uTipFade: { value: tipFade },
         uRootFade: { value: rootFade },
         uFresFade: { value: fresnelFade },
+        uFadeYMin: { value: fadeYMin },
+        uFadeYRange: { value: fadeYRange },
       };
-      this.mat.customProgramCacheKey = () => `mesh_${forceFieldFresnel ? "ff" : ""}_${glassFresnel ? "gl" : ""}_${cardGrazingFade ? "cf" : ""}_${suppressTexAlpha ? "noa" : ""}_${needGradUv ? "guv" : ""}_${fresnelFade > 0 ? "frf" : ""}`;
+      this.mat.customProgramCacheKey = () => `mesh_${forceFieldFresnel ? "ff" : ""}_${glassFresnel ? "gl" : ""}_${cardGrazingFade ? "cf" : ""}_${suppressTexAlpha ? "noa" : ""}_${needGradUv ? "guv2" : ""}_${fresnelFade > 0 ? "frf" : ""}`;
       this.mat.onBeforeCompile = (sh) => {
         if (glassFresnel) sh.uniforms.uGlassOp = this.shUniforms.uGlassOp;
         if (cardGrazingFade) sh.uniforms.uCardFade = this.shUniforms.uCardFade;
         if (tipFade > 0) sh.uniforms.uTipFade = this.shUniforms.uTipFade;
         if (rootFade > 0) sh.uniforms.uRootFade = this.shUniforms.uRootFade;
         if (fresnelFade > 0) sh.uniforms.uFresFade = this.shUniforms.uFresFade;
+        if (needGradUv) {
+          sh.uniforms.uFadeYMin = this.shUniforms.uFadeYMin;
+          sh.uniforms.uFadeYRange = this.shUniforms.uFadeYRange;
+        }
         if (suppressTexAlpha) {
           sh.fragmentShader = sh.fragmentShader.replace(
             "#include <map_fragment>",
@@ -473,9 +489,14 @@ class MeshLayer {
         if (needFres || needGradUv) {
           let vertDecl = "";
           if (needFres) vertDecl += "\nvarying float vFres;";
-          if (needGradUv) vertDecl += "\nvarying vec2 vFadeUv;";
+          if (needGradUv) vertDecl += "\nuniform float uFadeYMin;\nuniform float uFadeYRange;\nvarying vec2 vFadeUv;";
           sh.vertexShader = sh.vertexShader.replace("#include <common>", `#include <common>${vertDecl}`);
-          if (needGradUv) sh.vertexShader = sh.vertexShader.replace("#include <uv_vertex>", "#include <uv_vertex>\nvFadeUv = uv;");
+          if (needGradUv) {
+            sh.vertexShader = sh.vertexShader.replace(
+              "#include <uv_vertex>",
+              "#include <uv_vertex>\nvFadeUv = vec2(uv.x, uFadeYRange > 1e-4 ? clamp((position.y - uFadeYMin) / uFadeYRange, 0.0, 1.0) : clamp(uv.y, 0.0, 1.0));"
+            );
+          }
           if (needFres) sh.vertexShader = sh.vertexShader.replace("#include <project_vertex>", "#include <project_vertex>\nvFres = abs(dot(normalize(normalMatrix * normal), normalize(-mvPosition.xyz)));");
           let fragDecl = "";
           let fragBody = "";
@@ -581,7 +602,7 @@ class MeshLayer {
     } else if (!this.solid && el.surface != null && el.glow != null) {
       this.mat.color.multiplyScalar(Math.max(1.0, numAt(el.glow, u, 1.0)));
     }
-    if (this.solid) { this.mat.emissive.copy(this.mat.color).multiplyScalar(numAt(el.glow, u, 0)); this.mat.depthWrite = (el.material === "Glass" || this.hasGradFade) ? false : this.mat.opacity > 0.85; }
+    if (this.solid) { this.mat.emissive.copy(this.mat.color).multiplyScalar(numAt(el.glow, u, 0)); this.mat.depthWrite = (el.material === "Glass" || this.hasGradFade || this.hasSurfaceAlpha) ? false : this.mat.opacity > 0.85; }
     if (this.outlineMat) this.outlineMat.opacity = this.mat.opacity;
     if (el.uvScroll && this.mat.map) this.mat.map.offset.set(el.uvScroll[0] * age, el.uvScroll[1] * age);
     if (this.base) this.deform(age);

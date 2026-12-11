@@ -611,8 +611,15 @@ def review(name):
     os.makedirs(os.path.join("build", "vfx", "director"), exist_ok=True)
     dest = os.path.join("build", "vfx", "director", f"{name}.review.md")
     open(dest, "w", encoding="utf-8", newline="\n").write("\n".join(lines))
-    return out("pass" if not failed else "warn", f"director review {name}: {len(failed)} gate failure(s); critique sheet {dest.replace(os.sep, '/')}",
-               "answer it on the sheets, fix the ONE thing that most raises it, record the lesson (kit lesson vfx ...)", review=dest.replace(os.sep, "/"))
+    tech_status = "pass" if not failed else "fail"
+    return out(
+        "pass" if not failed else "warn",
+        f"director review {name}: {len(failed)} gate failure(s); critique sheet {dest.replace(os.sep, '/')}",
+        "answer it on the sheets, fix the ONE thing that most raises it, record the lesson (kit lesson vfx ...)",
+        technical_status=tech_status,
+        visual_verdict="requires_human_eye_test",
+        review=dest.replace(os.sep, "/"),
+    )
 
 
 # ------------------------------------------------------------------ lint: the taste rules (lessons a number can check)
@@ -1391,6 +1398,158 @@ LINTS["prop_silhouette_craft"] = lint_prop_silhouette_craft
 LINTS["dissolve_actor_anchor"] = lint_dissolve_actor_anchor
 
 
+def _extract_visual_read(p):
+    """Return (declared: bool, value: Any) from meta.visual_read, director.visual_read, or root visual_read."""
+    if not isinstance(p, dict):
+        return False, None
+    for box_key in ("meta", "director"):
+        box = p.get(box_key)
+        if isinstance(box, dict) and "visual_read" in box:
+            return True, box.get("visual_read")
+    if "visual_read" in p:
+        return True, p.get("visual_read")
+    return False, None
+
+
+def _layer_world_span(l):
+    """Estimate maximum visual size/scale span (studs) of a mesh or flipbook sprite layer."""
+    kind = l.get("kind")
+    if kind == "sprite":
+        return float(max_value(l.get("size", 1.0)) or 0.0)
+    if kind == "mesh":
+        sc = float(_max_scale_dim(l.get("scale", 1.0)))
+        params = l.get("params") if isinstance(l.get("params"), dict) else {}
+        pdim = 1.0
+        for pk in ("height", "width", "radius", "outer", "radiusBottom", "radiusTop"):
+            val = params.get(pk)
+            if isinstance(val, (int, float)) and not isinstance(val, bool):
+                pdim = max(pdim, float(val) * (2.0 if "radius" in pk or pk == "outer" else 1.0))
+        return sc * pdim
+    return 0.0
+
+
+def lint_anti_method_clutter(p, rule=None):
+    """Flag small/medium presets stacking >= 4 competing full-body focal overlays (span >= 2.5) at origin within 0.5s."""
+    if infer_scale_tier(p) not in ("small", "medium"):
+        return []
+    cg = _load_craft_gate_module()
+    points_map = p.get("points") if isinstance(p.get("points"), dict) else {}
+    max_overlays = int((rule or {}).get("max_overlays", 3))
+    min_span = float((rule or {}).get("min_span", 2.5))
+    window_s = float((rule or {}).get("window_s", 0.5))
+
+    candidates = []
+    for l in p.get("layers") or []:
+        if not isinstance(l, dict):
+            continue
+        lname = str(l.get("name") or "?")
+        if re.search(r"_(rim|outline|haze|echo\d+)$", lname):
+            continue
+        kind = l.get("kind")
+        if kind == "mesh":
+            if l.get("haze") or _min_transparency(l.get("transparency", 0.0)) >= 0.85:
+                continue
+            shape = str(l.get("shape") or "").strip().lower()
+            px, py, pz = cg._resolve_point(l.get("point"), points_map)
+            if shape in ("disc", "ring") and py <= 0.25 and not (l.get("params") or {}).get("vertical"):
+                continue
+        elif kind == "sprite" and l.get("flipbook"):
+            px, py, pz = cg._resolve_point(l.get("point"), points_map)
+        else:
+            continue
+
+        if abs(px) > 1.5 or abs(pz) > 1.5:
+            continue
+        span = _layer_world_span(l)
+        if span < min_span:
+            continue
+        at = float(l.get("at") or 0.0)
+        life = float(l.get("life") or max_value(l.get("lifetime", 1.0)) or 1.0)
+        end = at + max(life, 0.05) + float(l.get("for") or 0.0)
+        candidates.append((at, end, lname, round(span, 2)))
+
+    if len(candidates) <= max_overlays:
+        return []
+
+    sample_times = sorted({c[0] for c in candidates} | {max(0.0, c[1] - window_s) for c in candidates})
+    worst = []
+    worst_t = 0.0
+    for t0 in sample_times:
+        t1 = t0 + window_s
+        active = [c for c in candidates if c[0] <= t1 and c[1] >= t0]
+        if len(active) > len(worst):
+            worst = active
+            worst_t = t0
+
+    if len(worst) > max_overlays:
+        names = ", ".join(c[2] for c in worst[:6])
+        return [
+            f"method clutter at origin [0, y, 0] in [{worst_t:.2f}s..{worst_t + window_s:.2f}s]: "
+            f"{len(worst)} competing full-body focal overlays (span >= {min_span} studs) stacked simultaneously "
+            f"({names}) — restrain to <= {max_overlays} focused overlays for an instant visual read"
+        ]
+    return []
+
+
+def lint_no_flat_sticker_dissolve(p, rule=None):
+    """Flag dissolve_bayer_dither placed as a flat 2D card/sprite in front of a character."""
+    cg = _load_craft_gate_module()
+    booth = (p or {}).get("booth") if isinstance(p, dict) else None
+    stage = str((booth or {}).get("stage") or "clean").strip().lower() if isinstance(booth, dict) else "clean"
+    points_map = (p or {}).get("points") if isinstance(p, dict) else {}
+    found = []
+    for l in (p or {}).get("layers") or []:
+        if not isinstance(l, dict):
+            continue
+        kind = l.get("kind")
+        shape = str(l.get("shape") or "").strip().lower()
+        is_flat_2d = (kind == "sprite") or (kind == "mesh" and shape in ("cards", "plane", "quad"))
+        if not is_flat_2d:
+            continue
+        tex = str(l.get("texture") or "").strip()
+        tl = tex.lower()
+        if not tl:
+            continue
+        is_bayer_dissolve = tl == "dissolve_bayer_dither" or "bayer" in tl
+        if not is_bayer_dissolve:
+            sp = texture_spec(tex)
+            if isinstance(sp, dict) and str(sp.get("recipe") or "").lower() == "dissolve":
+                diss = sp.get("dissolve") if isinstance(sp.get("dissolve"), dict) else {}
+                if str(diss.get("pattern") or "").strip().lower() == "dither":
+                    is_bayer_dissolve = True
+        if not is_bayer_dissolve:
+            continue
+        px, _py, pz = cg._resolve_point(l.get("point"), points_map)
+        near_actor = stage in ("combat", "duel") or (abs(px) <= 2.5 and abs(pz) <= 2.5)
+        if near_actor:
+            found.append(
+                f"{l.get('name', '?')}: flat 2D {kind}{'/' + shape if kind == 'mesh' else ''} uses '{tex}' "
+                "directly in front of the character (reads like a flat sticker) — use a 3D shader-eroded mesh veil "
+                "(shader_erode_* on a 3D tube/shell with tipFade/rootFade/fresnelFade) instead"
+            )
+    return found
+
+
+def lint_visual_read_intent(p, rule=None):
+    """Validate visual_read intent when declared (meta.visual_read / director.visual_read / visual_read)."""
+    declared, val = _extract_visual_read(p)
+    if not declared:
+        return []
+    min_chars = int((rule or {}).get("min_chars", 15))
+    if not isinstance(val, str) or len(val.strip()) < min_chars:
+        got = len(val.strip()) if isinstance(val, str) else 0
+        return [
+            f"visual_read intent is empty or too short ({got} < {min_chars} chars): "
+            "write one plain-English sentence describing what a player should instantly recognize in 0.5s"
+        ]
+    return []
+
+
+LINTS["anti_method_clutter"] = lint_anti_method_clutter
+LINTS["no_flat_sticker_dissolve"] = lint_no_flat_sticker_dissolve
+LINTS["visual_read_intent"] = lint_visual_read_intent
+
+
 def lint_realistic_pbr_style(p, rule=None):
     """Style-aware check for art_style == 'realistic_pbr': guard against excessive Neon meshes (>= 40%) or magic_circle_* textures."""
     if str(p.get("art_style") or "").lower() != "realistic_pbr":
@@ -1802,6 +1961,8 @@ def review_v3(name, craft_report_path=None):
         f"director review --v3 {name}: {len(failed_axes)}/5 failed axis(es), {len(broken)} lint finding(s)"
         + (f", craft_gate={cr.get('status')}" if cr else ", no craft_report yet"),
         "fix every failed axis, re-run showcase.py, and visually inspect <preset>_details_1to1.png" if not ok else f"visually inspect <preset>_details_1to1.png against {md_path.replace(os.sep, '/')}",
+        technical_status="pass" if ok else "fail",
+        visual_verdict="requires_human_eye_test",
         rubric=rubric,
         failed_axes=failed_axes,
         findings=broken,
@@ -1883,6 +2044,9 @@ def critique_data(name, craft_report_path=None):
         })
 
     # 1. silhouette_craft
+    for f in by_rule.get("anti-method-clutter", []):
+        _deduct("silhouette_craft", 25, "lint:anti-method-clutter", f["problem"],
+                "Remove competing full-body overlays and focus on 1-3 cohesive silhouette layers.")
     for f in by_rule.get("prop-silhouette-craft", []):
         _deduct("silhouette_craft", 30, "lint:prop-silhouette-craft", f["problem"],
                 "Replace stacked primitive cone/Cylinder/tube meshes with a sculpted VfxShell (e.g. ornate_incense_censer).")
@@ -1969,6 +2133,9 @@ def critique_data(name, craft_report_path=None):
                 "Add keyframed scale/transparency/color arcs so layers build tension and break down cleanly.")
 
     # 4. material_shading
+    for f in by_rule.get("no-flat-sticker-dissolve", []):
+        _deduct("material_shading", 30, "lint:no-flat-sticker-dissolve", f["problem"],
+                "Replace flat 2D dissolve_bayer_dither card/sprite with a 3D shader-eroded mesh veil (shader_erode_* + tipFade/rootFade/fresnelFade).")
     for f in by_rule.get("opaque-haze-blob", []):
         _deduct("material_shading", 30, "lint:opaque-haze-blob", f["problem"],
                 "Raise haze host transparency to >= 0.88-0.95 so air distortion shimmers without reading as an opaque egg.")
@@ -1990,6 +2157,10 @@ def critique_data(name, craft_report_path=None):
                 "Break up smooth monochrome silhouettes with multi-band texture energy, Fresnel transparency, and folds.")
 
     # 5. actor_fx_integration
+    for f in by_rule.get("no-flat-sticker-dissolve", []):
+        _deduct("actor_fx_integration", 20, "lint:no-flat-sticker-dissolve",
+                "flat 2D dissolve card pasted over character silhouette",
+                "Wrap the character with a true 3D shader-eroded mesh veil instead of a flat 2D card.")
     for f in by_rule.get("actor-choreography-match", []):
         _deduct("actor_fx_integration", 35, "lint:actor-choreography-match", f["problem"],
                 "Set booth.actorAnim (e.g. 'stealth_cloak' or 'sandwich_vanish') so the actor animates in lockstep with the stealth/vanish FX.")
@@ -2026,6 +2197,13 @@ def critique_data(name, craft_report_path=None):
         _deduct("method_authenticity", 20, "lint:prop-silhouette-craft",
                 "primitive geometry stack used in place of sculpted VfxShell",
                 "Author or reference a bespoke sculpted VfxShell in kit/vfx/shell_library.py.")
+    if by_rule.get("anti-method-clutter"):
+        _deduct("method_authenticity", 20, "lint:anti-method-clutter",
+                "method cramming (>= 4 competing full-body overlays at origin)",
+                "Practice restraint: commit to one primary method + minimal support rather than stacking competing overlays.")
+    for f in by_rule.get("visual-read-intent", []):
+        _deduct("method_authenticity", 15, "lint:visual-read-intent", f["problem"],
+                "Declare a concise plain-English meta.visual_read (>= 15 chars) describing what a player recognizes in 0.5s.")
     for meta_key in ("vfx_category", "art_style", "scale_tier"):
         if not p.get(meta_key):
             _deduct("method_authenticity", 5, f"metadata:missing_{meta_key}",
@@ -2035,11 +2213,31 @@ def critique_data(name, craft_report_path=None):
     fixes.sort(key=lambda item: -item["deduction"])
     overall_score = round(sum(pillars.values()) / float(len(pillars)), 1)
     grade = _score_to_grade(overall_score)
+    tech_pass = (
+        len(hard) == 0
+        and len(v4_warn) == 0
+        and all(chk.get("ok", True) for chk in merged_checks.values())
+        and (cr is None or cr.get("status") == "pass")
+    )
+    technical_status = "pass" if tech_pass else "fail"
+    visual_verdict = "requires_human_eye_test"
+    vr_declared, vr_raw = _extract_visual_read(p)
+    visual_read = vr_raw.strip() if (vr_declared and isinstance(vr_raw, str) and vr_raw.strip()) else None
 
+    disclaimer = (
+        "Technical gates passed — visual quality requires human eye test."
+        if tech_pass
+        else "Technical gates FAILED — fix technical defects; visual quality always requires human eye test."
+    )
     lines = [
-        f"Creative Director v4 Critique — {label} | Overall: {overall_score:.1f}/100 (Grade {grade})",
+        f"Creative Director v4 Critique — {label} | Technical Score: {overall_score:.1f}/100 (Grade {grade}) | Visual Verdict: {visual_verdict}",
+    ]
+    if visual_read:
+        lines.append(f"  Visual Read: {visual_read}")
+    lines += [
         f"  Category: {p.get('vfx_category') or 'unspecified'} | Style: {p.get('art_style') or 'unspecified'} | Scale: {infer_scale_tier(p)}",
-        "  Pillars:",
+        f"  Verdict: {disclaimer}",
+        "  Pillars (Technical):",
     ]
     for k, val in pillars.items():
         lines.append(f"    - {k:22s}: {val:3d}/100")
@@ -2048,14 +2246,17 @@ def critique_data(name, craft_report_path=None):
         for fx in fixes[:8]:
             lines.append(f"    - [{fx['pillar']}] (-{fx['deduction']}) {fx['issue']} -> {fx['suggestion']}")
     else:
-        lines.append("  Actionable Fixes: none — AAA craft baseline met.")
+        lines.append("  Actionable Fixes: none — technical gates passed; verify visual clarity with human eye test.")
 
     return {
         "preset": label,
+        "visual_read": visual_read,
         "vfx_category": p.get("vfx_category"),
         "art_style": p.get("art_style"),
         "scale_tier": infer_scale_tier(p),
         "craft_report": cr_path.replace(os.sep, "/") if cr_path else None,
+        "technical_status": technical_status,
+        "visual_verdict": visual_verdict,
         "pillars": pillars,
         "overall_score": overall_score,
         "grade": grade,
@@ -2076,10 +2277,10 @@ def critique(name, craft_report_path=None, as_text=False):
         print(data["text"])
         return 0 if data["overall_score"] >= 75.0 and not data["hard_findings"] else 1
     ok = data["overall_score"] >= 75.0 and len(data["hard_findings"]) == 0 and len(data["v4_warnings"]) == 0
-    top_fix = data["fixes"][0]["suggestion"] if data["fixes"] else "visually inspect 1:1 details PNG"
+    top_fix = data["fixes"][0]["suggestion"] if data["fixes"] else "visually inspect 1:1 details PNG (human eye test required)"
     return out(
         "pass" if ok else "warn",
-        f"director critique {data['preset']}: {data['overall_score']:.1f}/100 (Grade {data['grade']}), {len(data['fixes'])} fix(es)",
+        f"director critique {data['preset']}: technical={data['technical_status']} ({data['overall_score']:.1f}/100, Grade {data['grade']}), visual={data['visual_verdict']}, {len(data['fixes'])} fix(es)",
         top_fix,
         **data,
     )
@@ -2121,9 +2322,9 @@ def review_v4(name, craft_report_path=None):
             "silhouette_craft",
             "1. Silhouette Craft & Curvature",
             ("plain-square-dissolve-card", "square-water-tile", "ground-plate", "no-unwanted-explosion",
-             "cloth-peel-nonflat", "prop-silhouette-craft"),
+             "cloth-peel-nonflat", "prop-silhouette-craft", "anti-method-clutter"),
             ("hard_rect_edge", "seq_flatness_check"),
-            "Inspect 1:1 details PNG: sculpted hero props, curved cloth folds, zero rectangular boxes or flat tanks.",
+            "Inspect 1:1 details PNG: sculpted hero props, curved cloth folds, zero rectangular boxes or method clutter.",
         ),
         _axis(
             "color_light_harmony",
@@ -2143,33 +2344,39 @@ def review_v4(name, craft_report_path=None):
             "material_shading",
             "4. Material & Shading Realism",
             ("opaque-haze-blob", "mismatched-cloth-skin", "untextured-solid-mesh", "untextured-neon-mesh",
-             "realistic-pbr-style", "rim-pearls", "echo-dish"),
+             "realistic-pbr-style", "rim-pearls", "echo-dish", "no-flat-sticker-dissolve"),
             ("opaque_smooth_blob",),
-            "Inspect folds/Fresnel/specular: woven fabric creases, clear refractive Glass/haze, zero opaque eggs.",
+            "Inspect folds/Fresnel/specular: 3D shader-eroded veils, woven fabric creases, clear Glass/haze, zero flat stickers.",
         ),
         _axis(
             "actor_fx_integration",
             "5. Actor & World Integration",
-            ("actor-choreography-match", "dissolve-actor-anchor"),
+            ("actor-choreography-match", "dissolve-actor-anchor", "no-flat-sticker-dissolve"),
             ("mesh_actor_puncture_check", "dissolve_alignment_check", "floating_island_check"),
-            "Confirm cloth clears the actor torso/head capsule, stealth animates the actor, and silhouette dissolves align to the 5.2-stud actor.",
+            "Confirm cloth clears the actor torso/head capsule, stealth animates the actor, and 3D veils frame the 5.2-stud actor cleanly.",
         ),
         _axis(
             "method_authenticity",
             "6. Method Authenticity",
             ("lit-puff-swarm", "few-giant-puffs", "swarm-trail-hair", "swarm-dots-too-small",
-             "no-unwanted-explosion", "prop-silhouette-craft"),
+             "no-unwanted-explosion", "prop-silhouette-craft", "anti-method-clutter", "visual-read-intent"),
             (),
-            "Confirm every method matches the category authentically with zero boilerplate shortcuts.",
+            "Confirm every method matches the category authentically with restraint and zero boilerplate shortcuts.",
         ),
     ]
     failed_axes = [ax["id"] for ax in rubric if ax["status"] == "fail"]
+    ok = len(failed_axes) == 0 and len(all_findings) == 0 and (cr is None or cr.get("status") == "pass")
+    technical_status = "pass" if ok else "fail"
+    visual_verdict = "requires_human_eye_test"
     os.makedirs(os.path.join("build", "vfx", "director"), exist_ok=True)
     critique_path = os.path.join("build", "vfx", "director", f"{label}.v4.critique.json")
     doc = {
         "schema": 1,
         "director_version": 4,
         "preset": label,
+        "visual_read": data["visual_read"],
+        "technical_status": technical_status,
+        "visual_verdict": visual_verdict,
         "vfx_category": data["vfx_category"],
         "art_style": data["art_style"],
         "scale_tier": data["scale_tier"],
@@ -2187,14 +2394,19 @@ def review_v4(name, craft_report_path=None):
         fh.write("\n")
 
     md_lines = [
-        f"# Director v4 AAA Craft Review — {label}",
+        f"# Director v4 Technical Craft Review — {label}",
         "",
-        f"- Overall: **{data['overall_score']:.1f}/100 (Grade {data['grade']})**",
+    ]
+    if data["visual_read"]:
+        md_lines.append(f"- **Visual Read Intent:** {data['visual_read']}")
+    md_lines += [
+        f"- **Technical Status:** `{technical_status}` ({data['overall_score']:.1f}/100, Tech Grade {data['grade']})",
+        f"- **Visual Verdict:** `{visual_verdict}` — {'Technical gates passed — visual quality requires human eye test.' if ok else 'Fix technical defects first; visual quality always requires human eye test.'}",
         f"- Category: `{data['vfx_category'] or 'unspecified'}` | Style: `{data['art_style'] or 'unspecified'}` | Scale: `{data['scale_tier']}`",
         f"- Rules enforced: `{len(load_rules())}` | Strict findings: `{len(all_findings)}`",
         f"- Craft report: `{cr_path.replace(os.sep, '/') if cr_path else 'none (static geometry checks ran live)'}`",
         "",
-        "## 6-Pillar AAA Rubric",
+        "## 6-Pillar Technical Craft Rubric",
     ]
     for ax in rubric:
         score_val = data["pillars"].get(ax["id"], 100)
@@ -2205,13 +2417,15 @@ def review_v4(name, craft_report_path=None):
     with open(md_path, "w", encoding="utf-8", newline="\n") as fh:
         fh.write("\n".join(md_lines) + "\n")
 
-    ok = len(failed_axes) == 0 and len(all_findings) == 0 and (cr is None or cr.get("status") == "pass")
     return out(
         "pass" if ok else "fail",
-        f"director review --v4 {label}: {data['overall_score']:.1f}/100 (Grade {data['grade']}), "
-        f"{len(failed_axes)}/6 failed axis(es), {len(all_findings)} strict v4 finding(s)",
-        data["fixes"][0]["suggestion"] if data["fixes"] else f"visually inspect 1:1 details PNG against {md_path.replace(os.sep, '/')}",
+        f"director review --v4 {label}: technical={technical_status} ({data['overall_score']:.1f}/100, Grade {data['grade']}), "
+        f"visual={visual_verdict}, {len(failed_axes)}/6 failed axis(es), {len(all_findings)} strict v4 finding(s)",
+        data["fixes"][0]["suggestion"] if data["fixes"] else f"Technical gates passed — visually inspect 1:1 details PNG against {md_path.replace(os.sep, '/')}",
         director_version=4,
+        visual_read=data["visual_read"],
+        technical_status=technical_status,
+        visual_verdict=visual_verdict,
         overall_score=data["overall_score"],
         grade=data["grade"],
         pillars=data["pillars"],

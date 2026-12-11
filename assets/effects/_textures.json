@@ -738,6 +738,36 @@
     "grid": 4,
     "id": ""
   },
+  "shader_erode_ribbon_fb": {
+    "fallback": "rbxasset://textures/particles/smoke_main.dds",
+    "file": "build/textures/shader_erode_ribbon_fb.png",
+    "grid": 4,
+    "id": ""
+  },
+  "shader_erode_veil_fb": {
+    "fallback": "rbxasset://textures/particles/smoke_main.dds",
+    "file": "build/textures/shader_erode_veil_fb.png",
+    "grid": 4,
+    "id": ""
+  },
+  "shader_flow_wisp_fb": {
+    "fallback": "rbxasset://textures/particles/smoke_main.dds",
+    "file": "build/textures/shader_flow_wisp_fb.png",
+    "grid": 4,
+    "id": ""
+  },
+  "shader_rim_streak": {
+    "fallback": "rbxasset://textures/particles/smoke_main.dds",
+    "file": "build/textures/shader_rim_streak.png",
+    "grid": 1,
+    "id": ""
+  },
+  "shader_shadow_pool_decal": {
+    "fallback": "rbxasset://textures/particles/smoke_main.dds",
+    "file": "build/textures/shader_shadow_pool_decal.png",
+    "grid": 1,
+    "id": ""
+  },
   "sim_pyroclastic_smoke_fb": {
     "fallback": "rbxasset://textures/particles/smoke_main.dds",
     "file": "build/textures/sim_pyroclastic_smoke_fb.png",

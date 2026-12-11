@@ -1,0 +1,1200 @@
+{
+ "version": 3,
+ "tier": "simple",
+ "mode": "burst",
+ "meta": {
+  "visual_read": "Warrior melts smoothly into a swirling dark-violet shadow pool via eroding 3D shadow veils, vanishes completely into drifting wisps, then reforms cleanly."
+ },
+ "vfx_category": "dissolve_stealth",
+ "scale_tier": "small",
+ "art_style": "anime_sakuga",
+ "gameplay_role": "mobility_dash",
+ "duration": 2.2,
+ "hits": [
+  0.68
+ ],
+ "about": "Shadow Phase Step (Clean Reset \u2014 Family 1 Shader-Style Looks): Restrained 16-layer stylized shadow phase-step where the warrior melts smoothly into an organic dark-violet ground shadow pool (shader_shadow_pool_decal) through scrolling 3D shader_rim_streak and upward-eroding 3D shader_erode_veil_fb cylinders with tipFade/rootFade/fresnelFade, sweeping shader_erode_ribbon_fb trails, vanishes completely into drifting shader_flow_wisp_fb smoke wisps during Beat 3, then reforms cleanly.",
+ "palette": {
+  "obsidian_void": [
+   18,
+   10,
+   32
+  ],
+  "deep_violet": [
+   112,
+   46,
+   214
+  ],
+  "cool_indigo": [
+   116,
+   94,
+   238
+  ],
+  "soft_lavender": [
+   238,
+   224,
+   255
+  ],
+  "pure_tint": [
+   255,
+   255,
+   255
+  ]
+ },
+ "points": {
+  "ground_pool": [
+   0.0,
+   0.0,
+   0.0
+  ],
+  "ground_base": [
+   0.0,
+   0.0,
+   0.0
+  ],
+  "pool_center_low": [
+   0.0,
+   0.2,
+   0.0
+  ],
+  "actor_mid": [
+   0.0,
+   2.6,
+   0.0
+  ],
+  "pool_light": [
+   0.6,
+   3.2,
+   1.0
+  ],
+  "ribbon_left": [
+   -2.15,
+   2.4,
+   0.85
+  ],
+  "ribbon_right": [
+   2.15,
+   2.2,
+   -0.75
+  ]
+ },
+ "beats": {
+  "shadow_pool_veil": 0.22,
+  "veil_erosion_dissolve": 0.68,
+  "shadow_void_hold": 1.24,
+  "crisp_rematerialize": 1.72
+ },
+ "booth": {
+  "scene": "bare",
+  "stage": "combat",
+  "actorAnim": "stealth_cloak",
+  "animTimes": [
+   0.3,
+   0.85,
+   1.54,
+   1.98
+  ],
+  "sky": "night",
+  "ground": "Basalt",
+  "hideMarkers": true,
+  "views": [
+   "hero",
+   "side",
+   "front",
+   "top"
+  ],
+  "motion": {
+   "actor": false,
+   "weapon": false
+  },
+  "viewDefs": {
+   "hero": {
+    "pos": [
+     9.6,
+     4.8,
+     10.2
+    ],
+    "look": [
+     0.0,
+     2.6,
+     0.0
+    ],
+    "fov": 46
+   },
+   "side": {
+    "pos": [
+     12.4,
+     4.0,
+     0.0
+    ],
+    "look": [
+     0.0,
+     2.6,
+     0.0
+    ],
+    "fov": 46
+   },
+   "front": {
+    "pos": [
+     0.0,
+     4.0,
+     12.4
+    ],
+    "look": [
+     0.0,
+     2.6,
+     0.0
+    ],
+    "fov": 46
+   },
+   "top": {
+    "pos": [
+     0.0,
+     15.6,
+     4.0
+    ],
+    "look": [
+     0.0,
+     2.2,
+     0.0
+    ],
+    "fov": 48
+   }
+  }
+ },
+ "layers": [
+  {
+   "name": "sfx_shadow_pool_open",
+   "kind": "sound",
+   "beat": "shadow_pool_veil",
+   "at": 0.04,
+   "sound": "shadow_phase_enter",
+   "volume": 0.85,
+   "pitch": [
+    0.96,
+    1.04
+   ],
+   "point": [
+    0.0,
+    2.2,
+    0.0
+   ]
+  },
+  {
+   "name": "sfx_veil_erode_vanish",
+   "kind": "sound",
+   "beat": "veil_erosion_dissolve",
+   "at": 0.5,
+   "sound": "shadow_veil_dissolve",
+   "volume": 0.9,
+   "pitch": [
+    0.95,
+    1.05
+   ],
+   "point": [
+    0.0,
+    2.6,
+    0.0
+   ]
+  },
+  {
+   "name": "sfx_phase_reform_step",
+   "kind": "sound",
+   "beat": "crisp_rematerialize",
+   "at": 1.54,
+   "sound": "shadow_phase_emerge",
+   "volume": 0.82,
+   "pitch": [
+    0.96,
+    1.04
+   ],
+   "point": [
+    0.0,
+    2.6,
+    0.0
+   ]
+  },
+  {
+   "name": "b1_phase_focus_world",
+   "kind": "world",
+   "beat": "shadow_pool_veil",
+   "at": 0.02,
+   "life": 2.12,
+   "dof": [
+    [
+     0.0,
+     0.0
+    ],
+    [
+     0.4,
+     0.36
+    ],
+    [
+     0.76,
+     0.28
+    ],
+    [
+     1.0,
+     0.0
+    ]
+   ],
+   "focus": 14,
+   "fog": [
+    [
+     0.0,
+     1.0
+    ],
+    [
+     0.45,
+     1.38
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ],
+   "fogColor": "obsidian_void",
+   "fogAmount": [
+    [
+     0.0,
+     0.0
+    ],
+    [
+     0.45,
+     0.12
+    ],
+    [
+     1.0,
+     0.0
+    ]
+   ],
+   "sun": [
+    [
+     0.0,
+     1.0
+    ],
+    [
+     0.18,
+     0.88
+    ],
+    [
+     0.82,
+     0.88
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ],
+   "ambient": [
+    [
+     0.0,
+     1.0
+    ],
+    [
+     0.18,
+     0.9
+    ],
+    [
+     0.82,
+     0.9
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ]
+  },
+  {
+   "name": "b1_phase_subtle_vignette",
+   "kind": "lens",
+   "beat": "shadow_pool_veil",
+   "at": 0.02,
+   "life": 2.12,
+   "vignette": [
+    [
+     0.0,
+     0.0
+    ],
+    [
+     0.16,
+     0.26
+    ],
+    [
+     0.8,
+     0.22
+    ],
+    [
+     1.0,
+     0.0
+    ]
+   ],
+   "vignetteColor": "obsidian_void"
+  },
+  {
+   "name": "b1_shadow_pool_decal",
+   "kind": "decal",
+   "beat": "shadow_pool_veil",
+   "at": 0.02,
+   "life": 2.14,
+   "point": "ground_pool",
+   "texture": "shader_shadow_pool_decal",
+   "wrap": true,
+   "size": 7.6,
+   "scale": [
+    [
+     0.0,
+     0.32
+    ],
+    [
+     0.14,
+     1.0
+    ],
+    [
+     0.78,
+     1.06
+    ],
+    [
+     1.0,
+     0.42
+    ]
+   ],
+   "color": "pure_tint",
+   "transparency": [
+    [
+     0.0,
+     0.94
+    ],
+    [
+     0.12,
+     0.04
+    ],
+    [
+     0.8,
+     0.12
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ]
+  },
+  {
+   "name": "b3_void_indigo_floor_light",
+   "kind": "light",
+   "beat": "shadow_void_hold",
+   "at": 0.06,
+   "life": 2.08,
+   "point": "pool_light",
+   "color": [
+    [
+     0.0,
+     "deep_violet"
+    ],
+    [
+     0.35,
+     "cool_indigo"
+    ],
+    [
+     0.65,
+     "deep_violet"
+    ],
+    [
+     1.0,
+     "obsidian_void"
+    ]
+   ],
+   "brightness": [
+    [
+     0.0,
+     0.0
+    ],
+    [
+     0.14,
+     5.2
+    ],
+    [
+     0.32,
+     6.6
+    ],
+    [
+     0.43,
+     2.5
+    ],
+    [
+     0.66,
+     2.5
+    ],
+    [
+     0.78,
+     5.8
+    ],
+    [
+     0.92,
+     3.0
+    ],
+    [
+     1.0,
+     0.0
+    ]
+   ],
+   "range": 14
+  },
+  {
+   "name": "b1_actor_shadow_highlight",
+   "kind": "highlight",
+   "beat": "shadow_pool_veil",
+   "at": 0.04,
+   "life": 0.78,
+   "target": "@body",
+   "fill": [
+    [
+     0.0,
+     "obsidian_void"
+    ],
+    [
+     0.55,
+     "deep_violet"
+    ],
+    [
+     1.0,
+     "obsidian_void"
+    ]
+   ],
+   "outline": "soft_lavender",
+   "fillTransparency": [
+    [
+     0.0,
+     0.85
+    ],
+    [
+     0.25,
+     0.38
+    ],
+    [
+     0.8,
+     0.55
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ],
+   "outlineTransparency": [
+    [
+     0.0,
+     0.7
+    ],
+    [
+     0.22,
+     0.14
+    ],
+    [
+     0.8,
+     0.45
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ]
+  },
+  {
+   "name": "b1_rising_rim_veil_tube",
+   "kind": "mesh",
+   "beat": "shadow_pool_veil",
+   "at": 0.06,
+   "life": 0.66,
+   "point": "ground_base",
+   "shape": "tube",
+   "params": {
+    "radiusBottom": 2.35,
+    "radiusTop": 1.15,
+    "height": 5.8,
+    "segments": 32
+   },
+   "smooth": true,
+   "material": "ForceField",
+   "texture": "shader_rim_streak",
+   "surface": 1,
+   "uvScroll": [
+    0.18,
+    -1.65
+   ],
+   "tipFade": 0.48,
+   "rootFade": 0.35,
+   "fresnelFade": 0.78,
+   "color": "soft_lavender",
+   "glow": 1.12,
+   "spin": [
+    0,
+    52,
+    0
+   ],
+   "scale": [
+    [
+     0.0,
+     [
+      0.84,
+      0.55,
+      0.84
+     ]
+    ],
+    [
+     0.34,
+     [
+      1.04,
+      1.0,
+      1.04
+     ]
+    ],
+    [
+     1.0,
+     [
+      0.9,
+      1.08,
+      0.9
+     ]
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.92
+    ],
+    [
+     0.22,
+     0.12
+    ],
+    [
+     0.74,
+     0.28
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ]
+  },
+  {
+   "name": "b2_hero_erode_veil_cylinder",
+   "kind": "mesh",
+   "beat": "veil_erosion_dissolve",
+   "at": 0.4,
+   "life": 0.8,
+   "point": "ground_base",
+   "shape": "tube",
+   "params": {
+    "radiusBottom": 2.15,
+    "radiusTop": 1.2,
+    "height": 5.6,
+    "segments": 32
+   },
+   "smooth": true,
+   "material": "ForceField",
+   "texture": "shader_erode_veil_fb",
+   "surface": 1,
+   "flipbook": {
+    "layout": "4x4",
+    "mode": "OneShot"
+   },
+   "tipFade": 0.38,
+   "rootFade": 0.25,
+   "fresnelFade": 0.55,
+   "color": "pure_tint",
+   "glow": 1.32,
+   "spin": [
+    0,
+    -26,
+    0
+   ],
+   "scale": [
+    [
+     0.0,
+     [
+      0.9,
+      0.94,
+      0.9
+     ]
+    ],
+    [
+     0.24,
+     [
+      1.04,
+      1.02,
+      1.04
+     ]
+    ],
+    [
+     1.0,
+     [
+      1.14,
+      1.08,
+      1.14
+     ]
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.8
+    ],
+    [
+     0.12,
+     0.04
+    ],
+    [
+     0.78,
+     0.18
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ]
+  },
+  {
+   "name": "b2_erode_ribbon_sweep_left",
+   "kind": "mesh",
+   "beat": "veil_erosion_dissolve",
+   "at": 0.62,
+   "life": 0.58,
+   "point": "ribbon_left",
+   "rotate": [
+    6,
+    18,
+    42
+   ],
+   "shape": "cards",
+   "params": {
+    "count": 1,
+    "width": 2.4,
+    "height": 2.4
+   },
+   "material": "ForceField",
+   "texture": "shader_erode_ribbon_fb",
+   "surface": 1,
+   "flipbook": {
+    "layout": "4x4",
+    "mode": "OneShot"
+   },
+   "edgeFade": 0.42,
+   "color": "pure_tint",
+   "glow": 1.08,
+   "move": [
+    [
+     0.0,
+     [
+      0.0,
+      -0.25,
+      0.0
+     ]
+    ],
+    [
+     1.0,
+     [
+      -0.55,
+      2.35,
+      -0.25
+     ]
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.88
+    ],
+    [
+     0.16,
+     0.12
+    ],
+    [
+     0.78,
+     0.3
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ]
+  },
+  {
+   "name": "b2_erode_ribbon_sweep_right",
+   "kind": "mesh",
+   "beat": "veil_erosion_dissolve",
+   "at": 0.68,
+   "life": 0.54,
+   "point": "ribbon_right",
+   "rotate": [
+    -6,
+    -162,
+    44
+   ],
+   "shape": "cards",
+   "params": {
+    "count": 1,
+    "width": 2.3,
+    "height": 2.3
+   },
+   "material": "ForceField",
+   "texture": "shader_erode_ribbon_fb",
+   "surface": 1,
+   "flipbook": {
+    "layout": "4x4",
+    "mode": "OneShot"
+   },
+   "edgeFade": 0.42,
+   "color": "pure_tint",
+   "glow": 1.08,
+   "move": [
+    [
+     0.0,
+     [
+      0.0,
+      -0.2,
+      0.0
+     ]
+    ],
+    [
+     1.0,
+     [
+      0.55,
+      2.4,
+      0.3
+     ]
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.88
+    ],
+    [
+     0.16,
+     0.14
+    ],
+    [
+     0.78,
+     0.32
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ]
+  },
+  {
+   "name": "b2_delicate_lavender_sparks",
+   "kind": "sprite",
+   "beat": "veil_erosion_dissolve",
+   "at": 0.44,
+   "for": 0.66,
+   "rate": 16,
+   "point": "actor_mid",
+   "orientation": "VelocityParallel",
+   "texture": "ember_spark_soft",
+   "squash": 1.9,
+   "shape": {
+    "type": "Cylinder",
+    "size": [
+     2.4,
+     4.2,
+     2.4
+    ],
+    "style": "Volume"
+   },
+   "lifetime": [
+    0.38,
+    0.54
+   ],
+   "speed": [
+    1.5,
+    3.6
+   ],
+   "direction": "Top",
+   "drag": 2.2,
+   "spread": 50,
+   "acceleration": [
+    0.22,
+    2.4,
+    -0.14
+   ],
+   "size": [
+    [
+     0.0,
+     0.14
+    ],
+    [
+     0.35,
+     0.28
+    ],
+    [
+     0.85,
+     0.16
+    ],
+    [
+     1.0,
+     0.03
+    ]
+   ],
+   "color": [
+    [
+     0.0,
+     "pure_tint"
+    ],
+    [
+     0.45,
+     "soft_lavender"
+    ],
+    [
+     1.0,
+     "deep_violet"
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.4
+    ],
+    [
+     0.18,
+     0.05
+    ],
+    [
+     0.82,
+     0.35
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ],
+   "lightEmission": 0.88,
+   "brightness": 1.24
+  },
+  {
+   "name": "b3_void_flow_wisp_plume",
+   "kind": "sprite",
+   "beat": "shadow_void_hold",
+   "at": 0.8,
+   "for": 0.74,
+   "rate": 8,
+   "point": "pool_center_low",
+   "orientation": "FacingCameraWorldUp",
+   "texture": "shader_flow_wisp_fb",
+   "flipbook": {
+    "layout": "4x4",
+    "mode": "Loop",
+    "fps": 14
+   },
+   "shape": {
+    "type": "Disc",
+    "size": [
+     1.8,
+     0.2,
+     1.8
+    ],
+    "inOut": "Outward"
+   },
+   "lifetime": [
+    0.46,
+    0.56
+   ],
+   "speed": [
+    1.1,
+    2.2
+   ],
+   "direction": "Top",
+   "drag": 2.1,
+   "spread": 26,
+   "acceleration": [
+    0.18,
+    1.8,
+    -0.1
+   ],
+   "size": [
+    [
+     0.0,
+     2.6
+    ],
+    [
+     0.45,
+     4.4
+    ],
+    [
+     1.0,
+     5.2
+    ]
+   ],
+   "color": "pure_tint",
+   "transparency": [
+    [
+     0.0,
+     0.8
+    ],
+    [
+     0.2,
+     0.14
+    ],
+    [
+     0.76,
+     0.34
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ],
+   "lightEmission": 0.32,
+   "brightness": 1.15,
+   "groundLift": 1.5,
+   "rotation": [
+    -30,
+    30
+   ],
+   "rotSpeed": [
+    -26,
+    26
+   ]
+  },
+  {
+   "name": "b4_reform_rim_veil_tube",
+   "kind": "mesh",
+   "beat": "crisp_rematerialize",
+   "at": 1.54,
+   "life": 0.62,
+   "point": "ground_base",
+   "shape": "tube",
+   "params": {
+    "radiusBottom": 2.35,
+    "radiusTop": 1.15,
+    "height": 5.6,
+    "segments": 32
+   },
+   "smooth": true,
+   "material": "ForceField",
+   "texture": "shader_rim_streak",
+   "surface": 1,
+   "uvScroll": [
+    -0.22,
+    1.8
+   ],
+   "tipFade": 0.52,
+   "rootFade": 0.4,
+   "fresnelFade": 0.78,
+   "color": "soft_lavender",
+   "glow": 1.24,
+   "spin": [
+    0,
+    -56,
+    0
+   ],
+   "scale": [
+    [
+     0.0,
+     [
+      1.22,
+      0.86,
+      1.22
+     ]
+    ],
+    [
+     0.45,
+     [
+      0.98,
+      1.02,
+      0.98
+     ]
+    ],
+    [
+     1.0,
+     [
+      0.76,
+      1.06,
+      0.76
+     ]
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.92
+    ],
+    [
+     0.22,
+     0.12
+    ],
+    [
+     0.74,
+     0.28
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ]
+  },
+  {
+   "name": "b4_reform_flow_wisp_curl",
+   "kind": "sprite",
+   "beat": "crisp_rematerialize",
+   "at": 1.56,
+   "count": 3,
+   "point": "actor_mid",
+   "orientation": "FacingCamera",
+   "texture": "shader_flow_wisp_fb",
+   "flipbook": {
+    "layout": "4x4",
+    "mode": "Loop",
+    "fps": 14
+   },
+   "shape": {
+    "type": "Cylinder",
+    "size": [
+     1.8,
+     3.0,
+     1.8
+    ],
+    "style": "Volume"
+   },
+   "lifetime": [
+    0.46,
+    0.58
+   ],
+   "speed": [
+    0.6,
+    1.4
+   ],
+   "direction": "Top",
+   "drag": 3.0,
+   "spread": 72,
+   "size": [
+    [
+     0.0,
+     3.4
+    ],
+    [
+     0.5,
+     2.5
+    ],
+    [
+     1.0,
+     1.3
+    ]
+   ],
+   "color": "pure_tint",
+   "transparency": [
+    [
+     0.0,
+     0.76
+    ],
+    [
+     0.24,
+     0.2
+    ],
+    [
+     0.78,
+     0.46
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ],
+   "lightEmission": 0.3,
+   "brightness": 1.12,
+   "rotation": [
+    -180,
+    180
+   ],
+   "rotSpeed": [
+    -38,
+    38
+   ]
+  },
+  {
+   "name": "b4_reform_shimmer_sparks",
+   "kind": "sprite",
+   "beat": "crisp_rematerialize",
+   "at": 1.58,
+   "count": 10,
+   "point": "actor_mid",
+   "orientation": "VelocityParallel",
+   "texture": "ember_spark_soft",
+   "squash": 1.8,
+   "shape": {
+    "type": "Cylinder",
+    "size": [
+     2.2,
+     4.0,
+     2.2
+    ],
+    "style": "Volume"
+   },
+   "lifetime": [
+    0.4,
+    0.54
+   ],
+   "speed": [
+    1.0,
+    2.6
+   ],
+   "direction": "Top",
+   "drag": 2.6,
+   "spread": 58,
+   "acceleration": [
+    0.0,
+    1.8,
+    0.0
+   ],
+   "size": [
+    [
+     0.0,
+     0.14
+    ],
+    [
+     0.35,
+     0.26
+    ],
+    [
+     1.0,
+     0.03
+    ]
+   ],
+   "color": [
+    [
+     0.0,
+     "pure_tint"
+    ],
+    [
+     0.55,
+     "soft_lavender"
+    ],
+    [
+     1.0,
+     "deep_violet"
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.45
+    ],
+    [
+     0.2,
+     0.08
+    ],
+    [
+     0.8,
+     0.4
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ],
+   "lightEmission": 0.88,
+   "brightness": 1.24
+  }
+ ]
+}

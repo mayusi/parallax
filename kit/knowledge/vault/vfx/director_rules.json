@@ -280,6 +280,30 @@
    "since": "2026-12-11",
    "piece": "Creative Director v4",
    "lesson": "silhouette-masked dissolve layers on combat or duel stages must anchor inside the 5.2-stud actor envelope (center Y in [1.8, 3.6], height in [3.6, 6.8]) so they align to the character instead of floating as a double-headed sticker"
+  },
+  {
+   "id": "anti-method-clutter",
+   "type": "anti_method_clutter",
+   "severity": "v4_warn",
+   "since": "2026-12-11",
+   "piece": "Creative Director v4 Clean Reset",
+   "lesson": "do not cram >= 4 competing full-body focal overlay layers (size/scale >= 2.5 studs) onto the same origin within a 0.5s window on small/medium presets: restraint and one unmistakable silhouette beat Frankenstein method stacking"
+  },
+  {
+   "id": "no-flat-sticker-dissolve",
+   "type": "no_flat_sticker_dissolve",
+   "severity": "v4_warn",
+   "since": "2026-12-11",
+   "piece": "Creative Director v4 Clean Reset",
+   "lesson": "do not paste dissolve_bayer_dither as a flat 2D card or sprite in front of a character: use a true 3D shader-eroded mesh veil (shader_erode_* on a 3D mesh/shell with tipFade/rootFade/fresnelFade) so the effect reads in 3D from every angle"
+  },
+  {
+   "id": "visual-read-intent",
+   "type": "visual_read_intent",
+   "severity": "v4_warn",
+   "since": "2026-12-11",
+   "piece": "Creative Director v4 Clean Reset",
+   "lesson": "when a preset declares visual_read (meta.visual_read / director.visual_read / visual_read), it must be a clear plain-English sentence (>= 15 chars) stating what a player should instantly recognize in 0.5s"
   }
  ],
  "praised": {}

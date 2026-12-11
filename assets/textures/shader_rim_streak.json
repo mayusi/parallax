@@ -1,0 +1,15 @@
+{
+  "engine": "procedural",
+  "recipe": "shader_bake",
+  "generator": "kit/vfx/shader_bake.py",
+  "frames": 1,
+  "grid": 1,
+  "cell": 1024,
+  "size": [
+    1024,
+    1024
+  ],
+  "mode": "Static",
+  "tiling": true,
+  "about": "Horizontally and vertically seamless tileable vertical shadow/energy streak veil for UV-scrolling 3D cylinder/shell auras"
+}

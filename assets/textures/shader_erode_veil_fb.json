@@ -1,0 +1,15 @@
+{
+  "engine": "procedural",
+  "recipe": "shader_bake",
+  "generator": "kit/vfx/shader_bake.py",
+  "frames": 16,
+  "grid": 4,
+  "cell": 256,
+  "size": [
+    1024,
+    1024
+  ],
+  "mode": "OneShot",
+  "tiling": false,
+  "about": "Stylized multi-octave FBM + Worley upward alpha erosion veil (4x4 OneShot, obsidian-violet body with incandescent lavender-white burn rim)"
+}

@@ -321,10 +321,10 @@ class TestParitySafeAnimepass(unittest.TestCase):
 
 
 class TestDirectorV4RulesAndCritique(unittest.TestCase):
-    def test_director_v4_has_26_rules_and_all_5_new_lints_registered(self):
+    def test_director_v4_has_29_rules_and_all_new_lints_registered(self):
         rules_path = os.path.join(ROOT, "kit", "knowledge", "vault", "vfx", "director_rules.json")
         rules = json.load(open(rules_path, encoding="utf-8"))["rules"]
-        self.assertEqual(len(rules), 26, f"Expected 26 rules in director_rules.json, got {len(rules)}")
+        self.assertEqual(len(rules), 29, f"Expected 29 rules in director_rules.json, got {len(rules)}")
         by_id = {r["id"]: r for r in rules}
         for rid, rtype in (
             ("light-palette-harmony", "light_palette_harmony"),
@@ -332,6 +332,9 @@ class TestDirectorV4RulesAndCritique(unittest.TestCase):
             ("cloth-peel-nonflat", "cloth_peel_nonflat"),
             ("prop-silhouette-craft", "prop_silhouette_craft"),
             ("dissolve-actor-anchor", "dissolve_actor_anchor"),
+            ("anti-method-clutter", "anti_method_clutter"),
+            ("no-flat-sticker-dissolve", "no_flat_sticker_dissolve"),
+            ("visual-read-intent", "visual_read_intent"),
         ):
             self.assertIn(rid, by_id)
             self.assertEqual(by_id[rid]["type"], rtype)
@@ -564,6 +567,133 @@ class TestDirectorV4RulesAndCritique(unittest.TestCase):
             self.assertEqual(proc_text.returncode, 0, proc_text.stderr or proc_text.stdout)
             self.assertIn("silhouette_craft", proc_text.stdout)
             self.assertIn("Grade", proc_text.stdout)
+            self.assertEqual(res_clean["technical_status"], "pass")
+            self.assertEqual(res_clean["visual_verdict"], "requires_human_eye_test")
+            self.assertIn("Technical gates passed — visual quality requires human eye test.", proc_text.stdout)
+        finally:
+            shutil.rmtree(tmp, ignore_errors=True)
+
+    def test_clean_reset_restraint_rules_and_honest_verdict(self):
+        # 1. anti-method-clutter catches >= 4 competing full-body focal overlays at origin within 0.5s
+        cluttered = {
+            "version": 3,
+            "scale_tier": "small",
+            "duration": 2.0,
+            "layers": [
+                {"name": "overlay_1", "kind": "mesh", "shape": "cards", "point": [0, 2.5, 0], "at": 0.4, "life": 0.8, "params": {"height": 4.0}, "scale": 1.0},
+                {"name": "overlay_2", "kind": "mesh", "shape": "tube", "point": [0, 2.5, 0], "at": 0.5, "life": 0.8, "params": {"height": 5.0}, "scale": 1.0},
+                {"name": "overlay_3", "kind": "mesh", "shape": "crown", "point": [0, 2.2, 0], "at": 0.55, "life": 0.8, "scale": 3.2},
+                {"name": "overlay_4", "kind": "sprite", "point": [0, 2.6, 0], "at": 0.6, "life": 0.7, "size": 4.5, "flipbook": {"layout": "4x4", "mode": "OneShot"}},
+            ],
+        }
+        focused = {
+            "version": 3,
+            "scale_tier": "small",
+            "duration": 2.0,
+            "layers": [
+                {"name": "veil_3d", "kind": "mesh", "shape": "tube", "point": [0, 2.5, 0], "at": 0.3, "life": 1.0, "params": {"height": 5.0}, "scale": 1.0},
+                {"name": "ground_pool", "kind": "mesh", "shape": "disc", "point": [0, 0.05, 0], "at": 0.0, "life": 1.8, "params": {"radius": 3.5}, "scale": 1.0},
+                {"name": "wisps", "kind": "sprite", "point": [0, 2.2, 0], "at": 0.4, "life": 0.9, "size": 1.2, "count": 12},
+            ],
+        }
+        self.assertTrue(director.lint_anti_method_clutter(cluttered))
+        self.assertEqual(director.lint_anti_method_clutter(focused), [])
+
+        # 2. no-flat-sticker-dissolve catches flat 2D dissolve_bayer_dither cards/sprites and allows 3D shader-eroded veils
+        flat_sticker = {
+            "version": 3,
+            "booth": {"stage": "combat"},
+            "layers": [
+                {"name": "bayer_card", "kind": "mesh", "shape": "cards", "point": [0, 2.6, 0], "texture": "dissolve_bayer_dither", "surface": 1},
+            ],
+        }
+        veil_3d = {
+            "version": 3,
+            "booth": {"stage": "combat"},
+            "layers": [
+                {
+                    "name": "shadow_veil_3d",
+                    "kind": "mesh",
+                    "shape": "tube",
+                    "point": [0, 2.6, 0],
+                    "texture": "shader_erode_veil_fb",
+                    "surface": 1,
+                    "tipFade": 0.35,
+                    "rootFade": 0.25,
+                    "fresnelFade": 0.4,
+                },
+            ],
+        }
+        self.assertTrue(director.lint_no_flat_sticker_dissolve(flat_sticker))
+        self.assertEqual(director.lint_no_flat_sticker_dissolve(veil_3d), [])
+
+        # 3. visual-read-intent validates meta.visual_read >= 15 chars, shows prominently in critique/review, and passes parity_gate
+        bad_vr = {"version": 3, "meta": {"visual_read": "too short"}, "layers": []}
+        good_vr = {
+            "version": 3,
+            "tier": "simple",
+            "duration": 1.8,
+            "vfx_category": "dissolve_stealth",
+            "art_style": "anime_sakuga",
+            "scale_tier": "small",
+            "meta": {"visual_read": "Fighter dissolves into a sleek 3D obsidian-violet shadow veil over a dark ink pool."},
+            "booth": {"stage": "combat", "actorAnim": "stealth_cloak"},
+            "palette": {"void": [20, 12, 38], "indigo": [56, 24, 128], "violet": [134, 52, 214]},
+            "beats": {"pool": 0.1, "veil": 0.55, "resolve": 1.3},
+            "layers": [
+                {
+                    "name": "shadow_veil_3d",
+                    "kind": "mesh",
+                    "shape": "tube",
+                    "material": "SmoothPlastic",
+                    "texture": "woven_silk_drape",
+                    "surface": 1,
+                    "tipFade": 0.35,
+                    "rootFade": 0.25,
+                    "fresnelFade": 0.4,
+                    "color": "violet",
+                    "scale": [[0, [0.9, 0.9, 0.9]], [1, [1.1, 1.05, 1.1]]],
+                    "transparency": [[0, 0.2], [1, 1.0]],
+                },
+            ],
+        }
+        self.assertTrue(director.lint_visual_read_intent(bad_vr))
+        self.assertEqual(director.lint_visual_read_intent(good_vr), [])
+        self.assertEqual(parity_gate.check_preset(good_vr)["problems"], [])
+
+        tmp = tempfile.mkdtemp(prefix="director_clean_reset_")
+        try:
+            p_path = os.path.join(tmp, "shadow_step.json")
+            json.dump(good_vr, open(p_path, "w", encoding="utf-8"))
+            proc_crit = subprocess.run(
+                [sys.executable, DIRECTOR_PY, "critique", p_path],
+                cwd=ROOT,
+                capture_output=True,
+                text=True,
+                timeout=60,
+                check=False,
+            )
+            self.assertEqual(proc_crit.returncode, 0, proc_crit.stderr or proc_crit.stdout)
+            c_res = json.loads(proc_crit.stdout.strip().splitlines()[-1])
+            self.assertEqual(c_res["technical_status"], "pass")
+            self.assertEqual(c_res["visual_verdict"], "requires_human_eye_test")
+            self.assertEqual(c_res["visual_read"], good_vr["meta"]["visual_read"])
+            self.assertIn("Visual Read: Fighter dissolves into a sleek 3D obsidian-violet shadow veil", c_res["text"])
+            self.assertIn("Technical gates passed — visual quality requires human eye test.", c_res["text"])
+
+            proc_rev = subprocess.run(
+                [sys.executable, DIRECTOR_PY, "review", "--v4", p_path],
+                cwd=ROOT,
+                capture_output=True,
+                text=True,
+                timeout=60,
+                check=False,
+            )
+            self.assertEqual(proc_rev.returncode, 0, proc_rev.stderr or proc_rev.stdout)
+            r_res = json.loads(proc_rev.stdout.strip().splitlines()[-1])
+            self.assertEqual(r_res["technical_status"], "pass")
+            self.assertEqual(r_res["visual_verdict"], "requires_human_eye_test")
+            self.assertEqual(r_res["visual_read"], good_vr["meta"]["visual_read"])
         finally:
             shutil.rmtree(tmp, ignore_errors=True)
 
