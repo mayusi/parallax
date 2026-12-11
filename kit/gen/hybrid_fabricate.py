@@ -2,7 +2,7 @@
 and whose sculpted parts are GENERATED, each part on the route its form needs, joined in one build.
 
     python kit/gen/hybrid_fabricate.py <asset> --plate <concept.png> --part <Name>=x0,y0,x1,y1[@quads] ...
-        [--res 1024|512] [--seed 1] [--gen-glb <Name>=<a generated .glb already made>] [--root .]
+        [--res 1024|512] [--seed 1] [--gen-glb <Name>=<a generated .glb already made>] [--v8-retopo] [--root .]
     python kit/gen/hybrid_fabricate.py <asset> --hulls [--threshold 0.05] [--max 16]
 
 The parts plan (the brief's `- parts plan:` lines, kit/tools/plan.py) names each part's route; a part routed
@@ -149,8 +149,70 @@ def generate(rgba, out_glb, res=1024, seed=1):
     return out_glb, rec, False
 
 
-def retopo(gen_glb, out_glb, quads):
-    """kit/gen/retopo_part.py in Blender -> its facts"""
+def retopo_v8(gen_glb, out_glb, quads, bake_res=2048):
+    """v8.0 weapon_forge CPU pass: mesh_sanitize -> hole-preserving retopo -> UV -> High-to-Low PBR bake."""
+    import shutil  # noqa: PLC0415
+
+    tools_dir = os.path.join(ROOT, "kit", "tools")
+    if tools_dir not in sys.path:
+        sys.path.insert(0, tools_dir)
+    import weapon_forge as WF  # noqa: PLC0415
+
+    part_name = Path(out_glb).stem
+    v8_dir = str(Path(out_glb).parent / f"{part_name}_v8")
+    t0 = time.time()
+    try:
+        res = WF.retopo_and_bake_glb(
+            raw_glb=gen_glb,
+            out_dir=v8_dir,
+            name=part_name,
+            target_tris=max(256, int(quads) * 2),
+            bake_res=int(bake_res),
+            run_lods=False,
+            run_export=False,
+            run_preview=False,
+        )
+    except Exception as exc:  # noqa: BLE001
+        raise HybridError(f"v8 retopo failed: {exc}") from exc
+
+    built_glb = res.get("glb_path")
+    if not built_glb or not os.path.isfile(built_glb):
+        raise HybridError("v8 retopo produced no output GLB")
+    os.makedirs(os.path.dirname(os.path.abspath(out_glb)), exist_ok=True)
+    if os.path.abspath(built_glb) != os.path.abspath(out_glb):
+        shutil.copy2(built_glb, out_glb)
+
+    game_tris = int(res.get("game_tris", 0))
+    quad_rate = float(res.get("quad_rate", 0.0))
+    # Approximate quad/polygon counts cleanly for backward-compatible hybrid.json schema
+    est_quads = int(round((game_tris * quad_rate) / 2.0))
+    est_tris_only = max(0, game_tris - est_quads * 2)
+    est_polys = max(1, est_quads + est_tris_only)
+    topo_part = next(iter((res.get("topo_audit") or {}).values()), {})
+    health = topo_part.get("health") or {}
+    return {
+        "status": "pass",
+        "low": str(out_glb).replace("\\", "/"),
+        "high": str(gen_glb).replace("\\", "/"),
+        "remesher": f"v8_weapon_forge:{res.get('retopo_engine', 'retopo_organic')}",
+        "quads": est_quads,
+        "polygons": est_polys,
+        "quad_share": round(quad_rate, 4),
+        "triangles": game_tris,
+        "open_edges": int(health.get("open_edges", 0)),
+        "pinched_edges": int(health.get("non_manifold_edges", 0)),
+        "distance": round(max(0.0, 1.0 - float(res.get("silhouette_retention", 1.0))), 4),
+        "silhouette_retention": float(res.get("silhouette_retention", 1.0)),
+        "v8_bake_maps": res.get("bake_maps") or {},
+        "blend_path": res.get("blend_path"),
+        "seconds": round(time.time() - t0, 1),
+    }
+
+
+def retopo(gen_glb, out_glb, quads, v8_retopo=False, bake_res=2048):
+    """kit/gen/retopo_part.py in Blender (or v8 weapon_forge pass when v8_retopo=True) -> its facts"""
+    if v8_retopo:
+        return retopo_v8(gen_glb, out_glb, quads, bake_res=bake_res)
     if not os.path.isfile(BLENDER):
         raise HybridError(f"Blender not found ({BLENDER}): set BLENDER")
     r = subprocess.run([BLENDER, "-b", "--factory-startup", "--python-exit-code", "2", "-P",
@@ -196,14 +258,20 @@ def fabricate_hybrid(concept_plate, spec, parts_map=None):
                 pic = crop(str(concept_plate), p["box"], str(work / f"{name}_crop.png"))
             rgba = pic if pic.lower().endswith("_rgba.png") else cutout(pic)
             gen, rec, cached = generate(rgba, str(work / f"{name}.gen.glb"), res, seed)
-        facts = retopo(gen, str(work / f"{name}.glb"), p.get("quads", DEFAULT_QUADS))
+        use_v8 = bool(spec.get("v8_retopo", False))
+        facts = retopo(gen, str(work / f"{name}.glb"), p.get("quads", DEFAULT_QUADS), v8_retopo=use_v8)
+        retopo_rec = {k: facts.get(k) for k in ("remesher", "quads", "polygons", "quad_share",
+                                                "triangles", "open_edges", "pinched_edges",
+                                                "distance", "seconds")}
+        if use_v8:
+            retopo_rec["silhouette_retention"] = facts.get("silhouette_retention")
+            retopo_rec["v8_bake_maps"] = facts.get("v8_bake_maps")
+            retopo_rec["blend_path"] = facts.get("blend_path")
         out["parts"][name] = {"route": "ai_part", "gen": str(gen).replace("\\", "/"),
                               "low": facts["low"], "high": facts["high"], "generated_cached": cached,
                               "generator": {k: (rec or {}).get(k) for k in ("engine", "seed", "res", "seconds")}
                               if rec else "given",
-                              "retopo": {k: facts.get(k) for k in ("remesher", "quads", "polygons", "quad_share",
-                                                                   "triangles", "open_edges", "pinched_edges",
-                                                                   "distance", "seconds")},
+                              "retopo": retopo_rec,
                               "seconds": round(time.time() - t0, 1)}
     path = manifest_path(asset, root)
     with open(path, "w", encoding="utf-8") as f:
@@ -285,7 +353,7 @@ def main(argv):
                         "a lower --threshold for the groups named" if bad else
                         f"the pieces are in build/hybrid/{asset}/<group>.hulls.json")
         spec = {"asset": asset, "parts": _parts_args(argv), "res": opt("--res", 1024), "seed": opt("--seed", 1),
-                "root": root}
+                "v8_retopo": "--v8-retopo" in argv, "root": root}
         path = fabricate_hybrid(opt("--plate", ""), spec, None)
     except HybridError as e:
         return emit("fail", f"hybrid {asset}: {e}", "fix what it names and run it again")

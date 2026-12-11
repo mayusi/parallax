@@ -1229,7 +1229,93 @@ def prepare_colab_mesh_gen_handoff(prompt, out_zip, ref_image=None, backend="aut
     }
 
 
+def detect_available_creation_backends(envs_dir=None, weights_dir=None):
+    """Detect locally available real MIT/Apache-2.0 3D creation backends (`cad` build123d & `trellis2`).
+
+    Never imports `trellis2_run` directly (avoiding its global offline socket hook) and never
+    spawns slow subprocesses. Returns a structured capability dict used by `stage_candidates`
+    so `make.py` prefers real CAD / TRELLIS.2 over offline `make_archetypes` whenever not
+    forced `--no-gen`.
+    """
+    home = os.path.expanduser("~")
+    cache = os.path.join(home, ".cache", "roblox-kit")
+    ed = envs_dir or os.path.join(cache, "envs")
+    wd = weights_dir or os.path.join(os.environ.get("KIT_MODELS") or os.path.join(cache, "models"), "trellis2")
+
+    # 1. Apache-2.0 build123d CAD environment (Tier 0-1 CPU)
+    cad_py = os.environ.get("KIT_CAD_PY") if envs_dir is None else None
+    if not cad_py:
+        win_cad = os.path.join(ed, "cad", "Scripts", "python.exe")
+        posix_cad = os.path.join(ed, "cad", "bin", "python")
+        cad_py = win_cad if os.path.isfile(win_cad) else (posix_cad if os.path.isfile(posix_cad) else win_cad)
+    cad_env_root = os.path.dirname(os.path.dirname(cad_py))
+    cad_has_pkg = (
+        os.path.isdir(os.path.join(cad_env_root, "Lib", "site-packages", "build123d"))
+        or bool(glob.glob(os.path.join(cad_env_root, "lib", "python*", "site-packages", "build123d")))
+    )
+    cad_ok = bool(os.path.isfile(cad_py) and cad_has_pkg)
+
+    # 2. MIT TRELLIS.2-4B environment + verified pinned weights (`check_weights() == []`)
+    tr_py = os.environ.get("KIT_TRELLIS2_PY") if envs_dir is None else None
+    if not tr_py:
+        win_tr = os.path.join(ed, "trellis2", "Scripts", "python.exe")
+        posix_tr = os.path.join(ed, "trellis2", "bin", "python")
+        tr_py = win_tr if os.path.isfile(win_tr) else (posix_tr if os.path.isfile(posix_tr) else win_tr)
+
+    tools_dir = os.path.join(REPO, "kit", "tools")
+    if tools_dir not in sys.path:
+        sys.path.insert(0, tools_dir)
+    import weapon_forge as WF  # noqa: PLC0415
+
+    weight_problems = WF.check_trellis2_weights(weights_dir=wd)
+    hi_res_ckpts = os.path.join(wd, "TRELLIS.2-4B", "ckpts")
+    hi_res_1024 = all(
+        os.path.isfile(os.path.join(hi_res_ckpts, f"{n}.{ext}"))
+        for n in ("slat_flow_img2shape_dit_1_3B_1024_bf16", "slat_flow_imgshape2tex_dit_1_3B_1024_bf16")
+        for ext in ("json", "safetensors")
+    )
+    trellis_ok = bool(os.path.isfile(tr_py) and len(weight_problems) == 0)
+
+    real_backends = []
+    if cad_ok:
+        real_backends.append("cad")
+    if trellis_ok:
+        real_backends.append("trellis2")
+
+    if cad_ok and trellis_ok:
+        preferred = "hybrid"
+    elif trellis_ok:
+        preferred = "trellis2"
+    elif cad_ok:
+        preferred = "cad"
+    else:
+        preferred = "make_archetypes"
+
+    return {
+        "cad": {
+            "available": cad_ok,
+            "python": cad_py if os.path.isfile(cad_py) else None,
+            "build123d": cad_has_pkg,
+            "reason": "ready" if cad_ok else ("cad env missing" if not os.path.isfile(cad_py) else "build123d missing"),
+        },
+        "trellis2": {
+            "available": trellis_ok,
+            "python": tr_py if os.path.isfile(tr_py) else None,
+            "weights_ok": len(weight_problems) == 0,
+            "hi_res_1024": hi_res_1024,
+            "weight_problems": weight_problems,
+            "reason": "ready" if trellis_ok else (
+                "trellis2 env missing" if not os.path.isfile(tr_py) else weight_problems[0]
+            ),
+        },
+        "preferred": preferred,
+        "real_backends": real_backends,
+    }
+
+
 def stage_candidates(r):
+    backends = detect_available_creation_backends()
+    r.facts["creation_backends"] = backends
     cut = r.facts.get("cutouts") or {}
     rgba = {v: os.path.join(r.dir, f"view_{v}_rgba.png") for v in cut}
     cands = {}
@@ -1320,7 +1406,58 @@ def stage_candidates(r):
         )
         r.facts["colab_gen"] = colab_info
         r.say(f"[candidates] colab_gen: {colab_info.get('status')} ({colab_info.get('detail', '')})")
-    # (4) Tier 0-1 CPU offline fallback: if --no-gen or no GPU generators produced any candidate,
+    # (3c) v8.0 real backend preference: when not forced `--no-gen`, prefer real build123d CAD or
+    #      MIT TRELLIS.2-4B via weapon_forge before falling back to offline `make_archetypes`.
+    if not cands and not getattr(r, "no_gen", False):
+        tools_dir = os.path.join(REPO, "kit", "tools")
+        if tools_dir not in sys.path:
+            sys.path.insert(0, tools_dir)
+        import weapon_forge as WF  # noqa: PLC0415
+
+        cad_script = r.facts.get("cad_script")
+        if not cad_script:
+            for cand_script in (
+                os.path.join(REPO, "assets", "models", f"cad_{r.name}.py"),
+                os.path.join(REPO, "assets", "models", f"{r.name}.cad.py"),
+            ):
+                if os.path.isfile(cand_script):
+                    cad_script = cand_script
+                    break
+        if cad_script and backends["cad"]["available"] and r.fits(60):
+            try:
+                cad_out = os.path.join(r.dir, "forge_cad")
+                cad_res = WF.run_cad_to_game_asset(cad_script, cad_out, r.name, engine=r.engine or "roblox")
+                if cad_res.get("glb_path") and os.path.isfile(cad_res["glb_path"]):
+                    cands["weapon_forge_cad"] = cad_res["glb_path"]
+                    r.facts["creation_backend_used"] = "cad"
+                    r.facts["weapon_forge"] = cad_res
+                    r.say(f"[candidates] weapon_forge_cad: built {cad_res.get('game_tris', 0):,} tris from {cad_script}")
+            except Exception as exc:  # noqa: BLE001
+                r.say(f"[candidates] weapon_forge_cad failed ({exc}); checking next backend")
+
+        if not cands and p1 and backends["trellis2"]["available"] and r.fits(120):
+            try:
+                tr_out = os.path.join(r.dir, "forge_trellis")
+                tr_res_px = 1024 if backends["trellis2"].get("hi_res_1024") else 512
+                tr_res = WF.run_trellis_to_game_asset(
+                    p1,
+                    tr_out,
+                    r.name,
+                    trellis_res=tr_res_px,
+                    engine=r.engine or "roblox",
+                )
+                if tr_res.get("glb_path") and os.path.isfile(tr_res["glb_path"]):
+                    cands["weapon_forge_trellis2"] = tr_res["glb_path"]
+                    r.facts["creation_backend_used"] = "trellis2"
+                    r.facts["weapon_forge"] = tr_res
+                    r.say(
+                        f"[candidates] weapon_forge_trellis2: built {tr_res.get('game_tris', 0):,} tris "
+                        f"(sil {tr_res.get('silhouette_retention', 0.0):.1%})"
+                    )
+            except Exception as exc:  # noqa: BLE001
+                r.say(f"[candidates] weapon_forge_trellis2 failed ({exc}); falling back to local CPU archetype")
+
+    # (4) Tier 0-1 CPU offline fallback: if --no-gen or no real CAD/TRELLIS.2 backend produced any candidate,
     #     synthesize a real multi-part, craft-audited local asset via `build_local_make_asset(...)`!
     if not cands and r.fits(30):
         local_out = os.path.join(r.dir, "local_cpu")
@@ -1334,12 +1471,15 @@ def stage_candidates(r):
         )
         if loc_res.get("ok") and loc_res.get("glb_path") and os.path.isfile(loc_res["glb_path"]):
             cands["local_cpu_maquette"] = loc_res["glb_path"]
+            r.facts["creation_backend_used"] = "make_archetypes"
             r.facts["local_asset"] = loc_res
             r.say(
                 f"[candidates] local_cpu_maquette: built {loc_res['part_count']} parts "
                 f"(craft {loc_res['craft_audit']['grade']} {loc_res['craft_audit']['craft_score']:.1f}, "
                 f"topo PASS={loc_res['topo_audit']['pass']})"
             )
+    elif cands and "creation_backend_used" not in r.facts:
+        r.facts["creation_backend_used"] = next(iter(cands))
     r.facts["candidates"] = cands
 
 
