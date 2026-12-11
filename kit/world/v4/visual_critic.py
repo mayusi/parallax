@@ -18,6 +18,7 @@ import argparse
 import json
 import os
 from pathlib import Path
+import re
 import subprocess
 import sys
 from typing import Any
@@ -25,6 +26,7 @@ from typing import Any
 HERE = os.path.dirname(os.path.abspath(__file__))
 WORLD_DIR = os.path.dirname(HERE)
 PROP3D_DIR = os.path.join(WORLD_DIR, "prop3d")
+REPO_ROOT = os.path.abspath(os.path.join(WORLD_DIR, "..", ".."))
 if PROP3D_DIR not in sys.path:
     sys.path.insert(0, PROP3D_DIR)
 import paths as P  # noqa: E402
@@ -124,6 +126,294 @@ print("QWEN_JSON_START")
 print(reply)
 print("QWEN_JSON_END")
 '''
+
+_STYLE_CONCEPT_SUFFIX: dict[str, str] = {
+    "cinema_blender": (
+        "cinematic photoreal architectural environment art, golden-hour global illumination, "
+        "weathered PBR materials, grounded micro-detail, volumetric depth, 35mm lens"
+    ),
+    "photoreal_roblox": (
+        "realistic AAA game environment art, crisp PBR material readability, grounded curbs and props, "
+        "clean architectural silhouette, balanced Future lighting"
+    ),
+    "stylized_aaa": (
+        "stylized AAA game environment art, handcrafted painterly PBR surfaces, rich color harmony, "
+        "crisp architectural bevels and rim lighting, expressive atmosphere"
+    ),
+}
+
+_FLUX2_RUNNER = r'''
+import json, os, sys
+import torch
+
+model_dir, prompt_text, out_path, width, height, steps, guidance, seed = (
+    sys.argv[1],
+    sys.argv[2],
+    sys.argv[3],
+    int(sys.argv[4]),
+    int(sys.argv[5]),
+    int(sys.argv[6]),
+    float(sys.argv[7]),
+    int(sys.argv[8]),
+)
+os.makedirs(os.path.dirname(os.path.abspath(out_path)), exist_ok=True)
+device = "cuda" if torch.cuda.is_available() else "cpu"
+dtype = torch.bfloat16 if device == "cuda" else torch.float32
+
+try:
+    from diffusers import Flux2KleinPipeline as _PipeCls
+except Exception:
+    from diffusers import DiffusionPipeline as _PipeCls
+
+pipe = _PipeCls.from_pretrained(model_dir, torch_dtype=dtype)
+if device == "cuda":
+    if hasattr(pipe, "enable_model_cpu_offload"):
+        pipe.enable_model_cpu_offload()
+    else:
+        pipe = pipe.to(device)
+gen = torch.Generator(device="cpu").manual_seed(seed)
+result = pipe(
+    prompt=prompt_text,
+    width=width,
+    height=height,
+    num_inference_steps=steps,
+    guidance_scale=guidance,
+    generator=gen,
+)
+img = result.images[0]
+img.save(out_path)
+print("FLUX2_JSON_START")
+print(json.dumps({"status": "pass", "image": out_path.replace("\\", "/"), "device": device}))
+print("FLUX2_JSON_END")
+'''
+
+_SIGLIP2_RUNNER = r'''
+import json, os, sys
+import torch
+from PIL import Image
+from transformers import AutoModel, AutoProcessor
+
+model_dir, img_path, ref_arg, use_gpu_flag = sys.argv[1], sys.argv[2], sys.argv[3], sys.argv[4] == "1"
+device = "cuda" if (use_gpu_flag and torch.cuda.is_available()) else "cpu"
+dtype = torch.float16 if device == "cuda" else torch.float32
+model = AutoModel.from_pretrained(model_dir, torch_dtype=dtype).to(device)
+model.eval()
+processor = AutoProcessor.from_pretrained(model_dir)
+
+img = Image.open(img_path).convert("RGB")
+with torch.no_grad():
+    if os.path.isfile(ref_arg):
+        ref_img = Image.open(ref_arg).convert("RGB")
+        inputs = processor(images=[img, ref_img], return_tensors="pt").to(device)
+        feats = model.get_image_features(**inputs)
+        if not isinstance(feats, torch.Tensor):
+            feats = getattr(feats, "pooler_output", None)
+            if feats is None:
+                feats = getattr(feats, "image_embeds", None)
+        feats = feats.float()
+        feats = feats / feats.norm(dim=-1, keepdim=True).clamp(min=1e-6)
+        cos = float((feats[0] * feats[1]).sum().item())
+        score = max(0.0, min(1.0, cos))
+        mode = "image_image"
+    else:
+        inputs = processor(
+            text=[ref_arg],
+            images=[img],
+            padding="max_length",
+            truncation=True,
+            return_tensors="pt",
+        ).to(device)
+        outputs = model(**inputs)
+        score = float(torch.sigmoid(outputs.logits_per_image[0, 0]).item())
+        mode = "image_text"
+
+print("SIGLIP2_JSON_START")
+print(json.dumps({"status": "pass", "mode": mode, "score": round(score, 4), "device": device}))
+print("SIGLIP2_JSON_END")
+'''
+
+
+def _safe_slug(name: str) -> str:
+    cleaned = re.sub(r"[^A-Za-z0-9_-]+", "_", str(name or "world_v4").strip()).strip("_")
+    return cleaned or "world_v4"
+
+
+def generate_concept(
+    name: str,
+    prompt: str,
+    style_mode: str = "cinema_blender",
+    out_dir: str | Path | None = None,
+    width: int = 1024,
+    height: int = 576,
+    steps: int = 4,
+    guidance_scale: float = 1.0,
+    seed: int = 42,
+    dry_run: bool = False,
+) -> dict[str, Any]:
+    """Generate a concept-first target art-direction frame via local FLUX.2 (`flux2-klein-4b`).
+
+    Returns structured status cleanly even when offline, dry-run, or when GPU/model weights are unavailable.
+    """
+    slug = _safe_slug(name)
+    style = str(style_mode or "cinema_blender").strip()
+    concepts_dir = (
+        Path(out_dir).resolve()
+        if out_dir is not None
+        else Path(REPO_ROOT) / "build" / "worlds_v4" / slug / "concepts"
+    )
+    out_path = str((concepts_dir / f"{slug}_{style}.png").resolve())
+    suffix = _STYLE_CONCEPT_SUFFIX.get(style, _STYLE_CONCEPT_SUFFIX["cinema_blender"])
+    base_prompt = str(prompt or "").strip()
+    full_prompt = f"{base_prompt}, {suffix}" if base_prompt else suffix
+
+    model_dir = os.path.join(P.cache_root(), "models", "flux2-klein-4b")
+    model_ok = os.path.isdir(model_dir)
+    if dry_run:
+        return {
+            "status": "dry_run",
+            "name": name,
+            "style_mode": style,
+            "prompt": full_prompt,
+            "image": out_path.replace("\\", "/"),
+            "model": "flux2-klein-4b",
+            "model_available": model_ok,
+            "width": int(width),
+            "height": int(height),
+            "steps": int(steps),
+            "seed": int(seed),
+        }
+
+    if not model_ok:
+        return {
+            "status": "unavailable",
+            "name": name,
+            "style_mode": style,
+            "prompt": full_prompt,
+            "image": None,
+            "expected_image": out_path.replace("\\", "/"),
+            "model": "flux2-klein-4b",
+            "model_available": False,
+            "reason": f"Local FLUX.2 cache not found: {model_dir}",
+        }
+
+    py_exe = P.resolve_env_python("diffusers") or sys.executable
+    import tempfile
+
+    with tempfile.NamedTemporaryFile("w", suffix=".py", delete=False, encoding="utf-8") as tf:
+        tf.write(_FLUX2_RUNNER)
+        runner_path = tf.name
+    try:
+        proc = subprocess.run(
+            [
+                py_exe,
+                runner_path,
+                model_dir,
+                full_prompt,
+                out_path,
+                str(int(width)),
+                str(int(height)),
+                str(int(steps)),
+                str(float(guidance_scale)),
+                str(int(seed)),
+            ],
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            errors="replace",
+            timeout=300,
+            check=False,
+        )
+        txt = proc.stdout or ""
+        if proc.returncode == 0 and "FLUX2_JSON_START" in txt and "FLUX2_JSON_END" in txt and os.path.isfile(out_path):
+            body = txt.split("FLUX2_JSON_START", 1)[1].split("FLUX2_JSON_END", 1)[0].strip()
+            meta = json.loads(body) if body.startswith("{") else {}
+            return {
+                "status": "pass",
+                "name": name,
+                "style_mode": style,
+                "prompt": full_prompt,
+                "image": out_path.replace("\\", "/"),
+                "model": "flux2-klein-4b",
+                "device": meta.get("device"),
+                "width": int(width),
+                "height": int(height),
+                "steps": int(steps),
+                "seed": int(seed),
+            }
+        err = ((proc.stderr or "") + "\n" + txt).strip()[-400:]
+        return {
+            "status": "unavailable",
+            "name": name,
+            "style_mode": style,
+            "prompt": full_prompt,
+            "image": None,
+            "expected_image": out_path.replace("\\", "/"),
+            "model": "flux2-klein-4b",
+            "reason": err or f"FLUX.2 exited with code {proc.returncode}",
+        }
+    except Exception as exc:
+        return {
+            "status": "unavailable",
+            "name": name,
+            "style_mode": style,
+            "prompt": full_prompt,
+            "image": None,
+            "expected_image": out_path.replace("\\", "/"),
+            "model": "flux2-klein-4b",
+            "reason": str(exc),
+        }
+    finally:
+        if os.path.isfile(runner_path):
+            os.remove(runner_path)
+
+
+def score_siglip2_alignment(
+    image_path: str | Path,
+    reference_text_or_image: str | Path,
+    use_gpu: bool = True,
+) -> float | None:
+    """Score semantic/visual alignment (0..1) via local `siglip2-base` cache against a concept image or prompt.
+
+    Returns `None` gracefully if model weights, image, or runtime are unavailable (never blocks offline runs).
+    """
+    img_abs = os.path.abspath(str(image_path))
+    ref_raw = str(reference_text_or_image or "").strip()
+    if not os.path.isfile(img_abs) or not ref_raw:
+        return None
+    model_dir = os.path.join(P.cache_root(), "models", "siglip2-base")
+    if not os.path.isdir(model_dir):
+        return None
+
+    ref_arg = os.path.abspath(ref_raw) if os.path.isfile(ref_raw) else ref_raw
+    py_exe = P.resolve_env_python("diffusers") or sys.executable
+    import tempfile
+
+    with tempfile.NamedTemporaryFile("w", suffix=".py", delete=False, encoding="utf-8") as tf:
+        tf.write(_SIGLIP2_RUNNER)
+        runner_path = tf.name
+    try:
+        proc = subprocess.run(
+            [py_exe, runner_path, model_dir, img_abs, ref_arg, "1" if use_gpu else "0"],
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            errors="replace",
+            timeout=120,
+            check=False,
+        )
+        txt = proc.stdout or ""
+        if proc.returncode == 0 and "SIGLIP2_JSON_START" in txt and "SIGLIP2_JSON_END" in txt:
+            body = txt.split("SIGLIP2_JSON_START", 1)[1].split("SIGLIP2_JSON_END", 1)[0].strip()
+            parsed = json.loads(body)
+            val = parsed.get("score")
+            if isinstance(val, (int, float)):
+                return round(max(0.0, min(1.0, float(val))), 4)
+    except Exception:
+        return None
+    finally:
+        if os.path.isfile(runner_path):
+            os.remove(runner_path)
+    return None
 
 
 def classify_view_kind(img_path: str | Path, view_kind: str | None = None) -> str:
@@ -412,9 +702,10 @@ def critique_render(
     contact_audit_path: str | Path | None = None,
     view_kind: str | None = None,
     auto_discover_contact_audit: bool = True,
+    reference: str | Path | None = None,
     _contact_eval: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
-    """Evaluate a hero or macro forensic close-up render with Qwen3-VL-4B + hard contact-audit gate."""
+    """Evaluate a hero or macro forensic close-up render with Qwen3-VL-4B + hard contact-audit gate + optional SigLIP2 alignment."""
     img_abs = os.path.abspath(str(img_path))
     if not os.path.isfile(img_abs):
         return {"status": "fail", "passed": False, "summary": f"Image not found: {img_abs}"}
@@ -437,6 +728,11 @@ def critique_render(
     crit_defects = list(contact_eval["defects"])
 
     metrics = _heuristic_image_audit(img_abs)
+    siglip2_score = (
+        score_siglip2_alignment(img_abs, reference)
+        if reference is not None and str(reference).strip()
+        else None
+    )
     vlm_dir = os.path.join(P.cache_root(), "models", "qwen3-vl-4b")
     py_exe = P.resolve_env_python("diffusers") or sys.executable
 
@@ -490,6 +786,7 @@ def critique_render(
             "engine": "qwen3-vl-4b",
             "overall": round(overall, 2),
             "pass_bar": pass_bar,
+            "siglip2_alignment": siglip2_score,
             "scores": vlm_parsed.get("scores") or {},
             "defects": _dedupe_strs(crit_defects + vlm_defects),
             "micro_defects": _dedupe_strs(vlm_micro),
@@ -507,6 +804,7 @@ def critique_render(
         "image": img_abs.replace("\\", "/"),
         "engine": "heuristic_metrics",
         "vlm_note": vlm_err or "qwen3-vl-4b skipped or unavailable",
+        "siglip2_alignment": siglip2_score,
         "defects": crit_defects,
         "micro_defects": [],
         "critical_fix_tickets": crit_tickets,
@@ -516,12 +814,16 @@ def critique_render(
     }
 
 
+critique_image = critique_render
+
+
 def critique_suite(
     images: list[str | Path],
     use_vlm: bool = True,
     pass_bar: float = 8.0,
     contact_audit_path: str | Path | None = None,
     auto_discover_contact_audit: bool = True,
+    reference: str | Path | None = None,
 ) -> dict[str, Any]:
     """Evaluate a full suite of hero + macro forensic close-up renders with unified contact-audit gating."""
     audit_p = (
@@ -538,6 +840,7 @@ def critique_suite(
             use_vlm=use_vlm,
             pass_bar=pass_bar,
             auto_discover_contact_audit=False,
+            reference=reference,
             _contact_eval=contact_eval,
         )
         for p in images
@@ -548,6 +851,11 @@ def critique_suite(
     hero_scores = [float(r["overall"]) for r in hero_views if isinstance(r.get("overall"), (int, float))]
     forensic_scores = [float(r["overall"]) for r in forensic_closeups if isinstance(r.get("overall"), (int, float))]
     all_scores = hero_scores + forensic_scores
+    siglip_scores = [
+        float(r["siglip2_alignment"])
+        for r in results
+        if isinstance(r.get("siglip2_alignment"), (int, float))
+    ]
 
     any_failed = any(r.get("status") == "fail" for r in results)
     any_needs_polish = any(r.get("status") == "needs_polish" for r in results)
@@ -578,6 +886,7 @@ def critique_suite(
         "overall_mean": round(sum(all_scores) / len(all_scores), 2) if all_scores else None,
         "hero_overall_mean": round(sum(hero_scores) / len(hero_scores), 2) if hero_scores else None,
         "forensic_overall_mean": round(sum(forensic_scores) / len(forensic_scores), 2) if forensic_scores else None,
+        "siglip2_alignment_mean": round(sum(siglip_scores) / len(siglip_scores), 4) if siglip_scores else None,
         "contact_audit": contact_eval,
         "critical_fix_tickets": list(contact_eval["fix_tickets"]),
         "fix_tickets": all_tickets,
@@ -593,6 +902,7 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--no-vlm", action="store_true", help="Skip Qwen3-VL-4B GPU inference and compute metrics only")
     ap.add_argument("--bar", type=float, default=8.0)
     ap.add_argument("--contact-audit", default=None, help="Optional path to contact_audit.json (auto-discovered if omitted)")
+    ap.add_argument("--ref", default=None, help="Optional concept image path or prompt text for SigLIP2 alignment scoring")
     ap.add_argument("--out", default=None)
     args = ap.parse_args(argv)
 
@@ -601,6 +911,7 @@ def main(argv: list[str] | None = None) -> int:
         use_vlm=not args.no_vlm,
         pass_bar=args.bar,
         contact_audit_path=args.contact_audit,
+        reference=args.ref,
     )
     if args.out:
         os.makedirs(os.path.dirname(os.path.abspath(args.out)), exist_ok=True)

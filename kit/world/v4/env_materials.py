@@ -291,6 +291,145 @@ V4_TEXTURE_ROLES: dict[str, dict[str, Any]] = {
         "wetness": 0.20,
         "micro_bump": 0.09,
     },
+    # ---- Multi-Biome Roles: Coastal Waterfront Pavilion & Twilight Japanese Lantern Alley ----
+    "travertine_stone": {
+        "ph": "marble_01",
+        "ph_raw": True,
+        "fallback": "travertine",
+        "tile_studs": 7.5,
+        "tint": (0.95, 0.89, 0.78),
+        "rough_mul": 0.86,
+        "normal_str": 0.78,
+        "disp_scale": 0.015,
+        "grime": 0.08,
+        "macro_var": 0.16,
+        "micro_bump": 0.07,
+        "rough_var": 0.06,
+    },
+    "coastal_sand": {
+        "ph": "coast_sand_01",
+        "ph_raw": True,
+        "scan": "Ground108@1K",
+        "fallback": "concrete_weathered",
+        "tile_studs": 6.5,
+        "tint": (0.94, 0.86, 0.72),
+        "rough_mul": 0.92,
+        "normal_str": 0.72,
+        "disp_scale": 0.015,
+        "grime": 0.0,
+        "macro_var": 0.16,
+        "micro_bump": 0.14,
+        "sand_ripple_bump": 0.20,
+        "sand_sparkle": 0.18,
+    },
+    "cedar_slats": {
+        "ph": "japanese_cedar_planks",
+        "ph_raw": True,
+        "scan": "Wood066",
+        "fallback": "wood_plank",
+        "tile_studs": 5.5,
+        "tint": (0.86, 0.64, 0.42),
+        "rough_mul": 0.72,
+        "normal_str": 0.92,
+        "disp_scale": 0.014,
+        "grime": 0.05,
+        "macro_var": 0.14,
+        "micro_bump": 0.04,
+    },
+    "dark_cedar_yakisugi": {
+        "ph": "dark_wooden_planks",
+        "ph_raw": True,
+        "fallback": "timber_dark",
+        "tile_studs": 5.2,
+        "tint": (0.24, 0.19, 0.16),
+        "rough_mul": 0.78,
+        "normal_str": 1.25,
+        "disp_scale": 0.025,
+        "grime": 0.18,
+        "macro_var": 0.18,
+        "micro_bump": 0.07,
+        "splash_damp": 0.22,
+    },
+    "roof_tile_slate": {
+        "ph": "roof_slates_02",
+        "ph_raw": True,
+        "fallback": "slate_roof",
+        "tile_studs": 5.0,
+        "tint": (0.30, 0.35, 0.44),
+        "rough_mul": 0.62,
+        "normal_str": 1.35,
+        "disp_scale": 0.045,
+        "grime": 0.16,
+        "macro_var": 0.18,
+        "coat_weight": 0.22,
+        "coat_roughness": 0.18,
+    },
+    "wet_alley_cobble": {
+        "ph": "cobblestone_floor_08",
+        "ph_raw": True,
+        "fallback": "stone_dark",
+        "tile_studs": 5.8,
+        "tint": (0.44, 0.46, 0.50),
+        "rough_mul": 0.68,
+        "normal_str": 1.35,
+        "disp_scale": 0.045,
+        "grime": 0.18,
+        "macro_var": 0.24,
+        "wetness": 0.78,
+        "micro_bump": 0.08,
+        "rough_var": 0.08,
+    },
+    "bronze_arch": {
+        "ph": None,
+        "fallback": "metal_brushed",
+        "tile_studs": 4.0,
+        "tint": (0.26, 0.20, 0.14),
+        "rough_mul": 0.46,
+        "metal": 0.90,
+        "normal_str": 0.42,
+        "disp_scale": 0.004,
+        "grime": 0.05,
+        "macro_var": 0.10,
+    },
+    "paper_lantern_warm": {
+        "ph": None,
+        "fallback": None,
+        "tile_studs": 2.0,
+        "tint": (0.98, 0.76, 0.42),
+        "rough_mul": 0.82,
+        "normal_str": 0.0,
+        "disp_scale": 0.0,
+        "grime": 0.0,
+        "macro_var": 0.0,
+        "lantern_color": (1.0, 0.74, 0.36),
+        "lantern_strength": 5.2,
+    },
+    "paper_lantern_crimson": {
+        "ph": None,
+        "fallback": None,
+        "tile_studs": 2.0,
+        "tint": (0.92, 0.22, 0.12),
+        "rough_mul": 0.82,
+        "normal_str": 0.0,
+        "disp_scale": 0.0,
+        "grime": 0.0,
+        "macro_var": 0.0,
+        "lantern_color": (0.96, 0.22, 0.11),
+        "lantern_strength": 5.6,
+    },
+    "shoji_screen_warm": {
+        "ph": None,
+        "fallback": None,
+        "tile_studs": 3.0,
+        "tint": (0.98, 0.82, 0.56),
+        "rough_mul": 0.84,
+        "normal_str": 0.0,
+        "disp_scale": 0.0,
+        "grime": 0.0,
+        "macro_var": 0.0,
+        "shoji_color": (1.0, 0.76, 0.44),
+        "shoji_strength": 2.0,
+    },
 }
 
 
@@ -313,10 +452,27 @@ def resolve_v4_maps(role: str) -> tuple[dict[str, Any], dict[str, str]]:
                         break
                 except Exception:
                     pass
+        if not maps.get("color") and cfg.get("ph_raw") and os.path.isdir(tdir):
+            # Discover raw cached Poly Haven PBR scans (e.g. *_diff_2k.jpg) for opt-in multi-biome roles
+            for res_tag in ("4k", "2k", "1k"):
+                cand: dict[str, str] = {}
+                for key, suffix in (
+                    ("color", f"{ph_id}_diff_{res_tag}.jpg"),
+                    ("normal", f"{ph_id}_nor_gl_{res_tag}.jpg"),
+                    ("roughness", f"{ph_id}_rough_{res_tag}.jpg"),
+                    ("ao", f"{ph_id}_ao_{res_tag}.jpg"),
+                    ("displacement", f"{ph_id}_disp_{res_tag}.jpg"),
+                ):
+                    p = os.path.join(tdir, suffix)
+                    if os.path.isfile(p):
+                        cand[key] = p
+                if cand.get("color"):
+                    maps = cand
+                    break
     if not maps.get("color") and cfg.get("scan"):
         maps = dict(arch_pbr.resolve_scan_maps(str(cfg["scan"])) or {})
-    if not maps.get("color"):
-        fb = arch_pbr.resolve_role_spec(str(cfg.get("fallback") or "concrete_weathered"))
+    if not maps.get("color") and cfg.get("fallback"):
+        fb = arch_pbr.resolve_role_spec(str(cfg["fallback"]))
         maps = dict(fb.get("maps") or {})
     return cfg, maps
 
@@ -338,19 +494,42 @@ def _load_font(size: int, bold: bool = False):
     return ImageFont.load_default()
 
 
-def generate_graphic_textures(out_dir: str, force: bool = False) -> dict[str, str]:
+def generate_graphic_textures(
+    out_dir: str,
+    force: bool = False,
+    biome: str = "urban_bistro",
+    sign_title: str | None = None,
+    sign_subtitle: str | None = None,
+) -> dict[str, str]:
     """Generate crisp, authentic graphic storytelling textures (storefront signboard, chalkboard menu,
-    interior menu board, framed wall art paintings, and botanical leaf alpha sprite)."""
+    framed wall art paintings, botanical leaf alpha sprite, plus coastal & twilight-alley biome signage)."""
     os.makedirs(out_dir, exist_ok=True)
-    expected = {
+    biome_key = str(biome or "urban_bistro").strip().lower()
+    expected: dict[str, str] = {
         "sign_storefront": os.path.join(out_dir, "sign_roast_bloom.png"),
         "chalkboard_menu": os.path.join(out_dir, "chalkboard_menu.png"),
         "wall_art_1": os.path.join(out_dir, "wall_art_1.png"),
         "wall_art_2": os.path.join(out_dir, "wall_art_2.png"),
         "leaf_sprig": os.path.join(out_dir, "botanical_leaf_sprig.png"),
     }
+    want_coastal = biome_key in ("coastal_pavilion", "all")
+    want_twilight = biome_key in ("twilight_alley", "all")
+    if want_coastal:
+        expected["sign_azure_sail"] = os.path.join(out_dir, "sign_azure_sail.png")
+    if want_twilight:
+        expected["sign_kurogane_ramen"] = os.path.join(out_dir, "sign_kurogane_ramen.png")
+        expected["noren_kurogane"] = os.path.join(out_dir, "noren_kurogane.png")
+        expected["lantern_kanji"] = os.path.join(out_dir, "lantern_kanji.png")
+
     if (not force) and all(os.path.isfile(p) and os.path.getsize(p) > 0 for p in expected.values()):
-        return expected
+        res = dict(expected)
+        if want_coastal:
+            res["sign_biome"] = res["sign_azure_sail"]
+        elif want_twilight:
+            res["sign_biome"] = res["sign_kurogane_ramen"]
+        else:
+            res["sign_biome"] = res["sign_storefront"]
+        return res
 
     from PIL import Image, ImageChops, ImageDraw, ImageFilter
 
@@ -735,6 +914,231 @@ def generate_graphic_textures(out_dir: str, force: bool = False) -> dict[str, st
     Image.merge("RGBA", (br, bg_c, bb, la)).save(leaf_path)
     out["leaf_sprig"] = leaf_path
 
+    # 5. Coastal Waterfront Pavilion Fascia Signboard (`sign_azure_sail.png`, 1536x384)
+    if want_coastal:
+        az_path = os.path.join(out_dir, "sign_azure_sail.png")
+        arng = random.Random(204)
+        # Sleek brushed dark architectural bronze plate with subtle edge depth
+        aw, ah = 192, 48
+        brz_lo = Image.new("RGB", (aw, ah))
+        bpix = brz_lo.load()
+        for y in range(ah):
+            ny = abs((y + 0.5) / ah - 0.5) * 2.0
+            for x in range(aw):
+                nx = abs((x + 0.5) / aw - 0.5) * 2.0
+                edge = max(0.0, max(nx, ny) - 0.76) / 0.24
+                vig = max(0.74, 1.0 - 0.20 * (edge ** 1.5))
+                sheen = 1.0 + 0.05 * math.sin(nx * 2.2 + ny * 0.8) + arng.uniform(-0.025, 0.025)
+                k = vig * sheen
+                bpix[x, y] = (
+                    max(0, min(255, int(round(40 * k)))),
+                    max(0, min(255, int(round(32 * k)))),
+                    max(0, min(255, int(round(26 * k)))),
+                )
+        az = brz_lo.filter(ImageFilter.GaussianBlur(radius=1.0)).resize((1536, 384), Image.BICUBIC)
+        # Fine horizontal brushed-bronze metal grain
+        btile = Image.new("RGB", (128, 64))
+        btp = btile.load()
+        for ty in range(64):
+            streak = arng.randint(-3, 3)
+            for tx in range(128):
+                dv = streak + arng.randint(-2, 2)
+                btp[tx, ty] = (max(0, min(255, 40 + dv)), max(0, min(255, 32 + dv)), max(0, min(255, 26 + dv)))
+        bgrain = Image.new("RGB", (1536, 384))
+        for gy in range(0, 384, 64):
+            for gx in range(0, 1536, 128):
+                bgrain.paste(btile, (gx, gy))
+        az = Image.blend(az, bgrain, 0.18)
+        da = ImageDraw.Draw(az)
+        # Minimalist double champagne-gold hairline frame + top-left bevel catchlight
+        da.rectangle([20, 20, 1516, 364], outline=(212, 184, 132), width=3)
+        da.line([(20, 20), (1516, 20)], fill=(242, 220, 174), width=1)
+        da.line([(20, 20), (20, 364)], fill=(242, 220, 174), width=1)
+        da.rectangle([30, 30, 1506, 354], outline=(142, 118, 82), width=1)
+
+        # Minimalist gold compass-rose & double coastal wave emblem on the left
+        ecx, ecy = 172, 192
+        da.ellipse([ecx - 72, ecy - 72, ecx + 72, ecy + 72], outline=(218, 190, 136), width=3)
+        da.ellipse([ecx - 58, ecy - 58, ecx + 58, ecy + 58], outline=(156, 132, 92), width=1)
+        # 4-point nautical compass star
+        star_pts = [
+            (ecx, ecy - 50), (ecx + 11, ecy - 11), (ecx + 50, ecy),
+            (ecx + 11, ecy + 11), (ecx, ecy + 50), (ecx - 11, ecy + 11),
+            (ecx - 50, ecy), (ecx - 11, ecy - 11),
+        ]
+        da.polygon(star_pts, fill=(224, 196, 140))
+        da.ellipse([ecx - 7, ecy - 7, ecx + 7, ecy + 7], fill=(40, 32, 26))
+        # Subtle turquoise-gold wave underline under compass
+        for wy_off, wcol in ((78, (112, 188, 192)), (88, (206, 178, 126))):
+            wpts = [(ecx - 64 + i * 8, ecy + wy_off + math.sin(i * 0.78) * 5.0) for i in range(17)]
+            da.line(wpts, fill=wcol, width=3)
+
+        # Vertical gold divider rule
+        da.line([(292, 82), (292, 302)], fill=(182, 154, 108), width=2)
+
+        t_coastal = sign_title or "AZURE SAIL"
+        s_coastal = sign_subtitle or "WATERFRONT PAVILION  •  CAFE"
+        f_az_big = _load_font(118, bold=True)
+        f_az_sub = _load_font(38, bold=False)
+        da.text((902, 146), t_coastal, fill=(18, 14, 11), font=f_az_big, anchor="mm")
+        da.text((900, 144), t_coastal, fill=(246, 241, 230), font=f_az_big, anchor="mm")
+        da.text((901, 266), s_coastal, fill=(18, 14, 11), font=f_az_sub, anchor="mm")
+        da.text((900, 264), s_coastal, fill=(218, 192, 140), font=f_az_sub, anchor="mm")
+        az.save(az_path)
+        out["sign_azure_sail"] = az_path
+
+    # 6. Twilight Japanese Lantern Alley Graphics (`sign_kurogane_ramen.png`, `noren_kurogane.png`, `lantern_kanji.png`)
+    if want_twilight:
+        krng = random.Random(309)
+
+        # 6a. Kurogane Ramen Wooden/Enamel Shop Signboard (1536x384)
+        kr_path = os.path.join(out_dir, "sign_kurogane_ramen.png")
+        kw, kh = 192, 48
+        wood_lo = Image.new("RGB", (kw, kh))
+        wpix = wood_lo.load()
+        for y in range(kh):
+            ny = abs((y + 0.5) / kh - 0.5) * 2.0
+            row_var = krng.uniform(-0.06, 0.06)
+            for x in range(kw):
+                nx = abs((x + 0.5) / kw - 0.5) * 2.0
+                edge = max(0.0, max(nx, ny) - 0.74) / 0.26
+                vig = max(0.68, 1.0 - 0.24 * (edge ** 1.6))
+                k = vig * (1.0 + row_var + krng.uniform(-0.025, 0.025))
+                wpix[x, y] = (
+                    max(0, min(255, int(round(26 * k)))),
+                    max(0, min(255, int(round(21 * k)))),
+                    max(0, min(255, int(round(19 * k)))),
+                )
+        kr = wood_lo.filter(ImageFilter.GaussianBlur(radius=0.9)).resize((1536, 384), Image.BICUBIC)
+        # Subtle charred-wood grain lines
+        wtile = Image.new("RGB", (128, 64))
+        wtp = wtile.load()
+        for ty in range(64):
+            gv = krng.randint(-4, 4)
+            for tx in range(128):
+                dv = gv + krng.randint(-2, 2)
+                wtp[tx, ty] = (max(0, 26 + dv), max(0, 21 + dv), max(0, 19 + dv))
+        wgrain = Image.new("RGB", (1536, 384))
+        for gy in range(0, 384, 64):
+            for gx in range(0, 1536, 128):
+                wgrain.paste(wtile, (gx, gy))
+        kr = Image.blend(kr, wgrain, 0.20)
+        dk = ImageDraw.Draw(kr)
+        # Warm cream outer border + rich vermilion inner rule
+        dk.rectangle([18, 18, 1518, 366], outline=(236, 224, 198), width=5)
+        dk.rectangle([30, 30, 1506, 354], outline=(196, 56, 38), width=3)
+        # Geometric crimson Japanese kamon / hanko emblem on the left
+        hcx, hcy = 166, 192
+        dk.ellipse([hcx - 74, hcy - 74, hcx + 74, hcy + 74], fill=(184, 42, 30), outline=(238, 224, 196), width=4)
+        dk.ellipse([hcx - 54, hcy - 54, hcx + 54, hcy + 54], outline=(242, 230, 206), width=3)
+        # Stylized ramen bowl + rising steam arcs inside emblem
+        dk.chord([hcx - 38, hcy - 4, hcx + 38, hcy + 42], start=0, end=180, fill=(242, 230, 206))
+        dk.line([(hcx - 42, hcy + 16), (hcx + 42, hcy + 16)], fill=(242, 230, 206), width=4)
+        dk.line([(hcx - 28, hcy + 4), (hcx + 36, hcy - 14)], fill=(242, 230, 206), width=4)
+        dk.line([(hcx - 26, hcy - 4), (hcx + 36, hcy - 24)], fill=(242, 230, 206), width=3)
+        for sx_off in (-16, 0, 16):
+            spts = [(hcx + sx_off + math.sin(i * 1.1) * 4, hcy - 18 - i * 8) for i in range(4)]
+            dk.line(spts, fill=(242, 230, 206), width=3)
+
+        t_ramen = sign_title or "KUROGANE RAMEN"
+        s_ramen = sign_subtitle or "NOODLES  •  IZAKAYA  •  OPEN LATE"
+        f_kr_big = _load_font(104, bold=True)
+        f_kr_sub = _load_font(40, bold=False)
+        dk.text((884, 148), t_ramen, fill=(10, 8, 7), font=f_kr_big, anchor="mm")
+        dk.text((882, 145), t_ramen, fill=(246, 236, 212), font=f_kr_big, anchor="mm")
+        dk.text((883, 272), s_ramen, fill=(10, 8, 7), font=f_kr_sub, anchor="mm")
+        dk.text((882, 270), s_ramen, fill=(232, 194, 126), font=f_kr_sub, anchor="mm")
+        kr.save(kr_path)
+        out["sign_kurogane_ramen"] = kr_path
+
+        # 6b. Deep Indigo Woven Cotton Shop Curtain (`noren_kurogane.png`, 1024x640)
+        nr_path = os.path.join(out_dir, "noren_kurogane.png")
+        nr = Image.new("RGB", (1024, 640), (19, 32, 58))
+        # Fine woven indigo cotton/linen cross-hatch texture
+        ntile = Image.new("RGB", (64, 64))
+        ntp = ntile.load()
+        for ty in range(64):
+            weft = 3 if (ty % 2 == 0) else -3
+            for tx in range(64):
+                warp = 3 if (tx % 2 == 0) else -3
+                dv = weft + warp + krng.randint(-4, 4)
+                ntp[tx, ty] = (
+                    max(0, min(255, 19 + dv)),
+                    max(0, min(255, 32 + dv)),
+                    max(0, min(255, 58 + dv)),
+                )
+        ngrain = Image.new("RGB", (1024, 640))
+        for gy in range(0, 640, 64):
+            for gx in range(0, 1024, 64):
+                ngrain.paste(ntile, (gx, gy))
+        nr = Image.blend(nr, ngrain, 0.45)
+        dn = ImageDraw.Draw(nr)
+        # Subtle top rod hem & bottom border stripes in natural off-white dye
+        dn.rectangle([0, 0, 1024, 42], fill=(14, 24, 44))
+        dn.line([(0, 44), (1024, 44)], fill=(228, 224, 212), width=3)
+        dn.line([(0, 594), (1024, 594)], fill=(228, 224, 212), width=4)
+        dn.line([(0, 608), (1024, 608)], fill=(196, 192, 182), width=2)
+        # Central crisp white Japanese circular kamon crest (iron-mountain geometric emblem + flanking diamond marks)
+        ncx, ncy = 512, 318
+        dn.ellipse([ncx - 146, ncy - 146, ncx + 146, ncy + 146], outline=(238, 234, 222), width=14)
+        dn.ellipse([ncx - 118, ncy - 118, ncx + 118, ncy + 118], outline=(238, 234, 222), width=4)
+        # Bold geometric inner kamon (3 stacked stylized peaks / horizontal iron-bar strokes)
+        dn.polygon([(ncx, ncy - 86), (ncx + 86, ncy + 18), (ncx - 86, ncy + 18)], fill=(238, 234, 222))
+        dn.polygon([(ncx, ncy - 34), (ncx + 54, ncy + 26), (ncx - 54, ncy + 26)], fill=(19, 32, 58))
+        dn.rectangle([ncx - 74, ncy + 38, ncx + 74, ncy + 58], fill=(238, 234, 222))
+        dn.rectangle([ncx - 48, ncy + 72, ncx + 48, ncy + 88], fill=(238, 234, 222))
+        # Flanking panel minimalist vertical brushstroke diamond crests (cleanly centered on left/right panels)
+        for fx in (172, 852):
+            dn.ellipse([fx - 56, ncy - 56, fx + 56, ncy + 56], outline=(228, 224, 212), width=6)
+            dn.polygon([(fx, ncy - 30), (fx + 30, ncy), (fx, ncy + 30), (fx - 30, ncy)], outline=(228, 224, 212), width=5)
+            dn.ellipse([fx - 9, ncy - 9, fx + 9, ncy + 9], fill=(228, 224, 212))
+        nr = nr.filter(ImageFilter.GaussianBlur(radius=0.4))
+        nr.save(nr_path)
+        out["noren_kurogane"] = nr_path
+
+        # 6c. Traditional Washi Paper Lantern Texture (`lantern_kanji.png`, 512x512)
+        lk_path = os.path.join(out_dir, "lantern_kanji.png")
+        lk = Image.new("RGB", (512, 512), (244, 226, 188))
+        # Organic washi paper fiber mottling
+        wlo = Image.new("RGB", (64, 64))
+        wlp = wlo.load()
+        for y in range(64):
+            for x in range(64):
+                dv = krng.randint(-10, 10)
+                wlp[x, y] = (max(0, min(255, 244 + dv)), max(0, min(255, 226 + dv)), max(0, min(255, 188 + dv)))
+        lk = wlo.filter(ImageFilter.GaussianBlur(radius=1.2)).resize((512, 512), Image.BICUBIC)
+        dlk = ImageDraw.Draw(lk)
+        # Subtle horizontal bamboo rib lines across the lantern body
+        for ry in range(32, 496, 40):
+            dlk.line([(0, ry), (512, ry)], fill=(182, 152, 114), width=3)
+            dlk.line([(0, ry + 2), (512, ry + 2)], fill=(252, 240, 212), width=1)
+        # Vermilion top/bottom trim bands
+        dlk.rectangle([0, 0, 512, 28], fill=(168, 38, 28))
+        dlk.rectangle([0, 484, 512, 512], fill=(168, 38, 28))
+        # Crisp bold sumi-ink geometric brush emblem repeated cleanly at X=128 & X=384 (visible from front & back!)
+        for bx in (128, 384):
+            # Bold vertical calligraphy-style brush emblem + crimson hanko stamp
+            dlk.rectangle([bx - 42, 116, bx + 42, 134], fill=(24, 20, 18))
+            dlk.rectangle([bx - 10, 96, bx + 10, 326], fill=(24, 20, 18))
+            dlk.rectangle([bx - 52, 178, bx + 52, 198], fill=(24, 20, 18))
+            dlk.rectangle([bx - 44, 178, bx - 28, 274], fill=(24, 20, 18))
+            dlk.rectangle([bx + 28, 178, bx + 44, 274], fill=(24, 20, 18))
+            dlk.rectangle([bx - 44, 258, bx + 44, 274], fill=(24, 20, 18))
+            dlk.rectangle([bx - 58, 314, bx + 58, 332], fill=(24, 20, 18))
+            # Small crimson hanko stamp below brush strokes
+            dlk.rectangle([bx - 22, 360, bx + 22, 404], fill=(186, 40, 28))
+            dlk.rectangle([bx - 14, 368, bx + 14, 396], outline=(244, 226, 188), width=3)
+            dlk.line([(bx, 368), (bx, 396)], fill=(244, 226, 188), width=2)
+        lk.save(lk_path)
+        out["lantern_kanji"] = lk_path
+
+    if want_coastal:
+        out["sign_biome"] = out["sign_azure_sail"]
+    elif want_twilight:
+        out["sign_biome"] = out["sign_kurogane_ramen"]
+    else:
+        out["sign_biome"] = out["sign_storefront"]
+
     return out
 
 
@@ -756,6 +1160,22 @@ def build_v4_material(
     if overrides:
         cfg.update(overrides)
 
+    # Delegate emissive lantern / shoji roles cleanly to their specialized backlit washi builders!
+    if cfg.get("lantern_color"):
+        return build_emissive_lantern_material(
+            mat_name=mat_name,
+            color=tuple(cfg["lantern_color"]),
+            strength=float(cfg.get("lantern_strength", 5.2)),
+            style_mode=style_mode,
+        )
+    if cfg.get("shoji_color"):
+        return build_shoji_screen_material(
+            mat_name=mat_name,
+            color=tuple(cfg["shoji_color"]),
+            strength=float(cfg.get("shoji_strength", 2.0)),
+            style_mode=style_mode,
+        )
+
     tile_studs = max(0.5, float(cfg.get("tile_studs", 7.0)))
     tint = tuple(float(c) for c in (cfg.get("tint") or (1.0, 1.0, 1.0))[:3])
     rough_mul = float(cfg.get("rough_mul", 1.0))
@@ -768,7 +1188,11 @@ def build_v4_material(
     sheen_w = float(cfg.get("sheen", 0.0))
     sheen_rough = float(cfg.get("sheen_roughness", 0.62))
     spec_ior_lvl = cfg.get("specular_ior_level")
+    coat_w = float(cfg.get("coat_weight", 0.0))
+    coat_r = float(cfg.get("coat_roughness", 0.18))
     canvas_weave_bump = float(cfg.get("canvas_weave_bump", 0.0))
+    sand_ripple_bump = float(cfg.get("sand_ripple_bump", 0.0))
+    sand_sparkle = float(cfg.get("sand_sparkle", 0.0))
     micro_bump = float(cfg.get("micro_bump", 0.0))
     rough_var = float(cfg.get("rough_var", 0.0))
     splash_damp = float(cfg.get("splash_damp", 0.0))
@@ -780,6 +1204,8 @@ def build_v4_material(
         rough_mul = max(0.55, rough_mul * 1.12)
         disp_scale = 0.0
         canvas_weave_bump *= 0.45
+        sand_ripple_bump *= 0.45
+        sand_sparkle *= 0.35
         micro_bump *= 0.45
         rough_var *= 0.50
         splash_damp *= 0.45
@@ -1104,6 +1530,32 @@ def build_v4_material(
             nt.links.new(puddle_mask, bsdf.inputs["Coat Weight"])
         if "Coat Roughness" in bsdf.inputs:
             bsdf.inputs["Coat Roughness"].default_value = 0.012
+    elif coat_w > 0.001:
+        if "Coat Weight" in bsdf.inputs:
+            bsdf.inputs["Coat Weight"].default_value = coat_w
+        if "Coat Roughness" in bsdf.inputs:
+            bsdf.inputs["Coat Roughness"].default_value = coat_r
+
+    # Subtle coastal quartz-sand micro-sparkle roughness glints
+    if sand_sparkle > 0.005:
+        n_spkl = nt.nodes.new("ShaderNodeTexNoise")
+        n_spkl.inputs["Scale"].default_value = 46.0
+        n_spkl.inputs["Detail"].default_value = 3.0
+        n_spkl.inputs["Roughness"].default_value = 0.50
+        nt.links.new(geo.outputs["Position"], n_spkl.inputs["Vector"])
+        mr_spkl = nt.nodes.new("ShaderNodeMapRange")
+        mr_spkl.clamp = True
+        mr_spkl.inputs["From Min"].default_value = 0.72
+        mr_spkl.inputs["From Max"].default_value = 0.84
+        mr_spkl.inputs["To Min"].default_value = 0.0
+        mr_spkl.inputs["To Max"].default_value = sand_sparkle
+        nt.links.new(n_spkl.outputs["Fac"], mr_spkl.inputs["Value"])
+        mix_spkl = nt.nodes.new("ShaderNodeMix")
+        mix_spkl.data_type = "FLOAT"
+        mix_spkl.inputs["B"].default_value = 0.22
+        nt.links.new(mr_spkl.outputs["Result"], mix_spkl.inputs["Factor"])
+        nt.links.new(rough_out, mix_spkl.inputs["A"])
+        rough_out = mix_spkl.outputs["Result"]
 
     nt.links.new(col_out, bsdf.inputs["Base Color"])
     nt.links.new(rough_out, bsdf.inputs["Roughness"])
@@ -1175,6 +1627,24 @@ def build_v4_material(
         if normal_chain is not None:
             nt.links.new(normal_chain, b_weave.inputs["Normal"])
         normal_chain = b_weave.outputs["Normal"]
+
+    if sand_ripple_bump > 0.001:
+        w_sand = nt.nodes.new("ShaderNodeTexWave")
+        w_sand.wave_type = "BANDS"
+        w_sand.bands_direction = "Y"
+        w_sand.wave_profile = "SIN"
+        w_sand.inputs["Scale"].default_value = 1.65
+        w_sand.inputs["Distortion"].default_value = 3.2
+        w_sand.inputs["Detail"].default_value = 3.0
+        nt.links.new(geo.outputs["Position"], w_sand.inputs["Vector"])
+
+        b_sand = nt.nodes.new("ShaderNodeBump")
+        b_sand.inputs["Strength"].default_value = sand_ripple_bump
+        b_sand.inputs["Distance"].default_value = 0.025
+        nt.links.new(w_sand.outputs["Fac"], b_sand.inputs["Height"])
+        if normal_chain is not None:
+            nt.links.new(normal_chain, b_sand.inputs["Normal"])
+        normal_chain = b_sand.outputs["Normal"]
 
     if micro_bump > 0.001:
         n_mb = nt.nodes.new("ShaderNodeTexNoise")
@@ -1311,9 +1781,11 @@ def build_botanical_leaf_material(
     leaf_image_path: str,
     mat_name: str = "v4_botanical_leaves",
     style_mode: str = "cinema_blender",
+    leaf_tint: tuple[float, float, float] | None = None,
 ):
     """Build backlit translucent alpha-cutout foliage shader with per-instance & world-space hue/value
-    variation, subtle leaf cuticle specular sheen, vein micro-bump, and sunlit Translucent BSDF glow."""
+    variation, optional `leaf_tint` recoloring (e.g. Japanese maple crimson or coastal palm green),
+    subtle leaf cuticle specular sheen, vein micro-bump, and sunlit Translucent BSDF glow."""
     import bpy
 
     if mat_name in bpy.data.materials:
@@ -1335,7 +1807,28 @@ def build_botanical_leaf_material(
     geo = nt.nodes.new("ShaderNodeNewGeometry")
     obj_info = nt.nodes.new("ShaderNodeObjectInfo")
 
-    # Per-instance + dual-scale world-space variation (mixes warm sunlit yellow-green tips with deep emerald canopy!)
+    # Optional luminance-preserving recoloring so green leaf sprigs recolor cleanly to crimson maple or palm!
+    base_tex_col = tex.outputs["Color"]
+    if leaf_tint is not None:
+        lt = tuple(float(c) for c in leaf_tint[:3])
+        bw = nt.nodes.new("ShaderNodeRGBToBW")
+        nt.links.new(tex.outputs["Color"], bw.inputs["Color"])
+        mr_lum = nt.nodes.new("ShaderNodeMapRange")
+        mr_lum.clamp = True
+        mr_lum.inputs["From Min"].default_value = 0.05
+        mr_lum.inputs["From Max"].default_value = 0.45
+        mr_lum.inputs["To Min"].default_value = 0.45
+        mr_lum.inputs["To Max"].default_value = 1.35
+        nt.links.new(bw.outputs["Val"], mr_lum.inputs["Value"])
+        mix_lt = nt.nodes.new("ShaderNodeMix")
+        mix_lt.data_type = "RGBA"
+        mix_lt.blend_type = "MULTIPLY"
+        mix_lt.inputs["Factor"].default_value = 1.0
+        mix_lt.inputs[7].default_value = (*lt, 1.0)
+        nt.links.new(mr_lum.outputs["Result"], mix_lt.inputs[6])
+        base_tex_col = mix_lt.outputs[2]
+
+    # Per-instance + dual-scale world-space variation (mixes warm sunlit tips with deeper shaded foliage!)
     n_canopy = nt.nodes.new("ShaderNodeTexNoise")
     n_canopy.inputs["Scale"].default_value = 0.18
     n_canopy.inputs["Detail"].default_value = 3.0
@@ -1378,7 +1871,7 @@ def build_botanical_leaf_material(
     hsv.inputs["Saturation"].default_value = 1.06 if style_mode != "stylized_aaa" else 1.22
     nt.links.new(mr_h.outputs["Result"], hsv.inputs["Hue"])
     nt.links.new(mr_v.outputs["Result"], hsv.inputs["Value"])
-    nt.links.new(tex.outputs["Color"], hsv.inputs["Color"])
+    nt.links.new(base_tex_col, hsv.inputs["Color"])
 
     # Principled BSDF with waxy leaf cuticle specular sheen (Roughness ~0.42) & delicate vein micro-bump
     bsdf = nt.nodes.new("ShaderNodeBsdfPrincipled")
@@ -1435,6 +1928,377 @@ def build_botanical_leaf_material(
 
 
 build_leaf_material = build_botanical_leaf_material
+
+
+def build_coastal_ocean_material(
+    mat_name: str = "v4_coastal_ocean",
+    style_mode: str = "cinema_blender",
+    shoreline_y: float = -24.0,
+):
+    """Build luxury Mediterranean/coastal ocean water shader: world-Y shoreline depth gradient
+    (aquamarine-turquoise shallows -> deep sapphire offshore), multi-scale anisotropic wind waves,
+    IOR=1.333 specular coat glints, and lacy white shoreline seafoam."""
+    import bpy
+
+    if mat_name in bpy.data.materials:
+        return bpy.data.materials[mat_name]
+    mat = bpy.data.materials.new(mat_name)
+    mat.use_nodes = True
+    nt = mat.node_tree
+    bsdf = next(n for n in nt.nodes if n.type == "BSDF_PRINCIPLED")
+
+    geo = nt.nodes.new("ShaderNodeNewGeometry")
+    sep = nt.nodes.new("ShaderNodeSeparateXYZ")
+    nt.links.new(geo.outputs["Position"], sep.inputs["Vector"])
+
+    # Organic shoreline distance |Y - shoreline_y| with subtle horizontal wave-edge wobble
+    sub_y = nt.nodes.new("ShaderNodeMath")
+    sub_y.operation = "SUBTRACT"
+    sub_y.inputs[1].default_value = float(shoreline_y)
+    nt.links.new(sep.outputs["Y"], sub_y.inputs[0])
+
+    abs_y = nt.nodes.new("ShaderNodeMath")
+    abs_y.operation = "ABSOLUTE"
+    nt.links.new(sub_y.outputs["Value"], abs_y.inputs[0])
+
+    n_edge = nt.nodes.new("ShaderNodeTexNoise")
+    n_edge.inputs["Scale"].default_value = 0.065
+    n_edge.inputs["Detail"].default_value = 4.0
+    n_edge.inputs["Roughness"].default_value = 0.55
+    nt.links.new(geo.outputs["Position"], n_edge.inputs["Vector"])
+
+    mr_wob = nt.nodes.new("ShaderNodeMapRange")
+    mr_wob.clamp = True
+    mr_wob.inputs["From Min"].default_value = 0.25
+    mr_wob.inputs["From Max"].default_value = 0.75
+    mr_wob.inputs["To Min"].default_value = -2.2
+    mr_wob.inputs["To Max"].default_value = 2.2
+    nt.links.new(n_edge.outputs["Fac"], mr_wob.inputs["Value"])
+
+    dist_sh = nt.nodes.new("ShaderNodeMath")
+    dist_sh.operation = "ADD"
+    nt.links.new(abs_y.outputs["Value"], dist_sh.inputs[0])
+    nt.links.new(mr_wob.outputs["Result"], dist_sh.inputs[1])
+
+    # Depth gradient 0..55 studs: shallow aquamarine-turquoise -> Mediterranean teal -> deep offshore sapphire
+    mr_depth = nt.nodes.new("ShaderNodeMapRange")
+    mr_depth.clamp = True
+    mr_depth.inputs["From Min"].default_value = 0.0
+    mr_depth.inputs["From Max"].default_value = 55.0
+    mr_depth.inputs["To Min"].default_value = 0.0
+    mr_depth.inputs["To Max"].default_value = 1.0
+    nt.links.new(dist_sh.outputs["Value"], mr_depth.inputs["Value"])
+
+    ramp_w = nt.nodes.new("ShaderNodeValToRGB")
+    ramp_w.color_ramp.interpolation = "EASE"
+    ramp_w.color_ramp.elements[0].position = 0.0
+    ramp_w.color_ramp.elements[0].color = (0.035, 0.56, 0.58, 1.0)
+    ramp_w.color_ramp.elements[1].position = 1.0
+    ramp_w.color_ramp.elements[1].color = (0.004, 0.065, 0.22, 1.0)
+    e1 = ramp_w.color_ramp.elements.new(0.22)
+    e1.color = (0.012, 0.30, 0.45, 1.0)
+    e2 = ramp_w.color_ramp.elements.new(0.55)
+    e2.color = (0.007, 0.14, 0.33, 1.0)
+    nt.links.new(mr_depth.outputs["Result"], ramp_w.inputs["Fac"])
+
+    # Subtle lacy white shoreline seafoam near the beach edge (dist < ~5.8 studs)
+    mr_fband = nt.nodes.new("ShaderNodeMapRange")
+    mr_fband.clamp = True
+    mr_fband.inputs["From Min"].default_value = 0.0
+    mr_fband.inputs["From Max"].default_value = 5.8
+    mr_fband.inputs["To Min"].default_value = 1.0
+    mr_fband.inputs["To Max"].default_value = 0.0
+    nt.links.new(dist_sh.outputs["Value"], mr_fband.inputs["Value"])
+
+    n_foam = nt.nodes.new("ShaderNodeTexNoise")
+    n_foam.inputs["Scale"].default_value = 0.85
+    n_foam.inputs["Detail"].default_value = 6.0
+    n_foam.inputs["Roughness"].default_value = 0.68
+    if "Distortion" in n_foam.inputs:
+        n_foam.inputs["Distortion"].default_value = 0.42
+    nt.links.new(geo.outputs["Position"], n_foam.inputs["Vector"])
+
+    mr_flace = nt.nodes.new("ShaderNodeMapRange")
+    mr_flace.clamp = True
+    mr_flace.inputs["From Min"].default_value = 0.48
+    mr_flace.inputs["From Max"].default_value = 0.66
+    mr_flace.inputs["To Min"].default_value = 0.0
+    mr_flace.inputs["To Max"].default_value = 0.85
+    nt.links.new(n_foam.outputs["Fac"], mr_flace.inputs["Value"])
+
+    foam_mask = nt.nodes.new("ShaderNodeMath")
+    foam_mask.operation = "MULTIPLY"
+    foam_mask.use_clamp = True
+    nt.links.new(mr_fband.outputs["Result"], foam_mask.inputs[0])
+    nt.links.new(mr_flace.outputs["Result"], foam_mask.inputs[1])
+
+    mix_col = nt.nodes.new("ShaderNodeMix")
+    mix_col.data_type = "RGBA"
+    mix_col.inputs[7].default_value = (0.93, 0.96, 0.98, 1.0)
+    nt.links.new(foam_mask.outputs["Value"], mix_col.inputs["Factor"])
+    nt.links.new(ramp_w.outputs["Color"], mix_col.inputs[6])
+    nt.links.new(mix_col.outputs[2], bsdf.inputs["Base Color"])
+
+    # Balanced grazing Fresnel & low Coat Weight (<= 0.12) so turquoise/sapphire body color reads richly at horizon angles
+    base_rough = 0.065 if style_mode != "stylized_aaa" else 0.095
+    mix_r = nt.nodes.new("ShaderNodeMix")
+    mix_r.data_type = "FLOAT"
+    mix_r.inputs["A"].default_value = base_rough
+    mix_r.inputs["B"].default_value = 0.54
+    nt.links.new(foam_mask.outputs["Value"], mix_r.inputs["Factor"])
+    nt.links.new(mix_r.outputs["Result"], bsdf.inputs["Roughness"])
+
+    if "IOR" in bsdf.inputs:
+        bsdf.inputs["IOR"].default_value = 1.24
+    if "Specular IOR Level" in bsdf.inputs:
+        bsdf.inputs["Specular IOR Level"].default_value = 0.38
+    if "Specular Tint" in bsdf.inputs and getattr(bsdf.inputs["Specular Tint"], "type", "") == "RGBA":
+        bsdf.inputs["Specular Tint"].default_value = (0.86, 0.96, 1.0, 1.0)
+    if "Coat Weight" in bsdf.inputs:
+        inv_f = nt.nodes.new("ShaderNodeMath")
+        inv_f.operation = "SUBTRACT"
+        inv_f.use_clamp = True
+        inv_f.inputs[0].default_value = 1.0
+        nt.links.new(foam_mask.outputs["Value"], inv_f.inputs[1])
+        mul_c = nt.nodes.new("ShaderNodeMath")
+        mul_c.operation = "MULTIPLY"
+        mul_c.inputs[1].default_value = 0.12
+        nt.links.new(inv_f.outputs["Value"], mul_c.inputs[0])
+        nt.links.new(mul_c.outputs["Value"], bsdf.inputs["Coat Weight"])
+    if "Coat Roughness" in bsdf.inputs:
+        bsdf.inputs["Coat Roughness"].default_value = 0.035
+
+    # 3-scale wave normal bump (swell + medium chop + fine wind ripples) linked to BOTH Normal & Coat Normal!
+    mp_sw = nt.nodes.new("ShaderNodeMapping")
+    mp_sw.inputs["Scale"].default_value = (0.055, 0.24, 0.08)
+    nt.links.new(geo.outputs["Position"], mp_sw.inputs["Vector"])
+
+    n_sw = nt.nodes.new("ShaderNodeTexNoise")
+    n_sw.inputs["Scale"].default_value = 1.65
+    n_sw.inputs["Detail"].default_value = 4.0
+    n_sw.inputs["Roughness"].default_value = 0.52
+    if "Distortion" in n_sw.inputs:
+        n_sw.inputs["Distortion"].default_value = 0.28
+    nt.links.new(mp_sw.outputs["Vector"], n_sw.inputs["Vector"])
+
+    b_sw = nt.nodes.new("ShaderNodeBump")
+    b_sw.inputs["Strength"].default_value = 0.52 if style_mode != "stylized_aaa" else 0.30
+    b_sw.inputs["Distance"].default_value = 0.24
+    nt.links.new(n_sw.outputs["Fac"], b_sw.inputs["Height"])
+
+    n_med = nt.nodes.new("ShaderNodeTexNoise")
+    n_med.inputs["Scale"].default_value = 0.45
+    n_med.inputs["Detail"].default_value = 5.0
+    n_med.inputs["Roughness"].default_value = 0.56
+    nt.links.new(geo.outputs["Position"], n_med.inputs["Vector"])
+
+    b_med = nt.nodes.new("ShaderNodeBump")
+    b_med.inputs["Strength"].default_value = 0.48 if style_mode != "stylized_aaa" else 0.26
+    b_med.inputs["Distance"].default_value = 0.09
+    nt.links.new(n_med.outputs["Fac"], b_med.inputs["Height"])
+    nt.links.new(b_sw.outputs["Normal"], b_med.inputs["Normal"])
+
+    n_rip = nt.nodes.new("ShaderNodeTexNoise")
+    n_rip.inputs["Scale"].default_value = 1.65
+    n_rip.inputs["Detail"].default_value = 6.0
+    n_rip.inputs["Roughness"].default_value = 0.60
+    nt.links.new(geo.outputs["Position"], n_rip.inputs["Vector"])
+
+    b_rip = nt.nodes.new("ShaderNodeBump")
+    b_rip.inputs["Strength"].default_value = 0.32 if style_mode != "stylized_aaa" else 0.16
+    b_rip.inputs["Distance"].default_value = 0.03
+    nt.links.new(n_rip.outputs["Fac"], b_rip.inputs["Height"])
+    nt.links.new(b_med.outputs["Normal"], b_rip.inputs["Normal"])
+    nt.links.new(b_rip.outputs["Normal"], bsdf.inputs["Normal"])
+    if "Coat Normal" in bsdf.inputs:
+        nt.links.new(b_rip.outputs["Normal"], bsdf.inputs["Coat Normal"])
+    return mat
+
+
+def build_emissive_lantern_material(
+    mat_name: str = "v4_lantern_warm",
+    color=(1.0, 0.74, 0.36),
+    strength: float = 5.2,
+    image_path: str | None = None,
+    style_mode: str = "cinema_blender",
+):
+    """Build glowing Japanese washi paper lantern (`chochin`) shader with subtle horizontal bamboo-rib
+    structure, fibrous paper mottling, optional kanji texture, and warm non-blown-out internal core glow."""
+    import bpy
+
+    if mat_name in bpy.data.materials:
+        return bpy.data.materials[mat_name]
+    mat = bpy.data.materials.new(mat_name)
+    mat.use_nodes = True
+    nt = mat.node_tree
+    bsdf = next(n for n in nt.nodes if n.type == "BSDF_PRINCIPLED")
+
+    tc = nt.nodes.new("ShaderNodeTexCoord")
+    sep_g = nt.nodes.new("ShaderNodeSeparateXYZ")
+    nt.links.new(tc.outputs["Generated"], sep_g.inputs["Vector"])
+
+    # Warm internal candle core falloff (stronger in center Z=0.5, richer/darker near top & bottom caps!)
+    sub_c = nt.nodes.new("ShaderNodeMath")
+    sub_c.operation = "SUBTRACT"
+    sub_c.inputs[1].default_value = 0.5
+    nt.links.new(sep_g.outputs["Z"], sub_c.inputs[0])
+
+    abs_c = nt.nodes.new("ShaderNodeMath")
+    abs_c.operation = "ABSOLUTE"
+    nt.links.new(sub_c.outputs["Value"], abs_c.inputs[0])
+
+    mr_core = nt.nodes.new("ShaderNodeMapRange")
+    mr_core.clamp = True
+    mr_core.inputs["From Min"].default_value = 0.0
+    mr_core.inputs["From Max"].default_value = 0.5
+    mr_core.inputs["To Min"].default_value = 1.0
+    mr_core.inputs["To Max"].default_value = 0.42
+    nt.links.new(abs_c.outputs["Value"], mr_core.inputs["Value"])
+
+    # Horizontal bamboo rib rings along Generated Z
+    w_rib = nt.nodes.new("ShaderNodeTexWave")
+    w_rib.wave_type = "BANDS"
+    w_rib.bands_direction = "Z"
+    w_rib.wave_profile = "SIN"
+    w_rib.inputs["Scale"].default_value = 5.5
+    w_rib.inputs["Distortion"].default_value = 0.08
+    nt.links.new(tc.outputs["Generated"], w_rib.inputs["Vector"])
+
+    mr_rib = nt.nodes.new("ShaderNodeMapRange")
+    mr_rib.clamp = True
+    mr_rib.inputs["From Min"].default_value = 0.0
+    mr_rib.inputs["From Max"].default_value = 0.16
+    mr_rib.inputs["To Min"].default_value = 0.48
+    mr_rib.inputs["To Max"].default_value = 1.0
+    nt.links.new(w_rib.outputs["Fac"], mr_rib.inputs["Value"])
+
+    # Organic washi paper fiber mottling
+    n_washi = nt.nodes.new("ShaderNodeTexNoise")
+    n_washi.inputs["Scale"].default_value = 24.0
+    n_washi.inputs["Detail"].default_value = 5.0
+    n_washi.inputs["Roughness"].default_value = 0.65
+    nt.links.new(tc.outputs["Object"], n_washi.inputs["Vector"])
+
+    mr_washi = nt.nodes.new("ShaderNodeMapRange")
+    mr_washi.clamp = True
+    mr_washi.inputs["From Min"].default_value = 0.25
+    mr_washi.inputs["From Max"].default_value = 0.75
+    mr_washi.inputs["To Min"].default_value = 0.86
+    mr_washi.inputs["To Max"].default_value = 1.08
+    nt.links.new(n_washi.outputs["Fac"], mr_washi.inputs["Value"])
+
+    # Combine core glow * ribs * washi fiber
+    mul_cr = nt.nodes.new("ShaderNodeMath")
+    mul_cr.operation = "MULTIPLY"
+    nt.links.new(mr_core.outputs["Result"], mul_cr.inputs[0])
+    nt.links.new(mr_rib.outputs["Result"], mul_cr.inputs[1])
+
+    mul_all = nt.nodes.new("ShaderNodeMath")
+    mul_all.operation = "MULTIPLY"
+    nt.links.new(mul_cr.outputs["Value"], mul_all.inputs[0])
+    nt.links.new(mr_washi.outputs["Result"], mul_all.inputs[1])
+
+    # Base lantern color (optionally modulated by `lantern_kanji.png`)
+    col_node = nt.nodes.new("ShaderNodeRGB")
+    col_node.outputs[0].default_value = (*tuple(float(c) for c in color[:3]), 1.0)
+    col_out = col_node.outputs[0]
+
+    if image_path and os.path.isfile(image_path):
+        t_lk = nt.nodes.new("ShaderNodeTexImage")
+        t_lk.image = bpy.data.images.load(image_path, check_existing=True)
+        mix_lk = nt.nodes.new("ShaderNodeMix")
+        mix_lk.data_type = "RGBA"
+        mix_lk.blend_type = "MULTIPLY"
+        mix_lk.inputs["Factor"].default_value = 0.92
+        nt.links.new(col_out, mix_lk.inputs[6])
+        nt.links.new(t_lk.outputs["Color"], mix_lk.inputs[7])
+        col_out = mix_lk.outputs[2]
+
+    mix_shade = nt.nodes.new("ShaderNodeMix")
+    mix_shade.data_type = "RGBA"
+    mix_shade.blend_type = "MULTIPLY"
+    mix_shade.inputs["Factor"].default_value = 1.0
+    nt.links.new(col_out, mix_shade.inputs[6])
+    nt.links.new(mul_all.outputs["Value"], mix_shade.inputs[7])
+    final_col = mix_shade.outputs[2]
+
+    nt.links.new(final_col, bsdf.inputs["Base Color"])
+    bsdf.inputs["Roughness"].default_value = 0.82
+    if "Emission Color" in bsdf.inputs:
+        nt.links.new(final_col, bsdf.inputs["Emission Color"])
+    if "Emission Strength" in bsdf.inputs:
+        mul_es = nt.nodes.new("ShaderNodeMath")
+        mul_es.operation = "MULTIPLY"
+        mul_es.inputs[1].default_value = float(strength) * (0.85 if style_mode == "stylized_aaa" else 1.0)
+        nt.links.new(mul_all.outputs["Value"], mul_es.inputs[0])
+        nt.links.new(mul_es.outputs["Value"], bsdf.inputs["Emission Strength"])
+
+    # Subtle bamboo-rib + paper relief bump
+    b_rib = nt.nodes.new("ShaderNodeBump")
+    b_rib.inputs["Strength"].default_value = 0.14
+    b_rib.inputs["Distance"].default_value = 0.012
+    nt.links.new(w_rib.outputs["Fac"], b_rib.inputs["Height"])
+    nt.links.new(b_rib.outputs["Normal"], bsdf.inputs["Normal"])
+    return mat
+
+
+def build_shoji_screen_material(
+    mat_name: str = "v4_shoji_screen_warm",
+    color=(1.0, 0.76, 0.44),
+    strength: float = 2.0,
+    style_mode: str = "cinema_blender",
+):
+    """Build warm backlit translucent rice-paper shoji window glow material (soft warm interior amber)."""
+    import bpy
+
+    if mat_name in bpy.data.materials:
+        return bpy.data.materials[mat_name]
+    mat = bpy.data.materials.new(mat_name)
+    mat.use_nodes = True
+    nt = mat.node_tree
+    bsdf = next(n for n in nt.nodes if n.type == "BSDF_PRINCIPLED")
+
+    geo = nt.nodes.new("ShaderNodeNewGeometry")
+    n_p = nt.nodes.new("ShaderNodeTexNoise")
+    n_p.inputs["Scale"].default_value = 3.5
+    n_p.inputs["Detail"].default_value = 5.0
+    n_p.inputs["Roughness"].default_value = 0.62
+    nt.links.new(geo.outputs["Position"], n_p.inputs["Vector"])
+
+    mr_p = nt.nodes.new("ShaderNodeMapRange")
+    mr_p.clamp = True
+    mr_p.inputs["From Min"].default_value = 0.25
+    mr_p.inputs["From Max"].default_value = 0.75
+    mr_p.inputs["To Min"].default_value = 0.80
+    mr_p.inputs["To Max"].default_value = 1.12
+    nt.links.new(n_p.outputs["Fac"], mr_p.inputs["Value"])
+
+    rgb = nt.nodes.new("ShaderNodeRGB")
+    rgb.outputs[0].default_value = (*tuple(float(c) for c in color[:3]), 1.0)
+    mix_c = nt.nodes.new("ShaderNodeMix")
+    mix_c.data_type = "RGBA"
+    mix_c.blend_type = "MULTIPLY"
+    mix_c.inputs["Factor"].default_value = 1.0
+    nt.links.new(rgb.outputs[0], mix_c.inputs[6])
+    nt.links.new(mr_p.outputs["Result"], mix_c.inputs[7])
+
+    nt.links.new(mix_c.outputs[2], bsdf.inputs["Base Color"])
+    bsdf.inputs["Roughness"].default_value = 0.84
+    if "Emission Color" in bsdf.inputs:
+        nt.links.new(mix_c.outputs[2], bsdf.inputs["Emission Color"])
+    if "Emission Strength" in bsdf.inputs:
+        mul_s = nt.nodes.new("ShaderNodeMath")
+        mul_s.operation = "MULTIPLY"
+        mul_s.inputs[1].default_value = float(strength)
+        nt.links.new(mr_p.outputs["Result"], mul_s.inputs[0])
+        nt.links.new(mul_s.outputs["Value"], bsdf.inputs["Emission Strength"])
+
+    b_p = nt.nodes.new("ShaderNodeBump")
+    b_p.inputs["Strength"].default_value = 0.04
+    b_p.inputs["Distance"].default_value = 0.005
+    nt.links.new(n_p.outputs["Fac"], b_p.inputs["Height"])
+    nt.links.new(b_p.outputs["Normal"], bsdf.inputs["Normal"])
+    return mat
 
 
 def build_emissive_filament_material(mat_name: str = "v4_edison_warm", color=(1.0, 0.72, 0.34), strength: float = 18.0):

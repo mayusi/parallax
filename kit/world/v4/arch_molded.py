@@ -152,6 +152,31 @@ class _BMGroup:
         except ValueError:
             pass
 
+    def lathe_z(self, cx: float, cy: float, profile_rz: list[tuple[float, float]], segs: int = 14):
+        """Revolve a list of (radius, z) profile points around vertical axis (cx, cy)."""
+        if len(profile_rz) < 2:
+            return
+        rings = []
+        for r, z in profile_rz:
+            rr = max(1e-4, float(r))
+            ring = []
+            for s in range(segs):
+                a = 2.0 * math.pi * (s / segs)
+                ring.append(self.bm.verts.new((cx + rr * math.cos(a), cy + rr * math.sin(a), float(z))))
+            rings.append(ring)
+        for r0, r1 in zip(rings[:-1], rings[1:]):
+            for s in range(segs):
+                sn = (s + 1) % segs
+                try:
+                    self.bm.faces.new((r0[s], r0[sn], r1[sn], r1[s]))
+                except ValueError:
+                    pass
+        try:
+            self.bm.faces.new(list(reversed(rings[0])))
+            self.bm.faces.new(rings[-1])
+        except ValueError:
+            pass
+
     def finalize(self, collection, parent_empty=None):
         import bmesh
         import bpy
@@ -995,3 +1020,1050 @@ def add_catenary_string_lights(
     ow = gw.finalize(collection)
     ob = gb.finalize(collection)
     return [o for o in (ow, ob, *light_objs) if o is not None]
+
+
+def _pick_mat(mats: dict[str, Any] | None, *keys: str):
+    """Return the first non-None material in `mats` matching any candidate key."""
+    if not mats:
+        return None
+    for k in keys:
+        if k in mats and mats[k] is not None:
+            return mats[k]
+    return None
+
+
+def _build_curved_slab_mesh(
+    bm,
+    xs: list[float],
+    ys: list[float],
+    z_bot_fn,
+    z_top_fn,
+):
+    """Build a watertight 3D curved slab solid across an (xs x ys) grid."""
+    nx, ny = len(xs), len(ys)
+    top_grid = []
+    bot_grid = []
+    for iy, y in enumerate(ys):
+        ty = iy / max(1, ny - 1)
+        t_row, b_row = [], []
+        for ix, x in enumerate(xs):
+            tx = ix / max(1, nx - 1)
+            t_row.append(bm.verts.new((x, y, float(z_top_fn(tx, ty)))))
+            b_row.append(bm.verts.new((x, y, float(z_bot_fn(tx, ty)))))
+        top_grid.append(t_row)
+        bot_grid.append(b_row)
+
+    for iy in range(ny - 1):
+        for ix in range(nx - 1):
+            try:
+                bm.faces.new((top_grid[iy][ix], top_grid[iy][ix + 1], top_grid[iy + 1][ix + 1], top_grid[iy + 1][ix]))
+                bm.faces.new((bot_grid[iy][ix], bot_grid[iy + 1][ix], bot_grid[iy + 1][ix + 1], bot_grid[iy][ix + 1]))
+            except ValueError:
+                pass
+    # Perimeter rim walls closing the solid cleanly
+    for ix in range(nx - 1):
+        try:
+            bm.faces.new((bot_grid[0][ix], bot_grid[0][ix + 1], top_grid[0][ix + 1], top_grid[0][ix]))
+            bm.faces.new((bot_grid[-1][ix + 1], bot_grid[-1][ix], top_grid[-1][ix], top_grid[-1][ix + 1]))
+        except ValueError:
+            pass
+    for iy in range(ny - 1):
+        try:
+            bm.faces.new((bot_grid[iy + 1][0], bot_grid[iy][0], top_grid[iy][0], top_grid[iy + 1][0]))
+            bm.faces.new((bot_grid[iy][-1], bot_grid[iy + 1][-1], top_grid[iy + 1][-1], top_grid[iy][-1]))
+        except ValueError:
+            pass
+
+
+def build_coastal_pavilion(
+    name: str,
+    center: tuple[float, float, float],
+    width: float,
+    depth: float,
+    height: float,
+    mats: dict[str, Any],
+    collection,
+    spec: dict[str, Any] | None = None,
+) -> dict[str, Any]:
+    """Build an enterable luxury modern coastal waterfront pavilion (travertine, cedar slats, bronze glass & curved wing roof).
+
+    Local coordinates: X in [-W/2, +W/2], Y in [-D/2, +D/2] (front waterfront facade at Y = -D/2 facing -Y), Z up from 0.
+    Named support/wall meshes (`*_Terrace`, `*_Steps`, `*_Floor`, `*_BarCounter`, `*_Shelf_1..2`, `*_PavilionWall`, `*_GlassWall`)
+    are tagged with `v4_support_role` / `v4_wall_role` for automatic BVH contact grounding and auditing.
+    """
+    import bpy
+
+    spec = spec or {}
+    W = max(14.0, float(width))
+    D = max(12.0, float(depth))
+    H = max(10.0, float(height))
+    yaw_deg = float(spec.get("yaw", spec.get("yaw_deg", 0.0)))
+    hero_detail = bool(spec.get("hero_detail", True))
+    graphics = spec.get("graphics") or {}
+
+    m_trav = _pick_mat(mats, "travertine", "travertine_stone", "cornice", "limestone", "exterior")
+    m_plinth = _pick_mat(mats, "plinth", "travertine", "travertine_stone", "cornice")
+    m_cedar = _pick_mat(mats, "cedar_slats", "cedar", "wood_cedar", "floor", "wood_dark")
+    m_wood_dark = _pick_mat(mats, "wood_dark", "cedar_slats", "floor")
+    m_floor = _pick_mat(mats, "floor", "travertine", "travertine_stone", "cedar_slats")
+    m_bronze = _pick_mat(mats, "bronze", "bronze_arch", "iron", "brass")
+    m_brass = _pick_mat(mats, "brass", "bronze", "bronze_arch")
+    m_interior = _pick_mat(mats, "interior", "travertine", "travertine_stone", "trim_cream")
+    m_glass = _pick_mat(mats, "glass")
+    m_bulb = _pick_mat(mats, "bulb", "lantern_warm", "paper_lantern_warm")
+    m_sign = _pick_mat(graphics, "sign_mat", "sign_azure_sail", "sign_biome") or _pick_mat(mats, "sign_mat", "sign_azure_sail", "sign_biome")
+
+    root = bpy.data.objects.new(name, None)
+    root.location = tuple(float(v) for v in center)
+    root.rotation_euler = (0.0, 0.0, math.radians(yaw_deg))
+    collection.objects.link(root)
+
+    TERRACE_H = float(spec.get("terrace_height", 1.32))
+    FLOOR_Z = TERRACE_H + 0.06
+    PAD_X = 2.6
+    PAD_Y_FRONT = 3.6
+    PAD_Y_BACK = 1.4
+    WT_BACK = 1.25
+
+    g_terrace = _BMGroup(f"{name}_Terrace", m_trav)
+    g_steps = _BMGroup(f"{name}_Steps", m_plinth)
+    g_floor = _BMGroup(f"{name}_Floor", m_floor)
+    g_wall = _BMGroup(f"{name}_PavilionWall", m_trav)
+    g_interior = _BMGroup(f"{name}_Interior", m_interior)
+    g_cedar = _BMGroup(f"{name}_CedarSlats", m_cedar)
+    g_bronze = _BMGroup(f"{name}_BronzeFrame", m_bronze)
+    g_brass = _BMGroup(f"{name}_BrassAccents", m_brass)
+    g_glass = _BMGroup(f"{name}_GlassWall", m_glass)
+    g_roof = _BMGroup(f"{name}_RoofCanopy", m_trav)
+    g_bulb = _BMGroup(f"{name}_SoffitLights", m_bulb)
+    extra_objs = []
+
+    # 1. Elevated beveled travertine terrace plinth + wide shallow front entrance steps + interior oak/travertine floor
+    tx0, tx1 = -W / 2 - PAD_X, W / 2 + PAD_X
+    ty0, ty1 = -D / 2 - PAD_Y_FRONT, D / 2 + PAD_Y_BACK
+    g_terrace.box(tx0, tx1, ty0, ty1, 0.0, TERRACE_H - 0.16, bevel=0.05)
+    g_terrace.box(tx0 - 0.14, tx1 + 0.14, ty0 - 0.14, ty1 + 0.14, TERRACE_H - 0.18, TERRACE_H, bevel=0.04)
+    g_floor.box(-W / 2 + 0.35, W / 2 - 0.35, -D / 2 + 0.35, D / 2 - 0.35, TERRACE_H - 0.04, FLOOR_Z, bevel=0.015)
+
+    # 3 wide shallow travertine entrance steps descending cleanly from terrace front (Y=ty0) to promenade (Z=0)
+    step_hw = min(W * 0.36, 11.0)
+    n_steps = 3
+    step_run = 1.15
+    step_rise = TERRACE_H / (n_steps + 1)
+    for si in range(n_steps):
+        sz_top = TERRACE_H - (si + 1) * step_rise
+        sy_back = ty0 - si * step_run + 0.06
+        sy_front = ty0 - (si + 1) * step_run
+        g_steps.box(-step_hw, step_hw, sy_front + 0.06, sy_back, 0.0, sz_top - 0.12)
+        g_steps.box(-step_hw - 0.05, step_hw + 0.05, sy_front, sy_back, sz_top - 0.14, sz_top, bevel=0.03)
+        # Subtle warm recessed under-tread LED glow bar
+        g_bulb.box(-step_hw + 0.35, step_hw - 0.35, sy_front + 0.06, sy_front + 0.12, sz_top - 0.18, sz_top - 0.14)
+    # Flanking low travertine cheek walls framing the front stairs cleanly
+    for sgn in (-1.0, 1.0):
+        cx0 = sgn * step_hw
+        cx1 = sgn * (step_hw + 0.85)
+        g_terrace.box(min(cx0, cx1), max(cx0, cx1), ty0 - n_steps * step_run - 0.10, ty0 + 0.10, 0.0, TERRACE_H + 0.25, bevel=0.04)
+
+    # 2. Fluted travertine structural piers + rear core wall with vertical cedar-slat acoustic paneling
+    y_back_in = D / 2 - WT_BACK
+    g_wall.box(-W / 2, W / 2, y_back_in + 0.22, D / 2, TERRACE_H, H + 0.15, bevel=0.04)
+    g_interior.box(-W / 2 + 0.6, W / 2 - 0.6, y_back_in, y_back_in + 0.25, TERRACE_H, H + 0.10)
+    # Vertical cedar-slat feature paneling across interior rear wall (framing a warm central travertine bar niche)
+    sx = -W / 2 + 1.1
+    while sx < W / 2 - 1.0:
+        if abs(sx) > 5.65 or not hero_detail:
+            g_cedar.box(sx - 0.09, sx + 0.09, y_back_in - 0.16, y_back_in + 0.04, FLOOR_Z, H - 0.10, bevel=0.015)
+        sx += 0.42
+    # Warm fluted cedar trim frame around the central back-bar niche
+    if hero_detail:
+        g_bronze.box(-5.68, -5.54, y_back_in - 0.20, y_back_in + 0.04, FLOOR_Z, H - 0.10, bevel=0.01)
+        g_bronze.box(5.54, 5.68, y_back_in - 0.20, y_back_in + 0.04, FLOOR_Z, H - 0.10, bevel=0.01)
+
+    # Monumental fluted/chamfered travertine architectural piers
+    door_hw = min(4.4, W * 0.24)  # >= 8.8 studs wide clear walkable opening for standard W=32
+    pier_locs = [
+        (-W / 2 + 0.85, -D / 2 + 0.72),
+        (W / 2 - 0.85, -D / 2 + 0.72),
+        (-W / 2 + 0.85, D / 2 - 0.65),
+        (W / 2 - 0.85, D / 2 - 0.65),
+    ]
+    if W >= 24.0:
+        pier_locs.extend([
+            (-door_hw - 1.15, -D / 2 + 0.72),
+            (door_hw + 1.15, -D / 2 + 0.72),
+        ])
+    for px, py in pier_locs:
+        g_wall.box(px - 0.72, px + 0.72, py - 0.62, py + 0.62, TERRACE_H, H + 0.35, bevel=0.06)
+        # Stepped travertine base plinth + crisp anodized bronze capital reveal collar
+        g_wall.box(px - 0.86, px + 0.86, py - 0.74, py + 0.74, TERRACE_H, TERRACE_H + 0.55, bevel=0.04)
+        g_bronze.box(px - 0.78, px + 0.78, py - 0.68, py + 0.68, H - 0.28, H + 0.12, bevel=0.02)
+        # 5 vertical architectural flutes on front-facing piers
+        if py < 0.0:
+            for fk in range(-2, 3):
+                fx = px + fk * 0.24
+                g_wall.box(fx - 0.055, fx + 0.055, py - 0.70, py - 0.58, TERRACE_H + 0.52, H - 0.30, bevel=0.015)
+
+    # 3. Recessed anodized-bronze panoramic glass curtain walls + wide open sliding glass doors!
+    y_front_gl = -D / 2 + 0.68
+    z_gl_top = H - 0.20
+    z_transom = H - 2.35
+    # Continuous overhead bronze header beam & sliding door track across front facade
+    g_bronze.box(-W / 2 + 0.8, W / 2 - 0.8, y_front_gl - 0.22, y_front_gl + 0.22, z_gl_top - 0.30, z_gl_top + 0.20, bevel=0.02)
+    g_bronze.box(-door_hw - 4.4, door_hw + 4.4, y_front_gl - 0.12, y_front_gl + 0.28, z_transom - 0.14, z_transom + 0.14, bevel=0.015)
+    # Recessed bronze floor track across front entrance (flush with floor_z!)
+    g_bronze.box(-W / 2 + 1.4, W / 2 - 1.4, y_front_gl - 0.14, y_front_gl + 0.16, FLOOR_Z - 0.04, FLOOR_Z + 0.03)
+    # Upper transom glass above wide open doorway
+    g_glass.box(-door_hw, door_hw, y_front_gl - 0.03, y_front_gl + 0.03, z_transom + 0.12, z_gl_top - 0.28)
+    for mx in (-door_hw, 0.0, door_hw):
+        g_bronze.box(mx - 0.09, mx + 0.09, y_front_gl - 0.14, y_front_gl + 0.14, z_transom, z_gl_top - 0.25, bevel=0.01)
+
+    # Front left & right panoramic glass curtain bays (leaving [-door_hw, +door_hw] 100% open & walkable!)
+    front_bays = [(-W / 2 + 1.55, -door_hw), (door_hw, W / 2 - 1.55)]
+    for bx0, bx1 in front_bays:
+        if bx1 - bx0 < 1.0:
+            continue
+        g_bronze.box(bx0, bx0 + 0.18, y_front_gl - 0.16, y_front_gl + 0.16, FLOOR_Z, z_gl_top - 0.25, bevel=0.015)
+        g_bronze.box(bx1 - 0.18, bx1, y_front_gl - 0.16, y_front_gl + 0.16, FLOOR_Z, z_gl_top - 0.25, bevel=0.015)
+        g_bronze.box(bx0, bx1, y_front_gl - 0.14, y_front_gl + 0.14, z_transom - 0.10, z_transom + 0.10, bevel=0.012)
+        n_mull = max(1, int(round((bx1 - bx0) / 4.2)))
+        for mk in range(1, n_mull):
+            mu = bx0 + (bx1 - bx0) * (mk / n_mull)
+            g_bronze.box(mu - 0.08, mu + 0.08, y_front_gl - 0.14, y_front_gl + 0.14, FLOOR_Z, z_gl_top - 0.25, bevel=0.01)
+        g_glass.box(bx0 + 0.12, bx1 - 0.12, y_front_gl - 0.03, y_front_gl + 0.03, FLOOR_Z + 0.03, z_gl_top - 0.28)
+
+    # Parked open sliding glass entrance door panels (slid cleanly aside on inner track + tall brass vertical pulls!)
+    slide_w = min(4.2, (W / 2 - 1.7) - door_hw)
+    if slide_w > 1.8:
+        y_slide = y_front_gl + 0.22
+        for sgn in (-1.0, 1.0):
+            sx_in = sgn * (door_hw + 0.05)
+            sx_out = sgn * (door_hw + 0.05 + slide_w)
+            sl0, sl1 = min(sx_in, sx_out), max(sx_in, sx_out)
+            g_bronze.box(sl0, sl0 + 0.16, y_slide - 0.09, y_slide + 0.09, FLOOR_Z + 0.02, z_transom - 0.14, bevel=0.012)
+            g_bronze.box(sl1 - 0.16, sl1, y_slide - 0.09, y_slide + 0.09, FLOOR_Z + 0.02, z_transom - 0.14, bevel=0.012)
+            g_bronze.box(sl0, sl1, y_slide - 0.09, y_slide + 0.09, FLOOR_Z + 0.02, FLOOR_Z + 0.24, bevel=0.012)
+            g_bronze.box(sl0, sl1, y_slide - 0.09, y_slide + 0.09, z_transom - 0.32, z_transom - 0.14, bevel=0.012)
+            g_glass.box(sl0 + 0.14, sl1 - 0.14, y_slide - 0.025, y_slide + 0.025, FLOOR_Z + 0.22, z_transom - 0.30)
+            # Tall brushed-brass vertical sliding pull bar on leading stile
+            pull_x = sx_in + sgn * 0.28
+            for py_off in (-0.20, 0.20):
+                g_brass.cyl_z(pull_x, y_slide + py_off, FLOOR_Z + 2.6, FLOOR_Z + 5.2, 0.045, segs=10)
+                g_brass.box(pull_x - 0.05, pull_x + 0.05, min(y_slide, y_slide + py_off), max(y_slide, y_slide + py_off), FLOOR_Z + 2.75, FLOOR_Z + 2.86)
+                g_brass.box(pull_x - 0.05, pull_x + 0.05, min(y_slide, y_slide + py_off), max(y_slide, y_slide + py_off), FLOOR_Z + 4.94, FLOOR_Z + 5.05)
+
+    # Left & right side panoramic floor-to-ceiling bronze curtain walls
+    for sgn in (-1.0, 1.0):
+        x_gl = sgn * (W / 2 - 0.65)
+        sy0, sy1 = -D / 2 + 1.35, D / 2 - 1.25
+        g_bronze.box(x_gl - 0.16, x_gl + 0.16, sy0, sy1, FLOOR_Z - 0.02, FLOOR_Z + 0.18, bevel=0.012)
+        g_bronze.box(x_gl - 0.16, x_gl + 0.16, sy0, sy1, z_transom - 0.10, z_transom + 0.10, bevel=0.012)
+        g_bronze.box(x_gl - 0.18, x_gl + 0.18, sy0, sy1, z_gl_top - 0.28, z_gl_top + 0.18, bevel=0.015)
+        n_sb = max(2, int(round((sy1 - sy0) / 4.2)))
+        for bk in range(n_sb + 1):
+            my = sy0 + (sy1 - sy0) * (bk / n_sb)
+            g_bronze.box(x_gl - 0.14, x_gl + 0.14, my - 0.08, my + 0.08, FLOOR_Z, z_gl_top - 0.25, bevel=0.01)
+        g_glass.box(x_gl - 0.03, x_gl + 0.03, sy0 + 0.08, sy1 - 0.08, FLOOR_Z + 0.16, z_gl_top - 0.28)
+
+    # 4. Sculptural curved cantilevered wing roof canopy + cedar-slat soffit + bronze knife-edge fascia + recessed downlights
+    rx0, rx1 = -W / 2 - 3.6, W / 2 + 3.6
+    ry0, ry1 = -D / 2 - 4.4, D / 2 + 2.2
+    nx_r, ny_r = 16, 14
+    xs_r = [rx0 + (rx1 - rx0) * (i / (nx_r - 1)) for i in range(nx_r)]
+    ys_r = [ry0 + (ry1 - ry0) * (j / (ny_r - 1)) for j in range(ny_r)]
+
+    def _roof_z_bot(tx: float, ty: float) -> float:
+        # Sweeping wing profile lifting gracefully toward front ocean cantilever (ty=0) with subtle transverse arch
+        camber_x = 0.24 * math.sin(math.pi * tx)
+        return H + 0.58 * (1.0 - ty) + 0.44 * math.sin(math.pi * ty) + camber_x
+
+    def _roof_z_top(tx: float, ty: float) -> float:
+        thick = 0.44 + 0.46 * math.sin(math.pi * ty)
+        return _roof_z_bot(tx, ty) + thick
+
+    _build_curved_slab_mesh(g_roof.bm, xs_r, ys_r, _roof_z_bot, _roof_z_top)
+
+    # Wrap-around anodized bronze knife-edge fascia band framing all 4 curved edges of the cantilevered roof
+    for iy in range(ny_r - 1):
+        ty0_f, ty1_f = iy / (ny_r - 1), (iy + 1) / (ny_r - 1)
+        ym = 0.5 * (ys_r[iy] + ys_r[iy + 1])
+        for sgn, tx_e in ((-1.0, 0.0), (1.0, 1.0)):
+            xe = rx0 if sgn < 0 else rx1
+            zb = _roof_z_bot(tx_e, 0.5 * (ty0_f + ty1_f))
+            zt = _roof_z_top(tx_e, 0.5 * (ty0_f + ty1_f))
+            g_bronze.box(xe - 0.14, xe + 0.14, ys_r[iy], ys_r[iy + 1], zb - 0.04, zt + 0.05)
+    for ix in range(nx_r - 1):
+        txm = (ix + 0.5) / (nx_r - 1)
+        for ye, ty_e in ((ry0, 0.0), (ry1, 1.0)):
+            zb = _roof_z_bot(txm, ty_e)
+            zt = _roof_z_top(txm, ty_e)
+            g_bronze.box(xs_r[ix], xs_r[ix + 1], ye - 0.14, ye + 0.14, zb - 0.04, zt + 0.05)
+
+    # Curved laminated cedar-slat soffit ribs + structural transverse beams hugging underside of wing roof
+    n_slats_y = 18
+    for si in range(1, n_slats_y):
+        ty = si / n_slats_y
+        sy_s = ry0 + (ry1 - ry0) * ty
+        pts_slat = []
+        for ix in range(nx_r):
+            tx = ix / (nx_r - 1)
+            pts_slat.append((xs_r[ix], sy_s, _roof_z_bot(tx, ty) - 0.07))
+        g_cedar.tube_pts(pts_slat, r=0.075, segs=6)
+    # 5 structural transverse laminated timber rafters spanning front-to-back underneath the curved roof
+    for rk in range(5):
+        tx_b = 0.10 + 0.80 * (rk / 4.0)
+        xb = rx0 + (rx1 - rx0) * tx_b
+        pts_beam = []
+        for iy in range(ny_r):
+            ty = iy / (ny_r - 1)
+            pts_beam.append((xb, ys_r[iy], _roof_z_bot(tx_b, ty) - 0.18))
+        g_cedar.tube_pts(pts_beam, r=0.14, segs=8)
+
+    # Integrated warm recessed circular soffit downlights (interior ceiling + front waterfront overhang)
+    for lx_frac in (0.18, 0.38, 0.62, 0.82):
+        lx = rx0 + (rx1 - rx0) * lx_frac
+        for ty_l in (0.10, 0.42, 0.72):
+            ly = ry0 + (ry1 - ry0) * ty_l
+            zl = _roof_z_bot(lx_frac, ty_l)
+            g_bronze.cyl_z(lx, ly, zl - 0.14, zl + 0.04, 0.24, segs=12)
+            g_bulb.cyl_z(lx, ly, zl - 0.16, zl - 0.06, 0.16, segs=10)
+
+    # Sleek bronze-and-glass terrace balustrade along side/front-wing terrace edges (leaving front stairs 100% open!)
+    rail_h = 3.05
+    bal_runs = [
+        # Front-left wing & front-right wing
+        ((tx0 + 0.22, ty0 + 0.22), (-step_hw - 0.90, ty0 + 0.22)),
+        ((step_hw + 0.90, ty0 + 0.22), (tx1 - 0.22, ty0 + 0.22)),
+        # Left & right terrace side edges
+        ((tx0 + 0.22, ty0 + 0.22), (tx0 + 0.22, ty1 - 0.22)),
+        ((tx1 - 0.22, ty0 + 0.22), (tx1 - 0.22, ty1 - 0.22)),
+    ]
+    for (ax, ay), (bx, by) in bal_runs:
+        span_len = math.hypot(bx - ax, by - ay)
+        if span_len < 1.2:
+            continue
+        is_x = abs(bx - ax) >= abs(by - ay)
+        if is_x:
+            xlo, xhi = min(ax, bx), max(ax, bx)
+            g_bronze.box(xlo, xhi, ay - 0.09, ay + 0.09, TERRACE_H + rail_h - 0.09, TERRACE_H + rail_h + 0.05, bevel=0.015)
+            g_glass.box(xlo + 0.06, xhi - 0.06, ay - 0.025, ay + 0.025, TERRACE_H + 0.18, TERRACE_H + rail_h - 0.10)
+        else:
+            ylo, yhi = min(ay, by), max(ay, by)
+            g_bronze.box(ax - 0.09, ax + 0.09, ylo, yhi, TERRACE_H + rail_h - 0.09, TERRACE_H + rail_h + 0.05, bevel=0.015)
+            g_glass.box(ax - 0.025, ax + 0.025, ylo + 0.06, yhi - 0.06, TERRACE_H + 0.18, TERRACE_H + rail_h - 0.10)
+        n_posts = max(2, int(round(span_len / 5.5)) + 1)
+        for pk in range(n_posts):
+            t_p = pk / max(1, n_posts - 1)
+            px_p = ax + (bx - ax) * t_p
+            py_p = ay + (by - ay) * t_p
+            g_bronze.box(px_p - 0.11, px_p + 0.11, py_p - 0.11, py_p + 0.11, TERRACE_H, TERRACE_H + 0.12, bevel=0.01)
+            g_bronze.box(px_p - 0.06, px_p + 0.06, py_p - 0.06, py_p + 0.06, TERRACE_H + 0.08, TERRACE_H + rail_h, bevel=0.01)
+
+    # Framed architectural bronze roof-fascia signboard ("AZURE SAIL") centered on front canopy overhang!
+    sign_hw = min(7.4, W * 0.25)
+    z_fascia_front = _roof_z_bot(0.5, 0.0)
+    sz0_s = z_fascia_front - 0.02
+    sz1_s = sz0_s + 1.55
+    sy_sign = ry0 - 0.16
+    g_bronze.box(-sign_hw - 0.26, sign_hw + 0.26, sy_sign - 0.12, ry0 + 0.16, sz0_s - 0.18, sz1_s + 0.18, bevel=0.03)
+    g_brass.box(-sign_hw - 0.09, sign_hw + 0.09, sy_sign - 0.17, sy_sign - 0.09, sz0_s - 0.07, sz1_s + 0.07, bevel=0.015)
+    # Rear roof mounting struts anchoring fascia sign solidly to cantilevered roof deck
+    for msx in (-sign_hw * 0.72, 0.0, sign_hw * 0.72):
+        g_bronze.box(msx - 0.10, msx + 0.10, ry0 + 0.04, ry0 + 0.75, sz0_s + 0.15, sz1_s - 0.10)
+    if m_sign is not None:
+        q_sign = _add_textured_quad(
+            f"{name}_SignFace",
+            (-sign_hw, sy_sign - 0.19, sz0_s),
+            (sign_hw, sy_sign - 0.19, sz0_s),
+            (sign_hw, sy_sign - 0.19, sz1_s),
+            (-sign_hw, sy_sign - 0.19, sz1_s),
+            m_sign,
+            collection,
+            parent=root,
+        )
+        extra_objs.append(q_sign)
+
+    # 5. Enterable Interior: Built-in Travertine & Fluted-Cedar Bar Counter + 2 Illuminated Floating Oak Shelves + Linear Pendants
+    counter_meta = None
+    shelves_meta = []
+    if hero_detail:
+        bar_x0, bar_x1 = -min(6.0, W * 0.22), min(6.0, W * 0.22)
+        bar_y0, bar_y1 = y_back_in - 5.15, y_back_in - 2.45
+        bar_h = 3.40
+        bar_z_top = FLOOR_Z + bar_h
+        # Recessed bronze toe-kick + under-counter warm light strip + fluted cedar bar body
+        g_bronze.box(bar_x0 + 0.22, bar_x1 - 0.22, bar_y0 + 0.28, bar_y1 - 0.10, FLOOR_Z, FLOOR_Z + 0.32)
+        g_bulb.box(bar_x0 + 0.35, bar_x1 - 0.35, bar_y0 + 0.22, bar_y0 + 0.28, FLOOR_Z + 0.28, FLOOR_Z + 0.34)
+        g_wall.box(bar_x0 + 0.14, bar_x1 - 0.14, bar_y0 + 0.16, bar_y1 - 0.06, FLOOR_Z + 0.30, bar_z_top - 0.26)
+        bx_f = bar_x0 + 0.28
+        while bx_f < bar_x1 - 0.24:
+            g_cedar.box(bx_f - 0.075, bx_f + 0.075, bar_y0 + 0.06, bar_y0 + 0.20, FLOOR_Z + 0.32, bar_z_top - 0.28, bevel=0.015)
+            bx_f += 0.30
+        # Dedicated overhanging travertine bar countertop mesh tagged `v4_support_role = "counter"` for BVH snapping!
+        g_bar_top = _BMGroup(f"{name}_BarCounter", m_trav)
+        g_bar_top.box(bar_x0, bar_x1, bar_y0, bar_y1, bar_z_top - 0.28, bar_z_top, bevel=0.03)
+        bar_obj = g_bar_top.finalize(collection, parent_empty=root)
+        if bar_obj is not None:
+            bar_obj["v4_support_role"] = "counter"
+            extra_objs.append(bar_obj)
+        counter_meta = {
+            "name": f"{name}_BarCounter",
+            "x": [bar_x0, bar_x1],
+            "y": [bar_y0, bar_y1],
+            "z_top": bar_z_top,
+            "z_top_world": float(center[2]) + bar_z_top,
+        }
+
+        # 2 Dedicated floating back-bar oak shelves (`*_Shelf_1..2`, `v4_support_role = "shelf"`) flush into back wall!
+        sh_x0, sh_x1 = -min(5.2, W * 0.18), min(5.2, W * 0.18)
+        sh_y1 = y_back_in + 0.04
+        sh_y0 = y_back_in - 1.38
+        sh_thick = 0.26
+        for s_idx, dz_top in enumerate((4.40, 6.60), start=1):
+            z_top_sh = FLOOR_Z + dz_top
+            z_bot_sh = z_top_sh - sh_thick
+            sh_name = f"{name}_Shelf_{s_idx}"
+            sg = _BMGroup(sh_name, m_wood_dark)
+            sg.box(sh_x0, sh_x1, sh_y0, sh_y1, z_bot_sh, z_top_sh, bevel=0.025)
+            sh_obj = sg.finalize(collection, parent_empty=root)
+            if sh_obj is not None:
+                sh_obj["v4_support_role"] = "shelf"
+                extra_objs.append(sh_obj)
+            # Concealed warm under-shelf LED strip + minimalist anodized bronze L-brackets
+            g_bulb.box(sh_x0 + 0.30, sh_x1 - 0.30, y_back_in - 0.32, y_back_in - 0.20, z_bot_sh - 0.04, z_bot_sh + 0.01)
+            for bkx in (sh_x0 + 0.75, sh_x0 * 0.33, sh_x1 * 0.33, sh_x1 - 0.75):
+                g_bronze.box(bkx - 0.07, bkx + 0.07, y_back_in - 0.09, y_back_in + 0.04, z_bot_sh - 0.48, z_bot_sh + 0.02, bevel=0.01)
+                g_bronze.box(bkx - 0.06, bkx + 0.06, sh_y0 + 0.16, y_back_in + 0.02, z_bot_sh - 0.10, z_bot_sh + 0.02, bevel=0.01)
+            shelves_meta.append({
+                "name": sh_name,
+                "x": [sh_x0, sh_x1],
+                "y_usable": [sh_y0, y_back_in],
+                "y_mesh": [sh_y0, sh_y1],
+                "z_bot": z_bot_sh,
+                "z_top": z_top_sh,
+                "z_top_world": float(center[2]) + z_top_sh,
+            })
+
+        # 3 Sleek bronze cylinder pendant lights suspended from curved ceiling over the waterfront bar counter
+        y_pend = 0.5 * (bar_y0 + bar_y1)
+        ty_pend = max(0.0, min(1.0, (y_pend - ry0) / max(1e-4, ry1 - ry0)))
+        for px_p in (-3.6, 0.0, 3.6):
+            tx_p = max(0.0, min(1.0, (px_p - rx0) / max(1e-4, rx1 - rx0)))
+            z_ceil_p = _roof_z_bot(tx_p, ty_pend)
+            z_p_top = FLOOR_Z + 7.95
+            g_bronze.cyl_z(px_p, y_pend, z_ceil_p - 0.12, z_ceil_p + 0.04, 0.22, segs=12)
+            g_bronze.cyl_z(px_p, y_pend, z_p_top, z_ceil_p - 0.08, 0.04, segs=8)
+            g_bronze.cyl_z(px_p, y_pend, z_p_top - 0.85, z_p_top, 0.26, segs=14)
+            g_brass.cyl_z(px_p, y_pend, z_p_top - 0.90, z_p_top - 0.80, 0.27, segs=14)
+            g_bulb.cyl_z(px_p, y_pend, z_p_top - 0.94, z_p_top - 0.76, 0.20, segs=12)
+
+    objs = []
+    role_map = [
+        (g_terrace, "v4_support_role", "terrace"),
+        (g_steps, "v4_support_role", "steps"),
+        (g_floor, "v4_support_role", "floor"),
+        (g_wall, "v4_wall_role", "wall"),
+        (g_interior, "v4_wall_role", "wall"),
+        (g_cedar, None, None),
+        (g_bronze, None, None),
+        (g_brass, None, None),
+        (g_glass, "v4_wall_role", "glass"),
+        (g_roof, None, None),
+        (g_bulb, None, None),
+    ]
+    for grp, prop_k, prop_v in role_map:
+        o = grp.finalize(collection, parent_empty=root)
+        if o is not None:
+            if prop_k is not None:
+                o[prop_k] = prop_v
+            objs.append(o)
+    objs.extend(extra_objs)
+
+    return {
+        "name": name,
+        "root": root,
+        "objects": objs,
+        "width": W,
+        "depth": D,
+        "height": H,
+        "floor_z": FLOOR_Z,
+        "floor_z_world": float(center[2]) + FLOOR_Z,
+        "terrace_z": TERRACE_H,
+        "terrace_z_world": float(center[2]) + TERRACE_H,
+        "doorway": {
+            "x": [-door_hw, door_hw],
+            "y": y_front_gl,
+            "z_base": FLOOR_Z,
+            "height": z_transom - FLOOR_Z - 0.14,
+        },
+        "counter": counter_meta,
+        "shelves": shelves_meta,
+    }
+
+
+def build_timber_shophouse(
+    name: str,
+    center: tuple[float, float, float],
+    width: float,
+    depth: float,
+    floors: int,
+    floor_h: float,
+    mats: dict[str, Any],
+    collection,
+    hero_detail: bool = True,
+    facing: str = "front",
+    spec: dict[str, Any] | None = None,
+) -> dict[str, Any]:
+    """Build an authentic 2-storey twilight Japanese timber shophouse (`Kurogane Yokocho` ramen/izakaya shop).
+
+    Features dark charred-cedar (`yakisugi`) post-and-beam frame, dressed granite plinth, sliding wooden lattice
+    (`koushi`) glass entrance doors (slid open when `hero_detail=True`), pitched ceramic-tile (`kawara`) overhanging
+    `hisashi` eave & main gabled roof with exposed cedar rafters, split-panel indigo `noren` curtain, hanging ribbed
+    paper lanterns (`chochin`), Floor 2 backlit `shoji` lattice windows + timber balcony railing, and enterable
+    interior cypress ramen bar counter (`*_BarCounter`) + 2 back-bar shelves (`*_Shelf_1..2`) tagged for BVH grounding.
+    """
+    import bpy
+    from mathutils import Vector
+
+    spec = spec or {}
+    W = max(12.0, float(width))
+    D = max(12.0, float(depth))
+    FLOORS = max(1, int(floors))
+    FH = max(9.5, float(floor_h))
+    WT = float(spec.get("wall_thickness", 1.15))
+    PLINTH = float(spec.get("plinth_height", 0.45))
+    FLOOR_Z = PLINTH + 0.10
+    TOTAL_H = PLINTH + FLOORS * FH
+    graphics = spec.get("graphics") or {}
+
+    facing_yaw = {"front": 0.0, "south": 0.0, "right": 90.0, "east": 90.0, "back": 180.0, "north": 180.0, "left": -90.0, "west": -90.0}
+    if "yaw" in spec or "yaw_deg" in spec:
+        yaw_deg = float(spec.get("yaw", spec.get("yaw_deg", 0.0)))
+    else:
+        yaw_deg = facing_yaw.get(str(facing).lower(), 0.0)
+
+    m_dark_wood = _pick_mat(mats, "dark_cedar", "dark_cedar_yakisugi", "wood_dark", "exterior")
+    m_cedar = _pick_mat(mats, "cedar_slats", "cedar", "floor", "wood_dark")
+    m_plinth = _pick_mat(mats, "plinth", "granite_curb", "cornice")
+    m_roof = _pick_mat(mats, "roof_tile", "roof_tile_slate", "roof", "iron")
+    m_interior = _pick_mat(mats, "interior", "trim_cream", "cedar_slats")
+    m_floor = _pick_mat(mats, "floor", "cedar_slats", "wood_dark")
+    m_iron = _pick_mat(mats, "iron", "bronze_arch", "dark_cedar_yakisugi")
+    m_brass = _pick_mat(mats, "brass", "bronze_arch")
+    m_glass = _pick_mat(mats, "glass")
+    m_shoji = _pick_mat(mats, "shoji", "shoji_screen_warm", "bulb", "interior")
+    m_lan_warm = _pick_mat(mats, "lantern_warm", "paper_lantern_warm", "bulb")
+    m_lan_red = _pick_mat(mats, "lantern_crimson", "paper_lantern_crimson", "lantern_warm", "paper_lantern_warm", "bulb")
+    m_noren = _pick_mat(graphics, "noren_mat", "noren_kurogane") or _pick_mat(mats, "noren_mat", "noren_kurogane", "awning")
+    m_sign = _pick_mat(graphics, "sign_mat", "sign_kurogane_ramen", "sign_kurogane", "sign_biome") or _pick_mat(mats, "sign_mat", "sign_kurogane_ramen", "sign_kurogane", "sign_biome")
+
+    root = bpy.data.objects.new(name, None)
+    root.location = tuple(float(v) for v in center)
+    root.rotation_euler = (0.0, 0.0, math.radians(yaw_deg))
+    collection.objects.link(root)
+
+    g_plinth = _BMGroup(f"{name}_Plinth", m_plinth)
+    g_floor = _BMGroup(f"{name}_Floor", m_floor)
+    g_ext = _BMGroup(f"{name}_ShophouseWall", m_dark_wood)
+    g_cedar = _BMGroup(f"{name}_CedarTimber", m_cedar)
+    g_interior = _BMGroup(f"{name}_Interior", m_interior)
+    g_roof = _BMGroup(f"{name}_RoofTile", m_roof)
+    g_iron = _BMGroup(f"{name}_IronHardware", m_iron)
+    g_brass = _BMGroup(f"{name}_BrassTrim", m_brass)
+    g_glass = _BMGroup(f"{name}_GlassWall", m_glass)
+    g_shoji = _BMGroup(f"{name}_ShojiGlow", m_shoji)
+    g_lan_w = _BMGroup(f"{name}_LanternWarm", m_lan_warm)
+    g_lan_r = _BMGroup(f"{name}_LanternCrimson", m_lan_red)
+    extra_objs = []
+    lantern_positions = []
+
+    # 1. Dressed granite foundation plinth + interior hardwood ground floor & upper floor slabs
+    g_plinth.box(-W / 2 - 0.18, W / 2 + 0.18, -D / 2 - 0.18, D / 2 + 0.18, 0.0, PLINTH, bevel=0.04)
+    g_floor.box(-W / 2 + WT * 0.4, W / 2 - WT * 0.4, -D / 2 + WT * 0.4, D / 2 - WT * 0.4, PLINTH - 0.04, FLOOR_Z)
+    for fl in range(1, FLOORS):
+        fz = PLINTH + fl * FH
+        g_floor.box(-W / 2 + WT * 0.4, W / 2 - WT * 0.4, -D / 2 + WT * 0.4, D / 2 - WT * 0.4, fz - 0.55, fz)
+        g_interior.box(-W / 2 + WT * 0.4, W / 2 - WT * 0.4, -D / 2 + WT * 0.4, D / 2 - WT * 0.4, fz - 0.62, fz - 0.55)
+    g_interior.box(-W / 2 + WT * 0.4, W / 2 - WT * 0.4, -D / 2 + WT * 0.4, D / 2 - WT * 0.4, TOTAL_H - 0.45, TOTAL_H)
+
+    # Exposed warm timber ground-floor ceiling joists when hero_detail
+    if hero_detail:
+        z_ceil = PLINTH + FH - 0.62
+        jx = -W / 2 + WT + 1.4
+        while jx < W / 2 - WT - 0.8:
+            g_cedar.box(jx - 0.18, jx + 0.18, -D / 2 + WT - 0.05, D / 2 - WT + 0.05, z_ceil - 0.48, z_ceil + 0.02, bevel=0.02)
+            jx += 3.0
+
+    # 2. Perimeter yakisugi post-and-beam structural walls (left, right, back) with board-and-batten ribs
+    ext_t = WT * 0.65
+    # Back wall
+    g_ext.box(-W / 2, W / 2, D / 2 - ext_t, D / 2, PLINTH, TOTAL_H)
+    g_interior.box(-W / 2 + WT, W / 2 - WT, D / 2 - WT, D / 2 - ext_t, PLINTH, TOTAL_H)
+    # Left & right side walls
+    for sgn in (-1.0, 1.0):
+        x_out = sgn * (W / 2)
+        x_mid = sgn * (W / 2 - ext_t)
+        x_in = sgn * (W / 2 - WT)
+        g_ext.box(min(x_out, x_mid), max(x_out, x_mid), -D / 2, D / 2, PLINTH, TOTAL_H)
+        g_interior.box(min(x_mid, x_in), max(x_mid, x_in), -D / 2 + WT, D / 2 - WT, PLINTH, TOTAL_H)
+    # Corner structural timber hashira posts + horizontal nuki tie beams
+    for sx in (-1.0, 1.0):
+        for sy in (-1.0, 1.0):
+            px, py = sx * (W / 2 - 0.12), sy * (D / 2 - 0.12)
+            g_ext.box(px - 0.32, px + 0.32, py - 0.32, py + 0.32, PLINTH, TOTAL_H + 0.15, bevel=0.03)
+    for fl in range(FLOORS + 1):
+        bz = PLINTH + fl * FH
+        g_ext.box(-W / 2 - 0.10, W / 2 + 0.10, -D / 2 - 0.12, -D / 2 + 0.25, bz - 0.28, bz + 0.24, bevel=0.025)
+
+    # 3. Ground-floor front facade: punched walkable ramen shop entrance + slid-open wooden koushi lattice door!
+    open_x0 = -W * 0.36
+    open_x1 = W * 0.38
+    door_z0 = FLOOR_Z
+    door_z1 = PLINTH + min(7.65, FH - 2.6)
+    # Solid yakisugi side jamb walls flanking front opening + upper fascia wall above lintel
+    g_ext.box(-W / 2, open_x0, -D / 2, -D / 2 + ext_t, PLINTH, PLINTH + FH)
+    g_interior.box(-W / 2 + WT, open_x0, -D / 2 + ext_t, -D / 2 + WT, PLINTH, PLINTH + FH)
+    g_ext.box(open_x1, W / 2, -D / 2, -D / 2 + ext_t, PLINTH, PLINTH + FH)
+    g_interior.box(open_x1, W / 2 - WT, -D / 2 + ext_t, -D / 2 + WT, PLINTH, PLINTH + FH)
+    g_ext.box(open_x0, open_x1, -D / 2, -D / 2 + ext_t, door_z1, PLINTH + FH)
+    g_interior.box(open_x0, open_x1, -D / 2 + ext_t, -D / 2 + WT, door_z1, PLINTH + FH)
+    # Vertical board-and-batten timber ribs on front side panels
+    for r_x0, r_x1 in ((-W / 2 + 0.4, open_x0 - 0.15), (open_x1 + 0.15, W / 2 - 0.4)):
+        rx = r_x0
+        while rx < r_x1:
+            g_ext.box(rx - 0.06, rx + 0.06, -D / 2 - 0.06, -D / 2 + 0.03, PLINTH + 0.15, PLINTH + FH - 0.20, bevel=0.01)
+            rx += 0.52
+
+    # Doorway timber frame, threshold sill, and sliding track grooves
+    y_trk = -D / 2 + 0.42
+    g_cedar.box(open_x0, open_x1, -D / 2 - 0.04, -D / 2 + WT, PLINTH - 0.02, door_z0 + 0.02, bevel=0.015)
+    g_cedar.box(open_x0, open_x1, y_trk - 0.16, y_trk + 0.16, door_z1 - 0.24, door_z1 + 0.08, bevel=0.02)
+    g_cedar.box(open_x0, open_x0 + 0.24, y_trk - 0.16, y_trk + 0.16, door_z0, door_z1, bevel=0.02)
+    g_cedar.box(open_x1 - 0.24, open_x1, y_trk - 0.16, y_trk + 0.16, door_z0, door_z1, bevel=0.02)
+
+    def _add_koushi_panel(px0: float, px1: float, py_c: float, pz0: float, pz1: float, glowing: bool = False):
+        # Outer cedar frame + lower kick panel + fine vertical/horizontal koushi lattice grid
+        g_cedar.box(px0, px0 + 0.18, py_c - 0.08, py_c + 0.08, pz0, pz1, bevel=0.012)
+        g_cedar.box(px1 - 0.18, px1, py_c - 0.08, py_c + 0.08, pz0, pz1, bevel=0.012)
+        g_cedar.box(px0, px1, py_c - 0.08, py_c + 0.08, pz0, pz0 + 1.55, bevel=0.012)
+        g_cedar.box(px0, px1, py_c - 0.08, py_c + 0.08, pz1 - 0.20, pz1, bevel=0.012)
+        n_v = max(4, int(round((px1 - px0) / 0.55)))
+        for vk in range(1, n_v):
+            vx = px0 + (px1 - px0) * (vk / n_v)
+            g_cedar.box(vx - 0.032, vx + 0.032, py_c - 0.06, py_c + 0.06, pz0 + 1.52, pz1 - 0.18)
+        for hz in (pz0 + 2.85, pz0 + 4.25, pz0 + 5.65):
+            if hz < pz1 - 0.45:
+                g_cedar.box(px0 + 0.16, px1 - 0.16, py_c - 0.055, py_c + 0.055, hz - 0.035, hz + 0.035)
+        if glowing:
+            g_shoji.box(px0 + 0.16, px1 - 0.16, py_c - 0.015, py_c + 0.015, pz0 + 1.52, pz1 - 0.18)
+        else:
+            g_glass.box(px0 + 0.16, px1 - 0.16, py_c - 0.02, py_c + 0.02, pz0 + 1.52, pz1 - 0.18)
+        # Recessed dark-iron sliding door finger pull
+        g_iron.box(px0 + 0.05, px0 + 0.14, py_c - 0.10, py_c + 0.10, pz0 + 2.8, pz0 + 3.45, bevel=0.008)
+
+    open_w = open_x1 - open_x0
+    walk_x0 = open_x0 + 0.24
+    walk_x1 = open_x0 + max(4.8, open_w * 0.56)
+    if hero_detail:
+        # Left half wide open (>= 4.8 studs walkable!); right half has parked slid-open koushi glass door leaf!
+        _add_koushi_panel(walk_x1, open_x1 - 0.24, y_trk + 0.05, door_z0 + 0.02, door_z1 - 0.24, glowing=False)
+        # Small warm backlit koushi display window on left solid bay if space permits
+        if open_x0 - (-W / 2 + 0.7) >= 2.2:
+            wx0, wx1 = -W / 2 + 0.85, open_x0 - 0.55
+            wz0, wz1 = PLINTH + 3.2, PLINTH + 6.2
+            g_cedar.box(wx0 - 0.12, wx1 + 0.12, -D / 2 - 0.16, -D / 2 + 0.06, wz0 - 0.12, wz1 + 0.12, bevel=0.015)
+            g_shoji.box(wx0, wx1, -D / 2 - 0.08, -D / 2 - 0.02, wz0, wz1)
+            for vk in range(1, 5):
+                vx = wx0 + (wx1 - wx0) * (vk / 5.0)
+                g_cedar.box(vx - 0.03, vx + 0.03, -D / 2 - 0.14, -D / 2 - 0.04, wz0, wz1)
+    else:
+        # Flanking alley shophouses: dual warm glowing shoji-koushi sliding doors for rich twilight alley glow!
+        mid_ox = 0.5 * (open_x0 + open_x1)
+        _add_koushi_panel(open_x0 + 0.24, mid_ox + 0.08, y_trk - 0.05, door_z0 + 0.02, door_z1 - 0.24, glowing=True)
+        _add_koushi_panel(mid_ox - 0.08, open_x1 - 0.24, y_trk + 0.07, door_z0 + 0.02, door_z1 - 0.24, glowing=True)
+
+    # 4. Authentic hanging split-panel indigo cloth `noren` curtain on bamboo pole across storefront opening!
+    if hero_detail or m_noren is not None:
+        nr_x0 = walk_x0 + 0.08 if hero_detail else open_x0 + 0.6
+        nr_x1 = walk_x1 - 0.08 if hero_detail else open_x1 - 0.6
+        nr_y = -D / 2 - 0.24
+        nr_z_pole = door_z1 - 0.35
+        nr_drop = 2.05
+        # Bamboo/cedar suspension pole + iron jamb mounting hooks
+        g_cedar.tube_pts([(nr_x0 - 0.35, nr_y, nr_z_pole), (nr_x1 + 0.35, nr_y, nr_z_pole)], r=0.07, segs=10)
+        for hx in (nr_x0 - 0.22, nr_x1 + 0.22):
+            g_iron.box(hx - 0.05, hx + 0.05, nr_y - 0.05, -D / 2 + 0.05, nr_z_pole - 0.10, nr_z_pole + 0.08)
+        # 4 split indigo cloth panels with gentle organic breeze wave & crisp 0..1 UVs
+        import bmesh
+
+        n_panels = 4 if (nr_x1 - nr_x0) >= 4.2 else 3
+        slit = 0.09
+        pan_w = ((nr_x1 - nr_x0) - slit * (n_panels - 1)) / n_panels
+        bm_nr = bmesh.new()
+        uv_nr = bm_nr.loops.layers.uv.verify()
+        for pi in range(n_panels):
+            px0 = nr_x0 + pi * (pan_w + slit)
+            px1 = px0 + pan_w
+            ny_sub, nx_sub = 6, 3
+            pgrid = []
+            for iz in range(ny_sub + 1):
+                tz = iz / ny_sub  # 0 at pole, 1 at bottom hem
+                pz = nr_z_pole - 0.06 - tz * nr_drop
+                wave = math.sin(tz * math.pi * 0.85 + pi * 0.7) * 0.10 * tz
+                row = []
+                for ix in range(nx_sub + 1):
+                    tx = ix / nx_sub
+                    row.append(bm_nr.verts.new((px0 + pan_w * tx, nr_y - wave, pz)))
+                pgrid.append(row)
+            for iz in range(ny_sub):
+                for ix in range(nx_sub):
+                    v00, v10 = pgrid[iz + 1][ix], pgrid[iz + 1][ix + 1]
+                    v11, v01 = pgrid[iz][ix + 1], pgrid[iz][ix]
+                    try:
+                        f = bm_nr.faces.new((v00, v10, v11, v01))
+                        u0, u1 = ix / nx_sub, (ix + 1) / nx_sub
+                        vv0, vv1 = 1.0 - (iz + 1) / ny_sub, 1.0 - iz / ny_sub
+                        for lp, uv_c in zip(f.loops, ((u0, vv0), (u1, vv0), (u1, vv1), (u0, vv1))):
+                            lp[uv_nr].uv = uv_c
+                    except ValueError:
+                        pass
+        bmesh.ops.recalc_face_normals(bm_nr, faces=bm_nr.faces)
+        me_nr = bpy.data.meshes.new(f"{name}_Noren")
+        bm_nr.to_mesh(me_nr)
+        bm_nr.free()
+        me_nr.update()
+        if m_noren is not None:
+            me_nr.materials.append(m_noren)
+        ob_nr = bpy.data.objects.new(f"{name}_Noren", me_nr)
+        collection.objects.link(ob_nr)
+        ob_nr.parent = root
+        extra_objs.append(ob_nr)
+
+    # 5. Deep projecting ground-floor pitched ceramic-tile overhanging eave (`hisashi`) + rafters + gutters + `chochin` lanterns!
+    hi_x0, hi_x1 = -W / 2 - 0.35, W / 2 + 0.35
+    hi_out = 3.25
+    hi_z_wall = PLINTH + FH - 0.55
+    hi_z_front = PLINTH + FH - 2.25
+    hi_slope_t = 0.24
+    # Solid pitched tile roof deck
+    xs_h = [hi_x0, hi_x1]
+    ys_h = [-D / 2 - hi_out, -D / 2 + 0.08]
+    _build_curved_slab_mesh(
+        g_roof.bm,
+        xs_h,
+        ys_h,
+        lambda tx, ty: hi_z_front + ty * (hi_z_wall - hi_z_front),
+        lambda tx, ty: hi_z_front + ty * (hi_z_wall - hi_z_front) + hi_slope_t,
+    )
+    # Rhythmic sculpted half-round kawara ceramic tile ribs + front eave circular end-cap tiles
+    tx_rib = hi_x0 + 0.30
+    while tx_rib <= hi_x1 - 0.25:
+        g_roof.tube_pts(
+            [(tx_rib, -D / 2 + 0.04, hi_z_wall + hi_slope_t + 0.04), (tx_rib, -D / 2 - hi_out - 0.04, hi_z_front + hi_slope_t + 0.04)],
+            r=0.095,
+            segs=7,
+        )
+        g_roof.tube_pts(
+            [(tx_rib, -D / 2 - hi_out - 0.08, hi_z_front + hi_slope_t + 0.02), (tx_rib, -D / 2 - hi_out + 0.06, hi_z_front + hi_slope_t + 0.02)],
+            r=0.125,
+            segs=8,
+        )
+        tx_rib += 0.64
+    # Exposed warm cedar underside rafters (`taruki`), horizontal front purlin (`keta`), and diagonal timber knee brackets
+    y_purlin = -D / 2 - hi_out + 0.52
+    z_purlin = hi_z_front + (0.52 / hi_out) * (hi_z_wall - hi_z_front) - 0.14
+    g_cedar.box(hi_x0 + 0.15, hi_x1 - 0.15, y_purlin - 0.16, y_purlin + 0.16, z_purlin - 0.22, z_purlin + 0.08, bevel=0.02)
+    rx_t = hi_x0 + 0.55
+    while rx_t <= hi_x1 - 0.45:
+        g_cedar.tube_pts(
+            [(rx_t, -D / 2 + 0.04, hi_z_wall - 0.10), (rx_t, -D / 2 - hi_out + 0.16, hi_z_front - 0.06)],
+            r=0.075,
+            segs=6,
+        )
+        rx_t += 1.25
+    for kx in (-W / 2 + 0.45, open_x0 - 0.15, open_x1 + 0.15, W / 2 - 0.45):
+        g_cedar.tube_pts([(kx, -D / 2 - 0.05, z_purlin - 1.55), (kx, y_purlin, z_purlin - 0.10)], r=0.10, segs=8)
+    # Copper/iron front rain gutter along hisashi eave + right-side downspout with wall collar straps
+    g_iron.tube_pts([(hi_x0, -D / 2 - hi_out - 0.14, hi_z_front - 0.04), (hi_x1, -D / 2 - hi_out - 0.14, hi_z_front - 0.04)], r=0.11, segs=8)
+    ds_x, ds_y = W / 2 - 0.18, -D / 2 - 0.22
+    g_iron.tube_pts(
+        [
+            (hi_x1 - 0.15, -D / 2 - hi_out - 0.14, hi_z_front - 0.08),
+            (ds_x, ds_y, hi_z_front - 0.65),
+            (ds_x, ds_y, PLINTH + 0.85),
+            (ds_x, ds_y - 0.42, PLINTH + 0.20),
+        ],
+        r=0.12,
+        segs=8,
+    )
+    for sz_c in (PLINTH + 2.4, PLINTH + 5.6):
+        g_iron.cyl_z(ds_x, ds_y, sz_c - 0.08, sz_c + 0.08, 0.155, segs=10)
+        g_iron.box(ds_x - 0.08, ds_x + 0.08, ds_y, -D / 2 + 0.05, sz_c - 0.07, sz_c + 0.07)
+
+    # Hanging sculpted ribbed paper lanterns (`chochin`) suspended under the front timber purlin on forged iron hooks!
+    def _add_chochin_lantern(lx: float, ly: float, z_hook: float, crimson: bool):
+        z_top_l = z_hook - 0.34
+        z_bot_l = z_top_l - 1.52
+        # Iron suspension wire + hook collar + top/bottom lacquered iron lantern rims + bottom tassel
+        g_iron.cyl_z(lx, ly, z_top_l, z_hook + 0.02, 0.025, segs=6)
+        g_iron.cyl_z(lx, ly, z_top_l - 0.08, z_top_l + 0.04, 0.26, segs=12)
+        g_iron.cyl_z(lx, ly, z_bot_l - 0.04, z_bot_l + 0.08, 0.24, segs=12)
+        g_iron.cyl_z(lx, ly, z_bot_l - 0.32, z_bot_l - 0.04, 0.022, segs=6)
+        # Sculpted ribbed ovoid paper body (multi-ring bamboo-rib modulation!)
+        prof = []
+        n_rings = 15
+        for ri in range(n_rings):
+            t_r = ri / (n_rings - 1)
+            zr = z_bot_l + 0.06 + t_r * (z_top_l - z_bot_l - 0.12)
+            base_r = 0.24 + 0.25 * math.sin(math.pi * t_r) ** 0.72
+            rib = 0.018 * math.sin(t_r * math.pi * 12.0)
+            prof.append((base_r + rib, zr))
+        (g_lan_r if crimson else g_lan_w).lathe_z(lx, ly, prof, segs=14)
+        # Convert local lantern center to world coordinates for metadata
+        rad = math.radians(yaw_deg)
+        zc_l = 0.5 * (z_top_l + z_bot_l)
+        wx = center[0] + lx * math.cos(rad) - ly * math.sin(rad)
+        wy = center[1] + lx * math.sin(rad) + ly * math.cos(rad)
+        lantern_positions.append({
+            "local": [lx, ly, zc_l],
+            "world": [wx, wy, center[2] + zc_l],
+            "color": "crimson" if crimson else "warm",
+        })
+
+    lan_xs = (-W * 0.39, walk_x1 + 0.15, W * 0.39) if hero_detail else (-W * 0.30, W * 0.30)
+    for li, lx_l in enumerate(lan_xs):
+        _add_chochin_lantern(lx_l, y_purlin, z_purlin - 0.18, crimson=(li % 2 == 1))
+
+    # 6. Floor 2+ backlit `shoji` wooden-lattice windows + carved dark-timber balcony railing + illuminated shop signboard!
+    for fl in range(1, FLOORS):
+        fz0 = PLINTH + fl * FH
+        fz1 = fz0 + FH
+        # Solid upper front yakisugi wall flanking 2 wide backlit shoji window bays
+        n_win = 2 if W < 22.0 else 3
+        win_w = min(4.8, (W - 3.6) / n_win - 1.2)
+        win_z0 = fz0 + 1.85
+        win_z1 = fz1 - 1.85
+        g_ext.box(-W / 2, W / 2, -D / 2, -D / 2 + ext_t, fz0, win_z0)
+        g_ext.box(-W / 2, W / 2, -D / 2, -D / 2 + ext_t, win_z1, fz1)
+        g_interior.box(-W / 2 + WT, W / 2 - WT, -D / 2 + ext_t, -D / 2 + WT, fz0, fz1)
+        win_centers = [(-W * 0.25, W * 0.25) if n_win == 2 else (-W * 0.30, 0.0, W * 0.30)][0]
+        cur_u = -W / 2
+        for wc in win_centers:
+            wu0, wu1 = wc - win_w * 0.5, wc + win_w * 0.5
+            if wu0 > cur_u + 0.05:
+                g_ext.box(cur_u, wu0, -D / 2, -D / 2 + ext_t, win_z0, win_z1)
+            # Backlit shoji paper glow + crisp dark-cedar shoji wooden lattice muntins
+            g_cedar.box(wu0 - 0.14, wu1 + 0.14, -D / 2 - 0.16, -D / 2 + 0.25, win_z0 - 0.14, win_z0 + 0.06, bevel=0.015)
+            g_cedar.box(wu0 - 0.14, wu1 + 0.14, -D / 2 - 0.16, -D / 2 + 0.25, win_z1 - 0.06, win_z1 + 0.14, bevel=0.015)
+            g_cedar.box(wu0 - 0.12, wu0 + 0.10, -D / 2 - 0.14, -D / 2 + 0.25, win_z0, win_z1, bevel=0.012)
+            g_cedar.box(wu1 - 0.10, wu1 + 0.12, -D / 2 - 0.14, -D / 2 + 0.25, win_z0, win_z1, bevel=0.012)
+            g_shoji.box(wu0 + 0.08, wu1 - 0.08, -D / 2 + 0.06, -D / 2 + 0.14, win_z0 + 0.04, win_z1 - 0.04)
+            for vk in range(1, 6):
+                vx = wu0 + (wu1 - wu0) * (vk / 6.0)
+                g_ext.box(vx - 0.032, vx + 0.032, -D / 2 - 0.06, -D / 2 + 0.08, win_z0 + 0.04, win_z1 - 0.04)
+            for hk in range(1, 5):
+                hz = win_z0 + (win_z1 - win_z0) * (hk / 5.0)
+                g_ext.box(wu0 + 0.06, wu1 - 0.06, -D / 2 - 0.06, -D / 2 + 0.08, hz - 0.032, hz + 0.032)
+            cur_u = wu1
+        if W / 2 > cur_u + 0.05:
+            g_ext.box(cur_u, W / 2, -D / 2, -D / 2 + ext_t, win_z0, win_z1)
+
+        # Carved dark-timber Floor 2 Japanese balcony railing (`tesuri`) cleanly above the hisashi eave!
+        if fl == 1:
+            bal_y = -D / 2 - 1.25
+            bal_z0 = fz0 + 0.05
+            bal_z1 = fz0 + 2.55
+            bal_x0, bal_x1 = -W / 2 + 0.65, W / 2 - 0.65
+            # Cantilevered balcony deck joists + cedar deck board
+            g_cedar.box(bal_x0, bal_x1, bal_y, -D / 2 + 0.05, bal_z0 - 0.18, bal_z0 + 0.04, bevel=0.02)
+            for bjx in (bal_x0 + 0.3, -W * 0.18, W * 0.18, bal_x1 - 0.3):
+                g_ext.box(bjx - 0.12, bjx + 0.12, bal_y + 0.06, -D / 2 + 0.08, bal_z0 - 0.44, bal_z0 - 0.16)
+            # Top/bottom rails + corner newel posts + closely spaced vertical cedar slats
+            g_ext.box(bal_x0 - 0.15, bal_x1 + 0.15, bal_y - 0.12, bal_y + 0.14, bal_z1 - 0.12, bal_z1 + 0.08, bevel=0.02)
+            g_ext.box(bal_x0, bal_x1, bal_y - 0.08, bal_y + 0.08, bal_z0 + 0.18, bal_z0 + 0.34, bevel=0.015)
+            for side_bx in (bal_x0, bal_x1):
+                g_ext.box(side_bx - 0.10, side_bx + 0.10, bal_y - 0.10, bal_y + 0.10, bal_z0, bal_z1 + 0.16, bevel=0.015)
+                g_ext.box(side_bx - 0.08, side_bx + 0.08, bal_y, -D / 2 + 0.05, bal_z1 - 0.12, bal_z1 + 0.06)
+            sb_x = bal_x0 + 0.38
+            while sb_x < bal_x1 - 0.30:
+                g_cedar.box(sb_x - 0.045, sb_x + 0.045, bal_y - 0.05, bal_y + 0.05, bal_z0 + 0.24, bal_z1 - 0.10)
+                sb_x += 0.42
+
+            # Framed illuminated shop signboard mounted crisply on the Floor 2 balcony apron (100% clear above hisashi tiles!)
+            if hero_detail and m_sign is not None:
+                sg_hw = min(4.6, W * 0.28)
+                sg_z0 = bal_z0 + 0.28
+                sg_z1 = bal_z1 - 0.08
+                sg_y = bal_y - 0.18
+                g_ext.box(-sg_hw - 0.22, sg_hw + 0.22, sg_y - 0.10, bal_y + 0.04, sg_z0 - 0.16, sg_z1 + 0.16, bevel=0.025)
+                g_brass.box(-sg_hw - 0.07, sg_hw + 0.07, sg_y - 0.14, sg_y - 0.07, sg_z0 - 0.05, sg_z1 + 0.05, bevel=0.01)
+                q_sg = _add_textured_quad(
+                    f"{name}_SignFace",
+                    (-sg_hw, sg_y - 0.16, sg_z0),
+                    (sg_hw, sg_y - 0.16, sg_z0),
+                    (sg_hw, sg_y - 0.16, sg_z1),
+                    (-sg_hw, sg_y - 0.16, sg_z1),
+                    m_sign,
+                    collection,
+                    parent=root,
+                )
+                extra_objs.append(q_sg)
+
+    # 7. Main pitched gabled Japanese ceramic-tile roof (`kawara`) + central ridge beam (`mune`) + `onigawara` end tiles + gable bargeboards!
+    rf_over_x = 1.35
+    rf_over_y = 2.55
+    rf_ridge_h = 4.25
+    rf_x0, rf_x1 = -W / 2 - rf_over_x, W / 2 + rf_over_x
+    rf_y0, rf_y1 = -D / 2 - rf_over_y, D / 2 + rf_over_y
+    rf_z_eave = TOTAL_H - 0.35
+    rf_z_ridge = TOTAL_H + rf_ridge_h
+    # Front slope (Y: rf_y0 .. 0) and Rear slope (Y: 0 .. rf_y1)
+    _build_curved_slab_mesh(
+        g_roof.bm,
+        [rf_x0, rf_x1],
+        [rf_y0, 0.0],
+        lambda tx, ty: rf_z_eave + ty * (rf_z_ridge - rf_z_eave),
+        lambda tx, ty: rf_z_eave + ty * (rf_z_ridge - rf_z_eave) + 0.32,
+    )
+    _build_curved_slab_mesh(
+        g_roof.bm,
+        [rf_x0, rf_x1],
+        [0.0, rf_y1],
+        lambda tx, ty: rf_z_ridge - ty * (rf_z_ridge - rf_z_eave),
+        lambda tx, ty: rf_z_ridge - ty * (rf_z_ridge - rf_z_eave) + 0.32,
+    )
+    # Sculpted kawara tile ribs down both roof slopes
+    rt_x = rf_x0 + 0.40
+    while rt_x <= rf_x1 - 0.35:
+        g_roof.tube_pts([(rt_x, 0.0, rf_z_ridge + 0.36), (rt_x, rf_y0 - 0.04, rf_z_eave + 0.36)], r=0.10, segs=6)
+        g_roof.tube_pts([(rt_x, 0.0, rf_z_ridge + 0.36), (rt_x, rf_y1 + 0.04, rf_z_eave + 0.36)], r=0.10, segs=6)
+        rt_x += 0.88
+    # Heavy sculpted central ceramic ridge beam (`mune`) + upturned `onigawara` end-cap tiles
+    g_roof.box(rf_x0 - 0.10, rf_x1 + 0.10, -0.34, 0.34, rf_z_ridge + 0.22, rf_z_ridge + 0.78, bevel=0.05)
+    for ox in (rf_x0 - 0.06, rf_x1 + 0.06):
+        g_roof.box(ox - 0.22, ox + 0.22, -0.44, 0.44, rf_z_ridge + 0.28, rf_z_ridge + 1.22, bevel=0.04)
+    # Exposed warm cedar underside eave rafters + dark gable bargeboards (`hafu`) + triangular gable infill walls
+    er_x = rf_x0 + 0.65
+    while er_x <= rf_x1 - 0.55:
+        g_cedar.tube_pts([(er_x, -D / 2 + 0.4, TOTAL_H + 0.45), (er_x, rf_y0 + 0.18, rf_z_eave - 0.06)], r=0.085, segs=6)
+        er_x += 1.55
+    for gx in (-W / 2 + 0.12, W / 2 - 0.12):
+        # Stepped triangular gable wall filling under the pitched roof
+        for gi in range(6):
+            frac = gi / 6.0
+            span_y = (D / 2) * (1.0 - frac)
+            gz0 = TOTAL_H + frac * (rf_ridge_h - 0.25)
+            gz1 = TOTAL_H + ((gi + 1) / 6.0) * (rf_ridge_h - 0.25)
+            g_ext.box(gx - 0.35, gx + 0.35, -span_y, span_y, gz0, gz1)
+    for bx_g in (rf_x0 + 0.08, rf_x1 - 0.08):
+        g_ext.tube_pts([(bx_g, rf_y0, rf_z_eave + 0.12), (bx_g, 0.0, rf_z_ridge + 0.18), (bx_g, rf_y1, rf_z_eave + 0.12)], r=0.16, segs=6)
+
+    # 8. Enterable Interior (`hero_detail=True`): Built-in L-Shaped Cypress Ramen Bar Counter + 2 Back-Bar Shelves!
+    counter_meta = None
+    shelves_meta = []
+    if hero_detail:
+        # L-shaped warm cypress/oak ramen counter (main front bar + right-side return, leaving spacious walk-in aisle!)
+        bar_h = 3.25
+        bar_z_top = FLOOR_Z + bar_h
+        c_x0 = -min(4.2, W * 0.24)
+        c_x1 = min(5.4, W * 0.30)
+        c_y0 = 0.25
+        c_y1 = 2.25
+        ret_x0 = c_x1 - 2.0
+        ret_y0 = -2.45
+        # Dark-timber slatted counter base + customer-side brass footrail
+        g_ext.box(c_x0 + 0.15, c_x1 - 0.15, c_y0 + 0.24, c_y1 - 0.10, FLOOR_Z, bar_z_top - 0.26)
+        g_ext.box(ret_x0 + 0.15, c_x1 - 0.15, ret_y0 + 0.15, c_y0 + 0.28, FLOOR_Z, bar_z_top - 0.26)
+        g_brass.tube_pts([(c_x0 + 0.25, c_y0 + 0.04, FLOOR_Z + 0.62), (ret_x0 - 0.04, c_y0 + 0.04, FLOOR_Z + 0.62)], r=0.055, segs=8)
+        g_brass.tube_pts([(ret_x0 - 0.04, c_y0 + 0.04, FLOOR_Z + 0.62), (ret_x0 - 0.04, ret_y0 + 0.25, FLOOR_Z + 0.62)], r=0.055, segs=8)
+        # Dedicated thick beveled cypress countertop mesh tagged `v4_support_role = "counter"` for BVH snapping!
+        g_cnt = _BMGroup(f"{name}_BarCounter", m_cedar)
+        g_cnt.box(c_x0, c_x1, c_y0, c_y1, bar_z_top - 0.28, bar_z_top, bevel=0.03)
+        g_cnt.box(ret_x0, c_x1, ret_y0, c_y0 + 0.04, bar_z_top - 0.28, bar_z_top, bevel=0.03)
+        cnt_obj = g_cnt.finalize(collection, parent_empty=root)
+        if cnt_obj is not None:
+            cnt_obj["v4_support_role"] = "counter"
+            extra_objs.append(cnt_obj)
+        counter_meta = {
+            "name": f"{name}_BarCounter",
+            "x": [c_x0, c_x1],
+            "y": [c_y0, c_y1],
+            "return_x": [ret_x0, c_x1],
+            "return_y": [ret_y0, c_y0],
+            "z_top": bar_z_top,
+            "z_top_world": float(center[2]) + bar_z_top,
+        }
+
+        # 2 Dedicated back-bar wooden shelves (`*_Shelf_1..2`, `v4_support_role = "shelf"`) flush into interior back wall!
+        y_back_in = D / 2 - WT
+        sh_x0 = -min(4.6, W * 0.28)
+        sh_x1 = min(4.8, W * 0.28)
+        sh_y1 = y_back_in + 0.04
+        sh_y0 = y_back_in - 1.34
+        sh_thick = 0.22
+        for s_idx, dz_top in enumerate((4.30, 6.40), start=1):
+            z_top_sh = FLOOR_Z + dz_top
+            z_bot_sh = z_top_sh - sh_thick
+            sh_name = f"{name}_Shelf_{s_idx}"
+            sg = _BMGroup(sh_name, m_cedar)
+            sg.box(sh_x0, sh_x1, sh_y0, sh_y1, z_bot_sh, z_top_sh, bevel=0.022)
+            sh_obj = sg.finalize(collection, parent_empty=root)
+            if sh_obj is not None:
+                sh_obj["v4_support_role"] = "shelf"
+                extra_objs.append(sh_obj)
+            for bkx in (sh_x0 + 0.65, 0.0, sh_x1 - 0.65):
+                g_iron.box(bkx - 0.07, bkx + 0.07, y_back_in - 0.09, y_back_in + 0.04, z_bot_sh - 0.45, z_bot_sh + 0.02, bevel=0.01)
+                g_iron.box(bkx - 0.06, bkx + 0.06, sh_y0 + 0.14, y_back_in + 0.02, z_bot_sh - 0.10, z_bot_sh + 0.02, bevel=0.01)
+            shelves_meta.append({
+                "name": sh_name,
+                "x": [sh_x0, sh_x1],
+                "y_usable": [sh_y0, y_back_in],
+                "y_mesh": [sh_y0, sh_y1],
+                "z_bot": z_bot_sh,
+                "z_top": z_top_sh,
+                "z_top_world": float(center[2]) + z_top_sh,
+            })
+
+    objs = []
+    role_map = [
+        (g_plinth, "v4_support_role", "plinth"),
+        (g_floor, "v4_support_role", "floor"),
+        (g_ext, "v4_wall_role", "wall"),
+        (g_cedar, None, None),
+        (g_interior, "v4_wall_role", "wall"),
+        (g_roof, None, None),
+        (g_iron, None, None),
+        (g_brass, None, None),
+        (g_glass, "v4_wall_role", "glass"),
+        (g_shoji, None, None),
+        (g_lan_w, None, None),
+        (g_lan_r, None, None),
+    ]
+    for grp, prop_k, prop_v in role_map:
+        o = grp.finalize(collection, parent_empty=root)
+        if o is not None:
+            if prop_k is not None:
+                o[prop_k] = prop_v
+            objs.append(o)
+    objs.extend(extra_objs)
+
+    return {
+        "name": name,
+        "root": root,
+        "objects": objs,
+        "width": W,
+        "depth": D,
+        "floors": FLOORS,
+        "floor_height": FH,
+        "floor_z": FLOOR_Z,
+        "floor_z_world": float(center[2]) + FLOOR_Z,
+        "total_height": rf_z_ridge + 1.22,
+        "doorway": {
+            "x": [walk_x0, walk_x1],
+            "y": y_trk,
+            "z_base": FLOOR_Z,
+            "height": door_z1 - FLOOR_Z - 0.24,
+        },
+        "counter": counter_meta,
+        "shelves": shelves_meta,
+        "lantern_positions": lantern_positions,
+    }

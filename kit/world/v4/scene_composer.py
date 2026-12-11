@@ -94,13 +94,33 @@ def _configure_cycles_optix(scene, samples: int = 96, res_x: int = 1920, res_y: 
         scene.view_settings.view_transform = "Filmic"
 
 
-def _setup_hdri_and_atmosphere(scene, cfg: dict[str, Any], style_mode: str):
+def _setup_hdri_and_atmosphere(scene, cfg: dict[str, Any], style_mode: str, lighting_mood: str = "golden_hour"):
     import bpy
 
-    hdri_id = str(cfg.get("hdri") or "belfast_sunset_puresky")
-    hdri_rot = float(cfg.get("hdri_rot_deg", 125.0))
-    hdri_strength = float(cfg.get("hdri_strength", 1.15))
-    exposure = float(cfg.get("exposure", -0.35))
+    mood = str(lighting_mood or "golden_hour").strip().lower()
+    mood_defaults = {
+        "coastal_sun": {
+            "hdri": "qwantani_late_afternoon_puresky",
+            "hdri_rot_deg": 65.0,
+            "hdri_strength": 1.65,
+            "exposure": 0.10,
+            "volumetric_density": 0.00045,
+            "haze_color": (0.94, 0.96, 1.0),
+        },
+        "twilight_neon": {
+            "hdri": "modern_evening_street",
+            "hdri_rot_deg": 180.0,
+            "hdri_strength": 0.72,
+            "exposure": 0.35,
+            "volumetric_density": 0.0014,
+            "haze_color": (0.58, 0.68, 0.90),
+        },
+    }.get(mood, {})
+
+    hdri_id = str(cfg.get("hdri") or mood_defaults.get("hdri") or "belfast_sunset_puresky")
+    hdri_rot = float(cfg.get("hdri_rot_deg", mood_defaults.get("hdri_rot_deg", 125.0)))
+    hdri_strength = float(cfg.get("hdri_strength", mood_defaults.get("hdri_strength", 1.15)))
+    exposure = float(cfg.get("exposure", mood_defaults.get("exposure", -0.35)))
     scene.view_settings.exposure = exposure
 
     world = bpy.data.worlds.new("WorldV4")
@@ -160,7 +180,8 @@ def _setup_hdri_and_atmosphere(scene, cfg: dict[str, Any], style_mode: str):
         scene.collection.objects.link(sun_o)
 
     # Gentle bounded volumetric atmosphere box (never blacks out distant HDRI sky!)
-    vol_dens = float(cfg.get("volumetric_density", 0.0012 if style_mode != "photoreal_roblox" else 0.0007))
+    default_vol = mood_defaults.get("volumetric_density", 0.0012 if style_mode != "photoreal_roblox" else 0.0007)
+    vol_dens = float(cfg.get("volumetric_density", default_vol))
     if vol_dens > 1e-5:
         bpy.ops.mesh.primitive_cube_add(size=1.0, location=(0.0, -20.0, 48.0))
         vbox = bpy.context.active_object
@@ -172,7 +193,7 @@ def _setup_hdri_and_atmosphere(scene, cfg: dict[str, Any], style_mode: str):
         vnt.nodes.clear()
         vout = vnt.nodes.new("ShaderNodeOutputMaterial")
         vs = vnt.nodes.new("ShaderNodeVolumeScatter")
-        vs.inputs["Color"].default_value = tuple(cfg.get("haze_color", (1.0, 0.88, 0.74))) + (1.0,)
+        vs.inputs["Color"].default_value = tuple(cfg.get("haze_color", mood_defaults.get("haze_color", (1.0, 0.88, 0.74)))) + (1.0,)
         vs.inputs["Density"].default_value = vol_dens
         if "Anisotropy" in vs.inputs:
             vs.inputs["Anisotropy"].default_value = 0.65
@@ -550,6 +571,356 @@ def _build_sculpted_street_and_alley(mats: dict[str, Any], collection):
         grp.finalize(collection)
 
 
+def _build_coastal_waterfront_ground(mats: dict[str, Any], col_street, col_arch, spec: dict[str, Any]):
+    """Build sunlit coastal waterfront terrain: turquoise ocean horizon plane, gently sloped golden sand beach,
+    beveled travertine seawall coping, wide travertine promenade, recessed cedar boardwalk deck,
+    flanking coastal terrace pergolas, and distant sunlit headland/island silhouettes (zero void!)."""
+    import bmesh
+    import bpy
+
+    prom_z = float(spec.get("promenade_z", 1.60))
+    m_trav = mats.get("travertine") or mats["limestone"]
+    m_sand = mats.get("coastal_sand") or mats["sidewalk"]
+    m_cedar = mats.get("cedar_slats") or mats["floor"]
+    m_bronze = mats.get("bronze") or mats["iron"]
+    m_ocean = mats.get("coastal_ocean") or mats["glass"]
+
+    # 1. Sunlit Turquoise Ocean Plane (named *Ocean* so placement_audit never treats water as solid floor!)
+    bm_sea = bmesh.new()
+    nx, ny = 40, 32
+    x0, x1 = -620.0, 620.0
+    y_near, y_far = -24.5, -620.0
+    grid = []
+    for iy in range(ny + 1):
+        ty = (iy / ny) ** 1.65  # denser mesh near shoreline, sweeping cleanly to horizon
+        y = y_near + (y_far - y_near) * ty
+        row = []
+        for ix in range(nx + 1):
+            tx = ix / nx
+            x = x0 + (x1 - x0) * tx
+            row.append(bm_sea.verts.new((x, y, 0.0)))
+        grid.append(row)
+    for r0, r1 in zip(grid[:-1], grid[1:]):
+        for c in range(nx):
+            bm_sea.faces.new((r0[c], r0[c + 1], r1[c + 1], r1[c]))
+    bmesh.ops.recalc_face_normals(bm_sea, faces=bm_sea.faces)
+    arch_molded._assign_box_uvs(bm_sea)
+    me_sea = bpy.data.meshes.new("Coastal_OceanWater")
+    bm_sea.to_mesh(me_sea)
+    bm_sea.free()
+    me_sea.materials.append(m_ocean)
+    ob_sea = bpy.data.objects.new("Coastal_OceanWater", me_sea)
+    col_street.objects.link(ob_sea)
+
+    # 2. Gently Sloped Golden Beach Sand Berm (seawall base Y=-22.2 down through shoreline Y=-28.0 under ocean!)
+    bm_sand = bmesh.new()
+    snx, sny = 48, 14
+    sx0, sx1 = -240.0, 240.0
+    sy0, sy1 = -21.8, -46.0
+    s_grid = []
+    for iy in range(sny + 1):
+        ty = iy / sny
+        y = sy0 + (sy1 - sy0) * ty
+        # Smooth beach slope: Z = +0.96 at seawall -> 0.0 at Y ≈ -28.0 -> -1.35 offshore seabed
+        z_base = 0.96 * (1.0 - ty * 2.42)
+        if y < -29.0:
+            z_base = min(z_base, -0.05 - 0.085 * (-29.0 - y))
+        row = []
+        for ix in range(snx + 1):
+            tx = ix / snx
+            x = sx0 + (sx1 - sx0) * tx
+            dune = 0.09 * math.sin(x * 0.075 + 0.5) * math.sin(ty * math.pi)
+            row.append(bm_sand.verts.new((x, y, z_base + dune)))
+        s_grid.append(row)
+    for r0, r1 in zip(s_grid[:-1], s_grid[1:]):
+        for c in range(snx):
+            bm_sand.faces.new((r0[c], r0[c + 1], r1[c + 1], r1[c]))
+    bmesh.ops.recalc_face_normals(bm_sand, faces=bm_sand.faces)
+    arch_molded._assign_box_uvs(bm_sand)
+    me_sand = bpy.data.meshes.new("Coastal_BeachSand")
+    bm_sand.to_mesh(me_sand)
+    bm_sand.free()
+    me_sand.materials.append(m_sand)
+    ob_sand = bpy.data.objects.new("Coastal_BeachSand", me_sand)
+    ob_sand["v4_support_role"] = "ground"
+    col_street.objects.link(ob_sand)
+
+    # 3. Wide Travertine Waterfront Promenade + Recessed Cedar Boardwalk Deck + Beveled Seawall Coping!
+    g_prom = arch_molded._BMGroup("Coastal_Promenade", m_trav)
+    g_deck = arch_molded._BMGroup("Coastal_Boardwalk", m_cedar)
+    g_wall = arch_molded._BMGroup("Coastal_Seawall", m_trav)
+    g_trim = arch_molded._BMGroup("Coastal_SeawallBronze", m_bronze)
+
+    # Main travertine promenade plaza (behind boardwalk: Y = -15.8 .. +44.0)
+    g_prom.box(-140.0, 140.0, -15.8, 44.0, -0.6, prom_z, bevel=0.04)
+    # Recessed warm cedar timber boardwalk promenade strip overlooking the ocean (Y = -21.2 .. -15.8)
+    g_prom.box(-140.0, 140.0, -21.4, -15.8, -0.6, prom_z - 0.08)
+    plank_w = 0.86
+    py = -21.05
+    while py < -15.9:
+        g_deck.box(-136.0, 136.0, py, min(-15.82, py + plank_w - 0.04), prom_z - 0.09, prom_z + 0.015, bevel=0.015)
+        py += plank_w
+
+    # Segmented beveled travertine seawall coping along the beach edge (Y = -22.6 .. -21.2)
+    sx = -132.0
+    while sx < 132.0:
+        # Leave two wide coastal beach-access stair breaks at X = -34..-26 and X = +26..+34
+        in_stairs = (-34.0 <= sx <= -28.0) or (26.0 <= sx <= 32.0)
+        if not in_stairs:
+            g_wall.box(sx, sx + 5.90, -22.55, -21.15, -0.5, prom_z + 0.16, bevel=0.05)
+        else:
+            # 3 stepped travertine beach stairs descending smoothly onto the golden sand!
+            for si in range(3):
+                sz_t = prom_z - (si + 1) * 0.28
+                sy_f = -22.55 - (si + 1) * 1.15
+                g_prom.box(sx, sx + 5.95, sy_f, sy_f + 1.25, -0.5, sz_t, bevel=0.03)
+        sx += 6.0
+
+    # Sleek bronze waterfront bollard posts along the seawall edge (framing the ocean view!)
+    for bx in (-42.0, -24.5, -14.5, -5.0, 5.0, 14.5, 24.5, 42.0):
+        g_trim.cyl_z(bx, -21.75, prom_z + 0.14, prom_z + 2.10, 0.14, segs=12)
+        g_trim.cyl_z(bx, -21.75, prom_z + 2.02, prom_z + 2.20, 0.17, segs=12)
+
+    # Low coastal rear travertine garden wall + flanking sunlit Mediterranean villas (Y = +24 .. +52, zero void behind!)
+    g_wall.box(-120.0, 120.0, 25.5, 27.5, prom_z, prom_z + 3.4, bevel=0.05)
+    g_prom.box(-120.0, 120.0, 25.2, 27.8, prom_z + 3.35, prom_z + 3.68, bevel=0.04)
+
+    for grp, role_k, role_v in (
+        (g_prom, "v4_support_role", "promenade"),
+        (g_deck, "v4_support_role", "boardwalk"),
+        (g_wall, "v4_wall_role", "wall"),
+        (g_trim, None, None),
+    ):
+        ob = grp.finalize(col_street)
+        if ob is not None and role_k:
+            ob[role_k] = role_v
+
+    # 4. Distant Organic Coastal Peninsulas (far left/right so center ocean -220..+220 stays 100% open!) + Rear Villas
+    g_far_villas = arch_molded._BMGroup("Coastal_DistantVillas", m_trav)
+    g_far_wood = arch_molded._BMGroup("Coastal_DistantVillaTrim", m_cedar)
+    rear_villas = [
+        (-78, 52, 42, 24, 24),
+        (-26, 62, 44, 26, 28),
+        (28, 60, 44, 26, 26),
+        (82, 54, 42, 24, 24),
+        (-110, 12, 34, 32, 22),
+        (110, 12, 34, 32, 22),
+    ]
+    for hx, hy, hw, hd, hh in rear_villas:
+        g_far_villas.box(hx - hw * 0.5, hx + hw * 0.5, hy - hd * 0.5, hy + hd * 0.5, -1.0, hh, bevel=0.8)
+        g_far_wood.box(hx - hw * 0.46, hx + hw * 0.46, hy - hd * 0.52, hy - hd * 0.44, hh * 0.45, hh * 0.52)
+    g_far_villas.finalize(col_arch)
+    g_far_wood.finalize(col_arch)
+
+    # Low sculpted organic distant headlands pushed far left (X < -280) & far right (X > +280) in muted slate-olive tone
+    bm_hl = bmesh.new()
+    peninsulas = [
+        (-390.0, -390.0, 145.0, 75.0, 20.0),
+        (-510.0, -320.0, 130.0, 80.0, 26.0),
+        (395.0, -405.0, 150.0, 78.0, 22.0),
+        (520.0, -335.0, 135.0, 82.0, 28.0),
+    ]
+    for cx, cy, rx, ry, h_peak in peninsulas:
+        gn_x, gn_y = 14, 10
+        h_grid = []
+        for iy in range(gn_y + 1):
+            vy = -1.0 + 2.0 * (iy / gn_y)
+            row = []
+            for ix in range(gn_x + 1):
+                vx = -1.0 + 2.0 * (ix / gn_x)
+                r2 = vx * vx + vy * vy
+                falloff = max(0.0, 1.0 - r2)
+                ridge = (falloff ** 1.65) * h_peak * (0.85 + 0.15 * math.sin(vx * 3.8 + cy * 0.02))
+                row.append(bm_hl.verts.new((cx + vx * rx, cy + vy * ry, -1.2 + ridge)))
+            h_grid.append(row)
+        for r0, r1 in zip(h_grid[:-1], h_grid[1:]):
+            for c in range(gn_x):
+                f = bm_hl.faces.new((r0[c], r0[c + 1], r1[c + 1], r1[c]))
+                f.smooth = True
+    bmesh.ops.recalc_face_normals(bm_hl, faces=bm_hl.faces)
+    arch_molded._assign_box_uvs(bm_hl)
+    me_hl = bpy.data.meshes.new("Coastal_DistantHeadlands")
+    bm_hl.to_mesh(me_hl)
+    bm_hl.free()
+    me_hl.materials.append(mats.get("roof_tile") or mats["cornice"])
+    ob_hl = bpy.data.objects.new("Coastal_DistantHeadlands", me_hl)
+    col_arch.objects.link(ob_hl)
+
+
+def _build_twilight_alley_ground(mats: dict[str, Any], col_street, col_arch, spec: dict[str, Any]):
+    """Build rain-slick twilight Japanese lantern alley (`Kurogane Yokocho`): dark glossy cobblestone pavers,
+    recessed center cast-iron drainage trench with granite edging, flanking stone curbs, and moody
+    blue-hour distant urban skyline silhouettes with warm apartment windows."""
+    alley_z = float(spec.get("alley_z", 0.44))
+    m_cobble = mats.get("wet_alley_cobble") or mats["alley_brick"]
+    m_curb = mats["curb"]
+    m_iron = mats["iron"]
+
+    g_cobble = arch_molded._BMGroup("AlleyCobble_Ground", m_cobble)
+    g_curb = arch_molded._BMGroup("Yokocho_SideCurbs", m_curb)
+    g_drain = arch_molded._BMGroup("Yokocho_DrainChannel", m_iron)
+
+    # Rain-slick dark cobblestone pedestrian alley & courtyard apron
+    g_cobble.box(-46.0, 46.0, -54.0, 48.0, -0.45, alley_z, bevel=0.02)
+
+    # Recessed cast-iron center drainage channel down the lantern canyon (X = -0.58 .. +0.58, Y = -46 .. +12.2)
+    g_curb.box(-0.78, -0.56, -46.0, 12.2, alley_z - 0.05, alley_z + 0.025, bevel=0.012)
+    g_curb.box(0.56, 0.78, -46.0, 12.2, alley_z - 0.05, alley_z + 0.025, bevel=0.012)
+    g_drain.box(-0.56, 0.56, -46.0, 12.2, alley_z - 0.06, alley_z + 0.005)
+    gy = -45.5
+    while gy < 12.0:
+        g_drain.box(-0.52, 0.52, gy, gy + 0.14, alley_z + 0.002, alley_z + 0.028)
+        gy += 0.36
+
+    # Low dressed-stone curb edging flanking both shophouse frontages (X = ±8.05)
+    for sx in (-8.15, 7.65):
+        g_curb.box(sx, sx + 0.50, -44.0, 12.5, alley_z - 0.04, alley_z + 0.10, bevel=0.025)
+
+    for grp, role_v in ((g_cobble, "ground"), (g_curb, "ground"), (g_drain, "ground")):
+        ob = grp.finalize(col_street)
+        if ob is not None:
+            ob["v4_support_role"] = role_v
+
+    # Moody dark twilight urban canyon skyline ring (closing every sightline with warm distant windows!)
+    g_sky_a = arch_molded._BMGroup("Skyline_TwilightDark", mats.get("dark_cedar") or mats["brick_aged"])
+    g_sky_b = arch_molded._BMGroup("Skyline_TwilightSlate", mats.get("roof_tile") or mats["limestone"])
+    g_win = arch_molded._BMGroup("Skyline_WarmWindows", mats["bulb"])
+    g_crimson = arch_molded._BMGroup("Skyline_NeonAccents", mats.get("lantern_crimson") or mats["bulb"])
+
+    skyline = [
+        # North behind Kurogane Ramen courtyard (visible down the main alley!)
+        (-28, 66, 30, 24, 58, 0),
+        (2, 74, 34, 24, 72, 1),
+        (34, 68, 30, 24, 62, 0),
+        (-54, 52, 28, 26, 52, 1),
+        (56, 52, 28, 26, 54, 1),
+        # South behind camera (for reflections in wet cobblestone puddles!)
+        (-26, -72, 32, 24, 60, 1),
+        (8, -78, 36, 24, 70, 0),
+        (42, -70, 30, 24, 56, 1),
+        # East & West flanks
+        (-56, -8, 26, 68, 54, 0),
+        (56, -8, 26, 68, 58, 1),
+    ]
+    for idx, (bx, by, bw, bd, bh, kind) in enumerate(skyline):
+        tgt = g_sky_a if kind == 0 else g_sky_b
+        tgt.box(bx - bw * 0.5, bx + bw * 0.5, by - bd * 0.5, by + bd * 0.5, 0.0, bh)
+        for fl in range(2, int(bh // 10)):
+            wz = fl * 10.0 + 3.0
+            for wi in range(-2, 3):
+                if (idx * 5 + fl * 7 + wi * 3) % 4 == 0:
+                    wx = bx + wi * (bw * 0.17)
+                    g_win.box(wx - 1.1, wx + 1.1, by - bd * 0.5 - 0.18, by + bd * 0.5 + 0.18, wz, wz + 3.4)
+        # Subtle vertical Japanese neon sign accent strip on select twilight towers
+        if idx in (0, 1, 2):
+            nx = bx + (bw * 0.24 if idx % 2 == 0 else -bw * 0.24)
+            g_crimson.box(nx - 0.45, nx + 0.45, by - bd * 0.5 - 0.25, by - bd * 0.5 + 0.05, 28.0, 44.0)
+
+    for grp in (g_sky_a, g_sky_b, g_win, g_crimson):
+        grp.finalize(col_arch)
+
+
+def _add_catenary_lantern_string(
+    name: str,
+    p_start: tuple[float, float, float],
+    p_end: tuple[float, float, float],
+    sag: float,
+    spacing: float,
+    wire_mat,
+    warm_mat,
+    crimson_mat,
+    collection,
+    add_point_lights: bool = True,
+):
+    """Build sagging overhead Japanese paper-lantern (`chochin`) string crossing a twilight alley!"""
+    import bmesh
+    import bpy
+    from mathutils import Vector
+
+    a, b = Vector(p_start), Vector(p_end)
+    dist = (b - a).length
+    n_seg = max(12, int(dist / 1.1))
+    pts = []
+    for i in range(n_seg + 1):
+        t = i / n_seg
+        p = a.lerp(b, t)
+        p.z -= sag * 4.0 * t * (1.0 - t)
+        pts.append((p.x, p.y, p.z))
+
+    gw = arch_molded._BMGroup(f"{name}_Wire", wire_mat)
+    gw.tube_pts(pts, r=0.045, segs=6)
+
+    bm_warm = bmesh.new()
+    bm_crim = bmesh.new()
+
+    def _add_ovoid_lantern(bm, cx: float, cy: float, z_top: float, h: float = 1.28, r_max: float = 0.44):
+        n_rings = 9
+        segs = 14
+        rings = []
+        for ri in range(n_rings + 1):
+            t = ri / n_rings
+            z = z_top - t * h
+            # Classic ribbed Japanese chochin ovoid silhouette
+            env = math.sin(t * math.pi)
+            rib = 1.0 + 0.035 * math.sin(t * math.pi * 10.0)
+            rad = max(0.16, r_max * (0.35 + 0.65 * (env ** 0.72)) * rib)
+            ring = [
+                bm.verts.new((cx + math.cos(2.0 * math.pi * s / segs) * rad, cy + math.sin(2.0 * math.pi * s / segs) * rad, z))
+                for s in range(segs)
+            ]
+            rings.append(ring)
+        for r0, r1 in zip(rings[:-1], rings[1:]):
+            for s in range(segs):
+                sn = (s + 1) % segs
+                try:
+                    f = bm.faces.new((r0[s], r0[sn], r1[sn], r1[s]))
+                    f.smooth = True
+                except ValueError:
+                    pass
+        # Top & bottom dark iron lantern collars
+        gw.cyl_z(cx, cy, z_top - 0.08, z_top + 0.08, r_max * 0.44, segs=12)
+        gw.cyl_z(cx, cy, z_top - h - 0.08, z_top - h + 0.08, r_max * 0.40, segs=12)
+
+    n_lanterns = max(3, int(dist / max(2.2, spacing)))
+    light_objs = []
+    for k in range(1, n_lanterns):
+        t = k / n_lanterns
+        p = a.lerp(b, t)
+        p.z -= sag * 4.0 * t * (1.0 - t)
+        gw.cyl_z(p.x, p.y, p.z - 0.45, p.z, 0.03, segs=6)
+        is_crimson = (k % 2 == 0)
+        _add_ovoid_lantern(bm_crim if is_crimson else bm_warm, p.x, p.y, p.z - 0.45)
+        if add_point_lights and k % 2 == 1:
+            ld = bpy.data.lights.new(f"{name}_Lt_{k}", type="POINT")
+            ld.energy = 190.0
+            ld.color = (1.0, 0.42, 0.22) if is_crimson else (1.0, 0.70, 0.34)
+            ld.shadow_soft_size = 0.50
+            lo = bpy.data.objects.new(f"{name}_Lt_{k}", ld)
+            lo.location = (p.x, p.y, p.z - 1.15)
+            if hasattr(lo, "visible_glossy"):
+                lo.visible_glossy = False
+            collection.objects.link(lo)
+            light_objs.append(lo)
+
+    created = []
+    ow = gw.finalize(collection)
+    if ow:
+        created.append(ow)
+    for bmesh_l, suffix, mat_l in ((bm_warm, "LanternsWarm", warm_mat), (bm_crim, "LanternsCrimson", crimson_mat)):
+        if len(bmesh_l.faces) > 0:
+            bmesh.ops.recalc_face_normals(bmesh_l, faces=bmesh_l.faces)
+            arch_molded._assign_box_uvs(bmesh_l)
+            me = bpy.data.meshes.new(f"{name}_{suffix}")
+            bmesh_l.to_mesh(me)
+            me.materials.append(mat_l)
+            ob = bpy.data.objects.new(f"{name}_{suffix}", me)
+            collection.objects.link(ob)
+            created.append(ob)
+        bmesh_l.free()
+    created.extend(light_objs)
+    return created
+
+
 def _build_procedural_prop(p_cfg: dict[str, Any], mats: dict[str, Any], collection):
     """Build crisp procedural interior/cafe storytelling props (`proc:*`) with local bottom at Z=0.
 
@@ -851,6 +1222,38 @@ def _build_procedural_prop(p_cfg: dict[str, Any], mats: dict[str, Any], collecti
         for cz in (1.6, 4.4, 7.2):
             _add_wall_clamp(-1.38, y_c, cz, r_c)
         _add_wall_escutcheon(-2.68, 9.48, r_c + 0.07)
+
+    elif kind == "ramen_bowl":
+        # Traditional black-and-vermilion lacquered Japanese ramen bowl with warm broth & cypress chopsticks!
+        h = float(p_cfg.get("height", 0.42))
+        r_top = h * 1.15
+        r_foot = r_top * 0.52
+        m_lacq = mats["awning_burg"] if tone == "burgundy" else mats["iron"]
+        _add_cyl(0.0, 0.0, 0.0, h * 0.16, r_foot, r_foot * 1.05, m_lacq, segs=22)
+        _add_cyl(0.0, 0.0, h * 0.14, h * 0.62, r_foot * 1.04, r_top * 0.88, m_lacq, segs=22)
+        _add_cyl(0.0, 0.0, h * 0.60, h, r_top * 0.88, r_top, m_lacq, segs=22)
+        # Warm golden tonkotsu broth surface + cream narutomaki / green garnish accents
+        _add_cyl(0.0, 0.0, h * 0.84, h * 0.90, r_top * 0.86, r_top * 0.86, mats.get("cedar_slats") or mats["floor"], segs=20)
+        _add_cyl(-r_top * 0.25, r_top * 0.15, h * 0.88, h * 0.94, r_top * 0.18, r_top * 0.18, mats["trim_cream"], segs=14)
+        _add_cyl(r_top * 0.20, -r_top * 0.18, h * 0.88, h * 0.93, r_top * 0.20, r_top * 0.20, mats["awning"], segs=12)
+        # Pair of tapered cypress chopsticks resting cleanly across the bowl rim
+        m_chop = mats.get("cedar_slats") or mats["trim_cream"]
+        _add_box(-r_top * 1.25, r_top * 1.30, r_top * 0.36, r_top * 0.43, h, h + 0.05, m_chop, bevel=0.008, rot_z=6.0)
+        _add_box(-r_top * 1.25, r_top * 1.30, r_top * 0.48, r_top * 0.55, h, h + 0.05, m_chop, bevel=0.008, rot_z=9.0)
+
+    elif kind == "sake_set":
+        # Ceramic tokkuri carafe + 2 tiny ochoko sake cups on a dark-cedar serving tray!
+        h = float(p_cfg.get("height", 0.78))
+        m_tray = mats.get("dark_cedar") or mats["wood_dark"]
+        m_cer = primary_mat
+        _add_box(-0.52, 0.52, -0.34, 0.34, 0.0, 0.06, m_tray, bevel=0.012)
+        # Tokkuri bottle
+        _add_cyl(-0.18, 0.0, 0.06, h * 0.56, 0.15, 0.21, m_cer, segs=18)
+        _add_cyl(-0.18, 0.0, h * 0.54, h * 0.84, 0.21, 0.08, m_cer, segs=18)
+        _add_cyl(-0.18, 0.0, h * 0.82, h, 0.08, 0.11, m_cer, segs=18)
+        # Two tiny ochoko cups
+        for cx_c, cy_c in ((0.22, -0.11), (0.24, 0.13)):
+            _add_cyl(cx_c, cy_c, 0.06, 0.26, 0.075, 0.105, m_cer, segs=16)
     else:
         return None
 
@@ -960,6 +1363,9 @@ def build_and_render_scene(spec: dict[str, Any]) -> dict[str, Any]:
     t0 = time.time()
     name = str(spec.get("name") or "WorldV4Scene")
     style_mode = str(spec.get("style_mode") or "cinema_blender")
+    biome = str(spec.get("biome") or "urban_bistro")
+    ground_mode = str(spec.get("ground_mode") or "urban_street")
+    lighting_mood = str(spec.get("lighting_mood") or "golden_hour")
     out_dir = os.path.abspath(str(spec.get("out_dir") or os.path.join(REPO_ROOT, "build", "worlds_v4", name)))
     os.makedirs(out_dir, exist_ok=True)
     renders_dir = os.path.join(out_dir, f"renders_{style_mode}")
@@ -970,7 +1376,7 @@ def build_and_render_scene(spec: dict[str, Any]) -> dict[str, Any]:
     res = spec.get("resolution") or [1920, 1080]
     samples = int(spec.get("samples", 96))
     _configure_cycles_optix(scene, samples=samples, res_x=res[0], res_y=res[1], style_mode=style_mode)
-    _setup_hdri_and_atmosphere(scene, spec.get("atmosphere") or {}, style_mode=style_mode)
+    _setup_hdri_and_atmosphere(scene, spec.get("atmosphere") or {}, style_mode=style_mode, lighting_mood=lighting_mood)
     _setup_compositor(scene, style_mode=style_mode)
 
     # Create organized scene collections (cleanly mapped to Roblox export groups!)
@@ -982,18 +1388,24 @@ def build_and_render_scene(spec: dict[str, Any]) -> dict[str, Any]:
     for c in (col_arch, col_street, col_foliage, col_props, col_lights):
         scene.collection.children.link(c)
 
-    # Generate crisp graphic storytelling textures (signboard, chalkboard, wall art, leaf sprig)
+    # Generate crisp graphic storytelling textures (signboard, chalkboard, wall art, leaf sprig, biome signage!)
     gfx_dir = os.path.join(out_dir, "graphics")
     gfx_paths = None
     try:
         import importlib.util
         import inspect
 
-        if (
-            importlib.util.find_spec("PIL") is not None
-            and "force" in inspect.signature(env_materials.generate_graphic_textures).parameters
-        ):
-            gfx_paths = env_materials.generate_graphic_textures(gfx_dir, force=True)
+        gfx_sig = inspect.signature(env_materials.generate_graphic_textures).parameters
+        gfx_kw: dict[str, Any] = {}
+        if "biome" in gfx_sig:
+            gfx_kw["biome"] = biome
+        if "sign_title" in gfx_sig and spec.get("sign_title"):
+            gfx_kw["sign_title"] = str(spec["sign_title"])
+        if "sign_subtitle" in gfx_sig and spec.get("sign_subtitle"):
+            gfx_kw["sign_subtitle"] = str(spec["sign_subtitle"])
+        if importlib.util.find_spec("PIL") is not None and "force" in gfx_sig:
+            gfx_kw["force"] = True
+        gfx_paths = env_materials.generate_graphic_textures(gfx_dir, **gfx_kw)
     except Exception:
         gfx_paths = None
     if gfx_paths is None:
@@ -1023,18 +1435,70 @@ def build_and_render_scene(spec: dict[str, Any]) -> dict[str, Any]:
         "glass": env_materials.build_glass_material("v4_arch_glass"),
         "bulb": env_materials.build_emissive_filament_material("v4_edison_warm", (1.0, 0.72, 0.34), strength=16.0),
     }
+
+    # Register multi-biome PBR roles & coastal/twilight shaders when available in env_materials
+    v4_roles = getattr(env_materials, "V4_TEXTURE_ROLES", {})
+    for m_key, m_name, m_role in (
+        ("travertine", "v4_travertine_stone", "travertine_stone"),
+        ("coastal_sand", "v4_coastal_sand", "coastal_sand"),
+        ("cedar_slats", "v4_cedar_slats", "cedar_slats"),
+        ("dark_cedar", "v4_dark_cedar_yakisugi", "dark_cedar_yakisugi"),
+        ("roof_tile", "v4_roof_tile_slate", "roof_tile_slate"),
+        ("wet_alley_cobble", "v4_wet_alley_cobble", "wet_alley_cobble"),
+        ("bronze", "v4_bronze_arch", "bronze_arch"),
+        ("shoji", "v4_shoji_screen_warm", "shoji_screen_warm"),
+    ):
+        if m_role in v4_roles:
+            built = env_materials.build_v4_material(m_name, m_role, style_mode=style_mode)
+            mats[m_key] = built
+            mats[m_role] = built
+    if hasattr(env_materials, "build_coastal_ocean_material"):
+        mats["coastal_ocean"] = env_materials.build_coastal_ocean_material(
+            "v4_coastal_ocean",
+            style_mode=style_mode,
+            shoreline_y=float(spec.get("shoreline_y", -27.5)),
+        )
+    if hasattr(env_materials, "build_emissive_lantern_material"):
+        l_img = gfx_paths.get("lantern_kanji") if isinstance(gfx_paths, dict) else None
+        mats["lantern_warm"] = env_materials.build_emissive_lantern_material(
+            "v4_lantern_warm", color=(1.0, 0.74, 0.36), strength=5.4, image_path=l_img, style_mode=style_mode
+        )
+        mats["lantern_crimson"] = env_materials.build_emissive_lantern_material(
+            "v4_lantern_crimson", color=(0.98, 0.24, 0.14), strength=5.0, image_path=l_img, style_mode=style_mode
+        )
+        mats["paper_lantern_warm"] = mats["lantern_warm"]
+        mats["paper_lantern_crimson"] = mats["lantern_crimson"]
+
     gfx_mats = {
         "sign_mat": env_materials.build_image_material("v4_sign_roast_bloom", gfx_paths["sign_storefront"], roughness=0.28),
         "chalk_mat": env_materials.build_image_material("v4_chalkboard", gfx_paths["chalkboard_menu"], roughness=0.78),
         "art1_mat": env_materials.build_image_material("v4_art1", gfx_paths["wall_art_1"], roughness=0.55),
         "art2_mat": env_materials.build_image_material("v4_art2", gfx_paths["wall_art_2"], roughness=0.55),
     }
+    if gfx_paths.get("sign_azure_sail") and os.path.isfile(gfx_paths["sign_azure_sail"]):
+        gfx_mats["sign_azure_sail"] = env_materials.build_image_material(
+            "v4_sign_azure_sail", gfx_paths["sign_azure_sail"], roughness=0.26
+        )
+    if gfx_paths.get("sign_kurogane_ramen") and os.path.isfile(gfx_paths["sign_kurogane_ramen"]):
+        gfx_mats["sign_kurogane"] = env_materials.build_image_material(
+            "v4_sign_kurogane_ramen", gfx_paths["sign_kurogane_ramen"], roughness=0.32, emit_strength=1.1
+        )
+    if gfx_paths.get("noren_kurogane") and os.path.isfile(gfx_paths["noren_kurogane"]):
+        gfx_mats["noren_kurogane"] = env_materials.build_image_material(
+            "v4_noren_kurogane", gfx_paths["noren_kurogane"], roughness=0.84
+        )
+        gfx_mats["noren_mat"] = gfx_mats["noren_kurogane"]
 
-    # 1. Sculpted Wet Street, Curbs, Storm Drains, Tree Pits, Alley & Distant Skyline Ring!
-    _build_sculpted_street_and_alley(mats, col_street)
-    _build_distant_skyline_ring(mats, col_arch)
+    # 1. Multi-Biome Sculpted Ground & Horizon Framing!
+    if ground_mode == "coastal_waterfront":
+        _build_coastal_waterfront_ground(mats, col_street, col_arch, spec)
+    elif ground_mode == "twilight_alley":
+        _build_twilight_alley_ground(mats, col_street, col_arch, spec)
+    else:
+        _build_sculpted_street_and_alley(mats, col_street)
+        _build_distant_skyline_ring(mats, col_arch)
 
-    # 2. Build All Molded Architectural Buildings from Spec
+    # 2. Build All Molded Architectural Buildings from Spec (heritage_brick | coastal_pavilion | timber_shophouse)
     buildings_meta = {}
     for b_cfg in spec.get("buildings") or []:
         bmats = dict(mats)
@@ -1044,33 +1508,95 @@ def build_and_render_scene(spec: dict[str, Any]) -> dict[str, Any]:
             bmats["awning"] = mats[b_cfg["awning_mat"]]
         if b_cfg.get("interior_mat") in mats:
             bmats["interior"] = mats[b_cfg["interior_mat"]]
-        meta = arch_molded.build_molded_building(
-            name=b_cfg["name"],
-            spec=b_cfg,
-            mats=bmats,
-            collection=col_arch,
-            location=tuple(b_cfg.get("location", (0.0, 0.0, 0.52))),
-            yaw_deg=float(b_cfg.get("yaw", 0.0)),
-            graphics=gfx_mats if b_cfg.get("hero_detail", False) else None,
-            hero_detail=bool(b_cfg.get("hero_detail", False)),
-        )
+
+        b_style = str(b_cfg.get("style") or "heritage_brick").strip().lower()
+        if b_style == "coastal_pavilion" and hasattr(arch_molded, "build_coastal_pavilion"):
+            bmats.update(gfx_mats)
+            if "sign_azure_sail" in gfx_mats:
+                bmats["sign_mat"] = gfx_mats["sign_azure_sail"]
+            meta = arch_molded.build_coastal_pavilion(
+                name=b_cfg["name"],
+                center=tuple(b_cfg.get("location", (0.0, 0.0, 1.60))),
+                width=float(b_cfg.get("width", 32.0)),
+                depth=float(b_cfg.get("depth", 20.0)),
+                height=float(b_cfg.get("height", 13.5)),
+                mats=bmats,
+                collection=col_arch,
+                spec=b_cfg,
+            )
+        elif b_style == "timber_shophouse" and hasattr(arch_molded, "build_timber_shophouse"):
+            bmats.update(gfx_mats)
+            if "sign_kurogane" in gfx_mats:
+                bmats["sign_mat"] = gfx_mats["sign_kurogane"]
+            meta = arch_molded.build_timber_shophouse(
+                name=b_cfg["name"],
+                center=tuple(b_cfg.get("location", (0.0, 0.0, 0.44))),
+                width=float(b_cfg.get("width", 18.0)),
+                depth=float(b_cfg.get("depth", 15.0)),
+                floors=int(b_cfg.get("floors", 2)),
+                floor_h=float(b_cfg.get("floor_height", 11.5)),
+                mats=bmats,
+                collection=col_arch,
+                hero_detail=bool(b_cfg.get("hero_detail", True)),
+                facing=str(b_cfg.get("facing") or "front"),
+                spec=b_cfg,
+            )
+            # Emit soft practical glow lights from shophouse hanging paper lanterns so wet cobbles reflect warmly!
+            if b_cfg.get("emit_lantern_lights", True):
+                for li, lp in enumerate(meta.get("lantern_positions") or []):
+                    wpos = lp.get("world")
+                    if wpos:
+                        is_red = str(lp.get("color") or "") == "crimson"
+                        _add_point_light(
+                            f"{b_cfg['name']}_LanternLt_{li}",
+                            (float(wpos[0]), float(wpos[1]), float(wpos[2]) - 0.65),
+                            energy=float(b_cfg.get("lantern_energy", 220.0)),
+                            color=(1.0, 0.40, 0.22) if is_red else (1.0, 0.72, 0.36),
+                            radius=0.55,
+                            collection=col_lights,
+                        )
+        else:
+            meta = arch_molded.build_molded_building(
+                name=b_cfg["name"],
+                spec=b_cfg,
+                mats=bmats,
+                collection=col_arch,
+                location=tuple(b_cfg.get("location", (0.0, 0.0, 0.52))),
+                yaw_deg=float(b_cfg.get("yaw", 0.0)),
+                graphics=gfx_mats if b_cfg.get("hero_detail", False) else None,
+                hero_detail=bool(b_cfg.get("hero_detail", False)),
+            )
         buildings_meta[b_cfg["name"]] = meta
 
-    # 3. Overhead Catenary Warm Edison String Lights across the Brick Alley & Storefront!
+    # 3. Overhead Catenary Warm Edison String Lights OR Twilight Paper Lantern Strings!
     for sl in spec.get("string_lights") or []:
-        arch_molded.add_catenary_string_lights(
-            name=sl["name"],
-            p_start=tuple(sl["start"]),
-            p_end=tuple(sl["end"]),
-            sag=float(sl.get("sag", 2.2)),
-            bulb_spacing=float(sl.get("spacing", 2.6)),
-            wire_mat=mats["iron"],
-            bulb_mat=mats["bulb"],
-            collection=col_lights,
-            add_point_lights=bool(sl.get("emit_lights", True)),
-        )
+        if str(sl.get("kind") or "edison").strip().lower() == "lantern":
+            _add_catenary_lantern_string(
+                name=sl["name"],
+                p_start=tuple(sl["start"]),
+                p_end=tuple(sl["end"]),
+                sag=float(sl.get("sag", 1.8)),
+                spacing=float(sl.get("spacing", 3.2)),
+                wire_mat=mats["iron"],
+                warm_mat=mats.get("lantern_warm") or mats["bulb"],
+                crimson_mat=mats.get("lantern_crimson") or mats["bulb"],
+                collection=col_lights,
+                add_point_lights=bool(sl.get("emit_lights", True)),
+            )
+        else:
+            arch_molded.add_catenary_string_lights(
+                name=sl["name"],
+                p_start=tuple(sl["start"]),
+                p_end=tuple(sl["end"]),
+                sag=float(sl.get("sag", 2.2)),
+                bulb_spacing=float(sl.get("spacing", 2.6)),
+                wire_mat=mats["iron"],
+                bulb_mat=mats["bulb"],
+                collection=col_lights,
+                add_point_lights=bool(sl.get("emit_lights", True)),
+            )
 
-    # 4. Real Botanical Branching Street Trees (with recessed stone/iron tree pits) + Creeping Wall Ivy + Curb Flora!
+    # 4. Real Botanical Branching Street Trees (broadleaf | palm | japanese_maple) + Wall Ivy + Curb Flora!
     import inspect
 
     bark_mat = foliage_gn.build_bark_material(style_mode=style_mode)
@@ -1081,24 +1607,49 @@ def build_and_render_scene(spec: dict[str, Any]) -> dict[str, Any]:
 
     tree_sig = inspect.signature(foliage_gn.build_botanical_tree).parameters
     for t_cfg in spec.get("trees") or []:
-        t_kwargs: dict[str, Any] = {
-            "name": t_cfg["name"],
-            "location": tuple(t_cfg["location"]),
-            "height": float(t_cfg.get("height", 24.0)),
-            "bark_mat": bark_mat,
-            "leaf_mat": leaf_mat,
-            "collection": col_foliage,
-            "seed": int(t_cfg.get("seed", 7)),
-        }
-        if "add_tree_pit" in tree_sig:
-            t_kwargs["add_tree_pit"] = bool(t_cfg.get("add_tree_pit", True))
-        if "add_tree_grate" in tree_sig:
-            t_kwargs["add_tree_grate"] = bool(t_cfg.get("add_tree_grate", True))
-        if "pit_size" in tree_sig and t_cfg.get("pit_size") is not None:
-            t_kwargs["pit_size"] = float(t_cfg["pit_size"])
-        if "curb_mat" in tree_sig:
-            t_kwargs["curb_mat"] = mats["curb"]
-        foliage_gn.build_botanical_tree(**t_kwargs)
+        t_kind = str(t_cfg.get("kind") or "broadleaf").strip().lower()
+        if t_kind == "palm" and hasattr(foliage_gn, "build_coastal_palm"):
+            foliage_gn.build_coastal_palm(
+                name=t_cfg["name"],
+                origin=tuple(t_cfg["location"]),
+                height=float(t_cfg.get("height", 24.0)),
+                collection=col_foliage,
+                pit_mat=mats.get("travertine") or mats["curb"],
+                seed=int(t_cfg.get("seed", 17)),
+                add_planter=bool(t_cfg.get("add_planter", True)),
+                style_mode=style_mode,
+            )
+        elif t_kind == "japanese_maple" and hasattr(foliage_gn, "build_japanese_maple"):
+            foliage_gn.build_japanese_maple(
+                name=t_cfg["name"],
+                origin=tuple(t_cfg["location"]),
+                height=float(t_cfg.get("height", 14.5)),
+                collection=col_foliage,
+                bark_mat=bark_mat,
+                curb_mat=mats["curb"],
+                seed=int(t_cfg.get("seed", 23)),
+                add_planter=bool(t_cfg.get("add_planter", True)),
+                style_mode=style_mode,
+            )
+        else:
+            t_kwargs: dict[str, Any] = {
+                "name": t_cfg["name"],
+                "location": tuple(t_cfg["location"]),
+                "height": float(t_cfg.get("height", 24.0)),
+                "bark_mat": bark_mat,
+                "leaf_mat": leaf_mat,
+                "collection": col_foliage,
+                "seed": int(t_cfg.get("seed", 7)),
+            }
+            if "add_tree_pit" in tree_sig:
+                t_kwargs["add_tree_pit"] = bool(t_cfg.get("add_tree_pit", True))
+            if "add_tree_grate" in tree_sig:
+                t_kwargs["add_tree_grate"] = bool(t_cfg.get("add_tree_grate", True))
+            if "pit_size" in tree_sig and t_cfg.get("pit_size") is not None:
+                t_kwargs["pit_size"] = float(t_cfg["pit_size"])
+            if "curb_mat" in tree_sig:
+                t_kwargs["curb_mat"] = mats["curb"]
+            foliage_gn.build_botanical_tree(**t_kwargs)
 
     ivy_sig = inspect.signature(foliage_gn.scatter_wall_ivy).parameters
     for iv in spec.get("ivy") or []:
@@ -1309,13 +1860,20 @@ def build_and_render_scene(spec: dict[str, Any]) -> dict[str, Any]:
         scene.render.resolution_x, scene.render.resolution_y = orig_rx, orig_ry
         return out_png
 
+    cam_filter_raw = spec.get("cam_filter")
+    cam_filter = {c.strip() for c in cam_filter_raw if c.strip()} if cam_filter_raw else None
+
     rendered_paths = {}
     for view in spec.get("views") or []:
+        if cam_filter is not None and view["name"] not in cam_filter:
+            continue
         rendered_paths[view["name"]] = _render_cam(view)
 
     audit_rendered_paths = {}
     if not spec.get("skip_audit_cameras", False):
         for aview in spec.get("audit_cameras") or []:
+            if cam_filter is not None and aview["name"] not in cam_filter:
+                continue
             audit_rendered_paths[aview["name"]] = _render_cam(aview)
 
     summary = {
@@ -1355,4 +1913,7 @@ if __name__ == "__main__":
         spec["samples"] = int(argv[argv.index("--samples") + 1])
     if "--no-audit-cams" in argv:
         spec["skip_audit_cameras"] = True
+    if "--cams" in argv:
+        raw_cams = argv[argv.index("--cams") + 1]
+        spec["cam_filter"] = [c.strip() for c in raw_cams.split(",") if c.strip()]
     build_and_render_scene(spec)

@@ -1386,25 +1386,52 @@ def classify_scene_objects(
     objects: Iterable,
     *,
     prop_objs: Iterable | None = None,
+    include_water_as_support: bool = False,
 ) -> tuple[list, list]:
     """Convenience helper that partitions World v4 Blender mesh objects into `(support_objs, wall_objs)`.
 
-    Excludes atmosphere volumes, prototypes, distant skyline, glass panes, bulbs, wires, and lights.
-    Includes building floors, plinths, dark-wood shelves/counters, roofs, sidewalks, alleys, curbs,
-    grates, rugs, and non-wall/non-ceiling props in `support_objs`, and building `_Exterior`/`_Interior`
-    wall shells in `wall_objs`.
+    Supports all World v4 biomes (urban street, coastal waterfront pavilion, twilight lantern alley).
+    Excludes atmosphere volumes, prototypes, distant skyline, glass panes, bulbs, wires, lights, and
+    ocean/water planes (unless `include_water_as_support=True`).
+
+    Explicit Blender custom properties take highest precedence:
+      - `obj["v4_wall_role"]` (any truthy value) -> `wall_objs`
+      - `obj["v4_support_role"]` in `{"shelf", "counter", "floor", "terrace", "ground", "support",
+        "table", "deck", "promenade", "boardwalk", "steps"}` -> `support_objs`
     """
     prop_set = {id(o) for o in (prop_objs or []) if o is not None}
     support_objs: list = []
     wall_objs: list = []
 
-    skip_tokens = ("atmosphere", "proto_", "skyline_", "_glass", "_bulbs", "_wire", "_signface", "_chalkboard")
+    skip_tokens = ("atmosphere", "proto_", "skyline_", "_bulbs", "_wire", "_signface", "_chalkboard")
     wall_suffixes = ("_exterior", "_interior")
+    wall_substrings = ("_glasswall", "_seawall")
+    support_roles = {
+        "shelf",
+        "counter",
+        "floor",
+        "terrace",
+        "ground",
+        "support",
+        "table",
+        "deck",
+        "promenade",
+        "boardwalk",
+        "steps",
+        "plinth",
+    }
     support_tokens = (
         "_floor",
         "_plinth",
         "_shelf",
         "_shelves",
+        "_barcounter",
+        "_counter",
+        "_deck",
+        "_terrace",
+        "_promenade",
+        "_boardwalk",
+        "_steps",
         "_wooddark",
         "_roof",
         "street_sidewalk",
@@ -1412,19 +1439,71 @@ def classify_scene_objects(
         "street_wetasphalt",
         "street_granitecurb",
         "street_irongrate",
+        "coastal_",
+        "alleycobble_",
+        "yokocho_",
         "rug_",
     )
 
     for obj in objects or ():
         if obj is None or getattr(obj, "type", None) != "MESH":
             continue
-        nm = obj.name.lower()
+        nm = str(obj.name).lower()
         if any(tok in nm for tok in skip_tokens):
             continue
-        role = str(obj.get("v4_support_role", "")).lower() if hasattr(obj, "get") else ""
-        if role == "wall" or nm.endswith(wall_suffixes):
+
+        # Explicit custom-property role overrides
+        wall_role = obj.get("v4_wall_role", None) if hasattr(obj, "get") else None
+        sup_role = str(obj.get("v4_support_role", "") or "").strip().lower() if hasattr(obj, "get") else ""
+
+        if wall_role or sup_role == "wall":
             wall_objs.append(obj)
-        elif role in ("shelf", "floor", "support", "table", "counter") or id(obj) in prop_set or any(tok in nm for tok in support_tokens):
+            continue
+        if sup_role in support_roles:
+            support_objs.append(obj)
+            continue
+
+        # Exclude ocean/water planes from solid prop supports unless explicitly requested
+        # (guard against architectural names containing "waterfront" or explicit support/wall suffixes)
+        is_water = (
+            "ocean" in nm
+            or (
+                "water" in nm
+                and "waterfront" not in nm
+                and not any(
+                    tok in nm
+                    for tok in (
+                        "_barcounter",
+                        "_counter",
+                        "_shelf",
+                        "_deck",
+                        "_terrace",
+                        "_promenade",
+                        "_boardwalk",
+                        "_steps",
+                        "_plinth",
+                        "_floor",
+                        "_seawall",
+                    )
+                )
+            )
+        )
+        if is_water:
+            if include_water_as_support:
+                support_objs.append(obj)
+            continue
+
+        # Wall classification (checked before broad biome prefixes like coastal_/yokocho_, and before _glass skip)
+        is_shophouse_or_pavilion_wall = ("wall" in nm) and ("_shophouse" in nm or "shophouse" in nm or "_pavilion" in nm or "pavilion" in nm)
+        if nm.endswith(wall_suffixes) or any(tok in nm for tok in wall_substrings) or is_shophouse_or_pavilion_wall:
+            wall_objs.append(obj)
+            continue
+
+        # Skip non-wall thin architectural glass panes (window panes, skylight glass)
+        if "_glass" in nm:
+            continue
+
+        if id(obj) in prop_set or any(tok in nm for tok in support_tokens):
             support_objs.append(obj)
 
     return (support_objs, wall_objs)

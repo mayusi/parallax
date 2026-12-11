@@ -20,6 +20,7 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import re
 import subprocess
 import sys
 import time
@@ -35,10 +36,307 @@ for _p in (HERE, WORLD_DIR, PROP3D_DIR):
 
 import paths as P  # noqa: E402
 import poi_builder  # noqa: E402
+import polyhaven_catalog as PH  # noqa: E402
 
 HARD_MAX_TRIS = 20000
 DEFAULT_MAX_TRIS = 20000
 DEFAULT_TARGET_TRIS = 18500
+
+_DECORATIVE_NAME_TOKENS = (
+    "_glass",
+    "glass",
+    "_awning",
+    "awning",
+    "_sign",
+    "_chalkboard",
+    "_art",
+    "_iron",
+    "_brass",
+    "_trim",
+    "_noren",
+    "_lantern",
+    "_balcony",
+    "_downspout",
+    "_railing",
+    "_wire",
+    "_bulb",
+    "_ocean",
+    "ocean",
+    "_water",
+    "water_plane",
+    "_foliage",
+    "_ivy",
+    "_leaf",
+    "_leaves",
+    "_weed",
+)
+
+_STRUCTURAL_NAME_TOKENS = (
+    "_floor",
+    "_stair",
+    "_steps",
+    "_plinth",
+    "_exterior",
+    "_interior",
+    "_wall",
+    "_roof",
+    "_sidewalk",
+    "_curb",
+    "_asphalt",
+    "_alley",
+    "_cobble",
+    "_terrace",
+    "_promenade",
+    "_boardwalk",
+    "_deck",
+    "_seawall",
+    "_barcounter",
+    "_counter",
+    "_shelf",
+)
+
+
+def classify_collision_class(
+    obj_name: str,
+    col_name: str,
+    material_names: list[str] | None = None,
+) -> tuple[bool, str]:
+    """Separate walkable/structural collision (`CanCollide: true`) from decorative foliage/clutter/trim (`false`)."""
+    if col_name in ("Botanical_Foliage", "Hero_Props_And_Clutter", "V4_Lights"):
+        return False, "decorative"
+    nm = str(obj_name or "").lower()
+    mats_l = [str(m or "").lower() for m in (material_names or [])]
+    if mats_l and all("glass" in m or "water" in m or "ocean" in m or "bulb" in m or "lantern" in m for m in mats_l):
+        return False, "decorative"
+    # Keep "waterfront" promenade/terrace structural while excluding actual ocean/water planes
+    is_water_plane = ("ocean" in nm or "_water" in nm) and "waterfront" not in nm
+    if is_water_plane:
+        return False, "decorative"
+    if any(tok in nm for tok in _DECORATIVE_NAME_TOKENS) and not any(tok in nm for tok in _STRUCTURAL_NAME_TOKENS):
+        return False, "decorative"
+    if col_name in ("Architecture", "Street_And_Alley"):
+        return True, "structural"
+    return False, "decorative"
+
+
+def resolve_lighting_mood(spec: dict[str, Any]) -> str:
+    """Resolve canonical lighting mood (`golden_hour` | `coastal_sun` | `twilight_neon`) from scene spec."""
+    explicit = str(spec.get("lighting_mood") or "").strip().lower()
+    if explicit in ("golden_hour", "coastal_sun", "twilight_neon"):
+        return explicit
+    gmode = str(spec.get("ground_mode") or "").strip().lower()
+    if gmode == "coastal_waterfront":
+        return "coastal_sun"
+    if gmode == "twilight_alley":
+        return "twilight_neon"
+    hdri = str((spec.get("atmosphere") or {}).get("hdri") or "").lower()
+    if any(tok in hdri for tok in ("evening", "night", "twilight", "dusk", "neon", "moon")):
+        return "twilight_neon"
+    if any(tok in hdri for tok in ("coastal", "beach", "noon", "midday", "clear", "meadow", "kloppenheim", "kloofendal")):
+        return "coastal_sun"
+    return "golden_hour"
+
+
+def build_roblox_lighting(
+    spec: dict[str, Any],
+    sky_name: str | None = None,
+) -> tuple[dict[str, Any], dict[str, Any]]:
+    """Build HDRI-matched Roblox `Lighting` config (both `world.luau` blueprint schema and PascalCase manifest)."""
+    mood = resolve_lighting_mood(spec)
+    atmo = spec.get("atmosphere") if isinstance(spec.get("atmosphere"), dict) else {}
+    hdri_id = str(atmo.get("hdri") or "belfast_sunset_puresky")
+
+    if mood == "coastal_sun":
+        bp_lighting: dict[str, Any] = {
+            "preset": "noon",
+            "clockTime": 14.5,
+            "brightness": 3.2,
+            "ambient": [92, 108, 122],
+            "outdoorAmbient": [168, 186, 204],
+            "exposure": 0.05,
+            "geographicLatitude": 25.0,
+            "lightingStyle": "Realistic",
+            "atmosphere": {
+                "density": 0.26,
+                "offset": 0.22,
+                "color": [198, 224, 248],
+                "decay": [148, 178, 210],
+                "glare": 0.32,
+                "haze": 1.4,
+            },
+            "bloom": {"intensity": 0.55, "size": 24, "threshold": 1.25},
+            "sunRays": {"intensity": 0.14, "spread": 0.72},
+            "colorCorrection": {"contrast": 0.08, "saturation": 0.10, "tint": [252, 250, 244]},
+            "clouds": {"cover": 0.32, "density": 0.38, "color": [252, 252, 255]},
+        }
+    elif mood == "twilight_neon":
+        bp_lighting = {
+            "preset": "neon_night",
+            "clockTime": 20.8,
+            "brightness": 1.15,
+            "ambient": [44, 48, 72],
+            "outdoorAmbient": [76, 84, 124],
+            "exposure": 0.35,
+            "geographicLatitude": 35.0,
+            "lightingStyle": "Realistic",
+            "atmosphere": {
+                "density": 0.40,
+                "offset": 0.14,
+                "color": [88, 96, 148],
+                "decay": [62, 54, 102],
+                "glare": 0.18,
+                "haze": 2.1,
+            },
+            "bloom": {"intensity": 1.10, "size": 34, "threshold": 0.92},
+            "sunRays": {"intensity": 0.04, "spread": 0.45},
+            "colorCorrection": {"contrast": 0.16, "saturation": 0.14, "tint": [238, 236, 255]},
+            "clouds": {"cover": 0.55, "density": 0.48, "color": [116, 108, 152]},
+        }
+    else:  # golden_hour
+        bp_lighting = {
+            "preset": "golden",
+            "clockTime": 17.2,
+            "brightness": 2.8,
+            "ambient": [74, 58, 48],
+            "outdoorAmbient": [148, 118, 92],
+            "exposure": -0.10,
+            "geographicLatitude": 38.0,
+            "lightingStyle": "Realistic",
+            "atmosphere": {
+                "density": 0.34,
+                "offset": 0.25,
+                "color": [242, 198, 148],
+                "decay": [168, 116, 82],
+                "glare": 0.45,
+                "haze": 2.0,
+            },
+            "bloom": {"intensity": 0.65, "size": 28, "threshold": 1.15},
+            "sunRays": {"intensity": 0.18, "spread": 0.78},
+            "colorCorrection": {"contrast": 0.10, "saturation": 0.08, "tint": [255, 244, 230]},
+            "clouds": {"cover": 0.42, "density": 0.44, "color": [255, 224, 188]},
+        }
+
+    if sky_name:
+        bp_lighting["sky"] = sky_name
+
+    manifest_lighting = {
+        "LightingMood": mood,
+        "SourceHDRI": hdri_id,
+        "ClockTime": bp_lighting["clockTime"],
+        "Brightness": bp_lighting["brightness"],
+        "Ambient": bp_lighting["ambient"],
+        "OutdoorAmbient": bp_lighting["outdoorAmbient"],
+        "ExposureCompensation": bp_lighting["exposure"],
+        "Atmosphere": bp_lighting["atmosphere"],
+        "Bloom": bp_lighting["bloom"],
+        "ColorCorrection": bp_lighting["colorCorrection"],
+        "Sky": sky_name,
+    }
+    return bp_lighting, manifest_lighting
+
+
+def _find_cached_hdri(hdri_id: str) -> str | None:
+    if not hdri_id:
+        return None
+    try:
+        hdir = PH.hdri_dir()
+    except Exception:
+        return None
+    for res in ("4k", "2k", "1k"):
+        for ext in ("hdr", "exr"):
+            cand = os.path.join(hdir, f"{hdri_id}_{res}.{ext}")
+            if os.path.isfile(cand):
+                return cand
+    return None
+
+
+def bake_roblox_sky_cubemap(
+    spec: dict[str, Any],
+    name: str,
+    blender_exe: str,
+    skies_dir: str | None = None,
+    size: int = 256,
+    force: bool = False,
+) -> dict[str, Any]:
+    """Invoke `kit/world/sky_blender.py` to bake/reference a 6-face Roblox `Sky` cubemap matching the scene HDRI."""
+    sky_script = os.path.join(WORLD_DIR, "sky_blender.py")
+    sky_name = re.sub(r"[^A-Za-z0-9_]+", "_", f"{name}_v4_sky").strip("_") or "world_v4_sky"
+    out_skies = os.path.abspath(skies_dir or os.path.join(REPO_ROOT, "build", "skies"))
+    sky_json = os.path.join(out_skies, f"{sky_name}.sky.json")
+
+    atmo = spec.get("atmosphere") if isinstance(spec.get("atmosphere"), dict) else {}
+    hdri_id = str(atmo.get("hdri") or "")
+    hdri_path = _find_cached_hdri(hdri_id)
+
+    if not os.path.isfile(sky_script):
+        return {"status": "skipped", "sky_name": None, "reason": "sky_blender.py not found"}
+    if hdri_id and not hdri_path and not os.path.isfile(sky_json):
+        return {"status": "skipped", "sky_name": None, "reason": f"HDRI '{hdri_id}' not cached locally"}
+
+    if not force and os.path.isfile(sky_json):
+        try:
+            rec = json.loads(open(sky_json, encoding="utf-8").read())
+            if isinstance(rec, dict) and isinstance((rec.get("sun") or {}).get("vector"), list):
+                return {
+                    "status": "cached",
+                    "sky_name": sky_name,
+                    "sky_json": sky_json.replace("\\", "/"),
+                    "faces": rec.get("faces") or {},
+                    "hdri": hdri_id or None,
+                }
+        except Exception:
+            pass
+
+    mood = resolve_lighting_mood(spec)
+    sun_cfg = atmo.get("sun") if isinstance(atmo.get("sun"), dict) else {}
+    default_elev = {"coastal_sun": 42.0, "twilight_neon": 4.5}.get(mood, 19.0)
+    default_azim = {"coastal_sun": 145.0, "twilight_neon": 250.0}.get(mood, 232.0)
+    default_clouds = {"coastal_sun": 0.30, "twilight_neon": 0.55}.get(mood, 0.42)
+    elev = max(3.5, min(60.0, float(sun_cfg.get("elevation_deg", default_elev))))
+    azim = float(sun_cfg.get("azimuth_deg", default_azim)) % 360.0
+
+    os.makedirs(out_skies, exist_ok=True)
+    proc = subprocess.run(
+        [
+            blender_exe,
+            "-b",
+            "--factory-startup",
+            "--python-exit-code",
+            "2",
+            "-P",
+            sky_script,
+            "--",
+            out_skies,
+            "--name",
+            sky_name,
+            "--sun",
+            f"{elev:.1f},{azim:.1f}",
+            "--clouds",
+            f"{default_clouds:.2f}",
+            "--size",
+            str(int(size)),
+        ],
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        errors="replace",
+        timeout=180,
+        check=False,
+    )
+    if proc.returncode == 0 and os.path.isfile(sky_json):
+        try:
+            rec = json.loads(open(sky_json, encoding="utf-8").read())
+            return {
+                "status": "baked",
+                "sky_name": sky_name,
+                "sky_json": sky_json.replace("\\", "/"),
+                "faces": rec.get("faces") or {},
+                "hdri": hdri_id or None,
+            }
+        except Exception as exc:
+            return {"status": "failed", "sky_name": None, "reason": str(exc)}
+    tail = ((proc.stderr or "") + "\n" + (proc.stdout or "")).strip().splitlines()[-8:]
+    return {"status": "failed", "sky_name": None, "reason": " | ".join(tail)}
 
 
 def resolve_tri_budget(
@@ -424,16 +722,87 @@ def _enforce_tri_budget(obj, base_name: str, target_t: int, max_t: int, used_nam
 
 
 # Export targeted playable collections as budgeted Roblox MeshParts!
+# Separate structural/walkable collision (CanCollide=true) from decorative foliage/clutter/glass/trim (false)!
+_DECORATIVE_NAME_TOKENS = (
+    "_glass",
+    "glass",
+    "_awning",
+    "awning",
+    "_sign",
+    "_chalkboard",
+    "_art",
+    "_iron",
+    "_brass",
+    "_trim",
+    "_noren",
+    "_lantern",
+    "_balcony",
+    "_downspout",
+    "_railing",
+    "_wire",
+    "_bulb",
+    "_ocean",
+    "ocean",
+    "_water",
+    "water_plane",
+    "_foliage",
+    "_ivy",
+    "_leaf",
+    "_leaves",
+    "_weed",
+)
+_STRUCTURAL_NAME_TOKENS = (
+    "_floor",
+    "_stair",
+    "_steps",
+    "_plinth",
+    "_exterior",
+    "_interior",
+    "_wall",
+    "_roof",
+    "_sidewalk",
+    "_curb",
+    "_asphalt",
+    "_alley",
+    "_cobble",
+    "_terrace",
+    "_promenade",
+    "_boardwalk",
+    "_deck",
+    "_seawall",
+    "_barcounter",
+    "_counter",
+    "_shelf",
+)
+
+
+def _classify_obj_collision(obj, col_name: str) -> tuple[bool, str]:
+    if col_name in ("Botanical_Foliage", "Hero_Props_And_Clutter", "V4_Lights"):
+        return False, "decorative"
+    nm = obj.name.lower()
+    mats_l = [m.name.lower() for m in obj.data.materials if m is not None]
+    if mats_l and all("glass" in m or "water" in m or "ocean" in m or "bulb" in m or "lantern" in m for m in mats_l):
+        return False, "decorative"
+    is_water_plane = ("ocean" in nm or "_water" in nm) and "waterfront" not in nm
+    if is_water_plane:
+        return False, "decorative"
+    if any(tok in nm for tok in _DECORATIVE_NAME_TOKENS) and not any(tok in nm for tok in _STRUCTURAL_NAME_TOKENS):
+        return False, "decorative"
+    if col_name in ("Architecture", "Street_And_Alley"):
+        return True, "structural"
+    return False, "decorative"
+
+
 target_cols = [
-    ("Architecture", True),
-    ("Street_And_Alley", True),
-    ("Botanical_Foliage", False),
-    ("Hero_Props_And_Clutter", False),
+    "Architecture",
+    "Street_And_Alley",
+    "Botanical_Foliage",
+    "Hero_Props_And_Clutter",
 ]
 
 used_names: set[str] = set()
 exported = []
-for col_name, collide in target_cols:
+for col_name in target_cols:
     col = bpy.data.collections.get(col_name)
     if not col:
         continue
@@ -441,145 +810,170 @@ for col_name, collide in target_cols:
     if not mesh_objs:
         continue
 
-    # Chunk objects into <= target_tris batches; isolate single high-poly objects (> target_tris)
-    # so decimating a huge model never degrades unrelated nearby small props!
-    batches = []
-    cur_batch, cur_tris = [], 0
+    # Partition into structural (CanCollide=true) vs decorative (CanCollide/CanQuery/CanTouch=false)
+    # so decorative glass/trim/awnings are never merged into colliding structural hulls!
+    buckets = {"structural": [], "decorative": []}
     for o in mesh_objs:
-        # Skip massive distant skyline or volume boxes from playable MeshPart export
         if "Atmosphere" in o.name or "Skyline_" in o.name:
             continue
-        t_est = _tri_count(o.data)
-        if t_est == 0:
+        _is_col, cls_label = _classify_obj_collision(o, col_name)
+        buckets[cls_label].append(o)
+
+    batch_idx = 0
+    for cls_label in ("structural", "decorative"):
+        cls_objs = buckets[cls_label]
+        if not cls_objs:
             continue
-        if t_est > target_tris:
-            if cur_batch:
+        collide = cls_label == "structural"
+
+        # Chunk objects into <= target_tris batches; isolate single high-poly objects (> target_tris)
+        # so decimating a huge model never degrades unrelated nearby small props!
+        batches = []
+        cur_batch, cur_tris = [], 0
+        for o in cls_objs:
+            t_est = _tri_count(o.data)
+            if t_est == 0:
+                continue
+            if t_est > target_tris:
+                if cur_batch:
+                    batches.append(cur_batch)
+                    cur_batch, cur_tris = [], 0
+                batches.append([o])
+                continue
+            if cur_batch and cur_tris + t_est > target_tris:
                 batches.append(cur_batch)
                 cur_batch, cur_tris = [], 0
-            batches.append([o])
-            continue
-        if cur_batch and cur_tris + t_est > target_tris:
+            cur_batch.append(o)
+            cur_tris += t_est
+        if cur_batch:
             batches.append(cur_batch)
-            cur_batch, cur_tris = [], 0
-        cur_batch.append(o)
-        cur_tris += t_est
-    if cur_batch:
-        batches.append(cur_batch)
 
-    for bi, batch in enumerate(batches):
-        base_pname = f"{name}__{col_name.lower()}_{bi:02d}"
-        src_names = [src.name for src in batch]
-        # Duplicate & join batch into a clean export mesh
-        bpy.ops.object.select_all(action="DESELECT")
-        dups = []
-        for src in batch:
-            dup = src.copy()
-            dup.data = src.data.copy()
-            bpy.context.scene.collection.objects.link(dup)
-            dup.select_set(True)
-            dups.append(dup)
-        bpy.context.view_layer.objects.active = dups[0]
-        bpy.ops.object.parent_clear(type="CLEAR_KEEP_TRANSFORM")
-        bpy.ops.object.transform_apply(location=True, rotation=True, scale=True)
-        if len(dups) > 1:
-            bpy.ops.object.join()
-        merged = bpy.context.view_layer.objects.active
-        merged.name = base_pname
+        for batch in batches:
+            bi = batch_idx
+            batch_idx += 1
+            base_pname = f"{name}__{col_name.lower()}_{bi:02d}"
+            src_names = [src.name for src in batch]
+            # Duplicate & join batch into a clean export mesh
+            bpy.ops.object.select_all(action="DESELECT")
+            dups = []
+            for src in batch:
+                dup = src.copy()
+                dup.data = src.data.copy()
+                bpy.context.scene.collection.objects.link(dup)
+                dup.select_set(True)
+                dups.append(dup)
+            bpy.context.view_layer.objects.active = dups[0]
+            bpy.ops.object.parent_clear(type="CLEAR_KEEP_TRANSFORM")
+            bpy.ops.object.transform_apply(location=True, rotation=True, scale=True)
+            if len(dups) > 1:
+                bpy.ops.object.join()
+            merged = bpy.context.view_layer.objects.active
+            merged.name = base_pname
 
-        # Enforce hard <= max_tris (20,000) Roblox MeshPart ceiling (targeting target_tris = 18,500)!
-        budgeted_pieces = _enforce_tri_budget(merged, base_pname, target_tris, max_tris, used_names)
+            # Enforce hard <= max_tris (20,000) Roblox MeshPart ceiling (targeting target_tris = 18,500)!
+            budgeted_pieces = _enforce_tri_budget(merged, base_pname, target_tris, max_tris, used_names)
 
-        for piece in budgeted_pieces:
-            pobj = piece["obj"]
-            pname = piece["name"]
-            orig_tris = int(piece["original_tris"])
-            was_decimated = bool(piece["decimated"])
-            budget_method = str(piece["budget_method"])
+            for piece in budgeted_pieces:
+                pobj = piece["obj"]
+                pname = piece["name"]
+                orig_tris = int(piece["original_tris"])
+                was_decimated = bool(piece["decimated"])
+                budget_method = str(piece["budget_method"])
 
-            # Compute world placement (Roblox coords: X=bx, Y=bz, Z=-by) and re-center vertices to bottom-center
-            vs = pobj.data.vertices
-            if not vs or len(pobj.data.polygons) == 0:
+                # Compute world placement (Roblox coords: X=bx, Y=bz, Z=-by) and re-center vertices to bottom-center
+                vs = pobj.data.vertices
+                if not vs or len(pobj.data.polygons) == 0:
+                    bpy.data.objects.remove(pobj, do_unlink=True)
+                    continue
+                co_arr = np.empty(len(vs) * 3, dtype=np.float32)
+                vs.foreach_get("co", co_arr)
+                co_arr = co_arr.reshape((-1, 3))
+                mn = co_arr.min(axis=0)
+                mx = co_arr.max(axis=0)
+                cx = float(0.5 * (mn[0] + mx[0]))
+                cy = float(0.5 * (mn[1] + mx[1]))
+                z0 = float(mn[2])
+                co_arr[:, 0] -= cx
+                co_arr[:, 1] -= cy
+                co_arr[:, 2] -= z0
+                vs.foreach_set("co", co_arr.ravel())
+                pobj.data.update()
+
+                pbr_info = _extract_material_pbr(pobj)
+                prev_entry = prev_v4.get(pname) or {}
+
+                # Re-verify collision class on single-material split pieces (e.g. glass split off an arch batch)
+                piece_collide = collide and (not pbr_info["is_glass"]) and (not pbr_info["is_leaf"])
+                piece_cls = "structural" if piece_collide else "decorative"
+
+                fbx_out = os.path.join(out_dir, f"{pname}.fbx")
+                json_out = os.path.join(out_dir, f"{pname}.mesh.json")
+                MB.export_fbx(pobj, fbx_out)
+                shutil.rmtree(os.path.join(out_dir, f"{pname}.fbm"), ignore_errors=True)
+                data = MB.mesh_json(pobj, json_out, True)
+                exported_tris = int(data["tris"])
+                if exported_tris > max_tris:
+                    bpy.data.objects.remove(pobj, do_unlink=True)
+                    raise RuntimeError(
+                        f"Hard Roblox tri-budget violation on '{pname}': {exported_tris} > {max_tris}"
+                    )
+
+                # Clamp every axis to >= 0.05 studs (Roblox BasePart/MeshPart min dimension; avoids flat-plane 0-size errors)
+                sz = [max(0.05, round(data["max"][i] - data["min"][i], 4)) for i in range(3)]
+                reg_entry = {
+                    "kind": "piece",
+                    "tris": exported_tris,
+                    "original_tris": orig_tris,
+                    "exported_tris": exported_tris,
+                    "decimated": was_decimated,
+                    "budget_method": budget_method,
+                    "collision_class": piece_cls,
+                    "size": sz,
+                    "min": data["min"],
+                    "textured": True,
+                    "foliage": col_name == "Botanical_Foliage" or bool(pbr_info["is_leaf"]),
+                    "glass": bool(pbr_info["is_glass"]),
+                    "fbx": f"{pname}.fbx",
+                    "of": name,
+                    "source_v4": True,
+                }
+                if pbr_info["materials"]:
+                    reg_entry["materials"] = pbr_info["materials"]
+                if pbr_info["pbr"]:
+                    reg_entry["pbr"] = pbr_info["pbr"]
+                elif isinstance(prev_entry.get("pbr"), dict):
+                    reg_entry["pbr"] = prev_entry["pbr"]
+                if pbr_info["surface_appearance"]:
+                    reg_entry["surface_appearance"] = pbr_info["surface_appearance"]
+                for keep_key in ("trim", "trim_prefix", "tiling_pbr"):
+                    if keep_key in prev_entry and keep_key not in reg_entry:
+                        reg_entry[keep_key] = prev_entry[keep_key]
+
+                reg[pname] = reg_entry
+                exp_rec = {
+                    "mesh": pname,
+                    "collection": col_name,
+                    "source_objects": src_names,
+                    "tris": exported_tris,
+                    "original_tris": orig_tris,
+                    "exported_tris": exported_tris,
+                    "decimated": was_decimated,
+                    "budget_method": budget_method,
+                    "collision_class": piece_cls,
+                    "materials": pbr_info["materials"],
+                    "pos_rbx": [round(cx, 3), round(z0, 3), round(-cy, 3)],
+                    "size": sz,
+                    "height": sz[1],
+                    "collide": piece_collide,
+                    "query": piece_collide,
+                    "touch": piece_collide,
+                }
+                if "pbr" in reg_entry:
+                    exp_rec["pbr"] = reg_entry["pbr"]
+                if "surface_appearance" in reg_entry:
+                    exp_rec["surface_appearance"] = reg_entry["surface_appearance"]
+                exported.append(exp_rec)
                 bpy.data.objects.remove(pobj, do_unlink=True)
-                continue
-            co_arr = np.empty(len(vs) * 3, dtype=np.float32)
-            vs.foreach_get("co", co_arr)
-            co_arr = co_arr.reshape((-1, 3))
-            mn = co_arr.min(axis=0)
-            mx = co_arr.max(axis=0)
-            cx = float(0.5 * (mn[0] + mx[0]))
-            cy = float(0.5 * (mn[1] + mx[1]))
-            z0 = float(mn[2])
-            co_arr[:, 0] -= cx
-            co_arr[:, 1] -= cy
-            co_arr[:, 2] -= z0
-            vs.foreach_set("co", co_arr.ravel())
-            pobj.data.update()
-
-            pbr_info = _extract_material_pbr(pobj)
-            prev_entry = prev_v4.get(pname) or {}
-
-            fbx_out = os.path.join(out_dir, f"{pname}.fbx")
-            json_out = os.path.join(out_dir, f"{pname}.mesh.json")
-            MB.export_fbx(pobj, fbx_out)
-            shutil.rmtree(os.path.join(out_dir, f"{pname}.fbm"), ignore_errors=True)
-            data = MB.mesh_json(pobj, json_out, True)
-            exported_tris = int(data["tris"])
-            if exported_tris > max_tris:
-                bpy.data.objects.remove(pobj, do_unlink=True)
-                raise RuntimeError(
-                    f"Hard Roblox tri-budget violation on '{pname}': {exported_tris} > {max_tris}"
-                )
-
-            sz = [round(data["max"][i] - data["min"][i], 4) for i in range(3)]
-            reg_entry = {
-                "kind": "piece",
-                "tris": exported_tris,
-                "original_tris": orig_tris,
-                "exported_tris": exported_tris,
-                "decimated": was_decimated,
-                "budget_method": budget_method,
-                "size": sz,
-                "min": data["min"],
-                "textured": True,
-                "foliage": col_name == "Botanical_Foliage" or bool(pbr_info["is_leaf"]),
-                "glass": bool(pbr_info["is_glass"]),
-                "fbx": f"{pname}.fbx",
-                "of": name,
-                "source_v4": True,
-            }
-            if pbr_info["materials"]:
-                reg_entry["materials"] = pbr_info["materials"]
-            if pbr_info["pbr"]:
-                reg_entry["pbr"] = pbr_info["pbr"]
-            elif isinstance(prev_entry.get("pbr"), dict):
-                reg_entry["pbr"] = prev_entry["pbr"]
-            if pbr_info["surface_appearance"]:
-                reg_entry["surface_appearance"] = pbr_info["surface_appearance"]
-            for keep_key in ("trim", "trim_prefix", "tiling_pbr"):
-                if keep_key in prev_entry and keep_key not in reg_entry:
-                    reg_entry[keep_key] = prev_entry[keep_key]
-
-            reg[pname] = reg_entry
-            exp_rec = {
-                "mesh": pname,
-                "collection": col_name,
-                "source_objects": src_names,
-                "tris": exported_tris,
-                "original_tris": orig_tris,
-                "exported_tris": exported_tris,
-                "decimated": was_decimated,
-                "budget_method": budget_method,
-                "materials": pbr_info["materials"],
-                "pos_rbx": [round(cx, 3), round(z0, 3), round(-cy, 3)],
-                "height": round(sz[1], 3),
-                "collide": collide,
-            }
-            if "pbr" in reg_entry:
-                exp_rec["pbr"] = reg_entry["pbr"]
-            if "surface_appearance" in reg_entry:
-                exp_rec["surface_appearance"] = reg_entry["surface_appearance"]
-            exported.append(exp_rec)
-            bpy.data.objects.remove(pobj, do_unlink=True)
 
 with open(reg_path, "w", encoding="utf-8", newline="\n") as fh:
     json.dump(reg, fh, indent=2)
@@ -590,6 +984,8 @@ print(json.dumps({
     "max_tris": max_tris,
     "target_tris": target_tris,
     "pieces": len(exported),
+    "structural_pieces": sum(1 for e in exported if e["collide"]),
+    "decorative_pieces": sum(1 for e in exported if not e["collide"]),
     "decimated_pieces": sum(1 for e in exported if e["decimated"]),
     "max_piece_tris": max((e["exported_tris"] for e in exported), default=0),
     "original_total_tris": sum(e["original_tris"] for e in exported),
@@ -607,8 +1003,10 @@ def export_v4_to_roblox(
     out_world: str | None = None,
     max_tris: int = DEFAULT_MAX_TRIS,
     target_tris: int | None = None,
+    bake_sky: bool = True,
+    skies_dir: str | None = None,
 ) -> dict[str, Any]:
-    """Export a compiled World v4 `.blend` scene to Roblox Studio MeshParts + playable blueprint + Enterable POIs."""
+    """Export a compiled World v4 `.blend` scene to Roblox Studio MeshParts + HDRI-matched Lighting/Sky + Walkable Collision + Enterable POIs."""
     t0 = time.time()
     eff_max_tris, eff_target_tris = resolve_tri_budget(max_tris=max_tris, target_tris=target_tris)
     spec = json.load(open(os.path.abspath(scene_spec_path), encoding="utf-8"))
@@ -667,6 +1065,13 @@ def export_v4_to_roblox(
         bad = ", ".join(f"{e['mesh']}={e.get('exported_tris', e.get('tris'))}" for e in over_budget)
         raise RuntimeError(f"Exported piece(s) exceeded hard max_tris={eff_max_tris}: {bad}")
 
+    # Bake / reference 6-face Roblox Sky cubemap via kit/world/sky_blender.py + HDRI-matched Lighting!
+    if bake_sky:
+        sky_info = bake_roblox_sky_cubemap(spec, name=name, blender_exe=blender_exe, skies_dir=skies_dir)
+    else:
+        sky_info = {"status": "disabled", "sky_name": None}
+    bp_lighting, manifest_lighting = build_roblox_lighting(spec, sky_name=sky_info.get("sky_name"))
+
     # Compile Enterable POI interactables from hero building into Roblox tags/attributes!
     custom_poi = spec.get("poi") if isinstance(spec.get("poi"), dict) else None
     poi_spec = custom_poi or {
@@ -686,27 +1091,46 @@ def export_v4_to_roblox(
     if poi_res.get("status") != "pass":
         raise RuntimeError(f"POI compilation failed: {poi_res.get('issues')}")
 
-    # Emit playable Roblox world blueprint referencing exported MeshParts + Enterable POIs!
+    # Emit playable Roblox world blueprint referencing exported MeshParts + walkable collision + Enterable POIs!
+    # Keep BaseGround + walkable promenade/plaza unobstructed under open doorways & stairways for R6/R15 nav.
+    ground_mat = {
+        "coastal_waterfront": "sidewalk",
+        "twilight_alley": "asphalt",
+    }.get(str(spec.get("ground_mode") or "").lower(), "asphalt")
     build_steps: list[dict[str, Any]] = [
-        {"floor": {"name": "BaseGround", "center": [0, 0, 20], "size": [280, 220], "thickness": 1.0, "mat": "asphalt"}},
+        {"floor": {"name": "BaseGround", "center": [0, 0, 20], "size": [280, 220], "thickness": 1.0, "mat": ground_mat}},
     ]
     for e in exported_pieces:
-        build_steps.append({
-            "mesh": {
-                "mesh": e["mesh"],
-                "pos": e["pos_rbx"],
-                "height": max(0.2, e["height"]),
-                "yaw": 0,
-                "mat": "arch_fallback",
-                "collide": bool(e["collide"]),
-            }
-        })
+        is_col = bool(e["collide"])
+        raw_sz = e.get("size") or [0.05, max(0.05, float(e["height"])), 0.05]
+        sy = max(0.05, float(raw_sz[1]))
+        max_axis = max(float(raw_sz[0]), sy, float(raw_sz[2]))
+        if max_axis > 2040.0:
+            emit_height = max(0.05, round(sy * (2040.0 / max_axis), 4))
+        else:
+            emit_height = round(sy, 4)
+        mstep: dict[str, Any] = {
+            "mesh": e["mesh"],
+            "pos": e["pos_rbx"],
+            "height": emit_height,
+            "yaw": 0,
+            "mat": "arch_fallback",
+            "collide": is_col,
+        }
+        if not is_col:
+            mstep["query"] = False
+            mstep["touch"] = False
+        build_steps.append({"mesh": mstep})
     poi_steps = poi_res.get("steps") or []
     build_steps.extend(poi_steps)
-    build_steps.append({"spawn": {"pos": [-7.5, 0.55, 16.5], "mat": "sidewalk"}})
+
+    spawn_pos = spec.get("roblox_spawn")
+    if not (isinstance(spawn_pos, list) and len(spawn_pos) == 3):
+        spawn_pos = [-7.5, 0.55, 16.5]
+    build_steps.append({"spawn": {"pos": [float(v) for v in spawn_pos], "mat": "sidewalk"}})
 
     bp = {
-        "name": f"{name}_V4_Roblox",
+        "name": f"{name}_V4_World",
         "palette": {
             "asphalt": {"color": [46, 48, 52], "material": "Asphalt"},
             "sidewalk": {"color": [156, 152, 146], "material": "Concrete"},
@@ -717,7 +1141,7 @@ def export_v4_to_roblox(
             "wood_trim": {"color": [108, 72, 46], "material": "Wood"},
             "glass_clear": {"color": [196, 220, 232], "material": "Glass"},
         },
-        "lighting": {"preset": "golden", "clock": 17.2, "exposure": -0.15},
+        "lighting": bp_lighting,
         "build": build_steps,
     }
     world_out = os.path.abspath(out_world or os.path.join(REPO_ROOT, "build", "worlds", f"{name}_v4_roblox.json"))
@@ -737,11 +1161,15 @@ def export_v4_to_roblox(
         "max_tris": eff_max_tris,
         "target_tris": eff_target_tris,
         "pieces": parsed["pieces"],
+        "structural_pieces": parsed.get("structural_pieces", sum(1 for e in exported_pieces if e.get("collide"))),
+        "decorative_pieces": parsed.get("decorative_pieces", sum(1 for e in exported_pieces if not e.get("collide"))),
         "decimated_pieces": parsed.get("decimated_pieces", sum(1 for e in exported_pieces if e.get("decimated"))),
         "max_piece_tris": parsed["max_piece_tris"],
         "original_total_tris": parsed.get("original_total_tris", sum(int(e.get("original_tris", e["tris"])) for e in exported_pieces)),
         "total_tris": parsed["total_tris"],
         "all_within_budget": bool(parsed.get("all_within_budget", True)) and parsed["max_piece_tris"] <= eff_max_tris,
+        "lighting": manifest_lighting,
+        "sky": sky_info,
         "poi_count": poi_res.get("count", 0),
         "poi_tags": poi_tags,
         "world_blueprint": world_out.replace("\\", "/"),
@@ -761,11 +1189,15 @@ def export_v4_to_roblox(
         "max_tris": eff_max_tris,
         "target_tris": eff_target_tris,
         "pieces": parsed["pieces"],
+        "structural_pieces": manifest["structural_pieces"],
+        "decorative_pieces": manifest["decorative_pieces"],
         "decimated_pieces": manifest["decimated_pieces"],
         "max_piece_tris": parsed["max_piece_tris"],
         "original_total_tris": manifest["original_total_tris"],
         "total_tris": parsed["total_tris"],
         "all_within_budget": manifest["all_within_budget"],
+        "lighting_mood": manifest_lighting["LightingMood"],
+        "sky": sky_info.get("sky_name"),
         "poi_count": poi_res.get("count", 0),
         "poi_tags": poi_tags,
         "manifest": manifest_meshes.replace("\\", "/"),
@@ -783,6 +1215,7 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--out-world", default=None)
     ap.add_argument("--max-tris", type=int, default=DEFAULT_MAX_TRIS)
     ap.add_argument("--target-tris", type=int, default=None)
+    ap.add_argument("--no-sky", action="store_true", help="Skip 6-face Roblox Sky cubemap baking")
     args = ap.parse_args(argv)
     res = export_v4_to_roblox(
         args.scene_spec,
@@ -791,6 +1224,7 @@ def main(argv: list[str] | None = None) -> int:
         out_world=args.out_world,
         max_tris=args.max_tris,
         target_tris=args.target_tris,
+        bake_sky=not args.no_sky,
     )
     print(json.dumps(res, indent=2))
     return 0

@@ -1,12 +1,14 @@
-"""cli.py -- Unified command router for `lune run kit world v4 <status|fetch|build|critique|export-roblox>`."""
+"""cli.py -- Unified command router for `lune run kit world v4 <status|fetch|concept|forge|build|critique|export-roblox>`."""
 
 from __future__ import annotations
 
 import argparse
+import inspect
 import json
 import os
 import subprocess
 import sys
+from typing import Any
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 WORLD_DIR = os.path.dirname(HERE)
@@ -15,6 +17,7 @@ for _p in (HERE, WORLD_DIR, PROP3D_DIR):
     if _p not in sys.path:
         sys.path.insert(0, _p)
 
+import asset_forge  # noqa: E402
 import env_materials  # noqa: E402
 import paths as P  # noqa: E402
 import polyhaven_catalog as PH  # noqa: E402
@@ -22,7 +25,7 @@ import roblox_export_v4  # noqa: E402
 import visual_critic  # noqa: E402
 
 
-def main(argv: list[str] | None = None) -> int:
+def build_parser() -> argparse.ArgumentParser:
     ap = argparse.ArgumentParser(prog="world v4", description="Parallax World v4 Blender-Native Environment Pipeline")
     sub = ap.add_subparsers(dest="cmd", required=True)
 
@@ -34,15 +37,42 @@ def main(argv: list[str] | None = None) -> int:
     pf.add_argument("--model-res", default="1k")
     pf.add_argument("--tex-res", default="2k")
 
+    pco = sub.add_parser("concept", help="Generate a FLUX.2 target concept frame for a World v4 scene")
+    pco.add_argument("name", help="World/scene name (outputs under build/worlds_v4/<name>/concepts/)")
+    pco.add_argument("--prompt", required=True, help="Art-direction prompt for concept frame generation")
+    pco.add_argument("--style", default="cinema_blender", choices=list(env_materials.STYLE_MODES))
+    pco.add_argument("--out-dir", default=None, help="Optional output directory override")
+    pco.add_argument("--width", type=int, default=1024)
+    pco.add_argument("--height", type=int, default=576)
+    pco.add_argument("--dry-run", action="store_true", help="Skip GPU inference and report planned output path")
+
+    pfg = sub.add_parser("forge", help="Resolve or synthesize a World v4 asset via Tier 1/2/3 asset_forge")
+    pfg.add_argument("spec_or_id", help="Asset ID, local mesh path, or JSON asset spec/manifest file")
+    pfg.add_argument(
+        "--source",
+        default="polyhaven",
+        choices=("polyhaven", "trellis2", "hunyuan3d21", "local"),
+        help="Asset sourcing tier (default: polyhaven)",
+    )
+    pfg.add_argument("--prompt", default=None, help="Text prompt (required for trellis2 / hunyuan3d21 GPU forge)")
+    pfg.add_argument("--height", type=float, default=4.0, help="Target height in studs for GPU-forged hero assets")
+    pfg.add_argument("--res", default="1k", help="Texture/glTF resolution for Poly Haven assets (default: 1k)")
+    pfg.add_argument("--path", default=None, help="Explicit local file path when --source local")
+
     pb = sub.add_parser("build", help="Compile scene_v4.json into editable .blend + 1080p Cycles OptiX renders")
     pb.add_argument("spec")
     pb.add_argument("--style", default=None, choices=list(env_materials.STYLE_MODES))
     pb.add_argument("--samples", type=int, default=None)
+    pb.add_argument("--no-audit-cams", action="store_true", help="Skip rendering macro forensic audit cameras")
+    pb.add_argument("--force-graphics", action="store_true", help="Force-regenerate PIL signage/graphic textures")
+    pb.add_argument("--cams", default=None, help="Optional comma-separated camera name filter forwarded to scene_composer")
 
     pc = sub.add_parser("critique", help="Evaluate rendered 1080p PNG(s) with local Qwen3-VL-4B visual critic")
     pc.add_argument("images", nargs="+")
     pc.add_argument("--no-vlm", action="store_true")
     pc.add_argument("--bar", type=float, default=8.0)
+    pc.add_argument("--contact-audit", default=None, help="Optional path to contact_audit.json (auto-discovered if omitted)")
+    pc.add_argument("--ref", default=None, help="Optional concept image path or prompt text for SigLIP2 alignment scoring")
     pc.add_argument("--out", default=None)
 
     pe = sub.add_parser("export-roblox", help="Export World v4 .blend to Roblox Studio MeshParts + POIs")
@@ -51,6 +81,103 @@ def main(argv: list[str] | None = None) -> int:
     pe.add_argument("--out-meshes", default="build/worldmeshes")
     pe.add_argument("--out-world", default=None)
 
+    return ap
+
+
+def _invoke_generate_concept(args: argparse.Namespace) -> dict[str, Any]:
+    fn = getattr(visual_critic, "generate_concept", None)
+    if not callable(fn):
+        return {
+            "status": "fail",
+            "summary": "visual_critic.generate_concept is not available yet",
+        }
+    kwargs: dict[str, Any] = {
+        "name": args.name,
+        "prompt": args.prompt,
+        "style_mode": args.style,
+        "out_dir": args.out_dir,
+        "width": args.width,
+        "height": args.height,
+    }
+    try:
+        params = inspect.signature(fn).parameters
+        if "dry_run" in params:
+            kwargs["dry_run"] = bool(args.dry_run)
+        accepts_var_kw = any(p.kind == inspect.Parameter.VAR_KEYWORD for p in params.values())
+        if not accepts_var_kw:
+            kwargs = {k: v for k, v in kwargs.items() if k in params}
+    except Exception:
+        pass
+    res = fn(**kwargs)
+    return res if isinstance(res, dict) else {"status": "pass", "result": res}
+
+
+def _invoke_forge(args: argparse.Namespace) -> dict[str, Any]:
+    raw_target = str(args.spec_or_id)
+    if raw_target.lower().endswith(".json") and os.path.isfile(raw_target):
+        data = json.load(open(os.path.abspath(raw_target), encoding="utf-8"))
+        if isinstance(data, list):
+            resolved = asset_forge.resolve_manifest(data)
+            return {
+                "status": "pass",
+                "count": len(resolved),
+                "assets": resolved,
+                "summary": f"Forged/resolved {len(resolved)} asset(s) from {raw_target}",
+            }
+        if isinstance(data, dict) and isinstance(data.get("assets"), list):
+            resolved = asset_forge.resolve_manifest(data["assets"])
+            return {
+                "status": "pass",
+                "count": len(resolved),
+                "assets": resolved,
+                "summary": f"Forged/resolved {len(resolved)} asset(s) from {raw_target}",
+            }
+        if isinstance(data, dict):
+            spec = dict(data)
+            spec.setdefault("source", args.source)
+            if args.prompt is not None:
+                spec["prompt"] = args.prompt
+            if args.path is not None:
+                spec["path"] = args.path
+            spec.setdefault("height", args.height)
+            spec.setdefault("res", args.res)
+            res = asset_forge.resolve_asset(spec)
+            return {
+                "status": "pass",
+                **res,
+                "summary": f"Resolved '{res['id']}' via {res['tier']} -> {res['path']}",
+            }
+        raise ValueError(f"Unsupported JSON forge spec in {raw_target}")
+
+    spec: dict[str, Any] = {
+        "id": raw_target,
+        "source": args.source,
+        "height": args.height,
+        "res": args.res,
+    }
+    if args.source in ("trellis2", "hunyuan3d21"):
+        if not args.prompt:
+            raise ValueError(f"--prompt is required when --source is '{args.source}'")
+        spec["prompt"] = args.prompt
+    elif args.prompt:
+        spec["prompt"] = args.prompt
+
+    if args.source == "local":
+        local_path = args.path or raw_target
+        spec["path"] = local_path
+        if not args.path:
+            spec["id"] = os.path.splitext(os.path.basename(local_path))[0] or raw_target
+
+    res = asset_forge.resolve_asset(spec)
+    return {
+        "status": "pass",
+        **res,
+        "summary": f"Resolved '{res['id']}' via {res['tier']} -> {res['path']}",
+    }
+
+
+def main(argv: list[str] | None = None) -> int:
+    ap = build_parser()
     args = ap.parse_args(argv)
 
     if args.cmd == "status":
@@ -75,10 +202,40 @@ def main(argv: list[str] | None = None) -> int:
         }))
         return 0 if res["status"] == "pass" else 1
 
+    if args.cmd == "concept":
+        try:
+            res = _invoke_generate_concept(args)
+        except Exception as exc:
+            print(json.dumps({"status": "fail", "summary": f"concept generation failed: {exc}"}))
+            return 1
+        print(json.dumps(res))
+        return 0 if res.get("status") != "fail" else 1
+
+    if args.cmd == "forge":
+        try:
+            res = _invoke_forge(args)
+        except Exception as exc:
+            print(json.dumps({"status": "fail", "summary": f"asset forge failed: {exc}"}))
+            return 1
+        print(json.dumps(res))
+        return 0 if res.get("status") != "fail" else 1
+
     if args.cmd == "build":
         spec = json.load(open(os.path.abspath(args.spec), encoding="utf-8"))
         out_dir = os.path.abspath(str(spec.get("out_dir") or os.path.join("build", "worlds_v4", spec.get("name", "world"))))
-        env_materials.generate_graphic_textures(os.path.join(out_dir, "graphics"))
+        gfx_dir = os.path.join(out_dir, "graphics")
+        gfx_kwargs: dict[str, Any] = {"force": bool(args.force_graphics)}
+        try:
+            gfx_params = inspect.signature(env_materials.generate_graphic_textures).parameters
+            if "biome" in gfx_params and spec.get("biome"):
+                gfx_kwargs["biome"] = str(spec["biome"])
+            if "sign_title" in gfx_params and spec.get("sign_title"):
+                gfx_kwargs["sign_title"] = str(spec["sign_title"])
+            if "sign_subtitle" in gfx_params and spec.get("sign_subtitle"):
+                gfx_kwargs["sign_subtitle"] = str(spec["sign_subtitle"])
+        except Exception:
+            pass
+        env_materials.generate_graphic_textures(gfx_dir, **gfx_kwargs)
         blender = P.find_blender()
         if not blender:
             print(json.dumps({"status": "fail", "summary": "Blender executable not found"}))
@@ -88,6 +245,10 @@ def main(argv: list[str] | None = None) -> int:
             cmd.extend(["--style", args.style])
         if args.samples:
             cmd.extend(["--samples", str(args.samples)])
+        if args.no_audit_cams:
+            cmd.append("--no-audit-cams")
+        if args.cams:
+            cmd.extend(["--cams", args.cams])
         proc = subprocess.run(cmd, capture_output=True, text=True, encoding="utf-8", errors="replace", check=False)
         for line in reversed((proc.stdout or "").splitlines()):
             s = line.strip()
@@ -102,6 +263,8 @@ def main(argv: list[str] | None = None) -> int:
             list(args.images)
             + (["--no-vlm"] if args.no_vlm else [])
             + ["--bar", str(args.bar)]
+            + (["--contact-audit", args.contact_audit] if args.contact_audit else [])
+            + (["--ref", args.ref] if args.ref else [])
             + (["--out", args.out] if args.out else [])
         )
 

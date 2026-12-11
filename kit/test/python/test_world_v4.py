@@ -14,10 +14,12 @@ for _p in (V4_DIR, PROP3D_DIR):
     if _p not in sys.path:
         sys.path.insert(0, _p)
 
+import cli as v4_cli  # noqa: E402
 import env_materials  # noqa: E402
 import paths as P  # noqa: E402
 import placement_audit as PA  # noqa: E402
 import polyhaven_catalog as PH  # noqa: E402
+import roblox_export_v4  # noqa: E402
 import visual_critic  # noqa: E402
 
 
@@ -297,4 +299,211 @@ print("PLACEMENT_AUDIT_BLENDER_OK")
     after_data = json.loads(after_json.read_text(encoding="utf-8"))
     assert before_data["passed"] is False and before_data["error_count"] >= 5
     assert after_data["passed"] is True and after_data["error_count"] == 0
+
+
+def test_placement_audit_classify_scene_objects_multi_biome():
+    class _FakeMesh:
+        def __init__(self, name: str, obj_type: str = "MESH", props: dict | None = None):
+            self.name = name
+            self.type = obj_type
+            self._props = props or {}
+
+        def get(self, key: str, default=None):
+            return self._props.get(key, default)
+
+    objs = [
+        # Supports across all 3 biomes
+        _FakeMesh("HeroCafe_Floor"),
+        _FakeMesh("AzureSail_BarCounter"),
+        _FakeMesh("AzureSail_Shelf_1", props={"v4_support_role": "shelf"}),
+        _FakeMesh("Coastal_Promenade"),
+        _FakeMesh("Coastal_Boardwalk_Deck"),
+        _FakeMesh("Coastal_Waterfront_Terrace"),
+        _FakeMesh("Pavilion_Steps"),
+        _FakeMesh("Shophouse_Counter_Main"),
+        _FakeMesh("AlleyCobble_Ground"),
+        _FakeMesh("Yokocho_Plinth"),
+        _FakeMesh("CustomPropGround", props={"v4_support_role": "ground"}),
+        # Walls across all 3 biomes
+        _FakeMesh("HeroCafe_Exterior"),
+        _FakeMesh("HeroCafe_Interior"),
+        _FakeMesh("AzureSail_GlassWall_Front"),
+        _FakeMesh("AzureSail_Pavilion_BackWall"),
+        _FakeMesh("Coastal_Seawall"),
+        _FakeMesh("Kurogane_Shophouse_SideWall"),
+        _FakeMesh("CustomTaggedWall", props={"v4_wall_role": "wall"}),
+        # Water planes (must NOT be classified as solid supports by default!)
+        _FakeMesh("Coastal_Ocean"),
+        _FakeMesh("Coastal_OceanWater"),
+        _FakeMesh("Harbor_WaterPlane"),
+        # Excluded non-support / non-mesh items
+        _FakeMesh("V4_AtmosphereVolume"),
+        _FakeMesh("HeroCafe_Glass"),
+        _FakeMesh("Skyline_DistantTower"),
+        _FakeMesh("Cam_Hero", obj_type="CAMERA"),
+    ]
+
+    supports, walls = PA.classify_scene_objects(objs)
+    sup_names = {o.name for o in supports}
+    wall_names = {o.name for o in walls}
+
+    assert {
+        "HeroCafe_Floor",
+        "AzureSail_BarCounter",
+        "AzureSail_Shelf_1",
+        "Coastal_Promenade",
+        "Coastal_Boardwalk_Deck",
+        "Coastal_Waterfront_Terrace",
+        "Pavilion_Steps",
+        "Shophouse_Counter_Main",
+        "AlleyCobble_Ground",
+        "Yokocho_Plinth",
+        "CustomPropGround",
+    } == sup_names
+    assert {
+        "HeroCafe_Exterior",
+        "HeroCafe_Interior",
+        "AzureSail_GlassWall_Front",
+        "AzureSail_Pavilion_BackWall",
+        "Coastal_Seawall",
+        "Kurogane_Shophouse_SideWall",
+        "CustomTaggedWall",
+    } == wall_names
+
+    # Ocean/water excluded by default, opt-in via include_water_as_support=True
+    for wname in ("Coastal_Ocean", "Coastal_OceanWater", "Harbor_WaterPlane"):
+        assert wname not in sup_names and wname not in wall_names
+    supports_with_water, _ = PA.classify_scene_objects(objs, include_water_as_support=True)
+    assert {"Coastal_Ocean", "Coastal_OceanWater", "Harbor_WaterPlane"}.issubset({o.name for o in supports_with_water})
+
+
+def test_polyhaven_curated_multi_biome_packs():
+    for pack_name in ("urban_bistro", "coastal_pavilion", "twilight_alley"):
+        assert pack_name in PH.CURATED_PACKS, f"Missing curated pack '{pack_name}'"
+        pack = PH.CURATED_PACKS[pack_name]
+        assert isinstance(pack.get("hdris"), list) and len(pack["hdris"]) >= 3
+        assert isinstance(pack.get("textures"), list) and len(pack["textures"]) >= 6
+        assert isinstance(pack.get("models"), list) and len(pack["models"]) >= 25
+        for kind in ("hdris", "textures", "models"):
+            ids = pack[kind]
+            assert all(isinstance(x, str) and x.strip() for x in ids)
+            assert len(ids) == len(set(ids)), f"Duplicate IDs in {pack_name}.{kind}"
+
+
+def test_visual_critic_contact_gate_rubric_concept_and_siglip2(tmp_path, monkeypatch):
+    assert visual_critic.classify_view_kind("renders/01_hero_street_corner.png") == "hero"
+    assert visual_critic.classify_view_kind("renders/audit_01_shelves.png") == "forensic_closeup"
+    assert visual_critic.classify_view_kind("renders/closeup_ramen_counter.png") == "forensic_closeup"
+
+    gfx = env_materials.generate_graphic_textures(str(tmp_path / "gfx"))
+    sample_png = gfx["sign_storefront"]
+
+    # Passing contact_audit.json does not block
+    pass_audit = tmp_path / "contact_audit_pass.json"
+    pass_audit.write_text(json.dumps(PA.build_audit_report([], checked_props=12)), encoding="utf-8")
+    res_ok = visual_critic.critique_render(
+        sample_png,
+        use_vlm=False,
+        contact_audit_path=pass_audit,
+        auto_discover_contact_audit=False,
+    )
+    assert res_ok["contact_audit"]["passed"] is True
+    assert res_ok["blocked_by_contact_audit"] is False
+
+    # Failing contact_audit.json MUST block passed=True and emit CRITICAL Fix Tickets naming prop/defect/delta
+    fail_audit = tmp_path / "contact_audit_fail.json"
+    fail_payload = PA.build_audit_report(
+        [
+            {
+                "prop": "Cafe_ShelfVase_1",
+                "other": "HeroCafe_Shelf_1",
+                "defect": "sunk_into_support",
+                "severity": "error",
+                "delta_studs": -0.22,
+                "message": "Sunk into shelf",
+            },
+            {
+                "prop": "Cafe_TableMug",
+                "other": "Cafe_Table_1",
+                "defect": "floating",
+                "severity": "error",
+                "delta_studs": 0.14,
+                "message": "Floating above table",
+            },
+        ],
+        checked_props=12,
+    )
+    fail_audit.write_text(json.dumps(fail_payload), encoding="utf-8")
+    res_fail = visual_critic.critique_render(
+        sample_png,
+        use_vlm=False,
+        contact_audit_path=fail_audit,
+        auto_discover_contact_audit=False,
+    )
+    assert res_fail["passed"] is False
+    assert res_fail["status"] == "fail"
+    assert res_fail["blocked_by_contact_audit"] is True
+    tickets_joined = "\n".join(res_fail["fix_tickets"])
+    assert "CRITICAL [contact_audit]" in tickets_joined
+    assert "Cafe_ShelfVase_1" in tickets_joined and "sunk_into_support" in tickets_joined
+    assert "Cafe_TableMug" in tickets_joined and "floating" in tickets_joined
+
+    # FLUX.2 concept generator dry-run is offline-safe and deterministic
+    concept_res = visual_critic.generate_concept(
+        "azure_sail_pavilion",
+        "sunlit coastal travertine cafe pavilion",
+        style_mode="cinema_blender",
+        out_dir=tmp_path / "concepts",
+        dry_run=True,
+    )
+    assert concept_res["status"] == "dry_run"
+    assert concept_res["image"].endswith("azure_sail_pavilion_cinema_blender.png")
+    assert "sunlit coastal travertine cafe pavilion" in concept_res["prompt"]
+
+    # SigLIP2 helper returns None cleanly when local cache is absent (never blocks offline runs)
+    monkeypatch.setattr(P, "cache_root", lambda: str(tmp_path / "empty_cache"))
+    assert visual_critic.score_siglip2_alignment(sample_png, "coastal pavilion") is None
+
+
+def test_roblox_export_tri_budget_lighting_collision_and_cli_parsing():
+    # Hard <= 20,000-tri Roblox MeshPart budget enforcement
+    assert roblox_export_v4.resolve_tri_budget() == (20000, 18500)
+    eff_max, eff_target = roblox_export_v4.resolve_tri_budget(max_tris=57397)
+    assert eff_max == 20000 and eff_target <= 20000
+    eff_max2, eff_target2 = roblox_export_v4.resolve_tri_budget(max_tris=12000, target_tris=19000)
+    assert eff_max2 == 12000 and eff_target2 == 12000
+
+    # Multi-biome Roblox Lighting moods
+    assert roblox_export_v4.resolve_lighting_mood({"ground_mode": "coastal_waterfront"}) == "coastal_sun"
+    assert roblox_export_v4.resolve_lighting_mood({"ground_mode": "twilight_alley"}) == "twilight_neon"
+    assert roblox_export_v4.resolve_lighting_mood({"atmosphere": {"hdri": "belfast_sunset_puresky"}}) == "golden_hour"
+    bp_l, man_l = roblox_export_v4.build_roblox_lighting({"ground_mode": "twilight_alley"}, sky_name="kurogane_v4_sky")
+    assert bp_l["sky"] == "kurogane_v4_sky" and man_l["LightingMood"] == "twilight_neon"
+
+    # Walkable structural vs decorative collision separation
+    assert roblox_export_v4.classify_collision_class("AzureSail_Floor", "Architecture") == (True, "structural")
+    assert roblox_export_v4.classify_collision_class("Coastal_Promenade", "Street_And_Alley") == (True, "structural")
+    assert roblox_export_v4.classify_collision_class("Coastal_Ocean", "Street_And_Alley") == (False, "decorative")
+    assert roblox_export_v4.classify_collision_class("Palm_Canopy", "Botanical_Foliage") == (False, "decorative")
+    assert roblox_export_v4.classify_collision_class("Cafe_Table_1", "Hero_Props_And_Clutter") == (False, "decorative")
+
+    # CLI parser coverage for concept, forge, build flags, and critique --contact-audit
+    parser = v4_cli.build_parser()
+    a_concept = parser.parse_args(
+        ["concept", "azure_sail", "--prompt", "waterfront pavilion", "--style", "stylized_aaa", "--dry-run"]
+    )
+    assert a_concept.cmd == "concept" and a_concept.name == "azure_sail" and a_concept.dry_run is True
+
+    a_forge = parser.parse_args(["forge", "Lantern_01", "--source", "polyhaven", "--res", "1k"])
+    assert a_forge.cmd == "forge" and a_forge.spec_or_id == "Lantern_01" and a_forge.source == "polyhaven"
+
+    a_build = parser.parse_args(
+        ["build", "scene_v4.json", "--style", "photoreal_roblox", "--no-audit-cams", "--force-graphics", "--cams", "01_hero"]
+    )
+    assert a_build.no_audit_cams is True and a_build.force_graphics is True and a_build.cams == "01_hero"
+
+    a_crit = parser.parse_args(["critique", "01.png", "--no-vlm", "--contact-audit", "contact_audit.json"])
+    assert a_crit.cmd == "critique" and a_crit.contact_audit == "contact_audit.json"
+
+
 
