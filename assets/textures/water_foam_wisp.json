@@ -1,0 +1,11 @@
+{
+  "engine": "procedural",
+  "recipe": "support_sprite",
+  "frames": 1,
+  "grid": 1,
+  "size": [
+    1024,
+    1024
+  ],
+  "about": "Wispy turbulent swirling sea-spray foam curl (1024x1024 RGBA, zero border alpha)"
+}

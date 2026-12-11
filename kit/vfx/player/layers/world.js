@@ -584,9 +584,9 @@ export function buildStageSilhouettes(player, stageMode) {
   const s = player.scene;
   const makeRig = (pos, yaw, accentHex, addRim) => {
     const g = new THREE.Group();
-    const bodyMat = new THREE.MeshStandardMaterial({ color: accentHex, roughness: 0.78, metalness: 0.12, emissive: 0x0c0f18, emissiveIntensity: 0.45 });
-    const headMat = new THREE.MeshStandardMaterial({ color: 0x2a3040, roughness: 0.72, metalness: 0.1, emissive: 0x111522, emissiveIntensity: 0.45 });
-    const rimMat = addRim ? new THREE.MeshBasicMaterial({ color: 0x090b12, side: THREE.BackSide }) : null;
+    const bodyMat = new THREE.MeshStandardMaterial({ color: accentHex, roughness: 0.74, metalness: 0.12, emissive: 0x0c0f18, emissiveIntensity: 0.42, transparent: true, opacity: 1.0 });
+    const headMat = new THREE.MeshStandardMaterial({ color: 0x2a3040, roughness: 0.70, metalness: 0.1, emissive: 0x111522, emissiveIntensity: 0.42, transparent: true, opacity: 1.0 });
+    const rimMat = addRim ? new THREE.MeshBasicMaterial({ color: 0x090b12, side: THREE.BackSide, transparent: true, opacity: 1.0 }) : null;
     const part = (geo, mat, x, y, z, rx = 0, rz = 0) => {
       const m = new THREE.Mesh(geo, mat);
       m.position.set(x, y, z);
@@ -600,14 +600,16 @@ export function buildStageSilhouettes(player, stageMode) {
       return m;
     };
     // Exact ~5.2 Roblox stud R15 proportion (legs 0..2.1, torso 2.1..3.95, head 4.05..5.2)
-    part(new THREE.BoxGeometry(0.72, 2.05, 0.78), bodyMat, -0.44, 1.025, 0.08, 0.06, 0.04);
-    part(new THREE.BoxGeometry(0.72, 2.05, 0.78), bodyMat, 0.44, 1.025, -0.08, -0.06, -0.04);
-    part(new THREE.BoxGeometry(1.72, 1.85, 0.92), bodyMat, 0, 3.0, 0);
-    part(new THREE.BoxGeometry(0.56, 1.75, 0.62), bodyMat, -1.2, 2.95, -0.1, 0.18, 0.12);
-    part(new THREE.BoxGeometry(0.56, 1.75, 0.62), bodyMat, 1.2, 2.95, -0.1, 0.18, -0.12);
-    part(new THREE.SphereGeometry(0.56, 14, 10), headMat, 0, 4.62, 0);
-    const sh = new THREE.Mesh(new THREE.CircleGeometry(1.45, 24), new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.36, depthWrite: false }));
+    const legL = part(new THREE.BoxGeometry(0.72, 2.05, 0.78), bodyMat, -0.44, 1.025, 0.08, 0.06, 0.04);
+    const legR = part(new THREE.BoxGeometry(0.72, 2.05, 0.78), bodyMat, 0.44, 1.025, -0.08, -0.06, -0.04);
+    const torso = part(new THREE.BoxGeometry(1.72, 1.85, 0.92), bodyMat, 0, 3.0, 0);
+    const armL = part(new THREE.BoxGeometry(0.56, 1.75, 0.62), bodyMat, -1.2, 2.95, -0.1, 0.18, 0.12);
+    const armR = part(new THREE.BoxGeometry(0.56, 1.75, 0.62), bodyMat, 1.2, 2.95, -0.1, 0.18, -0.12);
+    const head = part(new THREE.SphereGeometry(0.56, 14, 10), headMat, 0, 4.62, 0);
+    const shMat = new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.36, depthWrite: false });
+    const sh = new THREE.Mesh(new THREE.CircleGeometry(1.45, 24), shMat);
     sh.rotation.x = -Math.PI / 2; sh.position.set(0, 0.03, 0); g.add(sh);
+    g.userData.rig = { bodyMat, headMat, rimMat, shMat, legL, legR, torso, armL, armR, head };
     g.position.set(pos[0], pos[1], pos[2]);
     g.rotation.y = yaw;
     s.add(g);
@@ -617,9 +619,10 @@ export function buildStageSilhouettes(player, stageMode) {
 
   const booth = (player.preset || {}).booth || {};
   const tgt = Array.isArray(booth.targetPos) && booth.targetPos.length === 3 ? booth.targetPos : [0, 0, -14];
-  const actorAnim = typeof booth.actorAnim === "string" ? booth.actorAnim : null;
+  const actorAnim = typeof booth.actorAnim === "string" && booth.actorAnim !== "none" ? booth.actorAnim : null;
+  const defaultTimes = actorAnim === "stealth_cloak" ? [0.35, 1.05, 1.85, 2.25] : [0.72, 0.94, 1.72, 2.02];
   const animTimes = Array.isArray(booth.animTimes) && booth.animTimes.length === 4 && booth.animTimes.every((x) => typeof x === "number" && Number.isFinite(x))
-    ? booth.animTimes.slice() : [0.72, 0.94, 1.72, 2.02];
+    ? booth.animTimes.slice() : defaultTimes;
   const casterYaw = stageMode === "duel" ? Math.atan2(-tgt[0], -tgt[2]) : 0;
   const caster = makeRig([0, 0, 0], casterYaw, 0x1e222e, stageMode === "colossal_scale");
   let target = null;
@@ -662,35 +665,108 @@ export function updateStageSilhouettes(player, t) {
   const st = player && player.stageSilhouettes;
   if (!st || !st.actorAnim) return;
   const tgt = st.targetPos || [0, 0, -14];
+  const setRigOpacity = (g, op) => {
+    const r = g && g.userData && g.userData.rig;
+    if (!r) return;
+    const o = Math.min(1, Math.max(0, op));
+    r.bodyMat.opacity = o; r.bodyMat.depthWrite = o > 0.85;
+    r.headMat.opacity = o; r.headMat.depthWrite = o > 0.85;
+    if (r.rimMat) r.rimMat.opacity = o;
+    r.shMat.opacity = 0.36 * o;
+  };
+  const setLimbTuck = (g, tuck) => {
+    const r = g && g.userData && g.userData.rig;
+    if (!r) return;
+    const k = Math.min(1, Math.max(0, tuck));
+    r.armL.position.set(-1.2 + 0.48 * k, 2.95 - 0.15 * k, -0.1 + 0.12 * k);
+    r.armR.position.set(1.2 - 0.48 * k, 2.95 - 0.15 * k, -0.1 + 0.12 * k);
+    r.armL.rotation.set(0.18 * (1 - k), 0, 0.12 - 0.28 * k);
+    r.armR.rotation.set(0.18 * (1 - k), 0, -0.12 + 0.28 * k);
+  };
   if (st.actorAnim === "sandwich_vanish") {
     if (st.target) st.target.visible = false;
     const c = st.caster;
     if (!c) return;
     const [t0, t1, t2, t3] = st.animTimes || [0.72, 0.94, 1.72, 2.02];
+    const leadIn = Math.max(0.0, t0 - 0.28);
     if (t < t0) {
+      const preTuck = t > leadIn ? Math.min(1, (t - leadIn) / Math.max(0.05, t0 - leadIn)) : 0;
       c.visible = true;
       c.position.set(0, 0, 0);
-      c.scale.set(1, 1, 1);
+      c.scale.set(1 - 0.14 * preTuck, 1 - 0.06 * preTuck, 1 - 0.14 * preTuck);
+      setLimbTuck(c, 0.65 * preTuck);
+      setRigOpacity(c, 1);
     } else if (t < t1) {
       const k = Math.min(1, Math.max(0, (t - t0) / Math.max(0.02, t1 - t0)));
       const s = k * k * (3 - 2 * k);
       c.visible = true;
       c.position.set(0, 0, 0);
-      c.scale.set(1 + 0.14 * s, 1 - 0.97 * s, 1 + 0.14 * s);
+      // Tuck limbs inward as fighter collapses under the cloth so zero arm corners puncture through
+      c.scale.set(0.86 - 0.24 * s, 0.94 - 0.91 * s, 0.86 - 0.24 * s);
+      setLimbTuck(c, 0.65 + 0.35 * s);
+      setRigOpacity(c, 1 - 0.65 * s);
     } else if (t < t2) {
       c.visible = false;
       c.position.set(tgt[0], tgt[1], tgt[2]);
-      c.scale.set(1, 0.03, 1);
+      c.scale.set(0.62, 0.03, 0.62);
+      setLimbTuck(c, 1);
+      setRigOpacity(c, 0);
     } else if (t < t3) {
       const k = Math.min(1, Math.max(0, (t - t2) / Math.max(0.02, t3 - t2)));
       const s = k * k * (3 - 2 * k);
       c.visible = true;
       c.position.set(tgt[0], tgt[1], tgt[2]);
-      c.scale.set(1 + 0.12 * (1 - s), 0.03 + 0.97 * s, 1 + 0.12 * (1 - s));
+      c.scale.set(0.76 + 0.24 * s, 0.03 + 0.97 * s, 0.76 + 0.24 * s);
+      setLimbTuck(c, 1 - s);
+      setRigOpacity(c, 0.35 + 0.65 * s);
     } else {
       c.visible = true;
       c.position.set(tgt[0], tgt[1], tgt[2]);
       c.scale.set(1, 1, 1);
+      setLimbTuck(c, 0);
+      setRigOpacity(c, 1);
+    }
+    c.updateMatrixWorld(true);
+  } else if (st.actorAnim === "stealth_cloak") {
+    const c = st.caster;
+    if (!c) return;
+    const [t0, t1, t2, t3] = st.animTimes || [0.35, 1.05, 1.85, 2.25];
+    if (t < t0) {
+      c.visible = true;
+      setRigOpacity(c, 1);
+    } else if (t < t1) {
+      const k = Math.min(1, Math.max(0, (t - t0) / Math.max(0.02, t1 - t0)));
+      const s = k * k * (3 - 2 * k);
+      const shimmer = 0.08 * Math.sin(t * 28.0) * (1 - k) * k * 4.0;
+      c.visible = true;
+      setRigOpacity(c, Math.max(0.0, Math.min(1.0, (1 - s) + shimmer)));
+    } else if (t < t2) {
+      c.visible = false;
+      setRigOpacity(c, 0);
+    } else if (t < t3) {
+      const k = Math.min(1, Math.max(0, (t - t2) / Math.max(0.02, t3 - t2)));
+      const s = k * k * (3 - 2 * k);
+      const shimmer = 0.08 * Math.sin(t * 28.0) * (1 - k) * k * 4.0;
+      c.visible = true;
+      setRigOpacity(c, Math.max(0.0, Math.min(1.0, s + shimmer)));
+    } else {
+      c.visible = true;
+      setRigOpacity(c, 1);
+    }
+    c.updateMatrixWorld(true);
+  } else if (st.actorAnim === "flame_stance") {
+    const c = st.caster;
+    if (!c) return;
+    const hover = 0.175 * (1 - Math.cos(t * 2.6));
+    const breath = 0.02 * Math.sin(t * 5.2);
+    c.visible = true;
+    c.position.set(0, hover, 0);
+    c.scale.set(1.03 + breath, 0.985 - breath * 0.5, 1.03 + breath);
+    setRigOpacity(c, 1);
+    const r = c.userData && c.userData.rig;
+    if (r) {
+      r.armL.rotation.set(-0.28, 0, 0.28 + breath * 1.5);
+      r.armR.rotation.set(-0.28, 0, -0.28 - breath * 1.5);
     }
     c.updateMatrixWorld(true);
   } else if (st.actorAnim === "spin_lock") {

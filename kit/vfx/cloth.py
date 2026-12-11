@@ -142,25 +142,81 @@ def _push_capsule_y(pos, prev, y0, y1, r, fric=0.55):
     prev[hit] = prev[hit] * (1.0 - fric) + pos[hit] * fric
 
 
-def _collide_body(pos, prev, t, vanish_t, floor_y):
-    """5.2-stud fighter silhouette collider (head + shoulders + torso + legs), optionally flattening at vanish_t."""
+def _push_capsule_at(pos, prev, cx, cz, y0, y1, r, fric=0.55):
+    cy = np.clip(pos[:, 1], y0, y1)
+    dx = pos[:, 0] - cx
+    dy = pos[:, 1] - cy
+    dz = pos[:, 2] - cz
+    dist = np.sqrt(dx * dx + dy * dy + dz * dz)
+    hit = dist < r
+    if not hit.any():
+        return
+    inv = 1.0 / np.maximum(dist[hit], 1e-6)
+    pos[hit, 0] = cx + dx[hit] * inv * r
+    pos[hit, 1] = cy[hit] + dy[hit] * inv * r
+    pos[hit, 2] = cz + dz[hit] * inv * r
+    prev[hit] = prev[hit] * (1.0 - fric) + pos[hit] * fric
+
+
+def _collide_body(pos, prev, t, vanish_t, floor_y, emerge_t=None):
+    """5.2-stud Booth fighter silhouette collider with +0.35 stud clearance (head + shoulders + arms + torso + legs),
+    so ZERO cloth vertices penetrate the actor mesh, smoothly flattening at vanish_t or rising at emerge_t."""
     scale_y = 1.0
+    if emerge_t is not None:
+        if t < emerge_t:
+            return
+        u = min(1.0, (t - emerge_t) / 0.85)
+        scale_y = u * u * (3.0 - 2.0 * u)
+        if scale_y <= 0.03:
+            return
+        base = 0.0 if floor_y is None else floor_y
+        # Single unified smooth rising dome slightly offset to (+0.35, +0.20) so the entire silk sheet glides
+        # smoothly off the (-x, -z) flank around the actor's core (r < 0.55) with ZERO opposing push or stretch!
+        cx, cz = 0.35, 0.20
+        rx = 1.48 * (0.55 + 0.45 * scale_y)
+        rz = 1.38 * (0.55 + 0.45 * scale_y)
+        ry = 4.95 * scale_y
+        cy = base + 0.10
+        xn = (pos[:, 0] - cx) / rx
+        yn = np.maximum(pos[:, 1] - cy, 0.0) / max(ry, 0.35)
+        zn = (pos[:, 2] - cz) / rz
+        d = np.sqrt(xn * xn + yn * yn + zn * zn)
+        hit = (d < 1.0) & (pos[:, 1] > base + 0.30)
+        if hit.any():
+            idx = np.nonzero(hit)[0]
+            nx = xn[idx] / rx
+            ny = np.maximum(yn[idx], 0.18) / max(ry, 0.5)
+            nz = zn[idx] / rz
+            nlen = np.sqrt(nx * nx + ny * ny + nz * nz) + 1e-6
+            step = np.minimum((1.0 - d[idx]) * 0.35, 0.030) * scale_y
+            dx_e = (nx / nlen) * step
+            dy_e = (ny / nlen) * step
+            dz_e = (nz / nlen) * step
+            pos[idx, 0] += dx_e
+            pos[idx, 1] += dy_e
+            pos[idx, 2] += dz_e
+            prev[idx, 0] += dx_e
+            prev[idx, 1] += dy_e
+            prev[idx, 2] += dz_e
+        return
     if vanish_t is not None:
         if t >= vanish_t + 0.24:
             return
         if t > vanish_t:
             u = (t - vanish_t) / 0.24
-            scale_y = max(0.0, 1.0 - u * u * (3.0 - 2.0 * u))
+            scale_y *= max(0.0, 1.0 - u * u * (3.0 - 2.0 * u))
     if scale_y <= 0.03:
         return
     base = 0.0 if floor_y is None else floor_y
     r_s = 0.35 + 0.65 * scale_y
-    # Legs, torso, shoulders, and head matching the 5.2-stud Booth silhouette
-    _push_capsule_y(pos, prev, base + 0.2 * scale_y, base + 1.3 * scale_y, 0.80 * r_s, fric=0.45)
-    _push_capsule_y(pos, prev, base + 1.3 * scale_y, base + 3.85 * scale_y, 1.02 * r_s, fric=0.55)
-    _push_sphere(pos, prev, -0.82 * r_s, base + 3.68 * scale_y, 0.0, 0.56 * r_s, fric=0.55)
-    _push_sphere(pos, prev, 0.82 * r_s, base + 3.68 * scale_y, 0.0, 0.56 * r_s, fric=0.55)
-    _push_sphere(pos, prev, 0.0, base + 4.72 * scale_y, 0.0, 0.72 * r_s, fric=0.60)
+    # Enlarged +0.35-stud clearance envelope covering legs, torso, shoulders, hanging arms, and head
+    _push_capsule_y(pos, prev, base + 0.20 * scale_y, base + 1.40 * scale_y, 1.18 * r_s, fric=0.45)
+    _push_capsule_y(pos, prev, base + 1.35 * scale_y, base + 4.05 * scale_y, 1.42 * r_s, fric=0.55)
+    _push_capsule_at(pos, prev, -1.18 * r_s, 0.0, base + 1.75 * scale_y, base + 3.65 * scale_y, 0.72 * r_s, fric=0.55)
+    _push_capsule_at(pos, prev, 1.18 * r_s, 0.0, base + 1.75 * scale_y, base + 3.65 * scale_y, 0.72 * r_s, fric=0.55)
+    _push_sphere(pos, prev, -1.02 * r_s, base + 3.78 * scale_y, 0.0, 0.92 * r_s, fric=0.55)
+    _push_sphere(pos, prev, 1.02 * r_s, base + 3.78 * scale_y, 0.0, 0.92 * r_s, fric=0.55)
+    _push_sphere(pos, prev, 0.0, base + 4.82 * scale_y, 0.0, 1.08 * r_s, fric=0.60)
 
 
 def simulate(a):
@@ -191,47 +247,62 @@ def simulate(a):
     floor_y = a.get("floor")
     collide = a.get("collide", "none")
     vanish_t = a.get("body_vanish")
+    emerge_t = a.get("body_emerge")
     release_t = a.get("release")
     peel_t = a.get("peel")
-    # Leading edge indices for --peel (row 0 = front/top edge lifted smoothly off the ground/fighter)
-    peel_idx = np.array([i for i in range(cols + 1)], dtype=int) if peel_t is not None else None
-    peel_home = pos[peel_idx].copy() if peel_idx is not None else None
+    # Single leading corner index for --peel: sweeps diagonally upward in an arc so the entire sheet
+    # billows, twists into an S-curve wave, and trails naturally under gravity + crosswind (zero flat mattress!)
+    peel_idx = np.array([0], dtype=int) if peel_t is not None else None
+    peel_home = None
     released = False
 
     def frame():
-        nonlocal pos, prev, t, released
+        nonlocal pos, prev, t, released, peel_home
         for _ in range(sub):
             if release_t is not None and not released and t >= release_t:
                 weight[:] = 1.0
                 pins[:] = False
                 released = True
+            if peel_idx is not None and peel_home is None and t >= peel_t:
+                peel_home = pos[peel_idx].copy()
             vel = (pos - prev) / dt
             n = normals(pos, cols, rows)
             w_vec = air(pos, t, wind, a["gust"], a["seed"], period)
             if a.get("bend", 0.25) < 0.2:
-                # Subtle higher-harmonic silk flutter across the fabric
-                rip = 0.25 * max(float(np.linalg.norm(wind)), 2.0)
+                # Organic S-curve silk flutter wave across the fabric
+                rip = 0.45 * max(float(np.linalg.norm(wind)), 3.0)
                 w_vec = w_vec.copy()
-                w_vec[:, 1] += rip * 0.25 * np.sin(8.5 * t + 2.4 * pos[:, 0] - 1.9 * pos[:, 2] + a["seed"])
+                w_vec[:, 1] += rip * 0.40 * np.sin(7.5 * t + 1.9 * pos[:, 0] - 1.7 * pos[:, 2] + a["seed"])
+                if peel_idx is not None and t >= peel_t:
+                    # Lush 3D aerodynamic S-billow + rising dome thermal on the (-x, -z) peel flank
+                    diag = (pos[:, 0] - pos[:, 2]) * 0.85
+                    r2_puff = ((pos[:, 0] + 1.5) ** 2 + (pos[:, 2] + 1.0) ** 2) / 6.5
+                    puff = np.exp(-r2_puff) * min(1.0, (t - peel_t) / 0.20)
+                    w_vec[:, 0] += 24.0 * np.cos(5.2 * t - diag + a["seed"]) - 18.0 * puff
+                    w_vec[:, 1] += 14.0 * np.sin(4.6 * t + diag * 1.1) + 78.0 * puff
+                    w_vec[:, 2] += 24.0 * np.sin(5.6 * t - diag + a["seed"] * 0.7) + 16.0 * puff
             push = ((w_vec - vel) * n).sum(-1, keepdims=True) * n * a["drag"]
             new = pbd.step(pos, prev, g[None, :] + push, dt, a["damp"])
             if pins.any():
                 new[pins] = home
-            if peel_idx is not None and t >= peel_t:
-                # Lift leading edge smoothly as a rigid-length bar with subtle diagonal tilt so edge links never stretch
-                u_p = np.clip((t - peel_t) / 1.15, 0.0, 1.0)
-                ease = u_p * u_p * (3.0 - 2.0 * u_p)
-                tilt = np.linspace(0.0, 0.35, cols + 1) * ease  # subtle diagonal lead without stretching edge length
-                lift_h = max(h, 6.5) * 1.05
-                new[peel_idx, 0] = peel_home[:, 0] + ease * 1.4
-                new[peel_idx, 1] = peel_home[:, 1] + ease * lift_h + tilt * 1.4
-                new[peel_idx, 2] = peel_home[:, 2] - ease * (h * 0.55)
+            if peel_idx is not None and peel_home is not None and t >= peel_t:
+                # Sweep leading corner (0,0) upward & around the actor's left flank (-x) in a coiled 3D S-whip arc
+                # so the entire silk sheet clears the actor's torso/head cleanly while billowing in 3D!
+                u_p = min(1.0, (t - peel_t) / 1.48)
+                ease = 1.0 - (1.0 - u_p) ** 1.75
+                lift_h = max(h, 6.2)
+                swirl_x = -1.9 * math.sin(u_p * math.pi) - 0.5 * ease
+                swirl_z = 2.4 * math.sin(u_p * math.pi * 0.85) + 2.0 * ease
+                new[peel_idx, 0] = peel_home[:, 0] + swirl_x
+                new[peel_idx, 1] = peel_home[:, 1] + ease * lift_h
+                new[peel_idx, 2] = peel_home[:, 2] + swirl_z
                 weight[peel_idx] = 0.0
-            # Interleave PBD constraint solves with body/floor collider projection so links never over-stretch
+            # Interleave 4 PBD constraint solves with body/floor collider projection so links never over-stretch
+            # AND zero vertices penetrate the actor body
             cur = new
             if collide == "body" or floor_y is not None:
                 n_outer = 4
-                sub_iters = max(3, ITERS // n_outer)
+                sub_iters = max(4, ITERS // n_outer + 1)
                 for _ in range(n_outer):
                     cur = pbd.solve(cur, weight, sets, sub_iters)
                     if pins.any():
@@ -239,7 +310,7 @@ def simulate(a):
                     if peel_idx is not None and t >= peel_t:
                         cur[peel_idx] = new[peel_idx]
                     if collide == "body":
-                        _collide_body(cur, prev, t, vanish_t, floor_y)
+                        _collide_body(cur, pos if emerge_t is not None else prev, t, vanish_t, floor_y, emerge_t=emerge_t)
                     if floor_y is not None:
                         below = cur[:, 1] < floor_y
                         if below.any():
@@ -247,11 +318,14 @@ def simulate(a):
                             prev[below, 0] = prev[below, 0] * 0.35 + cur[below, 0] * 0.65
                             prev[below, 2] = prev[below, 2] * 0.35 + cur[below, 2] * 0.65
                             prev[below, 1] = np.maximum(prev[below, 1], floor_y)
-                cur = pbd.solve(cur, weight, sets, 4)
+                # Final link polish + strict zero-puncture collider projection
+                cur = pbd.solve(cur, weight, sets, 3)
                 if pins.any():
                     cur[pins] = home
                 if peel_idx is not None and t >= peel_t:
                     cur[peel_idx] = new[peel_idx]
+                if collide == "body":
+                    _collide_body(cur, pos if emerge_t is not None else prev, t, vanish_t, floor_y, emerge_t=emerge_t)
                 if floor_y is not None:
                     cur[:, 1] = np.maximum(cur[:, 1], floor_y)
                 prev, pos = pos, cur
@@ -424,6 +498,8 @@ def arguments(o):
         a["collide"] = o["--collide"]
     if o.get("--body-vanish", "") not in ("", None):
         a["body_vanish"] = num("--body-vanish", 0, 10)
+    if o.get("--body-emerge", "") not in ("", None):
+        a["body_emerge"] = num("--body-emerge", 0, 10)
     if o.get("--release", "") not in ("", None):
         a["release"] = num("--release", 0, 10)
     if o.get("--peel", "") not in ("", None):
@@ -447,7 +523,7 @@ def main(argv):
     usage = "lune run kit vfx cloth <name> [--size 6,4] [--pin top|left|corners|none] [--wind 0,0,14] [--gust 0.5] [--floor y] [--collide body] [--body-vanish s] [--peel s] [--bend 0.25] [--loop]"
     o = {"--size": "6,4", "--pin": "top", "--wind": "0,0,14", "--gust": "0.5", "--gravity": "30", "--start": "hang", "--frames": "48", "--fps": "24",
          "--cols": "16", "--rows": "10", "--seed": "1", "--drag": "0.6", "--damp": "0.6", "--bend": "", "--height": "", "--floor": "", "--collide": "none",
-         "--body-vanish": "", "--release": "", "--peel": "", "--out-dir": OUT, "--look-dir": LOOK, "--loop": False}
+         "--body-vanish": "", "--body-emerge": "", "--release": "", "--peel": "", "--out-dir": OUT, "--look-dir": LOOK, "--loop": False}
     names, i = [], 0
     while i < len(argv):
         if argv[i] == "--loop":

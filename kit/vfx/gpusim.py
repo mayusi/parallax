@@ -264,6 +264,7 @@ def simulate(spec, keep):
     smooth_turb = bool(p.get("smooth_turb", False))
     laminar_z = float(p.get("laminar_z", 0.0))
     wander = float(p.get("wander", 0.0))
+    karman = float(p.get("karman", 0.0))
     if laminar_z > 0.0:
         zf = zz / max(float(Z - 1), 1.0)
         lt = torch.clamp((zf - 0.55 * laminar_z) / max(0.8 * laminar_z, 1e-4), 0.0, 1.0)
@@ -369,6 +370,17 @@ def simulate(spec, keep):
             dm = torch.clamp(dens * 2.0, 0, 1)
             ux = ux + wander * dm * torch.sin(step * 0.08 + zz * (2.0 * math.pi / max(Z * 0.55, 1.0))) * 0.14
             uy = uy + wander * dm * torch.cos(step * 0.065 + zz * (2.0 * math.pi / max(Z * 0.65, 1.0))) * 0.11
+        if karman > 0:
+            # Coherent Karman S-wave vortex shedding + steady convective updraft for tall unbroken silk incense ribbons
+            zf = zz / max(float(Z - 1), 1.0)
+            kt = torch.clamp((zf - max(laminar_z * 0.55, 0.10)) / 0.28, 0.0, 1.0)
+            k_env = kt * kt * (3.0 - 2.0 * kt)
+            dm = torch.clamp(dens * 2.5, 0, 1) * k_env
+            wave_phase = step * 0.14 - zf * (3.8 * math.pi)
+            ux = ux + karman * dm * torch.sin(wave_phase) * 0.62
+            uy = uy + karman * dm * torch.cos(wave_phase * 0.85 + 0.6) * 0.44
+            # Steady thermal plume updraft lifts smoke smoothly out the top before sheet_start (no cotton-ball starting cap)
+            uz = uz + karman * torch.clamp(dens * 2.0, 0, 1) * 0.18
         if fire:  # fuel burns: heat and smoke where it is, it shrinks
             burn = torch.clamp(fuel, 0, 1) * 0.12
             temp = temp + burn * 2.5

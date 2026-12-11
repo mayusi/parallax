@@ -15,7 +15,7 @@
   "curve": 1.0,
   "seed": 7,
   "mask": "silhouette",
-  "dot": 3
+  "dot": 2
  },
  "post": {
   "alpha": "coverage",

@@ -39,6 +39,7 @@ local VfxStageMath = require("./VfxStageMath")
 local StageDebris = require("./vfx/StageDebris")
 local StageHelpers = require("./vfx/StageHelpers")
 local StageImpact = require("./vfx/StageImpact")
+local StageMesh = require("./vfx/StageMesh")
 local StagePools = require("./vfx/StagePools")
 local StagePost = require("./vfx/StagePost")
 local StageSpriteBeam = require("./vfx/StageSpriteBeam")
@@ -1351,6 +1352,7 @@ function VfxStage.play(preset: any, where: CFrame, opts: any?): Stage
 							)
 						end
 					end
+					params = StageMesh.mergeFadeParams(el, params)
 					local b, why = VfxMesh.build(shape, params, el.wobble, el.erode, el.critical)
 					if b and self.finished then -- the stage ended while the mesh was being built (it yields)
 						b.destroy()
@@ -1493,6 +1495,11 @@ function VfxStage.play(preset: any, where: CFrame, opts: any?): Stage
 						end
 					end
 				end
+			end
+			if StageMesh.hasFade(el) then
+				local cam = Workspace.CurrentCamera
+				baseTransp =
+					StageMesh.applyMeshFade(mp, el, baseTransp, cf, if cam then cam.CFrame.Position else nil, built)
 			end
 			if mp:IsA("Part") and (mp :: Part).Shape == Enum.PartType.Cylinder then
 				size = Vector3.new(size.Y, size.X, size.Z)

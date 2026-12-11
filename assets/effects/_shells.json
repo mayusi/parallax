@@ -492,12 +492,12 @@
       "name": "rift_curtain_tear",
       "file": "build/shells/rift_curtain_tear.obj",
       "assetId": "",
-      "tris": 1152,
-      "verts": 333,
+      "tris": 1792,
+      "verts": 522,
       "native": [
-        1.6373,
-        2.52,
-        0.4273
+        1.3481,
+        2.4812,
+        0.4341
       ],
       "uvScrollAxis": "v",
       "doubleSided": true,
@@ -505,6 +505,60 @@
       "obj": "build/shells/rift_curtain_tear.obj",
       "glb": "build/shells/rift_curtain_tear.glb",
       "fbx": "build/shells/rift_curtain_tear.fbx"
+    },
+    "ornate_incense_censer": {
+      "name": "ornate_incense_censer",
+      "file": "build/shells/ornate_incense_censer.obj",
+      "assetId": "",
+      "tris": 4288,
+      "verts": 1225,
+      "native": [
+        1.5828,
+        0.9352,
+        1.3834
+      ],
+      "uvScrollAxis": "none",
+      "doubleSided": true,
+      "pivot": "base",
+      "obj": "build/shells/ornate_incense_censer.obj",
+      "glb": "build/shells/ornate_incense_censer.glb",
+      "fbx": "build/shells/ornate_incense_censer.fbx"
+    },
+    "spiral_torsion_ribbons": {
+      "name": "spiral_torsion_ribbons",
+      "file": "build/shells/spiral_torsion_ribbons.obj",
+      "assetId": "",
+      "tris": 3072,
+      "verts": 975,
+      "native": [
+        1.9786,
+        2.242,
+        2.1093
+      ],
+      "uvScrollAxis": "u",
+      "doubleSided": true,
+      "pivot": "base",
+      "obj": "build/shells/spiral_torsion_ribbons.obj",
+      "glb": "build/shells/spiral_torsion_ribbons.glb",
+      "fbx": "build/shells/spiral_torsion_ribbons.fbx"
+    },
+    "water_bore_crest": {
+      "name": "water_bore_crest",
+      "file": "build/shells/water_bore_crest.obj",
+      "assetId": "",
+      "tris": 2688,
+      "verts": 735,
+      "native": [
+        2.5599,
+        1.1156,
+        1.6649
+      ],
+      "uvScrollAxis": "u",
+      "doubleSided": true,
+      "pivot": "base",
+      "obj": "build/shells/water_bore_crest.obj",
+      "glb": "build/shells/water_bore_crest.glb",
+      "fbx": "build/shells/water_bore_crest.fbx"
     }
   }
 }

@@ -1049,30 +1049,179 @@ def _build_slash_smear_ribbon() -> ShellGeo:
 
 
 def _build_rift_curtain_tear() -> ShellGeo:
-    """Organic jagged vertical reality-tear aperture with 3D peeled-back curling lip margins."""
+    """Asymmetric vertical dimensional slash veil: two crescent-torn curtain halves parting around a slender central rift."""
     g = ShellGeo()
-    cols, rows = 36, 8
+    cols, rows = 8, 28
+    # Build two asymmetric crescent-torn halves (left=-1, right=+1) with ZERO oval eyeholes
+    for side, y_bias, w_scale, z_flip in ((-1.0, 0.04, 1.0, 1.0), (1.0, -0.04, 0.92, -0.85)):
+        def pos(
+            u: float,
+            v: float,
+            _side=side,
+            _yb=y_bias,
+            _ws=w_scale,
+            _zf=z_flip,
+        ) -> tuple[float, float, float]:
+            # v runs bottom tip (0) -> top tip (1); u runs inner razor rift edge (0) -> outer tattered curtain wing (1)
+            t = v * 2.0 - 1.0  # -1..1
+            # Smooth crescent vertical envelope tapering sharply at top & bottom (non-zero floor -> 0 deg tris)
+            env = max(0.015, math.sin(math.pi * v) ** 0.78)
+            # Slender S-curved central rift line (leaves clean luminous dimensional slit between halves)
+            slit_curve = 0.045 * math.sin(v * math.pi * 1.65) + 0.025 * (t * t - 0.5)
+            inner_x = slit_curve + _side * (0.028 + 0.065 * env)
+            # Torn irregular outer curtain wing width (sharp jagged tears along outer edge u=1)
+            jag = 1.0 + 0.22 * math.sin(v * 15.0 + _side * 0.7) + 0.12 * math.cos(v * 23.0 - _side * 0.4)
+            wing_w = (0.58 * _ws * env) * (0.30 + 0.70 * (u ** 0.85)) * (1.0 - 0.15 + 0.15 * jag * u)
+            px = inner_x + _side * wing_w * u
+            py = (t * 1.24 + _yb * env) * (0.97 + 0.03 * math.sin(u * math.pi))
+            # 3D peeled-back crescent fold: curls forward slightly at the slit lip, sweeps backward into depth
+            pz = _zf * (0.14 * math.sin(u * math.pi * 0.82) - 0.28 * (u ** 1.55)) * env + 0.05 * math.sin(v * 9.0 + _side) * u
+            return (px, py, pz)
+
+        def uv(u: float, v: float) -> tuple[float, float]:
+            return (u, v)
+
+        g.add_grid(cols, rows, pos, uv)
+    return g
+
+
+def _build_ornate_incense_censer() -> ShellGeo:
+    """Sculpted 48-segment bronze temple tripod incense brazier: fluted lotus bowl, beaded rim, recessed ember bed,
+    3 S-curved tripod legs, and 2 arched temple side handles, grounded at y=0."""
+    g = ShellGeo()
+
+    # 1. Main fluted lotus bowl + rolled beaded rim + recessed inner ember bed (48 radial x 18 profile rings)
+    # Profile control points (radius, y, flute_weight) from bottom belly -> rim -> inner ember floor
+    profile = [
+        (0.05, 0.27, 0.00),
+        (0.28, 0.28, 0.15),
+        (0.48, 0.34, 0.55),
+        (0.62, 0.44, 0.95),
+        (0.66, 0.55, 1.00),
+        (0.60, 0.65, 0.75),
+        (0.51, 0.73, 0.25),  # pinched temple neck
+        (0.57, 0.79, 0.10),  # flared collar
+        (0.64, 0.84, 0.05),  # rolled beaded lip outer
+        (0.62, 0.88, 0.00),  # lip crest
+        (0.55, 0.87, 0.00),  # lip inner roll
+        (0.48, 0.80, 0.00),  # inner wall drop
+        (0.44, 0.66, 0.00),  # inner ember recess wall
+        (0.36, 0.58, 0.00),  # inner ember bed rim
+        (0.18, 0.56, 0.00),  # inner ember bed mid
+        (0.04, 0.55, 0.00),  # inner center aperture (non-zero -> 0 deg tris)
+    ]
+    n_p = len(profile) - 1
+
+    def bowl_pos(u: float, v: float) -> tuple[float, float, float]:
+        ang = u * TAU
+        s = v * n_p
+        idx = min(int(s), n_p - 1)
+        f = s - idx
+        r0, y0, fw0 = profile[idx]
+        r1, y1, fw1 = profile[idx + 1]
+        r = r0 + (r1 - r0) * f
+        y = y0 + (y1 - y0) * f
+        fw = fw0 + (fw1 - fw0) * f
+        # 12 sculptural lotus petal flutes around the bronze belly
+        flute = 1.0 + 0.048 * fw * math.cos(12.0 * ang)
+        return (math.cos(ang) * r * flute, y, math.sin(ang) * r * flute)
+
+    g.add_grid(48, n_p, bowl_pos)
+
+    # 2. Three S-curved bronze tripod legs planted cleanly at y=0
+    for k in range(3):
+        leg_ang = k * (TAU / 3.0) + math.pi / 6.0
+        ca, sa = math.cos(leg_ang), math.sin(leg_ang)
+        tx, tz = -sa, ca
+
+        def leg_pos(u: float, v: float, _ca=ca, _sa=sa, _tx=tx, _tz=tz) -> tuple[float, float, float]:
+            # v=0 foot on ground (y=0) -> v=1 hip joining bowl belly (y=0.40)
+            y = 0.0 + 0.40 * v
+            # S-curve radial sweep: flared foot (0.52) -> graceful inward ankle (0.43) -> hip (0.46)
+            rc = 0.52 - 0.09 * math.sin(v * math.pi * 0.9) - 0.05 * v
+            rad = 0.058 + 0.022 * (1.0 - v) ** 1.6 + 0.028 * (v ** 1.8)
+            th = u * TAU
+            dr = math.cos(th) * rad
+            dt = math.sin(th) * rad
+            return (_ca * (rc + dr) + _tx * dt, y, _sa * (rc + dr) + _tz * dt)
+
+        g.add_grid(8, 8, leg_pos)
+
+    # 3. Two arched bronze temple ear handles at +/-X
+    for side in (-1.0, 1.0):
+        def handle_pos(u: float, v: float, _s=side) -> tuple[float, float, float]:
+            # v runs lower shoulder attach (0) -> upper rim arch (1)
+            arch_ang = v * math.pi
+            cx = _s * (0.58 + 0.17 * math.sin(arch_ang))
+            cy = 0.62 + 0.28 * v + 0.10 * math.sin(arch_ang)
+            rad = 0.036 * (0.85 + 0.30 * math.sin(arch_ang))
+            th = u * TAU
+            # Tube around arch tangent (approximated cleanly in XY + Z)
+            nx = _s * math.sin(arch_ang)
+            ny = math.cos(arch_ang)
+            return (cx + nx * math.cos(th) * rad, cy + ny * math.cos(th) * rad, math.sin(th) * rad)
+
+        g.add_grid(8, 10, handle_pos)
+
+    return g
+
+
+def _build_spiral_torsion_ribbons() -> ShellGeo:
+    """Smooth 64-segment intertwined 3-strand golden-ratio helical ribbon mesh clearing a 5.2-stud actor."""
+    g = ShellGeo()
+    phi = 1.618033988749895
+    strands = (
+        (0.0, 1.00, 2.25, 0.145, 0.00),
+        (TAU / 3.0, 0.85, 2.55, 0.125, 0.06),
+        (2.0 * TAU / 3.0, 0.72, 2.85, 0.105, 0.12),
+    )
+    for phase, r_scale, turns, max_w, y_off in strands:
+        def pos(
+            u: float,
+            v: float,
+            _ph=phase,
+            _rs=r_scale,
+            _turns=turns,
+            _mw=max_w,
+            _yo=y_off,
+        ) -> tuple[float, float, float]:
+            # u runs base (0) -> apex (1) along 64 segments; v runs ribbon width (0..1)
+            ang = u * _turns * TAU + _ph
+            # Wide Fibonacci envelope clearing a 5.2-stud actor cleanly (non-overlapping radii -> zero z-fighting!)
+            r_base = (0.72 + 0.42 * (u ** 1.15) + 0.10 * math.sin(u * math.pi * 2.0)) * _rs
+            taper = max(0.016, math.sin(math.pi * (u ** 0.82)) ** 0.70)
+            s = (v - 0.5) * 2.0  # -1..1
+            # Clean beveled V-ridge cross-section so helical strands catch crisp specular highlights
+            bevel_r = (1.0 - abs(s)) * 0.048 * taper
+            half_y = s * (_mw * 0.5) * taper
+            py = max(0.0, _yo + 0.08 + u * 2.12 + half_y)
+            rr = r_base + bevel_r
+            return (math.cos(ang) * rr, py, math.sin(ang) * rr)
+
+        g.add_grid(64, 4, pos)
+    return g
+
+
+def _build_water_bore_crest() -> ShellGeo:
+    """Sculpted 48-segment curling breaking wave crest shell: concave barrel face + rolled foam lip."""
+    g = ShellGeo()
+    cols, rows = 48, 14
+    arc_rad = math.radians(215.0)
 
     def pos(u: float, v: float) -> tuple[float, float, float]:
-        # u wraps around the vertical eye-slit perimeter; v runs inner slit lip (0) -> peeled-back outer curtain (1)
-        ang = u * TAU
-        ca, sa = math.cos(ang), math.sin(ang)
-        # Jagged organic space-crack perimeter teeth
-        jag = 1.0 + 0.14 * math.sin(9.0 * ang + 0.5) + 0.09 * math.cos(15.0 * ang - 0.3)
-        # Vertical almond/eye-slit base shape (narrow in X, tall in Y)
-        sx = (abs(ca) ** 1.35) * (1.0 if ca >= 0 else -1.0)
-        sy = (abs(sa) ** 0.82) * (1.0 if sa >= 0 else -1.0)
-        # Inner aperture radius -> outer jagged peeled curtain margin (strictly non-zero inner slit)
-        r_x = (0.14 + 0.56 * (v ** 0.88)) * jag
-        r_y = (0.48 + 0.78 * (v ** 0.82)) * (0.94 + 0.06 * jag)
-        # 3D peeled-back lip curvature: pinches forward near inner slit, peels backward asymmetrically outward
-        peel_z = 0.22 * math.sin(v * math.pi * 0.85) - 0.32 * (v ** 1.7) + 0.06 * math.sin(5.0 * ang + 0.8) * v
-        return (sx * r_x, sy * r_y, peel_z)
+        # u sweeps along the 215-deg surging crescent front; v runs grounded foot (0) -> concave barrel -> curled lip (1)
+        ang = (u - 0.5) * arc_rad
+        flank = max(0.018, math.sin(math.pi * u) ** 0.55)
+        crest_undul = 1.0 + 0.075 * math.sin(u * 7.0 * math.pi) * (v ** 1.2)
+        # Concave sweeping wave curl profile: rises steeply from grounded apron, curls forward into overhanging lip
+        curl_th = v * math.pi * 1.12
+        # Vertical height rises from y=0 to crest peak at v~0.72 then hooks slightly downward into curling lip
+        y = max(0.0, (math.sin(min(curl_th, math.pi * 0.96)) * 1.05 + 0.16 * (v ** 0.8)) * flank * crest_undul)
+        # Radial barrel: outer grounded base (1.28) scoops inward into concave barrel and hooks forward at lip
+        r_barrel = 1.28 - 0.42 * (1.0 - math.cos(curl_th * 0.88)) * flank + 0.12 * (v ** 2.2) * math.sin(curl_th) * flank
+        return (math.sin(ang) * r_barrel, y, -math.cos(ang) * r_barrel)
 
-    def uv(u: float, v: float) -> tuple[float, float]:
-        return (u, v)
-
-    g.add_grid(cols, rows, pos, uv)
+    g.add_grid(cols, rows, pos)
     return g
 
 
@@ -1105,6 +1254,9 @@ SHELL_DEFS: dict[str, dict[str, Any]] = {
     "flame_lick_crown": {"builder": _build_flame_lick_crown, "pivot": "base", "uvScrollAxis": "v"},
     "slash_smear_ribbon": {"builder": _build_slash_smear_ribbon, "pivot": "center", "uvScrollAxis": "u"},
     "rift_curtain_tear": {"builder": _build_rift_curtain_tear, "pivot": "center", "uvScrollAxis": "v"},
+    "ornate_incense_censer": {"builder": _build_ornate_incense_censer, "pivot": "base", "uvScrollAxis": "none"},
+    "spiral_torsion_ribbons": {"builder": _build_spiral_torsion_ribbons, "pivot": "base", "uvScrollAxis": "u"},
+    "water_bore_crest": {"builder": _build_water_bore_crest, "pivot": "base", "uvScrollAxis": "u"},
 }
 
 

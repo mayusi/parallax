@@ -139,21 +139,41 @@ def make_mask(n, mask, seed=7):
         dist = dist_x + 0.38 * nz + 0.16 * nz_hi
         m = (1.0 - smoothstep(0.55, 1.15, dist)) * vert_env
     elif mask == "silhouette":
-        # Standing hooded/cloaked humanoid phantom silhouette (head + sloped shoulders + flowing wispy cloak)
-        # Head ellipse centered at (0.5, 0.21)
-        head_d = np.sqrt((dx / 0.105) ** 2 + ((v - 0.205) / 0.095) ** 2)
-        head = 1.0 - smoothstep(0.75, 1.08, head_d + 0.08 * nz)
-        # Cloak & torso from shoulders (v=0.28) down to wispy hem (v=0.88)
-        t_body = np.clip((v - 0.27) / 0.62, 0.0, 1.0)
-        # Shoulders widen smoothly then flare gently into a draped phantom cloak hem
-        body_w = 0.13 + 0.14 * np.sin(np.minimum(t_body * 1.7, 1.0) * math.pi * 0.5) + 0.06 * (t_body ** 1.4)
-        sway = 0.025 * np.sin(t_body * math.pi * 1.8)
-        body_x = np.abs(dx - sway) / body_w
-        # Wispy frayed hem breakup at bottom (v > 0.74)
-        hem_cut = 0.89 + 0.055 * nz + 0.03 * np.sin(dx * 28.0 + 0.5)
-        body_v = smoothstep(0.25, 0.32, v) * (1.0 - smoothstep(hem_cut - 0.10, hem_cut, v))
-        body = (1.0 - smoothstep(0.68, 1.12, body_x + 0.18 * nz + 0.08 * nz_hi)) * body_v
-        m = np.maximum(head, body)
+        # Accurate standing 5.2-stud humanoid actor silhouette (head cleanly inside top 3%-18%, athletic torso/arms, tapered legs)
+        # Subtle edge jitter keeps it organic without ballooning
+        ej = 0.010 * nz + 0.005 * nz_hi
+        # Head oval centered at v=0.105 (cleanly inside top 3%-18% of quad)
+        head_d = np.sqrt((dx / 0.068) ** 2 + ((v - 0.105) / 0.072) ** 2)
+        head = 1.0 - smoothstep(0.86, 1.06, head_d + 0.12 * ej)
+        # Neck bridging v=0.16..0.21
+        neck_x = np.abs(dx) / 0.032
+        neck = (1.0 - smoothstep(0.75, 1.10, neck_x)) * smoothstep(0.155, 0.175, v) * (1.0 - smoothstep(0.205, 0.225, v))
+        # Shoulders & tapered athletic torso (v=0.20..0.54)
+        t_torso = np.clip((v - 0.205) / 0.335, 0.0, 1.0)
+        # Smooth anatomical deltoid curve from neck into broad shoulders (~0.145), tapering to waist (0.092), slight hip flare (0.106)
+        shoulder_cap = np.sin(np.minimum(t_torso / 0.19, 1.0) * math.pi * 0.5) ** 0.85
+        torso_w = 0.032 + 0.112 * shoulder_cap - 0.048 * np.sin(np.clip((t_torso - 0.16) / 0.76, 0.0, 1.0) * math.pi) + 0.014 * (t_torso ** 2)
+        torso_x = np.abs(dx) / np.maximum(torso_w, 0.02)
+        torso_v = smoothstep(0.195, 0.220, v) * (1.0 - smoothstep(0.515, 0.555, v))
+        torso = (1.0 - smoothstep(0.85, 1.06, torso_x + ej * 1.4)) * torso_v
+        # Rounded deltoid caps + tucked standing arms along torso sides (v=0.24..0.55)
+        deltoid_d = np.sqrt(((np.abs(dx) - 0.122) / 0.036) ** 2 + ((v - 0.258) / 0.036) ** 2)
+        deltoids = 1.0 - smoothstep(0.84, 1.08, deltoid_d + ej * 1.2)
+        t_arm = np.clip((v - 0.255) / 0.295, 0.0, 1.0)
+        arm_cx = 0.130 + 0.018 * np.sin(t_arm * math.pi * 0.85)
+        arm_r = 0.029 - 0.008 * t_arm
+        arm_dx = np.abs(np.abs(dx) - arm_cx) / np.maximum(arm_r, 0.012)
+        arm_v = smoothstep(0.250, 0.278, v) * (1.0 - smoothstep(0.515, 0.555, v))
+        arms = np.maximum(deltoids, (1.0 - smoothstep(0.82, 1.08, arm_dx + ej * 1.2)) * arm_v)
+        # Pelvis & two slightly-parted tapered legs (v=0.50..0.94)
+        t_leg = np.clip((v - 0.52) / 0.42, 0.0, 1.0)
+        leg_cx = 0.048 + 0.024 * t_leg
+        leg_r = 0.049 - 0.020 * (t_leg ** 0.85)
+        leg_dx = np.abs(np.abs(dx) - leg_cx) / np.maximum(leg_r, 0.016)
+        leg_v = smoothstep(0.495, 0.535, v) * (1.0 - smoothstep(0.915, 0.955, v))
+        legs = (1.0 - smoothstep(0.85, 1.07, leg_dx + ej * 1.4)) * leg_v
+        # Combine cleanly into one crisp humanoid figure
+        m = np.maximum.reduce([head, neck, torso, arms, legs])
     else:
         m = np.ones((n, n), dtype=np.float64)
 

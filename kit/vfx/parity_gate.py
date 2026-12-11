@@ -69,7 +69,7 @@ def check_preset(preset: Any, spec: dict[str, Any] | None = None) -> dict[str, l
         "pure_slash", "spatial_fold", "mesh_aura", "liquid_water", "dissolve_stealth",
         "organic_strand", "curse_debuff", "optical_refraction", "environmental", "impact_explosion",
     ])
-    supported_actor_anims = set(spec.get("actor_anims") or ["sandwich_vanish", "spin_lock"])
+    supported_actor_anims = set(spec.get("actor_anims") or ["none", "sandwich_vanish", "spin_lock", "stealth_cloak", "flame_stance"])
     banned = spec.get("banned_features") or {}
     warn_rules = spec.get("parity_warnings") or {}
     pov_rules = spec.get("parity_safe_pov_keys") or {}
@@ -156,6 +156,9 @@ def check_preset(preset: Any, spec: dict[str, Any] | None = None) -> dict[str, l
                 problems.append(f"{label}: shell must be a non-empty string")
             _check_pov_key(el, label, "mesh", "edgeFade", 0.0, 1.0)
             _check_pov_key(el, label, "mesh", "povTilt", 0.0, 1.0)
+            _check_pov_key(el, label, "mesh", "tipFade", 0.0, 1.0)
+            _check_pov_key(el, label, "mesh", "rootFade", 0.0, 1.0)
+            _check_pov_key(el, label, "mesh", "fresnelFade", 0.0, 1.0)
         elif kind == "sprite":
             _check_pov_key(el, label, "sprite", "groundLift", 0.0, 64.0)
         elif kind == "debris":

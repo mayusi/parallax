@@ -114,6 +114,12 @@
     "grid": 1,
     "id": ""
   },
+  "ember_spark_soft": {
+    "fallback": "rbxasset://textures/particles/sparkles_main.dds",
+    "file": "build/textures/ember_spark_soft.png",
+    "grid": 1,
+    "id": ""
+  },
   "feather_energy_plume": {
     "fallback": "rbxasset://textures/particles/sparkles_main.dds",
     "file": "build/textures/feather_energy_plume.png",
@@ -885,6 +891,12 @@
   "water_caustic_disc": {
     "fallback": "rbxasset://textures/particles/sparkles_main.dds",
     "file": "build/textures/water_caustic_disc.png",
+    "grid": 1,
+    "id": ""
+  },
+  "water_foam_wisp": {
+    "fallback": "rbxasset://textures/particles/smoke_main.dds",
+    "file": "build/textures/water_foam_wisp.png",
     "grid": 1,
     "id": ""
   },

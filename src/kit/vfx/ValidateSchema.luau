@@ -132,7 +132,13 @@ ValidateSchema.VFX_CATEGORIES = {
 	environmental = true,
 	impact_explosion = true,
 }
-ValidateSchema.ACTOR_ANIMS = { sandwich_vanish = true, spin_lock = true }
+ValidateSchema.ACTOR_ANIMS = {
+	none = true,
+	sandwich_vanish = true,
+	spin_lock = true,
+	stealth_cloak = true,
+	flame_stance = true,
+}
 ValidateSchema.PARTICLES_ERROR = 1500
 ValidateSchema.PARTICLES_WARN = 800
 
@@ -525,7 +531,10 @@ function ValidateSchema.checkHeader(ctx: any, preset: any): (boolean, string, nu
 					type(preset.booth.actorAnim) ~= "string"
 					or not ValidateSchema.ACTOR_ANIMS[preset.booth.actorAnim]
 				then
-					err("booth.actorAnim", 'booth.actorAnim must be "sandwich_vanish" | "spin_lock"')
+					err(
+						"booth.actorAnim",
+						'booth.actorAnim must be "none" | "sandwich_vanish" | "spin_lock" | "stealth_cloak" | "flame_stance"'
+					)
 				end
 			end
 			if preset.booth.targetPos ~= nil and not isVec(preset.booth.targetPos) then
@@ -541,13 +550,13 @@ function ValidateSchema.checkHeader(ctx: any, preset: any): (boolean, string, nu
 					or #at ~= 4
 					or not (isNum(at[1]) and isNum(at[2]) and isNum(at[3]) and isNum(at[4]))
 					or at[1] < 0
-					or at[1] > at[2]
+					or at[1] >= at[2]
 					or at[2] > at[3]
-					or at[3] > at[4]
+					or at[3] >= at[4]
 				then
 					err(
 						"booth.animTimes",
-						"booth.animTimes must be [flattenStart, flattenEnd, emergeStart, emergeEnd] (4 non-decreasing numbers >= 0)"
+						"booth.animTimes must be [flattenStart, flattenEnd, emergeStart, emergeEnd] (0 <= t0 < t1 <= t2 < t3)"
 					)
 				end
 			end

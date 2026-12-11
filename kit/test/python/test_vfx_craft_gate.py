@@ -362,5 +362,320 @@ class TestCraftGateDetectors(unittest.TestCase):
             shutil.rmtree(tmp, ignore_errors=True)
 
 
+def _make_cloth_grid(
+    mode: str,
+    n_frames: int = 12,
+    cols: int = 8,
+    rows: int = 8,
+    puncture: bool = False,
+) -> dict:
+    """Create deterministic unit-normalized synthetic cloth seq frames for testing."""
+    frames = []
+    xs = np.linspace(-0.45, 0.45, cols + 1)
+    vs = np.linspace(0.0, 1.0, rows + 1)
+    for fi in range(n_frames):
+        pts = []
+        phase = fi * 0.35
+        for v in vs:
+            for x in xs:
+                if mode == "flat_vertical":
+                    y = 0.08 + 0.56 * v
+                    z = 0.002 * np.sin(x * 3.0 + phase)  # nearly planar stiff card
+                elif mode == "curved_vertical":
+                    y = 0.08 + 0.56 * v
+                    # Deep 3D C-billow + wave fold across X and V (guaranteed planarity > 0.08 on every frame)
+                    z = 0.28 * np.cos(x * np.pi / 0.45) + 0.14 * np.sin(v * np.pi * 2.0 + phase)
+                elif mode == "floor_collapse":
+                    y = 0.01 + 0.025 * v  # height = 0.025 * 9 = 0.225 studs (< 0.8)
+                    z = (v - 0.5) * 0.9
+                elif mode == "drape":
+                    # Centered at (0, 0) scaled by 9.0 -> torso y in [1.2, 4.8] => unit y in [0.13, 0.53]
+                    theta = (x / 0.45) * np.pi
+                    r_unit = 0.02 if (puncture and 0.2 <= v <= 0.6 and abs(x) < 0.15) else (0.14 + 0.03 * np.sin(3.0 * theta + phase))
+                    y = 0.12 + 0.48 * v
+                    px = r_unit * np.cos(theta)
+                    pz = r_unit * np.sin(theta)
+                    pts.extend([float(px), float(y), float(pz)])
+                    continue
+                else:
+                    raise ValueError(mode)
+                pts.extend([float(x), float(y), float(z)])
+        frames.append(pts)
+    return {
+        "recipe": "cloth",
+        "args": {"size": [9.0, 9.0], "fps": 24, "collide": "body" if mode == "drape" else "none"},
+        "cols": cols,
+        "rows": rows,
+        "frames": frames,
+    }
+
+
+class TestCraftGateV2GeometryAndPalette(unittest.TestCase):
+    def test_seq_flatness_catches_rigid_card_and_allows_curved_and_floor_collapse(self):
+        seqs = {
+            "cloth_peel_flat": _make_cloth_grid("flat_vertical"),
+            "cloth_peel_curved": _make_cloth_grid("curved_vertical"),
+            "cloth_floor_rest": _make_cloth_grid("floor_collapse"),
+        }
+        loader = lambda name: seqs.get(name)
+
+        def _preset(seq_name: str) -> dict:
+            return {
+                "version": 3,
+                "duration": 2.0,
+                "layers": [
+                    {
+                        "name": "silk_layer",
+                        "kind": "mesh",
+                        "shape": "seq",
+                        "scale": 9.0,
+                        "params": {"seq": seq_name, "fps": 24},
+                    }
+                ],
+            }
+
+        ok_bad, probs_bad, info_bad = craft_gate.check_seq_flatness(_preset("cloth_peel_flat"), seq_loader=loader)
+        self.assertFalse(ok_bad, info_bad)
+        self.assertTrue(probs_bad)
+        self.assertGreaterEqual(info_bad["max_flat_vertical_frac"], 0.25)
+
+        ok_good, probs_good, info_good = craft_gate.check_seq_flatness(_preset("cloth_peel_curved"), seq_loader=loader)
+        self.assertTrue(ok_good, (probs_good, info_good))
+        self.assertEqual(probs_good, [])
+
+        ok_floor, probs_floor, info_floor = craft_gate.check_seq_flatness(_preset("cloth_floor_rest"), seq_loader=loader)
+        self.assertTrue(ok_floor, (probs_floor, info_floor))
+        self.assertEqual(info_floor["details"][0]["vertical_frames"], 0)
+        self.assertGreater(info_floor["details"][0]["floor_collapse_frames"], 0)
+
+    def test_mesh_actor_puncture_catches_torso_hit_and_allows_clear_drape(self):
+        seqs = {
+            "cloth_body_drape_bad": _make_cloth_grid("drape", puncture=True),
+            "cloth_body_drape_clean": _make_cloth_grid("drape", puncture=False),
+        }
+        loader = lambda name: seqs.get(name)
+
+        def _preset(seq_name: str) -> dict:
+            return {
+                "version": 3,
+                "duration": 2.0,
+                "booth": {"stage": "duel"},
+                "layers": [
+                    {
+                        "name": "body_silk",
+                        "kind": "mesh",
+                        "shape": "seq",
+                        "point": [0.0, 0.2, 0.0],
+                        "scale": 9.0,
+                        "params": {"seq": seq_name, "fps": 24},
+                    }
+                ],
+            }
+
+        ok_bad, probs_bad, info_bad = craft_gate.check_mesh_actor_puncture(_preset("cloth_body_drape_bad"), seq_loader=loader)
+        self.assertFalse(ok_bad, info_bad)
+        self.assertGreater(info_bad["total_penetrations"], 0)
+        self.assertTrue(probs_bad)
+
+        ok_clean, probs_clean, info_clean = craft_gate.check_mesh_actor_puncture(_preset("cloth_body_drape_clean"), seq_loader=loader)
+        self.assertTrue(ok_clean, (probs_clean, info_clean))
+        self.assertEqual(info_clean["total_penetrations"], 0)
+
+    def test_palette_clash_catches_orange_light_on_purple_stealth_and_allows_harmonious_or_prism(self):
+        base_palette = {
+            "deep_indigo": [58, 22, 128],
+            "phantom_violet": [126, 38, 206],
+            "amber_orange": [245, 140, 20],
+        }
+        bad = {
+            "version": 3,
+            "vfx_category": "dissolve_stealth",
+            "art_style": "anime_sakuga",
+            "palette": base_palette,
+            "layers": [
+                {"name": "cloak_mesh", "kind": "mesh", "shape": "cards", "color": "phantom_violet"},
+                {"name": "shadow_decal", "kind": "decal", "color": "deep_indigo"},
+                {"name": "clashing_light", "kind": "light", "color": "amber_orange", "brightness": 5.5},
+            ],
+        }
+        ok_bad, probs_bad, warns_bad, info_bad = craft_gate.check_palette_clash(bad)
+        self.assertFalse(ok_bad, info_bad)
+        self.assertTrue(probs_bad)
+        self.assertEqual(warns_bad, [])
+
+        avant_warn = dict(bad, art_style="avant_garde")
+        ok_av, probs_av, warns_av, _ = craft_gate.check_palette_clash(avant_warn)
+        self.assertTrue(ok_av)
+        self.assertEqual(probs_av, [])
+        self.assertTrue(warns_av)
+
+        clean = {
+            "version": 3,
+            "vfx_category": "dissolve_stealth",
+            "art_style": "anime_sakuga",
+            "palette": base_palette,
+            "layers": [
+                {"name": "cloak_mesh", "kind": "mesh", "shape": "cards", "color": "phantom_violet"},
+                {"name": "shadow_decal", "kind": "decal", "color": "deep_indigo"},
+                {"name": "violet_light", "kind": "light", "color": "phantom_violet", "brightness": 4.2},
+            ],
+        }
+        ok_clean, probs_clean, warns_clean, _ = craft_gate.check_palette_clash(clean)
+        self.assertTrue(ok_clean)
+        self.assertEqual(probs_clean, [])
+        self.assertEqual(warns_clean, [])
+
+        prism = dict(bad, vfx_category="prism_refraction")
+        ok_prism, probs_prism, warns_prism, info_prism = craft_gate.check_palette_clash(prism)
+        self.assertTrue(ok_prism)
+        self.assertTrue(info_prism["skipped"])
+        self.assertEqual(probs_prism, [])
+        self.assertEqual(warns_prism, [])
+
+    def test_dissolve_alignment_catches_floating_silhouette_and_allows_actor_envelope(self):
+        tex_specs = {
+            "dissolve_sil": {"recipe": "dissolve", "from": "plain", "dissolve": {"pattern": "dither", "mask": "silhouette"}},
+        }
+        tloader = lambda key: tex_specs.get(key)
+
+        bad_floating = {
+            "version": 3,
+            "booth": {"stage": "combat"},
+            "points": {"too_high": [0.0, 4.7, 0.0]},
+            "layers": [
+                {
+                    "name": "floating_sticker",
+                    "kind": "mesh",
+                    "shape": "cards",
+                    "point": "too_high",
+                    "texture": "dissolve_sil",
+                    "params": {"width": 5.0, "height": 8.0},
+                    "scale": 1.0,
+                }
+            ],
+        }
+        ok_bad, probs_bad, info_bad = craft_gate.check_dissolve_alignment(bad_floating, tex_loader=tloader)
+        self.assertFalse(ok_bad, info_bad)
+        self.assertTrue(probs_bad)
+
+        good_aligned = {
+            "version": 3,
+            "booth": {"stage": "combat"},
+            "points": {"fighter_mid": [0.0, 2.75, 0.0]},
+            "layers": [
+                {
+                    "name": "aligned_silhouette",
+                    "kind": "mesh",
+                    "shape": "cards",
+                    "point": "fighter_mid",
+                    "texture": "dissolve_sil",
+                    "params": {"width": 4.6, "height": 5.4},
+                    "scale": [[0, [0.9, 0.9, 0.9]], [1, [1.05, 1.05, 1.05]]],
+                }
+            ],
+        }
+        ok_good, probs_good, info_good = craft_gate.check_dissolve_alignment(good_aligned, tex_loader=tloader)
+        self.assertTrue(ok_good, (probs_good, info_good))
+        self.assertEqual(probs_good, [])
+
+    def test_craft_report_includes_all_v2_checks_and_review_v4_cli(self):
+        bg = _blank_bg()
+        frames = [(0.0, bg)] + [(i / 24.0, _organic_wisp_frame(i)) for i in range(1, 13)]
+        tmp = tempfile.mkdtemp(prefix="craft_v2_report_")
+        try:
+            rep_path = os.path.join(tmp, "v2_craft_report.json")
+            good_preset = {
+                "version": 3,
+                "tier": "simple",
+                "duration": 1.6,
+                "vfx_category": "dissolve_stealth",
+                "art_style": "anime_sakuga",
+                "scale_tier": "small",
+                "booth": {"stage": "combat", "actorAnim": "stealth_cloak"},
+                "palette": {
+                    "void_dark": [24, 14, 42],
+                    "deep_indigo": [58, 22, 128],
+                    "phantom_violet": [132, 48, 212],
+                },
+                "beats": {"anticipate": 0.1, "vanish": 0.6, "fade": 1.2},
+                "layers": [
+                    {
+                        "name": "cloak_aura",
+                        "kind": "mesh",
+                        "shape": "cards",
+                        "material": "SmoothPlastic",
+                        "texture": "woven_silk_drape",
+                        "surface": 1,
+                        "color": "phantom_violet",
+                        "scale": [[0, [0.8, 0.9, 0.8]], [1, [1.1, 1.05, 1.1]]],
+                        "transparency": [[0, 0.2], [1, 1.0]],
+                    },
+                    {
+                        "name": "cloak_light",
+                        "kind": "light",
+                        "point": [0, 3.0, 0],
+                        "color": "phantom_violet",
+                        "brightness": [[0, 0.0], [0.5, 3.2], [1, 0.0]],
+                    },
+                ],
+            }
+            res = craft_gate.evaluate(good_preset, frame_arrays=frames, report_out=rep_path)
+            self.assertEqual(res["status"], "pass", res)
+            check_names = {c["name"] for c in res["checks"]}
+            for expected in (
+                "hard_rect_edge",
+                "opaque_smooth_blob",
+                "beat_evolution",
+                "floating_island_check",
+                "seq_flatness_check",
+                "mesh_actor_puncture_check",
+                "palette_clash_check",
+                "dissolve_alignment_check",
+            ):
+                self.assertIn(expected, check_names)
+
+            good_path = os.path.join(tmp, "clean_stealth.json")
+            with open(good_path, "w", encoding="utf-8") as fh:
+                json.dump(good_preset, fh)
+            proc_ok = subprocess.run(
+                [sys.executable, DIRECTOR_PY, "review", "--v4", good_path, "--craft-report", rep_path],
+                cwd=ROOT,
+                capture_output=True,
+                text=True,
+                timeout=60,
+                check=False,
+            )
+            self.assertEqual(proc_ok.returncode, 0, proc_ok.stderr or proc_ok.stdout)
+            verdict_ok = json.loads(proc_ok.stdout.strip().splitlines()[-1])
+            self.assertEqual(verdict_ok["status"], "pass")
+            self.assertEqual(verdict_ok["director_version"], 4)
+            self.assertEqual(len(verdict_ok["rubric"]), 6)
+            self.assertEqual(verdict_ok["failed_axes"], [])
+
+            bad_preset = json.loads(json.dumps(good_preset))
+            del bad_preset["booth"]["actorAnim"]
+            bad_preset["palette"]["amber_clash"] = [245, 145, 20]
+            bad_preset["layers"][1]["color"] = "amber_clash"
+            bad_preset["layers"][1]["brightness"] = 5.8
+            bad_path = os.path.join(tmp, "bad_stealth.json")
+            with open(bad_path, "w", encoding="utf-8") as fh:
+                json.dump(bad_preset, fh)
+            proc_bad = subprocess.run(
+                [sys.executable, DIRECTOR_PY, "review", "--v4", bad_path],
+                cwd=ROOT,
+                capture_output=True,
+                text=True,
+                timeout=60,
+                check=False,
+            )
+            self.assertNotEqual(proc_bad.returncode, 0)
+            verdict_bad = json.loads(proc_bad.stdout.strip().splitlines()[-1])
+            self.assertEqual(verdict_bad["status"], "fail")
+            self.assertIn("color_light_harmony", verdict_bad["failed_axes"])
+            self.assertIn("actor_fx_integration", verdict_bad["failed_axes"])
+        finally:
+            shutil.rmtree(tmp, ignore_errors=True)
+
+
 if __name__ == "__main__":
     unittest.main()

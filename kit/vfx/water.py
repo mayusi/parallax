@@ -256,14 +256,26 @@ def to_points(e, cols, rows, shape="square"):
     x = np.arange(cols + 1) / cols - 0.5
     z = np.arange(rows + 1) / rows - 0.5
     if shape == "disc":
+        # Gentle 2-pass 3x3 binomial filter removes solver grid stair-stepping/jagged center crests
+        es = e.copy()
+        for _ in range(2):
+            ep = np.pad(es, 1, mode="edge")
+            es = (
+                4.0 * ep[1:-1, 1:-1]
+                + 2.0 * (ep[:-2, 1:-1] + ep[2:, 1:-1] + ep[1:-1, :-2] + ep[1:-1, 2:])
+                + (ep[:-2, :-2] + ep[:-2, 2:] + ep[2:, :-2] + ep[2:, 2:])
+            ) / 16.0
         xx0, zz0 = np.meshgrid(x * 2.0, z * 2.0)  # [-1, 1]^2
         dx = xx0 * np.sqrt(np.maximum(0.0, 1.0 - 0.5 * zz0 * zz0)) * 0.5
         dz = zz0 * np.sqrt(np.maximum(0.0, 1.0 - 0.5 * xx0 * xx0)) * 0.5
-        y = _bilinear_sample(e, dx, dz)
+        y = _bilinear_sample(es, dx, dz)
         rr = np.sqrt(dx * dx + dz * dz)
-        t = np.clip((rr - 0.36) / (0.50 - 0.36), 0.0, 1.0)
-        taper = 1.0 - t * t * (3.0 - 2.0 * t)
-        return np.stack([dx, y * taper, dz], -1)
+        # Smooth cos^2 radial shoreline feathering (r=0.20..0.50 -> zero flat pancake rim cutoff)
+        rt = np.clip((rr - 0.20) / (0.50 - 0.20), 0.0, 1.0)
+        taper = np.cos(rt * (0.5 * math.pi)) ** 2
+        # Soft center cushion prevents a razor-sharp vertical crest from slicing through an actor standing at origin
+        center_soft = 1.0 - 0.18 * np.exp(-((rr / 0.085) ** 2))
+        return np.stack([dx, y * taper * center_soft, dz], -1)
     along = np.stack([np.interp(x, c, row) for row in e])                 # n x (cols + 1)
     y = np.stack([np.interp(z, c, along[:, k]) for k in range(cols + 1)], axis=1)   # (rows + 1) x (cols + 1)
     xx, zz = np.meshgrid(x, z)

@@ -68,6 +68,9 @@ local MESH_KEYS = {
 	distortion = true,
 	edgeFade = true,
 	povTilt = true,
+	tipFade = true,
+	rootFade = true,
+	fresnelFade = true,
 }
 local DEBRIS_KEYS = {
 	pieces = true,

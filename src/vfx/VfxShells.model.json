@@ -627,30 +627,6 @@
       }
     },
     {
-      "Name": "rift_curtain_tear",
-      "ClassName": "MeshPart",
-      "Properties": {
-        "Anchored": true,
-        "CanCollide": false,
-        "CanQuery": false,
-        "CanTouch": false,
-        "CastShadow": false,
-        "Massless": true,
-        "MeshId": "",
-        "Size": [
-          1.6373,
-          2.52,
-          0.4273
-        ],
-        "DoubleSided": true
-      },
-      "Attributes": {
-        "Pivot": "center",
-        "UvScrollAxis": "v",
-        "Triangles": 1152
-      }
-    },
-    {
       "Name": "slash_smear_ribbon",
       "ClassName": "MeshPart",
       "Properties": {
@@ -672,6 +648,102 @@
         "Pivot": "center",
         "UvScrollAxis": "u",
         "Triangles": 704
+      }
+    },
+    {
+      "Name": "rift_curtain_tear",
+      "ClassName": "MeshPart",
+      "Properties": {
+        "Anchored": true,
+        "CanCollide": false,
+        "CanQuery": false,
+        "CanTouch": false,
+        "CastShadow": false,
+        "Massless": true,
+        "MeshId": "",
+        "Size": [
+          1.3481,
+          2.4812,
+          0.4341
+        ],
+        "DoubleSided": true
+      },
+      "Attributes": {
+        "Pivot": "center",
+        "UvScrollAxis": "v",
+        "Triangles": 1792
+      }
+    },
+    {
+      "Name": "ornate_incense_censer",
+      "ClassName": "MeshPart",
+      "Properties": {
+        "Anchored": true,
+        "CanCollide": false,
+        "CanQuery": false,
+        "CanTouch": false,
+        "CastShadow": false,
+        "Massless": true,
+        "MeshId": "",
+        "Size": [
+          1.5828,
+          0.9352,
+          1.3834
+        ],
+        "DoubleSided": true
+      },
+      "Attributes": {
+        "Pivot": "base",
+        "UvScrollAxis": "none",
+        "Triangles": 4288
+      }
+    },
+    {
+      "Name": "spiral_torsion_ribbons",
+      "ClassName": "MeshPart",
+      "Properties": {
+        "Anchored": true,
+        "CanCollide": false,
+        "CanQuery": false,
+        "CanTouch": false,
+        "CastShadow": false,
+        "Massless": true,
+        "MeshId": "",
+        "Size": [
+          1.9786,
+          2.242,
+          2.1093
+        ],
+        "DoubleSided": true
+      },
+      "Attributes": {
+        "Pivot": "base",
+        "UvScrollAxis": "u",
+        "Triangles": 3072
+      }
+    },
+    {
+      "Name": "water_bore_crest",
+      "ClassName": "MeshPart",
+      "Properties": {
+        "Anchored": true,
+        "CanCollide": false,
+        "CanQuery": false,
+        "CanTouch": false,
+        "CastShadow": false,
+        "Massless": true,
+        "MeshId": "",
+        "Size": [
+          2.5599,
+          1.1156,
+          1.6649
+        ],
+        "DoubleSided": true
+      },
+      "Attributes": {
+        "Pivot": "base",
+        "UvScrollAxis": "u",
+        "Triangles": 2688
       }
     }
   ]

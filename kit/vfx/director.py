@@ -1298,6 +1298,99 @@ LINTS["square_water_tile"] = lint_square_water_tile
 LINTS["mismatched_cloth_skin"] = lint_mismatched_cloth_skin
 
 
+def _load_craft_gate_module():
+    """Import sibling kit/vfx/craft_gate.py cleanly regardless of sys.path."""
+    here = os.path.dirname(os.path.abspath(__file__))
+    if here not in sys.path:
+        sys.path.insert(0, here)
+    import craft_gate as cg_mod
+    return cg_mod
+
+
+def lint_light_palette_harmony(p, rule=None):
+    """Flag bright point-light hue clashes against primary mesh/particle hues (Creative Director v4)."""
+    cg = _load_craft_gate_module()
+    _ok, problems, warnings, _info = cg.check_palette_clash(p)
+    return list(problems) + list(warnings)
+
+
+def lint_actor_choreography_match(p, rule=None):
+    """Require booth.actorAnim (e.g. stealth_cloak, sandwich_vanish) on dissolve_stealth combat/duel presets."""
+    cat = str((p or {}).get("vfx_category") or "").strip().lower()
+    if cat not in ("dissolve_stealth", "stealth_dissolve"):
+        return []
+    booth = (p or {}).get("booth") if isinstance(p, dict) else None
+    stage = str((booth or {}).get("stage") or "clean").strip().lower() if isinstance(booth, dict) else "clean"
+    if stage not in ("combat", "duel"):
+        return []
+    anim = str((booth or {}).get("actorAnim") or "").strip() if isinstance(booth, dict) else ""
+    if not anim or anim.lower() in ("none", "idle"):
+        return [
+            f"vfx_category='{cat}' on stage='{stage}' is missing booth.actorAnim "
+            "(set e.g. 'stealth_cloak' or 'sandwich_vanish' so the actor animates with the dissolve FX)"
+        ]
+    return []
+
+
+def lint_cloth_peel_nonflat(p, rule=None):
+    """Flag cloth seq layers whose active vertical frames flatten to a stiff rigid card (PCA planarity < 0.035)."""
+    cg = _load_craft_gate_module()
+    _ok, problems, _info = cg.check_seq_flatness(p, seq_loader=_seq_doc)
+    return list(problems)
+
+
+def lint_prop_silhouette_craft(p, rule=None):
+    """Flag primitive cone/Cylinder/tube hero prop stacks on vfx_category == 'environmental'."""
+    cat = str((p or {}).get("vfx_category") or "").strip().lower()
+    if cat != "environmental":
+        return []
+    layers = [l for l in ((p or {}).get("layers") or []) if isinstance(l, dict)]
+    prim_shapes = ("cone", "cylinder", "tube")
+    primitives = []
+    low_seg_hits = []
+    for l in layers:
+        if l.get("kind") != "mesh":
+            continue
+        if l.get("shell"):
+            continue
+        shape = str(l.get("shape") or "").strip().lower()
+        if shape not in prim_shapes:
+            continue
+        mat = mesh_material(l)
+        if mat in ("Glass", "ForceField"):
+            continue
+        primitives.append(l)
+        params = l.get("params") if isinstance(l.get("params"), dict) else {}
+        segs = params.get("segments")
+        if (isinstance(segs, (int, float)) and segs < 24) or (segs is None and not l.get("texture")):
+            low_seg_hits.append(
+                f"{l.get('name', '?')}: low-segment/unsculpted primitive '{l.get('shape')}' "
+                f"(segments={segs if segs is not None else 'default'}) used as environmental prop without a sculpted shell"
+            )
+    found = list(low_seg_hits)
+    if len(primitives) >= 2:
+        names = ", ".join(str(l.get("name", "?")) for l in primitives[:4])
+        found.append(
+            f"environmental preset stacks {len(primitives)} primitive cone/Cylinder/tube meshes ({names}) "
+            "as a hero prop instead of using a sculpted VfxShell (e.g. ornate_incense_censer)"
+        )
+    return found
+
+
+def lint_dissolve_actor_anchor(p, rule=None):
+    """Flag silhouette-masked dissolve layers misaligned to the 5.2-stud actor envelope on combat/duel."""
+    cg = _load_craft_gate_module()
+    _ok, problems, _info = cg.check_dissolve_alignment(p, tex_loader=texture_spec)
+    return list(problems)
+
+
+LINTS["light_palette_harmony"] = lint_light_palette_harmony
+LINTS["actor_choreography_match"] = lint_actor_choreography_match
+LINTS["cloth_peel_nonflat"] = lint_cloth_peel_nonflat
+LINTS["prop_silhouette_craft"] = lint_prop_silhouette_craft
+LINTS["dissolve_actor_anchor"] = lint_dissolve_actor_anchor
+
+
 def lint_realistic_pbr_style(p, rule=None):
     """Style-aware check for art_style == 'realistic_pbr': guard against excessive Neon meshes (>= 40%) or magic_circle_* textures."""
     if str(p.get("art_style") or "").lower() != "realistic_pbr":
@@ -1333,45 +1426,76 @@ def lint_realistic_pbr_style(p, rule=None):
 LINTS["realistic_pbr_style"] = lint_realistic_pbr_style
 
 
-def lint_findings(name):
+def lint_all(name):
+    """Evaluate all rules in director_rules.json, returning (preset, hard_findings, v4_warnings)."""
     # a .json path (selftest fixtures, ad-hoc files): load directly — no expand needed, no parts/beats
     if name.endswith(".json") and os.path.isfile(name):
         try:
             p = json.load(open(name, encoding="utf-8"))
         except (OSError, ValueError):
-            return None, []
+            return None, [], []
     else:
         p = expanded(name)
     if p is None:
-        return None, []
+        return None, [], []
     if p.get("version") != 3 or not isinstance(p.get("layers"), list):  # legacy presets (review: KeyError 'layers')
-        return p, []
-    found = []
+        return p, [], []
+    hard, v4_warn = [], []
     for rule in load_rules():
         fn = LINTS.get(rule.get("type"))
+        sev = str(rule.get("severity") or "error").strip().lower()
+        target = v4_warn if sev == "v4_warn" else hard
         if fn is None:
-            found.append({"rule": rule.get("id"), "problem": f"unknown rule type {rule.get('type')}", "lesson": ""})
+            hard.append({"rule": rule.get("id"), "problem": f"unknown rule type {rule.get('type')}", "lesson": ""})
             continue
         for problem in fn(p, rule):
-            found.append({"rule": rule["id"], "problem": problem, "lesson": rule["lesson"], "piece": rule.get("piece")})
+            target.append({
+                "rule": rule["id"],
+                "problem": problem,
+                "lesson": rule["lesson"],
+                "piece": rule.get("piece"),
+                "severity": sev,
+            })
     for problem in lint_realistic_pbr_style(p):
-        found.append({
+        hard.append({
             "rule": "realistic-pbr-style",
             "problem": problem,
             "lesson": "realistic_pbr presets rely on physically grounded SmoothPlastic/Metal/Glass + simulated smoke/debris, not Neon shells or magic circles",
             "piece": "director_v2",
+            "severity": "error",
         })
-    return p, found
+    return p, hard, v4_warn
 
 
-def lint(name):
-    p, found = lint_findings(name)
+def lint_findings(name, strict_v4=False):
+    p, hard, v4_warn = lint_all(name)
+    if strict_v4:
+        return p, hard + v4_warn
+    return p, hard
+
+
+def lint(name, strict_v4=False):
+    p, hard, v4_warn = lint_all(name)
     if p is None:
         return out("fail", f"director lint: cannot expand {name}", f"lune run kit vfx expand {name}")
-    if not found:
-        return out("pass", f"director lint {name}: all {len(load_rules())} taste rules hold", f"lune run kit vfx play {name} --record")
-    return out("warn", f"director lint {name}: {len(found)} taste rule(s) broken: " + "; ".join(f"[{f['rule']}] {f['problem']}" for f in found),
-               "each one is a lesson already paid for - fix it before recording", findings=found)
+    blocking = (hard + v4_warn) if strict_v4 else hard
+    n_rules = len(load_rules())
+    if not blocking:
+        suffix = f" ({len(v4_warn)} v4 advisory warning(s))" if (v4_warn and not strict_v4) else ""
+        return out(
+            "pass",
+            f"director lint {name}: all {n_rules} taste rules hold{suffix}",
+            f"lune run kit vfx play {name} --record",
+            v4_warnings=v4_warn,
+        )
+    return out(
+        "warn",
+        f"director lint {name}: {len(blocking)} taste rule(s) broken: "
+        + "; ".join(f"[{f['rule']}] {f['problem']}" for f in blocking),
+        "each one is a lesson already paid for - fix it before recording",
+        findings=blocking,
+        v4_warnings=[] if strict_v4 else v4_warn,
+    )
 
 
 # ------------------------------------------------------------------ calibrate: a rule must never condemn a loved piece
@@ -1687,9 +1811,423 @@ def review_v3(name, craft_report_path=None):
     )
 
 
+def _preset_label(name):
+    base = os.path.basename(name)
+    return base[:-5] if base.endswith(".json") else base
+
+
+def _live_craft_v2_checks(p):
+    """Run the 4 preset/mesh geometry checks from craft_gate v2 directly without requiring rendered frames."""
+    cg = _load_craft_gate_module()
+    ok_flat, prob_flat, info_flat = cg.check_seq_flatness(p, seq_loader=_seq_doc)
+    ok_punc, prob_punc, info_punc = cg.check_mesh_actor_puncture(p, seq_loader=_seq_doc)
+    ok_pal, prob_pal, warn_pal, info_pal = cg.check_palette_clash(p)
+    ok_diss, prob_diss, info_diss = cg.check_dissolve_alignment(p, tex_loader=texture_spec)
+    return {
+        "seq_flatness_check": {"name": "seq_flatness_check", "ok": ok_flat, "problems": prob_flat, **info_flat},
+        "mesh_actor_puncture_check": {"name": "mesh_actor_puncture_check", "ok": ok_punc, "problems": prob_punc, **info_punc},
+        "palette_clash_check": {"name": "palette_clash_check", "ok": ok_pal, "problems": prob_pal, "warnings": warn_pal, **info_pal},
+        "dissolve_alignment_check": {"name": "dissolve_alignment_check", "ok": ok_diss, "problems": prob_diss, **info_diss},
+    }
+
+
+def _score_to_grade(score):
+    if score >= 93.0:
+        return "S"
+    if score >= 85.0:
+        return "A"
+    if score >= 75.0:
+        return "B"
+    if score >= 65.0:
+        return "C"
+    if score >= 50.0:
+        return "D"
+    return "F"
+
+
+def critique_data(name, craft_report_path=None):
+    """Compute Creative Director v4 6-pillar craft critique (0-100 each + grade + concrete fixes)."""
+    p, hard, v4_warn = lint_all(name)
+    if p is None:
+        return None
+    label = _preset_label(name)
+    cr_path, cr = _find_craft_report(label, craft_report_path)
+    all_findings = hard + v4_warn
+    by_rule = {}
+    for f in all_findings:
+        by_rule.setdefault(f["rule"], []).append(f)
+
+    live_checks = _live_craft_v2_checks(p)
+    cr_checks = {c["name"]: c for c in ((cr or {}).get("checks") or [])}
+    merged_checks = dict(live_checks)
+    merged_checks.update(cr_checks)
+
+    pillars = {
+        "silhouette_craft": 100,
+        "color_light_harmony": 100,
+        "motion_pacing_arc": 100,
+        "material_shading": 100,
+        "actor_fx_integration": 100,
+        "method_authenticity": 100,
+    }
+    fixes = []
+
+    def _deduct(pillar, pts, source, issue, suggestion):
+        pillars[pillar] = max(0, pillars[pillar] - int(pts))
+        fixes.append({
+            "pillar": pillar,
+            "deduction": int(pts),
+            "source": source,
+            "issue": issue,
+            "suggestion": suggestion,
+        })
+
+    # 1. silhouette_craft
+    for f in by_rule.get("prop-silhouette-craft", []):
+        _deduct("silhouette_craft", 30, "lint:prop-silhouette-craft", f["problem"],
+                "Replace stacked primitive cone/Cylinder/tube meshes with a sculpted VfxShell (e.g. ornate_incense_censer).")
+    for f in by_rule.get("plain-square-dissolve-card", []):
+        _deduct("silhouette_craft", 30, "lint:plain-square-dissolve-card", f["problem"],
+                "Re-bake the dissolve texture with an organic mask (--mask silhouette|wisp|aura) so borders feather to alpha 0.")
+    for f in by_rule.get("square-water-tile", []):
+        _deduct("silhouette_craft", 30, "lint:square-water-tile", f["problem"],
+                "Re-bake water.py with --shape disc or add a radial-feathered shoreline alpha texture.")
+    for f in by_rule.get("ground-plate", []):
+        _deduct("silhouette_craft", 20, "lint:ground-plate", f["problem"],
+                "Reduce ground ring footprint or narrow its band width below 0.2 of its radius.")
+    for f in by_rule.get("no-unwanted-explosion", []):
+        _deduct("silhouette_craft", 35, "lint:no-unwanted-explosion", f["problem"],
+                "Remove crater/shockwave/debris explosion boilerplate and craft bespoke silhouette geometry.")
+    if by_rule.get("cloth-peel-nonflat"):
+        f = by_rule["cloth-peel-nonflat"][0]
+        _deduct("silhouette_craft", 35, "lint:cloth-peel-nonflat", f["problem"],
+                "Re-bake the cloth seq with curl/billow/wind fold curvature so vertical frames have PCA planarity >= 0.035.")
+    elif not merged_checks["seq_flatness_check"].get("ok", True):
+        prob = (merged_checks["seq_flatness_check"].get("problems") or ["flat vertical cloth"])[0]
+        _deduct("silhouette_craft", 35, "craft:seq_flatness_check", prob,
+                "Add curl/billow waves to cloth.py bake so active vertical frames are curved, not rigid cards.")
+    if cr_checks.get("hard_rect_edge") and not cr_checks["hard_rect_edge"].get("ok", True):
+        _deduct("silhouette_craft", 35, "craft:hard_rect_edge",
+                f"hard_rect_edge failed (fill={cr_checks['hard_rect_edge'].get('max_bbox_fill')}, straight={cr_checks['hard_rect_edge'].get('max_straight_frac')})",
+                "Mask card/dissolve/water borders organically and apply edgeFade so zero hard rectangular boxes render.")
+    layers = [l for l in (p.get("layers") or []) if isinstance(l, dict)]
+    if infer_scale_tier(p) != "micro" and not any(l.get("kind") == "mesh" for l in layers):
+        _deduct("silhouette_craft", 15, "structure:no_meshes",
+                "preset has zero 3D mesh layers (relies purely on sprites/lights)",
+                "Add a sculpted 3D mesh shell, ribbon arc, or sim seq to anchor the silhouette.")
+
+    # 2. color_light_harmony
+    pal_chk = merged_checks["palette_clash_check"]
+    if not pal_chk.get("ok", True):
+        prob = (pal_chk.get("problems") or [f["problem"] for f in by_rule.get("light-palette-harmony", [])] or ["light palette clash"])[0]
+        _deduct("color_light_harmony", 35, "craft:palette_clash_check", prob,
+                "Shift PointLight color into the primary hue family or lower brightness so it accents instead of clashing.")
+    elif by_rule.get("light-palette-harmony") or pal_chk.get("warnings"):
+        prob = (pal_chk.get("warnings") or [f["problem"] for f in by_rule.get("light-palette-harmony", [])])[0]
+        _deduct("color_light_harmony", 25, "lint:light-palette-harmony", prob,
+                "Retint the contrasting PointLight to harmonize with the dominant cool/warm palette.")
+    for f in by_rule.get("grey-smoke-rocks", []):
+        _deduct("color_light_harmony", 25, "lint:grey-smoke-rocks", f["problem"],
+                "Warm/tint the smoke or raise lightEmission under bright/warm skies.")
+    for f in by_rule.get("glow-decal-light-ground", []):
+        _deduct("color_light_harmony", 20, "lint:glow-decal-light-ground", f["problem"],
+                "Mute decal glow or dark-ground contrast so it does not read as a flat neon plate.")
+    for f in by_rule.get("light-paints-plate", []):
+        _deduct("color_light_harmony", 25, "lint:light-paints-plate", f["problem"],
+                "Raise hit light height, soften saturation, or reduce brightness over light grounds.")
+    for f in by_rule.get("neon-band-light-ground", []):
+        _deduct("color_light_harmony", 20, "lint:neon-band-light-ground", f["problem"],
+                "Narrow Neon ring band or switch to opaque ink/textured crest on light ground.")
+    if len(p.get("palette") or {}) < 3:
+        _deduct("color_light_harmony", 15, "structure:small_palette",
+                f"palette defines only {len(p.get('palette') or {})} named color(s)",
+                "Define >= 3 cohesive shadow/midtone/highlight colors in preset.palette.")
+
+    # 3. motion_pacing_arc
+    if cr_checks.get("beat_evolution") and not cr_checks["beat_evolution"].get("ok", True):
+        _deduct("motion_pacing_arc", 40, "craft:beat_evolution",
+                f"beat_evolution failed (motion_energy={cr_checks['beat_evolution'].get('motion_energy')})",
+                "Animate silhouette transforms, sweeps, and beat choreography so 20/45/70/90% beats evolve clearly.")
+    for f in by_rule.get("thin-stack", []):
+        _deduct("motion_pacing_arc", 25, "lint:thin-stack", f["problem"],
+                "Combine complementary layer kinds (mesh, light, trail/beam, sprite, camera/world) instead of flat sprite stacking.")
+    for f in by_rule.get("frames-need-shapes", []) + by_rule.get("cut-frames-need-arc", []):
+        _deduct("motion_pacing_arc", 20, f"lint:{f['rule']}", f["problem"],
+                "Ensure drawable lit/arc geometry is alive and grown at every impact-frame hitstop timestamp.")
+    beats_obj = p.get("beats") if isinstance(p.get("beats"), dict) else {}
+    if str(p.get("tier") or "").lower() != "simple" and float(p.get("duration") or 0) >= 1.2 and len(beats_obj) < 3:
+        _deduct("motion_pacing_arc", 15, "structure:few_beats",
+                f"preset declares only {len(beats_obj)} named beat(s) for a {p.get('duration')}s duration",
+                "Structure >= 3 clear timed beats (anticipation, release/peak, dissipation) in preset.beats.")
+    has_keyframes = any(
+        any(is_keys(l.get(k)) for k in ("scale", "transparency", "size", "color", "brightness", "fov", "vignette"))
+        for l in layers
+    )
+    if layers and not has_keyframes:
+        _deduct("motion_pacing_arc", 25, "structure:static_curves",
+                "no animated keyframe curves found across layers",
+                "Add keyframed scale/transparency/color arcs so layers build tension and break down cleanly.")
+
+    # 4. material_shading
+    for f in by_rule.get("opaque-haze-blob", []):
+        _deduct("material_shading", 30, "lint:opaque-haze-blob", f["problem"],
+                "Raise haze host transparency to >= 0.88-0.95 so air distortion shimmers without reading as an opaque egg.")
+    for f in by_rule.get("mismatched-cloth-skin", []):
+        _deduct("material_shading", 30, "lint:mismatched-cloth-skin", f["problem"],
+                "Skin cloth seq meshes with woven or feathered fabric textures instead of hard-framed geometric plates.")
+    for f in by_rule.get("untextured-solid-mesh", []) + by_rule.get("untextured-neon-mesh", []):
+        _deduct("material_shading", 25, f"lint:{f['rule']}", f["problem"],
+                "Apply UV-matched procedural textures, surface shading, or reflectance to avoid bare plastic meshes.")
+    for f in by_rule.get("realistic-pbr-style", []):
+        _deduct("material_shading", 25, "lint:realistic-pbr-style", f["problem"],
+                "Keep realistic_pbr Neon mesh share < 40% and avoid magic_circle_* textures.")
+    for f in by_rule.get("rim-pearls", []) + by_rule.get("echo-dish", []):
+        _deduct("material_shading", 15, f"lint:{f['rule']}", f["problem"],
+                "Soften rim transparency (>= 0.75) and cap Neon ring echoes to avoid solid glossy blobs.")
+    if cr_checks.get("opaque_smooth_blob") and not cr_checks["opaque_smooth_blob"].get("ok", True):
+        _deduct("material_shading", 35, "craft:opaque_smooth_blob",
+                f"opaque_smooth_blob failed (detail={cr_checks['opaque_smooth_blob'].get('min_detail')}, bands={cr_checks['opaque_smooth_blob'].get('min_lum_bands')})",
+                "Break up smooth monochrome silhouettes with multi-band texture energy, Fresnel transparency, and folds.")
+
+    # 5. actor_fx_integration
+    for f in by_rule.get("actor-choreography-match", []):
+        _deduct("actor_fx_integration", 35, "lint:actor-choreography-match", f["problem"],
+                "Set booth.actorAnim (e.g. 'stealth_cloak' or 'sandwich_vanish') so the actor animates in lockstep with the stealth/vanish FX.")
+    punc_chk = merged_checks["mesh_actor_puncture_check"]
+    if not punc_chk.get("ok", True):
+        prob = (punc_chk.get("problems") or ["cloth punctures actor torso/head capsule"])[0]
+        _deduct("actor_fx_integration", 40, "craft:mesh_actor_puncture_check", prob,
+                "Increase cloth.py body capsule collision margin / substeps so draped silk clears the actor torso & head (r >= 0.55).")
+    if by_rule.get("dissolve-actor-anchor"):
+        f = by_rule["dissolve-actor-anchor"][0]
+        _deduct("actor_fx_integration", 35, "lint:dissolve-actor-anchor", f["problem"],
+                "Anchor silhouette dissolve layers at center Y in [1.8, 3.6] with vertical height in [3.6, 6.8] to match the 5.2-stud actor.")
+    elif not merged_checks["dissolve_alignment_check"].get("ok", True):
+        prob = (merged_checks["dissolve_alignment_check"].get("problems") or ["silhouette dissolve misaligned"])[0]
+        _deduct("actor_fx_integration", 35, "craft:dissolve_alignment_check", prob,
+                "Center silhouette dissolve height and Y anchor directly onto the 5.2-stud actor silhouette.")
+    if cr_checks.get("floating_island_check") and cr_checks["floating_island_check"].get("warnings"):
+        _deduct("actor_fx_integration", 15, "craft:floating_island_check",
+                cr_checks["floating_island_check"]["warnings"][0],
+                "Anchor disconnected floating elements back to the actor silhouette or floor contact.")
+
+    # 6. method_authenticity
+    for f in by_rule.get("lit-puff-swarm", []):
+        _deduct("method_authenticity", 30, "lint:lit-puff-swarm", f["problem"],
+                "Replace multiple lit puff cards with one simulated fluid/smoke flipbook (gpusim.py).")
+    for f in by_rule.get("few-giant-puffs", []) + by_rule.get("swarm-trail-hair", []) + by_rule.get("swarm-dots-too-small", []):
+        _deduct("method_authenticity", 20, f"lint:{f['rule']}", f["problem"],
+                "Tune particle scale, count, and trail discipline to match the chosen simulation/sakuga method.")
+    if by_rule.get("no-unwanted-explosion"):
+        _deduct("method_authenticity", 25, "lint:no-unwanted-explosion",
+                "explosion boilerplate contradicts non-explosion vfx_category",
+                "Commit fully to the non-explosion category's native methods (cloth, dissolve, water, slash, volumetric).")
+    if by_rule.get("prop-silhouette-craft"):
+        _deduct("method_authenticity", 20, "lint:prop-silhouette-craft",
+                "primitive geometry stack used in place of sculpted VfxShell",
+                "Author or reference a bespoke sculpted VfxShell in kit/vfx/shell_library.py.")
+    for meta_key in ("vfx_category", "art_style", "scale_tier"):
+        if not p.get(meta_key):
+            _deduct("method_authenticity", 5, f"metadata:missing_{meta_key}",
+                    f"preset omits '{meta_key}' metadata",
+                    f"Declare '{meta_key}' explicitly on the preset root.")
+
+    fixes.sort(key=lambda item: -item["deduction"])
+    overall_score = round(sum(pillars.values()) / float(len(pillars)), 1)
+    grade = _score_to_grade(overall_score)
+
+    lines = [
+        f"Creative Director v4 Critique — {label} | Overall: {overall_score:.1f}/100 (Grade {grade})",
+        f"  Category: {p.get('vfx_category') or 'unspecified'} | Style: {p.get('art_style') or 'unspecified'} | Scale: {infer_scale_tier(p)}",
+        "  Pillars:",
+    ]
+    for k, val in pillars.items():
+        lines.append(f"    - {k:22s}: {val:3d}/100")
+    if fixes:
+        lines.append("  Actionable Fixes:")
+        for fx in fixes[:8]:
+            lines.append(f"    - [{fx['pillar']}] (-{fx['deduction']}) {fx['issue']} -> {fx['suggestion']}")
+    else:
+        lines.append("  Actionable Fixes: none — AAA craft baseline met.")
+
+    return {
+        "preset": label,
+        "vfx_category": p.get("vfx_category"),
+        "art_style": p.get("art_style"),
+        "scale_tier": infer_scale_tier(p),
+        "craft_report": cr_path.replace(os.sep, "/") if cr_path else None,
+        "pillars": pillars,
+        "overall_score": overall_score,
+        "grade": grade,
+        "hard_findings": hard,
+        "v4_warnings": v4_warn,
+        "live_checks": live_checks,
+        "fixes": fixes,
+        "text": "\n".join(lines),
+    }
+
+
+def critique(name, craft_report_path=None, as_text=False):
+    """CLI handler for `director.py critique <preset>` (JSON + concise text summary)."""
+    data = critique_data(name, craft_report_path=craft_report_path)
+    if data is None:
+        return out("fail", f"director critique: cannot load/expand {name}", f"lune run kit vfx expand {name}")
+    if as_text:
+        print(data["text"])
+        return 0 if data["overall_score"] >= 75.0 and not data["hard_findings"] else 1
+    ok = data["overall_score"] >= 75.0 and len(data["hard_findings"]) == 0 and len(data["v4_warnings"]) == 0
+    top_fix = data["fixes"][0]["suggestion"] if data["fixes"] else "visually inspect 1:1 details PNG"
+    return out(
+        "pass" if ok else "warn",
+        f"director critique {data['preset']}: {data['overall_score']:.1f}/100 (Grade {data['grade']}), {len(data['fixes'])} fix(es)",
+        top_fix,
+        **data,
+    )
+
+
+def review_v4(name, craft_report_path=None):
+    """Creative Director v4 strict AAA review: enforces all 26 taste rules + craft_gate v2 checks + 6-pillar critique."""
+    data = critique_data(name, craft_report_path=craft_report_path)
+    if data is None:
+        return out("fail", f"director review --v4: cannot load/expand {name}", f"lune run kit vfx expand {name}")
+    label = data["preset"]
+    cr_path, cr = _find_craft_report(label, craft_report_path)
+    all_findings = data["hard_findings"] + data["v4_warnings"]
+    broken_by_rule = {}
+    for f in all_findings:
+        broken_by_rule.setdefault(f["rule"], []).append(f)
+
+    live_checks = data["live_checks"]
+    cr_checks = {c["name"]: c for c in ((cr or {}).get("checks") or [])}
+    merged_checks = dict(live_checks)
+    merged_checks.update(cr_checks)
+
+    def _axis(axis_id, title, lint_ids, craft_ids, eye_prompt):
+        issues = []
+        for rid in lint_ids:
+            for f in broken_by_rule.get(rid, []):
+                issues.append(f"[lint:{rid}] {f['problem']}")
+        for cid in craft_ids:
+            chk = merged_checks.get(cid)
+            if chk and not chk.get("ok", True):
+                probs = chk.get("problems")
+                detail = probs[0] if isinstance(probs, list) and probs else json.dumps(chk)[:160]
+                issues.append(f"[craft:{cid}] {detail}")
+        status = "fail" if issues else ("pass_auto_pending_eye" if cr is not None else "pass_static_pending_render")
+        return {"id": axis_id, "title": title, "status": status, "issues": issues, "eye_check": eye_prompt}
+
+    rubric = [
+        _axis(
+            "silhouette_craft",
+            "1. Silhouette Craft & Curvature",
+            ("plain-square-dissolve-card", "square-water-tile", "ground-plate", "no-unwanted-explosion",
+             "cloth-peel-nonflat", "prop-silhouette-craft"),
+            ("hard_rect_edge", "seq_flatness_check"),
+            "Inspect 1:1 details PNG: sculpted hero props, curved cloth folds, zero rectangular boxes or flat tanks.",
+        ),
+        _axis(
+            "color_light_harmony",
+            "2. Color & Light Harmony",
+            ("light-palette-harmony", "grey-smoke-rocks", "glow-decal-light-ground", "light-paints-plate", "neon-band-light-ground"),
+            ("palette_clash_check",),
+            "Confirm key/rim lights reinforce the dominant palette without unintended complementary color clashes.",
+        ),
+        _axis(
+            "motion_pacing_arc",
+            "3. Motion & Pacing Arc",
+            ("thin-stack", "frames-need-shapes", "cut-frames-need-arc"),
+            ("beat_evolution",),
+            "Verify Beat 1 -> 2 -> 3 -> 4 silhouette transformation flows organically with zero frozen cards.",
+        ),
+        _axis(
+            "material_shading",
+            "4. Material & Shading Realism",
+            ("opaque-haze-blob", "mismatched-cloth-skin", "untextured-solid-mesh", "untextured-neon-mesh",
+             "realistic-pbr-style", "rim-pearls", "echo-dish"),
+            ("opaque_smooth_blob",),
+            "Inspect folds/Fresnel/specular: woven fabric creases, clear refractive Glass/haze, zero opaque eggs.",
+        ),
+        _axis(
+            "actor_fx_integration",
+            "5. Actor & World Integration",
+            ("actor-choreography-match", "dissolve-actor-anchor"),
+            ("mesh_actor_puncture_check", "dissolve_alignment_check", "floating_island_check"),
+            "Confirm cloth clears the actor torso/head capsule, stealth animates the actor, and silhouette dissolves align to the 5.2-stud actor.",
+        ),
+        _axis(
+            "method_authenticity",
+            "6. Method Authenticity",
+            ("lit-puff-swarm", "few-giant-puffs", "swarm-trail-hair", "swarm-dots-too-small",
+             "no-unwanted-explosion", "prop-silhouette-craft"),
+            (),
+            "Confirm every method matches the category authentically with zero boilerplate shortcuts.",
+        ),
+    ]
+    failed_axes = [ax["id"] for ax in rubric if ax["status"] == "fail"]
+    os.makedirs(os.path.join("build", "vfx", "director"), exist_ok=True)
+    critique_path = os.path.join("build", "vfx", "director", f"{label}.v4.critique.json")
+    doc = {
+        "schema": 1,
+        "director_version": 4,
+        "preset": label,
+        "vfx_category": data["vfx_category"],
+        "art_style": data["art_style"],
+        "scale_tier": data["scale_tier"],
+        "overall_score": data["overall_score"],
+        "grade": data["grade"],
+        "pillars": data["pillars"],
+        "craft_report": cr_path.replace(os.sep, "/") if cr_path else None,
+        "lint_findings": all_findings,
+        "rubric": rubric,
+        "failed_axes": failed_axes,
+        "fixes": data["fixes"],
+    }
+    with open(critique_path, "w", encoding="utf-8", newline="\n") as fh:
+        json.dump(doc, fh, indent=2)
+        fh.write("\n")
+
+    md_lines = [
+        f"# Director v4 AAA Craft Review — {label}",
+        "",
+        f"- Overall: **{data['overall_score']:.1f}/100 (Grade {data['grade']})**",
+        f"- Category: `{data['vfx_category'] or 'unspecified'}` | Style: `{data['art_style'] or 'unspecified'}` | Scale: `{data['scale_tier']}`",
+        f"- Rules enforced: `{len(load_rules())}` | Strict findings: `{len(all_findings)}`",
+        f"- Craft report: `{cr_path.replace(os.sep, '/') if cr_path else 'none (static geometry checks ran live)'}`",
+        "",
+        "## 6-Pillar AAA Rubric",
+    ]
+    for ax in rubric:
+        score_val = data["pillars"].get(ax["id"], 100)
+        md_lines.append(f"- **{ax['title']}** (`{ax['status']}`, {score_val}/100): {ax['eye_check']}")
+        for iss in ax["issues"]:
+            md_lines.append(f"  - DEFECT: {iss}")
+    md_path = os.path.join("build", "vfx", "director", f"{label}.v4.review.md")
+    with open(md_path, "w", encoding="utf-8", newline="\n") as fh:
+        fh.write("\n".join(md_lines) + "\n")
+
+    ok = len(failed_axes) == 0 and len(all_findings) == 0 and (cr is None or cr.get("status") == "pass")
+    return out(
+        "pass" if ok else "fail",
+        f"director review --v4 {label}: {data['overall_score']:.1f}/100 (Grade {data['grade']}), "
+        f"{len(failed_axes)}/6 failed axis(es), {len(all_findings)} strict v4 finding(s)",
+        data["fixes"][0]["suggestion"] if data["fixes"] else f"visually inspect 1:1 details PNG against {md_path.replace(os.sep, '/')}",
+        director_version=4,
+        overall_score=data["overall_score"],
+        grade=data["grade"],
+        pillars=data["pillars"],
+        rubric=rubric,
+        failed_axes=failed_axes,
+        findings=all_findings,
+        fixes=data["fixes"],
+        craft_report=cr,
+        review=md_path.replace(os.sep, "/"),
+        critique=critique_path.replace(os.sep, "/"),
+    )
+
+
 def main(argv):
     if not argv:
-        return out("fail", "director: learn | coverage | suggest [--count N] | new <name> --idea \"...\" | check <name> | lint <name> | calibrate | bisect <name> <check> [--view v] | round <name> [--force] | review [--v3] <name>", "lune run kit vfx director learn")
+        return out("fail", "director: learn | coverage | suggest [--count N] | new <name> --idea \"...\" | check <name> | lint [--v4] <name> | critique <name> [--craft-report <json>] [--text] | calibrate | bisect <name> <check> [--view v] | round <name> [--force] | review [--v3|--v4] <name>", "lune run kit vfx director learn")
     cmd, rest = argv[0], argv[1:]
     if cmd == "learn":
         return learn()
@@ -1704,7 +2242,15 @@ def main(argv):
     if cmd == "check":
         return check(rest[0] if rest else "")
     if cmd == "lint":
-        return lint(rest[0] if rest else "")
+        strict_v4 = "--v4" in rest
+        pos = [a for a in rest if not a.startswith("--")]
+        return lint(pos[0] if pos else "", strict_v4=strict_v4)
+    if cmd == "critique":
+        as_text = "--text" in rest
+        cr_path = rest[rest.index("--craft-report") + 1] if "--craft-report" in rest and rest.index("--craft-report") + 1 < len(rest) else None
+        skip_vals = {cr_path} if cr_path else set()
+        pos = [a for a in rest if not a.startswith("--") and a not in skip_vals]
+        return critique(pos[0] if pos else "", craft_report_path=cr_path, as_text=as_text)
     if cmd == "calibrate":
         return calibrate(evidence_only="--evidence-only" in rest)
     if cmd == "bisect":
@@ -1713,11 +2259,14 @@ def main(argv):
     if cmd == "round":
         return round_(rest[0] if rest else "", "--force" in rest)
     if cmd == "review":
+        v4 = "--v4" in rest
         v3 = "--v3" in rest
         cr_path = rest[rest.index("--craft-report") + 1] if "--craft-report" in rest and rest.index("--craft-report") + 1 < len(rest) else None
         skip_vals = {cr_path} if cr_path else set()
         pos = [a for a in rest if not a.startswith("--") and a not in skip_vals]
         target = pos[0] if pos else ""
+        if v4:
+            return review_v4(target, craft_report_path=cr_path)
         return review_v3(target, craft_report_path=cr_path) if v3 else review(target)
     return out("fail", f"director: unknown command {cmd}", "lune run kit vfx director learn")
 

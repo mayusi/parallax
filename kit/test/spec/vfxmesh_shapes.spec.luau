@@ -7,10 +7,12 @@ local luau = require("@lune/luau")
 local roblox = require("@lune/roblox")
 local test, check = frk.test, frk.check
 
+local StageMesh = require("../../../src/kit/vfx/StageMesh")
 local VfxArc = require("../../../src/kit/VfxArc")
 local VfxBudget = require("../../../src/kit/VfxBudget")
 local VfxValidate3 = require("../../../src/kit/VfxValidate3")
 
+local CFrame: any = (roblox :: any).CFrame
 local Vector3: any = (roblox :: any).Vector3
 local Vector2: any = (roblox :: any).Vector2
 
@@ -232,8 +234,281 @@ return function()
 				end
 				check.is_true(hasAnimTimesErr({ 0.5, 1.0, 1.5 })) -- too short
 				check.is_true(hasAnimTimesErr({ 1.0, 0.5, 1.5, 2.0 })) -- non-monotonic
+				check.is_true(hasAnimTimesErr({ 0.5, 0.5, 1.5, 2.0 })) -- t0 == t1 (must be t0 < t1)
+				check.is_true(hasAnimTimesErr({ 0.5, 1.0, 2.0, 2.0 })) -- t2 == t3 (must be t2 < t3)
 				check.is_true(hasAnimTimesErr({ -0.1, 0.5, 1.0, 1.5 })) -- negative
 				check.is_true(hasAnimTimesErr("0.72,0.94")) -- not an array
+				-- t1 == t2 is valid (0 <= t0 < t1 <= t2 < t3)
+				check.is_false(hasAnimTimesErr({ 0.2, 0.8, 0.8, 1.5 }))
+			end
+		)
+
+		test.case(
+			"VfxValidate3 validates tipFade/rootFade/fresnelFade [0,1] and all 5 booth.actorAnim values",
+			function()
+				for _, anim in { "none", "sandwich_vanish", "spin_lock", "stealth_cloak", "flame_stance" } do
+					local preset = {
+						version = 3,
+						duration = 2.0,
+						booth = { stage = "combat", actorAnim = anim },
+						layers = {
+							{
+								name = "faded_flame",
+								kind = "mesh",
+								shape = "flame",
+								at = 0,
+								life = 1.2,
+								tipFade = 0.35,
+								rootFade = 0.2,
+								fresnelFade = 0.65,
+								params = { radius = 1.8, height = 4.2, pinch = 0.25, jagged = 0.2, curl = 0.4 },
+							},
+						},
+					}
+					local issues = VfxValidate3.preset("fade_" .. anim, preset, {})
+					check.equal(#issues, 0)
+				end
+
+				-- invalid actorAnim rejected
+				local badAnim = {
+					version = 3,
+					duration = 1.5,
+					booth = { actorAnim = "invalid_pose" },
+					layers = { { name = "m", kind = "mesh", shape = "ring", at = 0, life = 1 } },
+				}
+				local foundBadAnim = false
+				for _, iss in VfxValidate3.preset("bad_anim", badAnim, {}) do
+					if iss.severity == "error" and string.find(iss.path, "booth.actorAnim", 1, true) then
+						foundBadAnim = true
+					end
+				end
+				check.is_true(foundBadAnim)
+
+				-- out-of-range and non-number tipFade/rootFade/fresnelFade rejected
+				for _, key in { "tipFade", "rootFade", "fresnelFade" } do
+					for _, badVal in { -0.05, 1.05, "soft" } do
+						local layer: any = { name = "m", kind = "mesh", shape = "flame", at = 0, life = 1 }
+						layer[key] = badVal
+						local foundErr = false
+						for _, iss in
+							VfxValidate3.preset("bad_" .. key, { version = 3, duration = 1, layers = { layer } }, {})
+						do
+							if iss.severity == "error" and string.find(iss.path, key, 1, true) then
+								foundErr = true
+							end
+						end
+						check.is_true(foundErr)
+					end
+				end
+			end
+		)
+
+		test.case(
+			"StageMesh and VfxMesh.alphaAt deliver 1:1 tipFade/rootFade/fresnelFade math with zero-op defaults",
+			function()
+				-- zero-op when omitted or 0
+				check.equal(StageMesh.gradientAlpha(0, nil, nil), 1)
+				check.equal(StageMesh.gradientAlpha(0.5, 0, 0), 1)
+				check.equal(StageMesh.gradientAlpha(1, 0, 0), 1)
+				check.equal(StageMesh.fresnelAlpha(0, nil), 1)
+				check.equal(StageMesh.fresnelAlpha(0, 0), 1)
+				check.equal(StageMesh.fresnelTransparency(0.25, 0, nil), 0.25)
+				check.equal(VfxMesh.alphaAt({}, 0.5, 0), 1)
+				check.equal(VfxMesh.alphaAt({}, 0.5, 1), 1)
+
+				-- rootFade & tipFade vertical gradient parity between StageMesh and VfxMesh.alphaAt
+				local fadeP = { rootFade = 0.25, tipFade = 0.3 }
+				check.is_true(StageMesh.gradientAlpha(0, 0.25, 0.3) < 1e-6)
+				check.is_true(math.abs(StageMesh.gradientAlpha(0.125, 0.25, 0.3) - 0.5) < 1e-5)
+				check.is_true(math.abs(StageMesh.gradientAlpha(0.5, 0.25, 0.3) - 1) < 1e-5)
+				check.is_true(math.abs(StageMesh.gradientAlpha(0.85, 0.25, 0.3) - 0.5) < 1e-5)
+				check.is_true(StageMesh.gradientAlpha(1, 0.25, 0.3) < 1e-6)
+				for _, v in { 0, 0.125, 0.5, 0.85, 1 } do
+					check.is_true(
+						math.abs(VfxMesh.alphaAt(fadeP, 0.5, v) - StageMesh.gradientAlpha(v, 0.25, 0.3)) < 1e-6
+					)
+				end
+
+				-- fresnelAlpha parity: mix(1, smoothstep(0, 0.55, |ndotv|), fresnelFade)
+				check.is_true(math.abs(StageMesh.fresnelAlpha(0, 0.6) - 0.4) < 1e-6)
+				check.is_true(math.abs(StageMesh.fresnelAlpha(0, 1.0) - 0.0) < 1e-6)
+				check.is_true(math.abs(StageMesh.fresnelAlpha(0.55, 1.0) - 1.0) < 1e-6)
+				check.is_true(math.abs(StageMesh.fresnelAlpha(0.8, 0.7) - 1.0) < 1e-6)
+				check.is_true(StageMesh.fresnelTransparency(0.2, 0.0, 0.8) > 0.8)
+				check.is_true(math.abs(StageMesh.fresnelTransparency(0.2, 0.7, 0.8) - 0.2) < 1e-6)
+
+				-- mergeFadeParams leaves untouched params when fade keys omitted; clones cleanly when present
+				local orig = { radius = 2 }
+				check.equal(StageMesh.mergeFadeParams({ shape = "flame" }, orig), orig)
+				local merged = StageMesh.mergeFadeParams(
+					{ shape = "flame", tipFade = 0.4, rootFade = 0.2, fresnelFade = 0.5 },
+					orig
+				)
+				check.is_true(merged ~= orig)
+				check.equal(orig.tipFade, nil)
+				check.equal(merged.radius, 2)
+				check.equal(merged.tipFade, 0.4)
+				check.equal(merged.rootFade, 0.2)
+				check.equal(merged.fresnelFade, 0.5)
+
+				-- applyMeshFade calls built.fresnel on EditableMesh and keeps eye-level flame static shells visible
+				local calledView, calledFade = nil, nil
+				local mockBuilt = {
+					fresnel = function(v: any, f: number)
+						calledView = v
+						calledFade = f
+					end,
+				}
+				local cf = CFrame.new(0, 0, 0)
+				local tDyn = StageMesh.applyMeshFade(
+					{} :: any,
+					{ shape = "flame", fresnelFade = 0.7 },
+					0.15,
+					cf,
+					Vector3.new(0, 0, 10),
+					mockBuilt
+				)
+				check.is_true(calledView ~= nil)
+				check.equal(calledFade, 0.7)
+				check.is_true(math.abs(tDyn - 0.15) < 1e-6)
+
+				-- static shell side-view of vertical flame remains crisp (ndotv = 1 -> unchanged baseTransp)
+				local tSide = StageMesh.applyMeshFade(
+					{} :: any,
+					{ shape = "flame", fresnelFade = 0.8 },
+					0.2,
+					cf,
+					Vector3.new(10, 0, 0),
+					nil
+				)
+				check.is_true(math.abs(tSide - 0.2) < 1e-6)
+				-- static shell top-down pole view of vertical flame softens gently
+				local tTop = StageMesh.applyMeshFade(
+					{} :: any,
+					{ shape = "flame", fresnelFade = 0.8 },
+					0.2,
+					cf,
+					Vector3.new(0, 10, 0),
+					nil
+				)
+				check.is_true(tTop > 0.2 and tTop < 1.0)
+			end
+		)
+
+		test.case(
+			"VfxMesh.computeSmoothNormals produces unit-length NaN-free normals and zero degenerate triangles on sculpted flame/tongue/spikes",
+			function()
+				local cases = {
+					{
+						name = "sculpted_flame",
+						grid = VfxMesh._shapes.flame({
+							radius = 2.0,
+							height = 5.0,
+							lobes = 5,
+							lobe = 0.16,
+							pinch = 0.35,
+							jagged = 0.25,
+							curl = 0.8,
+							segments = 24,
+							rings = 10,
+						}),
+					},
+					{
+						name = "pinched_tip_flame",
+						grid = VfxMesh._shapes.flame({
+							radius = 2.0,
+							height = 5.0,
+							tip = 0,
+							pinch = 0.3,
+							jagged = 0.2,
+							curl = 0.5,
+							segments = 16,
+							rings = 8,
+						}),
+					},
+					{
+						name = "sculpted_tongue",
+						grid = VfxMesh._shapes.tongue({
+							radius = 2.0,
+							height = 4.0,
+							arc = 50,
+							taper = 0.7,
+							lean = 0.4,
+							curl = 0.6,
+							cup = 0.4,
+							segments = 6,
+							rings = 8,
+						}),
+					},
+					{
+						name = "pointed_tongue",
+						grid = VfxMesh._shapes.tongue({
+							radius = 2.0,
+							height = 4.0,
+							arc = 50,
+							taper = 1.0,
+							curl = 0.5,
+							cup = 0.3,
+							segments = 6,
+							rings = 8,
+						}),
+					},
+					{
+						name = "sculpted_spikes_flat",
+						grid = VfxMesh._shapes.spikes({
+							count = 6,
+							radius = 1.8,
+							h0 = 3,
+							h1 = 5,
+							curve = 0.45,
+							twist = 1.2,
+							cup = 0,
+							rings = 5,
+							seed = 4,
+						}),
+					},
+					{
+						name = "sculpted_spikes_cupped",
+						grid = VfxMesh._shapes.spikes({
+							count = 6,
+							radius = 1.8,
+							h0 = 3,
+							h1 = 5,
+							curve = 0.45,
+							twist = 1.2,
+							cup = 0.5,
+							rings = 5,
+							seed = 4,
+						}),
+					},
+				}
+
+				for _, c in cases do
+					local res = VfxMesh.computeSmoothNormals(c.grid)
+					check.is_true(#res.normals > 0)
+					check.is_true(#res.triangles > 0)
+					check.equal(res.degenerateCount, 0)
+					for _, n in res.normals do
+						-- finite (no NaN) and unit length
+						check.is_true(n.X == n.X and n.Y == n.Y and n.Z == n.Z)
+						check.is_true(math.abs(n.Magnitude - 1) < 1e-5)
+					end
+					for _, tri in res.triangles do
+						local p1, p2, p3 = res.positions[tri[1]], res.positions[tri[2]], res.positions[tri[3]]
+						local area2 = (p2 - p1):Cross(p3 - p1).Magnitude
+						check.is_true(area2 > 1e-10 and area2 == area2)
+					end
+				end
+
+				-- Verify seamless seam welding on sculpted flame (u = 0 and u = 1 normals match on every ring)
+				local flameGrid = cases[1].grid
+				local flameRes = VfxMesh.computeSmoothNormals(flameGrid)
+				local stride = flameGrid.cols + 1
+				for j = 0, flameGrid.rows do
+					local firstN = flameRes.normals[j * stride + 1]
+					local lastN = flameRes.normals[j * stride + stride]
+					check.is_true((firstN - lastN).Magnitude < 1e-5)
+				end
 			end
 		)
 	end)

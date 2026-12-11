@@ -320,5 +320,253 @@ class TestParitySafeAnimepass(unittest.TestCase):
             shutil.rmtree(tmp, ignore_errors=True)
 
 
+class TestDirectorV4RulesAndCritique(unittest.TestCase):
+    def test_director_v4_has_26_rules_and_all_5_new_lints_registered(self):
+        rules_path = os.path.join(ROOT, "kit", "knowledge", "vault", "vfx", "director_rules.json")
+        rules = json.load(open(rules_path, encoding="utf-8"))["rules"]
+        self.assertEqual(len(rules), 26, f"Expected 26 rules in director_rules.json, got {len(rules)}")
+        by_id = {r["id"]: r for r in rules}
+        for rid, rtype in (
+            ("light-palette-harmony", "light_palette_harmony"),
+            ("actor-choreography-match", "actor_choreography_match"),
+            ("cloth-peel-nonflat", "cloth_peel_nonflat"),
+            ("prop-silhouette-craft", "prop_silhouette_craft"),
+            ("dissolve-actor-anchor", "dissolve_actor_anchor"),
+        ):
+            self.assertIn(rid, by_id)
+            self.assertEqual(by_id[rid]["type"], rtype)
+            self.assertIn(rtype, director.LINTS)
+
+    def test_v4_rules_catch_real_defects_and_pass_clean_cases(self):
+        # 1. light-palette-harmony
+        bad_light = {
+            "version": 3,
+            "vfx_category": "dissolve_stealth",
+            "art_style": "anime_sakuga",
+            "palette": {"indigo": [52, 20, 130], "violet": [130, 42, 210], "amber": [244, 148, 22]},
+            "layers": [
+                {"name": "cloak", "kind": "mesh", "shape": "cards", "color": "violet"},
+                {"name": "shadow", "kind": "decal", "color": "indigo"},
+                {"name": "orange_lamp", "kind": "light", "color": "amber", "brightness": 5.8},
+            ],
+        }
+        good_light = json.loads(json.dumps(bad_light))
+        good_light["layers"][2]["color"] = "violet"
+        self.assertTrue(director.lint_light_palette_harmony(bad_light))
+        self.assertEqual(director.lint_light_palette_harmony(good_light), [])
+
+        # 2. actor-choreography-match
+        bad_anim = {
+            "version": 3,
+            "vfx_category": "dissolve_stealth",
+            "booth": {"stage": "combat"},
+            "layers": [],
+        }
+        good_anim = {
+            "version": 3,
+            "vfx_category": "dissolve_stealth",
+            "booth": {"stage": "combat", "actorAnim": "stealth_cloak"},
+            "layers": [],
+        }
+        self.assertTrue(director.lint_actor_choreography_match(bad_anim))
+        self.assertEqual(director.lint_actor_choreography_match(good_anim), [])
+
+        # 3. cloth-peel-nonflat
+        orig_seq = director._seq_doc
+        try:
+            import math as _m
+            flat_pts = []
+            curved_pts = []
+            for r in range(6):
+                v = r / 5.0
+                for c in range(6):
+                    x = -0.45 + 0.9 * (c / 5.0)
+                    y = 0.1 + 0.55 * v
+                    flat_pts.extend([x, y, 0.001])
+                    curved_pts.extend([x, y, 0.30 * _m.cos(x * _m.pi / 0.45) + 0.14 * _m.sin(v * _m.pi * 2.0)])
+            seqs = {
+                "cloth_peel_flat": {"recipe": "cloth", "args": {"size": [9.0, 9.0]}, "frames": [flat_pts] * 8},
+                "cloth_peel_curved": {"recipe": "cloth", "args": {"size": [9.0, 9.0]}, "frames": [curved_pts] * 8},
+            }
+            director._seq_doc = lambda k: seqs.get(k)
+            bad_cloth = {
+                "version": 3,
+                "layers": [{"name": "peel", "kind": "mesh", "shape": "seq", "scale": 9.0, "params": {"seq": "cloth_peel_flat"}}],
+            }
+            good_cloth = {
+                "version": 3,
+                "layers": [{"name": "peel", "kind": "mesh", "shape": "seq", "scale": 9.0, "params": {"seq": "cloth_peel_curved"}}],
+            }
+            self.assertTrue(director.lint_cloth_peel_nonflat(bad_cloth))
+            self.assertEqual(director.lint_cloth_peel_nonflat(good_cloth), [])
+        finally:
+            director._seq_doc = orig_seq
+
+        # 4. prop-silhouette-craft
+        bad_prop = {
+            "version": 3,
+            "vfx_category": "environmental",
+            "layers": [
+                {"name": "pedestal", "kind": "mesh", "shape": "tube", "material": "Metal", "params": {"segments": 16}},
+                {"name": "bowl", "kind": "mesh", "shape": "cone", "material": "Metal", "params": {"segments": 16}},
+            ],
+        }
+        good_prop = {
+            "version": 3,
+            "vfx_category": "environmental",
+            "layers": [
+                {"name": "censer", "kind": "mesh", "shape": "shell", "shell": "ornate_incense_censer", "material": "Metal"},
+            ],
+        }
+        self.assertTrue(director.lint_prop_silhouette_craft(bad_prop))
+        self.assertEqual(director.lint_prop_silhouette_craft(good_prop), [])
+
+        # 5. dissolve-actor-anchor
+        orig_spec = director.texture_spec
+        try:
+            director.texture_spec = lambda k: (
+                {"recipe": "dissolve", "from": "plain", "dissolve": {"pattern": "dither", "mask": "silhouette"}}
+                if k == "sil_dither"
+                else None
+            )
+            bad_anchor = {
+                "version": 3,
+                "booth": {"stage": "combat"},
+                "layers": [
+                    {
+                        "name": "double_head_sticker",
+                        "kind": "mesh",
+                        "shape": "cards",
+                        "point": [0, 4.9, 0],
+                        "texture": "sil_dither",
+                        "params": {"height": 5.4},
+                        "scale": 1.0,
+                    }
+                ],
+            }
+            good_anchor = {
+                "version": 3,
+                "booth": {"stage": "combat"},
+                "layers": [
+                    {
+                        "name": "aligned_sil",
+                        "kind": "mesh",
+                        "shape": "cards",
+                        "point": [0, 2.7, 0],
+                        "texture": "sil_dither",
+                        "params": {"height": 5.2},
+                        "scale": 1.0,
+                    }
+                ],
+            }
+            self.assertTrue(director.lint_dissolve_actor_anchor(bad_anchor))
+            self.assertEqual(director.lint_dissolve_actor_anchor(good_anchor), [])
+        finally:
+            director.texture_spec = orig_spec
+
+    def test_critique_cli_scores_6_pillars_in_json_and_text_modes(self):
+        tmp = tempfile.mkdtemp(prefix="director_critique_")
+        try:
+            clean = {
+                "version": 3,
+                "tier": "simple",
+                "duration": 1.8,
+                "vfx_category": "dissolve_stealth",
+                "art_style": "anime_sakuga",
+                "scale_tier": "small",
+                "booth": {"stage": "combat", "actorAnim": "stealth_cloak"},
+                "palette": {
+                    "void": [20, 12, 38],
+                    "indigo": [56, 24, 128],
+                    "violet": [134, 52, 214],
+                },
+                "beats": {"anticipate": 0.1, "vanish": 0.65, "fade": 1.3},
+                "layers": [
+                    {
+                        "name": "cloak_mesh",
+                        "kind": "mesh",
+                        "shape": "cards",
+                        "material": "SmoothPlastic",
+                        "texture": "woven_silk_drape",
+                        "surface": 1,
+                        "color": "violet",
+                        "scale": [[0, [0.8, 0.9, 0.8]], [1, [1.1, 1.05, 1.1]]],
+                        "transparency": [[0, 0.2], [1, 1.0]],
+                    },
+                    {
+                        "name": "cloak_light",
+                        "kind": "light",
+                        "point": [0, 3.0, 0],
+                        "color": "violet",
+                        "brightness": [[0, 0.0], [0.5, 3.4], [1, 0.0]],
+                    },
+                ],
+            }
+            bad = json.loads(json.dumps(clean))
+            del bad["booth"]["actorAnim"]
+            bad["palette"]["amber_clash"] = [245, 145, 18]
+            bad["layers"][1]["color"] = "amber_clash"
+            bad["layers"][1]["brightness"] = 6.0
+
+            clean_path = os.path.join(tmp, "clean_preset.json")
+            bad_path = os.path.join(tmp, "bad_preset.json")
+            json.dump(clean, open(clean_path, "w", encoding="utf-8"))
+            json.dump(bad, open(bad_path, "w", encoding="utf-8"))
+
+            proc_clean = subprocess.run(
+                [sys.executable, DIRECTOR_PY, "critique", clean_path],
+                cwd=ROOT,
+                capture_output=True,
+                text=True,
+                timeout=60,
+                check=False,
+            )
+            self.assertEqual(proc_clean.returncode, 0, proc_clean.stderr or proc_clean.stdout)
+            res_clean = json.loads(proc_clean.stdout.strip().splitlines()[-1])
+            expected_pillars = {
+                "silhouette_craft",
+                "color_light_harmony",
+                "motion_pacing_arc",
+                "material_shading",
+                "actor_fx_integration",
+                "method_authenticity",
+            }
+            self.assertEqual(set(res_clean["pillars"].keys()), expected_pillars)
+            for val in res_clean["pillars"].values():
+                self.assertGreaterEqual(val, 0)
+                self.assertLessEqual(val, 100)
+            self.assertIn(res_clean["grade"], ("S", "A", "B", "C", "D", "F"))
+            self.assertGreaterEqual(res_clean["overall_score"], 90.0)
+            self.assertIn("Creative Director v4 Critique", res_clean["text"])
+
+            proc_bad = subprocess.run(
+                [sys.executable, DIRECTOR_PY, "critique", bad_path],
+                cwd=ROOT,
+                capture_output=True,
+                text=True,
+                timeout=60,
+                check=False,
+            )
+            res_bad = json.loads(proc_bad.stdout.strip().splitlines()[-1])
+            self.assertLess(res_bad["overall_score"], res_clean["overall_score"])
+            self.assertLess(res_bad["pillars"]["color_light_harmony"], 100)
+            self.assertLess(res_bad["pillars"]["actor_fx_integration"], 100)
+            self.assertTrue(res_bad["fixes"])
+
+            proc_text = subprocess.run(
+                [sys.executable, DIRECTOR_PY, "critique", clean_path, "--text"],
+                cwd=ROOT,
+                capture_output=True,
+                text=True,
+                timeout=60,
+                check=False,
+            )
+            self.assertEqual(proc_text.returncode, 0, proc_text.stderr or proc_text.stdout)
+            self.assertIn("silhouette_craft", proc_text.stdout)
+            self.assertIn("Grade", proc_text.stdout)
+        finally:
+            shutil.rmtree(tmp, ignore_errors=True)
+
+
 if __name__ == "__main__":
     unittest.main()

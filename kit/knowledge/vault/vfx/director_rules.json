@@ -240,6 +240,46 @@
    "since": "2026-12-08",
    "piece": "Creative Director v3",
    "lesson": "skinning a cloth.py seq with a hard-framed geometric/prism/HUD/magic-circle texture makes draped fabric read like a rigid glowing signboard: pair cloth meshes with woven or feathered fabric textures"
+  },
+  {
+   "id": "light-palette-harmony",
+   "type": "light_palette_harmony",
+   "severity": "v4_warn",
+   "since": "2026-12-11",
+   "piece": "Creative Director v4",
+   "lesson": "point lights and emissive accents must harmonize with the primary mesh/particle hue family: a bright warm orange/amber light under a cool purple/indigo stealth or curse preset reads as an accidental color clash (prism_refraction / optical_refraction are exempt)"
+  },
+  {
+   "id": "actor-choreography-match",
+   "type": "actor_choreography_match",
+   "severity": "v4_warn",
+   "since": "2026-12-11",
+   "piece": "Creative Director v4",
+   "lesson": "dissolve_stealth / stealth_dissolve presets staged on combat or duel must drive the actor with booth.actorAnim (e.g. stealth_cloak or sandwich_vanish) so the character dematerializes in sync with the FX instead of standing frozen inside it"
+  },
+  {
+   "id": "cloth-peel-nonflat",
+   "type": "cloth_peel_nonflat",
+   "severity": "v4_warn",
+   "since": "2026-12-11",
+   "piece": "Creative Director v4",
+   "lesson": "active vertical cloth.py seq frames (bbox_height >= 0.8 studs) must hold real 3D curvature (PCA planarity >= 0.035 on > 75% of vertical frames) instead of lifting like a stiff flat mattress/card (flat floor-collapse frames < 0.8 studs are allowed)"
+  },
+  {
+   "id": "prop-silhouette-craft",
+   "type": "prop_silhouette_craft",
+   "severity": "v4_warn",
+   "since": "2026-12-11",
+   "piece": "Creative Director v4",
+   "lesson": "environmental hero props must use sculpted VfxShells (e.g. ornate_incense_censer) rather than stacked low-segment primitive cone/Cylinder/tube placeholders"
+  },
+  {
+   "id": "dissolve-actor-anchor",
+   "type": "dissolve_actor_anchor",
+   "severity": "v4_warn",
+   "since": "2026-12-11",
+   "piece": "Creative Director v4",
+   "lesson": "silhouette-masked dissolve layers on combat or duel stages must anchor inside the 5.2-stud actor envelope (center Y in [1.8, 3.6], height in [3.6, 6.8]) so they align to the character instead of floating as a double-headed sticker"
   }
  ],
  "praised": {}

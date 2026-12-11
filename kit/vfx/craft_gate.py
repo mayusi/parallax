@@ -1,17 +1,28 @@
-"""craft_gate.py — Rendered-Frame Visual Craft Gate for Parallax VFX (Creative Director v3).
+"""craft_gate.py — Visual Craft Gate v2 for Parallax VFX (Creative Director v4).
 
-Inspects recorded frames (frame-0 background-subtracted — works on Night AND Daylight with
-zero external reference files) to catch visual craft defects that static JSON lints and
-global contrast checks miss:
+Inspects both recorded frames (frame-0 background-subtracted — works on Night AND Daylight with
+zero external reference files) and preset/mesh geometry to catch visual craft defects that global
+contrast checks miss:
 
-  1. `hard_rect_edge`        — raw rectangular cards, unmasked Bayer boxes, square water tanks
-                               (area >= 1.5%, bbox fill >= 0.86, straight axis-aligned perimeter >= 0.55)
-  2. `opaque_smooth_blob`    — opaque turquoise haze eggs, flat plastic balloons
-                               (area >= 3.0%, bbox fill >= 0.72, interior local_std < 9.0, lum_bands <= 2)
-  3. `beat_evolution` &      — static / frozen-card VFX (`motion_energy < 0.0035`, or consecutive
-     `vfx_static`              showcase beats stagnant with mask IoU >= 0.82 and mean_diff < 8.0)
-  4. `floating_island_check` — disconnected opaque floating pieces on non-explosion categories
-                               (`spatial_fold`, `mesh_aura`, `dissolve_stealth`; respects `duel` 2-point hops)
+  Rendered-frame checks:
+  1. `hard_rect_edge`            — raw rectangular cards, unmasked Bayer boxes, square water tanks
+                                   (area >= 1.5%, bbox fill >= 0.86, straight axis-aligned perimeter >= 0.55)
+  2. `opaque_smooth_blob`        — opaque turquoise haze eggs, flat plastic balloons
+                                   (area >= 3.0%, bbox fill >= 0.72, interior local_std < 9.0, lum_bands <= 2)
+  3. `beat_evolution` &          — static / frozen-card VFX (`motion_energy < 0.0035`, or consecutive
+     `vfx_static`                  showcase beats stagnant with mask IoU >= 0.82 and mean_diff < 8.0)
+  4. `floating_island_check`     — disconnected opaque floating pieces on non-explosion categories
+                                   (`spatial_fold`, `mesh_aura`, `dissolve_stealth`; respects `duel` 2-point hops)
+
+  Preset / mesh geometry checks (v2):
+  5. `seq_flatness_check`        — cloth `seq` PCA planarity (`lambda_min / lambda_max < 0.035` on >= 25% of
+                                   vertical frames with `bbox_height >= 0.8` studs; allows flat floor-collapse)
+  6. `mesh_actor_puncture_check` — body-draping cloth `seq` penetration inside Booth actor torso/head capsule
+                                   (`r < 0.55`, `y in [1.2, 4.8]`) on `combat`/`duel` stages
+  7. `palette_clash_check`       — `light` / emissive hue clash vs primary mesh/particle hues (e.g. bright
+                                   orange/amber light under cool purple/indigo stealth/curse preset)
+  8. `dissolve_alignment_check`  — `silhouette`-masked dissolve anchor Y (`[1.8, 3.6]`) and vertical height
+                                   (`[3.6, 6.8]`) alignment to the 5.2-stud actor envelope on `combat`/`duel`
 
 Usage:
   python kit/vfx/craft_gate.py --preset <preset.json> --frames <dir> [--view hero] [--fps 24] [--out <report.json>]
@@ -59,6 +70,24 @@ STAGNANT_BEAT_MEAN_DIFF = 8.0
 FLOATING_CHECK_CATEGORIES = ("spatial_fold", "mesh_aura", "dissolve_stealth")
 FLOATING_ISLAND_MIN_AREA_FRAC = 0.015
 FLOATING_ISLAND_GAP_FRAC = 0.12
+
+# v2 Preset / Mesh Geometry Craft Thresholds (Creative Director v4)
+SEQ_FLATNESS_MIN_HEIGHT = 0.8
+SEQ_FLATNESS_MIN_PLANARITY = 0.035
+SEQ_FLATNESS_MAX_FLAT_FRAC = 0.25
+
+ACTOR_CORE_RADIUS = 0.55
+ACTOR_CORE_Y_MIN = 1.2
+ACTOR_CORE_Y_MAX = 4.8
+ACTOR_CENTER_TOL = 1.5
+
+DISSOLVE_Y_MIN = 1.8
+DISSOLVE_Y_MAX = 3.6
+DISSOLVE_H_MIN = 3.6
+DISSOLVE_H_MAX = 6.8
+
+PALETTE_CLASH_EXEMPT_CATEGORIES = ("prism_refraction", "optical_refraction")
+STEALTH_CURSE_CATEGORIES = ("dissolve_stealth", "stealth_dissolve", "curse_debuff")
 
 LUM_BANDS = [(0.0, 90.0), (90.0, 150.0), (150.0, 200.0), (200.0, 235.0), (235.0, 256.0)]
 
@@ -430,6 +459,550 @@ def check_floating_islands(
     )
 
 
+# ------------------------------------------------------------------ v2 Preset & Mesh Geometry Checks (Creative Director v4)
+def _is_keys(v: Any) -> bool:
+    return (
+        isinstance(v, list)
+        and len(v) > 0
+        and isinstance(v[0], list)
+        and len(v[0]) == 2
+        and isinstance(v[0][0], (int, float))
+        and not isinstance(v[0][0], bool)
+    )
+
+
+def _max_scalar(v: Any, default: float = 1.0) -> float:
+    if isinstance(v, (int, float)) and not isinstance(v, bool):
+        return float(v)
+    if isinstance(v, list):
+        if _is_keys(v):
+            vals = [_max_scalar(kp[1], default) for kp in v]
+            return max(vals) if vals else default
+        nums = [float(x) for x in v if isinstance(x, (int, float)) and not isinstance(x, bool)]
+        return max(nums) if nums else default
+    if isinstance(v, dict):
+        vals = [_max_scalar(v[k], default) for k in ("from", "to") if k in v]
+        return max(vals) if vals else default
+    return default
+
+
+def _scale_vec3(v: Any, default: tuple[float, float, float] = (1.0, 1.0, 1.0)) -> tuple[float, float, float]:
+    if isinstance(v, (int, float)) and not isinstance(v, bool):
+        s = abs(float(v))
+        return (s, s, s)
+    if isinstance(v, list):
+        if _is_keys(v):
+            vecs = [_scale_vec3(kp[1], default) for kp in v]
+            return (
+                max(x[0] for x in vecs),
+                max(x[1] for x in vecs),
+                max(x[2] for x in vecs),
+            )
+        if len(v) >= 3 and all(isinstance(x, (int, float)) and not isinstance(x, bool) for x in v[:3]):
+            return (abs(float(v[0])), abs(float(v[1])), abs(float(v[2])))
+        if len(v) == 2 and all(isinstance(x, (int, float)) and not isinstance(x, bool) for x in v):
+            return (abs(float(v[0])), abs(float(v[1])), abs(float(v[0])))
+    if isinstance(v, dict):
+        vecs = [_scale_vec3(v[k], default) for k in ("from", "to") if k in v]
+        if vecs:
+            return (
+                max(x[0] for x in vecs),
+                max(x[1] for x in vecs),
+                max(x[2] for x in vecs),
+            )
+    return default
+
+
+def _resolve_point(pt: Any, points_map: dict[str, Any] | None) -> tuple[float, float, float]:
+    if isinstance(pt, str) and isinstance(points_map, dict):
+        pt = points_map.get(pt)
+    if isinstance(pt, list) and len(pt) >= 3 and all(isinstance(x, (int, float)) and not isinstance(x, bool) for x in pt[:3]):
+        return (float(pt[0]), float(pt[1]), float(pt[2]))
+    return (0.0, 0.0, 0.0)
+
+
+def _resolve_colors(c: Any, palette: dict[str, Any] | None) -> list[tuple[float, float, float]]:
+    if c is None:
+        return []
+    if isinstance(c, str):
+        val = (palette or {}).get(c)
+        return _resolve_colors(val, palette) if val is not None else []
+    if isinstance(c, list):
+        if _is_keys(c):
+            out: list[tuple[float, float, float]] = []
+            for kp in c:
+                out.extend(_resolve_colors(kp[1], palette))
+            return out
+        if len(c) == 3 and all(isinstance(x, (int, float)) and not isinstance(x, bool) for x in c):
+            return [(float(c[0]), float(c[1]), float(c[2]))]
+    return []
+
+
+def _rgb_to_hsv_deg(rgb: tuple[float, float, float]) -> tuple[float, float, float]:
+    r, g, b = [max(0.0, min(1.0, x / 255.0)) for x in rgb]
+    mx, mn = max(r, g, b), min(r, g, b)
+    df = mx - mn
+    if df <= 1e-9:
+        h = 0.0
+    elif mx == r:
+        h = (60.0 * ((g - b) / df) + 360.0) % 360.0
+    elif mx == g:
+        h = (60.0 * ((b - r) / df) + 120.0) % 360.0
+    else:
+        h = (60.0 * ((r - g) / df) + 240.0) % 360.0
+    s = 0.0 if mx <= 1e-9 else df / mx
+    return h, s, mx
+
+
+def _hue_distance(h1: float, h2: float) -> float:
+    d = abs(h1 - h2) % 360.0
+    return min(d, 360.0 - d)
+
+
+def _load_seq_doc(seq_name: str, effects_dir: str | None = None, seq_loader: Any = None) -> dict[str, Any] | None:
+    if not isinstance(seq_name, str) or not seq_name:
+        return None
+    if seq_loader is not None:
+        return seq_loader(seq_name)
+    base = effects_dir or os.path.join("assets", "effects")
+    cand = seq_name if (os.path.isfile(seq_name) and seq_name.endswith(".json")) else os.path.join(base, "seq", f"{seq_name}.json")
+    try:
+        with open(cand, encoding="utf-8") as fh:
+            data = json.load(fh)
+        return data if isinstance(data, dict) else None
+    except (OSError, ValueError):
+        return None
+
+
+def _load_tex_spec(tex_key: str, textures_dir: str | None = None, tex_loader: Any = None) -> dict[str, Any] | None:
+    if not isinstance(tex_key, str) or not tex_key:
+        return None
+    if tex_loader is not None:
+        return tex_loader(tex_key)
+    base = textures_dir or os.path.join("assets", "textures")
+    cand = os.path.join(base, f"{tex_key}.json")
+    try:
+        with open(cand, encoding="utf-8") as fh:
+            data = json.load(fh)
+        return data if isinstance(data, dict) else None
+    except (OSError, ValueError):
+        return None
+
+
+def _is_cloth_seq(seq_name: str, seq_doc: dict[str, Any] | None) -> bool:
+    sn_l = str(seq_name or "").lower()
+    if "cloth" in sn_l:
+        return True
+    if isinstance(seq_doc, dict):
+        if str(seq_doc.get("recipe") or "").lower() == "cloth" or str(seq_doc.get("sim") or "").lower() == "cloth":
+            return True
+        args = seq_doc.get("args") if isinstance(seq_doc.get("args"), dict) else {}
+        if "pin" in args and "stiff" not in args:
+            return True
+    return False
+
+
+def _seq_world_scale(layer: dict[str, Any], seq_doc: dict[str, Any] | None) -> tuple[float, float, float]:
+    if "scale" in layer and layer["scale"] is not None:
+        return _scale_vec3(layer["scale"])
+    args = seq_doc.get("args") if isinstance(seq_doc, dict) and isinstance(seq_doc.get("args"), dict) else {}
+    sz = args.get("size")
+    if isinstance(sz, list) and sz and all(isinstance(x, (int, float)) for x in sz):
+        m = float(max(sz))
+        return (m, m, m)
+    return (1.0, 1.0, 1.0)
+
+
+def check_seq_flatness(
+    preset: dict[str, Any],
+    effects_dir: str | None = None,
+    seq_loader: Any = None,
+    peel_only: bool = False,
+) -> tuple[bool, list[str], dict[str, Any]]:
+    """Verify cloth `seq` assets have true 3D curvature (PCA planarity) on vertical active frames.
+
+    Fails if active vertical cloth frames (bbox_height >= 0.8 studs) flatten to a stiff rigid card
+    (planarity = lambda_min / lambda_max < 0.035 on >= 25% of vertical frames).
+    Intentional flat floor-collapse frames (bbox_height < 0.8 studs) are exempt.
+    """
+    layers = [l for l in ((preset or {}).get("layers") or []) if isinstance(l, dict)]
+    problems: list[str] = []
+    details: list[dict[str, Any]] = []
+    worst_flat_frac = 0.0
+
+    for l in layers:
+        if l.get("kind") != "mesh" or l.get("shape") != "seq":
+            continue
+        params = l.get("params") if isinstance(l.get("params"), dict) else {}
+        seq_name = params.get("seq") or l.get("seq")
+        if not isinstance(seq_name, str) or not seq_name:
+            continue
+        sd = _load_seq_doc(seq_name, effects_dir=effects_dir, seq_loader=seq_loader)
+        if not _is_cloth_seq(seq_name, sd):
+            continue
+        args = sd.get("args") if isinstance(sd, dict) and isinstance(sd.get("args"), dict) else {}
+        if peel_only and "peel" not in seq_name.lower() and args.get("peel") is None:
+            continue
+        frames = (sd or {}).get("frames")
+        if not isinstance(frames, list) or not frames:
+            continue
+
+        sx, sy, sz = _seq_world_scale(l, sd)
+        scale_arr = np.array([sx, sy, sz], dtype=np.float64)
+        vert_plans: list[float] = []
+        flat_vert = 0
+        floor_collapse_frames = 0
+
+        for fr in frames:
+            if not isinstance(fr, list) or len(fr) < 12:
+                continue
+            n_verts = len(fr) // 3
+            pts = np.asarray(fr[: n_verts * 3], dtype=np.float64).reshape(n_verts, 3) * scale_arr
+            bbox_h = float(pts[:, 1].max() - pts[:, 1].min())
+            if bbox_h < SEQ_FLATNESS_MIN_HEIGHT:
+                floor_collapse_frames += 1
+                continue
+            centered = pts - pts.mean(axis=0, keepdims=True)
+            cov = (centered.T @ centered) / float(n_verts)
+            eigvals = np.linalg.eigvalsh(cov)
+            lam_max = float(eigvals[-1])
+            planarity = float(max(0.0, eigvals[0]) / lam_max) if lam_max > 1e-12 else 0.0
+            vert_plans.append(planarity)
+            if planarity < SEQ_FLATNESS_MIN_PLANARITY:
+                flat_vert += 1
+
+        vert_count = len(vert_plans)
+        flat_frac = (float(flat_vert) / float(vert_count)) if vert_count > 0 else 0.0
+        med_plan = float(np.median(vert_plans)) if vert_plans else None
+        worst_flat_frac = max(worst_flat_frac, flat_frac)
+        entry = {
+            "layer": l.get("name", "?"),
+            "seq": seq_name,
+            "vertical_frames": vert_count,
+            "flat_vertical_frames": flat_vert,
+            "flat_vertical_frac": round(flat_frac, 4),
+            "floor_collapse_frames": floor_collapse_frames,
+            "median_planarity": round(med_plan, 4) if med_plan is not None else None,
+        }
+        details.append(entry)
+        if vert_count > 0 and flat_frac >= SEQ_FLATNESS_MAX_FLAT_FRAC:
+            problems.append(
+                f"{l.get('name', '?')} ({seq_name}): stiff flat cloth card on {flat_vert}/{vert_count} "
+                f"vertical frames ({flat_frac:.0%} >= {SEQ_FLATNESS_MAX_FLAT_FRAC:.0%}; "
+                f"median PCA planarity={med_plan:.4f}, threshold={SEQ_FLATNESS_MIN_PLANARITY})"
+            )
+
+    return (
+        len(problems) == 0,
+        problems,
+        {
+            "skipped": len(details) == 0,
+            "seqs_checked": len(details),
+            "max_flat_vertical_frac": round(worst_flat_frac, 4),
+            "details": details,
+        },
+    )
+
+
+def check_mesh_actor_puncture(
+    preset: dict[str, Any],
+    effects_dir: str | None = None,
+    seq_loader: Any = None,
+) -> tuple[bool, list[str], dict[str, Any]]:
+    """Verify body-draping cloth `seq` vertices do not deeply penetrate the Booth actor core capsule.
+
+    Checks `combat`/`duel` stages for `cloth_body_drape` / `collide=='body'` seq layers centered
+    over an actor (`|dx| <= 1.5, |dz| <= 1.5`), ensuring drape-phase vertices stay outside
+    `r < 0.55` for `y in [1.2, 4.8]`.
+    """
+    booth = (preset or {}).get("booth") if isinstance(preset, dict) else None
+    stage = str((booth or {}).get("stage") or "clean").strip().lower() if isinstance(booth, dict) else "clean"
+    if stage not in ("combat", "duel"):
+        return True, [], {"skipped": True, "stage": stage, "total_penetrations": 0, "details": []}
+
+    actor_centers: list[tuple[float, float]] = [(0.0, 0.0)]
+    if stage == "duel" and isinstance(booth, dict):
+        tp = booth.get("targetPos")
+        if isinstance(tp, list) and len(tp) >= 3 and all(isinstance(x, (int, float)) for x in tp[:3]):
+            actor_centers.append((float(tp[0]), float(tp[2])))
+
+    points_map = (preset or {}).get("points") if isinstance(preset, dict) else None
+    layers = [l for l in ((preset or {}).get("layers") or []) if isinstance(l, dict)]
+    problems: list[str] = []
+    details: list[dict[str, Any]] = []
+    total_pen_all = 0
+
+    for l in layers:
+        if l.get("kind") != "mesh" or l.get("shape") != "seq":
+            continue
+        params = l.get("params") if isinstance(l.get("params"), dict) else {}
+        seq_name = params.get("seq") or l.get("seq")
+        if not isinstance(seq_name, str) or not seq_name:
+            continue
+        sd = _load_seq_doc(seq_name, effects_dir=effects_dir, seq_loader=seq_loader)
+        args = sd.get("args") if isinstance(sd, dict) and isinstance(sd.get("args"), dict) else {}
+        sn_l = seq_name.lower()
+        is_body_drape = (
+            "body_drape" in sn_l
+            or str(args.get("collide") or "").strip().lower() == "body"
+            or ("cloth" in sn_l and "drape" in sn_l)
+        )
+        if not is_body_drape:
+            continue
+        frames = (sd or {}).get("frames")
+        if not isinstance(frames, list) or not frames:
+            continue
+
+        px, py, pz = _resolve_point(l.get("point"), points_map)
+        matched_actor = next(
+            ((ax, az) for ax, az in actor_centers if abs(px - ax) <= ACTOR_CENTER_TOL and abs(pz - az) <= ACTOR_CENTER_TOL),
+            None,
+        )
+        if matched_actor is None:
+            continue
+        ax, az = matched_actor
+        sx, sy, sz = _seq_world_scale(l, sd)
+        scale_arr = np.array([sx, sy, sz], dtype=np.float64)
+        offset_arr = np.array([px, py, pz], dtype=np.float64)
+
+        fps = float(args.get("fps") or params.get("fps") or 24.0)
+        body_vanish = args.get("body_vanish")
+        body_vanish_t = float(body_vanish) if isinstance(body_vanish, (int, float)) and not isinstance(body_vanish, bool) else None
+
+        pen_total = 0
+        max_frame_pen = 0
+        worst_frame = -1
+        drape_frames = 0
+
+        for idx, fr in enumerate(frames):
+            if body_vanish_t is not None and (idx / max(fps, 1.0)) >= body_vanish_t:
+                continue
+            if not isinstance(fr, list) or len(fr) < 12:
+                continue
+            n_verts = len(fr) // 3
+            pts = np.asarray(fr[: n_verts * 3], dtype=np.float64).reshape(n_verts, 3) * scale_arr + offset_arr
+            bbox_h = float(pts[:, 1].max() - pts[:, 1].min())
+            if bbox_h < SEQ_FLATNESS_MIN_HEIGHT:
+                continue
+            drape_frames += 1
+            r = np.hypot(pts[:, 0] - ax, pts[:, 2] - az)
+            inside = (r < ACTOR_CORE_RADIUS) & (pts[:, 1] >= ACTOR_CORE_Y_MIN) & (pts[:, 1] <= ACTOR_CORE_Y_MAX)
+            cnt = int(inside.sum())
+            pen_total += cnt
+            if cnt > max_frame_pen:
+                max_frame_pen = cnt
+                worst_frame = idx
+
+        total_pen_all += pen_total
+        details.append({
+            "layer": l.get("name", "?"),
+            "seq": seq_name,
+            "drape_frames_checked": drape_frames,
+            "penetration_count": pen_total,
+            "max_frame_penetrations": max_frame_pen,
+            "worst_frame": worst_frame if worst_frame >= 0 else None,
+        })
+        if pen_total > 0:
+            problems.append(
+                f"{l.get('name', '?')} ({seq_name}): cloth punctures actor core capsule "
+                f"({pen_total} vertex hits across drape frames, peak {max_frame_pen} on frame {worst_frame}, "
+                f"r < {ACTOR_CORE_RADIUS}, y in [{ACTOR_CORE_Y_MIN}, {ACTOR_CORE_Y_MAX}])"
+            )
+
+    return (
+        len(problems) == 0,
+        problems,
+        {
+            "skipped": len(details) == 0,
+            "stage": stage,
+            "total_penetrations": total_pen_all,
+            "details": details,
+        },
+    )
+
+
+def check_palette_clash(
+    preset: dict[str, Any],
+) -> tuple[bool, list[str], list[str], dict[str, Any]]:
+    """Inspect `light` / emissive colors vs primary mesh/particle hues for unintended complementary clash."""
+    if not isinstance(preset, dict):
+        return True, [], [], {"skipped": True, "clashes": []}
+    cat = str(preset.get("vfx_category") or "").strip().lower()
+    art_style = str(preset.get("art_style") or "").strip().lower()
+    if cat in PALETTE_CLASH_EXEMPT_CATEGORIES:
+        return True, [], [], {"skipped": True, "vfx_category": cat, "art_style": art_style or None, "clashes": []}
+
+    pal = preset.get("palette") if isinstance(preset.get("palette"), dict) else {}
+    layers = [l for l in (preset.get("layers") or []) if isinstance(l, dict)]
+    primary_hsvs: list[tuple[float, float, float]] = []
+    mesh_hsvs: list[tuple[float, float, float]] = []
+    for l in layers:
+        kind = l.get("kind")
+        if kind not in ("mesh", "sprite", "beam", "trail", "decal"):
+            continue
+        for rgb in _resolve_colors(l.get("color"), pal):
+            h, s, v = _rgb_to_hsv_deg(rgb)
+            if s >= 0.30 and v >= 0.15:
+                primary_hsvs.append((h, s, v))
+                if kind in ("mesh", "decal", "beam"):
+                    mesh_hsvs.append((h, s, v))
+
+    lights = [l for l in layers if l.get("kind") == "light"]
+    if not primary_hsvs or not lights:
+        return True, [], [], {"skipped": True, "lights_checked": len(lights), "clashes": []}
+
+    # Compute cool purple/indigo dominance and circular mean primary hue
+    cool_purple = sum(1 for h, _s, _v in primary_hsvs if 220.0 <= h <= 320.0)
+    cool_purple_share = float(cool_purple) / float(len(primary_hsvs))
+    mesh_ref = mesh_hsvs or primary_hsvs
+    sin_sum = sum(math.sin(math.radians(h)) for h, _s, _v in primary_hsvs)
+    cos_sum = sum(math.cos(math.radians(h)) for h, _s, _v in primary_hsvs)
+    coherence = math.hypot(sin_sum, cos_sum) / float(len(primary_hsvs))
+    primary_hue = (math.degrees(math.atan2(sin_sum, cos_sum)) + 360.0) % 360.0
+
+    problems: list[str] = []
+    warnings: list[str] = []
+    clashes: list[dict[str, Any]] = []
+
+    for l in lights:
+        brightness = _max_scalar(l.get("brightness", 1.0), default=1.0)
+        if brightness < 2.0:
+            continue
+        l_colors = _resolve_colors(l.get("color"), pal)
+        for rgb in l_colors:
+            lh, ls, lv = _rgb_to_hsv_deg(rgb)
+            if ls < 0.45 or lv < 0.35:
+                continue
+            # Check if this light hue already belongs to >= 20% of primary mesh/decal/beam surfaces
+            same_family_mesh_share = sum(1 for ph, _ps, _pv in mesh_ref if _hue_distance(lh, ph) <= 35.0) / float(len(mesh_ref))
+            same_family_all_share = sum(1 for ph, _ps, _pv in primary_hsvs if _hue_distance(lh, ph) <= 35.0) / float(len(primary_hsvs))
+            is_orange_on_purple = (
+                cool_purple_share >= 0.45
+                and (15.0 <= lh <= 58.0)
+                and (same_family_mesh_share < 0.25 or (cat in STEALTH_CURSE_CATEGORIES and brightness >= 3.5))
+            )
+            hdiff = _hue_distance(lh, primary_hue)
+            is_extreme_comp = coherence >= 0.55 and hdiff >= 140.0 and brightness >= 3.5 and ls >= 0.55 and same_family_all_share < 0.20
+
+            if not (is_orange_on_purple or is_extreme_comp):
+                continue
+
+            reason = (
+                f"bright warm orange/amber light (hue={lh:.0f}deg, brightness={brightness:.1f}) "
+                f"under cool purple/indigo palette ({cool_purple_share:.0%} purple/indigo)"
+                if is_orange_on_purple
+                else f"bright complementary light (hue={lh:.0f}deg, brightness={brightness:.1f}) "
+                     f"clashes {hdiff:.0f}deg against primary hue {primary_hue:.0f}deg"
+            )
+            msg = f"{l.get('name', '?')}: {reason}"
+            clashes.append({
+                "layer": l.get("name", "?"),
+                "light_hue": round(lh, 1),
+                "primary_hue": round(primary_hue, 1),
+                "brightness": round(brightness, 2),
+                "cool_purple_share": round(cool_purple_share, 3),
+                "reason": reason,
+            })
+            if art_style == "avant_garde":
+                if is_orange_on_purple or cat in STEALTH_CURSE_CATEGORIES:
+                    warnings.append(f"{msg} (advisory on art_style='avant_garde')")
+            else:
+                problems.append(msg)
+            break
+
+    return (
+        len(problems) == 0,
+        problems,
+        warnings,
+        {
+            "skipped": False,
+            "lights_checked": len(lights),
+            "primary_hue": round(primary_hue, 1),
+            "cool_purple_share": round(cool_purple_share, 3),
+            "art_style": art_style or None,
+            "vfx_category": cat or None,
+            "clashes": clashes,
+        },
+    )
+
+
+def check_dissolve_alignment(
+    preset: dict[str, Any],
+    textures_dir: str | None = None,
+    tex_loader: Any = None,
+) -> tuple[bool, list[str], dict[str, Any]]:
+    """Verify `silhouette`-masked dissolve layers align to the 5.2-stud actor envelope on `combat`/`duel`."""
+    booth = (preset or {}).get("booth") if isinstance(preset, dict) else None
+    stage = str((booth or {}).get("stage") or "clean").strip().lower() if isinstance(booth, dict) else "clean"
+    if stage not in ("combat", "duel"):
+        return True, [], {"skipped": True, "stage": stage, "checked": 0, "details": []}
+
+    points_map = (preset or {}).get("points") if isinstance(preset, dict) else None
+    layers = [l for l in ((preset or {}).get("layers") or []) if isinstance(l, dict)]
+    problems: list[str] = []
+    details: list[dict[str, Any]] = []
+
+    for l in layers:
+        kind = l.get("kind")
+        if kind not in ("mesh", "sprite"):
+            continue
+        tex = l.get("texture")
+        if not isinstance(tex, str) or not tex:
+            continue
+        sp = _load_tex_spec(tex, textures_dir=textures_dir, tex_loader=tex_loader)
+        if not isinstance(sp, dict) or str(sp.get("recipe") or "").lower() != "dissolve":
+            continue
+        diss = sp.get("dissolve") if isinstance(sp.get("dissolve"), dict) else {}
+        if str(diss.get("mask") or "").strip().lower() != "silhouette":
+            continue
+
+        _px, py, _pz = _resolve_point(l.get("point"), points_map)
+        if kind == "mesh":
+            params = l.get("params") if isinstance(l.get("params"), dict) else {}
+            ph = params.get("height")
+            sy = _scale_vec3(l.get("scale", 1.0))[1]
+            height = float(ph) * sy if isinstance(ph, (int, float)) and not isinstance(ph, bool) else sy
+        else:
+            sz = l.get("size", 1.0)
+            if isinstance(sz, list) and len(sz) == 2 and all(isinstance(x, (int, float)) for x in sz):
+                height = float(sz[1])
+            else:
+                height = _max_scalar(sz, default=1.0)
+
+        center_y = py + height * 0.5 if str(l.get("pivot") or "").lower() == "bottom" else py
+        y_ok = DISSOLVE_Y_MIN <= center_y <= DISSOLVE_Y_MAX
+        h_ok = DISSOLVE_H_MIN <= height <= DISSOLVE_H_MAX
+        details.append({
+            "layer": l.get("name", "?"),
+            "texture": tex,
+            "center_y": round(center_y, 2),
+            "height": round(height, 2),
+            "y_ok": y_ok,
+            "height_ok": h_ok,
+        })
+        if not y_ok or not h_ok:
+            bad_parts = []
+            if not y_ok:
+                bad_parts.append(f"center_y={center_y:.2f} outside [{DISSOLVE_Y_MIN}, {DISSOLVE_Y_MAX}]")
+            if not h_ok:
+                bad_parts.append(f"height={height:.2f} outside [{DISSOLVE_H_MIN}, {DISSOLVE_H_MAX}]")
+            problems.append(
+                f"{l.get('name', '?')} ({tex}): silhouette dissolve misaligned to 5.2-stud actor envelope "
+                f"({', '.join(bad_parts)}; risks floating double-headed sticker)"
+            )
+
+    return (
+        len(problems) == 0,
+        problems,
+        {
+            "skipped": len(details) == 0,
+            "stage": stage,
+            "checked": len(details),
+            "details": details,
+        },
+    )
+
+
 def _beat_metrics(
     frame_arrays: list[tuple[float, np.ndarray]],
 ) -> list[dict[str, Any]]:
@@ -476,8 +1049,12 @@ def evaluate(
     fps: float = 24.0,
     frame_arrays: list[tuple[float, np.ndarray]] | None = None,
     report_out: str | None = None,
+    effects_dir: str | None = None,
+    textures_dir: str | None = None,
+    seq_loader: Any = None,
+    tex_loader: Any = None,
 ) -> dict[str, Any]:
-    """Run all rendered-frame craft checks and optionally write <preset>_craft_report.json."""
+    """Run all rendered-frame + preset/mesh geometry craft checks (v2) and optionally write craft_report.json."""
     loaded: list[tuple[float, np.ndarray]] = []
     if frame_arrays is not None:
         loaded = [(float(t), np.asarray(arr, dtype=np.float64)) for t, arr in frame_arrays]
@@ -492,15 +1069,23 @@ def evaluate(
     ok_blob, prob_blob, info_blob = check_opaque_smooth_blob(loaded, preset)
     ok_evol, prob_evol, info_evol = check_beat_evolution(loaded, preset)
     ok_float, prob_float, warn_float, info_float = check_floating_islands(loaded, preset)
+    ok_flat, prob_flat, info_flat = check_seq_flatness(preset, effects_dir=effects_dir, seq_loader=seq_loader)
+    ok_punc, prob_punc, info_punc = check_mesh_actor_puncture(preset, effects_dir=effects_dir, seq_loader=seq_loader)
+    ok_pal, prob_pal, warn_pal, info_pal = check_palette_clash(preset)
+    ok_diss, prob_diss, info_diss = check_dissolve_alignment(preset, textures_dir=textures_dir, tex_loader=tex_loader)
     beats = _beat_metrics(loaded)
 
-    problems = prob_rect + prob_blob + prob_evol + prob_float
-    warnings = list(warn_float)
+    problems = prob_rect + prob_blob + prob_evol + prob_float + prob_flat + prob_punc + prob_pal + prob_diss
+    warnings = list(warn_float) + list(warn_pal)
     checks = [
         {"name": "hard_rect_edge", "ok": ok_rect, **info_rect},
         {"name": "opaque_smooth_blob", "ok": ok_blob, **info_blob},
         {"name": "beat_evolution", "ok": ok_evol, **info_evol},
         {"name": "floating_island_check", "ok": ok_float, "warnings": warn_float, **info_float},
+        {"name": "seq_flatness_check", "ok": ok_flat, **info_flat},
+        {"name": "mesh_actor_puncture_check", "ok": ok_punc, **info_punc},
+        {"name": "palette_clash_check", "ok": ok_pal, "warnings": warn_pal, **info_pal},
+        {"name": "dissolve_alignment_check", "ok": ok_diss, **info_diss},
     ]
     ok = len(problems) == 0
     metrics = {
@@ -510,6 +1095,10 @@ def evaluate(
         "motion_energy": info_evol.get("motion_energy"),
         "hard_rect_score": info_rect.get("hard_rect_score"),
         "beat_iou": info_evol.get("max_beat_iou"),
+        "seq_flat_vertical_frac": info_flat.get("max_flat_vertical_frac"),
+        "actor_core_penetrations": info_punc.get("total_penetrations"),
+        "palette_clashes": len(info_pal.get("clashes") or []),
+        "dissolve_misaligned": len(prob_diss),
     }
     res = {
         "schema": 1,
@@ -533,9 +1122,9 @@ def evaluate(
 
 
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(prog="craft_gate.py", description="Rendered-frame visual craft gate (Creative Director v3).")
+    parser = argparse.ArgumentParser(prog="craft_gate.py", description="Visual craft gate v2 (Creative Director v4).")
     parser.add_argument("--preset", required=True, help="Path to preset JSON")
-    parser.add_argument("--frames", required=True, help="Directory with recorded <view>_NNN.(png|jpg) frames")
+    parser.add_argument("--frames", default=None, help="Directory with recorded <view>_NNN.(png|jpg) frames (optional for geometry-only pass)")
     parser.add_argument("--view", default="hero", help="View name (default: hero)")
     parser.add_argument("--fps", type=float, default=24.0, help="Recording FPS (default: 24)")
     parser.add_argument("--out", default=None, help="Optional output path for craft_report.json")

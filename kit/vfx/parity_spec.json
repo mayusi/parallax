@@ -57,8 +57,11 @@
     "impact_explosion"
   ],
   "actor_anims": [
+    "none",
     "sandwich_vanish",
-    "spin_lock"
+    "spin_lock",
+    "stealth_cloak",
+    "flame_stance"
   ],
   "booth_anim_times_len": 4,
   "banned_features": {
@@ -76,6 +79,18 @@
         "max": 1.0
       },
       "povTilt": {
+        "min": 0.0,
+        "max": 1.0
+      },
+      "tipFade": {
+        "min": 0.0,
+        "max": 1.0
+      },
+      "rootFade": {
+        "min": 0.0,
+        "max": 1.0
+      },
+      "fresnelFade": {
         "min": 0.0,
         "max": 1.0
       }

@@ -300,6 +300,18 @@ export function erodeMesh(layer, u) {
   g.attributes.color.needsUpdate = true;
 }
 
+export function sanitizeNormals(g) {
+  const n = g && g.attributes && g.attributes.normal;
+  if (!n) return;
+  const arr = n.array;
+  for (let i = 0; i < arr.length; i += 3) {
+    const x = arr[i], y = arr[i + 1], z = arr[i + 2];
+    const m = x * x + y * y + z * z;
+    if (!Number.isFinite(m) || m < 1e-8) { arr[i] = 0; arr[i + 1] = 1; arr[i + 2] = 0; }
+  }
+  n.needsUpdate = true;
+}
+
 export function stepSeqMesh(layer, age) { // the baked frames at fps (lerped; loop wraps, else the last frame holds)
   const d = layer.seq.data, n = d.frames.length, fps = layer.seq.fps || 24, loop = layer.seq.loop === true;
   let f = age * fps; f = loop ? f % n : Math.min(Math.max(f, 0), n - 1);
@@ -307,7 +319,7 @@ export function stepSeqMesh(layer, age) { // the baked frames at fps (lerped; lo
   const a = Math.floor(f), b = loop ? (a + 1) % n : Math.min(a + 1, n - 1), t = f - a, fa = d.frames[a], fb = d.frames[b];
   const attr = layer.mesh.geometry.attributes.position, arr = attr.array;
   for (let i = 0; i < arr.length; i++) arr[i] = fa[i] + (fb[i] - fa[i]) * t;
-  attr.needsUpdate = true; layer.mesh.geometry.computeVertexNormals();
+  attr.needsUpdate = true; layer.mesh.geometry.computeVertexNormals(); sanitizeNormals(layer.mesh.geometry);
 }
 
 export function deformMesh(layer, age) { // wobble [amp, freq, speed]: each point moves out from the axis by amp * h^1.5 * sin(freq*angle + speed*age + 4h)
@@ -317,7 +329,7 @@ export function deformMesh(layer, age) { // wobble [amp, freq, speed]: each poin
     arr[i] = b[i] + Math.cos(ang) * d; arr[i + 1] = b[i + 1]; arr[i + 2] = b[i + 2] + Math.sin(ang) * d;
   }
   a.needsUpdate = true;
-  layer.mesh.geometry.computeVertexNormals();
+  layer.mesh.geometry.computeVertexNormals(); sanitizeNormals(layer.mesh.geometry);
 }
 
 export function sweepArcMesh(layer, tail, head) {

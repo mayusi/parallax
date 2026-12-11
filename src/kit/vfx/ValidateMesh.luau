@@ -242,6 +242,15 @@ function ValidateMesh.check(
 		if el.povTilt ~= nil then
 			num(0, 1)(p .. ".povTilt", el.povTilt)
 		end
+		if el.tipFade ~= nil then
+			num(0, 1)(p .. ".tipFade", el.tipFade)
+		end
+		if el.rootFade ~= nil then
+			num(0, 1)(p .. ".rootFade", el.rootFade)
+		end
+		if el.fresnelFade ~= nil then
+			num(0, 1)(p .. ".fresnelFade", el.fresnelFade)
+		end
 		if el.distortion ~= nil then
 			ctx.checkDistortion(p, el.distortion)
 		end
