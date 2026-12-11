@@ -34,7 +34,25 @@ import routes as R  # noqa: E402
 BARS = {"prop": 55, "hero": 75, "aaa": 88}
 MAX_CMDS = 5
 STAGES = ("refs", "identity", "pieces", "assemble", "look", "judge", "promote")
+V9_SIDECARS = (("svg.json", "svg"), ("paint.json", "paint"), ("typecraft.json", "typecraft"))
 GOLDEN = {k for k, v in R.table().items() if v.get("status") == "golden"}
+
+
+def screen_routes_v9(spec, art_root):
+    """Recognize v9 golden sidecars (.svg.json, .paint.json, .typecraft.json) alongside existing routes."""
+    rows = R.screen_routes(spec, art_root)
+    out = []
+    for node_path, piece_ref, route, why in rows:
+        if piece_ref and "/" in piece_ref:
+            idn, piece = piece_ref.split("/", 1)
+            d = os.path.join(art_root, idn)
+            for ext, v9_route in V9_SIDECARS:
+                if os.path.isfile(os.path.join(d, f"{piece}.{ext}")):
+                    route = v9_route
+                    why = f"{piece}.{ext}"
+                    break
+        out.append((node_path, piece_ref, route, why))
+    return out
 
 
 def sha256_file(path):
@@ -186,16 +204,18 @@ def plan(name, specs, models, ui, starter, verify, refs_root="assets/ui/refs"):
     # 3 pieces — every piece by its route; the hero piece on a golden route, never typed
     checks = []
     art_root = os.path.join(specs, "art")
-    rows = R.screen_routes(spec, art_root) if ident_name else []
+    route_table = R.table()
+    golden_routes = {k for k, v in route_table.items() if v.get("status") == "golden"}
+    rows = screen_routes_v9(spec, art_root) if ident_name else []
     counts = {}
     for _, _, r, _ in rows:
         counts[r] = counts.get(r, 0) + 1
     pictures = [r for r in rows if r[1]]
     unknown = [r for r in pictures if r[2] == "unknown"]
-    golden = [r for r in pictures if r[2] in GOLDEN]
+    golden = [r for r in pictures if r[2] in golden_routes]
     by = ", ".join(f"{k} {v}" for k, v in sorted(counts.items(), key=lambda kv: -kv[1])) or "no pieces"
     checks.append(("routes", not unknown, f"{len(pictures)} picture(s) by route: {by}" + (f"; {len(unknown)} with NO source ({', '.join(r[1] for r in unknown[:3])})" if unknown else ""),
-                   f"name where {unknown[0][1] if unknown else '<piece>'} came from: a sidecar (kit ui render / trace / ink / letter) or a PROVENANCE.md row"))
+                   f"name where {unknown[0][1] if unknown else '<piece>'} came from: a sidecar (kit ui render / trace / ink / letter / svg / paint / typecraft) or a PROVENANCE.md row"))
     if hero:
         heropath = spec.get("hero") if isinstance(spec.get("hero"), str) else spec.get("focus")
         # (the exact node; a label on a plate is its TEXT: the typed row wins over the plate's)
@@ -203,13 +223,13 @@ def plan(name, specs, models, ui, starter, verify, refs_root="assets/ui/refs"):
         hrow = next((r for r in hrows if r[2] == "typed"), hrows[0] if hrows else None)
         typed_ok = typed_evidence_ok(ident)
         hroute = hrow[2] if hrow else None
-        standing = R.table().get(hroute, {}).get("status")
+        standing = route_table.get(hroute, {}).get("status")
         # the hero piece is made on a golden / ok route — drawn, concept and plate pieces are "never the hero"
         hero_ok = bool(hrow) and (standing in ("golden", "ok") or (hroute == "typed" and typed_ok))
         checks.append(("hero piece", hero_ok, f"the hero piece {heropath or '(none named)'} is on route {hroute or '?'}" + (" (the identity's typed_hero_evidence)" if hroute == "typed" and typed_ok else ""),
-                       f"make {heropath or 'the hero piece'} on a golden route: \"lettering\" / kit ui render {ident_name}/<piece> / kit ui trace / kit ui ink — or a \"number\" node; never a typed glyph, a script drawing or a plate"))
-        checks.append(("medium", bool(golden), f"{len(golden)} piece(s) on a golden route (trace / letter / ink / render / smear)" + ("" if golden else " — every piece is typed, drawn or plates: the AI-slop medium"),
-                       f"change the MEDIUM before any polish: letter the display words (\"lettering\"), render the hero plate (kit ui render {ident_name}/<piece>), or trace it from a still (kit ui trace)"))
+                       f"make {heropath or 'the hero piece'} on a golden route: \"lettering\" / typecraft / svg / paint / kit ui render {ident_name}/<piece> / kit ui trace / kit ui ink — or a \"number\" node; never a typed glyph, a raw PIL script drawing or a plate"))
+        checks.append(("medium", bool(golden), f"{len(golden)} piece(s) on a golden route (trace / letter / ink / render / smear / svg / paint / typecraft)" + ("" if golden else " — every piece is typed, drawn or plates: the AI-slop medium"),
+                       f"change the MEDIUM before any polish: letter/typecraft the display words, author vector/painted hero pieces (svg / paint), render hardware (kit ui render {ident_name}/<piece>), or trace from a still"))
         prompted = [r[1] for r in pictures if r[2] == "concept" and re.search(r"(crest|silhouette|logo|character|witch|portrait|hero)", r[1], re.I)]
         checks.append(("no stand-ins", not prompted, f"{len(prompted)} prompt-made character / logo piece(s)" + (f": {', '.join(prompted[:3])}" if prompted else ""),
                        f"replace {prompted[0] if prompted else '<piece>'} with the REAL picture: lune run kit ui ink {ident_name}/<piece> --from <picture> --mode cel"))
@@ -250,6 +270,21 @@ def plan(name, specs, models, ui, starter, verify, refs_root="assets/ui/refs"):
     checks.append(("preview", os.path.isfile(sheet) and built and not notes,
                    (f"{len(notes)} note(s): " + "; ".join(n[:80] for n in notes[:3])) if notes else ("sheet at " + sheet if os.path.isfile(sheet) else "no sheet"),
                    f"fix the preview notes, then lune run kit ui {name} --motion"))
+    coh_path = os.path.join(ui, f"{name}.coherence.json")
+    coh = load(coh_path)
+    if coh:
+        coh_ok = coh.get("status") == "pass"
+        n_pil = len(coh.get("pil_flags") or [])
+        spread = (coh.get("lighting") or {}).get("max_spread_deg", 0.0)
+        coh_detail = (
+            f"coherence pass ({coh.get('pieces_checked', 0)} piece(s), anti-PIL ok, light spread {spread} deg)"
+            if coh_ok else
+            f"coherence FAIL ({n_pil} anti-PIL flag(s), light spread {spread} deg)"
+        )
+        checks.append(("coherence", coh_ok, coh_detail, f"python kit/ui/coherence.py {name}"))
+    elif hero:
+        checks.append(("coherence", False, "no coherence check yet (anti-PIL + lighting + reference style diffmap)",
+                       f"python kit/ui/coherence.py {name}"))
     stage("assemble", checks)
 
     # 5 look

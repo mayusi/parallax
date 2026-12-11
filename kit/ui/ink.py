@@ -12,9 +12,11 @@ or the accent flat, or paper / ink → TEED edges multiplied in as ink lines →
 silhouette → PNG at assets/ui/art/<identity>/<piece>.png + <piece>.ink.json (the source and every knob: provenance).
 """
 import argparse
+import io
 import json
 import math
 import os
+import re
 import subprocess
 import sys
 import time
@@ -41,6 +43,256 @@ def hex_rgb(s, default=(162, 77, 255)):
     if isinstance(s, str) and s.startswith("#") and len(s) == 7:
         return tuple(int(s[i:i + 2], 16) for i in (1, 3, 5))
     return default
+
+
+def identity_accent(ident, art_dir=None, specs_dir=None):
+    """Read real tokens.accent from assets/ui/identities/<ident>.json (or sibling of --art / --specs)."""
+    candidates = []
+    if specs_dir:
+        candidates.append(os.path.join(specs_dir, "identities", f"{ident}.json"))
+    if art_dir:
+        candidates.append(os.path.join(os.path.dirname(os.path.abspath(art_dir)), "identities", f"{ident}.json"))
+    candidates.append(os.path.join("assets", "ui", "identities", f"{ident}.json"))
+    candidates.append(os.path.join(ROOT, "assets", "ui", "identities", f"{ident}.json"))
+    for path in candidates:
+        if os.path.isfile(path):
+            try:
+                with open(path, encoding="utf-8") as fh:
+                    data = json.load(fh)
+                acc = (data.get("tokens") or {}).get("accent")
+                if isinstance(acc, str) and acc.startswith("#") and len(acc) == 7:
+                    return acc
+            except (OSError, ValueError):
+                pass
+    return None
+
+
+def _eval_cubic(p0, p1, p2, p3, steps=12):
+    ts = np.linspace(0.0, 1.0, steps + 1, dtype=np.float32)[1:]
+    omt = 1.0 - ts
+    x = omt ** 3 * p0[0] + 3 * omt ** 2 * ts * p1[0] + 3 * omt * ts ** 2 * p2[0] + ts ** 3 * p3[0]
+    y = omt ** 3 * p0[1] + 3 * omt ** 2 * ts * p1[1] + 3 * omt * ts ** 2 * p2[1] + ts ** 3 * p3[1]
+    return list(zip(x.tolist(), y.tolist()))
+
+
+def _eval_quad(p0, p1, p2, steps=10):
+    ts = np.linspace(0.0, 1.0, steps + 1, dtype=np.float32)[1:]
+    omt = 1.0 - ts
+    x = omt ** 2 * p0[0] + 2 * omt * ts * p1[0] + ts ** 2 * p2[0]
+    y = omt ** 2 * p0[1] + 2 * omt * ts * p1[1] + ts ** 2 * p2[1]
+    return list(zip(x.tolist(), y.tolist()))
+
+
+def _parse_svg_paths(svg_text):
+    """Parse vtracer SVG <path d="..." transform="translate(tx,ty)"/> into list of subpath polygon groups."""
+    groups = []
+    for tag in re.finditer(r"<path\b([^>]*)>", svg_text):
+        attrs = tag.group(1)
+        dm = re.search(r'\bd="([^"]*)"', attrs)
+        if not dm:
+            continue
+        tx, ty = 0.0, 0.0
+        tm = re.search(r'transform="translate\(\s*([+-]?[\d.eE+-]+)\s*[,\s]\s*([+-]?[\d.eE+-]+)\s*\)"', attrs)
+        if tm:
+            tx, ty = float(tm.group(1)), float(tm.group(2))
+        tokens = re.findall(r"[MmLlHhVvCcQqZz]|[+-]?(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?", dm.group(1))
+        subpaths = []
+        cur = []
+        cx, cy = 0.0, 0.0
+        sx, sy = 0.0, 0.0
+        i = 0
+        cmd = None
+        while i < len(tokens):
+            tk = tokens[i]
+            if tk.isalpha():
+                cmd = tk
+                i += 1
+                if cmd in ("Z", "z"):
+                    if cur:
+                        subpaths.append(cur)
+                        cur = []
+                    cx, cy = sx, sy
+                continue
+            if cmd is None:
+                break
+            if cmd in ("M", "m"):
+                x, y = float(tokens[i]), float(tokens[i + 1])
+                i += 2
+                if cmd == "m":
+                    x, y = cx + x, cy + y
+                if cur:
+                    subpaths.append(cur)
+                cx, cy = x, y
+                sx, sy = x, y
+                cur = [(cx + tx, cy + ty)]
+                cmd = "L" if cmd == "M" else "l"
+            elif cmd in ("L", "l"):
+                x, y = float(tokens[i]), float(tokens[i + 1])
+                i += 2
+                if cmd == "l":
+                    x, y = cx + x, cy + y
+                cx, cy = x, y
+                cur.append((cx + tx, cy + ty))
+            elif cmd in ("H", "h"):
+                x = float(tokens[i])
+                i += 1
+                cx = cx + x if cmd == "h" else x
+                cur.append((cx + tx, cy + ty))
+            elif cmd in ("V", "v"):
+                y = float(tokens[i])
+                i += 1
+                cy = cy + y if cmd == "v" else y
+                cur.append((cx + tx, cy + ty))
+            elif cmd in ("C", "c"):
+                x1, y1, x2, y2, x3, y3 = (float(tokens[i + k]) for k in range(6))
+                i += 6
+                if cmd == "c":
+                    x1, y1, x2, y2, x3, y3 = cx + x1, cy + y1, cx + x2, cy + y2, cx + x3, cy + y3
+                chord = math.hypot(x3 - cx, y3 - cy)
+                steps = max(6, min(24, int(chord / 4.0) + 4))
+                pts = _eval_cubic((cx + tx, cy + ty), (x1 + tx, y1 + ty), (x2 + tx, y2 + ty), (x3 + tx, y3 + ty), steps=steps)
+                cur.extend(pts)
+                cx, cy = x3, y3
+            elif cmd in ("Q", "q"):
+                x1, y1, x2, y2 = (float(tokens[i + k]) for k in range(4))
+                i += 4
+                if cmd == "q":
+                    x1, y1, x2, y2 = cx + x1, cy + y1, cx + x2, cy + y2
+                chord = math.hypot(x2 - cx, y2 - cy)
+                steps = max(5, min(20, int(chord / 4.0) + 3))
+                pts = _eval_quad((cx + tx, cy + ty), (x1 + tx, y1 + ty), (x2 + tx, y2 + ty), steps=steps)
+                cur.extend(pts)
+                cx, cy = x2, y2
+            else:
+                i += 1
+        if cur:
+            subpaths.append(cur)
+        if subpaths:
+            groups.append(subpaths)
+    return groups
+
+
+def vector_icon_render(rgb, solid, outline_px, fill_alpha, paper_rgb, halo, halo_px, line_px):
+    """vtracer-powered clean vector icon rendering: razor-sharp spline silhouette + smooth interior vector
+    strokes + distance-field dark halo (replaces noisy TEED static)."""
+    import cv2  # noqa: PLC0415
+    import vtracer  # noqa: PLC0415
+    from scipy.ndimage import binary_erosion, distance_transform_edt, gaussian_filter  # noqa: PLC0415
+
+    h, w = solid.shape
+    # Clean binary silhouette mask for vtracer (black subject on white ground)
+    sil_u8 = np.where(solid, 0, 255).astype(np.uint8)
+    buf = io.BytesIO()
+    Image.fromarray(sil_u8, "L").save(buf, format="PNG")
+    svg_sil = vtracer.convert_raw_image_to_svg(
+        buf.getvalue(), img_format="png", colormode="binary", hierarchical="stacked",
+        mode="spline", filter_speckle=8, corner_threshold=55, length_threshold=4.0,
+        max_iterations=10, splice_threshold=45, path_precision=3,
+    )
+    sil_groups = _parse_svg_paths(svg_sil)
+
+    # Smooth interior structural shapes via bilateral-filtered luminance -> vtracer (clean vector interior detail)
+    rgb_u8 = np.clip(rgb, 0, 255).astype(np.uint8)
+    smooth_rgb = cv2.bilateralFilter(rgb_u8, d=7, sigmaColor=45, sigmaSpace=45)
+    gray = (0.2126 * smooth_rgb[:, :, 0] + 0.7152 * smooth_rgb[:, :, 1] + 0.0722 * smooth_rgb[:, :, 2]).astype(np.uint8)
+    inner_zone = binary_erosion(solid, iterations=max(2, outline_px + 2))
+    detail_groups = []
+    if inner_zone.sum() > 64:
+        vals = gray[inner_zone]
+        if float(vals.std()) > 12.0:
+            thresh = float(np.percentile(vals, 38))
+            inner_mask = inner_zone & (gray < thresh)
+            if inner_mask.sum() > 24:
+                det_u8 = np.where(inner_mask, 0, 255).astype(np.uint8)
+                dbuf = io.BytesIO()
+                Image.fromarray(det_u8, "L").save(dbuf, format="PNG")
+                svg_det = vtracer.convert_raw_image_to_svg(
+                    dbuf.getvalue(), img_format="png", colormode="binary", hierarchical="stacked",
+                    mode="spline", filter_speckle=12, corner_threshold=60, length_threshold=5.0,
+                    max_iterations=10, splice_threshold=45, path_precision=3,
+                )
+                detail_groups = _parse_svg_paths(svg_det)
+
+    # Supersampled 4x vector rasterization for razor-sharp anti-aliased silhouettes and strokes
+    ss = 4
+    hw, hh = w * ss, h * ss
+    fill_ss = np.zeros((hh, hw), dtype=np.uint8)
+    stroke_ss = np.zeros((hh, hw), dtype=np.uint8)
+    detail_ss = np.zeros((hh, hw), dtype=np.uint8)
+
+    for subpaths in sil_groups:
+        polys = [np.round(np.array(sp, dtype=np.float32) * ss).astype(np.int32) for sp in subpaths if len(sp) >= 3]
+        if polys:
+            cv2.fillPoly(fill_ss, polys, 255, lineType=cv2.LINE_AA)
+            cv2.polylines(stroke_ss, polys, isClosed=True, color=255, thickness=max(2, int(round(outline_px * ss))), lineType=cv2.LINE_AA)
+
+    for subpaths in detail_groups:
+        polys = [np.round(np.array(sp, dtype=np.float32) * ss).astype(np.int32) for sp in subpaths if len(sp) >= 3]
+        if polys:
+            cv2.polylines(detail_ss, polys, isClosed=True, color=255, thickness=max(2, int(round(max(1, line_px) * ss * 0.75))), lineType=cv2.LINE_AA)
+
+    # Downsample cleanly with LANCZOS
+    fill_f = np.asarray(Image.fromarray(fill_ss, "L").resize((w, h), Image.LANCZOS), dtype=np.float32) / 255.0
+    stroke_f = np.asarray(Image.fromarray(stroke_ss, "L").resize((w, h), Image.LANCZOS), dtype=np.float32) / 255.0
+    detail_f = np.asarray(Image.fromarray(detail_ss, "L").resize((w, h), Image.LANCZOS), dtype=np.float32) / 255.0
+    detail_f = detail_f * (fill_f > 0.25)
+
+    alpha = np.clip(np.maximum(fill_f * fill_alpha, np.maximum(detail_f * 0.85, stroke_f)), 0.0, 1.0)
+    out = np.zeros((h, w, 4), dtype=np.uint8)
+    out[:, :, :3] = np.array(paper_rgb, dtype=np.uint8)
+    out[:, :, 3] = np.clip(alpha * 255.0, 0, 255).astype(np.uint8)
+    final = Image.fromarray(out, "RGBA")
+
+    if halo > 0:
+        pad = max(4, halo_px * 3)
+        big = Image.new("RGBA", (final.width + 2 * pad, final.height + 2 * pad), (0, 0, 0, 0))
+        big.alpha_composite(final, (pad, pad))
+        a_big = np.asarray(big.getchannel("A"), dtype=np.float32) / 255.0
+        dist = distance_transform_edt(a_big < 0.35).astype(np.float32)
+        halo_f = np.clip(1.0 - dist / max(1.0, float(halo_px) * 1.45), 0.0, 1.0) ** 1.6
+        halo_f = gaussian_filter(halo_f, sigma=max(0.8, halo_px * 0.35)) * float(halo)
+        halo_im = Image.new("RGBA", big.size, (0, 0, 0, 0))
+        halo_im.putalpha(Image.fromarray(np.clip(halo_f * 255.0, 0, 255).astype(np.uint8), "L"))
+        halo_im.alpha_composite(big)
+        final = halo_im
+
+    path_count = sum(len(g) for g in sil_groups) + sum(len(g) for g in detail_groups)
+    return final, svg_sil, {"svg_paths": path_count, "silhouette_paths": sum(len(g) for g in sil_groups),
+                            "detail_paths": sum(len(g) for g in detail_groups)}
+
+
+def tapered_cel_lines(rgb, L, inside, line_px, edge_seed=None):
+    """Shadow-weighted variable-width ink contours for --mode cel --taper: thicker on shadow-facing / dark
+    contours, razor-thin on bright highlight contours."""
+    from scipy.ndimage import binary_erosion, distance_transform_edt, gaussian_filter, sobel  # noqa: PLC0415
+
+    base_w = max(1.0, float(line_px))
+    L_smooth = gaussian_filter(L.astype(np.float32), sigma=1.4)
+    gx = sobel(L_smooth, axis=1)
+    gy = sobel(L_smooth, axis=0)
+    gmag = np.hypot(gx, gy)
+
+    sil_edge = inside & ~binary_erosion(inside, iterations=1)
+    if edge_seed is not None and edge_seed.any():
+        seeds = (inside & edge_seed) | sil_edge
+    else:
+        inner = binary_erosion(inside, iterations=2)
+        vals = gmag[inner]
+        thr = float(np.percentile(vals, 86)) if vals.size > 32 else 0.15
+        thr = max(thr, 0.08)
+        seeds = (inner & (gmag >= thr)) | sil_edge
+
+    # Shadow weight: darker regions + bottom-right facing normals get thicker tapered ink strokes
+    gnorm = np.maximum(gmag, 1e-4)
+    # Shadow-side alignment (light from top-left -> gradient pointing top-left means shadow side on bottom-right)
+    shadow_side = np.clip((gx / gnorm) * -0.707 + (gy / gnorm) * -0.707, 0.0, 1.0)
+    darkness = np.clip(1.0 - L_smooth, 0.0, 1.0)
+    local_width = base_w * (0.55 + 1.35 * darkness + 0.65 * shadow_side)
+    # Smooth width field so transitions along a curve taper gracefully
+    local_width = gaussian_filter(local_width, sigma=2.0)
+
+    dist = distance_transform_edt(~seeds).astype(np.float32)
+    return inside & (dist <= local_width)
 
 
 def has_transparent_border(im):
@@ -80,6 +332,33 @@ def icon_mode(a, im, rgb, A, inside, ident, piece, work, cut_used, t0):
     white outline + interior lines, a translucent body). Tint it in the screen with "imageColor"."""
     from scipy.ndimage import binary_erosion, binary_fill_holes
     solid = binary_fill_holes(inside)
+    paper = hex_rgb(a.paper, (240, 240, 240))
+    svg_stats = None
+    svg_path = None
+    if a.vector:
+        final, svg_sil, svg_stats = vector_icon_render(
+            rgb, solid, a.outline_px, a.fill_alpha, paper, a.halo, a.halo_px, a.line_px
+        )
+        bb = final.getbbox()
+        if bb:
+            final = final.crop(bb)
+        out_dir = os.path.join(a.art, ident)
+        os.makedirs(out_dir, exist_ok=True)
+        out_path = os.path.join(out_dir, f"{piece}.png")
+        svg_path = os.path.join(out_dir, f"{piece}.svg")
+        final.save(out_path)
+        with open(svg_path, "w", encoding="utf-8", newline="\n") as fh:
+            fh.write(svg_sil)
+        side = {"schema": 1, "kind": "ink", "mode": "icon", "vector": True, "svg": os.path.basename(svg_path),
+                **svg_stats, "from": a.src, "cutout": cut_used, "size": list(final.size),
+                "outline_px": a.outline_px, "fill_alpha": a.fill_alpha, "halo": a.halo, "halo_px": a.halo_px,
+                "lines": "vtracer", "line": a.line, "line_px": a.line_px, "paper": a.paper,
+                "made": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())}
+        with open(os.path.join(out_dir, f"{piece}.ink.json"), "w", encoding="utf-8", newline="\n") as fh:
+            json.dump(side, fh, indent=1)
+        return emit("pass", f"ink: {ident}/{piece}.png {final.size[0]}x{final.size[1]} vector icon from {os.path.basename(a.src)} (vtracer {svg_stats['svg_paths']} paths, outline {a.outline_px}px; {time.time() - t0:.1f}s)",
+                    f"LOOK at {out_path} on a bright and a dark ground; SVG saved at {svg_path}",
+                    vector=True, svg_paths=svg_stats["svg_paths"])
     edge = solid & ~binary_erosion(solid, iterations=max(1, a.outline_px))
     lines = np.zeros_like(solid)
     if a.lines == "teed":
@@ -129,7 +408,7 @@ def icon_mode(a, im, rgb, A, inside, ident, piece, work, cut_used, t0):
                 f"LOOK at {out_path} on a bright and a dark ground; tune --line (more / fewer interior lines), --fill-alpha, --outline-px")
 
 
-def main():
+def main(argv=None):
     ap = argparse.ArgumentParser()
     ap.add_argument("target")
     ap.add_argument("--from", dest="src", required=True)
@@ -138,6 +417,8 @@ def main():
     ap.add_argument("--outline-px", type=int, default=3, help="icon: the outline width, output px")
     ap.add_argument("--halo", type=float, default=0.55, help="icon: a soft dark halo under the strokes (0 = none) — legible over sand and sky alike")
     ap.add_argument("--halo-px", type=int, default=6, help="icon: the halo's reach, output px")
+    ap.add_argument("--vector", action="store_true", help="icon: trace clean vector silhouette + interior paths via vtracer (replaces noisy TEED static)")
+    ap.add_argument("--taper", action="store_true", help="cel: bilateral edge-preserving smoothing + shadow-weighted variable-width ink contours")
     ap.add_argument("--mode", default="ink", choices=["ink", "cel", "icon"],
                     help="ink: three tones (ink / mid / paper); cel: the picture's own colours flattened to a few (the P5 character art: flat fills, ink lines, a paper rim)")
     ap.add_argument("--colors", type=int, default=6, help="cel: how many flat colours")
@@ -156,15 +437,18 @@ def main():
     ap.add_argument("--line", type=float, default=0.55, help="edge level that becomes an ink line (0..1)")
     ap.add_argument("--rim", type=int, default=12, help="paper rim around the silhouette, px")
     ap.add_argument("--size", type=int, default=1400, help="longest side of the output")
-    ap.add_argument("--accent", default="#a24dff")
+    ap.add_argument("--accent", default=None, help="accent hex (default: tokens.accent from assets/ui/identities/<id>.json, else #a24dff)")
     ap.add_argument("--paper", default="#f0f0f0")
     ap.add_argument("--ink", default="#000000")
     ap.add_argument("--no-cutout", action="store_true")
+    ap.add_argument("--specs", default=None, help="identities root (default: sibling of --art or assets/ui)")
     ap.add_argument("--art", default="assets/ui/art")
-    a = ap.parse_args()
+    a = ap.parse_args(argv)
     if "/" not in a.target:
         return emit("fail", "ink: name the piece as <identity>/<name>", "lune run kit ui ink arcade5/heroine --from assets/ui/refs/witch/heroine_render_owner.webp")
     ident, piece = a.target.split("/", 1)
+    if not a.accent:
+        a.accent = identity_accent(ident, art_dir=a.art, specs_dir=a.specs) or "#a24dff"
     if not os.path.isfile(a.src):
         return emit("fail", f"ink: no picture at {a.src}", "point --from at a real picture (a render, key art, a photo)")
     t0 = time.time()
@@ -211,8 +495,16 @@ def main():
     if a.mode == "cel":
         # flat cel fills: smooth, quantize the subject's own colours to a few, punch the saturation; the darkest
         # stays ink (a black suit is a solid black shape, as in the hand-drawn art), the lightest stays paper
-        flat_src = Image.fromarray(np.clip(rgb, 0, 255).astype(np.uint8), "RGB")
-        if a.smooth and a.smooth >= 3:
+        src_u8 = np.clip(rgb, 0, 255).astype(np.uint8)
+        if a.taper:
+            try:
+                import cv2  # noqa: PLC0415
+                d_bil = max(5, (a.smooth | 1) if a.smooth else 7)
+                src_u8 = cv2.bilateralFilter(src_u8, d=d_bil, sigmaColor=55, sigmaSpace=55)
+            except ImportError:
+                pass
+        flat_src = Image.fromarray(src_u8, "RGB")
+        if not a.taper and a.smooth and a.smooth >= 3:
             flat_src = flat_src.filter(ImageFilter.MedianFilter(size=a.smooth | 1))
         q = flat_src.quantize(colors=max(2, a.colors), method=Image.Quantize.MEDIANCUT, dither=Image.Dither.NONE).convert("RGB")
         qa = np.array(q).astype(np.float32)
@@ -247,8 +539,9 @@ def main():
         dots = halftone_mask(darkness, a.pitch)
         out[mid_m] = paper
         out[mid_m & dots] = ink
-    # ink lines from the edge model, multiplied in
+    # ink lines from the edge model, multiplied in (with optional shadow-weighted --taper in cel mode)
     lines_used = False
+    teed_edge_m = None
     if a.lines == "teed":
         flat = Image.fromarray(np.clip(rgb, 0, 255).astype(np.uint8), "RGB")
         flat_path = os.path.join(work, f"{ident}_{piece}_flat.png")
@@ -258,12 +551,20 @@ def main():
         if code == 0 and os.path.isfile(edge_path):
             e = Image.open(edge_path).convert("L").resize(flat.size, Image.BILINEAR)
             ev = np.array(e).astype(np.float32) / 255.0   # white paper, dark lines
-            line_m = inside & (ev < (1.0 - a.line))
-            if a.line_px and a.line_px > 1:
-                grown_lines = Image.fromarray((line_m * 255).astype(np.uint8), "L").filter(ImageFilter.MaxFilter(size=(a.line_px | 1)))
-                line_m = inside & (np.array(grown_lines) > 127)
+            teed_edge_m = inside & (ev < (1.0 - a.line))
+            if a.mode == "cel" and a.taper:
+                line_m = tapered_cel_lines(rgb, L, inside, a.line_px, edge_seed=teed_edge_m)
+            else:
+                line_m = teed_edge_m
+                if a.line_px and a.line_px > 1:
+                    grown_lines = Image.fromarray((line_m * 255).astype(np.uint8), "L").filter(ImageFilter.MaxFilter(size=(a.line_px | 1)))
+                    line_m = inside & (np.array(grown_lines) > 127)
             out[line_m] = ink
             lines_used = True
+    if a.mode == "cel" and a.taper and not lines_used:
+        line_m = tapered_cel_lines(rgb, L, inside, a.line_px, edge_seed=None)
+        out[line_m] = ink
+        lines_used = True
     # the paper rim: the silhouette grown by `rim` px, filled with paper, under the figure
     final = Image.fromarray(np.clip(out, 0, 255).astype(np.uint8), "RGB").convert("RGBA")
     mask = Image.fromarray((A * 255).astype(np.uint8), "L")
@@ -284,8 +585,10 @@ def main():
     os.makedirs(out_dir, exist_ok=True)
     out_path = os.path.join(out_dir, f"{piece}.png")
     final.save(out_path)
-    side = {"schema": 1, "kind": "ink", "mode": a.mode, "colors": a.colors if a.mode == "cel" else None, "palette": a.palette if a.mode == "cel" else None, "line_px": a.line_px, "rim_ink": a.rim_ink, "clean": a.clean, "from": a.src, "cutout": cut_used, "size": list(final.size), "tones": a.tones, "mid": a.mid,
-            "dark": a.dark, "light": a.light, "pitch": a.pitch, "lines": a.lines if lines_used else "none", "line": a.line,
+    side = {"schema": 1, "kind": "ink", "mode": a.mode, "colors": a.colors if a.mode == "cel" else None, "palette": a.palette if a.mode == "cel" else None,
+            "taper": bool(a.taper) if a.mode == "cel" else False, "line_px": a.line_px, "rim_ink": a.rim_ink, "clean": a.clean, "from": a.src, "cutout": cut_used,
+            "size": list(final.size), "tones": a.tones, "mid": a.mid, "dark": a.dark, "light": a.light, "pitch": a.pitch,
+            "lines": ("taper" if (a.mode == "cel" and a.taper and teed_edge_m is None) else (a.lines if lines_used else "none")), "line": a.line,
             "rim": a.rim, "accent": a.accent, "paper": a.paper, "ink": a.ink, "made": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())}
     with open(os.path.join(out_dir, f"{piece}.ink.json"), "w", encoding="utf-8", newline="\n") as fh:
         json.dump(side, fh, indent=1)

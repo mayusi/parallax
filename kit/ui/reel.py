@@ -29,10 +29,12 @@ Easing per track: linear | in | out | inout | step. Colours interpolate in RGB.
 code's calls (Ui.bar, Ui.punch, Ui.flash, Ui.counter...): it shows the look of the motion, it does not run the runtime.
 """
 import argparse
+import concurrent.futures
 import copy
 import json
 import math
 import os
+import pickle
 import sys
 
 from PIL import Image, ImageDraw
@@ -62,6 +64,28 @@ def ease(kind, k):
     if kind == "back":  # out-back (passes the target ~10% and settles: the Ui runtime's 'back')
         c1 = 1.70158
         return 1 + (c1 + 1) * (k - 1) ** 3 + c1 * (k - 1) ** 2
+    if kind == "overshoot":  # tactile punchy arrival (~15% overshoot, crisp settle)
+        c1 = 2.25
+        return 1 + (c1 + 1) * (k - 1) ** 3 + c1 * (k - 1) ** 2
+    if kind == "snap_back":  # brief anticipation pull-back -> crisp snap past target -> tight settle
+        if k <= 0.0:
+            return 0.0
+        if k >= 1.0:
+            return 1.0
+        c1 = 1.70158
+        c2 = c1 * 1.525
+        if k < 0.5:
+            return ((2 * k) ** 2 * ((c2 + 1) * 2 * k - c2)) / 2.0
+        return ((2 * k - 2) ** 2 * ((c2 + 1) * (2 * k - 2) + c2) + 2.0) / 2.0
+    if kind == "spring_settle":  # damped mechanical spring bounce (needle / heavy card settle)
+        if k <= 0.0:
+            return 0.0
+        if k >= 1.0:
+            return 1.0
+        zeta, omega = 6.2, 13.5
+        def _sp(x):
+            return 1.0 - math.exp(-zeta * x) * (math.cos(omega * x) + (zeta / omega) * math.sin(omega * x))
+        return _sp(k) / _sp(1.0)
     if kind == "elastic":
         if k in (0.0, 1.0):
             return k
@@ -384,8 +408,10 @@ def critique(tracks, dur, fps, focus=()):
             rest = vals[-1] if vals else 1
             # (only a hero that ARRIVES by scale: one already on screen at rest that just punches, or a tiny push-in, has no
             # entrance to overshoot)
-            # (a 'back' / 'elastic' / 'bounce' ease overshoots by itself, though no key shows it)
-            arrives = vals and abs(vals[0] - rest) > 0.05 and not is_ambient(tr, dur) and tr.get("ease") not in ("back", "elastic", "bounce")
+            # (a 'back' / 'elastic' / 'bounce' / tactile spring ease overshoots by itself, though no key shows it)
+            arrives = vals and abs(vals[0] - rest) > 0.05 and not is_ambient(tr, dur) and tr.get("ease") not in (
+                "back", "elastic", "bounce", "overshoot", "snap_back", "spring_settle"
+            )
             if arrives and not any((v - rest) * (vals[0] - rest) < 0 for v in vals):
                 notes.append({"node": tr["node"], "prop": "scale", "note": f"the hero {tr['node']} arrives without an overshoot: pass the rest a little (~3-8%) and settle"})
     # a still moment to read
@@ -402,10 +428,10 @@ def critique(tracks, dur, fps, focus=()):
 
 
 def frame_names(m):
-    """a macro's frames: a list, or a template "<id>/<name>_{k}" with "count" (k = 0..count-1)"""
+    """a macro's frames: a list, or a template "<id>/<name>_{k}" / "<id>/<name>_f{k:03d}" with "count" (k = 0..count-1)"""
     fr = m.get("frames")
     if isinstance(fr, str):
-        return [fr.replace("{k}", str(k)) for k in range(int(m.get("count", 1)))]
+        return [fr.format(k=k) for k in range(int(m.get("count", 1)))]
     return list(fr or [])
 
 
@@ -781,7 +807,201 @@ def export_states(a, base, tracks, moments):
                 "play them in the engine: the booth's reel mode (kit/ui/booth.luau) sets these on the built screen and grabs each moment")
 
 
-def main():
+_WORKER_STATE = {}
+
+
+def _collect_art_names(base, tracks):
+    """Collect every KitArt name referenced by the base model or art tracks so caches warm once."""
+    names = set()
+
+    def walk(inst):
+        a = ((inst.get("Properties") or {}).get("Attributes") or {}).get("Attributes") or {}
+        art = (a.get("KitArt") or {}).get("String")
+        if art:
+            names.add(art)
+        for c in inst.get("Children") or []:
+            walk(c)
+
+    walk(base)
+    for tr in tracks:
+        if tr.get("prop") == "art":
+            for _, v in tr.get("keys") or []:
+                if isinstance(v, str) and v:
+                    names.add(v)
+    return names
+
+
+def _prewarm_caches(base, tracks, sw, sh, art_dir, ground_dir=None):
+    """Cache decoded static art pieces and pre-scaled backdrop once per process/worker."""
+    P.ART_DIR = art_dir
+    if ground_dir:
+        P.GROUND_DIR = ground_dir
+    for art_name in _collect_art_names(base, tracks):
+        P.art_image(art_name)
+    sa = ((base.get("Properties") or {}).get("Attributes") or {}).get("Attributes") or {}
+    ident = (sa.get("Kit_Identity") or {}).get("String")
+    if ident:
+        bg = P.ground_image(ident)
+        if bg is not None and (bg.width > sw * 1.1 or bg.height > sh * 1.1):
+            # Pre-scale oversized static backdrop once so every frame doesn't repeat a 4K LANCZOS resize
+            P._ground_cache[ident] = bg.resize((sw, sh), Image.LANCZOS)
+
+
+def _worker_init(art_dir, ground_dir, base, tracks, sw, sh, label, crop, out_scale, presets, fires):
+    _WORKER_STATE.clear()
+    _WORKER_STATE.update({
+        "base": base,
+        "tracks": tracks,
+        "sw": sw,
+        "sh": sh,
+        "label": label,
+        "crop": crop,
+        "out_scale": out_scale,
+        "presets": presets or {},
+        "fires": fires or [],
+    })
+    _prewarm_caches(base, tracks, sw, sh, art_dir, ground_dir)
+
+
+def _render_frame_local(t, base, tracks, sw, sh, label, crop, out_scale, presets, fires):
+    model, anim = frame_state(base, tracks, t)
+    im, _ = P.draw_viewport(model, sw, sh, label, anim)
+    if presets and fires:
+        live = []
+        for t0, who, preset, seed in fires:
+            bx = P.ALL_BOXES.get(who) or next((b for k, b in P.ALL_BOXES.items() if k.endswith("." + str(who))), None)
+            if bx:
+                live.append((t0, (bx[0] + bx[2] / 2, bx[1] + bx[3] / 2), preset, seed))
+        if live:
+            im = burst_frame(im.convert("RGBA"), t, live, presets)
+    im = im.convert("RGB").crop((crop[0], crop[1], crop[0] + crop[2], crop[1] + crop[3]))
+    im = im.resize((max(1, int(crop[2] * out_scale)), max(1, int(crop[3] * out_scale))), Image.LANCZOS)
+    pal = im.convert("P", palette=Image.ADAPTIVE, colors=255)
+    return im, pal
+
+
+def _worker_render_task(item):
+    idx, t = item
+    st = _WORKER_STATE
+    im, pal = _render_frame_local(
+        t, st["base"], st["tracks"], st["sw"], st["sh"], st["label"],
+        st["crop"], st["out_scale"], st["presets"], st["fires"],
+    )
+    return idx, im.size, im.tobytes(), pal.tobytes(), pal.getpalette()
+
+
+def _state_signature(tracks, t, presets, fires):
+    """Hashable snapshot of all track values at time t (returns None if an active burst is flying at t)."""
+    if presets and fires:
+        for t0, _, name, _ in fires:
+            p = presets.get(name)
+            if p:
+                life = float(p.get("life", 0.6))
+                if t0 <= t <= t0 + life:
+                    return None
+    sig = []
+    for tr in tracks:
+        v = value_at(tr, t)
+        if isinstance(v, list):
+            sig.append(tuple(round(float(x), 4) for x in v))
+        elif isinstance(v, float):
+            sig.append(round(v, 5))
+        else:
+            sig.append(v)
+    return tuple(sig)
+
+
+def render_frames(base, tracks, n, fps, sw, sh, label, crop, out_scale, art_dir,
+                  presets=None, watch=None, fires_init=None, workers=None):
+    """Render all `n` frames with static-cache warming, held-frame deduplication, and parallel CPU workers
+    (ProcessPoolExecutor -> safe ThreadPoolExecutor/sequential fallback) in deterministic frame order.
+    Returns ([(t, rgb_im), ...], [pal_im, ...])."""
+    presets = presets or {}
+    watch = watch or []
+    fires = list(fires_init or [])
+
+    # Fast pre-pass to detect visibility-triggered bursts before dispatching parallel frame workers
+    if presets and watch:
+        shown = {pth: False for pth, _, _ in watch}
+        for i in range(n):
+            t = i / fps
+            model, _ = frame_state(base, tracks, t)
+            for pth, preset, delay in watch:
+                v = visible_at(model, pth)
+                if v and not shown[pth]:
+                    fires.append((t + delay, pth, preset, len(fires) + 1))
+                shown[pth] = v
+
+    # Deduplicate identical held frames (zero redraw cost on static pauses / read holds)
+    unique_items = []
+    frame_map = {}  # frame_idx -> source unique_idx
+    sig_to_idx = {}
+    for i in range(n):
+        t = i / fps
+        sig = _state_signature(tracks, t, presets, fires)
+        if sig is not None and sig in sig_to_idx:
+            frame_map[i] = sig_to_idx[sig]
+        else:
+            unique_items.append((i, t))
+            frame_map[i] = i
+            if sig is not None:
+                sig_to_idx[sig] = i
+
+    if workers is None or workers <= 0:
+        workers = min(os.cpu_count() or 1, 8, max(1, len(unique_items)))
+    else:
+        workers = max(1, min(workers, len(unique_items)))
+
+    rendered = {}
+    # Use ProcessPoolExecutor when multiple unique frames exist and preview.draw_viewport is not monkeypatched
+    can_mp = (
+        workers > 1
+        and len(unique_items) > 2
+        and __name__ in ("reel", "__main__")
+        and getattr(P.draw_viewport, "__module__", "") == P.__name__
+    )
+    if can_mp:
+        try:
+            with concurrent.futures.ProcessPoolExecutor(
+                max_workers=workers,
+                initializer=_worker_init,
+                initargs=(art_dir, P.GROUND_DIR, base, tracks, sw, sh, label, crop, out_scale, presets, fires),
+            ) as pool:
+                for idx, sz, rgb_b, pal_b, pal_tbl in pool.map(_worker_render_task, unique_items):
+                    im = Image.frombytes("RGB", sz, rgb_b)
+                    pal = Image.frombytes("P", sz, pal_b)
+                    if pal_tbl:
+                        pal.putpalette(pal_tbl)
+                    rendered[idx] = (im, pal)
+        except (AttributeError, pickle.PicklingError, TypeError, RuntimeError, OSError):
+            rendered.clear()
+            can_mp = False
+
+    if not rendered:
+        _prewarm_caches(base, tracks, sw, sh, art_dir, P.GROUND_DIR)
+        use_threads = workers > 1 and len(unique_items) > 2 and not (presets and fires) and getattr(P.draw_viewport, "__module__", "") == P.__name__
+        if use_threads:
+            def _t_task(item):
+                idx, t = item
+                return idx, _render_frame_local(t, base, tracks, sw, sh, label, crop, out_scale, presets, fires)
+            with concurrent.futures.ThreadPoolExecutor(max_workers=workers) as pool:
+                for idx, pair in pool.map(_t_task, unique_items):
+                    rendered[idx] = pair
+        else:
+            for idx, t in unique_items:
+                rendered[idx] = _render_frame_local(t, base, tracks, sw, sh, label, crop, out_scale, presets, fires)
+
+    frames = []
+    pals = []
+    for i in range(n):
+        t = i / fps
+        im, pal = rendered[frame_map[i]]
+        frames.append((t, im))
+        pals.append(pal)
+    return frames, pals
+
+
+def main(argv=None):
     ap = argparse.ArgumentParser()
     ap.add_argument("screen")
     ap.add_argument("--ui", default="assets/ui")
@@ -790,7 +1010,8 @@ def main():
     ap.add_argument("--art", default="build/ui/art", help="the drawn + uploaded art the preview paints (kit ui writes it)")
     ap.add_argument("--states", default=None, help="t,t,...: export the animated nodes' state at these moments (the booth's reel mode)")
     ap.add_argument("--states-out", default=None)
-    a = ap.parse_args()
+    ap.add_argument("--workers", type=int, default=0, help="parallel CPU worker processes (0 = auto)")
+    a = ap.parse_args(argv)
     P.ART_DIR = a.art  # (the preview's art lookup, set in its own main otherwise: without it every piece is a placeholder)
     synced = sync_art(os.path.join(a.ui, "art"), a.art)
     reel_path = os.path.join(a.ui, f"{a.screen}.reel.json")
@@ -814,37 +1035,19 @@ def main():
     out_scale = float(reel.get("scale", 0.5))
     if a.states:
         return export_states(a, base, tracks, [float(x) for x in a.states.split(",") if x.strip()])
-    frames = []
     n = max(2, int(round(dur * fps)) + 1)
     presets = burst_presets(base)
     watch = burst_nodes(base) if presets else []
-    shown = {pth: False for pth, _, _ in watch}
-    fires = []  # (t0, origin, preset, seed): a node's burst fires when it shows, a "burst" macro at its time
+    fires_init = []  # (t0, origin, preset, seed): a node's burst fires when it shows, a "burst" macro at its time
     for m in reel.get("tracks") or []:
         if m.get("macro") == "burst":
-            fires.append((float(m.get("at", 0)), m.get("node"), m.get("preset"), len(fires) + 1))
-    for i in range(n):
-        t = i / fps
-        model, anim = frame_state(base, tracks, t)
-        im, _ = P.draw_viewport(model, sw, sh, label, anim)
-        if presets:
-            for pth, preset, delay in watch:
-                v = visible_at(model, pth)
-                if v and not shown[pth]:
-                    fires.append((t + delay, pth, preset, len(fires) + 1))
-                shown[pth] = v
-            live = []
-            for t0, who, preset, seed in fires:
-                bx = P.ALL_BOXES.get(who) or next((b for k, b in P.ALL_BOXES.items() if k.endswith("." + str(who))), None)
-                if bx:
-                    live.append((t0, (bx[0] + bx[2] / 2, bx[1] + bx[3] / 2), preset, seed))
-            im = burst_frame(im.convert("RGBA"), t, live, presets)
-        im = im.convert("RGB").crop((crop[0], crop[1], crop[0] + crop[2], crop[1] + crop[3]))
-        im = im.resize((max(1, int(crop[2] * out_scale)), max(1, int(crop[3] * out_scale))), Image.LANCZOS)
-        frames.append((t, im))
+            fires_init.append((float(m.get("at", 0)), m.get("node"), m.get("preset"), len(fires_init) + 1))
+    frames, pal = render_frames(
+        base, tracks, n, fps, sw, sh, label, crop, out_scale, a.art,
+        presets=presets, watch=watch, fires_init=fires_init, workers=a.workers,
+    )
     os.makedirs(a.out, exist_ok=True)
     gif = os.path.join(a.out, f"{a.screen}.gif")
-    pal = [f.convert("P", palette=Image.ADAPTIVE, colors=255) for _, f in frames]
     pal[0].save(gif, save_all=True, append_images=pal[1:], duration=int(1000 / fps), loop=0, disposal=2)
     # the strip: eight frames, each stamped with its time
     # "strip": the moments to show (an impact lasts a few frames: an even spread misses it); else eight even ones

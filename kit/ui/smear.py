@@ -89,7 +89,125 @@ def streak(rgba, length, decay, bands, tint, tint_k, rng):
     return out
 
 
-def main():
+def painterly_streak(rgba, length, decay, bands, tint, tint_k, rng):
+    """Tapered painterly brush-stroke streak mask (replaces flat rectangular scanline bars with organic
+    tapered ink/paint ribbons that narrow to pointed tips and carry fine dry-brush bristle texture)."""
+    from scipy.ndimage import gaussian_filter1d  # noqa: PLC0415
+
+    h, w, _ = rgba.shape
+    A = rgba[:, :, 3] / 255.0
+    P = rgba[:, :, :3] * A[:, :, None]
+    SA, SP = A.copy(), P.copy()
+    D = np.zeros_like(A)
+
+    # Smooth organic ribbon reaches (continuous tapered brush clusters instead of boxy flat steps)
+    reach = np.zeros(h, dtype=np.float32)
+    ribbon_phase = np.zeros(h, dtype=np.float32)
+    y = 0
+    while y < h:
+        bh = max(4, rng.randint(max(4, bands[0] * 2), max(8, bands[1] * 3)))
+        r = rng.random()
+        f = 1.0 if r < 0.22 else (rng.uniform(0.45, 0.85) if r < 0.78 else rng.uniform(0.15, 0.40))
+        y1 = min(h, y + bh)
+        ys_local = np.linspace(-1.0, 1.0, max(1, y1 - y), dtype=np.float32)
+        # Crowned brush-ribbon profile: longest in the center of the stroke, tapering cleanly at top/bottom
+        crown = np.clip(1.0 - 0.65 * (ys_local ** 2), 0.15, 1.0)
+        reach[y:y1] = length * f * crown
+        ribbon_phase[y:y1] = np.abs(ys_local)
+        y = y1
+    reach = gaussian_filter1d(reach, sigma=max(1.2, bands[0] * 0.6))
+
+    tau = length / max(1e-3, -math.log(max(1e-3, decay)))
+    s = 1
+    while s <= length:
+        w_ = math.exp(-s / tau)
+        shA = np.zeros_like(SA)
+        shP = np.zeros_like(SP)
+        shD = np.zeros_like(D)
+        shA[:, :-s] = SA[:, s:] * w_
+        shP[:, :-s] = SP[:, s:] * w_
+        shD[:, :-s] = D[:, s:] + s
+        ok = (shD <= reach[:, None]) & (shA > SA)
+        SA = np.where(ok, shA, SA)
+        SP = np.where(ok[:, :, None], shP, SP)
+        D = np.where(ok, shD, D)
+        s *= 2
+
+    col = SP / np.maximum(SA[:, :, None], 1e-4)
+    frac = np.clip(D / np.maximum(reach[:, None], 1.0), 0.0, 1.0)
+    k = np.clip(D / max(length, 1), 0.0, 1.0)[:, :, None] * tint_k
+    col = col * (1.0 - k) + tint[None, None, :] * k
+    col = np.clip(col * (1.0 + 0.28 * (1.0 - k)), 0, 255)
+
+    # Tapered brush tip + fine directional dry-brush bristle breakup
+    np_rng = np.random.default_rng(rng.randint(0, 2**31 - 1))
+    bristle_y = np_rng.random((h, 1), dtype=np.float32)
+    bristle_y = gaussian_filter1d(bristle_y[:, 0], sigma=0.8)[:, None]
+    # Narrow the stroke cleanly toward its tip (frac -> 1) and add bristle hair gaps near tail
+    tip_taper = np.clip(1.0 - (frac ** 1.65) * (0.45 + 0.85 * ribbon_phase[:, None]), 0.0, 1.0)
+    bristle_mask = np.clip(1.0 - np.maximum(0.0, frac - 0.25) * (1.0 - bristle_y) * 0.95, 0.0, 1.0)
+
+    trail = D > 0
+    out = np.zeros_like(rgba)
+    out[:, :, :3] = col
+    out[:, :, 3] = np.where(trail, SA * tip_taper * bristle_mask * 255.0 * 0.94, 0.0)
+    return out
+
+
+def curve_warp(rgba, curve_deg, length, pivot_x=None):
+    """Warp a leftward motion trail along a smooth circular/parabolic swoosh arc by `curve_deg` degrees."""
+    if abs(curve_deg) < 1e-3 or length <= 0:
+        return rgba
+    from scipy.ndimage import map_coordinates  # noqa: PLC0415
+
+    h, w, _ = rgba.shape
+    if pivot_x is None:
+        xs = np.where(rgba[:, :, 3] > 24)[1]
+        pivot_x = float(xs.max()) if xs.size else w * 0.65
+    # Distance behind the pivot (trail runs leftward: x < pivot_x)
+    yy, xx = np.mgrid[0:h, 0:w].astype(np.float32)
+    d = np.clip(pivot_x - xx, 0.0, None)
+    # Smooth quadratic arc deflection: dy = sign * R_eff * (1 - cos(theta)) ≈ 0.5 * k * d^2 / length
+    rad = math.radians(curve_deg)
+    # Positive curve_deg sweeps the trailing tail upward (-y); negative sweeps downward (+y)
+    dy = -math.tan(rad * 0.5) * (d ** 1.65) / (max(float(length), 1.0) ** 0.65) * 0.55
+    # Mild arc-length foreshortening in x along the curve
+    dx = (1.0 - np.cos(np.clip(rad * (d / max(float(length), 1.0)), -1.2, 1.2))) * d * 0.12
+
+    src_y = yy - dy
+    src_x = xx + dx
+    out = np.zeros_like(rgba)
+    for c in range(4):
+        out[:, :, c] = map_coordinates(rgba[:, :, c], [src_y, src_x], order=1, mode="constant", cval=0.0)
+    return out
+
+
+def apply_chroma(rgba, chroma_px, motion_mask=None):
+    """Subtle directional chromatic aberration split along the horizontal motion axis (R forward, B trailing)."""
+    if abs(chroma_px) < 1e-3:
+        return rgba
+    from scipy.ndimage import shift  # noqa: PLC0415
+
+    out = rgba.astype(np.float32).copy()
+    dx = float(chroma_px)
+    dy = float(chroma_px) * 0.22
+    r_sh = shift(out[:, :, 0], shift=(dy, dx), order=1, mode="constant", cval=0.0)
+    b_sh = shift(out[:, :, 2], shift=(-dy, -dx), order=1, mode="constant", cval=0.0)
+    a_r = shift(out[:, :, 3], shift=(dy, dx), order=1, mode="constant", cval=0.0)
+    a_b = shift(out[:, :, 3], shift=(-dy, -dx), order=1, mode="constant", cval=0.0)
+
+    if motion_mask is not None:
+        m = np.clip(motion_mask, 0.0, 1.0)
+    else:
+        m = np.ones(out.shape[:2], dtype=np.float32)
+
+    out[:, :, 0] = out[:, :, 0] * (1.0 - m) + r_sh * m
+    out[:, :, 2] = out[:, :, 2] * (1.0 - m) + b_sh * m
+    out[:, :, 3] = np.clip(np.maximum(out[:, :, 3], np.maximum(a_r, a_b) * m * 0.82), 0.0, 255.0)
+    return out
+
+
+def main(argv=None):
     ap = argparse.ArgumentParser()
     ap.add_argument("target")
     ap.add_argument("--from", dest="src", required=True)
@@ -99,6 +217,9 @@ def main():
     ap.add_argument("--bands", default="3,9")
     ap.add_argument("--tint", default="#a66cff")
     ap.add_argument("--tint-k", type=float, default=0.7)
+    ap.add_argument("--curve", type=float, default=0.0, help="curved motion-arc swoosh warp in degrees (0 = straight)")
+    ap.add_argument("--painterly", action="store_true", help="tapered painterly brush-stroke streak mask instead of flat scanline bars")
+    ap.add_argument("--chroma", type=float, default=0.0, help="directional chromatic aberration split in output px (0 = off)")
     ap.add_argument("--pad", type=int, default=None, help="the canvas margin (default: from the length); a FLIPBOOK of smears shares one pad")
     ap.add_argument("--no-crop", action="store_true", help="keep the whole canvas (flipbook frames stay aligned)")
     ap.add_argument("--split", action="store_true", help="also write <piece>_figure.png: the sharp figure alone on the same canvas (to break a frame)")
@@ -110,7 +231,7 @@ def main():
     ap.add_argument("--size", type=int, default=1400, help="the figure's longest side")
     ap.add_argument("--seed", type=int, default=7)
     ap.add_argument("--art", default="assets/ui/art")
-    a = ap.parse_args()
+    a = ap.parse_args(argv)
     if "/" not in a.target:
         return emit("fail", "smear: name the piece as <identity>/<name>", "lune run kit ui smear witch/witch_smear --from <picture>")
     ident, piece = a.target.split("/", 1)
@@ -145,9 +266,16 @@ def main():
     fig = np.array(rot).astype(np.float32)
     lo, hi = (int(v) for v in a.bands.split(","))
     tint = hex_rgb(a.tint)
-    trail = streak(fig, a.length, a.decay, (lo, hi), tint, a.tint_k, rng)
-    layer = Image.fromarray(trail.astype(np.uint8), "RGBA")
-    # echo copies: the figure repeated back along the trail, fading and cooling (the smear frame)
+    if a.painterly:
+        trail = painterly_streak(fig, a.length, a.decay, (lo, hi), tint, a.tint_k, rng)
+    else:
+        trail = streak(fig, a.length, a.decay, (lo, hi), tint, a.tint_k, rng)
+    xs_fig = np.where(fig[:, :, 3] > 24)[1]
+    pivot_x = float(xs_fig.min()) if xs_fig.size else rot.width * 0.5
+    if abs(a.curve) > 1e-3:
+        trail = curve_warp(trail, a.curve, a.length, pivot_x=pivot_x)
+    layer = Image.fromarray(np.clip(trail, 0, 255).astype(np.uint8), "RGBA")
+    # echo copies: the figure repeated back along the trail (following the arc if --curve != 0)
     etint = hex_rgb(a.echo_tint or a.tint)
     echoes = Image.new("RGBA", rot.size, (0, 0, 0, 0))
     for i in range(a.echoes, 0, -1):
@@ -161,8 +289,16 @@ def main():
         rim = Image.new("RGBA", eim.size, tuple(int(v) for v in np.clip(etint * 0.4 + 160, 0, 255)) + (0,))
         rim.putalpha(rim_a.point(lambda v: int(v * 0.5)))
         rim.alpha_composite(eim)
-        echoes.alpha_composite(rim, (-i * a.echo_gap, 0))
-    # hard speed lines: thin, bright, starting inside the figure, running the length of the trail
+        ex = -i * a.echo_gap
+        ey = 0
+        if abs(a.curve) > 1e-3:
+            d_e = float(i * a.echo_gap)
+            rad = math.radians(a.curve)
+            ey = int(round(-math.tan(rad * 0.5) * (d_e ** 1.65) / (max(float(a.length), 1.0) ** 0.65) * 0.55))
+            rot_deg = a.curve * (d_e / max(float(a.length), 1.0)) * 0.45
+            rim = rim.rotate(rot_deg, resample=Image.BICUBIC, expand=False)
+        echoes.alpha_composite(rim, (ex, ey))
+    # speed lines: tapered calligraphic swooshes in --painterly mode, else crisp hard speed lines
     lines = Image.new("RGBA", rot.size, (0, 0, 0, 0))
     dl = ImageDraw.Draw(lines)
     alpha_rows = np.where(fig[:, :, 3].max(axis=1) > 128)[0]
@@ -173,12 +309,28 @@ def main():
         x1 = int(xs.min()) + rng.randint(0, max(1, (xs.max() - xs.min()) // 3))
         x0 = x1 - int(a.length * rng.uniform(0.5, 1.15))
         th = rng.choice([1, 1, 2, 3])
-        dl.rectangle([x0, y, x1, y + th], fill=lc + (int(255 * rng.uniform(0.35, 0.8)),))
+        al = int(255 * rng.uniform(0.35, 0.8))
+        if a.painterly:
+            # Tapered pointed brush swoosh polygon (wide near figure, needle-sharp tip at tail)
+            xm = x0 + (x1 - x0) * 0.72
+            w_mid = max(1.5, th * 1.6)
+            pts = [(x0, y), (xm, y - w_mid * 0.5), (x1, y - 0.5), (x1, y + 0.5), (xm, y + w_mid * 0.5)]
+            dl.polygon(pts, fill=lc + (al,))
+        else:
+            dl.rectangle([x0, y, x1, y + th], fill=lc + (al,))
+    if abs(a.curve) > 1e-3:
+        lines_arr = curve_warp(np.array(lines, dtype=np.float32), a.curve, a.length, pivot_x=pivot_x)
+        lines = Image.fromarray(np.clip(lines_arr, 0, 255).astype(np.uint8), "RGBA")
     lines = lines.filter(ImageFilter.GaussianBlur(0.6))
+    motion = Image.new("RGBA", rot.size, (0, 0, 0, 0))
+    motion.alpha_composite(layer)
+    motion.alpha_composite(echoes)
+    motion.alpha_composite(lines)
+    if abs(a.chroma) > 1e-3:
+        m_arr = apply_chroma(np.array(motion, dtype=np.float32), a.chroma)
+        motion = Image.fromarray(np.clip(m_arr, 0, 255).astype(np.uint8), "RGBA")
     out = Image.new("RGBA", rot.size, (0, 0, 0, 0))
-    out.alpha_composite(layer)
-    out.alpha_composite(echoes)
-    out.alpha_composite(lines)
+    out.alpha_composite(motion)
     out.alpha_composite(rot)
     out = out.rotate(-turn, resample=Image.BICUBIC, expand=False)
     figure_only = rot.rotate(-turn, resample=Image.BICUBIC, expand=False)
@@ -193,9 +345,12 @@ def main():
     if a.split:
         figure_only.save(os.path.join(out_dir, f"{piece}_figure.png"))
     side = {"schema": 1, "kind": "smear", "from": a.src, "cutout": cut, "angle": a.angle, "length": a.length, "decay": a.decay,
-            "bands": a.bands, "tint": a.tint, "tint_k": a.tint_k, "echoes": a.echoes, "echo_gap": a.echo_gap, "lines": a.lines,
+            "bands": a.bands, "tint": a.tint, "tint_k": a.tint_k, "curve": a.curve, "painterly": a.painterly, "chroma": a.chroma,
+            "echoes": a.echoes, "echo_gap": a.echo_gap, "lines": a.lines,
             "split": a.split, "pad": a.pad, "no_crop": a.no_crop, "size": a.size, "seed": a.seed, "out": list(out.size),
-            "about": f"a smear of {os.path.basename(a.src)}: its pixels dragged {a.length}px toward {a.angle} deg in bands, cooling to {a.tint}, {a.echoes} echo frames",
+            "about": f"a smear of {os.path.basename(a.src)}: its pixels dragged {a.length}px toward {a.angle} deg"
+                     f"{f', curved {a.curve} deg' if a.curve else ''}{', painterly' if a.painterly else ''}"
+                     f"{f', chroma {a.chroma}px' if a.chroma else ''}, cooling to {a.tint}, {a.echoes} echo frames",
             "made": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())}
     with open(os.path.join(out_dir, f"{piece}.smear.json"), "w", encoding="utf-8", newline="\n") as fh:
         json.dump(side, fh, indent=1)

@@ -40,14 +40,56 @@ def hex_rgb(s, default=(255, 255, 255)):
 
 
 def font_file(family):
-    folder = os.path.join(F.fonts_dir(), family.lower().replace(" ", ""))
-    if not os.path.isdir(folder):
+    if not family:
         return None
-    files = sorted(f for f in os.listdir(folder) if f.lower().endswith((".ttf", ".otf")))
-    # a static Regular / Bold first, then a variable file
-    # (an upright face first: Name-Italic[wght].ttf sorts before Name[wght].ttf, and YOU DIED came out slanted)
-    files.sort(key=lambda f: (("italic" in f.lower()), ("[" in f), ("bold" not in f.lower()), f))
-    return os.path.join(folder, files[0]) if files else None
+    fdir = F.fonts_dir()
+
+    def _pick(folder):
+        if not os.path.isdir(folder):
+            return None
+        files = sorted(f for f in os.listdir(folder) if f.lower().endswith((".ttf", ".otf")))
+        # a static Regular / Bold first, then a variable file
+        # (an upright face first: Name-Italic[wght].ttf sorts before Name[wght].ttf, and YOU DIED came out slanted)
+        files.sort(key=lambda f: (("italic" in f.lower()), ("[" in f), ("bold" not in f.lower()), f))
+        return os.path.join(folder, files[0]) if files else None
+
+    # 1. Direct family folder under fonts_dir
+    hit = _pick(os.path.join(fdir, family.lower().replace(" ", "")))
+    if hit:
+        return hit
+
+    # 2. Resolve Roblox Enum.Font names through fonts.json (e.g., Antique -> cinzel)
+    man = F.manifest()
+    fonts_map = man.get("fonts") or {}
+    families_map = man.get("families") or {}
+    enum_key = family if family in fonts_map else next((k for k in fonts_map if k.lower() == family.lower()), None)
+    if enum_key:
+        entry = fonts_map[enum_key]
+        if entry.get("system"):
+            res = F.resolve(enum_key)
+            if res and res.get("path") and os.path.isfile(res["path"]):
+                return res["path"]
+        fam_key = entry.get("family")
+        if fam_key and fam_key in families_map:
+            fam_folder = families_map[fam_key].get("folder") or fam_key
+            hit = _pick(os.path.join(fdir, fam_folder))
+            if hit:
+                return hit
+
+    # 3. Family key in manifest
+    fam_key = family.lower().replace(" ", "")
+    if fam_key in families_map:
+        fam = families_map[fam_key]
+        if fam.get("system"):
+            for base in ("C:/Windows/Fonts", "/usr/share/fonts/truetype/msttcorefonts", "/Library/Fonts"):
+                p = os.path.join(base, f"{fam_key}.ttf")
+                if os.path.isfile(p):
+                    return p
+        else:
+            hit = _pick(os.path.join(fdir, fam.get("folder") or fam_key))
+            if hit:
+                return hit
+    return None
 
 
 def cut_card(w, h, seed, depth):
@@ -252,6 +294,10 @@ def parser():
     ap.add_argument("target")
     ap.add_argument("--style", default="flat", choices=["flat", "persona"],
                     help="flat: one face, one outline; persona: a face per glyph, mixed case, tilted, overlapping, outline + rim")
+    ap.add_argument("--material", default=None,
+                    choices=["woodblock_ink", "engraved_metal", "cathedral_foil", "optical_phosphor", "painted_brush", "scissor_cut"],
+                    help="material-native lettering shader (kit/ui/typecraft.py)")
+    ap.add_argument("--light-angle", type=float, default=-45.0, help="material: directional key-light angle in degrees (-45 = top-left)")
     ap.add_argument("--overlap", type=float, default=0.12, help="persona: how much each glyph tucks under the next (share of its width)")
     ap.add_argument("--rim-px", type=float, default=5, help="persona: the paper rim outside the ink outline, output px")
     ap.add_argument("--rim-color", default=None)
@@ -267,7 +313,7 @@ def parser():
     ap.add_argument("--outline", type=float, default=0.06, help="ink outline, em")
     ap.add_argument("--shadow", type=float, default=0.08, help="hard offset shadow, em (0 = none)")
     ap.add_argument("--shadow-color", default=None, help="default: the ink")
-    ap.add_argument("--lean", type=float, default=-6.0, help="the whole word's rotation, degrees")
+    ap.add_argument("--lean", type=float, default=None, help="the whole word's rotation, degrees (default -6.0, or 0.0 when --arc != 0)")
     ap.add_argument("--widen", type=float, default=1.0, help="flat: an EXTENDED face, x scale (1.25 = a quarter wider; "
                     "a racing speedo's numerals are wider than tall — Michroma and Montserrat are not)")
     ap.add_argument("--shear", type=float, default=0.0, help="flat: an italic slant, x per y (0.2 leans right; kit ui read type measures it)")
@@ -324,9 +370,27 @@ def glyph_set(argv, a, ident, piece):
                 args += ["--text", ch]
             import contextlib
             import io
-            with contextlib.redirect_stdout(io.StringIO()):
-                main(args)
-            with Image.open(os.path.join(tmp, "g", f"{glyph_code(ch)}.png")) as im:
+            buf = io.StringIO()
+            with contextlib.redirect_stdout(buf):
+                rc = main(args)
+            glyph_png = os.path.join(tmp, "g", f"{glyph_code(ch)}.png")
+            if rc != 0 or not os.path.isfile(glyph_png):
+                reason = f"letter: glyph '{ch}' failed to render"
+                next_act = "check --font (lune run kit ui fonts fetch) and --glyphs"
+                for line in reversed(buf.getvalue().splitlines()):
+                    line = line.strip()
+                    if line.startswith("{"):
+                        try:
+                            payload = json.loads(line)
+                            if payload.get("summary"):
+                                reason = payload["summary"]
+                            if payload.get("next_action"):
+                                next_act = payload["next_action"]
+                            break
+                        except ValueError:
+                            pass
+                return emit("fail", reason, next_act)
+            with Image.open(glyph_png) as im:
                 pics[ch] = im.convert("RGBA").copy()
     rows = [im.getchannel("A").getbbox() for im in pics.values() if im.getchannel("A").getbbox()]
     if not rows:
@@ -360,6 +424,9 @@ def main(argv=None):
     import sys as _sys
     argv = list(argv) if argv is not None else _sys.argv[1:]
     a = parser().parse_args(argv)
+    lean_explicit = a.lean is not None
+    if a.lean is None:
+        a.lean = 0.0 if a.arc else -6.0
     global CASE_CODES
     CASE_CODES = bool(getattr(a, "case_codes", False))
     if a.glyphs and not a.glyphs.isascii():  # (Luau reads glyph codes byte-wise: keep the set ASCII)
@@ -370,6 +437,44 @@ def main(argv=None):
     if "/" not in a.target:
         return emit("fail", "letter: name the piece as <identity>/<name>", 'lune run kit ui letter arcade5/logo_flat --text "UMBRA" --font bangers --cards')
     ident, piece = a.target.split("/", 1)
+    if a.material:
+        import typecraft as TC  # noqa: PLC0415
+        fill_explicit = any(x == "--fill" or x.startswith("--fill=") for x in argv)
+        ink_explicit = any(x == "--ink" or x.startswith("--ink=") for x in argv)
+        out, meta = TC.render_material(
+            text=a.text,
+            material=a.material,
+            font=a.font,
+            size=a.size,
+            fill=a.fill if fill_explicit else None,
+            ink=a.ink if ink_explicit else None,
+            light_angle=a.light_angle,
+            arc=a.arc,
+            lean=a.lean if lean_explicit else None,
+            track=a.track,
+            weight=a.weight,
+            widen=a.widen,
+            shear=a.shear,
+            wobble=a.wobble,
+            seed=a.seed,
+            no_crop=a.no_crop,
+        )
+        if out is None:
+            return emit("fail", f"letter: {meta}", "lune run kit ui fonts fetch (kit/ui/fonts.json lists the families)")
+        out_dir = os.path.join(a.art, ident)
+        os.makedirs(out_dir, exist_ok=True)
+        out_path = os.path.join(out_dir, f"{piece}.png")
+        side_path = os.path.join(out_dir, f"{piece}.typecraft.json")
+        out.save(out_path)
+        with open(side_path, "w", encoding="utf-8", newline="\n") as fh:
+            json.dump(meta, fh, indent=1)
+        return emit(
+            "pass",
+            f"letter: {ident}/{piece}.png {out.width}x{out.height} — {a.material} '{a.text}' in {a.font}",
+            f"use it as art:{ident}/{piece}; LOOK at it on the field it sits on",
+            material=a.material,
+            sidecar=side_path.replace("\\", "/"),
+        )
     if a.style == "persona":
         return persona(a, ident, piece)
     ff = font_file(a.font)
