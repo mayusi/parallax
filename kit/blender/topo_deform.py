@@ -952,6 +952,8 @@ def test_bend_deformation(
     min_volume_ratio: float = 0.75,
     min_radius_ratio: float = 0.30,
     restore_pose: bool = True,
+    check_self_penetration: bool = True,
+    max_self_penetration_pairs: int = 0,
 ) -> dict[str, Any]:
     """Pose `bone_name` at `angle_deg`, evaluate deformed mesh via depsgraph, and verify deformation quality.
 
@@ -959,8 +961,11 @@ def test_bend_deformation(
       - Volume retention (`abs(vol_bent) / abs(vol_rest) >= min_volume_ratio`)
       - Zero inverted / inside-out faces relative to the deformed skeleton centerline
       - Zero collapsed / zero-area faces and zero candy-wrapper cross-section collapse
+      - Upper/lower segment BVH self-penetration overlap pairs (`self_penetration_pairs`)
     """
     import bpy  # noqa: PLC0415
+    from mathutils import Vector  # noqa: PLC0415
+    from mathutils.bvhtree import BVHTree  # noqa: PLC0415
 
     ax_idx = _axis_index(axis)
     pbone = armature_obj.pose.bones.get(bone_name)
@@ -1061,6 +1066,49 @@ def test_bend_deformation(
             or obs_min_radius_ratio < float(min_radius_ratio)
         )
 
+        # Upper/lower segment BVH self-penetration check in bent pose
+        self_penetration_pairs = 0
+        if check_self_penetration and len(pts_bent) == len(obj.data.vertices) and len(obj.data.polygons) > 0:
+            # Collect `bone_name` and all descendant bone names as the lower/child segment
+            lower_bone_names = {bone_name}
+            root_bone = armature_obj.data.bones.get(bone_name)
+            if root_bone is not None:
+                stack_b = list(root_bone.children)
+                while stack_b:
+                    cb = stack_b.pop()
+                    lower_bone_names.add(cb.name)
+                    stack_b.extend(cb.children)
+            lower_gids = {g.index for g in obj.vertex_groups if g.name in lower_bone_names}
+
+            if lower_gids:
+                pivot_rest = np.array(armature_obj.matrix_world @ pbone.bone.head_local, dtype=np.float64)
+                dist_piv = np.linalg.norm(pts_rest - pivot_rest[None, :], axis=1)
+                clear_r = max(rest_median_r * 1.15, 1e-4)
+                w_lower = np.zeros(len(obj.data.vertices), dtype=np.float64)
+                for v in obj.data.vertices:
+                    w_lower[v.index] = sum(g.weight for g in v.groups if g.group in lower_gids)
+
+                upper_v = set(np.flatnonzero((w_lower <= 0.05) & (dist_piv > clear_r)).tolist())
+                lower_v = set(np.flatnonzero((w_lower >= 0.95) & (dist_piv > clear_r)).tolist())
+                if upper_v and lower_v:
+                    bent_vecs = [Vector((float(p[0]), float(p[1]), float(p[2]))) for p in pts_bent]
+                    upper_polys = [
+                        tuple(int(vi) for vi in poly.vertices)
+                        for poly in obj.data.polygons
+                        if all(int(vi) in upper_v for vi in poly.vertices)
+                    ]
+                    lower_polys = [
+                        tuple(int(vi) for vi in poly.vertices)
+                        for poly in obj.data.polygons
+                        if all(int(vi) in lower_v for vi in poly.vertices)
+                    ]
+                    if upper_polys and lower_polys:
+                        bvh_u = BVHTree.FromPolygons(bent_vecs, upper_polys)
+                        bvh_l = BVHTree.FromPolygons(bent_vecs, lower_polys)
+                        self_penetration_pairs = len(bvh_u.overlap(bvh_l))
+
+        self_penetration_detected = bool(self_penetration_pairs > int(max_self_penetration_pairs))
+
         issues: list[str] = []
         if vol_ratio < float(min_volume_ratio):
             issues.append(f"volume_ratio={vol_ratio:.4f} < min_volume_ratio={min_volume_ratio}")
@@ -1072,6 +1120,10 @@ def test_bend_deformation(
             issues.append(
                 f"joint cross-section pinched to {obs_min_radius_ratio:.3f}x rest radius "
                 f"(< {min_radius_ratio})"
+            )
+        if check_self_penetration and self_penetration_detected:
+            issues.append(
+                f"{self_penetration_pairs} upper/lower self-penetration face overlap pair(s) at {angle_deg} deg"
             )
 
         return {
@@ -1089,6 +1141,8 @@ def test_bend_deformation(
             "min_normal_dot": round(float(min_normal_dot), 4),
             "min_radius_ratio": round(float(obs_min_radius_ratio), 4),
             "self_collapse": bool(self_collapse),
+            "self_penetration_pairs": int(self_penetration_pairs),
+            "self_penetration_detected": bool(self_penetration_detected),
             "pass": len(issues) == 0,
             "issues": issues,
         }

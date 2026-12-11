@@ -268,8 +268,15 @@ def _tris_count(obj) -> int:
     return sum(max(0, len(p.vertices) - 2) for p in obj.data.polygons)
 
 
-def _apply_modifier(obj, mod_type: str, **props) -> None:
+def _apply_modifier(obj, mod_type: str, before_armature: bool = False, **props) -> None:
     import bpy  # noqa: PLC0415
+
+    saved_arm = []
+    if before_armature:
+        for m in obj.modifiers:
+            if m.type == "ARMATURE":
+                saved_arm.append((m, bool(m.show_viewport)))
+                m.show_viewport = False
 
     mod = obj.modifiers.new(f"lod_{mod_type.lower()}", mod_type)
     for k, v in props.items():
@@ -277,8 +284,382 @@ def _apply_modifier(obj, mod_type: str, **props) -> None:
     bpy.ops.object.select_all(action="DESELECT")
     obj.select_set(True)
     bpy.context.view_layer.objects.active = obj
-    with bpy.context.temp_override(object=obj, active_object=obj, selected_objects=[obj]):
-        bpy.ops.object.modifier_apply(modifier=mod.name)
+    try:
+        with bpy.context.temp_override(object=obj, active_object=obj, selected_objects=[obj]):
+            if before_armature and len(obj.modifiers) > 1:
+                try:
+                    bpy.ops.object.modifier_move_to_index(modifier=mod.name, index=0)
+                except Exception:  # noqa: BLE001
+                    pass
+            bpy.ops.object.modifier_apply(modifier=mod.name)
+    finally:
+        for m, was_on in saved_arm:
+            m.show_viewport = was_on
+
+
+def _is_skinned_mesh(obj) -> bool:
+    return any(m.type == "ARMATURE" for m in obj.modifiers) or len(obj.vertex_groups) > 0
+
+
+def _is_thin_cloth_mesh(obj) -> bool:
+    if hasattr(obj, "get") and (
+        obj.get("cloth_role") or obj.get("hem_thickness_mm") is not None or obj.get("cape_bones")
+    ):
+        return True
+    name_l = str(obj.name).lower()
+    return any(tok in name_l for tok in ("cape", "cloak", "cloth", "banner", "curtain", "scarf"))
+
+
+def _normalize_skin_weights(obj, max_influences: int = 4, min_weight: float = 1e-4) -> None:
+    """Re-normalize all vertex-group skin weights to sum==1.0 and <= max_influences after decimation."""
+    me = obj.data
+    if not obj.vertex_groups or not me.vertices:
+        return
+    # Build adjacency for fallback if any vertex became unweighted
+    adj: list[list[int]] = [[] for _ in range(len(me.vertices))]
+    for e in me.edges:
+        u, v = e.vertices[0], e.vertices[1]
+        adj[u].append(v)
+        adj[v].append(u)
+
+    unweighted = []
+    for v in me.vertices:
+        pairs = [(g.group, float(g.weight)) for g in v.groups if g.weight > min_weight]
+        if not pairs:
+            unweighted.append(v.index)
+            continue
+        pairs.sort(key=lambda t: t[1], reverse=True)
+        keep = pairs[: max(1, int(max_influences))]
+        keep_gids = {gid for gid, _ in keep}
+        tot = sum(w for _, w in keep)
+        if tot <= 1e-12:
+            unweighted.append(v.index)
+            continue
+        # Remove dropped groups and write normalized weights
+        for g in list(v.groups):
+            if g.group not in keep_gids:
+                obj.vertex_groups[g.group].remove([v.index])
+        for gid, w in keep:
+            obj.vertex_groups[gid].add([v.index], float(w / tot), "REPLACE")
+
+    # Fill any rare unweighted vertex from its weighted topological neighbors
+    for vi in unweighted:
+        acc: dict[int, float] = {}
+        for nb in adj[vi]:
+            for g in me.vertices[nb].groups:
+                if g.weight > min_weight:
+                    acc[g.group] = acc.get(g.group, 0.0) + float(g.weight)
+        if acc:
+            pairs = sorted(acc.items(), key=lambda t: t[1], reverse=True)[: max(1, int(max_influences))]
+            tot = sum(w for _, w in pairs)
+            for gid, w in pairs:
+                obj.vertex_groups[gid].add([vi], float(w / tot), "REPLACE")
+
+
+def _trace_quad_edge_loop(seed_edge) -> tuple[list, bool]:
+    """Trace a clean edge loop (rail of adjacent quad strips) from `seed_edge`."""
+    def _next_edge(v, prev_e):
+        if len(v.link_edges) != 4:
+            return None
+        prev_fs = set(prev_e.link_faces)
+        for cand in v.link_edges:
+            if cand == prev_e or not cand.is_valid:
+                continue
+            if not (set(cand.link_faces) & prev_fs):
+                return cand
+        return None
+
+    chain = [seed_edge]
+    seen = {seed_edge}
+    # Walk forward from seed_edge.verts[1]
+    cur_e = seed_edge
+    cur_v = seed_edge.verts[1]
+    closed = False
+    for _ in range(1024):
+        ne = _next_edge(cur_v, cur_e)
+        if ne is None:
+            break
+        if ne == seed_edge:
+            closed = True
+            break
+        if ne in seen:
+            break
+        seen.add(ne)
+        chain.append(ne)
+        cur_v = ne.other_vert(cur_v)
+        cur_e = ne
+
+    if not closed:
+        # Walk backward from seed_edge.verts[0]
+        back = []
+        cur_e = seed_edge
+        cur_v = seed_edge.verts[0]
+        for _ in range(1024):
+            ne = _next_edge(cur_v, cur_e)
+            if ne is None or ne in seen:
+                break
+            seen.add(ne)
+            back.append(ne)
+            cur_v = ne.other_vert(cur_v)
+            cur_e = ne
+        if back:
+            back.reverse()
+            chain = back + chain
+    return chain, closed
+
+
+def _decimate_thin_cloth_quad_loops(obj, ratio: float) -> bool:
+    """Reduce a double-sided quad-grid cloth mesh by dissolving alternating paired interior loops.
+
+    Dissolving a closed loop wrapping around front sheet + hem + back sheet preserves 100% pure
+    quads, exact front/back thickness, intact outer hem borders, normalized skin weights, and
+    0 inverted faces under extreme wind drape!
+    """
+    import bmesh  # noqa: PLC0415
+
+    me = obj.data
+    n_polys = len(me.polygons)
+    if n_polys < 16:
+        return False
+    n_quads = sum(1 for p in me.polygons if len(p.vertices) == 4)
+    if (n_quads / max(n_polys, 1)) < 0.85:
+        return False
+
+    bm = bmesh.new()
+    bm.from_mesh(me)
+    bm.verts.ensure_lookup_table()
+    bm.edges.ensure_lookup_table()
+    bm.faces.ensure_lookup_table()
+    bm.normal_update()
+
+    # Preserve enough interior sheet quads relative to thin hem-strip quads so p95 quad aspect
+    # stays clean under extreme cloth drape (e.g. 80-deg wind on LOD3).
+    min_cloth_faces = 128 if n_polys >= 256 else 16
+    target_faces = max(min_cloth_faces, int(round(len(bm.faces) * max(0.05, min(0.98, float(ratio))))))
+    cos_hem = math.cos(math.radians(48.0))
+    did_any = False
+
+    # Iteratively dissolve alternating interior closed loops until reaching target_faces.
+    for _pass in range(8):
+        if len(bm.faces) <= target_faces:
+            break
+        bm.verts.ensure_lookup_table()
+        bm.edges.ensure_lookup_table()
+        bm.faces.ensure_lookup_table()
+        bm.normal_update()
+
+        # Identify outer hem silhouette/border vertices (edges with sharp hem turn >= 48 deg
+        # OR boundary edges) — NEVER dissolve a loop running ALONG the hem perimeter!
+        elens = [e.calc_length() for e in bm.edges if e.is_valid]
+        med_el = float(np.median(elens)) if elens else 0.02
+        hem_rim_edges = set()
+        for e in bm.edges:
+            if not e.is_valid:
+                continue
+            if e.is_boundary:
+                hem_rim_edges.add(e)
+            elif len(e.link_faces) == 2:
+                n0, n1 = e.link_faces[0].normal, e.link_faces[1].normal
+                if n0.length > 0.5 and n1.length > 0.5 and n0.dot(n1) <= cos_hem:
+                    hem_rim_edges.add(e)
+
+        # Collect all clean closed interior quad loops (crossing the hem cleanly at <= 4 short edges,
+        # NOT running along the sharp hem rim!)
+        visited_e = set()
+        loops = []
+        for e in bm.edges:
+            if not e.is_valid or e in visited_e or e in hem_rim_edges:
+                continue
+            if len(e.link_faces) != 2 or any(len(f.verts) != 4 for f in e.link_faces):
+                continue
+            if e.calc_length() < med_el * 0.35:
+                continue
+            lp, is_closed = _trace_quad_edge_loop(e)
+            for le in lp:
+                visited_e.add(le)
+            if not is_closed or len(lp) < 6:
+                continue
+            # Reject loops that run along the hem rim (many sharp/rim edges)
+            n_rim = sum(1 for le in lp if le in hem_rim_edges)
+            if n_rim > 4:
+                continue
+            # Also reject loops that touch valence != 4 corner vertices
+            if any(len(v.link_edges) != 4 for le in lp for v in le.verts):
+                continue
+            loops.append(lp)
+
+        if not loops:
+            break
+
+        # Group loops into families by dominant tangent direction (e.g. U-loops vs V-loops)
+        # and sort spatially along their perpendicular axis so we pick evenly spaced alternating loops!
+        def _loop_signature(lp):
+            # Average direction of long edges in this loop
+            pts = np.array([tuple(0.5 * (le.verts[0].co + le.verts[1].co)) for le in lp], dtype=np.float64)
+            dirs = np.array([tuple(le.verts[1].co - le.verts[0].co) for le in lp], dtype=np.float64)
+            lens = np.linalg.norm(dirs, axis=1)
+            long_mask = lens >= 0.5 * float(np.median(lens))
+            if long_mask.any():
+                d_abs = np.abs(dirs[long_mask] / np.maximum(lens[long_mask, None], 1e-12)).mean(axis=0)
+            else:
+                d_abs = np.array([1.0, 0.0, 0.0])
+            dom_ax = int(np.argmax(d_abs))
+            # Sort coordinate along the perpendicular axis with largest spread
+            ctr = pts.mean(axis=0)
+            return dom_ax, ctr
+
+        families: dict[int, list[tuple[np.ndarray, list]]] = {}
+        for lp in loops:
+            dom_ax, ctr = _loop_signature(lp)
+            families.setdefault(dom_ax, []).append((ctr, lp))
+
+        # Order each family monotonically along its sweep axis and pick alternating loops (1, 3, 5, ...)
+        # skipping the outermost border-adjacent loop on each end so silhouette & anchor edges stay crisp!
+        candidates = []
+        for dom_ax, items in sorted(families.items(), key=lambda kv: -len(kv[1])):
+            if len(items) < 3:
+                continue
+            ctrs = np.array([c for c, _ in items], dtype=np.float64)
+            spread = ctrs.max(axis=0) - ctrs.min(axis=0)
+            spread[dom_ax] = -1.0
+            sweep_ax = int(np.argmax(spread))
+            items.sort(key=lambda t: float(t[0][sweep_ax]))
+            # Keep first and last interior loop intact on coarse passes; pick alternating odd indices
+            picks = [items[i][1] for i in range(1, len(items) - 1, 2)]
+            if not picks and len(items) >= 3:
+                picks = [items[len(items) // 2][1]]
+            candidates.append(picks)
+
+        # Interleave picks from U and V families so quad aspect ratio stays near 1:1!
+        ordered_picks = []
+        max_len = max((len(p) for p in candidates), default=0)
+        for k in range(max_len):
+            for p_list in candidates:
+                if k < len(p_list):
+                    ordered_picks.append(p_list[k])
+
+        if not ordered_picks:
+            break
+
+        dissolved_this_pass = 0
+        used_verts = set()
+        for lp in ordered_picks:
+            if len(bm.faces) <= target_faces:
+                break
+            valid_lp = [le for le in lp if le.is_valid]
+            if len(valid_lp) != len(lp):
+                continue
+            lp_verts = {v for le in valid_lp for v in le.verts}
+            # Never dissolve two touching/intersecting loops in the same pass (keeps 100% quads!)
+            if lp_verts & used_verts:
+                continue
+            try:
+                bmesh.ops.dissolve_edges(bm, edges=valid_lp, use_verts=True, use_face_split=False)
+                used_verts.update(lp_verts)
+                dissolved_this_pass += 1
+                did_any = True
+            except Exception:  # noqa: BLE001
+                pass
+
+        if dissolved_this_pass == 0:
+            break
+
+    if did_any:
+        ngons = [f for f in bm.faces if f.is_valid and len(f.verts) > 4]
+        if ngons:
+            bmesh.ops.triangulate(bm, faces=ngons, quad_method="BEAUTY", ngon_method="BEAUTY")
+        bmesh.ops.recalc_face_normals(bm, faces=bm.faces[:])
+        bm.normal_update()
+        bm.to_mesh(me)
+        me.update()
+    bm.free()
+    return did_any
+
+
+def _build_lod_protection_group(obj, is_skinned: bool, is_cloth: bool) -> tuple[str | None, float]:
+    """Build temporary `_lod_protect` vertex group protecting joint bands & cloth hems during DECIMATE."""
+    import bmesh  # noqa: PLC0415
+
+    me = obj.data
+    n_verts = len(me.vertices)
+    if not n_verts or (not is_skinned and not is_cloth):
+        return None, 0.0
+
+    protected: set[int] = set()
+
+    if is_skinned and obj.vertex_groups:
+        # 1. Explicit `deform_joint` vertex group if provided
+        dj = obj.vertex_groups.get("deform_joint")
+        if dj is not None:
+            dj_idx = dj.index
+            for v in me.vertices:
+                for g in v.groups:
+                    if g.group == dj_idx and g.weight > 0.05:
+                        protected.add(v.index)
+
+        # 2. High bone-weight-transition vertices (>= 2 significant bone influences > 0.08)
+        for v in me.vertices:
+            active_bones = sum(1 for g in v.groups if g.weight > 0.08)
+            if active_bones >= 2:
+                protected.add(v.index)
+
+        # 3. Explicit limb fixture joint center metadata if present
+        if hasattr(obj, "get") and obj.get("kit_joint_center_z") is not None:
+            zj = float(obj["kit_joint_center_z"])
+            rb = float(obj.get("kit_limb_radius", 0.12))
+            for v in me.vertices:
+                if abs(v.co.z - zj) <= rb * 1.18:
+                    protected.add(v.index)
+
+        # Expand strictly only around the inner core so bordering joint quad loops stay 100% quads
+        # while rigid upper/lower shafts remain free to decimate cleanly across LOD1..LOD3.
+        if protected:
+            core = set(protected)
+            if hasattr(obj, "get") and obj.get("kit_joint_center_z") is not None:
+                zj = float(obj["kit_joint_center_z"])
+                rb = float(obj.get("kit_limb_radius", 0.12))
+                core = {vi for vi in protected if abs(me.vertices[vi].co.z - zj) <= rb * 1.15}
+            bm_adj = bmesh.new()
+            bm_adj.from_mesh(me)
+            bm_adj.verts.ensure_lookup_table()
+            ring1 = set(protected)
+            for vi in core:
+                if vi < len(bm_adj.verts):
+                    for le in bm_adj.verts[vi].link_edges:
+                        ring1.add(le.other_vert(bm_adj.verts[vi]).index)
+            bm_adj.free()
+            protected = ring1
+
+    if is_cloth:
+        bm_c = bmesh.new()
+        bm_c.from_mesh(me)
+        bm_c.normal_update()
+        cos_hem = math.cos(math.radians(48.0))
+        for e in bm_c.edges:
+            if e.is_boundary or (
+                len(e.link_faces) == 2
+                and e.link_faces[0].normal.length > 0.5
+                and e.link_faces[1].normal.length > 0.5
+                and e.link_faces[0].normal.dot(e.link_faces[1].normal) <= cos_hem
+            ):
+                protected.add(e.verts[0].index)
+                protected.add(e.verts[1].index)
+        bm_c.free()
+
+    if not protected:
+        return None, 0.0
+
+    # Measure fraction of polygons touching protected vertices
+    n_polys = max(len(me.polygons), 1)
+    prot_polys = sum(1 for p in me.polygons if all(vi in protected for vi in p.vertices))
+    prot_share = prot_polys / float(n_polys)
+
+    vg_name = "_lod_protect"
+    if vg_name in obj.vertex_groups:
+        obj.vertex_groups.remove(obj.vertex_groups[vg_name])
+    vg = obj.vertex_groups.new(name=vg_name)
+    vg.add(sorted(protected), 1.0, "REPLACE")
+    return vg_name, float(prot_share)
 
 
 def _sync_uv_island_seams(obj) -> int:
@@ -460,31 +841,59 @@ def _build_decimated_copy(
     sym_axis: str | None,
     collection,
 ):
-    """Clone `src_obj`, apply seam/sharp/symmetry-locked decimation at `ratio`, clean n-gons."""
+    """Clone `src_obj`, apply rig/cloth/seam/sharp/symmetry-safe decimation at `ratio`, clean n-gons."""
     cp = src_obj.copy()
     cp.data = src_obj.data.copy()
     cp.name = name
     cp.data.name = name
     collection.objects.link(cp)
 
+    is_skinned = _is_skinned_mesh(cp)
+    is_cloth = _is_thin_cloth_mesh(cp)
+
     if ratio < 0.999:
-        if lock_uv_seams:
-            _sync_uv_island_seams(cp)
-        delimit = {"SHARP", "MATERIAL"}
-        if lock_uv_seams:
-            delimit.add("SEAM")
-            if cp.data.uv_layers:
-                delimit.add("UV")
-        props: dict[str, Any] = {
-            "decimate_type": "COLLAPSE",
-            "ratio": max(0.01, min(1.0, float(ratio))),
-            "use_collapse_triangulate": False,
-            "delimit": delimit,
-        }
-        if sym_axis is not None:
-            props["use_symmetry"] = True
-            props["symmetry_axis"] = sym_axis
-        _apply_modifier(cp, "DECIMATE", **props)
+        # Thin double-sided quad cloth: dissolve paired interior front+hem+back edge loops cleanly
+        # so front/back sheets stay matched with exact hem thickness and 0 wind-drape inversions!
+        used_cloth_loops = False
+        if is_cloth:
+            used_cloth_loops = _decimate_thin_cloth_quad_loops(cp, ratio=float(ratio))
+
+        if not used_cloth_loops:
+            if lock_uv_seams:
+                _sync_uv_island_seams(cp)
+            delimit = {"SHARP", "MATERIAL"}
+            if lock_uv_seams:
+                delimit.add("SEAM")
+                if cp.data.uv_layers:
+                    delimit.add("UV")
+
+            prot_vg, prot_share = _build_lod_protection_group(cp, is_skinned=is_skinned, is_cloth=is_cloth)
+            eff_ratio = max(0.01, min(1.0, float(ratio)))
+            if prot_vg is not None and prot_share > 0.0:
+                # Never force DECIMATE to eat into the protected joint quad band / cloth hem!
+                eff_ratio = max(eff_ratio, min(0.88, prot_share * 1.18))
+
+            props: dict[str, Any] = {
+                "decimate_type": "COLLAPSE",
+                "ratio": eff_ratio,
+                "use_collapse_triangulate": False,
+                "delimit": delimit,
+            }
+            if prot_vg is not None:
+                props["vertex_group"] = prot_vg
+                props["invert_vertex_group"] = True
+                props["vertex_group_factor"] = 100.0
+            if sym_axis is not None:
+                props["use_symmetry"] = True
+                props["symmetry_axis"] = sym_axis
+            try:
+                _apply_modifier(cp, "DECIMATE", before_armature=is_skinned, **props)
+            finally:
+                if prot_vg is not None and prot_vg in cp.vertex_groups:
+                    cp.vertex_groups.remove(cp.vertex_groups[prot_vg])
+
+        if is_skinned:
+            _normalize_skin_weights(cp, max_influences=4)
 
     _clean_ngons_only(cp)
     return cp

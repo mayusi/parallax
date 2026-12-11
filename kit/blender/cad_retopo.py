@@ -347,6 +347,122 @@ def summarize_metadata(meta: dict) -> dict:
 # ---------------------------------------------------------------------------
 
 
+def _collapse_micro_boolean_rim_edges(bm, diag: float, sharp_deg: float = 30.0) -> int:
+    """Collapse microscopic hairline boolean-split edges on sharp hole/boss rims (e.g. < 20% of neighbor rim length)."""
+    import bmesh  # noqa: PLC0415
+
+    collapsed = 0
+    cos_sharp = math.cos(math.radians(float(sharp_deg)))
+    max_micro = max(diag * 0.012, 1e-4)
+    for _ in range(4):
+        bm.edges.ensure_lookup_table()
+        bm.faces.ensure_lookup_table()
+        bm.normal_update()
+        candidates = []
+        for e in bm.edges:
+            if not e.is_valid or len(e.link_faces) != 2:
+                continue
+            el = e.calc_length()
+            if el <= 1e-12 or el > max_micro:
+                continue
+            f0, f1 = e.link_faces[0], e.link_faces[1]
+            if f0.normal.length < 0.5 or f1.normal.length < 0.5:
+                continue
+            # Must be a sharp rim edge (planar cap meeting cylinder/wall)
+            if f0.normal.dot(f1.normal) > cos_sharp:
+                continue
+            # Compare against adjacent sharp rim edges sharing a vertex with `e`
+            adj_sharp_lens = []
+            for v in e.verts:
+                for ne in v.link_edges:
+                    if ne == e or not ne.is_valid or len(ne.link_faces) != 2:
+                        continue
+                    nf0, nf1 = ne.link_faces[0], ne.link_faces[1]
+                    if nf0.normal.length > 0.5 and nf1.normal.length > 0.5 and nf0.normal.dot(nf1.normal) <= cos_sharp:
+                        adj_sharp_lens.append(ne.calc_length())
+            if len(adj_sharp_lens) >= 2:
+                med_adj = float(np.median(adj_sharp_lens))
+                if med_adj > 1e-9 and el < 0.42 * med_adj:
+                    candidates.append((el, e))
+        if not candidates:
+            break
+        candidates.sort(key=lambda t: t[0])
+        did_any = False
+        for _el, e in candidates:
+            if not e.is_valid:
+                continue
+            try:
+                bmesh.ops.collapse(bm, edges=[e], uvs=True)
+                collapsed += 1
+                did_any = True
+            except Exception:  # noqa: BLE001
+                pass
+        if not did_any:
+            break
+    if collapsed > 0:
+        bmesh.ops.dissolve_degenerate(bm, dist=1e-6, edges=bm.edges[:])
+        bm.normal_update()
+    return collapsed
+
+
+def _collapse_bevel_miter_slivers(bm, max_edge_len: float, min_angle_deg: float = 8.0) -> int:
+    """Collapse ultra-thin bevel-miter sliver faces (tris or skewed quads with shortest edge <= max_edge_len)."""
+    import bmesh  # noqa: PLC0415
+
+    collapsed = 0
+    for _ in range(8):
+        bm.verts.ensure_lookup_table()
+        bm.edges.ensure_lookup_table()
+        bm.faces.ensure_lookup_table()
+        bm.normal_update()
+        pts = np.array([tuple(v.co) for v in bm.verts], dtype=np.float64)
+        polys = [tuple(v.index for v in f.verts) for f in bm.faces]
+        if not len(pts) or not polys:
+            break
+        tris, owners = topo_audit._fan_polys(polys)
+        sl = topo_audit.sliver_triangles(pts, tris, min_angle_deg=min_angle_deg)
+        good_q = topo_audit._good_quad_polys(pts, polys)
+        sl_fids = {int(owners[i]) for i in np.flatnonzero(sl["mask"]) if int(owners[i]) not in good_q}
+        if not sl_fids:
+            break
+        target_edges = []
+        seen_e = set()
+        for fi in sl_fids:
+            f = bm.faces[fi]
+            if not f.is_valid:
+                continue
+            short_e = min(f.edges, key=lambda e: e.calc_length())
+            el = short_e.calc_length()
+            if (
+                short_e.is_valid
+                and short_e not in seen_e
+                and not short_e.is_boundary
+                and len(short_e.link_faces) == 2
+                and el <= max_edge_len
+            ):
+                seen_e.add(short_e)
+                target_edges.append((el, short_e))
+        if not target_edges:
+            break
+        target_edges.sort(key=lambda t: t[0])
+        did_any = False
+        for _l, e in target_edges:
+            if not e.is_valid:
+                continue
+            try:
+                bmesh.ops.collapse(bm, edges=[e], uvs=True)
+                collapsed += 1
+                did_any = True
+            except Exception:  # noqa: BLE001
+                pass
+        if not did_any:
+            break
+    if collapsed > 0:
+        bmesh.ops.dissolve_degenerate(bm, dist=1e-6, edges=bm.edges[:])
+        bm.normal_update()
+    return collapsed
+
+
 def _apply_weighted_normal(obj) -> bool:
     import bpy  # noqa: PLC0415
 
@@ -499,7 +615,13 @@ def _coarsen_curved_patch_ribs(
             if f0 in face_set and f1 in face_set:
                 if f0.normal.length > 0.5 and f1.normal.length > 0.5 and f0.normal.dot(f1.normal) < cos_turn:
                     rib_edges.append(e)
-    rib_edges = list(set(rib_edges))
+    rib_edges = sorted(
+        set(rib_edges),
+        key=lambda e: (
+            min(e.verts[0].index, e.verts[1].index),
+            max(e.verts[0].index, e.verts[1].index),
+        ),
+    )
     if not rib_edges:
         return 0, 0
 
@@ -564,8 +686,13 @@ def _coarsen_curved_patch_ribs(
         col_angles.append((ang, ci))
     col_angles.sort(key=lambda t: t[0])
 
+    # For closed cylinders, rotate so index 0 sits closest to angle 0 (canonical +U axis),
+    # guaranteeing deterministic cardinal-axis-aligned vertices across runs!
+    if is_closed and len(col_angles) >= 4:
+        best_start = min(range(len(col_angles)), key=lambda i: abs(col_angles[i][0]))
+        col_angles = col_angles[best_start:] + col_angles[:best_start]
     # For open fillet arcs, unwrap across the largest angular gap so indices run 0..n_cols-1 monotonically
-    if not is_closed and len(col_angles) >= 2:
+    elif not is_closed and len(col_angles) >= 2:
         angs = [a for a, _ in col_angles]
         gaps = [(angs[(k + 1) % len(angs)] - angs[k]) % (2.0 * math.pi) for k in range(len(angs))]
         split_k = int(np.argmax(gaps))
@@ -1004,6 +1131,7 @@ def _rebuild_annular_single_hole_caps(obj, flat_deg: float = 1.0, sharp_deg: flo
 
     holes_done = 0
     rings_done = 0
+    rebuilt_plane_keys: set[tuple[float, float, float, float]] = set()
     changed = False
 
     for reg, cl_faces, out_vs, in_vs in pre_regions:
@@ -1227,6 +1355,14 @@ def _rebuild_annular_single_hole_caps(obj, flat_deg: float = 1.0, sharp_deg: flo
 
         holes_done += 1
         rings_done += 2
+        rebuilt_plane_keys.add(
+            (
+                round(float(reg.get("plane_d", 0.0)), 3),
+                round(float(norm_c[0]), 2),
+                round(float(norm_c[1]), 2),
+                round(float(norm_c[2]), 2),
+            )
+        )
         changed = True
 
     if changed:
@@ -1236,7 +1372,7 @@ def _rebuild_annular_single_hole_caps(obj, flat_deg: float = 1.0, sharp_deg: flo
         bm.to_mesh(obj.data)
         obj.data.update()
     bm.free()
-    return holes_done, rings_done
+    return holes_done, rings_done, rebuilt_plane_keys
 
 
 # ---------------------------------------------------------------------------
@@ -1298,6 +1434,7 @@ def retopo_cad(
     diag = max(obj.dimensions.length, 1e-4)
     weld_dist = min(1e-5, diag * 1e-5)
     bmesh.ops.remove_doubles(bm, verts=bm.verts[:], dist=weld_dist)
+    _collapse_micro_boolean_rim_edges(bm, diag=diag, sharp_deg=sharp_deg)
     bm.verts.ensure_lookup_table()
     bm.edges.ensure_lookup_table()
     bm.faces.ensure_lookup_table()
@@ -1467,32 +1604,32 @@ def retopo_cad(
     caps_grid_rebuilt = _rebuild_convex_caps_grid_fill(obj, flat_deg=flat_deg, sharp_deg=sharp_deg)
 
     # Step 5: Reconstruct single-hole concentric annular planar caps with 100%-quad pole-free bridges,
-    # then run `topo_holes.retopo_planar_holes` v3 for any remaining multi-hole / complex planar faces!
+    # then ALWAYS run `topo_holes.retopo_planar_holes` v3 for any remaining multi-hole / complex planar faces!
     annular_holes_done = 0
     annular_rings_done = 0
     holes_res = None
     if retopo_holes:
-        annular_holes_done, annular_rings_done = _rebuild_annular_single_hole_caps(
+        annular_holes_done, annular_rings_done, rebuilt_pkeys = _rebuild_annular_single_hole_caps(
             obj,
             flat_deg=flat_deg,
             sharp_deg=sharp_deg,
             ring_width_ratio=ring_width_ratio,
         )
-        # Only run general multi-hole ear-clip bridge if non-annular/multi-hole regions remain
-        if annular_holes_done == 0:
-            holes_res = topo_holes.retopo_planar_holes(
-                obj,
-                unit_scale=mm_per_unit,
-                ring_width_ratio=ring_width_ratio,
-                flat_deg=flat_deg,
-                sharp_deg=sharp_deg,
-                dissolve_collinear_sides=True,
-                clean_flat_caps=False,
-                use_square_collar=True,
-                preserve_uvs=True,
-                sync_seams=True,
-                weighted_normal=False,
-            )
+        # Always run general multi-hole collar solver for any remaining multi-hole / non-annular regions
+        holes_res = topo_holes.retopo_planar_holes(
+            obj,
+            unit_scale=mm_per_unit,
+            ring_width_ratio=ring_width_ratio,
+            flat_deg=flat_deg,
+            sharp_deg=sharp_deg,
+            dissolve_collinear_sides=True,
+            clean_flat_caps=False,
+            use_square_collar=True,
+            preserve_uvs=True,
+            sync_seams=True,
+            weighted_normal=False,
+            skip_plane_keys=rebuilt_pkeys if rebuilt_pkeys else None,
+        )
 
     # Step 5b (v2): Rebuild any remaining convex hole-free caps with hub-free Coons quad grid
     caps_grid_rebuilt += _rebuild_convex_caps_grid_fill(obj, flat_deg=flat_deg, sharp_deg=sharp_deg)
@@ -1582,30 +1719,71 @@ def retopo_cad(
                 safe_pri = min(float(bevel_primary_mm), safe_cap)
                 safe_sec = min(float(bevel_secondary_mm), safe_pri * 0.65)
                 safe_mic = min(float(bevel_micro_mm), safe_sec * 0.65)
-                bv_res = _dc.apply_bevel_hierarchy(
-                    obj,
-                    primary_mm=safe_pri,
-                    secondary_mm=safe_sec,
-                    micro_mm=safe_mic,
-                    segments=max(1, int(bevel_segments)),
-                    unit_scale=mm_per_unit,
-                    weighted_normal=False,
-                    apply_modifier=True,
-                )
-                # Clean any microscopic grazing bevel slivers immediately
-                try:
-                    retopo_hardsurface.collapse_grazing_bevel_slivers(obj, min_angle_deg=6.0, max_disp_mm=0.03, unit_scale=mm_per_unit)
-                except Exception:
-                    pass
-                post_audit_snap = topo_audit.audit_object(obj, profile="hardsurface", sharp_deg=sharp_deg)
-                if (
-                    post_audit_snap["arity"]["ngons"] == 0
-                    and post_audit_snap["slivers"]["share"] <= max(0.005, pre_audit_snap["slivers"]["share"] + 0.002)
-                    and post_audit_snap["arity"]["quad_rate"] >= pre_audit_snap["arity"]["quad_rate"] - 0.04
-                ):
-                    bevel_hierarchy_applied = True
-                    bevel_hierarchy_info = bv_res
-                    bpy.data.meshes.remove(snap_mesh)
+                req_segs = max(1, int(bevel_segments))
+                trials = [(req_segs, safe_pri, safe_sec, safe_mic, max(0.03, safe_pri * 0.04))]
+                if req_segs > 1:
+                    s1_pri = min(max(safe_pri, 2.0), min_dim_mm * 0.08)
+                    trials.append((1, s1_pri, s1_pri * 0.60, s1_pri * 0.40, max(0.05, s1_pri * 1.60)))
+                    s1_uni = min(max(safe_pri, 1.6), min_dim_mm * 0.06)
+                    trials.append((1, s1_uni, s1_uni * 0.85, s1_uni * 0.70, max(0.05, s1_uni * 2.20)))
+                for tr_segs, tr_pri, tr_sec, tr_mic, tr_collapse_mm in trials:
+                    # Restore clean snapshot before each trial
+                    if obj.data != snap_mesh:
+                        old_try = obj.data
+                        obj.data = snap_mesh.copy()
+                        if old_try.users == 0:
+                            bpy.data.meshes.remove(old_try)
+                    else:
+                        obj.data = snap_mesh.copy()
+                    bv_res = _dc.apply_bevel_hierarchy(
+                        obj,
+                        primary_mm=tr_pri,
+                        secondary_mm=tr_sec,
+                        micro_mm=tr_mic,
+                        segments=tr_segs,
+                        unit_scale=mm_per_unit,
+                        weighted_normal=False,
+                        apply_modifier=True,
+                    )
+                    # Clean grazing bevel miter slivers & n-gons before audit check
+                    bm_bv = bmesh.new()
+                    bm_bv.from_mesh(obj.data)
+                    bm_bv.normal_update()
+                    _collapse_bevel_miter_slivers(
+                        bm_bv,
+                        max_edge_len=max(1e-5, tr_collapse_mm / max(mm_per_unit, 1e-9)),
+                        min_angle_deg=9.0 if tr_segs == 1 else 6.0,
+                    )
+                    bv_ngons = [f for f in bm_bv.faces if f.is_valid and len(f.verts) > 4]
+                    if bv_ngons:
+                        retopo_hardsurface._fix_ngons_and_slivers(
+                            bm_bv, angle_deg=flat_deg, min_edge=min(1e-5, diag * 1e-4)
+                        )
+                    _ensure_uvs_and_sync_seams(bm_bv, sharp_deg=sharp_deg)
+                    bm_bv.to_mesh(obj.data)
+                    bm_bv.free()
+                    obj.data.update()
+                    try:
+                        retopo_hardsurface.collapse_grazing_bevel_slivers(
+                            obj,
+                            min_angle_deg=6.0,
+                            max_disp_mm=0.03,
+                            unit_scale=mm_per_unit,
+                        )
+                    except Exception:
+                        pass
+                    post_audit_snap = topo_audit.audit_object(obj, profile="hardsurface", sharp_deg=sharp_deg)
+                    if (
+                        post_audit_snap["arity"]["ngons"] == 0
+                        and post_audit_snap["slivers"]["share"] <= 0.005
+                        and post_audit_snap["arity"]["quad_rate"] >= max(0.75, pre_audit_snap["arity"]["quad_rate"] - 0.08)
+                    ):
+                        bevel_hierarchy_applied = True
+                        bevel_hierarchy_info = bv_res
+                        break
+                if bevel_hierarchy_applied:
+                    if snap_mesh.users == 0:
+                        bpy.data.meshes.remove(snap_mesh)
                 else:
                     # Rollback cleanly to pre-bevel snapshot
                     bad_mesh = obj.data

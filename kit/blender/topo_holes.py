@@ -539,6 +539,7 @@ def _build_safe_box_collar(
     other_loops: list[np.ndarray],
     pad: float,
     min_clearance: float = 0.0,
+    min_outer_clearance: float | None = None,
 ) -> np.ndarray | None:
     """Try to build a 4-vert CW axis-aligned rectangular collar strictly enclosing `ring_2d`.
 
@@ -548,6 +549,7 @@ def _build_safe_box_collar(
     u0, v0 = float(ring_2d[:, 0].min()), float(ring_2d[:, 1].min())
     u1, v1 = float(ring_2d[:, 0].max()), float(ring_2d[:, 1].max())
     min_gap = max(0.0, float(min_clearance))
+    min_out_gap = max(0.0, float(min_outer_clearance)) if min_outer_clearance is not None else min_gap * 0.4
 
     def _box_ok(bu0: float, bv0: float, bu1: float, bv1: float) -> np.ndarray | None:
         box = np.array(
@@ -563,7 +565,7 @@ def _build_safe_box_collar(
             return None
         if not all(_point_in_polygon_2d(pt, outer_2d) for pt in box):
             return None
-        if min_gap > 0.0 and _min_dist_poly_to_poly(box, outer_2d) < min_gap * 0.4:
+        if min_out_gap > 0.0 and _min_dist_poly_to_poly(box, outer_2d) < min_out_gap:
             return None
         for other in other_loops:
             if _polygons_intersect_edges(box, other):
@@ -720,7 +722,11 @@ def compute_safe_ring_offset(
     # while skipping colliding collars in ultra-tight pin-header hole arrays.
     if use_square_collar and outer_span > 1e-9:
         collars: list[np.ndarray | None] = [None] * len(holes)
-        for idx, res in enumerate(results):
+        # Process smaller holes first so corner mounting holes claim clean midline cells cleanly
+        # alongside a larger stepped center boss.
+        collar_order = sorted(range(len(holes)), key=lambda i: results[i]["characteristic_radius"])
+        for idx in collar_order:
+            res = results[idx]
             ring = res["ring_2d"]
             n_verts = len(ring)
             shape_kind = res["hole_shape"]
@@ -728,8 +734,12 @@ def compute_safe_ring_offset(
                 continue
             if n_verts < 10 or not _is_polygon_convex_cw(ring, tol=1e-5 * outer_span * outer_span):
                 continue
-            # Tight pin-header hole array guard: skip box collar if neighbor gap is too tight
-            if res["d_other"] < res["characteristic_radius"] * 3.8:
+            # Tight pin-header hole array guard: skip box collar only on dense multi-hole grids (>= 6 holes)
+            # or nearly touching holes (< 1.15 * r_char). Multi-hole flanges with a center boss still get
+            # clean midline-partitioned rectangular collars!
+            if (len(holes) >= 6 and res["d_other"] < res["characteristic_radius"] * 3.5) or (
+                res["d_other"] < res["characteristic_radius"] * 1.15
+            ):
                 continue
             seg_lens = np.linalg.norm(np.roll(ring, -1, axis=0) - ring, axis=1)
             mean_seg = float(seg_lens.mean()) if len(seg_lens) else outer_span
@@ -740,12 +750,36 @@ def compute_safe_ring_offset(
                 for j in range(len(holes))
                 if j != idx
             ]
-            pad = max(res["ring_width"] * 3.0, res["characteristic_radius"] * 1.15, mean_seg * 3.5)
+            d_outer_from_ring = max(0.0, res["d_outer"] - res["ring_width"])
+            is_large_cad_hole = (res["characteristic_radius"] / max(outer_span, 1e-9)) >= 0.02
+            if is_large_cad_hole:
+                pad = max(res["ring_width"] * 2.4, res["characteristic_radius"] * 0.90, mean_seg * 3.0)
+                if d_outer_from_ring > 1e-9:
+                    pad = min(pad, max(d_outer_from_ring * 0.56, res["ring_width"] * 0.65))
+            else:
+                pad = max(res["ring_width"] * 3.0, res["characteristic_radius"] * 1.15, mean_seg * 3.5)
             if math.isfinite(res["d_other"]):
                 inter_ring_gap = max(0.0, res["d_other"] - 2.0 * res["ring_width"])
-                pad = min(pad, max(inter_ring_gap * 0.38, res["ring_width"] * 0.35))
+                pad = min(pad, max(inter_ring_gap * 0.40, res["ring_width"] * 0.35))
             min_clear = min(max(res["ring_width"] * 0.30, mean_seg * 0.5), pad * 0.45)
-            collar = _build_safe_box_collar(ring, outer, others, pad=pad, min_clearance=min_clear)
+            min_out_clear = max(min_clear * 0.5, d_outer_from_ring * 0.32) if is_large_cad_hole else None
+            collar = _build_safe_box_collar(
+                ring,
+                outer,
+                others,
+                pad=pad,
+                min_clearance=min_clear,
+                min_outer_clearance=min_out_clear,
+            )
+            if collar is None and min_out_clear is not None and min_out_clear > min_clear * 0.5:
+                collar = _build_safe_box_collar(
+                    ring,
+                    outer,
+                    others,
+                    pad=pad,
+                    min_clearance=min_clear,
+                    min_outer_clearance=min_clear * 0.4,
+                )
             if collar is not None:
                 collars[idx] = collar
                 res["collar_2d"] = collar
@@ -762,8 +796,8 @@ def _align_nearby_collars(results: list[dict], outer: np.ndarray) -> None:
     box_indices = [i for i, r in enumerate(results) if r["collar_2d"] is not None]
     if len(box_indices) < 2:
         return
-    # Collect per-box (u0, u1, v0, v1) and snap values within 0.4 * ring_width if safe.
-    tol = max(r["ring_width"] for r in results) * 0.5
+    # Collect per-box (u0, u1, v0, v1) and snap values within 0.8 * ring_width if safe.
+    tol = max(r["ring_width"] for r in results) * 0.85
     if tol <= 1e-12:
         return
 
@@ -1160,6 +1194,50 @@ def _build_collar_band_faces(
             arc.append(ring_ids[cur])
             guard += 1
         arcs.append(arc)
+
+    # Measure radial collar depth vs box side length:
+    # When the collar pad is shallow relative to side length (typical on CAD multi-hole flanges & bosses),
+    # 3->1 step-downs inside the collar band create shallow grazing trapezoids & step-down fan hubs.
+    # Instead, emit a direct 1-to-1 subdivided rectangular collar (100% valence-4 pure quads, 0 slivers,
+    # 0 radial fan hubs, half the triangle count!) so the exterior decomposes into a clean orthogonal grid.
+    side_lens = [float(np.linalg.norm(collar_2d[(s + 1) % 4] - collar_2d[s])) for s in range(4)]
+    min_side = min(side_lens) if side_lens else 1.0
+    box_u0, box_u1 = float(collar_2d[:, 0].min()), float(collar_2d[:, 0].max())
+    box_v0, box_v1 = float(collar_2d[:, 1].min()), float(collar_2d[:, 1].max())
+    ring_u0, ring_u1 = float(ring_2d[:, 0].min()), float(ring_2d[:, 0].max())
+    ring_v0, ring_v1 = float(ring_2d[:, 1].min()), float(ring_2d[:, 1].max())
+    min_pad = min(ring_u0 - box_u0, box_u1 - ring_u1, ring_v0 - box_v0, box_v1 - ring_v1)
+
+    if (
+        min_side > 1e-9
+        and (min_pad / min_side) < 0.34
+        and all(2 <= len(a) <= 8 for a in arcs)
+    ):
+        faces_direct: list[tuple[int, ...]] = []
+        outer_loop_vids: list[int] = []
+        corner_positions: list[int] = []
+        for s in range(4):
+            arc = arcs[s]
+            m = len(arc) - 1
+            ca = collar_ids[s]
+            cb = collar_ids[(s + 1) % 4]
+            pa = collar_2d[s]
+            pb = collar_2d[(s + 1) % 4]
+            corner_positions.append(len(outer_loop_vids))
+            side_chain = [ca]
+            outer_loop_vids.append(ca)
+            # Uniform spacing along the box side guarantees facing holes on the same row/column
+            # share exact aligned bridge coordinates (0 near-duplicate hairline splits!).
+            ts = [float(k) / float(m) for k in range(1, m)]
+            for t_val in ts:
+                vid = len(verts_2d)
+                verts_2d.append((1.0 - t_val) * pa + t_val * pb)
+                side_chain.append(vid)
+                outer_loop_vids.append(vid)
+            side_chain.append(cb)
+            for k in range(m):
+                faces_direct.append((arc[k], arc[k + 1], side_chain[k + 1], side_chain[k]))
+        return faces_direct, outer_loop_vids, corner_positions
 
     # Number of intermediate squircle rings before final reduction to 1 edge on the 4-vert box:
     # Compute the maximum layers needed across ALL 4 sides (since e.g. m=9 needs 1 layer while m=8 needs 2!).
@@ -1630,6 +1708,95 @@ def build_planar_hole_topology_2d(
             active_inner_loops.append(r_vids)
             collar_corner_positions.append(None)
 
+    # Fast path for single-hole concentric circular/annular faces (e.g. stepped cylindrical boss shoulder):
+    # Bridges the concentric support ring directly to the outer loop with a clean monotonic angular quad
+    # ring (0 slivers, 0 radial fan hubs, 0 ear-clipping!).
+    if len(holes) == 1 and ring_info[0]["collar_2d"] is None and len(outer) >= 8 and len(holes[0]) >= 8:
+        h_ctr = holes[0].mean(axis=0)
+        if _point_in_polygon_2d(h_ctr, outer):
+            o_rel = outer - h_ctr[None, :]
+            r_o = np.linalg.norm(o_rel, axis=1)
+            r_o_min = float(r_o.min()) if len(r_o) else 0.0
+            r_o_max = float(r_o.max()) if len(r_o) else 0.0
+            ang_o = np.arctan2(o_rel[:, 1], o_rel[:, 0])
+            da_o = (np.diff(np.append(ang_o, ang_o[0])) + 2.0 * math.pi) % (2.0 * math.pi)
+            if r_o_min > 1e-9 and (r_o_max / r_o_min) <= 1.35 and np.all(da_o > 1e-6) and np.all(da_o < math.pi):
+                # Ring is CW -> reverse to CCW so both ring and outer run CCW around h_ctr
+                r_vids_ccw = list(reversed(ring_vids_list[0]))
+                r_pts_ccw = ring_info[0]["ring_2d"][::-1]
+                r_rel = r_pts_ccw - h_ctr[None, :]
+                ang_r = np.arctan2(r_rel[:, 1], r_rel[:, 0])
+                # Align cyclic start of r_vids_ccw to outer[0]
+                sh = int(np.argmin(np.abs(((ang_r - ang_o[0] + math.pi) % (2.0 * math.pi)) - math.pi)))
+                r_vids_al = r_vids_ccw[sh:] + r_vids_ccw[:sh]
+                ang_r_al = np.roll(ang_r, -sh)
+                da_r = (np.diff(np.append(ang_r_al, ang_r_al[0])) + 2.0 * math.pi) % (2.0 * math.pi)
+                a_in = np.concatenate([[0.0], np.cumsum(da_r)])
+                a_out = np.concatenate([[0.0], np.cumsum(da_o)])
+                a_in *= (2.0 * math.pi) / max(float(a_in[-1]), 1e-9)
+                a_out *= (2.0 * math.pi) / max(float(a_out[-1]), 1e-9)
+
+                ni, no_c = len(r_vids_al), len(outer_vids)
+                INF = 1e18
+                dp = np.full((ni + 1, no_c + 1), INF, dtype=np.float64)
+                parent: dict[tuple[int, int], tuple[int, int, str]] = {}
+                dp[0, 0] = 0.0
+                for ii in range(ni + 1):
+                    for jj in range(no_c + 1):
+                        cur_c = dp[ii, jj]
+                        if cur_c >= INF * 0.5:
+                            continue
+                        if ii < ni and jj < no_c:
+                            ae = abs(float(a_in[ii + 1]) - float(a_out[jj + 1]))
+                            cost = cur_c + ae * ae
+                            if cost < dp[ii + 1, jj + 1]:
+                                dp[ii + 1, jj + 1] = cost
+                                parent[(ii + 1, jj + 1)] = (ii, jj, "Q")
+                        if ii < ni and ni > no_c:
+                            ae = abs(float(a_in[ii + 1]) - float(a_out[jj]))
+                            cost = cur_c + 2.5 + ae * ae
+                            if cost < dp[ii + 1, jj]:
+                                dp[ii + 1, jj] = cost
+                                parent[(ii + 1, jj)] = (ii, jj, "I")
+                        if jj < no_c and no_c > ni:
+                            ae = abs(float(a_in[ii]) - float(a_out[jj + 1]))
+                            cost = cur_c + 2.5 + ae * ae
+                            if cost < dp[ii, jj + 1]:
+                                dp[ii, jj + 1] = cost
+                                parent[(ii, jj + 1)] = (ii, jj, "O")
+
+                steps = []
+                ci, cj = ni, no_c
+                while (ci, cj) != (0, 0) and (ci, cj) in parent:
+                    pi, pj, kind = parent[(ci, cj)]
+                    steps.append((pi, pj, ci, cj, kind))
+                    ci, cj = pi, pj
+                steps.reverse()
+
+                annular_faces: list[tuple[int, ...]] = []
+                for pi, pj, ci, cj, kind in steps:
+                    vi0, vi1 = r_vids_al[pi % ni], r_vids_al[ci % ni]
+                    vo0, vo1 = outer_vids[pj % no_c], outer_vids[cj % no_c]
+                    if kind == "Q":
+                        annular_faces.append((vi0, vo0, vo1, vi1))
+                    elif kind == "O":
+                        annular_faces.append((vi0, vo0, vo1))
+                    else:
+                        annular_faces.append((vi0, vo0, vi1))
+
+                if annular_faces:
+                    all_faces = list(ring_faces) + annular_faces
+                    return {
+                        "verts_2d": verts_2d,
+                        "outer_splits": {},
+                        "ring_info": ring_info,
+                        "ring_faces": ring_faces,
+                        "collar_faces": [],
+                        "region_faces": annular_faces,
+                        "all_faces": all_faces,
+                        "bridge_count": len(steps),
+                    }
+
     # ------------------------------------------------------------------
     # Orthogonal axis-aligned (±U, ±V) bridge cuts from every inner loop
     # ------------------------------------------------------------------
@@ -1706,7 +1873,7 @@ def build_planar_hole_topology_2d(
                     hit = _ray_segment_hit(mid_pt, sdir, verts_2d[a_vid], verts_2d[b_vid], eps=snap_eps)
                     if hit is not None and hit[0] < min_gap:
                         min_gap = hit[0]
-                if min_gap < side_len * 0.55:
+                if min_gap < side_len * 0.55 or len(inter_vids) <= 6:
                     for iv in inter_vids:
                         anchor_rays.append((iv, sdir))
         else:
@@ -1814,21 +1981,33 @@ def build_planar_hole_topology_2d(
     bridge_segs: list[tuple[int, int]] = []
     outer_splits: dict[int, list[tuple[float, int]]] = {}
 
-    outer_snap = max(snap_eps, outer_span * 1e-3)
+    outer_snap = max(snap_eps, outer_span * 4e-3)
     for p0, hit_pt, start_vid, best_hit in raw_bridges:
         _hp, seg_i, kind, _owner, local_k, a_vid, b_vid, s_val = best_hit
-        # Check if hit snaps to segment endpoints (wider snap on outer rounded corners prevents 0.1 mm slivers)
+        # Snap hits close to segment endpoints (or existing splits on the same segment) to prevent
+        # sub-millimeter near-duplicate split vertices and grazing sliver triangles!
         pa, pb = verts_2d[a_vid], verts_2d[b_vid]
-        tol_end = outer_snap if kind == "outer" else snap_eps
+        seg_len = float(np.hypot(pb[0] - pa[0], pb[1] - pa[1]))
+        tol_end = min(outer_snap, seg_len * 0.22) if seg_len > 1e-9 else snap_eps
         if float(np.hypot(hit_pt[0] - pa[0], hit_pt[1] - pa[1])) <= tol_end:
             end_vid = a_vid
         elif float(np.hypot(hit_pt[0] - pb[0], hit_pt[1] - pb[1])) <= tol_end:
             end_vid = b_vid
         else:
-            end_vid = _find_or_add_vert(hit_pt)
-            seg_splits.setdefault(seg_i, []).append((s_val, end_vid))
-            if kind == "outer":
-                outer_splits.setdefault(local_k, []).append((s_val, end_vid))
+            # Also snap to any existing split vertex already placed on this same segment within tol_end
+            snapped_vid = None
+            for _ex_s, ex_vid in seg_splits.get(seg_i, ()):
+                ex_pt = verts_2d[ex_vid]
+                if float(np.hypot(hit_pt[0] - ex_pt[0], hit_pt[1] - ex_pt[1])) <= tol_end:
+                    snapped_vid = ex_vid
+                    break
+            if snapped_vid is not None:
+                end_vid = snapped_vid
+            else:
+                end_vid = _find_or_add_vert(hit_pt)
+                seg_splits.setdefault(seg_i, []).append((s_val, end_vid))
+                if kind == "outer":
+                    outer_splits.setdefault(local_k, []).append((s_val, end_vid))
         if end_vid != start_vid:
             bridge_segs.append((start_vid, end_vid))
 
@@ -7136,6 +7315,7 @@ def retopo_planar_holes(
     sync_seams: bool = True,
     weighted_normal: bool = False,
     skip_before_audit: bool = False,
+    skip_plane_keys: set | None = None,
 ) -> dict:
     """Detect planar regions with holes on a Blender mesh object and rebuild them with clean quad support loops.
 
@@ -7185,6 +7365,15 @@ def retopo_planar_holes(
     mats = [f.material_index for f in bm.faces]
 
     regions = detect_planar_holes(pts, polys, material_indices=mats, flat_deg=flat_deg)
+    if skip_plane_keys and regions:
+        filtered_regs = []
+        for reg in regions:
+            n_r = reg.get("normal", [0.0, 0.0, 0.0])
+            pk = (round(float(reg.get("plane_d", 0.0)), 3), round(float(n_r[0]), 2), round(float(n_r[1]), 2), round(float(n_r[2]), 2))
+            if pk in skip_plane_keys:
+                continue
+            filtered_regs.append(reg)
+        regions = filtered_regs
 
     uv_layers = list(bm.loops.layers.uv) if preserve_uvs else []
 

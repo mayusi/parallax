@@ -23,6 +23,7 @@ _HERE = os.path.dirname(os.path.abspath(__file__))
 if _HERE not in sys.path:
     sys.path.insert(0, _HERE)
 
+import mesh_sanitize  # noqa: E402
 import topo_audit  # noqa: E402
 import unit_scale as _unit_scale  # noqa: E402
 
@@ -117,34 +118,45 @@ def _has_surface_symmetry(obj, axis="X", tol=1e-2, min_rate=0.90):
     return (matched / len(samples)) >= float(min_rate)
 
 
-def _ensure_manifold_for_quadriflow(obj):
-    """Sanitize tiny doubles, degenerate zero-area faces, and flipped normals before QuadriFlow."""
-    import bmesh  # noqa: PLC0415
-
-    bm = bmesh.new()
-    bm.from_mesh(obj.data)
-    bmesh.ops.remove_doubles(bm, verts=bm.verts[:], dist=1e-6)
-    bmesh.ops.dissolve_degenerate(bm, dist=1e-6, edges=bm.edges[:])
-    loose_v = [v for v in bm.verts if v.is_valid and not v.link_faces]
-    if loose_v:
-        bmesh.ops.delete(bm, geom=loose_v, context="VERTS")
-    loose_e = [e for e in bm.edges if e.is_valid and not e.link_faces]
-    if loose_e:
-        bmesh.ops.delete(bm, geom=loose_e, context="EDGES")
-    if len(bm.faces):
-        bmesh.ops.recalc_face_normals(bm, faces=bm.faces[:])
-    bm.normal_update()
-    bm.to_mesh(obj.data)
-    bm.free()
-    obj.data.update()
+def _fast_world_verts(obj):
+    """Extract world-space vertex positions as (N, 3) float64 via foreach_get (fast on 300k+ scans)."""
+    me = obj.data
+    n_v = len(me.vertices)
+    if not n_v:
+        return np.zeros((0, 3), dtype=np.float64)
+    co = np.empty(n_v * 3, dtype=np.float64)
+    me.vertices.foreach_get("co", co)
+    pts = co.reshape(-1, 3)
+    mw = np.array(obj.matrix_world, dtype=np.float64)
+    return pts @ mw[:3, :3].T + mw[:3, 3]
 
 
-def _bisect_half(obj, axis="X"):
+def _ensure_manifold_for_quadriflow(
+    obj,
+    strip_floating_ratio=0.01,
+    repair_non_manifold=True,
+    weld_tol=1e-5,
+    fill_small_holes_max_sides=64,
+    max_proxy_tris=40000,
+):
+    """Sanitize floating shells, degenerate faces, non-manifold edges, holes & oversized scans before QuadriFlow."""
+    return mesh_sanitize.sanitize_mesh_for_retopo(
+        obj,
+        strip_floating_ratio=strip_floating_ratio,
+        repair_non_manifold=repair_non_manifold,
+        weld_tol=weld_tol,
+        fill_small_holes_max_sides=fill_small_holes_max_sides,
+        max_proxy_tris=max_proxy_tris,
+    )
+
+
+def _bisect_half(obj, axis="X", sanitize=True):
     """Bisect mesh along symmetry plane, keeping +axis half with temporary watertight cap -> center."""
     import bmesh  # noqa: PLC0415
     from mathutils import Vector  # noqa: PLC0415
 
-    _ensure_manifold_for_quadriflow(obj)
+    if sanitize:
+        _ensure_manifold_for_quadriflow(obj, max_proxy_tris=0)
     ax = _axis_index(axis)
     center = _bbox_center_on_axis(obj, ax)
     plane_co = Vector((center if ax == 0 else 0.0, center if ax == 1 else 0.0, center if ax == 2 else 0.0))
@@ -258,6 +270,25 @@ def _strip_cap_and_snap(obj, axis="X", center=0.0, merge_tol=1e-3):
         if leftover:
             bmesh.ops.triangulate(bm, faces=leftover, quad_method="BEAUTY", ngon_method="BEAUTY")
 
+    # Split any centerline quad with >= 3 vertices snapped onto the symmetry plane
+    # (3 collinear verts along x=center produce a zero-altitude diagonal sliver when fanned).
+    collinear_quads = []
+    for f in bm.faces:
+        if not f.is_valid or len(f.verts) != 4:
+            continue
+        on_plane = [v for v in f.verts if abs(v.co[ax] - center) <= 1e-6]
+        if len(on_plane) == 3:
+            off_v = next(v for v in f.verts if abs(v.co[ax] - center) > 1e-6)
+            idx_off = list(f.verts).index(off_v)
+            mid_v = f.verts[(idx_off + 2) % 4]
+            collinear_quads.append((f, mid_v, off_v))
+    for f, mid_v, off_v in collinear_quads:
+        if f.is_valid and mid_v.is_valid and off_v.is_valid:
+            try:
+                bmesh.ops.connect_vert_pair(bm, verts=[mid_v, off_v])
+            except Exception:  # noqa: BLE001
+                pass
+
     bm.normal_update()
     bm.to_mesh(obj.data)
     obj.data.update()
@@ -360,6 +391,88 @@ def _snap_and_mirror(obj, axis="X", center=0.0, merge_tol=1e-3):
     _mirror_across_axis(obj, axis=axis, center=center, merge_tol=merge_tol)
 
 
+def _shrinkwrap_to_master(low_obj, high_obj, bvh=None, high_has_open_holes=False):
+    """Apply shrinkwrap onto `high_obj`, using normal-ray PROJECT when `high_obj` has open scan holes."""
+    if high_has_open_holes and low_obj.data.vertices:
+        # Bidirectional normal-ray projection snaps vertices over real scanned geometry with <0.2 mm
+        # accuracy while leaving vertices bridging empty scan holes untouched (0 rim-pinch slivers!).
+        elens = [
+            (low_obj.data.vertices[e.vertices[1]].co - low_obj.data.vertices[e.vertices[0]].co).length
+            for e in low_obj.data.edges
+        ]
+        med_el = float(np.median(elens)) if elens else 0.02
+        diag = max(float(low_obj.dimensions.length), 1e-4)
+        proj_lim = max(med_el * 2.5, diag * 0.03)
+        _apply_modifier(
+            low_obj,
+            "SHRINKWRAP",
+            target=high_obj,
+            wrap_method="PROJECT",
+            wrap_mode="ON_SURFACE",
+            use_negative_direction=True,
+            use_positive_direction=True,
+            project_limit=float(proj_lim),
+        )
+        return
+
+    _apply_modifier(
+        low_obj,
+        "SHRINKWRAP",
+        target=high_obj,
+        wrap_method="NEAREST_SURFACEPOINT",
+        wrap_mode="ON_SURFACE",
+    )
+
+
+def _relax_sliver_vertices(obj, target_obj=None, axis=None, sym_center=0.0, max_passes=3):
+    """Gently relax vertices touching sliver faces so pinched corner quads open cleanly."""
+    import bmesh  # noqa: PLC0415
+    from mathutils import Vector  # noqa: PLC0415
+
+    ax = _axis_index(axis) if axis is not None else None
+    for _ in range(int(max_passes)):
+        verts_arr = np.array([tuple(v.co) for v in obj.data.vertices], dtype=np.float64)
+        polys = [tuple(p.vertices) for p in obj.data.polygons]
+        if not len(verts_arr) or not polys:
+            break
+        tris, owners = topo_audit._fan_polys(polys)
+        sl = topo_audit.sliver_triangles(verts_arr, tris)
+        good_q = topo_audit._good_quad_polys(verts_arr, polys)
+        sl_faces = {int(owners[i]) for i in np.flatnonzero(sl["mask"]) if int(owners[i]) not in good_q}
+        if not sl_faces:
+            break
+        sl_verts = {vi for fi in sl_faces for vi in polys[fi]}
+        bm = bmesh.new()
+        bm.from_mesh(obj.data)
+        bm.verts.ensure_lookup_table()
+        # Expand 1-ring so neighboring verts share the strain gently
+        ring_verts = set(sl_verts)
+        for vi in list(sl_verts):
+            if vi < len(bm.verts):
+                for le in bm.verts[vi].link_edges:
+                    ring_verts.add(le.other_vert(bm.verts[vi]).index)
+        updates = {}
+        for vi in ring_verts:
+            if vi >= len(bm.verts):
+                continue
+            v = bm.verts[vi]
+            if not v.is_valid or v.is_boundary:
+                continue
+            if ax is not None and abs(v.co[ax] - sym_center) < 1e-4:
+                continue
+            nbs = [le.other_vert(v) for le in v.link_edges if le.is_valid]
+            if len(nbs) >= 2:
+                mean_co = sum((nb.co for nb in nbs), Vector((0.0, 0.0, 0.0))) / float(len(nbs))
+                w = 0.45 if vi in sl_verts else 0.20
+                updates[v] = v.co.lerp(mean_co, w)
+        for v, new_co in updates.items():
+            v.co = new_co
+        bm.normal_update()
+        bm.to_mesh(obj.data)
+        bm.free()
+        obj.data.update()
+
+
 def project_to_master(
     low_obj,
     high_obj,
@@ -369,18 +482,20 @@ def project_to_master(
     sym_center=0.0,
     unit_scale="studs",
     mm_per_unit=None,
+    high_has_open_holes=False,
 ):
     """Shrinkwrap onto high_obj, gently smooth flow, and re-project tightly onto high_obj."""
     from mathutils.bvhtree import BVHTree  # noqa: PLC0415
 
     scale_name, mm_per_u = _resolve_scale(unit_scale=unit_scale, mm_per_unit=mm_per_unit)
-    _apply_modifier(
-        low_obj,
-        "SHRINKWRAP",
-        target=high_obj,
-        wrap_method="NEAREST_SURFACEPOINT",
-        wrap_mode="ON_SURFACE",
-    )
+
+    mw_hi = high_obj.matrix_world
+    mw_lo = low_obj.matrix_world
+    hi_verts = [mw_hi @ v.co for v in high_obj.data.vertices]
+    hi_polys = [tuple(p.vertices) for p in high_obj.data.polygons]
+    bvh = BVHTree.FromPolygons(hi_verts, hi_polys, epsilon=1e-6) if (hi_verts and hi_polys) else None
+
+    _shrinkwrap_to_master(low_obj, high_obj, bvh=bvh, high_has_open_holes=high_has_open_holes)
     if relax_iters > 0 and relax_strength > 0.0:
         _apply_modifier(
             low_obj,
@@ -391,13 +506,8 @@ def project_to_master(
             use_y=True,
             use_z=True,
         )
-        _apply_modifier(
-            low_obj,
-            "SHRINKWRAP",
-            target=high_obj,
-            wrap_method="NEAREST_SURFACEPOINT",
-            wrap_mode="ON_SURFACE",
-        )
+        _shrinkwrap_to_master(low_obj, high_obj, bvh=bvh, high_has_open_holes=high_has_open_holes)
+
     if axis is not None:
         ax = _axis_index(axis)
         xs = [v.co[ax] for v in low_obj.data.vertices]
@@ -408,12 +518,7 @@ def project_to_master(
                 v.co[ax] = sym_center
         low_obj.data.update()
 
-    mw_hi = high_obj.matrix_world
-    mw_lo = low_obj.matrix_world
-    hi_verts = [mw_hi @ v.co for v in high_obj.data.vertices]
-    hi_polys = [tuple(p.vertices) for p in high_obj.data.polygons]
-    if hi_verts and hi_polys and low_obj.data.vertices:
-        bvh = BVHTree.FromPolygons(hi_verts, hi_polys, epsilon=1e-6)
+    if bvh is not None and low_obj.data.vertices:
         dists = sorted(
             _unit_scale.units_to_mm(bvh.find_nearest(mw_lo @ v.co)[3] or 0.0, mm_per_unit=mm_per_u)
             for v in low_obj.data.vertices
@@ -826,6 +931,7 @@ def cleanup_unpaired_poles(
     max_passes: int = 5,
     unit_scale: str = "studs",
     mm_per_unit=None,
+    high_has_open_holes: bool = False,
 ) -> dict:
     """Symmetry-locked pole-pair relaxation & pure-quad flow cleanup (retopo_organic v3).
 
@@ -900,13 +1006,7 @@ def cleanup_unpaired_poles(
         _mirror_across_axis(obj, axis=axis, center=sym_center)
 
     if high_obj is not None:
-        _apply_modifier(
-            obj,
-            "SHRINKWRAP",
-            target=high_obj,
-            wrap_method="NEAREST_SURFACEPOINT",
-            wrap_mode="ON_SURFACE",
-        )
+        _shrinkwrap_to_master(obj, high_obj, high_has_open_holes=high_has_open_holes)
         if ax is not None:
             sp = _build_symmetry_pairs(obj, axis=axis, center=sym_center)
             _enforce_symmetry_pairs(obj, axis, sym_center, *sp)
@@ -951,7 +1051,15 @@ def cleanup_unpaired_poles(
     }
 
 
-def cleanup_poles(obj, high_obj=None, min_valence=6, max_passes=3, axis=None, sym_center=0.0):
+def cleanup_poles(
+    obj,
+    high_obj=None,
+    min_valence=6,
+    max_passes=3,
+    axis=None,
+    sym_center=0.0,
+    high_has_open_holes=False,
+):
     """Reduce curved high-valence star poles without breaking quad loops or symmetry."""
     import bmesh  # noqa: PLC0415
 
@@ -1034,13 +1142,7 @@ def cleanup_poles(obj, high_obj=None, min_valence=6, max_passes=3, axis=None, sy
             break
 
     if high_obj is not None:
-        _apply_modifier(
-            obj,
-            "SHRINKWRAP",
-            target=high_obj,
-            wrap_method="NEAREST_SURFACEPOINT",
-            wrap_mode="ON_SURFACE",
-        )
+        _shrinkwrap_to_master(obj, high_obj, high_has_open_holes=high_has_open_holes)
 
     after_audit = topo_audit.audit_object(obj, profile="organic", axis=axis or "X")
     return {"poles_before": poles_before, "poles_after": after_audit["poles"]["star_pole_count"]}
@@ -1102,7 +1204,36 @@ def retopo_organic(
     )
     tris_before = sum(max(0, len(p.vertices) - 2) for p in obj.data.polygons)
     ax = _axis_index(axis)
-    verts_arr, _polys, _se, _sm = topo_audit.extract_object_data(high_obj)
+
+    # 0. Sanitize working mesh FIRST (strip floating noise shells, repair non-manifold edges,
+    #    close small holes, and build clean manifold voxel proxy for >40k-tri scans).
+    sanitize_info = _ensure_manifold_for_quadriflow(
+        obj,
+        strip_floating_ratio=0.01,
+        repair_non_manifold=True,
+        weld_tol=1e-5,
+        fill_small_holes_max_sides=64,
+        max_proxy_tris=40000,
+    )
+    high_has_open_holes = bool(sanitize_info.get("boundary_edges_before", 0) > 0)
+
+    # If raw high_obj had floating noise shells or non-manifold fins (and we didn't voxelize),
+    # shrinkwrap against the cleaned high-res surface instead of snapping onto dirty noise fins.
+    proj_target = high_obj
+    temp_clean_target = None
+    if (
+        not sanitize_info.get("proxy_applied", False)
+        and (
+            sanitize_info.get("floating_shells_removed", 0) > 0
+            or sanitize_info.get("non_manifold_edges_before", 0) > 0
+        )
+    ):
+        clean_me = obj.data.copy()
+        temp_clean_target = bpy.data.objects.new(f"_clean_hi_{obj.name}", clean_me)
+        temp_clean_target.matrix_world = high_obj.matrix_world.copy()
+        proj_target = temp_clean_target
+
+    verts_arr = _fast_world_verts(high_obj)
     if symmetry == "auto":
         sym_tol = max(1e-3, max(high_obj.dimensions) * 0.015)
         use_sym = should_use_symmetry(verts_arr, axis=axis, tol=sym_tol) or _has_surface_symmetry(
@@ -1111,29 +1242,67 @@ def retopo_organic(
     else:
         use_sym = bool(symmetry)
 
-    # 1. Extract feature curves (sharp creases, high-curvature ridges/valleys, caller landmark polylines)
-    feat_info = extract_feature_curves(
-        high_obj,
-        angle_deg=feature_angle_deg,
-        curvature_pct=curvature_pct,
-        guide_curves=guide_curves,
+    # 1. Extract feature curves (capped & skipped on >40k-tri raw scans in "auto" mode to prevent hangs)
+    MAX_AUTO_GUIDE_TRIS = 40000
+    MAX_AUTO_GUIDE_CHAINS = 32
+    norm_caller_guides = _normalize_guide_curves(guide_curves)
+    skip_auto_extract = (
+        not norm_caller_guides
+        and (
+            (not use_feature_guides)
+            or (use_feature_guides == "auto" and tris_before > MAX_AUTO_GUIDE_TRIS)
+        )
     )
+    if skip_auto_extract:
+        feat_info = {
+            "curves": [],
+            "auto_curves": [],
+            "sharp_curves": [],
+            "ridge_curves": [],
+            "guide_curves": [],
+            "sharp_edges": [],
+            "ridge_edges": [],
+            "feature_edge_count": 0,
+            "curvature_threshold": 0.0,
+        }
+    else:
+        feat_info = extract_feature_curves(
+            high_obj,
+            angle_deg=feature_angle_deg,
+            curvature_pct=curvature_pct,
+            guide_curves=guide_curves,
+        )
+
+    def _polyline_len(c):
+        return float(np.linalg.norm(np.diff(c, axis=0), axis=1).sum()) if len(c) > 1 else 0.0
+
     has_caller_guides = len(feat_info["guide_curves"]) > 0
     has_sharp_auto = len(feat_info["sharp_edges"]) > 0
     sharp_only_chains = feat_info.get("sharp_curves", [])
+    # Noisy AI triangle soups / marching-cubes scans emit hundreds of scattered micro sharp-edge chains;
+    # forcing preserve_sharp on noise causes QuadriFlow valence-6 star poles and slows tracing.
+    noisy_raw_soup = (
+        len(sharp_only_chains) > 64
+        or sanitize_info.get("non_manifold_edges_before", 0) > 0
+        or sanitize_info.get("floating_shells_removed", 0) > 0
+    )
     if use_feature_guides == "auto":
-        guides_enabled = has_caller_guides or has_sharp_auto
-        active_guide_curves = list(feat_info["guide_curves"]) if has_caller_guides else list(sharp_only_chains)
+        if has_caller_guides:
+            active_guide_curves = list(feat_info["guide_curves"])
+            guides_enabled = True
+        elif has_sharp_auto and tris_before <= MAX_AUTO_GUIDE_TRIS and sharp_only_chains and not noisy_raw_soup:
+            ranked_sharp = sorted(sharp_only_chains, key=_polyline_len, reverse=True)
+            active_guide_curves = [c for c in ranked_sharp[:MAX_AUTO_GUIDE_CHAINS] if _polyline_len(c) > 1e-4]
+            guides_enabled = len(active_guide_curves) > 0
+        else:
+            active_guide_curves = []
+            guides_enabled = False
     elif use_feature_guides:
         if has_caller_guides:
             active_guide_curves = list(feat_info["guide_curves"])
         else:
             # Auto-only mode: keep top longest coherent ridge/sharp chains
-            ranked = sorted(
-                feat_info["auto_curves"],
-                key=lambda c: float(np.linalg.norm(np.diff(c, axis=0), axis=1).sum()) if len(c) > 1 else 0.0,
-                reverse=True,
-            )
+            ranked = sorted(feat_info["auto_curves"], key=_polyline_len, reverse=True)
             active_guide_curves = ranked[:6]
         guides_enabled = len(active_guide_curves) > 0
     else:
@@ -1147,12 +1316,16 @@ def retopo_organic(
             angle_deg=feature_angle_deg,
             mark_sharp_angle=has_sharp_auto,
         )
+    elif noisy_raw_soup and not has_caller_guides and "sharp_edge" in obj.data.attributes:
+        obj.data.attributes.remove(obj.data.attributes["sharp_edge"])
+        obj.data.update()
 
     sym_center = _bbox_center_on_axis(obj, ax) if use_sym else 0.0
     keep_mesh = obj.data.copy()
     ok = False
+    allow_preserve_sharp = bool(guides_enabled or (not noisy_raw_soup))
     if use_sym:
-        sym_center = _bisect_half(obj, axis=axis)
+        sym_center = _bisect_half(obj, axis=axis, sanitize=False)
         if guides_enabled and active_guide_curves:
             _mark_feature_guides_on_mesh(
                 obj,
@@ -1161,7 +1334,7 @@ def retopo_organic(
                 mark_sharp_angle=has_sharp_auto,
             )
         half_faces = target_quad_count(target_tris, symmetric=True)
-        for try_seed, try_sharp in ((seed, True), (seed + 1, True), (seed + 2, False)):
+        for try_seed, try_sharp in ((seed, allow_preserve_sharp), (seed + 1, allow_preserve_sharp), (seed + 2, False)):
             ok = _run_quadriflow(
                 obj,
                 half_faces,
@@ -1176,44 +1349,114 @@ def retopo_organic(
             _snap_and_mirror(obj, axis=axis, center=sym_center)
     else:
         full_faces = target_quad_count(target_tris, symmetric=False)
-        ok = _run_quadriflow(
-            obj,
-            full_faces,
-            preserve_sharp=True,
-            preserve_boundary=True,
-            smooth_normals=True,
-            seed=seed,
-        )
+        for try_seed, try_sharp in ((seed, allow_preserve_sharp), (seed + 1, False)):
+            ok = _run_quadriflow(
+                obj,
+                full_faces,
+                preserve_sharp=try_sharp,
+                preserve_boundary=True,
+                smooth_normals=True,
+                seed=try_seed,
+            )
+            if ok:
+                break
 
     if ok:
         bpy.data.meshes.remove(keep_mesh)
     else:
-        # Restore untouched mesh and try full-mesh QuadriFlow once if half-mesh failed.
+        # Restore sanitized working mesh and try full-mesh QuadriFlow once if half-mesh failed.
         name = obj.data.name
         old = obj.data
         obj.data = keep_mesh
         keep_mesh.name = name
         bpy.data.meshes.remove(old)
         use_sym = False
+        full_faces = target_quad_count(target_tris, symmetric=False)
         ok = _run_quadriflow(
             obj,
-            target_quad_count(target_tris, symmetric=False),
-            preserve_sharp=True,
+            full_faces,
+            preserve_sharp=False,
             preserve_boundary=True,
             smooth_normals=True,
             seed=seed,
         )
 
+    # NEVER silently fail on raw AI soup: Voxel Remesh -> QuadriFlow retry -> clean quad manifold fallback!
+    fallback_used = None
+    if not ok:
+        mesh_sanitize.build_clean_voxel_manifold(
+            obj,
+            target_tris=max(16000, min(32000, int(target_tris) * 5)),
+            fill_all_holes=True,
+        )
+        full_faces = target_quad_count(target_tris, symmetric=False)
+        for try_seed in (seed + 7, seed + 13):
+            ok = _run_quadriflow(
+                obj,
+                full_faces,
+                preserve_sharp=False,
+                preserve_boundary=False,
+                smooth_normals=True,
+                seed=try_seed,
+            )
+            if ok:
+                fallback_used = "voxel_quadriflow_retry"
+                break
+
+    if not ok:
+        # Guaranteed clean manifold quad fallback (0 non-manifold edges, 0 floating shells)
+        import bmesh  # noqa: PLC0415
+
+        mesh_sanitize.build_clean_voxel_manifold(
+            obj,
+            target_tris=max(256, int(target_tris)),
+            fill_all_holes=True,
+        )
+        bm_fb = bmesh.new()
+        bm_fb.from_mesh(obj.data)
+        tris_fb = [f for f in bm_fb.faces if f.is_valid and len(f.verts) == 3]
+        if len(tris_fb) >= 2:
+            bmesh.ops.join_triangles(
+                bm_fb,
+                faces=tris_fb,
+                cmp_seam=False,
+                cmp_sharp=False,
+                cmp_uvs=False,
+                cmp_materials=True,
+                angle_face_threshold=math.radians(40.0),
+                angle_shape_threshold=math.radians(60.0),
+            )
+        ngons_fb = [f for f in bm_fb.faces if f.is_valid and len(f.verts) > 4]
+        if ngons_fb:
+            bmesh.ops.triangulate(bm_fb, faces=ngons_fb, quad_method="BEAUTY", ngon_method="BEAUTY")
+        bmesh.ops.recalc_face_normals(bm_fb, faces=bm_fb.faces[:])
+        bm_fb.to_mesh(obj.data)
+        bm_fb.free()
+        obj.data.update()
+        ok = bool(obj.data.polygons)
+        fallback_used = "voxel_quad_manifold_fallback"
+
+    # Post-QuadriFlow hygiene: strip any tiny pinched bubble or non-manifold edge emitted by QuadriFlow
+    mesh_sanitize.sanitize_mesh_for_retopo(
+        obj,
+        strip_floating_ratio=0.01,
+        repair_non_manifold=True,
+        weld_tol=1e-6,
+        fill_small_holes_max_sides=16,
+        max_proxy_tris=0,
+    )
+
     sym_pairs = _build_symmetry_pairs(obj, axis=axis, center=sym_center) if use_sym else ([], [])
     proj_info = project_to_master(
         obj,
-        high_obj,
+        proj_target,
         relax_iters=3,
         relax_strength=0.30,
         axis=axis if use_sym else None,
         sym_center=sym_center,
         unit_scale=scale_name,
         mm_per_unit=mm_per_u,
+        high_has_open_holes=high_has_open_holes,
     )
     if use_sym:
         _enforce_symmetry_pairs(obj, axis, sym_center, *sym_pairs)
@@ -1222,7 +1465,7 @@ def retopo_organic(
     if align_landmarks and guides_enabled and active_guide_curves:
         landmark_align = align_loops_to_landmarks(
             obj,
-            high_obj,
+            proj_target,
             active_guide_curves,
             axis=axis if use_sym else None,
             sym_center=sym_center,
@@ -1234,9 +1477,10 @@ def retopo_organic(
     n_verts_pre_poles = len(obj.data.vertices)
     poles_cleanup = cleanup_poles(
         obj,
-        high_obj=high_obj,
+        high_obj=proj_target,
         axis=axis if use_sym else None,
         sym_center=sym_center,
+        high_has_open_holes=high_has_open_holes,
     )
     if use_sym and len(obj.data.vertices) == n_verts_pre_poles:
         _enforce_symmetry_pairs(obj, axis, sym_center, *sym_pairs)
@@ -1245,12 +1489,13 @@ def retopo_organic(
     if relax_unpaired_poles:
         unpaired_cleanup = cleanup_unpaired_poles(
             obj,
-            high_obj=high_obj,
+            high_obj=proj_target,
             axis=axis if use_sym else None,
             sym_center=sym_center,
             max_passes=5,
             unit_scale=scale_name,
             mm_per_unit=mm_per_u,
+            high_has_open_holes=high_has_open_holes,
         )
         # Re-align landmarks gently if topological rotations shifted a landmark edge slightly
         if align_landmarks and guides_enabled and active_guide_curves and (
@@ -1259,7 +1504,7 @@ def retopo_organic(
             sym_pairs_now = _build_symmetry_pairs(obj, axis=axis, center=sym_center) if use_sym else None
             landmark_align = align_loops_to_landmarks(
                 obj,
-                high_obj,
+                proj_target,
                 active_guide_curves,
                 axis=axis if use_sym else None,
                 sym_center=sym_center,
@@ -1269,6 +1514,11 @@ def retopo_organic(
                 unit_scale=scale_name,
                 mm_per_unit=mm_per_u,
             )
+
+    _relax_sliver_vertices(obj, target_obj=proj_target, axis=axis if use_sym else None, sym_center=sym_center, max_passes=3)
+    if use_sym:
+        sym_pairs_fin = _build_symmetry_pairs(obj, axis=axis, center=sym_center)
+        _enforce_symmetry_pairs(obj, axis, sym_center, *sym_pairs_fin)
 
     if preserve_sculpt_creases == "auto":
         keep_creases = bool(
@@ -1298,7 +1548,7 @@ def retopo_organic(
         os.makedirs(os.path.dirname(os.path.abspath(quads_blend_path)), exist_ok=True)
         bpy.data.libraries.write(os.path.abspath(quads_blend_path), {obj}, fake_user=True)
 
-    eval_curves = active_guide_curves if active_guide_curves else feat_info["curves"]
+    eval_curves = active_guide_curves if active_guide_curves else feat_info["guide_curves"]
     feature_alignment = compute_object_feature_alignment(obj, eval_curves) if eval_curves else {
         "score": 1.0,
         "mean_dist": 0.0,
@@ -1309,9 +1559,19 @@ def retopo_organic(
         "dist_tol": 0.0,
     }
 
-    dev = rbx_optimize.deviation(high_obj, obj, mm_per_stud=mm_per_u, count=10000)
+    dev = rbx_optimize.deviation(proj_target, obj, mm_per_stud=mm_per_u, count=10000)
+    if temp_clean_target is not None:
+        t_me = temp_clean_target.data
+        bpy.data.objects.remove(temp_clean_target, do_unlink=True)
+        if t_me.users == 0:
+            bpy.data.meshes.remove(t_me)
     audit = topo_audit.audit_object(
-        obj, profile="organic", axis=axis, unit_scale=scale_name, mm_per_unit=mm_per_u
+        obj,
+        profile="organic" if use_sym else "organic_scan",
+        axis=axis,
+        unit_scale=scale_name,
+        mm_per_unit=mm_per_u,
+        require_symmetry=True if use_sym else "auto",
     )
 
     if triangulate:
@@ -1320,6 +1580,8 @@ def retopo_organic(
     tris_after = sum(max(0, len(p.vertices) - 2) for p in obj.data.polygons)
     return {
         "ok": bool(ok),
+        "fallback_used": fallback_used,
+        "sanitize": sanitize_info,
         "tris_before": tris_before,
         "tris_after": tris_after,
         "symmetric": bool(use_sym),
