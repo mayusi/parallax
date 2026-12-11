@@ -38,10 +38,57 @@ import os
 import random
 import re
 import sys
+import zlib
 
+import numpy as np
 from PIL import Image, ImageChops, ImageDraw, ImageFilter
 
+HERE = os.path.dirname(os.path.abspath(__file__))
+if HERE not in sys.path:
+    sys.path.insert(0, HERE)
+
 SS = 4  # supersample
+
+ARCHITECTURAL_FAMILIES = (
+    "riveted_brass",
+    "deckled_washi",
+    "leaded_gothic",
+    "optical_etched",
+    "lacquer_wood",
+    "carved_stone",
+)
+
+FAMILY_DEFAULT_MATERIAL = {
+    "riveted_brass": "brass",
+    "deckled_washi": "washi",
+    "leaded_gothic": "stained_glass",
+    "optical_etched": "optical",
+    "lacquer_wood": "lacquer",
+    "carved_stone": "stone",
+}
+
+ARCHITECTURAL_PLATE_KINDS = {
+    "frame",
+    "frame_line",
+    "slot",
+    "keycap",
+    "ribbon",
+    "card",
+    "divider",
+    "corner",
+    "ornament",
+    "cap",
+    "ring",
+    "track",
+}
+
+SURFACE_PLATE_KINDS = ARCHITECTURAL_PLATE_KINDS | {
+    "bubble",
+    "pill",
+    "badge",
+    "banner",
+    "track_chunky",
+}
 
 DEFAULT_SHAPE = {
     "line": "#c8b273",
@@ -1067,6 +1114,88 @@ def opaque_share(im):
     return round(sum(hist[128:]) / max(1, sum(hist)), 3)
 
 
+def measure_safe_inset(im, slice_box):
+    """Measure the visual interior margin `[left, top, right, bottom]` (in 1x plate pixels) of a 9-slice plate
+    by scanning transparent margins, opaque border lines, bevels, and ornaments inward from each edge until
+    reaching the clean interior well. Uses local slice-adjacent interior references so smooth directional
+    lighting gradients and tactile surface grain do not inflate safe_inset."""
+    rgba_im = im.convert("RGBA")
+    arr = np.asarray(rgba_im, dtype=np.float32)
+    h, w = arr.shape[:2]
+    sl, st, sr, sb = [int(v) for v in slice_box]
+
+    cx0 = sl if 0 < sl < w // 2 else max(2, int(round(w * 0.30)))
+    cx1 = sr if w // 2 < sr < w else min(w - 2, int(round(w * 0.70)))
+    cy0 = st if 0 < st < h // 2 else max(2, int(round(h * 0.30)))
+    cy1 = sb if h // 2 < sb < h else min(h - 2, int(round(h * 0.70)))
+    if cx1 <= cx0:
+        cx0, cx1 = max(1, w // 3), min(w - 1, (2 * w) // 3)
+    if cy1 <= cy0:
+        cy0, cy1 = max(1, h // 3), min(h - 1, (2 * h) // 3)
+
+    core = arr[cy0:cy1, cx0:cx1]
+    core_med = np.median(core.reshape(-1, 4), axis=0)
+    outline_only = float(core_med[3]) < 24.0
+
+    def _measure_side(strip, max_depth, ref_start, ref_end):
+        """Measure inward border depth on a `(N_lines, Length, 4)` strip where index 0 is the outer edge."""
+        n_lines, length = strip.shape[0], strip.shape[1]
+        depth_cap = max(1, min(int(max_depth), length - 1))
+        if n_lines == 0:
+            return 1
+
+        if outline_only:
+            depths = []
+            for r in range(n_lines):
+                opaque = np.flatnonzero(strip[r, :depth_cap, 3] >= 16.0)
+                depths.append(int(opaque[-1]) + 1 if opaque.size > 0 else 1)
+            return max(1, min(depth_cap, int(round(float(np.percentile(depths, 98)))) + 1))
+
+        r0 = max(depth_cap, min(length - 2, int(ref_start)))
+        r1 = max(r0 + 2, min(length, int(ref_end)))
+        ref_patch = strip[:, r0:r1, :]
+        ref_med = np.median(ref_patch.reshape(-1, 4), axis=0)
+        ref_rgb_d = np.linalg.norm(ref_patch[..., :3] - ref_med[:3], axis=-1)
+        ref_a_d = np.abs(ref_patch[..., 3] - ref_med[3])
+        rgb_thresh = max(26.0, float(np.percentile(ref_rgb_d, 96)) * 1.55 + 10.0)
+        a_thresh = max(28.0, float(np.percentile(ref_a_d, 96)) * 1.55 + 10.0)
+
+        rgb_d = np.linalg.norm(strip[:, :depth_cap + 4, :3] - ref_med[:3], axis=-1)
+        a_d = np.abs(strip[:, :depth_cap + 4, 3] - ref_med[3])
+        clean = (rgb_d <= rgb_thresh) & (a_d <= a_thresh) & (strip[:, :depth_cap + 4, 3] >= 24.0)
+
+        run_len = 3
+        depths = []
+        for r in range(n_lines):
+            row = clean[r]
+            found = depth_cap
+            limit = min(depth_cap, len(row) - run_len + 1)
+            for i in range(0, max(1, limit)):
+                if bool(np.all(row[i : i + run_len])):
+                    found = i
+                    break
+            depths.append(found)
+        return max(1, min(depth_cap, int(round(float(np.percentile(depths, 90))))))
+
+    max_l = min(sl if sl > 0 else int(w * 0.45), w // 2 - 2)
+    max_r = min((w - sr) if sr < w else int(w * 0.45), w // 2 - 2)
+    max_t = min(st if st > 0 else int(h * 0.45), h // 2 - 2)
+    max_b = min((h - sb) if sb < h else int(h * 0.45), h // 2 - 2)
+
+    y_lo = cy0 if st > 0 else max(4, int(round(h * 0.22)))
+    y_hi = cy1 if sb < h else min(h - 4, int(round(h * 0.78)))
+    x_lo = cx0 if sl > 0 else max(4, int(round(w * 0.22)))
+    x_hi = cx1 if sr < w else min(w - 4, int(round(w * 0.78)))
+
+    band = 18
+    left = _measure_side(arr[y_lo:y_hi, :, :], max_l, cx0, min(cx1, cx0 + band))
+    right = _measure_side(arr[y_lo:y_hi, ::-1, :], max_r, w - cx1, min(w - cx0, w - cx1 + band))
+    top = _measure_side(np.transpose(arr[:, x_lo:x_hi, :], (1, 0, 2)), max_t, cy0, min(cy1, cy0 + band))
+    bottom = _measure_side(np.transpose(arr[::-1, x_lo:x_hi, :], (1, 0, 2)), max_b, h - cy1, min(h - cy0, h - cy1 + band))
+
+    return [int(left), int(top), int(right), int(bottom)]
+
+
 def variants(identity, shape):
     """colour variants: bubble_<token> / pill_<token> / badge_<token> / banner_<token> for each token in
     shape.buttons, card_<rarity> for each rarity_* token — finished pieces in that colour"""
@@ -1134,6 +1263,36 @@ def glint(img):
     return w
 
 
+def _resolve_light_angle(identity, sh):
+    if "light_angle" in sh and sh["light_angle"] is not None:
+        return float(sh["light_angle"])
+    lighting = identity.get("lighting")
+    if isinstance(lighting, dict) and lighting.get("angle") is not None:
+        return float(lighting["angle"])
+    return -45.0
+
+
+def _resolve_material(sh):
+    mat = sh.get("material")
+    if mat:
+        return str(mat).strip().lower()
+    fam = sh.get("family")
+    if fam:
+        return FAMILY_DEFAULT_MATERIAL.get(str(fam).strip().lower())
+    return None
+
+
+def _plate_meta(img, size, slice_):
+    entry = {
+        "size": size[0] if size[0] == size[1] else list(size),
+        "slice": slice_,
+        "opaque": opaque_share(img),
+    }
+    if slice_ is not None:
+        entry["safe_inset"] = measure_safe_inset(img, slice_)
+    return entry
+
+
 def draw_identity(identity, out_dir, art_dir=None, glints=()):
     """draw every plate kind in the identity's shape language; then take in the identity's OWN art files
     (assets/ui/art/<identity>/*.png: generated icons the owner kept, emblems, logos) with the same manifest shape"""
@@ -1142,6 +1301,11 @@ def draw_identity(identity, out_dir, art_dir=None, glints=()):
     overrides = identity.get("plates") or {}
     os.makedirs(out_dir, exist_ok=True)
     meta = {}
+
+    # Prepare planned plate specs so SVG architectural families can be batch-rendered in one Chromium pass
+    planned = []
+    svg_jobs = []
+    svg_job_indices = {}
     for name, (kind, size, slice_) in PLATES.items():
         sh = dict(shape)
         ov = overrides.get(name) or {}
@@ -1151,13 +1315,79 @@ def draw_identity(identity, out_dir, art_dir=None, glints=()):
         slice_ = ov.get("slice", slice_)
         if kind not in KINDS:
             raise ValueError(f"{name}: unknown plate kind {kind} (kinds: {', '.join(KINDS)})")
-        img = KINDS[kind](sh, size)
+        fam = (sh.get("family") or "").strip().lower() or None
+        if fam and fam not in ARCHITECTURAL_FAMILIES:
+            raise ValueError(f"{name}: unknown shape.family '{fam}' (expected one of {', '.join(ARCHITECTURAL_FAMILIES)})")
+        planned.append((name, kind, size, slice_, sh, fam))
+        if fam and kind in ARCHITECTURAL_PLATE_KINDS:
+            import svg_render as _svg_render
+            ang = _resolve_light_angle(identity, sh)
+            seed = int(sh.get("seed", 7)) + (zlib.crc32(name.encode("utf-8")) % 97)
+            svg_text = _svg_render.build_architectural_svg(
+                family=fam,
+                piece=kind,
+                size=size,
+                palette=sh,
+                light_angle=ang,
+                seed=seed,
+            )
+            svg_job_indices[name] = len(svg_jobs)
+            svg_jobs.append((svg_text, size))
+
+    svg_rendered = []
+    if svg_jobs:
+        import svg_render as _svg_render
+        svg_backend = str(shape.get("svg_backend", "auto"))
+        svg_rendered = _svg_render.render_svg_batch(svg_jobs, scale=2.0, backend=svg_backend)
+
+    _surface_mod = None
+    for name, kind, size, slice_, sh, fam in planned:
+        if name in svg_job_indices:
+            raw_img, _ = svg_rendered[svg_job_indices[name]]
+            img = raw_img.resize(size, Image.LANCZOS) if raw_img.size != size else raw_img
+        else:
+            img = KINDS[kind](sh, size)
+
+        mat = _resolve_material(sh)
+        if mat and kind in SURFACE_PLATE_KINDS:
+            if _surface_mod is None:
+                import surface as _surface_mod
+            ang = _resolve_light_angle(identity, sh)
+            strength = float(sh.get("surface_strength", 0.55))
+            seed = int(sh.get("seed", 7)) + (zlib.crc32(name.encode("utf-8")) % 997)
+            # Avoid deckle alpha erosion on thin outline-only plates or SVG plates already deckled in vector space
+            deckle_opt = False if (kind == "frame_line" or fam == "deckled_washi") else sh.get("deckle")
+            img = _surface_mod.apply_surface(
+                img,
+                material=mat,
+                light_angle=ang,
+                strength=strength,
+                seed=seed,
+                deckle=deckle_opt,
+            )
+
         img.save(os.path.join(out_dir, f"{name}.png"))
-        meta[name] = {"size": size[0] if size[0] == size[1] else list(size), "slice": slice_, "opaque": opaque_share(img)}
+        meta[name] = _plate_meta(img, size, slice_)
+
     for name, (kind, size, slice_, col) in variants(identity, shape).items():
         img = KINDS[kind](shape, tuple(size), col)
+        mat = _resolve_material(shape)
+        if mat and kind in SURFACE_PLATE_KINDS:
+            if _surface_mod is None:
+                import surface as _surface_mod
+            ang = _resolve_light_angle(identity, shape)
+            strength = float(shape.get("surface_strength", 0.50))
+            seed = int(shape.get("seed", 7)) + (zlib.crc32(name.encode("utf-8")) % 997)
+            img = _surface_mod.apply_surface(
+                img,
+                material=mat,
+                light_angle=ang,
+                strength=strength,
+                seed=seed,
+                deckle=False if shape.get("family") == "deckled_washi" else shape.get("deckle"),
+            )
         img.save(os.path.join(out_dir, f"{name}.png"))
-        meta[name] = {"size": size[0] if size[0] == size[1] else list(size), "slice": slice_, "opaque": opaque_share(img)}
+        meta[name] = _plate_meta(img, size, slice_)
     if art_dir and os.path.isdir(art_dir):
         for f in sorted(os.listdir(art_dir)):
             if not f.lower().endswith(".png"):
