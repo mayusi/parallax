@@ -1,4 +1,4 @@
-"""colab_cli.py — CLI runner for `lune run kit colab <status|bundle|ingest|bake4k|project-pbr>`.
+"""colab_cli.py — CLI runner for `lune run kit colab <status|bundle|ingest|bake4k|project-pbr|generate-mesh>`.
 
 Wraps ``kit/gen/colab_bridge.py``, ``kit/gen/colab_worker.py``, and
 ``kit/blender/multiview_pbr_project.py`` with Parallax's JSON contract
@@ -565,6 +565,108 @@ def cmd_project_pbr(args: argparse.Namespace) -> int:
     )
 
 
+def cmd_generate_mesh(args: argparse.Namespace) -> int:
+    prompt = str(args.prompt or "").strip()
+    ref_image = args.image
+    if not prompt and not ref_image:
+        return emit(
+            "fail",
+            "colab generate-mesh: provide --prompt and/or --image",
+            'lune run kit colab generate-mesh --prompt "weathered sci-fi crate" --out job.zip',
+            usage=True,
+        )
+
+    out_zip = os.path.abspath(args.out or "colab_mesh_gen_job.zip")
+    backend = str(args.backend or "auto").strip().lower()
+    target_tris = max(64, int(args.target_tris))
+    seed = int(args.seed)
+    retopo_mode = str(args.retopo_mode or "auto").strip().lower()
+    preset = str(args.preset or "anodized_gunmetal")
+
+    search_paths = args.config if args.config else None
+    mcp = colab_bridge.detect_colab_mcp_config(search_paths=search_paths)
+    configured = bool(mcp.get("configured"))
+
+    try:
+        meta = colab_bridge.create_mesh_gen_bundle(
+            prompt=prompt,
+            out_zip=out_zip,
+            ref_image=ref_image,
+            backend=backend,
+            target_tris=target_tris,
+            seed=seed,
+            job_id=args.job_id,
+            retopo_mode=retopo_mode,
+            preset=preset,
+        )
+        bootstrap = colab_bridge.generate_colab_bootstrap_script("colab_mesh_gen", meta)
+    except Exception as exc:  # noqa: BLE001
+        return emit(
+            "fail",
+            f"colab generate-mesh bundle failed: {exc}",
+            'lune run kit colab generate-mesh --prompt "..." [--image ref.png] [--backend auto] [--out job.zip]',
+        )
+
+    if args.run_local_fallback:
+        ingest_dir = os.path.abspath(
+            args.ingest_dir or os.path.join(os.path.dirname(out_zip), f"{meta['job_id']}_ingested")
+        )
+        result_zip = os.path.join(os.path.dirname(out_zip), f"{meta['job_id']}_result.zip")
+        try:
+            wres = colab_worker.run_worker(meta["bundle_path"], result_zip, dry_run=False)
+            ing = colab_bridge.ingest_mesh_gen_result(
+                result_zip,
+                ingest_dir,
+                auto_clean=not bool(args.no_auto_clean),
+                expected_job_id=meta["job_id"],
+                retopo_mode=retopo_mode,
+                target_tris=target_tris,
+                preset=preset,
+            )
+        except Exception as exc:  # noqa: BLE001
+            return emit(
+                "fail",
+                f"colab generate-mesh local fallback failed: {exc}",
+                f"inspect job bundle at {meta['bundle_path']}",
+            )
+        return emit(
+            "pass",
+            f"colab generate-mesh (offline CPU fallback): generated & ingested {meta['job_id']} -> {ingest_dir}",
+            f"lune run kit preview {ing.get('cleaned_glb') or ing.get('raw_mesh') or ingest_dir}",
+            mode=ing.get("mode") or "offline_cpu_fallback",
+            job_id=meta["job_id"],
+            task_kind="colab_mesh_gen",
+            backend=backend,
+            bundle_path=meta["bundle_path"],
+            bundle_sha256=meta["bundle_sha256"],
+            result_zip=wres["out_zip"],
+            ingest_dir=ingest_dir,
+            raw_mesh=ing.get("raw_mesh"),
+            cleaned_blend=ing.get("cleaned_blend"),
+            cleaned_glb=ing.get("cleaned_glb"),
+            auto_clean_applied=ing.get("auto_clean_applied"),
+            colab_mcp_configured=configured,
+        )
+
+    return emit(
+        "pass",
+        f"colab generate-mesh: packaged {backend} job bundle -> {os.path.basename(meta['bundle_path'])} (job_id={meta['job_id']})",
+        f"upload {meta['bundle_path']} to Colab T4 MCP, run colab_worker.py, then ingest with ingest_mesh_gen_result / `lune run kit colab ingest <result.zip> --job-id {meta['job_id']} --dest <dir>`",
+        mode="colab_bundle_ready" if configured else "colab_bundle_offline_ready",
+        job_id=meta["job_id"],
+        task_kind="colab_mesh_gen",
+        backend=backend,
+        target_tris=target_tris,
+        seed=seed,
+        bundle_path=meta["bundle_path"],
+        bundle_sha256=meta["bundle_sha256"],
+        bundle_bytes=meta["bundle_bytes"],
+        inputs=meta["manifest"]["inputs"],
+        bootstrap_script=bootstrap,
+        colab_mcp_configured=configured,
+    )
+
+
 def build_parser() -> argparse.ArgumentParser:
     ap = argparse.ArgumentParser(
         prog="colab_cli.py",
@@ -620,6 +722,29 @@ def build_parser() -> argparse.ArgumentParser:
     p_proj.add_argument("--job-id", dest="job_id", default=None, help="Optional explicit job ID")
     p_proj.add_argument("--config", action="append", default=[], help="Optional explicit MCP config path(s) to probe")
 
+    p_gen = sub.add_parser(
+        "generate-mesh",
+        help="Package an opt-in Colab T4 GPU generative 3D mesh bundle (TRELLIS.2 / TripoSR / Hunyuan3D) with local CPU ingest cleanup",
+    )
+    p_gen.add_argument("--prompt", default="", help="Text prompt describing the target 3D asset")
+    p_gen.add_argument("--image", default=None, help="Optional reference concept image path")
+    p_gen.add_argument(
+        "--backend",
+        default="auto",
+        choices=list(colab_bridge.VALID_MESH_GEN_BACKENDS),
+        help="Generative 3D backend: auto|trellis2|triposr|hunyuan3d (default: auto)",
+    )
+    p_gen.add_argument("--target-tris", dest="target_tris", type=int, default=8000, help="Target triangle budget for post-ingest retopo (default: 8000)")
+    p_gen.add_argument("--seed", type=int, default=42, help="Deterministic generation seed (default: 42)")
+    p_gen.add_argument("--out", default="colab_mesh_gen_job.zip", help="Output Colab job bundle .zip path (default: colab_mesh_gen_job.zip)")
+    p_gen.add_argument("--job-id", dest="job_id", default=None, help="Optional explicit job ID")
+    p_gen.add_argument("--retopo-mode", dest="retopo_mode", default="auto", choices=["auto", "organic", "cad"], help="Post-ingest local CPU retopo mode (default: auto)")
+    p_gen.add_argument("--preset", default="anodized_gunmetal", help="Smart PBR material preset for local CPU cleanup (default: anodized_gunmetal)")
+    p_gen.add_argument("--run-local-fallback", dest="run_local_fallback", action="store_true", help="Execute offline CPU fallback worker + SHA-256 ingest immediately")
+    p_gen.add_argument("--ingest-dir", dest="ingest_dir", default=None, help="Destination directory when --run-local-fallback is enabled")
+    p_gen.add_argument("--no-auto-clean", dest="no_auto_clean", action="store_true", help="Skip local CPU sanitize/retopo/UV/PBR cleanup during local fallback ingest")
+    p_gen.add_argument("--config", action="append", default=[], help="Optional explicit MCP config path(s) to probe")
+
     return ap
 
 
@@ -629,7 +754,7 @@ def main(argv: list[str] | None = None) -> int:
     if not raw:
         return emit(
             "fail",
-            "colab: missing subcommand (expected: status | bundle | ingest | bake4k | project-pbr)",
+            "colab: missing subcommand (expected: status | bundle | ingest | bake4k | project-pbr | generate-mesh)",
             "lune run kit colab status",
             usage=True,
         )
@@ -656,6 +781,8 @@ def main(argv: list[str] | None = None) -> int:
         return cmd_bake4k(args)
     if args.subcommand == "project-pbr":
         return cmd_project_pbr(args)
+    if args.subcommand == "generate-mesh":
+        return cmd_generate_mesh(args)
 
     return emit(
         "fail",

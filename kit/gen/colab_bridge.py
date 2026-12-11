@@ -62,7 +62,16 @@ OFFLOADABLE_TASKS: dict[str, dict[str, Any]] = {
         "recommended_gpu": "L4/A100 (>=16 GB VRAM, ControlNet/FLUX/SDXL + UV PBR projection)",
         "description": "Multi-view conditioning sheet to Colab GPU diffusion/ControlNet paint-over and back-projected PBR bundle",
     },
+    "colab_mesh_gen": {
+        "min_local_tier": 2,
+        "recommended_gpu": "T4/L4/A100 (>=16 GB VRAM, TRELLIS.2 / TripoSR / Hunyuan3D)",
+        "description": "Opt-in Colab T4/L4 GPU generative 3D mesh synthesis (text/image -> raw mesh -> local CPU sanitize/retopo/UV/PBR)",
+        "supported_backends": ("auto", "trellis2", "triposr", "hunyuan3d"),
+    },
 }
+
+JOB_TYPES: dict[str, dict[str, Any]] = OFFLOADABLE_TASKS
+VALID_MESH_GEN_BACKENDS: tuple[str, ...] = ("auto", "trellis2", "triposr", "hunyuan3d")
 
 DEFAULT_MAX_UNCOMPRESSED_BYTES = 512 * 1024 * 1024  # 512 MiB
 DEFAULT_MAX_MEMBERS = 1024
@@ -433,6 +442,63 @@ def create_multiview_pbr_bundle(
     )
 
 
+def create_mesh_gen_bundle(
+    prompt: str,
+    out_zip: str,
+    ref_image: str | None = None,
+    backend: str = "auto",
+    target_tris: int = 8000,
+    seed: int = 42,
+    *,
+    job_id: str | None = None,
+    retopo_mode: str = "auto",
+    preset: str = "anodized_gunmetal",
+) -> dict[str, Any]:
+    """Package a text/image generative 3D mesh job for optional Colab T4/L4 GPU synthesis.
+
+    Supports ``backend`` in ``("auto", "trellis2", "triposr", "hunyuan3d")`` with strict
+    symlink/path validation and SHA-256 manifest verification.
+    """
+    backend_norm = str(backend or "auto").strip().lower()
+    if backend_norm not in VALID_MESH_GEN_BACKENDS:
+        valid = ", ".join(VALID_MESH_GEN_BACKENDS)
+        raise ValueError(f"Unsupported mesh generation backend {backend!r}; expected one of: {valid}")
+
+    prompt_text = str(prompt or "").strip()
+    if not prompt_text and not ref_image:
+        raise ValueError("create_mesh_gen_bundle requires a non-empty prompt or ref_image")
+
+    inputs: dict[str, str] = {}
+    if ref_image is not None:
+        if os.path.islink(ref_image):
+            raise ZipSecurityError(f"Symlink rejected for ref_image: {ref_image!r}")
+        ref_abs = os.path.abspath(ref_image)
+        if not os.path.isfile(ref_abs):
+            raise FileNotFoundError(f"Reference image not found: {ref_image}")
+        inputs["ref_image"] = ref_abs
+
+    retopo_norm = str(retopo_mode or "auto").strip().lower()
+    if retopo_norm not in ("auto", "organic", "cad", "hardsurface"):
+        retopo_norm = "auto"
+
+    params: dict[str, Any] = {
+        "prompt": prompt_text,
+        "backend": backend_norm,
+        "target_tris": max(64, int(target_tris)),
+        "seed": int(seed),
+        "has_ref_image": bool(ref_image),
+        "retopo_mode": retopo_norm,
+        "preset": str(preset or "anodized_gunmetal"),
+    }
+    return create_colab_job_bundle(
+        "colab_mesh_gen",
+        inputs=inputs,
+        out_zip=out_zip,
+        params=params,
+        job_id=job_id,
+    )
+
+
 def generate_colab_bootstrap_script(
     task_kind: str,
     job_meta: dict[str, Any],
@@ -457,6 +523,7 @@ def generate_colab_bootstrap_script(
         "multiview_paint": "# Optional: pip install -q diffusers transformers accelerate safetensors",
         "multiview_pbr_project": "# Optional: pip install -q diffusers transformers accelerate safetensors pillow numpy",
         "perceptual_score": "# Optional: pip install -q torch lpips timm",
+        "colab_mesh_gen": "# Optional T4 GPU generative 3D backends: pip install -q torch torchvision trimesh huggingface_hub (plus trellis2 / tsr / hy3dgen)",
     }
 
     lines = [
@@ -628,4 +695,351 @@ def ingest_colab_result_bundle(
         "outputs": verified_outputs,
         "manifest": manifest,
         "dest_dir": dest_abs,
+    }
+
+
+def _find_local_blender(explicit: str | None = None) -> str | None:
+    """Locate Blender 5.2+ locally without raising if absent."""
+    import shutil  # noqa: PLC0415
+    import sys  # noqa: PLC0415
+
+    if explicit and os.path.isfile(explicit):
+        return os.path.abspath(explicit)
+    for env_key in ("KIT_BLENDER", "BLENDER"):
+        val = os.environ.get(env_key)
+        if val and os.path.isfile(val):
+            return os.path.abspath(val)
+    kit_dir = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
+    if kit_dir not in sys.path and os.path.isdir(kit_dir):
+        sys.path.insert(0, kit_dir)
+    try:
+        import blender_path  # type: ignore  # noqa: PLC0415
+
+        found = blender_path.find_blender()
+        if found and os.path.isfile(found):
+            return os.path.abspath(found)
+    except Exception:  # noqa: BLE001
+        pass
+    return shutil.which("blender")
+
+
+def _build_mesh_clean_blender_script(kit_blender_dir: str, kit_core_dir: str) -> str:
+    """Return a headless Blender 5.2 CPU cleanup script for ingested generative meshes.
+
+    Pipes the raw ``.glb``/``.gltf``/``.obj`` through:
+      1. ``mesh_sanitize.sanitize_mesh_for_retopo``
+      2. ``retopo_organic.retopo_organic`` or ``cad_retopo.retopo_cad``
+      3. ``uv_autoseam.auto_place_seams``
+      4. ``pbr_smart_materials.apply_smart_material``
+    and writes ``cleaned_asset.blend``, ``cleaned_asset.glb``, and ``mesh_clean_report.json``.
+    """
+    return f'''"""Auto-generated Parallax colab_mesh_gen local CPU cleanup runner (MIT)."""
+import json
+import math
+import os
+import sys
+
+for _p in ({kit_blender_dir!r}, {kit_core_dir!r}):
+    if _p and os.path.isdir(_p) and _p not in sys.path:
+        sys.path.insert(0, _p)
+
+import bpy
+import bmesh
+
+import mesh_sanitize
+import retopo_organic
+import cad_retopo
+import uv_autoseam
+import pbr_smart_materials
+
+argv = sys.argv[sys.argv.index("--") + 1:]
+cfg_path = argv[0]
+with open(cfg_path, encoding="utf-8") as fh:
+    cfg = json.load(fh)
+
+raw_mesh = cfg["raw_mesh"]
+out_dir = cfg["out_dir"]
+retopo_mode = str(cfg.get("retopo_mode", "auto")).strip().lower()
+target_tris = max(64, int(cfg.get("target_tris", 8000)))
+preset = str(cfg.get("preset", "anodized_gunmetal"))
+os.makedirs(out_dir, exist_ok=True)
+
+bpy.ops.wm.read_factory_settings(use_empty=True)
+ext = os.path.splitext(raw_mesh)[1].lower()
+if ext in (".glb", ".gltf"):
+    bpy.ops.import_scene.gltf(filepath=raw_mesh)
+elif ext == ".obj":
+    bpy.ops.wm.obj_import(filepath=raw_mesh)
+else:
+    raise RuntimeError(f"Unsupported raw mesh format: {{ext}}")
+
+mesh_objs = [o for o in bpy.context.scene.objects if o.type == "MESH" and len(o.data.polygons) > 0]
+if not mesh_objs:
+    raise RuntimeError("No non-empty mesh objects imported from raw generative mesh")
+
+bpy.ops.object.select_all(action="DESELECT")
+if len(mesh_objs) > 1:
+    for o in mesh_objs:
+        o.select_set(True)
+    bpy.context.view_layer.objects.active = mesh_objs[0]
+    bpy.ops.object.join()
+    hero = bpy.context.active_object
+else:
+    hero = mesh_objs[0]
+    hero.select_set(True)
+    bpy.context.view_layer.objects.active = hero
+
+bpy.ops.object.transform_apply(location=False, rotation=True, scale=True)
+hero.name = "ColabGeneratedAsset"
+
+tris_before = sum(max(0, len(p.vertices) - 2) for p in hero.data.polygons)
+verts_before = len(hero.data.vertices)
+stages = {{}}
+
+# 1. Local CPU mesh sanitize
+san_res = mesh_sanitize.sanitize_mesh_for_retopo(hero)
+stages["mesh_sanitize"] = {{"ok": True, "tris_after": int(san_res.get("tris_after", tris_before))}}
+
+# 2. Decide organic vs CAD retopo (auto checks sharp dihedral edge ratio)
+chosen_retopo = retopo_mode
+if chosen_retopo == "auto":
+    bm = bmesh.new()
+    bm.from_mesh(hero.data)
+    bm.edges.ensure_lookup_table()
+    sharp_count = 0
+    manifold_edges = 0
+    for e in bm.edges:
+        if len(e.link_faces) == 2:
+            manifold_edges += 1
+            if math.degrees(e.calc_face_angle(0.0)) >= 35.0:
+                sharp_count += 1
+    bm.free()
+    sharp_ratio = (sharp_count / manifold_edges) if manifold_edges > 0 else 0.0
+    chosen_retopo = "cad" if sharp_ratio >= 0.18 else "organic"
+
+if chosen_retopo in ("cad", "hardsurface"):
+    try:
+        r_res = cad_retopo.retopo_cad(hero, unit_scale="meters", add_bevel_hierarchy=False)
+        stages["retopo"] = {{"ok": True, "engine": "cad_retopo", "summary": str(r_res.get("metadata_source", "inferred"))}}
+    except Exception as exc:
+        stages["retopo"] = {{"ok": False, "engine": "cad_retopo", "fallback": "kept_sanitized", "error": str(exc)}}
+else:
+    high_copy = hero.copy()
+    high_copy.data = hero.data.copy()
+    high_copy.name = "_ColabHighRef"
+    bpy.context.scene.collection.objects.link(high_copy)
+    try:
+        r_res = retopo_organic.retopo_organic(
+            hero,
+            high_copy,
+            target_tris=min(target_tris, max(128, tris_before * 2)),
+            symmetry="auto",
+            unit_scale="meters",
+            triangulate=False,
+        )
+        stages["retopo"] = {{"ok": True, "engine": "retopo_organic", "tris_after": int(r_res.get("tris_after", 0))}}
+    except Exception as exc:
+        stages["retopo"] = {{"ok": False, "engine": "retopo_organic", "fallback": "kept_sanitized", "error": str(exc)}}
+    finally:
+        if high_copy.name in bpy.data.objects:
+            bpy.data.objects.remove(high_copy, do_unlink=True)
+
+# 3. Local CPU UV auto-seam + unwrap
+try:
+    uv_res = uv_autoseam.auto_place_seams(hero, unwrap=True)
+    stages["uv_autoseam"] = {{"ok": True, "seams": int(uv_res.get("seam_edges", 0))}}
+except Exception as exc:
+    if not hero.data.uv_layers:
+        hero.data.uv_layers.new(name="UVMap")
+    bpy.ops.object.select_all(action="DESELECT")
+    hero.select_set(True)
+    bpy.context.view_layer.objects.active = hero
+    bpy.ops.object.mode_set(mode="EDIT")
+    bpy.ops.mesh.select_all(action="SELECT")
+    bpy.ops.uv.smart_project(angle_limit=math.radians(66.0), island_margin=0.02)
+    bpy.ops.object.mode_set(mode="OBJECT")
+    stages["uv_autoseam"] = {{"ok": True, "fallback": "smart_project", "note": str(exc)}}
+
+# 4. Local CPU Smart PBR material assignment
+try:
+    mat = pbr_smart_materials.apply_smart_material(hero, preset=preset)
+    stages["pbr_smart_materials"] = {{"ok": True, "preset": preset, "material": mat.name if mat else None}}
+except Exception as exc:
+    stages["pbr_smart_materials"] = {{"ok": False, "preset": preset, "error": str(exc)}}
+
+cleaned_blend = os.path.join(out_dir, "cleaned_asset.blend")
+cleaned_glb = os.path.join(out_dir, "cleaned_asset.glb")
+bpy.ops.wm.save_as_mainfile(filepath=cleaned_blend)
+bpy.ops.object.select_all(action="DESELECT")
+hero.select_set(True)
+bpy.context.view_layer.objects.active = hero
+bpy.ops.export_scene.gltf(
+    filepath=cleaned_glb,
+    export_format="GLB",
+    use_selection=True,
+    export_apply=True,
+    export_materials="EXPORT",
+)
+
+tris_after = sum(max(0, len(p.vertices) - 2) for p in hero.data.polygons)
+verts_after = len(hero.data.vertices)
+report = {{
+    "ok": True,
+    "pipeline": ["mesh_sanitize", chosen_retopo, "uv_autoseam", "pbr_smart_materials"],
+    "tris_before": int(tris_before),
+    "verts_before": int(verts_before),
+    "tris_after": int(tris_after),
+    "verts_after": int(verts_after),
+    "stages": stages,
+    "cleaned_blend": os.path.basename(cleaned_blend),
+    "cleaned_glb": os.path.basename(cleaned_glb),
+}}
+with open(os.path.join(out_dir, "mesh_clean_report.json"), "w", encoding="utf-8") as fh:
+    json.dump(report, fh, indent=2)
+print("MESH_CLEAN_OK", json.dumps(report))
+'''
+
+
+def ingest_mesh_gen_result(
+    result_zip: str,
+    out_dir: str,
+    auto_clean: bool = True,
+    *,
+    expected_job_id: str | None = None,
+    retopo_mode: str = "auto",
+    target_tris: int | None = None,
+    preset: str = "anodized_gunmetal",
+    blender_bin: str | None = None,
+) -> dict[str, Any]:
+    """Safely ingest a ``colab_mesh_gen`` result bundle and optionally run local Tier 0-1 CPU cleanup.
+
+    1. Verifies zip-slip, symlink, size, job ID, and every SHA-256 output digest via
+       ``ingest_colab_result_bundle``.
+    2. Locates the extracted raw mesh (``.glb`` / ``.gltf`` / ``.obj``).
+    3. When ``auto_clean=True`` and Blender 5.2+ is available locally, pipes the mesh through
+       ``mesh_sanitize`` -> ``retopo_organic`` / ``cad_retopo`` -> ``uv_autoseam`` ->
+       ``pbr_smart_materials`` on Tier 0-1 local CPU and writes ``cleaned_asset.blend`` +
+       ``cleaned_asset.glb``.
+    """
+    import subprocess  # noqa: PLC0415
+    import tempfile  # noqa: PLC0415
+
+    ingested = ingest_colab_result_bundle(
+        result_zip,
+        out_dir,
+        expected_job_id=expected_job_id,
+    )
+    outputs = ingested.get("outputs") or {}
+
+    # Locate raw mesh in priority order: .glb > .gltf > .obj
+    raw_mesh_path: str | None = None
+    for ext_pref in (".glb", ".gltf", ".obj"):
+        for _label, fpath in sorted(outputs.items()):
+            if fpath.lower().endswith(ext_pref) and os.path.isfile(fpath):
+                raw_mesh_path = fpath
+                break
+        if raw_mesh_path:
+            break
+
+    # Load optional mesh_gen_report.json from bundle outputs
+    gen_report: dict[str, Any] = {}
+    for label, fpath in sorted(outputs.items()):
+        if (label == "mesh_gen_report" or os.path.basename(fpath) == "mesh_gen_report.json") and os.path.isfile(fpath):
+            try:
+                with open(fpath, encoding="utf-8") as fh:
+                    parsed = json.load(fh)
+                if isinstance(parsed, dict):
+                    gen_report = parsed
+            except (OSError, json.JSONDecodeError):
+                pass
+            break
+
+    resolved_target_tris = int(target_tris or gen_report.get("target_tris") or 8000)
+    resolved_retopo = str(retopo_mode or gen_report.get("retopo_mode") or "auto")
+    resolved_preset = str(preset or gen_report.get("preset") or "anodized_gunmetal")
+
+    cleaned_blend: str | None = None
+    cleaned_glb: str | None = None
+    auto_clean_applied = False
+    clean_report: dict[str, Any] = {}
+
+    if auto_clean:
+        if raw_mesh_path is None:
+            clean_report = {"ok": False, "status": "no_raw_mesh_found"}
+        else:
+            blender_exe = _find_local_blender(blender_bin)
+            kit_dir = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
+            kit_blender = os.path.join(kit_dir, "blender")
+            kit_core = os.path.join(kit_dir, "core")
+            if not blender_exe or not os.path.isfile(blender_exe):
+                clean_report = {"ok": False, "status": "blender_not_found_skipped_auto_clean"}
+            else:
+                with tempfile.TemporaryDirectory(prefix="parallax_mesh_clean_") as tmp:
+                    runner_path = os.path.join(tmp, "_mesh_clean_runner.py")
+                    cfg_path = os.path.join(tmp, "_mesh_clean_cfg.json")
+                    with open(runner_path, "w", encoding="utf-8") as fh:
+                        fh.write(_build_mesh_clean_blender_script(kit_blender, kit_core))
+                    with open(cfg_path, "w", encoding="utf-8") as fh:
+                        json.dump(
+                            {
+                                "raw_mesh": raw_mesh_path,
+                                "out_dir": ingested["dest_dir"],
+                                "retopo_mode": resolved_retopo,
+                                "target_tris": resolved_target_tris,
+                                "preset": resolved_preset,
+                            },
+                            fh,
+                            indent=2,
+                        )
+                    proc = subprocess.run(
+                        [
+                            blender_exe,
+                            "--background",
+                            "--factory-startup",
+                            "--python",
+                            runner_path,
+                            "--",
+                            cfg_path,
+                        ],
+                        capture_output=True,
+                        text=True,
+                        check=False,
+                    )
+                    report_file = os.path.join(ingested["dest_dir"], "mesh_clean_report.json")
+                    if proc.returncode == 0 and os.path.isfile(report_file):
+                        with open(report_file, encoding="utf-8") as fh:
+                            clean_report = json.load(fh)
+                        cand_blend = os.path.join(ingested["dest_dir"], "cleaned_asset.blend")
+                        cand_glb = os.path.join(ingested["dest_dir"], "cleaned_asset.glb")
+                        if os.path.isfile(cand_blend):
+                            cleaned_blend = cand_blend
+                        if os.path.isfile(cand_glb):
+                            cleaned_glb = cand_glb
+                        auto_clean_applied = True
+                    else:
+                        clean_report = {
+                            "ok": False,
+                            "status": "blender_clean_failed",
+                            "returncode": int(proc.returncode),
+                            "stderr_tail": (proc.stderr or "")[-500:],
+                        }
+
+    return {
+        "ok": True,
+        "job_id": ingested["job_id"],
+        "task_kind": ingested.get("task_kind"),
+        "status": ingested.get("status", "ok"),
+        "mode": gen_report.get("mode"),
+        "backend": gen_report.get("resolved_backend") or gen_report.get("requested_backend"),
+        "dest_dir": ingested["dest_dir"],
+        "raw_mesh": raw_mesh_path,
+        "cleaned_blend": cleaned_blend,
+        "cleaned_glb": cleaned_glb,
+        "auto_clean_requested": bool(auto_clean),
+        "auto_clean_applied": bool(auto_clean_applied),
+        "auto_clean_report": clean_report,
+        "gen_report": gen_report,
+        "outputs": outputs,
+        "gpu_info": ingested.get("gpu_info", {}),
+        "manifest": ingested["manifest"],
     }
