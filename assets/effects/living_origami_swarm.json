@@ -29,39 +29,39 @@
  "about": "Living Origami Swarm (Uniqueness Overhaul Original #4 — 2.4s matte physical folded paper flock & burning calligraphic talisman cage, 0% Neon, ZERO ground decals, ZERO center cylinders, ZERO magic rings): 5 flat-faceted matte SmoothPlastic origami_crane_folded shells swoop in asymmetric staccato 12fps S-arcs alongside fluttering matte origami_talisman_paper slips, snap into a suspended 3D geometric calligraphic cage around the target, then singe cleanly inward along vermilion ember edges via origami_burn_edge_fb into drifting charcoal paper ash as the target recoils.",
  "palette": {
   "washi_cream": [
-   192,
    166,
-   120
+   134,
+   88
   ],
   "washi_warm": [
-   176,
-   146,
-   102
+   148,
+   114,
+   72
   ],
   "washi_vermilion": [
-   206,
-   38,
-   32
+   182,
+   24,
+   24
   ],
   "sumi_ink": [
-   24,
-   24,
-   27
+   18,
+   18,
+   24
   ],
   "ash_charcoal": [
-   52,
-   48,
-   52
+   38,
+   34,
+   40
   ],
   "singe_vermilion": [
-   232,
-   68,
-   28
+   222,
+   54,
+   24
   ],
   "paper_fill": [
-   234,
-   194,
-   130
+   224,
+   184,
+   120
   ]
  },
  "points": {
@@ -139,13 +139,13 @@
  },
  "booth": {
   "scene": "bare",
-  "stage": "duel",
+  "stage": "studio",
   "targetPos": [
    0,
    0,
    -11
   ],
-  "sky": "night",
+  "sky": "studio_dark",
   "ground": "Basalt",
   "actorAnim": "cast_thrust",
   "animTimes": [
@@ -175,16 +175,16 @@
   "viewDefs": {
    "hero": {
     "pos": [
-     10.6,
-     5.2,
-     -3.4
+     7.0,
+     4.2,
+     -5.2
     ],
     "look": [
      0.0,
-     3.2,
-     -8.0
+     3.3,
+     -10.2
     ],
-    "fov": 48
+    "fov": 45
    },
    "side": {
     "pos": [
@@ -591,7 +591,7 @@
    "shell": "origami_crane_folded",
    "smooth": false,
    "material": "SmoothPlastic",
-   "color": "washi_warm",
+   "color": "sumi_ink",
    "glow": 0.0,
    "reflectance": 0.31,
    "roughness": 0.94,
@@ -805,7 +805,7 @@
    "kind": "mesh",
    "beat": "drifting_paper_ash",
    "at": 0.44,
-   "life": 1.92,
+   "life": 1.76,
    "point": "crane_flank_e",
    "rotate": [
     -18,
@@ -815,7 +815,7 @@
    "shell": "origami_crane_folded",
    "smooth": false,
    "material": "SmoothPlastic",
-   "color": "washi_cream",
+   "color": "washi_vermilion",
    "glow": 0.0,
    "reflectance": 0.31,
    "roughness": 0.94,
@@ -1007,12 +1007,12 @@
    "lightInfluence": 0.78,
    "brightness": 0.95,
    "rotation": [
-    -35,
-    35
+    32,
+    56
    ],
    "rotSpeed": [
-    -75,
-    75
+    22,
+    58
    ],
    "groundLift": 0.5
   },
@@ -1897,8 +1897,8 @@
     "style": "Volume"
    },
    "lifetime": [
-    0.48,
-    0.68
+    0.36,
+    0.48
    ],
    "speed": [
     0.8,

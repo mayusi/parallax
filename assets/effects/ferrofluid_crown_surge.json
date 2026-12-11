@@ -1,0 +1,1869 @@
+{
+ "version": 3,
+ "tier": "simple",
+ "mode": "burst",
+ "vfx_category": "optical_refraction",
+ "scale_tier": "medium",
+ "art_style": "realistic_pbr",
+ "gameplay_role": "area_denial",
+ "duration": 2.6,
+ "hits": [
+  0.72,
+  1.34,
+  1.88
+ ],
+ "meta": {
+  "visual_read": "Mirror-polished black liquid ferrofluid pools across the glossy studio floor and surges upward into 13 razor-sharp magnetic Rosensweig chrome spikes pulsing rhythmically beneath levitating liquid-mercury micro-beads.",
+  "uniqueness_brief": {
+   "metaphor": "Magnetic Rosensweig Ferrofluid Liquid Chrome Crown",
+   "spatial_origin": "ground_up",
+   "rhythm_mode": "multi_pulse",
+   "value_strategy": "matte_physical",
+   "banned_cliches": [
+    "no_neon",
+    "no_radial_explosion",
+    "no_magic_ring",
+    "no_glow_sparks"
+   ]
+  }
+ },
+ "about": "Ferrofluid Crown Surge (Pro Studio Final Frontier #2 \u2014 2.6s liquid-chrome Rosensweig magnetic instability sculpture, 0% Neon, pure studio VFX with zero rig): glossy jet-black obsidian-mercury pools seamlessly across the floor via ferrofluid_magnetic_pool, surges into 13 razor-sharp sculpted ferrofluid_spike_crown peaks pulsing across 3 magnetic field surges with solid SmoothPlastic high-reflectance PMREM chrome and sheer Glass ferrofluid_chrome_ripple specular glaze, while dark mirror-chrome mercury beads levitate cleanly above the needle tips.",
+ "palette": {
+  "obsidian_mercury": [
+   8,
+   10,
+   16
+  ],
+  "obsidian_oil": [
+   20,
+   24,
+   34
+  ],
+  "liquid_gunmetal": [
+   44,
+   54,
+   72
+  ],
+  "steel_specular": [
+   126,
+   144,
+   170
+  ],
+  "chrome_silver": [
+   206,
+   220,
+   238
+  ],
+  "warm_studio_rim": [
+   255,
+   234,
+   206
+  ],
+  "cool_magnetic_blue": [
+   146,
+   194,
+   255
+  ]
+ },
+ "points": {
+  "pool_center": [
+   0.0,
+   0.0,
+   0.0
+  ],
+  "pool_meniscus": [
+   0.0,
+   0.05,
+   0.0
+  ],
+  "pool_sheen": [
+   0.0,
+   0.1,
+   0.0
+  ],
+  "crown_base": [
+   0.0,
+   0.02,
+   0.0
+  ],
+  "bead_levitation_zone": [
+   0.0,
+   2.7,
+   0.0
+  ],
+  "bead_apex_anchor": [
+   0.0,
+   4.3,
+   0.0
+  ],
+  "apex_droplet_center": [
+   0.0,
+   5.15,
+   0.0
+  ],
+  "apex_droplet_east": [
+   1.45,
+   3.65,
+   0.95
+  ],
+  "apex_droplet_west": [
+   -1.42,
+   3.58,
+   -1.0
+  ],
+  "flux_west_rim": [
+   -3.6,
+   0.55,
+   -0.4
+  ],
+  "flux_east_rim": [
+   3.6,
+   0.55,
+   0.4
+  ],
+  "flux_north_rim": [
+   -0.4,
+   0.55,
+   -3.6
+  ],
+  "flux_south_rim": [
+   0.4,
+   0.55,
+   3.6
+  ],
+  "studio_rim_light_pos": [
+   -3.8,
+   4.6,
+   -3.2
+  ],
+  "studio_key_light_pos": [
+   4.0,
+   4.4,
+   3.4
+  ]
+ },
+ "booth": {
+  "stage": "studio",
+  "sky": "studio_dark",
+  "scene": "bare",
+  "hideMarkers": true,
+  "views": [
+   "hero",
+   "side",
+   "front",
+   "top"
+  ],
+  "motion": {
+   "actor": false,
+   "weapon": false
+  },
+  "viewDefs": {
+   "hero": {
+    "pos": [
+     8.2,
+     3.9,
+     8.2
+    ],
+    "look": [
+     0.0,
+     2.1,
+     0.0
+    ],
+    "fov": 42
+   },
+   "side": {
+    "pos": [
+     12.4,
+     3.4,
+     0.0
+    ],
+    "look": [
+     0.0,
+     2.0,
+     0.0
+    ],
+    "fov": 42
+   },
+   "front": {
+    "pos": [
+     0.0,
+     3.4,
+     12.4
+    ],
+    "look": [
+     0.0,
+     2.0,
+     0.0
+    ],
+    "fov": 42
+   },
+   "top": {
+    "pos": [
+     0.0,
+     14.0,
+     2.0
+    ],
+    "look": [
+     0.0,
+     0.6,
+     0.0
+    ],
+    "fov": 42
+   }
+  }
+ },
+ "layers": [
+  {
+   "kind": "sound",
+   "name": "sfx_magnetic_hum_init",
+   "at": 0.06,
+   "life": 1.15,
+   "sound": "infinite_spin_hum",
+   "volume": 0.72,
+   "pitch": 0.72
+  },
+  {
+   "kind": "sound",
+   "name": "sfx_rosensweig_pulse_1",
+   "at": 0.68,
+   "life": 0.75,
+   "sound": "golden_ratio_lock",
+   "volume": 0.85,
+   "pitch": 0.9
+  },
+  {
+   "kind": "sound",
+   "name": "sfx_rosensweig_climax_2",
+   "at": 1.32,
+   "life": 0.95,
+   "sound": "light_curtain_part",
+   "volume": 0.92,
+   "pitch": 1.08
+  },
+  {
+   "kind": "decal",
+   "name": "b1_ferrofluid_pool_decal",
+   "at": 0.05,
+   "life": 2.48,
+   "point": "pool_center",
+   "texture": "ferrofluid_magnetic_pool",
+   "wrap": true,
+   "size": [
+    [
+     0.0,
+     1.8
+    ],
+    [
+     0.12,
+     6.0
+    ],
+    [
+     0.26,
+     8.8
+    ],
+    [
+     0.52,
+     9.6
+    ],
+    [
+     0.76,
+     8.8
+    ],
+    [
+     0.9,
+     5.2
+    ],
+    [
+     1.0,
+     1.4
+    ]
+   ],
+   "color": [
+    [
+     0.0,
+     "obsidian_mercury"
+    ],
+    [
+     0.3,
+     "obsidian_oil"
+    ],
+    [
+     0.52,
+     "liquid_gunmetal"
+    ],
+    [
+     0.78,
+     "obsidian_oil"
+    ],
+    [
+     1.0,
+     "obsidian_mercury"
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.9
+    ],
+    [
+     0.09,
+     0.02
+    ],
+    [
+     0.82,
+     0.06
+    ],
+    [
+     0.94,
+     0.56
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ]
+  },
+  {
+   "kind": "mesh",
+   "name": "b1_pool_chrome_meniscus",
+   "at": 0.06,
+   "life": 2.44,
+   "point": "pool_meniscus",
+   "shell": "ground_crack_disc",
+   "shape": "disc",
+   "material": "SmoothPlastic",
+   "reflectance": 0.85,
+   "roughness": 0.16,
+   "smooth": true,
+   "surface": 1,
+   "texture": "ferrofluid_magnetic_pool",
+   "edgeFade": 0.14,
+   "spin": [
+    0,
+    8,
+    0
+   ],
+   "scale": [
+    [
+     0.0,
+     [
+      1.8,
+      0.1,
+      1.8
+     ]
+    ],
+    [
+     0.14,
+     [
+      6.2,
+      0.14,
+      6.2
+     ]
+    ],
+    [
+     0.3,
+     [
+      8.6,
+      0.18,
+      8.6
+     ]
+    ],
+    [
+     0.54,
+     [
+      9.2,
+      0.2,
+      9.2
+     ]
+    ],
+    [
+     0.78,
+     [
+      8.4,
+      0.16,
+      8.4
+     ]
+    ],
+    [
+     0.92,
+     [
+      4.2,
+      0.12,
+      4.2
+     ]
+    ],
+    [
+     1.0,
+     [
+      1.4,
+      0.06,
+      1.4
+     ]
+    ]
+   ],
+   "color": [
+    [
+     0.0,
+     "obsidian_mercury"
+    ],
+    [
+     0.3,
+     "obsidian_oil"
+    ],
+    [
+     0.52,
+     "liquid_gunmetal"
+    ],
+    [
+     0.76,
+     "obsidian_oil"
+    ],
+    [
+     1.0,
+     "obsidian_mercury"
+    ]
+   ],
+   "glow": 0.0,
+   "transparency": [
+    [
+     0.0,
+     0.94
+    ],
+    [
+     0.1,
+     0.06
+    ],
+    [
+     0.82,
+     0.1
+    ],
+    [
+     0.95,
+     0.66
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ]
+  },
+  {
+   "kind": "mesh",
+   "name": "b1_pool_ripple_sheen",
+   "at": 0.1,
+   "life": 2.38,
+   "point": "pool_sheen",
+   "shell": "ground_crack_disc",
+   "shape": "disc",
+   "material": "Glass",
+   "reflectance": 0.85,
+   "roughness": 0.06,
+   "smooth": true,
+   "surface": 1,
+   "texture": "ferrofluid_chrome_ripple",
+   "uvScroll": [
+    0.28,
+    0.22
+   ],
+   "edgeFade": 0.42,
+   "spin": [
+    0,
+    -14,
+    0
+   ],
+   "scale": [
+    [
+     0.0,
+     [
+      1.6,
+      0.08,
+      1.6
+     ]
+    ],
+    [
+     0.24,
+     [
+      5.0,
+      0.12,
+      5.0
+     ]
+    ],
+    [
+     0.52,
+     [
+      5.8,
+      0.14,
+      5.8
+     ]
+    ],
+    [
+     0.78,
+     [
+      5.2,
+      0.12,
+      5.2
+     ]
+    ],
+    [
+     1.0,
+     [
+      1.4,
+      0.06,
+      1.4
+     ]
+    ]
+   ],
+   "color": [
+    [
+     0.0,
+     "liquid_gunmetal"
+    ],
+    [
+     0.35,
+     "steel_specular"
+    ],
+    [
+     0.6,
+     "cool_magnetic_blue"
+    ],
+    [
+     0.85,
+     "steel_specular"
+    ],
+    [
+     1.0,
+     "obsidian_oil"
+    ]
+   ],
+   "glow": 0.02,
+   "transparency": [
+    [
+     0.0,
+     0.96
+    ],
+    [
+     0.14,
+     0.66
+    ],
+    [
+     0.52,
+     0.6
+    ],
+    [
+     0.84,
+     0.7
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ]
+  },
+  {
+   "kind": "mesh",
+   "name": "b2_ferrofluid_crown_obsidian",
+   "at": 0.22,
+   "life": 2.2,
+   "point": "crown_base",
+   "shell": "ferrofluid_spike_crown",
+   "shape": "spikes",
+   "material": "SmoothPlastic",
+   "reflectance": 0.85,
+   "roughness": 0.16,
+   "smooth": true,
+   "spin": [
+    0,
+    9,
+    0
+   ],
+   "scale": [
+    [
+     0.0,
+     [
+      1.45,
+      0.12,
+      1.45
+     ]
+    ],
+    [
+     0.12,
+     [
+      2.04,
+      1.28,
+      2.04
+     ]
+    ],
+    [
+     0.23,
+     [
+      2.26,
+      2.38,
+      2.26
+     ]
+    ],
+    [
+     0.35,
+     [
+      2.12,
+      1.54,
+      2.12
+     ]
+    ],
+    [
+     0.51,
+     [
+      2.42,
+      2.82,
+      2.42
+     ]
+    ],
+    [
+     0.65,
+     [
+      2.18,
+      1.72,
+      2.18
+     ]
+    ],
+    [
+     0.76,
+     [
+      2.32,
+      2.48,
+      2.32
+     ]
+    ],
+    [
+     0.89,
+     [
+      1.94,
+      0.88,
+      1.94
+     ]
+    ],
+    [
+     1.0,
+     [
+      1.35,
+      0.08,
+      1.35
+     ]
+    ]
+   ],
+   "color": [
+    [
+     0.0,
+     "obsidian_mercury"
+    ],
+    [
+     0.23,
+     "liquid_gunmetal"
+    ],
+    [
+     0.36,
+     "obsidian_oil"
+    ],
+    [
+     0.51,
+     "liquid_gunmetal"
+    ],
+    [
+     0.65,
+     "obsidian_oil"
+    ],
+    [
+     0.76,
+     "liquid_gunmetal"
+    ],
+    [
+     1.0,
+     "obsidian_mercury"
+    ]
+   ],
+   "glow": 0.0,
+   "transparency": [
+    [
+     0.0,
+     0.88
+    ],
+    [
+     0.07,
+     0.0
+    ],
+    [
+     0.87,
+     0.0
+    ],
+    [
+     0.96,
+     0.56
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ]
+  },
+  {
+   "kind": "mesh",
+   "name": "b2_ferrofluid_crown_chrome_glaze",
+   "at": 0.25,
+   "life": 2.15,
+   "point": "crown_base",
+   "shell": "ferrofluid_spike_crown",
+   "shape": "spikes",
+   "material": "Glass",
+   "reflectance": 0.85,
+   "roughness": 0.06,
+   "smooth": true,
+   "surface": 1,
+   "texture": "ferrofluid_chrome_ripple",
+   "fresnelFade": 0.48,
+   "rootFade": 0.2,
+   "uvScroll": [
+    0.24,
+    -0.58
+   ],
+   "rotate": [
+    0,
+    2,
+    0
+   ],
+   "spin": [
+    0,
+    9,
+    0
+   ],
+   "scale": [
+    [
+     0.0,
+     [
+      1.48,
+      0.14,
+      1.48
+     ]
+    ],
+    [
+     0.12,
+     [
+      2.08,
+      1.32,
+      2.08
+     ]
+    ],
+    [
+     0.23,
+     [
+      2.31,
+      2.43,
+      2.31
+     ]
+    ],
+    [
+     0.35,
+     [
+      2.16,
+      1.58,
+      2.16
+     ]
+    ],
+    [
+     0.51,
+     [
+      2.47,
+      2.88,
+      2.47
+     ]
+    ],
+    [
+     0.65,
+     [
+      2.22,
+      1.76,
+      2.22
+     ]
+    ],
+    [
+     0.76,
+     [
+      2.37,
+      2.53,
+      2.37
+     ]
+    ],
+    [
+     0.89,
+     [
+      1.98,
+      0.92,
+      1.98
+     ]
+    ],
+    [
+     1.0,
+     [
+      1.38,
+      0.1,
+      1.38
+     ]
+    ]
+   ],
+   "color": [
+    [
+     0.0,
+     "steel_specular"
+    ],
+    [
+     0.24,
+     "chrome_silver"
+    ],
+    [
+     0.48,
+     "warm_studio_rim"
+    ],
+    [
+     0.66,
+     "cool_magnetic_blue"
+    ],
+    [
+     0.8,
+     "chrome_silver"
+    ],
+    [
+     1.0,
+     "liquid_gunmetal"
+    ]
+   ],
+   "glow": 0.02,
+   "transparency": [
+    [
+     0.0,
+     0.96
+    ],
+    [
+     0.12,
+     0.64
+    ],
+    [
+     0.51,
+     0.58
+    ],
+    [
+     0.76,
+     0.58
+    ],
+    [
+     0.92,
+     0.82
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ]
+  },
+  {
+   "kind": "mesh",
+   "name": "b2_ferrofluid_crown_outer_satellites",
+   "at": 0.34,
+   "life": 1.98,
+   "point": "crown_base",
+   "shell": "ferrofluid_spike_crown",
+   "shape": "spikes",
+   "material": "SmoothPlastic",
+   "reflectance": 0.85,
+   "roughness": 0.16,
+   "smooth": true,
+   "rotate": [
+    0,
+    28,
+    0
+   ],
+   "spin": [
+    0,
+    -7,
+    0
+   ],
+   "scale": [
+    [
+     0.0,
+     [
+      1.82,
+      0.08,
+      1.82
+     ]
+    ],
+    [
+     0.22,
+     [
+      2.62,
+      1.12,
+      2.62
+     ]
+    ],
+    [
+     0.36,
+     [
+      2.5,
+      0.76,
+      2.5
+     ]
+    ],
+    [
+     0.52,
+     [
+      2.82,
+      1.48,
+      2.82
+     ]
+    ],
+    [
+     0.68,
+     [
+      2.56,
+      0.86,
+      2.56
+     ]
+    ],
+    [
+     0.78,
+     [
+      2.68,
+      1.24,
+      2.68
+     ]
+    ],
+    [
+     0.92,
+     [
+      2.16,
+      0.34,
+      2.16
+     ]
+    ],
+    [
+     1.0,
+     [
+      1.62,
+      0.06,
+      1.62
+     ]
+    ]
+   ],
+   "color": [
+    [
+     0.0,
+     "obsidian_mercury"
+    ],
+    [
+     0.26,
+     "liquid_gunmetal"
+    ],
+    [
+     0.52,
+     "liquid_gunmetal"
+    ],
+    [
+     0.78,
+     "liquid_gunmetal"
+    ],
+    [
+     1.0,
+     "obsidian_mercury"
+    ]
+   ],
+   "glow": 0.0,
+   "transparency": [
+    [
+     0.0,
+     0.92
+    ],
+    [
+     0.09,
+     0.0
+    ],
+    [
+     0.85,
+     0.0
+    ],
+    [
+     0.95,
+     0.6
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ]
+  },
+  {
+   "kind": "swarm",
+   "name": "b2_levitating_mercury_beads",
+   "at": 0.44,
+   "life": 1.76,
+   "spawn": 0.5,
+   "count": 36,
+   "seed": 17,
+   "point": "bead_levitation_zone",
+   "shape": "Ball",
+   "material": "SmoothPlastic",
+   "reflectance": 0.92,
+   "roughness": 0.08,
+   "radius": 2.6,
+   "speed": [
+    1.5,
+    3.4
+   ],
+   "lifetime": [
+    0.95,
+    1.38
+   ],
+   "gravity": 0.0,
+   "drag": [
+    [
+     0.0,
+     1.8
+    ],
+    [
+     0.55,
+     2.5
+    ],
+    [
+     1.0,
+     1.4
+    ]
+   ],
+   "curl": {
+    "scale": 2.4,
+    "strength": 4.4,
+    "speed": 0.58
+   },
+   "attract": {
+    "point": "bead_apex_anchor",
+    "strength": [
+     [
+      0.0,
+      10.0
+     ],
+     [
+      0.48,
+      17.5
+     ],
+     [
+      0.8,
+      12.0
+     ],
+     [
+      1.0,
+      4.0
+     ]
+    ],
+    "swirl": [
+     [
+      0.0,
+      4.8
+     ],
+     [
+      0.5,
+      9.6
+     ],
+     [
+      1.0,
+      3.2
+     ]
+    ]
+   },
+   "floor": {
+    "y": 0.24,
+    "bounce": 0.34
+   },
+   "size": [
+    [
+     0.0,
+     0.06
+    ],
+    [
+     0.16,
+     0.2
+    ],
+    [
+     0.55,
+     0.26
+    ],
+    [
+     0.84,
+     0.16
+    ],
+    [
+     1.0,
+     0.05
+    ]
+   ],
+   "color": [
+    [
+     0.0,
+     "liquid_gunmetal"
+    ],
+    [
+     0.35,
+     "steel_specular"
+    ],
+    [
+     0.65,
+     "cool_magnetic_blue"
+    ],
+    [
+     1.0,
+     "obsidian_oil"
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.88
+    ],
+    [
+     0.1,
+     0.0
+    ],
+    [
+     0.84,
+     0.0
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ]
+  },
+  {
+   "kind": "mesh",
+   "name": "b2_apex_mercury_droplet_center",
+   "at": 0.54,
+   "life": 1.66,
+   "point": "apex_droplet_center",
+   "shape": "sphere",
+   "material": "SmoothPlastic",
+   "reflectance": 0.88,
+   "roughness": 0.12,
+   "smooth": true,
+   "spin": [
+    18,
+    42,
+    -12
+   ],
+   "move": [
+    [
+     0.0,
+     [
+      0.0,
+      -0.75,
+      0.0
+     ]
+    ],
+    [
+     0.14,
+     [
+      0.0,
+      -0.15,
+      0.0
+     ]
+    ],
+    [
+     0.3,
+     [
+      0.0,
+      -0.55,
+      0.0
+     ]
+    ],
+    [
+     0.48,
+     [
+      0.0,
+      0.56,
+      0.0
+     ]
+    ],
+    [
+     0.68,
+     [
+      0.0,
+      -0.18,
+      0.0
+     ]
+    ],
+    [
+     0.82,
+     [
+      0.0,
+      0.24,
+      0.0
+     ]
+    ],
+    [
+     1.0,
+     [
+      0.0,
+      -1.05,
+      0.0
+     ]
+    ]
+   ],
+   "scale": [
+    [
+     0.0,
+     [
+      0.14,
+      0.22,
+      0.14
+     ]
+    ],
+    [
+     0.14,
+     [
+      0.42,
+      0.5,
+      0.42
+     ]
+    ],
+    [
+     0.48,
+     [
+      0.56,
+      0.66,
+      0.56
+     ]
+    ],
+    [
+     0.82,
+     [
+      0.46,
+      0.56,
+      0.46
+     ]
+    ],
+    [
+     1.0,
+     [
+      0.12,
+      0.18,
+      0.12
+     ]
+    ]
+   ],
+   "color": [
+    [
+     0.0,
+     "obsidian_oil"
+    ],
+    [
+     0.48,
+     "steel_specular"
+    ],
+    [
+     0.82,
+     "liquid_gunmetal"
+    ],
+    [
+     1.0,
+     "obsidian_mercury"
+    ]
+   ],
+   "glow": 0.0,
+   "transparency": [
+    [
+     0.0,
+     0.92
+    ],
+    [
+     0.1,
+     0.0
+    ],
+    [
+     0.86,
+     0.0
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ]
+  },
+  {
+   "kind": "mesh",
+   "name": "b2_apex_mercury_droplet_east",
+   "at": 0.62,
+   "life": 1.5,
+   "point": "apex_droplet_east",
+   "shape": "sphere",
+   "material": "SmoothPlastic",
+   "reflectance": 0.88,
+   "roughness": 0.12,
+   "smooth": true,
+   "spin": [
+    -22,
+    36,
+    14
+   ],
+   "move": [
+    [
+     0.0,
+     [
+      0.0,
+      -0.45,
+      0.0
+     ]
+    ],
+    [
+     0.46,
+     [
+      0.18,
+      0.62,
+      0.14
+     ]
+    ],
+    [
+     0.78,
+     [
+      0.08,
+      0.3,
+      0.06
+     ]
+    ],
+    [
+     1.0,
+     [
+      -0.1,
+      -0.58,
+      -0.08
+     ]
+    ]
+   ],
+   "scale": [
+    [
+     0.0,
+     [
+      0.1,
+      0.14,
+      0.1
+     ]
+    ],
+    [
+     0.16,
+     [
+      0.34,
+      0.4,
+      0.34
+     ]
+    ],
+    [
+     0.48,
+     [
+      0.42,
+      0.48,
+      0.42
+     ]
+    ],
+    [
+     0.84,
+     [
+      0.32,
+      0.36,
+      0.32
+     ]
+    ],
+    [
+     1.0,
+     [
+      0.08,
+      0.12,
+      0.08
+     ]
+    ]
+   ],
+   "color": [
+    [
+     0.0,
+     "obsidian_oil"
+    ],
+    [
+     0.48,
+     "steel_specular"
+    ],
+    [
+     0.82,
+     "liquid_gunmetal"
+    ],
+    [
+     1.0,
+     "obsidian_mercury"
+    ]
+   ],
+   "glow": 0.0,
+   "transparency": [
+    [
+     0.0,
+     0.92
+    ],
+    [
+     0.1,
+     0.0
+    ],
+    [
+     0.86,
+     0.0
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ]
+  },
+  {
+   "kind": "mesh",
+   "name": "b2_apex_mercury_droplet_west",
+   "at": 0.66,
+   "life": 1.46,
+   "point": "apex_droplet_west",
+   "shape": "sphere",
+   "material": "SmoothPlastic",
+   "reflectance": 0.88,
+   "roughness": 0.12,
+   "smooth": true,
+   "spin": [
+    16,
+    -40,
+    20
+   ],
+   "move": [
+    [
+     0.0,
+     [
+      0.0,
+      -0.42,
+      0.0
+     ]
+    ],
+    [
+     0.46,
+     [
+      -0.16,
+      0.58,
+      -0.14
+     ]
+    ],
+    [
+     0.78,
+     [
+      -0.06,
+      0.26,
+      -0.06
+     ]
+    ],
+    [
+     1.0,
+     [
+      0.1,
+      -0.56,
+      0.08
+     ]
+    ]
+   ],
+   "scale": [
+    [
+     0.0,
+     [
+      0.1,
+      0.14,
+      0.1
+     ]
+    ],
+    [
+     0.16,
+     [
+      0.32,
+      0.38,
+      0.32
+     ]
+    ],
+    [
+     0.48,
+     [
+      0.4,
+      0.46,
+      0.4
+     ]
+    ],
+    [
+     0.84,
+     [
+      0.3,
+      0.34,
+      0.3
+     ]
+    ],
+    [
+     1.0,
+     [
+      0.08,
+      0.12,
+      0.08
+     ]
+    ]
+   ],
+   "color": [
+    [
+     0.0,
+     "obsidian_oil"
+    ],
+    [
+     0.48,
+     "steel_specular"
+    ],
+    [
+     0.82,
+     "liquid_gunmetal"
+    ],
+    [
+     1.0,
+     "obsidian_mercury"
+    ]
+   ],
+   "glow": 0.0,
+   "transparency": [
+    [
+     0.0,
+     0.92
+    ],
+    [
+     0.1,
+     0.0
+    ],
+    [
+     0.86,
+     0.0
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ]
+  },
+  {
+   "kind": "beam",
+   "name": "b3_magnetic_flux_filament_a",
+   "at": 0.86,
+   "life": 1.22,
+   "from": "flux_west_rim",
+   "to": "flux_east_rim",
+   "curve": [
+    4.2,
+    -4.2
+   ],
+   "texture": "ferrofluid_chrome_ripple",
+   "textureSpeed": 1.5,
+   "textureLength": 2.8,
+   "width": [
+    [
+     0.0,
+     0.04
+    ],
+    [
+     0.38,
+     0.14
+    ],
+    [
+     0.72,
+     0.1
+    ],
+    [
+     1.0,
+     0.03
+    ]
+   ],
+   "color": [
+    [
+     0.0,
+     "cool_magnetic_blue"
+    ],
+    [
+     0.42,
+     "chrome_silver"
+    ],
+    [
+     0.8,
+     "steel_specular"
+    ],
+    [
+     1.0,
+     "liquid_gunmetal"
+    ]
+   ],
+   "lightEmission": 0.45,
+   "transparency": [
+    [
+     0.0,
+     0.96
+    ],
+    [
+     0.24,
+     0.32
+    ],
+    [
+     0.68,
+     0.4
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ]
+  },
+  {
+   "kind": "beam",
+   "name": "b3_magnetic_flux_filament_b",
+   "at": 0.96,
+   "life": 1.12,
+   "from": "flux_north_rim",
+   "to": "flux_south_rim",
+   "curve": [
+    3.8,
+    -3.8
+   ],
+   "texture": "ferrofluid_chrome_ripple",
+   "textureSpeed": -1.7,
+   "textureLength": 2.6,
+   "width": [
+    [
+     0.0,
+     0.04
+    ],
+    [
+     0.38,
+     0.12
+    ],
+    [
+     0.74,
+     0.09
+    ],
+    [
+     1.0,
+     0.03
+    ]
+   ],
+   "color": [
+    [
+     0.0,
+     "warm_studio_rim"
+    ],
+    [
+     0.44,
+     "chrome_silver"
+    ],
+    [
+     0.8,
+     "steel_specular"
+    ],
+    [
+     1.0,
+     "liquid_gunmetal"
+    ]
+   ],
+   "lightEmission": 0.42,
+   "transparency": [
+    [
+     0.0,
+     0.96
+    ],
+    [
+     0.24,
+     0.36
+    ],
+    [
+     0.7,
+     0.44
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ]
+  },
+  {
+   "kind": "light",
+   "name": "b1_studio_cool_rim_light",
+   "at": 0.24,
+   "life": 2.18,
+   "point": "studio_rim_light_pos",
+   "color": [
+    [
+     0.0,
+     "cool_magnetic_blue"
+    ],
+    [
+     0.5,
+     "chrome_silver"
+    ],
+    [
+     1.0,
+     "cool_magnetic_blue"
+    ]
+   ],
+   "brightness": [
+    [
+     0.0,
+     0.3
+    ],
+    [
+     0.24,
+     2.2
+    ],
+    [
+     0.52,
+     2.6
+    ],
+    [
+     0.82,
+     2.6
+    ],
+    [
+     0.92,
+     1.0
+    ],
+    [
+     1.0,
+     0.0
+    ]
+   ],
+   "range": 13
+  },
+  {
+   "kind": "light",
+   "name": "b2_studio_warm_key_light",
+   "at": 0.42,
+   "life": 1.96,
+   "point": "studio_key_light_pos",
+   "color": [
+    [
+     0.0,
+     "warm_studio_rim"
+    ],
+    [
+     0.5,
+     "warm_studio_rim"
+    ],
+    [
+     1.0,
+     "chrome_silver"
+    ]
+   ],
+   "brightness": [
+    [
+     0.0,
+     0.3
+    ],
+    [
+     0.28,
+     2.0
+    ],
+    [
+     0.52,
+     2.4
+    ],
+    [
+     0.84,
+     2.4
+    ],
+    [
+     0.94,
+     0.9
+    ],
+    [
+     1.0,
+     0.0
+    ]
+   ],
+   "range": 13
+  },
+  {
+   "kind": "mesh",
+   "name": "b4_relaxation_chrome_ripple",
+   "at": 1.98,
+   "life": 0.58,
+   "point": "pool_sheen",
+   "shell": "ground_crack_disc",
+   "shape": "disc",
+   "material": "Glass",
+   "reflectance": 0.85,
+   "roughness": 0.06,
+   "smooth": true,
+   "surface": 1,
+   "texture": "ferrofluid_chrome_ripple",
+   "uvScroll": [
+    -0.35,
+    -0.35
+   ],
+   "edgeFade": 0.42,
+   "scale": [
+    [
+     0.0,
+     [
+      5.8,
+      0.12,
+      5.8
+     ]
+    ],
+    [
+     0.45,
+     [
+      3.8,
+      0.09,
+      3.8
+     ]
+    ],
+    [
+     1.0,
+     [
+      1.0,
+      0.05,
+      1.0
+     ]
+    ]
+   ],
+   "color": [
+    [
+     0.0,
+     "chrome_silver"
+    ],
+    [
+     0.5,
+     "steel_specular"
+    ],
+    [
+     1.0,
+     "obsidian_mercury"
+    ]
+   ],
+   "glow": 0.02,
+   "transparency": [
+    [
+     0.0,
+     0.92
+    ],
+    [
+     0.22,
+     0.54
+    ],
+    [
+     0.72,
+     0.72
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ]
+  }
+ ]
+}

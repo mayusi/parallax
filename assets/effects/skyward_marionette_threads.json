@@ -3,7 +3,7 @@
  "tier": "simple",
  "mode": "burst",
  "meta": {
-  "visual_read": "Razor-thin crimson-silver puppet strings drop straight down from high off-screen sky, hook the target, yank them 3 studs off the floor suspended in midair with two sharp violin-string plucks, then snap clean.",
+  "visual_read": "Razor-thin crimson-silver puppet strings drop straight down from a sculpted 3D mahogany-and-brass marionette crossbar high overhead, hooking a suspended cluster of shattered porcelain and crystal shards with two sharp violin-string plucks before snapping skyward.",
   "uniqueness_brief": {
    "metaphor": "Skyward Puppeteer Marionette Strings",
    "spatial_origin": "top_down_sky",
@@ -26,114 +26,124 @@
   0.96,
   1.36
  ],
- "about": "Skyward Marionette Threads (Uniqueness Overhaul Original #1 \u2014 Top-Down Puppet Strings, Medium 2.3s): ZERO ground decals, ZERO center shells, ZERO magic rings, ZERO radial explosions. A sinister crimson-lacquered wooden marionette cross-bar (`marionette_cross_anchor`) descends high overhead (`y=13.0`), dropping razor-thin crimson-silver violin strings (`marionette_thread_glow`) to hook the duel target and yank them 3.2 studs straight off the floor (`targetAnim: \"marionette_lift\"`). Two sharp harmonic string plucks (`0.96s`, `1.36s`) jerk the suspended puppet with crisp wrist knot flashes before the threads snap taut and whip-recoil skyward.",
+ "about": "Skyward Marionette Threads (Pro Studio Pure-VFX Rework \u2014 22 clean layers, ZERO R6 rig, ZERO ground decals / center shells / magic rings / radial explosions): Sculpted 3D marionette_crossbar_3d with antique-brass trim & tilted metallic tension rings lowers overhead, dropping 6 taut crimson-silk & silver threads to suspend and pluck a shattered porcelain-and-crystal core twice before snapping cleanly skyward.",
  "palette": {
-  "obsidian_shadow": [
+  "obsidian_ink": [
+   16,
+   10,
+   18
+  ],
+  "mahogany_wood": [
+   76,
+   12,
+   20
+  ],
+  "crimson_lacquer": [
+   142,
    18,
-   16,
-   24
+   32
   ],
-  "oxblood_wood": [
-   92,
-   16,
-   24
-  ],
-  "crimson_thread": [
-   220,
-   38,
-   38
+  "crimson_silk": [
+   208,
+   22,
+   40
   ],
   "scarlet_pluck": [
    248,
-   86,
-   86
+   72,
+   82
+  ],
+  "antique_brass": [
+   182,
+   134,
+   52
+  ],
+  "porcelain_shadow": [
+   116,
+   102,
+   110
+  ],
+  "porcelain_ivory": [
+   188,
+   174,
+   172
+  ],
+  "porcelain_warm": [
+   214,
+   192,
+   178
   ],
   "silver_wire": [
-   226,
-   232,
-   240
-  ],
-  "porcelain_glint": [
-   252,
-   246,
-   248
+   186,
+   196,
+   212
   ]
  },
  "points": {
-  "caster_hand": [
-   0.0,
-   2.95,
-   -0.9
-  ],
   "cross_hub": [
    0.0,
-   12.2,
-   -12.0
+   8.15,
+   -4.2
   ],
-  "cross_arm_fl": [
-   -1.85,
-   12.2,
-   -10.95
+  "cross_fl": [
+   -2.65,
+   8.05,
+   -3.0500000000000003
   ],
-  "cross_arm_fr": [
-   1.85,
-   12.2,
-   -10.95
+  "cross_fr": [
+   2.65,
+   8.05,
+   -3.0500000000000003
   ],
-  "cross_arm_bl": [
-   -1.75,
-   12.2,
-   -13.05
+  "cross_bl": [
+   -2.45,
+   8.2,
+   -5.35
   ],
-  "cross_arm_br": [
-   1.75,
-   12.2,
-   -13.05
+  "cross_br": [
+   2.45,
+   8.2,
+   -5.35
   ],
-  "ground_hook_l": [
-   -1.05,
-   3.6,
-   -11.9
+  "spool_offscreen": [
+   -8.8,
+   13.5,
+   -0.8000000000000003
   ],
-  "ground_hook_r": [
-   1.05,
-   3.6,
-   -11.9
-  ],
-  "lift_wrist_l": [
-   -1.55,
-   8.4,
-   -11.55
-  ],
-  "lift_wrist_r": [
-   1.55,
-   8.3,
-   -11.55
-  ],
-  "lift_head": [
+  "core_apex": [
    0.0,
-   7.8,
-   -12.0
+   5.4,
+   -4.2
   ],
-  "lift_shoulder_l": [
-   -0.95,
-   6.8,
-   -12.05
+  "shard_fl": [
+   -1.45,
+   4.95,
+   -3.5500000000000003
   ],
-  "lift_shoulder_r": [
-   0.95,
-   6.8,
-   -12.05
+  "shard_fr": [
+   1.45,
+   4.85,
+   -3.5500000000000003
+  ],
+  "shard_bl": [
+   -1.25,
+   4.55,
+   -4.8500000000000005
+  ],
+  "shard_br": [
+   1.25,
+   4.55,
+   -4.8500000000000005
   ],
   "recoil_sky_l": [
-   -3.0,
-   16.8,
-   -10.5
+   -3.4,
+   13.2,
+   -2.6
   ],
   "recoil_sky_r": [
-   3.0,
-   16.8,
-   -10.5
+   3.4,
+   13.2,
+   -2.6
   ]
  },
  "beats": {
@@ -144,28 +154,9 @@
  },
  "booth": {
   "scene": "bare",
-  "sky": "night",
+  "stage": "studio",
+  "sky": "studio_dark",
   "ground": "Basalt",
-  "stage": "duel",
-  "targetPos": [
-   0.0,
-   0.0,
-   -12.0
-  ],
-  "actorAnim": "cast_thrust",
-  "animTimes": [
-   0.15,
-   0.45,
-   1.55,
-   2.05
-  ],
-  "targetAnim": "marionette_lift",
-  "targetAnimTimes": [
-   0.25,
-   0.7,
-   1.65,
-   2.15
-  ],
   "hideMarkers": true,
   "views": [
    "hero",
@@ -180,95 +171,69 @@
   "viewDefs": {
    "hero": {
     "pos": [
-     10.2,
-     7.8,
-     -2.2
+     6.0,
+     5.4,
+     2.2
     ],
     "look": [
      0.0,
-     8.4,
-     -11.6
+     5.4,
+     -4.2
     ],
-    "fov": 47
+    "fov": 46
    },
    "side": {
     "pos": [
-     11.2,
-     8.0,
-     -10.8
+     12.0,
+     5.4,
+     -4.2
     ],
     "look": [
      0.0,
-     8.6,
-     -11.8
+     5.2,
+     -4.2
     ],
-    "fov": 47
+    "fov": 44
    },
    "front": {
     "pos": [
-     4.8,
-     7.6,
-     -20.0
+     1.8,
+     5.4,
+     -16.4
     ],
     "look": [
      0.0,
-     8.5,
-     -11.6
+     5.2,
+     -4.2
     ],
-    "fov": 47
+    "fov": 44
    },
    "top": {
     "pos": [
-     2.8,
-     18.2,
-     -10.6
+     1.8,
+     16.5,
+     -2.8000000000000003
     ],
     "look": [
      0.0,
-     6.6,
-     -11.8
+     4.8,
+     -4.2
     ],
-    "fov": 45
+    "fov": 46
    }
   }
  },
  "layers": [
   {
-   "name": "sfx_string_pluck_1",
-   "kind": "sound",
-   "beat": "2",
-   "at": 0.92,
-   "sound": "crystal_resonance_pulse",
-   "volume": 0.78,
-   "pitch": [
-    1.32,
-    1.42
-   ],
-   "point": "lift_wrist_l"
-  },
-  {
-   "name": "sfx_string_snap_release",
-   "kind": "sound",
-   "beat": "4",
-   "at": 1.65,
-   "sound": "dimension_fold_snap",
-   "volume": 0.84,
-   "pitch": [
-    1.14,
-    1.24
-   ],
-   "point": "lift_head"
-  },
-  {
-   "name": "m1_sky_cross_anchor_wood",
+   "name": "m1_crossbar_3d_mahogany",
    "kind": "mesh",
    "beat": "1",
    "at": 0.05,
-   "life": 2.17,
+   "life": 2.18,
    "point": [
     0.0,
-    12.2,
-    -12.0
+    8.2,
+    -4.2
    ],
    "move": [
     [
@@ -291,23 +256,23 @@
      0.39,
      [
       0.0,
-      0.05,
+      0.04,
       0.0
      ]
     ],
     [
-     0.42,
+     0.43,
      [
       0.0,
-      0.65,
+      0.56,
       0.0
      ]
     ],
     [
-     0.47,
+     0.48,
      [
       0.0,
-      0.06,
+      0.04,
       0.0
      ]
     ],
@@ -315,31 +280,31 @@
      0.57,
      [
       0.0,
-      0.06,
+      0.04,
       0.0
      ]
     ],
     [
-     0.6,
+     0.61,
      [
       0.0,
-      0.68,
+      0.6,
       0.0
      ]
     ],
     [
-     0.65,
+     0.66,
      [
       0.0,
-      0.06,
+      0.04,
       0.0
      ]
     ],
     [
-     0.76,
+     0.75,
      [
       0.0,
-      0.14,
+      0.12,
       0.0
      ]
     ],
@@ -347,76 +312,79 @@
      1.0,
      [
       0.0,
-      3.2,
+      3.0,
       0.0
      ]
     ]
    ],
+   "shell": "marionette_crossbar_3d",
+   "shape": "Block",
+   "material": "SmoothPlastic",
+   "smooth": false,
+   "glow": 0.14,
+   "roughness": 0.3,
+   "reflectance": 0.36,
+   "toon": true,
+   "outline": "obsidian_ink",
+   "outlineWidth": 0.025,
    "rotate": [
-    78.0,
-    14.0,
+    8.0,
+    22.0,
+    -5.0
+   ],
+   "spin": [
+    0.0,
+    12.0,
     0.0
    ],
-   "shape": "cards",
-   "params": {
-    "count": 1,
-    "width": 1.0,
-    "height": 1.0
-   },
-   "material": "SmoothPlastic",
-   "smooth": true,
-   "glow": 0.72,
-   "roughness": 0.3,
-   "texture": "marionette_cross_anchor",
-   "surface": 1,
    "color": [
     [
      0.0,
-     "oxblood_wood"
+     "mahogany_wood"
     ],
     [
-     0.15,
-     "crimson_thread"
+     0.16,
+     "crimson_lacquer"
     ],
     [
      0.82,
-     "crimson_thread"
+     "crimson_lacquer"
     ],
     [
      1.0,
-     "oxblood_wood"
+     "mahogany_wood"
     ]
    ],
    "scale": [
     [
      0.0,
      [
-      2.6,
-      2.6,
-      1.0
+      0.8,
+      0.8,
+      0.8
      ]
     ],
     [
-     0.1,
+     0.11,
      [
-      8.6,
-      8.6,
-      1.0
+      2.25,
+      2.25,
+      2.25
      ]
     ],
     [
      0.84,
      [
-      8.6,
-      8.6,
-      1.0
+      2.25,
+      2.25,
+      2.25
      ]
     ],
     [
      1.0,
      [
-      3.4,
-      3.4,
+      1.0,
+      1.0,
       1.0
      ]
     ]
@@ -428,11 +396,11 @@
     ],
     [
      0.09,
-     0.02
+     0.0
     ],
     [
-     0.85,
-     0.08
+     0.86,
+     0.04
     ],
     [
      1.0,
@@ -441,15 +409,15 @@
    ]
   },
   {
-   "name": "m2_sky_cross_silver_rim",
+   "name": "m2_crossbar_3d_brass_trim",
    "kind": "mesh",
    "beat": "1",
-   "at": 0.05,
-   "life": 2.14,
+   "at": 0.06,
+   "life": 2.15,
    "point": [
     0.0,
-    12.26,
-    -12.0
+    8.24,
+    -4.2
    ],
    "move": [
     [
@@ -472,23 +440,23 @@
      0.39,
      [
       0.0,
-      0.05,
+      0.04,
       0.0
      ]
     ],
     [
-     0.42,
+     0.43,
      [
       0.0,
-      0.65,
+      0.56,
       0.0
      ]
     ],
     [
-     0.47,
+     0.48,
      [
       0.0,
-      0.06,
+      0.04,
       0.0
      ]
     ],
@@ -496,31 +464,31 @@
      0.57,
      [
       0.0,
-      0.06,
+      0.04,
       0.0
      ]
     ],
     [
-     0.6,
+     0.61,
      [
       0.0,
-      0.68,
+      0.6,
       0.0
      ]
     ],
     [
-     0.65,
+     0.66,
      [
       0.0,
-      0.06,
+      0.04,
       0.0
      ]
     ],
     [
-     0.76,
+     0.75,
      [
       0.0,
-      0.14,
+      0.12,
       0.0
      ]
     ],
@@ -528,57 +496,837 @@
      1.0,
      [
       0.0,
-      3.2,
+      3.0,
       0.0
      ]
     ]
    ],
+   "shell": "marionette_crossbar_3d",
+   "shape": "Block",
+   "material": "ForceField",
+   "texture": "time_mirror_glint",
+   "surface": 1,
    "rotate": [
-    78.0,
-    14.0,
+    8.0,
+    22.0,
+    -5.0
+   ],
+   "spin": [
+    0.0,
+    12.0,
     0.0
    ],
-   "shape": "cards",
-   "params": {
-    "count": 1,
-    "width": 1.0,
-    "height": 1.0
-   },
-   "material": "ForceField",
-   "texture": "marionette_cross_anchor",
-   "surface": 1,
-   "color": "porcelain_glint",
+   "color": "antique_brass",
    "scale": [
     [
      0.0,
      [
-      2.8,
-      2.8,
-      1.0
+      0.82,
+      0.82,
+      0.82
      ]
     ],
     [
-     0.1,
+     0.11,
      [
-      8.8,
-      8.8,
-      1.0
+      2.3,
+      2.3,
+      2.3
      ]
     ],
     [
      0.84,
      [
-      8.8,
-      8.8,
-      1.0
+      2.3,
+      2.3,
+      2.3
      ]
     ],
     [
      1.0,
      [
-      3.6,
-      3.6,
-      1.0
+      1.02,
+      1.02,
+      1.02
+     ]
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.92
+    ],
+    [
+     0.12,
+     0.56
+    ],
+    [
+     0.84,
+     0.62
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ]
+  },
+  {
+   "name": "m3_brass_tension_ring_upper",
+   "kind": "mesh",
+   "beat": "1",
+   "at": 0.08,
+   "life": 2.08,
+   "point": [
+    0.0,
+    6.9,
+    -4.2
+   ],
+   "move": [
+    [
+     0.0,
+     [
+      0.0,
+      2.2,
+      0.0
+     ]
+    ],
+    [
+     0.1,
+     [
+      0.0,
+      0.0,
+      0.0
+     ]
+    ],
+    [
+     0.39,
+     [
+      0.0,
+      0.04,
+      0.0
+     ]
+    ],
+    [
+     0.43,
+     [
+      0.0,
+      0.56,
+      0.0
+     ]
+    ],
+    [
+     0.48,
+     [
+      0.0,
+      0.04,
+      0.0
+     ]
+    ],
+    [
+     0.57,
+     [
+      0.0,
+      0.04,
+      0.0
+     ]
+    ],
+    [
+     0.61,
+     [
+      0.0,
+      0.6,
+      0.0
+     ]
+    ],
+    [
+     0.66,
+     [
+      0.0,
+      0.04,
+      0.0
+     ]
+    ],
+    [
+     0.75,
+     [
+      0.0,
+      0.12,
+      0.0
+     ]
+    ],
+    [
+     1.0,
+     [
+      0.0,
+      3.0,
+      0.0
+     ]
+    ]
+   ],
+   "shape": "torus",
+   "params": {
+    "radius": 1.0,
+    "tube": 0.055,
+    "radial": 12,
+    "tubular": 48
+   },
+   "material": "SmoothPlastic",
+   "roughness": 0.22,
+   "reflectance": 0.48,
+   "glow": 0.12,
+   "toon": true,
+   "outline": "obsidian_ink",
+   "outlineWidth": 0.024,
+   "rotate": [
+    16.0,
+    0.0,
+    -10.0
+   ],
+   "spin": [
+    0.0,
+    38.0,
+    12.0
+   ],
+   "color": "antique_brass",
+   "scale": [
+    [
+     0.0,
+     [
+      0.4,
+      0.4,
+      0.4
+     ]
+    ],
+    [
+     0.14,
+     [
+      2.35,
+      2.35,
+      2.35
+     ]
+    ],
+    [
+     0.82,
+     [
+      2.35,
+      2.35,
+      2.35
+     ]
+    ],
+    [
+     1.0,
+     [
+      0.6,
+      0.6,
+      0.6
+     ]
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.9
+    ],
+    [
+     0.12,
+     0.04
+    ],
+    [
+     0.84,
+     0.1
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ]
+  },
+  {
+   "name": "m4_suspended_porcelain_shards",
+   "kind": "mesh",
+   "beat": "2",
+   "at": 0.05,
+   "life": 2.18,
+   "point": [
+    0.0,
+    0.45,
+    -4.2
+   ],
+   "move": [
+    [
+     0.0,
+     [
+      0.0,
+      0.0,
+      0.0
+     ]
+    ],
+    [
+     0.11,
+     [
+      0.0,
+      0.0,
+      0.0
+     ]
+    ],
+    [
+     0.31,
+     [
+      0.0,
+      2.65,
+      0.0
+     ]
+    ],
+    [
+     0.41,
+     [
+      0.0,
+      2.7,
+      0.0
+     ]
+    ],
+    [
+     0.44,
+     [
+      0.0,
+      3.18,
+      0.0
+     ]
+    ],
+    [
+     0.49,
+     [
+      0.0,
+      2.65,
+      0.0
+     ]
+    ],
+    [
+     0.58,
+     [
+      0.0,
+      2.68,
+      0.0
+     ]
+    ],
+    [
+     0.62,
+     [
+      0.0,
+      3.22,
+      0.0
+     ]
+    ],
+    [
+     0.67,
+     [
+      0.0,
+      2.65,
+      0.0
+     ]
+    ],
+    [
+     0.74,
+     [
+      0.0,
+      2.62,
+      0.0
+     ]
+    ],
+    [
+     0.88,
+     [
+      0.0,
+      0.1,
+      0.0
+     ]
+    ],
+    [
+     1.0,
+     [
+      0.0,
+      0.0,
+      0.0
+     ]
+    ]
+   ],
+   "shell": "time_mirror_shards",
+   "shape": "Block",
+   "material": "SmoothPlastic",
+   "texture": "time_mirror_glint",
+   "surface": 1,
+   "smooth": false,
+   "roughness": 0.28,
+   "reflectance": 0.34,
+   "glow": 0.14,
+   "toon": true,
+   "outline": "obsidian_ink",
+   "outlineWidth": 0.044,
+   "rotate": [
+    4.0,
+    18.0,
+    -6.0
+   ],
+   "spin": [
+    0.0,
+    18.0,
+    0.0
+   ],
+   "color": [
+    [
+     0.0,
+     "porcelain_shadow"
+    ],
+    [
+     0.18,
+     "porcelain_ivory"
+    ],
+    [
+     0.44,
+     "porcelain_warm"
+    ],
+    [
+     0.64,
+     "porcelain_warm"
+    ],
+    [
+     0.86,
+     "porcelain_ivory"
+    ],
+    [
+     1.0,
+     "porcelain_shadow"
+    ]
+   ],
+   "scale": [
+    [
+     0.0,
+     [
+      0.58,
+      0.58,
+      0.58
+     ]
+    ],
+    [
+     0.14,
+     [
+      0.76,
+      0.78,
+      0.76
+     ]
+    ],
+    [
+     0.43,
+     [
+      0.84,
+      0.88,
+      0.84
+     ]
+    ],
+    [
+     0.62,
+     [
+      0.86,
+      0.9,
+      0.86
+     ]
+    ],
+    [
+     0.84,
+     [
+      0.74,
+      0.74,
+      0.74
+     ]
+    ],
+    [
+     1.0,
+     [
+      0.46,
+      0.46,
+      0.46
+     ]
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.75
+    ],
+    [
+     0.08,
+     0.02
+    ],
+    [
+     0.88,
+     0.08
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ]
+  },
+  {
+   "name": "m5_suspended_crystal_heart",
+   "kind": "mesh",
+   "beat": "2",
+   "at": 0.08,
+   "life": 2.12,
+   "point": [
+    0.0,
+    1.35,
+    -4.2
+   ],
+   "move": [
+    [
+     0.0,
+     [
+      0.0,
+      0.0,
+      0.0
+     ]
+    ],
+    [
+     0.11,
+     [
+      0.0,
+      0.0,
+      0.0
+     ]
+    ],
+    [
+     0.31,
+     [
+      0.0,
+      2.65,
+      0.0
+     ]
+    ],
+    [
+     0.41,
+     [
+      0.0,
+      2.7,
+      0.0
+     ]
+    ],
+    [
+     0.44,
+     [
+      0.0,
+      3.18,
+      0.0
+     ]
+    ],
+    [
+     0.49,
+     [
+      0.0,
+      2.65,
+      0.0
+     ]
+    ],
+    [
+     0.58,
+     [
+      0.0,
+      2.68,
+      0.0
+     ]
+    ],
+    [
+     0.62,
+     [
+      0.0,
+      3.22,
+      0.0
+     ]
+    ],
+    [
+     0.67,
+     [
+      0.0,
+      2.65,
+      0.0
+     ]
+    ],
+    [
+     0.74,
+     [
+      0.0,
+      2.62,
+      0.0
+     ]
+    ],
+    [
+     0.88,
+     [
+      0.0,
+      0.1,
+      0.0
+     ]
+    ],
+    [
+     1.0,
+     [
+      0.0,
+      0.0,
+      0.0
+     ]
+    ]
+   ],
+   "shell": "glacial_crystal_cluster",
+   "shape": "Block",
+   "material": "Glass",
+   "roughness": 0.14,
+   "glow": 0.18,
+   "rotate": [
+    -6.0,
+    -14.0,
+    8.0
+   ],
+   "spin": [
+    0.0,
+    -24.0,
+    0.0
+   ],
+   "color": [
+    [
+     0.0,
+     "mahogany_wood"
+    ],
+    [
+     0.4,
+     "crimson_lacquer"
+    ],
+    [
+     0.68,
+     "crimson_silk"
+    ],
+    [
+     1.0,
+     "mahogany_wood"
+    ]
+   ],
+   "scale": [
+    [
+     0.0,
+     [
+      0.48,
+      0.58,
+      0.48
+     ]
+    ],
+    [
+     0.24,
+     [
+      0.88,
+      1.12,
+      0.88
+     ]
+    ],
+    [
+     0.74,
+     [
+      0.92,
+      1.16,
+      0.92
+     ]
+    ],
+    [
+     1.0,
+     [
+      0.38,
+      0.48,
+      0.38
+     ]
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.85
+    ],
+    [
+     0.12,
+     0.08
+    ],
+    [
+     0.84,
+     0.14
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ]
+  },
+  {
+   "name": "m6_brass_tension_ring_core",
+   "kind": "mesh",
+   "beat": "2",
+   "at": 0.18,
+   "life": 1.88,
+   "point": [
+    0.0,
+    1.95,
+    -4.2
+   ],
+   "move": [
+    [
+     0.0,
+     [
+      0.0,
+      0.0,
+      0.0
+     ]
+    ],
+    [
+     0.11,
+     [
+      0.0,
+      0.0,
+      0.0
+     ]
+    ],
+    [
+     0.31,
+     [
+      0.0,
+      2.65,
+      0.0
+     ]
+    ],
+    [
+     0.41,
+     [
+      0.0,
+      2.7,
+      0.0
+     ]
+    ],
+    [
+     0.44,
+     [
+      0.0,
+      3.18,
+      0.0
+     ]
+    ],
+    [
+     0.49,
+     [
+      0.0,
+      2.65,
+      0.0
+     ]
+    ],
+    [
+     0.58,
+     [
+      0.0,
+      2.68,
+      0.0
+     ]
+    ],
+    [
+     0.62,
+     [
+      0.0,
+      3.22,
+      0.0
+     ]
+    ],
+    [
+     0.67,
+     [
+      0.0,
+      2.65,
+      0.0
+     ]
+    ],
+    [
+     0.74,
+     [
+      0.0,
+      2.62,
+      0.0
+     ]
+    ],
+    [
+     0.88,
+     [
+      0.0,
+      0.1,
+      0.0
+     ]
+    ],
+    [
+     1.0,
+     [
+      0.0,
+      0.0,
+      0.0
+     ]
+    ]
+   ],
+   "shape": "torus",
+   "params": {
+    "radius": 1.0,
+    "tube": 0.048,
+    "radial": 12,
+    "tubular": 48
+   },
+   "material": "SmoothPlastic",
+   "roughness": 0.2,
+   "reflectance": 0.5,
+   "glow": 0.14,
+   "toon": true,
+   "outline": "obsidian_ink",
+   "outlineWidth": 0.024,
+   "rotate": [
+    -22.0,
+    28.0,
+    14.0
+   ],
+   "spin": [
+    8.0,
+    -48.0,
+    0.0
+   ],
+   "color": "antique_brass",
+   "scale": [
+    [
+     0.0,
+     [
+      0.8,
+      0.8,
+      0.8
+     ]
+    ],
+    [
+     0.18,
+     [
+      1.85,
+      1.85,
+      1.85
+     ]
+    ],
+    [
+     0.78,
+     [
+      1.78,
+      1.78,
+      1.78
+     ]
+    ],
+    [
+     1.0,
+     [
+      2.25,
+      2.25,
+      2.25
      ]
     ]
    ],
@@ -588,12 +1336,12 @@
      0.88
     ],
     [
-     0.12,
-     0.12
+     0.14,
+     0.04
     ],
     [
-     0.84,
-     0.18
+     0.82,
+     0.12
     ],
     [
      1.0,
@@ -602,21 +1350,25 @@
    ]
   },
   {
-   "name": "b1_drop_hook_left",
+   "name": "s1_thread_fl",
    "kind": "beam",
-   "beat": "1",
-   "at": 0.06,
-   "life": 0.56,
-   "from": "cross_arm_fl",
-   "to": "ground_hook_l",
+   "beat": "2",
+   "at": 0.1,
+   "life": 1.56,
+   "from": "cross_fl",
+   "to": "shard_fl",
    "width": [
     [
      0.0,
+     1.92
+    ],
+    [
+     0.16,
      2.4
     ],
     [
-     0.75,
-     2.2
+     0.92,
+     2.4
     ],
     [
      1.0,
@@ -625,45 +1377,49 @@
    ],
    "grow": 0.18,
    "texture": "marionette_thread_glow",
-   "textureSpeed": -3.2,
-   "color": "crimson_thread",
+   "textureSpeed": 1.6,
+   "color": "crimson_silk",
    "fade": [
     [
      0.0,
-     0.15
+     0.25
     ],
     [
-     0.22,
-     0.02
+     0.12,
+     0.0
     ],
     [
-     0.7,
-     0.18
+     0.93,
+     0.04
     ],
     [
      1.0,
      1.0
     ]
    ],
-   "brightness": 1.95,
-   "lightEmission": 0.52
+   "brightness": 1.65,
+   "lightEmission": 0.12
   },
   {
-   "name": "b1_drop_hook_right",
+   "name": "s2_thread_fr",
    "kind": "beam",
-   "beat": "1",
-   "at": 0.06,
-   "life": 0.56,
-   "from": "cross_arm_fr",
-   "to": "ground_hook_r",
+   "beat": "2",
+   "at": 0.1,
+   "life": 1.56,
+   "from": "cross_fr",
+   "to": "shard_fr",
    "width": [
     [
      0.0,
+     1.92
+    ],
+    [
+     0.16,
      2.4
     ],
     [
-     0.75,
-     2.2
+     0.92,
+     2.4
     ],
     [
      1.0,
@@ -672,70 +1428,19 @@
    ],
    "grow": 0.18,
    "texture": "marionette_thread_glow",
-   "textureSpeed": -3.2,
-   "color": "crimson_thread",
-   "fade": [
-    [
-     0.0,
-     0.15
-    ],
-    [
-     0.22,
-     0.02
-    ],
-    [
-     0.7,
-     0.18
-    ],
-    [
-     1.0,
-     1.0
-    ]
-   ],
-   "brightness": 1.95,
-   "lightEmission": 0.52
-  },
-  {
-   "name": "s1_thread_left_wrist",
-   "kind": "beam",
-   "beat": "2",
-   "at": 0.24,
-   "life": 1.42,
-   "from": "cross_arm_fl",
-   "to": "lift_wrist_l",
-   "width": [
-    [
-     0.0,
-     2.2
-    ],
-    [
-     0.2,
-     2.6
-    ],
-    [
-     0.92,
-     2.6
-    ],
-    [
-     1.0,
-     0.0
-    ]
-   ],
-   "grow": 0.22,
-   "texture": "marionette_thread_glow",
    "textureSpeed": 1.6,
-   "color": "crimson_thread",
+   "color": "crimson_silk",
    "fade": [
     [
      0.0,
      0.25
     ],
     [
-     0.14,
+     0.12,
      0.0
     ],
     [
-     0.94,
+     0.93,
      0.04
     ],
     [
@@ -743,232 +1448,28 @@
      1.0
     ]
    ],
-   "brightness": 2.05,
-   "lightEmission": 0.52
+   "brightness": 1.65,
+   "lightEmission": 0.12
   },
   {
-   "name": "s2_thread_right_wrist",
+   "name": "s3_thread_bl",
    "kind": "beam",
    "beat": "2",
-   "at": 0.24,
-   "life": 1.42,
-   "from": "cross_arm_fr",
-   "to": "lift_wrist_r",
+   "at": 0.12,
+   "life": 1.54,
+   "from": "cross_bl",
+   "to": "shard_bl",
    "width": [
     [
      0.0,
-     2.2
+     1.6800000000000002
     ],
     [
-     0.2,
-     2.6
+     0.16,
+     2.1
     ],
     [
      0.92,
-     2.6
-    ],
-    [
-     1.0,
-     0.0
-    ]
-   ],
-   "grow": 0.22,
-   "texture": "marionette_thread_glow",
-   "textureSpeed": 1.6,
-   "color": "crimson_thread",
-   "fade": [
-    [
-     0.0,
-     0.25
-    ],
-    [
-     0.14,
-     0.0
-    ],
-    [
-     0.94,
-     0.04
-    ],
-    [
-     1.0,
-     1.0
-    ]
-   ],
-   "brightness": 2.05,
-   "lightEmission": 0.52
-  },
-  {
-   "name": "s3_thread_crown_head",
-   "kind": "beam",
-   "beat": "2",
-   "at": 0.22,
-   "life": 1.44,
-   "from": "cross_hub",
-   "to": "lift_head",
-   "width": [
-    [
-     0.0,
-     2.0
-    ],
-    [
-     0.2,
-     2.5
-    ],
-    [
-     0.92,
-     2.5
-    ],
-    [
-     1.0,
-     0.0
-    ]
-   ],
-   "grow": 0.2,
-   "texture": "marionette_thread_glow",
-   "textureSpeed": 1.2,
-   "color": "silver_wire",
-   "fade": [
-    [
-     0.0,
-     0.25
-    ],
-    [
-     0.14,
-     0.0
-    ],
-    [
-     0.94,
-     0.04
-    ],
-    [
-     1.0,
-     1.0
-    ]
-   ],
-   "brightness": 2.1,
-   "lightEmission": 0.55
-  },
-  {
-   "name": "s4_thread_left_shoulder",
-   "kind": "beam",
-   "beat": "2",
-   "at": 0.26,
-   "life": 1.4,
-   "from": "cross_arm_bl",
-   "to": "lift_shoulder_l",
-   "width": [
-    [
-     0.0,
-     1.8
-    ],
-    [
-     0.2,
-     2.3
-    ],
-    [
-     0.92,
-     2.3
-    ],
-    [
-     1.0,
-     0.0
-    ]
-   ],
-   "grow": 0.22,
-   "texture": "marionette_thread_glow",
-   "textureSpeed": 1.4,
-   "color": "crimson_thread",
-   "fade": [
-    [
-     0.0,
-     0.28
-    ],
-    [
-     0.14,
-     0.02
-    ],
-    [
-     0.94,
-     0.08
-    ],
-    [
-     1.0,
-     1.0
-    ]
-   ],
-   "brightness": 1.95,
-   "lightEmission": 0.48
-  },
-  {
-   "name": "s5_thread_right_shoulder",
-   "kind": "beam",
-   "beat": "2",
-   "at": 0.26,
-   "life": 1.4,
-   "from": "cross_arm_br",
-   "to": "lift_shoulder_r",
-   "width": [
-    [
-     0.0,
-     1.8
-    ],
-    [
-     0.2,
-     2.3
-    ],
-    [
-     0.92,
-     2.3
-    ],
-    [
-     1.0,
-     0.0
-    ]
-   ],
-   "grow": 0.22,
-   "texture": "marionette_thread_glow",
-   "textureSpeed": 1.4,
-   "color": "crimson_thread",
-   "fade": [
-    [
-     0.0,
-     0.28
-    ],
-    [
-     0.14,
-     0.02
-    ],
-    [
-     0.94,
-     0.08
-    ],
-    [
-     1.0,
-     1.0
-    ]
-   ],
-   "brightness": 1.95,
-   "lightEmission": 0.48
-  },
-  {
-   "name": "s6_thread_caster_lead",
-   "kind": "beam",
-   "beat": "1",
-   "at": 0.14,
-   "life": 1.52,
-   "from": "caster_hand",
-   "to": "cross_hub",
-   "width": [
-    [
-     0.0,
-     1.8
-    ],
-    [
-     0.18,
-     2.3
-    ],
-    [
-     0.9,
      2.1
     ],
     [
@@ -978,52 +1479,205 @@
    ],
    "grow": 0.18,
    "texture": "marionette_thread_glow",
-   "textureSpeed": 2.4,
-   "color": "silver_wire",
+   "textureSpeed": 1.4,
+   "color": "crimson_silk",
    "fade": [
     [
      0.0,
-     0.35
+     0.25
     ],
     [
-     0.16,
-     0.06
+     0.12,
+     0.0
     ],
     [
-     0.9,
-     0.16
+     0.93,
+     0.04
     ],
     [
      1.0,
      1.0
     ]
    ],
-   "brightness": 1.9,
-   "lightEmission": 0.52
+   "brightness": 1.65,
+   "lightEmission": 0.12
+  },
+  {
+   "name": "s4_thread_br",
+   "kind": "beam",
+   "beat": "2",
+   "at": 0.12,
+   "life": 1.54,
+   "from": "cross_br",
+   "to": "shard_br",
+   "width": [
+    [
+     0.0,
+     1.6800000000000002
+    ],
+    [
+     0.16,
+     2.1
+    ],
+    [
+     0.92,
+     2.1
+    ],
+    [
+     1.0,
+     0.0
+    ]
+   ],
+   "grow": 0.18,
+   "texture": "marionette_thread_glow",
+   "textureSpeed": 1.4,
+   "color": "crimson_silk",
+   "fade": [
+    [
+     0.0,
+     0.25
+    ],
+    [
+     0.12,
+     0.0
+    ],
+    [
+     0.93,
+     0.04
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ],
+   "brightness": 1.65,
+   "lightEmission": 0.12
+  },
+  {
+   "name": "s5_thread_center_wire",
+   "kind": "beam",
+   "beat": "2",
+   "at": 0.08,
+   "life": 1.58,
+   "from": "cross_hub",
+   "to": "core_apex",
+   "width": [
+    [
+     0.0,
+     2.0
+    ],
+    [
+     0.16,
+     2.5
+    ],
+    [
+     0.92,
+     2.5
+    ],
+    [
+     1.0,
+     0.0
+    ]
+   ],
+   "grow": 0.18,
+   "texture": "marionette_thread_glow",
+   "textureSpeed": 1.2,
+   "color": "silver_wire",
+   "fade": [
+    [
+     0.0,
+     0.25
+    ],
+    [
+     0.12,
+     0.0
+    ],
+    [
+     0.93,
+     0.04
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ],
+   "brightness": 1.65,
+   "lightEmission": 0.12
+  },
+  {
+   "name": "s6_thread_spool_lead",
+   "kind": "beam",
+   "beat": "2",
+   "at": 0.08,
+   "life": 1.62,
+   "from": "spool_offscreen",
+   "to": "cross_hub",
+   "width": [
+    [
+     0.0,
+     1.6
+    ],
+    [
+     0.16,
+     2.0
+    ],
+    [
+     0.92,
+     2.0
+    ],
+    [
+     1.0,
+     0.0
+    ]
+   ],
+   "grow": 0.18,
+   "texture": "marionette_thread_glow",
+   "textureSpeed": 2.2,
+   "color": "antique_brass",
+   "fade": [
+    [
+     0.0,
+     0.25
+    ],
+    [
+     0.12,
+     0.0
+    ],
+    [
+     0.93,
+     0.04
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ],
+   "brightness": 1.65,
+   "lightEmission": 0.12
   },
   {
    "name": "p1_pluck_harmonic_left",
    "kind": "beam",
    "beat": "2",
    "at": 0.88,
-   "life": 0.24,
-   "from": "cross_arm_fl",
-   "to": "lift_wrist_l",
+   "life": 0.26,
+   "from": "cross_fl",
+   "to": "shard_fl",
    "copies": 3,
-   "jitter": 0.24,
+   "jitter": 0.22,
    "curve": [
-    1.75,
-    -1.75
+    1.65,
+    -1.65
    ],
    "segments": 16,
    "width": [
     [
      0.0,
-     2.8
+     2.6
     ],
     [
      0.35,
-     4.2
+     4.0
     ],
     [
      1.0,
@@ -1051,117 +1705,80 @@
      1.0
     ]
    ],
-   "brightness": 2.4,
+   "brightness": 2.35,
    "lightEmission": 0.72
   },
   {
-   "name": "p1_wrist_knot_flash_left",
-   "kind": "mesh",
+   "name": "p1_tension_knot_left",
+   "kind": "sprite",
    "beat": "2",
-   "at": 0.89,
-   "life": 0.22,
-   "point": [
-    -1.55,
-    8.4,
-    -11.55
-   ],
-   "rotate": [
-    0.0,
-    24.0,
-    35.0
-   ],
-   "shape": "cards",
-   "params": {
-    "count": 2,
-    "width": 1.0,
-    "height": 1.0
+   "at": 0.9,
+   "count": 1,
+   "point": "shard_fl",
+   "texture": "sakuga_cel_sparks_fb",
+   "flipbook": {
+    "layout": "4x4",
+    "mode": "OneShot",
+    "fps": 24
    },
-   "material": "Neon",
-   "texture": "ember_spark_soft",
-   "surface": 1,
-   "edgeFade": 0.35,
-   "color": [
-    [
-     0.0,
-     "porcelain_glint"
-    ],
-    [
-     0.4,
-     "scarlet_pluck"
-    ],
-    [
-     1.0,
-     "crimson_thread"
-    ]
-   ],
-   "scale": [
-    [
-     0.0,
-     [
-      0.4,
-      0.4,
-      0.4
-     ]
-    ],
-    [
-     0.3,
-     [
-      1.8,
-      2.4,
-      1.8
-     ]
-    ],
-    [
-     1.0,
-     [
-      0.2,
-      0.3,
-      0.2
-     ]
-    ]
-   ],
-   "transparency": [
+   "lifetime": 0.26,
+   "speed": 0.0,
+   "size": [
     [
      0.0,
      0.4
     ],
     [
-     0.2,
-     0.04
+     0.28,
+     2.6
     ],
     [
-     0.75,
-     0.42
+     1.0,
+     0.2
+    ]
+   ],
+   "rotation": -14,
+   "color": "antique_brass",
+   "transparency": [
+    [
+     0.0,
+     0.08
+    ],
+    [
+     0.68,
+     0.18
     ],
     [
      1.0,
      1.0
     ]
-   ]
+   ],
+   "lightEmission": 0.52,
+   "brightness": 1.15
   },
   {
    "name": "p2_pluck_harmonic_right",
    "kind": "beam",
    "beat": "3",
    "at": 1.28,
-   "life": 0.24,
-   "from": "cross_arm_fr",
-   "to": "lift_wrist_r",
+   "life": 0.26,
+   "from": "cross_fr",
+   "to": "shard_fr",
    "copies": 3,
-   "jitter": 0.24,
+   "jitter": 0.22,
    "curve": [
-    -1.75,
-    1.75
+    -1.65,
+    1.65
    ],
    "segments": 16,
    "width": [
     [
      0.0,
-     2.8
+     2.6
     ],
     [
      0.35,
-     4.2
+     4.0
     ],
     [
      1.0,
@@ -1189,93 +1806,56 @@
      1.0
     ]
    ],
-   "brightness": 2.4,
+   "brightness": 2.35,
    "lightEmission": 0.72
   },
   {
-   "name": "p2_wrist_knot_flash_right",
-   "kind": "mesh",
+   "name": "p2_tension_knot_right",
+   "kind": "sprite",
    "beat": "3",
-   "at": 1.29,
-   "life": 0.22,
-   "point": [
-    1.55,
-    8.3,
-    -11.55
-   ],
-   "rotate": [
-    0.0,
-    -24.0,
-    -35.0
-   ],
-   "shape": "cards",
-   "params": {
-    "count": 2,
-    "width": 1.0,
-    "height": 1.0
+   "at": 1.3,
+   "count": 1,
+   "point": "shard_fr",
+   "texture": "sakuga_cel_sparks_fb",
+   "flipbook": {
+    "layout": "4x4",
+    "mode": "OneShot",
+    "fps": 24
    },
-   "material": "Neon",
-   "texture": "ember_spark_soft",
-   "surface": 1,
-   "edgeFade": 0.35,
-   "color": [
-    [
-     0.0,
-     "porcelain_glint"
-    ],
-    [
-     0.4,
-     "scarlet_pluck"
-    ],
-    [
-     1.0,
-     "crimson_thread"
-    ]
-   ],
-   "scale": [
-    [
-     0.0,
-     [
-      0.4,
-      0.4,
-      0.4
-     ]
-    ],
-    [
-     0.3,
-     [
-      1.8,
-      2.4,
-      1.8
-     ]
-    ],
-    [
-     1.0,
-     [
-      0.2,
-      0.3,
-      0.2
-     ]
-    ]
-   ],
-   "transparency": [
+   "lifetime": 0.26,
+   "speed": 0.0,
+   "size": [
     [
      0.0,
      0.4
     ],
     [
-     0.2,
-     0.04
+     0.28,
+     2.6
     ],
     [
-     0.75,
-     0.42
+     1.0,
+     0.2
+    ]
+   ],
+   "rotation": 18,
+   "color": "antique_brass",
+   "transparency": [
+    [
+     0.0,
+     0.08
+    ],
+    [
+     0.68,
+     0.18
     ],
     [
      1.0,
      1.0
     ]
-   ]
+   ],
+   "lightEmission": 0.52,
+   "brightness": 1.15
   },
   {
    "name": "r1_snap_recoil_left",
@@ -1283,7 +1863,7 @@
    "beat": "4",
    "at": 1.65,
    "life": 0.56,
-   "from": "lift_wrist_l",
+   "from": "shard_fl",
    "to": "recoil_sky_l",
    "curve": [
     2.2,
@@ -1296,8 +1876,8 @@
      2.5
     ],
     [
-     0.3,
-     2.0
+     0.32,
+     1.9
     ],
     [
      1.0,
@@ -1306,15 +1886,15 @@
    ],
    "grow": 0.16,
    "texture": "marionette_thread_glow",
-   "textureSpeed": 5.0,
-   "color": "crimson_thread",
+   "textureSpeed": 5.2,
+   "color": "crimson_silk",
    "fade": [
     [
      0.0,
      0.08
     ],
     [
-     0.45,
+     0.46,
      0.22
     ],
     [
@@ -1322,8 +1902,8 @@
      1.0
     ]
    ],
-   "brightness": 2.1,
-   "lightEmission": 0.55
+   "brightness": 2.0,
+   "lightEmission": 0.54
   },
   {
    "name": "r2_snap_recoil_right",
@@ -1331,7 +1911,7 @@
    "beat": "4",
    "at": 1.65,
    "life": 0.56,
-   "from": "lift_wrist_r",
+   "from": "shard_fr",
    "to": "recoil_sky_r",
    "curve": [
     -2.2,
@@ -1344,8 +1924,8 @@
      2.5
     ],
     [
-     0.3,
-     2.0
+     0.32,
+     1.9
     ],
     [
      1.0,
@@ -1354,7 +1934,7 @@
    ],
    "grow": 0.16,
    "texture": "marionette_thread_glow",
-   "textureSpeed": 5.0,
+   "textureSpeed": 5.2,
    "color": "silver_wire",
    "fade": [
     [
@@ -1362,7 +1942,7 @@
      0.08
     ],
     [
-     0.45,
+     0.46,
      0.22
     ],
     [
@@ -1370,208 +1950,32 @@
      1.0
     ]
    ],
-   "brightness": 2.1,
-   "lightEmission": 0.55
+   "brightness": 2.0,
+   "lightEmission": 0.54
   },
   {
-   "name": "h1_puppet_victim_highlight",
-   "kind": "highlight",
-   "beat": "2",
-   "at": 0.24,
-   "life": 1.6,
-   "target": "@victim",
-   "fill": [
-    [
-     0.0,
-     "oxblood_wood"
-    ],
-    [
-     0.45,
-     "crimson_thread"
-    ],
-    [
-     0.75,
-     "oxblood_wood"
-    ],
-    [
-     1.0,
-     "obsidian_shadow"
-    ]
-   ],
-   "outline": [
-    [
-     0.0,
-     "silver_wire"
-    ],
-    [
-     0.45,
-     "scarlet_pluck"
-    ],
-    [
-     0.7,
-     "porcelain_glint"
-    ],
-    [
-     1.0,
-     "crimson_thread"
-    ]
-   ],
-   "fillTransparency": [
-    [
-     0.0,
-     0.86
-    ],
-    [
-     0.25,
-     0.58
-    ],
-    [
-     0.8,
-     0.64
-    ],
-    [
-     1.0,
-     1.0
-    ]
-   ],
-   "outlineTransparency": [
-    [
-     0.0,
-     0.55
-    ],
-    [
-     0.14,
-     0.02
-    ],
-    [
-     0.82,
-     0.08
-    ],
-    [
-     1.0,
-     1.0
-    ]
-   ]
-  },
-  {
-   "name": "f1_snap_thread_sparks",
-   "kind": "sprite",
-   "beat": "4",
-   "at": 1.65,
-   "count": 16,
-   "point": [
-    0.0,
-    8.2,
-    -11.7
-   ],
-   "orientation": "VelocityParallel",
-   "texture": "ember_spark_soft",
-   "shape": {
-    "type": "Box",
-    "size": [
-     3.2,
-     0.9,
-     0.8
-    ]
-   },
-   "speed": [
-    4.5,
-    10.5
-   ],
-   "spread": 32,
-   "drag": 2.4,
-   "acceleration": [
-    0.0,
-    6.5,
-    0.0
-   ],
-   "lifetime": [
-    0.3,
-    0.54
-   ],
-   "size": [
-    [
-     0.0,
-     0.18
-    ],
-    [
-     0.28,
-     0.48
-    ],
-    [
-     1.0,
-     0.05
-    ]
-   ],
-   "color": [
-    [
-     0.0,
-     "porcelain_glint"
-    ],
-    [
-     0.4,
-     "scarlet_pluck"
-    ],
-    [
-     1.0,
-     "crimson_thread"
-    ]
-   ],
-   "transparency": [
-    [
-     0.0,
-     0.3
-    ],
-    [
-     0.2,
-     0.06
-    ],
-    [
-     0.78,
-     0.5
-    ],
-    [
-     1.0,
-     1.0
-    ]
-   ],
-   "lightEmission": 0.78,
-   "brightness": 1.25
-  },
-  {
-   "name": "l1_sky_marionette_spot",
+   "name": "l1_porcelain_core_rim_light",
    "kind": "light",
-   "type": "spot",
-   "angle": 54,
    "beat": "2",
-   "at": 0.14,
-   "life": 1.96,
+   "at": 0.16,
+   "life": 1.72,
    "point": [
-    0.0,
-    11.4,
-    -11.6
-   ],
-   "rotate": [
-    180.0,
-    0.0,
-    0.0
+    2.2,
+    5.4,
+    -2.4000000000000004
    ],
    "color": [
     [
      0.0,
-     "crimson_thread"
+     "crimson_silk"
     ],
     [
-     0.34,
-     "scarlet_pluck"
-    ],
-    [
-     0.72,
+     0.45,
      "scarlet_pluck"
     ],
     [
      1.0,
-     "crimson_thread"
+     "mahogany_wood"
     ]
    ],
    "range": [
@@ -1580,12 +1984,12 @@
      6
     ],
     [
-     0.24,
-     7.8
+     0.25,
+     8.2
     ],
     [
-     0.72,
-     7.8
+     0.8,
+     8.2
     ],
     [
      1.0,
@@ -1595,23 +1999,15 @@
    "brightness": [
     [
      0.0,
-     0.6
+     0.4
     ],
     [
-     0.22,
-     1.8
+     0.2,
+     2.2
     ],
     [
-     0.35,
-     2.8
-    ],
-    [
-     0.74,
-     2.8
-    ],
-    [
-     0.86,
-     1.0
+     0.82,
+     2.2
     ],
     [
      1.0,
@@ -1620,70 +2016,104 @@
    ]
   },
   {
-   "name": "l2_puppet_stage_key",
-   "kind": "light",
+   "name": "w1_studio_theatrical_iris",
+   "kind": "world",
    "beat": "2",
-   "at": 0.24,
-   "life": 1.48,
-   "point": [
-    2.2,
-    7.8,
-    -10.2
-   ],
-   "color": [
+   "at": 0.14,
+   "life": 1.88,
+   "sun": [
     [
      0.0,
-     "crimson_thread"
-    ],
-    [
-     0.25,
-     "scarlet_pluck"
-    ],
-    [
-     0.8,
-     "scarlet_pluck"
-    ],
-    [
-     1.0,
-     "crimson_thread"
-    ]
-   ],
-   "range": [
-    [
-     0.0,
-     5
+     1.0
     ],
     [
      0.2,
-     6.8
+     0.48
     ],
     [
-     0.86,
-     6.8
+     0.82,
+     0.52
     ],
     [
      1.0,
-     4
+     1.0
     ]
    ],
-   "brightness": [
+   "ambient": [
     [
      0.0,
-     0.5
+     1.0
     ],
     [
-     0.18,
-     2.2
+     0.2,
+     0.52
     ],
     [
-     0.86,
-     2.2
+     0.82,
+     0.56
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ],
+   "exposure": [
+    [
+     0.0,
+     0.0
+    ],
+    [
+     0.2,
+     -0.2
+    ],
+    [
+     0.82,
+     -0.18
     ],
     [
      1.0,
      0.0
     ]
    ]
+  },
+  {
+   "name": "v1_studio_gallery_vignette",
+   "kind": "lens",
+   "beat": "2",
+   "at": 0.14,
+   "life": 1.88,
+   "vignette": [
+    [
+     0.0,
+     0.0
+    ],
+    [
+     0.18,
+     0.38
+    ],
+    [
+     0.82,
+     0.36
+    ],
+    [
+     1.0,
+     0.0
+    ]
+   ],
+   "vignetteColor": "obsidian_ink"
+  },
+  {
+   "name": "sfx_string_pluck_snap",
+   "kind": "sound",
+   "beat": "2",
+   "at": 0.92,
+   "sound": "crystal_resonance_pulse",
+   "volume": 0.82,
+   "pitch": [
+    1.3,
+    1.42
+   ],
+   "point": "core_apex"
   }
  ]
 }

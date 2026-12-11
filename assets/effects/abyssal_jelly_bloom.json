@@ -1,0 +1,2054 @@
+{
+  "version": 3,
+  "tier": "simple",
+  "mode": "burst",
+  "name": "abyssal_jelly_bloom",
+  "about": "Final Frontier #1 Bioluminescent Deep-Sea Flora (`organic_strand`, 100% Pure-VFX Pro Studio, ZERO R6 rig, ZERO ground decals, ZERO magic rings, ZERO radial explosions, 19 focused layers): a translucent sculpted 16-lobe Glass `abyssal_jelly_bell` medusa with a deep royal-violet and electric-magenta internal nerve core and an asymmetric companion medusa pulse organically through dark abyssal space with scrolling `abyssal_biolum_veins` nerve-nets, trailing sinuous `abyssal_tentacle_ribbon` stinging filaments, drifting `abyssal_plankton_motes` deep-ocean bokeh spores, and silky pelagic floor reflections across the satin studio floor.",
+  "meta": {
+    "visual_read": "A translucent bioluminescent deep-sea jellyfish drifts asymmetrically through dark abyssal water, pulsing its veined cyan-violet bell three times while trailing luminous magenta-cyan ciliary tentacles and pelagic plankton spores over faint oceanic floor caustics.",
+    "uniqueness_brief": {
+      "metaphor": "Bioluminescent Deep-Sea Medusae & Pelagic Plankton Bloom",
+      "spatial_origin": "asymmetric_midair",
+      "rhythm_mode": "multi_pulse",
+      "value_strategy": "refractive_transparent",
+      "banned_cliches": [
+        "no_radial_explosion",
+        "no_ground_decal",
+        "no_magic_ring"
+      ]
+    }
+  },
+  "vfx_category": "organic_strand",
+  "scale_tier": "medium",
+  "art_style": "realistic_pbr",
+  "gameplay_role": "buff_aura",
+  "duration": 2.8,
+  "beats": {
+    "bell_bloom_pulse_1": 0.26,
+    "bell_propel_pulse_2": 0.98,
+    "pelagic_crest_pulse_3": 1.68,
+    "abyssal_drift_fade": 2.28
+  },
+  "booth": {
+    "scene": "bare",
+    "stage": "studio",
+    "sky": "studio_dark",
+    "ground": "Basalt",
+    "hideMarkers": true,
+    "motion": {
+      "actor": false,
+      "weapon": false
+    },
+    "views": [
+      "hero",
+      "side",
+      "front",
+      "top"
+    ],
+    "viewDefs": {
+      "hero": {
+        "pos": [
+          7.1,
+          5.1,
+          7.4
+        ],
+        "look": [
+          0.2,
+          4.9,
+          0.0
+        ],
+        "fov": 45
+      },
+      "side": {
+        "pos": [
+          10.6,
+          4.8,
+          0.0
+        ],
+        "look": [
+          0.2,
+          4.8,
+          0.0
+        ],
+        "fov": 45
+      },
+      "front": {
+        "pos": [
+          0.2,
+          4.8,
+          10.6
+        ],
+        "look": [
+          0.2,
+          4.8,
+          0.0
+        ],
+        "fov": 45
+      },
+      "top": {
+        "pos": [
+          0.2,
+          13.0,
+          2.0
+        ],
+        "look": [
+          0.2,
+          4.6,
+          0.0
+        ],
+        "fov": 46
+      }
+    }
+  },
+  "palette": {
+    "abyss_indigo": [
+      8,
+      10,
+      40
+    ],
+    "deep_violet": [
+      36,
+      12,
+      98
+    ],
+    "nerve_magenta": [
+      178,
+      20,
+      140
+    ],
+    "pelagic_teal": [
+      8,
+      134,
+      172
+    ],
+    "biolum_cyan": [
+      28,
+      206,
+      236
+    ],
+    "spore_mint": [
+      52,
+      220,
+      180
+    ]
+  },
+  "layers": [
+    {
+      "name": "hero_medusa_outer_glass_bell",
+      "kind": "mesh",
+      "shell": "abyssal_jelly_bell",
+      "material": "Glass",
+      "smooth": true,
+      "glow": 0.44,
+      "reflectance": 0.4,
+      "roughness": 0.08,
+      "texture": "abyssal_biolum_veins",
+      "surface": 1,
+      "uvScroll": [
+        0.06,
+        -0.34
+      ],
+      "fresnelFade": 0.42,
+      "tipFade": 0.14,
+      "rootFade": 0.1,
+      "point": [
+        -0.55,
+        4.3,
+        0.2
+      ],
+      "move": {
+        "from": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "to": [
+          0.18,
+          1.12,
+          -0.12
+        ],
+        "ease": "quadInOut"
+      },
+      "rotate": [
+        9,
+        0,
+        -12
+      ],
+      "spin": [
+        0,
+        20,
+        0
+      ],
+      "at": 0.04,
+      "life": 2.68,
+      "scale": [
+        [
+          0.0,
+          [
+            0.95,
+            1.12,
+            0.95
+          ]
+        ],
+        [
+          0.1,
+          [
+            1.88,
+            1.54,
+            1.88
+          ]
+        ],
+        [
+          0.22,
+          [
+            1.58,
+            1.98,
+            1.58
+          ]
+        ],
+        [
+          0.36,
+          [
+            2.06,
+            1.58,
+            2.06
+          ]
+        ],
+        [
+          0.48,
+          [
+            1.66,
+            2.1,
+            1.66
+          ]
+        ],
+        [
+          0.62,
+          [
+            2.16,
+            1.64,
+            2.16
+          ]
+        ],
+        [
+          0.74,
+          [
+            1.74,
+            2.18,
+            1.74
+          ]
+        ],
+        [
+          0.88,
+          [
+            2.06,
+            1.72,
+            2.06
+          ]
+        ],
+        [
+          1.0,
+          [
+            1.62,
+            1.44,
+            1.62
+          ]
+        ]
+      ],
+      "color": [
+        [
+          0.0,
+          "deep_violet"
+        ],
+        [
+          0.14,
+          "pelagic_teal"
+        ],
+        [
+          0.38,
+          "biolum_cyan"
+        ],
+        [
+          0.58,
+          "pelagic_teal"
+        ],
+        [
+          0.76,
+          "biolum_cyan"
+        ],
+        [
+          0.9,
+          "deep_violet"
+        ],
+        [
+          1.0,
+          "abyss_indigo"
+        ]
+      ],
+      "transparency": [
+        [
+          0.0,
+          0.94
+        ],
+        [
+          0.09,
+          0.28
+        ],
+        [
+          0.44,
+          0.24
+        ],
+        [
+          0.68,
+          0.24
+        ],
+        [
+          0.86,
+          0.52
+        ],
+        [
+          1.0,
+          1.0
+        ]
+      ],
+      "beat": "bell_bloom_pulse_1"
+    },
+    {
+      "name": "hero_medusa_inner_nerve_core",
+      "kind": "mesh",
+      "shell": "abyssal_jelly_bell",
+      "material": "SmoothPlastic",
+      "smooth": true,
+      "glow": 0.04,
+      "roughness": 0.24,
+      "texture": "abyssal_biolum_veins",
+      "surface": 1,
+      "uvScroll": [
+        -0.08,
+        -0.48
+      ],
+      "fresnelFade": 0.12,
+      "tipFade": 0.12,
+      "rootFade": 0.1,
+      "point": [
+        -0.55,
+        4.36,
+        0.2
+      ],
+      "move": {
+        "from": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "to": [
+          0.18,
+          1.12,
+          -0.12
+        ],
+        "ease": "quadInOut"
+      },
+      "rotate": [
+        9,
+        24,
+        -12
+      ],
+      "spin": [
+        0,
+        -16,
+        0
+      ],
+      "at": 0.06,
+      "life": 2.64,
+      "scale": [
+        [
+          0.0,
+          [
+            0.86,
+            1.02,
+            0.86
+          ]
+        ],
+        [
+          0.1,
+          [
+            1.68,
+            1.42,
+            1.68
+          ]
+        ],
+        [
+          0.22,
+          [
+            1.44,
+            1.78,
+            1.44
+          ]
+        ],
+        [
+          0.36,
+          [
+            1.82,
+            1.46,
+            1.82
+          ]
+        ],
+        [
+          0.48,
+          [
+            1.5,
+            1.9,
+            1.5
+          ]
+        ],
+        [
+          0.62,
+          [
+            1.9,
+            1.5,
+            1.9
+          ]
+        ],
+        [
+          0.74,
+          [
+            1.56,
+            1.94,
+            1.56
+          ]
+        ],
+        [
+          0.88,
+          [
+            1.78,
+            1.54,
+            1.78
+          ]
+        ],
+        [
+          1.0,
+          [
+            1.38,
+            1.24,
+            1.38
+          ]
+        ]
+      ],
+      "color": [
+        [
+          0.0,
+          "abyss_indigo"
+        ],
+        [
+          0.18,
+          "deep_violet"
+        ],
+        [
+          0.48,
+          "nerve_magenta"
+        ],
+        [
+          0.72,
+          "deep_violet"
+        ],
+        [
+          1.0,
+          "abyss_indigo"
+        ]
+      ],
+      "transparency": [
+        [
+          0.0,
+          0.96
+        ],
+        [
+          0.1,
+          0.04
+        ],
+        [
+          0.46,
+          0.03
+        ],
+        [
+          0.74,
+          0.04
+        ],
+        [
+          0.88,
+          0.42
+        ],
+        [
+          1.0,
+          1.0
+        ]
+      ],
+      "beat": "bell_propel_pulse_2"
+    },
+    {
+      "name": "hero_medusa_biolum_nerve_veil",
+      "kind": "mesh",
+      "shell": "abyssal_jelly_bell",
+      "material": "Glass",
+      "smooth": true,
+      "glow": 0.56,
+      "reflectance": 0.45,
+      "roughness": 0.06,
+      "texture": "abyssal_biolum_veins",
+      "surface": 1,
+      "uvScroll": [
+        0.12,
+        -0.78
+      ],
+      "fresnelFade": 0.72,
+      "tipFade": 0.24,
+      "rootFade": 0.12,
+      "point": [
+        -0.55,
+        4.3,
+        0.2
+      ],
+      "move": {
+        "from": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "to": [
+          0.18,
+          1.12,
+          -0.12
+        ],
+        "ease": "quadInOut"
+      },
+      "rotate": [
+        9,
+        0,
+        -12
+      ],
+      "spin": [
+        0,
+        20,
+        0
+      ],
+      "at": 0.22,
+      "life": 2.4,
+      "scale": [
+        [
+          0.0,
+          [
+            1.74,
+            1.92,
+            1.74
+          ]
+        ],
+        [
+          0.16,
+          [
+            2.18,
+            1.68,
+            2.18
+          ]
+        ],
+        [
+          0.34,
+          [
+            1.8,
+            2.24,
+            1.8
+          ]
+        ],
+        [
+          0.52,
+          [
+            2.3,
+            1.76,
+            2.3
+          ]
+        ],
+        [
+          0.68,
+          [
+            1.9,
+            2.34,
+            1.9
+          ]
+        ],
+        [
+          0.86,
+          [
+            2.22,
+            1.82,
+            2.22
+          ]
+        ],
+        [
+          1.0,
+          [
+            1.9,
+            1.64,
+            1.9
+          ]
+        ]
+      ],
+      "color": [
+        [
+          0.0,
+          "pelagic_teal"
+        ],
+        [
+          0.24,
+          "biolum_cyan"
+        ],
+        [
+          0.52,
+          "nerve_magenta"
+        ],
+        [
+          0.76,
+          "biolum_cyan"
+        ],
+        [
+          1.0,
+          "deep_violet"
+        ]
+      ],
+      "transparency": [
+        [
+          0.0,
+          0.96
+        ],
+        [
+          0.1,
+          0.46
+        ],
+        [
+          0.26,
+          0.72
+        ],
+        [
+          0.42,
+          0.4
+        ],
+        [
+          0.58,
+          0.68
+        ],
+        [
+          0.7,
+          0.36
+        ],
+        [
+          0.88,
+          0.7
+        ],
+        [
+          1.0,
+          1.0
+        ]
+      ],
+      "beat": "pelagic_crest_pulse_3"
+    },
+    {
+      "name": "companion_medusa_glass_bell",
+      "kind": "mesh",
+      "shell": "abyssal_jelly_bell",
+      "material": "Glass",
+      "smooth": true,
+      "glow": 0.46,
+      "reflectance": 0.38,
+      "roughness": 0.08,
+      "texture": "abyssal_biolum_veins",
+      "surface": 1,
+      "uvScroll": [
+        -0.06,
+        -0.44
+      ],
+      "fresnelFade": 0.44,
+      "tipFade": 0.16,
+      "rootFade": 0.12,
+      "point": [
+        2.45,
+        3.65,
+        -0.85
+      ],
+      "move": {
+        "from": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "to": [
+          0.22,
+          0.98,
+          -0.18
+        ],
+        "ease": "quadInOut"
+      },
+      "rotate": [
+        -8,
+        16,
+        15
+      ],
+      "spin": [
+        0,
+        -26,
+        0
+      ],
+      "at": 0.42,
+      "life": 2.24,
+      "scale": [
+        [
+          0.0,
+          [
+            0.5,
+            0.58,
+            0.5
+          ]
+        ],
+        [
+          0.14,
+          [
+            1.06,
+            0.88,
+            1.06
+          ]
+        ],
+        [
+          0.32,
+          [
+            0.88,
+            1.16,
+            0.88
+          ]
+        ],
+        [
+          0.52,
+          [
+            1.18,
+            0.94,
+            1.18
+          ]
+        ],
+        [
+          0.72,
+          [
+            0.96,
+            1.22,
+            0.96
+          ]
+        ],
+        [
+          0.88,
+          [
+            1.1,
+            0.96,
+            1.1
+          ]
+        ],
+        [
+          1.0,
+          [
+            0.84,
+            0.76,
+            0.84
+          ]
+        ]
+      ],
+      "color": [
+        [
+          0.0,
+          "deep_violet"
+        ],
+        [
+          0.24,
+          "biolum_cyan"
+        ],
+        [
+          0.56,
+          "pelagic_teal"
+        ],
+        [
+          0.82,
+          "nerve_magenta"
+        ],
+        [
+          1.0,
+          "abyss_indigo"
+        ]
+      ],
+      "transparency": [
+        [
+          0.0,
+          0.95
+        ],
+        [
+          0.12,
+          0.28
+        ],
+        [
+          0.64,
+          0.24
+        ],
+        [
+          0.86,
+          0.56
+        ],
+        [
+          1.0,
+          1.0
+        ]
+      ],
+      "beat": "bell_propel_pulse_2"
+    },
+    {
+      "name": "companion_medusa_inner_core",
+      "kind": "mesh",
+      "shell": "abyssal_jelly_bell",
+      "material": "SmoothPlastic",
+      "smooth": true,
+      "glow": 0.08,
+      "roughness": 0.24,
+      "texture": "abyssal_biolum_veins",
+      "surface": 1,
+      "uvScroll": [
+        0.07,
+        -0.48
+      ],
+      "fresnelFade": 0.16,
+      "tipFade": 0.14,
+      "rootFade": 0.12,
+      "point": [
+        2.45,
+        3.7,
+        -0.85
+      ],
+      "move": {
+        "from": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "to": [
+          0.22,
+          0.98,
+          -0.18
+        ],
+        "ease": "quadInOut"
+      },
+      "rotate": [
+        -8,
+        36,
+        15
+      ],
+      "spin": [
+        0,
+        20,
+        0
+      ],
+      "at": 0.46,
+      "life": 2.18,
+      "scale": [
+        [
+          0.0,
+          [
+            0.44,
+            0.52,
+            0.44
+          ]
+        ],
+        [
+          0.14,
+          [
+            0.92,
+            0.8,
+            0.92
+          ]
+        ],
+        [
+          0.52,
+          [
+            1.02,
+            0.86,
+            1.02
+          ]
+        ],
+        [
+          0.72,
+          [
+            0.86,
+            1.06,
+            0.86
+          ]
+        ],
+        [
+          1.0,
+          [
+            0.7,
+            0.64,
+            0.7
+          ]
+        ]
+      ],
+      "color": [
+        [
+          0.0,
+          "abyss_indigo"
+        ],
+        [
+          0.35,
+          "nerve_magenta"
+        ],
+        [
+          0.68,
+          "deep_violet"
+        ],
+        [
+          1.0,
+          "abyss_indigo"
+        ]
+      ],
+      "transparency": [
+        [
+          0.0,
+          0.96
+        ],
+        [
+          0.14,
+          0.1
+        ],
+        [
+          0.68,
+          0.1
+        ],
+        [
+          0.88,
+          0.52
+        ],
+        [
+          1.0,
+          1.0
+        ]
+      ],
+      "beat": "pelagic_crest_pulse_3"
+    },
+    {
+      "name": "hero_oral_tentacle_curtain",
+      "kind": "mesh",
+      "shape": "cards",
+      "params": {
+        "count": 3,
+        "width": 1.0,
+        "height": 1.0
+      },
+      "material": "SmoothPlastic",
+      "smooth": true,
+      "glow": 0.32,
+      "roughness": 0.24,
+      "texture": "abyssal_tentacle_ribbon",
+      "surface": 1,
+      "uvScroll": [
+        0.0,
+        -0.42
+      ],
+      "edgeFade": 0.22,
+      "tipFade": 0.24,
+      "rootFade": 0.22,
+      "point": [
+        -0.38,
+        2.35,
+        0.16
+      ],
+      "move": {
+        "from": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "to": [
+          0.18,
+          1.12,
+          -0.12
+        ],
+        "ease": "quadInOut"
+      },
+      "rotate": [
+        9,
+        0,
+        -12
+      ],
+      "spin": [
+        0,
+        14,
+        0
+      ],
+      "at": 0.12,
+      "life": 2.54,
+      "scale": [
+        [
+          0.0,
+          [
+            1.4,
+            2.2,
+            1.4
+          ]
+        ],
+        [
+          0.14,
+          [
+            2.45,
+            3.7,
+            2.45
+          ]
+        ],
+        [
+          0.44,
+          [
+            2.15,
+            4.15,
+            2.15
+          ]
+        ],
+        [
+          0.72,
+          [
+            2.55,
+            4.35,
+            2.55
+          ]
+        ],
+        [
+          1.0,
+          [
+            1.9,
+            3.4,
+            1.9
+          ]
+        ]
+      ],
+      "color": [
+        [
+          0.0,
+          "abyss_indigo"
+        ],
+        [
+          0.24,
+          "nerve_magenta"
+        ],
+        [
+          0.54,
+          "pelagic_teal"
+        ],
+        [
+          0.8,
+          "deep_violet"
+        ],
+        [
+          1.0,
+          "abyss_indigo"
+        ]
+      ],
+      "transparency": [
+        [
+          0.0,
+          0.96
+        ],
+        [
+          0.12,
+          0.2
+        ],
+        [
+          0.64,
+          0.2
+        ],
+        [
+          0.86,
+          0.58
+        ],
+        [
+          1.0,
+          1.0
+        ]
+      ],
+      "beat": "bell_bloom_pulse_1"
+    },
+    {
+      "name": "stinging_filament_core_left",
+      "kind": "beam",
+      "from": [
+        -0.88,
+        4.35,
+        0.4
+      ],
+      "to": [
+        -2.45,
+        0.85,
+        0.95
+      ],
+      "curve0": 1.45,
+      "curve1": -1.75,
+      "texture": "abyssal_tentacle_ribbon",
+      "speed": 1.1,
+      "segments": 20,
+      "faceCamera": true,
+      "at": 0.14,
+      "life": 2.48,
+      "width": [
+        [
+          0.0,
+          0.2
+        ],
+        [
+          0.18,
+          1.12
+        ],
+        [
+          0.58,
+          0.96
+        ],
+        [
+          0.86,
+          0.56
+        ],
+        [
+          1.0,
+          0.16
+        ]
+      ],
+      "color": [
+        [
+          0.0,
+          "deep_violet"
+        ],
+        [
+          0.28,
+          "nerve_magenta"
+        ],
+        [
+          0.62,
+          "pelagic_teal"
+        ],
+        [
+          1.0,
+          "abyss_indigo"
+        ]
+      ],
+      "transparency": [
+        [
+          0.0,
+          0.95
+        ],
+        [
+          0.12,
+          0.14
+        ],
+        [
+          0.7,
+          0.2
+        ],
+        [
+          0.88,
+          0.58
+        ],
+        [
+          1.0,
+          1.0
+        ]
+      ],
+      "lightEmission": 0.54,
+      "beat": "bell_bloom_pulse_1"
+    },
+    {
+      "name": "stinging_filament_core_right",
+      "kind": "beam",
+      "from": [
+        -0.05,
+        4.5,
+        -0.05
+      ],
+      "to": [
+        -0.95,
+        0.78,
+        -0.82
+      ],
+      "curve0": -1.5,
+      "curve1": 1.65,
+      "texture": "abyssal_tentacle_ribbon",
+      "speed": 1.25,
+      "segments": 20,
+      "faceCamera": true,
+      "at": 0.18,
+      "life": 2.46,
+      "width": [
+        [
+          0.0,
+          0.18
+        ],
+        [
+          0.2,
+          1.06
+        ],
+        [
+          0.62,
+          0.92
+        ],
+        [
+          0.86,
+          0.52
+        ],
+        [
+          1.0,
+          0.14
+        ]
+      ],
+      "color": [
+        [
+          0.0,
+          "pelagic_teal"
+        ],
+        [
+          0.32,
+          "biolum_cyan"
+        ],
+        [
+          0.68,
+          "nerve_magenta"
+        ],
+        [
+          1.0,
+          "deep_violet"
+        ]
+      ],
+      "transparency": [
+        [
+          0.0,
+          0.95
+        ],
+        [
+          0.12,
+          0.12
+        ],
+        [
+          0.72,
+          0.18
+        ],
+        [
+          0.88,
+          0.56
+        ],
+        [
+          1.0,
+          1.0
+        ]
+      ],
+      "lightEmission": 0.56,
+      "beat": "bell_propel_pulse_2"
+    },
+    {
+      "name": "stinging_filament_drift_wake",
+      "kind": "beam",
+      "from": [
+        -0.32,
+        4.82,
+        0.15
+      ],
+      "to": [
+        -1.88,
+        1.05,
+        -0.38
+      ],
+      "curve0": 1.95,
+      "curve1": -1.35,
+      "texture": "abyssal_tentacle_ribbon",
+      "speed": 1.35,
+      "segments": 20,
+      "faceCamera": true,
+      "at": 0.34,
+      "life": 2.34,
+      "width": [
+        [
+          0.0,
+          0.16
+        ],
+        [
+          0.2,
+          0.9
+        ],
+        [
+          0.65,
+          0.78
+        ],
+        [
+          1.0,
+          0.14
+        ]
+      ],
+      "color": [
+        [
+          0.0,
+          "nerve_magenta"
+        ],
+        [
+          0.42,
+          "pelagic_teal"
+        ],
+        [
+          0.78,
+          "deep_violet"
+        ],
+        [
+          1.0,
+          "abyss_indigo"
+        ]
+      ],
+      "transparency": [
+        [
+          0.0,
+          0.96
+        ],
+        [
+          0.14,
+          0.16
+        ],
+        [
+          0.72,
+          0.24
+        ],
+        [
+          0.9,
+          0.64
+        ],
+        [
+          1.0,
+          1.0
+        ]
+      ],
+      "lightEmission": 0.52,
+      "beat": "bell_propel_pulse_2"
+    },
+    {
+      "name": "stinging_filament_outer_arc",
+      "kind": "beam",
+      "from": [
+        0.22,
+        5.1,
+        0.02
+      ],
+      "to": [
+        -0.45,
+        1.1,
+        0.92
+      ],
+      "curve0": -1.8,
+      "curve1": 1.55,
+      "texture": "abyssal_tentacle_ribbon",
+      "speed": 1.15,
+      "segments": 20,
+      "faceCamera": true,
+      "at": 0.62,
+      "life": 2.08,
+      "width": [
+        [
+          0.0,
+          0.14
+        ],
+        [
+          0.2,
+          0.86
+        ],
+        [
+          0.66,
+          0.72
+        ],
+        [
+          1.0,
+          0.12
+        ]
+      ],
+      "color": [
+        [
+          0.0,
+          "biolum_cyan"
+        ],
+        [
+          0.45,
+          "nerve_magenta"
+        ],
+        [
+          0.82,
+          "deep_violet"
+        ],
+        [
+          1.0,
+          "abyss_indigo"
+        ]
+      ],
+      "transparency": [
+        [
+          0.0,
+          0.96
+        ],
+        [
+          0.14,
+          0.18
+        ],
+        [
+          0.7,
+          0.26
+        ],
+        [
+          0.9,
+          0.66
+        ],
+        [
+          1.0,
+          1.0
+        ]
+      ],
+      "lightEmission": 0.54,
+      "beat": "pelagic_crest_pulse_3"
+    },
+    {
+      "name": "companion_stinging_filament_a",
+      "kind": "beam",
+      "from": [
+        2.42,
+        4.15,
+        -0.82
+      ],
+      "to": [
+        1.52,
+        1.05,
+        -1.48
+      ],
+      "curve0": 1.25,
+      "curve1": -1.4,
+      "texture": "abyssal_tentacle_ribbon",
+      "speed": 1.2,
+      "segments": 18,
+      "faceCamera": true,
+      "at": 0.5,
+      "life": 2.14,
+      "width": [
+        [
+          0.0,
+          0.14
+        ],
+        [
+          0.2,
+          0.72
+        ],
+        [
+          0.68,
+          0.6
+        ],
+        [
+          1.0,
+          0.12
+        ]
+      ],
+      "color": [
+        [
+          0.0,
+          "nerve_magenta"
+        ],
+        [
+          0.45,
+          "pelagic_teal"
+        ],
+        [
+          1.0,
+          "deep_violet"
+        ]
+      ],
+      "transparency": [
+        [
+          0.0,
+          0.96
+        ],
+        [
+          0.14,
+          0.16
+        ],
+        [
+          0.72,
+          0.26
+        ],
+        [
+          1.0,
+          1.0
+        ]
+      ],
+      "lightEmission": 0.52,
+      "beat": "pelagic_crest_pulse_3"
+    },
+    {
+      "name": "companion_stinging_filament_b",
+      "kind": "beam",
+      "from": [
+        2.72,
+        4.35,
+        -0.98
+      ],
+      "to": [
+        2.32,
+        1.25,
+        -0.35
+      ],
+      "curve0": -1.15,
+      "curve1": 1.25,
+      "texture": "abyssal_tentacle_ribbon",
+      "speed": 1.05,
+      "segments": 18,
+      "faceCamera": true,
+      "at": 0.68,
+      "life": 1.98,
+      "width": [
+        [
+          0.0,
+          0.12
+        ],
+        [
+          0.2,
+          0.64
+        ],
+        [
+          0.68,
+          0.5
+        ],
+        [
+          1.0,
+          0.1
+        ]
+      ],
+      "color": [
+        [
+          0.0,
+          "pelagic_teal"
+        ],
+        [
+          0.45,
+          "spore_mint"
+        ],
+        [
+          0.8,
+          "nerve_magenta"
+        ],
+        [
+          1.0,
+          "abyss_indigo"
+        ]
+      ],
+      "transparency": [
+        [
+          0.0,
+          0.96
+        ],
+        [
+          0.16,
+          0.2
+        ],
+        [
+          0.74,
+          0.3
+        ],
+        [
+          1.0,
+          1.0
+        ]
+      ],
+      "lightEmission": 0.5,
+      "beat": "abyssal_drift_fade"
+    },
+    {
+      "name": "abyssal_plankton_spore_drift",
+      "kind": "sprite",
+      "texture": "abyssal_plankton_motes",
+      "point": [
+        0.25,
+        3.85,
+        0.0
+      ],
+      "shape": {
+        "type": "Sphere",
+        "size": [
+          9.2,
+          6.4,
+          9.2
+        ]
+      },
+      "at": 0.12,
+      "for": 1.78,
+      "lifetime": [
+        0.72,
+        0.85
+      ],
+      "rate": 6,
+      "speed": [
+        0.3,
+        0.9
+      ],
+      "spread": 180,
+      "direction": "Top",
+      "gravity": -0.22,
+      "drag": 1.8,
+      "rot": [
+        0,
+        360
+      ],
+      "rotSpeed": [
+        -24,
+        24
+      ],
+      "size": [
+        [
+          0.0,
+          0.75
+        ],
+        [
+          0.35,
+          2.05
+        ],
+        [
+          0.75,
+          1.85
+        ],
+        [
+          1.0,
+          0.6
+        ]
+      ],
+      "color": [
+        [
+          0.0,
+          "pelagic_teal"
+        ],
+        [
+          0.35,
+          "biolum_cyan"
+        ],
+        [
+          0.7,
+          "spore_mint"
+        ],
+        [
+          1.0,
+          "nerve_magenta"
+        ]
+      ],
+      "transparency": [
+        [
+          0.0,
+          0.96
+        ],
+        [
+          0.24,
+          0.38
+        ],
+        [
+          0.72,
+          0.52
+        ],
+        [
+          1.0,
+          1.0
+        ]
+      ],
+      "lightEmission": 0.62,
+      "brightness": 0.96,
+      "beat": "bell_propel_pulse_2"
+    },
+    {
+      "name": "pelagic_propulsion_wake_spores",
+      "kind": "sprite",
+      "texture": "abyssal_plankton_motes",
+      "point": [
+        -0.35,
+        3.7,
+        0.15
+      ],
+      "shape": {
+        "type": "Cylinder",
+        "size": [
+          4.8,
+          1.4,
+          4.8
+        ]
+      },
+      "at": 0.96,
+      "for": 0.96,
+      "lifetime": [
+        0.68,
+        0.82
+      ],
+      "rate": 7,
+      "speed": [
+        0.75,
+        1.85
+      ],
+      "spread": 72,
+      "direction": "Bottom",
+      "gravity": 0.25,
+      "drag": 2.2,
+      "rot": [
+        0,
+        360
+      ],
+      "rotSpeed": [
+        -32,
+        32
+      ],
+      "size": [
+        [
+          0.0,
+          0.6
+        ],
+        [
+          0.35,
+          1.65
+        ],
+        [
+          1.0,
+          0.5
+        ]
+      ],
+      "color": [
+        [
+          0.0,
+          "biolum_cyan"
+        ],
+        [
+          0.42,
+          "spore_mint"
+        ],
+        [
+          0.78,
+          "nerve_magenta"
+        ],
+        [
+          1.0,
+          "deep_violet"
+        ]
+      ],
+      "transparency": [
+        [
+          0.0,
+          0.94
+        ],
+        [
+          0.24,
+          0.36
+        ],
+        [
+          0.74,
+          0.56
+        ],
+        [
+          1.0,
+          1.0
+        ]
+      ],
+      "lightEmission": 0.58,
+      "brightness": 0.94,
+      "beat": "pelagic_crest_pulse_3"
+    },
+    {
+      "name": "abyssal_ringdown_deep_spores",
+      "kind": "sprite",
+      "texture": "abyssal_plankton_motes",
+      "point": [
+        0.3,
+        1.5,
+        -0.2
+      ],
+      "shape": {
+        "type": "Box",
+        "size": [
+          8.4,
+          1.6,
+          8.4
+        ]
+      },
+      "at": 1.66,
+      "for": 0.52,
+      "lifetime": [
+        0.46,
+        0.58
+      ],
+      "rate": 6,
+      "speed": [
+        0.22,
+        0.68
+      ],
+      "spread": 90,
+      "direction": "Top",
+      "gravity": -0.15,
+      "drag": 2.2,
+      "rot": [
+        0,
+        360
+      ],
+      "rotSpeed": [
+        -20,
+        20
+      ],
+      "size": [
+        [
+          0.0,
+          0.65
+        ],
+        [
+          0.4,
+          1.75
+        ],
+        [
+          1.0,
+          0.55
+        ]
+      ],
+      "color": [
+        [
+          0.0,
+          "pelagic_teal"
+        ],
+        [
+          0.45,
+          "nerve_magenta"
+        ],
+        [
+          1.0,
+          "deep_violet"
+        ]
+      ],
+      "transparency": [
+        [
+          0.0,
+          0.96
+        ],
+        [
+          0.3,
+          0.44
+        ],
+        [
+          0.75,
+          0.64
+        ],
+        [
+          1.0,
+          1.0
+        ]
+      ],
+      "lightEmission": 0.55,
+      "brightness": 0.9,
+      "beat": "abyssal_drift_fade"
+    },
+    {
+      "name": "biolum_canopy_pulse_light",
+      "kind": "light",
+      "point": [
+        0.05,
+        5.2,
+        0.2
+      ],
+      "at": 0.06,
+      "life": 2.66,
+      "color": [
+        [
+          0.0,
+          "deep_violet"
+        ],
+        [
+          0.24,
+          "pelagic_teal"
+        ],
+        [
+          0.52,
+          "nerve_magenta"
+        ],
+        [
+          0.74,
+          "biolum_cyan"
+        ],
+        [
+          1.0,
+          "deep_violet"
+        ]
+      ],
+      "brightness": [
+        [
+          0.0,
+          0.0
+        ],
+        [
+          0.12,
+          1.55
+        ],
+        [
+          0.26,
+          0.9
+        ],
+        [
+          0.42,
+          1.95
+        ],
+        [
+          0.56,
+          1.05
+        ],
+        [
+          0.68,
+          2.2
+        ],
+        [
+          0.86,
+          0.9
+        ],
+        [
+          1.0,
+          0.0
+        ]
+      ],
+      "range": 24,
+      "beat": "bell_propel_pulse_2"
+    },
+    {
+      "name": "pelagic_floor_caustic_bounce_light",
+      "kind": "light",
+      "point": [
+        0.2,
+        2.6,
+        -1.8
+      ],
+      "at": 0.16,
+      "life": 2.52,
+      "color": [
+        [
+          0.0,
+          "deep_violet"
+        ],
+        [
+          0.32,
+          "pelagic_teal"
+        ],
+        [
+          0.64,
+          "biolum_cyan"
+        ],
+        [
+          1.0,
+          "abyss_indigo"
+        ]
+      ],
+      "brightness": [
+        [
+          0.0,
+          0.0
+        ],
+        [
+          0.16,
+          0.85
+        ],
+        [
+          0.45,
+          1.1
+        ],
+        [
+          0.7,
+          1.2
+        ],
+        [
+          0.88,
+          0.45
+        ],
+        [
+          1.0,
+          0.0
+        ]
+      ],
+      "range": 20,
+      "beat": "pelagic_crest_pulse_3"
+    },
+    {
+      "name": "abyssal_pelagic_atmosphere_world",
+      "kind": "world",
+      "at": 0.06,
+      "life": 2.66,
+      "exposure": [
+        [
+          0.0,
+          0.0
+        ],
+        [
+          0.18,
+          -0.18
+        ],
+        [
+          0.65,
+          -0.24
+        ],
+        [
+          0.9,
+          -0.08
+        ],
+        [
+          1.0,
+          0.0
+        ]
+      ],
+      "ambient": [
+        [
+          0.0,
+          1.0
+        ],
+        [
+          0.2,
+          0.7
+        ],
+        [
+          0.7,
+          0.66
+        ],
+        [
+          1.0,
+          1.0
+        ]
+      ],
+      "fogColor": "abyss_indigo",
+      "fogAmount": [
+        [
+          0.0,
+          0.0
+        ],
+        [
+          0.22,
+          0.065
+        ],
+        [
+          0.72,
+          0.08
+        ],
+        [
+          1.0,
+          0.0
+        ]
+      ],
+      "beat": "abyssal_drift_fade"
+    },
+    {
+      "name": "sfx_abyssal_biolum_pulse",
+      "kind": "sound",
+      "at": 0.26,
+      "sound": "spectral_wind_chime",
+      "volume": 0.66,
+      "pitch": [
+        0.56,
+        0.64
+      ],
+      "point": [
+        0,
+        4.6,
+        0
+      ],
+      "beat": "bell_bloom_pulse_1"
+    }
+  ]
+}

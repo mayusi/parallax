@@ -8,21 +8,34 @@
   frame SSIM/luminance/p95/clip checks, diff strips, looping side-by-side Browser-vs-Studio GIFs, and `--calibrate`
   ACES/Bloom adjustment advice. `kit/vfx/player/player.js` runs `strictParity` by default (suppressing mesh vertex
   alpha, MeshLayer `AdditiveBlending`, and untextured-surface `TextureID` alpha).
+- **Pro Studio Presentation Mode (`--studio`, `--orbit`) & ArtStation Plate Exporter (`kit/vfx/studio_plate.py`):**
+  `kit/vfx/player/player.js` adds infinite obsidian `studio_dark` and architectural warm-grey `studio_light`
+  cycloramas, PBR satin reflective studio floors with shader-faded hairline grids (zero horizon seam), studio softbox
+  PMREM reflections, `antialias: true` on `?studio=1`, zero-rig pure-VFX capture (`?studio=1&noactor=1`), smooth
+  ease-in-out horizontal turntable camera orbit (`?orbit=<deg>`), and `booth.stage: "studio"` + `booth.sky`
+  (`night`, `day`, `overcast`, `sunset`, `studio_dark`, `studio_light`) parity-locked across `parity_spec.json`,
+  `parity_gate.py`, and `src/kit/vfx/ValidateSchema.luau`. `kit/vfx/showcase.py --studio --orbit 14` pairs with
+  `kit/vfx/studio_plate.py` to emit borderless full-bleed `960x540` `24fps` `loop=0` Hero GIFs, `2400x1350` matte
+  `#090b10` ArtStation Breakdown Plates (5 extracted palette swatches with hex codes, pure-VFX 16:9 hero panel with
+  zero overlaid badges, and `01 · ONSET` / `02 · CLIMAX` / `03 · RESOLVE` / `04 · STUDIO LIGHT` strip with captions
+  strictly below each frame), `2400x1500` portfolio gallery contact sheets, and optional `1280x720` H.264 `.mp4`.
 - **Multi-POV parity, stage arenas, fight reels & 1-command Night + Daylight showcase:** `edgeFade`, `povTilt`, and
   `groundLift` implemented identically across Three.js and Roblox Luau (`VfxStage`); cinema-clean showcase mode
-  (`?clean=1` / `booth.hideMarkers`) with `booth.stage` arenas (`clean`, `combat`, `duel`, `colossal_scale`,
-  `wall_test` concrete obstacle wall with `raycast: true` beam clamping and vertical wall-normal decals);
+  (`?clean=1` / `booth.hideMarkers`) with 6 `booth.stage` arenas (`clean`, `combat`, `duel`, `colossal_scale`,
+  `wall_test` concrete obstacle wall with `raycast: true` beam clamping and vertical wall-normal decals, `studio`);
   `lune run parallax vfx showcase <preset> --clean --skies night,day` (`kit/vfx/showcase.py` + `gif_showcase.py`)
   automating gates, strict `seq`/`fields`/`points`/`fractures` bundling, 4-POV + Daylight recording, `look_gate`,
   looping GIFs, 4-beat collages, and Night-vs-Daylight plates; plus `kit/vfx/sequence_showcase.py` for continuous
   chained multi-skill combat fight reels with post-record state-leak auditing.
-- **25 canonical degenerate-free static `VfxShells` (OBJ / GLB / binary FBX + Rojo & Open Cloud sync):**
-  `kit/vfx/shell_library.py` exports all 25 double-sided UV-`[0, 1]` combat/anime shells (`--format obj|glb|fbx|all`,
-  with `degenerate_tris == 0` enforced in `verify_registry()` so lit `Glass`/`SmoothPlastic` domes never emit `NaN`
-  pole normals), `kit/engines/roblox/vfx/manifest.py` emits Rojo 7-valid `src/vfx/VfxShells.model.json` (mounted at
-  `ReplicatedStorage.VfxShells` in `default.project.json`, with `--verify-ids` and `--strict-publish`),
-  `kit/cmd/upload.luau` discovers `build/shells/*.fbx` and auto-syncs `assets/effects/_shells.json` +
-  `VfxShells.model.json`, and `src/kit/Vfx.luau` / `kit/vfx/booth.luau` auto-bind `ReplicatedStorage.VfxShells`.
+- **47 canonical degenerate-free sculpted static `VfxShells` (OBJ / GLB / binary FBX + Rojo & Open Cloud sync):**
+  `kit/vfx/shell_library.py` exports all 47 double-sided UV-`[0, 1]` combat, environmental, and sculptural shells
+  (`--format obj|glb|fbx|all`, including `marionette_crossbar_3d`, `glitch_rift_shard`, `abyssal_jelly_bell`,
+  `ferrofluid_spike_crown`, and `cathedral_rose_window`, with `degenerate_tris == 0` enforced in `verify_registry()` so
+  lit `Glass`/`SmoothPlastic` domes never emit `NaN` pole normals), `kit/engines/roblox/vfx/manifest.py` emits Rojo
+  7-valid `src/vfx/VfxShells.model.json` (mounted at `ReplicatedStorage.VfxShells` in `default.project.json`, with
+  `--verify-ids` and `--strict-publish`), `kit/cmd/upload.luau` discovers `build/shells/*.fbx` and auto-syncs
+  `assets/effects/_shells.json` + `VfxShells.model.json`, and `src/kit/Vfx.luau` / `kit/vfx/booth.luau` auto-bind
+  `ReplicatedStorage.VfxShells`.
 - **Zero-GC runtime pooling, 4-tier LOD, `VfxImpactV2`, `VfxInteract` & `VfxSequence`:** `src/kit/VfxPool.luau` +
   `VfxShells.luau` + `VfxStage.luau` pool `Part`, `Attachment`, `ParticleEmitter`, `PointLight`, `Beam`, and per-shell
   `MeshPart` clones with rolling FPS EMA + distance LOD (`hero` 60 Hz, `mid` 30 Hz, `low` 15 Hz, `culled` 0 Hz via
@@ -32,13 +45,16 @@
   `alignNormal` decals/craters, and `groundConform` meshes/trails; `StageDebris` adds toon-outlined Yutapon cubes
   (`debris.style: "yutapon"`); and `src/kit/VfxSequence.luau` (`Vfx.playSequence` + `kit/test/spec/vfxsequence.spec.luau`)
   chains timed multi-preset combat sequences with zero leaked handles/PostStack holders and `VfxPool` reuse tracking.
-- **Creative Director v2, parity-safe `animepass.py`, `recipes.py` & 128+ multi-style textures:** `kit/vfx/director.py`
-  tracks 5 scale tiers (`micro`, `small`, `medium`, `large`, `colossal`), 5 art styles (`realistic_pbr`,
-  `anime_sakuga`, `sumi_ink`, `scifi_holo`, `avant_garde`), and 14 gameplay roles via `coverage`, `suggest`, and
-  `lint` (including `realistic_pbr` discipline checks); `kit/vfx/animepass.py` emits stepped cel/outline stylization
-  with zero banned `erode` keys; `kit/vfx/recipes.py` supplies reusable layer recipes; and `kit/vfx/style_textures.py`
-  (36 PBR/Sakuga/Flow/Sumi/Cyber/Glass textures) joins `magic_textures.py`, `archetype_textures.py`, and RTX CUDA
-  `combat_sim_textures.py` for 128+ registered textures.
+- **Creative Director v4, `craft_gate.py` v2, parity-safe `animepass.py`, `recipes.py` & 202 procedural textures:**
+  `kit/vfx/director.py` runs 30 taste & discipline rules (including Rule #30 `banned-cliche-respected`), 6-pillar
+  `review --v4` + `critique` scoring, `families` (`9/9` Clean Reset families covered), `originality` template-fatigue
+  telemetry, `concept [--seed N]` divergent non-template brief generation, and `coverage`/`suggest` across 5 scale
+  tiers, 5 art styles, and 14 gameplay roles; `kit/vfx/craft_gate.py` v2 runs 8 rendered-frame and structural checks
+  (with artistic intent awareness for `digital_glitch`/`rgb_chromatic` and `negative_space_void`); `kit/vfx/animepass.py`
+  emits stepped cel/outline stylization with zero banned `erode` keys; `kit/vfx/recipes.py` supplies restrained
+  family builders; and `shader_bake.py`, `family_bakers.py`, `expanded_bakers.py`, `original_bakers.py`,
+  `frontier_bakers.py`, `style_textures.py`, `magic_textures.py`, `archetype_textures.py`, and RTX CUDA
+  `combat_sim_textures.py` register **202 procedural textures** in `assets/effects/_textures.json`.
 - **GPU CUDA volumetric `sim_fx`, 3D water/liquid, baked physics/Geonodes caches & `look_gate`:** `kit/vfx/sim_fx.py`
   supports PyTorch CUDA (`--gpu` bridging to `gpusim.py`, proven on NVIDIA RTX GPUs) with deterministic CPU fallback,
   outputting normal maps plus 5-direction `lit_variant` flipbooks (`top`/`left`/`right`/`back`/`front`).
@@ -52,12 +68,13 @@
   `look_gate` active; `lanecheck.py --per-preset` keeps expired VFX clocks from blocking unrelated presets.
 - **Engine-neutral VFX core seam:** `kit/core/vfx/ir.py` (`schema: 1` neutral IR with zero Roblox identifiers), cleanly
   separating core VFX validation/parity/shells from Roblox target emitters in `kit/engines/roblox/vfx/`.
-- **34-preset multi-style & multi-scale VFX showcase portfolio (100% original, MIT-safe):** spans **5/5 scale tiers**,
-  **5/5 art styles**, **14/14 gameplay roles**, **18/18 layer kinds**, and **0 unused technique keys** — including
-  hybrid `pulsar_star`, the Arcane Sovereign 4-spell magic pack, Waves A/B combat packs, Wave 1 realistic/sakuga/sumi-e
-  showcase, Wave 2 stained-glass/cyber/healing/dragon/aura/120-stud colossal showcase, Wave 3 sand/cloth/soft/Blender
-  5.2 Geonodes/constellation/monsoon showcase, and Wave 4 volcanic fissure advance, celestial lance sky barrage, and
-  `wall_test` breach beam impact.
+- **62-preset multi-style, Clean Reset & Pro Studio VFX portfolio (100% original, MIT-safe):** spans **5/5 scale
+  tiers**, **5/5 art styles**, **14/14 gameplay roles**, **18/18 layer kinds**, **9/9 Clean Reset families**,
+  **88/91 proven owner methods**, and **29 distinct structural signatures** — including 9 pure-VFX Pro Studio Grade-S
+  showcases (6 radically original non-template works: `skyward_marionette_threads`, `silent_void_implosion`,
+  `reality_glitch_tear`, `acoustic_cymatic_pulse`, `stop_motion_time_fracture`, `living_origami_swarm`; plus 3 Final
+  Frontier showcases: `abyssal_jelly_bloom`, `ferrofluid_crown_surge`, `cathedral_prism_chorus`) alongside the
+  Clean Reset family showcases, hybrid `pulsar_star`, Arcane Sovereign 4-spell pack, Waves A/B and Waves 1–4.
 
 ### Changed
 - **Modular Luau & JS decomposition:** decomposed `src/kit/VfxStage.luau` and `src/kit/VfxValidate3.luau` into cohesive

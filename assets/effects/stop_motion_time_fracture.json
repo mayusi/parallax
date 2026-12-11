@@ -61,12 +61,12 @@
  "points": {
   "clock_face_pt": [
    2.45,
-   3.9,
+   4.3,
    -7.4
   ],
   "clock_face_back": [
    2.55,
-   3.9,
+   4.3,
    -7.58
   ],
   "shards_main_pt": [
@@ -132,7 +132,7 @@
   "seam_seal": 1.94
  },
  "booth": {
-  "stage": "duel",
+  "stage": "studio",
   "targetPos": [
    0.0,
    0.0,
@@ -153,7 +153,7 @@
    2.1
   ],
   "scene": "bare",
-  "sky": "night",
+  "sky": "studio_dark",
   "ground": "Basalt",
   "hideMarkers": true,
   "views": [
@@ -169,14 +169,14 @@
   "viewDefs": {
    "hero": {
     "pos": [
-     13.5,
-     6.8,
-     3.2
+     13.0,
+     5.8,
+     2.8
     ],
     "look": [
-     0.5,
-     3.4,
-     -7.2
+     0.8,
+     3.6,
+     -7.4
     ],
     "fov": 48
    },
@@ -416,6 +416,90 @@
     [
      0.94,
      0.12
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ]
+  },
+  {
+   "name": "b1_clockwork_obsidian_backing",
+   "kind": "mesh",
+   "beat": "1",
+   "at": 0.08,
+   "life": 1.86,
+   "point": "clock_face_back",
+   "shape": "disc",
+   "material": "SmoothPlastic",
+   "roughness": 0.72,
+   "reflectance": 0.08,
+   "step": 5,
+   "rotate": [
+    90,
+    -22,
+    10
+   ],
+   "color": "slate_void",
+   "glow": 0.0,
+   "scale": [
+    [
+     0.0,
+     [
+      0.85,
+      0.08,
+      0.85
+     ]
+    ],
+    [
+     0.14,
+     [
+      6.1,
+      0.08,
+      6.1
+     ]
+    ],
+    [
+     0.72,
+     [
+      6.1,
+      0.08,
+      6.1
+     ]
+    ],
+    [
+     0.94,
+     [
+      1.6,
+      0.08,
+      1.6
+     ]
+    ],
+    [
+     1.0,
+     [
+      0.2,
+      0.08,
+      0.2
+     ]
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.92
+    ],
+    [
+     0.1,
+     0.08
+    ],
+    [
+     0.78,
+     0.1
+    ],
+    [
+     0.95,
+     0.65
     ],
     [
      1.0,
