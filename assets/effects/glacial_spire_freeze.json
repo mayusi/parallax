@@ -1,0 +1,1690 @@
+{
+ "version": 3,
+ "tier": "simple",
+ "mode": "burst",
+ "meta": {
+  "clean_reset_family": "ice_crystallization",
+  "visual_read": "Caster thrusts forward, sending dendritic frost rime racing across the floor to erupt into gleaming translucent glacial crystal spires encasing the staggering target in cold mist."
+ },
+ "vfx_category": "optical_refraction",
+ "scale_tier": "medium",
+ "art_style": "realistic_pbr",
+ "gameplay_role": "line_advance",
+ "duration": 2.4,
+ "hits": [
+  0.68,
+  1.25
+ ],
+ "about": "Glacial Spire Freeze (Family 9 Clean Reset Expansion \u2014 Ice / Frost Crystallization Showcase): Focused 20-layer, 0% Neon realistic PBR duel freeze synced to `actorAnim: cast_thrust` and `targetAnim: hit_stagger`. Features sequential dendritic `frost_ground_rime_decal` bloom along the floor, asymmetric 7-spire `glacial_crystal_cluster` shells (`SmoothPlastic` refracted cobalt core + translucent Fresnel `Glass` `frost_crystal_refract` carapace + tilted flanking buttresses), swirling `frost_mist_shard_fb` cold vapor, glittering diamond ice flakes, and smooth crystalline sublimation to 0 by 2.40s.",
+ "palette": {
+  "abyss_cobalt": [
+   16,
+   36,
+   98
+  ],
+  "glacial_cobalt": [
+   30,
+   58,
+   138
+  ],
+  "arctic_azure": [
+   56,
+   189,
+   248
+  ],
+  "ice_cyan": [
+   142,
+   224,
+   255
+  ],
+  "frost_white": [
+   240,
+   249,
+   255
+  ]
+ },
+ "points": {
+  "rime_near": [
+   0.0,
+   0.06,
+   -2.5
+  ],
+  "rime_mid": [
+   0.0,
+   0.06,
+   -7.5
+  ],
+  "rime_target": [
+   0.0,
+   0.06,
+   -13.0
+  ],
+  "caster_light_hi": [
+   0.0,
+   3.8,
+   -3.5
+  ],
+  "target_ground": [
+   0.0,
+   0.0,
+   -13.0
+  ],
+  "target_carapace": [
+   0.0,
+   0.0,
+   -13.3
+  ],
+  "target_rear": [
+   0.0,
+   0.0,
+   -14.2
+  ],
+  "target_left": [
+   -2.1,
+   0.0,
+   -12.5
+  ],
+  "target_right": [
+   2.1,
+   0.0,
+   -12.5
+  ],
+  "target_ground_hi": [
+   0.0,
+   0.14,
+   -13.0
+  ],
+  "target_ground_mid": [
+   0.0,
+   1.0,
+   -13.0
+  ],
+  "target_torso": [
+   0.0,
+   3.2,
+   -13.0
+  ],
+  "target_light_hi": [
+   0.0,
+   5.4,
+   -12.6
+  ]
+ },
+ "beats": {
+  "frost_surge": 0.0,
+  "spire_eruption": 0.58,
+  "cold_vapor_burst": 1.15,
+  "sublimation_melt": 1.72
+ },
+ "booth": {
+  "stage": "duel",
+  "targetPos": [
+   0.0,
+   0.0,
+   -13.0
+  ],
+  "actorAnim": "cast_thrust",
+  "animTimes": [
+   0.18,
+   0.5,
+   1.35,
+   1.95
+  ],
+  "targetAnim": "hit_stagger",
+  "targetAnimTimes": [
+   0.58,
+   0.85,
+   1.65,
+   2.2
+  ],
+  "scene": "bare",
+  "sky": "night",
+  "ground": "Basalt",
+  "hideMarkers": true,
+  "views": [
+   "hero",
+   "side",
+   "front",
+   "top"
+  ],
+  "motion": {
+   "actor": false,
+   "weapon": false
+  },
+  "viewDefs": {
+   "hero": {
+    "pos": [
+     16.5,
+     8.6,
+     4.5
+    ],
+    "look": [
+     0.0,
+     3.4,
+     -8.2
+    ],
+    "fov": 48
+   },
+   "side": {
+    "pos": [
+     22.5,
+     6.2,
+     -7.2
+    ],
+    "look": [
+     0.0,
+     3.4,
+     -7.2
+    ],
+    "fov": 48
+   },
+   "front": {
+    "pos": [
+     7.5,
+     6.8,
+     -25.0
+    ],
+    "look": [
+     0.0,
+     3.4,
+     -9.8
+    ],
+    "fov": 48
+   },
+   "top": {
+    "pos": [
+     0.0,
+     28.5,
+     -5.8
+    ],
+    "look": [
+     0.0,
+     0.5,
+     -7.8
+    ],
+    "fov": 48
+   }
+  }
+ },
+ "layers": [
+  {
+   "name": "s1_frost_surge_cast",
+   "kind": "sound",
+   "beat": "1",
+   "at": 0.14,
+   "sound": "light_curtain_part",
+   "volume": 0.9,
+   "pitch": [
+    1.08,
+    1.16
+   ],
+   "point": [
+    0.0,
+    1.2,
+    -3.0
+   ]
+  },
+  {
+   "name": "s2_glacial_spire_erupt",
+   "kind": "sound",
+   "beat": "2",
+   "at": 0.56,
+   "sound": "golden_ratio_lock",
+   "volume": 1.05,
+   "pitch": [
+    1.1,
+    1.18
+   ],
+   "point": [
+    0.0,
+    3.0,
+    -13.0
+   ]
+  },
+  {
+   "name": "b1_arctic_contrast_world",
+   "kind": "world",
+   "beat": "1",
+   "at": 0.04,
+   "life": 2.32,
+   "exposure": [
+    [
+     0.0,
+     0.0
+    ],
+    [
+     0.24,
+     -0.04
+    ],
+    [
+     0.76,
+     -0.05
+    ],
+    [
+     1.0,
+     0.0
+    ]
+   ],
+   "sun": [
+    [
+     0.0,
+     1.0
+    ],
+    [
+     0.24,
+     0.64
+    ],
+    [
+     0.76,
+     0.66
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ]
+  },
+  {
+   "name": "b1_rime_patch_caster",
+   "kind": "decal",
+   "beat": "1",
+   "at": 0.1,
+   "life": 1.95,
+   "point": "rime_near",
+   "texture": "frost_ground_rime_decal",
+   "wrap": true,
+   "size": [
+    [
+     0.0,
+     1.8
+    ],
+    [
+     0.18,
+     5.4
+    ],
+    [
+     0.8,
+     5.8
+    ],
+    [
+     1.0,
+     5.2
+    ]
+   ],
+   "color": [
+    [
+     0.0,
+     "frost_white"
+    ],
+    [
+     0.45,
+     "arctic_azure"
+    ],
+    [
+     1.0,
+     "glacial_cobalt"
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.92
+    ],
+    [
+     0.14,
+     0.14
+    ],
+    [
+     0.78,
+     0.24
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ]
+  },
+  {
+   "name": "b1_rime_patch_mid",
+   "kind": "decal",
+   "beat": "1",
+   "at": 0.28,
+   "life": 1.86,
+   "point": "rime_mid",
+   "texture": "frost_ground_rime_decal",
+   "wrap": true,
+   "size": [
+    [
+     0.0,
+     2.0
+    ],
+    [
+     0.18,
+     6.8
+    ],
+    [
+     0.8,
+     7.2
+    ],
+    [
+     1.0,
+     6.4
+    ]
+   ],
+   "color": [
+    [
+     0.0,
+     "frost_white"
+    ],
+    [
+     0.45,
+     "arctic_azure"
+    ],
+    [
+     1.0,
+     "glacial_cobalt"
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.92
+    ],
+    [
+     0.14,
+     0.12
+    ],
+    [
+     0.78,
+     0.22
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ]
+  },
+  {
+   "name": "b1_rime_patch_target",
+   "kind": "decal",
+   "beat": "1",
+   "at": 0.44,
+   "life": 1.9,
+   "point": "rime_target",
+   "texture": "frost_ground_rime_decal",
+   "wrap": true,
+   "size": [
+    [
+     0.0,
+     2.8
+    ],
+    [
+     0.16,
+     10.4
+    ],
+    [
+     0.82,
+     11.2
+    ],
+    [
+     1.0,
+     9.6
+    ]
+   ],
+   "color": [
+    [
+     0.0,
+     "frost_white"
+    ],
+    [
+     0.38,
+     "ice_cyan"
+    ],
+    [
+     0.75,
+     "arctic_azure"
+    ],
+    [
+     1.0,
+     "glacial_cobalt"
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.9
+    ],
+    [
+     0.12,
+     0.08
+    ],
+    [
+     0.8,
+     0.2
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ]
+  },
+  {
+   "name": "b1_surge_ridge_spire_mid",
+   "kind": "mesh",
+   "beat": "1",
+   "at": 0.3,
+   "life": 1.48,
+   "point": "rime_mid",
+   "shell": "glacial_crystal_cluster",
+   "shape": "spikes",
+   "material": "Glass",
+   "roughness": 0.14,
+   "reflectance": 0.62,
+   "surface": 1,
+   "texture": "frost_crystal_refract",
+   "rootFade": 0.2,
+   "fresnelFade": 0.28,
+   "rotate": [
+    14,
+    18,
+    0
+   ],
+   "color": [
+    [
+     0.0,
+     "frost_white"
+    ],
+    [
+     0.4,
+     "arctic_azure"
+    ],
+    [
+     0.85,
+     "glacial_cobalt"
+    ],
+    [
+     1.0,
+     "abyss_cobalt"
+    ]
+   ],
+   "glow": 0.24,
+   "scale": [
+    [
+     0.0,
+     [
+      1.0,
+      0.25,
+      1.0
+     ]
+    ],
+    [
+     0.14,
+     [
+      1.8,
+      1.6,
+      1.8
+     ]
+    ],
+    [
+     0.72,
+     [
+      1.7,
+      1.5,
+      1.7
+     ]
+    ],
+    [
+     1.0,
+     [
+      1.3,
+      0.35,
+      1.3
+     ]
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.85
+    ],
+    [
+     0.12,
+     0.2
+    ],
+    [
+     0.72,
+     0.3
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ]
+  },
+  {
+   "name": "b1_frost_surge_mist_trail",
+   "kind": "sprite",
+   "beat": "1",
+   "at": 0.14,
+   "for": 0.48,
+   "count": 16,
+   "point": [
+    0.0,
+    0.8,
+    -2.2
+   ],
+   "path": {
+    "points": [
+     [
+      0.0,
+      0.0,
+      0.0
+     ],
+     [
+      0.0,
+      0.0,
+      -5.4
+     ],
+     [
+      0.0,
+      0.0,
+      -10.8
+     ]
+    ],
+    "segments": 10,
+    "ease": "out"
+   },
+   "texture": "frost_mist_shard_fb",
+   "flipbook": {
+    "layout": "4x4",
+    "mode": "OneShot",
+    "fps": 16
+   },
+   "orientation": "FacingCameraWorldUp",
+   "groundLift": 0.7,
+   "shape": {
+    "type": "Disc",
+    "size": [
+     2.2,
+     0.3,
+     2.2
+    ],
+    "inOut": "Outward"
+   },
+   "speed": [
+    1.0,
+    2.6
+   ],
+   "drag": 2.2,
+   "lifetime": [
+    0.55,
+    0.85
+   ],
+   "size": [
+    [
+     0.0,
+     1.8
+    ],
+    [
+     0.45,
+     4.2
+    ],
+    [
+     1.0,
+     3.0
+    ]
+   ],
+   "color": [
+    [
+     0.0,
+     "frost_white"
+    ],
+    [
+     0.5,
+     "ice_cyan"
+    ],
+    [
+     1.0,
+     "arctic_azure"
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.72
+    ],
+    [
+     0.2,
+     0.26
+    ],
+    [
+     0.78,
+     0.56
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ],
+   "lightEmission": 0.36,
+   "brightness": 1.05
+  },
+  {
+   "name": "b1_caster_frost_light",
+   "kind": "light",
+   "beat": "1",
+   "at": 0.12,
+   "life": 0.62,
+   "point": "caster_light_hi",
+   "color": [
+    [
+     0.0,
+     "arctic_azure"
+    ],
+    [
+     0.55,
+     "frost_white"
+    ],
+    [
+     1.0,
+     "glacial_cobalt"
+    ]
+   ],
+   "range": 14,
+   "brightness": [
+    [
+     0.0,
+     0.0
+    ],
+    [
+     0.3,
+     1.0
+    ],
+    [
+     0.8,
+     1.1
+    ],
+    [
+     1.0,
+     0.0
+    ]
+   ]
+  },
+  {
+   "name": "b2_target_freeze_highlight",
+   "kind": "highlight",
+   "beat": "2",
+   "at": 0.56,
+   "life": 1.62,
+   "target": "@victim",
+   "fill": [
+    [
+     0.0,
+     "frost_white"
+    ],
+    [
+     0.25,
+     "arctic_azure"
+    ],
+    [
+     0.75,
+     "glacial_cobalt"
+    ],
+    [
+     1.0,
+     "abyss_cobalt"
+    ]
+   ],
+   "outline": "frost_white",
+   "fillTransparency": [
+    [
+     0.0,
+     0.72
+    ],
+    [
+     0.14,
+     0.44
+    ],
+    [
+     0.8,
+     0.52
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ],
+   "outlineTransparency": [
+    [
+     0.0,
+     0.65
+    ],
+    [
+     0.12,
+     0.06
+    ],
+    [
+     0.82,
+     0.18
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ]
+  },
+  {
+   "name": "b2_spire_core_cobalt",
+   "kind": "mesh",
+   "beat": "2",
+   "at": 0.56,
+   "life": 1.44,
+   "point": "target_rear",
+   "shell": "glacial_crystal_cluster",
+   "shape": "spikes",
+   "material": "SmoothPlastic",
+   "roughness": 0.16,
+   "reflectance": 0.64,
+   "surface": 1,
+   "texture": "frost_crystal_refract",
+   "rootFade": 0.16,
+   "color": [
+    [
+     0.0,
+     "glacial_cobalt"
+    ],
+    [
+     0.35,
+     "abyss_cobalt"
+    ],
+    [
+     0.75,
+     "glacial_cobalt"
+    ],
+    [
+     1.0,
+     "abyss_cobalt"
+    ]
+   ],
+   "glow": 0.18,
+   "scale": [
+    [
+     0.0,
+     [
+      1.6,
+      0.3,
+      1.6
+     ]
+    ],
+    [
+     0.12,
+     [
+      3.1,
+      4.3,
+      3.1
+     ]
+    ],
+    [
+     0.68,
+     [
+      3.2,
+      4.5,
+      3.2
+     ]
+    ],
+    [
+     0.88,
+     [
+      2.6,
+      2.4,
+      2.6
+     ]
+    ],
+    [
+     1.0,
+     [
+      1.8,
+      0.6,
+      1.8
+     ]
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.75
+    ],
+    [
+     0.1,
+     0.08
+    ],
+    [
+     0.68,
+     0.14
+    ],
+    [
+     0.88,
+     0.64
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ]
+  },
+  {
+   "name": "b2_spire_carapace_glass",
+   "kind": "mesh",
+   "beat": "2",
+   "at": 0.58,
+   "life": 1.46,
+   "point": "target_carapace",
+   "shell": "glacial_crystal_cluster",
+   "shape": "spikes",
+   "material": "Glass",
+   "roughness": 0.1,
+   "reflectance": 0.68,
+   "surface": 1,
+   "texture": "frost_crystal_refract",
+   "rootFade": 0.22,
+   "fresnelFade": 0.36,
+   "rotate": [
+    0,
+    38,
+    0
+   ],
+   "color": [
+    [
+     0.0,
+     "frost_white"
+    ],
+    [
+     0.3,
+     "ice_cyan"
+    ],
+    [
+     0.75,
+     "arctic_azure"
+    ],
+    [
+     1.0,
+     "glacial_cobalt"
+    ]
+   ],
+   "glow": 0.34,
+   "scale": [
+    [
+     0.0,
+     [
+      2.0,
+      0.4,
+      2.0
+     ]
+    ],
+    [
+     0.12,
+     [
+      3.7,
+      4.8,
+      3.7
+     ]
+    ],
+    [
+     0.68,
+     [
+      3.9,
+      5.0,
+      3.9
+     ]
+    ],
+    [
+     0.88,
+     [
+      3.2,
+      2.6,
+      3.2
+     ]
+    ],
+    [
+     1.0,
+     [
+      2.4,
+      0.8,
+      2.4
+     ]
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.8
+    ],
+    [
+     0.1,
+     0.3
+    ],
+    [
+     0.68,
+     0.36
+    ],
+    [
+     0.88,
+     0.74
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ]
+  },
+  {
+   "name": "b2_spire_flank_left",
+   "kind": "mesh",
+   "beat": "2",
+   "at": 0.6,
+   "life": 1.38,
+   "point": "target_left",
+   "shell": "glacial_crystal_cluster",
+   "shape": "spikes",
+   "material": "Glass",
+   "roughness": 0.12,
+   "reflectance": 0.62,
+   "surface": 1,
+   "texture": "frost_crystal_refract",
+   "rootFade": 0.22,
+   "fresnelFade": 0.32,
+   "rotate": [
+    8,
+    -42,
+    22
+   ],
+   "color": [
+    [
+     0.0,
+     "frost_white"
+    ],
+    [
+     0.4,
+     "arctic_azure"
+    ],
+    [
+     0.85,
+     "glacial_cobalt"
+    ],
+    [
+     1.0,
+     "abyss_cobalt"
+    ]
+   ],
+   "glow": 0.26,
+   "scale": [
+    [
+     0.0,
+     [
+      1.0,
+      0.25,
+      1.0
+     ]
+    ],
+    [
+     0.12,
+     [
+      2.3,
+      3.2,
+      2.3
+     ]
+    ],
+    [
+     0.68,
+     [
+      2.4,
+      3.3,
+      2.4
+     ]
+    ],
+    [
+     0.88,
+     [
+      1.8,
+      1.6,
+      1.8
+     ]
+    ],
+    [
+     1.0,
+     [
+      1.2,
+      0.5,
+      1.2
+     ]
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.82
+    ],
+    [
+     0.1,
+     0.22
+    ],
+    [
+     0.68,
+     0.3
+    ],
+    [
+     0.88,
+     0.72
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ]
+  },
+  {
+   "name": "b2_spire_flank_right",
+   "kind": "mesh",
+   "beat": "2",
+   "at": 0.62,
+   "life": 1.36,
+   "point": "target_right",
+   "shell": "glacial_crystal_cluster",
+   "shape": "spikes",
+   "material": "SmoothPlastic",
+   "roughness": 0.16,
+   "reflectance": 0.64,
+   "surface": 1,
+   "texture": "frost_crystal_refract",
+   "rootFade": 0.2,
+   "fresnelFade": 0.28,
+   "rotate": [
+    6,
+    52,
+    -22
+   ],
+   "color": [
+    [
+     0.0,
+     "arctic_azure"
+    ],
+    [
+     0.45,
+     "glacial_cobalt"
+    ],
+    [
+     0.85,
+     "abyss_cobalt"
+    ],
+    [
+     1.0,
+     "abyss_cobalt"
+    ]
+   ],
+   "glow": 0.2,
+   "scale": [
+    [
+     0.0,
+     [
+      1.0,
+      0.25,
+      1.0
+     ]
+    ],
+    [
+     0.12,
+     [
+      2.2,
+      3.0,
+      2.2
+     ]
+    ],
+    [
+     0.68,
+     [
+      2.3,
+      3.1,
+      2.3
+     ]
+    ],
+    [
+     0.88,
+     [
+      1.7,
+      1.4,
+      1.7
+     ]
+    ],
+    [
+     1.0,
+     [
+      1.1,
+      0.4,
+      1.1
+     ]
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.8
+    ],
+    [
+     0.1,
+     0.16
+    ],
+    [
+     0.68,
+     0.26
+    ],
+    [
+     0.88,
+     0.7
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ]
+  },
+  {
+   "name": "b2_spire_rime_collar",
+   "kind": "mesh",
+   "beat": "2",
+   "at": 0.56,
+   "life": 1.62,
+   "point": "target_ground_hi",
+   "shell": "ground_crack_disc",
+   "shape": "disc",
+   "material": "SmoothPlastic",
+   "roughness": 0.2,
+   "reflectance": 0.56,
+   "surface": 1,
+   "texture": "frost_ground_rime_decal",
+   "edgeFade": 0.2,
+   "spin": [
+    0,
+    14,
+    0
+   ],
+   "color": [
+    [
+     0.0,
+     "frost_white"
+    ],
+    [
+     0.35,
+     "ice_cyan"
+    ],
+    [
+     0.8,
+     "arctic_azure"
+    ],
+    [
+     1.0,
+     "glacial_cobalt"
+    ]
+   ],
+   "glow": 0.34,
+   "scale": [
+    [
+     0.0,
+     [
+      3.0,
+      0.14,
+      3.0
+     ]
+    ],
+    [
+     0.12,
+     [
+      9.2,
+      0.14,
+      9.2
+     ]
+    ],
+    [
+     0.8,
+     [
+      9.8,
+      0.14,
+      9.8
+     ]
+    ],
+    [
+     1.0,
+     [
+      8.4,
+      0.14,
+      8.4
+     ]
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.84
+    ],
+    [
+     0.1,
+     0.12
+    ],
+    [
+     0.8,
+     0.22
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ]
+  },
+  {
+   "name": "b2_glacial_rim_light",
+   "kind": "light",
+   "beat": "2",
+   "at": 0.56,
+   "life": 1.6,
+   "point": "target_light_hi",
+   "color": [
+    [
+     0.0,
+     "frost_white"
+    ],
+    [
+     0.35,
+     "arctic_azure"
+    ],
+    [
+     0.85,
+     "glacial_cobalt"
+    ],
+    [
+     1.0,
+     "abyss_cobalt"
+    ]
+   ],
+   "range": 20,
+   "brightness": [
+    [
+     0.0,
+     0.0
+    ],
+    [
+     0.12,
+     1.7
+    ],
+    [
+     0.76,
+     1.4
+    ],
+    [
+     1.0,
+     0.0
+    ]
+   ]
+  },
+  {
+   "name": "b3_cold_vapor_billow",
+   "kind": "sprite",
+   "beat": "3",
+   "at": 0.92,
+   "count": 18,
+   "point": "target_ground_mid",
+   "texture": "frost_mist_shard_fb",
+   "flipbook": {
+    "layout": "4x4",
+    "mode": "OneShot",
+    "fps": 14,
+    "startRandom": true
+   },
+   "orientation": "FacingCameraWorldUp",
+   "groundLift": 1.2,
+   "shape": {
+    "type": "Disc",
+    "size": [
+     6.4,
+     0.6,
+     6.4
+    ],
+    "inOut": "Outward"
+   },
+   "speed": [
+    2.2,
+    4.8
+   ],
+   "spread": 32,
+   "drag": 2.0,
+   "lifetime": [
+    0.75,
+    1.15
+   ],
+   "size": [
+    [
+     0.0,
+     2.8
+    ],
+    [
+     0.45,
+     6.2
+    ],
+    [
+     1.0,
+     4.2
+    ]
+   ],
+   "rotation": [
+    -25,
+    25
+   ],
+   "color": [
+    [
+     0.0,
+     "frost_white"
+    ],
+    [
+     0.45,
+     "ice_cyan"
+    ],
+    [
+     1.0,
+     "arctic_azure"
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.72
+    ],
+    [
+     0.2,
+     0.2
+    ],
+    [
+     0.78,
+     0.5
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ],
+   "lightEmission": 0.34,
+   "brightness": 1.02
+  },
+  {
+   "name": "b3_diamond_flake_glitter",
+   "kind": "sprite",
+   "beat": "3",
+   "at": 0.72,
+   "count": 48,
+   "point": "target_torso",
+   "texture": "ember_spark_soft",
+   "shape": {
+    "type": "Cylinder",
+    "size": [
+     6.8,
+     5.8,
+     6.8
+    ],
+    "inOut": "Outward"
+   },
+   "speed": [
+    2.2,
+    6.2
+   ],
+   "spread": 44,
+   "drag": 2.0,
+   "acceleration": [
+    0,
+    -3.0,
+    0
+   ],
+   "lifetime": [
+    0.7,
+    1.22
+   ],
+   "orientation": "VelocityParallel",
+   "squash": [
+    [
+     0.0,
+     0.85
+    ],
+    [
+     0.5,
+     1.0
+    ],
+    [
+     1.0,
+     0.35
+    ]
+   ],
+   "size": [
+    [
+     0.0,
+     0.22
+    ],
+    [
+     0.45,
+     0.18
+    ],
+    [
+     1.0,
+     0.05
+    ]
+   ],
+   "color": [
+    [
+     0.0,
+     "frost_white"
+    ],
+    [
+     0.45,
+     "ice_cyan"
+    ],
+    [
+     1.0,
+     "arctic_azure"
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.2
+    ],
+    [
+     0.68,
+     0.34
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ],
+   "lightEmission": 0.72,
+   "brightness": 0.98
+  },
+  {
+   "name": "b3_ice_shard_crown_burst",
+   "kind": "mesh",
+   "beat": "3",
+   "at": 0.98,
+   "life": 0.92,
+   "point": "target_torso",
+   "shell": "glacial_crystal_cluster",
+   "shape": "spikes",
+   "material": "Glass",
+   "roughness": 0.08,
+   "reflectance": 0.68,
+   "surface": 1,
+   "texture": "frost_crystal_refract",
+   "rootFade": 0.36,
+   "tipFade": 0.24,
+   "fresnelFade": 0.4,
+   "spin": [
+    0,
+    110,
+    0
+   ],
+   "color": [
+    [
+     0.0,
+     "frost_white"
+    ],
+    [
+     0.45,
+     "arctic_azure"
+    ],
+    [
+     1.0,
+     "glacial_cobalt"
+    ]
+   ],
+   "glow": 0.28,
+   "scale": [
+    [
+     0.0,
+     [
+      1.8,
+      1.1,
+      1.8
+     ]
+    ],
+    [
+     0.26,
+     [
+      3.8,
+      2.4,
+      3.8
+     ]
+    ],
+    [
+     0.78,
+     [
+      4.6,
+      2.8,
+      4.6
+     ]
+    ],
+    [
+     1.0,
+     [
+      5.2,
+      2.0,
+      5.2
+     ]
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.8
+    ],
+    [
+     0.18,
+     0.34
+    ],
+    [
+     0.76,
+     0.56
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ]
+  },
+  {
+   "name": "b4_sublimation_frost_mist",
+   "kind": "sprite",
+   "beat": "4",
+   "at": 1.62,
+   "count": 16,
+   "point": "target_torso",
+   "texture": "frost_mist_shard_fb",
+   "flipbook": {
+    "layout": "4x4",
+    "mode": "OneShot",
+    "fps": 15
+   },
+   "orientation": "FacingCameraWorldUp",
+   "groundLift": 0.9,
+   "shape": {
+    "type": "Cylinder",
+    "size": [
+     5.8,
+     4.4,
+     5.8
+    ],
+    "inOut": "Outward"
+   },
+   "speed": [
+    1.0,
+    2.8
+   ],
+   "spread": 36,
+   "drag": 2.4,
+   "acceleration": [
+    0,
+    2.2,
+    0
+   ],
+   "lifetime": [
+    0.46,
+    0.72
+   ],
+   "size": [
+    [
+     0.0,
+     2.4
+    ],
+    [
+     0.45,
+     5.0
+    ],
+    [
+     1.0,
+     3.0
+    ]
+   ],
+   "rotation": [
+    -22,
+    22
+   ],
+   "color": [
+    [
+     0.0,
+     "frost_white"
+    ],
+    [
+     0.5,
+     "ice_cyan"
+    ],
+    [
+     1.0,
+     "arctic_azure"
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.64
+    ],
+    [
+     0.24,
+     0.26
+    ],
+    [
+     0.76,
+     0.6
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ],
+   "lightEmission": 0.32,
+   "brightness": 1.02
+  }
+ ]
+}
