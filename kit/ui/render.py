@@ -43,12 +43,60 @@ import sys
 import bpy  # noqa: E402
 
 HERE = os.path.dirname(os.path.abspath(__file__))
+if HERE not in sys.path:
+    sys.path.insert(0, HERE)
+import lookdev  # noqa: E402
+
 MATERIALS = {
     "chrome_gold": {"base": (1.0, 0.68, 0.18), "roughness": 0.18, "metallic": 1.0},
     "chrome_silver": {"base": (0.86, 0.86, 0.90), "roughness": 0.16, "metallic": 1.0},
     "chrome_red": {"base": (0.85, 0.10, 0.08), "roughness": 0.20, "metallic": 0.9},
     "black_steel": {"base": (0.05, 0.05, 0.06), "roughness": 0.45, "metallic": 0.9},
 }
+
+GAUGE_PROFILES = ("spike", "straight_riveted", "curved_arch", "segmented_tube", "beveled_drum")
+_LOOKDEV_KEYS = (
+    "wear_edge", "patina", "patina_color", "edge_color", "anisotropic", "anisotropic_rotation",
+    "anisotropic_scale", "hammered", "bump_strength", "grime_scale", "bevel_radius", "ao_distance",
+    "thin_film_thickness", "thin_film_ior", "scratches", "condensation", "coat", "coat_roughness",
+    "roughness", "metallic", "ior", "glow",
+)
+
+
+def resolve_gauge_profile(item):
+    """Validate and return a gauge item's housing profile (pure Python, testable outside Blender)."""
+    profile = str((item or {}).get("profile", "spike")).strip().lower()
+    if profile not in GAUGE_PROFILES:
+        raise ValueError(f"render: unknown gauge profile {profile!r}; expected one of {GAUGE_PROFILES}")
+    return profile
+
+
+def _lookdev_overrides(*dicts):
+    """Merge optional lookdev shader overrides from one or more spec/item dicts (later dicts win)."""
+    out = {}
+    for d in dicts:
+        if not isinstance(d, dict):
+            continue
+        for k in _LOOKDEV_KEYS:
+            if k in d and d[k] is not None:
+                out[k] = d[k]
+    return out
+
+
+def _uses_lookdev(mat_spec, *dicts):
+    """Return True if a material/item/spec requests v9 lookdev shaders (curated preset, PBR catalog, or wear/patina)."""
+    if isinstance(mat_spec, str) and lookdev.is_lookdev_preset(mat_spec):
+        return True
+    if isinstance(mat_spec, dict) and ("preset" in mat_spec or any(k in mat_spec for k in ("wear_edge", "patina", "anisotropic", "hammered", "condensation"))):
+        return True
+    for d in dicts:
+        if not isinstance(d, dict):
+            continue
+        if d.get("lookdev"):
+            return True
+        if any(k in d for k in ("wear_edge", "patina", "anisotropic", "hammered", "patina_color", "edge_color")):
+            return True
+    return False
 
 
 def cache_root():
@@ -94,9 +142,24 @@ def resolve_font(name):
 
 def material(spec):
     m = spec.get("material", "chrome_gold")
+    if _uses_lookdev(m, spec):
+        overrides = _lookdev_overrides(spec)
+        use_horizon = bool(spec.get("horizon", False))
+        return lookdev.build_wear_material(
+            "piece",
+            m,
+            overrides=overrides,
+            horizon=use_horizon,
+            horizon_bounds=(-0.6, 0.6) if use_horizon else None,
+        )
     cfg = MATERIALS.get(m) if isinstance(m, str) else m
     if not cfg:
-        raise SystemExit(f"render: material must be one of {sorted(MATERIALS)} or {{base, roughness, metallic}}")
+        try:
+            return lookdev.build_wear_material("piece", m, overrides=_lookdev_overrides(spec))
+        except ValueError:
+            raise SystemExit(
+                f"render: material must be one of {sorted(set(MATERIALS) | set(lookdev.CURATED_PRESETS))} or {{base, roughness, metallic}}"
+            )
     mat = bpy.data.materials.new("piece")
     mat.use_nodes = True
     nodes, links = mat.node_tree.nodes, mat.node_tree.links
@@ -256,17 +319,159 @@ def ring_object(name, item, index):
     return made
 
 
-def gauge_objects(name, item, index, anchors):
-    """metal troughs of inset cells, slanted, with a spiked cap at the right end; records each cell's scene rect"""
+def _smooth_mesh(me):
+    for poly in me.polygons:
+        poly.use_smooth = True
+
+
+def _make_rivet(name, x, y, z, radius, mat, collar_mat=None):
+    """Build a physical seated dome rivet (washer collar + hemispherical dome head) so AO rings form around it."""
     import bmesh
-    import mathutils
-    frame_cfg = item.get("frame", "black_steel")
-    frame_cfg = frame_cfg if isinstance(frame_cfg, dict) else MATERIALS.get(frame_cfg, MATERIALS["black_steel"])
+    objs = []
+    # Seated washer collar (creates a tight mechanical recess shadow around the rivet)
+    bm_c = bmesh.new()
+    bmesh.ops.create_cone(
+        bm_c,
+        cap_ends=True,
+        cap_tris=False,
+        segments=16,
+        radius1=radius * 1.32,
+        radius2=radius * 1.18,
+        depth=radius * 0.45,
+    )
+    me_c = bpy.data.meshes.new(f"{name}_col")
+    bm_c.to_mesh(me_c)
+    bm_c.free()
+    _smooth_mesh(me_c)
+    ob_c = bpy.data.objects.new(me_c.name, me_c)
+    bpy.context.scene.collection.objects.link(ob_c)
+    ob_c.location = (x, y, z + radius * 0.12)
+    ob_c.data.materials.append(collar_mat or mat)
+    objs.append(ob_c)
+
+    # Hemispherical dome head
+    bm = bmesh.new()
+    rings, segs = 6, 16
+    top_v = bm.verts.new((0.0, 0.0, radius * 0.62))
+    ring_vs = []
+    for ri in range(1, rings + 1):
+        phi = (math.pi * 0.5) * (ri / rings)
+        rr = math.sin(phi) * radius
+        zz = math.cos(phi) * radius * 0.62
+        row_v = []
+        for si in range(segs):
+            th = 2.0 * math.pi * si / segs
+            row_v.append(bm.verts.new((math.cos(th) * rr, math.sin(th) * rr, zz)))
+        ring_vs.append(row_v)
+    for si in range(segs):
+        sn = (si + 1) % segs
+        bm.faces.new((top_v, ring_vs[0][si], ring_vs[0][sn]))
+    for r0, r1 in zip(ring_vs, ring_vs[1:]):
+        for si in range(segs):
+            sn = (si + 1) % segs
+            bm.faces.new((r0[si], r1[si], r1[sn], r0[sn]))
+    bm.faces.new(list(reversed(ring_vs[-1])))
+    bm.normal_update()
+    me = bpy.data.meshes.new(name)
+    bm.to_mesh(me)
+    bm.free()
+    _smooth_mesh(me)
+    ob = bpy.data.objects.new(name, me)
+    bpy.context.scene.collection.objects.link(ob)
+    ob.location = (x, y, z + radius * 0.25)
+    ob.data.materials.append(mat)
+    objs.append(ob)
+    return objs
+
+
+def _make_curved_glass_cover(name, x0, y0, x1, y1, z_base, arch_height, mat, shear=0.0, nx=20, ny=10):
+    """Build a smooth cylindrical-arc sight-glass cover over a gauge well span (y0 is top, y1 is bottom)."""
+    import bmesh
+    bm = bmesh.new()
+    grid = []
+    dy = y1 - y0  # negative
+    for ix in range(nx + 1):
+        tx = ix / nx
+        col = []
+        for iy in range(ny + 1):
+            ty = iy / ny
+            yy = y0 + dy * ty
+            xx = (x0 + (x1 - x0) * tx) + shear * (yy - y0)
+            zz = z_base + arch_height * math.sin(math.pi * ty)
+            col.append(bm.verts.new((xx, yy, zz)))
+        grid.append(col)
+    for ix in range(nx):
+        for iy in range(ny):
+            bm.faces.new((grid[ix][iy], grid[ix][iy + 1], grid[ix + 1][iy + 1], grid[ix + 1][iy]))
+    bm.normal_update()
+    me = bpy.data.meshes.new(name)
+    bm.to_mesh(me)
+    bm.free()
+    _smooth_mesh(me)
+    ob = bpy.data.objects.new(name, me)
+    bpy.context.scene.collection.objects.link(ob)
+    ob.data.materials.append(mat)
+    return ob
+
+
+def _make_glass_dome(name, radius, z_seat, dome_height, mat, rings=14, segs=72):
+    """Build a smooth shallow spherical-cap optical glass dome for a circular dial."""
+    import bmesh
+    bm = bmesh.new()
+    top_v = bm.verts.new((0.0, 0.0, z_seat + dome_height))
+    ring_vs = []
+    for ri in range(1, rings + 1):
+        t = ri / rings
+        # Spherical-cap curvature profile (steepest near bezel rim so Fresnel catches cleanly)
+        rr = radius * t
+        zz = z_seat + dome_height * math.sqrt(max(0.0, 1.0 - t * t))
+        row_v = []
+        for si in range(segs):
+            th = 2.0 * math.pi * si / segs
+            row_v.append(bm.verts.new((math.cos(th) * rr, math.sin(th) * rr, zz)))
+        ring_vs.append(row_v)
+    for si in range(segs):
+        sn = (si + 1) % segs
+        bm.faces.new((top_v, ring_vs[0][si], ring_vs[0][sn]))
+    for r0, r1 in zip(ring_vs, ring_vs[1:]):
+        for si in range(segs):
+            sn = (si + 1) % segs
+            bm.faces.new((r0[si], r1[si], r1[sn], r0[sn]))
+    bm.normal_update()
+    me = bpy.data.meshes.new(name)
+    bm.to_mesh(me)
+    bm.free()
+    _smooth_mesh(me)
+    ob = bpy.data.objects.new(name, me)
+    bpy.context.scene.collection.objects.link(ob)
+    ob.data.materials.append(mat)
+    return ob
+
+
+def gauge_objects(name, item, index, anchors, spec=None, glass_objects=None):
+    """Metal gauge housing with configurable profiles (spike, straight_riveted, curved_arch, segmented_tube,
+    beveled_drum), optional recessed rivets, curved glass sight-tube cover, and lookdev PBR wear/patina."""
+    import bmesh
+    profile = resolve_gauge_profile(item)
+    spec_mat = (spec or {}).get("material")
+    default_frame = spec_mat if (isinstance(spec_mat, str) and lookdev.is_lookdev_preset(spec_mat)) else "black_steel"
+    frame_spec = item.get("frame", item.get("material", default_frame))
+    use_ld = _uses_lookdev(frame_spec, item, spec or {})
+    ld_overrides = _lookdev_overrides(spec or {}, item)
+    frame_cfg = frame_spec if isinstance(frame_spec, dict) else MATERIALS.get(frame_spec, MATERIALS["black_steel"])
     wear = float(item.get("wear", 0.6))
-    horizon = bool(item.get("horizon", True))
+    horizon = bool(item.get("horizon", not use_ld))
 
     def frame_material(tag, y_top, y_bot):
-        """the frame's metal: a reflected-horizon band across the trough (y_top..y_bot, scene units) x grime"""
+        """the frame's metal: v9 lookdev Bevel+AO wear/patina shader, or legacy reflected-horizon x grime"""
+        if use_ld:
+            return lookdev.build_wear_material(
+                f"{name}_frame{tag}",
+                frame_spec,
+                overrides=ld_overrides,
+                horizon=horizon and (y_top != y_bot),
+                horizon_bounds=(y_bot, y_top) if (y_top != y_bot) else None,
+            )
         frame = bpy.data.materials.new(f"{name}_frame{tag}")
         frame.use_nodes = True
         fn, fl = frame.node_tree.nodes, frame.node_tree.links
@@ -351,19 +556,57 @@ def gauge_objects(name, item, index, anchors):
     wb.inputs["Base Color"].default_value = (0.006, 0.008, 0.006, 1.0)
     wb.inputs["Metallic"].default_value = 0.0
     wb.inputs["Roughness"].default_value = 0.92
-    wb.inputs["Specular IOR Level"].default_value = 0.15 if "Specular IOR Level" in wb.inputs else None
+    if "Specular IOR Level" in wb.inputs:
+        wb.inputs["Specular IOR Level"].default_value = 0.15
+
+    # Rivet and glass cover materials (built lazily only if requested)
+    want_rivets = bool(item.get("rivets", profile in ("straight_riveted", "curved_arch")))
+    want_glass = bool(item.get("glass_cover", False))
+    rivet_mat = None
+    collar_mat = None
+    if want_rivets:
+        rm_spec = item.get("rivet_material", frame_spec if use_ld else "aged_brass")
+        rivet_mat = lookdev.build_wear_material(f"{name}_rivet", rm_spec, overrides={"wear_edge": 0.85, "roughness": 0.24})
+        collar_mat = lookdev.build_wear_material(f"{name}_rcollar", rm_spec, overrides={"patina": 0.85, "roughness": 0.45})
+    glass_mat = None
+    if want_glass:
+        gm_spec = item.get("glass_material", "crystal_glass")
+        glass_mat = lookdev.build_glass_material(
+            f"{name}_glass",
+            gm_spec,
+            overrides={
+                "condensation": float(item.get("condensation", 0.0)),
+                "scratches": float(item.get("scratches", 0.22)),
+            },
+        )
+
     cw, ch = item.get("cell", [0.42, 0.26])
     gap = float(item.get("gap", 0.05))
-    lean = float(item.get("lean", 0.35))  # the x run per unit height (parallelogram)
+    default_lean = 0.35 if profile == "spike" else 0.0
+    lean = float(item.get("lean", default_lean))
     row_gap = float(item.get("row_gap", 0.14))
-    cap = item.get("cap", "spike")
-    thick = float(item.get("depth", 0.09))
+    default_cap = "spike" if profile == "spike" else "none"
+    cap = item.get("cap", default_cap)
+    thick = float(item.get("depth", 0.11 if profile != "spike" else 0.09))
+    default_pad = {
+        "spike": 0.06,
+        "straight_riveted": 0.085,
+        "curved_arch": 0.08,
+        "segmented_tube": 0.075,
+        "beveled_drum": 0.095,
+    }[profile]
+    pad = float(item.get("frame_pad", default_pad))
+    default_bow = 0.22 if profile == "curved_arch" else 0.0
+    bow = float(item.get("bow", default_bow))
+    taper = float(item.get("taper", 0.0))
+    cap_left = item.get("cap_left", "none")
+
     made = []
     y = 0.0
     x_origin = float(item.get("x", 0.0))
     y_origin = float(item.get("y", 0.0))
 
-    def slab(nm, x0, y0, x1, y1, z, h, mat, shear, nx=1):
+    def slab(nm, x0, y0, x1, y1, z, h, mat, shear, nx=1, bevel_w=None, bevel_segs=3):
         """a leaning slab from (x0,y0) to (x1,y1), height h in z, top at z; `nx` cuts along x (so a warp can bend it)"""
         bm = bmesh.new()
         verts = []
@@ -388,15 +631,16 @@ def gauge_objects(name, item, index, anchors):
         bpy.context.scene.collection.objects.link(ob)
         ob.data.materials.append(mat)
         bev = ob.modifiers.new("bevel", "BEVEL")
-        bev.width = min(0.03, h * 0.4)
-        bev.segments = 3
+        bev.width = min(0.03 if bevel_w is None else bevel_w, h * 0.45)
+        bev.segments = bevel_segs
         return ob
 
-    import math
-    pad = float(item.get("frame_pad", 0.06))      # frame above / below a well (0.06 = the character-action trough; thin bars ~0.03)
-    bow = float(item.get("bow", 0.0))             # scene units the row rises at its middle (a gentle sweep)
-    taper = float(item.get("taper", 0.0))         # 0..1: how much thinner the row is at its right end
-    cap_left = item.get("cap_left", "none")       # "horn": the left end curls too (a crescent both ends)
+    def warp_point(px, py, x0, x1, yc):
+        if bow == 0 and taper == 0:
+            return px, py
+        span = max(1e-6, x1 - x0)
+        t = min(1.0, max(0.0, (px - x0) / span))
+        return px, yc + (py - yc) * (1.0 - taper * t) + bow * math.sin(math.pi * t)
 
     def warp(ob, x0, x1, yc):
         """bend a row piece: y += bow * sin(pi t), heights scale by (1 - taper t), t along the row"""
@@ -410,26 +654,87 @@ def gauge_objects(name, item, index, anchors):
     for r, row in enumerate(item.get("rows") or []):
         n = int(row.get("cells", 8))
         cw_, ch_ = row.get("cell", [cw, ch])
-        length = float(row.get("length", n * (cw_ + gap) + 0.3))
+        first_at = float(item.get("first_cell_at", 0.18 if profile != "spike" else 0.14))
+        default_len = n * (cw_ + gap) + first_at * 2.0 - gap
+        length = float(row.get("length", default_len if profile != "spike" else n * (cw_ + gap) + 0.3))
         y0 = y_origin - y
         y1 = y0 - ch_ - 2 * pad - 0.06
         yc = (y0 + y1) / 2
+        row_h = abs(y0 - y1)
         x0 = x_origin
         x1 = x0 + length
-        nx = 24 if (bow or taper) else 1
+        nx = 32 if (bow or taper) else 1
         frame = frame_material(str(r), y0, y1)  # the band across THIS trough (rims, wells' frame and cap share it)
-        row_pieces = [slab(f"{name}_trough{r}", x0, y0, x1, y1, 0.0, thick, frame, lean, nx)]
-        rim = float(item.get("rim", 0.035))
-        if rim > 0:
-            row_pieces.append(slab(f"{name}_rimtop{r}", x0, y0, x1, y0 - rim, 0.025, thick * 0.3, frame, lean, nx))
-            row_pieces.append(slab(f"{name}_rimbot{r}", x0, y1 + rim, x1, y1, 0.025, thick * 0.3, frame, lean, nx))
+        row_pieces = []
+
+        # Base housing geometry tailored to the requested profile
+        if profile == "straight_riveted":
+            # Back mounting flange plate + machined trough body + stepped chamfered rails + squared end-blocks
+            flange_pad = 0.055
+            row_pieces.append(slab(f"{name}_flange{r}", x0 - flange_pad, y0 + flange_pad * 0.55, x1 + flange_pad, y1 - flange_pad * 0.55, -thick * 0.35, thick * 0.55, frame, lean, nx, bevel_w=0.018))
+            row_pieces.append(slab(f"{name}_trough{r}", x0, y0, x1, y1, 0.0, thick, frame, lean, nx, bevel_w=0.022))
+            rail = float(item.get("rim", 0.048))
+            row_pieces.append(slab(f"{name}_rimtop{r}", x0, y0, x1, y0 - rail, 0.032, thick * 0.36, frame, lean, nx, bevel_w=0.014))
+            row_pieces.append(slab(f"{name}_rimbot{r}", x0, y1 + rail, x1, y1, 0.032, thick * 0.36, frame, lean, nx, bevel_w=0.014))
+            end_w = max(0.08, first_at * 0.62)
+            row_pieces.append(slab(f"{name}_endl{r}", x0 - 0.02, y0 + 0.01, x0 + end_w, y1 - 0.01, 0.036, thick * 0.42, frame, lean, 1, bevel_w=0.016))
+            row_pieces.append(slab(f"{name}_endr{r}", x1 - end_w, y0 + 0.01, x1 + 0.02, y1 - 0.01, 0.036, thick * 0.42, frame, lean, 1, bevel_w=0.016))
+        elif profile == "curved_arch":
+            # Sculpted arched trough with continuous proud upper/lower arch moldings and tapered end collars
+            row_pieces.append(slab(f"{name}_trough{r}", x0, y0, x1, y1, 0.0, thick, frame, lean, nx, bevel_w=0.024))
+            rail = float(item.get("rim", 0.045))
+            row_pieces.append(slab(f"{name}_archtop{r}", x0 - 0.02, y0 + 0.015, x1 + 0.02, y0 - rail, 0.035, thick * 0.4, frame, lean, nx, bevel_w=0.015))
+            row_pieces.append(slab(f"{name}_archbot{r}", x0 - 0.02, y1 + rail, x1 + 0.02, y1 - 0.015, 0.035, thick * 0.4, frame, lean, nx, bevel_w=0.015))
+            end_w = max(0.075, first_at * 0.55)
+            row_pieces.append(slab(f"{name}_coll{r}", x0 - 0.03, y0 + 0.02, x0 + end_w, y1 - 0.02, 0.04, thick * 0.45, frame, lean, 1, bevel_w=0.016))
+            row_pieces.append(slab(f"{name}_colr{r}", x1 - end_w, y0 + 0.02, x1 + 0.03, y1 - 0.02, 0.04, thick * 0.45, frame, lean, 1, bevel_w=0.016))
+        elif profile == "segmented_tube":
+            # Horizontal sight-glass manifold cradle + machined collar rings dividing every cell + pipe flanges
+            row_pieces.append(slab(f"{name}_trough{r}", x0, y0, x1, y1, -0.01, thick * 1.05, frame, lean, nx, bevel_w=0.03, bevel_segs=5))
+            rail = float(item.get("rim", 0.04))
+            row_pieces.append(slab(f"{name}_tubetop{r}", x0, y0 + 0.01, x1, y0 - rail, 0.035, thick * 0.42, frame, lean, nx, bevel_w=0.018, bevel_segs=4))
+            row_pieces.append(slab(f"{name}_tubebot{r}", x0, y1 + rail, x1, y1 - 0.01, 0.035, thick * 0.42, frame, lean, nx, bevel_w=0.018, bevel_segs=4))
+            # Pipe end flanges
+            fl_w = max(0.09, first_at * 0.65)
+            row_pieces.append(slab(f"{name}_pfrl{r}", x0 - 0.05, y0 + 0.04, x0 + fl_w * 0.75, y1 - 0.04, 0.05, thick * 0.6, frame, lean, 1, bevel_w=0.02, bevel_segs=4))
+            row_pieces.append(slab(f"{name}_pfrr{r}", x1 - fl_w * 0.75, y0 + 0.04, x1 + 0.05, y1 - 0.04, 0.05, thick * 0.6, frame, lean, 1, bevel_w=0.02, bevel_segs=4))
+            # Segment collar bands between cells
+            cx_div = x0 + first_at - gap * 0.5
+            for c_div in range(n + 1):
+                dw = max(0.024, gap * 0.85)
+                row_pieces.append(slab(f"{name}_ring{r}_{c_div}", cx_div - dw * 0.5, y0 + 0.02, cx_div + dw * 0.5, y1 - 0.02, 0.048, thick * 0.55, frame, lean, 1, bevel_w=0.01, bevel_segs=3))
+                cx_div += cw_ + gap
+        elif profile == "beveled_drum":
+            # Heavy chamfered mechanical odometer / drum bezel with deep shadow window and cell dividers
+            row_pieces.append(slab(f"{name}_drumbody{r}", x0 - 0.04, y0 + 0.03, x1 + 0.04, y1 - 0.03, 0.01, thick * 1.25, frame, lean, nx, bevel_w=0.042, bevel_segs=2))
+            rail = float(item.get("rim", 0.062))
+            row_pieces.append(slab(f"{name}_drumtop{r}", x0 - 0.02, y0 + 0.015, x1 + 0.02, y0 - rail, 0.048, thick * 0.45, frame, lean, nx, bevel_w=0.022, bevel_segs=2))
+            row_pieces.append(slab(f"{name}_drumbot{r}", x0 - 0.02, y1 + rail, x1 + 0.02, y1 - 0.015, 0.048, thick * 0.45, frame, lean, nx, bevel_w=0.022, bevel_segs=2))
+            end_w = max(0.08, first_at * 0.62)
+            row_pieces.append(slab(f"{name}_druml{r}", x0 - 0.02, y0 + 0.015, x0 + end_w, y1 - 0.015, 0.048, thick * 0.45, frame, lean, 1, bevel_w=0.022, bevel_segs=2))
+            row_pieces.append(slab(f"{name}_drumr{r}", x1 - end_w, y0 + 0.015, x1 + 0.02, y1 - 0.015, 0.048, thick * 0.45, frame, lean, 1, bevel_w=0.022, bevel_segs=2))
+            # Thin recessed drum window dividers between cells
+            cx_div = x0 + first_at + cw_ + gap * 0.5
+            for c_div in range(max(0, n - 1)):
+                dw = max(0.018, gap * 0.65)
+                row_pieces.append(slab(f"{name}_div{r}_{c_div}", cx_div - dw * 0.5, y0 - rail * 0.6, cx_div + dw * 0.5, y1 + rail * 0.6, 0.036, thick * 0.4, frame, lean, 1, bevel_w=0.006, bevel_segs=2))
+                cx_div += cw_ + gap
+        else:
+            # Classic "spike" profile — exact original geometry
+            row_pieces.append(slab(f"{name}_trough{r}", x0, y0, x1, y1, 0.0, thick, frame, lean, nx))
+            rim = float(item.get("rim", 0.035))
+            if rim > 0:
+                row_pieces.append(slab(f"{name}_rimtop{r}", x0, y0, x1, y0 - rim, 0.025, thick * 0.3, frame, lean, nx))
+                row_pieces.append(slab(f"{name}_rimbot{r}", x0, y1 + rim, x1, y1, 0.025, thick * 0.3, frame, lean, nx))
+
         # the cells: wells sunk into the trough
-        cx = x0 + float(item.get("first_cell_at", 0.14))
+        cx = x0 + first_at
         row_anchor = []
+        well_z = 0.012 if profile != "spike" else 0.02
         for c in range(n):
             wx0, wx1 = cx, cx + cw_
             wy1, wy0 = y1 + 0.03 + pad, y0 - 0.03 - pad
-            row_pieces.append(slab(f"{name}_well{r}_{c}", wx0, wy0, wx1, wy1, 0.02, thick * 0.5, well, lean))
+            row_pieces.append(slab(f"{name}_well{r}_{c}", wx0, wy0, wx1, wy1, well_z, thick * 0.5, well, lean))
             # the well's parallelogram leans with the trough: its top edge sits at wy0 (shear 0 at y0), bottom at wy1
             # — and follows the warp (its centre's bow, its height's taper)
             t = ((wx0 + wx1) / 2 - x0) / max(1e-6, x1 - x0)
@@ -439,9 +744,51 @@ def gauge_objects(name, item, index, anchors):
             row_anchor.append({"x0": wx0 + lean * (wy1 - wy0), "y0": yc + (wy0 - yc) * k_ + b_, "x1": wx1, "y1": yc + (wy1 - yc) * k_ + b_,
                                "rot": round(-math.degrees(math.atan(slope)), 2)})   # Roblox Rotation (clockwise +): rising right = negative
             cx += cw_ + gap
+
+        # Curved sight-glass cover spanning over the row's recessed wells
+        if want_glass and glass_mat is not None:
+            gx0 = x0 + first_at - 0.02
+            gx1 = x0 + first_at + n * (cw_ + gap) - gap + 0.02
+            gy0 = y0 - 0.02 - pad * 0.55
+            gy1 = y1 + 0.02 + pad * 0.55
+            g_z = 0.038 if profile != "spike" else 0.028
+            g_arch = float(item.get("glass_arch", max(0.05, ch_ * 0.24)))
+            g_ob = _make_curved_glass_cover(
+                f"{name}_glass{r}",
+                gx0, gy0, gx1, gy1, g_z, g_arch, glass_mat, shear=lean, nx=24 if (bow or taper) else 16, ny=10,
+            )
+            row_pieces.append(g_ob)
+            if glass_objects is not None:
+                glass_objects.append(g_ob)
+
         for ob in row_pieces:
             warp(ob, x0, x1, yc)
         made.extend(row_pieces)
+
+        # Physical recessed brass/steel rivets placed around corners & along housing rails (warped to match profile!)
+        if want_rivets and rivet_mat is not None:
+            rr = float(item.get("rivet_radius", max(0.018, min(0.032, row_h * 0.065))))
+            rz = 0.038 if profile in ("straight_riveted", "curved_arch") else (0.05 if profile in ("beveled_drum", "segmented_tube") else 0.026)
+            inset_x = max(0.045, first_at * 0.34)
+            inset_y = max(0.026, pad * 0.45)
+            # Corner rivets
+            pts = [
+                (x0 + inset_x, y0 - inset_y),
+                (x0 + inset_x + lean * (y1 - y0), y1 + inset_y),
+                (x1 - inset_x, y0 - inset_y),
+                (x1 - inset_x + lean * (y1 - y0), y1 + inset_y),
+            ]
+            # Intermediate rail rivets along long housings
+            span_x = max(0.0, (x1 - inset_x) - (x0 + inset_x))
+            n_mid = max(0, int(span_x / max(0.85, cw_ * 2.4)) - 1)
+            for mi in range(1, n_mid + 1):
+                mx = x0 + inset_x + span_x * (mi / (n_mid + 1))
+                pts.append((mx, y0 - inset_y * 0.85))
+                pts.append((mx + lean * (y1 - y0), y1 + inset_y * 0.85))
+            for ri, (rx, ry) in enumerate(pts):
+                wx, wy = warp_point(rx, ry, x0, x1, yc)
+                made.extend(_make_rivet(f"{name}_riv{r}_{ri}", wx, wy, rz, rr, rivet_mat, collar_mat))
+
         anchors.append({"row": r, "cells": row_anchor, "lean": lean, "cell": [cw_, ch_]})
         if cap == "spike":
             # a blade-like spike past the right end
@@ -461,6 +808,7 @@ def gauge_objects(name, item, index, anchors):
             bpy.context.scene.collection.objects.link(ob)
             ob.data.materials.append(frame)
             made.append(ob)
+
         def horn(x_end, direction, hh, tag):
             # a crescent horn: from the row's end it sweeps out, then curls up and back over the trough, tapering to
             # a point — `cap_length` is its reach, `horn_lift` how far it climbs (row heights); direction +1 = right
@@ -705,9 +1053,10 @@ def pbr(name, base, roughness, metallic=0.0, coat=0.0, transmission=0.0, ior=1.4
     return mat
 
 
-def dial_objects(name, item, index, dial_info):
-    """a round INSTRUMENT (a tachometer, a compass, a clock): a chrome bezel, a recessed dark face, an engraved track
-    groove, emissive ticks (hot in the red zone), optional numerals, and a soft glare arc (a clear coat, not a dome).
+def dial_objects(name, item, index, dial_info, spec=None, glass_objects=None):
+    """a round INSTRUMENT (a tachometer, a compass, a clock): a machined bezel, recessed dial bowl, physical center
+    boss pin, optional riveted mounting flange, engraved track groove, emissive ticks (hot in the red zone), optional
+    numerals, and either a real curved optical glass dome (`glass_dome: true`) or soft glare arc.
     The sweep runs CLOCKWISE in screen space from `start` degrees (0 = right) through `sweep` degrees, like the art
     pieces it replaces; dial_info gets the track radius for the anchors file (the live overlays sit on it)"""
     R = float(item.get("radius", 1.0))
@@ -718,6 +1067,8 @@ def dial_objects(name, item, index, dial_info):
     red_col = tuple(item.get("red", (0.85, 0.12, 0.16)))
     track_r = R * float(item.get("track", 0.86))
     glow = float(item.get("tick_glow", 3.0))
+    is_open = item.get("style") == "open"
+    want_dome = bool(item.get("glass_dome", False)) and not is_open
     made = []
 
     def ang(t):  # screen-clockwise from the right -> Blender (y up) counter-clockwise
@@ -762,7 +1113,7 @@ def dial_objects(name, item, index, dial_info):
     # "style": "open" — a street racer's tach (Need for Speed Heat, measured from its stills 2026-10-16): NO bezel, no
     # face, no glass — the world shows through; an outer neon arc (a bright core + a wide faint halo), a thin white track
     # arc the ticks hang from, the redline as its own red arc; ticks and numerals as below
-    if item.get("style") == "open":
+    if is_open:
         glow_col = tuple(item.get("glow_arc", (0.25, 0.62, 1.0)))
         tick_col_ = tuple(item.get("tick", (0.95, 0.97, 1.0)))
         arc(f"{name}_glow_core", R * 0.97, R * 0.012, 0, 1, emissive(f"{name}_glowc", glow_col, glow * 1.6), R * 0.03)
@@ -771,8 +1122,11 @@ def dial_objects(name, item, index, dial_info):
         arc(f"{name}_redline", R * 0.78, R * 0.012, red_from, 1, emissive(f"{name}_rl", red_col, glow * 1.4), R * 0.03)
         arc(f"{name}_redhalo", R * 0.78, R * 0.04, red_from, 1, halo_mat(f"{name}_rlh", red_col, glow, 0.25), R * 0.02)
         track_r = R * 0.78
+        tick_z = R * 0.04
     else:
-        made += instrument_body(name, item, R, face_col, track_r)
+        made += instrument_body(name, item, R, face_col, track_r, spec=spec)
+        bowl_depth = float(item.get("bowl_depth", 0.055)) * R
+        tick_z = -bowl_depth + R * 0.018
     majors, minors = int(item.get("majors", 10)), int(item.get("minors", 5))
     tick_mat = emissive(f"{name}_tick", tick_col, glow)
     red_mat = emissive(f"{name}_red", red_col, glow * 1.4)
@@ -782,7 +1136,7 @@ def dial_objects(name, item, index, dial_info):
         major = k % minors == 0
         r0, r1 = R * (0.62 if major else 0.68), R * 0.76
         a_ = ang(t)
-        bpy.ops.mesh.primitive_cube_add(size=1, location=(math.cos(a_) * (r0 + r1) / 2, math.sin(a_) * (r0 + r1) / 2, R * 0.04))
+        bpy.ops.mesh.primitive_cube_add(size=1, location=(math.cos(a_) * (r0 + r1) / 2, math.sin(a_) * (r0 + r1) / 2, tick_z))
         tk = bpy.context.active_object
         tk.scale = (r1 - r0, R * (0.022 if major else 0.011), R * 0.01)
         tk.rotation_euler = (0, 0, a_)
@@ -796,10 +1150,27 @@ def dial_objects(name, item, index, dial_info):
             t = k / majors
             a_ = ang(t)
             ob = text_object(f"{name}_n{k}", {"text": str(k), "font": font, "scale": R * float(item.get("numerals_scale", 0.13)),
-                                              "x": math.cos(a_) * R * 0.5, "y": math.sin(a_) * R * 0.5, "z": R * 0.04}, 0.005, 0.0, 0.0,
+                                              "x": math.cos(a_) * R * 0.5, "y": math.sin(a_) * R * 0.5, "z": tick_z + R * 0.004}, 0.005, 0.0, 0.0,
                              nred if t >= red_from else nmat)
             made.append(ob)
-    if item.get("style") != "open" and item.get("glare", True):
+    if want_dome:
+        gm_spec = item.get("glass_material", "crystal_glass")
+        glass_mat = lookdev.build_glass_material(
+            f"{name}_dome_glass",
+            gm_spec,
+            overrides={
+                "condensation": float(item.get("condensation", 0.0)),
+                "scratches": float(item.get("scratches", 0.18)),
+            },
+        )
+        dome_h = float(item.get("dome_height", 0.14)) * R
+        dome = _make_glass_dome(f"{name}_glass_dome", R * 0.955, R * 0.032, dome_h, glass_mat)
+        made.append(dome)
+        if glass_objects is not None:
+            glass_objects.append(dome)
+    # Suppress legacy fake glare arc when real optical glass_dome is enabled unless explicitly requested
+    default_glare = not want_dome
+    if not is_open and item.get("glare", default_glare):
         made.append(glare_arc(name, item, R))
     # the item's own place: everything moves by x, y (several dials on one plate each get their own anchors)
     ox, oy = float(item.get("x", 0)), float(item.get("y", 0))
@@ -811,34 +1182,103 @@ def dial_objects(name, item, index, dial_info):
     return made
 
 
-def instrument_body(name, item, R, face_col, track_r):
-    """the classic instrument: bezel, step, matte face, engraved track groove"""
+def instrument_body(name, item, R, face_col, track_r, spec=None):
+    """Instrument housing: machined bezel, recessed dial bowl with sloped inner wall, matte face,
+    engraved track groove, physical turned center boss pin, and optional riveted bezel flange."""
+    import bmesh
     made = []
     start, sweep = float(item.get("start", 150)), float(item.get("sweep", 240))
+    bowl_depth = float(item.get("bowl_depth", 0.055)) * R
+    bezel_w = R * float(item.get("bezel_width", 0.068))
 
     def ang(t):
         return -math.radians(start + sweep * t)
 
-    bpy.ops.mesh.primitive_torus_add(major_radius=R, minor_radius=R * float(item.get("bezel_width", 0.065)), major_segments=160, minor_segments=24)
+    # Resolve bezel material: string lookdev preset, dict, or inherit curated spec material, else classic chrome
+    raw_bz = item.get("bezel")
+    spec_mat = (spec or {}).get("material")
+    if raw_bz is None and isinstance(spec_mat, str) and lookdev.is_lookdev_preset(spec_mat):
+        raw_bz = spec_mat
+    use_ld = _uses_lookdev(raw_bz, item, spec or {})
+    if use_ld:
+        bz_spec = raw_bz if raw_bz is not None else (spec_mat or "aged_brass")
+        bz_mat = lookdev.build_wear_material(f"{name}_bezel", bz_spec, overrides=_lookdev_overrides(spec or {}, item))
+        step_mat = lookdev.build_wear_material(
+            f"{name}_step",
+            bz_spec,
+            overrides={**_lookdev_overrides(spec or {}, item), "patina": 0.78, "roughness": 0.44},
+        )
+    elif isinstance(raw_bz, str):
+        bz_mat = lookdev.build_wear_material(f"{name}_bezel", raw_bz, overrides=_lookdev_overrides(spec or {}, item))
+        step_mat = pbr(f"{name}_step", tuple(item.get("step", (0.2, 0.21, 0.24))), 0.3, 1.0)
+    else:
+        bzc = raw_bz or {}
+        bz_mat = pbr(
+            f"{name}_bezel",
+            tuple(bzc.get("base", (0.9, 0.9, 0.94))),
+            float(bzc.get("roughness", 0.12)),
+            float(bzc.get("metallic", 1.0)),
+            float(bzc.get("coat", 0.5)),
+        )
+        step_mat = pbr(f"{name}_step", tuple(item.get("step", (0.2, 0.21, 0.24))), 0.3, 1.0)
+
+    # 1. Outer machined bezel torus sitting proud at z = +0.025*R
+    bpy.ops.mesh.primitive_torus_add(
+        major_radius=R,
+        minor_radius=bezel_w,
+        major_segments=160,
+        minor_segments=28,
+        location=(0.0, 0.0, R * 0.025),
+    )
     bz = bpy.context.active_object
-    # the bezel's metal: chrome by default, or {"base", "roughness", "metallic"} (a smoked gunmetal ring for a street HUD)
-    bzc = item.get("bezel") or {}
-    bz.data.materials.append(pbr(f"{name}_bezel", tuple(bzc.get("base", (0.9, 0.9, 0.94))), float(bzc.get("roughness", 0.12)),
-                                 float(bzc.get("metallic", 1.0)), float(bzc.get("coat", 0.5))))
+    _smooth_mesh(bz.data)
+    bz.data.materials.append(bz_mat)
     made.append(bz)
-    bpy.ops.mesh.primitive_cylinder_add(vertices=160, radius=R * 0.955, depth=R * 0.06, location=(0, 0, -R * 0.02))
-    st = bpy.context.active_object
-    st.data.materials.append(pbr(f"{name}_step", tuple(item.get("step", (0.2, 0.21, 0.24))), 0.3, 1.0))
-    made.append(st)
-    bpy.ops.mesh.primitive_cylinder_add(vertices=160, radius=R * 0.93, depth=R * 0.04, location=(0, 0, R * 0.005))
+
+    # 2. Recessed dial bowl inner chamfer wall (tapered ring descending from bezel inner lip to deep face floor)
+    bm_wall = bmesh.new()
+    segs = 128
+    r_outer = R * 0.965
+    r_inner = R * 0.895
+    z_top = R * 0.028
+    z_bot = -bowl_depth
+    top_ring = []
+    bot_ring = []
+    for si in range(segs):
+        th = 2.0 * math.pi * si / segs
+        ct, st_ = math.cos(th), math.sin(th)
+        top_ring.append(bm_wall.verts.new((ct * r_outer, st_ * r_outer, z_top)))
+        bot_ring.append(bm_wall.verts.new((ct * r_inner, st_ * r_inner, z_bot)))
+    for si in range(segs):
+        sn = (si + 1) % segs
+        bm_wall.faces.new((top_ring[si], bot_ring[si], bot_ring[sn], top_ring[sn]))
+    bm_wall.normal_update()
+    me_wall = bpy.data.meshes.new(f"{name}_bowl_wall")
+    bm_wall.to_mesh(me_wall)
+    bm_wall.free()
+    _smooth_mesh(me_wall)
+    ob_wall = bpy.data.objects.new(me_wall.name, me_wall)
+    bpy.context.scene.collection.objects.link(ob_wall)
+    ob_wall.data.materials.append(step_mat)
+    made.append(ob_wall)
+
+    # 3. Recessed matte dial face floor sitting inside the bowl
+    bpy.ops.mesh.primitive_cylinder_add(
+        vertices=160,
+        radius=R * 0.935,
+        depth=R * 0.04,
+        location=(0, 0, -bowl_depth - R * 0.015),
+    )
     face = bpy.context.active_object
-    fm = pbr(f"{name}_face", face_col, 0.8, 0.0, float(item.get("face_coat", 0.0)))
+    fm = pbr(f"{name}_face", face_col, 0.82, 0.0, float(item.get("face_coat", 0.0)))
     # (a gauge face is MATTE: the studio key is huge, so even a 4 % dielectric sheen lit the black face mid-grey)
     fb = fm.node_tree.nodes["Principled BSDF"]
     if "Specular IOR Level" in fb.inputs:
         fb.inputs["Specular IOR Level"].default_value = float(item.get("face_sheen", 0.0))
     face.data.materials.append(fm)
     made.append(face)
+
+    # 4. Engraved recessed track groove along the dial sweep
     cu = bpy.data.curves.new(f"{name}_track", type="CURVE")
     cu.dimensions = "3D"
     cu.bevel_depth = R * float(item.get("track_width", 0.045))
@@ -848,11 +1288,91 @@ def instrument_body(name, item, R, face_col, track_r):
     sp.points.add(n - 1)
     for i in range(n):
         a_ = ang(i / (n - 1))
-        sp.points[i].co = (math.cos(a_) * track_r, math.sin(a_) * track_r, R * 0.03, 1.0)
+        sp.points[i].co = (math.cos(a_) * track_r, math.sin(a_) * track_r, -bowl_depth + R * 0.01, 1.0)
     tr = bpy.data.objects.new(cu.name, cu)
     bpy.context.scene.collection.objects.link(tr)
     tr.data.materials.append(pbr(f"{name}_groove", (0.03, 0.035, 0.06), 0.5, 0.2))
     made.append(tr)
+
+    # 5. Physical turned center boss pin (anchor pivot for Roblox's live needle)
+    if item.get("center_boss", True):
+        boss_r = R * float(item.get("boss_radius", 0.088))
+        boss_z = -bowl_depth + R * 0.008
+        # Lower tapered collar seated on dial face
+        bm_b = bmesh.new()
+        bmesh.ops.create_cone(
+            bm_b,
+            cap_ends=True,
+            cap_tris=False,
+            segments=36,
+            radius1=boss_r * 1.22,
+            radius2=boss_r * 0.78,
+            depth=R * 0.036,
+        )
+        me_b = bpy.data.meshes.new(f"{name}_boss_base")
+        bm_b.to_mesh(me_b)
+        bm_b.free()
+        _smooth_mesh(me_b)
+        ob_b = bpy.data.objects.new(me_b.name, me_b)
+        bpy.context.scene.collection.objects.link(ob_b)
+        ob_b.location = (0.0, 0.0, boss_z + R * 0.018)
+        ob_b.data.materials.append(step_mat)
+        made.append(ob_b)
+        # Raised polished center pin cap
+        made.extend(_make_rivet(f"{name}_boss_pin", 0.0, 0.0, boss_z + R * 0.032, boss_r * 0.62, bz_mat, step_mat))
+
+    # 6. Optional riveted outer annular mounting flange around the bezel (hollow center keeps recessed bowl open!)
+    if item.get("rivets", False):
+        flange_r = R * float(item.get("flange_radius", 1.15))
+        inner_r = R * 0.955
+        z_top = R * 0.012
+        z_bot = -bowl_depth - R * 0.025
+        bm_fl = bmesh.new()
+        fsegs = 96
+        top_o, top_i, bot_o, bot_i = [], [], [], []
+        for si in range(fsegs):
+            th = 2.0 * math.pi * si / fsegs
+            ct, st_ = math.cos(th), math.sin(th)
+            top_o.append(bm_fl.verts.new((ct * flange_r, st_ * flange_r, z_top)))
+            top_i.append(bm_fl.verts.new((ct * inner_r, st_ * inner_r, z_top)))
+            bot_o.append(bm_fl.verts.new((ct * flange_r, st_ * flange_r, z_bot)))
+            bot_i.append(bm_fl.verts.new((ct * inner_r, st_ * inner_r, z_bot)))
+        for si in range(fsegs):
+            sn = (si + 1) % fsegs
+            bm_fl.faces.new((top_i[si], top_o[si], top_o[sn], top_i[sn]))
+            bm_fl.faces.new((bot_o[si], bot_i[si], bot_i[sn], bot_o[sn]))
+            bm_fl.faces.new((top_o[si], bot_o[si], bot_o[sn], top_o[sn]))
+            bm_fl.faces.new((bot_i[si], top_i[si], top_i[sn], bot_i[sn]))
+        bm_fl.normal_update()
+        me_fl = bpy.data.meshes.new(f"{name}_flange")
+        bm_fl.to_mesh(me_fl)
+        bm_fl.free()
+        _smooth_mesh(me_fl)
+        fl = bpy.data.objects.new(me_fl.name, me_fl)
+        bpy.context.scene.collection.objects.link(fl)
+        bev = fl.modifiers.new("bevel", "BEVEL")
+        bev.width = R * 0.012
+        bev.segments = 3
+        fl.data.materials.append(step_mat)
+        made.append(fl)
+
+        rcount = max(3, int(item.get("rivet_count", 6)))
+        r_ring = R * float(item.get("rivet_ring", 1.09))
+        rr = R * float(item.get("rivet_radius", 0.034))
+        angle_off = math.radians(float(item.get("rivet_offset_deg", 30.0)))
+        for k in range(rcount):
+            th = angle_off + 2.0 * math.pi * k / rcount
+            made.extend(
+                _make_rivet(
+                    f"{name}_flange_riv{k}",
+                    math.cos(th) * r_ring,
+                    math.sin(th) * r_ring,
+                    z_top,
+                    rr,
+                    bz_mat,
+                    step_mat,
+                )
+            )
     return made
 
 
@@ -928,17 +1448,13 @@ def main():
     sc.render.image_settings.file_format = "PNG"
     sc.render.image_settings.color_mode = "RGBA"
     sc.view_settings.view_transform = "Standard"
-    world = bpy.data.worlds.new("w")
-    sc.world = world
-    world.use_nodes = True
-    world.node_tree.nodes["Background"].inputs[0].default_value = (0.22, 0.22, 0.26, 1.0)
-    world.node_tree.nodes["Background"].inputs[1].default_value = float(spec.get("world", 0.6))
 
     depth = float(spec.get("depth", 0.10))
     bevel = float(spec.get("bevel", 0.025))
     outline = float(spec.get("outline", 0.035))
     mat = material(spec)
     pieces = []
+    glass_objects = []
     gauge_anchors = []
     gem_rects = []
     dial_info = []
@@ -946,9 +1462,9 @@ def main():
         if item.get("ring"):
             pieces.extend(ring_object(f"ring{i}", item, i))
         elif item.get("dial"):
-            pieces.extend(dial_objects(f"dial{i}", item, i, dial_info))
+            pieces.extend(dial_objects(f"dial{i}", item, i, dial_info, spec=spec, glass_objects=glass_objects))
         elif item.get("gauge"):
-            pieces.extend(gauge_objects(f"gauge{i}", item, i, gauge_anchors))
+            pieces.extend(gauge_objects(f"gauge{i}", item, i, gauge_anchors, spec=spec, glass_objects=glass_objects))
         elif item.get("gem"):
             pieces.extend(gem_objects(f"gem{i}", item, i, gem_rects))
         else:
@@ -960,41 +1476,27 @@ def main():
                 continue
             ob = text_object(f"outline{i}", item, depth * 0.9, 0.0, outline, omat)
             ob.location.z = -0.06
-
-    # the rig: key (warm, top-left), rim (cool, right), a bright strip above and a dark floor below for the chrome
-    def light(name, kind, loc, energy, color=(1, 1, 1), size=2.0):
-        ld = bpy.data.lights.new(name, kind)
-        ld.energy = energy
-        ld.color = color
-        if kind == "AREA":
-            ld.size = size
-        lo = bpy.data.objects.new(name, ld)
-        sc.collection.objects.link(lo)
-        lo.location = loc
-        direction = -__import__("mathutils").Vector(loc)
-        lo.rotation_euler = direction.to_track_quat("-Z", "Y").to_euler()
-        return lo
+            pieces.append(ob)
 
     x0, y0, x1, y1 = bounds(pieces)
     cx, cy = (x0 + x1) / 2, (y0 + y1) / 2
     span = max(x1 - x0, y1 - y0) * 1.18
     ex = float(spec.get("exposure", 1.0))  # (a dark gauge plate wants ~0.3; a chrome logotype 1.0)
-    light("key", "AREA", (cx - span, cy + span, span * 2.2), 900 * span * span * ex, (1.0, 0.92, 0.8), span * 1.5)
-    light("rim", "AREA", (cx + span * 1.2, cy - span * 0.3, span * 1.4), 500 * span * span * ex, (0.75, 0.85, 1.0), span)
-    strip = bpy.data.meshes.new("strip")
-    strip.from_pydata([(cx - span * 3, cy + span * 1.2, span * 1.6), (cx + span * 3, cy + span * 1.2, span * 1.6),
-                       (cx + span * 3, cy + span * 2.2, span * 0.8), (cx - span * 3, cy + span * 2.2, span * 0.8)], [], [(0, 1, 2, 3)])
-    so = bpy.data.objects.new("strip", strip)
-    sc.collection.objects.link(so)
-    so.data.materials.append(emissive("hot", (1.0, 0.97, 0.9), 6.0 * ex))
-    so.visible_camera = False
-    floor = bpy.data.meshes.new("floor")
-    floor.from_pydata([(cx - span * 3, cy - span * 1.2, span * 1.6), (cx + span * 3, cy - span * 1.2, span * 1.6),
-                       (cx + span * 3, cy - span * 2.4, span * 0.6), (cx - span * 3, cy - span * 2.4, span * 0.6)], [], [(0, 1, 2, 3)])
-    fo = bpy.data.objects.new("floor", floor)
-    sc.collection.objects.link(fo)
-    fo.data.materials.append(emissive("dark", (0.05, 0.04, 0.03), 1.0))
-    fo.visible_camera = False
+    world_env = lookdev.discover_world_env(
+        spec.get("world_env"),
+        spec_path=spec_path,
+        out_path=out,
+        identity=spec.get("identity"),
+    )
+    lookdev.setup_world_and_studio_rig(
+        sc,
+        center=(cx, cy),
+        span=span,
+        world_env=world_env,
+        exposure=ex,
+        world_strength=float(spec.get("world", 0.6)),
+        key_angle=float(spec.get("key_angle", -45.0)),
+    )
 
     cam = bpy.data.cameras.new("cam")
     cam.type = "ORTHO"
@@ -1010,7 +1512,19 @@ def main():
     cam.ortho_scale = max(cw_, ch_ * w / h) if w >= h else max(ch_, cw_ * h / w)
     os.makedirs(os.path.dirname(os.path.abspath(out)) or ".", exist_ok=True)
     sc.render.filepath = os.path.abspath(out)
+
+    aov_ctx = None
+    if spec.get("aov", False):
+        glass_set = set(glass_objects)
+        base_objs = [ob for ob in pieces if ob not in glass_set]
+        aov_ctx = lookdev.setup_aov_compositor(sc, out, glass_objects=glass_objects, base_objects=base_objs)
+
     bpy.ops.render.render(write_still=True)
+
+    aov_paths = None
+    if aov_ctx is not None:
+        aov_paths = lookdev.finalize_aov_outputs(aov_ctx)
+
     # (despeckle erodes 2 px and grows 4: it cleans a glass dome's hairlines, but it also ERASED an open neon dial's
     # numerals, minor ticks and thin arc cores — 2026-10-16; a spec may say "despeckle": false, an open dial skips it)
     open_dial = any(isinstance(it, dict) and it.get("dial") and it.get("style") == "open" for it in spec.get("items") or [])
@@ -1050,9 +1564,19 @@ def main():
     if len(anchors) > 2:
         with open(os.path.splitext(os.path.abspath(out))[0] + ".anchors.json", "w", encoding="utf-8", newline=chr(10)) as fh:
             json.dump(anchors, fh, indent=1)
-    print(json.dumps({"schema": 1, "status": "pass", "summary": f"rendered {os.path.basename(out)} ({w}x{h}, {len(pieces)} piece(s), {spec.get('material', 'chrome_gold')})"
-                      + (f" — {len(reads)} read-back warning(s)" if reads else ""),
-                      "next_action": (reads[0] if reads else f"LOOK at {out}; use it as art:<identity>/<name> in the screen"), "warnings": reads}))
+    result = {
+        "schema": 1,
+        "status": "pass",
+        "summary": f"rendered {os.path.basename(out)} ({w}x{h}, {len(pieces)} piece(s), {spec.get('material', 'chrome_gold')})"
+        + (f" — {len(reads)} read-back warning(s)" if reads else ""),
+        "next_action": (reads[0] if reads else f"LOOK at {out}; use it as art:<identity>/<name> in the screen"),
+        "warnings": reads,
+    }
+    if aov_paths:
+        result["aov"] = aov_paths
+    if world_env:
+        result["world_env"] = world_env
+    print(json.dumps(result))
 
 
 if __name__ == "__main__":

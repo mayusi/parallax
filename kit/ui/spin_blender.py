@@ -15,6 +15,11 @@ import sys
 
 import bpy  # noqa: E402
 
+HERE = os.path.dirname(os.path.abspath(__file__))
+if HERE not in sys.path:
+    sys.path.insert(0, HERE)
+import lookdev  # noqa: E402
+
 argv = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
 job = json.load(open(argv[argv.index("--job") + 1], encoding="utf-8"))
 
@@ -106,57 +111,90 @@ if grid:
     ob = bpy.context.view_layer.objects.active
 me = ob.data
 
-# --- materials: metal everywhere, the artwork on the front face (UVs = the image's own pixels)
+# --- materials: lookdev PBR metal with Bevel edge-wear, AO patina & brushed foil; artwork on front face
 spec = job.get("material", "gold")
-cfg = METALS.get(spec, METALS["gold"]) if isinstance(spec, str) else spec
-# the EDGE (sides + bevel) may differ from the face's metal (--edge): a gold face on a dark enamel rim, a silver rim
 edge = job.get("edge")
-if isinstance(edge, str) and edge.startswith("#") and len(edge) == 7:
-    lin = [((int(edge[i:i + 2], 16) / 255) ** 2.2) for i in (1, 3, 5)]  # (sRGB -> linear: Blender colours are linear)
-    ecfg = {"base": lin, "metallic": 0.15, "roughness": 0.4}
-else:
-    ecfg = METALS.get(edge, cfg) if edge else cfg
-metal = bpy.data.materials.new("metal")
-metal.use_nodes = True
-b = metal.node_tree.nodes["Principled BSDF"]
-b.inputs["Base Color"].default_value = tuple(ecfg["base"]) + (1.0,)
-b.inputs["Metallic"].default_value = float(ecfg.get("metallic", 1.0))
-b.inputs["Roughness"].default_value = float(ecfg.get("roughness", 0.25))
-if "Coat Weight" in b.inputs:
-    b.inputs["Coat Weight"].default_value = 0.3
+foil_amt = float(job.get("foil", job.get("brushed", 0.0)))
+metal_overrides = {}
+for k_ in ("wear_edge", "patina", "patina_color", "edge_color", "anisotropic", "anisotropic_rotation", "hammered", "bump_strength", "roughness", "metallic", "coat"):
+    if k_ in job and job[k_] is not None:
+        metal_overrides[k_] = job[k_]
+if foil_amt > 0.0 and "anisotropic" not in metal_overrides:
+    metal_overrides["anisotropic"] = min(1.0, max(0.35, foil_amt))
+
+edge_target = edge if edge else spec
+try:
+    ecfg = lookdev.resolve_material_spec(edge_target, overrides=metal_overrides)
+except ValueError:
+    cfg_fallback = METALS.get(spec, METALS["gold"]) if isinstance(spec, str) else spec
+    ecfg = lookdev.resolve_material_spec(cfg_fallback, overrides=metal_overrides)
+
+# Use full lookdev Bevel+AO edge-wear & brushed foil shader on the extruded rim/bevel
+metal = lookdev.build_wear_material("metal", edge_target if edge_target is not None else ecfg, overrides=metal_overrides)
 me.materials.append(metal)
+
+
 def art_material(name, path):
-    """a printed face: the picture on the kit's own UV map, a little metal, a coat by --gloss"""
+    """a printed face: the picture on the kit's own UV map, optional brushed foil sheen, a coat by --gloss"""
     m = bpy.data.materials.new(name)
     m.use_nodes = True
     nt = m.node_tree
-    fb = nt.nodes["Principled BSDF"]
-    tex = nt.nodes.new("ShaderNodeTexImage")
+    nodes, links = nt.nodes, nt.links
+    fb = nodes["Principled BSDF"]
+    tex = nodes.new("ShaderNodeTexImage")
     tex.image = bpy.data.images.load(path)
-    uvn = nt.nodes.new("ShaderNodeUVMap")
+    uvn = nodes.new("ShaderNodeUVMap")
     uvn.uv_map = "uv"  # (a converted curve already carries its own UV layer: name ours, or the face samples that one)
-    nt.links.new(uvn.outputs["UV"], tex.inputs["Vector"])
-    nt.links.new(tex.outputs["Color"], fb.inputs["Base Color"])
+    links.new(uvn.outputs["UV"], tex.inputs["Vector"])
+    links.new(tex.outputs["Color"], fb.inputs["Base Color"])
     gloss = min(1.0, max(0.0, float(job.get("gloss", 0.5))))
-    fb.inputs["Metallic"].default_value = float(job.get("face_metallic", 0.2))
+    base_face_metal = float(job.get("face_metallic", 0.2 + 0.45 * min(1.0, foil_amt)))
+    fb.inputs["Metallic"].default_value = min(1.0, base_face_metal)
     # (0.3 burnt to white facing the key; a matte print is rough too: gloss 0.5 -> 0.45, gloss 0.1 -> 0.69)
-    fb.inputs["Roughness"].default_value = float(job.get("face_roughness", 0.75 - 0.6 * gloss))
+    base_face_rough = float(job.get("face_roughness", 0.75 - 0.6 * gloss))
+    fb.inputs["Roughness"].default_value = base_face_rough
     if "Coat Weight" in fb.inputs:
         fb.inputs["Coat Weight"].default_value = gloss  # (a printed logo ~0.1, a lacquered card 0.5)
+
+    # Optional brushed foil micro-grain on the front artwork (e.g. foil trading cards, stamped brass plaques)
+    if foil_amt > 0.01:
+        if "Anisotropic" in fb.inputs:
+            fb.inputs["Anisotropic"].default_value = min(1.0, 0.35 + 0.55 * foil_amt)
+        tcoord = nodes.new("ShaderNodeTexCoord")
+        amap = nodes.new("ShaderNodeMapping")
+        amap.inputs["Scale"].default_value = (4.0, 85.0, 4.0)
+        links.new(tcoord.outputs["Object"], amap.inputs["Vector"])
+        fnoise = nodes.new("ShaderNodeTexNoise")
+        fnoise.inputs["Scale"].default_value = 2.5
+        fnoise.inputs["Detail"].default_value = 6.0
+        links.new(amap.outputs["Vector"], fnoise.inputs["Vector"])
+        fr = nodes.new("ShaderNodeMath")
+        fr.operation = "MULTIPLY_ADD"
+        fr.use_clamp = True
+        fr.inputs[1].default_value = 0.22 * foil_amt
+        fr.inputs[2].default_value = max(0.08, base_face_rough - 0.12 * foil_amt)
+        links.new(fnoise.outputs["Fac"], fr.inputs[0])
+        links.new(fr.outputs[0], fb.inputs["Roughness"])
+        fbump = nodes.new("ShaderNodeBump")
+        fbump.inputs["Strength"].default_value = 0.08 * foil_amt
+        fbump.inputs["Distance"].default_value = 0.008
+        links.new(fnoise.outputs["Fac"], fbump.inputs["Height"])
+        links.new(fbump.outputs["Normal"], fb.inputs["Normal"])
+
     # where the art is TRANSPARENT (a gap the silhouette closed, e.g. between a figure's legs) the face shows the metal
     # backing, not the transparent pixels' colour (it printed grey there)
     # (the backing is the EDGE material: a gap the outline bridged reads as the rim — with a dark --edge it sinks away
     # instead of glowing gold between a figure's legs)
-    mb = nt.nodes.new("ShaderNodeBsdfPrincipled")
+    mb = nodes.new("ShaderNodeBsdfPrincipled")
     mb.inputs["Base Color"].default_value = tuple(ecfg["base"]) + (1.0,)
     mb.inputs["Metallic"].default_value = float(ecfg.get("metallic", 1.0))
     mb.inputs["Roughness"].default_value = float(ecfg.get("roughness", 0.25))
-    mix = nt.nodes.new("ShaderNodeMixShader")
-    nt.links.new(tex.outputs["Alpha"], mix.inputs["Fac"])
-    nt.links.new(mb.outputs["BSDF"], mix.inputs[1])
-    nt.links.new(fb.outputs["BSDF"], mix.inputs[2])
-    out = nt.nodes["Material Output"]
-    nt.links.new(mix.outputs["Shader"], out.inputs["Surface"])
+    mix = nodes.new("ShaderNodeMixShader")
+    links.new(tex.outputs["Alpha"], mix.inputs["Fac"])
+    links.new(mb.outputs["BSDF"], mix.inputs[1])
+    links.new(fb.outputs["BSDF"], mix.inputs[2])
+    out = nodes["Material Output"]
+    links.new(mix.outputs["Shader"], out.inputs["Surface"])
     return m
 
 
@@ -204,11 +242,39 @@ sc.render.image_settings.file_format = "PNG"
 sc.render.image_settings.color_mode = "RGBA"
 sc.view_settings.view_transform = "Standard"
 sc.view_settings.exposure = float(job.get("exposure", 0.0))  # (a big flat face toward the key burns: a card wants about -0.8)
-world = bpy.data.worlds.new("w")
-sc.world = world
-world.use_nodes = True
-world.node_tree.nodes["Background"].inputs[0].default_value = (0.2, 0.2, 0.24, 1.0)
-world.node_tree.nodes["Background"].inputs[1].default_value = 0.5
+world_env = lookdev.discover_world_env(
+    job.get("world_env"),
+    spec_path=job.get("image"),
+    out_path=job.get("out"),
+    identity=job.get("identity"),
+)
+if world_env:
+    # World-matched HDRI reflection environment blended with studio gradient + turntable lights
+    world = bpy.data.worlds.new("w")
+    sc.world = world
+    world.use_nodes = True
+    wn, wl = world.node_tree.nodes, world.node_tree.links
+    bg = wn["Background"]
+    tc = wn.new("ShaderNodeTexCoord")
+    env = wn.new("ShaderNodeTexEnvironment")
+    env.image = bpy.data.images.load(os.path.abspath(world_env), check_existing=True)
+    wl.new(tc.outputs["Generated"], env.inputs["Vector"])
+    hsv = wn.new("ShaderNodeHueSaturation")
+    hsv.inputs["Saturation"].default_value = 0.82
+    hsv.inputs["Value"].default_value = 0.88
+    wl.new(env.outputs["Color"], hsv.inputs["Color"])
+    _, fac_in, a_in, b_in, out_c = lookdev._mix_rgba(wn, wl, "MIX")
+    fac_in.default_value = 0.65
+    a_in.default_value = (0.20, 0.20, 0.24, 1.0)
+    wl.new(hsv.outputs["Color"], b_in)
+    wl.new(out_c, bg.inputs["Color"])
+    bg.inputs["Strength"].default_value = float(job.get("world_strength", 0.55))
+else:
+    world = bpy.data.worlds.new("w")
+    sc.world = world
+    world.use_nodes = True
+    world.node_tree.nodes["Background"].inputs[0].default_value = (0.2, 0.2, 0.24, 1.0)
+    world.node_tree.nodes["Background"].inputs[1].default_value = float(job.get("world_strength", 0.5))
 
 
 def light(name, loc, energy, color, size):
