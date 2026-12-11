@@ -848,16 +848,23 @@ def bake_sculpt_micro_detail(
     unit_scale: str | float = "meters",
     mm_per_unit: float | None = None,
     seed: int = 42,
+    sdf_fn=None,
+    chisel_amp_mm: float = 0.35,
 ) -> dict:
     """Bake high-to-low normal/AO/curvature maps and composite carved micro-normal detail via RNM.
 
-    Works on Tier 0-1 CPUs in Blender 5.2+ using `bake_cage` + `pbr_smart_materials` RNM blending.
+    When ``sdf_fn`` is provided, bypasses cage raycasting and bakes crisp infinite-resolution
+    analytical normals, curvature, and cavity directly via ``sdf_sculpt.bake_sdf_to_low_uv``,
+    then composites carved bronze/stone/wood micro-surface normals via Reoriented Normal Mapping (RNM).
+    Works on Tier 0-1 CPUs in Blender 5.2+ with zero PIL dependency.
     """
     import bake_cage as BC  # noqa: PLC0415
     import pbr_smart_materials as PSM  # noqa: PLC0415
 
-    if high_obj is None or low_obj is None:
-        raise ValueError("bake_sculpt_micro_detail requires both high_obj and low_obj")
+    if low_obj is None:
+        raise ValueError("bake_sculpt_micro_detail requires low_obj")
+    if sdf_fn is None and high_obj is None:
+        raise ValueError("bake_sculpt_micro_detail requires high_obj when sdf_fn is None")
 
     mm_per_u = float(_unit_scale.resolve_mm_per_unit(unit_scale=unit_scale, mm_per_unit=mm_per_unit, default="meters"))
     os.makedirs(out_dir, exist_ok=True)
@@ -866,28 +873,46 @@ def bake_sculpt_micro_detail(
     if not low_obj.data.uv_layers:
         BC.unwrap_and_pack(low_obj, tex=int(tex), angle_deg=35.0, mirror_stack=False)
 
-    cage_info = BC.build_bake_cage(low_obj, high_obj, unit_scale=unit_scale, mm_per_unit=mm_per_u)
-    cage_obj = cage_info["cage_obj"]
-    try:
-        bake_res = BC.bake_maps(
-            high_obj,
-            low_obj,
-            cage_obj,
-            out_dir,
-            name,
-            tex=int(tex),
-            samples=int(samples),
-            maps=("normal", "ao", "curvature"),
-        )
-    finally:
-        # Clean up temporary bake cage object so it never pollutes scene audits or renders
-        import bpy  # noqa: PLC0415
+    cage_self_intersections = 0
+    if sdf_fn is not None:
+        import sdf_sculpt as SDF  # noqa: PLC0415
 
-        if cage_obj is not None:
-            cdata = cage_obj.data
-            bpy.data.objects.remove(cage_obj, do_unlink=True)
-            if cdata is not None and cdata.users == 0:
-                bpy.data.meshes.remove(cdata)
+        bake_res = SDF.bake_sdf_to_low_uv(
+            sdf_fn=sdf_fn,
+            low_obj=low_obj,
+            out_dir=out_dir,
+            res=int(tex),
+            chisel_amp_mm=float(chisel_amp_mm),
+            prefix=str(name),
+            unit_scale=unit_scale,
+            seed=int(seed),
+        )
+        bake_mode = "analytical_sdf"
+    else:
+        cage_info = BC.build_bake_cage(low_obj, high_obj, unit_scale=unit_scale, mm_per_unit=mm_per_u)
+        cage_obj = cage_info["cage_obj"]
+        cage_self_intersections = int(cage_info.get("self_intersections", 0))
+        try:
+            bake_res = BC.bake_maps(
+                high_obj,
+                low_obj,
+                cage_obj,
+                out_dir,
+                name,
+                tex=int(tex),
+                samples=int(samples),
+                maps=("normal", "ao", "curvature"),
+            )
+        finally:
+            # Clean up temporary bake cage object so it never pollutes scene audits or renders
+            import bpy  # noqa: PLC0415
+
+            if cage_obj is not None:
+                cdata = cage_obj.data
+                bpy.data.objects.remove(cage_obj, do_unlink=True)
+                if cdata is not None and cdata.users == 0:
+                    bpy.data.meshes.remove(cdata)
+        bake_mode = "bake_cage"
 
     # Overlay crisp carved bronze/stone/wood micro-normal detail onto baked tangent normal via RNM
     normal_path = bake_res["paths"].get("normal")
@@ -917,9 +942,10 @@ def bake_sculpt_micro_detail(
         "material_kind": str(material_kind),
         "micro_strength": float(micro_strength),
         "micro_applied": bool(micro_applied),
-        "cage_self_intersections": int(cage_info.get("self_intersections", 0)),
+        "cage_self_intersections": int(cage_self_intersections),
         "unit_scale": str(unit_scale),
         "mm_per_unit": mm_per_u,
+        "bake_mode": bake_mode,
     }
 
 
