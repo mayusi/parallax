@@ -673,7 +673,7 @@ export function buildStageSilhouettes(player, stageMode) {
     const sh = new THREE.Mesh(new THREE.CircleGeometry(1.45, 24), shMat);
     sh.rotation.x = -Math.PI / 2; sh.position.set(0, 0.03, 0); g.add(sh);
     g.userData.rig = {
-      bodyMat, headMat, rimMat, shMat, upperBody, legL, legR, torso, armL, armR, head, katana, katanaBlade,
+      bodyMat, headMat, rimMat, shMat, sh, upperBody, legL, legR, torso, armL, armR, head, katana, katanaBlade,
       baseBodyCol: bodyMat.color.clone(), baseHeadCol: headMat.color.clone(),
       baseBodyEm: bodyMat.emissive.clone(), baseHeadEm: headMat.emissive.clone(),
     };
@@ -703,6 +703,8 @@ export function buildStageSilhouettes(player, stageMode) {
     hit_stagger: [0.35, 0.70, 1.45, 1.95],
     knockback_slide: [0.30, 0.65, 1.35, 1.90],
     shatter_recoil: [0.30, 0.70, 1.40, 1.95],
+    marionette_lift: [0.25, 0.70, 1.65, 2.15],
+    void_pull: [0.20, 0.85, 1.55, 2.05],
   };
   const defaultTargetTimes = defaultTargetTimesMap[targetAnim] || [0.30, 0.65, 1.35, 1.90];
   const targetAnimTimes = Array.isArray(booth.targetAnimTimes) && booth.targetAnimTimes.length === 4 && booth.targetAnimTimes.every((x) => typeof x === "number" && Number.isFinite(x))
@@ -1081,7 +1083,11 @@ export function updateStageSilhouettes(player, t) {
       const awayZ = distXZ > 1e-4 ? tgt[2] / distXZ : -1;
       const [t0, t1, t2, t3] = st.targetAnimTimes || [0.30, 0.65, 1.35, 1.90];
       opp.visible = true; setRigOpacity(opp, 1); opp.scale.set(1, 1, 1);
-      let back = 0, crouch = 0, ubRx = 0, ubRy = 0, aLx = 0.18, aLz = 0.12, aRx = 0.18, aRz = -0.12, legAng = 0.06;
+      let back = 0, liftY = 0, crouch = 0, ubRx = 0, ubRy = 0, ubRz = 0;
+      let headRx = 0, headRz = 0;
+      let aLx = 0.18, aLz = 0.12, aRx = 0.18, aRz = -0.12;
+      let legLx = 0.06, legLz = 0.04, legRx = -0.06, legRz = -0.04;
+      let legAng = null;
 
       if (st.targetAnim === "guard_brace") {
         if (t < t0) {
@@ -1170,16 +1176,126 @@ export function updateStageSilhouettes(player, t) {
           aLx = lerp(1.28, 0.18, s); aLz = lerp(-0.48, 0.12, s);
           aRx = lerp(1.02, 0.18, s); aRz = lerp(0.30, -0.12, s);
         }
+      } else if (st.targetAnim === "marionette_lift") {
+        if (t < t0) {
+          // Alert neutral at ground (y=0)
+        } else if (t < t1) {
+          // Hooked by overhead strings: yanked 3.2 studs straight UP, limbs pulled taut overhead, head tilted, legs dangling
+          const k = Math.min(1, Math.max(0, (t - t0) / Math.max(0.02, t1 - t0)));
+          const s = 1 - Math.pow(1 - k, 3);
+          liftY = 3.2 * s;
+          ubRx = 0.14 * s; ubRz = -0.10 * s;
+          headRx = -0.42 * s; headRz = 0.32 * s;
+          aLx = lerp(0.18, 2.55, s); aLz = lerp(0.12, -0.42, s);
+          aRx = lerp(0.18, 2.38, s); aRz = lerp(-0.12, 0.48, s);
+          legLx = lerp(0.06, 0.26, s); legLz = lerp(0.04, 0.14, s);
+          legRx = lerp(-0.06, -0.22, s); legRz = lerp(-0.04, -0.10, s);
+        } else if (t < t2) {
+          // Suspended helplessly in midair with two crisp plucked-string jerks (+/-0.35 stud vertical twitch + torso twist)
+          const u = Math.min(1, Math.max(0, (t - t1) / Math.max(0.05, t2 - t1)));
+          const pluck = (center, span) => {
+            const w = (u - (center - span * 0.5)) / span;
+            if (w <= 0 || w >= 1) return 0;
+            return Math.sin(w * Math.PI * 2) * Math.sin(w * Math.PI);
+          };
+          const p1 = pluck(0.28, 0.24);
+          const p2 = pluck(0.70, 0.24);
+          const jerk = p1 + p2; // crisp bipolar pulse peaking cleanly at +/-0.35 studs
+          liftY = 3.2 + 0.455 * jerk;
+          ubRx = 0.14 + 0.10 * Math.abs(jerk);
+          ubRy = 0.44 * p1 - 0.48 * p2;
+          ubRz = -0.10 + 0.18 * (p1 - p2);
+          headRx = -0.42 - 0.16 * jerk;
+          headRz = 0.32 + 0.28 * (p1 - p2);
+          aLx = 2.55 + 0.28 * p1; aLz = -0.42 - 0.12 * p1;
+          aRx = 2.38 + 0.28 * p2; aRz = 0.48 + 0.12 * p2;
+          legLx = 0.26 + 0.14 * Math.sin(u * Math.PI * 4); legLz = 0.14;
+          legRx = -0.22 - 0.14 * Math.sin(u * Math.PI * 4); legRz = -0.10;
+        } else if (t < t3) {
+          // Strings snap: drop cleanly back down to y=0 with a brief landing crouch, then recover
+          const u = Math.min(1, Math.max(0, (t - t2) / Math.max(0.02, t3 - t2)));
+          if (u < 0.46) {
+            const dk = u / 0.46;
+            const fall = dk * dk;
+            liftY = 3.2 * (1 - fall);
+            ubRx = lerp(0.14, -0.18, fall); ubRz = lerp(-0.10, 0, fall);
+            headRx = lerp(-0.42, 0, fall); headRz = lerp(0.32, 0, fall);
+            aLx = lerp(2.55, 0.55, fall); aLz = lerp(-0.42, 0.32, fall);
+            aRx = lerp(2.38, 0.55, fall); aRz = lerp(0.48, -0.32, fall);
+            legLx = lerp(0.26, 0.32, fall); legLz = lerp(0.14, 0.04, fall);
+            legRx = lerp(-0.22, -0.32, fall); legRz = lerp(-0.10, -0.04, fall);
+          } else if (u < 0.74) {
+            const ck = (u - 0.46) / 0.28;
+            const cBell = Math.sin(ck * Math.PI);
+            crouch = 0.38 * cBell;
+            ubRx = -0.36 * cBell;
+            aLx = lerp(0.55, 0.32, ck); aLz = lerp(0.32, 0.24, ck);
+            aRx = lerp(0.55, 0.32, ck); aRz = lerp(-0.32, -0.24, ck);
+            legLx = 0.06 + 0.44 * cBell; legRx = -0.06 - 0.44 * cBell;
+          } else {
+            const rk = ss((u - 0.74) / 0.26);
+            aLx = lerp(0.32, 0.18, rk); aLz = lerp(0.24, 0.12, rk);
+            aRx = lerp(0.32, 0.18, rk); aRz = lerp(-0.24, -0.12, rk);
+          }
+        }
+      } else if (st.targetAnim === "void_pull") {
+        if (t < t0) {
+          // Alert neutral at tgt
+        } else if (t < t1) {
+          // Violently pulled INWARD toward caster/origin (~2.4 studs), lifting 0.6 studs weightless and pitching forward
+          const k = Math.min(1, Math.max(0, (t - t0) / Math.max(0.02, t1 - t0)));
+          const s = 1 - Math.pow(1 - k, 3);
+          back = -2.4 * s;
+          liftY = 0.6 * s;
+          ubRx = -0.48 * s;
+          headRx = -0.18 * s;
+          aLx = lerp(0.18, 1.08, s); aLz = lerp(0.12, -0.24, s);
+          aRx = lerp(0.18, 1.08, s); aRz = lerp(-0.12, 0.24, s);
+          legLx = lerp(0.06, 0.42, s); legRx = lerp(-0.06, 0.28, s);
+        } else if (t < t2) {
+          // Eerie weightless frozen hover during silent void compression hold
+          back = -2.4;
+          liftY = 0.6;
+          ubRx = -0.48;
+          headRx = -0.18;
+          aLx = 1.08; aLz = -0.24;
+          aRx = 1.08; aRz = 0.24;
+          legLx = 0.42; legRx = 0.28;
+        } else if (t < t3) {
+          // Snapped cleanly back down to standing on the monochrome shock-cut
+          const k = Math.min(1, Math.max(0, (t - t2) / Math.max(0.02, t3 - t2)));
+          const s = 1 - Math.pow(1 - k, 3);
+          back = lerp(-2.4, 0, s);
+          liftY = lerp(0.6, 0, s);
+          ubRx = lerp(-0.48, 0, s);
+          headRx = lerp(-0.18, 0, s);
+          aLx = lerp(1.08, 0.18, s); aLz = lerp(-0.24, 0.12, s);
+          aRx = lerp(1.08, 0.18, s); aRz = lerp(0.24, -0.12, s);
+          legLx = lerp(0.42, 0.06, s); legRx = lerp(0.28, -0.06, s);
+        }
       }
 
-      opp.position.set(tgt[0] + awayX * back, tgt[1] - crouch * 0.3, tgt[2] + awayZ * back);
+      if (legAng !== null) {
+        legLx = legAng;
+        legRx = -legAng;
+      }
+      const posY = tgt[1] + liftY - crouch * 0.3;
+      opp.position.set(tgt[0] + awayX * back, posY, tgt[2] + awayZ * back);
       opp.rotation.set(0, baseYaw, 0);
       r.upperBody.position.set(0, 2.05 - crouch * 0.5, 0);
-      r.upperBody.rotation.set(ubRx, ubRy, 0);
-      r.legL.rotation.set(legAng, 0, 0.04);
-      r.legR.rotation.set(-legAng, 0, -0.04);
+      r.upperBody.rotation.set(ubRx, ubRy, ubRz);
+      if (r.head) r.head.rotation.set(headRx, 0, headRz);
+      r.legL.rotation.set(legLx, 0, legLz);
+      r.legR.rotation.set(legRx, 0, legRz);
       r.armL.rotation.set(aLx, 0, aLz);
       r.armR.rotation.set(aRx, 0, aRz);
+      if (r.sh) {
+        r.sh.position.y = 0.03 - (posY - tgt[1]);
+        const liftClamp = Math.min(3.5, Math.max(0, liftY));
+        const shScale = 1 - 0.10 * liftClamp;
+        r.sh.scale.setScalar(shScale);
+        r.shMat.opacity = 0.36 * (1 - 0.14 * liftClamp);
+      }
       opp.updateMatrixWorld(true);
     }
   }

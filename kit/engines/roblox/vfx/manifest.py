@@ -47,6 +47,10 @@ CANONICAL_SHELL_NAMES: tuple[str, ...] = (
     "hex_aegis_buckler",
     "lotus_petal_bloom",
     "glacial_crystal_cluster",
+    "origami_crane_folded",
+    "time_mirror_shards",
+    "cymatic_wave_lens",
+    "void_singularity_horizon",
 )
 
 

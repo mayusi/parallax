@@ -676,6 +676,60 @@ class TestCraftGateV2GeometryAndPalette(unittest.TestCase):
         finally:
             shutil.rmtree(tmp, ignore_errors=True)
 
+    def test_artistic_intent_awareness_for_digital_glitch_and_negative_space_void(self):
+        # 1. Hard rectangular RGB slice fails normally, but is cleanly exempted for rgb_chromatic / digital_glitch
+        bg = _blank_bg()
+        rect_frames = [(0.0, bg)]
+        for i in range(1, 13):
+            f = _blank_bg()
+            x0 = 100 + i * 3
+            f[50:120, x0 : x0 + 90, :] = [0.0, 240.0, 255.0]
+            rect_frames.append((i / 24.0, f))
+
+        normal_ok, normal_probs, _ = craft_gate.check_hard_rect_edge(rect_frames, {"version": 3, "layers": []})
+        self.assertFalse(normal_ok)
+        self.assertTrue(normal_probs)
+
+        glitch_preset = {
+            "version": 3,
+            "meta": {"uniqueness_brief": {"value_strategy": "rgb_chromatic", "rhythm_mode": "digital_glitch"}},
+            "layers": [],
+        }
+        glitch_ok, glitch_probs, glitch_info = craft_gate.check_hard_rect_edge(rect_frames, glitch_preset)
+        self.assertTrue(glitch_ok, glitch_info)
+        self.assertEqual(glitch_probs, [])
+        self.assertTrue(glitch_info.get("skipped"))
+
+        # 2. Pitch-black void singularity orb (against bright/daylight backdrop) exempted under negative_space_void,
+        # while bright turquoise smooth egg is STILL caught!
+        day_bg = _blank_bg(val=(175, 165, 150))
+        yy, xx = np.mgrid[0:180, 0:320].astype(np.float64)
+        void_frames = [(0.0, day_bg)]
+        egg_frames = [(0.0, _blank_bg())]
+        for i in range(1, 13):
+            cx = 160.0 + i * 1.5
+            orb = ((xx - cx) / 36.0) ** 2 + ((yy - 90.0) / 36.0) ** 2 <= 1.0
+            vf = day_bg.copy()
+            vf[orb] = [4.0, 3.0, 8.0]  # pitch-black void singularity core
+            void_frames.append((i / 24.0, vf))
+
+            ef = _blank_bg()
+            ef[orb] = [55.0, 175.0, 190.0]  # opaque turquoise plastic egg
+            egg_frames.append((i / 24.0, ef))
+
+        void_preset = {
+            "version": 3,
+            "meta": {"uniqueness_brief": {"value_strategy": "negative_space_void"}},
+            "layers": [],
+        }
+        ok_void, probs_void, info_void = craft_gate.check_opaque_smooth_blob(void_frames, void_preset)
+        self.assertTrue(ok_void, (probs_void, info_void))
+        self.assertGreater(info_void.get("void_singularity_exempted", 0), 0)
+
+        ok_egg, probs_egg, _ = craft_gate.check_opaque_smooth_blob(egg_frames, void_preset)
+        self.assertFalse(ok_egg)
+        self.assertTrue(probs_egg)
+
 
 if __name__ == "__main__":
     unittest.main()

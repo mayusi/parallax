@@ -315,8 +315,18 @@ return function()
 			end
 		)
 
-		test.case("VfxValidate3 validates all 5 booth.targetAnim values and booth.targetAnimTimes bounds", function()
-			for _, targetAnim in { "none", "guard_brace", "hit_stagger", "knockback_slide", "shatter_recoil" } do
+		test.case("VfxValidate3 validates all 7 booth.targetAnim values and booth.targetAnimTimes bounds", function()
+			for _, targetAnim in
+				{
+					"none",
+					"guard_brace",
+					"hit_stagger",
+					"knockback_slide",
+					"shatter_recoil",
+					"marionette_lift",
+					"void_pull",
+				}
+			do
 				local preset = {
 					version = 3,
 					duration = 2.2,

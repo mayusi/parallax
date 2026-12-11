@@ -913,6 +913,102 @@
         "UvScrollAxis": "v",
         "Triangles": 840
       }
+    },
+    {
+      "Name": "origami_crane_folded",
+      "ClassName": "MeshPart",
+      "Properties": {
+        "Anchored": true,
+        "CanCollide": false,
+        "CanQuery": false,
+        "CanTouch": false,
+        "CastShadow": false,
+        "Massless": true,
+        "MeshId": "",
+        "Size": [
+          2.36,
+          1.02,
+          2.0
+        ],
+        "DoubleSided": true
+      },
+      "Attributes": {
+        "Pivot": "center",
+        "UvScrollAxis": "none",
+        "Triangles": 80
+      }
+    },
+    {
+      "Name": "time_mirror_shards",
+      "ClassName": "MeshPart",
+      "Properties": {
+        "Anchored": true,
+        "CanCollide": false,
+        "CanQuery": false,
+        "CanTouch": false,
+        "CastShadow": false,
+        "Massless": true,
+        "MeshId": "",
+        "Size": [
+          4.5823,
+          5.0977,
+          4.0203
+        ],
+        "DoubleSided": true
+      },
+      "Attributes": {
+        "Pivot": "base",
+        "UvScrollAxis": "none",
+        "Triangles": 280
+      }
+    },
+    {
+      "Name": "cymatic_wave_lens",
+      "ClassName": "MeshPart",
+      "Properties": {
+        "Anchored": true,
+        "CanCollide": false,
+        "CanQuery": false,
+        "CanTouch": false,
+        "CastShadow": false,
+        "Massless": true,
+        "MeshId": "",
+        "Size": [
+          2.96,
+          0.4776,
+          2.96
+        ],
+        "DoubleSided": true
+      },
+      "Attributes": {
+        "Pivot": "center",
+        "UvScrollAxis": "v",
+        "Triangles": 4608
+      }
+    },
+    {
+      "Name": "void_singularity_horizon",
+      "ClassName": "MeshPart",
+      "Properties": {
+        "Anchored": true,
+        "CanCollide": false,
+        "CanQuery": false,
+        "CanTouch": false,
+        "CastShadow": false,
+        "Massless": true,
+        "MeshId": "",
+        "Size": [
+          3.36,
+          2.112,
+          3.36
+        ],
+        "DoubleSided": true
+      },
+      "Attributes": {
+        "Pivot": "center",
+        "UvScrollAxis": "u",
+        "Triangles": 4800
+      }
     }
   ]
 }

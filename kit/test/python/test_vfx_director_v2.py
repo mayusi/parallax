@@ -321,10 +321,10 @@ class TestParitySafeAnimepass(unittest.TestCase):
 
 
 class TestDirectorV4RulesAndCritique(unittest.TestCase):
-    def test_director_v4_has_29_rules_and_all_new_lints_registered(self):
+    def test_director_v4_has_30_rules_and_all_new_lints_registered(self):
         rules_path = os.path.join(ROOT, "kit", "knowledge", "vault", "vfx", "director_rules.json")
         rules = json.load(open(rules_path, encoding="utf-8"))["rules"]
-        self.assertEqual(len(rules), 29, f"Expected 29 rules in director_rules.json, got {len(rules)}")
+        self.assertEqual(len(rules), 30, f"Expected 30 rules in director_rules.json, got {len(rules)}")
         by_id = {r["id"]: r for r in rules}
         for rid, rtype in (
             ("light-palette-harmony", "light_palette_harmony"),
@@ -335,6 +335,7 @@ class TestDirectorV4RulesAndCritique(unittest.TestCase):
             ("anti-method-clutter", "anti_method_clutter"),
             ("no-flat-sticker-dissolve", "no_flat_sticker_dissolve"),
             ("visual-read-intent", "visual_read_intent"),
+            ("banned-cliche-respected", "banned_cliche_respected"),
         ):
             self.assertIn(rid, by_id)
             self.assertEqual(by_id[rid]["type"], rtype)
@@ -808,6 +809,167 @@ class TestCleanResetFamiliesAndRecipes(unittest.TestCase):
         self.assertIn("clean_reset_families", s_data)
         self.assertIn("missing_restrained_families", s_data)
         self.assertEqual(len(s_data["clean_reset_families"]), 9)
+
+
+class TestUniquenessOverhaulOriginalityAndBans(unittest.TestCase):
+    def test_originality_detects_template_fatigue_and_concept_outputs_6_orthogonal_axes(self):
+        # Synthetic portfolio where 4/5 presets repeat ground_up|decal+center_shell+sparks|standard_arc
+        tmp = tempfile.mkdtemp(prefix="director_orig_")
+        old_effects = director.EFFECTS
+        try:
+            rpg_tpl = {
+                "version": 3,
+                "duration": 2.0,
+                "layers": [
+                    {"name": "ground_seal", "kind": "decal", "point": [0, 0.04, 0], "texture": "heal_botanical_decal"},
+                    {"name": "center_veil", "kind": "mesh", "shape": "tube", "point": [0, 2.5, 0], "texture": "heal_ribbon_flow", "surface": 1},
+                    {"name": "glow_sparks", "kind": "sprite", "point": [0, 2.0, 0], "texture": "ember_spark_soft", "lightEmission": 0.9, "size": 0.3},
+                ],
+            }
+            for i in range(4):
+                json.dump(rpg_tpl, open(os.path.join(tmp, f"rpg_clone_{i}.json"), "w", encoding="utf-8"))
+            glitch_unique = {
+                "version": 3,
+                "duration": 1.6,
+                "meta": {
+                    "uniqueness_brief": {
+                        "metaphor": "vhs_rgb_reality_tear",
+                        "spatial_origin": "screen_glitch",
+                        "rhythm_mode": "digital_glitch",
+                        "value_strategy": "rgb_chromatic",
+                        "banned_cliches": ["no_ground_decal", "no_center_shell"],
+                    }
+                },
+                "layers": [
+                    {"name": "rgb_bar", "kind": "mesh", "shape": "cards", "point": [3.5, 2.6, -2.0], "texture": "glitch_rgb_slice_fb", "surface": 1},
+                ],
+            }
+            json.dump(glitch_unique, open(os.path.join(tmp, "vhs_tear.json"), "w", encoding="utf-8"))
+
+            director.EFFECTS = tmp
+            orig = director.originality(quiet=True)
+            self.assertEqual(orig["total_presets"], 5)
+            self.assertEqual(orig["distinct_signatures"], 2)
+            self.assertTrue(orig["template_fatigue"])
+            self.assertAlmostEqual(orig["most_common_template_share"], 0.8, places=2)
+            self.assertEqual(orig["most_common_template"], "ground_up|decal+center_shell+sparks|standard_arc")
+            self.assertNotIn("ground_up", orig["underexplored_origins"][:2])
+
+            brief_res = director.concept(seed=42, quiet=True)
+            brief = brief_res["brief"]
+            for axis in ("metaphor", "spatial_origin", "rhythm_mode", "value_strategy", "motion_physics", "banned_cliches"):
+                self.assertIn(axis, brief)
+                self.assertTrue(brief[axis], f"empty axis {axis}")
+            self.assertNotEqual(brief["spatial_origin"], "ground_up")
+            self.assertIn("no_ground_decal", brief["banned_cliches"])
+        finally:
+            director.EFFECTS = old_effects
+            shutil.rmtree(tmp, ignore_errors=True)
+
+        # CLI smoke test on real portfolio
+        proc_o = subprocess.run(
+            [sys.executable, DIRECTOR_PY, "originality"],
+            cwd=ROOT,
+            capture_output=True,
+            text=True,
+            timeout=60,
+            check=False,
+        )
+        self.assertEqual(proc_o.returncode, 0, proc_o.stderr or proc_o.stdout)
+        odata = json.loads(proc_o.stdout.strip().splitlines()[-1])
+        self.assertGreaterEqual(odata["total_presets"], 50)
+        self.assertIn("most_common_template_share", odata)
+        self.assertIn("underexplored_origins", odata)
+
+        proc_c = subprocess.run(
+            [sys.executable, DIRECTOR_PY, "concept", "--seed", "7"],
+            cwd=ROOT,
+            capture_output=True,
+            text=True,
+            timeout=60,
+            check=False,
+        )
+        self.assertEqual(proc_c.returncode, 0, proc_c.stderr or proc_c.stdout)
+        cdata = json.loads(proc_c.stdout.strip().splitlines()[-1])
+        self.assertEqual(len(cdata["brief"]), 6)
+
+    def test_banned_cliche_respected_blocks_violations_and_displays_in_critique(self):
+        violating = {
+            "version": 3,
+            "tier": "simple",
+            "duration": 1.8,
+            "vfx_category": "mesh_aura",
+            "art_style": "avant_garde",
+            "scale_tier": "small",
+            "meta": {
+                "visual_read": "Overhead puppet strings yank the target upward with zero ground decals or neon.",
+                "uniqueness_brief": {
+                    "metaphor": "marionette_sky_strings",
+                    "spatial_origin": "top_down_sky",
+                    "rhythm_mode": "multi_pulse",
+                    "value_strategy": "matte_physical",
+                    "banned_cliches": ["no_ground_decal", "no_center_shell", "no_neon", "no_glow_sparks"],
+                },
+            },
+            "palette": {"crimson": [180, 32, 48], "silver": [210, 215, 224], "charcoal": [24, 24, 30]},
+            "layers": [
+                {"name": "bad_decal", "kind": "decal", "point": [0, 0.04, 0], "texture": "dust"},
+                {"name": "bad_shell", "kind": "mesh", "shape": "tube", "material": "Neon", "point": [0, 2.5, 0], "texture": "glow", "surface": 1},
+                {"name": "bad_sparks", "kind": "sprite", "point": [0, 2.0, 0], "texture": "ember_spark_soft", "lightEmission": 0.9, "size": 0.3},
+            ],
+        }
+        hits = director.lint_banned_cliche_respected(violating)
+        self.assertTrue(any("no_ground_decal" in h for h in hits), hits)
+        self.assertTrue(any("no_center_shell" in h for h in hits), hits)
+        self.assertTrue(any("no_neon" in h for h in hits), hits)
+        self.assertTrue(any("no_glow_sparks" in h for h in hits), hits)
+
+        clean = {
+            "version": 3,
+            "tier": "simple",
+            "duration": 1.8,
+            "vfx_category": "mesh_aura",
+            "art_style": "avant_garde",
+            "scale_tier": "small",
+            "meta": violating["meta"],
+            "palette": violating["palette"],
+            "beats": {"drop": 0.1, "yank": 0.5, "snap": 1.4},
+            "layers": [
+                {
+                    "name": "sky_thread",
+                    "kind": "beam",
+                    "from": [0.0, 14.0, -10.0],
+                    "to": [0.0, 3.5, -10.0],
+                    "width": [[0, 0.08], [1, 0.04]],
+                    "color": "crimson",
+                }
+            ],
+        }
+        self.assertEqual(director.lint_banned_cliche_respected(clean), [])
+
+        tmp = tempfile.mkdtemp(prefix="director_banned_")
+        try:
+            bad_p = os.path.join(tmp, "bad_cliche.json")
+            good_p = os.path.join(tmp, "good_cliche.json")
+            json.dump(violating, open(bad_p, "w", encoding="utf-8"))
+            json.dump(clean, open(good_p, "w", encoding="utf-8"))
+
+            # Strictly blocks in default lint_findings (severity == "error") AND review --v4
+            _, found_bad = director.lint_findings(bad_p)
+            self.assertTrue(any(f["rule"] == "banned-cliche-respected" for f in found_bad), found_bad)
+
+            proc_crit = subprocess.run(
+                [sys.executable, DIRECTOR_PY, "critique", good_p, "--text"],
+                cwd=ROOT,
+                capture_output=True,
+                text=True,
+                timeout=60,
+                check=False,
+            )
+            self.assertIn("Uniqueness Brief: metaphor=marionette_sky_strings", proc_crit.stdout)
+            self.assertIn("no_ground_decal", proc_crit.stdout)
+        finally:
+            shutil.rmtree(tmp, ignore_errors=True)
 
 
 if __name__ == "__main__":

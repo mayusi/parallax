@@ -168,6 +168,17 @@ def _fg_mask(rgb: np.ndarray, base_rgb: np.ndarray, thresh: float = FG_DIFF_THRE
     return np.abs(rgb - base_rgb).max(axis=2) > thresh
 
 
+def _uniqueness_brief(preset: dict[str, Any] | None) -> dict[str, Any]:
+    if not isinstance(preset, dict):
+        return {}
+    for box_key in ("meta", "director"):
+        box = preset.get(box_key)
+        if isinstance(box, dict) and isinstance(box.get("uniqueness_brief"), dict):
+            return box["uniqueness_brief"]
+    ub = preset.get("uniqueness_brief")
+    return ub if isinstance(ub, dict) else {}
+
+
 def _sample_active_frames(
     frame_arrays: list[tuple[float, np.ndarray]],
     preset: dict[str, Any],
@@ -195,7 +206,24 @@ def check_hard_rect_edge(
     frame_arrays: list[tuple[float, np.ndarray]],
     preset: dict[str, Any],
 ) -> tuple[bool, list[str], dict[str, Any]]:
-    """Catch raw rectangular cards, unmasked Bayer boxes, and square floating water tiles."""
+    """Catch raw rectangular cards, unmasked Bayer boxes, and square floating water tiles.
+
+    Exempts intentional VHS/RGB reality-slicing presets declaring
+    `meta.uniqueness_brief.value_strategy == 'rgb_chromatic'` or `rhythm_mode == 'digital_glitch'`.
+    """
+    ub = _uniqueness_brief(preset)
+    val_strat = str(ub.get("value_strategy") or "").strip().lower()
+    rhythm = str(ub.get("rhythm_mode") or "").strip().lower()
+    if val_strat == "rgb_chromatic" or rhythm == "digital_glitch":
+        return True, [], {
+            "skipped": True,
+            "exempt_reason": "intentional_rgb_chromatic_or_digital_glitch",
+            "frames_checked": 0,
+            "hard_rect_score": 0.0,
+            "max_bbox_fill": 0.0,
+            "max_straight_frac": 0.0,
+        }
+
     samples = _sample_active_frames(frame_arrays, preset)
     if not samples:
         return True, [], {"frames_checked": 0, "hard_rect_score": 0.0, "max_bbox_fill": 0.0, "max_straight_frac": 0.0}
@@ -254,10 +282,18 @@ def check_opaque_smooth_blob(
     frame_arrays: list[tuple[float, np.ndarray]],
     preset: dict[str, Any],
 ) -> tuple[bool, list[str], dict[str, Any]]:
-    """Catch opaque haze eggs and smooth untextured balloon blobs (high fill + low interior detail + <=2 lum bands)."""
+    """Catch opaque haze eggs and smooth untextured balloon blobs (high fill + low interior detail + <=2 lum bands).
+
+    Respects `meta.uniqueness_brief.value_strategy == 'negative_space_void'`: exempts deliberate pitch-black
+    singularity orbs (`interior_mean_lum < 26.0`) while still flagging bright/midtone opaque eggs.
+    """
     samples = _sample_active_frames(frame_arrays, preset)
     if not samples:
         return True, [], {"frames_checked": 0, "max_fill": 0.0, "min_detail": None, "min_lum_bands": None}
+
+    ub = _uniqueness_brief(preset)
+    is_void_strategy = str(ub.get("value_strategy") or "").strip().lower() == "negative_space_void"
+    void_exempted = 0
 
     problems: list[str] = []
     max_fill = 0.0
@@ -287,7 +323,12 @@ def check_opaque_smooth_blob(
             sample_mask = interior if int(interior.sum()) >= 36 else comp
             detail = float(lstd[sample_mask].mean())
             vals = lum[sample_mask]
+            mean_lum = float(vals.mean())
             bands = sum(1 for lo, hi in LUM_BANDS if float(((vals >= lo) & (vals < hi)).mean()) >= 0.04)
+
+            if is_void_strategy and mean_lum < 26.0:
+                void_exempted += 1
+                continue
 
             max_fill = max(max_fill, bbox_fill)
             min_detail = detail if min_detail is None else min(min_detail, detail)
@@ -311,6 +352,7 @@ def check_opaque_smooth_blob(
             "max_fill": round(max_fill, 4),
             "min_detail": round(min_detail, 2) if min_detail is not None else None,
             "min_lum_bands": min_bands,
+            "void_singularity_exempted": void_exempted,
         },
     )
 

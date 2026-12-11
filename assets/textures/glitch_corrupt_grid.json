@@ -1,0 +1,17 @@
+{
+  "engine": "procedural",
+  "recipe": "original_bakers",
+  "concept": "glitch",
+  "generator": "kit/vfx/original_bakers.py",
+  "frames": 1,
+  "grid": 1,
+  "cell": 1024,
+  "size": [
+    1024,
+    1024
+  ],
+  "mode": "Static",
+  "tiling": true,
+  "tiling_axes": "xy",
+  "about": "H+V seamless corrupted digital pixel-block displacement bands, broken VHS tracking lines, and high-contrast monochrome/cyan/magenta data tears"
+}

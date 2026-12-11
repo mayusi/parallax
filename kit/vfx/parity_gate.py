@@ -75,6 +75,7 @@ def check_preset(preset: Any, spec: dict[str, Any] | None = None) -> dict[str, l
     ])
     supported_target_anims = set(spec.get("target_anims") or [
         "none", "guard_brace", "hit_stagger", "knockback_slide", "shatter_recoil",
+        "marionette_lift", "void_pull",
     ])
     banned = spec.get("banned_features") or {}
     warn_rules = spec.get("parity_warnings") or {}

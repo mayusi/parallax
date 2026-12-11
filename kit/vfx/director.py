@@ -26,6 +26,7 @@ import glob
 import json
 import math
 import os
+import random
 import re
 import sys
 import time
@@ -62,6 +63,76 @@ NON_EXPLOSION_CATEGORIES = (
 )
 NO_DEBRIS_CATEGORIES = (
     "pure_slash", "spatial_fold", "dissolve_stealth", "liquid_water", "organic_strand",
+)
+
+# Creative Director v4 Uniqueness Overhaul — 6 Orthogonal Uniqueness Axes
+SPATIAL_ORIGINS = (
+    "ground_up", "top_down_sky", "inward_implosion", "asymmetric_midair", "horizontal_beam", "screen_glitch",
+)
+RHYTHM_MODES = (
+    "standard_arc", "staccato_stop_motion", "freeze_and_snap", "reverse_rewind", "multi_pulse", "digital_glitch",
+)
+VALUE_STRATEGIES = (
+    "luminous_glow", "negative_space_void", "matte_physical", "refractive_transparent", "rgb_chromatic",
+)
+BANNED_CLICHE_TOKENS = (
+    "no_ground_decal", "no_center_shell", "no_glow_sparks", "no_neon", "no_radial_explosion", "no_magic_ring",
+)
+ORIGINAL_CONCEPT_SEEDS = (
+    {
+        "metaphor": "marionette_sky_strings",
+        "pitch": "Taut crimson-silver puppeteer strings drop vertically from an unseen sky crossbar, yanking the target off the ground with two plucked harmonic jerks before snapping.",
+        "preferred_origin": "top_down_sky",
+        "preferred_rhythm": "multi_pulse",
+        "preferred_value": "matte_physical",
+        "motion_physics": "overhead_tension_pluck",
+        "recommended_cliches": ["no_ground_decal", "no_center_shell", "no_magic_ring", "no_radial_explosion"],
+    },
+    {
+        "metaphor": "event_horizon_implosion",
+        "pitch": "Light and dust violently collapse INWARD into a stark pitch-black void sphere rimmed by a razor-thin white accretion horizon, holding dead silent before snapping shut.",
+        "preferred_origin": "inward_implosion",
+        "preferred_rhythm": "freeze_and_snap",
+        "preferred_value": "negative_space_void",
+        "motion_physics": "inward_gravitational_collapse",
+        "recommended_cliches": ["no_ground_decal", "no_glow_sparks", "no_magic_ring", "no_radial_explosion"],
+    },
+    {
+        "metaphor": "shattered_clockwork_mirror",
+        "pitch": "Asymmetric jagged mirror-glass shards freeze midair around a fractured ivory clock face, holding motionless in suspended time before snapping cleanly backward.",
+        "preferred_origin": "asymmetric_midair",
+        "preferred_rhythm": "freeze_and_snap",
+        "preferred_value": "refractive_transparent",
+        "motion_physics": "frozen_shard_suspension",
+        "recommended_cliches": ["no_ground_decal", "no_center_shell", "no_magic_ring", "no_neon"],
+    },
+    {
+        "metaphor": "origami_talisman_flock",
+        "pitch": "Matte cream rice-paper talismans and folded origami cranes flutter in stepped stop-motion through midair, singeing from their corners into floating charcoal ash curls.",
+        "preferred_origin": "asymmetric_midair",
+        "preferred_rhythm": "staccato_stop_motion",
+        "preferred_value": "matte_physical",
+        "motion_physics": "stepped_paper_flutter",
+        "recommended_cliches": ["no_ground_decal", "no_center_shell", "no_neon", "no_glow_sparks"],
+    },
+    {
+        "metaphor": "chladni_acoustic_refraction",
+        "pitch": "Invisible concentric standing-wave pressure lenses ripple horizontally through clear air, tracing crisp geometric Chladni nodal patterns with zero glowing neon.",
+        "preferred_origin": "horizontal_beam",
+        "preferred_rhythm": "multi_pulse",
+        "preferred_value": "refractive_transparent",
+        "motion_physics": "standing_wave_nodal_oscillation",
+        "recommended_cliches": ["no_ground_decal", "no_neon", "no_glow_sparks", "no_magic_ring"],
+    },
+    {
+        "metaphor": "vhs_rgb_reality_tear",
+        "pitch": "Hard-edged offset cyan, magenta, and white chromatic scanline bars slice horizontally across space in jarring stepped glitch frames before snapping reality back.",
+        "preferred_origin": "screen_glitch",
+        "preferred_rhythm": "digital_glitch",
+        "preferred_value": "rgb_chromatic",
+        "motion_physics": "hard_scanline_jitter_snap",
+        "recommended_cliches": ["no_ground_decal", "no_center_shell", "no_magic_ring", "no_radial_explosion"],
+    },
 )
 
 # Clean Reset Core & Expansion VFX Families (9 restrained, family-authentic templates)
@@ -578,6 +649,299 @@ def families(quiet=False):
         f"director families: {covered}/{len(out_families)} Clean Reset VFX families covered; "
         f"missing restrained showcase: {', '.join(missing_ids) or 'none'}",
         next_msg,
+        **res,
+    )
+
+
+def _extract_uniqueness_brief(p):
+    """Return meta.uniqueness_brief (or director.uniqueness_brief / root uniqueness_brief) dict if present."""
+    if not isinstance(p, dict):
+        return {}
+    for box_key in ("meta", "director"):
+        box = p.get(box_key)
+        if isinstance(box, dict) and isinstance(box.get("uniqueness_brief"), dict):
+            return box["uniqueness_brief"]
+    ub = p.get("uniqueness_brief")
+    return ub if isinstance(ub, dict) else {}
+
+
+def fingerprint(preset):
+    """Extract structural DNA of a VFX preset to detect template repetition across the portfolio."""
+    p = preset if isinstance(preset, dict) else {}
+    cg = _load_craft_gate_module()
+    ub = _extract_uniqueness_brief(p)
+    points_map = p.get("points") if isinstance(p.get("points"), dict) else {}
+    booth = p.get("booth") if isinstance(p.get("booth"), dict) else {}
+    layers = [l for l in (p.get("layers") or []) if isinstance(l, dict)]
+    blob = json.dumps(p).lower()
+
+    target_pos = booth.get("targetPos") if isinstance(booth.get("targetPos"), list) and len(booth.get("targetPos")) >= 3 else None
+    centers = [(0.0, 0.0)]
+    if target_pos:
+        centers.append((float(target_pos[0]), float(target_pos[2])))
+
+    uses_ground_decal = False
+    uses_center_shell = False
+    uses_glow_sparks = False
+    has_high_origin = False
+    has_long_beam = False
+    has_stepped = False
+    glass_meshes = 0
+    neon_meshes = 0
+    total_meshes = 0
+
+    for l in layers:
+        kind = str(l.get("kind") or "")
+        shape = str(l.get("shape") or "").strip().lower()
+        tex = str(l.get("texture") or "").strip().lower()
+        params = l.get("params") if isinstance(l.get("params"), dict) else {}
+        px, py, pz = cg._resolve_point(l.get("point"), points_map)
+
+        if py >= 8.0:
+            has_high_origin = True
+        if l.get("step") is not None:
+            has_stepped = True
+
+        if kind == "decal":
+            uses_ground_decal = True
+        elif kind == "mesh":
+            total_meshes += 1
+            mat = mesh_material(l)
+            if mat == "Glass":
+                glass_meshes += 1
+            elif mat == "Neon":
+                neon_meshes += 1
+            if shape in ("disc", "ring") and py <= 0.30 and not params.get("vertical"):
+                uses_ground_decal = True
+            near_center = any(abs(px - cx) <= 2.2 and abs(pz - cz) <= 2.2 for cx, cz in centers)
+            if near_center and (l.get("shell") or shape in ("tube", "cone", "crown", "dome", "sphere", "spiral")):
+                if not (shape in ("disc", "ring") and py <= 0.30):
+                    uses_center_shell = True
+        elif kind == "sprite":
+            sz = float(max_value(l.get("size", 1.0)) or 1.0)
+            le = float(l.get("lightEmission") or 0.0)
+            if ("spark" in tex or "ember" in tex) or (
+                le >= 0.6 and sz <= 1.2 and not any(w in tex for w in ("smoke", "dust", "wisp", "petal", "mist", "foam"))
+            ):
+                uses_glow_sparks = True
+        elif kind == "beam":
+            fr = cg._resolve_point(l.get("from"), points_map)
+            to = cg._resolve_point(l.get("to"), points_map)
+            if math.hypot(to[0] - fr[0], to[2] - fr[2]) >= 6.0:
+                has_long_beam = True
+
+    # Spatial origin
+    decl_origin = str(ub.get("spatial_origin") or "").strip().lower()
+    if decl_origin in SPATIAL_ORIGINS:
+        spatial_origin = decl_origin
+    elif "glitch" in blob or "scanline" in blob:
+        spatial_origin = "screen_glitch"
+    elif str(booth.get("targetAnim") or "").lower() == "marionette_lift" or has_high_origin:
+        spatial_origin = "top_down_sky"
+    elif str(booth.get("targetAnim") or "").lower() == "void_pull" or "singularity" in blob or "implos" in blob:
+        spatial_origin = "inward_implosion"
+    elif has_long_beam and not uses_ground_decal:
+        spatial_origin = "horizontal_beam"
+    elif uses_ground_decal:
+        spatial_origin = "ground_up"
+    else:
+        spatial_origin = "asymmetric_midair"
+
+    # Rhythm mode
+    decl_rhythm = str(ub.get("rhythm_mode") or "").strip().lower()
+    hits = p.get("hits") if isinstance(p.get("hits"), list) else []
+    if decl_rhythm in RHYTHM_MODES:
+        rhythm_mode = decl_rhythm
+    elif "glitch" in blob:
+        rhythm_mode = "digital_glitch"
+    elif has_stepped:
+        rhythm_mode = "staccato_stop_motion"
+    elif len(hits) >= 2 and p.get("hitstop"):
+        rhythm_mode = "freeze_and_snap"
+    elif len(hits) >= 3:
+        rhythm_mode = "multi_pulse"
+    else:
+        rhythm_mode = "standard_arc"
+
+    # Value strategy
+    decl_val = str(ub.get("value_strategy") or "").strip().lower()
+    if decl_val in VALUE_STRATEGIES:
+        value_strategy = decl_val
+    elif "glitch" in blob or "rgb_slice" in blob:
+        value_strategy = "rgb_chromatic"
+    elif "singularity" in blob or "black_hole" in blob or "event_horizon" in blob:
+        value_strategy = "negative_space_void"
+    elif total_meshes > 0 and (glass_meshes / float(total_meshes)) >= 0.5:
+        value_strategy = "refractive_transparent"
+    elif str(p.get("art_style") or "").lower() == "realistic_pbr" and neon_meshes == 0:
+        value_strategy = "matte_physical"
+    else:
+        value_strategy = "luminous_glow"
+
+    parts = []
+    if uses_ground_decal:
+        parts.append("decal")
+    if uses_center_shell:
+        parts.append("center_shell")
+    if uses_glow_sparks:
+        parts.append("sparks")
+    motif = "+".join(parts) if parts else "minimal"
+    sig = f"{spatial_origin}|{motif}|{rhythm_mode}"
+
+    return {
+        "spatial_origin": spatial_origin,
+        "rhythm_mode": rhythm_mode,
+        "value_strategy": value_strategy,
+        "uses_ground_decal": uses_ground_decal,
+        "uses_center_shell": uses_center_shell,
+        "uses_glow_sparks": uses_glow_sparks,
+        "template_signature": sig,
+        "metaphor": ub.get("metaphor"),
+        "banned_cliches": list(ub.get("banned_cliches") or []),
+    }
+
+
+def originality(quiet=False):
+    """Scan assets/effects/*.json for structural template fatigue and underexplored uniqueness axes."""
+    sig_groups = {}
+    origin_counts = {k: 0 for k in SPATIAL_ORIGINS}
+    rhythm_counts = {k: 0 for k in RHYTHM_MODES}
+    value_counts = {k: 0 for k in VALUE_STRATEGIES}
+    rpg_combo = 0
+    total = 0
+
+    for path in sorted(glob.glob(os.path.join(EFFECTS, "*.json"))):
+        base = os.path.basename(path)
+        if base.startswith("_"):
+            continue
+        try:
+            d = json.load(open(path, encoding="utf-8"))
+        except (OSError, ValueError):
+            continue
+        if not isinstance(d, dict) or d.get("version") != 3:
+            continue
+        total += 1
+        name = base[:-5]
+        fp = fingerprint(d)
+        sig = fp["template_signature"]
+        sig_groups.setdefault(sig, []).append(name)
+        origin_counts[fp["spatial_origin"]] = origin_counts.get(fp["spatial_origin"], 0) + 1
+        rhythm_counts[fp["rhythm_mode"]] = rhythm_counts.get(fp["rhythm_mode"], 0) + 1
+        value_counts[fp["value_strategy"]] = value_counts.get(fp["value_strategy"], 0) + 1
+        if fp["uses_ground_decal"] and fp["uses_center_shell"]:
+            rpg_combo += 1
+
+    ranked = sorted(sig_groups.items(), key=lambda kv: (-len(kv[1]), kv[0]))
+    top_sig = ranked[0][0] if ranked else None
+    top_count = len(ranked[0][1]) if ranked else 0
+    top_share = round(top_count / float(max(total, 1)), 4)
+    rpg_share = round(rpg_combo / float(max(total, 1)), 4)
+    fatigue = top_share > 0.40 or rpg_share > 0.40
+
+    thresh = max(2, int(round(total * 0.12)))
+    under_origins = sorted([k for k, v in origin_counts.items() if v <= thresh], key=lambda k: (origin_counts[k], k))
+    under_rhythms = sorted([k for k, v in rhythm_counts.items() if v <= thresh], key=lambda k: (rhythm_counts[k], k))
+    under_values = sorted([k for k, v in value_counts.items() if v <= thresh], key=lambda k: (value_counts[k], k))
+    if not under_origins:
+        under_origins = sorted(SPATIAL_ORIGINS, key=lambda k: origin_counts[k])[:3]
+    if not under_rhythms:
+        under_rhythms = sorted(RHYTHM_MODES, key=lambda k: rhythm_counts[k])[:3]
+    if not under_values:
+        under_values = sorted(VALUE_STRATEGIES, key=lambda k: value_counts[k])[:3]
+
+    sig_summary = {
+        sig: {"count": len(names), "share": round(len(names) / float(max(total, 1)), 4), "presets": names}
+        for sig, names in ranked
+    }
+    res = {
+        "total_presets": total,
+        "distinct_signatures": len(sig_groups),
+        "most_common_template": top_sig,
+        "most_common_template_share": top_share,
+        "ground_decal_plus_center_shell_share": rpg_share,
+        "template_fatigue": fatigue,
+        "underexplored_origins": under_origins,
+        "underexplored_rhythms": under_rhythms,
+        "underexplored_values": under_values,
+        "origin_counts": origin_counts,
+        "rhythm_counts": rhythm_counts,
+        "value_counts": value_counts,
+        "signatures": sig_summary,
+    }
+    if quiet:
+        return res
+    flag = "TEMPLATE FATIGUE DETECTED" if fatigue else "healthy structural diversity"
+    return out(
+        "pass",
+        f"director originality ({total} presets): {len(sig_groups)} distinct template signatures; "
+        f"top='{top_sig}' ({top_share:.0%}), ground_decal+center_shell={rpg_share:.0%} — {flag}",
+        "run `python kit/vfx/director.py concept` to generate a divergent non-elemental brief avoiding overused templates"
+        if fatigue
+        else "keep exploring underexplored origins/rhythms/values",
+        **res,
+    )
+
+
+def concept(seed=None, quiet=False):
+    """Generate a divergent non-elemental creative brief across 6 orthogonal uniqueness axes."""
+    orig = originality(quiet=True)
+    rng = random.Random(seed) if seed is not None else random.Random()
+
+    under_o = orig["underexplored_origins"] or list(SPATIAL_ORIGINS)
+    under_r = orig["underexplored_rhythms"] or list(RHYTHM_MODES)
+    under_v = orig["underexplored_values"] or list(VALUE_STRATEGIES)
+
+    # Prefer concept seeds whose native axes align with underexplored portfolio gaps
+    scored_seeds = []
+    for item in ORIGINAL_CONCEPT_SEEDS:
+        score = (
+            int(item["preferred_origin"] in under_o)
+            + int(item["preferred_rhythm"] in under_r)
+            + int(item["preferred_value"] in under_v)
+        )
+        scored_seeds.append((score, item))
+    best_score = max(s for s, _ in scored_seeds)
+    pool = [item for s, item in scored_seeds if s >= max(1, best_score - 1)]
+    chosen = rng.choice(pool)
+
+    origin = chosen["preferred_origin"] if chosen["preferred_origin"] in under_o else rng.choice(under_o)
+    rhythm = chosen["preferred_rhythm"] if chosen["preferred_rhythm"] in under_r else rng.choice(under_r)
+    value_strat = chosen["preferred_value"] if chosen["preferred_value"] in under_v else rng.choice(under_v)
+
+    banned = list(chosen["recommended_cliches"])
+    top_sig = str(orig.get("most_common_template") or "")
+    if "decal" in top_sig and "no_ground_decal" not in banned:
+        banned.insert(0, "no_ground_decal")
+    if "center_shell" in top_sig and "no_center_shell" not in banned and origin != "inward_implosion":
+        banned.append("no_center_shell")
+    if value_strat in ("matte_physical", "refractive_transparent") and "no_neon" not in banned:
+        banned.append("no_neon")
+    banned = [tok for tok in dict.fromkeys(banned) if tok in BANNED_CLICHE_TOKENS][:4]
+
+    brief = {
+        "metaphor": chosen["metaphor"],
+        "spatial_origin": origin,
+        "rhythm_mode": rhythm,
+        "value_strategy": value_strat,
+        "motion_physics": chosen["motion_physics"],
+        "banned_cliches": banned,
+    }
+    res = {
+        "seed": seed,
+        "avoided_template": orig.get("most_common_template"),
+        "brief": brief,
+        "visual_read": chosen["pitch"],
+        "meta_snippet": {
+            "visual_read": chosen["pitch"],
+            "uniqueness_brief": brief,
+        },
+    }
+    if quiet:
+        return res
+    return out(
+        "pass",
+        f"director concept: '{brief['metaphor']}' ({origin} | {rhythm} | {value_strat} | banned={','.join(banned)})",
+        "embed meta_snippet in your preset JSON; director lint & review --v4 will enforce banned_cliches strictly",
         **res,
     )
 
@@ -1773,6 +2137,69 @@ LINTS["no_flat_sticker_dissolve"] = lint_no_flat_sticker_dissolve
 LINTS["visual_read_intent"] = lint_visual_read_intent
 
 
+def lint_banned_cliche_respected(p, rule=None):
+    """Strictly enforce per-preset meta.uniqueness_brief.banned_cliches tokens."""
+    ub = _extract_uniqueness_brief(p)
+    banned_raw = ub.get("banned_cliches")
+    if not isinstance(banned_raw, list) or not banned_raw:
+        return []
+    banned = {str(tok).strip().lower() for tok in banned_raw if isinstance(tok, str)}
+    cg = _load_craft_gate_module()
+    points_map = (p or {}).get("points") if isinstance((p or {}).get("points"), dict) else {}
+    booth = (p or {}).get("booth") if isinstance((p or {}).get("booth"), dict) else {}
+    target_pos = booth.get("targetPos") if isinstance(booth.get("targetPos"), list) and len(booth.get("targetPos")) >= 3 else None
+    centers = [(0.0, 0.0)]
+    if target_pos:
+        centers.append((float(target_pos[0]), float(target_pos[2])))
+    layers = [l for l in ((p or {}).get("layers") or []) if isinstance(l, dict)]
+    found = []
+
+    for l in layers:
+        lname = str(l.get("name") or "?")
+        kind = str(l.get("kind") or "")
+        shape = str(l.get("shape") or "").strip().lower()
+        shell = str(l.get("shell") or "").strip().lower()
+        tex = str(l.get("texture") or "").strip().lower()
+        params = l.get("params") if isinstance(l.get("params"), dict) else {}
+        px, py, pz = cg._resolve_point(l.get("point"), points_map)
+
+        if "no_ground_decal" in banned:
+            if kind == "decal" or (kind == "mesh" and shape in ("disc", "ring") and py <= 0.30 and not params.get("vertical")):
+                found.append(f"{lname}: violates banned_cliches['no_ground_decal'] ({kind}/{shape or 'decal'} at y={py:.2f})")
+
+        if "no_center_shell" in banned and kind == "mesh":
+            near_center = any(abs(px - cx) <= 2.2 and abs(pz - cz) <= 2.2 for cx, cz in centers)
+            if near_center and (shell or shape in ("tube", "cone", "crown", "dome", "sphere", "spiral")):
+                if not (shape in ("disc", "ring") and py <= 0.30):
+                    found.append(f"{lname}: violates banned_cliches['no_center_shell'] (centered mesh {shell or shape})")
+
+        if "no_glow_sparks" in banned and kind == "sprite":
+            sz = float(max_value(l.get("size", 1.0)) or 1.0)
+            le = float(l.get("lightEmission") or 0.0)
+            if ("spark" in tex or "ember" in tex) or (
+                le >= 0.6 and sz <= 1.2 and not any(w in tex for w in ("smoke", "dust", "wisp", "petal", "mist", "foam"))
+            ):
+                found.append(f"{lname}: violates banned_cliches['no_glow_sparks'] (glowing spark sprite '{tex or 'default'}')")
+
+        if "no_neon" in banned and kind == "mesh" and mesh_material(l) == "Neon":
+            found.append(f"{lname}: violates banned_cliches['no_neon'] (mesh renders with Neon material)")
+
+        if "no_radial_explosion" in banned:
+            if kind == "crater" or shell in ("shockwave_dome", "shockwave_torus") or any(w in lname.lower() for w in ("explosion", "shockwave", "blast_dome")):
+                found.append(f"{lname}: violates banned_cliches['no_radial_explosion']")
+
+        if "no_magic_ring" in banned:
+            if any(w in tex for w in ("magic_circle", "rune", "sigil", "golden_ratio_spiral")) or (
+                kind == "mesh" and shape in ("ring", "torus") and py <= 0.5 and not params.get("vertical")
+            ):
+                found.append(f"{lname}: violates banned_cliches['no_magic_ring'] (texture='{tex or '-'}', shape='{shape or '-'}')")
+
+    return found
+
+
+LINTS["banned_cliche_respected"] = lint_banned_cliche_respected
+
+
 def lint_realistic_pbr_style(p, rule=None):
     """Style-aware check for art_style == 'realistic_pbr': guard against excessive Neon meshes (>= 40%) or magic_circle_* textures."""
     if str(p.get("art_style") or "").lower() != "realistic_pbr":
@@ -2267,6 +2694,9 @@ def critique_data(name, craft_report_path=None):
         })
 
     # 1. silhouette_craft
+    for f in by_rule.get("banned-cliche-respected", []):
+        _deduct("silhouette_craft", 25, "lint:banned-cliche-respected", f["problem"],
+                "Honor every self-declared token in meta.uniqueness_brief.banned_cliches to keep the concept structurally original.")
     for f in by_rule.get("anti-method-clutter", []):
         _deduct("silhouette_craft", 25, "lint:anti-method-clutter", f["problem"],
                 "Remove competing full-body overlays and focus on 1-3 cohesive silhouette layers.")
@@ -2427,6 +2857,9 @@ def critique_data(name, craft_report_path=None):
     for f in by_rule.get("visual-read-intent", []):
         _deduct("method_authenticity", 15, "lint:visual-read-intent", f["problem"],
                 "Declare a concise plain-English meta.visual_read (>= 15 chars) describing what a player recognizes in 0.5s.")
+    for f in by_rule.get("banned-cliche-respected", []):
+        _deduct("method_authenticity", 35, "lint:banned-cliche-respected", f["problem"],
+                "Remove layers violating meta.uniqueness_brief.banned_cliches so the piece breaks away from recycled templates.")
     for meta_key in ("vfx_category", "art_style", "scale_tier"):
         if not p.get(meta_key):
             _deduct("method_authenticity", 5, f"metadata:missing_{meta_key}",
@@ -2446,6 +2879,8 @@ def critique_data(name, craft_report_path=None):
     visual_verdict = "requires_human_eye_test"
     vr_declared, vr_raw = _extract_visual_read(p)
     visual_read = vr_raw.strip() if (vr_declared and isinstance(vr_raw, str) and vr_raw.strip()) else None
+    ub = _extract_uniqueness_brief(p)
+    fp = fingerprint(p)
 
     disclaimer = (
         "Technical gates passed — visual quality requires human eye test."
@@ -2457,6 +2892,13 @@ def critique_data(name, craft_report_path=None):
     ]
     if visual_read:
         lines.append(f"  Visual Read: {visual_read}")
+    if ub:
+        b_list = ", ".join(str(x) for x in (ub.get("banned_cliches") or [])) or "none"
+        lines.append(
+            f"  Uniqueness Brief: metaphor={ub.get('metaphor') or '-'} | origin={ub.get('spatial_origin') or fp['spatial_origin']} | "
+            f"rhythm={ub.get('rhythm_mode') or fp['rhythm_mode']} | value={ub.get('value_strategy') or fp['value_strategy']} | "
+            f"banned=[{b_list}]"
+        )
     lines += [
         f"  Category: {p.get('vfx_category') or 'unspecified'} | Style: {p.get('art_style') or 'unspecified'} | Scale: {infer_scale_tier(p)}",
         f"  Verdict: {disclaimer}",
@@ -2474,6 +2916,8 @@ def critique_data(name, craft_report_path=None):
     return {
         "preset": label,
         "visual_read": visual_read,
+        "uniqueness_brief": ub or None,
+        "fingerprint": fp,
         "vfx_category": p.get("vfx_category"),
         "art_style": p.get("art_style"),
         "scale_tier": infer_scale_tier(p),
@@ -2582,7 +3026,8 @@ def review_v4(name, craft_report_path=None):
             "method_authenticity",
             "6. Method Authenticity",
             ("lit-puff-swarm", "few-giant-puffs", "swarm-trail-hair", "swarm-dots-too-small",
-             "no-unwanted-explosion", "prop-silhouette-craft", "anti-method-clutter", "visual-read-intent"),
+             "no-unwanted-explosion", "prop-silhouette-craft", "anti-method-clutter", "visual-read-intent",
+             "banned-cliche-respected"),
             (),
             "Confirm every method matches the category authentically with restraint and zero boilerplate shortcuts.",
         ),
@@ -2664,7 +3109,7 @@ def review_v4(name, craft_report_path=None):
 
 def main(argv):
     if not argv:
-        return out("fail", "director: learn | coverage | families | suggest [--count N] | new <name> --idea \"...\" | check <name> | lint [--v4] <name> | critique <name> [--craft-report <json>] [--text] | calibrate | bisect <name> <check> [--view v] | round <name> [--force] | review [--v3|--v4] <name>", "lune run kit vfx director learn")
+        return out("fail", "director: learn | coverage | families | originality | concept [--seed N] | suggest [--count N] | new <name> --idea \"...\" | check <name> | lint [--v4] <name> | critique <name> [--craft-report <json>] [--text] | calibrate | bisect <name> <check> [--view v] | round <name> [--force] | review [--v3|--v4] <name>", "lune run kit vfx director learn")
     cmd, rest = argv[0], argv[1:]
     if cmd == "learn":
         return learn()
@@ -2672,6 +3117,11 @@ def main(argv):
         return coverage()
     if cmd == "families":
         return families()
+    if cmd == "originality":
+        return originality()
+    if cmd == "concept":
+        seed_val = int(rest[rest.index("--seed") + 1]) if "--seed" in rest and rest.index("--seed") + 1 < len(rest) else None
+        return concept(seed=seed_val)
     if cmd == "suggest":
         cnt = int(rest[rest.index("--count") + 1]) if "--count" in rest and rest.index("--count") + 1 < len(rest) else 5
         return suggest(count=cnt)

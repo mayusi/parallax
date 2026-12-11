@@ -149,6 +149,8 @@ ValidateSchema.TARGET_ANIMS = {
 	hit_stagger = true,
 	knockback_slide = true,
 	shatter_recoil = true,
+	marionette_lift = true,
+	void_pull = true,
 }
 ValidateSchema.PARTICLES_ERROR = 1500
 ValidateSchema.PARTICLES_WARN = 800
@@ -578,7 +580,7 @@ function ValidateSchema.checkHeader(ctx: any, preset: any): (boolean, string, nu
 				then
 					err(
 						"booth.targetAnim",
-						'booth.targetAnim must be "none" | "guard_brace" | "hit_stagger" | "knockback_slide" | "shatter_recoil"'
+						'booth.targetAnim must be "none" | "guard_brace" | "hit_stagger" | "knockback_slide" | "shatter_recoil" | "marionette_lift" | "void_pull"'
 					)
 				end
 			end

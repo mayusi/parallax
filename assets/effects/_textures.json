@@ -1,5 +1,11 @@
 {
   "_help": "id = rbxassetid://<n> after uploading vfx/out/<key>.png (Studio Asset Manager). Empty id -> fallback (built-in texture, flipbook disabled). grid must match the generated texture spec.",
+  "acoustic_pressure_ring": {
+    "fallback": "rbxasset://textures/particles/smoke_main.dds",
+    "file": "build/textures/acoustic_pressure_ring.png",
+    "grid": 1,
+    "id": ""
+  },
   "blade_impact_burst_fb": {
     "fallback": "rbxasset://textures/particles/sparkles_main.dds",
     "file": "build/textures/blade_impact_burst_fb.png",
@@ -57,6 +63,12 @@
   "cyber_scanline_grid": {
     "fallback": "rbxasset://textures/particles/sparkles_main.dds",
     "file": "build/textures/cyber_scanline_grid.png",
+    "grid": 1,
+    "id": ""
+  },
+  "cymatic_chladni_pattern": {
+    "fallback": "rbxasset://textures/particles/sparkles_main.dds",
+    "file": "build/textures/cymatic_chladni_pattern.png",
     "grid": 1,
     "id": ""
   },
@@ -171,6 +183,18 @@
   "frost_mist_shard_fb": {
     "fallback": "rbxasset://textures/particles/smoke_main.dds",
     "file": "build/textures/frost_mist_shard_fb.png",
+    "grid": 4,
+    "id": ""
+  },
+  "glitch_corrupt_grid": {
+    "fallback": "rbxasset://textures/particles/sparkles_main.dds",
+    "file": "build/textures/glitch_corrupt_grid.png",
+    "grid": 1,
+    "id": ""
+  },
+  "glitch_rgb_slice_fb": {
+    "fallback": "rbxasset://textures/particles/sparkles_main.dds",
+    "file": "build/textures/glitch_rgb_slice_fb.png",
     "grid": 4,
     "id": ""
   },
@@ -462,6 +486,18 @@
     "grid": 4,
     "id": ""
   },
+  "marionette_cross_anchor": {
+    "fallback": "rbxasset://textures/particles/sparkles_main.dds",
+    "file": "build/textures/marionette_cross_anchor.png",
+    "grid": 1,
+    "id": ""
+  },
+  "marionette_thread_glow": {
+    "fallback": "rbxasset://textures/particles/sparkles_main.dds",
+    "file": "build/textures/marionette_thread_glow.png",
+    "grid": 1,
+    "id": ""
+  },
   "mesh_golden_vortex_flow": {
     "fallback": "rbxasset://textures/particles/smoke_main.dds",
     "file": "build/textures/mesh_golden_vortex_flow.png",
@@ -471,6 +507,18 @@
   "mesh_slash_energy_arc": {
     "fallback": "rbxasset://textures/particles/smoke_main.dds",
     "file": "build/textures/mesh_slash_energy_arc.png",
+    "grid": 1,
+    "id": ""
+  },
+  "origami_burn_edge_fb": {
+    "fallback": "rbxasset://textures/particles/fire_main.dds",
+    "file": "build/textures/origami_burn_edge_fb.png",
+    "grid": 4,
+    "id": ""
+  },
+  "origami_talisman_paper": {
+    "fallback": "rbxasset://textures/particles/smoke_main.dds",
+    "file": "build/textures/origami_talisman_paper.png",
     "grid": 1,
     "id": ""
   },
@@ -999,6 +1047,30 @@
   "sumi_ink_splatter_fb": {
     "fallback": "rbxasset://textures/particles/smoke_main.dds",
     "file": "build/textures/sumi_ink_splatter_fb.png",
+    "grid": 4,
+    "id": ""
+  },
+  "time_clockwork_fracture": {
+    "fallback": "rbxasset://textures/particles/sparkles_main.dds",
+    "file": "build/textures/time_clockwork_fracture.png",
+    "grid": 1,
+    "id": ""
+  },
+  "time_mirror_glint": {
+    "fallback": "rbxasset://textures/particles/sparkles_main.dds",
+    "file": "build/textures/time_mirror_glint.png",
+    "grid": 1,
+    "id": ""
+  },
+  "void_accretion_streak": {
+    "fallback": "rbxasset://textures/particles/smoke_main.dds",
+    "file": "build/textures/void_accretion_streak.png",
+    "grid": 1,
+    "id": ""
+  },
+  "void_suction_dust_fb": {
+    "fallback": "rbxasset://textures/particles/smoke_main.dds",
+    "file": "build/textures/void_suction_dust_fb.png",
     "grid": 4,
     "id": ""
   },

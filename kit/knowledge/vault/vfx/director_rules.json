@@ -304,6 +304,14 @@
    "since": "2026-12-11",
    "piece": "Creative Director v4 Clean Reset",
    "lesson": "when a preset declares visual_read (meta.visual_read / director.visual_read / visual_read), it must be a clear plain-English sentence (>= 15 chars) stating what a player should instantly recognize in 0.5s"
+  },
+  {
+   "id": "banned-cliche-respected",
+   "type": "banned_cliche_respected",
+   "severity": "error",
+   "since": "2026-12-11",
+   "piece": "Creative Director v4 Uniqueness Overhaul",
+   "lesson": "when a preset declares meta.uniqueness_brief.banned_cliches (no_ground_decal, no_center_shell, no_glow_sparks, no_neon, no_radial_explosion, no_magic_ring), it must strictly honor every single self-imposed ban to prevent template regression"
   }
  ],
  "praised": {}

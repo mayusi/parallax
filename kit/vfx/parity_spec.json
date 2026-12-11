@@ -72,7 +72,9 @@
     "guard_brace",
     "hit_stagger",
     "knockback_slide",
-    "shatter_recoil"
+    "shatter_recoil",
+    "marionette_lift",
+    "void_pull"
   ],
   "booth_anim_times_len": 4,
   "banned_features": {

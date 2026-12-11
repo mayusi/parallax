@@ -1,0 +1,17 @@
+{
+  "engine": "procedural",
+  "recipe": "original_bakers",
+  "concept": "cymatics",
+  "generator": "kit/vfx/original_bakers.py",
+  "frames": 1,
+  "grid": 1,
+  "cell": 1024,
+  "size": [
+    1024,
+    1024
+  ],
+  "mode": "Static",
+  "tiling": false,
+  "tiling_axes": "none",
+  "about": "Ultra-clean concentric translucent air-density compression pressure ripples with crisp ice-white refractive sheen and clear interior"
+}

@@ -73,6 +73,28 @@ class ShellGeo:
                 self.tris.append((a, c, b))
                 self.tris.append((a, d, c))
 
+    def add_tri(
+        self,
+        p0: tuple[float, float, float],
+        p1: tuple[float, float, float],
+        p2: tuple[float, float, float],
+        uv0: tuple[float, float] = (0.0, 0.0),
+        uv1: tuple[float, float] = (1.0, 0.0),
+        uv2: tuple[float, float] = (0.5, 1.0),
+    ) -> None:
+        """Append a single crisp flat-faceted double-sided triangle with unshared vertices."""
+        base = len(self.verts)
+        self.verts.extend((p0, p1, p2))
+        self.uvs.extend(
+            (
+                (_clamp01(uv0[0]), _clamp01(uv0[1])),
+                (_clamp01(uv1[0]), _clamp01(uv1[1])),
+                (_clamp01(uv2[0]), _clamp01(uv2[1])),
+            )
+        )
+        self.tris.append((base, base + 1, base + 2))
+        self.tris.append((base, base + 2, base + 1))
+
     def count_degenerate_tris(self, eps: float = 1e-8) -> int:
         """Count faces whose edge cross-product magnitude <= eps (zero-area / NaN-normal risk)."""
         degen = 0
@@ -1532,6 +1554,196 @@ def _build_glacial_crystal_cluster() -> ShellGeo:
     return g
 
 
+def _build_origami_crane_folded() -> ShellGeo:
+    """Crisp architectural folded paper crane / origami glider sculpture (sharp creased planar facets, facing -Z)."""
+    g = ShellGeo()
+
+    def uv_of(p: tuple[float, float, float]) -> tuple[float, float]:
+        return (_clamp01(0.5 + p[0] * 0.42), _clamp01(0.5 - p[2] * 0.45))
+
+    def facet(a: tuple[float, float, float], b: tuple[float, float, float], c: tuple[float, float, float]) -> None:
+        g.add_tri(a, b, c, uv_of(a), uv_of(b), uv_of(c))
+
+    # Central folded diamond body (upper tent ridge + lower diamond keel)
+    top_peak = (0.0, 0.34, 0.02)
+    bot_keel = (0.0, -0.22, 0.02)
+    chest = (0.0, 0.02, -0.44)
+    rump = (0.0, 0.04, 0.48)
+
+    for s in (-1.0, 1.0):
+        hip = (s * 0.24, 0.06, 0.02)
+        shoulder = (s * 0.20, 0.12, -0.22)
+        wing_mid_f = (s * 0.72, 0.24, -0.14)
+        wing_mid_b = (s * 0.64, 0.18, 0.24)
+        wing_tip = (s * 1.18, 0.44, 0.08)
+
+        # Body upper & lower creased facets
+        facet(top_peak, chest, shoulder)
+        facet(top_peak, shoulder, hip)
+        facet(top_peak, hip, rump)
+        facet(bot_keel, shoulder, chest)
+        facet(bot_keel, hip, shoulder)
+        facet(bot_keel, rump, hip)
+
+        # Swept architectural folded origami wing (inner panel + outer dihedral crease panel)
+        facet(shoulder, wing_mid_f, hip)
+        facet(hip, wing_mid_f, wing_mid_b)
+        facet(wing_mid_f, wing_tip, wing_mid_b)
+        # Subtle under-wing structural paper gusset
+        facet(bot_keel, hip, wing_mid_b)
+
+        # Folded slender rising neck (two angled crease strips meeting at neck ridge)
+        neck_base_side = (s * 0.075, 0.08, -0.34)
+        neck_mid_front = (0.0, 0.56, -0.68)
+        neck_mid_back = (0.0, 0.48, -0.52)
+        neck_top = (0.0, 0.74, -0.78)
+        beak_tip = (0.0, 0.64, -1.04)
+        beak_side = (s * 0.045, 0.68, -0.76)
+
+        facet(chest, neck_base_side, neck_mid_front)
+        facet(neck_base_side, neck_mid_back, neck_mid_front)
+        facet(neck_mid_front, neck_mid_back, neck_top)
+        facet(neck_mid_front, beak_side, neck_top)
+        facet(neck_top, beak_side, beak_tip)
+        facet(neck_mid_front, beak_tip, beak_side)
+
+        # Sharp swept folded origami tail rising aft (+Z, +Y)
+        tail_side = (s * 0.075, 0.10, 0.36)
+        tail_mid_back = (0.0, 0.46, 0.76)
+        tail_mid_in = (0.0, 0.42, 0.58)
+        tail_tip = (0.0, 0.80, 0.96)
+
+        facet(rump, tail_mid_back, tail_side)
+        facet(tail_side, tail_mid_back, tail_mid_in)
+        facet(tail_mid_in, tail_mid_back, tail_tip)
+        facet(tail_side, tail_mid_in, tail_tip)
+
+    return g
+
+
+def _build_time_mirror_shards() -> ShellGeo:
+    """Asymmetric floating cloud of 14 razor-edged jagged crystalline mirror-glass air shards (y: 0.8..5.6)."""
+    g = ShellGeo()
+    # 14 explicitly asymmetric 3D floating glass shards (x, y, z, scale_len, scale_w, yaw, pitch, roll, seed)
+    specs = (
+        (-1.45, 1.05, -0.82, 0.54, 0.28, 0.35, 0.42, -0.25, 11),
+        (1.62, 1.38, -0.45, 0.62, 0.31, -0.55, -0.30, 0.48, 17),
+        (-0.88, 1.92, 1.25, 0.48, 0.25, 1.15, 0.52, -0.35, 23),
+        (1.22, 2.35, 0.98, 0.72, 0.34, -1.25, 0.22, 0.62, 29),
+        (-1.95, 2.68, -0.18, 0.66, 0.30, 0.78, -0.48, 0.28, 37),
+        (0.55, 2.95, -1.58, 0.58, 0.29, -0.18, 0.65, -0.52, 41),
+        (-1.12, 3.38, -1.32, 0.76, 0.36, 0.92, 0.28, 0.44, 47),
+        (1.88, 3.62, -0.92, 0.52, 0.26, -0.85, -0.55, -0.38, 53),
+        (-0.42, 3.95, 1.65, 0.64, 0.32, 1.55, 0.38, 0.22, 59),
+        (1.18, 4.28, 0.42, 0.56, 0.27, -1.45, -0.24, -0.60, 67),
+        (-1.58, 4.65, 0.65, 0.68, 0.33, 0.48, 0.58, -0.30, 71),
+        (0.78, 4.92, -0.98, 0.50, 0.24, -0.62, 0.44, 0.50, 79),
+        (-0.72, 5.28, -0.48, 0.60, 0.29, 1.28, -0.36, 0.18, 83),
+        (0.28, 5.52, 0.85, 0.46, 0.23, -0.95, 0.50, -0.42, 97),
+    )
+
+    for cx, cy, cz, sl, sw, yaw, pitch, roll, sd in specs:
+        # Build rotation matrix Rz(roll) @ Rx(pitch) @ Ry(yaw)
+        cyw, syw = math.cos(yaw), math.sin(yaw)
+        cp, sp = math.cos(pitch), math.sin(pitch)
+        cr, sr = math.cos(roll), math.sin(roll)
+
+        def xform(lx: float, ly: float, lz: float) -> tuple[float, float, float]:
+            # Ry
+            x1 = lx * cyw + lz * syw
+            y1 = ly
+            z1 = -lx * syw + lz * cyw
+            # Rx
+            x2 = x1
+            y2 = y1 * cp - z1 * sp
+            z2 = y1 * sp + z1 * cp
+            # Rz
+            x3 = x2 * cr - y2 * sr
+            y3 = x2 * sr + y2 * cr
+            z3 = z2
+            return (cx + x3, cy + y3, cz + z3)
+
+        # 5-vertex jagged crystalline shard perimeter in local XY plane + thin beveled front/back centers!
+        perim_2d = []
+        base_angles = (0.0, 1.05, 2.35, 3.55, 4.95)
+        for idx, ba in enumerate(base_angles):
+            ang = ba + (_hash(idx, sd) - 0.5) * 0.35
+            rad = 0.68 + _hash(idx + 10, sd) * 0.48
+            lx = math.cos(ang) * sl * rad
+            ly = math.sin(ang) * sw * rad
+            perim_2d.append((lx, ly))
+
+        thick = 0.036 * (0.8 + 0.4 * _hash(20, sd))
+        c_front = xform(0.0, 0.0, thick)
+        c_back = xform(0.0, 0.0, -thick)
+        ring_3d = [xform(lx, ly, 0.0) for lx, ly in perim_2d]
+        ring_uv = [(_clamp01(0.5 + lx / max(sl * 2.2, 0.1)), _clamp01(0.5 + ly / max(sw * 2.2, 0.1))) for lx, ly in perim_2d]
+        n_v = len(ring_3d)
+        for i in range(n_v):
+            j = (i + 1) % n_v
+            # Chiseled mirror-glass bevel faces (front pyramid + back pyramid -> catches glints from all angles!)
+            g.add_tri(c_front, ring_3d[i], ring_3d[j], (0.5, 0.5), ring_uv[i], ring_uv[j])
+            g.add_tri(c_back, ring_3d[j], ring_3d[i], (0.5, 0.5), ring_uv[j], ring_uv[i])
+
+    return g
+
+
+def _build_cymatic_wave_lens() -> ShellGeo:
+    """Sculpted concentric 3D sinusoidal acoustic standing-wave ripple lens for pure transparent Glass refraction."""
+    g = ShellGeo()
+    cols, rows = 48, 24
+
+    def pos(u: float, v: float) -> tuple[float, float, float]:
+        ang = u * TAU
+        r_min, r_max = 0.045, 1.48
+        rr = r_min + (r_max - r_min) * v
+        # Crisp damped Bessel-like acoustic standing-wave pressure ripples in 3D!
+        env = math.exp(-((v / 0.82) ** 2)) * (1.0 - v * v)
+        wave1 = 0.24 * math.cos(v * 3.5 * math.pi) * env
+        wave2 = 0.065 * math.cos(v * 7.5 * math.pi + 0.3) * (1.0 - v) ** 1.3
+        # Subtle 4-fold Chladni harmonic ripple accent
+        chladni = 0.028 * math.cos(4.0 * ang) * math.sin(v * 3.0 * math.pi) * env
+        y = wave1 + wave2 + chladni
+        return (math.cos(ang) * rr, y, math.sin(ang) * rr)
+
+    g.add_grid(cols, rows, pos)
+    return g
+
+
+def _build_void_singularity_horizon() -> ShellGeo:
+    """Sculpted gravitational event-horizon accretion ring + warped Einstein lensing halo around a central void orb."""
+    g = ShellGeo()
+
+    # 1. Razor-clean warped equatorial accretion ring (r = 0.62 .. 1.68)
+    def disk_pos(u: float, v: float) -> tuple[float, float, float]:
+        ang = u * TAU
+        rr = 0.62 + 1.06 * v
+        # Subtle relativistic gravitational twist + wafer-thin inner photon-ring bevel
+        warp_y = 0.065 * math.sin(2.0 * ang + v * 1.4) * (1.0 - 0.55 * v)
+        bevel = 0.032 * math.sin(v * math.pi)
+        return (math.cos(ang) * rr, warp_y + bevel, math.sin(ang) * rr)
+
+    g.add_grid(56, 10, disk_pos)
+
+    # 2. Upper & Lower gravitationally bent lensing halo arches curving over the back of the void singularity!
+    for sign in (-1.0, 1.0):
+        def halo_pos(u: float, v: float, _s=sign) -> tuple[float, float, float]:
+            # u sweeps across 210-deg front-facing arch; v runs inner photon rim (0) -> warped outer flare (1)
+            ang = (u - 0.5) * math.radians(210.0)
+            flank = max(0.04, math.sin(u * math.pi) ** 0.55)
+            # Arch rises vertically around the pitch-black central orb (r ~ 0.66..1.14) and bends smoothly into the disk!
+            r_arch = 0.66 + 0.44 * v * flank
+            x = math.sin(ang) * r_arch * 1.08
+            y = _s * math.cos(ang) * r_arch * 0.96
+            # Curves slightly back (+Z) over the top/bottom pole for dramatic 3D gravitational lensing depth
+            z = 0.24 * math.cos(ang) * (0.4 + 0.6 * v)
+            return (x, y, z)
+
+        g.add_grid(40, 8, halo_pos)
+
+    return g
+
+
 SHELL_DEFS: dict[str, dict[str, Any]] = {
     "slash_crescent": {"builder": _build_slash_crescent, "pivot": "center", "uvScrollAxis": "u"},
     "slash_double_arc": {"builder": _build_slash_double_arc, "pivot": "center", "uvScrollAxis": "u"},
@@ -1571,6 +1783,10 @@ SHELL_DEFS: dict[str, dict[str, Any]] = {
     "hex_aegis_buckler": {"builder": _build_hex_aegis_buckler, "pivot": "center", "uvScrollAxis": "none"},
     "lotus_petal_bloom": {"builder": _build_lotus_petal_bloom, "pivot": "base", "uvScrollAxis": "v"},
     "glacial_crystal_cluster": {"builder": _build_glacial_crystal_cluster, "pivot": "base", "uvScrollAxis": "v"},
+    "origami_crane_folded": {"builder": _build_origami_crane_folded, "pivot": "center", "uvScrollAxis": "none"},
+    "time_mirror_shards": {"builder": _build_time_mirror_shards, "pivot": "base", "uvScrollAxis": "none"},
+    "cymatic_wave_lens": {"builder": _build_cymatic_wave_lens, "pivot": "center", "uvScrollAxis": "v"},
+    "void_singularity_horizon": {"builder": _build_void_singularity_horizon, "pivot": "center", "uvScrollAxis": "u"},
 }
 
 

@@ -685,6 +685,78 @@
       "obj": "build/shells/glacial_crystal_cluster.obj",
       "glb": "build/shells/glacial_crystal_cluster.glb",
       "fbx": "build/shells/glacial_crystal_cluster.fbx"
+    },
+    "origami_crane_folded": {
+      "name": "origami_crane_folded",
+      "file": "build/shells/origami_crane_folded.obj",
+      "assetId": "",
+      "tris": 80,
+      "verts": 120,
+      "native": [
+        2.36,
+        1.02,
+        2.0
+      ],
+      "uvScrollAxis": "none",
+      "doubleSided": true,
+      "pivot": "center",
+      "obj": "build/shells/origami_crane_folded.obj",
+      "glb": "build/shells/origami_crane_folded.glb",
+      "fbx": "build/shells/origami_crane_folded.fbx"
+    },
+    "time_mirror_shards": {
+      "name": "time_mirror_shards",
+      "file": "build/shells/time_mirror_shards.obj",
+      "assetId": "",
+      "tris": 280,
+      "verts": 420,
+      "native": [
+        4.5823,
+        5.0977,
+        4.0203
+      ],
+      "uvScrollAxis": "none",
+      "doubleSided": true,
+      "pivot": "base",
+      "obj": "build/shells/time_mirror_shards.obj",
+      "glb": "build/shells/time_mirror_shards.glb",
+      "fbx": "build/shells/time_mirror_shards.fbx"
+    },
+    "cymatic_wave_lens": {
+      "name": "cymatic_wave_lens",
+      "file": "build/shells/cymatic_wave_lens.obj",
+      "assetId": "",
+      "tris": 4608,
+      "verts": 1225,
+      "native": [
+        2.96,
+        0.4776,
+        2.96
+      ],
+      "uvScrollAxis": "v",
+      "doubleSided": true,
+      "pivot": "center",
+      "obj": "build/shells/cymatic_wave_lens.obj",
+      "glb": "build/shells/cymatic_wave_lens.glb",
+      "fbx": "build/shells/cymatic_wave_lens.fbx"
+    },
+    "void_singularity_horizon": {
+      "name": "void_singularity_horizon",
+      "file": "build/shells/void_singularity_horizon.obj",
+      "assetId": "",
+      "tris": 4800,
+      "verts": 1365,
+      "native": [
+        3.36,
+        2.112,
+        3.36
+      ],
+      "uvScrollAxis": "u",
+      "doubleSided": true,
+      "pivot": "center",
+      "obj": "build/shells/void_singularity_horizon.obj",
+      "glb": "build/shells/void_singularity_horizon.glb",
+      "fbx": "build/shells/void_singularity_horizon.fbx"
     }
   }
 }
