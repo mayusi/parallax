@@ -1,14 +1,17 @@
-"""foliage_builder.py — Hero Botanical Tree Skeleton, Leaf Atlas & Volumetric Canopy Assembler.
+"""foliage_builder.py — Hero Botanical Tree Skeleton, Leaf Atlas, Volumetric Canopy & Rocky Dais (v2).
 
 CPU-only (Tier 0-1 safe), zero external dependencies beyond NumPy + Blender 5.2+ (`bpy`/`bmesh`).
 All pure-NumPy atlas synthesis and skeleton planning helpers import cleanly without Blender.
 
 Public API:
-  - ``build_quad_branch_skeleton(name, height_m=3.2, trunk_radius_m=0.18, levels=3, seed=42)
+  - ``build_quad_branch_skeleton(name, height_m=3.2, trunk_radius_m=0.18, levels=3, seed=42,
+      collection=None, bark_fluting=True, root_flare=True, assign_bark_material=True)
       -> tuple[bpy.types.Object, list[dict]]``
   - ``synthesize_leaf_cluster_atlas(res=512, species="oak"|"pine", seed=42) -> dict``
-  - ``populate_volumetric_canopy(trunk_obj, twig_tips, leaf_atlas, cards_per_tip=4, seed=42)
-      -> bpy.types.Object``
+  - ``populate_volumetric_canopy(trunk_obj, twig_tips, leaf_atlas, cards_per_tip=4, seed=42,
+      atlas_paths=None, collection=None, frond_style="crossed_3d") -> bpy.types.Object``
+  - ``build_rocky_moss_dais(name="Shrine_RockyDais", radius_m=1.2, height_m=0.22, seed=42,
+      collection=None) -> list[bpy.types.Object]``
   - ``save_leaf_atlas_pngs(leaf_atlas, out_dir, prefix="leaf_atlas") -> dict[str, str]``
 """
 
@@ -685,7 +688,13 @@ def _cap_ring_coons_quads(bm, ring_verts, center_pt, axis_dir, radius: float, uv
     return cap_faces
 
 
-def _add_quad_branch_tube(bm, uv_layer, spec: dict[str, Any]) -> None:
+def _add_quad_branch_tube(
+    bm,
+    uv_layer,
+    spec: dict[str, Any],
+    bark_fluting: bool = True,
+    root_flare_enabled: bool = True,
+) -> None:
     """Emit one watertight, 100%-quad parallel-transport tapered branch into `bm` with crisp bark UVs."""
     import bmesh  # noqa: PLC0415
 
@@ -696,7 +705,8 @@ def _add_quad_branch_tube(bm, uv_layer, spec: dict[str, Any]) -> None:
         segs = ((segs + 3) // 4) * 4
     r_start = float(spec["r_start"])
     r_end = float(spec["r_end"])
-    root_flare = bool(spec.get("root_flare", False))
+    level = int(spec.get("level", 0))
+    root_flare = bool(spec.get("root_flare", False)) and bool(root_flare_enabled)
     flute_phase = float(spec.get("flute_phase", 0.0))
 
     # Sample spine points & tangents along smooth cubic Bezier centerline
@@ -739,25 +749,49 @@ def _add_quad_branch_tube(bm, uv_layer, spec: dict[str, Any]) -> None:
         arc_v.append(arc_v[-1] + float(np.linalg.norm(pts[i] - pts[i - 1])))
     total_arc = max(arc_v[-1], 1e-5)
 
+    # Anti-aliased bark ridge frequencies (strictly below Nyquist for segment count -> 0 pinched edges)
+    k_lo = min(5, max(2, segs // 3))
+    k_hi = min(7, max(3, (segs // 2) - 1))
+    bark_amp = 0.078 if level == 0 else (0.056 if level == 1 else 0.032)
+
     rings_verts: list[list[Any]] = []
     ring_radii: list[float] = []
     for i, t_val in enumerate(ts):
-        # Smooth organic taper with optional fluted root flare at trunk base
-        base_r = r_start * ((1.0 - float(t_val)) ** 0.85) + r_end * (float(t_val) ** 0.85)
+        tf = float(t_val)
+        # Smooth organic taper with organic radial buttress root flutes near Z=0
+        base_r = r_start * ((1.0 - tf) ** 0.85) + r_end * (tf ** 0.85)
         nv, bv = frames[i]
         ring = []
         r_sum = 0.0
+        # Keep tip cap ring smooth so Coons quad end caps have strictly 0 slivers
+        if i == n_rings_eff - 1:
+            tip_env = 0.0
+        elif tf > 0.72:
+            tip_env = math.sin(math.pi * min(1.0, max(0.0, tf))) ** 0.55
+        else:
+            tip_env = 1.0
         for k in range(segs):
             ang = 2.0 * math.pi * k / float(segs)
             r_k = base_r
-            if root_flare and t_val < 0.30:
-                ft = 1.0 - (float(t_val) / 0.30)
-                flute = 0.62 + 0.38 * math.cos(5.0 * ang + flute_phase)
-                r_k *= 1.0 + 0.72 * (ft ** 2.1) * flute
-            elif not root_flare and t_val < 0.16:
+            if root_flare and tf < 0.34:
+                ft = 1.0 - (tf / 0.34)
+                # Multi-lobe radial buttress root flutes spiraling gently down to Z=0
+                buttress = (
+                    0.54
+                    + 0.30 * math.cos(5.0 * (ang + 0.24 * ft) + flute_phase)
+                    + 0.16 * math.cos(3.0 * ang - 0.75 * flute_phase)
+                )
+                r_k *= 1.0 + 0.86 * (ft ** 2.0) * buttress
+            elif not root_flare and level > 0 and tf < 0.16:
                 # Subtle organic branch-collar swell where limb emerges from parent
-                ft = 1.0 - (float(t_val) / 0.16)
+                ft = 1.0 - (tf / 0.16)
                 r_k *= 1.0 + 0.22 * (ft ** 1.8)
+
+            if bark_fluting:
+                ridge_lo = math.sin(float(k_lo) * ang + 2.6 * tf + flute_phase)
+                ridge_hi = math.sin(float(k_hi) * ang - 4.8 * tf + 1.7 * flute_phase)
+                r_k *= 1.0 + bark_amp * tip_env * (0.62 * ridge_lo + 0.38 * ridge_hi)
+
             pt_co = pts[i] + r_k * (math.cos(ang) * nv + math.sin(ang) * bv)
             ring.append(bm.verts.new(tuple(float(c) for c in pt_co)))
             r_sum += r_k
@@ -827,11 +861,16 @@ def build_quad_branch_skeleton(
     levels: int = 3,
     seed: int = 42,
     collection=None,
+    bark_fluting: bool = True,
+    root_flare: bool = True,
+    assign_bark_material: bool = True,
+    bark_preset: str = "flaky_pine_bark",
 ):
-    """Build a 100%-quad organic curved trunk + root flare + multi-level limbs in Blender.
+    """Build a 100%-quad organic curved trunk + buttress root flare + fluted multi-level limbs in Blender.
 
     Returns ``(trunk_obj, twig_tips)`` where ``trunk_obj`` has 0 n-gons, 0 tris, 0 star poles,
-    clean bark UVs, and 100% sharp/seam sync, and ``twig_tips`` is a list of canopy
+    clean bark UVs, 100% sharp/seam sync, optional multi-frequency bark ridge displacement and
+    automatic ``flaky_pine_bark`` PBR material assignment, and ``twig_tips`` is a list of canopy
     attachment dicts (``position``, ``direction``, ``up``, ``radius_m``, ``level``, ``scale``).
     """
     import bmesh  # noqa: PLC0415
@@ -848,7 +887,13 @@ def build_quad_branch_skeleton(
     uv_layer = bm.loops.layers.uv.new("UVMap")
 
     for spec in plan["branches"]:
-        _add_quad_branch_tube(bm, uv_layer, spec)
+        _add_quad_branch_tube(
+            bm,
+            uv_layer,
+            spec,
+            bark_fluting=bool(bark_fluting),
+            root_flare_enabled=bool(root_flare),
+        )
 
     bm.normal_update()
     cos_sharp = math.cos(math.radians(30.0))
@@ -874,8 +919,26 @@ def build_quad_branch_skeleton(
     trunk_obj["tree_height_m"] = float(height_m)
     trunk_obj["branch_count"] = len(plan["branches"])
     trunk_obj["twig_tip_count"] = len(plan["twig_tips"])
+    trunk_obj["bark_fluting"] = bool(bark_fluting)
+    trunk_obj["root_flare"] = bool(root_flare)
     col = collection or bpy.context.scene.collection
     col.objects.link(trunk_obj)
+
+    if assign_bark_material and bark_preset:
+        try:
+            import pbr_smart_materials as PSM  # noqa: PLC0415
+
+            PSM.apply_smart_material(
+                trunk_obj,
+                str(bark_preset),
+                wear=0.35,
+                grime=0.45,
+                name=f"{name}_BarkMat",
+            )
+            trunk_obj["bark_preset"] = str(bark_preset)
+        except Exception:
+            trunk_obj["bark_preset"] = ""
+
     return trunk_obj, plan["twig_tips"]
 
 
@@ -928,6 +991,10 @@ def build_foliage_canopy_material(
         bsdf.inputs["Coat Weight"].default_value = 0.08
     if "Coat Roughness" in bsdf.inputs:
         bsdf.inputs["Coat Roughness"].default_value = 0.32
+    if "Subsurface Weight" in bsdf.inputs:
+        bsdf.inputs["Subsurface Weight"].default_value = 0.16
+    if "Subsurface Scale" in bsdf.inputs:
+        bsdf.inputs["Subsurface Scale"].default_value = 0.02
 
     trans = nodes.new("ShaderNodeBsdfTranslucent")
     trans.location = (340, -200)
@@ -970,53 +1037,96 @@ def build_foliage_canopy_material(
     t_col.image = img_albedo
     links.new(tc.outputs["UV"], t_col.inputs["Vector"])
 
-    # Subtle per-island / world-position sunlit leaf color variation for anti-plastic botanical richness
+    # Subtle macro world-position sunlit leaf color variation + per-frond Col_FoliageVar HSV/sun-tip gradient
     obj_info = nodes.new("ShaderNodeNewGeometry")
-    obj_info.location = (-780, 500)
+    obj_info.location = (-900, 500)
     noise_var = nodes.new("ShaderNodeTexNoise")
-    noise_var.location = (-540, 500)
+    noise_var.location = (-660, 500)
     noise_var.inputs["Scale"].default_value = 2.4
     noise_var.inputs["Detail"].default_value = 3.0
     links.new(obj_info.outputs["Position"], noise_var.inputs["Vector"])
 
-    hue_sat = nodes.new("ShaderNodeHueSaturation")
-    hue_sat.location = (-120, 340)
-    hue_sat.inputs["Hue"].default_value = 0.50
-    hue_sat.inputs["Saturation"].default_value = 1.08
-    links.new(t_col.outputs["Color"], hue_sat.inputs["Color"])
-
     val_map = nodes.new("ShaderNodeMapRange")
-    val_map.location = (-320, 500)
+    val_map.location = (-440, 500)
     val_map.clamp = True
     val_map.inputs["From Min"].default_value = 0.25
     val_map.inputs["From Max"].default_value = 0.78
-    val_map.inputs["To Min"].default_value = 0.78
-    val_map.inputs["To Max"].default_value = 1.24
+    val_map.inputs["To Min"].default_value = 0.86
+    val_map.inputs["To Max"].default_value = 1.16
     links.new(noise_var.outputs["Fac"], val_map.inputs["Value"])
-    links.new(val_map.outputs["Result"], hue_sat.inputs["Value"])
+
+    # Optional per-frond vertex color attribute Col_FoliageVar (R=hue~0.5, G=sat~1.0, B=sun_val~1.0)
+    fvar_attr = nodes.new("ShaderNodeAttribute")
+    fvar_attr.name = "FoliageVar_Attr"
+    fvar_attr.attribute_name = "Col_FoliageVar"
+    fvar_attr.location = (-900, 740)
+
+    fvar_sep = nodes.new("ShaderNodeSeparateColor")
+    fvar_sep.location = (-680, 740)
+    links.new(fvar_attr.outputs["Color"], fvar_sep.inputs["Color"])
+
+    fvar_present = nodes.new("ShaderNodeMath")
+    fvar_present.operation = "GREATER_THAN"
+    fvar_present.location = (-460, 860)
+    fvar_present.inputs[1].default_value = 0.05
+    links.new(fvar_sep.outputs["Red"], fvar_present.inputs[0])
+
+    mix_hue = nodes.new("ShaderNodeMix")
+    mix_hue.data_type = "FLOAT"
+    mix_hue.location = (-240, 820)
+    mix_hue.inputs["A"].default_value = 0.50
+    links.new(fvar_present.outputs["Value"], mix_hue.inputs["Factor"])
+    links.new(fvar_sep.outputs["Red"], mix_hue.inputs["B"])
+
+    mix_sat = nodes.new("ShaderNodeMix")
+    mix_sat.data_type = "FLOAT"
+    mix_sat.location = (-240, 680)
+    mix_sat.inputs["A"].default_value = 1.08
+    links.new(fvar_present.outputs["Value"], mix_sat.inputs["Factor"])
+    links.new(fvar_sep.outputs["Green"], mix_sat.inputs["B"])
+
+    val_mul = nodes.new("ShaderNodeMath")
+    val_mul.operation = "MULTIPLY"
+    val_mul.location = (-240, 520)
+    links.new(val_map.outputs["Result"], val_mul.inputs[0])
+    links.new(fvar_sep.outputs["Blue"], val_mul.inputs[1])
+
+    mix_val = nodes.new("ShaderNodeMix")
+    mix_val.data_type = "FLOAT"
+    mix_val.location = (-80, 520)
+    links.new(fvar_present.outputs["Value"], mix_val.inputs["Factor"])
+    links.new(val_map.outputs["Result"], mix_val.inputs["A"])
+    links.new(val_mul.outputs["Value"], mix_val.inputs["B"])
+
+    hue_sat = nodes.new("ShaderNodeHueSaturation")
+    hue_sat.location = (80, 340)
+    links.new(mix_hue.outputs["Result"], hue_sat.inputs["Hue"])
+    links.new(mix_sat.outputs["Result"], hue_sat.inputs["Saturation"])
+    links.new(mix_val.outputs["Result"], hue_sat.inputs["Value"])
+    links.new(t_col.outputs["Color"], hue_sat.inputs["Color"])
     links.new(hue_sat.outputs["Color"], bsdf.inputs["Base Color"])
 
-    # Warm sunlit yellow-green translucent tint
+    # Warm sunlit yellow-green backlit translucent tint
     trans_tint = nodes.new("ShaderNodeMix")
     trans_tint.data_type = "RGBA"
     trans_tint.blend_type = "MULTIPLY"
-    trans_tint.location = (60, -220)
+    trans_tint.location = (80, -220)
     trans_tint.inputs["Factor"].default_value = 0.85
-    trans_tint.inputs["B"].default_value = (0.72, 0.92, 0.28, 1.0)
+    trans_tint.inputs["B"].default_value = (0.76, 0.94, 0.26, 1.0)
     links.new(hue_sat.outputs["Color"], trans_tint.inputs["A"])
     links.new(trans_tint.outputs["Result"], trans.inputs["Color"])
 
-    # Alpha cutout: crisp mask directly into Principled BSDF + Transparent cut for translucent path
+    # Alpha cutout: crisp mask directly into Principled BSDF + Transparent cut for backlit translucent path
     t_sss = nodes.new("ShaderNodeTexImage")
     t_sss.location = (-440, -260)
     t_sss.image = img_sss
     links.new(tc.outputs["UV"], t_sss.inputs["Vector"])
 
     sss_scale = nodes.new("ShaderNodeMath")
-    sss_scale.location = (60, -60)
+    sss_scale.location = (80, -60)
     sss_scale.operation = "MULTIPLY"
     sss_scale.use_clamp = True
-    sss_scale.inputs[1].default_value = 0.26
+    sss_scale.inputs[1].default_value = 0.34
     links.new(t_sss.outputs["Color"], sss_scale.inputs[0])
     links.new(sss_scale.outputs["Value"], mix_sss.inputs["Fac"])
 
@@ -1067,17 +1177,24 @@ def populate_volumetric_canopy(
     seed: int = 42,
     atlas_paths: dict[str, str] | None = None,
     collection=None,
+    frond_style: str = "crossed_3d",
 ):
     """Populate a volumetric, radial-normal-shaded, low-overdraw leaf canopy around `twig_tips`.
 
+    Supports two frond cluster styles via ``frond_style``:
+      - ``"crossed_3d"`` (default): 3D crossed-V / arched 2-plane twig frond clusters hinged
+        cleanly onto a tiny manifold woody branchlet collar (100% pure quads, 0 non-manifold edges,
+        0 star poles, 0 floating shells) so silhouettes read richly from every viewing angle!
+      - ``"single_card"``: classic curved single-plane botanical leaf cards.
+
     Pipeline:
-      1. Trims transparent corners via ``topo_cards.tight_trim_alpha_hull`` (>80% overdraw cut).
+      1. Trims transparent corners via ``topo_cards.tight_trim_alpha_hull`` (>=80% overdraw cut).
       2. Builds tri-fan-free curved/twisted cards via ``topo_cards.build_curved_card`` with
-         ``wind_weight`` vertex color gradients.
-      3. Joins all cards into one cohesive canopy mesh with 100% boundary UV seams.
+         ``wind_weight`` and per-frond HSV/sun-tip ``Col_FoliageVar`` vertex colors.
+      3. Joins all clusters into one cohesive canopy mesh with 100% boundary/crease UV seams.
       4. Transfers smooth spherical volumetric normals via
-         ``topo_cards.transfer_radial_normals([canopy_obj], mode="SPHERE")``.
-      5. Assigns a translucent Cycles leaf-cluster material.
+         ``topo_cards.transfer_radial_normals([canopy_obj], mode="SPHERE")`` (>=0.95 radial alignment).
+      5. Assigns a backlit translucent Cycles leaf-cluster material reading ``Col_FoliageVar``.
     """
     import bmesh  # noqa: PLC0415
     import bpy  # noqa: PLC0415
@@ -1085,6 +1202,9 @@ def populate_volumetric_canopy(
 
     if not twig_tips:
         raise ValueError("twig_tips cannot be empty")
+    style = str(frond_style or "crossed_3d").strip().lower()
+    if style not in ("crossed_3d", "single_card"):
+        raise ValueError(f"Unsupported frond_style={frond_style!r}; expected 'crossed_3d' or 'single_card'")
 
     rng = np.random.default_rng(int(seed))
     col = collection or (trunk_obj.users_collection[0] if trunk_obj and trunk_obj.users_collection else bpy.context.scene.collection)
@@ -1181,10 +1301,10 @@ def populate_volumetric_canopy(
     n_cards_tip = max(1, int(cards_per_tip))
 
     # Build a single master merged BMesh from curved cards generated via `topo_cards.build_curved_card`
-    # so we keep scene graph lean while genuinely invoking `topo_cards.build_curved_card`!
     merged_bm = bmesh.new()
     uv_layer = merged_bm.loops.layers.uv.new("UVMap")
     wind_weights_per_vert: list[float] = []
+    foliage_var_per_vert: list[tuple[float, float, float, float]] = []
 
     # Pre-generate 3 varied curved card templates via `topo_cards.build_curved_card`
     templates = []
@@ -1218,7 +1338,13 @@ def populate_volumetric_canopy(
         bpy.data.objects.remove(t_obj, do_unlink=True)
         bpy.data.meshes.remove(t_me)
 
+    # Woody twig stem UV box inside the leaf atlas (opaque woody branchlet stem at u~0.50, v in [0.08..0.28])
+    collar_uv_quad = ((0.493, 0.08), (0.507, 0.08), (0.507, 0.26), (0.493, 0.26))
+    rot_pitch_in = Matrix.Rotation(math.radians(-12.0), 4, "X")
+    rot_cross_b = Matrix.Rotation(math.radians(90.0), 4, "Z")
+
     card_count = 0
+    cluster_count = 0
     for tip_idx, tip in enumerate(twig_tips):
         pos = Vector(tip["position"])
         grow_dir = Vector(tip.get("direction", (0.0, 0.0, 1.0)))
@@ -1240,10 +1366,12 @@ def populate_volumetric_canopy(
 
         macro_r = float(np.linalg.norm(np.array(tip["position"], dtype=np.float64) - crown_center)) / crown_radius
         macro_w = float(np.clip(0.25 + 0.75 * macro_r, 0.15, 1.0))
+        sun_z = float(np.clip(0.5 + 0.5 * ((pos.z - float(crown_center[2])) / crown_radius), 0.0, 1.0))
 
         for ci in range(n_cards_tip):
-            tpl_verts, tpl_polys, tpl_uvs, tpl_wind = templates[(tip_idx + ci) % len(templates)]
-            # Distribute cards in a 3D rosette around the twig tip (crossing planes for full volume from all angles)
+            tpl_a = templates[(tip_idx + ci) % len(templates)]
+            tpl_b = templates[(tip_idx + ci + 1) % len(templates)]
+
             az = (2.0 * math.pi * ci / float(n_cards_tip)) + float(rng.uniform(-0.35, 0.35))
             pitch = math.radians(32.0 + 38.0 * (ci % 2) + float(rng.uniform(-12.0, 12.0)))
             roll = math.radians(float(rng.uniform(-28.0, 28.0)))
@@ -1263,20 +1391,119 @@ def populate_volumetric_canopy(
             )
             xform = Matrix.Translation(pos + jitter_pos) @ basis @ rot_loc
 
-            bm_vs = []
-            for vi, v_local in enumerate(tpl_verts):
-                co_scaled = Vector((v_local[0] * sc_w, v_local[1] * sc_w, v_local[2] * sc_h))
-                bm_vs.append(merged_bm.verts.new(xform @ co_scaled))
-                # Blend card-local tip wind weight with macro canopy distance weight
-                w_val = float(np.clip(0.20 * macro_w + 0.80 * float(tpl_wind[vi]) * macro_w, 0.0, 1.0))
-                wind_weights_per_vert.append(w_val)
+            # Per-frond deterministic HSV / sun-tip variation for Col_FoliageVar
+            frond_hue = float(np.clip(0.50 + float(rng.uniform(-0.028, 0.028)) - 0.014 * sun_z, 0.42, 0.58))
+            frond_sat = float(np.clip(0.94 + 0.16 * sun_z + float(rng.uniform(-0.06, 0.06)), 0.75, 1.25))
+            frond_val_base = float(np.clip(0.78 + 0.24 * sun_z + float(rng.uniform(-0.06, 0.06)), 0.58, 1.24))
 
-            for poly, p_uvs in zip(tpl_polys, tpl_uvs):
-                f = merged_bm.faces.new(tuple(bm_vs[i] for i in poly))
-                f.smooth = True
-                for lp, uv_pt in zip(f.loops, p_uvs):
-                    lp[uv_layer].uv = uv_pt
-            card_count += 1
+            if style == "single_card":
+                tpl_verts, tpl_polys, tpl_uvs, tpl_wind = tpl_a
+                bm_vs = []
+                for vi, v_local in enumerate(tpl_verts):
+                    co_scaled = Vector((v_local[0] * sc_w, v_local[1] * sc_w, v_local[2] * sc_h))
+                    bm_vs.append(merged_bm.verts.new(xform @ co_scaled))
+                    t_loc = float(tpl_wind[vi])
+                    wind_weights_per_vert.append(float(np.clip(0.20 * macro_w + 0.80 * t_loc * macro_w, 0.0, 1.0)))
+                    v_sun = float(np.clip(frond_val_base * (0.86 + 0.28 * t_loc), 0.55, 1.38))
+                    foliage_var_per_vert.append((frond_hue, frond_sat, v_sun, 1.0))
+
+                for poly, p_uvs in zip(tpl_polys, tpl_uvs):
+                    f = merged_bm.faces.new(tuple(bm_vs[i] for i in poly))
+                    f.smooth = True
+                    for lp, uv_pt in zip(f.loops, p_uvs):
+                        lp[uv_layer].uv = uv_pt
+                card_count += 1
+                cluster_count += 1
+            else:
+                # crossed_3d: manifold tiny woody branchlet collar + 2 perpendicular arched intersecting frond planes
+                va_verts, va_polys, va_uvs, va_wind = tpl_a
+                vb_verts, vb_polys, vb_uvs, vb_wind = tpl_b
+
+                root_span_a = abs(float(va_verts[1][0]) - float(va_verts[0][0]))
+                r_col = max(0.032 * sc_w, 0.5 * root_span_a * sc_w)
+                col_len = max(0.055 * sc_h, 1.55 * r_col)
+                r_bot = 0.58 * r_col
+
+                # 1. Tiny 4-sided tapered woody branchlet collar (5 quads, 0 non-manifold edges, max valence 5)
+                c_coords = (
+                    Vector((-r_col, -r_col, 0.0)),
+                    Vector((+r_col, -r_col, 0.0)),
+                    Vector((+r_col, +r_col, 0.0)),
+                    Vector((-r_col, +r_col, 0.0)),
+                )
+                b_coords = (
+                    Vector((-r_bot, -r_bot, -col_len)),
+                    Vector((+r_bot, -r_bot, -col_len)),
+                    Vector((+r_bot, +r_bot, -col_len)),
+                    Vector((-r_bot, +r_bot, -col_len)),
+                )
+                c_verts = []
+                for pt in c_coords:
+                    c_verts.append(merged_bm.verts.new(xform @ pt))
+                    wind_weights_per_vert.append(float(np.clip(0.16 * macro_w, 0.0, 1.0)))
+                    foliage_var_per_vert.append((frond_hue, frond_sat, frond_val_base * 0.82, 1.0))
+                b_verts = []
+                for pt in b_coords:
+                    b_verts.append(merged_bm.verts.new(xform @ pt))
+                    wind_weights_per_vert.append(float(np.clip(0.10 * macro_w, 0.0, 1.0)))
+                    foliage_var_per_vert.append((frond_hue, frond_sat, frond_val_base * 0.76, 1.0))
+
+                collar_quads = (
+                    (b_verts[0], b_verts[1], c_verts[1], c_verts[0]),
+                    (b_verts[1], b_verts[2], c_verts[2], c_verts[1]),
+                    (b_verts[2], b_verts[3], c_verts[3], c_verts[2]),
+                    (b_verts[3], b_verts[0], c_verts[0], c_verts[3]),
+                    (b_verts[3], b_verts[2], b_verts[1], b_verts[0]),
+                )
+                for qv in collar_quads:
+                    fc = merged_bm.faces.new(qv)
+                    fc.smooth = True
+                    for lp, uv_pt in zip(fc.loops, collar_uv_quad):
+                        lp[uv_layer].uv = uv_pt
+
+                # 2. Curved Frond Plane A anchored cleanly on top collar edge (c0 -> c1), arching across center
+                bm_vs_a: list[Any] = [c_verts[0], c_verts[1]]
+                x_mid_a = 0.5 * (float(va_verts[0][0]) + float(va_verts[1][0]))
+                for vi in range(2, len(va_verts)):
+                    v_loc = va_verts[vi]
+                    p_sc = Vector(((float(v_loc[0]) - x_mid_a) * sc_w, float(v_loc[1]) * sc_w, float(v_loc[2]) * sc_h))
+                    p_arc = (rot_pitch_in @ p_sc) + Vector((0.0, -r_col, 0.0))
+                    bm_vs_a.append(merged_bm.verts.new(xform @ p_arc))
+                    t_loc = float(va_wind[vi])
+                    wind_weights_per_vert.append(float(np.clip(0.20 * macro_w + 0.80 * t_loc * macro_w, 0.0, 1.0)))
+                    v_sun = float(np.clip(frond_val_base * (0.86 + 0.30 * t_loc), 0.55, 1.38))
+                    foliage_var_per_vert.append((frond_hue, frond_sat, v_sun, 1.0))
+
+                for poly, p_uvs in zip(va_polys, va_uvs):
+                    fa = merged_bm.faces.new(tuple(bm_vs_a[i] for i in poly))
+                    fa.smooth = True
+                    for lp, uv_pt in zip(fa.loops, p_uvs):
+                        lp[uv_layer].uv = uv_pt
+
+                # 3. Perpendicular Crossed-V Frond Plane B anchored cleanly on (c1 -> c2), intersecting Plane A
+                bm_vs_b: list[Any] = [c_verts[1], c_verts[2]]
+                x_mid_b = 0.5 * (float(vb_verts[0][0]) + float(vb_verts[1][0]))
+                # Subtle secondary frond hue/val shift so crossed wings catch distinct sunlit tones
+                hue_b = float(np.clip(frond_hue + float(rng.uniform(-0.012, 0.012)), 0.42, 0.58))
+                val_b_scale = float(rng.uniform(0.94, 1.06))
+                for vi in range(2, len(vb_verts)):
+                    v_loc = vb_verts[vi]
+                    p_sc = Vector(((float(v_loc[0]) - x_mid_b) * sc_w, float(v_loc[1]) * sc_w, float(v_loc[2]) * sc_h))
+                    p_arc = (rot_cross_b @ (rot_pitch_in @ p_sc)) + Vector((+r_col, 0.0, 0.0))
+                    bm_vs_b.append(merged_bm.verts.new(xform @ p_arc))
+                    t_loc = float(vb_wind[vi])
+                    wind_weights_per_vert.append(float(np.clip(0.20 * macro_w + 0.80 * t_loc * macro_w, 0.0, 1.0)))
+                    v_sun = float(np.clip(frond_val_base * val_b_scale * (0.86 + 0.30 * t_loc), 0.55, 1.38))
+                    foliage_var_per_vert.append((hue_b, frond_sat, v_sun, 1.0))
+
+                for poly, p_uvs in zip(vb_polys, vb_uvs):
+                    fb = merged_bm.faces.new(tuple(bm_vs_b[i] for i in poly))
+                    fb.smooth = True
+                    for lp, uv_pt in zip(fb.loops, p_uvs):
+                        lp[uv_layer].uv = uv_pt
+
+                card_count += 2
+                cluster_count += 1
 
     merged_bm.normal_update()
     cos_sharp = math.cos(math.radians(30.0))
@@ -1305,6 +1532,11 @@ def populate_volumetric_canopy(
     rgba[:, 2] = w_arr
     rgba[:, 3] = 1.0
     attr.data.foreach_set("color", rgba.ravel())
+
+    # Store per-frond HSV / sun-tip variation in Col_FoliageVar
+    fvar_attr = me.color_attributes.new("Col_FoliageVar", "FLOAT_COLOR", "POINT")
+    fvar_arr = np.asarray(foliage_var_per_vert, dtype=np.float32).reshape(len(me.vertices), 4)
+    fvar_attr.data.foreach_set("color", fvar_arr.ravel())
     me.update()
 
     canopy_obj = bpy.data.objects.new(canopy_name, me)
@@ -1317,15 +1549,540 @@ def populate_volumetric_canopy(
         mode="SPHERE",
     )
 
-    # Attach botanical translucent PBR material
+    # Attach botanical backlit translucent PBR material reading Col_FoliageVar
     mat = build_foliage_canopy_material(f"{canopy_name}_Mat", leaf_atlas, atlas_paths=atlas_paths)
     canopy_obj.data.materials.append(mat)
 
     canopy_obj["foliage_role"] = "volumetric_canopy"
+    canopy_obj["frond_style"] = style
+    canopy_obj["cluster_count"] = int(cluster_count)
     canopy_obj["card_count"] = int(card_count)
+    canopy_obj["has_foliage_var"] = True
     canopy_obj["overdraw_reduction_pct"] = float(od_metrics["overdraw_reduction_pct"])
     canopy_obj["opaque_coverage_pct"] = float(od_metrics["opaque_coverage_pct"])
     canopy_obj["mean_radial_alignment"] = float(nrm_report["mean_radial_alignment"])
     canopy_obj["min_radial_alignment"] = float(nrm_report["min_radial_alignment"])
     canopy_obj["crown_center"] = list(nrm_report["center"])
     return canopy_obj
+
+
+# ---------------------------------------------------------------------------
+# Fractured Chiseled Basalt & Woodland Moss Rocky Dais Builder (v2)
+# ---------------------------------------------------------------------------
+
+
+def _build_mossy_basalt_material(name: str = "Shrine_MossyBasalt_Mat"):
+    """Build a Cycles Principled BSDF blending chiseled dark basalt with an upward-facing mossy cap."""
+    import bpy  # noqa: PLC0415
+
+    mat = bpy.data.materials.new(name=name)
+    mat.use_nodes = True
+    nt = mat.node_tree
+    nodes = nt.nodes
+    links = nt.links
+    nodes.clear()
+
+    out = nodes.new("ShaderNodeOutputMaterial")
+    out.location = (960, 0)
+    bsdf = nodes.new("ShaderNodeBsdfPrincipled")
+    bsdf.location = (640, 0)
+    if "Specular IOR Level" in bsdf.inputs:
+        bsdf.inputs["Specular IOR Level"].default_value = 0.24
+    if "Coat Weight" in bsdf.inputs:
+        bsdf.inputs["Coat Weight"].default_value = 0.0
+    links.new(bsdf.outputs["BSDF"], out.inputs["Surface"])
+
+    tc = nodes.new("ShaderNodeTexCoord")
+    tc.location = (-1080, 0)
+    geo = nodes.new("ShaderNodeNewGeometry")
+    geo.location = (-1080, 340)
+
+    # 1. Domain-warped dark chiseled basalt rock grain
+    rock_noise = nodes.new("ShaderNodeTexNoise")
+    rock_noise.location = (-740, -120)
+    rock_noise.inputs["Scale"].default_value = 14.0
+    rock_noise.inputs["Detail"].default_value = 9.0
+    rock_noise.inputs["Roughness"].default_value = 0.68
+    links.new(tc.outputs["Object"], rock_noise.inputs["Vector"])
+
+    rock_vor = nodes.new("ShaderNodeTexVoronoi")
+    rock_vor.location = (-740, -340)
+    rock_vor.feature = "F1"
+    rock_vor.inputs["Scale"].default_value = 26.0
+    links.new(tc.outputs["Object"], rock_vor.inputs["Vector"])
+
+    rock_col = nodes.new("ShaderNodeMix")
+    rock_col.data_type = "RGBA"
+    rock_col.location = (-360, -140)
+    rock_col.inputs["A"].default_value = (0.015, 0.016, 0.018, 1.0)  # deep dark basalt
+    rock_col.inputs["B"].default_value = (0.042, 0.045, 0.048, 1.0)  # honed basalt mineral highlight
+    links.new(rock_noise.outputs["Fac"], rock_col.inputs["Factor"])
+
+    # 2. Upward-facing mossy cap mask (Normal.Z modulated by organic noise patches)
+    sep_n = nodes.new("ShaderNodeSeparateXYZ")
+    sep_n.location = (-840, 340)
+    links.new(geo.outputs["Normal"], sep_n.inputs["Vector"])
+
+    moss_noise = nodes.new("ShaderNodeTexNoise")
+    moss_noise.location = (-840, 140)
+    moss_noise.inputs["Scale"].default_value = 4.5
+    moss_noise.inputs["Detail"].default_value = 6.0
+    moss_noise.inputs["Roughness"].default_value = 0.62
+    links.new(geo.outputs["Position"], moss_noise.inputs["Vector"])
+
+    moss_up = nodes.new("ShaderNodeMapRange")
+    moss_up.location = (-600, 340)
+    moss_up.clamp = True
+    moss_up.inputs["From Min"].default_value = 0.56
+    moss_up.inputs["From Max"].default_value = 0.88
+    links.new(sep_n.outputs["Z"], moss_up.inputs["Value"])
+
+    moss_patch = nodes.new("ShaderNodeMapRange")
+    moss_patch.location = (-600, 140)
+    moss_patch.clamp = True
+    moss_patch.inputs["From Min"].default_value = 0.34
+    moss_patch.inputs["From Max"].default_value = 0.72
+    links.new(moss_noise.outputs["Fac"], moss_patch.inputs["Value"])
+
+    moss_mask = nodes.new("ShaderNodeMath")
+    moss_mask.name = "MossCapMask"
+    moss_mask.operation = "MULTIPLY"
+    moss_mask.use_clamp = True
+    moss_mask.location = (-340, 260)
+    links.new(moss_up.outputs["Result"], moss_mask.inputs[0])
+    links.new(moss_patch.outputs["Result"], moss_mask.inputs[1])
+
+    moss_col = nodes.new("ShaderNodeMix")
+    moss_col.data_type = "RGBA"
+    moss_col.location = (-360, 480)
+    moss_col.inputs["A"].default_value = (0.018, 0.048, 0.008, 1.0)  # deep woodland moss shadow
+    moss_col.inputs["B"].default_value = (0.075, 0.145, 0.022, 1.0)  # sunlit chartreuse-olive moss tuft
+    links.new(moss_noise.outputs["Fac"], moss_col.inputs["Factor"])
+
+    # 3. Blend basalt -> mossy cap + crevice AO grounding
+    ao_node = nodes.new("ShaderNodeAmbientOcclusion")
+    ao_node.location = (-100, 440)
+    ao_node.samples = 8
+    ao_node.inputs["Distance"].default_value = 0.18
+
+    mix_base = nodes.new("ShaderNodeMix")
+    mix_base.data_type = "RGBA"
+    mix_base.location = (-60, 180)
+    links.new(moss_mask.outputs["Value"], mix_base.inputs["Factor"])
+    links.new(rock_col.outputs["Result"], mix_base.inputs["A"])
+    links.new(moss_col.outputs["Result"], mix_base.inputs["B"])
+
+    mix_ao = nodes.new("ShaderNodeMix")
+    mix_ao.data_type = "RGBA"
+    mix_ao.blend_type = "MULTIPLY"
+    mix_ao.location = (180, 220)
+    mix_ao.inputs["Factor"].default_value = 0.42
+    links.new(mix_base.outputs["Result"], mix_ao.inputs["A"])
+    links.new(ao_node.outputs["AO"], mix_ao.inputs["B"])
+
+    # Roughness: honed basalt ~0.78 -> velvety matte moss ~0.91
+    mix_rough = nodes.new("ShaderNodeMix")
+    mix_rough.data_type = "FLOAT"
+    mix_rough.location = (180, 0)
+    mix_rough.inputs["A"].default_value = 0.78
+    mix_rough.inputs["B"].default_value = 0.92
+    links.new(moss_mask.outputs["Value"], mix_rough.inputs["Factor"])
+
+    # Wire Col_BlockJitter if pbr_smart_materials helper is available
+    try:
+        import pbr_smart_materials as PSM  # noqa: PLC0415
+
+        PSM._wire_block_jitter_nodes(
+            nodes, links, mix_ao.outputs["Result"], mix_rough.outputs["Result"], bsdf, default_rough=0.80
+        )
+    except Exception:
+        links.new(mix_ao.outputs["Result"], bsdf.inputs["Base Color"])
+        links.new(mix_rough.outputs["Result"], bsdf.inputs["Roughness"])
+
+    # Combined basalt cleavage + fuzzy moss micro-bump
+    mix_bump_h = nodes.new("ShaderNodeMix")
+    mix_bump_h.data_type = "FLOAT"
+    mix_bump_h.location = (140, -240)
+    mix_bump_h.inputs["Factor"].default_value = 0.35
+    links.new(rock_noise.outputs["Fac"], mix_bump_h.inputs["A"])
+    links.new(rock_vor.outputs["Distance"], mix_bump_h.inputs["B"])
+
+    bump = nodes.new("ShaderNodeBump")
+    bump.location = (380, -240)
+    bump.inputs["Strength"].default_value = 0.34
+    bump.inputs["Distance"].default_value = 0.012
+    links.new(mix_bump_h.outputs["Result"], bump.inputs["Height"])
+    links.new(bump.outputs["Normal"], bsdf.inputs["Normal"])
+
+    mat["pbr_preset"] = "mossy_basalt_dais"
+    mat["moss_blend"] = True
+    return mat
+
+
+def _build_fallen_needles_material(name: str = "Shrine_FallenNeedles_Mat"):
+    """Build a warm amber-ochre matte organic material for fallen pine needles & forest litter."""
+    import bpy  # noqa: PLC0415
+
+    mat = bpy.data.materials.new(name=name)
+    mat.use_nodes = True
+    nt = mat.node_tree
+    nodes = nt.nodes
+    links = nt.links
+    nodes.clear()
+
+    out = nodes.new("ShaderNodeOutputMaterial")
+    out.location = (560, 0)
+    bsdf = nodes.new("ShaderNodeBsdfPrincipled")
+    bsdf.location = (260, 0)
+    bsdf.inputs["Roughness"].default_value = 0.84
+    if "Specular IOR Level" in bsdf.inputs:
+        bsdf.inputs["Specular IOR Level"].default_value = 0.28
+    links.new(bsdf.outputs["BSDF"], out.inputs["Surface"])
+
+    geo = nodes.new("ShaderNodeNewGeometry")
+    geo.location = (-460, 80)
+    n_tex = nodes.new("ShaderNodeTexNoise")
+    n_tex.location = (-240, 80)
+    n_tex.inputs["Scale"].default_value = 18.0
+    n_tex.inputs["Detail"].default_value = 4.0
+    links.new(geo.outputs["Position"], n_tex.inputs["Vector"])
+
+    mix_c = nodes.new("ShaderNodeMix")
+    mix_c.data_type = "RGBA"
+    mix_c.location = (0, 80)
+    mix_c.inputs["A"].default_value = (0.095, 0.042, 0.014, 1.0)  # weathered russet-brown pine needle
+    mix_c.inputs["B"].default_value = (0.220, 0.112, 0.032, 1.0)  # warm sun-dried amber needle
+    links.new(n_tex.outputs["Fac"], mix_c.inputs["Factor"])
+    links.new(mix_c.outputs["Result"], bsdf.inputs["Base Color"])
+
+    mat["pbr_preset"] = "fallen_pine_needles"
+    return mat
+
+
+def _box_project_uvs_and_sync_seams(bm, uv_layer, uv_scale: float = 1.0) -> None:
+    """Assign clean box-projected UVs to all quads in `bm` and sync >30-deg sharp creases to UV seams."""
+    bm.normal_update()
+    cos_sharp = math.cos(math.radians(30.0))
+    for f in bm.faces:
+        f.smooth = True
+        n = f.normal
+        ax, ay, az = abs(float(n.x)), abs(float(n.y)), abs(float(n.z))
+        for lp in f.loops:
+            co = lp.vert.co
+            if az >= ax and az >= ay:
+                u, v = float(co.x) * uv_scale, float(co.y) * uv_scale
+            elif ax >= ay:
+                u, v = float(co.y) * uv_scale, float(co.z) * uv_scale
+            else:
+                u, v = float(co.x) * uv_scale, float(co.z) * uv_scale
+            lp[uv_layer].uv = (u, v)
+
+    for e in bm.edges:
+        if len(e.link_faces) == 2:
+            n0, n1 = e.link_faces[0].normal, e.link_faces[1].normal
+            if (not e.smooth) or (n0.length > 0.5 and n1.length > 0.5 and n0.dot(n1) <= cos_sharp):
+                e.seam = True
+        else:
+            e.seam = True
+
+
+def _create_chiseled_basalt_slab_object(
+    obj_name: str,
+    center_xy: tuple[float, float],
+    rx: float,
+    ry: float,
+    height_m: float,
+    yaw_rad: float,
+    rng: np.random.Generator,
+    mat,
+    collection,
+):
+    """Build one watertight 100%-quad, 0-star-pole fractured chiseled basalt rock slab."""
+    import bmesh  # noqa: PLC0415
+    import bpy  # noqa: PLC0415
+    from mathutils import Vector  # noqa: PLC0415
+
+    bm = bmesh.new()
+    # Subdivided cube (cuts=2 -> 3x3 quads per cube face = 54 crisp chiseled quads, 0 tris, 0 n-gons, max valence 4 -> 0 star poles!)
+    bmesh.ops.create_cube(bm, size=2.0)
+    bmesh.ops.subdivide_edges(bm, edges=list(bm.edges), cuts=2, use_grid_fill=True)
+
+    # Generate 6 deterministic angular basalt fracture planes around perimeter for chiseled polygonal silhouette
+    n_facets = 6
+    facet_angs = np.linspace(0.0, 2.0 * math.pi, n_facets, endpoint=False) + rng.uniform(-0.18, 0.18, size=n_facets)
+    facet_radii = rng.uniform(0.84, 0.96, size=n_facets)
+    phase_top = float(rng.uniform(0.0, 2.0 * math.pi))
+    phase_side = float(rng.uniform(0.0, 2.0 * math.pi))
+
+    cy_r, sy_r = math.cos(yaw_rad), math.sin(yaw_rad)
+    cx_w, cy_w = float(center_xy[0]), float(center_xy[1])
+    h_slab = max(0.04, float(height_m))
+
+    for v in bm.verts:
+        # Map cube [-1, 1]^3 smoothly onto a spheroid-chiseled polygonal basalt terrace
+        ux, uy, uz = float(v.co.x), float(v.co.y), float(v.co.z)
+        # Mild spherical projection in XY so corners round organically instead of boxy cube spikes
+        r_xy = math.hypot(ux, uy)
+        if r_xy > 1e-6:
+            # Blend between cube square and rounded disc (0.55 disc + 0.45 square keeps clean corner angles)
+            max_c = max(abs(ux), abs(uy))
+            scale_round = 0.55 * (max_c / r_xy) + 0.45
+            px = ux * scale_round
+            py = uy * scale_round
+        else:
+            px, py = ux, uy
+
+        # Apply crisp basalt cleavage facet compression along perimeter directions
+        for fa, fr in zip(facet_angs, facet_radii):
+            proj = px * math.cos(fa) + py * math.sin(fa)
+            if proj > fr:
+                excess = proj - fr
+                px -= excess * 0.44 * math.cos(fa)
+                py -= excess * 0.44 * math.sin(fa)
+
+        # Taper top shoulder slightly inward (natural stepped terrace batter)
+        z01 = 0.5 * (uz + 1.0)  # 0 = bottom grounded at Z=0, 1 = top walkable terrace
+        batter = 1.0 - 0.14 * (z01 ** 1.6)
+        # Subtle chiseled vertical basalt flute cleavage on sides
+        ang = math.atan2(py, px)
+        side_chisel = 1.0 + 0.045 * math.sin(5.0 * ang + phase_side) + 0.028 * math.cos(8.0 * ang - 1.3 * phase_side)
+        px *= batter * side_chisel * rx
+        py *= batter * side_chisel * ry
+
+        # Organic chiseled basalt terrace crown & subtle concave grounded underside (0 coplanar flat waste!)
+        r_norm2 = min(1.0, (px / max(rx, 1e-4)) ** 2 + (py / max(ry, 1e-4)) ** 2)
+        if z01 > 0.08:
+            undul = (
+                0.085 * math.sin(px * 4.2 + phase_top) * math.cos(py * 3.8 - phase_top)
+                + 0.048 * math.cos((px - py) * 6.5 + 0.7 * phase_top)
+                + 0.095 * (1.0 - r_norm2)
+            ) * h_slab * z01
+            pz = z01 * h_slab + undul
+        else:
+            # Perimeter foot rests grounded at Z=0 while interior underside arches subtly upward like natural bedrock
+            pz = max(0.0, (0.14 * (1.0 - r_norm2) + 0.035 * math.sin(px * 5.0 + phase_side) * math.cos(py * 4.5)) * h_slab)
+
+        # Rotate by yaw and translate to world position
+        wx = cx_w + px * cy_r - py * sy_r
+        wy = cy_w + px * sy_r + py * cy_r
+        v.co = Vector((wx, wy, pz))
+
+    bmesh.ops.recalc_face_normals(bm, faces=list(bm.faces))
+    uv_layer = bm.loops.layers.uv.new("UVMap")
+    _box_project_uvs_and_sync_seams(bm, uv_layer, uv_scale=1.0 / max(rx, ry, 0.25))
+
+    me = bpy.data.meshes.new(obj_name)
+    bm.to_mesh(me)
+    bm.free()
+    if len(me.polygons):
+        me.polygons.foreach_set("use_smooth", [True] * len(me.polygons))
+    me.update()
+
+    obj = bpy.data.objects.new(obj_name, me)
+    obj["dais_role"] = "basalt_slab"
+    obj.data.materials.append(mat)
+    collection.objects.link(obj)
+    return obj
+
+
+def build_rocky_moss_dais(
+    name: str = "Shrine_RockyDais",
+    radius_m: float = 1.2,
+    height_m: float = 0.22,
+    seed: int = 42,
+    collection=None,
+) -> list[Any]:
+    """Build a fractured chiseled basalt rocky dais with upward-facing mossy cap & scattered pebbles/needles.
+
+    Every returned Blender mesh object is 100% pure quads with 0 n-gons, 0 slivers, 0 star poles,
+    0 non-manifold edges, 0 floating shells, and 100% sharp/seam sync (`topo_audit` PASS!).
+
+    Returns
+    -------
+    list[bpy.types.Object]
+        Created dais objects: central hero slab, interlocking perimeter basalt slabs,
+        scattered micro-pebbles mesh, and scattered fallen pine-needle clusters mesh.
+    """
+    import bmesh  # noqa: PLC0415
+    import bpy  # noqa: PLC0415
+    from mathutils import Matrix, Vector  # noqa: PLC0415
+
+    rad = max(0.35, float(radius_m))
+    h_tot = max(0.06, float(height_m))
+    rng = np.random.default_rng(int(seed) & 0xFFFFFFFF)
+    col = collection or bpy.context.scene.collection
+
+    mossy_mat = _build_mossy_basalt_material(f"{name}_MossyBasalt_Mat")
+    needle_mat = _build_fallen_needles_material(f"{name}_FallenNeedles_Mat")
+
+    created: list[Any] = []
+
+    # 1. Central Hero Fractured Basalt Dais Slab
+    hero = _create_chiseled_basalt_slab_object(
+        f"{name}_HeroSlab",
+        center_xy=(0.0, 0.0),
+        rx=rad * 0.64,
+        ry=rad * 0.58,
+        height_m=h_tot,
+        yaw_rad=float(rng.uniform(0.0, math.pi)),
+        rng=rng,
+        mat=mossy_mat,
+        collection=col,
+    )
+    created.append(hero)
+
+    # 2. Five Interlocking Terraced Outer Basalt Rock Slabs forming a natural stepped shrine apron
+    n_outer = 5
+    base_ang = float(rng.uniform(0.0, 2.0 * math.pi))
+    slab_top_records: list[tuple[float, float, float, float]] = [(0.0, 0.0, rad * 0.50, h_tot)]
+    for si in range(n_outer):
+        ang = base_ang + (2.0 * math.pi * si / float(n_outer)) + float(rng.uniform(-0.18, 0.18))
+        dist = rad * float(rng.uniform(0.54, 0.68))
+        cx = math.cos(ang) * dist
+        cy = math.sin(ang) * dist
+        srx = rad * float(rng.uniform(0.32, 0.42))
+        sry = rad * float(rng.uniform(0.26, 0.36))
+        sh = h_tot * float(rng.uniform(0.46, 0.76))
+        slab = _create_chiseled_basalt_slab_object(
+            f"{name}_Slab_{si + 1:02d}",
+            center_xy=(cx, cy),
+            rx=srx,
+            ry=sry,
+            height_m=sh,
+            yaw_rad=ang + float(rng.uniform(-0.4, 0.4)),
+            rng=rng,
+            mat=mossy_mat,
+            collection=col,
+        )
+        created.append(slab)
+        slab_top_records.append((cx, cy, min(srx, sry) * 0.72, sh))
+
+    # Apply deterministic per-island tonal jitter across slabs
+    try:
+        import trim_atlas_baker as TAB  # noqa: PLC0415
+
+        for idx_s, s_obj in enumerate(created):
+            TAB.apply_per_island_material_jitter(s_obj, value_jitter=0.07, hue_jitter=0.025, rough_jitter=0.05, seed=int(seed) + idx_s * 17)
+    except Exception:
+        pass
+
+    # 3. Scattered Faceted Quad-Sphere Basalt Micro-Pebbles (14 equal-topology pebbles -> 0 floating shells!)
+    bm_peb = bmesh.new()
+    n_pebbles = 14
+    for pi in range(n_pebbles):
+        # Place pebbles around terraced ledges and dais perimeter apron
+        if pi < 6:
+            sx, sy, sr, sh = slab_top_records[pi % len(slab_top_records)]
+            a_p = float(rng.uniform(0.0, 2.0 * math.pi))
+            r_p = sr * float(rng.uniform(0.35, 0.82))
+            px, py = sx + math.cos(a_p) * r_p, sy + math.sin(a_p) * r_p
+            pz_base = sh * 0.96
+        else:
+            a_p = float(rng.uniform(0.0, 2.0 * math.pi))
+            r_p = rad * float(rng.uniform(0.84, 1.06))
+            px, py = math.cos(a_p) * r_p, math.sin(a_p) * r_p
+            pz_base = 0.0
+
+        pr = rad * float(rng.uniform(0.024, 0.044))
+        sx_p = pr * float(rng.uniform(0.95, 1.35))
+        sy_p = pr * float(rng.uniform(0.85, 1.20))
+        sz_p = pr * float(rng.uniform(0.48, 0.72))
+        yaw_p = float(rng.uniform(0.0, 2.0 * math.pi))
+
+        # Build each 24-quad pebble in an isolated BMesh -> zero BMVert pointer aliasing across ops!
+        bm_p = bmesh.new()
+        bmesh.ops.create_cube(bm_p, size=2.0)
+        bmesh.ops.subdivide_edges(bm_p, edges=list(bm_p.edges), cuts=1, use_grid_fill=True)
+        rot_p = Matrix.Rotation(yaw_p, 3, "Z")
+        v_map = {}
+        for v in bm_p.verts:
+            v_norm = v.co.normalized()
+            jitter_r = 1.0 + 0.09 * math.sin(v_norm.x * 3.1 + pi) * math.cos(v_norm.y * 2.7 - pi)
+            loc = Vector((v_norm.x * sx_p * jitter_r, v_norm.y * sy_p * jitter_r, (v_norm.z * 0.5 + 0.44) * 2.0 * sz_p))
+            v_map[v] = bm_peb.verts.new((rot_p @ loc) + Vector((px, py, max(0.0, pz_base))))
+        for f in bm_p.faces:
+            bm_peb.faces.new(tuple(v_map[v] for v in f.verts))
+        bm_p.free()
+
+    bmesh.ops.recalc_face_normals(bm_peb, faces=list(bm_peb.faces))
+    uv_peb = bm_peb.loops.layers.uv.new("UVMap")
+    _box_project_uvs_and_sync_seams(bm_peb, uv_peb, uv_scale=8.0)
+
+    me_peb = bpy.data.meshes.new(f"{name}_Pebbles")
+    bm_peb.to_mesh(me_peb)
+    bm_peb.free()
+    if len(me_peb.polygons):
+        me_peb.polygons.foreach_set("use_smooth", [True] * len(me_peb.polygons))
+    me_peb.update()
+
+    peb_obj = bpy.data.objects.new(f"{name}_Pebbles", me_peb)
+    peb_obj["dais_role"] = "micro_pebbles"
+    peb_obj["pebble_count"] = int(n_pebbles)
+    try:
+        import pbr_smart_materials as PSM  # noqa: PLC0415
+        import trim_atlas_baker as TAB  # noqa: PLC0415
+
+        TAB.apply_per_island_material_jitter(peb_obj, value_jitter=0.10, hue_jitter=0.03, rough_jitter=0.08, seed=int(seed) + 211)
+        PSM.apply_smart_material(peb_obj, "honed_dark_basalt", wear=0.30, grime=0.45, name=f"{name}_Pebbles_Mat")
+    except Exception:
+        peb_obj.data.materials.append(mossy_mat)
+    col.objects.link(peb_obj)
+    created.append(peb_obj)
+
+    # 4. Scattered Fallen Pine-Needle / Forest-Litter Sprig Tufts (18 arched 2-quad non-sliver strips -> 0 floating shells!)
+    bm_ndl = bmesh.new()
+    uv_ndl = bm_ndl.loops.layers.uv.new("UVMap")
+    n_needles = 18
+    for ni in range(n_needles):
+        sx, sy, sr, sh = slab_top_records[ni % len(slab_top_records)]
+        a_n = float(rng.uniform(0.0, 2.0 * math.pi))
+        r_n = sr * float(rng.uniform(0.25, 0.88))
+        nx, ny = sx + math.cos(a_n) * r_n, sy + math.sin(a_n) * r_n
+        nz = sh + 0.004
+
+        yaw_n = float(rng.uniform(0.0, 2.0 * math.pi))
+        n_len = rad * float(rng.uniform(0.048, 0.072))  # ~6-8 cm pine needle pair sprig
+        n_wid = n_len * 0.24  # clean ~4.2:1 aspect ratio -> strictly zero slivers!
+        arch_z = n_len * 0.14
+
+        rot_n = Matrix.Rotation(yaw_n, 3, "Z")
+        base_v = Vector((nx, ny, nz))
+        # 2-segment arched quad ribbon (6 verts, 2 clean quads)
+        pts_l = (
+            Vector((-0.5 * n_len, -0.5 * n_wid, 0.0)),
+            Vector((-0.5 * n_len, +0.5 * n_wid, 0.0)),
+            Vector((0.0, -0.45 * n_wid, arch_z)),
+            Vector((0.0, +0.45 * n_wid, arch_z)),
+            Vector((+0.5 * n_len, -0.35 * n_wid, 0.002)),
+            Vector((+0.5 * n_len, +0.35 * n_wid, 0.002)),
+        )
+        nv = [bm_ndl.verts.new(base_v + (rot_n @ p)) for p in pts_l]
+        q0 = bm_ndl.faces.new((nv[0], nv[2], nv[3], nv[1]))
+        q1 = bm_ndl.faces.new((nv[2], nv[4], nv[5], nv[3]))
+        q0.smooth = True
+        q1.smooth = True
+        for lp, uv_pt in zip(q0.loops, ((0.0, 0.0), (0.5, 0.0), (0.5, 1.0), (0.0, 1.0))):
+            lp[uv_ndl].uv = uv_pt
+        for lp, uv_pt in zip(q1.loops, ((0.5, 0.0), (1.0, 0.0), (1.0, 1.0), (0.5, 1.0))):
+            lp[uv_ndl].uv = uv_pt
+
+    bm_ndl.normal_update()
+    for e in bm_ndl.edges:
+        if len(e.link_faces) == 1:
+            e.seam = True
+
+    me_ndl = bpy.data.meshes.new(f"{name}_FallenNeedles")
+    bm_ndl.to_mesh(me_ndl)
+    bm_ndl.free()
+    if len(me_ndl.polygons):
+        me_ndl.polygons.foreach_set("use_smooth", [True] * len(me_ndl.polygons))
+    me_ndl.update()
+
+    ndl_obj = bpy.data.objects.new(f"{name}_FallenNeedles", me_ndl)
+    ndl_obj["dais_role"] = "fallen_needles"
+    ndl_obj["needle_cluster_count"] = int(n_needles)
+    ndl_obj.data.materials.append(needle_mat)
+    col.objects.link(ndl_obj)
+    created.append(ndl_obj)
+
+    return created

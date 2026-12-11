@@ -1014,3 +1014,176 @@ def build_trim_material(
             detail_roughness_strength=0.04,
         )
     return mat
+
+
+def apply_per_island_material_jitter(
+    obj: Any,
+    value_jitter: float = 0.06,
+    hue_jitter: float = 0.02,
+    rough_jitter: float = 0.05,
+    seed: int = 42,
+) -> dict[str, Any]:
+    """Compute deterministic per-connected-shell / per-UV-island jitter in face-corner ``Col_BlockJitter``.
+
+    Partitions faces into islands across both disconnected 3D mesh shells (e.g. individual
+    ashlar blocks, floorboards, or articulated watch links) and UV seam/discontinuity islands,
+    then writes a deterministic ``FLOAT_COLOR`` ``CORNER`` attribute named ``Col_BlockJitter``:
+
+      - ``R`` = ``val_mult`` in ``[1.0 - value_jitter, 1.0 + value_jitter]`` (albedo brightness)
+      - ``G`` = ``warmth_shift`` centered at ``0.5`` (``0.5 +/- hue_jitter`` warm/cool tint shift)
+      - ``B`` = ``rough_offset`` centered at ``0.5`` (``0.5 +/- rough_jitter`` roughness offset)
+      - ``A`` = ``1.0``
+
+    Automatically consumed by ``pbr_smart_materials.apply_smart_material`` / ``apply_smart_pbr_material``.
+    """
+    if bpy is None:
+        raise RuntimeError("apply_per_island_material_jitter requires running inside Blender (bpy)")
+    if obj is None or getattr(obj, "type", None) != "MESH" or getattr(obj, "data", None) is None:
+        raise ValueError(f"Expected a Blender MESH object, got {obj!r}")
+
+    import bmesh  # noqa: PLC0415
+
+    me = obj.data
+    n_polys = len(me.polygons)
+    n_loops = len(me.loops)
+    if n_polys == 0 or n_loops == 0:
+        return {
+            "ok": True,
+            "object": obj.name,
+            "attribute": "Col_BlockJitter",
+            "domain": "CORNER",
+            "data_type": "FLOAT_COLOR",
+            "island_count": 0,
+            "face_count": 0,
+            "loop_count": 0,
+            "seed": int(seed),
+            "value_jitter": float(value_jitter),
+            "hue_jitter": float(hue_jitter),
+            "rough_jitter": float(rough_jitter),
+            "val_mult_range": [1.0, 1.0],
+            "warmth_shift_range": [0.5, 0.5],
+            "rough_offset_range": [0.5, 0.5],
+        }
+
+    bm = bmesh.new()
+    bm.from_mesh(me)
+    bm.faces.ensure_lookup_table()
+    bm.edges.ensure_lookup_table()
+    uv_layer = bm.loops.layers.uv.active
+
+    parent = list(range(len(bm.faces)))
+
+    def _find(x: int) -> int:
+        while parent[x] != x:
+            parent[x] = parent[parent[x]]
+            x = parent[x]
+        return x
+
+    def _union(a: int, b: int) -> None:
+        ra, rb = _find(a), _find(b)
+        if ra != rb:
+            if ra < rb:
+                parent[rb] = ra
+            else:
+                parent[ra] = rb
+
+    uv_tol2 = 1e-8
+    for e in bm.edges:
+        if len(e.link_faces) != 2:
+            continue
+        if uv_layer is not None and e.seam:
+            continue
+        f0, f1 = e.link_faces[0], e.link_faces[1]
+        if uv_layer is not None:
+            v0, v1 = e.verts[0], e.verts[1]
+            uv0_a = next((lp[uv_layer].uv for lp in f0.loops if lp.vert == v0), None)
+            uv0_b = next((lp[uv_layer].uv for lp in f0.loops if lp.vert == v1), None)
+            uv1_a = next((lp[uv_layer].uv for lp in f1.loops if lp.vert == v0), None)
+            uv1_b = next((lp[uv_layer].uv for lp in f1.loops if lp.vert == v1), None)
+            if uv0_a is not None and uv1_a is not None and uv0_b is not None and uv1_b is not None:
+                da = (uv0_a.x - uv1_a.x) ** 2 + (uv0_a.y - uv1_a.y) ** 2
+                db = (uv0_b.x - uv1_b.x) ** 2 + (uv0_b.y - uv1_b.y) ** 2
+                if da > uv_tol2 or db > uv_tol2:
+                    continue
+        _union(f0.index, f1.index)
+
+    groups: dict[int, list[int]] = {}
+    for f in bm.faces:
+        groups.setdefault(_find(f.index), []).append(f.index)
+
+    # Deterministic ordering across islands by (min_face_index, rounded centroid)
+    island_entries: list[tuple[tuple[int, float, float, float], list[int]]] = []
+    for fids in groups.values():
+        cx = sum(float(bm.faces[fi].calc_center_median().x) for fi in fids) / len(fids)
+        cy = sum(float(bm.faces[fi].calc_center_median().y) for fi in fids) / len(fids)
+        cz = sum(float(bm.faces[fi].calc_center_median().z) for fi in fids) / len(fids)
+        sort_key = (min(fids), round(cx, 4), round(cy, 4), round(cz, 4))
+        island_entries.append((sort_key, fids))
+    island_entries.sort(key=lambda item: item[0])
+    bm.free()
+
+    vj = max(0.0, min(0.45, float(value_jitter)))
+    hj = max(0.0, min(0.45, float(hue_jitter)))
+    rj = max(0.0, min(0.45, float(rough_jitter)))
+    rng = np.random.default_rng(int(seed) & 0xFFFFFFFF)
+
+    face_rgba = np.zeros((n_polys, 4), dtype=np.float32)
+    face_rgba[:, 0] = 1.0
+    face_rgba[:, 1] = 0.5
+    face_rgba[:, 2] = 0.5
+    face_rgba[:, 3] = 1.0
+
+    r_vals: list[float] = []
+    g_vals: list[float] = []
+    b_vals: list[float] = []
+    for _key, fids in island_entries:
+        val_mult = float(np.clip(1.0 + rng.uniform(-vj, vj), 0.5, 1.5))
+        warmth_shift = float(np.clip(0.5 + rng.uniform(-hj, hj), 0.0, 1.0))
+        rough_offset = float(np.clip(0.5 + rng.uniform(-rj, rj), 0.0, 1.0))
+        r_vals.append(val_mult)
+        g_vals.append(warmth_shift)
+        b_vals.append(rough_offset)
+        for fi in fids:
+            face_rgba[fi, 0] = val_mult
+            face_rgba[fi, 1] = warmth_shift
+            face_rgba[fi, 2] = rough_offset
+            face_rgba[fi, 3] = 1.0
+
+    # Expand per-face RGBA to face-corner (CORNER) loop array
+    loop_rgba = np.empty((n_loops, 4), dtype=np.float32)
+    for fi, poly in enumerate(me.polygons):
+        ls = poly.loop_start
+        lt = poly.loop_total
+        loop_rgba[ls : ls + lt] = face_rgba[fi]
+
+    existing = me.color_attributes.get("Col_BlockJitter")
+    if existing is not None:
+        if existing.domain == "CORNER" and existing.data_type == "FLOAT_COLOR":
+            attr = existing
+        else:
+            me.color_attributes.remove(existing)
+            attr = me.color_attributes.new("Col_BlockJitter", "FLOAT_COLOR", "CORNER")
+    else:
+        attr = me.color_attributes.new("Col_BlockJitter", "FLOAT_COLOR", "CORNER")
+
+    attr.data.foreach_set("color", loop_rgba.ravel())
+    me.update()
+
+    obj["block_jitter_islands"] = len(island_entries)
+    return {
+        "ok": True,
+        "object": obj.name,
+        "attribute": "Col_BlockJitter",
+        "domain": "CORNER",
+        "data_type": "FLOAT_COLOR",
+        "island_count": len(island_entries),
+        "face_count": n_polys,
+        "loop_count": n_loops,
+        "seed": int(seed),
+        "value_jitter": vj,
+        "hue_jitter": hj,
+        "rough_jitter": rj,
+        "val_mult_range": [round(min(r_vals), 5), round(max(r_vals), 5)],
+        "warmth_shift_range": [round(min(g_vals), 5), round(max(g_vals), 5)],
+        "rough_offset_range": [round(min(b_vals), 5), round(max(b_vals), 5)],
+    }

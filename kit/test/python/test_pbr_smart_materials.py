@@ -157,10 +157,15 @@ class TestPbrSmartMaterialsPure(unittest.TestCase):
         "amber_apothecary_glass",
         "industrial_yellow_enamel",
         "polished_blade_steel",
+        "sand_cast_iron",
+        "urushi_lacquer_armor",
+        "flaky_pine_bark",
+        "chiseled_ashlar_stone",
+        "woven_silk_odoshi",
     )
 
-    def test_all_twenty_four_presets_present_and_physically_plausible(self):
-        self.assertEqual(len(PSM.SMART_PRESETS), 24)
+    def test_all_twenty_nine_presets_present_and_physically_plausible(self):
+        self.assertEqual(len(PSM.SMART_PRESETS), 29)
         self.assertEqual(tuple(PSM.list_presets()), self.EXPECTED_PRESETS)
 
         required_keys = (
@@ -351,13 +356,21 @@ class TestPbrSmartMaterialsPure(unittest.TestCase):
         self.assertEqual(maps["albedo"].shape, (1024, 1024, 3))
         self.assertLess(elapsed, 0.50, f"1024px smart PBR composition took {elapsed:.3f}s (budget < 0.50s)")
 
-        # Verify new weave & stone micro-grain presets also stay under 0.50s at 1024px on CPU
-        for pname in ("waxed_canvas", "carved_limestone"):
+        # Verify ALL 5 new v7 presets stay strictly under 0.35s at 1024px on CPU
+        for pname in (
+            "waxed_canvas",
+            "carved_limestone",
+            "sand_cast_iron",
+            "urushi_lacquer_armor",
+            "flaky_pine_bark",
+            "chiseled_ashlar_stone",
+            "woven_silk_odoshi",
+        ):
             t1 = time.perf_counter()
             m_new = PSM.compose_smart_pbr_maps(pname, channels, wear=0.40, grime=0.30, seed=11)
             dt_new = time.perf_counter() - t1
             self.assertEqual(m_new["albedo"].shape, (1024, 1024, 3))
-            self.assertLess(dt_new, 0.50, f"1024px {pname} composition took {dt_new:.3f}s (budget < 0.50s)")
+            self.assertLess(dt_new, 0.35, f"1024px {pname} composition took {dt_new:.3f}s (budget < 0.35s)")
 
     def test_save_smart_pbr_set_all_engines_channel_contracts(self):
         syn = _make_synthetic_channels(64)
@@ -668,12 +681,12 @@ class TestPbrSmartMaterialsPure(unittest.TestCase):
         flat_mask = (~syn["edge_band"]) & (~syn["groove"])
 
         # Optical glass & AR optical glass: spotless center aperture, zero upward dust, low roughness
-        for gname in ("optical_glass", "ar_optical_glass"):
+        for gname, expected_ior in (("optical_glass", 1.52), ("ar_optical_glass", 1.20)):
             gcfg = PSM.get_preset(gname)
             self.assertEqual(float(gcfg["dust_up_strength"]), 0.0)
             self.assertEqual(float(gcfg["coat_weight"]), 1.0)
             self.assertAlmostEqual(float(gcfg["coat_roughness"]), 0.008, places=4)
-            self.assertAlmostEqual(float(gcfg["ior"]), 1.52, places=3)
+            self.assertAlmostEqual(float(gcfg["ior"]), expected_ior, places=3)
             self.assertAlmostEqual(float(gcfg["thin_film_thickness"]), 380.0, places=2)
             self.assertAlmostEqual(float(gcfg["thin_film_ior"]), 1.38, places=3)
 
@@ -879,6 +892,82 @@ class TestPbrSmartMaterialsPure(unittest.TestCase):
         self.assertGreater(float(dial_no_ring.max()), 0.85)
         self.assertLess(float(dial_no_ring.mean()), float(dial_bool.mean()))
 
+    def test_v7_five_new_presets_and_domain_warped_stone_periodicity_reduction(self):
+        syn = _make_synthetic_channels(256)
+        channels = {k: syn[k] for k in ("ao", "curvature", "bent_normal", "normal")}
+        flat_mask = (~syn["edge_band"]) & (~syn["groove"])
+
+        # 1. Domain-warped _stone_mineral_grain eliminates uniform horizontal ashlar striping
+        stone_g = PSM._stone_mineral_grain((256, 256), seed=911, base_freq=40)
+        self.assertEqual(stone_g.shape, (256, 256))
+        self.assertEqual(stone_g.dtype, np.float32)
+        self.assertGreater(float(stone_g.std()), 0.08, "Stone grain lost micro-relief contrast")
+        # Compare horizontal row-mean energy ratio against an unwarped horizontal-stripe baseline
+        unwarped_stripe = PSM._tileable_fbm_noise((256, 256), seed=911, octaves=((18, 4, 0.70), (36, 12, 0.30)))
+        stripe_ratio_old = float(unwarped_stripe.mean(axis=1).std() / max(float(unwarped_stripe.std()), 1e-6))
+        stripe_ratio_new = float(stone_g.mean(axis=1).std() / max(float(stone_g.std()), 1e-6))
+        self.assertLess(
+            stripe_ratio_new,
+            stripe_ratio_old * 0.55,
+            f"Domain-warped stone still too horizontally striped: new={stripe_ratio_new:.3f} vs old={stripe_ratio_old:.3f}",
+        )
+        self.assertLess(stripe_ratio_new, 0.16)
+
+        # 2. sand_cast_iron: roughness=0.72, metallic=0.82, porous matte foundry cast grain
+        sci_cfg = PSM.get_preset("sand_cast_iron")
+        self.assertAlmostEqual(float(sci_cfg["roughness"]), 0.72, places=2)
+        self.assertAlmostEqual(float(sci_cfg["metallic"]), 0.82, places=2)
+        self.assertEqual(sci_cfg["grain_type"], "cast_iron")
+        sci = PSM.compose_smart_pbr_maps("sand_cast_iron", channels, wear=0.45, grime=0.35, seed=7)
+        self.assertGreater(float(sci["roughness"][flat_mask].mean()), 0.65)
+        self.assertGreater(float(sci["metalness"][flat_mask].mean()), 0.72)
+
+        # 3. urushi_lacquer_armor: deep dark semi-gloss lacquer roughness=0.24 + worn brass edge reveal
+        uru_cfg = PSM.get_preset("urushi_lacquer_armor")
+        self.assertAlmostEqual(float(uru_cfg["roughness"]), 0.24, places=2)
+        self.assertGreaterEqual(float(uru_cfg["coat_weight"]), 0.75)
+        uru = PSM.compose_smart_pbr_maps("urushi_lacquer_armor", channels, wear=0.70, grime=0.15, seed=7)
+        self.assertLess(float(uru["albedo"][flat_mask].mean()), 0.08)
+        self.assertLess(float(uru["roughness"][flat_mask].mean()), 0.30)
+        # Worn convex edge reveals metallic brass (higher metalness & warm R > B)
+        self.assertGreater(float(uru["metalness"][syn["edge_band"]].mean()), float(uru["metalness"][flat_mask].mean()) + 0.25)
+        edge_rgb = uru["albedo"][syn["edge_band"]].mean(axis=0)
+        self.assertGreater(float(edge_rgb[0]), float(edge_rgb[2]) + 0.15)
+
+        # 4. flaky_pine_bark: deep vertical fissured bark + warm amber crevices + olive lichen dust
+        bark_cfg = PSM.get_preset("flaky_pine_bark")
+        self.assertEqual(bark_cfg["grain_type"], "pine_bark")
+        self.assertEqual(float(bark_cfg["metallic"]), 0.0)
+        self.assertGreaterEqual(float(bark_cfg["roughness"]), 0.80)
+        bark_g = PSM._pine_bark_grain((256, 256), seed=19, base_freq=32, axis="v")
+        # Vertical fissures vary more across X (columns) than along Y (rows)
+        dx_b = float(np.abs(np.diff(bark_g, axis=1)).mean())
+        dy_b = float(np.abs(np.diff(bark_g, axis=0)).mean())
+        self.assertGreater(dx_b, dy_b * 1.4, f"Expected vertical pine bark fissures (dx={dx_b:.4f} vs dy={dy_b:.4f})")
+        bark = PSM.compose_smart_pbr_maps("flaky_pine_bark", channels, wear=0.35, grime=0.55, seed=7)
+        # Warm amber crevices (R > B)
+        bark_grv = bark["albedo"][syn["groove"]].mean(axis=0)
+        self.assertGreater(float(bark_grv[0]), float(bark_grv[2]) + 0.08)
+
+        # 5. chiseled_ashlar_stone: domain-warped dressed limestone + mortar dust
+        ash_cfg = PSM.get_preset("chiseled_ashlar_stone")
+        self.assertEqual(ash_cfg["grain_type"], "stone")
+        self.assertEqual(float(ash_cfg["metallic"]), 0.0)
+        self.assertGreaterEqual(float(ash_cfg["roughness"]), 0.78)
+        ash = PSM.compose_smart_pbr_maps("chiseled_ashlar_stone", channels, wear=0.35, grime=0.40, seed=7)
+        self.assertGreater(float(ash["roughness"][flat_mask].mean()), 0.72)
+
+        # 6. woven_silk_odoshi: high-frequency diagonal silk twill cord texture
+        silk_cfg = PSM.get_preset("woven_silk_odoshi")
+        self.assertEqual(silk_cfg["grain_type"], "silk_twill")
+        silk_g = PSM._silk_twill_grain((256, 256), seed=13, base_freq=64)
+        self.assertGreater(float(silk_g.std()), 0.14)
+        silk = PSM.compose_smart_pbr_maps("woven_silk_odoshi", channels, wear=0.30, grime=0.25, seed=7)
+        # Deep indigo silk cord (B > R) with lustrous silk sheen roughness ~0.44
+        silk_flat = silk["albedo"][flat_mask].mean(axis=0)
+        self.assertGreater(float(silk_flat[2]), float(silk_flat[0]) + 0.08)
+        self.assertAlmostEqual(float(silk["roughness"][flat_mask].mean()), 0.44, delta=0.10)
+
 
 class TestPbrSmartMaterialsBlender(unittest.TestCase):
     def test_blender_apply_smart_material_procedural_and_baked(self):
@@ -928,7 +1017,7 @@ obj_baked.name = "BakedPlate"
 mat_baked = PSM.apply_smart_material(obj_baked, "painted_armor_olive", baked_paths={baked_paths!r})
 node_types_baked = sorted({{n.type for n in mat_baked.node_tree.nodes}})
 
-# Verify all 24 presets build without error in Blender 5.2
+# Verify all 29 presets build without error in Blender 5.2
 all_presets_ok = True
 for pname in PSM.list_presets():
     m = PSM.apply_smart_material(None, pname, wear=0.30, grime=0.25)
@@ -952,6 +1041,36 @@ ar_bsdf = next(n for n in mat_ar.node_tree.nodes if n.type == "BSDF_PRINCIPLED")
 ar_thin_film = float(ar_bsdf.inputs["Thin Film Thickness"].default_value) if "Thin Film Thickness" in ar_bsdf.inputs else -1.0
 ar_thin_ior = float(ar_bsdf.inputs["Thin Film IOR"].default_value) if "Thin Film IOR" in ar_bsdf.inputs else -1.0
 ar_coat = float(ar_bsdf.inputs["Coat Weight"].default_value) if "Coat Weight" in ar_bsdf.inputs else -1.0
+ar_ior = float(ar_bsdf.inputs["IOR"].default_value) if "IOR" in ar_bsdf.inputs else -1.0
+ar_node_types = sorted({{n.type for n in mat_ar.node_tree.nodes}})
+
+# Verify build_gradient_emissive_material (LayerWeight Facing falloff)
+bpy.ops.mesh.primitive_uv_sphere_add(radius=0.03, location=(-0.18, 0, 0.14))
+lantern_obj = bpy.context.active_object
+lantern_obj.name = "LanternCore"
+mat_em = PSM.build_gradient_emissive_material("LanternGlow", core_rgb=(1.0, 0.85, 0.55), edge_rgb=(0.95, 0.38, 0.08), strength=7.5, obj=lantern_obj)
+em_node_types = sorted({{n.type for n in mat_em.node_tree.nodes}})
+
+# Verify apply_per_island_material_jitter + apply_smart_pbr_material Col_BlockJitter integration
+import trim_atlas_baker as TAB
+bm_wall = bmesh.new()
+for bi in range(4):
+    res_b = bmesh.ops.create_cube(bm_wall, size=0.06)
+    bmesh.ops.translate(bm_wall, verts=res_b["verts"], vec=(bi * 0.07 - 0.10, 0.30, 0.0))
+me_wall = bpy.data.meshes.new("AshlarBlocks")
+bm_wall.to_mesh(me_wall)
+bm_wall.free()
+wall_obj = bpy.data.objects.new("AshlarBlocks", me_wall)
+sc.collection.objects.link(wall_obj)
+jitter_rep = TAB.apply_per_island_material_jitter(wall_obj, value_jitter=0.06, hue_jitter=0.02, rough_jitter=0.05, seed=42)
+jitter_rep_2 = TAB.apply_per_island_material_jitter(wall_obj, value_jitter=0.06, hue_jitter=0.02, rough_jitter=0.05, seed=42)
+mat_ashlar = PSM.apply_smart_pbr_material(wall_obj, "chiseled_ashlar_stone", wear=0.30, grime=0.25)
+ashlar_has_jitter_node = any(n.type == "ATTRIBUTE" and n.attribute_name == "Col_BlockJitter" for n in mat_ashlar.node_tree.nodes)
+col_attr = wall_obj.data.color_attributes.get("Col_BlockJitter")
+jitter_buf = np.empty(len(wall_obj.data.loops) * 4, dtype=np.float32)
+col_attr.data.foreach_get("color", jitter_buf)
+jitter_rgba = jitter_buf.reshape(-1, 4)
+jitter_unique_r = len({{round(float(v), 5) for v in jitter_rgba[:, 0]}})
 
 bpy.ops.mesh.primitive_cylinder_add(radius=0.05, depth=0.08, location=(-0.45, 0, 0))
 baffle_obj = bpy.context.active_object
@@ -1022,6 +1141,15 @@ res = {{
     "ar_thin_film": ar_thin_film,
     "ar_thin_ior": ar_thin_ior,
     "ar_coat": ar_coat,
+    "ar_ior": round(ar_ior, 4),
+    "ar_node_types": ar_node_types,
+    "em_node_types": em_node_types,
+    "em_assigned": lantern_obj.data.materials[0].name == mat_em.name,
+    "jitter_rep": jitter_rep,
+    "jitter_deterministic": jitter_rep["val_mult_range"] == jitter_rep_2["val_mult_range"],
+    "jitter_unique_r": jitter_unique_r,
+    "ashlar_has_jitter_node": ashlar_has_jitter_node,
+    "ashlar_has_block_jitter_flag": bool(mat_ashlar.get("has_block_jitter", False)),
     "baffle_assigned": baffle_obj.data.materials[0].name == mat_baffle.name,
     "baf_col": round(baf_col, 4),
     "baf_rough": round(baf_rough, 4),
@@ -1040,7 +1168,7 @@ print("JSON_RESULT:" + json.dumps(res))
             self.assertTrue(res["proc_assigned"])
             self.assertTrue(res["baked_assigned"])
             self.assertTrue(res["all_presets_ok"])
-            self.assertEqual(res["preset_count"], 24)
+            self.assertEqual(res["preset_count"], 29)
             self.assertIn("BSDF_PRINCIPLED", res["node_types_proc"])
             self.assertIn("AMBIENT_OCCLUSION", res["node_types_proc"])
             self.assertIn("BEVEL", res["node_types_proc"])
@@ -1056,6 +1184,21 @@ print("JSON_RESULT:" + json.dumps(res))
             self.assertAlmostEqual(res["ar_thin_film"], 380.0, places=1)
             self.assertAlmostEqual(res["ar_thin_ior"], 1.38, places=2)
             self.assertAlmostEqual(res["ar_coat"], 1.0, places=2)
+            self.assertAlmostEqual(res["ar_ior"], 1.20, places=2)
+            self.assertIn("LAYER_WEIGHT", res["ar_node_types"])
+            self.assertIn("LIGHT_PATH", res["ar_node_types"])
+            self.assertIn("BSDF_TRANSPARENT", res["ar_node_types"])
+            self.assertIn("BSDF_GLOSSY", res["ar_node_types"])
+            self.assertTrue(res["em_assigned"])
+            self.assertIn("LAYER_WEIGHT", res["em_node_types"])
+            self.assertIn("EMISSION", res["em_node_types"])
+            self.assertTrue(res["jitter_rep"]["ok"])
+            self.assertEqual(res["jitter_rep"]["island_count"], 4)
+            self.assertEqual(res["jitter_rep"]["domain"], "CORNER")
+            self.assertTrue(res["jitter_deterministic"])
+            self.assertEqual(res["jitter_unique_r"], 4)
+            self.assertTrue(res["ashlar_has_jitter_node"])
+            self.assertTrue(res["ashlar_has_block_jitter_flag"])
             self.assertTrue(res["baffle_assigned"])
             self.assertAlmostEqual(res["baf_col"], 0.012, places=3)
             self.assertAlmostEqual(res["baf_rough"], 0.94, places=2)

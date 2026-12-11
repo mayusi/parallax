@@ -1,18 +1,20 @@
-"""pbr_smart_materials.py — Curvature/AO/Bent-Normal-Driven Procedural Smart PBR Material System (v3).
+"""pbr_smart_materials.py — Curvature/AO/Bent-Normal-Driven Procedural Smart PBR Material System (v4).
 
-Pure-NumPy, CPU-fast (< 0.5s at 1024px on Tier 0-1 CPUs) smart mask synthesis,
-24 curated MIT-safe production material presets with restrained factory-used 3-layer
+Pure-NumPy, CPU-fast (< 0.35s at 1024px on Tier 0-1 CPUs) smart mask synthesis,
+29 curated MIT-safe production material presets with restrained factory-used 3-layer
 physical paint wear (Topcoat -> Narrow Primer Halo -> Exposed Bare Metal), razor-sharp
 Voronoi + fine-noise thresholded chipping, directional anisotropic brushed metal
-(UV, radial lathe, and triplanar coordinates) & organic/mineral/woven micro-grain, full
-`rbx_stamps.py` height-field detail stamp projection with Reoriented Normal Mapping
-(RNM), procedural chipped analytic-SDF vector stencils & circular/linear dials, single- and multi-Material-ID
+(UV, radial lathe, and triplanar coordinates), 2D domain-warped chiseled stone &
+organic/mineral/bark/cast/lacquer/woven micro-grain, full `rbx_stamps.py` height-field
+detail stamp projection with Reoriented Normal Mapping (RNM), procedural chipped
+analytic-SDF vector stencils & circular/linear dials, single- and multi-Material-ID
 PBR map composition, multi-engine channel export (Roblox, Godot 4, Unreal 5, Unity via
-``kit/core/export_profiles.py``), optical AR glass & matte optical baffle materials,
+``kit/core/export_profiles.py``), low-IOR anti-reflective crystal with shadow-ray bypass,
+gradient emissive cores, per-island ``Col_BlockJitter`` shading, matte optical baffles,
 and a live Blender 5.2+ Cycles Principled BSDF shader graph builder.
 
 Pure-NumPy API (zero Blender or GPU dependencies):
-  - ``SMART_PRESETS`` (24 curated production presets)
+  - ``SMART_PRESETS`` (29 curated production presets)
   - ``list_presets()`` / ``get_preset(preset)``
   - ``compute_wear_mask(curvature, ao=None, noise_seed=42, edge_strength=0.75, wear_amount=0.30)``
   - ``compute_three_layer_wear_masks(wear_mask, primer_width=0.08, bare_threshold=0.42)``
@@ -25,7 +27,9 @@ Pure-NumPy API (zero Blender or GPU dependencies):
 
 Blender 5.2+ Live Shader Graph API:
   - ``apply_smart_material(obj, preset, baked_paths=None, wear=0.30, grime=0.25, name=None, ..., brush_mode="auto")``
+  - ``apply_smart_pbr_material`` (alias for ``apply_smart_material``)
   - ``apply_optical_baffle_material(obj, name=None)``
+  - ``build_gradient_emissive_material(name, core_rgb=..., edge_rgb=..., strength=7.5)``
 """
 
 from __future__ import annotations
@@ -56,7 +60,7 @@ except ImportError:  # pragma: no cover - pure-Python mode
 
 
 # ---------------------------------------------------------------------------
-# Curated MIT-Safe Production Smart Material Presets (24 presets)
+# Curated MIT-Safe Production Smart Material Presets (29 presets)
 # ---------------------------------------------------------------------------
 
 SMART_PRESETS: dict[str, dict[str, Any]] = {
@@ -492,9 +496,10 @@ SMART_PRESETS: dict[str, dict[str, Any]] = {
         "coat_weight": 1.0,
         "coat_roughness": 0.008,
         "transmission": 0.98,
-        "ior": 1.52,
+        "ior": 1.20,  # Low-IOR anti-reflective front Fresnel keeps watch dials dark & razor-contrast
         "thin_film_thickness": 380.0,
         "thin_film_ior": 1.38,
+        "ar_shadow_bypass": True,
         "glass_clean_aperture": True,
         "edge_strength": 0.15,
         "cavity_strength": 0.10,
@@ -768,6 +773,159 @@ SMART_PRESETS: dict[str, dict[str, Any]] = {
         "cavity_strength": 0.68,
         "dust_up_strength": 0.14,
     },
+    "sand_cast_iron": {
+        "name": "sand_cast_iron",
+        "label": "Sand-Cast Iron",
+        "category": "metal",
+        "base_color": (0.115, 0.118, 0.125),  # matte pitted foundry iron
+        "metallic": 0.82,
+        "roughness": 0.72,
+        "wear_color": (0.44, 0.46, 0.49),  # lightly burnished cast iron arris
+        "wear_metallic": 0.94,
+        "wear_roughness": 0.36,
+        "grime_color": (0.036, 0.035, 0.033),  # foundry carbon scale & porous pit soot
+        "grime_roughness": 0.92,
+        "grime_metallic": 0.06,
+        "dust_color": (0.26, 0.25, 0.23),
+        "micro_grain_scale": 96.0,
+        "micro_grain_aniso": 1.0,
+        "grain_type": "cast_iron",
+        "bump_strength": 0.28,
+        "roughness_variation": 0.09,
+        "albedo_variation": 0.05,
+        "coat_weight": 0.0,
+        "coat_roughness": 0.45,
+        "transmission": 0.0,
+        "ior": 1.45,
+        "edge_strength": 0.74,
+        "cavity_strength": 0.86,
+        "dust_up_strength": 0.30,
+    },
+    "urushi_lacquer_armor": {
+        "name": "urushi_lacquer_armor",
+        "label": "Urushi Lacquer Armor",
+        "category": "coated_metal",
+        "base_color": (0.048, 0.022, 0.020),  # deep dark oxblood-ebony urushi lacquer
+        "metallic": 0.08,
+        "roughness": 0.24,
+        "primer_color": (0.34, 0.095, 0.048),  # sabi-urushi red-brown undercoat halo
+        "primer_metallic": 0.05,
+        "primer_roughness": 0.46,
+        "primer_width": 0.07,
+        "wear_color": (0.78, 0.59, 0.25),  # worn brass armor edge reveal
+        "wear_metallic": 0.94,
+        "wear_roughness": 0.26,
+        "grime_color": (0.022, 0.018, 0.016),
+        "grime_roughness": 0.74,
+        "grime_metallic": 0.02,
+        "dust_color": (0.26, 0.24, 0.21),
+        "micro_grain_scale": 140.0,
+        "micro_grain_aniso": 1.0,
+        "grain_type": "lacquer_flake",
+        "bump_strength": 0.045,
+        "roughness_variation": 0.045,
+        "albedo_variation": 0.035,
+        "coat_weight": 0.85,
+        "coat_roughness": 0.12,
+        "transmission": 0.0,
+        "ior": 1.54,
+        "edge_strength": 0.82,
+        "cavity_strength": 0.74,
+        "dust_up_strength": 0.20,
+    },
+    "flaky_pine_bark": {
+        "name": "flaky_pine_bark",
+        "label": "Flaky Pine Bark",
+        "category": "wood",
+        "base_color": (0.25, 0.165, 0.115),  # weathered reddish-umber pine bark plates
+        "metallic": 0.0,
+        "roughness": 0.84,
+        "primer_color": (0.44, 0.24, 0.10),  # warm amber-cinnamon exfoliating inner bark
+        "primer_metallic": 0.0,
+        "primer_roughness": 0.78,
+        "primer_width": 0.10,
+        "wear_color": (0.46, 0.37, 0.29),  # dry sun-bleached bark plate ridges
+        "wear_metallic": 0.0,
+        "wear_roughness": 0.88,
+        "grime_color": (0.24, 0.115, 0.048),  # deep warm amber inner bark crevices
+        "grime_roughness": 0.94,
+        "grime_metallic": 0.0,
+        "dust_color": (0.30, 0.35, 0.19),  # olive lichen dust on upward bark ledges
+        "micro_grain_scale": 68.0,
+        "micro_grain_aniso": 4.0,
+        "grain_type": "pine_bark",
+        "brush_axis": "v",
+        "bump_strength": 0.38,
+        "roughness_variation": 0.10,
+        "albedo_variation": 0.12,
+        "coat_weight": 0.0,
+        "coat_roughness": 0.55,
+        "specular_ior_level": 0.24,
+        "transmission": 0.0,
+        "ior": 1.46,
+        "edge_strength": 0.72,
+        "cavity_strength": 0.88,
+        "dust_up_strength": 0.48,
+    },
+    "chiseled_ashlar_stone": {
+        "name": "chiseled_ashlar_stone",
+        "label": "Chiseled Ashlar Stone",
+        "category": "stone",
+        "base_color": (0.59, 0.555, 0.485),  # dressed warm-neutral limestone ashlar
+        "metallic": 0.0,
+        "roughness": 0.80,
+        "wear_color": (0.74, 0.71, 0.64),  # chipped chalky limestone arris
+        "wear_metallic": 0.0,
+        "wear_roughness": 0.86,
+        "grime_color": (0.36, 0.34, 0.28),  # recessed lime mortar dust & weathered shadow
+        "grime_roughness": 0.94,
+        "grime_metallic": 0.0,
+        "dust_color": (0.67, 0.64, 0.57),  # dry pale mortar dust on upper ledges
+        "micro_grain_scale": 88.0,
+        "micro_grain_aniso": 1.0,
+        "grain_type": "stone",
+        "bump_strength": 0.30,
+        "roughness_variation": 0.10,
+        "albedo_variation": 0.08,
+        "coat_weight": 0.0,
+        "coat_roughness": 0.55,
+        "specular_ior_level": 0.25,
+        "transmission": 0.0,
+        "ior": 1.44,
+        "edge_strength": 0.66,
+        "cavity_strength": 0.84,
+        "dust_up_strength": 0.42,
+    },
+    "woven_silk_odoshi": {
+        "name": "woven_silk_odoshi",
+        "label": "Woven Silk Odoshi",
+        "category": "fabric",
+        "base_color": (0.13, 0.16, 0.30),  # deep indigo samurai kon-ito-odoshi silk cord
+        "metallic": 0.02,
+        "roughness": 0.44,
+        "wear_color": (0.24, 0.28, 0.44),  # lightly burnished silk twill cord crowns
+        "wear_metallic": 0.0,
+        "wear_roughness": 0.56,
+        "grime_color": (0.05, 0.06, 0.11),
+        "grime_roughness": 0.82,
+        "grime_metallic": 0.0,
+        "dust_color": (0.30, 0.31, 0.34),
+        "micro_grain_scale": 148.0,
+        "micro_grain_aniso": 1.0,
+        "grain_type": "silk_twill",
+        "anisotropic": 0.38,
+        "bump_strength": 0.24,
+        "roughness_variation": 0.08,
+        "albedo_variation": 0.05,
+        "coat_weight": 0.14,
+        "coat_roughness": 0.30,
+        "specular_ior_level": 0.54,
+        "transmission": 0.0,
+        "ior": 1.54,
+        "edge_strength": 0.62,
+        "cavity_strength": 0.78,
+        "dust_up_strength": 0.24,
+    },
 }
 
 _PRESET_DEFAULTS: dict[str, Any] = {
@@ -803,6 +961,7 @@ _PRESET_DEFAULTS: dict[str, Any] = {
     "ior": 1.45,
     "thin_film_thickness": 0.0,
     "thin_film_ior": 1.38,
+    "ar_shadow_bypass": False,
     "glass_clean_aperture": False,
     "edge_strength": 0.75,
     "cavity_strength": 0.80,
@@ -933,11 +1092,17 @@ def _to_gray_f32(arr: Any, shape: tuple[int, int] | None = None, default: float 
         raise ValueError(f"Expected 2D or 3D channel array, got shape {a.shape}")
     if np.issubdtype(a.dtype, np.integer):
         f = a.astype(np.float32) / float(np.iinfo(a.dtype).max)
+        np.clip(f, 0.0, 1.0, out=f)
     else:
-        f = a.astype(np.float32, copy=False)
-        if f.size and float(np.nanmax(f)) > 1.001:
-            f = f / 255.0
-    f = np.clip(f, 0.0, 1.0)
+        f = a if a.dtype == np.float32 else a.astype(np.float32)
+        if f.size:
+            fmin = float(f.min())
+            fmax = float(f.max())
+            if fmax > 1.001:
+                f = f * np.float32(1.0 / 255.0)
+                np.clip(f, 0.0, 1.0, out=f)
+            elif fmin < 0.0 or fmax > 1.0:
+                f = np.clip(f, 0.0, 1.0)
     if shape is not None and f.shape != shape:
         f = _resize_bilinear_2d(f, shape[0], shape[1])
     return np.ascontiguousarray(f, dtype=np.float32)
@@ -965,9 +1130,9 @@ def _to_rgb_f32(arr: Any, shape: tuple[int, int] | None = None, default: tuple[f
     if np.issubdtype(a.dtype, np.integer):
         f = a.astype(np.float32) / float(np.iinfo(a.dtype).max)
     else:
-        f = a.astype(np.float32, copy=False)
-        if f.size and float(np.nanmax(f)) > 1.001:
-            f = f / 255.0
+        f = a if a.dtype == np.float32 else a.astype(np.float32)
+        if f.size and float(f.max()) > 1.001:
+            f = f * np.float32(1.0 / 255.0)
     if shape is not None and f.shape[:2] != shape:
         f = np.stack([_resize_bilinear_2d(f[..., c], shape[0], shape[1]) for c in range(3)], axis=-1)
     return np.ascontiguousarray(f, dtype=np.float32)
@@ -1240,26 +1405,205 @@ def _woven_fabric_grain(shape: tuple[int, int], seed: int = 821, base_freq: int 
     return np.clip(np.float32(0.78) * weave + np.float32(0.22) * slub, 0.0, 1.0)
 
 
+def _sample_periodic_bilinear(grid: np.ndarray, u_01: np.ndarray, v_01: np.ndarray) -> np.ndarray:
+    """Fast vectorized periodic Hermite-bilinear lookup of float32 `(gh, gw)` grid at `[0, 1)` coords."""
+    gh, gw = grid.shape
+    x = np.mod(u_01 * np.float32(gw), np.float32(gw))
+    y = np.mod(v_01 * np.float32(gh), np.float32(gh))
+    x0 = np.floor(x).astype(np.int32) % gw
+    y0 = np.floor(y).astype(np.int32) % gh
+    x1 = (x0 + 1) % gw
+    y1 = (y0 + 1) % gh
+    wx = (x - np.floor(x)).astype(np.float32)
+    wy = (y - np.floor(y)).astype(np.float32)
+    wx = wx * wx * (np.float32(3.0) - np.float32(2.0) * wx)
+    wy = wy * wy * (np.float32(3.0) - np.float32(2.0) * wy)
+
+    c00 = grid[y0, x0]
+    c10 = grid[y0, x1]
+    c01 = grid[y1, x0]
+    c11 = grid[y1, x1]
+    top = c00 + (c10 - c00) * wx
+    bot = c01 + (c11 - c01) * wx
+    return top + (bot - top) * wy
+
+
 def _stone_mineral_grain(shape: tuple[int, int], seed: int = 911, base_freq: int = 40) -> np.ndarray:
-    """Fast pure-NumPy carved architectural limestone sedimentary bedding + mineral fleck grain in `[0, 1]`."""
+    """Domain-warped chiseled architectural limestone grain with chisel marks & Voronoi micro-pitting in `[0, 1]`.
+
+    Applies 2D low-frequency tileable domain warping (`warp_x`, `warp_y`) before sedimentary
+    bedding evaluation to eliminate uniform horizontal ashlar stripes, blends angled hand-dressed
+    masonry chisel tool marks, and layers Voronoi micro-pitting & chipped arris relief.
+    """
     h, w = int(shape[0]), int(shape[1])
-    f_bed_y = max(6, min(h // 2, int(round(base_freq * 0.45))))
-    f_bed_x = max(4, min(w // 2, int(round(base_freq * 0.22))))
-    f_mid = max(12, min(min(h, w) // 2, base_freq))
-    f_fine = max(24, min(min(h, w), base_freq * 2))
-    strata = _tileable_fbm_noise(
-        shape,
-        seed=int(seed) + 911,
-        octaves=((f_bed_y, f_bed_x, 0.42), (f_mid, f_mid, 0.34), (f_fine, f_fine, 0.24)),
+    s = int(seed)
+    rng = np.random.default_rng((s + 911) & 0xFFFFFFFF)
+
+    # Evaluate warped low/mid-frequency strata, chisel marks & Voronoi relief on <=256px grid, then upsample once!
+    wh = min(h, 256)
+    ww = min(w, 256)
+
+    # 1. Low-frequency tileable 2D domain warp (breaks uniform horizontal ashlar striping completely)
+    warp_x = _tileable_fbm_noise((wh, ww), seed=s + 17, octaves=((3, 3, 0.58), (8, 8, 0.42)))
+    warp_y = _tileable_fbm_noise((wh, ww), seed=s + 53, octaves=((3, 3, 0.58), (8, 8, 0.42)))
+
+    u_lin = np.linspace(0.0, 1.0, ww, endpoint=False, dtype=np.float32)[None, :]
+    v_lin = np.linspace(0.0, 1.0, wh, endpoint=False, dtype=np.float32)[:, None]
+    u_w = np.mod(u_lin + np.float32(0.28) * (warp_x - np.float32(0.5)), np.float32(1.0))
+    v_w = np.mod(v_lin + np.float32(0.32) * (warp_y - np.float32(0.5)), np.float32(1.0))
+
+    f_bed_y = max(6, min(wh // 2, int(round(base_freq * 0.40))))
+    f_bed_x = max(5, min(ww // 2, int(round(base_freq * 0.32))))
+    f_mid = max(12, min(min(wh, ww) // 2, int(round(base_freq * 0.85))))
+    g_bed = rng.random((f_bed_y, f_bed_x), dtype=np.float32)
+    g_mid = rng.random((f_mid, f_mid), dtype=np.float32)
+    bed_lo = _sample_periodic_bilinear(g_bed, u_w, v_w)
+    bed_mid = _sample_periodic_bilinear(g_mid, u_w, v_w)
+    warped_strata = np.float32(0.54) * bed_lo + np.float32(0.46) * bed_mid
+
+    # 2. Directional masonry chisel tool marks (periodic integer-winding diagonal lattice, ~26.6 deg dressed strikes)
+    diag_u = np.mod(u_lin * np.float32(2.0) + v_lin * np.float32(1.0) + np.float32(0.09) * (warp_x - np.float32(0.5)), np.float32(1.0))
+    diag_v = np.mod(v_lin * np.float32(2.0) - u_lin * np.float32(1.0) + np.float32(0.09) * (warp_y - np.float32(0.5)), np.float32(1.0))
+    ch_across = max(16, min(wh // 2, int(round(base_freq * 0.95))))
+    ch_along = max(5, min(ww // 4, int(round(base_freq * 0.24))))
+    ch_raw = _sample_periodic_bilinear(rng.random((ch_across, ch_along), dtype=np.float32), diag_u, diag_v)
+    chisel_ridge = np.float32(1.0) - np.abs(ch_raw * np.float32(2.0) - np.float32(1.0))
+    chisel_patch = _smoothstep(0.28, 0.72, np.float32(0.5) * (warp_x + warp_y))
+    chisel_marks = np.float32(0.5) + (chisel_ridge - np.float32(0.5)) * (np.float32(0.35) + np.float32(0.65) * chisel_patch)
+
+    # 3. Voronoi micro-pitting, calcite flecks, and chipped arris cleavage relief (evaluated at working res)
+    cells_pit = max(16, min(max(16, min(wh, ww) // 3), int(round(base_freq * 1.25))))
+    f1_pit = _voronoi_f1_periodic((wh, ww), cells=cells_pit, seed=s + 59, jitter=0.94)
+    micro_pits = _smoothstep(0.30, 0.05, f1_pit)
+    flecks = _smoothstep(0.52, 0.88, np.float32(1.0) - f1_pit)
+
+    cells_chip = max(8, min(max(8, min(wh, ww) // 6), int(round(base_freq * 0.42))))
+    f1_chip = _voronoi_f1_periodic((wh, ww), cells=cells_chip, seed=s + 131, jitter=0.92)
+    chipped_arris = _smoothstep(0.66, 0.95, f1_chip)
+
+    macro_stone = (
+        np.float32(0.54) * (np.float32(0.68) * warped_strata + np.float32(0.32) * chisel_marks)
+        + np.float32(0.16) * flecks
+        - np.float32(0.16) * micro_pits
+        - np.float32(0.08) * chipped_arris
+        + np.float32(0.08)
     )
-    cells = max(14, min(max(14, min(h, w) // 3), int(round(base_freq * 1.15))))
-    f1 = _voronoi_f1_periodic(shape, cells=cells, seed=int(seed) + 59, jitter=0.92)
-    flecks = _smoothstep(0.50, 0.86, np.float32(1.0) - f1)
-    return np.clip(np.float32(0.76) * strata + np.float32(0.24) * flecks, 0.0, 1.0)
+    if wh != h or ww != w:
+        macro_stone = _resize_bilinear_2d(macro_stone, h, w, periodic=True)
+
+    # 4. Native-resolution fine mineral crystal micro-grain
+    f_fine = max(24, min(min(h, w), base_freq * 2))
+    fine_mineral = _tileable_fbm_noise(shape, seed=s + 977, octaves=((f_fine, f_fine, 1.0),))
+
+    out = macro_stone + np.float32(0.24) * fine_mineral
+    return np.clip(out, 0.0, 1.0).astype(np.float32, copy=False)
+
+
+def _cast_iron_grain(shape: tuple[int, int], seed: int = 1013, base_freq: int = 44) -> np.ndarray:
+    """Matte pitted orange-peel foundry sand-cast iron grain with porous micro-cavities in `[0, 1]`."""
+    h, w = int(shape[0]), int(shape[1])
+    s = int(seed)
+    wh, ww = min(h, 256), min(w, 256)
+    f_peel = max(10, min(min(wh, ww) // 4, int(round(base_freq * 0.55))))
+    f_sand = max(24, min(min(wh, ww) // 2, int(round(base_freq * 1.6))))
+    peel = _tileable_fbm_noise((wh, ww), seed=s + 1013, octaves=((f_peel, f_peel, 0.45), (f_sand, f_sand, 0.55)))
+    cells = max(20, min(max(20, min(wh, ww) // 3), int(round(base_freq * 1.45))))
+    f1 = _voronoi_f1_periodic((wh, ww), cells=cells, seed=s + 71, jitter=0.95)
+    pores = _smoothstep(0.32, 0.05, f1)
+    macro = np.float32(0.84) * peel - np.float32(0.28) * pores + np.float32(0.12)
+    if wh != h or ww != w:
+        macro = _resize_bilinear_2d(macro, h, w, periodic=True)
+    f_micro = max(48, min(min(h, w), int(round(base_freq * 2.8))))
+    micro = _tileable_fbm_noise(shape, seed=s + 1031, octaves=((f_micro, f_micro, 1.0),))
+    return np.clip(np.float32(0.78) * macro + np.float32(0.22) * micro, 0.0, 1.0).astype(np.float32, copy=False)
+
+
+def _lacquer_flake_grain(shape: tuple[int, int], seed: int = 1129, base_freq: int = 56) -> np.ndarray:
+    """Hand-rubbed semi-gloss urushi lacquer flow with subtle metallic micro-flake speckle in `[0, 1]`."""
+    h, w = int(shape[0]), int(shape[1])
+    s = int(seed)
+    wh, ww = min(h, 256), min(w, 256)
+    f_flow = max(6, min(min(wh, ww) // 6, int(round(base_freq * 0.25))))
+    f_fine = max(24, min(min(wh, ww) // 2, int(round(base_freq * 1.2))))
+    flow = _tileable_fbm_noise((wh, ww), seed=s + 1129, octaves=((f_flow, f_flow, 0.65), (f_fine, f_fine, 0.35)))
+    cells = max(24, min(max(24, min(wh, ww) // 2), int(round(base_freq * 1.35))))
+    f1 = _voronoi_f1_periodic((wh, ww), cells=cells, seed=s + 193, jitter=0.96)
+    flakes = _smoothstep(0.22, 0.04, f1)
+    out = np.clip(np.float32(0.76) * flow + np.float32(0.28) * flakes, 0.0, 1.0)
+    if wh != h or ww != w:
+        out = _resize_bilinear_2d(out, h, w, periodic=True)
+    return np.clip(out, 0.0, 1.0).astype(np.float32, copy=False)
+
+
+def _pine_bark_grain(
+    shape: tuple[int, int],
+    seed: int = 1237,
+    base_freq: int = 32,
+    axis: str = "v",
+) -> np.ndarray:
+    """Deep vertical fissured exfoliating pine bark plates with scaly horizontal fracture steps in `[0, 1]`."""
+    h, w = int(shape[0]), int(shape[1])
+    s = int(seed)
+    rng = np.random.default_rng((s + 1237) & 0xFFFFFFFF)
+    wh = min(h, 256)
+    ww = min(w, 256)
+
+    warp_x = _tileable_fbm_noise((wh, ww), seed=s + 29, octaves=((4, 4, 0.60), (10, 10, 0.40)))
+    warp_y = _tileable_fbm_noise((wh, ww), seed=s + 83, octaves=((4, 4, 0.60), (10, 10, 0.40)))
+    u_lin = np.linspace(0.0, 1.0, ww, endpoint=False, dtype=np.float32)[None, :]
+    v_lin = np.linspace(0.0, 1.0, wh, endpoint=False, dtype=np.float32)[:, None]
+
+    is_vert = str(axis).strip().lower() != "u"
+    u_w = np.mod(u_lin + np.float32(0.14) * (warp_x - np.float32(0.5)), np.float32(1.0))
+    v_w = np.mod(v_lin + np.float32(0.12) * (warp_y - np.float32(0.5)), np.float32(1.0))
+
+    # Deep elongated bark ridges & fissures along trunk axis
+    f_across = max(14, min(min(wh, ww) // 2, int(round(base_freq * 1.15))))
+    f_along = max(4, min(min(wh, ww) // 4, int(round(base_freq * 0.28))))
+    gy, gx = (f_along, f_across) if is_vert else (f_across, f_along)
+    ridge_raw = _sample_periodic_bilinear(rng.random((gy, gx), dtype=np.float32), u_w, v_w)
+    # Sharp V-fissures separating broad exfoliating bark plates
+    fissure = np.abs(ridge_raw * np.float32(2.0) - np.float32(1.0))
+    plates = _smoothstep(0.10, 0.58, fissure)
+
+    # Secondary flaky bark plate overlap steps
+    gy2, gx2 = (max(8, f_along * 2), max(12, f_across // 2)) if is_vert else (max(12, f_across // 2), max(8, f_along * 2))
+    flake_raw = _sample_periodic_bilinear(rng.random((gy2, gx2), dtype=np.float32), u_w, v_w)
+    flakes = _smoothstep(0.25, 0.78, flake_raw)
+
+    bark_base = np.float32(0.68) * plates + np.float32(0.32) * flakes
+    # Fine fibrous wood/bark texture blended at working resolution -> single fast upsample
+    fibers = _brushed_scratch_noise((wh, ww), seed=s + 43, aniso=5.0, base_freq=max(12, base_freq), axis="v" if is_vert else "u")
+    out = np.clip(np.float32(0.76) * bark_base + np.float32(0.24) * fibers, 0.0, 1.0)
+    if wh != h or ww != w:
+        out = _resize_bilinear_2d(out, h, w, periodic=True)
+    return np.clip(out, 0.0, 1.0).astype(np.float32, copy=False)
+
+
+def _silk_twill_grain(shape: tuple[int, int], seed: int = 1361, base_freq: int = 64) -> np.ndarray:
+    """High-frequency diagonal 2/2 silk twill braided cord texture for samurai odoshi armor lacing in `[0, 1]`."""
+    h, w = int(shape[0]), int(shape[1])
+    s = int(seed)
+    cords = max(24, min(max(24, min(h, w) // 3), int(round(base_freq * 1.4))))
+    u_lin = np.linspace(0.0, float(cords), w, endpoint=False, dtype=np.float32)[None, :]
+    v_lin = np.linspace(0.0, float(cords), h, endpoint=False, dtype=np.float32)[:, None]
+
+    # Sharp 2/2 diagonal twill ribs (45-deg braided silk ridges) + fine counter-thread interlace
+    diag_main = np.float32(0.5) + np.float32(0.5) * np.sin((u_lin + v_lin) * np.float32(2.0 * math.pi))
+    diag_cross = np.float32(0.5) + np.float32(0.5) * np.sin((u_lin - v_lin) * np.float32(math.pi))
+    strand_rib = np.abs(np.sin(u_lin * np.float32(math.pi))) * np.float32(0.55) + np.abs(np.sin(v_lin * np.float32(math.pi))) * np.float32(0.45)
+
+    twill = (
+        np.float32(0.52) * (diag_main * (np.float32(0.65) + np.float32(0.35) * diag_cross))
+        + np.float32(0.34) * strand_rib
+    )
+    f_lo = max(6, min(min(h, w) // 6, cords // 4))
+    sheen = _tileable_fbm_noise(shape, seed=s + 1361, octaves=((f_lo, f_lo, 0.60), (f_lo * 2, f_lo * 2, 0.40)))
+    return np.clip(twill + np.float32(0.18) * sheen, 0.0, 1.0).astype(np.float32, copy=False)
 
 
 def _synthesize_micro_grain(shape: tuple[int, int], cfg: dict[str, Any], seed: int) -> np.ndarray:
-    """Dispatch material-specific micro-surface grain (brushed, Voronoi pebble, beadblast, mineral, stone, weave, leather, wood, hammered)."""
+    """Dispatch material-specific micro-surface grain (brushed, Voronoi pebble, beadblast, mineral, stone, cast_iron, lacquer_flake, pine_bark, silk_twill, weave, leather, wood, hammered)."""
     h, w = shape
     aniso = float(cfg.get("micro_grain_aniso", 1.0))
     scale = float(cfg.get("micro_grain_scale", 80.0))
@@ -1275,6 +1619,14 @@ def _synthesize_micro_grain(shape: tuple[int, int], cfg: dict[str, Any], seed: i
         return _mineral_speckle_grain(shape, seed=int(seed) + 509, base_freq=base_freq)
     if gtype == "stone":
         return _stone_mineral_grain(shape, seed=int(seed) + 509, base_freq=base_freq)
+    if gtype == "cast_iron":
+        return _cast_iron_grain(shape, seed=int(seed) + 509, base_freq=base_freq)
+    if gtype == "lacquer_flake":
+        return _lacquer_flake_grain(shape, seed=int(seed) + 509, base_freq=base_freq)
+    if gtype == "pine_bark":
+        return _pine_bark_grain(shape, seed=int(seed) + 509, base_freq=base_freq, axis=axis)
+    if gtype == "silk_twill":
+        return _silk_twill_grain(shape, seed=int(seed) + 509, base_freq=base_freq)
     if gtype == "weave":
         return _woven_fabric_grain(shape, seed=int(seed) + 509, base_freq=base_freq)
     if gtype == "leather":
@@ -1422,7 +1774,7 @@ def compute_grime_mask(
         bn = _to_rgb_f32(bent_normal, shape=shape)
         bn_z = bn[..., 2]
         # Handle both signed [-1, 1] and standard [0, 1]-encoded normal maps seamlessly
-        if bn.size and float(np.nanmin(bn)) < -0.05:
+        if bn.size and float(bn_z.min()) < -0.05:
             up_z = np.clip(bn_z, 0.0, 1.0)
         else:
             up_z = np.clip((bn_z - np.float32(0.5)) * np.float32(2.0), 0.0, 1.0)
@@ -1458,19 +1810,45 @@ def _perturb_normal_from_height(
     if s <= 1e-6:
         return base_normal.copy()
 
-    # Periodic central differences (fast, zero-boundary-artifact)
-    dx = (np.roll(micro_height, -1, axis=1) - np.roll(micro_height, 1, axis=1)) * np.float32(0.5 * s * 6.0)
-    dy = (np.roll(micro_height, -1, axis=0) - np.roll(micro_height, 1, axis=0)) * np.float32(0.5 * s * 6.0)
+    h = micro_height
+    scale = np.float32(0.5 * s * 6.0)
+    # Periodic central differences via direct slicing (avoids 4 full-frame np.roll allocations)
+    dx = np.empty_like(h, dtype=np.float32)
+    dx[:, 1:-1] = h[:, 2:] - h[:, :-2]
+    dx[:, 0] = h[:, 1] - h[:, -1]
+    dx[:, -1] = h[:, 0] - h[:, -2]
+    dx *= scale
 
-    nx = base_normal[..., 0] * np.float32(2.0) - np.float32(1.0) - dx
-    ny = base_normal[..., 1] * np.float32(2.0) - np.float32(1.0) + dy  # +Y OpenGL upward tangent
+    dy = np.empty_like(h, dtype=np.float32)
+    dy[1:-1, :] = h[2:, :] - h[:-2, :]
+    dy[0, :] = h[1, :] - h[-1, :]
+    dy[-1, :] = h[0, :] - h[-2, :]
+    dy *= scale
+
+    nx = base_normal[..., 0] * np.float32(2.0) - np.float32(1.0)
+    nx -= dx
+    ny = base_normal[..., 1] * np.float32(2.0) - np.float32(1.0)
+    ny += dy  # +Y OpenGL upward tangent
     nz = np.maximum(base_normal[..., 2] * np.float32(2.0) - np.float32(1.0), np.float32(0.05))
 
-    inv_len = np.float32(1.0) / np.sqrt(nx * nx + ny * ny + nz * nz + np.float32(1e-10))
+    inv_len = nx * nx
+    inv_len += ny * ny
+    inv_len += nz * nz
+    inv_len += np.float32(1e-10)
+    np.sqrt(inv_len, out=inv_len)
+    np.reciprocal(inv_len, out=inv_len)
+    inv_len *= np.float32(0.5)
+
     out = np.empty_like(base_normal, dtype=np.float32)
-    out[..., 0] = np.clip(nx * inv_len * np.float32(0.5) + np.float32(0.5), 0.0, 1.0)
-    out[..., 1] = np.clip(ny * inv_len * np.float32(0.5) + np.float32(0.5), 0.0, 1.0)
-    out[..., 2] = np.clip(nz * inv_len * np.float32(0.5) + np.float32(0.5), 0.5, 1.0)
+    nx *= inv_len
+    nx += np.float32(0.5)
+    np.clip(nx, 0.0, 1.0, out=out[..., 0])
+    ny *= inv_len
+    ny += np.float32(0.5)
+    np.clip(ny, 0.0, 1.0, out=out[..., 1])
+    nz *= inv_len
+    nz += np.float32(0.5)
+    np.clip(nz, 0.5, 1.0, out=out[..., 2])
     return out
 
 
@@ -1511,14 +1889,12 @@ def compose_smart_pbr_maps(
 
     ao = _to_gray_f32(baked_channels.get("ao"), shape=shape, default=1.0)
     curvature = _to_gray_f32(baked_channels.get("curvature"), shape=shape, default=0.5)
-    bent_normal = baked_channels.get("bent_normal")
-    if bent_normal is None and "normal" in baked_channels and baked_channels["normal"] is not None:
-        # Optional fallback: only use bent_normal if explicitly supplied (normal is tangent-space)
-        bent_normal = None
+    bent_normal_raw = baked_channels.get("bent_normal")
 
     wear_f = float(np.clip(wear, 0.0, 1.5))
     grime_f = float(np.clip(grime, 0.0, 1.5))
     is_clean_glass = bool(cfg.get("glass_clean_aperture", False))
+    bn = _to_rgb_f32(bent_normal_raw, shape=shape) if (bent_normal_raw is not None and not is_clean_glass) else None
 
     wear_mask = compute_wear_mask(
         curvature,
@@ -1529,7 +1905,7 @@ def compose_smart_pbr_maps(
     )
     raw_grime = compute_grime_mask(
         ao,
-        bent_normal=None if is_clean_glass else bent_normal,
+        bent_normal=bn,
         cavity_strength=float(cfg.get("cavity_strength", 0.80)),
         dust_up_strength=float(cfg.get("dust_up_strength", 0.35)),
         noise_seed=int(seed) + 137,
@@ -1555,44 +1931,54 @@ def compose_smart_pbr_maps(
         primer_m = None
         bare_m = wear_mask
 
-    # 1. Albedo synthesis (base + micro-grain -> 3-layer wear or 2-layer wear -> grime/dust -> subtle AO cavity)
-    base_rgb = np.array(cfg["base_color"], dtype=np.float32).reshape(1, 1, 3)
-    wear_rgb = np.array(cfg["wear_color"], dtype=np.float32).reshape(1, 1, 3)
-    grime_rgb = np.array(cfg["grime_color"], dtype=np.float32).reshape(1, 1, 3)
-    dust_rgb = np.array(cfg.get("dust_color", cfg["grime_color"]), dtype=np.float32).reshape(1, 1, 3)
+    # 1. Albedo synthesis (in-place per-channel arithmetic avoids large (H,W,3) temp allocations)
+    base_rgb = np.array(cfg["base_color"], dtype=np.float32)
+    wear_rgb = np.array(cfg["wear_color"], dtype=np.float32)
+    grime_rgb = np.array(cfg["grime_color"], dtype=np.float32)
+    dust_rgb = np.array(cfg.get("dust_color", cfg["grime_color"]), dtype=np.float32)
 
     alb_var = np.float32(cfg.get("albedo_variation", 0.05))
     grain_scale = np.float32(1.0) + alb_var * grain_centered
 
+    albedo = np.empty((h, w, 3), dtype=np.float32)
     if use_three_layer:
-        primer_rgb = np.array(primer_rgb_cfg, dtype=np.float32).reshape(1, 1, 3)
-        albedo = base_rgb * topcoat_m[..., None]
-        albedo += primer_rgb * primer_m[..., None]
-        albedo += wear_rgb * bare_m[..., None]
-        albedo *= grain_scale[..., None]
-        np.clip(albedo, 0.0, 1.0, out=albedo)
+        primer_rgb = np.array(primer_rgb_cfg, dtype=np.float32)
+        for c in range(3):
+            ch = base_rgb[c] * topcoat_m
+            ch += primer_rgb[c] * primer_m
+            ch += wear_rgb[c] * bare_m
+            ch *= grain_scale
+            np.clip(ch, 0.0, 1.0, out=albedo[..., c])
     else:
-        wm3 = wear_mask[..., None]
-        albedo = np.clip(base_rgb * grain_scale[..., None], 0.0, 1.0)
-        albedo *= (np.float32(1.0) - wm3)
-        albedo += wear_rgb * wm3
+        inv_wm = np.float32(1.0) - wear_mask
+        for c in range(3):
+            ch = np.clip(base_rgb[c] * grain_scale, 0.0, 1.0)
+            ch *= inv_wm
+            ch += wear_rgb[c] * wear_mask
+            albedo[..., c] = ch
 
     # Mix cavity grime vs upward-facing dust tint when bent_normal is present
-    if bent_normal is not None and not is_clean_glass:
-        bn = _to_rgb_f32(bent_normal, shape=shape)
+    inv_gm = np.float32(1.0) - grime_mask
+    if bn is not None:
         bn_z = bn[..., 2]
-        up_z = np.clip(bn_z, 0.0, 1.0) if float(np.nanmin(bn)) < -0.05 else np.clip((bn_z - np.float32(0.5)) * np.float32(2.0), 0.0, 1.0)
-        dust_blend = np.clip(up_z * ao, 0.0, 1.0)[..., None]
-        effective_grime_rgb = grime_rgb * (np.float32(1.0) - dust_blend) + dust_rgb * dust_blend
+        up_z = np.clip(bn_z, 0.0, 1.0) if float(bn_z.min()) < -0.05 else np.clip((bn_z - np.float32(0.5)) * np.float32(2.0), 0.0, 1.0)
+        dust_blend = np.clip(up_z * ao, 0.0, 1.0)
+        inv_db = np.float32(1.0) - dust_blend
+        for c in range(3):
+            eff_g = grime_rgb[c] * inv_db + dust_rgb[c] * dust_blend
+            albedo[..., c] *= inv_gm
+            albedo[..., c] += eff_g * grime_mask
     else:
-        effective_grime_rgb = grime_rgb
+        for c in range(3):
+            albedo[..., c] *= inv_gm
+            albedo[..., c] += grime_rgb[c] * grime_mask
 
-    gm3 = grime_mask[..., None]
-    albedo = albedo * (np.float32(1.0) - gm3) + effective_grime_rgb * gm3
     # Gentle non-destructive cavity darkening (keeps albedo PBR-safe while grounding recesses)
     if not is_clean_glass:
-        albedo *= (np.float32(0.84) + np.float32(0.16) * ao[..., None])
-    albedo = np.clip(albedo, 0.0, 1.0).astype(np.float32, copy=False)
+        ao_dark = np.float32(0.84) + np.float32(0.16) * ao
+        for c in range(3):
+            albedo[..., c] *= ao_dark
+    np.clip(albedo, 0.0, 1.0, out=albedo)
 
     # 2. Roughness synthesis
     r_base = np.float32(cfg["roughness"])
@@ -3078,6 +3464,266 @@ def apply_optical_baffle_material(obj: Any, name: str | None = None) -> Any:
     return mat
 
 
+def build_gradient_emissive_material(
+    name: str,
+    core_rgb: tuple[float, float, float] = (1.0, 0.85, 0.55),
+    edge_rgb: tuple[float, float, float] = (0.95, 0.38, 0.08),
+    strength: float = 7.5,
+    obj: Any = None,
+    blend: float = 0.35,
+) -> Any:
+    """Build a warm, clip-resistant gradient emissive material using ``LayerWeight(Facing)`` falloff.
+
+    Center-facing lantern / filament cores glow brightly with ``core_rgb`` at full ``strength``,
+    transitioning smoothly toward rich, saturated ``edge_rgb`` at softened rim intensity along
+    grazing angles so glowing elements stay rich under AgX without flat white clipping.
+    """
+    if bpy is None:
+        raise RuntimeError("build_gradient_emissive_material requires running inside Blender (bpy)")
+
+    mat_name = str(name or "GradientEmissive_Mat")
+    mat = bpy.data.materials.new(name=mat_name)
+    mat.use_nodes = True
+    nt = mat.node_tree
+    nodes = nt.nodes
+    links = nt.links
+    nodes.clear()
+
+    out = nodes.new("ShaderNodeOutputMaterial")
+    out.location = (620, 0)
+
+    em = nodes.new("ShaderNodeEmission")
+    em.location = (360, 0)
+    links.new(em.outputs["Emission"], out.inputs["Surface"])
+
+    lw = nodes.new("ShaderNodeLayerWeight")
+    lw.name = "EmissiveFacingWeight"
+    lw.location = (-360, 0)
+    lw.inputs["Blend"].default_value = float(np.clip(blend, 0.05, 0.95))
+
+    # Smooth Facing falloff curve (0 = luminous center core, 1 = rich warm grazing rim)
+    fac_map = nodes.new("ShaderNodeMapRange")
+    fac_map.location = (-140, 80)
+    fac_map.clamp = True
+    fac_map.inputs["From Min"].default_value = 0.04
+    fac_map.inputs["From Max"].default_value = 0.92
+    fac_map.inputs["To Min"].default_value = 0.0
+    fac_map.inputs["To Max"].default_value = 1.0
+    links.new(lw.outputs["Facing"], fac_map.inputs["Value"])
+
+    mix_col = nodes.new("ShaderNodeMix")
+    mix_col.data_type = "RGBA"
+    mix_col.name = "EmissiveGradientColor"
+    mix_col.location = (110, 120)
+    mix_col.inputs["A"].default_value = _srgb_to_linear_rgba(core_rgb)
+    mix_col.inputs["B"].default_value = _srgb_to_linear_rgba(edge_rgb)
+    links.new(fac_map.outputs["Result"], mix_col.inputs["Factor"])
+    links.new(mix_col.outputs["Result"], em.inputs["Color"])
+
+    # Soften intensity smoothly toward grazing silhouette rim to preserve warm saturation under AgX
+    s_core = max(0.0, float(strength))
+    str_map = nodes.new("ShaderNodeMapRange")
+    str_map.name = "EmissiveGradientStrength"
+    str_map.location = (110, -120)
+    str_map.clamp = True
+    str_map.inputs["From Min"].default_value = 0.0
+    str_map.inputs["From Max"].default_value = 1.0
+    str_map.inputs["To Min"].default_value = s_core
+    str_map.inputs["To Max"].default_value = s_core * 0.36
+    links.new(fac_map.outputs["Result"], str_map.inputs["Value"])
+    links.new(str_map.outputs["Result"], em.inputs["Strength"])
+
+    mat["pbr_preset"] = "gradient_emissive"
+    mat["emissive_core_rgb"] = [float(c) for c in core_rgb[:3]]
+    mat["emissive_edge_rgb"] = [float(c) for c in edge_rgb[:3]]
+    mat["emissive_strength"] = s_core
+    if obj is not None:
+        _assign_material_to_objs(obj, mat)
+    return mat
+
+
+def _has_block_jitter_attribute(obj: Any) -> bool:
+    """Return True if target object (or any object in an iterable) carries ``Col_BlockJitter``."""
+    if obj is None:
+        return False
+    targets = list(obj) if isinstance(obj, (list, tuple)) else [obj]
+    for o in targets:
+        me = getattr(o, "data", None)
+        if me is None:
+            continue
+        if hasattr(me, "color_attributes") and me.color_attributes.get("Col_BlockJitter") is not None:
+            return True
+        if hasattr(me, "attributes") and me.attributes.get("Col_BlockJitter") is not None:
+            return True
+    return False
+
+
+def _wire_block_jitter_nodes(
+    nodes: Any,
+    links: Any,
+    color_sock: Any,
+    rough_sock: Any,
+    bsdf: Any,
+    default_rough: float = 0.5,
+) -> None:
+    """Wire optional ``Col_BlockJitter`` attribute (R=val_mult, G=0.5+warmth, B=0.5+rough_delta) into BSDF.
+
+    Uses ``Red > 0.05`` presence gating so meshes lacking ``Col_BlockJitter`` (where Blender
+    evaluates missing Color attributes to ``(0, 0, 0)``) pass color & roughness through untouched,
+    regardless of whether ``apply_per_island_material_jitter`` runs before or after material assignment.
+    """
+    attr = nodes.new("ShaderNodeAttribute")
+    attr.name = "BlockJitter_Attr"
+    attr.attribute_name = "Col_BlockJitter"
+    attr.location = (220, 560)
+
+    sep = nodes.new("ShaderNodeSeparateColor")
+    sep.name = "BlockJitter_Split"
+    sep.location = (380, 560)
+    links.new(attr.outputs["Color"], sep.inputs["Color"])
+
+    # Presence flag: 1.0 when Col_BlockJitter exists (R ~ 0.94..1.06), 0.0 when missing (R == 0.0)
+    present = nodes.new("ShaderNodeMath")
+    present.name = "BlockJitter_Present"
+    present.operation = "GREATER_THAN"
+    present.location = (540, 680)
+    present.inputs[1].default_value = 0.05
+    links.new(sep.outputs["Red"], present.inputs[0])
+
+    # Warmth shift: warmth = (G - 0.5) -> subtle RGB tint (R*(1+w), G, B*(1-w)) scaled by val_mult (R)
+    warmth = nodes.new("ShaderNodeMath")
+    warmth.operation = "SUBTRACT"
+    warmth.location = (540, 540)
+    warmth.inputs[1].default_value = 0.5
+    links.new(sep.outputs["Green"], warmth.inputs[0])
+
+    warm_r = nodes.new("ShaderNodeMath")
+    warm_r.operation = "ADD"
+    warm_r.location = (700, 620)
+    warm_r.inputs[1].default_value = 1.0
+    links.new(warmth.outputs["Value"], warm_r.inputs[0])
+
+    warm_b = nodes.new("ShaderNodeMath")
+    warm_b.operation = "SUBTRACT"
+    warm_b.location = (700, 500)
+    warm_b.inputs[0].default_value = 1.0
+    links.new(warmth.outputs["Value"], warm_b.inputs[1])
+
+    mul_r = nodes.new("ShaderNodeMath")
+    mul_r.operation = "MULTIPLY"
+    mul_r.location = (860, 620)
+    links.new(sep.outputs["Red"], mul_r.inputs[0])
+    links.new(warm_r.outputs["Value"], mul_r.inputs[1])
+
+    mul_b = nodes.new("ShaderNodeMath")
+    mul_b.operation = "MULTIPLY"
+    mul_b.location = (860, 500)
+    links.new(sep.outputs["Red"], mul_b.inputs[0])
+    links.new(warm_b.outputs["Value"], mul_b.inputs[1])
+
+    comb_tint = nodes.new("ShaderNodeCombineColor")
+    comb_tint.location = (1020, 560)
+    links.new(mul_r.outputs["Value"], comb_tint.inputs["Red"])
+    links.new(sep.outputs["Red"], comb_tint.inputs["Green"])
+    links.new(mul_b.outputs["Value"], comb_tint.inputs["Blue"])
+
+    if color_sock is not None:
+        mul_col = nodes.new("ShaderNodeMix")
+        mul_col.data_type = "RGBA"
+        mul_col.blend_type = "MULTIPLY"
+        mul_col.name = "BlockJitter_ColorApply"
+        mul_col.location = (1180, 400)
+        links.new(present.outputs["Value"], mul_col.inputs["Factor"])
+        links.new(color_sock, mul_col.inputs["A"])
+        links.new(comb_tint.outputs["Color"], mul_col.inputs["B"])
+        links.new(mul_col.outputs["Result"], bsdf.inputs["Base Color"])
+
+    # Roughness offset: r_delta = (B - 0.5) * present -> add to roughness and clamp [0.01, 0.99]
+    r_sub = nodes.new("ShaderNodeMath")
+    r_sub.operation = "SUBTRACT"
+    r_sub.location = (540, 380)
+    r_sub.inputs[1].default_value = 0.5
+    links.new(sep.outputs["Blue"], r_sub.inputs[0])
+
+    r_gated = nodes.new("ShaderNodeMath")
+    r_gated.operation = "MULTIPLY"
+    r_gated.location = (700, 380)
+    links.new(r_sub.outputs["Value"], r_gated.inputs[0])
+    links.new(present.outputs["Value"], r_gated.inputs[1])
+
+    r_add = nodes.new("ShaderNodeMath")
+    r_add.name = "BlockJitter_RoughApply"
+    r_add.operation = "ADD"
+    r_add.use_clamp = True
+    r_add.location = (1180, 180)
+    if rough_sock is not None:
+        links.new(rough_sock, r_add.inputs[0])
+    else:
+        r_add.inputs[0].default_value = float(default_rough)
+    links.new(r_gated.outputs["Value"], r_add.inputs[1])
+    links.new(r_add.outputs["Value"], bsdf.inputs["Roughness"])
+
+
+def _wire_ar_crystal_output(nodes: Any, links: Any, bsdf: Any, out: Any) -> None:
+    """Wire low-IOR AR sapphire/optical crystal thin-film grazing rim + ``LightPath(Is Shadow Ray)`` bypass."""
+    lw = nodes.new("ShaderNodeLayerWeight")
+    lw.name = "AR_LayerWeight"
+    lw.location = (560, -280)
+    lw.inputs["Blend"].default_value = 0.20
+
+    # Grazing-only subtle cyan/violet anti-reflective interference tint (0 at normal incidence -> clear dark dial!)
+    rim_fac = nodes.new("ShaderNodeMapRange")
+    rim_fac.name = "AR_GrazingRimFactor"
+    rim_fac.location = (740, -240)
+    rim_fac.clamp = True
+    rim_fac.inputs["From Min"].default_value = 0.52
+    rim_fac.inputs["From Max"].default_value = 0.97
+    rim_fac.inputs["To Min"].default_value = 0.0
+    rim_fac.inputs["To Max"].default_value = 0.14
+    links.new(lw.outputs["Facing"], rim_fac.inputs["Value"])
+
+    ar_tint = nodes.new("ShaderNodeMix")
+    ar_tint.data_type = "RGBA"
+    ar_tint.name = "AR_CyanVioletTint"
+    ar_tint.location = (740, -440)
+    ar_tint.inputs["A"].default_value = _srgb_to_linear_rgba((0.20, 0.78, 0.96))  # subtle AR cyan
+    ar_tint.inputs["B"].default_value = _srgb_to_linear_rgba((0.52, 0.28, 0.96))  # grazing AR violet
+    links.new(lw.outputs["Facing"], ar_tint.inputs["Factor"])
+
+    ar_gloss = nodes.new("ShaderNodeBsdfGlossy")
+    ar_gloss.name = "AR_ThinFilmGlossy"
+    ar_gloss.location = (920, -380)
+    ar_gloss.inputs["Roughness"].default_value = 0.018
+    links.new(ar_tint.outputs["Result"], ar_gloss.inputs["Color"])
+
+    mix_rim = nodes.new("ShaderNodeMixShader")
+    mix_rim.name = "AR_RimMix"
+    mix_rim.location = (1120, -80)
+    links.new(rim_fac.outputs["Result"], mix_rim.inputs["Fac"])
+    links.new(bsdf.outputs["BSDF"], mix_rim.inputs[1])
+    links.new(ar_gloss.outputs["BSDF"], mix_rim.inputs[2])
+
+    # Shadow-ray transparent bypass so direct studio light hits watch dials/gauges cleanly without dark refractive shadows!
+    lp = nodes.new("ShaderNodeLightPath")
+    lp.name = "AR_LightPath"
+    lp.location = (1120, 220)
+
+    transp_sh = nodes.new("ShaderNodeBsdfTransparent")
+    transp_sh.name = "AR_ShadowTransparent"
+    transp_sh.location = (1120, -280)
+    transp_sh.inputs["Color"].default_value = (0.98, 0.99, 1.0, 1.0)
+
+    mix_shadow = nodes.new("ShaderNodeMixShader")
+    mix_shadow.name = "AR_ShadowBypass"
+    mix_shadow.location = (1340, 0)
+    links.new(lp.outputs["Is Shadow Ray"], mix_shadow.inputs["Fac"])
+    links.new(mix_rim.outputs["Shader"], mix_shadow.inputs[1])
+    links.new(transp_sh.outputs["BSDF"], mix_shadow.inputs[2])
+
+    out.location = (1560, 0)
+    links.new(mix_shadow.outputs["Shader"], out.inputs["Surface"])
+
+
 def apply_smart_material(
     obj: Any,
     preset: str | dict[str, Any],
@@ -3152,13 +3798,17 @@ def apply_smart_material(
     wear_f = float(np.clip(wear, 0.0, 1.5))
     grime_f = float(np.clip(grime, 0.0, 1.5))
     is_clean_glass = bool(cfg.get("glass_clean_aperture", False))
+    is_ar_crystal = bool(cfg.get("ar_shadow_bypass", False))
 
     first_obj = None
     if obj is not None:
         first_obj = (obj[0] if obj else None) if isinstance(obj, (list, tuple)) else obj
     resolved_brush_mode = _resolve_brush_mode(brush_mode, first_obj, cfg)
+    has_jitter_attr = _has_block_jitter_attribute(obj)
     mat["pbr_preset"] = str(cfg.get("name", "custom"))
     mat["pbr_brush_mode"] = resolved_brush_mode
+    mat["supports_block_jitter"] = not is_clean_glass
+    mat["has_block_jitter"] = has_jitter_attr
 
     # Mode 1: Pre-composed PBR texture maps passed directly (albedo + roughness/metalness/orm)
     if "albedo" in bpaths and os.path.isfile(str(bpaths["albedo"])):
@@ -3169,7 +3819,8 @@ def apply_smart_material(
         t_alb.location = (-220, 260)
         t_alb.image = _load_blender_image(str(bpaths["albedo"]), colorspace="sRGB")
         links.new(tex_coord.outputs["UV"], t_alb.inputs["Vector"])
-        links.new(t_alb.outputs["Color"], bsdf.inputs["Base Color"])
+        final_col_sock = t_alb.outputs["Color"]
+        final_rough_sock = None
 
         if "orm" in bpaths and os.path.isfile(str(bpaths["orm"])):
             t_orm = nodes.new("ShaderNodeTexImage")
@@ -3179,7 +3830,7 @@ def apply_smart_material(
             sep = nodes.new("ShaderNodeSeparateColor")
             sep.location = (80, -20)
             links.new(t_orm.outputs["Color"], sep.inputs["Color"])
-            links.new(sep.outputs["Green"], bsdf.inputs["Roughness"])
+            final_rough_sock = sep.outputs["Green"]
             links.new(sep.outputs["Blue"], bsdf.inputs["Metallic"])
         else:
             if "roughness" in bpaths and os.path.isfile(str(bpaths["roughness"])):
@@ -3187,7 +3838,7 @@ def apply_smart_material(
                 t_r.location = (-220, 0)
                 t_r.image = _load_blender_image(str(bpaths["roughness"]), colorspace="Non-Color")
                 links.new(tex_coord.outputs["UV"], t_r.inputs["Vector"])
-                links.new(t_r.outputs["Color"], bsdf.inputs["Roughness"])
+                final_rough_sock = t_r.outputs["Color"]
             else:
                 bsdf.inputs["Roughness"].default_value = float(cfg["roughness"])
             if "metalness" in bpaths and os.path.isfile(str(bpaths["metalness"])):
@@ -3198,6 +3849,15 @@ def apply_smart_material(
                 links.new(t_m.outputs["Color"], bsdf.inputs["Metallic"])
             else:
                 bsdf.inputs["Metallic"].default_value = float(cfg["metallic"])
+
+        if not is_clean_glass:
+            _wire_block_jitter_nodes(
+                nodes, links, final_col_sock, final_rough_sock, bsdf, default_rough=float(cfg["roughness"])
+            )
+        else:
+            links.new(final_col_sock, bsdf.inputs["Base Color"])
+            if final_rough_sock is not None:
+                links.new(final_rough_sock, bsdf.inputs["Roughness"])
 
         if "normal" in bpaths and os.path.isfile(str(bpaths["normal"])):
             t_n = nodes.new("ShaderNodeTexImage")
@@ -3250,21 +3910,38 @@ def apply_smart_material(
             links.new(pebble_vor.outputs["Distance"], pebble_map.inputs["Value"])
             grain_fac_socket = pebble_map.outputs["Result"]
         elif gtype in ("mineral_speckle", "stone"):
-            # Matte volcanic/carved stone: fine isotropic noise blended with Voronoi mineral micro-speckles
+            # Domain-warped dressed stone (breaks horizontal striping) + angled chisel marks + Voronoi micro-pitting
+            if gtype == "stone":
+                warp_noise = nodes.new("ShaderNodeTexNoise")
+                warp_noise.location = (-840, -260)
+                warp_noise.inputs["Scale"].default_value = max(2.0, micro_scale * 0.14)
+                warp_noise.inputs["Detail"].default_value = 3.0
+                links.new(grain_vec_sock, warp_noise.inputs["Vector"])
+
+                warp_vec = nodes.new("ShaderNodeMix")
+                warp_vec.data_type = "VECTOR"
+                warp_vec.location = (-720, -260)
+                warp_vec.inputs["Factor"].default_value = 0.18
+                links.new(grain_vec_sock, warp_vec.inputs["A"])
+                links.new(warp_noise.outputs["Color"], warp_vec.inputs["B"])
+                stone_vec_sock = warp_vec.outputs["Result"]
+            else:
+                stone_vec_sock = grain_vec_sock
+
             stone_noise = nodes.new("ShaderNodeTexNoise")
-            stone_noise.location = (-620, -220)
+            stone_noise.location = (-600, -200)
             stone_noise.inputs["Scale"].default_value = micro_scale
             stone_noise.inputs["Detail"].default_value = 8.0
             stone_noise.inputs["Roughness"].default_value = 0.65
-            links.new(grain_vec_sock, stone_noise.inputs["Vector"])
+            links.new(stone_vec_sock, stone_noise.inputs["Vector"])
 
             speck_vor = nodes.new("ShaderNodeTexVoronoi")
-            speck_vor.location = (-620, -380)
+            speck_vor.location = (-600, -380)
             speck_vor.feature = "F1"
             speck_vor.inputs["Scale"].default_value = micro_scale * 1.4
             if "Randomness" in speck_vor.inputs:
                 speck_vor.inputs["Randomness"].default_value = 0.95
-            links.new(grain_vec_sock, speck_vor.inputs["Vector"])
+            links.new(stone_vec_sock, speck_vor.inputs["Vector"])
 
             mix_stone = nodes.new("ShaderNodeMix")
             mix_stone.data_type = "FLOAT"
@@ -3273,6 +3950,125 @@ def apply_smart_material(
             links.new(stone_noise.outputs["Fac"], mix_stone.inputs["A"])
             links.new(speck_vor.outputs["Distance"], mix_stone.inputs["B"])
             grain_fac_socket = mix_stone.outputs["Result"]
+        elif gtype == "cast_iron":
+            # Orange-peel foundry casting noise + porous Voronoi micro-pitting
+            cast_noise = nodes.new("ShaderNodeTexNoise")
+            cast_noise.location = (-620, -200)
+            cast_noise.inputs["Scale"].default_value = micro_scale * 1.15
+            cast_noise.inputs["Detail"].default_value = 10.0
+            cast_noise.inputs["Roughness"].default_value = 0.70
+            links.new(grain_vec_sock, cast_noise.inputs["Vector"])
+
+            pit_vor = nodes.new("ShaderNodeTexVoronoi")
+            pit_vor.location = (-620, -380)
+            pit_vor.feature = "F1"
+            pit_vor.inputs["Scale"].default_value = micro_scale * 1.65
+            if "Randomness" in pit_vor.inputs:
+                pit_vor.inputs["Randomness"].default_value = 0.95
+            links.new(grain_vec_sock, pit_vor.inputs["Vector"])
+
+            mix_cast = nodes.new("ShaderNodeMix")
+            mix_cast.data_type = "FLOAT"
+            mix_cast.location = (-400, -280)
+            mix_cast.inputs["Factor"].default_value = 0.30
+            links.new(cast_noise.outputs["Fac"], mix_cast.inputs["A"])
+            links.new(pit_vor.outputs["Distance"], mix_cast.inputs["B"])
+            grain_fac_socket = mix_cast.outputs["Result"]
+        elif gtype == "lacquer_flake":
+            # Smooth hand-rubbed lacquer flow + subtle metallic micro-flake sparkle
+            flow_noise = nodes.new("ShaderNodeTexNoise")
+            flow_noise.location = (-620, -200)
+            flow_noise.inputs["Scale"].default_value = max(4.0, micro_scale * 0.25)
+            flow_noise.inputs["Detail"].default_value = 4.0
+            links.new(grain_vec_sock, flow_noise.inputs["Vector"])
+
+            flake_vor = nodes.new("ShaderNodeTexVoronoi")
+            flake_vor.location = (-620, -380)
+            flake_vor.feature = "F1"
+            flake_vor.inputs["Scale"].default_value = micro_scale * 2.2
+            if "Randomness" in flake_vor.inputs:
+                flake_vor.inputs["Randomness"].default_value = 0.96
+            links.new(grain_vec_sock, flake_vor.inputs["Vector"])
+
+            flake_peak = nodes.new("ShaderNodeMapRange")
+            flake_peak.location = (-480, -380)
+            flake_peak.clamp = True
+            flake_peak.inputs["From Min"].default_value = 0.22
+            flake_peak.inputs["From Max"].default_value = 0.04
+            links.new(flake_vor.outputs["Distance"], flake_peak.inputs["Value"])
+
+            mix_lac = nodes.new("ShaderNodeMix")
+            mix_lac.data_type = "FLOAT"
+            mix_lac.location = (-340, -280)
+            mix_lac.inputs["Factor"].default_value = 0.26
+            links.new(flow_noise.outputs["Fac"], mix_lac.inputs["A"])
+            links.new(flake_peak.outputs["Result"], mix_lac.inputs["B"])
+            grain_fac_socket = mix_lac.outputs["Result"]
+        elif gtype == "pine_bark":
+            # Deep vertical fissured exfoliating pine bark plates
+            bark_warp = nodes.new("ShaderNodeTexNoise")
+            bark_warp.location = (-840, -260)
+            bark_warp.inputs["Scale"].default_value = max(2.0, micro_scale * 0.16)
+            bark_warp.inputs["Detail"].default_value = 4.0
+            links.new(grain_vec_sock, bark_warp.inputs["Vector"])
+
+            bark_vec = nodes.new("ShaderNodeMix")
+            bark_vec.data_type = "VECTOR"
+            bark_vec.location = (-720, -260)
+            bark_vec.inputs["Factor"].default_value = 0.14
+            links.new(grain_vec_sock, bark_vec.inputs["A"])
+            links.new(bark_warp.outputs["Color"], bark_vec.inputs["B"])
+
+            bark_vor = nodes.new("ShaderNodeTexVoronoi")
+            bark_vor.location = (-560, -200)
+            bark_vor.feature = "DISTANCE_TO_EDGE"
+            bark_vor.inputs["Scale"].default_value = micro_scale * 0.72
+            links.new(bark_vec.outputs["Result"], bark_vor.inputs["Vector"])
+
+            bark_fib = nodes.new("ShaderNodeTexNoise")
+            bark_fib.location = (-560, -380)
+            bark_fib.inputs["Scale"].default_value = micro_scale * 1.4
+            bark_fib.inputs["Detail"].default_value = 8.0
+            bark_fib.inputs["Roughness"].default_value = 0.72
+            links.new(bark_vec.outputs["Result"], bark_fib.inputs["Vector"])
+
+            mix_bark = nodes.new("ShaderNodeMix")
+            mix_bark.data_type = "FLOAT"
+            mix_bark.location = (-380, -280)
+            mix_bark.inputs["Factor"].default_value = 0.35
+            links.new(bark_vor.outputs["Distance"], mix_bark.inputs["A"])
+            links.new(bark_fib.outputs["Fac"], mix_bark.inputs["B"])
+            grain_fac_socket = mix_bark.outputs["Result"]
+        elif gtype == "silk_twill":
+            # High-frequency diagonal silk twill cord texture for samurai odoshi lacing
+            twill_rot = nodes.new("ShaderNodeMapping")
+            twill_rot.location = (-780, -260)
+            twill_rot.inputs["Rotation"].default_value = (0.0, 0.0, math.radians(45.0))
+            links.new(grain_vec_sock, twill_rot.inputs["Vector"])
+
+            twill_main = nodes.new("ShaderNodeTexWave")
+            twill_main.location = (-600, -180)
+            twill_main.wave_type = "BANDS"
+            twill_main.bands_direction = "X"
+            twill_main.inputs["Scale"].default_value = micro_scale * 0.85
+            twill_main.inputs["Distortion"].default_value = 0.25
+            links.new(twill_rot.outputs["Vector"], twill_main.inputs["Vector"])
+
+            twill_cross = nodes.new("ShaderNodeTexWave")
+            twill_cross.location = (-600, -360)
+            twill_cross.wave_type = "BANDS"
+            twill_cross.bands_direction = "Y"
+            twill_cross.inputs["Scale"].default_value = micro_scale * 0.45
+            twill_cross.inputs["Distortion"].default_value = 0.20
+            links.new(twill_rot.outputs["Vector"], twill_cross.inputs["Vector"])
+
+            mix_twill = nodes.new("ShaderNodeMix")
+            mix_twill.data_type = "FLOAT"
+            mix_twill.location = (-400, -260)
+            mix_twill.inputs["Factor"].default_value = 0.32
+            links.new(twill_main.outputs["Fac"], mix_twill.inputs["A"])
+            links.new(twill_cross.outputs["Fac"], mix_twill.inputs["B"])
+            grain_fac_socket = mix_twill.outputs["Result"]
         elif gtype == "weave":
             # Crisp woven canvas cross-hatch: orthogonal X/Y wave threads blended with fine yarn slub noise
             warp_wave = nodes.new("ShaderNodeTexWave")
@@ -3543,7 +4339,7 @@ def apply_smart_material(
         mix_grime_col.inputs["B"].default_value = grime_col
         links.new(grime_mask_socket, mix_grime_col.inputs["Factor"])
         links.new(mix_wear_col.outputs["Result"], mix_grime_col.inputs["A"])
-        links.new(mix_grime_col.outputs["Result"], bsdf.inputs["Base Color"])
+        final_col_sock = mix_grime_col.outputs["Result"]
 
         # -- E. Roughness Chain (Base +/- variation -> [Primer ->] Wear -> Grime) --
         r_base = float(cfg["roughness"])
@@ -3581,7 +4377,15 @@ def apply_smart_material(
         mix_grime_r.inputs["B"].default_value = float(cfg["grime_roughness"])
         links.new(grime_mask_socket, mix_grime_r.inputs["Factor"])
         links.new(mix_wear_r.outputs["Result"], mix_grime_r.inputs["A"])
-        links.new(mix_grime_r.outputs["Result"], bsdf.inputs["Roughness"])
+        final_rough_sock = mix_grime_r.outputs["Result"]
+
+        if not is_clean_glass:
+            _wire_block_jitter_nodes(
+                nodes, links, final_col_sock, final_rough_sock, bsdf, default_rough=r_base
+            )
+        else:
+            links.new(final_col_sock, bsdf.inputs["Base Color"])
+            links.new(final_rough_sock, bsdf.inputs["Roughness"])
 
         # -- F. Metallic Chain (Base -> [Primer ->] Wear -> Grime) --
         if has_primer:
@@ -3634,6 +4438,14 @@ def apply_smart_material(
 
         links.new(bump.outputs["Normal"], bsdf.inputs["Normal"])
 
+    # Low-IOR AR crystal upgrade: cyan/violet grazing rim + LightPath(Is Shadow Ray) transparent bypass
+    if is_ar_crystal:
+        _wire_ar_crystal_output(nodes, links, bsdf, out)
+
     # Assign material to target object(s)
     _assign_material_to_objs(obj, mat)
     return mat
+
+
+# Public v4 alias requested by Parallax 3D v7.0 smart PBR contracts
+apply_smart_pbr_material = apply_smart_material
