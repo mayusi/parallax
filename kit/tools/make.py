@@ -927,9 +927,14 @@ def infer_local_maquette_spec(name, obj_desc, sizes=None):
     }
 
 
+LOCAL_PBR_DEFAULT_WEAR = 0.28
+LOCAL_PBR_DEFAULT_GRIME = 0.22
+
+
 def _local_blender_driver_script():
     """Return a self-contained Blender 5.2 Tier 0-1 CPU script that builds, details, textures,
-    exports (.blend + .glb), and audits (`topo_audit` + `craft_audit`) an offline `kit make` asset.
+    exports (.blend + .glb), enforces metric UVs, audits (`topo_audit` + Craft Audit v2), and
+    optionally emits a 5-pass `diagnostic_strip.png` for an offline `kit make` asset.
     """
     return r'''
 import json
@@ -948,6 +953,9 @@ SPEC_PATH = args[1]
 OUT_DIR = args[2]
 NAME = args[3]
 TIER = args[4]
+EMIT_DIAG = len(args) > 5 and str(args[5]).strip() in ("1", "true", "True", "yes")
+DEFAULT_WEAR = 0.28
+DEFAULT_GRIME = 0.22
 
 for _p in (os.path.join(REPO, "kit", "blender"), os.path.join(REPO, "kit", "gen")):
     if _p not in sys.path:
@@ -959,6 +967,7 @@ import pbr_smart_materials as PSM
 import rbx_detail_craft as DC
 import rbx_lookdev as LD
 import topo_audit as TA
+import uv_autoseam as UA
 
 os.makedirs(OUT_DIR, exist_ok=True)
 with open(SPEC_PATH, encoding="utf-8") as fh:
@@ -1126,7 +1135,7 @@ def _build_pressure_gauge_assembly(spec_d):
         (r - 2.6, -y_front - 1.6),
     ]
     drum = _make_lathe_quad_solid("Gauge_Brass_Drum", drum_prof, n_seg=32, axis="-Y", center_mm=(0.0, 0.0, cz), closed_loop=False)
-    PSM.apply_smart_material(drum, spec_d.get("primary_material", "hammered_brass"), wear=0.48, grime=0.40, name="Gauge_HammeredBrass")
+    PSM.apply_smart_material(drum, spec_d.get("primary_material", "hammered_brass"), wear=DEFAULT_WEAR, grime=DEFAULT_GRIME, name="Gauge_HammeredBrass")
     parts.append(drum)
 
     # 2. Stepped Front Bezel Ring (with crisp 0.7mm shadow gap + chamfered outer/inner rims!)
@@ -1147,7 +1156,7 @@ def _build_pressure_gauge_assembly(spec_d):
         (r_bz_in, y_bz0 + 1.0),
     ]
     bezel = _make_lathe_quad_solid("Gauge_Bezel_Ring", bezel_prof, n_seg=32, axis="-Y", center_mm=(0.0, 0.0, cz), closed_loop=True)
-    PSM.apply_smart_material(bezel, "hammered_brass", wear=0.58, grime=0.32, name="Gauge_BezelBrass")
+    PSM.apply_smart_material(bezel, "hammered_brass", wear=DEFAULT_WEAR, grime=DEFAULT_GRIME, name="Gauge_BezelBrass")
     parts.append(bezel)
 
     # 3. Graduated Pressure Dial Plate with planar front UVs + crisp `stamp_technical_decal` dial texture!
@@ -1197,14 +1206,14 @@ def _build_pressure_gauge_assembly(spec_d):
         "roughness_variation": 0.09,
         "albedo_variation": 0.06,
     }
-    dial_maps = PSM.compose_smart_pbr_maps(dial_preset, {"ao": ao_t, "curvature": curv_t}, wear=0.32, grime=0.36, seed=17)
+    dial_maps = PSM.compose_smart_pbr_maps(dial_preset, {"ao": ao_t, "curvature": curv_t}, wear=DEFAULT_WEAR, grime=DEFAULT_GRIME, seed=17)
     dial_maps = PSM.stamp_technical_decal(
         dial_maps,
         kind="scale_ring",
         uv_box=(0.06, 0.06, 0.94, 0.94),
         color=(0.09, 0.08, 0.07),
         opacity=0.96,
-        wear_chipping=0.25,
+        wear_chipping=0.20,
         engrave_depth=-0.12,
         opts={"circular": True, "major_ticks": 12, "minor_per_major": 4, "arc_deg": 270.0, "start_deg": 135.0},
     )
@@ -1215,7 +1224,7 @@ def _build_pressure_gauge_assembly(spec_d):
         text=str(spec_d.get("dial_label", "BAR / PSI")),
         color=(0.14, 0.12, 0.10),
         opacity=0.94,
-        wear_chipping=0.22,
+        wear_chipping=0.18,
         engrave_depth=-0.08,
     )
     dial_maps = PSM.stamp_technical_decal(
@@ -1225,10 +1234,10 @@ def _build_pressure_gauge_assembly(spec_d):
         text=str(spec_d.get("serial_code", "PG-160")),
         color=(0.68, 0.16, 0.12),
         opacity=0.92,
-        wear_chipping=0.25,
+        wear_chipping=0.20,
     )
     saved_dial = PSM.save_smart_pbr_set(dial_maps, pbr_dir, f"{NAME}_dial", engine="roblox")
-    PSM.apply_smart_material(dial, dial_preset, baked_paths=saved_dial["files"], wear=0.32, grime=0.36, name="Gauge_EnamelDial")
+    PSM.apply_smart_material(dial, dial_preset, baked_paths=saved_dial["files"], wear=DEFAULT_WEAR, grime=DEFAULT_GRIME, name="Gauge_EnamelDial")
     parts.append(dial)
 
     # 4. Precision Blued-Steel Indicator Needle + Brass Pivot Cap (seated cleanly in front of dial!)
@@ -1250,7 +1259,7 @@ def _build_pressure_gauge_assembly(spec_d):
     bm_n.to_mesh(needle.data)
     bm_n.free()
     needle.data.update()
-    PSM.apply_smart_material(needle, "anodized_gunmetal", wear=0.35, grime=0.2, name="Gauge_PointerSteel")
+    PSM.apply_smart_material(needle, "anodized_gunmetal", wear=DEFAULT_WEAR, grime=DEFAULT_GRIME, name="Gauge_PointerSteel")
     parts.append(needle)
 
     pivot_cap = _make_lathe_quad_solid(
@@ -1261,7 +1270,7 @@ def _build_pressure_gauge_assembly(spec_d):
         center_mm=(0.0, 0.0, cz),
         closed_loop=False,
     )
-    PSM.apply_smart_material(pivot_cap, "hammered_brass", wear=0.5, grime=0.2, name="Gauge_PivotBrass")
+    PSM.apply_smart_material(pivot_cap, "hammered_brass", wear=DEFAULT_WEAR, grime=DEFAULT_GRIME, name="Gauge_PivotBrass")
     parts.append(pivot_cap)
 
     # 5. Protective Beveled Optical Glass Lens (seated inside bezel with 0.6mm clearance ahead of pivot!)
@@ -1274,7 +1283,7 @@ def _build_pressure_gauge_assembly(spec_d):
         center_mm=(0.0, 0.0, cz),
         closed_loop=False,
     )
-    PSM.apply_smart_material(glass, "optical_glass", wear=0.18, grime=0.15, name="Gauge_OpticalGlass")
+    PSM.apply_smart_material(glass, "optical_glass", wear=0.14, grime=0.12, name="Gauge_OpticalGlass")
     parts.append(glass)
 
     # 6. Bottom Machined Mating Collar + Elastomer Gasket + Hex NPT Brass Stem Fitting (seated cleanly at bottom of drum!)
@@ -1293,7 +1302,7 @@ def _build_pressure_gauge_assembly(spec_d):
     )
     for hw in collar_res["objects"]:
         if "Gasket" not in hw.name:
-            PSM.apply_smart_material(hw, "brushed_titanium", wear=0.40, grime=0.32, name="Gauge_CollarMetal")
+            PSM.apply_smart_material(hw, "brushed_titanium", wear=DEFAULT_WEAR, grime=DEFAULT_GRIME, name="Gauge_CollarMetal")
         parts.append(hw)
 
     # Machined Hex Nut Boss (chamfered 12-seg hex nut with balanced axial ring) + Lower NPT Threaded Pipe Stem
@@ -1308,7 +1317,7 @@ def _build_pressure_gauge_assembly(spec_d):
         center_mm=(0.0, 0.0, 0.0),
         closed_loop=False,
     )
-    PSM.apply_smart_material(hex_nut, "hammered_brass", wear=0.55, grime=0.38, name="Gauge_HexBrass")
+    PSM.apply_smart_material(hex_nut, "hammered_brass", wear=DEFAULT_WEAR, grime=DEFAULT_GRIME, name="Gauge_HexBrass")
     parts.append(hex_nut)
 
     stem_z_top = hex_z_bot - 0.5
@@ -1325,7 +1334,7 @@ def _build_pressure_gauge_assembly(spec_d):
         stem_prof.extend([(9.5, za), (10.7, zb), (10.7, zc), (9.5, zd)])
     stem_prof.extend([(9.8, stem_z_top - 1.0), (8.8, stem_z_top)])
     stem = _make_lathe_quad_solid("Gauge_Threaded_Stem", stem_prof, n_seg=24, axis="Z", center_mm=(0.0, 0.0, 0.0), closed_loop=False)
-    PSM.apply_smart_material(stem, "hammered_brass", wear=0.45, grime=0.45, name="Gauge_StemBrass")
+    PSM.apply_smart_material(stem, "hammered_brass", wear=DEFAULT_WEAR, grime=DEFAULT_GRIME, name="Gauge_StemBrass")
     parts.append(stem)
 
     # 7. Top Machined Pressure-Relief Bleed Valve + Rubber Seal Collar (seated at top of drum!)
@@ -1344,7 +1353,7 @@ def _build_pressure_gauge_assembly(spec_d):
     )
     for hw in vent_collar["objects"]:
         if "Gasket" not in hw.name:
-            PSM.apply_smart_material(hw, "anodized_gunmetal", wear=0.42, grime=0.35, name="Gauge_VentMetal")
+            PSM.apply_smart_material(hw, "anodized_gunmetal", wear=DEFAULT_WEAR, grime=DEFAULT_GRIME, name="Gauge_VentMetal")
         parts.append(hw)
 
     vent_cap = _make_lathe_quad_solid(
@@ -1355,7 +1364,7 @@ def _build_pressure_gauge_assembly(spec_d):
         center_mm=(0.0, 0.0, 0.0),
         closed_loop=False,
     )
-    PSM.apply_smart_material(vent_cap, "anodized_gunmetal", wear=0.5, grime=0.3, name="Gauge_VentCapMetal")
+    PSM.apply_smart_material(vent_cap, "anodized_gunmetal", wear=DEFAULT_WEAR, grime=DEFAULT_GRIME, name="Gauge_VentCapMetal")
     parts.append(vent_cap)
 
     # 8. Rear Wall-Mount Flange Ring (chamfered outer & inner rims, 0 razor edges!) + 3 Mount Screws!
@@ -1370,7 +1379,7 @@ def _build_pressure_gauge_assembly(spec_d):
         center_mm=(0.0, 0.0, cz),
         closed_loop=True,
     )
-    PSM.apply_smart_material(flange_ring, "forged_steel", wear=0.44, grime=0.42, name="Gauge_MountSteel")
+    PSM.apply_smart_material(flange_ring, "forged_steel", wear=DEFAULT_WEAR, grime=DEFAULT_GRIME, name="Gauge_MountSteel")
     parts.append(flange_ring)
 
     # 3 recessed counterbored socket mount screws around rear mounting flange
@@ -1388,7 +1397,7 @@ def _build_pressure_gauge_assembly(spec_d):
             center_mm=(bx, 0.0, bz),
             closed_loop=False,
         )
-        PSM.apply_smart_material(screw, "brushed_titanium", wear=0.45, grime=0.35, name="Gauge_ScrewMetal")
+        PSM.apply_smart_material(screw, "brushed_titanium", wear=DEFAULT_WEAR, grime=DEFAULT_GRIME, name="Gauge_ScrewMetal")
         parts.append(screw)
 
     return parts, saved_dial["files"]
@@ -1405,18 +1414,26 @@ else:
         collection=col,
         seat_parts=True,
         add_collars=True,
-        smart_materials=True,
+        smart_materials=False,
     )
     mesh_objs = list(built["objects"])
+    mat_cache = {}
+    for o in mesh_objs:
+        if "Gasket" in o.name and len(o.data.materials) > 0:
+            continue
+        mat_tag = o.get("maquette_material", "default")
+        MQ._assign_smart_material_to_part(o, mat_tag, mat_cache=mat_cache, wear=DEFAULT_WEAR, grime=DEFAULT_GRIME)
     pbr_files = {}
 
 bpy.context.view_layer.update()
 
-# Guarantee 100% UV sharp/seam sync on every part (including tapered needle & mating hardware)
+# Guarantee 100% UV sharp/seam sync AND distortion-free metric UV scale on every generated part
 for o in mesh_objs:
     MQ.enforce_sharp_seams(o, sharp_deg=30.0, weighted_normal=True)
+    if o.name != "Gauge_Dial_Plate":
+        UA.enforce_metric_uv_scale(o, texels_per_m=1024.0, unit_scale="meters")
 
-# Run per-part topo_audit + composite craft_audit
+# Run per-part topo_audit + composite Craft Audit v2
 per_part_topo = {}
 total_tris = 0
 total_ngons = 0
@@ -1452,6 +1469,24 @@ topo_summary = {
 }
 
 craft_res = CA.audit_asset_craft(mesh_objs, unit_scale="meters", profile="hardsurface")
+diag_summary = {}
+for dk in ("uv_distortion", "trim_grounding", "detail_rest_balance", "wear_restraint"):
+    dv = (craft_res.get("diagnostics") or {}).get(dk)
+    if isinstance(dv, dict):
+        diag_summary[dk] = dv
+
+diag_strip_path = None
+if EMIT_DIAG:
+    import visual_critic as VC
+
+    diag_strip_path = os.path.join(OUT_DIR, "diagnostic_strip.png")
+    VC.render_diagnostic_strip(
+        mesh_objs,
+        out_path=diag_strip_path,
+        res=384,
+        samples=16,
+        title=f"{NAME} ({TIER})",
+    )
 
 # Dress scene with Marmoset-grade AgX HDRI studio lookdev rig before saving .blend
 lo, hi = MQ._scene_bounds(mesh_objs)
@@ -1494,12 +1529,16 @@ print(
             "glb_path": glb_path,
             "topo_audit_path": topo_json_path,
             "craft_audit_path": craft_json_path,
+            "diagnostic_strip_path": diag_strip_path,
+            "pbr_defaults": {"wear": DEFAULT_WEAR, "grime": DEFAULT_GRIME},
+            "uv_metric_enforced": True,
             "pbr_files": pbr_files,
             "topo_audit": {k: v for k, v in topo_summary.items() if k != "parts"},
             "craft_audit": {
                 "craft_score": craft_res["craft_score"],
                 "grade": craft_res["grade"],
                 "pillars": {k: v["score"] for k, v in craft_res["pillars"].items()},
+                "diagnostics": diag_summary,
                 "anti_ai_tells": craft_res["anti_ai_tells"],
             },
         }
@@ -1508,12 +1547,14 @@ print(
 '''
 
 
-def build_local_make_asset(name, obj_desc, out_dir, tier="prop", sizes=None, timeout=180):
+def build_local_make_asset(name, obj_desc, out_dir, tier="prop", sizes=None, timeout=180, emit_diagnostic=False):
     """Tier 0-1 CPU offline asset builder for `kit make` (zero GPU/cloud dependencies).
 
     Infers a multi-part parametric spec from `obj_desc`, builds & details it inside Blender 5.2
-    with `rbx_detail_craft` + `pbr_smart_materials` v2 + `maquette.py`, exports `.blend` + `.glb`,
-    and runs both `topo_audit` and `craft_audit` into JSON verdicts.
+    with `rbx_detail_craft` + `pbr_smart_materials` v3 (`wear=0.28, grime=0.22`) + `uv_autoseam`
+    metric UV scale lock + `maquette.py`, exports `.blend` + `.glb`, runs `topo_audit` and
+    Craft Audit v2 (`uv_distortion`, `trim_grounding`, `detail_rest_balance`) into JSON verdicts,
+    and optionally emits a 5-pass `diagnostic_strip.png` when `emit_diagnostic=True`.
     """
     os.makedirs(out_dir, exist_ok=True)
     spec = infer_local_maquette_spec(name, obj_desc, sizes=sizes)
@@ -1537,7 +1578,22 @@ def build_local_make_asset(name, obj_desc, out_dir, tier="prop", sizes=None, tim
         fh.write(_local_blender_driver_script())
 
     proc = subprocess.run(
-        [exe, "-b", "--factory-startup", "--python-exit-code", "2", "-P", driver_path, "--", REPO, spec_path, out_dir, name, tier],
+        [
+            exe,
+            "-b",
+            "--factory-startup",
+            "--python-exit-code",
+            "2",
+            "-P",
+            driver_path,
+            "--",
+            REPO,
+            spec_path,
+            out_dir,
+            name,
+            tier,
+            "1" if emit_diagnostic else "0",
+        ],
         cwd=REPO,
         capture_output=True,
         text=True,
@@ -1562,7 +1618,7 @@ def build_local_make_asset(name, obj_desc, out_dir, tier="prop", sizes=None, tim
 
 
 def _run_craft_audit_on_blend(blend_path, out_json, unit_scale="studs", timeout=120):
-    """Run real `craft_audit.audit_asset_craft` inside Blender on a built `.blend` file."""
+    """Run real Craft Audit v2 (`craft_audit.audit_asset_craft`) inside Blender on a built `.blend` file."""
     exe = blender()
     if not exe or not os.path.isfile(exe) or not os.path.isfile(blend_path):
         return False, {"reason": "Blender or .blend file missing"}
@@ -1574,7 +1630,8 @@ def _run_craft_audit_on_blend(blend_path, out_json, unit_scale="studs", timeout=
         "objs = [o for o in bpy.context.scene.objects if o.type == 'MESH' and not o.get('rbx_lookdev_rig') and len(o.data.polygons) > 0]\n"
         f"res = CA.audit_asset_craft(objs, unit_scale={unit_scale!r}, profile='hardsurface')\n"
         f"with open({os.path.abspath(out_json)!r}, 'w', encoding='utf-8') as fh: json.dump(res, fh, indent=2)\n"
-        "print('CRAFT_AUDIT_RES ' + json.dumps({'craft_score': res['craft_score'], 'grade': res['grade'], 'tells': len(res['anti_ai_tells'])}))\n"
+        "diags = {k: res['diagnostics'][k] for k in ('uv_distortion', 'trim_grounding', 'detail_rest_balance', 'wear_restraint') if k in (res.get('diagnostics') or {})}\n"
+        "print('CRAFT_AUDIT_RES ' + json.dumps({'craft_score': res['craft_score'], 'grade': res['grade'], 'tells': len(res['anti_ai_tells']), 'diagnostics': diags}))\n"
     )
     try:
         proc = subprocess.run([exe, "-b", "--factory-startup", "--python-expr", code],
@@ -1585,6 +1642,40 @@ def _run_craft_audit_on_blend(blend_path, out_json, unit_scale="studs", timeout=
     if proc.returncode == 0 and line is not None:
         return True, json.loads(line[len("CRAFT_AUDIT_RES "):])
     return False, {"reason": f"craft_audit failed (rc={proc.returncode})"}
+
+
+def _run_visual_critic_on_blend(blend_path, out_png, res=384, samples=16, title="", timeout=300):
+    """Run `visual_critic.render_diagnostic_strip` inside Blender on a built `.blend` file."""
+    exe = blender()
+    if not exe or not os.path.isfile(exe) or not os.path.isfile(blend_path):
+        return False, {"reason": "Blender or .blend file missing"}
+    code = (
+        "import json, os, sys, bpy\n"
+        f"sys.path.insert(0, {os.path.join(REPO, 'kit', 'blender')!r})\n"
+        "import visual_critic as VC\n"
+        f"bpy.ops.wm.open_mainfile(filepath={os.path.abspath(blend_path)!r})\n"
+        "objs = [o for o in bpy.context.scene.objects if o.type == 'MESH' and not o.get('rbx_lookdev_rig') and len(o.data.polygons) > 0]\n"
+        "hidden = []\n"
+        "for o in bpy.context.scene.objects:\n"
+        "    if o.get('rbx_lookdev_rig'):\n"
+        "        hidden.append((o, bool(o.hide_render)))\n"
+        "        o.hide_render = True\n"
+        "try:\n"
+        f"    out = VC.render_diagnostic_strip(objs, out_path={os.path.abspath(out_png)!r}, res={int(res)}, samples={int(samples)}, title={title!r})\n"
+        "finally:\n"
+        "    for o, prev in hidden:\n"
+        "        o.hide_render = prev\n"
+        "print('VISUAL_CRITIC_RES ' + json.dumps(out))\n"
+    )
+    try:
+        proc = subprocess.run([exe, "-b", "--factory-startup", "--python-expr", code],
+                              capture_output=True, text=True, timeout=timeout, encoding="utf-8", errors="replace")
+    except Exception as exc:  # noqa: BLE001
+        return False, {"reason": str(exc)}
+    line = next((ln for ln in reversed((proc.stdout or "").splitlines()) if ln.startswith("VISUAL_CRITIC_RES ")), None)
+    if proc.returncode == 0 and line is not None and os.path.isfile(out_png):
+        return True, json.loads(line[len("VISUAL_CRITIC_RES "):])
+    return False, {"reason": f"visual_critic failed (rc={proc.returncode})"}
 
 
 def stage_candidates(r):
@@ -1671,7 +1762,14 @@ def stage_candidates(r):
     #     synthesize a real multi-part, craft-audited local asset via `build_local_make_asset(...)`!
     if not cands and r.fits(30):
         local_out = os.path.join(r.dir, "local_cpu")
-        loc_res = build_local_make_asset(r.name, r.obj, local_out, tier=r.tier, sizes=r.facts.get("sizes"))
+        loc_res = build_local_make_asset(
+            r.name,
+            r.obj,
+            local_out,
+            tier=r.tier,
+            sizes=r.facts.get("sizes"),
+            emit_diagnostic=bool(getattr(r, "emit_diagnostic", False)),
+        )
         if loc_res.get("ok") and loc_res.get("glb_path") and os.path.isfile(loc_res["glb_path"]):
             cands["local_cpu_maquette"] = loc_res["glb_path"]
             r.facts["local_asset"] = loc_res
@@ -2225,18 +2323,21 @@ def stage_surface_v4(r):
         pbr_files = local_asset.get("pbr_files") or {}
         v4_surf["uv_autoseam"] = {
             "enabled": True,
-            "mode": "local_cpu_synced",
+            "mode": "local_cpu_metric_synced",
             "sharp_seam_sync": topo.get("min_sharp_seam_sync", 1.0),
+            "metric_uv_enforced": bool(local_asset.get("uv_metric_enforced", True)),
         }
         r.mod("surface", "uv_autoseam", True,
-              note=f"UV sharp/seam sync verified ({topo.get('min_sharp_seam_sync', 1.0)*100:.0f}%)")
+              note=f"UV sharp/seam sync ({topo.get('min_sharp_seam_sync', 1.0)*100:.0f}%) + metric UV scale lock")
+        pbr_defs = local_asset.get("pbr_defaults") or {"wear": LOCAL_PBR_DEFAULT_WEAR, "grime": LOCAL_PBR_DEFAULT_GRIME}
         v4_surf["bake_cage_v2"] = {
             "enabled": True,
-            "mode": "pbr_smart_materials_v2",
+            "mode": "pbr_smart_materials_v3",
+            "pbr_defaults": pbr_defs,
             "maps_written": sorted(pbr_files.keys()),
         }
         r.mod("surface", "bake_cage_v2", True,
-              note=f"pbr_smart_materials v2 live/baked maps ({len(pbr_files)} textures written)")
+              note=f"pbr_smart_materials v3 (wear={pbr_defs.get('wear')}, grime={pbr_defs.get('grime')}; {len(pbr_files)} maps)")
         return
     if v4_module_available("uv_autoseam") and r.fits(20):
         v4_surf["uv_autoseam"] = {"enabled": True, "sharp_angle_deg": 35.0, "max_stretch": 0.05}
@@ -2677,8 +2778,9 @@ def winner_size(r):
         return None
 
 
-def stage_look_v4(r, built):
-    """Track v4 post-build topology audit, anti-AI craft audit, LOD chain, collision hulls, lit PBR parity, and multi-engine export."""
+def stage_look_v4(r, built, emit_diagnostic=False):
+    """Track v4/v5 post-build topology audit, Craft Audit v2 (with diagnostics), optional 5-pass
+    diagnostic strip, LOD chain, collision hulls, lit PBR parity, and multi-engine export."""
     v4_look = r.facts.setdefault("v4_look", {})
     local_asset = r.facts.get("local_asset") or {}
     blend_path = os.path.join(REPO, "build", "models", f"{r.name}.blend")
@@ -2688,6 +2790,7 @@ def stage_look_v4(r, built):
         using_local_blend = True
     has_blend = bool((built or using_local_blend) and os.path.isfile(blend_path))
     engine = getattr(r, "engine", None)
+    want_diag = bool(emit_diagnostic or getattr(r, "emit_diagnostic", False))
 
     if not has_blend:
         reason = "no built .blend artifact available"
@@ -2716,24 +2819,64 @@ def stage_look_v4(r, built):
     else:
         r.mod("look", "topo_audit", False, "topo_audit unavailable or out of budget")
 
-    # 1b. Real Anti-AI Visual Craft Gate (`craft_audit`)
+    # 1b. Real Anti-AI Visual Craft Gate v2 (`craft_audit` with UV/trim/rest diagnostics)
+    craft_json = os.path.join(r.dir, "craft_audit.json")
     if using_local_blend and local_asset.get("craft_audit"):
         ca = local_asset["craft_audit"]
+        src_craft = local_asset.get("craft_audit_path")
+        diags = ca.get("diagnostics") or {}
+        if src_craft and os.path.isfile(src_craft):
+            if os.path.abspath(src_craft) != os.path.abspath(craft_json):
+                shutil.copy(src_craft, craft_json)
+            if not diags:
+                try:
+                    with open(src_craft, encoding="utf-8") as fh:
+                        full_ca = json.load(fh)
+                    diags = full_ca.get("diagnostics") or {}
+                except (OSError, ValueError):
+                    diags = {}
+        else:
+            with open(craft_json, "w", encoding="utf-8") as fh:
+                json.dump(ca, fh, indent=2)
         ok_c = float(ca.get("craft_score", 0.0)) >= 75.0
-        v4_look["craft_audit"] = {"ok": ok_c, "score": ca.get("craft_score"), "grade": ca.get("grade"),
-                                  "json": local_asset.get("craft_audit_path")}
+        v4_look["craft_audit"] = {
+            "ok": ok_c,
+            "score": ca.get("craft_score"),
+            "craft_score": ca.get("craft_score"),
+            "grade": ca.get("grade"),
+            "diagnostics": diags,
+            "json": craft_json,
+        }
+        uv_s = (diags.get("uv_distortion") or {}).get("score")
+        uv_txt = f", uv={uv_s}" if uv_s is not None else ""
         r.mod("look", "craft_audit", ok_c,
               "" if ok_c else f"craft_audit below target ({ca.get('grade')} {ca.get('craft_score')})",
-              note=f"craft_audit {ca.get('grade')} ({ca.get('craft_score')}/100)")
+              note=f"craft_audit {ca.get('grade')} ({ca.get('craft_score')}/100{uv_txt})")
     elif v4_module_available("craft_audit") and r.fits(20):
-        craft_json = os.path.join(r.dir, "craft_audit.json")
         ok_c, ca_info = _run_craft_audit_on_blend(blend_path, craft_json, unit_scale="studs")
-        v4_look["craft_audit"] = {"ok": ok_c, **ca_info, "json": craft_json}
+        v4_look["craft_audit"] = {
+            "ok": ok_c,
+            **ca_info,
+            "diagnostics": ca_info.get("diagnostics") or {},
+            "json": craft_json,
+        }
         r.mod("look", "craft_audit", ok_c,
               "" if ok_c else f"craft_audit failed: {ca_info.get('reason', 'unknown')}",
               note=f"craft_audit {ca_info.get('grade')} ({ca_info.get('craft_score')}/100)" if ok_c else None)
     else:
         r.mod("look", "craft_audit", False, "craft_audit unavailable or out of budget")
+
+    # 1c. Optional 5-Pass Visual Critic diagnostic strip (opt-in via emit_diagnostic=True / --diagnostic)
+    if want_diag:
+        diag_png = os.path.join(r.dir, "diagnostic_strip.png")
+        local_diag = local_asset.get("diagnostic_strip_path")
+        if local_diag and os.path.isfile(local_diag):
+            if os.path.abspath(local_diag) != os.path.abspath(diag_png):
+                shutil.copy(local_diag, diag_png)
+            v4_look["diagnostic_strip"] = {"ok": True, "path": diag_png}
+        elif v4_module_available("visual_critic") and r.fits(30):
+            ok_d, d_info = _run_visual_critic_on_blend(blend_path, diag_png, res=384, samples=16, title=f"{r.name} ({r.tier})")
+            v4_look["diagnostic_strip"] = {"ok": ok_d, "path": diag_png if ok_d else None, **d_info}
 
     # 2. Multi-engine export + optional LODs / collision / lit PBR parity via export3d_cli.py
     want_lods = v4_module_available("lod_chain")
@@ -2880,6 +3023,7 @@ def main(argv):
     # the real photos, their traced views and the hulls made from them (traced / sculpted); the sculpting and detail
     # ride on top in assets/models/<name>.override.py
     r.no_gen = "--no-gen" in argv
+    r.emit_diagnostic = "--diagnostic" in argv
     r.stopped = None
     r.say(f"kit make {name}: '{obj}', {tier}, budget {r.budget} s" + (", NO generators" if r.no_gen else ""))
     fns = {"know": stage_know, "gather": stage_gather, "candidates": stage_candidates, "tournament": stage_tournament,

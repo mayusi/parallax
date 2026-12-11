@@ -96,6 +96,50 @@ def _create_synthetic_blend(blend_path: str, blender_exe: str) -> None:
         raise RuntimeError(f"Failed to build synthetic fixture .blend: {proc.stderr[-400:]}")
 
 
+def _create_crafted_blend(blend_path: str, blender_exe: str) -> None:
+    """Create a beveled, metric-UV, Smart PBR v3 fixture in Blender 5.2 that passes Craft Audit v2."""
+    blender_dir = os.path.join(ROOT, "kit", "blender")
+    script = (
+        "import sys, bpy, bmesh\n"
+        f"sys.path.insert(0, {blender_dir!r})\n"
+        "import pbr_smart_materials as PSM\n"
+        "import uv_autoseam as UA\n"
+        "bpy.ops.wm.read_factory_settings(use_empty=True)\n"
+        "bm = bmesh.new()\n"
+        "bmesh.ops.create_cube(bm, size=0.16)\n"
+        "bmesh.ops.bevel(bm, geom=bm.edges[:], offset=0.0025, offset_type='OFFSET', segments=2, profile=0.55, affect='EDGES', clamp_overlap=True)\n"
+        "uv_layer = bm.loops.layers.uv.new('UVMap')\n"
+        "for f in bm.faces:\n"
+        "    f.smooth = True\n"
+        "    n = f.normal\n"
+        "    ax, ay, az = abs(n.x), abs(n.y), abs(n.z)\n"
+        "    for lp in f.loops:\n"
+        "        p = lp.vert.co\n"
+        "        if az >= ax and az >= ay:\n"
+        "            lp[uv_layer].uv = (p.x + 0.08, p.y + 0.08)\n"
+        "        elif ay >= ax and ay >= az:\n"
+        "            lp[uv_layer].uv = (p.x + 0.08, p.z + 0.08)\n"
+        "        else:\n"
+        "            lp[uv_layer].uv = (p.y + 0.08, p.z + 0.08)\n"
+        "me = bpy.data.meshes.new('CraftedBlockMesh')\n"
+        "bm.to_mesh(me)\n"
+        "bm.free()\n"
+        "obj = bpy.data.objects.new('CraftedBlock', me)\n"
+        "bpy.context.scene.collection.objects.link(obj)\n"
+        "UA.enforce_metric_uv_scale(obj, texels_per_m=1024.0, unit_scale='meters')\n"
+        "PSM.apply_smart_material(obj, 'anodized_gunmetal', wear=0.28, grime=0.22, name='CraftedGunmetal')\n"
+        f"bpy.ops.wm.save_as_mainfile(filepath={os.path.abspath(blend_path)!r})\n"
+    )
+    proc = subprocess.run(
+        [blender_exe, "-b", "--factory-startup", "--python-expr", script],
+        capture_output=True,
+        text=True,
+        timeout=120,
+    )
+    if proc.returncode != 0 or not os.path.isfile(blend_path):
+        raise RuntimeError(f"Failed to build crafted fixture .blend: {proc.stderr[-400:]}")
+
+
 class TestColabCli(unittest.TestCase):
     def test_help_and_missing_subcommand(self):
         code, out, _ = _capture_main(colab_cli.main, ["--help"])
@@ -176,12 +220,19 @@ class TestTopoAndExport3dParsing(unittest.TestCase):
         self.assertIn("optimize", out)
         self.assertIn("bench", out)
         self.assertIn("stress", out)
+        self.assertIn("craft", out)
+        self.assertIn("critic", out)
 
-        code2, out2, _ = _capture_main(topo_cli.main, ["audit", "nonexistent_fixture_xyz.blend"])
-        self.assertNotEqual(code2, 0)
-        p = _parse_contract_json(out2)
-        self.assertEqual(p["schema"], 1)
-        self.assertEqual(p["status"], "fail")
+        for argv in (
+            ["audit", "nonexistent_fixture_xyz.blend"],
+            ["craft", "nonexistent_fixture_xyz.blend"],
+            ["critic", "nonexistent_fixture_xyz.blend", "--out", "strip.png"],
+        ):
+            code2, out2, _ = _capture_main(topo_cli.main, argv)
+            self.assertNotEqual(code2, 0)
+            p = _parse_contract_json(out2)
+            self.assertEqual(p["schema"], 1)
+            self.assertEqual(p["status"], "fail")
 
     def test_export3d_cli_help_and_error_schema(self):
         code, out, _ = _capture_main(export3d_cli.main, ["--help"])
@@ -207,6 +258,8 @@ class TestBlenderCliIntegration(unittest.TestCase):
         cls.tmp = tempfile.TemporaryDirectory()
         cls.fixture_blend = os.path.join(cls.tmp.name, "clean_cube.blend")
         _create_synthetic_blend(cls.fixture_blend, cls.blender)
+        cls.crafted_blend = os.path.join(cls.tmp.name, "crafted_block.blend")
+        _create_crafted_blend(cls.crafted_blend, cls.blender)
 
     @classmethod
     def tearDownClass(cls):
@@ -305,6 +358,110 @@ class TestBlenderCliIntegration(unittest.TestCase):
         self.assertGreaterEqual(pe["collision"]["total_hulls"], 1)
         for sub in ("roblox", "godot4", "unreal5", "unity"):
             self.assertTrue(os.path.isdir(os.path.join(exp_out, sub)), f"Missing {sub} export dir")
+
+    def test_topo_craft_and_critic_on_crafted_blend(self):
+        craft_json = os.path.join(self.tmp.name, "craft_v2.json")
+        code_c, out_c, _ = _capture_main(
+            topo_cli.main,
+            [
+                "craft",
+                self.crafted_blend,
+                "--unit-scale",
+                "meters",
+                "--profile",
+                "hardsurface",
+                "--json",
+                craft_json,
+                "--blender",
+                self.blender,
+            ],
+        )
+        self.assertEqual(code_c, 0, out_c)
+        pc = _parse_contract_json(out_c)
+        self.assertEqual(pc["schema"], 1)
+        self.assertEqual(pc["status"], "pass")
+        self.assertGreaterEqual(pc["craft_score"], 75.0)
+        self.assertIn(pc["grade"], ("A+", "A", "A-", "B+", "B", "B-"))
+        self.assertIn("pillars", pc)
+        self.assertIn("diagnostics", pc)
+        self.assertIn("uv_distortion", pc["diagnostics"])
+        self.assertIn("trim_grounding", pc["diagnostics"])
+        self.assertIn("detail_rest_balance", pc["diagnostics"])
+        self.assertIn("anti_ai_tells", pc)
+        self.assertGreaterEqual(pc["diagnostics"]["uv_distortion"]["score"], 90.0)
+        self.assertTrue(os.path.isfile(craft_json))
+
+        strip_png = os.path.join(self.tmp.name, "critic_strip.png")
+        code_v, out_v, _ = _capture_main(
+            topo_cli.main,
+            [
+                "critic",
+                self.crafted_blend,
+                "--out",
+                strip_png,
+                "--res",
+                "128",
+                "--samples",
+                "4",
+                "--title",
+                "CLI CRITIC TEST",
+                "--blender",
+                self.blender,
+            ],
+        )
+        self.assertEqual(code_v, 0, out_v)
+        pv = _parse_contract_json(out_v)
+        self.assertEqual(pv["schema"], 1)
+        self.assertEqual(pv["status"], "pass")
+        self.assertTrue(os.path.isfile(strip_png))
+        self.assertGreater(os.path.getsize(strip_png), 1024)
+        self.assertEqual(pv["width"], 128 * 5 + 3 * 4)
+        self.assertEqual(len(pv["panels"]), 5)
+
+    def test_make_local_cpu_v52_pbr_uv_and_craft_diagnostics(self):
+        local_dir = os.path.join(self.tmp.name, "local_gauge")
+        res = MK.build_local_make_asset(
+            "zz_v52_gauge",
+            "industrial brass pressure gauge",
+            local_dir,
+            tier="prop",
+            emit_diagnostic=False,
+        )
+        self.assertTrue(res.get("ok"), res)
+        self.assertEqual(res.get("pbr_defaults"), {"wear": 0.28, "grime": 0.22})
+        self.assertTrue(res.get("uv_metric_enforced"))
+        self.assertIsNone(res.get("diagnostic_strip_path"))
+        ca = res.get("craft_audit") or {}
+        self.assertGreaterEqual(float(ca.get("craft_score", 0.0)), 75.0)
+        diags = ca.get("diagnostics") or {}
+        for dk in ("uv_distortion", "trim_grounding", "detail_rest_balance"):
+            self.assertIn(dk, diags)
+        self.assertGreaterEqual(float(diags["uv_distortion"]["score"]), 90.0)
+
+        # Verify stage_look_v4 records Craft Audit v2 diagnostics into craft_audit.json & r.facts["v4_look"]["craft_audit"]
+        run_dir = os.path.join(self.tmp.name, "make_look_run")
+        os.makedirs(run_dir, exist_ok=True)
+        r = MK.Run.__new__(MK.Run)
+        r.name, r.obj, r.tier, r.private, r.fresh = "zz_v52_gauge", "industrial brass pressure gauge", "prop", False, False
+        r.engine = None
+        r.emit_diagnostic = False
+        r.budget, r.t0 = 600, __import__("time").time()
+        r.dir = run_dir
+        r.stages, r.facts = {}, {"category": "generic", "local_asset": res}
+        r.log = open(os.path.join(run_dir, "make.log"), "w", encoding="utf-8")
+        try:
+            with contextlib.redirect_stdout(io.StringIO()):
+                MK.stage_look_v4(r, built=False)
+        finally:
+            r.log.close()
+        craft_json = os.path.join(run_dir, "craft_audit.json")
+        self.assertTrue(os.path.isfile(craft_json))
+        with open(craft_json, encoding="utf-8") as fh:
+            saved_ca = json.load(fh)
+        for dk in ("uv_distortion", "trim_grounding", "detail_rest_balance"):
+            self.assertIn(dk, saved_ca.get("diagnostics") or {})
+            self.assertIn(dk, r.facts["v4_look"]["craft_audit"].get("diagnostics") or {})
+        self.assertTrue(r.stages["look"]["modules"]["craft_audit"]["ran"])
 
 
 class TestMakeV4Wiring(unittest.TestCase):
@@ -424,6 +581,12 @@ class TestLuneCliCommands(unittest.TestCase):
         self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
         self.assertIn("export3d", proc.stdout)
         self.assertIn("roblox|godot4|unreal5|unity|all", proc.stdout)
+
+    def test_lune_topo_help(self):
+        proc = self._run_lune("topo", "--help")
+        self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
+        self.assertIn("topo craft", proc.stdout)
+        self.assertIn("topo critic", proc.stdout)
 
     def test_lune_topo_bench_single_asset(self):
         blender = find_blender()
