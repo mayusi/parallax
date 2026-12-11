@@ -52,6 +52,16 @@ OFFLOADABLE_TASKS: dict[str, dict[str, Any]] = {
         "recommended_gpu": "T4 (DINOv2 / LPIPS torch scoring)",
         "description": "Neural DINOv2 / LPIPS perceptual similarity scoring",
     },
+    "cycles_4k_bake": {
+        "min_local_tier": 2,
+        "recommended_gpu": "T4/L4/A100 (headless Blender Cycles GPU 2K-4K)",
+        "description": "2K-4K 64-sample headless Blender Cycles GPU 7-channel PBR + UV1 Dual-UV Grounding Mask + AgX Turntable Lookdev bake",
+    },
+    "multiview_pbr_project": {
+        "min_local_tier": 3,
+        "recommended_gpu": "L4/A100 (>=16 GB VRAM, ControlNet/FLUX/SDXL + UV PBR projection)",
+        "description": "Multi-view conditioning sheet to Colab GPU diffusion/ControlNet paint-over and back-projected PBR bundle",
+    },
 }
 
 DEFAULT_MAX_UNCOMPRESSED_BYTES = 512 * 1024 * 1024  # 512 MiB
@@ -326,6 +336,103 @@ def create_colab_job_bundle(
     }
 
 
+def create_bake4k_bundle(
+    blend_path: str,
+    out_zip: str,
+    res: int = 2048,
+    samples: int = 64,
+    include_grounding: bool = True,
+    job_id: str | None = None,
+) -> dict[str, Any]:
+    """Package a `.blend` scene for optional Colab GPU 2K-4K Cycles 7-channel PBR + UV1 Grounding + AgX Lookdev bake.
+
+    Preserves strict zip-slip validation and SHA-256 manifest verification.
+    """
+    blend_abs = os.path.abspath(blend_path)
+    if not os.path.isfile(blend_abs):
+        raise FileNotFoundError(f"Blend scene not found: {blend_path}")
+    tex_res = max(64, int(res))
+    bake_samples = max(1, int(samples))
+    params: dict[str, Any] = {
+        "res": tex_res,
+        "samples": bake_samples,
+        "include_grounding": bool(include_grounding),
+        "turntable_lookdev": True,
+        "pbr_channels": 7,
+    }
+    return create_colab_job_bundle(
+        "cycles_4k_bake",
+        inputs={"scene": blend_abs},
+        out_zip=out_zip,
+        params=params,
+        job_id=job_id,
+    )
+
+
+def create_multiview_pbr_bundle(
+    blend_path: str,
+    conditioning_dir: str,
+    prompt: str,
+    out_zip: str,
+    res: int = 1024,
+    style: str = "factory_used",
+    job_id: str | None = None,
+) -> dict[str, Any]:
+    """Package a `.blend` scene + multi-view conditioning directory for Colab GPU paint-over & PBR projection.
+
+    Validates all conditioning filenames against path traversal / symlinks and records
+    SHA-256 digests for every bundled file in ``manifest.json``.
+    """
+    blend_abs = os.path.abspath(blend_path)
+    if not os.path.isfile(blend_abs):
+        raise FileNotFoundError(f"Blend scene not found: {blend_path}")
+
+    cond_abs = os.path.abspath(conditioning_dir)
+    if not os.path.isdir(cond_abs):
+        raise FileNotFoundError(f"Conditioning directory not found: {conditioning_dir}")
+
+    inputs: dict[str, str] = {"scene": blend_abs}
+    conditioning_map: dict[str, str] = {}
+    used_keys: set[str] = {"scene"}
+
+    allowed_exts = {".png", ".jpg", ".jpeg", ".webp", ".json"}
+    for entry in sorted(os.listdir(cond_abs)):
+        fpath = os.path.join(cond_abs, entry)
+        if os.path.islink(fpath):
+            raise ZipSecurityError(f"Symlink rejected in conditioning_dir: {entry!r}")
+        if not os.path.isfile(fpath):
+            continue
+        ext = os.path.splitext(entry)[1].lower()
+        if ext not in allowed_exts:
+            continue
+        _validate_archive_relpath(entry)
+        stem = os.path.splitext(entry)[0]
+        safe_stem = re.sub(r"[^A-Za-z0-9._-]+", "_", stem).strip("._-") or "file"
+        safe_ext = ext.lstrip(".")
+        key = f"cond__{safe_stem}_{safe_ext}"
+        idx = 2
+        while key in used_keys:
+            key = f"cond__{safe_stem}_{safe_ext}_{idx}"
+            idx += 1
+        used_keys.add(key)
+        inputs[key] = fpath
+        conditioning_map[key] = entry
+
+    params: dict[str, Any] = {
+        "prompt": str(prompt or ""),
+        "res": max(64, int(res)),
+        "style": str(style or "factory_used"),
+        "conditioning_map": conditioning_map,
+    }
+    return create_colab_job_bundle(
+        "multiview_pbr_project",
+        inputs=inputs,
+        out_zip=out_zip,
+        params=params,
+        job_id=job_id,
+    )
+
+
 def generate_colab_bootstrap_script(
     task_kind: str,
     job_meta: dict[str, Any],
@@ -345,8 +452,10 @@ def generate_colab_bootstrap_script(
 
     setup_hints = {
         "cycles_gpu_bake": "# Ensure headless Blender is installed if missing (e.g. apt-get or Blender tarball)",
+        "cycles_4k_bake": "# Ensure headless Blender 5.2+ is installed on Colab GPU runtime for 2K-4K Cycles PBR + UV1 Grounding + AgX Lookdev",
         "trellis2_maquette": "# Optional: pip install -q torch torchvision trimesh",
         "multiview_paint": "# Optional: pip install -q diffusers transformers accelerate safetensors",
+        "multiview_pbr_project": "# Optional: pip install -q diffusers transformers accelerate safetensors pillow numpy",
         "perceptual_score": "# Optional: pip install -q torch lpips timm",
     }
 

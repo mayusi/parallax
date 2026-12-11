@@ -1,6 +1,7 @@
-"""colab_cli.py — CLI runner for `lune run kit colab <status|bundle|ingest>`.
+"""colab_cli.py — CLI runner for `lune run kit colab <status|bundle|ingest|bake4k|project-pbr>`.
 
-Wraps ``kit/gen/colab_bridge.py`` with Parallax's JSON contract
+Wraps ``kit/gen/colab_bridge.py``, ``kit/gen/colab_worker.py``, and
+``kit/blender/multiview_pbr_project.py`` with Parallax's JSON contract
 (``{"schema": 1, "status": "pass"|"fail", "summary": ..., "next_action": ...}``).
 Runs 100% locally on Tier 0-1 CPU PCs with zero mandatory GPU or cloud dependencies.
 """
@@ -11,18 +12,23 @@ import argparse
 import json
 import os
 import re
+import subprocess
 import sys
+import tempfile
 from typing import Any
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.abspath(os.path.join(HERE, "..", ".."))
 KIT_DIR = os.path.join(REPO, "kit")
 GEN_DIR = os.path.join(KIT_DIR, "gen")
-for _p in (KIT_DIR, GEN_DIR):
-    if _p not in sys.path:
+BLENDER_DIR = os.path.join(KIT_DIR, "blender")
+CORE_DIR = os.path.join(KIT_DIR, "core")
+for _p in (KIT_DIR, GEN_DIR, BLENDER_DIR, CORE_DIR):
+    if _p not in sys.path and os.path.isdir(_p):
         sys.path.insert(0, _p)
 
 import colab_bridge  # noqa: E402
+import colab_worker  # noqa: E402
 
 
 def emit(status: str, summary: str, next_action: str, **extra: Any) -> int:
@@ -209,6 +215,356 @@ def cmd_ingest(args: argparse.Namespace) -> int:
     )
 
 
+def _run_blender_conditioning_render(
+    blend_path: str,
+    views_dir: str,
+    res: int,
+    blender_exe: str,
+) -> dict[str, Any]:
+    """Invoke headless Blender 5.2 CPU to render conditioning views + cameras.json."""
+    os.makedirs(views_dir, exist_ok=True)
+    script_src = f'''import json, os, sys
+for _p in ({BLENDER_DIR!r}, {CORE_DIR!r}):
+    if _p not in sys.path and os.path.isdir(_p):
+        sys.path.insert(0, _p)
+import bpy
+import multiview_pbr_project as MVP
+mesh_objs = [o for o in bpy.context.scene.objects if o.type == "MESH" and not o.hide_render and len(o.data.polygons) > 0]
+if not mesh_objs:
+    raise RuntimeError("No non-empty mesh objects found in blend scene")
+res = MVP.render_conditioning_views(mesh_objs, {os.path.abspath(views_dir)!r}, res={int(res)})
+print("COND_RENDER_OK", json.dumps({{"cameras_json": res["cameras_json"], "views": sorted(res["views"].keys()), "seconds": res["seconds"]}}))
+'''
+    with tempfile.TemporaryDirectory(prefix="parallax_cond_") as tmp:
+        sp = os.path.join(tmp, "render_cond.py")
+        with open(sp, "w", encoding="utf-8") as fh:
+            fh.write(script_src)
+        proc = subprocess.run(
+            [blender_exe, "--background", "--factory-startup", os.path.abspath(blend_path), "--python", sp],
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        if proc.returncode != 0:
+            raise RuntimeError(f"Blender conditioning render failed (rc={proc.returncode}): {proc.stderr[-500:]}")
+    return {"cameras_json": os.path.join(os.path.abspath(views_dir), "cameras.json")}
+
+
+def _resolve_painted_views_dir(
+    views_dir: str,
+    work_tmp: str,
+    prompt: str,
+    style: str,
+) -> tuple[str, list[str], str]:
+    """Use existing artist/Colab painted `<view>.png` files, or fall back to offline tinting from clay."""
+    abs_views = os.path.abspath(views_dir)
+    cams_path = os.path.join(abs_views, "cameras.json")
+    with open(cams_path, encoding="utf-8") as fh:
+        cams = json.load(fh)
+    view_names = sorted((cams.get("views") or {}).keys())
+
+    # Check if direct painted PNGs (<view>.png or painted_<view>.png) already exist
+    direct_found: list[str] = []
+    staged_dir = os.path.join(work_tmp, "staged_views")
+    os.makedirs(staged_dir, exist_ok=True)
+    for vn in view_names:
+        for cand in (f"{vn}.png", f"painted_{vn}.png"):
+            cp = os.path.join(abs_views, cand)
+            if os.path.isfile(cp):
+                direct_found.append(vn)
+                dst = os.path.join(staged_dir, f"{vn}.png")
+                with open(cp, "rb") as src_fh, open(dst, "wb") as dst_fh:
+                    dst_fh.write(src_fh.read())
+                break
+
+    if direct_found:
+        return staged_dir, direct_found, "provided_views"
+
+    painted_dir = os.path.join(work_tmp, "offline_painted")
+    painted = colab_worker._run_offline_multiview_paint(abs_views, painted_dir, prompt=prompt, style=style)
+    return painted_dir, painted, "offline_conditioning_passthrough"
+
+
+def cmd_bake4k(args: argparse.Namespace) -> int:
+    blend_abs = os.path.abspath(args.blend_file)
+    if not os.path.isfile(blend_abs):
+        return emit(
+            "fail",
+            f"colab bake4k: blend file not found: {args.blend_file}",
+            "pass an existing .blend file path to `lune run kit colab bake4k <file.blend> --out <dir>`",
+        )
+
+    out_abs = os.path.abspath(args.out)
+    os.makedirs(out_abs, exist_ok=True)
+    res = max(64, int(args.res))
+    samples = max(1, int(args.samples))
+    include_grounding = not bool(args.no_grounding)
+
+    search_paths = args.config if args.config else None
+    mcp = colab_bridge.detect_colab_mcp_config(search_paths=search_paths)
+    configured = bool(mcp.get("configured"))
+
+    bundle_zip = os.path.join(out_abs, "cycles_4k_bake_job.zip")
+    offload_params = json.dumps(
+        {"res": res, "samples": samples, "include_grounding": include_grounding},
+        separators=(",", ":"),
+    )
+    colab_offload_cmd = (
+        f"lune run kit colab bundle cycles_4k_bake --in scene={blend_abs} "
+        f"--out {bundle_zip} --params '{offload_params}'"
+    )
+
+    # Optional Colab GPU offload path when MCP is configured and --local-fallback is NOT forced
+    if configured and not args.local_fallback:
+        try:
+            meta = colab_bridge.create_bake4k_bundle(
+                blend_abs,
+                bundle_zip,
+                res=res,
+                samples=samples,
+                include_grounding=include_grounding,
+                job_id=args.job_id,
+            )
+            bootstrap = colab_bridge.generate_colab_bootstrap_script("cycles_4k_bake", meta)
+        except Exception as exc:  # noqa: BLE001
+            return emit("fail", f"colab bake4k bundle failed: {exc}", colab_offload_cmd)
+
+        return emit(
+            "pass",
+            f"colab bake4k: packaged {res}px/{samples}spp Colab GPU bundle -> {os.path.basename(bundle_zip)} (job_id={meta['job_id']})",
+            f"upload {bundle_zip} to Colab MCP, run colab_worker.py, then: lune run kit colab ingest <result.zip> --job-id {meta['job_id']} --dest {out_abs}",
+            mode="colab_bundle_ready",
+            job_id=meta["job_id"],
+            bundle_path=meta["bundle_path"],
+            bundle_sha256=meta["bundle_sha256"],
+            bootstrap_script=bootstrap,
+            colab_offload_command=colab_offload_cmd,
+        )
+
+    # Tier 0-1 local CPU fallback path (clamped to crisp CPU-friendly budget <= 1024px / <= 16 spp)
+    local_res = min(res, 1024)
+    local_samples = min(samples, 16)
+    local_info = _detect_local_readiness()
+    blender_exe = local_info.get("blender_path")
+    if not blender_exe or not os.path.isfile(blender_exe):
+        return emit(
+            "fail",
+            "colab bake4k: Blender executable not found for local CPU fallback",
+            "install Blender 5.2+ or set KIT_BLENDER to blender.exe",
+            mode="local_cpu_fallback",
+            colab_offload_command=colab_offload_cmd,
+        )
+
+    try:
+        with tempfile.TemporaryDirectory(prefix="parallax_bake4k_local_") as tmp:
+            tmp_job = os.path.join(tmp, "local_bake4k_job.zip")
+            tmp_res = os.path.join(tmp, "local_bake4k_result.zip")
+            meta = colab_bridge.create_bake4k_bundle(
+                blend_abs,
+                tmp_job,
+                res=local_res,
+                samples=local_samples,
+                include_grounding=include_grounding,
+                job_id=args.job_id,
+            )
+            colab_worker.run_worker(tmp_job, tmp_res, dry_run=False)
+            ingested = colab_bridge.ingest_colab_result_bundle(tmp_res, out_abs, expected_job_id=meta["job_id"])
+    except Exception as exc:  # noqa: BLE001
+        return emit(
+            "fail",
+            f"colab bake4k local CPU fallback failed: {exc}",
+            f"verify the .blend scene or offload via: {colab_offload_cmd}",
+            mode="local_cpu_fallback",
+            colab_offload_command=colab_offload_cmd,
+        )
+
+    return emit(
+        "pass",
+        f"colab bake4k (local CPU fallback): baked {local_res}px/{local_samples}spp 7-channel PBR + lookdev -> {out_abs}",
+        f"optional 4K GPU offload: {colab_offload_cmd}",
+        mode="local_cpu_fallback",
+        local_res=local_res,
+        local_samples=local_samples,
+        requested_res=res,
+        requested_samples=samples,
+        include_grounding=include_grounding,
+        out_dir=out_abs,
+        outputs=ingested.get("outputs", {}),
+        colab_mcp_configured=configured,
+        colab_offload_command=colab_offload_cmd,
+    )
+
+
+def cmd_project_pbr(args: argparse.Namespace) -> int:
+    blend_abs = os.path.abspath(args.blend_file)
+    if not os.path.isfile(blend_abs):
+        return emit(
+            "fail",
+            f"colab project-pbr: blend file not found: {args.blend_file}",
+            "pass an existing .blend file path to `lune run kit colab project-pbr <file.blend> --views-dir <dir> --out <dir>`",
+        )
+
+    views_abs = os.path.abspath(args.views_dir)
+    out_abs = os.path.abspath(args.out)
+    os.makedirs(views_abs, exist_ok=True)
+    os.makedirs(out_abs, exist_ok=True)
+
+    res = max(64, int(args.res))
+    prompt = str(args.prompt or "")
+    preset = str(args.preset or "anodized_gunmetal")
+    blend_smart_pbr = float(args.blend_smart_pbr)
+    engine = str(args.engine or "all")
+    style = str(args.style or "factory_used")
+
+    search_paths = args.config if args.config else None
+    mcp = colab_bridge.detect_colab_mcp_config(search_paths=search_paths)
+    configured = bool(mcp.get("configured"))
+
+    bundle_zip = os.path.join(out_abs, "multiview_pbr_project_job.zip")
+    colab_offload_cmd = (
+        f"lune run kit colab project-pbr {blend_abs} --views-dir {views_abs} --out {out_abs} "
+        f"--res {max(res, 1024)} --prompt {json.dumps(prompt or 'industrial painted metal')} "
+        f"(or bundle directly via create_multiview_pbr_bundle -> {bundle_zip})"
+    )
+
+    local_info = _detect_local_readiness()
+    blender_exe = local_info.get("blender_path")
+    cameras_json = os.path.join(views_abs, "cameras.json")
+
+    # Auto-render local CPU conditioning views if cameras.json does not exist yet
+    rendered_conditioning = False
+    if not os.path.isfile(cameras_json):
+        if not blender_exe or not os.path.isfile(blender_exe):
+            return emit(
+                "fail",
+                "colab project-pbr: cameras.json missing in --views-dir and Blender not found to render conditioning views",
+                "install Blender 5.2+ or provide a --views-dir containing cameras.json and multi-view PNGs",
+                colab_offload_command=colab_offload_cmd,
+            )
+        try:
+            _run_blender_conditioning_render(blend_abs, views_abs, res=min(res, 512), blender_exe=blender_exe)
+            rendered_conditioning = True
+        except Exception as exc:  # noqa: BLE001
+            return emit(
+                "fail",
+                f"colab project-pbr conditioning render failed: {exc}",
+                "verify the .blend scene has at least one mesh object",
+                colab_offload_command=colab_offload_cmd,
+            )
+
+    # Optional Colab GPU offload bundle path when MCP is configured and --local-fallback is NOT forced
+    if configured and not args.local_fallback:
+        try:
+            meta = colab_bridge.create_multiview_pbr_bundle(
+                blend_abs,
+                views_abs,
+                prompt=prompt,
+                out_zip=bundle_zip,
+                res=res,
+                style=style,
+                job_id=args.job_id,
+            )
+            bootstrap = colab_bridge.generate_colab_bootstrap_script("multiview_pbr_project", meta)
+        except Exception as exc:  # noqa: BLE001
+            return emit("fail", f"colab project-pbr bundle failed: {exc}", colab_offload_cmd)
+
+        return emit(
+            "pass",
+            f"colab project-pbr: packaged multi-view Colab GPU bundle -> {os.path.basename(bundle_zip)} (job_id={meta['job_id']})",
+            f"upload {bundle_zip} to Colab MCP, run colab_worker.py, then: lune run kit colab ingest <result.zip> --job-id {meta['job_id']} --dest {out_abs}",
+            mode="colab_bundle_ready",
+            rendered_conditioning=rendered_conditioning,
+            job_id=meta["job_id"],
+            bundle_path=meta["bundle_path"],
+            bundle_sha256=meta["bundle_sha256"],
+            bootstrap_script=bootstrap,
+            colab_offload_command=colab_offload_cmd,
+        )
+
+    # Tier 0-1 local CPU back-projection + smart PBR harmonization path
+    if not blender_exe or not os.path.isfile(blender_exe):
+        return emit(
+            "fail",
+            "colab project-pbr: Blender executable not found for local CPU UV projection",
+            "install Blender 5.2+ or set KIT_BLENDER to blender.exe",
+            mode="local_cpu_fallback",
+            colab_offload_command=colab_offload_cmd,
+        )
+
+    try:
+        with tempfile.TemporaryDirectory(prefix="parallax_proj_local_") as tmp:
+            painted_dir, view_names, view_source_mode = _resolve_painted_views_dir(
+                views_abs, tmp, prompt=prompt, style=style
+            )
+            runner_path = os.path.join(tmp, "proj_runner.py")
+            cfg_path = os.path.join(tmp, "proj_cfg.json")
+            with open(runner_path, "w", encoding="utf-8") as fh:
+                fh.write(colab_worker._build_multiview_project_blender_script(BLENDER_DIR, CORE_DIR))
+            with open(cfg_path, "w", encoding="utf-8") as fh:
+                json.dump(
+                    {
+                        "cameras_json": cameras_json,
+                        "painted_dir": painted_dir,
+                        "views": view_names,
+                        "res": res,
+                        "preset": preset,
+                        "blend_smart_pbr": blend_smart_pbr,
+                        "engine": engine,
+                    },
+                    fh,
+                    indent=2,
+                )
+            proc = subprocess.run(
+                [
+                    blender_exe,
+                    "--background",
+                    "--factory-startup",
+                    blend_abs,
+                    "--python",
+                    runner_path,
+                    "--",
+                    cfg_path,
+                    out_abs,
+                ],
+                capture_output=True,
+                text=True,
+                check=False,
+            )
+            if proc.returncode != 0:
+                raise RuntimeError(f"Blender project_multiview_to_pbr failed (rc={proc.returncode}): {proc.stderr[-600:]}")
+    except Exception as exc:  # noqa: BLE001
+        return emit(
+            "fail",
+            f"colab project-pbr local CPU projection failed: {exc}",
+            f"verify views & cameras.json in {views_abs} or offload via: {colab_offload_cmd}",
+            mode="local_cpu_fallback",
+            colab_offload_command=colab_offload_cmd,
+        )
+
+    report_path = os.path.join(out_abs, "projection_report.json")
+    proj_report: dict[str, Any] = {}
+    if os.path.isfile(report_path):
+        with open(report_path, encoding="utf-8") as fh:
+            proj_report = json.load(fh)
+
+    return emit(
+        "pass",
+        f"colab project-pbr (local CPU fallback): projected {len(view_names)} view(s) at {res}px -> {out_abs}",
+        f"optional Colab GPU AI paint-over offload: {colab_offload_cmd}",
+        mode="local_cpu_fallback",
+        view_source_mode=view_source_mode,
+        rendered_conditioning=rendered_conditioning,
+        views_used=proj_report.get("views_used", view_names),
+        coverage_ratio=proj_report.get("coverage_ratio"),
+        mean_confidence=proj_report.get("mean_confidence"),
+        out_dir=out_abs,
+        report_path=report_path,
+        pbr_export=proj_report.get("pbr_export", {}),
+        colab_mcp_configured=configured,
+        colab_offload_command=colab_offload_cmd,
+    )
+
+
 def build_parser() -> argparse.ArgumentParser:
     ap = argparse.ArgumentParser(
         prog="colab_cli.py",
@@ -234,6 +590,36 @@ def build_parser() -> argparse.ArgumentParser:
     p_ingest.add_argument("--job-id", dest="job_id", default=None, help="Expected job ID to verify against manifest")
     p_ingest.add_argument("--dest", required=True, help="Destination directory for verified outputs")
 
+    p_bake4k = sub.add_parser(
+        "bake4k",
+        help="Run 2K-4K Cycles 7-channel PBR + UV1 Grounding + AgX Lookdev bake (Colab GPU bundle or Tier 0-1 local CPU fallback)",
+    )
+    p_bake4k.add_argument("blend_file", help="Path to input .blend scene")
+    p_bake4k.add_argument("--out", required=True, help="Output directory for baked PBR maps / Colab job bundle")
+    p_bake4k.add_argument("--res", type=int, default=2048, help="Target texture resolution (default: 2048; local CPU fallback caps at 1024)")
+    p_bake4k.add_argument("--samples", type=int, default=64, help="Target Cycles samples (default: 64; local CPU fallback caps at 16)")
+    p_bake4k.add_argument("--no-grounding", action="store_true", help="Skip UV1 Dual-UV Grounding Mask pass")
+    p_bake4k.add_argument("--local-fallback", action="store_true", help="Force Tier 0-1 local CPU execution even if Colab MCP is configured")
+    p_bake4k.add_argument("--job-id", dest="job_id", default=None, help="Optional explicit job ID")
+    p_bake4k.add_argument("--config", action="append", default=[], help="Optional explicit MCP config path(s) to probe")
+
+    p_proj = sub.add_parser(
+        "project-pbr",
+        help="Back-project multi-view concept/AI sheets onto mesh UVMap + harmonize Smart PBR (Colab GPU bundle or Tier 0-1 local CPU)",
+    )
+    p_proj.add_argument("blend_file", help="Path to input .blend scene")
+    p_proj.add_argument("--views-dir", required=True, help="Directory with cameras.json & conditioning/painted views (auto-rendered locally if absent)")
+    p_proj.add_argument("--out", required=True, help="Output directory for harmonized multi-engine PBR maps / Colab bundle")
+    p_proj.add_argument("--prompt", default="", help="Optional style/material paint-over prompt")
+    p_proj.add_argument("--res", type=int, default=512, help="Output PBR texture resolution (default: 512)")
+    p_proj.add_argument("--preset", default="anodized_gunmetal", help="Smart PBR harmonization preset (default: anodized_gunmetal)")
+    p_proj.add_argument("--blend-smart-pbr", type=float, default=0.35, help="Smart PBR harmonization blend weight 0..1 (default: 0.35)")
+    p_proj.add_argument("--engine", default="all", help="Export engine profile: all|roblox|godot4|unreal5|unity (default: all)")
+    p_proj.add_argument("--style", default="factory_used", help="Paint style hint for Colab/offline pass-through (default: factory_used)")
+    p_proj.add_argument("--local-fallback", action="store_true", help="Force Tier 0-1 local CPU projection even if Colab MCP is configured")
+    p_proj.add_argument("--job-id", dest="job_id", default=None, help="Optional explicit job ID")
+    p_proj.add_argument("--config", action="append", default=[], help="Optional explicit MCP config path(s) to probe")
+
     return ap
 
 
@@ -243,7 +629,7 @@ def main(argv: list[str] | None = None) -> int:
     if not raw:
         return emit(
             "fail",
-            "colab: missing subcommand (expected: status | bundle | ingest)",
+            "colab: missing subcommand (expected: status | bundle | ingest | bake4k | project-pbr)",
             "lune run kit colab status",
             usage=True,
         )
@@ -266,6 +652,10 @@ def main(argv: list[str] | None = None) -> int:
         return cmd_bundle(args)
     if args.subcommand == "ingest":
         return cmd_ingest(args)
+    if args.subcommand == "bake4k":
+        return cmd_bake4k(args)
+    if args.subcommand == "project-pbr":
+        return cmd_project_pbr(args)
 
     return emit(
         "fail",
