@@ -87,6 +87,13 @@ PROFILE_WEIGHTS = {
         "surface_storytelling": 0.20,
         "silhouette_massing": 0.15,
     },
+    "rig_fixture": {
+        "wireframe_rhythm": 0.35,
+        "bevel_hierarchy": 0.05,
+        "junction_craft": 0.25,
+        "surface_storytelling": 0.25,
+        "silhouette_massing": 0.10,
+    },
 }
 
 _MATING_NAME_HINTS = (
@@ -2710,6 +2717,12 @@ _GENERIC_FALLBACK_ARCHETYPES = frozenset({
     "unknown",
 })
 
+_PART_GRAPH_FALLBACK_ARCHETYPES = frozenset({
+    "part_graph",
+    "part_graph_fallback",
+    "ood_part_graph",
+})
+
 _SPECIFIC_PROMPT_DOMAINS: tuple[tuple[str, tuple[str, ...]], ...] = (
     ("street_lamp", ("street lamp", "streetlamp", "lamppost", "lamp post", "streetlight", "street light")),
     ("bladed_weapon", ("broadsword", "longsword", "greatsword", "shortsword", "sword", "dagger", "katana", "scimitar", "rapier", "blade", "battleaxe", "battle axe", "halberd", "spear", "axe", "mace")),
@@ -2757,20 +2770,30 @@ def _match_prompt_domain(prompt_text: str | None) -> str | None:
     return None
 
 
-def audit_archetype_coherence(archetype_used: str | None, prompt_text: str | None = None) -> dict:
-    """Detect semantic collapse when a specific user prompt falls back to a generic box archetype.
+def audit_archetype_coherence(
+    archetype_used: str | None,
+    prompt_text: str | None = None,
+    fallback_mode: str | None = None,
+) -> dict:
+    """Detect semantic collapse when a specific user prompt falls back to a generic box or OOD part_graph.
 
     Closes the blind spot where identical beveled `mechanical_prop` boxes posing as a sword,
-    chair, archway, forklift, or backpack previously passed with Grade A (90+).
+    chair, archway, forklift, or backpack previously passed with Grade A (90+), while also
+    recognizing `fallback_mode='part_graph'` OOD synthesis honestly (capped <= 64.0 C- rather
+    than faking an A, yet distinctly above identical generic box collapse <= 54.0 D).
     """
     arch = str(archetype_used or "").strip().lower()
     prompt = str(prompt_text or "").strip()
+    fb_mode = str(fallback_mode or "").strip().lower()
+    is_part_graph = (fb_mode == "part_graph") or (arch in _PART_GRAPH_FALLBACK_ARCHETYPES)
 
-    if not arch and not prompt:
+    if not arch and not prompt and not is_part_graph:
         return {
             "score": 100.0,
             "coherent": True,
             "fallback_collapsed": False,
+            "part_graph_fallback": False,
+            "fallback_mode": fb_mode or "none",
             "mismatch": False,
             "archetype_used": arch,
             "expected_domain": None,
@@ -2788,10 +2811,27 @@ def audit_archetype_coherence(archetype_used: str | None, prompt_text: str | Non
     tells: list[str] = []
     coherent = True
     fallback_collapsed = False
+    part_graph_fallback = False
     mismatch = False
     score = 100.0
 
-    if is_fallback and not is_generic_prompt:
+    if is_part_graph:
+        coherent = False
+        part_graph_fallback = True
+        if expected is not None:
+            mismatch = True
+            score = 58.0
+            tells.append(
+                f"Part-graph fallback on known domain: prompt {prompt!r} used part_graph fallback "
+                f"instead of dedicated {expected!r} archetype — route to domain synthesizer (capped <= 64.0)"
+            )
+        else:
+            score = 62.0
+            tells.append(
+                f"Out-of-distribution part_graph fallback: prompt {prompt!r} synthesized via multi-part "
+                f"part_graph without a dedicated archetype — honest OOD cap (<= 64.0)"
+            )
+    elif is_fallback and not is_generic_prompt:
         coherent = False
         fallback_collapsed = True
         score = 25.0
@@ -2821,10 +2861,17 @@ def audit_archetype_coherence(archetype_used: str | None, prompt_text: str | Non
                 f"Archetype mismatch: prompt {prompt!r} routed to {arch!r} instead of expected {expected!r}"
             )
 
+    resolved_mode = (
+        "part_graph"
+        if part_graph_fallback
+        else ("generic_box" if fallback_collapsed else (fb_mode or "none"))
+    )
     return {
         "score": round(float(score), 2),
         "coherent": bool(coherent),
         "fallback_collapsed": bool(fallback_collapsed),
+        "part_graph_fallback": bool(part_graph_fallback),
+        "fallback_mode": resolved_mode,
         "mismatch": bool(mismatch),
         "archetype_used": arch,
         "expected_domain": expected,
@@ -2886,7 +2933,9 @@ def _suggest_fixes(pillars: dict, profile: str, diagnostics: dict | None = None)
         ac_d = diagnostics.get("archetype_coherence", {})
         if ac_d and not ac_d.get("coherent", True):
             exp = ac_d.get("expected_domain")
-            if exp:
+            if ac_d.get("part_graph_fallback") and not exp:
+                fixes.append("Author a dedicated domain archetype if this out-of-distribution category recurs")
+            elif exp:
                 fixes.append(f"Route prompt to dedicated {exp!r} archetype synthesizer instead of {ac_d.get('archetype_used')!r}")
             else:
                 fixes.append("Replace generic mechanical_prop fallback box with a domain-matched silhouette synthesizer")
@@ -2903,6 +2952,7 @@ def audit_asset_craft(
     mm_per_unit: float | None = None,
     prompt: str | None = None,
     archetype: str | None = None,
+    fallback_mode: str | None = None,
 ) -> dict:
     """Run all 5 Anti-AI visual craft pillars + v2 diagnostics and return composite craft_score + grade."""
     mm_u = _unit_scale.resolve_mm_per_unit(unit_scale=unit_scale, mm_per_unit=mm_per_unit)
@@ -2997,6 +3047,7 @@ def audit_asset_craft(
     # Optional semantic archetype coherence check (explicit kwargs or Blender/dict metadata)
     resolved_arch = archetype
     resolved_prompt = prompt
+    resolved_fb_mode = fallback_mode
     for it in items:
         if resolved_arch is None:
             if isinstance(it, dict) and it.get("archetype"):
@@ -3008,9 +3059,18 @@ def audit_asset_craft(
                 resolved_prompt = str(it["prompt"])
             elif hasattr(it, "get") and it.get("make_prompt"):
                 resolved_prompt = str(it.get("make_prompt"))
+        if resolved_fb_mode is None:
+            if isinstance(it, dict) and it.get("fallback_mode"):
+                resolved_fb_mode = str(it["fallback_mode"])
+            elif hasattr(it, "get") and (it.get("fallback_mode") or it.get("make_fallback_mode")):
+                resolved_fb_mode = str(it.get("fallback_mode") or it.get("make_fallback_mode"))
     coh_res = None
-    if resolved_arch is not None or resolved_prompt is not None:
-        coh_res = audit_archetype_coherence(resolved_arch, prompt_text=resolved_prompt)
+    if resolved_arch is not None or resolved_prompt is not None or resolved_fb_mode is not None:
+        coh_res = audit_archetype_coherence(
+            resolved_arch,
+            prompt_text=resolved_prompt,
+            fallback_mode=resolved_fb_mode,
+        )
         diagnostics["archetype_coherence"] = coh_res
 
     pillars = {
@@ -3056,6 +3116,8 @@ def audit_asset_craft(
     if coh_res is not None and not coh_res["coherent"]:
         if coh_res["fallback_collapsed"]:
             craft_score = min(craft_score - 35.0, 54.0)
+        elif coh_res.get("part_graph_fallback"):
+            craft_score = min(craft_score - 20.0, 64.0)
         else:
             craft_score = min(craft_score - 22.0, 68.0)
 

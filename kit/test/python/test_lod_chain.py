@@ -30,6 +30,10 @@ BLENDER = _DETECTED_BLENDER or r"C:\Program Files\Blender Foundation\Blender 5.2
 class TestLodChainPure(unittest.TestCase):
     def test_screen_error_px_physics(self):
         self.assertEqual(LC.screen_error_px(0.0, 14000.0), 0.0)
+        # v7.0 C5 fix: zero or sub-1e-5 mm BVH precision noise at dist=0 must yield 0.0, never Infinity
+        self.assertEqual(LC.screen_error_px(0.0, 0.0), 0.0)
+        self.assertEqual(LC.screen_error_px(1e-6, 0.0), 0.0)
+        self.assertEqual(LC.screen_error_px(1e-5, 0.0), 0.0)
         self.assertTrue(math.isinf(LC.screen_error_px(2.0, 0.0)))
 
         # At 150 studs (42000 mm), fov=50 deg, 1080p: frustum_h = 2*42000*tan(25 deg) ~= 39169.84 mm
@@ -212,6 +216,21 @@ chain_m = LC.build_lod_chain(
     export_glb=False,
 )
 
+# Also verify LOD0 dist=0.0 produces err_px=0.0 and all_pass_screen_error=True (v7.0 C5 fix)
+zero_dist_tiers = [
+    {"name": "LOD0", "ratio": 1.0, "distance_mm": 0.0, "max_screen_err_px": 0.5},
+    {"name": "LOD1", "ratio": 0.5, "distance_mm": 42000.0, "max_screen_err_px": 0.75},
+    {"name": "LOD2", "ratio": 0.22, "distance_mm": 98000.0, "max_screen_err_px": 0.9},
+]
+chain_zero_dist = LC.build_lod_chain(
+    hero,
+    tiers=zero_dist_tiers,
+    unit_scale="studs",
+    lock_uv_seams=True,
+    lock_symmetry=True,
+    export_glb=False,
+)
+
 # Verify GLB magic headers
 glb_headers = {}
 for lv in chain["levels"]:
@@ -242,6 +261,8 @@ payload = {
     "glb_headers": glb_headers,
     "metric_mm_per_unit": chain_m["mm_per_unit"],
     "metric_levels_count": len(chain_m["levels"]),
+    "zero_dist_lod0_err_px": chain_zero_dist["levels"][0]["screen_error_px"],
+    "zero_dist_all_pass": chain_zero_dist["all_pass_screen_error"],
     "micro_clusters": clusters,
     "proxy": {
         "name": proxy.name,
@@ -325,6 +346,8 @@ class TestLodChainBlender(unittest.TestCase):
 
         self.assertEqual(self.data["metric_mm_per_unit"], 1000.0)
         self.assertEqual(self.data["metric_levels_count"], 4)
+        self.assertEqual(self.data["zero_dist_lod0_err_px"], 0.0)
+        self.assertTrue(self.data["zero_dist_all_pass"])
 
     def test_micro_part_proxy_reduction(self):
         self.assertEqual(self.data["micro_clusters"], [list(range(24))])

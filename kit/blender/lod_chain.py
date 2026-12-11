@@ -79,7 +79,7 @@ def screen_error_px(
     if dist < 0.0:
         raise ValueError(f"dist_mm must be non-negative, got {dist_mm!r}")
     dev = max(0.0, float(dev_mm))
-    if dev == 0.0:
+    if dev <= 1e-5:
         return 0.0
     if dist == 0.0:
         return float("inf")
@@ -999,7 +999,10 @@ def build_lod_chain(
         dev = measure_mesh_deviation_mm(
             ref_obj, lod_obj, unit_scale=unit_scale, mm_per_unit=mm_scale, sample_count=sample_count
         )
-        err_px = screen_error_px(dev["p95_mm"], dist_mm, fov_deg=fov_deg, viewport_h=viewport_h)
+        if applied_ratio >= 0.9999:
+            err_px = 0.0
+        else:
+            err_px = screen_error_px(dev["p95_mm"], dist_mm, fov_deg=fov_deg, viewport_h=viewport_h)
         gated = False
 
         # If screen-space pixel error exceeds budget, relax reduction ratio conservatively.

@@ -573,6 +573,76 @@ class TestCraftAuditPure(unittest.TestCase):
         self.assertFalse(collapsed["diagnostics"]["archetype_coherence"]["coherent"])
         self.assertTrue(any("collapse" in t.lower() for t in collapsed["anti_ai_tells"]))
 
+    def test_v7_rig_fixture_profile_and_part_graph_fallback_scoring(self):
+        # 1. PROFILE_WEIGHTS['rig_fixture'] exact weights; hardsurface & organic untouched
+        self.assertIn("rig_fixture", CA.PROFILE_WEIGHTS)
+        rf = CA.PROFILE_WEIGHTS["rig_fixture"]
+        self.assertEqual(rf["wireframe_rhythm"], 0.35)
+        self.assertEqual(rf["junction_craft"], 0.25)
+        self.assertEqual(rf["surface_storytelling"], 0.25)
+        self.assertEqual(rf["silhouette_massing"], 0.10)
+        self.assertEqual(rf["bevel_hierarchy"], 0.05)
+        self.assertAlmostEqual(sum(rf.values()), 1.0, places=6)
+        self.assertEqual(CA.PROFILE_WEIGHTS["hardsurface"]["bevel_hierarchy"], 0.25)
+        self.assertEqual(CA.PROFILE_WEIGHTS["organic"]["silhouette_massing"], 0.25)
+
+        # Partial limb / cloth quad fixture scored fairly under rig_fixture profile
+        v_grid, f_grid = _make_clean_quad_grid(8, 8, 0.08, 0.08)
+        rng = np.random.default_rng(11)
+        yy, xx = np.mgrid[0:128, 0:128].astype(np.float32) / 128.0
+        macro = 0.12 * np.sin(2.0 * math.pi * xx) * np.cos(2.0 * math.pi * yy)
+        micro = rng.normal(0.0, 0.02, (128, 128)).astype(np.float32)
+        rich_pbr = {
+            "albedo_rgb": np.stack([np.clip(0.42 + macro + micro, 0.05, 0.95)] * 3, axis=-1),
+            "roughness": np.clip(0.55 - macro + micro, 0.08, 0.95),
+        }
+        rig_res = CA.audit_asset_craft(
+            [{"name": "ClothRigFixture", "verts": v_grid, "faces": f_grid}],
+            pbr_maps=rich_pbr,
+            unit_scale="meters",
+            profile="rig_fixture",
+        )
+        self.assertEqual(rig_res["profile"], "rig_fixture")
+        self.assertEqual(rig_res["weights_used"]["wireframe_rhythm"], 0.35)
+        self.assertEqual(rig_res["weights_used"]["silhouette_massing"], 0.10)
+        self.assertGreaterEqual(rig_res["craft_score"], 75.0)
+
+        # 2. OOD fallback_mode='part_graph' recognized & honestly capped <= 64.0 (never fakes an A)
+        ood = CA.audit_archetype_coherence(
+            "part_graph",
+            prompt_text="bioluminescent crystalline jellyfish chandelier",
+            fallback_mode="part_graph",
+        )
+        self.assertFalse(ood["coherent"])
+        self.assertTrue(ood["part_graph_fallback"])
+        self.assertFalse(ood["fallback_collapsed"])
+        self.assertEqual(ood["fallback_mode"], "part_graph")
+        self.assertLessEqual(ood["score"], 64.0)
+        self.assertGreater(ood["score"], 50.0)
+
+        gap_u = 0.8 / 280.0
+        v_ch1, f_ch1 = _make_chamfered_box_mesh(sx=0.4, sy=0.4, sz=0.2, bev=0.006)
+        v_ch1 = v_ch1 + np.array([-0.2 - gap_u * 0.5, 0.0, 0.0])
+        v_ch2, f_ch2 = _make_chamfered_box_mesh(sx=0.3, sy=0.32, sz=0.26, bev=0.005)
+        v_ch2 = v_ch2 + np.array([0.15 + gap_u * 0.5, 0.0, 0.03])
+        parts = [
+            {"name": "OODNode_A", "verts": v_ch1, "faces": f_ch1},
+            {"name": "OODNode_B", "verts": v_ch2, "faces": f_ch2},
+        ]
+        ood_craft = CA.audit_asset_craft(
+            parts,
+            pbr_maps=rich_pbr,
+            unit_scale="studs",
+            profile="hardsurface",
+            prompt="bioluminescent crystalline jellyfish chandelier",
+            archetype="part_graph",
+            fallback_mode="part_graph",
+        )
+        self.assertLessEqual(ood_craft["craft_score"], 64.0)
+        self.assertGreater(ood_craft["craft_score"], 54.0)
+        self.assertEqual(ood_craft["grade"], "C")
+        self.assertTrue(ood_craft["diagnostics"]["archetype_coherence"]["part_graph_fallback"])
+
 
 # ---------------------------------------------------------------------------
 # Headless Blender 5.2 Integration Test

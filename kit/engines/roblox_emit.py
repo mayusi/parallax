@@ -27,6 +27,7 @@ import json
 import math
 import os
 import sys
+import xml.etree.ElementTree as ET
 from typing import Any
 
 import numpy as np
@@ -84,6 +85,7 @@ def generate_roblox_surface_appearance_manifest(
     lod0_fbx: str | None = None,
     lod_fbxs: dict[str, str] | None = None,
     collision_fbx: str | None = None,
+    rbxmx_path: str | None = None,
     textures: dict[str, str] | None = None,
     texture_sizes: dict[str, list[int]] | None = None,
     scale_factor: float = 1.0,
@@ -112,6 +114,7 @@ def generate_roblox_surface_appearance_manifest(
         "schema_version": 1,
         "engine": "roblox",
         "asset_name": clean,
+        "rbxmx_path": rbxmx_path,
         "units": {
             "unit_scale": prof.unit_scale,
             "mm_per_unit": prof.mm_per_unit,
@@ -129,6 +132,8 @@ def generate_roblox_surface_appearance_manifest(
             "lod0_fbx": lod0_fbx,
             "lod_fbxs": dict(lod_fbxs or {}),
             "collision_fbx": collision_fbx,
+            "rbxmx": rbxmx_path,
+            "rbxmx_path": rbxmx_path,
             "textures": {k: v for k, v in sa_maps.items() if v},
         },
         "surface_appearance": {
@@ -152,6 +157,273 @@ def generate_roblox_surface_appearance_manifest(
         "part_count": len(part_list),
         "total_tris": sum(int(p.get("tris", 0)) for p in part_list),
     }
+
+
+# ---------------------------------------------------------------------------
+# Branch A: One-Click Roblox Studio XML Model Emitter (.rbxmx, version="4")
+# ---------------------------------------------------------------------------
+
+_ROBLOX_COLLISION_FIDELITY_TOKENS: dict[str, int] = {
+    "default": 0,
+    "hull": 1,
+    "box": 2,
+    "preciseconvexdecomposition": 3,
+}
+
+_ROBLOX_ALPHA_MODE_TOKENS: dict[str, int] = {
+    "overlay": 0,
+    "transparency": 1,
+    "tintmask": 2,
+}
+
+
+def _fmt_f(val: float) -> str:
+    v = float(val)
+    if abs(v) < 1e-12:
+        v = 0.0
+    return f"{v:.6g}"
+
+
+def _append_vec3(props: ET.Element, name: str, xyz: tuple[float, float, float] | list[float]) -> ET.Element:
+    el = ET.SubElement(props, "Vector3", {"name": name})
+    for tag, v in zip(("X", "Y", "Z"), xyz):
+        ET.SubElement(el, tag).text = _fmt_f(v)
+    return el
+
+
+def _append_cframe(props: ET.Element, name: str, cf12: list[float] | tuple[float, ...]) -> ET.Element:
+    vals = list(cf12)
+    if len(vals) == 3:
+        vals = [vals[0], vals[1], vals[2], 1.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0]
+    elif len(vals) != 12:
+        vals = [0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0]
+    el = ET.SubElement(props, "CoordinateFrame", {"name": name})
+    tags = ("X", "Y", "Z", "R00", "R01", "R02", "R10", "R11", "R12", "R20", "R21", "R22")
+    for tag, v in zip(tags, vals):
+        ET.SubElement(el, tag).text = _fmt_f(v)
+    return el
+
+
+def _append_content(props: ET.Element, name: str, url: str | None) -> ET.Element:
+    el = ET.SubElement(props, "Content", {"name": name})
+    if url:
+        ET.SubElement(el, "url").text = str(url).replace("\\", "/")
+    else:
+        ET.SubElement(el, "null")
+    return el
+
+
+def _normalize_rbxmx_bones(bones: Any) -> list[dict[str, Any]]:
+    """Normalize flexible bone specs (dicts, strings, or armature records) into flat bone dicts."""
+    if not bones:
+        return []
+    out: list[dict[str, Any]] = []
+    seq = bones if isinstance(bones, (list, tuple)) else [bones]
+    for item in seq:
+        if isinstance(item, str):
+            out.append({"name": item, "parent": None, "head_studs": [0.0, 0.0, 0.0], "tail_studs": [0.0, 0.5, 0.0]})
+        elif isinstance(item, dict):
+            if "bone_details" in item and isinstance(item["bone_details"], list):
+                for bd in item["bone_details"]:
+                    if isinstance(bd, dict) and bd.get("name"):
+                        out.append(dict(bd))
+            elif "bones" in item and isinstance(item["bones"], list) and "name" in item and "head_studs" not in item:
+                for b in item["bones"]:
+                    if isinstance(b, dict):
+                        out.append(dict(b))
+                    else:
+                        out.append({"name": str(b), "parent": None, "head_studs": [0.0, 0.0, 0.0], "tail_studs": [0.0, 0.5, 0.0]})
+            elif item.get("name"):
+                out.append(dict(item))
+    return out
+
+
+def _blender_mesh_studs_bounds(obj: Any) -> tuple[list[float], list[float]]:
+    """Compute Roblox (+Y up, -Z forward) studs `(size_studs, center_studs)` from a studs-scaled Blender mesh."""
+    me = getattr(obj, "data", None)
+    if me is None or not getattr(me, "vertices", None):
+        return [1.0, 1.0, 1.0], [0.0, 0.0, 0.0]
+    n = len(me.vertices)
+    buf = np.empty(n * 3, dtype=np.float64)
+    me.vertices.foreach_get("co", buf)
+    pts = buf.reshape(n, 3)
+    # Blender (X, Y, Z) -> Roblox (X, Z, -Y) matching FBX axis_forward="-Z", axis_up="Y"
+    rx = pts[:, 0]
+    ry = pts[:, 2]
+    rz = -pts[:, 1]
+    lo = [float(rx.min()), float(ry.min()), float(rz.min())]
+    hi = [float(rx.max()), float(ry.max()), float(rz.max())]
+    size = [round(max(hi[i] - lo[i], 0.05), 5) for i in range(3)]
+    center = [round(0.5 * (lo[i] + hi[i]), 5) for i in range(3)]
+    return size, center
+
+
+def emit_roblox_rbxmx(
+    asset_name: str,
+    parts_meta: list[dict[str, Any]] | None,
+    textures_map: dict[str, str] | None,
+    out_dir: str,
+    bones: list[Any] | None = None,
+    *,
+    mesh_file: str | None = None,
+    alpha_mode: str = "Overlay",
+    collision_fidelity: str = "PreciseConvexDecomposition",
+) -> str:
+    """Emit a schema-valid Roblox Studio XML `.rbxmx` (`<roblox version="4">`) model file.
+
+    Generates a root `Model` containing:
+      - One `MeshPart` per emitted FBX part with studs `Size`, `CFrame`,
+        `CollisionFidelity=PreciseConvexDecomposition` (token `3`), and `RenderFidelity=Precise`
+      - Child `SurfaceAppearance` per `MeshPart` wired to `ColorMap`, `NormalMap`,
+        `RoughnessMap`, `MetalnessMap`, and `AlphaMode=Overlay` (or `Transparency`)
+      - `Attachment` and `Motor6D` joint nodes when `bones` are present
+
+    Pure-Python (zero `bpy` or PIL dependency). Returns the absolute path to `<AssetName>.rbxmx`.
+    """
+    clean = _clean_name(asset_name)
+    abs_out = os.path.abspath(out_dir)
+    os.makedirs(abs_out, exist_ok=True)
+    rbxmx_path = os.path.join(abs_out, f"{clean}.rbxmx")
+
+    tex = dict(textures_map or {})
+    color_url = tex.get("ColorMap") or tex.get("albedo")
+    normal_url = tex.get("NormalMap") or tex.get("normal")
+    rough_url = tex.get("RoughnessMap") or tex.get("roughness")
+    metal_url = tex.get("MetalnessMap") or tex.get("metalness")
+
+    alpha_str = str(alpha_mode or "Overlay").strip()
+    alpha_tok = _ROBLOX_ALPHA_MODE_TOKENS.get(alpha_str.lower(), 0)
+    col_fid_default = str(collision_fidelity or "PreciseConvexDecomposition").strip()
+
+    bone_list = _normalize_rbxmx_bones(bones)
+    is_rigged = bool(bone_list)
+
+    parts_in = list(parts_meta or [])
+    if not parts_in:
+        parts_in = [{"name": clean, "size_studs": [1.0, 1.0, 1.0], "center_studs": [0.0, 0.0, 0.0]}]
+
+    ref_counter = [0]
+
+    def _next_ref() -> str:
+        ref_counter[0] += 1
+        return f"RBX{ref_counter[0]:04X}"
+
+    root = ET.Element(
+        "roblox",
+        {
+            "xmlns:xmime": "http://www.w3.org/2005/05/xmlmime",
+            "xmlns:xsi": "http://www.w3.org/2001/XMLSchema-instance",
+            "xsi:noNamespaceSchemaLocation": "http://www.roblox.com/roblox.xsd",
+            "version": "4",
+        },
+    )
+    ET.SubElement(root, "External").text = "null"
+    ET.SubElement(root, "External").text = "nil"
+
+    model_ref = _next_ref()
+    model_item = ET.SubElement(root, "Item", {"class": "Model", "referent": model_ref})
+    model_props = ET.SubElement(model_item, "Properties")
+    ET.SubElement(model_props, "string", {"name": "Name"}).text = clean
+    primary_ref_el = ET.SubElement(model_props, "Ref", {"name": "PrimaryPart"})
+    _append_cframe(model_props, "WorldPivotData", [0.0, 0.0, 0.0])
+
+    part_refs: list[tuple[str, str, ET.Element, list[float]]] = []
+    default_mesh_url = mesh_file or f"{clean}_LOD0.fbx"
+
+    for idx, pmeta in enumerate(parts_in):
+        if isinstance(pmeta, str):
+            pmeta = {"name": pmeta}
+        p_name = str(pmeta.get("name") or f"{clean}_Part{idx + 1}")
+        raw_size = pmeta.get("size_studs") or pmeta.get("size") or [1.0, 1.0, 1.0]
+        size_studs = [max(0.05, float(raw_size[i])) for i in range(3)]
+        if "cframe" in pmeta and pmeta["cframe"] is not None:
+            cf_vals = [float(v) for v in pmeta["cframe"]]
+            center_studs = cf_vals[:3]
+        else:
+            raw_ctr = pmeta.get("center_studs") or pmeta.get("position") or [0.0, 0.0, 0.0]
+            center_studs = [float(raw_ctr[i]) for i in range(3)]
+            cf_vals = center_studs + [1.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0]
+
+        p_col_fid = str(pmeta.get("collision_fidelity") or col_fid_default).strip()
+        p_col_tok = _ROBLOX_COLLISION_FIDELITY_TOKENS.get(p_col_fid.lower(), 3)
+        p_mesh_url = str(pmeta.get("mesh_id") or pmeta.get("fbx_rel") or default_mesh_url)
+
+        p_ref = _next_ref()
+        mp_item = ET.SubElement(model_item, "Item", {"class": "MeshPart", "referent": p_ref})
+        mp_props = ET.SubElement(mp_item, "Properties")
+        ET.SubElement(mp_props, "string", {"name": "Name"}).text = p_name
+        _append_content(mp_props, "MeshId", p_mesh_url)
+        _append_vec3(mp_props, "Size", size_studs)
+        _append_cframe(mp_props, "CFrame", cf_vals)
+        mp_props.append(ET.Comment(f" Enum.CollisionFidelity.{p_col_fid} "))
+        ET.SubElement(mp_props, "token", {"name": "CollisionFidelity"}).text = str(p_col_tok)
+        ET.SubElement(mp_props, "token", {"name": "RenderFidelity"}).text = "1"
+        ET.SubElement(mp_props, "bool", {"name": "Anchored"}).text = "false" if is_rigged else "true"
+        ET.SubElement(mp_props, "bool", {"name": "CanCollide"}).text = "true"
+        ET.SubElement(mp_props, "bool", {"name": "DoubleSided"}).text = "false"
+
+        # Child SurfaceAppearance node
+        sa_ref = _next_ref()
+        sa_item = ET.SubElement(mp_item, "Item", {"class": "SurfaceAppearance", "referent": sa_ref})
+        sa_props = ET.SubElement(sa_item, "Properties")
+        ET.SubElement(sa_props, "string", {"name": "Name"}).text = f"{p_name}_SurfaceAppearance"
+        sa_props.append(ET.Comment(f" Enum.AlphaMode.{alpha_str} "))
+        ET.SubElement(sa_props, "token", {"name": "AlphaMode"}).text = str(alpha_tok)
+        _append_content(sa_props, "ColorMap", color_url)
+        _append_content(sa_props, "NormalMap", normal_url)
+        _append_content(sa_props, "RoughnessMap", rough_url)
+        _append_content(sa_props, "MetalnessMap", metal_url)
+
+        part_refs.append((p_name, p_ref, mp_item, center_studs))
+
+    primary_ref_el.text = part_refs[0][1] if part_refs else "null"
+
+    # Emit Attachment & Motor6D nodes when bones are present
+    if bone_list and part_refs:
+        root_part_name, root_part_ref, root_part_el, root_ctr = part_refs[0]
+        part_by_lower = {nm.lower(): (ref, el, ctr) for nm, ref, el, ctr in part_refs}
+
+        for b_idx, binfo in enumerate(bone_list):
+            bname = str(binfo.get("name") or f"Bone_{b_idx}")
+            raw_head = binfo.get("head_studs") or binfo.get("head") or binfo.get("position") or [0.0, 0.0, 0.0]
+            head = [float(raw_head[i]) for i in range(3)]
+            local_offset = [head[i] - root_ctr[i] for i in range(3)]
+            b_cf = binfo.get("cframe") or (local_offset + [1.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0])
+
+            # Attachment node inside root MeshPart
+            att_ref = _next_ref()
+            att_item = ET.SubElement(root_part_el, "Item", {"class": "Attachment", "referent": att_ref})
+            att_props = ET.SubElement(att_item, "Properties")
+            ET.SubElement(att_props, "string", {"name": "Name"}).text = f"{bname}_Attachment"
+            _append_cframe(att_props, "CFrame", b_cf)
+
+            # Resolve Part0 (parent) and Part1 (child) for Motor6D
+            parent_bname = binfo.get("parent")
+            part0_ref = root_part_ref
+            if parent_bname and str(parent_bname).lower() in part_by_lower:
+                part0_ref = part_by_lower[str(parent_bname).lower()][0]
+
+            part1_ref = root_part_ref
+            if bname.lower() in part_by_lower:
+                part1_ref = part_by_lower[bname.lower()][0]
+            elif len(part_refs) > 1:
+                part1_ref = part_refs[min(b_idx + 1, len(part_refs) - 1)][1]
+
+            m6d_ref = _next_ref()
+            m6d_item = ET.SubElement(root_part_el, "Item", {"class": "Motor6D", "referent": m6d_ref})
+            m6d_props = ET.SubElement(m6d_item, "Properties")
+            ET.SubElement(m6d_props, "string", {"name": "Name"}).text = f"{bname}_Motor6D"
+            ET.SubElement(m6d_props, "Ref", {"name": "Part0"}).text = part0_ref
+            ET.SubElement(m6d_props, "Ref", {"name": "Part1"}).text = part1_ref
+            _append_cframe(m6d_props, "C0", b_cf)
+            _append_cframe(m6d_props, "C1", [0.0, 0.0, 0.0])
+            ET.SubElement(m6d_props, "bool", {"name": "Enabled"}).text = "true"
+
+    if hasattr(ET, "indent"):
+        ET.indent(root, space="  ")
+    tree = ET.ElementTree(root)
+    tree.write(rbxmx_path, encoding="utf-8", xml_declaration=True)
+    return rbxmx_path
 
 
 # ---------------------------------------------------------------------------
@@ -1062,10 +1334,21 @@ def emit_roblox_asset(
                 arm_map[id(src_arm)] = dup_arm
                 bnames = {b.name for b in dup_arm_data.bones}
                 arm_bone_names[id(src_arm)] = bnames
+                bone_details = []
+                for b in dup_arm_data.bones:
+                    hw = dup_arm.matrix_world @ b.head_local
+                    tw = dup_arm.matrix_world @ b.tail_local
+                    bone_details.append({
+                        "name": b.name,
+                        "parent": b.parent.name if b.parent else None,
+                        "head_studs": [round(float(hw.x), 5), round(float(hw.z), 5), round(float(-hw.y), 5)],
+                        "tail_studs": [round(float(tw.x), 5), round(float(tw.z), 5), round(float(-tw.y), 5)],
+                    })
                 armature_records.append({
                     "name": dup_arm.name,
                     "bone_count": len(bnames),
                     "bones": sorted(bnames),
+                    "bone_details": bone_details,
                 })
 
             for lvl in sorted(lod_groups.keys()):
@@ -1151,11 +1434,15 @@ def emit_roblox_asset(
                             lvl_objs_out.append(p_obj)
                             lod_names_flat.append(p_obj.name)
                             if lvl == 0:
+                                p_size, p_ctr = _blender_mesh_studs_bounds(p_obj)
                                 part_records.append({
                                     "name": p_obj.name,
                                     "tris": _mesh_tri_count(p_obj),
                                     "uv_count": len(p_obj.data.uv_layers),
                                     "split_from": target_name,
+                                    "size_studs": p_size,
+                                    "center_studs": p_ctr,
+                                    "cframe": p_ctr + [1.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0],
                                 })
                     else:
                         created_objs.append(dup)
@@ -1163,11 +1450,15 @@ def emit_roblox_asset(
                         lvl_objs_out.append(dup)
                         lod_names_flat.append(dup.name)
                         if lvl == 0:
+                            d_size, d_ctr = _blender_mesh_studs_bounds(dup)
                             part_records.append({
                                 "name": dup.name,
                                 "tris": _mesh_tri_count(dup),
                                 "uv_count": len(dup.data.uv_layers),
                                 "split_from": None,
+                                "size_studs": d_size,
+                                "center_studs": d_ctr,
+                                "cframe": d_ctr + [1.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0],
                             })
 
                 if lvl_objs_out:
@@ -1246,12 +1537,35 @@ def emit_roblox_asset(
             for i in range(len(effective_cols))
         ]
         for lname in level_names.get(0, []):
-            part_records.append({"name": lname, "tris": 0, "uv_count": 1, "split_from": None})
+            part_records.append({
+                "name": lname,
+                "tris": 0,
+                "uv_count": 1,
+                "split_from": None,
+                "size_studs": [1.0, 1.0, 1.0],
+                "center_studs": [0.0, 0.0, 0.0],
+                "cframe": [0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0],
+            })
         if armature_objs:
             for a in armature_objs:
-                armature_records.append({"name": getattr(a, "name", str(a)), "bone_count": 0, "bones": []})
+                if isinstance(a, dict):
+                    armature_records.append(dict(a))
+                else:
+                    armature_records.append({"name": getattr(a, "name", str(a)), "bone_count": 0, "bones": []})
 
-    # 3. Write <name>_SurfaceAppearance.json manifest
+    # 3. Emit One-Click Roblox Studio XML Model (<AssetName>.rbxmx)
+    rbxmx_rel = f"{clean}.rbxmx"
+    rbxmx_path = emit_roblox_rbxmx(
+        clean,
+        part_records,
+        tex_rel,
+        abs_out,
+        bones=armature_records if armature_records else None,
+        mesh_file=lod_fbx_rels.get("LOD0") or f"{clean}_LOD0.fbx",
+        alpha_mode=alpha_mode,
+    )
+
+    # 4. Write <name>_SurfaceAppearance.json manifest
     manifest_rel = f"{clean}_SurfaceAppearance.json"
     manifest_path = os.path.join(abs_out, manifest_rel)
     manifest = generate_roblox_surface_appearance_manifest(
@@ -1259,6 +1573,7 @@ def emit_roblox_asset(
         lod0_fbx=lod_fbx_rels.get("LOD0"),
         lod_fbxs=lod_fbx_rels,
         collision_fbx=collision_fbx_rel,
+        rbxmx_path=rbxmx_rel,
         textures=tex_rel,
         texture_sizes=tex_sizes,
         scale_factor=scale_factor,
@@ -1272,7 +1587,7 @@ def emit_roblox_asset(
     with open(manifest_path, "w", encoding="utf-8") as fh:
         json.dump(manifest, fh, indent=2)
 
-    exported_files = [manifest_path]
+    exported_files = [manifest_path, rbxmx_path]
     if lod0_fbx_path:
         exported_files.append(lod0_fbx_path)
     for k, p in sorted(lod_fbx_paths.items()):
@@ -1282,7 +1597,11 @@ def emit_roblox_asset(
         exported_files.append(collision_fbx_path)
     exported_files.extend(written_textures.values())
 
-    ok = os.path.isfile(manifest_path) and (not (export_fbx and has_blender_meshes) or bool(lod0_fbx_path and os.path.isfile(lod0_fbx_path)))
+    ok = (
+        os.path.isfile(manifest_path)
+        and os.path.isfile(rbxmx_path)
+        and (not (export_fbx and has_blender_meshes) or bool(lod0_fbx_path and os.path.isfile(lod0_fbx_path)))
+    )
     return {
         "engine": "roblox",
         "profile": prof.to_dict(),
@@ -1290,6 +1609,7 @@ def emit_roblox_asset(
         "out_dir": abs_out,
         "fbx_path": lod0_fbx_path,
         "mesh_path": lod0_fbx_path,
+        "rbxmx_path": rbxmx_path,
         "lod_fbx_paths": lod_fbx_paths,
         "collision_fbx_path": collision_fbx_path,
         "manifest_path": manifest_path,
@@ -1312,3 +1632,7 @@ def emit_roblox_asset(
         "files": exported_files,
         "ok": bool(ok),
     }
+
+
+# Convenience alias matching v7 Branch A public naming
+emit_roblox = emit_roblox_asset

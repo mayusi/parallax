@@ -45,6 +45,117 @@ VALID_ENGINES = ("roblox", "godot4", "unreal5", "unity", "all")
 _LOD_NONZERO_RE = re.compile(r"_LOD([1-9]\d*)(?:\.\d+)?$", re.IGNORECASE)
 _COL_SUFFIX_RE = re.compile(r"(?:-col|_Col(?:_\d+)?)(?:\.\d+)?$")
 
+PARITY_SSIM_MIN = 0.94
+PARITY_DE95_MAX = 6.0
+PARITY_DE95_TONEMAPPED_MAX = 5.5
+
+
+def tonemap_reinhard_agx(
+    img: np.ndarray,
+    *,
+    knee: float = 0.22,
+    shoulder: float = 4.0,
+) -> np.ndarray:
+    """Apply C1 Reinhard/AgX-clamped highlight compression in linear space, returning sRGB float32 [0, 1].
+
+    Preserves diffuse shadows and midtones (linear <= ``knee``) 1:1 so genuine albedo or roughness
+    regressions still fail cleanly, while softly compressing bright specular highlight glints
+    (linear > ``knee``) the way AgX/Reinhard tone mapping renders them in real game engines.
+    """
+    arr = np.asarray(img)
+    if arr.ndim == 2:
+        arr = np.repeat(arr[..., None], 3, axis=2)
+    if arr.ndim != 3 or arr.shape[2] not in (3, 4):
+        raise ValueError(f"Expected (H, W), (H, W, 3), or (H, W, 4) image, got {arr.shape}")
+    if np.issubdtype(arr.dtype, np.integer):
+        f = arr.astype(np.float32) / float(np.iinfo(arr.dtype).max)
+    else:
+        f = arr.astype(np.float32)
+        if f.size and float(np.nanmax(f)) > 1.001:
+            f = f / 255.0
+    f = np.clip(np.nan_to_num(f, nan=0.0, posinf=1.0, neginf=0.0), 0.0, 1.0)
+
+    srgb = f[..., :3].astype(np.float64)
+    lin = np.where(srgb <= 0.04045, srgb / 12.92, ((srgb + 0.055) / 1.055) ** 2.4)
+
+    k = float(max(0.0, min(0.95, knee)))
+    s = float(max(0.0, shoulder))
+    over = np.maximum(lin - k, 0.0)
+    # C1-continuous Reinhard shoulder on bright specular highlights (> knee)
+    lin_tm = np.where(lin <= k, lin, k + over / (1.0 + s * over))
+
+    # Subtle AgX-style highlight desaturation toward neutral white on extreme peaks
+    luma = 0.2126 * lin_tm[..., 0:1] + 0.7152 * lin_tm[..., 1:2] + 0.0722 * lin_tm[..., 2:3]
+    hi_blend = np.clip((lin.max(axis=-1, keepdims=True) - 0.55) / 0.45, 0.0, 1.0) * 0.25
+    lin_tm = lin_tm * (1.0 - hi_blend) + luma * hi_blend
+    lin_tm = np.clip(lin_tm, 0.0, 1.0)
+
+    out_srgb = np.where(
+        lin_tm <= 0.0031308,
+        lin_tm * 12.92,
+        1.055 * (np.maximum(lin_tm, 0.0) ** (1.0 / 2.4)) - 0.055,
+    )
+    out_srgb = np.clip(out_srgb, 0.0, 1.0).astype(np.float32)
+    if f.shape[2] == 4:
+        return np.concatenate([out_srgb, f[..., 3:4].astype(np.float32)], axis=-1)
+    return out_srgb
+
+
+def evaluate_specular_aware_parity(
+    img_a: np.ndarray,
+    img_b: np.ndarray,
+    *,
+    mask: np.ndarray | None = None,
+    ssim_min: float = PARITY_SSIM_MIN,
+    de95_max: float = PARITY_DE95_MAX,
+    de95_tonemapped_max: float = PARITY_DE95_TONEMAPPED_MAX,
+) -> dict[str, Any]:
+    """Compute SSIM + BOTH raw DE95 and Reinhard/AgX tone-mapped DE95_tonemapped.
+
+    Passes when ``SSIM >= 0.94`` and (``DE95 <= 6.0`` OR ``DE95_tonemapped <= 5.5``),
+    preventing tiny live Bevel specular glints from false-failing a high-SSIM export
+    while preserving strict rejection of diffuse albedo/roughness/geometry mismatches.
+    """
+    import game_fidelity  # noqa: PLC0415
+
+    ssim_val = round(float(game_fidelity.compute_ssim(img_a, img_b, mask=mask)), 5)
+    de_raw = game_fidelity.compute_delta_e(img_a, img_b, mask=mask)
+    tm_a = tonemap_reinhard_agx(img_a)
+    tm_b = tonemap_reinhard_agx(img_b)
+    de_tm = game_fidelity.compute_delta_e(tm_a, tm_b, mask=mask)
+
+    pixels = int(de_raw.get("pixels") or 0)
+    de95_raw = de_raw.get("p95")
+    de95_tm = de_tm.get("p95")
+
+    ssim_bar = float(ssim_min)
+    raw_bar = float(de95_max)
+    tm_bar = float(de95_tonemapped_max)
+
+    pass_raw = bool(pixels > 0 and ssim_val >= ssim_bar and de95_raw is not None and float(de95_raw) <= raw_bar)
+    pass_tm = bool(pixels > 0 and ssim_val >= ssim_bar and de95_tm is not None and float(de95_tm) <= tm_bar)
+    passed = bool(pass_raw or pass_tm)
+
+    return {
+        "ssim": ssim_val,
+        "DE95": None if de95_raw is None else round(float(de95_raw), 4),
+        "DE95_tonemapped": None if de95_tm is None else round(float(de95_tm), 4),
+        "delta_e_p95": None if de95_raw is None else round(float(de95_raw), 4),
+        "delta_e_p95_tonemapped": None if de95_tm is None else round(float(de95_tm), 4),
+        "delta_e_mean": de_raw.get("mean"),
+        "delta_e_mean_tonemapped": de_tm.get("mean"),
+        "pixels": pixels,
+        "pass_raw": pass_raw,
+        "pass_tonemapped": pass_tm,
+        "specular_glint_rescued": bool((not pass_raw) and pass_tm),
+        "pass": passed,
+        "limits": {
+            "ssim_min": ssim_bar,
+            "DE95_max": raw_bar,
+            "DE95_tonemapped_max": tm_bar,
+        },
+    }
+
 
 def emit(status: str, summary: str, next_action: str, **extra: Any) -> int:
     payload = {
@@ -576,9 +687,39 @@ def _verify_exported_roundtrip(
             prefer_gpu=False,
         )
 
+        # Compute specular-aware diagnostics (raw DE95 + Reinhard/AgX DE95_tonemapped alongside SSIM)
+        from godot_emit import _read_png_u8  # noqa: PLC0415
+
+        view_evals: dict[str, dict[str, Any]] = {}
+        for vname in (pres.get("views") or {}).keys():
+            m_png = os.path.join(parity_dir, f"lit_master_{vname}.png")
+            g_png = os.path.join(parity_dir, f"lit_game_{vname}.png")
+            if os.path.isfile(m_png) and os.path.isfile(g_png):
+                view_evals[vname] = evaluate_specular_aware_parity(
+                    _read_png_u8(m_png),
+                    _read_png_u8(g_png),
+                )
+
+        if view_evals:
+            de95_vals = [v["DE95"] for v in view_evals.values() if v["DE95"] is not None]
+            de95_tm_vals = [v["DE95_tonemapped"] for v in view_evals.values() if v["DE95_tonemapped"] is not None]
+            ssim_vals = [v["ssim"] for v in view_evals.values()]
+            max_de95 = round(float(max(de95_vals)), 4) if de95_vals else pres.get("max_delta_e_p95")
+            max_de95_tm = round(float(max(de95_tm_vals)), 4) if de95_tm_vals else None
+            min_ssim = round(float(min(ssim_vals)), 5) if ssim_vals else pres.get("min_ssim")
+            mean_ssim = round(float(np.mean(ssim_vals)), 5) if ssim_vals else pres.get("mean_ssim")
+            lit_ok = all(bool(v["pass"]) for v in view_evals.values())
+            glint_rescued = any(bool(v["specular_glint_rescued"]) for v in view_evals.values())
+        else:
+            max_de95 = pres.get("max_delta_e_p95")
+            max_de95_tm = None
+            min_ssim = pres.get("min_ssim")
+            mean_ssim = pres.get("mean_ssim")
+            lit_ok = bool(pres.get("pass", pres.get("ok", False)))
+            glint_rescued = False
+
         bones_ok = (source_bones == 0) or (reimp_bones >= source_bones)
         geo_ok = reimp_tris > 0 and (source_tris == 0 or abs(reimp_tris - source_tris) / max(source_tris, 1) <= 0.15)
-        lit_ok = bool(pres.get("pass", pres.get("ok", False)))
 
         return {
             "ok": bool(lit_ok and bones_ok and geo_ok),
@@ -593,9 +734,15 @@ def _verify_exported_roundtrip(
             "bones_preserved": bool(bones_ok),
             "reimported_uv_meshes": int(reimp_uv_meshes),
             "reimported_materials": int(reimp_mats),
-            "mean_ssim": pres.get("mean_ssim"),
-            "min_ssim": pres.get("min_ssim"),
+            "mean_ssim": mean_ssim,
+            "min_ssim": min_ssim,
             "mean_delta_e": pres.get("mean_delta_e"),
+            "DE95": max_de95,
+            "DE95_tonemapped": max_de95_tm,
+            "max_delta_e_p95": max_de95,
+            "max_delta_e_p95_tonemapped": max_de95_tm,
+            "specular_glint_rescued": bool(glint_rescued),
+            "views": view_evals,
             "strip_path": pres.get("strip_path"),
         }
     finally:
@@ -799,7 +946,12 @@ def _blender_export(args: argparse.Namespace) -> int:
     if armature_objs:
         extras.append(f"{len(armature_objs)} rig(s)")
     if parity_summary:
-        extras.append(f"SSIM={parity_summary.get('mean_ssim')}")
+        p_txt = f"SSIM={parity_summary.get('mean_ssim')}"
+        if parity_summary.get("DE95") is not None:
+            p_txt += f", DE95={parity_summary.get('DE95')}"
+        if parity_summary.get("DE95_tonemapped") is not None:
+            p_txt += f", DE95_tm={parity_summary.get('DE95_tonemapped')}"
+        extras.append(p_txt)
     extra_str = f" [{', '.join(extras)}]" if extras else ""
 
     return emit(

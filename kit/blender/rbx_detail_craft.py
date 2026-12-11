@@ -54,7 +54,11 @@ DETAIL_OPERATORS = (
     "add_counterbored_seat",
     "add_mating_collar_gasket",
     "add_machined_knurl_band",
+    "build_articulated_link_chain",
+    "build_perforated_ribbon_strip",
 )
+
+LINK_CHAIN_STYLES = ("oyster_3piece", "jubilee_5piece", "single_link")
 
 
 # ---------------------------------------------------------------------------
@@ -2052,16 +2056,709 @@ def add_machined_knurl_band(
     return obj
 
 
+# ---------------------------------------------------------------------------
+# Pure-NumPy Path Spline & Parallel-Transport Frame Planners (v7.0 Pillar 5)
+# ---------------------------------------------------------------------------
+
+
+def _eval_catmull_rom_dense(pts: np.ndarray, samples_per_seg: int = 16) -> np.ndarray:
+    """Evaluate a smooth open Catmull-Rom curve through `pts` (M, 3) with M >= 2."""
+    arr = np.asarray(pts, dtype=np.float64).reshape(-1, 3)
+    m = len(arr)
+    if m < 2:
+        raise ValueError(f"path_pts_mm requires at least 2 points, got {m}")
+    if m == 2:
+        ts = np.linspace(0.0, 1.0, max(2, samples_per_seg + 1))[:, None]
+        return arr[0:1] * (1.0 - ts) + arr[1:2] * ts
+
+    # Reflected phantom end points preserve natural end tangents without pinching
+    p_start = 2.0 * arr[0] - arr[1]
+    p_end = 2.0 * arr[-1] - arr[-2]
+    ext = np.vstack([p_start[None, :], arr, p_end[None, :]])
+
+    out = [arr[0]]
+    sub = max(4, int(samples_per_seg))
+    ts = np.linspace(0.0, 1.0, sub + 1)[1:]
+    t2 = ts * ts
+    t3 = t2 * ts
+    for i in range(m - 1):
+        p0, p1, p2, p3 = ext[i], ext[i + 1], ext[i + 2], ext[i + 3]
+        seg = 0.5 * (
+            (2.0 * p1)[None, :]
+            + (-p0 + p2)[None, :] * ts[:, None]
+            + (2.0 * p0 - 5.0 * p1 + 4.0 * p2 - p3)[None, :] * t2[:, None]
+            + (-p0 + 3.0 * p1 - 3.0 * p2 + p3)[None, :] * t3[:, None]
+        )
+        out.append(seg)
+    return np.vstack(out)
+
+
+def resample_path_mm(
+    path_pts_mm,
+    step_mm: float,
+    *,
+    min_stations: int = 2,
+    max_stations: int = 192,
+) -> tuple[np.ndarray, np.ndarray, float]:
+    """Smoothly resample a 3D path (in mm) at uniform arc-length intervals.
+
+    Returns ``(stations_mm (K, 3), arc_s_mm (K,), total_length_mm)``.
+    """
+    pts = np.asarray(path_pts_mm, dtype=np.float64).reshape(-1, 3)
+    if len(pts) < 2:
+        raise ValueError(f"path_pts_mm must contain at least 2 points, got {len(pts)}")
+    step = float(step_mm)
+    if step <= 0.0:
+        raise ValueError(f"step_mm must be > 0, got {step_mm!r}")
+
+    dense = _eval_catmull_rom_dense(pts, samples_per_seg=16)
+    diffs = np.diff(dense, axis=0)
+    seg_lens = np.linalg.norm(diffs, axis=1)
+    cum = np.concatenate([[0.0], np.cumsum(seg_lens)])
+    total_len = float(cum[-1])
+    if total_len <= 1e-6:
+        raise ValueError("path_pts_mm has zero arc length")
+
+    n_seg = max(int(min_stations) - 1, min(int(max_stations) - 1, int(round(total_len / step))))
+    n_seg = max(1, n_seg)
+    target_s = np.linspace(0.0, total_len, n_seg + 1)
+
+    stations = np.empty((len(target_s), 3), dtype=np.float64)
+    for ax in range(3):
+        stations[:, ax] = np.interp(target_s, cum, dense[:, ax])
+    return stations, target_s, total_len
+
+
+def compute_parallel_transport_frames(
+    stations_mm: np.ndarray,
+    lateral_hint=None,
+) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+    """Compute twist-free right-handed Bishop frames ``(T, B, N)`` along ``stations_mm``."""
+    pts = np.asarray(stations_mm, dtype=np.float64).reshape(-1, 3)
+    k = len(pts)
+    if k < 2:
+        raise ValueError("At least 2 stations are required to compute path frames")
+
+    tangents = np.zeros((k, 3), dtype=np.float64)
+    tangents[0] = pts[1] - pts[0]
+    tangents[-1] = pts[-1] - pts[-2]
+    if k > 2:
+        tangents[1:-1] = pts[2:] - pts[:-2]
+    t_lens = np.linalg.norm(tangents, axis=1, keepdims=True)
+    t_lens = np.maximum(t_lens, 1e-12)
+    tangents /= t_lens
+
+    # Choose initial lateral width axis B[0] orthogonal to T[0].
+    # For planar curves (e.g. watch strap in XZ plane), align B with the curve plane normal!
+    if lateral_hint is not None:
+        b_ref = np.asarray(lateral_hint, dtype=np.float64).reshape(3)
+    else:
+        rel = pts - pts.mean(axis=0)
+        cov = rel.T @ rel
+        eigvals, eigvecs = np.linalg.eigh(cov)
+        # Smallest variance eigenvector is the curve plane normal when the curve is planar/curved.
+        if eigvals[2] > 1e-12 and (eigvals[0] / eigvals[2]) < 0.04 and (eigvals[1] / eigvals[2]) > 0.005:
+            b_ref = eigvecs[:, 0]
+            # Deterministic sign preference (+Y, then +Z, then +X)
+            for pref in (np.array([0.0, 1.0, 0.0]), np.array([0.0, 0.0, 1.0]), np.array([1.0, 0.0, 0.0])):
+                d = float(np.dot(b_ref, pref))
+                if abs(d) > 0.25:
+                    if d < 0.0:
+                        b_ref = -b_ref
+                    break
+        else:
+            # Straight or 3D curve: prefer +Y lateral axis unless nearly collinear with T[0]
+            b_ref = np.array([0.0, 1.0, 0.0]) if abs(float(tangents[0, 1])) < 0.85 else np.array([0.0, 0.0, 1.0])
+
+    b0 = b_ref - float(np.dot(b_ref, tangents[0])) * tangents[0]
+    if float(np.linalg.norm(b0)) <= 1e-9:
+        alt = np.array([0.0, 0.0, 1.0]) if abs(float(tangents[0, 2])) < 0.85 else np.array([1.0, 0.0, 0.0])
+        b0 = alt - float(np.dot(alt, tangents[0])) * tangents[0]
+    b0 /= max(float(np.linalg.norm(b0)), 1e-12)
+
+    binormals = np.zeros((k, 3), dtype=np.float64)
+    normals = np.zeros((k, 3), dtype=np.float64)
+    binormals[0] = b0
+    normals[0] = np.cross(tangents[0], binormals[0])
+    normals[0] /= max(float(np.linalg.norm(normals[0])), 1e-12)
+
+    for i in range(1, k):
+        t_prev = tangents[i - 1]
+        t_cur = tangents[i]
+        rot_axis = np.cross(t_prev, t_cur)
+        sin_a = float(np.linalg.norm(rot_axis))
+        cos_a = max(-1.0, min(1.0, float(np.dot(t_prev, t_cur))))
+        b_cur = binormals[i - 1].copy()
+        if sin_a > 1e-8:
+            ax = rot_axis / sin_a
+            ang = math.atan2(sin_a, cos_a)
+            ca, sa = math.cos(ang), math.sin(ang)
+            b_cur = b_cur * ca + np.cross(ax, b_cur) * sa + ax * float(np.dot(ax, b_cur)) * (1.0 - ca)
+        # Re-orthogonalize cleanly
+        b_cur = b_cur - float(np.dot(b_cur, t_cur)) * t_cur
+        b_cur /= max(float(np.linalg.norm(b_cur)), 1e-12)
+        n_cur = np.cross(t_cur, b_cur)
+        n_cur /= max(float(np.linalg.norm(n_cur)), 1e-12)
+        binormals[i] = b_cur
+        normals[i] = n_cur
+
+    return tangents, binormals, normals
+
+
+def plan_link_chain(
+    path_pts_mm,
+    link_w_mm: float = 20.0,
+    link_t_mm: float = 3.4,
+    link_pitch_mm: float = 10.5,
+    bevel_mm: float = 0.55,
+    style: str = "oyster_3piece",
+) -> dict:
+    """Pure-NumPy planner for `build_articulated_link_chain` (testable without `bpy`)."""
+    style_key = str(style or "oyster_3piece").strip().lower()
+    if style_key not in LINK_CHAIN_STYLES:
+        raise ValueError(f"Unknown link chain style {style!r}; expected one of {LINK_CHAIN_STYLES}")
+    w_mm = float(link_w_mm)
+    t_mm = float(link_t_mm)
+    pitch_mm = float(link_pitch_mm)
+    bev_mm = float(bevel_mm)
+    if w_mm <= 0.0 or t_mm <= 0.0 or pitch_mm <= 0.0:
+        raise ValueError("link_w_mm, link_t_mm, and link_pitch_mm must all be > 0")
+    if bev_mm < 0.0:
+        raise ValueError(f"bevel_mm must be >= 0, got {bevel_mm!r}")
+
+    stations, arc_s, total_len = resample_path_mm(path_pts_mm, step_mm=pitch_mm, min_stations=2, max_stations=96)
+    tangents, binormals, normals = compute_parallel_transport_frames(stations)
+
+    n_links = max(1, len(stations) - 1)
+    eff_pitch = total_len / float(n_links)
+    link_centers = 0.5 * (stations[:-1] + stations[1:])
+    link_t = tangents[:-1] + tangents[1:]
+    link_t /= np.maximum(np.linalg.norm(link_t, axis=1, keepdims=True), 1e-12)
+    link_b = binormals[:-1] + binormals[1:]
+    link_b /= np.maximum(np.linalg.norm(link_b, axis=1, keepdims=True), 1e-12)
+    link_n = np.cross(link_t, link_b)
+    link_n /= np.maximum(np.linalg.norm(link_n, axis=1, keepdims=True), 1e-12)
+
+    gap_mm = max(0.18, min(0.45, w_mm * 0.018))
+    if style_key == "oyster_3piece":
+        w_center = w_mm * 0.36
+        w_side = max(1.0, (w_mm - w_center - 2.0 * gap_mm) * 0.5)
+        b_half = 0.5 * w_mm
+        pieces = [
+            {"role": "outer_L", "b0": -b_half, "b1": -b_half + w_side, "t_shift": -0.11 * eff_pitch, "t_scale": 1.0, "len_frac": 0.86},
+            {"role": "center", "b0": -0.5 * w_center, "b1": 0.5 * w_center, "t_shift": 0.11 * eff_pitch, "t_scale": 1.07, "len_frac": 0.90},
+            {"role": "outer_R", "b0": b_half - w_side, "b1": b_half, "t_shift": -0.11 * eff_pitch, "t_scale": 1.0, "len_frac": 0.86},
+        ]
+    elif style_key == "jubilee_5piece":
+        w_outer = w_mm * 0.24
+        w_mid = (w_mm - 2.0 * w_outer - 4.0 * gap_mm) / 3.0
+        b_half = 0.5 * w_mm
+        x1 = -b_half + w_outer
+        x2 = x1 + gap_mm + w_mid
+        x3 = x2 + gap_mm + w_mid
+        x4 = b_half - w_outer
+        pieces = [
+            {"role": "outer_L", "b0": -b_half, "b1": x1, "t_shift": -0.10 * eff_pitch, "t_scale": 1.0, "len_frac": 0.86},
+            {"role": "inner_L", "b0": x1 + gap_mm, "b1": x2, "t_shift": 0.10 * eff_pitch, "t_scale": 1.05, "len_frac": 0.88},
+            {"role": "center", "b0": x2 + gap_mm, "b1": x3, "t_shift": -0.06 * eff_pitch, "t_scale": 1.08, "len_frac": 0.90},
+            {"role": "inner_R", "b0": x3 + gap_mm, "b1": x4 - gap_mm, "t_shift": 0.10 * eff_pitch, "t_scale": 1.05, "len_frac": 0.88},
+            {"role": "outer_R", "b0": x4, "b1": b_half, "t_shift": -0.10 * eff_pitch, "t_scale": 1.0, "len_frac": 0.86},
+        ]
+    else:  # single_link
+        pieces = [
+            {"role": "full", "b0": -0.5 * w_mm, "b1": 0.5 * w_mm, "t_shift": 0.0, "t_scale": 1.0, "len_frac": 0.88},
+        ]
+
+    # Pivot pins sit at every inter-link hinge station (or link endpoints if single link)
+    pin_indices = list(range(1, len(stations) - 1)) if len(stations) > 2 else [0, len(stations) - 1]
+    return {
+        "style": style_key,
+        "link_count": int(n_links),
+        "piece_count_per_link": len(pieces),
+        "pivot_pin_count": len(pin_indices),
+        "total_length_mm": round(total_len, 4),
+        "effective_pitch_mm": round(eff_pitch, 4),
+        "link_w_mm": w_mm,
+        "link_t_mm": t_mm,
+        "bevel_mm": bev_mm,
+        "pieces": pieces,
+        "stations_mm": stations,
+        "tangents": tangents,
+        "binormals": binormals,
+        "normals": normals,
+        "link_centers_mm": link_centers,
+        "link_t": link_t,
+        "link_b": link_b,
+        "link_n": link_n,
+        "pin_indices": pin_indices,
+    }
+
+
+def plan_ribbon_strip(
+    path_pts_mm,
+    width_mm: float = 16.0,
+    thickness_mm: float = 0.18,
+    sprocket_pitch_mm: float = 7.62,
+    physical_sprockets: bool = False,
+) -> dict:
+    """Pure-NumPy planner for `build_perforated_ribbon_strip` (testable without `bpy`)."""
+    w_mm = float(width_mm)
+    t_mm = float(thickness_mm)
+    pitch_mm = float(sprocket_pitch_mm)
+    if w_mm <= 0.0 or t_mm <= 0.0 or pitch_mm <= 0.0:
+        raise ValueError("width_mm, thickness_mm, and sprocket_pitch_mm must all be > 0")
+
+    # Estimate raw length to choose smooth sub-pitch step
+    raw_pts = np.asarray(path_pts_mm, dtype=np.float64).reshape(-1, 3)
+    if len(raw_pts) < 2:
+        raise ValueError(f"path_pts_mm must contain at least 2 points, got {len(raw_pts)}")
+    approx_len = float(np.linalg.norm(np.diff(raw_pts, axis=0), axis=1).sum())
+    if approx_len <= 1e-6:
+        raise ValueError("path_pts_mm has zero arc length")
+
+    if physical_sprockets:
+        step = pitch_mm / 3.0
+    else:
+        step = min(pitch_mm * 0.5, max(approx_len / 28.0, pitch_mm * 0.25))
+
+    stations, arc_s, total_len = resample_path_mm(path_pts_mm, step_mm=step, min_stations=5, max_stations=192)
+    tangents, binormals, normals = compute_parallel_transport_frames(stations)
+    sprocket_count = max(1, int(round(total_len / pitch_mm)))
+    return {
+        "station_count": int(len(stations)),
+        "quad_segments": int(len(stations) - 1),
+        "total_length_mm": round(total_len, 4),
+        "width_mm": w_mm,
+        "thickness_mm": t_mm,
+        "sprocket_pitch_mm": pitch_mm,
+        "sprocket_count": int(sprocket_count),
+        "physical_sprockets": bool(physical_sprockets),
+        "stations_mm": stations,
+        "arc_s_mm": arc_s,
+        "tangents": tangents,
+        "binormals": binormals,
+        "normals": normals,
+    }
+
+
+# ---------------------------------------------------------------------------
+# Operator 6: Smooth Chamfered Articulated Link Chain (Watch / Oyster Links)
+# ---------------------------------------------------------------------------
+
+
+def _pillowed_stadium_profile_2d(half_len: float, half_t: float) -> list[tuple[float, float]]:
+    """Build a 16-point smooth pillowed-stadium loop in (t, n) with zero boxy faceting.
+
+    Point 0 sits at the front nose (+half_len, 0), points 1..7 sweep the domed top arc,
+    point 8 sits at the back nose (-half_len, 0), and points 9..15 mirror the bottom arc.
+    Designed so `_quad_cap_indices(16)` produces 7 crisp near-rectangular vertical strip quads.
+    """
+    r_nose = min(half_t * 0.90, half_len * 0.44)
+    s_flat = max(half_len - r_nose, half_len * 0.12)
+    dome = half_t * 0.14
+
+    pts: list[tuple[float, float]] = []
+    # k = 0: front tip
+    pts.append((s_flat + r_nose, 0.0))
+    # k = 1, 2: front-top curved nose
+    for deg in (32.0, 66.0):
+        a = math.radians(deg)
+        pts.append((s_flat + r_nose * math.cos(a), r_nose * math.sin(a) + dome * 0.20 * math.sin(a)))
+    # k = 3, 4, 5: smooth domed top crown
+    for frac in (0.58, 0.0, -0.58):
+        t_val = frac * s_flat
+        arch = dome * (1.0 - (frac * frac) * 0.72)
+        pts.append((t_val, half_t + arch))
+    # k = 6, 7: back-top curved nose
+    for deg in (114.0, 148.0):
+        a = math.radians(deg)
+        pts.append((-s_flat + r_nose * math.cos(a), r_nose * math.sin(a) + dome * 0.20 * math.sin(a)))
+    # k = 8: back tip
+    pts.append((-(s_flat + r_nose), 0.0))
+    # k = 9..15: mirror bottom arc cleanly (k=15 mirrors k=1, ..., k=9 mirrors k=7)
+    for mirror_k in range(7, 0, -1):
+        tk, nk = pts[mirror_k]
+        pts.append((tk, -nk))
+    return pts
+
+
+def _add_beveled_profile_solid(
+    bm,
+    uv_layer,
+    profile_tn: list[tuple[float, float]],
+    origin: np.ndarray,
+    t_ax: np.ndarray,
+    b_ax: np.ndarray,
+    n_ax: np.ndarray,
+    b0: float,
+    b1: float,
+    bev: float,
+    uv_scale: float,
+) -> None:
+    """Extrude a closed even-vertex 2D `(t, n)` profile across `[b0, b1]` along `b_ax`
+    with chamfered side shoulders and 100%-quad chord-strip end caps."""
+    n_prof = len(profile_tn)
+    width = b1 - b0
+    eff_bev = min(max(0.0, bev), width * 0.28)
+
+    # Compute inward unit normal per 2D profile vertex for clean uniform chamfer inset
+    prof_arr = np.asarray(profile_tn, dtype=np.float64)
+    radii = np.linalg.norm(prof_arr, axis=1)
+    max_t = max(float(np.max(np.abs(prof_arr[:, 0]))), 1e-9)
+    max_n = max(float(np.max(np.abs(prof_arr[:, 1]))), 1e-9)
+    eff_bev = min(eff_bev, max_t * 0.28, max_n * 0.32)
+
+    inset_tn = []
+    for i in range(n_prof):
+        p_prev = prof_arr[(i - 1) % n_prof]
+        p_cur = prof_arr[i]
+        p_next = prof_arr[(i + 1) % n_prof]
+        e0 = p_cur - p_prev
+        e1 = p_next - p_cur
+        # Outward 2D normal for CCW loop in (t, n): (dn, -dt)
+        n0 = np.array([e0[1], -e0[0]])
+        n1 = np.array([e1[1], -e1[0]])
+        n0 /= max(float(np.linalg.norm(n0)), 1e-12)
+        n1 /= max(float(np.linalg.norm(n1)), 1e-12)
+        navg = n0 + n1
+        nlen = float(np.linalg.norm(navg))
+        if nlen <= 1e-9:
+            navg = p_cur / max(radii[i], 1e-12)
+        else:
+            navg /= nlen
+        # Ensure outward orientation (positive dot with radial p_cur)
+        if float(np.dot(navg, p_cur)) < 0.0:
+            navg = -navg
+        inset_pt = p_cur - navg * eff_bev
+        inset_tn.append((float(inset_pt[0]), float(inset_pt[1])))
+
+    if eff_bev > 1e-7:
+        ring_specs = [
+            (b0, inset_tn),
+            (b0 + eff_bev, profile_tn),
+            (b1 - eff_bev, profile_tn),
+            (b1, inset_tn),
+        ]
+    else:
+        ring_specs = [(b0, profile_tn), (b1, profile_tn)]
+
+    rings = []
+    for b_pos, prof in ring_specs:
+        ring = []
+        for tv, nv in prof:
+            p = origin + tv * t_ax + b_pos * b_ax + nv * n_ax
+            ring.append(bm.verts.new((float(p[0]), float(p[1]), float(p[2]))))
+        rings.append(ring)
+
+    # Perimeter arc length for conformal UVs along profile
+    u_arc = [0.0]
+    for i in range(n_prof):
+        a = prof_arr[i]
+        b = prof_arr[(i + 1) % n_prof]
+        u_arc.append(u_arc[-1] + float(np.linalg.norm(b - a)))
+    v_arc = [0.0]
+    for i in range(len(ring_specs) - 1):
+        db = ring_specs[i + 1][0] - ring_specs[i][0]
+        dr = eff_bev if (ring_specs[i][1] is not ring_specs[i + 1][1]) else 0.0
+        v_arc.append(v_arc[-1] + math.hypot(db, dr))
+
+    inv_s = 1.0 / max(float(uv_scale), 1e-9)
+    for ri in range(len(rings) - 1):
+        r0, r1 = rings[ri], rings[ri + 1]
+        v0, v1 = v_arc[ri] * inv_s, v_arc[ri + 1] * inv_s
+        for k in range(n_prof):
+            kn = (k + 1) % n_prof
+            f = bm.faces.new((r0[k], r0[kn], r1[kn], r1[k]))
+            u0, u1 = u_arc[k] * inv_s, u_arc[kn + 1 if kn == 0 else kn] * inv_s
+            if kn == 0:
+                u1 = u_arc[-1] * inv_s
+            for loop, uv in zip(f.loops, ((u0, v0), (u1, v0), (u1, v1), (u0, v1))):
+                loop[uv_layer].uv = uv
+        e_seam = bm.edges.get((r0[0], r1[0]))
+        if e_seam is not None:
+            e_seam.seam = True
+
+    # 100%-quad chord-strip caps on both lateral end faces (zero poles, zero tris, zero n-gons)
+    cap_quads = _quad_cap_indices(n_prof)
+    for a, b, c, d in cap_quads:
+        f_l = bm.faces.new((rings[0][d], rings[0][c], rings[0][b], rings[0][a]))
+        for loop, idx in zip(f_l.loops, (d, c, b, a)):
+            tk, nk = inset_tn[idx]
+            loop[uv_layer].uv = ((tk + max_t) * inv_s, (nk + max_n) * inv_s)
+        f_r = bm.faces.new((rings[-1][a], rings[-1][b], rings[-1][c], rings[-1][d]))
+        for loop, idx in zip(f_r.loops, (a, b, c, d)):
+            tk, nk = inset_tn[idx]
+            loop[uv_layer].uv = ((tk + max_t) * inv_s, (nk + max_n) * inv_s)
+
+
+def build_articulated_link_chain(
+    name: str,
+    path_pts_mm,
+    link_w_mm: float = 20.0,
+    link_t_mm: float = 3.4,
+    link_pitch_mm: float = 10.5,
+    bevel_mm: float = 0.55,
+    style: str = "oyster_3piece",
+    collection=None,
+    unit_scale: str | float = "meters",
+):
+    """Build a smooth, chamfered 3-piece oyster/watch link chain with cylindrical pivot pin barrels.
+
+    Produces 100% pure quads with zero boxy faceting, zero n-gons, zero slivers,
+    100% sharp/UV seam sync, conformal UVs, and `WeightedNormal(keep_sharp=True)`.
+    Passes `topo_audit.audit_object(obj, profile='hardsurface')`.
+    """
+    import bmesh  # noqa: PLC0415
+    import bpy  # noqa: PLC0415
+
+    plan = plan_link_chain(
+        path_pts_mm,
+        link_w_mm=link_w_mm,
+        link_t_mm=link_t_mm,
+        link_pitch_mm=link_pitch_mm,
+        bevel_mm=bevel_mm,
+        style=style,
+    )
+    mm_per_u = resolve_detail_scale(unit_scale=unit_scale)
+    inv_mm = 1.0 / mm_per_u
+
+    bm = bmesh.new()
+    uv_layer = bm.loops.layers.uv.new("UVMap")
+
+    eff_pitch_u = plan["effective_pitch_mm"] * inv_mm
+    t_u = plan["link_t_mm"] * inv_mm
+    w_u = plan["link_w_mm"] * inv_mm
+    bev_u = plan["bevel_mm"] * inv_mm
+    uv_scale = max(w_u, eff_pitch_u, 1e-4)
+
+    # 1. Build each articulated multi-piece link along the smooth path frames
+    n_links = plan["link_count"]
+    for li in range(n_links):
+        c_u = plan["link_centers_mm"][li] * inv_mm
+        t_ax = plan["link_t"][li]
+        b_ax = plan["link_b"][li]
+        n_ax = plan["link_n"][li]
+
+        for pc in plan["pieces"]:
+            half_len_u = 0.5 * eff_pitch_u * float(pc["len_frac"])
+            half_t_u = 0.5 * t_u * float(pc["t_scale"])
+            prof = _pillowed_stadium_profile_2d(half_len_u, half_t_u)
+            piece_origin = c_u + (float(pc["t_shift"]) * inv_mm) * t_ax
+            _add_beveled_profile_solid(
+                bm,
+                uv_layer,
+                prof,
+                piece_origin,
+                t_ax,
+                b_ax,
+                n_ax,
+                b0=float(pc["b0"]) * inv_mm,
+                b1=float(pc["b1"]) * inv_mm,
+                bev=bev_u,
+                uv_scale=uv_scale,
+            )
+
+    # 2. Build cylindrical pivot pin barrels cleanly at every inter-link hinge axis
+    pin_r_u = min(t_u * 0.30, eff_pitch_u * 0.16)
+    pin_inset_u = min(w_u * 0.04, bev_u * 1.1)
+    pin_bev_u = min(pin_r_u * 0.24, bev_u * 0.65)
+    n_pin_seg = 16
+    pin_prof = [
+        (pin_r_u * math.cos(2.0 * math.pi * k / n_pin_seg), pin_r_u * math.sin(2.0 * math.pi * k / n_pin_seg))
+        for k in range(n_pin_seg)
+    ]
+    for si in plan["pin_indices"]:
+        p_u = plan["stations_mm"][si] * inv_mm
+        t_ax = plan["tangents"][si]
+        b_ax = plan["binormals"][si]
+        n_ax = plan["normals"][si]
+        _add_beveled_profile_solid(
+            bm,
+            uv_layer,
+            pin_prof,
+            p_u,
+            t_ax,
+            b_ax,
+            n_ax,
+            b0=-0.5 * w_u + pin_inset_u,
+            b1=0.5 * w_u - pin_inset_u,
+            bev=pin_bev_u,
+            uv_scale=uv_scale,
+        )
+
+    bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=1e-7)
+    # Keep smooth curved 16-pt link barrels & 16-pt pins smooth while 100% syncing edges >= 28 deg to UV seams
+    _ensure_uvs_and_sync(bm, sharp_deg=28.0, explicit_sharp_deg=42.0, preserve_existing_uvs=True)
+
+    me = bpy.data.meshes.new(name)
+    bm.to_mesh(me)
+    bm.free()
+    _set_smooth_polygons(me, True)
+    me.update()
+
+    obj = bpy.data.objects.new(name, me)
+    col = collection or bpy.context.scene.collection
+    if obj.name not in col.objects:
+        col.objects.link(obj)
+    _attach_weighted_normal(obj, weight=50, mode="FACE_AREA", keep_sharp=True)
+
+    obj["detail_craft_kind"] = "articulated_link_chain"
+    obj["detail_craft_link_style"] = plan["style"]
+    obj["detail_craft_link_count"] = int(n_links)
+    obj["detail_craft_pivot_pins"] = int(plan["pivot_pin_count"])
+    obj["detail_craft_pitch_mm"] = float(plan["effective_pitch_mm"])
+    return obj
+
+
+# ---------------------------------------------------------------------------
+# Operator 7: Supple Perforated 16mm Film / Belt Ribbon Strip
+# ---------------------------------------------------------------------------
+
+
+def build_perforated_ribbon_strip(
+    name: str,
+    path_pts_mm,
+    width_mm: float = 16.0,
+    thickness_mm: float = 0.18,
+    sprocket_pitch_mm: float = 7.62,
+    collection=None,
+    unit_scale: str | float = "meters",
+    physical_sprockets: bool = False,
+):
+    """Build a thin, supple catenary-ready film/belt strip with smooth curvature & clean quad UVs.
+
+    Produces a watertight 100%-quad strip with exact conformal UV parameterization
+    (`u in [0, 1]` across `width_mm`, `v = arc_length_mm / width_mm` along the strip)
+    ready for 16mm perforated celluloid alpha textures, or optional `physical_sprockets=True`
+    recessed edge notches spaced at `sprocket_pitch_mm`.
+    """
+    import bmesh  # noqa: PLC0415
+    import bpy  # noqa: PLC0415
+
+    plan = plan_ribbon_strip(
+        path_pts_mm,
+        width_mm=width_mm,
+        thickness_mm=thickness_mm,
+        sprocket_pitch_mm=sprocket_pitch_mm,
+        physical_sprockets=physical_sprockets,
+    )
+    mm_per_u = resolve_detail_scale(unit_scale=unit_scale)
+    inv_mm = 1.0 / mm_per_u
+
+    stations = plan["stations_mm"] * inv_mm
+    arc_s_mm = plan["arc_s_mm"]
+    binormals = plan["binormals"]
+    normals = plan["normals"]
+
+    half_w_u = 0.5 * plan["width_mm"] * inv_mm
+    half_t_u = 0.5 * plan["thickness_mm"] * inv_mm
+    notch_inset_u = min(half_w_u * 0.22, 1.6 * inv_mm)
+
+    bm = bmesh.new()
+    uv_layer = bm.loops.layers.uv.new("UVMap")
+
+    rings = []
+    n_st = len(stations)
+    for i in range(n_st):
+        c = stations[i]
+        b = binormals[i]
+        n = normals[i]
+        hw = half_w_u
+        if physical_sprockets and 1 <= i <= n_st - 2:
+            # Periodic recessed edge sprocket notches aligned to sprocket_pitch_mm
+            phase = (float(arc_s_mm[i]) % plan["sprocket_pitch_mm"]) / plan["sprocket_pitch_mm"]
+            if 0.34 <= phase <= 0.66:
+                hw = max(half_w_u * 0.65, half_w_u - notch_inset_u)
+        # 4-vertex closed cross-section: top_L, top_R, bot_R, bot_L (CCW looking along +T)
+        p_tl = c - hw * b + half_t_u * n
+        p_tr = c + hw * b + half_t_u * n
+        p_br = c + hw * b - half_t_u * n
+        p_bl = c - hw * b - half_t_u * n
+        rings.append([
+            bm.verts.new((float(p_tl[0]), float(p_tl[1]), float(p_tl[2]))),
+            bm.verts.new((float(p_tr[0]), float(p_tr[1]), float(p_tr[2]))),
+            bm.verts.new((float(p_br[0]), float(p_br[1]), float(p_br[2]))),
+            bm.verts.new((float(p_bl[0]), float(p_bl[1]), float(p_bl[2]))),
+        ])
+
+    w_mm = plan["width_mm"]
+    t_uv_w = max(plan["thickness_mm"] / w_mm, 0.005)
+
+    for i in range(n_st - 1):
+        r0, r1 = rings[i], rings[i + 1]
+        v0 = float(arc_s_mm[i]) / w_mm
+        v1 = float(arc_s_mm[i + 1]) / w_mm
+
+        # Top broad strip: (tl0, tr0, tr1, tl1) -> outward normal +N
+        f_top = bm.faces.new((r0[0], r0[1], r1[1], r1[0]))
+        for loop, uv in zip(f_top.loops, ((0.0, v0), (1.0, v0), (1.0, v1), (0.0, v1))):
+            loop[uv_layer].uv = uv
+
+        # Right thin rim: (tr0, br0, br1, tr1) -> outward normal +B
+        f_r = bm.faces.new((r0[1], r0[2], r1[2], r1[1]))
+        for loop, uv in zip(f_r.loops, ((1.0, v0), (1.0 + t_uv_w, v0), (1.0 + t_uv_w, v1), (1.0, v1))):
+            loop[uv_layer].uv = uv
+
+        # Bottom broad strip: (br0, bl0, bl1, br1) -> outward normal -N
+        f_bot = bm.faces.new((r0[2], r0[3], r1[3], r1[2]))
+        for loop, uv in zip(f_bot.loops, ((1.0, v0), (0.0, v0), (0.0, v1), (1.0, v1))):
+            loop[uv_layer].uv = uv
+
+        # Left thin rim: (bl0, tl0, tl1, bl1) -> outward normal -B
+        f_l = bm.faces.new((r0[3], r0[0], r1[0], r1[3]))
+        for loop, uv in zip(f_l.loops, ((-t_uv_w, v0), (0.0, v0), (0.0, v1), (-t_uv_w, v1))):
+            loop[uv_layer].uv = uv
+
+    # End caps (1 clean quad each)
+    f_start = bm.faces.new((rings[0][0], rings[0][3], rings[0][2], rings[0][1]))
+    for loop, uv in zip(f_start.loops, ((0.0, 0.0), (0.0, t_uv_w), (1.0, t_uv_w), (1.0, 0.0))):
+        loop[uv_layer].uv = uv
+    v_end = float(arc_s_mm[-1]) / w_mm
+    f_end = bm.faces.new((rings[-1][0], rings[-1][1], rings[-1][2], rings[-1][3]))
+    for loop, uv in zip(f_end.loops, ((0.0, v_end), (1.0, v_end), (1.0, v_end + t_uv_w), (0.0, v_end + t_uv_w))):
+        loop[uv_layer].uv = uv
+
+    _ensure_uvs_and_sync(bm, sharp_deg=28.0, explicit_sharp_deg=45.0, preserve_existing_uvs=True)
+
+    me = bpy.data.meshes.new(name)
+    bm.to_mesh(me)
+    bm.free()
+    _set_smooth_polygons(me, True)
+    me.update()
+
+    obj = bpy.data.objects.new(name, me)
+    col = collection or bpy.context.scene.collection
+    if obj.name not in col.objects:
+        col.objects.link(obj)
+    _attach_weighted_normal(obj, weight=50, mode="FACE_AREA", keep_sharp=True)
+
+    obj["detail_craft_kind"] = "perforated_ribbon_strip"
+    obj["ribbon_width_mm"] = float(plan["width_mm"])
+    obj["ribbon_thickness_mm"] = float(plan["thickness_mm"])
+    obj["sprocket_pitch_mm"] = float(plan["sprocket_pitch_mm"])
+    obj["ribbon_length_mm"] = float(plan["total_length_mm"])
+    obj["sprocket_count"] = int(plan["sprocket_count"])
+    obj["physical_sprockets"] = bool(physical_sprockets)
+    return obj
+
+
 __all__ = [
     "DETAIL_OPERATORS",
     "KNURL_STYLES",
+    "LINK_CHAIN_STYLES",
     "resolve_detail_scale",
     "bevel_tier_weights",
     "knurl_grid_dimensions",
     "classify_bevel_tiers",
+    "resample_path_mm",
+    "compute_parallel_transport_frames",
+    "plan_link_chain",
+    "plan_ribbon_strip",
     "apply_bevel_hierarchy",
     "add_shadow_gap_seam",
     "add_counterbored_seat",
     "add_mating_collar_gasket",
     "add_machined_knurl_band",
+    "build_articulated_link_chain",
+    "build_perforated_ribbon_strip",
 ]
