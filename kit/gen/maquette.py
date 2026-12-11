@@ -49,6 +49,31 @@ MATERIAL_PALETTE = {
     "rubber_grip": (0.16, 0.17, 0.19, 1.0),
     "brass_accent": (0.76, 0.60, 0.28, 1.0),
     "foliage_card": (0.28, 0.56, 0.30, 1.0),
+    # Direct 24 Smart PBR preset tags
+    "anodized_gunmetal": (0.16, 0.18, 0.21, 1.0),
+    "brushed_titanium": (0.58, 0.60, 0.63, 1.0),
+    "hammered_brass": (0.76, 0.57, 0.24, 1.0),
+    "forged_steel": (0.30, 0.32, 0.35, 1.0),
+    "tactical_polymer": (0.13, 0.14, 0.16, 1.0),
+    "worn_leather": (0.26, 0.16, 0.10, 1.0),
+    "varnished_walnut": (0.30, 0.17, 0.09, 1.0),
+    "painted_armor_olive": (0.23, 0.28, 0.18, 1.0),
+    "pcb_soldermask": (0.06, 0.28, 0.14, 1.0),
+    "optical_glass": (0.78, 0.88, 0.92, 1.0),
+    "satin_chrome": (0.80, 0.81, 0.83, 1.0),
+    "vulcanite_leatherette": (0.09, 0.095, 0.10, 1.0),
+    "matte_anodized_black": (0.09, 0.095, 0.105, 1.0),
+    "baked_enamel_cream": (0.86, 0.83, 0.75, 1.0),
+    "ar_optical_glass": (0.72, 0.86, 0.92, 1.0),
+    "honed_dark_basalt": (0.18, 0.185, 0.195, 1.0),
+    "weathered_oak": (0.40, 0.28, 0.17, 1.0),
+    "carved_limestone": (0.66, 0.63, 0.55, 1.0),
+    "glazed_ceramic": (0.82, 0.84, 0.79, 1.0),
+    "waxed_canvas": (0.36, 0.33, 0.24, 1.0),
+    "wrought_iron_rust": (0.18, 0.15, 0.14, 1.0),
+    "amber_apothecary_glass": (0.72, 0.36, 0.09, 1.0),
+    "industrial_yellow_enamel": (0.84, 0.62, 0.09, 1.0),
+    "polished_blade_steel": (0.76, 0.79, 0.83, 1.0),
     "default": (0.64, 0.67, 0.71, 1.0),
 }
 
@@ -368,18 +393,17 @@ def resolve_backend(backend="local", glb_path=None, image_path=None, out_dir=Non
 # ---------------------------------------------------------------------------
 
 
-# Mapping from maquette material tags to calibrated `pbr_smart_materials` presets / overrides.
+# Mapping from maquette material tags to ALL 24 calibrated `pbr_smart_materials` presets / overrides.
 MAQUETTE_SMART_MATERIAL_MAP = {
+    # Legacy maquette role aliases
     "matte_polymer": {"base_preset": "tactical_polymer", "base_color": (0.20, 0.22, 0.26)},
     "anodized_slate": {"base_preset": "anodized_gunmetal", "base_color": (0.24, 0.29, 0.36)},
     "ceramic_white": {
-        "base_preset": "painted_armor_olive",
+        "base_preset": "baked_enamel_cream",
         "name": "ceramic_white_coat",
-        "base_color": (0.76, 0.78, 0.80),
-        "primer_color": (0.46, 0.48, 0.50),
-        "wear_color": (0.64, 0.67, 0.71),
-        "roughness": 0.36,
-        "coat_weight": 0.22,
+        "base_color": (0.78, 0.80, 0.82),
+        "roughness": 0.24,
+        "coat_weight": 0.55,
     },
     "titanium": "brushed_titanium",
     "signal_amber": {
@@ -400,8 +424,149 @@ MAQUETTE_SMART_MATERIAL_MAP = {
     "rubber_grip": {"base_preset": "tactical_polymer", "name": "rubber_grip", "base_color": (0.12, 0.13, 0.15), "roughness": 0.74},
     "brass_accent": "hammered_brass",
     "foliage_card": {"base_preset": "painted_armor_olive", "name": "foliage_matte", "base_color": (0.24, 0.48, 0.26), "metallic": 0.0, "roughness": 0.64},
+    # All 16 core Smart PBR v3 presets
+    "anodized_gunmetal": "anodized_gunmetal",
+    "brushed_titanium": "brushed_titanium",
+    "hammered_brass": "hammered_brass",
+    "forged_steel": "forged_steel",
+    "tactical_polymer": "tactical_polymer",
+    "worn_leather": "worn_leather",
+    "varnished_walnut": "varnished_walnut",
+    "painted_armor_olive": "painted_armor_olive",
+    "pcb_soldermask": "pcb_soldermask",
+    "optical_glass": "optical_glass",
+    "satin_chrome": "satin_chrome",
+    "vulcanite_leatherette": "vulcanite_leatherette",
+    "matte_anodized_black": "matte_anodized_black",
+    "baked_enamel_cream": "baked_enamel_cream",
+    "ar_optical_glass": "ar_optical_glass",
+    "honed_dark_basalt": "honed_dark_basalt",
+    # All 8 v6.0 organic / architectural / machinery Smart PBR presets
+    "weathered_oak": "weathered_oak",
+    "carved_limestone": "carved_limestone",
+    "glazed_ceramic": "glazed_ceramic",
+    "waxed_canvas": "waxed_canvas",
+    "wrought_iron_rust": "wrought_iron_rust",
+    "amber_apothecary_glass": "amber_apothecary_glass",
+    "industrial_yellow_enamel": "industrial_yellow_enamel",
+    "polished_blade_steel": "polished_blade_steel",
     "default": "anodized_gunmetal",
 }
+
+# Graceful fallback definitions when running against a pre-v6 pbr_smart_materials preset table.
+_PRESET_FALLBACK_SPECS = {
+    "weathered_oak": {
+        "base_preset": "varnished_walnut",
+        "name": "weathered_oak",
+        "base_color": (0.36, 0.25, 0.15),
+        "wear_color": (0.50, 0.44, 0.36),
+        "grime_color": (0.09, 0.07, 0.05),
+        "metallic": 0.0,
+        "roughness": 0.68,
+        "coat_weight": 0.0,
+    },
+    "carved_limestone": {
+        "base_preset": "honed_dark_basalt",
+        "name": "carved_limestone",
+        "base_color": (0.64, 0.61, 0.54),
+        "wear_color": (0.76, 0.74, 0.68),
+        "grime_color": (0.20, 0.24, 0.16),
+        "metallic": 0.0,
+        "roughness": 0.78,
+        "coat_weight": 0.0,
+    },
+    "glazed_ceramic": {
+        "base_preset": "baked_enamel_cream",
+        "name": "glazed_ceramic",
+        "base_color": (0.82, 0.84, 0.78),
+        "wear_color": (0.60, 0.34, 0.22),
+        "wear_metallic": 0.0,
+        "wear_roughness": 0.76,
+        "metallic": 0.0,
+        "roughness": 0.14,
+        "coat_weight": 0.85,
+        "coat_roughness": 0.06,
+    },
+    "waxed_canvas": {
+        "base_preset": "worn_leather",
+        "name": "waxed_canvas",
+        "base_color": (0.34, 0.31, 0.22),
+        "wear_color": (0.48, 0.44, 0.34),
+        "grime_color": (0.10, 0.09, 0.07),
+        "metallic": 0.0,
+        "roughness": 0.82,
+        "coat_weight": 0.02,
+    },
+    "wrought_iron_rust": {
+        "base_preset": "forged_steel",
+        "name": "wrought_iron_rust",
+        "base_color": (0.15, 0.14, 0.145),
+        "wear_color": (0.44, 0.45, 0.47),
+        "grime_color": (0.28, 0.12, 0.06),
+        "metallic": 0.86,
+        "roughness": 0.50,
+    },
+    "amber_apothecary_glass": {
+        "base_preset": "optical_glass",
+        "name": "amber_apothecary_glass",
+        "base_color": (0.74, 0.34, 0.06),
+        "transmission": 0.90,
+        "roughness": 0.02,
+        "ior": 1.52,
+    },
+    "industrial_yellow_enamel": {
+        "base_preset": "painted_armor_olive",
+        "name": "industrial_yellow_enamel",
+        "base_color": (0.82, 0.60, 0.07),
+        "primer_color": (0.42, 0.22, 0.14),
+        "wear_color": (0.72, 0.74, 0.78),
+        "roughness": 0.32,
+        "coat_weight": 0.35,
+    },
+    "polished_blade_steel": {
+        "base_preset": "satin_chrome",
+        "name": "polished_blade_steel",
+        "base_color": (0.76, 0.79, 0.82),
+        "wear_color": (0.92, 0.94, 0.96),
+        "metallic": 0.98,
+        "roughness": 0.16,
+        "coat_weight": 0.10,
+    },
+}
+
+
+def resolve_smart_material_spec(mat_tag, available_presets=None):
+    """Resolve a material tag to a Smart PBR preset name or override dict with graceful fallback."""
+    key = str(mat_tag or "default").strip().lower()
+    spec = MAQUETTE_SMART_MATERIAL_MAP.get(key, key if key in _PRESET_FALLBACK_SPECS else MAQUETTE_SMART_MATERIAL_MAP["default"])
+
+    if available_presets is None:
+        try:
+            import pbr_smart_materials as PSM  # noqa: PLC0415
+
+            available_presets = set(PSM.list_presets())
+        except Exception:
+            available_presets = None
+
+    if available_presets is not None:
+        if isinstance(spec, str):
+            if spec in available_presets:
+                return spec
+            if spec in _PRESET_FALLBACK_SPECS:
+                fb = dict(_PRESET_FALLBACK_SPECS[spec])
+                if fb.get("base_preset") not in available_presets:
+                    fb["base_preset"] = "anodized_gunmetal"
+                return fb
+            return "anodized_gunmetal"
+        if isinstance(spec, dict):
+            base = str(spec.get("base_preset") or "anodized_gunmetal").strip().lower()
+            if base not in available_presets:
+                fb = dict(_PRESET_FALLBACK_SPECS.get(base, {"base_preset": "anodized_gunmetal"}))
+                fb.update({k: v for k, v in spec.items() if k != "base_preset"})
+                if fb.get("base_preset") not in available_presets:
+                    fb["base_preset"] = "anodized_gunmetal"
+                return fb
+    return spec
 
 
 def _color_for_material(tag, override_rgba=None):
@@ -624,7 +789,8 @@ def _assign_smart_material_to_part(obj, mat_tag, mat_cache=None, wear=0.35, grim
     try:
         import pbr_smart_materials as PSM  # noqa: PLC0415
 
-        spec = MAQUETTE_SMART_MATERIAL_MAP.get(key, MAQUETTE_SMART_MATERIAL_MAP["default"])
+        avail = set(PSM.list_presets())
+        spec = resolve_smart_material_spec(key, available_presets=avail)
         mat = PSM.apply_smart_material(
             obj,
             spec,

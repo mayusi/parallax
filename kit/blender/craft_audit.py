@@ -1614,7 +1614,12 @@ def _evaluate_single_silhouette(view: np.ndarray) -> dict:
 
     # 1. 32px thumbnail readability
     t32 = _downsample_mask_32(crop_mask)
-    t32_bin = t32 >= 0.45
+    # Shape distinctness: bbox_fill close to 1.0 means a raw un-stepped rectangle!
+    bbox_fill = fg_count / float(bh * bw)
+    # Open-frame / slender silhouettes (chairs, swords, lampposts with bbox_fill < 0.42)
+    # remain visually legible at 32px down to ~0.25 pixel coverage; solid blocks keep strict 0.45.
+    cov_thresh = 0.24 if bbox_fill < 0.42 else 0.45
+    t32_bin = t32 >= cov_thresh
     # Upsample back to crop_mask to measure silhouette survival IoU at 32px
     uy = np.linspace(0, 31, side).astype(np.int64)
     ux = np.linspace(0, 31, side).astype(np.int64)
@@ -1623,8 +1628,6 @@ def _evaluate_single_silhouette(view: np.ndarray) -> dict:
     union = max(int((up_mask | crop_mask).sum()), 1)
     iou_32 = inter / union
 
-    # Shape distinctness: bbox_fill close to 1.0 means a raw un-stepped rectangle!
-    bbox_fill = fg_count / float(bh * bw)
     # Mild penalty if silhouette is a solid 100% brick (bbox_fill > 0.94)
     shape_interest = 1.0 if bbox_fill < 0.88 else max(0.35, 1.0 - (bbox_fill - 0.88) * 5.0)
     thumb32_readability = float(np.clip(iou_32 * shape_interest, 0.0, 1.0))
@@ -1647,12 +1650,13 @@ def _evaluate_single_silhouette(view: np.ndarray) -> dict:
         rest_area_ratio = float(np.mean(fg_busy < 0.025))
     else:
         # Alpha-only: estimate rest area via interior core vs intricate boundary band
-        # An un-detailed blob has high calm interior; noisy spiky silhouette has low calm interior
-        r_band = max(2, side // 20)
+        # Clean slender/open-frame silhouettes (low bbox_fill and low high-frequency tertiary noise)
+        # use a proportional erosion band so thin sword blades/lampposts aren't misread as cluttered blobs.
+        r_band = max(1, side // 48) if (bbox_fill < 0.42 and ter < 0.26) else max(2, side // 20)
         soft = _box_blur_2d(crop_mask.astype(np.float64), r_band)
         fg_vals = soft[crop_mask]
-        # Core interior pixels (far from jagged indentations) read as rest area
-        rest_area_ratio = float(np.mean(fg_vals > 0.72))
+        thresh_soft = 0.52 if (bbox_fill < 0.42 and ter < 0.26) else 0.72
+        rest_area_ratio = float(np.mean(fg_vals > thresh_soft))
 
     return {
         "thumb32_readability": round(thumb32_readability, 4),
@@ -2696,6 +2700,139 @@ def audit_detail_rest_balance(objs) -> dict:
     }
 
 
+_GENERIC_FALLBACK_ARCHETYPES = frozenset({
+    "mechanical_prop",
+    "generic",
+    "generic_box",
+    "generic_prop",
+    "box",
+    "fallback",
+    "unknown",
+})
+
+_SPECIFIC_PROMPT_DOMAINS: tuple[tuple[str, tuple[str, ...]], ...] = (
+    ("street_lamp", ("street lamp", "streetlamp", "lamppost", "lamp post", "streetlight", "street light")),
+    ("bladed_weapon", ("broadsword", "longsword", "greatsword", "shortsword", "sword", "dagger", "katana", "scimitar", "rapier", "blade", "battleaxe", "battle axe", "halberd", "spear", "axe", "mace")),
+    ("seating_furniture", ("armchair", "chair", "stool", "bench", "throne", "barstool", "taboret", "seat")),
+    ("ranged_weapon", ("plasma rifle", "laser rifle", "assault rifle", "sniper rifle", "rifle", "blaster", "carbine", "shotgun", "pistol", "handgun", "revolver", "smg", "crossbow")),
+    ("architectural_arch", ("archway", "arch", "portal", "doorway", "gateway", "gate", "colonnade")),
+    ("vessel_bottle", ("apothecary bottle", "potion bottle", "bottle", "flask", "potion", "apothecary", "vase", "jar", "amphora", "jug", "decanter", "carafe", "vial")),
+    ("articulated_hand", ("robotic hand", "mechanical hand", "cybernetic hand", "prosthetic hand", "gauntlet", "prosthetic", "hand")),
+    ("industrial_vehicle", ("forklift", "fork lift", "skid steer", "loader", "tractor", "rover", "hand truck", "cart", "bulldozer", "excavator")),
+    ("optical_instrument", ("telescope", "spyglass", "monocular", "binoculars", "microscope", "refractor", "scope")),
+    ("pack_container", ("backpack", "rucksack", "knapsack", "satchel", "duffel", "field pack", "messenger bag", "bag", "pack")),
+    ("pressure_gauge", ("pressure gauge", "manometer", "barometer", "gauge", "dial")),
+    ("lantern", ("oil lantern", "field lantern", "hand lantern", "camp lantern", "lantern", "hurricane lamp", "table lamp", "desk lamp", "lamp")),
+)
+
+_GENERIC_PROMPT_HINTS = (
+    "generic",
+    "mechanical prop",
+    "test box",
+    "cube",
+    "junction box",
+    "control box",
+    "housing unit",
+    "placeholder",
+)
+
+
+def _match_prompt_domain(prompt_text: str | None) -> str | None:
+    """Return the specific semantic domain implied by `prompt_text`, or None if genuinely generic."""
+    if not prompt_text:
+        return None
+    import re  # noqa: PLC0415
+
+    text = " " + re.sub(r"[^a-z0-9]+", " ", str(prompt_text).lower()).strip() + " "
+    if not text.strip():
+        return None
+    for domain, phrases in _SPECIFIC_PROMPT_DOMAINS:
+        for phrase in phrases:
+            if " " in phrase and f" {phrase} " in text:
+                return domain
+    for domain, phrases in _SPECIFIC_PROMPT_DOMAINS:
+        for phrase in phrases:
+            if " " not in phrase and f" {phrase} " in text:
+                return domain
+    return None
+
+
+def audit_archetype_coherence(archetype_used: str | None, prompt_text: str | None = None) -> dict:
+    """Detect semantic collapse when a specific user prompt falls back to a generic box archetype.
+
+    Closes the blind spot where identical beveled `mechanical_prop` boxes posing as a sword,
+    chair, archway, forklift, or backpack previously passed with Grade A (90+).
+    """
+    arch = str(archetype_used or "").strip().lower()
+    prompt = str(prompt_text or "").strip()
+
+    if not arch and not prompt:
+        return {
+            "score": 100.0,
+            "coherent": True,
+            "fallback_collapsed": False,
+            "mismatch": False,
+            "archetype_used": arch,
+            "expected_domain": None,
+            "prompt_text": prompt,
+            "tells": [],
+        }
+
+    expected = _match_prompt_domain(prompt)
+    prompt_low = prompt.lower()
+    is_generic_prompt = (expected is None) and (
+        not prompt or any(h in prompt_low for h in _GENERIC_PROMPT_HINTS)
+    )
+    is_fallback = arch in _GENERIC_FALLBACK_ARCHETYPES
+
+    tells: list[str] = []
+    coherent = True
+    fallback_collapsed = False
+    mismatch = False
+    score = 100.0
+
+    if is_fallback and not is_generic_prompt:
+        coherent = False
+        fallback_collapsed = True
+        score = 25.0
+        target_hint = f" (expected {expected!r})" if expected else ""
+        tells.append(
+            f"Semantic archetype collapse: prompt {prompt!r} fell back to generic {arch!r} box{target_hint} "
+            f"— synthesize a recognizable domain silhouette instead of a generic placeholder"
+        )
+    elif expected is not None and arch and expected != arch:
+        # Allow legitimate sibling compatibility (e.g. a crate prompt routed to pack_container)
+        compatible_pairs = {
+            ("pack_container", "crate"),
+            ("bladed_weapon", "sword"),
+            ("seating_furniture", "chair"),
+            ("ranged_weapon", "rifle"),
+            ("architectural_arch", "arch"),
+            ("vessel_bottle", "bottle"),
+            ("articulated_hand", "hand"),
+            ("industrial_vehicle", "forklift"),
+            ("optical_instrument", "telescope"),
+        }
+        if (expected, arch) not in compatible_pairs:
+            coherent = False
+            mismatch = True
+            score = 45.0
+            tells.append(
+                f"Archetype mismatch: prompt {prompt!r} routed to {arch!r} instead of expected {expected!r}"
+            )
+
+    return {
+        "score": round(float(score), 2),
+        "coherent": bool(coherent),
+        "fallback_collapsed": bool(fallback_collapsed),
+        "mismatch": bool(mismatch),
+        "archetype_used": arch,
+        "expected_domain": expected,
+        "prompt_text": prompt,
+        "tells": tells,
+    }
+
+
 # ---------------------------------------------------------------------------
 # 7. Composite Anti-AI Asset Craft Gate
 # ---------------------------------------------------------------------------
@@ -2746,6 +2883,14 @@ def _suggest_fixes(pillars: dict, profile: str, diagnostics: dict | None = None)
         if dr_d.get("score", 100.0) < 75.0:
             fixes.append("Rebalance primary quiet rest zones vs small greeble clusters toward a 60/30/10 hierarchy")
 
+        ac_d = diagnostics.get("archetype_coherence", {})
+        if ac_d and not ac_d.get("coherent", True):
+            exp = ac_d.get("expected_domain")
+            if exp:
+                fixes.append(f"Route prompt to dedicated {exp!r} archetype synthesizer instead of {ac_d.get('archetype_used')!r}")
+            else:
+                fixes.append("Replace generic mechanical_prop fallback box with a domain-matched silhouette synthesizer")
+
     return fixes
 
 
@@ -2756,6 +2901,8 @@ def audit_asset_craft(
     unit_scale: str = "studs",
     profile: str = "hardsurface",
     mm_per_unit: float | None = None,
+    prompt: str | None = None,
+    archetype: str | None = None,
 ) -> dict:
     """Run all 5 Anti-AI visual craft pillars + v2 diagnostics and return composite craft_score + grade."""
     mm_u = _unit_scale.resolve_mm_per_unit(unit_scale=unit_scale, mm_per_unit=mm_per_unit)
@@ -2847,6 +2994,25 @@ def audit_asset_craft(
     if wear_res is not None:
         diagnostics["wear_restraint"] = wear_res
 
+    # Optional semantic archetype coherence check (explicit kwargs or Blender/dict metadata)
+    resolved_arch = archetype
+    resolved_prompt = prompt
+    for it in items:
+        if resolved_arch is None:
+            if isinstance(it, dict) and it.get("archetype"):
+                resolved_arch = str(it["archetype"])
+            elif hasattr(it, "get") and it.get("make_archetype"):
+                resolved_arch = str(it.get("make_archetype"))
+        if resolved_prompt is None:
+            if isinstance(it, dict) and it.get("prompt"):
+                resolved_prompt = str(it["prompt"])
+            elif hasattr(it, "get") and it.get("make_prompt"):
+                resolved_prompt = str(it.get("make_prompt"))
+    coh_res = None
+    if resolved_arch is not None or resolved_prompt is not None:
+        coh_res = audit_archetype_coherence(resolved_arch, prompt_text=resolved_prompt)
+        diagnostics["archetype_coherence"] = coh_res
+
     pillars = {
         "wireframe_rhythm": wf_res,
         "bevel_hierarchy": bv_res,
@@ -2887,6 +3053,12 @@ def audit_asset_craft(
     if dr_res["score"] < 70.0 and (dr_res["tertiary_greeble_ratio"] > 0.30 or dr_res["primary_quiet_ratio"] < 0.38):
         craft_score -= min(12.0, (100.0 - dr_res["score"]) * 0.22)
 
+    if coh_res is not None and not coh_res["coherent"]:
+        if coh_res["fallback_collapsed"]:
+            craft_score = min(craft_score - 35.0, 54.0)
+        else:
+            craft_score = min(craft_score - 22.0, 68.0)
+
     craft_score = round(max(0.0, min(100.0, craft_score)), 2)
     grade = score_to_grade(craft_score)
 
@@ -2894,7 +3066,7 @@ def audit_asset_craft(
     for k in ("wireframe_rhythm", "bevel_hierarchy", "junction_craft", "surface_storytelling", "silhouette_massing"):
         if k in pillars:
             anti_ai_tells.extend(pillars[k].get("tells", []))
-    for dk in ("uv_distortion", "wear_restraint", "trim_grounding", "detail_rest_balance"):
+    for dk in ("uv_distortion", "wear_restraint", "trim_grounding", "detail_rest_balance", "archetype_coherence"):
         if dk in diagnostics:
             # Only surface severe detail/rest tells into top-level anti_ai_tells (avoid nagging minimal 2-box fixtures)
             if dk == "detail_rest_balance" and diagnostics[dk]["score"] >= 75.0:

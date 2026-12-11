@@ -426,3 +426,36 @@ class TwoStops(unittest.TestCase):
             self.assertTrue(MK.stage_stop(r, "blockout"))
             r.log.close()
         self.assertEqual(calls, [])
+
+
+class LocalArchetypesRouting(unittest.TestCase):
+    """kit make --no-gen routes all 12 real-world prompt classes to dedicated archetypes, never a generic box."""
+
+    def test_infer_local_maquette_spec_routes_all_blind_prompts(self):
+        cases = {
+            "medieval broadsword": "bladed_weapon",
+            "wooden tavern chair": "seating_furniture",
+            "sci-fi plasma rifle": "ranged_weapon",
+            "stone gothic archway": "architectural_arch",
+            "ceramic apothecary bottle": "vessel_bottle",
+            "articulated robotic hand": "articulated_hand",
+            "industrial forklift": "industrial_vehicle",
+            "vintage brass telescope": "optical_instrument",
+            "leather field backpack": "pack_container",
+            "ornate iron street lamp": "street_lamp",
+            "industrial brass pressure gauge": "pressure_gauge",
+            "brass oil field lantern": "lantern",
+        }
+        for desc, want in cases.items():
+            spec = MK.infer_local_maquette_spec("test_prop", desc)
+            self.assertEqual(spec["archetype"], want, f"{desc!r} -> {spec['archetype']!r}")
+            self.assertEqual(spec["prompt"], desc)
+
+    def test_infer_local_maquette_spec_records_real_sizes_cleanly(self):
+        spec = MK.infer_local_maquette_spec(
+            "chair_sized",
+            "wooden tavern chair",
+            sizes={"height": {"mm": 890.0, "grade": "range", "key": "real_sizes.chair.height"}},
+        )
+        self.assertEqual(spec["archetype"], "seating_furniture")
+        self.assertEqual(spec["requested_sizes_mm"]["height"], 890.0)

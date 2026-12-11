@@ -514,6 +514,65 @@ class TestCraftAuditPure(unittest.TestCase):
         self.assertGreater(res_clutter["tertiary_greeble_ratio"], 0.30)
         self.assertTrue(any("greeble" in t.lower() or "clutter" in t.lower() for t in res_clutter["tells"]))
 
+    def test_v6_archetype_coherence_catches_generic_box_collapse_and_mismatch(self):
+        # 1. Specific prompt collapsing to generic mechanical_prop box -> flagged & heavily penalized!
+        bad_box = CA.audit_archetype_coherence("mechanical_prop", prompt_text="medieval broadsword")
+        self.assertFalse(bad_box["coherent"])
+        self.assertTrue(bad_box["fallback_collapsed"])
+        self.assertEqual(bad_box["expected_domain"], "bladed_weapon")
+        self.assertLessEqual(bad_box["score"], 30.0)
+        self.assertTrue(any("collapse" in t.lower() for t in bad_box["tells"]))
+
+        # 2. Street lamp misrouted to tabletop lantern -> flagged as mismatch!
+        mismatch = CA.audit_archetype_coherence("lantern", prompt_text="ornate iron street lamp")
+        self.assertFalse(mismatch["coherent"])
+        self.assertTrue(mismatch["mismatch"])
+        self.assertEqual(mismatch["expected_domain"], "street_lamp")
+        self.assertLessEqual(mismatch["score"], 50.0)
+
+        # 3. Matched domain archetype -> coherent 100.0
+        good = CA.audit_archetype_coherence("bladed_weapon", prompt_text="medieval broadsword")
+        self.assertTrue(good["coherent"])
+        self.assertEqual(good["score"], 100.0)
+        self.assertEqual(good["tells"], [])
+
+        # 4. Genuinely generic prompt -> mechanical_prop allowed cleanly
+        gen_ok = CA.audit_archetype_coherence("mechanical_prop", prompt_text="generic mechanical prop")
+        self.assertTrue(gen_ok["coherent"])
+        self.assertEqual(gen_ok["score"], 100.0)
+
+        # 5. Composite audit_asset_craft drops an otherwise Grade-A beveled box to <= 54 (Grade D)
+        #    when posing as a "medieval broadsword" (closes the #82 blind spot!)
+        gap_u = 0.8 / 280.0
+        v_ch1, f_ch1 = _make_chamfered_box_mesh(sx=0.4, sy=0.4, sz=0.2, bev=0.006)
+        v_ch1 = v_ch1 + np.array([-0.2 - gap_u * 0.5, 0.0, 0.0])
+        v_ch2, f_ch2 = _make_chamfered_box_mesh(sx=0.3, sy=0.32, sz=0.26, bev=0.005)
+        v_ch2 = v_ch2 + np.array([0.15 + gap_u * 0.5, 0.0, 0.03])
+        rng = np.random.default_rng(7)
+        yy, xx = np.mgrid[0:128, 0:128].astype(np.float32) / 128.0
+        macro = 0.14 * np.sin(2.0 * math.pi * xx) * np.cos(2.0 * math.pi * yy)
+        micro = rng.normal(0.0, 0.02, (128, 128)).astype(np.float32)
+        rich_pbr = {
+            "albedo_rgb": np.stack([np.clip(0.4 + macro + micro, 0.05, 0.95)] * 3, axis=-1),
+            "roughness": np.clip(0.5 - macro + micro, 0.08, 0.95),
+        }
+        parts = [
+            {"name": "BeveledHousing_A", "verts": v_ch1, "faces": f_ch1},
+            {"name": "BeveledHousing_B", "verts": v_ch2, "faces": f_ch2},
+        ]
+        collapsed = CA.audit_asset_craft(
+            parts,
+            pbr_maps=rich_pbr,
+            unit_scale="studs",
+            profile="hardsurface",
+            prompt="medieval broadsword",
+            archetype="mechanical_prop",
+        )
+        self.assertLessEqual(collapsed["craft_score"], 54.0)
+        self.assertIn(collapsed["grade"], ("D", "F"))
+        self.assertFalse(collapsed["diagnostics"]["archetype_coherence"]["coherent"])
+        self.assertTrue(any("collapse" in t.lower() for t in collapsed["anti_ai_tells"]))
+
 
 # ---------------------------------------------------------------------------
 # Headless Blender 5.2 Integration Test

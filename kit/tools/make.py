@@ -843,88 +843,19 @@ def sculpted_hull(r):
 
 # ================================================================================================= local CPU offline asset builder
 def infer_local_maquette_spec(name, obj_desc, sizes=None):
-    """Infer a rich, seated, MIT-safe multi-part parametric maquette spec (in mm) from `obj_desc`.
+    """Infer a universal 12-archetype parametric spec (in mm) from `obj_desc`.
 
-    Pure-Python (Tier 0-1 CPU friendly) fallback used when `--no-gen` is active or no GPU
-    generators are available offline. Detects domain archetypes (`pressure_gauge`, `lantern`,
-    `camera`, `drone`, `crate`, or general mechanical prop) and scales to any sourced `sizes`.
+    Pure-Python (Tier 0-1 CPU friendly) offline router used when `--no-gen` is active or no GPU
+    generators are available. Delegates to `kit/gen/make_archetypes.py` so every real-world
+    prompt class builds a genuinely recognizable multi-part 3D silhouette grounded at Z=0 with
+    uniform origin-anchored scaling (preventing per-part real_sizes drift / floating assemblies).
     """
-    desc = str(obj_desc or name or "prop").lower()
-    h_mm = float((sizes or {}).get("height", {}).get("mm") or 0.0)
-    w_mm = float((sizes or {}).get("width", {}).get("mm") or 0.0)
+    gen_dir = os.path.join(REPO, "kit", "gen")
+    if gen_dir not in sys.path:
+        sys.path.insert(0, gen_dir)
+    import make_archetypes as MA  # noqa: PLC0415
 
-    if any(k in desc for k in ("pressure gauge", "gauge", "manometer", "barometer", "dial")):
-        dia = max(72.0, min(180.0, w_mm if w_mm > 20.0 else 110.0))
-        return {
-            "name": name,
-            "archetype": "pressure_gauge",
-            "unit": "mm",
-            "symmetry": "X",
-            "dial_diameter_mm": round(dia, 2),
-            "dial_label": "BAR / PSI",
-            "serial_code": "PG-160",
-            "primary_material": "hammered_brass" if "brass" in desc else "brushed_titanium",
-            "accent_material": "anodized_gunmetal",
-            "parts": [
-                {"name": "gauge_casing", "primitive": "cylinder", "size": [dia, dia, dia * 0.40],
-                 "location": [0.0, 0.0, dia * 0.88], "rotation_deg": [90.0, 0.0, 0.0],
-                 "material": "brass_accent", "role": "hero"},
-                {"name": "bezel_rim", "primitive": "cylinder", "size": [dia * 1.07, dia * 1.07, dia * 0.14],
-                 "location": [0.0, -dia * 0.24, dia * 0.88], "rotation_deg": [90.0, 0.0, 0.0],
-                 "material": "brass_accent", "role": "hero"},
-                {"name": "glass_face", "primitive": "cylinder", "size": [dia * 0.90, dia * 0.90, 4.0],
-                 "location": [0.0, -dia * 0.28, dia * 0.88], "rotation_deg": [90.0, 0.0, 0.0],
-                 "material": "optic_cyan", "role": "hero"},
-                {"name": "stem_fitting", "primitive": "cylinder", "size": [dia * 0.22, dia * 0.22, dia * 0.34],
-                 "location": [0.0, 0.0, dia * 0.20], "material": "brass_accent", "role": "structural"},
-                {"name": "relief_vent", "primitive": "cylinder", "size": [dia * 0.14, dia * 0.14, dia * 0.14],
-                 "location": [0.0, 0.0, dia * 1.46], "material": "titanium", "role": "detail"},
-                {"name": "mount_flange", "primitive": "box", "size": [dia * 1.24, 8.0, dia * 0.28],
-                 "location": [0.0, dia * 0.24, dia * 0.88], "material": "anodized_slate", "role": "structural"},
-            ],
-        }
-
-    if any(k in desc for k in ("lantern", "lamp", "beacon")):
-        scale = (h_mm / 260.0) if h_mm > 30.0 else 1.0
-        return {
-            "name": name,
-            "archetype": "lantern",
-            "unit": "mm",
-            "symmetry": "X",
-            "parts": [
-                {"name": "base_plinth", "primitive": "cylinder", "size": [126 * scale, 126 * scale, 38 * scale],
-                 "location": [0.0, 0.0, 19 * scale], "material": "brass_accent", "role": "structural"},
-                {"name": "glass_globe", "primitive": "cylinder", "size": [92 * scale, 92 * scale, 128 * scale],
-                 "location": [0.0, 0.0, 108 * scale], "material": "optic_cyan", "role": "hero"},
-                {"name": "crown_cap", "primitive": "cone", "size": [132 * scale, 132 * scale, 48 * scale],
-                 "location": [0.0, 0.0, 204 * scale], "material": "anodized_slate", "role": "hero"},
-                {"name": "guard_strut", "primitive": "box", "size": [10 * scale, 10 * scale, 132 * scale],
-                 "location": [54 * scale, 0.0, 108 * scale], "symmetry": "X", "material": "titanium", "role": "detail"},
-            ],
-        }
-
-    # General industrial mechanical prop spec (seated, multi-part, X-symmetric)
-    scale = (h_mm / 180.0) if h_mm > 30.0 else 1.0
-    primary_mat = "brass_accent" if "brass" in desc else ("titanium" if "steel" in desc or "metal" in desc else "anodized_slate")
-    return {
-        "name": name,
-        "archetype": "mechanical_prop",
-        "unit": "mm",
-        "symmetry": "X",
-        "parts": [
-            {"name": "core_housing", "primitive": "box", "size": [140 * scale, 110 * scale, 96 * scale],
-             "location": [0.0, 0.0, 68 * scale], "material": primary_mat, "role": "hero"},
-            {"name": "top_cap", "primitive": "box", "size": [120 * scale, 92 * scale, 24 * scale],
-             "location": [0.0, 0.0, 132 * scale], "material": "titanium", "role": "hero"},
-            {"name": "base_foot", "primitive": "box", "size": [156 * scale, 122 * scale, 18 * scale],
-             "location": [0.0, 0.0, 9 * scale], "material": "matte_polymer", "role": "structural"},
-            {"name": "front_port", "primitive": "cylinder", "size": [52 * scale, 52 * scale, 28 * scale],
-             "location": [0.0, -72 * scale, 68 * scale], "rotation_deg": [90.0, 0.0, 0.0],
-             "material": "optic_cyan", "role": "hero"},
-            {"name": "side_lug", "primitive": "box", "size": [22 * scale, 48 * scale, 38 * scale],
-             "location": [84 * scale, 0.0, 68 * scale], "symmetry": "X", "material": "brass_accent", "role": "detail"},
-        ],
-    }
+    return MA.infer_archetype_spec(name, obj_desc, sizes=sizes)
 
 
 LOCAL_PBR_DEFAULT_WEAR = 0.28
@@ -932,20 +863,18 @@ LOCAL_PBR_DEFAULT_GRIME = 0.22
 
 
 def _local_blender_driver_script():
-    """Return a self-contained Blender 5.2 Tier 0-1 CPU script that builds, details, textures,
-    exports (.blend + .glb), enforces metric UVs, audits (`topo_audit` + Craft Audit v2), and
-    optionally emits a 5-pass `diagnostic_strip.png` for an offline `kit make` asset.
+    """Return a self-contained Blender 5.2 Tier 0-1 CPU script that builds any of the 12
+    real-world archetypes via `make_archetypes.build_archetype_asset`, enforces metric UVs &
+    100% sharp/UV-seam sync, exports (.blend + .glb), runs `topo_audit` + Craft Audit v2
+    (including semantic `archetype_coherence`), and optionally emits `diagnostic_strip.png`.
     """
     return r'''
 import json
-import math
 import os
 import sys
 
-import bmesh
 import bpy
 import numpy as np
-from mathutils import Euler, Vector
 
 args = sys.argv[sys.argv.index("--") + 1 :]
 REPO = args[0]
@@ -962,12 +891,10 @@ for _p in (os.path.join(REPO, "kit", "blender"), os.path.join(REPO, "kit", "gen"
         sys.path.insert(0, _p)
 
 import craft_audit as CA
+import make_archetypes as MA
 import maquette as MQ
-import pbr_smart_materials as PSM
-import rbx_detail_craft as DC
 import rbx_lookdev as LD
 import topo_audit as TA
-import uv_autoseam as UA
 
 os.makedirs(OUT_DIR, exist_ok=True)
 with open(SPEC_PATH, encoding="utf-8") as fh:
@@ -977,463 +904,21 @@ bpy.ops.wm.read_factory_settings(use_empty=True)
 col = bpy.data.collections.new(f"MakeLocal_{NAME}")
 bpy.context.scene.collection.children.link(col)
 
-unit_scale = "meters"
-mm_per_u = 1000.0
-M = 0.001  # mm -> meters
-
-
-def _make_lathe_quad_solid(name, profile_rz_mm, n_seg=32, axis="Z", center_mm=(0.0, 0.0, 0.0), closed_loop=True):
-    """Build a 100%-quad watertight machined solid by revolving a 2D (r_mm, z_mm) profile."""
-    bm = bmesh.new()
-    t_ax, b_ax, n_ax = DC._axis_basis(axis)
-    orig = np.asarray(center_mm, dtype=np.float64) * M
-    rings = []
-    for r_mm, z_mm in profile_rz_mm:
-        r_u = max(1e-5, float(r_mm) * M)
-        z_u = float(z_mm) * M
-        ring = []
-        for k in range(n_seg):
-            ang = 2.0 * math.pi * k / n_seg
-            p = orig + (r_u * math.cos(ang)) * t_ax + (r_u * math.sin(ang)) * b_ax + z_u * n_ax
-            ring.append(bm.verts.new((float(p[0]), float(p[1]), float(p[2]))))
-        rings.append(ring)
-
-    m_rings = len(rings)
-    limit = m_rings if closed_loop else (m_rings - 1)
-    for i in range(limit):
-        r0 = rings[i]
-        r1 = rings[(i + 1) % m_rings]
-        for k in range(n_seg):
-            kn = (k + 1) % n_seg
-            bm.faces.new((r0[k], r0[kn], r1[kn], r1[k]))
-
-    if not closed_loop:
-        # Cap open top and bottom with clean 100%-quad Coons grid (0 fan hubs, 0 slivers)
-        for ring_end, flip in ((rings[-1], False), (rings[0], True)):
-            su = max(1, n_seg // 4)
-            sv = max(1, (n_seg // 2) - su)
-            pts = np.array([tuple(v.co) for v in ring_end], dtype=np.float64)
-            B = pts[0 : su + 1]
-            R = pts[su : su + sv + 1]
-            T = pts[su + sv : 2 * su + sv + 1][::-1]
-            L = np.vstack([pts[2 * su + sv :], pts[0:1]])[::-1]
-            grid = {}
-            for ii in range(su + 1):
-                grid[(ii, 0)] = ring_end[ii]
-                grid[(ii, sv)] = ring_end[2 * su + sv - ii]
-            for jj in range(1, sv):
-                grid[(su, jj)] = ring_end[su + jj]
-                grid[(0, jj)] = ring_end[(2 * su + 2 * sv - jj) % n_seg]
-            for ii in range(1, su):
-                s = ii / float(su)
-                for jj in range(1, sv):
-                    t = jj / float(sv)
-                    pt = (
-                        (1.0 - t) * B[ii] + t * T[ii] + (1.0 - s) * L[jj] + s * R[jj]
-                        - ((1.0 - s) * (1.0 - t) * B[0] + s * (1.0 - t) * B[-1] + s * t * T[-1] + (1.0 - s) * t * T[0])
-                    )
-                    grid[(ii, jj)] = bm.verts.new((float(pt[0]), float(pt[1]), float(pt[2])))
-            for ii in range(su):
-                for jj in range(sv):
-                    vs_q = (grid[(ii, jj)], grid[(ii + 1, jj)], grid[(ii + 1, jj + 1)], grid[(ii, jj + 1)])
-                    bm.faces.new(vs_q[::-1] if flip else vs_q)
-
-    bmesh.ops.recalc_face_normals(bm, faces=bm.faces[:])
-    bm.normal_update()
-    obj, _ = DC._finalize_new_object(bm, name, collection=col, sharp_deg=30.0, explicit_sharp_deg=30.0)
-    return obj
-
-
-def _make_beveled_box(name, size_mm, center_mm, bevel_mm=1.2, segs=2):
-    bm = bmesh.new()
-    ret = bmesh.ops.create_cube(bm, size=1.0)
-    sx, sy, sz = (float(v) * M for v in size_mm)
-    bmesh.ops.scale(bm, vec=(sx, sy, sz), verts=ret["verts"])
-    bev_u = min(float(bevel_mm) * M, min(sx, sy, sz) * 0.25)
-    if bev_u > 1e-6:
-        bmesh.ops.bevel(
-            bm,
-            geom=bm.edges[:],
-            offset=bev_u,
-            offset_type="OFFSET",
-            segments=max(1, int(segs)),
-            profile=0.55,
-            affect="EDGES",
-            clamp_overlap=True,
-        )
-    bmesh.ops.translate(bm, vec=tuple(float(v) * M for v in center_mm), verts=bm.verts[:])
-    bmesh.ops.recalc_face_normals(bm, faces=bm.faces[:])
-    bm.normal_update()
-    obj, _ = DC._finalize_new_object(bm, name, collection=col, sharp_deg=30.0, explicit_sharp_deg=30.0)
-    return obj
-
-
-def _build_pressure_gauge_assembly(spec_d):
-    """Build a senior-AAA Industrial Brass Pressure Gauge with hammered brass bezel, machined
-    hex NPT fitting collar + gasket, glass face, crisp graduated circular dial stencil, pointer
-    needle, top vent cap, and rear mount flange with counterbored screws."""
-    dia = float(spec_d.get("dial_diameter_mm", 110.0))
-    r = 0.5 * dia
-    cz = r + 48.0  # gauge dial center height above Z=0 floor (leaves room for hex stem below!)
-    depth = dia * 0.36
-    y_back = depth * 0.5
-    y_front = -depth * 0.5
-
-    parts = []
-    # 1. Main hammered brass cylindrical casing (open front recessed cavity + chamfered back ribs)
-    ch = 1.6
-    case_prof = [
-        (r * 0.86, y_back),
-        (r - ch, y_back),
-        (r, y_back - ch),
-        (r, y_back - 8.0),
-        (r + 2.2, y_back - 9.4),
-        (r + 2.2, y_back - 13.0),
-        (r, y_back - 14.4),
-        (r, y_front + 5.0),
-        (r - 0.8, y_front + 4.2),
-        (r - 0.8, y_front + 1.0),
-        (r - 4.0, y_front + 1.0),
-        (r - 4.0, y_front + 8.5),
-        (r - 4.8, y_front + 9.2),
-        (r - 4.8, y_back - 5.5),
-        (r * 0.86, y_back - 5.5),
-    ]
-    # Use a watertight closed revolve for the outer ring shell + separate backplate for clean zero-fan caps
-    casing = _make_lathe_quad_solid(
-        "Gauge_Brass_Casing",
-        [
-            (r - 5.0, y_back - 5.0),
-            (r - ch, y_back - 5.0),
-            (r, y_back - 5.0 + ch),
-            (r, y_back - ch),
-            (r - ch, y_back),
-            (r - 5.0, y_back),
-        ],
-        n_seg=32,
-        axis="-Y",
-        center_mm=(0.0, 0.0, cz),
-        closed_loop=True,
-    )
-    # Remove unused temp mesh; build clean stepped cylindrical drum (closed_loop=False -> Coons quad back/front!)
-    bpy.data.objects.remove(casing, do_unlink=True)
-
-    drum_prof = [
-        (r - 2.4, -y_back),
-        (r - 0.8, -y_back + 0.6),
-        (r, -y_back + 2.0),
-        (r, -y_back + 6.5),
-        (r, -y_back + 11.0),
-        (r + 1.0, -y_back + 11.8),
-        (r + 2.4, -y_back + 12.8),
-        (r + 2.4, -y_back + 17.2),
-        (r + 1.0, -y_back + 18.2),
-        (r, -y_back + 19.0),
-        (r, -y_back + 26.0),
-        (r, -y_front - 3.2),
-        (r - 1.2, -y_front - 1.8),
-        (r - 2.6, -y_front - 1.6),
-    ]
-    drum = _make_lathe_quad_solid("Gauge_Brass_Drum", drum_prof, n_seg=32, axis="-Y", center_mm=(0.0, 0.0, cz), closed_loop=False)
-    PSM.apply_smart_material(drum, spec_d.get("primary_material", "hammered_brass"), wear=DEFAULT_WEAR, grime=DEFAULT_GRIME, name="Gauge_HammeredBrass")
-    parts.append(drum)
-
-    # 2. Stepped Front Bezel Ring (with crisp 0.7mm shadow gap + chamfered outer/inner rims!)
-    y_bz0 = -y_front - 0.9
-    y_bz1 = y_bz0 + 11.5
-    r_bz_in = r - 7.5
-    r_bz_out = r + 4.2
-    bezel_prof = [
-        (r_bz_in + 0.8, y_bz0),
-        (r_bz_out - 1.6, y_bz0),
-        (r_bz_out, y_bz0 + 1.6),
-        (r_bz_out, y_bz0 + 5.0),
-        (r_bz_out, y_bz1 - 3.4),
-        (r_bz_out - 2.8, y_bz1),
-        (r_bz_in + 2.0, y_bz1),
-        (r_bz_in, y_bz1 - 2.0),
-        (r_bz_in, y_bz0 + 4.5),
-        (r_bz_in, y_bz0 + 1.0),
-    ]
-    bezel = _make_lathe_quad_solid("Gauge_Bezel_Ring", bezel_prof, n_seg=32, axis="-Y", center_mm=(0.0, 0.0, cz), closed_loop=True)
-    PSM.apply_smart_material(bezel, "hammered_brass", wear=DEFAULT_WEAR, grime=DEFAULT_GRIME, name="Gauge_BezelBrass")
-    parts.append(bezel)
-
-    # 3. Graduated Pressure Dial Plate with planar front UVs + crisp `stamp_technical_decal` dial texture!
-    dial_r = r_bz_in - 0.6
-    dial_y = y_bz0 + 2.0
-    dial = _make_lathe_quad_solid(
-        "Gauge_Dial_Plate",
-        [(dial_r - 0.6, dial_y - 1.4), (dial_r, dial_y - 0.8), (dial_r, dial_y), (dial_r - 0.6, dial_y + 0.6)],
-        n_seg=32,
-        axis="-Y",
-        center_mm=(0.0, 0.0, cz),
-        closed_loop=False,
-    )
-    # Assign exact circular planar UV on dial so circular graduated scale stencil maps 1:1 onto dial face!
-    bm_d = bmesh.new()
-    bm_d.from_mesh(dial.data)
-    uv_d = bm_d.loops.layers.uv.active or bm_d.loops.layers.uv.new("UVMap")
-    r_dial_u = dial_r * M
-    cz_u = cz * M
-    for f in bm_d.faces:
-        for lp in f.loops:
-            u = 0.5 + (lp.vert.co.x / max(2.0 * r_dial_u, 1e-6))
-            v = 0.5 + ((lp.vert.co.z - cz_u) / max(2.0 * r_dial_u, 1e-6))
-            lp[uv_d].uv = (max(0.01, min(0.99, u)), max(0.01, min(0.99, v)))
-    bm_d.to_mesh(dial.data)
-    bm_d.free()
-    dial.data.update()
-
-    # Compose real 512px aged cream enamel dial PBR texture with circular graduated pressure ticks + serial stencil!
-    pbr_dir = os.path.join(OUT_DIR, f"{NAME}_pbr")
-    os.makedirs(pbr_dir, exist_ok=True)
-    res_tex = 512
-    yy_t, xx_t = np.mgrid[0:res_tex, 0:res_tex].astype(np.float32) / float(res_tex)
-    rad_t = np.hypot(xx_t - 0.5, yy_t - 0.5) * 2.0
-    ao_t = np.clip(1.0 - 0.45 * np.clip((rad_t - 0.65) / 0.35, 0.0, 1.0), 0.35, 1.0).astype(np.float32)
-    curv_t = np.clip(0.5 + 0.22 * np.clip((rad_t - 0.78) / 0.22, 0.0, 1.0), 0.0, 1.0).astype(np.float32)
-    dial_preset = {
-        "base_preset": "painted_armor_olive",
-        "name": "aged_enamel_dial",
-        "base_color": (0.88, 0.84, 0.74),
-        "primer_color": (0.64, 0.58, 0.46),
-        "wear_color": (0.42, 0.37, 0.30),
-        "wear_metallic": 0.10,
-        "grime_color": (0.24, 0.20, 0.15),
-        "metallic": 0.02,
-        "roughness": 0.34,
-        "roughness_variation": 0.09,
-        "albedo_variation": 0.06,
-    }
-    dial_maps = PSM.compose_smart_pbr_maps(dial_preset, {"ao": ao_t, "curvature": curv_t}, wear=DEFAULT_WEAR, grime=DEFAULT_GRIME, seed=17)
-    dial_maps = PSM.stamp_technical_decal(
-        dial_maps,
-        kind="scale_ring",
-        uv_box=(0.06, 0.06, 0.94, 0.94),
-        color=(0.09, 0.08, 0.07),
-        opacity=0.96,
-        wear_chipping=0.20,
-        engrave_depth=-0.12,
-        opts={"circular": True, "major_ticks": 12, "minor_per_major": 4, "arc_deg": 270.0, "start_deg": 135.0},
-    )
-    dial_maps = PSM.stamp_technical_decal(
-        dial_maps,
-        kind="serial_text",
-        uv_box=(0.24, 0.26, 0.76, 0.39),
-        text=str(spec_d.get("dial_label", "BAR / PSI")),
-        color=(0.14, 0.12, 0.10),
-        opacity=0.94,
-        wear_chipping=0.18,
-        engrave_depth=-0.08,
-    )
-    dial_maps = PSM.stamp_technical_decal(
-        dial_maps,
-        kind="serial_text",
-        uv_box=(0.30, 0.64, 0.70, 0.74),
-        text=str(spec_d.get("serial_code", "PG-160")),
-        color=(0.68, 0.16, 0.12),
-        opacity=0.92,
-        wear_chipping=0.20,
-    )
-    saved_dial = PSM.save_smart_pbr_set(dial_maps, pbr_dir, f"{NAME}_dial", engine="roblox")
-    PSM.apply_smart_material(dial, dial_preset, baked_paths=saved_dial["files"], wear=DEFAULT_WEAR, grime=DEFAULT_GRIME, name="Gauge_EnamelDial")
-    parts.append(dial)
-
-    # 4. Precision Blued-Steel Indicator Needle + Brass Pivot Cap (seated cleanly in front of dial!)
-    needle_y = -(dial_y + 2.4)
-    needle = _make_beveled_box("Gauge_Pointer_Needle", (3.2, 1.4, dial_r * 1.18), (0.0, needle_y, cz), bevel_mm=0.28, segs=1)
-    needle.location = (0.0, 0.0, 0.0)
-    # Rotate needle about Y around dial center (0, needle_y, cz) to read ~65% pressure!
-    bm_n = bmesh.new()
-    bm_n.from_mesh(needle.data)
-    pivot_v = Vector((0.0, needle_y * M, cz * M))
-    rot_m = Euler((0.0, math.radians(-48.0), 0.0), "XYZ").to_matrix()
-    for v in bm_n.verts:
-        rel = v.co - pivot_v
-        # Taper tip upward
-        if rel.z > 0.008:
-            t_t = min(1.0, rel.z / (dial_r * 0.6 * M))
-            rel.x *= (1.0 - 0.65 * t_t)
-        v.co = pivot_v + (rot_m @ rel)
-    bm_n.to_mesh(needle.data)
-    bm_n.free()
-    needle.data.update()
-    PSM.apply_smart_material(needle, "anodized_gunmetal", wear=DEFAULT_WEAR, grime=DEFAULT_GRIME, name="Gauge_PointerSteel")
-    parts.append(needle)
-
-    pivot_cap = _make_lathe_quad_solid(
-        "Gauge_Pivot_Cap",
-        [(5.2, dial_y + 1.0), (5.8, dial_y + 1.8), (5.8, dial_y + 4.2), (4.6, dial_y + 5.4), (3.0, dial_y + 5.8)],
-        n_seg=16,
-        axis="-Y",
-        center_mm=(0.0, 0.0, cz),
-        closed_loop=False,
-    )
-    PSM.apply_smart_material(pivot_cap, "hammered_brass", wear=DEFAULT_WEAR, grime=DEFAULT_GRIME, name="Gauge_PivotBrass")
-    parts.append(pivot_cap)
-
-    # 5. Protective Beveled Optical Glass Lens (seated inside bezel with 0.6mm clearance ahead of pivot!)
-    glass_y = y_bz1 - 2.8
-    glass = _make_lathe_quad_solid(
-        "Gauge_Optical_Glass",
-        [(r_bz_in - 1.4, glass_y - 1.6), (r_bz_in - 0.8, glass_y - 1.0), (r_bz_in - 0.8, glass_y + 0.6), (r_bz_in - 1.5, glass_y + 1.2)],
-        n_seg=32,
-        axis="-Y",
-        center_mm=(0.0, 0.0, cz),
-        closed_loop=False,
-    )
-    PSM.apply_smart_material(glass, "optical_glass", wear=0.14, grime=0.12, name="Gauge_OpticalGlass")
-    parts.append(glass)
-
-    # 6. Bottom Machined Mating Collar + Elastomer Gasket + Hex NPT Brass Stem Fitting (seated cleanly at bottom of drum!)
-    stem_top_z = cz - r - 0.5
-    collar_res = DC.add_mating_collar_gasket(
-        name="Gauge_Stem_Collar",
-        center=(0.0, 0.0, stem_top_z * M),
-        axis="-Z",
-        radius_mm=11.0,
-        flange_width_mm=5.5,
-        collar_height_mm=6.0,
-        gasket_mm=1.2,
-        bolts=4,
-        unit_scale="meters",
-        collection=col,
-    )
-    for hw in collar_res["objects"]:
-        if "Gasket" not in hw.name:
-            PSM.apply_smart_material(hw, "brushed_titanium", wear=DEFAULT_WEAR, grime=DEFAULT_GRIME, name="Gauge_CollarMetal")
-        parts.append(hw)
-
-    # Machined Hex Nut Boss (chamfered 12-seg hex nut with balanced axial ring) + Lower NPT Threaded Pipe Stem
-    hex_z_top = stem_top_z - 7.8
-    hex_z_bot = hex_z_top - 15.0
-    hex_z_mid = 0.5 * (hex_z_bot + hex_z_top)
-    hex_nut = _make_lathe_quad_solid(
-        "Gauge_Hex_Fitting",
-        [(13.6, hex_z_bot), (15.2, hex_z_bot + 1.6), (15.2, hex_z_mid), (15.2, hex_z_top - 1.6), (13.6, hex_z_top)],
-        n_seg=12,
-        axis="Z",
-        center_mm=(0.0, 0.0, 0.0),
-        closed_loop=False,
-    )
-    PSM.apply_smart_material(hex_nut, "hammered_brass", wear=DEFAULT_WEAR, grime=DEFAULT_GRIME, name="Gauge_HexBrass")
-    parts.append(hex_nut)
-
-    stem_z_top = hex_z_bot - 0.5
-    stem_z_bot = max(1.0, stem_z_top - 22.0)
-    # Multi-ribbed NPT threaded stem with chamfered 45-deg trapezoidal flanks (0 razor knife-edges!)
-    stem_prof = [(8.4, stem_z_bot), (9.6, stem_z_bot + 1.2)]
-    n_threads = 4
-    th_span = (stem_z_top - 2.0) - (stem_z_bot + 2.0)
-    for ti in range(n_threads):
-        za = stem_z_bot + 2.0 + th_span * (ti / float(n_threads))
-        zb = za + th_span * (0.24 / float(n_threads))
-        zc = za + th_span * (0.56 / float(n_threads))
-        zd = za + th_span * (0.80 / float(n_threads))
-        stem_prof.extend([(9.5, za), (10.7, zb), (10.7, zc), (9.5, zd)])
-    stem_prof.extend([(9.8, stem_z_top - 1.0), (8.8, stem_z_top)])
-    stem = _make_lathe_quad_solid("Gauge_Threaded_Stem", stem_prof, n_seg=24, axis="Z", center_mm=(0.0, 0.0, 0.0), closed_loop=False)
-    PSM.apply_smart_material(stem, "hammered_brass", wear=DEFAULT_WEAR, grime=DEFAULT_GRIME, name="Gauge_StemBrass")
-    parts.append(stem)
-
-    # 7. Top Machined Pressure-Relief Bleed Valve + Rubber Seal Collar (seated at top of drum!)
-    vent_z0 = cz + r + 0.5
-    vent_collar = DC.add_mating_collar_gasket(
-        name="Gauge_Vent_Collar",
-        center=(0.0, 0.0, vent_z0 * M),
-        axis="Z",
-        radius_mm=6.2,
-        flange_width_mm=3.2,
-        collar_height_mm=3.5,
-        gasket_mm=1.0,
-        bolts=0,
-        unit_scale="meters",
-        collection=col,
-    )
-    for hw in vent_collar["objects"]:
-        if "Gasket" not in hw.name:
-            PSM.apply_smart_material(hw, "anodized_gunmetal", wear=DEFAULT_WEAR, grime=DEFAULT_GRIME, name="Gauge_VentMetal")
-        parts.append(hw)
-
-    vent_cap = _make_lathe_quad_solid(
-        "Gauge_Vent_Cap",
-        [(5.0, vent_z0 + 4.8), (6.6, vent_z0 + 5.8), (6.6, vent_z0 + 8.5), (6.6, vent_z0 + 11.2), (5.2, vent_z0 + 12.6), (3.8, vent_z0 + 12.6)],
-        n_seg=16,
-        axis="Z",
-        center_mm=(0.0, 0.0, 0.0),
-        closed_loop=False,
-    )
-    PSM.apply_smart_material(vent_cap, "anodized_gunmetal", wear=DEFAULT_WEAR, grime=DEFAULT_GRIME, name="Gauge_VentCapMetal")
-    parts.append(vent_cap)
-
-    # 8. Rear Wall-Mount Flange Ring (chamfered outer & inner rims, 0 razor edges!) + 3 Mount Screws!
-    flange_y = y_back + 4.2
-    flange_ring = _make_lathe_quad_solid(
-        "Gauge_Mount_Flange",
-        [(r * 0.72 + 1.0, -flange_y - 3.6), (r + 13.0, -flange_y - 3.6), (r + 14.5, -flange_y - 2.1),
-         (r + 14.5, -flange_y + 2.1), (r + 13.0, -flange_y + 3.6), (r * 0.72 + 1.0, -flange_y + 3.6),
-         (r * 0.72, -flange_y + 2.6), (r * 0.72, -flange_y - 2.6)],
-        n_seg=32,
-        axis="-Y",
-        center_mm=(0.0, 0.0, cz),
-        closed_loop=True,
-    )
-    PSM.apply_smart_material(flange_ring, "forged_steel", wear=DEFAULT_WEAR, grime=DEFAULT_GRIME, name="Gauge_MountSteel")
-    parts.append(flange_ring)
-
-    # 3 recessed counterbored socket mount screws around rear mounting flange
-    r_bolt_ring = r + 7.2
-    for bi, ang_deg in enumerate((30.0, 150.0, 270.0)):
-        ang = math.radians(ang_deg)
-        bx = r_bolt_ring * math.cos(ang)
-        bz = cz + r_bolt_ring * math.sin(ang)
-        screw = _make_lathe_quad_solid(
-            f"Gauge_Mount_Screw_{bi}",
-            [(4.4, -flange_y + 3.8), (5.0, -flange_y + 4.4), (5.0, -flange_y + 7.0), (4.2, -flange_y + 7.8),
-             (2.6, -flange_y + 7.8), (2.2, -flange_y + 6.4)],
-            n_seg=12,
-            axis="-Y",
-            center_mm=(bx, 0.0, bz),
-            closed_loop=False,
-        )
-        PSM.apply_smart_material(screw, "brushed_titanium", wear=DEFAULT_WEAR, grime=DEFAULT_GRIME, name="Gauge_ScrewMetal")
-        parts.append(screw)
-
-    return parts, saved_dial["files"]
-
-
-if spec.get("archetype") == "pressure_gauge":
-    mesh_objs, pbr_files = _build_pressure_gauge_assembly(spec)
-else:
-    built = MQ.build_maquette(
-        spec,
-        unit_scale="meters",
-        backend="local",
-        out_dir=OUT_DIR,
-        collection=col,
-        seat_parts=True,
-        add_collars=True,
-        smart_materials=False,
-    )
-    mesh_objs = list(built["objects"])
-    mat_cache = {}
-    for o in mesh_objs:
-        if "Gasket" in o.name and len(o.data.materials) > 0:
-            continue
-        mat_tag = o.get("maquette_material", "default")
-        MQ._assign_smart_material_to_part(o, mat_tag, mat_cache=mat_cache, wear=DEFAULT_WEAR, grime=DEFAULT_GRIME)
-    pbr_files = {}
+built = MA.build_archetype_asset(
+    spec,
+    collection=col,
+    out_dir=OUT_DIR,
+    wear=DEFAULT_WEAR,
+    grime=DEFAULT_GRIME,
+)
+mesh_objs = list(built["objects"])
+pbr_files = dict(built.get("pbr_files") or {})
+archetype_used = str(built.get("archetype") or spec.get("archetype") or "mechanical_prop")
+prompt_text = str(built.get("prompt") or spec.get("prompt") or NAME)
 
 bpy.context.view_layer.update()
 
-# Guarantee 100% UV sharp/seam sync AND distortion-free metric UV scale on every generated part
-for o in mesh_objs:
-    MQ.enforce_sharp_seams(o, sharp_deg=30.0, weighted_normal=True)
-    if o.name != "Gauge_Dial_Plate":
-        UA.enforce_metric_uv_scale(o, texels_per_m=1024.0, unit_scale="meters")
-
-# Run per-part topo_audit + composite Craft Audit v2
+# Run per-part topo_audit + composite Craft Audit v2 (with semantic archetype coherence!)
 per_part_topo = {}
 total_tris = 0
 total_ngons = 0
@@ -1449,6 +934,8 @@ for o in mesh_objs:
         "slivers": aud["slivers"]["count"],
         "sliver_share": aud["slivers"]["share"],
         "sharp_seam_sync": aud["sharp_seam"]["sync_rate"],
+        "flat_waste_verts": aud["flat_waste"]["verts"],
+        "flat_waste_share": aud["flat_waste"]["share"],
     }
     total_tris += int(aud["counts"]["tris"])
     total_ngons += int(aud["arity"]["ngons"])
@@ -1468,9 +955,15 @@ topo_summary = {
     "parts": per_part_topo,
 }
 
-craft_res = CA.audit_asset_craft(mesh_objs, unit_scale="meters", profile="hardsurface")
+craft_res = CA.audit_asset_craft(
+    mesh_objs,
+    unit_scale="meters",
+    profile="hardsurface",
+    prompt=prompt_text,
+    archetype=archetype_used,
+)
 diag_summary = {}
-for dk in ("uv_distortion", "trim_grounding", "detail_rest_balance", "wear_restraint"):
+for dk in ("uv_distortion", "trim_grounding", "detail_rest_balance", "wear_restraint", "archetype_coherence"):
     dv = (craft_res.get("diagnostics") or {}).get(dk)
     if isinstance(dv, dict):
         diag_summary[dk] = dv
@@ -1524,7 +1017,11 @@ print(
             "ok": bool(topo_summary["pass"]),
             "name": NAME,
             "tier": TIER,
+            "archetype": archetype_used,
             "part_count": len(mesh_objs),
+            "size_mm": built.get("size_mm"),
+            "bbox_min": built.get("bbox_min"),
+            "bbox_max": built.get("bbox_max"),
             "blend_path": blend_path,
             "glb_path": glb_path,
             "topo_audit_path": topo_json_path,
