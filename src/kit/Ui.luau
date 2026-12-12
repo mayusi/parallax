@@ -12,7 +12,13 @@
 --   Ui.chat(screen) / Ui.core({health=false}) -> Roblox chat in the identity; hide CoreGui the game replaces
 --   Ui.wipe / Ui.setTextScale / Ui.setHighContrast -> branded wipes, player text size, high contrast
 --   Ui.set / Ui.get / Ui.list                -> data binding ("bind" key) and virtual lists (only visible rows exist)
---   Ui.fx(node, kind?)                      -> runtime UI materials (shimmer, ping, burn_in, split, flicker)
+--   Ui.fx(node, kind?)                      -> runtime UI materials (shimmer, ping, burn_in, split, flicker,
+--                                              holo_sweep, press_ripple, chromatic_punch, scanline_drift)
+--   Ui.ambient(screen, preset [, opts])     -> pooled continuous atmospheric particles (embers, dust, petals, plankton, snow)
+--   Ui.pendulum(node [, opts])              -> spring-coupled secondary rotation/sway physics from parent motion / impulses
+--   Ui.playFoley(node, event [, pitchIdx])  -> Kit_Audio_<event> foley via kit.Sfx with ascending semitone pitch-ramping
+--   Ui.canvasFx                             -> procedural EditableImage shaders (fluid, crack, scope, dissolve)
+--   Ui.radial / Ui.skilltree / Ui.cardTilt / Ui.drum / Ui.drag / Ui.slider / Ui.inspect3d -> v10 UI archetypes
 --   Ui.path(node, share?)                   -> a "path" node's vector line (Path2D), drawn to a share of its length
 --   Ui.burst(node, "preset")                -> UI particles: pooled sprites fly out of the node (identity presets)
 --   Ui.attach(template, part) / Ui.floater(template, pos, text)  -> world-space UI ("space": "world" specs)
@@ -778,14 +784,49 @@ local function fxTween(inst: Instance, seconds: number, goal: { [string]: any },
 	return tw
 end
 
--- REDUCE FLASHING (a player's setting; WCAG 2.3.1): the fx that flash — split, flicker, ping — stay still while it
--- is on (a shimmer sweep and a burn-in reveal are not flashes). Set it from the game's settings menu.
+-- REDUCE FLASHING (a player's setting; WCAG 2.3.1): the fx that flash — split, flicker, ping, chromatic_punch — stay
+-- still while it is on (a shimmer sweep and a burn-in reveal are not flashes). Set it from the game's settings menu.
 local reduceFlashing = false
-function Ui.setReduceFlashing(on: boolean)
-	reduceFlashing = on == true
+local canvasFxMod: any = nil
+local function getCanvasFx(): any
+	if canvasFxMod == nil then
+		local parent = script.Parent
+		local m = parent and parent:FindFirstChild("UiCanvasFx")
+		local ok, mod = pcall(function()
+			return if m and m:IsA("ModuleScript") then require(m) :: any else false
+		end)
+		canvasFxMod = if ok then mod else false
+		if canvasFxMod and type(canvasFxMod.setReduceFlashing) == "function" then
+			pcall(canvasFxMod.setReduceFlashing, reduceFlashing)
+		end
+	end
+	return if canvasFxMod then canvasFxMod else nil
 end
 
-local FLASHING = { split = true, flicker = true, ping = true }
+function Ui.setReduceFlashing(on: boolean)
+	reduceFlashing = on == true
+	if canvasFxMod and type(canvasFxMod.setReduceFlashing) == "function" then
+		pcall(canvasFxMod.setReduceFlashing, reduceFlashing)
+	end
+end
+
+local FLASHING = { split = true, flicker = true, ping = true, chromatic_punch = true }
+local PROCEDURAL_FX = {
+	holo_sweep = true,
+	press_ripple = true,
+	chromatic_punch = true,
+	scanline_drift = true,
+}
+local fxCleanups: { [Instance]: { [string]: () -> () } } = setmetatable({}, { __mode = "k" }) :: any
+
+local function copyCorner(src: Instance, dst: Instance)
+	local corner = src:FindFirstChildOfClass("UICorner")
+	if corner and not dst:FindFirstChildOfClass("UICorner") then
+		local c = Instance.new("UICorner")
+		c.CornerRadius = corner.CornerRadius
+		c.Parent = dst
+	end
+end
 
 function Ui.fx(node: GuiObject?, only: string?): () -> ()
 	local function noop() end
@@ -793,11 +834,25 @@ function Ui.fx(node: GuiObject?, only: string?): () -> ()
 		return noop
 	end
 	local list = fxParams(node)
+	if only and PROCEDURAL_FX[only] then
+		local found = false
+		for _, e in list do
+			if e.kind == only then
+				found = true
+				break
+			end
+		end
+		if not found then
+			table.insert(list, { kind = only, v = {} })
+		end
+	end
 	if #list == 0 then
 		return noop
 	end
 	local running = fxRunning[node] or {}
 	fxRunning[node] = running
+	local cleanups = fxCleanups[node] or {}
+	fxCleanups[node] = cleanups
 	local still = reducedMotion()
 	local mine: { [string]: number } = {}
 	local function alive(kind: string, token: number): boolean
@@ -810,6 +865,10 @@ function Ui.fx(node: GuiObject?, only: string?): () -> ()
 		end
 		if reduceFlashing and FLASHING[kind] then
 			continue -- (the player asked for no flashing)
+		end
+		if cleanups[kind] then
+			pcall(cleanups[kind])
+			cleanups[kind] = nil
 		end
 		local token = (running[kind] or 0) + 1
 		running[kind] = token
@@ -951,21 +1010,296 @@ function Ui.fx(node: GuiObject?, only: string?): () -> ()
 					end
 				end)
 			end
+		elseif kind == "holo_sweep" then
+			local layer = node:FindFirstChild("Fx_HoloSweep") :: Frame?
+			if not layer then
+				local f = Instance.new("Frame")
+				f.Name = "Fx_HoloSweep"
+				f.BackgroundColor3 = Color3.new(1, 1, 1)
+				f.BackgroundTransparency = 1 - math.clamp(v.alpha or 0.28, 0.05, 0.9)
+				f.BorderSizePixel = 0
+				f.Size = UDim2.fromScale(1, 1)
+				f.ZIndex = node.ZIndex + 2
+				f.Active = false
+				copyCorner(node, f)
+				f.Parent = node
+				layer = f
+			end
+			local host = layer :: Frame
+			local band = host:FindFirstChild("Band") :: UIGradient?
+			if not band then
+				local g = Instance.new("UIGradient")
+				g.Name = "Band"
+				g.Rotation = v.angle or 28
+				g.Color = ColorSequence.new({
+					ColorSequenceKeypoint.new(0.0, Color3.fromRGB(82, 245, 255)),
+					ColorSequenceKeypoint.new(0.22, Color3.fromRGB(168, 108, 255)),
+					ColorSequenceKeypoint.new(0.45, Color3.fromRGB(255, 96, 184)),
+					ColorSequenceKeypoint.new(0.68, Color3.fromRGB(255, 226, 106)),
+					ColorSequenceKeypoint.new(0.86, Color3.fromRGB(108, 255, 184)),
+					ColorSequenceKeypoint.new(1.0, Color3.fromRGB(82, 245, 255)),
+				})
+				g.Transparency = NumberSequence.new({
+					NumberSequenceKeypoint.new(0.0, 1),
+					NumberSequenceKeypoint.new(0.32, 1),
+					NumberSequenceKeypoint.new(0.5, 0),
+					NumberSequenceKeypoint.new(0.68, 1),
+					NumberSequenceKeypoint.new(1.0, 1),
+				})
+				g.Parent = host
+				band = g
+			end
+			local grad = band :: UIGradient
+			if still then
+				grad.Offset = Vector2.new(0, 0)
+			else
+				task.spawn(function()
+					task.wait(v.delay or 0)
+					while alive(kind, token) do
+						if fxShown(node) then
+							grad.Offset = Vector2.new(-1.15, 0)
+							fxTween(
+								grad,
+								(v.period or 2.8) * 0.55,
+								{ Offset = Vector2.new(1.15, 0) },
+								Enum.EasingStyle.Sine
+							)
+						end
+						task.wait(v.period or 2.8)
+					end
+				end)
+			end
+			cleanups[kind] = function()
+				if host.Parent == node then
+					host:Destroy()
+				end
+			end
+		elseif kind == "press_ripple" then
+			local host = node:FindFirstChild("Fx_RippleHost") :: Frame?
+			if not host then
+				local f = Instance.new("Frame")
+				f.Name = "Fx_RippleHost"
+				f.BackgroundTransparency = 1
+				f.ClipsDescendants = true
+				f.Size = UDim2.fromScale(1, 1)
+				f.ZIndex = node.ZIndex + 2
+				f.Active = false
+				copyCorner(node, f)
+				f.Parent = node
+				host = f
+			end
+			local ring = Instance.new("Frame")
+			ring.Name = "Fx_RippleRing"
+			ring.AnchorPoint = Vector2.new(0.5, 0.5)
+			ring.Position = UDim2.fromScale(v.x or 0.5, v.y or 0.5)
+			ring.Size = UDim2.fromOffset(10, 10)
+			ring.BackgroundColor3 = colorOf(node, "accent") or Color3.new(1, 1, 1)
+			ring.BackgroundTransparency = 1 - math.clamp(v.alpha or 0.34, 0.05, 0.85)
+			ring.BorderSizePixel = 0
+			ring.Active = false
+			local c = Instance.new("UICorner")
+			c.CornerRadius = UDim.new(1, 0)
+			c.Parent = ring
+			local st = Instance.new("UIStroke")
+			st.Color = ring.BackgroundColor3
+			st.Thickness = v.stroke or 2
+			st.Transparency = 0.2
+			st.Parent = ring
+			ring.Parent = host
+			local dur = v.dur or 0.38
+			if still then
+				ring.Size = UDim2.fromScale(1, 1)
+				local tw = fxTween(ring, 0.16, { BackgroundTransparency = 1 }, Enum.EasingStyle.Quad)
+				fxTween(st, 0.16, { Transparency = 1 }, Enum.EasingStyle.Quad)
+				tw.Completed:Once(function()
+					if ring.Parent then
+						ring:Destroy()
+					end
+				end)
+			else
+				local span = math.max(node.AbsoluteSize.X, node.AbsoluteSize.Y, 64) * (v.scale or 2.1)
+				local tw = fxTween(
+					ring,
+					dur,
+					{ Size = UDim2.fromOffset(span, span), BackgroundTransparency = 1 },
+					Enum.EasingStyle.Quad
+				)
+				fxTween(st, dur, { Transparency = 1 }, Enum.EasingStyle.Quad)
+				tw.Completed:Once(function()
+					if ring.Parent then
+						ring:Destroy()
+					end
+				end)
+			end
+		elseif kind == "chromatic_punch" then
+			if not still and fxShown(node) then
+				local px = v.px or 6
+				local dur = v.dur or 0.16
+				local alpha = 1 - math.clamp(v.alpha or 0.55, 0.1, 0.9)
+				local function makeGhost(name: string, tint: Color3, dx: number, dy: number): GuiObject
+					local old = node:FindFirstChild(name)
+					if old then
+						old:Destroy()
+					end
+					local g: GuiObject
+					if node:IsA("ImageLabel") or node:IsA("ImageButton") then
+						local im = Instance.new("ImageLabel")
+						im.BackgroundTransparency = 1
+						im.Image = (node :: ImageLabel).Image
+						im.ScaleType = (node :: ImageLabel).ScaleType
+						im.SliceCenter = (node :: ImageLabel).SliceCenter
+						im.ImageColor3 = tint
+						im.ImageTransparency = alpha
+						g = im
+					elseif node:IsA("TextLabel") or node:IsA("TextButton") then
+						local tl = Instance.new("TextLabel")
+						tl.BackgroundTransparency = 1
+						tl.Text = (node :: TextLabel).Text
+						tl.Font = (node :: TextLabel).Font
+						tl.TextSize = (node :: TextLabel).TextSize
+						tl.TextXAlignment = (node :: TextLabel).TextXAlignment
+						tl.TextYAlignment = (node :: TextLabel).TextYAlignment
+						tl.TextColor3 = tint
+						tl.TextTransparency = alpha
+						g = tl
+					else
+						local fr = Instance.new("Frame")
+						fr.BorderSizePixel = 0
+						fr.BackgroundColor3 = tint
+						fr.BackgroundTransparency = alpha
+						copyCorner(node, fr)
+						g = fr
+					end
+					g.Name = name
+					g.Size = UDim2.fromScale(1, 1)
+					g.Position = UDim2.fromOffset(dx, dy)
+					g.ZIndex = node.ZIndex + 2
+					g.Active = false
+					g.Parent = node
+					return g
+				end
+				local gR = makeGhost("Fx_ChromaR", Color3.fromRGB(255, 59, 107), px, -1)
+				local gC = makeGhost("Fx_ChromaC", Color3.fromRGB(56, 242, 255), -px, 1)
+				local prop = if gR:IsA("ImageLabel")
+					then "ImageTransparency"
+					elseif gR:IsA("TextLabel") then "TextTransparency"
+					else "BackgroundTransparency"
+				local twR = fxTween(gR, dur, { Position = UDim2.fromOffset(0, 0), [prop] = 1 }, Enum.EasingStyle.Quad)
+				fxTween(gC, dur, { Position = UDim2.fromOffset(0, 0), [prop] = 1 }, Enum.EasingStyle.Quad)
+				twR.Completed:Once(function()
+					if gR.Parent then
+						gR:Destroy()
+					end
+					if gC.Parent then
+						gC:Destroy()
+					end
+				end)
+				cleanups[kind] = function()
+					if gR.Parent then
+						gR:Destroy()
+					end
+					if gC.Parent then
+						gC:Destroy()
+					end
+				end
+			end
+		elseif kind == "scanline_drift" then
+			local host = node:FindFirstChild("Fx_Scanlines") :: Frame?
+			if not host then
+				local f = Instance.new("Frame")
+				f.Name = "Fx_Scanlines"
+				f.BackgroundTransparency = 1
+				f.ClipsDescendants = true
+				f.Size = UDim2.fromScale(1, 1)
+				f.ZIndex = node.ZIndex + 2
+				f.Active = false
+				copyCorner(node, f)
+				f.Parent = node
+				host = f
+			end
+			local frame = host :: Frame
+			local oldStrip = frame:FindFirstChild("Strip")
+			if oldStrip then
+				oldStrip:Destroy()
+			end
+			local strip = Instance.new("Frame")
+			strip.Name = "Strip"
+			strip.BackgroundTransparency = 1
+			strip.Size = UDim2.fromScale(1, 2)
+			strip.Position = UDim2.fromScale(0, -1)
+			strip.Active = false
+			local lines = math.clamp(math.floor(v.lines or 14), 4, 32)
+			local lineAlpha = 1 - math.clamp(v.alpha or 0.11, 0.02, 0.45)
+			for i = 0, lines * 2 - 1 do
+				local bar = Instance.new("Frame")
+				bar.Name = `L{i}`
+				bar.BorderSizePixel = 0
+				bar.BackgroundColor3 = Color3.new(0, 0, 0)
+				bar.BackgroundTransparency = lineAlpha
+				bar.Size = UDim2.new(1, 0, 0, math.max(1, math.floor(v.thickness or 2)))
+				bar.Position = UDim2.fromScale(0, i / (lines * 2))
+				bar.Active = false
+				bar.Parent = strip
+			end
+			strip.Parent = frame
+			local conn: RBXScriptConnection? = nil
+			if not still then
+				local phase = 0
+				local speed = math.clamp(v.speed or 0.18, 0.02, 2.0)
+				conn = RunService.Heartbeat:Connect(function(dt: number)
+					if not alive(kind, token) then
+						if conn then
+							conn:Disconnect()
+							conn = nil
+						end
+						return
+					end
+					if not fxShown(node) then
+						return
+					end
+					phase = (phase + dt * speed) % 1
+					strip.Position = UDim2.fromScale(0, phase - 1)
+				end)
+			end
+			cleanups[kind] = function()
+				if conn then
+					conn:Disconnect()
+					conn = nil
+				end
+				if frame.Parent == node then
+					frame:Destroy()
+				end
+			end
 		end
 	end
 	return function()
 		for kind, token in mine do
 			if running[kind] == token then
 				running[kind] = nil
+				if cleanups[kind] then
+					pcall(cleanups[kind])
+					cleanups[kind] = nil
+				end
 			end
 		end
 	end
 end
 
--- UI SOUND (the compiler's "sounds": Kit_Snd_<moment> = an Sfx event): fired on the frame its moment lands — a hover,
--- a press, the ENTER when its motion settles (delay + 80% of its duration), a show when the node turns visible, a
--- state when Ui.setState sets it. Plays through ReplicatedStorage.kit.Sfx (the SFX lane's runtime); silent without it.
+-- UI SOUND & FOLEY (the compiler's "sounds": Kit_Snd_<moment>, and v10 "audio": Kit_Audio_<event>):
+-- Plays through ReplicatedStorage.kit.Sfx (the SFX lane's runtime); safe lazy lookup, silent without it.
 local sfxModule: any = nil
+local function getSfx(): any
+	if sfxModule == nil then
+		local kit = ReplicatedStorage:FindFirstChild("kit")
+		local m = kit and kit:FindFirstChild("Sfx")
+		local ok, mod = pcall(function()
+			return if m and m:IsA("ModuleScript") then require(m) :: any else false
+		end)
+		sfxModule = if ok then mod else false
+	end
+	return if sfxModule then sfxModule else nil
+end
+
 local function uiSound(gui: Instance, moment: string)
 	local hap = gui:GetAttribute("Kit_Hap_" .. moment)
 	if type(hap) == "string" and Ui.haptic then
@@ -975,16 +1309,49 @@ local function uiSound(gui: Instance, moment: string)
 	if type(event) ~= "string" then
 		return
 	end
-	if sfxModule == nil then
-		local kit = ReplicatedStorage:FindFirstChild("kit")
-		local m = kit and kit:FindFirstChild("Sfx")
-		local ok, mod = pcall(function()
-			return if m and m:IsA("ModuleScript") then require(m) :: any else false
-		end)
-		sfxModule = if ok then mod else false
+	local sfx = getSfx()
+	if sfx and type(sfx.play) == "function" then
+		pcall(sfx.play, event)
 	end
-	if sfxModule and type(sfxModule.play) == "function" then
-		pcall(sfxModule.play, event)
+end
+
+-- Ui.playFoley(node, event, pitchIndex?) — reads Kit_Audio_<event> on `node` or its ancestor screen/container
+-- (falling back to Kit_Snd_<event>) and plays via ReplicatedStorage.kit.Sfx with optional ascending semitone
+-- pitch-ramping for list scans (`pitchIndex` 1..12 -> +0..+11 semitones). Safe noop if Sfx is absent.
+function Ui.playFoley(node: Instance?, event: string, pitchIndex: number?)
+	if not node or type(event) ~= "string" or event == "" then
+		return
+	end
+	local audioAttr = "Kit_Audio_" .. event
+	local soundName: string? = nil
+	local cur: Instance? = node
+	while cur do
+		local v = cur:GetAttribute(audioAttr)
+		if type(v) == "string" and v ~= "" then
+			soundName = v
+			break
+		end
+		cur = cur.Parent
+	end
+	if not soundName then
+		local fallback = node:GetAttribute("Kit_Snd_" .. event)
+		if type(fallback) == "string" and fallback ~= "" then
+			soundName = fallback
+		end
+	end
+	if not soundName then
+		return
+	end
+	local sfx = getSfx()
+	if not (sfx and type(sfx.play) == "function") then
+		return
+	end
+	if type(pitchIndex) == "number" then
+		local step = math.clamp(math.max(0, math.floor(pitchIndex) - 1), 0, 10)
+		local pitch = 2 ^ (step / 12)
+		pcall(sfx.play, soundName, { pitch = pitch })
+	else
+		pcall(sfx.play, soundName)
 	end
 end
 
@@ -3860,7 +4227,12 @@ function Ui.bind(gui: Instance)
 	if loop then
 		playLoop(gui)
 	end
-	if gui:IsA("ViewportFrame") and type(model) == "string" and model ~= "" then
+	if
+		gui:IsA("ViewportFrame")
+		and type(model) == "string"
+		and model ~= ""
+		and gui:GetAttribute("Kit_Archetype") ~= "inspect3d"
+	then
 		Ui.model(gui, model)
 	end
 	if hasEnter then
@@ -4394,6 +4766,499 @@ end
 function Ui.localize(root: GuiObject | LayerCollector, on: boolean): Instance
 	(root :: any).AutoLocalize = on
 	return root
+end
+
+-- ------------------------------------------------------------------ v10: ambient particles, pendulum physics & facades
+type AmbientPreset = {
+	count: number,
+	colors: { Color3 },
+	size: { number },
+	vx: { number },
+	vy: { number },
+	swayAmp: number,
+	swayFreq: number,
+	alpha: { number },
+	spin: number,
+	aspect: number,
+}
+
+local AMBIENT_PRESETS: { [string]: AmbientPreset } = {
+	embers = {
+		count = 24,
+		colors = {
+			Color3.fromRGB(255, 162, 58),
+			Color3.fromRGB(255, 108, 36),
+			Color3.fromRGB(255, 224, 128),
+		},
+		size = { 3, 7 },
+		vx = { -16, 22 },
+		vy = { -78, -28 },
+		swayAmp = 20,
+		swayFreq = 1.6,
+		alpha = { 0.25, 0.72 },
+		spin = 55,
+		aspect = 1.0,
+	},
+	dust = {
+		count = 26,
+		colors = {
+			Color3.fromRGB(255, 244, 214),
+			Color3.fromRGB(238, 226, 198),
+			Color3.fromRGB(255, 252, 238),
+		},
+		size = { 2, 5 },
+		vx = { 6, 22 },
+		vy = { -8, 10 },
+		swayAmp = 14,
+		swayFreq = 0.7,
+		alpha = { 0.45, 0.82 },
+		spin = 12,
+		aspect = 1.0,
+	},
+	petals = {
+		count = 18,
+		colors = {
+			Color3.fromRGB(255, 196, 212),
+			Color3.fromRGB(255, 226, 234),
+			Color3.fromRGB(244, 158, 182),
+		},
+		size = { 6, 12 },
+		vx = { 18, 48 },
+		vy = { 26, 62 },
+		swayAmp = 34,
+		swayFreq = 1.35,
+		alpha = { 0.2, 0.58 },
+		spin = 95,
+		aspect = 1.65,
+	},
+	plankton = {
+		count = 24,
+		colors = {
+			Color3.fromRGB(72, 242, 228),
+			Color3.fromRGB(118, 255, 210),
+			Color3.fromRGB(64, 188, 255),
+		},
+		size = { 2, 6 },
+		vx = { -12, 12 },
+		vy = { -18, 14 },
+		swayAmp = 22,
+		swayFreq = 0.85,
+		alpha = { 0.3, 0.76 },
+		spin = 18,
+		aspect = 1.0,
+	},
+	snow = {
+		count = 30,
+		colors = {
+			Color3.fromRGB(246, 252, 255),
+			Color3.fromRGB(218, 236, 255),
+			Color3.fromRGB(255, 255, 255),
+		},
+		size = { 3, 8 },
+		vx = { -14, 24 },
+		vy = { 34, 86 },
+		swayAmp = 24,
+		swayFreq = 1.1,
+		alpha = { 0.22, 0.68 },
+		spin = 40,
+		aspect = 1.0,
+	},
+}
+
+local DEPTH_LAYERS = { 0.45, 0.75, 1.0 }
+local ambientStops: { [Instance]: () -> () } = setmetatable({}, { __mode = "k" }) :: any
+local ambientPools: { [Instance]: { Frame } } = setmetatable({}, { __mode = "k" }) :: any
+
+-- Ui.ambient(screen, preset, opts?) -> stop: pooled continuous atmospheric particle emitter with depth-layered
+-- speed/alpha/size and automatic cleanup on screen hide/destroy. Respects ReducedMotionEnabled.
+function Ui.ambient(screen: LayerCollector?, preset: string?, opts: { [string]: any }?): () -> ()
+	local function noop() end
+	if not screen then
+		return noop
+	end
+	if ambientStops[screen] then
+		pcall(ambientStops[screen])
+		ambientStops[screen] = nil
+	end
+	if reducedMotion() then
+		return noop
+	end
+	local key = string.lower(preset or tostring(screen:GetAttribute("Kit_Ambient") or "dust"))
+	local cfg = AMBIENT_PRESETS[key] or AMBIENT_PRESETS.dust
+	local o = opts or {}
+	local count = math.clamp(math.floor(tonumber(o.count) or cfg.count), 4, 64)
+
+	local layer = screen:FindFirstChild("KitAmbient") :: Frame?
+	if not layer then
+		local f = Instance.new("Frame")
+		f.Name = "KitAmbient"
+		f.BackgroundTransparency = 1
+		f.ClipsDescendants = true
+		f.Size = UDim2.fromScale(1, 1)
+		f.ZIndex = tonumber(o.zIndex) or 50
+		f.Active = false
+		f.Parent = screen
+		layer = f
+	end
+	local host = layer :: Frame
+	local pool = ambientPools[screen] or {}
+	ambientPools[screen] = pool
+
+	type AmbientParticle = {
+		node: Frame,
+		x: number,
+		y: number,
+		vx: number,
+		vy: number,
+		depth: number,
+		phase: number,
+		rot: number,
+		spin: number,
+		baseAlpha: number,
+	}
+
+	local particles: { AmbientParticle } = {}
+	for i = 1, count do
+		local depth = DEPTH_LAYERS[((i - 1) % #DEPTH_LAYERS) + 1]
+		local p = table.remove(pool)
+		if not p then
+			local made = Instance.new("Frame")
+			made.Name = "Mote"
+			made.BorderSizePixel = 0
+			made.AnchorPoint = Vector2.new(0.5, 0.5)
+			made.Active = false
+			local c = Instance.new("UICorner")
+			c.CornerRadius = UDim.new(1, 0)
+			c.Parent = made
+			p = made
+		end
+		local mote = p :: Frame
+		local sz = (cfg.size[1] + (cfg.size[2] - cfg.size[1]) * math.random()) * depth
+		mote.Size = UDim2.fromOffset(math.max(2, math.floor(sz * cfg.aspect + 0.5)), math.max(2, math.floor(sz + 0.5)))
+		mote.BackgroundColor3 = cfg.colors[math.random(1, #cfg.colors)]
+		local baseAlpha =
+			math.clamp(cfg.alpha[1] + (cfg.alpha[2] - cfg.alpha[1]) * math.random() + (1 - depth) * 0.28, 0.1, 0.94)
+		mote.BackgroundTransparency = baseAlpha
+		mote.ZIndex = host.ZIndex
+		mote.Visible = screen.Enabled
+		mote.Parent = host
+
+		table.insert(particles, {
+			node = mote,
+			x = math.random(),
+			y = math.random(),
+			vx = (cfg.vx[1] + (cfg.vx[2] - cfg.vx[1]) * math.random()) * depth,
+			vy = (cfg.vy[1] + (cfg.vy[2] - cfg.vy[1]) * math.random()) * depth,
+			depth = depth,
+			phase = math.random() * math.pi * 2,
+			rot = math.random() * 360,
+			spin = cfg.spin * (math.random() * 2 - 1) * depth,
+			baseAlpha = baseAlpha,
+		})
+	end
+
+	local alive = true
+	local elapsed = 0
+	local hbConn: RBXScriptConnection? = nil
+	local enConn: RBXScriptConnection? = nil
+	local dstConn: RBXScriptConnection? = nil
+
+	local function stop()
+		if not alive then
+			return
+		end
+		alive = false
+		if hbConn then
+			hbConn:Disconnect()
+			hbConn = nil
+		end
+		if enConn then
+			enConn:Disconnect()
+			enConn = nil
+		end
+		if dstConn then
+			dstConn:Disconnect()
+			dstConn = nil
+		end
+		for _, item in particles do
+			item.node.Visible = false
+			item.node.Parent = nil
+			table.insert(pool, item.node)
+		end
+		table.clear(particles)
+		if host.Parent == screen then
+			host:Destroy()
+		end
+		if ambientStops[screen] == stop then
+			ambientStops[screen] = nil
+		end
+	end
+
+	enConn = screen:GetPropertyChangedSignal("Enabled"):Connect(function()
+		if not alive then
+			return
+		end
+		local on = screen.Enabled
+		host.Visible = on
+		for _, item in particles do
+			item.node.Visible = on
+		end
+	end)
+
+	dstConn = screen.Destroying:Once(stop)
+
+	hbConn = RunService.Heartbeat:Connect(function(dt: number)
+		if not alive or not screen.Parent then
+			stop()
+			return
+		end
+		if not screen.Enabled then
+			return
+		end
+		local hdt = math.min(dt, 1 / 20)
+		elapsed += hdt
+		local abs = host.AbsoluteSize
+		local w = math.max(abs.X, 320)
+		local h = math.max(abs.Y, 240)
+		for _, item in particles do
+			local sway = math.sin(elapsed * cfg.swayFreq + item.phase) * cfg.swayAmp * item.depth
+			item.x = (item.x + (item.vx + sway) * hdt / w) % 1
+			item.y = (item.y + item.vy * hdt / h) % 1
+			item.rot = (item.rot + item.spin * hdt) % 360
+			item.node.Position = UDim2.fromScale(item.x, item.y)
+			item.node.Rotation = item.rot
+			local breathe = math.sin(elapsed * 1.4 + item.phase) * 0.08
+			item.node.BackgroundTransparency = math.clamp(item.baseAlpha + breathe, 0.08, 0.96)
+		end
+	end)
+
+	ambientStops[screen] = stop
+	return stop
+end
+
+-- Ui.pendulum(node, opts?) -> callable handle { impulse, stop, destroy }: spring-coupled secondary rotation/sway
+-- physics driven by parent position deltas or explicit impulse kicks. Respects ReducedMotionEnabled.
+local pendulumStops: { [Instance]: () -> () } = setmetatable({}, { __mode = "k" }) :: any
+
+function Ui.pendulum(node: GuiObject?, opts: { [string]: any }?): any
+	local function noop() end
+	local noopHandle = setmetatable({
+		impulse = noop,
+		stop = noop,
+		destroy = noop,
+	}, { __call = noop })
+	if not node then
+		return noopHandle
+	end
+	if pendulumStops[node] then
+		pcall(pendulumStops[node])
+		pendulumStops[node] = nil
+	end
+	if reducedMotion() then
+		return noopHandle
+	end
+	local o = opts or {}
+	local freq = math.clamp(tonumber(o.frequency) or 3.2, 0.5, 16)
+	local damping = math.clamp(tonumber(o.damping) or 0.24, 0.04, 1.5)
+	local gain = tonumber(o.gain) or 0.55
+	local maxAngle = math.clamp(tonumber(o.maxAngle) or 24, 2, 85)
+	local baseRot = node.Rotation
+	local angle = 0
+	local vel = 0
+	local driver: GuiObject = if node.Parent and node.Parent:IsA("GuiObject") then node.Parent :: GuiObject else node
+	local prevPos = driver.AbsolutePosition
+	local alive = true
+	local hbConn: RBXScriptConnection? = nil
+	local dstConn: RBXScriptConnection? = nil
+
+	local function stop()
+		if not alive then
+			return
+		end
+		alive = false
+		if hbConn then
+			hbConn:Disconnect()
+			hbConn = nil
+		end
+		if dstConn then
+			dstConn:Disconnect()
+			dstConn = nil
+		end
+		if node.Parent then
+			node.Rotation = baseRot
+		end
+		if pendulumStops[node] == stop then
+			pendulumStops[node] = nil
+		end
+	end
+
+	dstConn = node.Destroying:Once(stop)
+	hbConn = RunService.Heartbeat:Connect(function(dt: number)
+		if not alive or not node.Parent then
+			stop()
+			return
+		end
+		local hdt = math.min(dt, 1 / 30)
+		local curPos = driver.AbsolutePosition
+		local dx = curPos.X - prevPos.X
+		local dy = curPos.Y - prevPos.Y
+		prevPos = curPos
+		if math.abs(dx) > 0.01 or math.abs(dy) > 0.01 then
+			vel = math.clamp(vel - dx * gain * 6.0 + dy * gain * 1.2, -360, 360)
+		end
+		local w = 2 * math.pi * freq
+		local acc = -w * w * angle - 2 * damping * w * vel
+		vel += acc * hdt
+		angle = math.clamp(angle + vel * hdt, -maxAngle, maxAngle)
+		if math.abs(angle) < 1e-3 and math.abs(vel) < 1e-3 then
+			angle = 0
+			vel = 0
+		end
+		node.Rotation = baseRot + angle
+	end)
+
+	pendulumStops[node] = stop
+	return setmetatable({
+		impulse = function(dv: number)
+			if alive and type(dv) == "number" then
+				vel = math.clamp(vel + dv, -360, 360)
+			end
+		end,
+		stop = stop,
+		destroy = stop,
+	}, {
+		__call = function()
+			stop()
+		end,
+	})
+end
+
+-- Safe lazy facade to sibling UiCanvasFx (EditableImage procedural shaders)
+local function noopHandle(): any
+	local function noop() end
+	return setmetatable({
+		setFill = noop,
+		impulse = noop,
+		setSeverity = noop,
+		setMode = noop,
+		setData = noop,
+		setProgress = noop,
+		stop = noop,
+		destroy = noop,
+	}, { __call = noop })
+end
+
+Ui.canvasFx = setmetatable({
+	fluid = function(img: GuiObject?, opts: { [string]: any }?): any
+		local mod = getCanvasFx()
+		if mod and type(mod.fluid) == "function" then
+			return mod.fluid(img, opts)
+		end
+		return noopHandle()
+	end,
+	crack = function(img: GuiObject?, seed: number?, severity: number?, opts: { [string]: any }?): any
+		local mod = getCanvasFx()
+		if mod and type(mod.crack) == "function" then
+			return mod.crack(img, seed, severity, opts)
+		end
+		return noopHandle()
+	end,
+	scope = function(img: GuiObject?, mode: string?, opts: { [string]: any }?): any
+		local mod = getCanvasFx()
+		if mod and type(mod.scope) == "function" then
+			return mod.scope(img, mode, opts)
+		end
+		return noopHandle()
+	end,
+	dissolve = function(img: GuiObject?, opts: { [string]: any }?): any
+		local mod = getCanvasFx()
+		if mod and type(mod.dissolve) == "function" then
+			return mod.dissolve(img, opts)
+		end
+		return noopHandle()
+	end,
+}, {
+	__call = function(self: any, kind: string, img: GuiObject?, ...: any): any
+		local fn = self[kind]
+		if type(fn) == "function" then
+			return fn(img, ...)
+		end
+		return noopHandle()
+	end,
+})
+
+-- Safe lazy facade to sibling UiArchetypes (v10 interactive UI components)
+local archetypesMod: any = nil
+local function getArchetypes(): any
+	if archetypesMod == nil then
+		local parent = script.Parent
+		local m = parent and parent:FindFirstChild("UiArchetypes")
+		local ok, mod = pcall(function()
+			return if m and m:IsA("ModuleScript") then require(m) :: any else false
+		end)
+		archetypesMod = if ok then mod else false
+	end
+	return if archetypesMod then archetypesMod else nil
+end
+
+local function noopCleanup(): () -> ()
+	return function() end
+end
+
+function Ui.radial(node: GuiObject?, items: any?, onPick: any?): () -> ()
+	local mod = getArchetypes()
+	if mod and type(mod.bindRadial) == "function" then
+		return mod.bindRadial(node, items, onPick)
+	end
+	return noopCleanup()
+end
+
+function Ui.skilltree(node: GuiObject?, graph: any?, onUnlock: any?): () -> ()
+	local mod = getArchetypes()
+	if mod and type(mod.bindSkilltree) == "function" then
+		return mod.bindSkilltree(node, graph, onUnlock)
+	end
+	return noopCleanup()
+end
+
+function Ui.cardTilt(node: GuiObject?, opts: { [string]: any }?): () -> ()
+	local mod = getArchetypes()
+	if mod and type(mod.bindCardTilt) == "function" then
+		return mod.bindCardTilt(node, opts)
+	end
+	return noopCleanup()
+end
+
+function Ui.drum(node: GuiObject?, value: number?, seconds: number?): () -> ()
+	local mod = getArchetypes()
+	if mod and type(mod.bindDrum) == "function" then
+		return mod.bindDrum(node, value, seconds)
+	end
+	return noopCleanup()
+end
+
+function Ui.drag(node: GuiObject?, opts: { [string]: any }?): () -> ()
+	local mod = getArchetypes()
+	if mod and type(mod.bindDrag) == "function" then
+		return mod.bindDrag(node, opts)
+	end
+	return noopCleanup()
+end
+
+function Ui.slider(node: GuiObject?, minV: number?, maxV: number?, onChange: any?): () -> ()
+	local mod = getArchetypes()
+	if mod and type(mod.bindSlider) == "function" then
+		return mod.bindSlider(node, minV, maxV, onChange)
+	end
+	return noopCleanup()
+end
+
+function Ui.inspect3d(viewport: ViewportFrame?, modelName: string?, opts: { [string]: any }?): () -> ()
+	local mod = getArchetypes()
+	if mod and type(mod.bindInspect3d) == "function" then
+		return mod.bindInspect3d(viewport, modelName, opts)
+	end
+	return noopCleanup()
 end
 
 return Ui
