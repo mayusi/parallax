@@ -26,11 +26,13 @@ from __future__ import annotations
 import json
 import math
 import os
+import struct
 import subprocess
 import sys
 import tempfile
 import time
 import unittest
+from unittest import mock
 import xml.etree.ElementTree as ET
 
 import numpy as np
@@ -298,6 +300,65 @@ def _build_115_weapon_part_records():
         })
     assert len(records) == 115
     return records
+
+
+def _triangulate_faces(faces):
+    tris = []
+    for f in faces:
+        for i in range(1, len(f) - 1):
+            tris.append((int(f[0]), int(f[i]), int(f[i + 1])))
+    return np.asarray(tris, dtype=np.int64)
+
+
+def _write_synthetic_glb(path, verts, tris):
+    """Write a minimal valid glTF 2.0 binary (.glb) for pure-Python geometry verification tests."""
+    v32 = np.asarray(verts, dtype=np.float32).reshape(-1, 3)
+    i32 = np.asarray(tris, dtype=np.uint32).reshape(-1)
+    v_bytes = v32.tobytes()
+    i_bytes = i32.tobytes()
+    v_pad = (4 - (len(v_bytes) % 4)) % 4
+    i_pad = (4 - (len(i_bytes) % 4)) % 4
+    bin_chunk = v_bytes + (b"\x00" * v_pad) + i_bytes + (b"\x00" * i_pad)
+    gltf = {
+        "asset": {"version": "2.0"},
+        "buffers": [{"byteLength": len(bin_chunk)}],
+        "bufferViews": [
+            {"buffer": 0, "byteOffset": 0, "byteLength": len(v_bytes)},
+            {"buffer": 0, "byteOffset": len(v_bytes) + v_pad, "byteLength": len(i_bytes)},
+        ],
+        "accessors": [
+            {
+                "bufferView": 0,
+                "componentType": 5126,
+                "count": int(len(v32)),
+                "type": "VEC3",
+                "min": [float(x) for x in v32.min(axis=0)],
+                "max": [float(x) for x in v32.max(axis=0)],
+            },
+            {
+                "bufferView": 1,
+                "componentType": 5125,
+                "count": int(len(i32)),
+                "type": "SCALAR",
+            },
+        ],
+        "meshes": [{"primitives": [{"attributes": {"POSITION": 0}, "indices": 1, "mode": 4}]}],
+        "nodes": [{"mesh": 0}],
+        "scenes": [{"nodes": [0]}],
+        "scene": 0,
+    }
+    json_bytes = json.dumps(gltf, separators=(",", ":")).encode("utf-8")
+    j_pad = (4 - (len(json_bytes) % 4)) % 4
+    json_chunk = json_bytes + (b" " * j_pad)
+    total_len = 12 + 8 + len(json_chunk) + 8 + len(bin_chunk)
+    header = struct.pack("<4sII", b"glTF", 2, total_len)
+    with open(path, "wb") as fh:
+        fh.write(header)
+        fh.write(struct.pack("<II", len(json_chunk), 0x4E4F534A))
+        fh.write(json_chunk)
+        fh.write(struct.pack("<II", len(bin_chunk), 0x004E4942))
+        fh.write(bin_chunk)
+    return path
 
 
 # ---------------------------------------------------------------------------
@@ -695,6 +756,280 @@ class TestV8HonestGatesAndRbxPure(unittest.TestCase):
             self.assertEqual(org["status"], "colab_bundle_ready")
             self.assertEqual(org["part_kind"], "organic_ornament")
 
+    def test_weapon_forge_golden_cli_exposes_clean_cad_topo_default_true(self):
+        # 1. Verify CLI `weapon_forge.py golden --help` exposes both --clean-cad-topo and --no-clean-cad-topo
+        proc = subprocess.run(
+            [sys.executable, os.path.join(TOOLS_DIR, "weapon_forge.py"), "golden", "--help"],
+            cwd=ROOT,
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            errors="replace",
+            timeout=30,
+        )
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        self.assertIn("--clean-cad-topo", proc.stdout)
+        self.assertIn("--no-clean-cad-topo", proc.stdout)
+
+        # 2. Verify parser defaults clean_cad_topo=True and toggles cleanly
+        ap = WF.build_parser()
+        args_default = ap.parse_args(["golden", "build.py", "--out", "out_dir", "--name", "Demo"])
+        self.assertTrue(args_default.clean_cad_topo)
+
+        args_on = ap.parse_args(["golden", "build.py", "--out", "out_dir", "--name", "Demo", "--clean-cad-topo"])
+        self.assertTrue(args_on.clean_cad_topo)
+
+        args_off = ap.parse_args(["golden", "build.py", "--out", "out_dir", "--name", "Demo", "--no-clean-cad-topo"])
+        self.assertFalse(args_off.clean_cad_topo)
+
+    def test_run_golden_asset_pipeline_propagates_clean_cad_topo_env_and_report(self):
+        with tempfile.TemporaryDirectory(prefix="v10_golden_env_") as td:
+            script_path = os.path.join(td, "mock_golden_build.py")
+            with open(script_path, "w", encoding="utf-8") as fh:
+                fh.write("# mock rbx.Asset build script\n")
+            fake_blender = os.path.join(td, "fake_blender.exe")
+            with open(fake_blender, "wb") as fh:
+                fh.write(b"MZ")
+
+            for expected_flag, expected_env in ((True, "1"), (False, "0")):
+                out_dir = os.path.join(td, f"out_{expected_env}")
+                captured_envs = []
+
+                def _fake_run(cmd, *args, **kwargs):
+                    env = kwargs.get("env") or {}
+                    captured_envs.append((list(cmd), dict(env)))
+                    if script_path in cmd:
+                        models_dir = os.path.join(env["KIT_BUILD"], "models")
+                        os.makedirs(models_dir, exist_ok=True)
+                        with open(os.path.join(models_dir, "MockAsset.blend"), "wb") as bfh:
+                            bfh.write(b"BLENDER")
+                        with open(os.path.join(models_dir, "MockAsset.manifest.json"), "w", encoding="utf-8") as mfh:
+                            json.dump({"asset": "MockAsset", "groups": {"flats": {"textures": {}}}}, mfh)
+                        stdout = json.dumps({"schema": 1, "status": "pass", "asset": "MockAsset", "summary": "ok"}) + "\n"
+                        return subprocess.CompletedProcess(cmd, 0, stdout=stdout, stderr="")
+
+                    # Downstream Blender worker call
+                    cfg_path = cmd[-1]
+                    with open(cfg_path, encoding="utf-8") as cfh:
+                        cfg = json.load(cfh)
+                    self.assertEqual(cfg["clean_cad_topo"], expected_flag)
+                    glb_p = os.path.join(out_dir, "MockAsset.glb")
+                    blend_p = os.path.join(out_dir, "MockAsset.blend")
+                    with open(glb_p, "wb") as gfh:
+                        gfh.write(b"glTF")
+                    with open(blend_p, "wb") as bfh:
+                        bfh.write(b"BLENDER")
+                    payload = {
+                        "ok": True,
+                        "mode": "golden",
+                        "game_tris": 512,
+                        "quad_rate": 0.92,
+                        "part_count": 2,
+                        "unique_material_slots": 2,
+                        "materials": ["flats", "hardware"],
+                        "preserved_images": [],
+                        "topo_audit": {},
+                        "craft_audit": {},
+                        "lod_chain": {},
+                        "exports": {},
+                        "rbxmx_raw_path": None,
+                        "blend_path": blend_p,
+                        "glb_path": glb_p,
+                        "blender_seconds": 0.1,
+                    }
+                    return subprocess.CompletedProcess(
+                        cmd,
+                        0,
+                        stdout="WEAPON_FORGE_GOLDEN_OK " + json.dumps(payload) + "\n",
+                        stderr="",
+                    )
+
+                with mock.patch.object(WF, "find_blender_exe", return_value=fake_blender), mock.patch.object(
+                    WF.subprocess, "run", side_effect=_fake_run
+                ):
+                    kwargs = {"preview": False, "run_lods": False, "blender_bin": fake_blender}
+                    if not expected_flag:
+                        kwargs["clean_cad_topo"] = False
+                    res = WF.run_golden_asset_pipeline(script_path, out_dir, "MockAsset", **kwargs)
+
+                self.assertEqual(len(captured_envs), 2)
+                for _cmd, child_env in captured_envs:
+                    self.assertEqual(child_env.get("PARALLAX_CLEAN_CAD_TOPO"), expected_env)
+                self.assertIs(res["clean_cad_topo"], expected_flag)
+                with open(os.path.join(out_dir, "MockAsset_summary.json"), encoding="utf-8") as sfh:
+                    saved = json.load(sfh)
+                self.assertIs(saved["clean_cad_topo"], expected_flag)
+
+    def test_sharpen_part_handoff_and_mesh_sanity_verification(self):
+        v_box, f_box = _make_chamfered_box(0.0, 0.0, 0.0, sx=0.30, sy=0.30, sz=0.30, bev=0.02)
+        t_box = _triangulate_faces(f_box)
+
+        # 1. Clean single-shell watertight solid passes mesh sanity check cleanly
+        ok_stats = WF.verify_sharpened_mesh(verts=v_box, tris=t_box)
+        self.assertTrue(ok_stats["watertight"], ok_stats)
+        self.assertEqual(ok_stats["open_edges"], 0)
+        self.assertEqual(ok_stats["non_manifold_edges"], 0)
+        self.assertEqual(ok_stats["flipped_edges"], 0)
+        self.assertEqual(ok_stats["connected_components"], 1)
+        self.assertEqual(ok_stats["nested_inner_shells"], 0)
+        self.assertTrue(ok_stats["inner_wall_stripped"])
+        self.assertTrue(ok_stats["sharpen_verified"])
+        self.assertEqual(ok_stats["issues"], [])
+
+        # 2. Unstripped double-walled hollow crust (outer shell + inward nested inner shell) fails inner-wall check
+        v_inner = v_box * 0.84
+        t_inner_inward = t_box[:, ::-1] + len(v_box)
+        v_dbl = np.vstack([v_box, v_inner])
+        t_dbl = np.vstack([t_box, t_inner_inward])
+        dbl_stats = WF.verify_sharpened_mesh(verts=v_dbl, tris=t_dbl)
+        self.assertEqual(dbl_stats["connected_components"], 2)
+        self.assertEqual(dbl_stats["nested_inner_shells"], 1)
+        self.assertFalse(dbl_stats["inner_wall_stripped"])
+        self.assertFalse(dbl_stats["sharpen_verified"])
+
+        # 3. Open hole (non-manifold boundary) and flipped triangle winding are caught
+        open_stats = WF.verify_sharpened_mesh(verts=v_box, tris=t_box[:-1])
+        self.assertGreater(open_stats["open_edges"], 0)
+        self.assertGreater(open_stats["non_manifold_edges"], 0)
+        self.assertFalse(open_stats["watertight"])
+        self.assertFalse(open_stats["sharpen_verified"])
+
+        t_flipped = t_box.copy()
+        t_flipped[0] = t_flipped[0][::-1]
+        flip_stats = WF.verify_sharpened_mesh(verts=v_box, tris=t_flipped)
+        self.assertGreater(flip_stats["flipped_edges"], 0)
+        self.assertFalse(flip_stats["watertight"])
+        self.assertFalse(flip_stats["sharpen_verified"])
+
+        # 4. Hardened _run_sharpen_part end-to-end with mocked Blender subprocess writing real synthetic .glb
+        with tempfile.TemporaryDirectory(prefix="v10_sharpen_") as td:
+            raw_glb = _write_synthetic_glb(os.path.join(td, "skull_raw.glb"), v_dbl, t_dbl)
+            out_dir = os.path.join(td, "ornament_out")
+            os.makedirs(out_dir, exist_ok=True)
+            fake_blender = os.path.join(td, "fake_blender.exe")
+            with open(fake_blender, "wb") as fh:
+                fh.write(b"MZ")
+
+            invoked_steps = []
+
+            def _mock_sharpen_run(cmd, *args, **kwargs):
+                sep = cmd.index("--")
+                step = cmd[sep + 1]
+                invoked_steps.append(step)
+                if step == "prep":
+                    work_dir = cmd[sep + 3]
+                    prep_payload = {
+                        "schema": 1,
+                        "status": "pass",
+                        "summary": (
+                            f"sharpen prep: a new skin of {len(t_box):,} triangles (0 open, 0 pinched, 0 wound the other way), "
+                            "made solid: 88% of it was a thin wall with a hollow behind (the generator's crust has gaps), "
+                            "its inner wall of 12,400 faces removed and the gaps closed - 1% now; its colour map at 2048 px"
+                        ),
+                        "next_action": "render the first view",
+                        "work": work_dir.replace("\\", "/"),
+                    }
+                    return subprocess.CompletedProcess(cmd, 0, stdout=json.dumps(prep_payload) + "\n", stderr="")
+                if step == "final":
+                    dst_glb = cmd[sep + 3]
+                    _write_synthetic_glb(dst_glb, v_box, t_box)
+                    final_payload = {
+                        "schema": 1,
+                        "status": "pass",
+                        "summary": f"sharpen: {dst_glb} - 0 view(s); open edges 0 -> 0",
+                        "next_action": "a.import_mesh(...) with no mat= keeps these maps",
+                        "out": dst_glb.replace("\\", "/"),
+                        "views": [],
+                        "open_edges": 0,
+                    }
+                    return subprocess.CompletedProcess(cmd, 0, stdout=json.dumps(final_payload) + "\n", stderr="")
+                raise AssertionError(f"Unexpected sharpen step: {step}")
+
+            with mock.patch.object(WF, "find_blender_exe", return_value=fake_blender), mock.patch.object(
+                WF.subprocess, "run", side_effect=_mock_sharpen_run
+            ):
+                sharpened_path, sinfo = WF._run_sharpen_part(raw_glb, out_dir, "SkullMedallion", blender_bin=fake_blender)
+
+            self.assertEqual(invoked_steps, ["prep", "final"])
+            expected_out = os.path.abspath(os.path.join(out_dir, "SkullMedallion_sharpened.glb"))
+            self.assertEqual(sharpened_path, expected_out)
+            self.assertTrue(os.path.isfile(sharpened_path))
+            self.assertTrue(sinfo["ran"])
+            self.assertTrue(sinfo["applied"])
+            self.assertTrue(sinfo["inner_wall_stripped"])
+            self.assertTrue(sinfo["sharpen_verified"])
+            self.assertTrue(sinfo["mesh_stats"]["mesh_inspected"])
+            self.assertEqual(sinfo["mesh_stats"]["non_manifold_edges"], 0)
+            self.assertEqual(sinfo["mesh_stats"]["flipped_edges"], 0)
+            self.assertEqual(sinfo["mesh_stats"]["inner_faces_removed"], 12400)
+
+            handoff = sinfo["ornament_handoff"]
+            self.assertEqual(handoff["mesh_path"], expected_out)
+            self.assertEqual(handoff["recommended_group"], "sculpt")
+            self.assertIn("a.import_mesh(", handoff["import_snippet"])
+            self.assertIn("group='sculpt'", handoff["import_snippet"])
+            self.assertIn("clean_cad_topo=True", handoff["golden_asset_hint"])
+            self.assertTrue(handoff["inner_wall_stripped"])
+            self.assertTrue(handoff["sharpen_verified"])
+            self.assertTrue(handoff["watertight"])
+
+            # 5. Safe error fallback when sharpen prep fails (never crashes caller)
+            def _mock_sharpen_fail(cmd, *args, **kwargs):
+                fail_payload = {"schema": 1, "status": "fail", "summary": "sharpen: no colour map", "next_action": "retry"}
+                return subprocess.CompletedProcess(cmd, 2, stdout=json.dumps(fail_payload) + "\n", stderr="err")
+
+            with mock.patch.object(WF, "find_blender_exe", return_value=fake_blender), mock.patch.object(
+                WF.subprocess, "run", side_effect=_mock_sharpen_fail
+            ):
+                fb_path, fb_info = WF._run_sharpen_part(raw_glb, out_dir, "FailedSkull", blender_bin=fake_blender)
+            self.assertEqual(fb_path, raw_glb)
+            self.assertTrue(fb_info["ran"])
+            self.assertFalse(fb_info["applied"])
+            self.assertFalse(fb_info["sharpen_verified"])
+            self.assertFalse(fb_info["inner_wall_stripped"])
+            self.assertIn("no colour map", fb_info["reason"])
+            self.assertEqual(fb_info["ornament_handoff"]["recommended_group"], "sculpt")
+
+            # 6. run_trellis_to_game_asset(..., part_kind="organic_ornament", run_sharpen=True) emits top-level ornament_handoff
+            concept_png = os.path.join(td, "skull_concept.png")
+            rgba = np.zeros((64, 64, 4), dtype=np.uint8)
+            rgba[14:50, 14:50, :3] = (180, 165, 130)
+            rgba[14:50, 14:50, 3] = 255
+            GDT._write_png_u8(concept_png, rgba)
+            trellis_out = os.path.join(td, "trellis_ornament_out")
+            with mock.patch.object(WF, "find_blender_exe", return_value=fake_blender), mock.patch.object(
+                WF, "cutout_concept_birefnet", return_value=concept_png
+            ), mock.patch.object(WF.subprocess, "run", side_effect=_mock_sharpen_run), mock.patch.object(
+                WF,
+                "retopo_and_bake_glb",
+                return_value={
+                    "status": "pass",
+                    "mode": "trellis",
+                    "name": "SkullMedallion",
+                    "raw_tris": len(t_box),
+                    "game_tris": len(t_box),
+                    "quad_rate": 0.85,
+                    "silhouette_retention": 0.98,
+                    "glb_path": os.path.join(trellis_out, "SkullMedallion.glb"),
+                    "timings": {},
+                },
+            ) as mock_retopo:
+                t_res = WF.run_trellis_to_game_asset(
+                    concept_png,
+                    trellis_out,
+                    "SkullMedallion",
+                    raw_glb=raw_glb,
+                    part_kind="organic_ornament",
+                    run_sharpen=True,
+                    blender_bin=fake_blender,
+                )
+            self.assertEqual(t_res["part_kind"], "organic_ornament")
+            self.assertTrue(t_res["sharpen"]["sharpen_verified"])
+            self.assertEqual(t_res["ornament_handoff"]["recommended_group"], "sculpt")
+            self.assertTrue(t_res["ornament_handoff"]["inner_wall_stripped"])
+            self.assertTrue(t_res["ornament_handoff"]["sharpen_verified"])
+            self.assertTrue(mock_retopo.call_args.kwargs["raw_glb"].endswith("SkullMedallion_sharpened.glb"))
+
 
 # ---------------------------------------------------------------------------
 # 2. Live Blender 5.2 Integration Test (NO PIL in Blender Python 3.13!)
@@ -905,6 +1240,7 @@ class TestV8HybridForgeBlender(unittest.TestCase):
             )
             self.assertEqual(res["status"], "pass", res)
             self.assertEqual(res["mode"], "golden")
+            self.assertTrue(res["clean_cad_topo"])
             self.assertGreaterEqual(res["game_tris"], 24)
             self.assertGreaterEqual(len(res["rbx_groups"]), 2)
             self.assertIn("flats", res["rbx_groups"])

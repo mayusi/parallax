@@ -1,15 +1,16 @@
-"""weapon_forge.py — Parallax 3D v9.0 Golden Route & Unified Hybrid Production Forge.
+"""weapon_forge.py — Parallax 3D v10.0 Golden Route & Unified Hybrid Production Forge.
 
-Unites Parallax's real `rbx.Asset(..., low=True)` Golden Route and MIT/Apache-2.0
+Unites Parallax's real `rbx.Asset(..., low=True, clean_cad_topo=True)` Golden Route and MIT/Apache-2.0
 upstream creation engines with the v4-v8 Tier 0-1 CPU Blender 5.2 production pipeline:
-  - Authentic `rbx.Asset(..., low=True)` + `a.cad` + `a.pillow` Golden Route pipeline
+  - Authentic `rbx.Asset(..., low=True, clean_cad_topo=True)` + `a.cad` + `a.pillow` Golden Route pipeline
     (`run_golden_asset_pipeline`) preserving per-material groups, `rbx_uvparts`,
     `rbx_bake`, scanned PBR maps, and `game_fidelity`, followed by LOD0..LOD3,
     `.rbxmx` + `Motor6D`, multi-engine export, and `preview.html`
   - MIT BiRefNet concept cutout (`cutout_concept_birefnet`, with pure-Python Tier 0 fallback)
   - MIT TRELLIS.2-4B sculpted organic ornament synthesis (`run_trellis_to_game_asset`)
-    with Parallax `SKILL.md` Graveyard enforcement (refuses whole-object hard-surface guns)
-    and `kit/gen/sharpen_part.py` watertight solid-skin / inner-crust stripping hook
+    with Parallax `SKILL.md` Graveyard enforcement (refuses whole-object hard-surface guns),
+    `kit/gen/sharpen_part.py` watertight solid-skin / inner-crust stripping verification,
+    and self-contained `group="sculpt"` ornament handoff records
   - Apache-2.0 build123d / OpenCASCADE B-Rep CAD -> quad retopo -> cage bake -> Smart PBR
     (`run_cad_to_game_asset`)
   - Hybrid CAD + TRELLIS.2 precision fusion aligned at millimeter anchor bounds with zero
@@ -17,7 +18,7 @@ upstream creation engines with the v4-v8 Tier 0-1 CPU Blender 5.2 production pip
   - Reusable v8 Blender CPU sanitize -> hole-preserving retopo -> UV -> High-to-Low bake pass
     (`retopo_and_bake_glb`, also used by `hybrid_fabricate.py --v8-retopo`)
 
-100% public MIT-safe: never touches private-only Hunyuan3D in public assets.
+100% public MIT/Apache-2.0 clean: uses only public MIT/Apache-2.0 creation and processing engines.
 CLI:
     python kit/tools/weapon_forge.py golden <build_script.py> --out <dir> --name <asset> [options]
     python kit/tools/weapon_forge.py trellis <concept.png> --out <dir> --name <asset> [options]
@@ -32,7 +33,9 @@ import argparse
 import collections
 import json
 import os
+import re
 import shutil
+import struct
 import subprocess
 import sys
 import tempfile
@@ -1754,28 +1757,548 @@ def retopo_and_bake_glb(
 # ---------------------------------------------------------------------------
 
 
-def _run_sharpen_ornament_hook(
+_GLTF_COMP_DTYPE = {
+    5120: "i1",  # BYTE
+    5121: "u1",  # UNSIGNED_BYTE
+    5122: "<i2",  # SHORT
+    5123: "<u2",  # UNSIGNED_SHORT
+    5125: "<u4",  # UNSIGNED_INT
+    5126: "<f4",  # FLOAT
+}
+_GLTF_TYPE_COMPS = {"SCALAR": 1, "VEC2": 2, "VEC3": 3, "VEC4": 4, "MAT2": 4, "MAT3": 9, "MAT4": 16}
+
+
+def _load_glb_mesh_arrays(glb_path: str) -> tuple[Any, Any] | None:
+    """Pure-Python binary glTF 2.0 (.glb) mesh reader returning `(verts_f64, tris_i64)` or `None`."""
+    import numpy as np  # noqa: PLC0415
+
+    if not glb_path or not os.path.isfile(glb_path):
+        return None
+    try:
+        with open(glb_path, "rb") as fh:
+            raw = fh.read()
+    except OSError:
+        return None
+    if len(raw) < 20 or raw[:4] != b"glTF":
+        return None
+    version, _total_len = struct.unpack_from("<II", raw, 4)
+    if version != 2:
+        return None
+
+    gltf_doc: dict[str, Any] | None = None
+    bin_blob = b""
+    off = 12
+    while off + 8 <= len(raw):
+        chunk_len, chunk_type = struct.unpack_from("<II", raw, off)
+        off += 8
+        if off + chunk_len > len(raw):
+            break
+        chunk_data = raw[off : off + chunk_len]
+        off += chunk_len
+        if chunk_type == 0x4E4F534A:  # JSON
+            try:
+                gltf_doc = json.loads(chunk_data.decode("utf-8"))
+            except (UnicodeDecodeError, ValueError):
+                return None
+        elif chunk_type == 0x004E4942:  # BIN
+            bin_blob = chunk_data
+
+    if not isinstance(gltf_doc, dict) or not bin_blob:
+        return None
+    accessors = gltf_doc.get("accessors") or []
+    buffer_views = gltf_doc.get("bufferViews") or []
+    meshes = gltf_doc.get("meshes") or []
+    if not meshes:
+        return None
+
+    def _read_accessor(acc_idx: int) -> Any:
+        acc = accessors[int(acc_idx)]
+        bv_idx = acc.get("bufferView")
+        if bv_idx is None:
+            return None
+        bv = buffer_views[int(bv_idx)]
+        comp_type = int(acc["componentType"])
+        acc_type = str(acc["type"])
+        count = int(acc["count"])
+        dtype_str = _GLTF_COMP_DTYPE.get(comp_type)
+        ncomp = _GLTF_TYPE_COMPS.get(acc_type)
+        if not dtype_str or not ncomp:
+            return None
+        dt = np.dtype(dtype_str)
+        elem_size = dt.itemsize * ncomp
+        start = int(bv.get("byteOffset", 0)) + int(acc.get("byteOffset", 0))
+        stride = int(bv.get("byteStride") or elem_size)
+        if stride == elem_size:
+            arr = np.frombuffer(bin_blob, dtype=dt, count=count * ncomp, offset=start)
+            return arr.reshape((count, ncomp)) if ncomp > 1 else arr.reshape((count,))
+        out = np.empty((count, ncomp), dtype=dt)
+        for i in range(count):
+            pos = start + i * stride
+            out[i] = np.frombuffer(bin_blob, dtype=dt, count=ncomp, offset=pos)
+        return out if ncomp > 1 else out.reshape((count,))
+
+    all_verts = []
+    all_tris = []
+    v_offset = 0
+    for mesh in meshes:
+        for prim in mesh.get("primitives") or []:
+            if int(prim.get("mode", 4)) != 4:  # TRIANGLES only
+                continue
+            pos_idx = (prim.get("attributes") or {}).get("POSITION")
+            if pos_idx is None:
+                continue
+            pos = _read_accessor(pos_idx)
+            if pos is None or len(pos) == 0:
+                continue
+            pos_f = np.asarray(pos, dtype=np.float64).reshape(-1, 3)
+            idx_acc = prim.get("indices")
+            if idx_acc is not None:
+                idx_arr = _read_accessor(idx_acc)
+                if idx_arr is None or len(idx_arr) < 3:
+                    continue
+                idx_flat = np.asarray(idx_arr, dtype=np.int64).reshape(-1)
+            else:
+                idx_flat = np.arange(len(pos_f), dtype=np.int64)
+            usable = (len(idx_flat) // 3) * 3
+            if usable < 3:
+                continue
+            tri_arr = idx_flat[:usable].reshape(-1, 3) + v_offset
+            all_verts.append(pos_f)
+            all_tris.append(tri_arr)
+            v_offset += len(pos_f)
+
+    if not all_verts or not all_tris:
+        return None
+    return np.vstack(all_verts), np.vstack(all_tris)
+
+
+def _inspect_mesh_topology_arrays(verts: Any, tris: Any) -> dict[str, Any]:
+    """Lightweight pure-Python topology & single-skin watertightness verifier on `(verts, tris)`."""
+    import numpy as np  # noqa: PLC0415
+
+    v_arr = np.asarray(verts, dtype=np.float64)
+    t_arr = np.asarray(tris, dtype=np.int64)
+    if v_arr.ndim != 2 or v_arr.shape[1] != 3 or len(v_arr) == 0 or t_arr.ndim != 2 or t_arr.shape[1] != 3 or len(t_arr) == 0:
+        return {
+            "triangles": 0,
+            "open_edges": 0,
+            "pinched_edges": 0,
+            "non_manifold_edges": 0,
+            "flipped_edges": 0,
+            "connected_components": 0,
+            "nested_inner_shells": 0,
+            "signed_volume": 0.0,
+            "outward_normals": False,
+            "watertight": False,
+        }
+
+    vmin = v_arr.min(axis=0)
+    vmax = v_arr.max(axis=0)
+    span = float(np.max(vmax - vmin))
+    weld_tol = max(span, 1e-9) * 1e-5
+    q = np.rint((v_arr - vmin[None, :]) / weld_tol).astype(np.int64)
+    key_to_idx: dict[tuple[int, int, int], int] = {}
+    welded_coords: list[list[float]] = []
+    remap = np.empty(len(v_arr), dtype=np.int64)
+    for i, (qk, vc) in enumerate(zip(q.tolist(), v_arr.tolist())):
+        key = (qk[0], qk[1], qk[2])
+        idx = key_to_idx.get(key)
+        if idx is None:
+            idx = len(welded_coords)
+            key_to_idx[key] = idx
+            welded_coords.append(vc)
+        remap[i] = idx
+
+    v_w = np.asarray(welded_coords, dtype=np.float64)
+    t_w = remap[t_arr]
+    non_degen = (t_w[:, 0] != t_w[:, 1]) & (t_w[:, 1] != t_w[:, 2]) & (t_w[:, 2] != t_w[:, 0])
+    t_w = t_w[non_degen]
+    if len(t_w) == 0:
+        return {
+            "triangles": 0,
+            "open_edges": 0,
+            "pinched_edges": 0,
+            "non_manifold_edges": 0,
+            "flipped_edges": 0,
+            "connected_components": 0,
+            "nested_inner_shells": 0,
+            "signed_volume": 0.0,
+            "outward_normals": False,
+            "watertight": False,
+        }
+
+    undirected_counts: dict[tuple[int, int], int] = {}
+    directed_counts: dict[tuple[int, int], int] = {}
+    edge_to_tris: dict[tuple[int, int], list[int]] = {}
+    for fi, (a, b, c) in enumerate(t_w.tolist()):
+        for u, v in ((a, b), (b, c), (c, a)):
+            uk = (u, v) if u < v else (v, u)
+            undirected_counts[uk] = undirected_counts.get(uk, 0) + 1
+            directed_counts[(u, v)] = directed_counts.get((u, v), 0) + 1
+            edge_to_tris.setdefault(uk, []).append(fi)
+
+    open_edges = 0
+    pinched_edges = 0
+    flipped_edges = 0
+    for (u, v), cnt in undirected_counts.items():
+        if cnt == 1:
+            open_edges += 1
+        elif cnt > 2:
+            pinched_edges += 1
+        elif directed_counts.get((u, v), 0) != 1 or directed_counts.get((v, u), 0) != 1:
+            flipped_edges += 1
+    non_manifold_edges = open_edges + pinched_edges
+
+    # Connected components & nested inner-shell detection (catches unstripped double-walled generator crusts)
+    n_tris = len(t_w)
+    visited = [False] * n_tris
+    components: list[dict[str, Any]] = []
+    t_list = t_w.tolist()
+    for start_f in range(n_tris):
+        if visited[start_f]:
+            continue
+        comp_tris: list[int] = []
+        queue = collections.deque([start_f])
+        visited[start_f] = True
+        while queue:
+            cur = queue.popleft()
+            comp_tris.append(cur)
+            a, b, c = t_list[cur]
+            for u, v in ((a, b), (b, c), (c, a)):
+                uk = (u, v) if u < v else (v, u)
+                for nxt in edge_to_tris[uk]:
+                    if not visited[nxt]:
+                        visited[nxt] = True
+                        queue.append(nxt)
+        ct = t_w[comp_tris]
+        v0, v1, v2 = v_w[ct[:, 0]], v_w[ct[:, 1]], v_w[ct[:, 2]]
+        svol = float(np.sum(np.einsum("ij,ij->i", v0, np.cross(v1, v2))) / 6.0)
+        uniq_v = v_w[np.unique(ct)]
+        clo = uniq_v.min(axis=0)
+        chi = uniq_v.max(axis=0)
+        bvol = float(np.prod(np.maximum(chi - clo, 0.0)))
+        components.append({"tris": len(comp_tris), "signed_volume": svol, "lo": clo, "hi": chi, "bbox_vol": bvol})
+
+    components.sort(key=lambda item: (item["bbox_vol"], item["tris"]), reverse=True)
+    primary = components[0]
+    eps = max(span, 1e-6) * 1e-3
+    nested_inner_shells = 0
+    for other in components[1:]:
+        contained = bool(np.all(other["lo"] >= primary["lo"] - eps) and np.all(other["hi"] <= primary["hi"] + eps))
+        if contained:
+            nested_inner_shells += 1
+
+    total_vol = float(sum(c["signed_volume"] for c in components))
+    outward_normals = bool(primary["signed_volume"] > 0.0)
+    watertight = bool(n_tris > 0 and open_edges == 0 and non_manifold_edges == 0 and flipped_edges == 0)
+
+    return {
+        "triangles": int(n_tris),
+        "open_edges": int(open_edges),
+        "pinched_edges": int(pinched_edges),
+        "non_manifold_edges": int(non_manifold_edges),
+        "flipped_edges": int(flipped_edges),
+        "connected_components": int(len(components)),
+        "nested_inner_shells": int(nested_inner_shells),
+        "signed_volume": round(total_vol, 6),
+        "outward_normals": outward_normals,
+        "watertight": watertight,
+    }
+
+
+def _parse_sharpen_part_metrics(
+    prep_json: dict[str, Any] | None = None,
+    final_json: dict[str, Any] | None = None,
+) -> dict[str, Any]:
+    """Extract structured skin, manifold, winding, and inner-wall metrics from `sharpen_part.py` JSON outputs."""
+    out: dict[str, Any] = {}
+    prep = prep_json if isinstance(prep_json, dict) else {}
+    final = final_json if isinstance(final_json, dict) else {}
+
+    def _int_clean(val: str) -> int:
+        return int(val.replace(",", "").strip())
+
+    prep_summary = str(prep.get("summary") or "")
+    m_skin = re.search(
+        r"a new skin of\s+([\d,]+)\s+triangles\s*\(\s*([\d,]+)\s+open,\s*([\d,]+)\s+pinched,\s*([\d,]+)\s+wound the other way\s*\)",
+        prep_summary,
+        re.IGNORECASE,
+    )
+    if m_skin:
+        out["triangles"] = _int_clean(m_skin.group(1))
+        out["open_edges"] = _int_clean(m_skin.group(2))
+        out["pinched_edges"] = _int_clean(m_skin.group(3))
+        out["flipped_edges"] = _int_clean(m_skin.group(4))
+        out["keep_skin"] = False
+    elif "its own skin kept" in prep_summary.lower():
+        out["keep_skin"] = True
+
+    m_solid = re.search(
+        r"made solid:\s*(\d+(?:\.\d+)?)%.*?inner wall of\s+([\d,]+)\s+faces removed.*?-\s*(\d+(?:\.\d+)?)%\s+now",
+        prep_summary,
+        re.IGNORECASE,
+    )
+    if m_solid:
+        out["hollow_before"] = round(float(m_solid.group(1)) / 100.0, 4)
+        out["inner_faces_removed"] = _int_clean(m_solid.group(2))
+        out["hollow_after"] = round(float(m_solid.group(3)) / 100.0, 4)
+        out["inner_wall_stripped"] = bool(out["inner_faces_removed"] > 0 and out["hollow_after"] <= 0.20)
+    else:
+        m_hollow = re.search(r"HOLLOW:\s*(\d+(?:\.\d+)?)%", prep_summary, re.IGNORECASE)
+        if m_hollow:
+            out["hollow_before"] = round(float(m_hollow.group(1)) / 100.0, 4)
+            out["hollow_not_stripped"] = True
+            out["inner_wall_stripped"] = False
+
+    # Structured overrides if present directly in prep_json
+    for k_src, k_dst in (
+        ("triangles", "triangles"),
+        ("open_edges", "open_edges"),
+        ("pinched_edges", "pinched_edges"),
+        ("non_manifold_edges", "non_manifold_edges"),
+        ("opposite_windings", "flipped_edges"),
+        ("flipped_edges", "flipped_edges"),
+        ("inner_faces_removed", "inner_faces_removed"),
+    ):
+        if prep.get(k_src) is not None:
+            out[k_dst] = int(prep[k_src])
+    for k_src, k_dst in (("hollow", "hollow_before"), ("hollow_before", "hollow_before"), ("hollow_after", "hollow_after")):
+        if prep.get(k_src) is not None:
+            out[k_dst] = float(prep[k_src])
+    if prep.get("inner_wall_stripped") is not None:
+        out["inner_wall_stripped"] = bool(prep["inner_wall_stripped"])
+
+    # Final step metrics override open_edges / pinched_edges when present
+    if final.get("open_edges") is not None:
+        out["open_edges"] = int(final["open_edges"])
+    final_summary = str(final.get("summary") or "")
+    m_pinch = re.search(r"([\d,]+)\s+pinched edge\(s\) left", final_summary, re.IGNORECASE)
+    if m_pinch:
+        out["pinched_edges"] = _int_clean(m_pinch.group(1))
+    for k_src, k_dst in (
+        ("pinched_edges", "pinched_edges"),
+        ("non_manifold_edges", "non_manifold_edges"),
+        ("flipped_edges", "flipped_edges"),
+    ):
+        if final.get(k_src) is not None:
+            out[k_dst] = int(final[k_src])
+
+    if "non_manifold_edges" not in out and ("open_edges" in out or "pinched_edges" in out):
+        out["non_manifold_edges"] = int(out.get("open_edges", 0)) + int(out.get("pinched_edges", 0))
+    return out
+
+
+def verify_sharpened_mesh(
+    mesh_path: str | None = None,
+    *,
+    verts: Any = None,
+    tris: Any = None,
+    prep_json: dict[str, Any] | None = None,
+    final_json: dict[str, Any] | None = None,
+) -> dict[str, Any]:
+    """Verify post-sharpen organic ornament quality (watertight skin, zero non-manifold/flipped edges, inner wall stripped)."""
+    geom_stats: dict[str, Any] | None = None
+    mesh_inspected = False
+    if verts is not None and tris is not None:
+        geom_stats = _inspect_mesh_topology_arrays(verts, tris)
+        mesh_inspected = True
+    elif mesh_path and os.path.isfile(mesh_path):
+        loaded = _load_glb_mesh_arrays(mesh_path)
+        if loaded is not None:
+            geom_stats = _inspect_mesh_topology_arrays(loaded[0], loaded[1])
+            mesh_inspected = True
+
+    parsed = _parse_sharpen_part_metrics(prep_json, final_json)
+    has_parsed = bool(parsed)
+
+    if geom_stats is not None:
+        triangles = int(geom_stats["triangles"])
+        open_edges = max(int(geom_stats["open_edges"]), int(parsed.get("open_edges", 0)))
+        pinched_edges = max(int(geom_stats["pinched_edges"]), int(parsed.get("pinched_edges", 0)))
+        non_manifold_edges = max(
+            int(geom_stats["non_manifold_edges"]),
+            open_edges + pinched_edges,
+            int(parsed.get("non_manifold_edges", 0)),
+        )
+        flipped_edges = max(int(geom_stats["flipped_edges"]), int(parsed.get("flipped_edges", 0)))
+        connected_components = int(geom_stats["connected_components"])
+        nested_inner_shells = int(geom_stats["nested_inner_shells"])
+        outward_normals = bool(geom_stats["outward_normals"])
+        signed_volume = float(geom_stats["signed_volume"])
+        metrics_source = "glb_and_sharpen_part" if has_parsed else "mesh_geometry"
+    else:
+        triangles = int(parsed.get("triangles", 0))
+        open_edges = int(parsed.get("open_edges", 0))
+        pinched_edges = int(parsed.get("pinched_edges", 0))
+        non_manifold_edges = max(open_edges + pinched_edges, int(parsed.get("non_manifold_edges", 0)))
+        flipped_edges = int(parsed.get("flipped_edges", 0))
+        connected_components = 1 if triangles > 0 else 0
+        nested_inner_shells = 0
+        outward_normals = bool(triangles > 0 and flipped_edges == 0)
+        signed_volume = None
+        metrics_source = "sharpen_part_json" if has_parsed else "unavailable"
+
+    watertight = bool(triangles > 0 and open_edges == 0 and non_manifold_edges == 0 and flipped_edges == 0)
+    inner_faces_removed = int(parsed.get("inner_faces_removed", 0))
+    hollow_before = parsed.get("hollow_before")
+    hollow_after = parsed.get("hollow_after")
+
+    if nested_inner_shells > 0:
+        inner_wall_stripped = False
+    elif parsed.get("hollow_not_stripped"):
+        inner_wall_stripped = False
+    elif hollow_after is not None and float(hollow_after) > 0.20:
+        inner_wall_stripped = False
+    elif hollow_before is not None and float(hollow_before) > 0.20 and inner_faces_removed <= 0:
+        inner_wall_stripped = False
+    elif parsed.get("inner_wall_stripped") is not None:
+        inner_wall_stripped = bool(parsed["inner_wall_stripped"])
+    elif geom_stats is not None:
+        inner_wall_stripped = bool(watertight and connected_components == 1 and nested_inner_shells == 0)
+    elif has_parsed:
+        inner_wall_stripped = bool(watertight and not parsed.get("keep_skin", False))
+    else:
+        inner_wall_stripped = False
+
+    issues: list[str] = []
+    if triangles <= 0:
+        issues.append("empty_mesh")
+    if open_edges > 0:
+        issues.append(f"open_edges={open_edges}")
+    if non_manifold_edges > 0:
+        issues.append(f"non_manifold_edges={non_manifold_edges}")
+    if flipped_edges > 0:
+        issues.append(f"flipped_edges={flipped_edges}")
+    if not outward_normals:
+        issues.append("inward_normals")
+    if nested_inner_shells > 0:
+        issues.append(f"nested_inner_shells={nested_inner_shells}")
+    if not inner_wall_stripped:
+        issues.append("inner_wall_not_stripped")
+
+    sharpen_verified = bool(
+        watertight
+        and non_manifold_edges == 0
+        and flipped_edges == 0
+        and outward_normals
+        and inner_wall_stripped
+        and not issues
+    )
+
+    return {
+        "mesh_inspected": mesh_inspected,
+        "metrics_source": metrics_source,
+        "triangles": triangles,
+        "open_edges": open_edges,
+        "pinched_edges": pinched_edges,
+        "non_manifold_edges": non_manifold_edges,
+        "flipped_edges": flipped_edges,
+        "connected_components": connected_components,
+        "nested_inner_shells": nested_inner_shells,
+        "signed_volume": signed_volume,
+        "outward_normals": outward_normals,
+        "watertight": watertight,
+        "inner_faces_removed": inner_faces_removed,
+        "hollow_before": hollow_before,
+        "hollow_after": hollow_after,
+        "inner_wall_stripped": inner_wall_stripped,
+        "sharpen_verified": sharpen_verified,
+        "issues": issues,
+    }
+
+
+def _build_ornament_handoff(
+    mesh_path: str | None,
+    name: str,
+    *,
+    recommended_group: str = "sculpt",
+    mesh_stats: dict[str, Any] | None = None,
+    inner_wall_stripped: bool | None = None,
+    sharpen_verified: bool | None = None,
+) -> dict[str, Any]:
+    """Emit a self-contained ornament handoff record for Golden-Route `rbx.Asset(low=True, clean_cad_topo=True)` scripts."""
+    stats = dict(mesh_stats or {})
+    stripped = bool(stats.get("inner_wall_stripped", False)) if inner_wall_stripped is None else bool(inner_wall_stripped)
+    verified = bool(stats.get("sharpen_verified", False)) if sharpen_verified is None else bool(sharpen_verified)
+    abs_mesh = os.path.abspath(mesh_path) if mesh_path else None
+    norm_mesh = abs_mesh.replace("\\", "/") if abs_mesh else ""
+    part_label = re.sub(r"[^A-Za-z0-9_]+", "_", str(name or "Ornament")).strip("_") or "Ornament"
+    grp = str(recommended_group or "sculpt")
+    return {
+        "part_name": part_label,
+        "mesh_path": abs_mesh,
+        "recommended_group": grp,
+        "import_snippet": f'a.import_mesh("{part_label}", "{norm_mesh}", group=\'{grp}\')',
+        "golden_asset_hint": f'a = rbx.Asset("{part_label.lower()}", low=True, clean_cad_topo=True)',
+        "inner_wall_stripped": stripped,
+        "sharpen_verified": verified,
+        "watertight": bool(stats.get("watertight", False)),
+        "non_manifold_edges": int(stats["non_manifold_edges"]) if stats.get("non_manifold_edges") is not None else None,
+        "flipped_edges": int(stats["flipped_edges"]) if stats.get("flipped_edges") is not None else None,
+        "open_edges": int(stats["open_edges"]) if stats.get("open_edges") is not None else None,
+        "triangles": int(stats["triangles"]) if stats.get("triangles") is not None else None,
+    }
+
+
+def _run_sharpen_part(
     raw_glb: str,
     out_dir: str,
     name: str,
     *,
     blender_bin: str | None = None,
     sharpen_size: int = 2048,
+    voxel: float | None = None,
+    metal: str | None = None,
 ) -> tuple[str, dict[str, Any]]:
-    """Invoke Parallax's real `kit/gen/sharpen_part.py` on an organic ornament GLB before import.
+    """Invoke Parallax's `kit/gen/sharpen_part.py` on an organic ornament GLB, verify watertight solid skin, and emit handoff metadata.
 
     Strips double-walled generator inner crust, builds a watertight outward solid skin,
-    and sharpens colour/roughness/normal maps (`prep` -> `final`). Gracefully falls back
-    to `raw_glb` if `sharpen_part.py`, Blender, or a source texture map is unavailable.
+    sharpens colour/roughness/normal maps (`prep` -> `final`), verifies post-sharpen mesh
+    quality (`non_manifold_edges == 0`, `flipped_edges == 0`, inner wall stripped), and emits
+    a self-contained `ornament_handoff` record targeting `group='sculpt'`.
+    Gracefully falls back to `raw_glb` with structured error info if Blender, `sharpen_part.py`,
+    or source maps are unavailable.
     """
+    abs_raw = os.path.abspath(raw_glb) if raw_glb else ""
+    safe_name = re.sub(r"[^A-Za-z0-9._-]+", "_", str(name or "ornament")).strip("._-") or "ornament"
+
+    def _fallback_record(reason: str, *, ran: bool, prep: Any = None, final: Any = None, error_tail: str | None = None) -> tuple[str, dict[str, Any]]:
+        handoff = _build_ornament_handoff(
+            abs_raw or raw_glb,
+            name,
+            recommended_group="sculpt",
+            inner_wall_stripped=False,
+            sharpen_verified=False,
+        )
+        rec: dict[str, Any] = {
+            "ran": ran,
+            "applied": False,
+            "reason": reason,
+            "sharpened_glb": None,
+            "inner_wall_stripped": False,
+            "sharpen_verified": False,
+            "mesh_stats": None,
+            "ornament_handoff": handoff,
+        }
+        if prep is not None:
+            rec["prep"] = prep
+        if final is not None:
+            rec["final"] = final
+        if error_tail:
+            rec["error_tail"] = error_tail
+        return raw_glb, rec
+
+    if not abs_raw or not os.path.isfile(abs_raw):
+        return _fallback_record("raw_glb_not_found", ran=False)
     if not os.path.isfile(SHARPEN_PART):
-        return raw_glb, {"ran": False, "applied": False, "reason": "sharpen_part_not_found"}
+        return _fallback_record("sharpen_part_not_found", ran=False)
     exe = find_blender_exe(blender_bin)
     if not exe or not os.path.isfile(exe):
-        return raw_glb, {"ran": False, "applied": False, "reason": "blender_not_found"}
+        return _fallback_record("blender_not_found", ran=False)
 
-    work_dir = os.path.abspath(os.path.join(out_dir, f"_sharpen_{name}"))
-    sharpened_glb = os.path.abspath(os.path.join(out_dir, f"{name}_sharpened.glb"))
+    abs_out = os.path.abspath(out_dir)
+    work_dir = os.path.abspath(os.path.join(abs_out, f"_sharpen_{safe_name}"))
+    sharpened_glb = os.path.abspath(os.path.join(abs_out, f"{safe_name}_sharpened.glb"))
     os.makedirs(work_dir, exist_ok=True)
 
     prep_cmd = [
@@ -1788,11 +2311,14 @@ def _run_sharpen_ornament_hook(
         SHARPEN_PART,
         "--",
         "prep",
-        os.path.abspath(raw_glb),
+        abs_raw,
         work_dir,
         "--size",
         str(int(sharpen_size)),
     ]
+    if voxel is not None:
+        prep_cmd += ["--voxel", str(float(voxel))]
+
     try:
         prep_proc = subprocess.run(
             prep_cmd,
@@ -1805,8 +2331,9 @@ def _run_sharpen_ornament_hook(
         )
         prep_json = _last_json_line(prep_proc.stdout)
         if prep_proc.returncode != 0 or not prep_json or prep_json.get("status") != "pass":
+            tail_lines = ((prep_proc.stderr or "") + "\n" + (prep_proc.stdout or "")).strip().splitlines()[-6:]
             reason = (prep_json or {}).get("summary") or f"sharpen_prep_rc_{prep_proc.returncode}"
-            return raw_glb, {"ran": True, "applied": False, "reason": reason, "prep": prep_json}
+            return _fallback_record(reason, ran=True, prep=prep_json, error_tail=" | ".join(tail_lines))
 
         final_cmd = [
             exe,
@@ -1821,6 +2348,9 @@ def _run_sharpen_ornament_hook(
             work_dir,
             sharpened_glb,
         ]
+        if metal:
+            final_cmd += ["--metal", str(metal)]
+
         final_proc = subprocess.run(
             final_cmd,
             capture_output=True,
@@ -1832,6 +2362,13 @@ def _run_sharpen_ornament_hook(
         )
         final_json = _last_json_line(final_proc.stdout)
         if final_proc.returncode == 0 and final_json and final_json.get("status") == "pass" and os.path.isfile(sharpened_glb):
+            mesh_stats = verify_sharpened_mesh(sharpened_glb, prep_json=prep_json, final_json=final_json)
+            handoff = _build_ornament_handoff(
+                sharpened_glb,
+                name,
+                recommended_group="sculpt",
+                mesh_stats=mesh_stats,
+            )
             return sharpened_glb, {
                 "ran": True,
                 "applied": True,
@@ -1839,11 +2376,19 @@ def _run_sharpen_ornament_hook(
                 "work_dir": work_dir,
                 "prep": prep_json,
                 "final": final_json,
+                "mesh_stats": mesh_stats,
+                "inner_wall_stripped": bool(mesh_stats["inner_wall_stripped"]),
+                "sharpen_verified": bool(mesh_stats["sharpen_verified"]),
+                "ornament_handoff": handoff,
             }
+        tail_lines = ((final_proc.stderr or "") + "\n" + (final_proc.stdout or "")).strip().splitlines()[-6:]
         reason = (final_json or {}).get("summary") or f"sharpen_final_rc_{final_proc.returncode}"
-        return raw_glb, {"ran": True, "applied": False, "reason": reason, "prep": prep_json, "final": final_json}
+        return _fallback_record(reason, ran=True, prep=prep_json, final=final_json, error_tail=" | ".join(tail_lines))
     except Exception as exc:  # noqa: BLE001 — never crash caller when sharpen hook is optional
-        return raw_glb, {"ran": True, "applied": False, "reason": f"sharpen_exception: {exc}"}
+        return _fallback_record(f"sharpen_exception: {exc}", ran=True)
+
+
+_run_sharpen_ornament_hook = _run_sharpen_part
 
 
 def run_trellis_to_game_asset(
@@ -1957,11 +2502,17 @@ def run_trellis_to_game_asset(
         raw_glb = os.path.abspath(raw_glb)
         timings["trellis_s"] = 0.0
 
-    # Step 2b: Optional Parallax `kit/gen/sharpen_part.py` hook for organic ornaments
-    sharpen_info: dict[str, Any] = {"ran": False, "applied": False, "reason": "skipped"}
+    # Step 2b: Hardened Parallax `kit/gen/sharpen_part.py` pass for organic ornaments
+    sharpen_info: dict[str, Any] = {
+        "ran": False,
+        "applied": False,
+        "reason": "skipped",
+        "inner_wall_stripped": False,
+        "sharpen_verified": False,
+    }
     if kind_norm == "organic_ornament" and run_sharpen:
         t_sh = time.time()
-        raw_glb, sharpen_info = _run_sharpen_ornament_hook(
+        raw_glb, sharpen_info = _run_sharpen_part(
             raw_glb,
             abs_out,
             name,
@@ -1987,6 +2538,15 @@ def run_trellis_to_game_asset(
     )
     res["part_kind"] = kind_norm
     res["sharpen"] = sharpen_info
+    if kind_norm == "organic_ornament":
+        res["ornament_handoff"] = sharpen_info.get("ornament_handoff") or _build_ornament_handoff(
+            res.get("glb_path") or raw_glb,
+            name,
+            recommended_group="sculpt",
+            mesh_stats=sharpen_info.get("mesh_stats"),
+            inner_wall_stripped=bool(sharpen_info.get("inner_wall_stripped", False)),
+            sharpen_verified=bool(sharpen_info.get("sharpen_verified", False)),
+        )
     res["rgba_path"] = rgba_path
     res["timings"] = {**timings, **(res.get("timings") or {}), "total_s": round(time.time() - t_all, 2)}
     with open(os.path.join(abs_out, f"{name}_summary.json"), "w", encoding="utf-8") as fh:
@@ -2617,7 +3177,7 @@ def _wire_per_material_rbxmx(
     group_keys_sorted = sorted(group_textures.keys(), key=len, reverse=True)
 
     def _match_group(mp_name: str) -> str | None:
-        nl = mp_name.strip().lower()
+        nl = re.sub(r"_lod\d+$", "", mp_name.strip().lower())
         if nl in group_textures:
             return nl
         if asset_low and nl == asset_low and "main" in group_textures:
@@ -2733,9 +3293,12 @@ def run_golden_asset_pipeline(
     preview: bool = True,
     run_lods: bool = True,
     blender_bin: str | None = None,
+    clean_cad_topo: bool = True,
 ) -> dict[str, Any]:
-    """Execute an authentic `rbx.Asset(..., low=True)` build script via Blender 5.2 and run the v4-v8 downstream stack.
+    """Execute an authentic `rbx.Asset(..., low=True, clean_cad_topo=True)` build script via Blender 5.2 and run the v4-v8 downstream stack.
 
+    Propagates `PARALLAX_CLEAN_CAD_TOPO="1"` / `"0"` into Blender child environments and records
+    `"clean_cad_topo"` in the returned report JSON.
     Respects `rbx.Asset`'s per-material groups, `rbx_uvparts`, `rbx_bake`, scanned PBR maps,
     and `game_fidelity`, then cleanly produces:
       - `<out_dir>/<name>.glb` (multi-material glTF preserving every group's scanned PBR maps)
@@ -2747,6 +3310,8 @@ def run_golden_asset_pipeline(
     if not os.path.isfile(build_script_path):
         raise FileNotFoundError(f"rbx.Asset build script not found: {build_script_path}")
 
+    clean_cad_topo_flag = bool(clean_cad_topo)
+    clean_cad_topo_env = "1" if clean_cad_topo_flag else "0"
     engine_list = _parse_golden_engines(engines)
     exe = find_blender_exe(blender_bin)
     if not exe or not os.path.isfile(exe):
@@ -2768,6 +3333,7 @@ def run_golden_asset_pipeline(
     rbx_env = dict(os.environ)
     rbx_env["KIT_BUILD"] = golden_build_dir
     rbx_env.setdefault("KIT_GAME", "none")
+    rbx_env["PARALLAX_CLEAN_CAD_TOPO"] = clean_cad_topo_env
 
     rbx_cmd = [
         exe,
@@ -2894,16 +3460,20 @@ def run_golden_asset_pipeline(
                     "name": name,
                     "engines": engine_list,
                     "run_lods": bool(run_lods),
+                    "clean_cad_topo": clean_cad_topo_flag,
                     "tex_out_dir": tex_out_dir,
                 },
                 fh,
                 indent=2,
             )
+        down_env = dict(os.environ)
+        down_env["PARALLAX_CLEAN_CAD_TOPO"] = clean_cad_topo_env
         down_proc = subprocess.run(
             [exe, "-b", "--factory-startup", "--python-exit-code", "2", "-P", worker_script, "--", cfg_file],
             capture_output=True,
             text=True,
             cwd=REPO,
+            env=down_env,
             timeout=1200,
             encoding="utf-8",
             errors="replace",
@@ -2968,6 +3538,7 @@ def run_golden_asset_pipeline(
         "status": "pass",
         "mode": "golden",
         "name": name,
+        "clean_cad_topo": clean_cad_topo_flag,
         "build_script": os.path.abspath(build_script_path),
         "rbx_asset_name": rbx_asset_name or name,
         "rbx_status": rbx_report.get("status"),
@@ -3027,7 +3598,7 @@ def build_parser() -> argparse.ArgumentParser:
     # golden
     p_go = sub.add_parser(
         "golden",
-        help="Parallax Golden Route: authentic rbx.Asset(..., low=True) build -> LODs -> .glb -> .rbxmx -> preview.html",
+        help="Parallax Golden Route: authentic rbx.Asset(..., low=True, clean_cad_topo=True) build -> LODs -> .glb -> .rbxmx -> preview.html",
     )
     p_go.add_argument("build_script", help="Path to rbx.Asset(..., low=True) Python build script")
     p_go.add_argument("--out", required=True, help="Output directory")
@@ -3039,6 +3610,12 @@ def build_parser() -> argparse.ArgumentParser:
     )
     p_go.add_argument("--no-preview", action="store_true", help="Skip preview.html generation")
     p_go.add_argument("--no-lods", action="store_true", help="Skip LOD1..LOD3 generation")
+    p_go.add_argument(
+        "--clean-cad-topo",
+        action=argparse.BooleanOptionalAction,
+        default=True,
+        help="Enable clean CAD quad topology pass via PARALLAX_CLEAN_CAD_TOPO (default: True; use --no-clean-cad-topo to disable)",
+    )
     p_go.add_argument("--blender", default=None, help="Optional explicit Blender 5.2+ executable path")
 
     # trellis
@@ -3123,6 +3700,7 @@ def main(argv: list[str] | None = None) -> int:
                 preview=not args.no_preview,
                 run_lods=not args.no_lods,
                 blender_bin=args.blender,
+                clean_cad_topo=bool(args.clean_cad_topo),
             )
         elif args.cmd == "trellis":
             res = run_trellis_to_game_asset(
@@ -3175,12 +3753,13 @@ def main(argv: list[str] | None = None) -> int:
         return emit("fail", f"weapon_forge {args.cmd} failed: {exc}", "inspect inputs and retry")
 
     status = str(res.get("status", "pass"))
+    emit_payload = {k: v for k, v in res.items() if k != "status"}
     if status == "colab_bundle_ready":
         return emit(
             "colab_bundle_ready",
             f"weapon_forge {args.cmd} ({args.name}): Colab bundle ready at {res.get('bundle_path')}",
             "upload bundle to Colab GPU worker and re-run with --raw-glb",
-            **res,
+            **emit_payload,
         )
     if args.cmd == "golden":
         return emit(
@@ -3188,14 +3767,14 @@ def main(argv: list[str] | None = None) -> int:
             f"weapon_forge golden ({args.name}): {res.get('game_tris', 0):,} tris across "
             f"{len(res.get('rbx_groups') or [])} material group(s), {res.get('unique_material_slots', 0)} material slot(s)",
             f"open {res.get('preview_html') or res.get('glb_path')}",
-            **res,
+            **emit_payload,
         )
     return emit(
         "pass",
         f"weapon_forge {args.cmd} ({args.name}): {res.get('raw_tris', 0):,} -> {res.get('game_tris', 0):,} tris "
         f"(quads {res.get('quad_rate', 0.0):.1%}, sil {res.get('silhouette_retention', 0.0):.1%})",
         f"open {res.get('preview_html') or res.get('glb_path')}",
-        **res,
+        **emit_payload,
     )
 
 
