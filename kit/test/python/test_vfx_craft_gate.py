@@ -730,6 +730,77 @@ class TestCraftGateV2GeometryAndPalette(unittest.TestCase):
         self.assertFalse(ok_egg)
         self.assertTrue(probs_egg)
 
+    def test_craft_gate_v3_animation_dynamics_warns_on_linear_statue_and_passes_living_motion(self):
+        # 1. Flat uniform linear ramp (identical pixel delta every frame -> velocity_contrast_ratio == 1.0 < 1.8)
+        #    with zero eased curves, zero seq deformation, zero animated rotate -> emits advisory warning, keeps ok=True!
+        flat_frames = [
+            (i / 24.0, np.full((180, 320, 3), float(10 + i * 4), dtype=np.float64))
+            for i in range(12)
+        ]
+        statue_preset = {
+            "version": 3,
+            "duration": 1.0,
+            "layers": [
+                {
+                    "name": "rigid_shell",
+                    "kind": "mesh",
+                    "shape": "ring",
+                    "scale": [[0, 1.0], [1, 1.5]],
+                    "rotate": [0, 0, 0],
+                }
+            ],
+        }
+        ok_flat, warn_flat, info_flat = craft_gate.check_animation_dynamics(flat_frames, statue_preset)
+        self.assertTrue(ok_flat)
+        self.assertTrue(warn_flat, info_flat)
+        self.assertLess(info_flat["velocity_contrast_ratio"], 1.8)
+        self.assertFalse(info_flat["has_eased_curve"])
+        self.assertFalse(info_flat["has_seq_deform"])
+        self.assertFalse(info_flat["has_animated_rotate"])
+
+        # 2. Living preset with 3-element eased keyframes + seq + animated rotate passes cleanly with 0 warnings
+        living_preset = {
+            "version": 3,
+            "duration": 1.0,
+            "layers": [
+                {
+                    "name": "living_mesh",
+                    "kind": "mesh",
+                    "shape": "seq",
+                    "scale": [[0, 0.2, "expoOut"], [0.4, 1.2, "backOut"], [1, 0.0, "cubicIn"]],
+                    "rotate": [[0, [0, 0, 0], "cubicOut"], [1, [0, 90, 0]]],
+                }
+            ],
+        }
+        ok_liv, warn_liv, info_liv = craft_gate.check_animation_dynamics(flat_frames, living_preset)
+        self.assertTrue(ok_liv)
+        self.assertEqual(warn_liv, [])
+        self.assertTrue(info_liv["has_eased_curve"])
+        self.assertTrue(info_liv["has_seq_deform"])
+        self.assertTrue(info_liv["has_animated_rotate"])
+
+        # 3. Snapped burst dynamics (sharp onset jump + slow drift) achieves high velocity_contrast_ratio >= 1.8
+        snapped_vals = [10, 10, 85, 92, 95, 97, 98, 99, 100, 101, 102, 103]
+        snapped_frames = [
+            (i / 24.0, np.full((180, 320, 3), float(v), dtype=np.float64))
+            for i, v in enumerate(snapped_vals)
+        ]
+        ok_snap, warn_snap, info_snap = craft_gate.check_animation_dynamics(snapped_frames, statue_preset)
+        self.assertTrue(ok_snap)
+        self.assertEqual(warn_snap, [])
+        self.assertGreaterEqual(info_snap["velocity_contrast_ratio"], 1.8)
+        self.assertGreater(info_snap["onset_snap_energy"], 0.2)
+
+        # 4. Full evaluate() exposes animation_dynamics check and metrics cleanly
+        bg = _blank_bg()
+        organic_frames = [(0.0, bg)] + [(i / 24.0, _organic_wisp_frame(i)) for i in range(1, 13)]
+        ev = craft_gate.evaluate(living_preset, frame_arrays=organic_frames, view="hero", fps=33.333)
+        chk_names = {c["name"] for c in ev["checks"]}
+        self.assertIn("animation_dynamics", chk_names)
+        self.assertIn("velocity_contrast_ratio", ev["metrics"])
+        self.assertIn("peak_motion_delta", ev["metrics"])
+        self.assertIn("onset_snap_energy", ev["metrics"])
+
 
 if __name__ == "__main__":
     unittest.main()

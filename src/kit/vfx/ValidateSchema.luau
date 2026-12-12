@@ -1,7 +1,9 @@
 -- ValidateSchema.luau — shared schema constants, primitive validators, and preset-header checks for VfxValidate3.
 local VfxBudget = require("../VfxBudget")
+local VfxStageMath = require("../VfxStageMath")
 
 local ValidateSchema = {}
+ValidateSchema.EASES = VfxStageMath.EASES
 
 export type Issue = { path: string, message: string, severity: string }
 
@@ -254,6 +256,11 @@ function ValidateSchema.newContext(name: string, preset: any, textures: any, iss
 			end
 			last = kp[1]
 			check(`{path}[{i}]`, kp[2])
+			if kp[3] ~= nil and not isNum(kp[3]) then
+				if type(kp[3]) ~= "string" or not ValidateSchema.EASES[kp[3]] then
+					err(`{path}[{i}][3]`, `unknown keyframe ease "{tostring(kp[3])}"`)
+				end
+			end
 		end
 		if v[1][1] ~= 0 or v[#v][1] ~= 1 then
 			err(path, "sequence keys must start at 0 and end at 1 (the layer's life)")
@@ -298,12 +305,19 @@ function ValidateSchema.newContext(name: string, preset: any, textures: any, iss
 		if v == nil then
 			return
 		end
-		if type(v) ~= "table" or #v ~= 2 or not isNum(v[1]) or not isNum(v[2]) then
-			err(path, "must be [a, b] (two numbers)")
-			return
+		local function checkPair(q: string, x: any)
+			if type(x) ~= "table" or #x ~= 2 or not isNum(x[1]) or not isNum(x[2]) then
+				err(q, "must be [a, b] (two numbers)")
+				return
+			end
+			num(lo, hi)(q, x[1])
+			num(lo, hi)(q, x[2])
 		end
-		num(lo, hi)(path, v[1])
-		num(lo, hi)(path, v[2])
+		if type(v) == "table" and type(v[1]) == "table" then
+			seq(path, v, checkPair)
+		else
+			checkPair(path, v)
+		end
 	end
 	local function point(path: string, v: any, required: boolean?)
 		if v == nil then

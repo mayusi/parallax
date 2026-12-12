@@ -968,7 +968,7 @@ def _pick_studio_beats(
     }
 
 
-def _studio_plate_copy(preset_name: str, preset_doc: dict[str, Any], n_frames: int, fps: int, orbit_deg: float) -> tuple[str, str, str]:
+def _studio_plate_copy(preset_name: str, preset_doc: dict[str, Any], n_frames: int, fps: float, orbit_deg: float) -> tuple[str, str, str]:
     """Format clean ArtStation title, metaphor-driven subtitle, and technical telemetry line for a studio plate."""
     raw_title = preset_doc.get("title") if isinstance(preset_doc, dict) else None
     title = str(raw_title).strip() if isinstance(raw_title, str) and raw_title.strip() else re.sub(r"[_-]+", " ", preset_name).strip()
@@ -976,7 +976,9 @@ def _studio_plate_copy(preset_name: str, preset_doc: dict[str, Any], n_frames: i
     dur = float(preset_doc.get("duration") or 0.0)
     n_layers = len(preset_doc.get("layers") or []) if isinstance(preset_doc, dict) else 0
     orbit_str = str(int(round(orbit_deg))) if abs(orbit_deg - round(orbit_deg)) < 1e-6 else f"{orbit_deg:g}"
-    metrics = f"DUR {dur:.2f}s  ·  {n_layers} LAYERS  ·  {n_frames} FRAMES @ {fps} FPS  ·  ORBIT {orbit_str}°  ·  ROBLOX PARITY"
+    fps_val = float(fps)
+    fps_str = str(int(round(fps_val))) if abs(fps_val - round(fps_val)) < 0.05 else f"{fps_val:.1f}"
+    metrics = f"DUR {dur:.2f}s  ·  {n_layers} LAYERS  ·  {n_frames} FRAMES @ {fps_str} FPS  ·  ORBIT {orbit_str}°  ·  ROBLOX PARITY"
     return title.upper(), subtitle, metrics
 
 
@@ -994,6 +996,7 @@ def run_showcase(
     craft_gate: bool = True,
     studio: bool = False,
     orbit: float | None = None,
+    studio_fps: float | None = None,
     studio_gallery: list[str] | None = None,
     gallery_cols: int = 3,
     gallery_title: str | None = None,
@@ -1128,9 +1131,13 @@ def run_showcase(
     stage_mode = str(((expanded_preset.get("booth") or {}).get("stage") or "clean")).strip()
     frames_dir = os.path.join(booth_dir, f"{preset_name}_play")
 
-    # Pro Studio Presentation Mode (--studio): pure-VFX dark + daylight studio captures, ArtStation plate & full-bleed hero GIF
+    # Pro Studio Presentation Mode (--studio): pure-VFX dark + daylight studio captures, 30ms zero-stutter GIF, ArtStation plate & 8-beat motion strip
     if studio:
         orbit_deg = 14.0 if orbit is None else float(orbit)
+        # Default Pro Studio cadence: 33 fps capture -> exact 30 ms (33.333 fps) GIF frame delay (zero centisecond stutter)
+        studio_fps_eff = SP.STUDIO_GIF_FPS if studio_fps is None else max(1.0, float(studio_fps))
+        rec_fps = max(1, int(round(studio_fps_eff)))
+        gif_duration_ms = SP.STUDIO_GIF_FRAME_MS if studio_fps is None else None
         primary_view = "hero" if "hero" in views else views[0]
         dark_run_name = f"{preset_name}_studio_dark_play"
         light_run_name = f"{preset_name}_studio_light_play"
@@ -1155,7 +1162,7 @@ def run_showcase(
                 preset_name,
                 [primary_view],
                 port=port,
-                fps=fps,
+                fps=rec_fps,
                 clean=True,
                 booth_dir=booth_dir,
                 sky="studio_dark",
@@ -1170,6 +1177,7 @@ def run_showcase(
                 "views": [primary_view],
                 "sky": "studio_dark",
                 "orbit": orbit_deg,
+                "fps": rec_fps,
                 "url": rec_dark.get("url"),
                 "error": rec_dark.get("error"),
             }
@@ -1189,7 +1197,7 @@ def run_showcase(
                 preset_name,
                 [primary_view],
                 port=port,
-                fps=fps,
+                fps=rec_fps,
                 clean=True,
                 booth_dir=booth_dir,
                 sky="studio_light",
@@ -1204,6 +1212,7 @@ def run_showcase(
                 "views": [primary_view],
                 "sky": "studio_light",
                 "orbit": 0.0,
+                "fps": rec_fps,
                 "url": rec_light.get("url"),
                 "error": rec_light.get("error"),
             }
@@ -1223,6 +1232,7 @@ def run_showcase(
                 "skipped": True,
                 "studio": True,
                 "orbit": orbit_deg,
+                "fps": rec_fps,
                 "views": [primary_view],
             }
             if not GS._collect_view_frames(dark_frames_dir, primary_view) and GS._collect_view_frames(frames_dir, primary_view):
@@ -1231,7 +1241,7 @@ def run_showcase(
         # Evaluate look_gate on studio_dark (strict dark-backdrop evaluation) and studio_light (bright cyclorama baseline)
         dark_preset = json.loads(json.dumps(expanded_preset))
         dark_preset.setdefault("booth", {})["sky"] = "night"
-        lg_dark = LG.evaluate(dark_preset, frames_dir=dark_frames_dir, view=primary_view, fps=float(fps))
+        lg_dark = LG.evaluate(dark_preset, frames_dir=dark_frames_dir, view=primary_view, fps=float(rec_fps))
         checks_dark = {c["name"]: c for c in lg_dark.get("checks") or []}
         pov_metrics[f"{primary_view}_studio_dark"] = {
             "status": lg_dark["status"],
@@ -1251,7 +1261,7 @@ def run_showcase(
         if has_light_frames:
             light_preset = json.loads(json.dumps(expanded_preset))
             light_preset.setdefault("booth", {})["sky"] = "studio_light"
-            lg_light = LG.evaluate(light_preset, frames_dir=light_frames_dir, view=primary_view, fps=float(fps))
+            lg_light = LG.evaluate(light_preset, frames_dir=light_frames_dir, view=primary_view, fps=float(rec_fps))
             checks_light = {c["name"]: c for c in lg_light.get("checks") or []}
             pov_metrics[f"{primary_view}_studio_light"] = {
                 "status": lg_light["status"],
@@ -1283,7 +1293,7 @@ def run_showcase(
             expanded_preset,
             frames_dir=dark_frames_dir,
             view=primary_view,
-            fps=float(fps),
+            fps=float(rec_fps),
             report_out=craft_report_path,
         )
         outputs["craft_report"] = craft_report_path.replace("\\", "/")
@@ -1312,7 +1322,7 @@ def run_showcase(
             light_frames_dir if has_light_frames else None,
             expanded_preset,
             view=primary_view,
-            fps=float(fps),
+            fps=float(rec_fps),
         )
         if not beats.get("ok"):
             return {
@@ -1326,7 +1336,13 @@ def run_showcase(
             }
 
         studio_gif_path = os.path.join(target_out, f"{preset_name}_studio_hero.gif")
-        gif_res = SP.build_studio_hero_gif(beats["ordered_paths"], studio_gif_path, size=(960, 540), fps=fps)
+        gif_res = SP.build_studio_hero_gif(
+            beats["ordered_paths"],
+            studio_gif_path,
+            size=(960, 540),
+            fps=studio_fps_eff,
+            duration_ms=gif_duration_ms,
+        )
         if not gif_res.get("ok"):
             return {
                 "schema": 1,
@@ -1343,7 +1359,7 @@ def run_showcase(
             preset_name,
             expanded_preset,
             len(beats["ordered_paths"]),
-            fps,
+            gif_res.get("fps") or studio_fps_eff,
             orbit_deg,
         )
         studio_plate_path = os.path.join(target_out, f"{preset_name}_studio_plate.png")
@@ -1369,8 +1385,26 @@ def run_showcase(
             }
         outputs["studio_plate_png"] = plate_res["out"]
 
+        motion_strip_path = os.path.join(target_out, f"{preset_name}_motion_strip.png")
+        strip_res = SP.build_motion_strip(
+            beats["ordered_paths"],
+            motion_strip_path,
+            count=8,
+            title=f"{plate_title} — MOTION STRIP",
+            subtitle=plate_sub,
+            fps=float(gif_res.get("fps") or studio_fps_eff),
+        )
+        if strip_res.get("ok"):
+            outputs["motion_strip_png"] = strip_res["out"]
+
         studio_mp4_path = os.path.join(target_out, f"{preset_name}_studio_hero.mp4")
-        mp4_res = SP.export_mp4_if_available(beats["ordered_paths"], studio_mp4_path, fps=fps, size=(1280, 720))
+        mp4_res = SP.export_mp4_if_available(
+            beats["ordered_paths"],
+            studio_mp4_path,
+            fps=float(gif_res.get("fps") or studio_fps_eff),
+            size=(1280, 720),
+            target_fps=60,
+        )
         if mp4_res.get("ok"):
             outputs["studio_hero_mp4"] = mp4_res["out"]
 
@@ -1380,7 +1414,9 @@ def run_showcase(
             "preset": preset_name,
             "studio": True,
             "orbit": orbit_deg,
-            "summary": f"showcase {preset_name} (studio): gates & plate passed -> {target_out.replace(chr(92), '/')}",
+            "studio_fps": gif_res.get("fps"),
+            "gif_duration_ms": gif_res.get("duration_ms"),
+            "summary": f"showcase {preset_name} (studio): gates, plate & motion strip passed -> {target_out.replace(chr(92), '/')}",
             "gates": gates,
             "pov_metrics": pov_metrics,
             "outputs": outputs,
@@ -1638,8 +1674,9 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--effects", default=os.path.join("assets", "effects"), help="Effects folder (default: assets/effects)")
     parser.add_argument("--booth", default=os.path.join("build", "vfx", "booth"), help="Booth frames folder (default: build/vfx/booth)")
     parser.add_argument("--no-craft-gate", action="store_true", help="Report craft_gate metrics without blocking showcase build (legacy comparison)")
-    parser.add_argument("--studio", action="store_true", help="Pro Studio presentation mode: pure-VFX cyclorama captures, full-bleed 960x540 hero GIF, and 2400x1350 ArtStation breakdown plate")
+    parser.add_argument("--studio", action="store_true", help="Pro Studio presentation mode: pure-VFX cyclorama captures, full-bleed 960x540 hero GIF (30ms exact / 33.3fps), 2400x1350 ArtStation breakdown plate, and 8-beat motion strip")
     parser.add_argument("--orbit", type=float, default=None, help="Smooth turntable camera orbit sweep in degrees for --studio mode (default: 14.0 when --studio is set)")
+    parser.add_argument("--studio-fps", type=float, default=None, help="Override Pro Studio capture FPS (default: 33.333 fps / exact 30 ms GIF cadence; legacy non-studio --fps 24 untouched)")
     parser.add_argument("--studio-gallery", nargs="+", default=None, help="Compose an ArtStation gallery sheet (2400x1080 3x2 or 2400x1500 3x3) from studio plate PNGs or showcase directories")
     parser.add_argument("--gallery-cols", type=int, default=3, help="Column count for --studio-gallery (default: 3)")
     parser.add_argument("--gallery-title", default=None, help="Optional header title for --studio-gallery")
@@ -1673,6 +1710,7 @@ def main(argv: list[str] | None = None) -> int:
         craft_gate=not ns.no_craft_gate,
         studio=ns.studio,
         orbit=ns.orbit,
+        studio_fps=ns.studio_fps,
         studio_gallery=gallery_items,
         gallery_cols=ns.gallery_cols,
         gallery_title=ns.gallery_title,

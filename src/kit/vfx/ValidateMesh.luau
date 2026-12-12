@@ -287,6 +287,13 @@ function ValidateMesh.check(
 		if el.alignNormal ~= nil and type(el.alignNormal) ~= "boolean" then
 			err(p .. ".alignNormal", "alignNormal is true or false (align mark to hit surface normal)")
 		end
+		if el.spin ~= nil then
+			seq(p .. ".spin", el.spin, function(q: string, x: any)
+				if not isNum(x) and not isVec(x) then
+					err(q, "spin is deg/s, [x, y, z] deg/s, or a keyframed speed curve")
+				end
+			end)
+		end
 	elseif kind == "crater" then
 		point(p .. ".point", el.point)
 		num(0.5, 80)(p .. ".radius", el.radius or 6)

@@ -64,8 +64,10 @@ function StageHelpers.colorAt(v: any, u: number, palette: any): Color3
 	for i = 1, #v - 1 do
 		local a, b = v[i], v[i + 1]
 		if u <= b[1] then
-			local k = if b[1] > a[1] then (u - a[1]) / (b[1] - a[1]) else 0
-			return StageHelpers.rgb(a[2], palette):Lerp(StageHelpers.rgb(b[2], palette), math.clamp(k, 0, 1))
+			local rawK = math.clamp(if b[1] > a[1] then (u - a[1]) / (b[1] - a[1]) else 0, 0, 1)
+			local en = if type(a[3]) == "string" then a[3] elseif type(b[3]) == "string" then b[3] else nil
+			local k = if en then math.clamp(VfxStageMath.evalEase(rawK, en), 0, 1) else rawK
+			return StageHelpers.rgb(a[2], palette):Lerp(StageHelpers.rgb(b[2], palette), k)
 		end
 	end
 	return StageHelpers.rgb(v[#v][2], palette)
@@ -87,7 +89,8 @@ function StageHelpers.numberSeq(v: any, k: number): NumberSequence
 	end
 	local kps = {}
 	for _, kp in v do
-		table.insert(kps, NumberSequenceKeypoint.new(kp[1], kp[2] * k, (kp[3] or 0) * k))
+		local env = if type(kp[3]) == "number" then kp[3] else 0
+		table.insert(kps, NumberSequenceKeypoint.new(kp[1], kp[2] * k, env * k))
 	end
 	return NumberSequence.new(kps)
 end
@@ -480,7 +483,7 @@ function StageHelpers.makePointResolvers(preset: any, o: any, anchors: any, scal
 		return where:PointToWorldSpace(localPoint(v or { 0, 0, 0 }))
 	end
 
-	local function frameAt(point: any, aim: any, rot: any): CFrame
+	local function frameAt(point: any, aim: any, rot: any, u: number?): CFrame
 		local where = getWhere()
 		local p = worldPoint(point)
 		local cf: CFrame
@@ -495,7 +498,12 @@ function StageHelpers.makePointResolvers(preset: any, o: any, anchors: any, scal
 			cf = CFrame.new(p) * where.Rotation
 		end
 		if rot then
-			cf *= CFrame.Angles(math.rad(rot[1] or 0), math.rad(rot[2] or 0), math.rad(rot[3] or 0))
+			if VfxStageMath.isSeq(rot) then
+				local rv = VfxStageMath.vecAt(rot, u or 0)
+				cf *= CFrame.Angles(math.rad(rv.X), math.rad(rv.Y), math.rad(rv.Z))
+			else
+				cf *= CFrame.Angles(math.rad(rot[1] or 0), math.rad(rot[2] or 0), math.rad(rot[3] or 0))
+			end
 		end
 		return cf
 	end

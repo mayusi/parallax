@@ -261,6 +261,15 @@ function ValidateSprite.check(
 		end
 		pair(p .. ".taper", el.taper, 0, 20)
 		pair(p .. ".curve", el.curve, -500, 500)
+		for _, mvKey in { "fromMove", "toMove" } do
+			if el[mvKey] ~= nil then
+				seq(p .. "." .. mvKey, el[mvKey], function(q: string, x: any)
+					if not isVec(x) then
+						err(q, `{mvKey} is [x, y, z] or [[u, [x, y, z], ease?], ...] offset in studs`)
+					end
+				end)
+			end
+		end
 		if el.curveAxis ~= nil then
 			if type(el.curveAxis) ~= "table" or #el.curveAxis ~= 3 then
 				err(p .. ".curveAxis", "curveAxis is [x, y, z] (the direction the curve bends)")

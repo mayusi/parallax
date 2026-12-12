@@ -26,6 +26,8 @@
 --            the parents' death window, in the shell their speed carried them to
 --
 --   VfxTech.expand(preset) -> issues   (edits preset.layers in place; preset is an expanded copy)
+local VfxStageMath = require("./VfxStageMath")
+
 local VfxTech = {}
 
 type Issue = { path: string, message: string, severity: string }
@@ -54,70 +56,8 @@ local function round(x: number, d: number?): number
 	return math.floor(x * m + 0.5) / m
 end
 
--- ---------------------------------------------------------------- easing
-local C1 = 1.70158
-local EASES: { [string]: (number) -> number } = {
-	linear = function(t)
-		return t
-	end,
-	quadIn = function(t)
-		return t * t
-	end,
-	quadOut = function(t)
-		return 1 - (1 - t) * (1 - t)
-	end,
-	quadInOut = function(t)
-		return if t < 0.5 then 2 * t * t else 1 - (-2 * t + 2) ^ 2 / 2
-	end,
-	cubicOut = function(t)
-		return 1 - (1 - t) ^ 3
-	end,
-	expoOut = function(t)
-		return if t >= 1 then 1 else 1 - 2 ^ (-10 * t)
-	end,
-	expoIn = function(t)
-		return if t <= 0 then 0 else 2 ^ (10 * t - 10)
-	end,
-	backOut = function(t) -- overshoot, then settle
-		return 1 + (C1 + 1) * (t - 1) ^ 3 + C1 * (t - 1) ^ 2
-	end,
-	backIn = function(t) -- a dip back before going
-		return (C1 + 1) * t ^ 3 - C1 * t * t
-	end,
-	elasticOut = function(t)
-		if t <= 0 or t >= 1 then
-			return t
-		end
-		return 2 ^ (-10 * t) * math.sin((t * 10 - 0.75) * (2 * math.pi / 3)) + 1
-	end,
-	bounceOut = function(t)
-		local n, d = 7.5625, 2.75
-		if t < 1 / d then
-			return n * t * t
-		elseif t < 2 / d then
-			t -= 1.5 / d
-			return n * t * t + 0.75
-		elseif t < 2.5 / d then
-			t -= 2.25 / d
-			return n * t * t + 0.9375
-		end
-		t -= 2.625 / d
-		return n * t * t + 0.984375
-	end,
-	snap = function(t) -- the anime snap: almost all of it in the first fifth
-		return if t >= 1 then 1 else 1 - 2 ^ (-18 * t)
-	end,
-	anticipate = function(t) -- a clear wind-back (~15 %) then a fast commit
-		local s = 2.6
-		return (s + 1) * t ^ 3 - s * t * t
-	end,
-	settle = function(t) -- overshoot ~12 %, one damped bounce back
-		if t >= 1 then
-			return 1
-		end
-		return 1 - math.exp(-7 * t) * math.cos(9 * t)
-	end,
-}
+-- ---------------------------------------------------------------- easing (single source of truth in VfxStageMath)
+local EASES = VfxStageMath.EASES
 VfxTech.EASES = EASES
 
 local function lerpValue(a: any, b: any, k: number): any
@@ -230,14 +170,7 @@ local function numAt(v: any, u: number, default: number): number
 	if type(v) ~= "table" or type(v[1]) ~= "table" then
 		return default
 	end
-	for i = 1, #v - 1 do
-		local a, b = v[i], v[i + 1]
-		if u <= b[1] then
-			local k = if b[1] > a[1] then (u - a[1]) / (b[1] - a[1]) else 0
-			return a[2] + (b[2] - a[2]) * math.clamp(k, 0, 1)
-		end
-	end
-	return v[#v][2]
+	return VfxStageMath.numAt(v, u, default)
 end
 
 local function maxOf(v: any): number
@@ -273,8 +206,9 @@ local function bezier(pts: { any }, t: number): { number }
 end
 
 -- ---------------------------------------------------------------- the techniques
-local MESH_ONLY = { echo = true, rim = true, boil = true, haze = true }
-local TECH_KEYS = { echo = true, rim = true, boil = true, bursts = true, flicker = true, path = true, onDeath = true }
+local MESH_ONLY = { echo = true, rim = true, boil = true, haze = true, orbit = true }
+local TECH_KEYS =
+	{ echo = true, rim = true, boil = true, bursts = true, flicker = true, path = true, onDeath = true, orbit = true }
 
 local function scaleCurve(v: any, k: number): any
 	if v == nil then
@@ -289,7 +223,11 @@ local function scaleCurve(v: any, k: number): any
 	if type(v) == "table" and type(v[1]) == "table" then
 		local out = {}
 		for i, kv in v do
-			out[i] = { kv[1], scaleCurve(kv[2], k) }
+			if kv[3] ~= nil then
+				out[i] = { kv[1], scaleCurve(kv[2], k), kv[3] }
+			else
+				out[i] = { kv[1], scaleCurve(kv[2], k) }
+			end
 		end
 		return out
 	end
@@ -306,7 +244,11 @@ local function fadeCurve(v: any, keep: number): any -- transparency t -> 1 - (1 
 	if type(v) == "table" and type(v[1]) == "table" then
 		local out = {}
 		for i, kv in v do
-			out[i] = { kv[1], round(1 - (1 - kv[2]) * keep) }
+			if kv[3] ~= nil then
+				out[i] = { kv[1], round(1 - (1 - kv[2]) * keep), kv[3] }
+			else
+				out[i] = { kv[1], round(1 - (1 - kv[2]) * keep) }
+			end
 		end
 		return out
 	end
@@ -317,7 +259,7 @@ local function shellOf(el: any, suffix: string, k: number): any
 	local c = deepCopy(el)
 	c.name = el.name .. suffix
 	c.scale = scaleCurve(el.scale, k)
-	c.echo, c.rim, c.boil, c.flicker, c.path = nil, nil, nil, nil, nil
+	c.echo, c.rim, c.boil, c.flicker, c.path, c.orbit = nil, nil, nil, nil, nil, nil
 	c.outline, c.outlineWidth, c.toon = nil, nil, nil
 	return c
 end
@@ -452,6 +394,70 @@ function VfxTech.expand(preset: any): { Issue }
 				table.insert(out, c)
 			end
 			continue
+		end
+		-- orbit (mesh): curved 3D helical/orbital path + tangent-banked animated rotate keyframes
+		local orb = el.orbit
+		if orb ~= nil then
+			el.orbit = nil
+			if type(orb) ~= "table" then
+				err(`{p}.orbit`, "orbit is { radius, height, turns, phase?, tilt?, bank?, ease?, keys? }")
+			elseif el.move ~= nil then
+				err(`{p}.orbit`, "a mesh has an orbit OR a move, not both")
+			elseif orb.ease ~= nil and (type(orb.ease) ~= "string" or not EASES[orb.ease]) then
+				err(`{p}.orbit.ease`, `unknown ease "{tostring(orb.ease)}"`)
+			else
+				local function pairRange(val: any, dflt: number): (number, number)
+					if isNum(val) then
+						return val, val
+					elseif type(val) == "table" and isNum(val[1]) and isNum(val[2]) then
+						return val[1], val[2]
+					end
+					return dflt, dflt
+				end
+				local r0, r1 = pairRange(orb.radius, 2)
+				local h0, h1 = pairRange(orb.height, 0)
+				local turns = if isNum(orb.turns) then orb.turns else 1
+				local phaseRad = math.rad(if isNum(orb.phase) then orb.phase else 0)
+				local tiltRad = math.rad(if isNum(orb.tilt) then orb.tilt else 0)
+				local bankDeg = if isNum(orb.bank) then orb.bank else 0
+				local cosT, sinT = math.cos(tiltRad), math.sin(tiltRad)
+				local n = math.clamp(math.floor(if isNum(orb.keys) then orb.keys else 24), 4, 60)
+				local easeFn = if type(orb.ease) == "string" then EASES[orb.ease] else EASES.linear
+				local baseRot = if isVec(el.rotate) then el.rotate else { 0, 0, 0 }
+				local function orbitPos(s: number): (number, number, number)
+					local r = r0 + (r1 - r0) * s
+					local py = h0 + (h1 - h0) * s
+					local ang = phaseRad + s * turns * (math.pi * 2)
+					local px, pz = r * math.cos(ang), r * math.sin(ang)
+					return px, py * cosT - pz * sinT, py * sinT + pz * cosT
+				end
+				local mv: { any } = {}
+				local rots: { any } = {}
+				local eps = 1e-4
+				for k = 0, n - 1 do
+					local u = k / (n - 1)
+					local s = easeFn(u)
+					local x, y, z = orbitPos(s)
+					local x0, y0, z0 = orbitPos(s - eps)
+					local x1, y1, z1 = orbitPos(s + eps)
+					local tx, ty, tz = x1 - x0, y1 - y0, z1 - z0
+					local horiz = math.sqrt(tx * tx + tz * tz)
+					local yaw = if horiz > 1e-6 then math.deg(math.atan2(-tx, -tz)) else 0
+					local pitch = math.deg(math.atan2(ty, math.max(horiz, 1e-5)))
+					local uKey = round(u)
+					table.insert(mv, { uKey, { round(x, 3), round(y, 3), round(z, 3) } })
+					table.insert(rots, {
+						uKey,
+						{
+							round(baseRot[1] + pitch, 1),
+							round(baseRot[2] + yaw, 1),
+							round(baseRot[3] + bankDeg, 1),
+						},
+					})
+				end
+				el.move = mv
+				el.rotate = rots
+			end
 		end
 		-- onDeath (sub-emitter)
 		local od = el.onDeath

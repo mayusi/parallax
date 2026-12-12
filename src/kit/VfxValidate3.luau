@@ -164,8 +164,16 @@ function VfxValidate3.preset(name: string, preset: any, textures: any): { Issue 
 		end
 		local kind = el.kind
 		local ends = at + (if isNum(life) then life else 1)
-		if el.rotate ~= nil and not isVec(el.rotate) then
-			err(p .. ".rotate", "rotate is [x, y, z] degrees")
+		if el.rotate ~= nil then
+			if (kind == "mesh" or kind == "decal") and type(el.rotate) == "table" and type(el.rotate[1]) == "table" then
+				ctx.seq(p .. ".rotate", el.rotate, function(q: string, x: any)
+					if not isVec(x) then
+						err(q, "rotate keys are [u, [x, y, z], ease?] degrees")
+					end
+				end)
+			elseif not isVec(el.rotate) then
+				err(p .. ".rotate", "rotate is [x, y, z] degrees")
+			end
 		end
 		if el.onMaterial ~= nil then
 			if type(el.onMaterial) ~= "table" then

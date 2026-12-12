@@ -78,6 +78,11 @@ def check_preset(preset: Any, spec: dict[str, Any] | None = None) -> dict[str, l
         "none", "guard_brace", "hit_stagger", "knockback_slide", "shatter_recoil",
         "marionette_lift", "void_pull",
     ])
+    supported_eases = set(spec.get("supported_eases") or [
+        "linear", "quadIn", "quadOut", "quadInOut", "cubicIn", "cubicOut", "cubicInOut",
+        "expoIn", "expoOut", "expoInOut", "backIn", "backOut", "elasticOut", "bounceOut",
+        "snap", "anticipate", "settle", "smooth",
+    ])
     banned = spec.get("banned_features") or {}
     warn_rules = spec.get("parity_warnings") or {}
     pov_rules = spec.get("parity_safe_pov_keys") or {}
@@ -142,6 +147,45 @@ def check_preset(preset: Any, spec: dict[str, Any] | None = None) -> dict[str, l
         if not (lo <= float(val) <= hi):
             problems.append(f"{label}: {key}={val} out of range [{lo:g}, {hi:g}]")
 
+    def _is_fin(x: Any) -> bool:
+        return isinstance(x, (int, float)) and not isinstance(x, bool) and math.isfinite(float(x))
+
+    def _check_curve_eases(val: Any, label: str, field: str) -> None:
+        if isinstance(val, list) and val and isinstance(val[0], list):
+            for ki, kf in enumerate(val):
+                if isinstance(kf, list) and len(kf) >= 3 and isinstance(kf[2], str):
+                    if kf[2] not in supported_eases:
+                        problems.append(
+                            f"{label}: {field}[{ki}] unsupported ease {kf[2]!r} (allowed: {sorted(supported_eases)})"
+                        )
+        elif isinstance(val, dict) and isinstance(val.get("ease"), str):
+            if val["ease"] not in supported_eases:
+                problems.append(
+                    f"{label}: {field}.ease unsupported ease {val['ease']!r} (allowed: {sorted(supported_eases)})"
+                )
+
+    def _is_vec_n(val: Any, n: int) -> bool:
+        return isinstance(val, list) and len(val) == n and all(_is_fin(x) for x in val)
+
+    def _is_vec_or_curve(val: Any, n: int) -> bool:
+        if _is_vec_n(val, n):
+            return True
+        if isinstance(val, dict) and isinstance(val.get("ease"), str):
+            return True
+        if isinstance(val, list) and val and isinstance(val[0], list):
+            return all(
+                isinstance(kf, list) and len(kf) >= 2 and _is_fin(kf[0])
+                and (_is_vec_n(kf[1], n) or (n == 3 and _is_fin(kf[1])))
+                for kf in val
+            )
+        return False
+
+    CURVE_EASE_FIELDS = (
+        "scale", "move", "rotate", "transparency", "color", "glow",
+        "width", "brightness", "fade", "curve", "fromMove", "toMove",
+        "spin", "size", "range",
+    )
+
     for idx, el in enumerate(layers):
         if not isinstance(el, dict):
             problems.append(f"layers[{idx}]: layer must be an object")
@@ -152,6 +196,9 @@ def check_preset(preset: Any, spec: dict[str, Any] | None = None) -> dict[str, l
         if kind not in supported_kinds:
             problems.append(f"{label}: unsupported kind {kind!r} (not in parity_spec.json)")
             continue
+        for cfield in CURVE_EASE_FIELDS:
+            if el.get(cfield) is not None:
+                _check_curve_eases(el[cfield], label, cfield)
         if kind == "mesh":
             if el.get("erode") is not None:
                 msg = banned.get("mesh.erode", "erode is banned under the Roblox parity contract")
@@ -187,6 +234,28 @@ def check_preset(preset: Any, spec: dict[str, Any] | None = None) -> dict[str, l
             _check_pov_key(el, label, "mesh", "tipFade", 0.0, 1.0)
             _check_pov_key(el, label, "mesh", "rootFade", 0.0, 1.0)
             _check_pov_key(el, label, "mesh", "fresnelFade", 0.0, 1.0)
+            if el.get("rotate") is not None and not _is_vec_or_curve(el["rotate"], 3):
+                problems.append(f"{label}: mesh.rotate must be [rx, ry, rz] or keyframed [[u, [rx, ry, rz], ease?], ...]")
+            orb = el.get("orbit")
+            if orb is not None:
+                if not isinstance(orb, dict):
+                    problems.append(f"{label}: mesh.orbit must be an object")
+                else:
+                    oe = orb.get("ease")
+                    if oe is not None and (not isinstance(oe, str) or oe not in supported_eases):
+                        problems.append(f"{label}: mesh.orbit.ease unsupported ease {oe!r}")
+                    if orb.get("turns") is not None and not _is_fin(orb["turns"]):
+                        problems.append(f"{label}: mesh.orbit.turns must be a finite number")
+        elif kind == "beam":
+            if el.get("curve") is not None and not _is_vec_or_curve(el["curve"], 2):
+                problems.append(f"{label}: beam.curve must be [c0, c1] or keyframed [[u, [c0, c1], ease?], ...]")
+            for mf in ("fromMove", "toMove"):
+                if el.get(mf) is not None and not _is_vec_or_curve(el[mf], 3):
+                    problems.append(f"{label}: beam.{mf} must be [x, y, z] or keyframed [[u, [x, y, z], ease?], ...]")
+        elif kind == "decal":
+            sp = el.get("spin")
+            if sp is not None and not (_is_fin(sp) or _is_vec_or_curve(sp, 3)):
+                problems.append(f"{label}: decal.spin must be a finite number, [rx, ry, rz], or keyframed speed curve")
         elif kind == "sprite":
             _check_pov_key(el, label, "sprite", "groundLift", 0.0, 64.0)
         elif kind == "debris":

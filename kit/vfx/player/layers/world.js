@@ -1,7 +1,7 @@
 // layers/world.js — beam, decal, light, debris, trail, swarm, lens, crater, and world environment layers.
 import * as THREE from "/lib/vendor/three.module.js";
-import { numAt, colorAt, vecAt, rangeRand, ease, mulberry } from "../curves.js";
-import { TAU, DEG, v3, hashName, BASE_SHAPES, toonRamp } from "../pov.js";
+import { numAt, colorAt, vecAt, vec2At, isSeq, rangeRand, ease, mulberry } from "../curves.js";
+import { TAU, DEG, v3, hashName, BASE_SHAPES, toonRamp, spinAngle } from "../pov.js";
 import { CAL, texture } from "./sprite.js";
 
 const worldRules = { SHAPES: BASE_SHAPES };
@@ -44,7 +44,7 @@ export class BeamLayer {
         // soft ends fade the vertex rows near each end: a 1-segment strip has ONLY end rows, so it drew nothing at all
         // (Roblox fades along the length with a sequence, whatever the segments: a straight beam gets >= 8 rows here)
         // (only a STRAIGHT beam: a curved one keeps its segments - Roblox's Beam.Segments draws that polyline in game)
-        const straight = !el.curve || (el.curve[0] === 0 && el.curve[1] === 0);
+        const straight = !el.curve || (!isSeq(el.curve) && el.curve[0] === 0 && el.curve[1] === 0);
         const segs = Math.max(el.segments || 10, el.softEnds === 0 || !straight ? 1 : 8);
         const geo = new THREE.BufferGeometry();
         const n = (segs + 1) * 2;
@@ -75,8 +75,10 @@ export class BeamLayer {
     const u = (t - at) / life, alive = t >= at && u <= 1;
     for (const s of this.strips) s.mesh.visible = alive;
     if (!alive) return 0;
-    const p0 = p.worldPoint(el.from);
-    let p1 = p.worldPoint(el.to);
+    const p0 = p.worldPoint(el.from).clone();
+    if (el.fromMove) p0.add(vecAt(el.fromMove, u).multiplyScalar(p.scale));
+    let p1 = p.worldPoint(el.to).clone();
+    if (el.toMove) p1.add(vecAt(el.toMove, u).multiplyScalar(p.scale));
     if (el.raycast === true || el.clampToWall === true) {
       const hit = traceStageObstacles(p, p0, p1);
       if (hit) p1 = hit.point;
@@ -86,7 +88,7 @@ export class BeamLayer {
     const vis = 1 - numAt(el.fade, u, 0);
     const bright = numAt(el.brightness, u, 1);
     const taper = el.taper || [1, 1];
-    const col = colorAt(el.color, 0, p.palette);
+    const col = colorAt(el.color, u, p.palette);
     let dir = new THREE.Vector3().subVectors(p1, p0); if (dir.length() < 1e-4) dir.set(0, 0, 1); dir.normalize();
     const camDir = new THREE.Vector3();
     for (const s of this.strips) {
@@ -102,7 +104,7 @@ export class BeamLayer {
       const len = q0.distanceTo(q1);
       if (!frozen) s.scroll += s.speed * dt;
       const reps = (el.textureMode || "Wrap") === "Wrap" ? len / ((el.textureLength || 10) * p.scale) : 1;
-      const cv = el.curve || [0, 0], cax = el.curveAxis ? new THREE.Vector3(el.curveAxis[0], el.curveAxis[1], el.curveAxis[2]).normalize() : (s.face === 0 ? new THREE.Vector3(1, 0, 0) : dir.clone());
+      const cv = vec2At(el.curve, u, [0, 0]), cax = el.curveAxis ? new THREE.Vector3(el.curveAxis[0], el.curveAxis[1], el.curveAxis[2]).normalize() : (s.face === 0 ? new THREE.Vector3(1, 0, 0) : dir.clone());
       const b1 = q0.clone().addScaledVector(cax, cv[0] * p.scale), b2 = q1.clone().addScaledVector(cax, -cv[1] * p.scale), curved = cv[0] !== 0 || cv[1] !== 0;
       for (let i = 0; i <= s.segs; i++) {
         const f = i / s.segs;
@@ -146,9 +148,10 @@ export class DecalLayer {
       const sc = vecAt(el.scale, u);
       sz.multiply(sc);
     }
-    const rot = el.rotate || [0, 0, 0];
+    const rot = isSeq(el.rotate) ? vecAt(el.rotate, u).toArray() : (el.rotate || [0, 0, 0]);
+    const spinY = el.spin != null ? spinAngle(el.spin, t - at, life)[1] : 0;
     const pos = p.worldPoint(el.point || [0, 0, 0]);
-    const rx = rot[0] || 0, ry = rot[1] || 0, rz = rot[2] || 0;
+    const rx = rot[0] || 0, ry = (rot[1] || 0) + spinY, rz = rot[2] || 0;
     if (rx === 0 && rz === 0) {
       this.mesh.position.set(pos.x, Math.max(pos.y, 0) + 0.04, pos.z);
       this.mesh.rotation.set(-Math.PI / 2, 0, -ry * DEG);

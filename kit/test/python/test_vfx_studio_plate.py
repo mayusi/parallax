@@ -341,17 +341,24 @@ class TestShowcaseStudioWiring(unittest.TestCase):
             self.assertEqual(res["status"], "pass", res)
             self.assertTrue(res["studio"])
             self.assertEqual(res["orbit"], 14.0)
+            self.assertEqual(res["gif_duration_ms"], 30)
+            self.assertAlmostEqual(res["studio_fps"], 33.333, places=2)
             self.assertIn("studio_hero_gif", res["outputs"])
             self.assertIn("studio_plate_png", res["outputs"])
+            self.assertIn("motion_strip_png", res["outputs"])
             self.assertIn("craft_report", res["outputs"])
             self.assertTrue(os.path.isfile(res["outputs"]["studio_hero_gif"]))
             self.assertTrue(os.path.isfile(res["outputs"]["studio_plate_png"]))
+            self.assertTrue(os.path.isfile(res["outputs"]["motion_strip_png"]))
 
             with Image.open(res["outputs"]["studio_hero_gif"]) as gif:
                 self.assertEqual(gif.size, (960, 540))
                 self.assertEqual(gif.n_frames, 12)
+                self.assertEqual(gif.info.get("duration"), 30)
             with Image.open(res["outputs"]["studio_plate_png"]) as plate:
                 self.assertEqual(plate.size, (2400, 1350))
+            with Image.open(res["outputs"]["motion_strip_png"]) as mstrip:
+                self.assertEqual(mstrip.size[0], 2400)
 
     def test_cli_main_studio_and_orbit_flags(self):
         captured: dict[str, object] = {}
@@ -533,6 +540,43 @@ class TestShowcaseStudioWiring(unittest.TestCase):
             self.assertTrue(os.path.isfile(out_sc))
             with Image.open(out_sc) as imsc:
                 self.assertEqual(imsc.size, (2400, 1080))
+
+    def test_zero_stutter_30ms_gif_motion_strip_and_studio_fps_cli(self):
+        with tempfile.TemporaryDirectory(prefix="sp_30ms_") as tmp:
+            frames = [
+                _make_studio_frame(
+                    os.path.join(tmp, f"hero_{i + 1:03d}.png"),
+                    bg=(10, 12, 18),
+                    blobs=[(160 + i * 32, 180, 30 + i * 2, (40, 210, 240))],
+                )
+                for i in range(12)
+            ]
+            out_gif = os.path.join(tmp, "hero_30ms.gif")
+            res_gif = SP.build_studio_hero_gif(frames, out_gif)
+            self.assertTrue(res_gif["ok"], res_gif)
+            self.assertEqual(res_gif["duration_ms"], 30)
+            self.assertAlmostEqual(res_gif["fps"], 33.333, places=2)
+            with Image.open(out_gif) as g:
+                self.assertEqual(g.info.get("duration"), 30)
+                self.assertEqual(g.info.get("loop"), 0)
+
+            out_strip = os.path.join(tmp, "hero_motion_strip.png")
+            res_strip = SP.build_motion_strip(frames, out_strip, count=8, title="LIVING MOTION STRIP", fps=33.333)
+            self.assertTrue(res_strip["ok"], res_strip)
+            self.assertEqual(res_strip["width"], 2400)
+            self.assertEqual(res_strip["count"], 8)
+            self.assertEqual(len(res_strip["labels"]), 8)
+            self.assertTrue(res_strip["labels"][0].startswith("01 · t=0.00s"))
+            with Image.open(out_strip) as img:
+                self.assertEqual(img.size, (2400, res_strip["height"]))
+                self.assertEqual(img.getpixel((10, 10)), SP.MATTE_BG)
+
+        captured: dict[str, object] = {}
+        with mock.patch.object(SC, "run_showcase", side_effect=lambda **kw: (captured.update(kw) or {"schema": 1, "status": "pass"})):
+            rc = SC.main(["demo_fx", "--studio", "--studio-fps", "30"])
+        self.assertEqual(rc, 0)
+        self.assertEqual(captured["studio_fps"], 30.0)
+        self.assertEqual(captured["fps"], 24)  # legacy non-studio --fps untouched
 
 
 if __name__ == "__main__":

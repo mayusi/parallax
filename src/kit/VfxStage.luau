@@ -1180,6 +1180,12 @@ function VfxStage.play(preset: any, where: CFrame, opts: any?): Stage
 			end
 			local p0 = worldPoint(el.from)
 			local p1 = worldPoint(el.to)
+			if el.fromMove ~= nil then
+				p0 += where:VectorToWorldSpace(vecAt(el.fromMove, u) * scale)
+			end
+			if el.toMove ~= nil then
+				p1 += where:VectorToWorldSpace(vecAt(el.toMove, u) * scale)
+			end
 			if el.raycast == true and rayFn then
 				local delta = p1 - p0
 				local maxRange = delta.Magnitude
@@ -1201,7 +1207,8 @@ function VfxStage.play(preset: any, where: CFrame, opts: any?): Stage
 			local w = numAt(width, u, 1) * scale
 			local vis = 1 - numAt(el.fade, u, 0)
 			local bright = numAt(el.brightness, u, 1)
-			local curve = el.curve or { 0, 0 }
+			local curve = VfxStageMath.vec2At(el.curve, u, { 0, 0 })
+			local beamCol = if VfxStageMath.isSeq(el.color) then colorAt(el.color, u, palette) else nil
 			StageSpriteBeam.orientBeamCopies(
 				made,
 				el,
@@ -1216,7 +1223,8 @@ function VfxStage.play(preset: any, where: CFrame, opts: any?): Stage
 				bright,
 				vis,
 				where,
-				scale
+				scale,
+				beamCol
 			)
 		end)
 	end
@@ -1426,7 +1434,7 @@ function VfxStage.play(preset: any, where: CFrame, opts: any?): Stage
 			local grow = vecAt(el.scale or 1, u) * scale -- (studs to one of the mesh's own units)
 			local size = native * grow
 			local spin = spinAngle(el.spin, age, life)
-			local cf = frameAt(el.point, el.aim, el.rotate)
+			local cf = frameAt(el.point, el.aim, el.rotate, u)
 			if type(el.forced) == "table" then -- forced perspective: the layer's size answers the camera's distance
 				local cam = Workspace.CurrentCamera
 				-- (a layer held on drawings - "step" - keeps its size for the whole drawing: read once when a drawing
@@ -1593,9 +1601,11 @@ function VfxStage.play(preset: any, where: CFrame, opts: any?): Stage
 				return
 			end
 			local sz = vecAt(el.size or 10, u) * scale
-			local rot = el.rotate or { 0, 0, 0 }
+			local rot = if VfxStageMath.isSeq(el.rotate) then vecAt(el.rotate, u) else (el.rotate or { 0, 0, 0 })
+			local rotY = if type(rot) == "table" then (rot[2] or 0) else rot.Y
+			local spinY = VfxStageMath.decalSpinAngle(el.spin, t - at, life)
 			local centre = worldPoint(el.point or { 0, 0, 0 })
-			local frame = CFrame.new(centre) * where.Rotation * CFrame.Angles(0, math.rad(rot[2] or 0), 0)
+			local frame = CFrame.new(centre) * where.Rotation * CFrame.Angles(0, math.rad(rotY + spinY), 0)
 			local alignedNormal = false
 			if el.alignNormal == true and alignRayFn then
 				if alignedAt == nil or (centre - alignedAt).Magnitude > 0.05 then
@@ -1605,15 +1615,14 @@ function VfxStage.play(preset: any, where: CFrame, opts: any?): Stage
 						{ X = 0, Y = -reach * 2, Z = 0 }
 					)
 					if hit then
-						local aligned =
-							VfxInteract.alignToSurface(hit.Position, hit.Normal, math.rad(rot[2] or 0), 0.03)
+						local aligned = VfxInteract.alignToSurface(hit.Position, hit.Normal, math.rad(rotY), 0.03)
 						alignedCache = aligned.cframe
 					else
 						alignedCache = nil
 					end
 				end
 				if alignedCache then
-					frame = alignedCache
+					frame = alignedCache * CFrame.Angles(0, math.rad(spinY), 0)
 					alignedNormal = true
 				end
 			end

@@ -6,7 +6,7 @@
 // Record mode (?record=1&view=cine&fps=24): steps the clock deterministically and POSTs every frame + the metrics to
 // the kit's local capture server, which writes the mp4, the contact sheet and <name>.metrics.json.
 import * as THREE from "/lib/vendor/three.module.js";
-import { numAt, colorAt, vecAt, mulberry } from "./curves.js";
+import { numAt, colorAt, vecAt, isSeq, mulberry } from "./curves.js";
 import {
   DEG, v3, hashName, gridGeo, mergeGeo, spinAngle, arcPoint, BASE_SHAPES,
   erodeMesh, stepSeqMesh, deformMesh, sweepArcMesh,
@@ -549,6 +549,7 @@ class MeshLayer {
     this.solid = mat === "Glass" || mat === "SmoothPlastic" || mat === "Metal" || mat === "Fabric" || !!el.toon;
     const smoothShape = shape === "seq" || shape === "flame" || shape === "tongue" || shape === "sphere" || shape === "dome" || shape === "torus";
     const flatShading = el.smooth === false ? true : (el.smooth === true ? false : !smoothShape);
+    this.flatShading = flatShading;
     if (!flatShading) smoothShellNormals(geo);
     // Roblox Future rendering never GPU additive-blends MeshParts: under strictParity, use NormalBlending + linear emissive boost into Bloom
     const useAdditive = !player.strictParity && (mat === "Neon" || mat === "ForceField") && el.surface == null;
@@ -676,7 +677,8 @@ class MeshLayer {
     this.mesh.visible = alive; if (!alive) return 0;
     const age = el.step ? Math.floor((t - at) * el.step) / el.step : t - at, u = age / life;
     const sc = vecAt(el.scale == null ? 1 : el.scale, u).multiplyScalar(p.scale);
-    const frame = p.frameAt(el.point, el.aim, el.rotate);
+    const rotNow = isSeq(el.rotate) ? vecAt(el.rotate, u).toArray() : el.rotate;
+    const frame = p.frameAt(el.point, el.aim, rotNow);
     const spinNow = spinAngle(el.spin, age, life);
     const camPos = p.viewAt(el.step ? at + age : t).pos;
     const build = (k, targetCamPos) => {

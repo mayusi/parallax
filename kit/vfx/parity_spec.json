@@ -86,6 +86,36 @@
     "void_pull"
   ],
   "booth_anim_times_len": 4,
+  "supported_eases": [
+    "linear",
+    "quadIn",
+    "quadOut",
+    "quadInOut",
+    "cubicIn",
+    "cubicOut",
+    "cubicInOut",
+    "expoIn",
+    "expoOut",
+    "expoInOut",
+    "backIn",
+    "backOut",
+    "elasticOut",
+    "bounceOut",
+    "snap",
+    "anticipate",
+    "settle",
+    "smooth"
+  ],
+  "animation_features": [
+    "per_keyframe_ease",
+    "mesh.rotate_keyframes",
+    "mesh.orbit",
+    "beam.animated_color",
+    "beam.curve_keyframes",
+    "beam.fromMove",
+    "beam.toMove",
+    "decal.spin"
+  ],
   "banned_features": {
     "mesh.erode": "Roblox ignores per-vertex alpha on runtime meshes; use a baked dissolve flipbook via kit/vfx/dissolve.py instead.",
     "mesh.seq_pivot_base": "Use pivot: \"origin\" on mesh sequences so Roblox MeshPart bounds match the browser player.",

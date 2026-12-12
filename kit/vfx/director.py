@@ -1212,12 +1212,27 @@ def review(name):
 # ------------------------------------------------------------------ lint: the taste rules (lessons a number can check)
 RULES = os.path.join(VAULT, "director_rules.json")
 
+BUILTIN_RULES = [
+    {
+        "id": "animation-craft-alive",
+        "type": "animation_craft_alive",
+        "severity": "warning",
+        "piece": "v3.3_animation_engine",
+        "lesson": "Hero mesh/beam layers should use non-linear eased keyframes (or VfxTech eases), animated rotate/orbit/beam paths or seq vertex deformation, and staggered beat arrivals rather than linear rigid statues.",
+    },
+]
+
 
 def load_rules():
     try:
-        return json.load(open(RULES, encoding="utf-8"))["rules"]
+        loaded = list(json.load(open(RULES, encoding="utf-8"))["rules"])
     except (OSError, ValueError, KeyError):
-        return []
+        loaded = []
+    seen = {r.get("id") for r in loaded if isinstance(r, dict)}
+    for br in BUILTIN_RULES:
+        if br["id"] not in seen:
+            loaded.append(dict(br))
+    return loaded
 
 
 def expanded(name, game=None):
@@ -1244,7 +1259,7 @@ def hero_distance(p):
 
 
 def is_keys(v):
-    return isinstance(v, list) and v and isinstance(v[0], list) and len(v[0]) == 2 and isinstance(v[0][0], (int, float))
+    return isinstance(v, list) and v and isinstance(v[0], list) and len(v[0]) in (2, 3) and isinstance(v[0][0], (int, float))
 
 
 def last_value(v):
@@ -2235,25 +2250,109 @@ def lint_realistic_pbr_style(p, rule=None):
 LINTS["realistic_pbr_style"] = lint_realistic_pbr_style
 
 
-def lint_all(name):
-    """Evaluate all rules in director_rules.json, returning (preset, hard_findings, v4_warnings)."""
+def _track_has_nonlinear_ease(val):
+    if not isinstance(val, list) or not val:
+        return False
+    for row in val:
+        if isinstance(row, list) and len(row) >= 3 and isinstance(row[0], (int, float)):
+            ease = row[2]
+            if isinstance(ease, str) and ease.strip().lower() not in ("", "linear"):
+                return True
+    return False
+
+
+def lint_animation_craft_alive(p, rule=None):
+    """Rule #31 (advisory warning): audit hero mesh/beam layers for living non-linear animation craft.
+
+    Checks three signals across hero `mesh` and `beam` layers:
+      1. Non-linear eased curves (3-element `[u, val, easeName]` keyframes or `VfxTech` ease / `orbit` / `step`).
+      2. Living orientation/paths (keyframed `rotate`, `orbit`, dynamic `beam` `curve`/`fromMove`/`toMove`,
+         >=3-waypoint curved `move`) OR `seq` vertex deformation.
+      3. Staggered beat arrival (`at` spread when >= 2 hero mesh/beam layers are present).
+    """
+    layers = [l for l in ((p or {}).get("layers") or []) if isinstance(l, dict)]
+    hero_layers = [l for l in layers if l.get("kind") in ("mesh", "beam")]
+    if not hero_layers:
+        return []
+
+    curve_keys = (
+        "scale", "move", "rotate", "transparency", "color", "width",
+        "curve", "fromMove", "toMove", "glow", "opacity", "brightness", "size",
+    )
+    has_nonlinear_ease = False
+    has_living_motion = False
+    arrival_times = set()
+
+    for l in hero_layers:
+        kind = str(l.get("kind") or "")
+        at_val = round(float(l.get("at") or 0.0), 3)
+        arrival_times.add(at_val)
+
+        if kind == "mesh" and str(l.get("shape") or "").strip().lower() == "seq":
+            has_living_motion = True
+        if isinstance(l.get("orbit"), dict):
+            has_living_motion = True
+            has_nonlinear_ease = True
+        if kind == "mesh" and is_keys(l.get("rotate")):
+            has_living_motion = True
+        if kind == "beam" and (is_keys(l.get("curve")) or is_keys(l.get("fromMove")) or is_keys(l.get("toMove"))):
+            has_living_motion = True
+        if is_keys(l.get("move")) and len(l.get("move")) >= 3:
+            has_living_motion = True
+
+        ease_prop = l.get("ease")
+        if isinstance(ease_prop, str) and ease_prop.strip().lower() not in ("", "linear"):
+            has_nonlinear_ease = True
+        if isinstance(l.get("step"), (int, float)) and float(l["step"]) > 0:
+            has_nonlinear_ease = True
+        for k in curve_keys:
+            if _track_has_nonlinear_ease(l.get(k)):
+                has_nonlinear_ease = True
+                break
+
+    problems = []
+    if not has_nonlinear_ease:
+        problems.append(
+            "hero mesh/beam layers lack non-linear eased keyframes (e.g. [u, val, 'expoOut']) or VfxTech eases"
+        )
+    if not has_living_motion:
+        problems.append(
+            "hero mesh/beam layers lack living orientation/path animation (keyframed rotate/orbit, dynamic beam curve/move) or seq vertex deformation"
+        )
+    if len(hero_layers) >= 2 and len(arrival_times) < 2:
+        problems.append(
+            f"all {len(hero_layers)} hero mesh/beam layers share identical arrival time at={next(iter(arrival_times)):.2f}s — stagger beat arrivals for anticipation -> climax -> follow-through"
+        )
+    return problems
+
+
+LINTS["animation_craft_alive"] = lint_animation_craft_alive
+
+
+def lint_all_with_advisories(name):
+    """Evaluate all 31 rules (30 JSON + builtin Rule #31), returning (preset, hard_findings, v4_warnings, advisories)."""
     # a .json path (selftest fixtures, ad-hoc files): load directly — no expand needed, no parts/beats
     if name.endswith(".json") and os.path.isfile(name):
         try:
             p = json.load(open(name, encoding="utf-8"))
         except (OSError, ValueError):
-            return None, [], []
+            return None, [], [], []
     else:
         p = expanded(name)
     if p is None:
-        return None, [], []
+        return None, [], [], []
     if p.get("version") != 3 or not isinstance(p.get("layers"), list):  # legacy presets (review: KeyError 'layers')
-        return p, [], []
-    hard, v4_warn = [], []
+        return p, [], [], []
+    hard, v4_warn, advisories = [], [], []
     for rule in load_rules():
         fn = LINTS.get(rule.get("type"))
         sev = str(rule.get("severity") or "error").strip().lower()
-        target = v4_warn if sev == "v4_warn" else hard
+        if sev == "warning":
+            target = advisories
+        elif sev == "v4_warn":
+            target = v4_warn
+        else:
+            target = hard
         if fn is None:
             hard.append({"rule": rule.get("id"), "problem": f"unknown rule type {rule.get('type')}", "lesson": ""})
             continue
@@ -2273,6 +2372,12 @@ def lint_all(name):
             "piece": "director_v2",
             "severity": "error",
         })
+    return p, hard, v4_warn, advisories
+
+
+def lint_all(name):
+    """Evaluate all rules, returning backward-compatible 3-tuple (preset, hard_findings, v4_warnings)."""
+    p, hard, v4_warn, _advisories = lint_all_with_advisories(name)
     return p, hard, v4_warn
 
 
@@ -2284,26 +2389,35 @@ def lint_findings(name, strict_v4=False):
 
 
 def lint(name, strict_v4=False):
-    p, hard, v4_warn = lint_all(name)
+    p, hard, v4_warn, advisories = lint_all_with_advisories(name)
     if p is None:
         return out("fail", f"director lint: cannot expand {name}", f"lune run kit vfx expand {name}")
     blocking = (hard + v4_warn) if strict_v4 else hard
     n_rules = len(load_rules())
     if not blocking:
-        suffix = f" ({len(v4_warn)} v4 advisory warning(s))" if (v4_warn and not strict_v4) else ""
+        notes = []
+        if v4_warn and not strict_v4:
+            notes.append(f"{len(v4_warn)} v4 advisory warning(s)")
+        if advisories:
+            notes.append(f"{len(advisories)} animation warning(s)")
+        suffix = f" ({', '.join(notes)})" if notes else ""
         return out(
             "pass",
             f"director lint {name}: all {n_rules} taste rules hold{suffix}",
             f"lune run kit vfx play {name} --record",
+            rules_checked=n_rules,
             v4_warnings=v4_warn,
+            warnings=advisories,
         )
     return out(
         "warn",
         f"director lint {name}: {len(blocking)} taste rule(s) broken: "
         + "; ".join(f"[{f['rule']}] {f['problem']}" for f in blocking),
         "each one is a lesson already paid for - fix it before recording",
+        rules_checked=n_rules,
         findings=blocking,
         v4_warnings=[] if strict_v4 else v4_warn,
+        warnings=advisories,
     )
 
 

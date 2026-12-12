@@ -40,6 +40,10 @@ PLATE_H = 1350
 GALLERY_W = 2400
 GALLERY_H = 1500
 GALLERY_3X2_H = 1080
+MOTION_STRIP_W = 2400
+MOTION_STRIP_H = 880
+STUDIO_GIF_FRAME_MS = 30              # exact 3 centiseconds -> 33.333 fps (zero GIF quantization stutter)
+STUDIO_GIF_FPS = 1000.0 / 30.0
 PLATE_HERO_BOX = (506, 156, 1894, 937)  # exact un-overlaid 1388x781 16:9 hero panel in 2400x1350 studio plates
 MARGIN = 44
 
@@ -305,16 +309,25 @@ def build_studio_hero_gif(
     frame_paths: Sequence[str],
     out_gif: str,
     size: tuple[int, int] = (960, 540),
-    fps: int = 24,
+    fps: float = STUDIO_GIF_FPS,
+    duration_ms: int | None = None,
 ) -> dict[str, Any]:
-    """Build a borderless, full-bleed high-color adaptive hero GIF with zero overlays."""
+    """Build a borderless, full-bleed high-color adaptive hero GIF with zero overlays.
+
+    Defaults to exact 30 ms per frame (33.333 fps) to eliminate GIF centisecond quantization stutter.
+    """
     valid_paths = [p for p in frame_paths if p and os.path.isfile(p)]
     if not valid_paths:
         return {"ok": False, "error": "no valid frame paths supplied", "out": None}
 
     tw, th = max(32, int(size[0])), max(32, int(size[1]))
-    fps_val = max(1, int(round(fps)))
-    duration_ms = max(20, int(round(1000.0 / fps_val)))
+    if duration_ms is not None:
+        frame_ms = max(20, int(round(duration_ms)))
+    else:
+        fps_in = max(1.0, float(fps))
+        # Quantize cleanly to GIF 10 ms centiseconds (33 / 33.333 fps -> exact 30 ms)
+        frame_ms = max(20, int(round((1000.0 / fps_in) / 10.0) * 10))
+    effective_fps = round(1000.0 / float(frame_ms), 3)
 
     quantized: list[Image.Image] = []
     for path in valid_paths:
@@ -333,7 +346,7 @@ def build_studio_hero_gif(
         format="GIF",
         save_all=True,
         append_images=quantized[1:],
-        duration=duration_ms,
+        duration=frame_ms,
         loop=0,
         optimize=False,
         disposal=2,
@@ -344,8 +357,90 @@ def build_studio_hero_gif(
         "frames": len(quantized),
         "width": tw,
         "height": th,
-        "fps": fps_val,
+        "fps": effective_fps,
+        "duration_ms": frame_ms,
         "size_bytes": os.path.getsize(out_gif),
+    }
+
+
+def build_motion_strip(
+    frame_paths: Sequence[str],
+    out_png: str,
+    count: int = 8,
+    title: str = "MOTION STRIP",
+    subtitle: str = "Sequential Animation Beat Audit · Zero HUD Overlays",
+    fps: float = STUDIO_GIF_FPS,
+) -> dict[str, Any]:
+    """Render an 8-frame (4x2) sequential animation strip on #090b10 matte canvas (t0 -> t7)."""
+    valid_paths = [p for p in frame_paths if p and os.path.isfile(p)]
+    if not valid_paths:
+        return {"ok": False, "error": "no valid frame paths supplied", "out": None}
+
+    n_picks = max(2, int(count))
+    n_total = len(valid_paths)
+    idxs = [int(round(i * (n_total - 1) / max(1, n_picks - 1))) for i in range(n_picks)]
+    fps_val = max(1.0, float(fps))
+
+    n_cols = 4 if n_picks >= 4 else n_picks
+    n_rows = max(1, int(math.ceil(n_picks / n_cols)))
+    inner_w = MOTION_STRIP_W - 2 * MARGIN  # 2312
+    col_gap = 20
+    tile_w = (inner_w - (n_cols - 1) * col_gap) // n_cols  # 563 for 4 cols
+    tile_h = int(round(tile_w * 9 / 16))                   # 317 for 4 cols
+    caption_h = 28
+    row_gap = 24
+    header_rule_y = 122
+    grid_top = header_rule_y + 24
+    strip_h = grid_top + n_rows * (tile_h + caption_h) + (n_rows - 1) * row_gap + MARGIN
+
+    canvas = Image.new("RGB", (MOTION_STRIP_W, strip_h), MATTE_BG)
+    draw = ImageDraw.Draw(canvas)
+
+    font_title = _load_font(28, weight="bold")
+    font_sub = _load_font(14, weight="regular")
+    font_cap = _load_font(13, weight="mono")
+
+    clean_title = _truncate_text(draw, str(title or "MOTION STRIP").strip().upper(), font_title, inner_w)
+    draw.text((MARGIN, MARGIN - 2), clean_title, fill=TEXT_PRIMARY, font=font_title)
+    if subtitle:
+        clean_sub = _truncate_text(draw, str(subtitle).strip(), font_sub, inner_w)
+        draw.text((MARGIN, MARGIN + 36), clean_sub, fill=TEXT_MUTED, font=font_sub)
+    draw.line([(MARGIN, header_rule_y), (MOTION_STRIP_W - MARGIN, header_rule_y)], fill=HAIRLINE, width=1)
+
+    labels: list[str] = []
+    picked_paths: list[str] = []
+    caption_ys: list[int] = []
+    for k, fidx in enumerate(idxs):
+        row = k // n_cols
+        col = k % n_cols
+        tx = MARGIN + col * (tile_w + col_gap)
+        ty = grid_top + row * (tile_h + caption_h + row_gap)
+        src = valid_paths[fidx]
+        picked_paths.append(src)
+        with Image.open(src) as im:
+            tile = _fit_cover(im, tile_w, tile_h)
+        canvas.paste(tile, (tx, ty))
+        _draw_hairline_frame(draw, tx, ty, tile_w, tile_h)
+        t_sec = fidx / fps_val
+        lbl = f"{k + 1:02d} · t={t_sec:.2f}s (f{fidx + 1:02d})"
+        labels.append(lbl)
+        cy = ty + tile_h + 8
+        caption_ys.append(cy)
+        draw.text((tx, cy), _truncate_text(draw, lbl, font_cap, tile_w), fill=TEXT_MUTED, font=font_cap)
+
+    os.makedirs(os.path.dirname(os.path.abspath(out_png)), exist_ok=True)
+    canvas.save(out_png, format="PNG")
+    return {
+        "ok": True,
+        "out": out_png.replace("\\", "/"),
+        "width": MOTION_STRIP_W,
+        "height": strip_h,
+        "count": len(idxs),
+        "cols": n_cols,
+        "rows": n_rows,
+        "frames": picked_paths,
+        "labels": labels,
+        "caption_ys": caption_ys,
     }
 
 
@@ -796,10 +891,11 @@ def build_gallery_from_inputs(
 def export_mp4_if_available(
     frame_paths: Sequence[str],
     out_mp4: str,
-    fps: int = 24,
+    fps: float = STUDIO_GIF_FPS,
     size: tuple[int, int] = (1280, 720),
+    target_fps: int = 60,
 ) -> dict[str, Any]:
-    """Emit a crisp H.264 MP4 when ffmpeg is available on PATH; never fail if missing."""
+    """Emit a crisp 60 fps H.264 MP4 when ffmpeg is available on PATH; never fail if missing."""
     ffmpeg = shutil.which("ffmpeg")
     if not ffmpeg:
         return {"ok": False, "skipped": True, "reason": "ffmpeg not found on PATH", "out": None}
@@ -812,7 +908,9 @@ def export_mp4_if_available(
     # H.264 yuv420p requires even dimensions.
     tw -= tw % 2
     th -= th % 2
-    fps_val = max(1, int(round(fps)))
+    fps_in = max(1.0, float(fps))
+    out_fps = max(1, int(round(target_fps))) if target_fps and target_fps > 0 else int(round(fps_in))
+    fps_in_str = str(int(round(fps_in))) if abs(fps_in - round(fps_in)) < 1e-4 else f"{fps_in:.3f}"
 
     os.makedirs(os.path.dirname(os.path.abspath(out_mp4)), exist_ok=True)
     with tempfile.TemporaryDirectory(prefix="vfx_studio_mp4_") as tmp:
@@ -821,25 +919,36 @@ def export_mp4_if_available(
             with Image.open(src) as im:
                 _fit_cover(im, tw, th).save(dst, format="PNG")
 
-        cmd = [
-            ffmpeg,
-            "-y",
-            "-framerate",
-            str(fps_val),
-            "-i",
-            os.path.join(tmp, "f_%05d.png"),
-            "-c:v",
-            "libx264",
-            "-pix_fmt",
-            "yuv420p",
-            "-crf",
-            "17",
-            "-movflags",
-            "+faststart",
-            out_mp4,
-        ]
+        def _build_cmd(use_blend: bool) -> list[str]:
+            cmd = [
+                ffmpeg,
+                "-y",
+                "-framerate",
+                fps_in_str,
+                "-i",
+                os.path.join(tmp, "f_%05d.png"),
+            ]
+            if use_blend and out_fps > fps_in + 1.0:
+                cmd += ["-vf", f"minterpolate=fps={out_fps}:mi_mode=blend"]
+            elif out_fps != int(round(fps_in)):
+                cmd += ["-r", str(out_fps)]
+            cmd += [
+                "-c:v",
+                "libx264",
+                "-pix_fmt",
+                "yuv420p",
+                "-crf",
+                "16",
+                "-movflags",
+                "+faststart",
+                out_mp4,
+            ]
+            return cmd
+
         try:
-            proc = subprocess.run(cmd, capture_output=True, text=True, check=False, timeout=120)
+            proc = subprocess.run(_build_cmd(use_blend=True), capture_output=True, text=True, check=False, timeout=120)
+            if proc.returncode != 0 or not os.path.isfile(out_mp4):
+                proc = subprocess.run(_build_cmd(use_blend=False), capture_output=True, text=True, check=False, timeout=120)
         except (OSError, subprocess.SubprocessError) as exc:
             return {"ok": False, "skipped": True, "reason": str(exc), "out": None}
 
@@ -854,7 +963,8 @@ def export_mp4_if_available(
         "frames": len(valid_paths),
         "width": tw,
         "height": th,
-        "fps": fps_val,
+        "fps": out_fps,
+        "source_fps": round(fps_in, 3),
         "size_bytes": os.path.getsize(out_mp4),
     }
 

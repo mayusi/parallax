@@ -971,6 +971,114 @@ class TestUniquenessOverhaulOriginalityAndBans(unittest.TestCase):
         finally:
             shutil.rmtree(tmp, ignore_errors=True)
 
+    def test_rule31_animation_craft_alive_advisory_and_living_pass(self):
+        rules = director.load_rules()
+        self.assertGreaterEqual(len(rules), 31)
+        r31 = next((r for r in rules if r.get("id") == "animation-craft-alive"), None)
+        self.assertIsNotNone(r31)
+        self.assertEqual(r31.get("severity"), "warning")
+
+        rigid_statue = {
+            "version": 3,
+            "tier": "simple",
+            "duration": 2.0,
+            "layers": [
+                {
+                    "name": "hero_a",
+                    "kind": "mesh",
+                    "shape": "ring",
+                    "material": "SmoothPlastic",
+                    "texture": "kintsugi_gold_veins",
+                    "surface": 1,
+                    "at": 0.0,
+                    "life": 1.8,
+                    "scale": [[0, 1.0], [1, 1.4]],
+                    "rotate": [0, 0, 0],
+                },
+                {
+                    "name": "hero_b",
+                    "kind": "beam",
+                    "at": 0.0,
+                    "life": 1.8,
+                    "from": [0, 1, 0],
+                    "to": [0, 5, 0],
+                    "width": [[0, 0.2], [1, 0.1]],
+                },
+            ],
+        }
+        hits_rigid = director.lint_animation_craft_alive(rigid_statue)
+        self.assertEqual(len(hits_rigid), 3, hits_rigid)
+
+        living_preset = {
+            "version": 3,
+            "tier": "simple",
+            "duration": 2.4,
+            "layers": [
+                {
+                    "name": "living_core",
+                    "kind": "mesh",
+                    "shape": "seq",
+                    "material": "SmoothPlastic",
+                    "texture": "kintsugi_gold_veins",
+                    "surface": 1,
+                    "at": 0.05,
+                    "life": 2.1,
+                    "scale": [[0, 0.2, "expoOut"], [0.45, 1.15, "backOut"], [1, 0.0, "cubicIn"]],
+                    "rotate": [[0, [0, 0, 0], "cubicOut"], [1, [0, 120, 0]]],
+                },
+                {
+                    "name": "dynamic_tendril",
+                    "kind": "beam",
+                    "at": 0.28,
+                    "life": 1.7,
+                    "from": [0, 2, 0],
+                    "to": [2, 5, 0],
+                    "curve": [[0, [0.4, -0.4], "quadOut"], [1, [1.8, -1.2]]],
+                    "width": [[0, 0.12, "expoOut"], [1, 0.02]],
+                },
+            ],
+        }
+        self.assertEqual(director.lint_animation_craft_alive(living_preset), [])
+
+        tmp = tempfile.mkdtemp(prefix="director_r31_")
+        try:
+            rigid_p = os.path.join(tmp, "rigid_statue.json")
+            living_p = os.path.join(tmp, "living_motion.json")
+            json.dump(rigid_statue, open(rigid_p, "w", encoding="utf-8"))
+            json.dump(living_preset, open(living_p, "w", encoding="utf-8"))
+
+            # Non-blocking on legacy/rigid presets: status stays 'pass', warnings carry Rule #31 advisories
+            proc_rigid = subprocess.run(
+                [sys.executable, DIRECTOR_PY, "lint", rigid_p],
+                cwd=ROOT,
+                capture_output=True,
+                text=True,
+                timeout=30,
+                check=False,
+            )
+            self.assertEqual(proc_rigid.returncode, 0, proc_rigid.stderr or proc_rigid.stdout)
+            res_rigid = json.loads(proc_rigid.stdout.strip().splitlines()[-1])
+            self.assertEqual(res_rigid["status"], "pass", res_rigid)
+            self.assertEqual(res_rigid["rules_checked"], 31)
+            self.assertTrue(any(w["rule"] == "animation-craft-alive" for w in res_rigid.get("warnings") or []), res_rigid)
+
+            # Living preset passes 31/31 with 0 warnings!
+            proc_living = subprocess.run(
+                [sys.executable, DIRECTOR_PY, "lint", living_p],
+                cwd=ROOT,
+                capture_output=True,
+                text=True,
+                timeout=30,
+                check=False,
+            )
+            self.assertEqual(proc_living.returncode, 0, proc_living.stderr or proc_living.stdout)
+            res_living = json.loads(proc_living.stdout.strip().splitlines()[-1])
+            self.assertEqual(res_living["status"], "pass", res_living)
+            self.assertEqual(res_living["rules_checked"], 31)
+            self.assertEqual(res_living.get("warnings"), [])
+        finally:
+            shutil.rmtree(tmp, ignore_errors=True)
+
 
 if __name__ == "__main__":
     unittest.main()

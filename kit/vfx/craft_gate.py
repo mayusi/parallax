@@ -66,6 +66,7 @@ OPAQUE_BLOB_MAX_BANDS = 2
 MIN_MOTION_ENERGY = 0.0035
 STAGNANT_BEAT_IOU = 0.82
 STAGNANT_BEAT_MEAN_DIFF = 8.0
+ANIM_DYNAMICS_MIN_CONTRAST = 1.80
 
 FLOATING_CHECK_CATEGORIES = ("spatial_fold", "mesh_aura", "dissolve_stealth")
 FLOATING_ISLAND_MIN_AREA_FRAC = 0.015
@@ -1045,6 +1046,114 @@ def check_dissolve_alignment(
     )
 
 
+def _value_has_eased_keyframe(val: Any) -> bool:
+    """Return True when a keyframe track uses a non-linear 3-element ease name ([u, v, 'expoOut'])."""
+    if not isinstance(val, list) or not val:
+        return False
+    for entry in val:
+        if isinstance(entry, list) and len(entry) >= 3 and isinstance(entry[0], (int, float)):
+            ease = entry[2]
+            if isinstance(ease, str) and ease.strip().lower() not in ("", "linear"):
+                return True
+    return False
+
+
+def _is_keyframed_track(val: Any) -> bool:
+    return (
+        isinstance(val, list)
+        and len(val) >= 2
+        and isinstance(val[0], list)
+        and len(val[0]) in (2, 3)
+        and isinstance(val[0][0], (int, float))
+    )
+
+
+def _preset_animation_signals(preset: dict[str, Any] | None) -> dict[str, bool]:
+    """Inspect a preset structurally for non-linear easing, seq vertex deformation, and animated rotate/orbit."""
+    layers = [l for l in ((preset or {}).get("layers") or []) if isinstance(l, dict)]
+    has_eased_curve = False
+    has_seq_deform = False
+    has_animated_rotate = False
+
+    curve_keys = (
+        "scale", "move", "rotate", "transparency", "size", "color", "width",
+        "curve", "brightness", "fromMove", "toMove", "glow", "opacity", "speed",
+    )
+    for l in layers:
+        kind = str(l.get("kind") or "")
+        if kind == "mesh" and str(l.get("shape") or "").strip().lower() == "seq":
+            has_seq_deform = True
+        if isinstance(l.get("orbit"), dict):
+            has_animated_rotate = True
+            has_eased_curve = True
+        if kind == "mesh" and _is_keyframed_track(l.get("rotate")):
+            has_animated_rotate = True
+        ease_prop = l.get("ease")
+        if isinstance(ease_prop, str) and ease_prop.strip().lower() not in ("", "linear"):
+            has_eased_curve = True
+        for k in curve_keys:
+            if _value_has_eased_keyframe(l.get(k)):
+                has_eased_curve = True
+                break
+
+    return {
+        "has_eased_curve": has_eased_curve,
+        "has_seq_deform": has_seq_deform,
+        "has_animated_rotate": has_animated_rotate,
+    }
+
+
+def check_animation_dynamics(
+    frame_arrays: list[tuple[float, np.ndarray]],
+    preset: dict[str, Any] | None,
+) -> tuple[bool, list[str], dict[str, Any]]:
+    """Measure velocity contrast, peak motion delta, and onset snap energy across rendered frames (Craft Gate v3).
+
+    Emits an advisory warning (non-blocking) when rendered motion is flat/uniform
+    (`velocity_contrast_ratio < 1.80`) AND the preset uses zero eased curves, zero `seq`
+    vertex deformation, and zero animated `rotate`/`orbit`.
+    """
+    signals = _preset_animation_signals(preset)
+    if len(frame_arrays) < 3:
+        return True, [], {
+            "skipped": True,
+            "frames_checked": len(frame_arrays),
+            "velocity_contrast_ratio": None,
+            "peak_motion_delta": 0.0,
+            "onset_snap_energy": 0.0,
+            **signals,
+        }
+
+    deltas = [
+        float(np.abs(frame_arrays[i][1] - frame_arrays[i - 1][1]).mean()) / 255.0
+        for i in range(1, len(frame_arrays))
+    ]
+    peak_motion_delta = float(max(deltas)) if deltas else 0.0
+    p95_delta = float(np.percentile(deltas, 95)) if deltas else 0.0
+    median_delta = float(np.median(deltas)) if deltas else 0.0
+    velocity_contrast_ratio = float(p95_delta / max(median_delta, 1e-4))
+    onset_n = max(1, int(math.ceil(len(deltas) * 0.25)))
+    onset_snap_energy = float(max(deltas[:onset_n])) if deltas else 0.0
+
+    warnings: list[str] = []
+    has_living_tech = signals["has_eased_curve"] or signals["has_seq_deform"] or signals["has_animated_rotate"]
+    if len(deltas) >= 4 and velocity_contrast_ratio < ANIM_DYNAMICS_MIN_CONTRAST and not has_living_tech:
+        warnings.append(
+            f"flat linear-statue motion (velocity_contrast_ratio={velocity_contrast_ratio:.2f} < {ANIM_DYNAMICS_MIN_CONTRAST:.2f}) "
+            "with zero eased curves, zero seq deformation, and zero animated rotate — add non-linear easing, seq vertex deformation, or animated rotate/orbit"
+        )
+
+    return True, warnings, {
+        "skipped": False,
+        "frames_checked": len(frame_arrays),
+        "velocity_contrast_ratio": round(velocity_contrast_ratio, 3),
+        "peak_motion_delta": round(peak_motion_delta, 5),
+        "median_motion_delta": round(median_delta, 5),
+        "onset_snap_energy": round(onset_snap_energy, 5),
+        **signals,
+    }
+
+
 def _beat_metrics(
     frame_arrays: list[tuple[float, np.ndarray]],
 ) -> list[dict[str, Any]]:
@@ -1115,10 +1224,11 @@ def evaluate(
     ok_punc, prob_punc, info_punc = check_mesh_actor_puncture(preset, effects_dir=effects_dir, seq_loader=seq_loader)
     ok_pal, prob_pal, warn_pal, info_pal = check_palette_clash(preset)
     ok_diss, prob_diss, info_diss = check_dissolve_alignment(preset, textures_dir=textures_dir, tex_loader=tex_loader)
+    ok_dyn, warn_dyn, info_dyn = check_animation_dynamics(loaded, preset)
     beats = _beat_metrics(loaded)
 
     problems = prob_rect + prob_blob + prob_evol + prob_float + prob_flat + prob_punc + prob_pal + prob_diss
-    warnings = list(warn_float) + list(warn_pal)
+    warnings = list(warn_float) + list(warn_pal) + list(warn_dyn)
     checks = [
         {"name": "hard_rect_edge", "ok": ok_rect, **info_rect},
         {"name": "opaque_smooth_blob", "ok": ok_blob, **info_blob},
@@ -1128,6 +1238,7 @@ def evaluate(
         {"name": "mesh_actor_puncture_check", "ok": ok_punc, **info_punc},
         {"name": "palette_clash_check", "ok": ok_pal, "warnings": warn_pal, **info_pal},
         {"name": "dissolve_alignment_check", "ok": ok_diss, **info_diss},
+        {"name": "animation_dynamics", "ok": ok_dyn, "warnings": warn_dyn, **info_dyn},
     ]
     ok = len(problems) == 0
     metrics = {
@@ -1141,6 +1252,9 @@ def evaluate(
         "actor_core_penetrations": info_punc.get("total_penetrations"),
         "palette_clashes": len(info_pal.get("clashes") or []),
         "dissolve_misaligned": len(prob_diss),
+        "velocity_contrast_ratio": info_dyn.get("velocity_contrast_ratio"),
+        "peak_motion_delta": info_dyn.get("peak_motion_delta"),
+        "onset_snap_energy": info_dyn.get("onset_snap_energy"),
     }
     res = {
         "schema": 1,

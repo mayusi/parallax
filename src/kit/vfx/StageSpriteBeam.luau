@@ -164,7 +164,8 @@ function StageSpriteBeam.orientBeamCopies(
 	bright: number,
 	vis: number,
 	where: CFrame,
-	scale: number
+	scale: number,
+	col: Color3?
 )
 	local dir = p1 - p0
 	dir = if dir.Magnitude > 1e-4 then dir.Unit else Vector3.zAxis
@@ -206,6 +207,9 @@ function StageSpriteBeam.orientBeamCopies(
 		m.b.CurveSize0 = curve[1] * scale
 		m.b.CurveSize1 = curve[2] * scale
 		m.b.Brightness = bright
+		if col ~= nil then
+			m.b.Color = ColorSequence.new(col)
+		end
 		m.b.Transparency = softEnds(fadedSeq(el.transparency, vis), if el.softEnds == nil then 0.12 else el.softEnds)
 	end
 end

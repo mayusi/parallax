@@ -85,13 +85,25 @@ export function spikeGrids(p, grid) {
 // spin UP and wind down. VfxStage.spinAngle does the same.
 export function spinAngle(spin, age, life) {
   if (!spin) return [0, 0, 0];
-  if (typeof spin[0] === "number") return [spin[0] * age, spin[1] * age, spin[2] * age];
-  const u = age / life, pts = [0], out = [0, 0, 0];
+  if (typeof spin === "number") return [0, spin * age, 0];
+  if (typeof spin[0] === "number") return [(spin[0] || 0) * age, (spin[1] || 0) * age, (spin[2] || 0) * age];
+  const u = life > 0 ? Math.min(Math.max(age / life, 0), 1) : 0, pts = [0], out = [0, 0, 0];
   for (const k of spin) if (k[0] > 0 && k[0] < u) pts.push(k[0]);
   pts.push(u);
+  let hasEase = false;
+  for (let i = 0; i < spin.length - 1; i++) {
+    const en = typeof spin[i][2] === "string" ? spin[i][2] : (typeof spin[i + 1][2] === "string" ? spin[i + 1][2] : null);
+    if (en && en !== "linear") { hasEase = true; break; }
+  }
+  const subSteps = hasEase ? 8 : 1;
   for (let i = 0; i < pts.length - 1; i++) {
-    const a = vecAt(spin, pts[i]), b = vecAt(spin, pts[i + 1]), w = (pts[i + 1] - pts[i]) * life / 2;
-    out[0] += (a.x + b.x) * w; out[1] += (a.y + b.y) * w; out[2] += (a.z + b.z) * w;
+    const u0 = pts[i], u1 = pts[i + 1];
+    for (let s = 0; s < subSteps; s++) {
+      const sa = u0 + (u1 - u0) * (s / subSteps);
+      const sb = u0 + (u1 - u0) * ((s + 1) / subSteps);
+      const a = vecAt(spin, sa), b = vecAt(spin, sb), w = (sb - sa) * life / 2;
+      out[0] += (a.x + b.x) * w; out[1] += (a.y + b.y) * w; out[2] += (a.z + b.z) * w;
+    }
   }
   return out;
 }
@@ -312,6 +324,36 @@ export function sanitizeNormals(g) {
   n.needsUpdate = true;
 }
 
+export function weldSeamNormals(geo, eps = 1e-4) {
+  const posAttr = geo && geo.attributes && geo.attributes.position;
+  const normAttr = geo && geo.attributes && geo.attributes.normal;
+  if (!posAttr || !normAttr) return;
+  const pos = posAttr.array, nrm = normAttr.array, vCount = posAttr.count;
+  const inv = 1 / Math.max(eps, 1e-7);
+  const groups = new Map();
+  for (let i = 0; i < vCount; i++) {
+    const o = i * 3;
+    const k = `${Math.round(pos[o] * inv)},${Math.round(pos[o + 1] * inv)},${Math.round(pos[o + 2] * inv)}`;
+    let g = groups.get(k);
+    if (g) g.push(i); else groups.set(k, [i]);
+  }
+  for (const verts of groups.values()) {
+    if (verts.length < 2) continue;
+    const orig = verts.map((vi) => { const o = vi * 3; return [nrm[o], nrm[o + 1], nrm[o + 2]]; });
+    for (let a = 0; a < verts.length; a++) {
+      const [fx, fy, fz] = orig[a];
+      let sx = 0, sy = 0, sz = 0;
+      for (let b = 0; b < verts.length; b++) {
+        const [nx, ny, nz] = orig[b];
+        if (nx * fx + ny * fy + nz * fz > -0.5) { sx += nx; sy += ny; sz += nz; }
+      }
+      const len = Math.hypot(sx, sy, sz);
+      if (len > 1e-12) { const vo = verts[a] * 3; nrm[vo] = sx / len; nrm[vo + 1] = sy / len; nrm[vo + 2] = sz / len; }
+    }
+  }
+  normAttr.needsUpdate = true;
+}
+
 export function stepSeqMesh(layer, age) { // the baked frames at fps (lerped; loop wraps, else the last frame holds)
   const d = layer.seq.data, n = d.frames.length, fps = layer.seq.fps || 24, loop = layer.seq.loop === true;
   let f = age * fps; f = loop ? f % n : Math.min(Math.max(f, 0), n - 1);
@@ -319,7 +361,10 @@ export function stepSeqMesh(layer, age) { // the baked frames at fps (lerped; lo
   const a = Math.floor(f), b = loop ? (a + 1) % n : Math.min(a + 1, n - 1), t = f - a, fa = d.frames[a], fb = d.frames[b];
   const attr = layer.mesh.geometry.attributes.position, arr = attr.array;
   for (let i = 0; i < arr.length; i++) arr[i] = fa[i] + (fb[i] - fa[i]) * t;
-  attr.needsUpdate = true; layer.mesh.geometry.computeVertexNormals(); sanitizeNormals(layer.mesh.geometry);
+  attr.needsUpdate = true;
+  layer.mesh.geometry.computeVertexNormals();
+  sanitizeNormals(layer.mesh.geometry);
+  if (!layer.flatShading) weldSeamNormals(layer.mesh.geometry);
 }
 
 export function deformMesh(layer, age) { // wobble [amp, freq, speed]: each point moves out from the axis by amp * h^1.5 * sin(freq*angle + speed*age + 4h)
