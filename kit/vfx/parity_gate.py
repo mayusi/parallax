@@ -83,9 +83,15 @@ def check_preset(preset: Any, spec: dict[str, Any] | None = None) -> dict[str, l
         "expoIn", "expoOut", "expoInOut", "backIn", "backOut", "elasticOut", "bounceOut",
         "snap", "anticipate", "settle", "smooth",
     ])
+    supported_tiers = set(spec.get("tiers") or ["simple", "complex"])
     banned = spec.get("banned_features") or {}
     warn_rules = spec.get("parity_warnings") or {}
     pov_rules = spec.get("parity_safe_pov_keys") or {}
+
+    tier = preset.get("tier")
+    if tier is not None:
+        if not isinstance(tier, str) or tier not in supported_tiers:
+            problems.append(f"tier: unsupported tier {tier!r} (allowed: {sorted(supported_tiers)})")
 
     vcat = preset.get("vfx_category")
     if vcat is not None:
@@ -186,6 +192,29 @@ def check_preset(preset: Any, spec: dict[str, Any] | None = None) -> dict[str, l
         "spin", "size", "range",
     )
 
+    # v4.0 circular parent cycle detection (A -> A, A -> B -> A, etc.)
+    parent_map: dict[str, str] = {}
+    for el in layers:
+        if isinstance(el, dict) and isinstance(el.get("name"), str) and isinstance(el.get("parent"), str):
+            parent_map[el["name"]] = el["parent"]
+    visited_cycles: set[str] = set()
+    for start in parent_map:
+        if start in visited_cycles:
+            continue
+        path_nodes: list[str] = []
+        seen_in_path: set[str] = set()
+        cur: str | None = start
+        while cur is not None and cur in parent_map:
+            if cur in seen_in_path:
+                cycle_start = path_nodes.index(cur)
+                cycle = path_nodes[cycle_start:] + [cur]
+                problems.append(f"parent: circular parent cycle detected ({' -> '.join(cycle)})")
+                visited_cycles.update(cycle)
+                break
+            seen_in_path.add(cur)
+            path_nodes.append(cur)
+            cur = parent_map.get(cur)
+
     for idx, el in enumerate(layers):
         if not isinstance(el, dict):
             problems.append(f"layers[{idx}]: layer must be an object")
@@ -196,6 +225,10 @@ def check_preset(preset: Any, spec: dict[str, Any] | None = None) -> dict[str, l
         if kind not in supported_kinds:
             problems.append(f"{label}: unsupported kind {kind!r} (not in parity_spec.json)")
             continue
+        if el.get("parent") is not None and (not isinstance(el["parent"], str) or not el["parent"].strip()):
+            problems.append(f"{label}: parent must be a non-empty layer name string")
+        if el.get("localOffset") is not None and not _is_vec_n(el["localOffset"], 3):
+            problems.append(f"{label}: localOffset must be [x, y, z] finite numbers")
         for cfield in CURVE_EASE_FIELDS:
             if el.get(cfield) is not None:
                 _check_curve_eases(el[cfield], label, cfield)
@@ -246,6 +279,54 @@ def check_preset(preset: Any, spec: dict[str, Any] | None = None) -> dict[str, l
                         problems.append(f"{label}: mesh.orbit.ease unsupported ease {oe!r}")
                     if orb.get("turns") is not None and not _is_fin(orb["turns"]):
                         problems.append(f"{label}: mesh.orbit.turns must be a finite number")
+            spl = el.get("spline")
+            if spl is not None:
+                if not isinstance(spl, dict):
+                    problems.append(f"{label}: mesh.spline must be an object")
+                else:
+                    pts = spl.get("points")
+                    if not isinstance(pts, list) or len(pts) < 2 or not all(_is_vec_n(pt, 3) for pt in pts):
+                        problems.append(f"{label}: mesh.spline.points must be a list of >= 2 [x, y, z] vectors")
+                    se = spl.get("ease")
+                    if se is not None and (not isinstance(se, str) or se not in supported_eases):
+                        problems.append(f"{label}: mesh.spline.ease unsupported ease {se!r}")
+            ch = el.get("chain")
+            if ch is not None:
+                if not isinstance(ch, dict):
+                    problems.append(f"{label}: mesh.chain must be an object")
+                else:
+                    cnt = ch.get("count")
+                    if isinstance(cnt, bool) or not isinstance(cnt, int) or not (2 <= cnt <= 32):
+                        problems.append(f"{label}: mesh.chain.count must be an integer in [2, 32]")
+                    lag = ch.get("lag")
+                    if lag is not None and (not _is_fin(lag) or float(lag) < 0):
+                        problems.append(f"{label}: mesh.chain.lag must be a finite number >= 0")
+            ee = el.get("erodeEdge")
+            if ee is not None:
+                if not isinstance(ee, dict):
+                    problems.append(f"{label}: mesh.erodeEdge must be an object")
+                else:
+                    if ee.get("progress") is not None:
+                        _check_curve_eases(ee["progress"], label, "erodeEdge.progress")
+                    for fk in ("width", "intensity", "scale"):
+                        if ee.get(fk) is not None and not _is_fin(ee[fk]):
+                            problems.append(f"{label}: mesh.erodeEdge.{fk} must be a finite number")
+            ir = el.get("iridescence")
+            if ir is not None:
+                if _is_fin(ir):
+                    if not (0.0 <= float(ir) <= 1.0):
+                        problems.append(f"{label}: mesh.iridescence={ir} out of range [0, 1]")
+                elif isinstance(ir, dict):
+                    if ir.get("strength") is not None and (not _is_fin(ir["strength"]) or not (0.0 <= float(ir["strength"]) <= 1.0)):
+                        problems.append(f"{label}: mesh.iridescence.strength must be in [0, 1]")
+                    if ir.get("shift") is not None and not _is_fin(ir["shift"]):
+                        problems.append(f"{label}: mesh.iridescence.shift must be a finite number")
+                else:
+                    problems.append(f"{label}: mesh.iridescence must be a number in [0, 1] or object")
+        elif kind == "swarm":
+            sh = el.get("shell")
+            if sh is not None and (not isinstance(sh, str) or not sh.strip()):
+                problems.append(f"{label}: swarm.shell must be a non-empty string")
         elif kind == "beam":
             if el.get("curve") is not None and not _is_vec_or_curve(el["curve"], 2):
                 problems.append(f"{label}: beam.curve must be [c0, c1] or keyframed [[u, [c0, c1], ease?], ...]")
@@ -258,6 +339,11 @@ def check_preset(preset: Any, spec: dict[str, Any] | None = None) -> dict[str, l
                 problems.append(f"{label}: decal.spin must be a finite number, [rx, ry, rz], or keyframed speed curve")
         elif kind == "sprite":
             _check_pov_key(el, label, "sprite", "groundLift", 0.0, 64.0)
+            fld = el.get("field")
+            if fld is not None and not (isinstance(fld, str) or isinstance(fld, dict)):
+                problems.append(f"{label}: sprite.field must be a field name string or object")
+            if el.get("curlFreq") is not None and (not _is_fin(el["curlFreq"]) or float(el["curlFreq"]) <= 0):
+                problems.append(f"{label}: sprite.curlFreq must be a finite positive number")
         elif kind == "debris":
             dst = el.get("style")
             if dst is not None and (not isinstance(dst, str) or dst not in supported_debris_styles):

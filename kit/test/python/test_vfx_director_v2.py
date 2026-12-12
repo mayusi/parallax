@@ -1059,10 +1059,10 @@ class TestUniquenessOverhaulOriginalityAndBans(unittest.TestCase):
             self.assertEqual(proc_rigid.returncode, 0, proc_rigid.stderr or proc_rigid.stdout)
             res_rigid = json.loads(proc_rigid.stdout.strip().splitlines()[-1])
             self.assertEqual(res_rigid["status"], "pass", res_rigid)
-            self.assertEqual(res_rigid["rules_checked"], 31)
+            self.assertEqual(res_rigid["rules_checked"], 32)
             self.assertTrue(any(w["rule"] == "animation-craft-alive" for w in res_rigid.get("warnings") or []), res_rigid)
 
-            # Living preset passes 31/31 with 0 warnings!
+            # Living preset passes 32/32 with 0 warnings!
             proc_living = subprocess.run(
                 [sys.executable, DIRECTOR_PY, "lint", living_p],
                 cwd=ROOT,
@@ -1074,10 +1074,109 @@ class TestUniquenessOverhaulOriginalityAndBans(unittest.TestCase):
             self.assertEqual(proc_living.returncode, 0, proc_living.stderr or proc_living.stdout)
             res_living = json.loads(proc_living.stdout.strip().splitlines()[-1])
             self.assertEqual(res_living["status"], "pass", res_living)
-            self.assertEqual(res_living["rules_checked"], 31)
+            self.assertEqual(res_living["rules_checked"], 32)
             self.assertEqual(res_living.get("warnings"), [])
         finally:
             shutil.rmtree(tmp, ignore_errors=True)
+
+    def test_v4_complex_tier_and_rule32_multi_act_hierarchy_craft(self):
+        rules = director.load_rules()
+        self.assertEqual(len(rules), 32)
+        r32 = next((r for r in rules if r.get("id") == "multi-act-hierarchy-craft"), None)
+        self.assertIsNotNone(r32)
+        self.assertEqual(r32.get("severity"), "warning")
+
+        # Non-complex presets are untouched by Rule #32
+        self.assertEqual(director.lint_multi_act_hierarchy_craft({"version": 3, "tier": "simple", "layers": []}), [])
+
+        # Complex tier allows up to 44 curated layers + parented/chain children in anti-method-clutter
+        complex_good = {
+            "version": 3,
+            "tier": "complex",
+            "scale_tier": "medium",
+            "duration": 4.0,
+            "beats": {"act1_onset": 0.0, "act2_coil": 1.0, "act3_climax": 2.1, "act4_resolve": 3.2},
+            "layers": [
+                {
+                    "name": "leviathan_head",
+                    "kind": "mesh",
+                    "shell": "leviathan_dragon_head",
+                    "material": "SmoothPlastic",
+                    "texture": "leviathan_scales_gold",
+                    "surface": 1,
+                    "at": 0.05,
+                    "life": 3.6,
+                    "scale": [[0, 0.3, "expoOut"], [0.5, 1.4, "backOut"], [1, 0.0, "cubicIn"]],
+                    "spline": {"points": [[0, 2, 0], [4, 5, 2], [-3, 7, -2], [0, 4, 0]]},
+                    "chain": {"count": 8, "lag": 0.07},
+                },
+                *[
+                    {
+                        "name": f"leviathan_head.seg{i}",
+                        "kind": "mesh",
+                        "shell": "leviathan_spine_seg",
+                        "material": "SmoothPlastic",
+                        "texture": "leviathan_scales_gold",
+                        "surface": 1,
+                        "at": 0.05 + i * 0.07,
+                        "life": 3.2,
+                        "scale": 3.0,
+                    }
+                    for i in range(1, 9)
+                ],
+                {
+                    "name": "head_eye_glow",
+                    "kind": "light",
+                    "parent": "leviathan_head",
+                    "at": 0.9,
+                    "life": 2.4,
+                    "brightness": 3.0,
+                },
+                {
+                    "name": "whisker_trail",
+                    "kind": "trail",
+                    "target": "#leviathan_head",
+                    "at": 1.8,
+                    "life": 1.8,
+                },
+                {
+                    "name": "resolve_beam",
+                    "kind": "beam",
+                    "from": "#leviathan_head",
+                    "to": [0, 1.0, 0],
+                    "at": 2.9,
+                    "life": 0.9,
+                    "curve": [[0, [0.5, -0.5], "expoOut"], [1, [0.0, 0.0]]],
+                    "width": [[0, 0.2, "expoOut"], [1, 0.0]],
+                },
+            ],
+        }
+        self.assertEqual(director.lint_anti_method_clutter(complex_good), [])
+        self.assertEqual(director.lint_multi_act_hierarchy_craft(complex_good), [])
+
+        # Complex tier exceeding 44 curated layers is caught by anti-method-clutter
+        too_many = {
+            "version": 3,
+            "tier": "complex",
+            "duration": 4.0,
+            "layers": [{"name": f"layer_{i}", "kind": "light", "at": 0.0, "life": 1.0} for i in range(46)],
+        }
+        clutter_hits = director.lint_anti_method_clutter(too_many)
+        self.assertTrue(any("46 curated layers" in h for h in clutter_hits), clutter_hits)
+
+        # Flat single-act complex preset triggers all 3 Rule #32 advisory findings
+        complex_flat = {
+            "version": 3,
+            "tier": "complex",
+            "duration": 4.0,
+            "beats": {"only_act": 0.0},
+            "layers": [
+                {"name": "plain_a", "kind": "mesh", "shape": "ring", "at": 0.0, "life": 2.0, "scale": 1.0},
+                {"name": "plain_b", "kind": "mesh", "shape": "ring", "at": 0.1, "life": 2.0, "scale": 1.2},
+            ],
+        }
+        r32_hits = director.lint_multi_act_hierarchy_craft(complex_flat)
+        self.assertEqual(len(r32_hits), 3, r32_hits)
 
 
 if __name__ == "__main__":

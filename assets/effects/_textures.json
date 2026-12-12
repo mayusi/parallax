@@ -246,6 +246,12 @@
     "grid": 4,
     "id": ""
   },
+  "forged_ember_chain": {
+    "id": "",
+    "file": "build/textures/forged_ember_chain.png",
+    "grid": 1,
+    "fallback": "rbxasset://textures/particles/smoke_main.dds"
+  },
   "frost_crystal_refract": {
     "fallback": "rbxasset://textures/particles/smoke_main.dds",
     "file": "build/textures/frost_crystal_refract.png",
@@ -390,6 +396,12 @@
     "grid": 1,
     "id": ""
   },
+  "ink_whisker_ribbon": {
+    "id": "",
+    "file": "build/textures/ink_whisker_ribbon.png",
+    "grid": 1,
+    "fallback": "rbxasset://textures/particles/smoke_main.dds"
+  },
   "kanada_flare": {
     "fallback": "rbxasset://textures/particles/sparkles_main.dds",
     "file": "build/textures/kanada_flare.png",
@@ -455,6 +467,12 @@
     "file": "build/textures/lens_zoom.png",
     "grid": 1,
     "id": ""
+  },
+  "leviathan_scales_gold": {
+    "id": "",
+    "file": "build/textures/leviathan_scales_gold.png",
+    "grid": 1,
+    "fallback": "rbxasset://textures/particles/sparkles_main.dds"
   },
   "liquid_flip_drop": {
     "fallback": "rbxasset://textures/particles/smoke_main.dds",
@@ -611,6 +629,12 @@
     "file": "build/textures/mesh_slash_energy_arc.png",
     "grid": 1,
     "id": ""
+  },
+  "mirror_crack_voronoi": {
+    "id": "",
+    "file": "build/textures/mirror_crack_voronoi.png",
+    "grid": 1,
+    "fallback": "rbxasset://textures/particles/sparkles_main.dds"
   },
   "mycelium_gill_glow": {
     "id": "",
@@ -948,6 +972,12 @@
     "grid": 1,
     "id": ""
   },
+  "relativistic_jet_beam": {
+    "id": "",
+    "file": "build/textures/relativistic_jet_beam.png",
+    "grid": 1,
+    "fallback": "rbxasset://textures/particles/sparkles_main.dds"
+  },
   "rift_void_crack": {
     "fallback": "rbxasset://textures/particles/sparkles_main.dds",
     "file": "build/textures/rift_void_crack.png",
@@ -1134,6 +1164,12 @@
     "grid": 4,
     "id": ""
   },
+  "singularity_accretion_dust": {
+    "id": "",
+    "file": "build/textures/singularity_accretion_dust.png",
+    "grid": 1,
+    "fallback": "rbxasset://textures/particles/smoke_main.dds"
+  },
   "slash_edge_inbetween": {
     "fallback": "rbxasset://textures/particles/sparkles_main.dds",
     "file": "build/textures/slash_edge_inbetween.png",
@@ -1157,6 +1193,12 @@
     "file": "build/textures/stained_glass_prism.png",
     "grid": 1,
     "id": ""
+  },
+  "stained_shatter_glass": {
+    "id": "",
+    "file": "build/textures/stained_shatter_glass.png",
+    "grid": 1,
+    "fallback": "rbxasset://textures/particles/sparkles_main.dds"
   },
   "star": {
     "fallback": "rbxasset://textures/particles/sparkles_main.dds",
@@ -1199,6 +1241,12 @@
     "file": "build/textures/void_lensing_halo.png",
     "grid": 1,
     "fallback": "rbxasset://textures/particles/sparkles_main.dds"
+  },
+  "void_portal_burn_fb": {
+    "id": "",
+    "file": "build/textures/void_portal_burn_fb.png",
+    "grid": 4,
+    "fallback": "rbxasset://textures/particles/fire_main.dds"
   },
   "void_suction_dust_fb": {
     "fallback": "rbxasset://textures/particles/smoke_main.dds",

@@ -71,6 +71,10 @@ local MESH_KEYS = {
 	tipFade = true,
 	rootFade = true,
 	fresnelFade = true,
+	parent = true,
+	localOffset = true,
+	erodeEdge = true,
+	iridescence = true,
 }
 local DEBRIS_KEYS = {
 	pieces = true,
@@ -175,6 +179,16 @@ function VfxValidate3.preset(name: string, preset: any, textures: any): { Issue 
 				err(p .. ".rotate", "rotate is [x, y, z] degrees")
 			end
 		end
+		if el.parent ~= nil then
+			if type(el.parent) ~= "string" or el.parent == "" then
+				err(p .. ".parent", "parent must be a non-empty layer name")
+			elseif kind ~= "mesh" and kind ~= "light" and kind ~= "sprite" then
+				err(p .. ".parent", "parent is supported on mesh, light, and sprite layers")
+			end
+		end
+		if el.localOffset ~= nil and not isVec(el.localOffset) then
+			err(p .. ".localOffset", "localOffset is [x, y, z] studs in the parent layer's frame")
+		end
 		if el.onMaterial ~= nil then
 			if type(el.onMaterial) ~= "table" then
 				err(
@@ -218,6 +232,59 @@ function VfxValidate3.preset(name: string, preset: any, textures: any): { Issue 
 				p,
 				`still running at {string.format("%.2f", ends)} s but the preset ends at {duration} s — it gets cut off; raise duration or shorten the layer`
 			)
+		end
+	end
+
+	-- Hierarchical parent / #socket graph checks: verify references exist and reject circular cycles (A->A, A->B->A).
+	local depGraph: { [string]: { string } } = {}
+	for i, el in preset.layers do
+		if type(el) == "table" then
+			local p = if type(el.name) == "string" then `layers[{i}]({el.name})` else `layers[{i}]`
+			local deps: { string } = {}
+			if type(el.parent) == "string" and el.parent ~= "" then
+				if not names[el.parent] then
+					err(p .. ".parent", `unknown parent layer "{el.parent}"`)
+				else
+					table.insert(deps, el.parent)
+				end
+			end
+			for _, sk in { "point", "aim", "from", "to", "target" } do
+				local sv = el[sk]
+				if type(sv) == "string" and string.sub(sv, 1, 1) == "#" then
+					local ref = string.sub(sv, 2)
+					if not names[ref] then
+						err(`{p}.{sk}`, `unknown socket layer "#{ref}"`)
+					else
+						table.insert(deps, ref)
+					end
+				end
+			end
+			if type(el.name) == "string" and #deps > 0 then
+				depGraph[el.name] = deps
+			end
+		end
+	end
+	local visitState: { [string]: number } = {} -- 1 = visiting, 2 = done
+	local reportedCycle: { [string]: boolean } = {}
+	local function checkCycle(node: string, trail: { string })
+		visitState[node] = 1
+		for _, dep in depGraph[node] or {} do
+			if visitState[dep] == 1 then
+				if not reportedCycle[dep] then
+					reportedCycle[dep] = true
+					err("layers", `circular parent/socket dependency: {table.concat(trail, " -> ")} -> {dep}`)
+				end
+			elseif visitState[dep] == nil and depGraph[dep] ~= nil then
+				table.insert(trail, dep)
+				checkCycle(dep, trail)
+				table.remove(trail)
+			end
+		end
+		visitState[node] = 2
+	end
+	for node in depGraph do
+		if visitState[node] == nil then
+			checkCycle(node, { node })
 		end
 	end
 

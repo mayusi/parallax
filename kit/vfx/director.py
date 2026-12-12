@@ -1220,6 +1220,13 @@ BUILTIN_RULES = [
         "piece": "v3.3_animation_engine",
         "lesson": "Hero mesh/beam layers should use non-linear eased keyframes (or VfxTech eases), animated rotate/orbit/beam paths or seq vertex deformation, and staggered beat arrivals rather than linear rigid statues.",
     },
+    {
+        "id": "multi-act-hierarchy-craft",
+        "type": "multi_act_hierarchy_craft",
+        "severity": "warning",
+        "piece": "v4.0_complex_engine",
+        "lesson": "Complex-tier presets should structure 4 distinct acts in beats, use hierarchical coupling (parent/#layer sockets), spline/chain, physics seq, or swarm.shell depth, and stagger multi-act pacing across the timeline.",
+    },
 ]
 
 
@@ -2030,22 +2037,43 @@ def _layer_world_span(l):
     return 0.0
 
 
+COMPLEX_MAX_CURATED_LAYERS = 44
+SIMPLE_RESTRAINED_LAYERS = 22
+
+
 def lint_anti_method_clutter(p, rule=None):
-    """Flag small/medium presets stacking >= 4 competing full-body focal overlays (span >= 2.5) at origin within 0.5s."""
-    if infer_scale_tier(p) not in ("small", "medium"):
+    """Flag competing full-body focal overlays at origin within 0.5s (tier='complex' allows up to 44 curated layers & hierarchical assemblies)."""
+    preset_tier = str((p or {}).get("tier") or "").strip().lower()
+    is_complex = preset_tier == "complex"
+    layers = [l for l in ((p or {}).get("layers") or []) if isinstance(l, dict)]
+
+    # Complex tier allows up to 44 curated (non-expanded) layers across multi-act hierarchies
+    if is_complex:
+        curated = [
+            l for l in layers
+            if not re.search(r"(\.seg\d+|_(rim|outline|haze|echo\d+))$", str(l.get("name") or ""))
+        ]
+        if len(curated) > COMPLEX_MAX_CURATED_LAYERS:
+            return [
+                f"complex preset has {len(curated)} curated layers (> {COMPLEX_MAX_CURATED_LAYERS} cap) — "
+                "restrain curated layers to <= 44 while preserving 4-act hierarchical clarity"
+            ]
+
+    if infer_scale_tier(p) not in ("small", "medium") and not is_complex:
         return []
     cg = _load_craft_gate_module()
     points_map = p.get("points") if isinstance(p.get("points"), dict) else {}
-    max_overlays = int((rule or {}).get("max_overlays", 3))
+    base_max = int((rule or {}).get("max_overlays", 3))
+    max_overlays = max(6, base_max * 2) if is_complex else base_max
     min_span = float((rule or {}).get("min_span", 2.5))
     window_s = float((rule or {}).get("window_s", 0.5))
 
     candidates = []
-    for l in p.get("layers") or []:
-        if not isinstance(l, dict):
-            continue
+    for l in layers:
         lname = str(l.get("name") or "?")
         if re.search(r"_(rim|outline|haze|echo\d+)$", lname):
+            continue
+        if is_complex and (re.search(r"\.seg\d+$", lname) or l.get("parent")):
             continue
         kind = l.get("kind")
         if kind == "mesh":
@@ -2327,6 +2355,75 @@ def lint_animation_craft_alive(p, rule=None):
 
 
 LINTS["animation_craft_alive"] = lint_animation_craft_alive
+
+
+def _layer_has_socket_ref(l):
+    for key in ("point", "target", "from", "to"):
+        val = l.get(key)
+        if isinstance(val, str) and val.startswith("#") and len(val) > 1:
+            return True
+    return False
+
+
+def lint_multi_act_hierarchy_craft(p, rule=None):
+    """Rule #32 (advisory warning): audit `tier: 'complex'` presets for 4-act pacing & v4.0 hierarchical depth."""
+    if str((p or {}).get("tier") or "").strip().lower() != "complex":
+        return []
+
+    layers = [l for l in ((p or {}).get("layers") or []) if isinstance(l, dict)]
+    if not layers:
+        return ["complex preset has no layers"]
+
+    problems = []
+
+    # 1. Verify >= 4 distinct acts declared in `beats`
+    beats = (p or {}).get("beats")
+    if isinstance(beats, dict):
+        act_count = len(beats)
+    elif isinstance(beats, list):
+        act_count = len([b for b in beats if isinstance(b, dict)])
+    else:
+        act_count = 0
+    if act_count < 4:
+        problems.append(
+            f"complex preset declares {act_count} beat act(s) in 'beats' (needs >= 4 distinct acts: e.g. onset, escalation, climax, resolve)"
+        )
+
+    # 2. Verify hierarchical coupling (parent / #layer socket), spline/chain, physics seq, or swarm.shell depth
+    has_hierarchy = False
+    has_spline_chain = False
+    has_physics_seq = False
+    has_swarm_shell = False
+    for l in layers:
+        lname = str(l.get("name") or "")
+        kind = str(l.get("kind") or "")
+        if (isinstance(l.get("parent"), str) and l["parent"].strip()) or _layer_has_socket_ref(l):
+            has_hierarchy = True
+        if isinstance(l.get("spline"), dict) or isinstance(l.get("chain"), dict) or re.search(r"\.seg\d+$", lname):
+            has_spline_chain = True
+        if kind == "mesh" and str(l.get("shape") or "").strip().lower() == "seq":
+            has_physics_seq = True
+        if kind == "swarm" and isinstance(l.get("shell"), str) and l["shell"].strip():
+            has_swarm_shell = True
+
+    if not (has_hierarchy or has_spline_chain or has_physics_seq or has_swarm_shell):
+        problems.append(
+            "complex preset lacks v4.0 hierarchical/procedural depth — add parent/#layer sockets, spline/chain, physics seq, or instanced swarm.shell"
+        )
+
+    # 3. Verify staggered multi-act arrival pacing across the timeline
+    dur = max(0.5, float((p or {}).get("duration") or 3.0))
+    arrivals = sorted({round(float(l.get("at") or 0.0), 2) for l in layers})
+    spread = (arrivals[-1] - arrivals[0]) if len(arrivals) >= 2 else 0.0
+    if len(arrivals) < 4 or spread < dur * 0.45:
+        problems.append(
+            f"complex preset lacks staggered multi-act pacing ({len(arrivals)} distinct 'at' times spanning {spread:.2f}s of {dur:.2f}s duration; target >= 4 acts across >= 45% of duration)"
+        )
+
+    return problems
+
+
+LINTS["multi_act_hierarchy_craft"] = lint_multi_act_hierarchy_craft
 
 
 def lint_all_with_advisories(name):

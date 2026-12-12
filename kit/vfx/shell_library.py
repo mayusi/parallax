@@ -2576,6 +2576,281 @@ def _build_mycelium_canopy_cluster() -> ShellGeo:
     return g
 
 
+def _build_leviathan_dragon_head() -> ShellGeo:
+    """Horned celestial serpent/dragon skull facing -Z forward with swept antler-horns, armored brow, open jaw & flowing mane crest."""
+    g = ShellGeo()
+
+    # 1. Sculpted armored upper cranium & elongated snout facing -Z (z: +0.58 occiput -> -1.32 snout tip)
+    def upper_skull_pos(u: float, v: float) -> tuple[float, float, float]:
+        # u around upper arch [0..1] -> ang from -pi (left cheek) over 0 (top ridge) to +pi (right cheek)
+        ang = (u - 0.5) * TAU
+        ca, sa = math.cos(ang), math.sin(ang)
+        zz = 0.58 - v * 1.90  # v=0 back of skull -> v=1 nose tip
+        # Profile: broad armored cranium at v=0.25, sculpted eye-socket taper at v=0.50, sleek flaring dragon snout at v=0.82, pointed tip at v=1.0
+        w_prof = 0.42 * math.sin(max(0.02, v * 0.94 + 0.04) * math.pi) ** 0.55 + 0.14 * math.exp(-(((v - 0.24) / 0.18) ** 2))
+        w_prof *= 1.0 - 0.65 * (v ** 3.8) + 0.12 * math.exp(-(((v - 0.84) / 0.10) ** 2))
+        h_prof = 0.32 * math.sin(max(0.02, v * 0.95 + 0.03) * math.pi) ** 0.60 + 0.14 * math.exp(-(((v - 0.22) / 0.16) ** 2))
+        h_prof *= 1.0 - 0.55 * (v ** 3.2)
+        # Flattened palate underside (ca < 0 -> jaw roof) + sculpted twin armored brow ridges (|sa| ~ 0.65, ca > 0)
+        brow = 0.085 * math.exp(-(((v - 0.38) / 0.14) ** 2)) * max(0.0, math.sin(abs(ang) * 1.5)) * (1.0 if ca > -0.1 else 0.0)
+        keel = 0.055 * (max(0.0, ca) ** 3.0) * (1.0 - 0.4 * v)
+        xx = sa * max(0.03, w_prof)
+        yy = (ca * h_prof + brow + keel) if ca >= 0.0 else (ca * h_prof * 0.28)
+        # Slight proud lift at snout tip + curved cranial dome
+        yy += 0.12 + 0.07 * math.sin(v * math.pi * 1.1) - 0.06 * (v ** 2.2)
+        return (xx, yy, zz)
+
+    g.add_grid(24, 16, upper_skull_pos)
+
+    # 2. Sculpted open lower jaw hinged downward (~22 deg open, z: +0.26 -> -1.16)
+    def lower_jaw_pos(u: float, v: float) -> tuple[float, float, float]:
+        ang = (u - 0.5) * TAU
+        ca, sa = math.cos(ang), math.sin(ang)
+        zz = 0.26 - v * 1.42
+        w_j = 0.33 * (1.0 - 0.72 * (v ** 1.6)) * (0.35 + 0.65 * math.sin(max(0.04, v * 0.92 + 0.06) * math.pi) ** 0.4)
+        h_j = 0.14 * (1.0 - 0.55 * (v ** 1.8))
+        xx = sa * max(0.025, w_j)
+        # Flat upper tongue bed, armored keel chin underneath
+        yy_loc = (ca * h_j * 0.25) if ca > 0.0 else (ca * h_j)
+        # Jaw pivots open downward as it extends forward toward -Z!
+        yy = -0.06 - 0.44 * (v ** 1.15) + yy_loc
+        return (xx, yy, zz)
+
+    g.add_grid(18, 12, lower_jaw_pos)
+
+    # 3. Twin swept celestial stag/antler horns + secondary branching tines arching dramatically upward & aft!
+    def add_horn_tube(pts_fn, rad_fn, cols: int = 10, rows: int = 14) -> None:
+        def h_pos(u: float, v: float) -> tuple[float, float, float]:
+            ang = u * TAU
+            p = pts_fn(v)
+            p_next = pts_fn(min(1.0, v + 0.015))
+            p_prev = pts_fn(max(0.0, v - 0.015))
+            tx, ty, tz = p_next[0] - p_prev[0], p_next[1] - p_prev[1], p_next[2] - p_prev[2]
+            tl = max(math.sqrt(tx * tx + ty * ty + tz * tz), 1e-6)
+            tx, ty, tz = tx / tl, ty / tl, tz / tl
+            up = (0.0, 1.0, 0.0) if abs(ty) < 0.9 else (1.0, 0.0, 0.0)
+            bx = ty * up[2] - tz * up[1]
+            by = tz * up[0] - tx * up[2]
+            bz = tx * up[1] - ty * up[0]
+            bl = max(math.sqrt(bx * bx + by * by + bz * bz), 1e-6)
+            bx, by, bz = bx / bl, by / bl, bz / bl
+            nx = by * tz - bz * ty
+            ny = bz * tx - bx * tz
+            nz = bx * ty - by * tx
+            r = max(0.012, rad_fn(v))
+            ca, sa = math.cos(ang) * r, math.sin(ang) * r
+            return (p[0] + bx * ca + nx * sa, p[1] + by * ca + ny * sa, p[2] + bz * ca + nz * sa)
+
+        g.add_grid(cols, rows, h_pos)
+
+    for side in (-1.0, 1.0):
+        # Main sweeping imperial stag horn
+        def main_horn(v: float, _s=side) -> tuple[float, float, float]:
+            x = _s * (0.20 + 0.56 * (v ** 1.15) + 0.10 * math.sin(v * math.pi * 1.4))
+            y = 0.34 + 0.86 * (v ** 0.85) + 0.12 * math.sin(v * math.pi)
+            z = 0.16 + 1.32 * (v ** 1.08)
+            return (x, y, z)
+
+        add_horn_tube(main_horn, lambda v: 0.085 * ((1.0 - 0.84 * v) ** 0.9), cols=10, rows=12)
+
+        # Upper branching antler tine springing out at v=0.45 of main horn
+        p_fork = main_horn(0.45)
+
+        def tine_horn(v: float, _s=side, _pf=p_fork) -> tuple[float, float, float]:
+            return (
+                _pf[0] + _s * (0.28 * v),
+                _pf[1] + 0.44 * (v ** 0.85),
+                _pf[2] + 0.24 * v,
+            )
+
+        add_horn_tube(tine_horn, lambda v: 0.045 * (1.0 - 0.78 * v), cols=8, rows=6)
+
+        # Swept armored cheek-fin flange flaring back behind jaw hinge
+        def cheek_fin(u: float, v: float, _s=side) -> tuple[float, float, float]:
+            # v=0 root on cheek -> v=1 swept sharp trailing fin edge
+            x = _s * (0.34 + 0.36 * (v ** 0.9))
+            y = -0.05 + (u - 0.5) * (0.38 * (1.0 - 0.65 * v) + 0.06) + 0.14 * v
+            z = 0.08 + 0.82 * v + (u - 0.5) * 0.14
+            return (x, y, z)
+
+        g.add_grid(4, 6, cheek_fin)
+
+        # Razor upper & lower dragon fangs (crisp faceted 4-sided pyramids via add_tri)
+        for fz, fy, fdir, flen in ((-0.88, 0.04, -1.0, 0.22), (-0.64, 0.02, -1.0, 0.16), (-0.82, -0.34, 1.0, 0.18)):
+            fx = side * 0.16
+            r_f = 0.036
+            tip = (fx, fy + fdir * flen, fz)
+            b_ring = [(fx + r_f, fy, fz), (fx, fy, fz + r_f), (fx - r_f, fy, fz), (fx, fy, fz - r_f)]
+            for fi in range(4):
+                fj = (fi + 1) % 4
+                g.add_tri(b_ring[fi], b_ring[fj], tip, (0.2, 0.0), (0.8, 0.0), (0.5, 1.0))
+
+    # 4. Flowing imperial dorsal mane crest (3 swept curved crest blades fanning aft from crown along +Z)
+    for m_off, m_h, m_len in ((0.0, 0.62, 1.15), (-0.16, 0.44, 0.94), (0.16, 0.44, 0.94)):
+        def mane_pos(u: float, v: float, _ox=m_off, _mh=m_h, _ml=m_len) -> tuple[float, float, float]:
+            # u: base on skull ridge (0) -> razor sweeping crest tip (1); v: front brow (0) -> flowing back tail (1)
+            env = math.sin(max(0.02, v * 0.96 + 0.02) * math.pi) ** 0.65
+            x = _ox * (1.0 + 0.7 * u) + 0.04 * math.sin(v * 5.0 + _ox * 6.0) * u
+            y = 0.36 + u * _mh * env + 0.10 * (v ** 1.6) * u
+            z = -0.10 + v * _ml + u * 0.28 * (v ** 0.8)
+            return (x, y, z)
+
+        g.add_grid(4, 10, mane_pos)
+
+    return g
+
+
+def _build_leviathan_spine_seg() -> ShellGeo:
+    """Tapered dorsal-finned articulated body vertebra with swept lateral celestial fins (aligned along Z for VfxTech.chain)."""
+    g = ShellGeo()
+
+    # 1. Sculpted armored elliptical serpentine torso segment aligned along Z (-0.88 front -> +0.88 rear)
+    def torso_pos(u: float, v: float) -> tuple[float, float, float]:
+        ang = u * TAU
+        ca, sa = math.cos(ang), math.sin(ang)
+        zz = -0.88 + v * 1.76
+        # Slight armored overlap bulge near front shoulder tapering gracefully toward rear ball-joint
+        taper = 0.86 + 0.20 * math.sin(v * math.pi) - 0.14 * v
+        # Crisp dorsal keel ridge at top (sa > 0) + subtle armored lateral scale chine
+        keel = 0.075 * (max(0.0, sa) ** 4.0) * (0.6 + 0.4 * math.sin(v * math.pi))
+        rx = 0.44 * taper
+        ry = 0.36 * taper + keel
+        return (ca * rx, sa * ry, zz)
+
+    g.add_grid(24, 14, torso_pos)
+
+    # 2. Tall sculpted swept dorsal fin crest rising along top spine (z: -0.68..+0.96)
+    def dorsal_fin_pos(u: float, v: float) -> tuple[float, float, float]:
+        # u: thickness/height along fin (0=spine root -> 1=razor swept fin tip); v: front -> back along vertebra
+        env = math.sin(max(0.02, v * 0.94 + 0.03) * math.pi) ** 0.65
+        scallop = 1.0 + 0.12 * math.sin(v * 3.0 * math.pi) * (u ** 1.4)
+        # Subtle graceful thickness near root tapering to razor edge
+        half_t = 0.055 * (1.0 - 0.82 * u)
+        z_local = -0.66 + v * 1.44 + u * 0.34
+        y_local = 0.36 + u * 0.64 * env * scallop
+        return (half_t * math.sin(v * 2.0 * math.pi) * 0.25, y_local, z_local)
+
+    # Two angled side faces for crisp sculpted fin volume (left + right slope meeting at razor crest)
+    for s_side in (-1.0, 1.0):
+        def d_side(u: float, v: float, _s=s_side) -> tuple[float, float, float]:
+            env = math.sin(max(0.02, v * 0.94 + 0.03) * math.pi) ** 0.65
+            scallop = 1.0 + 0.12 * math.sin(v * 3.0 * math.pi) * (u ** 1.4)
+            x = _s * 0.068 * ((1.0 - u) ** 1.35) * (0.4 + 0.6 * env)
+            y = 0.34 + u * 0.64 * env * scallop
+            z = -0.66 + v * 1.42 + u * 0.34
+            return (x, y, z)
+
+        g.add_grid(4, 12, d_side)
+
+    # 3. Pair of swept lateral celestial winglet fins flaring symmetrically from flanks
+    for side in (-1.0, 1.0):
+        def lat_fin_pos(u: float, v: float, _s=side) -> tuple[float, float, float]:
+            # u: root on flank (0) -> outer swept tip (1); v: leading edge (0) -> trailing edge (1)
+            chord = (0.86 * (1.0 - 0.58 * u) + 0.18) * (0.7 + 0.3 * math.sin(u * math.pi))
+            z_lead = -0.52 + 0.78 * (u ** 1.15)
+            z = z_lead + v * chord
+            x = _s * (0.36 + u * 0.72 * (1.0 - 0.14 * (v ** 1.5)))
+            # Gentle graceful aerodynamic camber & dihedral lift
+            y = -0.02 + 0.16 * (u ** 1.2) + 0.045 * math.sin(v * math.pi) * (1.0 - 0.5 * u)
+            return (x, y, z)
+
+        g.add_grid(8, 8, lat_fin_pos)
+
+    return g
+
+
+def _build_chain_link_spiked() -> ShellGeo:
+    """Heavy beveled forged gothic iron chain link with central collar spikes."""
+    g = ShellGeo()
+
+    # 1. Heavy stadium/racetrack forged octagonal iron chain link in XZ plane (length along Z: -1.04..+1.04, width along X: -0.58..+0.58)
+    # Parametric stadium spine with straight side rails (z in [-0.46..+0.46]) and semi-circular ends (r_arc = 0.44)
+    straight_half = 0.46
+    r_arc = 0.44
+    bar_r = 0.138
+
+    def stadium_frame(u: float) -> tuple[tuple[float, float, float], tuple[float, float, float]]:
+        # Returns (center_xyz, outward_normal_xz) smoothly around the full closed stadium loop u in [0, 1]
+        s_len = 2.0 * straight_half
+        a_len = math.pi * r_arc
+        perim = 2.0 * s_len + 2.0 * a_len
+        d = (u % 1.0) * perim
+        if d < s_len:
+            # Right straight rail (+X, running -Z -> +Z)
+            f = d / s_len
+            return ((r_arc, 0.0, -straight_half + f * s_len), (1.0, 0.0, 0.0))
+        d -= s_len
+        if d < a_len:
+            # Rear semicircle (+Z end, ang 0 -> pi)
+            ang = (d / a_len) * math.pi
+            return ((math.cos(ang) * r_arc, 0.0, straight_half + math.sin(ang) * r_arc), (math.cos(ang), 0.0, math.sin(ang)))
+        d -= a_len
+        if d < s_len:
+            # Left straight rail (-X, running +Z -> -Z)
+            f = d / s_len
+            return ((-r_arc, 0.0, straight_half - f * s_len), (-1.0, 0.0, 0.0))
+        d -= s_len
+        # Front semicircle (-Z end, ang pi -> 2*pi)
+        ang = math.pi + (d / a_len) * math.pi
+        return ((math.cos(ang) * r_arc, 0.0, -straight_half + math.sin(ang) * r_arc), (math.cos(ang), 0.0, math.sin(ang)))
+
+    def link_pos(u: float, v: float) -> tuple[float, float, float]:
+        (cx, cy, cz), (nx, ny, nz) = stadium_frame(u)
+        # Chamfered forged octagonal cross-section
+        ang = v * TAU + math.pi / 8.0
+        # Slight central waist swell for forged collar reinforcement near z=0
+        collar_swell = 1.0 + 0.18 * math.exp(-((cz / 0.18) ** 2))
+        r_loc = bar_r * collar_swell
+        ca, sa = math.cos(ang) * r_loc, math.sin(ang) * r_loc
+        return (cx + nx * ca, cy + sa, cz + nz * ca)
+
+    g.add_grid(48, 8, link_pos)
+
+    # 2. Central forged iron stud bridge clamping the two straight rails together at z = 0
+    def stud_pos(u: float, v: float) -> tuple[float, float, float]:
+        ang = u * TAU + math.pi / 8.0
+        xx = -r_arc + v * (2.0 * r_arc)
+        # Hourglass forged waist stud (wider at rail junctions, sculpted center collar band)
+        rad = 0.115 * (1.18 - 0.25 * math.sin(v * math.pi) + 0.28 * math.exp(-(((v - 0.5) / 0.14) ** 2)))
+        return (xx, math.sin(ang) * rad, math.cos(ang) * rad)
+
+    g.add_grid(8, 10, stud_pos)
+
+    # 3. 6 razor-sharp forged gothic pyramidal spikes radiating from the central collar & rail shoulders (crisp flat add_tri!)
+    def add_spike(base_c: tuple[float, float, float], axis: tuple[float, float, float], length: float, b_rad: float) -> None:
+        ax, ay, az = axis
+        al = max(math.sqrt(ax * ax + ay * ay + az * az), 1e-6)
+        ax, ay, az = ax / al, ay / al, az / al
+        up = (0.0, 1.0, 0.0) if abs(ay) < 0.9 else (1.0, 0.0, 0.0)
+        tx = ay * up[2] - az * up[1]
+        ty = az * up[0] - ax * up[2]
+        tz = ax * up[1] - ay * up[0]
+        tl = max(math.sqrt(tx * tx + ty * ty + tz * tz), 1e-6)
+        tx, ty, tz = tx / tl, ty / tl, tz / tl
+        bx = ay * tz - az * ty
+        by = az * tx - ax * tz
+        bz = ax * ty - ay * tx
+        tip = (base_c[0] + ax * length, base_c[1] + ay * length, base_c[2] + az * length)
+        ring = []
+        for i in range(4):
+            a = i * (TAU / 4.0) + math.pi / 4.0
+            ca, sa = math.cos(a) * b_rad, math.sin(a) * b_rad
+            ring.append((base_c[0] + tx * ca + bx * sa, base_c[1] + ty * ca + by * sa, base_c[2] + tz * ca + bz * sa))
+        for i in range(4):
+            j = (i + 1) % 4
+            g.add_tri(ring[i], ring[j], tip, (0.2, 0.0), (0.8, 0.0), (0.5, 1.0))
+
+    # Left & Right outer rail spikes + Top & Bottom central collar spikes + diagonal guard spikes
+    add_spike((r_arc + 0.12, 0.0, 0.0), (1.0, 0.0, 0.0), 0.34, 0.105)
+    add_spike((-r_arc - 0.12, 0.0, 0.0), (-1.0, 0.0, 0.0), 0.34, 0.105)
+    add_spike((0.0, 0.11, 0.0), (0.0, 1.0, 0.0), 0.28, 0.092)
+    add_spike((0.0, -0.11, 0.0), (0.0, -1.0, 0.0), 0.28, 0.092)
+    add_spike((r_arc + 0.10, 0.0, 0.32), (0.92, 0.0, 0.38), 0.24, 0.075)
+    add_spike((-r_arc - 0.10, 0.0, -0.32), (-0.92, 0.0, -0.38), 0.24, 0.075)
+
+    return g
+
+
 SHELL_DEFS: dict[str, dict[str, Any]] = {
     "slash_crescent": {"builder": _build_slash_crescent, "pivot": "center", "uvScrollAxis": "u"},
     "slash_double_arc": {"builder": _build_slash_double_arc, "pivot": "center", "uvScrollAxis": "u"},
@@ -2630,6 +2905,9 @@ SHELL_DEFS: dict[str, dict[str, Any]] = {
     "clockwork_butterfly_wing": {"builder": _build_clockwork_butterfly_wing, "pivot": "center", "uvScrollAxis": "none"},
     "basalt_hex_pillars": {"builder": _build_basalt_hex_pillars, "pivot": "base", "uvScrollAxis": "v"},
     "mycelium_canopy_cluster": {"builder": _build_mycelium_canopy_cluster, "pivot": "base", "uvScrollAxis": "v"},
+    "leviathan_dragon_head": {"builder": _build_leviathan_dragon_head, "pivot": "center", "uvScrollAxis": "none"},
+    "leviathan_spine_seg": {"builder": _build_leviathan_spine_seg, "pivot": "center", "uvScrollAxis": "v"},
+    "chain_link_spiked": {"builder": _build_chain_link_spiked, "pivot": "center", "uvScrollAxis": "none"},
 }
 
 

@@ -1016,7 +1016,26 @@ function VfxStage.play(preset: any, where: CFrame, opts: any?): Stage
 	local function getLod(): VfxPool.LODResult
 		return lod
 	end
-	local _, worldPoint, frameAt = StageHelpers.makePointResolvers(preset, o, anchors, scale, getWhere)
+	local layerFrames: { [string]: CFrame } = {}
+	local _, worldPoint, frameAt = StageHelpers.makePointResolvers(preset, o, anchors, scale, getWhere, layerFrames)
+
+	local function resolveParentFrame(el: any): CFrame?
+		if type(el.parent) ~= "string" or el.parent == "" then
+			return nil
+		end
+		local pcf = layerFrames[el.parent]
+		if pcf == nil then
+			return nil
+		end
+		if type(el.localOffset) == "table" then
+			pcf *= CFrame.new(
+				(el.localOffset[1] or 0) * scale,
+				(el.localOffset[2] or 0) * scale,
+				(el.localOffset[3] or 0) * scale
+			)
+		end
+		return pcf
+	end
 
 	local function lifeOf(el: any): number
 		return math.max(el.life or 1, 1e-3)
@@ -1054,6 +1073,7 @@ function VfxStage.play(preset: any, where: CFrame, opts: any?): Stage
 		stageBeam = stageBeam,
 		worldPoint = worldPoint,
 		frameAt = frameAt,
+		layerFrames = layerFrames,
 	}
 
 	builders.sprite = function(el)
@@ -1076,7 +1096,9 @@ function VfxStage.play(preset: any, where: CFrame, opts: any?): Stage
 			spriteAtt = att
 			parentFor = att
 		end
-		local follow = type(el.point) == "string" and string.sub(el.point, 1, 1) == "@"
+		local follow = (
+			type(el.point) == "string" and (string.sub(el.point, 1, 1) == "@" or string.sub(el.point, 1, 1) == "#")
+		) or (type(el.parent) == "string" and el.parent ~= "")
 		local main = StageSpriteBeam.buildSpriteEmitter(stageCtx, el, {}, parentFor, follow)
 		local twin = if el.twin
 			then StageSpriteBeam.buildSpriteEmitter(stageCtx, el, el.twin, parentFor, follow)
@@ -1107,7 +1129,20 @@ function VfxStage.play(preset: any, where: CFrame, opts: any?): Stage
 		local carry, twinCarry = 0, 0
 		table.insert(updaters, function(t)
 			if follow then
-				local nextCF = frameAt(el.point, el.aim, el.rotate)
+				local pcf = resolveParentFrame(el)
+				local nextCF: CFrame
+				if pcf ~= nil then
+					nextCF = pcf
+					if el.rotate ~= nil and not VfxStageMath.isSeq(el.rotate) then
+						nextCF *= CFrame.Angles(
+							math.rad(el.rotate[1] or 0),
+							math.rad(el.rotate[2] or 0),
+							math.rad(el.rotate[3] or 0)
+						)
+					end
+				else
+					nextCF = frameAt(el.point, el.aim, el.rotate)
+				end
 				if el.shape then
 					holder.CFrame = nextCF + liftVec
 				else
@@ -1421,6 +1456,9 @@ function VfxStage.play(preset: any, where: CFrame, opts: any?): Stage
 			end
 			if t < at or (t - at) / life > 1 then
 				mp.Transparency = 1
+				if type(el.name) == "string" then
+					layerFrames[el.name] = nil
+				end
 				local b = built
 				if b and t >= at then -- faded (the clock only runs forward): its EditableMesh back to the pool now
 					built, part = nil, nil
@@ -1434,7 +1472,23 @@ function VfxStage.play(preset: any, where: CFrame, opts: any?): Stage
 			local grow = vecAt(el.scale or 1, u) * scale -- (studs to one of the mesh's own units)
 			local size = native * grow
 			local spin = spinAngle(el.spin, age, life)
-			local cf = frameAt(el.point, el.aim, el.rotate, u)
+			local isAnimRot = VfxStageMath.isSeq(el.rotate)
+			local parentCF = resolveParentFrame(el)
+			local cf: CFrame
+			if parentCF ~= nil then
+				cf = parentCF
+				if not isAnimRot and el.rotate ~= nil then
+					cf *= CFrame.Angles(
+						math.rad(el.rotate[1] or 0),
+						math.rad(el.rotate[2] or 0),
+						math.rad(el.rotate[3] or 0)
+					)
+				end
+			elseif isAnimRot then
+				cf = frameAt(el.point, el.aim, nil, u)
+			else
+				cf = frameAt(el.point, el.aim, el.rotate, u)
+			end
 			if type(el.forced) == "table" then -- forced perspective: the layer's size answers the camera's distance
 				local cam = Workspace.CurrentCamera
 				-- (a layer held on drawings - "step" - keeps its size for the whole drawing: read once when a drawing
@@ -1451,6 +1505,10 @@ function VfxStage.play(preset: any, where: CFrame, opts: any?): Stage
 			end
 			if el.move ~= nil then -- a position offset over life in the layer's frame (a cloud that rises, a cap that climbs)
 				cf *= CFrame.new(vecAt(el.move, u) * scale)
+			end
+			if isAnimRot then
+				local rv = vecAt(el.rotate, u)
+				cf *= CFrame.Angles(math.rad(rv.X), math.rad(rv.Y), math.rad(rv.Z))
 			end
 			if el.groundConform == true and groundRayFn then
 				local conformed = VfxInteract.groundConformPath({ cf.Position }, groundRayFn, 0.12 * scale)
@@ -1473,6 +1531,9 @@ function VfxStage.play(preset: any, where: CFrame, opts: any?): Stage
 				-- a sequence's OWN origin on the point (and it spins about that): the part is centred on its first frame's
 				-- box, so it goes where that box's middle is (the player draws the mesh from its origin: the same place)
 				cf *= CFrame.new(middle * grow)
+			end
+			if type(el.name) == "string" then
+				layerFrames[el.name] = cf
 			end
 			local baseTransp = numAt(el.transparency, u, 0)
 			local hasPovTilt = type(el.povTilt) == "number" and el.povTilt > 0
@@ -1509,6 +1570,22 @@ function VfxStage.play(preset: any, where: CFrame, opts: any?): Stage
 				baseTransp =
 					StageMesh.applyMeshFade(mp, el, baseTransp, cf, if cam then cam.CFrame.Position else nil, built)
 			end
+			local meshColor = colorAt(el.color, u, palette)
+			if StageMesh.hasV4Shading(el) then
+				local cam = Workspace.CurrentCamera
+				baseTransp, meshColor = StageMesh.applyV4Shading(
+					mp,
+					el,
+					u,
+					cf,
+					if cam then cam.CFrame.Position else nil,
+					baseTransp,
+					meshColor,
+					palette,
+					numAt,
+					VfxStageMath.rgbRaw
+				)
+			end
 			if mp:IsA("Part") and (mp :: Part).Shape == Enum.PartType.Cylinder then
 				size = Vector3.new(size.Y, size.X, size.Z)
 				cf *= CFrame.Angles(0, 0, math.rad(90))
@@ -1516,7 +1593,7 @@ function VfxStage.play(preset: any, where: CFrame, opts: any?): Stage
 			mp.Size = size
 			mp.CFrame = cf
 			mp.Transparency = math.clamp(baseTransp, 0, 1)
-			mp.Color = colorAt(el.color, u, palette)
+			mp.Color = meshColor
 			if el.surface ~= nil then -- the glow takes the layer's colour too
 				local sa = mp:FindFirstChildOfClass("SurfaceAppearance")
 				if sa then
@@ -1673,7 +1750,30 @@ function VfxStage.play(preset: any, where: CFrame, opts: any?): Stage
 		if not lod.allowLights then
 			return
 		end
-		StageSpriteBeam.buildLight(stageCtx, el)
+		if type(el.parent) == "string" and el.parent ~= "" then
+			local childCtx = table.clone(stageCtx)
+			childCtx.worldPoint = function(pt: any): Vector3
+				local pcf = resolveParentFrame(el)
+				if pcf ~= nil then
+					return pcf.Position
+				end
+				return worldPoint(pt)
+			end
+			childCtx.frameAt = function(pt: any, aim: any, rot: any): CFrame
+				local pcf = resolveParentFrame(el)
+				if pcf ~= nil then
+					local out = pcf
+					if rot ~= nil and not VfxStageMath.isSeq(rot) then
+						out *= CFrame.Angles(math.rad(rot[1] or 0), math.rad(rot[2] or 0), math.rad(rot[3] or 0))
+					end
+					return out
+				end
+				return frameAt(pt, aim, rot)
+			end
+			StageSpriteBeam.buildLight(childCtx, el)
+		else
+			StageSpriteBeam.buildLight(stageCtx, el)
+		end
 	end
 
 	builders.debris = function(el)
@@ -2200,13 +2300,20 @@ function VfxStage.play(preset: any, where: CFrame, opts: any?): Stage
 			end
 		end
 		local target = el.target
-		if type(target) == "string" and string.sub(target, 1, 1) == "@" then
-			local a = anchors[string.sub(target, 2)]
-			if a and a:IsA("BasePart") then
-				host = a :: BasePart
+		local socketName: string? = nil
+		if type(target) == "string" then
+			local prefix = string.sub(target, 1, 1)
+			if prefix == "@" then
+				local a = anchors[string.sub(target, 2)]
+				if a and a:IsA("BasePart") then
+					host = a :: BasePart
+				end
+			elseif prefix == "#" then
+				socketName = string.sub(target, 2)
 			end
 		end
 		local trail, a0, a1 = StageSpriteBeam.createFlatTrail(stageCtx, el, host)
+		local span = el.span or { { 0, -1, 0 }, { 0, 1, 0 } }
 		local groundRayFn = if el.groundConform == true then makeStageRaycastFn() else nil
 		table.insert(cleanups, function()
 			trail:Destroy()
@@ -2219,8 +2326,15 @@ function VfxStage.play(preset: any, where: CFrame, opts: any?): Stage
 			local alive = t >= at and u <= 1
 			trail.Enabled = alive and not self.released
 			if alive and host == base then
-				local p0 = worldPoint(el.from or { 0, -1, 0 })
-				local p1 = worldPoint(el.to or { 0, 1, 0 })
+				local p0: Vector3, p1: Vector3
+				local lf = if socketName then layerFrames[socketName] else nil
+				if lf ~= nil then
+					p0 = lf:PointToWorldSpace(Vector3.new(span[1][1], span[1][2], span[1][3]) * scale)
+					p1 = lf:PointToWorldSpace(Vector3.new(span[2][1], span[2][2], span[2][3]) * scale)
+				else
+					p0 = worldPoint(el.from or { 0, -1, 0 })
+					p1 = worldPoint(el.to or { 0, 1, 0 })
+				end
 				if el.groundConform == true and groundRayFn then
 					local conformed = VfxInteract.groundConformPath({ p0, p1 }, groundRayFn, 0.12 * scale)
 					if conformed[1] then
@@ -2281,7 +2395,11 @@ function VfxStage.play(preset: any, where: CFrame, opts: any?): Stage
 		local parts, state, rngS = StageSwarm.createParticles(el, count, scale, folder)
 		local stones: { VfxMesh.Built } = {}
 		local native: { [number]: Vector3 } = {}
-		if el.shape == "Rock" then
+		if type(el.shell) == "string" and el.shell ~= "" then
+			StageSwarm.spawnShells(el, count, parts, state, rngS, folder, native, stones, textures, function()
+				return self.finished
+			end)
+		elseif el.shape == "Rock" then
 			StageSwarm.spawnRocks(el, count, parts, state, rngS, folder, native, stones, function()
 				return self.finished
 			end)
@@ -2626,7 +2744,13 @@ function VfxStage.play(preset: any, where: CFrame, opts: any?): Stage
 	-- count and rate (VfxBudget.layerAt). A layer's tier is its own ("tier" / "tierCount") or, where it says none,
 	-- the kit's rule (VfxBudget.auto: every effect is tiered). With no level, everything plays as it is written
 	local tiers = if o.detail ~= nil then VfxBudget.auto(preset.layers) else {}
-	for index, raw in preset.layers or {} do
+	local rawLayers = preset.layers or {}
+	local sortedIndices, cycleErr = StageHelpers.topoSortLayerIndices(rawLayers)
+	if cycleErr then
+		warn(`[VfxStage] {cycleErr}`)
+	end
+	for _, index in sortedIndices do
+		local raw = rawLayers[index]
 		local el = VfxBudget.layerAt(withMaterial(raw), o.detail, tiers[index])
 		if el == nil then
 			continue

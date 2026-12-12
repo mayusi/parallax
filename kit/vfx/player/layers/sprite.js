@@ -6,6 +6,8 @@ import { DEG, v3, hashName } from "../pov.js";
 // calibration multipliers (brightness curves measured against the Roblox booth; see kit/vfx/calibrate.py)
 export const CAL_DEFAULT = Object.freeze({ sprite: 0.4, beam: 0.7, light: 18 }); // rounds 3-9 (hand-set): the charge phase follows sprites, the hit follows beams, the base is the arena
 export const CAL = { ...CAL_DEFAULT };
+const spriteRules = { fieldAt: null, curl3: null };
+export function configureSpriteRules(rules) { Object.assign(spriteRules, rules); }
 
 // MEASURED CALIBRATION (LIMITATIONS_FIXES_V4 VFX-X / Phase 1 item 3): assets/effects/_calibrated.json rides in the bundle
 // (bundle.calibration: kit/vfx/calibrate.py fit - a least-squares fit of the Studio booth against this player under
@@ -184,12 +186,23 @@ export class SpriteLayer {
     this.mesh = new THREE.Mesh(geo, this.mat); this.mesh.frustumCulled = false; this.mesh.renderOrder = 10 + (el.zOffset || 0);
     player.scene.add(this.mesh);
     this.live = []; this.emitted = false; this.acc = 0; this.grid = grid; this.lastT = 0;
+    this.fieldElements = null;
+    if (typeof el.field === "string") {
+      const f = (b.fields || {})[el.field];
+      if (f && Array.isArray(f.elements) && f.elements.length > 0) this.fieldElements = f.elements;
+    } else if (el.field && typeof el.field === "object") {
+      if (Array.isArray(el.field.elements) && el.field.elements.length > 0) this.fieldElements = el.field.elements;
+      else if (typeof el.field.name === "string") {
+        const f = (b.fields || {})[el.field.name];
+        if (f && Array.isArray(f.elements) && f.elements.length > 0) this.fieldElements = f.elements;
+      }
+    }
     this.twin = el.twin ? Object.assign({}, el, el.twin, { name: el.name + "_twin", twin: null, count: el.twin.count != null ? el.twin.count : el.count, rate: el.twin.rate != null ? el.twin.rate : el.rate }) : null;
     if (this.twin) this.twinLayer = new SpriteLayer(player, Object.assign(this.twin, { zOffset: (el.zOffset || 0) + (el.twin.zOffset || 0) }));
   }
   spawn(n, t) {
     const el = this.el, p = this.p;
-    const frame = p.frameAt(el.point, el.aim, el.rotate);
+    const frame = p.layerFrameFor ? p.layerFrameFor(el) : p.frameAt(el.point, el.aim, el.rotate);
     for (let i = 0; i < n && this.live.length < this.max; i++) {
       const r = this.rng;
       let local = new THREE.Vector3(0, 0, 0);
@@ -255,12 +268,38 @@ export class SpriteLayer {
       const age = (t - q.born) * ts;
       if (age >= q.life) { this.live.splice(i, 1); continue; }
       if (dt > 0) {
-        q.vel.addScaledVector(acc, dt * ts);
+        const stepDt = dt * ts;
+        q.vel.addScaledVector(acc, stepDt);
+        if (this.fieldElements && spriteRules.fieldAt) {
+          const lu = Math.max(0, Math.min(1, (t - at) / Math.max(el.life || el["for"] || 1, 1e-3)));
+          const fCfg = typeof el.field === "object" ? el.field : {};
+          const base = p.worldPoint(fCfg.point || el.point || [0, 0, 0]);
+          const fv = spriteRules.fieldAt(this.fieldElements, (q.pos.x - base.x) / p.scale, (q.pos.y - base.y) / p.scale, (q.pos.z - base.z) / p.scale);
+          const gain = p.scale * numAt(fCfg.gain, lu, 1);
+          const follow = typeof fCfg.follow === "number" ? fCfg.follow : 6;
+          const fk = 1 - Math.exp(-follow * stepDt);
+          q.vel.x += (fv[0] * gain - q.vel.x) * fk;
+          q.vel.y += (fv[1] * gain - q.vel.y) * fk;
+          q.vel.z += (fv[2] * gain - q.vel.z) * fk;
+        }
+        if (el.curl && spriteRules.curl3) {
+          const cObj = typeof el.curl === "object" ? el.curl : { strength: el.curl };
+          const lu = Math.max(0, Math.min(1, age / Math.max(q.life, 1e-3)));
+          const str = numAt(cObj.strength == null ? 8 : cObj.strength, lu, 8);
+          const freq = typeof el.curlFreq === "number" && el.curlFreq > 0 ? el.curlFreq : (1 / Math.max(cObj.scale || 4, 1e-3));
+          const spd = cObj.speed == null ? 0.35 : cObj.speed;
+          const cVec = spriteRules.curl3(
+            q.pos.x * freq / p.scale + q.seed * 0.7,
+            q.pos.y * freq / p.scale + t * spd,
+            q.pos.z * freq / p.scale
+          );
+          q.vel.addScaledVector(cVec, str * p.scale * stepDt);
+        }
         if (wind) q.vel.sub(wind).multiplyScalar(dragK).add(wind); else q.vel.multiplyScalar(dragK); // wind: drag pulls toward the wind (Roblox WindAffectsDrag)
-        q.pos.addScaledVector(q.vel, dt * ts);
-        q.rot += q.rotSpeed * dt * ts;
+        q.pos.addScaledVector(q.vel, stepDt);
+        q.rot += q.rotSpeed * stepDt;
       }
-      if (q.locked) { const f = p.frameAt(el.point, el.aim, el.rotate); q.pos.copy(q.local).applyMatrix4(f); if (this.groundLift > 0) q.pos.y += this.groundLift * p.scale; }
+      if (q.locked) { const f = p.layerFrameFor ? p.layerFrameFor(el) : p.frameAt(el.point, el.aim, el.rotate); q.pos.copy(q.local).applyMatrix4(f); if (this.groundLift > 0) q.pos.y += this.groundLift * p.scale; }
       const u = age / q.life;
       const size = Math.max(0, numAt(el.size == null ? 1 : el.size, u, 1, ((q.seed * 7919.37) % 1) * 2 - 1)) * p.scale; // the envelope from the particle's own seed (no new random draw)
       const tr = numAt(el.transparency == null ? 0 : el.transparency, u, 0);

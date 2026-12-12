@@ -197,6 +197,41 @@ function ValidateSprite.check(
 				end
 			end
 		end
+		if el.field ~= nil then
+			if type(el.field) == "string" then
+				if not string.match(el.field, "^[a-z][a-z0-9_]*$") then
+					err(p .. ".field", "field name must be lowercase letters, digits, _")
+				end
+			elseif type(el.field) == "table" then
+				if el.field.elements ~= nil and (type(el.field.elements) ~= "table" or #el.field.elements == 0) then
+					err(p .. ".field.elements", "field.elements must be a non-empty list of force elements")
+				elseif el.field.elements == nil and (type(el.field.name) ~= "string" or el.field.name == "") then
+					err(p .. ".field", "field table needs name or elements")
+				end
+			else
+				err(p .. ".field", "field is a field name or { name?, elements?, gain?, follow? }")
+			end
+		end
+		if el.curl ~= nil then
+			if isNum(el.curl) then
+				num(0, 500)(p .. ".curl", el.curl)
+			elseif type(el.curl) == "table" then
+				if el.curl.strength ~= nil then
+					num(0, 500)(p .. ".curl.strength", el.curl.strength)
+				end
+				if el.curl.scale ~= nil then
+					num(0.05, 500)(p .. ".curl.scale", el.curl.scale)
+				end
+				if el.curl.speed ~= nil then
+					num(-100, 100)(p .. ".curl.speed", el.curl.speed)
+				end
+			else
+				err(p .. ".curl", "curl is a strength number or { strength?, scale?, speed? }")
+			end
+		end
+		if el.curlFreq ~= nil then
+			num(0.01, 100)(p .. ".curlFreq", el.curlFreq)
+		end
 		local twin = el.twin
 		local tCount, tRate, tLife = 0, 0, 1
 		if twin ~= nil and type(twin) ~= "table" then
@@ -349,11 +384,11 @@ function ValidateSprite.check(
 		end
 		ends = at
 	elseif kind == "trail" then
-		if el.target ~= nil and (type(el.target) ~= "string" or string.sub(el.target, 1, 1) ~= "@") then
-			err(
-				p .. ".target",
-				'target is "@<anchor>" (a part the caller passes: the trail rides it), or use from / to'
-			)
+		if el.target ~= nil then
+			local tPrefix = if type(el.target) == "string" then string.sub(el.target, 1, 1) else ""
+			if tPrefix ~= "@" and tPrefix ~= "#" then
+				err(p .. ".target", 'target is "@<anchor>" or "#<layer_name>" (the trail rides it), or use from / to')
+			end
 		end
 		if el.target == nil then
 			point(p .. ".from", el.from, true)

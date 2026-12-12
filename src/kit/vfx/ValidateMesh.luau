@@ -251,6 +251,44 @@ function ValidateMesh.check(
 		if el.fresnelFade ~= nil then
 			num(0, 1)(p .. ".fresnelFade", el.fresnelFade)
 		end
+		if el.erodeEdge ~= nil then
+			if type(el.erodeEdge) ~= "table" then
+				err(p .. ".erodeEdge", "erodeEdge is { progress, width?, color?, intensity?, scale? }")
+			else
+				local ee = el.erodeEdge
+				if ee.progress == nil then
+					err(p .. ".erodeEdge.progress", "erodeEdge requires progress (0..1 or keyframe curve)")
+				else
+					seq(p .. ".erodeEdge.progress", ee.progress, num(0, 1))
+				end
+				if ee.width ~= nil then
+					num(0.005, 0.5)(p .. ".erodeEdge.width", ee.width)
+				end
+				if ee.color ~= nil then
+					ctx.color(p .. ".erodeEdge.color", ee.color)
+				end
+				if ee.intensity ~= nil then
+					num(0, 20)(p .. ".erodeEdge.intensity", ee.intensity)
+				end
+				if ee.scale ~= nil then
+					num(0.1, 64)(p .. ".erodeEdge.scale", ee.scale)
+				end
+			end
+		end
+		if el.iridescence ~= nil then
+			if isNum(el.iridescence) then
+				num(0, 1)(p .. ".iridescence", el.iridescence)
+			elseif type(el.iridescence) == "table" then
+				if el.iridescence.strength ~= nil then
+					num(0, 1)(p .. ".iridescence.strength", el.iridescence.strength)
+				end
+				if el.iridescence.shift ~= nil then
+					num(0, 10)(p .. ".iridescence.shift", el.iridescence.shift)
+				end
+			else
+				err(p .. ".iridescence", "iridescence is 0..1 or { strength?, shift? }")
+			end
+		end
 		if el.distortion ~= nil then
 			ctx.checkDistortion(p, el.distortion)
 		end
@@ -416,21 +454,40 @@ function ValidateMesh.check(
 		if el.shape ~= nil and el.shape ~= "Ball" and el.shape ~= "Block" and el.shape ~= "Rock" then
 			err(p .. ".shape", "shape: Ball | Block | Rock (mesh particles: faceted stones that tumble)")
 		end
-		if el.shape == "Rock" then
-			if isNum(el.count) and el.count > 40 then
+		if el.shell ~= nil then
+			if type(el.shell) ~= "string" or el.shell == "" then
+				err(p .. ".shell", "shell must be a non-empty canonical shell name")
+			end
+			if el.texture ~= nil then
+				texture(p .. ".texture", el.texture)
+			end
+			if el.surface ~= nil then
+				num(0, 100)(p .. ".surface", el.surface)
+			end
+			if el.reflectance ~= nil then
+				num(0, 1)(p .. ".reflectance", el.reflectance)
+			end
+			if el.roughness ~= nil then
+				num(0, 1)(p .. ".roughness", el.roughness)
+			end
+		end
+		if el.shape == "Rock" or el.shell ~= nil then
+			if el.shape == "Rock" and isNum(el.count) and el.count > 40 then
 				err(
 					p .. ".count",
 					"a swarm of Rock is 40 at most (each stone is its own mesh, built in a quarter of a second)"
 				)
 			end
-			if el.trail ~= nil then
+			if el.shape == "Rock" and el.trail ~= nil then
 				err(
 					p .. ".trail",
 					"a swarm of Rock has no trail (the stone is swapped in for its block after the trail is made): drop trail, or Ball / Block"
 				)
 			end
 			if el.rock ~= nil then
-				if type(el.rock) ~= "table" then
+				if el.shape ~= "Rock" then
+					err(p .. ".rock", 'rock is read with "shape": "Rock" only')
+				elseif type(el.rock) ~= "table" then
 					err(p .. ".rock", 'rock is a block: "rock": { "cuts": 9, "jag": 0.5, "spike": 0, "flat": 1 }')
 				else
 					for key in el.rock do
@@ -465,7 +522,7 @@ function ValidateMesh.check(
 		elseif el.rock ~= nil or el.tumble ~= nil then
 			err(
 				p .. (if el.rock ~= nil then ".rock" else ".tumble"),
-				'rock and tumble are read with "shape": "Rock" only'
+				'rock and tumble are read with "shape": "Rock" only (or a canonical shell)'
 			)
 		end
 		for _, k in { "curl", "attract", "floor", "trail" } do
@@ -488,16 +545,20 @@ function ValidateMesh.check(
 			if type(el.field) ~= "table" then
 				err(
 					p .. ".field",
-					'field is a block: "field": { "name": "<a field of kit vfx field>", "follow": 6, "gain": 1 }'
+					'field is a block: "field": { "name": "<a field of kit vfx field>", "follow": 6, "gain": 1 } or { "elements": [...] }'
 				)
 			else
 				local f = el.field
 				for key in f do
-					if key ~= "name" and key ~= "follow" and key ~= "gain" then
-						err(`{p}.field.{tostring(key)}`, "a field block reads name, follow and gain")
+					if key ~= "name" and key ~= "follow" and key ~= "gain" and key ~= "elements" then
+						err(`{p}.field.{tostring(key)}`, "a field block reads name, follow and gain (or elements)")
 					end
 				end
-				if type(f.name) ~= "string" or not string.match(f.name, "^[a-z][a-z0-9_]*$") then
+				if f.elements ~= nil then
+					if type(f.elements) ~= "table" or #f.elements == 0 then
+						err(p .. ".field.elements", "field.elements must be a non-empty list of force elements")
+					end
+				elseif type(f.name) ~= "string" or not string.match(f.name, "^[a-z][a-z0-9_]*$") then
 					err(
 						p .. ".field.name",
 						"name is a field of lune run kit vfx field <name> (lowercase letters, digits, _)"

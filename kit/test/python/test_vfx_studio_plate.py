@@ -578,6 +578,92 @@ class TestShowcaseStudioWiring(unittest.TestCase):
         self.assertEqual(captured["studio_fps"], 30.0)
         self.assertEqual(captured["fps"], 24)  # legacy non-studio --fps untouched
 
+    def test_studio_dynamic_camera_path_sets_orbit_zero_unless_explicit(self):
+        with_path = {
+            "version": 3,
+            "name": "cam_path_fx",
+            "duration": 1.0,
+            "booth": {
+                "views": ["hero"],
+                "sky": "studio_dark",
+                "stage": "studio",
+                "viewDefs": {
+                    "hero": {
+                        "pos": [12, 6, 12],
+                        "look": [0, 3, 0],
+                        "path": [
+                            {"t": 0.0, "pos": [12, 6, 12], "look": [0, 3, 0]},
+                            {"t": 1.0, "pos": [18, 8, 16], "look": [0, 4, 0]},
+                        ],
+                    }
+                },
+            },
+            "layers": [{"id": "core", "kind": "mesh", "shape": "ring_band", "at": 0.1, "life": 0.7, "color": [0.2, 0.85, 0.98]}],
+        }
+        self.assertTrue(SC._has_hero_camera_path(with_path, "hero"))
+        self.assertFalse(SC._has_hero_camera_path({"booth": {"viewDefs": {"hero": {"pos": [10, 5, 10]}}}}, "hero"))
+
+        with tempfile.TemporaryDirectory(prefix="sc_campath_") as tmp:
+            effects_dir = os.path.join(tmp, "effects")
+            booth_dir = os.path.join(tmp, "booth")
+            out_dir = os.path.join(tmp, "out")
+            os.makedirs(effects_dir, exist_ok=True)
+            with open(os.path.join(effects_dir, "cam_path_fx.json"), "w", encoding="utf-8") as fh:
+                json.dump(with_path, fh)
+
+            dark_dir = os.path.join(booth_dir, "cam_path_fx_studio_dark_play")
+            for i in range(1, 13):
+                env = max(0.15, 1.0 - abs(i - 6) / 6.5)
+                r_main = int(round(18 + 48 * env))
+                _make_studio_frame(
+                    os.path.join(dark_dir, f"hero_{i:03d}.png"),
+                    bg=(10, 12, 18),
+                    blobs=[
+                        (320, 180, r_main, (25, int(175 * env + 40), int(215 * env + 30))),
+                        (320, 180, max(6, r_main // 3), (235, int(155 * env + 40), 35)),
+                    ],
+                )
+
+            fake_cg = {"status": "pass", "problems": [], "warnings": [], "metrics": {}, "summary": "pass"}
+            with (
+                mock.patch.object(SC.PG, "check_preset", return_value={"problems": [], "warnings": []}),
+                mock.patch.object(SC, "_run_lune_expand", side_effect=[(True, "ok"), (True, json.dumps(with_path))]),
+                mock.patch.object(SC, "_run_director_lint", return_value=(True, {"summary": "pass"})),
+                mock.patch.object(SC.CG, "evaluate", return_value=fake_cg),
+                mock.patch.object(SC.SP.shutil, "which", return_value=None),
+            ):
+                res_auto = SC.run_showcase(
+                    "cam_path_fx",
+                    out_dir=out_dir,
+                    skip_record=True,
+                    effects_dir=effects_dir,
+                    booth_dir=booth_dir,
+                    studio=True,
+                )
+            self.assertEqual(res_auto["status"], "pass", res_auto)
+            self.assertTrue(res_auto["camera_path_active"])
+            self.assertEqual(res_auto["orbit"], 0.0)
+
+            # Explicit --orbit override still honored even when camera path is defined
+            with (
+                mock.patch.object(SC.PG, "check_preset", return_value={"problems": [], "warnings": []}),
+                mock.patch.object(SC, "_run_lune_expand", side_effect=[(True, "ok"), (True, json.dumps(with_path))]),
+                mock.patch.object(SC, "_run_director_lint", return_value=(True, {"summary": "pass"})),
+                mock.patch.object(SC.CG, "evaluate", return_value=fake_cg),
+                mock.patch.object(SC.SP.shutil, "which", return_value=None),
+            ):
+                res_override = SC.run_showcase(
+                    "cam_path_fx",
+                    out_dir=out_dir,
+                    skip_record=True,
+                    effects_dir=effects_dir,
+                    booth_dir=booth_dir,
+                    studio=True,
+                    orbit=10.0,
+                )
+            self.assertEqual(res_override["status"], "pass", res_override)
+            self.assertEqual(res_override["orbit"], 10.0)
+
 
 if __name__ == "__main__":
     unittest.main()

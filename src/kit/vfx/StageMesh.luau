@@ -135,4 +135,113 @@ function StageMesh.applyMeshFade(
 	return math.clamp(baseTransp, 0, 1)
 end
 
+-- Returns true if the mesh layer requests v4.0 procedural burn-edge dissolve or thin-film iridescence.
+function StageMesh.hasV4Shading(el: any): boolean
+	return el.erodeEdge ~= nil or el.iridescence ~= nil
+end
+
+-- Evaluates v4.0 burn-edge dissolve parity for Roblox MeshPart (smooth frontier transparency + incandescent burn color).
+-- Returns (transparency, {r, g, b}, emissiveBoost). Zero-op when el.erodeEdge is nil.
+function StageMesh.evalErodeEdge(
+	el: any,
+	u: number,
+	baseTransp: number,
+	baseRgb: { number },
+	palette: any,
+	numAtFn: (any, number, number) -> number,
+	rgbRawFn: (any, any) -> (number, number, number)
+): (number, { number }, number)
+	local ee = el.erodeEdge
+	if type(ee) ~= "table" then
+		return math.clamp(baseTransp, 0, 1), baseRgb, 0
+	end
+	local prog = math.clamp(numAtFn(ee.progress, u, 0), 0, 1)
+	local width = math.clamp(if type(ee.width) == "number" then ee.width else 0.08, 0.01, 0.5)
+	local intensity = if type(ee.intensity) == "number" then math.max(ee.intensity, 0) else 2.6
+	local alpha = 1 - StageMesh.smoothstep(0, 1, prog)
+	local frontier = (math.sin(math.pi * prog) ^ 0.65) * math.clamp(width / 0.08, 0.5, 2.0)
+	local blend = math.clamp(frontier * 0.75, 0, 1)
+	local br, bg, bb = rgbRawFn(ee.color or { 255, 180, 60 }, palette)
+	local outRgb = {
+		baseRgb[1] + (br - baseRgb[1]) * blend,
+		baseRgb[2] + (bg - baseRgb[2]) * blend,
+		baseRgb[3] + (bb - baseRgb[3]) * blend,
+	}
+	local outTransp = math.clamp(1 - (1 - math.clamp(baseTransp, 0, 1)) * alpha, 0, 1)
+	return outTransp, outRgb, frontier * intensity
+end
+
+-- Evaluates v4.0 view-angle Fresnel cosine thin-film iridescence (matching browser fragment shader).
+-- Returns {r, g, b} in [0, 1]. Zero-op when el.iridescence is nil or strength <= 0.
+function StageMesh.evalIridescence(el: any, ndotv: number, baseRgb: { number }): { number }
+	local ir = el.iridescence
+	if ir == nil then
+		return baseRgb
+	end
+	local strength = if type(ir) == "number"
+		then math.clamp(ir, 0, 1)
+		elseif type(ir) == "table" and type(ir.strength) == "number" then math.clamp(ir.strength, 0, 1)
+		else 0.65
+	if strength <= 0 then
+		return baseRgb
+	end
+	local shift = if type(ir) == "table" and type(ir.shift) == "number" then ir.shift else 1.4
+	local fres = math.clamp(1 - math.abs(ndotv), 0, 1)
+	local phase = fres * 6.2831853 * shift
+	local irR = 0.5 + 0.5 * math.cos(phase)
+	local irG = 0.5 + 0.5 * math.cos(phase + 2.0943951)
+	local irB = 0.5 + 0.5 * math.cos(phase + 4.1887902)
+	local w = math.clamp(strength * (0.25 + 0.75 * (fres ^ 1.5)), 0, 1)
+	return {
+		baseRgb[1] + (irR - baseRgb[1]) * w,
+		baseRgb[2] + (irG - baseRgb[2]) * w,
+		baseRgb[3] + (irB - baseRgb[3]) * w,
+	}
+end
+
+-- Applies v4.0 erodeEdge & iridescence parity modulation on a Roblox BasePart/MeshPart.
+function StageMesh.applyV4Shading(
+	mp: BasePart,
+	el: any,
+	u: number,
+	cf: CFrame,
+	camPos: Vector3?,
+	baseTransp: number,
+	baseColor: Color3,
+	palette: any,
+	numAtFn: (any, number, number) -> number,
+	rgbRawFn: (any, any) -> (number, number, number)
+): (number, Color3)
+	if not StageMesh.hasV4Shading(el) then
+		return baseTransp, baseColor
+	end
+	local rgb = { baseColor.R, baseColor.G, baseColor.B }
+	local transp = baseTransp
+	local emissiveBoost = 0
+	if el.erodeEdge ~= nil then
+		transp, rgb, emissiveBoost = StageMesh.evalErodeEdge(el, u, transp, rgb, palette, numAtFn, rgbRawFn)
+	end
+	if el.iridescence ~= nil then
+		local ndotv = 0.5
+		if camPos ~= nil then
+			local toCam = camPos - cf.Position
+			if toCam.Magnitude > 1e-4 then
+				ndotv = StageMesh.shellViewDot(el.shape, cf, toCam.Unit)
+			end
+		end
+		rgb = StageMesh.evalIridescence(el, ndotv, rgb)
+	end
+	local finalColor = Color3.new(math.clamp(rgb[1], 0, 1), math.clamp(rgb[2], 0, 1), math.clamp(rgb[3], 0, 1))
+	if emissiveBoost > 0 and el.surface ~= nil then
+		local sa = mp:FindFirstChildOfClass("SurfaceAppearance")
+		if sa then
+			pcall(function()
+				local baseStrength = if type(el.surface) == "number" then el.surface else 5
+				(sa :: any).EmissiveStrength = baseStrength + emissiveBoost
+			end)
+		end
+	end
+	return transp, finalColor
+end
+
 return StageMesh

@@ -1,0 +1,17 @@
+{
+  "schema": 1,
+  "engine": "procedural",
+  "name": "void_portal_burn_fb",
+  "concept": "mirror_dimension",
+  "about": "4x4 OneShot burning ultraviolet-violet and incandescent 24k gold dimensional rift frontier",
+  "size": [
+    1024,
+    1024
+  ],
+  "grid": 4,
+  "frames": 16,
+  "tiling": false,
+  "tiling_axes": "none",
+  "mode": "OneShot",
+  "baker": "kit/vfx/v4_bakers.py"
+}

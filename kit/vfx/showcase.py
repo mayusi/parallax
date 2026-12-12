@@ -968,6 +968,25 @@ def _pick_studio_beats(
     }
 
 
+def _has_hero_camera_path(preset_doc: dict[str, Any] | None, view: str = "hero") -> bool:
+    """Return True when the preset authors a dynamic cinematic camera `path` for `view` (or `hero`)."""
+    if not isinstance(preset_doc, dict):
+        return False
+    booth = preset_doc.get("booth")
+    if not isinstance(booth, dict):
+        return False
+    vdefs = booth.get("viewDefs")
+    if not isinstance(vdefs, dict):
+        return False
+    for key in (view, "hero"):
+        vd = vdefs.get(key)
+        if isinstance(vd, dict):
+            path = vd.get("path")
+            if (isinstance(path, list) and len(path) >= 2) or (isinstance(path, dict) and bool(path)):
+                return True
+    return False
+
+
 def _studio_plate_copy(preset_name: str, preset_doc: dict[str, Any], n_frames: int, fps: float, orbit_deg: float) -> tuple[str, str, str]:
     """Format clean ArtStation title, metaphor-driven subtitle, and technical telemetry line for a studio plate."""
     raw_title = preset_doc.get("title") if isinstance(preset_doc, dict) else None
@@ -1120,10 +1139,17 @@ def run_showcase(
     if raw_booth:
         exp_booth = expanded_preset.setdefault("booth", {})
         if isinstance(exp_booth, dict):
-            for key in ("stage", "targetPos", "actorAnim", "animTimes", "targetAnim", "targetAnimTimes", "sky"):
+            for key in ("stage", "targetPos", "actorAnim", "animTimes", "targetAnim", "targetAnimTimes", "sky", "viewDefs"):
                 if key in raw_booth and key not in exp_booth:
                     exp_booth[key] = raw_booth[key]
-    for meta_key in ("meta", "title", "vfx_category", "category", "family"):
+            # Preserve authored camera paths inside booth.viewDefs[v].path if expand stripped them
+            if isinstance(raw_booth.get("viewDefs"), dict) and isinstance(exp_booth.get("viewDefs"), dict):
+                for vname, vdef in raw_booth["viewDefs"].items():
+                    if isinstance(vdef, dict) and "path" in vdef:
+                        exp_vdef = exp_booth["viewDefs"].setdefault(vname, {})
+                        if isinstance(exp_vdef, dict) and "path" not in exp_vdef:
+                            exp_vdef["path"] = vdef["path"]
+    for meta_key in ("meta", "title", "vfx_category", "category", "family", "tier"):
         if meta_key in preset_doc and meta_key not in expanded_preset:
             expanded_preset[meta_key] = preset_doc[meta_key]
 
@@ -1133,12 +1159,16 @@ def run_showcase(
 
     # Pro Studio Presentation Mode (--studio): pure-VFX dark + daylight studio captures, 30ms zero-stutter GIF, ArtStation plate & 8-beat motion strip
     if studio:
-        orbit_deg = 14.0 if orbit is None else float(orbit)
+        primary_view = "hero" if "hero" in views else views[0]
+        has_cam_path = _has_hero_camera_path(expanded_preset, primary_view)
+        if orbit is None:
+            orbit_deg = 0.0 if has_cam_path else 14.0
+        else:
+            orbit_deg = float(orbit)
         # Default Pro Studio cadence: 33 fps capture -> exact 30 ms (33.333 fps) GIF frame delay (zero centisecond stutter)
         studio_fps_eff = SP.STUDIO_GIF_FPS if studio_fps is None else max(1.0, float(studio_fps))
         rec_fps = max(1, int(round(studio_fps_eff)))
         gif_duration_ms = SP.STUDIO_GIF_FRAME_MS if studio_fps is None else None
-        primary_view = "hero" if "hero" in views else views[0]
         dark_run_name = f"{preset_name}_studio_dark_play"
         light_run_name = f"{preset_name}_studio_light_play"
         dark_frames_dir = os.path.join(booth_dir, dark_run_name)
@@ -1177,6 +1207,7 @@ def run_showcase(
                 "views": [primary_view],
                 "sky": "studio_dark",
                 "orbit": orbit_deg,
+                "camera_path_active": has_cam_path,
                 "fps": rec_fps,
                 "url": rec_dark.get("url"),
                 "error": rec_dark.get("error"),
@@ -1414,6 +1445,7 @@ def run_showcase(
             "preset": preset_name,
             "studio": True,
             "orbit": orbit_deg,
+            "camera_path_active": has_cam_path,
             "studio_fps": gif_res.get("fps"),
             "gif_duration_ms": gif_res.get("duration_ms"),
             "summary": f"showcase {preset_name} (studio): gates, plate & motion strip passed -> {target_out.replace(chr(92), '/')}",

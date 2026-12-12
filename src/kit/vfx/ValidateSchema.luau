@@ -113,6 +113,7 @@ ValidateSchema.IN_OUT = { Outward = true, Inward = true, InAndOut = true }
 ValidateSchema.FLIP_MODES = { Loop = true, OneShot = true, PingPong = true, Random = true }
 ValidateSchema.GRIDS = { ["2x2"] = 2, ["4x4"] = 4, ["8x8"] = 8 }
 ValidateSchema.DEBRIS_STYLES = { rock = true, yutapon = true, shard = true }
+ValidateSchema.PRESET_TIERS = { simple = true, complex = true }
 ValidateSchema.SCALE_TIERS = { micro = true, small = true, medium = true, large = true, colossal = true }
 ValidateSchema.ART_STYLES = {
 	realistic_pbr = true,
@@ -333,6 +334,13 @@ function ValidateSchema.newContext(name: string, preset: any, textures: any, iss
 			if v == "target" or points[v] ~= nil then
 				return
 			end
+			if string.sub(v, 1, 1) == "#" then
+				if string.match(v, "^#[%w_%.%-]+$") then
+					return
+				end
+				err(path, `"{v}": a layer socket is "#<layer_name>" (e.g. "#head" or "#dragon.seg1")`)
+				return
+			end
 			if string.sub(v, 1, 1) == "@" then
 				if string.match(v, "^@[%w_]+$") or string.match(v, "^@[%w_]+%^%-?[%d%.]+$") then
 					return
@@ -528,6 +536,11 @@ function ValidateSchema.checkHeader(ctx: any, preset: any): (boolean, string, nu
 					)
 				end
 			end
+		end
+	end
+	if preset.tier ~= nil then
+		if type(preset.tier) ~= "string" or not ValidateSchema.PRESET_TIERS[preset.tier] then
+			err("tier", 'tier must be "simple" | "complex"')
 		end
 	end
 	if preset.scale_tier ~= nil then

@@ -188,8 +188,12 @@ export class LightLayer { // type point | spot (a cone along the layer's +Y, aim
   update(t) {
     const el = this.el, p = this.p, at = el.at || 0, life = Math.max(el.life || 1, 1e-3), u = (t - at) / life, alive = t >= at && u <= 1;
     this.light.visible = alive; if (!alive) return 0;
-    const pos = p.worldPoint(el.point || [0, 0, 0]); this.light.position.copy(pos);
-    if (this.type !== "point") { const m = p.frameAt(el.point || [0, 0, 0], el.aim, el.rotate); const up = new THREE.Vector3(0, 1, 0).transformDirection(m); this.light.target.position.copy(pos).add(up.multiplyScalar(10)); this.light.target.updateMatrixWorld(); }
+    const hasParent = typeof el.parent === "string";
+    const frame = (hasParent || (typeof el.point === "string" && el.point.startsWith("#"))) && p.layerFrameFor
+      ? p.layerFrameFor(el)
+      : p.frameAt(el.point || [0, 0, 0], el.aim, el.rotate);
+    const pos = new THREE.Vector3().setFromMatrixPosition(frame); this.light.position.copy(pos);
+    if (this.type !== "point") { const up = new THREE.Vector3(0, 1, 0).transformDirection(frame); this.light.target.position.copy(pos).add(up.multiplyScalar(10)); this.light.target.updateMatrixWorld(); }
     this.light.distance = Math.min(numAt(el.range, u, 16) * p.scale, 60); this.light.intensity = numAt(el.brightness, u, 1) * CAL.light; this.light.color.copy(colorAt(el.color, u, p.palette));
     return 0;
   }
@@ -313,6 +317,12 @@ export class TrailLayer {
   }
   ends() {
     const el = this.el, p = this.p;
+    if (typeof el.target === "string" && el.target.startsWith("#")) {
+      const sf = p.socketFrame ? p.socketFrame(el.target) : null;
+      if (!sf) return null;
+      const span = el.span || [[0, -1, 0], [0, 1, 0]];
+      return [v3(span[0]).multiplyScalar(p.scale).applyMatrix4(sf), v3(span[1]).multiplyScalar(p.scale).applyMatrix4(sf)];
+    }
     if (typeof el.target === "string" && el.target.startsWith("@")) {
       const span = el.span || [[0, -1, 0], [0, 1, 0]];
       const useStageBlade = !!(p.stageKatanaBlade && p.actor && p.actor.group && p.actor.group.userData && p.actor.group.userData.hidden);
@@ -324,7 +334,7 @@ export class TrailLayer {
   update(t, dt, frozen) {
     const el = this.el, p = this.p, at = el.at || 0, life = Math.max(el.life || 1, 1e-3), u = (t - at) / life, alive = t >= at && u <= 1;
     const lifetime = el.lifetime || 0.5;
-    if (alive && !frozen && dt > 0) { const [a, b] = this.ends(); this.hist.push({ t, a, b }); if (this.hist.length > this.maxSamples) this.hist.shift(); }
+    if (alive && !frozen && dt > 0) { const ends = this.ends(); if (ends) { this.hist.push({ t, a: ends[0], b: ends[1] }); if (this.hist.length > this.maxSamples) this.hist.shift(); } }
     this.hist = this.hist.filter((h) => t - h.t <= lifetime);
     const n = this.hist.length;
     this.mesh.visible = n >= 2;
@@ -373,7 +383,10 @@ export function curl3(x, y, z) {
 
 export class SwarmLayerBase {
   constructor(player, el) {
-    this.p = player; this.el = el; const n = this.n = Math.max(1, Math.min(el.shape === "Rock" ? 40 : 150, el.count || 40));
+    this.p = player; this.el = el;
+    const hasShell = typeof el.shell === "string" && el.shell.length > 0;
+    const maxCap = el.shape === "Rock" ? 40 : (hasShell ? 120 : 150);
+    const n = this.n = Math.max(1, Math.min(maxCap, el.count || 40));
     const r = mulberry((el.seed || 1) * 7919 + hashName(el.name));
     const lt = el.lifetime == null ? [1, 1] : (typeof el.lifetime === "number" ? [el.lifetime, el.lifetime] : el.lifetime);
     const sp = el.speed == null ? [4, 8] : (typeof el.speed === "number" ? [el.speed, el.speed] : el.speed);
@@ -384,21 +397,55 @@ export class SwarmLayerBase {
         vel0: dir.clone().multiplyScalar((sp[0] + (sp[1] - sp[0]) * r()) * player.scale), seed: r() * 100, pos: null, vel: null, hist: [] });
     }
     const SHAPES = worldRules.SHAPES || BASE_SHAPES;
+    // "shell": canonical 3D sculpted shell instanced mesh (normalized longest side to 1, smooth normals, full 3D tumble)
+    const shellEntry = hasShell && player.bundle && player.bundle.shells ? player.bundle.shells[el.shell] : null;
+    const shellGeo = shellEntry && worldRules.parseShellObj ? worldRules.parseShellObj(shellEntry) : null;
     // "shape": "Rock" - MESH PARTICLES: every particle a faceted stone that tumbles (VfxStage: the same; there each
     // particle is its own stone of EIGHT, cycled; here the same eight, each drawn as instances of itself)
-    const rocky = el.shape === "Rock", rk = (rocky && el.rock && typeof el.rock === "object") ? el.rock : {};
+    const rocky = !shellGeo && el.shape === "Rock", rk = (rocky && el.rock && typeof el.rock === "object") ? el.rock : {};
     let geo = el.shape === "Block" ? new THREE.BoxGeometry(1, 1, 1) : new THREE.SphereGeometry(0.5, 10, 8);
     const stone = (k) => { const g = SHAPES.rock({ seed: 500 + k + (el.seed || 0) * 37, cuts: rk.cuts, jag: rk.jag, spike: rk.spike, flat: rk.flat }); g.computeBoundingBox(); // (VfxStage: seed 500 + (i - 1) % 8 + ...)
       const bb = g.boundingBox, side = Math.max(bb.max.x - bb.min.x, bb.max.y - bb.min.y, bb.max.z - bb.min.z, 1e-3); // `size` is the stone's LONGEST side
       g.translate(-(bb.max.x + bb.min.x) / 2, -(bb.max.y + bb.min.y) / 2, -(bb.max.z + bb.min.z) / 2); g.scale(1 / side, 1 / side, 1 / side); return g; };
-    if (rocky) { geo = stone(0);
-      const tum = Array.isArray(el.tumble) ? el.tumble : [2, 6]; // (drawn after every other number, so a swarm of balls keeps the numbers it had)
-      for (const q of this.q) { const u = r() * 2 - 1, th = r() * Math.PI * 2, s = Math.sqrt(1 - u * u); q.axis = new THREE.Vector3(s * Math.cos(th), u, s * Math.sin(th)); q.rate = tum[0] + (tum[1] - tum[0]) * r(); } }
-    const neon = (el.material || (rocky ? "Slate" : "Neon")) === "Neon"; // (a stone is stone unless said: VfxStage the same)
-    this.mat = neon ? new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending })
-      : el.reflectance > 0 // mirror beads (liquid metal): the meshes' metal on the booth sky; the engine sets Part.Reflectance
-      ? new THREE.MeshStandardMaterial({ transparent: true, flatShading: rocky, metalness: Math.min(1, el.reflectance), roughness: el.roughness == null ? 0.12 : el.roughness, envMap: player.envMap() })
-      : new THREE.MeshLambertMaterial({ transparent: true, flatShading: rocky }); // (a stone's facets show: the debris layer's stones the same)
+    if (shellGeo) {
+      shellGeo.computeBoundingBox();
+      const bb = shellGeo.boundingBox, side = Math.max(bb.max.x - bb.min.x, bb.max.y - bb.min.y, bb.max.z - bb.min.z, 1e-3);
+      shellGeo.translate(-(bb.max.x + bb.min.x) / 2, -(bb.max.y + bb.min.y) / 2, -(bb.max.z + bb.min.z) / 2);
+      shellGeo.scale(1 / side, 1 / side, 1 / side);
+      if (el.smooth !== false && worldRules.smoothShellNormals) worldRules.smoothShellNormals(shellGeo);
+      geo = shellGeo;
+    } else if (rocky) {
+      geo = stone(0);
+    }
+    if (rocky || shellGeo || el.tumble != null) {
+      const tum = Array.isArray(el.tumble) ? el.tumble : (typeof el.tumble === "number" ? [el.tumble, el.tumble] : [2, 6]);
+      for (const q of this.q) {
+        const u = r() * 2 - 1, th = r() * Math.PI * 2, s = Math.sqrt(1 - u * u);
+        q.axis = new THREE.Vector3(s * Math.cos(th), u, s * Math.sin(th));
+        q.rate = tum[0] + (tum[1] - tum[0]) * r();
+        if (shellGeo) q.rot0 = new THREE.Quaternion().setFromAxisAngle(q.axis, r() * TAU);
+      }
+    }
+    const matName = el.material || (rocky ? "Slate" : (shellGeo ? "SmoothPlastic" : "Neon"));
+    const neon = matName === "Neon";
+    const shellTex = shellGeo && el.texture ? texture(player.bundle, el.texture) : null;
+    if (shellGeo) {
+      const flatS = el.smooth === false;
+      const isGlass = matName === "Glass", isMetal = matName === "Metal";
+      this.mat = neon
+        ? new THREE.MeshBasicMaterial({ map: shellTex, transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: player.strictParity ? THREE.NormalBlending : THREE.AdditiveBlending })
+        : new THREE.MeshStandardMaterial({
+          map: shellTex, transparent: true, depthWrite: !isGlass, side: THREE.DoubleSide, flatShading: flatS,
+          metalness: isMetal ? Math.min(0.88, el.reflectance > 0 ? el.reflectance : 0.82) : (el.reflectance > 0 ? Math.min(0.85, el.reflectance) : (isGlass ? 0.1 : 0.08)),
+          roughness: el.roughness == null ? (isGlass ? 0.08 : (isMetal ? 0.22 : 0.44)) : el.roughness,
+          envMap: player.envMap(), envMapIntensity: isMetal ? 1.35 : (isGlass ? 1.15 : 0.85),
+        });
+    } else {
+      this.mat = neon ? new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending })
+        : el.reflectance > 0 // mirror beads (liquid metal): the meshes' metal on the booth sky; the engine sets Part.Reflectance
+        ? new THREE.MeshStandardMaterial({ transparent: true, flatShading: rocky, metalness: Math.min(1, el.reflectance), roughness: el.roughness == null ? 0.12 : el.roughness, envMap: player.envMap() })
+        : new THREE.MeshLambertMaterial({ transparent: true, flatShading: rocky }); // (a stone's facets show: the debris layer's stones the same)
+    }
     this.mesh = new THREE.InstancedMesh(geo, this.mat, n); this.mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage); this.mesh.frustumCulled = false;
     this.mesh.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(n * 3), 3); player.scene.add(this.mesh);
     // the meshes a particle is drawn by: one for a swarm of balls or blocks; EIGHT for stones (particle i is stone i % 8, as
@@ -425,8 +472,16 @@ export class SwarmLayerBase {
     if (el.cloud && typeof el.cloud === "object" && typeof el.cloud.name === "string") { const c = (player.bundle.points || {})[el.cloud.name];
       if (c && Array.isArray(c.points) && c.points.length > 0) this.cloud = c.points; else console.warn(`swarm layer "${el.name}": no cloud "${el.cloud.name}" in this bundle (kit vfx points, then kit vfx play again)`); }
     this.field = null;
-    if (el.field && typeof el.field === "object" && typeof el.field.name === "string") { const f = (player.bundle.fields || {})[el.field.name];
-      if (f && Array.isArray(f.elements) && f.elements.length > 0) this.field = f.elements; else console.warn(`swarm layer "${el.name}": no field "${el.field.name}" in this bundle (kit vfx field, then kit vfx play again)`); }
+    if (typeof el.field === "string") {
+      const f = (player.bundle.fields || {})[el.field];
+      if (f && Array.isArray(f.elements) && f.elements.length > 0) this.field = f.elements;
+    } else if (el.field && typeof el.field === "object") {
+      if (Array.isArray(el.field.elements) && el.field.elements.length > 0) this.field = el.field.elements;
+      else if (typeof el.field.name === "string") {
+        const f = (player.bundle.fields || {})[el.field.name];
+        if (f && Array.isArray(f.elements) && f.elements.length > 0) this.field = f.elements; else console.warn(`swarm layer "${el.name}": no field "${el.field.name}" in this bundle (kit vfx field, then kit vfx play again)`);
+      }
+    }
   }
   update(t) {
     const el = this.el, p = this.p, dt = this.last == null ? 0 : Math.max(0, Math.min(t - this.last, 1 / 15)); this.last = t;
@@ -460,7 +515,11 @@ export class SwarmLayerBase {
               sb.live.push({ pos: pos.clone(), vel: new THREE.Vector3(Math.sin(ph) * Math.cos(th), Math.cos(ph), Math.sin(ph) * Math.sin(th)).multiplyScalar(spd), born: t, life: life * (0.7 + 0.3 * sb.rng()) }); } } } } }
       const u = age / q.life, size = Math.max(numAt(el.size == null ? 0.3 : el.size, u, 0.3) * p.scale, 0.05), c = colorAt(el.color, u, p.palette);
       opacity = Math.max(opacity, 1 - numAt(el.transparency, u, 0));
-      if (q.axis) m.compose(pos, new THREE.Quaternion().setFromAxisAngle(q.axis, q.rate * age), new THREE.Vector3(size, size, size)); else { m.makeScale(size, size, size); m.setPosition(pos); }
+      if (q.axis) {
+        const quat = new THREE.Quaternion().setFromAxisAngle(q.axis, q.rate * age);
+        if (q.rot0) quat.multiply(q.rot0);
+        m.compose(pos, quat, new THREE.Vector3(size, size, size));
+      } else { m.makeScale(size, size, size); m.setPosition(pos); }
       const im = this.meshes[i % this.meshes.length]; im.setMatrixAt(i, m); im.setColorAt(i, c);
       if (this.trails) { q.hist.push(pos.clone()); const keep = Math.max(2, Math.round((el.trail.lifetime || 0.25) * 60)); if (q.hist.length > keep) q.hist.shift(); }
       alive++;

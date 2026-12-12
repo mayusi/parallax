@@ -62,6 +62,9 @@ CANONICAL_SHELL_NAMES: tuple[str, ...] = (
     "clockwork_butterfly_wing",
     "basalt_hex_pillars",
     "mycelium_canopy_cluster",
+    "leviathan_dragon_head",
+    "leviathan_spine_seg",
+    "chain_link_spiked",
 )
 
 

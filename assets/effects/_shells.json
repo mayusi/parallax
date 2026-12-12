@@ -955,6 +955,60 @@
       "obj": "build/shells/mycelium_canopy_cluster.obj",
       "glb": "build/shells/mycelium_canopy_cluster.glb",
       "fbx": "build/shells/mycelium_canopy_cluster.fbx"
+    },
+    "leviathan_dragon_head": {
+      "name": "leviathan_dragon_head",
+      "file": "build/shells/leviathan_dragon_head.obj",
+      "assetId": "",
+      "tris": 4464,
+      "verts": 1391,
+      "native": [
+        1.6109,
+        1.9062,
+        2.8064
+      ],
+      "uvScrollAxis": "none",
+      "doubleSided": true,
+      "pivot": "center",
+      "obj": "build/shells/leviathan_dragon_head.obj",
+      "glb": "build/shells/leviathan_dragon_head.glb",
+      "fbx": "build/shells/leviathan_dragon_head.fbx"
+    },
+    "leviathan_spine_seg": {
+      "name": "leviathan_spine_seg",
+      "file": "build/shells/leviathan_spine_seg.obj",
+      "assetId": "",
+      "tris": 2240,
+      "verts": 667,
+      "native": [
+        2.16,
+        1.2877,
+        1.98
+      ],
+      "uvScrollAxis": "v",
+      "doubleSided": true,
+      "pivot": "center",
+      "obj": "build/shells/leviathan_spine_seg.obj",
+      "glb": "build/shells/leviathan_spine_seg.glb",
+      "fbx": "build/shells/leviathan_spine_seg.fbx"
+    },
+    "chain_link_spiked": {
+      "name": "chain_link_spiked",
+      "file": "build/shells/chain_link_spiked.obj",
+      "assetId": "",
+      "tris": 1904,
+      "verts": 612,
+      "native": [
+        1.8,
+        0.78,
+        2.0539
+      ],
+      "uvScrollAxis": "none",
+      "doubleSided": true,
+      "pivot": "center",
+      "obj": "build/shells/chain_link_spiked.obj",
+      "glb": "build/shells/chain_link_spiked.glb",
+      "fbx": "build/shells/chain_link_spiked.fbx"
     }
   }
 }

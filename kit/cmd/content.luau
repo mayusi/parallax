@@ -2079,8 +2079,18 @@ local function isSimpleTier(preset: any): boolean
 end
 Content.isSimpleTier = isSimpleTier
 
+-- Original v4.0 studio presets (`tier == "complex"` with an authored `meta.uniqueness_brief`) have no external
+-- reference video clip; they bypass the clip-breakdown `sceneGate` while still enforcing VfxValidate & parityGate.
+local function isOriginalComplexTier(preset: any): boolean
+	return type(preset) == "table"
+		and type(preset.tier) == "string"
+		and string.lower(preset.tier) == "complex"
+		and type(preset.meta) == "table"
+		and type(preset.meta.uniqueness_brief) == "table"
+end
+
 local function sceneGate(dir: string, name: string, preset: any, grandfathered: { [string]: boolean }): { string }
-	if isSimpleTier(preset) then
+	if isSimpleTier(preset) or isOriginalComplexTier(preset) then
 		return {}
 	end
 	local scene = preset.scene
@@ -2415,7 +2425,7 @@ local function parityGate(dir: string, name: string, raw: any): { string }
 	if type(raw) ~= "table" then
 		return {}
 	end
-	local simple = isSimpleTier(raw)
+	local simple = isSimpleTier(raw) or isOriginalComplexTier(raw)
 	if not simple and (type(raw.scene) ~= "table" or type(raw.scene.set) ~= "string" or raw.scene.set == "") then
 		return {}
 	end
@@ -2560,7 +2570,7 @@ function Content.vfxPresetsStep(presetDir: string?): Run.Step
 					for _, problem in stagesGate(dir, name, preset, legacyFrozen) do
 						table.insert(errors, `{name}: stages: {problem}`)
 					end
-				elseif isSimpleTier(preset) then
+				elseif isSimpleTier(preset) or isOriginalComplexTier(preset) then
 					for _, problem in parityGate(dir, name, preset) do
 						table.insert(errors, `{name}: parity: {problem}`)
 					end

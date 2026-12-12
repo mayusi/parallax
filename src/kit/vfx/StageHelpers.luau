@@ -450,7 +450,14 @@ function StageHelpers.makeRaycastFn(o: any, root: Instance, extraIgnore: { Insta
 	end
 end
 
-function StageHelpers.makePointResolvers(preset: any, o: any, anchors: any, scale: number, getWhere: () -> CFrame)
+function StageHelpers.makePointResolvers(
+	preset: any,
+	o: any,
+	anchors: any,
+	scale: number,
+	getWhere: () -> CFrame,
+	layerFrames: { [string]: CFrame }?
+)
 	local function localPoint(v: any): Vector3
 		if type(v) == "table" then
 			return Vector3.new(v[1], v[2], v[3]) * scale
@@ -467,18 +474,27 @@ function StageHelpers.makePointResolvers(preset: any, o: any, anchors: any, scal
 
 	local function worldPoint(v: any): Vector3
 		local where = getWhere()
-		if type(v) == "string" and string.sub(v, 1, 1) == "@" then
-			local name, along = string.match(v, "^@([%w_]+)%^(%-?[%d%.]+)$")
-			local a = anchors[name or string.sub(v, 2)]
-			local dist = if along then tonumber(along) or 0 else 0
-			if a and a:IsA("Attachment") then
-				local cf = (a :: Attachment).WorldCFrame
-				return cf.Position + cf.UpVector * dist * scale
-			elseif a and a:IsA("BasePart") then
-				local cf = (a :: BasePart).CFrame
-				return cf.Position + cf.UpVector * dist * scale
+		if type(v) == "string" then
+			local prefix = string.sub(v, 1, 1)
+			if prefix == "#" then
+				local lf = layerFrames and layerFrames[string.sub(v, 2)]
+				if lf ~= nil then
+					return lf.Position
+				end
+				return where.Position
+			elseif prefix == "@" then
+				local name, along = string.match(v, "^@([%w_]+)%^(%-?[%d%.]+)$")
+				local a = anchors[name or string.sub(v, 2)]
+				local dist = if along then tonumber(along) or 0 else 0
+				if a and a:IsA("Attachment") then
+					local cf = (a :: Attachment).WorldCFrame
+					return cf.Position + cf.UpVector * dist * scale
+				elseif a and a:IsA("BasePart") then
+					local cf = (a :: BasePart).CFrame
+					return cf.Position + cf.UpVector * dist * scale
+				end
+				return where.Position
 			end
-			return where.Position
 		end
 		return where:PointToWorldSpace(localPoint(v or { 0, 0, 0 }))
 	end
@@ -509,6 +525,99 @@ function StageHelpers.makePointResolvers(preset: any, o: any, anchors: any, scal
 	end
 
 	return localPoint, worldPoint, frameAt
+end
+
+-- Collects all referenced parent/socket layer names for a single layer (el.parent and #<layer_name> sockets).
+function StageHelpers.layerDependencies(el: any): { string }
+	local deps: { string } = {}
+	local seen: { [string]: boolean } = {}
+	local function addDep(name: any)
+		if type(name) == "string" and name ~= "" and not seen[name] then
+			seen[name] = true
+			table.insert(deps, name)
+		end
+	end
+	if type(el) ~= "table" then
+		return deps
+	end
+	if type(el.parent) == "string" and el.parent ~= "" then
+		addDep(el.parent)
+	end
+	for _, k in { "point", "aim", "from", "to", "target" } do
+		local v = el[k]
+		if type(v) == "string" and string.sub(v, 1, 1) == "#" then
+			addDep(string.sub(v, 2))
+		end
+	end
+	return deps
+end
+
+-- Stable Kahn topological sort so every parent/socketed mesh updates BEFORE children referencing it.
+-- Preserves original preset order when there are no parent/#socket dependencies.
+-- Returns (sortedIndices, cycleErrorMessage?).
+function StageHelpers.topoSortLayerIndices(layers: { any }): ({ number }, string?)
+	local n = #layers
+	local nameToIdx: { [string]: number } = {}
+	for i, el in layers do
+		if type(el) == "table" and type(el.name) == "string" and el.name ~= "" and nameToIdx[el.name] == nil then
+			nameToIdx[el.name] = i
+		end
+	end
+	local indeg: { number } = table.create(n, 0)
+	local children: { { number } } = table.create(n)
+	for i = 1, n do
+		children[i] = {}
+	end
+	for i, el in layers do
+		for _, depName in StageHelpers.layerDependencies(el) do
+			local pIdx = nameToIdx[depName]
+			if pIdx ~= nil then
+				if pIdx == i then
+					local out = {}
+					for k = 1, n do
+						out[k] = k
+					end
+					return out, `circular parent/socket dependency: "{depName}" references itself`
+				end
+				table.insert(children[pIdx], i)
+				indeg[i] += 1
+			end
+		end
+	end
+	local ready: { number } = {}
+	for i = 1, n do
+		if indeg[i] == 0 then
+			table.insert(ready, i)
+		end
+	end
+	local sorted: { number } = {}
+	while #ready > 0 do
+		table.sort(ready)
+		local cur = table.remove(ready, 1) :: number
+		table.insert(sorted, cur)
+		for _, ch in children[cur] do
+			indeg[ch] -= 1
+			if indeg[ch] == 0 then
+				table.insert(ready, ch)
+			end
+		end
+	end
+	if #sorted < n then
+		local inSorted: { [number]: boolean } = {}
+		for _, idx in sorted do
+			inSorted[idx] = true
+		end
+		local cycleNames: { string } = {}
+		for i = 1, n do
+			if not inSorted[i] then
+				table.insert(sorted, i)
+				local el = layers[i]
+				table.insert(cycleNames, if type(el) == "table" and type(el.name) == "string" then el.name else `#{i}`)
+			end
+		end
+		return sorted, `circular parent/socket dependency involving: {table.concat(cycleNames, " -> ")}`
+	end
+	return sorted, nil
 end
 
 function StageHelpers.makeMuteChecker(muteList: any): (any) -> boolean

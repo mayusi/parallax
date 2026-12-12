@@ -1069,23 +1069,43 @@ def _is_keyframed_track(val: Any) -> bool:
 
 
 def _preset_animation_signals(preset: dict[str, Any] | None) -> dict[str, bool]:
-    """Inspect a preset structurally for non-linear easing, seq vertex deformation, and animated rotate/orbit."""
+    """Inspect a preset structurally for v3.3/v4.0 animation & complex hierarchy craft signals."""
     layers = [l for l in ((preset or {}).get("layers") or []) if isinstance(l, dict)]
     has_eased_curve = False
     has_seq_deform = False
     has_animated_rotate = False
+    has_parent_hierarchy = False
+    has_spline_or_chain = False
+    has_erode_edge = False
+    has_swarm_shell = False
 
     curve_keys = (
         "scale", "move", "rotate", "transparency", "size", "color", "width",
         "curve", "brightness", "fromMove", "toMove", "glow", "opacity", "speed",
     )
     for l in layers:
+        lname = str(l.get("name") or "")
         kind = str(l.get("kind") or "")
         if kind == "mesh" and str(l.get("shape") or "").strip().lower() == "seq":
             has_seq_deform = True
         if isinstance(l.get("orbit"), dict):
             has_animated_rotate = True
             has_eased_curve = True
+        if isinstance(l.get("spline"), dict) or isinstance(l.get("chain"), dict) or re.search(r"\.seg\d+$", lname):
+            has_spline_or_chain = True
+            has_animated_rotate = True
+        if isinstance(l.get("parent"), str) and l["parent"].strip():
+            has_parent_hierarchy = True
+        else:
+            for sk in ("point", "target", "from", "to"):
+                sv = l.get(sk)
+                if isinstance(sv, str) and sv.startswith("#") and len(sv) > 1:
+                    has_parent_hierarchy = True
+                    break
+        if isinstance(l.get("erodeEdge"), dict):
+            has_erode_edge = True
+        if kind == "swarm" and isinstance(l.get("shell"), str) and l["shell"].strip():
+            has_swarm_shell = True
         if kind == "mesh" and _is_keyframed_track(l.get("rotate")):
             has_animated_rotate = True
         ease_prop = l.get("ease")
@@ -1100,6 +1120,10 @@ def _preset_animation_signals(preset: dict[str, Any] | None) -> dict[str, bool]:
         "has_eased_curve": has_eased_curve,
         "has_seq_deform": has_seq_deform,
         "has_animated_rotate": has_animated_rotate,
+        "has_parent_hierarchy": has_parent_hierarchy,
+        "has_spline_or_chain": has_spline_or_chain,
+        "has_erode_edge": has_erode_edge,
+        "has_swarm_shell": has_swarm_shell,
     }
 
 
@@ -1136,7 +1160,14 @@ def check_animation_dynamics(
     onset_snap_energy = float(max(deltas[:onset_n])) if deltas else 0.0
 
     warnings: list[str] = []
-    has_living_tech = signals["has_eased_curve"] or signals["has_seq_deform"] or signals["has_animated_rotate"]
+    has_living_tech = (
+        signals["has_eased_curve"]
+        or signals["has_seq_deform"]
+        or signals["has_animated_rotate"]
+        or signals["has_parent_hierarchy"]
+        or signals["has_spline_or_chain"]
+        or signals["has_swarm_shell"]
+    )
     if len(deltas) >= 4 and velocity_contrast_ratio < ANIM_DYNAMICS_MIN_CONTRAST and not has_living_tech:
         warnings.append(
             f"flat linear-statue motion (velocity_contrast_ratio={velocity_contrast_ratio:.2f} < {ANIM_DYNAMICS_MIN_CONTRAST:.2f}) "
@@ -1255,6 +1286,10 @@ def evaluate(
         "velocity_contrast_ratio": info_dyn.get("velocity_contrast_ratio"),
         "peak_motion_delta": info_dyn.get("peak_motion_delta"),
         "onset_snap_energy": info_dyn.get("onset_snap_energy"),
+        "has_parent_hierarchy": info_dyn.get("has_parent_hierarchy"),
+        "has_spline_or_chain": info_dyn.get("has_spline_or_chain"),
+        "has_erode_edge": info_dyn.get("has_erode_edge"),
+        "has_swarm_shell": info_dyn.get("has_swarm_shell"),
     }
     res = {
         "schema": 1,

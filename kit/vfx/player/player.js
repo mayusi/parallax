@@ -12,14 +12,14 @@ import {
   erodeMesh, stepSeqMesh, deformMesh, sweepArcMesh,
 } from "./pov.js";
 import {
-  CAL, applyCalibration, loadTex, texturesSettled, withMaterial, texture, SpriteLayer,
+  CAL, applyCalibration, loadTex, texturesSettled, withMaterial, texture, SpriteLayer, configureSpriteRules,
 } from "./layers/sprite.js";
 import {
   ScreenLayer, ImpactLayer, ShakeLayer, SoundLayer, HighlightLayer, GlowLayer,
 } from "./layers/impact.js";
 import {
   configureWorldRules, BeamLayer, DecalLayer, LightLayer, DebrisLayerBase, TrailLayer,
-  SwarmLayerBase, LensLayer, CraterLayerBase, WorldLayer, hideLayer, buildStageSilhouettes, updateStageSilhouettes,
+  SwarmLayerBase, LensLayer, CraterLayerBase, WorldLayer, hideLayer, buildStageSilhouettes, updateStageSilhouettes, curl3,
 } from "./layers/world.js";
 import {
   configurePostRules, setupPostFor, frameDataFor, noFrameObjectsFor, envMapFor, subjectMaskFor,
@@ -580,9 +580,17 @@ class MeshLayer {
     const glassFresnel = mat === "Glass";
     const cardGrazingFade = shape === "cards" && typeof el.edgeFade === "number" && el.edgeFade > 0;
     const suppressTexAlpha = !!(player.strictParity && el.texture != null && el.surface == null);
+    const hasErodeEdge = !!(el.erodeEdge && typeof el.erodeEdge === "object");
+    const ee = hasErodeEdge ? el.erodeEdge : null;
+    const iridVal = el.iridescence;
+    const iridStrength = typeof iridVal === "number" ? Math.max(0, Math.min(1, iridVal))
+      : (iridVal && typeof iridVal === "object" ? Math.max(0, Math.min(1, iridVal.strength == null ? 0.65 : iridVal.strength)) : 0);
+    const iridShift = iridVal && typeof iridVal === "object" && typeof iridVal.shift === "number" ? iridVal.shift : 1.4;
+    const hasIrid = iridStrength > 1e-4;
+    this.hasErodeEdge = hasErodeEdge;
     this.shUniforms = null;
-    if (forceFieldFresnel || glassFresnel || cardGrazingFade || suppressTexAlpha || hasGradFade) {
-      const needFres = forceFieldFresnel || glassFresnel || cardGrazingFade || fresnelFade > 0;
+    if (forceFieldFresnel || glassFresnel || cardGrazingFade || suppressTexAlpha || hasGradFade || hasErodeEdge || hasIrid) {
+      const needFres = forceFieldFresnel || glassFresnel || cardGrazingFade || fresnelFade > 0 || hasIrid;
       const needGradUv = tipFade > 0 || rootFade > 0;
       const fadeYMin = bb ? bb.min.y : 0;
       const fadeYRange = bb ? Math.max(0, bb.max.y - bb.min.y) : 0;
@@ -594,8 +602,15 @@ class MeshLayer {
         uFresFade: { value: fresnelFade },
         uFadeYMin: { value: fadeYMin },
         uFadeYRange: { value: fadeYRange },
+        uErodeProg: { value: 0.0 },
+        uErodeWidth: { value: ee && typeof ee.width === "number" ? Math.max(0.01, ee.width) : 0.08 },
+        uErodeScale: { value: ee && typeof ee.scale === "number" ? Math.max(0.2, ee.scale) : 3.2 },
+        uErodeInt: { value: ee && typeof ee.intensity === "number" ? Math.max(0, ee.intensity) : 2.6 },
+        uErodeCol: { value: colorAt((ee && ee.color) || [255, 180, 60], 0, player.palette) },
+        uIridStr: { value: iridStrength },
+        uIridShift: { value: iridShift },
       };
-      this.mat.customProgramCacheKey = () => `mesh_${forceFieldFresnel ? "ff" : ""}_${glassFresnel ? "gl" : ""}_${cardGrazingFade ? "cf" : ""}_${suppressTexAlpha ? "noa" : ""}_${needGradUv ? "guv2" : ""}_${fresnelFade > 0 ? "frf" : ""}`;
+      this.mat.customProgramCacheKey = () => `mesh_${forceFieldFresnel ? "ff" : ""}_${glassFresnel ? "gl" : ""}_${cardGrazingFade ? "cf" : ""}_${suppressTexAlpha ? "noa" : ""}_${needGradUv ? "guv2" : ""}_${fresnelFade > 0 ? "frf" : ""}_${hasErodeEdge ? "ee" : ""}_${hasIrid ? "ir" : ""}`;
       this.mat.onBeforeCompile = (sh) => {
         if (glassFresnel) sh.uniforms.uGlassOp = this.shUniforms.uGlassOp;
         if (cardGrazingFade) sh.uniforms.uCardFade = this.shUniforms.uCardFade;
@@ -606,16 +621,28 @@ class MeshLayer {
           sh.uniforms.uFadeYMin = this.shUniforms.uFadeYMin;
           sh.uniforms.uFadeYRange = this.shUniforms.uFadeYRange;
         }
+        if (hasErodeEdge) {
+          sh.uniforms.uErodeProg = this.shUniforms.uErodeProg;
+          sh.uniforms.uErodeWidth = this.shUniforms.uErodeWidth;
+          sh.uniforms.uErodeScale = this.shUniforms.uErodeScale;
+          sh.uniforms.uErodeInt = this.shUniforms.uErodeInt;
+          sh.uniforms.uErodeCol = this.shUniforms.uErodeCol;
+        }
+        if (hasIrid) {
+          sh.uniforms.uIridStr = this.shUniforms.uIridStr;
+          sh.uniforms.uIridShift = this.shUniforms.uIridShift;
+        }
         if (suppressTexAlpha) {
           sh.fragmentShader = sh.fragmentShader.replace(
             "#include <map_fragment>",
             "#ifdef USE_MAP\n\tvec4 sampledDiffuseColor = texture2D( map, vMapUv );\n\tsampledDiffuseColor.a = 1.0;\n\tdiffuseColor *= sampledDiffuseColor;\n#endif"
           );
         }
-        if (needFres || needGradUv) {
+        if (needFres || needGradUv || hasErodeEdge) {
           let vertDecl = "";
           if (needFres) vertDecl += "\nvarying float vFres;";
           if (needGradUv) vertDecl += "\nuniform float uFadeYMin;\nuniform float uFadeYRange;\nvarying vec2 vFadeUv;";
+          if (hasErodeEdge) vertDecl += "\nvarying vec3 vObjPos;";
           sh.vertexShader = sh.vertexShader.replace("#include <common>", `#include <common>${vertDecl}`);
           if (needGradUv) {
             sh.vertexShader = sh.vertexShader.replace(
@@ -623,15 +650,25 @@ class MeshLayer {
               "#include <uv_vertex>\nvFadeUv = vec2(uv.x, uFadeYRange > 1e-4 ? clamp((position.y - uFadeYMin) / uFadeYRange, 0.0, 1.0) : clamp(uv.y, 0.0, 1.0));"
             );
           }
+          if (hasErodeEdge) {
+            sh.vertexShader = sh.vertexShader.replace("#include <begin_vertex>", "#include <begin_vertex>\nvObjPos = position;");
+          }
           if (needFres) sh.vertexShader = sh.vertexShader.replace("#include <project_vertex>", "#include <project_vertex>\nvFres = abs(dot(normalize(normalMatrix * normal), normalize(-mvPosition.xyz)));");
           let fragDecl = "";
           let fragBody = "";
           if (needFres) fragDecl += "\nvarying float vFres;";
           if (needGradUv) fragDecl += "\nvarying vec2 vFadeUv;";
+          if (hasErodeEdge) {
+            fragDecl += "\nvarying vec3 vObjPos;\nuniform float uErodeProg;\nuniform float uErodeWidth;\nuniform float uErodeScale;\nuniform float uErodeInt;\nuniform vec3 uErodeCol;\nfloat eHash(vec3 p){ p = fract(p * 0.3183099 + 0.1); p *= 17.0; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }\nfloat eNoise(vec3 x){ vec3 i = floor(x), f = fract(x); f = f * f * (3.0 - 2.0 * f); return mix(mix(mix(eHash(i+vec3(0,0,0)), eHash(i+vec3(1,0,0)), f.x), mix(eHash(i+vec3(0,1,0)), eHash(i+vec3(1,1,0)), f.x), f.y), mix(mix(eHash(i+vec3(0,0,1)), eHash(i+vec3(1,0,1)), f.x), mix(eHash(i+vec3(0,1,1)), eHash(i+vec3(1,1,1)), f.x), f.y), f.z); }\nfloat erodeFbm(vec3 p){ return eNoise(p) * 0.56 + eNoise(p * 2.07 + 11.3) * 0.29 + eNoise(p * 4.19 + 23.7) * 0.15; }";
+          }
           if (forceFieldFresnel) fragBody += "\n gl_FragColor.rgb *= 0.12 + 0.88 * pow(1.0 - vFres, 2.5);";
           if (glassFresnel) {
             fragDecl += "\nuniform float uGlassOp;";
             fragBody += "\n if (uGlassOp < 0.85) { float glRim = pow(1.0 - vFres, 2.6); gl_FragColor.a *= 0.10 + 0.90 * glRim; if (uGlassOp <= 0.08) { float hz = pow(1.0 - vFres, 3.2); gl_FragColor.rgb += vec3(0.45, 0.58, 0.72) * hz * 0.35; gl_FragColor.a = max(gl_FragColor.a, hz * 0.14 * clamp(uGlassOp / 0.04, 0.25, 1.0)); } }";
+          }
+          if (hasIrid) {
+            fragDecl += "\nuniform float uIridStr;\nuniform float uIridShift;";
+            fragBody += "\n { float iAng = pow(1.0 - clamp(vFres, 0.0, 1.0), 1.6); vec3 iCol = 0.5 + 0.5 * cos(6.2831853 * (iAng * uIridShift + vec3(0.0, 0.33, 0.67))); gl_FragColor.rgb = mix(gl_FragColor.rgb, gl_FragColor.rgb * 0.45 + iCol * 1.15, iAng * uIridStr); }";
           }
           if (cardGrazingFade) {
             fragDecl += "\nuniform float uCardFade;";
@@ -648,6 +685,9 @@ class MeshLayer {
           if (fresnelFade > 0) {
             fragDecl += "\nuniform float uFresFade;";
             fragBody += "\n gl_FragColor.a *= mix(1.0, smoothstep(0.0, 0.55, vFres), uFresFade);";
+          }
+          if (hasErodeEdge) {
+            fragBody += "\n if (uErodeProg > 0.0005) { float eN = erodeFbm(vObjPos * uErodeScale); float eCut = uErodeProg * (1.0 + uErodeWidth); if (eN < eCut - uErodeWidth) discard; float edgeBand = 1.0 - smoothstep(eCut - uErodeWidth, eCut, eN); float hotCore = pow(edgeBand, 2.2); gl_FragColor.rgb = mix(gl_FragColor.rgb, uErodeCol * uErodeInt, smoothstep(0.15, 0.92, edgeBand)); gl_FragColor.rgb += uErodeCol * (uErodeInt * 0.65) * hotCore; }";
           }
           sh.fragmentShader = sh.fragmentShader.replace("#include <common>", `#include <common>${fragDecl}`)
             .replace("#include <dithering_fragment>", `#include <dithering_fragment>${fragBody}`);
@@ -674,16 +714,49 @@ class MeshLayer {
   update(t) {
     const el = this.el, p = this.p, at = el.at || 0, life = Math.max(el.life || 1, 1e-3);
     const alive = t >= at && (t - at) / life <= 1;
-    this.mesh.visible = alive; if (!alive) return 0;
+    this.mesh.visible = alive;
+    if (!alive) {
+      if (el.name && p.layerFrames) delete p.layerFrames[el.name];
+      return 0;
+    }
     const age = el.step ? Math.floor((t - at) * el.step) / el.step : t - at, u = age / life;
     const sc = vecAt(el.scale == null ? 1 : el.scale, u).multiplyScalar(p.scale);
-    const rotNow = isSeq(el.rotate) ? vecAt(el.rotate, u).toArray() : el.rotate;
-    const frame = p.frameAt(el.point, el.aim, rotNow);
+    const rotIsSeq = isSeq(el.rotate);
+    const rotAfterMove = rotIsSeq ? vecAt(el.rotate, u).toArray() : null;
+    const hasParent = typeof el.parent === "string";
+    const parentFrame = hasParent && p.layerFrames ? p.layerFrames[el.parent] : null;
+    let frame;
+    if (parentFrame) {
+      frame = parentFrame.clone();
+      if (Array.isArray(el.localOffset) && el.localOffset.length === 3) {
+        frame.multiply(new THREE.Matrix4().makeTranslation(el.localOffset[0] * p.scale, el.localOffset[1] * p.scale, el.localOffset[2] * p.scale));
+      }
+      if (!rotIsSeq && el.rotate) {
+        frame.multiply(new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(el.rotate[0] * DEG, el.rotate[1] * DEG, el.rotate[2] * DEG, "XYZ")));
+      }
+    } else if (hasParent) {
+      frame = p.frameAt(el.point, el.aim, rotIsSeq ? null : el.rotate);
+      if (Array.isArray(el.localOffset) && el.localOffset.length === 3) {
+        frame.multiply(new THREE.Matrix4().makeTranslation(el.localOffset[0] * p.scale, el.localOffset[1] * p.scale, el.localOffset[2] * p.scale));
+      }
+    } else {
+      frame = p.frameAt(el.point, el.aim, rotIsSeq ? null : el.rotate);
+    }
     const spinNow = spinAngle(el.spin, age, life);
+    const mvNow = el.move ? vecAt(el.move, u).multiplyScalar(p.scale) : null;
+    // Publish scale-free rigid world transform (pos + rot) into player.layerFrames[el.name] for children & #sockets
+    if (el.name && p.layerFrames) {
+      const pub = new THREE.Matrix4().copy(frame);
+      if (mvNow) pub.multiply(new THREE.Matrix4().makeTranslation(mvNow.x, mvNow.y, mvNow.z));
+      if (rotAfterMove) pub.multiply(new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(rotAfterMove[0] * DEG, rotAfterMove[1] * DEG, rotAfterMove[2] * DEG, "XYZ")));
+      pub.multiply(new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(spinNow[0] * DEG, spinNow[1] * DEG, spinNow[2] * DEG, "XYZ")));
+      p.layerFrames[el.name] = pub;
+    }
     const camPos = p.viewAt(el.step ? at + age : t).pos;
     const build = (k, targetCamPos) => {
       const m = new THREE.Matrix4().copy(frame);
-      if (el.move) { const mv = vecAt(el.move, u).multiplyScalar(p.scale); m.multiply(new THREE.Matrix4().makeTranslation(mv.x, mv.y, mv.z)); }
+      if (mvNow) m.multiply(new THREE.Matrix4().makeTranslation(mvNow.x, mvNow.y, mvNow.z));
+      if (rotAfterMove) m.multiply(new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(rotAfterMove[0] * DEG, rotAfterMove[1] * DEG, rotAfterMove[2] * DEG, "XYZ")));
       if (this.pivot === "base" || this.pivot === "origin") m.multiply(new THREE.Matrix4().makeTranslation(0, 0, 0)); else m.multiply(
         new THREE.Matrix4().makeTranslation(-this.center.x * k.x, -this.center.y * k.y, -this.center.z * k.z));
       m.multiply(new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(spinNow[0] * DEG, spinNow[1] * DEG, spinNow[2] * DEG, "XYZ")));
@@ -721,7 +794,14 @@ class MeshLayer {
       if (toCam.lengthSq() > 1e-8) opacity *= povEdgeFade(this._worldUp.dot(toCam.normalize()), el.edgeFade);
     }
     this.mat.opacity = opacity;
-    if (this.shUniforms) this.shUniforms.uGlassOp.value = opacity;
+    if (this.shUniforms) {
+      this.shUniforms.uGlassOp.value = opacity;
+      if (this.hasErodeEdge && el.erodeEdge) {
+        const ep = el.erodeEdge.progress == null ? u : numAt(el.erodeEdge.progress, u, u);
+        this.shUniforms.uErodeProg.value = Math.min(1.05, Math.max(0.0, ep));
+        if (el.erodeEdge.color) this.shUniforms.uErodeCol.value.copy(colorAt(el.erodeEdge.color, u, p.palette));
+      }
+    }
     this.mat.color.copy(colorAt(el.color, u, p.palette));
     if (this.parityEmissive) {
       const boost = numAt(el.glow, u, (el.material || "Neon") === "ForceField" ? 1.45 : 1.85);
@@ -748,8 +828,59 @@ class MeshLayer {
   dispose() { this.p.scene.remove(this.mesh); this.mesh.geometry.dispose(); this.mat.dispose(); }
 }
 
-configureWorldRules({ debrisStart, debrisMeet, frameYaw, DEBRIS_PART, DEBRIS_NUDGE, fieldAt, cloudPull, bounceBurst, rockRingPlan, rockRingHash, rockRingRise, rockRingFade, SHAPES });
+configureWorldRules({ debrisStart, debrisMeet, frameYaw, DEBRIS_PART, DEBRIS_NUDGE, fieldAt, cloudPull, bounceBurst, rockRingPlan, rockRingHash, rockRingRise, rockRingFade, SHAPES, parseShellObj, smoothShellNormals });
+configureSpriteRules({ fieldAt, curl3 });
 configurePostRules({ flareMarks });
+
+// Stable Kahn topological sort so every parent mesh updates BEFORE children referencing `parent` or `#<layer_name>` sockets
+export function topoSortLayers(rawLayers) {
+  if (!Array.isArray(rawLayers) || rawLayers.length <= 1) return Array.isArray(rawLayers) ? rawLayers.slice() : [];
+  const nameToIdx = new Map();
+  rawLayers.forEach((el, idx) => {
+    if (el && typeof el.name === "string" && el.name && !nameToIdx.has(el.name)) nameToIdx.set(el.name, idx);
+  });
+  const extractSocket = (v) => {
+    if (typeof v !== "string" || !v.startsWith("#")) return null;
+    const m = /^#([A-Za-z0-9_.-]+)/.exec(v);
+    return m ? m[1] : null;
+  };
+  const n = rawLayers.length;
+  const indeg = new Array(n).fill(0);
+  const adj = Array.from({ length: n }, () => []);
+  for (let i = 0; i < n; i++) {
+    const el = rawLayers[i];
+    if (!el || typeof el !== "object") continue;
+    const deps = new Set();
+    if (typeof el.parent === "string" && nameToIdx.has(el.parent)) deps.add(nameToIdx.get(el.parent));
+    for (const k of ["point", "from", "to", "target", "aim"]) {
+      const sn = extractSocket(el[k]);
+      if (sn && nameToIdx.has(sn)) deps.add(nameToIdx.get(sn));
+    }
+    deps.delete(i);
+    for (const d of deps) {
+      adj[d].push(i);
+      indeg[i]++;
+    }
+  }
+  // Min-index ready queue preserves original authoring order among independent layers
+  const ready = [];
+  for (let i = 0; i < n; i++) if (indeg[i] === 0) ready.push(i);
+  const order = [];
+  while (ready.length) {
+    ready.sort((a, b) => a - b);
+    const cur = ready.shift();
+    order.push(cur);
+    for (const nxt of adj[cur]) {
+      indeg[nxt]--;
+      if (indeg[nxt] === 0) ready.push(nxt);
+    }
+  }
+  if (order.length < n) {
+    const seen = new Set(order);
+    for (let i = 0; i < n; i++) if (!seen.has(i)) order.push(i);
+  }
+  return order.map((i) => rawLayers[i]);
+}
 
 let softSparkTexCache = null;
 function softSparkTexture() {
@@ -936,7 +1067,7 @@ export class Player {
     this.buildArena(); this.buildActor();
     this.time = 0; this.timeScale = 1; this.frozen = false; this.holdUntil = null; this.finished = false;
     this.muted = new Set(opts.mute || []);
-    this.layers = []; this.feel = { shake: 0, fov: 0, kickX: 0, kickY: 0 }; this.post = this.freshPost(); this.world = this.freshWorld();
+    this.layers = []; this.layerFrames = {}; this.feel = { shake: 0, fov: 0, kickX: 0, kickY: 0 }; this.post = this.freshPost(); this.world = this.freshWorld();
     this.view = opts.view || "hero";
     this.metrics = { frames: [], view: this.view, cal: { ...CAL }, cal_from: this.calFrom, scene: this.sceneInfo || null, sky: this.skyName, studio: this.studioMode };
     this.buildLayers();
@@ -1137,7 +1268,38 @@ export class Player {
     const named = this.points[v]; if (named) return v3(named).multiplyScalar(this.scale);
     return new THREE.Vector3();
   }
+  socketFrame(ref) {
+    if (typeof ref !== "string" || !ref.startsWith("#")) return null;
+    const m = /^#([A-Za-z0-9_.-]+)(?:\^(-?[\d.]+))?$/.exec(ref);
+    if (!m) return null;
+    const f = this.layerFrames && this.layerFrames[m[1]];
+    if (!f) return null;
+    const along = m[2] ? parseFloat(m[2]) * this.scale : 0;
+    return along ? f.clone().multiply(new THREE.Matrix4().makeTranslation(0, along, 0)) : f.clone();
+  }
+  layerFrameFor(el, rotOverride) {
+    const rot = rotOverride !== undefined ? rotOverride : el.rotate;
+    const pf = typeof el.parent === "string" && this.layerFrames ? this.layerFrames[el.parent] : null;
+    const sf = !pf && typeof el.point === "string" && el.point.startsWith("#") ? this.socketFrame(el.point) : null;
+    const base = pf || sf;
+    if (base) {
+      const m = base.clone();
+      if (Array.isArray(el.localOffset) && el.localOffset.length === 3) {
+        m.multiply(new THREE.Matrix4().makeTranslation(el.localOffset[0] * this.scale, el.localOffset[1] * this.scale, el.localOffset[2] * this.scale));
+      }
+      if (rot && !isSeq(rot)) {
+        m.multiply(new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(rot[0] * DEG, rot[1] * DEG, rot[2] * DEG, "XYZ")));
+      }
+      return m;
+    }
+    const m = this.frameAt(el.point, el.aim, isSeq(rot) ? null : rot);
+    if (Array.isArray(el.localOffset) && el.localOffset.length === 3) {
+      m.multiply(new THREE.Matrix4().makeTranslation(el.localOffset[0] * this.scale, el.localOffset[1] * this.scale, el.localOffset[2] * this.scale));
+    }
+    return m;
+  }
   worldPoint(v) {
+    if (typeof v === "string" && v.startsWith("#")) { const sf = this.socketFrame(v); if (sf) return new THREE.Vector3().setFromMatrixPosition(sf); return this.origin.clone(); }
     if (typeof v === "string" && v.startsWith("@")) { const a = this.anchor(v.slice(1)); if (a) return a; return this.origin.clone(); }
     return this.localPoint(v || [0, 0, 0]).applyMatrix4(this.originM);
   }
@@ -1153,13 +1315,18 @@ export class Player {
   falloff(radius) { if (!radius) return 1; return Math.min(Math.max(1 - this.camera.position.distanceTo(this.origin) / radius, 0), 1); }
   buildLayers() {
     for (const l of this.layers) l.dispose(); this.layers = [];
+    this.layerFrames = {};
     const ground = ((this.preset || {}).booth || {}).ground || "Ground";
     const level = TIER_RANK[Q.detail] ? Q.detail : null, tiers = level ? autoTiers(this.preset.layers) : {};
+    const active = [];
     let index = -1;
     for (const raw of this.preset.layers || []) {
       index += 1;
       const el = layerAtLevel(withMaterial(raw, ground), level, tiers[index]); if (!el) continue;
       if (this.isMuted(el.name)) continue;
+      active.push(el);
+    }
+    for (const el of topoSortLayers(active)) {
       const K = KINDS[el.kind]; if (K) this.layers.push(new K(this, el));
     }
   }

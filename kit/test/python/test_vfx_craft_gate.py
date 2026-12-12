@@ -800,6 +800,52 @@ class TestCraftGateV2GeometryAndPalette(unittest.TestCase):
         self.assertIn("velocity_contrast_ratio", ev["metrics"])
         self.assertIn("peak_motion_delta", ev["metrics"])
         self.assertIn("onset_snap_energy", ev["metrics"])
+        for k in ("has_parent_hierarchy", "has_spline_or_chain", "has_erode_edge", "has_swarm_shell"):
+            self.assertIn(k, ev["metrics"])
+
+    def test_craft_gate_v4_complex_hierarchy_signals(self):
+        v4_preset = {
+            "version": 3,
+            "tier": "complex",
+            "duration": 3.5,
+            "layers": [
+                {
+                    "name": "leviathan_head",
+                    "kind": "mesh",
+                    "shell": "leviathan_dragon_head",
+                    "spline": {"points": [[0, 2, 0], [4, 5, 2], [-3, 7, -2], [0, 4, 0]], "keys": 24},
+                    "chain": {"count": 6, "lag": 0.08},
+                    "erodeEdge": {"width": 0.08, "progress": [[0, 0.0], [0.8, 0.0], [1, 1.0]]},
+                },
+                {
+                    "name": "whisker_trail",
+                    "kind": "trail",
+                    "target": "#leviathan_head",
+                    "span": [[0, 0.2, 0], [0, -0.2, 0]],
+                },
+                {
+                    "name": "shard_swarm",
+                    "kind": "swarm",
+                    "shell": "glacial_crystal_cluster",
+                    "count": 24,
+                },
+            ],
+        }
+        bg = _blank_bg()
+        frames = [(0.0, bg)] + [(i / 33.0, _organic_wisp_frame(i)) for i in range(1, 13)]
+        ok_dyn, warn_dyn, info_dyn = craft_gate.check_animation_dynamics(frames, v4_preset)
+        self.assertTrue(ok_dyn)
+        self.assertEqual(warn_dyn, [])
+        self.assertTrue(info_dyn["has_parent_hierarchy"])
+        self.assertTrue(info_dyn["has_spline_or_chain"])
+        self.assertTrue(info_dyn["has_erode_edge"])
+        self.assertTrue(info_dyn["has_swarm_shell"])
+
+        ev = craft_gate.evaluate(v4_preset, frame_arrays=frames, view="hero", fps=33.0)
+        self.assertTrue(ev["metrics"]["has_parent_hierarchy"])
+        self.assertTrue(ev["metrics"]["has_spline_or_chain"])
+        self.assertTrue(ev["metrics"]["has_erode_edge"])
+        self.assertTrue(ev["metrics"]["has_swarm_shell"])
 
 
 if __name__ == "__main__":

@@ -2,6 +2,7 @@
 -- field/cloud loading, bounce-spark emitter setup, and per-particle force integration (curl, attract, field, drag, cloud).
 local StageHelpers = require("./StageHelpers")
 local VfxMesh = require("../VfxMesh")
+local VfxShells = require("../VfxShells")
 local VfxStageMath = require("../VfxStageMath")
 
 local StageSwarm = {}
@@ -113,13 +114,66 @@ function StageSwarm.spawnRocks(
 	end)
 end
 
+function StageSwarm.spawnShells(
+	el: any,
+	count: number,
+	parts: { BasePart },
+	state: { any },
+	rngS: Random,
+	folder: Folder,
+	native: { [number]: Vector3 },
+	builtShells: { any },
+	textures: any,
+	isFinished: () -> boolean
+)
+	local tum = if type(el.tumble) == "table" then el.tumble else { 2, 6 }
+	for i = 1, count do
+		state[i].axis = rngS:NextUnitVector()
+		state[i].rate = tum[1] + (tum[2] - tum[1]) * rngS:NextNumber()
+	end
+	local shellName = el.shell
+	if type(shellName) ~= "string" or shellName == "" then
+		return
+	end
+	for i = 1, count do
+		local b = VfxShells.acquire(shellName)
+		if not b then
+			break
+		end
+		if isFinished() then
+			b.destroy()
+			break
+		end
+		local old = parts[i]
+		local mp = b.part
+		native[i] = b.native
+		StageHelpers.configureMeshPart(mp, el, textures, folder)
+		mp.Color = old.Color
+		mp.Transparency = old.Transparency
+		mp.CFrame = old.CFrame
+		parts[i] = mp
+		old:Destroy()
+		table.insert(builtShells, b)
+	end
+end
+
 function StageSwarm.loadField(el: any, o: any): any
-	if type(el.field) == "table" and type(el.field.name) == "string" then
-		local f: any = if o.field then o.field(el.field.name) else nil
+	if type(el.field) == "string" and el.field ~= "" then
+		local f: any = if o.field then o.field(el.field) else nil
 		if type(f) == "table" and type(f.elements) == "table" and #f.elements > 0 then
 			return f.elements
 		end
-		warn(`[VfxStage] swarm layer "{tostring(el.name)}": no field "{el.field.name}" (kit vfx field)`)
+		warn(`[VfxStage] swarm layer "{tostring(el.name)}": no field "{el.field}" (kit vfx field)`)
+	elseif type(el.field) == "table" then
+		if type(el.field.elements) == "table" and #el.field.elements > 0 then
+			return el.field.elements
+		elseif type(el.field.name) == "string" then
+			local f: any = if o.field then o.field(el.field.name) else nil
+			if type(f) == "table" and type(f.elements) == "table" and #f.elements > 0 then
+				return f.elements
+			end
+			warn(`[VfxStage] swarm layer "{tostring(el.name)}": no field "{el.field.name}" (kit vfx field)`)
+		end
 	end
 	return nil
 end
