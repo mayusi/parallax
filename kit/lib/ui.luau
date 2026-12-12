@@ -54,6 +54,7 @@
 --   (GuiService.PreferredTextSize, kit Ui scales it; UiTextRules) and must still fit its box at Largest (an error);
 --   WCAG 1.4.11 non-text contrast: a bar's fill against its track under 3:1 is a warning (a genre's dark meter may
 --   be meant: the owner's eye decides; text under 3:1 stays the error above).
+local UiArchetypes = require("../../src/kit/UiArchetypes")
 local UiTextRules = require("../../src/kit/UiTextRules")
 
 local UI = {}
@@ -72,6 +73,7 @@ local TYPES = {
 	canvas = "CanvasGroup",
 	viewport = "ViewportFrame", -- a 3D model inside the screen (Kit_Model names it; the Ui runtime fills it)
 	path = "Frame", -- a vector line (Path2D, built by the Ui runtime from Kit_Path)
+	folder = "Folder", -- non-visual container (e.g. skilltree Edges metadata)
 }
 -- identity-made nodes (resolved inside compile: they need the identity's plates) and label variants
 local PLATE_TYPES = { plate = true, divider = true, texture = true }
@@ -90,9 +92,16 @@ local COMPONENTS = {
 	feed = true,
 	vignette = true,
 	ladder = true,
+	radial = true,
+	skilltree = true,
+	card = true,
+	drum = true,
+	slider = true,
+	draggable = true,
+	inspect3d = true,
 }
 local TYPE_LIST = "panel | label | button | image | imagebutton | scroll | bar | input | canvas | viewport | path | plate | "
-	.. "divider | texture | counter | stat | crosshair | hitmarker | ring | scope | keyhint | ammo | feed | vignette | marker | compass | damage | toasts | tooltip | ladder"
+	.. "divider | texture | counter | stat | crosshair | hitmarker | ring | scope | keyhint | ammo | feed | vignette | marker | compass | damage | toasts | tooltip | ladder | radial | skilltree | card | drum | slider | draggable | inspect3d"
 -- every Enum.Font the engine ships (the preview draws each with its real face or its nearest free twin: kit/ui/fonts.json)
 local FONTS = {}
 for _, f in
@@ -383,6 +392,86 @@ local function bar(name: string, size: { any }, pos: { any }, color: string, rot
 	return { type = "panel", name = name, size = size, pos = pos, anchor = "center", color = color, rotation = rot }
 end
 
+local function mergeAttrs(base: { [string]: any }, extra: any): { [string]: any }
+	if type(extra) == "table" then
+		for k, v in extra do
+			if base[k] == nil then
+				base[k] = v
+			end
+		end
+	end
+	return base
+end
+
+local function jsonEscape(s: string): string
+	local out = string.gsub(s, "\\", "\\\\")
+	out = string.gsub(out, '"', '\\"')
+	out = string.gsub(out, "\n", "\\n")
+	out = string.gsub(out, "\r", "\\r")
+	out = string.gsub(out, "\t", "\\t")
+	return `"{out}"`
+end
+
+local function encodeJson(v: any): string
+	local tv = type(v)
+	if tv == "string" then
+		return jsonEscape(v)
+	elseif tv == "number" then
+		if v ~= v or v == math.huge or v == -math.huge then
+			return "0"
+		end
+		return tostring(v)
+	elseif tv == "boolean" then
+		return if v then "true" else "false"
+	elseif tv == "table" then
+		local n = #v
+		local isArr = true
+		local count = 0
+		for k in v do
+			count += 1
+			if type(k) ~= "number" or k < 1 or k > n or k ~= math.floor(k) then
+				isArr = false
+			end
+		end
+		if isArr and count == n then
+			local parts = {}
+			for i = 1, n do
+				table.insert(parts, encodeJson(v[i]))
+			end
+			return "[" .. table.concat(parts, ",") .. "]"
+		end
+		local keys = {}
+		for k in v do
+			if type(k) == "string" then
+				table.insert(keys, k)
+			end
+		end
+		table.sort(keys)
+		local parts = {}
+		for _, k in keys do
+			table.insert(parts, jsonEscape(k) .. ":" .. encodeJson(v[k]))
+		end
+		return "{" .. table.concat(parts, ",") .. "}"
+	end
+	return "null"
+end
+
+local SKILL_STATES: { [string]: boolean } = {
+	locked = true,
+	available = true,
+	unlocked = true,
+	maxed = true,
+}
+
+local CARD_RARITY_HEX: { [string]: string } = {
+	common = "#9aa4b5",
+	uncommon = "#5cf2a0",
+	rare = "#4fd8ff",
+	epic = "#b366ff",
+	legendary = "#ffb547",
+	mythic = "#ff4d79",
+}
+
 -- a Combat Feedback Kit component that cannot work as written (V4 UI-X 13.6) -> { {field, message} }: a pinned marker
 -- whose margin is under its own half-size hangs off the screen edge; a margin of half a phone's height (390 px) leaves
 -- the pin nowhere to travel; a ladder's rungs / windows / stack that the runtime cannot honour
@@ -446,6 +535,160 @@ function UI.componentProblems(n: any): { { string } }
 	elseif n.type == "tooltip" then
 		if n.drag ~= nil and type(n.drag) ~= "boolean" then
 			table.insert(out, { "drag", "drag is true (the player can pull a held tooltip aside) or false" })
+		end
+	elseif n.type == "radial" then
+		if type(n.slices) ~= "table" or #n.slices < 2 or #n.slices > 12 then
+			table.insert(out, {
+				"slices",
+				"radial requires 2..12 slices: [{ name, label?, icon?, color? }, ...]",
+			})
+		else
+			for i, s in n.slices do
+				if
+					type(s) ~= "table"
+					or ((type(s.name) ~= "string" or s.name == "") and (type(s.label) ~= "string" or s.label == ""))
+				then
+					table.insert(out, { `slices[{i}]`, "each radial slice needs a non-empty name or label" })
+				end
+			end
+			if n.active ~= nil then
+				if
+					type(n.active) ~= "number"
+					or n.active ~= math.floor(n.active)
+					or n.active < 1
+					or n.active > #n.slices
+				then
+					table.insert(out, { "active", `active must be a slice index 1..{#n.slices}` })
+				end
+			end
+		end
+		if n.radius ~= nil and (type(n.radius) ~= "number" or n.radius <= 0) then
+			table.insert(out, { "radius", "radius must be a positive number of pixels" })
+		end
+		if n.innerRadius ~= nil then
+			local rad = if type(n.radius) == "number" and n.radius > 0 then n.radius else 120
+			if type(n.innerRadius) ~= "number" or n.innerRadius < 0 or n.innerRadius >= rad then
+				table.insert(out, { "innerRadius", `innerRadius must be a number in [0, {rad})` })
+			end
+		end
+	elseif n.type == "skilltree" then
+		local nodeIds: { [string]: boolean } = {}
+		if type(n.nodes) ~= "table" or #n.nodes < 1 then
+			table.insert(out, { "nodes", "skilltree requires at least 1 node: [{ id, pos: [x, y], ... }]" })
+		else
+			for i, nd in n.nodes do
+				if type(nd) ~= "table" or type(nd.id) ~= "string" or not string.match(nd.id, "^[%w_]+$") then
+					table.insert(out, { `nodes[{i}].id`, "each skilltree node needs an alphanumeric/_ id" })
+				elseif nodeIds[nd.id] then
+					table.insert(out, { `nodes[{i}].id`, `duplicate skilltree node id "{nd.id}"` })
+				else
+					nodeIds[nd.id] = true
+				end
+				if
+					type(nd) ~= "table"
+					or type(nd.pos) ~= "table"
+					or type(nd.pos[1]) ~= "number"
+					or type(nd.pos[2]) ~= "number"
+				then
+					table.insert(out, { `nodes[{i}].pos`, "each skilltree node needs pos: [x, y] in pixels" })
+				end
+				if type(nd) == "table" and nd.state ~= nil and not SKILL_STATES[nd.state] then
+					table.insert(
+						out,
+						{ `nodes[{i}].state`, "skilltree node state must be locked | available | unlocked | maxed" }
+					)
+				end
+			end
+		end
+		if n.edges ~= nil then
+			if type(n.edges) ~= "table" then
+				table.insert(out, { "edges", "edges must be a list of [fromId, toId] pairs" })
+			else
+				for i, e in n.edges do
+					if type(e) ~= "table" or type(e[1]) ~= "string" or type(e[2]) ~= "string" then
+						table.insert(out, { `edges[{i}]`, "each edge must be [fromId, toId]" })
+					else
+						if not nodeIds[e[1]] then
+							table.insert(out, { `edges[{i}]`, `edge references unknown node id "{e[1]}"` })
+						end
+						if not nodeIds[e[2]] then
+							table.insert(out, { `edges[{i}]`, `edge references unknown node id "{e[2]}"` })
+						end
+					end
+				end
+			end
+		end
+		if n.panZoom ~= nil and type(n.panZoom) ~= "boolean" then
+			table.insert(out, { "panZoom", "panZoom must be true or false" })
+		end
+	elseif n.type == "card" then
+		if n.layers ~= nil and type(n.layers) ~= "table" then
+			table.insert(out, { "layers", "card layers must be an object { bg?, mid?, fg?, foil?, frame? }" })
+		end
+		if n.maxTilt ~= nil and (type(n.maxTilt) ~= "number" or n.maxTilt < 0 or n.maxTilt > 45) then
+			table.insert(out, { "maxTilt", "maxTilt must be a number in 0..45 degrees" })
+		end
+		if n.parallax ~= nil and (type(n.parallax) ~= "number" or n.parallax < 0 or n.parallax > 60) then
+			table.insert(out, { "parallax", "parallax must be a number in 0..60 px" })
+		end
+	elseif n.type == "drum" then
+		if
+			n.digits ~= nil
+			and (type(n.digits) ~= "number" or n.digits ~= math.floor(n.digits) or n.digits < 1 or n.digits > 12)
+		then
+			table.insert(out, { "digits", "drum digits must be a whole number 1..12" })
+		end
+		if n.value ~= nil and type(n.value) ~= "number" then
+			table.insert(out, { "value", "drum value must be a number" })
+		end
+		if n.format ~= nil and (type(n.format) ~= "string" or n.format == "") then
+			table.insert(out, { "format", 'drum format must be a non-empty pattern string (e.g. "0000")' })
+		end
+		if n.suffix ~= nil and type(n.suffix) ~= "string" then
+			table.insert(out, { "suffix", "drum suffix must be a string" })
+		end
+	elseif n.type == "slider" then
+		local lo = if n.min ~= nil then n.min else 0
+		local hi = if n.max ~= nil then n.max else 100
+		if type(lo) ~= "number" then
+			table.insert(out, { "min", "slider min must be a number" })
+		end
+		if type(hi) ~= "number" then
+			table.insert(out, { "max", "slider max must be a number" })
+		end
+		if type(lo) == "number" and type(hi) == "number" and lo >= hi then
+			table.insert(out, { "max", `slider max ({hi}) must be greater than min ({lo})` })
+		end
+		if n.value ~= nil and type(n.value) ~= "number" then
+			table.insert(out, { "value", "slider value must be a number" })
+		end
+		if n.step ~= nil and (type(n.step) ~= "number" or n.step <= 0) then
+			table.insert(out, { "step", "slider step must be a number > 0" })
+		end
+		if n.axis ~= nil then
+			local okAxis = n.axis == "x"
+				or n.axis == "y"
+				or (type(n.axis) == "table" and type(n.axis[1]) == "number" and type(n.axis[2]) == "number")
+			if not okAxis then
+				table.insert(out, { "axis", 'slider axis must be "x", "y", or [ax, ay]' })
+			end
+		end
+	elseif n.type == "draggable" then
+		if n.snapGroup ~= nil and type(n.snapGroup) ~= "string" then
+			table.insert(out, { "snapGroup", "snapGroup must be a string" })
+		end
+	elseif n.type == "inspect3d" then
+		if type(n.model) ~= "string" or n.model == "" then
+			table.insert(out, { "model", 'inspect3d requires a non-empty "model" name (e.g. "celestial_sword")' })
+		end
+		if n.fov ~= nil and (type(n.fov) ~= "number" or n.fov < 10 or n.fov > 120) then
+			table.insert(out, { "fov", "inspect3d fov must be a number 10..120 degrees" })
+		end
+		if n.orbit ~= nil and type(n.orbit) ~= "boolean" then
+			table.insert(out, { "orbit", "inspect3d orbit must be true or false" })
+		end
+		if n.turntable ~= nil and (type(n.turntable) ~= "number" or n.turntable < -360 or n.turntable > 360) then
+			table.insert(out, { "turntable", "inspect3d turntable speed must be -360..360 deg/s" })
 		end
 	end
 	return out
@@ -1003,6 +1246,676 @@ function UI._expand(n: any): any
 			imageAlpha = n.alpha or 0.35,
 			fit = "stretch",
 			visible = n.visible,
+		}
+	elseif t == "radial" then
+		-- Polar-projected radial / pie wheel: Slice_1..N containers + Center readout + active wedge highlight
+		local rawSlices = if type(n.slices) == "table" then n.slices else {}
+		local count = math.max(1, #rawSlices)
+		local rad = if type(n.radius) == "number" and n.radius > 0 then n.radius else 120
+		local inner = if type(n.innerRadius) == "number" and n.innerRadius >= 0
+			then n.innerRadius
+			else math.floor(rad * 0.38 + 0.5)
+		local startDeg = if type(n.startDeg) == "number" then n.startDeg else -90
+		local activeIdx = math.clamp(math.floor(tonumber(n.active) or 1), 1, count)
+		local boxSide = math.floor(rad * 2 + 120)
+		local size = n.size or { boxSide, boxSide }
+		local positions = UiArchetypes.radialPositions(count, rad, startDeg)
+		local kids: { any } = {}
+		local slicesMeta: { any } = {}
+		local activeLabel = ""
+		for i = 1, #rawSlices do
+			local s = if type(rawSlices[i]) == "table" then rawSlices[i] else {}
+			local sName = tostring(s.name or s.label or `Slice{i}`)
+			local sLabel = tostring(s.label or s.name or `Slice {i}`)
+			local pos = positions[i] or { x = 0, y = 0, deg = startDeg }
+			local rx = math.floor(pos.x + 0.5)
+			local ry = math.floor(pos.y + 0.5)
+			local isAct = (i == activeIdx)
+			if isAct then
+				activeLabel = sLabel
+			end
+			table.insert(slicesMeta, {
+				name = sName,
+				label = sLabel,
+				icon = s.icon,
+				color = s.color,
+				deg = pos.deg,
+			})
+			local pxStr = if rx >= 0 then `50%+{rx}` else `50%-{-rx}`
+			local pyStr = if ry >= 0 then `50%+{ry}` else `50%-{-ry}`
+			local sliceKids: { any } = {
+				{
+					type = "panel",
+					name = "Highlight",
+					size = { "100%", "100%" },
+					color = s.color or "accent",
+					transparency = 0.72,
+					radius = "m",
+					visible = isAct,
+					z = 1,
+				},
+			}
+			local hasIcon = type(s.icon) == "string" and s.icon ~= ""
+			if hasIcon then
+				table.insert(sliceKids, {
+					type = "image",
+					name = "Icon",
+					image = s.icon,
+					fit = "fit",
+					size = { 26, 26 },
+					pos = { "50%", 4 },
+					anchor = "top",
+					z = 2,
+				})
+			end
+			table.insert(sliceKids, {
+				type = "label",
+				name = "Label",
+				text = sLabel,
+				textSize = 14,
+				textColor = "text",
+				textOutline = "shadow",
+				size = { "100%-8", 22 },
+				pos = { "50%", if hasIcon then "100%-2" else "50%" },
+				anchor = if hasIcon then "bottom" else "center",
+				align = "center",
+				z = 2,
+			})
+			table.insert(kids, {
+				type = "button",
+				name = `Slice_{i}`,
+				text = "",
+				size = { 84, if hasIcon then 56 else 48 },
+				pos = { pxStr, pyStr },
+				anchor = "center",
+				color = s.color or "panel",
+				gradient = "auto",
+				stroke = if isAct then "accent" else "line",
+				strokeWidth = if isAct then 2.5 else 1.5,
+				radius = "m",
+				z = if isAct then 3 else 2,
+				attributes = {
+					Kit_SliceIndex = i,
+					Kit_SliceName = sName,
+					Kit_SliceDeg = pos.deg,
+					Kit_SliceActive = isAct,
+				},
+				children = sliceKids,
+			})
+		end
+		table.insert(kids, {
+			type = "panel",
+			name = "Center",
+			size = { math.max(56, inner * 2), math.max(56, inner * 2) },
+			pos = { "50%", "50%" },
+			anchor = "center",
+			color = n.centerColor or "panel2",
+			gradient = "auto",
+			stroke = "accent",
+			strokeWidth = 2,
+			radius = "pill",
+			z = 4,
+			children = {
+				{
+					type = "label",
+					name = "Label",
+					text = if activeLabel ~= "" then activeLabel else "Select",
+					textSize = 15,
+					textColor = "text",
+					textOutline = "shadow",
+					size = { "100%-12", "100%-12" },
+					pos = { "50%", "50%" },
+					anchor = "center",
+					align = "center",
+				},
+			},
+		})
+		for _, c in n.children or {} do
+			table.insert(kids, c)
+		end
+		return {
+			type = "panel",
+			name = n.name,
+			slot = n.slot,
+			pos = n.pos,
+			anchor = n.anchor,
+			size = size,
+			z = n.z,
+			visible = n.visible,
+			at = n.at,
+			motion = n.motion,
+			attributes = mergeAttrs({
+				Kit_Archetype = "radial",
+				Kit_RadialSlices = encodeJson(slicesMeta),
+				Kit_RadialRadius = rad,
+				Kit_RadialInnerRadius = inner,
+				Kit_RadialActive = activeIdx,
+			}, n.attributes),
+			children = kids,
+		}
+	elseif t == "skilltree" then
+		-- Pan/zoom CanvasGroup + optional UIDragDetector + Edges Folder (Path2D Bézier links) + styled Node_<id> buttons
+		local size = n.size or { 640, 420 }
+		local cw = if type(size) == "table" and type(size[1]) == "number" then size[1] else 640
+		local ch = if type(size) == "table" and type(size[2]) == "number" then size[2] else 420
+		local panZoom = n.panZoom ~= false
+		local rawNodes = if type(n.nodes) == "table" then n.nodes else {}
+		local rawEdges = if type(n.edges) == "table" then n.edges else {}
+		local nodeById: { [string]: any } = {}
+		local nodeKids: { any } = {}
+		local nodeStyle = {
+			locked = { color = "panel2", stroke = "line", strokeW = 1.5, textColor = "muted" },
+			available = { color = "panel", stroke = "warn", strokeW = 2, textColor = "text" },
+			unlocked = { color = "accent2", stroke = "accent", strokeW = 2.5, textColor = "text" },
+			maxed = { color = "accent", stroke = "good", strokeW = 3, textColor = "bg" },
+		}
+		for _, nd in rawNodes do
+			if type(nd) == "table" and type(nd.id) == "string" and nd.id ~= "" then
+				local state = if SKILL_STATES[nd.state] then nd.state else "locked"
+				local px = if type(nd.pos) == "table" and type(nd.pos[1]) == "number" then nd.pos[1] else cw * 0.5
+				local py = if type(nd.pos) == "table" and type(nd.pos[2]) == "number" then nd.pos[2] else ch * 0.5
+				nodeById[nd.id] = { x = px, y = py, state = state }
+				local st = nodeStyle[state]
+				local btnKids: { any }? = nil
+				local hasIcon = type(nd.icon) == "string" and nd.icon ~= ""
+				if hasIcon then
+					btnKids = {
+						{
+							type = "image",
+							name = "Icon",
+							image = nd.icon,
+							fit = "fit",
+							size = { 24, 24 },
+							pos = { "50%", 4 },
+							anchor = "top",
+						},
+					}
+				end
+				table.insert(nodeKids, {
+					type = "button",
+					name = `Node_{nd.id}`,
+					text = tostring(nd.label or nd.id),
+					textSize = 14,
+					textColor = st.textColor,
+					textOutline = if state == "maxed" then nil else "shadow",
+					size = { 76, 48 },
+					pos = { px, py },
+					anchor = "center",
+					color = st.color,
+					gradient = "auto",
+					stroke = st.stroke,
+					strokeWidth = st.strokeW,
+					radius = "m",
+					z = 3,
+					attributes = {
+						Kit_NodeId = nd.id,
+						Kit_NodeState = state,
+					},
+					children = btnKids,
+				})
+			end
+		end
+		local edgeKids: { any } = {}
+		for i, e in rawEdges do
+			if type(e) == "table" and type(e[1]) == "string" and type(e[2]) == "string" then
+				local a, b = nodeById[e[1]], nodeById[e[2]]
+				if a and b then
+					local pts = UiArchetypes.skilltreeBezier({ a.x, a.y }, { b.x, b.y }, 12)
+					local enc = {}
+					for _, pt in pts do
+						table.insert(enc, string.format("%.4f,%.4f", pt[1] / math.max(1, cw), pt[2] / math.max(1, ch)))
+					end
+					local aLit = a.state == "unlocked" or a.state == "maxed"
+					local bLit = b.state == "unlocked" or b.state == "maxed"
+					local edgeState = if aLit and bLit
+						then "unlocked"
+						elseif aLit and b.state == "available" then "available"
+						else "locked"
+					local edgeColor = if edgeState == "unlocked"
+						then "#4fd8ff"
+						elseif edgeState == "available" then "#ffb547"
+						else "#4a5568"
+					table.insert(edgeKids, {
+						type = "panel",
+						name = `Edge_{i}`,
+						size = { "100%", "100%" },
+						pos = { 0, 0 },
+						z = 1,
+						attributes = {
+							Kit_Path = table.concat(enc, ";"),
+							Kit_PathColor = edgeColor,
+							Kit_PathThickness = if edgeState == "unlocked" then 4 else 2.5,
+							Kit_PathSmooth = false,
+							Kit_PathClosed = false,
+							Kit_From = e[1],
+							Kit_To = e[2],
+							Kit_EdgeState = edgeState,
+						},
+					})
+				end
+			end
+		end
+		local kids: { any } = {
+			{
+				type = "folder",
+				name = "Edges",
+				children = edgeKids,
+			},
+		}
+		for _, nk in nodeKids do
+			table.insert(kids, nk)
+		end
+		for _, c in n.children or {} do
+			table.insert(kids, c)
+		end
+		return {
+			type = "canvas",
+			name = n.name,
+			slot = n.slot,
+			pos = n.pos,
+			anchor = n.anchor,
+			size = size,
+			clip = true,
+			color = n.color or "panel2",
+			transparency = if n.transparency ~= nil then n.transparency else 0.1,
+			stroke = n.stroke or "line",
+			strokeWidth = n.strokeWidth or 1.5,
+			radius = n.radius or "m",
+			z = n.z,
+			visible = n.visible,
+			at = n.at,
+			motion = n.motion,
+			dragDetector = if panZoom then { name = "PanDrag", style = "TranslatePlane" } else nil,
+			attributes = mergeAttrs({
+				Kit_Archetype = "skilltree",
+				Kit_PanZoom = panZoom,
+			}, n.attributes),
+			children = kids,
+		}
+	elseif t == "card" then
+		-- Clipped parallax foil card with ordered depth layers (Bg, Mid, Fg, Foil, Frame) + Foil UIGradient sheen
+		local layers = if type(n.layers) == "table" then n.layers else {}
+		local maxTilt = if type(n.maxTilt) == "number" then n.maxTilt else 12
+		local parallax = if type(n.parallax) == "number" then n.parallax else 10
+		local rarity = if type(n.rarity) == "string" and n.rarity ~= "" then n.rarity else nil
+		local frameStroke = if rarity and CARD_RARITY_HEX[rarity]
+			then CARD_RARITY_HEX[rarity]
+			else (n.stroke or "accent")
+		local function layerNode(
+			layerName: string,
+			specVal: any,
+			depth: number,
+			zIdx: number,
+			fallback: { [string]: any }
+		): any
+			local out: any
+			if type(specVal) == "string" and specVal ~= "" then
+				out = {
+					type = "image",
+					name = layerName,
+					image = specVal,
+					fit = "crop",
+					size = { "100%", "100%" },
+					pos = { 0, 0 },
+					z = zIdx,
+					attributes = { Kit_Depth = depth },
+				}
+			else
+				out = table.clone(fallback)
+				out.name = layerName
+				out.z = zIdx
+				out.attributes = mergeAttrs({ Kit_Depth = depth }, out.attributes)
+			end
+			return out
+		end
+		local bgLayer = layerNode("Bg", layers.bg, -0.5, 1, {
+			type = "panel",
+			size = { "100%", "100%" },
+			color = "panel2",
+			gradient = "auto",
+		})
+		local midLayer = layerNode("Mid", layers.mid, 0.0, 2, {
+			type = "panel",
+			size = { "84%", "68%" },
+			pos = { "50%", "46%" },
+			anchor = "center",
+			color = "panel",
+			transparency = 0.25,
+			radius = "s",
+		})
+		local fgLayer = layerNode("Fg", layers.fg, 0.5, 3, {
+			type = "panel",
+			size = { "100%", "100%" },
+			children = n.children,
+		})
+		if type(layers.fg) == "string" and n.children then
+			fgLayer.children = n.children
+		end
+		local foilLayer = layerNode("Foil", layers.foil, 0.85, 4, {
+			type = "panel",
+			size = { "100%", "100%" },
+			color = "#ffffff",
+			transparency = 0.72,
+		})
+		foilLayer.gradientStops = {
+			name = "FoilSheen",
+			rot = 35,
+			colors = {
+				{ 0, "#5cf2ff" },
+				{ 0.35, "#ffffff" },
+				{ 0.65, "#ff9ee5" },
+				{ 1, "#ffe066" },
+			},
+			alphas = {
+				{ 0, 0.92 },
+				{ 0.42, 0.68 },
+				{ 0.5, 0.35 },
+				{ 0.58, 0.68 },
+				{ 1, 0.92 },
+			},
+		}
+		local frameLayer = layerNode("Frame", layers.frame, 1.0, 5, {
+			type = "panel",
+			size = { "100%", "100%" },
+			stroke = frameStroke,
+			strokeWidth = 2.5,
+			radius = n.radius or "m",
+		})
+		return {
+			type = "panel",
+			name = n.name,
+			slot = n.slot,
+			pos = n.pos,
+			anchor = n.anchor,
+			size = n.size or { 240, 340 },
+			clip = true,
+			color = n.color or "panel",
+			radius = n.radius or "m",
+			z = n.z,
+			visible = n.visible,
+			at = n.at,
+			motion = n.motion,
+			attributes = mergeAttrs({
+				Kit_Archetype = "card",
+				Kit_CardTilt = true,
+				Kit_CardMaxTilt = maxTilt,
+				Kit_CardParallax = parallax,
+				Kit_Rarity = rarity,
+			}, n.attributes),
+			children = { bgLayer, midLayer, fgLayer, foilLayer, frameLayer },
+		}
+	elseif t == "drum" then
+		-- Clipped mechanical drum housing + per-column Col_1..N clipped 0..9 Strips + cylindrical shading overlay
+		local digits =
+			math.clamp(math.floor(tonumber(n.digits) or (if type(n.format) == "string" then #n.format else 4)), 1, 12)
+		local value = tonumber(n.value) or 0
+		local suffix = if type(n.suffix) == "string" then n.suffix else ""
+		local hasSuffix = suffix ~= ""
+		local suffixW = if hasSuffix then math.max(32, #suffix * 11 + 12) else 0
+		local defaultW = digits * 34 + (digits - 1) * 2 + suffixW + 14
+		local size = n.size or { defaultW, 56 }
+		local boxW = if type(size) == "table" and type(size[1]) == "number" then size[1] else defaultW
+		local padX, gapX = 6, 2
+		local availW = math.max(digits * 20, boxW - padX * 2 - suffixW - gapX * (digits - 1))
+		local colW = math.floor(availW / digits)
+		local digitFont = n.font or "RobotoMono"
+		local textSize = tonumber(n.textSize) or 26
+		local drumState = UiArchetypes.drumDigits(value, digits)
+		local kids: { any } = {}
+		for i = 1, digits do
+			local col = drumState[i]
+			local stripKids: { any } = {}
+			for d = 0, 10 do
+				table.insert(stripKids, {
+					type = "label",
+					name = `D{d}`,
+					text = tostring(d % 10),
+					font = digitFont,
+					textSize = textSize,
+					textColor = n.textColor or "text",
+					textOutline = "shadow",
+					textOutlineWidth = 2,
+					size = { "100%", string.format("%.4f%%", 100 / 11) },
+					pos = { 0, string.format("%.4f%%", (d * 100) / 11) },
+					align = "center",
+				})
+			end
+			local offsetPct = -(col.digit + col.carry) * 100
+			table.insert(kids, {
+				type = "panel",
+				name = `Col_{i}`,
+				clip = true,
+				size = { colW, "100%-8" },
+				pos = { padX + (i - 1) * (colW + gapX), 4 },
+				color = "bg",
+				stroke = "line",
+				strokeWidth = 1,
+				radius = 3,
+				z = 2,
+				attributes = {
+					Kit_DrumCol = i,
+					Kit_DrumDigit = col.digit,
+					Kit_DrumCarry = col.carry,
+				},
+				children = {
+					{
+						type = "panel",
+						name = "Strip",
+						size = { "100%", "1100%" },
+						pos = { 0, string.format("%.2f%%", offsetPct) },
+						children = stripKids,
+					},
+				},
+			})
+		end
+		if hasSuffix then
+			table.insert(kids, {
+				type = "label",
+				name = "Suffix",
+				text = suffix,
+				font = digitFont,
+				textSize = math.max(16, math.floor(textSize * 0.72 + 0.5)),
+				textColor = n.suffixColor or "muted",
+				textOutline = "shadow",
+				textOutlineWidth = 2,
+				size = { suffixW, "100%-8" },
+				pos = { `100%-{padX}`, "50%" },
+				anchor = "right",
+				align = "center",
+				z = 3,
+			})
+		end
+		table.insert(kids, {
+			type = "panel",
+			name = "Shade",
+			size = { "100%", "100%" },
+			color = "#000000",
+			transparency = 0,
+			z = 5,
+			gradientStops = {
+				name = "CylinderShade",
+				rot = 90,
+				colors = {
+					{ 0, "#000000" },
+					{ 0.5, "#000000" },
+					{ 1, "#000000" },
+				},
+				alphas = {
+					{ 0, 0.38 },
+					{ 0.24, 1 },
+					{ 0.76, 1 },
+					{ 1, 0.38 },
+				},
+			},
+		})
+		return {
+			type = "panel",
+			name = n.name,
+			slot = n.slot,
+			pos = n.pos,
+			anchor = n.anchor,
+			size = size,
+			clip = true,
+			color = n.color or "panel2",
+			stroke = n.stroke or "line",
+			strokeWidth = n.strokeWidth or 2,
+			radius = n.radius or "s",
+			z = n.z,
+			visible = n.visible,
+			at = n.at,
+			motion = n.motion,
+			attributes = mergeAttrs({
+				Kit_Archetype = "drum",
+				Kit_DrumDigits = digits,
+				Kit_DrumValue = value,
+				Kit_DrumSuffix = suffix,
+			}, n.attributes),
+			children = kids,
+		}
+	elseif t == "slider" then
+		-- Track + Fill + Thumb with native Roblox UIDragDetector (DragStyle = TranslateLine, DragAxis)
+		local minV = tonumber(n.min) or 0
+		local maxV = tonumber(n.max) or 100
+		local lo, hi = math.min(minV, maxV), math.max(minV, maxV)
+		local val = math.clamp(if type(n.value) == "number" then n.value else (minV + maxV) * 0.5, lo, hi)
+		local ratio = if maxV > minV then math.clamp((val - minV) / (maxV - minV), 0, 1) else 0
+		local axisVec = if n.axis == "y"
+			then { 0, 1 }
+			elseif type(n.axis) == "table" and type(n.axis[1]) == "number" and type(n.axis[2]) == "number" then {
+				n.axis[1],
+				n.axis[2],
+			}
+			else { 1, 0 }
+		local kids: { any } = {
+			{
+				type = "panel",
+				name = "Track",
+				size = { "100%-24", 10 },
+				pos = { "50%", "50%" },
+				anchor = "center",
+				color = n.trackColor or "panel2",
+				stroke = "line",
+				strokeWidth = 1,
+				radius = "pill",
+				z = 1,
+				children = {
+					{
+						type = "panel",
+						name = "Fill",
+						size = { string.format("%.2f%%", ratio * 100), "100%" },
+						pos = { 0, 0 },
+						color = n.fill or "accent",
+						radius = "pill",
+						z = 2,
+					},
+					{
+						type = "panel",
+						name = "Thumb",
+						size = { 24, 24 },
+						pos = { string.format("%.2f%%", ratio * 100), "50%" },
+						anchor = "center",
+						color = n.thumbColor or "text",
+						stroke = "accent",
+						strokeWidth = 2,
+						radius = "pill",
+						z = 3,
+						dragDetector = {
+							name = "Drag",
+							style = "TranslateLine",
+							axis = axisVec,
+						},
+					},
+				},
+			},
+		}
+		for _, c in n.children or {} do
+			table.insert(kids, c)
+		end
+		return {
+			type = "panel",
+			name = n.name,
+			slot = n.slot,
+			pos = n.pos,
+			anchor = n.anchor,
+			size = n.size or { 260, 44 },
+			z = n.z,
+			visible = n.visible,
+			at = n.at,
+			motion = n.motion,
+			attributes = mergeAttrs({
+				Kit_Archetype = "slider",
+				Kit_Min = minV,
+				Kit_Max = maxV,
+				Kit_Value = val,
+				Kit_Step = tonumber(n.step) or 0,
+			}, n.attributes),
+			children = kids,
+		}
+	elseif t == "draggable" then
+		-- Container with native Roblox UIDragDetector (DragStyle = TranslatePlane, Kit_SnapGroup)
+		return {
+			type = "panel",
+			name = n.name,
+			slot = n.slot,
+			pos = n.pos,
+			anchor = n.anchor,
+			size = n.size or { 160, 160 },
+			color = n.color or "panel",
+			transparency = n.transparency,
+			gradient = if n.gradient ~= nil then n.gradient else "auto",
+			stroke = n.stroke or "line",
+			strokeWidth = n.strokeWidth or 1.5,
+			radius = n.radius or "m",
+			padding = n.padding,
+			layout = n.layout,
+			clip = n.clip,
+			z = n.z,
+			visible = n.visible,
+			at = n.at,
+			motion = n.motion,
+			dragDetector = {
+				name = "Drag",
+				style = "TranslatePlane",
+			},
+			attributes = mergeAttrs({
+				Kit_Archetype = "draggable",
+				Kit_SnapGroup = tostring(n.snapGroup or ""),
+			}, n.attributes),
+			children = n.children,
+		}
+	elseif t == "inspect3d" then
+		-- ViewportFrame + nested scriptable UIDragDetector for interactive 3D orbit & turntable inspection
+		return {
+			type = "viewport",
+			name = n.name,
+			slot = n.slot,
+			pos = n.pos,
+			anchor = n.anchor,
+			size = n.size or { 280, 280 },
+			model = n.model,
+			spin = 0,
+			lightColor = n.lightColor,
+			ambient = n.ambient,
+			lightDirection = n.lightDirection,
+			stroke = n.stroke or "line",
+			strokeWidth = n.strokeWidth or 1.5,
+			radius = n.radius or "m",
+			z = n.z,
+			visible = n.visible,
+			at = n.at,
+			motion = n.motion,
+			dragDetector = {
+				name = "Orbit",
+				style = "Scriptable",
+			},
+			attributes = mergeAttrs({
+				Kit_Archetype = "inspect3d",
+				Kit_Model = tostring(n.model or ""),
+				Kit_Fov = tonumber(n.fov) or 35,
+				Kit_Orbit = n.orbit ~= false,
+				Kit_Turntable = if type(n.turntable) == "number" then n.turntable else 15,
+			}, n.attributes),
+			children = n.children,
 		}
 	end
 	return n
@@ -3014,6 +3927,32 @@ function UI.compile(
 		local rParent = runtimeParent or path
 		path = path .. "." .. n.name
 		local rPath = rParent .. "." .. n.name
+		if class == "Folder" then
+			local fProps: { [string]: any } = {}
+			if n.attributes and next(n.attributes) then
+				local typed = {}
+				for k, v in n.attributes do
+					typed[k] = if type(v) == "number"
+						then { Float64 = v }
+						elseif type(v) == "boolean" then { Bool = v }
+						else { String = tostring(v) }
+				end
+				fProps.Attributes = { Attributes = typed }
+			end
+			local fChildren = {}
+			for _, child in n.children or {} do
+				local compiled = node(child, path, parentBg, false, true, rPath)
+				if compiled then
+					table.insert(fChildren, compiled)
+				end
+			end
+			return {
+				Name = n.name,
+				ClassName = "Folder",
+				Properties = if next(fProps) then fProps else nil,
+				Children = if #fChildren > 0 then fChildren else nil,
+			}
+		end
 		local props: { [string]: any } = {}
 		local attrs: { [string]: any } = {}
 		local slot = n.slot and UI.SLOTS[n.slot]
@@ -3868,6 +4807,43 @@ function UI.compile(
 				},
 			})
 		end
+		if type(n.gradientStops) == "table" then
+			local gs = n.gradientStops
+			local gp: { [string]: any } = { Rotation = tonumber(gs.rot) or 0 }
+			if type(gs.colors) == "table" and #gs.colors >= 2 then
+				local ckp = {}
+				for _, stop in gs.colors do
+					local sc = color(path .. ".gradientStops", stop[2]) or { 1, 1, 1 }
+					table.insert(ckp, { time = stop[1], color = sc })
+				end
+				gp.Color = { ColorSequence = { keypoints = ckp } }
+			end
+			if type(gs.alphas) == "table" and #gs.alphas >= 2 then
+				gp.Transparency = seqAlpha(gs.alphas)
+			end
+			table.insert(children, {
+				Name = tostring(gs.name or "Gradient"),
+				ClassName = "UIGradient",
+				Properties = gp,
+			})
+		end
+		if type(n.dragDetector) == "table" then
+			local dd = n.dragDetector
+			local dp: { [string]: any } = {
+				DragStyle = tostring(dd.style or "TranslatePlane"),
+			}
+			if type(dd.axis) == "table" and type(dd.axis[1]) == "number" and type(dd.axis[2]) == "number" then
+				dp.DragAxis = { Vector2 = { dd.axis[1], dd.axis[2] } }
+			end
+			if type(dd.response) == "string" then
+				dp.ResponseStyle = dd.response
+			end
+			table.insert(children, {
+				Name = tostring(dd.name or "Drag"),
+				ClassName = "UIDragDetector",
+				Properties = dp,
+			})
+		end
 		local hasLayout = n.layout ~= nil
 		-- When a node has BOTH a compiler-injected plate (Plate/Shadow) AND a layout (UIListLayout/UIGridLayout),
 		-- putting Layout directly on the node causes Roblox and preview.py to stack Plate/Shadow as list/grid items.
@@ -4305,7 +5281,9 @@ function UI.compile(
 			end
 			local compiled = node(child, path, effectiveBg, hasLayout, internal, childRuntimeParent)
 			if compiled then
-				compiled.Properties.LayoutOrder = i
+				if compiled.ClassName ~= "Folder" then
+					compiled.Properties.LayoutOrder = i
+				end
 				table.insert(layoutTarget, compiled)
 			end
 		end

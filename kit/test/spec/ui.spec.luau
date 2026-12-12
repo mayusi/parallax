@@ -1083,7 +1083,7 @@ return function()
 		test.case("bad sizes, types and colors are errors", function()
 			local errors = messages(screen({
 				{ type = "panel", name = "P", size = { "wide", 10 } },
-				{ type = "slider", name = "S" },
+				{ type = "unknownwidget", name = "S" },
 				{ type = "panel", name = "C", color = "chartreuse" },
 			}))
 			check.is_true(string.find(errors, "pixels", 1, true) ~= nil)

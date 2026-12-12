@@ -577,6 +577,128 @@ def path_layer(enc, w, h, thickness, hexcol, smooth, closed, share=1.0):
     return big.resize((int(w + 2 * m), int(h + 2 * m)), Image.LANCZOS), m
 
 
+def _composite_clipped(dst, src, ox, oy):
+    """alpha_composite src onto dst at possibly negative (ox, oy) without raising ValueError."""
+    ox, oy = int(round(ox)), int(round(oy))
+    cx0, cy0 = max(0, -ox), max(0, -oy)
+    cx1, cy1 = min(src.width, dst.width - ox), min(src.height, dst.height - oy)
+    if cx1 > cx0 and cy1 > cy0:
+        dst.alpha_composite(src.crop((cx0, cy0, cx1, cy1)), (ox + cx0, oy + cy0))
+
+
+def _hex_rgb(h, default=(79, 216, 255)):
+    if isinstance(h, str) and len(h) == 7 and h.startswith("#"):
+        try:
+            return (int(h[1:3], 16), int(h[3:5], 16), int(h[5:7], 16))
+        except ValueError:
+            pass
+    return default
+
+
+def _draw_archetype(inst, cls, layer, d, x, y, w, h, radius):
+    """Render v10 UI archetype visuals (radial wedges, skilltree Bezier edges, inspect3d studio badge, draggable grip)."""
+    arch = attr(inst, "Kit_Archetype")
+    if w <= 1 or h <= 1:
+        return
+    if arch == "radial":
+        raw = attr(inst, "Kit_RadialSlices") or "[]"
+        try:
+            slices = json.loads(raw) if isinstance(raw, str) else []
+        except ValueError:
+            slices = []
+        count = max(len(slices), 2)
+        active_idx = int(attr(inst, "Kit_RadialActive") or 1)
+        cx, cy = x + w / 2.0, y + h / 2.0
+        outer_r = min(w, h) * 0.46
+        inner_r = min(outer_r * 0.48, float(attr(inst, "Kit_RadialInnerRadius") or outer_r * 0.34))
+        step = 360.0 / count
+        start_deg = -90.0 - step / 2.0
+        bbox_out = [cx - outer_r, cy - outer_r, cx + outer_r, cy + outer_r]
+        bbox_in = [cx - inner_r, cy - inner_r, cx + inner_r, cy + inner_r]
+        # Subtle radial wheel backdrop disc
+        d.ellipse(bbox_out, fill=(14, 20, 30, 150), outline=(79, 216, 255, 110), width=2)
+        for i in range(count):
+            a0 = start_deg + i * step
+            a1 = a0 + step
+            is_active = (i + 1) == active_idx
+            s_col = None
+            if i < len(slices) and isinstance(slices[i], dict):
+                s_col = slices[i].get("color")
+            rgb = _hex_rgb(s_col, (79, 216, 255))
+            if is_active:
+                d.pieslice(bbox_out, start=a0, end=a1, fill=rgb + (78,), outline=rgb + (210,), width=2)
+            # Spoke divider line from inner ring to outer ring
+            rad_a = math.radians(a0)
+            p_in = (cx + math.cos(rad_a) * inner_r, cy + math.sin(rad_a) * inner_r)
+            p_out = (cx + math.cos(rad_a) * outer_r, cy + math.sin(rad_a) * outer_r)
+            d.line([p_in, p_out], fill=(140, 165, 195, 95), width=1)
+        d.ellipse(bbox_in, fill=(12, 18, 26, 210), outline=(79, 216, 255, 170), width=2)
+    elif arch == "skilltree":
+        for child in inst.get("Children") or []:
+            if child.get("ClassName") == "Folder" and child.get("Name") == "Edges":
+                for edge in child.get("Children") or []:
+                    enc = attr(edge, "Kit_Path")
+                    if not enc:
+                        continue
+                    thk = float(attr(edge, "Kit_PathThickness") or 3)
+                    colr = str(attr(edge, "Kit_PathColor") or "#4fd8ff")
+                    smooth_ = attr(edge, "Kit_PathSmooth") is not False
+                    closed_ = bool(attr(edge, "Kit_PathClosed"))
+                    # Subtle dark halo under each Bezier edge for readability
+                    for t_, c_ in ((thk + 3.0, "#0a0e14"), (thk, colr)):
+                        pl = path_layer(enc, w, h, t_, c_, smooth_, closed_, 1.0)
+                        if pl is not None:
+                            _composite_clipped(layer, pl[0], x - pl[1], y - pl[1])
+    elif arch == "card":
+        # Subtle top specular edge bevel to emphasize layered card depth
+        inset = max(2, int(radius * 0.4))
+        if w > inset * 2 + 8:
+            d.line([(x + inset, y + 2), (x + w - inset, y + 2)], fill=(255, 255, 255, 55), width=1)
+    elif arch == "drum":
+        # Subtle mechanical window trim lines
+        d.line([(x + 3, y + 2), (x + w - 3, y + 2)], fill=(255, 255, 255, 40), width=1)
+        d.line([(x + 3, y + h - 3), (x + w - 3, y + h - 3)], fill=(0, 0, 0, 90), width=1)
+    elif arch == "draggable":
+        # Subtle 2x3 drag grip indicator in top-right corner
+        gx0, gy0 = x + w - 18, y + 8
+        if w >= 48 and h >= 32:
+            for row in range(3):
+                for col in range(2):
+                    px_, py_ = gx0 + col * 5, gy0 + row * 5
+                    d.ellipse([px_, py_, px_ + 2, py_ + 2], fill=(220, 232, 245, 130))
+    elif arch == "inspect3d" or (cls == "ViewportFrame" and attr(inst, "Kit_Model")):
+        # Framed 3D studio stage + turntable ring + model badge
+        bx0, by0, bx1, by1 = x, y, x + max(w, 1) - 1, y + max(h, 1) - 1
+        d.rounded_rectangle([bx0, by0, bx1, by1], radius=radius, fill=(14, 20, 30, 225))
+        cx, cy = x + w / 2.0, y + h * 0.46
+        # Turntable ellipse platform near bottom
+        rx, ry = max(12.0, w * 0.32), max(5.0, h * 0.08)
+        ty = y + h * 0.72
+        d.ellipse([cx - rx, ty - ry, cx + rx, ty + ry], fill=(32, 52, 74, 120), outline=(79, 216, 255, 180), width=2)
+        d.ellipse([cx - rx * 0.68, ty - ry * 0.65, cx + rx * 0.68, ty + ry * 0.65], outline=(79, 216, 255, 95), width=1)
+        # Isometric 3D gem / pedestal placeholder silhouette
+        sz = max(12.0, min(w, h) * 0.22)
+        top_p = (cx, cy - sz)
+        bot_p = (cx, cy + sz * 0.85)
+        left_p = (cx - sz * 0.72, cy - sz * 0.08)
+        right_p = (cx + sz * 0.72, cy - sz * 0.08)
+        mid_p = (cx, cy + sz * 0.12)
+        d.polygon([top_p, right_p, bot_p, left_p], fill=(42, 78, 110, 140), outline=(120, 225, 255, 220))
+        d.line([top_p, mid_p, bot_p], fill=(160, 235, 255, 180), width=1)
+        d.line([left_p, mid_p, right_p], fill=(160, 235, 255, 180), width=1)
+        # Model name & orbit/turntable cue
+        model_nm = str(attr(inst, "Kit_Model") or "3D Model")
+        spin_deg = attr(inst, "Kit_Turntable")
+        orbit_on = attr(inst, "Kit_Orbit") is not False
+        tag = f"3D {'ORBIT' if orbit_on else 'VIEW'}" + (f" · {int(round(spin_deg))}°/s" if isinstance(spin_deg, (int, float)) and spin_deg else "")
+        f_title = font("GothamBold", max(11, min(15, int(h * 0.065))))
+        f_sub = font("GothamMedium", max(10, min(12, int(h * 0.05))))
+        tw = f_title.getlength(model_nm)
+        sw_t = f_sub.getlength(tag)
+        d.text((cx - tw / 2.0, y + h - 38), model_nm, fill=(234, 246, 255, 240), font=f_title)
+        d.text((cx - sw_t / 2.0, y + h - 20), tag, fill=(120, 210, 245, 210), font=f_sub)
+
+
 def wcag_lum(arr):
     """WCAG relative luminance of an (..., 3) 0..255 array"""
     import numpy as np
@@ -769,6 +891,10 @@ def draw_screen(model, sw, sh, anim=None, inset_px=None, bare=False):
                 p["Text"] = state["text"]
         layer = Image.new("RGBA", (sw, sh), (0, 0, 0, 0))
         d = ImageDraw.Draw(layer)
+        vis_box = intersect((x, y, w, h), clip) if clip is not None else (x, y, w, h)
+        clipped_away = (clip is not None) and (vis_box[2] <= 0.5 or vis_box[3] <= 0.5)
+        if clipped_away:
+            continue
         corner = one(inst, "UICorner")
         radius = 0
         if corner:
@@ -825,7 +951,8 @@ def draw_screen(model, sw, sh, anim=None, inset_px=None, bare=False):
                 pl = path_layer(attr(inst, "Kit_Path"), w, h, thk, colr, smooth_, closed_, share)
                 if pl is not None:
                     m_ = int(pl[1])
-                    layer.alpha_composite(pl[0], (max(0, int(x) - m_), max(0, int(y) - m_)))
+                    _composite_clipped(layer, pl[0], int(x) - m_, int(y) - m_)
+        _draw_archetype(inst, cls, layer, d, x, y, w, h, radius)
         if cls in ("ImageLabel", "ImageButton") and w > 0 and h > 0:
             art = art_image(attr(inst, "KitArt"))
             if art is not None:
@@ -1063,7 +1190,9 @@ def draw_screen(model, sw, sh, anim=None, inset_px=None, bare=False):
         shows = not str(inst.get("Name") or "").startswith("Fx_") and bool((cls in TEXT and str(p.get("Text") or "").strip() and (p.get("TextTransparency") or 0) < 0.95) or (
             cls in ("ImageLabel", "ImageButton") and (p.get("Image") or (((p.get("Attributes") or {}).get("Attributes") or {}).get("KitArt")))))
         if shows and w > 0 and h > 0 and w * h < 0.6 * sw * sh:
-            LAST_BOXES[path] = (x / sw, y / sh, w / sw, h / sh, cls in TEXT)  # (the squeeze check compares viewports in screen fractions)
+            bx_, by_, bw_, bh_ = vis_box
+            if bw_ > 0.5 and bh_ > 0.5:
+                LAST_BOXES[path] = (bx_ / sw, by_ / sh, bw_ / sw, bh_ / sh, cls in TEXT)  # (the squeeze check compares viewports in screen fractions)
         # Offscreen checks: for children clipped by a ClipsDescendants/ScrollingFrame ancestor (e.g. compass.Strip),
         # evaluate only the visible clipped intersection; elements clipped away inside an on-screen clipper are intentional.
         if clip is not None:
@@ -1111,8 +1240,8 @@ def draw_screen(model, sw, sh, anim=None, inset_px=None, bare=False):
     if sw >= 1900:
         placed = [(inst, box, path) for inst, box, _, path in lay.order]
         for inst, (x, y, w, h), path in placed:
-            if inst.get("ClassName") != "Frame" or w * h < 160 * 120 or path in gone or w * h >= 0.9 * sw * sh:
-                continue  # (a full-screen frame is a scrim or the root, not a panel)
+            if inst.get("ClassName") != "Frame" or w * h < 160 * 120 or path in gone or w * h >= 0.9 * sw * sh or attr(inst, "Kit_Archetype"):
+                continue  # (a full-screen frame is a scrim or the root, not a panel; archetypes manage their own layers)
             p = inst.get("Properties", {})
             grounded = (p.get("BackgroundTransparency") or 0) < 0.5 or any(
                 c.get("ClassName") == "ImageLabel" and c.get("Name") in ("Plate", "Shadow") for c in inst.get("Children") or [])
