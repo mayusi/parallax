@@ -74,6 +74,9 @@ def route_of(ident, piece, art_root, prov=None):
     m = re.match(r"^(.+)_(?:sheet|f\d+)$", piece)
     if m and os.path.isfile(os.path.join(d, f"{m.group(1)}.uifx.json")):
         return "uifx", f"{m.group(1)}.uifx.json"
+    m = re.match(r"^(.+)_(bronze|silver|gold|platinum|crimson|mythic|tiers)$", piece)
+    if m and os.path.isfile(os.path.join(d, f"{m.group(1)}.emblem.json")):
+        return "emblem", f"{m.group(1)}.emblem.json ({m.group(2)})"
     m = re.match(r"^(.+)_([A-Za-z0-9]|u\d+)$", piece)
     if m and os.path.isfile(os.path.join(d, f"{m.group(1)}.glyphs.json")):
         return "digits", f"{m.group(1)}.glyphs.json"

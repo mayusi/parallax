@@ -28,8 +28,8 @@ A project names its engine in `kit.config.json` (or `parallax.config.json`):
 ```
 
 `roblox` is the default and the only engine with emitters today; `godot`, `unreal` and `unity` are recognised and
-answered with this roadmap. The engine seam is live for the world pipeline today, separating pure engine-agnostic core modules from thin per-engine
-emitters:
+answered with this roadmap. The engine seam is live for both the world and UI pipelines today, separating pure
+engine-agnostic core modules from thin per-engine emitters:
 
 ```text
 kit/
@@ -48,28 +48,37 @@ kit/
       town_geom.luau       2D town geometry, lot subdivision, rigid rotation, and SAT quad collision
       town_metrics.luau    street graph construction, sightline analysis, walk-time measures, and summary
       town_steps.luau      town step emission, plan record, house kit, sloped ground plates, yards/markets/lamps, and vignettes
+    ui/                    engine-agnostic UI core (live today):
+      tokens.luau          skin palettes, identity token resolution, colour parsing, HSV & WCAG contrast math
+      layout.luau          UDim / percent / edge-expression coordinate solver, viewport reflows & slot placement
+      gates.luau           screen spec validation, accessibility/contrast, safe-inset, archetype & taste gates
   engines/
     roblox/
       world/               Roblox world emitters (live today):
         lighting_compiler.luau Lighting/Atmosphere/Clouds/Sky/DepthOfField Rojo trees + LightingZone crossfades
         meshpart_emitter.luau  native MeshPart + SurfaceAppearance (or TextureID), perf flags, KitMesh offline fallback
         rojo_emitter.luau      Rojo .model.json / .rbxlx parts, streaming cells, terrain chunks, HLOD cells, scratch places
+      ui/                  Roblox UI emitters (live today):
+        rojo_emitter.luau      Rojo ScreenGui / BillboardGui / SurfaceGui .model.json node trees, StyleSheets & Kit_* attributes
     godot/                 planned: .tscn / .tres text compiler, glTF animation libraries, Godot CLI / MCP, GDScript/C#
     unreal/                planned: Unreal Python AssetImportTask, .umap / .uasset, Niagara / MetaSounds, Remote Control
     unity/                 planned: C# AssetPostprocessor and .meta, Prefab / UXML / USS, Unity MCP, runtime package
 runtime/
-  core/        pure rules and state machines
-  roblox/      today's src/kit/ wrappers (Environment, ZoneMood, TerrainStream, WorldHlod, WorldMeshes, WorldStream, RoadBed, ...)
+  core/        pure rules and state machines (UiCombat, UiStyleRules, UiTextRules, UiArchetypes math, UiCanvasFx kernels, ...)
+  roblox/      today's src/kit/ wrappers (Environment, ZoneMood, TerrainStream, WorldHlod, WorldMeshes, WorldStream, RoadBed, Ui, UiArchetypes, UiCanvasFx, ...)
   godot/       addons/parallax/
   unreal/      Plugins/Parallax/
   unity/       Packages/com.parallax.runtime/
 ```
 
-Shared engine-agnostic tooling outside `kit/core/world/` — governance, PROMPT-X, vault, board, DCC, vision, audio DSP,
-and the Python world tools (`terrain_stamp.py`, `nav_audit.py`, `check_voxels.py`, `check_lints.py`,
+Shared engine-agnostic tooling outside `kit/core/world/` and `kit/core/ui/` — governance, PROMPT-X, vault, board, DCC,
+vision, audio DSP, the Python world tools (`terrain_stamp.py`, `nav_audit.py`, `check_voxels.py`, `check_lints.py`,
 `check_terrain_route.py`, `arch_kit.py`, `arch_blender.py`, `trims_pbr.py`, `style_packs/`, `interior_dresser.py`,
-`furnish_catalog.json`, `hlod_baker.py`, `bake_terrain_studio.py`) — also sits above the engine boundary and feeds
-neutral JSON/OBJ/FBX/PNG artifacts into any engine driver.
+`furnish_catalog.json`, `hlod_baker.py`, `bake_terrain_studio.py`), and the Python UI craft/GFX pipeline
+(`svg_render.py`, `surface.py`, `lookdev.py`, `paint.py`, `decompose.py`, `relight.py`, `typecraft.py`, `coherence.py`,
+`comp.py`, `patterns.py`, `uifx.py`, `emblem.py`, `portrait.py`, `sound.py`, `artboard.py`, `atlas.py`, `budget.py`,
+`rate.py`, `preview.py`, `reel.py`, `flow.py`) — also sits above the engine boundary and feeds neutral
+JSON/OBJ/FBX/PNG/OGG/MP4 artifacts into any engine driver.
 
 ## The nine drivers
 
