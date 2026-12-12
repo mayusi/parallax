@@ -1,0 +1,17 @@
+{
+  "schema": 1,
+  "engine": "procedural",
+  "name": "orrery_brass_engravings",
+  "concept": "orrery",
+  "about": "H+V seamless brushed antique gold-brass with finely etched astronomical degree markings and meridian rules",
+  "size": [
+    1024,
+    1024
+  ],
+  "grid": 1,
+  "frames": 1,
+  "tiling": true,
+  "tiling_axes": "xy",
+  "mode": "Static",
+  "baker": "kit/vfx/masterpiece_bakers.py"
+}

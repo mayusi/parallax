@@ -48,7 +48,7 @@ const SKIES = {
     rim: [0x9cc4ff, 0.78], rimPos: [36, 34, -44],
     fill: [0x506488, 0.26], fillPos: [24, 12, 32],
     floor: 0x11141c, floorRoughness: 0.36, floorMetalness: 0.18, floorEnvIntensity: 0.9,
-    gridColor: 0xa8b8d8, gridOpacity: 0.045,
+    gridColor: 0xa8b8d8, gridOpacity: 0.024, gridFadeInner: 10.0, gridFadeOuter: 22.0,
     zenith: 0x06070c, horizon: 0x10131d, ground: 0x06070c,
   },
   studio_light: {
@@ -59,7 +59,7 @@ const SKIES = {
     rim: [0xc8d8f0, 0.52], rimPos: [40, 36, -48],
     fill: [0xdce2ec, 0.24], fillPos: [26, 16, 34],
     floor: 0xcfd4dc, floorRoughness: 0.55, floorMetalness: 0.04, floorEnvIntensity: 0.65,
-    gridColor: 0x5c6472, gridOpacity: 0.055,
+    gridColor: 0x5c6472, gridOpacity: 0.055, gridFadeInner: 14.0, gridFadeOuter: 26.0,
     zenith: 0xb8bec9, horizon: 0xdde1e8, ground: 0xc5cbd6,
   },
 };
@@ -378,7 +378,8 @@ export function povEdgeFade(ndotv, edgeFade) {
 export function parseShellObj(raw) {
   const text = typeof raw === "string" ? raw : (raw && typeof raw === "object" ? (raw.obj || raw.text || "") : "");
   if (typeof text !== "string" || !text.trim()) return null;
-  const v = [], vt = [], pos = [], uv = [];
+  const v = [], vt = [], vn = [], pos = [], uv = [], nrm = [];
+  let hasAllVn = true;
   for (const rawLine of text.split(/\r?\n/)) {
     const s = rawLine.trim();
     if (!s || s.startsWith("#")) continue;
@@ -388,6 +389,8 @@ export function parseShellObj(raw) {
       v.push([parseFloat(parts[1]), parseFloat(parts[2]), parseFloat(parts[3])]);
     } else if (tag === "vt" && parts.length >= 3) {
       vt.push([parseFloat(parts[1]), parseFloat(parts[2])]);
+    } else if (tag === "vn" && parts.length >= 4) {
+      vn.push([parseFloat(parts[1]), parseFloat(parts[2]), parseFloat(parts[3])]);
     } else if (tag === "f" && parts.length >= 4) {
       const face = [];
       for (let k = 1; k < parts.length; k++) {
@@ -397,15 +400,19 @@ export function parseShellObj(raw) {
         vi = vi < 0 ? v.length + vi : vi - 1;
         let ti = tok.length > 1 && tok[1] !== "" ? parseInt(tok[1], 10) : NaN;
         if (Number.isFinite(ti)) ti = ti < 0 ? vt.length + ti : ti - 1;
-        face.push([vi, Number.isFinite(ti) ? ti : -1]);
+        let ni = tok.length > 2 && tok[2] !== "" ? parseInt(tok[2], 10) : NaN;
+        if (Number.isFinite(ni)) ni = ni < 0 ? vn.length + ni : ni - 1;
+        face.push([vi, Number.isFinite(ti) ? ti : -1, Number.isFinite(ni) ? ni : -1]);
       }
       for (let k = 1; k + 1 < face.length; k++) {
-        for (const [vi, ti] of [face[0], face[k], face[k + 1]]) {
+        for (const [vi, ti, ni] of [face[0], face[k], face[k + 1]]) {
           const pt = v[vi];
           if (!pt) continue;
           pos.push(pt[0], pt[1], pt[2]);
           const t = ti >= 0 && vt[ti] ? vt[ti] : [0, 0];
           uv.push(t[0], t[1]);
+          const n = ni >= 0 && vn[ni] ? vn[ni] : null;
+          if (n) nrm.push(n[0], n[1], n[2]); else hasAllVn = false;
         }
       }
     }
@@ -414,11 +421,103 @@ export function parseShellObj(raw) {
   const g = new THREE.BufferGeometry();
   g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
   g.setAttribute("uv", new THREE.Float32BufferAttribute(uv, 2));
-  g.computeVertexNormals();
+  if (hasAllVn && nrm.length === pos.length) {
+    g.setAttribute("normal", new THREE.Float32BufferAttribute(nrm, 3));
+  } else {
+    g.computeVertexNormals();
+  }
   return g;
 }
 let TOON_RAMP = null;
 function toonRamp() { if (!TOON_RAMP) { const d = new Uint8Array([70, 70, 70, 255, 160, 160, 160, 255, 255, 255, 255, 255]); TOON_RAMP = new THREE.DataTexture(d, 3, 1, THREE.RGBAFormat); TOON_RAMP.minFilter = TOON_RAMP.magFilter = THREE.NearestFilter; TOON_RAMP.needsUpdate = true; } return TOON_RAMP; }
+
+// Smooth welded vertex normals across coincident vertex positions (eps = 1e-4) WITHOUT touching UVs or seam splits.
+// Detects exact reversed-winding twin triangles on double-sided shells (e.g. shell_library.py OBJ exports) so front
+// and back surfaces weld independently without cancelling each other out — smooth across curved chrome, porcelain,
+// brass rings, aurora curtains, glass bells, and sharp cone tips.
+export function smoothShellNormals(geo, eps = 1e-4) {
+  if (!geo || !geo.attributes || !geo.attributes.position) return geo;
+  const posAttr = geo.attributes.position;
+  const pos = posAttr.array;
+  const vCount = posAttr.count;
+  if (vCount < 3) return geo;
+  const idxAttr = geo.index;
+  const idx = idxAttr ? idxAttr.array : null;
+  const triCount = idx ? Math.floor(idx.count / 3) : Math.floor(vCount / 3);
+  if (triCount < 1) return geo;
+
+  const inv = 1 / Math.max(eps, 1e-7);
+  const keys = new Array(vCount);
+  const frontBuckets = new Map();
+  const backBuckets = new Map();
+  for (let i = 0; i < vCount; i++) {
+    const o = i * 3;
+    const k = `${Math.round(pos[o] * inv)},${Math.round(pos[o + 1] * inv)},${Math.round(pos[o + 2] * inv)}`;
+    keys[i] = k;
+    if (!frontBuckets.has(k)) frontBuckets.set(k, [0, 0, 0]);
+    if (!backBuckets.has(k)) backBuckets.set(k, [0, 0, 0]);
+  }
+
+  // Classify double-sided twin triangles (identical unordered vertex position triple with opposite winding)
+  const seenTri = new Map();
+  const vertSide = new Int8Array(vCount);
+  const faceUnit = new Float32Array(vCount * 3);
+  for (let t = 0; t < triCount; t++) {
+    const a = idx ? idx[t * 3] : t * 3;
+    const b = idx ? idx[t * 3 + 1] : t * 3 + 1;
+    const c = idx ? idx[t * 3 + 2] : t * 3 + 2;
+    const ao = a * 3, bo = b * 3, co = c * 3;
+    const abx = pos[bo] - pos[ao], aby = pos[bo + 1] - pos[ao + 1], abz = pos[bo + 2] - pos[ao + 2];
+    const acx = pos[co] - pos[ao], acy = pos[co + 1] - pos[ao + 1], acz = pos[co + 2] - pos[ao + 2];
+    const nx = aby * acz - abz * acy;
+    const ny = abz * acx - abx * acz;
+    const nz = abx * acy - aby * acx;
+    const lenSq = nx * nx + ny * ny + nz * nz;
+    if (lenSq < 1e-24) continue;
+    const invLen = 1 / Math.sqrt(lenSq);
+    const ux = nx * invLen, uy = ny * invLen, uz = nz * invLen;
+
+    let k0 = keys[a], k1 = keys[b], k2 = keys[c];
+    if (k0 > k1) { const tmp = k0; k0 = k1; k1 = tmp; }
+    if (k1 > k2) { const tmp = k1; k1 = k2; k2 = tmp; }
+    if (k0 > k1) { const tmp = k0; k0 = k1; k1 = tmp; }
+    const triKey = `${k0}|${k1}|${k2}`;
+    let side = 1;
+    const prevN = seenTri.get(triKey);
+    if (prevN) {
+      if (prevN[0] * ux + prevN[1] * uy + prevN[2] * uz < 0) side = -1;
+    } else {
+      seenTri.set(triKey, [ux, uy, uz]);
+    }
+    const target = side === 1 ? frontBuckets : backBuckets;
+    for (const vi of [a, b, c]) {
+      const acc = target.get(keys[vi]);
+      acc[0] += nx; acc[1] += ny; acc[2] += nz;
+      vertSide[vi] = side;
+      const vo = vi * 3;
+      faceUnit[vo] = ux; faceUnit[vo + 1] = uy; faceUnit[vo + 2] = uz;
+    }
+  }
+
+  const out = new Float32Array(vCount * 3);
+  for (let i = 0; i < vCount; i++) {
+    const o = i * 3;
+    const acc = (vertSide[i] === -1 ? backBuckets : frontBuckets).get(keys[i]);
+    const len = acc ? Math.hypot(acc[0], acc[1], acc[2]) : 0;
+    if (len > 1e-12) {
+      out[o] = acc[0] / len; out[o + 1] = acc[1] / len; out[o + 2] = acc[2] / len;
+    } else {
+      const fl = Math.hypot(faceUnit[o], faceUnit[o + 1], faceUnit[o + 2]);
+      if (fl > 1e-12) {
+        out[o] = faceUnit[o] / fl; out[o + 1] = faceUnit[o + 1] / fl; out[o + 2] = faceUnit[o + 2] / fl;
+      } else {
+        out[o] = 0; out[o + 1] = 1; out[o + 2] = 0;
+      }
+    }
+  }
+  geo.setAttribute("normal", new THREE.Float32BufferAttribute(out, 3));
+  return geo;
+}
 
 class MeshLayer {
   constructor(player, el) {
@@ -450,6 +549,7 @@ class MeshLayer {
     this.solid = mat === "Glass" || mat === "SmoothPlastic" || mat === "Metal" || mat === "Fabric" || !!el.toon;
     const smoothShape = shape === "seq" || shape === "flame" || shape === "tongue" || shape === "sphere" || shape === "dome" || shape === "torus";
     const flatShading = el.smooth === false ? true : (el.smooth === true ? false : !smoothShape);
+    if (!flatShading) smoothShellNormals(geo);
     // Roblox Future rendering never GPU additive-blends MeshParts: under strictParity, use NormalBlending + linear emissive boost into Bloom
     const useAdditive = !player.strictParity && (mat === "Neon" || mat === "ForceField") && el.surface == null;
     this.parityEmissive = !this.solid && player.strictParity && (mat === "Neon" || mat === "ForceField") && el.surface == null;
@@ -933,9 +1033,14 @@ export class Player {
       gGeo.setAttribute("position", new THREE.Float32BufferAttribute(gp, 3));
       const gridMat = new THREE.ShaderMaterial({
         transparent: true, depthWrite: false, fog: false,
-        uniforms: { uColor: { value: new THREE.Color(K.gridColor || 0xa8b8d8) }, uOpacity: { value: K.gridOpacity != null ? K.gridOpacity : 0.045 } },
+        uniforms: {
+          uColor: { value: new THREE.Color(K.gridColor || 0xa8b8d8) },
+          uOpacity: { value: K.gridOpacity != null ? K.gridOpacity : 0.024 },
+          uFadeInner: { value: K.gridFadeInner != null ? K.gridFadeInner : 10.0 },
+          uFadeOuter: { value: K.gridFadeOuter != null ? K.gridFadeOuter : 22.0 },
+        },
         vertexShader: "varying vec3 vPos; void main(){ vPos = (modelMatrix * vec4(position, 1.0)).xyz; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }",
-        fragmentShader: "uniform vec3 uColor; uniform float uOpacity; varying vec3 vPos; void main(){ float r = length(vPos.xz); float fade = smoothstep(26.0, 14.0, r); if (fade <= 0.001) discard; gl_FragColor = vec4(uColor, uOpacity * fade); }",
+        fragmentShader: "uniform vec3 uColor; uniform float uOpacity; uniform float uFadeInner; uniform float uFadeOuter; varying vec3 vPos; void main(){ float r = length(vPos.xz); float fade = smoothstep(uFadeOuter, uFadeInner, r); if (fade <= 0.001) discard; gl_FragColor = vec4(uColor, uOpacity * fade); }",
       });
       s.add(new THREE.LineSegments(gGeo, gridMat));
     } else {
@@ -1196,36 +1301,54 @@ export class Player {
   envMap() {
     if (this.envTex) return this.envTex;
     if (!this.isStudioSky || typeof document === "undefined") return envMapFor(this);
-    // Museum-grade studio softbox PMREM for liquid chrome (Metal) & stained-glass (Glass) reflections
+    // Museum-grade studio softbox PMREM v2: dual cool-key + warm-fill overhead strips + subtle horizon rim
+    // for tactile brass, 24k gold, obsidian basalt, liquid chrome, and glazed porcelain reflections.
     const dark = this.skyName === "studio_dark";
     const c = document.createElement("canvas"); c.width = 512; c.height = 256;
     const g = c.getContext("2d");
     const gr = g.createLinearGradient(0, 0, 0, 256);
     if (dark) {
-      gr.addColorStop(0.0, "#0c101c");
-      gr.addColorStop(0.32, "#192136");
-      gr.addColorStop(0.49, "#2d3a58");
-      gr.addColorStop(0.52, "#121622");
-      gr.addColorStop(1.0, "#080a10");
+      gr.addColorStop(0.0, "#080b14");
+      gr.addColorStop(0.28, "#131a2c");
+      gr.addColorStop(0.47, "#283654");
+      gr.addColorStop(0.50, "#3a4c72");
+      gr.addColorStop(0.53, "#121724");
+      gr.addColorStop(1.0, "#06080d");
     } else {
-      gr.addColorStop(0.0, "#c8d0dc");
-      gr.addColorStop(0.35, "#eef2f8");
-      gr.addColorStop(0.50, "#f8fafc");
-      gr.addColorStop(0.56, "#bcc4d0");
-      gr.addColorStop(1.0, "#9aa2b0");
+      gr.addColorStop(0.0, "#c2cbd8");
+      gr.addColorStop(0.32, "#edf2f9");
+      gr.addColorStop(0.49, "#ffffff");
+      gr.addColorStop(0.54, "#b8c1ce");
+      gr.addColorStop(1.0, "#949dab");
     }
     g.fillStyle = gr; g.fillRect(0, 0, 512, 256);
-    // Softbox specular strips for crisp sculptural highlights on chrome & glass
-    const box = (x, y, w, h, col) => { g.fillStyle = col; g.fillRect(x, y, w, h); };
+    const softStrip = (x, y, w, h, rgb, peakA) => {
+      const sg = g.createLinearGradient(x, y, x + w, y);
+      sg.addColorStop(0.0, `rgba(${rgb},0)`);
+      sg.addColorStop(0.18, `rgba(${rgb},${peakA})`);
+      sg.addColorStop(0.82, `rgba(${rgb},${peakA})`);
+      sg.addColorStop(1.0, `rgba(${rgb},0)`);
+      g.fillStyle = sg;
+      g.fillRect(x, y, w, h);
+    };
     if (dark) {
-      box(56, 26, 150, 22, "rgba(255,248,236,0.92)");   // key softbox
-      box(310, 44, 130, 18, "rgba(170,208,255,0.82)");  // cool rim strip
-      box(170, 94, 190, 12, "rgba(130,156,210,0.48)");  // horizon accent strip
-      box(40, 168, 432, 16, "rgba(64,78,108,0.28)");    // subtle glossy floor bounce
+      // Crisp cool-key overhead softbox + warm-fill overhead softbox for dual-temperature metallic highlights
+      softStrip(36, 22, 168, 22, "236,246,255", 0.96);   // crisp cool-white key softbox
+      softStrip(276, 28, 164, 22, "255,238,208", 0.90);  // warm champagne-gold fill softbox
+      softStrip(160, 62, 140, 12, "185,216,255", 0.56);  // secondary zenith kicker
+      // Subtle horizon specular rim ribbons with negative-fill breaks for liquid chrome & porcelain curvature
+      softStrip(18, 118, 146, 10, "176,204,248", 0.68);
+      softStrip(220, 118, 152, 10, "255,226,188", 0.54);
+      softStrip(404, 120, 96, 8, "152,186,238", 0.58);
+      // Soft glossy studio floor bounce so downward-facing curves retain sculptural form
+      softStrip(30, 174, 452, 18, "76,94,132", 0.34);
     } else {
-      box(64, 20, 180, 26, "rgba(255,255,255,0.96)");   // bright overhead cove softbox
-      box(320, 48, 120, 22, "rgba(220,235,255,0.85)");  // cool architectural fill
-      box(220, 100, 56, 36, "rgba(70,78,92,0.32)");     // studio negative-fill contrast flag
+      softStrip(42, 18, 192, 26, "255,255,255", 0.98);   // bright cool overhead cove
+      softStrip(284, 26, 176, 24, "255,248,236", 0.92);  // warm ivory architectural fill
+      softStrip(120, 114, 150, 12, "235,244,255", 0.72); // crisp horizon specular ribbon
+      // Studio negative-fill contrast flags (gives porcelain & brass sharp dark reflection edges)
+      softStrip(206, 84, 62, 46, "56,64,78", 0.42);
+      softStrip(434, 88, 54, 42, "62,70,84", 0.36);
     }
     const t = new THREE.CanvasTexture(c);
     t.mapping = THREE.EquirectangularReflectionMapping;

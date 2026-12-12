@@ -1,0 +1,17 @@
+{
+  "schema": 1,
+  "engine": "procedural",
+  "name": "basalt_volcanic_crust",
+  "concept": "basalt",
+  "about": "H+V seamless matte dark charcoal volcanic basalt with micro-pitted porous grain and incandescent cherry-orange crevices",
+  "size": [
+    1024,
+    1024
+  ],
+  "grid": 1,
+  "frames": 1,
+  "tiling": true,
+  "tiling_axes": "xy",
+  "mode": "Static",
+  "baker": "kit/vfx/masterpiece_bakers.py"
+}

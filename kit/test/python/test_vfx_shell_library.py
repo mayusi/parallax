@@ -64,19 +64,25 @@ EXPECTED_SHELLS = (
     "abyssal_jelly_bell",
     "ferrofluid_spike_crown",
     "cathedral_rose_window",
+    "orrery_armillary_rings",
+    "kintsugi_vessel_shards",
+    "aurora_curtain_ribbon",
+    "clockwork_butterfly_wing",
+    "basalt_hex_pillars",
+    "mycelium_canopy_cluster",
 )
 
 
 class TestShellLibrary(unittest.TestCase):
-    def test_build_and_verify_all_47_canonical_shells(self):
-        self.assertEqual(len(EXPECTED_SHELLS), 47)
+    def test_build_and_verify_all_53_canonical_shells(self):
+        self.assertEqual(len(EXPECTED_SHELLS), 53)
         self.assertEqual(tuple(SL.SHELL_DEFS.keys()), EXPECTED_SHELLS)
         with tempfile.TemporaryDirectory() as tmp:
             out_dir = os.path.join(tmp, "shells")
             reg_path = os.path.join(tmp, "_shells.json")
             res = SL.build_shells(out_dir=out_dir, registry_path=reg_path)
             self.assertEqual(res["status"], "pass", res)
-            self.assertEqual(len(res["shells"]), 47)
+            self.assertEqual(len(res["shells"]), 53)
 
             ver = SL.verify_registry(registry_path=reg_path)
             self.assertEqual(ver["status"], "pass", ver)
@@ -157,8 +163,8 @@ class TestShellLibrary(unittest.TestCase):
 
             res = SL.generate_all(out_dir=out_dir, registry_path=reg_path, formats=("obj", "glb", "fbx"), use_blender=False)
             self.assertEqual(res["status"], "pass", res)
-            self.assertEqual(len(res["glb_exported"]), 47)
-            self.assertEqual(len(res["fbx_exported"]), 47)
+            self.assertEqual(len(res["glb_exported"]), 53)
+            self.assertEqual(len(res["fbx_exported"]), 53)
 
             ver = SL.verify_registry(registry_path=reg_path)
             self.assertEqual(ver["status"], "pass", ver)
@@ -210,7 +216,7 @@ class TestShellLibrary(unittest.TestCase):
 
             model = RM.emit_rojo_shell_model(reg_path, out_path=model_path, require_all_canonical=True)
             rep = RM.verify_shell_ids(model)
-            self.assertEqual(rep["uploaded_count"], 47)
+            self.assertEqual(rep["uploaded_count"], 53)
             self.assertEqual(rep["missing_ids"], [])
             # Verify Rojo 7 schema: Attributes is a sibling of Properties, not nested inside Properties
             for ch in model["Children"]:

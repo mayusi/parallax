@@ -1129,6 +1129,150 @@
         "UvScrollAxis": "none",
         "Triangles": 6208
       }
+    },
+    {
+      "Name": "orrery_armillary_rings",
+      "ClassName": "MeshPart",
+      "Properties": {
+        "Anchored": true,
+        "CanCollide": false,
+        "CanQuery": false,
+        "CanTouch": false,
+        "CastShadow": false,
+        "Massless": true,
+        "MeshId": "",
+        "Size": [
+          2.9171,
+          3.015,
+          2.5293
+        ],
+        "DoubleSided": true
+      },
+      "Attributes": {
+        "Pivot": "center",
+        "UvScrollAxis": "u",
+        "Triangles": 6464
+      }
+    },
+    {
+      "Name": "kintsugi_vessel_shards",
+      "ClassName": "MeshPart",
+      "Properties": {
+        "Anchored": true,
+        "CanCollide": false,
+        "CanQuery": false,
+        "CanTouch": false,
+        "CastShadow": false,
+        "Massless": true,
+        "MeshId": "",
+        "Size": [
+          2.0695,
+          2.54,
+          2.0659
+        ],
+        "DoubleSided": true
+      },
+      "Attributes": {
+        "Pivot": "base",
+        "UvScrollAxis": "none",
+        "Triangles": 4960
+      }
+    },
+    {
+      "Name": "aurora_curtain_ribbon",
+      "ClassName": "MeshPart",
+      "Properties": {
+        "Anchored": true,
+        "CanCollide": false,
+        "CanQuery": false,
+        "CanTouch": false,
+        "CastShadow": false,
+        "Massless": true,
+        "MeshId": "",
+        "Size": [
+          4.4668,
+          4.2394,
+          2.0685
+        ],
+        "DoubleSided": true
+      },
+      "Attributes": {
+        "Pivot": "base",
+        "UvScrollAxis": "u",
+        "Triangles": 6144
+      }
+    },
+    {
+      "Name": "clockwork_butterfly_wing",
+      "ClassName": "MeshPart",
+      "Properties": {
+        "Anchored": true,
+        "CanCollide": false,
+        "CanQuery": false,
+        "CanTouch": false,
+        "CastShadow": false,
+        "Massless": true,
+        "MeshId": "",
+        "Size": [
+          2.7772,
+          0.6984,
+          2.0991
+        ],
+        "DoubleSided": true
+      },
+      "Attributes": {
+        "Pivot": "center",
+        "UvScrollAxis": "none",
+        "Triangles": 3840
+      }
+    },
+    {
+      "Name": "basalt_hex_pillars",
+      "ClassName": "MeshPart",
+      "Properties": {
+        "Anchored": true,
+        "CanCollide": false,
+        "CanQuery": false,
+        "CanTouch": false,
+        "CastShadow": false,
+        "Massless": true,
+        "MeshId": "",
+        "Size": [
+          2.9035,
+          2.8509,
+          3.3427
+        ],
+        "DoubleSided": true
+      },
+      "Attributes": {
+        "Pivot": "base",
+        "UvScrollAxis": "v",
+        "Triangles": 660
+      }
+    },
+    {
+      "Name": "mycelium_canopy_cluster",
+      "ClassName": "MeshPart",
+      "Properties": {
+        "Anchored": true,
+        "CanCollide": false,
+        "CanQuery": false,
+        "CanTouch": false,
+        "CastShadow": false,
+        "Massless": true,
+        "MeshId": "",
+        "Size": [
+          2.5296,
+          2.9592,
+          2.4585
+        ],
+        "DoubleSided": true
+      },
+      "Attributes": {
+        "Pivot": "base",
+        "UvScrollAxis": "v",
+        "Triangles": 6800
+      }
     }
   ]
 }

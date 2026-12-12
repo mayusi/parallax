@@ -56,6 +56,12 @@ CANONICAL_SHELL_NAMES: tuple[str, ...] = (
     "abyssal_jelly_bell",
     "ferrofluid_spike_crown",
     "cathedral_rose_window",
+    "orrery_armillary_rings",
+    "kintsugi_vessel_shards",
+    "aurora_curtain_ribbon",
+    "clockwork_butterfly_wing",
+    "basalt_hex_pillars",
+    "mycelium_canopy_cluster",
 )
 
 

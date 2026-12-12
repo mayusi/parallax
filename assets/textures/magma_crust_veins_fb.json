@@ -1,0 +1,17 @@
+{
+  "schema": 1,
+  "engine": "procedural",
+  "name": "magma_crust_veins_fb",
+  "concept": "basalt",
+  "about": "4x4 OneShot animated slow-pulsing incandescent volcanic magma fissures splitting cooled obsidian crust",
+  "size": [
+    1024,
+    1024
+  ],
+  "grid": 4,
+  "frames": 16,
+  "tiling": false,
+  "tiling_axes": "none",
+  "mode": "OneShot",
+  "baker": "kit/vfx/masterpiece_bakers.py"
+}

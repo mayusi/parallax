@@ -24,6 +24,24 @@
     "grid": 1,
     "id": ""
   },
+  "aurora_shimmer_curtain": {
+    "id": "",
+    "file": "build/textures/aurora_shimmer_curtain.png",
+    "grid": 1,
+    "fallback": "rbxasset://textures/particles/smoke_main.dds"
+  },
+  "aurora_star_dust": {
+    "id": "",
+    "file": "build/textures/aurora_star_dust.png",
+    "grid": 1,
+    "fallback": "rbxasset://textures/particles/sparkles_main.dds"
+  },
+  "basalt_volcanic_crust": {
+    "id": "",
+    "file": "build/textures/basalt_volcanic_crust.png",
+    "grid": 1,
+    "fallback": "rbxasset://textures/particles/smoke_main.dds"
+  },
   "blade_impact_burst_fb": {
     "fallback": "rbxasset://textures/particles/sparkles_main.dds",
     "file": "build/textures/blade_impact_burst_fb.png",
@@ -35,6 +53,18 @@
     "file": "build/textures/blade_slash_streak.png",
     "grid": 1,
     "id": ""
+  },
+  "butterfly_filigree_opal": {
+    "id": "",
+    "file": "build/textures/butterfly_filigree_opal.png",
+    "grid": 1,
+    "fallback": "rbxasset://textures/particles/sparkles_main.dds"
+  },
+  "butterfly_gold_pollen": {
+    "id": "",
+    "file": "build/textures/butterfly_gold_pollen.png",
+    "grid": 1,
+    "fallback": "rbxasset://textures/particles/sparkles_main.dds"
   },
   "cathedral_prism_godray": {
     "id": "",
@@ -366,6 +396,18 @@
     "grid": 4,
     "id": ""
   },
+  "kintsugi_crack_glow_fb": {
+    "id": "",
+    "file": "build/textures/kintsugi_crack_glow_fb.png",
+    "grid": 4,
+    "fallback": "rbxasset://textures/particles/sparkles_main.dds"
+  },
+  "kintsugi_gold_veins": {
+    "id": "",
+    "file": "build/textures/kintsugi_gold_veins.png",
+    "grid": 1,
+    "fallback": "rbxasset://textures/particles/sparkles_main.dds"
+  },
   "lens_dirt": {
     "fallback": "rbxasset://textures/particles/sparkles_main.dds",
     "file": "build/textures/lens_dirt.png",
@@ -540,6 +582,12 @@
     "grid": 4,
     "id": ""
   },
+  "magma_crust_veins_fb": {
+    "id": "",
+    "file": "build/textures/magma_crust_veins_fb.png",
+    "grid": 4,
+    "fallback": "rbxasset://textures/particles/fire_main.dds"
+  },
   "marionette_cross_anchor": {
     "fallback": "rbxasset://textures/particles/sparkles_main.dds",
     "file": "build/textures/marionette_cross_anchor.png",
@@ -564,6 +612,18 @@
     "grid": 1,
     "id": ""
   },
+  "mycelium_gill_glow": {
+    "id": "",
+    "file": "build/textures/mycelium_gill_glow.png",
+    "grid": 1,
+    "fallback": "rbxasset://textures/particles/sparkles_main.dds"
+  },
+  "mycelium_neural_veins": {
+    "id": "",
+    "file": "build/textures/mycelium_neural_veins.png",
+    "grid": 1,
+    "fallback": "rbxasset://textures/particles/sparkles_main.dds"
+  },
   "origami_burn_edge_fb": {
     "fallback": "rbxasset://textures/particles/fire_main.dds",
     "file": "build/textures/origami_burn_edge_fb.png",
@@ -575,6 +635,18 @@
     "file": "build/textures/origami_talisman_paper.png",
     "grid": 1,
     "id": ""
+  },
+  "orrery_brass_engravings": {
+    "id": "",
+    "file": "build/textures/orrery_brass_engravings.png",
+    "grid": 1,
+    "fallback": "rbxasset://textures/particles/sparkles_main.dds"
+  },
+  "orrery_star_chart_lines": {
+    "id": "",
+    "file": "build/textures/orrery_star_chart_lines.png",
+    "grid": 1,
+    "fallback": "rbxasset://textures/particles/sparkles_main.dds"
   },
   "parry_deflect_spark_fb": {
     "fallback": "rbxasset://textures/particles/sparkles_main.dds",

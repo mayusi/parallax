@@ -44,6 +44,7 @@ class ShellGeo:
         self.verts: list[tuple[float, float, float]] = []
         self.uvs: list[tuple[float, float]] = []
         self.tris: list[tuple[int, int, int]] = []
+        self._smooth_verts: set[int] = set()
 
     def add_grid(
         self,
@@ -58,6 +59,7 @@ class ShellGeo:
             v = j / rows
             for i in range(cols + 1):
                 u = i / cols
+                self._smooth_verts.add(len(self.verts))
                 self.verts.append(pos_fn(u, v))
                 uv = uv_fn(u, v) if uv_fn else (u, v)
                 self.uvs.append((_clamp01(uv[0]), _clamp01(uv[1])))
@@ -124,7 +126,7 @@ class ShellGeo:
         )
 
     def compute_normals(self) -> list[tuple[float, float, float]]:
-        """Compute smooth unit vertex normals (deduplicating back-face windings so normals never cancel)."""
+        """Compute area-weighted unit vertex normals (seam-welded for smooth grids, flat for faceted tris)."""
         n = len(self.verts)
         acc = [[0.0, 0.0, 0.0] for _ in range(n)]
         seen: set[tuple[int, int, int]] = set()
@@ -143,11 +145,30 @@ class ShellGeo:
             nz = e1x * e2y - e1y * e2x
             mag = math.sqrt(nx * nx + ny * ny + nz * nz)
             if mag > 1e-10:
-                nx, ny, nz = nx / mag, ny / mag, nz / mag
+                # Area-weighted accumulation produces smoother curvature across non-uniform polar grids
                 for idx in (a, b, c):
                     acc[idx][0] += nx
                     acc[idx][1] += ny
                     acc[idx][2] += nz
+
+        # Weld normals across coincident UV-seam vertices on smooth add_grid surfaces (preserves flat add_tri creases!)
+        if self._smooth_verts:
+            pos_acc: dict[tuple[int, int, int], list[float]] = {}
+            for idx in self._smooth_verts:
+                px, py, pz = self.verts[idx]
+                pk = (int(round(px * 10000.0)), int(round(py * 10000.0)), int(round(pz * 10000.0)))
+                bucket = pos_acc.get(pk)
+                if bucket is None:
+                    pos_acc[pk] = [acc[idx][0], acc[idx][1], acc[idx][2]]
+                else:
+                    bucket[0] += acc[idx][0]
+                    bucket[1] += acc[idx][1]
+                    bucket[2] += acc[idx][2]
+            for idx in self._smooth_verts:
+                px, py, pz = self.verts[idx]
+                pk = (int(round(px * 10000.0)), int(round(py * 10000.0)), int(round(pz * 10000.0)))
+                acc[idx] = pos_acc[pk]
+
         out: list[tuple[float, float, float]] = []
         for nx, ny, nz in acc:
             mag = math.sqrt(nx * nx + ny * ny + nz * nz)
@@ -158,14 +179,17 @@ class ShellGeo:
         return out
 
     def to_obj(self, name: str) -> str:
+        normals = self.compute_normals()
         lines = [f"# Parallax static VFX shell: {name}", f"o {name}"]
         for x, y, z in self.verts:
             lines.append(f"v {x:.6f} {y:.6f} {z:.6f}")
         for u, v in self.uvs:
             lines.append(f"vt {u:.6f} {v:.6f}")
+        for nx, ny, nz in normals:
+            lines.append(f"vn {nx:.6f} {ny:.6f} {nz:.6f}")
         for a, b, c in self.tris:
             ia, ib, ic = a + 1, b + 1, c + 1
-            lines.append(f"f {ia}/{ia} {ib}/{ib} {ic}/{ic}")
+            lines.append(f"f {ia}/{ia}/{ia} {ib}/{ib}/{ib} {ic}/{ic}/{ic}")
         return "\n".join(lines) + "\n"
 
     def to_glb_bytes(self, name: str) -> bytes:
@@ -2107,6 +2131,451 @@ def _build_cathedral_rose_window() -> ShellGeo:
     return g
 
 
+def _rot_xyz(p: tuple[float, float, float], rx: float, ry: float, rz: float) -> tuple[float, float, float]:
+    x, y, z = p
+    cx, sx = math.cos(rx), math.sin(rx)
+    y, z = y * cx - z * sx, y * sx + z * cx
+    cy, sy = math.cos(ry), math.sin(ry)
+    x, z = x * cy + z * sy, -x * sy + z * cy
+    cz, sz = math.cos(rz), math.sin(rz)
+    x, y = x * cz - y * sz, x * sz + y * cz
+    return (x, y, z)
+
+
+def _build_orrery_armillary_rings() -> ShellGeo:
+    """Nested 3-axis beveled astronomical brass armillary rings + 3 orbiting planetary spheres on slender stems."""
+    g = ShellGeo()
+
+    def add_beveled_ring(
+        major_r: float,
+        band_w: float,
+        band_t: float,
+        rx: float,
+        ry: float,
+        rz: float,
+        segs: int = 44,
+        notches: int = 0,
+    ) -> None:
+        # Chamfered octagonal brass band cross-section (8 profile points around circumference)
+        hw, ht = band_w * 0.5, band_t * 0.5
+        ch = 0.28
+        prof = (
+            (-ht, -hw * (1.0 - ch)),
+            (-ht * (1.0 - ch), -hw),
+            (ht * (1.0 - ch), -hw),
+            (ht, -hw * (1.0 - ch)),
+            (ht, hw * (1.0 - ch)),
+            (ht * (1.0 - ch), hw),
+            (-ht * (1.0 - ch), hw),
+            (-ht, hw * (1.0 - ch)),
+        )
+        n_p = len(prof)
+
+        def r_pos(u: float, v: float) -> tuple[float, float, float]:
+            ang = u * TAU
+            idx_f = (v % 1.0) * n_p
+            i0 = int(idx_f) % n_p
+            i1 = (i0 + 1) % n_p
+            tf = idx_f - int(idx_f)
+            dr = prof[i0][0] * (1.0 - tf) + prof[i1][0] * tf
+            dy = prof[i0][1] * (1.0 - tf) + prof[i1][1] * tf
+            # Subtle engraved degree-notch reliefs along ecliptic outer edge
+            if notches > 0 and dr > 0.0:
+                notch = max(0.0, math.cos(ang * notches) ** 6.0) * 0.022
+                dr += notch
+            rr = major_r + dr
+            return _rot_xyz((math.cos(ang) * rr, dy, math.sin(ang) * rr), rx, ry, rz)
+
+        g.add_grid(segs, n_p, r_pos)
+
+    # 1. Outer Meridian Ring (upright), Tilted Ecliptic Band (with 24 degree notches), Inner Equatorial Ring
+    add_beveled_ring(1.48, 0.095, 0.055, math.radians(90.0), math.radians(16.0), 0.0, segs=44, notches=0)
+    add_beveled_ring(1.30, 0.165, 0.048, math.radians(23.5), math.radians(-12.0), math.radians(14.0), segs=48, notches=24)
+    add_beveled_ring(1.02, 0.082, 0.046, math.radians(-14.0), math.radians(28.0), math.radians(-18.0), segs=40, notches=0)
+
+    # 2. Central brass solar boss + slender polar spindle rod
+    def add_sphere(cx: float, cy: float, cz: float, rad: float, scols: int = 16, srows: int = 10) -> None:
+        def s_pos(u: float, v: float) -> tuple[float, float, float]:
+            lon = u * TAU
+            lat = 0.06 + v * (math.pi - 0.12)
+            sr = math.sin(lat) * rad
+            return (cx + math.cos(lon) * sr, cy + math.cos(lat) * rad, cz + math.sin(lon) * sr)
+
+        g.add_grid(scols, srows, s_pos)
+
+    def add_stem(p0: tuple[float, float, float], p1: tuple[float, float, float], rad: float) -> None:
+        dx, dy, dz = p1[0] - p0[0], p1[1] - p0[1], p1[2] - p0[2]
+        ln = math.sqrt(dx * dx + dy * dy + dz * dz)
+        if ln < 1e-4:
+            return
+        ax, ay, az = dx / ln, dy / ln, dz / ln
+        up = (0.0, 1.0, 0.0) if abs(ay) < 0.9 else (1.0, 0.0, 0.0)
+        tx = ay * up[2] - az * up[1]
+        ty = az * up[0] - ax * up[2]
+        tz = ax * up[1] - ay * up[0]
+        tl = math.sqrt(tx * tx + ty * ty + tz * tz)
+        tx, ty, tz = tx / tl, ty / tl, tz / tl
+        bx = ay * tz - az * ty
+        by = az * tx - ax * tz
+        bz = ax * ty - ay * tx
+
+        def t_pos(u: float, v: float) -> tuple[float, float, float]:
+            ang = u * TAU
+            ca, sa = math.cos(ang) * rad, math.sin(ang) * rad
+            return (
+                p0[0] + dx * v + tx * ca + bx * sa,
+                p0[1] + dy * v + ty * ca + by * sa,
+                p0[2] + dz * v + tz * ca + bz * sa,
+            )
+
+        g.add_grid(8, 2, t_pos)
+
+    # Central sun orb & polar axis spindle
+    add_sphere(0.0, 0.0, 0.0, 0.20, scols=16, srows=10)
+    p_top = _rot_xyz((0.0, 1.46, 0.0), math.radians(23.5), math.radians(-12.0), math.radians(14.0))
+    p_bot = _rot_xyz((0.0, -1.46, 0.0), math.radians(23.5), math.radians(-12.0), math.radians(14.0))
+    add_stem(p_bot, p_top, 0.022)
+
+    # 3 orbiting planetary spheres mounted on slender radial brass arm stems
+    planets = (
+        ((0.76, 0.24, 0.34), 0.145),
+        ((-0.54, -0.18, 0.42), 0.115),
+        ((-0.38, 0.32, -1.04), 0.105),
+    )
+    for pos, prad in planets:
+        add_stem((0.0, 0.0, 0.0), pos, 0.018)
+        add_sphere(pos[0], pos[1], pos[2], prad, scols=14, srows=8)
+
+    return g
+
+
+def _build_kintsugi_vessel_shards() -> ShellGeo:
+    """Classical ovoid porcelain vessel cleanly fractured into 10 slightly-exploded curved shards with wall thickness."""
+    g = ShellGeo()
+
+    def vase_r(v_norm: float) -> float:
+        # Classical Song/Ming ovoid porcelain silhouette (y = 0..2.40): foot -> full belly -> slender neck -> flared lip
+        if v_norm < 0.12:
+            t = v_norm / 0.12
+            return 0.42 + 0.06 * math.sin(t * math.pi * 0.5)
+        if v_norm < 0.72:
+            t = (v_norm - 0.12) / 0.60
+            return 0.48 + 0.44 * (max(0.0, math.sin(t * math.pi * 0.88)) ** 0.85)
+        t = (v_norm - 0.72) / 0.28
+        # Concave neck waist dipping to r=0.35 then flaring gracefully to r=0.47 lip
+        return 0.56 - 0.21 * math.sin(t * math.pi * 0.78) + 0.12 * (t ** 2.2)
+
+    # 10 organic kintsugi shards across 3 vertical tiers (a0_deg, a1_deg, v0, v1, dr_exp, dy_exp, tilt_deg, seed)
+    shard_specs = (
+        # Lower belly tier (3 shards)
+        (4.0, 122.0, 0.02, 0.36, 0.09, 0.02, 3.5, 11),
+        (126.0, 244.0, 0.02, 0.35, 0.11, 0.03, -4.0, 17),
+        (248.0, 360.0, 0.02, 0.37, 0.08, 0.02, 3.0, 23),
+        # Mid belly hero tier (4 shards — largest explosion gaps so molten gold glows through!)
+        (-12.0, 76.0, 0.38, 0.72, 0.15, 0.08, 5.5, 29),
+        (80.0, 172.0, 0.37, 0.71, 0.13, 0.06, -5.0, 37),
+        (176.0, 266.0, 0.38, 0.73, 0.16, 0.09, 4.5, 41),
+        (270.0, 344.0, 0.39, 0.71, 0.14, 0.07, -4.2, 47),
+        # Upper shoulder & flared neck tier (3 shards)
+        (12.0, 130.0, 0.74, 0.99, 0.12, 0.14, 6.0, 53),
+        (134.0, 250.0, 0.73, 0.99, 0.14, 0.16, -5.5, 59),
+        (254.0, 368.0, 0.75, 0.99, 0.11, 0.13, 4.8, 67),
+    )
+
+    h_total = 2.40
+    wall_t = 0.072
+
+    for a0_d, a1_d, v0, v1, dr_e, dy_e, tilt_d, sd in shard_specs:
+        a0, a1 = math.radians(a0_d), math.radians(a1_d)
+        a_mid = 0.5 * (a0 + a1)
+        v_mid = 0.5 * (v0 + v1)
+        off_x = math.cos(a_mid) * dr_e
+        off_z = math.sin(a_mid) * dr_e
+        tilt = math.radians(tilt_d)
+
+        def shard_pt(u: float, v: float, inner: bool) -> tuple[float, float, float]:
+            # Organic jagged kintsugi fault edge perturbation along shard boundaries!
+            jit_a = 0.065 * math.sin(v * math.pi * 2.3 + sd) * (1.0 - 2.0 * abs(u - 0.5)) * 0.0
+            edge_a = 0.048 * math.sin(v * math.pi * 3.0 + sd * 0.7) * (1.0 - u) + 0.048 * math.cos(v * math.pi * 2.5 + sd) * u
+            edge_v = 0.022 * math.sin(u * math.pi * 2.8 + sd * 1.1) * (1.0 - v) + 0.022 * math.cos(u * math.pi * 2.4 + sd) * v
+            ang = a0 + (a1 - a0) * u + edge_a + jit_a
+            vn = max(0.0, min(1.0, v0 + (v1 - v0) * v + edge_v))
+            rr = max(0.12, vase_r(vn) - (wall_t if inner else 0.0))
+            yy = vn * h_total
+            # Subtle radial outward tilt around shard midpoint
+            dy_loc = yy - v_mid * h_total
+            rr_t = rr + dy_loc * math.sin(tilt) * 0.35
+            return (math.cos(ang) * rr_t + off_x, yy + dy_e, math.sin(ang) * rr_t + off_z)
+
+        cols, rows = 8, 6
+        # Smooth outer porcelain face + smooth inner porcelain face
+        g.add_grid(cols, rows, lambda u, v, _sp=shard_pt: _sp(u, v, False))
+        g.add_grid(cols, rows, lambda u, v, _sp=shard_pt: _sp(u, v, True))
+
+        # Crisp fractured ceramic thickness rim walls along all 4 perimeter edges of the shard!
+        def add_rim_edge(pts_out: list[tuple[float, float, float]], pts_in: list[tuple[float, float, float]]) -> None:
+            m = len(pts_out)
+            for i in range(m - 1):
+                u0, u1 = i / (m - 1), (i + 1) / (m - 1)
+                g.add_tri(pts_out[i], pts_out[i + 1], pts_in[i + 1], (u0, 0.0), (u1, 0.0), (u1, 1.0))
+                g.add_tri(pts_out[i], pts_in[i + 1], pts_in[i], (u0, 0.0), (u1, 1.0), (u0, 1.0))
+
+        # Bottom, Top, Left, Right fracture walls
+        add_rim_edge([shard_pt(i / cols, 0.0, False) for i in range(cols + 1)], [shard_pt(i / cols, 0.0, True) for i in range(cols + 1)])
+        add_rim_edge([shard_pt(i / cols, 1.0, False) for i in range(cols + 1)], [shard_pt(i / cols, 1.0, True) for i in range(cols + 1)])
+        add_rim_edge([shard_pt(0.0, j / rows, False) for j in range(rows + 1)], [shard_pt(0.0, j / rows, True) for j in range(rows + 1)])
+        add_rim_edge([shard_pt(1.0, j / rows, False) for j in range(rows + 1)], [shard_pt(1.0, j / rows, True) for j in range(rows + 1)])
+
+    return g
+
+
+def _build_aurora_curtain_ribbon() -> ShellGeo:
+    """Tall, soaring, multi-pleated S-curved vertical sinusoidal ribbon sheet (64x24 grid) for polar aurora curtains."""
+    g = ShellGeo()
+
+    def curtain_pos(u: float, v: float) -> tuple[float, float, float]:
+        # u in [0, 1] sweeps horizontally along serpentine multi-pleated drapery; v in [0, 1] rises vertically!
+        s = (u - 0.5) * 2.0  # -1..1
+        # Sweeping serpentine polar ribbon path with 3 graceful aurora pleats
+        x = s * 2.35 + 0.34 * math.sin(u * 3.0 * math.pi + 0.35) + 0.14 * math.sin(u * 6.0 * math.pi)
+        z = (
+            0.78 * math.sin(u * 2.5 * math.pi - 0.4)
+            + 0.36 * math.cos(u * 5.0 * math.pi + 0.6)
+            + 0.16 * math.sin(u * 8.0 * math.pi)
+        )
+        # Upper-altitude geomagnetic field-line drift sway as curtain rises
+        x += 0.22 * (v ** 1.6) * math.cos(u * 2.5 * math.pi)
+        z += 0.28 * (v ** 1.5) * math.sin(u * 3.0 * math.pi + 0.5)
+
+        # Undulating luminous bottom hem rising into soaring vertical aurora rays
+        y_bot = 0.22 + 0.28 * math.sin(u * 3.5 * math.pi + 0.2) + 0.12 * math.cos(u * 7.0 * math.pi)
+        h_local = 3.25 + 0.42 * math.sin(u * math.pi) + 0.18 * math.cos(u * 5.0 * math.pi)
+        y = y_bot + v * h_local
+        return (x, y, z)
+
+    g.add_grid(64, 24, curtain_pos)
+    return g
+
+
+def _build_clockwork_butterfly_wing() -> ShellGeo:
+    """Sculpted 3D spread-wing swallowtail butterfly (~24 deg dihedral lift) with symmetric planar UVs aligned 1:1 with butterfly_filigree_opal."""
+    g = ShellGeo()
+
+    # Planar UV bounds matching butterfly_filigree_opal 1:1: x_flat in [-1.62, 1.62], z_flat in [-1.25, 1.25]
+    def wing_uv(xf: float, zf: float) -> tuple[float, float]:
+        return (_clamp01(0.5 + xf / 3.28), _clamp01(0.5 - zf / 2.56))
+
+    # Build symmetric Left (-1) and Right (+1) forewings + swallowtail hindwings!
+    dihedral = math.radians(24.0)
+    cd, sd = math.cos(dihedral), math.sin(dihedral)
+
+    for side in (-1.0, 1.0):
+        # 1. Forewing (sweeping arched upper wing: x_flat 0.08..1.52, z_flat -1.04..0.18)
+        def fw_flat(u: float, v: float, _s=side) -> tuple[float, float]:
+            # u: root (0) -> outer wingtip (1); v: leading edge (0) -> trailing edge (1)
+            # Rounded graceful monarch/swallowtail leading edge sweeping forward & outward
+            z_lead = -0.22 - 0.84 * (u ** 0.78) + 0.26 * (u ** 2.6)
+            z_trail = 0.18 - 0.24 * (u ** 1.15) - 0.36 * (u ** 3.2)
+            # Slight scalloped outer wingtip rounding
+            x_max = 1.52 * (1.0 - 0.18 * (v ** 1.7))
+            xf = _s * (0.07 + u * (x_max - 0.07))
+            zf = z_lead * (1.0 - v) + z_trail * v
+            return (xf, zf)
+
+        def fw_pos(u: float, v: float, _s=side) -> tuple[float, float, float]:
+            xf, zf = fw_flat(u, v)
+            ax = abs(xf)
+            # Gentle graceful dihedral lift (~24 deg) + subtle aerodynamic wing camber arch
+            camber = 0.085 * math.sin(v * math.pi) * math.sin(u * math.pi)
+            rx = _s * (ax * cd)
+            ry = ax * sd + camber
+            return (rx, ry, zf)
+
+        g.add_grid(14, 10, fw_pos, uv_fn=lambda u, v, _f=fw_flat: wing_uv(*_f(u, v)))
+
+        # 2. Hindwing with iconic scalloped margin & elongated swallowtail streamer!
+        def hw_flat(u: float, v: float, _s=side) -> tuple[float, float]:
+            # Polar-like fan from thorax anchor (0.06, 0.12) sweeping across rear sector [0.06*pi .. 0.46*pi]
+            ang = 0.08 + v * (math.pi * 0.44)
+            # Scalloped hindwing outline + unmistakable elongated swallowtail tip around v = 0.62!
+            scallop = 0.045 * math.sin(v * 5.0 * math.pi)
+            tail = 0.38 * math.exp(-(((v - 0.62) / 0.11) ** 2))
+            r_outer = (0.98 - 0.16 * v) * (0.86 + 0.14 * math.sin(v * math.pi)) + scallop + tail
+            rr = 0.06 + u * r_outer
+            xf = _s * (0.05 + math.cos(ang) * rr)
+            zf = 0.06 + math.sin(ang) * rr
+            return (xf, zf)
+
+        def hw_pos(u: float, v: float, _s=side) -> tuple[float, float, float]:
+            xf, zf = hw_flat(u, v)
+            ax = abs(xf)
+            # Slightly softer dihedral (~19 deg) so forewing overlaps hindwing gracefully in 3D
+            dh = math.radians(19.0)
+            camber = 0.05 * math.sin(u * math.pi) * math.sin(v * math.pi) - 0.025
+            return (_s * (ax * math.cos(dh)), ax * math.sin(dh) + camber, zf)
+
+        g.add_grid(14, 14, hw_pos, uv_fn=lambda u, v, _f=hw_flat: wing_uv(*_f(u, v)))
+
+        # 3. Delicate curved clockwork antenna sweeping forward & gently outward from head
+        def ant_pos(u: float, v: float, _s=side) -> tuple[float, float, float]:
+            ang = u * TAU
+            rad = 0.015 * (1.0 - 0.45 * v) + 0.008 * (v ** 4.0)
+            cx = _s * (0.03 + 0.24 * (v ** 1.35))
+            cy = 0.03 + 0.14 * math.sin(v * math.pi * 0.72)
+            cz = -0.44 - 0.56 * v
+            return (cx + math.cos(ang) * rad, cy + math.sin(ang) * rad, cz)
+
+        g.add_grid(6, 8, ant_pos)
+
+    # 4. Slender sculpted central butterfly head, thorax & tapering abdomen along Z (-0.48 .. +0.62)
+    def body_pos(u: float, v: float) -> tuple[float, float, float]:
+        ang = u * TAU
+        zz = -0.46 + v * 1.06
+        # Head bulb (v~0.08), robust thorax (v~0.32), slender tapered abdomen (v~0.55..1.0)
+        head = 0.065 * math.exp(-(((v - 0.07) / 0.08) ** 2))
+        thorax = 0.095 * math.exp(-(((v - 0.30) / 0.15) ** 2))
+        abdom = 0.062 * (max(0.0, math.sin(max(0.0, (v - 0.35) / 0.65) * math.pi)) ** 0.75)
+        rad = max(0.016, head + thorax + abdom)
+        return (math.cos(ang) * rad * 0.92, math.sin(ang) * rad * 0.85, zz)
+
+    g.add_grid(12, 16, body_pos, uv_fn=lambda u, v: wing_uv(0.0, -0.46 + v * 1.06))
+    return g
+
+
+def _build_basalt_hex_pillars() -> ShellGeo:
+    """Sculpted cluster of 11 interlocking hexagonal volcanic basalt columns at staggered heights with beveled top caps."""
+    g = ShellGeo()
+
+    # Tight honeycomb layout with intentional 0.055-stud volcanic magma fault crevices between columns!
+    # (cx, cz, radius, height, cap_tilt_x, cap_tilt_z)
+    pitch = 0.76
+    dy_hex = pitch * math.sqrt(3.0) * 0.5
+    pillars = (
+        # Hero central spire cluster
+        (0.00, 0.00, 0.385, 2.82, 0.08, -0.05),
+        (pitch, 0.00, 0.375, 2.26, -0.07, 0.06),
+        (-pitch, 0.00, 0.375, 2.42, 0.06, 0.08),
+        (pitch * 0.5, dy_hex, 0.372, 1.96, -0.05, -0.09),
+        (-pitch * 0.5, dy_hex, 0.372, 2.12, 0.09, -0.04),
+        (pitch * 0.5, -dy_hex, 0.372, 1.78, -0.08, 0.05),
+        (-pitch * 0.5, -dy_hex, 0.372, 1.54, 0.05, 0.07),
+        # Stepped outer terraced columns creating dramatic volcanic caldera silhouette
+        (pitch * 1.5, dy_hex, 0.360, 1.24, -0.06, -0.06),
+        (-pitch * 1.5, -dy_hex, 0.360, 1.12, 0.07, 0.05),
+        (0.00, dy_hex * 2.0, 0.355, 0.94, -0.04, -0.08),
+        (0.00, -dy_hex * 2.0, 0.355, 0.76, 0.06, 0.06),
+    )
+
+    for cx, cz, rad, h, tx, tz in pillars:
+        bevel_h = 0.11
+        rad_top = rad * 0.84
+        base_ring = []
+        shaft_top = []
+        cap_ring = []
+        for i in range(6):
+            ang = i * (TAU / 6.0) + math.radians(30.0)
+            ca, sa = math.cos(ang), math.sin(ang)
+            px_b, pz_b = cx + ca * rad, cz + sa * rad
+            px_t, pz_t = cx + ca * rad_top, cz + sa * rad_top
+            tilt_y = ca * rad * tx + sa * rad * tz
+            base_ring.append((px_b, 0.0, pz_b))
+            shaft_top.append((px_b, max(0.25, h - bevel_h + tilt_y), pz_b))
+            cap_ring.append((px_t, max(0.32, h + tilt_y * 0.85), pz_t))
+
+        cap_center = (cx, h + 0.025, cz)
+        for i in range(6):
+            j = (i + 1) % 6
+            u0, u1 = i / 6.0, (i + 1) / 6.0
+            # Vertical hexagonal basalt shaft wall (v=0 base -> v=0.88 shoulder)
+            g.add_tri(base_ring[i], base_ring[j], shaft_top[j], (u0, 0.0), (u1, 0.0), (u1, 0.88))
+            g.add_tri(base_ring[i], shaft_top[j], shaft_top[i], (u0, 0.0), (u1, 0.88), (u0, 0.88))
+            # Crisp chamfered hexagonal bevel collar (v=0.88 -> 0.96)
+            g.add_tri(shaft_top[i], shaft_top[j], cap_ring[j], (u0, 0.88), (u1, 0.88), (u1, 0.96))
+            g.add_tri(shaft_top[i], cap_ring[j], cap_ring[i], (u0, 0.88), (u1, 0.96), (u0, 0.96))
+            # Top volcanic fracture cap fan
+            g.add_tri(cap_ring[i], cap_ring[j], cap_center, (u0, 0.96), (u1, 0.96), (0.5, 1.0))
+
+    return g
+
+
+def _build_mycelium_canopy_cluster() -> ShellGeo:
+    """Cluster of 5 graceful curved bioluminescent forest mushrooms with fluted bell caps, concave gill undersides & slender curving stems."""
+    g = ShellGeo()
+
+    # 5 organic forest mushrooms: (root_x, root_z, height, cap_r, cap_h, lean_ang, lean_dist, cap_tilt)
+    mushrooms = (
+        (0.00, 0.00, 2.52, 0.88, 0.56, 0.35, 0.34, 0.22),
+        (0.38, -0.26, 1.88, 0.66, 0.44, -0.75, 0.56, 0.30),
+        (-0.42, 0.20, 1.54, 0.58, 0.38, 2.35, 0.52, 0.28),
+        (0.18, 0.44, 1.06, 0.42, 0.28, 1.25, 0.46, 0.34),
+        (-0.34, -0.36, 0.76, 0.34, 0.22, -2.25, 0.38, 0.32),
+    )
+
+    for idx, (rx0, rz0, h, cap_r, cap_h, l_ang, l_dist, c_tilt) in enumerate(mushrooms):
+        ca_l, sa_l = math.cos(l_ang), math.sin(l_ang)
+
+        def stem_center(v: float) -> tuple[float, float, float]:
+            # Graceful S-curving organic stem rising from root base (y=0) to cap apex attachment
+            sway = l_dist * (max(0.0, math.sin(v * math.pi * 0.72)) ** 1.15)
+            lat = 0.08 * math.sin(v * math.pi * 1.4 + idx)
+            cx = rx0 + ca_l * sway - sa_l * lat
+            cz = rz0 + sa_l * sway + ca_l * lat
+            cy = v * h
+            return (cx, cy, cz)
+
+        # 1. Slender curving stem (flares gently at mycelium root base y=0, narrows near cap collar)
+        def stem_pos(u: float, v: float, _sc=stem_center, _cr=cap_r) -> tuple[float, float, float]:
+            ang = u * TAU
+            cx, cy, cz = _sc(v)
+            base_r = _cr * 0.16
+            rad = base_r * (1.45 - 0.78 * (v ** 0.55) + 0.18 * (v ** 3.0))
+            return (cx + math.cos(ang) * rad, cy, cz + math.sin(ang) * rad)
+
+        g.add_grid(10, 8, stem_pos)
+
+        # Cap anchor & orientation basis (tilts gracefully outward along lean direction!)
+        top_x, top_y, top_z = stem_center(1.0)
+        ct, st = math.cos(c_tilt), math.sin(c_tilt)
+
+        def to_cap_world(lx: float, ly: float, lz: float) -> tuple[float, float, float]:
+            # Rotate in lean plane (local +X along lean_ang, local +Y up)
+            rx_l = lx * ct + ly * st
+            ry_l = -lx * st + ly * ct
+            wx = top_x + rx_l * ca_l - lz * sa_l
+            wy = top_y + ry_l
+            wz = top_z + rx_l * sa_l + lz * ca_l
+            return (wx, wy, wz)
+
+        # 2. Fluted organic bell cap top dome (v=0 apex -> v=1 scalloped margin)
+        def cap_top_pos(u: float, v: float, _cr=cap_r, _ch=cap_h, _idx=idx) -> tuple[float, float, float]:
+            ang = u * TAU
+            flute = 1.0 + 0.055 * (v ** 1.8) * math.cos(14.0 * ang + _idx)
+            rr = max(0.015, _cr * (v ** 0.88) * flute)
+            # Graceful bell dome with slight upturned translucent mushroom margin
+            ly = _ch * (max(0.0, math.cos(v * math.pi * 0.49)) ** 0.85) + 0.04 * _ch * math.cos(14.0 * ang + _idx) * (v ** 2.2) - _ch * 0.24
+            return to_cap_world(math.cos(ang) * rr, ly, math.sin(ang) * rr)
+
+        g.add_grid(20, 8, cap_top_pos)
+
+        # 3. Concave radial bioluminescent gill underside tucking from margin into upper stem
+        def gill_pos(u: float, v: float, _cr=cap_r, _ch=cap_h, _idx=idx) -> tuple[float, float, float]:
+            ang = u * TAU
+            flute = 1.0 + 0.055 * ((1.0 - v) ** 1.8) * math.cos(14.0 * ang + _idx)
+            # v=0: outer cap rim -> v=1: inner stem collar
+            rr = (_cr * (1.0 - 0.86 * v) + _cr * 0.04) * flute
+            ly = -_ch * 0.24 + _ch * 0.34 * math.sin(v * math.pi * 0.65) + 0.018 * _ch * math.cos(24.0 * ang) * (1.0 - v)
+            return to_cap_world(math.cos(ang) * rr, ly, math.sin(ang) * rr)
+
+        def gill_uv(u: float, v: float) -> tuple[float, float]:
+            ang = u * TAU
+            r_uv = 0.45 * (1.0 - 0.82 * v)
+            return (_clamp01(0.5 + math.cos(ang) * r_uv), _clamp01(0.5 + math.sin(ang) * r_uv))
+
+        g.add_grid(20, 5, gill_pos, uv_fn=gill_uv)
+
+    return g
+
+
 SHELL_DEFS: dict[str, dict[str, Any]] = {
     "slash_crescent": {"builder": _build_slash_crescent, "pivot": "center", "uvScrollAxis": "u"},
     "slash_double_arc": {"builder": _build_slash_double_arc, "pivot": "center", "uvScrollAxis": "u"},
@@ -2155,6 +2624,12 @@ SHELL_DEFS: dict[str, dict[str, Any]] = {
     "abyssal_jelly_bell": {"builder": _build_abyssal_jelly_bell, "pivot": "center", "uvScrollAxis": "v"},
     "ferrofluid_spike_crown": {"builder": _build_ferrofluid_spike_crown, "pivot": "base", "uvScrollAxis": "none"},
     "cathedral_rose_window": {"builder": _build_cathedral_rose_window, "pivot": "center", "uvScrollAxis": "none"},
+    "orrery_armillary_rings": {"builder": _build_orrery_armillary_rings, "pivot": "center", "uvScrollAxis": "u"},
+    "kintsugi_vessel_shards": {"builder": _build_kintsugi_vessel_shards, "pivot": "base", "uvScrollAxis": "none"},
+    "aurora_curtain_ribbon": {"builder": _build_aurora_curtain_ribbon, "pivot": "base", "uvScrollAxis": "u"},
+    "clockwork_butterfly_wing": {"builder": _build_clockwork_butterfly_wing, "pivot": "center", "uvScrollAxis": "none"},
+    "basalt_hex_pillars": {"builder": _build_basalt_hex_pillars, "pivot": "base", "uvScrollAxis": "v"},
+    "mycelium_canopy_cluster": {"builder": _build_mycelium_canopy_cluster, "pivot": "base", "uvScrollAxis": "v"},
 }
 
 

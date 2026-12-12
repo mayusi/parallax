@@ -1,0 +1,17 @@
+{
+  "schema": 1,
+  "engine": "procedural",
+  "name": "mycelium_neural_veins",
+  "concept": "mycelium",
+  "about": "Organic branching bioluminescent cyan-amber fungal hyphae root network radiating from center",
+  "size": [
+    1024,
+    1024
+  ],
+  "grid": 1,
+  "frames": 1,
+  "tiling": false,
+  "tiling_axes": "none",
+  "mode": "Static",
+  "baker": "kit/vfx/masterpiece_bakers.py"
+}

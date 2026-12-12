@@ -13,10 +13,15 @@ Public API:
 
 from __future__ import annotations
 
+import argparse
+import glob
+import json
 import math
 import os
+import re
 import shutil
 import subprocess
+import sys
 import tempfile
 from typing import Any, Sequence
 
@@ -34,6 +39,8 @@ PLATE_W = 2400
 PLATE_H = 1350
 GALLERY_W = 2400
 GALLERY_H = 1500
+GALLERY_3X2_H = 1080
+PLATE_HERO_BOX = (506, 156, 1894, 937)  # exact un-overlaid 1388x781 16:9 hero panel in 2400x1350 studio plates
 MARGIN = 44
 
 DEFAULT_BEAT_LABELS = ("01 · ONSET", "02 · CLIMAX", "03 · RESOLVE", "04 · STUDIO LIGHT")
@@ -138,10 +145,33 @@ def _rgb_to_hex(rgb: Sequence[int]) -> str:
     return f"#{r:02X}{g:02X}{b:02X}"
 
 
+def resolve_plate_subtitle(preset_doc: dict[str, Any] | None, fallback_subtitle: str = "") -> str:
+    """Resolve an editorial plate subtitle, preferring `meta.uniqueness_brief.metaphor`."""
+    if isinstance(preset_doc, dict):
+        meta = preset_doc.get("meta")
+        if isinstance(meta, dict):
+            brief = meta.get("uniqueness_brief")
+            if isinstance(brief, dict):
+                metaphor = brief.get("metaphor")
+                if isinstance(metaphor, str) and metaphor.strip():
+                    return f"{metaphor.strip()}  ·  Pure-VFX Studio Breakdown  ·  Parallax"
+        if fallback_subtitle and fallback_subtitle.strip():
+            return fallback_subtitle.strip()
+        raw_cat = preset_doc.get("vfx_category") or preset_doc.get("category") or preset_doc.get("family")
+        if isinstance(raw_cat, str) and raw_cat.strip():
+            cat_clean = re.sub(r"[_-]+", " ", raw_cat).strip().title()
+            if cat_clean.lower() not in ("real time vfx", "vfx"):
+                return f"{cat_clean}  ·  Pure-VFX Studio Breakdown  ·  Parallax"
+    if fallback_subtitle and fallback_subtitle.strip():
+        return fallback_subtitle.strip()
+    return "Pure-VFX Studio Breakdown  ·  Parallax"
+
+
 def extract_palette_swatches(image_path: str, count: int = 5) -> list[dict[str, Any]]:
     """Extract dominant non-background VFX accent colors from a hero peak frame.
 
-    Ignores dark/neutral studio cyclorama backdrops and returns `count` deterministic
+    Ignores dark/neutral studio cyclorama backdrops and dim grey shadows so the 5
+    swatches spotlight the true signature colors of the VFX, returning deterministic
     swatches as `[{"rgb": [r, g, b], "hex": "#RRGGBB"}, ...]`.
     """
     n_target = max(1, int(count))
@@ -166,16 +196,26 @@ def extract_palette_swatches(image_path: str, count: int = 5) -> list[dict[str, 
     cmin = flat.min(axis=1)
     sat = np.where(cmax > 1e-3, (cmax - cmin) / np.maximum(cmax, 1e-3), 0.0)
     val = cmax / 255.0
+    lum = (0.2126 * flat[:, 0] + 0.7152 * flat[:, 1] + 0.0722 * flat[:, 2]) / 255.0
     bg_dist = np.linalg.norm(flat - bg_rgb, axis=1)
 
-    # Primary mask: vivid or strongly luminous VFX accents distinct from cyclorama (ignore dark AA fringes).
-    mask = (bg_dist >= 32.0) & (((sat >= 0.18) & (val >= 0.24)) | ((val >= 0.40) & (bg_dist >= 46.0)))
+    # Primary mask: reject dim dark-grey cyclorama & low-chroma shadow fringe pixels.
+    not_dim_grey = ~((lum < 0.24) & (sat < 0.22))
+    mask = (
+        (bg_dist >= 34.0)
+        & not_dim_grey
+        & (((sat >= 0.20) & (val >= 0.28) & (lum >= 0.14)) | ((lum >= 0.42) & (bg_dist >= 48.0)))
+    )
     candidates = flat[mask]
 
-    # Relaxed mask for subtle monochrome / silver / negative-space void VFX.
+    # Secondary mask for silver / metallic chrome / sculptural matte-physical VFX.
     if len(candidates) < max(24, n_target * 6):
-        mask2 = (bg_dist >= 16.0) & (val >= 0.08)
+        mask2 = (bg_dist >= 24.0) & not_dim_grey & (lum >= 0.18)
         candidates = flat[mask2]
+    # Relaxed mask for subtle monochrome / negative-space void VFX.
+    if len(candidates) < max(16, n_target * 4):
+        mask3 = (bg_dist >= 16.0) & (val >= 0.10)
+        candidates = flat[mask3]
     if len(candidates) < n_target:
         # Final fallback: pick highest-contrast pixels against background.
         order = np.argsort(-bg_dist)
@@ -196,8 +236,8 @@ def extract_palette_swatches(image_path: str, count: int = 5) -> list[dict[str, 
             np.linalg.norm(candidates[:, None, :] - centroids[None, :ci, :], axis=2),
             axis=1,
         )
-        # Bias farthest-point selection toward vivid luminous VFX colors rather than dark edge fringes.
-        weighted = dists * (0.45 + 0.35 * cand_sat + 0.20 * cand_lum)
+        # Bias farthest-point selection toward vivid luminous VFX colors rather than dim dark-grey pixels.
+        weighted = dists * (0.40 + 0.38 * cand_sat + 0.22 * cand_lum)
         centroids[ci] = candidates[int(np.argmax(weighted))]
 
     # Deterministic Lloyd k-means refinement (12 iterations).
@@ -213,7 +253,7 @@ def extract_palette_swatches(image_path: str, count: int = 5) -> list[dict[str, 
             if len(pts) > 0:
                 centroids[ci] = pts.mean(axis=0)
 
-    # Deduplicate overly close centroids while keeping prominence counts.
+    # Deduplicate overly close centroids while discarding dim neutral-grey shadow drift when brighter clusters exist.
     clusters: list[tuple[int, np.ndarray]] = []
     for ci in range(k):
         cnt = int(np.sum(labels == ci))
@@ -221,8 +261,18 @@ def extract_palette_swatches(image_path: str, count: int = 5) -> list[dict[str, 
             clusters.append((cnt, centroids[ci]))
     clusters.sort(key=lambda item: -item[0])
 
+    def _is_dim_grey(rgb: np.ndarray) -> bool:
+        mx = float(rgb.max())
+        mn = float(rgb.min())
+        s = (mx - mn) / max(mx, 1e-3)
+        l_val = (0.2126 * float(rgb[0]) + 0.7152 * float(rgb[1]) + 0.0722 * float(rgb[2])) / 255.0
+        return l_val < 0.22 and s < 0.22
+
+    vivid_clusters = [(cnt, rgb) for cnt, rgb in clusters if not _is_dim_grey(rgb)]
+    active_clusters = vivid_clusters if vivid_clusters else clusters
+
     deduped: list[np.ndarray] = []
-    for _, rgb in clusters:
+    for _, rgb in active_clusters:
         if all(float(np.linalg.norm(rgb - prev)) >= 22.0 for prev in deduped):
             deduped.append(rgb)
 
@@ -230,12 +280,12 @@ def extract_palette_swatches(image_path: str, count: int = 5) -> list[dict[str, 
     if not deduped:
         deduped.append(np.array([180.0, 190.0, 210.0], dtype=np.float32))
     base = deduped[0]
-    step_factors = (1.35, 0.72, 1.60, 0.48, 0.28)
+    step_factors = (1.35, 0.78, 1.58, 0.62, 0.45)
     idx_step = 0
     while len(deduped) < n_target:
         fac = step_factors[idx_step % len(step_factors)]
         idx_step += 1
-        synth = np.clip(base * fac + (18.0 if fac > 1.0 else -6.0), 18.0, 248.0)
+        synth = np.clip(base * fac + (20.0 if fac > 1.0 else 4.0), 36.0, 248.0)
         deduped.append(synth)
 
     deduped = deduped[:n_target]
@@ -358,6 +408,7 @@ def build_studio_plate(
     subtitle: str = "",
     metrics_line: str | None = None,
     swatches: Sequence[dict[str, Any]] | None = None,
+    preset_doc: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
     """Render a museum-grade 2400x1350 ArtStation breakdown plate on #090b10 matte canvas.
 
@@ -397,6 +448,8 @@ def build_studio_plate(
     draw.text((MARGIN, MARGIN - 2), clean_title, fill=TEXT_PRIMARY, font=font_title)
 
     sub_text = str(subtitle or "").strip()
+    if preset_doc is not None and (not sub_text or sub_text.lower().startswith("real time vfx")):
+        sub_text = resolve_plate_subtitle(preset_doc, fallback_subtitle=sub_text)
     if sub_text:
         clean_sub = _truncate_text(draw, sub_text, font_sub, max_title_w)
         draw.text((MARGIN, MARGIN + 38), clean_sub, fill=TEXT_MUTED, font=font_sub)
@@ -481,6 +534,7 @@ def build_studio_plate(
         "strip_y": strip_y,
         "strip_tile_size": [tile_w, tile_h],
         "caption_y": caption_y,
+        "subtitle": sub_text,
         "labels": [lbl for lbl, _ in strip_entries[:4]],
     }
 
@@ -491,9 +545,11 @@ def build_gallery_sheet(
     cols: int = 3,
     title: str = "PARALLAX VFX — STUDIO GALLERY",
     subtitle: str = "Pure-VFX Studio Captures · Roblox Parity Ready",
+    size: tuple[int, int] | None = None,
 ) -> dict[str, Any]:
-    """Render a clean 2400x1500 ArtStation portfolio contact sheet on #090b10 matte canvas.
+    """Render a clean ArtStation portfolio contact sheet on #090b10 matte canvas.
 
+    Defaults to 2400x1500 (3x3), and accepts explicit `size=(2400, 1080)` for panoramic 3x2 sheets.
     Every frame has a crisp 1px hairline border with captions strictly beneath the image.
     """
     normalized: list[dict[str, str]] = []
@@ -518,8 +574,10 @@ def build_gallery_sheet(
 
     n_cols = max(1, int(cols))
     n_rows = max(1, int(math.ceil(len(normalized) / n_cols)))
+    gal_w = int(size[0]) if size else GALLERY_W
+    gal_h = int(size[1]) if size else GALLERY_H
 
-    canvas = Image.new("RGB", (GALLERY_W, GALLERY_H), MATTE_BG)
+    canvas = Image.new("RGB", (gal_w, gal_h), MATTE_BG)
     draw = ImageDraw.Draw(canvas)
 
     font_title = _load_font(30, weight="bold")
@@ -528,7 +586,7 @@ def build_gallery_sheet(
     font_card_sub = _load_font(12, weight="regular")
 
     # Header
-    inner_w = GALLERY_W - 2 * MARGIN
+    inner_w = gal_w - 2 * MARGIN
     clean_title = _truncate_text(draw, str(title or "").strip().upper(), font_title, inner_w)
     draw.text((MARGIN, MARGIN - 2), clean_title, fill=TEXT_PRIMARY, font=font_title)
     if subtitle:
@@ -536,11 +594,11 @@ def build_gallery_sheet(
         draw.text((MARGIN, MARGIN + 38), clean_sub, fill=TEXT_MUTED, font=font_sub)
 
     header_rule_y = 122
-    draw.line([(MARGIN, header_rule_y), (GALLERY_W - MARGIN, header_rule_y)], fill=HAIRLINE, width=1)
+    draw.line([(MARGIN, header_rule_y), (gal_w - MARGIN, header_rule_y)], fill=HAIRLINE, width=1)
 
     # Grid layout preserving 16:9 frames and generous caption margin below every card
     grid_top = header_rule_y + 28
-    grid_h = GALLERY_H - MARGIN - grid_top
+    grid_h = gal_h - MARGIN - grid_top
     col_gap = 28
     row_gap = 30
     has_sub = any(bool(it["subtitle"]) for it in normalized)
@@ -558,7 +616,7 @@ def build_gallery_sheet(
 
     total_grid_w = n_cols * tile_w + (n_cols - 1) * col_gap
     total_grid_h = n_rows * (tile_h + caption_block_h) + (n_rows - 1) * row_gap
-    origin_x = (GALLERY_W - total_grid_w) // 2
+    origin_x = (gal_w - total_grid_w) // 2
     origin_y = grid_top + max(0, (grid_h - total_grid_h) // 2)
 
     card_boxes: list[dict[str, Any]] = []
@@ -592,13 +650,147 @@ def build_gallery_sheet(
     return {
         "ok": True,
         "out": out_png.replace("\\", "/"),
-        "width": GALLERY_W,
-        "height": GALLERY_H,
+        "width": gal_w,
+        "height": gal_h,
         "cols": n_cols,
         "rows": n_rows,
         "count": len(normalized),
         "cards": card_boxes,
     }
+
+
+def _preset_stem_from_plate(path: str) -> str:
+    base = os.path.splitext(os.path.basename(path))[0]
+    for suffix in ("_studio_plate", "_hero", "_peak"):
+        if base.lower().endswith(suffix):
+            return base[: -len(suffix)]
+    return base
+
+
+def _load_preset_metadata(stem: str, effects_dir: str | None) -> tuple[str, str]:
+    """Return (title, subtitle) derived from matching preset JSON metaphor if available."""
+    default_title = re.sub(r"[_-]+", " ", stem).strip().upper() or "PARALLAX VFX"
+    if not effects_dir or not stem:
+        return default_title, "Pure-VFX Studio Capture · Roblox Parity"
+    cand = os.path.join(effects_dir, f"{stem}.json")
+    if not os.path.isfile(cand):
+        return default_title, "Pure-VFX Studio Capture · Roblox Parity"
+    try:
+        with open(cand, encoding="utf-8") as fh:
+            doc = json.load(fh)
+    except (OSError, ValueError):
+        return default_title, "Pure-VFX Studio Capture · Roblox Parity"
+    raw_title = doc.get("title") if isinstance(doc, dict) else None
+    title = str(raw_title).strip().upper() if isinstance(raw_title, str) and raw_title.strip() else default_title
+    meta = doc.get("meta") if isinstance(doc, dict) else None
+    brief = meta.get("uniqueness_brief") if isinstance(meta, dict) else None
+    metaphor = brief.get("metaphor") if isinstance(brief, dict) else None
+    if isinstance(metaphor, str) and metaphor.strip():
+        return title, f"{metaphor.strip()} · Roblox Parity"
+    cat = doc.get("vfx_category") or doc.get("category") or doc.get("family")
+    if isinstance(cat, str) and cat.strip():
+        return title, f"{re.sub(r'[_-]+', ' ', cat).strip().title()} · Roblox Parity"
+    return title, "Pure-VFX Studio Capture · Roblox Parity"
+
+
+def extract_hero_from_plate(image_path: str, out_path: str) -> str:
+    """Extract clean un-overlaid hero panel from a 2400x1350 studio plate, or pass raw images through."""
+    with Image.open(image_path) as im:
+        w, h = im.size
+        base = os.path.basename(image_path).lower()
+        if (w, h) == (PLATE_W, PLATE_H) and ("studio_plate" in base or im.getpixel((10, 10)) == MATTE_BG):
+            im.crop(PLATE_HERO_BOX).save(out_path, format="PNG")
+            return out_path
+    return image_path
+
+
+def _resolve_gallery_input(spec: str | dict[str, Any], effects_dir: str | None) -> dict[str, str] | None:
+    """Resolve a studio dir, studio_plate PNG, raw image, or 'path::TITLE::SUBTITLE' into a gallery entry."""
+    explicit_title = ""
+    explicit_sub = ""
+    if isinstance(spec, dict):
+        raw_path = str(spec.get("image") or spec.get("path") or "").strip()
+        explicit_title = str(spec.get("title") or spec.get("label") or "").strip()
+        explicit_sub = str(spec.get("subtitle") or "").strip()
+    else:
+        raw_str = str(spec or "").strip()
+        parts = raw_str.split("::")
+        raw_path = parts[0].strip()
+        if len(parts) >= 2:
+            explicit_title = parts[1].strip()
+        if len(parts) >= 3:
+            explicit_sub = parts[2].strip()
+
+    if not raw_path:
+        return None
+
+    img_path = raw_path
+    if os.path.isdir(raw_path):
+        plates = sorted(glob.glob(os.path.join(raw_path, "*_studio_plate.png")))
+        if plates:
+            img_path = plates[0]
+        else:
+            pngs = sorted(glob.glob(os.path.join(raw_path, "*.png")))
+            if not pngs:
+                return None
+            img_path = pngs[0]
+    elif not os.path.isfile(raw_path):
+        return None
+
+    stem = _preset_stem_from_plate(img_path)
+    auto_title, auto_sub = _load_preset_metadata(stem, effects_dir)
+    return {
+        "image": img_path,
+        "title": (explicit_title or auto_title).upper(),
+        "subtitle": explicit_sub or auto_sub,
+    }
+
+
+def build_gallery_from_inputs(
+    inputs: Sequence[str | dict[str, Any]],
+    out_png: str,
+    cols: int = 3,
+    title: str = "PARALLAX VFX — PRO STUDIO GALLERY",
+    subtitle: str = "Pure-VFX Studio Captures · Zero R6 Rig · 100% Roblox Parity",
+    size: tuple[int, int] | None = None,
+    effects_dir: str | None = os.path.join("assets", "effects"),
+) -> dict[str, Any]:
+    """Compose a 2400x1080 (3x2) or 2400x1500 (3x3) ArtStation Gallery Sheet from studio plates or dirs."""
+    resolved: list[dict[str, str]] = []
+    missing: list[str] = []
+    for raw in inputs:
+        entry = _resolve_gallery_input(raw, effects_dir=effects_dir)
+        if entry is None:
+            missing.append(str(raw))
+        else:
+            resolved.append(entry)
+
+    if not resolved:
+        return {"ok": False, "error": f"no valid studio plates/images resolved from inputs ({missing})", "out": None}
+
+    n_cols = max(1, int(cols))
+    target_size = size
+    if target_size is None:
+        n_rows = max(1, int(math.ceil(len(resolved) / n_cols)))
+        target_size = (GALLERY_W, GALLERY_3X2_H) if (n_cols >= 3 and n_rows <= 2) else (GALLERY_W, GALLERY_H)
+
+    with tempfile.TemporaryDirectory(prefix="vfx_studio_gal_") as tmp:
+        sheet_items: list[dict[str, str]] = []
+        for idx, item in enumerate(resolved):
+            crop_dst = os.path.join(tmp, f"hero_{idx:02d}.png")
+            hero_img = extract_hero_from_plate(item["image"], crop_dst)
+            sheet_items.append({"image": hero_img, "title": item["title"], "subtitle": item["subtitle"]})
+        res = build_gallery_sheet(
+            sheet_items,
+            out_png,
+            cols=n_cols,
+            title=title,
+            subtitle=subtitle,
+            size=target_size,
+        )
+    if missing:
+        res["skipped_inputs"] = missing
+    return res
 
 
 def export_mp4_if_available(
@@ -665,3 +857,69 @@ def export_mp4_if_available(
         "fps": fps_val,
         "size_bytes": os.path.getsize(out_mp4),
     }
+
+
+def _parse_size_arg(raw: str | None) -> tuple[int, int] | None:
+    if not raw:
+        return None
+    m = re.match(r"^\s*(\d+)\s*[xX×]\s*(\d+)\s*$", str(raw))
+    if not m:
+        raise ValueError(f"invalid --size '{raw}' (expected WxH, e.g. 2400x1080 or 2400x1500)")
+    return (max(320, int(m.group(1))), max(180, int(m.group(2))))
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(prog="studio_plate.py", description="ArtStation studio breakdown plate & gallery CLI.")
+    sub = parser.add_subparsers(dest="cmd")
+
+    gal = sub.add_parser("gallery", help="Compose a 2400x1080 (3x2) or 2400x1500 (3x3) ArtStation portfolio gallery sheet.")
+    gal.add_argument("--inputs", nargs="+", required=True, help="Studio plate PNGs, showcase directories, or raw images (supports path::TITLE::SUBTITLE)")
+    gal.add_argument("--out", required=True, help="Output PNG path")
+    gal.add_argument("--cols", type=int, default=3, help="Grid columns (default: 3)")
+    gal.add_argument("--title", default="PARALLAX VFX — PRO STUDIO GALLERY", help="Gallery header title")
+    gal.add_argument("--subtitle", default="Pure-VFX Studio Captures · Zero R6 Rig · 100% Roblox Parity", help="Gallery header subtitle")
+    gal.add_argument("--size", default=None, help="Optional canvas WxH (default: 2400x1080 for 3x2, 2400x1500 for 3x3+)")
+    gal.add_argument("--effects", default=os.path.join("assets", "effects"), help="Effects dir for automatic metaphor subtitle lookup")
+
+    ns = parser.parse_args(argv)
+    if ns.cmd != "gallery":
+        parser.print_help()
+        return 1
+
+    flat_inputs: list[str] = []
+    for tok in ns.inputs:
+        for piece in str(tok).split(","):
+            piece = piece.strip()
+            if piece:
+                flat_inputs.append(piece)
+
+    try:
+        size_val = _parse_size_arg(ns.size)
+    except ValueError as exc:
+        print(json.dumps({"schema": 1, "status": "fail", "summary": str(exc)}))
+        return 1
+
+    res = build_gallery_from_inputs(
+        flat_inputs,
+        out_png=ns.out,
+        cols=ns.cols,
+        title=ns.title,
+        subtitle=ns.subtitle,
+        size=size_val,
+        effects_dir=ns.effects,
+    )
+    ok = bool(res.get("ok"))
+    payload = {
+        "schema": 1,
+        "status": "pass" if ok else "fail",
+        "summary": f"studio gallery ({res.get('count', 0)} items, {res.get('width')}x{res.get('height')}): {res.get('out')}"
+        if ok
+        else f"studio gallery failed: {res.get('error')}",
+        **res,
+    }
+    print(json.dumps(payload))
+    return 0 if ok else 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())

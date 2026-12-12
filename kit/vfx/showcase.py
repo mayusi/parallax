@@ -969,12 +969,10 @@ def _pick_studio_beats(
 
 
 def _studio_plate_copy(preset_name: str, preset_doc: dict[str, Any], n_frames: int, fps: int, orbit_deg: float) -> tuple[str, str, str]:
-    """Format clean ArtStation title, subtitle, and technical telemetry line for a studio plate."""
+    """Format clean ArtStation title, metaphor-driven subtitle, and technical telemetry line for a studio plate."""
     raw_title = preset_doc.get("title") if isinstance(preset_doc, dict) else None
     title = str(raw_title).strip() if isinstance(raw_title, str) and raw_title.strip() else re.sub(r"[_-]+", " ", preset_name).strip()
-    cat = str(preset_doc.get("category") or preset_doc.get("family") or "REAL-TIME VFX").strip()
-    cat_clean = re.sub(r"[_-]+", " ", cat).strip().title()
-    subtitle = f"{cat_clean}  ·  Pure-VFX Studio Breakdown  ·  Parallax"
+    subtitle = SP.resolve_plate_subtitle(preset_doc)
     dur = float(preset_doc.get("duration") or 0.0)
     n_layers = len(preset_doc.get("layers") or []) if isinstance(preset_doc, dict) else 0
     orbit_str = str(int(round(orbit_deg))) if abs(orbit_deg - round(orbit_deg)) < 1e-6 else f"{orbit_deg:g}"
@@ -996,9 +994,43 @@ def run_showcase(
     craft_gate: bool = True,
     studio: bool = False,
     orbit: float | None = None,
+    studio_gallery: list[str] | None = None,
+    gallery_cols: int = 3,
+    gallery_title: str | None = None,
+    gallery_subtitle: str | None = None,
+    gallery_size: tuple[int, int] | None = None,
 ) -> dict[str, Any]:
-    """Run full 4-POV showcase build + gate verification for one preset (and optional 2x2 banner)."""
+    """Run full 4-POV showcase build + gate verification for one preset (or banner / Pro Studio gallery)."""
     if not preset_arg:
+        if studio_gallery:
+            if out_dir and out_dir.lower().endswith(".png"):
+                gallery_path = out_dir
+            else:
+                target_out = out_dir or os.path.join("build", "vfx", "showcase")
+                gallery_path = os.path.join(target_out, "studio_gallery.png")
+            res = SP.build_gallery_from_inputs(
+                studio_gallery,
+                out_png=gallery_path,
+                cols=gallery_cols,
+                title=gallery_title or "PARALLAX VFX — PRO STUDIO GALLERY",
+                subtitle=gallery_subtitle or "Pure-VFX Studio Captures · Zero R6 Rig · 100% Roblox Parity",
+                size=gallery_size,
+                effects_dir=effects_dir,
+            )
+            ok = bool(res.get("ok"))
+            return {
+                "schema": 1,
+                "status": "pass" if ok else "fail",
+                "summary": (
+                    f"showcase studio gallery ({res.get('count', 0)} items, {res.get('width')}x{res.get('height')}): {res.get('out')}"
+                    if ok
+                    else f"showcase studio gallery failed: {res.get('error')}"
+                ),
+                "gates": {},
+                "pov_metrics": {},
+                "outputs": {"studio_gallery_png": res.get("out")} if ok else {},
+                "gallery": res,
+            }
         if banner:
             target_out = out_dir or os.path.join("build", "vfx", "showcase")
             banner_path = os.path.join(target_out, "pack_banner_2x2.png")
@@ -1015,7 +1047,7 @@ def run_showcase(
         return {
             "schema": 1,
             "status": "fail",
-            "summary": "showcase: provide <preset> or --banner p1,p2,p3,p4",
+            "summary": "showcase: provide <preset>, --banner p1,p2,p3,p4, or --studio-gallery <plates/dirs>",
             "gates": {},
             "pov_metrics": {},
             "outputs": {},
@@ -1080,7 +1112,7 @@ def run_showcase(
             except ValueError:
                 expanded_preset = preset_doc
 
-    # Preserve booth fields if present in raw preset_doc
+    # Preserve booth and editorial metadata fields if stripped by lune expand
     raw_booth = preset_doc.get("booth") if isinstance(preset_doc.get("booth"), dict) else {}
     if raw_booth:
         exp_booth = expanded_preset.setdefault("booth", {})
@@ -1088,6 +1120,9 @@ def run_showcase(
             for key in ("stage", "targetPos", "actorAnim", "animTimes", "targetAnim", "targetAnimTimes", "sky"):
                 if key in raw_booth and key not in exp_booth:
                     exp_booth[key] = raw_booth[key]
+    for meta_key in ("meta", "title", "vfx_category", "category", "family"):
+        if meta_key in preset_doc and meta_key not in expanded_preset:
+            expanded_preset[meta_key] = preset_doc[meta_key]
 
     views = resolve_views(expanded_preset)
     stage_mode = str(((expanded_preset.get("booth") or {}).get("stage") or "clean")).strip()
@@ -1320,6 +1355,7 @@ def run_showcase(
             title=plate_title,
             subtitle=plate_sub,
             metrics_line=plate_meta,
+            preset_doc=expanded_preset,
         )
         if not plate_res.get("ok"):
             return {
@@ -1593,7 +1629,7 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="showcase.py", description="1-command deterministic 4-POV VFX showcase builder.")
     parser.add_argument("preset", nargs="?", default=None, help="Preset name or path (e.g. pulsar_star)")
     parser.add_argument("--port", type=int, default=8111, help="Ephemeral capture server port (default: 8111)")
-    parser.add_argument("--out", default=None, help="Output directory for showcase GIFs & PNGs")
+    parser.add_argument("--out", "--out-dir", dest="out", default=None, help="Output directory (or PNG path for --studio-gallery)")
     parser.add_argument("--clean", action="store_true", help="Hide booth moon/debug markers during recording (?clean=1)")
     parser.add_argument("--fps", type=int, default=24, help="Recording frame rate (default: 24)")
     parser.add_argument("--skip-record", action="store_true", help="Skip headless recording and reuse existing booth frames")
@@ -1604,10 +1640,25 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--no-craft-gate", action="store_true", help="Report craft_gate metrics without blocking showcase build (legacy comparison)")
     parser.add_argument("--studio", action="store_true", help="Pro Studio presentation mode: pure-VFX cyclorama captures, full-bleed 960x540 hero GIF, and 2400x1350 ArtStation breakdown plate")
     parser.add_argument("--orbit", type=float, default=None, help="Smooth turntable camera orbit sweep in degrees for --studio mode (default: 14.0 when --studio is set)")
+    parser.add_argument("--studio-gallery", nargs="+", default=None, help="Compose an ArtStation gallery sheet (2400x1080 3x2 or 2400x1500 3x3) from studio plate PNGs or showcase directories")
+    parser.add_argument("--gallery-cols", type=int, default=3, help="Column count for --studio-gallery (default: 3)")
+    parser.add_argument("--gallery-title", default=None, help="Optional header title for --studio-gallery")
+    parser.add_argument("--gallery-subtitle", default=None, help="Optional header subtitle for --studio-gallery")
+    parser.add_argument("--gallery-size", default=None, help="Optional WxH canvas size for --studio-gallery (e.g. 2400x1080 or 2400x1500)")
     ns = parser.parse_args(argv)
 
     banner_items = [s.strip() for s in ns.banner.split(",") if s.strip()] if ns.banner else None
     sky_items = [s.strip() for s in ns.skies.split(",") if s.strip()] if ns.skies else ["night"]
+    gallery_items: list[str] | None = None
+    if ns.studio_gallery:
+        gallery_items = []
+        for tok in ns.studio_gallery:
+            for piece in str(tok).split(","):
+                piece = piece.strip()
+                if piece:
+                    gallery_items.append(piece)
+    gallery_size = SP._parse_size_arg(ns.gallery_size) if ns.gallery_size else None
+
     res = run_showcase(
         preset_arg=ns.preset,
         port=ns.port,
@@ -1622,6 +1673,11 @@ def main(argv: list[str] | None = None) -> int:
         craft_gate=not ns.no_craft_gate,
         studio=ns.studio,
         orbit=ns.orbit,
+        studio_gallery=gallery_items,
+        gallery_cols=ns.gallery_cols,
+        gallery_title=ns.gallery_title,
+        gallery_subtitle=ns.gallery_subtitle,
+        gallery_size=gallery_size,
     )
     print(json.dumps(res))
     return 0 if res.get("status") == "pass" else 1

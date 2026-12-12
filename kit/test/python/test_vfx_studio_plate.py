@@ -374,6 +374,166 @@ class TestShowcaseStudioWiring(unittest.TestCase):
         self.assertTrue(captured["studio"])
         self.assertIsNone(captured["orbit"])  # run_showcase defaults None -> 14.0 when studio=True
 
+    def test_metaphor_subtitle_rendering_and_dim_grey_swatch_skip(self):
+        preset_with_metaphor = {
+            "version": 3,
+            "name": "celestial_orrery",
+            "duration": 2.4,
+            "layers": [{"id": "a", "kind": "mesh"}],
+            "meta": {
+                "uniqueness_brief": {
+                    "metaphor": "Clockwork Brass Astronomical Orrery & Star-Chart Orbit",
+                }
+            },
+        }
+        title, sub, _ = SC._studio_plate_copy("celestial_orrery", preset_with_metaphor, 58, 24, 14.0)
+        self.assertEqual(title, "CELESTIAL ORRERY")
+        self.assertIn("Clockwork Brass Astronomical Orrery & Star-Chart Orbit", sub)
+        self.assertNotIn("Real Time Vfx", sub)
+
+        # Fallback without metaphor still avoids ugly "Real Time Vfx"
+        _, sub_fallback, _ = SC._studio_plate_copy("minimal_fx", {"version": 3, "duration": 1.0, "layers": []}, 24, 24, 14.0)
+        self.assertNotIn("Real Time Vfx", sub_fallback)
+        self.assertIn("Pure-VFX Studio Breakdown", sub_fallback)
+
+        with tempfile.TemporaryDirectory(prefix="sp_meta_sw_") as tmp:
+            # Frame with dark obsidian backdrop + large dim grey floor patch + vivid gold/cyan/ruby accents
+            img = Image.new("RGB", (640, 360), (9, 11, 16))
+            draw = ImageDraw.Draw(img)
+            draw.rectangle([0, 220, 640, 360], fill=(34, 37, 44))  # dim dark-grey studio floor shadow
+            draw.ellipse([180, 110, 290, 220], fill=(248, 192, 48))  # antique gold
+            draw.ellipse([280, 110, 390, 220], fill=(32, 215, 240))  # electric cyan
+            draw.ellipse([380, 110, 490, 220], fill=(228, 52, 118))  # ruby magenta
+            hero_p = os.path.join(tmp, "hero.png")
+            img.save(hero_p, format="PNG")
+
+            swatches = SP.extract_palette_swatches(hero_p, count=5)
+            self.assertEqual(len(swatches), 5)
+            for sw in swatches:
+                r, g, b = sw["rgb"]
+                # Verify dim grey floor shadow (34, 37, 44) is NOT emitted as a swatch
+                grey_dist = ((r - 34) ** 2 + (g - 37) ** 2 + (b - 44) ** 2) ** 0.5
+                self.assertGreater(grey_dist, 30.0, f"dim grey background leaked into swatches: {swatches}")
+
+            out_plate = os.path.join(tmp, "celestial_orrery_studio_plate.png")
+            res = SP.build_studio_plate(
+                hero_path=hero_p,
+                beat_paths=[hero_p, hero_p, hero_p],
+                light_path=hero_p,
+                out_png=out_plate,
+                title="CELESTIAL ORRERY",
+                subtitle="",
+                preset_doc=preset_with_metaphor,
+            )
+            self.assertTrue(res["ok"], res)
+            self.assertIn("Clockwork Brass Astronomical Orrery & Star-Chart Orbit", res["subtitle"])
+
+    def test_builtin_studio_plate_gallery_cli_3x2_and_3x3_and_showcase_flag(self):
+        with tempfile.TemporaryDirectory(prefix="sp_gal_cli_") as tmp:
+            effects_dir = os.path.join(tmp, "effects")
+            os.makedirs(effects_dir, exist_ok=True)
+            plate_dirs = []
+            palette = [
+                (245, 190, 45),
+                (40, 220, 240),
+                (225, 65, 140),
+                (80, 230, 130),
+                (150, 90, 245),
+                (240, 95, 45),
+                (110, 200, 250),
+                (235, 220, 90),
+                (195, 85, 235),
+            ]
+            for idx, col in enumerate(palette):
+                stem = f"masterpiece_{idx + 1:02d}"
+                with open(os.path.join(effects_dir, f"{stem}.json"), "w", encoding="utf-8") as fh:
+                    json.dump(
+                        {
+                            "version": 3,
+                            "name": stem,
+                            "meta": {"uniqueness_brief": {"metaphor": f"Sculpted Metaphor {idx + 1:02d}"}},
+                        },
+                        fh,
+                    )
+                pdir = os.path.join(tmp, f"dir_{idx + 1:02d}")
+                os.makedirs(pdir, exist_ok=True)
+                frame = _make_studio_frame(os.path.join(pdir, "raw_hero.png"), bg=(11, 14, 21), blobs=[(320, 180, 75, col)])
+                plate_out = os.path.join(pdir, f"{stem}_studio_plate.png")
+                SP.build_studio_plate(
+                    hero_path=frame,
+                    beat_paths=[frame, frame, frame],
+                    light_path=frame,
+                    out_png=plate_out,
+                    title=stem.upper(),
+                    subtitle=f"Sculpted Metaphor {idx + 1:02d}",
+                )
+                plate_dirs.append(pdir)
+
+            # 1. 6-item 3x2 via studio_plate.py gallery CLI -> auto 2400x1080
+            out_3x2 = os.path.join(tmp, "gallery_3x2.png")
+            rc_3x2 = SP.main(
+                [
+                    "gallery",
+                    "--inputs",
+                    *plate_dirs[:6],
+                    "--out",
+                    out_3x2,
+                    "--cols",
+                    "3",
+                    "--title",
+                    "MASTERPIECE 3x2",
+                    "--subtitle",
+                    "6 Pure-VFX Studio Captures",
+                    "--effects",
+                    effects_dir,
+                ]
+            )
+            self.assertEqual(rc_3x2, 0)
+            self.assertTrue(os.path.isfile(out_3x2))
+            with Image.open(out_3x2) as im3x2:
+                self.assertEqual(im3x2.size, (2400, 1080))
+                self.assertEqual(im3x2.getpixel((10, 10)), SP.MATTE_BG)
+
+            # 2. 9-item 3x3 via studio_plate.py gallery CLI -> auto 2400x1500
+            out_3x3 = os.path.join(tmp, "gallery_3x3.png")
+            rc_3x3 = SP.main(
+                [
+                    "gallery",
+                    "--inputs",
+                    *plate_dirs,
+                    "--out",
+                    out_3x3,
+                    "--cols",
+                    "3",
+                    "--effects",
+                    effects_dir,
+                ]
+            )
+            self.assertEqual(rc_3x3, 0)
+            with Image.open(out_3x3) as im3x3:
+                self.assertEqual(im3x3.size, (2400, 1500))
+
+            # 3. showcase.py --studio-gallery end-to-end (comma-separated + direct PNG --out)
+            out_sc = os.path.join(tmp, "showcase_gallery_3x2.png")
+            rc_sc = SC.main(
+                [
+                    "--studio-gallery",
+                    ",".join(plate_dirs[:6]),
+                    "--gallery-cols",
+                    "3",
+                    "--gallery-title",
+                    "PARALLAX MASTERPIECE COLLECTION",
+                    "--out",
+                    out_sc,
+                    "--effects",
+                    effects_dir,
+                ]
+            )
+            self.assertEqual(rc_sc, 0)
+            self.assertTrue(os.path.isfile(out_sc))
+            with Image.open(out_sc) as imsc:
+                self.assertEqual(imsc.size, (2400, 1080))
+
 
 if __name__ == "__main__":
     unittest.main()

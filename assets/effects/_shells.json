@@ -847,6 +847,114 @@
       "obj": "build/shells/cathedral_rose_window.obj",
       "glb": "build/shells/cathedral_rose_window.glb",
       "fbx": "build/shells/cathedral_rose_window.fbx"
+    },
+    "orrery_armillary_rings": {
+      "name": "orrery_armillary_rings",
+      "file": "build/shells/orrery_armillary_rings.obj",
+      "assetId": "",
+      "tris": 6464,
+      "verts": 1915,
+      "native": [
+        2.9171,
+        3.015,
+        2.5293
+      ],
+      "uvScrollAxis": "u",
+      "doubleSided": true,
+      "pivot": "center",
+      "obj": "build/shells/orrery_armillary_rings.obj",
+      "glb": "build/shells/orrery_armillary_rings.glb",
+      "fbx": "build/shells/orrery_armillary_rings.fbx"
+    },
+    "kintsugi_vessel_shards": {
+      "name": "kintsugi_vessel_shards",
+      "file": "build/shells/kintsugi_vessel_shards.obj",
+      "assetId": "",
+      "tris": 4960,
+      "verts": 2940,
+      "native": [
+        2.0695,
+        2.54,
+        2.0659
+      ],
+      "uvScrollAxis": "none",
+      "doubleSided": true,
+      "pivot": "base",
+      "obj": "build/shells/kintsugi_vessel_shards.obj",
+      "glb": "build/shells/kintsugi_vessel_shards.glb",
+      "fbx": "build/shells/kintsugi_vessel_shards.fbx"
+    },
+    "aurora_curtain_ribbon": {
+      "name": "aurora_curtain_ribbon",
+      "file": "build/shells/aurora_curtain_ribbon.obj",
+      "assetId": "",
+      "tris": 6144,
+      "verts": 1625,
+      "native": [
+        4.4668,
+        4.2394,
+        2.0685
+      ],
+      "uvScrollAxis": "u",
+      "doubleSided": true,
+      "pivot": "base",
+      "obj": "build/shells/aurora_curtain_ribbon.obj",
+      "glb": "build/shells/aurora_curtain_ribbon.glb",
+      "fbx": "build/shells/aurora_curtain_ribbon.fbx"
+    },
+    "clockwork_butterfly_wing": {
+      "name": "clockwork_butterfly_wing",
+      "file": "build/shells/clockwork_butterfly_wing.obj",
+      "assetId": "",
+      "tris": 3840,
+      "verts": 1127,
+      "native": [
+        2.7772,
+        0.6984,
+        2.0991
+      ],
+      "uvScrollAxis": "none",
+      "doubleSided": true,
+      "pivot": "center",
+      "obj": "build/shells/clockwork_butterfly_wing.obj",
+      "glb": "build/shells/clockwork_butterfly_wing.glb",
+      "fbx": "build/shells/clockwork_butterfly_wing.fbx"
+    },
+    "basalt_hex_pillars": {
+      "name": "basalt_hex_pillars",
+      "file": "build/shells/basalt_hex_pillars.obj",
+      "assetId": "",
+      "tris": 660,
+      "verts": 990,
+      "native": [
+        2.9035,
+        2.8509,
+        3.3427
+      ],
+      "uvScrollAxis": "v",
+      "doubleSided": true,
+      "pivot": "base",
+      "obj": "build/shells/basalt_hex_pillars.obj",
+      "glb": "build/shells/basalt_hex_pillars.glb",
+      "fbx": "build/shells/basalt_hex_pillars.fbx"
+    },
+    "mycelium_canopy_cluster": {
+      "name": "mycelium_canopy_cluster",
+      "file": "build/shells/mycelium_canopy_cluster.obj",
+      "assetId": "",
+      "tris": 6800,
+      "verts": 2070,
+      "native": [
+        2.5296,
+        2.9592,
+        2.4585
+      ],
+      "uvScrollAxis": "v",
+      "doubleSided": true,
+      "pivot": "base",
+      "obj": "build/shells/mycelium_canopy_cluster.obj",
+      "glb": "build/shells/mycelium_canopy_cluster.glb",
+      "fbx": "build/shells/mycelium_canopy_cluster.fbx"
     }
   }
 }

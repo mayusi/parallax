@@ -275,6 +275,11 @@ class TestPlayerStrictParityAndShells(unittest.TestCase):
         self.assertIn("this.hideActors", src)
         self.assertIn("this.turntableOrbitDeg", src)
         self.assertIn("antialias: wantAA", src)
+        self.assertIn("export function smoothShellNormals(", src)
+        self.assertIn("if (!flatShading) smoothShellNormals(geo);", src)
+        self.assertIn("gridOpacity: 0.024", src)
+        self.assertIn("gridFadeInner: 10.0", src)
+        self.assertIn("gridFadeOuter: 22.0", src)
 
     @unittest.skipIf(shutil.which("node") is None, "node is not installed")
     def test_pov_edge_fade_math_in_node(self):
@@ -371,6 +376,60 @@ console.log(JSON.stringify({
             self.assertTrue(got["parsedStrNormals"])
             self.assertEqual(got["parsedWrapCount"], 6)
             self.assertTrue(got["parsedEmptyIsNull"])
+
+    @unittest.skipIf(shutil.which("node") is None, "node is not installed")
+    def test_smooth_shell_normals_welds_coincident_positions_preserving_uv_seams(self):
+        src = open(PLAYER_JS, encoding="utf-8").read()
+        a_sm = src.index("export function smoothShellNormals(")
+        b_sm = src.index("class MeshLayer {", a_sm)
+        snippet = (
+            "class Float32BufferAttribute { constructor(arr, itemSize) { this.array = Float32Array.from(arr); this.itemSize = itemSize; this.count = arr.length / itemSize; } }\n"
+            "class BufferGeometry { constructor() { this.attributes = {}; this.index = null; } setAttribute(k, v) { this.attributes[k] = v; } }\n"
+            "const THREE = { Float32BufferAttribute, BufferGeometry };\n"
+            + src[a_sm:b_sm].replace("export function smoothShellNormals", "function smoothShellNormals")
+            + """
+// Non-indexed 2-triangle curved fold sharing edge (0,0,0)-(0,1,0) with DIFFERENT UV seam coordinates (u=0 vs u=1)
+const g = new BufferGeometry();
+const pos = [
+  // tri 0 (facing +Z, +X tilted)
+  0, 0, 0,   1, 0, 0,   0, 1, 0,
+  // tri 1 (angled 90 deg: facing +X, -Z) with tiny 1e-5 jitter on shared seam vertex
+  0.00001, 0, 0,   0, 1, 0,   0, 0, 1,
+];
+const uv = [
+  0, 0,  0.5, 0,  0, 1,
+  1, 0,  1, 1,    0.5, 0,
+];
+g.setAttribute("position", new Float32BufferAttribute(pos, 3));
+g.setAttribute("uv", new Float32BufferAttribute(uv, 2));
+smoothShellNormals(g, 1e-4);
+const n = g.attributes.normal.array;
+const uvAfter = Array.from(g.attributes.uv.array);
+const hasNaN = Array.from(n).some((x) => !Number.isFinite(x));
+console.log(JSON.stringify({
+  count: g.attributes.normal.count,
+  hasNaN,
+  n0: [n[0], n[1], n[2]],
+  n3: [n[9], n[10], n[11]],
+  uvUnchanged: uvAfter.every((v, i) => Math.abs(v - uv[i]) < 1e-6),
+}));
+"""
+        )
+        with tempfile.TemporaryDirectory() as tmp:
+            prog = os.path.join(tmp, "check_smooth.cjs")
+            with open(prog, "w", encoding="utf-8", newline="\n") as fh:
+                fh.write(snippet)
+            r = subprocess.run(["node", prog], capture_output=True, text=True, timeout=30, check=False)
+            self.assertEqual(r.returncode, 0, r.stderr)
+            got = json.loads(r.stdout.strip().splitlines()[-1])
+            self.assertEqual(got["count"], 6)
+            self.assertFalse(got["hasNaN"])
+            self.assertTrue(got["uvUnchanged"])
+            # Both triangles share edge (0,0,0)-(0,1,0): tri 0 normal (0,0,1), tri 1 normal (1,0,0) -> welded ~(0.707, 0, 0.707)
+            for c0, c3 in zip(got["n0"], got["n3"]):
+                self.assertAlmostEqual(c0, c3, places=4)
+            self.assertAlmostEqual(got["n0"][0], 0.7071, places=3)
+            self.assertAlmostEqual(got["n0"][2], 0.7071, places=3)
 
 
 class TestParityCompare(unittest.TestCase):

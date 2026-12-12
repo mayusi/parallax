@@ -1,0 +1,17 @@
+{
+  "schema": 1,
+  "engine": "procedural",
+  "name": "mycelium_gill_glow",
+  "concept": "mycelium",
+  "about": "Radial fluted bioluminescent amber-gold and electric-teal mushroom gill pattern with glowing spore droplets",
+  "size": [
+    1024,
+    1024
+  ],
+  "grid": 1,
+  "frames": 1,
+  "tiling": false,
+  "tiling_axes": "none",
+  "mode": "Static",
+  "baker": "kit/vfx/masterpiece_bakers.py"
+}
