@@ -1,0 +1,3043 @@
+{
+  "version": 3,
+  "tier": "complex",
+  "mode": "burst",
+  "name": "singularity_cathedral_collapse",
+  "about": "v4.5 Wave 2 Benchmark #4 Singularity Cathedral Collapse (`spatial_fold`, 4.8s 4-Act Complex Implosive Vacuum & Shock Release, 22 focused layers, 0% Neon, ZERO R6 rig, ZERO ground decals, ZERO magic rings, ZERO radial explosions): Act I floats a Gothic stained-glass rose window (`cathedral_rose_window` + `cathedral_stained_rose`) casting 4 warm ruby/gold/sapphire volumetric `cathedral_prism_godray` sunbeams onto the wet-obsidian studio floor; Act II ignites a velvet pitch-black singularity (`toon: true` `pitch_void` core + `void_singularity_horizon` + `void_lensing_halo` + cosmic indigo `rimLight`) at the oculus, violently bending all 4 god-rays inward while `erodeEdge` eats the rose window; Act III stalls time (`0.42x` `timewarp`) as 50 normal-mapped `stained_shatter_glass` 3D `time_mirror_shards` (`SwarmLayer` + `tumble` + tilted vortex `field` + `floor.onBounce`) orbit in a tilted accretion disk with a parented orbiting lensing light & vortex star-dust; Act IV fires `hitstop` + `bw_ink` chromatic impact cut (`chroma: 0.55`) -> towering twin relativistic polar jets (`relativistic_jet_beam`) piercing zenith and nadir before snapping cleanly to zero.",
+  "meta": {
+    "visual_read": "A floating Gothic stained-glass rose window casts warm prismatic god-rays onto wet obsidian before a velvet-black singularity ignites in its oculus, bending its light beams inward, shattering the cathedral into 50 orbiting stained-glass shards in a tilted accretion disk, and erupting in twin relativistic polar jets through a chromatic ink impact cut.",
+    "storyboard": {
+      "act1": {
+        "cause": "A consecrated Gothic stained-glass rose window hovers serenely above wet obsidian, projecting warm ruby, amber-gold, and sapphire cathedral sunbeams",
+        "motion_intent": "Gentle suspenseful dolly-in framing tranquil vertical poise and slow warm light drift before gravitational disturbance",
+        "focal_subject": "act1_cathedral_rose_window"
+      },
+      "act2": {
+        "cause": "A velvet pitch-black singularity ignites dead-center inside the oculus, violently curving all four prismatic god-rays inward as erodeEdge fractures consume the stained glass",
+        "motion_intent": "Snappy backOut horizon ignition paired with gravitational FOV pull and violent inward beam curvature bending light into darkness",
+        "focal_subject": "act2_singularity_void_core"
+      },
+      "act3": {
+        "cause": "Catastrophic tidal shear shatters the eroded rose window into 50 instanced normal-mapped stained-glass 3D shards whipped into a tilted vortex accretion disk during 0.42x timewarp",
+        "motion_intent": "Slow-motion orbital camera sweep showcasing tumbling stained-glass debris, floor-bounce sparks, parented moving lensing light, and swirling star-dust",
+        "focal_subject": "act3_cathedral_shard_swarm_50"
+      },
+      "act4": {
+        "cause": "Accretion overload triggers hitstop and a bw_ink chromatic rupture (chroma 0.55), discharging twin towering relativistic polar jets skyward and floorward",
+        "motion_intent": "Wide cinematic pullback capturing blazing zenith/nadir plasma columns reflecting across wet obsidian before collapsing cleanly to silent zero",
+        "focal_subject": "act4_relativistic_jet_zenith"
+      }
+    },
+    "uniqueness_brief": {
+      "metaphor": "Gothic Stained-Glass Cathedral Singularity Collapse & Relativistic Polar Jets",
+      "spatial_origin": "inward_implosion",
+      "rhythm_mode": "freeze_and_snap",
+      "value_strategy": "negative_space_void",
+      "banned_cliches": [
+        "no_radial_explosion",
+        "no_magic_ring",
+        "no_ground_decal",
+        "no_neon"
+      ]
+    }
+  },
+  "vfx_category": "spatial_fold",
+  "scale_tier": "large",
+  "art_style": "realistic_pbr",
+  "gameplay_role": "aoe_burst",
+  "duration": 4.8,
+  "hits": [
+    1.14,
+    3.45
+  ],
+  "hitstop": [
+    {
+      "at": 3.42,
+      "hold": 0.065,
+      "span": 0.036
+    }
+  ],
+  "timewarp": [
+    [
+      0.0,
+      1.0
+    ],
+    [
+      2.42,
+      1.0
+    ],
+    [
+      2.52,
+      0.42
+    ],
+    [
+      2.98,
+      0.42
+    ],
+    [
+      3.08,
+      1.0
+    ],
+    [
+      4.8,
+      1.0
+    ]
+  ],
+  "beats": {
+    "act1_cathedral_sanctum": 0.1,
+    "act2_singularity_inward_bend": 1.12,
+    "act3_stained_accretion_orbit": 2.28,
+    "act4_relativistic_jet_rupture": 3.45
+  },
+  "booth": {
+    "scene": "bare",
+    "stage": "studio",
+    "sky": "studio_dark",
+    "ground": "Basalt",
+    "hideMarkers": true,
+    "motion": {
+      "actor": false,
+      "weapon": false
+    },
+    "views": [
+      "hero",
+      "side",
+      "front",
+      "top"
+    ],
+    "viewDefs": {
+      "hero": {
+        "pos": [
+          7.8,
+          3.6,
+          8.8
+        ],
+        "look": [
+          0.0,
+          3.45,
+          0.0
+        ],
+        "fov": 46,
+        "path": [
+          {
+            "t": 0.0,
+            "pos": [
+              7.8,
+              3.6,
+              8.8
+            ],
+            "look": [
+              0.0,
+              3.45,
+              0.0
+            ],
+            "fov": 46
+          },
+          {
+            "t": 0.95,
+            "pos": [
+              5.7,
+              3.45,
+              6.4
+            ],
+            "look": [
+              0.0,
+              3.5,
+              0.0
+            ],
+            "fov": 42
+          },
+          {
+            "t": 1.48,
+            "pos": [
+              7.5,
+              3.25,
+              7.8
+            ],
+            "look": [
+              0.0,
+              3.45,
+              0.0
+            ],
+            "fov": 47
+          },
+          {
+            "t": 2.38,
+            "pos": [
+              8.9,
+              4.35,
+              6.2
+            ],
+            "look": [
+              0.0,
+              3.35,
+              0.0
+            ],
+            "fov": 48
+          },
+          {
+            "t": 3.35,
+            "pos": [
+              6.5,
+              2.95,
+              6.9
+            ],
+            "look": [
+              0.0,
+              3.45,
+              0.0
+            ],
+            "fov": 43
+          },
+          {
+            "t": 3.76,
+            "pos": [
+              10.4,
+              4.15,
+              10.8
+            ],
+            "look": [
+              0.0,
+              4.15,
+              0.0
+            ],
+            "fov": 52
+          },
+          {
+            "t": 4.8,
+            "pos": [
+              11.2,
+              4.35,
+              11.4
+            ],
+            "look": [
+              0.0,
+              3.95,
+              0.0
+            ],
+            "fov": 50
+          }
+        ]
+      },
+      "side": {
+        "pos": [
+          12.8,
+          3.8,
+          0.0
+        ],
+        "look": [
+          0.0,
+          3.6,
+          0.0
+        ],
+        "fov": 48
+      },
+      "front": {
+        "pos": [
+          0.0,
+          3.8,
+          12.8
+        ],
+        "look": [
+          0.0,
+          3.6,
+          0.0
+        ],
+        "fov": 48
+      },
+      "top": {
+        "pos": [
+          0.0,
+          15.6,
+          2.4
+        ],
+        "look": [
+          0.0,
+          3.4,
+          0.0
+        ],
+        "fov": 50
+      }
+    }
+  },
+  "palette": {
+    "pitch_void": [
+      0,
+      0,
+      0
+    ],
+    "obsidian_stone": [
+      14,
+      16,
+      30
+    ],
+    "event_indigo": [
+      68,
+      42,
+      186
+    ],
+    "polar_sapphire": [
+      52,
+      138,
+      244
+    ],
+    "cathedral_ruby": [
+      198,
+      36,
+      74
+    ],
+    "amber_gold": [
+      232,
+      174,
+      58
+    ],
+    "stained_ivory": [
+      234,
+      224,
+      212
+    ],
+    "doppler_ice": [
+      216,
+      236,
+      255
+    ]
+  },
+  "layers": [
+    {
+      "name": "act1_cathedral_rose_window",
+      "kind": "mesh",
+      "shell": "cathedral_rose_window",
+      "material": "SmoothPlastic",
+      "smooth": true,
+      "glow": 0.06,
+      "reflectance": 0.34,
+      "roughness": 0.28,
+      "texture": "cathedral_stained_rose",
+      "surface": 1,
+      "rimLight": {
+        "color": "amber_gold",
+        "power": 3.0,
+        "intensity": 0.85
+      },
+      "erodeEdge": {
+        "progress": [
+          [
+            0.0,
+            0.96,
+            "expoOut"
+          ],
+          [
+            0.08,
+            0.0,
+            "cubicInOut"
+          ],
+          [
+            0.46,
+            0.0,
+            "backIn"
+          ],
+          [
+            0.68,
+            0.44,
+            "expoOut"
+          ],
+          [
+            0.92,
+            0.94,
+            "expoIn"
+          ],
+          [
+            1.0,
+            1.0
+          ]
+        ],
+        "width": 0.1,
+        "color": "event_indigo",
+        "intensity": 2.0,
+        "scale": 3.4
+      },
+      "point": [
+        0.0,
+        3.55,
+        0.0
+      ],
+      "move": [
+        [
+          0.0,
+          [
+            0.0,
+            -0.35,
+            0.0
+          ],
+          "expoOut"
+        ],
+        [
+          0.18,
+          [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "cubicInOut"
+        ],
+        [
+          0.48,
+          [
+            0.0,
+            0.1,
+            0.0
+          ],
+          "backIn"
+        ],
+        [
+          1.0,
+          [
+            0.0,
+            0.0,
+            0.0
+          ]
+        ]
+      ],
+      "rotate": [
+        [
+          0.0,
+          [
+            4,
+            -18,
+            0
+          ],
+          "expoOut"
+        ],
+        [
+          0.42,
+          [
+            0,
+            8,
+            0
+          ],
+          "backIn"
+        ],
+        [
+          0.64,
+          [
+            -8,
+            22,
+            6
+          ],
+          "expoOut"
+        ],
+        [
+          1.0,
+          [
+            -14,
+            42,
+            12
+          ]
+        ]
+      ],
+      "at": 0.04,
+      "life": 2.34,
+      "scale": [
+        [
+          0.0,
+          [
+            0.68,
+            0.68,
+            0.68
+          ],
+          "backOut"
+        ],
+        [
+          0.14,
+          [
+            1.72,
+            1.72,
+            1.72
+          ],
+          "cubicInOut"
+        ],
+        [
+          0.46,
+          [
+            1.78,
+            1.78,
+            1.78
+          ],
+          "backIn"
+        ],
+        [
+          0.72,
+          [
+            1.52,
+            1.52,
+            1.52
+          ],
+          "expoIn"
+        ],
+        [
+          1.0,
+          [
+            0.88,
+            0.88,
+            0.88
+          ]
+        ]
+      ],
+      "color": [
+        [
+          0.0,
+          "stained_ivory",
+          "cubicInOut"
+        ],
+        [
+          0.46,
+          "stained_ivory",
+          "expoOut"
+        ],
+        [
+          0.74,
+          "event_indigo",
+          "expoIn"
+        ],
+        [
+          1.0,
+          "obsidian_stone"
+        ]
+      ],
+      "transparency": [
+        [
+          0.0,
+          0.92,
+          "expoOut"
+        ],
+        [
+          0.1,
+          0.0,
+          "cubicInOut"
+        ],
+        [
+          0.82,
+          0.04,
+          "expoIn"
+        ],
+        [
+          1.0,
+          1.0
+        ]
+      ],
+      "beat": "act1_cathedral_sanctum"
+    },
+    {
+      "name": "act1_rose_stained_glass_glow",
+      "kind": "mesh",
+      "shell": "cathedral_rose_window",
+      "material": "Glass",
+      "smooth": true,
+      "glow": 0.26,
+      "reflectance": 0.28,
+      "roughness": 0.14,
+      "texture": "cathedral_stained_rose",
+      "surface": 1,
+      "fresnelFade": 0.34,
+      "parent": "act1_cathedral_rose_window",
+      "localOffset": [
+        0.0,
+        0.0,
+        0.04
+      ],
+      "erodeEdge": {
+        "progress": [
+          [
+            0.0,
+            0.96,
+            "expoOut"
+          ],
+          [
+            0.08,
+            0.0,
+            "cubicInOut"
+          ],
+          [
+            0.46,
+            0.0,
+            "backIn"
+          ],
+          [
+            0.68,
+            0.46,
+            "expoOut"
+          ],
+          [
+            0.92,
+            0.95,
+            "expoIn"
+          ],
+          [
+            1.0,
+            1.0
+          ]
+        ],
+        "width": 0.12,
+        "color": "amber_gold",
+        "intensity": 2.0,
+        "scale": 3.4
+      },
+      "at": 0.06,
+      "life": 2.28,
+      "scale": [
+        [
+          0.0,
+          [
+            1.02,
+            1.02,
+            1.02
+          ],
+          "cubicInOut"
+        ],
+        [
+          1.0,
+          [
+            1.02,
+            1.02,
+            1.02
+          ]
+        ]
+      ],
+      "color": [
+        [
+          0.0,
+          "amber_gold",
+          "cubicInOut"
+        ],
+        [
+          0.44,
+          "cathedral_ruby",
+          "expoOut"
+        ],
+        [
+          0.75,
+          "polar_sapphire",
+          "expoIn"
+        ],
+        [
+          1.0,
+          "event_indigo"
+        ]
+      ],
+      "transparency": [
+        [
+          0.0,
+          0.96,
+          "expoOut"
+        ],
+        [
+          0.1,
+          0.44,
+          "cubicInOut"
+        ],
+        [
+          0.78,
+          0.48,
+          "expoIn"
+        ],
+        [
+          1.0,
+          1.0
+        ]
+      ],
+      "beat": "act1_cathedral_sanctum"
+    },
+    {
+      "name": "act1_godray_ruby",
+      "kind": "beam",
+      "from": [
+        -1.55,
+        4.5,
+        0.24
+      ],
+      "to": [
+        -3.65,
+        0.14,
+        2.45
+      ],
+      "fromMove": [
+        [
+          0.0,
+          [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "cubicInOut"
+        ],
+        [
+          0.44,
+          [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "expoOut"
+        ],
+        [
+          0.86,
+          [
+            1.364,
+            -0.836,
+            -0.211
+          ],
+          "expoIn"
+        ],
+        [
+          1.0,
+          [
+            1.55,
+            -0.95,
+            -0.24
+          ]
+        ]
+      ],
+      "toMove": [
+        [
+          0.0,
+          [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "cubicInOut"
+        ],
+        [
+          0.44,
+          [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "backIn"
+        ],
+        [
+          0.52,
+          [
+            0.876,
+            0.818,
+            -0.588
+          ],
+          "expoOut"
+        ],
+        [
+          0.84,
+          [
+            3.431,
+            3.205,
+            -2.303
+          ],
+          "expoIn"
+        ],
+        [
+          1.0,
+          [
+            3.65,
+            3.41,
+            -2.45
+          ]
+        ]
+      ],
+      "curveAxis": [
+        0.7,
+        0.2,
+        0.68
+      ],
+      "curve": [
+        [
+          0.0,
+          [
+            0.15,
+            -0.15
+          ],
+          "cubicInOut"
+        ],
+        [
+          0.44,
+          [
+            0.22,
+            -0.2
+          ],
+          "expoOut"
+        ],
+        [
+          0.64,
+          [
+            3.8,
+            -3.4
+          ],
+          "cubicInOut"
+        ],
+        [
+          0.88,
+          [
+            1.8,
+            -2.4
+          ],
+          "expoIn"
+        ],
+        [
+          1.0,
+          [
+            0.2,
+            -0.2
+          ]
+        ]
+      ],
+      "texture": "cathedral_prism_godray",
+      "speed": 0.85,
+      "segments": 22,
+      "faceCamera": true,
+      "at": 0.08,
+      "life": 2.22,
+      "width": [
+        [
+          0.0,
+          0.15,
+          "expoOut"
+        ],
+        [
+          0.14,
+          1.5,
+          "cubicInOut"
+        ],
+        [
+          0.44,
+          1.6,
+          "expoOut"
+        ],
+        [
+          0.72,
+          0.9,
+          "expoIn"
+        ],
+        [
+          1.0,
+          0.08
+        ]
+      ],
+      "color": [
+        [
+          0.0,
+          "cathedral_ruby",
+          "cubicInOut"
+        ],
+        [
+          0.44,
+          "cathedral_ruby",
+          "expoOut"
+        ],
+        [
+          0.68,
+          "polar_sapphire",
+          "cubicInOut"
+        ],
+        [
+          0.88,
+          "doppler_ice",
+          "expoIn"
+        ],
+        [
+          1.0,
+          "event_indigo"
+        ]
+      ],
+      "transparency": [
+        [
+          0.0,
+          0.96,
+          "expoOut"
+        ],
+        [
+          0.14,
+          0.26,
+          "cubicInOut"
+        ],
+        [
+          0.44,
+          0.24,
+          "expoOut"
+        ],
+        [
+          0.78,
+          0.34,
+          "expoIn"
+        ],
+        [
+          1.0,
+          1.0
+        ]
+      ],
+      "lightEmission": 0.68,
+      "beat": "act1_cathedral_sanctum"
+    },
+    {
+      "name": "act1_godray_gold",
+      "kind": "beam",
+      "from": [
+        1.55,
+        4.5,
+        0.24
+      ],
+      "to": [
+        3.55,
+        0.14,
+        2.35
+      ],
+      "fromMove": [
+        [
+          0.0,
+          [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "cubicInOut"
+        ],
+        [
+          0.44,
+          [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "expoOut"
+        ],
+        [
+          0.86,
+          [
+            -1.364,
+            -0.836,
+            -0.211
+          ],
+          "expoIn"
+        ],
+        [
+          1.0,
+          [
+            -1.55,
+            -0.95,
+            -0.24
+          ]
+        ]
+      ],
+      "toMove": [
+        [
+          0.0,
+          [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "cubicInOut"
+        ],
+        [
+          0.44,
+          [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "backIn"
+        ],
+        [
+          0.52,
+          [
+            -0.852,
+            0.818,
+            -0.564
+          ],
+          "expoOut"
+        ],
+        [
+          0.84,
+          [
+            -3.337,
+            3.205,
+            -2.209
+          ],
+          "expoIn"
+        ],
+        [
+          1.0,
+          [
+            -3.55,
+            3.41,
+            -2.35
+          ]
+        ]
+      ],
+      "curveAxis": [
+        -0.7,
+        0.2,
+        0.68
+      ],
+      "curve": [
+        [
+          0.0,
+          [
+            -0.15,
+            0.15
+          ],
+          "cubicInOut"
+        ],
+        [
+          0.44,
+          [
+            -0.22,
+            0.2
+          ],
+          "expoOut"
+        ],
+        [
+          0.64,
+          [
+            -3.8,
+            3.4
+          ],
+          "cubicInOut"
+        ],
+        [
+          0.88,
+          [
+            -1.8,
+            2.4
+          ],
+          "expoIn"
+        ],
+        [
+          1.0,
+          [
+            -0.2,
+            0.2
+          ]
+        ]
+      ],
+      "texture": "cathedral_prism_godray",
+      "speed": 0.85,
+      "segments": 22,
+      "faceCamera": true,
+      "at": 0.12,
+      "life": 2.22,
+      "width": [
+        [
+          0.0,
+          0.15,
+          "expoOut"
+        ],
+        [
+          0.14,
+          1.5,
+          "cubicInOut"
+        ],
+        [
+          0.44,
+          1.6,
+          "expoOut"
+        ],
+        [
+          0.72,
+          0.9,
+          "expoIn"
+        ],
+        [
+          1.0,
+          0.08
+        ]
+      ],
+      "color": [
+        [
+          0.0,
+          "amber_gold",
+          "cubicInOut"
+        ],
+        [
+          0.44,
+          "amber_gold",
+          "expoOut"
+        ],
+        [
+          0.68,
+          "polar_sapphire",
+          "cubicInOut"
+        ],
+        [
+          0.88,
+          "doppler_ice",
+          "expoIn"
+        ],
+        [
+          1.0,
+          "event_indigo"
+        ]
+      ],
+      "transparency": [
+        [
+          0.0,
+          0.96,
+          "expoOut"
+        ],
+        [
+          0.14,
+          0.26,
+          "cubicInOut"
+        ],
+        [
+          0.44,
+          0.24,
+          "expoOut"
+        ],
+        [
+          0.78,
+          0.34,
+          "expoIn"
+        ],
+        [
+          1.0,
+          1.0
+        ]
+      ],
+      "lightEmission": 0.68,
+      "beat": "act1_cathedral_sanctum"
+    },
+    {
+      "name": "act1_godray_sapphire",
+      "kind": "beam",
+      "from": [
+        -1.25,
+        2.75,
+        -0.24
+      ],
+      "to": [
+        -3.35,
+        0.14,
+        -2.2
+      ],
+      "fromMove": [
+        [
+          0.0,
+          [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "cubicInOut"
+        ],
+        [
+          0.44,
+          [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "expoOut"
+        ],
+        [
+          0.86,
+          [
+            1.1,
+            0.704,
+            0.211
+          ],
+          "expoIn"
+        ],
+        [
+          1.0,
+          [
+            1.25,
+            0.8,
+            0.24
+          ]
+        ]
+      ],
+      "toMove": [
+        [
+          0.0,
+          [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "cubicInOut"
+        ],
+        [
+          0.44,
+          [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "backIn"
+        ],
+        [
+          0.52,
+          [
+            0.804,
+            0.818,
+            0.528
+          ],
+          "expoOut"
+        ],
+        [
+          0.84,
+          [
+            3.149,
+            3.205,
+            2.068
+          ],
+          "expoIn"
+        ],
+        [
+          1.0,
+          [
+            3.35,
+            3.41,
+            2.2
+          ]
+        ]
+      ],
+      "curveAxis": [
+        0.72,
+        0.15,
+        -0.68
+      ],
+      "curve": [
+        [
+          0.0,
+          [
+            -0.15,
+            0.15
+          ],
+          "cubicInOut"
+        ],
+        [
+          0.44,
+          [
+            -0.22,
+            0.2
+          ],
+          "expoOut"
+        ],
+        [
+          0.64,
+          [
+            -3.8,
+            3.4
+          ],
+          "cubicInOut"
+        ],
+        [
+          0.88,
+          [
+            -1.8,
+            2.4
+          ],
+          "expoIn"
+        ],
+        [
+          1.0,
+          [
+            -0.2,
+            0.2
+          ]
+        ]
+      ],
+      "texture": "cathedral_prism_godray",
+      "speed": 0.85,
+      "segments": 22,
+      "faceCamera": true,
+      "at": 0.16,
+      "life": 2.22,
+      "width": [
+        [
+          0.0,
+          0.15,
+          "expoOut"
+        ],
+        [
+          0.14,
+          1.5,
+          "cubicInOut"
+        ],
+        [
+          0.44,
+          1.6,
+          "expoOut"
+        ],
+        [
+          0.72,
+          0.9,
+          "expoIn"
+        ],
+        [
+          1.0,
+          0.08
+        ]
+      ],
+      "color": [
+        [
+          0.0,
+          "polar_sapphire",
+          "cubicInOut"
+        ],
+        [
+          0.44,
+          "polar_sapphire",
+          "expoOut"
+        ],
+        [
+          0.68,
+          "polar_sapphire",
+          "cubicInOut"
+        ],
+        [
+          0.88,
+          "doppler_ice",
+          "expoIn"
+        ],
+        [
+          1.0,
+          "event_indigo"
+        ]
+      ],
+      "transparency": [
+        [
+          0.0,
+          0.96,
+          "expoOut"
+        ],
+        [
+          0.14,
+          0.26,
+          "cubicInOut"
+        ],
+        [
+          0.44,
+          0.24,
+          "expoOut"
+        ],
+        [
+          0.78,
+          0.34,
+          "expoIn"
+        ],
+        [
+          1.0,
+          1.0
+        ]
+      ],
+      "lightEmission": 0.68,
+      "beat": "act1_cathedral_sanctum"
+    },
+    {
+      "name": "act1_godray_violet",
+      "kind": "beam",
+      "from": [
+        1.25,
+        2.75,
+        -0.24
+      ],
+      "to": [
+        3.4,
+        0.14,
+        -2.1
+      ],
+      "fromMove": [
+        [
+          0.0,
+          [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "cubicInOut"
+        ],
+        [
+          0.44,
+          [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "expoOut"
+        ],
+        [
+          0.86,
+          [
+            -1.1,
+            0.704,
+            0.211
+          ],
+          "expoIn"
+        ],
+        [
+          1.0,
+          [
+            -1.25,
+            0.8,
+            0.24
+          ]
+        ]
+      ],
+      "toMove": [
+        [
+          0.0,
+          [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "cubicInOut"
+        ],
+        [
+          0.44,
+          [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "backIn"
+        ],
+        [
+          0.52,
+          [
+            -0.816,
+            0.818,
+            0.504
+          ],
+          "expoOut"
+        ],
+        [
+          0.84,
+          [
+            -3.196,
+            3.205,
+            1.974
+          ],
+          "expoIn"
+        ],
+        [
+          1.0,
+          [
+            -3.4,
+            3.41,
+            2.1
+          ]
+        ]
+      ],
+      "curveAxis": [
+        -0.72,
+        0.15,
+        -0.68
+      ],
+      "curve": [
+        [
+          0.0,
+          [
+            0.15,
+            -0.15
+          ],
+          "cubicInOut"
+        ],
+        [
+          0.44,
+          [
+            0.22,
+            -0.2
+          ],
+          "expoOut"
+        ],
+        [
+          0.64,
+          [
+            3.8,
+            -3.4
+          ],
+          "cubicInOut"
+        ],
+        [
+          0.88,
+          [
+            1.8,
+            -2.4
+          ],
+          "expoIn"
+        ],
+        [
+          1.0,
+          [
+            0.2,
+            -0.2
+          ]
+        ]
+      ],
+      "texture": "cathedral_prism_godray",
+      "speed": 0.85,
+      "segments": 22,
+      "faceCamera": true,
+      "at": 0.2,
+      "life": 2.22,
+      "width": [
+        [
+          0.0,
+          0.15,
+          "expoOut"
+        ],
+        [
+          0.14,
+          1.5,
+          "cubicInOut"
+        ],
+        [
+          0.44,
+          1.6,
+          "expoOut"
+        ],
+        [
+          0.72,
+          0.9,
+          "expoIn"
+        ],
+        [
+          1.0,
+          0.08
+        ]
+      ],
+      "color": [
+        [
+          0.0,
+          "event_indigo",
+          "cubicInOut"
+        ],
+        [
+          0.44,
+          "event_indigo",
+          "expoOut"
+        ],
+        [
+          0.68,
+          "polar_sapphire",
+          "cubicInOut"
+        ],
+        [
+          0.88,
+          "doppler_ice",
+          "expoIn"
+        ],
+        [
+          1.0,
+          "event_indigo"
+        ]
+      ],
+      "transparency": [
+        [
+          0.0,
+          0.96,
+          "expoOut"
+        ],
+        [
+          0.14,
+          0.26,
+          "cubicInOut"
+        ],
+        [
+          0.44,
+          0.24,
+          "expoOut"
+        ],
+        [
+          0.78,
+          0.34,
+          "expoIn"
+        ],
+        [
+          1.0,
+          1.0
+        ]
+      ],
+      "lightEmission": 0.68,
+      "beat": "act1_cathedral_sanctum"
+    },
+    {
+      "name": "act1_sanctum_warm_light",
+      "kind": "light",
+      "point": [
+        0.0,
+        4.8,
+        2.4
+      ],
+      "at": 0.06,
+      "life": 2.24,
+      "color": [
+        [
+          0.0,
+          "amber_gold",
+          "cubicInOut"
+        ],
+        [
+          0.42,
+          "cathedral_ruby",
+          "expoOut"
+        ],
+        [
+          0.72,
+          "event_indigo",
+          "expoIn"
+        ],
+        [
+          1.0,
+          "obsidian_stone"
+        ]
+      ],
+      "brightness": [
+        [
+          0.0,
+          0.0,
+          "expoOut"
+        ],
+        [
+          0.14,
+          1.05,
+          "cubicInOut"
+        ],
+        [
+          0.46,
+          1.15,
+          "expoOut"
+        ],
+        [
+          0.74,
+          0.45,
+          "expoIn"
+        ],
+        [
+          1.0,
+          0.0
+        ]
+      ],
+      "range": 28,
+      "beat": "act1_cathedral_sanctum"
+    },
+    {
+      "name": "act2_singularity_void_core",
+      "kind": "mesh",
+      "shape": "sphere",
+      "material": "SmoothPlastic",
+      "toon": true,
+      "glow": 0.0,
+      "roughness": 0.99,
+      "reflectance": 0.0,
+      "outline": "doppler_ice",
+      "outlineWidth": 0.036,
+      "point": [
+        0.0,
+        3.55,
+        0.0
+      ],
+      "rotate": [
+        [
+          0.0,
+          [
+            0,
+            0,
+            0
+          ],
+          "cubicInOut"
+        ],
+        [
+          0.65,
+          [
+            12,
+            180,
+            -8
+          ],
+          "expoOut"
+        ],
+        [
+          1.0,
+          [
+            20,
+            340,
+            -14
+          ]
+        ]
+      ],
+      "at": 1.08,
+      "life": 3.6,
+      "scale": [
+        [
+          0.0,
+          [
+            0.08,
+            0.08,
+            0.08
+          ],
+          "backOut"
+        ],
+        [
+          0.08,
+          [
+            1.74,
+            1.74,
+            1.74
+          ],
+          "cubicInOut"
+        ],
+        [
+          0.6,
+          [
+            1.86,
+            1.86,
+            1.86
+          ],
+          "backIn"
+        ],
+        [
+          0.66,
+          [
+            1.32,
+            1.32,
+            1.32
+          ],
+          "snap"
+        ],
+        [
+          0.7,
+          [
+            1.96,
+            1.96,
+            1.96
+          ],
+          "expoOut"
+        ],
+        [
+          0.9,
+          [
+            1.46,
+            1.46,
+            1.46
+          ],
+          "expoIn"
+        ],
+        [
+          1.0,
+          [
+            0.04,
+            0.04,
+            0.04
+          ]
+        ]
+      ],
+      "color": "pitch_void",
+      "transparency": [
+        [
+          0.0,
+          0.9,
+          "snap"
+        ],
+        [
+          0.04,
+          0.0,
+          "linear"
+        ],
+        [
+          0.92,
+          0.0,
+          "expoIn"
+        ],
+        [
+          1.0,
+          1.0
+        ]
+      ],
+      "beat": "act2_singularity_inward_bend"
+    },
+    {
+      "name": "act2_einstein_lensing_halo",
+      "kind": "mesh",
+      "shape": "cards",
+      "params": {
+        "count": 1,
+        "width": 1.0,
+        "height": 1.0
+      },
+      "material": "ForceField",
+      "texture": "void_lensing_halo",
+      "surface": 1,
+      "edgeFade": 0.16,
+      "point": [
+        0.0,
+        3.55,
+        0.0
+      ],
+      "rotate": [
+        -6.0,
+        42.0,
+        -14.0
+      ],
+      "spin": [
+        0.0,
+        0.0,
+        -28.0
+      ],
+      "at": 1.08,
+      "life": 3.56,
+      "scale": [
+        [
+          0.0,
+          [
+            1.4,
+            1.4,
+            1.0
+          ],
+          "expoOut"
+        ],
+        [
+          0.05,
+          [
+            3.85,
+            3.85,
+            1.0
+          ],
+          "cubicInOut"
+        ],
+        [
+          0.64,
+          [
+            4.05,
+            4.05,
+            1.0
+          ],
+          "snap"
+        ],
+        [
+          0.7,
+          [
+            4.65,
+            4.65,
+            1.0
+          ],
+          "expoOut"
+        ],
+        [
+          0.9,
+          [
+            3.65,
+            3.65,
+            1.0
+          ],
+          "expoIn"
+        ],
+        [
+          1.0,
+          [
+            0.4,
+            0.4,
+            1.0
+          ]
+        ]
+      ],
+      "color": [
+        [
+          0.0,
+          "amber_gold",
+          "expoOut"
+        ],
+        [
+          0.26,
+          "amber_gold",
+          "cubicInOut"
+        ],
+        [
+          0.58,
+          "polar_sapphire",
+          "expoOut"
+        ],
+        [
+          0.78,
+          "event_indigo",
+          "expoIn"
+        ],
+        [
+          1.0,
+          "obsidian_stone"
+        ]
+      ],
+      "transparency": [
+        [
+          0.0,
+          0.92,
+          "expoOut"
+        ],
+        [
+          0.04,
+          0.18,
+          "cubicInOut"
+        ],
+        [
+          0.86,
+          0.28,
+          "expoIn"
+        ],
+        [
+          1.0,
+          1.0
+        ]
+      ],
+      "beat": "act2_singularity_inward_bend"
+    },
+    {
+      "name": "act2_accretion_warped_disc",
+      "kind": "mesh",
+      "shell": "void_singularity_horizon",
+      "material": "Glass",
+      "smooth": true,
+      "glow": 0.44,
+      "reflectance": 0.32,
+      "roughness": 0.1,
+      "texture": "void_accretion_streak",
+      "surface": 1,
+      "uvScroll": [
+        -2.4,
+        0.0
+      ],
+      "fresnelFade": 0.32,
+      "rimLight": {
+        "color": "amber_gold",
+        "power": 2.6,
+        "intensity": 0.92
+      },
+      "point": [
+        0.0,
+        3.55,
+        0.0
+      ],
+      "rotate": [
+        [
+          0.0,
+          [
+            16,
+            0,
+            -14
+          ],
+          "expoOut"
+        ],
+        [
+          0.45,
+          [
+            18,
+            240,
+            -12
+          ],
+          "cubicInOut"
+        ],
+        [
+          0.7,
+          [
+            14,
+            490,
+            -16
+          ],
+          "expoOut"
+        ],
+        [
+          1.0,
+          [
+            20,
+            720,
+            -10
+          ]
+        ]
+      ],
+      "at": 1.09,
+      "life": 3.53,
+      "scale": [
+        [
+          0.0,
+          [
+            0.65,
+            0.28,
+            0.65
+          ],
+          "expoOut"
+        ],
+        [
+          0.06,
+          [
+            2.55,
+            1.08,
+            2.55
+          ],
+          "cubicInOut"
+        ],
+        [
+          0.5,
+          [
+            3.15,
+            1.22,
+            3.15
+          ],
+          "backIn"
+        ],
+        [
+          0.66,
+          [
+            2.65,
+            1.02,
+            2.65
+          ],
+          "snap"
+        ],
+        [
+          0.72,
+          [
+            3.5,
+            1.3,
+            3.5
+          ],
+          "expoOut"
+        ],
+        [
+          0.9,
+          [
+            2.7,
+            1.06,
+            2.7
+          ],
+          "expoIn"
+        ],
+        [
+          1.0,
+          [
+            0.25,
+            0.12,
+            0.25
+          ]
+        ]
+      ],
+      "color": [
+        [
+          0.0,
+          "amber_gold",
+          "expoOut"
+        ],
+        [
+          0.26,
+          "amber_gold",
+          "cubicInOut"
+        ],
+        [
+          0.56,
+          "polar_sapphire",
+          "expoOut"
+        ],
+        [
+          0.76,
+          "event_indigo",
+          "expoIn"
+        ],
+        [
+          1.0,
+          "obsidian_stone"
+        ]
+      ],
+      "transparency": [
+        [
+          0.0,
+          0.92,
+          "expoOut"
+        ],
+        [
+          0.05,
+          0.18,
+          "cubicInOut"
+        ],
+        [
+          0.86,
+          0.26,
+          "expoIn"
+        ],
+        [
+          1.0,
+          1.0
+        ]
+      ],
+      "beat": "act2_singularity_inward_bend"
+    },
+    {
+      "name": "act3_cathedral_shard_swarm_50",
+      "kind": "swarm",
+      "count": 50,
+      "shell": "time_mirror_shards",
+      "material": "SmoothPlastic",
+      "texture": "stained_shatter_glass",
+      "surface": 1,
+      "reflectance": 0.58,
+      "roughness": 0.22,
+      "tumble": [
+        3.2,
+        7.4
+      ],
+      "point": [
+        0.0,
+        3.55,
+        0.0
+      ],
+      "radius": 2.25,
+      "speed": [
+        4.2,
+        8.6
+      ],
+      "at": 2.2,
+      "life": 2.36,
+      "spawn": 0.22,
+      "lifetime": [
+        1.95,
+        2.2
+      ],
+      "drag": 0.52,
+      "gravity": 3.4,
+      "size": [
+        [
+          0.0,
+          0.2,
+          "backOut"
+        ],
+        [
+          0.14,
+          0.98,
+          "settle"
+        ],
+        [
+          0.76,
+          0.88,
+          "expoIn"
+        ],
+        [
+          1.0,
+          0.08
+        ]
+      ],
+      "color": [
+        [
+          0.0,
+          "cathedral_ruby",
+          "expoOut"
+        ],
+        [
+          0.28,
+          "amber_gold",
+          "cubicInOut"
+        ],
+        [
+          0.58,
+          "polar_sapphire",
+          "expoOut"
+        ],
+        [
+          0.84,
+          "event_indigo",
+          "expoIn"
+        ],
+        [
+          1.0,
+          "obsidian_stone"
+        ]
+      ],
+      "transparency": [
+        [
+          0.0,
+          0.86,
+          "expoOut"
+        ],
+        [
+          0.1,
+          0.0,
+          "linear"
+        ],
+        [
+          0.84,
+          0.06,
+          "expoIn"
+        ],
+        [
+          1.0,
+          1.0
+        ]
+      ],
+      "floor": {
+        "y": 0.08,
+        "bounce": 0.54,
+        "onBounce": {
+          "count": 3,
+          "min": 1.0,
+          "max": 28,
+          "life": 0.34,
+          "speed": [
+            2.2,
+            5.4
+          ],
+          "spread": 48,
+          "size": 0.16,
+          "gravity": 16,
+          "color": [
+            210,
+            178,
+            255
+          ]
+        }
+      },
+      "field": {
+        "elements": [
+          {
+            "kind": "vortex",
+            "at": [
+              0.0,
+              3.55,
+              0.0
+            ],
+            "axis": [
+              -0.28,
+              0.92,
+              0.24
+            ],
+            "radius": 5.4,
+            "speed": 15.8,
+            "pull": 8.6,
+            "lift": 1.35
+          }
+        ]
+      },
+      "beat": "act3_stained_accretion_orbit"
+    },
+    {
+      "name": "act3_accretion_lensing_anchor",
+      "kind": "mesh",
+      "shape": "sphere",
+      "material": "Glass",
+      "smooth": true,
+      "glow": 0.1,
+      "reflectance": 0.2,
+      "roughness": 0.2,
+      "point": [
+        0.0,
+        3.55,
+        0.0
+      ],
+      "orbit": {
+        "radius": [
+          3.5,
+          2.3
+        ],
+        "height": [
+          0.15,
+          0.65
+        ],
+        "turns": 1.85,
+        "tilt": 18,
+        "bank": 24,
+        "ease": "cubicInOut"
+      },
+      "at": 2.24,
+      "life": 2.16,
+      "scale": [
+        [
+          0.0,
+          [
+            0.04,
+            0.04,
+            0.04
+          ],
+          "cubicInOut"
+        ],
+        [
+          1.0,
+          [
+            0.04,
+            0.04,
+            0.04
+          ]
+        ]
+      ],
+      "color": "event_indigo",
+      "transparency": [
+        [
+          0.0,
+          0.96
+        ],
+        [
+          1.0,
+          0.98
+        ]
+      ],
+      "beat": "act3_stained_accretion_orbit"
+    },
+    {
+      "name": "act3_orbiting_lensing_light",
+      "kind": "light",
+      "parent": "act3_accretion_lensing_anchor",
+      "localOffset": [
+        0.0,
+        0.85,
+        0.0
+      ],
+      "at": 2.26,
+      "life": 2.1,
+      "color": [
+        [
+          0.0,
+          "amber_gold",
+          "expoOut"
+        ],
+        [
+          0.38,
+          "polar_sapphire",
+          "cubicInOut"
+        ],
+        [
+          0.72,
+          "doppler_ice",
+          "expoOut"
+        ],
+        [
+          1.0,
+          "event_indigo"
+        ]
+      ],
+      "brightness": [
+        [
+          0.0,
+          0.0,
+          "expoOut"
+        ],
+        [
+          0.16,
+          1.55,
+          "cubicInOut"
+        ],
+        [
+          0.74,
+          1.85,
+          "expoIn"
+        ],
+        [
+          1.0,
+          0.0
+        ]
+      ],
+      "range": 26,
+      "beat": "act3_stained_accretion_orbit"
+    },
+    {
+      "name": "act3_vortex_stardust_sprites",
+      "kind": "sprite",
+      "texture": "aurora_star_dust",
+      "parent": "act3_accretion_lensing_anchor",
+      "localOffset": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "shape": {
+        "type": "Cylinder",
+        "size": [
+          5.6,
+          1.4,
+          5.6
+        ]
+      },
+      "field": {
+        "name": "constellation_vortex_field",
+        "follow": 5.5,
+        "gain": 0.85
+      },
+      "at": 2.28,
+      "for": 1.48,
+      "lifetime": [
+        0.55,
+        0.72
+      ],
+      "rate": 14,
+      "speed": [
+        0.6,
+        1.8
+      ],
+      "spread": 180,
+      "direction": "Top",
+      "gravity": 0.15,
+      "drag": 1.8,
+      "rot": [
+        0,
+        360
+      ],
+      "rotSpeed": [
+        -42,
+        42
+      ],
+      "size": [
+        [
+          0.0,
+          1.35,
+          "expoOut"
+        ],
+        [
+          0.42,
+          2.2,
+          "cubicInOut"
+        ],
+        [
+          1.0,
+          0.85
+        ]
+      ],
+      "color": [
+        [
+          0.0,
+          "amber_gold"
+        ],
+        [
+          0.38,
+          "polar_sapphire"
+        ],
+        [
+          0.72,
+          "doppler_ice"
+        ],
+        [
+          1.0,
+          "event_indigo"
+        ]
+      ],
+      "transparency": [
+        [
+          0.0,
+          0.96
+        ],
+        [
+          0.24,
+          0.38
+        ],
+        [
+          0.76,
+          0.54
+        ],
+        [
+          1.0,
+          1.0
+        ]
+      ],
+      "lightEmission": 0.58,
+      "brightness": 0.98,
+      "beat": "act3_stained_accretion_orbit"
+    },
+    {
+      "name": "act4_chromatic_bw_ink_cut",
+      "kind": "impact",
+      "at": 3.42,
+      "life": 0.048,
+      "mode": "mono",
+      "impactMode": "bw_ink",
+      "chroma": 0.55,
+      "tint": "event_indigo",
+      "beat": "act4_relativistic_jet_rupture"
+    },
+    {
+      "name": "act4_singularity_fov_choreo",
+      "kind": "fov",
+      "at": 1.08,
+      "life": 3.22,
+      "delta": [
+        [
+          0.0,
+          0.0,
+          "backIn"
+        ],
+        [
+          0.05,
+          -3.2,
+          "expoOut"
+        ],
+        [
+          0.14,
+          1.2,
+          "settle"
+        ],
+        [
+          0.72,
+          0.0,
+          "snap"
+        ],
+        [
+          0.76,
+          5.8,
+          "expoOut"
+        ],
+        [
+          0.9,
+          -1.0,
+          "settle"
+        ],
+        [
+          1.0,
+          0.0
+        ]
+      ],
+      "beat": "act4_relativistic_jet_rupture"
+    },
+    {
+      "name": "act4_relativistic_jet_zenith",
+      "kind": "beam",
+      "from": [
+        0.0,
+        3.65,
+        0.0
+      ],
+      "to": [
+        0.0,
+        16.2,
+        0.0
+      ],
+      "curveAxis": [
+        1.0,
+        0.0,
+        0.25
+      ],
+      "curve": [
+        [
+          0.0,
+          [
+            0.0,
+            0.0
+          ],
+          "snap"
+        ],
+        [
+          0.16,
+          [
+            0.42,
+            -0.36
+          ],
+          "expoOut"
+        ],
+        [
+          0.54,
+          [
+            -0.34,
+            0.3
+          ],
+          "cubicInOut"
+        ],
+        [
+          1.0,
+          [
+            0.0,
+            0.0
+          ]
+        ]
+      ],
+      "texture": "relativistic_jet_beam",
+      "speed": 4.2,
+      "segments": 18,
+      "faceCamera": true,
+      "at": 3.45,
+      "life": 1.24,
+      "width": [
+        [
+          0.0,
+          0.08,
+          "snap"
+        ],
+        [
+          0.08,
+          3.6,
+          "expoOut"
+        ],
+        [
+          0.48,
+          2.65,
+          "cubicInOut"
+        ],
+        [
+          0.82,
+          1.05,
+          "expoIn"
+        ],
+        [
+          1.0,
+          0.04
+        ]
+      ],
+      "color": [
+        [
+          0.0,
+          "polar_sapphire",
+          "snap"
+        ],
+        [
+          0.22,
+          "polar_sapphire",
+          "cubicInOut"
+        ],
+        [
+          0.64,
+          "event_indigo",
+          "expoIn"
+        ],
+        [
+          1.0,
+          "obsidian_stone"
+        ]
+      ],
+      "transparency": [
+        [
+          0.0,
+          0.96,
+          "snap"
+        ],
+        [
+          0.06,
+          0.12,
+          "cubicInOut"
+        ],
+        [
+          0.72,
+          0.2,
+          "expoIn"
+        ],
+        [
+          1.0,
+          1.0
+        ]
+      ],
+      "lightEmission": 0.78,
+      "beat": "act4_relativistic_jet_rupture"
+    },
+    {
+      "name": "act4_relativistic_jet_nadir",
+      "kind": "beam",
+      "from": [
+        0.0,
+        3.45,
+        0.0
+      ],
+      "to": [
+        0.0,
+        0.02,
+        0.0
+      ],
+      "curveAxis": [
+        -1.0,
+        0.0,
+        0.25
+      ],
+      "curve": [
+        [
+          0.0,
+          [
+            0.0,
+            0.0
+          ],
+          "snap"
+        ],
+        [
+          0.16,
+          [
+            -0.26,
+            0.22
+          ],
+          "expoOut"
+        ],
+        [
+          0.54,
+          [
+            0.22,
+            -0.18
+          ],
+          "cubicInOut"
+        ],
+        [
+          1.0,
+          [
+            0.0,
+            0.0
+          ]
+        ]
+      ],
+      "texture": "relativistic_jet_beam",
+      "speed": 4.2,
+      "segments": 16,
+      "faceCamera": true,
+      "at": 3.45,
+      "life": 1.24,
+      "width": [
+        [
+          0.0,
+          0.08,
+          "snap"
+        ],
+        [
+          0.08,
+          3.4,
+          "expoOut"
+        ],
+        [
+          0.48,
+          2.5,
+          "cubicInOut"
+        ],
+        [
+          0.82,
+          0.95,
+          "expoIn"
+        ],
+        [
+          1.0,
+          0.04
+        ]
+      ],
+      "color": [
+        [
+          0.0,
+          "polar_sapphire",
+          "snap"
+        ],
+        [
+          0.22,
+          "polar_sapphire",
+          "cubicInOut"
+        ],
+        [
+          0.64,
+          "event_indigo",
+          "expoIn"
+        ],
+        [
+          1.0,
+          "obsidian_stone"
+        ]
+      ],
+      "transparency": [
+        [
+          0.0,
+          0.96,
+          "snap"
+        ],
+        [
+          0.06,
+          0.12,
+          "cubicInOut"
+        ],
+        [
+          0.72,
+          0.2,
+          "expoIn"
+        ],
+        [
+          1.0,
+          1.0
+        ]
+      ],
+      "lightEmission": 0.78,
+      "beat": "act4_relativistic_jet_rupture"
+    },
+    {
+      "name": "act4_polar_jet_sheath_core",
+      "kind": "mesh",
+      "shape": "tube",
+      "params": {
+        "radiusBottom": 0.26,
+        "radiusTop": 0.44,
+        "height": 15.5,
+        "segments": 24
+      },
+      "material": "Glass",
+      "smooth": true,
+      "glow": 0.46,
+      "reflectance": 0.34,
+      "roughness": 0.1,
+      "texture": "relativistic_jet_beam",
+      "surface": 1,
+      "uvScroll": [
+        0.0,
+        3.4
+      ],
+      "fresnelFade": 0.58,
+      "tipFade": 0.22,
+      "rootFade": 0.26,
+      "rimLight": {
+        "color": "polar_sapphire",
+        "power": 2.6,
+        "intensity": 1.15
+      },
+      "point": [
+        0.0,
+        0.02,
+        0.0
+      ],
+      "rotate": [
+        [
+          0.0,
+          [
+            0,
+            0,
+            0
+          ],
+          "expoOut"
+        ],
+        [
+          0.5,
+          [
+            0,
+            115,
+            0
+          ],
+          "cubicInOut"
+        ],
+        [
+          1.0,
+          [
+            0,
+            230,
+            0
+          ]
+        ]
+      ],
+      "at": 3.46,
+      "life": 1.18,
+      "scale": [
+        [
+          0.0,
+          [
+            0.16,
+            0.1,
+            0.16
+          ],
+          "snap"
+        ],
+        [
+          0.09,
+          [
+            1.18,
+            1.04,
+            1.18
+          ],
+          "expoOut"
+        ],
+        [
+          0.56,
+          [
+            0.92,
+            1.06,
+            0.92
+          ],
+          "expoIn"
+        ],
+        [
+          1.0,
+          [
+            0.05,
+            0.95,
+            0.05
+          ]
+        ]
+      ],
+      "color": [
+        [
+          0.0,
+          "polar_sapphire",
+          "snap"
+        ],
+        [
+          0.32,
+          "event_indigo",
+          "cubicInOut"
+        ],
+        [
+          0.72,
+          "event_indigo",
+          "expoIn"
+        ],
+        [
+          1.0,
+          "obsidian_stone"
+        ]
+      ],
+      "transparency": [
+        [
+          0.0,
+          0.96,
+          "snap"
+        ],
+        [
+          0.08,
+          0.24,
+          "cubicInOut"
+        ],
+        [
+          0.72,
+          0.38,
+          "expoIn"
+        ],
+        [
+          1.0,
+          1.0
+        ]
+      ],
+      "beat": "act4_relativistic_jet_rupture"
+    },
+    {
+      "name": "act4_jet_zenith_flare_light",
+      "kind": "light",
+      "point": [
+        0.0,
+        6.2,
+        -1.8
+      ],
+      "at": 3.44,
+      "life": 1.22,
+      "color": [
+        [
+          0.0,
+          "polar_sapphire",
+          "snap"
+        ],
+        [
+          0.35,
+          "event_indigo",
+          "cubicInOut"
+        ],
+        [
+          0.75,
+          "event_indigo",
+          "expoIn"
+        ],
+        [
+          1.0,
+          "obsidian_stone"
+        ]
+      ],
+      "brightness": [
+        [
+          0.0,
+          0.0,
+          "snap"
+        ],
+        [
+          0.08,
+          1.95,
+          "expoOut"
+        ],
+        [
+          0.5,
+          1.35,
+          "cubicOut"
+        ],
+        [
+          1.0,
+          0.0
+        ]
+      ],
+      "range": 34,
+      "beat": "act4_relativistic_jet_rupture"
+    },
+    {
+      "name": "cathedral_singularity_world",
+      "kind": "world",
+      "at": 0.06,
+      "life": 4.64,
+      "exposure": [
+        [
+          0.0,
+          0.0,
+          "cubicInOut"
+        ],
+        [
+          0.24,
+          -0.04,
+          "cubicInOut"
+        ],
+        [
+          0.74,
+          -0.06,
+          "snap"
+        ],
+        [
+          0.8,
+          -0.04,
+          "expoOut"
+        ],
+        [
+          0.92,
+          -0.02
+        ],
+        [
+          1.0,
+          0.0
+        ]
+      ],
+      "ambient": [
+        [
+          0.0,
+          1.0,
+          "cubicInOut"
+        ],
+        [
+          0.26,
+          0.9,
+          "cubicInOut"
+        ],
+        [
+          0.76,
+          0.86,
+          "settle"
+        ],
+        [
+          1.0,
+          1.0
+        ]
+      ],
+      "fogColor": "obsidian_stone",
+      "fogAmount": [
+        [
+          0.0,
+          0.0
+        ],
+        [
+          0.25,
+          0.02
+        ],
+        [
+          0.78,
+          0.025
+        ],
+        [
+          1.0,
+          0.0
+        ]
+      ],
+      "beat": "act2_singularity_inward_bend"
+    },
+    {
+      "name": "sfx_singularity_jet_rupture",
+      "kind": "sound",
+      "at": 3.42,
+      "sound": "crystal_resonance_pulse",
+      "volume": 0.92,
+      "pitch": [
+        0.46,
+        0.54
+      ],
+      "point": [
+        0.0,
+        3.55,
+        0.0
+      ],
+      "beat": "act4_relativistic_jet_rupture"
+    }
+  ]
+}

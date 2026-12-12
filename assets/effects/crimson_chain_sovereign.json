@@ -1,0 +1,4377 @@
+{
+ "version": 3,
+ "tier": "complex",
+ "mode": "burst",
+ "name": "crimson_chain_sovereign",
+ "about": "Crimson Chain Sovereign (Parallax VFX v4.5 Wave 2 Benchmark #3, 4.30s 4-Act Predator Strike & Recoil + Floor-Bounce Cascade, 27 focused layers, 0% Neon, ZERO R6 rig, ZERO magic rings, ZERO radial explosions): Act I tears open three overhead obsidian ember rifts (portal_rift_tear + basalt_volcanic_crust + crimson erodeEdge) anchoring root-locked normal-mapped forged-iron shackles (chain_link_spiked + forged_ember_chain + crimson rimLight) rattling in anticipation; Act II unleashes three staggered dark-steel Verlet chain whips (chain_whip_lash seq, 4.08x tip crack) with 0.000-stud-locked spiked tip barbs, silky parented crimson-amber TrailLayers, and a moving forge LightLayer sweeping the wet-obsidian floor; Act III slams y=0.08 triggering hitstop, bw_ink chroma 0.45 dispersion, fov punch, 45 incandescent floor-bouncing metallic sparks (SwarmLayer floor.onBounce), and a spinning molten ember ground scorch decal (decal.spin); Act IV snaps the chains tautly back as the rifts sear shut along molten erodeEdge frontiers.",
+ "meta": {
+  "visual_read": "Three overhead obsidian ember rifts burn open around rattling forged-iron shackles before three staggered heavy chains whip violently downward in blazing crimson arcs, slamming the wet-obsidian floor in a hitstop spark cascade and spinning molten scorch before recoiling tautly back into the searing rifts.",
+  "uniqueness_brief": {
+   "metaphor": "Forged-Iron Spatial Rift Chain Whip Barrage & Anvil Spark Cascade",
+   "spatial_origin": "top_down_sky",
+   "rhythm_mode": "freeze_and_snap",
+   "value_strategy": "matte_physical",
+   "banned_cliches": [
+    "no_neon",
+    "no_magic_ring",
+    "no_radial_explosion"
+   ]
+  },
+  "storyboard": [
+   {
+    "act": "act1",
+    "window": "0.00-0.85s",
+    "cause": "Spatial forge pressure tears three overhead obsidian rifts open around anchored shackles.",
+    "motion_intent": "Slow creeping dolly-in as burn-edge rifts peel open and iron shackles rattle in snap anticipation.",
+    "focal_subject": "Three erodeEdge obsidian ember rifts and normal-mapped spiked iron shackles with crimson rimLight."
+   },
+   {
+    "act": "act2",
+    "window": "0.85-2.05s",
+    "cause": "Anchor shackles release three staggered forged-iron chains under high-tension Verlet whip acceleration.",
+    "motion_intent": "Staggered 0.16s overhead cock-back into 4.08x tip crack downward lashes tracing blazing ember ribbons.",
+    "focal_subject": "Three normal-mapped chain_whip_lash Verlet chains with 1:1 locked tip barbs and parented ember trails."
+   },
+   {
+    "act": "act3",
+    "window": "2.05-3.25s",
+    "cause": "Lead forged chain tips smash the wet-obsidian floor at y=0.08, fracturing molten slag across the anvil.",
+    "motion_intent": "Crisp hitstop freeze + bw_ink chroma dispersion + FOV punch erupting into 45 physically bouncing metallic sparks and a spinning scorch.",
+    "focal_subject": "Floor-bouncing SwarmLayer metallic spark cascade (floor.onBounce) over the spinning molten ember decal."
+   },
+   {
+    "act": "act4",
+    "window": "3.25-4.30s",
+    "cause": "Rift tension yanks the chains back through the spatial tears as the forge energy seals closed.",
+    "motion_intent": "Taut upward whip recoil retracting into the anchor rifts while crimson erodeEdge frontiers sear cleanly to zero.",
+    "focal_subject": "Retracting forged chains and searing burn-edge spatial rifts dissolving to dark obsidian silence."
+   }
+  ]
+ },
+ "vfx_category": "spatial_fold",
+ "scale_tier": "large",
+ "art_style": "realistic_pbr",
+ "gameplay_role": "aoe_burst",
+ "duration": 4.3,
+ "hits": [
+  2.14,
+  2.38
+ ],
+ "hitstop": [
+  {
+   "at": 2.12,
+   "hold": 0.055,
+   "span": 0.032
+  }
+ ],
+ "beats": {
+  "act1_ember_rifts_awaken": 0.24,
+  "act2_chain_whip_barrage": 1.12,
+  "act3_anvil_floor_slam": 2.14,
+  "act4_rift_recoil_seal": 3.56
+ },
+ "booth": {
+  "scene": "bare",
+  "stage": "studio",
+  "sky": "studio_dark",
+  "ground": "Basalt",
+  "hideMarkers": true,
+  "motion": {
+   "actor": false,
+   "weapon": false
+  },
+  "views": [
+   "hero",
+   "side",
+   "front",
+   "top"
+  ],
+  "viewDefs": {
+   "hero": {
+    "pos": [
+     7.6,
+     3.2,
+     9.4
+    ],
+    "look": [
+     0.0,
+     2.2,
+     0.1
+    ],
+    "fov": 46,
+    "path": [
+     {
+      "t": 0.0,
+      "pos": [
+       7.6,
+       3.2,
+       9.4
+      ],
+      "look": [
+       0.0,
+       2.2,
+       0.1
+      ],
+      "fov": 46
+     },
+     {
+      "t": 0.8,
+      "pos": [
+       6.5,
+       3.4,
+       8.0
+      ],
+      "look": [
+       0.0,
+       2.7,
+       -0.2
+      ],
+      "fov": 43
+     },
+     {
+      "t": 1.65,
+      "pos": [
+       8.0,
+       2.7,
+       8.8
+      ],
+      "look": [
+       0.0,
+       3.0,
+       0.0
+      ],
+      "fov": 48
+     },
+     {
+      "t": 2.14,
+      "pos": [
+       6.2,
+       2.2,
+       7.8
+      ],
+      "look": [
+       0.0,
+       1.5,
+       0.3
+      ],
+      "fov": 43
+     },
+     {
+      "t": 2.9,
+      "pos": [
+       3.4,
+       2.8,
+       9.2
+      ],
+      "look": [
+       0.0,
+       1.7,
+       0.2
+      ],
+      "fov": 45
+     },
+     {
+      "t": 3.65,
+      "pos": [
+       6.8,
+       3.3,
+       8.4
+      ],
+      "look": [
+       0.0,
+       2.4,
+       -0.2
+      ],
+      "fov": 44
+     },
+     {
+      "t": 4.3,
+      "pos": [
+       7.0,
+       3.3,
+       8.6
+      ],
+      "look": [
+       0.0,
+       2.3,
+       -0.1
+      ],
+      "fov": 44
+     }
+    ]
+   },
+   "side": {
+    "pos": [
+     12.0,
+     3.6,
+     0.0
+    ],
+    "look": [
+     0.0,
+     2.2,
+     0.0
+    ],
+    "fov": 46
+   },
+   "front": {
+    "pos": [
+     0.0,
+     3.6,
+     12.0
+    ],
+    "look": [
+     0.0,
+     2.2,
+     0.0
+    ],
+    "fov": 46
+   },
+   "top": {
+    "pos": [
+     0.0,
+     15.0,
+     2.4
+    ],
+    "look": [
+     0.0,
+     1.8,
+     0.0
+    ],
+    "fov": 48
+   }
+  }
+ },
+ "palette": {
+  "obsidian_slag": [
+   12,
+   10,
+   14
+  ],
+  "forged_iron_dark": [
+   20,
+   18,
+   24
+  ],
+  "ember_charcoal": [
+   56,
+   20,
+   18
+  ],
+  "forge_crimson": [
+   232,
+   34,
+   24
+  ],
+  "molten_amber": [
+   250,
+   128,
+   22
+  ],
+  "molten_gold": [
+   255,
+   204,
+   78
+  ]
+ },
+ "layers": [
+  {
+   "name": "sfx_act1_ember_rifts_tear",
+   "kind": "sound",
+   "beat": "act1_ember_rifts_awaken",
+   "at": 0.1,
+   "sound": "dimension_fold_snap",
+   "volume": 0.82,
+   "pitch": [
+    0.76,
+    0.86
+   ],
+   "point": [
+    0.0,
+    3.0,
+    0.0
+   ]
+  },
+  {
+   "name": "sfx_act2_chain_whip_crack",
+   "kind": "sound",
+   "beat": "act2_chain_whip_barrage",
+   "at": 1.24,
+   "sound": "katana_flash_whip",
+   "volume": 0.92,
+   "pitch": [
+    0.72,
+    0.82
+   ],
+   "point": [
+    0.0,
+    2.5,
+    0.0
+   ]
+  },
+  {
+   "name": "sfx_act3_anvil_floor_slam",
+   "kind": "sound",
+   "beat": "act3_anvil_floor_slam",
+   "at": 2.12,
+   "sound": "molten_fissure_rumble",
+   "volume": 1.05,
+   "pitch": [
+    0.84,
+    0.94
+   ],
+   "point": [
+    0.0,
+    0.2,
+    0.4
+   ]
+  },
+  {
+   "name": "sfx_act4_rift_seal_snap",
+   "kind": "sound",
+   "beat": "act4_rift_recoil_seal",
+   "at": 3.52,
+   "sound": "obsidian_cool_crackle",
+   "volume": 0.86,
+   "pitch": [
+    0.92,
+    1.04
+   ],
+   "point": [
+    0.0,
+    2.8,
+    0.0
+   ]
+  },
+  {
+   "name": "forge_obsidian_world",
+   "kind": "world",
+   "beat": "act1_ember_rifts_awaken",
+   "at": 0.08,
+   "life": 4.06,
+   "exposure": [
+    [
+     0.0,
+     0.0,
+     "expoOut"
+    ],
+    [
+     0.18,
+     -0.06,
+     "cubicInOut"
+    ],
+    [
+     0.5,
+     -0.1,
+     "snap"
+    ],
+    [
+     0.86,
+     -0.04,
+     "quadIn"
+    ],
+    [
+     1.0,
+     0.0
+    ]
+   ],
+   "ambient": [
+    [
+     0.0,
+     1.0,
+     "expoOut"
+    ],
+    [
+     0.2,
+     0.82,
+     "cubicInOut"
+    ],
+    [
+     0.84,
+     0.86,
+     "quadIn"
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ]
+  },
+  {
+   "name": "act3_slam_impact_chroma",
+   "kind": "impact",
+   "beat": "act3_anvil_floor_slam",
+   "at": 2.12,
+   "life": 0.055,
+   "mode": "mono",
+   "impactMode": "bw_ink",
+   "tint": "forge_crimson",
+   "chroma": [
+    [
+     0.0,
+     0.45,
+     "expoOut"
+    ],
+    [
+     0.6,
+     0.3,
+     "quadIn"
+    ],
+    [
+     1.0,
+     0.0
+    ]
+   ]
+  },
+  {
+   "name": "act3_slam_fov_punch",
+   "kind": "fov",
+   "beat": "act3_anvil_floor_slam",
+   "at": 2.04,
+   "life": 0.46,
+   "delta": [
+    [
+     0.0,
+     0.0,
+     "backIn"
+    ],
+    [
+     0.18,
+     -3.6,
+     "snap"
+    ],
+    [
+     0.36,
+     4.4,
+     "expoOut"
+    ],
+    [
+     0.72,
+     1.2,
+     "settle"
+    ],
+    [
+     1.0,
+     0.0
+    ]
+   ]
+  },
+  {
+   "name": "act1_ember_rift_1",
+   "kind": "mesh",
+   "beat": "act1_ember_rifts_awaken",
+   "at": 0.08,
+   "life": 4.08,
+   "point": [
+    0.002,
+    3.049,
+    0.826
+   ],
+   "shell": "portal_rift_tear",
+   "smooth": true,
+   "material": "SmoothPlastic",
+   "texture": "basalt_volcanic_crust",
+   "surface": 1,
+   "glow": 0.0,
+   "roughness": 0.72,
+   "reflectance": 0.16,
+   "color": "obsidian_slag",
+   "rimLight": {
+    "color": "forge_crimson",
+    "power": 2.8,
+    "intensity": 1.25
+   },
+   "erodeEdge": {
+    "progress": [
+     [
+      0.0,
+      0.96,
+      "expoOut"
+     ],
+     [
+      0.14,
+      0.42,
+      "settle"
+     ],
+     [
+      0.78,
+      0.46,
+      "backIn"
+     ],
+     [
+      0.95,
+      0.98,
+      "expoIn"
+     ],
+     [
+      1.0,
+      1.0
+     ]
+    ],
+    "width": 0.12,
+    "color": "forge_crimson",
+    "intensity": 1.15,
+    "scale": 5.2
+   },
+   "rotate": [
+    [
+     0.0,
+     [
+      5.0,
+      150.0,
+      -7.0
+     ],
+     "expoOut"
+    ],
+    [
+     0.24,
+     [
+      2.0,
+      155.0,
+      5.0
+     ],
+     "cubicInOut"
+    ],
+    [
+     0.64,
+     [
+      -4.0,
+      160.0,
+      -4.0
+     ],
+     "cubicInOut"
+    ],
+    [
+     1.0,
+     [
+      4.0,
+      165.0,
+      6.0
+     ]
+    ]
+   ],
+   "scale": [
+    [
+     0.0,
+     [
+      0.16,
+      0.16,
+      0.16
+     ],
+     "expoOut"
+    ],
+    [
+     0.14,
+     [
+      0.96,
+      1.48,
+      0.88
+     ],
+     "backOut"
+    ],
+    [
+     0.52,
+     [
+      1.05,
+      1.58,
+      0.92
+     ],
+     "cubicInOut"
+    ],
+    [
+     0.8,
+     [
+      0.88,
+      1.32,
+      0.78
+     ],
+     "backIn"
+    ],
+    [
+     1.0,
+     [
+      0.1,
+      0.1,
+      0.1
+     ]
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.92,
+     "expoOut"
+    ],
+    [
+     0.09,
+     0.04,
+     "linear"
+    ],
+    [
+     0.78,
+     0.1,
+     "cubicIn"
+    ],
+    [
+     0.92,
+     0.62,
+     "expoIn"
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ]
+  },
+  {
+   "name": "act1_shackle_anchor_1",
+   "kind": "mesh",
+   "beat": "act1_ember_rifts_awaken",
+   "at": 0.14,
+   "life": 3.4,
+   "point": [
+    0.002,
+    2.749,
+    0.276
+   ],
+   "move": [
+    [
+     0.0,
+     [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "linear"
+    ],
+    [
+     0.2059,
+     [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "linear"
+    ],
+    [
+     0.2338,
+     [
+      0.077,
+      0.22,
+      0.162
+     ],
+     "linear"
+    ],
+    [
+     0.2618,
+     [
+      0.077,
+      0.85,
+      0.625
+     ],
+     "linear"
+    ],
+    [
+     0.2898,
+     [
+      0.001,
+      1.071,
+      0.788
+     ],
+     "linear"
+    ],
+    [
+     0.3177,
+     [
+      0.0,
+      1.073,
+      0.784
+     ],
+     "linear"
+    ],
+    [
+     0.3457,
+     [
+      0.03,
+      0.906,
+      0.544
+     ],
+     "linear"
+    ],
+    [
+     0.3737,
+     [
+      0.094,
+      0.279,
+      -0.358
+     ],
+     "linear"
+    ],
+    [
+     0.4017,
+     [
+      0.03,
+      -0.348,
+      -1.261
+     ],
+     "linear"
+    ],
+    [
+     0.4296,
+     [
+      0.0,
+      -0.515,
+      -1.502
+     ],
+     "linear"
+    ],
+    [
+     0.4576,
+     [
+      -0.002,
+      -0.573,
+      -1.425
+     ],
+     "linear"
+    ],
+    [
+     0.4856,
+     [
+      -0.002,
+      -0.873,
+      -0.934
+     ],
+     "linear"
+    ],
+    [
+     0.5135,
+     [
+      -0.002,
+      -0.912,
+      -0.934
+     ],
+     "linear"
+    ],
+    [
+     0.5415,
+     [
+      -0.002,
+      -0.945,
+      -0.934
+     ],
+     "linear"
+    ],
+    [
+     0.5695,
+     [
+      -0.002,
+      -0.964,
+      -0.934
+     ],
+     "linear"
+    ],
+    [
+     0.5974,
+     [
+      -0.002,
+      -0.969,
+      -0.934
+     ],
+     "linear"
+    ],
+    [
+     0.6254,
+     [
+      -0.002,
+      -0.956,
+      -0.934
+     ],
+     "linear"
+    ],
+    [
+     0.6534,
+     [
+      -0.002,
+      -0.93,
+      -0.934
+     ],
+     "linear"
+    ],
+    [
+     0.6813,
+     [
+      -0.002,
+      -0.893,
+      -0.934
+     ],
+     "linear"
+    ],
+    [
+     0.7093,
+     [
+      -0.002,
+      -0.873,
+      -0.93
+     ],
+     "linear"
+    ],
+    [
+     0.7373,
+     [
+      -0.002,
+      -0.853,
+      -0.846
+     ],
+     "linear"
+    ],
+    [
+     0.7652,
+     [
+      -0.002,
+      -0.782,
+      -0.527
+     ],
+     "linear"
+    ],
+    [
+     0.7933,
+     [
+      -0.002,
+      -0.623,
+      0.183
+     ],
+     "linear"
+    ],
+    [
+     0.8212,
+     [
+      -0.002,
+      -0.35,
+      1.399
+     ],
+     "linear"
+    ],
+    [
+     0.8491,
+     [
+      -0.002,
+      -0.135,
+      2.362
+     ],
+     "linear"
+    ],
+    [
+     0.8772,
+     [
+      -0.002,
+      -0.023,
+      2.857
+     ],
+     "linear"
+    ],
+    [
+     0.9051,
+     [
+      -0.002,
+      0.017,
+      3.04
+     ],
+     "linear"
+    ],
+    [
+     0.9331,
+     [
+      -0.002,
+      0.023,
+      3.066
+     ],
+     "linear"
+    ],
+    [
+     0.9471,
+     [
+      -0.002,
+      0.023,
+      3.066
+     ],
+     "linear"
+    ],
+    [
+     1.0,
+     [
+      -0.002,
+      0.023,
+      3.066
+     ]
+    ]
+   ],
+   "shell": "chain_link_spiked",
+   "smooth": true,
+   "material": "SmoothPlastic",
+   "texture": "forged_ember_chain",
+   "surface": 1,
+   "glow": 0.0,
+   "roughness": 0.42,
+   "reflectance": 0.3,
+   "color": "forged_iron_dark",
+   "rimLight": {
+    "color": "forge_crimson",
+    "power": 2.8,
+    "intensity": 1.65
+   },
+   "erodeEdge": {
+    "progress": [
+     [
+      0.0,
+      0.0
+     ],
+     [
+      0.84,
+      0.0,
+      "backIn"
+     ],
+     [
+      0.97,
+      0.96,
+      "expoIn"
+     ],
+     [
+      1.0,
+      1.0
+     ]
+    ],
+    "width": 0.12,
+    "color": "forge_crimson",
+    "intensity": 1.8,
+    "scale": 5.0
+   },
+   "rotate": [
+    [
+     0.0,
+     [
+      74.0,
+      0.0,
+      -18.0
+     ],
+     "snap"
+    ],
+    [
+     0.06,
+     [
+      92.0,
+      16.0,
+      20.0
+     ],
+     "snap"
+    ],
+    [
+     0.12,
+     [
+      66.0,
+      -14.0,
+      -22.0
+     ],
+     "backIn"
+    ],
+    [
+     0.2,
+     [
+      82.0,
+      0.0,
+      8.0
+     ],
+     "expoOut"
+    ],
+    [
+     0.54,
+     [
+      88.0,
+      12.0,
+      -10.0
+     ],
+     "cubicInOut"
+    ],
+    [
+     0.86,
+     [
+      72.0,
+      -10.0,
+      14.0
+     ],
+     "backIn"
+    ],
+    [
+     1.0,
+     [
+      80.0,
+      0.0,
+      0.0
+     ]
+    ]
+   ],
+   "scale": [
+    [
+     0.0,
+     [
+      0.16,
+      0.16,
+      0.16
+     ],
+     "backOut"
+    ],
+    [
+     0.08,
+     [
+      0.64,
+      0.64,
+      0.64
+     ],
+     "settle"
+    ],
+    [
+     0.88,
+     [
+      0.64,
+      0.64,
+      0.64
+     ],
+     "backIn"
+    ],
+    [
+     1.0,
+     [
+      0.14,
+      0.14,
+      0.14
+     ]
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.9,
+     "expoOut"
+    ],
+    [
+     0.06,
+     0.0,
+     "linear"
+    ],
+    [
+     0.9,
+     0.0,
+     "expoIn"
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ]
+  },
+  {
+   "name": "act2_chain_whip_1",
+   "kind": "mesh",
+   "beat": "act2_chain_whip_barrage",
+   "at": 0.84,
+   "life": 2.52,
+   "point": [
+    0.0,
+    0.02,
+    -0.85
+   ],
+   "shape": "seq",
+   "pivot": "origin",
+   "params": {
+    "seq": "chain_whip_lash",
+    "fps": 21.4,
+    "loop": false
+   },
+   "smooth": true,
+   "material": "SmoothPlastic",
+   "texture": "forged_ember_chain",
+   "surface": 1,
+   "glow": 0.0,
+   "roughness": 0.4,
+   "reflectance": 0.32,
+   "color": [
+    [
+     0.0,
+     "forged_iron_dark",
+     "expoOut"
+    ],
+    [
+     0.44,
+     "forged_iron_dark",
+     "snap"
+    ],
+    [
+     0.54,
+     "ember_charcoal",
+     "cubicInOut"
+    ],
+    [
+     0.86,
+     "forged_iron_dark",
+     "expoIn"
+    ],
+    [
+     1.0,
+     "obsidian_slag"
+    ]
+   ],
+   "rimLight": {
+    "color": "forge_crimson",
+    "power": 2.5,
+    "intensity": 2.05
+   },
+   "erodeEdge": {
+    "progress": [
+     [
+      0.0,
+      0.0
+     ],
+     [
+      0.84,
+      0.0,
+      "backIn"
+     ],
+     [
+      0.96,
+      0.96,
+      "expoIn"
+     ],
+     [
+      1.0,
+      1.0
+     ]
+    ],
+    "width": 0.11,
+    "color": "forge_crimson",
+    "intensity": 1.15,
+    "scale": 5.5
+   },
+   "rotate": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "scale": [
+    3.2,
+    3.2,
+    3.2
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.9,
+     "snap"
+    ],
+    [
+     0.04,
+     0.0,
+     "linear"
+    ],
+    [
+     0.9,
+     0.0,
+     "expoIn"
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ]
+  },
+  {
+   "name": "act2_chain_tip_1",
+   "kind": "mesh",
+   "beat": "act2_chain_whip_barrage",
+   "at": 0.84,
+   "life": 2.52,
+   "point": [
+    0.0,
+    0.35,
+    5.225
+   ],
+   "move": [
+    [
+     0.0,
+     [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "linear"
+    ],
+    [
+     0.0377,
+     [
+      0.0,
+      -0.069,
+      -0.223
+     ],
+     "linear"
+    ],
+    [
+     0.0755,
+     [
+      0.0,
+      0.178,
+      -0.879
+     ],
+     "linear"
+    ],
+    [
+     0.1132,
+     [
+      0.0,
+      0.438,
+      -2.189
+     ],
+     "linear"
+    ],
+    [
+     0.1509,
+     [
+      0.0,
+      0.62,
+      -4.104
+     ],
+     "linear"
+    ],
+    [
+     0.1887,
+     [
+      0.002,
+      1.352,
+      -7.084
+     ],
+     "linear"
+    ],
+    [
+     0.2264,
+     [
+      0.645,
+      5.465,
+      -8.717
+     ],
+     "linear"
+    ],
+    [
+     0.2642,
+     [
+      1.125,
+      6.53,
+      -5.954
+     ],
+     "linear"
+    ],
+    [
+     0.3019,
+     [
+      1.068,
+      5.01,
+      -4.522
+     ],
+     "linear"
+    ],
+    [
+     0.3396,
+     [
+      -1.228,
+      0.318,
+      -4.237
+     ],
+     "linear"
+    ],
+    [
+     0.3774,
+     [
+      -3.384,
+      0.992,
+      -7.527
+     ],
+     "linear"
+    ],
+    [
+     0.4151,
+     [
+      -1.673,
+      0.088,
+      -9.298
+     ],
+     "linear"
+    ],
+    [
+     0.4528,
+     [
+      1.305,
+      0.117,
+      -8.403
+     ],
+     "linear"
+    ],
+    [
+     0.4906,
+     [
+      2.386,
+      0.282,
+      -4.915
+     ],
+     "linear"
+    ],
+    [
+     0.5283,
+     [
+      1.464,
+      -0.001,
+      -3.205
+     ],
+     "linear"
+    ],
+    [
+     0.566,
+     [
+      0.772,
+      0.197,
+      -2.437
+     ],
+     "linear"
+    ],
+    [
+     0.6038,
+     [
+      0.402,
+      0.144,
+      -2.06
+     ],
+     "linear"
+    ],
+    [
+     0.6415,
+     [
+      0.419,
+      -0.058,
+      -1.912
+     ],
+     "linear"
+    ],
+    [
+     0.6792,
+     [
+      0.694,
+      0.118,
+      -2.112
+     ],
+     "linear"
+    ],
+    [
+     0.717,
+     [
+      0.502,
+      0.604,
+      -2.523
+     ],
+     "linear"
+    ],
+    [
+     0.7547,
+     [
+      0.163,
+      0.907,
+      -2.648
+     ],
+     "linear"
+    ],
+    [
+     0.7925,
+     [
+      -0.098,
+      1.056,
+      -2.905
+     ],
+     "linear"
+    ],
+    [
+     0.8302,
+     [
+      -0.293,
+      0.651,
+      -3.092
+     ],
+     "linear"
+    ],
+    [
+     0.8679,
+     [
+      -0.323,
+      0.225,
+      -4.517
+     ],
+     "linear"
+    ],
+    [
+     0.9057,
+     [
+      0.369,
+      1.204,
+      -7.147
+     ],
+     "linear"
+    ],
+    [
+     0.9434,
+     [
+      -0.698,
+      3.686,
+      -6.339
+     ],
+     "linear"
+    ],
+    [
+     0.9811,
+     [
+      -1.205,
+      4.316,
+      -5.073
+     ],
+     "linear"
+    ],
+    [
+     1.0,
+     [
+      -1.328,
+      4.394,
+      -4.575
+     ]
+    ]
+   ],
+   "shell": "chain_link_spiked",
+   "smooth": true,
+   "material": "SmoothPlastic",
+   "texture": "forged_ember_chain",
+   "surface": 1,
+   "glow": 0.0,
+   "roughness": 0.36,
+   "reflectance": 0.36,
+   "color": "forged_iron_dark",
+   "rimLight": {
+    "color": "molten_amber",
+    "power": 2.4,
+    "intensity": 1.85
+   },
+   "rotate": [
+    [
+     0.0,
+     [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "expoOut"
+    ],
+    [
+     0.35,
+     [
+      220.0,
+      45.0,
+      90.0
+     ],
+     "snap"
+    ],
+    [
+     0.55,
+     [
+      480.0,
+      -30.0,
+      180.0
+     ],
+     "cubicInOut"
+    ],
+    [
+     1.0,
+     [
+      720.0,
+      0.0,
+      360.0
+     ]
+    ]
+   ],
+   "scale": [
+    [
+     0.0,
+     [
+      0.16,
+      0.16,
+      0.16
+     ],
+     "expoOut"
+    ],
+    [
+     0.06,
+     [
+      0.3,
+      0.3,
+      0.3
+     ],
+     "linear"
+    ],
+    [
+     0.88,
+     [
+      0.3,
+      0.3,
+      0.3
+     ],
+     "expoIn"
+    ],
+    [
+     1.0,
+     [
+      0.1,
+      0.1,
+      0.1
+     ]
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.85,
+     "snap"
+    ],
+    [
+     0.05,
+     0.0,
+     "linear"
+    ],
+    [
+     0.9,
+     0.0,
+     "expoIn"
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ]
+  },
+  {
+   "name": "act2_chain_trail_1",
+   "kind": "trail",
+   "beat": "act2_chain_whip_barrage",
+   "at": 0.88,
+   "life": 2.4,
+   "target": "#act2_chain_tip_1",
+   "span": [
+    [
+     0.0,
+     -0.56,
+     0.0
+    ],
+    [
+     0.0,
+     0.56,
+     0.0
+    ]
+   ],
+   "texture": "ink_whisker_ribbon",
+   "lifetime": 0.28,
+   "minLength": 0.06,
+   "color": [
+    [
+     0.0,
+     "molten_gold",
+     "expoOut"
+    ],
+    [
+     0.36,
+     "molten_amber",
+     "cubicInOut"
+    ],
+    [
+     0.74,
+     "forge_crimson",
+     "quadIn"
+    ],
+    [
+     1.0,
+     "obsidian_slag"
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.06,
+     "expoOut"
+    ],
+    [
+     0.52,
+     0.28,
+     "cubicIn"
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ],
+   "lightEmission": 0.78,
+   "brightness": 1.44
+  },
+  {
+   "name": "act1_ember_rift_2",
+   "kind": "mesh",
+   "beat": "act1_ember_rifts_awaken",
+   "at": 0.2,
+   "life": 3.96,
+   "point": [
+    -2.828,
+    2.921,
+    1.352
+   ],
+   "shell": "portal_rift_tear",
+   "smooth": true,
+   "material": "SmoothPlastic",
+   "texture": "basalt_volcanic_crust",
+   "surface": 1,
+   "glow": 0.0,
+   "roughness": 0.72,
+   "reflectance": 0.16,
+   "color": "obsidian_slag",
+   "rimLight": {
+    "color": "forge_crimson",
+    "power": 2.8,
+    "intensity": 1.25
+   },
+   "erodeEdge": {
+    "progress": [
+     [
+      0.0,
+      0.96,
+      "expoOut"
+     ],
+     [
+      0.14,
+      0.42,
+      "settle"
+     ],
+     [
+      0.78,
+      0.46,
+      "backIn"
+     ],
+     [
+      0.95,
+      0.98,
+      "expoIn"
+     ],
+     [
+      1.0,
+      1.0
+     ]
+    ],
+    "width": 0.12,
+    "color": "forge_crimson",
+    "intensity": 1.15,
+    "scale": 5.2
+   },
+   "rotate": [
+    [
+     0.0,
+     [
+      5.0,
+      98.0,
+      -7.0
+     ],
+     "expoOut"
+    ],
+    [
+     0.24,
+     [
+      2.0,
+      103.0,
+      5.0
+     ],
+     "cubicInOut"
+    ],
+    [
+     0.64,
+     [
+      -4.0,
+      108.0,
+      -4.0
+     ],
+     "cubicInOut"
+    ],
+    [
+     1.0,
+     [
+      4.0,
+      113.0,
+      6.0
+     ]
+    ]
+   ],
+   "scale": [
+    [
+     0.0,
+     [
+      0.16,
+      0.16,
+      0.16
+     ],
+     "expoOut"
+    ],
+    [
+     0.14,
+     [
+      0.96,
+      1.48,
+      0.88
+     ],
+     "backOut"
+    ],
+    [
+     0.52,
+     [
+      1.05,
+      1.58,
+      0.92
+     ],
+     "cubicInOut"
+    ],
+    [
+     0.8,
+     [
+      0.88,
+      1.32,
+      0.78
+     ],
+     "backIn"
+    ],
+    [
+     1.0,
+     [
+      0.1,
+      0.1,
+      0.1
+     ]
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.92,
+     "expoOut"
+    ],
+    [
+     0.09,
+     0.04,
+     "linear"
+    ],
+    [
+     0.78,
+     0.1,
+     "cubicIn"
+    ],
+    [
+     0.92,
+     0.62,
+     "expoIn"
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ]
+  },
+  {
+   "name": "act1_shackle_anchor_2",
+   "kind": "mesh",
+   "beat": "act1_ember_rifts_awaken",
+   "at": 0.26,
+   "life": 3.4,
+   "point": [
+    -2.395,
+    2.621,
+    1.013
+   ],
+   "move": [
+    [
+     0.0,
+     [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "linear"
+    ],
+    [
+     0.2176,
+     [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "linear"
+    ],
+    [
+     0.2451,
+     [
+      -0.076,
+      0.21,
+      0.152
+     ],
+     "linear"
+    ],
+    [
+     0.2727,
+     [
+      -0.424,
+      0.81,
+      0.424
+     ],
+     "linear"
+    ],
+    [
+     0.3002,
+     [
+      -0.59,
+      1.021,
+      0.462
+     ],
+     "linear"
+    ],
+    [
+     0.3277,
+     [
+      -0.589,
+      1.022,
+      0.459
+     ],
+     "linear"
+    ],
+    [
+     0.3553,
+     [
+      -0.391,
+      0.864,
+      0.341
+     ],
+     "linear"
+    ],
+    [
+     0.3828,
+     [
+      0.325,
+      0.266,
+      -0.14
+     ],
+     "linear"
+    ],
+    [
+     0.4104,
+     [
+      0.965,
+      -0.332,
+      -0.718
+     ],
+     "linear"
+    ],
+    [
+     0.4379,
+     [
+      1.128,
+      -0.49,
+      -0.882
+     ],
+     "linear"
+    ],
+    [
+     0.4654,
+     [
+      1.069,
+      -0.546,
+      -0.838
+     ],
+     "linear"
+    ],
+    [
+     0.4929,
+     [
+      0.701,
+      -0.832,
+      -0.55
+     ],
+     "linear"
+    ],
+    [
+     0.5204,
+     [
+      0.701,
+      -0.869,
+      -0.55
+     ],
+     "linear"
+    ],
+    [
+     0.5479,
+     [
+      0.701,
+      -0.9,
+      -0.55
+     ],
+     "linear"
+    ],
+    [
+     0.5755,
+     [
+      0.701,
+      -0.919,
+      -0.55
+     ],
+     "linear"
+    ],
+    [
+     0.603,
+     [
+      0.701,
+      -0.923,
+      -0.55
+     ],
+     "linear"
+    ],
+    [
+     0.6305,
+     [
+      0.701,
+      -0.911,
+      -0.55
+     ],
+     "linear"
+    ],
+    [
+     0.6581,
+     [
+      0.701,
+      -0.886,
+      -0.55
+     ],
+     "linear"
+    ],
+    [
+     0.6856,
+     [
+      0.701,
+      -0.851,
+      -0.55
+     ],
+     "linear"
+    ],
+    [
+     0.7131,
+     [
+      0.698,
+      -0.832,
+      -0.548
+     ],
+     "linear"
+    ],
+    [
+     0.7406,
+     [
+      0.635,
+      -0.813,
+      -0.499
+     ],
+     "linear"
+    ],
+    [
+     0.7681,
+     [
+      0.395,
+      -0.745,
+      -0.312
+     ],
+     "linear"
+    ],
+    [
+     0.7957,
+     [
+      -0.138,
+      -0.594,
+      0.105
+     ],
+     "linear"
+    ],
+    [
+     0.8232,
+     [
+      -1.051,
+      -0.334,
+      0.819
+     ],
+     "linear"
+    ],
+    [
+     0.8507,
+     [
+      -1.775,
+      -0.129,
+      1.384
+     ],
+     "linear"
+    ],
+    [
+     0.8783,
+     [
+      -2.147,
+      -0.022,
+      1.674
+     ],
+     "linear"
+    ],
+    [
+     0.9058,
+     [
+      -2.284,
+      0.016,
+      1.781
+     ],
+     "linear"
+    ],
+    [
+     0.9333,
+     [
+      -2.303,
+      0.022,
+      1.797
+     ],
+     "linear"
+    ],
+    [
+     0.9471,
+     [
+      -2.303,
+      0.022,
+      1.797
+     ],
+     "linear"
+    ],
+    [
+     1.0,
+     [
+      -2.303,
+      0.022,
+      1.797
+     ]
+    ]
+   ],
+   "shell": "chain_link_spiked",
+   "smooth": true,
+   "material": "SmoothPlastic",
+   "texture": "forged_ember_chain",
+   "surface": 1,
+   "glow": 0.0,
+   "roughness": 0.42,
+   "reflectance": 0.3,
+   "color": "forged_iron_dark",
+   "rimLight": {
+    "color": "forge_crimson",
+    "power": 2.8,
+    "intensity": 1.65
+   },
+   "erodeEdge": {
+    "progress": [
+     [
+      0.0,
+      0.0
+     ],
+     [
+      0.84,
+      0.0,
+      "backIn"
+     ],
+     [
+      0.97,
+      0.96,
+      "expoIn"
+     ],
+     [
+      1.0,
+      1.0
+     ]
+    ],
+    "width": 0.12,
+    "color": "forge_crimson",
+    "intensity": 1.8,
+    "scale": 5.0
+   },
+   "rotate": [
+    [
+     0.0,
+     [
+      74.0,
+      -52.0,
+      -18.0
+     ],
+     "snap"
+    ],
+    [
+     0.06,
+     [
+      92.0,
+      -36.0,
+      20.0
+     ],
+     "snap"
+    ],
+    [
+     0.12,
+     [
+      66.0,
+      -66.0,
+      -22.0
+     ],
+     "backIn"
+    ],
+    [
+     0.2,
+     [
+      82.0,
+      -52.0,
+      8.0
+     ],
+     "expoOut"
+    ],
+    [
+     0.54,
+     [
+      88.0,
+      -40.0,
+      -10.0
+     ],
+     "cubicInOut"
+    ],
+    [
+     0.86,
+     [
+      72.0,
+      -62.0,
+      14.0
+     ],
+     "backIn"
+    ],
+    [
+     1.0,
+     [
+      80.0,
+      -52.0,
+      0.0
+     ]
+    ]
+   ],
+   "scale": [
+    [
+     0.0,
+     [
+      0.16,
+      0.16,
+      0.16
+     ],
+     "backOut"
+    ],
+    [
+     0.08,
+     [
+      0.64,
+      0.64,
+      0.64
+     ],
+     "settle"
+    ],
+    [
+     0.88,
+     [
+      0.64,
+      0.64,
+      0.64
+     ],
+     "backIn"
+    ],
+    [
+     1.0,
+     [
+      0.14,
+      0.14,
+      0.14
+     ]
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.9,
+     "expoOut"
+    ],
+    [
+     0.06,
+     0.0,
+     "linear"
+    ],
+    [
+     0.9,
+     0.0,
+     "expoIn"
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ]
+  },
+  {
+   "name": "act2_chain_whip_2",
+   "kind": "mesh",
+   "beat": "act2_chain_whip_barrage",
+   "at": 1.0,
+   "life": 2.48,
+   "point": [
+    -1.55,
+    0.02,
+    0.35
+   ],
+   "shape": "seq",
+   "pivot": "origin",
+   "params": {
+    "seq": "chain_whip_lash",
+    "fps": 21.8,
+    "loop": false
+   },
+   "smooth": true,
+   "material": "SmoothPlastic",
+   "texture": "forged_ember_chain",
+   "surface": 1,
+   "glow": 0.0,
+   "roughness": 0.4,
+   "reflectance": 0.32,
+   "color": [
+    [
+     0.0,
+     "forged_iron_dark",
+     "expoOut"
+    ],
+    [
+     0.44,
+     "forged_iron_dark",
+     "snap"
+    ],
+    [
+     0.54,
+     "ember_charcoal",
+     "cubicInOut"
+    ],
+    [
+     0.86,
+     "forged_iron_dark",
+     "expoIn"
+    ],
+    [
+     1.0,
+     "obsidian_slag"
+    ]
+   ],
+   "rimLight": {
+    "color": "forge_crimson",
+    "power": 2.5,
+    "intensity": 2.05
+   },
+   "erodeEdge": {
+    "progress": [
+     [
+      0.0,
+      0.0
+     ],
+     [
+      0.84,
+      0.0,
+      "backIn"
+     ],
+     [
+      0.96,
+      0.96,
+      "expoIn"
+     ],
+     [
+      1.0,
+      1.0
+     ]
+    ],
+    "width": 0.11,
+    "color": "forge_crimson",
+    "intensity": 1.15,
+    "scale": 5.5
+   },
+   "rotate": [
+    0.0,
+    -52.0,
+    0.0
+   ],
+   "scale": [
+    3.05,
+    3.05,
+    3.05
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.9,
+     "snap"
+    ],
+    [
+     0.04,
+     0.0,
+     "linear"
+    ],
+    [
+     0.9,
+     0.0,
+     "expoIn"
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ]
+  },
+  {
+   "name": "act2_chain_tip_2",
+   "kind": "mesh",
+   "beat": "act2_chain_whip_barrage",
+   "at": 1.0,
+   "life": 2.48,
+   "point": [
+    -6.113,
+    0.335,
+    3.915
+   ],
+   "move": [
+    [
+     0.0,
+     [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "linear"
+    ],
+    [
+     0.0377,
+     [
+      0.168,
+      -0.066,
+      -0.131
+     ],
+     "linear"
+    ],
+    [
+     0.0755,
+     [
+      0.66,
+      0.169,
+      -0.516
+     ],
+     "linear"
+    ],
+    [
+     0.1132,
+     [
+      1.644,
+      0.417,
+      -1.284
+     ],
+     "linear"
+    ],
+    [
+     0.1509,
+     [
+      3.082,
+      0.591,
+      -2.408
+     ],
+     "linear"
+    ],
+    [
+     0.1887,
+     [
+      5.322,
+      1.288,
+      -4.156
+     ],
+     "linear"
+    ],
+    [
+     0.2264,
+     [
+      6.925,
+      5.208,
+      -4.631
+     ],
+     "linear"
+    ],
+    [
+     0.2642,
+     [
+      5.132,
+      6.223,
+      -2.649
+     ],
+     "linear"
+    ],
+    [
+     0.3019,
+     [
+      4.024,
+      4.774,
+      -1.851
+     ],
+     "linear"
+    ],
+    [
+     0.3396,
+     [
+      2.462,
+      0.303,
+      -3.409
+     ],
+     "linear"
+    ],
+    [
+     0.3774,
+     [
+      3.668,
+      0.945,
+      -6.958
+     ],
+     "linear"
+    ],
+    [
+     0.4151,
+     [
+      6.002,
+      0.083,
+      -6.713
+     ],
+     "linear"
+    ],
+    [
+     0.4528,
+     [
+      7.077,
+      0.111,
+      -3.951
+     ],
+     "linear"
+    ],
+    [
+     0.4906,
+     [
+      5.092,
+      0.268,
+      -1.092
+     ],
+     "linear"
+    ],
+    [
+     0.5283,
+     [
+      3.267,
+      -0.001,
+      -0.781
+     ],
+     "linear"
+    ],
+    [
+     0.566,
+     [
+      2.283,
+      0.187,
+      -0.85
+     ],
+     "linear"
+    ],
+    [
+     0.6038,
+     [
+      1.783,
+      0.136,
+      -0.907
+     ],
+     "linear"
+    ],
+    [
+     0.6415,
+     [
+      1.682,
+      -0.056,
+      -0.807
+     ],
+     "linear"
+    ],
+    [
+     0.6792,
+     [
+      1.994,
+      0.112,
+      -0.718
+     ],
+     "linear"
+    ],
+    [
+     0.717,
+     [
+      2.19,
+      0.576,
+      -1.103
+     ],
+     "linear"
+    ],
+    [
+     0.7547,
+     [
+      2.084,
+      0.864,
+      -1.432
+     ],
+     "linear"
+    ],
+    [
+     0.7925,
+     [
+      2.124,
+      1.006,
+      -1.778
+     ],
+     "linear"
+    ],
+    [
+     0.8302,
+     [
+      2.151,
+      0.62,
+      -2.034
+     ],
+     "linear"
+    ],
+    [
+     0.8679,
+     [
+      3.204,
+      0.214,
+      -2.893
+     ],
+     "linear"
+    ],
+    [
+     0.9057,
+     [
+      5.585,
+      1.147,
+      -3.917
+     ],
+     "linear"
+    ],
+    [
+     0.9434,
+     [
+      4.352,
+      3.512,
+      -4.244
+     ],
+     "linear"
+    ],
+    [
+     0.9811,
+     [
+      3.104,
+      4.113,
+      -3.882
+     ],
+     "linear"
+    ],
+    [
+     1.0,
+     [
+      2.657,
+      4.187,
+      -3.682
+     ]
+    ]
+   ],
+   "shell": "chain_link_spiked",
+   "smooth": true,
+   "material": "SmoothPlastic",
+   "texture": "forged_ember_chain",
+   "surface": 1,
+   "glow": 0.0,
+   "roughness": 0.36,
+   "reflectance": 0.36,
+   "color": "forged_iron_dark",
+   "rimLight": {
+    "color": "molten_amber",
+    "power": 2.4,
+    "intensity": 1.85
+   },
+   "rotate": [
+    [
+     0.0,
+     [
+      0.0,
+      -52.0,
+      0.0
+     ],
+     "expoOut"
+    ],
+    [
+     0.35,
+     [
+      220.0,
+      -7.0,
+      90.0
+     ],
+     "snap"
+    ],
+    [
+     0.55,
+     [
+      480.0,
+      -82.0,
+      180.0
+     ],
+     "cubicInOut"
+    ],
+    [
+     1.0,
+     [
+      720.0,
+      -52.0,
+      360.0
+     ]
+    ]
+   ],
+   "scale": [
+    [
+     0.0,
+     [
+      0.16,
+      0.16,
+      0.16
+     ],
+     "expoOut"
+    ],
+    [
+     0.06,
+     [
+      0.3,
+      0.3,
+      0.3
+     ],
+     "linear"
+    ],
+    [
+     0.88,
+     [
+      0.3,
+      0.3,
+      0.3
+     ],
+     "expoIn"
+    ],
+    [
+     1.0,
+     [
+      0.1,
+      0.1,
+      0.1
+     ]
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.85,
+     "snap"
+    ],
+    [
+     0.05,
+     0.0,
+     "linear"
+    ],
+    [
+     0.9,
+     0.0,
+     "expoIn"
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ]
+  },
+  {
+   "name": "act2_chain_trail_2",
+   "kind": "trail",
+   "beat": "act2_chain_whip_barrage",
+   "at": 1.04,
+   "life": 2.36,
+   "target": "#act2_chain_tip_2",
+   "span": [
+    [
+     0.0,
+     -0.56,
+     0.0
+    ],
+    [
+     0.0,
+     0.56,
+     0.0
+    ]
+   ],
+   "texture": "ink_whisker_ribbon",
+   "lifetime": 0.28,
+   "minLength": 0.06,
+   "color": [
+    [
+     0.0,
+     "molten_gold",
+     "expoOut"
+    ],
+    [
+     0.36,
+     "molten_amber",
+     "cubicInOut"
+    ],
+    [
+     0.74,
+     "forge_crimson",
+     "quadIn"
+    ],
+    [
+     1.0,
+     "obsidian_slag"
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.06,
+     "expoOut"
+    ],
+    [
+     0.52,
+     0.28,
+     "cubicIn"
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ],
+   "lightEmission": 0.78,
+   "brightness": 1.44
+  },
+  {
+   "name": "act1_ember_rift_3",
+   "kind": "mesh",
+   "beat": "act1_ember_rifts_awaken",
+   "at": 0.32,
+   "life": 3.84,
+   "point": [
+    2.83,
+    2.921,
+    1.348
+   ],
+   "shell": "portal_rift_tear",
+   "smooth": true,
+   "material": "SmoothPlastic",
+   "texture": "basalt_volcanic_crust",
+   "surface": 1,
+   "glow": 0.0,
+   "roughness": 0.72,
+   "reflectance": 0.16,
+   "color": "obsidian_slag",
+   "rimLight": {
+    "color": "forge_crimson",
+    "power": 2.8,
+    "intensity": 1.25
+   },
+   "erodeEdge": {
+    "progress": [
+     [
+      0.0,
+      0.96,
+      "expoOut"
+     ],
+     [
+      0.14,
+      0.42,
+      "settle"
+     ],
+     [
+      0.78,
+      0.46,
+      "backIn"
+     ],
+     [
+      0.95,
+      0.98,
+      "expoIn"
+     ],
+     [
+      1.0,
+      1.0
+     ]
+    ],
+    "width": 0.12,
+    "color": "forge_crimson",
+    "intensity": 1.15,
+    "scale": 5.2
+   },
+   "rotate": [
+    [
+     0.0,
+     [
+      5.0,
+      202.0,
+      -7.0
+     ],
+     "expoOut"
+    ],
+    [
+     0.24,
+     [
+      2.0,
+      207.0,
+      5.0
+     ],
+     "cubicInOut"
+    ],
+    [
+     0.64,
+     [
+      -4.0,
+      212.0,
+      -4.0
+     ],
+     "cubicInOut"
+    ],
+    [
+     1.0,
+     [
+      4.0,
+      217.0,
+      6.0
+     ]
+    ]
+   ],
+   "scale": [
+    [
+     0.0,
+     [
+      0.16,
+      0.16,
+      0.16
+     ],
+     "expoOut"
+    ],
+    [
+     0.14,
+     [
+      0.96,
+      1.48,
+      0.88
+     ],
+     "backOut"
+    ],
+    [
+     0.52,
+     [
+      1.05,
+      1.58,
+      0.92
+     ],
+     "cubicInOut"
+    ],
+    [
+     0.8,
+     [
+      0.88,
+      1.32,
+      0.78
+     ],
+     "backIn"
+    ],
+    [
+     1.0,
+     [
+      0.1,
+      0.1,
+      0.1
+     ]
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.92,
+     "expoOut"
+    ],
+    [
+     0.09,
+     0.04,
+     "linear"
+    ],
+    [
+     0.78,
+     0.1,
+     "cubicIn"
+    ],
+    [
+     0.92,
+     0.62,
+     "expoIn"
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ]
+  },
+  {
+   "name": "act1_shackle_anchor_3",
+   "kind": "mesh",
+   "beat": "act1_ember_rifts_awaken",
+   "at": 0.38,
+   "life": 3.4,
+   "point": [
+    2.397,
+    2.621,
+    1.009
+   ],
+   "move": [
+    [
+     0.0,
+     [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "linear"
+    ],
+    [
+     0.2294,
+     [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "linear"
+    ],
+    [
+     0.2565,
+     [
+      0.167,
+      0.21,
+      0.037
+     ],
+     "linear"
+    ],
+    [
+     0.2836,
+     [
+      0.515,
+      0.81,
+      0.309
+     ],
+     "linear"
+    ],
+    [
+     0.3106,
+     [
+      0.592,
+      1.021,
+      0.462
+     ],
+     "linear"
+    ],
+    [
+     0.3377,
+     [
+      0.589,
+      1.022,
+      0.461
+     ],
+     "linear"
+    ],
+    [
+     0.3648,
+     [
+      0.426,
+      0.864,
+      0.297
+     ],
+     "linear"
+    ],
+    [
+     0.3919,
+     [
+      -0.214,
+      0.266,
+      -0.28
+     ],
+     "linear"
+    ],
+    [
+     0.419,
+     [
+      -0.929,
+      -0.332,
+      -0.762
+     ],
+     "linear"
+    ],
+    [
+     0.4461,
+     [
+      -1.128,
+      -0.49,
+      -0.881
+     ],
+     "linear"
+    ],
+    [
+     0.4731,
+     [
+      -1.071,
+      -0.546,
+      -0.834
+     ],
+     "linear"
+    ],
+    [
+     0.5003,
+     [
+      -0.703,
+      -0.832,
+      -0.546
+     ],
+     "linear"
+    ],
+    [
+     0.5273,
+     [
+      -0.703,
+      -0.869,
+      -0.546
+     ],
+     "linear"
+    ],
+    [
+     0.5544,
+     [
+      -0.703,
+      -0.9,
+      -0.546
+     ],
+     "linear"
+    ],
+    [
+     0.5815,
+     [
+      -0.703,
+      -0.919,
+      -0.546
+     ],
+     "linear"
+    ],
+    [
+     0.6085,
+     [
+      -0.703,
+      -0.923,
+      -0.546
+     ],
+     "linear"
+    ],
+    [
+     0.6356,
+     [
+      -0.703,
+      -0.911,
+      -0.546
+     ],
+     "linear"
+    ],
+    [
+     0.6627,
+     [
+      -0.703,
+      -0.886,
+      -0.546
+     ],
+     "linear"
+    ],
+    [
+     0.6898,
+     [
+      -0.703,
+      -0.851,
+      -0.546
+     ],
+     "linear"
+    ],
+    [
+     0.7168,
+     [
+      -0.7,
+      -0.832,
+      -0.544
+     ],
+     "linear"
+    ],
+    [
+     0.744,
+     [
+      -0.637,
+      -0.813,
+      -0.495
+     ],
+     "linear"
+    ],
+    [
+     0.771,
+     [
+      -0.397,
+      -0.745,
+      -0.308
+     ],
+     "linear"
+    ],
+    [
+     0.7981,
+     [
+      0.136,
+      -0.594,
+      0.109
+     ],
+     "linear"
+    ],
+    [
+     0.8252,
+     [
+      1.049,
+      -0.334,
+      0.823
+     ],
+     "linear"
+    ],
+    [
+     0.8523,
+     [
+      1.773,
+      -0.129,
+      1.388
+     ],
+     "linear"
+    ],
+    [
+     0.8794,
+     [
+      2.145,
+      -0.022,
+      1.678
+     ],
+     "linear"
+    ],
+    [
+     0.9064,
+     [
+      2.282,
+      0.016,
+      1.785
+     ],
+     "linear"
+    ],
+    [
+     0.9335,
+     [
+      2.301,
+      0.022,
+      1.801
+     ],
+     "linear"
+    ],
+    [
+     0.9471,
+     [
+      2.301,
+      0.022,
+      1.801
+     ],
+     "linear"
+    ],
+    [
+     1.0,
+     [
+      2.301,
+      0.022,
+      1.801
+     ]
+    ]
+   ],
+   "shell": "chain_link_spiked",
+   "smooth": true,
+   "material": "SmoothPlastic",
+   "texture": "forged_ember_chain",
+   "surface": 1,
+   "glow": 0.0,
+   "roughness": 0.42,
+   "reflectance": 0.3,
+   "color": "forged_iron_dark",
+   "rimLight": {
+    "color": "forge_crimson",
+    "power": 2.8,
+    "intensity": 1.65
+   },
+   "erodeEdge": {
+    "progress": [
+     [
+      0.0,
+      0.0
+     ],
+     [
+      0.84,
+      0.0,
+      "backIn"
+     ],
+     [
+      0.97,
+      0.96,
+      "expoIn"
+     ],
+     [
+      1.0,
+      1.0
+     ]
+    ],
+    "width": 0.12,
+    "color": "forge_crimson",
+    "intensity": 1.8,
+    "scale": 5.0
+   },
+   "rotate": [
+    [
+     0.0,
+     [
+      74.0,
+      52.0,
+      -18.0
+     ],
+     "snap"
+    ],
+    [
+     0.06,
+     [
+      92.0,
+      68.0,
+      20.0
+     ],
+     "snap"
+    ],
+    [
+     0.12,
+     [
+      66.0,
+      38.0,
+      -22.0
+     ],
+     "backIn"
+    ],
+    [
+     0.2,
+     [
+      82.0,
+      52.0,
+      8.0
+     ],
+     "expoOut"
+    ],
+    [
+     0.54,
+     [
+      88.0,
+      64.0,
+      -10.0
+     ],
+     "cubicInOut"
+    ],
+    [
+     0.86,
+     [
+      72.0,
+      42.0,
+      14.0
+     ],
+     "backIn"
+    ],
+    [
+     1.0,
+     [
+      80.0,
+      52.0,
+      0.0
+     ]
+    ]
+   ],
+   "scale": [
+    [
+     0.0,
+     [
+      0.16,
+      0.16,
+      0.16
+     ],
+     "backOut"
+    ],
+    [
+     0.08,
+     [
+      0.64,
+      0.64,
+      0.64
+     ],
+     "settle"
+    ],
+    [
+     0.88,
+     [
+      0.64,
+      0.64,
+      0.64
+     ],
+     "backIn"
+    ],
+    [
+     1.0,
+     [
+      0.14,
+      0.14,
+      0.14
+     ]
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.9,
+     "expoOut"
+    ],
+    [
+     0.06,
+     0.0,
+     "linear"
+    ],
+    [
+     0.9,
+     0.0,
+     "expoIn"
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ]
+  },
+  {
+   "name": "act2_chain_whip_3",
+   "kind": "mesh",
+   "beat": "act2_chain_whip_barrage",
+   "at": 1.16,
+   "life": 2.44,
+   "point": [
+    1.55,
+    0.02,
+    0.35
+   ],
+   "shape": "seq",
+   "pivot": "origin",
+   "params": {
+    "seq": "chain_whip_lash",
+    "fps": 22.1,
+    "loop": false
+   },
+   "smooth": true,
+   "material": "SmoothPlastic",
+   "texture": "forged_ember_chain",
+   "surface": 1,
+   "glow": 0.0,
+   "roughness": 0.4,
+   "reflectance": 0.32,
+   "color": [
+    [
+     0.0,
+     "forged_iron_dark",
+     "expoOut"
+    ],
+    [
+     0.44,
+     "forged_iron_dark",
+     "snap"
+    ],
+    [
+     0.54,
+     "ember_charcoal",
+     "cubicInOut"
+    ],
+    [
+     0.86,
+     "forged_iron_dark",
+     "expoIn"
+    ],
+    [
+     1.0,
+     "obsidian_slag"
+    ]
+   ],
+   "rimLight": {
+    "color": "forge_crimson",
+    "power": 2.5,
+    "intensity": 2.05
+   },
+   "erodeEdge": {
+    "progress": [
+     [
+      0.0,
+      0.0
+     ],
+     [
+      0.84,
+      0.0,
+      "backIn"
+     ],
+     [
+      0.96,
+      0.96,
+      "expoIn"
+     ],
+     [
+      1.0,
+      1.0
+     ]
+    ],
+    "width": 0.11,
+    "color": "forge_crimson",
+    "intensity": 1.15,
+    "scale": 5.5
+   },
+   "rotate": [
+    0.0,
+    52.0,
+    0.0
+   ],
+   "scale": [
+    3.05,
+    3.05,
+    3.05
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.9,
+     "snap"
+    ],
+    [
+     0.04,
+     0.0,
+     "linear"
+    ],
+    [
+     0.9,
+     0.0,
+     "expoIn"
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ]
+  },
+  {
+   "name": "act2_chain_tip_3",
+   "kind": "mesh",
+   "beat": "act2_chain_whip_barrage",
+   "at": 1.16,
+   "life": 2.44,
+   "point": [
+    6.113,
+    0.335,
+    3.915
+   ],
+   "move": [
+    [
+     0.0,
+     [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "linear"
+    ],
+    [
+     0.0377,
+     [
+      -0.168,
+      -0.066,
+      -0.131
+     ],
+     "linear"
+    ],
+    [
+     0.0755,
+     [
+      -0.66,
+      0.169,
+      -0.516
+     ],
+     "linear"
+    ],
+    [
+     0.1132,
+     [
+      -1.644,
+      0.417,
+      -1.284
+     ],
+     "linear"
+    ],
+    [
+     0.1509,
+     [
+      -3.082,
+      0.591,
+      -2.408
+     ],
+     "linear"
+    ],
+    [
+     0.1887,
+     [
+      -5.32,
+      1.288,
+      -4.158
+     ],
+     "linear"
+    ],
+    [
+     0.2264,
+     [
+      -6.169,
+      5.208,
+      -5.599
+     ],
+     "linear"
+    ],
+    [
+     0.2642,
+     [
+      -3.812,
+      6.223,
+      -4.339
+     ],
+     "linear"
+    ],
+    [
+     0.3019,
+     [
+      -2.77,
+      4.774,
+      -3.456
+     ],
+     "linear"
+    ],
+    [
+     0.3396,
+     [
+      -3.903,
+      0.303,
+      -1.564
+     ],
+     "linear"
+    ],
+    [
+     0.3774,
+     [
+      -7.639,
+      0.945,
+      -1.875
+     ],
+     "linear"
+    ],
+    [
+     0.4151,
+     [
+      -7.965,
+      0.083,
+      -4.2
+     ],
+     "linear"
+    ],
+    [
+     0.4528,
+     [
+      -5.545,
+      0.111,
+      -5.911
+     ],
+     "linear"
+    ],
+    [
+     0.4906,
+     [
+      -2.292,
+      0.268,
+      -4.677
+     ],
+     "linear"
+    ],
+    [
+     0.5283,
+     [
+      -1.548,
+      -0.001,
+      -2.981
+     ],
+     "linear"
+    ],
+    [
+     0.566,
+     [
+      -1.378,
+      0.187,
+      -2.01
+     ],
+     "linear"
+    ],
+    [
+     0.6038,
+     [
+      -1.311,
+      0.136,
+      -1.511
+     ],
+     "linear"
+    ],
+    [
+     0.6415,
+     [
+      -1.19,
+      -0.056,
+      -1.437
+     ],
+     "linear"
+    ],
+    [
+     0.6792,
+     [
+      -1.179,
+      0.112,
+      -1.761
+     ],
+     "linear"
+    ],
+    [
+     0.717,
+     [
+      -1.6,
+      0.576,
+      -1.858
+     ],
+     "linear"
+    ],
+    [
+     0.7547,
+     [
+      -1.893,
+      0.864,
+      -1.676
+     ],
+     "linear"
+    ],
+    [
+     0.7925,
+     [
+      -2.239,
+      1.006,
+      -1.631
+     ],
+     "linear"
+    ],
+    [
+     0.8302,
+     [
+      -2.494,
+      0.62,
+      -1.595
+     ],
+     "linear"
+    ],
+    [
+     0.8679,
+     [
+      -3.583,
+      0.214,
+      -2.409
+     ],
+     "linear"
+    ],
+    [
+     0.9057,
+     [
+      -5.152,
+      1.147,
+      -4.471
+     ],
+     "linear"
+    ],
+    [
+     0.9434,
+     [
+      -5.171,
+      3.512,
+      -3.196
+     ],
+     "linear"
+    ],
+    [
+     0.9811,
+     [
+      -4.518,
+      4.113,
+      -2.072
+     ],
+     "linear"
+    ],
+    [
+     1.0,
+     [
+      -4.216,
+      4.187,
+      -1.687
+     ]
+    ]
+   ],
+   "shell": "chain_link_spiked",
+   "smooth": true,
+   "material": "SmoothPlastic",
+   "texture": "forged_ember_chain",
+   "surface": 1,
+   "glow": 0.0,
+   "roughness": 0.36,
+   "reflectance": 0.36,
+   "color": "forged_iron_dark",
+   "rimLight": {
+    "color": "molten_amber",
+    "power": 2.4,
+    "intensity": 1.85
+   },
+   "rotate": [
+    [
+     0.0,
+     [
+      0.0,
+      52.0,
+      0.0
+     ],
+     "expoOut"
+    ],
+    [
+     0.35,
+     [
+      220.0,
+      97.0,
+      90.0
+     ],
+     "snap"
+    ],
+    [
+     0.55,
+     [
+      480.0,
+      22.0,
+      180.0
+     ],
+     "cubicInOut"
+    ],
+    [
+     1.0,
+     [
+      720.0,
+      52.0,
+      360.0
+     ]
+    ]
+   ],
+   "scale": [
+    [
+     0.0,
+     [
+      0.16,
+      0.16,
+      0.16
+     ],
+     "expoOut"
+    ],
+    [
+     0.06,
+     [
+      0.3,
+      0.3,
+      0.3
+     ],
+     "linear"
+    ],
+    [
+     0.88,
+     [
+      0.3,
+      0.3,
+      0.3
+     ],
+     "expoIn"
+    ],
+    [
+     1.0,
+     [
+      0.1,
+      0.1,
+      0.1
+     ]
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.85,
+     "snap"
+    ],
+    [
+     0.05,
+     0.0,
+     "linear"
+    ],
+    [
+     0.9,
+     0.0,
+     "expoIn"
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ]
+  },
+  {
+   "name": "act2_chain_trail_3",
+   "kind": "trail",
+   "beat": "act2_chain_whip_barrage",
+   "at": 1.2,
+   "life": 2.32,
+   "target": "#act2_chain_tip_3",
+   "span": [
+    [
+     0.0,
+     -0.56,
+     0.0
+    ],
+    [
+     0.0,
+     0.56,
+     0.0
+    ]
+   ],
+   "texture": "ink_whisker_ribbon",
+   "lifetime": 0.28,
+   "minLength": 0.06,
+   "color": [
+    [
+     0.0,
+     "molten_gold",
+     "expoOut"
+    ],
+    [
+     0.36,
+     "molten_amber",
+     "cubicInOut"
+    ],
+    [
+     0.74,
+     "forge_crimson",
+     "quadIn"
+    ],
+    [
+     1.0,
+     "obsidian_slag"
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.06,
+     "expoOut"
+    ],
+    [
+     0.52,
+     0.28,
+     "cubicIn"
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ],
+   "lightEmission": 0.78,
+   "brightness": 1.44
+  },
+  {
+   "name": "act2_forge_whip_light",
+   "kind": "light",
+   "beat": "act2_chain_whip_barrage",
+   "at": 0.86,
+   "life": 2.48,
+   "parent": "act2_chain_tip_1",
+   "point": [
+    0.0,
+    1.8,
+    0.0
+   ],
+   "color": [
+    [
+     0.0,
+     "forge_crimson",
+     "expoOut"
+    ],
+    [
+     0.48,
+     "forge_crimson",
+     "snap"
+    ],
+    [
+     0.78,
+     "ember_charcoal",
+     "quadIn"
+    ],
+    [
+     1.0,
+     "obsidian_slag"
+    ]
+   ],
+   "brightness": [
+    [
+     0.0,
+     0.0,
+     "expoOut"
+    ],
+    [
+     0.14,
+     1.25,
+     "cubicInOut"
+    ],
+    [
+     0.48,
+     1.75,
+     "snap"
+    ],
+    [
+     0.8,
+     0.95,
+     "expoIn"
+    ],
+    [
+     1.0,
+     0.0
+    ]
+   ],
+   "range": 14
+  },
+  {
+   "name": "act3_forge_anvil_light",
+   "kind": "light",
+   "beat": "act3_anvil_floor_slam",
+   "at": 2.08,
+   "life": 1.82,
+   "point": [
+    0.0,
+    3.8,
+    0.4
+   ],
+   "color": [
+    [
+     0.0,
+     "molten_amber",
+     "snap"
+    ],
+    [
+     0.24,
+     "forge_crimson",
+     "expoOut"
+    ],
+    [
+     0.65,
+     "forge_crimson",
+     "cubicIn"
+    ],
+    [
+     1.0,
+     "obsidian_slag"
+    ]
+   ],
+   "brightness": [
+    [
+     0.0,
+     0.0,
+     "snap"
+    ],
+    [
+     0.08,
+     2.45,
+     "expoOut"
+    ],
+    [
+     0.34,
+     1.75,
+     "cubicInOut"
+    ],
+    [
+     0.8,
+     0.65,
+     "expoIn"
+    ],
+    [
+     1.0,
+     0.0
+    ]
+   ],
+   "range": 18
+  },
+  {
+   "name": "act3_bouncing_forge_sparks",
+   "kind": "swarm",
+   "beat": "act3_anvil_floor_slam",
+   "at": 2.1,
+   "life": 1.88,
+   "spawn": 0.26,
+   "count": 45,
+   "shell": "glitch_rift_shard",
+   "material": "SmoothPlastic",
+   "texture": "forged_ember_chain",
+   "surface": 1,
+   "glow": 0.26,
+   "reflectance": 0.56,
+   "roughness": 0.24,
+   "tumble": [
+    4.4,
+    9.8
+   ],
+   "point": [
+    0.0,
+    0.44,
+    0.35
+   ],
+   "radius": 1.2,
+   "speed": [
+    5.0,
+    10.8
+   ],
+   "lifetime": [
+    1.34,
+    1.62
+   ],
+   "drag": 0.52,
+   "gravity": 16.5,
+   "size": [
+    [
+     0.0,
+     0.1,
+     "snap"
+    ],
+    [
+     0.12,
+     0.36,
+     "expoOut"
+    ],
+    [
+     0.72,
+     0.26,
+     "cubicIn"
+    ],
+    [
+     1.0,
+     0.04
+    ]
+   ],
+   "color": [
+    [
+     0.0,
+     "molten_gold",
+     "snap"
+    ],
+    [
+     0.24,
+     "molten_amber",
+     "expoOut"
+    ],
+    [
+     0.64,
+     "forge_crimson",
+     "cubicIn"
+    ],
+    [
+     1.0,
+     "obsidian_slag"
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.45,
+     "snap"
+    ],
+    [
+     0.08,
+     0.0,
+     "linear"
+    ],
+    [
+     0.8,
+     0.1,
+     "expoIn"
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ],
+   "floor": {
+    "y": 0.08,
+    "bounce": 0.64,
+    "onBounce": {
+     "count": 3,
+     "min": 1.2,
+     "max": 36,
+     "life": 0.38,
+     "speed": [
+      2.8,
+      6.4
+     ],
+     "spread": 56,
+     "size": 0.26,
+     "gravity": 18,
+     "color": [
+      255,
+      148,
+      36
+     ]
+    }
+   }
+  },
+  {
+   "name": "act3_molten_scorch_decal",
+   "kind": "decal",
+   "beat": "act3_anvil_floor_slam",
+   "at": 2.1,
+   "life": 1.98,
+   "point": [
+    0.0,
+    0.04,
+    0.35
+   ],
+   "texture": "ground_scorch_fissure",
+   "spin": [
+    [
+     0.0,
+     28.0,
+     "expoOut"
+    ],
+    [
+     0.35,
+     8.0,
+     "cubicInOut"
+    ],
+    [
+     1.0,
+     2.0
+    ]
+   ],
+   "size": [
+    [
+     0.0,
+     2.0,
+     "snap"
+    ],
+    [
+     0.12,
+     9.6,
+     "expoOut"
+    ],
+    [
+     0.78,
+     10.0,
+     "cubicIn"
+    ],
+    [
+     1.0,
+     8.0
+    ]
+   ],
+   "color": [
+    [
+     0.0,
+     "molten_gold",
+     "snap"
+    ],
+    [
+     0.22,
+     "molten_amber",
+     "expoOut"
+    ],
+    [
+     0.54,
+     "forge_crimson",
+     "cubicInOut"
+    ],
+    [
+     0.84,
+     "ember_charcoal",
+     "expoIn"
+    ],
+    [
+     1.0,
+     "obsidian_slag"
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.88,
+     "snap"
+    ],
+    [
+     0.08,
+     0.04,
+     "expoOut"
+    ],
+    [
+     0.74,
+     0.16,
+     "cubicIn"
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ]
+  },
+  {
+   "name": "act3_slam_ember_sparks",
+   "kind": "sprite",
+   "beat": "act3_anvil_floor_slam",
+   "at": 2.1,
+   "for": 0.48,
+   "rate": 86,
+   "point": [
+    0.0,
+    0.28,
+    0.35
+   ],
+   "orientation": "VelocityParallel",
+   "texture": "ember_spark_soft",
+   "squash": 1.8,
+   "shape": {
+    "type": "Disc",
+    "size": [
+     4.0,
+     0.3,
+     4.0
+    ],
+    "inOut": "Outward"
+   },
+   "lifetime": [
+    0.46,
+    0.72
+   ],
+   "speed": [
+    4.8,
+    10.8
+   ],
+   "direction": "Top",
+   "spread": 70,
+   "drag": 2.0,
+   "gravity": 10.5,
+   "size": [
+    [
+     0.0,
+     0.16
+    ],
+    [
+     0.24,
+     0.38
+    ],
+    [
+     0.78,
+     0.2
+    ],
+    [
+     1.0,
+     0.03
+    ]
+   ],
+   "color": [
+    [
+     0.0,
+     "molten_gold"
+    ],
+    [
+     0.42,
+     "molten_amber"
+    ],
+    [
+     0.82,
+     "forge_crimson"
+    ],
+    [
+     1.0,
+     "obsidian_slag"
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.26
+    ],
+    [
+     0.14,
+     0.02
+    ],
+    [
+     0.78,
+     0.34
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ],
+   "lightEmission": 0.92,
+   "brightness": 1.72
+  }
+ ]
+}

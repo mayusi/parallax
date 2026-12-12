@@ -1,5 +1,41 @@
 # Changelog
 
+## [4.5.0] — Cinema Rendering, Continuous Spline-Skinning, PBR Maps, Creative Direction v6 & 4-Act Masterworks
+
+### Added
+- **Cinema-Grade Browser Renderer & 1:1 Roblox Parity (`kit/vfx/player/post.js`, `player.js`, `layers/impact.js`, `src/kit/VfxTech.luau`, `src/kit/vfx/StageMesh.luau`, `StageHelpers.luau`, `Validate*.luau`, `parity_spec.json`, `parity_gate.py`):**
+  - **3-level pyramid mipmap bloom** (`post.js`) producing silky exponential highlight falloff without blocky single-radius halo bands.
+  - **Wet-obsidian planar floor reflections** (`post.js` + `player.js`) mirrored vertically across the studio ground plane on `studio_dark` / `studio_light` cycloramas.
+  - **Colored Fresnel `rimLight`** (`{ color, intensity, power? }` on `mesh` layers) implemented in Three.js (`player.js`) and Roblox Luau (`StageMesh.evalRimLight`) with strict schema validation (`ValidateMesh.luau`).
+  - **Radial chromatic dispersion (`chroma`)** on `impact` and `screen` layers (`impact.js` + `post.js` + `ValidateScreen.luau`) for kinetic hit-stop impact frames.
+  - **Automatic PBR `normalMap` / `roughnessMap` binding** across Three.js (`showcase.py` bundling `normalUrl`/`roughnessUrl` -> `player.js` binding) and Roblox Luau (`StageHelpers.resolveCompanionMapIds` resolving companion `NormalMap` / `RoughnessMap` on `SurfaceAppearance`).
+  - **Arc-length `VfxTech.spline` (`arcLength: true` 256-point LUT) & world-unit `VfxTech.chain` (`spacing` studs + `syncEnd: true`)** eliminating curve-speed bunching and chain-link clipping across JS and Luau (`kit/test/spec/vfx_v4_complex.spec.luau`, `kit/test/python/test_vfx_v4_complex_parity.py`).
+- **Continuous Spline-Skinning & Sobel PBR Companion Maps (`kit/vfx/spline_skin.py`, `kit/vfx/pbr_maps.py`):**
+  - `kit/vfx/spline_skin.py` bakes zero-NaN, zero-degenerate continuous tubular vertex-animated `seq` caches with parallel-transport Bishop frames and welded seam normals: `assets/effects/seq/leviathan_continuous_body.json` (plus companion head-socket track `leviathan_continuous_body_socket.json`) and `assets/effects/seq/calligraphy_brush_sweep.json` (bringing total living/physics/spline-skin caches to **10**, across **25** `assets/effects/seq/*.json` files).
+  - `kit/vfx/pbr_maps.py` generates **6 Sobel normal + roughness PBR map pairs** (`*_n.png` + `*_r.png` for `basalt_volcanic_crust`, `forged_ember_chain`, `kintsugi_gold_veins`, `leviathan_scales_gold`, `orrery_brass_engravings`, `stained_shatter_glass`) registered in `assets/effects/_textures.json` (**222** registered procedural textures total).
+- **Creative Direction v6 (`kit/vfx/director.py`):**
+  - Adds 6 reusable `MOTION_ARCHETYPES` and `director.py motion-plan [--archetype <id>|--list] [--seed N]` generating structured 4-act causal storyboards.
+  - Adds **Rule #33 (`causal-story-coherence`, `33/33` taste rules total, non-blocking `"warning"` severity)** auditing `tier: "complex"` presets for 4-act `meta.storyboard` causal metadata (`cause`, `motion_intent`, `focal_subject`) and flagging unmotivated stationary hero mesh props.
+- **4 Flagship 4-Act Complex Masterworks (`100.0/100 Grade S`, `33/33` lint `0` warnings, `0%` Neon, zero R6 rig, 1-of-1 unique signatures):**
+  - `astral_leviathan_coil` (re-directed with continuous spline-skinned serpent body + calligraphy brush awakening), `shattered_mirror_dimension` (re-lit with iridescent refracted prism shards + burn-edge void rift), `crimson_chain_sovereign` (new: 3 molten burn-edge spatial rifts unleashing continuous forged-iron chain whips + anvil spark cascade), and `singularity_cathedral_collapse` (new: Gothic stained-glass rose window collapsing into a pitch-black Gargantua singularity + orbiting stained-glass shards + twin relativistic polar jets).
+  - Portfolio reaches **72 verified presets**, **39 distinct structural signatures**, **56/56 degenerate-free static `VfxShells`**, **222 registered procedural textures** (+ 6 Sobel PBR normal/roughness pairs), **9/9 Clean Reset families**, **33/33 Director rules**, and **88/91 proven owner methods**.
+
+## [4.0.0] — Complex Multi-Act Engine: Hierarchy, Splines, 3D Swarms, Shaders & Physics Bakes
+
+### Added
+- **1:1 Hierarchical Rigging, Splines & Chains (`src/kit/VfxTech.luau`, `VfxStage.luau`, `kit/vfx/player/player.js`, `kit/vfx/player/curves.js`):**
+  - Topological `parent` / `localOffset` attachment rigging plus `#<layer_name>` socket bindings for Beams, Lights, and Trails.
+  - `VfxTech.spline` (Catmull-Rom with twist-free Bishop frames and banking) and `VfxTech.chain` (articulated multi-link sweeps).
+  - `SwarmLayer` 3D sculpted `shell` instancing (`shell` + 3D `tumble` + `floor.onBounce` sub-bursts) and `SpriteLayer` vector `field` / `curl` advection.
+  - Fragment-shader `erodeEdge` burn-edge dissolve (`{ width, color, boost }`) and thin-film `iridescence` (`{ strength, shift, fresnel }`) parity-validated across JS and Luau.
+- **Physics `seq` Bakes, 56 Static `VfxShells` & 222 Procedural Textures:**
+  - `kit/vfx/physics_bake.py` adds 3 baked physics `seq` caches (`leviathan_body_slither`, `mirror_monolith_shatter`, `chain_whip_lash`).
+  - `kit/vfx/shell_library.py` expands to **56/56** degenerate-free static `VfxShells` (`leviathan_dragon_head`, `leviathan_spine_seg`, `chain_link_spiked`).
+  - `kit/vfx/v4_bakers.py` adds 8 complex material textures (bringing `assets/effects/_textures.json` to **222** entries).
+- **Complex Tier Gate, Dynamic Studio Camera Paths & Director Rule #32:**
+  - `kit/cmd/content.luau` adds `isOriginalComplexTier` allowing original `tier: "complex"` multi-act creations up to 44 curated layers; `showcase.py` + `player.js` support cinematic `booth.viewDefs.hero.path` camera curves (auto-disabling turntable `orbit=0` when a hero path is active).
+  - `kit/vfx/director.py` adds **Rule #32 (`multi-act-hierarchy-craft`)** and `kit/vfx/craft_gate.py` adds v4 hierarchy / shader / swarm / camera-path craft signals.
+
 ## [3.3.0] — Living-Motion Animation Engine, Baked Vertex-Deform `seq` & 33.3 fps Pro Studio
 
 ### Added

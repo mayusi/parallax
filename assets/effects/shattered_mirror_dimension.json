@@ -6,6 +6,28 @@
  "about": "Shattered Mirror Dimension (v4.0 Complex Engine Hard Benchmark #2 — 4.6s 4-Act dimensional mirror-monolith shatter, burn-edge void rift & rewind implosion, 20 focused layers, 0% Neon, ZERO R6 rig, ZERO ground decals, ZERO magic rings, ZERO radial explosions): Act I towers a polished iridescent obsidian Voronoi prism monolith as mirror_crack_voronoi fissures spiderweb under a creeping dolly-in; Act II triggers hitstop + ink silhouette impact + fov whip-pullback shattering 16 true rigid-body physics shards (mirror_monolith_shatter seq) bouncing off y=0.08 while an incandescent textured erodeEdge violet-gold dimensional rift (portal_rift_tear + singularity_accretion_dust + void_portal_burn_fb) tears open; Act III slows reality (0.40x timewarp) into a frozen mirror storm of 40 instanced 3D time_mirror_shards (SwarmLayer shell + floor.onBounce + inline vortex field), parented crystal satellites & moving lights, live #socket refraction beams, and curl-field prism dust; Act IV violently rewinds the 16 shards back into the core as the burn-edge rift sears shut cleanly into vacuum.",
  "meta": {
   "visual_read": "An iridescent obsidian-mirror monolith fractures with violet Voronoi veins, shatters into 16 rigid-body bouncing shards revealing a jagged violet-gold burn-edge dimensional rift, freezes in slow-motion amidst 40 orbiting 3D mirror shards and live crystal refraction arcs, then violently rewinds and snaps shut into vacuum.",
+  "storyboard": {
+   "act1": {
+    "cause": "Dimensional shear stress spiderwebs silver-violet Voronoi fractures across a hovering normal-mapped obsidian mirror monolith",
+    "motion_intent": "Suspenseful creeping dolly-in while fracture veins crawl upward with backIn anticipation before rupture",
+    "focal_subject": "act1_mirror_monolith_seq"
+   },
+   "act2": {
+    "cause": "Critical fracture overload detonates the monolith with hitstop, chromatic rupture impact, and whip camera pullback, tearing open a burn-edge void rift",
+    "motion_intent": "16 true rigid-body Voronoi shards explode outward and bounce off y=0.08 while the textured violet-gold erodeEdge portal rips open behind them",
+    "focal_subject": "act2_burn_edge_void_rift"
+   },
+   "act3": {
+    "cause": "Dimensional rift gravity stalls time (0.40x timewarp) into a suspended storm of 40 instanced 3D stained-glass shards and orbiting crystal anchors",
+    "motion_intent": "Dead-still slow-motion freeze framing furious vortex-field 3D shard orbits, parented crystal lights, and whipping #socket refraction arcs",
+    "focal_subject": "act3_mirror_shard_swarm_3d"
+   },
+   "act4": {
+    "cause": "Rift vacuum collapse violently rewinds all 16 monolith shards inward into the core as amethyst erodeEdge frontiers consume them",
+    "motion_intent": "Snappy Act IV camera whip-in tracking rapid implosive reassembly and clean burn-edge vacuum seal to zero",
+    "focal_subject": "act1_mirror_monolith_seq"
+   }
+  },
   "uniqueness_brief": {
    "metaphor": "Dimensional Mirror-Monolith Shatter & Burn-Edge Rift",
    "spatial_origin": "inward_implosion",
@@ -387,6 +409,7 @@
    "life": 0.042,
    "mode": "mono",
    "impactMode": "bw_ink",
+   "chroma": 0.42,
    "tint": "rift_violet"
   },
   {
@@ -501,7 +524,7 @@
    "surface": 1,
    "reflectance": 0.52,
    "roughness": 0.28,
-   "glow": 0.1,
+   "glow": 0.04,
    "color": [
     [
      0.0,
@@ -540,9 +563,9 @@
       0.0
      ]
     ],
-    "width": 0.14,
+    "width": 0.12,
     "color": "rift_violet",
-    "intensity": 2.1,
+    "intensity": 1.15,
     "scale": 3.4
    },
    "rotate": [
@@ -647,6 +670,11 @@
    "iridescence": {
     "strength": 0.42,
     "shift": 2.2
+   },
+   "rimLight": {
+    "color": "rift_violet",
+    "power": 3.0,
+    "intensity": 1.05
    },
    "erodeEdge": {
     "progress": [
@@ -797,6 +825,11 @@
    "iridescence": {
     "strength": 0.52,
     "shift": 3.0
+   },
+   "rimLight": {
+    "color": "burn_gold",
+    "power": 2.8,
+    "intensity": 1.15
    },
    "erodeEdge": {
     "progress": [
@@ -1317,6 +1350,11 @@
     "strength": 0.72,
     "shift": 3.6
    },
+   "rimLight": {
+    "color": "rift_violet",
+    "power": 2.6,
+    "intensity": 1.2
+   },
    "color": "obsidian_shard",
    "orbit": {
     "radius": [
@@ -1409,6 +1447,11 @@
    "iridescence": {
     "strength": 0.68,
     "shift": 3.0
+   },
+   "rimLight": {
+    "color": "rift_violet",
+    "power": 2.6,
+    "intensity": 1.2
    },
    "color": "void_obsidian",
    "orbit": {
