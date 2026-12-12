@@ -1,5 +1,43 @@
 # Changelog
 
+## [3.3.0] — Living-Motion Animation Engine, Baked Vertex-Deform `seq` & 33.3 fps Pro Studio
+
+### Added
+- **1:1 Cross-Engine Non-Linear Animation Engine (Luau `VfxStageMath.luau` / `VfxTech.luau` / `VfxStage.luau` <-> JS `curves.js` / `player.js` / `world.js` / `pov.js`):**
+  - 18 shared easing curves (`evalEase`: `linear`, `quadIn/Out/InOut`, `cubicIn/Out/InOut`, `expoIn/Out/InOut`,
+    `backIn/Out`, `elasticOut`, `bounceOut`, `snap`, `anticipate`, `settle`, `smooth`) verified within `1e-4` across
+    JS and Luau (`kit/test/python/test_vfx_animation_parity.py`, `kit/test/spec/vfx_animation_curves.spec.luau`).
+  - Per-keyframe easing (`[u, value, easeName]`, leaving-ease primary with arrival fallback) across `numAt`, `vecAt`,
+    `vec2At`, and `colorAt`, preserving numeric 3rd entries on `numAt` as envelope jitter.
+  - Animated 3D `mesh.rotate` keyframe curves, `VfxTech.orbit` (expanding `{ radius, height, turns, phase?, tilt?,
+    bank?, ease?, keys? }` into tangent-banked 3D spiral paths), dynamic `Beam` (`color` over `u`, animated `curve`
+    via `vec2At`, `fromMove`/`toMove` scaled endpoint motion before wall clamp), `Decal` `spin` (scalar, vec3, or
+    eased speed curve integrated via `spinAngle`), and `stepSeqMesh` smooth seam-normal welding (`weldSeamNormals`)
+    for crease-free closed living `seq` meshes.
+- **Living Vertex-Deforming Mesh Sequence Baker (`kit/vfx/living_seq.py`):** bakes 5 smooth, zero-NaN,
+  zero-degenerate multi-frame `30 fps` `shape: "seq"` vertex-animation caches under `assets/effects/seq/` compatible
+  1:1 with both Three.js `pov.js` and Roblox `VfxMesh.luau` (`EditableMesh`): `kintsugi_shards_mend` (45f 10-shard
+  radial shatter + magnetic snap mend), `butterfly_wing_flap` (36f `+48°/-30°` hinged swallowtail wingbeats with
+  wingtip phase-lag flex), `ferrofluid_spikes_surge` (48f mirror-flat liquid pool -> capillary ripples -> 13 magnetic
+  Rosensweig spikes -> flat collapse), `jelly_bell_swim` (42f peristaltic bell contraction + whipping oral skirt), and
+  `aurora_curtain_billow` (48f multi-harmonic polar-wind billowing curtain drapery).
+- **Zero-Stutter `33.3 fps` (`30 ms` Exact) Pro Studio Capture, 8-Beat Motion Strip, Craft Gate v3 & Director Rule #31:**
+  - `kit/vfx/studio_plate.py` & `kit/vfx/showcase.py` upgrade Pro Studio Hero GIFs to exact `30 ms` per frame
+    (`33.333 fps` via `33 fps` capture — zero GIF centisecond quantization stutter), `60 fps` H.264 `.mp4` export,
+    `--studio-fps` CLI override (legacy non-studio `--fps 24` untouched), and `build_motion_strip` emitting an 8-frame
+    sequential `<preset>_motion_strip.png` alongside every studio plate.
+  - `kit/vfx/craft_gate.py` v3 adds `check_animation_dynamics` (`velocity_contrast_ratio`, `peak_motion_delta`,
+    `onset_snap_energy`) flagging flat linear-statue motion (`ratio < 1.80`) when presets lack easing, `seq`
+    deformation, or animated `rotate`/`orbit`.
+  - `kit/vfx/director.py` adds Rule #31 (`animation-craft-alive`, **31/31** rules total, non-blocking `"warning"`
+    severity for legacy CI compatibility) auditing hero mesh/beam layers for non-linear easing, living orientation/path
+    or `seq` deformation, and staggered beat arrival.
+- **6 Flagship Living-Motion Rebuilds (12 Principles of Animation, `100.0/100 Grade S`, `31/31` lint 0 warnings):**
+  re-animated `kintsugi_porcelain_bloom`, `celestial_orrery_alignment`, `aurora_prism_ribbons`,
+  `clockwork_monarch_metamorphosis`, `ferrofluid_crown_surge`, and `abyssal_jelly_bloom` (`velocity_contrast_ratio`
+  `2.085`–`3.609`, `0%` Neon, zero R6 rig, `68` verified presets, `53/53` sculpted shells, `214` registered textures,
+  `35` distinct signatures, `9/9` Clean Reset families, `88/91` proven owner methods).
+
 ## [3.2.0] — VFX Architecture, Parity, Pooling & GPU Volumetric Sims
 
 ### Added

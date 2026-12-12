@@ -3,9 +3,9 @@
   "tier": "simple",
   "mode": "burst",
   "name": "aurora_prism_ribbons",
-  "about": "Masterpiece #3 Polar Magnetospheric Aurora Borealis Plasma Curtains (`environmental`, 100% Pure-VFX Pro Studio v2, ZERO R6 rig, ZERO ground decals, ZERO center shells, ZERO magic rings, ZERO radial explosions, 18 focused layers): four depth-layered towering pleated `aurora_curtain_ribbon` sculpted curtains scroll silky `aurora_shimmer_curtain` emerald-cyan-violet-magenta plasma drapery across high altitude with tapered vertical geomagnetic light pillars, wide twinkling `aurora_star_dust` arctic stars, and velvety emerald light reflections across the dark studio floor.",
+  "about": "Masterpiece #3 Living-Motion Rebuild \u2014 Polar Magnetospheric Aurora Borealis Plasma Curtains (v3.3 Animation Engine, `environmental`, 100% Pure-VFX Pro Studio v2, ZERO R6 rig, 0% Neon, ZERO ground decals / center shells / magic rings / radial explosions, 18 focused layers): Four staggered living vertex-deforming `aurora_curtain_billow` seq ribbons (`30 fps`, smooth welded normals) unfurl left-to-right with snappy `expoOut`/`backOut` substorm surges, animated 3D `rotate` sky-drift, sweeping eased `move` paths, dynamically whipping animated `curve`/`fromMove`/`toMove` geomagnetic `beam` light pillars, and twinkling `aurora_star_dust`.",
   "meta": {
-    "visual_read": "Four towering pleated polar aurora borealis curtains sway across high altitude in layered luminous emerald, arctic cyan, and upper violet-magenta plasma drapery, crowned with twinkling arctic star dust and soft emerald light reflections across the dark studio floor.",
+    "visual_read": "Four towering living vertex-deforming polar aurora borealis curtains billow across high altitude in staggered emerald, arctic cyan, and violet-magenta plasma waves, accompanied by dynamically swaying vertical geomagnetic light pillars and twinkling arctic star dust.",
     "uniqueness_brief": {
       "metaphor": "Polar Magnetospheric Aurora Borealis Plasma Curtains",
       "spatial_origin": "top_down_sky",
@@ -25,10 +25,10 @@
   "gameplay_role": "buff_aura",
   "duration": 2.9,
   "beats": {
-    "magnetosphere_onset": 0.24,
+    "magnetosphere_onset": 0.34,
     "substorm_surge": 0.96,
-    "zenith_corona": 1.66,
-    "polar_fade": 2.34
+    "zenith_corona": 1.68,
+    "polar_fade": 2.38
   },
   "booth": {
     "scene": "bare",
@@ -103,165 +103,223 @@
   },
   "palette": {
     "midnight_indigo": [
-      8,
-      14,
-      42
+      6,
+      10,
+      34
     ],
     "polar_pine": [
-      6,
-      74,
-      58
+      4,
+      48,
+      42
     ],
     "deep_fjord": [
-      10,
-      62,
-      108
+      6,
+      40,
+      82
     ],
     "midnight_violet": [
-      48,
-      18,
-      96
+      32,
+      12,
+      74
     ],
     "aurora_emerald": [
-      18,
-      224,
-      148
+      16,
+      218,
+      142
     ],
     "arctic_cyan": [
-      28,
-      204,
-      238
+      24,
+      198,
+      234
     ],
     "aurora_violet": [
-      124,
-      62,
-      228
+      118,
+      56,
+      224
     ],
     "polar_magenta": [
-      196,
-      52,
-      178
+      192,
+      48,
+      174
     ]
   },
   "layers": [
     {
       "name": "aurora_curtain_front_glass",
       "kind": "mesh",
-      "shell": "aurora_curtain_ribbon",
+      "shape": "seq",
+      "pivot": "origin",
+      "params": {
+        "seq": "aurora_curtain_billow",
+        "fps": 30,
+        "loop": true
+      },
       "material": "Glass",
       "smooth": true,
-      "glow": 0.64,
-      "reflectance": 0.34,
-      "roughness": 0.1,
+      "glow": 0.62,
+      "reflectance": 0.12,
+      "roughness": 0.38,
       "texture": "aurora_shimmer_curtain",
       "surface": 1,
       "uvScroll": [
-        0.26,
+        0.34,
         0.0
       ],
-      "fresnelFade": 0.54,
-      "tipFade": 0.24,
-      "rootFade": 0.18,
+      "fresnelFade": 0.42,
+      "tipFade": 0.2,
+      "rootFade": 0.14,
       "point": [
-        -3.0,
-        1.85,
+        -3.2,
+        1.9,
         2.85
       ],
-      "move": {
-        "from": [
-          -1.4,
-          -0.35,
-          0.2
-        ],
-        "to": [
-          1.2,
-          0.85,
-          -0.35
-        ],
-        "ease": "quadInOut"
-      },
-      "rotate": [
-        4,
-        24,
-        -4
-      ],
-      "spin": [
-        0,
-        6,
-        0
-      ],
-      "at": 0.06,
-      "life": 2.66,
-      "scale": [
+      "at": 0.14,
+      "life": 2.6,
+      "move": [
         [
           0.0,
           [
-            1.6,
+            -3.8,
+            -0.8,
+            0.55
+          ],
+          "expoOut"
+        ],
+        [
+          0.2,
+          [
+            -1.0,
+            0.15,
+            0.15
+          ],
+          "cubicInOut"
+        ],
+        [
+          0.64,
+          [
+            1.1,
             0.7,
-            1.4
-          ]
-        ],
-        [
-          0.14,
-          [
-            2.75,
-            1.95,
-            2.25
-          ]
-        ],
-        [
-          0.42,
-          [
-            3.15,
-            2.48,
-            2.55
-          ]
-        ],
-        [
-          0.68,
-          [
-            2.95,
-            2.25,
-            2.38
-          ]
-        ],
-        [
-          0.86,
-          [
-            2.45,
-            1.65,
-            2.0
-          ]
+            -0.2
+          ],
+          "settle"
         ],
         [
           1.0,
           [
-            1.85,
-            1.05,
-            1.55
+            2.8,
+            1.35,
+            -0.55
+          ]
+        ]
+      ],
+      "rotate": [
+        [
+          0.0,
+          [
+            8.0,
+            38.0,
+            -7.0
+          ],
+          "expoOut"
+        ],
+        [
+          0.24,
+          [
+            3.0,
+            20.0,
+            -3.0
+          ],
+          "cubicInOut"
+        ],
+        [
+          0.68,
+          [
+            -2.0,
+            6.0,
+            2.0
+          ],
+          "settle"
+        ],
+        [
+          1.0,
+          [
+            -5.0,
+            -6.0,
+            5.0
+          ]
+        ]
+      ],
+      "scale": [
+        [
+          0.0,
+          [
+            3.2,
+            1.5,
+            2.4
+          ],
+          "expoOut"
+        ],
+        [
+          0.14,
+          [
+            9.2,
+            6.6,
+            5.8
+          ],
+          "backOut"
+        ],
+        [
+          0.44,
+          [
+            10.0,
+            7.5,
+            6.2
+          ],
+          "cubicInOut"
+        ],
+        [
+          0.74,
+          [
+            9.4,
+            6.9,
+            5.9
+          ],
+          "cubicIn"
+        ],
+        [
+          1.0,
+          [
+            5.6,
+            3.3,
+            3.8
           ]
         ]
       ],
       "color": [
         [
           0.0,
-          "polar_pine"
+          "polar_pine",
+          "snap"
         ],
         [
-          0.18,
-          "aurora_emerald"
+          0.14,
+          "aurora_emerald",
+          "cubicInOut"
         ],
         [
-          0.48,
-          "arctic_cyan"
+          0.46,
+          "arctic_cyan",
+          "cubicInOut"
         ],
         [
           0.74,
-          "aurora_emerald"
+          "aurora_emerald",
+          "quadIn"
         ],
         [
           0.9,
-          "deep_fjord"
+          "deep_fjord",
+          "quadIn"
         ],
         [
           1.0,
@@ -271,23 +329,28 @@
       "transparency": [
         [
           0.0,
-          0.96
+          0.98,
+          "snap"
         ],
         [
-          0.12,
-          0.22
+          0.09,
+          0.1,
+          "cubicInOut"
         ],
         [
           0.46,
-          0.16
+          0.08,
+          "cubicInOut"
         ],
         [
-          0.72,
-          0.28
+          0.76,
+          0.18,
+          "cubicIn"
         ],
         [
-          0.88,
-          0.64
+          0.91,
+          0.64,
+          "expoIn"
         ],
         [
           1.0,
@@ -299,108 +362,174 @@
     {
       "name": "aurora_curtain_front_depth",
       "kind": "mesh",
-      "shell": "aurora_curtain_ribbon",
+      "shape": "seq",
+      "pivot": "origin",
+      "params": {
+        "seq": "aurora_curtain_billow",
+        "fps": 30,
+        "loop": true
+      },
       "material": "SmoothPlastic",
       "smooth": true,
-      "glow": 0.05,
-      "roughness": 0.34,
+      "glow": 0.0,
+      "roughness": 0.74,
+      "reflectance": 0.08,
       "texture": "aurora_shimmer_curtain",
       "surface": 1,
       "uvScroll": [
-        0.26,
+        0.34,
         0.0
       ],
-      "fresnelFade": 0.44,
-      "tipFade": 0.26,
-      "rootFade": 0.2,
+      "fresnelFade": 0.12,
+      "tipFade": 0.18,
+      "rootFade": 0.12,
       "point": [
-        -3.0,
-        1.85,
-        2.62
+        -3.2,
+        1.9,
+        2.98
       ],
-      "move": {
-        "from": [
-          -1.4,
-          -0.35,
-          0.2
-        ],
-        "to": [
-          1.2,
-          0.85,
-          -0.35
-        ],
-        "ease": "quadInOut"
-      },
-      "rotate": [
-        4,
-        24,
-        -4
-      ],
-      "spin": [
-        0,
-        6,
-        0
-      ],
-      "at": 0.08,
-      "life": 2.62,
-      "scale": [
+      "at": 0.16,
+      "life": 2.56,
+      "move": [
         [
           0.0,
           [
-            1.55,
-            0.68,
-            1.35
-          ]
+            -3.8,
+            -0.8,
+            0.55
+          ],
+          "expoOut"
         ],
         [
-          0.14,
+          0.2,
           [
-            2.7,
-            1.9,
-            2.2
-          ]
+            -1.0,
+            0.15,
+            0.15
+          ],
+          "cubicInOut"
         ],
         [
-          0.44,
+          0.64,
           [
-            3.1,
-            2.42,
-            2.5
-          ]
-        ],
-        [
-          0.86,
-          [
-            2.4,
-            1.6,
-            1.95
-          ]
+            1.1,
+            0.7,
+            -0.2
+          ],
+          "settle"
         ],
         [
           1.0,
           [
-            1.8,
-            1.0,
-            1.5
+            2.8,
+            1.35,
+            -0.55
+          ]
+        ]
+      ],
+      "rotate": [
+        [
+          0.0,
+          [
+            8.0,
+            38.0,
+            -7.0
+          ],
+          "expoOut"
+        ],
+        [
+          0.24,
+          [
+            3.0,
+            20.0,
+            -3.0
+          ],
+          "cubicInOut"
+        ],
+        [
+          0.68,
+          [
+            -2.0,
+            6.0,
+            2.0
+          ],
+          "settle"
+        ],
+        [
+          1.0,
+          [
+            -5.0,
+            -6.0,
+            5.0
+          ]
+        ]
+      ],
+      "scale": [
+        [
+          0.0,
+          [
+            3.1,
+            1.45,
+            2.3
+          ],
+          "expoOut"
+        ],
+        [
+          0.14,
+          [
+            9.0,
+            6.45,
+            5.65
+          ],
+          "backOut"
+        ],
+        [
+          0.44,
+          [
+            9.8,
+            7.35,
+            6.05
+          ],
+          "cubicInOut"
+        ],
+        [
+          0.74,
+          [
+            9.2,
+            6.75,
+            5.75
+          ],
+          "cubicIn"
+        ],
+        [
+          1.0,
+          [
+            5.4,
+            3.15,
+            3.65
           ]
         ]
       ],
       "color": [
         [
           0.0,
-          "midnight_indigo"
+          "midnight_indigo",
+          "expoOut"
         ],
         [
-          0.24,
-          "polar_pine"
+          0.22,
+          "polar_pine",
+          "cubicInOut"
         ],
         [
-          0.56,
-          "deep_fjord"
+          0.54,
+          "deep_fjord",
+          "cubicInOut"
         ],
         [
           0.84,
-          "midnight_violet"
+          "midnight_violet",
+          "quadIn"
         ],
         [
           1.0,
@@ -410,19 +539,23 @@
       "transparency": [
         [
           0.0,
-          0.98
+          0.99,
+          "expoOut"
         ],
         [
-          0.14,
-          0.26
+          0.1,
+          0.08,
+          "cubicInOut"
         ],
         [
-          0.52,
-          0.22
+          0.54,
+          0.06,
+          "cubicInOut"
         ],
         [
           0.86,
-          0.66
+          0.62,
+          "expoIn"
         ],
         [
           1.0,
@@ -434,109 +567,174 @@
     {
       "name": "aurora_curtain_mid_glass",
       "kind": "mesh",
-      "shell": "aurora_curtain_ribbon",
+      "shape": "seq",
+      "pivot": "origin",
+      "params": {
+        "seq": "aurora_curtain_billow",
+        "fps": 32,
+        "loop": true
+      },
       "material": "Glass",
       "smooth": true,
-      "glow": 0.66,
-      "reflectance": 0.36,
-      "roughness": 0.08,
+      "glow": 0.64,
+      "reflectance": 0.12,
+      "roughness": 0.36,
       "texture": "aurora_shimmer_curtain",
       "surface": 1,
       "uvScroll": [
-        -0.32,
+        -0.38,
         0.0
       ],
-      "fresnelFade": 0.54,
-      "tipFade": 0.24,
-      "rootFade": 0.18,
+      "fresnelFade": 0.42,
+      "tipFade": 0.2,
+      "rootFade": 0.14,
       "point": [
-        -2.75,
-        2.45,
-        -1.1
+        -2.85,
+        2.4,
+        -2.55
       ],
-      "move": {
-        "from": [
-          0.8,
-          -0.25,
-          0.45
-        ],
-        "to": [
-          -0.85,
-          1.05,
-          -0.45
-        ],
-        "ease": "quadInOut"
-      },
-      "rotate": [
-        -3,
-        -16,
-        4
-      ],
-      "spin": [
-        0,
-        -6,
-        0
-      ],
-      "at": 0.36,
-      "life": 2.46,
-      "scale": [
+      "at": 0.56,
+      "life": 2.22,
+      "move": [
         [
           0.0,
           [
-            1.8,
-            0.75,
-            1.5
-          ]
+            -2.4,
+            -0.75,
+            0.55
+          ],
+          "expoOut"
         ],
         [
           0.2,
           [
-            3.15,
-            2.38,
-            2.5
-          ]
+            0.2,
+            0.2,
+            0.05
+          ],
+          "cubicInOut"
         ],
         [
-          0.5,
+          0.68,
           [
-            3.55,
-            2.82,
-            2.8
-          ]
-        ],
-        [
-          0.76,
-          [
-            3.25,
-            2.45,
-            2.55
-          ]
+            2.2,
+            0.85,
+            -0.35
+          ],
+          "settle"
         ],
         [
           1.0,
           [
-            2.45,
+            3.6,
             1.45,
-            1.95
+            -0.65
+          ]
+        ]
+      ],
+      "rotate": [
+        [
+          0.0,
+          [
+            -6.0,
+            -28.0,
+            6.0
+          ],
+          "expoOut"
+        ],
+        [
+          0.26,
+          [
+            -2.0,
+            -14.0,
+            2.0
+          ],
+          "cubicInOut"
+        ],
+        [
+          0.72,
+          [
+            3.0,
+            4.0,
+            -3.0
+          ],
+          "settle"
+        ],
+        [
+          1.0,
+          [
+            6.0,
+            14.0,
+            -5.0
+          ]
+        ]
+      ],
+      "scale": [
+        [
+          0.0,
+          [
+            3.4,
+            1.6,
+            2.5
+          ],
+          "expoOut"
+        ],
+        [
+          0.16,
+          [
+            10.0,
+            7.2,
+            6.2
+          ],
+          "backOut"
+        ],
+        [
+          0.48,
+          [
+            10.8,
+            8.1,
+            6.6
+          ],
+          "cubicInOut"
+        ],
+        [
+          0.78,
+          [
+            9.8,
+            7.2,
+            6.0
+          ],
+          "cubicIn"
+        ],
+        [
+          1.0,
+          [
+            6.0,
+            3.6,
+            4.2
           ]
         ]
       ],
       "color": [
         [
           0.0,
-          "deep_fjord"
+          "deep_fjord",
+          "snap"
         ],
         [
-          0.22,
-          "arctic_cyan"
+          0.16,
+          "arctic_cyan",
+          "cubicInOut"
         ],
         [
-          0.5,
-          "aurora_emerald"
+          0.48,
+          "aurora_emerald",
+          "cubicInOut"
         ],
         [
           0.74,
-          "aurora_violet"
+          "aurora_violet",
+          "quadIn"
         ],
         [
           1.0,
@@ -546,23 +744,28 @@
       "transparency": [
         [
           0.0,
-          0.96
+          0.98,
+          "snap"
         ],
         [
-          0.16,
-          0.2
+          0.1,
+          0.09,
+          "cubicInOut"
         ],
         [
           0.5,
-          0.15
+          0.07,
+          "cubicInOut"
         ],
         [
-          0.76,
-          0.24
+          0.78,
+          0.18,
+          "cubicIn"
         ],
         [
-          0.9,
-          0.62
+          0.92,
+          0.64,
+          "expoIn"
         ],
         [
           1.0,
@@ -574,100 +777,174 @@
     {
       "name": "aurora_curtain_mid_depth",
       "kind": "mesh",
-      "shell": "aurora_curtain_ribbon",
+      "shape": "seq",
+      "pivot": "origin",
+      "params": {
+        "seq": "aurora_curtain_billow",
+        "fps": 32,
+        "loop": true
+      },
       "material": "SmoothPlastic",
       "smooth": true,
-      "glow": 0.05,
-      "roughness": 0.34,
+      "glow": 0.0,
+      "roughness": 0.74,
+      "reflectance": 0.08,
       "texture": "aurora_shimmer_curtain",
       "surface": 1,
       "uvScroll": [
-        -0.32,
+        -0.38,
         0.0
       ],
-      "fresnelFade": 0.44,
-      "tipFade": 0.26,
-      "rootFade": 0.2,
+      "fresnelFade": 0.12,
+      "tipFade": 0.18,
+      "rootFade": 0.12,
       "point": [
         -2.95,
-        2.45,
-        -1.3
+        2.4,
+        -2.4
       ],
-      "move": {
-        "from": [
-          0.8,
-          -0.25,
-          0.45
-        ],
-        "to": [
-          -0.85,
-          1.05,
-          -0.45
-        ],
-        "ease": "quadInOut"
-      },
-      "rotate": [
-        -3,
-        -16,
-        4
-      ],
-      "spin": [
-        0,
-        -6,
-        0
-      ],
-      "at": 0.38,
-      "life": 2.42,
-      "scale": [
+      "at": 0.58,
+      "life": 2.18,
+      "move": [
         [
           0.0,
           [
-            1.75,
-            0.72,
-            1.45
-          ]
+            -2.4,
+            -0.75,
+            0.55
+          ],
+          "expoOut"
         ],
         [
           0.2,
           [
-            3.1,
-            2.32,
-            2.45
-          ]
+            0.2,
+            0.2,
+            0.05
+          ],
+          "cubicInOut"
         ],
         [
-          0.5,
+          0.68,
           [
-            3.48,
-            2.74,
-            2.74
-          ]
+            2.2,
+            0.85,
+            -0.35
+          ],
+          "settle"
         ],
         [
           1.0,
           [
-            2.4,
-            1.4,
-            1.9
+            3.6,
+            1.45,
+            -0.65
+          ]
+        ]
+      ],
+      "rotate": [
+        [
+          0.0,
+          [
+            -6.0,
+            -28.0,
+            6.0
+          ],
+          "expoOut"
+        ],
+        [
+          0.26,
+          [
+            -2.0,
+            -14.0,
+            2.0
+          ],
+          "cubicInOut"
+        ],
+        [
+          0.72,
+          [
+            3.0,
+            4.0,
+            -3.0
+          ],
+          "settle"
+        ],
+        [
+          1.0,
+          [
+            6.0,
+            14.0,
+            -5.0
+          ]
+        ]
+      ],
+      "scale": [
+        [
+          0.0,
+          [
+            3.3,
+            1.55,
+            2.4
+          ],
+          "expoOut"
+        ],
+        [
+          0.16,
+          [
+            9.8,
+            7.05,
+            6.05
+          ],
+          "backOut"
+        ],
+        [
+          0.48,
+          [
+            10.6,
+            7.9,
+            6.45
+          ],
+          "cubicInOut"
+        ],
+        [
+          0.78,
+          [
+            9.6,
+            7.0,
+            5.85
+          ],
+          "cubicIn"
+        ],
+        [
+          1.0,
+          [
+            5.8,
+            3.45,
+            4.05
           ]
         ]
       ],
       "color": [
         [
           0.0,
-          "midnight_indigo"
+          "midnight_indigo",
+          "expoOut"
         ],
         [
-          0.26,
-          "deep_fjord"
+          0.24,
+          "deep_fjord",
+          "cubicInOut"
         ],
         [
           0.54,
-          "polar_pine"
+          "polar_pine",
+          "cubicInOut"
         ],
         [
           0.82,
-          "midnight_violet"
+          "midnight_violet",
+          "quadIn"
         ],
         [
           1.0,
@@ -677,19 +954,23 @@
       "transparency": [
         [
           0.0,
-          0.98
+          0.99,
+          "expoOut"
         ],
         [
-          0.16,
-          0.24
+          0.1,
+          0.07,
+          "cubicInOut"
         ],
         [
-          0.52,
-          0.2
+          0.54,
+          0.05,
+          "cubicInOut"
         ],
         [
           0.86,
-          0.64
+          0.62,
+          "expoIn"
         ],
         [
           1.0,
@@ -701,109 +982,174 @@
     {
       "name": "aurora_curtain_crown_glass",
       "kind": "mesh",
-      "shell": "aurora_curtain_ribbon",
+      "shape": "seq",
+      "pivot": "origin",
+      "params": {
+        "seq": "aurora_curtain_billow",
+        "fps": 28,
+        "loop": true
+      },
       "material": "Glass",
       "smooth": true,
-      "glow": 0.64,
-      "reflectance": 0.36,
-      "roughness": 0.1,
+      "glow": 0.62,
+      "reflectance": 0.12,
+      "roughness": 0.38,
       "texture": "aurora_shimmer_curtain",
       "surface": 1,
       "uvScroll": [
-        0.22,
+        0.28,
         0.0
       ],
-      "fresnelFade": 0.54,
-      "tipFade": 0.24,
-      "rootFade": 0.18,
+      "fresnelFade": 0.42,
+      "tipFade": 0.2,
+      "rootFade": 0.14,
       "point": [
-        2.2,
-        3.25,
-        -3.8
+        2.85,
+        3.05,
+        -3.85
       ],
-      "move": {
-        "from": [
-          0.9,
-          -0.25,
-          -0.15
-        ],
-        "to": [
-          -1.1,
-          1.15,
-          0.35
-        ],
-        "ease": "quadInOut"
-      },
-      "rotate": [
-        5,
-        160,
-        4
-      ],
-      "spin": [
-        0,
-        5,
-        0
-      ],
-      "at": 0.58,
-      "life": 2.26,
-      "scale": [
+      "at": 1.02,
+      "life": 1.8,
+      "move": [
         [
           0.0,
           [
+            -1.8,
+            -0.65,
+            -0.25
+          ],
+          "expoOut"
+        ],
+        [
+          0.22,
+          [
+            0.35,
+            0.3,
+            0.1
+          ],
+          "cubicInOut"
+        ],
+        [
+          0.7,
+          [
             1.85,
-            0.8,
-            1.6
-          ]
-        ],
-        [
-          0.2,
-          [
-            3.2,
-            2.42,
-            2.6
-          ]
-        ],
-        [
-          0.52,
-          [
-            3.65,
-            2.95,
-            2.9
-          ]
-        ],
-        [
-          0.78,
-          [
-            3.25,
-            2.48,
-            2.6
-          ]
+            0.95,
+            0.35
+          ],
+          "settle"
         ],
         [
           1.0,
           [
-            2.5,
-            1.5,
+            2.9,
+            1.55,
+            0.55
+          ]
+        ]
+      ],
+      "rotate": [
+        [
+          0.0,
+          [
+            7.0,
+            174.0,
+            5.0
+          ],
+          "expoOut"
+        ],
+        [
+          0.28,
+          [
+            3.0,
+            158.0,
             2.0
+          ],
+          "cubicInOut"
+        ],
+        [
+          0.72,
+          [
+            -2.0,
+            144.0,
+            -2.0
+          ],
+          "settle"
+        ],
+        [
+          1.0,
+          [
+            -5.0,
+            134.0,
+            -4.0
+          ]
+        ]
+      ],
+      "scale": [
+        [
+          0.0,
+          [
+            3.5,
+            1.65,
+            2.6
+          ],
+          "expoOut"
+        ],
+        [
+          0.16,
+          [
+            10.1,
+            7.4,
+            6.4
+          ],
+          "backOut"
+        ],
+        [
+          0.5,
+          [
+            11.0,
+            8.2,
+            6.8
+          ],
+          "cubicInOut"
+        ],
+        [
+          0.78,
+          [
+            9.8,
+            7.1,
+            6.1
+          ],
+          "cubicIn"
+        ],
+        [
+          1.0,
+          [
+            6.0,
+            3.7,
+            4.3
           ]
         ]
       ],
       "color": [
         [
           0.0,
-          "midnight_violet"
+          "midnight_violet",
+          "snap"
         ],
         [
-          0.24,
-          "aurora_violet"
+          0.18,
+          "aurora_violet",
+          "cubicInOut"
         ],
         [
-          0.52,
-          "polar_magenta"
+          0.5,
+          "polar_magenta",
+          "cubicInOut"
         ],
         [
           0.76,
-          "arctic_cyan"
+          "arctic_cyan",
+          "quadIn"
         ],
         [
           1.0,
@@ -813,23 +1159,28 @@
       "transparency": [
         [
           0.0,
-          0.96
+          0.98,
+          "snap"
         ],
         [
-          0.16,
-          0.22
+          0.11,
+          0.1,
+          "cubicInOut"
         ],
         [
           0.52,
-          0.16
+          0.08,
+          "cubicInOut"
         ],
         [
           0.78,
-          0.26
+          0.2,
+          "cubicIn"
         ],
         [
           0.92,
-          0.64
+          0.64,
+          "expoIn"
         ],
         [
           1.0,
@@ -841,100 +1192,174 @@
     {
       "name": "aurora_curtain_crown_depth",
       "kind": "mesh",
-      "shell": "aurora_curtain_ribbon",
+      "shape": "seq",
+      "pivot": "origin",
+      "params": {
+        "seq": "aurora_curtain_billow",
+        "fps": 28,
+        "loop": true
+      },
       "material": "SmoothPlastic",
       "smooth": true,
-      "glow": 0.05,
-      "roughness": 0.36,
+      "glow": 0.0,
+      "roughness": 0.74,
+      "reflectance": 0.08,
       "texture": "aurora_shimmer_curtain",
       "surface": 1,
       "uvScroll": [
-        0.22,
+        0.28,
         0.0
       ],
-      "fresnelFade": 0.44,
-      "tipFade": 0.26,
-      "rootFade": 0.2,
+      "fresnelFade": 0.12,
+      "tipFade": 0.18,
+      "rootFade": 0.12,
       "point": [
-        2.2,
-        3.25,
-        -4.05
+        2.85,
+        3.05,
+        -3.7
       ],
-      "move": {
-        "from": [
-          0.9,
-          -0.25,
-          -0.15
-        ],
-        "to": [
-          -1.1,
-          1.15,
-          0.35
-        ],
-        "ease": "quadInOut"
-      },
-      "rotate": [
-        5,
-        160,
-        4
-      ],
-      "spin": [
-        0,
-        5,
-        0
-      ],
-      "at": 0.6,
-      "life": 2.22,
-      "scale": [
+      "at": 1.04,
+      "life": 1.76,
+      "move": [
         [
           0.0,
           [
-            1.8,
-            0.78,
-            1.55
-          ]
+            -1.8,
+            -0.65,
+            -0.25
+          ],
+          "expoOut"
         ],
         [
-          0.2,
+          0.22,
           [
-            3.14,
-            2.36,
-            2.54
-          ]
+            0.35,
+            0.3,
+            0.1
+          ],
+          "cubicInOut"
         ],
         [
-          0.52,
+          0.7,
           [
-            3.58,
-            2.86,
-            2.84
-          ]
+            1.85,
+            0.95,
+            0.35
+          ],
+          "settle"
         ],
         [
           1.0,
           [
-            2.45,
-            1.45,
-            1.95
+            2.9,
+            1.55,
+            0.55
+          ]
+        ]
+      ],
+      "rotate": [
+        [
+          0.0,
+          [
+            7.0,
+            174.0,
+            5.0
+          ],
+          "expoOut"
+        ],
+        [
+          0.28,
+          [
+            3.0,
+            158.0,
+            2.0
+          ],
+          "cubicInOut"
+        ],
+        [
+          0.72,
+          [
+            -2.0,
+            144.0,
+            -2.0
+          ],
+          "settle"
+        ],
+        [
+          1.0,
+          [
+            -5.0,
+            134.0,
+            -4.0
+          ]
+        ]
+      ],
+      "scale": [
+        [
+          0.0,
+          [
+            3.4,
+            1.6,
+            2.5
+          ],
+          "expoOut"
+        ],
+        [
+          0.16,
+          [
+            9.9,
+            7.25,
+            6.25
+          ],
+          "backOut"
+        ],
+        [
+          0.5,
+          [
+            10.8,
+            8.0,
+            6.65
+          ],
+          "cubicInOut"
+        ],
+        [
+          0.78,
+          [
+            9.6,
+            6.9,
+            5.95
+          ],
+          "cubicIn"
+        ],
+        [
+          1.0,
+          [
+            5.8,
+            3.55,
+            4.15
           ]
         ]
       ],
       "color": [
         [
           0.0,
-          "midnight_indigo"
+          "midnight_indigo",
+          "expoOut"
         ],
         [
-          0.28,
-          "midnight_violet"
+          0.26,
+          "midnight_violet",
+          "cubicInOut"
         ],
         [
-          0.58,
-          "aurora_violet"
+          0.56,
+          "aurora_violet",
+          "cubicInOut"
         ],
         [
           0.86,
-          "deep_fjord"
+          "deep_fjord",
+          "quadIn"
         ],
         [
           1.0,
@@ -944,19 +1369,23 @@
       "transparency": [
         [
           0.0,
-          0.98
+          0.99,
+          "expoOut"
         ],
         [
-          0.18,
-          0.24
+          0.12,
+          0.08,
+          "cubicInOut"
         ],
         [
           0.54,
-          0.2
+          0.06,
+          "cubicInOut"
         ],
         [
           0.88,
-          0.64
+          0.62,
+          "expoIn"
         ],
         [
           1.0,
@@ -968,109 +1397,174 @@
     {
       "name": "aurora_curtain_flank_glass",
       "kind": "mesh",
-      "shell": "aurora_curtain_ribbon",
+      "shape": "seq",
+      "pivot": "origin",
+      "params": {
+        "seq": "aurora_curtain_billow",
+        "fps": 34,
+        "loop": true
+      },
       "material": "Glass",
       "smooth": true,
-      "glow": 0.66,
-      "reflectance": 0.36,
-      "roughness": 0.08,
+      "glow": 0.64,
+      "reflectance": 0.12,
+      "roughness": 0.36,
       "texture": "aurora_shimmer_curtain",
       "surface": 1,
       "uvScroll": [
-        -0.36,
+        -0.42,
         0.0
       ],
-      "fresnelFade": 0.54,
-      "tipFade": 0.24,
-      "rootFade": 0.18,
+      "fresnelFade": 0.42,
+      "tipFade": 0.2,
+      "rootFade": 0.14,
       "point": [
-        3.8,
-        2.35,
-        0.85
+        4.15,
+        2.15,
+        1.05
       ],
-      "move": {
-        "from": [
-          -0.45,
-          -0.2,
-          -0.4
-        ],
-        "to": [
-          0.95,
-          0.95,
-          0.35
-        ],
-        "ease": "quadInOut"
-      },
-      "rotate": [
-        -4,
-        -154,
-        -4
-      ],
-      "spin": [
-        0,
-        -6,
-        0
-      ],
-      "at": 0.68,
-      "life": 2.14,
-      "scale": [
+      "at": 1.36,
+      "life": 1.46,
+      "move": [
         [
           0.0,
           [
-            1.65,
-            0.75,
-            1.45
-          ]
+            -1.9,
+            -0.55,
+            -0.45
+          ],
+          "expoOut"
         ],
         [
-          0.18,
+          0.24,
           [
-            2.8,
-            2.15,
-            2.3
-          ]
+            0.15,
+            0.25,
+            0.05
+          ],
+          "cubicInOut"
         ],
         [
-          0.5,
+          0.72,
           [
-            3.15,
-            2.55,
-            2.55
-          ]
-        ],
-        [
-          0.78,
-          [
-            2.8,
-            2.15,
-            2.28
-          ]
+            1.55,
+            0.85,
+            0.35
+          ],
+          "settle"
         ],
         [
           1.0,
           [
-            2.15,
+            2.4,
             1.35,
-            1.75
+            0.6
+          ]
+        ]
+      ],
+      "rotate": [
+        [
+          0.0,
+          [
+            -6.0,
+            -140.0,
+            -6.0
+          ],
+          "expoOut"
+        ],
+        [
+          0.26,
+          [
+            -3.0,
+            -156.0,
+            -3.0
+          ],
+          "cubicInOut"
+        ],
+        [
+          0.72,
+          [
+            2.0,
+            -170.0,
+            2.0
+          ],
+          "settle"
+        ],
+        [
+          1.0,
+          [
+            5.0,
+            -180.0,
+            4.0
+          ]
+        ]
+      ],
+      "scale": [
+        [
+          0.0,
+          [
+            3.1,
+            1.5,
+            2.4
+          ],
+          "expoOut"
+        ],
+        [
+          0.18,
+          [
+            9.2,
+            6.7,
+            5.8
+          ],
+          "backOut"
+        ],
+        [
+          0.52,
+          [
+            10.0,
+            7.5,
+            6.2
+          ],
+          "cubicInOut"
+        ],
+        [
+          0.8,
+          [
+            8.6,
+            6.2,
+            5.5
+          ],
+          "cubicIn"
+        ],
+        [
+          1.0,
+          [
+            5.3,
+            3.1,
+            3.7
           ]
         ]
       ],
       "color": [
         [
           0.0,
-          "polar_pine"
+          "polar_pine",
+          "snap"
         ],
         [
-          0.24,
-          "aurora_emerald"
+          0.18,
+          "aurora_emerald",
+          "cubicInOut"
         ],
         [
-          0.54,
-          "arctic_cyan"
+          0.52,
+          "arctic_cyan",
+          "cubicInOut"
         ],
         [
           0.8,
-          "polar_magenta"
+          "polar_magenta",
+          "quadIn"
         ],
         [
           1.0,
@@ -1080,124 +1574,202 @@
       "transparency": [
         [
           0.0,
-          0.96
+          0.98,
+          "snap"
         ],
         [
-          0.16,
-          0.2
+          0.12,
+          0.1,
+          "cubicInOut"
         ],
         [
           0.5,
-          0.16
+          0.08,
+          "cubicInOut"
         ],
         [
           0.78,
-          0.3
+          0.22,
+          "cubicIn"
         ],
         [
           0.92,
-          0.66
+          0.64,
+          "expoIn"
         ],
         [
           1.0,
           1.0
         ]
       ],
-      "beat": "substorm_surge"
+      "beat": "zenith_corona"
     },
     {
       "name": "aurora_curtain_flank_depth",
       "kind": "mesh",
-      "shell": "aurora_curtain_ribbon",
+      "shape": "seq",
+      "pivot": "origin",
+      "params": {
+        "seq": "aurora_curtain_billow",
+        "fps": 34,
+        "loop": true
+      },
       "material": "SmoothPlastic",
       "smooth": true,
-      "glow": 0.05,
-      "roughness": 0.34,
+      "glow": 0.0,
+      "roughness": 0.74,
+      "reflectance": 0.08,
       "texture": "aurora_shimmer_curtain",
       "surface": 1,
       "uvScroll": [
-        -0.36,
+        -0.42,
         0.0
       ],
-      "fresnelFade": 0.44,
-      "tipFade": 0.26,
-      "rootFade": 0.2,
+      "fresnelFade": 0.12,
+      "tipFade": 0.18,
+      "rootFade": 0.12,
       "point": [
-        4.0,
-        2.35,
-        1.02
+        4.35,
+        2.15,
+        1.24
       ],
-      "move": {
-        "from": [
-          -0.45,
-          -0.2,
-          -0.4
-        ],
-        "to": [
-          0.95,
-          0.95,
-          0.35
-        ],
-        "ease": "quadInOut"
-      },
-      "rotate": [
-        -4,
-        -154,
-        -4
-      ],
-      "spin": [
-        0,
-        -6,
-        0
-      ],
-      "at": 0.7,
-      "life": 2.1,
-      "scale": [
+      "at": 1.38,
+      "life": 1.42,
+      "move": [
         [
           0.0,
           [
-            1.6,
-            0.72,
-            1.4
-          ]
+            -1.9,
+            -0.55,
+            -0.45
+          ],
+          "expoOut"
         ],
         [
-          0.18,
+          0.24,
           [
-            2.74,
-            2.1,
-            2.25
-          ]
+            0.15,
+            0.25,
+            0.05
+          ],
+          "cubicInOut"
         ],
         [
-          0.5,
+          0.72,
           [
-            3.08,
-            2.48,
-            2.48
-          ]
+            1.55,
+            0.85,
+            0.35
+          ],
+          "settle"
         ],
         [
           1.0,
           [
-            2.1,
-            1.3,
-            1.7
+            2.4,
+            1.35,
+            0.6
+          ]
+        ]
+      ],
+      "rotate": [
+        [
+          0.0,
+          [
+            -6.0,
+            -140.0,
+            -6.0
+          ],
+          "expoOut"
+        ],
+        [
+          0.26,
+          [
+            -3.0,
+            -156.0,
+            -3.0
+          ],
+          "cubicInOut"
+        ],
+        [
+          0.72,
+          [
+            2.0,
+            -170.0,
+            2.0
+          ],
+          "settle"
+        ],
+        [
+          1.0,
+          [
+            5.0,
+            -180.0,
+            4.0
+          ]
+        ]
+      ],
+      "scale": [
+        [
+          0.0,
+          [
+            3.0,
+            1.45,
+            2.3
+          ],
+          "expoOut"
+        ],
+        [
+          0.18,
+          [
+            9.0,
+            6.55,
+            5.65
+          ],
+          "backOut"
+        ],
+        [
+          0.52,
+          [
+            9.8,
+            7.3,
+            6.05
+          ],
+          "cubicInOut"
+        ],
+        [
+          0.8,
+          [
+            8.4,
+            6.0,
+            5.35
+          ],
+          "cubicIn"
+        ],
+        [
+          1.0,
+          [
+            5.1,
+            2.95,
+            3.55
           ]
         ]
       ],
       "color": [
         [
           0.0,
-          "midnight_indigo"
+          "midnight_indigo",
+          "expoOut"
         ],
         [
-          0.3,
-          "polar_pine"
+          0.28,
+          "polar_pine",
+          "cubicInOut"
         ],
         [
-          0.62,
-          "deep_fjord"
+          0.6,
+          "deep_fjord",
+          "cubicInOut"
         ],
         [
           1.0,
@@ -1207,81 +1779,210 @@
       "transparency": [
         [
           0.0,
-          0.98
+          0.99,
+          "expoOut"
         ],
         [
-          0.18,
-          0.26
+          0.12,
+          0.08,
+          "cubicInOut"
         ],
         [
           0.54,
-          0.22
+          0.06,
+          "cubicInOut"
         ],
         [
           0.88,
-          0.64
+          0.62,
+          "expoIn"
         ],
         [
           1.0,
           1.0
         ]
       ],
-      "beat": "substorm_surge"
+      "beat": "zenith_corona"
     },
     {
       "name": "geomagnetic_ray_west",
       "kind": "beam",
       "from": [
-        -4.8,
-        12.2,
+        -5.2,
+        12.6,
         1.8
       ],
       "to": [
-        -4.2,
-        3.6,
+        -4.6,
+        3.2,
         2.2
       ],
-      "curve0": 0.55,
-      "curve1": -0.45,
-      "texture": "glow",
-      "segments": 16,
-      "faceCamera": true,
-      "at": 0.22,
-      "life": 2.46,
-      "width": [
+      "fromMove": [
         [
           0.0,
-          0.15
+          [
+            -1.4,
+            0.8,
+            0.3
+          ],
+          "expoOut"
         ],
         [
-          0.2,
-          0.75
+          0.32,
+          [
+            0.4,
+            0.0,
+            0.0
+          ],
+          "cubicInOut"
         ],
         [
-          0.55,
-          0.98
-        ],
-        [
-          0.85,
-          0.55
+          0.72,
+          [
+            1.8,
+            -0.3,
+            -0.3
+          ],
+          "settle"
         ],
         [
           1.0,
-          0.12
+          [
+            2.8,
+            0.4,
+            -0.5
+          ]
+        ]
+      ],
+      "toMove": [
+        [
+          0.0,
+          [
+            -1.0,
+            -0.4,
+            0.2
+          ],
+          "expoOut"
+        ],
+        [
+          0.38,
+          [
+            0.8,
+            0.2,
+            -0.1
+          ],
+          "cubicInOut"
+        ],
+        [
+          0.76,
+          [
+            1.6,
+            0.5,
+            -0.25
+          ],
+          "settle"
+        ],
+        [
+          1.0,
+          [
+            2.4,
+            0.9,
+            -0.4
+          ]
+        ]
+      ],
+      "curveAxis": [
+        1.0,
+        0.0,
+        0.25
+      ],
+      "curve": [
+        [
+          0.0,
+          [
+            0.2,
+            -0.2
+          ],
+          "expoOut"
+        ],
+        [
+          0.25,
+          [
+            1.8,
+            -1.4
+          ],
+          "cubicInOut"
+        ],
+        [
+          0.58,
+          [
+            -1.6,
+            1.5
+          ],
+          "cubicInOut"
+        ],
+        [
+          0.84,
+          [
+            1.2,
+            -1.0
+          ],
+          "settle"
+        ],
+        [
+          1.0,
+          [
+            0.0,
+            0.0
+          ]
+        ]
+      ],
+      "texture": "glow",
+      "segments": 18,
+      "faceCamera": true,
+      "at": 0.1,
+      "life": 2.54,
+      "width": [
+        [
+          0.0,
+          0.1,
+          "snap"
+        ],
+        [
+          0.1,
+          0.86,
+          "backOut"
+        ],
+        [
+          0.48,
+          1.04,
+          "cubicInOut"
+        ],
+        [
+          0.82,
+          0.58,
+          "cubicIn"
+        ],
+        [
+          1.0,
+          0.1
         ]
       ],
       "color": [
         [
           0.0,
-          "polar_pine"
+          "polar_pine",
+          "snap"
         ],
         [
-          0.32,
-          "aurora_emerald"
+          0.24,
+          "aurora_emerald",
+          "cubicInOut"
         ],
         [
-          0.68,
-          "arctic_cyan"
+          0.64,
+          "arctic_cyan",
+          "cubicInOut"
         ],
         [
           1.0,
@@ -1291,19 +1992,23 @@
       "transparency": [
         [
           0.0,
-          0.98
+          0.98,
+          "snap"
         ],
         [
-          0.18,
-          0.54
+          0.1,
+          0.46,
+          "cubicInOut"
         ],
         [
-          0.56,
-          0.44
+          0.54,
+          0.42,
+          "cubicInOut"
         ],
         [
           0.86,
-          0.78
+          0.78,
+          "expoIn"
         ],
         [
           1.0,
@@ -1317,52 +2022,168 @@
       "name": "geomagnetic_ray_north",
       "kind": "beam",
       "from": [
-        -0.9,
-        13.0,
-        -2.4
+        -1.2,
+        13.4,
+        -2.5
       ],
       "to": [
-        -0.4,
-        4.2,
-        -2.0
+        -0.6,
+        3.8,
+        -2.1
       ],
-      "curve0": -0.65,
-      "curve1": 0.5,
-      "texture": "glow",
-      "segments": 16,
-      "faceCamera": true,
-      "at": 0.46,
-      "life": 2.34,
-      "width": [
+      "fromMove": [
         [
           0.0,
-          0.15
+          [
+            -1.2,
+            0.6,
+            0.2
+          ],
+          "expoOut"
         ],
         [
-          0.22,
-          0.85
+          0.36,
+          [
+            0.6,
+            0.0,
+            -0.1
+          ],
+          "cubicInOut"
         ],
         [
-          0.58,
-          1.05
+          0.76,
+          [
+            1.9,
+            -0.2,
+            -0.3
+          ],
+          "settle"
         ],
         [
           1.0,
-          0.15
+          [
+            2.7,
+            0.5,
+            -0.45
+          ]
+        ]
+      ],
+      "toMove": [
+        [
+          0.0,
+          [
+            -0.8,
+            -0.3,
+            0.15
+          ],
+          "expoOut"
+        ],
+        [
+          0.42,
+          [
+            0.9,
+            0.25,
+            -0.1
+          ],
+          "cubicInOut"
+        ],
+        [
+          0.8,
+          [
+            1.8,
+            0.6,
+            -0.25
+          ],
+          "settle"
+        ],
+        [
+          1.0,
+          [
+            2.4,
+            1.0,
+            -0.4
+          ]
+        ]
+      ],
+      "curveAxis": [
+        0.95,
+        0.0,
+        -0.3
+      ],
+      "curve": [
+        [
+          0.0,
+          [
+            -0.2,
+            0.2
+          ],
+          "expoOut"
+        ],
+        [
+          0.26,
+          [
+            -2.0,
+            1.6
+          ],
+          "cubicInOut"
+        ],
+        [
+          0.62,
+          [
+            1.8,
+            -1.5
+          ],
+          "cubicInOut"
+        ],
+        [
+          1.0,
+          [
+            -0.4,
+            0.3
+          ]
+        ]
+      ],
+      "texture": "glow",
+      "segments": 18,
+      "faceCamera": true,
+      "at": 0.64,
+      "life": 2.12,
+      "width": [
+        [
+          0.0,
+          0.12,
+          "snap"
+        ],
+        [
+          0.12,
+          0.92,
+          "backOut"
+        ],
+        [
+          0.54,
+          1.08,
+          "cubicInOut"
+        ],
+        [
+          1.0,
+          0.12
         ]
       ],
       "color": [
         [
           0.0,
-          "deep_fjord"
+          "deep_fjord",
+          "snap"
         ],
         [
-          0.35,
-          "arctic_cyan"
+          0.3,
+          "arctic_cyan",
+          "cubicInOut"
         ],
         [
           0.68,
-          "aurora_violet"
+          "aurora_violet",
+          "cubicInOut"
         ],
         [
           1.0,
@@ -1372,19 +2193,23 @@
       "transparency": [
         [
           0.0,
-          0.98
+          0.98,
+          "snap"
         ],
         [
-          0.18,
-          0.52
+          0.12,
+          0.48,
+          "cubicInOut"
         ],
         [
           0.54,
-          0.42
+          0.4,
+          "cubicInOut"
         ],
         [
           0.86,
-          0.76
+          0.78,
+          "expoIn"
         ],
         [
           1.0,
@@ -1398,34 +2223,129 @@
       "name": "geomagnetic_ray_east",
       "kind": "beam",
       "from": [
-        4.4,
-        12.6,
-        -0.8
+        4.0,
+        12.8,
+        -0.9
       ],
       "to": [
-        3.8,
-        3.8,
-        -0.2
+        3.4,
+        3.6,
+        -0.3
       ],
-      "curve0": 0.6,
-      "curve1": -0.55,
+      "fromMove": [
+        [
+          0.0,
+          [
+            -1.1,
+            0.7,
+            -0.25
+          ],
+          "expoOut"
+        ],
+        [
+          0.38,
+          [
+            0.5,
+            0.0,
+            0.1
+          ],
+          "cubicInOut"
+        ],
+        [
+          1.0,
+          [
+            1.9,
+            0.4,
+            0.35
+          ]
+        ]
+      ],
+      "toMove": [
+        [
+          0.0,
+          [
+            -0.8,
+            -0.3,
+            -0.2
+          ],
+          "expoOut"
+        ],
+        [
+          0.44,
+          [
+            0.7,
+            0.3,
+            0.15
+          ],
+          "cubicInOut"
+        ],
+        [
+          1.0,
+          [
+            1.7,
+            0.8,
+            0.3
+          ]
+        ]
+      ],
+      "curveAxis": [
+        0.85,
+        0.0,
+        0.52
+      ],
+      "curve": [
+        [
+          0.0,
+          [
+            0.3,
+            -0.3
+          ],
+          "expoOut"
+        ],
+        [
+          0.28,
+          [
+            1.9,
+            -1.6
+          ],
+          "cubicInOut"
+        ],
+        [
+          0.68,
+          [
+            -1.5,
+            1.3
+          ],
+          "cubicInOut"
+        ],
+        [
+          1.0,
+          [
+            0.2,
+            -0.2
+          ]
+        ]
+      ],
       "texture": "glow",
-      "segments": 16,
+      "segments": 18,
       "faceCamera": true,
-      "at": 0.72,
-      "life": 2.12,
+      "at": 1.14,
+      "life": 1.66,
       "width": [
         [
           0.0,
-          0.15
+          0.12,
+          "snap"
         ],
         [
-          0.24,
-          0.8
+          0.14,
+          0.88,
+          "backOut"
         ],
         [
-          0.6,
-          0.98
+          0.56,
+          1.02,
+          "cubicInOut"
         ],
         [
           1.0,
@@ -1435,15 +2355,18 @@
       "color": [
         [
           0.0,
-          "aurora_violet"
+          "aurora_violet",
+          "snap"
         ],
         [
-          0.38,
-          "polar_magenta"
+          0.36,
+          "polar_magenta",
+          "cubicInOut"
         ],
         [
           0.72,
-          "aurora_emerald"
+          "aurora_emerald",
+          "cubicInOut"
         ],
         [
           1.0,
@@ -1453,19 +2376,23 @@
       "transparency": [
         [
           0.0,
-          0.98
+          0.98,
+          "snap"
         ],
         [
-          0.2,
-          0.54
+          0.14,
+          0.48,
+          "cubicInOut"
         ],
         [
           0.58,
-          0.46
+          0.44,
+          "cubicInOut"
         ],
         [
           0.88,
-          0.78
+          0.8,
+          "expoIn"
         ],
         [
           1.0,
@@ -1480,51 +2407,149 @@
       "kind": "beam",
       "from": [
         1.8,
-        13.2,
+        13.4,
         2.0
       ],
       "to": [
         2.2,
-        4.4,
+        4.2,
         2.4
       ],
-      "curve0": -0.5,
-      "curve1": 0.45,
-      "texture": "glow",
-      "segments": 16,
-      "faceCamera": true,
-      "at": 1.12,
-      "life": 1.72,
-      "width": [
+      "fromMove": [
         [
           0.0,
-          0.12
+          [
+            -0.9,
+            0.5,
+            -0.2
+          ],
+          "expoOut"
         ],
         [
-          0.24,
-          0.72
-        ],
-        [
-          0.62,
-          0.9
+          0.45,
+          [
+            0.6,
+            -0.1,
+            0.15
+          ],
+          "cubicInOut"
         ],
         [
           1.0,
-          0.12
+          [
+            1.6,
+            0.4,
+            0.4
+          ]
+        ]
+      ],
+      "toMove": [
+        [
+          0.0,
+          [
+            -0.7,
+            -0.2,
+            -0.15
+          ],
+          "expoOut"
+        ],
+        [
+          0.5,
+          [
+            0.5,
+            0.25,
+            0.15
+          ],
+          "cubicInOut"
+        ],
+        [
+          1.0,
+          [
+            1.4,
+            0.7,
+            0.35
+          ]
+        ]
+      ],
+      "curveAxis": [
+        1.0,
+        0.0,
+        -0.2
+      ],
+      "curve": [
+        [
+          0.0,
+          [
+            -0.1,
+            0.1
+          ],
+          "expoOut"
+        ],
+        [
+          0.32,
+          [
+            -0.45,
+            0.4
+          ],
+          "cubicInOut"
+        ],
+        [
+          0.72,
+          [
+            0.4,
+            -0.35
+          ],
+          "settle"
+        ],
+        [
+          1.0,
+          [
+            0.0,
+            0.0
+          ]
+        ]
+      ],
+      "texture": "glow",
+      "segments": 18,
+      "faceCamera": true,
+      "at": 1.46,
+      "life": 1.36,
+      "width": [
+        [
+          0.0,
+          0.12,
+          "snap"
+        ],
+        [
+          0.16,
+          0.82,
+          "backOut"
+        ],
+        [
+          0.58,
+          0.94,
+          "cubicInOut"
+        ],
+        [
+          1.0,
+          0.1
         ]
       ],
       "color": [
         [
           0.0,
-          "aurora_emerald"
+          "aurora_emerald",
+          "snap"
         ],
         [
-          0.45,
-          "arctic_cyan"
+          0.42,
+          "arctic_cyan",
+          "cubicInOut"
         ],
         [
-          0.82,
-          "aurora_violet"
+          0.8,
+          "aurora_violet",
+          "quadIn"
         ],
         [
           1.0,
@@ -1534,15 +2559,18 @@
       "transparency": [
         [
           0.0,
-          0.98
+          0.98,
+          "snap"
         ],
         [
-          0.2,
-          0.56
+          0.16,
+          0.5,
+          "cubicInOut"
         ],
         [
           0.6,
-          0.48
+          0.46,
+          "cubicInOut"
         ],
         [
           1.0,
@@ -1558,56 +2586,56 @@
       "texture": "aurora_star_dust",
       "point": [
         0.0,
-        10.0,
+        10.6,
         -1.5
       ],
       "shape": {
         "type": "Box",
         "size": [
-          22.0,
+          24.0,
           5.8,
           12.0
         ]
       },
-      "at": 0.14,
+      "at": 0.12,
       "for": 1.88,
       "lifetime": [
-        0.7,
-        0.85
+        0.68,
+        0.84
       ],
-      "rate": 9,
+      "rate": 16,
       "speed": [
-        0.08,
-        0.28
+        0.12,
+        0.36
       ],
       "spread": 180,
       "direction": "Top",
-      "gravity": -0.04,
-      "drag": 2.0,
+      "gravity": -0.05,
+      "drag": 1.8,
       "rot": [
         0,
         360
       ],
       "rotSpeed": [
-        -10,
-        10
+        -14,
+        14
       ],
       "size": [
         [
           0.0,
-          1.25
+          0.92
         ],
         [
-          0.4,
-          2.85
+          0.36,
+          1.55
         ],
         [
-          0.8,
-          2.4
+          0.78,
+          1.32
         ],
         [
           1.0,
-          0.95
+          0.88
         ]
       ],
       "color": [
@@ -1634,12 +2662,12 @@
           0.96
         ],
         [
-          0.26,
-          0.26
+          0.24,
+          0.24
         ],
         [
           0.74,
-          0.4
+          0.38
         ],
         [
           1.0,
@@ -1647,7 +2675,7 @@
         ]
       ],
       "lightEmission": 0.7,
-      "brightness": 1.1,
+      "brightness": 1.12,
       "beat": "magnetosphere_onset"
     },
     {
@@ -1655,53 +2683,53 @@
       "kind": "sprite",
       "texture": "aurora_star_dust",
       "point": [
-        0.2,
-        7.6,
+        0.4,
+        7.8,
         0.2
       ],
       "shape": {
         "type": "Box",
         "size": [
-          19.0,
+          19.5,
           5.4,
           10.0
         ]
       },
-      "at": 1.56,
+      "at": 1.54,
       "for": 0.62,
       "lifetime": [
-        0.56,
+        0.54,
         0.68
       ],
-      "rate": 8,
+      "rate": 14,
       "speed": [
-        0.1,
-        0.35
+        0.14,
+        0.4
       ],
       "spread": 180,
       "direction": "Bottom",
       "gravity": 0.05,
-      "drag": 2.2,
+      "drag": 2.0,
       "rot": [
         0,
         360
       ],
       "rotSpeed": [
-        -14,
-        14
+        -18,
+        18
       ],
       "size": [
         [
           0.0,
-          1.1
+          0.9
         ],
         [
-          0.38,
-          2.45
+          0.36,
+          1.48
         ],
         [
           1.0,
-          0.85
+          0.86
         ]
       ],
       "color": [
@@ -1724,12 +2752,12 @@
           0.96
         ],
         [
-          0.26,
-          0.32
+          0.24,
+          0.3
         ],
         [
           0.76,
-          0.5
+          0.48
         ],
         [
           1.0,
@@ -1737,7 +2765,7 @@
         ]
       ],
       "lightEmission": 0.66,
-      "brightness": 1.06,
+      "brightness": 1.08,
       "beat": "zenith_corona"
     },
     {
@@ -1745,27 +2773,31 @@
       "kind": "light",
       "point": [
         0.0,
-        9.8,
-        5.5
+        10.2,
+        5.8
       ],
-      "at": 0.08,
-      "life": 2.74,
+      "at": 0.12,
+      "life": 2.66,
       "color": [
         [
           0.0,
-          "polar_pine"
+          "polar_pine",
+          "snap"
         ],
         [
-          0.24,
-          "aurora_emerald"
+          0.2,
+          "aurora_emerald",
+          "cubicInOut"
         ],
         [
-          0.54,
-          "arctic_cyan"
+          0.52,
+          "arctic_cyan",
+          "cubicInOut"
         ],
         [
-          0.8,
-          "aurora_emerald"
+          0.78,
+          "aurora_emerald",
+          "quadIn"
         ],
         [
           1.0,
@@ -1775,23 +2807,33 @@
       "brightness": [
         [
           0.0,
-          0.0
+          0.0,
+          "snap"
         ],
         [
-          0.14,
-          1.05
+          0.1,
+          1.15,
+          "cubicInOut"
         ],
         [
-          0.44,
-          1.45
+          0.34,
+          1.55,
+          "cubicInOut"
+        ],
+        [
+          0.56,
+          1.05,
+          "expoOut"
         ],
         [
           0.72,
-          1.2
+          1.6,
+          "cubicIn"
         ],
         [
-          0.9,
-          0.45
+          0.92,
+          0.42,
+          "expoIn"
         ],
         [
           1.0,
@@ -1805,28 +2847,32 @@
       "name": "aurora_violet_canopy_key",
       "kind": "light",
       "point": [
-        1.5,
-        11.2,
-        -4.2
+        1.8,
+        11.4,
+        -4.4
       ],
-      "at": 0.18,
-      "life": 2.64,
+      "at": 0.22,
+      "life": 2.56,
       "color": [
         [
           0.0,
-          "midnight_violet"
+          "midnight_violet",
+          "expoOut"
         ],
         [
-          0.3,
-          "aurora_violet"
+          0.28,
+          "aurora_violet",
+          "cubicInOut"
         ],
         [
-          0.6,
-          "polar_magenta"
+          0.58,
+          "polar_magenta",
+          "cubicInOut"
         ],
         [
-          0.85,
-          "arctic_cyan"
+          0.84,
+          "arctic_cyan",
+          "quadIn"
         ],
         [
           1.0,
@@ -1836,19 +2882,23 @@
       "brightness": [
         [
           0.0,
-          0.0
+          0.0,
+          "expoOut"
         ],
         [
           0.18,
-          1.35
+          1.35,
+          "cubicInOut"
         ],
         [
-          0.52,
-          2.05
+          0.54,
+          2.05,
+          "cubicInOut"
         ],
         [
           0.8,
-          1.25
+          1.3,
+          "cubicIn"
         ],
         [
           1.0,
@@ -1861,24 +2911,28 @@
     {
       "name": "polar_magnetosphere_world",
       "kind": "world",
-      "at": 0.06,
-      "life": 2.78,
+      "at": 0.08,
+      "life": 2.68,
       "exposure": [
         [
           0.0,
-          0.0
+          0.0,
+          "expoOut"
         ],
         [
           0.16,
-          -0.14
+          -0.14,
+          "cubicInOut"
         ],
         [
-          0.58,
-          -0.2
+          0.6,
+          -0.18,
+          "cubicInOut"
         ],
         [
           0.88,
-          -0.06
+          -0.05,
+          "quadIn"
         ],
         [
           1.0,
@@ -1888,15 +2942,18 @@
       "ambient": [
         [
           0.0,
-          1.0
+          1.0,
+          "expoOut"
         ],
         [
-          0.2,
-          0.74
+          0.18,
+          0.74,
+          "cubicInOut"
         ],
         [
-          0.65,
-          0.7
+          0.66,
+          0.7,
+          "cubicInOut"
         ],
         [
           1.0,
@@ -1907,15 +2964,18 @@
       "fogAmount": [
         [
           0.0,
-          0.0
+          0.0,
+          "expoOut"
         ],
         [
-          0.2,
-          0.045
+          0.18,
+          0.042,
+          "cubicInOut"
         ],
         [
           0.68,
-          0.055
+          0.052,
+          "cubicInOut"
         ],
         [
           1.0,
@@ -1927,9 +2987,9 @@
     {
       "name": "sfx_polar_aurora_resonance",
       "kind": "sound",
-      "at": 0.22,
+      "at": 0.14,
       "sound": "spectral_wind_chime",
-      "volume": 0.62,
+      "volume": 0.64,
       "pitch": [
         0.48,
         0.56
