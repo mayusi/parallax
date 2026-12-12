@@ -289,6 +289,20 @@ end
 local SKILL_STATES = Gates.SKILL_STATES
 local CARD_RARITY_HEX = Tokens.CARD_RARITY_HEX
 
+local CHROME_MODES = { minimal = true, full = true, none = true }
+local ARCHETYPE_ART_TYPES = {
+	radial = true,
+	skilltree = true,
+	card = true,
+	drum = true,
+	slider = true,
+	inspect3d = true,
+}
+
+local function isArtRef(v: any): boolean
+	return type(v) == "string" and v ~= ""
+end
+
 UI.componentProblems = Gates.componentProblems
 
 local function expand(n: any): any
@@ -845,7 +859,8 @@ function UI._expand(n: any): any
 			visible = n.visible,
 		}
 	elseif t == "radial" then
-		-- Polar-projected radial / pie wheel: Slice_1..N containers + Center readout + active wedge highlight
+		-- Polar-projected radial / pie wheel: optional sculpted art slots (ringArt, wedgeArt, activeWedgeArt, hubArt)
+		-- + Slice_1..N containers + Center readout + active wedge highlight
 		local rawSlices = if type(n.slices) == "table" then n.slices else {}
 		local count = math.max(1, #rawSlices)
 		local rad = if type(n.radius) == "number" and n.radius > 0 then n.radius else 120
@@ -857,7 +872,44 @@ function UI._expand(n: any): any
 		local boxSide = math.floor(rad * 2 + 120)
 		local size = n.size or { boxSide, boxSide }
 		local positions = UiArchetypes.radialPositions(count, rad, startDeg)
+		local hasRing = isArtRef(n.ringArt)
+		local hasWedge = isArtRef(n.wedgeArt)
+		local hasActiveWedge = isArtRef(n.activeWedgeArt)
+		local hasHub = isArtRef(n.hubArt)
+		local hasArt = hasRing or hasWedge or hasActiveWedge or hasHub
+		local chromeMode = if type(n.chrome) == "string" then n.chrome elseif hasRing then "minimal" else "full"
+		local minimalChrome = (chromeMode == "minimal" or chromeMode == "none" or hasRing)
 		local kids: { any } = {}
+		if hasRing then
+			table.insert(kids, {
+				type = "image",
+				name = "RingArt",
+				image = n.ringArt,
+				fit = "fit",
+				size = { "100%", "100%" },
+				pos = { "50%", "50%" },
+				anchor = "center",
+				z = 1,
+			})
+		end
+		if hasActiveWedge or hasWedge then
+			local actPos = positions[activeIdx] or { deg = startDeg }
+			local wedgeRot = (actPos.deg or startDeg) + 90
+			table.insert(kids, {
+				type = "image",
+				name = "WedgeArt",
+				image = if hasActiveWedge then n.activeWedgeArt else n.wedgeArt,
+				fit = "fit",
+				size = { "100%", "100%" },
+				pos = { "50%", "50%" },
+				anchor = "center",
+				rotation = wedgeRot,
+				z = 2,
+				attributes = {
+					Kit_RadialWedge = true,
+				},
+			})
+		end
 		local slicesMeta: { any } = {}
 		local activeLabel = ""
 		for i = 1, #rawSlices do
@@ -886,8 +938,11 @@ function UI._expand(n: any): any
 					name = "Highlight",
 					size = { "100%", "100%" },
 					color = s.color or "accent",
-					transparency = 0.72,
-					radius = "m",
+					transparency = if minimalChrome and (hasActiveWedge or hasWedge)
+						then 1
+						elseif minimalChrome then 0.84
+						else 0.72,
+					radius = if minimalChrome then "pill" else "m",
 					visible = isAct,
 					z = 1,
 				},
@@ -910,7 +965,7 @@ function UI._expand(n: any): any
 				name = "SliceLabel",
 				text = sLabel,
 				textSize = 14,
-				textColor = "text",
+				textColor = if minimalChrome and isAct then (s.color or "accent") else "text",
 				textOutline = "shadow",
 				size = { "100%-8", 22 },
 				pos = { "50%", if hasIcon then "100%-2" else "50%" },
@@ -925,11 +980,12 @@ function UI._expand(n: any): any
 				size = { 84, if hasIcon then 56 else 48 },
 				pos = { pxStr, pyStr },
 				anchor = "center",
-				color = s.color or "panel",
-				gradient = "auto",
-				stroke = if isAct then "accent" else "line",
-				strokeWidth = if isAct then 2.5 else 1.5,
-				radius = "m",
+				color = if minimalChrome then nil else (s.color or "panel"),
+				transparency = if minimalChrome then 1 else nil,
+				gradient = if minimalChrome then nil else "auto",
+				stroke = if minimalChrome then nil elseif isAct then "accent" else "line",
+				strokeWidth = if minimalChrome then nil elseif isAct then 2.5 else 1.5,
+				radius = if minimalChrome then "pill" else "m",
 				z = if isAct then 3 else 2,
 				attributes = {
 					Kit_SliceIndex = i,
@@ -940,32 +996,47 @@ function UI._expand(n: any): any
 				children = sliceKids,
 			})
 		end
+		local centerKids: { any } = {}
+		if hasHub then
+			table.insert(centerKids, {
+				type = "image",
+				name = "HubArt",
+				image = n.hubArt,
+				fit = "fit",
+				size = { "100%", "100%" },
+				pos = { "50%", "50%" },
+				anchor = "center",
+				z = 1,
+			})
+		end
+		table.insert(centerKids, {
+			type = "label",
+			name = "Label",
+			text = if activeLabel ~= "" then activeLabel else "Select",
+			textSize = 15,
+			textColor = "text",
+			textOutline = "shadow",
+			size = { "100%-12", "100%-12" },
+			pos = { "50%", "50%" },
+			anchor = "center",
+			align = "center",
+			z = 2,
+		})
+		local hubFrameless = hasHub or chromeMode == "none"
 		table.insert(kids, {
 			type = "panel",
 			name = "Center",
 			size = { math.max(56, inner * 2), math.max(56, inner * 2) },
 			pos = { "50%", "50%" },
 			anchor = "center",
-			color = n.centerColor or "panel2",
-			gradient = "auto",
-			stroke = "accent",
-			strokeWidth = 2,
+			color = if hubFrameless then nil else (n.centerColor or "panel2"),
+			transparency = if hubFrameless then 1 elseif chromeMode == "minimal" then 0.2 else nil,
+			gradient = if hubFrameless then nil else "auto",
+			stroke = if hubFrameless then nil else "accent",
+			strokeWidth = if hubFrameless then nil elseif chromeMode == "minimal" then 1.5 else 2,
 			radius = "pill",
 			z = 4,
-			children = {
-				{
-					type = "label",
-					name = "Label",
-					text = if activeLabel ~= "" then activeLabel else "Select",
-					textSize = 15,
-					textColor = "text",
-					textOutline = "shadow",
-					size = { "100%-12", "100%-12" },
-					pos = { "50%", "50%" },
-					anchor = "center",
-					align = "center",
-				},
-			},
+			children = centerKids,
 		})
 		for _, c in n.children or {} do
 			table.insert(kids, c)
@@ -987,17 +1058,40 @@ function UI._expand(n: any): any
 				Kit_RadialRadius = rad,
 				Kit_RadialInnerRadius = inner,
 				Kit_RadialActive = activeIdx,
+				Kit_Chrome = if n.chrome ~= nil or hasArt then chromeMode else nil,
+				Kit_HasAuthoredArt = if hasArt then true else nil,
+				Kit_RingArt = if hasRing then n.ringArt else nil,
+				Kit_WedgeArt = if hasWedge then n.wedgeArt else nil,
+				Kit_ActiveWedgeArt = if hasActiveWedge then n.activeWedgeArt else nil,
+				Kit_HubArt = if hasHub then n.hubArt else nil,
 			}, n.attributes),
 			children = kids,
 		}
 	elseif t == "skilltree" then
-		-- Pan/zoom CanvasGroup + optional UIDragDetector + Edges Folder (Path2D Bézier links) + styled Node_<id> buttons
+		-- Pan/zoom CanvasGroup + optional UIDragDetector + Edges Folder (Path2D Bézier links) + socketed Node_<id> buttons
 		local size = n.size or { 640, 420 }
 		local cw = if type(size) == "table" and type(size[1]) == "number" then size[1] else 640
 		local ch = if type(size) == "table" and type(size[2]) == "number" then size[2] else 420
 		local panZoom = n.panZoom ~= false
 		local rawNodes = if type(n.nodes) == "table" then n.nodes else {}
 		local rawEdges = if type(n.edges) == "table" then n.edges else {}
+		local function resolveNodeArt(st: string): string?
+			if isArtRef(n.nodeArt) then
+				return n.nodeArt
+			elseif type(n.nodeArt) == "table" then
+				local v = n.nodeArt[st] or n.nodeArt.default
+				if isArtRef(v) then
+					return v
+				end
+			end
+			return nil
+		end
+		local hasNodeArt = resolveNodeArt("locked") ~= nil
+			or resolveNodeArt("available") ~= nil
+			or resolveNodeArt("unlocked") ~= nil
+			or resolveNodeArt("maxed") ~= nil
+		local chromeMode = if type(n.chrome) == "string" then n.chrome elseif hasNodeArt then "minimal" else "full"
+		local minimalChrome = (chromeMode == "minimal" or chromeMode == "none" or hasNodeArt)
 		local nodeById: { [string]: any } = {}
 		local nodeKids: { any } = {}
 		local nodeStyle = {
@@ -1013,43 +1107,102 @@ function UI._expand(n: any): any
 				local py = if type(nd.pos) == "table" and type(nd.pos[2]) == "number" then nd.pos[2] else ch * 0.5
 				nodeById[nd.id] = { x = px, y = py, state = state }
 				local st = nodeStyle[state]
-				local btnKids: { any }? = nil
+				local nArt = resolveNodeArt(state)
 				local hasIcon = type(nd.icon) == "string" and nd.icon ~= ""
-				if hasIcon then
-					btnKids = {
+				if nArt ~= nil then
+					local btnKids: { any } = {
 						{
+							type = "image",
+							name = "NodeArt",
+							image = nArt,
+							fit = "fit",
+							size = { "100%", "100%" },
+							pos = { "50%", "50%" },
+							anchor = "center",
+							z = 1,
+						},
+					}
+					if hasIcon then
+						table.insert(btnKids, {
 							type = "image",
 							name = "Icon",
 							image = nd.icon,
 							fit = "fit",
 							size = { 24, 24 },
-							pos = { "50%", 4 },
+							pos = { "50%", 6 },
 							anchor = "top",
+							z = 2,
+						})
+					end
+					table.insert(btnKids, {
+						type = "label",
+						name = "NodeLabel",
+						text = tostring(nd.label or nd.id),
+						textSize = 13,
+						textColor = if state == "locked" then "muted" else "text",
+						textOutline = "shadow",
+						size = { "100%-6", 20 },
+						pos = { "50%", if hasIcon then "100%-4" else "50%" },
+						anchor = if hasIcon then "bottom" else "center",
+						align = "center",
+						z = 3,
+					})
+					table.insert(nodeKids, {
+						type = "button",
+						name = `Node_{nd.id}`,
+						text = "",
+						size = nd.size or { 68, 68 },
+						pos = { px, py },
+						anchor = "center",
+						transparency = 1,
+						radius = "pill",
+						z = 3,
+						attributes = {
+							Kit_NodeId = nd.id,
+							Kit_NodeState = state,
+							Kit_NodeArt = nArt,
 						},
-					}
+						children = btnKids,
+					})
+				else
+					local btnKids: { any }? = nil
+					if hasIcon then
+						btnKids = {
+							{
+								type = "image",
+								name = "Icon",
+								image = nd.icon,
+								fit = "fit",
+								size = { 24, 24 },
+								pos = { "50%", 4 },
+								anchor = "top",
+							},
+						}
+					end
+					table.insert(nodeKids, {
+						type = "button",
+						name = `Node_{nd.id}`,
+						text = tostring(nd.label or nd.id),
+						textSize = 14,
+						textColor = st.textColor,
+						textOutline = if state == "maxed" then nil else "shadow",
+						size = if minimalChrome then (nd.size or { 64, 64 }) else (nd.size or { 76, 48 }),
+						pos = { px, py },
+						anchor = "center",
+						color = st.color,
+						transparency = if chromeMode == "none" then 0.55 elseif minimalChrome then 0.15 else nil,
+						gradient = if minimalChrome then nil else "auto",
+						stroke = st.stroke,
+						strokeWidth = st.strokeW,
+						radius = if minimalChrome then "pill" else "m",
+						z = 3,
+						attributes = {
+							Kit_NodeId = nd.id,
+							Kit_NodeState = state,
+						},
+						children = btnKids,
+					})
 				end
-				table.insert(nodeKids, {
-					type = "button",
-					name = `Node_{nd.id}`,
-					text = tostring(nd.label or nd.id),
-					textSize = 14,
-					textColor = st.textColor,
-					textOutline = if state == "maxed" then nil else "shadow",
-					size = { 76, 48 },
-					pos = { px, py },
-					anchor = "center",
-					color = st.color,
-					gradient = "auto",
-					stroke = st.stroke,
-					strokeWidth = st.strokeW,
-					radius = "m",
-					z = 3,
-					attributes = {
-						Kit_NodeId = nd.id,
-						Kit_NodeState = state,
-					},
-					children = btnKids,
-				})
 			end
 		end
 		local edgeKids: { any } = {}
@@ -1072,6 +1225,10 @@ function UI._expand(n: any): any
 						then "#4fd8ff"
 						elseif edgeState == "available" then "#ffb547"
 						else "#4a5568"
+					local glowAttr = if type(n.edgeGlow) == "string"
+						then n.edgeGlow
+						elseif n.edgeGlow == true then edgeColor
+						else nil
 					table.insert(edgeKids, {
 						type = "panel",
 						name = `Edge_{i}`,
@@ -1084,6 +1241,7 @@ function UI._expand(n: any): any
 							Kit_PathThickness = if edgeState == "unlocked" then 4 else 2.5,
 							Kit_PathSmooth = false,
 							Kit_PathClosed = false,
+							Kit_PathGlow = glowAttr,
 							Kit_From = e[1],
 							Kit_To = e[2],
 							Kit_EdgeState = edgeState,
@@ -1113,10 +1271,14 @@ function UI._expand(n: any): any
 			anchor = n.anchor,
 			size = size,
 			clip = true,
-			color = n.color or "panel2",
-			transparency = if n.transparency ~= nil then n.transparency else 0.1,
-			stroke = n.stroke or "line",
-			strokeWidth = n.strokeWidth or 1.5,
+			color = if chromeMode == "none" then n.color else (n.color or "panel2"),
+			transparency = if n.transparency ~= nil
+				then n.transparency
+				elseif chromeMode == "none" then 1
+				elseif chromeMode == "minimal" then 0.78
+				else 0.1,
+			stroke = if minimalChrome then n.stroke else (n.stroke or "line"),
+			strokeWidth = if minimalChrome then n.strokeWidth else (n.strokeWidth or 1.5),
 			radius = n.radius or "m",
 			z = n.z,
 			visible = n.visible,
@@ -1126,11 +1288,15 @@ function UI._expand(n: any): any
 			attributes = mergeAttrs({
 				Kit_Archetype = "skilltree",
 				Kit_PanZoom = panZoom,
+				Kit_Chrome = if n.chrome ~= nil or hasNodeArt then chromeMode else nil,
+				Kit_HasAuthoredArt = if hasNodeArt then true else nil,
+				Kit_EdgeGlow = if n.edgeGlow ~= nil then n.edgeGlow else nil,
 			}, n.attributes),
 			children = kids,
 		}
 	elseif t == "card" then
-		-- Clipped parallax foil card with ordered depth layers (Bg, Mid, Fg, Foil, Frame) + Foil UIGradient sheen
+		-- Clipped parallax foil card with ordered depth layers (Bg, [Vignette], Mid, Fg, Foil, Frame)
+		-- and first-class authored art slots (frameArt, vignetteArt, foilArt)
 		local layers = if type(n.layers) == "table" then n.layers else {}
 		local maxTilt = if type(n.maxTilt) == "number" then n.maxTilt else 12
 		local parallax = if type(n.parallax) == "number" then n.parallax else 10
@@ -1138,12 +1304,30 @@ function UI._expand(n: any): any
 		local frameStroke = if rarity and CARD_RARITY_HEX[rarity]
 			then CARD_RARITY_HEX[rarity]
 			else (n.stroke or "accent")
+		local hasFrameArt = isArtRef(n.frameArt)
+		local hasVignetteArt = isArtRef(n.vignetteArt)
+		local hasFoilArt = isArtRef(n.foilArt)
+		local effFrame = if hasFrameArt then n.frameArt else layers.frame
+		local effFoil = if hasFoilArt then n.foilArt else layers.foil
+		local hasArt = hasFrameArt
+			or hasVignetteArt
+			or hasFoilArt
+			or isArtRef(layers.bg)
+			or isArtRef(layers.mid)
+			or isArtRef(layers.fg)
+			or isArtRef(layers.foil)
+			or isArtRef(layers.frame)
+		local chromeMode = if type(n.chrome) == "string"
+			then n.chrome
+			elseif hasFrameArt or hasVignetteArt or hasFoilArt then "minimal"
+			else "full"
 		local function layerNode(
 			layerName: string,
 			specVal: any,
 			depth: number,
 			zIdx: number,
-			fallback: { [string]: any }
+			fallback: { [string]: any },
+			fitMode: string?
 		): any
 			local out: any
 			if type(specVal) == "string" and specVal ~= "" then
@@ -1151,7 +1335,7 @@ function UI._expand(n: any): any
 					type = "image",
 					name = layerName,
 					image = specVal,
-					fit = "crop",
+					fit = fitMode or "crop",
 					size = { "100%", "100%" },
 					pos = { 0, 0 },
 					z = zIdx,
@@ -1168,19 +1352,20 @@ function UI._expand(n: any): any
 		local bgLayer = layerNode("Bg", layers.bg, -0.5, 1, {
 			type = "panel",
 			size = { "100%", "100%" },
-			color = "panel2",
-			gradient = "auto",
+			color = if chromeMode == "none" then nil else "panel2",
+			transparency = if chromeMode == "none" then 1 else nil,
+			gradient = if chromeMode == "none" then nil else "auto",
 		})
-		local midLayer = layerNode("Mid", layers.mid, 0.0, 2, {
+		local midLayer = layerNode("Mid", layers.mid, 0.0, 3, {
 			type = "panel",
 			size = { "84%", "68%" },
 			pos = { "50%", "46%" },
 			anchor = "center",
-			color = "panel",
-			transparency = 0.25,
+			color = if hasVignetteArt or chromeMode == "minimal" or chromeMode == "none" then nil else "panel",
+			transparency = if hasVignetteArt or chromeMode == "minimal" or chromeMode == "none" then 1 else 0.25,
 			radius = "s",
 		})
-		local fgLayer = layerNode("Fg", layers.fg, 0.5, 3, {
+		local fgLayer = layerNode("Fg", layers.fg, 0.5, 4, {
 			type = "panel",
 			size = { "100%", "100%" },
 			children = n.children,
@@ -1188,12 +1373,12 @@ function UI._expand(n: any): any
 		if type(layers.fg) == "string" and n.children then
 			fgLayer.children = n.children
 		end
-		local foilLayer = layerNode("Foil", layers.foil, 0.85, 4, {
+		local foilLayer = layerNode("Foil", effFoil, 0.85, 5, {
 			type = "panel",
 			size = { "100%", "100%" },
 			color = "#ffffff",
 			transparency = 0.72,
-		})
+		}, if hasFoilArt then "stretch" else "crop")
 		foilLayer.gradientStops = {
 			name = "FoilSheen",
 			rot = 35,
@@ -1211,13 +1396,30 @@ function UI._expand(n: any): any
 				{ 1, 0.92 },
 			},
 		}
-		local frameLayer = layerNode("Frame", layers.frame, 1.0, 5, {
+		local frameLayer = layerNode("Frame", effFrame, 1.0, 6, {
 			type = "panel",
 			size = { "100%", "100%" },
-			stroke = frameStroke,
-			strokeWidth = 2.5,
+			stroke = if chromeMode == "none" then nil else frameStroke,
+			strokeWidth = if chromeMode == "none" then nil else 2.5,
 			radius = n.radius or "m",
-		})
+		}, if hasFrameArt then "stretch" else "crop")
+		local cardKids: { any } = { bgLayer }
+		if hasVignetteArt then
+			table.insert(cardKids, {
+				type = "image",
+				name = "Vignette",
+				image = n.vignetteArt,
+				fit = "stretch",
+				size = { "100%", "100%" },
+				pos = { 0, 0 },
+				z = 2,
+				attributes = { Kit_Depth = -0.25 },
+			})
+		end
+		table.insert(cardKids, midLayer)
+		table.insert(cardKids, fgLayer)
+		table.insert(cardKids, foilLayer)
+		table.insert(cardKids, frameLayer)
 		return {
 			type = "panel",
 			name = n.name,
@@ -1226,7 +1428,8 @@ function UI._expand(n: any): any
 			anchor = n.anchor,
 			size = n.size or { 240, 340 },
 			clip = true,
-			color = n.color or "panel",
+			color = if chromeMode == "none" then n.color else (n.color or "panel"),
+			transparency = if n.transparency ~= nil then n.transparency elseif chromeMode == "none" then 1 else nil,
 			radius = n.radius or "m",
 			z = n.z,
 			visible = n.visible,
@@ -1238,11 +1441,16 @@ function UI._expand(n: any): any
 				Kit_CardMaxTilt = maxTilt,
 				Kit_CardParallax = parallax,
 				Kit_Rarity = rarity,
+				Kit_Chrome = if n.chrome ~= nil or hasArt then chromeMode else nil,
+				Kit_HasAuthoredArt = if hasArt then true else nil,
+				Kit_FrameArt = if isArtRef(effFrame) then effFrame else nil,
+				Kit_VignetteArt = if hasVignetteArt then n.vignetteArt else nil,
+				Kit_FoilArt = if isArtRef(effFoil) then effFoil else nil,
 			}, n.attributes),
-			children = { bgLayer, midLayer, fgLayer, foilLayer, frameLayer },
+			children = cardKids,
 		}
 	elseif t == "drum" then
-		-- Clipped mechanical drum housing + per-column Col_1..N clipped 0..9 Strips + cylindrical shading overlay
+		-- Clipped mechanical drum housing + per-column Col_1..N clipped 0..9 Strips + optional housingArt/glassArt
 		local digits =
 			math.clamp(math.floor(tonumber(n.digits) or (if type(n.format) == "string" then #n.format else 4)), 1, 12)
 		local value = tonumber(n.value) or 0
@@ -1258,6 +1466,11 @@ function UI._expand(n: any): any
 		local digitFont = n.font or "RobotoMono"
 		local textSize = tonumber(n.textSize) or 26
 		local drumState = UiArchetypes.drumDigits(value, digits)
+		local hasHousing = isArtRef(n.housingArt)
+		local hasGlass = isArtRef(n.glassArt)
+		local hasArt = hasHousing or hasGlass
+		local chromeMode = if type(n.chrome) == "string" then n.chrome elseif hasArt then "minimal" else "full"
+		local minimalChrome = (chromeMode == "minimal" or chromeMode == "none" or hasArt)
 		local kids: { any } = {}
 		for i = 1, digits do
 			local col = drumState[i]
@@ -1284,9 +1497,10 @@ function UI._expand(n: any): any
 				clip = true,
 				size = { colW, "100%-8" },
 				pos = { padX + (i - 1) * (colW + gapX), 4 },
-				color = "bg",
-				stroke = "line",
-				strokeWidth = 1,
+				color = if chromeMode == "none" then nil else "bg",
+				transparency = if chromeMode == "none" then 1 elseif minimalChrome then 0.25 else nil,
+				stroke = if minimalChrome then nil else "line",
+				strokeWidth = if minimalChrome then nil else 1,
 				radius = 3,
 				z = 2,
 				attributes = {
@@ -1322,6 +1536,17 @@ function UI._expand(n: any): any
 				z = 3,
 			})
 		end
+		if hasHousing then
+			table.insert(kids, {
+				type = "image",
+				name = "HousingArt",
+				image = n.housingArt,
+				fit = "stretch",
+				size = { "100%", "100%" },
+				pos = { 0, 0 },
+				z = 4,
+			})
+		end
 		table.insert(kids, {
 			type = "panel",
 			name = "Shade",
@@ -1345,6 +1570,17 @@ function UI._expand(n: any): any
 				},
 			},
 		})
+		if hasGlass then
+			table.insert(kids, {
+				type = "image",
+				name = "GlassArt",
+				image = n.glassArt,
+				fit = "stretch",
+				size = { "100%", "100%" },
+				pos = { 0, 0 },
+				z = 6,
+			})
+		end
 		return {
 			type = "panel",
 			name = n.name,
@@ -1353,9 +1589,17 @@ function UI._expand(n: any): any
 			anchor = n.anchor,
 			size = size,
 			clip = true,
-			color = n.color or "panel2",
-			stroke = n.stroke or "line",
-			strokeWidth = n.strokeWidth or 2,
+			color = if chromeMode == "none"
+				then n.color
+				elseif hasHousing then (n.color or "bg")
+				else (n.color or "panel2"),
+			transparency = if n.transparency ~= nil
+				then n.transparency
+				elseif chromeMode == "none" then 1
+				elseif hasHousing then 0.15
+				else nil,
+			stroke = if minimalChrome then n.stroke else (n.stroke or "line"),
+			strokeWidth = if minimalChrome then n.strokeWidth else (n.strokeWidth or 2),
 			radius = n.radius or "s",
 			z = n.z,
 			visible = n.visible,
@@ -1366,11 +1610,16 @@ function UI._expand(n: any): any
 				Kit_DrumDigits = digits,
 				Kit_DrumValue = value,
 				Kit_DrumSuffix = suffix,
+				Kit_Chrome = if n.chrome ~= nil or hasArt then chromeMode else nil,
+				Kit_HasAuthoredArt = if hasArt then true else nil,
+				Kit_HousingArt = if hasHousing then n.housingArt else nil,
+				Kit_GlassArt = if hasGlass then n.glassArt else nil,
 			}, n.attributes),
 			children = kids,
 		}
 	elseif t == "slider" then
 		-- Track + Fill + Thumb with native Roblox UIDragDetector (DragStyle = TranslateLine, DragAxis)
+		-- and optional sculpted trackArt / knobArt slots
 		local minV = tonumber(n.min) or 0
 		local maxV = tonumber(n.max) or 100
 		local lo, hi = math.min(minV, maxV), math.max(minV, maxV)
@@ -1383,46 +1632,81 @@ function UI._expand(n: any): any
 				n.axis[2],
 			}
 			else { 1, 0 }
+		local hasTrack = isArtRef(n.trackArt)
+		local hasKnob = isArtRef(n.knobArt)
+		local hasArt = hasTrack or hasKnob
+		local chromeMode = if type(n.chrome) == "string" then n.chrome elseif hasArt then "minimal" else "full"
+		local minimalChrome = (chromeMode == "minimal" or chromeMode == "none" or hasArt)
+		local trackKids: { any } = {}
+		if hasTrack then
+			table.insert(trackKids, {
+				type = "image",
+				name = "TrackArt",
+				image = n.trackArt,
+				fit = "stretch",
+				size = { "100%", "100%" },
+				pos = { 0, 0 },
+				z = 1,
+			})
+		end
+		table.insert(trackKids, {
+			type = "panel",
+			name = "Fill",
+			size = { string.format("%.2f%%", ratio * 100), if hasTrack then "46%" else "100%" },
+			pos = { 0, if hasTrack then "50%" else 0 },
+			anchor = if hasTrack then "left" else nil,
+			color = n.fill or "accent",
+			radius = "pill",
+			z = 2,
+		})
+		local thumbKids: { any }? = nil
+		if hasKnob then
+			thumbKids = {
+				{
+					type = "image",
+					name = "KnobArt",
+					image = n.knobArt,
+					fit = "fit",
+					size = { "100%", "100%" },
+					pos = { "50%", "50%" },
+					anchor = "center",
+					z = 1,
+				},
+			}
+		end
+		table.insert(trackKids, {
+			type = "panel",
+			name = "Thumb",
+			size = if hasKnob then { 30, 30 } else { 24, 24 },
+			pos = { string.format("%.2f%%", ratio * 100), "50%" },
+			anchor = "center",
+			color = if hasKnob then nil else (n.thumbColor or "text"),
+			transparency = if hasKnob then 1 else nil,
+			stroke = if hasKnob then nil else "accent",
+			strokeWidth = if hasKnob then nil else 2,
+			radius = "pill",
+			z = 3,
+			dragDetector = {
+				name = "Drag",
+				style = "TranslateLine",
+				axis = axisVec,
+			},
+			children = thumbKids,
+		})
 		local kids: { any } = {
 			{
 				type = "panel",
 				name = "Track",
-				size = { "100%-24", 10 },
+				size = { "100%-24", if hasTrack then 16 else 10 },
 				pos = { "50%", "50%" },
 				anchor = "center",
-				color = n.trackColor or "panel2",
-				stroke = "line",
-				strokeWidth = 1,
+				color = if hasTrack then nil else (n.trackColor or "panel2"),
+				transparency = if hasTrack then 1 else nil,
+				stroke = if hasTrack or minimalChrome then n.stroke else "line",
+				strokeWidth = if hasTrack or minimalChrome then n.strokeWidth else 1,
 				radius = "pill",
 				z = 1,
-				children = {
-					{
-						type = "panel",
-						name = "Fill",
-						size = { string.format("%.2f%%", ratio * 100), "100%" },
-						pos = { 0, 0 },
-						color = n.fill or "accent",
-						radius = "pill",
-						z = 2,
-					},
-					{
-						type = "panel",
-						name = "Thumb",
-						size = { 24, 24 },
-						pos = { string.format("%.2f%%", ratio * 100), "50%" },
-						anchor = "center",
-						color = n.thumbColor or "text",
-						stroke = "accent",
-						strokeWidth = 2,
-						radius = "pill",
-						z = 3,
-						dragDetector = {
-							name = "Drag",
-							style = "TranslateLine",
-							axis = axisVec,
-						},
-					},
-				},
+				children = trackKids,
 			},
 		}
 		for _, c in n.children or {} do
@@ -1445,6 +1729,10 @@ function UI._expand(n: any): any
 				Kit_Max = maxV,
 				Kit_Value = val,
 				Kit_Step = tonumber(n.step) or 0,
+				Kit_Chrome = if n.chrome ~= nil or hasArt then chromeMode else nil,
+				Kit_HasAuthoredArt = if hasArt then true else nil,
+				Kit_TrackArt = if hasTrack then n.trackArt else nil,
+				Kit_KnobArt = if hasKnob then n.knobArt else nil,
 			}, n.attributes),
 			children = kids,
 		}
@@ -1481,7 +1769,26 @@ function UI._expand(n: any): any
 			children = n.children,
 		}
 	elseif t == "inspect3d" then
-		-- ViewportFrame + nested scriptable UIDragDetector for interactive 3D orbit & turntable inspection
+		-- ViewportFrame + nested scriptable UIDragDetector + optional atmospheric pedestalArt & minimal/none chrome
+		local hasPedestal = isArtRef(n.pedestalArt)
+		local chromeMode = if type(n.chrome) == "string" then n.chrome elseif hasPedestal then "minimal" else "full"
+		local minimalChrome = (chromeMode == "minimal" or chromeMode == "none" or hasPedestal)
+		local inspectKids: { any } = {}
+		if hasPedestal then
+			table.insert(inspectKids, {
+				type = "image",
+				name = "PedestalArt",
+				image = n.pedestalArt,
+				fit = "fit",
+				size = { "100%", "100%" },
+				pos = { "50%", "50%" },
+				anchor = "center",
+				z = 1,
+			})
+		end
+		for _, c in n.children or {} do
+			table.insert(inspectKids, c)
+		end
 		return {
 			type = "viewport",
 			name = n.name,
@@ -1494,9 +1801,9 @@ function UI._expand(n: any): any
 			lightColor = n.lightColor,
 			ambient = n.ambient,
 			lightDirection = n.lightDirection,
-			stroke = n.stroke or "line",
-			strokeWidth = n.strokeWidth or 1.5,
-			radius = n.radius or "m",
+			stroke = if minimalChrome then n.stroke else (n.stroke or "line"),
+			strokeWidth = if minimalChrome then n.strokeWidth else (n.strokeWidth or 1.5),
+			radius = if minimalChrome then n.radius else (n.radius or "m"),
 			z = n.z,
 			visible = n.visible,
 			at = n.at,
@@ -1511,8 +1818,11 @@ function UI._expand(n: any): any
 				Kit_Fov = tonumber(n.fov) or 35,
 				Kit_Orbit = n.orbit ~= false,
 				Kit_Turntable = if type(n.turntable) == "number" then n.turntable else 15,
+				Kit_Chrome = if n.chrome ~= nil or hasPedestal then chromeMode else nil,
+				Kit_HasAuthoredArt = if hasPedestal then true else nil,
+				Kit_PedestalArt = if hasPedestal then n.pedestalArt else nil,
 			}, n.attributes),
-			children = n.children,
+			children = if #inspectKids > 0 then inspectKids else nil,
 		}
 	end
 	return n
@@ -3167,6 +3477,11 @@ function UI.compile(
 			end
 			for _, p in UI.componentProblems(raw) do
 				err(nodeSelfPath .. "." .. p[1], p[2])
+			end
+			if ARCHETYPE_ART_TYPES[raw.type] and raw.chrome ~= nil then
+				if type(raw.chrome) ~= "string" or not CHROME_MODES[raw.chrome] then
+					err(nodeSelfPath .. ".chrome", 'chrome must be "minimal", "full", or "none"')
+				end
 			end
 			raw = expand(raw)
 		elseif PLATE_TYPES[raw.type] then

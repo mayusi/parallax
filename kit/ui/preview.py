@@ -595,11 +595,162 @@ def _hex_rgb(h, default=(79, 216, 255)):
     return default
 
 
+def _fit_text(text, fnt, max_w):
+    """Truncate text with ellipsis if wider than max_w."""
+    if not text or max_w <= 8 or fnt.getlength(text) <= max_w:
+        return text
+    ell = "…"
+    lo, hi = 0, len(text)
+    while lo < hi:
+        mid = (lo + hi + 1) // 2
+        if fnt.getlength(text[:mid] + ell) <= max_w:
+            lo = mid
+        else:
+            hi = mid - 1
+    return (text[:lo] + ell) if lo > 0 else ell
+
+
+def _text_metrics(fnt, text):
+    """Return (width, height, top_offset) from actual glyph bounding box."""
+    try:
+        bb = fnt.getbbox(text or "Ag")
+        return max(1.0, float(bb[2] - bb[0])), max(1.0, float(bb[3] - bb[1])), float(bb[1])
+    except Exception:
+        return max(1.0, float(fnt.getlength(text or "Ag"))), 14.0, 0.0
+
+
+def _card_vignette_overlay(w, h, radius=0, strength=0.42):
+    """Subtle dark inner figure-ground radial vignette so hero card artwork pops crisply."""
+    import numpy as np
+    iw, ih = max(2, int(round(w))), max(2, int(round(h)))
+    gw, gh = min(iw, 96), min(ih, 128)
+    yy, xx = np.mgrid[0:gh, 0:gw].astype(np.float32)
+    nx = (xx / max(1.0, gw - 1) - 0.5) * 2.0
+    ny = (yy / max(1.0, gh - 1) - 0.45) * 2.0
+    r = np.hypot(nx * 0.92, ny * 0.82)
+    # Darken outer perimeter gently while keeping center window clean & clear
+    edge = np.clip((r - 0.36) / 0.90, 0.0, 1.0) ** 1.65
+    alpha = np.clip(edge * strength * 255.0, 0.0, 210.0).astype(np.uint8)
+    rgba = np.zeros((gh, gw, 4), dtype=np.uint8)
+    rgba[..., 0] = 6
+    rgba[..., 1] = 8
+    rgba[..., 2] = 14
+    rgba[..., 3] = alpha
+    vig = Image.fromarray(rgba, "RGBA").resize((iw, ih), Image.BILINEAR)
+    if radius > 0:
+        mask = Image.new("L", (iw, ih), 0)
+        ImageDraw.Draw(mask).rounded_rectangle([0, 0, iw - 1, ih - 1], radius=radius, fill=255)
+        va = vig.getchannel("A")
+        vig.putalpha(Image.composite(va, mask, mask))
+    return vig
+
+
+def _draw_radial_aa(layer, x, y, w, h, count, active_idx, slices, inner_r_attr, has_ring, has_wedge, has_hub, chrome):
+    """Render smooth supersampled concentric radial rings, spoke dividers, and curved active-wedge arc."""
+    iw, ih = max(4, int(round(w))), max(4, int(round(h)))
+    S = 2
+    W, H = iw * S, ih * S
+    cx, cy = W / 2.0, H / 2.0
+    outer_r = min(W, H) * 0.46
+    inner_r = min(outer_r * 0.50, float(inner_r_attr or (min(w, h) * 0.46 * 0.34)) * S)
+    inner_r = max(outer_r * 0.22, inner_r)
+    step = 360.0 / count
+    start_deg = -90.0 - step / 2.0
+    bbox_out = [cx - outer_r, cy - outer_r, cx + outer_r, cy + outer_r]
+    bbox_in = [cx - inner_r, cy - inner_r, cx + inner_r, cy + inner_r]
+
+    ov = Image.new("RGBA", (W, H), (0, 0, 0, 0))
+    od = ImageDraw.Draw(ov)
+
+    if not has_ring:
+        # Smooth concentric outer ring channel (punched cleanly in center so world/hub breathes)
+        ring_disc = Image.new("RGBA", (W, H), (0, 0, 0, 0))
+        rd = ImageDraw.Draw(ring_disc)
+        bg_a = 128 if chrome in ("minimal", "none") else 168
+        rd.ellipse(bbox_out, fill=(14, 20, 30, bg_a))
+        # Outer metallic rim + subtle inner track guide
+        rd.ellipse(bbox_out, outline=(110, 185, 225, 165), width=max(2, int(round(2.5 * S))))
+        mid_r = (outer_r + inner_r) * 0.5
+        rd.ellipse([cx - mid_r, cy - mid_r, cx + mid_r, cy + mid_r], outline=(160, 195, 225, 52), width=max(1, S))
+        # Punch transparent center well
+        hole_mask = Image.new("L", (W, H), 255)
+        ImageDraw.Draw(hole_mask).ellipse(bbox_in, fill=0)
+        from PIL import ImageChops
+        ring_disc.putalpha(ImageChops.multiply(ring_disc.getchannel("A"), hole_mask))
+        ov.alpha_composite(ring_disc)
+
+    # Glowing curved active-wedge annular arc (clipped cleanly between inner_r and outer_r)
+    if not has_wedge:
+        act_i = max(0, min(count - 1, active_idx - 1))
+        a0 = start_deg + act_i * step
+        a1 = a0 + step
+        s_col = slices[act_i].get("color") if act_i < len(slices) and isinstance(slices[act_i], dict) else None
+        rgb = _hex_rgb(s_col, (79, 216, 255))
+
+        wedge = Image.new("RGBA", (W, H), (0, 0, 0, 0))
+        wd = ImageDraw.Draw(wedge)
+        wd.pieslice(bbox_out, start=a0, end=a1, fill=rgb + (92,))
+        # Luminous curved outer arc rim
+        wd.arc(bbox_out, start=a0 + 1.0, end=a1 - 1.0, fill=rgb + (235,), width=max(3, int(round(4.0 * S))))
+        # Clip wedge cleanly to the annular band [inner_r, outer_r]
+        annulus = Image.new("L", (W, H), 0)
+        ad = ImageDraw.Draw(annulus)
+        ad.ellipse(bbox_out, fill=255)
+        ad.ellipse(bbox_in, fill=0)
+        from PIL import ImageChops
+        wedge.putalpha(ImageChops.multiply(wedge.getchannel("A"), annulus))
+        # Soft outer glow halo along active arc
+        glow_im = wedge.filter(ImageFilter.GaussianBlur(radius=3.5 * S))
+        ov.alpha_composite(glow_im)
+        ov.alpha_composite(wedge)
+
+    # Subtle radial sector dividers strictly between inner_r and outer_r
+    div_alpha = 68 if has_ring else 102
+    for i in range(count):
+        rad_a = math.radians(start_deg + i * step)
+        p_in = (cx + math.cos(rad_a) * (inner_r + 2 * S), cy + math.sin(rad_a) * (inner_r + 2 * S))
+        p_out = (cx + math.cos(rad_a) * (outer_r - 2 * S), cy + math.sin(rad_a) * (outer_r - 2 * S))
+        od.line([p_in, p_out], fill=(165, 195, 225, div_alpha), width=max(1, S))
+
+    # Inner hub bezel collar (skip if authored HubArt handles it or chrome == "none")
+    if not has_hub and chrome != "none":
+        od.ellipse(bbox_in, fill=(12, 18, 26, 200), outline=(95, 205, 245, 180), width=max(2, int(round(2.0 * S))))
+
+    down = ov.resize((iw, ih), Image.LANCZOS)
+    _composite_clipped(layer, down, x, y)
+
+
 def _draw_archetype(inst, cls, layer, d, x, y, w, h, radius):
-    """Render v10 UI archetype visuals (radial wedges, skilltree Bezier edges, inspect3d studio badge, draggable grip)."""
+    """Render v10/v11 UI archetype visuals (smooth AA radial arcs, glowing skilltree Bezier links,
+    recessed drum apertures, card figure-ground depth, and non-overlapping inspect3d studio stages)."""
     arch = attr(inst, "Kit_Archetype")
     if w <= 1 or h <= 1:
         return
+    chrome = attr(inst, "Kit_Chrome")
+    children = inst.get("Children") or []
+
+    # Socketed circular glow ring on minimal skilltree nodes when no NodeArt image is loaded
+    node_state = attr(inst, "Kit_NodeState")
+    if arch is None and node_state and cls == "TextButton":
+        has_node_art = any(c.get("Name") == "NodeArt" and art_image(attr(c, "KitArt")) is not None for c in children)
+        if not has_node_art and radius >= min(w, h) * 0.42:
+            state_cols = {
+                "locked": (110, 120, 136),
+                "available": (255, 185, 76),
+                "unlocked": (79, 216, 255),
+                "maxed": (255, 222, 108),
+            }
+            sc = state_cols.get(str(node_state), (130, 185, 220))
+            iw, ih = max(4, int(round(w))), max(4, int(round(h)))
+            S = 2
+            ov = Image.new("RGBA", (iw * S, ih * S), (0, 0, 0, 0))
+            od = ImageDraw.Draw(ov)
+            pad = 2 * S
+            od.ellipse([pad, pad, iw * S - pad, ih * S - pad], outline=sc + (210,), width=max(2, int(2.2 * S)))
+            od.ellipse([pad + 4 * S, pad + 4 * S, iw * S - pad - 4 * S, ih * S - pad - 4 * S], outline=sc + (85,), width=S)
+            _composite_clipped(layer, ov.resize((iw, ih), Image.LANCZOS), x, y)
+        return
+
     if arch == "radial":
         raw = attr(inst, "Kit_RadialSlices") or "[]"
         try:
@@ -608,33 +759,20 @@ def _draw_archetype(inst, cls, layer, d, x, y, w, h, radius):
             slices = []
         count = max(len(slices), 2)
         active_idx = int(attr(inst, "Kit_RadialActive") or 1)
-        cx, cy = x + w / 2.0, y + h / 2.0
-        outer_r = min(w, h) * 0.46
-        inner_r = min(outer_r * 0.48, float(attr(inst, "Kit_RadialInnerRadius") or outer_r * 0.34))
-        step = 360.0 / count
-        start_deg = -90.0 - step / 2.0
-        bbox_out = [cx - outer_r, cy - outer_r, cx + outer_r, cy + outer_r]
-        bbox_in = [cx - inner_r, cy - inner_r, cx + inner_r, cy + inner_r]
-        # Subtle radial wheel backdrop disc
-        d.ellipse(bbox_out, fill=(14, 20, 30, 150), outline=(79, 216, 255, 110), width=2)
-        for i in range(count):
-            a0 = start_deg + i * step
-            a1 = a0 + step
-            is_active = (i + 1) == active_idx
-            s_col = None
-            if i < len(slices) and isinstance(slices[i], dict):
-                s_col = slices[i].get("color")
-            rgb = _hex_rgb(s_col, (79, 216, 255))
-            if is_active:
-                d.pieslice(bbox_out, start=a0, end=a1, fill=rgb + (78,), outline=rgb + (210,), width=2)
-            # Spoke divider line from inner ring to outer ring
-            rad_a = math.radians(a0)
-            p_in = (cx + math.cos(rad_a) * inner_r, cy + math.sin(rad_a) * inner_r)
-            p_out = (cx + math.cos(rad_a) * outer_r, cy + math.sin(rad_a) * outer_r)
-            d.line([p_in, p_out], fill=(140, 165, 195, 95), width=1)
-        d.ellipse(bbox_in, fill=(12, 18, 26, 210), outline=(79, 216, 255, 170), width=2)
+        has_ring = any(c.get("Name") == "RingArt" and art_image(attr(c, "KitArt")) is not None for c in children)
+        has_wedge = any(c.get("Name") == "WedgeArt" and art_image(attr(c, "KitArt")) is not None for c in children)
+        center_node = next((c for c in children if c.get("Name") == "Center"), None)
+        has_hub = bool(center_node and any(
+            cc.get("Name") == "HubArt" and art_image(attr(cc, "KitArt")) is not None
+            for cc in (center_node.get("Children") or [])
+        ))
+        _draw_radial_aa(
+            layer, x, y, w, h, count, active_idx, slices,
+            attr(inst, "Kit_RadialInnerRadius"), has_ring, has_wedge, has_hub, chrome,
+        )
     elif arch == "skilltree":
-        for child in inst.get("Children") or []:
+        edge_glow_root = attr(inst, "Kit_EdgeGlow")
+        for child in children:
             if child.get("ClassName") == "Folder" and child.get("Name") == "Edges":
                 for edge in child.get("Children") or []:
                     enc = attr(edge, "Kit_Path")
@@ -642,22 +780,65 @@ def _draw_archetype(inst, cls, layer, d, x, y, w, h, radius):
                         continue
                     thk = float(attr(edge, "Kit_PathThickness") or 3)
                     colr = str(attr(edge, "Kit_PathColor") or "#4fd8ff")
+                    estate = str(attr(edge, "Kit_EdgeState") or "locked")
                     smooth_ = attr(edge, "Kit_PathSmooth") is not False
                     closed_ = bool(attr(edge, "Kit_PathClosed"))
-                    # Subtle dark halo under each Bezier edge for readability
-                    for t_, c_ in ((thk + 3.0, "#0a0e14"), (thk, colr)):
+                    glow_col = attr(edge, "Kit_PathGlow")
+                    if not glow_col and (edge_glow_root is True or isinstance(edge_glow_root, str)):
+                        glow_col = edge_glow_root if isinstance(edge_glow_root, str) else colr
+                    # Soft luminous Bezier glow aura for active/lit or edgeGlow-enabled links
+                    if glow_col or estate in ("unlocked", "available"):
+                        g_hex = str(glow_col) if isinstance(glow_col, str) and glow_col.startswith("#") else colr
+                        g_thk = thk + (5.5 if estate == "unlocked" or glow_col else 3.5)
+                        gpl = path_layer(enc, w, h, g_thk, g_hex, smooth_, closed_, 1.0)
+                        if gpl is not None:
+                            gim, gm = gpl
+                            gim = gim.filter(ImageFilter.GaussianBlur(radius=max(1.5, thk * 0.95)))
+                            ga = gim.getchannel("A").point(lambda v: int(v * (0.58 if estate == "unlocked" or glow_col else 0.36)))
+                            gim.putalpha(ga)
+                            _composite_clipped(layer, gim, x - gm, y - gm)
+                    # Subtle dark halo + crisp anti-aliased Bezier core
+                    for t_, c_ in ((thk + 2.6, "#080c12"), (thk, colr)):
                         pl = path_layer(enc, w, h, t_, c_, smooth_, closed_, 1.0)
                         if pl is not None:
                             _composite_clipped(layer, pl[0], x - pl[1], y - pl[1])
     elif arch == "card":
-        # Subtle top specular edge bevel to emphasize layered card depth
+        # Subtle dark inner figure-ground vignette + top specular edge bevel for card depth
+        has_vig_img = any(c.get("Name") == "Vignette" and art_image(attr(c, "KitArt")) is not None for c in children)
+        if not has_vig_img and chrome != "none":
+            vig = _card_vignette_overlay(w, h, radius=radius, strength=0.38)
+            _composite_clipped(layer, vig, x, y)
         inset = max(2, int(radius * 0.4))
-        if w > inset * 2 + 8:
-            d.line([(x + inset, y + 2), (x + w - inset, y + 2)], fill=(255, 255, 255, 55), width=1)
+        if w > inset * 2 + 8 and chrome != "none":
+            d.line([(x + inset, y + 2), (x + w - inset, y + 2)], fill=(255, 255, 255, 60), width=1)
     elif arch == "drum":
-        # Subtle mechanical window trim lines
-        d.line([(x + 3, y + 2), (x + w - 3, y + 2)], fill=(255, 255, 255, 40), width=1)
-        d.line([(x + 3, y + h - 3), (x + w - 3, y + h - 3)], fill=(0, 0, 0, 90), width=1)
+        # Realistic recessed dark mechanical aperture + cylindrical top/bottom depth shadow + column dividers
+        has_housing_img = any(c.get("Name") == "HousingArt" and art_image(attr(c, "KitArt")) is not None for c in children)
+        bx0, by0, bx1, by1 = x, y, x + max(w, 1) - 1, y + max(h, 1) - 1
+        if not has_housing_img and chrome != "none":
+            d.rounded_rectangle([bx0 + 1, by0 + 1, bx1 - 1, by1 - 1], radius=max(1, radius), fill=(8, 11, 16, 200))
+        # Subtle recessed cylindrical top/bottom shadow inside the drum window
+        iw, ih = max(2, int(round(w))), max(2, int(round(h)))
+        import numpy as np
+        ny = np.linspace(0.0, 1.0, ih, dtype=np.float32)[:, None]
+        top_s = np.clip((0.28 - ny) / 0.28, 0.0, 1.0) ** 1.6 * 125.0
+        bot_s = np.clip((ny - 0.72) / 0.28, 0.0, 1.0) ** 1.6 * 145.0
+        sh_a = np.broadcast_to(np.clip(np.maximum(top_s, bot_s), 0.0, 180.0).astype(np.uint8), (ih, iw))
+        sh_im = Image.new("RGBA", (iw, ih), (0, 0, 0, 0))
+        sh_im.putalpha(Image.fromarray(sh_a, "L"))
+        _composite_clipped(layer, sh_im, x, y)
+        # Subtle vertical column dividers
+        digits = int(attr(inst, "Kit_DrumDigits") or 0)
+        if digits > 1 and not has_housing_img and w > digits * 16:
+            has_sfx = bool(attr(inst, "Kit_DrumSuffix"))
+            usable_w = w - (42 if has_sfx else 12)
+            for i in range(1, digits):
+                dx_line = x + 6 + usable_w * (i / digits)
+                d.line([(dx_line, y + 4), (dx_line, y + h - 4)], fill=(0, 0, 0, 130), width=2)
+                d.line([(dx_line + 1, y + 4), (dx_line + 1, y + h - 4)], fill=(255, 255, 255, 36), width=1)
+        if not has_housing_img:
+            d.line([(x + 3, y + 2), (x + w - 3, y + 2)], fill=(255, 255, 255, 48), width=1)
+            d.line([(x + 3, y + h - 3), (x + w - 3, y + h - 3)], fill=(0, 0, 0, 110), width=1)
     elif arch == "draggable":
         # Subtle 2x3 drag grip indicator in top-right corner
         gx0, gy0 = x + w - 18, y + 8
@@ -667,36 +848,75 @@ def _draw_archetype(inst, cls, layer, d, x, y, w, h, radius):
                     px_, py_ = gx0 + col * 5, gy0 + row * 5
                     d.ellipse([px_, py_, px_ + 2, py_ + 2], fill=(220, 232, 245, 130))
     elif arch == "inspect3d" or (cls == "ViewportFrame" and attr(inst, "Kit_Model")):
-        # Framed 3D studio stage + turntable ring + model badge
+        # Check authored Pedestal art and Kit_Chrome to keep stage atmospheric and collision-free
+        pedestal_child = next((c for c in children if c.get("Name") in ("Pedestal", "PedestalArt")), None)
+        has_pedestal = bool(attr(inst, "Kit_PedestalArt")) or (pedestal_child is not None)
+        has_pedestal_img = bool(pedestal_child is not None and art_image(attr(pedestal_child, "KitArt")) is not None)
+        suppress_orbit = (chrome in ("minimal", "none") or has_pedestal)
+
         bx0, by0, bx1, by1 = x, y, x + max(w, 1) - 1, y + max(h, 1) - 1
-        d.rounded_rectangle([bx0, by0, bx1, by1], radius=radius, fill=(14, 20, 30, 225))
-        cx, cy = x + w / 2.0, y + h * 0.46
-        # Turntable ellipse platform near bottom
-        rx, ry = max(12.0, w * 0.32), max(5.0, h * 0.08)
-        ty = y + h * 0.72
-        d.ellipse([cx - rx, ty - ry, cx + rx, ty + ry], fill=(32, 52, 74, 120), outline=(79, 216, 255, 180), width=2)
-        d.ellipse([cx - rx * 0.68, ty - ry * 0.65, cx + rx * 0.68, ty + ry * 0.65], outline=(79, 216, 255, 95), width=1)
-        # Isometric 3D gem / pedestal placeholder silhouette
-        sz = max(12.0, min(w, h) * 0.22)
+        if not has_pedestal_img and chrome not in ("minimal", "none"):
+            d.rounded_rectangle([bx0, by0, bx1, by1], radius=radius, fill=(14, 20, 30, 225))
+        elif not has_pedestal_img and chrome == "minimal":
+            # Soft radial studio spotlight backdrop (no clunky rectangular wall)
+            vig = _card_vignette_overlay(w, h, radius=radius, strength=0.30)
+            _composite_clipped(layer, vig, x, y)
+
+        cx = x + w / 2.0
+        # Position turntable & silhouette with generous clearance above the bottom caption zone
+        cy = y + h * (0.44 if suppress_orbit else 0.39)
+        ty = y + h * (0.74 if suppress_orbit else 0.66)
+        rx, ry = max(12.0, w * 0.31), max(5.0, h * 0.072)
+
+        if not has_pedestal_img:
+            # Elliptical turntable contact shadow & studio platform rings
+            d.ellipse([cx - rx * 1.10, ty - ry * 1.15, cx + rx * 1.10, ty + ry * 1.15], fill=(6, 9, 14, 110))
+            d.ellipse([cx - rx, ty - ry, cx + rx, ty + ry], fill=(28, 44, 64, 115), outline=(79, 216, 255, 170), width=2)
+            d.ellipse([cx - rx * 0.68, ty - ry * 0.65, cx + rx * 0.68, ty + ry * 0.65], outline=(79, 216, 255, 92), width=1)
+
+        # Clean isometric 3D preview silhouette (subtle when authored pedestal art is active)
+        sz = max(12.0, min(w, h) * 0.20)
         top_p = (cx, cy - sz)
         bot_p = (cx, cy + sz * 0.85)
-        left_p = (cx - sz * 0.72, cy - sz * 0.08)
-        right_p = (cx + sz * 0.72, cy - sz * 0.08)
+        left_p = (cx - sz * 0.70, cy - sz * 0.08)
+        right_p = (cx + sz * 0.70, cy - sz * 0.08)
         mid_p = (cx, cy + sz * 0.12)
-        d.polygon([top_p, right_p, bot_p, left_p], fill=(42, 78, 110, 140), outline=(120, 225, 255, 220))
-        d.line([top_p, mid_p, bot_p], fill=(160, 235, 255, 180), width=1)
-        d.line([left_p, mid_p, right_p], fill=(160, 235, 255, 180), width=1)
-        # Model name & orbit/turntable cue
-        model_nm = str(attr(inst, "Kit_Model") or "3D Model")
-        spin_deg = attr(inst, "Kit_Turntable")
-        orbit_on = attr(inst, "Kit_Orbit") is not False
-        tag = f"3D {'ORBIT' if orbit_on else 'VIEW'}" + (f" · {int(round(spin_deg))}°/s" if isinstance(spin_deg, (int, float)) and spin_deg else "")
-        f_title = font("GothamBold", max(11, min(15, int(h * 0.065))))
-        f_sub = font("GothamMedium", max(10, min(12, int(h * 0.05))))
-        tw = f_title.getlength(model_nm)
-        sw_t = f_sub.getlength(tag)
-        d.text((cx - tw / 2.0, y + h - 38), model_nm, fill=(234, 246, 255, 240), font=f_title)
-        d.text((cx - sw_t / 2.0, y + h - 20), tag, fill=(120, 210, 245, 210), font=f_sub)
+        fill_a = 95 if has_pedestal_img else 140
+        out_a = 175 if has_pedestal_img else 220
+        d.polygon([top_p, right_p, bot_p, left_p], fill=(42, 78, 110, fill_a), outline=(120, 225, 255, out_a))
+        d.line([top_p, mid_p, bot_p], fill=(160, 235, 255, out_a - 35), width=1)
+        d.line([left_p, mid_p, right_p], fill=(160, 235, 255, out_a - 35), width=1)
+
+        # Non-overlapping caption placement; suppress debug orbit caption when minimal/none or pedestalArt is set
+        if not suppress_orbit:
+            model_nm = str(attr(inst, "Kit_Model") or "3D Model")
+            spin_deg = attr(inst, "Kit_Turntable")
+            orbit_on = attr(inst, "Kit_Orbit") is not False
+            tag = f"3D {'ORBIT' if orbit_on else 'VIEW'}" + (f" · {int(round(spin_deg))}°/s" if isinstance(spin_deg, (int, float)) and spin_deg else "")
+            max_tw = max(24.0, w - 16.0)
+            t_sz = max(11, min(14, int(h * 0.052)))
+            s_sz = max(9, min(11, int(h * 0.040)))
+            f_title = font("GothamBold", t_sz)
+            f_sub = font("GothamMedium", s_sz)
+            model_nm = _fit_text(model_nm, f_title, max_tw)
+            tag = _fit_text(tag, f_sub, max_tw)
+            tw, th, t_off = _text_metrics(f_title, model_nm)
+            sw_t, sh_t, s_off = _text_metrics(f_sub, tag)
+            bottom_pad = 8.0
+            gap = 6.0
+            sub_y = y + h - bottom_pad - sh_t
+            title_y = sub_y - gap - th
+            d.text((cx - tw / 2.0, title_y - t_off), model_nm, fill=(234, 246, 255, 242), font=f_title)
+            d.text((cx - sw_t / 2.0, sub_y - s_off), tag, fill=(120, 210, 245, 212), font=f_sub)
+        elif chrome == "minimal" and not has_pedestal:
+            # Clean single-line model label only (zero debug "3D ORBIT" caption!)
+            model_nm = str(attr(inst, "Kit_Model") or "")
+            if model_nm:
+                max_tw = max(24.0, w - 16.0)
+                f_title = font("GothamBold", max(11, min(14, int(h * 0.052))))
+                model_nm = _fit_text(model_nm, f_title, max_tw)
+                tw, th, t_off = _text_metrics(f_title, model_nm)
+                d.text((cx - tw / 2.0, y + h - 10.0 - th - t_off), model_nm, fill=(234, 246, 255, 225), font=f_title)
 
 
 def wcag_lum(arr):
@@ -866,6 +1086,16 @@ def draw_screen(model, sw, sh, anim=None, inset_px=None, bare=False):
                         (bx + min(il, bw / 2), by + min(it, bh / 2), bx + bw - min(ir, bw / 2), by + bh - min(ib, bh / 2)),
                     )
     opaque_plates = {}  # owner_path -> "L" alpha channel of rendered opaque parent frame plates
+    # Card Bg paths that should receive a subtle dark figure-ground radial vignette behind foreground hero art
+    card_bg_vignettes = set()
+    for ins, _bx, _c, pth in lay.order:
+        if attr(ins, "Kit_Archetype") == "card" and attr(ins, "Kit_Chrome") != "none":
+            has_vig_img = any(
+                c.get("Name") == "Vignette" and art_image(attr(c, "KitArt")) is not None
+                for c in (ins.get("Children") or [])
+            )
+            if not has_vig_img:
+                card_bg_vignettes.add(f"{pth}.Bg")
     for inst, (x, y, w, h), clip, path in lay.paint_order():
         cls = inst["ClassName"]
         p = inst.get("Properties", {})
@@ -953,6 +1183,9 @@ def draw_screen(model, sw, sh, anim=None, inset_px=None, bare=False):
                     m_ = int(pl[1])
                     _composite_clipped(layer, pl[0], int(x) - m_, int(y) - m_)
         _draw_archetype(inst, cls, layer, d, x, y, w, h, radius)
+        if path in card_bg_vignettes and w > 4 and h > 4:
+            vig = _card_vignette_overlay(w, h, radius=radius, strength=0.44)
+            _composite_clipped(layer, vig, x, y)
         if cls in ("ImageLabel", "ImageButton") and w > 0 and h > 0:
             art = art_image(attr(inst, "KitArt"))
             if art is not None:

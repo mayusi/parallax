@@ -4599,6 +4599,7 @@ function Content.register(Cli: any, Steps: any)
 				or sub == "sound"
 				or sub == "artboard"
 				or sub == "budget"
+				or sub == "archetype-art"
 			then
 				-- v7.5 a bitmap font for any text (kit/ui/font.py), v7.6 motion measured from a clip (motionref.py),
 				-- v7.7 visual regression against the owner-approved goldens (diff.py), v7.16 an identity's style-guide
@@ -4632,6 +4633,8 @@ function Content.register(Cli: any, Steps: any)
 					sound = "kit/ui/sound.py",
 					artboard = "kit/ui/artboard.py",
 					budget = "kit/ui/budget.py",
+					-- v11 Art-First Archetypes
+					["archetype-art"] = "kit/ui/archetype_art.py",
 				})[sub]
 				local args = { tool }
 				if sub == "align" and rawArgs[2] ~= "check" then
