@@ -4591,6 +4591,11 @@ function Content.register(Cli: any, Steps: any)
 				or sub == "relight"
 				or sub == "coherence"
 				or sub == "typecraft"
+				or sub == "comp"
+				or sub == "patterns"
+				or sub == "uifx"
+				or sub == "emblem"
+				or sub == "portrait"
 			then
 				-- v7.5 a bitmap font for any text (kit/ui/font.py), v7.6 motion measured from a clip (motionref.py),
 				-- v7.7 visual regression against the owner-approved goldens (diff.py), v7.16 an identity's style-guide
@@ -4614,6 +4619,12 @@ function Content.register(Cli: any, Steps: any)
 					relight = "kit/ui/relight.py",
 					coherence = "kit/ui/coherence.py",
 					typecraft = "kit/ui/typecraft.py",
+					-- v10 GFX & Bespoke Art Studios
+					comp = "kit/ui/comp.py",
+					patterns = "kit/ui/patterns.py",
+					uifx = "kit/ui/uifx.py",
+					emblem = "kit/ui/emblem.py",
+					portrait = "kit/ui/portrait.py",
 				})[sub]
 				local args = { tool }
 				if sub == "align" and rawArgs[2] ~= "check" then

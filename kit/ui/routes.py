@@ -14,8 +14,26 @@ import re
 import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-SIDECARS = (("render.json", "render"), ("anchors.json", "render"), ("trace.json", "trace"), ("ink.json", "ink"),
-            ("letter.json", "letter"), ("smear.json", "smear"), ("spin.json", "spin"))
+SIDECARS = (
+    ("comp.json", "comp"),
+    ("uifx.json", "uifx"),
+    ("emblem.json", "emblem"),
+    ("portrait.json", "portrait"),
+    ("pattern.json", "pattern"),
+    ("svg.json", "svg"),
+    ("paint.json", "paint"),
+    ("typecraft.json", "typecraft"),
+    ("render.json", "render"),
+    ("decompose.json", "decompose"),
+    ("surface.json", "surface"),
+    ("relight.json", "relight"),
+    ("anchors.json", "render"),
+    ("trace.json", "trace"),
+    ("ink.json", "ink"),
+    ("letter.json", "letter"),
+    ("smear.json", "smear"),
+    ("spin.json", "spin"),
+)
 PLATES = {"frame", "frame_line", "slot", "cap", "track", "divider", "band", "vignette", "grain", "highlight", "keycap", "glow", "ornament",
           "corner", "arrow", "ring", "ribbon", "bubble", "pill", "badge", "card", "banner", "track_chunky", "gloss", "burst", "close", "plus",
           "slant", "check", "torn", "torn_b", "torn_c", "torn_field", "torn_black", "halftone", "dots", "rays", "chevron"}
@@ -44,6 +62,18 @@ def route_of(ident, piece, art_root, prov=None):
                     mode = None
                 return "ink", f"{piece}.{ext}" + (f" (--mode {mode})" if mode else "")
             return route, f"{piece}.{ext}"
+    m = re.match(r"^(.+)_(base|glass|shadow|emissive)$", piece)
+    if m and os.path.isfile(os.path.join(d, f"{m.group(1)}.render.json")):
+        return "render", f"{m.group(1)}.render.json (AOV {m.group(2)})"
+    idx = piece.rfind("_")
+    while idx > 0:
+        parent, part = piece[:idx], piece[idx + 1:]
+        if os.path.isfile(os.path.join(d, f"{parent}.decompose.json")):
+            return "decompose", f"{parent}.decompose.json (layer {part})"
+        idx = piece.rfind("_", 0, idx)
+    m = re.match(r"^(.+)_(?:sheet|f\d+)$", piece)
+    if m and os.path.isfile(os.path.join(d, f"{m.group(1)}.uifx.json")):
+        return "uifx", f"{m.group(1)}.uifx.json"
     m = re.match(r"^(.+)_([A-Za-z0-9]|u\d+)$", piece)
     if m and os.path.isfile(os.path.join(d, f"{m.group(1)}.glyphs.json")):
         return "digits", f"{m.group(1)}.glyphs.json"
