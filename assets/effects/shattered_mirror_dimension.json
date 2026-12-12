@@ -1,0 +1,2175 @@
+{
+ "version": 3,
+ "tier": "complex",
+ "mode": "burst",
+ "name": "shattered_mirror_dimension",
+ "about": "Shattered Mirror Dimension (v4.0 Complex Engine Hard Benchmark #2 — 4.6s 4-Act dimensional mirror-monolith shatter, burn-edge void rift & rewind implosion, 20 focused layers, 0% Neon, ZERO R6 rig, ZERO ground decals, ZERO magic rings, ZERO radial explosions): Act I towers a polished iridescent obsidian Voronoi prism monolith as mirror_crack_voronoi fissures spiderweb under a creeping dolly-in; Act II triggers hitstop + ink silhouette impact + fov whip-pullback shattering 16 true rigid-body physics shards (mirror_monolith_shatter seq) bouncing off y=0.08 while an incandescent textured erodeEdge violet-gold dimensional rift (portal_rift_tear + singularity_accretion_dust + void_portal_burn_fb) tears open; Act III slows reality (0.40x timewarp) into a frozen mirror storm of 40 instanced 3D time_mirror_shards (SwarmLayer shell + floor.onBounce + inline vortex field), parented crystal satellites & moving lights, live #socket refraction beams, and curl-field prism dust; Act IV violently rewinds the 16 shards back into the core as the burn-edge rift sears shut cleanly into vacuum.",
+ "meta": {
+  "visual_read": "An iridescent obsidian-mirror monolith fractures with violet Voronoi veins, shatters into 16 rigid-body bouncing shards revealing a jagged violet-gold burn-edge dimensional rift, freezes in slow-motion amidst 40 orbiting 3D mirror shards and live crystal refraction arcs, then violently rewinds and snaps shut into vacuum.",
+  "uniqueness_brief": {
+   "metaphor": "Dimensional Mirror-Monolith Shatter & Burn-Edge Rift",
+   "spatial_origin": "inward_implosion",
+   "rhythm_mode": "reverse_rewind",
+   "value_strategy": "negative_space_void",
+   "banned_cliches": [
+    "no_radial_explosion",
+    "no_magic_ring",
+    "no_ground_decal"
+   ]
+  }
+ },
+ "vfx_category": "spatial_fold",
+ "scale_tier": "large",
+ "art_style": "realistic_pbr",
+ "gameplay_role": "aoe_burst",
+ "duration": 4.6,
+ "hits": [
+  2.56,
+  3.78
+ ],
+ "hitstop": [
+  {
+   "at": 0.96,
+   "hold": 0.055,
+   "span": 0.032
+  }
+ ],
+ "timewarp": [
+  [
+   0.0,
+   1.0
+  ],
+  [
+   2.22,
+   1.0
+  ],
+  [
+   2.3,
+   0.4
+  ],
+  [
+   2.78,
+   0.4
+  ],
+  [
+   2.86,
+   1.0
+  ],
+  [
+   4.6,
+   1.0
+  ]
+ ],
+ "beats": {
+  "act1_monolith_omen": 0.12,
+  "act2_dimensional_rupture": 0.96,
+  "act3_frozen_mirror_storm": 2.25,
+  "act4_reality_rewind_snap": 3.55
+ },
+ "booth": {
+  "scene": "bare",
+  "stage": "studio",
+  "sky": "studio_dark",
+  "ground": "Basalt",
+  "hideMarkers": true,
+  "motion": {
+   "actor": false,
+   "weapon": false
+  },
+  "views": [
+   "hero",
+   "side",
+   "front",
+   "top"
+  ],
+  "viewDefs": {
+   "hero": {
+    "pos": [
+     6.8,
+     3.3,
+     7.0
+    ],
+    "look": [
+     0.0,
+     2.7,
+     0.0
+    ],
+    "fov": 45,
+    "path": [
+     {
+      "t": 0.0,
+      "pos": [
+       6.8,
+       3.25,
+       7.0
+      ],
+      "look": [
+       0.0,
+       2.65,
+       0.0
+      ],
+      "fov": 45
+     },
+     {
+      "t": 0.88,
+      "pos": [
+       5.0,
+       2.9,
+       5.2
+      ],
+      "look": [
+       0.0,
+       2.65,
+       0.0
+      ],
+      "fov": 41
+     },
+     {
+      "t": 1.24,
+      "pos": [
+       7.6,
+       3.7,
+       7.9
+      ],
+      "look": [
+       0.0,
+       2.75,
+       0.0
+      ],
+      "fov": 47
+     },
+     {
+      "t": 2.24,
+      "pos": [
+       3.6,
+       3.8,
+       8.9
+      ],
+      "look": [
+       0.0,
+       2.78,
+       0.0
+      ],
+      "fov": 45
+     },
+     {
+      "t": 3.2,
+      "pos": [
+       3.4,
+       3.8,
+       8.9
+      ],
+      "look": [
+       0.0,
+       2.78,
+       0.0
+      ],
+      "fov": 45
+     },
+     {
+      "t": 3.82,
+      "pos": [
+       7.2,
+       3.4,
+       5.0
+      ],
+      "look": [
+       0.0,
+       2.65,
+       0.0
+      ],
+      "fov": 42
+     },
+     {
+      "t": 4.6,
+      "pos": [
+       7.0,
+       3.4,
+       5.1
+      ],
+      "look": [
+       0.0,
+       2.65,
+       0.0
+      ],
+      "fov": 42
+     }
+    ]
+   },
+   "side": {
+    "pos": [
+     11.4,
+     3.8,
+     0.0
+    ],
+    "look": [
+     0.0,
+     2.7,
+     0.0
+    ],
+    "fov": 46
+   },
+   "front": {
+    "pos": [
+     0.0,
+     3.8,
+     11.4
+    ],
+    "look": [
+     0.0,
+     2.7,
+     0.0
+    ],
+    "fov": 46
+   },
+   "top": {
+    "pos": [
+     0.0,
+     14.0,
+     2.2
+    ],
+    "look": [
+     0.0,
+     2.4,
+     0.0
+    ],
+    "fov": 48
+   }
+  }
+ },
+ "palette": {
+  "void_obsidian": [
+   14,
+   12,
+   24
+  ],
+  "obsidian_mirror": [
+   24,
+   26,
+   42
+  ],
+  "obsidian_shard": [
+   36,
+   40,
+   62
+  ],
+  "silver_chrome": [
+   142,
+   152,
+   178
+  ],
+  "silver_ice": [
+   186,
+   202,
+   232
+  ],
+  "rift_violet": [
+   124,
+   70,
+   212
+  ],
+  "deep_amethyst": [
+   54,
+   28,
+   108
+  ],
+  "burn_gold": [
+   232,
+   174,
+   68
+  ],
+  "amber_seam": [
+   192,
+   118,
+   38
+  ],
+  "studio_silver_key": [
+   206,
+   210,
+   228
+  ]
+ },
+ "points": {
+  "monolith_base": [
+   0.0,
+   0.22,
+   0.0
+  ],
+  "monolith_mid": [
+   0.0,
+   2.55,
+   0.0
+  ],
+  "rift_center": [
+   0.0,
+   2.75,
+   -0.3
+  ],
+  "rift_halo_pos": [
+   0.0,
+   2.75,
+   -0.55
+  ],
+  "orbit_anchor_east": [
+   2.4,
+   2.75,
+   0.0
+  ],
+  "orbit_anchor_west": [
+   -2.4,
+   2.75,
+   0.0
+  ],
+  "studio_key_pos": [
+   5.2,
+   7.6,
+   5.4
+  ]
+ },
+ "layers": [
+  {
+   "name": "sfx_act1_fracture_omen",
+   "kind": "sound",
+   "beat": "act1_monolith_omen",
+   "at": 0.12,
+   "sound": "constellation_gather_chime",
+   "volume": 0.72,
+   "pitch": [
+    0.88,
+    0.96
+   ],
+   "point": "monolith_mid"
+  },
+  {
+   "name": "sfx_act2_mirror_shatter_rupture",
+   "kind": "sound",
+   "beat": "act2_dimensional_rupture",
+   "at": 0.96,
+   "sound": "dimension_emerge_shatter",
+   "volume": 0.9,
+   "pitch": [
+    0.94,
+    1.04
+   ],
+   "point": "rift_center"
+  },
+  {
+   "name": "sfx_act3_frozen_prism_resonance",
+   "kind": "sound",
+   "beat": "act3_frozen_mirror_storm",
+   "at": 2.26,
+   "sound": "crystal_resonance_pulse",
+   "volume": 0.78,
+   "pitch": [
+    0.96,
+    1.06
+   ],
+   "point": "rift_center"
+  },
+  {
+   "name": "sfx_act4_rewind_vacuum_snap",
+   "kind": "sound",
+   "beat": "act4_reality_rewind_snap",
+   "at": 3.74,
+   "sound": "dimension_fold_snap",
+   "volume": 0.88,
+   "pitch": [
+    1.02,
+    1.12
+   ],
+   "point": "rift_center"
+  },
+  {
+   "name": "act2_rupture_selective_impact",
+   "kind": "impact",
+   "beat": "act2_dimensional_rupture",
+   "at": 0.96,
+   "life": 0.042,
+   "mode": "mono",
+   "impactMode": "bw_ink",
+   "tint": "rift_violet"
+  },
+  {
+   "name": "act2_rupture_fov_punch",
+   "kind": "fov",
+   "beat": "act2_dimensional_rupture",
+   "at": 0.9,
+   "life": 0.34,
+   "delta": [
+    [
+     0.0,
+     0.0,
+     "backIn"
+    ],
+    [
+     0.18,
+     -6.2,
+     "expoOut"
+    ],
+    [
+     0.54,
+     1.6,
+     "settle"
+    ],
+    [
+     1.0,
+     0.0
+    ]
+   ]
+  },
+  {
+   "name": "studio_key_silver_light",
+   "kind": "light",
+   "beat": "act1_monolith_omen",
+   "at": 0.06,
+   "life": 4.24,
+   "point": "studio_key_pos",
+   "color": [
+    [
+     0.0,
+     "studio_silver_key",
+     "anticipate"
+    ],
+    [
+     0.22,
+     "burn_gold",
+     "expoOut"
+    ],
+    [
+     0.56,
+     "rift_violet",
+     "cubicInOut"
+    ],
+    [
+     0.85,
+     "silver_ice",
+     "quadIn"
+    ],
+    [
+     1.0,
+     "void_obsidian"
+    ]
+   ],
+   "brightness": [
+    [
+     0.0,
+     0.18,
+     "anticipate"
+    ],
+    [
+     0.2,
+     0.64,
+     "expoOut"
+    ],
+    [
+     0.26,
+     0.98,
+     "settle"
+    ],
+    [
+     0.72,
+     0.82,
+     "backIn"
+    ],
+    [
+     0.86,
+     0.88,
+     "expoIn"
+    ],
+    [
+     0.95,
+     0.0
+    ],
+    [
+     1.0,
+     0.0
+    ]
+   ],
+   "range": 13.0
+  },
+  {
+   "name": "act1_monolith_voronoi_fracture",
+   "kind": "mesh",
+   "beat": "act1_monolith_omen",
+   "at": 0.06,
+   "life": 0.92,
+   "point": "monolith_mid",
+   "shell": "glitch_rift_shard",
+   "smooth": true,
+   "material": "Glass",
+   "texture": "mirror_crack_voronoi",
+   "surface": 1,
+   "reflectance": 0.52,
+   "roughness": 0.28,
+   "glow": 0.1,
+   "color": [
+    [
+     0.0,
+     "deep_amethyst",
+     "anticipate"
+    ],
+    [
+     0.62,
+     "rift_violet",
+     "expoIn"
+    ],
+    [
+     1.0,
+     "burn_gold"
+    ]
+   ],
+   "erodeEdge": {
+    "progress": [
+     [
+      0.0,
+      0.96,
+      "anticipate"
+     ],
+     [
+      0.32,
+      0.46,
+      "cubicInOut"
+     ],
+     [
+      0.86,
+      0.06,
+      "expoIn"
+     ],
+     [
+      1.0,
+      0.0
+     ]
+    ],
+    "width": 0.14,
+    "color": "rift_violet",
+    "intensity": 2.1,
+    "scale": 3.4
+   },
+   "rotate": [
+    [
+     0.0,
+     [
+      0,
+      -12,
+      0
+     ],
+     "anticipate"
+    ],
+    [
+     0.8,
+     [
+      0,
+      10,
+      2
+     ],
+     "backIn"
+    ],
+    [
+     1.0,
+     [
+      0,
+      18,
+      -3
+     ]
+    ]
+   ],
+   "scale": [
+    [
+     0.0,
+     [
+      0.95,
+      1.68,
+      0.95
+     ],
+     "anticipate"
+    ],
+    [
+     0.82,
+     [
+      1.08,
+      1.8,
+      1.08
+     ],
+     "backIn"
+    ],
+    [
+     1.0,
+     [
+      1.3,
+      1.95,
+      1.3
+     ]
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.8,
+     "expoOut"
+    ],
+    [
+     0.18,
+     0.14,
+     "linear"
+    ],
+    [
+     0.9,
+     0.08,
+     "expoIn"
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ]
+  },
+  {
+   "name": "act1_mirror_monolith_seq",
+   "kind": "mesh",
+   "beat": "act1_monolith_omen",
+   "at": 0.36,
+   "life": 4.14,
+   "point": "monolith_base",
+   "shape": "seq",
+   "pivot": "origin",
+   "params": {
+    "seq": "mirror_monolith_shatter",
+    "fps": 15.6,
+    "loop": false
+   },
+   "smooth": true,
+   "material": "SmoothPlastic",
+   "texture": "kintsugi_gold_veins",
+   "surface": 1,
+   "reflectance": 0.34,
+   "roughness": 0.32,
+   "glow": 0.02,
+   "iridescence": {
+    "strength": 0.42,
+    "shift": 2.2
+   },
+   "erodeEdge": {
+    "progress": [
+     [
+      0.0,
+      0.0
+     ],
+     [
+      0.72,
+      0.0,
+      "expoOut"
+     ],
+     [
+      0.84,
+      0.26,
+      "cubicInOut"
+     ],
+     [
+      0.95,
+      0.78,
+      "expoIn"
+     ],
+     [
+      1.0,
+      1.0
+     ]
+    ],
+    "width": 0.11,
+    "color": "rift_violet",
+    "intensity": 1.05,
+    "scale": 5.6
+   },
+   "rotate": [
+    0,
+    46,
+    0
+   ],
+   "color": [
+    [
+     0.0,
+     "void_obsidian",
+     "anticipate"
+    ],
+    [
+     0.16,
+     "obsidian_mirror",
+     "expoOut"
+    ],
+    [
+     0.58,
+     "obsidian_shard",
+     "cubicInOut"
+    ],
+    [
+     0.88,
+     "obsidian_mirror",
+     "expoIn"
+    ],
+    [
+     1.0,
+     "void_obsidian"
+    ]
+   ],
+   "scale": [
+    [
+     0.0,
+     [
+      2.22,
+      2.35,
+      2.22
+     ],
+     "backIn"
+    ],
+    [
+     0.13,
+     [
+      2.08,
+      2.44,
+      2.08
+     ],
+     "expoOut"
+    ],
+    [
+     0.18,
+     [
+      2.26,
+      2.38,
+      2.26
+     ],
+     "settle"
+    ],
+    [
+     0.88,
+     [
+      2.2,
+      2.34,
+      2.2
+     ],
+     "backIn"
+    ],
+    [
+     1.0,
+     [
+      0.16,
+      0.16,
+      0.16
+     ]
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.9,
+     "expoOut"
+    ],
+    [
+     0.06,
+     0.0,
+     "linear"
+    ],
+    [
+     0.92,
+     0.0,
+     "expoIn"
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ]
+  },
+  {
+   "name": "act2_burn_edge_void_rift",
+   "kind": "mesh",
+   "beat": "act2_dimensional_rupture",
+   "at": 0.94,
+   "life": 3.54,
+   "point": "rift_center",
+   "shell": "portal_rift_tear",
+   "smooth": true,
+   "material": "SmoothPlastic",
+   "texture": "singularity_accretion_dust",
+   "surface": 1,
+   "reflectance": 0.34,
+   "roughness": 0.38,
+   "glow": 0.04,
+   "color": "void_obsidian",
+   "iridescence": {
+    "strength": 0.52,
+    "shift": 3.0
+   },
+   "erodeEdge": {
+    "progress": [
+     [
+      0.0,
+      0.98,
+      "expoOut"
+     ],
+     [
+      0.12,
+      0.24,
+      "settle"
+     ],
+     [
+      0.76,
+      0.28,
+      "backIn"
+     ],
+     [
+      0.95,
+      0.98,
+      "expoIn"
+     ],
+     [
+      1.0,
+      1.0
+     ]
+    ],
+    "width": 0.14,
+    "color": "burn_gold",
+    "intensity": 1.35,
+    "scale": 5.2
+   },
+   "rotate": [
+    [
+     0.0,
+     [
+      0,
+      -8,
+      -6
+     ],
+     "expoOut"
+    ],
+    [
+     0.45,
+     [
+      0,
+      16,
+      10
+     ],
+     "cubicInOut"
+    ],
+    [
+     0.85,
+     [
+      0,
+      -12,
+      -6
+     ],
+     "expoIn"
+    ],
+    [
+     1.0,
+     [
+      0,
+      0,
+      0
+     ]
+    ]
+   ],
+   "scale": [
+    [
+     0.0,
+     [
+      0.2,
+      0.2,
+      0.2
+     ],
+     "expoOut"
+    ],
+    [
+     0.12,
+     [
+      2.35,
+      2.75,
+      1.4
+     ],
+     "settle"
+    ],
+    [
+     0.82,
+     [
+      2.15,
+      2.55,
+      1.3
+     ],
+     "backIn"
+    ],
+    [
+     1.0,
+     [
+      0.12,
+      0.12,
+      0.12
+     ]
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.85,
+     "expoOut"
+    ],
+    [
+     0.08,
+     0.04,
+     "linear"
+    ],
+    [
+     0.88,
+     0.08,
+     "expoIn"
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ]
+  },
+  {
+   "name": "act2_stained_prism_rift_curtain",
+   "kind": "mesh",
+   "beat": "act2_dimensional_rupture",
+   "at": 0.98,
+   "life": 3.42,
+   "point": "rift_halo_pos",
+   "shell": "rift_curtain_tear",
+   "smooth": true,
+   "material": "Glass",
+   "texture": "stained_shatter_glass",
+   "surface": 1,
+   "reflectance": 0.48,
+   "roughness": 0.3,
+   "glow": 0.06,
+   "iridescence": {
+    "strength": 0.68,
+    "shift": 3.4
+   },
+   "color": [
+    [
+     0.0,
+     "deep_amethyst",
+     "expoOut"
+    ],
+    [
+     0.45,
+     "obsidian_shard",
+     "cubicInOut"
+    ],
+    [
+     0.82,
+     "amber_seam",
+     "expoIn"
+    ],
+    [
+     1.0,
+     "void_obsidian"
+    ]
+   ],
+   "erodeEdge": {
+    "progress": [
+     [
+      0.0,
+      0.96,
+      "expoOut"
+     ],
+     [
+      0.14,
+      0.42,
+      "settle"
+     ],
+     [
+      0.78,
+      0.46,
+      "backIn"
+     ],
+     [
+      0.96,
+      0.98,
+      "expoIn"
+     ],
+     [
+      1.0,
+      1.0
+     ]
+    ],
+    "width": 0.13,
+    "color": "rift_violet",
+    "intensity": 1.28,
+    "scale": 4.8
+   },
+   "rotate": [
+    [
+     0.0,
+     [
+      4,
+      18,
+      10
+     ],
+     "expoOut"
+    ],
+    [
+     0.55,
+     [
+      -4,
+      -22,
+      -8
+     ],
+     "cubicInOut"
+    ],
+    [
+     1.0,
+     [
+      0,
+      8,
+      0
+     ]
+    ]
+   ],
+   "scale": [
+    [
+     0.0,
+     [
+      0.3,
+      0.3,
+      0.3
+     ],
+     "backOut"
+    ],
+    [
+     0.14,
+     [
+      2.2,
+      2.45,
+      1.6
+     ],
+     "settle"
+    ],
+    [
+     0.84,
+     [
+      2.0,
+      2.2,
+      1.45
+     ],
+     "backIn"
+    ],
+    [
+     1.0,
+     [
+      0.15,
+      0.15,
+      0.15
+     ]
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.9,
+     "expoOut"
+    ],
+    [
+     0.1,
+     0.18,
+     "linear"
+    ],
+    [
+     0.86,
+     0.22,
+     "expoIn"
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ]
+  },
+  {
+   "name": "act2_void_portal_burn_fb_ring",
+   "kind": "sprite",
+   "beat": "act2_dimensional_rupture",
+   "at": 0.96,
+   "count": 1,
+   "point": "rift_center",
+   "orientation": "FacingCamera",
+   "texture": "void_portal_burn_fb",
+   "flipbook": {
+    "layout": "4x4",
+    "mode": "OneShot",
+    "fps": 5
+   },
+   "lifetime": 3.3,
+   "speed": 0.0,
+   "spread": 0,
+   "size": [
+    [
+     0.0,
+     0.9,
+     "expoOut"
+    ],
+    [
+     0.12,
+     6.6,
+     "settle"
+    ],
+    [
+     0.82,
+     6.1,
+     "backIn"
+    ],
+    [
+     1.0,
+     0.4
+    ]
+   ],
+   "color": [
+    [
+     0.0,
+     "burn_gold",
+     "expoOut"
+    ],
+    [
+     0.38,
+     "rift_violet",
+     "cubicInOut"
+    ],
+    [
+     0.82,
+     "burn_gold",
+     "expoIn"
+    ],
+    [
+     1.0,
+     "void_obsidian"
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.72,
+     "expoOut"
+    ],
+    [
+     0.1,
+     0.12,
+     "linear"
+    ],
+    [
+     0.84,
+     0.2,
+     "expoIn"
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ],
+   "lightEmission": 0.7,
+   "brightness": 1.16
+  },
+  {
+   "name": "act2_void_abyss_mist_vortex",
+   "kind": "sprite",
+   "beat": "act2_dimensional_rupture",
+   "at": 0.94,
+   "for": 2.48,
+   "rate": 10,
+   "point": "rift_center",
+   "orientation": "FacingCamera",
+   "texture": "flow_ink_mist_fb",
+   "flipbook": {
+    "layout": "4x4",
+    "mode": "Loop",
+    "fps": 12
+   },
+   "shape": {
+    "type": "Cylinder",
+    "size": [
+     2.8,
+     2.4,
+     2.8
+    ],
+    "style": "Volume"
+   },
+   "lifetime": [
+    0.85,
+    1.12
+   ],
+   "speed": [
+    0.6,
+    1.6
+   ],
+   "direction": "Top",
+   "drag": 1.4,
+   "spread": 55,
+   "size": [
+    [
+     0.0,
+     1.4,
+     "expoOut"
+    ],
+    [
+     0.28,
+     3.8,
+     "settle"
+    ],
+    [
+     0.78,
+     3.1,
+     "quadIn"
+    ],
+    [
+     1.0,
+     0.4
+    ]
+   ],
+   "color": [
+    [
+     0.0,
+     "void_obsidian",
+     "expoOut"
+    ],
+    [
+     0.48,
+     "deep_amethyst",
+     "cubicInOut"
+    ],
+    [
+     1.0,
+     "void_obsidian"
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.88,
+     "expoOut"
+    ],
+    [
+     0.2,
+     0.22,
+     "linear"
+    ],
+    [
+     0.76,
+     0.34,
+     "quadIn"
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ],
+   "lightEmission": 0.0,
+   "brightness": 0.65,
+   "rotation": [
+    -45,
+    45
+   ],
+   "rotSpeed": [
+    -35,
+    35
+   ],
+   "field": {
+    "elements": [
+     {
+      "kind": "vortex",
+      "at": [
+       0.0,
+       2.75,
+       -0.3
+      ],
+      "axis": [
+       0.0,
+       1.0,
+       0.0
+      ],
+      "radius": 3.8,
+      "speed": 9.0,
+      "pull": 5.5,
+      "lift": 0.4
+     }
+    ],
+    "gain": 1.15
+   },
+   "curl": {
+    "strength": 1.8,
+    "scale": 1.4
+   }
+  },
+  {
+   "name": "rift_prism_anchor_a",
+   "kind": "mesh",
+   "beat": "act2_dimensional_rupture",
+   "at": 1.0,
+   "life": 3.36,
+   "point": "orbit_anchor_east",
+   "shell": "time_mirror_shards",
+   "smooth": true,
+   "material": "Glass",
+   "texture": "stained_shatter_glass",
+   "surface": 1,
+   "reflectance": 0.5,
+   "roughness": 0.28,
+   "glow": 0.06,
+   "iridescence": {
+    "strength": 0.72,
+    "shift": 3.6
+   },
+   "color": "obsidian_shard",
+   "orbit": {
+    "radius": [
+     2.1,
+     2.45
+    ],
+    "height": [
+     -0.35,
+     0.85
+    ],
+    "turns": 1.15,
+    "phase": 175,
+    "tilt": 16,
+    "bank": 28,
+    "ease": "cubicInOut",
+    "keys": 30
+   },
+   "scale": [
+    [
+     0.0,
+     [
+      0.08,
+      0.08,
+      0.08
+     ],
+     "backOut"
+    ],
+    [
+     0.12,
+     [
+      0.48,
+      0.48,
+      0.48
+     ],
+     "settle"
+    ],
+    [
+     0.84,
+     [
+      0.44,
+      0.44,
+      0.44
+     ],
+     "expoIn"
+    ],
+    [
+     1.0,
+     [
+      0.04,
+      0.04,
+      0.04
+     ]
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.9,
+     "expoOut"
+    ],
+    [
+     0.1,
+     0.08,
+     "linear"
+    ],
+    [
+     0.86,
+     0.12,
+     "expoIn"
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ]
+  },
+  {
+   "name": "rift_prism_anchor_b",
+   "kind": "mesh",
+   "beat": "act2_dimensional_rupture",
+   "at": 1.06,
+   "life": 3.28,
+   "point": "orbit_anchor_west",
+   "shell": "time_mirror_shards",
+   "smooth": true,
+   "material": "SmoothPlastic",
+   "reflectance": 0.56,
+   "roughness": 0.26,
+   "glow": 0.02,
+   "iridescence": {
+    "strength": 0.68,
+    "shift": 3.0
+   },
+   "color": "void_obsidian",
+   "orbit": {
+    "radius": [
+     2.1,
+     2.45
+    ],
+    "height": [
+     0.45,
+     -0.65
+    ],
+    "turns": -1.1,
+    "phase": -5,
+    "tilt": -16,
+    "bank": -26,
+    "ease": "cubicInOut",
+    "keys": 30
+   },
+   "scale": [
+    [
+     0.0,
+     [
+      0.08,
+      0.08,
+      0.08
+     ],
+     "backOut"
+    ],
+    [
+     0.12,
+     [
+      0.44,
+      0.44,
+      0.44
+     ],
+     "settle"
+    ],
+    [
+     0.84,
+     [
+      0.4,
+      0.4,
+      0.4
+     ],
+     "expoIn"
+    ],
+    [
+     1.0,
+     [
+      0.04,
+      0.04,
+      0.04
+     ]
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.9,
+     "expoOut"
+    ],
+    [
+     0.1,
+     0.02,
+     "linear"
+    ],
+    [
+     0.86,
+     0.04,
+     "expoIn"
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ]
+  },
+  {
+   "name": "act3_parented_crystal_sat",
+   "kind": "mesh",
+   "beat": "act3_frozen_mirror_storm",
+   "at": 1.12,
+   "life": 3.16,
+   "parent": "rift_prism_anchor_a",
+   "localOffset": [
+    0.0,
+    0.72,
+    0.22
+   ],
+   "shell": "glitch_rift_shard",
+   "smooth": true,
+   "material": "SmoothPlastic",
+   "reflectance": 0.56,
+   "roughness": 0.26,
+   "glow": 0.04,
+   "iridescence": {
+    "strength": 0.68,
+    "shift": 3.4
+   },
+   "color": "amber_seam",
+   "rotate": [
+    [
+     0.0,
+     [
+      0,
+      0,
+      0
+     ],
+     "expoOut"
+    ],
+    [
+     0.5,
+     [
+      45,
+      180,
+      -35
+     ],
+     "cubicInOut"
+    ],
+    [
+     1.0,
+     [
+      90,
+      360,
+      0
+     ]
+    ]
+   ],
+   "scale": [
+    [
+     0.0,
+     [
+      0.08,
+      0.08,
+      0.08
+     ],
+     "backOut"
+    ],
+    [
+     0.14,
+     [
+      0.38,
+      0.48,
+      0.38
+     ],
+     "settle"
+    ],
+    [
+     0.84,
+     [
+      0.34,
+      0.42,
+      0.34
+     ],
+     "expoIn"
+    ],
+    [
+     1.0,
+     [
+      0.04,
+      0.04,
+      0.04
+     ]
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.9,
+     "expoOut"
+    ],
+    [
+     0.1,
+     0.0,
+     "linear"
+    ],
+    [
+     0.86,
+     0.0,
+     "expoIn"
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ]
+  },
+  {
+   "name": "act3_parented_rift_light",
+   "kind": "light",
+   "beat": "act3_frozen_mirror_storm",
+   "at": 1.04,
+   "life": 3.28,
+   "parent": "rift_prism_anchor_a",
+   "localOffset": [
+    0.0,
+    1.55,
+    0.0
+   ],
+   "color": [
+    [
+     0.0,
+     "burn_gold",
+     "expoOut"
+    ],
+    [
+     0.42,
+     "rift_violet",
+     "cubicInOut"
+    ],
+    [
+     0.78,
+     "silver_ice",
+     "expoIn"
+    ],
+    [
+     1.0,
+     "burn_gold"
+    ]
+   ],
+   "brightness": [
+    [
+     0.0,
+     0.16,
+     "expoOut"
+    ],
+    [
+     0.14,
+     0.76,
+     "settle"
+    ],
+    [
+     0.78,
+     0.64,
+     "expoIn"
+    ],
+    [
+     1.0,
+     0.0
+    ]
+   ],
+   "range": 10.0
+  },
+  {
+   "name": "act3_socket_refraction_beam_a",
+   "kind": "beam",
+   "beat": "act3_frozen_mirror_storm",
+   "at": 1.12,
+   "life": 3.1,
+   "from": "#rift_prism_anchor_a",
+   "to": "rift_center",
+   "curve": [
+    [
+     0.0,
+     [
+      0.2,
+      -0.2
+     ],
+     "expoOut"
+    ],
+    [
+     0.3,
+     [
+      2.6,
+      -2.4
+     ],
+     "cubicInOut"
+    ],
+    [
+     0.68,
+     [
+      -2.4,
+      2.6
+     ],
+     "backIn"
+    ],
+    [
+     1.0,
+     [
+      0.1,
+      -0.1
+     ]
+    ]
+   ],
+   "texture": "mirror_crack_voronoi",
+   "speed": 1.6,
+   "segments": 20,
+   "faceCamera": true,
+   "width": [
+    [
+     0.0,
+     0.08,
+     "expoOut"
+    ],
+    [
+     0.16,
+     0.58,
+     "settle"
+    ],
+    [
+     0.8,
+     0.44,
+     "expoIn"
+    ],
+    [
+     1.0,
+     0.05
+    ]
+   ],
+   "color": [
+    [
+     0.0,
+     "burn_gold",
+     "expoOut"
+    ],
+    [
+     0.4,
+     "silver_ice",
+     "cubicInOut"
+    ],
+    [
+     0.78,
+     "rift_violet",
+     "expoIn"
+    ],
+    [
+     1.0,
+     "burn_gold"
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.94,
+     "expoOut"
+    ],
+    [
+     0.12,
+     0.14,
+     "linear"
+    ],
+    [
+     0.82,
+     0.22,
+     "expoIn"
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ],
+   "lightEmission": 0.72
+  },
+  {
+   "name": "act3_socket_refraction_beam_b",
+   "kind": "beam",
+   "beat": "act3_frozen_mirror_storm",
+   "at": 1.24,
+   "life": 2.96,
+   "from": "#rift_prism_anchor_a",
+   "to": "#rift_prism_anchor_b",
+   "curve": [
+    [
+     0.0,
+     [
+      -0.3,
+      0.3
+     ],
+     "expoOut"
+    ],
+    [
+     0.36,
+     [
+      -3.0,
+      2.8
+     ],
+     "cubicInOut"
+    ],
+    [
+     0.72,
+     [
+      2.8,
+      -2.6
+     ],
+     "backIn"
+    ],
+    [
+     1.0,
+     [
+      0.0,
+      0.0
+     ]
+    ]
+   ],
+   "texture": "mirror_crack_voronoi",
+   "speed": 1.8,
+   "segments": 20,
+   "faceCamera": true,
+   "width": [
+    [
+     0.0,
+     0.06,
+     "expoOut"
+    ],
+    [
+     0.18,
+     0.5,
+     "settle"
+    ],
+    [
+     0.8,
+     0.38,
+     "expoIn"
+    ],
+    [
+     1.0,
+     0.05
+    ]
+   ],
+   "color": [
+    [
+     0.0,
+     "silver_ice",
+     "expoOut"
+    ],
+    [
+     0.45,
+     "rift_violet",
+     "cubicInOut"
+    ],
+    [
+     0.82,
+     "burn_gold",
+     "expoIn"
+    ],
+    [
+     1.0,
+     "silver_ice"
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.94,
+     "expoOut"
+    ],
+    [
+     0.14,
+     0.16,
+     "linear"
+    ],
+    [
+     0.82,
+     0.24,
+     "expoIn"
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ],
+   "lightEmission": 0.7
+  },
+  {
+   "name": "act3_mirror_shard_swarm_3d",
+   "kind": "swarm",
+   "beat": "act2_dimensional_rupture",
+   "at": 0.98,
+   "life": 3.46,
+   "spawn": 0.32,
+   "count": 40,
+   "shell": "time_mirror_shards",
+   "material": "SmoothPlastic",
+   "texture": "stained_shatter_glass",
+   "surface": 1,
+   "reflectance": 0.56,
+   "roughness": 0.24,
+   "tumble": [
+    2.8,
+    6.4
+   ],
+   "point": "rift_center",
+   "radius": 1.5,
+   "speed": [
+    3.6,
+    7.6
+   ],
+   "lifetime": [
+    2.78,
+    3.1
+   ],
+   "drag": 0.65,
+   "gravity": 7.2,
+   "size": [
+    [
+     0.0,
+     0.18,
+     "backOut"
+    ],
+    [
+     0.14,
+     0.88,
+     "settle"
+    ],
+    [
+     0.78,
+     0.8,
+     "expoIn"
+    ],
+    [
+     1.0,
+     0.1
+    ]
+   ],
+   "color": [
+    [
+     0.0,
+     "obsidian_mirror",
+     "expoOut"
+    ],
+    [
+     0.34,
+     "obsidian_shard",
+     "cubicInOut"
+    ],
+    [
+     0.68,
+     "deep_amethyst",
+     "backIn"
+    ],
+    [
+     1.0,
+     "void_obsidian"
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.82,
+     "expoOut"
+    ],
+    [
+     0.1,
+     0.02,
+     "linear"
+    ],
+    [
+     0.84,
+     0.08,
+     "expoIn"
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ],
+   "floor": {
+    "y": 0.08,
+    "bounce": 0.52,
+    "onBounce": {
+     "count": 3,
+     "min": 1.2,
+     "max": 28,
+     "life": 0.32,
+     "speed": [
+      2.2,
+      5.4
+     ],
+     "spread": 48,
+     "size": 0.16,
+     "gravity": 16,
+     "color": [
+      186,
+      152,
+      238
+     ]
+    }
+   },
+   "field": {
+    "elements": [
+     {
+      "kind": "vortex",
+      "at": [
+       0.0,
+       2.75,
+       0.0
+      ],
+      "axis": [
+       0.0,
+       1.0,
+       0.0
+      ],
+      "radius": 4.2,
+      "speed": 13.0,
+      "pull": 6.8,
+      "lift": 1.8
+     }
+    ],
+    "follow": 5.2,
+    "gain": [
+     [
+      0.0,
+      0.22,
+      "expoOut"
+     ],
+     [
+      0.24,
+      1.35,
+      "settle"
+     ],
+     [
+      0.66,
+      1.65,
+      "backIn"
+     ],
+     [
+      0.88,
+      3.5,
+      "expoIn"
+     ],
+     [
+      1.0,
+      0.2
+     ]
+    ]
+   }
+  },
+  {
+   "name": "act3_vortex_prism_dust",
+   "kind": "sprite",
+   "beat": "act3_frozen_mirror_storm",
+   "at": 1.08,
+   "for": 2.28,
+   "rate": 28,
+   "parent": "rift_prism_anchor_b",
+   "localOffset": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "orientation": "FacingCamera",
+   "texture": "aurora_star_dust",
+   "shape": {
+    "type": "Cylinder",
+    "size": [
+     1.6,
+     0.9,
+     1.6
+    ],
+    "style": "Volume"
+   },
+   "lifetime": [
+    0.72,
+    1.12
+   ],
+   "speed": [
+    0.9,
+    2.1
+   ],
+   "direction": "Top",
+   "drag": 1.0,
+   "spread": 42,
+   "size": [
+    [
+     0.0,
+     0.18,
+     "expoOut"
+    ],
+    [
+     0.35,
+     0.78,
+     "settle"
+    ],
+    [
+     0.8,
+     0.44,
+     "quadIn"
+    ],
+    [
+     1.0,
+     0.05
+    ]
+   ],
+   "color": [
+    [
+     0.0,
+     "silver_ice",
+     "expoOut"
+    ],
+    [
+     0.42,
+     "rift_violet",
+     "cubicInOut"
+    ],
+    [
+     0.78,
+     "burn_gold",
+     "quadIn"
+    ],
+    [
+     1.0,
+     "void_obsidian"
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.62,
+     "expoOut"
+    ],
+    [
+     0.18,
+     0.14,
+     "linear"
+    ],
+    [
+     0.8,
+     0.36,
+     "quadIn"
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ],
+   "lightEmission": 0.62,
+   "brightness": 1.1,
+   "rotation": [
+    -35,
+    35
+   ],
+   "rotSpeed": [
+    -42,
+    42
+   ],
+   "field": {
+    "elements": [
+     {
+      "kind": "vortex",
+      "at": [
+       0.0,
+       2.75,
+       0.0
+      ],
+      "axis": [
+       0.0,
+       1.0,
+       0.0
+      ],
+      "radius": 4.0,
+      "speed": 10.0,
+      "pull": 4.8,
+      "lift": 0.9
+     }
+    ],
+    "gain": 1.25
+   },
+   "curl": {
+    "strength": 2.4,
+    "scale": 1.6
+   }
+  }
+ ]
+}
