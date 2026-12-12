@@ -207,9 +207,104 @@ DEFAULT_EREBUS9_CONFIG: dict[str, Any] = {
 }
 
 
+DEFAULT_SOLSTICE_CONFIG: dict[str, Any] = {
+    "biome_profile": "gothic_cliff_valley",
+    "seed": 4507,
+    "basin": {
+        "radius": 48.0,              # lush stepped valley floor radius
+        "cliff_outer_radius": 108.0, # dramatic mossy limestone cliff escarpments (N/E/W)
+        "basin_base_z": 1.15,        # gently undulating mossy stone valley floor
+        "basin_amp": 1.35,
+        "cliff_height": 26.0,        # mossy limestone cliff rise wrapping N/E/W
+        "mountain_inner_r": 116.0,   # Ring-3 sunlit misty distant mountain ridges
+        "mountain_outer_r": 330.0,
+        "mountain_peak_z": 74.0,
+        "sun_vista_azimuth_deg": 212.0,   # SSW golden-hour sunlit valley opening
+        "sun_vista_width_deg": 48.0,
+        "sun_vista_depth": 0.62,
+    },
+    "grid": {
+        "half_extent": 112.0,
+        "cells": 168,                # 168x168 -> 4 seamless chunks of 14,112 tris each (<= 18,500)
+        "max_chunk_tris": 18000,
+    },
+    "pads": [],
+    # Multi-elevation flat stepped terraces (every terrace guaranteed dead-flat |err| < 1e-4)
+    "terraces": [
+        {
+            "name": "conservatory_terrace",
+            "cx": 0.0,
+            "cy": 26.5,
+            "rx": 20.0,
+            "ry": 16.5,
+            "z": 5.8,
+            "blend": 6.5,
+            "shape": "box",
+        },
+        {
+            "name": "sunken_cloister",
+            "cx": -16.0,
+            "cy": -20.5,
+            "rx": 16.0,
+            "ry": 8.0,
+            "z": 1.0,
+            "blend": 5.5,
+            "shape": "box",
+        },
+        {
+            "name": "courtyard_overlook",
+            "cx": 4.0,
+            "cy": -33.5,
+            "rx": 14.0,
+            "ry": 5.5,
+            "z": 1.0,
+            "blend": 5.5,
+            "shape": "box",
+        },
+    ],
+    # Walkable graded stone pathways connecting sunken cloister (Z=1.0) <-> upper conservatory terrace (Z=5.8)
+    "paths": [
+        {"name": "cloister_to_conservatory_center", "p0": [-4.0, -12.5], "p1": [0.0, 10.0], "width": 7.6, "z0": 1.0, "z1": 5.8},
+        {"name": "cloister_to_conservatory_west", "p0": [-14.0, -12.5], "p1": [-11.0, 10.0], "width": 6.6, "z0": 1.0, "z1": 5.8},
+        {"name": "cloister_to_pool_rim", "p0": [-14.0, -20.5], "p1": [1.5, -20.5], "width": 5.6, "z0": 1.0, "z1": 1.0},
+        {"name": "cloister_to_overlook", "p0": [-14.0, -26.5], "p1": [4.0, -33.5], "width": 5.6, "z0": 1.0, "z1": 1.0},
+    ],
+    # Sunken shimmering reflecting pool carved beneath the multi-arch stone aqueduct waterfall
+    "waterfall_pool": {
+        "enabled": True,
+        "cx": 18.0,
+        "cy": -15.0,
+        "rx": 12.5,
+        "ry": 10.5,
+        "water_z": 0.0,
+        "bed_z": -2.4,
+        "blend": 4.2,
+        "shape": "ellipse",
+    },
+    # Reference aqueduct & waterfall coordinates for arch_molded.build_stone_aqueduct + build_cascading_waterfall
+    "aqueduct": {
+        "p0": [54.0, -14.0],
+        "p1": [28.0, -14.0],
+        "deck_z": 11.2,
+        "pier_bottom_z": -3.2,
+        "waterfall_top": [28.0, -14.0, 11.0],
+        "waterfall_bottom": [23.8, -14.0, 0.0],
+        "waterfall_width": 3.8,
+    },
+    "rift": {"enabled": False, "points": []},
+    "grotto": {"enabled": False},
+    "outcrops": {"enabled": False},
+}
+
+
 def default_erebus9_config() -> dict[str, Any]:
     """Return a fresh deep copy of the canonical Erebus-9 terrain & sky configuration."""
     return copy.deepcopy(DEFAULT_EREBUS9_CONFIG)
+
+
+def default_solstice_config() -> dict[str, Any]:
+    """Return a fresh deep copy of the canonical Solstice Conservatory & Sunken Cloister terrain config."""
+    return copy.deepcopy(DEFAULT_SOLSTICE_CONFIG)
 
 
 def _deep_merge(base: dict[str, Any], override: dict[str, Any]) -> dict[str, Any]:
@@ -223,10 +318,20 @@ def _deep_merge(base: dict[str, Any], override: dict[str, Any]) -> dict[str, Any
 
 
 def merge_terrain_config(config: dict[str, Any] | None = None) -> dict[str, Any]:
-    """Merge an optional partial user/scene config onto `DEFAULT_EREBUS9_CONFIG`."""
+    """Merge an optional partial user/scene config onto the matching biome default config."""
+    if config is not None and config.get("_merged"):
+        return config
     if not config:
-        return default_erebus9_config()
-    return _deep_merge(DEFAULT_EREBUS9_CONFIG, config)
+        out = default_erebus9_config()
+        out["_merged"] = True
+        return out
+    profile = str(config.get("biome_profile") or "").strip().lower()
+    if profile == "gothic_cliff_valley":
+        out = _deep_merge(DEFAULT_SOLSTICE_CONFIG, config)
+    else:
+        out = _deep_merge(DEFAULT_EREBUS9_CONFIG, config)
+    out["_merged"] = True
+    return out
 
 
 # ---------------------------------------------------------------------------
@@ -497,6 +602,111 @@ def _base_volcanic_height(x: float, y: float, cfg: dict[str, Any]) -> float:
     return h_floor + h_cliff + h_mount
 
 
+def _base_gothic_valley_height(x: float, y: float, cfg: dict[str, Any]) -> float:
+    """Lush stepped stone cliffside valley framed by mossy limestone escarpments (N/E/W) & Ring-3 misty peaks."""
+    seed = int(cfg.get("seed", 4507))
+    basin = cfg.get("basin") or {}
+    r_basin = float(basin.get("radius", 48.0))
+    r_cliff_out = float(basin.get("cliff_outer_radius", 108.0))
+    basin_base_z = float(basin.get("basin_base_z", 1.15))
+    basin_amp = float(basin.get("basin_amp", 1.35))
+    cliff_h = float(basin.get("cliff_height", 26.0))
+    m_in = float(basin.get("mountain_inner_r", 116.0))
+    m_out = float(basin.get("mountain_outer_r", 330.0))
+    m_peak = float(basin.get("mountain_peak_z", 74.0))
+    vista_az = float(basin.get("sun_vista_azimuth_deg", 212.0))
+    vista_w = float(basin.get("sun_vista_width_deg", 48.0))
+    vista_d = float(basin.get("sun_vista_depth", 0.62))
+
+    r = math.hypot(x, y)
+    az_deg = math.degrees(math.atan2(x, y)) % 360.0
+
+    # 1. Lush rolling valley floor sloping gently upward toward the North Cathedral bench
+    n_broad = _fbm2(x * 0.020, y * 0.020, seed + 19, octaves=4)
+    n_med = _fbm2(x * 0.058, y * 0.058, seed + 61, octaves=3)
+    north_bench = _smootherstep(-14.0, 26.0, y) * 3.8
+    h_floor = basin_base_z + north_bench + basin_amp * (0.55 * n_broad + 0.25 * n_med)
+    h_floor = max(0.25, h_floor)
+
+    # 2. Dramatic mossy limestone cliff escarpments wrapping North, East & West (open sunlit SSW valley)
+    cliff_t = _smootherstep(r_basin, r_cliff_out, r)
+    if cliff_t > 0.0:
+        ridge_c = _ridged_fbm2(x * 0.024, y * 0.024, seed + 149, octaves=4)
+        broad_c = _fbm2(x * 0.016, y * 0.016, seed + 193, octaves=3) * 0.5 + 0.5
+        az_v = _angular_diff_deg(az_deg, vista_az)
+        vista_mask = 1.0 - vista_d * (1.0 - _smootherstep(10.0, vista_w, az_v))
+        # Subtle East cliff buttress boost around X > 40, Y ~ -14 so the stone aqueduct anchors cleanly into rock!
+        east_abut = 0.28 * math.exp(-((az_deg - 108.0) / 24.0) ** 2)
+        raw_cliff = cliff_h * cliff_t * (0.38 + 0.45 * broad_c + 0.55 * ridge_c + east_abut) * vista_mask
+        # Stepped horizontal limestone rock strata benches
+        strata = (-1.15 * math.sin(raw_cliff * 0.55) - 0.35 * math.sin(raw_cliff * 1.25)) * cliff_t
+        h_cliff = max(0.0, raw_cliff + strata)
+    else:
+        h_cliff = 0.0
+
+    # 3. Ring-3 distant sunlit misty mountain ridges closing 360 degrees of horizon
+    m_rise = _smootherstep(m_in - 18.0, m_in + 74.0, r)
+    m_fall = 1.0 - 0.25 * _smoothstep(m_out - 38.0, m_out + 45.0, r)
+    if m_rise > 0.0:
+        wx = x + 32.0 * _fbm2(x * 0.008, y * 0.008, seed + 311, octaves=3)
+        wy = y + 32.0 * _fbm2(x * 0.008 + 14.1, y * 0.008 - 9.7, seed + 367, octaves=3)
+        m_broad = _fbm2(wx * 0.009, wy * 0.014, seed + 421, octaves=4) * 0.5 + 0.5
+        m_ridge = _ridged_fbm2(wx * 0.013, wy * 0.013, seed + 491, octaves=4)
+        m_crag = _ridged_fbm2(x * 0.030 + 6.3, y * 0.030 - 3.7, seed + 619, octaves=3)
+        az_v = _angular_diff_deg(az_deg, vista_az)
+        # Keep distant misty mountain rim present even across the SSW golden-hour pass (zero empty void!)
+        vista_m = 1.0 - 0.42 * (1.0 - _smootherstep(12.0, vista_w * 1.15, az_v))
+        raw_m = m_peak * m_rise * m_fall * (0.26 + 0.46 * m_broad + 0.36 * m_ridge + 0.14 * m_crag) * vista_m
+        strata_m = (-1.35 * math.sin(raw_m * 0.50)) * m_rise
+        h_mount = max(0.0, raw_m + strata_m)
+    else:
+        h_mount = 0.0
+
+    return h_floor + h_cliff + h_mount
+
+
+def sample_pool_info(x: float, y: float, config: dict[str, Any] | None = None) -> dict[str, Any]:
+    """Query distance, carving mask (`0..1`), and water status for `config["waterfall_pool"]` at `(x, y)`."""
+    cfg = merge_terrain_config(config)
+    pool = cfg.get("waterfall_pool") or {}
+    if not isinstance(pool, dict) or not pool.get("enabled", False):
+        return {
+            "enabled": False,
+            "dist_out": 1e9,
+            "mask": 0.0,
+            "in_water": False,
+            "water_z": 0.0,
+            "bed_z": -2.4,
+        }
+    cx = float(pool.get("cx", 18.0))
+    cy = float(pool.get("cy", -15.0))
+    rx = max(0.5, float(pool.get("rx", 12.5)))
+    ry = max(0.5, float(pool.get("ry", 10.5)))
+    water_z = float(pool.get("water_z", 0.0))
+    bed_z = float(pool.get("bed_z", -2.4))
+    blend = max(0.5, float(pool.get("blend", 4.2)))
+    shape = str(pool.get("shape", "ellipse")).strip().lower()
+    pool_pad = {"cx": cx, "cy": cy, "rx": rx, "ry": ry, "shape": shape}
+    d_out = _pad_distance_outside(x, y, pool_pad)
+    # 1.0 inside deep basin, smoothly ramping up to 0.0 across `blend` shoreline studs
+    mask = 1.0 - _smootherstep(0.0, blend, d_out)
+    in_water = d_out <= (blend * 0.45)
+    return {
+        "enabled": True,
+        "dist_out": d_out,
+        "mask": mask,
+        "in_water": in_water,
+        "water_z": water_z,
+        "bed_z": bed_z,
+        "cx": cx,
+        "cy": cy,
+        "rx": rx,
+        "ry": ry,
+        "blend": blend,
+        "shape": shape,
+    }
+
+
 def sample_rift_info(x: float, y: float, config: dict[str, Any] | None = None) -> dict[str, Any]:
     """Query distance, carving mask (`0..1`), and lava status for the geothermal magma rift at `(x, y)`."""
     cfg = merge_terrain_config(config)
@@ -548,17 +758,23 @@ def sample_rift_info(x: float, y: float, config: dict[str, Any] | None = None) -
 
 
 def sample_height(x: float, y: float, config: dict[str, Any] | None = None) -> float:
-    """Deterministic volcanic terrain elevation `Z` (studs) at world `(x, y)`.
+    """Deterministic terrain elevation `Z` (studs) at world `(x, y)`.
 
-    Guarantees:
-      - Every pad in `config["pads"]` is dead-flat at exact `pad["z"]` across its entire footprint
-        (`|sample_height(x, y, config) - pad["z"]| < 1e-6`, zero floating corners).
+    Supports both volcanic exoplanet (`dark_exoplanet`) and sunlit cliffside valley (`gothic_cliff_valley`)
+    biome profiles. Guarantees:
+      - Every flat plateau in `config["pads"]` and `config["terraces"]` is dead-flat at exact `z` across its
+        entire footprint (`|sample_height(x, y, config) - z| < 1e-6`, zero floating corners).
       - Pathways in `config["paths"]` smoothly grade walkable R6/R15 trails (`slope <= 18 deg`).
-      - Geothermal magma rift in `config["rift"]` carves smoothly down to `floor_z` (`~ -6.5`).
+      - Geothermal magma rift (`config["rift"]`) and sunken reflecting pool (`config["waterfall_pool"]`)
+        carve cleanly down to their bed elevations outside flat terrace cores.
     """
     cfg = merge_terrain_config(config)
     seed = int(cfg.get("seed", 9042))
-    h = _base_volcanic_height(x, y, cfg)
+    profile = str(cfg.get("biome_profile") or "").strip().lower()
+    if profile == "gothic_cliff_valley":
+        h = _base_gothic_valley_height(x, y, cfg)
+    else:
+        h = _base_volcanic_height(x, y, cfg)
 
     # 1. Walkable carved pathways (smooth multi-path weighted blend)
     paths = cfg.get("paths") or []
@@ -587,15 +803,15 @@ def sample_height(x: float, y: float, config: dict[str, Any] | None = None) -> f
             z_path = z_sum / w_sum
             h = h * (1.0 - w_max) + z_path * w_max
 
-    # 2. Smooth flat leveled building pads (exact flat inside footprint, smoothstep skirt outside)
-    pads = cfg.get("pads") or []
+    # 2. Smooth flat leveled building pads & stepped plateau terraces (exact flat inside footprint!)
+    plateaus = list(cfg.get("pads") or []) + list(cfg.get("terraces") or [])
     pad_core_lock = 0.0
-    if pads:
+    if plateaus:
         pw_sum = 0.0
         pz_sum = 0.0
         pw_max = 0.0
         exact_pad_z: float | None = None
-        for pad in pads:
+        for pad in plateaus:
             d_out = _pad_distance_outside(x, y, pad)
             pz = float(pad["z"])
             blend = max(0.25, float(pad.get("blend", 6.0)))
@@ -617,7 +833,10 @@ def sample_height(x: float, y: float, config: dict[str, Any] | None = None) -> f
         if exact_pad_z is not None:
             h = exact_pad_z
         elif pw_sum > 1e-6:
-            h = h * (1.0 - pw_max) + (pz_sum / pw_sum) * pw_max
+            # Outside flat terrace cores, let graded walkable paths keep their smooth ramp without shoulder kinks
+            pw_eff = pw_max * (1.0 - (w_max if paths else 0.0))
+            if pw_eff > 1e-6:
+                h = h * (1.0 - pw_eff) + (pz_sum / pw_sum) * pw_eff
 
     # 3. Recessed glowing geothermal magma rift canyon (carved outside flat pad cores)
     rift = cfg.get("rift") or {}
@@ -631,7 +850,78 @@ def sample_height(x: float, y: float, config: dict[str, Any] | None = None) -> f
             target_z = floor_z + bed_var * rmask
             h = h * (1.0 - rmask) + target_z * rmask
 
+    # 4. Sunken reflecting pool basin beneath stone aqueduct waterfall (carved outside flat terrace cores)
+    pool = cfg.get("waterfall_pool") or {}
+    if isinstance(pool, dict) and pool.get("enabled", False) and pad_core_lock < 1.0:
+        pinfo = sample_pool_info(x, y, cfg)
+        pmask = float(pinfo["mask"]) * (1.0 - pad_core_lock)
+        if pmask > 1e-6:
+            bed_z = float(pinfo["bed_z"])
+            # Subtle natural river-pebble basin undulation at pool floor
+            bed_var = 0.14 * _fbm2(x * 0.18, y * 0.18, seed + 1103, octaves=2)
+            target_z = bed_z + bed_var * pmask
+            h = h * (1.0 - pmask) + target_z * pmask
+
     return float(h)
+
+
+def sample_splat_channels(
+    x: float,
+    y: float,
+    config: dict[str, Any] | None = None,
+    *,
+    z_override: float | None = None,
+    nz_override: float | None = None,
+) -> tuple[float, float, float]:
+    """Return `(splat_moisture, splat_slope, splat_elevation)` in `[0.0, 1.0]` for 4-layer height-blended shaders.
+
+    - `splat_moisture`: `0.85..1.0` near waterfall pool/streams, `0.35..0.72` in lush mossy valley pockets,
+      `0.0` on dry upper ridges.
+    - `splat_slope`: `1.0 - normal.z` (`0.0` flat -> `1.0` vertical cliff).
+    - `splat_elevation`: normalized elevation `[0.0, 1.0]` from valley basin floor to high peaks.
+    """
+    cfg = merge_terrain_config(config)
+    seed = int(cfg.get("seed", 4507))
+    z = float(z_override) if z_override is not None else sample_height(x, y, cfg)
+    if nz_override is not None:
+        nz = _clamp(float(nz_override), 0.0, 1.0)
+    else:
+        _, _, nz = sample_normal(x, y, cfg)
+    slope = _clamp(1.0 - nz, 0.0, 1.0)
+
+    basin = cfg.get("basin") or {}
+    z_max = max(24.0, float(basin.get("cliff_height", 26.0)) + float(basin.get("mountain_peak_z", 74.0)) * 0.65)
+    elev = _clamp((z + 2.5) / (z_max + 2.5), 0.0, 1.0)
+
+    # Organic valley moss pockets (highest in shaded/low gentle terrain, fading to 0.0 on dry high ridges)
+    n_moss = _fbm2(x * 0.045, y * 0.045, seed + 1709, octaves=3) * 0.5 + 0.5
+    valley_fade = 1.0 - _smoothstep(4.5, 22.0, z)
+    dry_ridge_cut = 1.0 - _smoothstep(16.0, 34.0, z)
+    flat_boost = _smoothstep(0.45, 0.88, nz)
+    moisture = (0.34 + 0.38 * n_moss) * valley_fade * (0.45 + 0.55 * flat_boost)
+    moisture *= dry_ridge_cut
+
+    # High moisture (0.85..1.0) inside and along the sunken waterfall pool / stream shore!
+    pinfo = sample_pool_info(x, y, cfg)
+    if pinfo["enabled"]:
+        d_pool = float(pinfo["dist_out"])
+        shore_w = 1.0 - _smootherstep(0.0, 6.8, d_pool)
+        pool_moist = 0.85 + 0.15 * (1.0 - _smoothstep(0.0, 2.5, d_pool))
+        if shore_w > 1e-4:
+            moisture = max(moisture, pool_moist * shore_w + moisture * (1.0 - shore_w))
+        if pinfo["in_water"] or d_pool <= 1.2:
+            moisture = max(moisture, 0.92)
+
+    # Also boost moisture along the waterfall spray drop zone if aqueduct/waterfall configured
+    aq = cfg.get("aqueduct") or {}
+    wf_bot = aq.get("waterfall_bottom")
+    if isinstance(wf_bot, (list, tuple)) and len(wf_bot) >= 2:
+        d_wf = math.hypot(x - float(wf_bot[0]), y - float(wf_bot[1]))
+        if d_wf < 11.0:
+            spray = 1.0 - _smootherstep(2.0, 11.0, d_wf)
+            moisture = max(moisture, 0.88 * spray)
+
+    return (_clamp(moisture, 0.0, 1.0), slope, elev)
 
 
 def sample_normal(
@@ -666,10 +956,10 @@ def sample_slope_deg(
 
 
 def get_pad_by_name(name: str, config: dict[str, Any] | None = None) -> dict[str, Any] | None:
-    """Lookup a building pad dict by its `name` field."""
+    """Lookup a building pad or terrace dict by its `name` field."""
     cfg = merge_terrain_config(config)
     target = str(name or "").strip().lower()
-    for pad in cfg.get("pads") or []:
+    for pad in list(cfg.get("pads") or []) + list(cfg.get("terraces") or []):
         if str(pad.get("name") or "").strip().lower() == target:
             return copy.deepcopy(pad)
     return None
@@ -681,10 +971,10 @@ def is_point_on_pad(
     config: dict[str, Any] | None = None,
     margin: float = 0.0,
 ) -> str | None:
-    """Return the pad name if `(x, y)` lies within `margin` studs of any pad, else `None`."""
+    """Return the pad/terrace name if `(x, y)` lies within `margin` studs of any pad or terrace, else `None`."""
     cfg = merge_terrain_config(config)
     m = max(0.0, float(margin))
-    for i, pad in enumerate(cfg.get("pads") or []):
+    for i, pad in enumerate(list(cfg.get("pads") or []) + list(cfg.get("terraces") or [])):
         if _pad_distance_outside(x, y, pad) <= m:
             return str(pad.get("name") or f"pad_{i}")
     return None
@@ -880,6 +1170,184 @@ def _ensure_fallback_magma_mat(name: str = "V4_MagmaFissure_Fallback"):
     return mat
 
 
+def _write_terrain_splat_attributes(mesh, cfg: dict[str, Any]) -> None:
+    """Write float vertex attributes `splat_moisture`, `splat_slope`, and `splat_elevation` (POINT domain)."""
+    n_verts = len(mesh.vertices)
+    if n_verts == 0:
+        return
+    mcfg = merge_terrain_config(cfg)
+    moist = [0.0] * n_verts
+    slope = [0.0] * n_verts
+    elev = [0.0] * n_verts
+    for i, v in enumerate(mesh.vertices):
+        m, s, e = sample_splat_channels(v.co.x, v.co.y, mcfg, z_override=v.co.z, nz_override=v.normal.z)
+        moist[i] = m
+        slope[i] = s
+        elev[i] = e
+    for attr_name, values in (
+        ("splat_moisture", moist),
+        ("splat_slope", slope),
+        ("splat_elevation", elev),
+    ):
+        attr = mesh.attributes.get(attr_name)
+        if attr is None:
+            attr = mesh.attributes.new(name=attr_name, type="FLOAT", domain="POINT")
+        attr.data.foreach_set("value", values)
+
+
+def _ensure_fallback_pool_water_mat(name: str = "V4_AqueductPoolWater_Fallback"):
+    """Emerald-teal reflecting pool water fallback shader if `mats` omits `aqueduct_pool_water`."""
+    import bpy
+
+    existing = bpy.data.materials.get(name)
+    if existing is not None:
+        return existing
+
+    mat = bpy.data.materials.new(name=name)
+    mat.use_nodes = True
+    nt = mat.node_tree
+    nt.nodes.clear()
+
+    out = nt.nodes.new("ShaderNodeOutputMaterial")
+    bsdf = nt.nodes.new("ShaderNodeBsdfPrincipled")
+    nt.links.new(bsdf.outputs["BSDF"], out.inputs["Surface"])
+
+    bsdf.inputs["Base Color"].default_value = (0.04, 0.19, 0.18, 1.0)
+    bsdf.inputs["Roughness"].default_value = 0.045
+    if "IOR" in bsdf.inputs:
+        bsdf.inputs["IOR"].default_value = 1.333
+    if "Transmission Weight" in bsdf.inputs:
+        bsdf.inputs["Transmission Weight"].default_value = 0.78
+    if "Coat Weight" in bsdf.inputs:
+        bsdf.inputs["Coat Weight"].default_value = 0.85
+    if "Coat Roughness" in bsdf.inputs:
+        bsdf.inputs["Coat Roughness"].default_value = 0.02
+
+    tc = nt.nodes.new("ShaderNodeTexCoord")
+    n_rip = nt.nodes.new("ShaderNodeTexNoise")
+    n_rip.inputs["Scale"].default_value = 0.85
+    n_rip.inputs["Detail"].default_value = 6.0
+    n_rip.inputs["Roughness"].default_value = 0.45
+    nt.links.new(tc.outputs["Object"], n_rip.inputs["Vector"])
+
+    bump = nt.nodes.new("ShaderNodeBump")
+    bump.inputs["Strength"].default_value = 0.12
+    bump.inputs["Distance"].default_value = 0.06
+    nt.links.new(n_rip.outputs["Fac"], bump.inputs["Height"])
+    nt.links.new(bump.outputs["Normal"], bsdf.inputs["Normal"])
+    if "Coat Normal" in bsdf.inputs:
+        nt.links.new(bump.outputs["Normal"], bsdf.inputs["Coat Normal"])
+    return mat
+
+
+def _ensure_fallback_waterfall_mat(name: str = "V4_WaterfallFoam_Fallback"):
+    """Translucent streaky rushing white-aqua waterfall curtain fallback shader."""
+    import bpy
+
+    existing = bpy.data.materials.get(name)
+    if existing is not None:
+        return existing
+
+    mat = bpy.data.materials.new(name=name)
+    mat.use_nodes = True
+    nt = mat.node_tree
+    nt.nodes.clear()
+
+    out = nt.nodes.new("ShaderNodeOutputMaterial")
+    bsdf = nt.nodes.new("ShaderNodeBsdfPrincipled")
+    nt.links.new(bsdf.outputs["BSDF"], out.inputs["Surface"])
+
+    tc = nt.nodes.new("ShaderNodeTexCoord")
+    mp = nt.nodes.new("ShaderNodeMapping")
+    mp.inputs["Scale"].default_value = (14.0, 2.2, 1.0)
+    nt.links.new(tc.outputs["UV"], mp.inputs["Vector"])
+
+    n_streak = nt.nodes.new("ShaderNodeTexNoise")
+    n_streak.inputs["Scale"].default_value = 1.6
+    n_streak.inputs["Detail"].default_value = 7.0
+    n_streak.inputs["Roughness"].default_value = 0.58
+    nt.links.new(mp.outputs["Vector"], n_streak.inputs["Vector"])
+
+    cr_col = nt.nodes.new("ShaderNodeValToRGB")
+    cr_col.color_ramp.elements[0].position = 0.25
+    cr_col.color_ramp.elements[0].color = (0.38, 0.72, 0.76, 1.0)
+    cr_col.color_ramp.elements[1].position = 0.72
+    cr_col.color_ramp.elements[1].color = (0.94, 0.98, 0.99, 1.0)
+    nt.links.new(n_streak.outputs["Fac"], cr_col.inputs["Fac"])
+    nt.links.new(cr_col.outputs["Color"], bsdf.inputs["Base Color"])
+
+    mr_a = nt.nodes.new("ShaderNodeMapRange")
+    mr_a.clamp = True
+    mr_a.inputs["From Min"].default_value = 0.20
+    mr_a.inputs["From Max"].default_value = 0.78
+    mr_a.inputs["To Min"].default_value = 0.36
+    mr_a.inputs["To Max"].default_value = 0.92
+    nt.links.new(n_streak.outputs["Fac"], mr_a.inputs["Value"])
+    if "Alpha" in bsdf.inputs:
+        nt.links.new(mr_a.outputs["Result"], bsdf.inputs["Alpha"])
+
+    bsdf.inputs["Roughness"].default_value = 0.14
+    if "Transmission Weight" in bsdf.inputs:
+        bsdf.inputs["Transmission Weight"].default_value = 0.55
+    if "Emission Color" in bsdf.inputs:
+        nt.links.new(cr_col.outputs["Color"], bsdf.inputs["Emission Color"])
+    if "Emission Strength" in bsdf.inputs:
+        bsdf.inputs["Emission Strength"].default_value = 0.18
+    return mat
+
+
+def _ensure_fallback_valley_mat(name: str = "V4_GothicValleyTerrain_Fallback"):
+    """Procedural 4-layer height-blended mossy cliff valley fallback reading `splat_moisture`/`splat_slope`."""
+    import bpy
+
+    existing = bpy.data.materials.get(name)
+    if existing is not None:
+        return existing
+
+    mat = bpy.data.materials.new(name=name)
+    mat.use_nodes = True
+    nt = mat.node_tree
+    nt.nodes.clear()
+
+    out = nt.nodes.new("ShaderNodeOutputMaterial")
+    bsdf = nt.nodes.new("ShaderNodeBsdfPrincipled")
+    nt.links.new(bsdf.outputs["BSDF"], out.inputs["Surface"])
+
+    a_moist = nt.nodes.new("ShaderNodeAttribute")
+    a_moist.attribute_name = "splat_moisture"
+    a_slope = nt.nodes.new("ShaderNodeAttribute")
+    a_slope.attribute_name = "splat_slope"
+
+    mix_moss = nt.nodes.new("ShaderNodeMix")
+    mix_moss.data_type = "RGBA"
+    nt.links.new(a_moist.outputs["Fac"], mix_moss.inputs[0])
+    mix_moss.inputs[6].default_value = (0.14, 0.20, 0.11, 1.0)
+    mix_moss.inputs[7].default_value = (0.07, 0.11, 0.08, 1.0)
+
+    mr_sl = nt.nodes.new("ShaderNodeMapRange")
+    mr_sl.clamp = True
+    mr_sl.inputs["From Min"].default_value = 0.18
+    mr_sl.inputs["From Max"].default_value = 0.45
+    nt.links.new(a_slope.outputs["Fac"], mr_sl.inputs["Value"])
+
+    mix_rock = nt.nodes.new("ShaderNodeMix")
+    mix_rock.data_type = "RGBA"
+    nt.links.new(mr_sl.outputs["Result"], mix_rock.inputs[0])
+    nt.links.new(mix_moss.outputs[2], mix_rock.inputs[6])
+    mix_rock.inputs[7].default_value = (0.26, 0.25, 0.23, 1.0)
+    nt.links.new(mix_rock.outputs[2], bsdf.inputs["Base Color"])
+
+    mr_r = nt.nodes.new("ShaderNodeMapRange")
+    mr_r.clamp = True
+    mr_r.inputs["From Min"].default_value = 0.0
+    mr_r.inputs["From Max"].default_value = 1.0
+    mr_r.inputs["To Min"].default_value = 0.72
+    mr_r.inputs["To Max"].default_value = 0.22
+    nt.links.new(a_moist.outputs["Fac"], mr_r.inputs["Value"])
+    nt.links.new(mr_r.outputs["Result"], bsdf.inputs["Roughness"])
+    return mat
+
+
 def _resolve_mat(mats: dict[str, Any] | None, key: str, fallback_fn: Callable[[], Any]):
     if isinstance(mats, dict) and mats.get(key) is not None:
         return mats[key]
@@ -967,6 +1435,7 @@ def _build_terrain_chunks(
             bm.to_mesh(mesh)
             bm.free()
             _set_smooth_shading(mesh)
+            _write_terrain_splat_attributes(mesh, cfg)
 
             obj = bpy.data.objects.new(chunk_name, mesh)
             if basalt_mat is not None:
@@ -1580,6 +2049,7 @@ def _build_ring3_caldera_mountains(
         bm.to_mesh(mesh)
         bm.free()
         _set_smooth_shading(mesh)
+        _write_terrain_splat_attributes(mesh, cfg)
 
         obj = bpy.data.objects.new(mesh_name, mesh)
         if basalt_mat is not None:
@@ -1591,54 +2061,347 @@ def _build_ring3_caldera_mountains(
     return mountain_objs
 
 
+def _build_reflecting_pool_water(
+    name: str,
+    cfg: dict[str, Any],
+    water_mat,
+    collection,
+) -> list[Any]:
+    """Build shimmering reflecting pool water mesh at `water_z` (excluded from solid walkable support)."""
+    import bmesh
+    import bpy
+
+    pool = cfg.get("waterfall_pool") or {}
+    if not isinstance(pool, dict) or not pool.get("enabled", False):
+        return []
+
+    cx = float(pool.get("cx", 18.0))
+    cy = float(pool.get("cy", -15.0))
+    rx = max(1.0, float(pool.get("rx", 12.5)))
+    ry = max(1.0, float(pool.get("ry", 10.5)))
+    water_z = float(pool.get("water_z", 0.0))
+    blend = max(0.5, float(pool.get("blend", 4.2)))
+    # Tuck water sheet edges cleanly beneath the sloped wet pebble shore (zero gaps!)
+    ext_rx = rx + blend * 0.58
+    ext_ry = ry + blend * 0.58
+
+    n_ang = 56
+    n_rad = 14
+    bm = bmesh.new()
+    v_center = bm.verts.new((cx, cy, water_z))
+    rings: list[list[Any]] = []
+    for ir in range(1, n_rad + 1):
+        u = ir / n_rad
+        row = []
+        for ia in range(n_ang):
+            ang = (ia / n_ang) * math.tau
+            px = cx + math.cos(ang) * ext_rx * u
+            py = cy + math.sin(ang) * ext_ry * u
+            row.append(bm.verts.new((px, py, water_z)))
+        rings.append(row)
+
+    for ia in range(n_ang):
+        ian = (ia + 1) % n_ang
+        bm.faces.new((v_center, rings[0][ia], rings[0][ian]))
+    for ir in range(n_rad - 1):
+        for ia in range(n_ang):
+            ian = (ia + 1) % n_ang
+            bm.faces.new((rings[ir][ia], rings[ir + 1][ia], rings[ir + 1][ian], rings[ir][ian]))
+
+    _ensure_upward_normals(bm)
+    _assign_world_planar_uvs(bm)
+
+    mesh_name = f"{name}_ReflectingPoolWater"
+    mesh = bpy.data.meshes.new(mesh_name)
+    bm.to_mesh(mesh)
+    bm.free()
+    _set_smooth_shading(mesh)
+
+    obj = bpy.data.objects.new(mesh_name, mesh)
+    if water_mat is not None:
+        obj.data.materials.append(water_mat)
+    # Explicitly excluded from solid walkable support (NO v4_support_role!)
+    obj["v4_water"] = True
+    obj["v4_non_walkable"] = True
+    _link_obj(obj, collection)
+    return [obj]
+
+
+def build_cascading_waterfall(
+    name: str,
+    p_top: list[float] | tuple[float, float, float],
+    p_bottom: list[float] | tuple[float, float, float],
+    width: float,
+    mats: dict[str, Any] | None,
+    collection,
+) -> list[Any]:
+    """Build a graceful parabolic arched translucent foaming waterfall curtain + splash mist ring (`<= 4,500` tris).
+
+    Args:
+        name: Prefix for created waterfall objects (`{name}_WaterfallCurtain`, `{name}_WaterfallSplashMist`).
+        p_top: `[x, y, z]` top stone aqueduct spout lip center.
+        p_bottom: `[x, y, z]` bottom impact center at the reflecting pool water surface.
+        width: Water sheet width at the top lip (flares gracefully downward as it cascades).
+        mats: Optional materials dict resolving `waterfall_foam_water` / `v4_waterfall_foam_water` (auto fallback).
+        collection: Target `bpy.types.Collection` (or `None` for active scene root).
+
+    Returns:
+        List of smooth-shaded `bpy.types.Object` meshes tagged `obj["v4_water"] = True`.
+    """
+    import bmesh
+    import bpy
+
+    x0, y0, z0 = float(p_top[0]), float(p_top[1]), float(p_top[2])
+    x1, y1, z1 = float(p_bottom[0]), float(p_bottom[1]), float(p_bottom[2])
+    w_top = max(0.6, float(width))
+
+    dx, dy = x1 - x0, y1 - y0
+    horiz_dist = math.hypot(dx, dy)
+    if horiz_dist > 1e-4:
+        fx, fy = dx / horiz_dist, dy / horiz_dist
+    else:
+        fx, fy = 1.0, 0.0
+    # Transverse horizontal unit vector across curtain width
+    rx, ry = -fy, fx
+    drop_h = max(0.5, z0 - z1)
+    # Slightly tuck bottom edge below pool surface so zero air gap appears at impact!
+    z_end = z1 - 0.35
+
+    foam_mat = None
+    if isinstance(mats, dict):
+        foam_mat = mats.get("waterfall_foam_water") or mats.get("v4_waterfall_foam_water")
+    if foam_mat is None:
+        foam_mat = _ensure_fallback_waterfall_mat()
+
+    created: list[Any] = []
+
+    # 1. Dual-veil parabolic arched foaming waterfall curtain (~2,016 tris)
+    n_u = 24
+    n_v = 21
+    bm_curt = bmesh.new()
+    uv_layer = bm_curt.loops.layers.uv.verify()
+
+    for layer_idx, (fwd_off, amp_scale, w_mul) in enumerate(((0.0, 0.14, 1.0), (0.28, 0.22, 1.06))):
+        grid: list[list[Any]] = []
+        uvs: list[list[tuple[float, float]]] = []
+        for iv in range(n_v + 1):
+            v = iv / n_v
+            # Smooth ballistic parabolic trajectory: horizontal launch eases gently while gravity accelerates Z!
+            arc_h = horiz_dist * (v ** 0.78)
+            arc_z = z0 + (z_end - z0) * (v ** 1.62)
+            # Gentle widening flare as water ribbons break into spray near pool surface
+            cur_w = w_top * w_mul * (1.0 + 0.32 * (v ** 1.4))
+            row = []
+            uv_row = []
+            for iu in range(n_u + 1):
+                u = iu / n_u
+                u_s = u * 2.0 - 1.0  # -1..+1
+                # Organic rushing flute ripples along the curtain width
+                flute = (
+                    math.sin(u * math.tau * 3.0 + v * 5.0 + layer_idx * 1.3) * 0.55
+                    + math.cos(u * math.tau * 7.0 - v * 3.5) * 0.28
+                ) * amp_scale * (0.35 + 0.65 * v)
+                # Slightly round curtain edges inward for a realistic volumetric water ribbon
+                edge_curve = -0.22 * (u_s * u_s) * (0.4 + 0.6 * v)
+                px = x0 + fx * (arc_h + fwd_off + flute + edge_curve) + rx * (u_s * 0.5 * cur_w)
+                py = y0 + fy * (arc_h + fwd_off + flute + edge_curve) + ry * (u_s * 0.5 * cur_w)
+                pz = arc_z + 0.08 * math.sin(u * math.tau * 4.0) * (1.0 - v)
+                row.append(bm_curt.verts.new((px, py, pz)))
+                uv_row.append((u, v * max(1.0, drop_h / max(1.0, w_top))))
+            grid.append(row)
+            uvs.append(uv_row)
+
+        for iv in range(n_v):
+            for iu in range(n_u):
+                f = bm_curt.faces.new((
+                    grid[iv][iu],
+                    grid[iv][iu + 1],
+                    grid[iv + 1][iu + 1],
+                    grid[iv + 1][iu],
+                ))
+                f.smooth = True
+                f_uvs = (uvs[iv][iu], uvs[iv][iu + 1], uvs[iv + 1][iu + 1], uvs[iv + 1][iu])
+                for lp, uv_co in zip(f.loops, f_uvs):
+                    lp[uv_layer].uv = uv_co
+
+    bmesh.ops.recalc_face_normals(bm_curt, faces=bm_curt.faces)
+    mesh_c = bpy.data.meshes.new(f"{name}_WaterfallCurtain")
+    bm_curt.to_mesh(mesh_c)
+    bm_curt.free()
+    _set_smooth_shading(mesh_c)
+
+    obj_c = bpy.data.objects.new(f"{name}_WaterfallCurtain", mesh_c)
+    obj_c.data.materials.append(foam_mat)
+    obj_c["v4_water"] = True
+    obj_c["v4_non_walkable"] = True
+    try:
+        obj_c.visible_shadow = False
+    except Exception:
+        pass
+    _link_obj(obj_c, collection)
+    created.append(obj_c)
+
+    # 2. Sculpted foaming splash mist collar ring at pool impact (`p_bottom.z`, ~768 tris)
+    bm_sp = bmesh.new()
+    uv_sp = bm_sp.loops.layers.uv.verify()
+    n_ang = 32
+    n_r = 10
+    r_core_x = max(1.1, w_top * 0.34)
+    r_core_y = max(1.6, w_top * 0.72)
+    r_outer_mul = 2.45
+
+    sp_rings: list[list[Any]] = []
+    sp_uvs: list[list[tuple[float, float]]] = []
+    for ir in range(n_r + 1):
+        t = ir / n_r  # 0 inner plunge -> 1 outer fading foam ripple
+        scale_r = 0.28 + (r_outer_mul - 0.28) * t
+        # Billowing crest right around the plunge zone (t ~ 0.28), tapering smoothly flat onto pool surface at t=1
+        crest_h = 1.05 * math.exp(-((t - 0.26) / 0.24) ** 2)
+        row = []
+        uv_row = []
+        for ia in range(n_ang):
+            ang = (ia / n_ang) * math.tau
+            ca, sa = math.cos(ang), math.sin(ang)
+            billow = 1.0 + 0.26 * math.sin(ang * 5.0 + t * 4.0) + 0.14 * math.cos(ang * 9.0)
+            # Orient splash ellipse with waterfall flow direction (fx, fy) and width axis (rx, ry)
+            lx = ca * r_core_x * scale_r * (1.0 + 0.14 * math.sin(ang * 4.0))
+            ly = sa * r_core_y * scale_r * (1.0 + 0.12 * math.cos(ang * 3.0))
+            px = x1 + fx * lx + rx * ly
+            py = y1 + fy * lx + ry * ly
+            pz = z1 + 0.04 + crest_h * billow * (1.0 - 0.85 * (t ** 2))
+            if ir == n_r:
+                pz = z1 + 0.02
+            row.append(bm_sp.verts.new((px, py, pz)))
+            uv_row.append((ia / n_ang, t))
+        sp_rings.append(row)
+        sp_uvs.append(uv_row)
+
+    for ir in range(n_r):
+        for ia in range(n_ang):
+            ian = (ia + 1) % n_ang
+            f = bm_sp.faces.new((
+                sp_rings[ir][ia],
+                sp_rings[ir + 1][ia],
+                sp_rings[ir + 1][ian],
+                sp_rings[ir][ian],
+            ))
+            f.smooth = True
+            u_next = 1.0 if ian == 0 else sp_uvs[ir][ian][0]
+            f_uvs = (
+                sp_uvs[ir][ia],
+                sp_uvs[ir + 1][ia],
+                (u_next, sp_uvs[ir + 1][ian][1]),
+                (u_next, sp_uvs[ir][ian][1]),
+            )
+            for lp, uv_co in zip(f.loops, f_uvs):
+                lp[uv_sp].uv = uv_co
+
+    _ensure_upward_normals(bm_sp)
+    mesh_sp = bpy.data.meshes.new(f"{name}_WaterfallSplashMist")
+    bm_sp.to_mesh(mesh_sp)
+    bm_sp.free()
+    _set_smooth_shading(mesh_sp)
+
+    obj_sp = bpy.data.objects.new(f"{name}_WaterfallSplashMist", mesh_sp)
+    obj_sp.data.materials.append(foam_mat)
+    obj_sp["v4_water"] = True
+    obj_sp["v4_non_walkable"] = True
+    try:
+        obj_sp.visible_shadow = False
+    except Exception:
+        pass
+    _link_obj(obj_sp, collection)
+    created.append(obj_sp)
+
+    return created
+
+
+def build_biome_terrain(
+    name: str,
+    config: dict[str, Any] | None,
+    mats: dict[str, Any] | None,
+    collection,
+) -> dict[str, Any]:
+    """Biome-aware World v4.5 terrain builder supporting both `dark_exoplanet` and `gothic_cliff_valley`.
+
+    Automatically writes `splat_moisture`, `splat_slope`, and `splat_elevation` vertex attributes onto every
+    terrain and mountain chunk (`<= 18,500` tris/chunk, `v4_support_role="terrain"` on walkable chunks), and
+    builds the shimmering `ReflectingPoolWater` plane when `config["waterfall_pool"]["enabled"]` is true.
+    """
+    cfg = merge_terrain_config(config)
+    profile = str(cfg.get("biome_profile") or "").strip().lower()
+    if profile == "gothic_cliff_valley":
+        terrain_mat = None
+        if isinstance(mats, dict):
+            terrain_mat = (
+                mats.get("gothic_valley_terrain")
+                or mats.get("v4_gothic_valley_terrain")
+                or mats.get("gothic_limestone_mossy")
+                or mats.get("obsidian_basalt_terrain")
+            )
+        if terrain_mat is None:
+            terrain_mat = _ensure_fallback_valley_mat()
+        water_mat = None
+        if isinstance(mats, dict):
+            water_mat = mats.get("aqueduct_pool_water") or mats.get("v4_aqueduct_pool_water")
+        if water_mat is None:
+            water_mat = _ensure_fallback_pool_water_mat()
+    else:
+        terrain_mat = _resolve_mat(mats, "obsidian_basalt_terrain", _ensure_fallback_basalt_mat)
+        water_mat = _resolve_mat(mats, "aqueduct_pool_water", _ensure_fallback_pool_water_mat)
+
+    magma_mat = _resolve_mat(mats, "magma_fissure_glow", _ensure_fallback_magma_mat)
+
+    terrain_objs = _build_terrain_chunks(name, cfg, terrain_mat, collection)
+    magma_objs = _build_magma_rift_floor(name, cfg, magma_mat, collection)
+    water_objs = _build_reflecting_pool_water(name, cfg, water_mat, collection)
+    outcrop_objs = _build_basalt_outcrops(name, cfg, terrain_mat, collection)
+    grotto_objs, grotto_pad = _build_crystal_grotto_arch(name, cfg, terrain_mat, collection)
+    mountain_objs = _build_ring3_caldera_mountains(name, cfg, terrain_mat, collection)
+
+    all_objs = terrain_objs + magma_objs + water_objs + outcrop_objs + grotto_objs + mountain_objs
+    bound_cfg = copy.deepcopy(cfg)
+    bound_cfg["_merged"] = True
+
+    def _bound_sample_height(x: float, y: float) -> float:
+        return sample_height(x, y, bound_cfg)
+
+    def _bound_sample_splat(x: float, y: float) -> tuple[float, float, float]:
+        return sample_splat_channels(x, y, bound_cfg)
+
+    public_cfg = {k: v for k, v in bound_cfg.items() if k != "_merged"}
+
+    return {
+        "objects": all_objs,
+        "terrain_objs": terrain_objs,
+        "magma_objs": magma_objs,
+        "water_objs": water_objs,
+        "outcrop_objs": outcrop_objs,
+        "grotto_objs": grotto_objs,
+        "mountain_objs": mountain_objs,
+        "grotto_pad": grotto_pad,
+        "bridge_crossing": copy.deepcopy((cfg.get("rift") or {}).get("bridge_crossing") or {}),
+        "terraces": copy.deepcopy(cfg.get("terraces") or []),
+        "pool_info": copy.deepcopy(cfg.get("waterfall_pool") or {}),
+        "aqueduct": copy.deepcopy(cfg.get("aqueduct") or {}),
+        "config": public_cfg,
+        "sample_height": _bound_sample_height,
+        "sample_splat_channels": _bound_sample_splat,
+    }
+
+
 def build_planetary_terrain(
     name: str,
     config: dict[str, Any] | None,
     mats: dict[str, Any] | None,
     collection,
 ) -> dict[str, Any]:
-    """Build complete sculpted obsidian volcanic terrain, magma rift, grotto arch & caldera mountains.
+    """Build sculpted terrain, magma rift / reflecting pool, outcrops/grotto & Ring-3 mountains.
 
-    Args:
-        name: Base prefix for created Blender objects (e.g. `"Erebus9"`).
-        config: Optional terrain config dict (merged onto `DEFAULT_EREBUS9_CONFIG`).
-        mats: Optional dict of Blender materials (`"obsidian_basalt_terrain"`, `"magma_fissure_glow"`).
-              Procedural fallback materials are synthesized automatically if any key is omitted.
-        collection: Target `bpy.types.Collection` (or `None` for active scene root collection).
-
-    Returns:
-        Dict with keys:
-          `objects`, `terrain_objs`, `magma_objs`, `outcrop_objs`, `grotto_objs`,
-          `mountain_objs`, `grotto_pad`, `bridge_crossing`, `config`, `sample_height`.
+    Delegates cleanly to `build_biome_terrain(...)` while remaining 100% backward-compatible with
+    all existing `Erebus-9: Obsidian Rift Colony` callers and tests.
     """
-    cfg = merge_terrain_config(config)
-    basalt_mat = _resolve_mat(mats, "obsidian_basalt_terrain", _ensure_fallback_basalt_mat)
-    magma_mat = _resolve_mat(mats, "magma_fissure_glow", _ensure_fallback_magma_mat)
-
-    terrain_objs = _build_terrain_chunks(name, cfg, basalt_mat, collection)
-    magma_objs = _build_magma_rift_floor(name, cfg, magma_mat, collection)
-    outcrop_objs = _build_basalt_outcrops(name, cfg, basalt_mat, collection)
-    grotto_objs, grotto_pad = _build_crystal_grotto_arch(name, cfg, basalt_mat, collection)
-    mountain_objs = _build_ring3_caldera_mountains(name, cfg, basalt_mat, collection)
-
-    all_objs = terrain_objs + magma_objs + outcrop_objs + grotto_objs + mountain_objs
-    bound_cfg = copy.deepcopy(cfg)
-
-    def _bound_sample_height(x: float, y: float) -> float:
-        return sample_height(x, y, bound_cfg)
-
-    return {
-        "objects": all_objs,
-        "terrain_objs": terrain_objs,
-        "magma_objs": magma_objs,
-        "outcrop_objs": outcrop_objs,
-        "grotto_objs": grotto_objs,
-        "mountain_objs": mountain_objs,
-        "grotto_pad": grotto_pad,
-        "bridge_crossing": copy.deepcopy((cfg.get("rift") or {}).get("bridge_crossing") or {}),
-        "config": bound_cfg,
-        "sample_height": _bound_sample_height,
-    }
+    return build_biome_terrain(name, config, mats, collection)
 
 
 # ---------------------------------------------------------------------------

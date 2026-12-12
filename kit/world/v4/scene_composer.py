@@ -46,6 +46,14 @@ try:
     import terrain_sculpt  # noqa: E402
 except Exception:
     terrain_sculpt = None
+try:
+    import micro_detail_engine  # noqa: E402
+except Exception:
+    micro_detail_engine = None
+try:
+    import vignette_dresser  # noqa: E402
+except Exception:
+    vignette_dresser = None
 
 DISALLOWED_AI3D_SOURCES = frozenset({"gpu", "trellis2", "hunyuan3d21", "partcrafter", "triposr", "instantmesh", "ai3d", "gen3d"})
 
@@ -113,7 +121,11 @@ def _configure_cycles_optix(scene, samples: int = 96, res_x: int = 1920, res_y: 
     scene.cycles.glossy_bounces = 4
     scene.cycles.transmission_bounces = 6
     scene.cycles.transparent_max_bounces = 12
-    scene.cycles.volume_bounces = 1
+    scene.cycles.volume_bounces = 0
+    if hasattr(scene.cycles, "volume_step_rate"):
+        scene.cycles.volume_step_rate = 2.0
+    if hasattr(scene.cycles, "volume_preview_step_rate"):
+        scene.cycles.volume_preview_step_rate = 2.0
     scene.cycles.sample_clamp_indirect = 10.0
 
     scene.render.resolution_x = int(res_x)
@@ -171,6 +183,22 @@ def _setup_hdri_and_atmosphere(scene, cfg: dict[str, Any], style_mode: str, ligh
             "exposure": 0.22,
             "volumetric_density": 0.00028,
             "haze_color": (0.10, 0.18, 0.34),
+        },
+        "solstice_golden": {
+            "hdri": "qwantani_late_afternoon_puresky",
+            "hdri_rot_deg": 118.0,
+            "hdri_strength": 1.32,
+            "exposure": -0.10,
+            "volumetric_density": 0.00042,
+            "haze_color": (1.0, 0.90, 0.72),
+        },
+        "solstice_cathedral": {
+            "hdri": "qwantani_late_afternoon_puresky",
+            "hdri_rot_deg": 118.0,
+            "hdri_strength": 1.32,
+            "exposure": -0.10,
+            "volumetric_density": 0.00042,
+            "haze_color": (1.0, 0.90, 0.72),
         },
     }.get(mood, {})
 
@@ -271,10 +299,10 @@ def _setup_hdri_and_atmosphere(scene, cfg: dict[str, Any], style_mode: str, ligh
 
 
 def _setup_compositor(scene, style_mode: str):
-    """Add subtle optical bloom (Glare FOG_GLOW) around Edison bulbs & sunlit wet reflections."""
+    """Add subtle warm optical bloom (Glare FOG_GLOW) + ultra-gentle filmic edge vignette (0.90..1.0)."""
     try:
         scene.use_nodes = True
-        nt = scene.node_tree
+        nt = getattr(scene, "node_tree", None)
         if nt is None:
             return
         rl = next((n for n in nt.nodes if n.type == "R_LAYERS"), None)
@@ -288,7 +316,37 @@ def _setup_compositor(scene, style_mode: str):
         gl.threshold = 1.45 if style_mode != "stylized_aaa" else 1.15
         gl.size = 7
         nt.links.new(rl.outputs["Image"], gl.inputs["Image"])
-        nt.links.new(gl.outputs["Image"], co.inputs["Image"])
+        out_sock = gl.outputs["Image"]
+
+        # Ultra-gentle filmic radial edge vignette (multiplier strictly 0.90..1.0, never dark corners!)
+        if style_mode == "cinema_blender":
+            try:
+                em = nt.nodes.new("CompositorNodeEllipseMask")
+                em.width = 0.88
+                em.height = 0.88
+                bl = nt.nodes.new("CompositorNodeBlur")
+                bl.filter_type = "FAST_GAUSS"
+                bl.use_relative = True
+                bl.factor_x = 22.0
+                bl.factor_y = 22.0
+                mr = nt.nodes.new("CompositorNodeMapRange")
+                mr.use_clamp = True
+                mr.inputs["From Min"].default_value = 0.0
+                mr.inputs["From Max"].default_value = 1.0
+                mr.inputs["To Min"].default_value = 0.91
+                mr.inputs["To Max"].default_value = 1.0
+                mx = nt.nodes.new("CompositorNodeMixRGB")
+                mx.blend_type = "MULTIPLY"
+                mx.inputs["Fac"].default_value = 1.0
+                nt.links.new(em.outputs["Mask"], bl.inputs["Image"])
+                nt.links.new(bl.outputs["Image"], mr.inputs["Value"])
+                nt.links.new(out_sock, mx.inputs[1])
+                nt.links.new(mr.outputs["Value"], mx.inputs[2])
+                out_sock = mx.outputs["Image"]
+            except Exception:
+                out_sock = gl.outputs["Image"]
+
+        nt.links.new(out_sock, co.inputs["Image"])
     except Exception:
         pass
 
@@ -1855,6 +1913,189 @@ def _add_spot_light(name: str, loc, target, energy: float, color=(1.0, 0.80, 0.5
     return lo
 
 
+def _build_volumetric_light_shafts(light_shafts: list[dict[str, Any]], col_lights) -> list[Any]:
+    """Build bounded Cycles volumetric god-ray frustums (`v4_light_shaft=True`) + paired sunbeam spots.
+
+    Uses soft Object-space radial + longitudinal density feathering inside `ShaderNodeVolumeScatter`
+    (`anisotropy ~0.68`, `density ~0.018..0.035`) with `visible_shadow = False` so dramatic colored
+    stained-glass sunbeams slice through interiors onto hero centerpieces with zero hard box edges
+    and zero shadow occlusion!
+    """
+    import bmesh
+    import bpy
+    from mathutils import Vector
+
+    created: list[Any] = []
+    for idx, ls in enumerate(light_shafts or []):
+        sname = str(ls.get("name") or f"LightShaft_{idx:02d}")
+        p0 = Vector(tuple(ls.get("origin") or ls.get("location") or (0.0, 0.0, 12.0)))
+        if ls.get("target") is not None:
+            p1 = Vector(tuple(ls["target"]))
+        else:
+            d_raw = Vector(tuple(ls.get("direction") or (0.0, 1.0, -0.5)))
+            if d_raw.length < 1e-6:
+                d_raw = Vector((0.0, 1.0, -0.5))
+            p1 = p0 + d_raw.normalized() * float(ls.get("length", 22.0))
+        vec = p1 - p0
+        length = max(1.0, float(vec.length))
+        r0 = max(0.35, float(ls.get("radius_start", ls.get("width", 3.6) * 0.5)))
+        r1 = max(0.55, float(ls.get("radius_end", r0 * 1.65)))
+        density = max(0.001, float(ls.get("density", 0.024)))
+        aniso = float(ls.get("anisotropy", 0.68))
+        tint = tuple(float(c) for c in (ls.get("color") or (1.0, 0.80, 0.44)))[:3]
+        shape = str(ls.get("shape") or "cone").strip().lower()
+
+        bm = bmesh.new()
+        if shape == "box":
+            w0 = float(ls.get("width", r0 * 2.0)) * 0.5
+            h0 = float(ls.get("height", r0 * 2.0)) * 0.5
+            w1 = float(ls.get("end_width", r1 * 2.0)) * 0.5
+            h1 = float(ls.get("end_height", r1 * 2.0)) * 0.5
+            ring0 = [
+                bm.verts.new((-w0, -h0, 0.0)),
+                bm.verts.new((w0, -h0, 0.0)),
+                bm.verts.new((w0, h0, 0.0)),
+                bm.verts.new((-w0, h0, 0.0)),
+            ]
+            ring1 = [
+                bm.verts.new((-w1, -h1, length)),
+                bm.verts.new((w1, -h1, length)),
+                bm.verts.new((w1, h1, length)),
+                bm.verts.new((-w1, h1, length)),
+            ]
+        else:
+            segs = 24
+            ring0 = [
+                bm.verts.new((r0 * math.cos(2.0 * math.pi * k / segs), r0 * math.sin(2.0 * math.pi * k / segs), 0.0))
+                for k in range(segs)
+            ]
+            ring1 = [
+                bm.verts.new((r1 * math.cos(2.0 * math.pi * k / segs), r1 * math.sin(2.0 * math.pi * k / segs), length))
+                for k in range(segs)
+            ]
+        n_r = len(ring0)
+        for k in range(n_r):
+            kn = (k + 1) % n_r
+            bm.faces.new((ring0[k], ring0[kn], ring1[kn], ring1[k]))
+        bm.faces.new(list(reversed(ring0)))
+        bm.faces.new(ring1)
+        bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+        me = bpy.data.meshes.new(sname)
+        bm.to_mesh(me)
+        bm.free()
+        me.update()
+
+        # Soft-feathered bounded Volume Scatter shader (radial + longitudinal fade -> zero hard prism walls!)
+        vmat = bpy.data.materials.new(f"Mat_{sname}")
+        vmat.use_nodes = True
+        nt = vmat.node_tree
+        nt.nodes.clear()
+        vout = nt.nodes.new("ShaderNodeOutputMaterial")
+        vs = nt.nodes.new("ShaderNodeVolumeScatter")
+        vs.inputs["Color"].default_value = (*tint, 1.0)
+        if "Anisotropy" in vs.inputs:
+            vs.inputs["Anisotropy"].default_value = aniso
+
+        tc = nt.nodes.new("ShaderNodeTexCoord")
+        sep = nt.nodes.new("ShaderNodeSeparateXYZ")
+        nt.links.new(tc.outputs["Generated"], sep.inputs["Vector"])
+
+        # dx = (X - 0.5)*2, dy = (Y - 0.5)*2 -> r2 = dx^2 + dy^2 -> radial = clamp(1 - r2)^2
+        sub_x = nt.nodes.new("ShaderNodeMath")
+        sub_x.operation = "SUBTRACT"
+        sub_x.inputs[1].default_value = 0.5
+        mul_x = nt.nodes.new("ShaderNodeMath")
+        mul_x.operation = "MULTIPLY"
+        mul_x.inputs[1].default_value = 2.0
+        sq_x = nt.nodes.new("ShaderNodeMath")
+        sq_x.operation = "MULTIPLY"
+        nt.links.new(sep.outputs["X"], sub_x.inputs[0])
+        nt.links.new(sub_x.outputs["Value"], mul_x.inputs[0])
+        nt.links.new(mul_x.outputs["Value"], sq_x.inputs[0])
+        nt.links.new(mul_x.outputs["Value"], sq_x.inputs[1])
+
+        sub_y = nt.nodes.new("ShaderNodeMath")
+        sub_y.operation = "SUBTRACT"
+        sub_y.inputs[1].default_value = 0.5
+        mul_y = nt.nodes.new("ShaderNodeMath")
+        mul_y.operation = "MULTIPLY"
+        mul_y.inputs[1].default_value = 2.0
+        sq_y = nt.nodes.new("ShaderNodeMath")
+        sq_y.operation = "MULTIPLY"
+        nt.links.new(sep.outputs["Y"], sub_y.inputs[0])
+        nt.links.new(sub_y.outputs["Value"], mul_y.inputs[0])
+        nt.links.new(mul_y.outputs["Value"], sq_y.inputs[0])
+        nt.links.new(mul_y.outputs["Value"], sq_y.inputs[1])
+
+        r2 = nt.nodes.new("ShaderNodeMath")
+        r2.operation = "ADD"
+        nt.links.new(sq_x.outputs["Value"], r2.inputs[0])
+        nt.links.new(sq_y.outputs["Value"], r2.inputs[1])
+
+        inv_r = nt.nodes.new("ShaderNodeMath")
+        inv_r.operation = "SUBTRACT"
+        inv_r.use_clamp = True
+        inv_r.inputs[0].default_value = 1.0
+        nt.links.new(r2.outputs["Value"], inv_r.inputs[1])
+
+        rad_soft = nt.nodes.new("ShaderNodeMath")
+        rad_soft.operation = "MULTIPLY"
+        nt.links.new(inv_r.outputs["Value"], rad_soft.inputs[0])
+        nt.links.new(inv_r.outputs["Value"], rad_soft.inputs[1])
+
+        # Longitudinal soft fade: peak near source (z~0.15..0.65), tapering smoothly toward floor end (z->1)
+        z_fade = nt.nodes.new("ShaderNodeMapRange")
+        z_fade.clamp = True
+        z_fade.inputs["From Min"].default_value = 0.0
+        z_fade.inputs["From Max"].default_value = 1.0
+        z_fade.inputs["To Min"].default_value = 1.0
+        z_fade.inputs["To Max"].default_value = 0.18
+        nt.links.new(sep.outputs["Z"], z_fade.inputs["Value"])
+
+        comb = nt.nodes.new("ShaderNodeMath")
+        comb.operation = "MULTIPLY"
+        nt.links.new(rad_soft.outputs["Value"], comb.inputs[0])
+        nt.links.new(z_fade.outputs["Result"], comb.inputs[1])
+
+        dens_mul = nt.nodes.new("ShaderNodeMath")
+        dens_mul.operation = "MULTIPLY"
+        dens_mul.inputs[1].default_value = density
+        nt.links.new(comb.outputs["Value"], dens_mul.inputs[0])
+        nt.links.new(dens_mul.outputs["Value"], vs.inputs["Density"])
+        nt.links.new(vs.outputs["Volume"], vout.inputs["Volume"])
+        me.materials.append(vmat)
+
+        ob = bpy.data.objects.new(sname, me)
+        ob.location = p0
+        ob.rotation_euler = vec.to_track_quat("Z", "Y").to_euler()
+        if hasattr(ob, "visible_shadow"):
+            ob.visible_shadow = False
+        if hasattr(ob, "visible_diffuse"):
+            ob.visible_diffuse = False
+        if hasattr(ob, "visible_glossy"):
+            ob.visible_glossy = False
+        ob["v4_light_shaft"] = True
+        col_lights.objects.link(ob)
+        created.append(ob)
+
+        if bool(ls.get("emit_spot", True)):
+            backoff = float(ls.get("spot_backoff", 1.2))
+            spot_loc = p0 - vec.normalized() * backoff
+            spot_col = tuple(float(c) for c in (ls.get("spot_color") or tint))[:3]
+            _add_spot_light(
+                f"{sname}_BeamSpot",
+                tuple(spot_loc),
+                tuple(p1),
+                energy=float(ls.get("spot_energy", 8500.0)),
+                color=spot_col,
+                spot_deg=float(ls.get("spot_deg", 36.0)),
+                blend=float(ls.get("spot_blend", 0.55)),
+                collection=col_lights,
+            )
+
+    return created
+
+
 def build_and_render_scene(spec: dict[str, Any]) -> dict[str, Any]:
     """Build a complete World v4 Blender scene from `spec`, save `<Name>.blend`, and render all views."""
     import bpy
@@ -1974,11 +2215,53 @@ def build_and_render_scene(spec: dict[str, Any]) -> dict[str, Any]:
         ("tungsten_interior_strip", "v4_tungsten_interior_strip", "tungsten_interior_strip"),
         ("rubber_tire_tread", "v4_rubber_tire_tread", "rubber_tire_tread"),
         ("alloy_wheel_metal", "v4_alloy_wheel_metal", "alloy_wheel_metal"),
+        ("gothic_limestone_mossy", "v4_gothic_limestone_mossy", "gothic_limestone_mossy"),
+        ("gothic_ashlar_stone", "v4_gothic_ashlar_stone", "gothic_ashlar_stone"),
+        ("wrought_iron_verdigris", "v4_wrought_iron_verdigris", "wrought_iron_verdigris"),
+        ("antique_brass_burnished", "v4_antique_brass_burnished", "antique_brass_burnished"),
+        ("dark_oak_library", "v4_dark_oak_library", "dark_oak_library"),
     ):
         if m_role in v4_roles:
             built = env_materials.build_v4_material(m_name, m_role, style_mode=style_mode)
             mats[m_key] = built
             mats[m_role] = built
+    if "travertine" in mats:
+        mats.setdefault("travertine_floor", mats["travertine"])
+    if "istrian" in mats:
+        mats.setdefault("istrian_limestone", mats["istrian"])
+    if hasattr(env_materials, "build_multilayer_terrain_material"):
+        t_spec_cfg = spec.get("terrain") or {}
+        wp_cfg = t_spec_cfg.get("waterfall_pool") or {}
+        g_terrain_mat = env_materials.build_multilayer_terrain_material(
+            "v4_gothic_valley_terrain",
+            style_mode=style_mode,
+            water_z=float(wp_cfg.get("water_z", 0.0)),
+            ridge_z=float(t_spec_cfg.get("ridge_z", 16.0)),
+        )
+        mats["gothic_valley_terrain"] = g_terrain_mat
+        mats["v4_gothic_valley_terrain"] = g_terrain_mat
+    if hasattr(env_materials, "build_aqueduct_pool_water_material"):
+        t_spec_cfg = spec.get("terrain") or {}
+        wp_cfg = t_spec_cfg.get("waterfall_pool") or {}
+        wfs = spec.get("waterfalls") or []
+        splash_xy = (
+            (float(wfs[0]["p_bottom"][0]), float(wfs[0]["p_bottom"][1]))
+            if wfs and isinstance(wfs[0].get("p_bottom"), (list, tuple)) and len(wfs[0]["p_bottom"]) >= 2
+            else (23.8, -14.0)
+        )
+        pool_c = (float(wp_cfg.get("cx", 18.0)), float(wp_cfg.get("cy", -15.0)))
+        aq_water_mat = env_materials.build_aqueduct_pool_water_material(
+            "v4_aqueduct_pool_water",
+            style_mode=style_mode,
+            pool_center=pool_c,
+            splash_pos=splash_xy,
+        )
+        mats["aqueduct_pool_water"] = aq_water_mat
+        mats["v4_aqueduct_pool_water"] = aq_water_mat
+    if hasattr(env_materials, "build_waterfall_foam_material"):
+        wf_mat = env_materials.build_waterfall_foam_material("v4_waterfall_foam_water", style_mode=style_mode)
+        mats["waterfall_foam_water"] = wf_mat
+        mats["v4_waterfall_foam_water"] = wf_mat
     if hasattr(env_materials, "build_coastal_ocean_material"):
         mats["coastal_ocean"] = env_materials.build_coastal_ocean_material(
             "v4_coastal_ocean",
@@ -2058,7 +2341,54 @@ def build_and_render_scene(spec: dict[str, Any]) -> dict[str, Any]:
             "v4_decal_airlock_warning", gfx_paths["decal_airlock_warning"], roughness=0.45, emit_strength=0.28
         )
         mats["decal_airlock_warning"] = gfx_mats["decal_airlock_warning"]
+    if gfx_paths.get("stained_glass_rose") and os.path.isfile(gfx_paths["stained_glass_rose"]):
+        if hasattr(env_materials, "build_stained_glass_rose_material"):
+            rose_mat = env_materials.build_stained_glass_rose_material(
+                gfx_paths["stained_glass_rose"],
+                mat_name="v4_stained_glass_rose",
+                strength=float(spec.get("rose_window_strength", 2.4)),
+                style_mode=style_mode,
+            )
+        else:
+            rose_mat = env_materials.build_image_material(
+                "v4_stained_glass_rose", gfx_paths["stained_glass_rose"], roughness=0.14, emit_strength=2.2
+            )
+        gfx_mats["stained_glass_rose"] = rose_mat
+        mats["stained_glass_rose"] = rose_mat
+    if gfx_paths.get("sign_solstice_conservatory") and os.path.isfile(gfx_paths["sign_solstice_conservatory"]):
+        sign_sc = env_materials.build_image_material(
+            "v4_sign_solstice_conservatory", gfx_paths["sign_solstice_conservatory"], roughness=0.30, emit_strength=0.18
+        )
+        gfx_mats["sign_solstice_conservatory"] = sign_sc
+        gfx_mats["sign_biome"] = sign_sc
+        mats["sign_solstice_conservatory"] = sign_sc
+        mats["sign_biome"] = sign_sc
     mats["chalk_mat"] = gfx_mats["chalk_mat"]
+
+    # Auto-generate World v4.5 weathering & narrative RGBA decal PNGs (if PIL available or pre-generated on disk!)
+    decal_dir = os.path.join(out_dir, "decals")
+    decal_paths: dict[str, str] = {}
+    if hasattr(env_materials, "generate_decal_textures"):
+        try:
+            import importlib.util
+
+            if importlib.util.find_spec("PIL") is not None:
+                decal_paths = env_materials.generate_decal_textures(decal_dir, force=False) or {}
+            elif os.path.isdir(decal_dir):
+                for dk in ("grime_streak", "moss_patch", "hazard_stripe", "rust_stain", "poster_sheet"):
+                    cand_dp = os.path.join(decal_dir, f"decal_{dk}.png")
+                    if os.path.isfile(cand_dp):
+                        decal_paths[dk] = cand_dp
+        except Exception:
+            decal_paths = {}
+    if decal_paths:
+        mats["decal_paths"] = dict(decal_paths)
+        if hasattr(env_materials, "build_decal_material"):
+            for dk, dp in decal_paths.items():
+                if dp and os.path.isfile(dp):
+                    dk_short = dk[len("decal_") :] if dk.startswith("decal_") else dk
+                    mats[f"decal_{dk_short}_path"] = dp
+                    mats[f"decal_{dk_short}"] = env_materials.build_decal_material(dp, kind=dk_short, opacity=0.78)
 
     # 1. Multi-Biome Sculpted Ground & Horizon Framing!
     col_terrain = None
@@ -2078,6 +2408,22 @@ def build_and_render_scene(spec: dict[str, Any]) -> dict[str, Any]:
         terrain_objs = list(t_res.get("terrain_objs") or [])
         terrain_sample_fn = t_res.get("sample_height")
         terrain_sculpt.build_planetary_sky_backdrop(name, terrain_cfg, col_arch)
+    elif ground_mode == "gothic_cliff_cloister" and terrain_sculpt is not None:
+        col_terrain = bpy.data.collections.new("Terrain")
+        scene.collection.children.link(col_terrain)
+        base_sol = (
+            terrain_sculpt.default_solstice_config()
+            if hasattr(terrain_sculpt, "default_solstice_config")
+            else {"biome_profile": "gothic_cliff_valley"}
+        )
+        terrain_cfg = dict(base_sol)
+        if isinstance(spec.get("terrain"), dict):
+            terrain_cfg.update(spec["terrain"])
+        terrain_cfg.setdefault("biome_profile", "gothic_cliff_valley")
+        builder_fn = getattr(terrain_sculpt, "build_biome_terrain", terrain_sculpt.build_planetary_terrain)
+        t_res = builder_fn(name, terrain_cfg, mats, col_terrain)
+        terrain_objs = list(t_res.get("terrain_objs") or [])
+        terrain_sample_fn = t_res.get("sample_height")
     else:
         _build_sculpted_street_and_alley(mats, col_street)
         _build_distant_skyline_ring(mats, col_arch)
@@ -2211,6 +2557,48 @@ def build_and_render_scene(spec: dict[str, Any]) -> dict[str, Any]:
                 collection=col_arch,
                 spec=b_cfg,
             )
+        elif b_style == "gothic_conservatory" and hasattr(arch_molded, "build_gothic_conservatory"):
+            bmats.update(gfx_mats)
+            if "sign_solstice_conservatory" in gfx_mats:
+                bmats["sign_mat"] = gfx_mats["sign_solstice_conservatory"]
+            loc_b = tuple(b_cfg.get("location", (0.0, 26.5, 5.8)))
+            b_spec = dict(b_cfg)
+            b_spec["graphics"] = dict(gfx_mats)
+            meta = arch_molded.build_gothic_conservatory(
+                name=b_cfg["name"],
+                center=loc_b,
+                width=float(b_cfg.get("width", 34.0)),
+                depth=float(b_cfg.get("depth", 28.0)),
+                base_z=float(b_cfg.get("base_z", loc_b[2])),
+                mats=bmats,
+                collection=col_arch,
+                spec=b_spec,
+            )
+        elif b_style == "cloister_arcade" and hasattr(arch_molded, "build_cloister_arcade"):
+            bmats.update(gfx_mats)
+            loc_b = tuple(b_cfg.get("location", (-16.0, -20.5, 1.0)))
+            meta = arch_molded.build_cloister_arcade(
+                name=b_cfg["name"],
+                center=loc_b,
+                width=float(b_cfg.get("width", 28.0)),
+                depth=float(b_cfg.get("depth", 10.0)),
+                base_z=float(b_cfg.get("base_z", loc_b[2])),
+                mats=bmats,
+                collection=col_arch,
+                spec=b_cfg,
+            )
+            if b_cfg.get("emit_lantern_lights", True):
+                for li, lp in enumerate(meta.get("lantern_positions") or []):
+                    wpos = lp.get("world") if isinstance(lp, dict) else lp
+                    if wpos and len(wpos) >= 3:
+                        _add_point_light(
+                            f"{b_cfg['name']}_LanternLt_{li}",
+                            (float(wpos[0]), float(wpos[1]), float(wpos[2]) - 0.35),
+                            energy=float(b_cfg.get("lantern_energy", 240.0)),
+                            color=(1.0, 0.78, 0.44),
+                            radius=0.50,
+                            collection=col_lights,
+                        )
         else:
             meta = arch_molded.build_molded_building(
                 name=b_cfg["name"],
@@ -2258,6 +2646,33 @@ def build_and_render_scene(spec: dict[str, Any]) -> dict[str, Any]:
             )
             if isinstance(tn_meta, dict) and tn_meta.get("foundation_objs"):
                 foundation_objs.extend(tn_meta["foundation_objs"])
+
+    # 2d. Optional Gothic-Romanesque Stone Aqueducts & Cascading Waterfalls (World v4.5!)
+    for aq_cfg in spec.get("aqueducts") or []:
+        if hasattr(arch_molded, "build_stone_aqueduct"):
+            aq_meta = arch_molded.build_stone_aqueduct(
+                name=aq_cfg["name"],
+                p0=tuple(aq_cfg["p0"]),
+                p1=tuple(aq_cfg["p1"]),
+                deck_z=float(aq_cfg.get("deck_z", 11.2)),
+                pier_bottom_z=float(aq_cfg.get("pier_bottom_z", -3.2)),
+                mats=mats,
+                collection=col_arch,
+            )
+            if isinstance(aq_meta, dict):
+                buildings_meta[aq_cfg["name"]] = aq_meta
+                if aq_meta.get("foundation_objs"):
+                    foundation_objs.extend(aq_meta["foundation_objs"])
+    for wf_cfg in spec.get("waterfalls") or []:
+        if terrain_sculpt is not None and hasattr(terrain_sculpt, "build_cascading_waterfall"):
+            terrain_sculpt.build_cascading_waterfall(
+                name=wf_cfg["name"],
+                p_top=tuple(wf_cfg["p_top"]),
+                p_bottom=tuple(wf_cfg["p_bottom"]),
+                width=float(wf_cfg.get("width", 3.8)),
+                mats=mats,
+                collection=col_terrain or col_street,
+            )
 
     # 2b. Optional Venetian Architectural Landmarks (Curved Bridges, Fountains, Gondolas, Campaniles, Mooring Poles, Quay Lamps)
     for br_cfg in spec.get("bridges") or []:
@@ -2422,6 +2837,37 @@ def build_and_render_scene(spec: dict[str, Any]) -> dict[str, Any]:
                 seed=int(t_cfg.get("seed", 71)),
                 style_mode=style_mode,
             )
+        elif t_kind == "weeping_courtyard" and hasattr(foliage_gn, "build_weeping_courtyard_tree"):
+            loc_t = list(t_cfg["location"])
+            if (len(loc_t) < 3 or loc_t[2] is None or loc_t[2] == "auto") and terrain_sample_fn is not None:
+                tz = float(terrain_sample_fn(float(loc_t[0]), float(loc_t[1])))
+            else:
+                tz = float(loc_t[2])
+            foliage_gn.build_weeping_courtyard_tree(
+                name=t_cfg["name"],
+                origin=(float(loc_t[0]), float(loc_t[1]), tz),
+                height=float(t_cfg.get("height", 16.0)),
+                collection=col_foliage,
+                bark_mat=bark_mat,
+                rock_mat=mats.get("gothic_limestone_mossy") or mats["curb"],
+                seed=int(t_cfg.get("seed", 91)),
+                style_mode=style_mode,
+            )
+        elif t_kind == "conservatory_fern" and hasattr(foliage_gn, "build_conservatory_fern_and_monstera"):
+            loc_t = list(t_cfg["location"])
+            if (len(loc_t) < 3 or loc_t[2] is None or loc_t[2] == "auto") and terrain_sample_fn is not None:
+                tz = float(terrain_sample_fn(float(loc_t[0]), float(loc_t[1])))
+            else:
+                tz = float(loc_t[2])
+            foliage_gn.build_conservatory_fern_and_monstera(
+                name=t_cfg["name"],
+                origin=(float(loc_t[0]), float(loc_t[1]), tz),
+                scale=float(t_cfg.get("scale", 1.0)),
+                collection=col_foliage,
+                urn_mat=mats.get("wrought_iron_verdigris") or mats.get("terracotta") or None,
+                seed=int(t_cfg.get("seed", 97)),
+                style_mode=style_mode,
+            )
         else:
             t_kwargs: dict[str, Any] = {
                 "name": t_cfg["name"],
@@ -2521,7 +2967,16 @@ def build_and_render_scene(spec: dict[str, Any]) -> dict[str, Any]:
     prop_entries: list[dict[str, Any]] = []
     arch_shelving_entries: list[dict[str, Any]] = []
 
-    for p_cfg in spec.get("props") or []:
+    raw_props_list = list(spec.get("props") or [])
+    if spec.get("vignettes") and not spec.get("vignettes_expanded", False) and vignette_dresser is not None:
+        expanded_v = vignette_dresser.expand_vignettes(
+            spec["vignettes"],
+            default_seed=int(spec.get("vignette_seed", 101)),
+        )
+        validate_scene_no_ai3d({"props": expanded_v})
+        raw_props_list.extend(expanded_v)
+
+    for p_cfg in raw_props_list:
         asset_str = str(p_cfg.get("asset") or "")
         src_str = str(p_cfg.get("source") or "").strip().lower()
         is_arch_shelving = asset_str == "proc:wood_shelving"
@@ -2641,6 +3096,58 @@ def build_and_render_scene(spec: dict[str, Any]) -> dict[str, Any]:
             entry["snapped"] = res_snap
             bvh_cache.invalidate(entry["obj"])
 
+    # 6c. World v4.5 Micro-Details (BVH-projected weathering decals, terrain foundation skirts & wall conduits/cables)
+    col_micro = None
+    if micro_detail_engine is not None and (
+        spec.get("decals") or spec.get("foundation_skirts") or spec.get("cables")
+    ):
+        col_micro = bpy.data.collections.new("Micro_Details")
+        scene.collection.children.link(col_micro)
+        if spec.get("decals"):
+            decal_targets = list(col_arch.objects) + list(col_street.objects) + list(terrain_objs)
+            micro_detail_engine.project_surface_decals(
+                spec["decals"],
+                target_objs=decal_targets,
+                mats=mats,
+                collection=col_micro,
+                bvh_cache=bvh_cache,
+            )
+        if spec.get("foundation_skirts"):
+            skirt_targets = list(terrain_objs) if terrain_objs else list(col_street.objects)
+            micro_detail_engine.build_foundation_transition_skirts(
+                spec["foundation_skirts"],
+                terrain_objs=skirt_targets,
+                mats=mats,
+                collection=col_micro,
+                bvh_cache=bvh_cache,
+            )
+        if spec.get("cables"):
+            cable_walls = list(wall_objs) if wall_objs else list(col_arch.objects)
+            micro_detail_engine.route_cables_and_conduits(
+                spec["cables"],
+                wall_objs=cable_walls,
+                mats=mats,
+                collection=col_micro,
+                bvh_cache=bvh_cache,
+            )
+
+    # 6d. World v4.5 Bounded Volumetric God-Ray Light Shafts (tagged `v4_light_shaft=True`, excluded from occlusion)
+    if spec.get("light_shafts"):
+        _build_volumetric_light_shafts(spec["light_shafts"], col_lights)
+
+    # 6e. Pre-Render Contact, Interior-Density, Terrain-Grounding & Camera-Framing Gate!
+    all_cameras: list[dict[str, Any]] = list(spec.get("views") or [])
+    if not spec.get("skip_audit_cameras", False):
+        all_cameras.extend(list(spec.get("audit_cameras") or []))
+    all_scene_mesh_objs = (
+        list(col_arch.objects)
+        + list(col_street.objects)
+        + list(col_foliage.objects)
+        + list(col_props.objects)
+        + list(terrain_objs)
+        + (list(col_micro.objects) if col_micro is not None else [])
+    )
+
     contact_audit_path = os.path.join(out_dir, "contact_audit.json")
     audit_sig = inspect.signature(placement_audit.audit_scene_contacts).parameters
     audit_kwargs: dict[str, Any] = {
@@ -2657,6 +3164,10 @@ def build_and_render_scene(spec: dict[str, Any]) -> dict[str, Any]:
         audit_kwargs["foundation_objs"] = foundation_objs
     if "terrain_objs" in audit_sig and terrain_objs:
         audit_kwargs["terrain_objs"] = terrain_objs
+    if "cameras_spec" in audit_sig and all_cameras:
+        audit_kwargs["cameras_spec"] = all_cameras
+    if "scene_objs" in audit_sig and all_scene_mesh_objs:
+        audit_kwargs["scene_objs"] = all_scene_mesh_objs
     audit_report = placement_audit.audit_scene_contacts(**audit_kwargs)
     # Mirror contact_audit.json into renders_dir so visual_critic.py auto-discovers it in either folder!
     try:
@@ -2664,10 +3175,12 @@ def build_and_render_scene(spec: dict[str, Any]) -> dict[str, Any]:
             json.dump(audit_report, fh, indent=2)
     except Exception:
         pass
+    cf_rep = audit_report.get("camera_framing") or {}
     print(
         f"[v4] contact_audit: passed={audit_report['passed']} "
         f"errors={audit_report['error_count']} warnings={audit_report['warning_count']} "
-        f"checked={audit_report['checked_props']}"
+        f"checked={audit_report['checked_props']} "
+        f"cam_framing={cf_rep.get('passed', True)}({cf_rep.get('error_count', 0)} err)"
     )
 
     for lt in spec.get("lights") or []:
@@ -2722,7 +3235,12 @@ def build_and_render_scene(spec: dict[str, Any]) -> dict[str, Any]:
         if view.get("dof_fstop") and style_mode == "cinema_blender":
             cam_d.dof.use_dof = True
             cam_d.dof.aperture_fstop = float(view["dof_fstop"])
-            cam_d.dof.focus_distance = (Vector(view["target"]) - Vector(view["at"])).length
+            if view.get("dof_focus_distance") is not None:
+                cam_d.dof.focus_distance = float(view["dof_focus_distance"])
+            elif view.get("dof_focus_target") is not None:
+                cam_d.dof.focus_distance = (Vector(view["dof_focus_target"]) - Vector(view["at"])).length
+            else:
+                cam_d.dof.focus_distance = (Vector(view["target"]) - Vector(view["at"])).length
         cam_o = bpy.data.objects.new(f"Cam_{vname}", cam_d)
         cam_o.location = tuple(view["at"])
         direction = Vector(view["target"]) - Vector(view["at"])
@@ -2744,17 +3262,18 @@ def build_and_render_scene(spec: dict[str, Any]) -> dict[str, Any]:
     cam_filter = {c.strip() for c in cam_filter_raw if c.strip()} if cam_filter_raw else None
 
     rendered_paths = {}
-    for view in spec.get("views") or []:
-        if cam_filter is not None and view["name"] not in cam_filter:
-            continue
-        rendered_paths[view["name"]] = _render_cam(view)
-
     audit_rendered_paths = {}
-    if not spec.get("skip_audit_cameras", False):
-        for aview in spec.get("audit_cameras") or []:
-            if cam_filter is not None and aview["name"] not in cam_filter:
+    if not spec.get("skip_render", False):
+        for view in spec.get("views") or []:
+            if cam_filter is not None and view["name"] not in cam_filter:
                 continue
-            audit_rendered_paths[aview["name"]] = _render_cam(aview)
+            rendered_paths[view["name"]] = _render_cam(view)
+
+        if not spec.get("skip_audit_cameras", False):
+            for aview in spec.get("audit_cameras") or []:
+                if cam_filter is not None and aview["name"] not in cam_filter:
+                    continue
+                audit_rendered_paths[aview["name"]] = _render_cam(aview)
 
     summary = {
         "status": "pass",
@@ -2793,6 +3312,8 @@ if __name__ == "__main__":
         spec["samples"] = int(argv[argv.index("--samples") + 1])
     if "--no-audit-cams" in argv:
         spec["skip_audit_cameras"] = True
+    if "--no-render" in argv:
+        spec["skip_render"] = True
     if "--cams" in argv:
         raw_cams = argv[argv.index("--cams") + 1]
         spec["cam_filter"] = [c.strip() for c in raw_cams.split(",") if c.strip()]

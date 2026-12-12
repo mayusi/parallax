@@ -5237,3 +5237,1053 @@ def build_crystal_mineral_cluster(
     collection.objects.link(ob_c)
 
     return [ob_c, ob_rock]
+
+
+
+# ------------------------------------------------------------------ Gothic-Botanical Conservatory Materials
+def build_mossy_willow_bark_material(mat_name: str = "v4_weeping_mossy_bark", style_mode: str = "cinema_blender"):
+    """Ancient gnarled weathered courtyard willow/wisteria bark with lush velvet moss creeping up trunk & boughs."""
+    import bpy
+
+    if mat_name in bpy.data.materials:
+        return bpy.data.materials[mat_name]
+    maps = arch_pbr.resolve_scan_maps("Bark012") or arch_pbr.resolve_scan_maps("Bark014")
+    mat = bpy.data.materials.new(mat_name)
+    mat.use_nodes = True
+    nt = mat.node_tree
+    bsdf = next(n for n in nt.nodes if n.type == "BSDF_PRINCIPLED")
+    tc = nt.nodes.new("ShaderNodeTexCoord")
+    geo = nt.nodes.new("ShaderNodeNewGeometry")
+    mp = nt.nodes.new("ShaderNodeMapping")
+    mp.inputs["Scale"].default_value = (1.45, 1.45, 1.45)
+    nt.links.new(tc.outputs["UV"], mp.inputs["Vector"])
+
+    def _load(p, non_color):
+        im = bpy.data.images.load(p, check_existing=True)
+        try:
+            im.colorspace_settings.name = "Non-Color" if non_color else "sRGB"
+        except Exception:
+            pass
+        return im
+
+    if maps.get("color"):
+        t = nt.nodes.new("ShaderNodeTexImage")
+        t.image = _load(maps["color"], False)
+        nt.links.new(mp.outputs["Vector"], t.inputs["Vector"])
+        col_out = t.outputs["Color"]
+    else:
+        rgb = nt.nodes.new("ShaderNodeRGB")
+        rgb.outputs[0].default_value = (0.18, 0.14, 0.10, 1.0)
+        col_out = rgb.outputs[0]
+
+    # Rich ancient weathered dark-umber bark tone
+    mix_t = nt.nodes.new("ShaderNodeMix")
+    mix_t.data_type = "RGBA"
+    mix_t.blend_type = "MULTIPLY"
+    mix_t.inputs["Factor"].default_value = 1.0
+    mix_t.inputs[7].default_value = (0.48, 0.44, 0.36, 1.0)
+    nt.links.new(col_out, mix_t.inputs[6])
+    col_out = mix_t.outputs[2]
+
+    # Upward-facing & lower-trunk lush courtyard moss patina!
+    sep_n = nt.nodes.new("ShaderNodeSeparateXYZ")
+    nt.links.new(geo.outputs["Normal"], sep_n.inputs["Vector"])
+    n_moss = nt.nodes.new("ShaderNodeTexNoise")
+    n_moss.inputs["Scale"].default_value = 0.85
+    n_moss.inputs["Detail"].default_value = 5.0
+    nt.links.new(geo.outputs["Position"], n_moss.inputs["Vector"])
+
+    mr_up = nt.nodes.new("ShaderNodeMapRange")
+    mr_up.clamp = True
+    mr_up.inputs["From Min"].default_value = 0.15
+    mr_up.inputs["From Max"].default_value = 0.85
+    mr_up.inputs["To Min"].default_value = 0.18
+    mr_up.inputs["To Max"].default_value = 0.72
+    nt.links.new(sep_n.outputs["Z"], mr_up.inputs["Value"])
+
+    mul_m = nt.nodes.new("ShaderNodeMath")
+    mul_m.operation = "MULTIPLY"
+    mul_m.use_clamp = True
+    nt.links.new(mr_up.outputs["Result"], mul_m.inputs[0])
+    nt.links.new(n_moss.outputs["Fac"], mul_m.inputs[1])
+
+    mix_moss = nt.nodes.new("ShaderNodeMix")
+    mix_moss.data_type = "RGBA"
+    mix_moss.blend_type = "MIX"
+    mix_moss.inputs[7].default_value = (0.09, 0.19, 0.055, 1.0)
+    nt.links.new(mul_m.outputs["Value"], mix_moss.inputs["Factor"])
+    nt.links.new(col_out, mix_moss.inputs[6])
+    col_out = mix_moss.outputs[2]
+
+    ao = nt.nodes.new("ShaderNodeAmbientOcclusion")
+    ao.samples = 8
+    ao.inputs["Distance"].default_value = 1.8
+    nt.links.new(col_out, ao.inputs["Color"])
+    mix_ao = nt.nodes.new("ShaderNodeMix")
+    mix_ao.data_type = "RGBA"
+    mix_ao.blend_type = "MULTIPLY"
+    mix_ao.inputs["Factor"].default_value = 0.48
+    nt.links.new(col_out, mix_ao.inputs[6])
+    nt.links.new(ao.outputs["AO"], mix_ao.inputs[7])
+    nt.links.new(mix_ao.outputs[2], bsdf.inputs["Base Color"])
+
+    bsdf.inputs["Roughness"].default_value = 0.86
+    if maps.get("normal"):
+        tn = nt.nodes.new("ShaderNodeTexImage")
+        tn.image = _load(maps["normal"], True)
+        nt.links.new(mp.outputs["Vector"], tn.inputs["Vector"])
+        nm = nt.nodes.new("ShaderNodeNormalMap")
+        nm.inputs["Strength"].default_value = 1.45 if style_mode != "stylized_aaa" else 0.55
+        nt.links.new(tn.outputs["Color"], nm.inputs["Color"])
+        nt.links.new(nm.outputs["Normal"], bsdf.inputs["Normal"])
+    return mat
+
+
+def build_weeping_leaf_material(
+    leaf_image_path: str | None = None,
+    mat_name: str = "v4_weeping_willow_leaves",
+    style_mode: str = "cinema_blender",
+):
+    """Multi-tone sunlit golden-emerald weeping willow/wisteria foliage shader with warm backlit translucency."""
+    import bpy
+
+    if mat_name in bpy.data.materials:
+        return bpy.data.materials[mat_name]
+
+    img_path = leaf_image_path
+    if not img_path:
+        for im in bpy.data.images:
+            fp = bpy.path.abspath(im.filepath) if im.filepath else ""
+            if "leaf_sprig" in im.name.lower() or "leaf_sprig" in fp.lower():
+                if fp and os.path.isfile(fp):
+                    img_path = fp
+                    break
+
+    mat = bpy.data.materials.new(mat_name)
+    mat.use_nodes = True
+    nt = mat.node_tree
+    nt.nodes.clear()
+    out = nt.nodes.new("ShaderNodeOutputMaterial")
+    geo = nt.nodes.new("ShaderNodeNewGeometry")
+
+    n_mac = nt.nodes.new("ShaderNodeTexNoise")
+    n_mac.inputs["Scale"].default_value = 0.22
+    n_mac.inputs["Detail"].default_value = 3.0
+    nt.links.new(geo.outputs["Position"], n_mac.inputs["Vector"])
+
+    n_fin = nt.nodes.new("ShaderNodeTexNoise")
+    n_fin.inputs["Scale"].default_value = 0.95
+    nt.links.new(geo.outputs["Position"], n_fin.inputs["Vector"])
+
+    mix_v = nt.nodes.new("ShaderNodeMix")
+    mix_v.data_type = "FLOAT"
+    mix_v.inputs["Factor"].default_value = 0.42
+    nt.links.new(n_mac.outputs["Fac"], mix_v.inputs["A"])
+    nt.links.new(n_fin.outputs["Fac"], mix_v.inputs["B"])
+
+    # Sunlit multi-tone courtyard willow palette: deep shaded moss-emerald -> lush willow green -> warm sunlit golden-chartreuse!
+    ramp = nt.nodes.new("ShaderNodeValToRGB")
+    ramp.color_ramp.elements[0].position = 0.20
+    ramp.color_ramp.elements[0].color = (0.045, 0.145, 0.042, 1.0)
+    el_m = ramp.color_ramp.elements.new(0.54)
+    el_m.color = (0.115, 0.285, 0.068, 1.0)
+    ramp.color_ramp.elements[2].position = 0.86
+    ramp.color_ramp.elements[2].color = (0.285, 0.410, 0.088, 1.0)  # sunlit golden-emerald tips!
+    nt.links.new(mix_v.outputs["Result"], ramp.inputs["Fac"])
+    col_out = ramp.outputs["Color"]
+
+    tex = None
+    bump_out = None
+    if img_path and os.path.isfile(img_path):
+        tex = nt.nodes.new("ShaderNodeTexImage")
+        tex.image = bpy.data.images.load(img_path, check_existing=True)
+        bw = nt.nodes.new("ShaderNodeRGBToBW")
+        nt.links.new(tex.outputs["Color"], bw.inputs["Color"])
+        mr_lum = nt.nodes.new("ShaderNodeMapRange")
+        mr_lum.clamp = True
+        mr_lum.inputs["From Min"].default_value = 0.10
+        mr_lum.inputs["From Max"].default_value = 0.56
+        mr_lum.inputs["To Min"].default_value = 0.68
+        mr_lum.inputs["To Max"].default_value = 1.28
+        nt.links.new(bw.outputs["Val"], mr_lum.inputs["Value"])
+        mix_l = nt.nodes.new("ShaderNodeMix")
+        mix_l.data_type = "RGBA"
+        mix_l.blend_type = "MULTIPLY"
+        mix_l.inputs["Factor"].default_value = 1.0
+        nt.links.new(col_out, mix_l.inputs[6])
+        nt.links.new(mr_lum.outputs["Result"], mix_l.inputs[7])
+        col_out = mix_l.outputs[2]
+
+        bump = nt.nodes.new("ShaderNodeBump")
+        bump.inputs["Strength"].default_value = 0.16 if style_mode != "stylized_aaa" else 0.07
+        bump.inputs["Distance"].default_value = 0.02
+        nt.links.new(bw.outputs["Val"], bump.inputs["Height"])
+        bump_out = bump.outputs["Normal"]
+
+    bsdf = nt.nodes.new("ShaderNodeBsdfPrincipled")
+    bsdf.inputs["Roughness"].default_value = 0.40
+    if "Coat Weight" in bsdf.inputs and style_mode != "stylized_aaa":
+        bsdf.inputs["Coat Weight"].default_value = 0.12
+    nt.links.new(col_out, bsdf.inputs["Base Color"])
+    if bump_out is not None:
+        nt.links.new(bump_out, bsdf.inputs["Normal"])
+
+    # Warm sunlit golden-emerald backlit canopy translucency
+    hsv_tl = nt.nodes.new("ShaderNodeHueSaturation")
+    hsv_tl.inputs["Hue"].default_value = 0.472
+    hsv_tl.inputs["Saturation"].default_value = 1.18
+    hsv_tl.inputs["Value"].default_value = 1.38
+    nt.links.new(col_out, hsv_tl.inputs["Color"])
+
+    transl = nt.nodes.new("ShaderNodeBsdfTranslucent")
+    nt.links.new(hsv_tl.outputs["Color"], transl.inputs["Color"])
+    if bump_out is not None:
+        nt.links.new(bump_out, transl.inputs["Normal"])
+
+    mix_tl = nt.nodes.new("ShaderNodeMixShader")
+    mix_tl.inputs["Fac"].default_value = 0.40
+    nt.links.new(bsdf.outputs["BSDF"], mix_tl.inputs[1])
+    nt.links.new(transl.outputs["BSDF"], mix_tl.inputs[2])
+
+    if tex is not None:
+        transp = nt.nodes.new("ShaderNodeBsdfTransparent")
+        mix_a = nt.nodes.new("ShaderNodeMixShader")
+        nt.links.new(tex.outputs["Alpha"], mix_a.inputs["Fac"])
+        nt.links.new(transp.outputs["BSDF"], mix_a.inputs[1])
+        nt.links.new(mix_tl.outputs["Shader"], mix_a.inputs[2])
+        nt.links.new(mix_a.outputs["Shader"], out.inputs["Surface"])
+    else:
+        nt.links.new(mix_tl.outputs["Shader"], out.inputs["Surface"])
+    return mat
+
+
+def build_cream_wisteria_blossom_material(mat_name: str = "v4_weeping_cream_blossoms", style_mode: str = "cinema_blender"):
+    """Delicate soft ivory-cream & warm honey-gold backlit wisteria blossom shader catching golden god-rays."""
+    import bpy
+
+    if mat_name in bpy.data.materials:
+        return bpy.data.materials[mat_name]
+    mat = bpy.data.materials.new(mat_name)
+    mat.use_nodes = True
+    nt = mat.node_tree
+    nt.nodes.clear()
+    out = nt.nodes.new("ShaderNodeOutputMaterial")
+    geo = nt.nodes.new("ShaderNodeNewGeometry")
+
+    n = nt.nodes.new("ShaderNodeTexNoise")
+    n.inputs["Scale"].default_value = 1.15
+    nt.links.new(geo.outputs["Position"], n.inputs["Vector"])
+
+    ramp = nt.nodes.new("ShaderNodeValToRGB")
+    ramp.color_ramp.elements[0].position = 0.20
+    ramp.color_ramp.elements[0].color = (0.86, 0.78, 0.56, 1.0)   # warm honey-champagne petal
+    el_m = ramp.color_ramp.elements.new(0.55)
+    el_m.color = (0.96, 0.92, 0.78, 1.0)                          # soft warm ivory cream
+    ramp.color_ramp.elements[2].position = 0.86
+    ramp.color_ramp.elements[2].color = (0.98, 0.84, 0.48, 1.0)   # sunlit pale golden nectar tip
+    nt.links.new(n.outputs["Fac"], ramp.inputs["Fac"])
+
+    bsdf = nt.nodes.new("ShaderNodeBsdfPrincipled")
+    bsdf.inputs["Roughness"].default_value = 0.46
+    if "Sheen Weight" in bsdf.inputs:
+        bsdf.inputs["Sheen Weight"].default_value = 0.25
+    nt.links.new(ramp.outputs["Color"], bsdf.inputs["Base Color"])
+
+    transl = nt.nodes.new("ShaderNodeBsdfTranslucent")
+    nt.links.new(ramp.outputs["Color"], transl.inputs["Color"])
+
+    mix_sh = nt.nodes.new("ShaderNodeMixShader")
+    mix_sh.inputs["Fac"].default_value = 0.48
+    nt.links.new(bsdf.outputs["BSDF"], mix_sh.inputs[1])
+    nt.links.new(transl.outputs["BSDF"], mix_sh.inputs[2])
+    nt.links.new(mix_sh.outputs["Shader"], out.inputs["Surface"])
+    return mat
+
+
+def build_gothic_mound_stone_material(mat_name: str = "v4_gothic_limestone_mossy", style_mode: str = "cinema_blender"):
+    """Prefer env_materials `gothic_limestone_mossy`, falling back to weathered mossy Gothic limestone."""
+    for cand_name, cand_role in (
+        (mat_name, "gothic_limestone_mossy"),
+        ("gothic_limestone_mossy", "gothic_limestone_mossy"),
+        ("v4_venetian_istrian_stone", "venetian_istrian_stone"),
+        ("v4_granite_curb", "granite_curb"),
+    ):
+        existing = _try_env_v4_material(cand_name, cand_role, style_mode=style_mode)
+        if existing is not None:
+            return existing
+    return build_istrian_urn_material(mat_name, style_mode=style_mode)
+
+
+def build_conservatory_tropical_leaf_material(
+    mat_name: str = "v4_conservatory_tropical_leaves",
+    style_mode: str = "cinema_blender",
+):
+    """Lush glossy veined Victorian conservatory fern & tropical Monstera shader with backlit translucency."""
+    import bpy
+
+    if mat_name in bpy.data.materials:
+        return bpy.data.materials[mat_name]
+    mat = bpy.data.materials.new(mat_name)
+    mat.use_nodes = True
+    nt = mat.node_tree
+    nt.nodes.clear()
+    out = nt.nodes.new("ShaderNodeOutputMaterial")
+    tc = nt.nodes.new("ShaderNodeTexCoord")
+    geo = nt.nodes.new("ShaderNodeNewGeometry")
+    sep_uv = nt.nodes.new("ShaderNodeSeparateXYZ")
+    nt.links.new(tc.outputs["UV"], sep_uv.inputs["Vector"])
+
+    n_var = nt.nodes.new("ShaderNodeTexNoise")
+    n_var.inputs["Scale"].default_value = 0.75
+    n_var.inputs["Detail"].default_value = 3.0
+    nt.links.new(geo.outputs["Position"], n_var.inputs["Vector"])
+
+    mix_f = nt.nodes.new("ShaderNodeMix")
+    mix_f.data_type = "FLOAT"
+    mix_f.inputs["Factor"].default_value = 0.36
+    nt.links.new(sep_uv.outputs["Y"], mix_f.inputs["A"])
+    nt.links.new(n_var.outputs["Fac"], mix_f.inputs["B"])
+
+    ramp = nt.nodes.new("ShaderNodeValToRGB")
+    ramp.color_ramp.elements[0].position = 0.14
+    ramp.color_ramp.elements[0].color = (0.028, 0.135, 0.036, 1.0)  # deep lush botanical emerald
+    el_m = ramp.color_ramp.elements.new(0.55)
+    el_m.color = (0.058, 0.245, 0.054, 1.0)                         # rich tropical Monstera jade
+    ramp.color_ramp.elements[2].position = 0.88
+    ramp.color_ramp.elements[2].color = (0.145, 0.365, 0.078, 1.0)  # warm sunlit conservatory frond tips
+    nt.links.new(mix_f.outputs["Result"], ramp.inputs["Fac"])
+
+    # Delicate parallel/pinnate botanical vein micro-bump driven by UV coordinates
+    vein = nt.nodes.new("ShaderNodeTexWave")
+    vein.wave_type = "BANDS"
+    vein.bands_direction = "DIAGONAL"
+    vein.inputs["Scale"].default_value = 11.0
+    vein.inputs["Distortion"].default_value = 1.2
+    nt.links.new(tc.outputs["UV"], vein.inputs["Vector"])
+
+    bump = nt.nodes.new("ShaderNodeBump")
+    bump.inputs["Strength"].default_value = 0.18 if style_mode != "stylized_aaa" else 0.08
+    bump.inputs["Distance"].default_value = 0.015
+    nt.links.new(vein.outputs["Fac"], bump.inputs["Height"])
+
+    bsdf = nt.nodes.new("ShaderNodeBsdfPrincipled")
+    bsdf.inputs["Roughness"].default_value = 0.28 if style_mode != "stylized_aaa" else 0.44
+    if "Specular IOR Level" in bsdf.inputs:
+        bsdf.inputs["Specular IOR Level"].default_value = 0.56
+    if "Coat Weight" in bsdf.inputs and style_mode != "stylized_aaa":
+        bsdf.inputs["Coat Weight"].default_value = 0.26
+        if "Coat Roughness" in bsdf.inputs:
+            bsdf.inputs["Coat Roughness"].default_value = 0.22
+    nt.links.new(ramp.outputs["Color"], bsdf.inputs["Base Color"])
+    nt.links.new(bump.outputs["Normal"], bsdf.inputs["Normal"])
+
+    hsv_tl = nt.nodes.new("ShaderNodeHueSaturation")
+    hsv_tl.inputs["Hue"].default_value = 0.478
+    hsv_tl.inputs["Saturation"].default_value = 1.18
+    hsv_tl.inputs["Value"].default_value = 1.38
+    nt.links.new(ramp.outputs["Color"], hsv_tl.inputs["Color"])
+
+    transl = nt.nodes.new("ShaderNodeBsdfTranslucent")
+    nt.links.new(hsv_tl.outputs["Color"], transl.inputs["Color"])
+    nt.links.new(bump.outputs["Normal"], transl.inputs["Normal"])
+
+    mix_sh = nt.nodes.new("ShaderNodeMixShader")
+    mix_sh.inputs["Fac"].default_value = 0.36
+    nt.links.new(bsdf.outputs["BSDF"], mix_sh.inputs[1])
+    nt.links.new(transl.outputs["BSDF"], mix_sh.inputs[2])
+    nt.links.new(mix_sh.outputs["Shader"], out.inputs["Surface"])
+    return mat
+
+
+# ------------------------------------------------------------------ Ancient Mossy Courtyard Weeping Tree
+def build_weeping_courtyard_tree(
+    name: str,
+    origin: tuple[float, float, float],
+    height: float,
+    collection,
+    bark_mat=None,
+    leaf_mat=None,
+    blossom_mat=None,
+    rock_mat=None,
+    seed: int = 91,
+    style_mode: str = "cinema_blender",
+) -> list[Any]:
+    """Generate an ancient gnarled mossy courtyard weeping willow / wisteria tree (`height ~14-18` studs)
+    rooted deeply (`z: -0.92..+0.82`) inside a smooth sculpted mossy stone-and-earth curb mound with broad
+    arched primary boughs, cascading sunlit golden-emerald weeping foliage curtains, and hanging soft
+    cream-gold backlit blossom racemes (`<= 14,000` tris total)."""
+    import bmesh
+    import bpy
+    from mathutils import Matrix, Vector
+
+    rng = random.Random(seed)
+    h_scale = max(0.58, height / 16.0)
+    b_mat = bark_mat or build_mossy_willow_bark_material(style_mode=style_mode)
+    l_mat = leaf_mat or build_weeping_leaf_material(style_mode=style_mode)
+    bl_mat = blossom_mat or build_cream_wisteria_blossom_material(style_mode=style_mode)
+    r_mat = rock_mat or build_gothic_mound_stone_material(style_mode=style_mode)
+    m_mat = build_mossy_soil_material(style_mode=style_mode)
+
+    # 1. Smooth sculpted mossy stone-and-earth curb mound extending deeply below origin.z (-0.95..+0.84)
+    mound_r = max(2.05, height * 0.155)
+    mound_h = max(0.76, height * 0.052)
+    ob_mound, mound_z_fn = _build_layered_basalt_moss_mound(
+        name=f"{name}_RootMound",
+        origin=origin,
+        radius=mound_r,
+        top_h=mound_h,
+        depth_below=0.95,
+        rock_mat=r_mat,
+        moss_mat=m_mat,
+        collection=collection,
+        rng=rng,
+    )
+
+    bm_wood = bmesh.new()
+    bm_leaf = bmesh.new()
+    bm_blos = bmesh.new()
+    uv_wood = bm_wood.loops.layers.uv.verify()
+    uv_leaf = bm_leaf.loops.layers.uv.verify()
+    uv_blos = bm_blos.loops.layers.uv.verify()
+
+    trunk_h = height * rng.uniform(0.38, 0.45)
+    r_base = max(0.56, height * 0.043)
+    r_top = r_base * rng.uniform(0.52, 0.60)
+
+    # 2. Ancient gnarled sinuous buttress trunk deeply rooted (-0.92..trunk_h) into the mossy stone mound
+    lean_az = rng.uniform(0.0, 2.0 * math.pi)
+    dx, dy = math.cos(lean_az), math.sin(lean_az)
+    lean_a = rng.uniform(0.55, 1.05) * h_scale
+    sway_a = rng.uniform(-0.55, 0.55) * h_scale
+    root_lobes = 6
+    root_phase = rng.uniform(0.0, 6.28)
+
+    trunk_ctrl = [
+        Vector((0.0, 0.0, -0.92)),
+        Vector((0.0, 0.0, mound_h * 0.68)),
+        Vector((dx * lean_a * 0.36 - dy * sway_a * 0.45, dy * lean_a * 0.36 + dx * sway_a * 0.45, mound_h + (trunk_h - mound_h) * 0.36)),
+        Vector((dx * lean_a * 0.80 + dy * sway_a * 0.35, dy * lean_a * 0.80 - dx * sway_a * 0.35, trunk_h * 0.72)),
+        Vector((dx * lean_a, dy * lean_a, trunk_h)),
+    ]
+    trunk_pts = _sample_spline(trunk_ctrl, steps_per_seg=4)
+    _add_smooth_tube(
+        bm_wood,
+        uv_wood,
+        trunk_pts,
+        r_start=r_base * 1.46,
+        r_end=r_top,
+        segs=16,
+        taper_power=1.15,
+        root_flare=0.70,
+        root_lobes=root_lobes,
+        root_phase=root_phase,
+        bark_roughness=0.07,
+        bark_phase=rng.uniform(0.0, 6.28),
+        cap_tip=True,
+    )
+
+    # 6 thick seamlessly-merged gnarled buttress root flutes hugging strictly along/inside the mossy mound!
+    for ri in range(root_lobes):
+        ra = (2.0 * math.pi * ri / root_lobes) + (-root_phase / root_lobes) + rng.uniform(-0.14, 0.14)
+        ca, sa = math.cos(ra), math.sin(ra)
+        reach = mound_r * rng.uniform(0.70, 0.88)
+        twist = rng.choice((-1.0, 1.0)) * 0.22 * h_scale
+        x0, y0 = ca * 0.06, sa * 0.06
+        x1, y1 = ca * (r_base * 0.92), sa * (r_base * 0.92)
+        x2, y2 = ca * (reach * 0.64) - sa * twist * 0.6, sa * (reach * 0.64) + ca * twist * 0.6
+        x3, y3 = ca * reach - sa * twist, sa * reach + ca * twist
+        p0 = Vector((x0, y0, mound_h + rng.uniform(0.60, 0.95) * h_scale))
+        p1 = Vector((x1, y1, mound_z_fn(x1, y1) + 0.12 * h_scale))
+        p2 = Vector((x2, y2, mound_z_fn(x2, y2) - 0.02))
+        p3 = Vector((x3, y3, -0.90))
+        _add_smooth_tube(
+            bm_wood,
+            uv_wood,
+            _sample_spline([p0, p1, p2, p3], steps_per_seg=3),
+            r_start=r_base * rng.uniform(0.46, 0.56),
+            r_end=r_base * 0.16,
+            segs=7,
+            taper_power=0.88,
+            bark_roughness=0.055,
+            bark_phase=rng.uniform(0.0, 6.28),
+            cap_tip=True,
+        )
+
+    def _trunk_at(tf: float):
+        idx_f = max(0.0, min(1.0, tf)) * (len(trunk_pts) - 1)
+        i0 = min(len(trunk_pts) - 2, int(math.floor(idx_f)))
+        return trunk_pts[i0].lerp(trunk_pts[i0 + 1], idx_f - i0), (r_top + (r_base - r_top) * ((1.0 - tf) ** 0.90))
+
+    # 3. Broad spreading overarching willow/wisteria boughs -> forked sweeping limbs -> curtain anchor nodes!
+    crown_nodes: list[tuple[Vector, Vector, float]] = []       # upper airy crown dome sprigs
+    curtain_anchors: list[tuple[Vector, Vector, float]] = []   # (anchor_pos, outward_h_dir, drop_len)
+
+    n_boughs = 6
+    bough_az0 = rng.uniform(0.0, 6.28)
+    bough_specs = []
+    for bi in range(n_boughs):
+        t_dep = 0.72 + 0.26 * ((bi * 0.618034) % 1.0)
+        az = bough_az0 + (2.0 * math.pi * bi / n_boughs) + rng.uniform(-0.24, 0.24)
+        blen = height * rng.uniform(0.42, 0.54)
+        bough_specs.append((t_dep, az, blen, False))
+    # Central upper vaulted crown bough
+    bough_specs.append((0.97, rng.uniform(0.0, 6.28), height * rng.uniform(0.36, 0.44), True))
+
+    breeze_dir = Vector((math.cos(lean_az + 0.5), math.sin(lean_az + 0.5), 0.0)).normalized()
+
+    for t_dep, az, blen, is_apex in bough_specs:
+        p0, r_tr = _trunk_at(t_dep)
+        ca, sa = math.cos(az), math.sin(az)
+        fwd = Vector((ca, sa, 0.0))
+        lat = Vector((-sa, ca, 0.0))
+        crook = rng.choice((-1.0, 1.0)) * rng.uniform(0.55, 1.15) * h_scale
+
+        if is_apex:
+            p1 = p0 + fwd * (blen * 0.24) + lat * (crook * 0.38) + Vector((0.0, 0.0, blen * 0.52))
+            p2 = p0 + fwd * (blen * 0.60) - lat * (crook * 0.28) + Vector((0.0, 0.0, blen * 0.86))
+            p3 = p0 + fwd * (blen * 0.92) + lat * (crook * 0.25) + Vector((0.0, 0.0, blen * 0.92))
+        else:
+            rise = blen * rng.uniform(0.52, 0.74)
+            # Sweeping weeping-willow arch: rises boldly, then arches broadly outward & slightly downward at tip!
+            p1 = p0 + fwd * (blen * 0.30) + lat * (crook * 0.42) + Vector((0.0, 0.0, rise * 0.68))
+            p2 = p0 + fwd * (blen * 0.68) - lat * (crook * 0.30) + Vector((0.0, 0.0, rise * 1.04))
+            p3 = p0 + fwd * blen + lat * (crook * 0.32) + Vector((0.0, 0.0, rise * rng.uniform(0.62, 0.84)))
+
+        b_pts = _sample_spline([p0, p1, p2, p3], steps_per_seg=3)
+        r_b0 = r_tr * (0.86 if is_apex else rng.uniform(0.44, 0.56))
+        r_b1 = max(0.036, r_base * 0.13)
+        _add_smooth_tube(
+            bm_wood,
+            uv_wood,
+            b_pts,
+            r_start=r_b0,
+            r_end=r_b1,
+            segs=9,
+            taper_power=0.86,
+            bark_roughness=0.05,
+            bark_phase=rng.uniform(0.0, 6.28),
+            cap_tip=True,
+        )
+
+        # 3 arching secondary branches per primary bough
+        for si in range(3):
+            sf = 0.36 + 0.56 * (si / 2.0)
+            i0 = min(len(b_pts) - 2, int(sf * (len(b_pts) - 1)))
+            s_orig = b_pts[i0].lerp(b_pts[i0 + 1], 0.5)
+            side = 1.0 if (si % 2 == 0) else -1.0
+            s_az = az + side * rng.uniform(0.44, 1.04)
+            s_len = blen * rng.uniform(0.40, 0.58)
+            sfwd = Vector((math.cos(s_az), math.sin(s_az), 0.0))
+            s_mid = s_orig + sfwd * (s_len * 0.52) + Vector((0.0, 0.0, s_len * rng.uniform(0.26, 0.44)))
+            s_tip = s_orig + sfwd * s_len + Vector((0.0, 0.0, s_len * rng.uniform(-0.08, 0.16)))
+            s_pts = _sample_spline([s_orig, s_mid, s_tip], steps_per_seg=3)
+            _add_smooth_tube(
+                bm_wood,
+                uv_wood,
+                s_pts,
+                r_start=max(0.038, r_b0 * 0.42),
+                r_end=max(0.016, r_base * 0.052),
+                segs=6,
+                cap_tip=True,
+            )
+            crown_nodes.append((s_orig.lerp(s_mid, 0.55), (sfwd + Vector((0.0, 0.0, 0.45))).normalized(), 1.0))
+            crown_nodes.append((s_mid, (sfwd + Vector((0.0, 0.0, 0.32))).normalized(), 1.02))
+            crown_nodes.append((s_tip, (sfwd + Vector((0.0, 0.0, 0.12))).normalized(), 0.94))
+            curtain_anchors.append((s_mid, sfwd, rng.uniform(3.2, 5.4) * h_scale))
+            curtain_anchors.append((s_tip, sfwd, rng.uniform(3.8, 6.2) * h_scale))
+
+        crown_nodes.append((b_pts[len(b_pts) // 2], (fwd + Vector((0.0, 0.0, 0.42))).normalized(), 1.08))
+        crown_nodes.append((b_pts[-1], (fwd + Vector((0.0, 0.0, 0.18))).normalized(), 1.05))
+        curtain_anchors.append((b_pts[-1], fwd, rng.uniform(4.2, 6.4) * h_scale))
+
+    # 4a. Lush sunlit upper crown dome cushions tightly anchored along the arched willow boughs (zero floating leaves!)
+    for pos_n, out_d, n_sc in crown_nodes:
+        for _ in range(3):
+            az_j = rng.uniform(0.0, 6.28)
+            r_xy = rng.uniform(0.10, 0.72) * h_scale
+            pos = pos_n + Vector((math.cos(az_j) * r_xy, math.sin(az_j) * r_xy, rng.uniform(-0.12, 0.34) * h_scale))
+            aim = (out_d + Vector((rng.uniform(-0.52, 0.52), rng.uniform(-0.52, 0.52), rng.uniform(-0.08, 0.36)))).normalized()
+            q = Vector((0.0, 0.0, 1.0)).rotation_difference(aim)
+            sc = 1.85 * n_sc * rng.uniform(0.78, 1.24) * h_scale
+            roll0 = rng.uniform(0.0, 6.28)
+            tm = Matrix.Translation(pos) @ q.to_matrix().to_4x4() @ Matrix.Rotation(roll0, 4, "Z")
+            _add_vfolded_sprig_card(
+                bm_leaf,
+                uv_leaf,
+                tm=tm,
+                width=sc * 0.72,
+                length=sc,
+                v_fold=rng.uniform(0.18, 0.28),
+                arch=rng.uniform(0.16, 0.26),
+                droop=rng.uniform(0.16, 0.28),
+                mat_index=0,
+            )
+
+    # 4b. Graceful cascading vertical weeping willow foliage curtains + lush cream-gold wisteria blossoms!
+    min_walk_z = 2.9 * h_scale  # preserves clean walkable courtyard headroom beneath drooping curtains!
+    rng.shuffle(curtain_anchors)
+    blossom_strands: list[tuple[Vector, Vector, float]] = []
+
+    for ci, (anc_pos, out_h, raw_drop) in enumerate(curtain_anchors[:34]):
+        max_drop = max(1.4 * h_scale, anc_pos.z - min_walk_z)
+        drop = min(raw_drop, max_drop)
+        if drop < 1.2 * h_scale:
+            continue
+        out_sway = out_h * rng.uniform(0.35, 0.85) * h_scale + breeze_dir * rng.uniform(0.25, 0.72) * h_scale
+        p0 = anc_pos + Vector((0.0, 0.0, 0.04))
+        p1 = anc_pos + out_sway * 0.42 + Vector((0.0, 0.0, -drop * 0.34))
+        p2 = anc_pos + out_sway * 0.82 + Vector((0.0, 0.0, -drop * 0.68))
+        p3 = anc_pos + out_sway + Vector((0.0, 0.0, -drop))
+        c_pts = _sample_spline([p0, p1, p2, p3], steps_per_seg=2)
+
+        # Slender hanging willow stem running through the cascading curtain (mat_index=1 in canopy mesh!)
+        _add_smooth_tube(bm_leaf, uv_leaf, c_pts, r_start=0.020 * h_scale, r_end=0.008 * h_scale, segs=4, cap_tip=False, mat_index=1)
+
+        # Dress cascading strand with downward-hanging sunlit V-folded willow leaf sprigs!
+        for k in range(1, len(c_pts)):
+            seg_d = (c_pts[k] - c_pts[k - 1]).normalized()
+            aim_down = (seg_d * 0.82 + out_h * 0.18 + Vector((rng.uniform(-0.18, 0.18), rng.uniform(-0.18, 0.18), 0.0))).normalized()
+            q = Vector((0.0, 0.0, 1.0)).rotation_difference(aim_down)
+            sc = rng.uniform(1.38, 2.08) * h_scale * (1.06 - 0.16 * (k / len(c_pts)))
+            tm = Matrix.Translation(c_pts[k - 1]) @ q.to_matrix().to_4x4() @ Matrix.Rotation(rng.uniform(0.0, 6.28), 4, "Z")
+            _add_vfolded_sprig_card(
+                bm_leaf,
+                uv_leaf,
+                tm=tm,
+                width=sc * 0.62,
+                length=sc,
+                v_fold=rng.uniform(0.18, 0.28),
+                arch=rng.uniform(0.08, 0.16),
+                droop=rng.uniform(0.04, 0.10),
+                mat_index=0,
+            )
+
+        # Attach lush cream-gold hanging wisteria blossom racemes on ~78% of strands!
+        if ci < 26:
+            b_idx = min(len(c_pts) - 2, rng.randint(1, max(1, len(c_pts) - 3)))
+            blossom_strands.append((c_pts[b_idx], out_h, rng.uniform(1.35, 2.35) * h_scale))
+
+    # 5. Sculpted hanging cream-gold wisteria blossom racemes (tapered vertical cascades of cupped 3D florets!)
+    def _add_wisteria_floret(pos: Vector, out_dir: Vector, rad: float):
+        q = Vector((0.0, 0.0, 1.0)).rotation_difference(out_dir.normalized())
+        tm = Matrix.Translation(pos) @ q.to_matrix().to_4x4() @ Matrix.Rotation(rng.uniform(0.0, 6.28), 4, "Z")
+        vc = bm_blos.verts.new(tm @ Vector((0.0, 0.0, -rad * 0.15)))
+        for pi in range(4):
+            a = 2.0 * math.pi * (pi / 4.0)
+            v1 = bm_blos.verts.new(tm @ Vector((math.cos(a - 0.45) * rad * 0.72, math.sin(a - 0.45) * rad * 0.72, rad * 0.24)))
+            v2 = bm_blos.verts.new(tm @ Vector((math.cos(a) * rad, math.sin(a) * rad, rad * 0.42)))
+            v3 = bm_blos.verts.new(tm @ Vector((math.cos(a + 0.45) * rad * 0.72, math.sin(a + 0.45) * rad * 0.72, rad * 0.24)))
+            try:
+                f = bm_blos.faces.new((vc, v1, v2, v3))
+                f.smooth = True
+                for lp in f.loops:
+                    lp[uv_blos].uv = (0.5, 0.5)
+            except ValueError:
+                pass
+
+    for b_top, out_h, r_len in blossom_strands:
+        n_fl = 10
+        for fi in range(n_fl):
+            tf = fi / max(1, n_fl - 1)
+            # Taper raceme gracefully from lush shoulder at top down to delicate pointed bud tip
+            env = 1.0 - 0.58 * tf
+            ang = fi * 2.39996 + rng.uniform(-0.22, 0.22)  # golden-angle phyllotaxis!
+            rad_off = (0.18 * h_scale) * env
+            sway_off = breeze_dir * (0.24 * tf * h_scale)
+            fpos = b_top + sway_off + Vector((math.cos(ang) * rad_off, math.sin(ang) * rad_off, -tf * r_len))
+            fdir = Vector((math.cos(ang) * 0.75, math.sin(ang) * 0.75, -0.45)).normalized()
+            _add_wisteria_floret(fpos, fdir, rad=rng.uniform(0.16, 0.24) * h_scale * env)
+
+    bmesh.ops.recalc_face_normals(bm_wood, faces=bm_wood.faces)
+    me_w = bpy.data.meshes.new(f"{name}_Trunk")
+    bm_wood.to_mesh(me_w)
+    bm_wood.free()
+    me_w.materials.append(b_mat)
+    ob_w = bpy.data.objects.new(f"{name}_Trunk", me_w)
+    ob_w.location = origin
+    collection.objects.link(ob_w)
+
+    me_l = bpy.data.meshes.new(f"{name}_Canopy")
+    bm_leaf.to_mesh(me_l)
+    bm_leaf.free()
+    me_l.materials.append(l_mat)
+    me_l.materials.append(b_mat)
+    ob_l = bpy.data.objects.new(f"{name}_Canopy", me_l)
+    ob_l.location = origin
+    collection.objects.link(ob_l)
+
+    bmesh.ops.recalc_face_normals(bm_blos, faces=bm_blos.faces)
+    me_b = bpy.data.meshes.new(f"{name}_Blossoms")
+    bm_blos.to_mesh(me_b)
+    bm_blos.free()
+    me_b.materials.append(bl_mat)
+    ob_b = bpy.data.objects.new(f"{name}_Blossoms", me_b)
+    ob_b.location = origin
+    collection.objects.link(ob_b)
+
+    return [ob_w, ob_l, ob_b, ob_mound]
+
+
+# ------------------------------------------------------------------ Victorian Conservatory Fern & Tropical Monstera
+def _build_conservatory_urn(
+    name: str,
+    origin: tuple[float, float, float],
+    urn_h: float,
+    r_rim: float,
+    urn_mat,
+    soil_mat,
+    collection,
+    rng: random.Random,
+):
+    """Build a carved fluted Victorian conservatory terracotta/verdigris-brass urn seated DEAD-FLUSH at local Z=0.0."""
+    import bmesh
+    import bpy
+
+    bm = bmesh.new()
+    uv = bm.loops.layers.uv.verify()
+
+    # 1. Beveled square classical Attic base plinth seated at EXACT local Z = 0.0 (zero sinking, zero floating!)
+    plinth_h = max(0.18, urn_h * 0.12)
+    plinth_hw = r_rim * 0.80
+    _add_beveled_box(bm, uv, -plinth_hw, plinth_hw, -plinth_hw, plinth_hw, 0.0, plinth_h, bevel=0.018, segments=1, mat_index=0, tile=3.2)
+    _add_beveled_box(
+        bm, uv, -plinth_hw * 0.86, plinth_hw * 0.86, -plinth_hw * 0.86, plinth_hw * 0.86, plinth_h - 0.005, plinth_h + 0.075, bevel=0.014, segments=1, mat_index=0, tile=3.2
+    )
+
+    # 2. Turned classical fluted campana urn body
+    z0 = plinth_h + 0.065
+    body_h = max(0.95, urn_h - z0)
+    profile = [
+        (0.00, 0.56, 0.00),
+        (0.09, 0.48, 0.00),
+        (0.16, 0.62, 0.00),
+        (0.24, 0.58, 0.015),
+        (0.42, 0.82, 0.055),
+        (0.66, 0.94, 0.050),
+        (0.82, 0.90, 0.00),
+        (0.90, 1.07, 0.00),
+        (0.98, 1.08, 0.00),
+        (1.00, 0.92, 0.00),
+        (0.86, 0.85, 0.00),
+    ]
+    n_seg = 20
+    n_flutes = 10
+    rings = []
+    for zf, rm, fl_amp in profile:
+        z = z0 + zf * body_h
+        ring = []
+        for s in range(n_seg):
+            ang = 2.0 * math.pi * (s / n_seg)
+            flute = math.cos(n_flutes * ang) * fl_amp if fl_amp > 0.0 else 0.0
+            rad = r_rim * (rm + flute)
+            ring.append(bm.verts.new((math.cos(ang) * rad, math.sin(ang) * rad, z)))
+        rings.append((ring, zf))
+
+    for (r0, v0), (r1, v1) in zip(rings[:-1], rings[1:]):
+        for s in range(n_seg):
+            sn = (s + 1) % n_seg
+            try:
+                f = bm.faces.new((r0[s], r0[sn], r1[sn], r1[s]))
+                f.smooth = True
+                f.material_index = 0
+                f.loops[0][uv].uv = (s / n_seg * 2.0, v0 * 1.4)
+                f.loops[1][uv].uv = ((s + 1) / n_seg * 2.0, v0 * 1.4)
+                f.loops[2][uv].uv = ((s + 1) / n_seg * 2.0, v1 * 1.4)
+                f.loops[3][uv].uv = (s / n_seg * 2.0, v1 * 1.4)
+            except ValueError:
+                pass
+
+    # 3. Recessed dark organic potting soil bed inside the urn rim
+    z_soil_edge = urn_h - 0.16 * (urn_h / 1.65)
+    z_soil_peak = urn_h - 0.06 * (urn_h / 1.65)
+    r_soil = r_rim * 0.87
+    n_rad = 3
+    n_ang = 16
+    ph = rng.uniform(0.0, 6.28)
+
+    def _sz(x: float, y: float) -> float:
+        r = math.hypot(x, y)
+        mound = math.exp(-((r / max(0.25, r_soil * 0.65)) ** 2))
+        return z_soil_edge + (z_soil_peak - z_soil_edge) * mound + 0.01 * math.sin(x * 7.0 + ph) * math.cos(y * 7.0)
+
+    vc = bm.verts.new((0.0, 0.0, _sz(0.0, 0.0)))
+    s_rings = []
+    for ir in range(1, n_rad + 1):
+        rad = r_soil * (ir / n_rad)
+        s_ring = []
+        for ia in range(n_ang):
+            a = 2.0 * math.pi * (ia / n_ang)
+            x, y = math.cos(a) * rad, math.sin(a) * rad
+            s_ring.append(bm.verts.new((x, y, _sz(x, y))))
+        s_rings.append(s_ring)
+
+    for ia in range(n_ang):
+        ian = (ia + 1) % n_ang
+        try:
+            f = bm.faces.new((vc, s_rings[0][ia], s_rings[0][ian]))
+            f.smooth = True
+            f.material_index = 1
+            for lp in f.loops:
+                lp[uv].uv = (lp.vert.co.x * 0.8, lp.vert.co.y * 0.8)
+        except ValueError:
+            pass
+    for r0, r1 in zip(s_rings[:-1], s_rings[1:]):
+        for ia in range(n_ang):
+            ian = (ia + 1) % n_ang
+            try:
+                f = bm.faces.new((r0[ia], r1[ia], r1[ian], r0[ian]))
+                f.smooth = True
+                f.material_index = 1
+                for lp in f.loops:
+                    lp[uv].uv = (lp.vert.co.x * 0.8, lp.vert.co.y * 0.8)
+            except ValueError:
+                pass
+
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    # Clamp exact bottom floor to >= 0.0 so min_z == origin.z with 0.000 precision!
+    for v in bm.verts:
+        if v.co.z < 0.0:
+            v.co.z = 0.0
+    me = bpy.data.meshes.new(f"{name}_Urn")
+    bm.to_mesh(me)
+    bm.free()
+    me.materials.append(urn_mat)
+    me.materials.append(soil_mat)
+    ob = bpy.data.objects.new(f"{name}_Urn", me)
+    ob.location = origin
+    collection.objects.link(ob)
+    return ob, z_soil_peak
+
+
+def build_conservatory_fern_and_monstera(
+    name: str,
+    origin: tuple[float, float, float],
+    scale: float,
+    collection,
+    urn_mat=None,
+    soil_mat=None,
+    leaf_mat=None,
+    seed: int = 97,
+    style_mode: str = "cinema_blender",
+) -> list[Any]:
+    """Generate an oversized Victorian botanical conservatory fern & tropical Monstera specimen
+    (`height ~4.8-5.8 * scale` studs) rooted in a carved fluted terracotta/verdigris-brass classical urn
+    (seated dead-flush at `origin.z`) with 11 arching pinnate fern fronds + 6 sculpted broad tropical
+    Monstera leaves on curved petioles (`<= 6,500` tris total)."""
+    import bmesh
+    import bpy
+    from mathutils import Matrix, Vector
+
+    rng = random.Random(seed)
+    sc = max(0.35, float(scale))
+
+    if urn_mat is not None:
+        u_mat = urn_mat
+    else:
+        # Alternate classical fluted terracotta and weathered verdigris-iron conservatory urns by seed parity
+        if seed % 2 == 0:
+            u_mat = _try_env_v4_material("v4_wrought_iron_verdigris", "wrought_iron_verdigris", style_mode=style_mode) or build_terracotta_pot_material(style_mode=style_mode)
+        else:
+            u_mat = build_terracotta_pot_material(style_mode=style_mode)
+    s_mat = soil_mat or build_soil_material(style_mode=style_mode)
+    l_mat = leaf_mat or build_conservatory_tropical_leaf_material(style_mode=style_mode)
+
+    urn_h = 1.66 * sc
+    r_rim = 0.94 * sc
+    ob_urn, z_soil = _build_conservatory_urn(
+        name=name,
+        origin=origin,
+        urn_h=urn_h,
+        r_rim=r_rim,
+        urn_mat=u_mat,
+        soil_mat=s_mat,
+        collection=collection,
+        rng=rng,
+    )
+
+    bm = bmesh.new()
+    uv = bm.loops.layers.uv.verify()
+
+    # 1. 11 Gracefully Arching Victorian Sword-Fern Fronds (2 concentric arching tiers!)
+    base_az = rng.uniform(0.0, 6.28)
+    fern_tiers = [
+        (6, (0.34, 0.54), (2.45, 3.15), (0.62, 0.85), 0.36 * r_rim),  # lower cascading fern ring
+        (5, (0.68, 0.92), (2.35, 2.95), (0.46, 0.68), 0.22 * r_rim),  # mid fountain fern ring
+    ]
+    for ti, (n_f, el_rng, len_rng, drop_rng, r_off) in enumerate(fern_tiers):
+        for fi in range(n_f):
+            az = base_az + ti * 0.52 + (2.0 * math.pi * fi / n_f) + rng.uniform(-0.22, 0.22)
+            elev = rng.uniform(*el_rng)
+            flen = rng.uniform(*len_rng) * sc
+            drop = flen * rng.uniform(*drop_rng)
+            ca, sa = math.cos(az), math.sin(az)
+            fwd_h = Vector((ca, sa, 0.0))
+            side_h = Vector((-sa, ca, 0.0))
+            p_start = Vector((ca * r_off, sa * r_off, z_soil - 0.06 * sc))
+
+            # Curved arching midrib rachis spine (7 points, clamped cleanly >= 0.30*sc above floor!)
+            n_sp = 7
+            sp_pts = []
+            for k in range(n_sp):
+                tk = k / (n_sp - 1)
+                r_d = flen * (tk ** 0.92) * math.cos(elev * (1.0 - 0.55 * tk))
+                z_v = flen * math.sin(elev) * (tk * (1.0 - 0.30 * tk)) - drop * (tk ** 2.15)
+                sway = math.sin(tk * math.pi) * rng.uniform(-0.10, 0.10) * flen * 0.15
+                pt_sp = p_start + fwd_h * r_d + side_h * sway + Vector((0.0, 0.0, z_v))
+                if pt_sp.z < 0.32 * sc:
+                    pt_sp.z = 0.32 * sc
+                sp_pts.append(pt_sp)
+
+            _add_smooth_tube(
+                bm,
+                uv,
+                sp_pts,
+                r_start=0.028 * sc,
+                r_end=0.007 * sc,
+                segs=4,
+                cap_tip=True,
+                mat_index=0,
+            )
+
+            # 14 pairs of delicately arched pointed fern pinnae along both sides of the curved midrib!
+            n_pairs = 14
+            max_pin_len = flen * 0.24
+            for pi in range(n_pairs):
+                tf = 0.14 + 0.84 * (pi / max(1, n_pairs - 1))
+                idx_f = tf * (n_sp - 1)
+                i0 = min(n_sp - 2, int(math.floor(idx_f)))
+                bp = sp_pts[i0].lerp(sp_pts[i0 + 1], idx_f - i0)
+                st = (sp_pts[i0 + 1] - sp_pts[i0]).normalized()
+                ss = st.cross(Vector((0.0, 0.0, 1.0)))
+                ss = ss.normalized() if ss.length > 1e-4 else side_h.copy()
+                su = ss.cross(st).normalized()
+
+                env = math.sin(max(0.05, min(0.98, (tf - 0.08) / 0.92)) * math.pi) ** 0.65
+                plen = max(0.14 * sc, max_pin_len * env * rng.uniform(0.92, 1.10))
+                pw = max(0.042 * sc, plen * 0.24)
+                for side_s in (-1.0, 1.0):
+                    sv = ss * side_s
+                    dout = (sv * 0.82 + st * 0.44 + su * 0.24).normalized()
+                    wv = st * (pw * 0.5)
+                    p0 = bp + sv * (0.012 * sc)
+                    pm = p0 + dout * (plen * 0.55) + su * (plen * 0.05) + Vector((0.0, 0.0, -plen * 0.06))
+                    pt = p0 + dout * plen + Vector((0.0, 0.0, -plen * 0.18))
+                    v0a = bm.verts.new(p0 - wv * 0.65)
+                    v0b = bm.verts.new(p0 + wv * 0.65)
+                    vma = bm.verts.new(pm - wv)
+                    vmb = bm.verts.new(pm + wv)
+                    vt = bm.verts.new(pt)
+                    try:
+                        f1 = bm.faces.new((v0a, v0b, vmb, vma))
+                        f2 = bm.faces.new((vma, vmb, vt))
+                        f1.smooth = True
+                        f2.smooth = True
+                        f1.loops[0][uv].uv = (0.0, tf * 0.6)
+                        f1.loops[1][uv].uv = (1.0, tf * 0.6)
+                        f1.loops[2][uv].uv = (1.0, min(1.0, tf * 0.6 + 0.30))
+                        f1.loops[3][uv].uv = (0.0, min(1.0, tf * 0.6 + 0.30))
+                        f2.loops[0][uv].uv = (0.0, min(1.0, tf * 0.6 + 0.30))
+                        f2.loops[1][uv].uv = (1.0, min(1.0, tf * 0.6 + 0.30))
+                        f2.loops[2][uv].uv = (0.5, 1.0)
+                    except ValueError:
+                        pass
+
+    # 2. 6 Sculptural Broad Tropical Monstera / Alocasia Leaves on Tall Arching Petioles!
+    n_mon = 6
+    mon_az0 = base_az + 0.32
+    for mi in range(n_mon):
+        az = mon_az0 + (2.0 * math.pi * mi / n_mon) + rng.uniform(-0.24, 0.24)
+        ca, sa = math.cos(az), math.sin(az)
+        fwd = Vector((ca, sa, 0.0))
+        # Tall graceful arching petiole rising from heart of the conservatory urn, curving cleanly into leaf UNDERSIDE!
+        pet_h = rng.uniform(2.05, 3.15) * sc * (1.10 if mi < 2 else 0.94)
+        pet_r = rng.uniform(0.68, 1.32) * sc
+        p0 = Vector((ca * 0.14 * sc, sa * 0.14 * sc, z_soil - 0.08 * sc))
+        p1 = p0 + fwd * (pet_r * 0.45) + Vector((0.0, 0.0, pet_h * 0.48))
+        p2 = p0 + fwd * pet_r + Vector((0.0, 0.0, pet_h))
+
+        bl_len = rng.uniform(1.38, 1.88) * sc
+        bl_w = bl_len * rng.uniform(0.76, 0.88)
+        pitch = rng.uniform(0.30, 0.58)  # tilted outward to display glossy blade toward room light!
+        roll = rng.uniform(-0.20, 0.20)
+        tm = (
+            Matrix.Translation(p2)
+            @ Matrix.Rotation(az - 0.5 * math.pi, 4, "Z")
+            @ Matrix.Rotation(-pitch, 4, "X")
+            @ Matrix.Rotation(roll, 4, "Y")
+        )
+        # Terminate petiole cleanly INTO the underside midrib base (curving up from underneath -> ZERO poke-through!)
+        p_attach = tm @ Vector((0.0, 0.02 * bl_len, -0.01 * sc))
+        p_under = tm @ Vector((0.0, -0.06 * bl_len, -0.45 * sc))
+        p1 = p0.lerp(p_under, 0.55) + Vector((0.0, 0.0, 0.25 * sc))
+        pet_pts = _sample_spline([p0, p1, p_under, p_attach], steps_per_seg=3)
+        _add_smooth_tube(bm, uv, pet_pts, r_start=0.040 * sc, r_end=0.018 * sc, segs=5, cap_tip=False, mat_index=0)
+
+        # Smooth 8-station sculpted 3D cupped heart-lobed tropical Monstera/Alocasia blade!
+        # Midrib starts cleanly at y=0.0 while outer heart-lobes sweep gracefully back to y=-0.12 (real sinus!)
+        # (y_mid_frac, y_lobe_off, half_w_frac, midrib_z_arch, edge_cup_z, notch_pinch)
+        stations = [
+            (0.00, -0.12, 0.22, 0.00, 0.05, 1.00),  # rounded heart basal lobes flanking clean sinus at y=0
+            (0.05, -0.06, 0.42, 0.02, 0.08, 1.00),  # lower heart curve
+            (0.16,  0.00, 0.50, 0.05, 0.10, 1.00),  # widest lower shoulder
+            (0.32,  0.00, 0.48, 0.07, 0.11, 0.84),  # graceful first Monstera scallop indentation
+            (0.48,  0.00, 0.45, 0.07, 0.10, 0.96),  # mid broad lobe
+            (0.64,  0.00, 0.38, 0.05, 0.08, 0.85),  # second graceful scallop indentation
+            (0.79,  0.00, 0.27, 0.01, 0.04, 0.96),  # upper curved lobe
+            (0.91,  0.00, 0.13, -0.04, -0.01, 1.00), # tapered apex shoulder
+        ]
+        rows = []
+        for ym, yoff, hwf, mz, ez, pinch in stations:
+            y_c = ym * bl_len
+            y_o = (ym + yoff) * bl_len
+            y_m = (ym + yoff * 0.65) * bl_len
+            hw = hwf * bl_w * pinch
+            row = [
+                bm.verts.new(tm @ Vector((-hw, y_o, (mz + ez) * bl_len))),
+                bm.verts.new(tm @ Vector((-hw * 0.50, y_m, (mz + ez * 0.55) * bl_len))),
+                bm.verts.new(tm @ Vector((0.0, y_c, mz * bl_len))),
+                bm.verts.new(tm @ Vector((hw * 0.50, y_m, (mz + ez * 0.55) * bl_len))),
+                bm.verts.new(tm @ Vector((hw, y_o, (mz + ez) * bl_len))),
+            ]
+            rows.append((row, max(0.0, min(1.0, ym))))
+
+        u_cols = (0.0, 0.25, 0.5, 0.75, 1.0)
+        for (r0, v0), (r1, v1) in zip(rows[:-1], rows[1:]):
+            for ci in range(4):
+                try:
+                    f = bm.faces.new((r0[ci], r0[ci + 1], r1[ci + 1], r1[ci]))
+                    f.smooth = True
+                    f.loops[0][uv].uv = (u_cols[ci], v0)
+                    f.loops[1][uv].uv = (u_cols[ci + 1], v0)
+                    f.loops[2][uv].uv = (u_cols[ci + 1], v1)
+                    f.loops[3][uv].uv = (u_cols[ci], v1)
+                except ValueError:
+                    pass
+        # Graceful drooping tropical drip-tip apex
+        v_tip = bm.verts.new(tm @ Vector((0.0, bl_len * 1.03, -0.14 * bl_len)))
+        last_row, last_v = rows[-1]
+        for ci in range(4):
+            try:
+                f = bm.faces.new((last_row[ci], last_row[ci + 1], v_tip))
+                f.smooth = True
+                f.loops[0][uv].uv = (u_cols[ci], last_v)
+                f.loops[1][uv].uv = (u_cols[ci + 1], last_v)
+                f.loops[2][uv].uv = (0.5, 1.0)
+            except ValueError:
+                pass
+
+    # Guarantee zero drooping foliage vertices poke below floor plane Z = 0.08 * sc
+    for v in bm.verts:
+        if v.co.z < 0.08 * sc:
+            v.co.z = 0.08 * sc
+
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    me_f = bpy.data.meshes.new(f"{name}_Foliage")
+    bm.to_mesh(me_f)
+    bm.free()
+    me_f.materials.append(l_mat)
+    ob_f = bpy.data.objects.new(f"{name}_Foliage", me_f)
+    ob_f.location = origin
+    collection.objects.link(ob_f)
+
+    return [ob_urn, ob_f]

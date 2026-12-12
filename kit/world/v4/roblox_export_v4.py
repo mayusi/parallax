@@ -75,6 +75,11 @@ _SKY_BACKDROP_TOKENS = (
     "starfield",
     "exoplanet_moon",
     "planet_moon",
+    "lightshaft",
+    "light_shaft",
+    "godray",
+    "god_ray",
+    "volumetric_shaft",
 )
 
 _DECORATIVE_NAME_TOKENS = (
@@ -119,6 +124,12 @@ _DECORATIVE_NAME_TOKENS = (
     "strip_light",
     "spore_pod",
     "reactor_core",
+    "decal",
+    "waterfall",
+    "poolwater",
+    "reflectingpool",
+    "water_spout",
+    "foam",
 )
 
 _STRUCTURAL_NAME_TOKENS = (
@@ -159,6 +170,12 @@ _STRUCTURAL_NAME_TOKENS = (
     "holotable",
     "workbench",
     "relicpedestal",
+    "conservatory",
+    "cloister",
+    "aqueduct",
+    "orrerypodium",
+    "library",
+    "poolrim",
 )
 
 _DECORATIVE_MAT_TOKENS = (
@@ -174,12 +191,19 @@ _DECORATIVE_MAT_TOKENS = (
     "beacon_amber",
     "tungsten_interior",
     "reactor_core",
+    "decal",
+    "waterfall",
+    "light_shaft",
 )
 
 
-def is_sky_backdrop_object(obj_name: str, is_backdrop_prop: bool = False) -> bool:
-    """Return True if an object is a sky backdrop / celestial mesh excluded from Roblox MeshPart export."""
-    if is_backdrop_prop:
+def is_sky_backdrop_object(
+    obj_name: str,
+    is_backdrop_prop: bool = False,
+    is_light_shaft: bool = False,
+) -> bool:
+    """Return True if an object is a sky backdrop, celestial body, or volumetric light shaft excluded from MeshPart export."""
+    if is_backdrop_prop or is_light_shaft:
         return True
     nm = str(obj_name or "").lower()
     return any(tok in nm for tok in _SKY_BACKDROP_TOKENS)
@@ -190,11 +214,15 @@ def classify_collision_class(
     col_name: str,
     material_names: list[str] | None = None,
     support_role: str | None = None,
+    is_decal: bool = False,
+    is_water: bool = False,
 ) -> tuple[bool, str]:
-    """Separate walkable/structural collision (`CanCollide: true`) from decorative foliage/clutter/trim (`false`)."""
-    if col_name in ("Botanical_Foliage", "Hero_Props_And_Clutter", "V4_Lights"):
+    """Separate walkable/structural collision (`CanCollide: true`) from decorative foliage/clutter/decals/water (`false`)."""
+    if is_decal or is_water or col_name in ("Botanical_Foliage", "Hero_Props_And_Clutter", "V4_Lights"):
         return False, "decorative"
     nm = str(obj_name or "").lower()
+    if any(tok in nm for tok in ("decal", "waterfall", "poolwater", "reflectingpool", "water_spout")):
+        return False, "decorative"
     mats_l = [str(m or "").lower() for m in (material_names or [])]
     if mats_l and all(any(tok in m for tok in _DECORATIVE_MAT_TOKENS) for m in mats_l):
         return False, "decorative"
@@ -231,11 +259,15 @@ def classify_collision_class(
 
 
 def resolve_lighting_mood(spec: dict[str, Any]) -> str:
-    """Resolve canonical lighting mood (`golden_hour` | `coastal_sun` | `twilight_neon` | `exoplanet_dark`) from scene spec."""
+    """Resolve canonical lighting mood (`golden_hour` | `solstice_golden` | `coastal_sun` | `twilight_neon` | `exoplanet_dark`)."""
     explicit = str(spec.get("lighting_mood") or "").strip().lower()
+    if explicit in ("solstice_golden", "solstice_cathedral"):
+        return "solstice_golden"
     if explicit in ("golden_hour", "coastal_sun", "twilight_neon", "exoplanet_dark"):
         return explicit
     gmode = str(spec.get("ground_mode") or "").strip().lower()
+    if gmode == "gothic_cliff_cloister":
+        return "solstice_golden"
     if gmode == "dark_exoplanet":
         return "exoplanet_dark"
     if gmode == "coastal_waterfront":
@@ -243,6 +275,8 @@ def resolve_lighting_mood(spec: dict[str, Any]) -> str:
     if gmode == "twilight_alley":
         return "twilight_neon"
     hdri = str((spec.get("atmosphere") or {}).get("hdri") or "").lower()
+    if any(tok in hdri for tok in ("solstice", "cathedral", "cloister")):
+        return "solstice_golden"
     if any(tok in hdri for tok in ("exoplanet", "erebus", "obsidian", "starfield")):
         return "exoplanet_dark"
     if any(tok in hdri for tok in ("evening", "night", "twilight", "dusk", "neon", "moon")):
@@ -261,8 +295,31 @@ def build_roblox_lighting(
     atmo = spec.get("atmosphere") if isinstance(spec.get("atmosphere"), dict) else {}
     hdri_id = str(atmo.get("hdri") or "belfast_sunset_puresky")
 
-    if mood == "exoplanet_dark":
+    if mood == "solstice_golden":
         bp_lighting: dict[str, Any] = {
+            "preset": "golden",
+            "clockTime": 16.4,
+            "brightness": 3.0,
+            "ambient": [84, 70, 54],
+            "outdoorAmbient": [162, 134, 98],
+            "exposure": -0.05,
+            "geographicLatitude": 44.0,
+            "lightingStyle": "Realistic",
+            "atmosphere": {
+                "density": 0.32,
+                "offset": 0.28,
+                "color": [248, 214, 164],
+                "decay": [182, 134, 88],
+                "glare": 0.52,
+                "haze": 2.2,
+            },
+            "bloom": {"intensity": 0.72, "size": 30, "threshold": 1.12},
+            "sunRays": {"intensity": 0.24, "spread": 0.82},
+            "colorCorrection": {"contrast": 0.10, "saturation": 0.10, "tint": [255, 245, 228]},
+            "clouds": {"cover": 0.36, "density": 0.42, "color": [255, 232, 198]},
+        }
+    elif mood == "exoplanet_dark":
+        bp_lighting = {
             "preset": "neon_night",
             "clockTime": 22.0,
             "brightness": 1.05,
@@ -427,9 +484,9 @@ def bake_roblox_sky_cubemap(
 
     mood = resolve_lighting_mood(spec)
     sun_cfg = atmo.get("sun") if isinstance(atmo.get("sun"), dict) else {}
-    default_elev = {"coastal_sun": 42.0, "twilight_neon": 4.5, "exoplanet_dark": 4.0}.get(mood, 19.0)
-    default_azim = {"coastal_sun": 145.0, "twilight_neon": 250.0, "exoplanet_dark": 240.0}.get(mood, 232.0)
-    default_clouds = {"coastal_sun": 0.30, "twilight_neon": 0.55, "exoplanet_dark": 0.35}.get(mood, 0.42)
+    default_elev = {"coastal_sun": 42.0, "twilight_neon": 4.5, "exoplanet_dark": 4.0, "solstice_golden": 24.0}.get(mood, 19.0)
+    default_azim = {"coastal_sun": 145.0, "twilight_neon": 250.0, "exoplanet_dark": 240.0, "solstice_golden": 218.0}.get(mood, 232.0)
+    default_clouds = {"coastal_sun": 0.30, "twilight_neon": 0.55, "exoplanet_dark": 0.35, "solstice_golden": 0.36}.get(mood, 0.42)
     elev = max(3.5, min(60.0, float(sun_cfg.get("elevation_deg", default_elev))))
     azim = float(sun_cfg.get("azimuth_deg", default_azim)) % 360.0
 
@@ -504,6 +561,10 @@ out_dir = cfg["out_meshes"]
 name = cfg["name"]
 max_tris = min(20000, max(100, int(cfg.get("max_tris", 20000))))
 target_tris = min(max_tris, max(50, int(cfg.get("target_tris", min(18500, int(max_tris * 0.925))))))
+bake_pbr = bool(cfg.get("bake_pbr", False))
+bake_res = max(64, min(2048, int(cfg.get("bake_res", 512))))
+bake_samples = max(1, min(64, int(cfg.get("bake_samples", 8))))
+max_baked_pieces = max(0, int(cfg.get("max_baked_pieces", 12)))
 world_dir = cfg["world_dir"]
 sys.path.insert(0, world_dir)
 import meshes_blender as MB
@@ -512,6 +573,171 @@ bpy.ops.wm.open_mainfile(filepath=blend_path)
 os.makedirs(out_dir, exist_ok=True)
 reg_path = os.path.join(out_dir, "meshes.json")
 reg = json.load(open(reg_path, encoding="utf-8")) if os.path.isfile(reg_path) else {}
+
+_bake_ready = False
+
+
+def _configure_cycles_for_bake() -> bool:
+    global _bake_ready
+    if _bake_ready:
+        return True
+    try:
+        scene = bpy.context.scene
+        scene.render.engine = "CYCLES"
+        gpu_ok = False
+        prefs = bpy.context.preferences.addons.get("cycles")
+        if prefs is not None:
+            cp = prefs.preferences
+            for backend in ("OPTIX", "CUDA", "HIP", "ONEAPI"):
+                try:
+                    cp.compute_device_type = backend
+                    cp.get_devices()
+                    devs = [d for d in cp.devices if d.type == backend]
+                    if devs:
+                        for d in cp.devices:
+                            d.use = d.type == backend
+                        gpu_ok = True
+                        break
+                except Exception:
+                    continue
+        scene.cycles.device = "GPU" if gpu_ok else "CPU"
+        scene.cycles.samples = bake_samples
+        scene.cycles.use_adaptive_sampling = False
+        scene.cycles.use_denoising = False
+        scene.cycles.max_bounces = 2
+        scene.render.bake.margin = 4
+        scene.render.bake.use_pass_direct = False
+        scene.render.bake.use_pass_indirect = False
+        scene.render.bake.use_pass_color = True
+        scene.render.bake.normal_space = "TANGENT"
+        _bake_ready = True
+        return True
+    except Exception:
+        return False
+
+
+def _ensure_bake_uv(obj) -> bool:
+    """Create a clean non-overlapping Smart UV Project layer for Roblox SurfaceAppearance baking."""
+    try:
+        bpy.ops.object.select_all(action="DESELECT")
+        obj.hide_viewport = False
+        obj.hide_render = False
+        obj.select_set(True)
+        bpy.context.view_layer.objects.active = obj
+        me = obj.data
+        uv_layer = me.uv_layers.get("BakeUV")
+        if uv_layer is None:
+            uv_layer = me.uv_layers.new(name="BakeUV")
+        me.uv_layers.active = uv_layer
+        uv_layer.active_render = True
+        bpy.ops.object.mode_set(mode="EDIT")
+        bpy.ops.mesh.select_all(action="SELECT")
+        bpy.ops.uv.smart_project(angle_limit=math.radians(66.0), island_margin=0.02)
+        bpy.ops.object.mode_set(mode="OBJECT")
+        return True
+    except Exception:
+        try:
+            if bpy.context.mode != "OBJECT":
+                bpy.ops.object.mode_set(mode="OBJECT")
+        except Exception:
+            pass
+        return len(obj.data.uv_layers) > 0
+
+
+def _bake_procedural_pbr(obj, pname: str, out_root: str) -> dict | None:
+    """Bake Diffuse (COLOR), Roughness, and Normal PNGs for procedural Cycles materials."""
+    mats = [m for m in obj.data.materials if m is not None and getattr(m, "use_nodes", False) and m.node_tree is not None]
+    if not mats:
+        return None
+    if not _configure_cycles_for_bake():
+        return None
+    if not _ensure_bake_uv(obj):
+        return None
+
+    bake_dir = os.path.join(out_root, "baked_pbr", pname)
+    os.makedirs(bake_dir, exist_ok=True)
+    baked_rel: dict[str, str] = {}
+    baked_sa: dict[str, str] = {}
+    passes = (
+        ("color", "ColorMap", "DIFFUSE", "sRGB", "color.png"),
+        ("roughness", "RoughnessMap", "ROUGHNESS", "Non-Color", "roughness.png"),
+        ("normal", "NormalMap", "NORMAL", "Non-Color", "normal.png"),
+    )
+
+    bpy.ops.object.select_all(action="DESELECT")
+    obj.hide_viewport = False
+    obj.hide_render = False
+    obj.select_set(True)
+    bpy.context.view_layer.objects.active = obj
+
+    for map_key, sa_key, bake_type, colorspace, fname in passes:
+        img = bpy.data.images.new(f"__bake_{pname}_{map_key}", width=bake_res, height=bake_res, alpha=False)
+        try:
+            img.colorspace_settings.name = colorspace
+        except Exception:
+            pass
+        temp_nodes = []
+        saved_active = []
+        saved_metallic = []
+        try:
+            for m in mats:
+                nt = m.node_tree
+                saved_active.append((nt, nt.nodes.active))
+                tex_n = nt.nodes.new("ShaderNodeTexImage")
+                tex_n.image = img
+                tex_n.select = True
+                nt.nodes.active = tex_n
+                temp_nodes.append((nt, tex_n))
+                # Temporarily zero Metallic during DIFFUSE bake so metallic shaders bake true base color
+                if bake_type == "DIFFUSE":
+                    for nd in nt.nodes:
+                        if nd.type == "BSDF_PRINCIPLED":
+                            msock = nd.inputs.get("Metallic")
+                            if msock is not None:
+                                links_info = [(lk.from_socket, lk.to_socket) for lk in list(msock.links)]
+                                orig_val = float(msock.default_value)
+                                for lk in list(msock.links):
+                                    nt.links.remove(lk)
+                                msock.default_value = 0.0
+                                saved_metallic.append((nt, msock, orig_val, links_info))
+
+            bpy.ops.object.bake(type=bake_type)
+            out_png = os.path.join(bake_dir, fname)
+            img.filepath_raw = out_png
+            img.file_format = "PNG"
+            img.save()
+            if os.path.isfile(out_png):
+                rel_p = f"baked_pbr/{pname}/{fname}"
+                baked_rel[map_key] = rel_p
+                baked_sa[sa_key] = rel_p
+        except Exception:
+            pass
+        finally:
+            for nt, msock, orig_val, links_info in saved_metallic:
+                try:
+                    msock.default_value = orig_val
+                    for fs, ts in links_info:
+                        nt.links.new(fs, ts)
+                except Exception:
+                    pass
+            for nt, tex_n in temp_nodes:
+                try:
+                    nt.nodes.remove(tex_n)
+                except Exception:
+                    pass
+            for nt, prev_act in saved_active:
+                try:
+                    nt.nodes.active = prev_act
+                except Exception:
+                    pass
+            try:
+                bpy.data.images.remove(img)
+            except Exception:
+                pass
+
+    if not baked_rel:
+        return None
+    return {"pbr": baked_rel, "surface_appearance": baked_sa}
 
 # Preserve any pre-existing custom PBR/trim metadata for this scene, then purge stale entries for `name`
 # so renamed/split chunks never leave legacy >20k entries behind in meshes.json.
@@ -873,6 +1099,11 @@ _SKY_BACKDROP_TOKENS = (
     "starfield",
     "exoplanet_moon",
     "planet_moon",
+    "lightshaft",
+    "light_shaft",
+    "godray",
+    "god_ray",
+    "volumetric_shaft",
 )
 _DECORATIVE_NAME_TOKENS = (
     "_glass",
@@ -916,6 +1147,12 @@ _DECORATIVE_NAME_TOKENS = (
     "strip_light",
     "spore_pod",
     "reactor_core",
+    "decal",
+    "waterfall",
+    "poolwater",
+    "reflectingpool",
+    "water_spout",
+    "foam",
 )
 _STRUCTURAL_NAME_TOKENS = (
     "_floor",
@@ -955,6 +1192,12 @@ _STRUCTURAL_NAME_TOKENS = (
     "holotable",
     "workbench",
     "relicpedestal",
+    "conservatory",
+    "cloister",
+    "aqueduct",
+    "orrerypodium",
+    "library",
+    "poolrim",
 )
 _DECORATIVE_MAT_TOKENS = (
     "glass",
@@ -969,20 +1212,27 @@ _DECORATIVE_MAT_TOKENS = (
     "beacon_amber",
     "tungsten_interior",
     "reactor_core",
+    "decal",
+    "waterfall",
+    "light_shaft",
 )
 
 
 def _is_sky_backdrop(obj) -> bool:
-    if hasattr(obj, "get") and bool(obj.get("v4_sky_backdrop")):
+    if hasattr(obj, "get") and (bool(obj.get("v4_sky_backdrop")) or bool(obj.get("v4_light_shaft"))):
         return True
     nm = obj.name.lower()
     return any(tok in nm for tok in _SKY_BACKDROP_TOKENS)
 
 
 def _classify_obj_collision(obj, col_name: str) -> tuple[bool, str]:
+    if hasattr(obj, "get") and (bool(obj.get("v4_decal")) or bool(obj.get("v4_water"))):
+        return False, "decorative"
     if col_name in ("Botanical_Foliage", "Hero_Props_And_Clutter", "V4_Lights"):
         return False, "decorative"
     nm = obj.name.lower()
+    if any(tok in nm for tok in ("decal", "waterfall", "poolwater", "reflectingpool", "water_spout")):
+        return False, "decorative"
     mats_l = [m.name.lower() for m in obj.data.materials if m is not None]
     if mats_l and all(any(tok in m for tok in _DECORATIVE_MAT_TOKENS) for m in mats_l):
         return False, "decorative"
@@ -1015,6 +1265,7 @@ target_cols = [
 
 used_names: set[str] = set()
 exported = []
+baked_pieces: list[str] = []
 for col_name in target_cols:
     col = bpy.data.collections.get(col_name)
     if not col:
@@ -1093,11 +1344,33 @@ for col_name in target_cols:
                 was_decimated = bool(piece["decimated"])
                 budget_method = str(piece["budget_method"])
 
-                # Compute world placement (Roblox coords: X=bx, Y=bz, Z=-by) and re-center vertices to bottom-center
+                # Compute world placement (Roblox coords: X=bx, Y=bz, Z=-by)
                 vs = pobj.data.vertices
                 if not vs or len(pobj.data.polygons) == 0:
                     bpy.data.objects.remove(pobj, do_unlink=True)
                     continue
+                pbr_info = _extract_material_pbr(pobj)
+                prev_entry = prev_v4.get(pname) or {}
+
+                # Smart procedural Cycles-to-Roblox PBR baking BEFORE recentering vertices so world-space
+                # shaders (4-layer terrain elevation, crevice dirt, magma fissures) bake at exact world coords!
+                was_baked_pbr = False
+                if (
+                    bake_pbr
+                    and len(baked_pieces) < max_baked_pieces
+                    and not pbr_info["pbr"].get("color")
+                    and not pbr_info["is_glass"]
+                    and pbr_info["materials"]
+                ):
+                    baked_res = _bake_procedural_pbr(pobj, pname, out_dir)
+                    if baked_res is not None:
+                        pbr_info["pbr"] = dict(baked_res["pbr"])
+                        pbr_info["surface_appearance"] = dict(baked_res["surface_appearance"])
+                        baked_pieces.append(pname)
+                        was_baked_pbr = True
+
+                # Re-center vertices to bottom-center for Roblox MeshPart origin
+                vs = pobj.data.vertices
                 co_arr = np.empty(len(vs) * 3, dtype=np.float32)
                 vs.foreach_get("co", co_arr)
                 co_arr = co_arr.reshape((-1, 3))
@@ -1111,9 +1384,6 @@ for col_name in target_cols:
                 co_arr[:, 2] -= z0
                 vs.foreach_set("co", co_arr.ravel())
                 pobj.data.update()
-
-                pbr_info = _extract_material_pbr(pobj)
-                prev_entry = prev_v4.get(pname) or {}
 
                 # Re-verify collision class on single-material split pieces (e.g. glass split off an arch batch)
                 piece_collide = collide and (not pbr_info["is_glass"]) and (not pbr_info["is_leaf"])
@@ -1158,6 +1428,8 @@ for col_name in target_cols:
                     reg_entry["pbr"] = prev_entry["pbr"]
                 if pbr_info["surface_appearance"]:
                     reg_entry["surface_appearance"] = pbr_info["surface_appearance"]
+                if was_baked_pbr:
+                    reg_entry["baked_pbr"] = True
                 for keep_key in ("trim", "trim_prefix", "tiling_pbr"):
                     if keep_key in prev_entry and keep_key not in reg_entry:
                         reg_entry[keep_key] = prev_entry[keep_key]
@@ -1185,6 +1457,8 @@ for col_name in target_cols:
                     exp_rec["pbr"] = reg_entry["pbr"]
                 if "surface_appearance" in reg_entry:
                     exp_rec["surface_appearance"] = reg_entry["surface_appearance"]
+                if was_baked_pbr:
+                    exp_rec["baked_pbr"] = True
                 exported.append(exp_rec)
                 bpy.data.objects.remove(pobj, do_unlink=True)
 
@@ -1200,6 +1474,8 @@ print(json.dumps({
     "structural_pieces": sum(1 for e in exported if e["collide"]),
     "decorative_pieces": sum(1 for e in exported if not e["collide"]),
     "decimated_pieces": sum(1 for e in exported if e["decimated"]),
+    "baked_pbr_count": len(baked_pieces),
+    "baked_pieces": baked_pieces,
     "max_piece_tris": max((e["exported_tris"] for e in exported), default=0),
     "original_total_tris": sum(e["original_tris"] for e in exported),
     "total_tris": sum(e["exported_tris"] for e in exported),
@@ -1339,6 +1615,10 @@ def export_v4_to_roblox(
     target_tris: int | None = None,
     bake_sky: bool = True,
     skies_dir: str | None = None,
+    bake_pbr: bool = False,
+    bake_res: int = 512,
+    bake_samples: int = 8,
+    max_baked_pieces: int = 12,
 ) -> dict[str, Any]:
     """Export a compiled World v4 `.blend` scene to Roblox Studio MeshParts + HDRI-matched Lighting/Sky + Walkable Collision + Enterable POIs."""
     t0 = time.time()
@@ -1366,6 +1646,10 @@ def export_v4_to_roblox(
             "name": f"{name}_v4",
             "max_tris": eff_max_tris,
             "target_tris": eff_target_tris,
+            "bake_pbr": bool(bake_pbr),
+            "bake_res": int(bake_res),
+            "bake_samples": int(bake_samples),
+            "max_baked_pieces": int(max_baked_pieces),
             "world_dir": WORLD_DIR,
         }, fh, indent=2)
     with open(py_path, "w", encoding="utf-8") as fh:
@@ -1485,6 +1769,8 @@ def export_v4_to_roblox(
         "structural_pieces": parsed.get("structural_pieces", sum(1 for e in exported_pieces if e.get("collide"))),
         "decorative_pieces": parsed.get("decorative_pieces", sum(1 for e in exported_pieces if not e.get("collide"))),
         "decimated_pieces": parsed.get("decimated_pieces", sum(1 for e in exported_pieces if e.get("decimated"))),
+        "baked_pbr_count": int(parsed.get("baked_pbr_count", len(parsed.get("baked_pieces") or []))),
+        "baked_pieces": list(parsed.get("baked_pieces") or []),
         "max_piece_tris": parsed["max_piece_tris"],
         "original_total_tris": parsed.get("original_total_tris", sum(int(e.get("original_tris", e["tris"])) for e in exported_pieces)),
         "total_tris": parsed["total_tris"],
@@ -1513,6 +1799,8 @@ def export_v4_to_roblox(
         "structural_pieces": manifest["structural_pieces"],
         "decorative_pieces": manifest["decorative_pieces"],
         "decimated_pieces": manifest["decimated_pieces"],
+        "baked_pbr_count": manifest["baked_pbr_count"],
+        "baked_pieces": manifest["baked_pieces"],
         "max_piece_tris": parsed["max_piece_tris"],
         "original_total_tris": manifest["original_total_tris"],
         "total_tris": parsed["total_tris"],
@@ -1537,6 +1825,9 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--max-tris", type=int, default=DEFAULT_MAX_TRIS)
     ap.add_argument("--target-tris", type=int, default=None)
     ap.add_argument("--no-sky", action="store_true", help="Skip 6-face Roblox Sky cubemap baking")
+    ap.add_argument("--bake-pbr", action="store_true", help="Bake procedural Cycles materials into 512px Diffuse/Roughness/Normal PNGs")
+    ap.add_argument("--bake-res", type=int, default=512)
+    ap.add_argument("--bake-samples", type=int, default=8)
     args = ap.parse_args(argv)
     res = export_v4_to_roblox(
         args.scene_spec,
@@ -1546,6 +1837,9 @@ def main(argv: list[str] | None = None) -> int:
         max_tris=args.max_tris,
         target_tris=args.target_tris,
         bake_sky=not args.no_sky,
+        bake_pbr=args.bake_pbr,
+        bake_res=args.bake_res,
+        bake_samples=args.bake_samples,
     )
     print(json.dumps(res, indent=2))
     return 0

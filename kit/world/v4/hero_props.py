@@ -179,6 +179,105 @@ def _make_translucent_fluid_mat(
     return mat
 
 
+def _make_organic_botanical_mat(
+    mat_name: str,
+    color_stops: list[tuple[float, tuple[float, float, float]]],
+    *,
+    noise_scale_a: float = 12.0,
+    noise_scale_b: float = 44.0,
+    noise_detail: float = 8.0,
+    roughness_base: float = 0.84,
+    roughness_span: float = 0.14,
+    bump_strength: float = 0.65,
+    bump_distance: float = 0.035,
+    sheen_weight: float = 0.0,
+    subsurface_weight: float = 0.0,
+    coat_weight: float = 0.0,
+    coat_roughness: float = 0.22,
+):
+    """Build a multi-octave procedural Cycles/EEVEE organic shader (soil, moss, fern foliage, wet pebbles)."""
+    import bpy
+
+    existing = bpy.data.materials.get(mat_name)
+    if existing is not None:
+        return existing
+    mat = bpy.data.materials.new(mat_name)
+    mat.use_nodes = True
+    nt = mat.node_tree
+    nt.nodes.clear()
+
+    out = nt.nodes.new("ShaderNodeOutputMaterial")
+    bsdf = nt.nodes.new("ShaderNodeBsdfPrincipled")
+    nt.links.new(bsdf.outputs["BSDF"], out.inputs["Surface"])
+
+    tex_coord = nt.nodes.new("ShaderNodeTexCoord")
+
+    n_a = nt.nodes.new("ShaderNodeTexNoise")
+    n_a.inputs["Scale"].default_value = float(noise_scale_a)
+    n_a.inputs["Detail"].default_value = float(noise_detail)
+    n_a.inputs["Roughness"].default_value = 0.68
+    nt.links.new(tex_coord.outputs["Object"], n_a.inputs["Vector"])
+
+    n_b = nt.nodes.new("ShaderNodeTexNoise")
+    n_b.inputs["Scale"].default_value = float(noise_scale_b)
+    n_b.inputs["Detail"].default_value = float(noise_detail)
+    n_b.inputs["Roughness"].default_value = 0.72
+    nt.links.new(tex_coord.outputs["Object"], n_b.inputs["Vector"])
+
+    mix_f = nt.nodes.new("ShaderNodeMath")
+    mix_f.operation = "MULTIPLY_ADD"
+    mix_f.inputs[1].default_value = 0.62
+    nt.links.new(n_a.outputs["Fac"], mix_f.inputs[0])
+    mul_b = nt.nodes.new("ShaderNodeMath")
+    mul_b.operation = "MULTIPLY"
+    mul_b.inputs[1].default_value = 0.38
+    nt.links.new(n_b.outputs["Fac"], mul_b.inputs[0])
+    nt.links.new(mul_b.outputs["Value"], mix_f.inputs[2])
+
+    ramp = nt.nodes.new("ShaderNodeValToRGB")
+    elems = ramp.color_ramp.elements
+    while len(elems) > 2:
+        elems.remove(elems[-1])
+    for idx_s, (pos, col) in enumerate(color_stops):
+        if idx_s < 2:
+            e = elems[idx_s]
+            e.position = float(pos)
+        else:
+            e = elems.new(float(pos))
+        e.color = (*col, 1.0)
+    nt.links.new(mix_f.outputs["Value"], ramp.inputs["Fac"])
+    nt.links.new(ramp.outputs["Color"], bsdf.inputs["Base Color"])
+
+    # Roughness variation from macro noise
+    map_r = nt.nodes.new("ShaderNodeMapRange")
+    map_r.inputs["From Min"].default_value = 0.25
+    map_r.inputs["From Max"].default_value = 0.75
+    map_r.inputs["To Min"].default_value = max(0.05, float(roughness_base) - float(roughness_span) * 0.5)
+    map_r.inputs["To Max"].default_value = min(0.98, float(roughness_base) + float(roughness_span) * 0.5)
+    nt.links.new(mix_f.outputs["Value"], map_r.inputs["Value"])
+    nt.links.new(map_r.outputs["Result"], bsdf.inputs["Roughness"])
+
+    # Tactile organic surface bump
+    if bump_strength > 1e-3:
+        bump = nt.nodes.new("ShaderNodeBump")
+        bump.inputs["Strength"].default_value = float(bump_strength)
+        bump.inputs["Distance"].default_value = float(bump_distance)
+        nt.links.new(mix_f.outputs["Value"], bump.inputs["Height"])
+        nt.links.new(bump.outputs["Normal"], bsdf.inputs["Normal"])
+
+    if "Sheen Weight" in bsdf.inputs and sheen_weight > 0.0:
+        bsdf.inputs["Sheen Weight"].default_value = float(sheen_weight)
+    if "Subsurface Weight" in bsdf.inputs and subsurface_weight > 0.0:
+        bsdf.inputs["Subsurface Weight"].default_value = float(subsurface_weight)
+        if "Subsurface Scale" in bsdf.inputs:
+            bsdf.inputs["Subsurface Scale"].default_value = 0.025
+    if "Coat Weight" in bsdf.inputs and coat_weight > 0.0:
+        bsdf.inputs["Coat Weight"].default_value = float(coat_weight)
+        if "Coat Roughness" in bsdf.inputs:
+            bsdf.inputs["Coat Roughness"].default_value = float(coat_roughness)
+    return mat
+
+
 def _resolve_cad_materials(mats: dict[str, Any] | None) -> dict[str, Any]:
     """Resolve all materials used by Tier-2 CAD hero props, falling back to rich PBR shaders."""
     m_dark = _pick_existing_mat(
@@ -368,6 +467,170 @@ def _resolve_cad_materials(mats: dict[str, Any] | None) -> dict[str, Any]:
         opacity=0.36,
     )
 
+    # Gothic-Botanical Conservatory & Library Hero Roles (World v4.5)
+    m_gothic_stone = _pick_existing_mat(
+        mats,
+        ("gothic_limestone_mossy", "v4_gothic_limestone_mossy", "istrian", "limestone", "plinth"),
+        ("v4_gothic_limestone_mossy", "v4_venetian_istrian_stone", "v4_limestone"),
+    ) or _make_pbr_mat(
+        "v4_cad_gothic_limestone",
+        (0.56, 0.54, 0.48),
+        metallic=0.0,
+        roughness=0.64,
+    )
+
+    m_dark_oak = _pick_existing_mat(
+        mats,
+        ("dark_oak_library", "v4_dark_oak_library", "wood_dark", "gondola_mahogany", "cantina_warm_oak"),
+        ("v4_dark_oak_library", "v4_wood_espresso", "v4_gondola_mahogany"),
+    ) or _make_pbr_mat(
+        "v4_cad_dark_oak_library",
+        (0.14, 0.082, 0.044),
+        metallic=0.0,
+        roughness=0.36,
+        coat_weight=0.22,
+        coat_roughness=0.18,
+    )
+
+    m_verdigris_iron = _pick_existing_mat(
+        mats,
+        ("wrought_iron_verdigris", "v4_wrought_iron_verdigris", "verdigris_bronze", "iron"),
+        ("v4_wrought_iron_verdigris", "v4_verdigris_bronze", "v4_iron"),
+    ) or _make_pbr_mat(
+        "v4_cad_wrought_iron_verdigris",
+        (0.10, 0.155, 0.138),
+        metallic=0.86,
+        roughness=0.36,
+        coat_weight=0.10,
+    )
+
+    m_antique_brass = _pick_existing_mat(
+        mats,
+        ("antique_brass_burnished", "v4_antique_brass_burnished", "brass", "v4_brass", "bronze_arch"),
+        ("v4_antique_brass_burnished", "v4_brass", "v4_cad_brass_gimbal"),
+    ) or _make_pbr_mat(
+        "v4_cad_antique_brass",
+        (0.79, 0.59, 0.24),
+        metallic=0.94,
+        roughness=0.20,
+        coat_weight=0.15,
+        coat_roughness=0.12,
+    )
+
+    m_sun_gold = _pick_existing_mat(
+        mats,
+        ("v4_cad_orrery_sun_gold",),
+        ("v4_cad_orrery_sun_gold",),
+    ) or _make_pbr_mat(
+        "v4_cad_orrery_sun_gold",
+        (1.0, 0.80, 0.30),
+        metallic=0.32,
+        roughness=0.14,
+        coat_weight=0.35,
+        emit_color=(1.0, 0.74, 0.24),
+        emit_strength=4.6,
+    )
+
+    m_lantern_amber = _pick_existing_mat(
+        mats,
+        ("venetian_lantern_glass", "lantern_glass", "v4_venetian_lantern_glass", "lantern_warm", "bulb"),
+        ("v4_venetian_lantern_glass", "v4_lantern_warm", "v4_cad_lantern_amber_glass"),
+    ) or _make_pbr_mat(
+        "v4_cad_lantern_amber_glass",
+        (1.0, 0.76, 0.36),
+        metallic=0.0,
+        roughness=0.18,
+        coat_weight=0.30,
+        emit_color=(1.0, 0.68, 0.24),
+        emit_strength=4.4,
+    )
+
+    m_soil = _pick_existing_mat(
+        mats,
+        ("v4_cad_organic_soil", "organic_soil"),
+        ("v4_cad_organic_soil",),
+    ) or _make_organic_botanical_mat(
+        "v4_cad_organic_soil",
+        [
+            (0.24, (0.020, 0.013, 0.008)),
+            (0.54, (0.048, 0.031, 0.018)),
+            (0.82, (0.088, 0.058, 0.034)),
+        ],
+        noise_scale_a=10.5,
+        noise_scale_b=42.0,
+        noise_detail=9.0,
+        roughness_base=0.89,
+        roughness_span=0.14,
+        bump_strength=0.78,
+        bump_distance=0.048,
+    )
+
+    m_pebble = _pick_existing_mat(
+        mats,
+        ("v4_cad_river_pebble",),
+        ("v4_cad_river_pebble",),
+    ) or _make_organic_botanical_mat(
+        "v4_cad_river_pebble",
+        [
+            (0.22, (0.065, 0.072, 0.074)),
+            (0.56, (0.125, 0.132, 0.128)),
+            (0.84, (0.210, 0.215, 0.200)),
+        ],
+        noise_scale_a=8.0,
+        noise_scale_b=28.0,
+        noise_detail=6.0,
+        roughness_base=0.34,
+        roughness_span=0.18,
+        bump_strength=0.30,
+        bump_distance=0.018,
+        coat_weight=0.28,
+        coat_roughness=0.16,
+    )
+
+    m_botanical_fern = _pick_existing_mat(
+        mats,
+        ("v4_cad_botanical_fern", "conservatory_fern_leaf"),
+        ("v4_cad_botanical_fern",),
+    ) or _make_organic_botanical_mat(
+        "v4_cad_botanical_fern",
+        [
+            (0.22, (0.022, 0.095, 0.020)),
+            (0.55, (0.058, 0.195, 0.038)),
+            (0.84, (0.125, 0.285, 0.062)),
+        ],
+        noise_scale_a=7.0,
+        noise_scale_b=26.0,
+        noise_detail=6.0,
+        roughness_base=0.36,
+        roughness_span=0.14,
+        bump_strength=0.22,
+        bump_distance=0.012,
+        subsurface_weight=0.24,
+        coat_weight=0.16,
+        coat_roughness=0.22,
+    )
+
+    m_botanical_moss = _pick_existing_mat(
+        mats,
+        ("v4_cad_botanical_moss", "conservatory_moss"),
+        ("v4_cad_botanical_moss",),
+    ) or _make_organic_botanical_mat(
+        "v4_cad_botanical_moss",
+        [
+            (0.24, (0.012, 0.048, 0.010)),
+            (0.55, (0.036, 0.112, 0.020)),
+            (0.84, (0.085, 0.175, 0.032)),
+        ],
+        noise_scale_a=16.0,
+        noise_scale_b=72.0,
+        noise_detail=10.0,
+        roughness_base=0.88,
+        roughness_span=0.10,
+        bump_strength=0.92,
+        bump_distance=0.045,
+        sheen_weight=0.0,
+    )
+
     return {
         "dark": m_dark,
         "trim": m_trim,
@@ -385,6 +648,16 @@ def _resolve_cad_materials(mats: dict[str, Any] | None) -> dict[str, Any]:
         "telemetry": m_telemetry,
         "fluid_cyan": m_fluid_cyan,
         "fluid_amber": m_fluid_amber,
+        "gothic_stone": m_gothic_stone,
+        "dark_oak": m_dark_oak,
+        "verdigris_iron": m_verdigris_iron,
+        "antique_brass": m_antique_brass,
+        "sun_gold": m_sun_gold,
+        "lantern_amber": m_lantern_amber,
+        "soil": m_soil,
+        "pebble": m_pebble,
+        "botanical_fern": m_botanical_fern,
+        "botanical_moss": m_botanical_moss,
     }
 
 
@@ -2500,6 +2773,1061 @@ def build_cad_cryo_rack(
 
 
 # ---------------------------------------------------------------------------
+# 5. Precision CAD Celestial Armillary Orrery (`celestial_armillary_orrery`)
+# ---------------------------------------------------------------------------
+
+
+def build_cad_celestial_armillary_orrery(
+    name: str,
+    location: tuple[float, float, float],
+    yaw_deg: float,
+    mats: dict[str, Any],
+    collection,
+    scale: float = 1.0,
+) -> list:
+    """Build a museum-grade Celestial Armillary Orrery (~4.5 x 4.5 x 8.2, <= 16,000 tris).
+
+    Features a stepped octagonal stone & dark-oak pedestal with 8 brass corner pilasters & compass
+    rose tabletop (Z = 0.0..2.2), sweeping S-scroll brass cradle supporting 4 concentric beveled
+    brass celestial rings (horizon with 24 degree ticks, tilted meridian, wide ecliptic zodiac band,
+    equatorial ring), pierced polar axis spindle with luminous golden Sun + 5 geared brass planets
+    (including a ringed gas planet), crowned by an astrolabe finial arrow & crescent pointer.
+    """
+    from mathutils import Euler, Matrix, Vector
+
+    M = _resolve_cad_materials(mats)
+
+    g_stone = _CADPart(f"{name}_StonePlinth", M["gothic_stone"], sharp_angle_deg=34.0)
+    g_oak = _CADPart(f"{name}_OakPedestal", M["dark_oak"], sharp_angle_deg=36.0)
+    g_brass = _CADPart(f"{name}_BrassArmillary", M["antique_brass"], sharp_angle_deg=38.0)
+    g_iron = _CADPart(f"{name}_IronMechanism", M["verdigris_iron"], sharp_angle_deg=36.0)
+    g_sun = _CADPart(f"{name}_GoldenSunCore", M["sun_gold"], sharp_angle_deg=45.0)
+
+    # ------------------------------------------------------------------
+    # A. Stepped Octagonal Stone & Dark-Oak Pedestal (Z = 0.00 .. 2.22)
+    # ------------------------------------------------------------------
+    # Carved stepped octagonal limestone plinth seated dead-flush at Z = 0.000
+    g_stone.lathe_z(
+        0.0,
+        0.0,
+        [
+            (1.64, 0.00),
+            (1.64, 0.24),
+            (1.54, 0.34),
+            (1.44, 0.36),
+            (1.44, 0.56),
+            (1.34, 0.64),
+        ],
+        segs=8,
+        phase_deg=22.5,
+        cap_bottom=True,
+        cap_top=True,
+    )
+    # Dark-walnut waisted octagonal drum (Z = 0.62 .. 1.94)
+    g_oak.lathe_z(
+        0.0,
+        0.0,
+        [
+            (1.32, 0.62),
+            (1.26, 0.78),
+            (1.10, 0.96),
+            (1.02, 1.28),
+            (1.08, 1.62),
+            (1.24, 1.80),
+            (1.34, 1.94),
+        ],
+        segs=8,
+        phase_deg=22.5,
+        cap_bottom=True,
+        cap_top=True,
+    )
+    # Molded octagonal dark-oak cornice tabletop & brass bezel rim (Z = 1.92 .. 2.20)
+    g_oak.lathe_z(
+        0.0,
+        0.0,
+        [
+            (1.36, 1.92),
+            (1.50, 2.02),
+            (1.54, 2.14),
+            (1.48, 2.18),
+        ],
+        segs=8,
+        phase_deg=22.5,
+        cap_bottom=True,
+        cap_top=True,
+    )
+    # 8 Turned Burnished-Brass Corner Pilasters flanking the octagonal oak drum
+    for k in range(8):
+        ang = math.radians(22.5 + 45.0 * k)
+        px, py = 1.24 * math.cos(ang), 1.24 * math.sin(ang)
+        g_brass.lathe_z(
+            px,
+            py,
+            [
+                (0.11, 0.62),
+                (0.11, 0.72),
+                (0.068, 0.78),
+                (0.060, 1.28),
+                (0.068, 1.78),
+                (0.105, 1.84),
+                (0.11, 1.94),
+            ],
+            segs=10,
+            cap_bottom=True,
+            cap_top=True,
+        )
+        # Decorative recessed iron/brass panel medallion on each octagonal face
+        ang_m = math.radians(45.0 * k)
+        xf_med = Matrix.Rotation(ang_m, 4, "Z") @ Matrix.Translation((1.03, 0.0, 1.28))
+        g_iron.box(-0.04, 0.04, -0.26, 0.26, -0.34, 0.34, bevel=0.018, bevel_segs=1, xform=xf_med)
+
+    # Molded Octagonal Brass Tabletop Ring + Engraved Compass Rose Star (Z = 2.16 .. 2.24)
+    g_brass.hollow_cyl_z(0.0, 0.0, 2.16, 2.24, 1.18, 1.46, segs=8)
+    g_brass.hollow_cyl_z(0.0, 0.0, 2.18, 2.23, 0.96, 1.08, segs=24)
+    for ck in range(8):
+        ca = math.radians(45.0 * ck)
+        r_tip = 1.14 if (ck % 2 == 0) else 0.92
+        w_sp = 0.095 if (ck % 2 == 0) else 0.065
+        xf_sp = Matrix.Rotation(ca, 4, "Z")
+        g_brass.tapered_block(
+            0.34,
+            r_tip,
+            -w_sp,
+            w_sp,
+            2.18,
+            2.235,
+            top_inset_x=0.08,
+            top_inset_y=w_sp * 0.72,
+            xform=xf_sp,
+        )
+
+    # ------------------------------------------------------------------
+    # B. Sweeping S-Scroll Brass Cradle & 4 Concentric Celestial Rings (Z = 2.20 .. 7.20, Z_c = 4.95)
+    # ------------------------------------------------------------------
+    z_c = 4.95
+
+    # Turned central chalice base pedestal beneath the armillary cradle (Z = 2.18 .. 3.04)
+    g_brass.lathe_z(
+        0.0,
+        0.0,
+        [
+            (0.46, 2.18),
+            (0.42, 2.30),
+            (0.24, 2.44),
+            (0.16, 2.66),
+            (0.26, 2.86),
+            (0.20, 3.04),
+        ],
+        segs=18,
+        cap_bottom=True,
+        cap_top=True,
+    )
+
+    # 4 Sweeping Cubic-Bezier S-Scroll Brass Cradle Arms supporting the Horizon Ring (Z = 2.20 -> 4.92)
+    for k in range(4):
+        ang = math.radians(45.0 + 90.0 * k)
+        ca, sa = math.cos(ang), math.sin(ang)
+        # Cubic Bezier profile in (r, z) sweeping gracefully out & up into horizon ring underside
+        p0 = (0.34, 2.74)
+        p1 = (1.18, 2.52)
+        p2 = (2.18, 3.45)
+        p3 = (2.12, 4.90)
+        pts_arm = []
+        rads_arm = []
+        n_s = 14
+        for i in range(n_s + 1):
+            t = i / n_s
+            mt = 1.0 - t
+            rr = (mt ** 3) * p0[0] + 3 * (mt ** 2) * t * p1[0] + 3 * mt * (t ** 2) * p2[0] + (t ** 3) * p3[0]
+            zz = (mt ** 3) * p0[1] + 3 * (mt ** 2) * t * p1[1] + 3 * mt * (t ** 2) * p2[1] + (t ** 3) * p3[1]
+            pts_arm.append((rr * ca, rr * sa, zz))
+            rads_arm.append(0.068 - 0.018 * t)
+        g_brass.tube(pts_arm, rads_arm, segs=8, cap_ends=True)
+        # Lower counter-scroll strut anchoring each cradle bracket cleanly ON the Bezier curve (t=0.38 -> zero gap!)
+        t_j = 0.38
+        mt_j = 1.0 - t_j
+        r_j = (mt_j ** 3) * p0[0] + 3 * (mt_j ** 2) * t_j * p1[0] + 3 * mt_j * (t_j ** 2) * p2[0] + (t_j ** 3) * p3[0]
+        z_j = (mt_j ** 3) * p0[1] + 3 * (mt_j ** 2) * t_j * p1[1] + 3 * mt_j * (t_j ** 2) * p2[1] + (t_j ** 3) * p3[1]
+        g_brass.tube(
+            [
+                (1.16 * ca, 1.16 * sa, 2.20),
+                (1.38 * ca, 1.38 * sa, 2.58),
+                (r_j * ca, r_j * sa, z_j),
+            ],
+            [0.056, 0.048, 0.046],
+            segs=8,
+        )
+
+    # Ring 1: Horizontal Horizon Ring (R = 2.00..2.22, Z = 4.88..5.02) + 24 Beveled Degree Tick Notches
+    g_brass.hollow_cyl_z(0.0, 0.0, z_c - 0.065, z_c + 0.065, 2.00, 2.22, segs=36)
+    g_iron.hollow_cyl_z(0.0, 0.0, z_c + 0.060, z_c + 0.075, 2.04, 2.18, segs=36)
+    for ti in range(24):
+        ta = 2.0 * math.pi * (ti / 24.0)
+        is_major = (ti % 6 == 0)
+        xf_tk = Matrix.Rotation(ta, 4, "Z")
+        g_brass.tapered_block(
+            2.02,
+            2.20 if is_major else 2.15,
+            -0.028 if is_major else -0.016,
+            0.028 if is_major else 0.016,
+            z_c + 0.064,
+            z_c + (0.112 if is_major else 0.094),
+            top_inset_x=0.012,
+            top_inset_y=0.008,
+            xform=xf_tk,
+        )
+
+    # Ring 2: Tilted Primary Meridian Ring (R = 1.90, strictly inside horizon ring R_in = 2.00!)
+    g_brass.torus(
+        (0.0, 0.0, z_c),
+        r_major=1.90,
+        r_minor=0.055,
+        major_segs=36,
+        minor_segs=8,
+        rot_euler_deg=(90.0, 0.0, 12.0),
+        profile_aspect_z=1.30,
+    )
+
+    # Ring 3: Wide Angled Ecliptic Zodiac Band (R = 1.66..1.73, height 0.36, 23.5 deg obliquity!)
+    xf_ecl = Matrix.Translation((0.0, 0.0, z_c)) @ Euler((math.radians(23.5), 0.0, math.radians(12.0)), "XYZ").to_matrix().to_4x4()
+    # Build tilted hollow ecliptic band via 36-segment inner/outer rings
+    n_ec = 36
+    r_ec_in, r_ec_out, h_ec = 1.66, 1.73, 0.18
+    e_ob, e_ot, e_ib, e_it = [], [], [], []
+    for s in range(n_ec):
+        a = 2.0 * math.pi * (s / n_ec)
+        ca, sa = math.cos(a), math.sin(a)
+        e_ob.append(g_brass.bm.verts.new(xf_ecl @ Vector((r_ec_out * ca, r_ec_out * sa, -h_ec))))
+        e_ot.append(g_brass.bm.verts.new(xf_ecl @ Vector((r_ec_out * ca, r_ec_out * sa, h_ec))))
+        e_ib.append(g_brass.bm.verts.new(xf_ecl @ Vector((r_ec_in * ca, r_ec_in * sa, -h_ec))))
+        e_it.append(g_brass.bm.verts.new(xf_ecl @ Vector((r_ec_in * ca, r_ec_in * sa, h_ec))))
+    for s in range(n_ec):
+        sn = (s + 1) % n_ec
+        try:
+            g_brass.bm.faces.new((e_ob[s], e_ob[sn], e_ot[sn], e_ot[s]))
+            g_brass.bm.faces.new((e_ib[sn], e_ib[s], e_it[s], e_it[sn]))
+            g_brass.bm.faces.new((e_ot[s], e_ot[sn], e_it[sn], e_it[s]))
+            g_brass.bm.faces.new((e_ib[s], e_ib[sn], e_ob[sn], e_ob[s]))
+        except ValueError:
+            pass
+    # 12 Engraved Zodiac Medallion Bosses around the outer ecliptic band
+    for zi in range(12):
+        za = 2.0 * math.pi * (zi / 12.0)
+        xf_z = xf_ecl @ Matrix.Rotation(za, 4, "Z") @ Matrix.Translation((r_ec_out + 0.012, 0.0, 0.0))
+        g_iron.tapered_block(-0.02, 0.025, -0.095, 0.095, -0.075, 0.075, top_inset_x=0.005, top_inset_y=0.02, xform=xf_z)
+
+    # Ring 4: Equatorial Celestial Ring (R = 1.54) + Inner Colure Meridian Ring (R = 1.44)
+    g_brass.torus(
+        (0.0, 0.0, z_c),
+        r_major=1.54,
+        r_minor=0.044,
+        major_segs=32,
+        minor_segs=8,
+        rot_euler_deg=(-23.5, 0.0, 12.0),
+    )
+    g_iron.torus(
+        (0.0, 0.0, z_c),
+        r_major=1.44,
+        r_minor=0.032,
+        major_segs=28,
+        minor_segs=6,
+        rot_euler_deg=(90.0, 0.0, 102.0),
+    )
+
+    # ------------------------------------------------------------------
+    # C. Polar Axis Spindle, Luminous Golden Sun, 5 Geared Planets & Celestial Arrow Finial (Z -> 8.20)
+    # ------------------------------------------------------------------
+    xf_pole = Matrix.Translation((0.0, 0.0, z_c)) @ Euler((math.radians(-23.5), 0.0, math.radians(12.0)), "XYZ").to_matrix().to_4x4()
+    # Continuous pierced polar axis rod extending from South Pole tail (-2.25) to North Pole tip (+2.75)
+    p_south = xf_pole @ Vector((0.0, 0.0, -2.25))
+    p_north = xf_pole @ Vector((0.0, 0.0, 2.75))
+    g_brass.strut(tuple(p_south), tuple(p_north), 0.044, 0.038, segs=10)
+
+    # Central Luminous Golden Sun Sphere (R = 0.36) + Scalloped Brass Solar Corona Collar
+    g_sun.sphere((0.0, 0.0, z_c), 0.36, u_segs=18, v_segs=12)
+    g_brass.torus((0.0, 0.0, z_c), 0.43, 0.024, major_segs=20, minor_segs=6, rot_euler_deg=(-23.5, 0.0, 12.0))
+
+    # Central Geared Drive Hub stacked along polar axis below the Sun
+    for gi, (gz_off, g_rad) in enumerate(((-0.52, 0.24), (-0.64, 0.28), (-0.76, 0.22))):
+        g_iron.lathe_z(
+            0.0,
+            0.0,
+            [(g_rad, gz_off - 0.032), (g_rad, gz_off + 0.032)],
+            segs=16,
+            cap_bottom=True,
+            cap_top=True,
+            xform=xf_pole,
+        )
+
+    # 5 Sculpted Planetary Spheres on Curved Radial Brass Geared Arms (strictly inside R <= 1.28!)
+    planet_specs = [
+        # (orbit_r, angle_deg, z_offset_along_pole, planet_r, has_ring, has_moon)
+        (0.62, 22.0, -0.10, 0.075, False, False),
+        (0.78, 128.0, 0.14, 0.105, False, False),
+        (0.95, 225.0, -0.06, 0.120, False, True),
+        (1.12, 310.0, 0.20, 0.095, False, False),
+        (1.22, 68.0, -0.18, 0.150, True, False),  # Miniature Ringed Gas Planet!
+    ]
+    for idx_p, (r_orb, ang_d, zp_off, r_pl, has_ring, has_moon) in enumerate(planet_specs):
+        pa = math.radians(ang_d)
+        ca, sa = math.cos(pa), math.sin(pa)
+        z_hub = -0.50 - 0.065 * idx_p
+        # Graceful curved radial brass arm from geared spindle hub out & up to planet
+        arm_local = [
+            Vector((0.18 * ca, 0.18 * sa, z_hub)),
+            Vector((r_orb * 0.52 * ca, r_orb * 0.52 * sa, z_hub - 0.04)),
+            Vector((r_orb * 0.96 * ca, r_orb * 0.96 * sa, zp_off - r_pl - 0.10)),
+            Vector((r_orb * ca, r_orb * sa, zp_off - r_pl * 0.65)),
+        ]
+        g_brass.tube([tuple(xf_pole @ v) for v in arm_local], 0.022, segs=6, cap_ends=True)
+        p_center = xf_pole @ Vector((r_orb * ca, r_orb * sa, zp_off))
+        # Alternate brass & dark verdigris-iron planetary spheres for visual richness
+        (g_iron if (idx_p % 2 == 1) else g_brass).sphere(tuple(p_center), r_pl, u_segs=14, v_segs=10)
+        if has_ring:
+            # Tilted miniature brass planetary ring encircling the ringed gas planet!
+            xf_pr = Matrix.Translation(p_center) @ Euler((math.radians(22.0), math.radians(-18.0), pa), "XYZ").to_matrix().to_4x4()
+            g_brass.lathe_z(
+                0.0,
+                0.0,
+                [(0.20, -0.008), (0.31, -0.006), (0.31, 0.006), (0.20, 0.008)],
+                segs=20,
+                cap_bottom=False,
+                cap_top=False,
+                xform=xf_pr,
+            )
+        if has_moon:
+            # Tiny brass moon on miniature angled arm orbiting Planet 3
+            m_pos = xf_pole @ Vector((r_orb * ca + 0.20 * math.cos(pa + 1.2), r_orb * sa + 0.20 * math.sin(pa + 1.2), zp_off + 0.10))
+            g_brass.strut(tuple(p_center), tuple(m_pos), 0.012, 0.010, segs=5)
+            g_brass.sphere(tuple(m_pos), 0.044, u_segs=10, v_segs=8)
+
+    # Intricate Finial Arrow Spearhead, South Fletching Tail & Crescent Celestial Pointer (reaching Z ~8.20!)
+    # Vertical crown pedestal finial rising from top of Meridian Ring (Z = 6.85 .. 8.20)
+    g_brass.lathe_z(
+        0.0,
+        0.0,
+        [
+            (0.18, 6.84),
+            (0.14, 6.96),
+            (0.22, 7.08),
+            (0.09, 7.22),
+            (0.055, 7.64),
+            (0.16, 7.76),
+            (0.008, 8.20),
+        ],
+        segs=16,
+        cap_bottom=True,
+        cap_top=False,
+    )
+    # Sculpted Brass Crescent Moon Celestial Pointer cradling the crown finial (Z = 7.12 .. 7.72)
+    cresc_pts, cresc_rads = [], []
+    for ic in range(13):
+        tc = ic / 12.0
+        ca_c = math.radians(-145.0 + 290.0 * tc)
+        cresc_pts.append((0.36 * math.cos(ca_c), 0.0, 7.42 + 0.36 * math.sin(ca_c)))
+        cresc_rads.append(0.014 + 0.048 * math.sin(math.pi * tc))
+    g_brass.tube(cresc_pts, cresc_rads, segs=8, cap_ends=True)
+    # Faceted Astrolabe Arrowhead Tip & Fletching Tail on Polar Axis Rod
+    g_brass.lathe_z(
+        0.0,
+        0.0,
+        [(0.042, 2.48), (0.14, 2.66), (0.008, 3.06)],
+        segs=6,
+        cap_bottom=True,
+        cap_top=False,
+        xform=xf_pole,
+    )
+    for fk in (-1.0, 1.0):
+        xf_fl = xf_pole @ Matrix.Translation((0.0, 0.0, -2.02)) @ Matrix.Rotation(math.radians(fk * 16.0), 4, "Y")
+        g_brass.tapered_block(-0.15, 0.15, -0.016, 0.016, -0.22, 0.22, top_inset_x=0.06, top_inset_y=0.004, xform=xf_fl)
+
+    return _finalize_cad_assembly(
+        [g_stone, g_oak, g_brass, g_iron, g_sun],
+        collection=collection,
+        location=location,
+        yaw_deg=yaw_deg,
+        scale=scale,
+    )
+
+
+# ---------------------------------------------------------------------------
+# 6. Precision CAD Double-Tier Gothic Library Chandelier (`gothic_library_chandelier`)
+# ---------------------------------------------------------------------------
+
+
+def build_cad_gothic_chandelier(
+    name: str,
+    location: tuple[float, float, float],
+    yaw_deg: float,
+    mats: dict[str, Any],
+    collection,
+    scale: float = 1.0,
+) -> list:
+    """Build a forged verdigris-iron & burnished-brass double-tier Gothic Wheel Chandelier
+    (~6.8 diameter x 6.2 height, <= 13,500 tris).
+
+    Local Z = 0.000 sits at the lowest drop finial tip; ceiling rosette top sits at Z = 6.200.
+    """
+    from mathutils import Matrix
+
+    M = _resolve_cad_materials(mats)
+
+    g_iron = _CADPart(f"{name}_ForgedIronFrame", M["verdigris_iron"], sharp_angle_deg=36.0)
+    g_brass = _CADPart(f"{name}_BurnishedBrass", M["antique_brass"], sharp_angle_deg=38.0)
+    g_globes = _CADPart(f"{name}_AmberLanternGlobes", M["lantern_amber"], sharp_angle_deg=44.0)
+
+    # ------------------------------------------------------------------
+    # A. Ceiling Rosette, Forged Suspension Chain & Turned Baluster Spine (Z = 0.00 .. 6.20)
+    # ------------------------------------------------------------------
+    # Sculpted Ceiling Canopy Rosette (Z = 5.82 .. 6.20)
+    g_iron.lathe_z(
+        0.0,
+        0.0,
+        [
+            (0.18, 5.82),
+            (0.32, 5.94),
+            (0.58, 6.04),
+            (0.66, 6.14),
+            (0.62, 6.20),
+        ],
+        segs=18,
+        cap_bottom=True,
+        cap_top=True,
+    )
+    g_brass.torus((0.0, 0.0, 5.80), 0.11, 0.028, major_segs=12, minor_segs=6, rot_euler_deg=(90.0, 0.0, 0.0))
+
+    # 9 Alternating Forged-Iron Oval Suspension Chain Links (Z = 3.92 .. 5.80)
+    for li in range(9):
+        zc_l = 4.02 + li * 0.21
+        rot_z = 90.0 if (li % 2 == 1) else 0.0
+        g_iron.torus(
+            (0.0, 0.0, zc_l),
+            r_major=0.11,
+            r_minor=0.026,
+            major_segs=12,
+            minor_segs=6,
+            rot_euler_deg=(90.0, 0.0, rot_z),
+            profile_aspect_z=1.0,
+        )
+
+    # Central Turned Gothic Baluster Column & Pendant Acorn Finial (Z = 0.00 .. 3.96)
+    g_iron.lathe_z(
+        0.0,
+        0.0,
+        [
+            (0.010, 0.00),
+            (0.12, 0.16),
+            (0.19, 0.36),
+            (0.11, 0.56),
+            (0.28, 0.80),
+            (0.28, 1.02),
+            (0.12, 1.18),
+            (0.095, 2.06),
+            (0.24, 2.22),
+            (0.24, 2.40),
+            (0.11, 2.58),
+            (0.090, 3.46),
+            (0.28, 3.64),
+            (0.24, 3.82),
+            (0.12, 3.96),
+        ],
+        segs=16,
+        cap_bottom=False,
+        cap_top=True,
+    )
+    # Burnished brass collar rings highlighting central spine hubs & pendant finial
+    for zb_h, rb_h in ((0.36, 0.205), (0.91, 0.305), (2.31, 0.265), (3.72, 0.305)):
+        g_brass.torus((0.0, 0.0, zb_h), rb_h, 0.036, major_segs=16, minor_segs=6)
+
+    # ------------------------------------------------------------------
+    # B. Pierced Double-Tier Gothic Wheel Rings & 6 Curved Forged-Iron Suspension Struts
+    # ------------------------------------------------------------------
+    # Lower Main Pierced Gothic Wheel Ring (R = 3.06..3.20, Z = 1.04 .. 1.48 -> outer span w/ sconces ~6.80!)
+    r_lo = 3.14
+    z_lo_b, z_lo_t = 1.04, 1.48
+    g_iron.hollow_cyl_z(0.0, 0.0, z_lo_b, z_lo_b + 0.09, r_lo - 0.075, r_lo + 0.075, segs=36)
+    g_iron.hollow_cyl_z(0.0, 0.0, z_lo_t - 0.09, z_lo_t, r_lo - 0.075, r_lo + 0.075, segs=36)
+    g_brass.hollow_cyl_z(0.0, 0.0, 1.22, 1.30, r_lo - 0.045, r_lo + 0.088, segs=36)
+    # 24 Pierced Gothic Pointed-Arch Lattice Struts spanning between lower & upper hoop bands
+    for gi in range(24):
+        a0 = 2.0 * math.pi * (gi / 24.0)
+        a1 = 2.0 * math.pi * ((gi + 0.5) / 24.0)
+        a2 = 2.0 * math.pi * ((gi + 1.0) / 24.0)
+        p_b0 = (r_lo * math.cos(a0), r_lo * math.sin(a0), z_lo_b + 0.07)
+        p_peak = (r_lo * math.cos(a1), r_lo * math.sin(a1), z_lo_t - 0.06)
+        p_b2 = (r_lo * math.cos(a2), r_lo * math.sin(a2), z_lo_b + 0.07)
+        g_iron.strut(p_b0, p_peak, 0.026, 0.022, segs=5)
+        g_iron.strut(p_peak, p_b2, 0.022, 0.026, segs=5)
+
+    # Upper Tier Pierced Gothic Wheel Ring (R = 1.76, Z = 2.46 .. 2.78)
+    r_hi = 1.76
+    z_hi_b, z_hi_t = 2.46, 2.78
+    g_iron.hollow_cyl_z(0.0, 0.0, z_hi_b, z_hi_b + 0.075, r_hi - 0.06, r_hi + 0.06, segs=28)
+    g_iron.hollow_cyl_z(0.0, 0.0, z_hi_t - 0.075, z_hi_t, r_hi - 0.06, r_hi + 0.06, segs=28)
+    g_brass.hollow_cyl_z(0.0, 0.0, 2.59, 2.65, r_hi - 0.035, r_hi + 0.072, segs=28)
+    for gi in range(12):
+        a0 = 2.0 * math.pi * (gi / 12.0)
+        a1 = 2.0 * math.pi * ((gi + 0.5) / 12.0)
+        a2 = 2.0 * math.pi * ((gi + 1.0) / 12.0)
+        p_b0 = (r_hi * math.cos(a0), r_hi * math.sin(a0), z_hi_b + 0.06)
+        p_peak = (r_hi * math.cos(a1), r_hi * math.sin(a1), z_hi_t - 0.05)
+        p_b2 = (r_hi * math.cos(a2), r_hi * math.sin(a2), z_hi_b + 0.06)
+        g_iron.strut(p_b0, p_peak, 0.022, 0.020, segs=5)
+        g_iron.strut(p_peak, p_b2, 0.020, 0.022, segs=5)
+
+    # 6 Gracefully Curved Forged-Iron Main Suspension Struts + Lower Radial Scroll Spokes + Upper Tier Brackets
+    for k in range(6):
+        ang = 2.0 * math.pi * (k / 6.0)
+        ca, sa = math.cos(ang), math.sin(ang)
+        # Main sweeping upper suspension strut (crown Z=3.70 -> lower wheel Z=1.46)
+        s_pts = []
+        for i in range(11):
+            t = i / 10.0
+            mt = 1.0 - t
+            # Cubic Bezier graceful S-sweep
+            rr = (mt ** 3) * 0.26 + 3 * (mt ** 2) * t * 1.15 + 3 * mt * (t ** 2) * 2.55 + (t ** 3) * r_lo
+            zz = (mt ** 3) * 3.72 + 3 * (mt ** 2) * t * 3.55 + 3 * mt * (t ** 2) * 2.18 + (t ** 3) * (z_lo_t - 0.02)
+            s_pts.append((rr * ca, rr * sa, zz))
+        g_iron.tube(s_pts, 0.044, segs=6, cap_ends=True)
+
+        # Lower radial brace spoke with graceful downward scroll dip (hub Z=0.90 -> lower wheel Z=1.08)
+        l_pts = []
+        for i in range(9):
+            t = i / 8.0
+            rr = 0.26 + (r_lo - 0.26) * t
+            zz = 0.90 + 0.18 * t - 0.16 * math.sin(math.pi * t)
+            l_pts.append((rr * ca, rr * sa, zz))
+        g_iron.tube(l_pts, 0.036, segs=6, cap_ends=True)
+
+        # Upper tier radial bracket (mid hub Z=2.30 -> upper wheel Z=2.50)
+        u_pts = []
+        for i in range(8):
+            t = i / 7.0
+            rr = 0.24 + (r_hi - 0.24) * t
+            zz = 2.30 + 0.20 * t - 0.12 * math.sin(math.pi * t)
+            u_pts.append((rr * ca, rr * sa, zz))
+        g_iron.tube(u_pts, 0.032, segs=6, cap_ends=True)
+
+    # ------------------------------------------------------------------
+    # C. 12 Turned Brass Candle Sconces & Glowing Warm Fluted Frosted-Amber Lantern Globes
+    # ------------------------------------------------------------------
+    sconce_positions = []
+    # 8 sconces evenly arrayed around lower wheel ring
+    for i in range(8):
+        a = 2.0 * math.pi * (i / 8.0) + math.pi / 8.0
+        sconce_positions.append((r_lo, r_lo + 0.16, a, z_lo_t))
+    # 4 sconces evenly arrayed around upper wheel ring
+    for i in range(4):
+        a = 2.0 * math.pi * (i / 4.0) + math.pi / 4.0
+        sconce_positions.append((r_hi, r_hi + 0.14, a, z_hi_t))
+
+    for r_ring, r_sc, ang, z_top in sconce_positions:
+        ca, sa = math.cos(ang), math.sin(ang)
+        sx, sy = r_sc * ca, r_sc * sa
+        # Forged-iron scroll bracket arm supporting sconce cleanly from wheel ring
+        g_iron.tube(
+            [
+                (r_ring * ca, r_ring * sa, z_top - 0.22),
+                ((r_ring + 0.14) * ca, (r_ring + 0.14) * sa, z_top - 0.10),
+                (sx, sy, z_top + 0.06),
+            ],
+            0.032,
+            segs=6,
+        )
+        # Turned burnished-brass bobeche drip cup & candle gallery collar
+        g_brass.lathe_z(
+            sx,
+            sy,
+            [
+                (0.065, z_top + 0.02),
+                (0.185, z_top + 0.10),
+                (0.195, z_top + 0.15),
+                (0.135, z_top + 0.18),
+                (0.145, z_top + 0.24),
+            ],
+            segs=14,
+            cap_bottom=True,
+            cap_top=True,
+        )
+        # Glowing Warm Fluted Frosted-Amber Glass Lantern Globe (14-seg sculpted tulip profile with vertical flutes!)
+        z_g0 = z_top + 0.22
+        globe_prof = [
+            (0.125, z_g0),
+            (0.185, z_g0 + 0.12),
+            (0.205, z_g0 + 0.26),
+            (0.175, z_g0 + 0.42),
+            (0.120, z_g0 + 0.54),
+        ]
+        n_gs = 14
+        g_rings = []
+        for rr, zz in globe_prof:
+            ring = []
+            for s in range(n_gs):
+                a_f = 2.0 * math.pi * (s / n_gs)
+                flute = 1.0 + 0.045 * math.cos(7.0 * a_f)
+                ring.append(g_globes.bm.verts.new((sx + rr * flute * math.cos(a_f), sy + rr * flute * math.sin(a_f), zz)))
+            g_rings.append(ring)
+        for r0, r1 in zip(g_rings[:-1], g_rings[1:]):
+            for s in range(n_gs):
+                sn = (s + 1) % n_gs
+                try:
+                    g_globes.bm.faces.new((r0[s], r0[sn], r1[sn], r1[s]))
+                except ValueError:
+                    pass
+        try:
+            g_globes.bm.faces.new(list(reversed(g_rings[0])))
+            g_globes.bm.faces.new(g_rings[-1])
+        except ValueError:
+            pass
+        # Turned brass crown vent ring capping each amber lantern globe
+        g_brass.lathe_z(
+            sx,
+            sy,
+            [(0.128, z_g0 + 0.52), (0.145, z_g0 + 0.57), (0.095, z_g0 + 0.62)],
+            segs=12,
+            cap_bottom=False,
+            cap_top=True,
+        )
+
+    return _finalize_cad_assembly(
+        [g_iron, g_brass, g_globes],
+        collection=collection,
+        location=location,
+        yaw_deg=yaw_deg,
+        scale=scale,
+    )
+
+
+# ---------------------------------------------------------------------------
+# 7. Precision CAD Victorian Wardian Botanical Terrarium Case (`botanical_terrarium_case`)
+# ---------------------------------------------------------------------------
+
+
+def build_cad_botanical_terrarium(
+    name: str,
+    location: tuple[float, float, float],
+    yaw_deg: float,
+    mats: dict[str, Any],
+    collection,
+    scale: float = 1.0,
+) -> list:
+    """Build a Victorian wrought-iron & beveled glass Wardian Botanical Terrarium Case
+    (~4.8 W x 3.2 D x 5.2 H, <= 10,500 tris).
+
+    Features 4 gracefully tapered turned dark-oak legs with brass ferrule feet seated dead-flush
+    at Z = 0.000, lower brass stretcher shelf, copper-lined planting tray with dark organic soil,
+    slender verdigris-iron Gothic-arched glass frame & pitched hip-roof skylight (`v4_arch_glass`),
+    a hinged side ventilation sash slightly propped open on a brass stay-rod, and lush miniature
+    curved fern & cushion moss specimens strictly contained inside the glass.
+    """
+    from mathutils import Matrix, Vector
+
+    M = _resolve_cad_materials(mats)
+
+    g_oak = _CADPart(f"{name}_OakStand", M["dark_oak"], sharp_angle_deg=36.0)
+    g_iron = _CADPart(f"{name}_VerdigrisIronFrame", M["verdigris_iron"], sharp_angle_deg=35.0)
+    g_brass = _CADPart(f"{name}_BrassHardware", M["antique_brass"], sharp_angle_deg=38.0)
+    g_copper = _CADPart(f"{name}_CopperPlantTray", M["copper"], sharp_angle_deg=38.0)
+    g_glass = _CADPart(f"{name}_WardianGlass", M["glass"], sharp_angle_deg=32.0)
+    g_soil = _CADPart(f"{name}_OrganicSoil", M["soil"], sharp_angle_deg=52.0)
+    g_pebbles = _CADPart(f"{name}_RiverPebbles", M["pebble"], sharp_angle_deg=52.0)
+    g_moss = _CADPart(f"{name}_MossCushions", M["botanical_moss"], sharp_angle_deg=52.0)
+    g_ferns = _CADPart(f"{name}_BotanicalFerns", M["botanical_fern"], sharp_angle_deg=52.0)
+
+    # ------------------------------------------------------------------
+    # A. 4 Gracefully Tapered Turned Dark-Oak Legs, Brass Stretcher Shelf & Apron (Z = 0.00 .. 2.02)
+    # ------------------------------------------------------------------
+    hw_leg, hd_leg = 2.12, 1.32
+    for sx in (-1.0, 1.0):
+        for sy in (-1.0, 1.0):
+            lx, ly = sx * hw_leg, sy * hd_leg
+            # Brass foot ferrule cup dead-flush at Z = 0.000
+            g_brass.lathe_z(
+                lx,
+                ly,
+                [(0.072, 0.00), (0.088, 0.04), (0.068, 0.16)],
+                segs=12,
+                cap_bottom=True,
+                cap_top=False,
+            )
+            # Gracefully tapered classical turned dark-oak leg (Z = 0.14 .. 1.72)
+            g_oak.lathe_z(
+                lx,
+                ly,
+                [
+                    (0.066, 0.14),
+                    (0.084, 0.56),
+                    (0.112, 0.64),
+                    (0.086, 0.72),
+                    (0.106, 1.28),
+                    (0.126, 1.56),
+                    (0.108, 1.66),
+                    (0.125, 1.74),
+                ],
+                segs=14,
+                cap_bottom=False,
+                cap_top=True,
+            )
+            # Upper square chamfered leg knee block meeting apron cleanly
+            g_oak.box(lx - 0.135, lx + 0.135, ly - 0.135, ly + 0.135, 1.66, 1.98, bevel=0.02, bevel_segs=1)
+            # Brass decorative corner escutcheon L-bracket on outer apron corner
+            g_brass.box(
+                lx + (0.06 if sx > 0 else -0.155),
+                lx + (0.155 if sx > 0 else -0.06),
+                ly + (0.06 if sy > 0 else -0.155),
+                ly + (0.155 if sy > 0 else -0.06),
+                1.70,
+                1.94,
+                bevel=0.012,
+                bevel_segs=1,
+            )
+
+    # Lower Stretcher Frame (Z = 0.56 .. 0.68) & 7 Burnished-Brass Gallery Shelf Rods
+    for sy in (-1.0, 1.0):
+        g_oak.box(-hw_leg, hw_leg, sy * hd_leg - 0.065, sy * hd_leg + 0.065, 0.56, 0.68, bevel=0.018, bevel_segs=1)
+    for sx in (-1.0, 1.0):
+        g_oak.box(sx * hw_leg - 0.065, sx * hw_leg + 0.065, -hd_leg, hd_leg, 0.56, 0.68, bevel=0.018, bevel_segs=1)
+    for ri in range(7):
+        ry = -1.08 + ri * 0.36
+        g_brass.strut((-hw_leg + 0.04, ry, 0.62), (hw_leg - 0.04, ry, 0.62), 0.026, 0.026, segs=8)
+
+    # Molded Dark-Oak Apron Table Frame (X = -2.40..+2.40, Y = -1.60..+1.60, Z = 1.68..2.02)
+    g_oak.box(-2.34, 2.34, -1.54, 1.54, 1.68, 1.94, bevel=0.032, bevel_segs=1)
+    # Stepped outer molding rim cradling the copper planting tray
+    for sy in (-1.0, 1.0):
+        g_oak.box(-2.40, 2.40, sy * 1.48 - 0.12, sy * 1.48 + 0.12, 1.90, 2.04, bevel=0.025, bevel_segs=1)
+    for sx in (-1.0, 1.0):
+        g_oak.box(sx * 2.28 - 0.12, sx * 2.28 + 0.12, -1.58, 1.58, 1.90, 2.04, bevel=0.025, bevel_segs=1)
+
+    # ------------------------------------------------------------------
+    # B. Copper-Lined Planting Tray & Undulating Dark Organic Soil Bed (Z = 1.94 .. 2.44)
+    # ------------------------------------------------------------------
+    # Rolled beveled copper tray walls & inner base pan (X = -2.18..+2.18, Y = -1.38..+1.38)
+    g_copper.box(-2.18, 2.18, -1.38, 1.38, 1.94, 2.04, bevel=0.015, bevel_segs=1)
+    for sy in (-1.0, 1.0):
+        g_copper.box(-2.18, 2.18, sy * 1.33 - 0.05, sy * 1.33 + 0.05, 2.02, 2.34, bevel=0.018, bevel_segs=1)
+    for sx in (-1.0, 1.0):
+        g_copper.box(sx * 2.13 - 0.05, sx * 2.13 + 0.05, -1.36, 1.36, 2.02, 2.34, bevel=0.018, bevel_segs=1)
+
+    # Bumpy Multi-Frequency Dark Organic Loam Soil Surface strictly inside copper tray (|X|<=2.08, |Y|<=1.28)
+    nx_sl, ny_sl = 18, 12
+    soil_grid = []
+    crown_mounds = ((-1.02, -0.06, 0.15), (0.06, 0.14, 0.19), (1.10, -0.08, 0.14))
+
+    def _soil_z(x: float, y: float) -> float:
+        tx = max(0.0, min(1.0, (x + 2.08) / 4.16))
+        ty = max(0.0, min(1.0, (y + 1.28) / 2.56))
+        edge_fade = (math.sin(math.pi * tx) * math.sin(math.pi * ty)) ** 0.72
+        mound = 0.09 * edge_fade
+        for cx_m, cy_m, h_m in crown_mounds:
+            d2 = (x - cx_m) ** 2 + (y - cy_m) ** 2
+            mound += h_m * math.exp(-d2 / 0.42) * edge_fade
+        clods = (
+            0.036 * math.sin(x * 3.4 + 0.6) * math.cos(y * 3.8 - 0.3)
+            + 0.022 * math.sin(x * 7.8 - y * 6.4 + 1.1)
+            + 0.014 * math.cos(x * 13.0 + y * 11.5)
+        ) * edge_fade
+        return 2.25 + mound + clods
+
+    for iy in range(ny_sl + 1):
+        ty = iy / ny_sl
+        y = -1.28 + 2.56 * ty
+        row = []
+        for ix in range(nx_sl + 1):
+            tx = ix / nx_sl
+            x = -2.08 + 4.16 * tx
+            row.append(g_soil.bm.verts.new((x, y, _soil_z(x, y))))
+        soil_grid.append(row)
+    for iy in range(ny_sl):
+        for ix in range(nx_sl):
+            try:
+                g_soil.bm.faces.new(
+                    (soil_grid[iy][ix], soil_grid[iy][ix + 1], soil_grid[iy + 1][ix + 1], soil_grid[iy + 1][ix])
+                )
+            except ValueError:
+                pass
+
+    # ------------------------------------------------------------------
+    # C. Verdigris-Iron Gothic-Arched Glass Case, Pitched Hip-Roof & Hinged Vent Sash (Z = 2.02 .. 5.20)
+    # ------------------------------------------------------------------
+    hw, hd = 2.22, 1.42
+    z_base, z_eave, z_ridge = 2.02, 4.16, 4.98
+    ridge_hw = 0.80  # hip roof ridge length 1.60 along X!
+
+    # Lower sill & upper eave perimeter verdigris-iron frame rails
+    for z_rail in (z_base + 0.04, z_eave):
+        g_iron.tube([(-hw, -hd, z_rail), (hw, -hd, z_rail), (hw, hd, z_rail), (-hw, hd, z_rail)], 0.044, segs=6, closed=True)
+
+    # 4 Corner vertical iron mullions + intermediate bay mullions (3 bays front/back, 2 bays left/right)
+    long_xs = (-hw, -hw / 3.0, hw / 3.0, hw)
+    short_ys = (-hd, 0.0, hd)
+    for x in long_xs:
+        for sy in (-1.0, 1.0):
+            g_iron.strut((x, sy * hd, z_base + 0.04), (x, sy * hd, z_eave), 0.040 if abs(x) > 2.0 else 0.028, 0.040 if abs(x) > 2.0 else 0.028, segs=6)
+    for sx in (-1.0, 1.0):
+        g_iron.strut((sx * hw, 0.0, z_base + 0.04), (sx * hw, 0.0, z_eave), 0.028, 0.028, segs=6)
+
+    # Pointed Gothic Arch Tracery Headers inside every vertical bay (Z = 3.58 .. 4.14)
+    def _add_gothic_arch_bay(p_left, p_right, z_spring, z_apex):
+        v_l, v_r = Vector(p_left), Vector(p_right)
+        span = (v_r - v_l).length
+        mid = 0.5 * (v_l + v_r)
+        # Left & right curved pointed-arch lancet ribs meeting at sharp Gothic apex
+        for side_v in (v_l, v_r):
+            pts_a = []
+            for k in range(6):
+                t = k / 5.0
+                # Smooth parabolic arch curve toward apex
+                p = side_v * (1.0 - t) + mid * t
+                zz = z_spring + (z_apex - z_spring) * (math.sin(0.5 * math.pi * t) ** 0.82)
+                pts_a.append((p.x, p.y, zz))
+            g_iron.tube(pts_a, 0.022, segs=5, cap_ends=True)
+        # Small burnished brass spandrel boss above the Gothic arch cusp
+        g_brass.sphere((mid.x, mid.y, z_apex + 0.03), 0.040, u_segs=8, v_segs=6)
+
+    for sy in (-1.0, 1.0):
+        for i in range(3):
+            _add_gothic_arch_bay((long_xs[i], sy * hd, 0.0), (long_xs[i + 1], sy * hd, 0.0), 3.60, 4.11)
+    for sx in (-1.0, 1.0):
+        for i in range(2):
+            _add_gothic_arch_bay((sx * hw, short_ys[i], 0.0), (sx * hw, short_ys[i + 1], 0.0), 3.60, 4.11)
+
+    # Pitched Hip-Roof Frame (4 corner hip rafters + intermediate glazing bars + ridge beam + brass cresting to Z=5.20!)
+    g_iron.strut((-ridge_hw, 0.0, z_ridge), (ridge_hw, 0.0, z_ridge), 0.046, 0.046, segs=6)
+    for sx in (-1.0, 1.0):
+        r_pt = (sx * ridge_hw, 0.0, z_ridge)
+        for sy in (-1.0, 1.0):
+            g_iron.strut((sx * hw, sy * hd, z_eave), r_pt, 0.040, 0.038, segs=6)
+        # Short end center hip glazing bar (note +X side uses hinged vent sash!)
+        if sx < 0:
+            g_iron.strut((sx * hw, 0.0, z_eave), r_pt, 0.026, 0.026, segs=6)
+    for sy in (-1.0, 1.0):
+        for x_bar in (-hw / 3.0, hw / 3.0):
+            g_iron.strut((x_bar, sy * hd, z_eave), (x_bar * (ridge_hw / hw), 0.0, z_ridge), 0.026, 0.026, segs=6)
+
+    # Victorian Pierced Burnished-Brass Roof Ridge Cresting & Twin Turned Ball Finials (reaching exact Z = 5.20!)
+    g_brass.strut((-ridge_hw, 0.0, z_ridge + 0.12), (ridge_hw, 0.0, z_ridge + 0.12), 0.018, 0.018, segs=6)
+    for ci in range(7):
+        cx_c = -ridge_hw + 0.12 + ci * ((2.0 * ridge_hw - 0.24) / 6.0)
+        g_brass.strut((cx_c, 0.0, z_ridge + 0.02), (cx_c, 0.0, z_ridge + 0.15), 0.014, 0.010, segs=5)
+    for sx in (-1.0, 1.0):
+        g_brass.lathe_z(
+            sx * ridge_hw,
+            0.0,
+            [(0.055, z_ridge), (0.032, z_ridge + 0.07), (0.068, z_ridge + 0.14), (0.010, 5.20)],
+            segs=10,
+            cap_bottom=False,
+            cap_top=False,
+        )
+
+    # Subdivided Clear Glass Wall & Hip-Roof Skylight Panes (`v4_arch_glass`)
+    def _add_glass_quad(p00, p10, p11, p01, nx=2, ny=2):
+        v00, v10, v11, v01 = Vector(p00), Vector(p10), Vector(p11), Vector(p01)
+        grid = []
+        for iy in range(ny + 1):
+            ty = iy / ny
+            row = []
+            for ix in range(nx + 1):
+                tx = ix / nx
+                p = v00 * ((1 - tx) * (1 - ty)) + v10 * (tx * (1 - ty)) + v11 * (tx * ty) + v01 * ((1 - tx) * ty)
+                row.append(g_glass.bm.verts.new(p))
+            grid.append(row)
+        for iy in range(ny):
+            for ix in range(nx):
+                try:
+                    g_glass.bm.faces.new((grid[iy][ix], grid[iy][ix + 1], grid[iy + 1][ix + 1], grid[iy + 1][ix]))
+                except ValueError:
+                    pass
+
+    # Front (-Y) and Back (+Y) glass walls + Left (-X) and Right (+X) glass walls
+    _add_glass_quad((-hw, -hd, z_base + 0.06), (hw, -hd, z_base + 0.06), (hw, -hd, z_eave - 0.02), (-hw, -hd, z_eave - 0.02), nx=6, ny=3)
+    _add_glass_quad((hw, hd, z_base + 0.06), (-hw, hd, z_base + 0.06), (-hw, hd, z_eave - 0.02), (hw, hd, z_eave - 0.02), nx=6, ny=3)
+    _add_glass_quad((-hw, hd, z_base + 0.06), (-hw, -hd, z_base + 0.06), (-hw, -hd, z_eave - 0.02), (-hw, hd, z_eave - 0.02), nx=4, ny=3)
+    _add_glass_quad((hw, -hd, z_base + 0.06), (hw, hd, z_base + 0.06), (hw, hd, z_eave - 0.02), (hw, -hd, z_eave - 0.02), nx=4, ny=3)
+
+    # 3 Fixed Hip-Roof Skylight Slopes (-Y front, +Y back, -X left)
+    _add_glass_quad((-hw, -hd, z_eave), (hw, -hd, z_eave), (ridge_hw, 0.0, z_ridge), (-ridge_hw, 0.0, z_ridge), nx=4, ny=2)
+    _add_glass_quad((hw, hd, z_eave), (-hw, hd, z_eave), (-ridge_hw, 0.0, z_ridge), (ridge_hw, 0.0, z_ridge), nx=4, ny=2)
+    _add_glass_quad((-hw, hd, z_eave), (-hw, -hd, z_eave), (-ridge_hw, 0.0, z_ridge), (-ridge_hw, 0.0, z_ridge + 1e-3), nx=2, ny=2)
+
+    # Hinged Side Ventilation Sash on +X Roof Slope — Propped Open 24 deg on a Brass Stay-Rod!
+    # Pivoted cleanly around top ridge point `(ridge_hw, 0.0, z_ridge)` rotating upward/outward around Y axis!
+    piv = Vector((ridge_hw, 0.0, z_ridge))
+    xf_vent = Matrix.Translation(piv) @ Matrix.Rotation(math.radians(-24.0), 4, "Y") @ Matrix.Translation(-piv)
+    v_fl = xf_vent @ Vector((hw - 0.04, -hd + 0.14, z_eave + 0.03))
+    v_fr = xf_vent @ Vector((hw - 0.04, hd - 0.14, z_eave + 0.03))
+    v_top_l = xf_vent @ Vector((ridge_hw + 0.04, -0.18, z_ridge - 0.02))
+    v_top_r = xf_vent @ Vector((ridge_hw + 0.04, 0.18, z_ridge - 0.02))
+    g_iron.tube([tuple(v_fl), tuple(v_fr), tuple(v_top_r), tuple(v_top_l)], 0.030, segs=6, closed=True)
+    _add_glass_quad(tuple(v_fl), tuple(v_fr), tuple(v_top_r), tuple(v_top_l), nx=2, ny=2)
+    # Hinged Burnished-Brass Stay-Rod Propping Open the Ventilation Sash!
+    v_mid_sash = 0.5 * (v_fl + v_fr)
+    g_brass.strut((hw - 0.02, 0.0, z_eave + 0.02), tuple(v_mid_sash), 0.020, 0.018, segs=6)
+
+    # ------------------------------------------------------------------
+    # D. Lush Delicate Curved Pinnate Fern Fronds, Velvety Moss Tufts & Dark Pebbles (Strictly Inside Glass!)
+    # ------------------------------------------------------------------
+    # 12 Compact, Irregular, Knobby Velvety Emerald Moss Hummocks clustered tightly around fern crowns
+    moss_tufts = [
+        (-1.24, -0.26, 0.28, 0.24, 0.16),
+        (-0.92, -0.02, 0.30, 0.25, 0.22),
+        (-1.12, 0.22, 0.24, 0.22, 0.15),
+        (-0.74, -0.28, 0.22, 0.19, 0.13),
+        (0.06, 0.18, 0.34, 0.28, 0.25),
+        (-0.24, -0.08, 0.26, 0.23, 0.17),
+        (0.36, -0.04, 0.26, 0.22, 0.18),
+        (0.12, 0.44, 0.24, 0.20, 0.15),
+        (1.08, -0.14, 0.30, 0.25, 0.20),
+        (1.32, 0.14, 0.25, 0.21, 0.15),
+        (0.84, 0.18, 0.23, 0.20, 0.14),
+        (1.24, -0.38, 0.22, 0.18, 0.13),
+    ]
+    for idx_m, (mx, my, rx, ry, rz) in enumerate(moss_tufts):
+        nm_u, nm_v = 10, 4
+        m_rings = []
+        for iv in range(nm_v + 1):
+            tv = iv / nm_v
+            phi = 0.5 * math.pi * tv
+            rr_f = math.cos(phi)
+            ring = []
+            for iu in range(nm_u):
+                a = 2.0 * math.pi * (iu / nm_u)
+                wob = 1.0 + 0.24 * math.sin(3.0 * a + idx_m * 1.4) + 0.12 * math.cos(5.0 * a - idx_m * 0.9)
+                x = max(-1.92, min(1.92, mx + rx * rr_f * wob * math.cos(a)))
+                y = max(-1.12, min(1.12, my + ry * rr_f * wob * math.sin(a)))
+                knobby = 0.022 * math.sin(4.0 * a + idx_m) * math.sin(math.pi * tv)
+                # Hug exact soil contour underneath so cushions never bury or float!
+                z_surf = _soil_z(x, y) - 0.025 + rz * (math.sin(phi) ** 0.85) + knobby
+                ring.append((x, y, z_surf))
+            m_rings.append(ring)
+        g_moss.loft_rings(m_rings, cap_start=False, cap_end=True)
+
+    # 12 Sculptural Wet Dark River Pebbles nestled naturally along bare loam & moss borders
+    pebble_specs = [
+        (-0.56, -0.58, 0.16, 0.11, 0.09, 0.3),
+        (-0.38, -0.48, 0.10, 0.08, 0.07, 1.1),
+        (0.58, -0.54, 0.14, 0.10, 0.08, -0.5),
+        (0.76, -0.44, 0.09, 0.07, 0.06, 0.9),
+        (-1.54, -0.64, 0.13, 0.10, 0.08, 0.6),
+        (-1.42, 0.62, 0.14, 0.11, 0.08, -0.8),
+        (1.54, -0.58, 0.15, 0.11, 0.09, 0.4),
+        (1.48, 0.56, 0.12, 0.09, 0.07, 1.4),
+        (0.08, -0.68, 0.15, 0.12, 0.08, -0.2),
+        (-0.18, 0.72, 0.16, 0.12, 0.09, 0.7),
+        (0.46, 0.68, 0.11, 0.08, 0.07, -1.0),
+        (-0.74, 0.56, 0.13, 0.09, 0.07, 0.2),
+    ]
+    for px_r, py_r, rx_p, ry_p, rz_p, rot_p in pebble_specs:
+        c_p, s_p = math.cos(rot_p), math.sin(rot_p)
+        z_peb = _soil_z(px_r, py_r) + 0.01
+        p_rings = []
+        for iv in range(4):
+            phi = math.radians(-18.0 + 36.0 * iv)
+            rr_f = math.cos(phi)
+            zz = z_peb + rz_p * math.sin(phi)
+            ring = []
+            for iu in range(8):
+                a = 2.0 * math.pi * (iu / 8.0)
+                lx = rx_p * rr_f * math.cos(a) * (1.0 + 0.12 * math.sin(3.0 * a + rot_p))
+                ly = ry_p * rr_f * math.sin(a)
+                wx = max(-1.94, min(1.94, px_r + lx * c_p - ly * s_p))
+                wy = max(-1.14, min(1.14, py_r + lx * s_p + ly * c_p))
+                ring.append((wx, wy, zz))
+            p_rings.append(ring)
+        g_pebbles.loft_rings(p_rings, cap_start=False, cap_end=True)
+
+    # 18 Finely Detailed Gracefully Curved Pinnate Fern Fronds (slender rachis + 9 pairs of curved 2-segment lance pinnae!)
+    def _clamp_in_case(v_in):
+        return Vector((max(-1.95, min(1.95, v_in.x)), max(-1.15, min(1.15, v_in.y)), max(2.34, min(3.96, v_in.z))))
+
+    rosettes = [
+        (-1.02, -0.06, _soil_z(-1.02, -0.06) + 0.02, 6, 1.06, 0.92),
+        (0.06, 0.14, _soil_z(0.06, 0.14) + 0.02, 7, 1.38, 1.08),
+        (1.10, -0.08, _soil_z(1.10, -0.08) + 0.02, 5, 1.00, 0.86),
+    ]
+    for rx_c, ry_c, rz_c, n_fronds, h_max, r_reach in rosettes:
+        # 2 Curled Spiral Fiddlehead Shoots emerging from each rosette center
+        for fh_i in range(2):
+            fa = rx_c * 2.1 + fh_i * 2.8
+            fca, fsa = math.cos(fa), math.sin(fa)
+            f_pts = []
+            for fk in range(8):
+                ft = fk / 7.0
+                if ft < 0.55:
+                    f_pts.append((rx_c + 0.06 * fca * ft, ry_c + 0.06 * fsa * ft, rz_c + 0.36 * (ft / 0.55)))
+                else:
+                    # Tight botanical fiddlehead curl at apex
+                    ct = (ft - 0.55) / 0.45
+                    ang_c = math.pi * 1.45 * ct
+                    rc = 0.075 * (1.0 - 0.55 * ct)
+                    f_pts.append((
+                        rx_c + (0.04 + rc * (1.0 - math.cos(ang_c))) * fca,
+                        ry_c + (0.04 + rc * (1.0 - math.cos(ang_c))) * fsa,
+                        rz_c + 0.36 + rc * math.sin(ang_c),
+                    ))
+            g_ferns.tube(f_pts, [0.014 * (1.0 - 0.4 * (k / 7.0)) for k in range(8)], segs=4, cap_ends=True)
+
+        for fi in range(n_fronds):
+            ang = 2.0 * math.pi * (fi / n_fronds) + rx_c * 1.3 + 0.25
+            ca, sa = math.cos(ang), math.sin(ang)
+            nx_p, ny_p = -sa, ca
+            tier = 0.74 + 0.26 * ((fi % 3) / 2.0)
+            fh = h_max * tier
+            fr = r_reach * (0.76 + 0.24 * ((fi + 1) % 2))
+            # Graceful 9-station sweeping S-arch rachis stem
+            n_seg = 9
+            stem_pts = []
+            for k in range(n_seg + 1):
+                t = k / n_seg
+                rad_d = fr * (t ** 0.90)
+                zz = rz_c + fh * (1.26 * math.sin(0.64 * math.pi * t) - 0.28 * (t ** 2.3))
+                stem_pts.append(_clamp_in_case(Vector((rx_c + ca * rad_d, ry_c + sa * rad_d, zz))))
+            g_ferns.tube(
+                [tuple(p) for p in stem_pts],
+                [0.013 * (1.0 - 0.72 * (k / n_seg)) for k in range(n_seg + 1)],
+                segs=4,
+                cap_ends=True,
+            )
+
+            # 9 Pairs of Slender Gracefully Curved 2-Segment Lance-Shaped Pinnae along each frond!
+            for k in range(1, n_seg + 1):
+                t = k / n_seg
+                p_cur = stem_pts[k]
+                tang = (stem_pts[k] - stem_pts[k - 1]).normalized()
+                # Authentic fern lanceolate envelope (longest at t~0.42, tapering smoothly to delicate tip!)
+                pinna_len = 0.29 * (math.sin(math.pi * (0.08 + 0.88 * t)) ** 0.68) * (1.0 - 0.20 * t)
+                pinna_w = 0.042 * (1.0 - 0.38 * t)
+                if pinna_len < 0.035:
+                    continue
+                for side in (-1.0, 1.0):
+                    lat = Vector((nx_p * side, ny_p * side, 0.0))
+                    # Sweep gracefully forward & arch gently downward at mid + tip (2-segment curved lance blade!)
+                    d1 = (lat * 0.86 + tang * 0.46 + Vector((0.0, 0.0, -0.06))).normalized()
+                    d2 = (lat * 0.78 + tang * 0.54 + Vector((0.0, 0.0, -0.28))).normalized()
+                    p_m1 = p_cur + d1 * (pinna_len * 0.48)
+                    p_tip = p_m1 + d2 * (pinna_len * 0.54)
+                    # Base-to-mid quad + mid-to-tip tapered point (curved lance silhouette, zero boxy triangles!)
+                    vb_a = g_ferns.bm.verts.new(_clamp_in_case(p_cur + tang * (pinna_w * 0.42)))
+                    vb_b = g_ferns.bm.verts.new(_clamp_in_case(p_cur - tang * (pinna_w * 0.42)))
+                    vm_a = g_ferns.bm.verts.new(_clamp_in_case(p_m1 + tang * pinna_w + Vector((0.0, 0.0, 0.008))))
+                    vm_b = g_ferns.bm.verts.new(_clamp_in_case(p_m1 - tang * pinna_w + Vector((0.0, 0.0, 0.008))))
+                    vt_tip = g_ferns.bm.verts.new(_clamp_in_case(p_tip))
+                    try:
+                        g_ferns.bm.faces.new((vb_b, vb_a, vm_a, vm_b))
+                        g_ferns.bm.faces.new((vm_b, vm_a, vt_tip))
+                    except ValueError:
+                        pass
+
+    return _finalize_cad_assembly(
+        [g_oak, g_iron, g_brass, g_copper, g_glass, g_soil, g_pebbles, g_moss, g_ferns],
+        collection=collection,
+        location=location,
+        yaw_deg=yaw_deg,
+        scale=scale,
+    )
+
+
+# ---------------------------------------------------------------------------
 # Public Registry & Dispatcher
 # ---------------------------------------------------------------------------
 
@@ -2508,6 +3836,9 @@ CAD_HERO_BUILDERS: dict[str, Callable[..., list]] = {
     "crystalline_containment_core": build_cad_crystalline_containment,
     "sci_fi_console": build_cad_sci_fi_console,
     "cryo_rack": build_cad_cryo_rack,
+    "celestial_armillary_orrery": build_cad_celestial_armillary_orrery,
+    "gothic_library_chandelier": build_cad_gothic_chandelier,
+    "botanical_terrarium_case": build_cad_botanical_terrarium,
 }
 
 

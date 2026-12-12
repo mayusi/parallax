@@ -338,6 +338,7 @@ def build_audit_report(
     *,
     interior_density: dict[str, Any] | None = None,
     terrain_grounding: dict[str, Any] | None = None,
+    camera_framing: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
     """Construct the canonical `contact_audit.json` payload."""
     err_count = sum(1 for i in issues if i.get("severity", "error") == "error")
@@ -355,7 +356,61 @@ def build_audit_report(
         payload["interior_density"] = interior_density
     if terrain_grounding is not None:
         payload["terrain_grounding"] = terrain_grounding
+    if camera_framing is not None:
+        payload["camera_framing"] = camera_framing
     return payload
+
+
+def project_point_to_camera_ndc(
+    point: tuple[float, float, float],
+    cam_at: tuple[float, float, float],
+    cam_target: tuple[float, float, float],
+    *,
+    fov_deg: float = 48.0,
+    aspect: float = 16.0 / 9.0,
+) -> tuple[float, float, float] | None:
+    """Project a 3D world point into camera NDC `(ndc_x, ndc_y, depth)` where `[0..1, 0..1]` is in-frame.
+
+    Matches Blender's horizontal `FOV` camera (`to_track_quat('-Z', 'Y')`). Returns `None` if camera
+    at/target coincide.
+    """
+    fx = float(cam_target[0]) - float(cam_at[0])
+    fy = float(cam_target[1]) - float(cam_at[1])
+    fz = float(cam_target[2]) - float(cam_at[2])
+    flen = math.sqrt(fx * fx + fy * fy + fz * fz)
+    if flen < 1e-8:
+        return None
+    fx, fy, fz = fx / flen, fy / flen, fz / flen
+
+    # World up = +Z (fallback +Y if looking straight up/down)
+    ux, uy, uz = (0.0, 0.0, 1.0) if abs(fz) < 0.99 else (0.0, 1.0, 0.0)
+    # right = normalize(fwd x world_up)
+    rx = fy * uz - fz * uy
+    ry = fz * ux - fx * uz
+    rz = fx * uy - fy * ux
+    rlen = math.sqrt(rx * rx + ry * ry + rz * rz)
+    if rlen < 1e-8:
+        return None
+    rx, ry, rz = rx / rlen, ry / rlen, rz / rlen
+    # cam_up = right x fwd
+    cux = ry * fz - rz * fy
+    cuy = rz * fx - rx * fz
+    cuz = rx * fy - ry * fx
+
+    dx = float(point[0]) - float(cam_at[0])
+    dy = float(point[1]) - float(cam_at[1])
+    dz = float(point[2]) - float(cam_at[2])
+    depth = dx * fx + dy * fy + dz * fz
+    if depth <= 1e-5:
+        return (0.5, 0.5, depth)
+
+    x_cam = dx * rx + dy * ry + dz * rz
+    y_cam = dx * cux + dy * cuy + dz * cuz
+    tan_hx = max(1e-5, math.tan(0.5 * math.radians(float(fov_deg))))
+    tan_hy = max(1e-5, tan_hx / max(1e-4, float(aspect)))
+    ndc_x = 0.5 + 0.5 * (x_cam / (depth * tan_hx))
+    ndc_y = 0.5 + 0.5 * (y_cam / (depth * tan_hy))
+    return (ndc_x, ndc_y, depth)
 
 
 def audit_interior_density(
@@ -1303,6 +1358,9 @@ def audit_scene_contacts(
     terrain_objs: list | None = None,
     min_props_per_room: int = 6,
     max_corner_gap: float = 0.08,
+    cameras_spec: list[dict[str, Any]] | None = None,
+    scene_objs: list | None = None,
+    near_clearance: float = 0.45,
 ) -> dict[str, Any]:
     """Audit EVERY placed prop in a Blender scene for floating, support sinking, wall penetration,
     and sibling prop overlap. Optionally writes `contact_audit.json`.
@@ -1599,12 +1657,27 @@ def audit_scene_contacts(
         )
         issues.extend(terrain_res["issues"])
 
+    cam_res: dict[str, Any] | None = None
+    if cameras_spec:
+        if scene_objs is not None:
+            cam_scene_objs = list(scene_objs)
+        else:
+            cam_scene_objs = list(bpy.data.objects)
+        cam_res = audit_camera_framing(
+            cameras_spec,
+            cam_scene_objs,
+            bvh_cache=cache,
+            near_clearance=near_clearance,
+        )
+        issues.extend(cam_res["issues"])
+
     report = build_audit_report(
         issues,
         checked_props=len(resolved),
         snapped=snapped_log,
         interior_density=interior_res,
         terrain_grounding=terrain_res,
+        camera_framing=cam_res,
     )
     if output_json is not None:
         out_path = Path(output_json)
@@ -1664,6 +1737,13 @@ def classify_scene_objects(
         "workbench",
         "holotable",
         "grotto",
+        "conservatory",
+        "cloister",
+        "aqueduct",
+        "podium",
+        "orrerypodium",
+        "library",
+        "poolrim",
     }
     support_tokens = (
         "_floor",
@@ -1707,6 +1787,13 @@ def classify_scene_objects(
         "workbench",
         "relicpedestal",
         "crystalgrotto",
+        "conservatory",
+        "cloister",
+        "aqueduct",
+        "orrerypodium",
+        "library",
+        "terrace",
+        "poolrim",
         "rover_",
         "containment_",
         "console_",
@@ -1714,6 +1801,7 @@ def classify_scene_objects(
         "rug_",
     )
     sky_backdrop_tokens = ("skybackdrop", "gasgiant", "planetring", "starfield", "moon")
+    non_support_v45_tokens = ("lightshaft", "decal", "waterfall", "poolwater", "reflectingpool")
 
     for obj in objects or ():
         if obj is None or getattr(obj, "type", None) != "MESH":
@@ -1722,8 +1810,13 @@ def classify_scene_objects(
         if any(tok in nm for tok in skip_tokens):
             continue
 
-        # Explicit sky-backdrop custom property ALWAYS excludes from solid supports/walls
-        if hasattr(obj, "get") and obj.get("v4_sky_backdrop", False):
+        # Explicit non-solid v4.5 custom properties ALWAYS exclude from solid supports/walls
+        if hasattr(obj, "get") and (
+            obj.get("v4_sky_backdrop", False)
+            or obj.get("v4_decal", False)
+            or obj.get("v4_light_shaft", False)
+            or (obj.get("v4_water", False) and not include_water_as_support)
+        ):
             continue
 
         # Explicit custom-property role overrides
@@ -1737,8 +1830,12 @@ def classify_scene_objects(
             support_objs.append(obj)
             continue
 
-        # Exclude planetary sky backdrop meshes & glowing magma/lava floors from solid prop supports
+        # Exclude planetary sky backdrop, decals, light shafts, waterfalls, and glowing magma/lava floors
         if any(tok in nm for tok in sky_backdrop_tokens):
+            continue
+        if any(tok in nm for tok in non_support_v45_tokens):
+            if include_water_as_support and any(tok in nm for tok in ("waterfall", "poolwater", "reflectingpool")):
+                support_objs.append(obj)
             continue
         is_magma = ("magma" in nm or "lava" in nm) and not any(
             tok in nm for tok in ("bridge", "catwalk", "tunnel", "_deck", "walkway")
@@ -1769,6 +1866,7 @@ def classify_scene_objects(
                         "_plinth",
                         "_floor",
                         "_seawall",
+                        "poolrim",
                     )
                 )
             )
@@ -1778,7 +1876,7 @@ def classify_scene_objects(
                 support_objs.append(obj)
             continue
 
-        # Wall classification (checked before broad biome tokens like coastal_/yokocho_/palazzo/biodome, and before _glass skip)
+        # Wall classification (checked before broad biome tokens, and before _glass skip)
         is_biome_wall = ("wall" in nm) and (
             "shophouse" in nm
             or "pavilion" in nm
@@ -1786,6 +1884,10 @@ def classify_scene_objects(
             or "biodome" in nm
             or "roverbay" in nm
             or "cantina" in nm
+            or "conservatory" in nm
+            or "cloister" in nm
+            or "library" in nm
+            or "aqueduct" in nm
         )
         if nm.endswith(wall_suffixes) or any(tok in nm for tok in wall_substrings) or is_biome_wall:
             wall_objs.append(obj)
@@ -2224,5 +2326,410 @@ def audit_terrain_grounding(
         "checked_foundations": checked,
         "max_corner_gap": tol,
         "foundations": foundation_summaries,
+        "issues": issues,
+    }
+
+
+def _is_camera_occluder(obj) -> bool:
+    """Return True if `obj` is an opaque physical mesh that can block or clip a camera lens."""
+    if obj is None or getattr(obj, "type", None) != "MESH" or getattr(obj, "data", None) is None:
+        return False
+    if getattr(obj, "hide_render", False):
+        return False
+    if hasattr(obj, "get") and (
+        obj.get("v4_decal", False)
+        or obj.get("v4_light_shaft", False)
+        or obj.get("v4_water", False)
+        or obj.get("v4_sky_backdrop", False)
+    ):
+        return False
+    nm = str(obj.name).lower()
+    non_occluder_tokens = (
+        "atmosphere",
+        "proto_",
+        "lightshaft",
+        "decal",
+        "waterfall",
+        "poolwater",
+        "reflectingpool",
+        "canalwater",
+        "fountainwater",
+        "ocean",
+        "skybackdrop",
+        "gasgiant",
+        "planetring",
+        "starfield",
+        "_glass",
+        "stained_glass",
+        "_bulbs",
+        "_wire",
+    )
+    if any(tok in nm for tok in non_occluder_tokens):
+        return False
+    mats = getattr(obj.data, "materials", None)
+    if mats:
+        valid_mats = [m for m in mats if m is not None]
+        if valid_mats and all(
+            any(tok in m.name.lower() for tok in ("glass", "water", "ocean", "atmosphere", "decal", "light_shaft"))
+            for m in valid_mats
+        ):
+            return False
+    return True
+
+
+def audit_camera_framing(
+    cameras_spec: list[dict[str, Any]],
+    scene_objs: list,
+    *,
+    bvh_cache: BVHCache | None = None,
+    near_clearance: float = 0.45,
+    aspect_ratio: float = 16.0 / 9.0,
+) -> dict[str, Any]:
+    """Pre-render camera sightline & framing validator (runs in seconds before Cycles rendering).
+
+    For each camera spec `{"name", "at", "target", "fov", "must_see": [obj_name_or_prefix, ...]}`:
+      1. `camera_inside_geometry`: checks short-radius rays (`<= near_clearance`) around `at` against
+         opaque structural meshes (excluding glass, decals, light shafts, water, sky backdrop).
+      2. `hero_cropped`: projects each `must_see` landmark's world AABB into camera NDC `[0..1, 0..1]`
+         and flags landmarks completely outside frame or >50% clipped off frame edges.
+      3. `camera_obstructed`: casts a 5-point BVH sightline bundle from `at` to each `must_see`
+         landmark and flags when unrelated opaque geometry blocks all sightlines.
+    """
+    from mathutils import Vector
+
+    cache = bvh_cache if bvh_cache is not None else BVHCache()
+    _ensure_view_layer_updated()
+
+    all_meshes = [o for o in (scene_objs or ()) if o is not None and getattr(o, "type", None) == "MESH"]
+    occluders: list[dict[str, Any]] = []
+    seen_occ: set[int] = set()
+    for o in all_meshes:
+        if id(o) in seen_occ or not _is_camera_occluder(o):
+            continue
+        seen_occ.add(id(o))
+        entry = cache.get(o)
+        if entry is not None:
+            occluders.append(entry)
+
+    # 14 unit probe directions around camera origin for near_clearance check
+    inv_s3 = 1.0 / math.sqrt(3.0)
+    probe_dirs = [
+        Vector((1.0, 0.0, 0.0)),
+        Vector((-1.0, 0.0, 0.0)),
+        Vector((0.0, 1.0, 0.0)),
+        Vector((0.0, -1.0, 0.0)),
+        Vector((0.0, 0.0, 1.0)),
+        Vector((0.0, 0.0, -1.0)),
+        Vector((inv_s3, inv_s3, inv_s3)),
+        Vector((-inv_s3, inv_s3, inv_s3)),
+        Vector((inv_s3, -inv_s3, inv_s3)),
+        Vector((-inv_s3, -inv_s3, inv_s3)),
+        Vector((inv_s3, inv_s3, -inv_s3)),
+        Vector((-inv_s3, inv_s3, -inv_s3)),
+        Vector((inv_s3, -inv_s3, -inv_s3)),
+        Vector((-inv_s3, -inv_s3, -inv_s3)),
+    ]
+
+    def _ray_hits_opaque_before(
+        origin: Vector,
+        direction: Vector,
+        max_dist: float,
+        ignore_ids: set[int],
+        ignore_parents: set[int],
+    ) -> tuple[str | None, float | None]:
+        best_dist: float | None = None
+        best_name: str | None = None
+        end = origin + direction * max_dist
+        ray_aabb: AABB = (
+            (min(origin.x, end.x), min(origin.y, end.y), min(origin.z, end.z)),
+            (max(origin.x, end.x), max(origin.y, end.y), max(origin.z, end.z)),
+        )
+        for entry in occluders:
+            obj = entry["obj"]
+            if id(obj) in ignore_ids:
+                continue
+            par = getattr(obj, "parent", None)
+            if par is not None and id(par) in ignore_parents:
+                continue
+            if not aabb_intersects_3d(ray_aabb, entry["aabb"], pad=0.05):
+                continue
+            loc, _n, _idx, dist = entry["bvh"].ray_cast(origin, direction, max_dist)
+            if loc is not None and dist is not None:
+                d = float(dist)
+                if best_dist is None or d < best_dist:
+                    best_dist = d
+                    best_name = entry["name"]
+        return (best_name, best_dist)
+
+    def _match_landmark(pattern: str) -> list:
+        pat_l = str(pattern).strip().lower()
+        if not pat_l:
+            return []
+        exact = [o for o in all_meshes if o.name.lower() == pat_l]
+        if exact:
+            return exact
+        return [o for o in all_meshes if o.name.lower().startswith(pat_l)]
+
+    issues: list[dict[str, Any]] = []
+    cam_summaries: list[dict[str, Any]] = []
+    clearance = float(near_clearance)
+
+    for idx_c, cam in enumerate(cameras_spec or []):
+        if not isinstance(cam, dict) or not cam.get("at") or not cam.get("target"):
+            continue
+        cam_name = str(cam.get("name") or f"Camera_{idx_c}")
+        at_t = (float(cam["at"][0]), float(cam["at"][1]), float(cam["at"][2]))
+        tgt_t = (float(cam["target"][0]), float(cam["target"][1]), float(cam["target"][2]))
+        at_v = Vector(at_t)
+        fov = float(cam.get("fov", 48.0))
+        cam_aspect = float(cam.get("aspect", aspect_ratio))
+        if cam.get("resolution") and len(cam["resolution"]) >= 2 and float(cam["resolution"][1]) > 0:
+            cam_aspect = float(cam["resolution"][0]) / float(cam["resolution"][1])
+
+        cam_issues_start = len(issues)
+
+        # 1) camera_inside_geometry check: (a) strictly inside any closed opaque solid, or (b) within near_clearance
+        cam_box: AABB = (
+            (at_t[0] - clearance, at_t[1] - clearance, at_t[2] - clearance),
+            (at_t[0] + clearance, at_t[1] + clearance, at_t[2] + clearance),
+        )
+        nearest_hit_dist: float | None = None
+        nearest_hit_name: str | None = None
+        for entry in occluders:
+            eaabb = entry["aabb"]
+            if not aabb_intersects_3d(cam_box, eaabb, pad=0.02):
+                continue
+            bvh = entry["bvh"]
+            # (a) Strictly inside closed solid (e.g. buried inside a thick wall, pillar, or cliff)
+            if (
+                eaabb[0][0] <= at_t[0] <= eaabb[1][0]
+                and eaabb[0][1] <= at_t[1] <= eaabb[1][1]
+                and eaabb[0][2] <= at_t[2] <= eaabb[1][2]
+            ):
+                span_max = max(
+                    eaabb[1][0] - eaabb[0][0],
+                    eaabb[1][1] - eaabb[0][1],
+                    eaabb[1][2] - eaabb[0][2],
+                    1.0,
+                ) + 1.0
+                for axis_vec, comp_idx in (
+                    (Vector((1.0, 0.0, 0.0)), 0),
+                    (Vector((0.0, 1.0, 0.0)), 1),
+                    (Vector((0.0, 0.0, 1.0)), 2),
+                ):
+                    lp, np_, _ip, _dp = bvh.ray_cast(at_v, axis_vec, span_max)
+                    ln, nn_, _in, _dn = bvh.ray_cast(at_v, -axis_vec, span_max)
+                    if (
+                        lp is not None
+                        and ln is not None
+                        and float(np_[comp_idx]) > 0.25
+                        and float(nn_[comp_idx]) < -0.25
+                    ):
+                        nearest_hit_dist = 0.0
+                        nearest_hit_name = entry["name"]
+                        break
+                if nearest_hit_dist == 0.0:
+                    break
+            # (b) Short-radius clearance rays around lens origin
+            for pdir in probe_dirs:
+                loc, _n, _i, dist = bvh.ray_cast(at_v, pdir, clearance)
+                if loc is not None and dist is not None:
+                    d = float(dist)
+                    if nearest_hit_dist is None or d < nearest_hit_dist:
+                        nearest_hit_dist = d
+                        nearest_hit_name = entry["name"]
+
+        if nearest_hit_dist is not None:
+            issues.append(
+                {
+                    "prop": cam_name,
+                    "other": nearest_hit_name,
+                    "defect": "camera_inside_geometry",
+                    "severity": "error",
+                    "delta_studs": round(float(nearest_hit_dist), 4),
+                    "overlap_volume": None,
+                    "prop_aabb": None,
+                    "camera": cam_name,
+                    "message": (
+                        f"Camera '{cam_name}' is inside or too close ({nearest_hit_dist:.3f} < {clearance:.3f} studs) "
+                        f"to opaque geometry '{nearest_hit_name}'."
+                    ),
+                }
+            )
+
+        # 2) must_see landmark framing (hero_cropped) & sightline (camera_obstructed) checks
+        must_see_results: list[dict[str, Any]] = []
+        for pat in cam.get("must_see") or []:
+            pat_s = str(pat)
+            matched = _match_landmark(pat_s)
+            if not matched:
+                issues.append(
+                    {
+                        "prop": cam_name,
+                        "other": pat_s,
+                        "defect": "hero_cropped",
+                        "severity": "error",
+                        "delta_studs": None,
+                        "overlap_volume": None,
+                        "prop_aabb": None,
+                        "camera": cam_name,
+                        "landmark": pat_s,
+                        "message": f"Camera '{cam_name}' must_see landmark '{pat_s}' was not found in scene objects.",
+                    }
+                )
+                must_see_results.append({"landmark": pat_s, "found": False, "cropped": True, "obstructed": False})
+                continue
+
+            # Combined world AABB across all matched landmark meshes
+            entries = [e for e in (cache.get(m) for m in matched) if e is not None]
+            if not entries:
+                continue
+            lo = (
+                min(e["aabb"][0][0] for e in entries),
+                min(e["aabb"][0][1] for e in entries),
+                min(e["aabb"][0][2] for e in entries),
+            )
+            hi = (
+                max(e["aabb"][1][0] for e in entries),
+                max(e["aabb"][1][1] for e in entries),
+                max(e["aabb"][1][2] for e in entries),
+            )
+            lm_aabb: AABB = (lo, hi)
+            lm_center = aabb_center(lm_aabb)
+
+            corners = [
+                (x, y, z)
+                for x in (lo[0], hi[0])
+                for y in (lo[1], hi[1])
+                for z in (lo[2], hi[2])
+            ] + [lm_center]
+            projected = [
+                project_point_to_camera_ndc(pt, at_t, tgt_t, fov_deg=fov, aspect=cam_aspect)
+                for pt in corners
+            ]
+            in_front = [p for p in projected if p is not None and p[2] > 0.1]
+
+            cropped = False
+            vis_frac = 0.0
+            if not in_front:
+                cropped = True
+            else:
+                u0 = min(p[0] for p in in_front)
+                u1 = max(p[0] for p in in_front)
+                v0 = min(p[1] for p in in_front)
+                v1 = max(p[1] for p in in_front)
+                vis_w = max(0.0, min(1.0, u1) - max(0.0, u0))
+                vis_h = max(0.0, min(1.0, v1) - max(0.0, v0))
+                screen_fill = vis_w * vis_h
+                box_area = max(1e-6, (u1 - u0) * (v1 - v0))
+                vis_frac = screen_fill / box_area
+                # Flag if completely outside frame OR >50% clipped off frame (unless landmark fills the viewport)
+                if screen_fill <= 1e-6 or (vis_frac < 0.50 and screen_fill < 0.35):
+                    cropped = True
+
+            if cropped:
+                issues.append(
+                    {
+                        "prop": cam_name,
+                        "other": pat_s,
+                        "defect": "hero_cropped",
+                        "severity": "error",
+                        "delta_studs": round(float(1.0 - vis_frac), 4),
+                        "overlap_volume": None,
+                        "prop_aabb": aabb_to_list(lm_aabb),
+                        "camera": cam_name,
+                        "landmark": pat_s,
+                        "visible_fraction": round(float(vis_frac), 4),
+                        "message": (
+                            f"Camera '{cam_name}' crops must_see landmark '{pat_s}' "
+                            f"(visible_fraction={vis_frac:.2f} < 0.50)."
+                        ),
+                    }
+                )
+
+            # Sightline occlusion check: 5 sample targets inside landmark AABB
+            sx, sy, sz = aabb_size(lm_aabb)
+            cx, cy, cz = lm_center
+            sample_targets = [
+                Vector((cx, cy, cz)),
+                Vector((cx, cy, cz + 0.28 * sz)),
+                Vector((cx, cy, cz - 0.20 * sz)),
+                Vector((cx + 0.25 * sx, cy + 0.25 * sy, cz)),
+                Vector((cx - 0.25 * sx, cy - 0.25 * sy, cz)),
+            ]
+            ignore_ids = {id(m) for m in matched}
+            ignore_parents = {id(m.parent) for m in matched if getattr(m, "parent", None) is not None}
+
+            clear_rays = 0
+            blockers: dict[str, float] = {}
+            for st in sample_targets:
+                vec = st - at_v
+                dist_st = float(vec.length)
+                if dist_st < 1e-4:
+                    clear_rays += 1
+                    continue
+                rdir = vec / dist_st
+                # Find nearest hit on landmark itself so we only flag blockers strictly IN FRONT of landmark
+                lm_dist = dist_st
+                for e in entries:
+                    loc_lm, _nl, _il, d_lm = e["bvh"].ray_cast(at_v, rdir, dist_st + 2.0)
+                    if loc_lm is not None and d_lm is not None and float(d_lm) < lm_dist:
+                        lm_dist = float(d_lm)
+                check_dist = max(0.05, lm_dist - 0.12)
+                b_name, b_dist = _ray_hits_opaque_before(at_v, rdir, check_dist, ignore_ids, ignore_parents)
+                if b_name is None:
+                    clear_rays += 1
+                else:
+                    if b_name not in blockers or (b_dist is not None and b_dist < blockers[b_name]):
+                        blockers[b_name] = float(b_dist or 0.0)
+
+            obstructed = clear_rays == 0 and bool(blockers)
+            if obstructed:
+                blocker_name, blocker_dist = min(blockers.items(), key=lambda kv: kv[1])
+                issues.append(
+                    {
+                        "prop": cam_name,
+                        "other": blocker_name,
+                        "defect": "camera_obstructed",
+                        "severity": "error",
+                        "delta_studs": round(float(blocker_dist), 4),
+                        "overlap_volume": None,
+                        "prop_aabb": aabb_to_list(lm_aabb),
+                        "camera": cam_name,
+                        "landmark": pat_s,
+                        "message": (
+                            f"Camera '{cam_name}' sightline to '{pat_s}' is obstructed by "
+                            f"'{blocker_name}' at distance {blocker_dist:.2f} studs."
+                        ),
+                    }
+                )
+
+            must_see_results.append(
+                {
+                    "landmark": pat_s,
+                    "found": True,
+                    "visible_fraction": round(float(vis_frac), 4),
+                    "cropped": cropped,
+                    "clear_rays": clear_rays,
+                    "obstructed": obstructed,
+                }
+            )
+
+        cam_summaries.append(
+            {
+                "name": cam_name,
+                "passed": len(issues) == cam_issues_start,
+                "must_see": must_see_results,
+            }
+        )
+
+    err_count = sum(1 for i in issues if i.get("severity", "error") == "error")
+    warn_count = sum(1 for i in issues if i.get("severity") == "warning")
+    return {
+        "passed": err_count == 0,
+        "error_count": err_count,
+        "warning_count": warn_count,
+        "checked_cameras": len(cam_summaries),
+        "cameras": cam_summaries,
         "issues": issues,
     }

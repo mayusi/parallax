@@ -782,6 +782,148 @@ V4_TEXTURE_ROLES: dict[str, dict[str, Any]] = {
         "grime": 0.0,
         "macro_var": 0.06,
     },
+    # ---- World v4.5 Gothic-Botanical Conservatory & Sunken Cloister Roles ----
+    "gothic_limestone_mossy": {
+        "ph": "mossy_stone_wall",
+        "ph_raw": True,
+        "fallback": "travertine",
+        "tile_studs": 6.8,
+        "tint": (0.90, 0.89, 0.82),
+        "rough_mul": 0.92,
+        "normal_str": 1.35,
+        "disp_scale": 0.045,
+        "grime": 0.20,
+        "macro_var": 0.26,
+        "micro_bump": 0.08,
+        "rain_streaks": 0.22,
+        "edge_wear": 0.20,
+        "crevice_dirt": 0.32,
+        "edge_color": (0.86, 0.84, 0.76),
+        "crevice_color": (0.10, 0.14, 0.07),
+    },
+    "gothic_ashlar_stone": {
+        "ph": "castle_wall_varriation",
+        "ph_raw": True,
+        "fallback": "travertine",
+        "tile_studs": 6.5,
+        "tint": (0.90, 0.87, 0.80),
+        "rough_mul": 0.90,
+        "normal_str": 1.25,
+        "disp_scale": 0.035,
+        "grime": 0.18,
+        "macro_var": 0.24,
+        "micro_bump": 0.07,
+        "rain_streaks": 0.20,
+        "edge_wear": 0.18,
+        "crevice_dirt": 0.28,
+        "edge_color": (0.90, 0.87, 0.79),
+        "crevice_color": (0.12, 0.13, 0.09),
+    },
+    "wrought_iron_verdigris": {
+        "ph": None,
+        "fallback": "metal_dark",
+        "tile_studs": 3.8,
+        "tint": (0.13, 0.16, 0.16),
+        "rough_mul": 0.56,
+        "metal": 0.86,
+        "normal_str": 0.65,
+        "disp_scale": 0.005,
+        "grime": 0.10,
+        "macro_var": 0.16,
+        "micro_bump": 0.06,
+        "verdigris": 0.34,
+        "edge_wear": 0.22,
+        "crevice_dirt": 0.28,
+        "edge_color": (0.50, 0.56, 0.54),
+        "crevice_color": (0.07, 0.13, 0.11),
+    },
+    "antique_brass_burnished": {
+        "ph": None,
+        "fallback": "metal_brushed",
+        "tile_studs": 2.8,
+        "tint": (0.84, 0.63, 0.25),
+        "rough_mul": 0.36,
+        "rough_min": 0.16,
+        "rough_max": 0.44,
+        "metal": 0.95,
+        "normal_str": 0.34,
+        "disp_scale": 0.003,
+        "grime": 0.04,
+        "macro_var": 0.10,
+        "micro_bump": 0.03,
+        "edge_wear": 0.24,
+        "crevice_dirt": 0.22,
+        "edge_color": (0.98, 0.85, 0.48),
+        "crevice_color": (0.14, 0.10, 0.04),
+    },
+    "dark_oak_library": {
+        "ph": "oak_veneer_01",
+        "ph_raw": True,
+        "scan": "Wood096",
+        "fallback": "timber_dark",
+        "tile_studs": 4.8,
+        "tint": (0.42, 0.27, 0.15),
+        "rough_mul": 0.54,
+        "normal_str": 0.68,
+        "disp_scale": 0.008,
+        "grime": 0.06,
+        "macro_var": 0.14,
+        "coat_weight": 0.22,
+        "coat_roughness": 0.18,
+        "edge_wear": 0.14,
+        "crevice_dirt": 0.24,
+        "edge_color": (0.58, 0.41, 0.24),
+        "crevice_color": (0.08, 0.05, 0.03),
+    },
+    "stained_glass_rose": {
+        "ph": None,
+        "fallback": None,
+        "tile_studs": 1.0,
+        "tint": (1.0, 0.84, 0.42),
+        "rough_mul": 0.08,
+        "normal_str": 0.0,
+        "disp_scale": 0.0,
+        "grime": 0.0,
+        "macro_var": 0.0,
+        "stained_glass_rose": True,
+        "strength": 2.2,
+    },
+    "aqueduct_pool_water": {
+        "ph": None,
+        "fallback": None,
+        "tile_studs": 4.0,
+        "tint": (0.02, 0.26, 0.24),
+        "rough_mul": 0.035,
+        "normal_str": 0.0,
+        "disp_scale": 0.0,
+        "grime": 0.0,
+        "macro_var": 0.0,
+        "aqueduct_pool_water": True,
+    },
+    "waterfall_foam_water": {
+        "ph": None,
+        "fallback": None,
+        "tile_studs": 4.0,
+        "tint": (0.86, 0.96, 0.98),
+        "rough_mul": 0.18,
+        "normal_str": 0.0,
+        "disp_scale": 0.0,
+        "grime": 0.0,
+        "macro_var": 0.0,
+        "waterfall_foam_water": True,
+    },
+    "gothic_valley_terrain": {
+        "ph": None,
+        "fallback": None,
+        "tile_studs": 10.0,
+        "tint": (0.76, 0.78, 0.72),
+        "rough_mul": 0.85,
+        "normal_str": 1.25,
+        "disp_scale": 0.055,
+        "grime": 0.0,
+        "macro_var": 0.24,
+        "multilayer_terrain": True,
+    },
 }
 
 
@@ -868,6 +1010,7 @@ def generate_graphic_textures(
     want_twilight = biome_key in ("twilight_alley", "all")
     want_venetian = biome_key in ("venetian_piazza", "all")
     want_exoplanet = biome_key in ("dark_exoplanet", "all")
+    want_gothic = biome_key in ("gothic_conservatory", "all")
     if want_coastal:
         expected["sign_azure_sail"] = os.path.join(out_dir, "sign_azure_sail.png")
     if want_twilight:
@@ -883,10 +1026,16 @@ def generate_graphic_textures(
         expected["holo_planet_map"] = os.path.join(out_dir, "holo_planet_map.png")
         expected["panel_telemetry"] = os.path.join(out_dir, "panel_telemetry.png")
         expected["decal_airlock_warning"] = os.path.join(out_dir, "decal_airlock_warning.png")
+    if want_gothic:
+        expected["stained_glass_rose"] = os.path.join(out_dir, "stained_glass_rose.png")
+        expected["sign_solstice_conservatory"] = os.path.join(out_dir, "sign_solstice_conservatory.png")
 
     if (not force) and all(os.path.isfile(p) and os.path.getsize(p) > 0 for p in expected.values()):
         res = dict(expected)
-        if want_exoplanet:
+        if want_gothic:
+            res["sign_biome"] = res["sign_solstice_conservatory"]
+            res["chalkboard_biome"] = res["chalkboard_menu"]
+        elif want_exoplanet:
             res["sign_biome"] = res["sign_erebus_outpost"]
             res["chalkboard_biome"] = res["panel_telemetry"]
         elif want_venetian:
@@ -1859,7 +2008,219 @@ def generate_graphic_textures(
         aw_im.save(aw_path)
         out["decal_airlock_warning"] = aw_path
 
-    if want_exoplanet:
+    # 9. Gothic-Botanical Solstice Conservatory Graphics (`stained_glass_rose.png`, `sign_solstice_conservatory.png`)
+    if want_gothic:
+        grng = random.Random(719)
+
+        # 9a. Jewel-Toned Gothic Radial Stained-Glass Rose Window (`stained_glass_rose.png`, 1024x1024)
+        rg_path = os.path.join(out_dir, "stained_glass_rose.png")
+        RSIZE = 1024
+        rcx, rcy = RSIZE // 2, RSIZE // 2
+        rose = Image.new("RGB", (RSIZE, RSIZE), (10, 12, 13))
+        dr = ImageDraw.Draw(rose)
+
+        # Deep cathedral stained-glass jewel palette (high saturation for AgX luminance!)
+        c_amber = (252, 188, 38)
+        c_gold = (255, 218, 76)
+        c_ruby = (224, 26, 36)
+        c_sapphire = (26, 98, 236)
+        c_emerald = (24, 174, 94)
+        c_lead = (10, 12, 14)
+
+        # Subtle blown-glass mottle field multiplied cleanly onto glass panes (keeps lead bars crisp black!)
+        glo = Image.new("RGB", (128, 128))
+        gpix = glo.load()
+        for gy in range(128):
+            for gx in range(128):
+                v = int(round(228 + grng.uniform(-26, 26)))
+                gpix[gx, gy] = (max(175, min(255, v)), max(175, min(255, v)), max(175, min(255, v)))
+        glass_mottle = glo.filter(ImageFilter.GaussianBlur(radius=1.4)).resize((RSIZE, RSIZE), Image.BICUBIC)
+
+        # Outer circular stone & lead perimeter frame
+        dr.ellipse([rcx - 492, rcy - 492, rcx + 492, rcy + 492], fill=(16, 22, 34), outline=c_lead, width=22)
+
+        # Outer ring: 24 alternating sapphire & emerald jewel border panes with dark lead mullions
+        for i in range(24):
+            a0 = i * 15.0
+            a1 = (i + 1) * 15.0
+            col = c_sapphire if (i % 2 == 0) else c_emerald
+            dr.pieslice([rcx - 468, rcy - 468, rcx + 468, rcy + 468], start=a0, end=a1, fill=col, outline=c_lead, width=8)
+
+        # Middle ring: 12 sweeping Gothic pointed lancet petals (alternating ruby-crimson & golden-amber!)
+        dr.ellipse([rcx - 404, rcy - 404, rcx + 404, rcy + 404], fill=c_lead)
+        for i in range(12):
+            th_mid = math.radians(i * 30.0)
+            th_l = math.radians(i * 30.0 - 11.5)
+            th_r = math.radians(i * 30.0 + 11.5)
+            pcol = c_ruby if (i % 2 == 0) else c_amber
+            incol = c_gold if (i % 2 == 0) else c_ruby
+
+            # Outer trefoil medallion perched above each lancet petal
+            mcx = rcx + 422 * math.cos(th_mid)
+            mcy = rcy + 422 * math.sin(th_mid)
+            dr.ellipse([mcx - 36, mcy - 36, mcx + 36, mcy + 36], fill=c_lead)
+            dr.ellipse([mcx - 28, mcy - 28, mcx + 28, mcy + 28], fill=c_gold if (i % 2 == 0) else c_sapphire)
+            dr.ellipse([mcx - 13, mcy - 13, mcx + 13, mcy + 13], fill=c_ruby if (i % 2 == 0) else c_emerald, outline=c_lead, width=3)
+
+            # Pointed Gothic lancet petal polygon (inner radius 148 -> pointed apex 384)
+            petal_pts = [
+                (rcx + 148 * math.cos(th_l * 0.99 + th_mid * 0.01), rcy + 148 * math.sin(th_l * 0.99 + th_mid * 0.01)),
+                (rcx + 258 * math.cos(th_l), rcy + 258 * math.sin(th_l)),
+                (rcx + 332 * math.cos(math.radians(i * 30.0 - 8.2)), rcy + 332 * math.sin(math.radians(i * 30.0 - 8.2))),
+                (rcx + 382 * math.cos(th_mid), rcy + 382 * math.sin(th_mid)),
+                (rcx + 332 * math.cos(math.radians(i * 30.0 + 8.2)), rcy + 332 * math.sin(math.radians(i * 30.0 + 8.2))),
+                (rcx + 258 * math.cos(th_r), rcy + 258 * math.sin(th_r)),
+                (rcx + 148 * math.cos(th_r * 0.99 + th_mid * 0.01), rcy + 148 * math.sin(th_r * 0.99 + th_mid * 0.01)),
+            ]
+            dr.polygon(petal_pts, fill=pcol, outline=c_lead)
+
+            # Inner jewel diamond inset inside each petal for leaded sub-panes
+            inset_pts = [
+                (rcx + 188 * math.cos(th_mid), rcy + 188 * math.sin(th_mid)),
+                (rcx + 266 * math.cos(math.radians(i * 30.0 - 6.0)), rcy + 266 * math.sin(math.radians(i * 30.0 - 6.0))),
+                (rcx + 344 * math.cos(th_mid), rcy + 344 * math.sin(th_mid)),
+                (rcx + 266 * math.cos(math.radians(i * 30.0 + 6.0)), rcy + 266 * math.sin(math.radians(i * 30.0 + 6.0))),
+            ]
+            dr.polygon(inset_pts, fill=incol, outline=c_lead)
+            # Dark leaded cross-bar through each lancet
+            dr.line(
+                [
+                    (rcx + 266 * math.cos(th_l), rcy + 266 * math.sin(th_l)),
+                    (rcx + 266 * math.cos(th_r), rcy + 266 * math.sin(th_r)),
+                ],
+                fill=c_lead,
+                width=5,
+            )
+
+            # Spandrel emerald/sapphire teardrop tucked between lancet tips
+            th_sp = math.radians(i * 30.0 + 15.0)
+            scx = rcx + 356 * math.cos(th_sp)
+            scy = rcy + 356 * math.sin(th_sp)
+            dr.ellipse([scx - 22, scy - 22, scx + 22, scy + 22], fill=c_emerald if (i % 2 == 0) else c_sapphire, outline=c_lead, width=5)
+
+        # Inner sanctuary ring: 12 miniature sapphire/emerald/ruby mosaic wedges around golden sunburst oculus
+        dr.ellipse([rcx - 166, rcy - 166, rcx + 166, rcy + 166], fill=c_lead)
+        for i in range(12):
+            a0 = i * 30.0
+            a1 = (i + 1) * 30.0
+            wcol = (c_sapphire, c_emerald, c_amber)[i % 3]
+            dr.pieslice([rcx - 148, rcy - 148, rcx + 148, rcy + 148], start=a0, end=a1, fill=wcol, outline=c_lead, width=7)
+
+        # Luminous golden-amber central solstice sunburst oculus
+        dr.ellipse([rcx - 94, rcy - 94, rcx + 94, rcy + 94], fill=c_lead)
+        for i in range(12):
+            a0 = i * 30.0
+            a1 = (i + 1) * 30.0
+            dr.pieslice(
+                [rcx - 82, rcy - 82, rcx + 82, rcy + 82],
+                start=a0,
+                end=a1,
+                fill=c_gold if (i % 2 == 0) else c_amber,
+                outline=c_lead,
+                width=5,
+            )
+        dr.ellipse([rcx - 36, rcy - 36, rcx + 36, rcy + 36], fill=c_ruby, outline=c_lead, width=6)
+        dr.ellipse([rcx - 18, rcy - 18, rcx + 18, rcy + 18], fill=c_gold, outline=c_lead, width=4)
+
+        # Heavy cathedral stone & leaded radial tracery spokes + concentric rings
+        for i in range(12):
+            th = math.radians(i * 30.0 + 15.0)
+            dr.line(
+                [(rcx + 92 * math.cos(th), rcy + 92 * math.sin(th)), (rcx + 486 * math.cos(th), rcy + 486 * math.sin(th))],
+                fill=c_lead,
+                width=12,
+            )
+        for rad, lw_w in ((482, 20), (398, 14), (160, 12), (90, 10)):
+            dr.ellipse([rcx - rad, rcy - rad, rcx + rad, rcy + rad], outline=c_lead, width=lw_w)
+
+        # Multiply blown-glass antique texture softly so glass panes shimmer organically while lead stays dark
+        rose = ImageChops.multiply(rose, glass_mottle)
+        rose.save(rg_path)
+        out["stained_glass_rose"] = rg_path
+
+        # 9b. Carved Stone & Gilded Brass Header Plaque (`sign_solstice_conservatory.png`, 1536x384)
+        sc_path = os.path.join(out_dir, "sign_solstice_conservatory.png")
+        sw_g, sh_g = 192, 48
+        st_lo = Image.new("RGB", (sw_g, sh_g))
+        stpix = st_lo.load()
+        for y in range(sh_g):
+            ny = abs((y + 0.5) / sh_g - 0.5) * 2.0
+            for x in range(sw_g):
+                nx = abs((x + 0.5) / sw_g - 0.5) * 2.0
+                edge = max(0.0, max(nx, ny) - 0.72) / 0.28
+                corner = math.hypot(max(0.0, nx - 0.62), max(0.0, ny - 0.52))
+                vig = max(0.68, 1.0 - 0.24 * (edge ** 1.5) - 0.14 * (corner ** 1.7))
+                moss_hint = 1.0 + 0.05 * math.sin(nx * 3.2 - ny * 1.9)
+                k = vig * (1.0 + grng.uniform(-0.045, 0.045))
+                stpix[x, y] = (
+                    max(0, min(255, int(round(36 * k)))),
+                    max(0, min(255, int(round(40 * k * moss_hint)))),
+                    max(0, min(255, int(round(34 * k)))),
+                )
+        sc = st_lo.filter(ImageFilter.GaussianBlur(radius=1.0)).resize((1536, 384), Image.BICUBIC)
+        # Fine chiseled limestone mineral tooth
+        stile = Image.new("RGB", (128, 128))
+        stp = stile.load()
+        for ty in range(128):
+            for tx in range(128):
+                dv = grng.randint(-8, 8)
+                stp[tx, ty] = (max(0, 36 + dv), max(0, 40 + dv), max(0, 34 + dv))
+        sgrain = Image.new("RGB", (1536, 384))
+        for gy in range(0, 384, 128):
+            for gx in range(0, 1536, 128):
+                sgrain.paste(stile, (gx, gy))
+        sc = Image.blend(sc, sgrain, 0.24)
+        dsc = ImageDraw.Draw(sc)
+
+        # Double beveled burnished-brass border + Gothic quatrefoil corner bosses
+        dsc.rectangle([20, 20, 1520, 368], outline=(14, 16, 13), width=6)
+        dsc.rectangle([18, 18, 1518, 366], outline=(214, 178, 96), width=5)
+        dsc.line([(17, 17), (1518, 17)], fill=(246, 218, 142), width=2)
+        dsc.line([(17, 17), (17, 366)], fill=(246, 218, 142), width=2)
+        dsc.rectangle([32, 32, 1504, 352], outline=(158, 128, 66), width=2)
+        for bx_c, by_c in ((56, 56), (1480, 56), (56, 328), (1480, 328)):
+            dsc.ellipse([bx_c - 18, by_c - 18, bx_c + 18, by_c + 18], fill=(32, 36, 30), outline=(214, 178, 96), width=3)
+            for qx, qy in ((0, -8), (8, 0), (0, 8), (-8, 0)):
+                dsc.ellipse([bx_c + qx - 5, by_c + qy - 5, bx_c + qx + 5, by_c + qy + 5], fill=(224, 188, 108))
+            dsc.ellipse([bx_c - 4, by_c - 4, bx_c + 4, by_c + 4], fill=(32, 36, 30))
+
+        # Gilded Solstice Armillary / Sunburst Emblem on the left
+        ecx, ecy = 176, 192
+        dsc.ellipse([ecx - 72, ecy - 72, ecx + 72, ecy + 72], outline=(218, 182, 100), width=4)
+        dsc.ellipse([ecx - 54, ecy - 54, ecx + 54, ecy + 54], outline=(168, 138, 72), width=2)
+        # Tilted celestial ecliptic ellipse + polar axis
+        epts = [
+            (ecx + 64 * math.cos(th), ecy + 24 * math.sin(th) - 22 * math.cos(th) * 0.45)
+            for th in [i * (2.0 * math.pi / 40.0) for i in range(41)]
+        ]
+        dsc.line(epts, fill=(238, 204, 122), width=3)
+        dsc.line([(ecx - 30, ecy - 58), (ecx + 30, ecy + 58)], fill=(214, 178, 96), width=3)
+        # 8-ray golden solstice star at center
+        for ri in range(8):
+            ang = math.radians(ri * 45.0)
+            r_len = 28 if (ri % 2 == 0) else 18
+            dsc.line([(ecx, ecy), (ecx + r_len * math.cos(ang), ecy + r_len * math.sin(ang))], fill=(246, 214, 126), width=3)
+        dsc.ellipse([ecx - 10, ecy - 10, ecx + 10, ecy + 10], fill=(246, 214, 126), outline=(36, 40, 34), width=2)
+        dsc.line([(286, 74), (286, 310)], fill=(176, 146, 78), width=2)
+
+        t_goth = sign_title or "SOLSTICE CONSERVATORY"
+        s_goth = sign_subtitle or "ARCHIVES  •  CLOISTER"
+        f_g_big = _load_font(78, bold=True)
+        f_g_sub = _load_font(40, bold=False)
+        dsc.text((882, 149), t_goth, fill=(10, 12, 10), font=f_g_big, anchor="mm")
+        dsc.text((880, 145), t_goth, fill=(242, 208, 124), font=f_g_big, anchor="mm")
+        dsc.text((881, 266), s_goth, fill=(10, 12, 10), font=f_g_sub, anchor="mm")
+        dsc.text((880, 264), s_goth, fill=(218, 206, 172), font=f_g_sub, anchor="mm")
+        # Subtle brass accent lines flanking subtitle
+        dsc.line([(472, 264), (602, 264)], fill=(176, 146, 78), width=2)
+        dsc.line([(1158, 264), (1288, 264)], fill=(176, 146, 78), width=2)
+        sc.save(sc_path)
+        out["sign_solstice_conservatory"] = sc_path
+
+    if want_gothic:
+        out["sign_biome"] = out["sign_solstice_conservatory"]
+        out["chalkboard_biome"] = out["chalkboard_menu"]
+    elif want_exoplanet:
         out["sign_biome"] = out["sign_erebus_outpost"]
         out["chalkboard_biome"] = out["panel_telemetry"]
     elif want_venetian:
@@ -1878,6 +2239,270 @@ def generate_graphic_textures(
     return out
 
 
+def generate_decal_textures(out_dir: str, force: bool = False) -> dict[str, str]:
+    """Generate crisp 512x512 RGBA procedural weathering & narrative decal PNGs via PIL:
+    `grime_streak`, `moss_patch`, `hazard_stripe`, `rust_stain`, and `poster_sheet`.
+    All transparent borders are RGB color-bled so Cycles bilinear filtering produces zero dark box halos."""
+    os.makedirs(out_dir, exist_ok=True)
+    expected: dict[str, str] = {
+        "grime_streak": os.path.join(out_dir, "decal_grime_streak.png"),
+        "moss_patch": os.path.join(out_dir, "decal_moss_patch.png"),
+        "hazard_stripe": os.path.join(out_dir, "decal_hazard_stripe.png"),
+        "rust_stain": os.path.join(out_dir, "decal_rust_stain.png"),
+        "poster_sheet": os.path.join(out_dir, "decal_poster_sheet.png"),
+    }
+    if (not force) and all(os.path.isfile(p) and os.path.getsize(p) > 0 for p in expected.values()):
+        return dict(expected)
+
+    from PIL import Image, ImageChops, ImageDraw, ImageFilter
+
+    S = 512
+    rng = random.Random(517)
+
+    def _bleed_rgba(im_rgba, pad_rgb: tuple[int, int, int]):
+        r, g, b, a = im_rgba.split()
+        bg = Image.new("RGB", im_rgba.size, pad_rgb)
+        comp = Image.composite(im_rgba.convert("RGB"), bg, a)
+        cr, cg, cb = comp.split()
+        return Image.merge("RGBA", (cr, cg, cb, a))
+
+    def _fbm_gray(octaves: list[tuple[int, int, float]], seed_offset: int = 0) -> Image.Image:
+        """Fast pure-PIL multi-octave fractal fBM noise in L mode (0..255, zero blocky circles!)."""
+        lr = random.Random(517 + seed_offset)
+        acc = None
+        w_sum = 0.0
+        for gw, gh, weight in octaves:
+            lo = Image.new("L", (max(2, gw), max(2, gh)))
+            lo.putdata([lr.randint(0, 255) for _ in range(max(2, gw) * max(2, gh))])
+            up = lo.resize((S, S), Image.BICUBIC)
+            if acc is None:
+                acc = up
+                w_sum = weight
+            else:
+                w_sum += weight
+                acc = Image.blend(acc, up, weight / w_sum)
+        return acc if acc is not None else Image.new("L", (S, S), 128)
+
+    # 1. `decal_grime_streak.png` -- photorealistic vertical rain-runoff soot & mineral streaks
+    n_streak = _fbm_gray([(18, 4, 0.44), (42, 8, 0.30), (96, 20, 0.16), (220, 64, 0.10)], seed_offset=11)
+    n_grit = _fbm_gray([(12, 12, 0.45), (40, 40, 0.35), (140, 140, 0.20)], seed_offset=19)
+    spix = n_streak.load()
+    gpix = n_grit.load()
+    im_g = Image.new("RGBA", (S, S), (0, 0, 0, 0))
+    out_gp = im_g.load()
+    for y in range(S):
+        ny = y / float(S - 1)
+        # Smooth top entry fade (0..0.07) + long natural vertical runoff taper down to 0 at ny=0.96
+        env_y = min(1.0, ny / 0.065) * (max(0.0, 1.0 - max(0.0, (ny - 0.06) / 0.90)) ** 1.45)
+        for x in range(S):
+            nx = x / float(S - 1)
+            env_x = min(1.0, nx / 0.12) * min(1.0, (1.0 - nx) / 0.12)
+            sv = spix[x, y] / 255.0
+            gv = gpix[x, y] / 255.0
+            # Sharpened streak channels that fade organically lower down
+            streak_val = max(0.0, (sv - (0.34 + 0.24 * ny)) / 0.42)
+            density = min(1.0, (streak_val * 0.85 + max(0.0, gv - 0.46) * 0.55) * env_y * env_x)
+            al = int(round(max(0.0, min(1.0, density)) * 225))
+            v_col = int(round(20 + 24 * (1.0 - density) + 12 * gv))
+            out_gp[x, y] = (v_col + 3, v_col + 2, max(0, v_col - 2), al)
+    _bleed_rgba(im_g, (28, 26, 22)).save(expected["grime_streak"])
+
+    # 2. `decal_moss_patch.png` -- photorealistic velvety stone-moss & lichen cluster (fractal fBM!)
+    n_macro = _fbm_gray([(7, 7, 0.52), (16, 16, 0.28), (38, 38, 0.14), (96, 96, 0.06)], seed_offset=31)
+    n_micro = _fbm_gray([(32, 32, 0.35), (84, 84, 0.35), (210, 210, 0.30)], seed_offset=43)
+    n_col = _fbm_gray([(10, 10, 0.45), (28, 28, 0.35), (90, 90, 0.20)], seed_offset=57)
+    mpix = n_macro.load()
+    fpix = n_micro.load()
+    cpix = n_col.load()
+    im_m = Image.new("RGBA", (S, S), (0, 0, 0, 0))
+    out_mp = im_m.load()
+    for y in range(S):
+        dy = (y - 256.0) / 228.0
+        for x in range(S):
+            dx = (x - 256.0) / 228.0
+            r_dist = math.hypot(dx * 0.94, dy * 1.04)
+            # Soft radial cluster envelope with strict zero outer rim
+            rad_env = max(0.0, min(1.0, (0.98 - r_dist) / 0.56))
+            mv = mpix[x, y] / 255.0
+            fv = fpix[x, y] / 255.0
+            cv = cpix[x, y] / 255.0
+            # Irregular fractal moss silhouette (lichen tendrils & micro-tuft edges, zero polka dots!)
+            field = rad_env * 0.72 + mv * 0.48 + fv * 0.18 - 0.54
+            al_f = max(0.0, min(1.0, field / 0.24)) * (1.0 if r_dist < 0.96 else 0.0)
+            # Smooth edge rolloff & velvety micro-stipple shading
+            shade = 0.68 + 0.52 * fv
+            # Blend deep shadowed forest moss -> rich emerald -> warm sunlit olive tips
+            r_c = int(round((24 + 58 * cv + 22 * max(0.0, fv - 0.55)) * shade))
+            g_c = int(round((54 + 72 * cv + 28 * max(0.0, fv - 0.50)) * shade))
+            b_c = int(round((16 + 24 * cv + 10 * max(0.0, fv - 0.60)) * shade))
+            out_mp[x, y] = (
+                max(0, min(255, r_c)),
+                max(0, min(255, g_c)),
+                max(0, min(255, b_c)),
+                int(round(al_f * 246)),
+            )
+    _bleed_rgba(im_m, (42, 74, 24)).save(expected["moss_patch"])
+
+    # 3. `decal_hazard_stripe.png` -- weathered chipped industrial amber/black diagonal floor warning band
+    im_h = Image.new("RGBA", (S, S), (0, 0, 0, 0))
+    dh = ImageDraw.Draw(im_h)
+    y_top, y_bot = 156, 356
+    dh.rectangle([28, y_top, S - 28, y_bot], fill=(222, 148, 22, 255))
+    for sx in range(-S, S * 2, 92):
+        dh.polygon(
+            [(sx, y_bot), (sx + 46, y_bot), (sx + 132, y_top), (sx + 86, y_top)],
+            fill=(24, 25, 28, 255),
+        )
+    dh.rectangle([28, y_top, S - 28, y_top + 8], fill=(24, 25, 28, 255))
+    dh.rectangle([28, y_bot - 8, S - 28, y_bot], fill=(24, 25, 28, 255))
+    # Crisp fractal chipped-paint abrasion strictly inside the stripe rectangle (zero overhanging ovals!)
+    n_chip = _fbm_gray([(14, 10, 0.35), (42, 30, 0.35), (128, 128, 0.30)], seed_offset=73)
+    n_scuff = _fbm_gray([(20, 64, 0.50), (72, 180, 0.50)], seed_offset=89)
+    chp = n_chip.load()
+    scp = n_scuff.load()
+    hpix = im_h.load()
+    for y in range(S):
+        for x in range(S):
+            if x < 28 or x >= S - 28 or y < y_top or y >= y_bot:
+                hpix[x, y] = (0, 0, 0, 0)
+                continue
+            # Slight extra paint flaking along worn edges & center traffic lane
+            edge_wear_bias = 0.0
+            if (y - y_top) < 16 or (y_bot - y) < 16:
+                edge_wear_bias = 0.14
+            elif (x - 28) < 16 or (S - 28 - x) < 16:
+                edge_wear_bias = 0.14
+            cv = chp[x, y] / 255.0
+            sv = scp[x, y] / 255.0
+            keep = (cv * 0.72 + sv * 0.28) - edge_wear_bias
+            # Crisp paint flake threshold (real jagged chipped floor tape!)
+            al_f = max(0.0, min(1.0, (keep - 0.30) / 0.09))
+            r0, g0, b0, _ = hpix[x, y]
+            # Subtle dusty grime tint across painted surface
+            gr = 0.86 + 0.16 * sv
+            hpix[x, y] = (
+                max(0, min(255, int(round(r0 * gr)))),
+                max(0, min(255, int(round(g0 * gr)))),
+                max(0, min(255, int(round(b0 * gr)))),
+                int(round(al_f * 242)),
+            )
+    _bleed_rgba(im_h, (132, 92, 24)).save(expected["hazard_stripe"])
+
+    # 4. `decal_rust_stain.png` -- organic ferrous oxide bloom & downward drip stain beneath metal brackets
+    n_rstr = _fbm_gray([(16, 4, 0.44), (42, 10, 0.32), (110, 32, 0.24)], seed_offset=103)
+    n_rblm = _fbm_gray([(10, 10, 0.45), (30, 30, 0.35), (96, 96, 0.20)], seed_offset=117)
+    rsp = n_rstr.load()
+    rbp = n_rblm.load()
+    im_r = Image.new("RGBA", (S, S), (0, 0, 0, 0))
+    out_rp = im_r.load()
+    for y in range(S):
+        ny = y / float(S - 1)
+        for x in range(S):
+            nx = x / float(S - 1)
+            dx = (nx - 0.5) / 0.24
+            dy_top = (ny - 0.18) / 0.14
+            # Organic iron-oxide halo around upper bracket + tapered downward drip curtain
+            bloom = max(0.0, 1.0 - math.hypot(dx * 0.9, dy_top))
+            drip_x = max(0.0, 1.0 - (abs(nx - 0.5) / 0.22) ** 1.6)
+            drip_y = min(1.0, max(0.0, (ny - 0.10) / 0.08)) * (max(0.0, 1.0 - max(0.0, (ny - 0.16) / 0.78)) ** 1.35)
+            sv = rsp[x, y] / 255.0
+            bv = rbp[x, y] / 255.0
+            streak = max(0.0, (sv - (0.36 + 0.18 * ny)) / 0.42) * drip_x * drip_y
+            core = max(0.0, bloom * (0.55 + 0.75 * bv) - 0.18)
+            dens = max(0.0, min(1.0, max(core, streak * 1.15)))
+            edge_guard = min(1.0, nx / 0.10) * min(1.0, (1.0 - nx) / 0.10) * min(1.0, ny / 0.06) * min(1.0, (1.0 - ny) / 0.06)
+            dens *= edge_guard
+            # Deep dark-iron core -> rich burnt sienna -> warm ochre edges
+            r_c = int(round(108 + 68 * bv + 22 * (1.0 - dens)))
+            g_c = int(round(36 + 40 * bv + 18 * (1.0 - dens)))
+            b_c = int(round(12 + 16 * bv))
+            out_rp[x, y] = (
+                max(0, min(255, r_c)),
+                max(0, min(255, g_c)),
+                max(0, min(255, b_c)),
+                int(round(dens * 235)),
+            )
+    _bleed_rgba(im_r, (134, 54, 20)).save(expected["rust_stain"])
+
+    # 5. `decal_poster_sheet.png` -- aged parchment botanical field-sketch / architectural notice pinned to stone
+    im_p = Image.new("RGBA", (S, S), (0, 0, 0, 0))
+    # Deckled slightly irregular parchment polygon with clean transparent outer margins
+    poly_pts = []
+    for x in range(64, 449, 24):
+        poly_pts.append((x, 42 + rng.randint(-4, 4)))
+    for y in range(44, 469, 24):
+        poly_pts.append((448 + rng.randint(-4, 4), y))
+    for x in range(448, 63, -24):
+        poly_pts.append((x, 468 + rng.randint(-5, 5)))
+    for y in range(466, 43, -24):
+        poly_pts.append((64 + rng.randint(-4, 4), y))
+    pmask = Image.new("L", (S, S), 0)
+    ImageDraw.Draw(pmask).polygon(poly_pts, fill=255)
+
+    # Warm aged rag parchment surface with organic fractal foxing stains & subtle fiber tooth
+    n_fox = _fbm_gray([(8, 8, 0.45), (22, 22, 0.35), (68, 68, 0.20)], seed_offset=131)
+    fp = n_fox.load()
+    paper = Image.new("RGB", (S, S))
+    ppix = paper.load()
+    for gy in range(S):
+        ny = abs((gy + 0.5) / S - 0.5) * 2.0
+        for gx in range(S):
+            nx = abs((gx + 0.5) / S - 0.5) * 2.0
+            edge = max(0.0, max(nx, ny) - 0.55) / 0.45
+            fv = fp[gx, gy] / 255.0
+            fox_darken = max(0.0, (fv - 0.58) / 0.42) * 0.18
+            k = max(0.74, 1.0 - 0.22 * (edge ** 1.4) - fox_darken + (fv - 0.5) * 0.08)
+            ppix[gx, gy] = (
+                max(0, min(255, int(round(224 * k)))),
+                max(0, min(255, int(round(205 * k)))),
+                max(0, min(255, int(round(166 * k)))),
+            )
+    dp = ImageDraw.Draw(paper)
+    # Crisp sepia architectural double frame & header typography
+    ink = (54, 38, 26)
+    ink_soft = (104, 78, 52)
+    dp.rectangle([82, 60, 430, 450], outline=ink, width=3)
+    dp.rectangle([90, 68, 422, 442], outline=ink_soft, width=1)
+    dp.text((256, 98), "SOLSTICE ARCHIVES", fill=ink, font=_load_font(26, bold=True), anchor="mm")
+    dp.text((256, 126), "BOTANICAL SPECIMEN  •  FOLIO IV", fill=ink_soft, font=_load_font(15, bold=False), anchor="mm")
+    dp.line([(114, 144), (398, 144)], fill=ink, width=2)
+
+    # Ink botanical fern & celestial compass field sketch inside poster
+    sk_cx, sk_cy = 256, 258
+    dp.ellipse([sk_cx - 82, sk_cy - 82, sk_cx + 82, sk_cy + 82], outline=ink_soft, width=2)
+    dp.ellipse([sk_cx - 66, sk_cy - 66, sk_cx + 66, sk_cy + 66], outline=(138, 108, 74), width=1)
+    # Botanical frond stem + paired ink leaves
+    dp.line([(sk_cx, sk_cy + 68), (sk_cx, sk_cy - 68)], fill=(48, 72, 42), width=3)
+    for li in range(5):
+        ly = sk_cy + 46 - li * 24
+        lw_i = 40 - li * 5
+        for side in (-1, 1):
+            dp.polygon(
+                [(sk_cx, ly), (sk_cx + side * lw_i * 0.6, ly - 14), (sk_cx + side * lw_i, ly - 22), (sk_cx + side * lw_i * 0.45, ly + 2)],
+                fill=(66, 96, 54),
+                outline=(42, 62, 34),
+            )
+    dp.polygon([(sk_cx, sk_cy - 72), (sk_cx + 10, sk_cy - 48), (sk_cx, sk_cy - 42), (sk_cx - 10, sk_cy - 48)], fill=(66, 96, 54), outline=(42, 62, 34))
+
+    # Handwritten-style catalog notes lines below sketch + wax seal accent
+    dp.line([(114, 356), (398, 356)], fill=ink_soft, width=1)
+    for li, y_ln in enumerate((376, 396, 416)):
+        x_end = 382 if li < 2 else 306
+        dp.line([(118, y_ln), (x_end, y_ln)], fill=ink_soft, width=2)
+    # Deep crimson wax seal bottom-right
+    dp.ellipse([348, 392, 392, 436], fill=(142, 34, 28), outline=(96, 22, 18), width=2)
+    dp.ellipse([358, 402, 382, 426], outline=(196, 134, 96), width=2)
+    # Brass corner tacks pinning parchment to masonry
+    for px, py in ((86, 62), (426, 62)):
+        dp.ellipse([px - 8, py - 8, px + 8, py + 8], fill=(176, 138, 64), outline=(62, 46, 22), width=2)
+        dp.ellipse([px - 3, py - 4, px + 1, py], fill=(238, 210, 134))
+
+    im_p.paste(paper, (0, 0), pmask)
+    _bleed_rgba(im_p, (206, 188, 152)).save(expected["poster_sheet"])
+
+    return expected
+
+
 # ------------------------------------------------------------------ Blender Cycles Multi-Layer Shader Builders
 def build_v4_material(
     mat_name: str,
@@ -1885,8 +2510,11 @@ def build_v4_material(
     style_mode: str = "cinema_blender",
     uv_mode: str = "uv",
     overrides: dict[str, Any] | None = None,
+    edge_wear: float = 0.0,
+    crevice_dirt: float = 0.0,
 ):
-    """Build a multi-layer anti-tiling weathered PBR material in Blender Cycles with 3-style support."""
+    """Build a multi-layer anti-tiling weathered PBR material in Blender Cycles with 3-style support,
+    optional automatic convex bevel edge-wear (`edge_wear`) and concave crevice-dirt (`crevice_dirt`)."""
     import bpy
 
     if mat_name in bpy.data.materials:
@@ -1896,7 +2524,25 @@ def build_v4_material(
     if overrides:
         cfg.update(overrides)
 
-    # Delegate specialized Venetian/twilight procedural roles cleanly to their builders!
+    # Delegate specialized multi-biome procedural roles cleanly to their builders!
+    if cfg.get("multilayer_terrain"):
+        return build_multilayer_terrain_material(mat_name=mat_name, style_mode=style_mode)
+    if cfg.get("stained_glass_rose"):
+        return build_stained_glass_rose_material(
+            image_path=cfg.get("image_path"),
+            mat_name=mat_name,
+            strength=float(cfg.get("strength", 2.2)),
+            style_mode=style_mode,
+        )
+    if cfg.get("aqueduct_pool_water"):
+        return build_aqueduct_pool_water_material(
+            mat_name=mat_name,
+            style_mode=style_mode,
+            pool_center=tuple(cfg.get("pool_center", (18.0, -15.0))),
+            splash_pos=tuple(cfg["splash_pos"]) if cfg.get("splash_pos") else None,
+        )
+    if cfg.get("waterfall_foam_water"):
+        return build_waterfall_foam_material(mat_name=mat_name, style_mode=style_mode)
     if cfg.get("lantern_color"):
         return build_emissive_lantern_material(
             mat_name=mat_name,
@@ -1977,6 +2623,10 @@ def build_v4_material(
     rain_streaks = float(cfg.get("rain_streaks", 0.0))
     canal_moss = float(cfg.get("canal_moss", 0.0))
     verdigris = float(cfg.get("verdigris", 0.0))
+    ew_amt = float(edge_wear) if float(edge_wear) > 0.0 else float(cfg.get("edge_wear", 0.0))
+    cd_amt = float(crevice_dirt) if float(crevice_dirt) > 0.0 else float(cfg.get("crevice_dirt", 0.0))
+    edge_col_cfg = cfg.get("edge_color")
+    crevice_col_cfg = cfg.get("crevice_color")
 
     if style_mode == "stylized_aaa":
         norm_str *= 0.42
@@ -1992,6 +2642,8 @@ def build_v4_material(
         splash_damp *= 0.45
         rain_streaks *= 0.40
         canal_moss *= 0.65
+        ew_amt *= 0.45
+        cd_amt *= 0.55
 
     mat = bpy.data.materials.new(mat_name)
     mat.use_nodes = True
@@ -2101,7 +2753,7 @@ def build_v4_material(
 
     # Geometric Cycles crevice AO (darkens corners, cornice undersides, window reveals!)
     ao = nt.nodes.new("ShaderNodeAmbientOcclusion")
-    ao.samples = 8
+    ao.samples = 4
     ao.inputs["Distance"].default_value = 2.6
     nt.links.new(col_out, ao.inputs["Color"])
     if style_mode == "stylized_aaa":
@@ -2557,6 +3209,156 @@ def build_v4_material(
         nt.links.new(rough_out, mr_rc.inputs["Value"])
         rough_out = mr_rc.outputs["Result"]
 
+    # World v4.5 Automatic Concave Crevice-Dirt Layer (tight 0.45-stud AO darkens recesses & raises roughness!)
+    if cd_amt > 0.005:
+        ao_cd = nt.nodes.new("ShaderNodeAmbientOcclusion")
+        ao_cd.samples = 4
+        ao_cd.inputs["Distance"].default_value = 0.45
+
+        inv_cd = nt.nodes.new("ShaderNodeMath")
+        inv_cd.operation = "SUBTRACT"
+        inv_cd.use_clamp = True
+        inv_cd.inputs[0].default_value = 1.0
+        nt.links.new(ao_cd.outputs["AO"], inv_cd.inputs[1])
+
+        mr_cd = nt.nodes.new("ShaderNodeMapRange")
+        mr_cd.clamp = True
+        mr_cd.inputs["From Min"].default_value = 0.08
+        mr_cd.inputs["From Max"].default_value = 0.62
+        mr_cd.inputs["To Min"].default_value = 0.0
+        mr_cd.inputs["To Max"].default_value = 1.0
+        nt.links.new(inv_cd.outputs["Value"], mr_cd.inputs["Value"])
+
+        n_cd = nt.nodes.new("ShaderNodeTexNoise")
+        n_cd.inputs["Scale"].default_value = 2.4
+        n_cd.inputs["Detail"].default_value = 5.0
+        n_cd.inputs["Roughness"].default_value = 0.65
+        nt.links.new(geo.outputs["Position"], n_cd.inputs["Vector"])
+
+        mr_cdn = nt.nodes.new("ShaderNodeMapRange")
+        mr_cdn.clamp = True
+        mr_cdn.inputs["From Min"].default_value = 0.22
+        mr_cdn.inputs["From Max"].default_value = 0.78
+        mr_cdn.inputs["To Min"].default_value = 0.55
+        mr_cdn.inputs["To Max"].default_value = 1.15
+        nt.links.new(n_cd.outputs["Fac"], mr_cdn.inputs["Value"])
+
+        mul_cd1 = nt.nodes.new("ShaderNodeMath")
+        mul_cd1.operation = "MULTIPLY"
+        mul_cd1.use_clamp = True
+        nt.links.new(mr_cd.outputs["Result"], mul_cd1.inputs[0])
+        nt.links.new(mr_cdn.outputs["Result"], mul_cd1.inputs[1])
+
+        mul_cd2 = nt.nodes.new("ShaderNodeMath")
+        mul_cd2.operation = "MULTIPLY"
+        mul_cd2.use_clamp = True
+        mul_cd2.inputs[1].default_value = min(1.0, cd_amt)
+        nt.links.new(mul_cd1.outputs["Value"], mul_cd2.inputs[0])
+        crevice_mask = mul_cd2.outputs["Value"]
+
+        cd_rgb = tuple(float(c) for c in crevice_col_cfg[:3]) if crevice_col_cfg else (0.11, 0.12, 0.08)
+        mix_cdc = nt.nodes.new("ShaderNodeMix")
+        mix_cdc.data_type = "RGBA"
+        mix_cdc.inputs[7].default_value = (*cd_rgb, 1.0)
+        nt.links.new(crevice_mask, mix_cdc.inputs["Factor"])
+        nt.links.new(col_out, mix_cdc.inputs[6])
+        col_out = mix_cdc.outputs[2]
+
+        # Slightly raise roughness inside concave corners/moldings so recessed dirt stays matte
+        mul_cdr = nt.nodes.new("ShaderNodeMath")
+        mul_cdr.operation = "MULTIPLY"
+        mul_cdr.use_clamp = True
+        mul_cdr.inputs[1].default_value = 0.65
+        nt.links.new(crevice_mask, mul_cdr.inputs[0])
+
+        mix_cdr = nt.nodes.new("ShaderNodeMix")
+        mix_cdr.data_type = "FLOAT"
+        mix_cdr.inputs["B"].default_value = 0.92
+        nt.links.new(mul_cdr.outputs["Value"], mix_cdr.inputs["Factor"])
+        nt.links.new(rough_out, mix_cdr.inputs["A"])
+        rough_out = mix_cdr.outputs["Result"]
+
+    # World v4.5 Automatic Convex Bevel Edge-Wear Layer (Pointiness 0.505..0.56 -> worn stone or burnished metal!)
+    if ew_amt > 0.005:
+        mr_pt = nt.nodes.new("ShaderNodeMapRange")
+        mr_pt.clamp = True
+        mr_pt.inputs["From Min"].default_value = 0.505
+        mr_pt.inputs["From Max"].default_value = 0.56
+        mr_pt.inputs["To Min"].default_value = 0.0
+        mr_pt.inputs["To Max"].default_value = 1.0
+        nt.links.new(geo.outputs["Pointiness"], mr_pt.inputs["Value"])
+
+        n_ew = nt.nodes.new("ShaderNodeTexNoise")
+        n_ew.inputs["Scale"].default_value = 3.8
+        n_ew.inputs["Detail"].default_value = 5.0
+        n_ew.inputs["Roughness"].default_value = 0.62
+        nt.links.new(geo.outputs["Position"], n_ew.inputs["Vector"])
+
+        mr_ewn = nt.nodes.new("ShaderNodeMapRange")
+        mr_ewn.clamp = True
+        mr_ewn.inputs["From Min"].default_value = 0.25
+        mr_ewn.inputs["From Max"].default_value = 0.78
+        mr_ewn.inputs["To Min"].default_value = 0.45
+        mr_ewn.inputs["To Max"].default_value = 1.0
+        nt.links.new(n_ew.outputs["Fac"], mr_ewn.inputs["Value"])
+
+        mul_ew1 = nt.nodes.new("ShaderNodeMath")
+        mul_ew1.operation = "MULTIPLY"
+        mul_ew1.use_clamp = True
+        nt.links.new(mr_pt.outputs["Result"], mul_ew1.inputs[0])
+        nt.links.new(mr_ewn.outputs["Result"], mul_ew1.inputs[1])
+
+        mul_ew2 = nt.nodes.new("ShaderNodeMath")
+        mul_ew2.operation = "MULTIPLY"
+        mul_ew2.use_clamp = True
+        mul_ew2.inputs[1].default_value = min(1.0, ew_amt)
+        nt.links.new(mul_ew1.outputs["Value"], mul_ew2.inputs[0])
+        edge_mask = mul_ew2.outputs["Value"]
+
+        mix_ewc = nt.nodes.new("ShaderNodeMix")
+        mix_ewc.data_type = "RGBA"
+        nt.links.new(edge_mask, mix_ewc.inputs["Factor"])
+        nt.links.new(col_out, mix_ewc.inputs[6])
+        if edge_col_cfg:
+            ew_rgb = tuple(float(c) for c in edge_col_cfg[:3])
+            mix_ewc.inputs[7].default_value = (*ew_rgb, 1.0)
+        else:
+            hsv_ew = nt.nodes.new("ShaderNodeHueSaturation")
+            hsv_ew.inputs["Saturation"].default_value = 0.78 if metal_val < 0.45 else 1.05
+            hsv_ew.inputs["Value"].default_value = 1.38 if metal_val < 0.45 else 1.28
+            nt.links.new(col_out, hsv_ew.inputs["Color"])
+            nt.links.new(hsv_ew.outputs["Color"], mix_ewc.inputs[7])
+        col_out = mix_ewc.outputs[2]
+
+        if metal_val >= 0.45:
+            # Gleaming burnished metallic edge specular (lower roughness along worn convex ridges!)
+            mul_ewr = nt.nodes.new("ShaderNodeMath")
+            mul_ewr.operation = "MULTIPLY"
+            mul_ewr.use_clamp = True
+            mul_ewr.inputs[1].default_value = 0.85
+            nt.links.new(edge_mask, mul_ewr.inputs[0])
+
+            mix_ewr = nt.nodes.new("ShaderNodeMix")
+            mix_ewr.data_type = "FLOAT"
+            mix_ewr.inputs["B"].default_value = 0.14
+            nt.links.new(mul_ewr.outputs["Value"], mix_ewr.inputs["Factor"])
+            nt.links.new(rough_out, mix_ewr.inputs["A"])
+            rough_out = mix_ewr.outputs["Result"]
+        else:
+            # Delicate rubbed sheen on polished wood/stone arrises
+            mul_ewr = nt.nodes.new("ShaderNodeMath")
+            mul_ewr.operation = "MULTIPLY"
+            mul_ewr.use_clamp = True
+            mul_ewr.inputs[1].default_value = 0.35
+            nt.links.new(edge_mask, mul_ewr.inputs[0])
+
+            mix_ewr = nt.nodes.new("ShaderNodeMix")
+            mix_ewr.data_type = "FLOAT"
+            mix_ewr.inputs["B"].default_value = 0.52 if rough_mul < 0.70 else 0.78
+            nt.links.new(mul_ewr.outputs["Value"], mix_ewr.inputs["Factor"])
+            nt.links.new(rough_out, mix_ewr.inputs["A"])
+            rough_out = mix_ewr.outputs["Result"]
+
     nt.links.new(col_out, bsdf.inputs["Base Color"])
     nt.links.new(rough_out, bsdf.inputs["Roughness"])
 
@@ -2707,6 +3509,16 @@ def build_v4_material(
         if normal_chain is not None:
             nt.links.new(normal_chain, b_mic.inputs["Normal"])
         normal_chain = b_mic.outputs["Normal"]
+
+    # Optional Cycles ShaderNodeBevel ONLY when explicitly opted-in (keeps DoF + volume shaders fast & VRAM-safe;
+    # convex edge-wear stays driven by zero-overhead Geometry.Pointiness + normal maps!)
+    if ew_amt > 0.005 and style_mode == "cinema_blender" and cfg.get("use_bevel_node"):
+        bev = nt.nodes.new("ShaderNodeBevel")
+        bev.samples = 1
+        bev.inputs["Radius"].default_value = float(cfg.get("bevel_radius", 0.022))
+        if normal_chain is not None:
+            nt.links.new(normal_chain, bev.inputs["Normal"])
+        normal_chain = bev.outputs["Normal"]
 
     if normal_chain is not None:
         nt.links.new(normal_chain, bsdf.inputs["Normal"])
@@ -4090,4 +4902,1036 @@ def build_emissive_filament_material(mat_name: str = "v4_edison_warm", color=(1.
     if "Emission Color" in bsdf.inputs:
         bsdf.inputs["Emission Color"].default_value = (*color, 1.0)
         bsdf.inputs["Emission Strength"].default_value = strength
+    return mat
+
+
+def _resolve_ph_scan_maps(ph_ids: tuple[str, ...], fallback_role: str = "stone_dark") -> dict[str, str]:
+    """Resolve the first locally cached Poly Haven 2K/4K scan from `ph_ids`, falling back to AmbientCG."""
+    import json
+
+    for ph_id in ph_ids:
+        tdir = os.path.join(PH.cache_root(), "materials", "polyhaven", ph_id)
+        for meta_fn in ("maps_4k.json", "maps_2k.json", "maps_1k.json"):
+            mp = os.path.join(tdir, meta_fn)
+            if os.path.isfile(mp):
+                try:
+                    loaded = json.load(open(mp, encoding="utf-8"))
+                    if loaded and all(os.path.isfile(p) for p in loaded.values()):
+                        return loaded
+                except Exception:
+                    pass
+        if os.path.isdir(tdir):
+            for res_tag in ("4k", "2k", "1k"):
+                cand: dict[str, str] = {}
+                for key, suffix in (
+                    ("color", f"{ph_id}_diff_{res_tag}.jpg"),
+                    ("normal", f"{ph_id}_nor_gl_{res_tag}.jpg"),
+                    ("roughness", f"{ph_id}_rough_{res_tag}.jpg"),
+                    ("ao", f"{ph_id}_ao_{res_tag}.jpg"),
+                    ("displacement", f"{ph_id}_disp_{res_tag}.jpg"),
+                ):
+                    p = os.path.join(tdir, suffix)
+                    if os.path.isfile(p):
+                        cand[key] = p
+                if cand.get("color"):
+                    return cand
+    fb = arch_pbr.resolve_role_spec(fallback_role)
+    return dict(fb.get("maps") or {})
+
+
+def build_multilayer_terrain_material(
+    mat_name: str = "v4_gothic_valley_terrain",
+    style_mode: str = "cinema_blender",
+    water_z: float = 0.0,
+    ridge_z: float = 16.0,
+):
+    """Build World v4.5 4-layer height-blended biome terrain shader using Object-space Tri-Planar
+    Box Projection (`projection='BOX'`) + sharp displacement height-contrast blending driven by
+    vertex splat attributes (`splat_moisture`, `splat_slope`, `splat_elevation`) with automatic
+    geometry `Normal.Z` & world-Z fallbacks:
+      1. Wet Stream Pebbles / Dark Earth (high `splat_moisture`, glossy wet `Roughness ~0.18`),
+      2. Lush Mossy Courtyard Earth (flat gentle slopes `Normal.Z > 0.72` + medium moisture),
+      3. Weathered Gothic Cliff Limestone (steep cliff faces `Normal.Z < 0.65`),
+      4. Sunlit Dry Crag Stone (high elevation peaks & ridges)."""
+    import bpy
+
+    if mat_name in bpy.data.materials:
+        return bpy.data.materials[mat_name]
+
+    mat = bpy.data.materials.new(mat_name)
+    mat.use_nodes = True
+    nt = mat.node_tree
+    bsdf = next(n for n in nt.nodes if n.type == "BSDF_PRINCIPLED")
+    out_node = next(n for n in nt.nodes if n.type == "OUTPUT_MATERIAL")
+
+    tc = nt.nodes.new("ShaderNodeTexCoord")
+    geo = nt.nodes.new("ShaderNodeNewGeometry")
+
+    def _load(path: str, non_color: bool):
+        im = bpy.data.images.load(path, check_existing=True)
+        try:
+            im.colorspace_settings.name = "Non-Color" if non_color else "sRGB"
+        except Exception:
+            pass
+        return im
+
+    def _build_layer(
+        ph_ids: tuple[str, ...],
+        fallback_role: str,
+        tile_studs: float,
+        tint: tuple[float, float, float],
+        rough_range: tuple[float, float],
+        norm_str: float,
+        moss_loam_breakup: bool = False,
+        strata_bump: float = 0.0,
+        turf_bump: float = 0.0,
+    ):
+        maps = _resolve_ph_scan_maps(ph_ids, fallback_role=fallback_role)
+        mp = nt.nodes.new("ShaderNodeMapping")
+        inv_s = 1.0 / max(1.0, float(tile_studs))
+        mp.inputs["Scale"].default_value = (inv_s, inv_s, inv_s)
+        nt.links.new(tc.outputs["Object"], mp.inputs["Vector"])
+
+        def _box_tex(key: str, non_color: bool):
+            p = maps.get(key)
+            if not p or not os.path.isfile(p):
+                return None
+            tn = nt.nodes.new("ShaderNodeTexImage")
+            tn.image = _load(p, non_color=non_color)
+            tn.projection = "BOX"
+            tn.projection_blend = 0.28
+            nt.links.new(mp.outputs["Vector"], tn.inputs["Vector"])
+            return tn
+
+        t_col = _box_tex("color", non_color=False)
+        if t_col is not None:
+            src_col = t_col.outputs["Color"]
+            if moss_loam_breakup:
+                # Preserve 100% of the 2K rock/soil/twig contrast while modulating organic dark mossy forest earth
+                # (~(0.14, 0.23, 0.11) with exposed dark forest humus/pebble patches — ZERO flat green putty!)
+                bc = nt.nodes.new("ShaderNodeBrightContrast")
+                bc.inputs["Bright"].default_value = 0.06
+                bc.inputs["Contrast"].default_value = 0.24
+                nt.links.new(src_col, bc.inputs["Color"])
+
+                n_m1 = nt.nodes.new("ShaderNodeTexNoise")
+                n_m1.inputs["Scale"].default_value = 0.085
+                n_m1.inputs["Detail"].default_value = 6.0
+                n_m1.inputs["Roughness"].default_value = 0.65
+                nt.links.new(geo.outputs["Position"], n_m1.inputs["Vector"])
+
+                n_m2 = nt.nodes.new("ShaderNodeTexNoise")
+                n_m2.inputs["Scale"].default_value = 0.34
+                n_m2.inputs["Detail"].default_value = 5.0
+                n_m2.inputs["Roughness"].default_value = 0.68
+                nt.links.new(geo.outputs["Position"], n_m2.inputs["Vector"])
+
+                mix_mn = nt.nodes.new("ShaderNodeMix")
+                mix_mn.data_type = "FLOAT"
+                mix_mn.inputs["Factor"].default_value = 0.42
+                nt.links.new(n_m1.outputs["Fac"], mix_mn.inputs["A"])
+                nt.links.new(n_m2.outputs["Fac"], mix_mn.inputs["B"])
+
+                # Ramp between dark damp forest loam -> deep emerald moss -> sunlit mossy tufts (MULTIPLIED!)
+                ramp_ml = nt.nodes.new("ShaderNodeValToRGB")
+                ramp_ml.color_ramp.interpolation = "EASE"
+                ramp_ml.color_ramp.elements[0].position = 0.24
+                ramp_ml.color_ramp.elements[0].color = (0.36, 0.31, 0.23, 1.0)  # exposed dark mossy humus/soil
+                ramp_ml.color_ramp.elements[1].position = 0.78
+                ramp_ml.color_ramp.elements[1].color = (0.42, 0.66, 0.24, 1.0)  # lush sunlit mossy tufts
+                e_m = ramp_ml.color_ramp.elements.new(0.48)
+                e_m.color = (0.26, 0.46, 0.18, 1.0)  # deep rich forest-emerald moss
+                nt.links.new(mix_mn.outputs["Result"], ramp_ml.inputs["Fac"])
+
+                mix_t = nt.nodes.new("ShaderNodeMix")
+                mix_t.data_type = "RGBA"
+                mix_t.blend_type = "MULTIPLY"
+                mix_t.inputs["Factor"].default_value = 1.0
+                nt.links.new(bc.outputs["Color"], mix_t.inputs[6])
+                nt.links.new(ramp_ml.outputs["Color"], mix_t.inputs[7])
+                col_s = mix_t.outputs[2]
+            else:
+                mix_t = nt.nodes.new("ShaderNodeMix")
+                mix_t.data_type = "RGBA"
+                mix_t.blend_type = "MULTIPLY"
+                mix_t.inputs["Factor"].default_value = 1.0
+                mix_t.inputs[7].default_value = (*tint, 1.0)
+                nt.links.new(src_col, mix_t.inputs[6])
+                col_s = mix_t.outputs[2]
+        else:
+            rgb = nt.nodes.new("ShaderNodeRGB")
+            rgb.outputs[0].default_value = (*tint, 1.0)
+            col_s = rgb.outputs[0]
+
+        if strata_bump > 0.001:
+            # Layered horizontal Gothic limestone/slate geological strata shading (kills pale smooth sand-dune look!)
+            mp_st = nt.nodes.new("ShaderNodeMapping")
+            mp_st.inputs["Scale"].default_value = (0.045, 0.045, 0.26)
+            nt.links.new(geo.outputs["Position"], mp_st.inputs["Vector"])
+
+            n_st = nt.nodes.new("ShaderNodeTexNoise")
+            n_st.inputs["Scale"].default_value = 1.8
+            n_st.inputs["Detail"].default_value = 8.0
+            n_st.inputs["Roughness"].default_value = 0.72
+            if "Distortion" in n_st.inputs:
+                n_st.inputs["Distortion"].default_value = 0.35
+            nt.links.new(mp_st.outputs["Vector"], n_st.inputs["Vector"])
+
+            ramp_st = nt.nodes.new("ShaderNodeValToRGB")
+            ramp_st.color_ramp.elements[0].position = 0.26
+            ramp_st.color_ramp.elements[0].color = (0.56, 0.60, 0.62, 1.0)  # deep weathered slate strata shadow
+            ramp_st.color_ramp.elements[1].position = 0.76
+            ramp_st.color_ramp.elements[1].color = (1.18, 1.18, 1.14, 1.0)  # lighter exposed limestone ridge
+            nt.links.new(n_st.outputs["Fac"], ramp_st.inputs["Fac"])
+
+            mix_st = nt.nodes.new("ShaderNodeMix")
+            mix_st.data_type = "RGBA"
+            mix_st.blend_type = "MULTIPLY"
+            mix_st.inputs["Factor"].default_value = 0.62
+            nt.links.new(col_s, mix_st.inputs[6])
+            nt.links.new(ramp_st.outputs["Color"], mix_st.inputs[7])
+            col_s = mix_st.outputs[2]
+        else:
+            n_st = None
+
+        t_r = _box_tex("roughness", non_color=True)
+        if t_r is not None:
+            mr_r = nt.nodes.new("ShaderNodeMapRange")
+            mr_r.clamp = True
+            mr_r.inputs["From Min"].default_value = 0.0
+            mr_r.inputs["From Max"].default_value = 1.0
+            mr_r.inputs["To Min"].default_value = float(rough_range[0])
+            mr_r.inputs["To Max"].default_value = float(rough_range[1])
+            nt.links.new(t_r.outputs["Color"], mr_r.inputs["Value"])
+            rough_s = mr_r.outputs["Result"]
+        else:
+            vr = nt.nodes.new("ShaderNodeValue")
+            vr.outputs[0].default_value = 0.5 * (rough_range[0] + rough_range[1])
+            rough_s = vr.outputs[0]
+
+        t_d = _box_tex("displacement", non_color=True)
+        if t_d is not None:
+            height_s = t_d.outputs["Color"]
+        else:
+            n_fb = nt.nodes.new("ShaderNodeTexNoise")
+            n_fb.inputs["Scale"].default_value = 1.2
+            n_fb.inputs["Detail"].default_value = 5.0
+            nt.links.new(mp.outputs["Vector"], n_fb.inputs["Vector"])
+            height_s = n_fb.outputs["Fac"]
+
+        t_n = _box_tex("normal", non_color=True)
+        if t_n is not None:
+            nm = nt.nodes.new("ShaderNodeNormalMap")
+            nm.inputs["Strength"].default_value = norm_str * (0.45 if style_mode == "stylized_aaa" else 1.0)
+            nt.links.new(t_n.outputs["Color"], nm.inputs["Color"])
+            norm_s = nm.outputs["Normal"]
+        else:
+            bn = nt.nodes.new("ShaderNodeBump")
+            bn.inputs["Strength"].default_value = 0.35
+            bn.inputs["Distance"].default_value = 0.05
+            nt.links.new(height_s, bn.inputs["Height"])
+            norm_s = bn.outputs["Normal"]
+
+        if turf_bump > 0.001 and style_mode != "stylized_aaa":
+            # Tactile organic moss-clump & soil-pebble relief so flat valley ground never looks smooth!
+            n_tb = nt.nodes.new("ShaderNodeTexNoise")
+            n_tb.inputs["Scale"].default_value = 1.65
+            n_tb.inputs["Detail"].default_value = 8.0
+            n_tb.inputs["Roughness"].default_value = 0.72
+            nt.links.new(geo.outputs["Position"], n_tb.inputs["Vector"])
+            b_tb = nt.nodes.new("ShaderNodeBump")
+            b_tb.inputs["Strength"].default_value = turf_bump
+            b_tb.inputs["Distance"].default_value = 0.06
+            nt.links.new(n_tb.outputs["Fac"], b_tb.inputs["Height"])
+            nt.links.new(norm_s, b_tb.inputs["Normal"])
+            norm_s = b_tb.outputs["Normal"]
+
+        if n_st is not None and style_mode != "stylized_aaa":
+            # Dramatic layered rock-strata normal relief visible even on Ring-3 mountain ridges!
+            b_st = nt.nodes.new("ShaderNodeBump")
+            b_st.inputs["Strength"].default_value = strata_bump
+            b_st.inputs["Distance"].default_value = 0.22
+            nt.links.new(n_st.outputs["Fac"], b_st.inputs["Height"])
+            nt.links.new(norm_s, b_st.inputs["Normal"])
+            norm_s = b_st.outputs["Normal"]
+
+        return {"col": col_s, "rough": rough_s, "height": height_s, "norm": norm_s}
+
+    # Resolve all 4 real 2K scanned PBR layers (chunky world-scale detail ~0.09..0.16, cool dark-slate cliffs!)
+    layer_pebble = _build_layer(
+        ("ganges_river_pebbles", "river_small_rocks"),
+        "stone_dark",
+        tile_studs=6.0,
+        tint=(0.38, 0.40, 0.38),
+        rough_range=(0.10, 0.24),  # glossy wet stream pebbles (~0.18 mean!)
+        norm_str=1.40,
+    )
+    layer_moss_earth = _build_layer(
+        ("forest_ground_04", "forest_floor", "brown_mud_leaves_01"),
+        "concrete_weathered",
+        tile_studs=7.4,
+        tint=(0.24, 0.36, 0.18),
+        rough_range=(0.76, 0.94),
+        norm_str=1.35,
+        moss_loam_breakup=True,
+        turf_bump=0.45,
+    )
+    layer_cliff = _build_layer(
+        ("mossy_rock", "castle_wall_slates", "rock_face_03"),
+        "stone_granite",
+        tile_studs=9.5,
+        tint=(0.24, 0.30, 0.34),  # deep cool weathered dark-slate / charcoal-mossy limestone cliffs
+        rough_range=(0.66, 0.88),
+        norm_str=1.55,
+        strata_bump=0.55,
+    )
+    layer_crag = _build_layer(
+        ("mossy_rock", "castle_wall_slates", "rock_face_03"),
+        "stone_granite",
+        tile_studs=12.0,
+        tint=(0.30, 0.36, 0.42),  # cool dark weathered slate-limestone crag ridges (ZERO brown/sandy dunes!)
+        rough_range=(0.68, 0.90),
+        norm_str=1.55,
+        strata_bump=0.62,
+    )
+
+    # Read vertex splat attributes + compute automatic Normal.Z / World-Z geometry fallbacks
+    sep_pos = nt.nodes.new("ShaderNodeSeparateXYZ")
+    nt.links.new(geo.outputs["Position"], sep_pos.inputs["Vector"])
+    sep_nrm = nt.nodes.new("ShaderNodeSeparateXYZ")
+    nt.links.new(geo.outputs["Normal"], sep_nrm.inputs["Vector"])
+
+    attr_moist = nt.nodes.new("ShaderNodeAttribute")
+    attr_moist.attribute_type = "GEOMETRY"
+    attr_moist.attribute_name = "splat_moisture"
+
+    attr_slope = nt.nodes.new("ShaderNodeAttribute")
+    attr_slope.attribute_type = "GEOMETRY"
+    attr_slope.attribute_name = "splat_slope"
+
+    attr_elev = nt.nodes.new("ShaderNodeAttribute")
+    attr_elev.attribute_type = "GEOMETRY"
+    attr_elev.attribute_name = "splat_elevation"
+
+    # Moisture channel: vertex splat_moisture OR low world-Z near waterfall pool
+    mr_mz = nt.nodes.new("ShaderNodeMapRange")
+    mr_mz.clamp = True
+    mr_mz.inputs["From Min"].default_value = float(water_z) - 0.6
+    mr_mz.inputs["From Max"].default_value = float(water_z) + 2.2
+    mr_mz.inputs["To Min"].default_value = 0.94
+    mr_mz.inputs["To Max"].default_value = 0.0
+    nt.links.new(sep_pos.outputs["Z"], mr_mz.inputs["Value"])
+
+    moist_max = nt.nodes.new("ShaderNodeMath")
+    moist_max.operation = "MAXIMUM"
+    moist_max.use_clamp = True
+    nt.links.new(attr_moist.outputs["Fac"], moist_max.inputs[0])
+    nt.links.new(mr_mz.outputs["Result"], moist_max.inputs[1])
+
+    w_wet = nt.nodes.new("ShaderNodeMapRange")
+    w_wet.clamp = True
+    w_wet.inputs["From Min"].default_value = 0.42
+    w_wet.inputs["From Max"].default_value = 0.84
+    w_wet.inputs["To Min"].default_value = 0.0
+    w_wet.inputs["To Max"].default_value = 1.0
+    nt.links.new(moist_max.outputs["Value"], w_wet.inputs["Value"])
+
+    # Steepness channel: vertex splat_slope OR (1.0 - Normal.Z) -> cliffs where Normal.Z < 0.65 (steep > 0.35)
+    inv_nz = nt.nodes.new("ShaderNodeMath")
+    inv_nz.operation = "SUBTRACT"
+    inv_nz.use_clamp = True
+    inv_nz.inputs[0].default_value = 1.0
+    nt.links.new(sep_nrm.outputs["Z"], inv_nz.inputs[1])
+
+    steep_max = nt.nodes.new("ShaderNodeMath")
+    steep_max.operation = "MAXIMUM"
+    steep_max.use_clamp = True
+    nt.links.new(attr_slope.outputs["Fac"], steep_max.inputs[0])
+    nt.links.new(inv_nz.outputs["Value"], steep_max.inputs[1])
+
+    w_cliff = nt.nodes.new("ShaderNodeMapRange")
+    w_cliff.clamp = True
+    w_cliff.inputs["From Min"].default_value = 0.18
+    w_cliff.inputs["From Max"].default_value = 0.36
+    w_cliff.inputs["To Min"].default_value = 0.0
+    w_cliff.inputs["To Max"].default_value = 1.0
+    nt.links.new(steep_max.outputs["Value"], w_cliff.inputs["Value"])
+
+    # Elevation channel: vertex splat_elevation OR high world-Z crags/ridges (suppressed in wet pool areas!)
+    mr_ez = nt.nodes.new("ShaderNodeMapRange")
+    mr_ez.clamp = True
+    mr_ez.inputs["From Min"].default_value = float(ridge_z) * 0.45
+    mr_ez.inputs["From Max"].default_value = float(ridge_z) * 1.15
+    mr_ez.inputs["To Min"].default_value = 0.0
+    mr_ez.inputs["To Max"].default_value = 1.0
+    nt.links.new(sep_pos.outputs["Z"], mr_ez.inputs["Value"])
+
+    elev_max = nt.nodes.new("ShaderNodeMath")
+    elev_max.operation = "MAXIMUM"
+    elev_max.use_clamp = True
+    nt.links.new(attr_elev.outputs["Fac"], elev_max.inputs[0])
+    nt.links.new(mr_ez.outputs["Result"], elev_max.inputs[1])
+
+    inv_w_wet = nt.nodes.new("ShaderNodeMath")
+    inv_w_wet.operation = "SUBTRACT"
+    inv_w_wet.use_clamp = True
+    inv_w_wet.inputs[0].default_value = 1.0
+    nt.links.new(w_wet.outputs["Result"], inv_w_wet.inputs[1])
+
+    mr_crag = nt.nodes.new("ShaderNodeMapRange")
+    mr_crag.clamp = True
+    mr_crag.inputs["From Min"].default_value = 0.56
+    mr_crag.inputs["From Max"].default_value = 0.88
+    mr_crag.inputs["To Min"].default_value = 0.0
+    mr_crag.inputs["To Max"].default_value = 1.0
+    nt.links.new(elev_max.outputs["Value"], mr_crag.inputs["Value"])
+
+    w_crag = nt.nodes.new("ShaderNodeMath")
+    w_crag.operation = "MULTIPLY"
+    w_crag.use_clamp = True
+    nt.links.new(mr_crag.outputs["Result"], w_crag.inputs[0])
+    nt.links.new(inv_w_wet.outputs["Value"], w_crag.inputs[1])
+
+    # Sharp Height-Contrast Layer Blending: rocks & pebbles poke crisply through moss & earth!
+    def _height_blend_mask(w_b_sock, h_a_sock, h_b_sock, contrast: float = 0.14):
+        # score = w_b * (1 + 0.85 * h_b) - (1 - w_b) * (1 + 0.85 * h_a)
+        m_ha = nt.nodes.new("ShaderNodeMath")
+        m_ha.operation = "MULTIPLY_ADD"
+        m_ha.inputs[1].default_value = 0.85
+        m_ha.inputs[2].default_value = 1.0
+        nt.links.new(h_a_sock, m_ha.inputs[0])
+
+        m_hb = nt.nodes.new("ShaderNodeMath")
+        m_hb.operation = "MULTIPLY_ADD"
+        m_hb.inputs[1].default_value = 0.85
+        m_hb.inputs[2].default_value = 1.0
+        nt.links.new(h_b_sock, m_hb.inputs[0])
+
+        inv_wb = nt.nodes.new("ShaderNodeMath")
+        inv_wb.operation = "SUBTRACT"
+        inv_wb.use_clamp = True
+        inv_wb.inputs[0].default_value = 1.0
+        nt.links.new(w_b_sock, inv_wb.inputs[1])
+
+        term_b = nt.nodes.new("ShaderNodeMath")
+        term_b.operation = "MULTIPLY"
+        nt.links.new(w_b_sock, term_b.inputs[0])
+        nt.links.new(m_hb.outputs["Value"], term_b.inputs[1])
+
+        term_a = nt.nodes.new("ShaderNodeMath")
+        term_a.operation = "MULTIPLY"
+        nt.links.new(inv_wb.outputs["Value"], term_a.inputs[0])
+        nt.links.new(m_ha.outputs["Value"], term_a.inputs[1])
+
+        diff = nt.nodes.new("ShaderNodeMath")
+        diff.operation = "SUBTRACT"
+        nt.links.new(term_b.outputs["Value"], diff.inputs[0])
+        nt.links.new(term_a.outputs["Value"], diff.inputs[1])
+
+        mr = nt.nodes.new("ShaderNodeMapRange")
+        mr.clamp = True
+        mr.inputs["From Min"].default_value = -float(contrast)
+        mr.inputs["From Max"].default_value = float(contrast)
+        mr.inputs["To Min"].default_value = 0.0
+        mr.inputs["To Max"].default_value = 1.0
+        nt.links.new(diff.outputs["Value"], mr.inputs["Value"])
+        return mr.outputs["Result"]
+
+    def _mix_layers(la: dict, lb: dict, weight_b_sock, contrast: float = 0.14) -> tuple[dict, Any]:
+        hm = _height_blend_mask(weight_b_sock, la["height"], lb["height"], contrast=contrast)
+
+        mc = nt.nodes.new("ShaderNodeMix")
+        mc.data_type = "RGBA"
+        nt.links.new(hm, mc.inputs["Factor"])
+        nt.links.new(la["col"], mc.inputs[6])
+        nt.links.new(lb["col"], mc.inputs[7])
+
+        mr = nt.nodes.new("ShaderNodeMix")
+        mr.data_type = "FLOAT"
+        nt.links.new(hm, mr.inputs["Factor"])
+        nt.links.new(la["rough"], mr.inputs["A"])
+        nt.links.new(lb["rough"], mr.inputs["B"])
+
+        mh = nt.nodes.new("ShaderNodeMix")
+        mh.data_type = "FLOAT"
+        nt.links.new(hm, mh.inputs["Factor"])
+        nt.links.new(la["height"], mh.inputs["A"])
+        nt.links.new(lb["height"], mh.inputs["B"])
+
+        mn = nt.nodes.new("ShaderNodeMix")
+        mn.data_type = "VECTOR"
+        nt.links.new(hm, mn.inputs["Factor"])
+        nt.links.new(la["norm"], mn.inputs[4])
+        nt.links.new(lb["norm"], mn.inputs[5])
+
+        return {"col": mc.outputs[2], "rough": mr.outputs["Result"], "height": mh.outputs["Result"], "norm": mn.outputs[1]}, hm
+
+    # Stage 1: Lush Mossy Courtyard Earth + Wet Stream Pebbles (near waterfall pool/stream!)
+    stage1, wet_hm = _mix_layers(layer_moss_earth, layer_pebble, w_wet.outputs["Result"], contrast=0.12)
+    # Stage 2: + Weathered Gothic Cliff Limestone on steep cliff escarpments (Normal.Z < 0.65)
+    stage2, _cliff_hm = _mix_layers(stage1, layer_cliff, w_cliff.outputs["Result"], contrast=0.14)
+    # Stage 3: + Sunlit Dry Crag Stone on upper peaks & ridges
+    stage3, _crag_hm = _mix_layers(stage2, layer_crag, w_crag.outputs["Value"], contrast=0.16)
+
+    # Dual-scale macro color breakup across the valley + subtle Cycles AO darkening in rock crevices
+    n_mac = nt.nodes.new("ShaderNodeTexNoise")
+    n_mac.inputs["Scale"].default_value = 0.045
+    n_mac.inputs["Detail"].default_value = 5.0
+    n_mac.inputs["Roughness"].default_value = 0.60
+    nt.links.new(geo.outputs["Position"], n_mac.inputs["Vector"])
+
+    ramp_mac = nt.nodes.new("ShaderNodeValToRGB")
+    ramp_mac.color_ramp.elements[0].position = 0.25
+    ramp_mac.color_ramp.elements[0].color = (0.68, 0.72, 0.66, 1.0)
+    ramp_mac.color_ramp.elements[1].position = 0.76
+    ramp_mac.color_ramp.elements[1].color = (1.14, 1.12, 1.04, 1.0)
+    nt.links.new(n_mac.outputs["Fac"], ramp_mac.inputs["Fac"])
+
+    mix_mac = nt.nodes.new("ShaderNodeMix")
+    mix_mac.data_type = "RGBA"
+    mix_mac.blend_type = "MULTIPLY"
+    mix_mac.inputs["Factor"].default_value = 0.34 if style_mode != "stylized_aaa" else 0.18
+    nt.links.new(stage3["col"], mix_mac.inputs[6])
+    nt.links.new(ramp_mac.outputs["Color"], mix_mac.inputs[7])
+
+    ao_t = nt.nodes.new("ShaderNodeAmbientOcclusion")
+    ao_t.samples = 4
+    ao_t.inputs["Distance"].default_value = 2.4
+    mix_ao = nt.nodes.new("ShaderNodeMix")
+    mix_ao.data_type = "RGBA"
+    mix_ao.blend_type = "MULTIPLY"
+    mix_ao.inputs["Factor"].default_value = 0.42
+    nt.links.new(mix_mac.outputs[2], mix_ao.inputs[6])
+    nt.links.new(ao_t.outputs["AO"], mix_ao.inputs[7])
+
+    nt.links.new(mix_ao.outputs[2], bsdf.inputs["Base Color"])
+    nt.links.new(stage3["rough"], bsdf.inputs["Roughness"])
+    nt.links.new(stage3["norm"], bsdf.inputs["Normal"])
+
+    # Glossy wet water-film sheen exclusively over wet stream pebbles near waterfall pool!
+    if "Coat Weight" in bsdf.inputs and style_mode != "stylized_aaa":
+        mul_coat = nt.nodes.new("ShaderNodeMath")
+        mul_coat.operation = "MULTIPLY"
+        mul_coat.use_clamp = True
+        mul_coat.inputs[1].default_value = 0.42
+        nt.links.new(wet_hm, mul_coat.inputs[0])
+        nt.links.new(mul_coat.outputs["Value"], bsdf.inputs["Coat Weight"])
+    if "Coat Roughness" in bsdf.inputs:
+        bsdf.inputs["Coat Roughness"].default_value = 0.04
+    if "Coat Normal" in bsdf.inputs:
+        nt.links.new(stage3["norm"], bsdf.inputs["Coat Normal"])
+
+    # Micro-displacement relief in cinema_blender mode
+    if style_mode == "cinema_blender":
+        disp = nt.nodes.new("ShaderNodeDisplacement")
+        disp.inputs["Midlevel"].default_value = 0.5
+        disp.inputs["Scale"].default_value = 0.055
+        nt.links.new(stage3["height"], disp.inputs["Height"])
+        nt.links.new(disp.outputs["Displacement"], out_node.inputs["Displacement"])
+
+    return mat
+
+
+def build_decal_material(
+    decal_path: str,
+    kind: str = "grime_streak",
+    opacity: float = 0.78,
+    mat_name: str | None = None,
+):
+    """Build Cycles alpha-blended PBR surface decal material (`grime_streak`, `moss_patch`,
+    `hazard_stripe`, `rust_stain`, `poster_sheet`) wired cleanly with image Alpha so projected decals
+    blend seamlessly onto masonry/floors with zero dark box borders."""
+    import bpy
+
+    k = str(kind or "grime_streak").strip().lower()
+    op = max(0.05, min(1.0, float(opacity)))
+    mname = mat_name or f"v4_decal_tex_{k}_{int(round(op * 100))}_{abs(hash(os.path.abspath(decal_path))) % 99991}"
+    if mname in bpy.data.materials:
+        return bpy.data.materials[mname]
+
+    mat = bpy.data.materials.new(mname)
+    mat.use_nodes = True
+    if hasattr(mat, "blend_method"):
+        try:
+            mat.blend_method = "BLEND"
+        except Exception:
+            pass
+    if hasattr(mat, "shadow_method"):
+        try:
+            mat.shadow_method = "NONE"
+        except Exception:
+            pass
+
+    nt = mat.node_tree
+    bsdf = next(n for n in nt.nodes if n.type == "BSDF_PRINCIPLED")
+
+    tn = nt.nodes.new("ShaderNodeTexImage")
+    im = bpy.data.images.load(decal_path, check_existing=True)
+    try:
+        im.colorspace_settings.name = "sRGB"
+    except Exception:
+        pass
+    tn.image = im
+    tn.extension = "CLIP"
+
+    nt.links.new(tn.outputs["Color"], bsdf.inputs["Base Color"])
+
+    mul_a = nt.nodes.new("ShaderNodeMath")
+    mul_a.operation = "MULTIPLY"
+    mul_a.use_clamp = True
+    mul_a.inputs[1].default_value = op
+    nt.links.new(tn.outputs["Alpha"], mul_a.inputs[0])
+    nt.links.new(mul_a.outputs["Value"], bsdf.inputs["Alpha"])
+
+    # Kind-calibrated physically accurate roughness & delicate tactile micro-bump
+    rough_map = {
+        "grime_streak": 0.84,
+        "moss_patch": 0.90,
+        "hazard_stripe": 0.46,
+        "rust_stain": 0.86,
+        "poster_sheet": 0.76,
+    }
+    bsdf.inputs["Roughness"].default_value = rough_map.get(k, 0.80)
+    if "Specular IOR Level" in bsdf.inputs:
+        bsdf.inputs["Specular IOR Level"].default_value = 0.25 if k in ("moss_patch", "poster_sheet", "grime_streak") else 0.42
+
+    bump_str = {"moss_patch": 0.18, "rust_stain": 0.10, "poster_sheet": 0.04}.get(k, 0.0)
+    if bump_str > 0.001:
+        b = nt.nodes.new("ShaderNodeBump")
+        b.inputs["Strength"].default_value = bump_str
+        b.inputs["Distance"].default_value = 0.012
+        nt.links.new(tn.outputs["Color"], b.inputs["Height"])
+        nt.links.new(b.outputs["Normal"], bsdf.inputs["Normal"])
+
+    return mat
+
+
+def build_stained_glass_rose_material(
+    image_path: str | None = None,
+    mat_name: str = "v4_stained_glass_rose",
+    strength: float = 2.2,
+    style_mode: str = "cinema_blender",
+):
+    """Build jewel-toned translucent + emissive Gothic Rose Stained-Glass Window shader:
+    dark leaded tracery stays crisp & non-emissive while ruby/amber/sapphire/emerald panes glow
+    vividly (`strength=2.2`, AgX-calibrated) AND cast colored stained-glass shadow transmission!"""
+    import bpy
+
+    if mat_name in bpy.data.materials:
+        return bpy.data.materials[mat_name]
+
+    mat = bpy.data.materials.new(mat_name)
+    mat.use_nodes = True
+    nt = mat.node_tree
+    nt.nodes.clear()
+    out = nt.nodes.new("ShaderNodeOutputMaterial")
+
+    if image_path and os.path.isfile(str(image_path)):
+        tn = nt.nodes.new("ShaderNodeTexImage")
+        im = bpy.data.images.load(str(image_path), check_existing=True)
+        try:
+            im.colorspace_settings.name = "sRGB"
+        except Exception:
+            pass
+        tn.image = im
+        col_sock = tn.outputs["Color"]
+    else:
+        # Procedural radial rose fallback when called without a pre-generated PNG path
+        tc = nt.nodes.new("ShaderNodeTexCoord")
+        grad = nt.nodes.new("ShaderNodeTexGradient")
+        grad.gradient_type = "SPHERICAL"
+        mp = nt.nodes.new("ShaderNodeMapping")
+        mp.inputs["Location"].default_value = (-1.0, -1.0, 0.0)
+        mp.inputs["Scale"].default_value = (2.0, 2.0, 1.0)
+        nt.links.new(tc.outputs["UV"], mp.inputs["Vector"])
+        nt.links.new(mp.outputs["Vector"], grad.inputs["Vector"])
+        ramp = nt.nodes.new("ShaderNodeValToRGB")
+        ramp.color_ramp.elements[0].position = 0.0
+        ramp.color_ramp.elements[0].color = (0.04, 0.12, 0.56, 1.0)
+        ramp.color_ramp.elements[1].position = 1.0
+        ramp.color_ramp.elements[1].color = (1.0, 0.72, 0.14, 1.0)
+        e_mid = ramp.color_ramp.elements.new(0.45)
+        e_mid.color = (0.86, 0.10, 0.14, 1.0)
+        nt.links.new(grad.outputs["Fac"], ramp.inputs["Fac"])
+        col_sock = ramp.outputs["Color"]
+
+    # Luminance mask so dark leaded cames emit 0.0 and stay crisp dark iron while glass panes glow!
+    bw = nt.nodes.new("ShaderNodeRGBToBW")
+    nt.links.new(col_sock, bw.inputs["Color"])
+
+    mr_glass = nt.nodes.new("ShaderNodeMapRange")
+    mr_glass.clamp = True
+    mr_glass.inputs["From Min"].default_value = 0.04
+    mr_glass.inputs["From Max"].default_value = 0.18
+    mr_glass.inputs["To Min"].default_value = 0.0
+    mr_glass.inputs["To Max"].default_value = 1.0
+    nt.links.new(bw.outputs["Val"], mr_glass.inputs["Value"])
+
+    mul_em = nt.nodes.new("ShaderNodeMath")
+    mul_em.operation = "MULTIPLY"
+    mul_em.inputs[1].default_value = float(strength) * (0.90 if style_mode == "stylized_aaa" else 1.0)
+    nt.links.new(mr_glass.outputs["Result"], mul_em.inputs[0])
+
+    # Glossy leaded glass Principled BSDF + warm jewel emission
+    bsdf = nt.nodes.new("ShaderNodeBsdfPrincipled")
+    nt.links.new(col_sock, bsdf.inputs["Base Color"])
+
+    mix_r = nt.nodes.new("ShaderNodeMix")
+    mix_r.data_type = "FLOAT"
+    mix_r.inputs["A"].default_value = 0.55  # matte dark lead came
+    mix_r.inputs["B"].default_value = 0.08  # glossy blown stained glass
+    nt.links.new(mr_glass.outputs["Result"], mix_r.inputs["Factor"])
+    nt.links.new(mix_r.outputs["Result"], bsdf.inputs["Roughness"])
+
+    if "Coat Weight" in bsdf.inputs:
+        bsdf.inputs["Coat Weight"].default_value = 0.45
+    if "Coat Roughness" in bsdf.inputs:
+        bsdf.inputs["Coat Roughness"].default_value = 0.04
+    if "Emission Color" in bsdf.inputs:
+        nt.links.new(col_sock, bsdf.inputs["Emission Color"])
+    if "Emission Strength" in bsdf.inputs:
+        nt.links.new(mul_em.outputs["Value"], bsdf.inputs["Emission Strength"])
+
+    # Backlit translucent stained-glass radiance mixed cleanly onto glass panes
+    transl = nt.nodes.new("ShaderNodeBsdfTranslucent")
+    nt.links.new(col_sock, transl.inputs["Color"])
+
+    mul_tl = nt.nodes.new("ShaderNodeMath")
+    mul_tl.operation = "MULTIPLY"
+    mul_tl.use_clamp = True
+    mul_tl.inputs[1].default_value = 0.34
+    nt.links.new(mr_glass.outputs["Result"], mul_tl.inputs[0])
+
+    mix_vis = nt.nodes.new("ShaderNodeMixShader")
+    nt.links.new(mul_tl.outputs["Value"], mix_vis.inputs["Fac"])
+    nt.links.new(bsdf.outputs["BSDF"], mix_vis.inputs[1])
+    nt.links.new(transl.outputs["BSDF"], mix_vis.inputs[2])
+
+    # Tinted stained-glass shadow ray pass-through so sunbeams cast jewel-toned light onto the Orrery!
+    lp = nt.nodes.new("ShaderNodeLightPath")
+    transp = nt.nodes.new("ShaderNodeBsdfTransparent")
+    mix_shcol = nt.nodes.new("ShaderNodeMix")
+    mix_shcol.data_type = "RGBA"
+    mix_shcol.inputs[6].default_value = (0.04, 0.04, 0.04, 1.0)
+    nt.links.new(mr_glass.outputs["Result"], mix_shcol.inputs["Factor"])
+    nt.links.new(col_sock, mix_shcol.inputs[7])
+    nt.links.new(mix_shcol.outputs[2], transp.inputs["Color"])
+
+    mix_sh = nt.nodes.new("ShaderNodeMixShader")
+    nt.links.new(lp.outputs["Is Shadow Ray"], mix_sh.inputs["Fac"])
+    nt.links.new(mix_vis.outputs["Shader"], mix_sh.inputs[1])
+    nt.links.new(transp.outputs["BSDF"], mix_sh.inputs[2])
+    nt.links.new(mix_sh.outputs["Shader"], out.inputs["Surface"])
+    return mat
+
+
+def build_aqueduct_pool_water_material(
+    mat_name: str = "v4_aqueduct_pool_water",
+    style_mode: str = "cinema_blender",
+    pool_center: tuple[float, float] = (18.0, -15.0),
+    splash_pos: tuple[float, float] | None = (23.8, -14.0),
+):
+    """Build emerald-teal Gothic reflecting pool & aqueduct channel water shader with gentle concentric
+    waterfall ripples radiating from `splash_pos` + fine breeze ripples linked cleanly to BOTH
+    `Normal` & `Coat Normal` (zero flat-grey mirror artifacts!)."""
+    import bpy
+
+    if mat_name in bpy.data.materials:
+        return bpy.data.materials[mat_name]
+
+    mat = bpy.data.materials.new(mat_name)
+    mat.use_nodes = True
+    nt = mat.node_tree
+    bsdf = next(n for n in nt.nodes if n.type == "BSDF_PRINCIPLED")
+
+    geo = nt.nodes.new("ShaderNodeNewGeometry")
+    cx, cy = float(pool_center[0]), float(pool_center[1])
+    sx, sy = (float(splash_pos[0]), float(splash_pos[1])) if splash_pos else (cx, cy)
+
+    # Radial distance from pool center for shallow-jade rim -> deep emerald-teal center gradient
+    v_pc = nt.nodes.new("ShaderNodeVectorMath")
+    v_pc.operation = "SUBTRACT"
+    v_pc.inputs[1].default_value = (cx, cy, 0.0)
+    nt.links.new(geo.outputs["Position"], v_pc.inputs[0])
+
+    sep_pc = nt.nodes.new("ShaderNodeSeparateXYZ")
+    nt.links.new(v_pc.outputs["Vector"], sep_pc.inputs["Vector"])
+    comb_pc = nt.nodes.new("ShaderNodeCombineXYZ")
+    nt.links.new(sep_pc.outputs["X"], comb_pc.inputs["X"])
+    nt.links.new(sep_pc.outputs["Y"], comb_pc.inputs["Y"])
+
+    len_pc = nt.nodes.new("ShaderNodeVectorMath")
+    len_pc.operation = "LENGTH"
+    nt.links.new(comb_pc.outputs["Vector"], len_pc.inputs[0])
+
+    mr_rad = nt.nodes.new("ShaderNodeMapRange")
+    mr_rad.clamp = True
+    mr_rad.inputs["From Min"].default_value = 0.0
+    mr_rad.inputs["From Max"].default_value = 12.0
+    mr_rad.inputs["To Min"].default_value = 0.0
+    mr_rad.inputs["To Max"].default_value = 1.0
+    nt.links.new(len_pc.outputs["Value"], mr_rad.inputs["Value"])
+
+    # Concentric waterfall splash coordinates & attenuation around `splash_pos`
+    v_sp = nt.nodes.new("ShaderNodeVectorMath")
+    v_sp.operation = "SUBTRACT"
+    v_sp.inputs[1].default_value = (sx, sy, 0.0)
+    nt.links.new(geo.outputs["Position"], v_sp.inputs[0])
+
+    sep_sp = nt.nodes.new("ShaderNodeSeparateXYZ")
+    nt.links.new(v_sp.outputs["Vector"], sep_sp.inputs["Vector"])
+    comb_sp = nt.nodes.new("ShaderNodeCombineXYZ")
+    nt.links.new(sep_sp.outputs["X"], comb_sp.inputs["X"])
+    nt.links.new(sep_sp.outputs["Y"], comb_sp.inputs["Y"])
+
+    len_sp = nt.nodes.new("ShaderNodeVectorMath")
+    len_sp.operation = "LENGTH"
+    nt.links.new(comb_sp.outputs["Vector"], len_sp.inputs[0])
+
+    # Delicate aerated aqua-white foam ring immediately around waterfall splash zone (dist < 3.6 studs)
+    mr_foam_d = nt.nodes.new("ShaderNodeMapRange")
+    mr_foam_d.clamp = True
+    mr_foam_d.inputs["From Min"].default_value = 0.4
+    mr_foam_d.inputs["From Max"].default_value = 3.8
+    mr_foam_d.inputs["To Min"].default_value = 0.82
+    mr_foam_d.inputs["To Max"].default_value = 0.0
+    nt.links.new(len_sp.outputs["Value"], mr_foam_d.inputs["Value"])
+
+    n_fm = nt.nodes.new("ShaderNodeTexNoise")
+    n_fm.inputs["Scale"].default_value = 1.4
+    n_fm.inputs["Detail"].default_value = 6.0
+    n_fm.inputs["Roughness"].default_value = 0.65
+    nt.links.new(geo.outputs["Position"], n_fm.inputs["Vector"])
+
+    mr_fmn = nt.nodes.new("ShaderNodeMapRange")
+    mr_fmn.clamp = True
+    mr_fmn.inputs["From Min"].default_value = 0.42
+    mr_fmn.inputs["From Max"].default_value = 0.68
+    mr_fmn.inputs["To Min"].default_value = 0.0
+    mr_fmn.inputs["To Max"].default_value = 1.0
+    nt.links.new(n_fm.outputs["Fac"], mr_fmn.inputs["Value"])
+
+    foam_fac = nt.nodes.new("ShaderNodeMath")
+    foam_fac.operation = "MULTIPLY"
+    foam_fac.use_clamp = True
+    nt.links.new(mr_foam_d.outputs["Result"], foam_fac.inputs[0])
+    nt.links.new(mr_fmn.outputs["Result"], foam_fac.inputs[1])
+
+    ramp_p = nt.nodes.new("ShaderNodeValToRGB")
+    ramp_p.color_ramp.interpolation = "EASE"
+    ramp_p.color_ramp.elements[0].position = 0.0
+    ramp_p.color_ramp.elements[0].color = (0.006, 0.095, 0.125, 1.0)  # deep emerald-sapphire center
+    ramp_p.color_ramp.elements[1].position = 1.0
+    ramp_p.color_ramp.elements[1].color = (0.018, 0.215, 0.185, 1.0)  # sunlit shallow jade-teal rim
+    e_mid = ramp_p.color_ramp.elements.new(0.55)
+    e_mid.color = (0.010, 0.145, 0.155, 1.0)
+    nt.links.new(mr_rad.outputs["Result"], ramp_p.inputs["Fac"])
+
+    mix_col = nt.nodes.new("ShaderNodeMix")
+    mix_col.data_type = "RGBA"
+    mix_col.inputs[7].default_value = (0.88, 0.96, 0.97, 1.0)
+    nt.links.new(foam_fac.outputs["Value"], mix_col.inputs["Factor"])
+    nt.links.new(ramp_p.outputs["Color"], mix_col.inputs[6])
+    nt.links.new(mix_col.outputs[2], bsdf.inputs["Base Color"])
+
+    base_r = 0.035 if style_mode != "stylized_aaa" else 0.075
+    mix_r = nt.nodes.new("ShaderNodeMix")
+    mix_r.data_type = "FLOAT"
+    mix_r.inputs["A"].default_value = base_r
+    mix_r.inputs["B"].default_value = 0.45
+    nt.links.new(foam_fac.outputs["Value"], mix_r.inputs["Factor"])
+    nt.links.new(mix_r.outputs["Result"], bsdf.inputs["Roughness"])
+
+    if "IOR" in bsdf.inputs:
+        bsdf.inputs["IOR"].default_value = 1.26
+    if "Specular IOR Level" in bsdf.inputs:
+        bsdf.inputs["Specular IOR Level"].default_value = 0.46
+    if "Coat Weight" in bsdf.inputs:
+        bsdf.inputs["Coat Weight"].default_value = 0.14
+    if "Coat Roughness" in bsdf.inputs:
+        bsdf.inputs["Coat Roughness"].default_value = 0.02
+
+    # Gentle concentric waterfall ripples around splash_pos attenuated smoothly with distance!
+    w_ring = nt.nodes.new("ShaderNodeTexWave")
+    w_ring.wave_type = "RINGS"
+    w_ring.rings_direction = "SPHERICAL"
+    w_ring.wave_profile = "SIN"
+    w_ring.inputs["Scale"].default_value = 0.62
+    w_ring.inputs["Distortion"].default_value = 0.85
+    w_ring.inputs["Detail"].default_value = 3.0
+    nt.links.new(comb_sp.outputs["Vector"], w_ring.inputs["Vector"])
+
+    mr_att = nt.nodes.new("ShaderNodeMapRange")
+    mr_att.clamp = True
+    mr_att.inputs["From Min"].default_value = 0.5
+    mr_att.inputs["From Max"].default_value = 14.0
+    mr_att.inputs["To Min"].default_value = 0.34 if style_mode != "stylized_aaa" else 0.18
+    mr_att.inputs["To Max"].default_value = 0.05
+    nt.links.new(len_sp.outputs["Value"], mr_att.inputs["Value"])
+
+    b_ring = nt.nodes.new("ShaderNodeBump")
+    b_ring.inputs["Distance"].default_value = 0.055
+    nt.links.new(mr_att.outputs["Result"], b_ring.inputs["Strength"])
+    nt.links.new(w_ring.outputs["Fac"], b_ring.inputs["Height"])
+
+    # Fine courtyard breeze micro-ripples layered cleanly over the concentric rings
+    n_rip = nt.nodes.new("ShaderNodeTexNoise")
+    n_rip.inputs["Scale"].default_value = 1.15
+    n_rip.inputs["Detail"].default_value = 5.0
+    n_rip.inputs["Roughness"].default_value = 0.55
+    nt.links.new(geo.outputs["Position"], n_rip.inputs["Vector"])
+
+    b_rip = nt.nodes.new("ShaderNodeBump")
+    b_rip.inputs["Strength"].default_value = 0.14 if style_mode != "stylized_aaa" else 0.08
+    b_rip.inputs["Distance"].default_value = 0.020
+    nt.links.new(n_rip.outputs["Fac"], b_rip.inputs["Height"])
+    nt.links.new(b_ring.outputs["Normal"], b_rip.inputs["Normal"])
+
+    # Link final multi-scale ripple normal to BOTH Normal AND Coat Normal!
+    nt.links.new(b_rip.outputs["Normal"], bsdf.inputs["Normal"])
+    if "Coat Normal" in bsdf.inputs:
+        nt.links.new(b_rip.outputs["Normal"], bsdf.inputs["Coat Normal"])
+    return mat
+
+
+def build_waterfall_foam_material(
+    mat_name: str = "v4_waterfall_foam_water",
+    style_mode: str = "cinema_blender",
+):
+    """Build translucent streaky rushing white-aqua cascading waterfall curtain & splash mist shader
+    (uses vertical flow UVs from `terrain_sculpt.build_cascading_waterfall`, never casts opaque dark slabs)."""
+    import bpy
+
+    if mat_name in bpy.data.materials:
+        return bpy.data.materials[mat_name]
+
+    mat = bpy.data.materials.new(mat_name)
+    mat.use_nodes = True
+    if hasattr(mat, "blend_method"):
+        try:
+            mat.blend_method = "BLEND"
+        except Exception:
+            pass
+    if hasattr(mat, "shadow_method"):
+        try:
+            mat.shadow_method = "NONE"
+        except Exception:
+            pass
+
+    nt = mat.node_tree
+    nt.nodes.clear()
+    out = nt.nodes.new("ShaderNodeOutputMaterial")
+
+    tc = nt.nodes.new("ShaderNodeTexCoord")
+    sep_uv = nt.nodes.new("ShaderNodeSeparateXYZ")
+    nt.links.new(tc.outputs["UV"], sep_uv.inputs["Vector"])
+
+    # Vertically stretched rushing water streaks in UV space (fast downward flow filaments!)
+    mp_str = nt.nodes.new("ShaderNodeMapping")
+    mp_str.inputs["Scale"].default_value = (13.0, 1.6, 1.0)
+    nt.links.new(tc.outputs["UV"], mp_str.inputs["Vector"])
+
+    n_str = nt.nodes.new("ShaderNodeTexNoise")
+    n_str.inputs["Scale"].default_value = 2.6
+    n_str.inputs["Detail"].default_value = 7.0
+    n_str.inputs["Roughness"].default_value = 0.68
+    if "Distortion" in n_str.inputs:
+        n_str.inputs["Distortion"].default_value = 0.45
+    nt.links.new(mp_str.outputs["Vector"], n_str.inputs["Vector"])
+
+    n_mist = nt.nodes.new("ShaderNodeTexNoise")
+    n_mist.inputs["Scale"].default_value = 8.5
+    n_mist.inputs["Detail"].default_value = 6.0
+    n_mist.inputs["Roughness"].default_value = 0.65
+    nt.links.new(tc.outputs["UV"], n_mist.inputs["Vector"])
+
+    mix_foam = nt.nodes.new("ShaderNodeMix")
+    mix_foam.data_type = "FLOAT"
+    mix_foam.inputs["Factor"].default_value = 0.30
+    nt.links.new(n_str.outputs["Fac"], mix_foam.inputs["A"])
+    nt.links.new(n_mist.outputs["Fac"], mix_foam.inputs["B"])
+
+    # Soft horizontal edge feathering so waterfall veil edges dissolve into mist cleanly
+    sub_u = nt.nodes.new("ShaderNodeMath")
+    sub_u.operation = "SUBTRACT"
+    sub_u.inputs[1].default_value = 0.5
+    nt.links.new(sep_uv.outputs["X"], sub_u.inputs[0])
+    abs_u = nt.nodes.new("ShaderNodeMath")
+    abs_u.operation = "ABSOLUTE"
+    nt.links.new(sub_u.outputs["Value"], abs_u.inputs[0])
+    edge_u = nt.nodes.new("ShaderNodeMapRange")
+    edge_u.clamp = True
+    edge_u.inputs["From Min"].default_value = 0.36
+    edge_u.inputs["From Max"].default_value = 0.50
+    edge_u.inputs["To Min"].default_value = 1.0
+    edge_u.inputs["To Max"].default_value = 0.0
+    nt.links.new(abs_u.outputs["Value"], edge_u.inputs["Value"])
+
+    # Extra foaming turbulence near top lip & bottom splash impact
+    ramp_col = nt.nodes.new("ShaderNodeValToRGB")
+    ramp_col.color_ramp.interpolation = "EASE"
+    ramp_col.color_ramp.elements[0].position = 0.28
+    ramp_col.color_ramp.elements[0].color = (0.34, 0.72, 0.76, 1.0)  # rushing translucent aqua water
+    ramp_col.color_ramp.elements[1].position = 0.66
+    ramp_col.color_ramp.elements[1].color = (0.94, 0.98, 1.0, 1.0)  # aerated sparkling white foam
+    nt.links.new(mix_foam.outputs["Result"], ramp_col.inputs["Fac"])
+
+    mr_a = nt.nodes.new("ShaderNodeMapRange")
+    mr_a.clamp = True
+    mr_a.inputs["From Min"].default_value = 0.24
+    mr_a.inputs["From Max"].default_value = 0.72
+    mr_a.inputs["To Min"].default_value = 0.34
+    mr_a.inputs["To Max"].default_value = 0.92
+    nt.links.new(mix_foam.outputs["Result"], mr_a.inputs["Value"])
+
+    alpha_fin = nt.nodes.new("ShaderNodeMath")
+    alpha_fin.operation = "MULTIPLY"
+    alpha_fin.use_clamp = True
+    nt.links.new(mr_a.outputs["Result"], alpha_fin.inputs[0])
+    nt.links.new(edge_u.outputs["Result"], alpha_fin.inputs[1])
+
+    bsdf = nt.nodes.new("ShaderNodeBsdfPrincipled")
+    nt.links.new(ramp_col.outputs["Color"], bsdf.inputs["Base Color"])
+    bsdf.inputs["Roughness"].default_value = 0.16 if style_mode != "stylized_aaa" else 0.24
+    if "IOR" in bsdf.inputs:
+        bsdf.inputs["IOR"].default_value = 1.333
+    if "Coat Weight" in bsdf.inputs:
+        bsdf.inputs["Coat Weight"].default_value = 0.25
+    if "Coat Roughness" in bsdf.inputs:
+        bsdf.inputs["Coat Roughness"].default_value = 0.06
+    # Subtle sunlit mist forward-scatter glow on brightest foam crests (never clipped!)
+    if "Emission Color" in bsdf.inputs and "Emission Strength" in bsdf.inputs:
+        bsdf.inputs["Emission Color"].default_value = (0.90, 0.96, 1.0, 1.0)
+        mr_gl = nt.nodes.new("ShaderNodeMapRange")
+        mr_gl.clamp = True
+        mr_gl.inputs["From Min"].default_value = 0.56
+        mr_gl.inputs["From Max"].default_value = 0.85
+        mr_gl.inputs["To Min"].default_value = 0.0
+        mr_gl.inputs["To Max"].default_value = 0.28
+        nt.links.new(mix_foam.outputs["Result"], mr_gl.inputs["Value"])
+        nt.links.new(mr_gl.outputs["Result"], bsdf.inputs["Emission Strength"])
+
+    b_wf = nt.nodes.new("ShaderNodeBump")
+    b_wf.inputs["Strength"].default_value = 0.26
+    b_wf.inputs["Distance"].default_value = 0.04
+    nt.links.new(mix_foam.outputs["Result"], b_wf.inputs["Height"])
+    nt.links.new(b_wf.outputs["Normal"], bsdf.inputs["Normal"])
+    if "Coat Normal" in bsdf.inputs:
+        nt.links.new(b_wf.outputs["Normal"], bsdf.inputs["Coat Normal"])
+
+    transp = nt.nodes.new("ShaderNodeBsdfTransparent")
+    transp.inputs["Color"].default_value = (0.92, 0.98, 0.99, 1.0)
+
+    mix_sh = nt.nodes.new("ShaderNodeMixShader")
+    nt.links.new(alpha_fin.outputs["Value"], mix_sh.inputs["Fac"])
+    nt.links.new(transp.outputs["BSDF"], mix_sh.inputs[1])
+    nt.links.new(bsdf.outputs["BSDF"], mix_sh.inputs[2])
+
+    # Shadow rays pass lightly through the waterfall so the pool beneath stays bright & reflective!
+    lp = nt.nodes.new("ShaderNodeLightPath")
+    mix_sd = nt.nodes.new("ShaderNodeMixShader")
+    nt.links.new(lp.outputs["Is Shadow Ray"], mix_sd.inputs["Fac"])
+    nt.links.new(mix_sh.outputs["Shader"], mix_sd.inputs[1])
+    nt.links.new(transp.outputs["BSDF"], mix_sd.inputs[2])
+    nt.links.new(mix_sd.outputs["Shader"], out.inputs["Surface"])
     return mat

@@ -1,4 +1,4 @@
-"""cli.py -- Unified command router for `lune run kit world v4 <status|fetch|concept|forge|build|critique|export-roblox>`."""
+"""cli.py -- Unified command router for `lune run kit world v4 <status|fetch|concept|forge|compile|build|critique|export-roblox>`."""
 
 from __future__ import annotations
 
@@ -76,6 +76,10 @@ def build_parser() -> argparse.ArgumentParser:
     pfg.add_argument("--res", default="1k", help="Texture/glTF resolution for Poly Haven assets (default: 1k)")
     pfg.add_argument("--path", default=None, help="Explicit local file path when --source local")
 
+    pcm = sub.add_parser("compile", help="Compile a high-level declarative World v4.5 blueprint JSON into scene_v4.json")
+    pcm.add_argument("blueprint", help="Path to declarative world blueprint JSON")
+    pcm.add_argument("--out", default=None, help="Optional output path for compiled scene_v4.json")
+
     pb = sub.add_parser("build", help="Compile scene_v4.json into editable .blend + 1080p Cycles OptiX renders")
     pb.add_argument("spec")
     pb.add_argument("--style", default=None, choices=list(env_materials.STYLE_MODES))
@@ -98,6 +102,7 @@ def build_parser() -> argparse.ArgumentParser:
     pe.add_argument("--style", default="cinema_blender")
     pe.add_argument("--out-meshes", default="build/worldmeshes")
     pe.add_argument("--out-world", default=None)
+    pe.add_argument("--bake-pbr", action="store_true", help="Bake procedural Cycles PBR maps (Diffuse/Roughness/Normal) for Roblox SurfaceAppearance")
 
     return ap
 
@@ -185,6 +190,40 @@ def _invoke_forge(args: argparse.Namespace) -> dict[str, Any]:
     }
 
 
+def _invoke_compile(args: argparse.Namespace) -> dict[str, Any]:
+    try:
+        import world_director  # noqa: E402
+    except ImportError as exc:
+        return {
+            "status": "fail",
+            "summary": f"world_director module is not available yet: {exc}",
+        }
+    fn = getattr(world_director, "compile_blueprint_file", None)
+    if not callable(fn):
+        return {
+            "status": "fail",
+            "summary": "world_director.compile_blueprint_file is not available",
+        }
+    bp_path = os.path.abspath(args.blueprint)
+    out_path = os.path.abspath(args.out) if args.out else None
+    try:
+        params = inspect.signature(fn).parameters
+        if "out_json" in params:
+            res = fn(bp_path, out_json=out_path)
+        elif "out_path" in params:
+            res = fn(bp_path, out_path=out_path)
+        else:
+            res = fn(bp_path, out_path) if out_path is not None else fn(bp_path)
+    except Exception:
+        res = fn(bp_path, out_path)
+    if isinstance(res, dict):
+        payload = dict(res)
+        payload.setdefault("status", "pass")
+        payload.setdefault("summary", f"Compiled blueprint '{bp_path}'" + (f" -> {out_path}" if out_path else ""))
+        return payload
+    return {"status": "pass", "result": res, "summary": f"Compiled blueprint '{bp_path}'"}
+
+
 def main(argv: list[str] | None = None) -> int:
     ap = build_parser()
     args = ap.parse_args(argv)
@@ -225,6 +264,15 @@ def main(argv: list[str] | None = None) -> int:
             res = _invoke_forge(args)
         except Exception as exc:
             print(json.dumps({"status": "fail", "summary": f"asset forge failed: {exc}"}))
+            return 1
+        print(json.dumps(res))
+        return 0 if res.get("status") != "fail" else 1
+
+    if args.cmd == "compile":
+        try:
+            res = _invoke_compile(args)
+        except Exception as exc:
+            print(json.dumps({"status": "fail", "summary": f"blueprint compile failed: {exc}"}))
             return 1
         print(json.dumps(res))
         return 0 if res.get("status") != "fail" else 1
@@ -279,12 +327,18 @@ def main(argv: list[str] | None = None) -> int:
         )
 
     if args.cmd == "export-roblox":
-        res = roblox_export_v4.export_v4_to_roblox(
-            args.spec,
-            style_mode=args.style,
-            out_meshes=args.out_meshes,
-            out_world=args.out_world,
-        )
+        exp_kwargs: dict[str, Any] = {
+            "style_mode": args.style,
+            "out_meshes": args.out_meshes,
+            "out_world": args.out_world,
+        }
+        try:
+            exp_params = inspect.signature(roblox_export_v4.export_v4_to_roblox).parameters
+            if "bake_pbr" in exp_params:
+                exp_kwargs["bake_pbr"] = bool(args.bake_pbr)
+        except Exception:
+            pass
+        res = roblox_export_v4.export_v4_to_roblox(args.spec, **exp_kwargs)
         res["summary"] = f"Exported {res['name']} -> {res['pieces']} Roblox MeshParts ({res['total_tris']} tris, max {res['max_piece_tris']}/piece) + {res['poi_count']} POIs"
         print(json.dumps(res))
         return 0

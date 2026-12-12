@@ -75,6 +75,12 @@ def _resolve_env_python(env_name: str, env_override_var: str | None = None) -> s
     return None
 
 
+CAMERA_FRAMING_DEFECTS = frozenset({
+    "camera_inside_geometry",
+    "camera_obstructed",
+    "hero_cropped",
+})
+
 BLOCKING_CONTACT_DEFECTS = frozenset({
     "sunk_into_support",
     "floating",
@@ -82,7 +88,7 @@ BLOCKING_CONTACT_DEFECTS = frozenset({
     "sibling_overlap",
     "empty_interior",
     "floating_foundation",
-})
+}) | CAMERA_FRAMING_DEFECTS
 
 FORENSIC_VIEW_PREFIXES = ("audit_", "closeup_", "close_up_", "macro_", "forensic_", "detail_")
 
@@ -541,6 +547,9 @@ def _normalize_contact_issue(issue: dict[str, Any]) -> dict[str, Any]:
     prop_name = str(
         issue.get("prop")
         or issue.get("prop_name")
+        or issue.get("camera")
+        or issue.get("camera_name")
+        or issue.get("view")
         or issue.get("room")
         or issue.get("room_name")
         or issue.get("foundation")
@@ -553,6 +562,8 @@ def _normalize_contact_issue(issue: dict[str, Any]) -> dict[str, Any]:
     other_name = (
         issue.get("other")
         or issue.get("other_prop")
+        or issue.get("occluder")
+        or issue.get("landmark")
         or issue.get("sibling")
         or issue.get("prop_b")
         or issue.get("with_prop")
@@ -591,6 +602,9 @@ def _normalize_contact_issue(issue: dict[str, Any]) -> dict[str, Any]:
         "sibling_overlap": "overlaps sibling prop footprint; separate props to eliminate interpenetration",
         "empty_interior": "enterable room is under-furnished/empty; populate room with grounded functional props",
         "floating_foundation": "structural foundation/pier floats above sculpted terrain; extend skirt/pier into terrain",
+        "camera_inside_geometry": "camera position is inside or grazing solid geometry; relocate camera clear of walls/props",
+        "camera_obstructed": "opaque obstacle blocks sightline to required landmark; reposition camera or clear obstacle",
+        "hero_cropped": "required landmark is cropped or outside frame; adjust camera distance, target, or FOV",
     }.get(defect, str(issue.get("message") or issue.get("detail") or "resolve geometric contact defect"))
     ctx_parts = []
     if other_str:
@@ -601,9 +615,17 @@ def _normalize_contact_issue(issue: dict[str, Any]) -> dict[str, Any]:
         ctx_parts.append(action_hint)
     ctx = "; ".join(ctx_parts)
 
-    ticket = f"CRITICAL [contact_audit] prop={prop_name} defect={defect} delta={delta_txt}" + (
-        f" ({ctx})" if ctx else ""
-    )
+    is_framing = defect in CAMERA_FRAMING_DEFECTS
+    ticket_tag = "CRITICAL [camera_framing]" if is_framing else "CRITICAL [contact_audit]"
+    subject_key = "camera" if is_framing else "prop"
+    if is_framing and delta is None:
+        ticket = f"{ticket_tag} {subject_key}={prop_name} defect={defect}" + (
+            f" ({ctx})" if ctx else ""
+        )
+    else:
+        ticket = f"{ticket_tag} {subject_key}={prop_name} defect={defect} delta={delta_txt}" + (
+            f" ({ctx})" if ctx else ""
+        )
     short_defect = f"{prop_name}: {defect} ({delta_txt})" + (f" vs {other_str}" if other_str else "")
     return {
         "prop": prop_name,
@@ -662,7 +684,7 @@ def evaluate_contact_audit(contact_audit_path: str | Path | None) -> dict[str, A
     if isinstance(raw, dict):
         if isinstance(raw.get("issues"), list):
             raw_issues.extend([x for x in raw["issues"] if isinstance(x, dict)])
-        for sub_key in ("interior_density", "terrain_grounding"):
+        for sub_key in ("interior_density", "terrain_grounding", "camera_framing"):
             sub = raw.get(sub_key)
             if isinstance(sub, dict) and isinstance(sub.get("issues"), list):
                 raw_issues.extend([x for x in sub["issues"] if isinstance(x, dict)])
@@ -683,6 +705,21 @@ def evaluate_contact_audit(contact_audit_path: str | Path | None) -> dict[str, A
 
     reported_errors = int(raw.get("error_count", len(critical_issues))) if isinstance(raw, dict) else len(critical_issues)
     reported_passed = raw.get("passed") if isinstance(raw, dict) else None
+    cf_sub = raw.get("camera_framing") if isinstance(raw, dict) else None
+    if isinstance(cf_sub, dict) and cf_sub.get("passed") is False and not any(
+        c["defect"] in CAMERA_FRAMING_DEFECTS for c in critical_issues
+    ):
+        critical_issues.append({
+            "prop": "camera_framing",
+            "defect": "camera_obstructed",
+            "delta_studs": None,
+            "other": None,
+            "severity": "critical",
+            "blocking": True,
+            "ticket": "CRITICAL [camera_framing] camera=scene defect=camera_obstructed (camera_framing section reported passed=False)",
+            "short_defect": "camera_framing reported failed",
+        })
+        reported_passed = False
     if (reported_passed is False or reported_errors > 0) and not critical_issues:
         fallback = {
             "prop": "scene",

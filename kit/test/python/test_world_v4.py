@@ -15,11 +15,14 @@ if V4_DIR not in sys.path:
 import asset_forge  # noqa: E402
 import cli as v4_cli  # noqa: E402
 import env_materials  # noqa: E402
+import micro_detail_engine as MDE  # noqa: E402
 import placement_audit as PA  # noqa: E402
 import polyhaven_catalog as PH  # noqa: E402
 import roblox_export_v4  # noqa: E402
 import terrain_sculpt as TS  # noqa: E402
+import vignette_dresser as VD  # noqa: E402
 import visual_critic  # noqa: E402
+import world_director as WD  # noqa: E402
 
 
 def _find_blender() -> str | None:
@@ -381,7 +384,7 @@ def test_placement_audit_classify_scene_objects_multi_biome():
 
 
 def test_polyhaven_curated_multi_biome_packs():
-    for pack_name in ("urban_bistro", "coastal_pavilion", "twilight_alley", "venetian_piazza", "dark_exoplanet"):
+    for pack_name in ("urban_bistro", "coastal_pavilion", "twilight_alley", "venetian_piazza", "dark_exoplanet", "gothic_conservatory"):
         assert pack_name in PH.CURATED_PACKS, f"Missing curated pack '{pack_name}'"
         pack = PH.CURATED_PACKS[pack_name]
         assert isinstance(pack.get("hdris"), list) and len(pack["hdris"]) >= 3
@@ -546,6 +549,12 @@ def test_roblox_export_tri_budget_lighting_collision_and_cli_parsing():
         ["critique", "01.png", "--no-vlm", "--contact-audit", "contact_audit.json", "--concept", "concept.png"]
     )
     assert a_crit.cmd == "critique" and a_crit.contact_audit == "contact_audit.json" and a_crit.concept == "concept.png"
+
+    a_comp = parser.parse_args(["compile", "blueprint.json", "--out", "scene_v4.json"])
+    assert a_comp.cmd == "compile" and a_comp.blueprint == "blueprint.json" and a_comp.out == "scene_v4.json"
+
+    a_exp = parser.parse_args(["export-roblox", "scene_v4.json", "--bake-pbr"])
+    assert a_exp.cmd == "export-roblox" and a_exp.bake_pbr is True
 
 
 def test_generative_3d_ai_hard_banned():
@@ -1296,6 +1305,389 @@ for label, objs, expected_z in (("exo_rover_6x6", rover_objs, rover_loc[2]), ("c
     assert proc.returncode == 0, f"CAD hero props test failed:\n{proc.stderr}\n{proc.stdout[-800:]}"
     assert "CAD_HERO_OK exo_rover_6x6" in proc.stdout
     assert "CAD_HERO_OK crystalline_containment_core" in proc.stdout
+
+
+def test_camera_framing_validator(tmp_path):
+    # Pure-Python NDC projection sanity check
+    ndc = PA.project_point_to_camera_ndc((0.0, 10.0, 2.0), (0.0, 0.0, 2.0), (0.0, 10.0, 2.0), fov_deg=50.0)
+    assert ndc is not None and abs(ndc[0] - 0.5) < 1e-5 and abs(ndc[1] - 0.5) < 1e-5 and abs(ndc[2] - 10.0) < 1e-5
+
+    # Gothic/Conservatory + v4.5 micro-detail classification check
+    class _FakeMesh:
+        def __init__(self, name: str, props: dict | None = None):
+            self.name = name
+            self.type = "MESH"
+            self._props = props or {}
+
+        def get(self, key: str, default=None):
+            return self._props.get(key, default)
+
+    v45_objs = [
+        _FakeMesh("Solstice_Conservatory_Floor"),
+        _FakeMesh("Cloister_Arcade_Floor"),
+        _FakeMesh("Stone_Aqueduct_Walkway"),
+        _FakeMesh("Solstice_OrreryPodium"),
+        _FakeMesh("Grand_Library_Mezzanine"),
+        _FakeMesh("PoolRim_Stone"),
+        _FakeMesh("Solstice_Conservatory_Exterior"),
+        _FakeMesh("GodRay_LightShaft_1", {"v4_light_shaft": True}),
+        _FakeMesh("Moss_Decal_01", {"v4_decal": True}),
+        _FakeMesh("Aqueduct_Waterfall", {"v4_water": True}),
+        _FakeMesh("ReflectingPool_Water"),
+    ]
+    sups, walls = PA.classify_scene_objects(v45_objs)
+    sup_names = {o.name for o in sups}
+    assert {
+        "Solstice_Conservatory_Floor",
+        "Cloister_Arcade_Floor",
+        "Stone_Aqueduct_Walkway",
+        "Solstice_OrreryPodium",
+        "Grand_Library_Mezzanine",
+        "PoolRim_Stone",
+    } == sup_names
+    assert {o.name for o in walls} == {"Solstice_Conservatory_Exterior"}
+    for excl in ("GodRay_LightShaft_1", "Moss_Decal_01", "Aqueduct_Waterfall", "ReflectingPool_Water"):
+        assert excl not in sup_names
+
+    # Headless Blender test proving audit_camera_framing catches obstruction/clipping/cropping & passes when clear
+    blender = _find_blender()
+    assert blender
+    audit_json = tmp_path / "cam_contact_audit.json"
+    script = tmp_path / "run_camera_framing_test.py"
+    script.write_text(
+        f"""
+import sys, bpy, bmesh
+from mathutils import Matrix
+
+sys.path.insert(0, {V4_DIR!r})
+import placement_audit as PA
+
+bpy.ops.wm.read_factory_settings(use_empty=True)
+col = bpy.context.scene.collection
+
+def make_box(name, x0, x1, y0, y1, z0, z1, props=None):
+    bm = bmesh.new()
+    m = Matrix.Translation((0.5 * (x0 + x1), 0.5 * (y0 + y1), 0.5 * (z0 + z1))) @ Matrix.Diagonal((x1 - x0, y1 - y0, z1 - z0, 1.0))
+    bmesh.ops.create_cube(bm, size=1.0, matrix=m)
+    me = bpy.data.meshes.new(name)
+    bm.to_mesh(me)
+    bm.free()
+    o = bpy.data.objects.new(name, me)
+    for k, v in (props or {{}}).items():
+        o[k] = v
+    col.objects.link(o)
+    return o
+
+hero = make_box("Solstice_Orrery_Hero", -1.5, 1.5, 10.0, 13.0, 1.0, 6.0)
+blocker = make_box("BlockingWall", -4.0, 4.0, 5.0, 5.8, 0.0, 9.0)
+glass_pane = make_box("Conservatory_Glass", -4.0, 4.0, 6.5, 6.6, 0.0, 9.0)
+light_shaft = make_box("Rose_LightShaft", -4.0, 4.0, 7.0, 8.5, 0.0, 9.0, {{"v4_light_shaft": True}})
+pillar = make_box("StonePillar", -10.5, -9.5, -0.5, 0.5, 0.0, 8.0)
+
+cams_bad = [
+    {{"name": "Cam_Blocked", "at": [0.0, 0.0, 3.5], "target": [0.0, 11.5, 3.5], "fov": 50.0, "must_see": ["Solstice_Orrery"]}},
+    {{"name": "Cam_InsidePillar", "at": [-10.0, 0.0, 3.5], "target": [0.0, 11.5, 3.5], "fov": 50.0, "must_see": []}},
+    {{"name": "Cam_CroppedAway", "at": [0.0, 0.0, 3.5], "target": [0.0, -10.0, 3.5], "fov": 50.0, "must_see": ["Solstice_Orrery"]}},
+]
+scene_objs = [hero, blocker, glass_pane, light_shaft, pillar]
+
+res_bad = PA.audit_camera_framing(cams_bad, scene_objs, near_clearance=0.45)
+assert res_bad["passed"] is False and res_bad["error_count"] >= 3, f"Expected >=3 framing errors: {{res_bad}}"
+by_cam_def = {{(i["prop"], i["defect"]) for i in res_bad["issues"]}}
+assert ("Cam_Blocked", "camera_obstructed") in by_cam_def, f"Missed camera_obstructed: {{res_bad}}"
+assert ("Cam_InsidePillar", "camera_inside_geometry") in by_cam_def, f"Missed camera_inside_geometry: {{res_bad}}"
+assert ("Cam_CroppedAway", "hero_cropped") in by_cam_def, f"Missed hero_cropped: {{res_bad}}"
+
+# Move blocking wall completely out of sightline (glass_pane & light_shaft remain in front and must NOT block!)
+blocker.location.x += 20.0
+bpy.context.view_layer.update()
+
+cams_ok = [
+    {{"name": "Cam_Clear", "at": [0.0, 0.0, 3.5], "target": [0.0, 11.5, 3.5], "fov": 50.0, "must_see": ["Solstice_Orrery"]}},
+]
+res_ok = PA.audit_camera_framing(cams_ok, scene_objs, near_clearance=0.45)
+assert res_ok["passed"] is True and res_ok["error_count"] == 0, f"Expected clear pass: {{res_ok}}"
+
+# Verify audit_scene_contacts wires cameras_spec into contact_audit.json
+rep = PA.audit_scene_contacts([], [], [], output_json={str(audit_json)!r}, cameras_spec=cams_ok, scene_objs=scene_objs)
+assert rep["passed"] is True and "camera_framing" in rep and rep["camera_framing"]["checked_cameras"] == 1
+print("CAMERA_FRAMING_OK")
+""",
+        encoding="utf-8",
+    )
+    proc = subprocess.run(
+        [blender, "-b", "--factory-startup", "--python-exit-code", "2", "-P", str(script)],
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        errors="replace",
+        timeout=60,
+        check=False,
+    )
+    assert proc.returncode == 0, f"Camera framing test failed:\n{proc.stderr}\n{proc.stdout[-800:]}"
+    assert "CAMERA_FRAMING_OK" in proc.stdout
+    assert audit_json.is_file()
+
+
+def test_micro_detail_catenary_and_decals(tmp_path):
+    # Pure-Python catenary math: endpoints exact, midpoint sags cleanly below chord
+    pts = MDE.compute_catenary_points((0.0, 0.0, 10.0), (10.0, 0.0, 10.0), sag=2.0, steps=12)
+    assert len(pts) == 13
+    assert pts[0] == (0.0, 0.0, 10.0) and pts[-1] == (10.0, 0.0, 10.0)
+    assert abs(pts[6][2] - 8.0) < 1e-4
+
+    # Headless Blender test: decal projection offset (0.005..0.015), v4_decal=True, visible_shadow=False, conduit routing
+    blender = _find_blender()
+    assert blender
+    script = tmp_path / "run_micro_detail_test.py"
+    script.write_text(
+        f"""
+import sys, bpy, bmesh
+from mathutils import Matrix
+
+sys.path.insert(0, {V4_DIR!r})
+import micro_detail_engine as MDE
+import placement_audit as PA
+
+bpy.ops.wm.read_factory_settings(use_empty=True)
+col = bpy.context.scene.collection
+
+bm = bmesh.new()
+bmesh.ops.create_cube(bm, size=1.0, matrix=Matrix.Translation((0.0, 5.5, 4.0)) @ Matrix.Diagonal((12.0, 1.0, 8.0, 1.0)))
+me = bpy.data.meshes.new("Gothic_Wall_Exterior")
+bm.to_mesh(me)
+bm.free()
+wall = bpy.data.objects.new("Gothic_Wall_Exterior", me)
+col.objects.link(wall)
+bpy.context.view_layer.update()
+
+# Wall front face is at Y = 5.0 facing -Y (normal = [0, -1, 0])
+decals = MDE.project_surface_decals(
+    [
+        {{
+            "name": "Moss_Decal_1",
+            "kind": "moss_patch",
+            "origin": [0.0, 4.6, 3.0],
+            "normal": [0.0, -1.0, 0.0],
+            "width": 2.0,
+            "height": 1.6,
+            "yaw": 0.0,
+            "opacity": 0.8,
+        }}
+    ],
+    [wall],
+    {{}},
+    col,
+)
+assert len(decals) == 1, f"Expected 1 projected decal, got {{len(decals)}}"
+d = decals[0]
+assert d.get("v4_decal") is True
+assert getattr(d, "visible_shadow", False) is False
+daabb = PA.get_world_aabb(d)
+# Wall front face is at Y=5.0 facing -Y, so flush offset 0.005..0.015 puts decal at Y ~ 4.992
+offset = 5.0 - 0.5 * (daabb[0][1] + daabb[1][1])
+assert 0.004 <= offset <= 0.016, f"Decal offset out of [0.005..0.015] range: {{offset:.5f}}"
+
+routes = MDE.route_cables_and_conduits(
+    [
+        {{
+            "name": "Cloister_Conduit_1",
+            "kind": "wall_conduit",
+            "waypoints": [[-4.0, 4.95, 2.0], [0.0, 4.95, 2.0], [0.0, 4.95, 5.0]],
+            "normal": [0.0, -1.0, 0.0],
+        }},
+        {{
+            "name": "Cloister_Wire_1",
+            "kind": "catenary_cable",
+            "p0": [-4.0, 4.95, 6.0],
+            "p1": [4.0, 4.95, 6.0],
+            "sag": 0.8,
+            "wires": 2,
+        }},
+    ],
+    [wall],
+    {{}},
+    col,
+)
+assert len(routes) >= 2, f"Expected routed conduit + cable objects, got {{len(routes)}}"
+print(f"MICRO_DETAIL_OK offset={{offset:.5f}} routes={{len(routes)}}")
+""",
+        encoding="utf-8",
+    )
+    proc = subprocess.run(
+        [blender, "-b", "--factory-startup", "--python-exit-code", "2", "-P", str(script)],
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        errors="replace",
+        timeout=60,
+        check=False,
+    )
+    assert proc.returncode == 0, f"Micro-detail test failed:\n{proc.stderr}\n{proc.stdout[-800:]}"
+    assert "MICRO_DETAIL_OK" in proc.stdout
+
+
+def test_vignette_dresser_expansion_and_no_ai3d():
+    expected_recipes = {
+        "scholar_desk",
+        "botanical_potting_station",
+        "cozy_reading_nook",
+        "cafe_table_lived_in",
+        "workshop_bench",
+        "courtyard_edge",
+    }
+    assert expected_recipes.issubset(set(VD.VIGNETTE_RECIPES.keys()))
+
+    for rname in sorted(expected_recipes):
+        expanded = VD.expand_vignettes(
+            [{"name": f"Vig_{rname}", "recipe": rname, "anchor": [10.0, 20.0, 1.5], "yaw": 15.0, "radius": 2.4, "seed": 42}]
+        )
+        assert len(expanded) >= 3, f"Recipe '{rname}' expanded to too few props: {len(expanded)}"
+        coords = []
+        for p in expanded:
+            src = str(p.get("source") or "polyhaven").lower()
+            assert src not in asset_forge.DISALLOWED_GENERATIVE_3D_SOURCES
+            assert p.get("snap_to") == "support"
+            loc = p["location"]
+            coords.append((float(loc[0]), float(loc[1])))
+        # Distinct non-overlapping XY positions
+        for i in range(len(coords)):
+            for j in range(i + 1, len(coords)):
+                dist = ((coords[i][0] - coords[j][0]) ** 2 + (coords[i][1] - coords[j][1]) ** 2) ** 0.5
+                assert dist > 0.15, f"Overlapping vignette items in '{rname}': {coords[i]} vs {coords[j]}"
+
+
+def test_world_director_blueprint_compiler():
+    import pytest
+
+    bp = {
+        "name": "test_solstice_bp",
+        "biome": "gothic_conservatory",
+        "ground_mode": "gothic_cliff_cloister",
+        "lighting_mood": "solstice_golden",
+        "hdri": "qwantani_late_afternoon_puresky",
+        "terrain_config": TS.default_erebus9_config(),
+        "vignettes": [
+            {"name": "Desk_1", "recipe": "scholar_desk", "anchor": [1.0, 19.0, 0.0], "ground_auto": True, "radius": 2.2, "seed": 7}
+        ],
+        "props": [
+            {"name": "Lamp_1", "asset": "desk_lamp_arm_01", "location": [1.0, 19.0, 0.0], "ground_auto": True}
+        ],
+        "cameras": [
+            {"name": "01_hero", "at": [0.0, -10.0, 5.0], "target": [1.0, 19.0, 3.0], "fov": 48.0, "must_see": ["Lamp_1"]}
+        ],
+    }
+    compiled = WD.compile_world_blueprint(bp)
+    assert compiled["name"] == "test_solstice_bp"
+    assert compiled["atmosphere"]["hdri"] == "qwantani_late_afternoon_puresky"
+    assert compiled["vignettes_expanded"] is True and compiled["vignettes"] == []
+    assert len(compiled["props"]) >= 4
+    # ground_auto resolved Lamp_1 Z to biodome pad height (1.6)
+    lamp = next(p for p in compiled["props"] if p["name"] == "Lamp_1")
+    assert abs(float(lamp["location"][2]) - 1.6) < 1e-2
+    assert compiled["views"][0]["must_see"] == ["Lamp_1"]
+
+    # Rejects banned generative AI-3D sources
+    bad_bp = dict(bp)
+    bad_bp["props"] = [{"name": "BadAI", "source": "trellis2", "asset": "fake_ai", "location": [0, 0, 0]}]
+    with pytest.raises(ValueError):
+        WD.compile_world_blueprint(bad_bp)
+
+
+def test_v45_edge_wear_multilayer_and_orrery_cad(tmp_path):
+    # Pure-Python: Solstice terraced terrain & decal/gothic graphics generation
+    scfg = TS.default_solstice_config()
+    for ter in scfg["terraces"]:
+        assert abs(TS.sample_height(ter["cx"], ter["cy"], scfg) - ter["z"]) < 1e-3
+    decal_paths = env_materials.generate_decal_textures(str(tmp_path / "decals"), force=True)
+    for k in ("grime_streak", "moss_patch", "hazard_stripe", "rust_stain", "poster_sheet"):
+        assert k in decal_paths and os.path.isfile(decal_paths[k]) and os.path.getsize(decal_paths[k]) > 500
+    gfx = env_materials.generate_graphic_textures(str(tmp_path / "gfx_goth"), force=True, biome="gothic_conservatory")
+    for k in ("stained_glass_rose", "sign_solstice_conservatory"):
+        assert k in gfx and os.path.isfile(gfx[k]) and os.path.getsize(gfx[k]) > 500
+
+    # Pure-Python: visual_critic blocks camera_framing errors as CRITICAL [camera_framing] Fix Tickets
+    cam_audit_p = tmp_path / "cam_blocking_audit.json"
+    cam_audit_p.write_text(
+        json.dumps(
+            PA.build_audit_report(
+                [
+                    {
+                        "prop": "01_hero",
+                        "other": "BlockingWall",
+                        "defect": "camera_obstructed",
+                        "severity": "error",
+                        "delta_studs": 4.2,
+                        "message": "Sightline blocked",
+                    }
+                ],
+                checked_props=1,
+            )
+        ),
+        encoding="utf-8",
+    )
+    ev = visual_critic.evaluate_contact_audit(cam_audit_p)
+    assert ev["passed"] is False and any("camera_framing" in t and "camera_obstructed" in t for t in ev["fix_tickets"])
+
+    # Headless Blender 5.2.2: edge-wear/crevice-dirt + 4-layer terrain shaders + CAD Armillary Orrery
+    blender = _find_blender()
+    assert blender
+    script = tmp_path / "run_v45_shaders_and_orrery.py"
+    script.write_text(
+        f"""
+import sys, bpy
+
+sys.path.insert(0, {V4_DIR!r})
+import env_materials
+import hero_props
+import placement_audit as PA
+import terrain_sculpt as TS
+
+bpy.ops.wm.read_factory_settings(use_empty=True)
+col = bpy.context.scene.collection
+
+# 1) Edge-wear / crevice-dirt shader + 4-layer height-blended terrain shader compile cleanly
+m_stone = env_materials.build_v4_material("v4_test_gothic_stone", "gothic_limestone_mossy", style_mode="cinema_blender", edge_wear=0.22, crevice_dirt=0.30)
+assert m_stone is not None and m_stone.use_nodes
+node_types = {{n.type for n in m_stone.node_tree.nodes}}
+assert "AMBIENT_OCCLUSION" in node_types and "NEW_GEOMETRY" in node_types, f"Missing edge-wear/crevice nodes: {{node_types}}"
+
+m_terr = env_materials.build_multilayer_terrain_material("v4_test_valley_terrain", style_mode="cinema_blender")
+assert m_terr is not None and m_terr.use_nodes
+assert any(n.type == "ATTRIBUTE" for n in m_terr.node_tree.nodes), "4-layer terrain missing splat ATTRIBUTE nodes"
+
+# 2) Build CAD Celestial Armillary Orrery and verify <= 16,500 tris, min_z == 0.0, smooth craft
+orrery_objs = hero_props.build_cad_celestial_armillary_orrery("Solstice_Orrery", (0.0, 0.0, 0.0), 15.0, {{}}, col, scale=1.0)
+bpy.context.view_layer.update()
+meshes = [o for o in orrery_objs if o.type == "MESH"]
+assert meshes, "Orrery produced no meshes"
+min_z = min(PA.get_world_aabb(o, update_scene=False)[0][2] for o in meshes)
+assert abs(min_z - 0.0) <= 0.005, f"Orrery min_z not flush: {{min_z:.5f}}"
+total_tris = 0
+for o in meshes:
+    tel = PA.audit_hero_mesh_craft(o, min_smooth_verts=40)
+    total_tris += tel["tris"]
+    assert tel["has_smooth_shading"] is True, f"{{o.name}} missing smooth shading: {{tel}}"
+    assert tel["boxy_primitive_warning"] is False, f"{{o.name}} triggered boxy warning: {{tel}}"
+assert total_tris <= 16500, f"Orrery exceeded 16,500 tris: {{total_tris}}"
+print(f"V45_SHADERS_ORRERY_OK tris={{total_tris}} min_z={{min_z:.5f}}")
+""",
+        encoding="utf-8",
+    )
+    proc = subprocess.run(
+        [blender, "-b", "--factory-startup", "--python-exit-code", "2", "-P", str(script)],
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        errors="replace",
+        timeout=90,
+        check=False,
+    )
+    assert proc.returncode == 0, f"v4.5 shader/orrery test failed:\n{proc.stderr}\n{proc.stdout[-800:]}"
+    assert "V45_SHADERS_ORRERY_OK" in proc.stdout
+
+
+
 
 
 
