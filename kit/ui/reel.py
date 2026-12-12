@@ -35,13 +35,21 @@ import json
 import math
 import os
 import pickle
+import shutil
+import subprocess
 import sys
+import tempfile
 
+import numpy as np
 from PIL import Image, ImageDraw
+from scipy import ndimage
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import preview as P  # noqa: E402
+import sound as S  # noqa: E402
+
+SFX_SAMPLE_RATE = S.SAMPLE_RATE
 
 HOOK = {"alpha", "scale", "dx", "dy", "wipe", "text"}
 MODEL = {"size_x", "size_y", "color", "image_color", "text_color", "rotation", "transparency", "image_alpha", "visible", "art",
@@ -1001,6 +1009,215 @@ def render_frames(base, tracks, n, fps, sw, sh, label, crop, out_scale, art_dir,
     return frames, pals
 
 
+_SFX_EVENT_ALIASES = (
+    ("confirm", ("stamp", "thud", "confirm", "accept", "equip", "buy", "lock", "impact", "hit", "slam")),
+    ("back", ("back", "cancel", "undo", "dismiss", "return")),
+    ("error", ("error", "err", "deny", "buzz", "fail", "block", "crack", "shatter")),
+    ("open", ("open", "enter", "unfold", "reveal", "whoosh", "boot", "appear")),
+    ("close", ("close", "exit", "shut", "dismiss", "hide")),
+    ("hover", ("hover", "focus", "over", "brush", "scan")),
+    ("tick", ("tick", "count", "pip", "notch", "roll", "step", "drum")),
+    ("moment", ("moment", "fanfare", "chime", "bell", "chord", "victory", "tear", "rip", "levelup")),
+    ("press", ("press", "click", "tap", "snap", "clack", "switch", "latch", "pop")),
+)
+
+
+def _event_alias(name):
+    low = str(name or "").strip().lower()
+    if low in S.EVENTS:
+        return low
+    for ev, kws in _SFX_EVENT_ALIASES:
+        if any(kw in low for kw in kws):
+            return ev
+    return "press"
+
+
+def _resample_audio(samples, src_sr, dst_sr):
+    arr = np.asarray(samples, dtype=np.float64)
+    if int(src_sr) == int(dst_sr) or arr.size <= 1:
+        return arr
+    new_len = max(1, int(round(arr.size * float(dst_sr) / float(src_sr))))
+    coords = np.linspace(0.0, float(arr.size - 1), new_len, dtype=np.float64)
+    return ndimage.map_coordinates(arr, [coords], order=3, mode="nearest")
+
+
+def _resample_pitch(samples, pitch):
+    """Resample audio by playback-rate pitch multiplier (pitch > 1.0 = higher pitch & shorter)."""
+    p = max(0.25, min(4.0, float(pitch)))
+    arr = np.asarray(samples, dtype=np.float64)
+    if abs(p - 1.0) <= 1e-4 or arr.size <= 1:
+        return arr
+    new_len = max(1, int(round(arr.size / p)))
+    coords = np.linspace(0.0, float(arr.size - 1), new_len, dtype=np.float64)
+    return ndimage.map_coordinates(arr, [coords], order=3, mode="nearest")
+
+
+def _load_audio_file(path, target_sr=SFX_SAMPLE_RATE):
+    ext = os.path.splitext(path)[1].lower()
+    if ext == ".wav":
+        data, sr = S.read_wav(path)
+        return _resample_audio(data, sr, target_sr)
+    ff = shutil.which("ffmpeg")
+    if not ff:
+        raise RuntimeError(f"ffmpeg required to decode non-WAV audio file: {path}")
+    res = subprocess.run(
+        [ff, "-v", "error", "-i", path, "-ac", "1", "-ar", str(int(target_sr)), "-f", "s16le", "pipe:1"],
+        capture_output=True,
+        check=False,
+    )
+    if res.returncode != 0 or not res.stdout:
+        err = res.stderr.decode("utf-8", errors="replace").strip()
+        raise RuntimeError(f"ffmpeg failed decoding {path}: {err}")
+    return np.frombuffer(res.stdout, dtype="<i2").astype(np.float64) / 32768.0
+
+
+def resolve_sfx_cue(
+    cue,
+    foley_dir=None,
+    identity=None,
+    material=None,
+    ui_dir="assets/ui",
+    sounds_root="build/ui/sounds",
+    seed=7,
+    sample_rate=SFX_SAMPLE_RATE,
+):
+    """Resolve an SFX cue dict to `(samples_float64, source_label)` via file lookup or on-the-fly synthesis."""
+    ref = str(cue.get("sound") or "").strip()
+    if not ref:
+        raise ValueError("sfx cue missing 'sound' field")
+
+    candidates = []
+    if os.path.isfile(ref):
+        candidates.append(ref)
+    if foley_dir:
+        for cand in (
+            os.path.join(foley_dir, ref),
+            os.path.join(foley_dir, f"{ref}.wav"),
+            os.path.join(foley_dir, f"{ref}.ogg"),
+        ):
+            if os.path.isfile(cand):
+                candidates.append(cand)
+    if ui_dir:
+        cand = os.path.join(ui_dir, ref)
+        if os.path.isfile(cand):
+            candidates.append(cand)
+    if identity:
+        if sounds_root:
+            for ext in (".wav", ".ogg"):
+                cand = os.path.join(sounds_root, identity, f"{ref}{ext}")
+                if os.path.isfile(cand):
+                    candidates.append(cand)
+        id_path = os.path.join(ui_dir, "identities", f"{identity}.json") if ui_dir else ""
+        if id_path and os.path.isfile(id_path):
+            try:
+                with open(id_path, encoding="utf-8") as fh:
+                    id_data = json.load(fh)
+                mapped = (id_data.get("audio") or {}).get(ref)
+                if isinstance(mapped, str) and os.path.isfile(mapped):
+                    candidates.append(mapped)
+            except (OSError, json.JSONDecodeError):
+                pass
+
+    for path in candidates:
+        return _load_audio_file(path, target_sr=sample_rate), path.replace("\\", "/")
+
+    # Synthesize on the fly via kit/ui/sound.py
+    ids_dir = os.path.join(ui_dir, "identities") if ui_dir else "assets/ui/identities"
+    mat = S.resolve_material(identity, identities_dir=ids_dir, requested=cue.get("material") or material or "auto")
+    ev = _event_alias(ref)
+    sig = S.synth_event(mat, ev, seed=int(cue.get("seed", seed)), sample_rate=sample_rate)
+    return sig, f"synth:{mat}/{ev}"
+
+
+def _soft_limit(x, knee=0.85, ceiling=0.98):
+    """Smooth soft-clipping limiter: linear below `knee`, asymptotic tanh knee up to `ceiling`."""
+    ax = np.abs(x)
+    over = np.maximum(0.0, ax - knee)
+    head = max(1e-4, ceiling - knee)
+    limited = np.where(ax <= knee, ax, knee + head * np.tanh(over / head))
+    return np.sign(x) * limited
+
+
+def mix_sfx_tracks(
+    sfx_cues,
+    duration,
+    foley_dir=None,
+    identity=None,
+    material=None,
+    ui_dir="assets/ui",
+    sounds_root="build/ui/sounds",
+    seed=7,
+    sample_rate=SFX_SAMPLE_RATE,
+):
+    """Mix all scheduled SFX cues into a mono float64 waveform with pitch resampling and soft-clip headroom."""
+    n_samples = max(1, int(round(max(0.05, float(duration)) * sample_rate)))
+    mix = np.zeros(n_samples, dtype=np.float64)
+    placed = []
+    for idx, cue in enumerate(sfx_cues or []):
+        at = max(0.0, float(cue.get("at", 0.0)))
+        gain = float(cue.get("gain", 1.0))
+        pitch = float(cue.get("pitch", 1.0))
+        sig, src = resolve_sfx_cue(
+            cue,
+            foley_dir=foley_dir,
+            identity=identity,
+            material=material,
+            ui_dir=ui_dir,
+            sounds_root=sounds_root,
+            seed=int(seed) + idx,
+            sample_rate=sample_rate,
+        )
+        sig = _resample_pitch(sig, pitch) * gain
+        start = int(round(at * sample_rate))
+        if start < n_samples and sig.size > 0:
+            take = min(sig.size, n_samples - start)
+            mix[start : start + take] += sig[:take]
+        placed.append({"at": round(at, 4), "sound": cue.get("sound"), "source": src, "gain": gain, "pitch": pitch})
+    mix = _soft_limit(mix, knee=0.85, ceiling=0.98)
+    fout = min(n_samples // 4, max(16, int(0.008 * sample_rate)))
+    if fout > 0:
+        mix[-fout:] *= np.linspace(1.0, 0.0, fout)
+    return mix, placed
+
+
+def mux_mp4(frames, fps, mp4_path, audio_samples=None, sample_rate=SFX_SAMPLE_RATE):
+    """Mux rendered RGB frames and mixed mono audio into an H.264 (yuv420p) + AAC MP4 via ffmpeg."""
+    ff = shutil.which("ffmpeg")
+    if not ff:
+        raise RuntimeError("ffmpeg is not installed or not on PATH")
+    if not frames:
+        raise ValueError("mux_mp4 requires at least one frame")
+    w, h = frames[0][1].size
+    if audio_samples is None:
+        audio_samples = np.zeros(max(1, int(round((len(frames) / float(fps)) * sample_rate))), dtype=np.float64)
+
+    os.makedirs(os.path.dirname(os.path.abspath(mp4_path)), exist_ok=True)
+    tmp_dir = tempfile.mkdtemp(prefix="parallax_reel_audio_")
+    wav_path = os.path.join(tmp_dir, "mix.wav")
+    try:
+        S.write_wav(wav_path, audio_samples, sr=sample_rate)
+        cmd = [
+            ff, "-y", "-loglevel", "error",
+            "-f", "rawvideo", "-vcodec", "rawvideo", "-pix_fmt", "rgb24",
+            "-s", f"{w}x{h}", "-r", str(fps), "-i", "pipe:0",
+            "-i", wav_path,
+            "-c:v", "libx264", "-pix_fmt", "yuv420p",
+            "-vf", "pad=ceil(iw/2)*2:ceil(ih/2)*2",
+            "-preset", "veryfast", "-crf", "20",
+            "-c:a", "aac", "-b:a", "192k",
+            "-shortest", "-movflags", "+faststart",
+            mp4_path,
+        ]
+        raw_video = b"".join(im.convert("RGB").tobytes() for _, im in frames)
+        res = subprocess.run(cmd, input=raw_video, capture_output=True, check=False)
+        if res.returncode != 0 or not os.path.isfile(mp4_path):
+            err = res.stderr.decode("utf-8", errors="replace").strip()
+            raise RuntimeError(f"ffmpeg mux failed (exit {res.returncode}): {err}")
+        return mp4_path
+    finally:
+        shutil.rmtree(tmp_dir, ignore_errors=True)
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser()
     ap.add_argument("screen")
@@ -1011,6 +1228,8 @@ def main(argv=None):
     ap.add_argument("--states", default=None, help="t,t,...: export the animated nodes' state at these moments (the booth's reel mode)")
     ap.add_argument("--states-out", default=None)
     ap.add_argument("--workers", type=int, default=0, help="parallel CPU worker processes (0 = auto)")
+    ap.add_argument("--sounds", default="build/ui/sounds", help="directory of synthesized UI foley banks")
+    ap.add_argument("--mp4", action="store_true", help="also mux an H.264 + AAC MP4 even without sfx cues")
     a = ap.parse_args(argv)
     P.ART_DIR = a.art  # (the preview's art lookup, set in its own main otherwise: without it every piece is a placeholder)
     synced = sync_art(os.path.join(a.ui, "art"), a.art)
@@ -1088,10 +1307,38 @@ def main(argv=None):
                     "a smaller region, no saturated red strobe); players can also ask for Ui.setReduceFlashing(true)",
                     gif=gif.replace("\\", "/"), flash=fl)
     said += f"; flashes: {fl['max_hz']}/s max (ok)"
+    sfx_cues = reel.get("sfx") or []
+    want_mp4 = bool(sfx_cues) or bool(reel.get("mp4")) or bool(a.mp4)
+    mp4_out = None
+    cue_reports = []
+    if want_mp4:
+        sa = ((base.get("Properties") or {}).get("Attributes") or {}).get("Attributes") or {}
+        identity = reel.get("identity") or (sa.get("Kit_Identity") or {}).get("String")
+        audio_dur = max(dur, len(frames) / float(fps))
+        try:
+            mix, cue_reports = mix_sfx_tracks(
+                sfx_cues,
+                audio_dur,
+                foley_dir=reel.get("foley_dir"),
+                identity=identity,
+                material=reel.get("material"),
+                ui_dir=a.ui,
+                sounds_root=a.sounds,
+                seed=int(reel.get("seed", 7)),
+            )
+            mp4_path = os.path.join(a.out, f"{a.screen}.mp4")
+            mux_mp4(frames, fps, mp4_path, audio_samples=mix)
+            mp4_out = mp4_path.replace("\\", "/")
+            said += f"; mp4: {mp4_out} ({len(cue_reports)} cue(s))"
+        except Exception as exc:  # noqa: BLE001
+            return emit("fail", f"reel: {a.screen} audio/mp4 mux failed: {exc}",
+                        "verify ffmpeg is installed and sfx cue paths/names are valid",
+                        gif=gif.replace("\\", "/"), strip=png.replace("\\", "/"))
     return emit("pass", f"reel: {a.screen} — {len(frames)} frames over {dur:g} s at {fps} fps, {len(tracks)} track(s) -> {gif}{said}",
                 (f"improve the motion ({os.path.join(a.out, a.screen + '.critic.json')}), then LOOK at {png}" if notes else
-                 f"LOOK at {png} (eight frames) and play {gif}: does every hit read, does the ghost drain AFTER the hit, does the low state pulse?"),
-                gif=gif.replace("\\", "/"), strip=png.replace("\\", "/"), notes=notes)
+                 f"LOOK at {png} (eight frames) and play {mp4_out or gif}: does every hit read, does the ghost drain AFTER the hit, does the low state pulse?"),
+                gif=gif.replace("\\", "/"), strip=png.replace("\\", "/"), mp4=mp4_out,
+                audio_cues=len(cue_reports), notes=notes)
 
 
 if __name__ == "__main__":

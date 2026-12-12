@@ -4596,6 +4596,9 @@ function Content.register(Cli: any, Steps: any)
 				or sub == "uifx"
 				or sub == "emblem"
 				or sub == "portrait"
+				or sub == "sound"
+				or sub == "artboard"
+				or sub == "budget"
 			then
 				-- v7.5 a bitmap font for any text (kit/ui/font.py), v7.6 motion measured from a clip (motionref.py),
 				-- v7.7 visual regression against the owner-approved goldens (diff.py), v7.16 an identity's style-guide
@@ -4625,6 +4628,10 @@ function Content.register(Cli: any, Steps: any)
 					uifx = "kit/ui/uifx.py",
 					emblem = "kit/ui/emblem.py",
 					portrait = "kit/ui/portrait.py",
+					-- v10 Wave 2 & Wave 3 Audio Foley, Live Artboard & Budgets
+					sound = "kit/ui/sound.py",
+					artboard = "kit/ui/artboard.py",
+					budget = "kit/ui/budget.py",
 				})[sub]
 				local args = { tool }
 				if sub == "align" and rawArgs[2] ~= "check" then
