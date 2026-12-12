@@ -17,6 +17,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 SIDECARS = (
     ("comp.json", "comp"),
     ("uifx.json", "uifx"),
+    ("archetype.json", "archetype_art"),
     ("emblem.json", "emblem"),
     ("portrait.json", "portrait"),
     ("pattern.json", "pattern"),
@@ -50,17 +51,104 @@ def _provenance(art_dir):
     return vault.provenance(art_dir)
 
 
+def _emblem_route(sidecar_path, label):
+    """Classify an emblem sidecar by its engine: 'svg' -> emblem_svg (caution), else emblem (golden)."""
+    try:
+        with open(sidecar_path, encoding="utf-8") as fh:
+            meta = json.load(fh)
+    except Exception:  # noqa: BLE001
+        meta = {}
+    eng = meta.get("engine") if isinstance(meta, dict) else None
+    if isinstance(eng, str) and eng.strip().lower() == "svg":
+        return "emblem_svg", f"{label} (--engine svg)"
+    if isinstance(eng, str) and eng.strip():
+        return "emblem", f"{label} (--engine {eng.strip()})"
+    return "emblem", label
+
+
+def _normalize_piece_token(val):
+    """Extract bare piece stem from a piece name, art:<id>/<piece>, or file path."""
+    if not isinstance(val, str):
+        return None
+    s = val.strip().replace("\\", "/")
+    if not s:
+        return None
+    if s.startswith("art:") and "/" in s:
+        s = s.split("/", 1)[1]
+    elif "/" in s:
+        s = os.path.basename(s)
+    if s.lower().endswith(".png"):
+        s = s[:-4]
+    return s or None
+
+
+def _archetype_sibling_sidecar(d, piece):
+    """Return '<name>.archetype.json' if `piece` is listed in any sibling *.archetype.json 'pieces' / 'slots'."""
+    if not os.path.isdir(d):
+        return None
+    for fn in sorted(os.listdir(d)):
+        if not fn.endswith(".archetype.json"):
+            continue
+        p = os.path.join(d, fn)
+        try:
+            with open(p, encoding="utf-8") as fh:
+                meta = json.load(fh)
+        except Exception:  # noqa: BLE001
+            continue
+        if not isinstance(meta, dict):
+            continue
+        candidates = set()
+        pieces_val = meta.get("pieces")
+        if isinstance(pieces_val, list):
+            for item in pieces_val:
+                if isinstance(item, str):
+                    tok = _normalize_piece_token(item)
+                    if tok:
+                        candidates.add(tok)
+                elif isinstance(item, dict):
+                    for k in ("piece", "name", "file", "path", "art"):
+                        tok = _normalize_piece_token(item.get(k))
+                        if tok:
+                            candidates.add(tok)
+        elif isinstance(pieces_val, dict):
+            for k, v in pieces_val.items():
+                tok_v = _normalize_piece_token(v)
+                if tok_v:
+                    candidates.add(tok_v)
+                tok_k = _normalize_piece_token(k)
+                if tok_k and not tok_v:
+                    candidates.add(tok_k)
+        slots_val = meta.get("slots")
+        if isinstance(slots_val, dict):
+            for v in slots_val.values():
+                if isinstance(v, str):
+                    tok = _normalize_piece_token(v)
+                    if tok:
+                        candidates.add(tok)
+                elif isinstance(v, dict):
+                    for sv in v.values():
+                        tok = _normalize_piece_token(sv)
+                        if tok:
+                            candidates.add(tok)
+        if piece in candidates:
+            return fn
+    return None
+
+
 def route_of(ident, piece, art_root, prov=None):
     """(route, why) for art:<ident>/<piece>"""
     d = os.path.join(art_root, ident)
     for ext, route in SIDECARS:
-        if os.path.isfile(os.path.join(d, f"{piece}.{ext}")):
+        sidecar = os.path.join(d, f"{piece}.{ext}")
+        if os.path.isfile(sidecar):
             if route == "ink":
                 try:
-                    mode = json.load(open(os.path.join(d, f"{piece}.{ext}"), encoding="utf-8")).get("mode")
+                    mode = json.load(open(sidecar, encoding="utf-8")).get("mode")
                 except Exception:  # noqa: BLE001
                     mode = None
                 return "ink", f"{piece}.{ext}" + (f" (--mode {mode})" if mode else "")
+            if route == "emblem":
+                return _emblem_route(sidecar, f"{piece}.{ext}")
             return route, f"{piece}.{ext}"
     m = re.match(r"^(.+)_(base|glass|shadow|emissive)$", piece)
     if m and os.path.isfile(os.path.join(d, f"{m.group(1)}.render.json")):
@@ -76,7 +164,10 @@ def route_of(ident, piece, art_root, prov=None):
         return "uifx", f"{m.group(1)}.uifx.json"
     m = re.match(r"^(.+)_(bronze|silver|gold|platinum|crimson|mythic|tiers)$", piece)
     if m and os.path.isfile(os.path.join(d, f"{m.group(1)}.emblem.json")):
-        return "emblem", f"{m.group(1)}.emblem.json ({m.group(2)})"
+        return _emblem_route(os.path.join(d, f"{m.group(1)}.emblem.json"), f"{m.group(1)}.emblem.json ({m.group(2)})")
+    arch_sidecar = _archetype_sibling_sidecar(d, piece)
+    if arch_sidecar:
+        return "archetype_art", f"{arch_sidecar} (piece {piece})"
     m = re.match(r"^(.+)_([A-Za-z0-9]|u\d+)$", piece)
     if m and os.path.isfile(os.path.join(d, f"{m.group(1)}.glyphs.json")):
         return "digits", f"{m.group(1)}.glyphs.json"
@@ -114,6 +205,39 @@ def route_of(ident, piece, art_root, prov=None):
     return "unknown", "no sidecar, no PROVENANCE.md row"
 
 
+ART_SLOT_KEYS = (
+    "image",
+    "art",
+    "plate",
+    "ringArt",
+    "wedgeArt",
+    "hubArt",
+    "nodeArt",
+    "frameArt",
+    "housingArt",
+    "glassArt",
+    "trackArt",
+    "knobArt",
+    "pedestalArt",
+    "layers",
+)
+
+
+def _extract_art_refs(val):
+    """Yield (ident, piece) pairs from a string, dict, or list of art:<ident>/<piece> references."""
+    if isinstance(val, str):
+        if val.startswith("art:") and "/" in val:
+            idn, piece = val[4:].split("/", 1)
+            if idn and piece:
+                yield idn, piece
+    elif isinstance(val, dict):
+        for v in val.values():
+            yield from _extract_art_refs(v)
+    elif isinstance(val, list):
+        for item in val:
+            yield from _extract_art_refs(item)
+
+
 def pieces_of(spec):
     """every art:<identity>/<piece> a spec shows, and every lettered word (art:<identity>/w_<slug>), with node paths"""
     ident = spec.get("identity")
@@ -123,11 +247,11 @@ def pieces_of(spec):
         if not isinstance(n, dict):
             return
         p = f"{path}.{n.get('name', '?')}" if path else str(n.get("name", "?"))
-        for k in ("image", "art", "plate"):
+        for k in ART_SLOT_KEYS:
             v = n.get(k)
-            if isinstance(v, str) and v.startswith("art:") and "/" in v:
-                idn, piece = v[4:].split("/", 1)
-                out.append((p, idn, piece))
+            if v is not None:
+                for idn, piece in _extract_art_refs(v):
+                    out.append((p, idn, piece))
         if n.get("lettering") not in (None, False) and isinstance(n.get("text"), str) and ident:
             nm = n["lettering"].get("name") if isinstance(n["lettering"], dict) else None
             out.append((p, ident, nm or ("w_" + (re.sub(r"[^a-z0-9]+", "_", n["text"].lower()).strip("_")[:40] or "word"))))

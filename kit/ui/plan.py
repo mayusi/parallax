@@ -34,12 +34,17 @@ import routes as R  # noqa: E402
 BARS = {"prop": 55, "hero": 75, "aaa": 88}
 MAX_CMDS = 5
 STAGES = ("refs", "identity", "pieces", "assemble", "look", "judge", "promote")
-V9_SIDECARS = (("svg.json", "svg"), ("paint.json", "paint"), ("typecraft.json", "typecraft"))
+V9_SIDECARS = (
+    ("svg.json", "svg"),
+    ("paint.json", "paint"),
+    ("typecraft.json", "typecraft"),
+    ("archetype.json", "archetype_art"),
+)
 GOLDEN = {k for k, v in R.table().items() if v.get("status") == "golden"}
 
 
 def screen_routes_v9(spec, art_root):
-    """Recognize v9 golden sidecars (.svg.json, .paint.json, .typecraft.json) alongside existing routes."""
+    """Recognize v9/v11 golden sidecars (.svg.json, .paint.json, .typecraft.json, .archetype.json) alongside existing routes."""
     rows = R.screen_routes(spec, art_root)
     out = []
     for node_path, piece_ref, route, why in rows:
@@ -224,12 +229,22 @@ def plan(name, specs, models, ui, starter, verify, refs_root="assets/ui/refs"):
         typed_ok = typed_evidence_ok(ident)
         hroute = hrow[2] if hrow else None
         standing = route_table.get(hroute, {}).get("status")
-        # the hero piece is made on a golden / ok route — drawn, concept and plate pieces are "never the hero"
-        hero_ok = bool(hrow) and (standing in ("golden", "ok") or (hroute == "typed" and typed_ok))
-        checks.append(("hero piece", hero_ok, f"the hero piece {heropath or '(none named)'} is on route {hroute or '?'}" + (" (the identity's typed_hero_evidence)" if hroute == "typed" and typed_ok else ""),
-                       f"make {heropath or 'the hero piece'} on a golden route: \"lettering\" / typecraft / svg / paint / kit ui render {ident_name}/<piece> / kit ui trace / kit ui ink — or a \"number\" node; never a typed glyph, a raw PIL script drawing or a plate"))
-        checks.append(("medium", bool(golden), f"{len(golden)} piece(s) on a golden route (trace / letter / ink / render / smear / svg / paint / typecraft)" + ("" if golden else " — every piece is typed, drawn or plates: the AI-slop medium"),
-                       f"change the MEDIUM before any polish: letter/typecraft the display words, author vector/painted hero pieces (svg / paint), render hardware (kit ui render {ident_name}/<piece>), or trace from a still"))
+        hero_banned = bool(route_table.get(hroute, {}).get("hero_banned"))
+        # the hero piece is made on a golden / ok route — drawn, emblem_svg, concept and plate pieces are "never the hero"
+        hero_ok = bool(hrow) and (not hero_banned) and (standing in ("golden", "ok") or (hroute == "typed" and typed_ok))
+        if hroute == "emblem_svg":
+            hero_detail = f"the hero piece {heropath or '(none named)'} is on route emblem_svg (caution / hero_banned: hardcoded SVG emblems look like Flash clip art)"
+            hero_cmd = f"lune run kit ui emblem {hrow[1]} --engine hybrid"
+        else:
+            hero_detail = f"the hero piece {heropath or '(none named)'} is on route {hroute or '?'}" + (" (the identity's typed_hero_evidence)" if hroute == "typed" and typed_ok else "")
+            hero_cmd = f"make {heropath or 'the hero piece'} on a golden route: \"lettering\" / typecraft / svg / paint / archetype_art / emblem (--engine hybrid|cycles) / kit ui render {ident_name}/<piece> / kit ui trace / kit ui ink — or a \"number\" node; never a typed glyph, a raw PIL script drawing, an emblem_svg or a plate"
+        checks.append(("hero piece", hero_ok, hero_detail, hero_cmd))
+        checks.append(("medium", bool(golden), f"{len(golden)} piece(s) on a golden route (trace / letter / ink / render / smear / svg / paint / typecraft / emblem / archetype_art)" + ("" if golden else " — every piece is typed, drawn, emblem_svg or plates: the AI-slop medium"),
+                       f"change the MEDIUM before any polish: letter/typecraft the display words, author vector/painted/archetype hero pieces (svg / paint / archetype_art / emblem --engine hybrid), render hardware (kit ui render {ident_name}/<piece>), or trace from a still"))
+        svg_emblems = [r[1] for r in pictures if r[2] == "emblem_svg"]
+        if svg_emblems:
+            checks.append(("no svg emblems", False, f"{len(svg_emblems)} hardcoded SVG emblem(s) on hero screen ({', '.join(svg_emblems[:3])}) — demoted to caution",
+                           f"lune run kit ui emblem {svg_emblems[0]} --engine hybrid"))
         prompted = [r[1] for r in pictures if r[2] == "concept" and re.search(r"(crest|silhouette|logo|character|witch|portrait|hero)", r[1], re.I)]
         checks.append(("no stand-ins", not prompted, f"{len(prompted)} prompt-made character / logo piece(s)" + (f": {', '.join(prompted[:3])}" if prompted else ""),
                        f"replace {prompted[0] if prompted else '<piece>'} with the REAL picture: lune run kit ui ink {ident_name}/<piece> --from <picture> --mode cel"))
@@ -273,17 +288,52 @@ def plan(name, specs, models, ui, starter, verify, refs_root="assets/ui/refs"):
     coh_path = os.path.join(ui, f"{name}.coherence.json")
     coh = load(coh_path)
     if coh:
-        coh_ok = coh.get("status") == "pass"
         n_pil = len(coh.get("pil_flags") or [])
         spread = (coh.get("lighting") or {}).get("max_spread_deg", 0.0)
-        coh_detail = (
-            f"coherence pass ({coh.get('pieces_checked', 0)} piece(s), anti-PIL ok, light spread {spread} deg)"
-            if coh_ok else
-            f"coherence FAIL ({n_pil} anti-PIL flag(s), light spread {spread} deg)"
-        )
+        comp = coh.get("composition") or {}
+        bs = comp.get("box_slop") or {}
+        ba = comp.get("bare_archetype") or {}
+        fd = comp.get("focal_dominance") or {}
+        br = comp.get("breathing_space") or {}
+        tf = comp.get("target_fidelity") or coh.get("target_fidelity") or {}
+        box_fail = bs.get("passed") is False
+        bare_fail = ba.get("passed") is False
+        focal_fail = fd.get("passed") is False
+        breath_fail = br.get("passed") is False
+        coh_ok = (coh.get("status") == "pass") and not (box_fail or bare_fail or focal_fail or breath_fail)
+        if coh_ok:
+            tf_str = f", target fidelity {tf['score']:.2f}" if tf.get("available") and isinstance(tf.get("score"), (int, float)) else ""
+            coh_detail = f"coherence pass ({coh.get('pieces_checked', 0)} piece(s), anti-PIL ok, light spread {spread} deg{tf_str})"
+        else:
+            fail_bits = []
+            if n_pil:
+                fail_bits.append(f"{n_pil} anti-PIL flag(s)")
+            if not (coh.get("lighting") or {}).get("coherent", True):
+                fail_bits.append(f"light spread {spread} deg")
+            if box_fail:
+                fail_bits.append(f"box_slop ({bs.get('bordered_count', 0)} bordered box(es), depth {bs.get('max_nesting_depth', 0)})")
+            if bare_fail:
+                viols = ba.get("violations") or []
+                fail_bits.append(f"bare_archetype ({len(viols)} bare archetype(s))")
+            if focal_fail:
+                fail_bits.append(f"focal_dominance ({fd.get('ratio')}x < {fd.get('min_ratio', 1.35)}x)")
+            if breath_fail:
+                fail_bits.append(f"breathing_space ({br.get('breathing_space')} < {br.get('min_required', 0.22)})")
+            if not fail_bits:
+                fail_bits.append(f"{n_pil} anti-PIL flag(s), light spread {spread} deg")
+            coh_detail = "coherence FAIL (" + "; ".join(fail_bits) + ")"
         checks.append(("coherence", coh_ok, coh_detail, f"python kit/ui/coherence.py {name}"))
+        if box_fail:
+            bs_reasons = "; ".join(bs.get("reasons") or []) or f"{bs.get('bordered_count', 0)} bordered containers, depth {bs.get('max_nesting_depth', 0)}"
+            checks.append(("box_slop", False, f"boxed dashboard detected: {bs_reasons}",
+                           f"redesign {specs}/{name}.json into a borderless hero stage (<= 3 bordered containers, nesting depth <= 2), then python kit/ui/coherence.py {name}"))
+        if bare_fail:
+            viols = ba.get("violations") or []
+            nodes = ", ".join(f"{v.get('node')} ({v.get('type')})" for v in viols[:3])
+            fix_cmd = viols[0].get("fix") if viols and viols[0].get("fix") else f"lune run kit ui archetype-art {ident_name or '<identity>'} --archetype radial"
+            checks.append(("bare_archetype", False, f"{len(viols)} bare archetype(s) on hero screen: {nodes}", fix_cmd))
     elif hero:
-        checks.append(("coherence", False, "no coherence check yet (anti-PIL + lighting + reference style diffmap)",
+        checks.append(("coherence", False, "no coherence check yet (anti-PIL + lighting + composition craft + reference style diffmap)",
                        f"python kit/ui/coherence.py {name}"))
     stage("assemble", checks)
 
