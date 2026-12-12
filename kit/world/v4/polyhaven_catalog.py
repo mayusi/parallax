@@ -228,6 +228,8 @@ CURATED_PACKS: dict[str, dict[str, list[str]]] = {
             # Classical sculpture, gallery art & Palazzo heirlooms
             "marble_bust_01",
             "gothic_statue",
+            "horse_statue_01",
+            "lion_head",
             "fancy_picture_frame_01",
             "fancy_picture_frame_02",
             "hanging_picture_frame_01",
@@ -286,6 +288,9 @@ CURATED_PACKS: dict[str, dict[str, list[str]]] = {
         "textures": [
             "dark_rock",
             "dark_rock_02",
+            "rock_face_03",
+            "cliff_side",
+            "rock_boulder_dry",
             "volcanic_rock_tiles",
             "rock_boulder_cracked",
             "slate_floor_02",

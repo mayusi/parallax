@@ -9,19 +9,21 @@ import sys
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..", ".."))
 V4_DIR = os.path.join(ROOT, "kit", "world", "v4")
-PROP3D_DIR = os.path.join(ROOT, "kit", "world", "prop3d")
-for _p in (V4_DIR, PROP3D_DIR):
-    if _p not in sys.path:
-        sys.path.insert(0, _p)
+if V4_DIR not in sys.path:
+    sys.path.insert(0, V4_DIR)
 
+import asset_forge  # noqa: E402
 import cli as v4_cli  # noqa: E402
 import env_materials  # noqa: E402
-import paths as P  # noqa: E402
 import placement_audit as PA  # noqa: E402
 import polyhaven_catalog as PH  # noqa: E402
 import roblox_export_v4  # noqa: E402
 import terrain_sculpt as TS  # noqa: E402
 import visual_critic  # noqa: E402
+
+
+def _find_blender() -> str | None:
+    return v4_cli._find_blender()
 
 
 def test_polyhaven_catalog_structure_and_offline_cache():
@@ -56,7 +58,7 @@ def test_visual_critic_heuristic_metrics(tmp_path):
 
 
 def test_headless_blender_v4_molded_building_foliage_and_shaders(tmp_path):
-    blender = P.find_blender()
+    blender = _find_blender()
     assert blender, "Blender executable required for World v4 headless integration test"
     gfx_dir = str(tmp_path / "gfx")
     env_materials.generate_graphic_textures(gfx_dir)
@@ -170,7 +172,7 @@ def test_placement_audit_pure_python_helpers():
 
 
 def test_headless_blender_placement_audit_snap_and_verify(tmp_path):
-    blender = P.find_blender()
+    blender = _find_blender()
     assert blender, "Blender executable required for placement_audit headless test"
 
     before_json = tmp_path / "contact_audit_before.json"
@@ -486,11 +488,13 @@ def test_visual_critic_contact_gate_rubric_concept_and_siglip2(tmp_path, monkeyp
     assert "sunlit coastal travertine cafe pavilion" in concept_res["prompt"]
 
     # SigLIP2 helper returns None cleanly when local cache is absent (never blocks offline runs)
-    monkeypatch.setattr(P, "cache_root", lambda: str(tmp_path / "empty_cache"))
+    monkeypatch.setattr(visual_critic, "cache_root", lambda: str(tmp_path / "empty_cache"))
     assert visual_critic.score_siglip2_alignment(sample_png, "coastal pavilion") is None
 
 
 def test_roblox_export_tri_budget_lighting_collision_and_cli_parsing():
+    import pytest
+
     # Hard <= 20,000-tri Roblox MeshPart budget enforcement
     assert roblox_export_v4.resolve_tri_budget() == (20000, 18500)
     eff_max, eff_target = roblox_export_v4.resolve_tri_budget(max_tris=57397)
@@ -501,6 +505,7 @@ def test_roblox_export_tri_budget_lighting_collision_and_cli_parsing():
     # Multi-biome Roblox Lighting moods
     assert roblox_export_v4.resolve_lighting_mood({"ground_mode": "coastal_waterfront"}) == "coastal_sun"
     assert roblox_export_v4.resolve_lighting_mood({"ground_mode": "twilight_alley"}) == "twilight_neon"
+    assert roblox_export_v4.resolve_lighting_mood({"ground_mode": "dark_exoplanet"}) == "exoplanet_dark"
     assert roblox_export_v4.resolve_lighting_mood({"atmosphere": {"hdri": "belfast_sunset_puresky"}}) == "golden_hour"
     bp_l, man_l = roblox_export_v4.build_roblox_lighting({"ground_mode": "twilight_alley"}, sky_name="kurogane_v4_sky")
     assert bp_l["sky"] == "kurogane_v4_sky" and man_l["LightingMood"] == "twilight_neon"
@@ -512,15 +517,25 @@ def test_roblox_export_tri_budget_lighting_collision_and_cli_parsing():
     assert roblox_export_v4.classify_collision_class("Palm_Canopy", "Botanical_Foliage") == (False, "decorative")
     assert roblox_export_v4.classify_collision_class("Cafe_Table_1", "Hero_Props_And_Clutter") == (False, "decorative")
 
-    # CLI parser coverage for concept, forge, build flags, and critique --contact-audit
+    # CLI parser coverage: allowed forge sources (polyhaven/cad/local) vs banned AI-3D sources (trellis2/hunyuan3d21)
     parser = v4_cli.build_parser()
     a_concept = parser.parse_args(
         ["concept", "azure_sail", "--prompt", "waterfront pavilion", "--style", "stylized_aaa", "--dry-run"]
     )
     assert a_concept.cmd == "concept" and a_concept.name == "azure_sail" and a_concept.dry_run is True
 
-    a_forge = parser.parse_args(["forge", "Lantern_01", "--source", "polyhaven", "--res", "1k"])
-    assert a_forge.cmd == "forge" and a_forge.spec_or_id == "Lantern_01" and a_forge.source == "polyhaven"
+    a_forge_ph = parser.parse_args(["forge", "Lantern_01", "--source", "polyhaven", "--res", "1k"])
+    assert a_forge_ph.cmd == "forge" and a_forge_ph.spec_or_id == "Lantern_01" and a_forge_ph.source == "polyhaven"
+
+    a_forge_cad = parser.parse_args(["forge", "exo_rover_6x6", "--source", "cad"])
+    assert a_forge_cad.cmd == "forge" and a_forge_cad.source == "cad"
+
+    a_forge_loc = parser.parse_args(["forge", "custom_mesh", "--source", "local", "--path", "models/chair.glb"])
+    assert a_forge_loc.cmd == "forge" and a_forge_loc.source == "local"
+
+    for banned_src in ("trellis2", "hunyuan3d21"):
+        with pytest.raises(SystemExit):
+            parser.parse_args(["forge", "bad_asset", "--source", banned_src])
 
     a_build = parser.parse_args(
         ["build", "scene_v4.json", "--style", "photoreal_roblox", "--no-audit-cams", "--force-graphics", "--cams", "01_hero"]
@@ -531,6 +546,26 @@ def test_roblox_export_tri_budget_lighting_collision_and_cli_parsing():
         ["critique", "01.png", "--no-vlm", "--contact-audit", "contact_audit.json", "--concept", "concept.png"]
     )
     assert a_crit.cmd == "critique" and a_crit.contact_audit == "contact_audit.json" and a_crit.concept == "concept.png"
+
+
+def test_generative_3d_ai_hard_banned():
+    import pytest
+
+    for banned in ("trellis2", "hunyuan3d21", "partcrafter", "gpu", "ai3d"):
+        with pytest.raises(ValueError):
+            asset_forge.resolve_asset({"id": "banned_prop", "source": banned, "prompt": "sci-fi rover"})
+
+    for bad_path in (
+        "build/worldprops/make/exo_rover_6x6/exo_rover_6x6.glb",
+        r"C:\repo\build\worldprops\make\venetian_winged_lion\venetian_winged_lion.glb",
+        "assets/foo.trellis.glb",
+        "assets/bar.hunyuan.glb",
+    ):
+        assert asset_forge.is_disallowed_ai3d_path(bad_path) is True
+        with pytest.raises(ValueError):
+            asset_forge.resolve_asset({"id": "stale_ai", "source": "local", "path": bad_path})
+
+    assert not hasattr(asset_forge, "forge_tier2_gpu")
 
 
 def test_placement_audit_venetian_classification_and_water_mount(tmp_path):
@@ -595,7 +630,7 @@ def test_placement_audit_venetian_classification_and_water_mount(tmp_path):
 
     # Real headless Blender check: mount="water" gondola passes with 0 errors even over empty canal,
     # while a floating piazza prop is still strictly caught!
-    blender = P.find_blender()
+    blender = _find_blender()
     assert blender
     script = tmp_path / "run_venetian_water_mount.py"
     script.write_text(
@@ -689,7 +724,7 @@ def test_hull_containment_and_hero_craft_helpers(tmp_path):
     assert sculpted["boxy_primitive_warning"] is False and sculpted["has_smooth_shading"] is True
 
     # Headless Blender synthetic test: curved tapered hull catches poking flat foredeck & passes conforming deck
-    blender = P.find_blender()
+    blender = _find_blender()
     assert blender
     script = tmp_path / "run_hull_containment_synthetic.py"
     script.write_text(
@@ -779,7 +814,7 @@ print("HULL_AND_CRAFT_SYNTHETIC_OK")
 
 
 def test_venetian_gondola_hull_containment_and_craft(tmp_path):
-    blender = P.find_blender()
+    blender = _find_blender()
     assert blender, "Blender executable required for Venetian gondola craft regression test"
 
     script = tmp_path / "run_venetian_gondola_craft.py"
@@ -945,7 +980,7 @@ def test_dark_exoplanet_classify_interior_density_and_terrain_grounding(tmp_path
     assert res_ok["passed"] is True and res_ok["error_count"] == 0
 
     # 3) Headless Blender terrain grounding + full audit_scene_contacts integration
-    blender = P.find_blender()
+    blender = _find_blender()
     assert blender
     audit_out = tmp_path / "contact_audit_exo.json"
     script = tmp_path / "run_terrain_grounding_test.py"
@@ -1112,7 +1147,7 @@ def test_dark_exoplanet_materials_graphics_and_critic_blocking(tmp_path):
 
 
 def test_exoplanet_biodome_and_catwalk_bridge_craft(tmp_path):
-    blender = P.find_blender()
+    blender = _find_blender()
     assert blender, "Blender executable required for exoplanet craft test"
 
     script = tmp_path / "run_exo_arch_craft.py"
@@ -1189,6 +1224,79 @@ print(f"EXO_ARCH_CRAFT_OK meshes={{len(all_meshes)}} smooth_checked={{checked_sm
     )
     assert proc.returncode == 0, f"Exoplanet arch craft test failed:\n{proc.stderr}\n{proc.stdout[-800:]}"
     assert "EXO_ARCH_CRAFT_OK" in proc.stdout
+
+
+def test_cad_hero_props_craft_and_budget(tmp_path):
+    # Verify Tier-2 CAD resolution in asset_forge
+    for kind in ("exo_rover_6x6", "crystalline_containment_core", "sci_fi_console", "cryo_rack"):
+        res = asset_forge.resolve_asset({"id": kind, "source": "cad"})
+        assert res["tier"] == "tier2_blender_cad" and res["builder"] == kind
+
+    # Verify placement_audit classifies CAD hero props cleanly
+    class _FakeMesh:
+        def __init__(self, name: str):
+            self.name = name
+            self.type = "MESH"
+
+        def get(self, _k: str, default=None):
+            return default
+
+    cad_supports, _ = PA.classify_scene_objects(
+        [_FakeMesh("Rover_Chassis"), _FakeMesh("Containment_Base"), _FakeMesh("Console_Body"), _FakeMesh("CryoRack_Frame")]
+    )
+    assert {o.name for o in cad_supports} == {"Rover_Chassis", "Containment_Base", "Console_Body", "CryoRack_Frame"}
+
+    # Headless Blender 5.2.2 check on build_cad_exo_rover & build_cad_crystalline_containment
+    blender = _find_blender()
+    assert blender, "Blender executable required for CAD hero props craft test"
+
+    script = tmp_path / "run_cad_hero_props.py"
+    script.write_text(
+        f"""
+import sys, bpy
+
+sys.path.insert(0, {V4_DIR!r})
+import hero_props
+import placement_audit as PA
+
+bpy.ops.wm.read_factory_settings(use_empty=True)
+col = bpy.context.scene.collection
+
+rover_loc = (4.0, -2.5, 0.80)
+rover_objs = hero_props.build_cad_exo_rover("Rover_Hero", rover_loc, 18.0, {{}}, col, scale=1.0)
+core_loc = (-3.0, 5.0, 2.40)
+core_objs = hero_props.build_cad_crystalline_containment("Containment_Hero", core_loc, -25.0, {{}}, col, scale=1.0)
+bpy.context.view_layer.update()
+
+for label, objs, expected_z in (("exo_rover_6x6", rover_objs, rover_loc[2]), ("crystalline_containment_core", core_objs, core_loc[2])):
+    meshes = [o for o in objs if o.type == "MESH"]
+    assert meshes, f"{{label}} produced no meshes"
+    total_tris = 0
+    min_z = min(PA.get_world_aabb(o, update_scene=False)[0][2] for o in meshes)
+    assert abs(min_z - expected_z) <= 0.01, f"{{label}} bottom not flush: min_z={{min_z:.5f}} vs expected={{expected_z:.5f}}"
+    for o in meshes:
+        tel = PA.audit_hero_mesh_craft(o, min_smooth_verts=40)
+        total_tris += tel["tris"]
+        assert tel["has_smooth_shading"] is True, f"{{label}}/{{o.name}} missing smooth shading: {{tel}}"
+        assert tel["boxy_primitive_warning"] is False, f"{{label}}/{{o.name}} boxy warning: {{tel}}"
+    assert total_tris <= 18500, f"{{label}} exceeded 18,500 tris: {{total_tris}}"
+    print(f"CAD_HERO_OK {{label}} meshes={{len(meshes)}} tris={{total_tris}} min_z={{min_z:.5f}}")
+""",
+        encoding="utf-8",
+    )
+    proc = subprocess.run(
+        [blender, "-b", "--factory-startup", "--python-exit-code", "2", "-P", str(script)],
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        errors="replace",
+        timeout=90,
+        check=False,
+    )
+    assert proc.returncode == 0, f"CAD hero props test failed:\n{proc.stderr}\n{proc.stdout[-800:]}"
+    assert "CAD_HERO_OK exo_rover_6x6" in proc.stdout
+    assert "CAD_HERO_OK crystalline_containment_core" in proc.stdout
+
 
 
 

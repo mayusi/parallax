@@ -599,20 +599,23 @@ V4_TEXTURE_ROLES: dict[str, dict[str, Any]] = {
     },
     # ---- Dark Exoplanet Colony Roles ("Erebus-9: Obsidian Rift Colony") ----
     "obsidian_basalt_terrain": {
-        "ph": "dark_rock_02",
+        "ph": "rock_face_03",
         "ph_raw": True,
         "fallback": "slate_roof",
-        "tile_studs": 11.0,
-        "tint": (0.42, 0.46, 0.56),
-        "rough_mul": 0.68,
+        "tile_studs": 12.0,
+        "tint": (0.38, 0.42, 0.50),
+        "rough_mul": 0.62,
         "normal_str": 1.35,
-        "disp_scale": 0.055,
+        "disp_scale": 0.065,
         "grime": 0.0,
         "macro_var": 0.30,
         "micro_bump": 0.14,
-        "rough_var": 0.14,
-        "coat_weight": 0.10,
-        "coat_roughness": 0.28,
+        "rough_var": 0.12,
+        "triplanar_box": True,
+        "box_blend": 0.28,
+        "slope_volcanic_ash": True,
+        "coat_weight": 0.20,
+        "coat_roughness": 0.22,
     },
     "magma_fissure_glow": {
         "ph": None,
@@ -627,45 +630,45 @@ V4_TEXTURE_ROLES: dict[str, dict[str, Any]] = {
         "magma_fissure": True,
     },
     "titanium_hull_dark": {
-        "ph": "blue_metal_plate",
-        "ph_raw": True,
-        "fallback": "metal_dark",
-        "tile_studs": 5.5,
-        "tint": (0.34, 0.38, 0.46),
-        "rough_mul": 0.56,
-        "metal": 0.78,
-        "normal_str": 0.55,
-        "disp_scale": 0.006,
-        "grime": 0.10,
-        "macro_var": 0.16,
-        "micro_bump": 0.05,
+        "ph": None,
+        "fallback": "metal_brushed",
+        "tile_studs": 6.5,
+        "tint": (0.32, 0.36, 0.44),
+        "rough_mul": 0.95,
+        "rough_min": 0.34,
+        "rough_max": 0.44,
+        "metal": 0.65,
+        "normal_str": 0.32,
+        "disp_scale": 0.003,
+        "grime": 0.04,
+        "macro_var": 0.12,
+        "micro_bump": 0.03,
     },
     "titanium_trim_light": {
-        "ph": "metal_plate",
-        "ph_raw": True,
+        "ph": None,
         "fallback": "metal_brushed",
-        "tile_studs": 4.5,
-        "tint": (0.56, 0.60, 0.68),
-        "rough_mul": 0.50,
-        "metal": 0.84,
-        "normal_str": 0.42,
-        "disp_scale": 0.004,
-        "grime": 0.06,
-        "macro_var": 0.12,
+        "tile_studs": 5.0,
+        "tint": (0.42, 0.46, 0.54),
+        "rough_mul": 0.38,
+        "metal": 0.88,
+        "normal_str": 0.25,
+        "disp_scale": 0.002,
+        "grime": 0.05,
+        "macro_var": 0.10,
     },
     "grated_steel_catwalk": {
         "ph": "metal_grate_rusty",
         "ph_raw": True,
         "fallback": "metal_dark",
-        "tile_studs": 3.0,
-        "tint": (0.38, 0.42, 0.48),
-        "rough_mul": 0.58,
+        "tile_studs": 2.4,
+        "tint": (0.36, 0.40, 0.46),
+        "rough_mul": 0.56,
         "metal": 0.82,
         "normal_str": 0.85,
         "disp_scale": 0.008,
         "grime": 0.08,
         "macro_var": 0.14,
-        "catwalk_tread_bump": 0.28,
+        "catwalk_tread_bump": 0.30,
     },
     "cantina_warm_oak": {
         "ph": "wood_floor",
@@ -751,6 +754,33 @@ V4_TEXTURE_ROLES: dict[str, dict[str, Any]] = {
         "grime": 0.0,
         "macro_var": 0.0,
         "scifi_emissive": {"color": (1.0, 0.66, 0.28), "strength": 3.0, "scanlines": False},
+    },
+    "rubber_tire_tread": {
+        "ph": None,
+        "scan": "Rubber001",
+        "fallback": "asphalt_dark",
+        "tile_studs": 1.8,
+        "tint": (0.09, 0.095, 0.105),
+        "rough_mul": 0.92,
+        "metal": 0.0,
+        "normal_str": 0.90,
+        "disp_scale": 0.004,
+        "grime": 0.0,
+        "macro_var": 0.10,
+        "micro_bump": 0.14,
+        "specular_ior_level": 0.32,
+    },
+    "alloy_wheel_metal": {
+        "ph": None,
+        "fallback": "metal_brushed",
+        "tile_studs": 2.5,
+        "tint": (0.76, 0.79, 0.84),
+        "rough_mul": 0.32,
+        "metal": 0.94,
+        "normal_str": 0.22,
+        "disp_scale": 0.002,
+        "grime": 0.0,
+        "macro_var": 0.06,
     },
 }
 
@@ -1923,6 +1953,8 @@ def build_v4_material(
     tile_studs = max(0.5, float(cfg.get("tile_studs", 7.0)))
     tint = tuple(float(c) for c in (cfg.get("tint") or (1.0, 1.0, 1.0))[:3])
     rough_mul = float(cfg.get("rough_mul", 1.0))
+    rough_min = cfg.get("rough_min")
+    rough_max = cfg.get("rough_max")
     metal_val = float(cfg.get("metal", 0.0))
     norm_str = float(cfg.get("normal_str", 1.0))
     disp_scale = float(cfg.get("disp_scale", 0.02))
@@ -1975,12 +2007,17 @@ def build_v4_material(
             pass
         return im
 
-    use_box = uv_mode == "box"
+    triplanar_box = bool(cfg.get("triplanar_box", False))
+    box_blend = float(cfg.get("box_blend", 0.28 if triplanar_box else 0.25))
+    slope_volcanic_ash = bool(cfg.get("slope_volcanic_ash", False))
+    use_box = (uv_mode == "box") or triplanar_box
     tc = nt.nodes.new("ShaderNodeTexCoord")
     geo = nt.nodes.new("ShaderNodeNewGeometry")
     mp = nt.nodes.new("ShaderNodeMapping")
     mp.inputs["Scale"].default_value = (1.0 / tile_studs, 1.0 / tile_studs, 1.0 / tile_studs)
-    if use_box:
+    if triplanar_box:
+        nt.links.new(tc.outputs["Object"], mp.inputs["Vector"])
+    elif use_box:
         nt.links.new(geo.outputs["Position"], mp.inputs["Vector"])
     else:
         nt.links.new(tc.outputs["UV"], mp.inputs["Vector"])
@@ -1990,7 +2027,7 @@ def build_v4_material(
         tn.image = _load(path, non_color=non_color)
         if use_box:
             tn.projection = "BOX"
-            tn.projection_blend = 0.25
+            tn.projection_blend = box_blend
         nt.links.new(mp.outputs["Vector"], tn.inputs["Vector"])
         return tn
 
@@ -2383,6 +2420,82 @@ def build_v4_material(
         if "Coat Roughness" in bsdf.inputs:
             bsdf.inputs["Coat Roughness"].default_value = coat_r
 
+    # Volcanic basalt slope blending (steep cliffs -> darker glossy wet-sheen obsidian; flat trails -> dustier volcanic ash!)
+    if slope_volcanic_ash:
+        sep_n = nt.nodes.new("ShaderNodeSeparateXYZ")
+        nt.links.new(geo.outputs["Normal"], sep_n.inputs["Vector"])
+        n_sl = nt.nodes.new("ShaderNodeTexNoise")
+        n_sl.inputs["Scale"].default_value = 0.16
+        n_sl.inputs["Detail"].default_value = 4.0
+        n_sl.inputs["Roughness"].default_value = 0.58
+        nt.links.new(geo.outputs["Position"], n_sl.inputs["Vector"])
+        mr_slj = nt.nodes.new("ShaderNodeMapRange")
+        mr_slj.clamp = True
+        mr_slj.inputs["From Min"].default_value = 0.25
+        mr_slj.inputs["From Max"].default_value = 0.75
+        mr_slj.inputs["To Min"].default_value = -0.10
+        mr_slj.inputs["To Max"].default_value = 0.10
+        nt.links.new(n_sl.outputs["Fac"], mr_slj.inputs["Value"])
+        add_nz = nt.nodes.new("ShaderNodeMath")
+        add_nz.operation = "ADD"
+        nt.links.new(sep_n.outputs["Z"], add_nz.inputs[0])
+        nt.links.new(mr_slj.outputs["Result"], add_nz.inputs[1])
+
+        mr_flat = nt.nodes.new("ShaderNodeMapRange")
+        mr_flat.clamp = True
+        mr_flat.inputs["From Min"].default_value = 0.58
+        mr_flat.inputs["From Max"].default_value = 0.84
+        mr_flat.inputs["To Min"].default_value = 0.0
+        mr_flat.inputs["To Max"].default_value = 1.0
+        nt.links.new(add_nz.outputs["Value"], mr_flat.inputs["Value"])
+        flat_mask = mr_flat.outputs["Result"]
+
+        # Steep cliffs: richer darker fractured obsidian basalt; flat trails: slightly dustier dark charcoal-slate ash
+        mix_cliff = nt.nodes.new("ShaderNodeMix")
+        mix_cliff.data_type = "RGBA"
+        mix_cliff.blend_type = "MULTIPLY"
+        mix_cliff.inputs["Factor"].default_value = 1.0
+        mix_cliff.inputs[7].default_value = (0.64, 0.68, 0.78, 1.0)
+        nt.links.new(col_out, mix_cliff.inputs[6])
+
+        mix_ash = nt.nodes.new("ShaderNodeMix")
+        mix_ash.data_type = "RGBA"
+        mix_ash.inputs["Factor"].default_value = 0.34
+        nt.links.new(col_out, mix_ash.inputs[6])
+        mix_ash.inputs[7].default_value = (0.14, 0.15, 0.18, 1.0)
+
+        mix_scol = nt.nodes.new("ShaderNodeMix")
+        mix_scol.data_type = "RGBA"
+        nt.links.new(flat_mask, mix_scol.inputs["Factor"])
+        nt.links.new(mix_cliff.outputs[2], mix_scol.inputs[6])
+        nt.links.new(mix_ash.outputs[2], mix_scol.inputs[7])
+        col_out = mix_scol.outputs[2]
+
+        # Roughness: steep obsidian cliffs ~0.40 wet mineral sheen vs flat ash trails ~0.68
+        mix_sr = nt.nodes.new("ShaderNodeMix")
+        mix_sr.data_type = "FLOAT"
+        mix_sr.inputs["A"].default_value = 0.40
+        mix_sr.inputs["B"].default_value = 0.68
+        nt.links.new(flat_mask, mix_sr.inputs["Factor"])
+        mix_r_blend = nt.nodes.new("ShaderNodeMix")
+        mix_r_blend.data_type = "FLOAT"
+        mix_r_blend.inputs["Factor"].default_value = 0.65
+        nt.links.new(rough_out, mix_r_blend.inputs["A"])
+        nt.links.new(mix_sr.outputs["Result"], mix_r_blend.inputs["B"])
+        rough_out = mix_r_blend.outputs["Result"]
+
+        if "Coat Weight" in bsdf.inputs and coat_w > 0.001:
+            inv_fl = nt.nodes.new("ShaderNodeMath")
+            inv_fl.operation = "SUBTRACT"
+            inv_fl.use_clamp = True
+            inv_fl.inputs[0].default_value = 1.0
+            nt.links.new(flat_mask, inv_fl.inputs[1])
+            mul_fc = nt.nodes.new("ShaderNodeMath")
+            mul_fc.operation = "MULTIPLY"
+            mul_fc.inputs[1].default_value = coat_w
+            nt.links.new(inv_fl.outputs["Value"], mul_fc.inputs[0])
+            nt.links.new(mul_fc.outputs["Value"], bsdf.inputs["Coat Weight"])
+
     # Subtle coastal quartz-sand micro-sparkle roughness glints
     if sand_sparkle > 0.005:
         n_spkl = nt.nodes.new("ShaderNodeTexNoise")
@@ -2432,6 +2545,17 @@ def build_v4_material(
         nt.links.new(verdigris_mask, mix_vr.inputs["Factor"])
         nt.links.new(rough_out, mix_vr.inputs["A"])
         rough_out = mix_vr.outputs["Result"]
+
+    # Optional explicit satin roughness clamp/floor (keeps brushed aerospace gunmetal readable under dark skies!)
+    if rough_min is not None or rough_max is not None:
+        mr_rc = nt.nodes.new("ShaderNodeMapRange")
+        mr_rc.clamp = True
+        mr_rc.inputs["From Min"].default_value = 0.0
+        mr_rc.inputs["From Max"].default_value = 1.0
+        mr_rc.inputs["To Min"].default_value = float(rough_min if rough_min is not None else 0.0)
+        mr_rc.inputs["To Max"].default_value = float(rough_max if rough_max is not None else 1.0)
+        nt.links.new(rough_out, mr_rc.inputs["Value"])
+        rough_out = mr_rc.outputs["Result"]
 
     nt.links.new(col_out, bsdf.inputs["Base Color"])
     nt.links.new(rough_out, bsdf.inputs["Roughness"])
@@ -2539,14 +2663,14 @@ def build_v4_material(
         cwx.wave_type = "BANDS"
         cwx.bands_direction = "X"
         cwx.wave_profile = "SIN"
-        cwx.inputs["Scale"].default_value = 4.2
+        cwx.inputs["Scale"].default_value = 5.6
         nt.links.new(mp_cw.outputs["Vector"], cwx.inputs["Vector"])
 
         cwy = nt.nodes.new("ShaderNodeTexWave")
         cwy.wave_type = "BANDS"
         cwy.bands_direction = "Y"
         cwy.wave_profile = "SIN"
-        cwy.inputs["Scale"].default_value = 4.2
+        cwy.inputs["Scale"].default_value = 5.6
         nt.links.new(mp_cw.outputs["Vector"], cwy.inputs["Vector"])
 
         cw_mul = nt.nodes.new("ShaderNodeMath")
@@ -3749,9 +3873,10 @@ def build_biolum_crystal_material(
     mat_name: str | None = None,
     style_mode: str = "cinema_blender",
 ):
-    """Build glossy dark translucent alien crystal shader (`kind='cyan'|'amethyst'`) with crisp
-    faceted mirror edges (`Roughness=0.08`, `Coat Weight=0.80`) and Fresnel + base-to-tip modulated
-    inner core glow (`Strength ~1.1-1.5` under AgX, zero pastel-white blowout!)."""
+    """Build dark mirror-faceted translucent refractive gemstone quartz shader (`kind='cyan'|'amethyst'`):
+    deep saturated glass body (`Transmission=0.78`, `IOR=1.62`, `Roughness=0.04`, `Coat Weight=1.0`,
+    `Coat Roughness=0.015`) with a smooth vertical base-to-heart internal glow + delicate hairline
+    internal cleavage glints (zero surface noise blotches, zero pastel washout)."""
     import bpy
 
     k = str(kind or "cyan").strip().lower()
@@ -3764,15 +3889,15 @@ def build_biolum_crystal_material(
     bsdf = next(n for n in nt.nodes if n.type == "BSDF_PRINCIPLED")
 
     if k == "amethyst":
-        base_col = (0.24, 0.035, 0.48, 1.0)
-        edge_col = (0.08, 0.01, 0.20, 1.0)
-        em_col = (0.48, 0.08, 1.0, 1.0)
-        peak_str = 1.25
+        base_col = (0.14, 0.016, 0.30, 1.0)
+        edge_col = (0.04, 0.005, 0.11, 1.0)
+        em_col = (0.46, 0.05, 1.0, 1.0)
+        heart_str = 0.95
     else:
-        base_col = (0.02, 0.34, 0.46, 1.0)
-        edge_col = (0.006, 0.11, 0.20, 1.0)
-        em_col = (0.03, 0.76, 1.0, 1.0)
-        peak_str = 1.38
+        base_col = (0.012, 0.16, 0.26, 1.0)
+        edge_col = (0.004, 0.05, 0.10, 1.0)
+        em_col = (0.015, 0.74, 1.0, 1.0)
+        heart_str = 1.05
 
     geo = nt.nodes.new("ShaderNodeNewGeometry")
     tc = nt.nodes.new("ShaderNodeTexCoord")
@@ -3780,9 +3905,9 @@ def build_biolum_crystal_material(
     nt.links.new(tc.outputs["Generated"], sep_g.inputs["Vector"])
 
     lw = nt.nodes.new("ShaderNodeLayerWeight")
-    lw.inputs["Blend"].default_value = 0.42
+    lw.inputs["Blend"].default_value = 0.44
 
-    # Dark glassy faceted prism exterior, slightly deeper at grazing Fresnel edges
+    # Dark glassy refractive gemstone body (mirror-dark sapphire/amethyst on grazing facets!)
     mix_base = nt.nodes.new("ShaderNodeMix")
     mix_base.data_type = "RGBA"
     nt.links.new(lw.outputs["Facing"], mix_base.inputs["Factor"])
@@ -3790,74 +3915,89 @@ def build_biolum_crystal_material(
     mix_base.inputs[7].default_value = edge_col
 
     nt.links.new(mix_base.outputs[2], bsdf.inputs["Base Color"])
-    bsdf.inputs["Roughness"].default_value = 0.08 if style_mode != "stylized_aaa" else 0.14
+    bsdf.inputs["Roughness"].default_value = 0.04 if style_mode != "stylized_aaa" else 0.08
     if "IOR" in bsdf.inputs:
         bsdf.inputs["IOR"].default_value = 1.62
     if "Specular IOR Level" in bsdf.inputs:
-        bsdf.inputs["Specular IOR Level"].default_value = 0.65
+        bsdf.inputs["Specular IOR Level"].default_value = 0.75
     if "Coat Weight" in bsdf.inputs:
-        bsdf.inputs["Coat Weight"].default_value = 0.80
+        bsdf.inputs["Coat Weight"].default_value = 1.0
     if "Coat Roughness" in bsdf.inputs:
-        bsdf.inputs["Coat Roughness"].default_value = 0.03
-    if "Transmission Weight" in bsdf.inputs and style_mode != "stylized_aaa":
-        bsdf.inputs["Transmission Weight"].default_value = 0.28
+        bsdf.inputs["Coat Roughness"].default_value = 0.015
+    if "Transmission Weight" in bsdf.inputs:
+        bsdf.inputs["Transmission Weight"].default_value = 0.78 if style_mode != "stylized_aaa" else 0.42
 
-    # Inverted Facing mask (1 at facing crystal core -> 0.12 at grazing prism edges so facets stay dark & reflective!)
+    # Smooth vertical base-to-heart luminance (glowing near rock base -> dark translucent glassy tips!)
+    mr_base = nt.nodes.new("ShaderNodeMapRange")
+    mr_base.clamp = True
+    mr_base.inputs["From Min"].default_value = 0.04
+    mr_base.inputs["From Max"].default_value = 0.64
+    mr_base.inputs["To Min"].default_value = 1.0
+    mr_base.inputs["To Max"].default_value = 0.08
+    nt.links.new(sep_g.outputs["Z"], mr_base.inputs["Value"])
+
+    pow_base = nt.nodes.new("ShaderNodeMath")
+    pow_base.operation = "POWER"
+    pow_base.inputs[1].default_value = 1.8
+    nt.links.new(mr_base.outputs["Result"], pow_base.inputs[0])
+
+    # Ultra-delicate hairline crystalline cleavage glints (razor-thin Voronoi edge lines, zero blotches!)
+    v_clv = nt.nodes.new("ShaderNodeTexVoronoi")
+    v_clv.feature = "DISTANCE_TO_EDGE"
+    v_clv.inputs["Scale"].default_value = 1.5
+    nt.links.new(geo.outputs["Position"], v_clv.inputs["Vector"])
+
+    mr_clv = nt.nodes.new("ShaderNodeMapRange")
+    mr_clv.clamp = True
+    mr_clv.inputs["From Min"].default_value = 0.0
+    mr_clv.inputs["From Max"].default_value = 0.016
+    mr_clv.inputs["To Min"].default_value = 0.32
+    mr_clv.inputs["To Max"].default_value = 0.0
+    nt.links.new(v_clv.outputs["Distance"], mr_clv.inputs["Value"])
+
+    add_heart = nt.nodes.new("ShaderNodeMath")
+    add_heart.operation = "ADD"
+    add_heart.use_clamp = True
+    nt.links.new(pow_base.outputs["Value"], add_heart.inputs[0])
+    nt.links.new(mr_clv.outputs["Result"], add_heart.inputs[1])
+
+    # Fresnel core focus so outer beveled prism faces stay dark & mirror-reflective!
     inv_f = nt.nodes.new("ShaderNodeMapRange")
     inv_f.clamp = True
     inv_f.inputs["From Min"].default_value = 0.0
-    inv_f.inputs["From Max"].default_value = 0.85
+    inv_f.inputs["From Max"].default_value = 0.78
     inv_f.inputs["To Min"].default_value = 1.0
     inv_f.inputs["To Max"].default_value = 0.12
     nt.links.new(lw.outputs["Facing"], inv_f.inputs["Value"])
 
-    # Base-to-tip vertical crystal heart gradient (brighter saturated mineral core near base/middle -> darker glossy tips!)
-    mr_z = nt.nodes.new("ShaderNodeMapRange")
-    mr_z.clamp = True
-    mr_z.inputs["From Min"].default_value = 0.12
-    mr_z.inputs["From Max"].default_value = 0.92
-    mr_z.inputs["To Min"].default_value = 1.0
-    mr_z.inputs["To Max"].default_value = 0.32
-    nt.links.new(sep_g.outputs["Z"], mr_z.inputs["Value"])
-
-    # Internal crystalline vein striations
-    n_st = nt.nodes.new("ShaderNodeTexNoise")
-    n_st.inputs["Scale"].default_value = 2.8
-    n_st.inputs["Detail"].default_value = 5.0
-    n_st.inputs["Roughness"].default_value = 0.58
-    nt.links.new(geo.outputs["Position"], n_st.inputs["Vector"])
-
-    mr_st = nt.nodes.new("ShaderNodeMapRange")
-    mr_st.clamp = True
-    mr_st.inputs["From Min"].default_value = 0.22
-    mr_st.inputs["From Max"].default_value = 0.78
-    mr_st.inputs["To Min"].default_value = 0.55
-    mr_st.inputs["To Max"].default_value = 1.10
-    nt.links.new(n_st.outputs["Fac"], mr_st.inputs["Value"])
-
-    mul_fz = nt.nodes.new("ShaderNodeMath")
-    mul_fz.operation = "MULTIPLY"
-    nt.links.new(inv_f.outputs["Result"], mul_fz.inputs[0])
-    nt.links.new(mr_z.outputs["Result"], mul_fz.inputs[1])
-
-    mul_fzs = nt.nodes.new("ShaderNodeMath")
-    mul_fzs.operation = "MULTIPLY"
-    nt.links.new(mul_fz.outputs["Value"], mul_fzs.inputs[0])
-    nt.links.new(mr_st.outputs["Result"], mul_fzs.inputs[1])
+    mul_core = nt.nodes.new("ShaderNodeMath")
+    mul_core.operation = "MULTIPLY"
+    nt.links.new(add_heart.outputs["Value"], mul_core.inputs[0])
+    nt.links.new(inv_f.outputs["Result"], mul_core.inputs[1])
 
     mul_es = nt.nodes.new("ShaderNodeMath")
     mul_es.operation = "MULTIPLY"
-    mul_es.inputs[1].default_value = peak_str
-    nt.links.new(mul_fzs.outputs["Value"], mul_es.inputs[0])
+    mul_es.inputs[1].default_value = heart_str
+    nt.links.new(mul_core.outputs["Value"], mul_es.inputs[0])
 
     if "Emission Color" in bsdf.inputs:
         bsdf.inputs["Emission Color"].default_value = em_col
     if "Emission Strength" in bsdf.inputs:
         nt.links.new(mul_es.outputs["Value"], bsdf.inputs["Emission Strength"])
 
+    # Ultra-subtle horizontal quartz growth striations bump (keeps facet speculars razor-crisp)
+    mp_st = nt.nodes.new("ShaderNodeMapping")
+    mp_st.inputs["Scale"].default_value = (1.2, 1.2, 10.0)
+    nt.links.new(geo.outputs["Position"], mp_st.inputs["Vector"])
+    n_st = nt.nodes.new("ShaderNodeTexNoise")
+    n_st.inputs["Scale"].default_value = 2.0
+    n_st.inputs["Detail"].default_value = 3.0
+    n_st.inputs["Roughness"].default_value = 0.50
+    nt.links.new(mp_st.outputs["Vector"], n_st.inputs["Vector"])
+
     b_cr = nt.nodes.new("ShaderNodeBump")
-    b_cr.inputs["Strength"].default_value = 0.10
-    b_cr.inputs["Distance"].default_value = 0.012
+    b_cr.inputs["Strength"].default_value = 0.035
+    b_cr.inputs["Distance"].default_value = 0.005
     nt.links.new(n_st.outputs["Fac"], b_cr.inputs["Height"])
     nt.links.new(b_cr.outputs["Normal"], bsdf.inputs["Normal"])
     return mat

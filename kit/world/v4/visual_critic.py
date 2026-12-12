@@ -15,21 +15,64 @@ Runs offline on our local RTX 5070 using cached model weights under ~/.cache/rob
 from __future__ import annotations
 
 import argparse
+import glob
 import json
 import os
 from pathlib import Path
 import re
+import shutil
 import subprocess
 import sys
 from typing import Any
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 WORLD_DIR = os.path.dirname(HERE)
-PROP3D_DIR = os.path.join(WORLD_DIR, "prop3d")
 REPO_ROOT = os.path.abspath(os.path.join(WORLD_DIR, "..", ".."))
-if PROP3D_DIR not in sys.path:
-    sys.path.insert(0, PROP3D_DIR)
-import paths as P  # noqa: E402
+
+
+def _cache_root() -> str:
+    return os.environ.get("KIT_CACHE_ROOT") or os.path.join(os.path.expanduser("~"), ".cache", "roblox-kit")
+
+
+cache_root = _cache_root
+
+
+def _find_blender() -> str | None:
+    """Locate the local Blender executable via env vars, PATH, or standard install paths."""
+    for env_key in ("BLENDER_BIN", "BLENDER", "KIT_BLENDER"):
+        cand = (os.environ.get(env_key) or "").strip()
+        if cand and os.path.isfile(cand):
+            return os.path.abspath(cand)
+    which_b = shutil.which("blender")
+    if which_b:
+        return os.path.abspath(which_b)
+    for pattern in (
+        r"C:\Program Files\Blender Foundation\Blender *\blender.exe",
+        r"C:\Program Files (x86)\Blender Foundation\Blender *\blender.exe",
+        "/Applications/Blender.app/Contents/MacOS/Blender",
+    ):
+        matches = sorted(glob.glob(pattern), reverse=True)
+        for m in matches:
+            if os.path.isfile(m):
+                return os.path.abspath(m)
+    return None
+
+
+def _resolve_env_python(env_name: str, env_override_var: str | None = None) -> str | None:
+    """Locate a local Python executable under ~/.cache/roblox-kit/envs/<env_name>."""
+    if env_override_var:
+        override = os.environ.get(env_override_var)
+        if override and os.path.isfile(override):
+            return os.path.abspath(override)
+    env_dir = os.path.join(cache_root(), "envs", env_name)
+    for cand in (
+        os.path.join(env_dir, "Scripts", "python.exe"),
+        os.path.join(env_dir, "bin", "python"),
+        os.path.join(env_dir, "python.exe"),
+    ):
+        if os.path.isfile(cand):
+            return os.path.abspath(cand)
+    return None
 
 
 BLOCKING_CONTACT_DEFECTS = frozenset({
@@ -77,31 +120,33 @@ Return ONLY valid JSON with these exact top-level keys (keep `"overall"` at top 
 
 
 FORENSIC_CLOSEUP_PROMPT = """You are a brutally strict AAA Film & Game-Prop Technical Art Director / Forensic QA Inspector (Naughty Dog / Rockstar / Unreal Engine 5 hero-prop inspection standard) examining a MACRO CLOSE-UP audit render.
-This shot exists to catch close-up geometric, contact, and mesh-craftsmanship defects that ruin photorealism up close. Be skeptical and honest: typical good game renders score 7.0-8.8; reserve 9.5-10.0 ONLY for flawless film-VFX craft indistinguishable from a real photograph.
+This shot exists to catch close-up geometric, contact, and mesh-craftsmanship defects that ruin photorealism up close. Be skeptical, domain-aware, and honest: typical good game renders score 7.2-8.8; reserve 9.5-10.0 ONLY for flawless film-VFX craft indistinguishable from a real photograph.
 
 STRICT FRAME-SCOPING RULE (MANDATORY):
 - Inspect ONLY the objects, surfaces, and joints visibly shown inside THIS close-up frame.
 - Do NOT mention or penalize out-of-frame items (e.g. do not mention trees on an indoor shelf close-up, or shelves on a canal/sidewalk close-up).
 - Only report defects you directly observe on specific visible objects in THIS image.
 
-MANDATORY AAA CLOSE-UP DEFECT CAP (`overall <= 6.5`):
-You MUST deduct heavy points (`overall <= 6.5`) and report concrete `defects`, `micro_defects`, and `fix_tickets` whenever ANY visible close-up object exhibits:
-1. Internal sub-part pass-through / hull clipping: flat deck boards, shelves, stairs, planks, or brackets visibly jutting out or poking through curved walls, boat hulls, trim, or enclosing shells.
-2. Crude blocky primitive craftsmanship: sharp un-beveled cubes or rigid boxy blocks used for soft cushions, upholstery, seats, or organic furniture, OR chunky faceted angular sticks/rods used where smooth curved metalwork, armrests, handles, or scrollwork belong.
-3. Disconnected joints or floating bases: lantern, lamp, statue, vase, mug, or fixture bases not sitting dead-flush on their pedestal, deck, shelf, or wall (visible air gap, sinking/phasing, or open seam crack).
+DOMAIN-AWARE MESH CRAFTSMANSHIP RULES (MANDATORY):
+- **Hard-surface, mineral & architectural precision:** Crisp chamfered bevels, clean flat or faceted hexagonal mineral crystal faces, rectangular aerospace consoles/panels, tight panel seams, and bolted joints are INTENTIONAL and deserve a HIGH score — NEVER penalize naturally faceted crystals, steel catwalks, or rectangular sci-fi consoles for lacking "organic curves"!
+  * HOWEVER, **lumpy, melted, warped, blobby clay-like AI-looking surfaces or torn polygons** on vehicles, statues, metalwork, or machinery are a **CRITICAL DEFECT (`overall <= 5.5`)**!
+- **Organic, botanical & upholstered craft:** Smooth curved cushions, plush upholstery, curved metalwork scrollwork, and gnarled branching foliage deserve a HIGH score; **sharp un-beveled 8-vert primitive cubes used for soft cushions/furniture OR chunky faceted angular sticks used for curved metalwork/armrests/handles** are a hard defect (**`overall <= 6.5`**).
+- **Internal pass-through & floating bases (ALWAYS A HARD DEFECT, `overall <= 6.5`):**
+  * Flat deck boards, shelves, stairs, planks, or brackets visibly jutting out or poking through curved walls, boat hulls, domes, or enclosing shells.
+  * Lantern, lamp, statue, rover wheel, crystal, vase, mug, or fixture bases not sitting dead-flush on their pedestal, deck, shelf, or terrain (visible air gap, sinking/phasing, or open seam crack).
 
 CALIBRATION STEP (OUTPUT IN THIS EXACT KEY ORDER so you inspect BEFORE scoring):
 1. `visible_objects`: list the 3-6 main objects actually visible in THIS close-up.
-2. `observations`: 2-4 blunt sentences describing the actual geometry, edge smoothness, sub-part intersections, and contact seams you see on those visible objects (note any flat boards poking through curved sides, sharp boxy cushions, faceted sticks, or gaps).
+2. `observations`: 2-4 blunt sentences describing the actual geometry, hard-surface precision vs organic smoothness, sub-part intersections, and contact seams you see on those visible objects (explicitly note any melted/blobby clay surfaces, flat boards poking through curved sides, sharp boxy cushions, faceted sticks, or floating gaps).
 3. `defects` / `micro_defects` / `fix_tickets`: list every concrete flaw observed in `observations` (empty list only if `observations` found zero flaws).
 4. `scores` (0.0-10.0 per VISIBLE dimension; omit/null if not in frame):
-   - `contact_grounding` (zero pass-through/hull clipping, zero phasing/sinking, zero floating bases/gaps)
-   - `mesh_craftsmanship` (AAA sculpted curves, bevels, plush cushions, smooth metalwork — zero blocky cubes or faceted sticks)
-   - `hardware_craftsmanship` (clean structural joints, brackets, struts, hinges, trim, zero piercing or open cracks)
-   - `clipping_and_orientation` (zero visible prop/wall/hull/foliage overlap, proper orientation)
-   - `micro_material_fidelity` (crisp PBR normal/roughness breakup up close)
+   - `contact_grounding` (zero pass-through/hull clipping, zero phasing/sinking, zero floating bases/wheels/gaps)
+   - `mesh_craftsmanship` (crisp hard-surface bevels/faceted crystals/tight seams OR smooth sculpted organic/upholstered forms — ZERO melted/blobby clay meshes, ZERO boxy cubes for cushions)
+   - `hardware_craftsmanship` (clean structural joints, brackets, bolted seams, struts, hinges, trim, zero piercing or open cracks)
+   - `clipping_and_orientation` (zero visible prop/wall/hull/foliage overlap, crisp left-to-right signage/screens, proper orientation)
+   - `micro_material_fidelity` (crisp PBR normal/roughness breakup, glassy refractive crystals, clean brushed metal up close)
    - `lighting_and_shading` (clean contact shadows, natural reflections, zero z-fighting or lighting glitches)
-5. `overall` (float 0.0-10.0 at top level; MUST be <= 6.5 if ANY defect from 1-3 above was observed).
+5. `overall` (float 0.0-10.0 at top level; MUST be `<= 5.5` if melted/blobby clay geometry is visible, or `<= 6.5` if pass-through, floating base, or boxy cushion/stick craft is visible).
 
 Return ONLY valid JSON in this exact key order:
 {"visible_objects": ["..."], "observations": "...", "defects": ["..."], "micro_defects": ["..."], "fix_tickets": ["..."], "scores": {"contact_grounding": <float>, "mesh_craftsmanship": <float>, "hardware_craftsmanship": <float>, "clipping_and_orientation": <float>, "micro_material_fidelity": <float>, "lighting_and_shading": <float>}, "overall": <float 0-10>}"""
@@ -272,7 +317,7 @@ def generate_concept(
     base_prompt = str(prompt or "").strip()
     full_prompt = f"{base_prompt}, {suffix}" if base_prompt else suffix
 
-    model_dir = os.path.join(P.cache_root(), "models", "flux2-klein-4b")
+    model_dir = os.path.join(cache_root(), "models", "flux2-klein-4b")
     model_ok = os.path.isdir(model_dir)
     if dry_run:
         return {
@@ -302,7 +347,7 @@ def generate_concept(
             "reason": f"Local FLUX.2 cache not found: {model_dir}",
         }
 
-    py_exe = P.resolve_env_python("diffusers") or sys.executable
+    py_exe = _resolve_env_python("diffusers") or sys.executable
     import tempfile
 
     with tempfile.NamedTemporaryFile("w", suffix=".py", delete=False, encoding="utf-8") as tf:
@@ -386,12 +431,12 @@ def score_siglip2_alignment(
     ref_raw = str(reference_text_or_image or "").strip()
     if not os.path.isfile(img_abs) or not ref_raw:
         return None
-    model_dir = os.path.join(P.cache_root(), "models", "siglip2-base")
+    model_dir = os.path.join(cache_root(), "models", "siglip2-base")
     if not os.path.isdir(model_dir):
         return None
 
     ref_arg = os.path.abspath(ref_raw) if os.path.isfile(ref_raw) else ref_raw
-    py_exe = P.resolve_env_python("diffusers") or sys.executable
+    py_exe = _resolve_env_python("diffusers") or sys.executable
     import tempfile
 
     with tempfile.NamedTemporaryFile("w", suffix=".py", delete=False, encoding="utf-8") as tf:
@@ -765,8 +810,8 @@ def critique_render(
         if reference is not None and str(reference).strip()
         else None
     )
-    vlm_dir = os.path.join(P.cache_root(), "models", "qwen3-vl-4b")
-    py_exe = P.resolve_env_python("diffusers") or sys.executable
+    vlm_dir = os.path.join(cache_root(), "models", "qwen3-vl-4b")
+    py_exe = _resolve_env_python("diffusers") or sys.executable
 
     vlm_parsed: dict[str, Any] | None = None
     vlm_err = None

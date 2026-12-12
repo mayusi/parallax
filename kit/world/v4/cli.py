@@ -3,26 +3,45 @@
 from __future__ import annotations
 
 import argparse
+import glob
 import inspect
 import json
 import os
+import shutil
 import subprocess
 import sys
 from typing import Any
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 WORLD_DIR = os.path.dirname(HERE)
-PROP3D_DIR = os.path.join(WORLD_DIR, "prop3d")
-for _p in (HERE, WORLD_DIR, PROP3D_DIR):
+for _p in (HERE, WORLD_DIR):
     if _p not in sys.path:
         sys.path.insert(0, _p)
 
 import asset_forge  # noqa: E402
 import env_materials  # noqa: E402
-import paths as P  # noqa: E402
 import polyhaven_catalog as PH  # noqa: E402
 import roblox_export_v4  # noqa: E402
 import visual_critic  # noqa: E402
+
+
+def _find_blender() -> str | None:
+    """Locate Blender executable without relying on kit/world/prop3d."""
+    env_bin = os.environ.get("BLENDER_BIN")
+    if env_bin and os.path.isfile(env_bin):
+        return env_bin
+    on_path = shutil.which("blender")
+    if on_path:
+        return on_path
+    candidates = sorted(
+        glob.glob(r"C:\Program Files\Blender Foundation\Blender *\blender.exe"),
+        reverse=True,
+    )
+    candidates.append(r"C:\Program Files\Blender Foundation\Blender\blender.exe")
+    for cand in candidates:
+        if os.path.isfile(cand):
+            return cand
+    return None
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -46,16 +65,14 @@ def build_parser() -> argparse.ArgumentParser:
     pco.add_argument("--height", type=int, default=576)
     pco.add_argument("--dry-run", action="store_true", help="Skip GPU inference and report planned output path")
 
-    pfg = sub.add_parser("forge", help="Resolve or synthesize a World v4 asset via Tier 1/2/3 asset_forge")
-    pfg.add_argument("spec_or_id", help="Asset ID, local mesh path, or JSON asset spec/manifest file")
+    pfg = sub.add_parser("forge", help="Resolve a World v4 asset via Tier 1 Poly Haven, Tier 2 CAD, or vetted local mesh")
+    pfg.add_argument("spec_or_id", help="Asset ID, CAD builder name, local mesh path, or JSON asset spec/manifest file")
     pfg.add_argument(
         "--source",
         default="polyhaven",
-        choices=("polyhaven", "trellis2", "hunyuan3d21", "local"),
-        help="Asset sourcing tier (default: polyhaven)",
+        choices=("polyhaven", "cad", "local"),
+        help="Asset sourcing tier (default: polyhaven; generative 3D AI sources are disabled)",
     )
-    pfg.add_argument("--prompt", default=None, help="Text prompt (required for trellis2 / hunyuan3d21 GPU forge)")
-    pfg.add_argument("--height", type=float, default=4.0, help="Target height in studs for GPU-forged hero assets")
     pfg.add_argument("--res", default="1k", help="Texture/glTF resolution for Poly Haven assets (default: 1k)")
     pfg.add_argument("--path", default=None, help="Explicit local file path when --source local")
 
@@ -136,33 +153,23 @@ def _invoke_forge(args: argparse.Namespace) -> dict[str, Any]:
         if isinstance(data, dict):
             spec = dict(data)
             spec.setdefault("source", args.source)
-            if args.prompt is not None:
-                spec["prompt"] = args.prompt
             if args.path is not None:
                 spec["path"] = args.path
-            spec.setdefault("height", args.height)
             spec.setdefault("res", args.res)
             res = asset_forge.resolve_asset(spec)
+            target_desc = res.get("path") or f"builder:{res.get('builder')}"
             return {
                 "status": "pass",
                 **res,
-                "summary": f"Resolved '{res['id']}' via {res['tier']} -> {res['path']}",
+                "summary": f"Resolved '{res['id']}' via {res['tier']} -> {target_desc}",
             }
         raise ValueError(f"Unsupported JSON forge spec in {raw_target}")
 
     spec: dict[str, Any] = {
         "id": raw_target,
         "source": args.source,
-        "height": args.height,
         "res": args.res,
     }
-    if args.source in ("trellis2", "hunyuan3d21"):
-        if not args.prompt:
-            raise ValueError(f"--prompt is required when --source is '{args.source}'")
-        spec["prompt"] = args.prompt
-    elif args.prompt:
-        spec["prompt"] = args.prompt
-
     if args.source == "local":
         local_path = args.path or raw_target
         spec["path"] = local_path
@@ -170,10 +177,11 @@ def _invoke_forge(args: argparse.Namespace) -> dict[str, Any]:
             spec["id"] = os.path.splitext(os.path.basename(local_path))[0] or raw_target
 
     res = asset_forge.resolve_asset(spec)
+    target_desc = res.get("path") or f"builder:{res.get('builder')}"
     return {
         "status": "pass",
         **res,
-        "summary": f"Resolved '{res['id']}' via {res['tier']} -> {res['path']}",
+        "summary": f"Resolved '{res['id']}' via {res['tier']} -> {target_desc}",
     }
 
 
@@ -237,7 +245,7 @@ def main(argv: list[str] | None = None) -> int:
         except Exception:
             pass
         env_materials.generate_graphic_textures(gfx_dir, **gfx_kwargs)
-        blender = P.find_blender()
+        blender = _find_blender()
         if not blender:
             print(json.dumps({"status": "fail", "summary": "Blender executable not found"}))
             return 1

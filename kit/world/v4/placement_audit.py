@@ -1707,6 +1707,10 @@ def classify_scene_objects(
         "workbench",
         "relicpedestal",
         "crystalgrotto",
+        "rover_",
+        "containment_",
+        "console_",
+        "cryorack_",
         "rug_",
     )
     sky_backdrop_tokens = ("skybackdrop", "gasgiant", "planetring", "starfield", "moon")

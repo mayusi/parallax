@@ -45,11 +45,14 @@ DEFAULT_EREBUS9_CONFIG: dict[str, Any] = {
         "basin_amp": 1.35,           # gentle rolling relief inside basin (Z ~ 0.0..2.2)
         "cliff_height": 28.0,        # basalt rim wall rise around r > 52
         "mountain_inner_r": 120.0,   # Ring-3 caldera peaks inner radius
-        "mountain_outer_r": 320.0,   # Ring-3 caldera peaks outer radius
-        "mountain_peak_z": 86.0,     # max distant volcanic peak elevation
-        "sky_notch_azimuth_deg": 18.0,  # NNE caldera skyline saddle framing the Ringed Gas Giant
-        "sky_notch_width_deg": 32.0,
-        "sky_notch_depth": 0.42,
+        "mountain_outer_r": 325.0,   # Ring-3 caldera peaks outer radius
+        "mountain_peak_z": 66.0,     # stratified distant volcanic ridge max elevation (frames sky cleanly)
+        "sky_notch_azimuth_deg": -26.0,     # primary NNW caldera pass framing Ringed Gas Giant in 01_panorama
+        "sky_notch_width_deg": 42.0,
+        "sky_notch_depth": 0.58,
+        "sky_notch2_azimuth_deg": 18.0,     # secondary NNE pass framing Bio-Dome vista
+        "sky_notch2_width_deg": 32.0,
+        "sky_notch2_depth": 0.44,
     },
     "grid": {
         "half_extent": 112.0,        # terrain mesh spans [-112, +112] in X and Y
@@ -158,39 +161,47 @@ DEFAULT_EREBUS9_CONFIG: dict[str, Any] = {
         "vault_back_x": 58.2,
         "skylight_opening": True,
     },
-    # Sculpted volcanic basalt rock outcrops
+    # Sculpted clustered hexagonal volcanic basalt column outcrops (Giant's Causeway style)
     "outcrops": {
         "enabled": True,
-        "count": 34,
+        "count": 28,
         "min_radius": 24.0,
         "max_radius": 84.0,
     },
-    # Colossal Ringed Gas Giant + Crescent Moon + Starfield sky backdrop
+    # Colossal Ringed Gas Giant + Wide Sweeping Rings + Crescent Moon + Deep Cosmic Sky Dome + Starfield
     "sky_backdrop": {
-        "sun_dir": [0.62, 0.34, 0.706],  # upper-right twilight star illuminating crescent limb & rings
+        "sun_dir": [0.64, 0.32, 0.70],   # upper-right twilight star illuminating crescent limb & rings
+        "sky_dome": {
+            "enabled": True,
+            "radius": 820.0,
+            "zenith_color": [0.006, 0.012, 0.028],   # rich deep cosmic midnight-indigo
+            "horizon_color": [0.012, 0.044, 0.062],  # subtle dark-teal atmospheric horizon glow
+            "nebula_strength": 0.85,
+            "star_density": 1.0,
+        },
         "gas_giant": {
             "enabled": True,
             "distance": 520.0,
-            "azimuth_deg": 16.0,         # NNE behind Bio-Dome & caldera saddle
-            "elevation_deg": 34.0,       # visible in hero panorama AND overhead through Bio-Dome oculus
-            "radius": 126.0,
-            "ring_inner_scale": 1.34,
-            "ring_outer_scale": 2.22,
-            "ring_tilt_deg": 24.0,
-            "ring_roll_deg": -16.0,
+            "azimuth_deg": -26.0,        # NNW soaring unobstructed above stratified caldera pass in 01_panorama
+            "elevation_deg": 28.5,       # 28..31 deg: full planet + wide rings soar cleanly ABOVE volcanic peaks!
+            "radius": 72.0,              # fits entire sphere + wide sweeping rings uncropped with sky breathing room
+            "ring_inner_scale": 1.32,
+            "ring_outer_scale": 2.42,    # wide sweeping translucent multi-band rings with crisp Cassini gap
+            "ring_tilt_deg": 17.5,       # exact right-handed Saturnian ellipse opening angle (sleek & sweeping!)
+            "ring_roll_deg": -22.0,      # sweeping diagonal arc across the cosmic twilight sky
         },
         "moon": {
             "enabled": True,
             "distance": 490.0,
-            "azimuth_deg": -24.0,        # WNW counterbalance in twilight sky
-            "elevation_deg": 26.0,
-            "radius": 23.0,
+            "azimuth_deg": 9.0,          # cleanly separated right of outer ring arc (zero ring overlap!)
+            "elevation_deg": 24.5,
+            "radius": 18.5,
         },
         "starfield": {
             "enabled": True,
-            "count": 160,
+            "count": 200,
             "distance": 670.0,
-            "min_elevation_deg": 12.0,
+            "min_elevation_deg": 10.0,
         },
     },
 }
@@ -404,11 +415,14 @@ def _base_volcanic_height(x: float, y: float, cfg: dict[str, Any]) -> float:
     basin_amp = float(basin.get("basin_amp", 1.35))
     cliff_h = float(basin.get("cliff_height", 28.0))
     m_in = float(basin.get("mountain_inner_r", 120.0))
-    m_out = float(basin.get("mountain_outer_r", 320.0))
-    m_peak = float(basin.get("mountain_peak_z", 86.0))
-    notch_az = float(basin.get("sky_notch_azimuth_deg", 18.0))
-    notch_w = float(basin.get("sky_notch_width_deg", 32.0))
-    notch_d = float(basin.get("sky_notch_depth", 0.42))
+    m_out = float(basin.get("mountain_outer_r", 325.0))
+    m_peak = float(basin.get("mountain_peak_z", 66.0))
+    notch_az = float(basin.get("sky_notch_azimuth_deg", -26.0))
+    notch_w = float(basin.get("sky_notch_width_deg", 42.0))
+    notch_d = float(basin.get("sky_notch_depth", 0.58))
+    notch2_az = float(basin.get("sky_notch2_azimuth_deg", 18.0))
+    notch2_w = float(basin.get("sky_notch2_width_deg", 32.0))
+    notch2_d = float(basin.get("sky_notch2_depth", 0.44))
 
     r = math.hypot(x, y)
     # Azimuth in degrees measured clockwise from +Y (North) toward +X (East)
@@ -418,37 +432,65 @@ def _base_volcanic_height(x: float, y: float, cfg: dict[str, Any]) -> float:
     n_broad = _fbm2(x * 0.022, y * 0.022, seed + 17, octaves=4)
     n_med = _fbm2(x * 0.068, y * 0.068, seed + 53, octaves=3)
     n_wave = 0.28 * math.sin(x * 0.045 + y * 0.032) + 0.18 * math.cos(x * 0.028 - y * 0.055)
-    # Gentle NNW upward slope across the basin so Command Habitat / Bio-Dome sit naturally higher
+    # Gentle NNW upward slope across the basin so Bio-Dome / Cantina sit naturally higher
     basin_tilt = _clamp((-0.012 * x + 0.018 * y), -0.45, 0.65)
     h_floor = basin_base_z + 0.55 + basin_tilt + basin_amp * (0.48 * n_broad + 0.22 * n_med + 0.16 * n_wave)
     h_floor = _clamp(h_floor, 0.0, 2.25)
 
-    # 2. Dramatic jagged basalt cliff walls around r > 52 studs
+    # 2. Dramatic jagged basalt cliff walls around r > 52 studs (with eroded NNW & NNE sky passes)
     cliff_t = _smootherstep(r_basin, r_cliff_out, r)
     if cliff_t > 0.0:
         ridge_cliff = _ridged_fbm2(x * 0.032, y * 0.032, seed + 131, octaves=4)
         crag_fine = _fbm2(x * 0.11, y * 0.11, seed + 211, octaves=3)
-        # Subtle NNE skyline notch framing the Ringed Gas Giant
-        az_d = _angular_diff_deg(az_deg, notch_az)
-        notch_mask = 1.0 - notch_d * (1.0 - _smoothstep(0.0, notch_w, az_d))
-        raw_cliff = cliff_h * cliff_t * (0.42 + 0.85 * ridge_cliff + 0.14 * crag_fine) * notch_mask
-        # Volcanic basalt columnar terracing on steep cliffs
-        terrace = math.sin(raw_cliff * 0.65) * 0.45 * cliff_t
+        az_d1 = _angular_diff_deg(az_deg, notch_az)
+        az_d2 = _angular_diff_deg(az_deg, notch2_az)
+        nm1 = 1.0 - (notch_d * 0.72) * (1.0 - _smoothstep(0.0, notch_w, az_d1))
+        nm2 = 1.0 - (notch2_d * 0.65) * (1.0 - _smoothstep(0.0, notch2_w, az_d2))
+        notch_mask = min(nm1, nm2)
+        raw_cliff = cliff_h * cliff_t * (0.40 + 0.80 * ridge_cliff + 0.16 * crag_fine) * notch_mask
+        # Stepped basalt lava-flow strata ledges on steep cliffs
+        terrace = (math.sin(raw_cliff * 0.68) * 0.65 + math.sin(raw_cliff * 1.45) * 0.22) * cliff_t
         h_cliff = raw_cliff + terrace
     else:
         h_cliff = 0.0
 
-    # 3. Ring-3 distant jagged volcanic caldera mountain peaks (r = 120..320 studs)
-    m_rise = _smootherstep(m_in - 18.0, m_in + 65.0, r)
-    m_fall = 1.0 - 0.35 * _smoothstep(m_out - 35.0, m_out + 45.0, r)
+    # 3. Ring-3 stratified asymmetric volcanic caldera ridges (r = 120..325 studs)
+    # Designed as eroded multi-ridge basalt massifs with horizontal strata ledges & wide saddle passes
+    # (eliminating uniform low-poly paper-triangle spikes and keeping the Ringed Gas Giant unobstructed!)
+    m_rise = _smootherstep(m_in - 20.0, m_in + 78.0, r)
+    m_fall = 1.0 - 0.30 * _smoothstep(m_out - 35.0, m_out + 45.0, r)
     if m_rise > 0.0:
-        m_ridge = _ridged_fbm2(x * 0.013, y * 0.013, seed + 409, octaves=5)
-        m_spire = _ridged_fbm2(x * 0.031 + 11.7, y * 0.031 - 5.3, seed + 613, octaves=3)
-        # Keep dramatic twin caldera horns flanking the NNE gas-giant window
-        az_d = _angular_diff_deg(az_deg, notch_az)
-        horn_boost = 1.0 - 0.50 * (1.0 - _smoothstep(0.0, notch_w * 0.85, az_d))
-        horn_boost += 0.24 * math.exp(-((az_d - notch_w * 1.05) / 14.0) ** 2)
-        h_mount = m_peak * m_rise * m_fall * (0.28 + 0.72 * m_ridge + 0.25 * (m_spire ** 1.6)) * horn_boost
+        # Domain-warped tectonic shear creates asymmetric fault-block cliff escarpments + talus slopes
+        wx = x + 36.0 * _fbm2(x * 0.0085, y * 0.0085, seed + 307, octaves=3)
+        wy = y + 36.0 * _fbm2(x * 0.0085 + 19.3, y * 0.0085 - 11.7, seed + 353, octaves=3)
+        # Anisotropic stretched broad caldera ridge chain (broad massifs, not skinny cones)
+        m_broad = _fbm2(wx * 0.0095, wy * 0.0155, seed + 409, octaves=4) * 0.5 + 0.5
+        m_ridge = _ridged_fbm2(wx * 0.0145, wy * 0.0145, seed + 479, octaves=4)
+        # Eroded secondary buttress spurs & vertical basalt gullies
+        m_crag = _ridged_fbm2(x * 0.036 + 7.1, y * 0.036 - 4.9, seed + 613, octaves=3)
+        m_gully = _fbm2(x * 0.062, y * 0.062, seed + 683, octaves=2)
+
+        # Wide eroded caldera saddle passes at NNW (01_panorama planet window) and NNE (BioDome vista),
+        # framed by majestic asymmetric volcanic shoulder massifs!
+        az_d1 = _angular_diff_deg(az_deg, notch_az)
+        az_d2 = _angular_diff_deg(az_deg, notch2_az)
+        pass1 = 1.0 - notch_d * (1.0 - _smootherstep(8.0, notch_w, az_d1))
+        pass2 = 1.0 - notch2_d * (1.0 - _smootherstep(6.0, notch2_w, az_d2))
+        saddle_mask = min(pass1, pass2)
+        # Asymmetric volcanic flanking massifs bordering the eroded saddle pass
+        saddle_mask += 0.22 * math.exp(-((az_d1 - notch_w * 1.18) / 16.0) ** 2)
+        saddle_mask += 0.14 * math.exp(-((az_d2 - notch2_w * 1.22) / 15.0) ** 2)
+
+        # Blend broad massif profile + fault ridge + craggy spurs -> asymmetric volcanic silhouette
+        raw_m = m_peak * m_rise * m_fall * (
+            0.22 + 0.44 * m_broad + 0.38 * (m_ridge ** 1.15) + 0.16 * m_crag + 0.06 * m_gully
+        ) * saddle_mask
+
+        # Stepped horizontal geological rock strata ledges (lava-flow benches every ~9-11 studs!)
+        strata_primary = -1.65 * math.sin(raw_m * 0.58)
+        strata_secondary = -0.60 * math.sin(raw_m * 1.38 + 0.7)
+        strata_warp = 0.35 + 0.65 * _clamp(m_ridge, 0.0, 1.0)
+        h_mount = max(0.0, raw_m + (strata_primary + strata_secondary) * strata_warp * m_rise)
     else:
         h_mount = 0.0
 
@@ -1018,6 +1060,57 @@ def _build_magma_rift_floor(
     return [obj]
 
 
+def _add_hex_basalt_prism(
+    bm,
+    cx: float,
+    cy: float,
+    z_bot: float,
+    z_top: float,
+    radius: float,
+    rot_z: float,
+    tilt_x: float = 0.0,
+    tilt_y: float = 0.0,
+) -> None:
+    """Append a single flat-topped, straight-sided hexagonal volcanic basalt prism with a beveled top crown rim."""
+    from mathutils import Matrix, Vector
+
+    h = max(0.35, z_top - z_bot)
+    bevel_h = min(h * 0.16, max(0.08, radius * 0.16))
+    r_bevel = radius * 0.84
+    z_shoulder = z_top - bevel_h
+
+    rot_mat = (
+        Matrix.Rotation(tilt_x, 3, "X")
+        @ Matrix.Rotation(tilt_y, 3, "Y")
+        @ Matrix.Rotation(rot_z, 3, "Z")
+    )
+
+    def _pt(rad: float, ang: float, dz: float) -> Vector:
+        local = Vector((math.cos(ang) * rad, math.sin(ang) * rad, dz))
+        w = rot_mat @ local
+        return Vector((cx + w.x, cy + w.y, z_bot + w.z))
+
+    v_bot = []
+    v_sh = []
+    v_top = []
+    for k in range(6):
+        ang = (k / 6.0) * math.tau
+        v_bot.append(bm.verts.new(_pt(radius, ang, 0.0)))
+        v_sh.append(bm.verts.new(_pt(radius, ang, z_shoulder - z_bot)))
+        v_top.append(bm.verts.new(_pt(r_bevel, ang, z_top - z_bot)))
+
+    # Flat-shaded crisp basalt prism walls + beveled crown shoulder + flat basalt cleavage top cap
+    created_faces = []
+    for k in range(6):
+        kn = (k + 1) % 6
+        created_faces.append(bm.faces.new((v_bot[k], v_bot[kn], v_sh[kn], v_sh[k])))
+        created_faces.append(bm.faces.new((v_sh[k], v_sh[kn], v_top[kn], v_top[k])))
+    created_faces.append(bm.faces.new(tuple(v_top)))
+    created_faces.append(bm.faces.new(tuple(reversed(v_bot))))
+    for f in created_faces:
+        f.smooth = False
+
+
 def _add_basalt_column_cluster(
     bm,
     cx: float,
@@ -1026,51 +1119,60 @@ def _add_basalt_column_cluster(
     scale_xy: float,
     height: float,
     seed: int,
+    max_cols: int = 11,
 ) -> None:
-    """Append a sculpted cluster of stepped hexagonal volcanic basalt columns sunk into terrain."""
-    import bmesh
-    from mathutils import Matrix
+    """Append an authentic Giant's Causeway / Icelandic cluster of tightly packed stepped hexagonal basalt columns.
 
-    n_cols = 3 + int(_hash2(seed, 11, 77) * 4)  # 3..6 hexagonal columns
-    for k in range(n_cols):
-        ang = (k / max(1, n_cols)) * math.tau + _hash2(seed, k, 13) * 0.9
-        dist = 0.0 if k == 0 else scale_xy * (0.38 + 0.45 * _hash2(seed, k, 29))
-        col_r = scale_xy * (0.48 if k == 0 else (0.26 + 0.22 * _hash2(seed, k, 41)))
-        col_h = height * (1.0 if k == 0 else (0.45 + 0.45 * _hash2(seed, k, 59)))
-        sink = 2.2
-        total_h = col_h + sink
-        px = cx + math.cos(ang) * dist
-        py = cy + math.sin(ang) * dist
-        cz = base_z - sink + 0.5 * total_h
+    Every prism is vertical and flat-topped with a beveled crown rim and crisp flat facets (zero stretched cones!).
+    """
+    # Axial hex lattice coordinates (q, r): center + ring-1 (6) + staggered ring-2 outer steps (6)
+    hex_lattice = [
+        (0, 0),
+        (1, 0), (0, 1), (-1, 1), (-1, 0), (0, -1), (1, -1),
+        (2, -1), (1, 1), (-1, 2), (-2, 1), (-1, -1), (1, -2),
+    ]
+    n_cols = min(len(hex_lattice), max(7, min(max_cols, 8 + int(_hash2(seed, 11, 77) * 5))))
+    # Individual hexagonal column radius tightly packed on a true honeycomb lattice
+    col_r = _clamp(scale_xy * 0.29, 0.55, 1.35)
+    lattice_step = math.sqrt(3.0) * col_r * 1.015
+    cluster_rot = _hash2(seed, 3, 19) * math.tau
+    cr, sr = math.cos(cluster_rot), math.sin(cluster_rot)
+    sink = 2.4
 
-        tilt_x = (_hash2(seed, k, 71) - 0.5) * 0.22
-        tilt_y = (_hash2(seed, k, 83) - 0.5) * 0.22
-        rot_z = _hash2(seed, k, 97) * math.tau
-        mat = (
-            Matrix.Translation((px, py, cz))
-            @ Matrix.Rotation(rot_z, 4, "Z")
-            @ Matrix.Rotation(tilt_x, 4, "X")
-            @ Matrix.Rotation(tilt_y, 4, "Y")
-        )
-        ret = bmesh.ops.create_cone(
+    for idx in range(n_cols):
+        q, r_ax = hex_lattice[idx]
+        lx = lattice_step * (q + 0.5 * r_ax)
+        ly = lattice_step * (0.8660254 * r_ax)
+        px = cx + lx * cr - ly * sr
+        py = cy + lx * sr + ly * cr
+
+        ring_dist = max(abs(q), abs(r_ax), abs(q + r_ax))
+        # Stepped organ-pipe basalt heights: tall central core stepping down organically to outer colonnade steps
+        u_h = _hash2(seed, idx, 59)
+        if ring_dist == 0:
+            h_frac = 0.90 + 0.14 * u_h
+        elif ring_dist == 1:
+            h_frac = 0.44 + 0.46 * u_h
+        else:
+            h_frac = 0.18 + 0.34 * u_h
+        # Quantize subtly into geological cooling-joint steps for authentic stepped basalt organ silhouettes
+        col_h = max(0.9, round((height * h_frac) / 0.45) * 0.45)
+
+        r_var = col_r * (0.95 + 0.08 * _hash2(seed, idx, 41))
+        # Very slight natural volcanic lean (<= 2.5 deg) — keeps columns crisp and architectural
+        tilt_x = (_hash2(seed, idx, 71) - 0.5) * 0.045
+        tilt_y = (_hash2(seed, idx, 83) - 0.5) * 0.045
+        _add_hex_basalt_prism(
             bm,
-            cap_ends=True,
-            cap_tris=False,
-            segments=6,
-            radius1=col_r * 1.18,
-            radius2=col_r * 0.78,
-            depth=total_h,
-            matrix=mat,
+            px,
+            py,
+            base_z - sink,
+            base_z + col_h,
+            radius=r_var,
+            rot_z=cluster_rot + math.pi / 6.0,
+            tilt_x=tilt_x,
+            tilt_y=tilt_y,
         )
-        # Subtle volcanic fracture bevel/perturbation on top cap verts
-        for v in ret["verts"]:
-            if v.co.z > base_z + col_h * 0.35:
-                jx = (_hash2(int(v.co.x * 10), int(v.co.y * 10), seed + k) - 0.5) * col_r * 0.28
-                jy = (_hash2(int(v.co.y * 10), int(v.co.x * 10), seed + k + 5) - 0.5) * col_r * 0.28
-                jz = (_hash2(int(v.co.x * 7), int(v.co.z * 7), seed + k + 9) - 0.5) * 0.55
-                v.co.x += jx
-                v.co.y += jy
-                v.co.z += jz
 
 
 def _build_basalt_outcrops(
@@ -1079,7 +1181,7 @@ def _build_basalt_outcrops(
     basalt_mat,
     collection,
 ) -> list[Any]:
-    """Build embedded volcanic basalt rock outcrops across caldera flanks (strictly clear of pads/paths/bridge)."""
+    """Build embedded clustered hexagonal volcanic basalt columns across caldera flanks (clear of pads/paths/bridge)."""
     import bmesh
     import bpy
 
@@ -1088,7 +1190,7 @@ def _build_basalt_outcrops(
         return []
 
     seed = int(cfg.get("seed", 9042))
-    target_count = int(oc_cfg.get("count", 34))
+    target_count = int(oc_cfg.get("count", 28))
     min_r = float(oc_cfg.get("min_radius", 24.0))
     max_r = float(oc_cfg.get("max_radius", 84.0))
     bc = (cfg.get("rift") or {}).get("bridge_crossing") or {}
@@ -1101,7 +1203,27 @@ def _build_basalt_outcrops(
     attempt = 0
     placed_pts: list[tuple[float, float]] = []
 
-    while placed < target_count and attempt < target_count * 12:
+    # Curated hero Giant's Causeway basalt column formations flanking the magma rift & caldera sightlines
+    curated_clusters = [
+        # Right foreground rim south of Crystal Grotto (replaces smooth cone with stepped hexagonal columns!)
+        (36.2, -29.2, 2.5, 5.8, 10),
+        (42.5, -31.8, 2.7, 6.4, 11),
+        # Magma rift canyon shoulders (north & south of bridge)
+        (17.5, -35.5, 2.4, 5.2, 10),
+        (18.5, -2.5, 2.5, 5.6, 10),
+        (38.0, 3.5, 2.8, 6.8, 11),
+        # Framing flanks behind Bio-Dome & Cantina
+        (-28.0, 37.5, 3.2, 8.2, 11),
+        (22.5, 42.0, 3.2, 8.6, 11),
+        (-47.5, -15.0, 3.0, 7.6, 11),
+    ]
+    for ci, (cpx, cpy, csc, ch, cmax) in enumerate(curated_clusters):
+        bz = sample_height(cpx, cpy, cfg)
+        _add_basalt_column_cluster(bm, cpx, cpy, bz, csc, ch, seed + 2000 + ci * 43, max_cols=cmax)
+        placed_pts.append((cpx, cpy))
+        placed += 1
+
+    while placed < target_count and attempt < target_count * 14:
         attempt += 1
         u1 = _hash2(attempt, 17, seed + 501)
         u2 = _hash2(attempt, 31, seed + 509)
@@ -1121,24 +1243,27 @@ def _build_basalt_outcrops(
             continue
         if math.hypot(px - float(bc_c[0]), py - float(bc_c[1])) < 14.5:
             continue
-        # Keep clear of Crystal Grotto Arch footprint dynamically
+        # Keep clear of Crystal Grotto Arch footprint & hero panorama sightline corridor
         if gpad is not None:
             gcx, gcy = float(gpad["cx"]), float(gpad["cy"])
             grx, gry = float(gpad["rx"]) + 5.5, float(gpad["ry"]) + 6.5
             if abs(px - gcx) <= grx and abs(py - gcy) <= gry:
                 continue
+        # Keep foreground panorama camera [44, -48] -> [8, 12] sightline open
+        if 22.0 <= px <= 50.0 and -52.0 <= py <= -26.0:
+            continue
         # Avoid crowding outcrops on top of each other
-        if any(math.hypot(px - ox, py - oy) < 8.0 for ox, oy in placed_pts):
+        if any(math.hypot(px - ox, py - oy) < 8.5 for ox, oy in placed_pts):
             continue
 
         bz = sample_height(px, py, cfg)
-        scale_xy = 2.0 + 2.8 * u3
-        height = 3.2 + 6.8 * _hash2(attempt, 73, seed + 547)
+        scale_xy = 2.2 + 2.2 * u3
+        height = 3.2 + 5.6 * _hash2(attempt, 73, seed + 547)
         if rad > 55.0:
-            scale_xy *= 1.35
-            height *= 1.55
+            scale_xy *= 1.25
+            height *= 1.45
 
-        _add_basalt_column_cluster(bm, px, py, bz, scale_xy, height, seed + attempt * 37)
+        _add_basalt_column_cluster(bm, px, py, bz, scale_xy, height, seed + attempt * 37, max_cols=11)
         placed_pts.append((px, py))
         placed += 1
 
@@ -1153,7 +1278,8 @@ def _build_basalt_outcrops(
     mesh = bpy.data.meshes.new(mesh_name)
     bm.to_mesh(mesh)
     bm.free()
-    _set_smooth_shading(mesh)
+    # Keep crisp flat-faceted hexagonal basalt column normals (do NOT overwrite with smooth shading!)
+    mesh.update()
 
     obj = bpy.data.objects.new(mesh_name, mesh)
     if basalt_mat is not None:
@@ -1248,9 +1374,11 @@ def _build_crystal_grotto_arch(
                 pz_in += max(0.0, st) * crag_in
 
                 thick = thick_fn(u_x, th)
-                crag_out = (0.65 + 0.55 * _ridged_fbm2(xv * 0.20, th * 2.6, seed + noise_seed + 41, octaves=3))
+                crag_out = (0.68 + 0.52 * _ridged_fbm2(xv * 0.24, th * 3.1, seed + noise_seed + 41, octaves=3))
                 t_eff = thick * crag_out
-                py_out = py_in + ct * t_eff
+                # Subtle stepped volcanic strata ledges on the outer arch flank (eliminates smooth bulbous cone!)
+                strata_step = 0.28 * math.sin(pz_in * 1.45)
+                py_out = py_in + ct * (t_eff + strata_step)
                 pz_out = pz_in + (st if st >= 0.0 else -0.35) * t_eff
                 # Anchor outer skirts firmly underground below Z = fz - 2.6
                 if st < 0.02:
@@ -1262,29 +1390,32 @@ def _build_crystal_grotto_arch(
             inner_grid.append(row_in)
             outer_grid.append(row_out)
 
-        # Inner vault surface, outer rock ridge surface, and side base caps
+        # Smooth-shaded sculpted volcanic rock arch shell (receives 2K triplanar rock displacement cleanly;
+        # crisp hexagonal Giant's Causeway basalt columns flank the entrance & sides with sharp flat facets!)
         for ix in range(nx_st - 1):
             for it in range(n_theta):
-                bm.faces.new((
+                f_in = bm.faces.new((
                     inner_grid[ix][it],
                     inner_grid[ix + 1][it],
                     inner_grid[ix + 1][it + 1],
                     inner_grid[ix][it + 1],
                 ))
-                bm.faces.new((
+                f_in.smooth = True
+                f_out = bm.faces.new((
                     outer_grid[ix][it],
                     outer_grid[ix][it + 1],
                     outer_grid[ix + 1][it + 1],
                     outer_grid[ix + 1][it],
                 ))
+                f_out.smooth = True
             # Close footing undersides
-            bm.faces.new((inner_grid[ix][0], outer_grid[ix][0], outer_grid[ix + 1][0], inner_grid[ix + 1][0]))
-            bm.faces.new((inner_grid[ix][-1], inner_grid[ix + 1][-1], outer_grid[ix + 1][-1], outer_grid[ix][-1]))
+            bm.faces.new((inner_grid[ix][0], outer_grid[ix][0], outer_grid[ix + 1][0], inner_grid[ix + 1][0])).smooth = True
+            bm.faces.new((inner_grid[ix][-1], inner_grid[ix + 1][-1], outer_grid[ix + 1][-1], outer_grid[ix][-1])).smooth = True
 
         # Close front (ix=0) and back (ix=-1) arch thickness faces
         for it in range(n_theta):
-            bm.faces.new((inner_grid[0][it], inner_grid[0][it + 1], outer_grid[0][it + 1], outer_grid[0][it]))
-            bm.faces.new((inner_grid[-1][it], outer_grid[-1][it], outer_grid[-1][it + 1], inner_grid[-1][it + 1]))
+            bm.faces.new((inner_grid[0][it], inner_grid[0][it + 1], outer_grid[0][it + 1], outer_grid[0][it])).smooth = True
+            bm.faces.new((inner_grid[-1][it], outer_grid[-1][it], outer_grid[-1][it + 1], inner_grid[-1][it + 1])).smooth = True
 
     # 1. Monumental Front Basalt Entrance Arch (opening West toward Magma Rift Bridge)
     ry_open = 0.5 * clear_w + 0.35  # 6.85 -> 13.7 stud inner base width (> 13.0 clear!)
@@ -1294,7 +1425,7 @@ def _build_crystal_grotto_arch(
         x_stations=x_front,
         inner_ry_fn=lambda u: ry_open + 1.8 * (u ** 1.3),
         inner_h_fn=lambda u: h_open + 1.2 * math.sin(u * math.pi),
-        thick_fn=lambda u, th: 3.4 + 1.6 * (1.0 - abs(math.sin(th))) + 0.8 * math.sin(u * math.pi),
+        thick_fn=lambda u, th: 1.75 + 0.65 * (1.0 - abs(math.sin(th))) + 0.45 * math.sin(u * math.pi),
         n_theta=26,
         noise_seed=801,
     )
@@ -1305,31 +1436,46 @@ def _build_crystal_grotto_arch(
     _add_rock_arch_ring(
         x_stations=x_rear,
         inner_ry_fn=lambda u: max(ry + 0.6, ry_open + 2.4) * (1.0 - 0.14 * (u ** 1.6)),
-        inner_h_fn=lambda u: (h_open + 2.2) * (1.0 - 0.22 * (u ** 1.8)),
-        thick_fn=lambda u, th: 3.8 + 1.8 * u + 1.1 * (1.0 - abs(math.sin(th))),
+        inner_h_fn=lambda u: (h_open + 2.0) * (1.0 - 0.22 * (u ** 1.8)),
+        thick_fn=lambda u, th: 2.8 + 1.4 * u + 0.9 * (1.0 - abs(math.sin(th))),
         n_theta=26,
         noise_seed=853,
     )
 
-    # 3. Sculpted Flanking Basalt Rib Buttresses connecting front arch & rear vault along North/South flanks
+    # 3. Clustered Giant's Causeway Hexagonal Basalt Column Buttresses along North/South flanks (crisp flat facets!)
+    # Wrap the entrance pier cheeks directly in stepped hexagonal basalt organs so 01_panorama sees crisp columns!
     for side_sign in (-1.0, 1.0):
-        # Low-to-mid cavernous side walls hugging outside pad Y boundaries (leaving central skylight open!)
+        # Hero entrance cheek hexagonal colonnade hugging the front arch pier
+        cheek_x = opening_x + 1.4
+        cheek_y = cy + side_sign * (ry_open + 1.6)
+        _add_basalt_column_cluster(
+            bm,
+            cheek_x,
+            cheek_y,
+            min(sample_height(cheek_x, cheek_y, cfg), fz),
+            scale_xy=2.5,
+            height=7.4 if side_sign < 0 else 8.8,
+            seed=seed + 880 + (0 if side_sign > 0 else 37),
+            max_cols=11,
+        )
         y_base = cy + side_sign * (ry + 0.9)
         for k in range(5):
-            px = opening_x + 2.0 + k * 4.2
-            py = y_base + side_sign * (0.4 + 0.6 * math.sin(k * 1.1))
+            px = opening_x + 2.8 + k * 4.0
+            py = y_base + side_sign * (0.4 + 0.5 * math.sin(k * 1.1))
             bz = sample_height(px, py, cfg)
+            h_col = (5.8 + 2.6 * math.sin(k * 0.85)) if (side_sign < 0 and k < 2) else (7.8 + 2.8 * math.sin(k * 0.8))
             _add_basalt_column_cluster(
                 bm,
                 px,
                 py,
                 min(bz, fz),
-                scale_xy=2.4,
-                height=8.5 + 3.2 * math.sin(k * 0.8),
+                scale_xy=2.2,
+                height=h_col,
                 seed=seed + 900 + k * 23 + (0 if side_sign > 0 else 50),
+                max_cols=9,
             )
 
-    # 4. Dramatic Jagged Basalt Back-Wall Pillars closing the East rear of the cavern (`X ~ vault_back_x + 1.0`)
+    # 4. Dramatic Stepped Hexagonal Basalt Back-Wall Colonnade closing the East rear of the cavern
     for k in range(7):
         u = (k / 6.0) * 2.0 - 1.0  # -1..+1
         py = cy + u * (ry + 0.5)
@@ -1339,9 +1485,10 @@ def _build_crystal_grotto_arch(
             px,
             py,
             fz,
-            scale_xy=2.8,
-            height=11.5 + 4.5 * (1.0 - abs(u)),
+            scale_xy=2.6,
+            height=10.5 + 4.2 * (1.0 - abs(u)),
             seed=seed + 1020 + k * 31,
+            max_cols=9,
         )
 
     bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
@@ -1351,7 +1498,8 @@ def _build_crystal_grotto_arch(
     mesh = bpy.data.meshes.new(mesh_name)
     bm.to_mesh(mesh)
     bm.free()
-    _set_smooth_shading(mesh)
+    # Preserve mixed smooth arch vault + razor-sharp flat-shaded hexagonal basalt column buttresses!
+    mesh.update()
 
     obj = bpy.data.objects.new(mesh_name, mesh)
     if basalt_mat is not None:
@@ -1367,64 +1515,80 @@ def _build_ring3_caldera_mountains(
     basalt_mat,
     collection,
 ) -> list[Any]:
-    """Build Ring-3 360-degree distant jagged volcanic caldera mountain ring closing the entire horizon."""
+    """Build Ring-3 360-degree high-detail stratified volcanic caldera mountain ring split cleanly into <= 18,500-tri chunks."""
     import bmesh
     import bpy
 
     basin = cfg.get("basin") or {}
     r_inner = max(86.0, float((cfg.get("grid") or {}).get("half_extent", 112.0)) - 14.0)
-    r_outer = max(300.0, float(basin.get("mountain_outer_r", 320.0)) + 25.0)
+    r_outer = max(305.0, float(basin.get("mountain_outer_r", 325.0)) + 28.0)
 
-    n_ang = 128
-    n_rad = 22
-    bm = bmesh.new()
-    rings: list[list[Any]] = []
+    # High-detail 384 angular x 44 radial mesh split into 4 seamless azimuthal chunks (8,448 tris/chunk <= 18,500!)
+    n_sectors = 4
+    ang_per_sector = 96
+    n_ang_total = n_sectors * ang_per_sector
+    n_rad = 44
 
+    # Pre-sample full polar ring grid once so azimuthal sector seams share bit-identical coordinates
+    ring_coords: list[list[tuple[float, float, float]]] = []
     for ir in range(n_rad + 1):
         u = ir / n_rad
-        # Concentrate rings slightly toward the dramatic inner/mid caldera ridges
-        rad = r_inner + (r_outer - r_inner) * (u ** 1.18)
-        row = []
-        for ia in range(n_ang):
-            ang = (ia / n_ang) * math.tau
+        rad = r_inner + (r_outer - r_inner) * (u ** 1.12)
+        row: list[tuple[float, float, float]] = []
+        for ia in range(n_ang_total):
+            ang = (ia / n_ang_total) * math.tau
             px = math.cos(ang) * rad
             py = math.sin(ang) * rad
             if ir == 0:
-                # Tuck inner edge gently beneath outer rim of BasaltTerrain so zero seam appears
+                # Tuck inner edge seamlessly beneath outer rim of BasaltTerrain
                 pz = sample_height(px, py, cfg) - 2.2
             elif ir == n_rad:
                 # Plunge outer skirt below horizon so zero underside light leaks
-                pz = -24.0
+                pz = -26.0
             else:
                 pz = sample_height(px, py, cfg)
-            row.append(bm.verts.new((px, py, pz)))
-        rings.append(row)
+            row.append((px, py, pz))
+        ring_coords.append(row)
 
-    for ir in range(n_rad):
-        for ia in range(n_ang):
-            ia_next = (ia + 1) % n_ang
-            bm.faces.new((
-                rings[ir][ia],
-                rings[ir + 1][ia],
-                rings[ir + 1][ia_next],
-                rings[ir][ia_next],
-            ))
+    mountain_objs = []
+    for sec in range(n_sectors):
+        ia0 = sec * ang_per_sector
+        bm = bmesh.new()
+        rings: list[list[Any]] = []
+        for ir in range(n_rad + 1):
+            vrow = []
+            for k in range(ang_per_sector + 1):
+                ia = (ia0 + k) % n_ang_total
+                vrow.append(bm.verts.new(ring_coords[ir][ia]))
+            rings.append(vrow)
 
-    _ensure_upward_normals(bm)
-    _assign_world_planar_uvs(bm)
+        for ir in range(n_rad):
+            for k in range(ang_per_sector):
+                bm.faces.new((
+                    rings[ir][k],
+                    rings[ir + 1][k],
+                    rings[ir + 1][k + 1],
+                    rings[ir][k + 1],
+                ))
 
-    mesh_name = f"{name}_CalderaMountains"
-    mesh = bpy.data.meshes.new(mesh_name)
-    bm.to_mesh(mesh)
-    bm.free()
-    _set_smooth_shading(mesh)
+        _ensure_upward_normals(bm)
+        # World-space box UVs prevent cliff-wall stretching and work seamlessly with 2K scanned rock displacement!
+        _assign_world_box_uvs(bm)
 
-    obj = bpy.data.objects.new(mesh_name, mesh)
-    if basalt_mat is not None:
-        obj.data.materials.append(basalt_mat)
-    obj["v4_horizon_ring"] = "ring3_caldera"
-    _link_obj(obj, collection)
-    return [obj]
+        mesh_name = f"{name}_CalderaMountains_{sec}"
+        mesh = bpy.data.meshes.new(mesh_name)
+        bm.to_mesh(mesh)
+        bm.free()
+        _set_smooth_shading(mesh)
+
+        obj = bpy.data.objects.new(mesh_name, mesh)
+        if basalt_mat is not None:
+            obj.data.materials.append(basalt_mat)
+        obj["v4_horizon_ring"] = "ring3_caldera"
+        _link_obj(obj, collection)
+        mountain_objs.append(obj)
+
+    return mountain_objs
 
 
 def build_planetary_terrain(
@@ -1662,7 +1826,7 @@ def _make_planetary_rings_material(
     mix_sh = nt.nodes.new("ShaderNodeMixShader")
     transp = nt.nodes.new("ShaderNodeBsdfTransparent")
     emit = nt.nodes.new("ShaderNodeEmission")
-    emit.inputs["Strength"].default_value = 1.85
+    emit.inputs["Strength"].default_value = 2.45
     nt.links.new(transp.outputs["BSDF"], mix_sh.inputs[1])
     nt.links.new(emit.outputs["Emission"], mix_sh.inputs[2])
     nt.links.new(mix_sh.outputs["Shader"], out.inputs["Surface"])
@@ -1688,44 +1852,46 @@ def _make_planetary_rings_material(
     mr_r.inputs["To Max"].default_value = 1.0
     nt.links.new(v_len.outputs["Value"], mr_r.inputs["Value"])
 
-    # Fine concentric ringlet density striations using 1D radial noise
+    # Fine concentric ringlet density striations using dual-frequency 1D radial noise
     comb_1d = nt.nodes.new("ShaderNodeCombineXYZ")
     nt.links.new(mr_r.outputs["Result"], comb_1d.inputs["X"])
 
     n_fine = nt.nodes.new("ShaderNodeTexNoise")
-    n_fine.inputs["Scale"].default_value = 26.0
-    n_fine.inputs["Detail"].default_value = 6.0
-    n_fine.inputs["Roughness"].default_value = 0.55
+    n_fine.inputs["Scale"].default_value = 38.0
+    n_fine.inputs["Detail"].default_value = 8.0
+    n_fine.inputs["Roughness"].default_value = 0.58
     nt.links.new(comb_1d.outputs["Vector"], n_fine.inputs["Vector"])
 
-    # Radial density profile with distinct C-ring, bright B-ring, dark Cassini Division (0.58..0.67), and A-ring
+    # Radial density profile: luminous inner B-ring rim, crisp dark Cassini Division (0.56..0.65), bright A-ring & outer F-ring
     cr_alpha = nt.nodes.new("ShaderNodeValToRGB")
     cr_alpha.color_ramp.elements[0].position = 0.0
     cr_alpha.color_ramp.elements[0].color = (0.0, 0.0, 0.0, 1.0)
-    a1 = cr_alpha.color_ramp.elements.new(0.08)
-    a1.color = (0.28, 0.28, 0.28, 1.0)   # translucent inner C-ring
-    a2 = cr_alpha.color_ramp.elements.new(0.24)
-    a2.color = (0.78, 0.78, 0.78, 1.0)   # dense luminous B-ring
-    a3 = cr_alpha.color_ramp.elements.new(0.55)
-    a3.color = (0.84, 0.84, 0.84, 1.0)   # bright outer B-ring shoulder
-    a4 = cr_alpha.color_ramp.elements.new(0.59)
-    a4.color = (0.02, 0.02, 0.02, 1.0)   # Cassini Division inner edge
-    a5 = cr_alpha.color_ramp.elements.new(0.67)
-    a5.color = (0.02, 0.02, 0.02, 1.0)   # Cassini Division outer edge
-    a6 = cr_alpha.color_ramp.elements.new(0.71)
-    a6.color = (0.64, 0.64, 0.64, 1.0)   # crisp A-ring
-    a7 = cr_alpha.color_ramp.elements.new(0.92)
-    a7.color = (0.42, 0.42, 0.42, 1.0)   # outer F-ring edge
+    a1 = cr_alpha.color_ramp.elements.new(0.05)
+    a1.color = (0.86, 0.86, 0.86, 1.0)   # bright luminous sunlit inner ring rim
+    a2 = cr_alpha.color_ramp.elements.new(0.16)
+    a2.color = (0.48, 0.48, 0.48, 1.0)   # translucent C-ring band
+    a3 = cr_alpha.color_ramp.elements.new(0.26)
+    a3.color = (0.86, 0.86, 0.86, 1.0)   # dense luminous B-ring
+    a4 = cr_alpha.color_ramp.elements.new(0.54)
+    a4.color = (0.92, 0.92, 0.92, 1.0)   # bright outer B-ring shoulder before Cassini gap
+    a5 = cr_alpha.color_ramp.elements.new(0.57)
+    a5.color = (0.015, 0.015, 0.015, 1.0)  # razor-crisp Cassini Division inner wall
+    a6 = cr_alpha.color_ramp.elements.new(0.65)
+    a6.color = (0.015, 0.015, 0.015, 1.0)  # razor-crisp Cassini Division outer wall
+    a7 = cr_alpha.color_ramp.elements.new(0.69)
+    a7.color = (0.76, 0.76, 0.76, 1.0)   # crisp icy A-ring
+    a8 = cr_alpha.color_ramp.elements.new(0.89)
+    a8.color = (0.48, 0.48, 0.48, 1.0)   # outer sweeping F-ring
     cr_alpha.color_ramp.elements[-1].position = 1.0
     cr_alpha.color_ramp.elements[-1].color = (0.0, 0.0, 0.0, 1.0)
     nt.links.new(mr_r.outputs["Result"], cr_alpha.inputs["Fac"])
 
     # Modulate ring density with fine concentric striations
     mr_stri = nt.nodes.new("ShaderNodeMapRange")
-    mr_stri.inputs["From Min"].default_value = 0.2
-    mr_stri.inputs["From Max"].default_value = 0.8
-    mr_stri.inputs["To Min"].default_value = 0.55
-    mr_stri.inputs["To Max"].default_value = 1.15
+    mr_stri.inputs["From Min"].default_value = 0.20
+    mr_stri.inputs["From Max"].default_value = 0.80
+    mr_stri.inputs["To Min"].default_value = 0.52
+    mr_stri.inputs["To Max"].default_value = 1.18
     nt.links.new(n_fine.outputs["Fac"], mr_stri.inputs["Value"])
 
     alpha_mul = nt.nodes.new("ShaderNodeMath")
@@ -1735,21 +1901,23 @@ def _make_planetary_rings_material(
     nt.links.new(mr_stri.outputs["Result"], alpha_mul.inputs[1])
     nt.links.new(alpha_mul.outputs["Value"], mix_sh.inputs["Fac"])
 
-    # Ring color palette: sunlit icy turquoise-silver + warm pale champagne-gold bands
+    # Ring color palette: bright sunlit inner icy-gold edge + turquoise-silver + pale champagne-gold multi-bands
     cr_col = nt.nodes.new("ShaderNodeValToRGB")
-    cr_col.color_ramp.elements[0].position = 0.05
-    cr_col.color_ramp.elements[0].color = (0.24, 0.48, 0.58, 1.0)
-    c1 = cr_col.color_ramp.elements.new(0.32)
-    c1.color = (0.78, 0.84, 0.78, 1.0)
-    c2 = cr_col.color_ramp.elements.new(0.55)
-    c2.color = (0.94, 0.86, 0.68, 1.0)   # pale sunlit gold inner Cassini rim
-    c3 = cr_col.color_ramp.elements.new(0.74)
-    c3.color = (0.48, 0.78, 0.84, 1.0)   # luminous turquoise icy A-ring
+    cr_col.color_ramp.elements[0].position = 0.04
+    cr_col.color_ramp.elements[0].color = (0.98, 0.92, 0.76, 1.0)   # luminous sunlit inner rim
+    c1 = cr_col.color_ramp.elements.new(0.18)
+    c1.color = (0.38, 0.72, 0.82, 1.0)                              # icy turquoise inner band
+    c2 = cr_col.color_ramp.elements.new(0.38)
+    c2.color = (0.82, 0.88, 0.84, 1.0)                              # silver-jade B-ring
+    c3 = cr_col.color_ramp.elements.new(0.54)
+    c3.color = (0.98, 0.88, 0.68, 1.0)                              # pale gold inner Cassini rim
+    c4 = cr_col.color_ramp.elements.new(0.72)
+    c4.color = (0.46, 0.82, 0.92, 1.0)                              # luminous turquoise icy A-ring
     cr_col.color_ramp.elements[-1].position = 0.96
-    cr_col.color_ramp.elements[-1].color = (0.34, 0.54, 0.66, 1.0)
+    cr_col.color_ramp.elements[-1].color = (0.28, 0.56, 0.74, 1.0)  # outer twilight azure edge
     nt.links.new(mr_r.outputs["Result"], cr_col.inputs["Fac"])
 
-    # Subtle sun-angle shading across the ring arc so sunlit side gleams brighter than shadowed arc
+    # Subtle sun-angle shading across the ring arc so sunlit side gleams brightly while shadowed arc deepens
     v_norm = nt.nodes.new("ShaderNodeVectorMath")
     v_norm.operation = "NORMALIZE"
     nt.links.new(tc.outputs["Object"], v_norm.inputs[0])
@@ -1761,10 +1929,10 @@ def _make_planetary_rings_material(
     mr_sh = nt.nodes.new("ShaderNodeMapRange")
     mr_sh.interpolation_type = "SMOOTHSTEP"
     mr_sh.clamp = True
-    mr_sh.inputs["From Min"].default_value = -0.85
-    mr_sh.inputs["From Max"].default_value = 0.65
-    mr_sh.inputs["To Min"].default_value = 0.28
-    mr_sh.inputs["To Max"].default_value = 1.15
+    mr_sh.inputs["From Min"].default_value = -0.88
+    mr_sh.inputs["From Max"].default_value = 0.55
+    mr_sh.inputs["To Min"].default_value = 0.34
+    mr_sh.inputs["To Max"].default_value = 1.20
     nt.links.new(dot_s.outputs["Value"], mr_sh.inputs["Value"])
 
     col_lit = nt.nodes.new("ShaderNodeMix")
@@ -1854,8 +2022,15 @@ def _make_crescent_moon_material(name: str, sun_dir: tuple[float, float, float])
     return mat
 
 
-def _make_starfield_material(name: str):
-    """Crisp subtle spectral starfield pinpoint emission shader."""
+def _make_cosmic_sky_dome_material(
+    name: str,
+    zenith_color: tuple[float, float, float] = (0.006, 0.012, 0.028),
+    horizon_color: tuple[float, float, float] = (0.012, 0.044, 0.062),
+    nebula_strength: float = 0.85,
+):
+    """Deep cosmic midnight-indigo starfield sky dome with subtle dark-teal horizon glow,
+    delicate dark-cyan cosmic nebula dust band, and crisp multi-size twinkling stars (pale blue, warm white, faint amber).
+    """
     import bpy
 
     mat = bpy.data.materials.new(name=name)
@@ -1865,7 +2040,189 @@ def _make_starfield_material(name: str):
 
     out = nt.nodes.new("ShaderNodeOutputMaterial")
     emit = nt.nodes.new("ShaderNodeEmission")
-    emit.inputs["Strength"].default_value = 2.6
+    emit.inputs["Strength"].default_value = 1.0
+    nt.links.new(emit.outputs["Emission"], out.inputs["Surface"])
+
+    tc = nt.nodes.new("ShaderNodeTexCoord")
+    v_dir = nt.nodes.new("ShaderNodeVectorMath")
+    v_dir.operation = "NORMALIZE"
+    nt.links.new(tc.outputs["Object"], v_dir.inputs[0])
+
+    sep = nt.nodes.new("ShaderNodeSeparateXYZ")
+    nt.links.new(v_dir.outputs["Vector"], sep.inputs["Vector"])
+
+    # 1. Deep cosmic midnight-indigo zenith -> subtle dark-teal horizon glow
+    mr_el = nt.nodes.new("ShaderNodeMapRange")
+    mr_el.interpolation_type = "SMOOTHSTEP"
+    mr_el.clamp = True
+    mr_el.inputs["From Min"].default_value = 0.02
+    mr_el.inputs["From Max"].default_value = 0.42
+    mr_el.inputs["To Min"].default_value = 0.0
+    mr_el.inputs["To Max"].default_value = 1.0
+    nt.links.new(sep.outputs["Z"], mr_el.inputs["Value"])
+
+    mix_sky = nt.nodes.new("ShaderNodeMix")
+    mix_sky.data_type = "RGBA"
+    nt.links.new(mr_el.outputs["Result"], mix_sky.inputs[0])
+    mix_sky.inputs[6].default_value = (horizon_color[0], horizon_color[1], horizon_color[2], 1.0)
+    mix_sky.inputs[7].default_value = (zenith_color[0], zenith_color[1], zenith_color[2], 1.0)
+
+    # 2. Delicate dark-cyan cosmic nebula dust band sweeping diagonally across the upper sky
+    mp_neb = nt.nodes.new("ShaderNodeMapping")
+    mp_neb.inputs["Rotation"].default_value = (math.radians(32.0), math.radians(-26.0), math.radians(18.0))
+    nt.links.new(v_dir.outputs["Vector"], mp_neb.inputs["Vector"])
+
+    sep_neb = nt.nodes.new("ShaderNodeSeparateXYZ")
+    nt.links.new(mp_neb.outputs["Vector"], sep_neb.inputs["Vector"])
+
+    abs_z = nt.nodes.new("ShaderNodeMath")
+    abs_z.operation = "ABSOLUTE"
+    nt.links.new(sep_neb.outputs["Z"], abs_z.inputs[0])
+
+    mr_band = nt.nodes.new("ShaderNodeMapRange")
+    mr_band.interpolation_type = "SMOOTHSTEP"
+    mr_band.clamp = True
+    mr_band.inputs["From Min"].default_value = 0.0
+    mr_band.inputs["From Max"].default_value = 0.34
+    mr_band.inputs["To Min"].default_value = 1.0
+    mr_band.inputs["To Max"].default_value = 0.0
+    nt.links.new(abs_z.outputs["Value"], mr_band.inputs["Value"])
+
+    n_neb = nt.nodes.new("ShaderNodeTexNoise")
+    n_neb.inputs["Scale"].default_value = 4.2
+    n_neb.inputs["Detail"].default_value = 8.0
+    n_neb.inputs["Roughness"].default_value = 0.62
+    n_neb.inputs["Distortion"].default_value = 0.95
+    nt.links.new(mp_neb.outputs["Vector"], n_neb.inputs["Vector"])
+
+    mr_neb_f = nt.nodes.new("ShaderNodeMapRange")
+    mr_neb_f.interpolation_type = "SMOOTHSTEP"
+    mr_neb_f.clamp = True
+    mr_neb_f.inputs["From Min"].default_value = 0.38
+    mr_neb_f.inputs["From Max"].default_value = 0.78
+    mr_neb_f.inputs["To Min"].default_value = 0.0
+    mr_neb_f.inputs["To Max"].default_value = float(nebula_strength)
+    nt.links.new(n_neb.outputs["Fac"], mr_neb_f.inputs["Value"])
+
+    neb_mask = nt.nodes.new("ShaderNodeMath")
+    neb_mask.operation = "MULTIPLY"
+    nt.links.new(mr_band.outputs["Result"], neb_mask.inputs[0])
+    nt.links.new(mr_neb_f.outputs["Result"], neb_mask.inputs[1])
+
+    # Fade nebula softly near horizon
+    mr_above = nt.nodes.new("ShaderNodeMapRange")
+    mr_above.interpolation_type = "SMOOTHSTEP"
+    mr_above.clamp = True
+    mr_above.inputs["From Min"].default_value = 0.02
+    mr_above.inputs["From Max"].default_value = 0.16
+    mr_above.inputs["To Min"].default_value = 0.0
+    mr_above.inputs["To Max"].default_value = 1.0
+    nt.links.new(sep.outputs["Z"], mr_above.inputs["Value"])
+
+    neb_mask2 = nt.nodes.new("ShaderNodeMath")
+    neb_mask2.operation = "MULTIPLY"
+    nt.links.new(neb_mask.outputs["Value"], neb_mask2.inputs[0])
+    nt.links.new(mr_above.outputs["Result"], neb_mask2.inputs[1])
+
+    cr_neb = nt.nodes.new("ShaderNodeValToRGB")
+    cr_neb.color_ramp.elements[0].position = 0.25
+    cr_neb.color_ramp.elements[0].color = (0.010, 0.036, 0.068, 1.0)   # deep indigo-cyan dust
+    e_n1 = cr_neb.color_ramp.elements.new(0.62)
+    e_n1.color = (0.016, 0.068, 0.095, 1.0)                             # delicate dark-cyan cosmic band
+    cr_neb.color_ramp.elements[-1].position = 0.90
+    cr_neb.color_ramp.elements[-1].color = (0.028, 0.048, 0.098, 1.0)   # faint slate-violet core
+    nt.links.new(n_neb.outputs["Fac"], cr_neb.inputs["Fac"])
+
+    add_neb = nt.nodes.new("ShaderNodeMix")
+    add_neb.data_type = "RGBA"
+    add_neb.blend_type = "ADD"
+    nt.links.new(neb_mask2.outputs["Value"], add_neb.inputs[0])
+    nt.links.new(mix_sky.outputs[2], add_neb.inputs[6])
+    nt.links.new(cr_neb.outputs["Color"], add_neb.inputs[7])
+
+    # 3. Crisp multi-size procedural twinkling starfield (bright primary stars + fine stardust)
+    def _add_star_layer(scale: float, dot_cut: float, bright_min: float, bright_max: float):
+        vor = nt.nodes.new("ShaderNodeTexVoronoi")
+        vor.feature = "F1"
+        vor.inputs["Scale"].default_value = scale
+        nt.links.new(v_dir.outputs["Vector"], vor.inputs["Vector"])
+
+        mr_dot = nt.nodes.new("ShaderNodeMapRange")
+        mr_dot.interpolation_type = "SMOOTHSTEP"
+        mr_dot.clamp = True
+        mr_dot.inputs["From Min"].default_value = 0.0
+        mr_dot.inputs["From Max"].default_value = dot_cut
+        mr_dot.inputs["To Min"].default_value = 1.0
+        mr_dot.inputs["To Max"].default_value = 0.0
+        nt.links.new(vor.outputs["Distance"], mr_dot.inputs["Value"])
+
+        # Random per-cell twinkle brightness variation using Voronoi Color.R
+        sep_c = nt.nodes.new("ShaderNodeSeparateColor")
+        nt.links.new(vor.outputs["Color"], sep_c.inputs["Color"])
+
+        mr_br = nt.nodes.new("ShaderNodeMapRange")
+        mr_br.clamp = True
+        mr_br.inputs["From Min"].default_value = 0.28
+        mr_br.inputs["From Max"].default_value = 1.0
+        mr_br.inputs["To Min"].default_value = bright_min
+        mr_br.inputs["To Max"].default_value = bright_max
+        nt.links.new(sep_c.outputs["Red"], mr_br.inputs["Value"])
+
+        # Spectral color from Voronoi Color.G: pale blue -> warm white -> faint amber
+        cr_st = nt.nodes.new("ShaderNodeValToRGB")
+        cr_st.color_ramp.elements[0].position = 0.22
+        cr_st.color_ramp.elements[0].color = (0.58, 0.80, 1.00, 1.0)    # pale blue star
+        es = cr_st.color_ramp.elements.new(0.58)
+        es.color = (0.98, 0.96, 0.92, 1.0)                              # crisp warm white star
+        cr_st.color_ramp.elements[-1].position = 0.88
+        cr_st.color_ramp.elements[-1].color = (1.00, 0.78, 0.50, 1.0)   # faint amber star
+        nt.links.new(sep_c.outputs["Green"], cr_st.inputs["Fac"])
+
+        m1 = nt.nodes.new("ShaderNodeMath")
+        m1.operation = "MULTIPLY"
+        nt.links.new(mr_dot.outputs["Result"], m1.inputs[0])
+        nt.links.new(mr_br.outputs["Result"], m1.inputs[1])
+
+        m2 = nt.nodes.new("ShaderNodeMath")
+        m2.operation = "MULTIPLY"
+        nt.links.new(m1.outputs["Value"], m2.inputs[0])
+        nt.links.new(mr_above.outputs["Result"], m2.inputs[1])
+
+        return m2.outputs["Value"], cr_st.outputs["Color"]
+
+    s1_fac, s1_col = _add_star_layer(scale=122.0, dot_cut=0.068, bright_min=0.0, bright_max=3.8)
+    s2_fac, s2_col = _add_star_layer(scale=275.0, dot_cut=0.062, bright_min=0.0, bright_max=1.35)
+
+    add_s1 = nt.nodes.new("ShaderNodeMix")
+    add_s1.data_type = "RGBA"
+    add_s1.blend_type = "ADD"
+    nt.links.new(s1_fac, add_s1.inputs[0])
+    nt.links.new(add_neb.outputs[2], add_s1.inputs[6])
+    nt.links.new(s1_col, add_s1.inputs[7])
+
+    add_s2 = nt.nodes.new("ShaderNodeMix")
+    add_s2.data_type = "RGBA"
+    add_s2.blend_type = "ADD"
+    nt.links.new(s2_fac, add_s2.inputs[0])
+    nt.links.new(add_s1.outputs[2], add_s2.inputs[6])
+    nt.links.new(s2_col, add_s2.inputs[7])
+
+    nt.links.new(add_s2.outputs[2], emit.inputs["Color"])
+    return mat
+
+
+def _make_starfield_material(name: str):
+    """Crisp subtle spectral starfield pinpoint emission shader (pale blue, warm white, faint amber)."""
+    import bpy
+
+    mat = bpy.data.materials.new(name=name)
+    mat.use_nodes = True
+    nt = mat.node_tree
+    nt.nodes.clear()
+
+    out = nt.nodes.new("ShaderNodeOutputMaterial")
+    emit = nt.nodes.new("ShaderNodeEmission")
+    emit.inputs["Strength"].default_value = 3.2
     nt.links.new(emit.outputs["Emission"], out.inputs["Surface"])
 
     tc = nt.nodes.new("ShaderNodeTexCoord")
@@ -1875,11 +2232,11 @@ def _make_starfield_material(name: str):
 
     cr = nt.nodes.new("ShaderNodeValToRGB")
     cr.color_ramp.elements[0].position = 0.25
-    cr.color_ramp.elements[0].color = (0.68, 0.86, 1.0, 1.0)    # cool blue-white star
-    e_mid = cr.color_ramp.elements.new(0.55)
-    e_mid.color = (0.96, 0.97, 1.0, 1.0)                         # pure crisp white star
+    cr.color_ramp.elements[0].color = (0.60, 0.82, 1.0, 1.0)     # pale icy-blue star
+    e_mid = cr.color_ramp.elements.new(0.56)
+    e_mid.color = (0.98, 0.96, 0.92, 1.0)                        # warm white star
     cr.color_ramp.elements[-1].position = 0.85
-    cr.color_ramp.elements[-1].color = (1.0, 0.90, 0.72, 1.0)    # pale warm gold star
+    cr.color_ramp.elements[-1].color = (1.0, 0.80, 0.54, 1.0)    # faint amber star
     nt.links.new(n_spec.outputs["Fac"], cr.inputs["Fac"])
     nt.links.new(cr.outputs["Color"], emit.inputs["Color"])
     return mat
@@ -1899,40 +2256,110 @@ def _tag_sky_backdrop(obj) -> None:
         pass
 
 
+def _compute_camera_facing_planet_rotation(
+    gg_pos: tuple[float, float, float],
+    ring_tilt_deg: float,
+    ring_roll_deg: float,
+):
+    """Build an exact right-handed (det=+1) 3x3->Euler rotation so the planetary ring plane ALWAYS opens cleanly
+    toward the colony viewer at `abs(ring_tilt_deg)` (never edge-on!) and sweeps diagonally at `ring_roll_deg`.
+    """
+    from mathutils import Matrix, Vector
+
+    fwd = Vector((-gg_pos[0], -gg_pos[1], -gg_pos[2])).normalized()  # planet -> colony viewer
+    world_up = Vector((0.0, 0.0, 1.0))
+    # Right-handed basis: X = camera_right (world_up x fwd), Y = -fwd (away from viewer), Z = camera_up (X x Y)
+    right = world_up.cross(fwd)
+    if right.length < 1e-5:
+        right = Vector((1.0, 0.0, 0.0))
+    else:
+        right.normalize()
+    away = -fwd
+    up = right.cross(away).normalized()
+
+    base_m = Matrix((
+        (right.x, away.x, up.x),
+        (right.y, away.y, up.y),
+        (right.z, away.z, up.z),
+    ))
+    # Roll diagonally in camera sky plane (around local Y = away), then tilt ring plane toward viewer
+    # by `open_rad` around local X so rings open into a sleek, dramatic Saturnian ellipse!
+    open_rad = math.radians(max(10.0, min(42.0, abs(ring_tilt_deg))))
+    roll_rad = math.radians(ring_roll_deg)
+    rot_m = base_m @ Matrix.Rotation(roll_rad, 3, "Y") @ Matrix.Rotation(open_rad, 3, "X")
+    return rot_m.to_euler("XYZ")
+
+
 def build_planetary_sky_backdrop(
     name: str,
     config: dict[str, Any] | None,
     collection,
 ) -> list[Any]:
-    """Build 3D colossal Ringed Gas Giant, tilted planetary rings, cratered crescent moon & starfield.
+    """Build deep cosmic midnight-indigo starfield sky dome, colossal Ringed Gas Giant + wide sweeping rings,
+    cratered crescent moon & distant hero starfield pinpoints.
 
     All created meshes have `obj.visible_shadow = False` and `obj["v4_sky_backdrop"] = True`.
     """
     import bmesh
     import bpy
-    from mathutils import Euler, Matrix
+    from mathutils import Matrix
 
     cfg = merge_terrain_config(config)
     seed = int(cfg.get("seed", 9042))
     sky_cfg = cfg.get("sky_backdrop") or {}
-    sun_dir = _normalize3(sky_cfg.get("sun_dir") or [0.62, 0.34, 0.706])
+    sun_dir = _normalize3(sky_cfg.get("sun_dir") or [0.64, 0.32, 0.70])
 
     created: list[Any] = []
+
+    # 0. Deep Cosmic Midnight-Indigo Starfield & Nebula Sky Dome (eliminates washed-out beige-grey sky!)
+    dome_cfg = sky_cfg.get("sky_dome") or {}
+    if dome_cfg.get("enabled", True):
+        dome_r = float(dome_cfg.get("radius", 820.0))
+        zenith_col = tuple(float(c) for c in (dome_cfg.get("zenith_color") or [0.006, 0.012, 0.028])[:3])
+        horiz_col = tuple(float(c) for c in (dome_cfg.get("horizon_color") or [0.012, 0.044, 0.062])[:3])
+        neb_str = float(dome_cfg.get("nebula_strength", 0.85))
+
+        bm_dome = bmesh.new()
+        bmesh.ops.create_uvsphere(bm_dome, u_segments=64, v_segments=32, radius=dome_r)
+        # Flip normals inward so the cosmic sky dome renders from inside the colony
+        bm_dome.normal_update()
+        for f in bm_dome.faces:
+            f.normal_flip()
+        bm_dome.normal_update()
+
+        mesh_dome = bpy.data.meshes.new(f"{name}_SkyBackdropDome")
+        bm_dome.to_mesh(mesh_dome)
+        bm_dome.free()
+        _set_smooth_shading(mesh_dome)
+
+        obj_dome = bpy.data.objects.new(f"{name}_SkyBackdropDome", mesh_dome)
+        obj_dome.location = (0.0, 0.0, 0.0)
+        obj_dome.data.materials.append(
+            _make_cosmic_sky_dome_material(
+                f"{name}_CosmicSkyDomeMat",
+                zenith_color=zenith_col,
+                horizon_color=horiz_col,
+                nebula_strength=neb_str,
+            )
+        )
+        _tag_sky_backdrop(obj_dome)
+        _link_obj(obj_dome, collection)
+        created.append(obj_dome)
+
     gg_cfg = sky_cfg.get("gas_giant") or {}
     gg_pos = (0.0, 0.0, 0.0)
-    gg_rad = float(gg_cfg.get("radius", 126.0))
+    gg_rad = float(gg_cfg.get("radius", 72.0))
 
-    # 1. Colossal Ringed Gas Giant Sphere + Tilted Concentric Beveled Annular Ring System
+    # 1. Colossal Ringed Gas Giant Sphere + Wide Sweeping Tilted Concentric Beveled Annular Ring System
     if gg_cfg.get("enabled", True):
         gg_dist = float(gg_cfg.get("distance", 520.0))
-        gg_az = float(gg_cfg.get("azimuth_deg", 16.0))
-        gg_el = float(gg_cfg.get("elevation_deg", 34.0))
+        gg_az = float(gg_cfg.get("azimuth_deg", -26.0))
+        gg_el = float(gg_cfg.get("elevation_deg", 28.5))
         gg_pos = _sky_spherical_to_xyz(gg_dist, gg_az, gg_el)
 
-        ring_tilt = math.radians(float(gg_cfg.get("ring_tilt_deg", 24.0)))
-        ring_roll = math.radians(float(gg_cfg.get("ring_roll_deg", -16.0)))
-        ring_yaw = math.radians(gg_az)
-        planet_rot = Euler((ring_tilt, ring_roll, -ring_yaw), "XYZ")
+        ring_tilt_deg = float(gg_cfg.get("ring_tilt_deg", 17.5))
+        ring_roll_deg = float(gg_cfg.get("ring_roll_deg", -22.0))
+        planet_rot = _compute_camera_facing_planet_rotation(gg_pos, ring_tilt_deg, ring_roll_deg)
 
         # Gas Giant UV Sphere
         bm_gg = bmesh.new()
@@ -1951,12 +2378,12 @@ def build_planetary_sky_backdrop(
         _link_obj(obj_gg, collection)
         created.append(obj_gg)
 
-        # Concentric Beveled Thin Annular Planetary Ring System
-        r_in = gg_rad * float(gg_cfg.get("ring_inner_scale", 1.34))
-        r_out = gg_rad * float(gg_cfg.get("ring_outer_scale", 2.22))
+        # Wide Sweeping Concentric Beveled Thin Annular Planetary Ring System
+        r_in = gg_rad * float(gg_cfg.get("ring_inner_scale", 1.32))
+        r_out = gg_rad * float(gg_cfg.get("ring_outer_scale", 2.42))
         ring_thick = max(0.35, gg_rad * 0.0045)
         n_seg = 96
-        n_rings = 10
+        n_rings = 12
 
         bm_ring = bmesh.new()
         top_grid: list[list[Any]] = []
@@ -2010,9 +2437,9 @@ def build_planetary_sky_backdrop(
     moon_cfg = sky_cfg.get("moon") or {}
     if moon_cfg.get("enabled", True):
         m_dist = float(moon_cfg.get("distance", 490.0))
-        m_az = float(moon_cfg.get("azimuth_deg", -24.0))
-        m_el = float(moon_cfg.get("elevation_deg", 26.0))
-        m_rad = float(moon_cfg.get("radius", 23.0))
+        m_az = float(moon_cfg.get("azimuth_deg", 9.0))
+        m_el = float(moon_cfg.get("elevation_deg", 24.5))
+        m_rad = float(moon_cfg.get("radius", 18.5))
         m_pos = _sky_spherical_to_xyz(m_dist, m_az, m_el)
 
         bm_m = bmesh.new()
@@ -2030,12 +2457,12 @@ def build_planetary_sky_backdrop(
         _link_obj(obj_m, collection)
         created.append(obj_m)
 
-    # 3. Subtle Distant Starfield Pinpoints (avoiding gas giant disk)
+    # 3. Hero Distant 3D Starfield Pinpoints (avoiding gas giant disk)
     sf_cfg = sky_cfg.get("starfield") or {}
     if sf_cfg.get("enabled", True):
-        n_stars = max(16, int(sf_cfg.get("count", 160)))
+        n_stars = max(16, int(sf_cfg.get("count", 200)))
         sf_dist = float(sf_cfg.get("distance", 670.0))
-        min_el = float(sf_cfg.get("min_elevation_deg", 12.0))
+        min_el = float(sf_cfg.get("min_elevation_deg", 10.0))
 
         bm_sf = bmesh.new()
         placed = 0
@@ -2055,7 +2482,7 @@ def build_planetary_sky_backdrop(
                 dot_gg = s_dir[0] * gg_dir[0] + s_dir[1] * gg_dir[1] + s_dir[2] * gg_dir[2]
                 if dot_gg > gg_cos_cut:
                     continue
-            star_r = 0.65 + 1.15 * (_hash2(idx, 71, seed + 2237) ** 2.2)
+            star_r = 0.55 + 1.05 * (_hash2(idx, 71, seed + 2237) ** 2.4)
             bmesh.ops.create_icosphere(
                 bm_sf,
                 subdivisions=1,

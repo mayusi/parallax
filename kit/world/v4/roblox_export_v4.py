@@ -18,9 +18,11 @@ Usage:
 from __future__ import annotations
 
 import argparse
+import glob
 import json
 import os
 import re
+import shutil
 import subprocess
 import sys
 import time
@@ -28,15 +30,34 @@ from typing import Any
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 WORLD_DIR = os.path.dirname(HERE)
-PROP3D_DIR = os.path.join(WORLD_DIR, "prop3d")
 REPO_ROOT = os.path.abspath(os.path.join(WORLD_DIR, "..", ".."))
-for _p in (HERE, WORLD_DIR, PROP3D_DIR):
+for _p in (HERE, WORLD_DIR):
     if _p not in sys.path:
         sys.path.insert(0, _p)
 
-import paths as P  # noqa: E402
 import poi_builder  # noqa: E402
 import polyhaven_catalog as PH  # noqa: E402
+
+
+def _find_blender() -> str | None:
+    """Locate the local Blender executable via env vars, PATH, or standard install paths."""
+    for env_key in ("BLENDER_BIN", "BLENDER", "KIT_BLENDER"):
+        cand = (os.environ.get(env_key) or "").strip()
+        if cand and os.path.isfile(cand):
+            return os.path.abspath(cand)
+    which_b = shutil.which("blender")
+    if which_b:
+        return os.path.abspath(which_b)
+    for pattern in (
+        r"C:\Program Files\Blender Foundation\Blender *\blender.exe",
+        r"C:\Program Files (x86)\Blender Foundation\Blender *\blender.exe",
+        "/Applications/Blender.app/Contents/MacOS/Blender",
+    ):
+        matches = sorted(glob.glob(pattern), reverse=True)
+        for m in matches:
+            if os.path.isfile(m):
+                return os.path.abspath(m)
+    return None
 
 HARD_MAX_TRIS = 20000
 DEFAULT_MAX_TRIS = 20000
@@ -1329,7 +1350,7 @@ def export_v4_to_roblox(
     if not os.path.isfile(blend_path):
         raise FileNotFoundError(f"Blend file not found: {blend_path} (run scene_composer.py first)")
 
-    blender_exe = P.find_blender()
+    blender_exe = _find_blender()
     if not blender_exe:
         raise RuntimeError("Blender executable not found")
 

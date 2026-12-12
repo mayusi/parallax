@@ -35,9 +35,45 @@ import foliage_gn  # noqa: E402
 import placement_audit  # noqa: E402
 import polyhaven_catalog as PH  # noqa: E402
 try:
+    import asset_forge  # noqa: E402
+except Exception:
+    asset_forge = None
+try:
+    import hero_props  # noqa: E402
+except Exception:
+    hero_props = None
+try:
     import terrain_sculpt  # noqa: E402
 except Exception:
     terrain_sculpt = None
+
+DISALLOWED_AI3D_SOURCES = frozenset({"gpu", "trellis2", "hunyuan3d21", "partcrafter", "triposr", "instantmesh", "ai3d", "gen3d"})
+
+
+def validate_scene_no_ai3d(spec: dict[str, Any]) -> None:
+    """Fail-fast guard enforcing World v4 Zero-AI-3D policy before any scene work begins."""
+    disallowed = getattr(asset_forge, "DISALLOWED_GENERATIVE_3D_SOURCES", DISALLOWED_AI3D_SOURCES)
+    for p_cfg in spec.get("props") or []:
+        src = str(p_cfg.get("source") or "").strip().lower()
+        if src in disallowed:
+            raise ValueError(
+                f"Generative 3D AI model synthesis ('{src}') is disabled in Parallax World v4 "
+                f"(prop '{p_cfg.get('name') or p_cfg.get('asset')}'); use Tier-1 'polyhaven', Tier-2 'cad', or vetted 'local' meshes."
+            )
+        p_path = p_cfg.get("path")
+        if p_path:
+            if asset_forge is not None and hasattr(asset_forge, "is_disallowed_ai3d_path"):
+                is_bad = bool(asset_forge.is_disallowed_ai3d_path(str(p_path)))
+            else:
+                norm_p = str(p_path).replace("\\", "/").lower()
+                is_bad = "build/worldprops/make/" in norm_p or any(
+                    tok in norm_p for tok in (".trellis.", ".hunyuan.", ".partcrafter.", ".triposr.", ".instantmesh.")
+                )
+            if is_bad:
+                raise ValueError(
+                    f"Disallowed generative AI-3D mesh path '{p_path}' on prop '{p_cfg.get('name') or p_cfg.get('asset')}'; "
+                    "use Tier-1 'polyhaven' CC0 scans or Tier-2 'cad' Blender assemblies."
+                )
 
 
 STUD_PER_METER = 1.0 / 0.28  # 3.57142857 studs per real meter
@@ -130,10 +166,11 @@ def _setup_hdri_and_atmosphere(scene, cfg: dict[str, Any], style_mode: str, ligh
         "exoplanet_dark": {
             "hdri": "rogland_clear_night",
             "hdri_rot_deg": 18.0,
-            "hdri_strength": 0.68,
-            "exposure": 0.28,
-            "volumetric_density": 0.00075,
-            "haze_color": (0.28, 0.44, 0.70),
+            "hdri_strength": 0.48,
+            "hdri_tint": (0.14, 0.20, 0.36),
+            "exposure": 0.22,
+            "volumetric_density": 0.00028,
+            "haze_color": (0.10, 0.18, 0.34),
         },
     }.get(mood, {})
 
@@ -176,7 +213,17 @@ def _setup_hdri_and_atmosphere(scene, cfg: dict[str, Any], style_mode: str, ligh
         env.image = bpy.data.images.load(hdri_path, check_existing=True)
         nt.links.new(tc.outputs["Generated"], mp.inputs["Vector"])
         nt.links.new(mp.outputs["Vector"], env.inputs["Vector"])
-        nt.links.new(env.outputs["Color"], bg.inputs["Color"])
+        hdri_tint = cfg.get("hdri_tint") or mood_defaults.get("hdri_tint")
+        if hdri_tint is not None:
+            mx = nt.nodes.new("ShaderNodeMix")
+            mx.data_type = "RGBA"
+            mx.blend_type = "MULTIPLY"
+            mx.inputs["Factor"].default_value = 1.0
+            mx.inputs["B"].default_value = (float(hdri_tint[0]), float(hdri_tint[1]), float(hdri_tint[2]), 1.0)
+            nt.links.new(env.outputs["Color"], mx.inputs["A"])
+            nt.links.new(mx.outputs["Result"], bg.inputs["Color"])
+        else:
+            nt.links.new(env.outputs["Color"], bg.inputs["Color"])
     else:
         sky = nt.nodes.new("ShaderNodeTexSky")
         sky.sky_type = "NISHITA"
@@ -1813,6 +1860,7 @@ def build_and_render_scene(spec: dict[str, Any]) -> dict[str, Any]:
     import bpy
     from mathutils import Vector
 
+    validate_scene_no_ai3d(spec)
     t0 = time.time()
     name = str(spec.get("name") or "WorldV4Scene")
     style_mode = str(spec.get("style_mode") or "cinema_blender")
@@ -1924,6 +1972,8 @@ def build_and_render_scene(spec: dict[str, Any]) -> dict[str, Any]:
         ("beacon_amber_strip", "v4_beacon_amber_strip", "beacon_amber_strip"),
         ("reactor_core_cyan", "v4_reactor_core_cyan", "reactor_core_cyan"),
         ("tungsten_interior_strip", "v4_tungsten_interior_strip", "tungsten_interior_strip"),
+        ("rubber_tire_tread", "v4_rubber_tire_tread", "rubber_tire_tread"),
+        ("alloy_wheel_metal", "v4_alloy_wheel_metal", "alloy_wheel_metal"),
     ):
         if m_role in v4_roles:
             built = env_materials.build_v4_material(m_name, m_role, style_mode=style_mode)
@@ -2465,15 +2515,46 @@ def build_and_render_scene(spec: dict[str, Any]) -> dict[str, Any]:
         if rug_ob is not None:
             rug_ob["v4_support_role"] = "floor"
 
-    # 6. Place Dense Real CC0 Poly Haven Photogrammetry Models & Procedural Cafe Storytelling Props!
+    # 6. Place Dense Real CC0 Poly Haven Photogrammetry Models, Tier-2 Blender CAD Hero Assemblies & Procedural Props!
     lib = _AssetLibrary(col_props)
     placed_props = 0
     prop_entries: list[dict[str, Any]] = []
     arch_shelving_entries: list[dict[str, Any]] = []
+
     for p_cfg in spec.get("props") or []:
         asset_str = str(p_cfg.get("asset") or "")
+        src_str = str(p_cfg.get("source") or "").strip().lower()
         is_arch_shelving = asset_str == "proc:wood_shelving"
-        if asset_str.startswith("proc:") or p_cfg.get("procedural"):
+        if src_str == "cad" or asset_str.startswith("cad:"):
+            if hero_props is None:
+                raise RuntimeError("Tier-2 CAD prop requested but kit/world/v4/hero_props.py failed to import")
+            cad_kind = asset_str.split(":", 1)[1].strip() if ":" in asset_str else asset_str.strip()
+            cad_name = str(p_cfg.get("name") or f"CAD_{cad_kind}")
+            cad_objs = hero_props.build_cad_hero_prop(
+                kind=cad_kind,
+                name=cad_name,
+                location=tuple(p_cfg["location"]),
+                yaw_deg=float(p_cfg.get("yaw", 0.0)),
+                mats=mats,
+                collection=col_props,
+                scale=float(p_cfg.get("scale", 1.0)),
+            )
+            ob = None
+            cad_meshes = [o for o in (cad_objs or []) if o is not None and o.type == "MESH"]
+            if len(cad_meshes) == 1:
+                ob = cad_meshes[0]
+                ob.name = cad_name
+            elif len(cad_meshes) > 1:
+                # Join multi-material CAD assembly into one cohesive Mesh object (all <= 18k tris)
+                # so BVH contact snapping, room-density counting, and sibling-overlap checks treat it as one rigid hero!
+                bpy.ops.object.select_all(action="DESELECT")
+                for co in cad_meshes:
+                    co.select_set(True)
+                bpy.context.view_layer.objects.active = cad_meshes[0]
+                bpy.ops.object.join()
+                ob = bpy.context.view_layer.objects.active
+                ob.name = cad_name
+        elif asset_str.startswith("proc:") or p_cfg.get("procedural"):
             ob = _build_procedural_prop(p_cfg, mats, col_arch if is_arch_shelving else col_props)
         else:
             ob = lib.place(
@@ -2590,7 +2671,8 @@ def build_and_render_scene(spec: dict[str, Any]) -> dict[str, Any]:
     )
 
     for lt in spec.get("lights") or []:
-        if lt.get("type") == "spot":
+        lt_type = str(lt.get("type") or "point").strip().lower()
+        if lt_type == "spot":
             _add_spot_light(
                 lt["name"],
                 tuple(lt["location"]),
@@ -2600,6 +2682,21 @@ def build_and_render_scene(spec: dict[str, Any]) -> dict[str, Any]:
                 spot_deg=float(lt.get("spot_deg", 62.0)),
                 collection=col_lights,
             )
+        elif lt_type == "area":
+            ld = bpy.data.lights.new(lt["name"], type="AREA")
+            ld.energy = float(lt.get("energy", 650.0))
+            ld.color = tuple(lt.get("color", (0.94, 0.96, 1.0)))
+            ld.shape = "RECTANGLE"
+            ld.size = float(lt.get("size_x", 5.0))
+            ld.size_y = float(lt.get("size_y", 3.5))
+            lo = bpy.data.objects.new(lt["name"], ld)
+            lo.location = tuple(lt["location"])
+            if hasattr(lo, "visible_glossy"):
+                lo.visible_glossy = False
+            if lt.get("target"):
+                d_vec = Vector(lt["target"]) - Vector(lt["location"])
+                lo.rotation_euler = d_vec.to_track_quat("-Z", "Y").to_euler()
+            col_lights.objects.link(lo)
         else:
             _add_point_light(
                 lt["name"],

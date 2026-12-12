@@ -1,30 +1,76 @@
-"""asset_forge.py -- 3-Tier Hybrid Asset Sourcing Engine for Parallax World v4.
+"""asset_forge.py -- 3-Tier Zero-AI-3D Asset Sourcing Engine for Parallax World v4.
 
-Resolves semantic scene assets through three quality tiers (NEVER primitive boxes for hero/organic props!):
+Resolves semantic scene assets strictly through three deterministic, production-grade tiers
+(generative 3D AI model synthesis is hard-banned in World v4 — NEVER melted clay meshes or primitive boxes!):
   Tier 1: Real CC0 Poly Haven photogrammetry / studio-scanned glTF 3D models (`polyhaven_catalog.py`)
-  Tier 2: Local GPU generative 3D synthesis (`FLUX.2` concept -> `BiRefNet` -> `TRELLIS.2` / `Hunyuan3D 2.1`)
-          via self-contained `kit/world/prop3d/pipeline.py` (strictly zero edits to standalone 3D lane!)
-  Tier 3: Published local `build/worldmeshes/` prop3d FBX/OBJ/glTF assets
+  Tier 2: Precision Blender hard-surface CAD hero assemblies (`hero_props.py` — `source="cad"`)
+  Tier 3: Vetted artist local FBX/OBJ/glTF/GLB assets (`source="local"`, strictly excluding AI-3D outputs)
 
-Every resolved asset returns `{id, tier, path, format, license}` ready for native Blender import.
+Every resolved asset returns `{id, tier, format, license, ...}` ready for native Blender import or build.
 """
 
 from __future__ import annotations
 
-import json
 import os
-import subprocess
 import sys
 from typing import Any
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 WORLD_DIR = os.path.dirname(HERE)
 REPO_ROOT = os.path.abspath(os.path.join(WORLD_DIR, "..", ".."))
-PROP3D_PIPELINE = os.path.join(WORLD_DIR, "prop3d", "pipeline.py")
 
 if HERE not in sys.path:
     sys.path.insert(0, HERE)
 import polyhaven_catalog as PH  # noqa: E402
+
+DISALLOWED_GENERATIVE_3D_SOURCES = frozenset({
+    "gpu",
+    "trellis2",
+    "hunyuan3d21",
+    "partcrafter",
+    "triposr",
+    "instantmesh",
+    "ai3d",
+    "gen3d",
+})
+
+_DISALLOWED_AI3D_PATH_MARKERS = (
+    "build/worldprops/make/",
+    ".trellis.",
+    ".hunyuan.",
+    ".partcrafter.",
+    ".triposr.",
+    ".instantmesh.",
+)
+
+_FALLBACK_CAD_BUILDERS = frozenset({
+    "exo_rover_6x6",
+    "crystalline_containment_core",
+    "sci_fi_console",
+    "cryo_rack",
+})
+
+
+def is_disallowed_ai3d_path(path: str) -> bool:
+    """Return True if a local mesh path points to a banned generative-3D AI artifact."""
+    norm = str(path or "").replace("\\", "/").strip().lower()
+    if not norm:
+        return False
+    if norm.endswith("/build/worldprops/make") or norm == "build/worldprops/make":
+        return True
+    return any(marker in norm for marker in _DISALLOWED_AI3D_PATH_MARKERS)
+
+
+def _registered_cad_builders() -> set[str]:
+    try:
+        import hero_props  # noqa: E402
+
+        reg = getattr(hero_props, "CAD_HERO_BUILDERS", None)
+        if isinstance(reg, dict) and reg:
+            return set(reg.keys())
+    except ImportError:
+        pass
+    return set(_FALLBACK_CAD_BUILDERS)
 
 
 def resolve_tier1_polyhaven(asset_id: str, res: str = "2k") -> dict[str, Any]:
@@ -39,86 +85,49 @@ def resolve_tier1_polyhaven(asset_id: str, res: str = "2k") -> dict[str, Any]:
     }
 
 
-def forge_tier2_gpu(
-    name: str,
-    prompt: str,
-    height_studs: float = 4.0,
-    engine: str = "trellis2",
-    work_dir: str | None = None,
-    out_meshes_dir: str | None = None,
-) -> dict[str, Any]:
-    """Generate a bespoke 3D hero asset using local GPU FLUX.2 + BiRefNet + TRELLIS.2/Hunyuan3D via kit/world/prop3d."""
-    work = os.path.abspath(work_dir or os.path.join(REPO_ROOT, "build", "worldprops"))
-    out_m = os.path.abspath(out_meshes_dir or os.path.join(REPO_ROOT, "build", "worldmeshes"))
-
-    # Reuse already-forged GLB/FBX in work dir if present!
-    cand_glb = os.path.join(work, "make", name, f"{name}.glb")
-    if os.path.isfile(cand_glb) and os.path.getsize(cand_glb) > 1024:
-        return {
-            "id": name,
-            "tier": f"tier2_gpu_{engine}",
-            "path": cand_glb,
-            "format": "glb",
-            "license": "generated_local",
-            "cached": True,
-        }
-
-    cmd = [
-        sys.executable,
-        PROP3D_PIPELINE,
-        "make",
-        name,
-        "--prompt",
-        prompt,
-        "--engine",
-        engine,
-        "--height",
-        str(height_studs),
-        "--work",
-        work,
-        "--out",
-        out_m,
-    ]
-    proc = subprocess.run(cmd, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=420, check=False)
-    if proc.returncode != 0:
-        tail = ((proc.stderr or "") + "\n" + (proc.stdout or "")).strip().splitlines()[-15:]
-        raise RuntimeError(f"Tier 2 GPU forge failed for '{name}' (exit {proc.returncode}):\n" + "\n".join(tail))
-
-    # Locate generated glb or fbx
-    for cand in (
-        os.path.join(work, "make", name, f"{name}.glb"),
-        os.path.join(work, "make", name, "mesh.glb"),
-        os.path.join(out_m, f"{name}.fbx"),
-    ):
-        if os.path.isfile(cand):
-            return {
-                "id": name,
-                "tier": f"tier2_gpu_{engine}",
-                "path": cand,
-                "format": os.path.splitext(cand)[1].lstrip(".").lower(),
-                "license": "generated_local",
-                "cached": False,
-            }
-    raise FileNotFoundError(f"Tier 2 GPU forge succeeded for '{name}' but no GLB/FBX artifact found under {work}")
+def resolve_tier2_cad(builder_kind: str) -> dict[str, Any]:
+    """Resolve a precision Blender hard-surface CAD hero builder from `hero_props.py`."""
+    raw = str(builder_kind or "").strip()
+    kind = raw.split(":", 1)[1].strip() if raw.lower().startswith("cad:") else raw
+    avail = _registered_cad_builders()
+    if kind not in avail:
+        raise ValueError(
+            f"Unknown Tier-2 CAD hero builder '{kind}' (available: {', '.join(sorted(avail))})"
+        )
+    return {
+        "id": kind,
+        "tier": "tier2_blender_cad",
+        "builder": kind,
+        "format": "blender_cad",
+        "license": "MIT",
+    }
 
 
 def resolve_asset(spec: dict[str, Any]) -> dict[str, Any]:
-    """Resolve an asset descriptor dict `{id, source, ...}` across Tier 1 / Tier 2 / Tier 3."""
-    source = str(spec.get("source") or "polyhaven").lower()
+    """Resolve an asset descriptor dict `{id, source, ...}` across Tier 1 / Tier 2 CAD / Tier 3 Local."""
+    source = str(spec.get("source") or "polyhaven").strip().lower()
+    if source in DISALLOWED_GENERATIVE_3D_SOURCES:
+        raise ValueError(
+            "Generative 3D AI model synthesis is disabled in Parallax World v4; "
+            "use Tier-1 'polyhaven', Tier-2 'cad', or vetted artist 'local' meshes."
+        )
     if source == "polyhaven":
         return resolve_tier1_polyhaven(str(spec["id"]), res=str(spec.get("res", "2k")))
-    if source in ("gpu", "trellis2", "hunyuan3d21", "partcrafter"):
-        eng = "trellis2" if source == "gpu" else source
-        return forge_tier2_gpu(
-            name=str(spec["id"]),
-            prompt=str(spec["prompt"]),
-            height_studs=float(spec.get("height", 4.0)),
-            engine=eng,
-        )
+    if source == "cad":
+        return resolve_tier2_cad(str(spec.get("builder") or spec["id"]))
     if source == "local":
-        p = str(spec["path"])
-        if not os.path.isabs(p):
-            p = os.path.join(REPO_ROOT, p)
+        raw_p = str(spec["path"])
+        if is_disallowed_ai3d_path(raw_p):
+            raise ValueError(
+                f"Generative 3D AI mesh path is disallowed in Parallax World v4: '{raw_p}'. "
+                "Use Tier-1 'polyhaven', Tier-2 'cad', or vetted artist 'local' meshes."
+            )
+        p = raw_p if os.path.isabs(raw_p) else os.path.join(REPO_ROOT, raw_p)
+        if is_disallowed_ai3d_path(p):
+            raise ValueError(
+                f"Generative 3D AI mesh path is disallowed in Parallax World v4: '{p}'. "
+                "Use Tier-1 'polyhaven', Tier-2 'cad', or vetted artist 'local' meshes."
+            )
         if not os.path.isfile(p):
             raise FileNotFoundError(f"Local asset not found: {p}")
         return {

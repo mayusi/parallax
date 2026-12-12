@@ -4568,8 +4568,8 @@ def build_exoplanet_biodome(
     tunnel_side = str(spec.get("tunnel_side", "west")).lower()
     graphics = spec.get("graphics") or {}
 
-    m_hull = _pick_mat(mats, "titanium_hull_dark", "iron", "bronze_arch", "dark_cedar_yakisugi")
-    m_trim = _pick_mat(mats, "titanium_trim_light", "plinth", "cornice", "brass")
+    m_hull = _pick_mat(mats, "titanium_hull_dark", "metal_dark", "iron", "bronze_arch")
+    m_trim = _pick_mat(mats, "titanium_trim_light", "alloy_wheel_metal", "metal_brushed", "plinth", "cornice")
     m_grate = _pick_mat(mats, "grated_steel_catwalk", "titanium_hull_dark", "floor", "iron")
     m_glass = _pick_mat(mats, "glass")
     m_holo = _pick_mat(mats, "holo_cyan_display", "reactor_core_cyan", "biolum_crystal_cyan", "bulb")
@@ -4656,22 +4656,106 @@ def build_exoplanet_biodome(
             g_trim.box_local(-0.55, 0.55, -0.42, 0.42, 0.40, 2.35, xf_b, bevel=0.04)
 
     # 3 Horizontal Ring Girders (at 24 deg, 48 deg, and 73 deg sky-oculus!)
-    for phi_deg, r_tube, skip_portals in ((24.0, 0.22, True), (48.0, 0.20, False), (73.0, 0.34, False)):
+    # + Machined Circular Bolted Geodesic Hub-Node Gusset Plates at meridian/ring intersections
+    # + Warm Golden-Amber Interior Ring Uplight Strips beneath the 24 deg & 48 deg girders!
+    def _add_geodesic_hub_node(grp, pt, n_vec, r_plate: float, thick: float):
+        import bmesh
+        n_u = Vector(n_vec).normalized()
+        ref = Vector((0.0, 0.0, 1.0)) if abs(n_u.z) < 0.92 else Vector((1.0, 0.0, 0.0))
+        tx = ref.cross(n_u).normalized()
+        ty = n_u.cross(tx).normalized()
+        rot = Matrix((
+            (tx.x, ty.x, n_u.x, pt[0]),
+            (tx.y, ty.y, n_u.y, pt[1]),
+            (tx.z, ty.z, n_u.z, pt[2]),
+            (0.0,  0.0,  0.0,   1.0),
+        ))
+        bmesh.ops.create_cone(
+            grp.bm,
+            cap_ends=True,
+            cap_tris=False,
+            segments=10,
+            radius1=r_plate,
+            radius2=r_plate * 0.86,
+            depth=thick,
+            matrix=rot,
+        )
+        bmesh.ops.create_cone(
+            grp.bm,
+            cap_ends=True,
+            cap_tris=False,
+            segments=8,
+            radius1=r_plate * 0.38,
+            radius2=r_plate * 0.30,
+            depth=thick * 0.55,
+            matrix=rot @ Matrix.Translation((0.0, 0.0, thick * 0.45)),
+        )
+        r_bolt = r_plate * 0.66
+        for bk in range(6):
+            ba = bk * (math.pi / 3.0)
+            bmesh.ops.create_cone(
+                grp.bm,
+                cap_ends=True,
+                cap_tris=False,
+                segments=6,
+                radius1=0.055,
+                radius2=0.048,
+                depth=0.075,
+                matrix=rot @ Matrix.Translation((r_bolt * math.cos(ba), r_bolt * math.sin(ba), thick * 0.52)),
+            )
+
+    for phi_deg, r_tube, skip_portals, add_uplight in (
+        (24.0, 0.22, True, True),
+        (48.0, 0.20, False, True),
+        (73.0, 0.34, False, False),
+    ):
         phi = math.radians(phi_deg)
         rr, zz = _dome_rz(phi)
         n_rg = 36
         seg_pts = []
+        up_pts = []
+        cove_pts = []
         for k in range(n_rg + 1):
             a = 2.0 * math.pi * (k / n_rg)
             blocked = skip_portals and any(_ang_dist(a, pa) < 0.32 for pa in portal_angs)
             if blocked:
                 if len(seg_pts) >= 2:
                     g_trim.tube_pts(seg_pts, r=r_tube, segs=8)
-                seg_pts = []
+                if add_uplight and len(up_pts) >= 2:
+                    g_trim.tube_pts(cove_pts, r=0.11, segs=6)
+                    g_tung.tube_pts(up_pts, r=0.085, segs=6)
+                seg_pts, up_pts, cove_pts = [], [], []
             else:
                 seg_pts.append((rr * math.cos(a), rr * math.sin(a), zz))
+                if add_uplight:
+                    cove_pts.append(((rr - 0.26) * math.cos(a), (rr - 0.26) * math.sin(a), zz - 0.18))
+                    up_pts.append(((rr - 0.34) * math.cos(a), (rr - 0.34) * math.sin(a), zz - 0.14))
         if len(seg_pts) >= 2:
             g_trim.tube_pts(seg_pts, r=r_tube, segs=8)
+        if add_uplight and len(up_pts) >= 2:
+            g_trim.tube_pts(cove_pts, r=0.11, segs=6)
+            g_tung.tube_pts(up_pts, r=0.085, segs=6)
+        # Place machined bolted geodesic hub-node gusset plates at every meridian intersection!
+        r_node = 0.60 if phi_deg >= 70.0 else 0.52
+        for m_i in range(n_merid):
+            ang = 2.0 * math.pi * (m_i / n_merid) + (math.pi / n_merid)
+            if skip_portals and any(_ang_dist(ang, pa) < 0.30 for pa in portal_angs):
+                continue
+            pt_n = (rr * math.cos(ang), rr * math.sin(ang), zz)
+            n_out = (math.cos(phi) * math.cos(ang) * H_dome, math.cos(phi) * math.sin(ang) * H_dome, math.sin(phi) * R)
+            _add_geodesic_hub_node(g_trim, pt_n, n_out, r_plate=r_node, thick=0.28)
+    # Warm golden-amber interior floor-perimeter cove light ring (skipping portals) for rich warm-inside contrast!
+    fl_pts = []
+    for k in range(37):
+        a = 2.0 * math.pi * (k / 36.0)
+        if any(_ang_dist(a, pa) < 0.34 for pa in portal_angs):
+            if len(fl_pts) >= 2:
+                g_tung.tube_pts(fl_pts, r=0.055, segs=6)
+            fl_pts = []
+        else:
+            fl_pts.append(((R - 0.65) * math.cos(a), (R - 0.65) * math.sin(a), FLOOR_Z + 0.14))
+    if len(fl_pts) >= 2:
+        g_tung.tube_pts(fl_pts, r=0.055, segs=6)
 
     # Smooth curved tinted-glass dome shell panels + clear sky-oculus lens (leaving both airlock portals 100% open!)
     bm_gl = g_glass.bm
@@ -5011,8 +5095,8 @@ def build_exoplanet_rover_bay(
     bridge_side = str(spec.get("bridge_side", "east")).lower()
     graphics = spec.get("graphics") or {}
 
-    m_hull = _pick_mat(mats, "titanium_hull_dark", "iron", "bronze_arch")
-    m_trim = _pick_mat(mats, "titanium_trim_light", "plinth", "cornice", "brass")
+    m_hull = _pick_mat(mats, "titanium_hull_dark", "metal_dark", "iron", "bronze_arch")
+    m_trim = _pick_mat(mats, "titanium_trim_light", "alloy_wheel_metal", "metal_brushed", "plinth", "cornice")
     m_grate = _pick_mat(mats, "grated_steel_catwalk", "titanium_hull_dark", "floor", "iron")
     m_glass = _pick_mat(mats, "glass")
     m_reactor = _pick_mat(mats, "reactor_core_cyan", "holo_cyan_display", "biolum_crystal_cyan", "bulb")
@@ -5411,8 +5495,8 @@ def build_exoplanet_cantina(
     tunnel_side = str(spec.get("tunnel_side", "east")).lower()
     graphics = spec.get("graphics") or {}
 
-    m_hull = _pick_mat(mats, "titanium_hull_dark", "iron", "bronze_arch")
-    m_trim = _pick_mat(mats, "titanium_trim_light", "plinth", "cornice", "brass")
+    m_hull = _pick_mat(mats, "titanium_hull_dark", "metal_dark", "iron", "bronze_arch")
+    m_trim = _pick_mat(mats, "titanium_trim_light", "alloy_wheel_metal", "metal_brushed", "plinth", "cornice")
     m_oak = _pick_mat(mats, "cantina_warm_oak", "cedar_slats", "floor", "wood_dark")
     m_booth = _pick_mat(mats, "crimson_velvet", "awning_burg", "cantina_warm_oak", "wood_dark")
     m_brass = _pick_mat(mats, "brass", "titanium_trim_light")
@@ -5730,8 +5814,8 @@ def build_exoplanet_catwalk_bridge(
     dz = float(deck_z)
     pbz = float(pier_bottom_z)
 
-    m_hull = _pick_mat(mats, "titanium_hull_dark", "iron", "bronze_arch")
-    m_trim = _pick_mat(mats, "titanium_trim_light", "plinth", "cornice")
+    m_hull = _pick_mat(mats, "titanium_hull_dark", "metal_dark", "iron", "bronze_arch")
+    m_trim = _pick_mat(mats, "titanium_trim_light", "alloy_wheel_metal", "metal_brushed", "plinth", "cornice")
     m_grate = _pick_mat(mats, "grated_steel_catwalk", "titanium_hull_dark", "floor", "iron")
     m_beacon = _pick_mat(mats, "beacon_amber_strip", "venetian_lantern_glass", "bulb")
 
@@ -5865,11 +5949,12 @@ def build_exoplanet_airlock_tunnel(
     hw = W * 0.5
     fz = float(floor_z)
 
-    m_hull = _pick_mat(mats, "titanium_hull_dark", "iron", "bronze_arch")
-    m_trim = _pick_mat(mats, "titanium_trim_light", "plinth", "cornice")
+    m_hull = _pick_mat(mats, "titanium_hull_dark", "metal_dark", "iron", "bronze_arch")
+    m_trim = _pick_mat(mats, "titanium_trim_light", "alloy_wheel_metal", "metal_brushed", "plinth", "cornice")
     m_grate = _pick_mat(mats, "grated_steel_catwalk", "titanium_hull_dark", "floor", "iron")
     m_glass = _pick_mat(mats, "glass")
     m_holo = _pick_mat(mats, "holo_cyan_display", "reactor_core_cyan", "bulb")
+    m_beacon = _pick_mat(mats, "beacon_amber_strip", "venetian_lantern_glass", "bulb")
     m_tungsten = _pick_mat(mats, "tungsten_interior_strip", "venetian_lantern_glass", "bulb")
 
     root = bpy.data.objects.new(name, None)
@@ -5882,52 +5967,80 @@ def build_exoplanet_airlock_tunnel(
     g_trim = _BMGroup(f"{name}_TunnelTrim", m_trim)
     g_glass = _BMGroup(f"{name}_GlassWall", m_glass)
     g_holo = _BMGroup(f"{name}_GuideLights", m_holo)
+    g_beacon = _BMGroup(f"{name}_ThresholdBeacons", m_beacon)
     g_tung = _BMGroup(f"{name}_InteriorLights", m_tungsten)
     g_found = _BMGroup(f"{name}_Foundation", m_hull)
 
-    # 1. Walkable grated steel corridor floor (`v4_support_role="floor"`) + lower armored sill walls + cyan guide strips!
-    g_floor.box(-0.6, L + 0.6, -hw + 0.15, hw - 0.15, fz - 0.38, fz, bevel=0.02)
-    z_sill = fz + 1.85
+    # 1. Walkable grated steel corridor floor (`v4_support_role="floor"`) + brushed-alloy lower wainscot knee-walls
+    # + twin parallel metallic utility conduit pipes + recessed glowing cyan floor-edge guide strips!
+    g_floor.box(-0.6, L + 0.6, -hw + 0.20, hw - 0.20, fz - 0.38, fz, bevel=0.02)
+    z_sill = fz + 1.82
+    n_ribs = max(3, int(round(L / 2.6)))
     for sgn in (-1.0, 1.0):
         sy = sgn * hw
+        # Dark-titanium lower armored bulkhead + brushed-alloy beveled wainscot cap rail & recessed interior skirting
         g_ribs.box(-0.5, L + 0.5, sy - 0.24, sy + 0.24, fz - 0.42, z_sill, bevel=0.03)
-        g_trim.box(-0.5, L + 0.5, sy - 0.28, sy + 0.28, z_sill - 0.16, z_sill + 0.12, bevel=0.025)
-        # Recessed cyan floor-edge guide strips + interior utility conduit pipes along lower walls!
-        g_holo.box(0.0, L, sgn * (hw - 0.42) - 0.05, sgn * (hw - 0.42) + 0.05, fz - 0.01, fz + 0.025)
-        for z_pipe in (fz + 0.55, fz + 1.05):
-            g_trim.tube_pts([(0.0, sgn * (hw - 0.30), z_pipe), (L, sgn * (hw - 0.30), z_pipe)], r=0.065, segs=8)
+        g_trim.box(-0.5, L + 0.5, sy - 0.30, sy + 0.30, z_sill - 0.16, z_sill + 0.14, bevel=0.03)
+        g_trim.box(-0.4, L + 0.4, sgn * (hw - 0.24) - 0.06, sgn * (hw - 0.24) + 0.06, fz, fz + 0.28, bevel=0.02)
+        # Recessed dark floor-edge channel & glowing cyan floor guide strip along full walkway!
+        g_ribs.box(-0.2, L + 0.2, sgn * (hw - 0.46) - 0.10, sgn * (hw - 0.46) + 0.10, fz - 0.02, fz + 0.02)
+        g_holo.box(-0.1, L + 0.1, sgn * (hw - 0.46) - 0.055, sgn * (hw - 0.46) + 0.055, fz - 0.005, fz + 0.032)
+        # Twin parallel brushed-alloy utility conduit pipes along interior wainscot wall
+        for z_pipe in (fz + 0.54, fz + 1.04):
+            g_trim.tube_pts([(0.0, sgn * (hw - 0.32), z_pipe), (L, sgn * (hw - 0.32), z_pipe)], r=0.068, segs=10)
+        # Horizontal interior brushed-alloy safety grip rail just below window sill
+        g_trim.tube_pts([(0.15, sgn * (hw - 0.36), z_sill - 0.26), (L - 0.15, sgn * (hw - 0.36), z_sill - 0.26)], r=0.048, segs=8)
 
-    # 2. Smooth Arched Titanium Structural Ribs every ~3.5 studs + Curved Pressurized Glass Vault Canopy!
+    # 2. Crisp Dark-Titanium Arched Structural Ribs with Beveled Brushed-Alloy Inner Flanges + Arch-Foot Gussets!
     arch_r_y = hw
     arch_r_z = H - (z_sill - fz)
-    n_ribs = max(2, int(round(L / 3.5)))
-    n_arc = 14
+    n_arc = 16
     for ri in range(n_ribs + 1):
         rx = L * (ri / n_ribs)
         is_end = (ri == 0 or ri == n_ribs)
         pts_a, rads_a = [], []
+        pts_in, rads_in = [], []
         for k in range(n_arc + 1):
             a = math.pi * (1.0 - k / n_arc)  # pi (-Y) -> 0 (+Y)
-            ay = arch_r_y * math.cos(a)
-            az = z_sill + arch_r_z * math.sin(a)
-            pts_a.append((rx, ay, az))
-            rads_a.append(0.32 if is_end else 0.20)
-        g_ribs.tube_pts_tapered(pts_a, rads_a, segs=8)
-    # Overhead longitudinal spine girder + warm overhead corridor light strip
-    g_trim.box(-0.4, L + 0.4, -0.26, 0.26, fz + H - 0.28, fz + H + 0.24, bevel=0.03)
-    g_tung.box(0.4, L - 0.4, -0.14, 0.14, fz + H - 0.34, fz + H - 0.24)
+            ca, sa = math.cos(a), math.sin(a)
+            pts_a.append((rx, arch_r_y * ca, z_sill + arch_r_z * sa))
+            rads_a.append(0.30 if is_end else 0.21)
+            pts_in.append((rx, (arch_r_y - 0.17) * ca, z_sill + (arch_r_z - 0.17) * sa))
+            rads_in.append(0.11 if is_end else 0.085)
+        g_ribs.tube_pts_tapered(pts_a, rads_a, segs=10)
+        g_trim.tube_pts_tapered(pts_in, rads_in, segs=8)
+        # Machined brushed-alloy arch-foot gusset shoes & conduit clamp brackets at every rib bay!
+        for sgn in (-1.0, 1.0):
+            sy_in = sgn * (hw - 0.24)
+            g_trim.box(rx - 0.18, rx + 0.18, sy_in - 0.18, sy_in + 0.18, fz + 0.18, z_sill + 0.22, bevel=0.025)
+            for z_pipe in (fz + 0.54, fz + 1.04):
+                g_ribs.box(rx - 0.08, rx + 0.08, sgn * (hw - 0.38) - 0.08, sgn * (hw - 0.22) + 0.06, z_pipe - 0.10, z_pipe + 0.10)
+        # Subtle warm amber bulkhead threshold markers flush at the inner entry jambs (ends only!)
+        if is_end:
+            x_mk = rx + (0.14 if ri == 0 else -0.14)
+            for sgn in (-1.0, 1.0):
+                g_beacon.box(x_mk - 0.04, x_mk + 0.04, sgn * (hw - 0.40) - 0.04, sgn * (hw - 0.40) + 0.04, fz + 1.95, fz + 4.85)
+        else:
+            # Sleek overhead ceiling light-baffle cross-clip along the spine
+            g_trim.box(rx - 0.09, rx + 0.09, -0.36, 0.36, fz + H - 0.38, fz + H - 0.22, bevel=0.015)
 
-    # Smooth curved pressurized glass vault canopy spanning full length of tunnel
+    # Overhead beveled brushed-alloy spine girder + continuous recessed warm tungsten ceiling light bar!
+    g_trim.box(-0.4, L + 0.4, -0.36, 0.36, fz + H - 0.28, fz + H + 0.24, bevel=0.03)
+    for sgn_l in (-1.0, 1.0):
+        g_ribs.box(-0.3, L + 0.3, sgn_l * 0.26 - 0.05, sgn_l * 0.26 + 0.05, fz + H - 0.36, fz + H - 0.24)
+    g_tung.box(0.15, L - 0.15, -0.18, 0.18, fz + H - 0.35, fz + H - 0.26)
+
+    # Crystal-clear smooth curved pressurized glass vault canopy (unobstructed sky & canyon view!)
     bm_g = g_glass.bm
-    n_gx = max(4, n_ribs * 2)
+    n_gx = max(6, n_ribs * 2)
     g_rows = []
     for ix in range(n_gx + 1):
         gx = L * (ix / n_gx)
         row = []
         for k in range(n_arc + 1):
             a = math.pi * (1.0 - k / n_arc)
-            ay = (arch_r_y - 0.08) * math.cos(a)
-            az = z_sill + (arch_r_z - 0.08) * math.sin(a)
+            ay = (arch_r_y - 0.05) * math.cos(a)
+            az = z_sill + (arch_r_z - 0.05) * math.sin(a)
             row.append(bm_g.verts.new((gx, ay, az)))
         g_rows.append(row)
     for ix in range(n_gx):
@@ -5954,6 +6067,7 @@ def build_exoplanet_airlock_tunnel(
         (g_trim, None, None, True),
         (g_glass, "v4_wall_role", "glass", True),
         (g_holo, None, None, False),
+        (g_beacon, None, None, False),
         (g_tung, None, None, False),
         (g_found, "v4_support_role", "ground", False),
     ):
