@@ -54,6 +54,10 @@
 --   (GuiService.PreferredTextSize, kit Ui scales it; UiTextRules) and must still fit its box at Largest (an error);
 --   WCAG 1.4.11 non-text contrast: a bar's fill against its track under 3:1 is a warning (a genre's dark meter may
 --   be meant: the owner's eye decides; text under 3:1 stays the error above).
+local Gates = require("../core/ui/gates")
+local Layout = require("../core/ui/layout")
+local RojoEmitter = require("../engines/roblox/ui/rojo_emitter")
+local Tokens = require("../core/ui/tokens")
 local UiArchetypes = require("../../src/kit/UiArchetypes")
 local UiTextRules = require("../../src/kit/UiTextRules")
 
@@ -202,190 +206,16 @@ local LOOPS = {
 	wobble = true,
 }
 local EASES = { quad = true, sine = true, back = true, expo = true, linear = true, elastic = true }
-local ANCHORS = {
-	topleft = { 0, 0 },
-	top = { 0.5, 0 },
-	topright = { 1, 0 },
-	left = { 0, 0.5 },
-	center = { 0.5, 0.5 },
-	right = { 1, 0.5 },
-	bottomleft = { 0, 1 },
-	bottom = { 0.5, 1 },
-	bottomright = { 1, 1 },
-}
--- HUD conventions (shooters, simulators): where each kind of information lives. Margins keep clear of screen
--- edges; topLeft starts below the Roblox menu/chat buttons (260x58 px).
-local M = 24
-UI.SLOTS = {
-	topLeft = { anchor = "topleft", pos = { M, 72 } },
-	top = { anchor = "top", pos = { "50%", M } },
-	topRight = { anchor = "topright", pos = { `100%-{M}`, M } },
-	left = { anchor = "left", pos = { M, "50%" } },
-	center = { anchor = "center", pos = { "50%", "50%" } },
-	right = { anchor = "right", pos = { `100%-{M}`, "50%" } },
-	bottomLeft = { anchor = "bottomleft", pos = { M, `100%-{M}` } },
-	bottom = { anchor = "bottom", pos = { "50%", `100%-{M}` } },
-	bottomRight = { anchor = "bottomright", pos = { `100%-{M}`, `100%-{M}` } },
-}
+UI.SLOTS = Layout.SLOTS
+UI.SKINS = Tokens.SKINS
+local ROLES = Tokens.ROLES
+local STYLES = Tokens.STYLES
 
--- design systems: every colour/font/radius a screen needs, chosen together (contrast-checked)
-UI.SKINS = {
-	scifi = {
-		bg = "#0a0e14",
-		panel = "#121a24",
-		panel2 = "#0c121a",
-		line = "#2a3a4c",
-		accent = "#4fd8ff",
-		accent2 = "#1f8fd6",
-		text = "#eaf6ff",
-		muted = "#8fa3b8",
-		danger = "#ff4d5e",
-		good = "#5cf2a0",
-		warn = "#ffb547",
-		shadow = "#000000",
-		font = "GothamBold",
-		titleFont = "Michroma",
-		monoFont = "RobotoMono",
-		radius = { s = 4, m = 6, l = 10 },
-	},
-	clean = {
-		bg = "#101318",
-		panel = "#1c212b",
-		panel2 = "#151a22",
-		line = "#2c3442",
-		accent = "#6c8cff",
-		accent2 = "#4a63d8",
-		text = "#f3f5f9",
-		muted = "#9aa4b5",
-		danger = "#ff5c6c",
-		good = "#4fd18b",
-		warn = "#f5b640",
-		shadow = "#000000",
-		font = "GothamMedium",
-		titleFont = "GothamBlack",
-		monoFont = "RobotoMono",
-		radius = { s = 6, m = 10, l = 16 },
-	},
-	military = {
-		bg = "#0e0f0c",
-		panel = "#1b1d17",
-		panel2 = "#141510",
-		line = "#3a3d30",
-		accent = "#d8c27a",
-		accent2 = "#a8954f",
-		text = "#eeeadb",
-		muted = "#a39f8c",
-		danger = "#e05a3c",
-		good = "#9ccf6a",
-		warn = "#e8a83a",
-		shadow = "#000000",
-		font = "GothamBold",
-		titleFont = "Oswald",
-		monoFont = "RobotoMono",
-		radius = { s = 2, m = 3, l = 5 },
-	},
-	cartoon = {
-		bg = "#1d1340",
-		panel = "#3b2a8a",
-		panel2 = "#2a1d66",
-		line = "#ffffff",
-		accent = "#ffd23f",
-		accent2 = "#ff9f1c",
-		text = "#ffffff",
-		muted = "#d9d2ff",
-		danger = "#ff4f6d",
-		good = "#4ef28a",
-		warn = "#ffb020",
-		shadow = "#120a2e",
-		font = "FredokaOne",
-		titleFont = "LuckiestGuy",
-		monoFont = "FredokaOne",
-		radius = { s = 10, m = 16, l = 24 },
-	},
-}
--- roles: the type scale (title clearly bigger than body; hints ≥ 14 so phones can read them)
-local ROLES = {
-	title = { size = 28, font = "titleFont" },
-	heading = { size = 20, font = "titleFont" },
-	body = { size = 18, font = "font" },
-	hint = { size = 14, font = "font", color = "muted" },
-	number = { size = 40, font = "titleFont" },
-}
-
--- styles: finished looks, so nobody hand-mixes a flat rectangle
-local STYLES = {
-	card = { color = "panel", gradient = "auto", stroke = "line", strokeWidth = 1.5, radius = "m", padding = 16 },
-	glass = { color = "bg", transparency = 0.35, stroke = "line", strokeWidth = 1, strokeAlpha = 0.2, radius = "m" },
-	primary = {
-		color = "accent",
-		gradient = { from = "accent", to = "accent2", rot = 90 },
-		textColor = "bg",
-		radius = "m",
-		motion = { hover = "lift", press = "sink" },
-	},
-	secondary = {
-		color = "panel",
-		gradient = "auto",
-		stroke = "accent",
-		strokeAlpha = 0.45,
-		textColor = "text",
-		radius = "m",
-		motion = { hover = "glow", press = "sink" },
-	},
-	chip = { color = "panel2", stroke = "line", radius = "pill", padding = 6 },
-	ghost = { stroke = "line", strokeAlpha = 0.3, radius = "m" },
-}
-
-local function hex(s: string): { number }?
-	local r, g, b = string.match(s, "^#(%x%x)(%x%x)(%x%x)$")
-	if not r then
-		return nil
-	end
-	return { tonumber(r, 16) / 255, tonumber(g, 16) / 255, tonumber(b, 16) / 255 }
-end
-
--- WCAG relative luminance + contrast ratio (1..21)
-local function luminance(c: { number }): number
-	local function ch(v: number): number
-		return if v <= 0.03928 then v / 12.92 else ((v + 0.055) / 1.055) ^ 2.4
-	end
-	return 0.2126 * ch(c[1]) + 0.7152 * ch(c[2]) + 0.0722 * ch(c[3])
-end
-
-function UI.contrast(a: { number }, b: { number }): number
-	local la, lb = luminance(a), luminance(b)
-	return (math.max(la, lb) + 0.05) / (math.min(la, lb) + 0.05)
-end
-
--- "50%" -> {0.5, 0}; 120 -> {0, 120}; "100%-24" -> {1, -24} (hug an edge with a pixel margin)
-local function axis(v: any): { number }?
-	if type(v) == "number" then
-		return { 0, v }
-	end
-	if type(v) == "string" then
-		local pct, off = string.match(v, "^(%-?[%d%.]+)%%%s*([%+%-]%s*[%d%.]+)$")
-		if pct then
-			return { tonumber(pct) / 100, tonumber((string.gsub(off, "%s", ""))) }
-		end
-		pct = tonumber(string.match(v, "^(%-?[%d%.]+)%%$"))
-		if pct then
-			return { pct / 100, 0 }
-		end
-	end
-	return nil
-end
-
-local function lighten(c: { number }, k: number): { number }
-	return { math.min(1, c[1] + (1 - c[1]) * k), math.min(1, c[2] + (1 - c[2]) * k), math.min(1, c[3] + (1 - c[3]) * k) }
-end
-
-local function darken(c: { number }, k: number): { number }
-	return { c[1] * (1 - k), c[2] * (1 - k), c[3] * (1 - k) }
-end
-
-local function colorSeq(a: { number }, b: { number }): any
-	return { ColorSequence = { keypoints = { { time = 0, color = a }, { time = 1, color = b } } } }
-end
+local hex = Tokens.hex
+UI.contrast = Tokens.contrast
+local lighten = Tokens.lighten
+local darken = Tokens.darken
+local colorSeq = RojoEmitter.colorSeq
 
 -- ------------------------------------------------------------------ components -> plain nodes
 local function bar(name: string, size: { any }, pos: { any }, color: string, rot: number?): any
@@ -456,243 +286,10 @@ local function encodeJson(v: any): string
 	return "null"
 end
 
-local SKILL_STATES: { [string]: boolean } = {
-	locked = true,
-	available = true,
-	unlocked = true,
-	maxed = true,
-}
+local SKILL_STATES = Gates.SKILL_STATES
+local CARD_RARITY_HEX = Tokens.CARD_RARITY_HEX
 
-local CARD_RARITY_HEX: { [string]: string } = {
-	common = "#9aa4b5",
-	uncommon = "#5cf2a0",
-	rare = "#4fd8ff",
-	epic = "#b366ff",
-	legendary = "#ffb547",
-	mythic = "#ff4d79",
-}
-
--- a Combat Feedback Kit component that cannot work as written (V4 UI-X 13.6) -> { {field, message} }: a pinned marker
--- whose margin is under its own half-size hangs off the screen edge; a margin of half a phone's height (390 px) leaves
--- the pin nowhere to travel; a ladder's rungs / windows / stack that the runtime cannot honour
-function UI.componentProblems(n: any): { { string } }
-	local out: { { string } } = {}
-	if type(n) ~= "table" then
-		return out
-	end
-	if n.type == "marker" then
-		local s = if type(n.size) == "table" then n.size[1] else (n.size or 44)
-		local m = n.margin
-		if m ~= nil then
-			if type(m) ~= "number" then
-				table.insert(
-					out,
-					{ "margin", "margin is the pixels a pinned marker keeps from the screen edge (a number)" }
-				)
-			elseif type(s) == "number" and m < s then
-				table.insert(out, {
-					"margin",
-					`a pinned marker hangs off the screen edge: margin {m} px is under its own half-size {s} px (the pin and its arrow); use margin >= {s}`,
-				})
-			elseif m >= 195 then
-				table.insert(out, {
-					"margin",
-					`margin {m} px leaves the pinned marker nowhere to travel on a phone (390 px tall: half is 195)`,
-				})
-			end
-		end
-	elseif n.type == "ladder" then
-		if n.rungs ~= nil then
-			local ok = type(n.rungs) == "table" and #n.rungs >= 1 and #n.rungs <= 12
-			if ok then
-				for _, r in n.rungs do
-					if type(r) ~= "string" or string.match(r, "^%s*$") then
-						ok = false
-					end
-				end
-			end
-			if not ok then
-				table.insert(out, {
-					"rungs",
-					'rungs are 1-12 words for 2, 3 ... kills in a chain (the identity\'s own: ["Double", "Triple"]), none empty',
-				})
-			end
-		end
-		local max = n.max
-		if max ~= nil and (type(max) ~= "number" or max ~= math.floor(max) or max < 1 or max > 6) then
-			table.insert(out, { "max", "max is how many banners stack at once: a whole number 1-6" })
-		end
-		for _, k in { "killWindow", "hitWindow" } do
-			local v = n[k]
-			if v ~= nil and (type(v) ~= "number" or v < 0.5 or v > 10) then
-				table.insert(out, { k, `{k} is the seconds a chain stays open: 0.5-10` })
-			end
-		end
-		local step = n.hitStep
-		if step ~= nil and (type(step) ~= "number" or step ~= math.floor(step) or step < 2) then
-			table.insert(out, { "hitStep", "hitStep is a whole number >= 2 (a combo banner every hitStep hits)" })
-		end
-	elseif n.type == "tooltip" then
-		if n.drag ~= nil and type(n.drag) ~= "boolean" then
-			table.insert(out, { "drag", "drag is true (the player can pull a held tooltip aside) or false" })
-		end
-	elseif n.type == "radial" then
-		if type(n.slices) ~= "table" or #n.slices < 2 or #n.slices > 12 then
-			table.insert(out, {
-				"slices",
-				"radial requires 2..12 slices: [{ name, label?, icon?, color? }, ...]",
-			})
-		else
-			for i, s in n.slices do
-				if
-					type(s) ~= "table"
-					or ((type(s.name) ~= "string" or s.name == "") and (type(s.label) ~= "string" or s.label == ""))
-				then
-					table.insert(out, { `slices[{i}]`, "each radial slice needs a non-empty name or label" })
-				end
-			end
-			if n.active ~= nil then
-				if
-					type(n.active) ~= "number"
-					or n.active ~= math.floor(n.active)
-					or n.active < 1
-					or n.active > #n.slices
-				then
-					table.insert(out, { "active", `active must be a slice index 1..{#n.slices}` })
-				end
-			end
-		end
-		if n.radius ~= nil and (type(n.radius) ~= "number" or n.radius <= 0) then
-			table.insert(out, { "radius", "radius must be a positive number of pixels" })
-		end
-		if n.innerRadius ~= nil then
-			local rad = if type(n.radius) == "number" and n.radius > 0 then n.radius else 120
-			if type(n.innerRadius) ~= "number" or n.innerRadius < 0 or n.innerRadius >= rad then
-				table.insert(out, { "innerRadius", `innerRadius must be a number in [0, {rad})` })
-			end
-		end
-	elseif n.type == "skilltree" then
-		local nodeIds: { [string]: boolean } = {}
-		if type(n.nodes) ~= "table" or #n.nodes < 1 then
-			table.insert(out, { "nodes", "skilltree requires at least 1 node: [{ id, pos: [x, y], ... }]" })
-		else
-			for i, nd in n.nodes do
-				if type(nd) ~= "table" or type(nd.id) ~= "string" or not string.match(nd.id, "^[%w_]+$") then
-					table.insert(out, { `nodes[{i}].id`, "each skilltree node needs an alphanumeric/_ id" })
-				elseif nodeIds[nd.id] then
-					table.insert(out, { `nodes[{i}].id`, `duplicate skilltree node id "{nd.id}"` })
-				else
-					nodeIds[nd.id] = true
-				end
-				if
-					type(nd) ~= "table"
-					or type(nd.pos) ~= "table"
-					or type(nd.pos[1]) ~= "number"
-					or type(nd.pos[2]) ~= "number"
-				then
-					table.insert(out, { `nodes[{i}].pos`, "each skilltree node needs pos: [x, y] in pixels" })
-				end
-				if type(nd) == "table" and nd.state ~= nil and not SKILL_STATES[nd.state] then
-					table.insert(
-						out,
-						{ `nodes[{i}].state`, "skilltree node state must be locked | available | unlocked | maxed" }
-					)
-				end
-			end
-		end
-		if n.edges ~= nil then
-			if type(n.edges) ~= "table" then
-				table.insert(out, { "edges", "edges must be a list of [fromId, toId] pairs" })
-			else
-				for i, e in n.edges do
-					if type(e) ~= "table" or type(e[1]) ~= "string" or type(e[2]) ~= "string" then
-						table.insert(out, { `edges[{i}]`, "each edge must be [fromId, toId]" })
-					else
-						if not nodeIds[e[1]] then
-							table.insert(out, { `edges[{i}]`, `edge references unknown node id "{e[1]}"` })
-						end
-						if not nodeIds[e[2]] then
-							table.insert(out, { `edges[{i}]`, `edge references unknown node id "{e[2]}"` })
-						end
-					end
-				end
-			end
-		end
-		if n.panZoom ~= nil and type(n.panZoom) ~= "boolean" then
-			table.insert(out, { "panZoom", "panZoom must be true or false" })
-		end
-	elseif n.type == "card" then
-		if n.layers ~= nil and type(n.layers) ~= "table" then
-			table.insert(out, { "layers", "card layers must be an object { bg?, mid?, fg?, foil?, frame? }" })
-		end
-		if n.maxTilt ~= nil and (type(n.maxTilt) ~= "number" or n.maxTilt < 0 or n.maxTilt > 45) then
-			table.insert(out, { "maxTilt", "maxTilt must be a number in 0..45 degrees" })
-		end
-		if n.parallax ~= nil and (type(n.parallax) ~= "number" or n.parallax < 0 or n.parallax > 60) then
-			table.insert(out, { "parallax", "parallax must be a number in 0..60 px" })
-		end
-	elseif n.type == "drum" then
-		if
-			n.digits ~= nil
-			and (type(n.digits) ~= "number" or n.digits ~= math.floor(n.digits) or n.digits < 1 or n.digits > 12)
-		then
-			table.insert(out, { "digits", "drum digits must be a whole number 1..12" })
-		end
-		if n.value ~= nil and type(n.value) ~= "number" then
-			table.insert(out, { "value", "drum value must be a number" })
-		end
-		if n.format ~= nil and (type(n.format) ~= "string" or n.format == "") then
-			table.insert(out, { "format", 'drum format must be a non-empty pattern string (e.g. "0000")' })
-		end
-		if n.suffix ~= nil and type(n.suffix) ~= "string" then
-			table.insert(out, { "suffix", "drum suffix must be a string" })
-		end
-	elseif n.type == "slider" then
-		local lo = if n.min ~= nil then n.min else 0
-		local hi = if n.max ~= nil then n.max else 100
-		if type(lo) ~= "number" then
-			table.insert(out, { "min", "slider min must be a number" })
-		end
-		if type(hi) ~= "number" then
-			table.insert(out, { "max", "slider max must be a number" })
-		end
-		if type(lo) == "number" and type(hi) == "number" and lo >= hi then
-			table.insert(out, { "max", `slider max ({hi}) must be greater than min ({lo})` })
-		end
-		if n.value ~= nil and type(n.value) ~= "number" then
-			table.insert(out, { "value", "slider value must be a number" })
-		end
-		if n.step ~= nil and (type(n.step) ~= "number" or n.step <= 0) then
-			table.insert(out, { "step", "slider step must be a number > 0" })
-		end
-		if n.axis ~= nil then
-			local okAxis = n.axis == "x"
-				or n.axis == "y"
-				or (type(n.axis) == "table" and type(n.axis[1]) == "number" and type(n.axis[2]) == "number")
-			if not okAxis then
-				table.insert(out, { "axis", 'slider axis must be "x", "y", or [ax, ay]' })
-			end
-		end
-	elseif n.type == "draggable" then
-		if n.snapGroup ~= nil and type(n.snapGroup) ~= "string" then
-			table.insert(out, { "snapGroup", "snapGroup must be a string" })
-		end
-	elseif n.type == "inspect3d" then
-		if type(n.model) ~= "string" or n.model == "" then
-			table.insert(out, { "model", 'inspect3d requires a non-empty "model" name (e.g. "celestial_sword")' })
-		end
-		if n.fov ~= nil and (type(n.fov) ~= "number" or n.fov < 10 or n.fov > 120) then
-			table.insert(out, { "fov", "inspect3d fov must be a number 10..120 degrees" })
-		end
-		if n.orbit ~= nil and type(n.orbit) ~= "boolean" then
-			table.insert(out, { "orbit", "inspect3d orbit must be true or false" })
-		end
-		if n.turntable ~= nil and (type(n.turntable) ~= "number" or n.turntable < -360 or n.turntable > 360) then
-			table.insert(out, { "turntable", "inspect3d turntable speed must be -360..360 deg/s" })
-		end
-	end
-	return out
-end
+UI.componentProblems = Gates.componentProblems
 
 local function expand(n: any): any
 	local out = UI._expand(n)
@@ -1922,26 +1519,6 @@ function UI._expand(n: any): any
 end
 
 -- ------------------------------------------------------------------ compile
--- a colour's hue (0..360) and saturation (0..1): the "indigo default" gate reads them
-local function hsv(c: { number }): (number, number)
-	local r, g, b = c[1], c[2], c[3]
-	local mx, mn = math.max(r, g, b), math.min(r, g, b)
-	local d = mx - mn
-	local s = if mx > 0 then d / mx else 0
-	if d == 0 then
-		return 0, s
-	end
-	local h
-	if mx == r then
-		h = (g - b) / d % 6
-	elseif mx == g then
-		h = (b - r) / d + 2
-	else
-		h = (r - g) / d + 4
-	end
-	return h * 60, s
-end
-
 -- "14352" -> "14,352" (counters: souls, score, gold); short: 1234 -> "1.2K", 3400000 -> "3.4M" (simulators)
 function UI.formatNumber(v: number, sep: string?, short: boolean?): string
 	if short then
@@ -1980,33 +1557,9 @@ end
 -- burn_in plays once; pulse / breathe / blink / spin / float / wobble / sweep move or scale a piece (no lit-dark
 -- swing); the "flicker" LOOP is a soft noise jitter of the alpha (0.86 +- 0.14 noise): what it shows is counted on the
 -- film by kit/ui/flash.py (kit ui reel), not here.
-UI.FLASH_LIMIT = 3
-local function eventsPerSecond(gap: number): number
-	if gap <= 0 then
-		return math.huge
-	end
-	return math.floor(1 / gap + 1e-9) + 1
-end
-function UI.flashCount(kind: string, v: { [string]: number }): (number, string?)
-	if kind == "shimmer" or kind == "ping" then
-		return eventsPerSecond(v.period or 0), "a longer period (>= 0.34 s)"
-	elseif kind == "split" then
-		return eventsPerSecond(0.7 * (v.every or 0) + (v.dur or 0)),
-			"a longer every (the runtime waits 0.7..1.3 x every)"
-	elseif kind == "flicker" then
-		local dips = math.ceil(math.ceil(30 * (v.dur or 0) - 1e-9) / 2)
-		local bursts = eventsPerSecond(0.6 * (v.every or 0) + (v.dur or 0))
-		return math.min(15, bursts * math.max(1, dips)),
-			"a shorter dur (<= 0.2 s: at most 3 dips a burst) or a longer every"
-	end
-	return 0, nil
-end
-function UI.loopFlashCount(kind: string, speed: number): number
-	if kind == "glint" then
-		return eventsPerSecond(3 / math.max(speed, 1e-6))
-	end
-	return 0
-end
+UI.FLASH_LIMIT = Gates.FLASH_LIMIT
+UI.flashCount = Gates.flashCount
+UI.loopFlashCount = Gates.loopFlashCount
 
 -- VRAM (LIMITATIONS_FIXES_V4 UI-X 6.4 / 13.6): a CanvasGroup draws its whole subtree into an off-screen texture of its
 -- own, so one inside another renders the inner tree twice (two textures, the inner one blurred by the outer's
@@ -2055,6 +1608,11 @@ function UI.compile(
 	local function warn(path: string, message: string)
 		table.insert(issues, { path = path, message = message, severity = "warn" })
 	end
+	local function addIssues(list: { Gates.GateIssue })
+		for _, it in list do
+			table.insert(issues, it)
+		end
+	end
 	if type(spec) ~= "table" or type(spec.name) ~= "string" or type(spec.root) ~= "table" then
 		err("spec", 'needs "name" (string) and "root" (node)')
 		return nil, issues
@@ -2085,38 +1643,8 @@ function UI.compile(
 	end
 	-- a neutral base so every standard token name exists (danger, good, warn, muted...); a skin, then the identity,
 	-- then the spec's theme each override it
-	local theme: { [string]: any } = {
-		bg = "#101318",
-		panel = "#1c212b",
-		panel2 = "#151a22",
-		line = "#2c3442",
-		accent = "#d8c27a",
-		accent2 = "#a8954f",
-		text = "#f3f5f9",
-		muted = "#9aa4b5",
-		danger = "#e05a3c",
-		good = "#6fbf5a",
-		warn = "#e8a83a",
-		shadow = "#000000",
-	}
-	for k, v in (skinName and UI.SKINS[skinName]) or {} do
-		theme[k] = v
-	end
-	if identity then
-		for k, v in identity.tokens or {} do
-			theme[k] = v
-		end
-		for k, v in identity.fonts or {} do
-			theme[k] = v
-		end
-		if identity.radius then
-			theme.radius = identity.radius
-		end
-	end
-	for k, v in spec.theme or {} do
-		theme[k] = v
-	end
-	local radii = theme.radius or { s = 4, m = 8, l = 14 }
+	local theme = Tokens.buildTheme(skinName, identity, spec.theme)
+	local radii = theme.radius or Tokens.DEFAULT_RADII
 	local roles: { [string]: any } = table.clone(ROLES)
 	for k, v in (identity and identity.roles) or {} do
 		roles[k] = if type(v) == "table" then v else roles[k]
@@ -2217,8 +1745,7 @@ function UI.compile(
 		if v == nil then
 			return nil
 		end
-		local resolved = if type(v) == "string" and theme[v] then theme[v] else v
-		local c = type(resolved) == "string" and hex(resolved) or nil
+		local c = Tokens.resolveColor(theme, v)
 		if not c then
 			err(path, `color "{tostring(v)}" is not a theme name or #rrggbb`)
 		end
@@ -2229,34 +1756,22 @@ function UI.compile(
 		if v == nil then
 			return nil
 		end
-		if v == "pill" then
-			return 999
+		local r = Tokens.resolveRadius(radii, v)
+		if type(v) == "string" and not r then
+			err(path, 'radius must be pixels or "s" | "m" | "l" | "pill"')
 		end
-		if type(v) == "string" then
-			local r = radii[v]
-			if not r then
-				err(path, 'radius must be pixels or "s" | "m" | "l" | "pill"')
-			end
-			return r
-		end
-		return v
+		return r
 	end
 
 	local function udim2(path: string, v: any, default: { any }): any
-		local pair = v or default
-		if type(pair) ~= "table" or #pair ~= 2 then
-			err(path, 'must be [x, y] — numbers are pixels, "50%" is a fraction of the parent')
+		local pair, perr = Layout.parsePair(v, default, true)
+		if not pair then
+			if perr then
+				err(path, perr)
+			end
 			return nil
 		end
-		local x, y = axis(pair[1]), axis(pair[2])
-		if not x or not y then
-			err(path, 'each value must be a number (pixels), "N%" or "N%-px" / "N%+px"')
-			return nil
-		end
-		-- offsets are whole pixels (Rojo refuses a fractional UDim offset and fails the whole build)
-		x[2] = math.floor(x[2] + 0.5)
-		y[2] = math.floor(y[2] + 0.5)
-		return { UDim2 = { x, y } }
+		return RojoEmitter.udim2(pair[1], pair[2])
 	end
 
 	local function image(path: string, v: any): (string, string?)
@@ -2406,15 +1921,7 @@ function UI.compile(
 		-- the recipe the runtime rebuilds glyphs from (Ui.text): resolved colours as hex, the outline too
 		local function hexOf(v: any, fallback: string): string
 			local c = color("tracked", v)
-			if not c then
-				return fallback
-			end
-			return string.format(
-				"#%02x%02x%02x",
-				math.floor(c[1] * 255 + 0.5),
-				math.floor(c[2] * 255 + 0.5),
-				math.floor(c[3] * 255 + 0.5)
-			)
+			return if c then Tokens.toHex(c) else fallback
 		end
 		local attrs: { [string]: any } = {
 			Kit_Tracking = tracking,
@@ -3003,46 +2510,8 @@ function UI.compile(
 		image = "art",
 		text = "text",
 	}
-	local function toHex(c: { number }): string
-		return string.format(
-			"#%02x%02x%02x",
-			math.floor(c[1] * 255 + 0.5),
-			math.floor(c[2] * 255 + 0.5),
-			math.floor(c[3] * 255 + 0.5)
-		)
-	end
-	-- XAG 103: a state told by HUE alone is lost on a colour-blind player — simulate protanopia / deuteranopia
-	-- (Machado 2009, severity 1, linear RGB) and compare: no lightness step and no visible change = a warning
-	local CVD_M = {
-		{ { 0.152286, 1.052583, -0.204868 }, { 0.114503, 0.786281, 0.099216 }, { -0.003882, -0.048116, 1.051998 } },
-		{ { 0.367322, 0.860646, -0.227968 }, { 0.280085, 0.672501, 0.047413 }, { -0.011820, 0.042940, 0.968881 } },
-	}
-	local function lin(v: number): number
-		return if v <= 0.04045 then v / 12.92 else ((v + 0.055) / 1.055) ^ 2.4
-	end
-	local function hueOnly(a: { number }, b: { number }): boolean
-		local la, lb = luminance(a), luminance(b)
-		local ratio = (math.max(la, lb) + 0.05) / (math.min(la, lb) + 0.05)
-		if ratio >= 1.25 then
-			return false -- (a lightness step: everyone sees it)
-		end
-		local function enc(v: number): number
-			v = math.clamp(v, 0, 1)
-			return if v <= 0.0031308 then v * 12.92 else 1.055 * v ^ (1 / 2.4) - 0.055
-		end
-		for _, m in CVD_M do
-			local d = 0
-			for row = 1, 3 do
-				local va = m[row][1] * lin(a[1]) + m[row][2] * lin(a[2]) + m[row][3] * lin(a[3])
-				local vb = m[row][1] * lin(b[1]) + m[row][2] * lin(b[2]) + m[row][3] * lin(b[3])
-				d += (enc(va) - enc(vb)) ^ 2
-			end
-			if math.sqrt(d) < 0.2 then -- (as seen: red / green at one lightness both turn olive, ~0.16 apart)
-				return true
-			end
-		end
-		return false
-	end
+	local toHex = Tokens.toHex
+	local hueOnly = Tokens.hueOnly
 	local statedButtons = 0
 	local bareButtons = 0
 
@@ -3383,13 +2852,7 @@ function UI.compile(
 	local FX_COLOURS = { shimmer = { "color" }, ping = { "color" }, burn_in = { "edge" }, split = { "colors" } }
 	local FX_LIST = "shimmer | ping | burn_in | split | flicker"
 
-	local function seqAlpha(points: { { number } }): any
-		local kp = {}
-		for _, p in points do
-			table.insert(kp, { time = p[1], value = p[2], envelope = 0 })
-		end
-		return { NumberSequence = { keypoints = kp } }
-	end
+	local seqAlpha = RojoEmitter.numberSeq
 
 	-- a copy of the node for an fx layer: a white glint of its picture, its text, or its fill
 	local function fxCopy(
@@ -3560,21 +3023,18 @@ function UI.compile(
 				if layer then
 					local w, a = v.width, v.alpha
 					layer.Children = {
-						{
-							Name = "Band",
-							ClassName = "UIGradient",
-							Properties = {
-								Rotation = v.angle,
-								Offset = { Vector2 = { -1, 0 } }, -- (at rest the band waits off the piece: invisible)
-								Transparency = seqAlpha({
-									{ 0, 1 },
-									{ math.max(0.001, 0.5 - w / 2), 1 },
-									{ 0.5, 1 - a },
-									{ math.min(0.999, 0.5 + w / 2), 1 },
-									{ 1, 1 },
-								}),
-							},
-						},
+						RojoEmitter.gradient({
+							name = "Band",
+							rotation = v.angle,
+							offset = { -1, 0 }, -- (at rest the band waits off the piece: invisible)
+							transparency = seqAlpha({
+								{ 0, 1 },
+								{ math.max(0.001, 0.5 - w / 2), 1 },
+								{ 0.5, 1 - a },
+								{ math.min(0.999, 0.5 + w / 2), 1 },
+								{ 1, 1 },
+							}),
+						}),
 					}
 					table.insert(children, layer)
 				end
@@ -3583,51 +3043,50 @@ function UI.compile(
 					or { 1, 1, 1 }
 				local layer = fxCopy("Fx_Ping", path, class, props, attrs, tint, 1) -- (hidden at rest)
 				if layer then
-					layer.Children = { { Name = "Grow", ClassName = "UIScale", Properties = { Scale = 1 } } }
+					layer.Children = { RojoEmitter.scale(1, "Grow") }
 					table.insert(children, layer)
 				end
 			elseif kind == "burn_in" then
 				local s = v.soft
-				table.insert(children, {
-					Name = "Fx_Burn",
-					ClassName = "UIGradient",
-					Properties = {
-						Rotation = v.angle,
-						Offset = { Vector2 = { 1, 0 } }, -- (at rest: fully shown; the runtime plays it from -1)
-						Transparency = seqAlpha({ { 0, 0 }, { 0.5 - s, 0 }, { 0.5 + s, 1 }, { 1, 1 } }),
-					},
-				})
+				table.insert(
+					children,
+					RojoEmitter.gradient({
+						name = "Fx_Burn",
+						rotation = v.angle,
+						offset = { 1, 0 }, -- (at rest: fully shown; the runtime plays it from -1)
+						transparency = seqAlpha({ { 0, 0 }, { 0.5 - s, 0 }, { 0.5 + s, 1 }, { 1, 1 } }),
+					})
+				)
 				if e.edge ~= "none" then
 					local tint = color(at .. ".edge", e.edge or (if theme.accent then "accent" else "#ffffff"))
 						or { 1, 1, 1 }
 					local layer = fxCopy("Fx_BurnEdge", path, class, props, attrs, tint, 1)
 					if layer then
 						layer.Children = {
-							{
-								Name = "Band",
-								ClassName = "UIGradient",
-								Properties = {
-									Rotation = v.angle,
-									Offset = { Vector2 = { 1, 0 } },
-									Transparency = seqAlpha({
-										{ 0, 1 },
-										{ 0.5 - s * 2, 1 },
-										{ 0.5, 0 },
-										{ 0.5 + s * 0.5, 1 },
-										{ 1, 1 },
-									}),
-								},
-							},
+							RojoEmitter.gradient({
+								name = "Band",
+								rotation = v.angle,
+								offset = { 1, 0 },
+								transparency = seqAlpha({
+									{ 0, 1 },
+									{ 0.5 - s * 2, 1 },
+									{ 0.5, 0 },
+									{ 0.5 + s * 0.5, 1 },
+									{ 1, 1 },
+								}),
+							}),
 						}
 						table.insert(children, layer)
 					end
 				end
 			elseif kind == "flicker" then
-				table.insert(children, {
-					Name = "Fx_Flicker",
-					ClassName = "UIGradient",
-					Properties = { Transparency = seqAlpha({ { 0, 0 }, { 1, 0 } }) }, -- (clear at rest)
-				})
+				table.insert(
+					children,
+					RojoEmitter.gradient({
+						name = "Fx_Flicker",
+						transparency = seqAlpha({ { 0, 0 }, { 1, 0 } }), -- (clear at rest)
+					})
+				)
 			elseif kind == "split" then
 				local cols = type(e.colors) == "table" and e.colors or { "#ff2a6d", "#2de2e6" }
 				for j, nm in { "Fx_SplitA", "Fx_SplitB" } do
@@ -3929,15 +3388,8 @@ function UI.compile(
 		local rPath = rParent .. "." .. n.name
 		if class == "Folder" then
 			local fProps: { [string]: any } = {}
-			if n.attributes and next(n.attributes) then
-				local typed = {}
-				for k, v in n.attributes do
-					typed[k] = if type(v) == "number"
-						then { Float64 = v }
-						elseif type(v) == "boolean" then { Bool = v }
-						else { String = tostring(v) }
-				end
-				fProps.Attributes = { Attributes = typed }
+			if n.attributes then
+				fProps.Attributes = RojoEmitter.attrs(n.attributes)
 			end
 			local fChildren = {}
 			for _, child in n.children or {} do
@@ -3946,21 +3398,16 @@ function UI.compile(
 					table.insert(fChildren, compiled)
 				end
 			end
-			return {
-				Name = n.name,
-				ClassName = "Folder",
-				Properties = if next(fProps) then fProps else nil,
-				Children = if #fChildren > 0 then fChildren else nil,
-			}
+			return RojoEmitter.node(n.name, "Folder", if next(fProps) then fProps else nil, fChildren)
 		end
 		local props: { [string]: any } = {}
 		local attrs: { [string]: any } = {}
-		local slot = n.slot and UI.SLOTS[n.slot]
+		local slot = n.slot and Layout.SLOTS[n.slot]
 		if n.slot ~= nil and not slot then
-			err(
-				path .. ".slot",
-				"slot must be topLeft | top | topRight | left | center | right | bottomLeft | bottom | bottomRight"
-			)
+			local _, serr = Layout.resolveSlot(n.slot)
+			if serr then
+				err(path .. ".slot", serr)
+			end
 		end
 		if slot and inLayout then
 			warn(path .. ".slot", "a slot inside a layout is ignored — the layout places it")
@@ -3968,11 +3415,13 @@ function UI.compile(
 		local size = udim2(path .. ".size", n.size, { "100%", "100%" })
 		props.Size = size
 		props.Position = udim2(path .. ".pos", n.pos or (slot and slot.pos), { 0, 0 })
-		local anchor = ANCHORS[n.anchor or (slot and slot.anchor) or "topleft"]
+		local anchor, aerr = Layout.resolveAnchor(n.anchor or (slot and slot.anchor) or "topleft")
 		if not anchor then
-			err(path .. ".anchor", "anchor must be center | top | bottom | left | right | topleft | ... ")
+			if aerr then
+				err(path .. ".anchor", aerr)
+			end
 		else
-			props.AnchorPoint = { Vector2 = anchor }
+			props.AnchorPoint = RojoEmitter.vec2(anchor[1], anchor[2])
 		end
 		if n.visible == false then
 			props.Visible = false
@@ -4153,13 +3602,9 @@ function UI.compile(
 			if from and to then
 				-- UIGradient multiplies the background colour: paint the background white, let the gradient colour it
 				if bg then
-					props.BackgroundColor3 = { Color3 = { 1, 1, 1 } }
+					props.BackgroundColor3 = RojoEmitter.color3({ 1, 1, 1 })
 				end
-				table.insert(children, {
-					Name = "Gradient",
-					ClassName = "UIGradient",
-					Properties = { Color = colorSeq(from, to), Rotation = rot },
-				})
+				table.insert(children, RojoEmitter.gradient({ color = colorSeq(from, to), rotation = rot }))
 				bgGradient = true
 			end
 		elseif bg and class == "Frame" and n.type == "panel" and not internal then
@@ -4193,21 +3638,7 @@ function UI.compile(
 			end
 			props.Text = n.text or ""
 			local textSize = n.textSize or (role and role.size) or 18
-			if type(textSize) ~= "number" or textSize < 8 or textSize > 240 then
-				err(
-					path .. ".textSize",
-					"textSize must be 8..240 (over 100 draws TextScaled in its box: the engine caps TextSize at 100)"
-				)
-			elseif textSize < 12 then
-				err(path .. ".textSize", `textSize {textSize} is unreadable on a phone — 14 is the floor for hints`)
-			elseif textSize < 14 then
-				warn(path .. ".textSize", `textSize {textSize} is hard to read on a phone — use ≥ 14`)
-			elseif not internal and minimums.text and textSize < minimums.text then
-				warn(
-					path .. ".textSize",
-					`textSize {textSize} is under the identity's floor of {minimums.text} (measured from its references: it must read from across the room)`
-				)
-			end
+			addIssues(Gates.checkTextSize(path, textSize, internal, minimums.text))
 			if not internal then
 				table.insert(textSizes, textSize) -- (a tracked label's glyphs are one text, not eight)
 				-- (a lettered button keeps an empty Text with its word as art: not a typed glyph)
@@ -4271,55 +3702,37 @@ function UI.compile(
 			if n.textOutline then
 				local oc = color(path .. ".textOutline", n.textOutline)
 				if oc then
-					table.insert(children, {
-						Name = "TextOutline",
-						ClassName = "UIStroke",
-						Properties = {
-							Color = { Color3 = oc },
-							Thickness = n.textOutlineWidth or 1.5,
-							Transparency = 0.25,
-							ApplyStrokeMode = "Contextual",
-						},
-					})
+					table.insert(
+						children,
+						RojoEmitter.stroke({
+							name = "TextOutline",
+							color = oc,
+							thickness = n.textOutlineWidth or 1.5,
+							transparency = 0.25,
+							mode = "Contextual",
+						})
+					)
 				end
 			end
 			if n.textGradient then
 				local a = color(path .. ".textGradient", n.textGradient[1])
 				local b = color(path .. ".textGradient", n.textGradient[2])
 				if a and b then
-					props.TextColor3 = { Color3 = { 1, 1, 1 } }
-					table.insert(children, {
-						Name = "TextGradient",
-						ClassName = "UIGradient",
-						Properties = { Color = colorSeq(a, b), Rotation = 90 },
-					})
+					props.TextColor3 = RojoEmitter.color3({ 1, 1, 1 })
+					table.insert(
+						children,
+						RojoEmitter.gradient({ name = "TextGradient", color = colorSeq(a, b), rotation = 90 })
+					)
 				end
 			end
 			local hasRenderedText = props.Text ~= "" or (class == "TextBox" and (props.PlaceholderText or "") ~= "")
 			if hasRenderedText then
-				if effectiveBg and not n.textOutline then
-					local ratio = UI.contrast(tc, effectiveBg)
-					local shown = math.floor(ratio * 10) / 10
-					if ratio < 3 then
-						err(path, `text contrast {shown}:1 is unreadable (need ≥ 4.5) — change textColor or color`)
-					elseif ratio < 4.5 then
-						warn(path, `text contrast {shown}:1 is below 4.5 (hard to read on phones)`)
-					end
-				elseif not effectiveBg and not n.textOutline and not internal then
-					warn(
-						path,
-						'text over the game world with no background: add "textOutline": "shadow" so it reads on any scene'
-					)
-				end
+				addIssues(Gates.checkTextContrast(path, tc, effectiveBg, n.textOutline ~= nil, internal))
 			end
 			if class == "TextButton" or class == "TextBox" then
 				props.AutoButtonColor = if class == "TextButton" then not n.motion else nil
 				local h = size and size.UDim2 and size.UDim2[2]
-				if h and h[1] == 0 and h[2] < 44 then
-					warn(path, `button is {h[2]}px tall — touch targets should be ≥ 44px`)
-				elseif h and h[1] == 0 and minimums.button and h[2] < minimums.button then
-					warn(path, `button is {h[2]}px tall — the identity's floor is {minimums.button}px`)
-				end
+				addIssues(Gates.checkTouchTarget(path, h, minimums.button))
 			end
 			-- "plate": the identity's drawn piece behind a button / label (the selected row's highlight, a ribbon)
 			if n.plate and class ~= "TextBox" then
@@ -4392,11 +3805,7 @@ function UI.compile(
 			props.Image = ""
 			props.BackgroundTransparency = 1
 			local h = size and size.UDim2 and size.UDim2[2]
-			if h and h[1] == 0 and h[2] < 44 then
-				warn(path, `button is {h[2]}px tall — touch targets should be ≥ 44px`)
-			elseif h and h[1] == 0 and minimums.button and h[2] < minimums.button then
-				warn(path, `button is {h[2]}px tall — the identity's floor is {minimums.button}px`)
-			end
+			addIssues(Gates.checkTouchTarget(path, h, minimums.button))
 		elseif class == "ImageLabel" or class == "ImageButton" then
 			-- (a flipbook names its own first frame: no "image" needed)
 			local id, artName = "", nil
@@ -4411,16 +3820,13 @@ function UI.compile(
 				attrs.KitArt = artName
 				if minimums.icon and string.find(artName, "/icon_", 1, true) then
 					local sz = size and size.UDim2
-					local px = if sz and sz[1][1] == 0 then sz[1][2] else nil
-					if px and px < minimums.icon then
-						warn(path .. ".size", `icon is {px}px — the identity's floor is {minimums.icon}px`)
-					end
+					addIssues(Gates.checkIconFloor(path, sz and sz[1], minimums.icon))
 				end
 				local meta = art and art[artName]
 				if meta and meta.slice and n.fit == nil then
 					props.ScaleType = "Slice"
 					local s = meta.slice
-					props.SliceCenter = { Rect = { { s[1], s[2] }, { s[3], s[4] } } }
+					props.SliceCenter = RojoEmitter.rect(s[1], s[2], s[3], s[4])
 				end
 			end
 			-- "flipbook": a frame sequence the picture plays in game (Ui.flipbook) — a smear card's swap, a spun
@@ -4508,31 +3914,17 @@ function UI.compile(
 			end
 			if n.halfGradient then
 				-- radial-fill half (ring component): opaque half, rotated to reveal the arc
-				table.insert(children, {
-					Name = "Gradient",
-					ClassName = "UIGradient",
-					Properties = {
-						Rotation = n.halfGradient,
-						Transparency = {
-							NumberSequence = {
-								keypoints = {
-									{ time = 0, value = 0, envelope = 0 },
-									{ time = 0.499, value = 0, envelope = 0 },
-									{ time = 0.5, value = 1, envelope = 0 },
-									{ time = 1, value = 1, envelope = 0 },
-								},
-							},
-						},
-					},
-				})
+				table.insert(
+					children,
+					RojoEmitter.gradient({
+						rotation = n.halfGradient,
+						transparency = seqAlpha({ { 0, 0 }, { 0.499, 0 }, { 0.5, 1 }, { 1, 1 } }),
+					})
+				)
 			end
 			if class == "ImageButton" then
 				local h = size and size.UDim2 and size.UDim2[2]
-				if h and h[1] == 0 and h[2] < 44 then
-					warn(path, `button is {h[2]}px tall — touch targets should be ≥ 44px`)
-				elseif h and h[1] == 0 and minimums.button and h[2] < minimums.button then
-					warn(path, `button is {h[2]}px tall — the identity's floor is {minimums.button}px`)
-				end
+				addIssues(Gates.checkTouchTarget(path, h, minimums.button))
 			end
 		elseif class == "ScrollingFrame" then
 			props.ScrollBarThickness = 6
@@ -4584,47 +3976,34 @@ function UI.compile(
 			local fillChildren = {}
 			local r = radius(path .. ".radius", n.radius)
 			if r then
-				table.insert(fillChildren, {
-					Name = "Corner",
-					ClassName = "UICorner",
-					Properties = { CornerRadius = { UDim = { 0, math.floor(r + 0.5) } } },
-				})
+				table.insert(fillChildren, RojoEmitter.corner(r))
 			end
 			local fg = n.fillGradient
 			if fg then
 				local a, b = color(path .. ".fillGradient", fg[1]), color(path .. ".fillGradient", fg[2])
 				if a and b then
 					fill = { 1, 1, 1 }
-					table.insert(fillChildren, {
-						Name = "Gradient",
-						ClassName = "UIGradient",
-						Properties = { Color = colorSeq(a, b) },
-					})
+					table.insert(fillChildren, RojoEmitter.gradient({ color = colorSeq(a, b) }))
 				end
 			end
 			-- WCAG 1.4.11 NON-TEXT CONTRAST: a meter is read by its fill against its track - under 3:1 the player cannot
 			-- read how full it is (a drawn track is art: not measured here; a see-through track is a blend: not either)
 			if not n.track then
 				local track = if bg and (n.transparency or 0) < 0.5 then bg elseif not bg then parentBg else nil
-				local ends: { { number }? } = if fg
-					then { color(path .. ".fillGradient", fg[1]), color(path .. ".fillGradient", fg[2]) }
-					else { fill }
 				if track then
-					local worst = math.huge
-					for _, c in ends do
-						if c then
-							worst = math.min(worst, UI.contrast(c, track))
+					local fillEnds: { { number } } = {}
+					if fg then
+						local fa, fb = color(path .. ".fillGradient", fg[1]), color(path .. ".fillGradient", fg[2])
+						if fa then
+							table.insert(fillEnds, fa)
 						end
+						if fb then
+							table.insert(fillEnds, fb)
+						end
+					else
+						table.insert(fillEnds, fill)
 					end
-					if worst < 3 then
-						-- a WARNING, like text between 3 and 4.5: a dark-red meter on near-black is a genre's look (the
-						-- souls starter's own HP reads 2.1:1 and reads in play by its frame), so the gate names it, the
-						-- owner's eye decides
-						warn(
-							path .. ".fill",
-							`bar fill against its track is {math.floor(worst * 10) / 10}:1 - under the 3:1 a meter needs (WCAG 1.4.11 non-text contrast): darken the track, brighten the fill, or give it a frame`
-						)
-					end
+					addIssues(Gates.checkBarContrast(path, fillEnds, track))
 				end
 			end
 			-- "ghost": the damage trail — a second fill behind the real one that follows it late (Souls, fighting games)
@@ -4729,11 +4108,7 @@ function UI.compile(
 			if type(n.aspect) ~= "number" or n.aspect <= 0 then
 				err(path .. ".aspect", "aspect must be width/height > 0 (e.g. 1.5)")
 			else
-				table.insert(children, {
-					Name = "Aspect",
-					ClassName = "UIAspectRatioConstraint",
-					Properties = { AspectRatio = n.aspect },
-				})
+				table.insert(children, RojoEmitter.aspectRatio(n.aspect))
 			end
 		end
 		local r = radius(path .. ".radius", n.radius)
@@ -4741,11 +4116,7 @@ function UI.compile(
 			if not internal and r < 999 and raw.radius ~= nil then
 				table.insert(radiiUsed, r) -- (a radius the spec chose; a style's default is the kit's choice)
 			end
-			table.insert(children, {
-				Name = "Corner",
-				ClassName = "UICorner",
-				Properties = { CornerRadius = { UDim = { 0, math.floor(r + 0.5) } } },
-			})
+			table.insert(children, RojoEmitter.corner(r))
 		end
 		if n.stroke then
 			local sc = color(path .. ".stroke", n.stroke)
@@ -4756,26 +4127,19 @@ function UI.compile(
 					local b = color(path .. ".strokeGradient", n.strokeGradient[2])
 					if a and b then
 						sc = { 1, 1, 1 }
-						strokeKids = {
-							{
-								Name = "Gradient",
-								ClassName = "UIGradient",
-								Properties = { Color = colorSeq(a, b), Rotation = 45 },
-							},
-						}
+						strokeKids = { RojoEmitter.gradient({ color = colorSeq(a, b), rotation = 45 }) }
 					end
 				end
-				table.insert(children, {
-					Name = "Stroke",
-					ClassName = "UIStroke",
-					Properties = {
-						Color = { Color3 = sc },
-						Thickness = n.strokeWidth or 1.5,
-						Transparency = n.strokeAlpha or 0,
-						ApplyStrokeMode = "Border",
-					},
-					Children = strokeKids,
-				})
+				table.insert(
+					children,
+					RojoEmitter.stroke({
+						color = sc,
+						thickness = n.strokeWidth or 1.5,
+						transparency = n.strokeAlpha or 0,
+						mode = "Border",
+						children = strokeKids,
+					})
+				)
 			end
 		end
 		-- "nativeShadow": the ENGINE's drop shadow (UIShadow, 2026) instead of a drawn shadow plate — true, or
@@ -4794,55 +4158,55 @@ function UI.compile(
 				)
 			end
 			local shColor = if ns.color ~= nil then color(path .. ".nativeShadow.color", ns.color) else nil
-			table.insert(children, {
-				Name = "Shadow",
-				ClassName = "UIShadow",
-				Properties = {
-					BlurRadius = { UDim = { 0, math.floor(blur + 0.5) } },
-					Offset = { UDim2 = { { 0, math.floor(off[1] + 0.5) }, { 0, math.floor(off[2] + 0.5) } } },
-					Spread = { UDim2 = { { 0, math.floor(spread + 0.5) }, { 0, math.floor(spread + 0.5) } } },
-					Color = { Color3 = shColor or { 0, 0, 0 } },
-					Transparency = 1 - alpha,
-					Mode = if ns.text == true then "Text" else "Shape",
-				},
-			})
+			table.insert(
+				children,
+				RojoEmitter.shadow({
+					blur = blur,
+					offsetX = tonumber(off[1]) or 0,
+					offsetY = tonumber(off[2]) or 0,
+					spread = spread,
+					color = shColor or { 0, 0, 0 },
+					transparency = 1 - alpha,
+					mode = if ns.text == true then "Text" else "Shape",
+				})
+			)
 		end
 		if type(n.gradientStops) == "table" then
 			local gs = n.gradientStops
-			local gp: { [string]: any } = { Rotation = tonumber(gs.rot) or 0 }
+			local gColor: any = nil
+			local gAlpha: any = nil
 			if type(gs.colors) == "table" and #gs.colors >= 2 then
 				local ckp = {}
 				for _, stop in gs.colors do
 					local sc = color(path .. ".gradientStops", stop[2]) or { 1, 1, 1 }
 					table.insert(ckp, { time = stop[1], color = sc })
 				end
-				gp.Color = { ColorSequence = { keypoints = ckp } }
+				gColor = RojoEmitter.colorSeqStops(ckp)
 			end
 			if type(gs.alphas) == "table" and #gs.alphas >= 2 then
-				gp.Transparency = seqAlpha(gs.alphas)
+				gAlpha = seqAlpha(gs.alphas)
 			end
-			table.insert(children, {
-				Name = tostring(gs.name or "Gradient"),
-				ClassName = "UIGradient",
-				Properties = gp,
-			})
+			table.insert(
+				children,
+				RojoEmitter.gradient({
+					name = tostring(gs.name or "Gradient"),
+					rotation = tonumber(gs.rot) or 0,
+					color = gColor,
+					transparency = gAlpha,
+				})
+			)
 		end
 		if type(n.dragDetector) == "table" then
 			local dd = n.dragDetector
-			local dp: { [string]: any } = {
-				DragStyle = tostring(dd.style or "TranslatePlane"),
-			}
-			if type(dd.axis) == "table" and type(dd.axis[1]) == "number" and type(dd.axis[2]) == "number" then
-				dp.DragAxis = { Vector2 = { dd.axis[1], dd.axis[2] } }
-			end
-			if type(dd.response) == "string" then
-				dp.ResponseStyle = dd.response
-			end
-			table.insert(children, {
-				Name = tostring(dd.name or "Drag"),
-				ClassName = "UIDragDetector",
-				Properties = dp,
-			})
+			table.insert(
+				children,
+				RojoEmitter.dragDetector({
+					name = tostring(dd.name or "Drag"),
+					style = tostring(dd.style or "TranslatePlane"),
+					axis = dd.axis,
+					response = dd.response,
+				})
+			)
 		end
 		local hasLayout = n.layout ~= nil
 		-- When a node has BOTH a compiler-injected plate (Plate/Shadow) AND a layout (UIListLayout/UIGridLayout),
@@ -4858,12 +4222,7 @@ function UI.compile(
 			)
 		local layoutTarget = if wrapLayoutContent then {} else children
 		if n.padding then
-			local p = { UDim = { 0, math.floor((tonumber(n.padding) or 0) + 0.5) } } -- (a UDim offset is whole pixels: Rojo refuses 2.6)
-			table.insert(layoutTarget, {
-				Name = "Padding",
-				ClassName = "UIPadding",
-				Properties = { PaddingTop = p, PaddingBottom = p, PaddingLeft = p, PaddingRight = p },
-			})
+			table.insert(layoutTarget, RojoEmitter.padding(tonumber(n.padding) or 0))
 		end
 		if n.layout and n.layout.grid then
 			local g = n.layout.grid
@@ -4876,21 +4235,14 @@ function UI.compile(
 			if type(g) ~= "table" or type(g[1]) ~= "number" or type(g[2]) ~= "number" then
 				err(path .. ".layout.grid", "grid must be [cellWidth, cellHeight] in pixels")
 			else
-				table.insert(layoutTarget, {
-					Name = "Layout",
-					ClassName = "UIGridLayout",
-					Properties = {
-						CellSize = { UDim2 = { { 0, g[1] }, { 0, g[2] } } },
-						CellPadding = {
-							UDim2 = {
-								{ 0, math.floor((n.layout.gap or 8) + 0.5) },
-								{ 0, math.floor((n.layout.gap or 8) + 0.5) },
-							},
-						},
-						SortOrder = "LayoutOrder",
-						HorizontalAlignment = "Center",
-					},
-				})
+				table.insert(
+					layoutTarget,
+					RojoEmitter.gridLayout({
+						cellW = g[1],
+						cellH = g[2],
+						gap = n.layout.gap or 8,
+					})
+				)
 			end
 		elseif n.layout then
 			local l = n.layout
@@ -4904,10 +4256,9 @@ function UI.compile(
 			if not align then
 				err(path .. ".layout.align", "align must be center | start | end")
 			end
-			local layoutProps: { [string]: any } = {
-				FillDirection = dir,
-				Padding = { UDim = { 0, math.floor((l.gap or 8) + 0.5) } }, -- (whole pixels: a fractional gap broke the Rojo build)
-				SortOrder = "LayoutOrder",
+			local listOpts: RojoEmitter.ListLayoutOpts = {
+				dir = dir,
+				gap = l.gap or 8,
 			}
 			-- "justify": where the run of children sits along the list's own axis (start | center | end)
 			local justifyMap = {
@@ -4920,14 +4271,14 @@ function UI.compile(
 				err(path .. ".layout.justify", "justify must be center | start | end")
 			end
 			if dir == "Vertical" then
-				layoutProps.HorizontalAlignment = align or "Center"
-				layoutProps.VerticalAlignment = justify or "Top"
+				listOpts.hAlign = align or "Center"
+				listOpts.vAlign = justify or "Top"
 			else
-				layoutProps.VerticalAlignment = align or "Center"
-				layoutProps.HorizontalAlignment = justify or (if l.align == "end" then "Right" else "Left")
+				listOpts.vAlign = align or "Center"
+				listOpts.hAlign = justify or (if l.align == "end" then "Right" else "Left")
 			end
 			if l.wrap then
-				layoutProps.Wraps = true
+				listOpts.wraps = true
 			end
 			-- FLEX (v7): how the list spends spare room along its own axis, and how items sit across a wrapped line
 			if l.flex ~= nil then
@@ -4942,9 +4293,9 @@ function UI.compile(
 				if not f then
 					err(path .. ".layout.flex", "flex: fill | between | around | evenly | none")
 				elseif dir == "Horizontal" then
-					layoutProps.HorizontalFlex = f
+					listOpts.hFlex = f
 				else
-					layoutProps.VerticalFlex = f
+					listOpts.vFlex = f
 				end
 			end
 			if l.lineAlign ~= nil then
@@ -4958,10 +4309,10 @@ function UI.compile(
 				if not la then
 					err(path .. ".layout.lineAlign", "lineAlign: start | center | end | stretch | auto")
 				else
-					layoutProps.ItemLineAlignment = la
+					listOpts.lineAlign = la
 				end
 			end
-			table.insert(layoutTarget, { Name = "Layout", ClassName = "UIListLayout", Properties = layoutProps })
+			table.insert(layoutTarget, RojoEmitter.listLayout(listOpts))
 		end
 		-- motion v2: "enter" and "loop" are a word or a choreography {type, delay, duration, ease} (+ stagger);
 		-- an identity's motion.enter fills in what the node did not say; "stagger" on a container spaces its children
@@ -5054,122 +4405,21 @@ function UI.compile(
 		-- "at": a different size / position / text size / visibility per viewport — the phone reflow. The runtime
 		-- (Ui.scale) and the preview apply the override of the viewport they are on; the attribute carries it as
 		-- "Size=sx,ox,sy,oy|Position=...|TextSize=n|Visible=false|Anchor=ax,ay"
-		local scaledAt: { [string]: { string } } = {}
-		local myAtScale: { [string]: number } = table.clone(parentAtScale)
-		if type(n.at) == "table" then
-			for vp, over in n.at do
-				if type(over) == "table" and over.scale ~= nil then
-					if type(over.scale) ~= "number" or over.scale <= 0 or over.scale > 2 then
-						err(`{path}.at.{vp}.scale`, "scale must be a number in (0, 2]")
-					else
-						myAtScale[vp] = (myAtScale[vp] or 1) * over.scale
-					end
-				end
-			end
-		end
-		do
-			-- the inherited / own scale as Size + Position overrides (an explicit size / pos at that viewport wins)
-			local base = if size then size.UDim2 else nil
-			local basePos = if props.Position then props.Position.UDim2 else nil
-			for vp, k in myAtScale do
-				if k ~= 1 and (base or basePos) then
-					local over = if type(n.at) == "table" and type(n.at[vp]) == "table" then n.at[vp] else {}
-					local parts = {}
-					if base and over.size == nil then
-						table.insert(
-							parts,
-							`Size={base[1][1]},{math.floor(base[1][2] * k + 0.5)},{base[2][1]},{math.floor(
-								base[2][2] * k + 0.5
-							)}`
-						)
-					end
-					if basePos and over.pos == nil and parentAtScale[vp] ~= nil and parentAtScale[vp] ~= 1 then
-						local pk = parentAtScale[vp]
-						table.insert(
-							parts,
-							`Position={basePos[1][1]},{math.floor(basePos[1][2] * pk + 0.5)},{basePos[2][1]},{math.floor(
-								basePos[2][2] * pk + 0.5
-							)}`
-						)
-					end
-					-- text scales with its box (a scaled group's labels overflowed their shrunken boxes otherwise)
-					if over.textSize == nil and type(n.text) == "string" and n.text ~= "" then
-						local role = if type(n.role) == "string" then roles[n.role] else nil
-						local ts = tonumber(n.textSize) or (if role then tonumber(role.size) else nil)
-						if ts then
-							ts = math.min(ts, 100) -- (the engine's TextSize ceiling: scale what is drawn)
-							table.insert(parts, `TextSize={math.max(8, math.floor(ts * k + 0.5))}`)
-						end
-					end
-					if #parts > 0 then
-						scaledAt[vp] = parts
-					end
-				end
-			end
-		end
-		if n.at ~= nil then
-			if type(n.at) ~= "table" then
-				err(
-					path .. ".at",
-					'at must be {"phone": {"size": [...], "pos": [...], "textSize": n, "visible": false}, "tablet": {...}}'
-				)
-			else
-				for vp, over in n.at do
-					if vp ~= "phone" and vp ~= "tablet" and vp ~= "desktop" or type(over) ~= "table" then
-						err(path .. ".at." .. tostring(vp), "at keys: phone | tablet | desktop, each an object")
-					else
-						local parts = {}
-						for k, v in over do
-							if k == "size" or k == "pos" then
-								local u = udim2(`{path}.at.{vp}.{k}`, v, { 0, 0 })
-								if u then
-									local a, b = u.UDim2[1], u.UDim2[2]
-									table.insert(
-										parts,
-										`{if k == "size" then "Size" else "Position"}={a[1]},{a[2]},{b[1]},{b[2]}`
-									)
-								end
-							elseif k == "textSize" then
-								if type(v) ~= "number" or v < 8 or v > 100 then
-									err(
-										`{path}.at.{vp}.textSize`,
-										"textSize must be 8..100 (an at-override cannot scale)"
-									)
-								else
-									table.insert(parts, `TextSize={v}`)
-								end
-							elseif k == "scale" then
-								continue -- (applied above as Size / Position / TextSize, and passed down to the children)
-							elseif k == "visible" then
-								table.insert(parts, `Visible={if v then "true" else "false"}`)
-							elseif k == "anchor" then
-								local a = ANCHORS[v]
-								if not a then
-									err(
-										`{path}.at.{vp}.anchor`,
-										"anchor must be center | top | bottom | left | right | topleft | ..."
-									)
-								else
-									table.insert(parts, `Anchor={a[1]},{a[2]}`)
-								end
-							else
-								err(
-									`{path}.at.{vp}.{tostring(k)}`,
-									"at overrides: size, pos, scale, textSize, visible, anchor"
-								)
-							end
-						end
-						for _, sp in scaledAt[vp] or {} do
-							table.insert(parts, sp)
-						end
-						scaledAt[vp] = nil
-						if #parts > 0 then
-							table.sort(parts) -- (a stable string: the same spec compiles to the same model)
-							attrs["Kit_At_" .. vp] = table.concat(parts, "|")
-						end
-					end
-				end
-			end
+		local myAtScale = Layout.mergeAtScale(parentAtScale, n.at, path, err)
+		local scaledAt = Layout.computeScaledAt(
+			if size then size.UDim2 else nil,
+			if props.Position then props.Position.UDim2 else nil,
+			myAtScale,
+			parentAtScale,
+			n.at,
+			{
+				text = n.text,
+				textSize = n.textSize,
+				roleSize = if type(n.role) == "string" and roles[n.role] then tonumber(roles[n.role].size) else nil,
+			}
+		)
+		for vp, encoded in Layout.encodeAtOverrides(n.at, scaledAt, path, err) do
+			attrs["Kit_At_" .. vp] = encoded
 		end
 		-- a HUD element covering the middle of the screen blocks the action
 		if
@@ -5181,14 +4431,7 @@ function UI.compile(
 			and size
 			and props.Position
 		then
-			local s, p = size.UDim2, props.Position.UDim2
-			local w = s[1][1] + s[1][2] / 1280
-			local h = s[2][1] + s[2][2] / 720
-			local ax = anchor and anchor[1] or 0
-			local ay = anchor and anchor[2] or 0
-			local x0 = p[1][1] + p[1][2] / 1280 - ax * w
-			local y0 = p[2][1] + p[2][2] / 720 - ay * h
-			if w < 0.95 and h < 0.95 and x0 < 0.6 and x0 + w > 0.4 and y0 < 0.6 and y0 + h > 0.4 then
+			if Layout.blocksCenter(size.UDim2, props.Position.UDim2, anchor) then
 				table.insert(centerBlockers, path)
 			end
 		end
@@ -5196,22 +4439,17 @@ function UI.compile(
 		do
 			local _, dots = string.gsub(path, "%.", "")
 			if size and props.Position and authored then
-				local s, p = size.UDim2, props.Position.UDim2
-				local wpx = s[1][1] * 1920 + s[1][2]
-				local hpx = s[2][1] * 1080 + s[2][2]
-				local ax = anchor and anchor[1] or 0
-				local ay = anchor and anchor[2] or 0
-				local x0 = p[1][1] * 1920 + p[1][2] - ax * wpx
-				local y0 = p[2][1] * 1080 + p[2][2] - ay * hpx
-				if dots == 2 and wpx > 0 and hpx > 0 then
+				local s = size.UDim2
+				local rect = Layout.resolveRect(s, props.Position.UDim2, anchor, 1920, 1080)
+				if dots == 2 and rect.w > 0 and rect.h > 0 then
 					table.insert(topBlocks, {
 						path = path,
-						x0 = x0,
-						y0 = y0,
-						x1 = x0 + wpx,
-						y1 = y0 + hpx,
+						x0 = rect.x0,
+						y0 = rect.y0,
+						x1 = rect.x1,
+						y1 = rect.y1,
 						rot = tonumber(n.rotation) or 0,
-						full = wpx >= 1920 * 0.9 and hpx >= 1080 * 0.9,
+						full = rect.w >= 1920 * 0.9 and rect.h >= 1080 * 0.9,
 					})
 				end
 				local painted = n.imageColor or n.color
@@ -5223,8 +4461,8 @@ function UI.compile(
 					and (painted == "accent" or painted == theme.accent)
 				then
 					-- the box clipped to the screen, weighed by the piece's painted share (a torn wedge is not its box)
-					local cx0, cy0 = math.max(0, x0), math.max(0, y0)
-					local cx1, cy1 = math.min(1920, x0 + wpx), math.min(1080, y0 + hpx)
+					local cx0, cy0 = math.max(0, rect.x0), math.max(0, rect.y0)
+					local cx1, cy1 = math.min(1920, rect.x1), math.min(1080, rect.y1)
 					local meta = if n.image and art then art[string.sub(n.image, 5)] else nil
 					local share = if type(meta) == "table" and type(meta.opaque) == "number" then meta.opaque else 1
 					if cx1 > cx0 and cy1 > cy0 then
@@ -5237,26 +4475,15 @@ function UI.compile(
 					local meta = if art then art[string.sub(n.image, 5)] else nil
 					if type(meta) == "table" and meta.file then
 						local share = if type(meta.opaque) == "number" then meta.opaque else 1
-						table.insert(imageAreas, { path = path, area = wpx * hpx * share })
+						table.insert(imageAreas, { path = path, area = rect.w * rect.h * share })
 					end
 				end
 			end
 		end
-		for vp, parts in scaledAt do
-			table.sort(parts)
-			attrs["Kit_At_" .. vp] = table.concat(parts, "|")
-		end
 		local savedAtScale = parentAtScale
 		parentAtScale = myAtScale
 		local savedSpan = parentScreenSpan
-		do
-			local sz = if size then size.UDim2 else nil
-			parentScreenSpan = parentScreenSpan
-				and (
-					sz == nil
-					or (sz[1][1] >= 0.95 and sz[2][1] >= 0.95 and math.abs(sz[1][2]) < 40 and math.abs(sz[2][2]) < 40)
-				)
-		end
+		parentScreenSpan = parentScreenSpan and Layout.spansScreen(if size then size.UDim2 else nil)
 		local seen: { [string]: boolean } = {}
 		local savedStagger = parentStagger
 		parentStagger = if type(n.motion) == "table" and type(n.motion.stagger) == "number" then n.motion.stagger else 0
@@ -5341,21 +4568,21 @@ function UI.compile(
 			-- "flex" (v7): this node grows / shrinks in its parent's LIST (UIFlexItem); anywhere else the engine ignores
 			-- it, so it is an error, not a silent no-op
 			local f = n.flex
-			local fp: { [string]: any }? = nil
+			local flexOpts: RojoEmitter.FlexItemOpts? = nil
 			if not parentList then
 				err(
 					path .. ".flex",
 					'a flex item needs a parent with a list "layout" (not a grid, not none): UIFlexItem works only there'
 				)
 			elseif f == "grow" or f == "shrink" or f == "fill" then
-				fp = { FlexMode = ({ grow = "Grow", shrink = "Shrink", fill = "Fill" })[f] }
+				flexOpts = { mode = ({ grow = "Grow", shrink = "Shrink", fill = "Fill" })[f] }
 			elseif type(f) == "table" then
 				local g, s = f.grow or 0, f.shrink or 0
 				if type(g) ~= "number" or type(s) ~= "number" or g < 0 or s < 0 or g ~= g or s ~= s then
 					err(path .. ".flex", "flex grow / shrink are numbers >= 0")
 				else
-					local custom: { [string]: any } = { FlexMode = "Custom", GrowRatio = g, ShrinkRatio = s }
-					fp = custom
+					local custom: RojoEmitter.FlexItemOpts = { mode = "Custom", grow = g, shrink = s }
+					flexOpts = custom
 					if f.align ~= nil then
 						local la = ({
 							start = "Start",
@@ -5367,15 +4594,15 @@ function UI.compile(
 						if not la then
 							err(path .. ".flex.align", "flex align: start | center | end | stretch | auto")
 						else
-							custom.ItemLineAlignment = la
+							custom.lineAlign = la
 						end
 					end
 				end
 			else
 				err(path .. ".flex", 'flex: "grow" | "shrink" | "fill" | {"grow": 2, "shrink": 1, "align": "center"}')
 			end
-			if fp then
-				table.insert(children, { Name = "Flex", ClassName = "UIFlexItem", Properties = fp })
+			if flexOpts then
+				table.insert(children, RojoEmitter.flexItem(flexOpts))
 			end
 		end
 		if n.bind ~= nil then
@@ -5424,23 +4651,9 @@ function UI.compile(
 				bareButtons += 1
 			end
 		end
-		if next(attrs) then
-			local typed = {}
-			for k, v in attrs do
-				typed[k] = if type(v) == "number"
-					then { Float64 = v }
-					elseif type(v) == "boolean" then { Bool = v }
-					else { String = tostring(v) }
-			end
-			props.Attributes = { Attributes = typed }
-		end
+		props.Attributes = RojoEmitter.attrs(attrs)
 		-- an empty Luau table serializes as {} (object); Rojo needs Children to be an array, so omit it when empty
-		return {
-			Name = n.name,
-			ClassName = class,
-			Properties = props,
-			Children = if #children > 0 then children else nil,
-		}
+		return RojoEmitter.node(n.name, class, props, children)
 	end
 
 	local root = node(spec.root, spec.name, nil, false, false)
@@ -5498,37 +4711,7 @@ function UI.compile(
 			`{bareButtons} button(s) with no "states" ({statedButtons} with) — a hero screen designs hover / pressed / selected / disabled for every control (they show in <Screen>.states.png)`
 		)
 	end
-	if #textSizes >= 3 then
-		table.sort(textSizes)
-		if textSizes[#textSizes] < textSizes[1] * 1.3 then
-			warn(
-				spec.name,
-				`no type hierarchy: every text is {textSizes[1]}–{textSizes[#textSizes]}px — give the most important thing a "role": "title" or "number"`
-			)
-		end
-	end
-	-- TYPE SCALE (v7.13): two sizes closer than ~12% read as one level that missed — on a hero screen every step of
-	-- the scale should be a clear step (a ratio >= 1.2 is the usual minimum) or the same size
-	if (quality == "hero" or quality == "aaa") and #textSizes >= 2 then
-		local uniq: { number } = {}
-		for _, v in textSizes do
-			if uniq[#uniq] ~= v then
-				table.insert(uniq, v)
-			end
-		end
-		local close: { string } = {}
-		for i = 2, #uniq do
-			if uniq[i] / uniq[i - 1] < 1.12 then
-				table.insert(close, `{uniq[i - 1]}/{uniq[i]}px`)
-			end
-		end
-		if #close > 0 then
-			warn(
-				spec.name,
-				`type sizes too close to read as two levels: {table.concat(close, ", ")} — make each step >= 1.2x or use one size`
-			)
-		end
-	end
+	addIssues(Gates.checkTypeHierarchy(spec.name, quality, textSizes))
 	-- "focus": the node the eye must land on first (the number, the title, the selected row). A hero screen names
 	-- it; the compiler checks it is the biggest text on the screen (a judge's "hierarchy" score, measured early).
 	if spec.focus ~= nil then
@@ -5590,48 +4773,9 @@ function UI.compile(
 	-- the hero piece itself (spec.hero, else the focus) as a TYPED font glyph with a tint is an error on a hero
 	-- screen: four PIL / typed rounds plateaued and the owner called each one AI slop; the medium is the fix —
 	-- letter it ("lettering"), render it (kit ui render), or draw its digits ("type": "number" with a digit set)
-	local heroPiece = if type(spec.hero) == "string" then spec.hero else spec.focus
-	if (quality == "hero" or quality == "aaa") and type(heroPiece) == "string" and heroPiece ~= "" then
-		-- (the EXACT node: a suffix match let an image B.Title excuse a typed A.Title — review 2026-10-16)
-		local function named(p: string): boolean
-			return p == heroPiece or p == `{spec.name}.{heroPiece}`
-		end
-		local isArt = false
-		for _, ip in imageNodes do
-			isArt = isArt or named(ip)
-		end
-		for _, np in numberNodes do
-			isArt = isArt or named(np)
-		end
-		-- the one exception carries evidence: an identity whose REAL game sets its hero readout in plain type (a
-		-- realistic HUD's ammo count) says so with one of its own listed references —
-		-- identity.typed_hero_evidence = "<a references image path>: <what the still shows>"
-		local typedOk = false
-		if identity and type(identity.typed_hero_evidence) == "string" and type(identity.references) == "table" then
-			for _, r in identity.references do
-				-- ("<image>: <words>": an empty image matched every evidence string — review 2026-10-16)
-				if
-					type(r) == "table"
-					and type(r.image) == "string"
-					and r.image ~= ""
-					and string.find(identity.typed_hero_evidence, r.image .. ":", 1, true) == 1
-				then
-					typedOk = true
-				end
-			end
-		end
-		if not isArt and not typedOk then
-			for _, t in textNodes do
-				if t.typed and named(t.path) then
-					err(
-						"spec." .. (if type(spec.hero) == "string" then "hero" else "focus"),
-						`the hero piece {heroPiece} is a typed font glyph — on a hero screen it is made as art: "lettering" (kit ui letter), a rendered piece (kit ui render <identity>/<piece>) or a digit-set number ("type": "number"); type only the small numbers that change`
-					)
-					break
-				end
-			end
-		end
-	end
+	addIssues(
+		Gates.checkTypedHero(quality, spec.name, spec.hero, spec.focus, identity, textNodes, imageNodes, numberNodes)
+	)
 	-- only a HUD has an "action" to block (menus live in the middle on purpose): "kind": "hud" | "menu", or
 	-- inferred — a screen with HUD components (crosshair, hitmarker, ammo, feed, ring) is a HUD
 	local kind = spec.kind
@@ -5661,245 +4805,24 @@ function UI.compile(
 	for _, p in if kind == "hud" then centerBlockers else {} do
 		warn(p, "a solid element in the middle of the screen blocks the action — use a slot (bottom, bottomRight...)")
 	end
-	-- ARCADE-BAN (owner verdict FieldHud_v1 1/10 2026-10-12: "AI slop, I asked realistic"):
-	-- an identity that lists "banned_components" (a list of component type strings, e.g. ["crosshair","ammo"])
-	-- must not hold any of those components — a realistic HUD reports only what the player cannot feel; the
-	-- arcade checklist (crosshair, minimap/compass, ammo counter, kill feed, scope) is the absence in a realist game.
-	-- Two checks: (1) component TYPE — the original type before expand rewrites it; (2) node NAME — a panel named
-	-- "Minimap" on an identity that bans "minimap" is the same violation even if the type is "panel".
-	-- Name matching is a case-insensitive substring of each banned word inside one of the node name's words (it
-	-- never reaches across a camel hump, an underscore or a digit change).
-	-- The error always points at the offending node's own path, not its parent's.
-	-- New screens: compile error. Existing (grandfathered) screens: warn only (the caller is responsible for
-	-- building a grandfather list from the real screen scan; identities set "banned_components_grandfather"
-	-- to ["ScreenName", ...] to suppress the error on those names).
-	if identity and type(identity.banned_components) == "table" then
-		local banned: { [string]: boolean } = {}
-		for _, t in identity.banned_components do
-			if type(t) == "string" then
-				banned[t] = true
-			end
-		end
-		local grandfather: { [string]: boolean } = {}
-		for _, n in
-			(type(identity.banned_components_grandfather) == "table" and identity.banned_components_grandfather) or {}
-		do
-			if type(n) == "string" then
-				grandfather[n] = true
-			end
-		end
-		local grandfathered = grandfather[spec.name or ""] == true
-		-- (1) type-based check: the component type is itself a banned word
-		for compType, firstPath in seenComponents do
-			if banned[compType] then
-				local msg =
-					`banned_component "{compType}" at {firstPath}: the identity "{tostring(spec.identity)}" bans this component (realistic HUDs report only what the player cannot feel — the arcade checklist is the absence)`
-				if grandfathered then
-					warn(firstPath, msg)
-				else
-					err(firstPath, msg)
-				end
-			end
-		end
-		-- (2) name-based check: a node whose name contains a banned word (case-insensitive substring) inside ONE of the
-		-- name's words - a word starts at a camel hump, after a run of capitals, after _ / - / a space, at a digit
-		-- change - so "map" is in "Minimap" and "KillFeed" holds "feed", but "hp" is not in "FlashPrompt" or
-		-- "HealthPips" (a 2-letter ban would otherwise hit every name with an h before a capital P)
-		local function wordStarts(name: string): { [number]: boolean }
-			local starts: { [number]: boolean } = { [1] = true }
-			for i = 2, #name do
-				local a, b, c = string.sub(name, i - 1, i - 1), string.sub(name, i, i), string.sub(name, i + 1, i + 1)
-				local upper = string.match(b, "%u") ~= nil
-				if
-					(upper and string.match(a, "[%l%d]"))
-					or (upper and string.match(a, "%u") and string.match(c, "%l"))
-					or (string.match(b, "%w") and not string.match(a, "%w"))
-					or (string.match(b, "%d") and string.match(a, "%a"))
-					or (string.match(b, "%a") and string.match(a, "%d"))
-				then
-					starts[i] = true
-				end
-			end
-			return starts
-		end
-		local function banHit(name: string, word: string): boolean
-			local lname, lword = string.lower(name), string.lower(word)
-			if lword == "" then
-				return false
-			end
-			local starts = wordStarts(name)
-			local init = 1
-			while true do
-				local s, e = string.find(lname, lword, init, true)
-				if not s or not e then
-					return false
-				end
-				local crosses = false
-				for k = s + 1, e do
-					if starts[k] then
-						crosses = true
-						break
-					end
-				end
-				if not crosses then
-					return true
-				end
-				init = s + 1
-			end
-		end
-		for _, entry in seenNodeNames do
-			for word in banned do
-				if banHit(entry.name, word) then
-					local msg =
-						`banned_component "{word}" at {entry.path}: node name "{entry.name}" contains a banned word — the identity "{tostring(
-							spec.identity
-						)}" bans this component (realistic HUDs report only what the player cannot feel — the arcade checklist is the absence)`
-					if grandfathered then
-						warn(entry.path, msg)
-					else
-						err(entry.path, msg)
-					end
-					break
-				end
-			end
-		end
-	end
-	-- the composition gates: measured against the identity's own "rules" (identity_from writes them from the stills)
-	local rules = identity and identity.rules
-	if type(rules) == "table" and quality ~= "prop" then
-		local blocks = {}
-		for _, b in topBlocks do
-			if not b.full then
-				table.insert(blocks, b)
-			end
-		end
-		local leanMin = tonumber(rules.lean_min)
-		if leanMin and #blocks > 0 then
-			local leaning = 0
-			for _, b in blocks do
-				if math.abs(b.rot) >= leanMin then
-					leaning += 1
-				end
-			end
-			local want = tonumber(rules.lean_share) or 0.6
-			if leaning / #blocks < want then
-				warn(
-					spec.name,
-					`composition: {leaning} of {#blocks} top blocks lean {leanMin}° or more (the identity's rule: {math.floor(
-						want * 100
-					)}% do — "nothing level"); rotate the level ones`
-				)
-			end
-		end
-		if rules.overlap and #blocks > 1 then
-			local alone = {}
-			for i, b in blocks do
-				local touches = false
-				for j, o in blocks do
-					if i ~= j and b.x0 < o.x1 and o.x0 < b.x1 and b.y0 < o.y1 and o.y0 < b.y1 then
-						touches = true
-					end
-				end
-				if not touches then
-					table.insert(alone, b.path)
-				end
-			end
-			if #alone > 0 then
-				warn(
-					spec.name,
-					`composition: {#alone} top block(s) touch nothing ({table.concat(alone, ", ")}) — the identity's rule: every block overlaps a neighbour ("nothing alone")`
-				)
-			end
-		end
-		if type(rules.accent_share) == "table" and theme.accent then
-			local share = math.min(1, accentArea / (1920 * 1080))
-			local lo, hi = tonumber(rules.accent_share[1]) or 0, tonumber(rules.accent_share[2]) or 1
-			if share < lo or share > hi then
-				warn(
-					spec.name,
-					`composition: the accent paints about {math.floor(share * 100)}% of the screen (absolute-px nodes); the references measure {math.floor(
-						lo * 100
-					)}-{math.floor(hi * 100)}% — {if share > hi
-						then "it is the background, not the accent: cut the field back"
-						else "it is too shy: give the hero its field"}`
-				)
-			end
-		end
-		-- the hero piece: "hero" (a title's character) when the spec names one, else the focus
-		local heroPath = if type(spec.hero) == "string" then spec.hero else spec.focus
-		if rules.hero_biggest and type(heroPath) == "string" and #imageAreas > 1 then
-			local heroArea, biggest = nil, imageAreas[1]
-			local function isHero(p: string): boolean
-				return p == heroPath or string.sub(p, -(#heroPath + 1)) == "." .. heroPath
-			end
-			for _, ia in imageAreas do
-				if isHero(ia.path) then
-					heroArea = ia.area
-				end
-				if ia.area > biggest.area then
-					biggest = ia
-				end
-			end
-			if heroArea and biggest.area > heroArea * 1.15 and not isHero(biggest.path) then
-				warn(
-					spec.name,
-					`composition: the biggest picture (painted area) is {biggest.path}, not the hero {heroPath} — the identity's rule: the hero piece is the biggest (name "hero" in the spec if the focus is not the hero)`
-				)
-			elseif not heroArea and type(spec.hero) == "string" then
-				warn(spec.name, `composition: "hero": "{spec.hero}" is not a picture of this screen`)
-			end
-		end
-	end
-	-- the AI tells: what a generated UI reaches for when nobody decided the look (each one measurable)
-	local accent = type(theme.accent) == "string" and hex(theme.accent) or nil
-	if accent then
-		local h, s = hsv(accent)
-		-- an identity that says WHERE it sampled its accent (one of its own listed references) chose it from data,
-		-- not from habit: identity.accent_evidence = "<a references image path>: <what was measured>"
-		local sampled = false
-		if identity and type(identity.accent_evidence) == "string" and type(identity.references) == "table" then
-			for _, r in identity.references do
-				local img = if type(r) == "table" then r.image else r
-				if type(img) == "string" and string.find(identity.accent_evidence, img, 1, true) then
-					sampled = true
-				end
-			end
-		end
-		if h >= 235 and h <= 290 and s > 0.35 and not sampled then
-			warn(
-				spec.name,
-				`accent {theme.accent} is the indigo / purple every generated UI reaches for — take the palette from the references (identity "tokens"), not from habit`
-			)
-		end
-	end
-	if #radiiUsed >= 4 then
-		local same = true
-		for _, r in radiiUsed do
-			if r ~= radiiUsed[1] then
-				same = false
-			end
-		end
-		if same and radiiUsed[1] >= 6 then
-			warn(
-				spec.name,
-				`every corner is {radiiUsed[1]}px: one radius on everything is the template look — vary it by role (cards vs chips vs buttons) or use the identity's plates`
-			)
-		end
-	end
-	if kind == "menu" and #enterDelays >= 3 then
-		local same = true
-		for _, d in enterDelays do
-			if d ~= enterDelays[1] then
-				same = false
-			end
-		end
-		if same then
-			warn(
-				spec.name,
-				`{#enterDelays} things enter at the same instant — a choreographed menu arrives in order: "motion": \{"stagger": 0.06\} on their container, or a "delay" each`
-			)
-		end
-	end
+	-- ARCADE-BAN, composition rules, and AI-tell gates delegated cleanly to kit/core/ui/gates.luau
+	addIssues(Gates.checkBannedComponents(identity, spec.name, spec.identity, seenComponents, seenNodeNames))
+	addIssues(
+		Gates.checkComposition(
+			spec.name,
+			quality,
+			spec.hero,
+			spec.focus,
+			theme.accent,
+			identity and identity.rules,
+			topBlocks,
+			accentArea,
+			imageAreas
+		)
+	)
+	addIssues(Gates.checkAiTellAccent(spec.name, theme.accent, identity))
+	addIssues(Gates.checkUniformRadii(spec.name, radiiUsed))
+	addIssues(Gates.checkSimultaneousEnters(spec.name, kind, enterDelays))
 	-- the skin's colours travel with the screen, so code can say Ui.text(label, "READY", "good")
 	local tokens: { [string]: any } = {}
 	for k, v in theme do
@@ -6213,19 +5136,15 @@ function UI.compile(
 		else
 			err("spec.world.kind", 'kind is "billboard" or "surface"')
 		end
-		return { ClassName = cls, Properties = props, Children = if root then { root } else {} }, issues
+		return RojoEmitter.worldGui(cls, props, if root then { root } else {}), issues
 	end
-	local model = {
-		ClassName = "ScreenGui",
-		Properties = {
-			Attributes = { Attributes = tokens },
-			Enabled = spec.enabled ~= false, -- "enabled": false ships the screen hidden until a script shows it
-			ResetOnSpawn = false,
-			ScreenInsets = insets, -- (the one property; IgnoreGuiInset is its legacy alias and would race it)
-			ZIndexBehavior = "Sibling",
-		},
-		Children = if root then { root } else {},
-	}
+	local model = RojoEmitter.screenGui({
+		Attributes = { Attributes = tokens },
+		Enabled = spec.enabled ~= false, -- "enabled": false ships the screen hidden until a script shows it
+		ResetOnSpawn = false,
+		ScreenInsets = insets, -- (the one property; IgnoreGuiInset is its legacy alias and would race it)
+		ZIndexBehavior = "Sibling",
+	}, if root then { root } else {})
 	return model, issues
 end
 
