@@ -299,6 +299,84 @@ function VfxTech.evalSpline(pts: { any }, s: number, closed: boolean?, tension: 
 	return catmullRom(p0, p1, p2, p3, lt, tau)
 end
 
+-- Build a 256-sample cumulative Euclidean arc-length LUT for uniform-speed spline parameterization.
+local function buildArcLengthLUT(pts: { any }, closed: boolean, tension: number, samples: number?): ({ number }, number)
+	local n = samples or 256
+	local lut: { number } = table.create(n + 1, 0)
+	local prev = VfxTech.evalSpline(pts, 0, closed, tension)
+	local total = 0
+	for i = 1, n do
+		local cur = VfxTech.evalSpline(pts, i / n, closed, tension)
+		local dx, dy, dz = cur[1] - prev[1], cur[2] - prev[2], cur[3] - prev[3]
+		total += math.sqrt(dx * dx + dy * dy + dz * dz)
+		lut[i + 1] = total
+		prev = cur
+	end
+	return lut, total
+end
+
+local function arcLengthToParam(lut: { number }, total: number, distFrac: number): number
+	local f = math.clamp(distFrac, 0, 1)
+	if total <= 1e-8 or f <= 0 then
+		return 0
+	elseif f >= 1 then
+		return 1
+	end
+	local target = f * total
+	local n = #lut - 1
+	local lo, hi = 1, n + 1
+	while lo + 1 < hi do
+		local mid = (lo + hi) // 2
+		if lut[mid] < target then
+			lo = mid
+		else
+			hi = mid
+		end
+	end
+	local d0, d1 = lut[lo], lut[hi]
+	local frac = if d1 > d0 then (target - d0) / (d1 - d0) else 0
+	return ((lo - 1) + frac) / n
+end
+
+function VfxTech.splineLength(pts: { any }, closed: boolean?, tension: number?): number
+	local _, total = buildArcLengthLUT(pts, closed == true, if isNum(tension) then tension :: number else 0.5, 256)
+	return total
+end
+
+-- Trim a vec3 keyframe curve [[u, [x,y,z], ease?], ...] to [0, keepFrac] and re-normalize u to [0, 1]
+-- so syncEnd chain segments preserve exact head velocity while terminating simultaneously at headEnd.
+local function trimVecCurve(seq: any, keepFrac: number): any
+	if type(seq) ~= "table" or type(seq[1]) ~= "table" then
+		return seq
+	end
+	local f = math.clamp(keepFrac, 1e-4, 1)
+	if f >= 1 - 1e-5 then
+		return seq
+	end
+	local out: { any } = {}
+	for _, kv in seq do
+		if kv[1] < f - 1e-5 then
+			local entry: { any } = { round(kv[1] / f), deepCopy(kv[2]) }
+			if kv[3] ~= nil then
+				entry[3] = kv[3]
+			end
+			table.insert(out, entry)
+		end
+	end
+	local endV = VfxStageMath.vecAt(seq, f)
+	table.insert(out, { 1, { round(endV.X, 3), round(endV.Y, 3), round(endV.Z, 3) } })
+	if #out < 2 then
+		local startV = VfxStageMath.vecAt(seq, 0)
+		out = {
+			{ 0, { round(startV.X, 3), round(startV.Y, 3), round(startV.Z, 3) } },
+			{ 1, { round(endV.X, 3), round(endV.Y, 3), round(endV.Z, 3) } },
+		}
+	else
+		out[1][1] = 0
+	end
+	return out
+end
+
 -- Extract intrinsic XYZ Euler angles (degrees) from right-handed basis [R (+X), U (+Y), B (+Z = -T)]
 -- matching CFrame.Angles(rad(rx), rad(ry), rad(rz)) and THREE.Euler(rx*DEG, ry*DEG, rz*DEG, "XYZ").
 local function basisToEulerXYZ(R: { number }, U: { number }, B: { number }): (number, number, number)
@@ -614,7 +692,8 @@ function VfxTech.expand(preset: any): { Issue }
 				el.rotate = rots
 			end
 		end
-		-- spline (mesh): Catmull-Rom 3D curve + Parallel-Transport (Bishop) frames + curvature banking -> move + rotate
+		-- spline (mesh): Catmull-Rom 3D curve (uniform 256-pt arc-length LUT by default) + Parallel-Transport (Bishop) frames + curvature banking -> move + rotate
+		local splineTotalLen: number? = nil
 		local sp = el.spline
 		if sp ~= nil then
 			el.spline = nil
@@ -626,7 +705,10 @@ function VfxTech.expand(preset: any): { Issue }
 				end
 			end
 			if not okPts then
-				err(`{p}.spline`, "spline is { points: >=2 [x, y, z], closed?, tension?, ease?, bank?, keys? }")
+				err(
+					`{p}.spline`,
+					"spline is { points: >=2 [x, y, z], closed?, tension?, ease?, bank?, keys?, arcLength? }"
+				)
 			elseif el.move ~= nil then
 				err(`{p}.spline`, "a mesh has a spline OR a move, not both")
 			elseif sp.ease ~= nil and (type(sp.ease) ~= "string" or not EASES[sp.ease]) then
@@ -635,20 +717,24 @@ function VfxTech.expand(preset: any): { Issue }
 				local closed = sp.closed == true
 				local tension = if isNum(sp.tension) then sp.tension else 0.5
 				local bankDeg = if isNum(sp.bank) then sp.bank else 0
+				local useArc = sp.arcLength ~= false
 				local n = math.clamp(math.floor(if isNum(sp.keys) then sp.keys else 32), 4, 120)
 				local easeFn = if type(sp.ease) == "string" then EASES[sp.ease] else EASES.linear
 				local baseRot = if isVec(el.rotate) then el.rotate else { 0, 0, 0 }
+				local lut, totalLen = buildArcLengthLUT(pts, closed, tension, 256)
+				splineTotalLen = totalLen
 				local eps = 1e-4
 				local posList: { { number } } = table.create(n)
 				local tanList: { { number } } = table.create(n)
 				for k = 1, n do
 					local u = (k - 1) / (n - 1)
 					local s = easeFn(u)
-					posList[k] = VfxTech.evalSpline(pts, s, closed, tension)
-					local sA = if closed then (s - eps) % 1 else math.max(0, s - eps)
-					local sB = if closed then (s + eps) % 1 else math.min(1, s + eps)
+					local param = if useArc then arcLengthToParam(lut, totalLen, s) else s
+					posList[k] = VfxTech.evalSpline(pts, param, closed, tension)
+					local pA = if closed then (param - eps) % 1 else math.max(0, param - eps)
+					local pB = if closed then (param + eps) % 1 else math.min(1, param + eps)
 					local dP =
-						vSub(VfxTech.evalSpline(pts, sB, closed, tension), VfxTech.evalSpline(pts, sA, closed, tension))
+						vSub(VfxTech.evalSpline(pts, pB, closed, tension), VfxTech.evalSpline(pts, pA, closed, tension))
 					tanList[k] = vNorm(dP, if k > 1 then tanList[k - 1] else { 0, 0, -1 })
 				end
 				-- Parallel-Transport (Bishop) frames: -Z forward = tangent, +X right, +Y up
@@ -714,18 +800,37 @@ function VfxTech.expand(preset: any): { Issue }
 		local ch = el.chain
 		if ch ~= nil then
 			el.chain = nil
-			if type(ch) ~= "table" or not isNum(ch.count) or not isNum(ch.lag) then
+			local hasLag = type(ch) == "table" and isNum(ch.lag)
+			local hasSpacing = type(ch) == "table" and isNum(ch.spacing)
+			if type(ch) ~= "table" or not isNum(ch.count) or (not hasLag and not hasSpacing) then
 				err(
 					`{p}.chain`,
-					"chain is { count: 2..32, lag: seconds, taper?, fadeTail?, shell?, shape?, params?, scale? }"
+					"chain is { count: 2..32, lag?: seconds, spacing?: studs, syncEnd?, taper?, fadeTail?, shell?, shape?, params?, scale? }"
 				)
 			elseif ch.count < 2 or ch.count > 32 then
 				err(`{p}.chain.count`, "chain.count must be 2..32")
-			elseif ch.lag < 0 then
+			elseif hasLag and ch.lag < 0 then
 				err(`{p}.chain.lag`, "chain.lag must be >= 0")
+			elseif hasSpacing and ch.spacing <= 0 then
+				err(`{p}.chain.spacing`, "chain.spacing must be > 0 studs")
 			else
 				local count = math.clamp(math.floor(ch.count), 2, 32)
-				local lag = ch.lag
+				local headAt = if isNum(el.at) then el.at else 0
+				local headLife = if isNum(el.life) then math.max(el.life, 0.05) else 1
+				local headEnd = headAt + headLife
+				local lag: number
+				if hasSpacing then
+					if splineTotalLen ~= nil and splineTotalLen > 1e-4 then
+						lag = (ch.spacing / splineTotalLen) * headLife
+					elseif hasLag then
+						lag = ch.lag
+					else
+						lag = ch.spacing * 0.04
+					end
+				else
+					lag = ch.lag
+				end
+				local syncEnd = ch.syncEnd == true
 				local taper0, taper1 = 1.0, 0.25
 				if type(ch.taper) == "table" and isNum(ch.taper[1]) and isNum(ch.taper[2]) then
 					taper0, taper1 = ch.taper[1], ch.taper[2]
@@ -736,9 +841,19 @@ function VfxTech.expand(preset: any): { Issue }
 					local taperK = taper0 + (taper1 - taper0) * frac
 					local c = deepCopy(el)
 					c.name = `{el.name}.seg{k}`
-					c.at = round((el.at or 0) + k * lag)
+					local segAt = round(headAt + k * lag)
+					c.at = segAt
 					c.chain, c.spline, c.orbit, c.path, c.echo, c.rim, c.boil, c.haze, c.flicker =
 						nil, nil, nil, nil, nil, nil, nil, nil, nil
+					if syncEnd then
+						local remain = math.max(0.05, headEnd - segAt)
+						c.life = round(remain)
+						local keepFrac = math.clamp(remain / headLife, 0.05, 1)
+						if keepFrac < 1 - 1e-4 then
+							c.move = trimVecCurve(c.move, keepFrac)
+							c.rotate = trimVecCurve(c.rotate, keepFrac)
+						end
+					end
 					if type(ch.shell) == "string" then
 						c.shell = ch.shell
 						c.shape = nil

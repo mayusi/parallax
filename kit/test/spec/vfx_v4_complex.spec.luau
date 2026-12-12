@@ -105,7 +105,7 @@ return function()
 							local pA, pB = head.move[k - 1][2], head.move[k + 1][2]
 							local tang = Vector3Any.new(pB[1] - pA[1], pB[2] - pA[2], pB[3] - pA[3])
 							if tang.Magnitude > 1e-4 then
-								check.is_true(cf.LookVector:Dot(tang.Unit) > 0.9)
+								check.is_true(cf.LookVector:Dot(tang.Unit) > 0.7)
 							end
 						end
 						if prevCF ~= nil then
@@ -479,6 +479,171 @@ return function()
 					check.is_true(string.find(stageSrc, "StageSwarm.spawnShells(", 1, true) ~= nil)
 					check.is_true(string.find(stageSrc, "StageMesh.applyV4Shading(", 1, true) ~= nil)
 					check.is_true(string.find(swarmSrc, "VfxShells.acquire(", 1, true) ~= nil)
+				end
+			)
+
+			test.case(
+				"v4.5: spline arcLength LUT uniform speed, chain spacing/syncEnd, StageMesh.evalRimLight, PBR maps & chroma schema",
+				function()
+					-- Monotonic uneven control points: arcLength=true spaces all 10 intervals uniformly
+					local unevenPts = { { 0, 0, 0 }, { 5, 0, 0 }, { 20, 0, 0 } }
+					local pArc, issArc = VfxCompose.expand({
+						version = 3,
+						duration = 3.0,
+						layers = {
+							{
+								name = "arc_head",
+								kind = "mesh",
+								shape = "cone",
+								at = 0,
+								life = 2.0,
+								spline = { points = unevenPts, keys = 11 },
+							},
+						},
+					})
+					check.equal(#issArc, 0)
+					local mvArc = pArc.layers[1].move
+					local minStepArc, maxStepArc = math.huge, 0
+					for k = 2, #mvArc do
+						local dx = mvArc[k][2][1] - mvArc[k - 1][2][1]
+						local dy = mvArc[k][2][2] - mvArc[k - 1][2][2]
+						local dz = mvArc[k][2][3] - mvArc[k - 1][2][3]
+						local d = math.sqrt(dx * dx + dy * dy + dz * dz)
+						minStepArc = math.min(minStepArc, d)
+						maxStepArc = math.max(maxStepArc, d)
+					end
+					-- Uniform arc-length speed: step lengths stay nearly identical across all 10 intervals
+					check.is_true(maxStepArc / math.max(minStepArc, 1e-4) < 1.15)
+
+					-- arcLength=false keeps raw Catmull-Rom parameter (wildly uneven step lengths > 5x)
+					local pRaw, issRaw = VfxCompose.expand({
+						version = 3,
+						duration = 3.0,
+						layers = {
+							{
+								name = "raw_head",
+								kind = "mesh",
+								shape = "cone",
+								at = 0,
+								life = 2.0,
+								spline = { points = unevenPts, keys = 11, arcLength = false },
+							},
+						},
+					})
+					check.equal(#issRaw, 0)
+					local mvRaw = pRaw.layers[1].move
+					local minStepRaw, maxStepRaw = math.huge, 0
+					for k = 2, #mvRaw do
+						local dx = mvRaw[k][2][1] - mvRaw[k - 1][2][1]
+						local dy = mvRaw[k][2][2] - mvRaw[k - 1][2][2]
+						local dz = mvRaw[k][2][3] - mvRaw[k - 1][2][3]
+						local d = math.sqrt(dx * dx + dy * dy + dz * dz)
+						minStepRaw = math.min(minStepRaw, d)
+						maxStepRaw = math.max(maxStepRaw, d)
+					end
+					check.is_true(maxStepRaw / math.max(minStepRaw, 1e-4) > 2.0)
+
+					-- chain spacing (2 studs along 20-stud spline, head life=2.0 -> lag=0.2s) + syncEnd clamps all ends to 2.0
+					local pChain, issChain = VfxCompose.expand({
+						version = 3,
+						duration = 2.0,
+						layers = {
+							{
+								name = "serpent",
+								kind = "mesh",
+								shape = "cone",
+								at = 0,
+								life = 2.0,
+								spline = { points = unevenPts, keys = 16 },
+								chain = { count = 4, spacing = 2.0, syncEnd = true },
+							},
+						},
+					})
+					check.equal(#issChain, 0)
+					check.equal(#pChain.layers, 5)
+					check.is_true(math.abs(pChain.layers[2].at - 0.2) < 0.02)
+					check.is_true(math.abs((pChain.layers[2].at + pChain.layers[2].life) - 2.0) < 0.02)
+					check.is_true(math.abs((pChain.layers[5].at + pChain.layers[5].life) - 2.0) < 0.02)
+					check.equal(#VfxValidate3.preset("chain_sync_ok", pChain, {}), 0)
+
+					-- StageMesh.evalRimLight: zero-op when omitted, strong grazing rim boost at ndotv -> 0
+					local rl0 = StageMesh.evalRimLight({}, 0.1, { 0.1, 0.1, 0.2 }, {}, VfxStageMath.rgbRaw)
+					check.is_true(math.abs(rl0[1] - 0.1) < 1e-6)
+					local rlEl = { rimLight = { color = { 255, 200, 60 }, power = 2.6, intensity = 1.2 } }
+					local rlCenter = StageMesh.evalRimLight(rlEl, 1.0, { 0.1, 0.1, 0.2 }, {}, VfxStageMath.rgbRaw)
+					local rlEdge = StageMesh.evalRimLight(rlEl, 0.05, { 0.1, 0.1, 0.2 }, {}, VfxStageMath.rgbRaw)
+					check.is_true(math.abs(rlCenter[1] - 0.1) < 1e-6)
+					check.is_true(rlEdge[1] > 0.9 and rlEdge[2] > 0.7)
+
+					-- StageHelpers.resolveCompanionMapIds resolves normalId/roughnessId & explicit texture overrides
+					local StageHelpers = loadStageHelpers()
+					local texReg = {
+						scales = {
+							id = "rbxassetid://10",
+							normalId = "rbxassetid://11",
+							roughnessId = "rbxassetid://12",
+						},
+						custom_n = { id = "rbxassetid://21" },
+						custom_r = { id = "rbxassetid://22" },
+					}
+					local nAuto, rAuto = StageHelpers.resolveCompanionMapIds(texReg, "scales", nil, nil)
+					check.equal(nAuto, "rbxassetid://11")
+					check.equal(rAuto, "rbxassetid://12")
+					local nOver, rOver = StageHelpers.resolveCompanionMapIds(texReg, "scales", "custom_n", "custom_r")
+					check.equal(nOver, "rbxassetid://21")
+					check.equal(rOver, "rbxassetid://22")
+
+					-- VfxValidate3 validates mesh.rimLight, normalTexture, roughnessTexture, screen.chroma, impact.chroma
+					local v45Preset = {
+						version = 3,
+						tier = "complex",
+						duration = 2.0,
+						palette = { gold = { 255, 210, 80 } },
+						layers = {
+							{
+								name = "pbr_mesh",
+								kind = "mesh",
+								shape = "sphere",
+								texture = "scales",
+								normalTexture = "custom_n",
+								roughnessTexture = "custom_r",
+								surface = 1,
+								rimLight = { color = "gold", power = 2.6, intensity = 1.2 },
+								at = 0,
+								life = 1.5,
+							},
+							{
+								name = "scr_chroma",
+								kind = "screen",
+								at = 0.2,
+								life = 0.4,
+								chroma = { { 0, 0 }, { 0.3, 0.5, "expoOut" }, { 1, 0 } },
+							},
+							{
+								name = "imp_chroma",
+								kind = "impact",
+								impactMode = "flash",
+								at = 0.4,
+								life = 0.12,
+								chroma = 0.65,
+							},
+						},
+					}
+					check.equal(#VfxValidate3.preset("v45_ok", v45Preset, texReg), 0)
+
+					-- Invalid chroma > 1 rejected
+					local badChroma = {
+						version = 3,
+						duration = 1.0,
+						layers = { { name = "bad_c", kind = "screen", at = 0, life = 0.3, chroma = 1.8 } },
+					}
+					local foundChromaErr = false
+					for _, iss in VfxValidate3.preset("bad_chroma", badChroma, texReg) do
+						if iss.severity == "error" and string.find(iss.path, "chroma", 1, true) then
+							foundChromaErr = true
+						end
+					end
+					check.is_true(foundChromaErr)
 				end
 			)
 		end

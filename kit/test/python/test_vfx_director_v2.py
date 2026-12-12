@@ -1059,10 +1059,10 @@ class TestUniquenessOverhaulOriginalityAndBans(unittest.TestCase):
             self.assertEqual(proc_rigid.returncode, 0, proc_rigid.stderr or proc_rigid.stdout)
             res_rigid = json.loads(proc_rigid.stdout.strip().splitlines()[-1])
             self.assertEqual(res_rigid["status"], "pass", res_rigid)
-            self.assertEqual(res_rigid["rules_checked"], 32)
+            self.assertEqual(res_rigid["rules_checked"], 33)
             self.assertTrue(any(w["rule"] == "animation-craft-alive" for w in res_rigid.get("warnings") or []), res_rigid)
 
-            # Living preset passes 32/32 with 0 warnings!
+            # Living preset passes 33/33 with 0 warnings!
             proc_living = subprocess.run(
                 [sys.executable, DIRECTOR_PY, "lint", living_p],
                 cwd=ROOT,
@@ -1074,14 +1074,14 @@ class TestUniquenessOverhaulOriginalityAndBans(unittest.TestCase):
             self.assertEqual(proc_living.returncode, 0, proc_living.stderr or proc_living.stdout)
             res_living = json.loads(proc_living.stdout.strip().splitlines()[-1])
             self.assertEqual(res_living["status"], "pass", res_living)
-            self.assertEqual(res_living["rules_checked"], 32)
+            self.assertEqual(res_living["rules_checked"], 33)
             self.assertEqual(res_living.get("warnings"), [])
         finally:
             shutil.rmtree(tmp, ignore_errors=True)
 
     def test_v4_complex_tier_and_rule32_multi_act_hierarchy_craft(self):
         rules = director.load_rules()
-        self.assertEqual(len(rules), 32)
+        self.assertEqual(len(rules), 33)
         r32 = next((r for r in rules if r.get("id") == "multi-act-hierarchy-craft"), None)
         self.assertIsNotNone(r32)
         self.assertEqual(r32.get("severity"), "warning")
@@ -1177,6 +1177,79 @@ class TestUniquenessOverhaulOriginalityAndBans(unittest.TestCase):
         }
         r32_hits = director.lint_multi_act_hierarchy_craft(complex_flat)
         self.assertEqual(len(r32_hits), 3, r32_hits)
+
+    def test_v45_motion_plan_archetypes_and_rule33_causal_story_coherence(self):
+        rules = director.load_rules()
+        self.assertEqual(len(rules), 33)
+        r33 = next((r for r in rules if r.get("id") == "causal-story-coherence"), None)
+        self.assertIsNotNone(r33)
+        self.assertEqual(r33.get("severity"), "warning")
+
+        # 6 distinct Choreographic Motion Archetypes via CLI & API
+        self.assertEqual(len(director.MOTION_ARCHETYPES), 6)
+        proc_list = subprocess.run(
+            [sys.executable, DIRECTOR_PY, "motion-plan", "--list"],
+            cwd=ROOT,
+            capture_output=True,
+            text=True,
+            timeout=30,
+            check=False,
+        )
+        self.assertEqual(proc_list.returncode, 0, proc_list.stderr or proc_list.stdout)
+        ldata = json.loads(proc_list.stdout.strip().splitlines()[-1])
+        self.assertEqual(ldata["count"], 6)
+
+        proc_arch = subprocess.run(
+            [sys.executable, DIRECTOR_PY, "motion-plan", "--archetype", "predator_strike_recoil"],
+            cwd=ROOT,
+            capture_output=True,
+            text=True,
+            timeout=30,
+            check=False,
+        )
+        self.assertEqual(proc_arch.returncode, 0, proc_arch.stderr or proc_arch.stdout)
+        adata = json.loads(proc_arch.stdout.strip().splitlines()[-1])
+        self.assertEqual(adata["archetype"], "predator_strike_recoil")
+        self.assertEqual(len(adata["storyboard"]), 4)
+        for act in adata["storyboard"]:
+            for k in ("cause", "motion_intent", "focal_subject"):
+                self.assertTrue(act.get(k), act)
+
+        # Rule #33 returns [] on non-complex presets
+        self.assertEqual(director.lint_causal_story_coherence({"version": 3, "tier": "simple", "layers": []}), [])
+
+        # Missing storyboard + unmotivated orphan stationary hero prop flagged on complex tier
+        bad_complex = {
+            "version": 3,
+            "tier": "complex",
+            "duration": 4.0,
+            "layers": [
+                {"name": "orphan_totem_statue", "kind": "mesh", "shell": "orrery_armillary_rings", "scale": 3.0, "rotate": [0, 0, 0]},
+            ],
+        }
+        r33_bad = director.lint_causal_story_coherence(bad_complex)
+        self.assertTrue(any("meta.storyboard" in m for m in r33_bad), r33_bad)
+        self.assertTrue(any("orphan_totem_statue" in m for m in r33_bad), r33_bad)
+
+        # Clean complex preset with 4-act storyboard and motivated animated hero passes with 0 findings
+        good_complex = {
+            "version": 3,
+            "tier": "complex",
+            "duration": 4.2,
+            "meta": {"storyboard": adata["storyboard"]},
+            "layers": [
+                {
+                    "name": "leviathan_head",
+                    "kind": "mesh",
+                    "shell": "leviathan_dragon_head",
+                    "scale": 2.4,
+                    "move": [[0, [0, 2, 0], "expoOut"], [1, [0, 5, -4]]],
+                    "rotate": [[0, [0, 0, 0], "quadOut"], [1, [15, 90, 0]]],
+                },
+                {"name": "head_trail", "kind": "trail", "target": "#leviathan_head"},
+            ],
+        }
+        self.assertEqual(director.lint_causal_story_coherence(good_complex), [])
 
 
 if __name__ == "__main__":

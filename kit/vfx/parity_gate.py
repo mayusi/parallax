@@ -290,6 +290,8 @@ def check_preset(preset: Any, spec: dict[str, Any] | None = None) -> dict[str, l
                     se = spl.get("ease")
                     if se is not None and (not isinstance(se, str) or se not in supported_eases):
                         problems.append(f"{label}: mesh.spline.ease unsupported ease {se!r}")
+                    if spl.get("arcLength") is not None and not isinstance(spl["arcLength"], bool):
+                        problems.append(f"{label}: mesh.spline.arcLength must be a boolean")
             ch = el.get("chain")
             if ch is not None:
                 if not isinstance(ch, dict):
@@ -301,6 +303,29 @@ def check_preset(preset: Any, spec: dict[str, Any] | None = None) -> dict[str, l
                     lag = ch.get("lag")
                     if lag is not None and (not _is_fin(lag) or float(lag) < 0):
                         problems.append(f"{label}: mesh.chain.lag must be a finite number >= 0")
+                    if ch.get("spacing") is not None and (not _is_fin(ch["spacing"]) or float(ch["spacing"]) <= 0):
+                        problems.append(f"{label}: mesh.chain.spacing must be a finite number > 0")
+                    if ch.get("syncEnd") is not None and not isinstance(ch["syncEnd"], bool):
+                        problems.append(f"{label}: mesh.chain.syncEnd must be a boolean")
+            rl = el.get("rimLight")
+            if rl is not None and rl is not False:
+                if rl is True:
+                    pass
+                elif isinstance(rl, dict):
+                    if rl.get("power") is not None and (not _is_fin(rl["power"]) or float(rl["power"]) <= 0):
+                        problems.append(f"{label}: mesh.rimLight.power must be a finite number > 0")
+                    if rl.get("intensity") is not None:
+                        if _is_fin(rl["intensity"]):
+                            if float(rl["intensity"]) < 0:
+                                problems.append(f"{label}: mesh.rimLight.intensity must be >= 0")
+                        else:
+                            _check_curve_eases(rl["intensity"], label, "rimLight.intensity")
+                else:
+                    problems.append(f"{label}: mesh.rimLight must be a boolean or object")
+            for pbr_k in ("normalTexture", "roughnessTexture"):
+                pv = el.get(pbr_k)
+                if pv is not None and (not isinstance(pv, str) or not pv.strip()):
+                    problems.append(f"{label}: mesh.{pbr_k} must be a non-empty string")
             ee = el.get("erodeEdge")
             if ee is not None:
                 if not isinstance(ee, dict):
@@ -357,6 +382,15 @@ def check_preset(preset: Any, spec: dict[str, Any] | None = None) -> dict[str, l
                     problems.append(
                         f"{label}: unsupported impactMode {im!r} (allowed: {sorted(supported_impact_modes)})"
                     )
+            ch_amt = el.get("chroma")
+            if ch_amt is not None:
+                if _is_fin(ch_amt):
+                    if not (0.0 <= float(ch_amt) <= 1.0):
+                        problems.append(f"{label}: {kind}.chroma={ch_amt} out of range [0, 1]")
+                elif isinstance(ch_amt, list) and ch_amt and isinstance(ch_amt[0], list):
+                    _check_curve_eases(ch_amt, label, f"{kind}.chroma")
+                else:
+                    problems.append(f"{label}: {kind}.chroma must be a number in [0, 1] or keyframe curve")
         if kind not in ("screen", "impact") and el.get("impactMode") is not None:
             problems.append(f"{label}: impactMode is only supported on 'screen' or 'impact' layers")
     return {"problems": problems, "warnings": warnings}

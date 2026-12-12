@@ -194,7 +194,13 @@ function ValidateScreen.check(ctx: any, kind: string, p: string, el: any, life: 
 				err(p .. ".impactMode", 'impactMode must be "flash" | "invert" | "bw_ink" | "slash_split"')
 			end
 		end
+		if el.chroma ~= nil then
+			seq(p .. ".chroma", el.chroma, num(0, 1))
+		end
 	elseif kind == "impact" then
+		if el.chroma ~= nil then
+			seq(p .. ".chroma", el.chroma, num(0, 1))
+		end
 		if el.impactMode ~= nil then
 			if type(el.impactMode) ~= "string" or not IMPACT_MODES[el.impactMode] then
 				err(p .. ".impactMode", 'impactMode must be "flash" | "invert" | "bw_ink" | "slash_split"')

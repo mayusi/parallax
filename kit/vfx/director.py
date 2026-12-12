@@ -882,6 +882,152 @@ def originality(quiet=False):
     )
 
 
+MOTION_ARCHETYPES = [
+    {
+        "id": "tension_snap_rebound",
+        "name": "Tension-Snap & Elastic Rebound",
+        "summary": "Coiled kinetic load builds under elastic strain, snaps across a single razor beat, and rebounds with secondary whip follow-through.",
+        "ease_signature": ["anticipate", "snap", "backOut", "settle"],
+        "camera_arc": "slow dolly-in during strain -> punchy FOV pullback on snap -> steady hold on rebound",
+        "recommended_v4_tech": ["parent", "#socket", "chain_whip_lash", "erodeEdge"],
+        "storyboard": [
+            {"act": "act1_tension", "cause": "anchor latches and pulls taut under rising elastic load", "motion_intent": "slow inward compression with micro-tremor anticipation", "focal_subject": "taut_anchor_core"},
+            {"act": "act2_snap", "cause": "stored strain exceeds breaking threshold and releases violently", "motion_intent": "sub-150ms snap acceleration with whip-crack tip overshoot", "focal_subject": "snapping_filament_chain"},
+            {"act": "act3_rebound", "cause": "elastic recoil oscillates back through equilibrium with secondary debris", "motion_intent": "damped backOut oscillation and trailing spark cascade", "focal_subject": "rebound_wave_ring"},
+            {"act": "act4_settle", "cause": "residual kinetic energy dissipates as glowing burn-edge ash", "motion_intent": "clean settle deceleration into incandescent erodeEdge dissolve", "focal_subject": "cooling_ember_core"},
+        ],
+    },
+    {
+        "id": "predator_strike_recoil",
+        "name": "Predator Strike & Recoil",
+        "summary": "A living articulated silhouette stalks in a coiled S-curve, locks focus, lunges along a predator vector, and coils back cleanly.",
+        "ease_signature": ["quadInOut", "anticipate", "expoOut", "cubicIn"],
+        "camera_arc": "low stalking orbit -> tight tracking sweep on lunge -> elevated recoil reveal",
+        "recommended_v4_tech": ["spline", "leviathan_continuous_body", "parent", "#socket", "rimLight"],
+        "storyboard": [
+            {"act": "act1_stalk", "cause": "ink-and-gold omen brushstroke traces the predator's awakening path", "motion_intent": "sinuous sweeping arc gathering ambient motes into the wake", "focal_subject": "calligraphy_omen_arc"},
+            {"act": "act2_coil", "cause": "articulated serpent body emerges and coils taut around its target axis", "motion_intent": "continuous S-wave undulation tightening into pre-strike tension", "focal_subject": "leviathan_continuous_body"},
+            {"act": "act3_strike", "cause": "coiled spine releases into a lunging strike with trailing whisker ribbons", "motion_intent": "explosive expoOut lunge with brief timewarp apex hang-time", "focal_subject": "leviathan_head"},
+            {"act": "act4_recoil", "cause": "predator whips skyward and dissolves head-to-tail in molten gold", "motion_intent": "rapid upward whip resolving along an incandescent erodeEdge frontier", "focal_subject": "leviathan_tail_dissolve"},
+        ],
+    },
+    {
+        "id": "architectural_tectonic_assembly",
+        "name": "Architectural Tectonic Assembly",
+        "summary": "Massive sculptural monoliths rise, fracture, lock into geometric alignment with mechanical weight, and seal cleanly.",
+        "ease_signature": ["cubicIn", "backOut", "settle", "expoIn"],
+        "camera_arc": "low heroic tilt-up -> crisp lock-in freeze -> sweeping architectural reveal",
+        "recommended_v4_tech": ["mirror_monolith_shatter", "swarm.shell", "iridescence", "pbr_maps"],
+        "storyboard": [
+            {"act": "act1_omen", "cause": "tectonic tremor cracks the dormant monolith along geometric faults", "motion_intent": "weighted low-frequency rise with crawling fracture anticipation", "focal_subject": "monolith_structure"},
+            {"act": "act2_rupture", "cause": "internal pressure shears the structure into tumbling rigid shards", "motion_intent": "heavy gravity-governed fracture, bounce, and angular tumble", "focal_subject": "shattered_monolith_shards"},
+            {"act": "act3_alignment", "cause": "suspended fragments lock into an orbiting geometric storm", "motion_intent": "timewarp weightless hover framed by orbiting 3D shell swarm", "focal_subject": "dimensional_rift_core"},
+            {"act": "act4_seal", "cause": "violent magnetic rewind slams every fragment flush and seals the seam", "motion_intent": "accelerating reverse-rewind snap into clean burn-edge closure", "focal_subject": "sealed_monolith"},
+        ],
+    },
+    {
+        "id": "fluid_surge_gravity_cascade",
+        "name": "Fluid Surge & Gravity Cascade",
+        "summary": "Cohesive liquid or plasma swells upward against gravity, crests into secondary droplets/tendrils, and cascades back to equilibrium.",
+        "ease_signature": ["quadOut", "backOut", "cubicInOut", "expoIn"],
+        "camera_arc": "skimming surface glide -> upward surge track -> calm descent pull",
+        "recommended_v4_tech": ["ferrofluid_spikes_surge", "jelly_bell_swim", "sprite.field", "decal.spin"],
+        "storyboard": [
+            {"act": "act1_surface", "cause": "subsurface field excites concentric capillary ripples across the pool", "motion_intent": "low-amplitude radial undulation building vertical pressure", "focal_subject": "liquid_surface_pool"},
+            {"act": "act2_surge", "cause": "crest breaks surface tension and erupts upward into sculptural peaks", "motion_intent": "buoyant backOut crest eruption launching crown droplets", "focal_subject": "erupting_fluid_crown"},
+            {"act": "act3_crest", "cause": "suspended droplets hover at zero-velocity apex while travelling waves ripple", "motion_intent": "weightless apex float with phase-lagged secondary filaments", "focal_subject": "apex_droplet_canopy"},
+            {"act": "act4_cascade", "cause": "gravity reclaims the column and pulls every spire back into flat calm", "motion_intent": "accelerating expoIn collapse fading into a feathered surface ring", "focal_subject": "settling_ripple_ring"},
+        ],
+    },
+    {
+        "id": "calligraphic_brush_sweep",
+        "name": "Calligraphic Brush-Stroke Sweep",
+        "summary": "An ink-and-gold gesture paints itself cleanly through empty space with dry-brush acceleration, crisp stop, and ember bleed.",
+        "ease_signature": ["expoOut", "snap", "cubicOut", "quadIn"],
+        "camera_arc": "tight macro lead-in -> lateral pan tracking brush tip -> calm negative-space hold",
+        "recommended_v4_tech": ["calligraphy_brush_sweep", "trail", "erodeEdge", "sprite.curl"],
+        "storyboard": [
+            {"act": "act1_press", "cause": "brush tip touches empty studio space and loads dark sumi ink", "motion_intent": "deliberate micro-pause press gathering crisp ink silhouette", "focal_subject": "brush_origin_drop"},
+            {"act": "act2_sweep", "cause": "continuous wrist whip paints a sweeping 3D calligraphic ribbon", "motion_intent": "high-velocity expoOut arc tapering cleanly toward the flick", "focal_subject": "calligraphy_brush_sweep"},
+            {"act": "act3_flourish", "cause": "momentum flings trailing gold-leaf splatters along the tangent wake", "motion_intent": "curl-advected splatter drift contrasting the poised main stroke", "focal_subject": "trailing_gold_splatter"},
+            {"act": "act4_bleed", "cause": "wet ink evaporates from its feathered edge inward along a gold seam", "motion_intent": "unhurried erodeEdge burn-back leaving spotless obsidian space", "focal_subject": "evaporating_ink_stroke"},
+        ],
+    },
+    {
+        "id": "implosive_vacuum_shock_release",
+        "name": "Implosive Vacuum & Shock Release",
+        "summary": "Everything collapses inward into a pitch-black silence point, holds a beat of dead vacuum, then detonates in a crisp directional release.",
+        "ease_signature": ["expoIn", "snap", "expoOut", "settle"],
+        "camera_arc": "pulling inward toward horizon -> dead-still vacuum beat -> snappy shock pullback",
+        "recommended_v4_tech": ["impact.chroma", "sprite.field", "erodeEdge", "rimLight"],
+        "storyboard": [
+            {"act": "act1_draw", "cause": "gravitational horizon strips surrounding light and drags motes inward", "motion_intent": "accelerating expoIn radial suction toward pitch-black center", "focal_subject": "singularity_horizon"},
+            {"act": "act2_vacuum", "cause": "total compression freezes sound and motion for a stark contrast beat", "motion_intent": "dead-still hitstop hold with razor-thin lensing crescent", "focal_subject": "lensing_crescent_core"},
+            {"act": "act3_release", "cause": "over-compressed core vents in a directional shock + chromatic dispersion", "motion_intent": "instantaneous snap expansion with subtle radial RGB chroma pulse", "focal_subject": "directional_shock_wave"},
+            {"act": "act4_afterglow", "cause": "residual dust cools into faint drifting filaments in dark negative space", "motion_intent": "gentle settle deceleration dissolving cleanly to zero", "focal_subject": "cooling_dust_filaments"},
+        ],
+    },
+]
+
+
+def motion_plan(archetype=None, seed=None, list_all=False, quiet=False):
+    """Creative Direction v6: generate or inspect a 4-act causal Choreographic Motion Plan."""
+    if list_all:
+        rows = [{"id": a["id"], "name": a["name"], "ease_signature": a["ease_signature"]} for a in MOTION_ARCHETYPES]
+        if quiet:
+            return {"archetypes": rows, "count": len(rows)}
+        return out(
+            "pass",
+            f"director motion-plan: {len(rows)} choreographic motion archetypes available",
+            "run `python kit/vfx/director.py motion-plan --archetype <id>` to inspect a 4-act causal storyboard",
+            count=len(rows),
+            archetypes=rows,
+        )
+
+    chosen = None
+    if archetype:
+        needle = str(archetype).strip().lower()
+        for item in MOTION_ARCHETYPES:
+            if item["id"] == needle or needle in item["id"] or needle in item["name"].lower():
+                chosen = item
+                break
+        if chosen is None:
+            valid = ", ".join(a["id"] for a in MOTION_ARCHETYPES)
+            if quiet:
+                return {"error": f"unknown archetype '{archetype}'", "valid": valid}
+            return out(
+                "fail",
+                f"director motion-plan: unknown archetype '{archetype}' (valid: {valid})",
+                "run `python kit/vfx/director.py motion-plan --list`",
+            )
+    else:
+        rng = random.Random(seed) if seed is not None else random.Random(0)
+        chosen = rng.choice(MOTION_ARCHETYPES)
+
+    res = {
+        "archetype": chosen["id"],
+        "name": chosen["name"],
+        "description": chosen["summary"],
+        "ease_signature": list(chosen["ease_signature"]),
+        "camera_arc": chosen["camera_arc"],
+        "recommended_v4_tech": list(chosen["recommended_v4_tech"]),
+        "storyboard": list(chosen["storyboard"]),
+        "meta_snippet": {
+            "motion_archetype": chosen["id"],
+            "storyboard": list(chosen["storyboard"]),
+        },
+        "available_archetypes": [a["id"] for a in MOTION_ARCHETYPES],
+    }
+    if quiet:
+        return res
+    return out(
+        "pass",
+        f"director motion-plan: '{chosen['name']}' ({chosen['id']}) — 4 causal acts ready",
+        "embed meta_snippet.storyboard into your complex preset JSON (validated by Rule #33 causal-story-coherence)",
+        **res,
+    )
+
+
 def concept(seed=None, quiet=False):
     """Generate a divergent non-elemental creative brief across 6 orthogonal uniqueness axes."""
     orig = originality(quiet=True)
@@ -1226,6 +1372,13 @@ BUILTIN_RULES = [
         "severity": "warning",
         "piece": "v4.0_complex_engine",
         "lesson": "Complex-tier presets should structure 4 distinct acts in beats, use hierarchical coupling (parent/#layer sockets), spline/chain, physics seq, or swarm.shell depth, and stagger multi-act pacing across the timeline.",
+    },
+    {
+        "id": "causal-story-coherence",
+        "type": "causal_story_coherence",
+        "severity": "warning",
+        "piece": "v4.5_creative_direction_v6",
+        "lesson": "Complex-tier presets should declare a 4-act meta.storyboard (each act naming cause, motion_intent, and focal_subject) and avoid unmotivated orphan stationary hero mesh props.",
     },
 ]
 
@@ -2426,6 +2579,84 @@ def lint_multi_act_hierarchy_craft(p, rule=None):
 LINTS["multi_act_hierarchy_craft"] = lint_multi_act_hierarchy_craft
 
 
+def lint_causal_story_coherence(p, rule=None):
+    """Rule #33 (advisory warning): audit `tier: 'complex'` presets for 4-act causal storyboard & zero orphan hero props."""
+    if str((p or {}).get("tier") or "").strip().lower() != "complex":
+        return []
+
+    problems = []
+
+    # 1. Validate meta.storyboard (4 act entries, each declaring cause, motion_intent, focal_subject)
+    meta = (p or {}).get("meta") if isinstance((p or {}).get("meta"), dict) else {}
+    sb = meta.get("storyboard")
+    acts = []
+    if isinstance(sb, list):
+        acts = [a for a in sb if isinstance(a, dict)]
+    elif isinstance(sb, dict):
+        acts = [a for a in sb.values() if isinstance(a, dict)]
+
+    if len(acts) < 4:
+        problems.append(
+            f"complex preset meta.storyboard has {len(acts)} act(s) (needs >= 4 acts declaring cause, motion_intent, focal_subject — run `director.py motion-plan`)"
+        )
+    else:
+        incomplete = []
+        for idx, act in enumerate(acts[:4]):
+            missing_keys = [
+                k for k in ("cause", "motion_intent", "focal_subject")
+                if not (isinstance(act.get(k), str) and len(act.get(k).strip()) >= 3)
+            ]
+            if missing_keys:
+                incomplete.append(f"act#{idx + 1} missing {','.join(missing_keys)}")
+        if incomplete:
+            problems.append(f"complex preset meta.storyboard incomplete ({'; '.join(incomplete)})")
+
+    # 2. Flag unmotivated orphan stationary hero mesh props
+    layers = [l for l in ((p or {}).get("layers") or []) if isinstance(l, dict)]
+    referenced_parents = set()
+    for l in layers:
+        par = l.get("parent")
+        if isinstance(par, str) and par.strip():
+            referenced_parents.add(par.strip())
+        for sk in ("point", "target", "from", "to"):
+            sv = l.get(sk)
+            if isinstance(sv, str) and sv.startswith("#") and len(sv) > 1:
+                referenced_parents.add(sv[1:].strip())
+
+    env_tokens = ("ground", "floor", "pool", "rift", "portal", "sky", "aura", "backdrop", "plinth", "pedestal", "halo", "glow")
+    orphans = []
+    for l in layers:
+        if l.get("kind") != "mesh":
+            continue
+        lname = str(l.get("name") or "")
+        lname_l = lname.lower()
+        if re.search(r"(\.seg\d+|_(rim|outline|haze|echo\d+))$", lname):
+            continue
+        shape = str(l.get("shape") or "").strip().lower()
+        if shape in ("seq", "disc", "ring", "cards"):
+            continue
+        if any(tok in lname_l for tok in env_tokens):
+            continue
+        if _layer_world_span(l) < 1.8:
+            continue
+        has_parent = isinstance(l.get("parent"), str) and bool(l["parent"].strip())
+        has_children = lname in referenced_parents
+        has_path = isinstance(l.get("spline"), dict) or isinstance(l.get("chain"), dict) or isinstance(l.get("orbit"), dict)
+        has_motion = is_keys(l.get("move")) or is_keys(l.get("rotate")) or bool(l.get("erodeEdge"))
+        if not (has_parent or has_children or has_path or has_motion):
+            orphans.append(lname or "?")
+
+    if orphans:
+        problems.append(
+            f"unmotivated orphan stationary hero mesh prop(s): {', '.join(orphans[:5])} — attach via parent/#socket, animate along spline/move/rotate, or remove"
+        )
+
+    return problems
+
+
+LINTS["causal_story_coherence"] = lint_causal_story_coherence
+
+
 def lint_all_with_advisories(name):
     """Evaluate all 31 rules (30 JSON + builtin Rule #31), returning (preset, hard_findings, v4_warnings, advisories)."""
     # a .json path (selftest fixtures, ad-hoc files): load directly — no expand needed, no parts/beats
@@ -3320,7 +3551,7 @@ def review_v4(name, craft_report_path=None):
 
 def main(argv):
     if not argv:
-        return out("fail", "director: learn | coverage | families | originality | concept [--seed N] | suggest [--count N] | new <name> --idea \"...\" | check <name> | lint [--v4] <name> | critique <name> [--craft-report <json>] [--text] | calibrate | bisect <name> <check> [--view v] | round <name> [--force] | review [--v3|--v4] <name>", "lune run kit vfx director learn")
+        return out("fail", "director: learn | coverage | families | originality | concept [--seed N] | motion-plan [--archetype <id>|--list] [--seed N] | suggest [--count N] | new <name> --idea \"...\" | check <name> | lint [--v4] <name> | critique <name> [--craft-report <json>] [--text] | calibrate | bisect <name> <check> [--view v] | round <name> [--force] | review [--v3|--v4] <name>", "lune run kit vfx director learn")
     cmd, rest = argv[0], argv[1:]
     if cmd == "learn":
         return learn()
@@ -3333,6 +3564,11 @@ def main(argv):
     if cmd == "concept":
         seed_val = int(rest[rest.index("--seed") + 1]) if "--seed" in rest and rest.index("--seed") + 1 < len(rest) else None
         return concept(seed=seed_val)
+    if cmd == "motion-plan":
+        arch = rest[rest.index("--archetype") + 1] if "--archetype" in rest and rest.index("--archetype") + 1 < len(rest) else None
+        seed_val = int(rest[rest.index("--seed") + 1]) if "--seed" in rest and rest.index("--seed") + 1 < len(rest) else None
+        list_flag = "--list" in rest
+        return motion_plan(archetype=arch, seed=seed_val, list_all=list_flag)
     if cmd == "suggest":
         cnt = int(rest[rest.index("--count") + 1]) if "--count" in rest and rest.index("--count") + 1 < len(rest) else 5
         return suggest(count=cnt)

@@ -135,9 +135,9 @@ function StageMesh.applyMeshFade(
 	return math.clamp(baseTransp, 0, 1)
 end
 
--- Returns true if the mesh layer requests v4.0 procedural burn-edge dissolve or thin-film iridescence.
+-- Returns true if the mesh layer requests v4.0/v4.5 procedural burn-edge dissolve, thin-film iridescence, or Fresnel rimLight.
 function StageMesh.hasV4Shading(el: any): boolean
-	return el.erodeEdge ~= nil or el.iridescence ~= nil
+	return el.erodeEdge ~= nil or el.iridescence ~= nil or el.rimLight ~= nil
 end
 
 -- Evaluates v4.0 burn-edge dissolve parity for Roblox MeshPart (smooth frontier transparency + incandescent burn color).
@@ -199,7 +199,35 @@ function StageMesh.evalIridescence(el: any, ndotv: number, baseRgb: { number }):
 	}
 end
 
--- Applies v4.0 erodeEdge & iridescence parity modulation on a Roblox BasePart/MeshPart.
+-- Evaluates v4.5 colored Fresnel rimLight boost (matching browser fragment shader: pow(1 - |ndotv|, power) * color * intensity).
+-- Returns {r, g, b} clamped to [0, 1]. Zero-op when el.rimLight is nil or intensity <= 0.
+function StageMesh.evalRimLight(
+	el: any,
+	ndotv: number,
+	baseRgb: { number },
+	palette: any,
+	rgbRawFn: (any, any) -> (number, number, number)
+): { number }
+	local rl = el.rimLight
+	if type(rl) ~= "table" then
+		return baseRgb
+	end
+	local intensity = if type(rl.intensity) == "number" then rl.intensity else 1.2
+	if intensity <= 0 then
+		return baseRgb
+	end
+	local power = math.max(if type(rl.power) == "number" then rl.power else 2.6, 0.1)
+	local fres = math.clamp(1 - math.abs(ndotv), 0, 1)
+	local boost = (fres ^ power) * intensity
+	local rr, rg, rb = rgbRawFn(rl.color or { 255, 255, 255 }, palette)
+	return {
+		math.clamp(baseRgb[1] + rr * boost, 0, 1),
+		math.clamp(baseRgb[2] + rg * boost, 0, 1),
+		math.clamp(baseRgb[3] + rb * boost, 0, 1),
+	}
+end
+
+-- Applies v4.0/v4.5 erodeEdge, iridescence, & rimLight parity modulation on a Roblox BasePart/MeshPart.
 function StageMesh.applyV4Shading(
 	mp: BasePart,
 	el: any,
@@ -221,15 +249,18 @@ function StageMesh.applyV4Shading(
 	if el.erodeEdge ~= nil then
 		transp, rgb, emissiveBoost = StageMesh.evalErodeEdge(el, u, transp, rgb, palette, numAtFn, rgbRawFn)
 	end
-	if el.iridescence ~= nil then
-		local ndotv = 0.5
-		if camPos ~= nil then
-			local toCam = camPos - cf.Position
-			if toCam.Magnitude > 1e-4 then
-				ndotv = StageMesh.shellViewDot(el.shape, cf, toCam.Unit)
-			end
+	local ndotv = 0.5
+	if (el.iridescence ~= nil or el.rimLight ~= nil) and camPos ~= nil then
+		local toCam = camPos - cf.Position
+		if toCam.Magnitude > 1e-4 then
+			ndotv = StageMesh.shellViewDot(el.shape, cf, toCam.Unit)
 		end
+	end
+	if el.iridescence ~= nil then
 		rgb = StageMesh.evalIridescence(el, ndotv, rgb)
+	end
+	if el.rimLight ~= nil then
+		rgb = StageMesh.evalRimLight(el, ndotv, rgb, palette, rgbRawFn)
 	end
 	local finalColor = Color3.new(math.clamp(rgb[1], 0, 1), math.clamp(rgb[2], 0, 1), math.clamp(rgb[3], 0, 1))
 	if emissiveBoost > 0 and el.surface ~= nil then

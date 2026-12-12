@@ -187,7 +187,40 @@ end
 
 local surfaceWarned = false
 
-function StageHelpers.applySurface(mp: MeshPart, key: string, id: string, strength: number): boolean
+function StageHelpers.resolveCompanionMapIds(
+	textures: any,
+	key: string?,
+	normalKey: string?,
+	roughnessKey: string?
+): (string, string)
+	if type(textures) ~= "table" then
+		return "", ""
+	end
+	local base = if type(key) == "string" then textures[key] else nil
+	local normalId = ""
+	if type(normalKey) == "string" and normalKey ~= "" then
+		normalId = StageHelpers.textureId(textures, normalKey)
+	elseif type(base) == "table" and type(base.normalId) == "string" then
+		normalId = base.normalId
+	end
+	local roughnessId = ""
+	if type(roughnessKey) == "string" and roughnessKey ~= "" then
+		roughnessId = StageHelpers.textureId(textures, roughnessKey)
+	elseif type(base) == "table" and type(base.roughnessId) == "string" then
+		roughnessId = base.roughnessId
+	end
+	return normalId, roughnessId
+end
+
+function StageHelpers.applySurface(
+	mp: MeshPart,
+	key: string,
+	id: string,
+	strength: number,
+	textures: any?,
+	normalKey: string?,
+	roughnessKey: string?
+): boolean
 	local rs = game:GetService("ReplicatedStorage")
 	local presets = rs:FindFirstChild("VfxPresets")
 	local folder = (presets and presets:FindFirstChild("_surfaces")) or rs:FindFirstChild("VfxSurfaces")
@@ -217,6 +250,17 @@ function StageHelpers.applySurface(mp: MeshPart, key: string, id: string, streng
 		return false
 	end
 	local s = sa :: SurfaceAppearance
+	local normalId, roughnessId = StageHelpers.resolveCompanionMapIds(textures, key, normalKey, roughnessKey)
+	if normalId ~= "" then
+		pcall(function()
+			(s :: any).NormalMap = normalId
+		end)
+	end
+	if roughnessId ~= "" then
+		pcall(function()
+			(s :: any).RoughnessMap = roughnessId
+		end)
+	end
 	pcall(function()
 		s.EmissiveStrength = strength
 	end)
@@ -232,7 +276,19 @@ function StageHelpers.configureMeshPart(mp: BasePart, el: any, textures: any, pa
 		local id = StageHelpers.textureId(textures, el.texture)
 		local strength = if type(el.surface) == "number" then el.surface else 5
 		if
-			not (el.surface ~= nil and id ~= "" and StageHelpers.applySurface(mp :: MeshPart, el.texture, id, strength))
+			not (
+				el.surface ~= nil
+				and id ~= ""
+				and StageHelpers.applySurface(
+					mp :: MeshPart,
+					el.texture,
+					id,
+					strength,
+					textures,
+					el.normalTexture,
+					el.roughnessTexture
+				)
+			)
 		then
 			(mp :: MeshPart).TextureID = id
 		end

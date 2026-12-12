@@ -664,6 +664,55 @@ class TestShowcaseStudioWiring(unittest.TestCase):
             self.assertEqual(res_override["status"], "pass", res_override)
             self.assertEqual(res_override["orbit"], 10.0)
 
+    def test_build_play_bundle_wires_pbr_normal_and_roughness_urls(self):
+        with tempfile.TemporaryDirectory(prefix="sc_pbr_bundle_") as tmp:
+            effects_dir = os.path.join(tmp, "effects")
+            build_root = os.path.join(tmp, "build")
+            play_dir = os.path.join(build_root, "vfx", "play")
+            tex_dir = os.path.join(build_root, "textures")
+            os.makedirs(effects_dir, exist_ok=True)
+            os.makedirs(tex_dir, exist_ok=True)
+
+            # Create companion PBR maps for hero_scales, omit for missing_maps
+            _make_studio_frame(os.path.join(tex_dir, "hero_scales_n.png"), bg=(128, 128, 255), size=(32, 32))
+            _make_studio_frame(os.path.join(tex_dir, "hero_scales_r.png"), bg=(160, 160, 160), size=(32, 32))
+
+            reg = {
+                "hero_scales": {
+                    "grid": 1,
+                    "normal_file": "hero_scales_n.png",
+                    "roughness_file": "build/textures/hero_scales_r.png",
+                },
+                "missing_maps": {
+                    "grid": 1,
+                    "normal_file": "does_not_exist_n.png",
+                    "roughness_file": "does_not_exist_r.png",
+                },
+            }
+            with open(os.path.join(effects_dir, "_textures.json"), "w", encoding="utf-8") as fh:
+                json.dump(reg, fh)
+
+            preset = {"version": 3, "name": "pbr_demo", "duration": 1.0, "layers": []}
+            bundle_path = SC.build_play_bundle(
+                "pbr_demo",
+                preset,
+                effects_dir=effects_dir,
+                play_dir=play_dir,
+                build_root=build_root,
+            )
+            with open(bundle_path, encoding="utf-8") as fh:
+                bundle = json.load(fh)
+
+            hs = bundle["textures"]["hero_scales"]
+            self.assertEqual(hs["url"], "/textures/hero_scales.png")
+            self.assertEqual(hs["normalUrl"], "/textures/hero_scales_n.png")
+            self.assertEqual(hs["roughnessUrl"], "/textures/hero_scales_r.png")
+
+            mm = bundle["textures"]["missing_maps"]
+            self.assertEqual(mm["url"], "/textures/missing_maps.png")
+            self.assertNotIn("normalUrl", mm)
+            self.assertNotIn("roughnessUrl", mm)
+
 
 if __name__ == "__main__":
     unittest.main()

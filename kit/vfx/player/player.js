@@ -533,10 +533,10 @@ class MeshLayer {
     if (!shellGeo && (SHAPES[shape] === SHAPES.Ball || SHAPES[shape] === SHAPES.Block || SHAPES[shape] === SHAPES.Cylinder)) this.native.set(1, 1, 1);
     const mat = el.material || "Neon";
     let tex = player.bundle.blockout ? null : texture(player.bundle, el.texture);
+    const wrapMode = el.flipbook && !el.uvScroll ? THREE.ClampToEdgeWrapping : THREE.RepeatWrapping;
     if (tex && (el.uvScroll || el.flipbook)) {
       tex = loadTex(player.bundle.textures[el.texture].url); tex.colorSpace = THREE.SRGBColorSpace;
-      const wrap = el.flipbook && !el.uvScroll ? THREE.ClampToEdgeWrapping : THREE.RepeatWrapping;
-      tex.wrapS = tex.wrapT = wrap;
+      tex.wrapS = tex.wrapT = wrapMode;
       tex.premultiplyAlpha = false;
       if (el.flipbook) {
         const n = { "2x2": 2, "4x4": 4, "8x8": 8 }[el.flipbook.layout || "4x4"] || 4;
@@ -547,6 +547,32 @@ class MeshLayer {
       }
     }
     this.solid = mat === "Glass" || mat === "SmoothPlastic" || mat === "Metal" || mat === "Fabric" || !!el.toon;
+    // PBR companion normalMap & roughnessMap auto-binding (linear data space)
+    let normalMap = null, roughnessMap = null;
+    if (this.solid && !el.toon && !player.bundle.blockout && player.bundle && player.bundle.textures) {
+      const texDict = player.bundle.textures;
+      const baseEntry = el.texture ? texDict[el.texture] : null;
+      const normUrl = (el.normalTexture && texDict[el.normalTexture] && texDict[el.normalTexture].url) || (baseEntry && baseEntry.normalUrl) || null;
+      const roughUrl = (el.roughnessTexture && texDict[el.roughnessTexture] && texDict[el.roughnessTexture].url) || (baseEntry && baseEntry.roughnessUrl) || null;
+      const prepDataTex = (url) => {
+        const t = loadTex(url);
+        t.colorSpace = THREE.NoColorSpace;
+        t.wrapS = t.wrapT = wrapMode;
+        t.premultiplyAlpha = false;
+        if (el.flipbook) {
+          const n = { "2x2": 2, "4x4": 4, "8x8": 8 }[el.flipbook.layout || "4x4"] || 4;
+          t.repeat.set(1 / n, 1 / n);
+          t.generateMipmaps = false;
+          t.minFilter = THREE.LinearFilter;
+          t.magFilter = THREE.LinearFilter;
+        }
+        return t;
+      };
+      if (normUrl) normalMap = prepDataTex(normUrl);
+      if (roughUrl) roughnessMap = prepDataTex(roughUrl);
+    }
+    this.normalMap = normalMap;
+    this.roughnessMap = roughnessMap;
     const smoothShape = shape === "seq" || shape === "flame" || shape === "tongue" || shape === "sphere" || shape === "dome" || shape === "torus";
     const flatShading = el.smooth === false ? true : (el.smooth === true ? false : !smoothShape);
     this.flatShading = flatShading;
@@ -569,9 +595,9 @@ class MeshLayer {
     this.mat = el.toon
       ? new THREE.MeshToonMaterial({ map: tex, transparent: true, depthWrite: !(hasGradFade || hasSurfaceAlpha), side: THREE.DoubleSide, color: 0xffffff, gradientMap: toonRamp(), emissive: 0x000000 })
       : mat === "Glass"
-      ? new THREE.MeshStandardMaterial({ map: tex, transparent: true, depthWrite: false, side: THREE.DoubleSide, color: 0xffffff, metalness: el.reflectance > 0 ? Math.min(0.85, el.reflectance) : 0.05, roughness: el.roughness == null ? 0.06 : el.roughness, envMap: player.envMap(), envMapIntensity: 0.9, flatShading, emissive: 0x000000 })
+      ? new THREE.MeshStandardMaterial({ map: tex, normalMap, normalScale: normalMap ? new THREE.Vector2(0.85, 0.85) : undefined, roughnessMap, transparent: true, depthWrite: false, side: THREE.DoubleSide, color: 0xffffff, metalness: el.reflectance > 0 ? Math.min(0.85, el.reflectance) : 0.05, roughness: el.roughness == null ? 0.06 : el.roughness, envMap: player.envMap(), envMapIntensity: 0.9, flatShading, emissive: 0x000000 })
       : this.solid
-      ? new THREE.MeshStandardMaterial({ map: tex, transparent: true, depthWrite: !(hasGradFade || hasSurfaceAlpha), side: THREE.DoubleSide, color: 0xffffff, metalness: stdMetal, roughness: stdRough, envMap: player.envMap(), envMapIntensity: stdEnvI, flatShading, emissive: 0x000000 })
+      ? new THREE.MeshStandardMaterial({ map: tex, normalMap, normalScale: normalMap ? new THREE.Vector2(0.85, 0.85) : undefined, roughnessMap, transparent: true, depthWrite: !(hasGradFade || hasSurfaceAlpha), side: THREE.DoubleSide, color: 0xffffff, metalness: stdMetal, roughness: stdRough, envMap: player.envMap(), envMapIntensity: stdEnvI, flatShading, emissive: 0x000000 })
       : new THREE.MeshBasicMaterial({ map: tex, transparent: true, depthWrite: false, side: THREE.DoubleSide, color: 0xffffff, vertexColors: !!geo.attributes.color,
         blending: useAdditive ? THREE.AdditiveBlending : THREE.NormalBlending });
     this.mat.premultipliedAlpha = false;
@@ -587,10 +613,13 @@ class MeshLayer {
       : (iridVal && typeof iridVal === "object" ? Math.max(0, Math.min(1, iridVal.strength == null ? 0.65 : iridVal.strength)) : 0);
     const iridShift = iridVal && typeof iridVal === "object" && typeof iridVal.shift === "number" ? iridVal.shift : 1.4;
     const hasIrid = iridStrength > 1e-4;
+    const rl = el.rimLight && typeof el.rimLight === "object" ? el.rimLight : (el.rimLight === true ? {} : null);
+    const hasRimLight = !!rl;
     this.hasErodeEdge = hasErodeEdge;
+    this.hasRimLight = hasRimLight;
     this.shUniforms = null;
-    if (forceFieldFresnel || glassFresnel || cardGrazingFade || suppressTexAlpha || hasGradFade || hasErodeEdge || hasIrid) {
-      const needFres = forceFieldFresnel || glassFresnel || cardGrazingFade || fresnelFade > 0 || hasIrid;
+    if (forceFieldFresnel || glassFresnel || cardGrazingFade || suppressTexAlpha || hasGradFade || hasErodeEdge || hasIrid || hasRimLight) {
+      const needFres = forceFieldFresnel || glassFresnel || cardGrazingFade || fresnelFade > 0 || hasIrid || hasRimLight;
       const needGradUv = tipFade > 0 || rootFade > 0;
       const fadeYMin = bb ? bb.min.y : 0;
       const fadeYRange = bb ? Math.max(0, bb.max.y - bb.min.y) : 0;
@@ -609,8 +638,11 @@ class MeshLayer {
         uErodeCol: { value: colorAt((ee && ee.color) || [255, 180, 60], 0, player.palette) },
         uIridStr: { value: iridStrength },
         uIridShift: { value: iridShift },
+        uRimCol: { value: colorAt((rl && rl.color) || [255, 224, 150], 0, player.palette) },
+        uRimPow: { value: rl && typeof rl.power === "number" ? Math.max(0.2, rl.power) : 2.6 },
+        uRimInt: { value: rl && typeof rl.intensity === "number" ? Math.max(0, rl.intensity) : 1.2 },
       };
-      this.mat.customProgramCacheKey = () => `mesh_${forceFieldFresnel ? "ff" : ""}_${glassFresnel ? "gl" : ""}_${cardGrazingFade ? "cf" : ""}_${suppressTexAlpha ? "noa" : ""}_${needGradUv ? "guv2" : ""}_${fresnelFade > 0 ? "frf" : ""}_${hasErodeEdge ? "ee" : ""}_${hasIrid ? "ir" : ""}`;
+      this.mat.customProgramCacheKey = () => `mesh_${forceFieldFresnel ? "ff" : ""}_${glassFresnel ? "gl" : ""}_${cardGrazingFade ? "cf" : ""}_${suppressTexAlpha ? "noa" : ""}_${needGradUv ? "guv2" : ""}_${fresnelFade > 0 ? "frf" : ""}_${hasErodeEdge ? "ee" : ""}_${hasIrid ? "ir" : ""}_${hasRimLight ? "rl" : ""}`;
       this.mat.onBeforeCompile = (sh) => {
         if (glassFresnel) sh.uniforms.uGlassOp = this.shUniforms.uGlassOp;
         if (cardGrazingFade) sh.uniforms.uCardFade = this.shUniforms.uCardFade;
@@ -631,6 +663,11 @@ class MeshLayer {
         if (hasIrid) {
           sh.uniforms.uIridStr = this.shUniforms.uIridStr;
           sh.uniforms.uIridShift = this.shUniforms.uIridShift;
+        }
+        if (hasRimLight) {
+          sh.uniforms.uRimCol = this.shUniforms.uRimCol;
+          sh.uniforms.uRimPow = this.shUniforms.uRimPow;
+          sh.uniforms.uRimInt = this.shUniforms.uRimInt;
         }
         if (suppressTexAlpha) {
           sh.fragmentShader = sh.fragmentShader.replace(
@@ -669,6 +706,10 @@ class MeshLayer {
           if (hasIrid) {
             fragDecl += "\nuniform float uIridStr;\nuniform float uIridShift;";
             fragBody += "\n { float iAng = pow(1.0 - clamp(vFres, 0.0, 1.0), 1.6); vec3 iCol = 0.5 + 0.5 * cos(6.2831853 * (iAng * uIridShift + vec3(0.0, 0.33, 0.67))); gl_FragColor.rgb = mix(gl_FragColor.rgb, gl_FragColor.rgb * 0.45 + iCol * 1.15, iAng * uIridStr); }";
+          }
+          if (hasRimLight) {
+            fragDecl += "\nuniform vec3 uRimCol;\nuniform float uRimPow;\nuniform float uRimInt;";
+            fragBody += "\n gl_FragColor.rgb += uRimCol * uRimInt * pow(1.0 - clamp(vFres, 0.0, 1.0), uRimPow);";
           }
           if (cardGrazingFade) {
             fragDecl += "\nuniform float uCardFade;";
@@ -801,6 +842,10 @@ class MeshLayer {
         this.shUniforms.uErodeProg.value = Math.min(1.05, Math.max(0.0, ep));
         if (el.erodeEdge.color) this.shUniforms.uErodeCol.value.copy(colorAt(el.erodeEdge.color, u, p.palette));
       }
+      if (this.hasRimLight && el.rimLight && typeof el.rimLight === "object") {
+        if (el.rimLight.color) this.shUniforms.uRimCol.value.copy(colorAt(el.rimLight.color, u, p.palette));
+        if (el.rimLight.intensity != null) this.shUniforms.uRimInt.value = Math.max(0, numAt(el.rimLight.intensity, u, 1.2));
+      }
     }
     this.mat.color.copy(colorAt(el.color, u, p.palette));
     if (this.parityEmissive) {
@@ -811,7 +856,12 @@ class MeshLayer {
     }
     if (this.solid) { this.mat.emissive.copy(this.mat.color).multiplyScalar(numAt(el.glow, u, 0)); this.mat.depthWrite = (el.material === "Glass" || this.hasGradFade || this.hasSurfaceAlpha) ? false : this.mat.opacity > 0.85; }
     if (this.outlineMat) this.outlineMat.opacity = this.mat.opacity;
-    if (el.uvScroll && this.mat.map) this.mat.map.offset.set(el.uvScroll[0] * age, el.uvScroll[1] * age);
+    if (el.uvScroll && this.mat.map) {
+      const ox = el.uvScroll[0] * age, oy = el.uvScroll[1] * age;
+      this.mat.map.offset.set(ox, oy);
+      if (this.normalMap) this.normalMap.offset.set(ox, oy);
+      if (this.roughnessMap) this.roughnessMap.offset.set(ox, oy);
+    }
     if (this.base) this.deform(age);
     if (this.seq) this.seqFrame(age);
     if (el.erode && !this.p.strictParity) this.erodeAt(u);
@@ -1088,7 +1138,7 @@ export class Player {
     this.post.bloom += w.rays * 1.4;
   }
   freshWorld() { return { exposure: 0, fog: 1, fogColor: null, fogMix: 0, sky: null, skyMix: 0, sun: 1, ambient: 1, rays: 0, dof: 0, dofFocus: 30 }; }
-  freshPost() { return { brightness: 0, contrast: 0, saturation: 0, tint: new THREE.Color(1, 1, 1), bloom: 0, blur: 0 }; }
+  freshPost() { return { brightness: 0, contrast: 0, saturation: 0, tint: new THREE.Color(1, 1, 1), bloom: 0, blur: 0, chroma: 0 }; }
   buildArena() {
     const s = this.scene;
     const q = this._q || Q;
@@ -1141,21 +1191,39 @@ export class Player {
         envMapIntensity: K.floorEnvIntensity != null ? K.floorEnvIntensity : 0.9,
         fog: false,
       });
-      // Seamlessly dissolve studio floor perimeter into cyclorama backdrop (exact horizon match, zero seam!)
+      // Seamlessly dissolve studio floor perimeter into cyclorama backdrop + Wet-Obsidian planar reflection (studio_dark only!)
       const edgeCol = new THREE.Color(K.horizon);
-      floorMat.customProgramCacheKey = () => `studio_floor_${K.dark ? "dark" : "light"}`;
+      const isDarkStudio = !!K.dark;
+      const reflectUniforms = isDarkStudio ? {
+        uReflectTex: { value: null },
+        uRefVP: { value: new THREE.Matrix4() },
+        uRefStrength: { value: 0.22 },
+      } : null;
+      floorMat.customProgramCacheKey = () => `studio_floor_v45_${isDarkStudio ? "dark" : "light"}`;
       floorMat.onBeforeCompile = (sh) => {
         sh.uniforms.uStudioEdge = { value: edgeCol };
+        if (reflectUniforms) {
+          sh.uniforms.uReflectTex = reflectUniforms.uReflectTex;
+          sh.uniforms.uRefVP = reflectUniforms.uRefVP;
+          sh.uniforms.uRefStrength = reflectUniforms.uRefStrength;
+        }
         sh.vertexShader = sh.vertexShader
           .replace("#include <common>", "#include <common>\nvarying vec3 vStudioW;")
           .replace("#include <worldpos_vertex>", "#include <worldpos_vertex>\nvStudioW = (modelMatrix * vec4(transformed, 1.0)).xyz;");
+        const refDecl = reflectUniforms ? "\nuniform sampler2D uReflectTex;\nuniform mat4 uRefVP;\nuniform float uRefStrength;" : "";
+        const refBody = reflectUniforms
+          ? "\nvec4 refClip = uRefVP * vec4(vStudioW, 1.0); if (refClip.w > 0.001) { vec2 rUv = refClip.xy / refClip.w * 0.5 + 0.5; if (rUv.x > 0.0 && rUv.x < 1.0 && rUv.y > 0.0 && rUv.y < 1.0) { vec2 px = vec2(0.0022, 0.0038); vec3 rCol = texture2D(uReflectTex, rUv).rgb * 0.40 + (texture2D(uReflectTex, clamp(rUv + vec2(px.x, 0.0), 0.0, 1.0)).rgb + texture2D(uReflectTex, clamp(rUv - vec2(px.x, 0.0), 0.0, 1.0)).rgb + texture2D(uReflectTex, clamp(rUv + vec2(0.0, px.y), 0.0, 1.0)).rgb + texture2D(uReflectTex, clamp(rUv - vec2(0.0, px.y), 0.0, 1.0)).rgb) * 0.15; vec3 viewD = normalize(cameraPosition - vStudioW); float fMask = 0.28 + 0.72 * pow(1.0 - clamp(abs(viewD.y), 0.0, 1.0), 2.4); float rFade = smoothstep(22.0, 8.0, stR); gl_FragColor.rgb += max(rCol - uStudioEdge, vec3(0.0)) * (uRefStrength * fMask * rFade); } }"
+          : "";
         sh.fragmentShader = sh.fragmentShader
-          .replace("#include <common>", "#include <common>\nuniform vec3 uStudioEdge;\nvarying vec3 vStudioW;")
-          .replace("#include <opaque_fragment>", "#include <opaque_fragment>\nfloat stR = length(vStudioW.xz); float stKeep = smoothstep(70.0, 22.0, stR); gl_FragColor.rgb = mix(uStudioEdge, gl_FragColor.rgb, stKeep);");
+          .replace("#include <common>", `#include <common>\nuniform vec3 uStudioEdge;\nvarying vec3 vStudioW;${refDecl}`)
+          .replace("#include <opaque_fragment>", `#include <opaque_fragment>\nfloat stR = length(vStudioW.xz);${refBody}\nfloat stKeep = smoothstep(70.0, 22.0, stR); gl_FragColor.rgb = mix(uStudioEdge, gl_FragColor.rgb, stKeep);`);
       };
       const floor = new THREE.Mesh(new THREE.PlaneGeometry(900, 900, 1, 1), floorMat);
-      floor.rotation.x = -Math.PI / 2; floor.position.set(0, 0, 0); s.add(floor);
-      // Shader-faded hairline studio grid fading smoothly to 0 across r = 14..26 studs
+      floor.rotation.x = -Math.PI / 2; floor.position.set(0, 0, 0);
+      floor.userData.reflectUniforms = reflectUniforms;
+      this.studioFloor = floor;
+      s.add(floor);
+      // Shader-faded hairline studio grid fading smoothly to 0 across r = 10..22 (dark) or 14..26 (light)
       const gp = [];
       for (let i = -14; i <= 14; i++) {
         const x = i * 2;
@@ -1175,7 +1243,8 @@ export class Player {
         vertexShader: "varying vec3 vPos; void main(){ vPos = (modelMatrix * vec4(position, 1.0)).xyz; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }",
         fragmentShader: "uniform vec3 uColor; uniform float uOpacity; uniform float uFadeInner; uniform float uFadeOuter; varying vec3 vPos; void main(){ float r = length(vPos.xz); float fade = smoothstep(uFadeOuter, uFadeInner, r); if (fade <= 0.001) discard; gl_FragColor = vec4(uColor, uOpacity * fade); }",
       });
-      s.add(new THREE.LineSegments(gGeo, gridMat));
+      this.studioGrid = new THREE.LineSegments(gGeo, gridMat);
+      s.add(this.studioGrid);
     } else {
       const floor = new THREE.Mesh(new THREE.PlaneGeometry(900, 900, 1, 1), new THREE.MeshLambertMaterial({ color: K.floor })); floor.rotation.x = -Math.PI / 2; floor.position.set(0, 0, -200); s.add(floor);
       const rng = mulberry(7), rock = new THREE.MeshLambertMaterial({ color: 0x76685c }), lime = new THREE.MeshLambertMaterial({ color: 0xb0a28c });

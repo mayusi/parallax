@@ -210,6 +210,89 @@ class TestV4ParitySchema(unittest.TestCase):
         self.assertTrue(any("mesh.chain.count" in p for p in probs), probs)
         self.assertTrue(any("mesh.chain.lag" in p for p in probs), probs)
 
+    def test_v45_cinema_schema_and_runtime_wiring(self):
+        spec = PG.load_spec()
+        for feat in ("mesh.rimLight", "mesh.pbrMaps", "impact.chroma", "screen.chroma", "studio.pyramidBloom", "studio.planarReflect"):
+            self.assertIn(feat, spec.get("v45_cinema_features", []))
+
+        good = {
+            "version": 3,
+            "tier": "complex",
+            "duration": 2.4,
+            "layers": [
+                {
+                    "name": "body",
+                    "kind": "mesh",
+                    "shape": "ring",
+                    "material": "SmoothPlastic",
+                    "texture": "leviathan_scales_gold",
+                    "surface": 1,
+                    "normalTexture": "leviathan_scales_gold_n",
+                    "roughnessTexture": "leviathan_scales_gold_r",
+                    "rimLight": {"color": [255, 210, 120], "power": 2.6, "intensity": 1.3},
+                    "spline": {"points": [[0, 1, 0], [3, 3, -5]], "arcLength": True},
+                    "chain": {"count": 4, "lag": 0.05, "spacing": 1.2, "syncEnd": True},
+                    "at": 0.0,
+                    "life": 2.0,
+                },
+                {"name": "rupture_hit", "kind": "impact", "impactMode": "flash", "chroma": 0.6, "at": 0.8, "life": 0.08},
+                {"name": "grade_chroma", "kind": "screen", "chroma": [[0.0, 0.0], [0.5, 0.35, "expoOut"], [1.0, 0.0]], "at": 0.8, "life": 0.4},
+            ],
+        }
+        self.assertEqual(PG.check_preset(good)["problems"], [])
+
+        bad = {
+            "version": 3,
+            "duration": 1.0,
+            "layers": [
+                {"name": "m", "kind": "mesh", "rimLight": {"power": -1, "intensity": -0.5}, "normalTexture": ""},
+                {"name": "s", "kind": "screen", "chroma": 2.5},
+            ],
+        }
+        probs = PG.validate_preset(bad)
+        self.assertTrue(any("rimLight.power" in p for p in probs), probs)
+        self.assertTrue(any("rimLight.intensity" in p for p in probs), probs)
+        self.assertTrue(any("normalTexture" in p for p in probs), probs)
+        self.assertTrue(any("screen.chroma" in p for p in probs), probs)
+
+        if shutil.which("node") is not None:
+            out = _run_node_esm("""
+const THREE = await import('/lib/vendor/three.module.js');
+const { ScreenLayer, ImpactLayer } = await import(pathToFileURL(path.join(root, 'kit/vfx/player/layers/impact.js')).href);
+const mockP = {
+  palette: {},
+  bundle: { textures: {} },
+  falloff: () => 1,
+  post: { brightness: 0, contrast: 0, saturation: 0, tint: new THREE.Color(1, 1, 1), bloom: 0, blur: 0, chroma: 0 },
+};
+const sc = new ScreenLayer(mockP, { name: 'sc', kind: 'screen', at: 0, life: 1.0, chroma: [[0, 0], [0.5, 0.6], [1, 0]] });
+sc.update(0.5);
+const screenChroma = mockP.post.chroma;
+mockP.post.chroma = 0;
+const imp = new ImpactLayer(mockP, { name: 'imp', kind: 'impact', at: 0.2, life: 0.08, impactMode: 'flash', chroma: 0.75 });
+imp.update(0.24);
+const impactChroma = mockP.post.chroma;
+
+const postSrc = fs.readFileSync(path.join(root, 'kit/vfx/player/post.js'), 'utf8');
+const playerSrc = fs.readFileSync(path.join(root, 'kit/vfx/player/player.js'), 'utf8');
+console.log(JSON.stringify({
+  screenChroma,
+  impactChroma,
+  hasPyramidBloom: postSrc.includes('rtMidA') && postSrc.includes('rtWideA') && postSrc.includes('0.50') && postSrc.includes('0.35') && postSrc.includes('0.22'),
+  hasChromaShader: postSrc.includes('uniform float chromaAmt;') && postSrc.includes('chromaAmt > 0.001'),
+  hasPlanarReflect: postSrc.includes('p.rtReflect') && playerSrc.includes('uReflectTex') && playerSrc.includes('uRefVP'),
+  hasRimLight: playerSrc.includes('uRimCol') && playerSrc.includes('uRimPow') && playerSrc.includes('uRimInt'),
+  hasPbrMaps: playerSrc.includes('normalUrl') && playerSrc.includes('roughnessUrl') && playerSrc.includes('normalScale'),
+}));
+""")
+            self.assertAlmostEqual(out["screenChroma"], 0.6, delta=1e-4)
+            self.assertAlmostEqual(out["impactChroma"], 0.75, delta=1e-4)
+            self.assertTrue(out["hasPyramidBloom"])
+            self.assertTrue(out["hasChromaShader"])
+            self.assertTrue(out["hasPlanarReflect"])
+            self.assertTrue(out["hasRimLight"])
+            self.assertTrue(out["hasPbrMaps"])
+
 
 @unittest.skipIf(shutil.which("node") is None, "node is not installed")
 class TestBrowserV4Runtime(unittest.TestCase):

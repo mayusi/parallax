@@ -18,7 +18,11 @@ function ValidateMesh.check(
 		ctx.seq, ctx.num, ctx.numOrVec, ctx.range, ctx.point, ctx.texture, ctx.colorSeq
 
 	if kind == "mesh" then
-		knownKeys(p, el, meshKeys)
+		local allMeshKeys = table.clone(meshKeys)
+		for k in Schema.V45_MESH_KEYS do
+			allMeshKeys[k] = true
+		end
+		knownKeys(p, el, allMeshKeys)
 		if el.forced ~= nil then
 			if type(el.forced) ~= "table" then
 				err(p .. ".forced", 'forced is a block: "forced": { "ref": 40, "keep": 1, "min": 0.25, "max": 4 }')
@@ -288,6 +292,28 @@ function ValidateMesh.check(
 			else
 				err(p .. ".iridescence", "iridescence is 0..1 or { strength?, shift? }")
 			end
+		end
+		if el.rimLight ~= nil then
+			if type(el.rimLight) ~= "table" then
+				err(p .. ".rimLight", "rimLight is { color?, power?, intensity? }")
+			else
+				local rl = el.rimLight
+				if rl.color ~= nil then
+					ctx.color(p .. ".rimLight.color", rl.color)
+				end
+				if rl.power ~= nil then
+					num(0.1, 16)(p .. ".rimLight.power", rl.power)
+				end
+				if rl.intensity ~= nil then
+					num(0, 10)(p .. ".rimLight.intensity", rl.intensity)
+				end
+			end
+		end
+		if el.normalTexture ~= nil then
+			texture(p .. ".normalTexture", el.normalTexture)
+		end
+		if el.roughnessTexture ~= nil then
+			texture(p .. ".roughnessTexture", el.roughnessTexture)
 		end
 		if el.distortion ~= nil then
 			ctx.checkDistortion(p, el.distortion)

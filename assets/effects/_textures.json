@@ -40,7 +40,9 @@
     "id": "",
     "file": "build/textures/basalt_volcanic_crust.png",
     "grid": 1,
-    "fallback": "rbxasset://textures/particles/smoke_main.dds"
+    "fallback": "rbxasset://textures/particles/smoke_main.dds",
+    "normal_file": "basalt_volcanic_crust_n.png",
+    "roughness_file": "basalt_volcanic_crust_r.png"
   },
   "blade_impact_burst_fb": {
     "fallback": "rbxasset://textures/particles/sparkles_main.dds",
@@ -250,7 +252,9 @@
     "id": "",
     "file": "build/textures/forged_ember_chain.png",
     "grid": 1,
-    "fallback": "rbxasset://textures/particles/smoke_main.dds"
+    "fallback": "rbxasset://textures/particles/smoke_main.dds",
+    "normal_file": "forged_ember_chain_n.png",
+    "roughness_file": "forged_ember_chain_r.png"
   },
   "frost_crystal_refract": {
     "fallback": "rbxasset://textures/particles/smoke_main.dds",
@@ -418,7 +422,9 @@
     "id": "",
     "file": "build/textures/kintsugi_gold_veins.png",
     "grid": 1,
-    "fallback": "rbxasset://textures/particles/sparkles_main.dds"
+    "fallback": "rbxasset://textures/particles/sparkles_main.dds",
+    "normal_file": "kintsugi_gold_veins_n.png",
+    "roughness_file": "kintsugi_gold_veins_r.png"
   },
   "lens_dirt": {
     "fallback": "rbxasset://textures/particles/sparkles_main.dds",
@@ -472,7 +478,9 @@
     "id": "",
     "file": "build/textures/leviathan_scales_gold.png",
     "grid": 1,
-    "fallback": "rbxasset://textures/particles/sparkles_main.dds"
+    "fallback": "rbxasset://textures/particles/sparkles_main.dds",
+    "normal_file": "leviathan_scales_gold_n.png",
+    "roughness_file": "leviathan_scales_gold_r.png"
   },
   "liquid_flip_drop": {
     "fallback": "rbxasset://textures/particles/smoke_main.dds",
@@ -664,7 +672,9 @@
     "id": "",
     "file": "build/textures/orrery_brass_engravings.png",
     "grid": 1,
-    "fallback": "rbxasset://textures/particles/sparkles_main.dds"
+    "fallback": "rbxasset://textures/particles/sparkles_main.dds",
+    "normal_file": "orrery_brass_engravings_n.png",
+    "roughness_file": "orrery_brass_engravings_r.png"
   },
   "orrery_star_chart_lines": {
     "id": "",
@@ -1198,7 +1208,9 @@
     "id": "",
     "file": "build/textures/stained_shatter_glass.png",
     "grid": 1,
-    "fallback": "rbxasset://textures/particles/sparkles_main.dds"
+    "fallback": "rbxasset://textures/particles/sparkles_main.dds",
+    "normal_file": "stained_shatter_glass_n.png",
+    "roughness_file": "stained_shatter_glass_r.png"
   },
   "star": {
     "fallback": "rbxasset://textures/particles/sparkles_main.dds",

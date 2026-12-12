@@ -538,14 +538,30 @@ export function setupPostFor(p) {
   p.rtScene = mk(w, h); { const dt = new THREE.DepthTexture(w, h); dt.format = THREE.DepthStencilFormat; dt.type = THREE.UnsignedInt248Type; p.rtScene.depthTexture = dt; }
   // rtA / rtB: the bloom blur; rtC / rtD: the screen blur + depth of field (R1, R6)
   p.rtA = mk(w >> 2, h >> 2); p.rtB = mk(w >> 2, h >> 2); p.rtC = mk(w >> 2, h >> 2); p.rtD = mk(w >> 2, h >> 2); p.rtMetrics = new THREE.WebGLRenderTarget(64, 36, { type: THREE.UnsignedByteType });
+  // Pro Studio v4.5: 3-level progressive bloom pyramid (w>>2, w>>3, w>>4) + half-res wet-obsidian planar reflection
+  const wMid = Math.max(16, w >> 3), hMid = Math.max(16, h >> 3);
+  const wWide = Math.max(8, w >> 4), hWide = Math.max(8, h >> 4);
+  p.rtMidA = mk(wMid, hMid); p.rtMidB = mk(wMid, hMid);
+  p.rtWideA = mk(wWide, hWide); p.rtWideB = mk(wWide, hWide);
+  p.rtBloomOut = mk(w >> 2, h >> 2);
+  p.rtReflect = new THREE.WebGLRenderTarget(Math.max(64, w >> 1), Math.max(36, h >> 1), { type: THREE.HalfFloatType, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, depthBuffer: true });
+  p.refCam = new THREE.PerspectiveCamera(70, w / Math.max(h, 1), 0.3, 2000);
+  if (p.studioFloor && p.studioFloor.userData && p.studioFloor.userData.reflectUniforms) {
+    p.studioFloor.userData.reflectUniforms.uReflectTex.value = p.rtReflect.texture;
+  }
   const quad = new THREE.PlaneGeometry(2, 2); p.postScene = new THREE.Scene(); p.postCam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
+  p.bloomMixMat = new THREE.ShaderMaterial({
+    uniforms: { tTight: { value: null }, tMid: { value: null }, tWide: { value: null } },
+    vertexShader: "varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }",
+    fragmentShader: "uniform sampler2D tTight; uniform sampler2D tMid; uniform sampler2D tWide; varying vec2 vUv; void main(){ vec3 c = texture2D(tTight, vUv).rgb * 0.50 + texture2D(tMid, vUv).rgb * 0.35 + texture2D(tWide, vUv).rgb * 0.22; gl_FragColor = vec4(c, 1.0); }",
+  });
   p.threshMat = new THREE.ShaderMaterial({ uniforms: { tex: { value: null }, threshold: { value: 1.0 } }, vertexShader: "varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }",
     fragmentShader: "uniform sampler2D tex; uniform float threshold; varying vec2 vUv; void main(){ vec3 c = texture2D(tex, vUv).rgb; float l = max(c.r, max(c.g, c.b)); gl_FragColor = vec4(c * smoothstep(threshold * 0.6, threshold * 1.4, l), 1.0); }" });
   p.blurMat = new THREE.ShaderMaterial({ uniforms: { tex: { value: null }, dir: { value: new THREE.Vector2(1, 0) }, px: { value: new THREE.Vector2(1 / (w >> 2), 1 / (h >> 2)) }, spread: { value: 1.0 } }, vertexShader: "varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }",
     fragmentShader: "uniform sampler2D tex; uniform vec2 dir; uniform vec2 px; uniform float spread; varying vec2 vUv; void main(){ vec3 s = vec3(0.0); float w[5]; w[0]=0.227; w[1]=0.194; w[2]=0.121; w[3]=0.054; w[4]=0.016; s += texture2D(tex, vUv).rgb * w[0]; for (int i = 1; i < 5; i++) { vec2 o = dir * px * float(i) * spread; s += texture2D(tex, vUv + o).rgb * w[i]; s += texture2D(tex, vUv - o).rgb * w[i]; } gl_FragColor = vec4(s, 1.0); }" });
-  p.finalMat = new THREE.ShaderMaterial({ uniforms: { tex: { value: null }, bloom: { value: null }, blurTex: { value: null }, blurMix: { value: 0 }, depthTex: { value: null }, camNear: { value: 0.1 }, camFar: { value: 2000 }, dofK: { value: 0 }, dofFocus: { value: 30 }, dofRadius: { value: 30 }, bloomK: { value: 0.85 }, brightness: { value: 0 }, contrast: { value: 0 }, saturation: { value: 0 }, tint: { value: new THREE.Color(1, 1, 1) }, impactMode: { value: 0 }, impactAmt: { value: 0 } },
+  p.finalMat = new THREE.ShaderMaterial({ uniforms: { tex: { value: null }, bloom: { value: null }, blurTex: { value: null }, blurMix: { value: 0 }, depthTex: { value: null }, camNear: { value: 0.1 }, camFar: { value: 2000 }, dofK: { value: 0 }, dofFocus: { value: 30 }, dofRadius: { value: 30 }, bloomK: { value: 0.85 }, brightness: { value: 0 }, contrast: { value: 0 }, saturation: { value: 0 }, tint: { value: new THREE.Color(1, 1, 1) }, impactMode: { value: 0 }, impactAmt: { value: 0 }, chromaAmt: { value: 0 } },
     vertexShader: "varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }",
-    fragmentShader: `uniform sampler2D tex; uniform sampler2D bloom; uniform sampler2D blurTex; uniform float blurMix; uniform sampler2D depthTex; uniform float camNear; uniform float camFar; uniform float dofK; uniform float dofFocus; uniform float dofRadius; uniform float bloomK; uniform float brightness; uniform float contrast; uniform float saturation; uniform vec3 tint; uniform float impactMode; uniform float impactAmt; varying vec2 vUv;
+    fragmentShader: `uniform sampler2D tex; uniform sampler2D bloom; uniform sampler2D blurTex; uniform float blurMix; uniform sampler2D depthTex; uniform float camNear; uniform float camFar; uniform float dofK; uniform float dofFocus; uniform float dofRadius; uniform float bloomK; uniform float brightness; uniform float contrast; uniform float saturation; uniform vec3 tint; uniform float impactMode; uniform float impactAmt; uniform float chromaAmt; varying vec2 vUv;
         vec3 acesFilmic(vec3 x){ return clamp((x * (2.51 * x + 0.03)) / (x * (2.43 * x + 0.59) + 0.14), 0.0, 1.0); }
         void main(){ float bm = blurMix;
           if (dofK > 0.0) { float z = texture2D(depthTex, vUv).x * 2.0 - 1.0; float zl = 2.0 * camNear * camFar / (camFar + camNear - z * (camFar - camNear));
@@ -556,7 +572,16 @@ export function setupPostFor(p) {
             vec2 cutTan = normalize(vec2(1.0, 0.65));
             sUv = clamp(vUv + cutTan * (cutD0 >= 0.0 ? 1.0 : -1.0) * (0.014 * impactAmt), 0.0, 1.0);
           }
-          vec3 c = mix(texture2D(tex, sUv).rgb, texture2D(blurTex, sUv).rgb, bm) + texture2D(bloom, sUv).rgb * bloomK; c = acesFilmic(max(c, 0.0)); c = pow(clamp(c, 0.0, 1.0), vec3(1.0 / 2.2));
+          vec3 baseCol = texture2D(tex, sUv).rgb;
+          if (chromaAmt > 0.001) {
+            vec2 cOff = (sUv - vec2(0.5)) * (0.012 * chromaAmt);
+            baseCol = vec3(
+              texture2D(tex, clamp(sUv + cOff, 0.0, 1.0)).r,
+              baseCol.g,
+              texture2D(tex, clamp(sUv - cOff, 0.0, 1.0)).b
+            );
+          }
+          vec3 c = mix(baseCol, texture2D(blurTex, sUv).rgb, bm) + texture2D(bloom, sUv).rgb * bloomK; c = acesFilmic(max(c, 0.0)); c = pow(clamp(c, 0.0, 1.0), vec3(1.0 / 2.2));
           if (impactMode > 3.5 && impactAmt > 0.0) { // slash_split: 1-2f diagonal anime blade-cut bisecting the frame
             float cutD = vUv.y - 0.65 * vUv.x - 0.175;
             float cutDist = abs(cutD) / 1.1927;
@@ -1005,15 +1030,74 @@ export function drawFor(p) {
   if (!p.frame) p.cutCheck = null;
   if (p.frame) { if (p.frame.comic) p.drawComic(); else p.drawFrame(); return; }
   const r = p.renderer; r.outputColorSpace = THREE.LinearSRGBColorSpace;
+  // Wet-Obsidian Studio Floor Planar Reflection Pass (studio_dark only, mirrored camera across y=0)
+  if (p.skyName === "studio_dark" && p.studioFloor && p.studioFloor.userData && p.studioFloor.userData.reflectUniforms && p.rtReflect && p.refCam) {
+    const ru = p.studioFloor.userData.reflectUniforms;
+    const cam = p.camera, rc = p.refCam;
+    cam.updateMatrixWorld(true);
+    const fwd = new THREE.Vector3(0, 0, -1).applyQuaternion(cam.quaternion);
+    const lookPt = cam.position.clone().addScaledVector(fwd, 10);
+    rc.fov = cam.fov; rc.aspect = cam.aspect; rc.near = cam.near; rc.far = cam.far;
+    rc.position.set(cam.position.x, -cam.position.y, cam.position.z);
+    rc.up.set(0, 1, 0);
+    rc.lookAt(lookPt.x, -lookPt.y, lookPt.z);
+    rc.updateProjectionMatrix(); rc.updateMatrixWorld(true);
+    ru.uRefVP.value.multiplyMatrices(rc.projectionMatrix, rc.matrixWorldInverse);
+    ru.uReflectTex.value = p.rtReflect.texture;
+    const prevFloorVis = p.studioFloor.visible;
+    const prevGridVis = p.studioGrid ? p.studioGrid.visible : false;
+    p.studioFloor.visible = false;
+    if (p.studioGrid) p.studioGrid.visible = false;
+    r.setRenderTarget(p.rtReflect); r.clear(); r.render(p.scene, rc);
+    p.studioFloor.visible = prevFloorVis;
+    if (p.studioGrid) p.studioGrid.visible = prevGridVis;
+  }
   r.setRenderTarget(p.rtScene); r.clear(); r.render(p.scene, p.camera);
   p.postMesh.material = p.threshMat; p.threshMat.uniforms.tex.value = p.rtScene.texture; p.threshMat.uniforms.threshold.value = 1.0 / (1 + p.post.bloom * 0.8);
   r.setRenderTarget(p.rtA); r.render(p.postScene, p.postCam);
   p.postMesh.material = p.blurMat;
-  // Two tight passes (spread 1.0 then 1.35) avoid single-pass spread=2.0 tap-skipping dot grids around pinpoint highlights
-  for (const sp of [1.0, 1.35]) {
-    p.blurMat.uniforms.spread.value = sp;
-    p.blurMat.uniforms.tex.value = p.rtA.texture; p.blurMat.uniforms.dir.value.set(1, 0); r.setRenderTarget(p.rtB); r.render(p.postScene, p.postCam);
-    p.blurMat.uniforms.tex.value = p.rtB.texture; p.blurMat.uniforms.dir.value.set(0, 1); r.setRenderTarget(p.rtA); r.render(p.postScene, p.postCam);
+  const w0 = p.rtA.width, h0 = p.rtA.height;
+  let bloomTex = p.rtA.texture;
+  if ((p.studioMode || p.isStudioSky) && p.rtMidA && p.rtWideA && p.rtBloomOut && p.bloomMixMat) {
+    // 3-level progressive mip pyramid bloom (w>>2 tight, w>>3 mid, w>>4 wide) composited 0.50*tight + 0.35*mid + 0.22*wide
+    p.blurMat.uniforms.px.value.set(1 / w0, 1 / h0);
+    for (const sp of [1.0, 1.2]) {
+      p.blurMat.uniforms.spread.value = sp;
+      p.blurMat.uniforms.tex.value = p.rtA.texture; p.blurMat.uniforms.dir.value.set(1, 0); r.setRenderTarget(p.rtB); r.render(p.postScene, p.postCam);
+      p.blurMat.uniforms.tex.value = p.rtB.texture; p.blurMat.uniforms.dir.value.set(0, 1); r.setRenderTarget(p.rtA); r.render(p.postScene, p.postCam);
+    }
+    p.blurMat.uniforms.px.value.set(1 / p.rtMidA.width, 1 / p.rtMidA.height);
+    p.blurMat.uniforms.spread.value = 1.15;
+    p.blurMat.uniforms.tex.value = p.rtA.texture; p.blurMat.uniforms.dir.value.set(1, 0); r.setRenderTarget(p.rtMidB); r.render(p.postScene, p.postCam);
+    p.blurMat.uniforms.tex.value = p.rtMidB.texture; p.blurMat.uniforms.dir.value.set(0, 1); r.setRenderTarget(p.rtMidA); r.render(p.postScene, p.postCam);
+    p.blurMat.uniforms.spread.value = 1.3;
+    p.blurMat.uniforms.tex.value = p.rtMidA.texture; p.blurMat.uniforms.dir.value.set(1, 0); r.setRenderTarget(p.rtMidB); r.render(p.postScene, p.postCam);
+    p.blurMat.uniforms.tex.value = p.rtMidB.texture; p.blurMat.uniforms.dir.value.set(0, 1); r.setRenderTarget(p.rtMidA); r.render(p.postScene, p.postCam);
+
+    p.blurMat.uniforms.px.value.set(1 / p.rtWideA.width, 1 / p.rtWideA.height);
+    p.blurMat.uniforms.spread.value = 1.2;
+    p.blurMat.uniforms.tex.value = p.rtMidA.texture; p.blurMat.uniforms.dir.value.set(1, 0); r.setRenderTarget(p.rtWideB); r.render(p.postScene, p.postCam);
+    p.blurMat.uniforms.tex.value = p.rtWideB.texture; p.blurMat.uniforms.dir.value.set(0, 1); r.setRenderTarget(p.rtWideA); r.render(p.postScene, p.postCam);
+    p.blurMat.uniforms.spread.value = 1.35;
+    p.blurMat.uniforms.tex.value = p.rtWideA.texture; p.blurMat.uniforms.dir.value.set(1, 0); r.setRenderTarget(p.rtWideB); r.render(p.postScene, p.postCam);
+    p.blurMat.uniforms.tex.value = p.rtWideB.texture; p.blurMat.uniforms.dir.value.set(0, 1); r.setRenderTarget(p.rtWideA); r.render(p.postScene, p.postCam);
+
+    p.blurMat.uniforms.px.value.set(1 / w0, 1 / h0);
+    p.postMesh.material = p.bloomMixMat;
+    p.bloomMixMat.uniforms.tTight.value = p.rtA.texture;
+    p.bloomMixMat.uniforms.tMid.value = p.rtMidA.texture;
+    p.bloomMixMat.uniforms.tWide.value = p.rtWideA.texture;
+    r.setRenderTarget(p.rtBloomOut); r.render(p.postScene, p.postCam);
+    bloomTex = p.rtBloomOut.texture;
+    p.postMesh.material = p.blurMat;
+  } else {
+    // Legacy non-studio bloom: two tight passes (spread 1.0 then 1.35) kept 100% identical
+    p.blurMat.uniforms.px.value.set(1 / w0, 1 / h0);
+    for (const sp of [1.0, 1.35]) {
+      p.blurMat.uniforms.spread.value = sp;
+      p.blurMat.uniforms.tex.value = p.rtA.texture; p.blurMat.uniforms.dir.value.set(1, 0); r.setRenderTarget(p.rtB); r.render(p.postScene, p.postCam);
+      p.blurMat.uniforms.tex.value = p.rtB.texture; p.blurMat.uniforms.dir.value.set(0, 1); r.setRenderTarget(p.rtA); r.render(p.postScene, p.postCam);
+    }
   }
   // SCREEN BLUR (R1 2026-10-23; it was tracked, never drawn): the whole frame blurred like Roblox's BlurEffect - `blur` is
   // its Size (pixels, 0-56): the kernel spreads with it and the blurred copy takes over the frame by ~Size 12
@@ -1028,10 +1112,11 @@ export function drawFor(p) {
       src = p.rtD.texture; }
     p.blurMat.uniforms.spread.value = 1.0;
   }
-  p.postMesh.material = p.finalMat; const u = p.finalMat.uniforms; u.tex.value = p.rtScene.texture; u.bloom.value = p.rtA.texture; u.bloomK.value = 0.85 + p.post.bloom;
+  p.postMesh.material = p.finalMat; const u = p.finalMat.uniforms; u.tex.value = p.rtScene.texture; u.bloom.value = bloomTex; u.bloomK.value = 0.85 + p.post.bloom;
   u.blurTex.value = p.rtD.texture; u.blurMix.value = Math.min(1, blurSize / 12);
   u.depthTex.value = p.rtScene.depthTexture; u.camNear.value = p.camera.near; u.camFar.value = p.camera.far; u.dofK.value = dofK; u.dofFocus.value = p.world.dofFocus || 30; u.dofRadius.value = 30;
   u.brightness.value = p.post.brightness; u.contrast.value = p.post.contrast; u.saturation.value = p.post.saturation; u.tint.value.copy(p.post.tint);
+  u.chromaAmt.value = Math.min(1, Math.max(0, p.post.chroma || 0));
   const imCode = p.post.impactMode === "flash" ? 1 : p.post.impactMode === "invert" ? 2 : p.post.impactMode === "bw_ink" ? 3 : p.post.impactMode === "slash_split" ? 4 : 0;
   u.impactMode.value = imCode;
   u.impactAmt.value = imCode ? Math.min(1, Math.max(0, p.post.impactAmt == null ? 1 : p.post.impactAmt)) : 0;

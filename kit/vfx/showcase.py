@@ -543,10 +543,22 @@ def build_play_bundle(
         try:
             reg = json.load(open(tex_reg_path, encoding="utf-8"))
             if isinstance(reg, dict):
+                tex_dir = os.path.join(build_root, "textures")
                 for key, val in reg.items():
                     if key.startswith("_") or not isinstance(val, dict):
                         continue
-                    textures[key] = {"url": f"/textures/{key}.png", "grid": val.get("grid", 1)}
+                    tex_entry: dict[str, Any] = {"url": f"/textures/{key}.png", "grid": val.get("grid", 1)}
+                    nf = val.get("normal_file")
+                    if isinstance(nf, str) and nf.strip():
+                        nf_base = os.path.basename(nf.strip())
+                        if os.path.isfile(os.path.join(tex_dir, nf_base)) or os.path.isfile(nf.strip()):
+                            tex_entry["normalUrl"] = f"/textures/{nf_base}"
+                    rf = val.get("roughness_file")
+                    if isinstance(rf, str) and rf.strip():
+                        rf_base = os.path.basename(rf.strip())
+                        if os.path.isfile(os.path.join(tex_dir, rf_base)) or os.path.isfile(rf.strip()):
+                            tex_entry["roughnessUrl"] = f"/textures/{rf_base}"
+                    textures[key] = tex_entry
         except (OSError, ValueError):
             pass
 

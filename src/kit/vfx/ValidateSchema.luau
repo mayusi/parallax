@@ -113,6 +113,7 @@ ValidateSchema.IN_OUT = { Outward = true, Inward = true, InAndOut = true }
 ValidateSchema.FLIP_MODES = { Loop = true, OneShot = true, PingPong = true, Random = true }
 ValidateSchema.GRIDS = { ["2x2"] = 2, ["4x4"] = 4, ["8x8"] = 8 }
 ValidateSchema.DEBRIS_STYLES = { rock = true, yutapon = true, shard = true }
+ValidateSchema.V45_MESH_KEYS = { rimLight = true, normalTexture = true, roughnessTexture = true }
 ValidateSchema.PRESET_TIERS = { simple = true, complex = true }
 ValidateSchema.SCALE_TIERS = { micro = true, small = true, medium = true, large = true, colossal = true }
 ValidateSchema.ART_STYLES = {

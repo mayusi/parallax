@@ -27,6 +27,9 @@ export class ScreenLayer { // feeds the post pass: brightness / contrast / satur
     const el = this.el, p = this.p, at = el.at || 0, life = Math.max(el.life || 1, 1e-3), u = (t - at) / life;
     if (!(t >= at && u <= 1)) return 0;
     const k = p.falloff(el.radius);
+    if (el.chroma != null) {
+      p.post.chroma = Math.max(p.post.chroma || 0, Math.min(1, Math.max(0, numAt(el.chroma, u, 0) * k)));
+    }
     if (el.impactMode && applyImpactMode(p, el, t, at, k)) return 0;
     p.post.brightness += numAt(el.brightness, u, 0) * k; p.post.contrast += numAt(el.contrast, u, 0) * k; p.post.saturation += numAt(el.saturation, u, 0) * k;
     const amt = numAt(el.tintAmount, u, 1) * k; if (el.tint && amt > 0) { p.post.tint.lerp(colorAt(el.tint, u, p.palette), amt); }
@@ -100,6 +103,10 @@ export class ImpactLayer {
           cover: !!L.cover, cutAngle: k(L.cutAngle, -18), gap: k(L.gap, 0), slide: k(L.slide, 0), cutFlash: k(L.cutFlash, 0), cardColor: named(L.cardColor, new THREE.Color(0, 0, 0)),
           split: k(L.split, 1), glint: k(L.glint, -1), trail: k(L.trail, 0), mid: this.textTex && this.textTex.userData.mid != null ? this.textTex.userData.mid : 0.49 }; })() : null, draw: frameDraw(el.draw || {}, el.exaggeration == null ? 1 : el.exaggeration), linesScale: el.linesScale == null ? 1.6 : el.linesScale, linesStrength: el.linesStrength == null ? 1 : el.linesStrength, hole: el.linesHole == null ? 0.08 : el.linesHole, focus: el.focus || el.point || "target", subject: el.subject || "actor", markT: en[0], hotT: en[1] };
       if (!el.mode) return 0;
+    }
+    if (el.chroma != null) {
+      const cu = Math.min(1, Math.max(0, (t - at) / life));
+      p.post.chroma = Math.max(p.post.chroma || 0, Math.min(1, Math.max(0, numAt(el.chroma, cu, 0))));
     }
     if (el.impactMode && applyImpactMode(p, el, t, at, 1)) return 0;
     const mode = el.mode || (el.image || el.style ? "none" : "white");
