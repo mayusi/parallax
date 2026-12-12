@@ -907,7 +907,7 @@ function UI._expand(n: any): any
 			end
 			table.insert(sliceKids, {
 				type = "label",
-				name = "Label",
+				name = "SliceLabel",
 				text = sLabel,
 				textSize = 14,
 				textColor = "text",
