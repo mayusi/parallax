@@ -42,6 +42,20 @@ HARD_MAX_TRIS = 20000
 DEFAULT_MAX_TRIS = 20000
 DEFAULT_TARGET_TRIS = 18500
 
+_SKY_BACKDROP_TOKENS = (
+    "atmosphere",
+    "skyline_",
+    "skybackdrop",
+    "sky_backdrop",
+    "gasgiant",
+    "gas_giant",
+    "planetring",
+    "planet_ring",
+    "starfield",
+    "exoplanet_moon",
+    "planet_moon",
+)
+
 _DECORATIVE_NAME_TOKENS = (
     "_glass",
     "glass",
@@ -69,11 +83,27 @@ _DECORATIVE_NAME_TOKENS = (
     "_leaf",
     "_leaves",
     "_weed",
+    "magma",
+    "lava",
+    "fissure",
+    "crystal_cluster",
+    "crystal_spire",
+    "biolum_crystal",
+    "hologram",
+    "holo_display",
+    "holo_map",
+    "holo_proj",
+    "beacon",
+    "light_strip",
+    "strip_light",
+    "spore_pod",
+    "reactor_core",
 )
 
 _STRUCTURAL_NAME_TOKENS = (
     "_floor",
     "_stair",
+    "_ramp",
     "_steps",
     "_plinth",
     "_exterior",
@@ -93,43 +123,107 @@ _STRUCTURAL_NAME_TOKENS = (
     "_barcounter",
     "_counter",
     "_shelf",
+    "terrain",
+    "basalt",
+    "catwalk",
+    "bridge",
+    "tunnel",
+    "corridor",
+    "mezzanine",
+    "foundation",
+    "pier",
+    "biodome",
+    "roverbay",
+    "cantina",
+    "holotable",
+    "workbench",
+    "relicpedestal",
 )
+
+_DECORATIVE_MAT_TOKENS = (
+    "glass",
+    "water",
+    "ocean",
+    "bulb",
+    "lantern",
+    "magma",
+    "lava",
+    "biolum_crystal",
+    "holo_cyan",
+    "beacon_amber",
+    "tungsten_interior",
+    "reactor_core",
+)
+
+
+def is_sky_backdrop_object(obj_name: str, is_backdrop_prop: bool = False) -> bool:
+    """Return True if an object is a sky backdrop / celestial mesh excluded from Roblox MeshPart export."""
+    if is_backdrop_prop:
+        return True
+    nm = str(obj_name or "").lower()
+    return any(tok in nm for tok in _SKY_BACKDROP_TOKENS)
 
 
 def classify_collision_class(
     obj_name: str,
     col_name: str,
     material_names: list[str] | None = None,
+    support_role: str | None = None,
 ) -> tuple[bool, str]:
     """Separate walkable/structural collision (`CanCollide: true`) from decorative foliage/clutter/trim (`false`)."""
     if col_name in ("Botanical_Foliage", "Hero_Props_And_Clutter", "V4_Lights"):
         return False, "decorative"
     nm = str(obj_name or "").lower()
     mats_l = [str(m or "").lower() for m in (material_names or [])]
-    if mats_l and all("glass" in m or "water" in m or "ocean" in m or "bulb" in m or "lantern" in m for m in mats_l):
+    if mats_l and all(any(tok in m for tok in _DECORATIVE_MAT_TOKENS) for m in mats_l):
         return False, "decorative"
-    # Keep "waterfront" promenade/terrace structural while excluding actual ocean/water planes
+    # Explicit structural support role (e.g. MagmaBridge_Deck tagged v4_support_role="floor") takes priority
+    if support_role and str(support_role).strip().lower() in (
+        "floor",
+        "counter",
+        "shelf",
+        "terrace",
+        "ground",
+        "steps",
+        "plinth",
+        "deck",
+        "bridge",
+        "catwalk",
+        "terrain",
+    ):
+        return True, "structural"
+    # Exclude ocean/water planes (keeping "waterfront" promenade/terrace) and molten magma/lava floors (keeping MagmaBridge/Catwalk/Pier)
     is_water_plane = ("ocean" in nm or "_water" in nm) and "waterfront" not in nm
-    if is_water_plane:
+    is_bridge_or_walk = any(st in nm for st in ("bridge", "catwalk", "deck", "pier", "stair", "ramp", "floor", "tunnel"))
+    is_magma_surface = any(tok in nm for tok in ("magma", "lava", "fissure")) and not is_bridge_or_walk
+    is_crystal_or_holo = any(
+        tok in nm
+        for tok in ("crystal_cluster", "crystal_spire", "biolum_crystal", "hologram", "holo_map", "holo_display", "beacon", "spore_pod")
+    )
+    if is_water_plane or is_magma_surface or is_crystal_or_holo:
         return False, "decorative"
     if any(tok in nm for tok in _DECORATIVE_NAME_TOKENS) and not any(tok in nm for tok in _STRUCTURAL_NAME_TOKENS):
         return False, "decorative"
-    if col_name in ("Architecture", "Street_And_Alley"):
+    if col_name in ("Architecture", "Street_And_Alley", "Terrain"):
         return True, "structural"
     return False, "decorative"
 
 
 def resolve_lighting_mood(spec: dict[str, Any]) -> str:
-    """Resolve canonical lighting mood (`golden_hour` | `coastal_sun` | `twilight_neon`) from scene spec."""
+    """Resolve canonical lighting mood (`golden_hour` | `coastal_sun` | `twilight_neon` | `exoplanet_dark`) from scene spec."""
     explicit = str(spec.get("lighting_mood") or "").strip().lower()
-    if explicit in ("golden_hour", "coastal_sun", "twilight_neon"):
+    if explicit in ("golden_hour", "coastal_sun", "twilight_neon", "exoplanet_dark"):
         return explicit
     gmode = str(spec.get("ground_mode") or "").strip().lower()
+    if gmode == "dark_exoplanet":
+        return "exoplanet_dark"
     if gmode == "coastal_waterfront":
         return "coastal_sun"
     if gmode == "twilight_alley":
         return "twilight_neon"
     hdri = str((spec.get("atmosphere") or {}).get("hdri") or "").lower()
+    if any(tok in hdri for tok in ("exoplanet", "erebus", "obsidian", "starfield")):
+        return "exoplanet_dark"
     if any(tok in hdri for tok in ("evening", "night", "twilight", "dusk", "neon", "moon")):
         return "twilight_neon"
     if any(tok in hdri for tok in ("coastal", "beach", "noon", "midday", "clear", "meadow", "kloppenheim", "kloofendal")):
@@ -146,8 +240,31 @@ def build_roblox_lighting(
     atmo = spec.get("atmosphere") if isinstance(spec.get("atmosphere"), dict) else {}
     hdri_id = str(atmo.get("hdri") or "belfast_sunset_puresky")
 
-    if mood == "coastal_sun":
+    if mood == "exoplanet_dark":
         bp_lighting: dict[str, Any] = {
+            "preset": "neon_night",
+            "clockTime": 22.0,
+            "brightness": 1.05,
+            "ambient": [34, 40, 68],
+            "outdoorAmbient": [64, 78, 122],
+            "exposure": 0.30,
+            "geographicLatitude": 42.0,
+            "lightingStyle": "Realistic",
+            "atmosphere": {
+                "density": 0.42,
+                "offset": 0.16,
+                "color": [74, 92, 146],
+                "decay": [48, 54, 98],
+                "glare": 0.16,
+                "haze": 2.3,
+            },
+            "bloom": {"intensity": 0.95, "size": 32, "threshold": 0.96},
+            "sunRays": {"intensity": 0.04, "spread": 0.45},
+            "colorCorrection": {"contrast": 0.14, "saturation": 0.12, "tint": [228, 238, 255]},
+            "clouds": {"cover": 0.38, "density": 0.40, "color": [92, 106, 152]},
+        }
+    elif mood == "coastal_sun":
+        bp_lighting = {
             "preset": "noon",
             "clockTime": 14.5,
             "brightness": 3.2,
@@ -289,9 +406,9 @@ def bake_roblox_sky_cubemap(
 
     mood = resolve_lighting_mood(spec)
     sun_cfg = atmo.get("sun") if isinstance(atmo.get("sun"), dict) else {}
-    default_elev = {"coastal_sun": 42.0, "twilight_neon": 4.5}.get(mood, 19.0)
-    default_azim = {"coastal_sun": 145.0, "twilight_neon": 250.0}.get(mood, 232.0)
-    default_clouds = {"coastal_sun": 0.30, "twilight_neon": 0.55}.get(mood, 0.42)
+    default_elev = {"coastal_sun": 42.0, "twilight_neon": 4.5, "exoplanet_dark": 4.0}.get(mood, 19.0)
+    default_azim = {"coastal_sun": 145.0, "twilight_neon": 250.0, "exoplanet_dark": 240.0}.get(mood, 232.0)
+    default_clouds = {"coastal_sun": 0.30, "twilight_neon": 0.55, "exoplanet_dark": 0.35}.get(mood, 0.42)
     elev = max(3.5, min(60.0, float(sun_cfg.get("elevation_deg", default_elev))))
     azim = float(sun_cfg.get("azimuth_deg", default_azim)) % 360.0
 
@@ -723,6 +840,19 @@ def _enforce_tri_budget(obj, base_name: str, target_t: int, max_t: int, used_nam
 
 # Export targeted playable collections as budgeted Roblox MeshParts!
 # Separate structural/walkable collision (CanCollide=true) from decorative foliage/clutter/glass/trim (false)!
+_SKY_BACKDROP_TOKENS = (
+    "atmosphere",
+    "skyline_",
+    "skybackdrop",
+    "sky_backdrop",
+    "gasgiant",
+    "gas_giant",
+    "planetring",
+    "planet_ring",
+    "starfield",
+    "exoplanet_moon",
+    "planet_moon",
+)
 _DECORATIVE_NAME_TOKENS = (
     "_glass",
     "glass",
@@ -750,10 +880,26 @@ _DECORATIVE_NAME_TOKENS = (
     "_leaf",
     "_leaves",
     "_weed",
+    "magma",
+    "lava",
+    "fissure",
+    "crystal_cluster",
+    "crystal_spire",
+    "biolum_crystal",
+    "hologram",
+    "holo_display",
+    "holo_map",
+    "holo_proj",
+    "beacon",
+    "light_strip",
+    "strip_light",
+    "spore_pod",
+    "reactor_core",
 )
 _STRUCTURAL_NAME_TOKENS = (
     "_floor",
     "_stair",
+    "_ramp",
     "_steps",
     "_plinth",
     "_exterior",
@@ -773,7 +919,43 @@ _STRUCTURAL_NAME_TOKENS = (
     "_barcounter",
     "_counter",
     "_shelf",
+    "terrain",
+    "basalt",
+    "catwalk",
+    "bridge",
+    "tunnel",
+    "corridor",
+    "mezzanine",
+    "foundation",
+    "pier",
+    "biodome",
+    "roverbay",
+    "cantina",
+    "holotable",
+    "workbench",
+    "relicpedestal",
 )
+_DECORATIVE_MAT_TOKENS = (
+    "glass",
+    "water",
+    "ocean",
+    "bulb",
+    "lantern",
+    "magma",
+    "lava",
+    "biolum_crystal",
+    "holo_cyan",
+    "beacon_amber",
+    "tungsten_interior",
+    "reactor_core",
+)
+
+
+def _is_sky_backdrop(obj) -> bool:
+    if hasattr(obj, "get") and bool(obj.get("v4_sky_backdrop")):
+        return True
+    nm = obj.name.lower()
+    return any(tok in nm for tok in _SKY_BACKDROP_TOKENS)
 
 
 def _classify_obj_collision(obj, col_name: str) -> tuple[bool, str]:
@@ -781,19 +963,29 @@ def _classify_obj_collision(obj, col_name: str) -> tuple[bool, str]:
         return False, "decorative"
     nm = obj.name.lower()
     mats_l = [m.name.lower() for m in obj.data.materials if m is not None]
-    if mats_l and all("glass" in m or "water" in m or "ocean" in m or "bulb" in m or "lantern" in m for m in mats_l):
+    if mats_l and all(any(tok in m for tok in _DECORATIVE_MAT_TOKENS) for m in mats_l):
         return False, "decorative"
+    srole = str(obj.get("v4_support_role", "")).strip().lower() if hasattr(obj, "get") else ""
+    if srole in ("floor", "counter", "shelf", "terrace", "ground", "steps", "plinth", "deck", "bridge", "catwalk", "terrain"):
+        return True, "structural"
     is_water_plane = ("ocean" in nm or "_water" in nm) and "waterfront" not in nm
-    if is_water_plane:
+    is_bridge_or_walk = any(st in nm for st in ("bridge", "catwalk", "deck", "pier", "stair", "ramp", "floor", "tunnel"))
+    is_magma_surface = any(tok in nm for tok in ("magma", "lava", "fissure")) and not is_bridge_or_walk
+    is_crystal_or_holo = any(
+        tok in nm
+        for tok in ("crystal_cluster", "crystal_spire", "biolum_crystal", "hologram", "holo_map", "holo_display", "beacon", "spore_pod")
+    )
+    if is_water_plane or is_magma_surface or is_crystal_or_holo:
         return False, "decorative"
     if any(tok in nm for tok in _DECORATIVE_NAME_TOKENS) and not any(tok in nm for tok in _STRUCTURAL_NAME_TOKENS):
         return False, "decorative"
-    if col_name in ("Architecture", "Street_And_Alley"):
+    if col_name in ("Architecture", "Street_And_Alley", "Terrain"):
         return True, "structural"
     return False, "decorative"
 
 
 target_cols = [
+    "Terrain",
     "Architecture",
     "Street_And_Alley",
     "Botanical_Foliage",
@@ -811,10 +1003,10 @@ for col_name in target_cols:
         continue
 
     # Partition into structural (CanCollide=true) vs decorative (CanCollide/CanQuery/CanTouch=false)
-    # so decorative glass/trim/awnings are never merged into colliding structural hulls!
+    # so decorative glass/trim/awnings/magma/crystals are never merged into colliding structural hulls!
     buckets = {"structural": [], "decorative": []}
     for o in mesh_objs:
-        if "Atmosphere" in o.name or "Skyline_" in o.name:
+        if _is_sky_backdrop(o):
             continue
         _is_col, cls_label = _classify_obj_collision(o, col_name)
         buckets[cls_label].append(o)
@@ -996,6 +1188,127 @@ print(json.dumps({
 '''
 
 
+_POI_KIND_MAP: dict[str, str] = {
+    "kitpoidoor": "door",
+    "door": "door",
+    "kitpoielevator": "elevator",
+    "elevator": "elevator",
+    "kitpoiswitch": "switch",
+    "switch": "switch",
+    "kitpoiterminal": "terminal",
+    "terminal": "terminal",
+    "kitpoiseat": "seat",
+    "seat": "seat",
+    "kitpoiarea": "area_trigger",
+    "area_trigger": "area_trigger",
+    "area": "area_trigger",
+}
+
+
+def build_poi_spec_from_scene(spec: dict[str, Any], name: str) -> dict[str, Any]:
+    """Build a `poi_builder.compile_poi` spec from `spec['poi']` or `spec['pois']` (with 6-POI fallback when absent)."""
+    custom_poi = spec.get("poi")
+    if isinstance(custom_poi, dict) and isinstance(custom_poi.get("interactions"), list) and custom_poi["interactions"]:
+        return custom_poi
+
+    raw_pois = spec.get("pois")
+    if isinstance(raw_pois, list) and len(raw_pois) > 0:
+        mood = resolve_lighting_mood(spec)
+        interactions: list[dict[str, Any]] = []
+        seen_ids: set[str] = set()
+        for idx, item in enumerate(raw_pois):
+            if not isinstance(item, dict):
+                continue
+            raw_kind = str(item.get("type") or item.get("kind") or item.get("tag") or "").strip().lower()
+            itype = _POI_KIND_MAP.get(raw_kind)
+            if not itype:
+                continue
+            raw_name = str(item.get("id") or item.get("name") or f"{name}_{itype}_{idx}").strip()
+            base_id = re.sub(r"[^A-Za-z0-9_]+", "_", raw_name).strip("_") or f"{itype}_{idx}"
+            iid = base_id
+            dup_n = 2
+            while iid in seen_ids:
+                iid = f"{base_id}_{dup_n}"
+                dup_n += 1
+            seen_ids.add(iid)
+
+            if isinstance(item.get("pos"), list) and len(item["pos"]) == 3:
+                pos = [round(float(v), 3) for v in item["pos"]]
+            elif isinstance(item.get("location"), list) and len(item["location"]) == 3:
+                bx, by, bz = [float(v) for v in item["location"]]
+                pos = [round(bx, 3), round(bz, 3), round(-by, 3)]
+            else:
+                pos = [0.0, 2.0, 0.0]
+
+            pretty = raw_name.replace("_", " ").strip()
+            entry: dict[str, Any] = {
+                "id": iid,
+                "type": itype,
+                "pos": pos,
+                "prompt": str(item.get("prompt") or f"Use {pretty}"),
+            }
+            if item.get("range") is not None:
+                entry["range"] = float(item["range"])
+            if item.get("cooldown") is not None:
+                entry["cooldown"] = float(item["cooldown"])
+            if itype == "door":
+                entry["style"] = str(item.get("style") or "hinged")
+                entry["open_angle"] = float(item.get("open_angle", 95.0))
+                entry["starts_open"] = bool(item.get("starts_open", True))
+                sz = item.get("size")
+                entry["size"] = (
+                    [float(v) for v in sz]
+                    if isinstance(sz, list) and len(sz) == 3
+                    else [6.0, 9.6, 0.36]
+                )
+                entry["prompt"] = str(item.get("prompt") or f"Open / Close {pretty}")
+            elif itype == "switch":
+                entry["target"] = str(item.get("target") or f"{iid}_Lights")
+                entry["prompt"] = str(item.get("prompt") or f"Toggle {pretty}")
+            elif itype == "terminal":
+                entry["action"] = str(item.get("action") or f"open_{iid.lower()}")
+                entry["prompt"] = str(item.get("prompt") or f"Access {pretty}")
+            elif itype == "seat":
+                entry["prompt"] = str(item.get("prompt") or f"Sit at {pretty}")
+            elif itype == "elevator":
+                stops = item.get("stops")
+                entry["stops"] = stops if isinstance(stops, list) and len(stops) >= 2 else [0, 1]
+            elif itype == "area_trigger":
+                sz = item.get("size")
+                entry["size"] = (
+                    [float(v) for v in sz]
+                    if isinstance(sz, list) and len(sz) == 3
+                    else [16.0, 12.0, 16.0]
+                )
+                entry["mood"] = str(item.get("mood") or mood)
+                if item.get("acoustics"):
+                    entry["acoustics"] = str(item["acoustics"])
+                entry["prompt"] = str(item.get("prompt") or f"Enter {pretty}")
+            interactions.append(entry)
+
+        if interactions:
+            return {
+                "id": f"{name}_poi",
+                "origin": [0.0, 0.52, 0.0],
+                "yaw": 0.0,
+                "interactions": interactions,
+            }
+
+    return {
+        "id": f"{name}_poi",
+        "origin": [0.0, 0.52, 0.0],
+        "yaw": 0.0,
+        "interactions": [
+            {"id": "cafe_front_door", "type": "door", "style": "hinged", "open_angle": 95.0, "starts_open": True, "pos": [-7.5, 5.2, 11.65], "size": [6.0, 9.6, 0.36], "prompt": "Open / Close Roast & Bloom Door"},
+            {"id": "cafe_lights", "type": "switch", "target": "CafePendantLights", "pos": [-3.6, 5.4, 10.3], "prompt": "Toggle Cafe Pendant Lights"},
+            {"id": "espresso_bar", "type": "terminal", "pos": [3.5, 4.6, -5.4], "prompt": "Order Artisan Espresso", "action": "open_cafe_menu"},
+            {"id": "upstairs_desk", "type": "terminal", "pos": [-4.0, 17.8, 9.0], "prompt": "Use Studio Laptop", "action": "open_studio_console"},
+            {"id": "bistro_seat", "type": "seat", "pos": [4.5, 2.2, 5.2], "prompt": "Sit at Bistro Table"},
+            {"id": "cafe_interior_zone", "type": "area_trigger", "pos": [0.0, 14.5, 0.0], "size": [27.5, 27.0, 21.5], "mood": "warm_cafe", "acoustics": "indoor_wood"},
+        ],
+    }
+
+
 def export_v4_to_roblox(
     scene_spec_path: str,
     style_mode: str = "cinema_blender",
@@ -1072,21 +1385,8 @@ def export_v4_to_roblox(
         sky_info = {"status": "disabled", "sky_name": None}
     bp_lighting, manifest_lighting = build_roblox_lighting(spec, sky_name=sky_info.get("sky_name"))
 
-    # Compile Enterable POI interactables from hero building into Roblox tags/attributes!
-    custom_poi = spec.get("poi") if isinstance(spec.get("poi"), dict) else None
-    poi_spec = custom_poi or {
-        "id": f"{name}_poi",
-        "origin": [0.0, 0.52, 0.0],
-        "yaw": 0.0,
-        "interactions": [
-            {"id": "cafe_front_door", "type": "door", "style": "hinged", "open_angle": 95.0, "starts_open": True, "pos": [-7.5, 5.2, 11.65], "size": [6.0, 9.6, 0.36], "prompt": "Open / Close Roast & Bloom Door"},
-            {"id": "cafe_lights", "type": "switch", "target": "CafePendantLights", "pos": [-3.6, 5.4, 10.3], "prompt": "Toggle Cafe Pendant Lights"},
-            {"id": "espresso_bar", "type": "terminal", "pos": [3.5, 4.6, -5.4], "prompt": "Order Artisan Espresso", "action": "open_cafe_menu"},
-            {"id": "upstairs_desk", "type": "terminal", "pos": [-4.0, 17.8, 9.0], "prompt": "Use Studio Laptop", "action": "open_studio_console"},
-            {"id": "bistro_seat", "type": "seat", "pos": [4.5, 2.2, 5.2], "prompt": "Sit at Bistro Table"},
-            {"id": "cafe_interior_zone", "type": "area_trigger", "pos": [0.0, 14.5, 0.0], "size": [27.5, 27.0, 21.5], "mood": "warm_cafe", "acoustics": "indoor_wood"},
-        ],
-    }
+    # Compile Enterable POI interactables from scene spec (`poi` / `pois`, falling back to default 6-POI spec)
+    poi_spec = build_poi_spec_from_scene(spec, name)
     poi_res = poi_builder.compile_poi(poi_spec)
     if poi_res.get("status") != "pass":
         raise RuntimeError(f"POI compilation failed: {poi_res.get('issues')}")

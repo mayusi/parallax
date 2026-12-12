@@ -597,6 +597,161 @@ V4_TEXTURE_ROLES: dict[str, dict[str, Any]] = {
         "venetian_window_color": (1.0, 0.62, 0.24),
         "venetian_window_strength": 1.45,
     },
+    # ---- Dark Exoplanet Colony Roles ("Erebus-9: Obsidian Rift Colony") ----
+    "obsidian_basalt_terrain": {
+        "ph": "dark_rock_02",
+        "ph_raw": True,
+        "fallback": "slate_roof",
+        "tile_studs": 11.0,
+        "tint": (0.42, 0.46, 0.56),
+        "rough_mul": 0.68,
+        "normal_str": 1.35,
+        "disp_scale": 0.055,
+        "grime": 0.0,
+        "macro_var": 0.30,
+        "micro_bump": 0.14,
+        "rough_var": 0.14,
+        "coat_weight": 0.10,
+        "coat_roughness": 0.28,
+    },
+    "magma_fissure_glow": {
+        "ph": None,
+        "fallback": None,
+        "tile_studs": 6.0,
+        "tint": (0.06, 0.055, 0.065),
+        "rough_mul": 0.76,
+        "normal_str": 0.0,
+        "disp_scale": 0.0,
+        "grime": 0.0,
+        "macro_var": 0.0,
+        "magma_fissure": True,
+    },
+    "titanium_hull_dark": {
+        "ph": "blue_metal_plate",
+        "ph_raw": True,
+        "fallback": "metal_dark",
+        "tile_studs": 5.5,
+        "tint": (0.34, 0.38, 0.46),
+        "rough_mul": 0.56,
+        "metal": 0.78,
+        "normal_str": 0.55,
+        "disp_scale": 0.006,
+        "grime": 0.10,
+        "macro_var": 0.16,
+        "micro_bump": 0.05,
+    },
+    "titanium_trim_light": {
+        "ph": "metal_plate",
+        "ph_raw": True,
+        "fallback": "metal_brushed",
+        "tile_studs": 4.5,
+        "tint": (0.56, 0.60, 0.68),
+        "rough_mul": 0.50,
+        "metal": 0.84,
+        "normal_str": 0.42,
+        "disp_scale": 0.004,
+        "grime": 0.06,
+        "macro_var": 0.12,
+    },
+    "grated_steel_catwalk": {
+        "ph": "metal_grate_rusty",
+        "ph_raw": True,
+        "fallback": "metal_dark",
+        "tile_studs": 3.0,
+        "tint": (0.38, 0.42, 0.48),
+        "rough_mul": 0.58,
+        "metal": 0.82,
+        "normal_str": 0.85,
+        "disp_scale": 0.008,
+        "grime": 0.08,
+        "macro_var": 0.14,
+        "catwalk_tread_bump": 0.28,
+    },
+    "cantina_warm_oak": {
+        "ph": "wood_floor",
+        "fallback": "wood_floor",
+        "tile_studs": 6.5,
+        "tint": (0.76, 0.54, 0.34),
+        "rough_mul": 0.66,
+        "normal_str": 0.85,
+        "disp_scale": 0.012,
+        "grime": 0.04,
+        "macro_var": 0.14,
+        "coat_weight": 0.14,
+        "coat_roughness": 0.18,
+    },
+    "biolum_crystal_cyan": {
+        "ph": None,
+        "fallback": None,
+        "tile_studs": 2.0,
+        "tint": (0.08, 0.85, 1.0),
+        "rough_mul": 0.10,
+        "normal_str": 0.0,
+        "disp_scale": 0.0,
+        "grime": 0.0,
+        "macro_var": 0.0,
+        "crystal_kind": "cyan",
+    },
+    "biolum_crystal_amethyst": {
+        "ph": None,
+        "fallback": None,
+        "tile_studs": 2.0,
+        "tint": (0.62, 0.22, 1.0),
+        "rough_mul": 0.10,
+        "normal_str": 0.0,
+        "disp_scale": 0.0,
+        "grime": 0.0,
+        "macro_var": 0.0,
+        "crystal_kind": "amethyst",
+    },
+    "holo_cyan_display": {
+        "ph": None,
+        "fallback": None,
+        "tile_studs": 2.0,
+        "tint": (0.08, 0.86, 1.0),
+        "rough_mul": 0.18,
+        "normal_str": 0.0,
+        "disp_scale": 0.0,
+        "grime": 0.0,
+        "macro_var": 0.0,
+        "scifi_emissive": {"color": (0.08, 0.86, 1.0), "strength": 2.6, "scanlines": True},
+    },
+    "beacon_amber_strip": {
+        "ph": None,
+        "fallback": None,
+        "tile_studs": 2.0,
+        "tint": (1.0, 0.48, 0.06),
+        "rough_mul": 0.22,
+        "normal_str": 0.0,
+        "disp_scale": 0.0,
+        "grime": 0.0,
+        "macro_var": 0.0,
+        "scifi_emissive": {"color": (1.0, 0.48, 0.06), "strength": 3.6, "scanlines": False},
+    },
+    "reactor_core_cyan": {
+        "ph": None,
+        "fallback": None,
+        "tile_studs": 2.0,
+        "tint": (0.10, 0.88, 1.0),
+        "rough_mul": 0.14,
+        "normal_str": 0.0,
+        "disp_scale": 0.0,
+        "grime": 0.0,
+        "macro_var": 0.0,
+        "scifi_emissive": {"color": (0.10, 0.88, 1.0), "strength": 4.2, "scanlines": True, "core_falloff": True},
+    },
+    "tungsten_interior_strip": {
+        "ph": None,
+        "fallback": None,
+        "tile_studs": 2.0,
+        "tint": (1.0, 0.66, 0.28),
+        "rough_mul": 0.25,
+        "normal_str": 0.0,
+        "disp_scale": 0.0,
+        "grime": 0.0,
+        "macro_var": 0.0,
+        "scifi_emissive": {"color": (1.0, 0.66, 0.28), "strength": 3.0, "scanlines": False},
+    },
 }
 
 
@@ -682,6 +837,7 @@ def generate_graphic_textures(
     want_coastal = biome_key in ("coastal_pavilion", "all")
     want_twilight = biome_key in ("twilight_alley", "all")
     want_venetian = biome_key in ("venetian_piazza", "all")
+    want_exoplanet = biome_key in ("dark_exoplanet", "all")
     if want_coastal:
         expected["sign_azure_sail"] = os.path.join(out_dir, "sign_azure_sail.png")
     if want_twilight:
@@ -692,10 +848,18 @@ def generate_graphic_textures(
     if want_venetian:
         expected["sign_san_lorenzo"] = os.path.join(out_dir, "sign_san_lorenzo.png")
         expected["chalkboard_san_lorenzo"] = os.path.join(out_dir, "chalkboard_san_lorenzo.png")
+    if want_exoplanet:
+        expected["sign_erebus_outpost"] = os.path.join(out_dir, "sign_erebus_outpost.png")
+        expected["holo_planet_map"] = os.path.join(out_dir, "holo_planet_map.png")
+        expected["panel_telemetry"] = os.path.join(out_dir, "panel_telemetry.png")
+        expected["decal_airlock_warning"] = os.path.join(out_dir, "decal_airlock_warning.png")
 
     if (not force) and all(os.path.isfile(p) and os.path.getsize(p) > 0 for p in expected.values()):
         res = dict(expected)
-        if want_venetian:
+        if want_exoplanet:
+            res["sign_biome"] = res["sign_erebus_outpost"]
+            res["chalkboard_biome"] = res["panel_telemetry"]
+        elif want_venetian:
             res["sign_biome"] = res["sign_san_lorenzo"]
             res["chalkboard_biome"] = res["chalkboard_san_lorenzo"]
         elif want_coastal:
@@ -1465,7 +1629,210 @@ def generate_graphic_textures(
         cv_rgba.convert("RGB").save(cv_path)
         out["chalkboard_san_lorenzo"] = cv_path
 
-    if want_venetian:
+    # 8. Dark Exoplanet Colony Graphics (`sign_erebus_outpost`, `holo_planet_map`, `panel_telemetry`, `decal_airlock_warning`)
+    if want_exoplanet:
+        erng = random.Random(909)
+
+        # 8a. Illuminated Dark-Titanium Colony Header (`sign_erebus_outpost.png`, 1536x384)
+        er_path = os.path.join(out_dir, "sign_erebus_outpost.png")
+        ew, eh = 192, 48
+        ti_lo = Image.new("RGB", (ew, eh))
+        tip = ti_lo.load()
+        for y in range(eh):
+            ny = abs((y + 0.5) / eh - 0.5) * 2.0
+            for x in range(ew):
+                nx = abs((x + 0.5) / ew - 0.5) * 2.0
+                edge = max(0.0, max(nx, ny) - 0.74) / 0.26
+                vig = max(0.72, 1.0 - 0.22 * (edge ** 1.5))
+                k = vig * (1.0 + 0.04 * math.sin(nx * 2.5) + erng.uniform(-0.025, 0.025))
+                tip[x, y] = (
+                    max(0, min(255, int(round(24 * k)))),
+                    max(0, min(255, int(round(29 * k)))),
+                    max(0, min(255, int(round(38 * k)))),
+                )
+        er = ti_lo.filter(ImageFilter.GaussianBlur(radius=1.0)).resize((1536, 384), Image.BICUBIC)
+        ttile = Image.new("RGB", (128, 64))
+        ttp = ttile.load()
+        for ty in range(64):
+            sv = erng.randint(-3, 3)
+            for tx in range(128):
+                dv = sv + erng.randint(-2, 2)
+                ttp[tx, ty] = (max(0, 24 + dv), max(0, 29 + dv), max(0, 38 + dv))
+        tgrain = Image.new("RGB", (1536, 384))
+        for gy in range(0, 384, 64):
+            for gx in range(0, 1536, 128):
+                tgrain.paste(ttile, (gx, gy))
+        er = Image.blend(er, tgrain, 0.18)
+        de = ImageDraw.Draw(er)
+        # Beveled aerospace border + cyan top accent bar + amber lower hazard accent bar
+        de.rectangle([16, 16, 1520, 368], outline=(68, 82, 102), width=3)
+        de.line([(16, 16), (1520, 16)], fill=(56, 214, 240), width=4)
+        de.line([(16, 368), (1520, 368)], fill=(238, 146, 46), width=4)
+        de.rectangle([28, 28, 1508, 356], outline=(42, 52, 66), width=1)
+        # Milled hex corner bolts
+        for bx, by in ((46, 46), (1490, 46), (46, 338), (1490, 338)):
+            de.ellipse([bx - 8, by - 8, bx + 8, by + 8], fill=(46, 56, 70), outline=(92, 108, 130), width=2)
+            de.ellipse([bx - 3, by - 3, bx + 3, by + 3], fill=(16, 20, 26))
+        # Geometric hexagonal ringed-planet & rift sector emblem on the left
+        hcx, hcy = 186, 192
+        hex_pts = [(hcx + 76 * math.cos(math.radians(60 * k - 30)), hcy + 76 * math.sin(math.radians(60 * k - 30))) for k in range(6)]
+        de.polygon(hex_pts, fill=(14, 22, 32), outline=(56, 214, 240), width=4)
+        de.ellipse([hcx - 34, hcy - 34, hcx + 34, hcy + 34], fill=(22, 42, 58), outline=(140, 234, 248), width=3)
+        # Tilted planetary ring across emblem
+        rpts = [(hcx + 62 * math.cos(th), hcy + 18 * math.sin(th) - 18 * math.cos(th) * 0.45) for th in [i * 0.2 for i in range(33)]]
+        de.line(rpts, fill=(242, 156, 52), width=4)
+        # Glowing rift slash inside planet
+        de.line([(hcx - 18, hcy + 14), (hcx - 2, hcy - 2), (hcx + 16, hcy - 12)], fill=(252, 132, 38), width=4)
+        # Vertical divider & telemetry accent bars (with clean generous margin around centered header text!)
+        de.line([(292, 72), (292, 312)], fill=(58, 186, 212), width=3)
+        for bi, bw in enumerate((34, 52, 42, 26)):
+            de.rectangle([1408, 134 + bi * 26, 1408 + bw, 146 + bi * 26], fill=(56, 214, 240) if bi != 2 else (242, 156, 52))
+
+        t_exo = sign_title or "EREBUS-9  //  OBSIDIAN RIFT COLONY"
+        s_exo = sign_subtitle or "SECTOR 04  •  GEOTHERMAL RESEARCH & BIO-DOME"
+        f_ex_big = _load_font(46, bold=True)
+        f_ex_sub = _load_font(31, bold=False)
+        de.text((846, 148), t_exo, fill=(8, 12, 18), font=f_ex_big, anchor="mm")
+        de.text((844, 145), t_exo, fill=(224, 246, 255), font=f_ex_big, anchor="mm")
+        de.text((845, 256), s_exo, fill=(8, 12, 18), font=f_ex_sub, anchor="mm")
+        de.text((844, 254), s_exo, fill=(244, 174, 74), font=f_ex_sub, anchor="mm")
+        er.save(er_path)
+        out["sign_erebus_outpost"] = er_path
+
+        # 8b. Bio-Dome Holographic Exoplanet Rift Command Map (`holo_planet_map.png`, 1024x1024)
+        hm_path = os.path.join(out_dir, "holo_planet_map.png")
+        hm = Image.new("RGB", (1024, 1024), (6, 15, 25))
+        dhm = ImageDraw.Draw(hm)
+        # Fine Cartesian tactical grid
+        for g in range(64, 1024, 64):
+            dhm.line([(g, 0), (g, 1024)], fill=(12, 34, 52), width=1)
+            dhm.line([(0, g), (1024, g)], fill=(12, 34, 52), width=1)
+        # Concentric orbital telemetry rings & degree tick marks
+        mcx, mcy = 512, 512
+        for rad, col, w in ((440, (28, 138, 168), 3), (330, (22, 108, 136), 2), (210, (38, 178, 208), 2), (100, (56, 214, 240), 2)):
+            dhm.ellipse([mcx - rad, mcy - rad, mcx + rad, mcy + rad], outline=col, width=w)
+        for deg in range(0, 360, 10):
+            ang = math.radians(deg)
+            r0 = 426 if deg % 30 == 0 else 434
+            dhm.line([(mcx + r0 * math.cos(ang), mcy + r0 * math.sin(ang)), (mcx + 448 * math.cos(ang), mcy + 448 * math.sin(ang))], fill=(62, 218, 242), width=2 if deg % 30 == 0 else 1)
+        # Glowing cyan topographic caldera elevation contours
+        for ring_i in range(5):
+            rr = 140 + ring_i * 62
+            cpts = []
+            for k in range(49):
+                th = 2.0 * math.pi * (k / 48.0)
+                wob = 22.0 * math.sin(th * 3.0 + ring_i * 0.9) + 12.0 * math.cos(th * 5.0 - ring_i)
+                cpts.append((mcx + (rr + wob) * math.cos(th), mcy + (rr + wob) * math.sin(th)))
+            dhm.line(cpts, fill=(24, 152 + ring_i * 14, 186 + ring_i * 10), width=2)
+        # Glowing molten amber Obsidian Magma Rift slicing diagonally across the caldera!
+        rift_pts = [(118, 760), (240, 680), (368, 610), (508, 520), (642, 430), (776, 354), (906, 260)]
+        dhm.line(rift_pts, fill=(142, 44, 14), width=26)
+        dhm.line(rift_pts, fill=(238, 114, 26), width=12)
+        dhm.line(rift_pts, fill=(255, 204, 88), width=4)
+        # Colony Sector POI target callouts
+        f_hm = _load_font(22, bold=True)
+        for sx, sy, lbl, col in (
+            (320, 370, "01 BIO-DOME", (82, 236, 255)),
+            (250, 560, "02 CANTINA", (248, 186, 86)),
+            (540, 330, "03 ROVER BAY", (82, 236, 255)),
+            (695, 595, "04 CRYSTAL GROTTO", (196, 124, 255)),
+            (512, 520, "MAGMA BRIDGE", (255, 166, 62)),
+        ):
+            dhm.ellipse([sx - 12, sy - 12, sx + 12, sy + 12], outline=col, width=3)
+            dhm.ellipse([sx - 4, sy - 4, sx + 4, sy + 4], fill=col)
+            dhm.line([(sx + 12, sy - 8), (sx + 32, sy - 24)], fill=col, width=2)
+            dhm.text((sx + 36, sy - 26), lbl, fill=col, font=f_hm, anchor="lm")
+        dhm.text((512, 46), "EREBUS-9  //  OBSIDIAN RIFT TOPOGRAPHIC TELEMETRY", fill=(116, 236, 255), font=_load_font(26, bold=True), anchor="mm")
+        dhm.text((512, 978), "THERMAL OUTPUT: 4.2 GW   •   PRESSURE: 101.3 kPa   •   ORBITAL LINK: ACTIVE", fill=(242, 174, 72), font=_load_font(20, bold=False), anchor="mm")
+        hm.save(hm_path)
+        out["holo_planet_map"] = hm_path
+
+        # 8c. Sci-Fi Telemetry Console Readout (`panel_telemetry.png`, 1024x640)
+        pt_path = os.path.join(out_dir, "panel_telemetry.png")
+        pt = Image.new("RGB", (1024, 640), (10, 16, 25))
+        dpt = ImageDraw.Draw(pt)
+        dpt.rectangle([12, 12, 1012, 628], outline=(48, 178, 206), width=3)
+        dpt.rectangle([16, 16, 1008, 66], fill=(16, 34, 48))
+        dpt.text((36, 41), "EREBUS-9 COLONY TELEMETRY  //  SECTOR 04", fill=(164, 240, 255), font=_load_font(26, bold=True), anchor="lm")
+        dpt.text((986, 41), "NOMINAL", fill=(86, 238, 174), font=_load_font(24, bold=True), anchor="rm")
+        # 4 Quadrant console panels
+        for px0, py0, px1, py1, title, accent in (
+            (28, 84, 502, 342, "SEISMIC RIFT ACTIVITY", (246, 152, 52)),
+            (522, 84, 996, 342, "BIO-DOME ATMOSPHERE", (68, 224, 246)),
+            (28, 358, 502, 612, "GEOTHERMAL REACTOR CORE", (68, 224, 246)),
+            (522, 358, 996, 612, "AIRLOCK & SECTOR STATUS", (246, 176, 72)),
+        ):
+            dpt.rectangle([px0, py0, px1, py1], fill=(13, 22, 34), outline=(34, 64, 86), width=2)
+            dpt.line([(px0, py0), (px1, py0)], fill=accent, width=3)
+            dpt.text((px0 + 16, py0 + 22), title, fill=accent, font=_load_font(20, bold=True), anchor="lm")
+        # Q1: Seismic rift jagged amber waveform
+        for gy in range(138, 326, 36):
+            dpt.line([(44, gy), (486, gy)], fill=(22, 38, 52), width=1)
+        wpts = []
+        for i in range(44):
+            wx = 44 + i * 10
+            amp = 54.0 if 16 <= i <= 26 else 18.0
+            wy = 228 + int(math.sin(i * 1.4) * amp * erng.uniform(0.55, 1.0))
+            wpts.append((wx, wy))
+        dpt.line(wpts, fill=(248, 144, 42), width=4)
+        dpt.text((484, 320), "RIFT THERMAL: 1,140 K  |  4.2 GW", fill=(246, 192, 114), font=_load_font(18, bold=False), anchor="rm")
+        # Q2: Atmosphere horizontal bar gauges
+        f_sm = _load_font(19, bold=False)
+        for idx, (lbl, val_txt, pct, col) in enumerate((
+            ("O2 MIX", "21.4%", 0.84, (68, 224, 246)),
+            ("PRESSURE", "101.3 kPa", 0.92, (82, 238, 178)),
+            ("TEMP", "21.5 C", 0.72, (246, 178, 76)),
+            ("HUMIDITY", "48.0%", 0.56, (108, 198, 248)),
+        )):
+            by = 144 + idx * 46
+            dpt.text((542, by), lbl, fill=(198, 222, 236), font=f_sm, anchor="lm")
+            dpt.rectangle([660, by - 10, 886, by + 10], fill=(20, 34, 48), outline=(42, 74, 96), width=1)
+            dpt.rectangle([662, by - 8, 662 + int(222 * pct), by + 8], fill=col)
+            dpt.text((982, by), val_txt, fill=col, font=f_sm, anchor="rm")
+        # Q3: Geothermal core circular gauge
+        rcx, rcy = 152, 496
+        dpt.ellipse([rcx - 76, rcy - 76, rcx + 76, rcy + 76], outline=(28, 68, 88), width=12)
+        dpt.arc([rcx - 76, rcy - 76, rcx + 76, rcy + 76], start=-90, end=240, fill=(64, 228, 248), width=12)
+        dpt.text((rcx, rcy - 6), "94%", fill=(214, 248, 255), font=_load_font(36, bold=True), anchor="mm")
+        dpt.text((rcx, rcy + 24), "CORE", fill=(102, 212, 232), font=_load_font(16, bold=True), anchor="mm")
+        for idx, line_t in enumerate(("COOLANT: 292 K", "CONTAINMENT: LOCKED", "TURBINE A: 1,840 RPM", "TURBINE B: 1,836 RPM")):
+            dpt.text((254, 434 + idx * 38), line_t, fill=(184, 224, 238), font=_load_font(18, bold=False), anchor="lm")
+        # Q4: Sector status badges
+        for idx, (s_lbl, s_st, scol) in enumerate((
+            ("AIRLOCK 04", "OPEN / SEALED", (82, 238, 178)),
+            ("SKY-TUNNEL", "PRESSURIZED", (68, 224, 246)),
+            ("ROVER BAY", "EXO-6X6 DOCKED", (246, 178, 76)),
+            ("MAGMA BRIDGE", "BEACONS ACTIVE", (246, 146, 54)),
+        )):
+            sy = 424 + idx * 44
+            dpt.ellipse([542, sy - 7, 556, sy + 7], fill=scol)
+            dpt.text((572, sy), s_lbl, fill=(210, 228, 238), font=_load_font(19, bold=True), anchor="lm")
+            dpt.text((980, sy), s_st, fill=scol, font=_load_font(18, bold=False), anchor="rm")
+        pt.save(pt_path)
+        out["panel_telemetry"] = pt_path
+
+        # 8d. Industrial Bulkhead Airlock Warning Stencil (`decal_airlock_warning.png`, 1024x256)
+        aw_path = os.path.join(out_dir, "decal_airlock_warning.png")
+        aw_im = Image.new("RGB", (1024, 256), (26, 29, 35))
+        daw = ImageDraw.Draw(aw_im)
+        # Diagonal amber/black industrial hazard chevron bands along top & bottom margins
+        for band_y0, band_y1 in ((0, 38), (218, 256)):
+            daw.rectangle([0, band_y0, 1024, band_y1], fill=(228, 148, 32))
+            for sx in range(-64, 1088, 64):
+                daw.polygon([(sx, band_y1), (sx + 32, band_y1), (sx + 60, band_y0), (sx + 28, band_y0)], fill=(20, 22, 26))
+        daw.line([(0, 40), (1024, 40)], fill=(78, 86, 98), width=3)
+        daw.line([(0, 216), (1024, 216)], fill=(78, 86, 98), width=3)
+        for bx, by in ((36, 72), (988, 72), (36, 184), (988, 184)):
+            daw.ellipse([bx - 8, by - 8, bx + 8, by + 8], fill=(48, 54, 64), outline=(92, 100, 114), width=2)
+        daw.text((512, 104), "SECTOR 04  //  PRESSURIZED AIRLOCK", fill=(244, 178, 64), font=_load_font(44, bold=True), anchor="mm")
+        daw.text((512, 166), "ACCESS OPEN  •  MAINTAIN SEAL PROTOCOL", fill=(214, 232, 242), font=_load_font(28, bold=False), anchor="mm")
+        aw_im.save(aw_path)
+        out["decal_airlock_warning"] = aw_path
+
+    if want_exoplanet:
+        out["sign_biome"] = out["sign_erebus_outpost"]
+        out["chalkboard_biome"] = out["panel_telemetry"]
+    elif want_venetian:
         out["sign_biome"] = out["sign_san_lorenzo"]
         out["chalkboard_biome"] = out["chalkboard_san_lorenzo"]
     elif want_coastal:
@@ -1534,6 +1901,24 @@ def build_v4_material(
             strength=float(cfg.get("venetian_window_strength", 1.45)),
             style_mode=style_mode,
         )
+    if cfg.get("magma_fissure"):
+        return build_magma_fissure_material(mat_name=mat_name, style_mode=style_mode)
+    if cfg.get("crystal_kind"):
+        return build_biolum_crystal_material(
+            kind=str(cfg["crystal_kind"]),
+            mat_name=mat_name,
+            style_mode=style_mode,
+        )
+    if cfg.get("scifi_emissive"):
+        se = cfg["scifi_emissive"]
+        return build_scifi_emissive_material(
+            mat_name=mat_name,
+            color=tuple(se["color"]),
+            strength=float(se.get("strength", 3.0)),
+            scanlines=bool(se.get("scanlines", False)),
+            core_falloff=bool(se.get("core_falloff", False)),
+            style_mode=style_mode,
+        )
 
     tile_studs = max(0.5, float(cfg.get("tile_studs", 7.0)))
     tint = tuple(float(c) for c in (cfg.get("tint") or (1.0, 1.0, 1.0))[:3])
@@ -1551,6 +1936,7 @@ def build_v4_material(
     coat_w = float(cfg.get("coat_weight", 0.0))
     coat_r = float(cfg.get("coat_roughness", 0.18))
     canvas_weave_bump = float(cfg.get("canvas_weave_bump", 0.0))
+    catwalk_tread_bump = float(cfg.get("catwalk_tread_bump", 0.0))
     sand_ripple_bump = float(cfg.get("sand_ripple_bump", 0.0))
     sand_sparkle = float(cfg.get("sand_sparkle", 0.0))
     micro_bump = float(cfg.get("micro_bump", 0.0))
@@ -1566,6 +1952,7 @@ def build_v4_material(
         rough_mul = max(0.55, rough_mul * 1.12)
         disp_scale = 0.0
         canvas_weave_bump *= 0.35
+        catwalk_tread_bump *= 0.45
         sand_ripple_bump *= 0.40
         sand_sparkle *= 0.25
         micro_bump *= 0.25
@@ -2143,6 +2530,38 @@ def build_v4_material(
             nt.links.new(normal_chain, b_sand.inputs["Normal"])
         normal_chain = b_sand.outputs["Normal"]
 
+    if catwalk_tread_bump > 0.001:
+        mp_cw = nt.nodes.new("ShaderNodeMapping")
+        mp_cw.inputs["Rotation"].default_value = (0.0, 0.0, math.radians(45.0))
+        nt.links.new(geo.outputs["Position"], mp_cw.inputs["Vector"])
+
+        cwx = nt.nodes.new("ShaderNodeTexWave")
+        cwx.wave_type = "BANDS"
+        cwx.bands_direction = "X"
+        cwx.wave_profile = "SIN"
+        cwx.inputs["Scale"].default_value = 4.2
+        nt.links.new(mp_cw.outputs["Vector"], cwx.inputs["Vector"])
+
+        cwy = nt.nodes.new("ShaderNodeTexWave")
+        cwy.wave_type = "BANDS"
+        cwy.bands_direction = "Y"
+        cwy.wave_profile = "SIN"
+        cwy.inputs["Scale"].default_value = 4.2
+        nt.links.new(mp_cw.outputs["Vector"], cwy.inputs["Vector"])
+
+        cw_mul = nt.nodes.new("ShaderNodeMath")
+        cw_mul.operation = "MULTIPLY"
+        nt.links.new(cwx.outputs["Fac"], cw_mul.inputs[0])
+        nt.links.new(cwy.outputs["Fac"], cw_mul.inputs[1])
+
+        b_cw = nt.nodes.new("ShaderNodeBump")
+        b_cw.inputs["Strength"].default_value = catwalk_tread_bump
+        b_cw.inputs["Distance"].default_value = 0.014
+        nt.links.new(cw_mul.outputs["Value"], b_cw.inputs["Height"])
+        if normal_chain is not None:
+            nt.links.new(normal_chain, b_cw.inputs["Normal"])
+        normal_chain = b_cw.outputs["Normal"]
+
     if micro_bump > 0.001:
         n_mb = nt.nodes.new("ShaderNodeTexNoise")
         n_mb.inputs["Scale"].default_value = 16.0
@@ -2279,10 +2698,11 @@ def build_botanical_leaf_material(
     mat_name: str = "v4_botanical_leaves",
     style_mode: str = "cinema_blender",
     leaf_tint: tuple[float, float, float] | None = None,
+    emissive_strength: float = 0.0,
 ):
     """Build backlit translucent alpha-cutout foliage shader with per-instance & world-space hue/value
-    variation, optional `leaf_tint` recoloring (e.g. Japanese maple crimson or coastal palm green),
-    subtle leaf cuticle specular sheen, vein micro-bump, and sunlit Translucent BSDF glow."""
+    variation, optional `leaf_tint` recoloring (Japanese maple, palm, olive, Venetian blossoms, alien
+    bioluminescent flora), optional vein-modulated `emissive_strength`, and sunlit Translucent BSDF glow."""
     import bpy
 
     if mat_name in bpy.data.materials:
@@ -2390,6 +2810,24 @@ def build_botanical_leaf_material(
     b_vein.inputs["Distance"].default_value = 0.005
     nt.links.new(tex.outputs["Color"], b_vein.inputs["Height"])
     nt.links.new(b_vein.outputs["Normal"], bsdf.inputs["Normal"])
+
+    # Optional bioluminescent vein glow for alien exoplanet flora (zero impact when emissive_strength == 0.0!)
+    if float(emissive_strength) > 0.001 and "Emission Color" in bsdf.inputs and "Emission Strength" in bsdf.inputs:
+        bw_em = nt.nodes.new("ShaderNodeRGBToBW")
+        nt.links.new(tex.outputs["Color"], bw_em.inputs["Color"])
+        mr_vein = nt.nodes.new("ShaderNodeMapRange")
+        mr_vein.clamp = True
+        mr_vein.inputs["From Min"].default_value = 0.14
+        mr_vein.inputs["From Max"].default_value = 0.48
+        mr_vein.inputs["To Min"].default_value = 0.38
+        mr_vein.inputs["To Max"].default_value = 1.25
+        nt.links.new(bw_em.outputs["Val"], mr_vein.inputs["Value"])
+        mul_em = nt.nodes.new("ShaderNodeMath")
+        mul_em.operation = "MULTIPLY"
+        mul_em.inputs[1].default_value = float(emissive_strength)
+        nt.links.new(mr_vein.outputs["Result"], mul_em.inputs[0])
+        nt.links.new(hsv.outputs["Color"], bsdf.inputs["Emission Color"])
+        nt.links.new(mul_em.outputs["Value"], bsdf.inputs["Emission Strength"])
 
     # Warm chlorophyll / blossom backlit Translucent BSDF glow so sunlight filters softly through foliage!
     hsv_tl = nt.nodes.new("ShaderNodeHueSaturation")
@@ -3139,6 +3577,363 @@ def build_venetian_window_warm_material(
         mul_s.inputs[1].default_value = float(strength)
         nt.links.new(mr_int.outputs["Result"], mul_s.inputs[0])
         nt.links.new(mul_s.outputs["Value"], bsdf.inputs["Emission Strength"])
+    return mat
+
+
+def build_magma_fissure_material(
+    mat_name: str = "v4_magma_fissure",
+    style_mode: str = "cinema_blender",
+):
+    """Build cooled cracked dark volcanic basalt crust (~75% surface) laced with jagged, multi-octave
+    noise-warped molten magma fissures (deep crimson -> vivid fiery orange -> molten gold under AgX)."""
+    import bpy
+
+    if mat_name in bpy.data.materials:
+        return bpy.data.materials[mat_name]
+    mat = bpy.data.materials.new(mat_name)
+    mat.use_nodes = True
+    nt = mat.node_tree
+    bsdf = next(n for n in nt.nodes if n.type == "BSDF_PRINCIPLED")
+
+    geo = nt.nodes.new("ShaderNodeNewGeometry")
+
+    # Strong multi-octave Noise domain displacement so Voronoi edges warp into jagged organic lava cracks!
+    n_warp1 = nt.nodes.new("ShaderNodeTexNoise")
+    n_warp1.inputs["Scale"].default_value = 0.22
+    n_warp1.inputs["Detail"].default_value = 8.0
+    n_warp1.inputs["Roughness"].default_value = 0.68
+    nt.links.new(geo.outputs["Position"], n_warp1.inputs["Vector"])
+
+    v_sub1 = nt.nodes.new("ShaderNodeVectorMath")
+    v_sub1.operation = "SUBTRACT"
+    v_sub1.inputs[1].default_value = (0.5, 0.5, 0.5)
+    nt.links.new(n_warp1.outputs["Color"], v_sub1.inputs[0])
+
+    v_sc1 = nt.nodes.new("ShaderNodeVectorMath")
+    v_sc1.operation = "SCALE"
+    v_sc1.inputs["Scale"].default_value = 4.6
+    nt.links.new(v_sub1.outputs["Vector"], v_sc1.inputs[0])
+
+    n_warp2 = nt.nodes.new("ShaderNodeTexNoise")
+    n_warp2.inputs["Scale"].default_value = 1.05
+    n_warp2.inputs["Detail"].default_value = 8.0
+    n_warp2.inputs["Roughness"].default_value = 0.65
+    nt.links.new(geo.outputs["Position"], n_warp2.inputs["Vector"])
+
+    v_sub2 = nt.nodes.new("ShaderNodeVectorMath")
+    v_sub2.operation = "SUBTRACT"
+    v_sub2.inputs[1].default_value = (0.5, 0.5, 0.5)
+    nt.links.new(n_warp2.outputs["Color"], v_sub2.inputs[0])
+
+    v_sc2 = nt.nodes.new("ShaderNodeVectorMath")
+    v_sc2.operation = "SCALE"
+    v_sc2.inputs["Scale"].default_value = 1.15
+    nt.links.new(v_sub2.outputs["Vector"], v_sc2.inputs[0])
+
+    v_add1 = nt.nodes.new("ShaderNodeVectorMath")
+    v_add1.operation = "ADD"
+    nt.links.new(geo.outputs["Position"], v_add1.inputs[0])
+    nt.links.new(v_sc1.outputs["Vector"], v_add1.inputs[1])
+
+    v_warped = nt.nodes.new("ShaderNodeVectorMath")
+    v_warped.operation = "ADD"
+    nt.links.new(v_add1.outputs["Vector"], v_warped.inputs[0])
+    nt.links.new(v_sc2.outputs["Vector"], v_warped.inputs[1])
+
+    # Macro jagged molten magma rivers + thin branching cooling fractures
+    v_mac = nt.nodes.new("ShaderNodeTexVoronoi")
+    v_mac.feature = "DISTANCE_TO_EDGE"
+    v_mac.inputs["Scale"].default_value = 0.16
+    nt.links.new(v_warped.outputs["Vector"], v_mac.inputs["Vector"])
+
+    v_fin = nt.nodes.new("ShaderNodeTexVoronoi")
+    v_fin.feature = "DISTANCE_TO_EDGE"
+    v_fin.inputs["Scale"].default_value = 0.42
+    nt.links.new(v_warped.outputs["Vector"], v_fin.inputs["Vector"])
+
+    # Convert distances to narrow fissure heat masks so ~75% stays dark cooled basalt crust!
+    mr_main = nt.nodes.new("ShaderNodeMapRange")
+    mr_main.clamp = True
+    mr_main.inputs["From Min"].default_value = 0.005
+    mr_main.inputs["From Max"].default_value = 0.072
+    mr_main.inputs["To Min"].default_value = 1.0
+    mr_main.inputs["To Max"].default_value = 0.0
+    nt.links.new(v_mac.outputs["Distance"], mr_main.inputs["Value"])
+
+    mr_sub = nt.nodes.new("ShaderNodeMapRange")
+    mr_sub.clamp = True
+    mr_sub.inputs["From Min"].default_value = 0.004
+    mr_sub.inputs["From Max"].default_value = 0.036
+    mr_sub.inputs["To Min"].default_value = 0.65
+    mr_sub.inputs["To Max"].default_value = 0.0
+    nt.links.new(v_fin.outputs["Distance"], mr_sub.inputs["Value"])
+
+    heat_max = nt.nodes.new("ShaderNodeMath")
+    heat_max.operation = "MAXIMUM"
+    heat_max.use_clamp = True
+    nt.links.new(mr_main.outputs["Result"], heat_max.inputs[0])
+    nt.links.new(mr_sub.outputs["Result"], heat_max.inputs[1])
+
+    # Cooled dark rocky volcanic basalt crust albedo
+    n_rock = nt.nodes.new("ShaderNodeTexNoise")
+    n_rock.inputs["Scale"].default_value = 2.2
+    n_rock.inputs["Detail"].default_value = 8.0
+    n_rock.inputs["Roughness"].default_value = 0.68
+    nt.links.new(geo.outputs["Position"], n_rock.inputs["Vector"])
+
+    ramp_crust = nt.nodes.new("ShaderNodeValToRGB")
+    ramp_crust.color_ramp.elements[0].position = 0.25
+    ramp_crust.color_ramp.elements[0].color = (0.028, 0.028, 0.034, 1.0)
+    ramp_crust.color_ramp.elements[1].position = 0.78
+    ramp_crust.color_ramp.elements[1].color = (0.085, 0.082, 0.095, 1.0)
+    nt.links.new(n_rock.outputs["Fac"], ramp_crust.inputs["Fac"])
+    nt.links.new(ramp_crust.outputs["Color"], bsdf.inputs["Base Color"])
+
+    # Roughness: 0.80 rough cooled volcanic crust, 0.26 glossy molten magma inside veins
+    mr_r = nt.nodes.new("ShaderNodeMapRange")
+    mr_r.clamp = True
+    mr_r.inputs["From Min"].default_value = 0.0
+    mr_r.inputs["From Max"].default_value = 1.0
+    mr_r.inputs["To Min"].default_value = 0.80
+    mr_r.inputs["To Max"].default_value = 0.26
+    nt.links.new(heat_max.outputs["Value"], mr_r.inputs["Value"])
+    nt.links.new(mr_r.outputs["Result"], bsdf.inputs["Roughness"])
+
+    # Saturated AgX-calibrated volcanic magma gradient (zero pastel-pink blowout!)
+    ramp_em = nt.nodes.new("ShaderNodeValToRGB")
+    ramp_em.color_ramp.interpolation = "EASE"
+    ramp_em.color_ramp.elements[0].position = 0.0
+    ramp_em.color_ramp.elements[0].color = (0.0, 0.0, 0.0, 1.0)
+    ramp_em.color_ramp.elements[1].position = 1.0
+    ramp_em.color_ramp.elements[1].color = (1.0, 0.50, 0.03, 1.0)  # molten gold core
+    e1 = ramp_em.color_ramp.elements.new(0.22)
+    e1.color = (0.42, 0.015, 0.002, 1.0)  # deep cooling ember crimson
+    e2 = ramp_em.color_ramp.elements.new(0.62)
+    e2.color = (1.0, 0.22, 0.012, 1.0)  # vivid molten orange
+    nt.links.new(heat_max.outputs["Value"], ramp_em.inputs["Fac"])
+
+    # Calibrated AgX emission strength (4.8 peak inside molten core -> 0.0 across cooled crust)
+    mul_es = nt.nodes.new("ShaderNodeMath")
+    mul_es.operation = "MULTIPLY"
+    mul_es.inputs[1].default_value = 4.8 if style_mode != "stylized_aaa" else 4.2
+    nt.links.new(heat_max.outputs["Value"], mul_es.inputs[0])
+
+    if "Emission Color" in bsdf.inputs:
+        nt.links.new(ramp_em.outputs["Color"], bsdf.inputs["Emission Color"])
+    if "Emission Strength" in bsdf.inputs:
+        nt.links.new(mul_es.outputs["Value"], bsdf.inputs["Emission Strength"])
+
+    # Raised cooled basalt crust over recessed jagged molten fissures + craggy lava-rock bump
+    inv_h = nt.nodes.new("ShaderNodeMath")
+    inv_h.operation = "SUBTRACT"
+    inv_h.use_clamp = True
+    inv_h.inputs[0].default_value = 1.0
+    nt.links.new(heat_max.outputs["Value"], inv_h.inputs[1])
+
+    b_cr = nt.nodes.new("ShaderNodeBump")
+    b_cr.inputs["Strength"].default_value = 0.72
+    b_cr.inputs["Distance"].default_value = 0.20
+    nt.links.new(inv_h.outputs["Value"], b_cr.inputs["Height"])
+
+    b_rk = nt.nodes.new("ShaderNodeBump")
+    b_rk.inputs["Strength"].default_value = 0.42
+    b_rk.inputs["Distance"].default_value = 0.05
+    nt.links.new(n_rock.outputs["Fac"], b_rk.inputs["Height"])
+    nt.links.new(b_cr.outputs["Normal"], b_rk.inputs["Normal"])
+    nt.links.new(b_rk.outputs["Normal"], bsdf.inputs["Normal"])
+    return mat
+
+
+def build_biolum_crystal_material(
+    kind: str = "cyan",
+    mat_name: str | None = None,
+    style_mode: str = "cinema_blender",
+):
+    """Build glossy dark translucent alien crystal shader (`kind='cyan'|'amethyst'`) with crisp
+    faceted mirror edges (`Roughness=0.08`, `Coat Weight=0.80`) and Fresnel + base-to-tip modulated
+    inner core glow (`Strength ~1.1-1.5` under AgX, zero pastel-white blowout!)."""
+    import bpy
+
+    k = str(kind or "cyan").strip().lower()
+    mname = mat_name or f"v4_biolum_crystal_{k}"
+    if mname in bpy.data.materials:
+        return bpy.data.materials[mname]
+    mat = bpy.data.materials.new(mname)
+    mat.use_nodes = True
+    nt = mat.node_tree
+    bsdf = next(n for n in nt.nodes if n.type == "BSDF_PRINCIPLED")
+
+    if k == "amethyst":
+        base_col = (0.24, 0.035, 0.48, 1.0)
+        edge_col = (0.08, 0.01, 0.20, 1.0)
+        em_col = (0.48, 0.08, 1.0, 1.0)
+        peak_str = 1.25
+    else:
+        base_col = (0.02, 0.34, 0.46, 1.0)
+        edge_col = (0.006, 0.11, 0.20, 1.0)
+        em_col = (0.03, 0.76, 1.0, 1.0)
+        peak_str = 1.38
+
+    geo = nt.nodes.new("ShaderNodeNewGeometry")
+    tc = nt.nodes.new("ShaderNodeTexCoord")
+    sep_g = nt.nodes.new("ShaderNodeSeparateXYZ")
+    nt.links.new(tc.outputs["Generated"], sep_g.inputs["Vector"])
+
+    lw = nt.nodes.new("ShaderNodeLayerWeight")
+    lw.inputs["Blend"].default_value = 0.42
+
+    # Dark glassy faceted prism exterior, slightly deeper at grazing Fresnel edges
+    mix_base = nt.nodes.new("ShaderNodeMix")
+    mix_base.data_type = "RGBA"
+    nt.links.new(lw.outputs["Facing"], mix_base.inputs["Factor"])
+    mix_base.inputs[6].default_value = base_col
+    mix_base.inputs[7].default_value = edge_col
+
+    nt.links.new(mix_base.outputs[2], bsdf.inputs["Base Color"])
+    bsdf.inputs["Roughness"].default_value = 0.08 if style_mode != "stylized_aaa" else 0.14
+    if "IOR" in bsdf.inputs:
+        bsdf.inputs["IOR"].default_value = 1.62
+    if "Specular IOR Level" in bsdf.inputs:
+        bsdf.inputs["Specular IOR Level"].default_value = 0.65
+    if "Coat Weight" in bsdf.inputs:
+        bsdf.inputs["Coat Weight"].default_value = 0.80
+    if "Coat Roughness" in bsdf.inputs:
+        bsdf.inputs["Coat Roughness"].default_value = 0.03
+    if "Transmission Weight" in bsdf.inputs and style_mode != "stylized_aaa":
+        bsdf.inputs["Transmission Weight"].default_value = 0.28
+
+    # Inverted Facing mask (1 at facing crystal core -> 0.12 at grazing prism edges so facets stay dark & reflective!)
+    inv_f = nt.nodes.new("ShaderNodeMapRange")
+    inv_f.clamp = True
+    inv_f.inputs["From Min"].default_value = 0.0
+    inv_f.inputs["From Max"].default_value = 0.85
+    inv_f.inputs["To Min"].default_value = 1.0
+    inv_f.inputs["To Max"].default_value = 0.12
+    nt.links.new(lw.outputs["Facing"], inv_f.inputs["Value"])
+
+    # Base-to-tip vertical crystal heart gradient (brighter saturated mineral core near base/middle -> darker glossy tips!)
+    mr_z = nt.nodes.new("ShaderNodeMapRange")
+    mr_z.clamp = True
+    mr_z.inputs["From Min"].default_value = 0.12
+    mr_z.inputs["From Max"].default_value = 0.92
+    mr_z.inputs["To Min"].default_value = 1.0
+    mr_z.inputs["To Max"].default_value = 0.32
+    nt.links.new(sep_g.outputs["Z"], mr_z.inputs["Value"])
+
+    # Internal crystalline vein striations
+    n_st = nt.nodes.new("ShaderNodeTexNoise")
+    n_st.inputs["Scale"].default_value = 2.8
+    n_st.inputs["Detail"].default_value = 5.0
+    n_st.inputs["Roughness"].default_value = 0.58
+    nt.links.new(geo.outputs["Position"], n_st.inputs["Vector"])
+
+    mr_st = nt.nodes.new("ShaderNodeMapRange")
+    mr_st.clamp = True
+    mr_st.inputs["From Min"].default_value = 0.22
+    mr_st.inputs["From Max"].default_value = 0.78
+    mr_st.inputs["To Min"].default_value = 0.55
+    mr_st.inputs["To Max"].default_value = 1.10
+    nt.links.new(n_st.outputs["Fac"], mr_st.inputs["Value"])
+
+    mul_fz = nt.nodes.new("ShaderNodeMath")
+    mul_fz.operation = "MULTIPLY"
+    nt.links.new(inv_f.outputs["Result"], mul_fz.inputs[0])
+    nt.links.new(mr_z.outputs["Result"], mul_fz.inputs[1])
+
+    mul_fzs = nt.nodes.new("ShaderNodeMath")
+    mul_fzs.operation = "MULTIPLY"
+    nt.links.new(mul_fz.outputs["Value"], mul_fzs.inputs[0])
+    nt.links.new(mr_st.outputs["Result"], mul_fzs.inputs[1])
+
+    mul_es = nt.nodes.new("ShaderNodeMath")
+    mul_es.operation = "MULTIPLY"
+    mul_es.inputs[1].default_value = peak_str
+    nt.links.new(mul_fzs.outputs["Value"], mul_es.inputs[0])
+
+    if "Emission Color" in bsdf.inputs:
+        bsdf.inputs["Emission Color"].default_value = em_col
+    if "Emission Strength" in bsdf.inputs:
+        nt.links.new(mul_es.outputs["Value"], bsdf.inputs["Emission Strength"])
+
+    b_cr = nt.nodes.new("ShaderNodeBump")
+    b_cr.inputs["Strength"].default_value = 0.10
+    b_cr.inputs["Distance"].default_value = 0.012
+    nt.links.new(n_st.outputs["Fac"], b_cr.inputs["Height"])
+    nt.links.new(b_cr.outputs["Normal"], bsdf.inputs["Normal"])
+    return mat
+
+
+def build_scifi_emissive_material(
+    mat_name: str = "v4_scifi_emissive",
+    color=(0.08, 0.86, 1.0),
+    strength: float = 3.0,
+    scanlines: bool = False,
+    core_falloff: bool = False,
+    style_mode: str = "cinema_blender",
+):
+    """Build calibrated AgX-safe sci-fi emissive shader (holograms, amber hazard beacons, reactor core,
+    warm 2700K interior ceiling light troughs)."""
+    import bpy
+
+    if mat_name in bpy.data.materials:
+        return bpy.data.materials[mat_name]
+    mat = bpy.data.materials.new(mat_name)
+    mat.use_nodes = True
+    nt = mat.node_tree
+    bsdf = next(n for n in nt.nodes if n.type == "BSDF_PRINCIPLED")
+
+    col_rgba = (*tuple(float(c) for c in color[:3]), 1.0)
+    bsdf.inputs["Base Color"].default_value = col_rgba
+    bsdf.inputs["Roughness"].default_value = 0.20
+
+    mod_sock = None
+    if scanlines:
+        geo = nt.nodes.new("ShaderNodeNewGeometry")
+        w_sc = nt.nodes.new("ShaderNodeTexWave")
+        w_sc.wave_type = "BANDS"
+        w_sc.bands_direction = "Z"
+        w_sc.wave_profile = "SIN"
+        w_sc.inputs["Scale"].default_value = 18.0
+        nt.links.new(geo.outputs["Position"], w_sc.inputs["Vector"])
+        mr_sc = nt.nodes.new("ShaderNodeMapRange")
+        mr_sc.clamp = True
+        mr_sc.inputs["From Min"].default_value = 0.0
+        mr_sc.inputs["From Max"].default_value = 1.0
+        mr_sc.inputs["To Min"].default_value = 0.72
+        mr_sc.inputs["To Max"].default_value = 1.05
+        nt.links.new(w_sc.outputs["Fac"], mr_sc.inputs["Value"])
+        mod_sock = mr_sc.outputs["Result"]
+
+    if core_falloff:
+        lw = nt.nodes.new("ShaderNodeLayerWeight")
+        lw.inputs["Blend"].default_value = 0.40
+        mr_cf = nt.nodes.new("ShaderNodeMapRange")
+        mr_cf.clamp = True
+        mr_cf.inputs["From Min"].default_value = 0.0
+        mr_cf.inputs["From Max"].default_value = 1.0
+        mr_cf.inputs["To Min"].default_value = 1.05
+        mr_cf.inputs["To Max"].default_value = 0.48
+        nt.links.new(lw.outputs["Facing"], mr_cf.inputs["Value"])
+        if mod_sock is not None:
+            mul_m = nt.nodes.new("ShaderNodeMath")
+            mul_m.operation = "MULTIPLY"
+            nt.links.new(mod_sock, mul_m.inputs[0])
+            nt.links.new(mr_cf.outputs["Result"], mul_m.inputs[1])
+            mod_sock = mul_m.outputs["Value"]
+        else:
+            mod_sock = mr_cf.outputs["Result"]
+
+    if "Emission Color" in bsdf.inputs:
+        bsdf.inputs["Emission Color"].default_value = col_rgba
+    if "Emission Strength" in bsdf.inputs:
+        if mod_sock is not None:
+            mul_es = nt.nodes.new("ShaderNodeMath")
+            mul_es.operation = "MULTIPLY"
+            mul_es.inputs[1].default_value = float(strength)
+            nt.links.new(mod_sock, mul_es.inputs[0])
+            nt.links.new(mul_es.outputs["Value"], bsdf.inputs["Emission Strength"])
+        else:
+            bsdf.inputs["Emission Strength"].default_value = float(strength)
     return mat
 
 

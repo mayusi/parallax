@@ -34,6 +34,10 @@ import env_materials  # noqa: E402
 import foliage_gn  # noqa: E402
 import placement_audit  # noqa: E402
 import polyhaven_catalog as PH  # noqa: E402
+try:
+    import terrain_sculpt  # noqa: E402
+except Exception:
+    terrain_sculpt = None
 
 
 STUD_PER_METER = 1.0 / 0.28  # 3.57142857 studs per real meter
@@ -122,6 +126,14 @@ def _setup_hdri_and_atmosphere(scene, cfg: dict[str, Any], style_mode: str, ligh
             "exposure": 0.05,
             "volumetric_density": 0.00105,
             "haze_color": (1.0, 0.85, 0.65),
+        },
+        "exoplanet_dark": {
+            "hdri": "rogland_clear_night",
+            "hdri_rot_deg": 18.0,
+            "hdri_strength": 0.68,
+            "exposure": 0.28,
+            "volumetric_density": 0.00075,
+            "haze_color": (0.28, 0.44, 0.70),
         },
     }.get(mood, {})
 
@@ -299,8 +311,11 @@ class _AssetLibrary:
 
         added_names = [o.name for o in added]
         # Unparent all imported glTF meshes keeping exact world transform BEFORE applying transforms & joining!
+        # Make multi-user mesh data-blocks single-user first so multi-variant Poly Haven glTFs never abort transform_apply!
         bpy.ops.object.select_all(action="DESELECT")
         for o in meshes:
+            if o.data is not None and o.data.users > 1:
+                o.data = o.data.copy()
             o.select_set(True)
         bpy.context.view_layer.objects.active = meshes[0]
         bpy.ops.object.parent_clear(type="CLEAR_KEEP_TRANSFORM")
@@ -1897,6 +1912,18 @@ def build_and_render_scene(spec: dict[str, Any]) -> dict[str, Any]:
         ("terracotta_roof", "v4_terracotta_roof_tile", "terracotta_roof_tile"),
         ("lantern_glass", "v4_venetian_lantern_glass", "venetian_lantern_glass"),
         ("venetian_window_warm", "v4_venetian_window_warm", "venetian_window_warm"),
+        ("obsidian_basalt_terrain", "v4_obsidian_basalt_terrain", "obsidian_basalt_terrain"),
+        ("magma_fissure_glow", "v4_magma_fissure", "magma_fissure_glow"),
+        ("titanium_hull_dark", "v4_titanium_hull_dark", "titanium_hull_dark"),
+        ("titanium_trim_light", "v4_titanium_trim_light", "titanium_trim_light"),
+        ("grated_steel_catwalk", "v4_grated_steel_catwalk", "grated_steel_catwalk"),
+        ("cantina_warm_oak", "v4_cantina_warm_oak", "cantina_warm_oak"),
+        ("biolum_crystal_cyan", "v4_biolum_crystal_cyan", "biolum_crystal_cyan"),
+        ("biolum_crystal_amethyst", "v4_biolum_crystal_amethyst", "biolum_crystal_amethyst"),
+        ("holo_cyan_display", "v4_holo_cyan_display", "holo_cyan_display"),
+        ("beacon_amber_strip", "v4_beacon_amber_strip", "beacon_amber_strip"),
+        ("reactor_core_cyan", "v4_reactor_core_cyan", "reactor_core_cyan"),
+        ("tungsten_interior_strip", "v4_tungsten_interior_strip", "tungsten_interior_strip"),
     ):
         if m_role in v4_roles:
             built = env_materials.build_v4_material(m_name, m_role, style_mode=style_mode)
@@ -1961,21 +1988,54 @@ def build_and_render_scene(spec: dict[str, Any]) -> dict[str, Any]:
             "v4_chalkboard_kurogane", gfx_paths["chalkboard_kurogane"], roughness=0.76
         )
         mats["chalkboard_kurogane"] = gfx_mats["chalkboard_kurogane"]
+    if gfx_paths.get("sign_erebus_outpost") and os.path.isfile(gfx_paths["sign_erebus_outpost"]):
+        gfx_mats["sign_erebus_outpost"] = env_materials.build_image_material(
+            "v4_sign_erebus_outpost", gfx_paths["sign_erebus_outpost"], roughness=0.26, emit_strength=1.45
+        )
+        mats["sign_erebus_outpost"] = gfx_mats["sign_erebus_outpost"]
+    if gfx_paths.get("holo_planet_map") and os.path.isfile(gfx_paths["holo_planet_map"]):
+        gfx_mats["holo_planet_map"] = env_materials.build_image_material(
+            "v4_holo_planet_map", gfx_paths["holo_planet_map"], roughness=0.14, emit_strength=1.85
+        )
+        mats["holo_planet_map"] = gfx_mats["holo_planet_map"]
+    if gfx_paths.get("panel_telemetry") and os.path.isfile(gfx_paths["panel_telemetry"]):
+        gfx_mats["panel_telemetry"] = env_materials.build_image_material(
+            "v4_panel_telemetry", gfx_paths["panel_telemetry"], roughness=0.22, emit_strength=1.25
+        )
+        mats["panel_telemetry"] = gfx_mats["panel_telemetry"]
+    if gfx_paths.get("decal_airlock_warning") and os.path.isfile(gfx_paths["decal_airlock_warning"]):
+        gfx_mats["decal_airlock_warning"] = env_materials.build_image_material(
+            "v4_decal_airlock_warning", gfx_paths["decal_airlock_warning"], roughness=0.45, emit_strength=0.28
+        )
+        mats["decal_airlock_warning"] = gfx_mats["decal_airlock_warning"]
     mats["chalk_mat"] = gfx_mats["chalk_mat"]
 
     # 1. Multi-Biome Sculpted Ground & Horizon Framing!
+    col_terrain = None
+    terrain_objs: list[Any] = []
+    terrain_sample_fn = None
     if ground_mode == "coastal_waterfront":
         _build_coastal_waterfront_ground(mats, col_street, col_arch, spec)
     elif ground_mode == "twilight_alley":
         _build_twilight_alley_ground(mats, col_street, col_arch, spec)
     elif ground_mode == "venetian_canal":
         _build_venetian_canal_ground(mats, col_street, col_arch, spec)
+    elif ground_mode == "dark_exoplanet" and terrain_sculpt is not None:
+        col_terrain = bpy.data.collections.new("Terrain")
+        scene.collection.children.link(col_terrain)
+        terrain_cfg = spec.get("terrain")
+        t_res = terrain_sculpt.build_planetary_terrain(name, terrain_cfg, mats, col_terrain)
+        terrain_objs = list(t_res.get("terrain_objs") or [])
+        terrain_sample_fn = t_res.get("sample_height")
+        terrain_sculpt.build_planetary_sky_backdrop(name, terrain_cfg, col_arch)
     else:
         _build_sculpted_street_and_alley(mats, col_street)
         _build_distant_skyline_ring(mats, col_arch)
 
-    # 2. Build All Molded Architectural Buildings from Spec (heritage_brick | coastal_pavilion | timber_shophouse)
+    # 2. Build All Molded Architectural Buildings from Spec
     buildings_meta = {}
+    rooms_meta: list[dict[str, Any]] = [dict(r) for r in (spec.get("rooms") or [])]
+    foundation_objs: list[Any] = []
     for b_cfg in spec.get("buildings") or []:
         bmats = dict(mats)
         if b_cfg.get("exterior_mat") in mats:
@@ -2061,6 +2121,46 @@ def build_and_render_scene(spec: dict[str, Any]) -> dict[str, Any]:
                             radius=0.75 if is_chand else 0.55,
                             collection=col_lights,
                         )
+        elif b_style == "exoplanet_biodome" and hasattr(arch_molded, "build_exoplanet_biodome"):
+            bmats.update(gfx_mats)
+            if "sign_erebus_outpost" in gfx_mats:
+                bmats["sign_mat"] = gfx_mats["sign_erebus_outpost"]
+            loc_b = tuple(b_cfg.get("location", (1.0, 19.0, 1.6)))
+            meta = arch_molded.build_exoplanet_biodome(
+                name=b_cfg["name"],
+                center=loc_b,
+                radius=float(b_cfg.get("radius", 15.0)),
+                base_z=float(b_cfg.get("base_z", loc_b[2])),
+                mats=bmats,
+                collection=col_arch,
+                spec=b_cfg,
+            )
+        elif b_style == "exoplanet_rover_bay" and hasattr(arch_molded, "build_exoplanet_rover_bay"):
+            bmats.update(gfx_mats)
+            loc_b = tuple(b_cfg.get("location", (0.0, -18.2, 0.8)))
+            meta = arch_molded.build_exoplanet_rover_bay(
+                name=b_cfg["name"],
+                center=loc_b,
+                width=float(b_cfg.get("width", 28.0)),
+                depth=float(b_cfg.get("depth", 23.0)),
+                base_z=float(b_cfg.get("base_z", loc_b[2])),
+                mats=bmats,
+                collection=col_arch,
+                spec=b_cfg,
+            )
+        elif b_style == "exoplanet_cantina" and hasattr(arch_molded, "build_exoplanet_cantina"):
+            bmats.update(gfx_mats)
+            loc_b = tuple(b_cfg.get("location", (-36.0, 19.0, 1.6)))
+            meta = arch_molded.build_exoplanet_cantina(
+                name=b_cfg["name"],
+                center=loc_b,
+                width=float(b_cfg.get("width", 24.0)),
+                depth=float(b_cfg.get("depth", 20.0)),
+                base_z=float(b_cfg.get("base_z", loc_b[2])),
+                mats=bmats,
+                collection=col_arch,
+                spec=b_cfg,
+            )
         else:
             meta = arch_molded.build_molded_building(
                 name=b_cfg["name"],
@@ -2073,6 +2173,41 @@ def build_and_render_scene(spec: dict[str, Any]) -> dict[str, Any]:
                 hero_detail=bool(b_cfg.get("hero_detail", False)),
             )
         buildings_meta[b_cfg["name"]] = meta
+        if isinstance(meta, dict):
+            if meta.get("rooms"):
+                rooms_meta.extend(meta["rooms"])
+            if meta.get("foundation_objs"):
+                foundation_objs.extend(meta["foundation_objs"])
+
+    # 2c. Optional Exoplanet Industrial Catwalk Bridges & Pressurized Glass Airlock Sky-Tunnels
+    for cb_cfg in spec.get("catwalk_bridges") or []:
+        if hasattr(arch_molded, "build_exoplanet_catwalk_bridge"):
+            cb_meta = arch_molded.build_exoplanet_catwalk_bridge(
+                name=cb_cfg["name"],
+                p0=tuple(cb_cfg["p0"]),
+                p1=tuple(cb_cfg["p1"]),
+                width=float(cb_cfg.get("width", 7.5)),
+                deck_z=float(cb_cfg.get("deck_z", 1.25)),
+                pier_bottom_z=float(cb_cfg.get("pier_bottom_z", -6.8)),
+                mats=mats,
+                collection=col_arch,
+            )
+            if isinstance(cb_meta, dict) and cb_meta.get("foundation_objs"):
+                foundation_objs.extend(cb_meta["foundation_objs"])
+    for tn_cfg in spec.get("airlock_tunnels") or []:
+        if hasattr(arch_molded, "build_exoplanet_airlock_tunnel"):
+            tn_meta = arch_molded.build_exoplanet_airlock_tunnel(
+                name=tn_cfg["name"],
+                p0=tuple(tn_cfg["p0"]),
+                p1=tuple(tn_cfg["p1"]),
+                width=float(tn_cfg.get("width", 7.4)),
+                height=float(tn_cfg.get("height", 8.2)),
+                floor_z=float(tn_cfg.get("floor_z", 2.05)),
+                mats=mats,
+                collection=col_arch,
+            )
+            if isinstance(tn_meta, dict) and tn_meta.get("foundation_objs"):
+                foundation_objs.extend(tn_meta["foundation_objs"])
 
     # 2b. Optional Venetian Architectural Landmarks (Curved Bridges, Fountains, Gondolas, Campaniles, Mooring Poles, Quay Lamps)
     for br_cfg in spec.get("bridges") or []:
@@ -2222,6 +2357,21 @@ def build_and_render_scene(spec: dict[str, Any]) -> dict[str, Any]:
                 add_planter=bool(t_cfg.get("add_planter", True)),
                 style_mode=style_mode,
             )
+        elif t_kind == "alien_luminescent" and hasattr(foliage_gn, "build_alien_luminescent_tree"):
+            loc_t = list(t_cfg["location"])
+            if (len(loc_t) < 3 or loc_t[2] is None or loc_t[2] == "auto") and terrain_sample_fn is not None:
+                tz = float(terrain_sample_fn(float(loc_t[0]), float(loc_t[1])))
+            else:
+                tz = float(loc_t[2])
+            foliage_gn.build_alien_luminescent_tree(
+                name=t_cfg["name"],
+                origin=(float(loc_t[0]), float(loc_t[1]), tz),
+                height=float(t_cfg.get("height", 12.0)),
+                collection=col_foliage,
+                rock_mat=mats.get("obsidian_basalt_terrain") or mats["curb"],
+                seed=int(t_cfg.get("seed", 71)),
+                style_mode=style_mode,
+            )
         else:
             t_kwargs: dict[str, Any] = {
                 "name": t_cfg["name"],
@@ -2258,6 +2408,26 @@ def build_and_render_scene(spec: dict[str, Any]) -> dict[str, Any]:
         if "bark_mat" in ivy_sig:
             iv_kwargs["bark_mat"] = bark_mat
         foliage_gn.scatter_wall_ivy(**iv_kwargs)
+
+    if spec.get("crystals") and hasattr(foliage_gn, "build_crystal_mineral_cluster"):
+        for cr in spec["crystals"]:
+            loc_c = list(cr["location"])
+            if (len(loc_c) < 3 or loc_c[2] is None or loc_c[2] == "auto") and terrain_sample_fn is not None:
+                cz_c = float(terrain_sample_fn(float(loc_c[0]), float(loc_c[1])))
+            else:
+                cz_c = float(loc_c[2])
+            c_kind = str(cr.get("kind") or "").strip().lower()
+            c_mat = mats.get(f"biolum_crystal_{c_kind}") if c_kind in ("cyan", "amethyst") else None
+            foliage_gn.build_crystal_mineral_cluster(
+                name=cr["name"],
+                origin=(float(loc_c[0]), float(loc_c[1]), cz_c),
+                scale=float(cr.get("scale", 1.25)),
+                collection=col_foliage,
+                crystal_mat=c_mat,
+                rock_mat=mats.get("obsidian_basalt_terrain") or mats["curb"],
+                seed=int(cr.get("seed", 83)),
+                style_mode=style_mode,
+            )
 
     if spec.get("balcony_flowers") and hasattr(foliage_gn, "build_balcony_flowers"):
         for bf in spec["balcony_flowers"]:
@@ -2339,6 +2509,8 @@ def build_and_render_scene(spec: dict[str, Any]) -> dict[str, Any]:
     # 6b. Automated Blender BVH Contact Grounding & Scene Contact Audit (`placement_audit.py`)!
     bvh_cache = placement_audit.BVHCache()
     scene_mesh_objs = list(col_arch.objects) + list(col_street.objects) + list(col_props.objects)
+    if col_terrain is not None:
+        scene_mesh_objs.extend(list(col_terrain.objects))
     support_prop_objs = [e["obj"] for e in prop_entries if e["mount"] not in ("wall", "ceiling", "inset", "water")]
     support_objs, wall_objs = placement_audit.classify_scene_objects(scene_mesh_objs, prop_objs=support_prop_objs)
 
@@ -2389,14 +2561,22 @@ def build_and_render_scene(spec: dict[str, Any]) -> dict[str, Any]:
             bvh_cache.invalidate(entry["obj"])
 
     contact_audit_path = os.path.join(out_dir, "contact_audit.json")
-    audit_report = placement_audit.audit_scene_contacts(
-        prop_records=prop_entries,
-        support_objs=support_objs,
-        wall_objs=wall_objs,
-        output_json=contact_audit_path,
-        bvh_cache=bvh_cache,
-        include_props_as_supports=False,
-    )
+    audit_sig = inspect.signature(placement_audit.audit_scene_contacts).parameters
+    audit_kwargs: dict[str, Any] = {
+        "prop_records": prop_entries,
+        "support_objs": support_objs,
+        "wall_objs": wall_objs,
+        "output_json": contact_audit_path,
+        "bvh_cache": bvh_cache,
+        "include_props_as_supports": False,
+    }
+    if "rooms_meta" in audit_sig and rooms_meta:
+        audit_kwargs["rooms_meta"] = rooms_meta
+    if "foundation_objs" in audit_sig and foundation_objs:
+        audit_kwargs["foundation_objs"] = foundation_objs
+    if "terrain_objs" in audit_sig and terrain_objs:
+        audit_kwargs["terrain_objs"] = terrain_objs
+    audit_report = placement_audit.audit_scene_contacts(**audit_kwargs)
     # Mirror contact_audit.json into renders_dir so visual_critic.py auto-discovers it in either folder!
     try:
         with open(os.path.join(renders_dir, "contact_audit.json"), "w", encoding="utf-8") as fh:

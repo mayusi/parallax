@@ -4027,3 +4027,967 @@ def build_balcony_flowers(
     collection.objects.link(ob_bl)
 
     return [ob_tr, ob_fol, ob_bl]
+
+
+
+# ------------------------------------------------------------------ Alien Exoplanet Materials (Erebus-9)
+def build_obsidian_rock_material(mat_name: str = "v4_obsidian_basalt_terrain", style_mode: str = "cinema_blender"):
+    """Sculpted dark volcanic obsidian/basalt collar rock material (prefers env_materials `obsidian_basalt_terrain`)."""
+    import bpy
+
+    for cand_name, cand_role in (
+        (mat_name, "obsidian_basalt_terrain"),
+        ("obsidian_basalt_terrain", "obsidian_basalt_terrain"),
+    ):
+        existing = _try_env_v4_material(cand_name, cand_role, style_mode=style_mode)
+        if existing is not None:
+            return existing
+
+    if mat_name in bpy.data.materials:
+        return bpy.data.materials[mat_name]
+    mat = bpy.data.materials.new(mat_name)
+    mat.use_nodes = True
+    nt = mat.node_tree
+    bsdf = next(n for n in nt.nodes if n.type == "BSDF_PRINCIPLED")
+    geo = nt.nodes.new("ShaderNodeNewGeometry")
+
+    n_mac = nt.nodes.new("ShaderNodeTexNoise")
+    n_mac.inputs["Scale"].default_value = 2.4
+    n_mac.inputs["Detail"].default_value = 7.0
+    n_mac.inputs["Roughness"].default_value = 0.68
+    nt.links.new(geo.outputs["Position"], n_mac.inputs["Vector"])
+
+    vor = nt.nodes.new("ShaderNodeTexVoronoi")
+    vor.inputs["Scale"].default_value = 6.5
+    nt.links.new(geo.outputs["Position"], vor.inputs["Vector"])
+
+    mix_h = nt.nodes.new("ShaderNodeMix")
+    mix_h.data_type = "FLOAT"
+    mix_h.inputs["Factor"].default_value = 0.32
+    nt.links.new(n_mac.outputs["Fac"], mix_h.inputs["A"])
+    nt.links.new(vor.outputs["Distance"], mix_h.inputs["B"])
+
+    ramp = nt.nodes.new("ShaderNodeValToRGB")
+    ramp.color_ramp.elements[0].position = 0.22
+    ramp.color_ramp.elements[0].color = (0.048, 0.052, 0.068, 1.0)
+    ramp.color_ramp.elements[1].position = 0.80
+    ramp.color_ramp.elements[1].color = (0.145, 0.158, 0.195, 1.0)
+    nt.links.new(mix_h.outputs["Result"], ramp.inputs["Fac"])
+
+    ao = nt.nodes.new("ShaderNodeAmbientOcclusion")
+    ao.samples = 8
+    ao.inputs["Distance"].default_value = 1.4
+    nt.links.new(ramp.outputs["Color"], ao.inputs["Color"])
+    mix_ao = nt.nodes.new("ShaderNodeMix")
+    mix_ao.data_type = "RGBA"
+    mix_ao.blend_type = "MULTIPLY"
+    mix_ao.inputs["Factor"].default_value = 0.50
+    nt.links.new(ramp.outputs["Color"], mix_ao.inputs[6])
+    nt.links.new(ao.outputs["AO"], mix_ao.inputs[7])
+    nt.links.new(mix_ao.outputs[2], bsdf.inputs["Base Color"])
+
+    # Volcanic mineral sheen so sculpted facets catch twilight & cyan rim highlights cleanly
+    bsdf.inputs["Roughness"].default_value = 0.52 if style_mode != "stylized_aaa" else 0.64
+    if "Specular IOR Level" in bsdf.inputs:
+        bsdf.inputs["Specular IOR Level"].default_value = 0.58
+
+    bump = nt.nodes.new("ShaderNodeBump")
+    bump.inputs["Strength"].default_value = 0.42 if style_mode != "stylized_aaa" else 0.18
+    bump.inputs["Distance"].default_value = 0.05
+    nt.links.new(mix_h.outputs["Result"], bump.inputs["Height"])
+    nt.links.new(bump.outputs["Normal"], bsdf.inputs["Normal"])
+    return mat
+
+
+def build_alien_bark_material(mat_name: str = "v4_alien_obsidian_bark", style_mode: str = "cinema_blender"):
+    """Dark obsidian-indigo twisted alien tree bark with cool specular sheen and subtle bioluminescent cyan sap veins."""
+    import bpy
+
+    if mat_name in bpy.data.materials:
+        return bpy.data.materials[mat_name]
+    maps = arch_pbr.resolve_scan_maps("Bark012") or arch_pbr.resolve_scan_maps("Bark014")
+    mat = bpy.data.materials.new(mat_name)
+    mat.use_nodes = True
+    nt = mat.node_tree
+    bsdf = next(n for n in nt.nodes if n.type == "BSDF_PRINCIPLED")
+    tc = nt.nodes.new("ShaderNodeTexCoord")
+    geo = nt.nodes.new("ShaderNodeNewGeometry")
+    mp = nt.nodes.new("ShaderNodeMapping")
+    mp.inputs["Scale"].default_value = (1.5, 1.5, 1.5)
+    nt.links.new(tc.outputs["UV"], mp.inputs["Vector"])
+
+    def _load(p, non_color):
+        im = bpy.data.images.load(p, check_existing=True)
+        try:
+            im.colorspace_settings.name = "Non-Color" if non_color else "sRGB"
+        except Exception:
+            pass
+        return im
+
+    if maps.get("color"):
+        t = nt.nodes.new("ShaderNodeTexImage")
+        t.image = _load(maps["color"], False)
+        nt.links.new(mp.outputs["Vector"], t.inputs["Vector"])
+        col_out = t.outputs["Color"]
+    else:
+        rgb = nt.nodes.new("ShaderNodeRGB")
+        rgb.outputs[0].default_value = (0.14, 0.16, 0.22, 1.0)
+        col_out = rgb.outputs[0]
+
+    # Deep volcanic obsidian-slate-indigo bark tint (reads cleanly under twilight rim light, never pitch-black!)
+    mix_t = nt.nodes.new("ShaderNodeMix")
+    mix_t.data_type = "RGBA"
+    mix_t.blend_type = "MULTIPLY"
+    mix_t.inputs["Factor"].default_value = 1.0
+    mix_t.inputs[7].default_value = (0.24, 0.28, 0.38, 1.0)
+    nt.links.new(col_out, mix_t.inputs[6])
+    col_out = mix_t.outputs[2]
+
+    ao = nt.nodes.new("ShaderNodeAmbientOcclusion")
+    ao.samples = 8
+    ao.inputs["Distance"].default_value = 1.6
+    nt.links.new(col_out, ao.inputs["Color"])
+    mix_ao = nt.nodes.new("ShaderNodeMix")
+    mix_ao.data_type = "RGBA"
+    mix_ao.blend_type = "MULTIPLY"
+    mix_ao.inputs["Factor"].default_value = 0.44
+    nt.links.new(col_out, mix_ao.inputs[6])
+    nt.links.new(ao.outputs["AO"], mix_ao.inputs[7])
+    nt.links.new(mix_ao.outputs[2], bsdf.inputs["Base Color"])
+
+    bsdf.inputs["Roughness"].default_value = 0.48 if style_mode != "stylized_aaa" else 0.62
+    if "Specular IOR Level" in bsdf.inputs:
+        bsdf.inputs["Specular IOR Level"].default_value = 0.56
+    if "Coat Weight" in bsdf.inputs and style_mode != "stylized_aaa":
+        bsdf.inputs["Coat Weight"].default_value = 0.14
+
+    # Delicate longitudinal organic bioluminescent sap veins following branch UV flow!
+    mp_v = nt.nodes.new("ShaderNodeMapping")
+    mp_v.inputs["Scale"].default_value = (2.2, 0.35, 1.0)
+    nt.links.new(tc.outputs["UV"], mp_v.inputs["Vector"])
+
+    n_vein = nt.nodes.new("ShaderNodeTexWave")
+    n_vein.wave_type = "BANDS"
+    n_vein.bands_direction = "X"
+    n_vein.inputs["Scale"].default_value = 1.6
+    n_vein.inputs["Distortion"].default_value = 7.5
+    n_vein.inputs["Detail"].default_value = 4.0
+    nt.links.new(mp_v.outputs["Vector"], n_vein.inputs["Vector"])
+
+    mr_vein = nt.nodes.new("ShaderNodeMapRange")
+    mr_vein.clamp = True
+    mr_vein.inputs["From Min"].default_value = 0.92
+    mr_vein.inputs["From Max"].default_value = 0.995
+    mr_vein.inputs["To Min"].default_value = 0.0
+    mr_vein.inputs["To Max"].default_value = 0.34
+    nt.links.new(n_vein.outputs["Fac"], mr_vein.inputs["Value"])
+
+    if "Emission Color" in bsdf.inputs and "Emission Strength" in bsdf.inputs:
+        bsdf.inputs["Emission Color"].default_value = (0.04, 0.72, 0.95, 1.0)
+        nt.links.new(mr_vein.outputs["Result"], bsdf.inputs["Emission Strength"])
+
+    if maps.get("normal"):
+        tn = nt.nodes.new("ShaderNodeTexImage")
+        tn.image = _load(maps["normal"], True)
+        nt.links.new(mp.outputs["Vector"], tn.inputs["Vector"])
+        nm = nt.nodes.new("ShaderNodeNormalMap")
+        nm.inputs["Strength"].default_value = 1.35 if style_mode != "stylized_aaa" else 0.55
+        nt.links.new(tn.outputs["Color"], nm.inputs["Color"])
+        nt.links.new(nm.outputs["Normal"], bsdf.inputs["Normal"])
+    return mat
+
+
+def build_alien_leaf_material(
+    leaf_image_path: str | None = None,
+    mat_name: str = "v4_alien_biolum_leaves",
+    style_mode: str = "cinema_blender",
+    leaf_tint: tuple[float, float, float] = (0.08, 0.78, 0.88),
+    emissive_strength: float = 1.35,
+):
+    """Translucent glowing cyan/teal bioluminescent alien foliage shader (delegates to env_materials when supported)."""
+    import bpy
+    import inspect
+
+    if mat_name in bpy.data.materials:
+        return bpy.data.materials[mat_name]
+
+    img_path = leaf_image_path
+    if not img_path:
+        for im in bpy.data.images:
+            fp = bpy.path.abspath(im.filepath) if im.filepath else ""
+            if "leaf_sprig" in im.name.lower() or "leaf_sprig" in fp.lower():
+                if fp and os.path.isfile(fp):
+                    img_path = fp
+                    break
+
+    if img_path and os.path.isfile(img_path):
+        try:
+            import env_materials  # type: ignore
+
+            builder = getattr(env_materials, "build_botanical_leaf_material", None)
+            if callable(builder):
+                params = inspect.signature(builder).parameters
+                if "leaf_tint" in params and "emissive_strength" in params:
+                    return builder(
+                        img_path,
+                        mat_name=mat_name,
+                        style_mode=style_mode,
+                        leaf_tint=leaf_tint,
+                        emissive_strength=emissive_strength,
+                    )
+        except Exception:
+            pass
+
+    mat = bpy.data.materials.new(mat_name)
+    mat.use_nodes = True
+    nt = mat.node_tree
+    nt.nodes.clear()
+    out = nt.nodes.new("ShaderNodeOutputMaterial")
+    geo = nt.nodes.new("ShaderNodeNewGeometry")
+
+    n_var = nt.nodes.new("ShaderNodeTexNoise")
+    n_var.inputs["Scale"].default_value = 0.55
+    n_var.inputs["Detail"].default_value = 3.0
+    nt.links.new(geo.outputs["Position"], n_var.inputs["Vector"])
+
+    ramp = nt.nodes.new("ShaderNodeValToRGB")
+    ramp.color_ramp.elements[0].position = 0.24
+    ramp.color_ramp.elements[0].color = (0.012, 0.14, 0.24, 1.0)      # deep midnight-teal shadow leaves
+    el_m = ramp.color_ramp.elements.new(0.58)
+    el_m.color = (leaf_tint[0] * 0.75, leaf_tint[1] * 0.72, leaf_tint[2] * 0.78, 1.0)
+    ramp.color_ramp.elements[2].position = 0.88
+    ramp.color_ramp.elements[2].color = (0.12, 0.84, 0.94, 1.0)       # glowing electric-aqua tips
+    nt.links.new(n_var.outputs["Fac"], ramp.inputs["Fac"])
+    col_out = ramp.outputs["Color"]
+
+    tex = None
+    em_fac_socket = None
+    if img_path and os.path.isfile(img_path):
+        tex = nt.nodes.new("ShaderNodeTexImage")
+        tex.image = bpy.data.images.load(img_path, check_existing=True)
+        bw = nt.nodes.new("ShaderNodeRGBToBW")
+        nt.links.new(tex.outputs["Color"], bw.inputs["Color"])
+        mr_v = nt.nodes.new("ShaderNodeMapRange")
+        mr_v.clamp = True
+        mr_v.inputs["From Min"].default_value = 0.14
+        mr_v.inputs["From Max"].default_value = 0.56
+        mr_v.inputs["To Min"].default_value = 0.18 * emissive_strength
+        mr_v.inputs["To Max"].default_value = 0.78 * emissive_strength
+        nt.links.new(bw.outputs["Val"], mr_v.inputs["Value"])
+        em_fac_socket = mr_v.outputs["Result"]
+
+    bsdf = nt.nodes.new("ShaderNodeBsdfPrincipled")
+    bsdf.inputs["Roughness"].default_value = 0.34
+    if "Coat Weight" in bsdf.inputs:
+        bsdf.inputs["Coat Weight"].default_value = 0.20
+    nt.links.new(col_out, bsdf.inputs["Base Color"])
+    if "Emission Color" in bsdf.inputs and "Emission Strength" in bsdf.inputs:
+        nt.links.new(col_out, bsdf.inputs["Emission Color"])
+        if em_fac_socket is not None:
+            nt.links.new(em_fac_socket, bsdf.inputs["Emission Strength"])
+        else:
+            bsdf.inputs["Emission Strength"].default_value = emissive_strength
+
+    transl = nt.nodes.new("ShaderNodeBsdfTranslucent")
+    nt.links.new(col_out, transl.inputs["Color"])
+    mix_tl = nt.nodes.new("ShaderNodeMixShader")
+    mix_tl.inputs["Fac"].default_value = 0.36
+    nt.links.new(bsdf.outputs["BSDF"], mix_tl.inputs[1])
+    nt.links.new(transl.outputs["BSDF"], mix_tl.inputs[2])
+
+    if tex is not None:
+        transp = nt.nodes.new("ShaderNodeBsdfTransparent")
+        mix_a = nt.nodes.new("ShaderNodeMixShader")
+        nt.links.new(tex.outputs["Alpha"], mix_a.inputs["Fac"])
+        nt.links.new(transp.outputs["BSDF"], mix_a.inputs[1])
+        nt.links.new(mix_tl.outputs["Shader"], mix_a.inputs[2])
+        nt.links.new(mix_a.outputs["Shader"], out.inputs["Surface"])
+    else:
+        nt.links.new(mix_tl.outputs["Shader"], out.inputs["Surface"])
+    return mat
+
+
+def build_alien_spore_pod_material(mat_name: str = "v4_alien_spore_pods", style_mode: str = "cinema_blender"):
+    """Delicate hanging translucent amber/cyan bioluminescent alien spore-pod shader (saturated glow, never clipped white)."""
+    import bpy
+
+    if mat_name in bpy.data.materials:
+        return bpy.data.materials[mat_name]
+    mat = bpy.data.materials.new(mat_name)
+    mat.use_nodes = True
+    nt = mat.node_tree
+    bsdf = next(n for n in nt.nodes if n.type == "BSDF_PRINCIPLED")
+    geo = nt.nodes.new("ShaderNodeNewGeometry")
+    lw = nt.nodes.new("ShaderNodeLayerWeight")
+    lw.inputs["Blend"].default_value = 0.38
+
+    n_col = nt.nodes.new("ShaderNodeTexNoise")
+    n_col.inputs["Scale"].default_value = 0.62
+    nt.links.new(geo.outputs["Position"], n_col.inputs["Vector"])
+
+    # Alternate deeply saturated warm amber-gold pods and electric-cyan pods organically across the canopy!
+    ramp = nt.nodes.new("ShaderNodeValToRGB")
+    ramp.color_ramp.elements[0].position = 0.36
+    ramp.color_ramp.elements[0].color = (1.0, 0.38, 0.03, 1.0)    # rich molten amber-gold spore pod
+    ramp.color_ramp.elements[1].position = 0.64
+    ramp.color_ramp.elements[1].color = (0.03, 0.72, 1.0, 1.0)    # rich electric-cyan spore pod
+    nt.links.new(n_col.outputs["Fac"], ramp.inputs["Fac"])
+
+    nt.links.new(ramp.outputs["Color"], bsdf.inputs["Base Color"])
+    bsdf.inputs["Roughness"].default_value = 0.18
+    if "Coat Weight" in bsdf.inputs:
+        bsdf.inputs["Coat Weight"].default_value = 0.55
+
+    # Calibrated jewel-like core glow (vivid amber/cyan under AgX, zero white blowout!)
+    mr_em = nt.nodes.new("ShaderNodeMapRange")
+    mr_em.clamp = True
+    mr_em.inputs["From Min"].default_value = 0.0
+    mr_em.inputs["From Max"].default_value = 1.0
+    mr_em.inputs["To Min"].default_value = 2.0 if style_mode != "stylized_aaa" else 1.7
+    mr_em.inputs["To Max"].default_value = 0.75
+    nt.links.new(lw.outputs["Facing"], mr_em.inputs["Value"])
+
+    if "Emission Color" in bsdf.inputs and "Emission Strength" in bsdf.inputs:
+        nt.links.new(ramp.outputs["Color"], bsdf.inputs["Emission Color"])
+        nt.links.new(mr_em.outputs["Result"], bsdf.inputs["Emission Strength"])
+    return mat
+
+
+def build_biolum_crystal_material(
+    kind: str = "cyan",
+    mat_name: str | None = None,
+    style_mode: str = "cinema_blender",
+):
+    """Translucent glowing faceted alien mineral crystal shader (prefers env_materials `build_biolum_crystal_material`)."""
+    import bpy
+
+    k = "amethyst" if str(kind).lower() in ("amethyst", "purple", "violet") else "cyan"
+    mname = mat_name or (f"v4_biolum_crystal_{k}")
+    if mname in bpy.data.materials:
+        return bpy.data.materials[mname]
+
+    role = f"biolum_crystal_{k}"
+    existing = _try_env_v4_material(mname, role, style_mode=style_mode)
+    if existing is not None:
+        return existing
+
+    try:
+        import env_materials  # type: ignore
+
+        builder = getattr(env_materials, "build_biolum_crystal_material", None)
+        if callable(builder):
+            return builder(kind=k, mat_name=mname, style_mode=style_mode)
+    except Exception:
+        pass
+
+    mat = bpy.data.materials.new(mname)
+    mat.use_nodes = True
+    nt = mat.node_tree
+    bsdf = next(n for n in nt.nodes if n.type == "BSDF_PRINCIPLED")
+    tc = nt.nodes.new("ShaderNodeTexCoord")
+    sep_uv = nt.nodes.new("ShaderNodeSeparateXYZ")
+    nt.links.new(tc.outputs["UV"], sep_uv.inputs["Vector"])
+    lw = nt.nodes.new("ShaderNodeLayerWeight")
+    lw.inputs["Blend"].default_value = 0.35
+
+    base_col = (0.08, 0.85, 1.0, 1.0) if k == "cyan" else (0.62, 0.22, 1.0, 1.0)
+    deep_col = (0.02, 0.24, 0.38, 1.0) if k == "cyan" else (0.20, 0.05, 0.38, 1.0)
+
+    # Rich mineral gradient: deeper smoky crystalline base -> glowing luminous tip
+    ramp = nt.nodes.new("ShaderNodeValToRGB")
+    ramp.color_ramp.elements[0].position = 0.05
+    ramp.color_ramp.elements[0].color = deep_col
+    ramp.color_ramp.elements[1].position = 0.78
+    ramp.color_ramp.elements[1].color = base_col
+    nt.links.new(sep_uv.outputs["Y"], ramp.inputs["Fac"])
+
+    nt.links.new(ramp.outputs["Color"], bsdf.inputs["Base Color"])
+    bsdf.inputs["Roughness"].default_value = 0.10
+    if "IOR" in bsdf.inputs:
+        bsdf.inputs["IOR"].default_value = 1.58
+    if "Coat Weight" in bsdf.inputs:
+        bsdf.inputs["Coat Weight"].default_value = 0.65
+        if "Coat Roughness" in bsdf.inputs:
+            bsdf.inputs["Coat Roughness"].default_value = 0.04
+    if "Transmission Weight" in bsdf.inputs:
+        bsdf.inputs["Transmission Weight"].default_value = 0.28
+
+    # Subtle luminous base-to-tip glow (deep jewel interior + subtle glowing tip, never cartoonish outlined edges!)
+    mr_em = nt.nodes.new("ShaderNodeMapRange")
+    mr_em.clamp = True
+    mr_em.inputs["From Min"].default_value = 0.08
+    mr_em.inputs["From Max"].default_value = 0.95
+    mr_em.inputs["To Min"].default_value = 0.35
+    mr_em.inputs["To Max"].default_value = 1.85 if k == "cyan" else 1.75
+    nt.links.new(sep_uv.outputs["Y"], mr_em.inputs["Value"])
+
+    if "Emission Color" in bsdf.inputs and "Emission Strength" in bsdf.inputs:
+        nt.links.new(ramp.outputs["Color"], bsdf.inputs["Emission Color"])
+        nt.links.new(mr_em.outputs["Result"], bsdf.inputs["Emission Strength"])
+    return mat
+
+
+# ------------------------------------------------------------------ Shared Volcanic Basal Rock Collar Helper
+def _build_volcanic_rock_collar(
+    name: str,
+    origin: tuple[float, float, float],
+    radius: float,
+    top_h: float,
+    depth_below: float,
+    rock_mat,
+    collection,
+    rng: random.Random,
+):
+    """Build a sculpted dark volcanic basalt collar mound extending cleanly `depth_below` studs beneath `origin.z`
+    so trees and crystal spires NEVER float on uneven sloped exoplanet terrain."""
+    import bmesh
+    import bpy
+    from mathutils import Euler, Matrix
+
+    bm = bmesh.new()
+    uv = bm.loops.layers.uv.verify()
+
+    # Central stepped angular volcanic mound extending deep into terrain (-depth_below .. +top_h)
+    z_bot = -abs(depth_below)
+    n_seg = 12
+    # 3 vertical rings: buried deep skirt -> mid shoulder -> top crown
+    ring_specs = [
+        (z_bot, radius * 1.18, 0.14),
+        (z_bot * 0.15, radius * 1.02, 0.18),
+        (top_h * 0.65, radius * 0.72, 0.16),
+        (top_h, radius * 0.34, 0.10),
+    ]
+    ph = rng.uniform(0.0, 6.28)
+    rings = []
+    for rz, rr, jag in ring_specs:
+        ring = []
+        for s in range(n_seg):
+            a = 2.0 * math.pi * (s / n_seg)
+            r_loc = rr * (1.0 + jag * math.sin(3.0 * a + ph) + (jag * 0.55) * math.cos(5.0 * a - ph * 1.4))
+            z_jit = rng.uniform(-0.06, 0.08) * top_h if rz > z_bot + 0.05 else 0.0
+            ring.append(bm.verts.new((math.cos(a) * r_loc, math.sin(a) * r_loc, rz + z_jit)))
+        rings.append(ring)
+
+    for r0, r1 in zip(rings[:-1], rings[1:]):
+        for s in range(n_seg):
+            sn = (s + 1) % n_seg
+            try:
+                f = bm.faces.new((r0[s], r0[sn], r1[sn], r1[s]))
+                f.smooth = False
+            except ValueError:
+                pass
+    # Cap top & bottom
+    v_top = bm.verts.new((0.0, 0.0, top_h * 1.06))
+    v_bot = bm.verts.new((0.0, 0.0, z_bot))
+    for s in range(n_seg):
+        sn = (s + 1) % n_seg
+        try:
+            f_t = bm.faces.new((rings[-1][s], rings[-1][sn], v_top))
+            f_t.smooth = False
+            f_b = bm.faces.new((rings[0][sn], rings[0][s], v_bot))
+            f_b.smooth = False
+        except ValueError:
+            pass
+
+    # 6 interlocking jagged basalt collar outcrops gripping the perimeter & plunging below z_bot
+    for oi in range(6):
+        a = (2.0 * math.pi * oi / 6.0) + rng.uniform(-0.30, 0.30)
+        dist = radius * rng.uniform(0.48, 0.86)
+        ox, oy = math.cos(a) * dist, math.sin(a) * dist
+        sx = radius * rng.uniform(0.46, 0.72)
+        sy = radius * rng.uniform(0.38, 0.60)
+        sh = (top_h + abs(z_bot)) * rng.uniform(0.72, 0.96)
+        oz = z_bot + sh * 0.44
+        tm = (
+            Matrix.Translation((ox, oy, oz))
+            @ Euler((rng.uniform(-0.22, 0.22), rng.uniform(-0.22, 0.22), a + rng.uniform(-0.4, 0.4)), "XYZ").to_matrix().to_4x4()
+            @ Matrix.Diagonal((sx, sy, sh, 1.0))
+        )
+        res = bmesh.ops.create_icosphere(bm, subdivisions=2, radius=0.5, matrix=tm)
+        for v in res["verts"]:
+            # Organic craggy volcanic basalt rock displacement
+            jit = 1.0 + 0.14 * math.sin(v.co.x * 5.2 + oi) * math.cos(v.co.y * 5.6 - oi)
+            v.co.x = ox + (v.co.x - ox) * jit
+            v.co.y = oy + (v.co.y - oy) * jit
+            if v.co.z < z_bot:
+                v.co.z = z_bot
+        for f in {f for v in res["verts"] for f in v.link_faces}:
+            f.smooth = False
+
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    _assign_box_uvs_faces(list(bm.faces), uv, tile=3.2)
+    me = bpy.data.meshes.new(name)
+    bm.to_mesh(me)
+    bm.free()
+    me.materials.append(rock_mat)
+    ob = bpy.data.objects.new(name, me)
+    ob.location = origin
+    collection.objects.link(ob)
+    return ob
+
+
+# ------------------------------------------------------------------ Alien Bioluminescent Canopy Tree Builder
+def build_alien_luminescent_tree(
+    name: str,
+    origin: tuple[float, float, float],
+    height: float,
+    collection,
+    bark_mat=None,
+    leaf_mat=None,
+    pod_mat=None,
+    rock_mat=None,
+    seed: int = 71,
+    style_mode: str = "cinema_blender",
+) -> list[Any]:
+    """Generate a sculptural dark-obsidian alien bioluminescent canopy tree with spiraling arching limbs,
+    deep terrain-anchoring flared buttress roots + basalt rock collar (extending 0.85 studs below origin.z),
+    layered umbrella-like glowing cyan/teal V-folded foliage, and hanging translucent amber/cyan spore pods."""
+    import bmesh
+    import bpy
+    from mathutils import Matrix, Vector
+
+    rng = random.Random(seed)
+    h_scale = max(0.55, height / 12.0)
+    b_mat = bark_mat or build_alien_bark_material(style_mode=style_mode)
+    l_mat = leaf_mat or build_alien_leaf_material(style_mode=style_mode)
+    p_mat = pod_mat or build_alien_spore_pod_material(style_mode=style_mode)
+    r_mat = rock_mat or build_obsidian_rock_material(style_mode=style_mode)
+
+    # 1. Sculpted dark volcanic basal rock collar extending 0.90 studs below origin.z (zero floating on slopes!)
+    collar_r = max(1.30, height * 0.145)
+    collar_h = max(0.42, height * 0.045)
+    ob_rock = _build_volcanic_rock_collar(
+        name=f"{name}_RockCollar",
+        origin=origin,
+        radius=collar_r,
+        top_h=collar_h,
+        depth_below=0.90,
+        rock_mat=r_mat,
+        collection=collection,
+        rng=rng,
+    )
+
+    bm_wood = bmesh.new()
+    bm_leaf = bmesh.new()
+    bm_pods = bmesh.new()
+    uv_wood = bm_wood.loops.layers.uv.verify()
+    uv_leaf = bm_leaf.loops.layers.uv.verify()
+    uv_pods = bm_pods.loops.layers.uv.verify()
+
+    trunk_h = height * rng.uniform(0.42, 0.50)
+    r_base = max(0.36, height * 0.036)
+    r_top = r_base * rng.uniform(0.54, 0.64)
+
+    # 2. Twisted helical dark-obsidian trunk rooted cleanly below origin.z (-0.82)
+    spin_az = rng.uniform(0.0, 2.0 * math.pi)
+    swirl_r = rng.uniform(0.42, 0.85) * h_scale
+    root_lobes = 6
+    root_phase = rng.uniform(0.0, 6.28)
+
+    trunk_ctrl = [
+        Vector((0.0, 0.0, -0.82)),
+        Vector((math.cos(spin_az) * swirl_r * 0.35, math.sin(spin_az) * swirl_r * 0.35, trunk_h * 0.28)),
+        Vector((math.cos(spin_az + 1.15) * swirl_r * 0.72, math.sin(spin_az + 1.15) * swirl_r * 0.72, trunk_h * 0.64)),
+        Vector((math.cos(spin_az + 2.05) * swirl_r * 0.55, math.sin(spin_az + 2.05) * swirl_r * 0.55, trunk_h)),
+    ]
+    trunk_pts = _sample_spline(trunk_ctrl, steps_per_seg=4)
+    _add_smooth_tube(
+        bm_wood,
+        uv_wood,
+        trunk_pts,
+        r_start=r_base * 1.15,
+        r_end=r_top,
+        segs=14,
+        taper_power=0.80,
+        root_flare=0.38,
+        root_lobes=root_lobes,
+        root_phase=root_phase,
+        bark_roughness=0.065,
+        bark_phase=rng.uniform(0.0, 6.28),
+        cap_tip=True,
+    )
+
+    # 6 sinuous buttress roots arching over the volcanic rock collar and plunging 0.88 studs below origin.z!
+    for ri in range(root_lobes):
+        ra = (2.0 * math.pi * ri / root_lobes) + (-root_phase / root_lobes) + rng.uniform(-0.18, 0.18)
+        ca, sa = math.cos(ra), math.sin(ra)
+        reach = collar_r * rng.uniform(0.86, 1.12)
+        twist = rng.choice((-1.0, 1.0)) * 0.24 * h_scale
+        p0 = Vector((ca * r_base * 0.45, sa * r_base * 0.45, collar_h + rng.uniform(0.75, 1.35) * h_scale))
+        p1 = Vector((ca * (reach * 0.52) - sa * twist * 0.5, sa * (reach * 0.52) + ca * twist * 0.5, collar_h + 0.28 * h_scale))
+        p2 = Vector((ca * (reach * 0.88) - sa * twist, sa * (reach * 0.88) + ca * twist, 0.04))
+        p3 = Vector((ca * reach, sa * reach, -0.88))
+        _add_smooth_tube(
+            bm_wood,
+            uv_wood,
+            _sample_spline([p0, p1, p2, p3], steps_per_seg=3),
+            r_start=r_base * rng.uniform(0.28, 0.36),
+            r_end=r_base * 0.09,
+            segs=7,
+            taper_power=0.88,
+            cap_tip=True,
+        )
+
+    def _trunk_at(tf: float):
+        idx_f = max(0.0, min(1.0, tf)) * (len(trunk_pts) - 1)
+        i0 = min(len(trunk_pts) - 2, int(math.floor(idx_f)))
+        return trunk_pts[i0].lerp(trunk_pts[i0 + 1], idx_f - i0), (r_top + (r_base - r_top) * ((1.0 - tf) ** 0.80))
+
+    # 3. Spiraling umbrella-arching alien limbs -> secondary branches -> fine drooping tips
+    canopy_nodes: list[tuple[Vector, Vector, float]] = []  # (pos, outward_dir, scale)
+    pod_hang_pts: list[tuple[Vector, float]] = []          # (branch_underside_pos, hang_len)
+
+    n_limbs = 6
+    limb_az0 = rng.uniform(0.0, 6.28)
+    limb_specs = []
+    for li in range(n_limbs):
+        t_dep = 0.72 + 0.26 * ((li * 0.618034) % 1.0)
+        az = limb_az0 + (2.0 * math.pi * li / n_limbs) + rng.uniform(-0.24, 0.24)
+        blen = height * rng.uniform(0.38, 0.50)
+        limb_specs.append((t_dep, az, blen, False))
+    limb_specs.append((0.97, rng.uniform(0.0, 6.28), height * rng.uniform(0.36, 0.44), True))
+
+    for t_dep, az, blen, is_apex in limb_specs:
+        p0, r_tr = _trunk_at(t_dep)
+        ca, sa = math.cos(az), math.sin(az)
+        fwd = Vector((ca, sa, 0.0))
+        lat = Vector((-sa, ca, 0.0))
+        swirl = rng.choice((-1.0, 1.0)) * rng.uniform(0.45, 0.95) * h_scale
+
+        # Signature alien umbrella arch: rises gracefully then sweeps wide horizontally and curves gently at outer tip!
+        if is_apex:
+            p1 = p0 + fwd * (blen * 0.25) + lat * (swirl * 0.45) + Vector((0.0, 0.0, blen * 0.48))
+            p2 = p0 + fwd * (blen * 0.62) - lat * (swirl * 0.35) + Vector((0.0, 0.0, blen * 0.82))
+            p3 = p0 + fwd * (blen * 0.92) + lat * (swirl * 0.25) + Vector((0.0, 0.0, blen * 0.92))
+        else:
+            rise = blen * rng.uniform(0.56, 0.78)
+            p1 = p0 + fwd * (blen * 0.30) + lat * (swirl * 0.42) + Vector((0.0, 0.0, rise * 0.62))
+            p2 = p0 + fwd * (blen * 0.68) - lat * (swirl * 0.30) + Vector((0.0, 0.0, rise * 1.02))
+            p3 = p0 + fwd * blen + lat * (swirl * 0.35) + Vector((0.0, 0.0, rise * rng.uniform(0.76, 0.96)))
+
+        b_pts = _sample_spline([p0, p1, p2, p3], steps_per_seg=3)
+        r_b0 = r_tr * (0.88 if is_apex else rng.uniform(0.44, 0.56))
+        r_b1 = max(0.032, r_base * 0.12)
+        _add_smooth_tube(
+            bm_wood,
+            uv_wood,
+            b_pts,
+            r_start=r_b0,
+            r_end=r_b1,
+            segs=9,
+            taper_power=0.86,
+            bark_roughness=0.045,
+            bark_phase=rng.uniform(0.0, 6.28),
+            cap_tip=True,
+        )
+
+        # Hang 2 delicate bioluminescent spore pods underneath the mid/outer arching bough!
+        if not is_apex:
+            for pf in (0.48, 0.78):
+                pi0 = min(len(b_pts) - 2, int(pf * (len(b_pts) - 1)))
+                pod_hang_pts.append((b_pts[pi0].lerp(b_pts[pi0 + 1], 0.5), rng.uniform(0.75, 1.55) * h_scale))
+
+        # 3 arching secondary branches per bough -> umbrella frond tips
+        for si in range(3):
+            sf = 0.38 + 0.52 * (si / 2.0)
+            i0 = min(len(b_pts) - 2, int(sf * (len(b_pts) - 1)))
+            s_orig = b_pts[i0].lerp(b_pts[i0 + 1], 0.5)
+            side = 1.0 if (si % 2 == 0) else -1.0
+            s_az = az + side * rng.uniform(0.45, 1.08)
+            s_len = blen * rng.uniform(0.42, 0.62)
+            sfwd = Vector((math.cos(s_az), math.sin(s_az), 0.0))
+            s_mid = s_orig + sfwd * (s_len * 0.55) + Vector((0.0, 0.0, s_len * rng.uniform(0.22, 0.42)))
+            s_tip = s_orig + sfwd * s_len + Vector((0.0, 0.0, s_len * rng.uniform(0.05, 0.24)))
+            s_pts = _sample_spline([s_orig, s_mid, s_tip], steps_per_seg=2)
+            _add_smooth_tube(
+                bm_wood,
+                uv_wood,
+                s_pts,
+                r_start=max(0.035, r_b0 * 0.44),
+                r_end=max(0.015, r_base * 0.05),
+                segs=6,
+                cap_tip=True,
+            )
+            canopy_nodes.append((s_mid, (sfwd + Vector((0.0, 0.0, 0.25))).normalized(), 0.96))
+            canopy_nodes.append((s_tip, (sfwd + Vector((0.0, 0.0, 0.08))).normalized(), 0.88))
+            if rng.random() < 0.42:
+                pod_hang_pts.append((s_mid, rng.uniform(0.58, 1.18) * h_scale))
+
+        canopy_nodes.append((b_pts[-1], (fwd + Vector((0.0, 0.0, 0.16))).normalized(), 1.05))
+
+    # 4. Layered umbrella-like curved V-folded bioluminescent cyan/teal foliage clusters
+    min_leaf_z = trunk_h * 0.96
+    for node_pos, out_dir, n_sc in canopy_nodes:
+        n_cl = rng.randint(4, 6)
+        for _ in range(n_cl):
+            az_j = rng.uniform(0.0, 6.28)
+            r_xy = rng.uniform(0.16, 1.25) * h_scale
+            dz = rng.uniform(-0.26, 0.42) * h_scale
+            pos = node_pos + Vector((math.cos(az_j) * r_xy, math.sin(az_j) * r_xy, dz))
+            if pos.z < min_leaf_z:
+                continue
+            fan_az = math.atan2(out_dir.y, out_dir.x) + rng.uniform(-1.05, 1.05)
+            fan_el = rng.uniform(-0.20, 0.32)
+            aim = Vector((math.cos(fan_az) * math.cos(fan_el), math.sin(fan_az) * math.cos(fan_el), math.sin(fan_el))).normalized()
+            q = Vector((0.0, 0.0, 1.0)).rotation_difference(aim)
+            base_m = Matrix.Translation(pos) @ q.to_matrix().to_4x4()
+            sc = 1.68 * n_sc * rng.uniform(0.72, 1.28) * h_scale
+            roll0 = rng.uniform(-0.4, 0.4)
+            for ci, tw in enumerate((roll0, roll0 + rng.uniform(0.38 * math.pi, 0.54 * math.pi))):
+                tm = base_m @ Matrix.Rotation(tw, 4, "Z") @ Matrix.Rotation(rng.uniform(-0.18, 0.18), 4, "X")
+                _add_vfolded_sprig_card(
+                    bm_leaf,
+                    uv_leaf,
+                    tm=tm,
+                    width=sc * rng.uniform(0.64, 0.80),
+                    length=sc * (1.0 if ci == 0 else rng.uniform(0.84, 1.06)),
+                    v_fold=rng.uniform(0.16, 0.28),
+                    arch=rng.uniform(0.16, 0.28),
+                    droop=rng.uniform(0.14, 0.26),
+                )
+
+    # 5. Delicate hanging glowing translucent spore pods suspended on slender curving tendrils!
+    for attach_p, hang_len in pod_hang_pts[:18]:
+        sway_x = rng.uniform(-0.16, 0.16) * h_scale
+        sway_y = rng.uniform(-0.16, 0.16) * h_scale
+        p_top = attach_p + Vector((0.0, 0.0, 0.02))
+        p_mid = attach_p + Vector((sway_x * 0.55, sway_y * 0.55, -hang_len * 0.52))
+        p_end = attach_p + Vector((sway_x, sway_y, -hang_len))
+        # Slender dark tendril connecting pod solidly to branch underside (zero floating pods!)
+        _add_smooth_tube(
+            bm_wood,
+            uv_wood,
+            _sample_spline([p_top, p_mid, p_end], steps_per_seg=2),
+            r_start=0.022 * h_scale,
+            r_end=0.012 * h_scale,
+            segs=4,
+            cap_tip=False,
+        )
+        # Sculpted fluted teardrop lantern spore capsule hanging at p_end
+        pod_r = rng.uniform(0.14, 0.23) * h_scale
+        pod_h = rng.uniform(0.36, 0.58) * h_scale
+        pod_prof = [
+            (0.00, 0.22),
+            (0.16, 0.56),
+            (0.42, 0.96),
+            (0.68, 1.00),
+            (0.88, 0.62),
+            (1.00, 0.12),
+        ]
+        n_ps = 10
+        p_rings = []
+        for pf, pr in pod_prof:
+            pz = p_end.z - pf * pod_h
+            pr_ring = []
+            for s in range(n_ps):
+                a = 2.0 * math.pi * (s / n_ps)
+                flute = 1.0 + 0.10 * math.cos(5.0 * a)
+                rad = pod_r * pr * flute
+                pr_ring.append(bm_pods.verts.new((p_end.x + math.cos(a) * rad, p_end.y + math.sin(a) * rad, pz)))
+            p_rings.append((pr_ring, pf))
+        for (r0, v0), (r1, v1) in zip(p_rings[:-1], p_rings[1:]):
+            for s in range(n_ps):
+                sn = (s + 1) % n_ps
+                try:
+                    f = bm_pods.faces.new((r0[s], r0[sn], r1[sn], r1[s]))
+                    f.smooth = True
+                    f.loops[0][uv_pods].uv = (s / n_ps, v0)
+                    f.loops[1][uv_pods].uv = ((s + 1) / n_ps, v0)
+                    f.loops[2][uv_pods].uv = ((s + 1) / n_ps, v1)
+                    f.loops[3][uv_pods].uv = (s / n_ps, v1)
+                except ValueError:
+                    pass
+        v_bot_tip = bm_pods.verts.new((p_end.x, p_end.y, p_end.z - pod_h * 1.08))
+        for s in range(n_ps):
+            sn = (s + 1) % n_ps
+            try:
+                f = bm_pods.faces.new((p_rings[-1][0][s], p_rings[-1][0][sn], v_bot_tip))
+                f.smooth = True
+                for lp in f.loops:
+                    lp[uv_pods].uv = (0.5, 1.0)
+            except ValueError:
+                pass
+
+    bmesh.ops.recalc_face_normals(bm_wood, faces=bm_wood.faces)
+    me_w = bpy.data.meshes.new(f"{name}_Trunk")
+    bm_wood.to_mesh(me_w)
+    bm_wood.free()
+    me_w.materials.append(b_mat)
+    ob_w = bpy.data.objects.new(f"{name}_Trunk", me_w)
+    ob_w.location = origin
+    collection.objects.link(ob_w)
+
+    me_l = bpy.data.meshes.new(f"{name}_Canopy")
+    bm_leaf.to_mesh(me_l)
+    bm_leaf.free()
+    me_l.materials.append(l_mat)
+    ob_l = bpy.data.objects.new(f"{name}_Canopy", me_l)
+    ob_l.location = origin
+    collection.objects.link(ob_l)
+
+    bmesh.ops.recalc_face_normals(bm_pods, faces=bm_pods.faces)
+    me_p = bpy.data.meshes.new(f"{name}_SporePods")
+    bm_pods.to_mesh(me_p)
+    bm_pods.free()
+    me_p.materials.append(p_mat)
+    ob_p = bpy.data.objects.new(f"{name}_SporePods", me_p)
+    ob_p.location = origin
+    collection.objects.link(ob_p)
+
+    return [ob_w, ob_l, ob_p, ob_rock]
+
+
+# ------------------------------------------------------------------ Bioluminescent Hexagonal Mineral Crystal Cluster
+def build_crystal_mineral_cluster(
+    name: str,
+    origin: tuple[float, float, float],
+    scale: float,
+    collection,
+    crystal_mat=None,
+    rock_mat=None,
+    seed: int = 83,
+    style_mode: str = "cinema_blender",
+) -> list[Any]:
+    """Generate a natural radial cluster of 9-12 beveled hexagonal faceted mineral crystal spires
+    (varied heights, tilt angles 5-38 deg, crisp pyramid chisel terminations, flat faceted prism normals)
+    emerging out of a sculpted dark basalt collar rock mound extending 0.78 studs below origin.z."""
+    import bmesh
+    import bpy
+    from mathutils import Matrix, Vector
+
+    rng = random.Random(seed)
+    sc = max(0.35, float(scale))
+    default_kind = "cyan" if (seed % 2 == 1) else "amethyst"
+    c_mat = crystal_mat or build_biolum_crystal_material(kind=default_kind, style_mode=style_mode)
+    r_mat = rock_mat or build_obsidian_rock_material(style_mode=style_mode)
+
+    # 1. Sculpted dark basalt collar mound extending >= 0.78 studs below origin.z (zero floating crystal bases!)
+    mound_r = 1.48 * sc
+    mound_h = 0.64 * sc
+    ob_rock = _build_volcanic_rock_collar(
+        name=f"{name}_BasaltBase",
+        origin=origin,
+        radius=mound_r,
+        top_h=mound_h,
+        depth_below=max(0.78, 0.72 * sc),
+        rock_mat=r_mat,
+        collection=collection,
+        rng=rng,
+    )
+
+    # 2. Radial cluster of 10-12 beveled hexagonal crystal spires buried cleanly into the basalt mound!
+    bm = bmesh.new()
+    uv = bm.loops.layers.uv.verify()
+
+    def _add_hex_crystal_spire(base_pos: Vector, az: float, tilt_deg: float, length: float, rad: float):
+        """Add a single beveled irregular hexagonal prism spire with asymmetric pyramid chisel termination."""
+        tilt = math.radians(tilt_deg)
+        axis = Vector((math.cos(az) * math.sin(tilt), math.sin(az) * math.sin(tilt), math.cos(tilt))).normalized()
+        q = Vector((0.0, 0.0, 1.0)).rotation_difference(axis)
+        spin = rng.uniform(0.0, 2.0 * math.pi)
+        tm = Matrix.Translation(base_pos) @ q.to_matrix().to_4x4() @ Matrix.Rotation(spin, 4, "Z")
+
+        # Natural slightly irregular hexagonal cross-section (authentic quartz/amethyst habit)
+        face_muls = [rng.uniform(0.84, 1.16) for _ in range(6)]
+        taper_top = rng.uniform(0.82, 0.96)
+        z_bot = -0.45 * sc  # embedded solidly inside basalt collar rock!
+        shoulder_z = length * rng.uniform(0.74, 0.84)
+
+        bot_ring = []
+        sh_ring = []
+        for k in range(6):
+            a = 2.0 * math.pi * (k / 6.0)
+            rk = rad * face_muls[k]
+            # Subtle varied shoulder heights for natural asymmetric mineral chisel facets!
+            sh_z_k = shoulder_z + rad * rng.uniform(-0.28, 0.28)
+            bot_ring.append(bm.verts.new(tm @ Vector((math.cos(a) * rk * 1.06, math.sin(a) * rk * 1.06, z_bot))))
+            sh_ring.append(bm.verts.new(tm @ Vector((math.cos(a) * rk * taper_top, math.sin(a) * rk * taper_top, sh_z_k))))
+
+        apex_off_x = rad * rng.uniform(-0.18, 0.18)
+        apex_off_y = rad * rng.uniform(-0.18, 0.18)
+        v_apex = bm.verts.new(tm @ Vector((apex_off_x, apex_off_y, length)))
+        v_bcenter = bm.verts.new(tm @ Vector((0.0, 0.0, z_bot)))
+
+        spire_verts = set(bot_ring) | set(sh_ring) | {v_apex, v_bcenter}
+        spire_faces = []
+        for k in range(6):
+            kn = (k + 1) % 6
+            try:
+                f_side = bm.faces.new((bot_ring[k], bot_ring[kn], sh_ring[kn], sh_ring[k]))
+                f_tip = bm.faces.new((sh_ring[k], sh_ring[kn], v_apex))
+                f_bot = bm.faces.new((bot_ring[kn], bot_ring[k], v_bcenter))
+                spire_faces.extend((f_side, f_tip, f_bot))
+            except ValueError:
+                pass
+
+        # Razor-fine micro-bevel along prism & pyramid ridge edges for subtle gem specular highlights (no thick white outline!)
+        spire_edges = list({e for v in spire_verts for e in v.link_edges if v != v_bcenter})
+        bev = bmesh.ops.bevel(
+            bm,
+            geom=spire_edges,
+            offset=min(rad * 0.045, 0.011 * sc),
+            segments=1,
+            profile=0.5,
+            affect="EDGES",
+            clamp_overlap=True,
+        )
+        all_faces = [f for f in (set(spire_faces) | set(bev.get("faces", []))) if f.is_valid]
+        inv_tm = tm.inverted()
+        for f in all_faces:
+            f.smooth = False  # crisp flat faceted mineral prism normals!
+            for lp in f.loops:
+                lco = inv_tm @ lp.vert.co
+                v_coord = max(0.0, min(1.0, (lco.z - z_bot) / max(0.1, length - z_bot)))
+                u_coord = (math.atan2(lco.y, lco.x) / (2.0 * math.pi)) + 0.5
+                lp[uv].uv = (u_coord, v_coord)
+
+    # Tier 1: 2 tall dominant hero central crystal spires (tilt 5-12 deg)
+    base_az = rng.uniform(0.0, 6.28)
+    for hi in range(2):
+        az = base_az + hi * math.pi + rng.uniform(-0.45, 0.45)
+        dist = rng.uniform(0.04, 0.24) * sc
+        pos = Vector((math.cos(az) * dist, math.sin(az) * dist, mound_h * 0.42))
+        _add_hex_crystal_spire(
+            base_pos=pos,
+            az=az,
+            tilt_deg=rng.uniform(5.0, 12.0),
+            length=(rng.uniform(3.4, 4.5) if hi == 0 else rng.uniform(2.7, 3.6)) * sc,
+            rad=rng.uniform(0.36, 0.48) * sc,
+        )
+
+    # Tier 2: 5 mid-tier radiating secondary spires (tilt 14-26 deg)
+    for mi in range(5):
+        az = base_az + (2.0 * math.pi * mi / 5.0) + rng.uniform(-0.28, 0.28)
+        dist = rng.uniform(0.28, 0.62) * sc
+        pos = Vector((math.cos(az) * dist, math.sin(az) * dist, mound_h * 0.30))
+        _add_hex_crystal_spire(
+            base_pos=pos,
+            az=az,
+            tilt_deg=rng.uniform(14.0, 26.0),
+            length=rng.uniform(1.85, 2.95) * sc,
+            rad=rng.uniform(0.24, 0.34) * sc,
+        )
+
+    # Tier 3: 4 smaller peripheral baby crystal points (tilt 26-38 deg) -> 11 spires total (within 7-13!)
+    for bi in range(4):
+        az = base_az + 0.38 + (2.0 * math.pi * bi / 4.0) + rng.uniform(-0.32, 0.32)
+        dist = rng.uniform(0.55, 0.92) * sc
+        pos = Vector((math.cos(az) * dist, math.sin(az) * dist, mound_h * 0.18))
+        _add_hex_crystal_spire(
+            base_pos=pos,
+            az=az,
+            tilt_deg=rng.uniform(26.0, 38.0),
+            length=rng.uniform(0.95, 1.65) * sc,
+            rad=rng.uniform(0.15, 0.23) * sc,
+        )
+
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    me = bpy.data.meshes.new(f"{name}_Crystals")
+    bm.to_mesh(me)
+    bm.free()
+    me.materials.append(c_mat)
+    ob_c = bpy.data.objects.new(f"{name}_Crystals", me)
+    ob_c.location = origin
+    collection.objects.link(ob_c)
+
+    return [ob_c, ob_rock]

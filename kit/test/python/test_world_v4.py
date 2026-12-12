@@ -20,6 +20,7 @@ import paths as P  # noqa: E402
 import placement_audit as PA  # noqa: E402
 import polyhaven_catalog as PH  # noqa: E402
 import roblox_export_v4  # noqa: E402
+import terrain_sculpt as TS  # noqa: E402
 import visual_critic  # noqa: E402
 
 
@@ -378,7 +379,7 @@ def test_placement_audit_classify_scene_objects_multi_biome():
 
 
 def test_polyhaven_curated_multi_biome_packs():
-    for pack_name in ("urban_bistro", "coastal_pavilion", "twilight_alley", "venetian_piazza"):
+    for pack_name in ("urban_bistro", "coastal_pavilion", "twilight_alley", "venetian_piazza", "dark_exoplanet"):
         assert pack_name in PH.CURATED_PACKS, f"Missing curated pack '{pack_name}'"
         pack = PH.CURATED_PACKS[pack_name]
         assert isinstance(pack.get("hdris"), list) and len(pack["hdris"]) >= 3
@@ -862,6 +863,334 @@ print(f"GONDOLA_CRAFT_OK tris={{total_tris}} lan_gap={{lan_gap:.5f}} checked_ver
     )
     assert proc.returncode == 0, f"Venetian gondola hull/craft test failed:\n{proc.stderr}\n{proc.stdout[-800:]}"
     assert "GONDOLA_CRAFT_OK" in proc.stdout
+
+
+def test_dark_exoplanet_classify_interior_density_and_terrain_grounding(tmp_path):
+    class _FakeMesh:
+        def __init__(self, name: str, obj_type: str = "MESH", props: dict | None = None):
+            self.name = name
+            self.type = obj_type
+            self._props = props or {}
+
+        def get(self, key: str, default=None):
+            return self._props.get(key, default)
+
+    # 1) Dark exoplanet object classification
+    objs = [
+        _FakeMesh("Erebus_BasaltTerrain_0"),
+        _FakeMesh("Erebus_BioDome_Floor", props={"v4_support_role": "floor"}),
+        _FakeMesh("Erebus_BioDome_HoloTable"),
+        _FakeMesh("Erebus_BioDome_RelicPedestal"),
+        _FakeMesh("Erebus_RoverBay_Mezzanine"),
+        _FakeMesh("Erebus_RoverBay_Workbench"),
+        _FakeMesh("Erebus_Cantina_BarCounter"),
+        _FakeMesh("Erebus_MagmaBridge_Deck"),
+        _FakeMesh("Erebus_SkyTunnel_Floor"),
+        _FakeMesh("Erebus_CrystalGrotto_Floor"),
+        # Walls
+        _FakeMesh("Erebus_BioDome_Exterior"),
+        _FakeMesh("Erebus_RoverBay_Interior"),
+        _FakeMesh("Erebus_Cantina_GlassWall"),
+        # Exclusions (magma/lava + planetary sky backdrop)
+        _FakeMesh("Erebus_MagmaRiftFloor"),
+        _FakeMesh("Rift_LavaPool"),
+        _FakeMesh("Erebus_SkyBackdrop"),
+        _FakeMesh("Erebus_GasGiant"),
+        _FakeMesh("Erebus_PlanetRing"),
+        _FakeMesh("Erebus_Moon"),
+        _FakeMesh("CustomPlanetOrb", props={"v4_sky_backdrop": True}),
+    ]
+    supports, walls = PA.classify_scene_objects(objs)
+    sup_names = {o.name for o in supports}
+    wall_names = {o.name for o in walls}
+
+    assert {
+        "Erebus_BasaltTerrain_0",
+        "Erebus_BioDome_Floor",
+        "Erebus_BioDome_HoloTable",
+        "Erebus_BioDome_RelicPedestal",
+        "Erebus_RoverBay_Mezzanine",
+        "Erebus_RoverBay_Workbench",
+        "Erebus_Cantina_BarCounter",
+        "Erebus_MagmaBridge_Deck",
+        "Erebus_SkyTunnel_Floor",
+        "Erebus_CrystalGrotto_Floor",
+    } == sup_names
+    assert {"Erebus_BioDome_Exterior", "Erebus_RoverBay_Interior", "Erebus_Cantina_GlassWall"} == wall_names
+    for excl in (
+        "Erebus_MagmaRiftFloor",
+        "Rift_LavaPool",
+        "Erebus_SkyBackdrop",
+        "Erebus_GasGiant",
+        "Erebus_PlanetRing",
+        "Erebus_Moon",
+        "CustomPlanetOrb",
+    ):
+        assert excl not in sup_names and excl not in wall_names
+
+    # 2) Pure-Python interior density check: catches empty bare room & passes richly furnished room
+    rooms = [
+        {"name": "BareRoom", "min": [0.0, 0.0, 0.0], "max": [12.0, 12.0, 10.0]},
+        {"name": "FurnishedCantina", "min": [20.0, 0.0, 0.0], "max": [36.0, 14.0, 10.0]},
+    ]
+    props = [
+        {"name": "LoneChair", "location": [4.0, 4.0, 1.0]},
+        *[{"name": f"CantinaProp_{i}", "location": [22.0 + i * 1.5, 5.0, 1.0]} for i in range(7)],
+    ]
+    res_bad = PA.audit_interior_density(rooms, props, min_props_per_room=6)
+    assert res_bad["passed"] is False and res_bad["error_count"] == 1
+    assert res_bad["issues"][0]["defect"] == "empty_interior" and res_bad["issues"][0]["prop"] == "BareRoom"
+
+    res_ok = PA.audit_interior_density([rooms[1]], props, min_props_per_room=6)
+    assert res_ok["passed"] is True and res_ok["error_count"] == 0
+
+    # 3) Headless Blender terrain grounding + full audit_scene_contacts integration
+    blender = P.find_blender()
+    assert blender
+    audit_out = tmp_path / "contact_audit_exo.json"
+    script = tmp_path / "run_terrain_grounding_test.py"
+    script.write_text(
+        f"""
+import json, sys, bpy, bmesh
+from mathutils import Matrix
+
+sys.path.insert(0, {V4_DIR!r})
+import placement_audit as PA
+
+bpy.ops.wm.read_factory_settings(use_empty=True)
+col = bpy.context.scene.collection
+
+# Build a sloped volcanic terrain mesh: z(x, y) = 0.25 * x (sloping downward toward -X)
+bm_t = bmesh.new()
+nx, ny = 20, 16
+grid = []
+for iy in range(ny + 1):
+    y = -10.0 + 20.0 * (iy / ny)
+    row = []
+    for ix in range(nx + 1):
+        x = -10.0 + 20.0 * (ix / nx)
+        row.append(bm_t.verts.new((x, y, 0.25 * x)))
+    grid.append(row)
+for r0, r1 in zip(grid[:-1], grid[1:]):
+    for c in range(nx):
+        bm_t.faces.new((r0[c], r0[c + 1], r1[c + 1], r1[c]))
+bmesh.ops.recalc_face_normals(bm_t, faces=bm_t.faces)
+me_t = bpy.data.meshes.new("Erebus_BasaltTerrain")
+bm_t.to_mesh(me_t)
+bm_t.free()
+terrain = bpy.data.objects.new("Erebus_BasaltTerrain", me_t)
+col.objects.link(terrain)
+
+def make_pier(name, x0, x1, y0, y1, z0, z1):
+    bm = bmesh.new()
+    m = Matrix.Translation((0.5 * (x0 + x1), 0.5 * (y0 + y1), 0.5 * (z0 + z1))) @ Matrix.Diagonal((x1 - x0, y1 - y0, z1 - z0, 1.0))
+    bmesh.ops.create_cube(bm, size=1.0, matrix=m)
+    me = bpy.data.meshes.new(name)
+    bm.to_mesh(me)
+    bm.free()
+    o = bpy.data.objects.new(name, me)
+    col.objects.link(o)
+    return o
+
+# Floating pier: at x=0..4 terrain is z=0.0..1.0; base at z=0.80 leaves west corners floating 0.80 above terrain!
+floating_pier = make_pier("FloatingBridgePier", 0.0, 4.0, -2.0, 2.0, 0.80, 5.0)
+# Anchored pier: base embedded at z=-1.50 well below sloped terrain z=0.0..1.0 -> 0 floating corners!
+anchored_pier = make_pier("AnchoredBridgePier", 0.0, 4.0, 3.0, 7.0, -1.50, 5.0)
+
+tg_bad = PA.audit_terrain_grounding([floating_pier], [terrain], max_corner_gap=0.08)
+assert tg_bad["passed"] is False and tg_bad["error_count"] == 1
+assert tg_bad["issues"][0]["defect"] == "floating_foundation"
+assert tg_bad["issues"][0]["delta_studs"] > 0.70
+
+tg_ok = PA.audit_terrain_grounding([anchored_pier], [terrain], max_corner_gap=0.08)
+assert tg_ok["passed"] is True and tg_ok["error_count"] == 0
+
+# Verify audit_scene_contacts wires both rooms_meta and foundation_objs into contact_audit.json
+rep = PA.audit_scene_contacts(
+    [],
+    [terrain],
+    [],
+    output_json={str(audit_out)!r},
+    rooms_meta=[{{"name": "EmptyBioDome", "min": [-5, -5, 0], "max": [5, 5, 10], "min_props": 6}}],
+    foundation_objs=[floating_pier],
+    terrain_objs=[terrain],
+)
+assert rep["passed"] is False and rep["error_count"] == 2
+defects = {{i["defect"] for i in rep["issues"]}}
+assert defects == {{"empty_interior", "floating_foundation"}}
+assert "interior_density" in rep and "terrain_grounding" in rep
+print("EXO_TERRAIN_GROUNDING_OK")
+""",
+        encoding="utf-8",
+    )
+    proc = subprocess.run(
+        [blender, "-b", "--factory-startup", "--python-exit-code", "2", "-P", str(script)],
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        errors="replace",
+        timeout=60,
+        check=False,
+    )
+    assert proc.returncode == 0, f"Terrain grounding test failed:\n{proc.stderr}\n{proc.stdout[-800:]}"
+    assert "EXO_TERRAIN_GROUNDING_OK" in proc.stdout
+    assert audit_out.is_file()
+
+
+def test_terrain_sculpt_pads_paths_and_rift():
+    cfg = TS.default_erebus9_config()
+    # Every leveled building pad must be dead-flat at its center and interior corners
+    for pad in cfg["pads"]:
+        cx, cy, rx, ry, pz = pad["cx"], pad["cy"], pad["rx"], pad["ry"], pad["z"]
+        for sx, sy in ((cx, cy), (cx - rx * 0.85, cy - ry * 0.85), (cx + rx * 0.85, cy + ry * 0.85)):
+            h = TS.sample_height(sx, sy, cfg)
+            assert abs(h - pz) < 1e-3, f"Pad {pad['name']} not flat at ({sx:.1f},{sy:.1f}): got {h:.4f}, expected {pz}"
+
+    # Geothermal magma rift drops deeply below caldera floor while outer cliffs rise steeply
+    rift_pt = cfg["rift"]["bridge_crossing"]["center"]
+    rift_h = TS.sample_height(rift_pt[0], rift_pt[1], cfg)
+    assert rift_h < -5.0, f"Expected deep magma rift trench (< -5.0), got {rift_h:.3f}"
+    rinfo = TS.sample_rift_info(rift_pt[0], rift_pt[1], cfg)
+    assert rinfo["in_magma"] is True and rinfo["magma_z"] > rift_h
+
+    # Outer caldera cliffs rise well above the playable basin
+    assert TS.sample_height(0.0, -95.0, cfg) > 8.0
+
+
+def test_dark_exoplanet_materials_graphics_and_critic_blocking(tmp_path):
+    exo_roles = (
+        "obsidian_basalt_terrain",
+        "magma_fissure_glow",
+        "titanium_hull_dark",
+        "titanium_trim_light",
+        "grated_steel_catwalk",
+        "cantina_warm_oak",
+        "biolum_crystal_cyan",
+        "biolum_crystal_amethyst",
+        "holo_cyan_display",
+        "beacon_amber_strip",
+        "reactor_core_cyan",
+        "tungsten_interior_strip",
+    )
+    for role in exo_roles:
+        cfg, maps = env_materials.resolve_v4_maps(role)
+        assert cfg["tile_studs"] > 0
+        assert isinstance(maps, dict)
+
+    gfx = env_materials.generate_graphic_textures(str(tmp_path / "gfx_exo"), force=True, biome="dark_exoplanet")
+    for key in ("sign_erebus_outpost", "holo_planet_map", "panel_telemetry", "decal_airlock_warning"):
+        assert key in gfx and os.path.isfile(gfx[key]) and os.path.getsize(gfx[key]) > 500
+
+    # Verify visual_critic blocks empty_interior & floating_foundation as CRITICAL Fix Tickets
+    audit_path = tmp_path / "exo_contact_audit.json"
+    audit_payload = PA.build_audit_report(
+        [
+            {
+                "prop": "BareRoom",
+                "other": None,
+                "defect": "empty_interior",
+                "severity": "error",
+                "delta_studs": -6.0,
+                "message": "Empty room",
+            },
+            {
+                "prop": "FloatingPier",
+                "other": "BasaltTerrain",
+                "defect": "floating_foundation",
+                "severity": "error",
+                "delta_studs": 0.45,
+                "message": "Floating pier",
+            },
+        ],
+        checked_props=4,
+    )
+    audit_path.write_text(json.dumps(audit_payload), encoding="utf-8")
+    ev = visual_critic.evaluate_contact_audit(audit_path)
+    assert ev["passed"] is False and ev["error_count"] == 2
+    joined = "\n".join(ev["fix_tickets"])
+    assert "empty_interior" in joined and "floating_foundation" in joined
+
+
+def test_exoplanet_biodome_and_catwalk_bridge_craft(tmp_path):
+    blender = P.find_blender()
+    assert blender, "Blender executable required for exoplanet craft test"
+
+    script = tmp_path / "run_exo_arch_craft.py"
+    script.write_text(
+        f"""
+import sys, bpy, bmesh
+from mathutils import Matrix
+
+sys.path.insert(0, {V4_DIR!r})
+import arch_molded
+import placement_audit as PA
+
+bpy.ops.wm.read_factory_settings(use_empty=True)
+col = bpy.context.scene.collection
+
+mat_names = (
+    "titanium_hull_dark", "titanium_trim_light", "grated_steel_catwalk",
+    "obsidian_basalt_terrain", "cantina_warm_oak", "glass", "bulb",
+    "holo_cyan_display", "beacon_amber_strip", "reactor_core_cyan",
+    "tungsten_interior_strip", "biolum_crystal_cyan", "tree_pit_soil",
+    "iron", "brass", "floor", "interior", "exterior", "wood_dark",
+)
+mats = {{k: bpy.data.materials.new(f"mat_{{k}}") for k in mat_names}}
+
+dome = arch_molded.build_exoplanet_biodome("TestBioDome", (1.0, 19.0, 1.6), 15.0, 1.6, mats, col)
+bridge = arch_molded.build_exoplanet_catwalk_bridge("TestCatwalk", (18.0, -16.0), (37.0, -16.0), 7.5, 0.8, -6.5, mats, col)
+bpy.context.view_layer.update()
+
+assert dome["rooms"] and dome["shelves"] and dome["foundation_objs"]
+assert bridge["foundation_objs"]
+
+# Every mesh stays under 20k Roblox cap, and curved hero structural elements pass smooth craft check
+all_meshes = [o for o in (dome["objects"] + bridge["objects"]) if o.type == "MESH"]
+checked_smooth = 0
+for o in all_meshes:
+    tel = PA.audit_hero_mesh_craft(o, min_smooth_verts=40)
+    assert tel["tris"] <= 20000, f"{{o.name}} exceeds 20k tris: {{tel['tris']}}"
+    nm = o.name.lower()
+    if any(tok in nm for tok in ("ribs", "rails")):
+        assert tel["has_smooth_shading"] is True, f"{{o.name}} missing smooth shading: {{tel}}"
+        assert tel["boxy_primitive_warning"] is False, f"{{o.name}} flagged as boxy primitive: {{tel}}"
+        checked_smooth += 1
+    elif "holotable" in nm:
+        assert tel["boxy_primitive_warning"] is False, f"{{o.name}} flagged as boxy primitive: {{tel}}"
+assert checked_smooth >= 2, f"Expected >= 2 smooth hero meshes checked, got {{checked_smooth}}"
+
+# BVH snap a test relic onto BioDome's RelicPedestal -> 0.000 gap
+bm = bmesh.new()
+bmesh.ops.create_cube(bm, size=1.0, matrix=Matrix.Translation((0.0, 0.0, 1.0)) @ Matrix.Diagonal((1.4, 1.4, 2.0, 1.0)))
+me = bpy.data.meshes.new("TestRelic")
+bm.to_mesh(me)
+bm.free()
+relic = bpy.data.objects.new("TestRelic", me)
+px, py, pz = dome["pedestal_pos_world"]
+relic.location = (px, py, pz + 0.5)
+col.objects.link(relic)
+
+supports, _walls = PA.classify_scene_objects(all_meshes)
+snap_res = PA.snap_prop_to_support(relic, supports)
+assert snap_res["snapped"] is True
+assert abs(PA.get_world_aabb(relic)[0][2] - dome["pedestal_top_z"]) < 1e-3, f"Relic snap mismatch: {{snap_res}}"
+print(f"EXO_ARCH_CRAFT_OK meshes={{len(all_meshes)}} smooth_checked={{checked_smooth}}")
+""",
+        encoding="utf-8",
+    )
+    proc = subprocess.run(
+        [blender, "-b", "--factory-startup", "--python-exit-code", "2", "-P", str(script)],
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        errors="replace",
+        timeout=90,
+        check=False,
+    )
+    assert proc.returncode == 0, f"Exoplanet arch craft test failed:\n{proc.stderr}\n{proc.stdout[-800:]}"
+    assert "EXO_ARCH_CRAFT_OK" in proc.stdout
+
+
 
 
 

@@ -4448,3 +4448,1533 @@ def build_venetian_campanile(
                 o[pk] = pv
             objs.append(o)
     return objs
+
+
+# ---------------------------------------------------------------------------
+# Dark Exoplanet Colony Architectural Builders (Erebus-9: Obsidian Rift Colony)
+# ---------------------------------------------------------------------------
+
+
+def _local_pt_to_world(cx: float, cy: float, cz: float, yaw_deg: float, lx: float, ly: float, lz: float) -> list[float]:
+    rad = math.radians(float(yaw_deg))
+    c, s = math.cos(rad), math.sin(rad)
+    return [float(cx) + lx * c - ly * s, float(cy) + lx * s + ly * c, float(cz) + lz]
+
+
+def _local_aabb_to_world(
+    cx: float,
+    cy: float,
+    cz: float,
+    yaw_deg: float,
+    x0: float,
+    y0: float,
+    z0: float,
+    x1: float,
+    y1: float,
+    z1: float,
+) -> tuple[list[float], list[float]]:
+    pts = [
+        _local_pt_to_world(cx, cy, cz, yaw_deg, lx, ly, lz)
+        for lx in (x0, x1)
+        for ly in (y0, y1)
+        for lz in (z0, z1)
+    ]
+    mn = [min(p[i] for p in pts) for i in range(3)]
+    mx = [max(p[i] for p in pts) for i in range(3)]
+    return mn, mx
+
+
+def _build_rounded_cushion_grid(
+    grp: _BMGroup,
+    x0: float,
+    x1: float,
+    y0: float,
+    y1: float,
+    z0: float,
+    z1: float,
+    nx: int = 10,
+    ny: int = 8,
+    puff_scale: float = 0.78,
+):
+    """Build a smooth-shaded subdivided pillowed cushion (never a sharp 8-vert cube!) inside [x0..x1, y0..y1, z0..z1]."""
+    bm = grp.bm
+    mid_z = 0.5 * (z0 + z1)
+    half_h = 0.5 * (z1 - z0)
+    t_grid, b_grid = [], []
+    for iy in range(ny + 1):
+        v = iy / ny
+        y = y0 + (y1 - y0) * v
+        sv = max(0.0, math.sin(math.pi * v)) ** 0.36
+        t_row, b_row = [], []
+        for ix in range(nx + 1):
+            u = ix / nx
+            x = x0 + (x1 - x0) * u
+            su = max(0.0, math.sin(math.pi * u)) ** 0.36
+            puff = su * sv
+            zt = mid_z + half_h * (0.28 + puff_scale * puff)
+            zb = mid_z - half_h * (0.28 + (puff_scale * 0.85) * puff)
+            t_row.append(bm.verts.new((x, y, zt)))
+            b_row.append(bm.verts.new((x, y, zb)))
+        t_grid.append(t_row)
+        b_grid.append(b_row)
+    for iy in range(ny):
+        for ix in range(nx):
+            try:
+                bm.faces.new((t_grid[iy][ix], t_grid[iy][ix + 1], t_grid[iy + 1][ix + 1], t_grid[iy + 1][ix]))
+                bm.faces.new((b_grid[iy][ix], b_grid[iy + 1][ix], b_grid[iy + 1][ix + 1], b_grid[iy][ix + 1]))
+            except ValueError:
+                pass
+    for ix in range(nx):
+        try:
+            bm.faces.new((b_grid[0][ix], b_grid[0][ix + 1], t_grid[0][ix + 1], t_grid[0][ix]))
+            bm.faces.new((b_grid[-1][ix + 1], b_grid[-1][ix], t_grid[-1][ix], t_grid[-1][ix + 1]))
+        except ValueError:
+            pass
+    for iy in range(ny):
+        try:
+            bm.faces.new((b_grid[iy + 1][0], b_grid[iy][0], t_grid[iy][0], t_grid[iy + 1][0]))
+            bm.faces.new((b_grid[iy][-1], b_grid[iy + 1][-1], t_grid[iy + 1][-1], t_grid[iy][-1]))
+        except ValueError:
+            pass
+
+
+def build_exoplanet_biodome(
+    name: str,
+    center: tuple[float, float, float],
+    radius: float,
+    base_z: float,
+    mats: dict[str, Any],
+    collection,
+    spec: dict[str, Any] | None = None,
+) -> dict[str, Any]:
+    """Build an enterable curved dark-titanium & tinted-glass Command & Hydroponic Bio-Dome for Erebus-9.
+
+    Features a heavy 12-gon dark-titanium foundation skirt sunken into terrain (`z: -1.8..+0.62`), stepped grated
+    steel floor (`v4_support_role="floor"`), 12 smooth curved meridian titanium arch ribs + 3 ring girders + glass
+    dome shell & top circular sky-oculus, TWO wide open walkable airlock portals (front `-Y` + dockable tunnel port),
+    central octagonal holographic command table (`*_HoloTable`), rear hexagonal containment pedestal (`*_RelicPedestal`),
+    angled NE lab specimen counter + 2 illuminated shelves (`*_Shelf_1..2`), and 2 curved hydroponic planter beds
+    — all strictly contained inside `r < radius - 1.2` with smooth shading and `<= 18,500` tris per mesh.
+    """
+    import bpy
+    from mathutils import Matrix, Vector
+
+    spec = spec or {}
+    R = max(12.0, float(radius))
+    H_dome = float(spec.get("dome_height", R * 0.94))
+    bz = float(base_z)
+    cx, cy = float(center[0]), float(center[1])
+    yaw_deg = float(spec.get("yaw", spec.get("yaw_deg", 0.0)))
+    tunnel_side = str(spec.get("tunnel_side", "west")).lower()
+    graphics = spec.get("graphics") or {}
+
+    m_hull = _pick_mat(mats, "titanium_hull_dark", "iron", "bronze_arch", "dark_cedar_yakisugi")
+    m_trim = _pick_mat(mats, "titanium_trim_light", "plinth", "cornice", "brass")
+    m_grate = _pick_mat(mats, "grated_steel_catwalk", "titanium_hull_dark", "floor", "iron")
+    m_glass = _pick_mat(mats, "glass")
+    m_holo = _pick_mat(mats, "holo_cyan_display", "reactor_core_cyan", "biolum_crystal_cyan", "bulb")
+    m_beacon = _pick_mat(mats, "beacon_amber_strip", "venetian_lantern_glass", "bulb")
+    m_tungsten = _pick_mat(mats, "tungsten_interior_strip", "venetian_lantern_glass", "bulb")
+    m_soil = _pick_mat(mats, "tree_pit_soil", "obsidian_basalt_terrain", "plinth")
+    m_sign = _pick_mat(graphics, "sign_mat", "sign_erebus_outpost", "sign_biome") or _pick_mat(mats, "sign_mat", "sign_erebus_outpost", "sign_biome")
+    m_holo_map = _pick_mat(graphics, "holo_planet_map", "holo_map_mat") or _pick_mat(mats, "holo_planet_map", "holo_map_mat", "holo_cyan_display")
+    m_telem = _pick_mat(graphics, "panel_telemetry", "telemetry_mat") or _pick_mat(mats, "panel_telemetry", "telemetry_mat", "holo_cyan_display")
+    m_decal = _pick_mat(graphics, "decal_airlock_warning", "airlock_decal_mat") or _pick_mat(mats, "decal_airlock_warning", "airlock_decal_mat")
+
+    root = bpy.data.objects.new(name, None)
+    root.location = (cx, cy, bz)
+    root.rotation_euler = (0.0, 0.0, math.radians(yaw_deg))
+    collection.objects.link(root)
+
+    FLOOR_Z = 0.45
+    g_found = _BMGroup(f"{name}_Foundation", m_hull)
+    g_floor = _BMGroup(f"{name}_Floor", m_grate)
+    g_ribs = _BMGroup(f"{name}_BioDomeRibs", m_hull)
+    g_trim = _BMGroup(f"{name}_BioDomeTrim", m_trim)
+    g_glass = _BMGroup(f"{name}_GlassWall", m_glass)
+    g_holo = _BMGroup(f"{name}_HoloGlow", m_holo)
+    g_beacon = _BMGroup(f"{name}_Beacons", m_beacon)
+    g_tung = _BMGroup(f"{name}_InteriorLights", m_tungsten)
+    g_soil = _BMGroup(f"{name}_HydroSoil", m_soil)
+    extra_objs = []
+    foundation_objs = []
+
+    # Portal azimuth angles in local XY (0 = +X, pi/2 = +Y, -pi/2 = -Y South front, pi = -X West)
+    front_ang = -math.pi * 0.5
+    tunnel_ang_map = {"west": math.pi, "east": 0.0, "north": math.pi * 0.5}
+    tunnel_ang = tunnel_ang_map.get(tunnel_side, math.pi)
+    portal_angs = (front_ang, tunnel_ang)
+
+    def _ang_dist(a: float, b: float) -> float:
+        d = (a - b + math.pi) % (2.0 * math.pi) - math.pi
+        return abs(d)
+
+    # 1. Heavy 12-gon beveled dark-titanium foundation ring skirt (`z: -2.0 .. +0.62`, zero floating corners!)
+    # + Stepped grated steel floor (`v4_support_role="floor"`)
+    g_found.cyl_z(0.0, 0.0, -2.0, 0.48, R + 1.10, segs=12)
+    g_floor.cyl_z(0.0, 0.0, -0.05, FLOOR_Z, R + 0.12, segs=24)
+    # Recessed low exterior perimeter curb ring (skipping portal spans so walkways stay flush!)
+    n_ring_seg = 36
+    for i in range(n_ring_seg):
+        a0 = 2.0 * math.pi * (i / n_ring_seg)
+        a1 = 2.0 * math.pi * ((i + 1) / n_ring_seg)
+        am = 0.5 * (a0 + a1)
+        if any(_ang_dist(am, pa) < 0.34 for pa in portal_angs):
+            continue
+        r_m = R + 0.25
+        arc_l = r_m * (a1 - a0) + 0.08
+        xf = Matrix.Translation((r_m * math.cos(am), r_m * math.sin(am), 0.0)) @ Matrix.Rotation(am, 4, "Z")
+        g_ribs.box_local(-0.72, 0.72, -arc_l * 0.52, arc_l * 0.52, 0.35, 1.35, xf, bevel=0.05)
+        g_trim.box_local(-0.80, 0.80, -arc_l * 0.52, arc_l * 0.52, 1.28, 1.52, xf, bevel=0.03)
+    # Subtle glowing cyan circular deck-edge guide ring inside floor
+    pts_guide = [((R - 1.05) * math.cos(2 * math.pi * k / 32), (R - 1.05) * math.sin(2 * math.pi * k / 32), FLOOR_Z + 0.012) for k in range(33)]
+    g_holo.tube_pts(pts_guide, r=0.04, segs=6)
+
+    # 2. 12 Curved Meridian Chamfered Titanium Arch Ribs + 3 Horizontal Ring Girders + Glass Dome Panels & Sky-Oculus!
+    phi_oc = math.radians(73.0)
+    n_merid = 12
+    n_lat = 12
+
+    def _dome_rz(phi: float) -> tuple[float, float]:
+        return R * math.cos(phi), FLOOR_Z + H_dome * math.sin(phi)
+
+    for m_i in range(n_merid):
+        ang = 2.0 * math.pi * (m_i / n_merid) + (math.pi / n_merid)  # offset by 15 deg so ribs flank South/West/East portals cleanly!
+        # Check if this meridian passes close to a portal opening -> start rib above portal height if needed
+        near_portal = any(_ang_dist(ang, pa) < 0.24 for pa in portal_angs)
+        phi_start = math.radians(34.0) if near_portal else 0.0
+        pts_rib, rads_rib = [], []
+        for k in range(13):
+            phi = phi_start + (phi_oc - phi_start) * (k / 12.0)
+            rr, zz = _dome_rz(phi)
+            pts_rib.append((rr * math.cos(ang), rr * math.sin(ang), zz))
+            rads_rib.append(0.32 - 0.10 * (k / 12.0))
+        g_ribs.tube_pts_tapered(pts_rib, rads_rib, segs=8)
+        # Exterior structural base gusset boot anchoring each full meridian rib into the foundation ring
+        if not near_portal:
+            xf_b = Matrix.Translation(((R + 0.35) * math.cos(ang), (R + 0.35) * math.sin(ang), 0.0)) @ Matrix.Rotation(ang, 4, "Z")
+            g_trim.box_local(-0.55, 0.55, -0.42, 0.42, 0.40, 2.35, xf_b, bevel=0.04)
+
+    # 3 Horizontal Ring Girders (at 24 deg, 48 deg, and 73 deg sky-oculus!)
+    for phi_deg, r_tube, skip_portals in ((24.0, 0.22, True), (48.0, 0.20, False), (73.0, 0.34, False)):
+        phi = math.radians(phi_deg)
+        rr, zz = _dome_rz(phi)
+        n_rg = 36
+        seg_pts = []
+        for k in range(n_rg + 1):
+            a = 2.0 * math.pi * (k / n_rg)
+            blocked = skip_portals and any(_ang_dist(a, pa) < 0.32 for pa in portal_angs)
+            if blocked:
+                if len(seg_pts) >= 2:
+                    g_trim.tube_pts(seg_pts, r=r_tube, segs=8)
+                seg_pts = []
+            else:
+                seg_pts.append((rr * math.cos(a), rr * math.sin(a), zz))
+        if len(seg_pts) >= 2:
+            g_trim.tube_pts(seg_pts, r=r_tube, segs=8)
+
+    # Smooth curved tinted-glass dome shell panels + clear sky-oculus lens (leaving both airlock portals 100% open!)
+    bm_gl = g_glass.bm
+    n_gl_az = 24
+    n_gl_el = 8
+    gl_grid = []
+    for ie in range(n_gl_el + 1):
+        phi = phi_oc * (ie / n_gl_el)
+        rr, zz = _dome_rz(phi)
+        rr_g = rr - 0.10
+        row = []
+        for ia in range(n_gl_az):
+            a = 2.0 * math.pi * (ia / n_gl_az)
+            row.append(bm_gl.verts.new((rr_g * math.cos(a), rr_g * math.sin(a), zz)))
+        gl_grid.append(row)
+    for ie in range(n_gl_el):
+        phi_mid = phi_oc * ((ie + 0.5) / n_gl_el)
+        _, z_mid = _dome_rz(phi_mid)
+        for ia in range(n_gl_az):
+            ia_n = (ia + 1) % n_gl_az
+            a_mid = 2.0 * math.pi * ((ia + 0.5) / n_gl_az)
+            # Punch wide clean openings for both airlock portals (up to z = 9.6)
+            if z_mid < 9.6 and any(_ang_dist(a_mid, pa) < 0.33 for pa in portal_angs):
+                continue
+            try:
+                bm_gl.faces.new((gl_grid[ie][ia], gl_grid[ie][ia_n], gl_grid[ie + 1][ia_n], gl_grid[ie + 1][ia]))
+            except ValueError:
+                pass
+    # Slight domed crystal-clear glass sky-oculus lens overhead framing the ringed gas giant!
+    v_oc_tip = bm_gl.verts.new((0.0, 0.0, FLOOR_Z + H_dome + 0.55))
+    for ia in range(n_gl_az):
+        ia_n = (ia + 1) % n_gl_az
+        try:
+            bm_gl.faces.new((gl_grid[-1][ia], gl_grid[-1][ia_n], v_oc_tip))
+        except ValueError:
+            pass
+
+    # 3. TWO Wide Open Walkable Chamfered Airlock Portals (South front + Tunnel docking port!)
+    portals_meta = {}
+    for p_key, p_ang, p_w, p_h, p_proj, add_sign in (
+        ("front", front_ang, 8.4, 9.0, 3.0, True),
+        ("tunnel", tunnel_ang, 7.6, 8.4, 2.2, False),
+    ):
+        # Local portal frame: +Y_local points outward along p_ang, +X_local is lateral across doorway
+        xf_p = Matrix.Rotation(p_ang - math.pi * 0.5, 4, "Z")
+        hw = p_w * 0.5
+        y_in = R - 1.65
+        y_out = R + p_proj
+        # Deep grounded portal foundation apron + smooth sloped walkable R6/R15 entry ramp (`0.0 -> FLOOR_Z`)
+        g_found.box_local(-hw - 1.3, hw + 1.3, y_in, y_out + 0.4, -2.0, FLOOR_Z - 0.02, xf_p, bevel=0.04)
+        g_floor.box_local(-hw, hw, y_in - 0.4, y_out, 0.0, FLOOR_Z, xf_p, bevel=0.02)
+        if p_key == "front":
+            # Smooth sloped walkable basalt-to-deck approach ramp (`len=2.6`, `rise=0.45` -> slope 9.8 deg!)
+            for ri in range(5):
+                t0, t1 = ri / 5.0, (ri + 1) / 5.0
+                rz_top = FLOOR_Z * (1.0 - 0.5 * (t0 + t1))
+                g_floor.box_local(-hw, hw, y_out + t0 * 2.5, y_out + t1 * 2.5 + 0.05, -0.35, rz_top, xf_p, bevel=0.015)
+        # Chamfered armored airlock bulkhead side walls + heavy angled portal header arch
+        for sgn in (-1.0, 1.0):
+            xlo = min(sgn * hw, sgn * (hw + 1.15))
+            xhi = max(sgn * hw, sgn * (hw + 1.15))
+            g_ribs.box_local(xlo, xhi, y_in, y_out, 0.35, p_h + 1.05, xf_p, bevel=0.06)
+            g_trim.box_local(xlo - 0.08, xhi + 0.08, y_out - 0.45, y_out + 0.14, 0.40, p_h + 1.15, xf_p, bevel=0.04)
+            # Warm amber vertical airlock entry beacon strips flanking portal
+            bx = sgn * (hw + 0.32)
+            g_beacon.box_local(bx - 0.08, bx + 0.08, y_out + 0.10, y_out + 0.18, 1.4, p_h - 0.8, xf_p)
+        g_ribs.box_local(-hw - 1.2, hw + 1.2, y_in, y_out, p_h, p_h + 1.35, xf_p, bevel=0.06)
+        g_trim.box_local(-hw - 1.3, hw + 1.3, y_out - 0.48, y_out + 0.16, p_h - 0.05, p_h + 1.42, xf_p, bevel=0.04)
+        g_beacon.box_local(-hw + 0.8, hw - 0.8, y_out + 0.12, y_out + 0.20, p_h + 0.08, p_h + 0.24, xf_p)
+        # Overhead illuminated "EREBUS-9" colony fascia signboard on front portal + airlock warning decal inside vestibule!
+        if add_sign and m_sign is not None:
+            sg_hw = min(hw + 0.55, 4.8)
+            p00 = xf_p @ Vector((sg_hw, y_out + 0.22, p_h + 0.34))
+            p10 = xf_p @ Vector((-sg_hw, y_out + 0.22, p_h + 0.34))
+            p11 = xf_p @ Vector((-sg_hw, y_out + 0.22, p_h + 1.62))
+            p01 = xf_p @ Vector((sg_hw, y_out + 0.22, p_h + 1.62))
+            g_ribs.box_local(-sg_hw - 0.18, sg_hw + 0.18, y_out + 0.04, y_out + 0.20, p_h + 0.24, p_h + 1.72, xf_p, bevel=0.03)
+            extra_objs.append(_add_textured_quad(f"{name}_SignFace", p00, p10, p11, p01, m_sign, collection, parent=root))
+        if add_sign and m_decal is not None:
+            # Airlock warning bulkhead stencil facing inward on left vestibule wall
+            d00 = xf_p @ Vector((-hw + 0.02, y_in + 0.75, 4.2))
+            d10 = xf_p @ Vector((-hw + 0.02, y_out - 0.65, 4.2))
+            d11 = xf_p @ Vector((-hw + 0.02, y_out - 0.65, 5.5))
+            d01 = xf_p @ Vector((-hw + 0.02, y_in + 0.75, 5.5))
+            extra_objs.append(_add_textured_quad(f"{name}_AirlockDecal", d00, d10, d11, d01, m_decal, collection, parent=root))
+        dock_local = xf_p @ Vector((0.0, y_out, FLOOR_Z))
+        portals_meta[p_key] = {
+            "width": p_w,
+            "height": p_h,
+            "local_center": [dock_local.x, dock_local.y, dock_local.z],
+            "world_center": _local_pt_to_world(cx, cy, bz, yaw_deg, dock_local.x, dock_local.y, dock_local.z),
+            "angle_rad": p_ang,
+        }
+
+    # 4. Built-in High-Craft Interior Architecture (ALL strictly inside r < R - 1.2, smooth-shaded!)
+    # 4a. Central Sculpted Octagonal Holographic Exoplanet Command Table (`*_HoloTable`, `v4_support_role="counter"`)
+    holo_x, holo_y = 0.0, -1.35
+    holo_z_top = FLOOR_Z + 3.25
+    g_holo_tbl = _BMGroup(f"{name}_HoloTable", m_hull)
+    g_holo_tbl.lathe_z(
+        holo_x,
+        holo_y,
+        [
+            (1.95, FLOOR_Z),
+            (1.95, FLOOR_Z + 0.28),
+            (1.38, FLOOR_Z + 0.62),
+            (1.18, FLOOR_Z + 2.25),
+            (2.45, FLOOR_Z + 2.88),
+            (2.72, holo_z_top - 0.16),
+            (2.65, holo_z_top),
+        ],
+        segs=8,
+    )
+    ob_holo = g_holo_tbl.finalize(collection, parent_empty=root, smooth=False)
+    if ob_holo is not None:
+        ob_holo["v4_support_role"] = "counter"
+        extra_objs.append(ob_holo)
+    # Recessed glowing cyan trim ring + holographic exoplanet map display quad + floating orbital holo-ring!
+    g_holo.cyl_z(holo_x, holo_y, FLOOR_Z + 0.26, FLOOR_Z + 0.36, 1.98, segs=8)
+    g_holo.cyl_z(holo_x, holo_y, holo_z_top - 0.12, holo_z_top - 0.04, 2.74, segs=8)
+    if m_holo_map is not None:
+        hm_hw = 1.68
+        extra_objs.append(
+            _add_textured_quad(
+                f"{name}_HoloMapFace",
+                (holo_x - hm_hw, holo_y - hm_hw, holo_z_top + 0.015),
+                (holo_x + hm_hw, holo_y - hm_hw, holo_z_top + 0.015),
+                (holo_x + hm_hw, holo_y + hm_hw, holo_z_top + 0.015),
+                (holo_x - hm_hw, holo_y + hm_hw, holo_z_top + 0.015),
+                m_holo_map,
+                collection,
+                parent=root,
+            )
+        )
+
+    # 4b. Rear Sculpted Hexagonal Containment Pedestal (`*_RelicPedestal`, `v4_support_role="counter"`) for Tier-2 Alien Relic!
+    ped_x, ped_y = 0.0, R * 0.46
+    ped_top_local = FLOOR_Z + 2.35
+    g_ped = _BMGroup(f"{name}_RelicPedestal", m_trim)
+    g_ped.lathe_z(
+        ped_x,
+        ped_y,
+        [
+            (2.65, FLOOR_Z),
+            (2.65, FLOOR_Z + 0.36),
+            (2.25, FLOOR_Z + 0.72),
+            (1.98, FLOOR_Z + 1.85),
+            (2.22, ped_top_local - 0.22),
+            (2.15, ped_top_local),
+        ],
+        segs=6,
+    )
+    ob_ped = g_ped.finalize(collection, parent_empty=root, smooth=False)
+    if ob_ped is not None:
+        ob_ped["v4_support_role"] = "counter"
+        extra_objs.append(ob_ped)
+    g_holo.cyl_z(ped_x, ped_y, FLOOR_Z + 0.34, FLOOR_Z + 0.44, 2.68, segs=6)
+    g_holo.cyl_z(ped_x, ped_y, ped_top_local - 0.16, ped_top_local - 0.08, 2.24, segs=6)
+
+    # 4c. Angled NE Laboratory Specimen Counter + 2 Illuminated Specimen Shelves (`*_LabCounter`, `*_Shelf_1..2`, strictly inside dome ellipsoid!)
+    lab_ang = math.radians(38.0)  # NE quadrant, well clear of South & West portals!
+    lab_r = R - 4.45
+    lab_cx = lab_r * math.cos(lab_ang)
+    lab_cy = lab_r * math.sin(lab_ang)
+    # Orient local +Y outward toward dome wall, local -Y facing inward toward dome center
+    xf_lab = Matrix.Translation((lab_cx, lab_cy, 0.0)) @ Matrix.Rotation(lab_ang - math.pi * 0.5, 4, "Z")
+    lab_hw = 3.25
+    # Sleek beveled dark-titanium lab backing wall frame (nested cleanly under dome ellipsoid with >0.75 stud clearance!)
+    g_ribs.box_local(-lab_hw - 0.22, lab_hw + 0.22, 0.45, 0.82, FLOOR_Z, FLOOR_Z + 7.15, xf_lab, bevel=0.04)
+    g_trim.box_local(-lab_hw - 0.28, lab_hw + 0.28, 0.40, 0.85, FLOOR_Z + 7.08, FLOOR_Z + 7.36, xf_lab, bevel=0.03)
+    # Lower Laboratory Specimen Workbench Counter (`v4_support_role="counter"`)
+    lab_cnt_z = FLOOR_Z + 3.10
+    g_lab_cnt = _BMGroup(f"{name}_LabCounter", m_trim)
+    g_ribs.box_local(-lab_hw + 0.15, lab_hw - 0.15, -1.65, 0.48, FLOOR_Z, lab_cnt_z - 0.24, xf_lab, bevel=0.03)
+    g_lab_cnt.box_local(-lab_hw, lab_hw, -1.85, 0.50, lab_cnt_z - 0.24, lab_cnt_z, xf_lab, bevel=0.03)
+    ob_lc = g_lab_cnt.finalize(collection, parent_empty=root)
+    if ob_lc is not None:
+        ob_lc["v4_support_role"] = "counter"
+        extra_objs.append(ob_lc)
+    counters_meta = [
+        {
+            "name": f"{name}_HoloTable",
+            "world_center": _local_pt_to_world(cx, cy, bz, yaw_deg, holo_x, holo_y, holo_z_top),
+            "radius": 2.55,
+            "z_top": holo_z_top,
+            "z_top_world": bz + holo_z_top,
+        },
+        {
+            "name": f"{name}_RelicPedestal",
+            "world_center": _local_pt_to_world(cx, cy, bz, yaw_deg, ped_x, ped_y, ped_top_local),
+            "radius": 2.10,
+            "z_top": ped_top_local,
+            "z_top_world": bz + ped_top_local,
+        },
+        {
+            "name": f"{name}_LabCounter",
+            "world_center": _local_pt_to_world(cx, cy, bz, yaw_deg, *(xf_lab @ Vector((0.0, -0.68, lab_cnt_z)))),
+            "yaw_deg": yaw_deg + math.degrees(lab_ang - math.pi * 0.5),
+            "length": 2.0 * lab_hw,
+            "depth": 2.30,
+            "z_top": lab_cnt_z,
+            "z_top_world": bz + lab_cnt_z,
+        },
+    ]
+    # 2 Dedicated Illuminated Specimen Shelves (`*_Shelf_1..2`, `v4_support_role="shelf"`)
+    shelves_meta = []
+    for s_idx, dz_sh in enumerate((4.65, 6.45), start=1):
+        z_sh_top = FLOOR_Z + dz_sh
+        z_sh_bot = z_sh_top - 0.22
+        sh_name = f"{name}_Shelf_{s_idx}"
+        sg = _BMGroup(sh_name, m_trim)
+        sg.box_local(-lab_hw + 0.18, lab_hw - 0.18, -0.92, 0.48, z_sh_bot, z_sh_top, xf_lab, bevel=0.025)
+        ob_sh = sg.finalize(collection, parent_empty=root)
+        if ob_sh is not None:
+            ob_sh["v4_support_role"] = "shelf"
+            extra_objs.append(ob_sh)
+        g_tung.box_local(-lab_hw + 0.45, lab_hw - 0.45, 0.15, 0.28, z_sh_bot - 0.04, z_sh_bot + 0.01, xf_lab)
+        for bkx in (-lab_hw + 0.55, -1.85, 1.85, lab_hw - 0.55):
+            g_ribs.box_local(bkx - 0.08, bkx + 0.08, -0.78, 0.46, z_sh_bot - 0.14, z_sh_bot + 0.02, xf_lab)
+            g_ribs.box_local(bkx - 0.08, bkx + 0.08, 0.34, 0.48, z_sh_bot - 0.48, z_sh_bot + 0.02, xf_lab)
+        sh_mid_l = xf_lab @ Vector((0.0, -0.22, z_sh_top))
+        shelves_meta.append({
+            "name": sh_name,
+            "world_center": _local_pt_to_world(cx, cy, bz, yaw_deg, sh_mid_l.x, sh_mid_l.y, sh_mid_l.z),
+            "yaw_deg": yaw_deg + math.degrees(lab_ang - math.pi * 0.5),
+            "length": 2.0 * (lab_hw - 0.18),
+            "depth": 1.35,
+            "z_top": z_sh_top,
+            "z_top_world": bz + z_sh_top,
+        })
+    # Framed telemetry screen mounted cleanly on the lab wall between counter and Shelf_1 (facing inward -Y_local -> left=-X, right=+X!)
+    if m_telem is not None:
+        t00 = xf_lab @ Vector((-1.65, 0.42, lab_cnt_z + 0.16))
+        t10 = xf_lab @ Vector((1.65, 0.42, lab_cnt_z + 0.16))
+        t11 = xf_lab @ Vector((1.65, 0.42, FLOOR_Z + 4.30))
+        t01 = xf_lab @ Vector((-1.65, 0.42, FLOOR_Z + 4.30))
+        extra_objs.append(_add_textured_quad(f"{name}_TelemetryFace", t00, t10, t11, t01, m_telem, collection, parent=root))
+
+    # 4d. Two Curved Built-In Hydroponic Planter Beds with Recessed Soil & Arched Grow-Light Bars (SE & NW arcs!)
+    for a_start_deg, a_end_deg in ((-55.0, -10.0), (110.0, 152.0)):
+        r_in_h = R - 3.55
+        r_out_h = R - 1.55
+        z_bed_top = FLOOR_Z + 1.55
+        n_hb = 10
+        for hk in range(n_hb):
+            a0 = math.radians(a_start_deg + (a_end_deg - a_start_deg) * (hk / n_hb))
+            a1 = math.radians(a_start_deg + (a_end_deg - a_start_deg) * ((hk + 1) / n_hb))
+            am = 0.5 * (a0 + a1)
+            rm = 0.5 * (r_in_h + r_out_h)
+            al = rm * (a1 - a0) + 0.06
+            xf_h = Matrix.Translation((rm * math.cos(am), rm * math.sin(am), 0.0)) @ Matrix.Rotation(am, 4, "Z")
+            g_ribs.box_local(-(r_out_h - r_in_h) * 0.5, (r_out_h - r_in_h) * 0.5, -al * 0.52, al * 0.52, FLOOR_Z, z_bed_top - 0.16, xf_h, bevel=0.03)
+            g_trim.box_local(-(r_out_h - r_in_h) * 0.5 - 0.06, -(r_out_h - r_in_h) * 0.5 + 0.16, -al * 0.52, al * 0.52, z_bed_top - 0.18, z_bed_top, xf_h, bevel=0.02)
+            g_trim.box_local((r_out_h - r_in_h) * 0.5 - 0.16, (r_out_h - r_in_h) * 0.5 + 0.06, -al * 0.52, al * 0.52, z_bed_top - 0.18, z_bed_top, xf_h, bevel=0.02)
+            g_soil.box_local(-(r_out_h - r_in_h) * 0.42, (r_out_h - r_in_h) * 0.42, -al * 0.50, al * 0.50, z_bed_top - 0.30, z_bed_top - 0.12, xf_h)
+        # Overhead curved warm grow-light bar supported on 2 sleek alloy posts
+        rm_g = 0.5 * (r_in_h + r_out_h)
+        gl_pts = []
+        for hk in range(n_hb + 1):
+            aa = math.radians(a_start_deg + (a_end_deg - a_start_deg) * (hk / n_hb))
+            gl_pts.append((rm_g * math.cos(aa), rm_g * math.sin(aa), z_bed_top + 2.75))
+        g_tung.tube_pts(gl_pts, r=0.06, segs=8)
+        for aa_end in (math.radians(a_start_deg + 3.0), math.radians(a_end_deg - 3.0)):
+            g_trim.cyl_z(rm_g * math.cos(aa_end), rm_g * math.sin(aa_end), z_bed_top - 0.05, z_bed_top + 2.78, 0.065, segs=8)
+
+    objs = []
+    for grp, pk, pv, sm in (
+        (g_found, "v4_support_role", "ground", False),
+        (g_floor, "v4_support_role", "floor", False),
+        (g_ribs, "v4_wall_role", "wall", True),
+        (g_trim, None, None, True),
+        (g_glass, "v4_wall_role", "glass", True),
+        (g_holo, None, None, True),
+        (g_beacon, None, None, False),
+        (g_tung, None, None, True),
+        (g_soil, "v4_support_role", "support", False),
+    ):
+        o = grp.finalize(collection, parent_empty=root, smooth=sm)
+        if o is not None:
+            if pk is not None:
+                o[pk] = pv
+            if grp is g_found:
+                o["v4_foundation_role"] = "foundation"
+                foundation_objs.append(o)
+            objs.append(o)
+    objs.extend(extra_objs)
+
+    r_in_room = R - 0.6
+    r_mn, r_mx = _local_aabb_to_world(cx, cy, bz, yaw_deg, -r_in_room, -r_in_room, FLOOR_Z - 0.1, r_in_room, r_in_room, FLOOR_Z + H_dome)
+    return {
+        "name": name,
+        "root": root,
+        "objects": objs,
+        "radius": R,
+        "dome_height": H_dome,
+        "base_z": bz,
+        "floor_z": FLOOR_Z,
+        "floor_z_world": bz + FLOOR_Z,
+        "pedestal_top_z": bz + ped_top_local,
+        "pedestal_pos_world": _local_pt_to_world(cx, cy, bz, yaw_deg, ped_x, ped_y, ped_top_local),
+        "holo_table": counters_meta[0],
+        "counters": counters_meta,
+        "shelves": shelves_meta,
+        "portals": portals_meta,
+        "foundation_objs": foundation_objs,
+        "rooms": [{"name": f"{name}_MainChamber", "min": r_mn, "max": r_mx, "min_props": 10}],
+    }
+
+
+def build_exoplanet_rover_bay(
+    name: str,
+    center: tuple[float, float, float],
+    width: float,
+    depth: float,
+    base_z: float,
+    mats: dict[str, Any],
+    collection,
+    spec: dict[str, Any] | None = None,
+) -> dict[str, Any]:
+    """Build an enterable 2-level dark-titanium Geothermal Engineering & Rover Hangar Bay.
+
+    Features deep foundation skirt (`z: -2.0..+0.45`), massive open armored blast-door bay (`>= 13.6` studs wide),
+    side catwalk bridge doorway, overhead steel I-beam gantry crane, glowing cylindrical Geothermal Reactor Core in
+    a curved titanium cage, 2 industrial steel workbenches + 2 back shelves (`v4_support_role`), and a walkable
+    2nd-level steel catwalk mezzanine (`v4_support_role="floor"`) reached via a navigable steel stair (`rise <= 0.44`).
+    """
+    import bpy
+
+    spec = spec or {}
+    W = max(22.0, float(width))
+    D = max(18.0, float(depth))
+    H = float(spec.get("height", 17.6))
+    WT = 1.25
+    bz = float(base_z)
+    cx, cy = float(center[0]), float(center[1])
+    yaw_deg = float(spec.get("yaw", spec.get("yaw_deg", 0.0)))
+    bridge_side = str(spec.get("bridge_side", "east")).lower()
+    graphics = spec.get("graphics") or {}
+
+    m_hull = _pick_mat(mats, "titanium_hull_dark", "iron", "bronze_arch")
+    m_trim = _pick_mat(mats, "titanium_trim_light", "plinth", "cornice", "brass")
+    m_grate = _pick_mat(mats, "grated_steel_catwalk", "titanium_hull_dark", "floor", "iron")
+    m_glass = _pick_mat(mats, "glass")
+    m_reactor = _pick_mat(mats, "reactor_core_cyan", "holo_cyan_display", "biolum_crystal_cyan", "bulb")
+    m_beacon = _pick_mat(mats, "beacon_amber_strip", "venetian_lantern_glass", "bulb")
+    m_tungsten = _pick_mat(mats, "tungsten_interior_strip", "venetian_lantern_glass", "bulb")
+    m_telem = _pick_mat(graphics, "panel_telemetry", "telemetry_mat") or _pick_mat(mats, "panel_telemetry", "telemetry_mat", "holo_cyan_display")
+
+    root = bpy.data.objects.new(name, None)
+    root.location = (cx, cy, bz)
+    root.rotation_euler = (0.0, 0.0, math.radians(yaw_deg))
+    collection.objects.link(root)
+
+    FLOOR_Z = 0.45
+    MEZZ_Z = FLOOR_Z + 8.36  # 19 steps x 0.44 = 8.36 (R6/R15 walkable!)
+    g_found = _BMGroup(f"{name}_Foundation", m_hull)
+    g_floor = _BMGroup(f"{name}_Floor", m_grate)
+    g_mezz = _BMGroup(f"{name}_Mezzanine", m_grate)
+    g_wall = _BMGroup(f"{name}_RoverBayWall", m_hull)
+    g_trim = _BMGroup(f"{name}_RoverBayTrim", m_trim)
+    g_glass = _BMGroup(f"{name}_GlassWall", m_glass)
+    g_react = _BMGroup(f"{name}_ReactorCore", m_reactor)
+    g_beacon = _BMGroup(f"{name}_Beacons", m_beacon)
+    g_tung = _BMGroup(f"{name}_InteriorLights", m_tungsten)
+    extra_objs = []
+    foundation_objs = []
+
+    # 1. Deep foundation skirt + ground-floor grated deck + walkable sloped front rover apron ramp
+    g_found.box(-W / 2 - 0.65, W / 2 + 0.65, -D / 2 - 0.65, D / 2 + 0.65, -2.0, FLOOR_Z - 0.02, bevel=0.05)
+    g_floor.box(-W / 2 + 0.15, W / 2 - 0.15, -D / 2 - 0.15, D / 2 - 0.15, 0.0, FLOOR_Z, bevel=0.02)
+    door_hw = min(6.9, W * 0.25)  # 13.8 studs clear rover blast-door width!
+    door_h = 11.6
+    # Smooth walkable front rover bay entry ramp (`len=2.8`, `rise=0.45` -> 9.1 deg slope)
+    for ri in range(5):
+        t0, t1 = ri / 5.0, (ri + 1) / 5.0
+        rz_top = FLOOR_Z * (1.0 - 0.5 * (t0 + t1))
+        g_floor.box(-door_hw, door_hw, -D / 2 - 0.15 - t1 * 2.8, -D / 2 - 0.15 - t0 * 2.8 + 0.05, -0.40, rz_top, bevel=0.015)
+
+    # 2. Chamfered Dark-Titanium Hangar Walls + Massive Open Front Blast-Door Bay + Side Bridge Doorway
+    # Front wall (`Y = -D/2`): punched massive rover bay [-door_hw, +door_hw], z: FLOOR_Z .. FLOOR_Z + door_h
+    g_wall.box(-W / 2, -door_hw, -D / 2, -D / 2 + WT, FLOOR_Z, H)
+    g_wall.box(door_hw, W / 2, -D / 2, -D / 2 + WT, FLOOR_Z, H)
+    g_wall.box(-door_hw, door_hw, -D / 2, -D / 2 + WT, FLOOR_Z + door_h, H)
+    # Armored chamfered blast-door frame + parked overhead blast-door lip + amber caution strips
+    g_trim.box(-door_hw - 0.65, -door_hw + 0.05, -D / 2 - 0.35, -D / 2 + WT + 0.20, FLOOR_Z, FLOOR_Z + door_h + 0.65, bevel=0.05)
+    g_trim.box(door_hw - 0.05, door_hw + 0.65, -D / 2 - 0.35, -D / 2 + WT + 0.20, FLOOR_Z, FLOOR_Z + door_h + 0.65, bevel=0.05)
+    g_trim.box(-door_hw - 0.72, door_hw + 0.72, -D / 2 - 0.42, -D / 2 + WT + 0.24, FLOOR_Z + door_h - 0.15, FLOOR_Z + door_h + 0.95, bevel=0.05)
+    g_beacon.box(-door_hw + 0.5, door_hw - 0.5, -D / 2 - 0.45, -D / 2 - 0.38, FLOOR_Z + door_h + 0.12, FLOOR_Z + door_h + 0.34)
+    for sgn in (-1.0, 1.0):
+        g_beacon.box(sgn * (door_hw + 0.28) - 0.08, sgn * (door_hw + 0.28) + 0.08, -D / 2 - 0.38, -D / 2 - 0.31, FLOOR_Z + 1.4, FLOOR_Z + door_h - 0.8)
+
+    # Back wall (`Y = +D/2`)
+    g_wall.box(-W / 2, W / 2, D / 2 - WT, D / 2, FLOOR_Z, H)
+
+    # East & West side walls (punch walkable catwalk bridge doorway on `bridge_side` + upper mezzanine panoramic window!)
+    br_sgn = 1.0 if bridge_side == "east" else -1.0
+    br_y0, br_y1 = -4.2, 4.2  # 8.4 studs wide clear doorway onto magma-rift catwalk bridge!
+    br_z1 = FLOOR_Z + 8.6
+    for sgn in (-1.0, 1.0):
+        xo = sgn * (W / 2)
+        xi = sgn * (W / 2 - WT)
+        xlo, xhi = min(xo, xi), max(xo, xi)
+        if sgn == br_sgn:
+            # Ground-floor wall with punched catwalk bridge doorway [br_y0, br_y1]
+            g_wall.box(xlo, xhi, -D / 2 + WT, br_y0, FLOOR_Z, MEZZ_Z + 1.4)
+            g_wall.box(xlo, xhi, br_y1, D / 2 - WT, FLOOR_Z, MEZZ_Z + 1.4)
+            g_wall.box(xlo, xhi, br_y0, br_y1, br_z1, MEZZ_Z + 1.4)
+            # Chamfered doorway portal trim + amber exit beacons
+            g_trim.box(xlo - 0.18, xhi + 0.18, br_y0 - 0.42, br_y0 + 0.04, FLOOR_Z, br_z1 + 0.45, bevel=0.04)
+            g_trim.box(xlo - 0.18, xhi + 0.18, br_y1 - 0.04, br_y1 + 0.42, FLOOR_Z, br_z1 + 0.45, bevel=0.04)
+            g_trim.box(xlo - 0.22, xhi + 0.22, br_y0 - 0.45, br_y1 + 0.45, br_z1 - 0.05, br_z1 + 0.55, bevel=0.04)
+            g_beacon.box(xo + sgn * 0.18, xo + sgn * 0.25, br_y0 + 0.6, br_y1 - 0.6, br_z1 + 0.10, br_z1 + 0.28)
+            # Upper mezzanine panoramic window overlooking the glowing magma rift!
+            mw_y0, mw_y1 = -D / 2 + 4.5, D / 2 - 2.6
+            mw_z0, mw_z1 = MEZZ_Z + 1.4, H - 1.8
+            g_wall.box(xlo, xhi, -D / 2 + WT, mw_y0, MEZZ_Z + 1.4, H)
+            g_wall.box(xlo, xhi, mw_y1, D / 2 - WT, MEZZ_Z + 1.4, H)
+            g_wall.box(xlo, xhi, mw_y0, mw_y1, mw_z1, H)
+            g_glass.box(0.5 * (xlo + xhi) - 0.04, 0.5 * (xlo + xhi) + 0.04, mw_y0, mw_y1, mw_z0, mw_z1)
+            for mk in range(5):
+                my = mw_y0 + (mw_y1 - mw_y0) * (mk / 4.0)
+                g_trim.box(xlo - 0.10, xhi + 0.10, my - 0.12, my + 0.12, mw_z0, mw_z1, bevel=0.02)
+        else:
+            g_wall.box(xlo, xhi, -D / 2 + WT, D / 2 - WT, FLOOR_Z, H)
+
+    # Heavy exterior titanium structural buttress ribs, brushed-alloy horizontal armor belt courses,
+    # recessed panel ribs, & subtle illuminated amber/cyan exterior bulkhead accent strips on ALL 4 facades!
+    for rx in (-W / 2 + 0.2, -W * 0.25, 0.0, W * 0.25, W / 2 - 0.2):
+        g_trim.box(rx - 0.36, rx + 0.36, -D / 2 - 0.45, D / 2 + 0.45, H - 0.45, H + 0.72, bevel=0.05)
+    g_wall.box(-W / 2 - 0.45, W / 2 + 0.45, -D / 2 - 0.45, D / 2 + 0.45, H - 0.65, H + 0.35, bevel=0.06)
+    # 4 chamfered exterior corner armor columns + upper amber clearance markers
+    for sx_c in (-1.0, 1.0):
+        for sy_c in (-1.0, 1.0):
+            cx_c = sx_c * (W / 2)
+            cy_c = sy_c * (D / 2)
+            g_trim.box(cx_c - 0.48, cx_c + 0.48, cy_c - 0.48, cy_c + 0.48, FLOOR_Z, H + 0.35, bevel=0.05)
+            # Subtle vertical amber corner clearance strip near upper parapet
+            g_beacon.box(
+                cx_c + sx_c * 0.46 - 0.04,
+                cx_c + sx_c * 0.46 + 0.04,
+                cy_c - 0.14,
+                cy_c + 0.14,
+                H - 3.6,
+                H - 1.35,
+            )
+            g_beacon.box(
+                cx_c - 0.14,
+                cx_c + 0.14,
+                cy_c + sy_c * 0.46 - 0.04,
+                cy_c + sy_c * 0.46 + 0.04,
+                H - 3.6,
+                H - 1.35,
+            )
+    # Side wall (East & West) vertical brushed-alloy pilasters + horizontal belt girders + cyan/amber accent strips
+    for ry in (-D / 2 + 2.2, -D * 0.15, D * 0.15, D / 2 - 2.2):
+        for sgn in (-1.0, 1.0):
+            g_trim.box(sgn * (W / 2) - 0.32, sgn * (W / 2) + 0.32, ry - 0.35, ry + 0.35, FLOOR_Z, H + 0.35, bevel=0.04)
+    for sgn in (-1.0, 1.0):
+        xo_s = sgn * (W / 2)
+        xa, xb = min(xo_s - 0.04, xo_s + sgn * 0.24), max(xo_s - 0.04, xo_s + sgn * 0.24)
+        xc_a, xc_b = min(xo_s + sgn * 0.22, xo_s + sgn * 0.28), max(xo_s + sgn * 0.22, xo_s + sgn * 0.28)
+        # Upper cornice alloy band + recessed cyan bulkhead strip along full side length
+        g_trim.box(xa, xb, -D / 2 + 0.5, D / 2 - 0.5, H - 1.45, H - 0.85, bevel=0.03)
+        g_react.box(xc_a, xc_b, -D / 2 + 1.8, D / 2 - 1.8, H - 1.22, H - 1.08)
+        # Mezzanine horizontal armor belt course + cyan telemetry accent (split cleanly around bridge doorway on br_sgn!)
+        if sgn == br_sgn:
+            for seg_y0, seg_y1 in ((-D / 2 + 0.5, br_y0 - 0.48), (br_y1 + 0.48, D / 2 - 0.5)):
+                if seg_y1 - seg_y0 > 0.8:
+                    g_trim.box(xa, xb, seg_y0, seg_y1, MEZZ_Z - 0.42, MEZZ_Z + 0.26, bevel=0.03)
+                    g_react.box(xc_a, xc_b, seg_y0 + 0.4, seg_y1 - 0.4, MEZZ_Z - 0.16, MEZZ_Z - 0.02)
+                    g_trim.box(xa, xb, seg_y0, seg_y1, FLOOR_Z + 0.10, FLOOR_Z + 0.68, bevel=0.03)
+        else:
+            g_trim.box(xa, xb, -D / 2 + 0.5, D / 2 - 0.5, MEZZ_Z - 0.42, MEZZ_Z + 0.26, bevel=0.03)
+            g_react.box(xc_a, xc_b, -D / 2 + 1.8, D / 2 - 1.8, MEZZ_Z - 0.16, MEZZ_Z - 0.02)
+            g_trim.box(xa, xb, -D / 2 + 0.5, D / 2 - 0.5, FLOOR_Z + 0.10, FLOOR_Z + 0.68, bevel=0.03)
+            # Recessed exterior horizontal louver ribs on solid opposite flank
+            for z_lv in (FLOOR_Z + 3.2, FLOOR_Z + 4.4, FLOOR_Z + 5.6, MEZZ_Z + 2.4, MEZZ_Z + 3.8):
+                g_trim.box(xa, xb, -D * 0.28, D * 0.28, z_lv - 0.12, z_lv + 0.12, bevel=0.02)
+    # Front (Y = -D/2) & Back (Y = +D/2) brushed-alloy exterior panel ribs, mezzanine belt girders & illuminated accent strips!
+    for sy_fb in (-1.0, 1.0):
+        yo_fb = sy_fb * (D / 2)
+        ya, yb = min(yo_fb - 0.04, yo_fb + sy_fb * 0.24), max(yo_fb - 0.04, yo_fb + sy_fb * 0.24)
+        yc_a, yc_b = min(yo_fb + sy_fb * 0.22, yo_fb + sy_fb * 0.28), max(yo_fb + sy_fb * 0.22, yo_fb + sy_fb * 0.28)
+        # Upper cornice alloy band + subtle cyan status strip + amber hangar header accents
+        g_trim.box(-W / 2 + 0.5, W / 2 - 0.5, ya, yb, H - 1.45, H - 0.85, bevel=0.03)
+        g_react.box(-W / 2 + 1.8, W / 2 - 1.8, yc_a, yc_b, H - 1.22, H - 1.08)
+        if sy_fb < 0.0:
+            # Front facade: vertical ribs flanking blast door & upper header fins + side panel armor belts & glowing cyan/amber strips
+            for fx_rib in (-W / 2 + 3.6, -door_hw - 1.15, door_hw + 1.15, W / 2 - 3.6):
+                g_trim.box(fx_rib - 0.28, fx_rib + 0.28, yo_fb - 0.30, yo_fb + 0.08, FLOOR_Z, H + 0.30, bevel=0.04)
+            for fx_hdr in (-door_hw * 0.55, 0.0, door_hw * 0.55):
+                g_trim.box(fx_hdr - 0.24, fx_hdr + 0.24, yo_fb - 0.28, yo_fb + 0.06, FLOOR_Z + door_h + 0.90, H - 0.80, bevel=0.03)
+            # Horizontal recessed louver slats on the wide upper blast-door header (`z: door_h + 1.8 .. H - 1.9`)
+            for z_hl in (FLOOR_Z + door_h + 2.0, FLOOR_Z + door_h + 3.1):
+                if z_hl < H - 1.7:
+                    g_trim.box(-door_hw + 0.5, door_hw - 0.5, ya, yb, z_hl - 0.14, z_hl + 0.14, bevel=0.02)
+            # Flanking lower-and-mezzanine armor belt courses & glowing cyan accent bars beside blast door
+            for seg_x0, seg_x1 in ((-W / 2 + 0.55, -door_hw - 0.72), (door_hw + 0.72, W / 2 - 0.55)):
+                if seg_x1 - seg_x0 > 1.2:
+                    g_trim.box(seg_x0, seg_x1, ya, yb, FLOOR_Z + 0.10, FLOOR_Z + 0.68, bevel=0.03)
+                    g_trim.box(seg_x0, seg_x1, ya, yb, MEZZ_Z - 0.42, MEZZ_Z + 0.26, bevel=0.03)
+                    g_react.box(seg_x0 + 0.45, seg_x1 - 0.45, yc_a, yc_b, MEZZ_Z - 0.16, MEZZ_Z - 0.02)
+                    # Subtle amber exterior bulkhead accent bar on upper flanking panels
+                    g_beacon.box(seg_x0 + 0.65, seg_x1 - 0.65, yc_a, yc_b, FLOOR_Z + door_h + 0.18, FLOOR_Z + door_h + 0.34)
+                    for z_fl in (FLOOR_Z + 3.0, FLOOR_Z + 4.4, FLOOR_Z + 5.8):
+                        g_trim.box(seg_x0 + 0.45, seg_x1 - 0.45, ya, yb, z_fl - 0.11, z_fl + 0.11, bevel=0.02)
+        else:
+            # Back facade: 4 vertical structural pilasters + full-width mezzanine belt + cyan accent strip + louvers
+            for bx_rib in (-W * 0.32, -W * 0.11, W * 0.11, W * 0.32):
+                g_trim.box(bx_rib - 0.28, bx_rib + 0.28, yo_fb - 0.08, yo_fb + 0.30, FLOOR_Z, H + 0.30, bevel=0.04)
+            g_trim.box(-W / 2 + 0.5, W / 2 - 0.5, ya, yb, FLOOR_Z + 0.10, FLOOR_Z + 0.68, bevel=0.03)
+            g_trim.box(-W / 2 + 0.5, W / 2 - 0.5, ya, yb, MEZZ_Z - 0.42, MEZZ_Z + 0.26, bevel=0.03)
+            g_react.box(-W / 2 + 1.8, W / 2 - 1.8, yc_a, yc_b, MEZZ_Z - 0.16, MEZZ_Z - 0.02)
+    # Warm & crisp interior ceiling light troughs illuminating both rover bay & mezzanine
+    for lx_t in (-W * 0.26, 0.0, W * 0.26):
+        g_tung.box(lx_t - 0.22, lx_t + 0.22, -D / 2 + 2.5, D / 2 - 2.5, H - 0.72, H - 0.62)
+
+    # 3. Overhead Steel I-Beam Gantry Crane + Glowing Geothermal Reactor Core + Rover Parking Bay Guides!
+    # Inlaid amber rover parking bay floor lines (keeping X in [-6.0, +5.0], Y in [-D/2+1.5, +2.0] wide open!)
+    for bx_g in (-5.6, 5.2):
+        g_beacon.box(bx_g - 0.12, bx_g + 0.12, -D / 2 + 1.5, 2.2, FLOOR_Z - 0.01, FLOOR_Z + 0.025)
+    # Overhead gantry rails & yellow/alloy traveling I-beam bridge crane
+    z_crane = H - 3.6
+    for sgn in (-1.0, 1.0):
+        g_trim.box(sgn * (W / 2 - WT - 0.35) - 0.25, sgn * (W / 2 - WT - 0.35) + 0.25, -D / 2 + 1.8, D / 2 - 1.8, z_crane - 0.35, z_crane + 0.35, bevel=0.03)
+    y_gantry = -2.2
+    g_trim.box(-W / 2 + WT + 0.2, W / 2 - WT - 0.2, y_gantry - 0.45, y_gantry + 0.45, z_crane + 0.15, z_crane + 1.05, bevel=0.04)
+    g_beacon.box(-1.1, 1.1, y_gantry - 0.58, y_gantry + 0.58, z_crane - 0.55, z_crane + 0.25, bevel=0.03)
+    g_trim.cyl_z(0.0, y_gantry, z_crane - 2.2, z_crane - 0.50, 0.06, segs=8)
+
+    # Glowing Cylindrical Geothermal Reactor Core in back-left corner (`X = -W/2 + 4.4, Y = D/2 - 4.4`)
+    rc_x = -W / 2 + 4.6
+    rc_y = D / 2 - 4.5
+    g_trim.lathe_z(rc_x, rc_y, [(2.15, FLOOR_Z), (2.15, FLOOR_Z + 0.55), (1.72, FLOOR_Z + 1.05)], segs=14)
+    g_trim.lathe_z(rc_x, rc_y, [(1.72, MEZZ_Z - 1.15), (2.15, MEZZ_Z - 0.60), (2.15, MEZZ_Z - 0.05)], segs=14)
+    g_react.cyl_z(rc_x, rc_y, FLOOR_Z + 0.95, MEZZ_Z - 1.05, 1.08, segs=16)
+    # 6 Curved titanium reactor safety cage ribs + cooling manifold pipes into rear wall
+    for k in range(6):
+        a = k * (math.pi / 3.0)
+        ca, sa = math.cos(a), math.sin(a)
+        rib_p = [
+            (rc_x + 1.72 * ca, rc_y + 1.72 * sa, FLOOR_Z + 0.85),
+            (rc_x + 1.92 * ca, rc_y + 1.92 * sa, 0.5 * (FLOOR_Z + MEZZ_Z)),
+            (rc_x + 1.72 * ca, rc_y + 1.72 * sa, MEZZ_Z - 0.95),
+        ]
+        g_trim.tube_pts(rib_p, r=0.11, segs=8)
+    for zp in (FLOOR_Z + 2.4, FLOOR_Z + 5.2):
+        g_trim.tube_pts([(rc_x, rc_y + 1.15, zp), (rc_x, D / 2 - WT + 0.15, zp)], r=0.22, segs=10)
+
+    # 4. Two Heavy Industrial Steel Workbenches (`*_Workbench_1..2`, `v4_support_role="counter"`) + 2 Back Shelves (`*_Shelf_1..2`)
+    y_wall_b = D / 2 - WT
+    wb_z_top = FLOOR_Z + 3.20
+    wb_specs = [(-3.0, 3.2), (4.4, 10.6)]
+    counters_meta = []
+    for wi, (wx0, wx1) in enumerate(wb_specs, start=1):
+        wb_name = f"{name}_Workbench_{wi}"
+        gw = _BMGroup(wb_name, m_trim)
+        # Sturdy steel legs + lower cross-stretcher + thick beveled industrial steel tabletop
+        for lx_l in (wx0 + 0.22, wx1 - 0.22):
+            for ly_l in (y_wall_b - 2.35, y_wall_b - 0.22):
+                g_wall.box(lx_l - 0.12, lx_l + 0.12, ly_l - 0.12, ly_l + 0.12, FLOOR_Z, wb_z_top - 0.22)
+        g_wall.box(wx0 + 0.2, wx1 - 0.2, y_wall_b - 2.2, y_wall_b - 0.2, FLOOR_Z + 0.65, FLOOR_Z + 0.82)
+        gw.box(wx0, wx1, y_wall_b - 2.55, y_wall_b + 0.04, wb_z_top - 0.24, wb_z_top, bevel=0.025)
+        ob_wb = gw.finalize(collection, parent_empty=root)
+        if ob_wb is not None:
+            ob_wb["v4_support_role"] = "counter"
+            extra_objs.append(ob_wb)
+        counters_meta.append({
+            "name": wb_name,
+            "x": [wx0, wx1],
+            "y": [y_wall_b - 2.55, y_wall_b],
+            "world_center": _local_pt_to_world(cx, cy, bz, yaw_deg, 0.5 * (wx0 + wx1), y_wall_b - 1.28, wb_z_top),
+            "z_top": wb_z_top,
+            "z_top_world": bz + wb_z_top,
+        })
+
+    shelves_meta = []
+    sh_x0, sh_x1 = -2.6, 10.4
+    sh_y0, sh_y1 = y_wall_b - 1.36, y_wall_b + 0.04
+    for s_idx, dz_sh in enumerate((5.25, 7.10), start=1):
+        z_sh_top = FLOOR_Z + dz_sh
+        z_sh_bot = z_sh_top - 0.22
+        sh_name = f"{name}_Shelf_{s_idx}"
+        sg = _BMGroup(sh_name, m_trim)
+        sg.box(sh_x0, sh_x1, sh_y0, sh_y1, z_sh_bot, z_sh_top, bevel=0.02)
+        ob_sh = sg.finalize(collection, parent_empty=root)
+        if ob_sh is not None:
+            ob_sh["v4_support_role"] = "shelf"
+            extra_objs.append(ob_sh)
+        g_tung.box(sh_x0 + 0.4, sh_x1 - 0.4, y_wall_b - 0.30, y_wall_b - 0.18, z_sh_bot - 0.04, z_sh_bot + 0.01)
+        for bkx in (-2.0, 2.0, 6.0, 9.8):
+            g_wall.box(bkx - 0.08, bkx + 0.08, sh_y0 + 0.16, y_wall_b + 0.04, z_sh_bot - 0.12, z_sh_bot + 0.02)
+            g_wall.box(bkx - 0.08, bkx + 0.08, y_wall_b - 0.10, y_wall_b + 0.04, z_sh_bot - 0.46, z_sh_bot + 0.02)
+        shelves_meta.append({
+            "name": sh_name,
+            "x": [sh_x0, sh_x1],
+            "y_usable": [sh_y0, y_wall_b],
+            "world_center": _local_pt_to_world(cx, cy, bz, yaw_deg, 0.5 * (sh_x0 + sh_x1), y_wall_b - 0.68, z_sh_top),
+            "z_top": z_sh_top,
+            "z_top_world": bz + z_sh_top,
+        })
+    if m_telem is not None:
+        # Facing inward (-Y) toward rover hangar -> left=-X (0.2), right=+X (4.8) so text reads left-to-right!
+        extra_objs.append(
+            _add_textured_quad(
+                f"{name}_TelemetryWall",
+                (0.2, y_wall_b - 0.06, wb_z_top + 0.25),
+                (4.8, y_wall_b - 0.06, wb_z_top + 0.25),
+                (4.8, y_wall_b - 0.06, wb_z_top + 1.85),
+                (0.2, y_wall_b - 0.06, wb_z_top + 1.85),
+                m_telem,
+                collection,
+                parent=root,
+            )
+        )
+
+    # 5. Walkable 2nd-Level Steel Catwalk Mezzanine (`*_Mezzanine`, `v4_support_role="floor"`) + Walkable Industrial Staircase!
+    mezz_y0 = D / 2 - 7.6
+    mezz_y1 = D / 2 - WT + 0.08
+    g_mezz.box(-W / 2 + WT - 0.08, W / 2 - WT + 0.08, mezz_y0, mezz_y1, MEZZ_Z - 0.38, MEZZ_Z, bevel=0.025)
+    # East observation catwalk wing overlooking magma rift window!
+    if br_sgn > 0:
+        g_mezz.box(W / 2 - WT - 5.2, W / 2 - WT + 0.08, -D / 2 + 4.5, mezz_y0 + 0.15, MEZZ_Z - 0.38, MEZZ_Z, bevel=0.025)
+    # Structural support columns under mezzanine front edge (clear of rover bay!)
+    for sx_m in (-W / 2 + WT + 0.35, -3.5, 4.2, W / 2 - WT - 0.35):
+        g_trim.box(sx_m - 0.24, sx_m + 0.24, mezz_y0 + 0.15, mezz_y0 + 0.65, FLOOR_Z, MEZZ_Z - 0.34, bevel=0.02)
+    # Smooth 10-seg tubular steel safety railings along mezzanine front edge (leaving West stair landing open!)
+    st_x0 = -W / 2 + WT + 0.25
+    st_x1 = st_x0 + 4.0  # 4.0 studs wide walkable steel staircase!
+    rail_x0 = st_x1 + 0.25
+    rail_x1 = W / 2 - WT - (5.2 if br_sgn > 0 else 0.25)
+    g_trim.tube_pts([(rail_x0, mezz_y0 + 0.15, MEZZ_Z + 3.10), (rail_x1, mezz_y0 + 0.15, MEZZ_Z + 3.10)], r=0.075, segs=10)
+    g_trim.tube_pts([(rail_x0, mezz_y0 + 0.15, MEZZ_Z + 1.60), (rail_x1, mezz_y0 + 0.15, MEZZ_Z + 1.60)], r=0.055, segs=8)
+    n_mp = max(3, int(round((rail_x1 - rail_x0) / 3.8)) + 1)
+    for pk in range(n_mp):
+        px_m = rail_x0 + (rail_x1 - rail_x0) * (pk / max(1, n_mp - 1))
+        g_trim.cyl_z(px_m, mezz_y0 + 0.15, MEZZ_Z, MEZZ_Z + 3.12, 0.065, segs=8)
+    # Walkable industrial steel staircase climbing from ground floor (`Y=-D/2+3.0`) up to West mezzanine (`Y=mezz_y0`)
+    st_y0 = -D / 2 + 2.8
+    st_y1 = mezz_y0 + 0.05
+    n_st = 19
+    st_rise = (MEZZ_Z - FLOOR_Z) / n_st  # 0.44 studs/step -> R6/R15 walkable!
+    st_run = (st_y1 - st_y0) / n_st
+    for si in range(n_st):
+        sz_top = FLOOR_Z + (si + 1) * st_rise
+        sy_a = st_y0 + si * st_run
+        sy_b = sy_a + st_run + 0.10
+        g_mezz.box(st_x0, st_x1, sy_a, sy_b, sz_top - 0.18, sz_top, bevel=0.015)
+    # Sloped steel stair stringers + smooth tubular handrail
+    for sx_s in (st_x0 + 0.08, st_x1 - 0.08):
+        g_trim.tube_pts([(sx_s, st_y0, FLOOR_Z + 0.15), (sx_s, st_y1, MEZZ_Z - 0.15)], r=0.14, segs=8)
+    g_trim.tube_pts([(st_x1 - 0.10, st_y0, FLOOR_Z + 3.10), (st_x1 - 0.10, st_y1, MEZZ_Z + 3.10)], r=0.075, segs=10)
+    for sk in range(0, n_st + 1, 4):
+        sy_p = st_y0 + sk * st_run
+        sz_p = FLOOR_Z + sk * st_rise
+        g_trim.cyl_z(st_x1 - 0.10, sy_p, sz_p, sz_p + 3.12, 0.055, segs=8)
+
+    objs = []
+    for grp, pk, pv, sm in (
+        (g_found, "v4_support_role", "ground", False),
+        (g_floor, "v4_support_role", "floor", False),
+        (g_mezz, "v4_support_role", "floor", False),
+        (g_wall, "v4_wall_role", "wall", False),
+        (g_trim, None, None, True),
+        (g_glass, "v4_wall_role", "glass", False),
+        (g_react, None, None, True),
+        (g_beacon, None, None, False),
+        (g_tung, None, None, False),
+    ):
+        o = grp.finalize(collection, parent_empty=root, smooth=sm)
+        if o is not None:
+            if pk is not None:
+                o[pk] = pv
+            if grp is g_found:
+                o["v4_foundation_role"] = "foundation"
+                foundation_objs.append(o)
+            objs.append(o)
+    objs.extend(extra_objs)
+
+    g_mn, g_mx = _local_aabb_to_world(cx, cy, bz, yaw_deg, -W / 2 + WT, -D / 2 + WT, FLOOR_Z - 0.1, W / 2 - WT, D / 2 - WT, MEZZ_Z - 0.2)
+    m_mn, m_mx = _local_aabb_to_world(cx, cy, bz, yaw_deg, -W / 2 + WT, mezz_y0 - 0.2, MEZZ_Z - 0.1, W / 2 - WT, D / 2 - WT, H - 0.4)
+    return {
+        "name": name,
+        "root": root,
+        "objects": objs,
+        "width": W,
+        "depth": D,
+        "height": H,
+        "base_z": bz,
+        "floor_z": FLOOR_Z,
+        "floor_z_world": bz + FLOOR_Z,
+        "mezzanine_z": MEZZ_Z,
+        "mezzanine_z_world": bz + MEZZ_Z,
+        "rover_bay_center_world": _local_pt_to_world(cx, cy, bz, yaw_deg, -0.4, -3.6, FLOOR_Z),
+        "counters": counters_meta,
+        "shelves": shelves_meta,
+        "doorways": {
+            "front_bay": {"width": 2.0 * door_hw, "height": door_h, "world_center": _local_pt_to_world(cx, cy, bz, yaw_deg, 0.0, -D / 2, FLOOR_Z)},
+            "bridge_port": {"width": br_y1 - br_y0, "height": br_z1 - FLOOR_Z, "world_center": _local_pt_to_world(cx, cy, bz, yaw_deg, br_sgn * W / 2, 0.0, FLOOR_Z)},
+        },
+        "foundation_objs": foundation_objs,
+        "rooms": [
+            {"name": f"{name}_HangarFloor", "min": g_mn, "max": g_mx, "min_props": 10},
+            {"name": f"{name}_ControlMezzanine", "min": m_mn, "max": m_mx, "min_props": 3},
+        ],
+    }
+
+
+def build_exoplanet_cantina(
+    name: str,
+    center: tuple[float, float, float],
+    width: float,
+    depth: float,
+    base_z: float,
+    mats: dict[str, Any],
+    collection,
+    spec: dict[str, Any] | None = None,
+) -> dict[str, Any]:
+    """Build a warm, cozy, inhabited Crew Cantina & Quarters building for Erebus-9.
+
+    Features deep foundation skirt (`z: -2.0..+0.45`), warm honey-oak & titanium floor (`v4_support_role="floor"`),
+    wide open sliding bulkhead front entrance + dockable sky-tunnel port, panoramic canyon windows, vaulted oak &
+    titanium ceiling ribs with warm 2700K tungsten light troughs, titanium & warm-oak galley bar counter (`*_BarCounter`)
+    + 2 illuminated back-bar shelves (`*_Shelf_1..2`), 2 sculpted smooth-curved padded crew dining booths + tables
+    (`*_BoothTable_1..2`), and a Crew Quarters alcove with 2 smooth rounded sleeping-pod berths & crew lockers!
+    """
+    import bpy
+
+    spec = spec or {}
+    W = max(20.0, float(width))
+    D = max(16.0, float(depth))
+    H = float(spec.get("height", 11.8))
+    WT = 1.20
+    bz = float(base_z)
+    cx, cy = float(center[0]), float(center[1])
+    yaw_deg = float(spec.get("yaw", spec.get("yaw_deg", 0.0)))
+    tunnel_side = str(spec.get("tunnel_side", "east")).lower()
+    graphics = spec.get("graphics") or {}
+
+    m_hull = _pick_mat(mats, "titanium_hull_dark", "iron", "bronze_arch")
+    m_trim = _pick_mat(mats, "titanium_trim_light", "plinth", "cornice", "brass")
+    m_oak = _pick_mat(mats, "cantina_warm_oak", "cedar_slats", "floor", "wood_dark")
+    m_booth = _pick_mat(mats, "crimson_velvet", "awning_burg", "cantina_warm_oak", "wood_dark")
+    m_brass = _pick_mat(mats, "brass", "titanium_trim_light")
+    m_glass = _pick_mat(mats, "glass")
+    m_beacon = _pick_mat(mats, "beacon_amber_strip", "venetian_lantern_glass", "bulb")
+    m_tungsten = _pick_mat(mats, "tungsten_interior_strip", "venetian_lantern_glass", "bulb")
+    m_telem = _pick_mat(graphics, "panel_telemetry", "telemetry_mat") or _pick_mat(mats, "panel_telemetry", "telemetry_mat", "holo_cyan_display")
+
+    root = bpy.data.objects.new(name, None)
+    root.location = (cx, cy, bz)
+    root.rotation_euler = (0.0, 0.0, math.radians(yaw_deg))
+    collection.objects.link(root)
+
+    FLOOR_Z = 0.45
+    g_found = _BMGroup(f"{name}_Foundation", m_hull)
+    g_floor = _BMGroup(f"{name}_Floor", m_oak)
+    g_wall = _BMGroup(f"{name}_CantinaWall", m_hull)
+    g_trim = _BMGroup(f"{name}_CantinaTrim", m_trim)
+    g_oak = _BMGroup(f"{name}_WarmOakTrim", m_oak)
+    g_booths = _BMGroup(f"{name}_DiningBooths", m_booth)
+    g_brass = _BMGroup(f"{name}_BrassAccents", m_brass)
+    g_glass = _BMGroup(f"{name}_GlassWall", m_glass)
+    g_beacon = _BMGroup(f"{name}_Beacons", m_beacon)
+    g_tung = _BMGroup(f"{name}_TungstenLights", m_tungsten)
+    extra_objs = []
+    foundation_objs = []
+
+    # 1. Deep foundation skirt + warm honey-oak interior floor + walkable sloped front entry ramp
+    g_found.box(-W / 2 - 0.60, W / 2 + 0.60, -D / 2 - 0.60, D / 2 + 0.60, -2.0, FLOOR_Z - 0.02, bevel=0.05)
+    g_floor.box(-W / 2 + 0.15, W / 2 - 0.15, -D / 2 - 0.15, D / 2 - 0.15, 0.0, FLOOR_Z, bevel=0.02)
+    door_hw = 4.1  # 8.2 studs wide open front bulkhead entrance!
+    door_h = 8.4
+    for ri in range(5):
+        t0, t1 = ri / 5.0, (ri + 1) / 5.0
+        rz_top = FLOOR_Z * (1.0 - 0.5 * (t0 + t1))
+        g_floor.box(-door_hw, door_hw, -D / 2 - 0.15 - t1 * 2.5, -D / 2 - 0.15 - t0 * 2.5 + 0.05, -0.35, rz_top, bevel=0.015)
+
+    # 2. Chamfered Dark-Titanium Exterior Shell + Panoramic Canyon Windows + Sliding Bulkhead Entrance + Tunnel Port
+    # Front wall (`Y = -D/2`) with wide open entrance [-door_hw, +door_hw] and flanking panoramic windows
+    g_wall.box(-W / 2, -door_hw, -D / 2, -D / 2 + WT, FLOOR_Z, FLOOR_Z + 2.3)
+    g_wall.box(door_hw, W / 2, -D / 2, -D / 2 + WT, FLOOR_Z, FLOOR_Z + 2.3)
+    g_wall.box(-W / 2, W / 2, -D / 2, -D / 2 + WT, FLOOR_Z + door_h, H)
+    # Corner piers & window frames flanking front doorway
+    g_wall.box(-W / 2, -W / 2 + 1.8, -D / 2, -D / 2 + WT, FLOOR_Z, H)
+    g_wall.box(W / 2 - 1.8, W / 2, -D / 2, -D / 2 + WT, FLOOR_Z, H)
+    g_wall.box(-door_hw - 1.0, -door_hw, -D / 2, -D / 2 + WT, FLOOR_Z, H)
+    g_wall.box(door_hw, door_hw + 1.0, -D / 2, -D / 2 + WT, FLOOR_Z, H)
+    for wx0, wx1 in ((-W / 2 + 1.8, -door_hw - 1.0), (door_hw + 1.0, W / 2 - 1.8)):
+        if wx1 - wx0 > 1.2:
+            g_glass.box(wx0, wx1, -D / 2 + 0.55, -D / 2 + 0.63, FLOOR_Z + 2.3, FLOOR_Z + door_h)
+            g_trim.box(wx0 - 0.10, wx1 + 0.10, -D / 2 - 0.14, -D / 2 + WT + 0.12, FLOOR_Z + 2.18, FLOOR_Z + 2.38, bevel=0.025)
+    # Armored bulkhead portal trim + parked slid-open bulkhead leaves + warm amber entrance strip
+    g_trim.box(-door_hw - 0.55, door_hw + 0.55, -D / 2 - 0.34, -D / 2 + WT + 0.16, FLOOR_Z + door_h - 0.08, FLOOR_Z + door_h + 0.62, bevel=0.04)
+    g_beacon.box(-door_hw + 0.4, door_hw - 0.4, -D / 2 - 0.36, -D / 2 - 0.29, FLOOR_Z + door_h + 0.12, FLOOR_Z + door_h + 0.30)
+
+    # Rear wall (`Y = +D/2`)
+    g_wall.box(-W / 2, W / 2, D / 2 - WT, D / 2, FLOOR_Z, H)
+
+    # East & West walls: punch open tunnel port on `tunnel_side`, panoramic observation window on opposite canyon wall!
+    tun_sgn = 1.0 if tunnel_side == "east" else -1.0
+    tp_y0, tp_y1 = -3.8, 3.8  # 7.6 studs wide open sky-tunnel docking port!
+    tp_z1 = FLOOR_Z + 8.4
+    for sgn in (-1.0, 1.0):
+        xo = sgn * (W / 2)
+        xi = sgn * (W / 2 - WT)
+        xlo, xhi = min(xo, xi), max(xo, xi)
+        if sgn == tun_sgn:
+            g_wall.box(xlo, xhi, -D / 2 + WT, tp_y0, FLOOR_Z, H)
+            g_wall.box(xlo, xhi, tp_y1, D / 2 - WT, FLOOR_Z, H)
+            g_wall.box(xlo, xhi, tp_y0, tp_y1, tp_z1, H)
+            g_trim.box(xlo - 0.20, xhi + 0.20, tp_y0 - 0.38, tp_y0 + 0.05, FLOOR_Z, tp_z1 + 0.45, bevel=0.04)
+            g_trim.box(xlo - 0.20, xhi + 0.20, tp_y1 - 0.05, tp_y1 + 0.38, FLOOR_Z, tp_z1 + 0.45, bevel=0.04)
+            g_trim.box(xlo - 0.24, xhi + 0.24, tp_y0 - 0.42, tp_y1 + 0.42, tp_z1 - 0.05, tp_z1 + 0.52, bevel=0.04)
+        else:
+            # Panoramic canyon observation window along dining-booth wall
+            wy0, wy1 = -D / 2 + 2.4, 2.2
+            g_wall.box(xlo, xhi, -D / 2 + WT, wy0, FLOOR_Z, H)
+            g_wall.box(xlo, xhi, wy1, D / 2 - WT, FLOOR_Z, H)
+            g_wall.box(xlo, xhi, wy0, wy1, FLOOR_Z, FLOOR_Z + 2.4)
+            g_wall.box(xlo, xhi, wy0, wy1, FLOOR_Z + 8.0, H)
+            g_glass.box(0.5 * (xlo + xhi) - 0.04, 0.5 * (xlo + xhi) + 0.04, wy0, wy1, FLOOR_Z + 2.4, FLOOR_Z + 8.0)
+            g_trim.box(xlo - 0.10, xhi + 0.10, wy0, wy1, FLOOR_Z + 2.28, FLOOR_Z + 2.48, bevel=0.025)
+
+    # Armored chamfered roof + warm vaulted oak-and-titanium interior ceiling ribs with glowing 2700K tungsten light troughs!
+    g_wall.box(-W / 2 - 0.50, W / 2 + 0.50, -D / 2 - 0.50, D / 2 + 0.50, H - 0.55, H + 0.42, bevel=0.06)
+    bx_c = -W / 2 + 2.6
+    while bx_c < W / 2 - 2.0:
+        g_oak.box(bx_c - 0.24, bx_c + 0.24, -D / 2 + WT, D / 2 - WT, H - 1.25, H - 0.52, bevel=0.03)
+        g_tung.box(bx_c - 0.12, bx_c + 0.12, -D / 2 + WT + 1.2, D / 2 - WT - 1.2, H - 1.32, H - 1.22)
+        bx_c += 4.2
+
+    # 3. Built-in Titanium & Warm-Oak Galley Bar Counter (`*_BarCounter`) + 2 Illuminated Oak Back-Bar Shelves (`*_Shelf_1..2`)!
+    y_wall_b = D / 2 - WT
+    bar_x0 = -0.8
+    bar_x1 = W / 2 - WT - 1.4
+    bar_y0 = y_wall_b - 6.1
+    bar_y1 = y_wall_b - 3.65
+    bar_z_top = FLOOR_Z + 3.35
+    g_wall.box(bar_x0 + 0.18, bar_x1 - 0.18, bar_y0 + 0.26, bar_y1 - 0.08, FLOOR_Z, FLOOR_Z + 0.34)
+    g_wall.box(bar_x0 + 0.10, bar_x1 - 0.10, bar_y0 + 0.14, bar_y1 - 0.06, FLOOR_Z + 0.32, bar_z_top - 0.26, bevel=0.025)
+    # Warm vertical oak front cladding slats + glowing warm under-bar accent + brass footrail
+    sx_b = bar_x0 + 0.28
+    while sx_b < bar_x1 - 0.24:
+        g_oak.box(sx_b - 0.08, sx_b + 0.08, bar_y0 + 0.06, bar_y0 + 0.18, FLOOR_Z + 0.42, bar_z_top - 0.30, bevel=0.015)
+        sx_b += 0.34
+    g_tung.box(bar_x0 + 0.35, bar_x1 - 0.35, bar_y0 + 0.20, bar_y0 + 0.26, FLOOR_Z + 0.30, FLOOR_Z + 0.36)
+    g_brass.tube_pts([(bar_x0 + 0.25, bar_y0 - 0.12, FLOOR_Z + 0.62), (bar_x1 - 0.25, bar_y0 - 0.12, FLOOR_Z + 0.62)], r=0.05, segs=10)
+    g_bar_top = _BMGroup(f"{name}_BarCounter", m_oak)
+    g_bar_top.box(bar_x0, bar_x1, bar_y0, bar_y1, bar_z_top - 0.28, bar_z_top, bevel=0.03)
+    ob_bar = g_bar_top.finalize(collection, parent_empty=root)
+    if ob_bar is not None:
+        ob_bar["v4_support_role"] = "counter"
+        extra_objs.append(ob_bar)
+
+    counters_meta = [{
+        "name": f"{name}_BarCounter",
+        "x": [bar_x0, bar_x1],
+        "y": [bar_y0, bar_y1],
+        "world_center": _local_pt_to_world(cx, cy, bz, yaw_deg, 0.5 * (bar_x0 + bar_x1), 0.5 * (bar_y0 + bar_y1), bar_z_top),
+        "z_top": bar_z_top,
+        "z_top_world": bz + bar_z_top,
+    }]
+
+    shelves_meta = []
+    sh_x0, sh_x1 = bar_x0 + 0.25, bar_x1 - 0.25
+    sh_y0, sh_y1 = y_wall_b - 1.36, y_wall_b + 0.04
+    for s_idx, dz_sh in enumerate((4.55, 6.75), start=1):
+        z_sh_top = FLOOR_Z + dz_sh
+        z_sh_bot = z_sh_top - 0.24
+        sh_name = f"{name}_Shelf_{s_idx}"
+        sg = _BMGroup(sh_name, m_oak)
+        sg.box(sh_x0, sh_x1, sh_y0, sh_y1, z_sh_bot, z_sh_top, bevel=0.025)
+        ob_sh = sg.finalize(collection, parent_empty=root)
+        if ob_sh is not None:
+            ob_sh["v4_support_role"] = "shelf"
+            extra_objs.append(ob_sh)
+        g_tung.box(sh_x0 + 0.30, sh_x1 - 0.30, y_wall_b - 0.32, y_wall_b - 0.20, z_sh_bot - 0.04, z_sh_bot + 0.01)
+        for fk in range(4):
+            bkx = sh_x0 + 0.65 + (sh_x1 - sh_x0 - 1.30) * (fk / 3.0)
+            g_trim.box(bkx - 0.07, bkx + 0.07, y_wall_b - 0.09, y_wall_b + 0.04, z_sh_bot - 0.48, z_sh_bot + 0.02, bevel=0.01)
+            g_trim.box(bkx - 0.06, bkx + 0.06, sh_y0 + 0.16, y_wall_b + 0.02, z_sh_bot - 0.10, z_sh_bot + 0.02, bevel=0.01)
+        shelves_meta.append({
+            "name": sh_name,
+            "x": [sh_x0, sh_x1],
+            "y_usable": [sh_y0, y_wall_b],
+            "world_center": _local_pt_to_world(cx, cy, bz, yaw_deg, 0.5 * (sh_x0 + sh_x1), y_wall_b - 0.68, z_sh_top),
+            "z_top": z_sh_top,
+            "z_top_world": bz + z_sh_top,
+        })
+    if m_telem is not None:
+        # Facing inward (-Y) toward cantina patrons -> left=-X (bar_x0 + 0.8), right=+X (bar_x1 - 0.8) so text reads left-to-right!
+        extra_objs.append(
+            _add_textured_quad(
+                f"{name}_TelemetryScreen",
+                (bar_x0 + 0.8, y_wall_b - 0.06, FLOOR_Z + 2.2),
+                (bar_x1 - 0.8, y_wall_b - 0.06, FLOOR_Z + 2.2),
+                (bar_x1 - 0.8, y_wall_b - 0.06, FLOOR_Z + 3.98),
+                (bar_x0 + 0.8, y_wall_b - 0.06, FLOOR_Z + 3.98),
+                m_telem,
+                collection,
+                parent=root,
+            )
+        )
+
+    # 4. Two Sculpted Smooth-Curved Padded Crew Dining Booths + Built-in Beveled Oak Booth Tables!
+    # Placed cleanly along the West panoramic window wall (`X in [-W/2 + WT + 0.15, -W/2 + WT + 4.4]`)
+    x_booth_w = -W / 2 + WT + 0.15
+    x_booth_e = x_booth_w + 4.2
+    for bi, by_c in enumerate((-5.8, -1.0), start=1):
+        # Built-in pedestal oak booth table (`*_BoothTable_1..2`, `v4_support_role="counter"`)
+        bt_z_top = FLOOR_Z + 2.65
+        g_trim.cyl_z(0.5 * (x_booth_w + x_booth_e), by_c, FLOOR_Z, bt_z_top - 0.18, 0.24, segs=12)
+        g_trim.cyl_z(0.5 * (x_booth_w + x_booth_e), by_c, FLOOR_Z, FLOOR_Z + 0.12, 0.72, segs=14)
+        g_bt = _BMGroup(f"{name}_BoothTable_{bi}", m_oak)
+        g_bt.box(x_booth_w + 0.25, x_booth_e - 0.15, by_c - 1.15, by_c + 1.15, bt_z_top - 0.20, bt_z_top, bevel=0.03)
+        ob_bt = g_bt.finalize(collection, parent_empty=root)
+        if ob_bt is not None:
+            ob_bt["v4_support_role"] = "counter"
+            extra_objs.append(ob_bt)
+        counters_meta.append({
+            "name": f"{name}_BoothTable_{bi}",
+            "x": [x_booth_w + 0.25, x_booth_e - 0.15],
+            "y": [by_c - 1.15, by_c + 1.15],
+            "world_center": _local_pt_to_world(cx, cy, bz, yaw_deg, 0.5 * (x_booth_w + x_booth_e), by_c, bt_z_top),
+            "z_top": bt_z_top,
+            "z_top_world": bz + bt_z_top,
+        })
+        # Facing pair of smooth-curved pillowed crew dining booth benches (front & back of each table!)
+        for sgn_b in (-1.0, 1.0):
+            y_seat_in = by_c + sgn_b * 1.18
+            y_seat_out = by_c + sgn_b * 2.18
+            ylo, yhi = min(y_seat_in, y_seat_out), max(y_seat_in, y_seat_out)
+            # Chamfered oak booth plinth base
+            g_oak.box(x_booth_w, x_booth_e, ylo + 0.08, yhi - 0.08, FLOOR_Z, FLOOR_Z + 1.25, bevel=0.03)
+            # Plump smooth-shaded pillowed seat cushion (NOT a boxy cube!)
+            _build_rounded_cushion_grid(g_booths, x_booth_w + 0.06, x_booth_e - 0.06, ylo, yhi, FLOOR_Z + 1.22, FLOOR_Z + 1.72, nx=10, ny=6)
+            # Contoured smooth pillowed backrest cushion leaning cleanly against booth oak divider
+            y_bk_c = by_c + sgn_b * 2.04
+            g_oak.box(x_booth_w, x_booth_e, y_bk_c + sgn_b * 0.16 - 0.08, y_bk_c + sgn_b * 0.16 + 0.08, FLOOR_Z + 1.20, FLOOR_Z + 3.45, bevel=0.03)
+            _build_rounded_cushion_grid(
+                g_booths,
+                x_booth_w + 0.08,
+                x_booth_e - 0.08,
+                y_bk_c - 0.22,
+                y_bk_c + 0.22,
+                FLOOR_Z + 1.68,
+                FLOOR_Z + 3.38,
+                nx=10,
+                ny=5,
+            )
+
+    # 5. Crew Quarters Alcove (back-left quadrant: sculpted smooth rounded sleeping-pod berths + crew lockers!)
+    q_x0 = -W / 2 + WT + 0.25
+    q_x1 = -2.4
+    q_y0 = 2.6
+    q_y1 = y_wall_b - 0.05
+    # Partial oak-and-titanium privacy bulkhead separating Quarters from Cantina lounge
+    g_oak.box(q_x1 - 0.22, q_x1 + 0.22, q_y0, q_y1, FLOOR_Z, H - 1.5, bevel=0.04)
+    g_trim.box(q_x1 - 0.26, q_x1 + 0.26, q_y0 - 0.12, q_y0 + 0.22, FLOOR_Z, H - 1.4, bevel=0.03)
+    # 2 Stacked Sculpted Rounded Crew Sleeping-Pod Berths along back-left wall!
+    pod_x0, pod_x1 = q_x0, q_x0 + 6.4
+    pod_y0, pod_y1 = q_y1 - 3.35, q_y1
+    for b_idx, bz_pod in enumerate((FLOOR_Z + 0.85, FLOOR_Z + 4.45)):
+        # Rounded chamfered titanium bunk deck & privacy frame
+        g_trim.box(pod_x0, pod_x1, pod_y0, pod_y1, bz_pod - 0.28, bz_pod, bevel=0.05)
+        g_wall.box(pod_x0, pod_x0 + 0.35, pod_y0, pod_y1, bz_pod, bz_pod + 3.15, bevel=0.05)
+        g_wall.box(pod_x1 - 0.35, pod_x1, pod_y0, pod_y1, bz_pod, bz_pod + 3.15, bevel=0.05)
+        # Smooth pillowed rounded crew mattress + rolled pillow cushion
+        _build_rounded_cushion_grid(g_booths, pod_x0 + 0.42, pod_x1 - 0.42, pod_y0 + 0.18, pod_y1 - 0.18, bz_pod, bz_pod + 0.62, nx=12, ny=8)
+        _build_rounded_cushion_grid(g_booths, pod_x0 + 0.55, pod_x0 + 1.85, pod_y0 + 0.45, pod_y1 - 0.45, bz_pod + 0.56, bz_pod + 0.98, nx=8, ny=6)
+        # Smooth tubular titanium privacy safety rail + warm inset reading light bar!
+        g_trim.tube_pts([(pod_x0 + 0.4, pod_y0 + 0.12, bz_pod + 0.95), (pod_x0 + 3.8, pod_y0 + 0.12, bz_pod + 0.95)], r=0.05, segs=8)
+        g_tung.box(pod_x0 + 0.45, pod_x0 + 2.2, pod_y1 - 0.28, pod_y1 - 0.12, bz_pod + 2.35, bz_pod + 2.50)
+    # Tubular chrome bunk access ladder on right edge of sleeping pods
+    for lx_lad in (pod_x1 - 1.35, pod_x1 - 0.35):
+        g_trim.cyl_z(lx_lad, pod_y0 - 0.12, FLOOR_Z, FLOOR_Z + 6.2, 0.055, segs=8)
+    for rz_lad in (FLOOR_Z + 1.2, FLOOR_Z + 2.2, FLOOR_Z + 3.2, FLOOR_Z + 4.2, FLOOR_Z + 5.2):
+        g_trim.tube_pts([(pod_x1 - 1.35, pod_y0 - 0.12, rz_lad), (pod_x1 - 0.35, pod_y0 - 0.12, rz_lad)], r=0.04, segs=8)
+    # Recessed beveled titanium crew storage lockers beside the sleeping pods!
+    if q_x1 - pod_x1 > 1.4:
+        lk_x0, lk_x1 = pod_x1 + 0.25, q_x1 - 0.30
+        g_trim.box(lk_x0, lk_x1, pod_y0 + 0.55, pod_y1, FLOOR_Z, FLOOR_Z + 6.8, bevel=0.04)
+        g_brass.cyl_z(0.5 * (lk_x0 + lk_x1), pod_y0 + 0.46, FLOOR_Z + 3.1, FLOOR_Z + 3.9, 0.045, segs=8)
+
+    objs = []
+    for grp, pk, pv, sm in (
+        (g_found, "v4_support_role", "ground", False),
+        (g_floor, "v4_support_role", "floor", False),
+        (g_wall, "v4_wall_role", "wall", False),
+        (g_trim, None, None, True),
+        (g_oak, None, None, False),
+        (g_booths, None, None, True),
+        (g_brass, None, None, True),
+        (g_glass, "v4_wall_role", "glass", False),
+        (g_beacon, None, None, False),
+        (g_tung, None, None, False),
+    ):
+        o = grp.finalize(collection, parent_empty=root, smooth=sm)
+        if o is not None:
+            if pk is not None:
+                o[pk] = pv
+            if grp is g_found:
+                o["v4_foundation_role"] = "foundation"
+                foundation_objs.append(o)
+            objs.append(o)
+    objs.extend(extra_objs)
+
+    r_mn, r_mx = _local_aabb_to_world(cx, cy, bz, yaw_deg, -W / 2 + WT, -D / 2 + WT, FLOOR_Z - 0.1, W / 2 - WT, D / 2 - WT, H - 0.6)
+    return {
+        "name": name,
+        "root": root,
+        "objects": objs,
+        "width": W,
+        "depth": D,
+        "height": H,
+        "base_z": bz,
+        "floor_z": FLOOR_Z,
+        "floor_z_world": bz + FLOOR_Z,
+        "counters": counters_meta,
+        "shelves": shelves_meta,
+        "doorways": {
+            "front": {"width": 2.0 * door_hw, "height": door_h, "world_center": _local_pt_to_world(cx, cy, bz, yaw_deg, 0.0, -D / 2, FLOOR_Z)},
+            "tunnel_port": {"width": tp_y1 - tp_y0, "height": tp_z1 - FLOOR_Z, "world_center": _local_pt_to_world(cx, cy, bz, yaw_deg, tun_sgn * W / 2, 0.0, FLOOR_Z)},
+        },
+        "foundation_objs": foundation_objs,
+        "rooms": [{"name": f"{name}_CantinaAndQuarters", "min": r_mn, "max": r_mx, "min_props": 10}],
+    }
+
+
+def build_exoplanet_catwalk_bridge(
+    name: str,
+    p0: tuple[float, float],
+    p1: tuple[float, float],
+    width: float,
+    deck_z: float,
+    pier_bottom_z: float,
+    mats: dict[str, Any],
+    collection,
+) -> dict[str, Any]:
+    """Build an industrial perforated steel-grate catwalk bridge spanning a glowing magma rift from `p0` to `p1`.
+
+    Features beveled grated steel deck (`*_Deck`, `v4_support_role="floor"`), smooth walkable end aprons, bolted
+    diagonal steel truss side frames, smooth 12-seg tubular handrails, glowing amber deck-edge beacon strips, and
+    deep tapered support piers extending cleanly down to `pier_bottom_z - 1.2` (`v4_foundation_role="foundation"`).
+    """
+    import bpy
+
+    x0, y0 = float(p0[0]), float(p0[1])
+    x1, y1 = float(p1[0]), float(p1[1])
+    dx, dy = x1 - x0, y1 - y0
+    L = max(6.0, math.hypot(dx, dy))
+    yaw = math.atan2(dy, dx)
+    W = max(4.5, float(width))
+    hw = W * 0.5
+    dz = float(deck_z)
+    pbz = float(pier_bottom_z)
+
+    m_hull = _pick_mat(mats, "titanium_hull_dark", "iron", "bronze_arch")
+    m_trim = _pick_mat(mats, "titanium_trim_light", "plinth", "cornice")
+    m_grate = _pick_mat(mats, "grated_steel_catwalk", "titanium_hull_dark", "floor", "iron")
+    m_beacon = _pick_mat(mats, "beacon_amber_strip", "venetian_lantern_glass", "bulb")
+
+    root = bpy.data.objects.new(name, None)
+    root.location = (x0, y0, 0.0)
+    root.rotation_euler = (0.0, 0.0, yaw)
+    collection.objects.link(root)
+
+    g_deck = _BMGroup(f"{name}_Deck", m_grate)
+    g_truss = _BMGroup(f"{name}_CatwalkTruss", m_hull)
+    g_rails = _BMGroup(f"{name}_CatwalkRails", m_trim)
+    g_piers = _BMGroup(f"{name}_Foundation", m_hull)
+    g_beacon = _BMGroup(f"{name}_Beacons", m_beacon)
+
+    # 1. Beveled perforated grated steel deck (`v4_support_role="floor"`) + smooth walkable approach aprons
+    g_deck.box(-0.8, L + 0.8, -hw + 0.16, hw - 0.16, dz - 0.34, dz, bevel=0.025)
+    # Side steel curb kickplates + glowing amber deck-edge guide strips
+    for sgn in (-1.0, 1.0):
+        g_truss.box(-0.6, L + 0.6, sgn * (hw - 0.18) - 0.18, sgn * (hw - 0.18) + 0.18, dz - 0.42, dz + 0.24, bevel=0.025)
+        g_beacon.box(0.2, L - 0.2, sgn * (hw - 0.38) - 0.05, sgn * (hw - 0.38) + 0.05, dz - 0.02, dz + 0.03)
+
+    # 2. Under-deck structural steel I-beam stringers + bolted diagonal Warren-truss web frames + smooth 12-seg tubular handrails!
+    truss_bot = dz - 1.75
+    n_bays = max(4, int(round(L / 4.2)))
+    bay_l = L / n_bays
+    for sgn in (-1.0, 1.0):
+        sy = sgn * (hw - 0.14)
+        # Bottom chord & diagonal under-deck truss bracing
+        g_truss.box(0.0, L, sy - 0.18, sy + 0.18, truss_bot - 0.16, truss_bot + 0.16, bevel=0.02)
+        for bi in range(n_bays):
+            bx0 = bi * bay_l
+            bx1 = (bi + 1) * bay_l
+            bmid = 0.5 * (bx0 + bx1)
+            g_truss.tube_pts([(bx0, sy, dz - 0.34), (bmid, sy, truss_bot)], r=0.10, segs=8)
+            g_truss.tube_pts([(bmid, sy, truss_bot), (bx1, sy, dz - 0.34)], r=0.10, segs=8)
+            # Above-deck vertical stanchions + diagonal safety truss strut
+            g_rails.cyl_z(bx0, sy, dz + 0.15, dz + 3.20, 0.075, segs=10)
+            g_truss.tube_pts([(bx0, sy, dz + 0.25), (bx1, sy, dz + 1.65)], r=0.045, segs=8)
+        g_rails.cyl_z(L, sy, dz + 0.15, dz + 3.20, 0.075, segs=10)
+        # Smooth 12-segment tubular steel top & mid handrails
+        g_rails.tube_pts([(-0.4, sy, dz + 3.16), (L + 0.4, sy, dz + 3.16)], r=0.082, segs=12)
+        g_rails.tube_pts([(-0.3, sy, dz + 1.62), (L + 0.3, sy, dz + 1.62)], r=0.055, segs=10)
+    # Cross-beams tying left & right trusses underneath deck
+    for bi in range(n_bays + 1):
+        bx = bi * bay_l
+        g_truss.box(bx - 0.14, bx + 0.14, -hw + 0.10, hw - 0.10, truss_bot - 0.12, truss_bot + 0.14)
+    # Glowing amber corner beacon bollards at both ends of catwalk bridge
+    for ex in (-0.35, L + 0.35):
+        for sgn in (-1.0, 1.0):
+            sy = sgn * (hw - 0.14)
+            g_truss.cyl_z(ex, sy, dz, dz + 3.55, 0.16, segs=10)
+            g_beacon.cyl_z(ex, sy, dz + 3.25, dz + 3.52, 0.18, segs=10)
+
+    # 3. Deep Tapered Industrial Support Piers anchored solidly down into canyon slopes (`v4_foundation_role="foundation"`)
+    pier_xs = (L * 0.28, L * 0.72) if L >= 14.0 else (L * 0.25, L * 0.75)
+    for px in pier_xs:
+        g_truss.box(px - 0.55, px + 0.55, -hw - 0.20, hw + 0.20, truss_bot - 0.65, truss_bot + 0.12, bevel=0.04)
+        for sgn in (-1.0, 1.0):
+            py = sgn * (hw - 0.55)
+            # Tapered battered pier shaft sinking solidly below canyon walls (zero floating bases!)
+            g_piers.lathe_z(
+                px,
+                py,
+                [
+                    (1.15, pbz - 0.4),
+                    (1.05, pbz + 0.9),
+                    (0.76, truss_bot - 0.55),
+                ],
+                segs=8,
+            )
+            # Diagonal pier knee brace up to truss bottom chord
+            g_truss.tube_pts([(px, py, max(pbz + 1.2, truss_bot - 3.6)), (px + (1.8 if px < L * 0.5 else -1.8), py, truss_bot)], r=0.14, segs=8)
+
+    objs = []
+    foundation_objs = []
+    for grp, pk, pv, sm in (
+        (g_deck, "v4_support_role", "floor", False),
+        (g_truss, None, None, True),
+        (g_rails, None, None, True),
+        (g_piers, "v4_support_role", "ground", False),
+        (g_beacon, None, None, False),
+    ):
+        o = grp.finalize(collection, parent_empty=root, smooth=sm)
+        if o is not None:
+            if pk is not None:
+                o[pk] = pv
+            if grp is g_piers:
+                o["v4_foundation_role"] = "foundation"
+                foundation_objs.append(o)
+            objs.append(o)
+
+    return {
+        "name": name,
+        "root": root,
+        "objects": objs,
+        "p0": [x0, y0],
+        "p1": [x1, y1],
+        "length": L,
+        "width": W,
+        "deck_z": dz,
+        "pier_bottom_z": pbz,
+        "foundation_objs": foundation_objs,
+    }
+
+
+def build_exoplanet_airlock_tunnel(
+    name: str,
+    p0: tuple[float, float],
+    p1: tuple[float, float],
+    width: float,
+    height: float,
+    floor_z: float,
+    mats: dict[str, Any],
+    collection,
+) -> dict[str, Any]:
+    """Build a ribbed dark-titanium & curved arched-glass pressurized sky-corridor connecting two colony buildings.
+
+    Automatically oriented along `p0 -> p1` at `floor_z`, with walkable grated steel floor (`*_Floor`,
+    `v4_support_role="floor"`), smooth arched structural titanium ribs every ~3.5 studs, curved glass vault canopy,
+    interior wall utility conduits, glowing cyan floor guide strips, and deep terrain-anchored foundation piers!
+    """
+    import bpy
+
+    x0, y0 = float(p0[0]), float(p0[1])
+    x1, y1 = float(p1[0]), float(p1[1])
+    dx, dy = x1 - x0, y1 - y0
+    L = max(4.0, math.hypot(dx, dy))
+    yaw = math.atan2(dy, dx)
+    W = max(5.2, float(width))
+    H = max(6.8, float(height))
+    hw = W * 0.5
+    fz = float(floor_z)
+
+    m_hull = _pick_mat(mats, "titanium_hull_dark", "iron", "bronze_arch")
+    m_trim = _pick_mat(mats, "titanium_trim_light", "plinth", "cornice")
+    m_grate = _pick_mat(mats, "grated_steel_catwalk", "titanium_hull_dark", "floor", "iron")
+    m_glass = _pick_mat(mats, "glass")
+    m_holo = _pick_mat(mats, "holo_cyan_display", "reactor_core_cyan", "bulb")
+    m_tungsten = _pick_mat(mats, "tungsten_interior_strip", "venetian_lantern_glass", "bulb")
+
+    root = bpy.data.objects.new(name, None)
+    root.location = (x0, y0, 0.0)
+    root.rotation_euler = (0.0, 0.0, yaw)
+    collection.objects.link(root)
+
+    g_floor = _BMGroup(f"{name}_Floor", m_grate)
+    g_ribs = _BMGroup(f"{name}_TunnelRibs", m_hull)
+    g_trim = _BMGroup(f"{name}_TunnelTrim", m_trim)
+    g_glass = _BMGroup(f"{name}_GlassWall", m_glass)
+    g_holo = _BMGroup(f"{name}_GuideLights", m_holo)
+    g_tung = _BMGroup(f"{name}_InteriorLights", m_tungsten)
+    g_found = _BMGroup(f"{name}_Foundation", m_hull)
+
+    # 1. Walkable grated steel corridor floor (`v4_support_role="floor"`) + lower armored sill walls + cyan guide strips!
+    g_floor.box(-0.6, L + 0.6, -hw + 0.15, hw - 0.15, fz - 0.38, fz, bevel=0.02)
+    z_sill = fz + 1.85
+    for sgn in (-1.0, 1.0):
+        sy = sgn * hw
+        g_ribs.box(-0.5, L + 0.5, sy - 0.24, sy + 0.24, fz - 0.42, z_sill, bevel=0.03)
+        g_trim.box(-0.5, L + 0.5, sy - 0.28, sy + 0.28, z_sill - 0.16, z_sill + 0.12, bevel=0.025)
+        # Recessed cyan floor-edge guide strips + interior utility conduit pipes along lower walls!
+        g_holo.box(0.0, L, sgn * (hw - 0.42) - 0.05, sgn * (hw - 0.42) + 0.05, fz - 0.01, fz + 0.025)
+        for z_pipe in (fz + 0.55, fz + 1.05):
+            g_trim.tube_pts([(0.0, sgn * (hw - 0.30), z_pipe), (L, sgn * (hw - 0.30), z_pipe)], r=0.065, segs=8)
+
+    # 2. Smooth Arched Titanium Structural Ribs every ~3.5 studs + Curved Pressurized Glass Vault Canopy!
+    arch_r_y = hw
+    arch_r_z = H - (z_sill - fz)
+    n_ribs = max(2, int(round(L / 3.5)))
+    n_arc = 14
+    for ri in range(n_ribs + 1):
+        rx = L * (ri / n_ribs)
+        is_end = (ri == 0 or ri == n_ribs)
+        pts_a, rads_a = [], []
+        for k in range(n_arc + 1):
+            a = math.pi * (1.0 - k / n_arc)  # pi (-Y) -> 0 (+Y)
+            ay = arch_r_y * math.cos(a)
+            az = z_sill + arch_r_z * math.sin(a)
+            pts_a.append((rx, ay, az))
+            rads_a.append(0.32 if is_end else 0.20)
+        g_ribs.tube_pts_tapered(pts_a, rads_a, segs=8)
+    # Overhead longitudinal spine girder + warm overhead corridor light strip
+    g_trim.box(-0.4, L + 0.4, -0.26, 0.26, fz + H - 0.28, fz + H + 0.24, bevel=0.03)
+    g_tung.box(0.4, L - 0.4, -0.14, 0.14, fz + H - 0.34, fz + H - 0.24)
+
+    # Smooth curved pressurized glass vault canopy spanning full length of tunnel
+    bm_g = g_glass.bm
+    n_gx = max(4, n_ribs * 2)
+    g_rows = []
+    for ix in range(n_gx + 1):
+        gx = L * (ix / n_gx)
+        row = []
+        for k in range(n_arc + 1):
+            a = math.pi * (1.0 - k / n_arc)
+            ay = (arch_r_y - 0.08) * math.cos(a)
+            az = z_sill + (arch_r_z - 0.08) * math.sin(a)
+            row.append(bm_g.verts.new((gx, ay, az)))
+        g_rows.append(row)
+    for ix in range(n_gx):
+        for k in range(n_arc):
+            try:
+                bm_g.faces.new((g_rows[ix][k], g_rows[ix + 1][k], g_rows[ix + 1][k + 1], g_rows[ix][k + 1]))
+            except ValueError:
+                pass
+
+    # 3. Deep Supporting Titanium Pillar Footings reaching solidly into basalt terrain (`z: fz - 3.6 .. fz - 0.36`)
+    n_sup = max(2, int(round(L / 7.5)) + 1)
+    for si in range(n_sup):
+        sx = (L * 0.18 + (L * 0.64) * (si / max(1, n_sup - 1))) if n_sup > 1 else (L * 0.5)
+        g_ribs.box(sx - 0.35, sx + 0.35, -hw + 0.10, hw - 0.10, fz - 0.78, fz - 0.36, bevel=0.03)
+        for sgn in (-1.0, 1.0):
+            py = sgn * (hw - 0.55)
+            g_found.lathe_z(sx, py, [(0.85, fz - 3.6), (0.72, fz - 2.0), (0.48, fz - 0.68)], segs=8)
+
+    objs = []
+    foundation_objs = []
+    for grp, pk, pv, sm in (
+        (g_floor, "v4_support_role", "floor", False),
+        (g_ribs, "v4_wall_role", "wall", True),
+        (g_trim, None, None, True),
+        (g_glass, "v4_wall_role", "glass", True),
+        (g_holo, None, None, False),
+        (g_tung, None, None, False),
+        (g_found, "v4_support_role", "ground", False),
+    ):
+        o = grp.finalize(collection, parent_empty=root, smooth=sm)
+        if o is not None:
+            if pk is not None:
+                o[pk] = pv
+            if grp is g_found:
+                o["v4_foundation_role"] = "foundation"
+                foundation_objs.append(o)
+            objs.append(o)
+
+    return {
+        "name": name,
+        "root": root,
+        "objects": objs,
+        "p0": [x0, y0],
+        "p1": [x1, y1],
+        "length": L,
+        "width": W,
+        "height": H,
+        "floor_z": fz,
+        "foundation_objs": foundation_objs,
+    }

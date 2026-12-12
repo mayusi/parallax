@@ -335,11 +335,14 @@ def build_audit_report(
     issues: list[dict[str, Any]],
     checked_props: int,
     snapped: list[dict[str, Any]] | None = None,
+    *,
+    interior_density: dict[str, Any] | None = None,
+    terrain_grounding: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
     """Construct the canonical `contact_audit.json` payload."""
     err_count = sum(1 for i in issues if i.get("severity", "error") == "error")
     warn_count = sum(1 for i in issues if i.get("severity") == "warning")
-    return {
+    payload: dict[str, Any] = {
         "schema_version": SCHEMA_VERSION,
         "passed": err_count == 0,
         "error_count": err_count,
@@ -347,6 +350,134 @@ def build_audit_report(
         "checked_props": int(checked_props),
         "issues": list(issues),
         "snapped": list(snapped or []),
+    }
+    if interior_density is not None:
+        payload["interior_density"] = interior_density
+    if terrain_grounding is not None:
+        payload["terrain_grounding"] = terrain_grounding
+    return payload
+
+
+def audit_interior_density(
+    rooms_meta: list[dict[str, Any]],
+    prop_records: list[dict[str, Any]],
+    *,
+    min_props_per_room: int = 6,
+    aabb_pad: float = 0.25,
+    bvh_cache: Any = None,
+) -> dict[str, Any]:
+    """Verify every enterable room contains at least `min_props_per_room` furnished props.
+
+    Pure-Python + Blender-compatible:
+      - `rooms_meta`: list of `{"name": str, "min": [x0,y0,z0], "max": [x1,y1,z1], "min_props": optional_int}`
+      - `prop_records`: list of prop dicts containing `"aabb"`, `"center"`, `"location"`, or live Blender `"obj"`.
+
+    Emits `defect: "empty_interior"`, `severity: "error"` for any under-furnished room so bare empty
+    buildings become a hard pipeline failure.
+    """
+    prop_centers: list[tuple[str, tuple[float, float, float]]] = []
+    for idx, rec in enumerate(prop_records or []):
+        if not isinstance(rec, dict) or rec.get("exclude_from_density"):
+            continue
+        pname = str(rec.get("name") or f"prop_{idx}")
+        pt: tuple[float, float, float] | None = None
+
+        if rec.get("aabb") is not None:
+            aabb_raw = rec["aabb"]
+            lo, hi = aabb_raw[0], aabb_raw[1]
+            pt = (
+                0.5 * (float(lo[0]) + float(hi[0])),
+                0.5 * (float(lo[1]) + float(hi[1])),
+                0.5 * (float(lo[2]) + float(hi[2])),
+            )
+        elif rec.get("center") is not None:
+            c = rec["center"]
+            pt = (float(c[0]), float(c[1]), float(c[2]))
+        elif rec.get("obj") is not None:
+            obj = rec["obj"]
+            pname = str(rec.get("name") or getattr(obj, "name", pname))
+            if bvh_cache is not None:
+                entry = bvh_cache.get(obj)
+                if entry is not None:
+                    pt = aabb_center(entry["aabb"])
+            if pt is None:
+                try:
+                    pt = aabb_center(get_world_aabb(obj, update_scene=False))
+                except Exception:
+                    loc = getattr(obj, "location", None)
+                    if loc is not None:
+                        pt = (float(loc[0]), float(loc[1]), float(loc[2]))
+        elif rec.get("location") is not None:
+            loc = rec["location"]
+            pt = (float(loc[0]), float(loc[1]), float(loc[2]))
+
+        if pt is not None:
+            prop_centers.append((pname, pt))
+
+    pad = float(aabb_pad)
+    issues: list[dict[str, Any]] = []
+    room_summaries: list[dict[str, Any]] = []
+
+    for ridx, room in enumerate(rooms_meta or []):
+        if not isinstance(room, dict):
+            continue
+        rname = str(room.get("name") or f"Room_{ridx}")
+        rmin_raw = room.get("min")
+        rmax_raw = room.get("max")
+        if rmin_raw is None or rmax_raw is None:
+            continue
+        rmin = (float(rmin_raw[0]), float(rmin_raw[1]), float(rmin_raw[2]))
+        rmax = (float(rmax_raw[0]), float(rmax_raw[1]), float(rmax_raw[2]))
+        req = int(room.get("min_props", min_props_per_room))
+
+        matched: list[str] = []
+        for pname, (px, py, pz) in prop_centers:
+            if (
+                rmin[0] - pad <= px <= rmax[0] + pad
+                and rmin[1] - pad <= py <= rmax[1] + pad
+                and rmin[2] - pad <= pz <= rmax[2] + pad
+            ):
+                matched.append(pname)
+
+        cnt = len(matched)
+        ok = cnt >= req
+        room_summaries.append(
+            {
+                "name": rname,
+                "prop_count": cnt,
+                "min_props": req,
+                "passed": ok,
+                "props": matched,
+                "aabb": aabb_to_list((rmin, rmax)),
+            }
+        )
+        if not ok:
+            issues.append(
+                {
+                    "prop": rname,
+                    "other": None,
+                    "defect": "empty_interior",
+                    "severity": "error",
+                    "delta_studs": float(cnt - req),
+                    "overlap_volume": None,
+                    "prop_aabb": aabb_to_list((rmin, rmax)),
+                    "room": rname,
+                    "prop_count": cnt,
+                    "min_props": req,
+                    "message": (
+                        f"Enterable room '{rname}' is under-furnished/empty: "
+                        f"found {cnt} prop(s), requires >= {req}."
+                    ),
+                }
+            )
+
+    return {
+        "passed": len(issues) == 0,
+        "error_count": len(issues),
+        "checked_rooms": len(room_summaries),
+        "min_props_per_room": int(min_props_per_room),
+        "rooms": room_summaries,
+        "issues": issues,
     }
 
 
@@ -1167,6 +1298,11 @@ def audit_scene_contacts(
     bvh_cache: BVHCache | None = None,
     include_props_as_supports: bool = True,
     thresholds: dict[str, float] | None = None,
+    rooms_meta: list[dict[str, Any]] | None = None,
+    foundation_objs: list | None = None,
+    terrain_objs: list | None = None,
+    min_props_per_room: int = 6,
+    max_corner_gap: float = 0.08,
 ) -> dict[str, Any]:
     """Audit EVERY placed prop in a Blender scene for floating, support sinking, wall penetration,
     and sibling prop overlap. Optionally writes `contact_audit.json`.
@@ -1442,7 +1578,34 @@ def audit_scene_contacts(
                 }
             )
 
-    report = build_audit_report(issues, checked_props=len(resolved), snapped=snapped_log)
+    interior_res: dict[str, Any] | None = None
+    if rooms_meta:
+        interior_res = audit_interior_density(
+            rooms_meta,
+            prop_records,
+            min_props_per_room=min_props_per_room,
+            bvh_cache=cache,
+        )
+        issues.extend(interior_res["issues"])
+
+    terrain_res: dict[str, Any] | None = None
+    if foundation_objs:
+        terrains = list(terrain_objs) if terrain_objs is not None else list(support_objs or [])
+        terrain_res = audit_terrain_grounding(
+            foundation_objs,
+            terrains,
+            max_corner_gap=max_corner_gap,
+            bvh_cache=cache,
+        )
+        issues.extend(terrain_res["issues"])
+
+    report = build_audit_report(
+        issues,
+        checked_props=len(resolved),
+        snapped=snapped_log,
+        interior_density=interior_res,
+        terrain_grounding=terrain_res,
+    )
     if output_json is not None:
         out_path = Path(output_json)
         out_path.parent.mkdir(parents=True, exist_ok=True)
@@ -1495,6 +1658,12 @@ def classify_scene_objects(
         "palazzo",
         "fountain",
         "pedestal",
+        "terrain",
+        "catwalk",
+        "mezzanine",
+        "workbench",
+        "holotable",
+        "grotto",
     }
     support_tokens = (
         "_floor",
@@ -1526,14 +1695,31 @@ def classify_scene_objects(
         "palazzo",
         "fountain",
         "pedestal",
+        "basaltterrain",
+        "terrain",
+        "biodome",
+        "roverbay",
+        "cantina",
+        "catwalk",
+        "tunnel",
+        "mezzanine",
+        "holotable",
+        "workbench",
+        "relicpedestal",
+        "crystalgrotto",
         "rug_",
     )
+    sky_backdrop_tokens = ("skybackdrop", "gasgiant", "planetring", "starfield", "moon")
 
     for obj in objects or ():
         if obj is None or getattr(obj, "type", None) != "MESH":
             continue
         nm = str(obj.name).lower()
         if any(tok in nm for tok in skip_tokens):
+            continue
+
+        # Explicit sky-backdrop custom property ALWAYS excludes from solid supports/walls
+        if hasattr(obj, "get") and obj.get("v4_sky_backdrop", False):
             continue
 
         # Explicit custom-property role overrides
@@ -1545,6 +1731,15 @@ def classify_scene_objects(
             continue
         if sup_role in support_roles:
             support_objs.append(obj)
+            continue
+
+        # Exclude planetary sky backdrop meshes & glowing magma/lava floors from solid prop supports
+        if any(tok in nm for tok in sky_backdrop_tokens):
+            continue
+        is_magma = ("magma" in nm or "lava" in nm) and not any(
+            tok in nm for tok in ("bridge", "catwalk", "tunnel", "_deck", "walkway")
+        )
+        if is_magma:
             continue
 
         # Exclude ocean/canal/fountain water planes from solid prop supports unless explicitly requested
@@ -1579,9 +1774,14 @@ def classify_scene_objects(
                 support_objs.append(obj)
             continue
 
-        # Wall classification (checked before broad biome tokens like coastal_/yokocho_/palazzo, and before _glass skip)
+        # Wall classification (checked before broad biome tokens like coastal_/yokocho_/palazzo/biodome, and before _glass skip)
         is_biome_wall = ("wall" in nm) and (
-            "shophouse" in nm or "pavilion" in nm or "palazzo" in nm
+            "shophouse" in nm
+            or "pavilion" in nm
+            or "palazzo" in nm
+            or "biodome" in nm
+            or "roverbay" in nm
+            or "cantina" in nm
         )
         if nm.endswith(wall_suffixes) or any(tok in nm for tok in wall_substrings) or is_biome_wall:
             wall_objs.append(obj)
@@ -1847,3 +2047,178 @@ def audit_hero_mesh_craft(obj, *, min_smooth_verts: int = 40) -> dict[str, Any]:
         axis_aligned_ratio=axis_ratio,
         min_smooth_verts=min_smooth_verts,
     )
+
+
+def _mesh_island_aabbs(verts: list, polys: list[tuple[int, ...]]) -> list[AABB]:
+    """Split a mesh's triangles into connected vertex components and return each island's world AABB.
+
+    Prevents false positives when a single foundation object joins multiple separate bridge piers
+    spanning an open canyon.
+    """
+    n_v = len(verts)
+    if n_v == 0:
+        return []
+    parent = list(range(n_v))
+
+    def _find(i: int) -> int:
+        while parent[i] != i:
+            parent[i] = parent[parent[i]]
+            i = parent[i]
+        return i
+
+    for poly in polys:
+        if len(poly) < 2:
+            continue
+        r0 = _find(poly[0])
+        for vi in poly[1:]:
+            rv = _find(vi)
+            if rv != r0:
+                parent[rv] = r0
+
+    groups: dict[int, list[int]] = {}
+    for i in range(n_v):
+        groups.setdefault(_find(i), []).append(i)
+
+    aabbs: list[AABB] = []
+    for idxs in groups.values():
+        xs = [float(verts[i].x) for i in idxs]
+        ys = [float(verts[i].y) for i in idxs]
+        zs = [float(verts[i].z) for i in idxs]
+        aabbs.append(((min(xs), min(ys), min(zs)), (max(xs), max(ys), max(zs))))
+    return aabbs
+
+
+def audit_terrain_grounding(
+    foundation_objs: list,
+    terrain_objs: list,
+    *,
+    max_corner_gap: float = 0.08,
+    max_search_up: float = 6.0,
+    max_search_down: float = 18.0,
+    bvh_cache: BVHCache | None = None,
+) -> dict[str, Any]:
+    """Verify every structural foundation/pier/stair mesh is solidly anchored into sculpted terrain.
+
+    Casts downward BVH rays from the 4 bottom corners + center of each foundation island onto
+    `terrain_objs`. Embedded bases (`z_bottom <= terrain_z`) and flush bases (`gap <= max_corner_gap`)
+    pass cleanly; any corner floating above sloped terrain (`z_bottom - terrain_z > max_corner_gap`)
+    or hanging over void emits `defect: "floating_foundation"`, `severity: "error"`.
+    """
+    cache = bvh_cache if bvh_cache is not None else BVHCache()
+    _ensure_view_layer_updated()
+
+    terrain_entries: list[dict[str, Any]] = []
+    seen_t: set[int] = set()
+    for tobj in terrain_objs or ():
+        if tobj is None or id(tobj) in seen_t:
+            continue
+        seen_t.add(id(tobj))
+        te = cache.get(tobj)
+        if te is not None:
+            terrain_entries.append(te)
+
+    def _terrain_height_at(px: float, py: float, z_ref: float) -> tuple[float | None, str | None]:
+        best_z: float | None = None
+        best_name: str | None = None
+        z_top = z_ref + float(max_search_up)
+        z_bot = z_ref - float(max_search_down)
+        for te in terrain_entries:
+            taabb = te["aabb"]
+            if px < taabb[0][0] - 0.05 or px > taabb[1][0] + 0.05 or py < taabb[0][1] - 0.05 or py > taabb[1][1] + 0.05:
+                continue
+            raw = _raycast_vertical_hits(te["bvh"], px, py, z_top, z_bot)
+            for hz, nz in raw:
+                if nz > 0.25 and (best_z is None or hz > best_z):
+                    best_z = hz
+                    best_name = te["name"]
+        return (best_z, best_name)
+
+    tol = float(max_corner_gap)
+    issues: list[dict[str, Any]] = []
+    foundation_summaries: list[dict[str, Any]] = []
+    checked = 0
+
+    for fobj in foundation_objs or ():
+        if fobj is None or getattr(fobj, "type", None) != "MESH":
+            continue
+        fentry = cache.get(fobj)
+        if fentry is None:
+            continue
+        checked += 1
+
+        islands = _mesh_island_aabbs(fentry["verts"], fentry["polys"]) or [fentry["aabb"]]
+        floating_corners: list[dict[str, Any]] = []
+        worst_gap: float | None = None
+        worst_terrain: str | None = None
+
+        for iaabb in islands:
+            (x0, y0, z0), (x1, y1, _z1) = iaabb
+            cx, cy = 0.5 * (x0 + x1), 0.5 * (y0 + y1)
+            ex = min(0.02, 0.05 * max(0.0, x1 - x0))
+            ey = min(0.02, 0.05 * max(0.0, y1 - y0))
+            sample_pts = [
+                ("corner_sw", x0 + ex, y0 + ey),
+                ("corner_se", x1 - ex, y0 + ey),
+                ("corner_ne", x1 - ex, y1 - ey),
+                ("corner_nw", x0 + ex, y1 - ey),
+                ("center", cx, cy),
+            ]
+            for label, px, py in sample_pts:
+                tz, tname = _terrain_height_at(px, py, z0)
+                if tz is None:
+                    floating_corners.append(
+                        {"corner": label, "xy": [round(px, 3), round(py, 3)], "z_bottom": round(z0, 4), "terrain_z": None, "gap": None}
+                    )
+                else:
+                    gap = z0 - tz
+                    if gap > tol:
+                        floating_corners.append(
+                            {
+                                "corner": label,
+                                "xy": [round(px, 3), round(py, 3)],
+                                "z_bottom": round(z0, 4),
+                                "terrain_z": round(tz, 4),
+                                "gap": round(float(gap), 4),
+                            }
+                        )
+                        if worst_gap is None or gap > worst_gap:
+                            worst_gap = float(gap)
+                            worst_terrain = tname
+
+        passed_f = len(floating_corners) == 0
+        foundation_summaries.append(
+            {
+                "object": fobj.name,
+                "islands": len(islands),
+                "passed": passed_f,
+                "floating_corner_count": len(floating_corners),
+                "max_gap": round(float(worst_gap), 4) if worst_gap is not None else None,
+            }
+        )
+        if not passed_f:
+            gap_txt = f"{worst_gap:.3f} studs" if worst_gap is not None else "no terrain underneath"
+            issues.append(
+                {
+                    "prop": fobj.name,
+                    "other": worst_terrain,
+                    "defect": "floating_foundation",
+                    "severity": "error",
+                    "delta_studs": round(float(worst_gap), 4) if worst_gap is not None else None,
+                    "overlap_volume": None,
+                    "prop_aabb": aabb_to_list(fentry["aabb"]),
+                    "floating_corners": floating_corners,
+                    "message": (
+                        f"Foundation '{fobj.name}' has {len(floating_corners)} floating corner(s) "
+                        f"above terrain ({gap_txt}; max_corner_gap={tol:.3f})."
+                    ),
+                }
+            )
+
+    return {
+        "passed": len(issues) == 0,
+        "error_count": len(issues),
+        "checked_foundations": checked,
+        "max_corner_gap": tol,
+        "foundations": foundation_summaries,
+        "issues": issues,
+    }

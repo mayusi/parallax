@@ -37,6 +37,8 @@ BLOCKING_CONTACT_DEFECTS = frozenset({
     "floating",
     "wall_penetration",
     "sibling_overlap",
+    "empty_interior",
+    "floating_foundation",
 })
 
 FORENSIC_VIEW_PREFIXES = ("audit_", "closeup_", "close_up_", "macro_", "forensic_", "detail_")
@@ -494,6 +496,10 @@ def _normalize_contact_issue(issue: dict[str, Any]) -> dict[str, Any]:
     prop_name = str(
         issue.get("prop")
         or issue.get("prop_name")
+        or issue.get("room")
+        or issue.get("room_name")
+        or issue.get("foundation")
+        or issue.get("pier")
         or issue.get("name")
         or issue.get("object")
         or issue.get("object_name")
@@ -507,12 +513,19 @@ def _normalize_contact_issue(issue: dict[str, Any]) -> dict[str, Any]:
         or issue.get("with_prop")
         or issue.get("support")
         or issue.get("support_name")
+        or issue.get("terrain")
         or issue.get("wall")
         or issue.get("wall_name")
         or issue.get("target")
     )
     other_str = str(other_name).strip() if other_name else ""
     delta = _extract_issue_delta_studs(issue)
+    if delta is None:
+        for extra_k in ("max_gap", "corner_gap", "max_corner_gap"):
+            v = issue.get(extra_k)
+            if isinstance(v, (int, float)) and not isinstance(v, bool):
+                delta = float(v)
+                break
     raw_sev = str(issue.get("severity") or issue.get("level") or "").strip().lower()
     is_warning = raw_sev in ("warning", "warn", "info", "advisory")
     is_blocking = (not is_warning) and (
@@ -520,12 +533,19 @@ def _normalize_contact_issue(issue: dict[str, Any]) -> dict[str, Any]:
     )
     severity = "warning" if is_warning else ("critical" if is_blocking else (raw_sev or "info"))
 
-    delta_txt = f"{delta:+.3f} studs" if delta is not None else "unknown studs"
+    if defect == "empty_interior" and delta is None:
+        pc = issue.get("prop_count")
+        mp = issue.get("min_props")
+        delta_txt = f"{pc}/{mp} props" if (pc is not None and mp is not None) else "0 props"
+    else:
+        delta_txt = f"{delta:+.3f} studs" if delta is not None else "unknown studs"
     action_hint = {
         "sunk_into_support": "phasing/sunk into support; snap prop bottom flush to support top via snap_prop_to_support",
         "floating": "floating air gap above support/wall; seat flush via snap_prop_to_support",
         "wall_penetration": "penetrates wall geometry; pull clear along wall normal",
         "sibling_overlap": "overlaps sibling prop footprint; separate props to eliminate interpenetration",
+        "empty_interior": "enterable room is under-furnished/empty; populate room with grounded functional props",
+        "floating_foundation": "structural foundation/pier floats above sculpted terrain; extend skirt/pier into terrain",
     }.get(defect, str(issue.get("message") or issue.get("detail") or "resolve geometric contact defect"))
     ctx_parts = []
     if other_str:
@@ -593,16 +613,24 @@ def evaluate_contact_audit(contact_audit_path: str | Path | None) -> dict[str, A
         }
 
     raw = json.loads(p.read_text(encoding="utf-8"))
-    raw_issues = raw.get("issues") if isinstance(raw, dict) else []
-    if not isinstance(raw_issues, list):
-        raw_issues = []
+    raw_issues: list[dict[str, Any]] = []
+    if isinstance(raw, dict):
+        if isinstance(raw.get("issues"), list):
+            raw_issues.extend([x for x in raw["issues"] if isinstance(x, dict)])
+        for sub_key in ("interior_density", "terrain_grounding"):
+            sub = raw.get(sub_key)
+            if isinstance(sub, dict) and isinstance(sub.get("issues"), list):
+                raw_issues.extend([x for x in sub["issues"] if isinstance(x, dict)])
 
     critical_issues: list[dict[str, Any]] = []
     warnings: list[dict[str, Any]] = []
+    seen_keys: set[tuple[str, str, str]] = set()
     for item in raw_issues:
-        if not isinstance(item, dict):
-            continue
         norm = _normalize_contact_issue(item)
+        dedup_k = (norm["prop"], norm["defect"], norm["ticket"])
+        if dedup_k in seen_keys:
+            continue
+        seen_keys.add(dedup_k)
         if norm["blocking"]:
             critical_issues.append(norm)
         else:
