@@ -1,10 +1,15 @@
-"""weapon_forge.py — Parallax 3D v8.0 Unified Hybrid Production Forge.
+"""weapon_forge.py — Parallax 3D v9.0 Golden Route & Unified Hybrid Production Forge.
 
-Unites Parallax's real MIT/Apache-2.0 upstream creation engines with the v4-v7
-Tier 0-1 CPU Blender 5.2 production pipeline:
+Unites Parallax's real `rbx.Asset(..., low=True)` Golden Route and MIT/Apache-2.0
+upstream creation engines with the v4-v8 Tier 0-1 CPU Blender 5.2 production pipeline:
+  - Authentic `rbx.Asset(..., low=True)` + `a.cad` + `a.pillow` Golden Route pipeline
+    (`run_golden_asset_pipeline`) preserving per-material groups, `rbx_uvparts`,
+    `rbx_bake`, scanned PBR maps, and `game_fidelity`, followed by LOD0..LOD3,
+    `.rbxmx` + `Motor6D`, multi-engine export, and `preview.html`
   - MIT BiRefNet concept cutout (`cutout_concept_birefnet`, with pure-Python Tier 0 fallback)
-  - MIT TRELLIS.2-4B sculpted 3D synthesis + Cycles CPU High-to-Low PBR baking
-    (`run_trellis_to_game_asset`, with optional Tier 4-Cloud Colab bundle handoff)
+  - MIT TRELLIS.2-4B sculpted organic ornament synthesis (`run_trellis_to_game_asset`)
+    with Parallax `SKILL.md` Graveyard enforcement (refuses whole-object hard-surface guns)
+    and `kit/gen/sharpen_part.py` watertight solid-skin / inner-crust stripping hook
   - Apache-2.0 build123d / OpenCASCADE B-Rep CAD -> quad retopo -> cage bake -> Smart PBR
     (`run_cad_to_game_asset`)
   - Hybrid CAD + TRELLIS.2 precision fusion aligned at millimeter anchor bounds with zero
@@ -14,6 +19,7 @@ Tier 0-1 CPU Blender 5.2 production pipeline:
 
 100% public MIT-safe: never touches private-only Hunyuan3D in public assets.
 CLI:
+    python kit/tools/weapon_forge.py golden <build_script.py> --out <dir> --name <asset> [options]
     python kit/tools/weapon_forge.py trellis <concept.png> --out <dir> --name <asset> [options]
     python kit/tools/weapon_forge.py cad <script.py> --out <dir> --name <asset> [options]
     python kit/tools/weapon_forge.py hybrid <cad.py|.blend> <concept.png|.glb> --out <dir> --name <asset> [options]
@@ -31,6 +37,7 @@ import subprocess
 import sys
 import tempfile
 import time
+import xml.etree.ElementTree as ET
 from typing import Any
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -39,13 +46,15 @@ KIT_DIR = os.path.join(REPO, "kit")
 BLENDER_DIR = os.path.join(KIT_DIR, "blender")
 GEN_DIR = os.path.join(KIT_DIR, "gen")
 CORE_DIR = os.path.join(KIT_DIR, "core")
+ENGINES_DIR = os.path.join(KIT_DIR, "engines")
 VISION_RUN = os.path.join(KIT_DIR, "vision", "run.py")
 CAD_RUN = os.path.join(HERE, "cad_run.py")
 TRELLIS2_RUN = os.path.join(GEN_DIR, "trellis2_run.py")
+SHARPEN_PART = os.path.join(GEN_DIR, "sharpen_part.py")
 EXPORT3D_CLI = os.path.join(HERE, "export3d_cli.py")
 PREVIEW_VIEWER = os.path.join(HERE, "preview_viewer.py")
 
-for _p in (KIT_DIR, HERE, GEN_DIR, CORE_DIR):
+for _p in (KIT_DIR, HERE, GEN_DIR, CORE_DIR, ENGINES_DIR):
     if _p not in sys.path and os.path.isdir(_p):
         sys.path.insert(0, _p)
 
@@ -55,6 +64,7 @@ ENVS_DIR = os.path.join(CACHE_DIR, "envs")
 MODELS_DIR = os.environ.get("KIT_MODELS") or os.path.join(CACHE_DIR, "models")
 
 VALID_ENGINES = ("roblox", "godot4", "unreal5", "unity", "all")
+VALID_TRELLIS_PART_KINDS = ("organic_ornament", "hardsurface_whole")
 
 
 def emit(status: str, summary: str, next_action: str, **extra: Any) -> int:
@@ -1744,6 +1754,98 @@ def retopo_and_bake_glb(
 # ---------------------------------------------------------------------------
 
 
+def _run_sharpen_ornament_hook(
+    raw_glb: str,
+    out_dir: str,
+    name: str,
+    *,
+    blender_bin: str | None = None,
+    sharpen_size: int = 2048,
+) -> tuple[str, dict[str, Any]]:
+    """Invoke Parallax's real `kit/gen/sharpen_part.py` on an organic ornament GLB before import.
+
+    Strips double-walled generator inner crust, builds a watertight outward solid skin,
+    and sharpens colour/roughness/normal maps (`prep` -> `final`). Gracefully falls back
+    to `raw_glb` if `sharpen_part.py`, Blender, or a source texture map is unavailable.
+    """
+    if not os.path.isfile(SHARPEN_PART):
+        return raw_glb, {"ran": False, "applied": False, "reason": "sharpen_part_not_found"}
+    exe = find_blender_exe(blender_bin)
+    if not exe or not os.path.isfile(exe):
+        return raw_glb, {"ran": False, "applied": False, "reason": "blender_not_found"}
+
+    work_dir = os.path.abspath(os.path.join(out_dir, f"_sharpen_{name}"))
+    sharpened_glb = os.path.abspath(os.path.join(out_dir, f"{name}_sharpened.glb"))
+    os.makedirs(work_dir, exist_ok=True)
+
+    prep_cmd = [
+        exe,
+        "-b",
+        "--factory-startup",
+        "--python-exit-code",
+        "2",
+        "-P",
+        SHARPEN_PART,
+        "--",
+        "prep",
+        os.path.abspath(raw_glb),
+        work_dir,
+        "--size",
+        str(int(sharpen_size)),
+    ]
+    try:
+        prep_proc = subprocess.run(
+            prep_cmd,
+            capture_output=True,
+            text=True,
+            cwd=REPO,
+            timeout=600,
+            encoding="utf-8",
+            errors="replace",
+        )
+        prep_json = _last_json_line(prep_proc.stdout)
+        if prep_proc.returncode != 0 or not prep_json or prep_json.get("status") != "pass":
+            reason = (prep_json or {}).get("summary") or f"sharpen_prep_rc_{prep_proc.returncode}"
+            return raw_glb, {"ran": True, "applied": False, "reason": reason, "prep": prep_json}
+
+        final_cmd = [
+            exe,
+            "-b",
+            "--factory-startup",
+            "--python-exit-code",
+            "2",
+            "-P",
+            SHARPEN_PART,
+            "--",
+            "final",
+            work_dir,
+            sharpened_glb,
+        ]
+        final_proc = subprocess.run(
+            final_cmd,
+            capture_output=True,
+            text=True,
+            cwd=REPO,
+            timeout=600,
+            encoding="utf-8",
+            errors="replace",
+        )
+        final_json = _last_json_line(final_proc.stdout)
+        if final_proc.returncode == 0 and final_json and final_json.get("status") == "pass" and os.path.isfile(sharpened_glb):
+            return sharpened_glb, {
+                "ran": True,
+                "applied": True,
+                "sharpened_glb": sharpened_glb,
+                "work_dir": work_dir,
+                "prep": prep_json,
+                "final": final_json,
+            }
+        reason = (final_json or {}).get("summary") or f"sharpen_final_rc_{final_proc.returncode}"
+        return raw_glb, {"ran": True, "applied": False, "reason": reason, "prep": prep_json, "final": final_json}
+    except Exception as exc:  # noqa: BLE001 — never crash caller when sharpen hook is optional
+        return raw_glb, {"ran": True, "applied": False, "reason": f"sharpen_exception: {exc}"}
+
+
 def run_trellis_to_game_asset(
     concept_png: str,
     out_dir: str,
@@ -1759,8 +1861,30 @@ def run_trellis_to_game_asset(
     bake_res: int = 2048,
     bake_samples: int = 16,
     blender_bin: str | None = None,
+    part_kind: str = "organic_ornament",
+    allow_whole_hardsurface: bool = False,
+    run_sharpen: bool = True,
 ) -> dict[str, Any]:
-    """Concept PNG -> BiRefNet cutout -> MIT TRELLIS.2-4B (or Colab bundle) -> v8 CPU retopo/bake/export."""
+    """Concept PNG -> BiRefNet cutout -> MIT TRELLIS.2-4B (or Colab bundle) -> sharpen -> v8 CPU retopo/bake/export.
+
+    Enforces Parallax's `SKILL.md` Graveyard rule: refuses whole-object hard-surface
+    (`part_kind="hardsurface_whole"`) AI generation unless `allow_whole_hardsurface=True`,
+    directing callers to `run_golden_asset_pipeline` (`rbx.Asset(..., low=True)` + `a.cad` + `a.pillow`).
+    """
+    kind_norm = str(part_kind or "organic_ornament").strip().lower()
+    if kind_norm not in VALID_TRELLIS_PART_KINDS:
+        raise ValueError(
+            f"Unsupported part_kind={part_kind!r}; expected one of {', '.join(VALID_TRELLIS_PART_KINDS)}"
+        )
+    if kind_norm == "hardsurface_whole" and not allow_whole_hardsurface:
+        raise ValueError(
+            "Parallax SKILL.md Graveyard rule: whole-object AI generation (`part_kind='hardsurface_whole'`) "
+            "is forbidden for hard-surface hero weapons/props (produces melted single-blob geometry). "
+            "Use `weapon_forge.run_golden_asset_pipeline(...)` (`python kit/tools/weapon_forge.py golden <build_script.py>`) "
+            "with `rbx.Asset(..., low=True)` + `a.cad` + `a.pillow` instead, and reserve TRELLIS.2 strictly for "
+            "`part_kind='organic_ornament'` parts (or pass `allow_whole_hardsurface=True` for an explicit non-shipping override)."
+        )
+
     abs_out = os.path.abspath(out_dir)
     os.makedirs(abs_out, exist_ok=True)
     timings: dict[str, float] = {}
@@ -1791,6 +1915,7 @@ def run_trellis_to_game_asset(
             return {
                 "status": "colab_bundle_ready",
                 "mode": "trellis",
+                "part_kind": kind_norm,
                 "name": name,
                 "reason": "use_colab_requested" if use_colab else "local_trellis2_env_absent",
                 "rgba_path": rgba_path,
@@ -1832,6 +1957,18 @@ def run_trellis_to_game_asset(
         raw_glb = os.path.abspath(raw_glb)
         timings["trellis_s"] = 0.0
 
+    # Step 2b: Optional Parallax `kit/gen/sharpen_part.py` hook for organic ornaments
+    sharpen_info: dict[str, Any] = {"ran": False, "applied": False, "reason": "skipped"}
+    if kind_norm == "organic_ornament" and run_sharpen:
+        t_sh = time.time()
+        raw_glb, sharpen_info = _run_sharpen_ornament_hook(
+            raw_glb,
+            abs_out,
+            name,
+            blender_bin=blender_bin,
+        )
+        timings["sharpen_s"] = round(time.time() - t_sh, 2)
+
     # Step 3: 100% CPU Blender 5.2 production pass + export + preview
     res = retopo_and_bake_glb(
         raw_glb=raw_glb,
@@ -1848,6 +1985,8 @@ def run_trellis_to_game_asset(
         run_preview=True,
         blender_bin=blender_bin,
     )
+    res["part_kind"] = kind_norm
+    res["sharpen"] = sharpen_info
     res["rgba_path"] = rgba_path
     res["timings"] = {**timings, **(res.get("timings") or {}), "total_s": round(time.time() - t_all, 2)}
     with open(os.path.join(abs_out, f"{name}_summary.json"), "w", encoding="utf-8") as fh:
@@ -2192,7 +2331,680 @@ def run_hybrid_asset(
 
 
 # ---------------------------------------------------------------------------
-# 5. CLI Entrypoint (`python kit/tools/weapon_forge.py trellis|cad|hybrid|cutout ...`)
+# 4b. Parallax Golden Route Pipeline (`rbx.Asset(..., low=True)` + v4-v8 Stack)
+# ---------------------------------------------------------------------------
+
+
+def _parse_golden_engines(engines: str | list[str] | tuple[str, ...]) -> list[str]:
+    if isinstance(engines, (list, tuple, set)):
+        raw = [str(e).strip().lower() for e in engines if str(e).strip()]
+    else:
+        raw = [tok.strip().lower() for tok in str(engines or "roblox").split(",") if tok.strip()]
+    if not raw:
+        raw = ["roblox"]
+    if "all" in raw:
+        return ["roblox", "godot4", "unreal5", "unity"]
+    out: list[str] = []
+    for eng in raw:
+        if eng not in ("roblox", "godot4", "unreal5", "unity"):
+            raise ValueError(f"Unsupported engine {eng!r}; expected roblox, godot4, unreal5, unity, or all")
+        if eng not in out:
+            out.append(eng)
+    return out
+
+
+def _build_golden_downstream_worker_script() -> str:
+    """Self-contained Blender 5.2 CPU worker preserving `rbx.Asset` per-material groups & PBR maps."""
+    return f'''"""Auto-generated Parallax v9.0 Golden Route Downstream Blender 5.2 CPU Worker (MIT)."""
+import json
+import os
+import re
+import sys
+import time
+
+for _p in ({BLENDER_DIR!r}, {GEN_DIR!r}, {CORE_DIR!r}, {ENGINES_DIR!r}, {KIT_DIR!r}):
+    if _p and os.path.isdir(_p) and _p not in sys.path:
+        sys.path.insert(0, _p)
+
+import bpy
+from mathutils import Vector
+
+import topo_audit
+import craft_audit
+import lod_chain
+import engines as kit_engines
+import roblox_emit
+
+argv = sys.argv[sys.argv.index("--") + 1:]
+cfg_path = argv[0]
+with open(cfg_path, encoding="utf-8") as fh:
+    CFG = json.load(fh)
+
+t0 = time.time()
+rbx_blend = CFG["rbx_blend"]
+out_dir = CFG["out_dir"]
+name = CFG["name"]
+engines_list = list(CFG.get("engines") or ["roblox"])
+run_lods = bool(CFG.get("run_lods", True))
+tex_out_dir = CFG.get("tex_out_dir") or os.path.join(out_dir, "textures")
+
+os.makedirs(out_dir, exist_ok=True)
+bpy.ops.wm.open_mainfile(filepath=rbx_blend)
+
+
+def _is_helper(obj):
+    nm = getattr(obj, "name", "") or ""
+    if "Lookdev" in nm or "Studio_Floor" in nm or nm.startswith("_wf_") or nm.startswith("__master_"):
+        return True
+    if obj.get("rbx_lookdev_rig"):
+        return True
+    return False
+
+
+def _count_tris(obj):
+    if obj is None or obj.type != "MESH" or not obj.data:
+        return 0
+    return int(sum(max(0, len(p.vertices) - 2) for p in obj.data.polygons))
+
+
+def _quad_rate_all(objs):
+    polys = 0
+    quads = 0
+    for o in objs:
+        if o.type == "MESH" and o.data:
+            polys += len(o.data.polygons)
+            quads += sum(1 for p in o.data.polygons if len(p.vertices) == 4)
+    return round(float(quads) / float(max(polys, 1)), 4)
+
+
+# Collect authentic rbx.Asset group meshes from active scene (never duplicating across lookdev scenes)
+scene_meshes = [
+    o for o in bpy.context.scene.objects
+    if o.type == "MESH" and o.data and len(o.data.polygons) > 0 and not _is_helper(o)
+]
+group_objs = [o for o in scene_meshes if not (o.hide_viewport and o.hide_render)] or scene_meshes
+if not group_objs:
+    raise RuntimeError(f"No asset mesh objects found in rbx.Asset blend: {{rbx_blend}}")
+
+# Verify every group material image is intact without altering or crushing any scanned PBR map
+preserved_images = []
+for o in group_objs:
+    for mat in (o.data.materials or []):
+        if mat is None or not mat.use_nodes or not mat.node_tree:
+            continue
+        for node in mat.node_tree.nodes:
+            if node.type == "TEX_IMAGE" and node.image is not None:
+                img = node.image
+                if img.size[0] == 0 and img.filepath:
+                    bn = os.path.basename(bpy.path.abspath(img.filepath))
+                    cand = os.path.join(tex_out_dir, bn)
+                    if os.path.isfile(cand):
+                        img.filepath = cand
+                        img.reload()
+                preserved_images.append(img.name)
+
+# 1. Export clean multi-material .glb directly from untouched rbx.Asset groups
+glb_path = os.path.abspath(os.path.join(out_dir, f"{{name}}.glb"))
+bpy.ops.object.select_all(action="DESELECT")
+for o in group_objs:
+    o.hide_viewport = False
+    o.hide_render = False
+    o.select_set(True)
+bpy.context.view_layer.objects.active = group_objs[0]
+bpy.ops.export_scene.gltf(
+    filepath=glb_path,
+    export_format="GLB",
+    use_selection=True,
+    export_apply=True,
+    export_materials="EXPORT",
+    export_yup=True,
+)
+
+# 2. Read-only v4-v9 audits (topo_audit + craft_audit in studs space)
+topo_res = {{}}
+for o in group_objs:
+    try:
+        topo_res[o.name] = topo_audit.audit_object(o, profile="hardsurface", unit_scale="studs")
+    except Exception as exc:
+        topo_res[o.name] = {{"pass": False, "error": str(exc)}}
+
+try:
+    craft_res = craft_audit.audit_asset_craft(
+        group_objs,
+        unit_scale="studs",
+        profile="hardsurface",
+        asset_kind="weapon",
+    )
+except Exception as exc:
+    craft_res = {{"ok": False, "error": str(exc)}}
+
+# 3. Generate LOD1..LOD3 per group via lod_chain while keeping LOD0 untouched
+lod_groups = {{0: list(group_objs)}}
+lod_res = {{}}
+lod_objs_flat = []
+if run_lods:
+    for o in group_objs:
+        try:
+            lres = lod_chain.build_lod_chain(
+                o,
+                tier="hero",
+                unit_scale="studs",
+                export_glb=False,
+                link_to_scene=True,
+            )
+            obj_map = lres.get("objects") or {{}}
+            dup_lod0 = obj_map.get("LOD0")
+            if dup_lod0 is not None and dup_lod0 is not o:
+                d_me = dup_lod0.data
+                bpy.data.objects.remove(dup_lod0, do_unlink=True)
+                if d_me and d_me.users == 0:
+                    bpy.data.meshes.remove(d_me)
+            for lvl_key in sorted(obj_map.keys()):
+                if lvl_key != "LOD0" and obj_map[lvl_key] is not None:
+                    lvl_num = int(re.sub(r"[^0-9]", "", lvl_key) or "1")
+                    lod_o = obj_map[lvl_key]
+                    lod_groups.setdefault(lvl_num, []).append(lod_o)
+                    lod_objs_flat.append(lod_o)
+            lod_res[o.name] = {{
+                "base_tris": lres.get("base_tris"),
+                "levels": lres.get("levels"),
+                "all_pass_screen_error": lres.get("all_pass_screen_error"),
+            }}
+        except Exception as exc:
+            lod_res[o.name] = {{"ok": False, "error": str(exc)}}
+
+# 4. Multi-engine downstream emission WITHOUT flattening or crushing per-material textures
+exports_out = {{}}
+rbxmx_raw_path = None
+export_root = os.path.join(out_dir, "export")
+os.makedirs(export_root, exist_ok=True)
+for eng in engines_list:
+    eng_dir = os.path.join(export_root, eng)
+    os.makedirs(eng_dir, exist_ok=True)
+    if eng == "roblox":
+        r_res = roblox_emit.emit_roblox_asset(
+            name,
+            group_objs,
+            eng_dir,
+            textures=None,
+            lod_objs=lod_groups if run_lods else None,
+            source_unit_scale="studs",
+            flatten_dual_uv=False,
+            export_lods_separate=bool(run_lods),
+            consolidate_weapon=False,
+        )
+        exports_out["roblox"] = r_res
+        rbxmx_raw_path = r_res.get("rbxmx_path")
+    else:
+        e_res = kit_engines.emit_asset(
+            eng,
+            name,
+            group_objs,
+            eng_dir,
+            textures=None,
+            lod_objs=lod_groups if run_lods else None,
+            source_unit_scale="studs",
+        )
+        exports_out[eng] = e_res
+
+# Hide LOD1..LOD3 in saved .blend so LOD0 stays clean & pack preserved textures
+for lo in lod_objs_flat:
+    lo.hide_viewport = True
+    lo.hide_render = True
+try:
+    bpy.ops.file.pack_all()
+except Exception:
+    pass
+blend_path = os.path.abspath(os.path.join(out_dir, f"{{name}}.blend"))
+bpy.ops.wm.save_as_mainfile(filepath=blend_path)
+
+unique_mats = sorted({{
+    m.name
+    for o in group_objs
+    for m in (o.data.materials or [])
+    if m is not None
+}})
+group_meta = [
+    {{
+        "name": o.name,
+        "tris": _count_tris(o),
+        "materials": [m.name for m in (o.data.materials or []) if m is not None],
+    }}
+    for o in group_objs
+]
+
+result = {{
+    "ok": True,
+    "mode": "golden",
+    "game_tris": int(sum(_count_tris(o) for o in group_objs)),
+    "quad_rate": _quad_rate_all(group_objs),
+    "part_count": len(group_objs),
+    "unique_material_slots": len(unique_mats),
+    "materials": unique_mats,
+    "preserved_images": sorted(set(preserved_images)),
+    "group_meta": group_meta,
+    "topo_audit": topo_res,
+    "craft_audit": craft_res,
+    "lod_chain": lod_res,
+    "exports": exports_out,
+    "rbxmx_raw_path": os.path.abspath(rbxmx_raw_path) if rbxmx_raw_path else None,
+    "blend_path": blend_path,
+    "glb_path": glb_path,
+    "blender_seconds": round(time.time() - t0, 2),
+}}
+print("WEAPON_FORGE_GOLDEN_OK " + json.dumps(result, ensure_ascii=True, default=str), flush=True)
+'''
+
+
+def _wire_per_material_rbxmx(
+    rbxmx_path: str,
+    out_rbxmx_path: str,
+    rbx_asset_name: str,
+    group_textures: dict[str, dict[str, str]],
+    manifest_joints: dict[str, Any] | None = None,
+) -> str:
+    """Wire each MeshPart's SurfaceAppearance in `.rbxmx` to its own preserved per-material PBR maps
+    and add `Motor6D` + `Attachment` joints for any `rbx.Asset` manifest joints."""
+    tree = ET.parse(rbxmx_path)
+    root = tree.getroot()
+    model = root.find("Item[@class='Model']")
+    if model is None:
+        shutil.copy2(rbxmx_path, out_rbxmx_path)
+        return os.path.abspath(out_rbxmx_path)
+
+    # Match MeshPart name -> rbx.Asset group key (e.g. "<asset>_flats" -> "flats", "<asset>" -> "main")
+    asset_low = str(rbx_asset_name or "").strip().lower()
+    group_keys_sorted = sorted(group_textures.keys(), key=len, reverse=True)
+
+    def _match_group(mp_name: str) -> str | None:
+        nl = mp_name.strip().lower()
+        if nl in group_textures:
+            return nl
+        if asset_low and nl == asset_low and "main" in group_textures:
+            return "main"
+        for gk in group_keys_sorted:
+            gkl = gk.lower()
+            if nl == f"{asset_low}_{gkl}" or nl.endswith(f"_{gkl}") or gkl in nl.split("_"):
+                return gk
+        if "main" in group_textures and len(group_textures) == 1:
+            return "main"
+        return None
+
+    meshparts = [el for el in model.findall("Item") if el.attrib.get("class") == "MeshPart"]
+    mp_by_group: dict[str, tuple[str, ET.Element]] = {}
+    max_ref_id = 0
+    for el in root.iter("Item"):
+        ref = el.attrib.get("referent", "")
+        if ref.startswith("RBX"):
+            try:
+                max_ref_id = max(max_ref_id, int(ref[3:], 16))
+            except ValueError:
+                pass
+
+    def _next_ref() -> str:
+        nonlocal max_ref_id
+        max_ref_id += 1
+        return f"RBX{max_ref_id:04X}"
+
+    for mp in meshparts:
+        name_el = mp.find("./Properties/string[@name='Name']")
+        mp_name = name_el.text if (name_el is not None and name_el.text) else ""
+        grp = _match_group(mp_name)
+        if grp:
+            mp_by_group[grp] = (mp.attrib.get("referent", ""), mp)
+            gtex = group_textures.get(grp) or {}
+            sa = mp.find("Item[@class='SurfaceAppearance']")
+            if sa is not None and gtex:
+                sa_props = sa.find("Properties")
+                if sa_props is not None:
+                    for prop_name in ("ColorMap", "NormalMap", "RoughnessMap", "MetalnessMap"):
+                        url_val = gtex.get(prop_name)
+                        if not url_val:
+                            continue
+                        content_el = sa_props.find(f"Content[@name='{prop_name}']")
+                        if content_el is None:
+                            content_el = ET.SubElement(sa_props, "Content", {"name": prop_name})
+                        content_el.clear()
+                        content_el.attrib["name"] = prop_name
+                        ET.SubElement(content_el, "url").text = url_val
+
+    # Emit Motor6D + Attachment for any `rbx.Asset` a.joint(...) definitions not already motorized
+    if manifest_joints and meshparts:
+        existing_p1 = {
+            el.text
+            for el in model.findall(".//Item[@class='Motor6D']/Properties/Ref[@name='Part1']")
+            if el.text
+        }
+        root_ref = (mp_by_group.get("main") or (meshparts[0].attrib.get("referent", ""), meshparts[0]))[0]
+        root_mp = (mp_by_group.get("main") or (meshparts[0].attrib.get("referent", ""), meshparts[0]))[1]
+        for jname, jinfo in sorted(manifest_joints.items()):
+            if not isinstance(jinfo, dict):
+                continue
+            jgrp = str(jinfo.get("group") or jname)
+            target = mp_by_group.get(jgrp)
+            if target is None or target[0] == root_ref or target[0] in existing_p1:
+                continue
+            target_ref, target_mp = target
+            anch = target_mp.find("./Properties/bool[@name='Anchored']")
+            if anch is not None:
+                anch.text = "false"
+            pivot = jinfo.get("pivot") or jinfo.get("at") or [0.0, 0.0, 0.0]
+            px, py, pz = (float(pivot[i]) if i < len(pivot) else 0.0 for i in range(3))
+
+            att = ET.SubElement(root_mp, "Item", {"class": "Attachment", "referent": _next_ref()})
+            ap = ET.SubElement(att, "Properties")
+            ET.SubElement(ap, "string", {"name": "Name"}).text = f"{jname}_Attachment"
+            cf_a = ET.SubElement(ap, "CoordinateFrame", {"name": "CFrame"})
+            for tag, val in zip(
+                ("X", "Y", "Z", "R00", "R01", "R02", "R10", "R11", "R12", "R20", "R21", "R22"),
+                (px, py, pz, 1, 0, 0, 0, 1, 0, 0, 0, 1),
+            ):
+                ET.SubElement(cf_a, tag).text = f"{float(val):.6g}"
+
+            m6d = ET.SubElement(root_mp, "Item", {"class": "Motor6D", "referent": _next_ref()})
+            mp_p = ET.SubElement(m6d, "Properties")
+            ET.SubElement(mp_p, "string", {"name": "Name"}).text = f"{jname}_Motor6D"
+            ET.SubElement(mp_p, "Ref", {"name": "Part0"}).text = root_ref
+            ET.SubElement(mp_p, "Ref", {"name": "Part1"}).text = target_ref
+            for cf_name, pos in (("C0", (px, py, pz)), ("C1", (0.0, 0.0, 0.0))):
+                cf_el = ET.SubElement(mp_p, "CoordinateFrame", {"name": cf_name})
+                for tag, val in zip(
+                    ("X", "Y", "Z", "R00", "R01", "R02", "R10", "R11", "R12", "R20", "R21", "R22"),
+                    (*pos, 1, 0, 0, 0, 1, 0, 0, 0, 1),
+                ):
+                    ET.SubElement(cf_el, tag).text = f"{float(val):.6g}"
+            ET.SubElement(mp_p, "bool", {"name": "Enabled"}).text = "true"
+            existing_p1.add(target_ref)
+
+    try:
+        ET.indent(tree, space="  ")
+    except AttributeError:
+        pass
+    os.makedirs(os.path.dirname(os.path.abspath(out_rbxmx_path)), exist_ok=True)
+    tree.write(out_rbxmx_path, encoding="utf-8", xml_declaration=True)
+    return os.path.abspath(out_rbxmx_path)
+
+
+def run_golden_asset_pipeline(
+    build_script_path: str,
+    out_dir: str,
+    name: str,
+    engines: str = "roblox",
+    preview: bool = True,
+    run_lods: bool = True,
+    blender_bin: str | None = None,
+) -> dict[str, Any]:
+    """Execute an authentic `rbx.Asset(..., low=True)` build script via Blender 5.2 and run the v4-v8 downstream stack.
+
+    Respects `rbx.Asset`'s per-material groups, `rbx_uvparts`, `rbx_bake`, scanned PBR maps,
+    and `game_fidelity`, then cleanly produces:
+      - `<out_dir>/<name>.glb` (multi-material glTF preserving every group's scanned PBR maps)
+      - `<out_dir>/<name>.blend` (with `LOD0..LOD3` when `run_lods=True`)
+      - `<out_dir>/<name>.rbxmx` (valid Roblox Studio XML with per-material `SurfaceAppearance` & `Motor6D`)
+      - `<out_dir>/export/<engine>/...` (multi-engine exports via `kit/engines`)
+      - `<out_dir>/preview.html` (interactive Three.js turntable via `preview_viewer.py` when `preview=True`)
+    """
+    if not os.path.isfile(build_script_path):
+        raise FileNotFoundError(f"rbx.Asset build script not found: {build_script_path}")
+
+    engine_list = _parse_golden_engines(engines)
+    exe = find_blender_exe(blender_bin)
+    if not exe or not os.path.isfile(exe):
+        raise RuntimeError("Blender 5.2+ executable not found; install Blender or set BLENDER / KIT_BLENDER")
+
+    abs_out = os.path.abspath(out_dir)
+    os.makedirs(abs_out, exist_ok=True)
+    golden_build_dir = os.path.join(abs_out, "_rbx_build")
+    models_dir = os.path.join(golden_build_dir, "models")
+    tex_out_dir = os.path.join(abs_out, "textures")
+    os.makedirs(golden_build_dir, exist_ok=True)
+    os.makedirs(tex_out_dir, exist_ok=True)
+
+    timings: dict[str, float] = {}
+    t_all = time.time()
+
+    # Step 1: Execute the authentic rbx.Asset(..., low=True) build script in Blender 5.2
+    t0 = time.time()
+    rbx_env = dict(os.environ)
+    rbx_env["KIT_BUILD"] = golden_build_dir
+    rbx_env.setdefault("KIT_GAME", "none")
+
+    rbx_cmd = [
+        exe,
+        "-b",
+        "--factory-startup",
+        "--python-exit-code",
+        "2",
+        "-P",
+        os.path.abspath(build_script_path),
+        "--",
+        "--no-preview",
+    ]
+    rbx_proc = subprocess.run(
+        rbx_cmd,
+        capture_output=True,
+        text=True,
+        cwd=REPO,
+        env=rbx_env,
+        timeout=1800,
+        encoding="utf-8",
+        errors="replace",
+    )
+    timings["rbx_build_s"] = round(time.time() - t0, 2)
+    rbx_report = _last_json_line(rbx_proc.stdout) or {}
+    if rbx_proc.returncode != 0:
+        tail = ((rbx_proc.stderr or "") + "\n" + (rbx_proc.stdout or "")).strip().splitlines()[-25:]
+        raise RuntimeError(
+            f"Golden rbx.Asset build failed (rc={rbx_proc.returncode}): " + " | ".join(tail[-15:])
+        )
+
+    # Locate built .blend and .manifest.json under golden_build_dir/models
+    rbx_asset_name = str(rbx_report.get("asset") or "").strip()
+    rbx_blend: str | None = None
+    rbx_manifest_path: str | None = None
+    if rbx_asset_name:
+        cand_b = os.path.join(models_dir, f"{rbx_asset_name}.blend")
+        cand_m = os.path.join(models_dir, f"{rbx_asset_name}.manifest.json")
+        if os.path.isfile(cand_b):
+            rbx_blend = cand_b
+        if os.path.isfile(cand_m):
+            rbx_manifest_path = cand_m
+
+    if os.path.isdir(models_dir):
+        if rbx_manifest_path is None:
+            manifests = sorted(fn for fn in os.listdir(models_dir) if fn.endswith(".manifest.json"))
+            if manifests:
+                rbx_manifest_path = os.path.join(models_dir, manifests[0])
+                if not rbx_asset_name:
+                    rbx_asset_name = manifests[0][: -len(".manifest.json")]
+        if rbx_blend is None:
+            blends = sorted(
+                fn for fn in os.listdir(models_dir)
+                if fn.endswith(".blend") and not fn.endswith("_high.blend")
+            )
+            if blends:
+                rbx_blend = os.path.join(models_dir, blends[0])
+                if not rbx_asset_name:
+                    rbx_asset_name = blends[0][: -len(".blend")]
+
+    if not rbx_blend or not os.path.isfile(rbx_blend):
+        raise RuntimeError(
+            f"Golden rbx.Asset build script {os.path.basename(build_script_path)} did not emit a .blend under {models_dir}"
+        )
+
+    manifest_data: dict[str, Any] = {}
+    if rbx_manifest_path and os.path.isfile(rbx_manifest_path):
+        with open(rbx_manifest_path, encoding="utf-8") as fh:
+            manifest_data = json.load(fh)
+
+    # Step 2: Preserve every per-material baked PBR texture untouched (byte-for-byte copy)
+    group_textures: dict[str, dict[str, str]] = {}
+    channel_map = {
+        "color": "ColorMap",
+        "normal": "NormalMap",
+        "rough": "RoughnessMap",
+        "metal": "MetalnessMap",
+    }
+    manifest_groups = manifest_data.get("groups") or {}
+    for grp_name, grp_info in manifest_groups.items():
+        if not isinstance(grp_info, dict):
+            continue
+        gtex_in = grp_info.get("textures") or {}
+        if not isinstance(gtex_in, dict):
+            continue
+        gtex_out: dict[str, str] = {}
+        for k_src, k_rbx in channel_map.items():
+            rel = gtex_in.get(k_src)
+            if not rel:
+                continue
+            src_p = rel if os.path.isabs(rel) else os.path.normpath(os.path.join(REPO, rel))
+            if not os.path.isfile(src_p):
+                cand = os.path.join(models_dir, "textures", os.path.basename(rel))
+                if os.path.isfile(cand):
+                    src_p = cand
+            if os.path.isfile(src_p):
+                dst_bn = os.path.basename(src_p)
+                dst_p = os.path.join(tex_out_dir, dst_bn)
+                shutil.copy2(src_p, dst_p)
+                gtex_out[k_rbx] = f"textures/{dst_bn}"
+        if gtex_out:
+            group_textures[grp_name] = gtex_out
+
+    # Also mirror any additional textures from models_dir/textures into abs_out/textures
+    src_tex_dir = os.path.join(models_dir, "textures")
+    if os.path.isdir(src_tex_dir):
+        for fn in sorted(os.listdir(src_tex_dir)):
+            sp = os.path.join(src_tex_dir, fn)
+            dp = os.path.join(tex_out_dir, fn)
+            if os.path.isfile(sp) and not os.path.isfile(dp):
+                shutil.copy2(sp, dp)
+
+    # Step 3: Run clean v4-v8 downstream Blender pass (GLB, LOD0..LOD3, roblox_emit/multi-engine, audits)
+    t1 = time.time()
+    with tempfile.TemporaryDirectory(prefix="wf_golden_") as tmp:
+        worker_script = os.path.join(tmp, "_golden_downstream.py")
+        cfg_file = os.path.join(tmp, "_golden_cfg.json")
+        with open(worker_script, "w", encoding="utf-8") as fh:
+            fh.write(_build_golden_downstream_worker_script())
+        with open(cfg_file, "w", encoding="utf-8") as fh:
+            json.dump(
+                {
+                    "rbx_blend": os.path.abspath(rbx_blend),
+                    "out_dir": abs_out,
+                    "name": name,
+                    "engines": engine_list,
+                    "run_lods": bool(run_lods),
+                    "tex_out_dir": tex_out_dir,
+                },
+                fh,
+                indent=2,
+            )
+        down_proc = subprocess.run(
+            [exe, "-b", "--factory-startup", "--python-exit-code", "2", "-P", worker_script, "--", cfg_file],
+            capture_output=True,
+            text=True,
+            cwd=REPO,
+            timeout=1200,
+            encoding="utf-8",
+            errors="replace",
+        )
+        down_res = _last_json_line(down_proc.stdout, marker="WEAPON_FORGE_GOLDEN_OK ")
+        if down_proc.returncode != 0 or not down_res or not down_res.get("ok"):
+            tail = ((down_proc.stderr or "") + "\n" + (down_proc.stdout or "")).strip().splitlines()[-15:]
+            raise RuntimeError(
+                f"Golden downstream Blender worker failed (rc={down_proc.returncode}): " + " | ".join(tail[-6:])
+            )
+    timings["downstream_blender_s"] = round(time.time() - t1, 2)
+
+    # Step 4: Wire per-material SurfaceAppearance maps + rbx.Asset Motor6D joints into final .rbxmx
+    rbxmx_final_path: str | None = None
+    raw_rbxmx = down_res.get("rbxmx_raw_path")
+    if raw_rbxmx and os.path.isfile(raw_rbxmx):
+        # Mirror preserved per-material textures next to export/roblox/*.rbxmx as well
+        rbx_exp_tex = os.path.join(os.path.dirname(raw_rbxmx), "textures")
+        os.makedirs(rbx_exp_tex, exist_ok=True)
+        for fn in sorted(os.listdir(tex_out_dir)):
+            sp = os.path.join(tex_out_dir, fn)
+            if os.path.isfile(sp):
+                shutil.copy2(sp, os.path.join(rbx_exp_tex, fn))
+
+        manifest_joints = manifest_data.get("joints") if isinstance(manifest_data, dict) else None
+        _wire_per_material_rbxmx(
+            raw_rbxmx,
+            raw_rbxmx,
+            rbx_asset_name or name,
+            group_textures,
+            manifest_joints=manifest_joints,
+        )
+        rbxmx_final_path = os.path.abspath(os.path.join(abs_out, f"{name}.rbxmx"))
+        shutil.copy2(raw_rbxmx, rbxmx_final_path)
+
+    # Step 5: Interactive preview.html via preview_viewer.py (no Blender launch needed on .glb)
+    preview_html: str | None = None
+    if preview:
+        t2 = time.time()
+        glb_src = down_res.get("glb_path")
+        if glb_src and os.path.isfile(glb_src):
+            prev_out = os.path.abspath(os.path.join(abs_out, "preview.html"))
+            prev_proc = subprocess.run(
+                [sys.executable, PREVIEW_VIEWER, os.path.abspath(glb_src), "--out", prev_out, "--no-open"],
+                capture_output=True,
+                text=True,
+                cwd=REPO,
+                timeout=180,
+                encoding="utf-8",
+                errors="replace",
+            )
+            if prev_proc.returncode == 0 and os.path.isfile(prev_out):
+                preview_html = prev_out
+        timings["preview_s"] = round(time.time() - t2, 2)
+
+    rbx_facts = rbx_report.get("facts") if isinstance(rbx_report, dict) else {}
+    if not isinstance(rbx_facts, dict):
+        rbx_facts = {}
+    timings["total_s"] = round(time.time() - t_all, 2)
+
+    summary = {
+        "status": "pass",
+        "mode": "golden",
+        "name": name,
+        "build_script": os.path.abspath(build_script_path),
+        "rbx_asset_name": rbx_asset_name or name,
+        "rbx_status": rbx_report.get("status"),
+        "rbx_summary": rbx_report.get("summary"),
+        "rbx_manifest": os.path.abspath(rbx_manifest_path) if rbx_manifest_path else None,
+        "rbx_blend": os.path.abspath(rbx_blend),
+        "rbx_groups": sorted(manifest_groups.keys()),
+        "rbx_facts": {
+            "low": rbx_facts.get("low"),
+            "uv_parts": rbx_facts.get("uv_parts"),
+            "game_fidelity": rbx_facts.get("game_fidelity"),
+        },
+        "group_textures": group_textures,
+        "engines": engine_list,
+        "game_tris": int(down_res.get("game_tris", 0)),
+        "quad_rate": float(down_res.get("quad_rate", 0.0)),
+        "part_count": int(down_res.get("part_count", 0)),
+        "unique_material_slots": int(down_res.get("unique_material_slots", 0)),
+        "materials": down_res.get("materials") or [],
+        "preserved_images": down_res.get("preserved_images") or [],
+        "topo_audit": down_res.get("topo_audit") or {},
+        "craft_audit": down_res.get("craft_audit") or {},
+        "lod_chain": down_res.get("lod_chain") or {},
+        "blend_path": down_res.get("blend_path"),
+        "glb_path": down_res.get("glb_path"),
+        "rbxmx_path": rbxmx_final_path,
+        "preview_html": preview_html,
+        "exports": down_res.get("exports") or {},
+        "timings": timings,
+    }
+    with open(os.path.join(abs_out, f"{name}_summary.json"), "w", encoding="utf-8") as fh:
+        json.dump(summary, fh, indent=2, default=str)
+    return summary
+
+
+# ---------------------------------------------------------------------------
+# 5. CLI Entrypoint (`python kit/tools/weapon_forge.py golden|trellis|cad|hybrid|cutout ...`)
 # ---------------------------------------------------------------------------
 
 
@@ -2208,12 +3020,29 @@ def _load_anchor_arg(raw: str | None) -> dict[str, Any]:
 def build_parser() -> argparse.ArgumentParser:
     ap = argparse.ArgumentParser(
         prog="weapon_forge.py",
-        description="Parallax 3D v8.0 Unified Hybrid Production Forge (build123d CPU CAD + MIT TRELLIS.2-4B + v4-v7 Bake/Export).",
+        description="Parallax 3D v9.0 Golden Route & Unified Hybrid Production Forge (rbx.Asset low=True + build123d CPU CAD + MIT TRELLIS.2-4B + v4-v8 Export).",
     )
     sub = ap.add_subparsers(dest="cmd", required=True)
 
+    # golden
+    p_go = sub.add_parser(
+        "golden",
+        help="Parallax Golden Route: authentic rbx.Asset(..., low=True) build -> LODs -> .glb -> .rbxmx -> preview.html",
+    )
+    p_go.add_argument("build_script", help="Path to rbx.Asset(..., low=True) Python build script")
+    p_go.add_argument("--out", required=True, help="Output directory")
+    p_go.add_argument("--name", required=True, help="Asset name")
+    p_go.add_argument(
+        "--engines",
+        default="roblox",
+        help="Target engine(s): roblox|godot4|unreal5|unity|all (or comma-separated list)",
+    )
+    p_go.add_argument("--no-preview", action="store_true", help="Skip preview.html generation")
+    p_go.add_argument("--no-lods", action="store_true", help="Skip LOD1..LOD3 generation")
+    p_go.add_argument("--blender", default=None, help="Optional explicit Blender 5.2+ executable path")
+
     # trellis
-    p_tr = sub.add_parser("trellis", help="Concept PNG -> BiRefNet -> TRELLIS.2-4B -> CPU retopo/bake/export")
+    p_tr = sub.add_parser("trellis", help="Concept PNG -> BiRefNet -> TRELLIS.2-4B (organic ornaments) -> sharpen -> CPU retopo/bake/export")
     p_tr.add_argument("concept_png", help="Concept art PNG path")
     p_tr.add_argument("--out", required=True, help="Output directory")
     p_tr.add_argument("--name", required=True, help="Asset name")
@@ -2226,6 +3055,18 @@ def build_parser() -> argparse.ArgumentParser:
     p_tr.add_argument("--raw-glb", default=None, help="Optional already-generated TRELLIS.2 GLB")
     p_tr.add_argument("--bake-res", type=int, default=2048)
     p_tr.add_argument("--bake-samples", type=int, default=16)
+    p_tr.add_argument(
+        "--part-kind",
+        default="organic_ornament",
+        choices=VALID_TRELLIS_PART_KINDS,
+        help="Part family (default: organic_ornament; hardsurface_whole refused by SKILL.md Graveyard rule)",
+    )
+    p_tr.add_argument(
+        "--allow-whole-hardsurface",
+        action="store_true",
+        help="Explicitly override SKILL.md Graveyard refusal for non-shipping experiments",
+    )
+    p_tr.add_argument("--no-sharpen", action="store_true", help="Skip kit/gen/sharpen_part.py pre-import hook")
 
     # cad
     p_cad = sub.add_parser("cad", help="build123d CAD script -> OpenCASCADE HIGH/LOW -> retopo/bake/Smart PBR/export")
@@ -2273,7 +3114,17 @@ def main(argv: list[str] | None = None) -> int:
         if args.cmd == "cutout":
             rgba = cutout_concept_birefnet(args.concept_png, args.out)
             return emit("pass", f"weapon_forge cutout: wrote {rgba}", "pass to trellis or hybrid", rgba_path=rgba)
-        if args.cmd == "trellis":
+        if args.cmd == "golden":
+            res = run_golden_asset_pipeline(
+                args.build_script,
+                args.out,
+                args.name,
+                engines=args.engines,
+                preview=not args.no_preview,
+                run_lods=not args.no_lods,
+                blender_bin=args.blender,
+            )
+        elif args.cmd == "trellis":
             res = run_trellis_to_game_asset(
                 args.concept_png,
                 args.out,
@@ -2287,6 +3138,9 @@ def main(argv: list[str] | None = None) -> int:
                 raw_glb=args.raw_glb,
                 bake_res=args.bake_res,
                 bake_samples=args.bake_samples,
+                part_kind=args.part_kind,
+                allow_whole_hardsurface=args.allow_whole_hardsurface,
+                run_sharpen=not args.no_sharpen,
             )
         elif args.cmd == "cad":
             res = run_cad_to_game_asset(
@@ -2316,7 +3170,7 @@ def main(argv: list[str] | None = None) -> int:
                 bake_samples=args.bake_samples,
             )
         else:
-            return emit("fail", f"weapon_forge: unknown command {args.cmd}", "use trellis, cad, hybrid, or cutout")
+            return emit("fail", f"weapon_forge: unknown command {args.cmd}", "use golden, trellis, cad, hybrid, or cutout")
     except Exception as exc:  # noqa: BLE001
         return emit("fail", f"weapon_forge {args.cmd} failed: {exc}", "inspect inputs and retry")
 
@@ -2326,6 +3180,14 @@ def main(argv: list[str] | None = None) -> int:
             "colab_bundle_ready",
             f"weapon_forge {args.cmd} ({args.name}): Colab bundle ready at {res.get('bundle_path')}",
             "upload bundle to Colab GPU worker and re-run with --raw-glb",
+            **res,
+        )
+    if args.cmd == "golden":
+        return emit(
+            "pass",
+            f"weapon_forge golden ({args.name}): {res.get('game_tris', 0):,} tris across "
+            f"{len(res.get('rbx_groups') or [])} material group(s), {res.get('unique_material_slots', 0)} material slot(s)",
+            f"open {res.get('preview_html') or res.get('glb_path')}",
             **res,
         )
     return emit(

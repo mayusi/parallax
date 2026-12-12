@@ -938,7 +938,20 @@ def _extract_part_record(item, idx: int):
         name = str(item.get("name", f"part_{idx}"))
         verts = np.asarray(item["verts"], dtype=np.float64).reshape(-1, 3)
         faces = [tuple(int(i) for i in f) for f in item["faces"] if len(f) >= 3]
-        return {"name": name, "verts": verts, "faces": faces, "obj": None}
+        rec = {"name": name, "verts": verts, "faces": faces, "obj": None}
+        if "materials" in item and item["materials"] is not None:
+            raw_m = item["materials"]
+            if isinstance(raw_m, str):
+                rec["materials"] = [raw_m] if raw_m.strip() else []
+            elif isinstance(raw_m, (list, tuple, set)):
+                rec["materials"] = [str(m) for m in raw_m if m is not None and str(m).strip()]
+        elif item.get("material") or item.get("mat"):
+            rec["materials"] = [str(item.get("material") or item.get("mat"))]
+        if "material_slots" in item and item["material_slots"] is not None:
+            rec["material_slots"] = item["material_slots"]
+        if "unique_material_slots" in item and item["unique_material_slots"] is not None:
+            rec["unique_material_slots"] = int(item["unique_material_slots"])
+        return rec
     if isinstance(item, (tuple, list)) and len(item) >= 3 and isinstance(item[0], str):
         name = item[0]
         verts = np.asarray(item[1], dtype=np.float64).reshape(-1, 3)
@@ -950,7 +963,15 @@ def _extract_part_record(item, idx: int):
         me = item.data
         verts = np.array([tuple(mw @ v.co) for v in me.vertices], dtype=np.float64).reshape(-1, 3)
         faces = [tuple(int(i) for i in p.vertices) for p in me.polygons if len(p.vertices) >= 3]
-        return {"name": str(item.name), "verts": verts, "faces": faces, "obj": item}
+        mats = [str(m.name) for m in (getattr(me, "materials", None) or []) if m is not None]
+        return {
+            "name": str(item.name),
+            "verts": verts,
+            "faces": faces,
+            "obj": item,
+            "materials": mats,
+            "material_slots": len(mats),
+        }
     raise TypeError(f"Unsupported part mesh entry: {type(item)!r}")
 
 
@@ -2896,6 +2917,9 @@ ANTI_BRICK_FLAT_SLAB_AREA_LIMIT = 0.85
 ANTI_BRICK_MIN_PART_AREA_SHARE = 0.06
 ANTI_BRICK_FRAGMENTATION_LIMIT = 40
 ANTI_BRICK_ENV_FRAGMENTATION_LIMIT = 200
+SINGLE_BLOB_AI_SOUP_TRIS_MIN = 8000
+SINGLE_BLOB_AI_SOUP_QUAD_RATE_MAX = 0.15
+SINGLE_BLOB_AI_SOUP_HARD_CAP = 52.0
 
 _ERGONOMIC_PART_TOKENS = (
     "pistol_grip",
@@ -3506,6 +3530,46 @@ def audit_anti_brick_craft(parts, asset_kind: str | None = None) -> dict:
     if excessive_fragmentation:
         part_fragmentation_penalty = round(min(30.0, 10.0 + (part_count - frag_limit) * 0.25), 2)
 
+    # 3. v9.0 Single-blob AI triangle-soup detection (catches melted whole-gun/prop AI blobs)
+    total_polys = sum(len(rec["faces"]) for rec in records)
+    total_tris = sum(max(0, len(f) - 2) for rec in records for f in rec["faces"])
+    total_quads = sum(1 for rec in records for f in rec["faces"] if len(f) == 4)
+    quad_rate = float(total_quads) / float(max(total_polys, 1)) if total_polys > 0 else 0.0
+
+    mat_names: set[str] = set()
+    explicit_slots = 0
+    for rec in records:
+        rmats = rec.get("materials")
+        if isinstance(rmats, (list, tuple, set)):
+            for m in rmats:
+                if m is not None and str(m).strip():
+                    mat_names.add(str(m).strip())
+        elif isinstance(rmats, str) and rmats.strip():
+            mat_names.add(rmats.strip())
+        ums = rec.get("unique_material_slots")
+        if isinstance(ums, (int, float)):
+            explicit_slots = max(explicit_slots, int(ums))
+        mslots = rec.get("material_slots")
+        if isinstance(mslots, (int, float)):
+            explicit_slots = max(explicit_slots, int(mslots))
+        elif isinstance(mslots, (list, tuple, set)):
+            for m in mslots:
+                if m is not None and str(m).strip():
+                    mat_names.add(str(m).strip())
+
+    unique_material_slots = max(len(mat_names), explicit_slots)
+    if unique_material_slots == 0 and part_count > 0:
+        unique_material_slots = 1 if part_count == 1 else part_count
+
+    single_blob_ai_soup = bool(
+        kind_low not in _ENVIRONMENT_ASSET_KINDS
+        and kind_low != "organic_ornament"
+        and 0 < part_count <= 1
+        and total_tris > SINGLE_BLOB_AI_SOUP_TRIS_MIN
+        and quad_rate < SINGLE_BLOB_AI_SOUP_QUAD_RATE_MAX
+        and unique_material_slots <= 1
+    )
+
     score = 100.0
     tells: list[str] = []
     hard_cap: float | None = None
@@ -3531,19 +3595,28 @@ def audit_anti_brick_craft(parts, asset_kind: str | None = None) -> dict:
         )
         hard_cap = 68.0 if flat_slab_parts else 78.0
 
+    if single_blob_ai_soup:
+        score = min(score - 48.0, SINGLE_BLOB_AI_SOUP_HARD_CAP)
+        tells.append("Whole-asset single-material decimated triangle soup detected (melted AI blob route)")
+        hard_cap = SINGLE_BLOB_AI_SOUP_HARD_CAP if hard_cap is None else min(hard_cap, SINGLE_BLOB_AI_SOUP_HARD_CAP)
+
     score = round(max(0.0, min(100.0, score)), 2)
     return {
         "score": score,
         "asset_kind": kind_low or "default",
         "part_count": int(part_count),
+        "total_tris": int(total_tris),
+        "quad_rate": round(float(quad_rate), 4),
+        "unique_material_slots": int(unique_material_slots),
         "fragmentation_limit": int(frag_limit),
         "excessive_fragmentation": bool(excessive_fragmentation),
         "part_fragmentation_penalty": float(part_fragmentation_penalty),
         "ergonomic_parts_checked": ergonomic_checked,
         "flat_slab_parts": flat_slab_parts,
         "flat_slab_count": int(len(flat_slab_parts)),
+        "single_blob_ai_soup": bool(single_blob_ai_soup),
         "hard_cap": hard_cap,
-        "passed": bool((not flat_slab_parts) and (not excessive_fragmentation)),
+        "passed": bool((not flat_slab_parts) and (not excessive_fragmentation) and (not single_blob_ai_soup)),
         "tells": tells,
     }
 
@@ -3623,6 +3696,10 @@ def _suggest_fixes(pillars: dict, profile: str, diagnostics: dict | None = None)
             if ab_d.get("excessive_fragmentation"):
                 fixes.append(
                     "Consolidate loose fasteners/rail-teeth/sub-parts into 4-8 riggable animation sub-assemblies (roblox_emit.consolidate_weapon_subassemblies)"
+                )
+            if ab_d.get("single_blob_ai_soup"):
+                fixes.append(
+                    "Rebuild hard-surface weapon/prop via Parallax's rbx.Asset(..., low=True) Golden Route (a.cad + a.pillow + per-material texture groups) instead of single-blob AI generation"
                 )
 
     return fixes

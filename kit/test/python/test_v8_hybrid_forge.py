@@ -50,6 +50,7 @@ for _p in (KIT_DIR, BLENDER_DIR, CORE_DIR, ENGINES_DIR, TOOLS_DIR):
 import craft_audit as CA  # noqa: E402
 import godot_emit as GDT  # noqa: E402
 import roblox_emit as RBX  # noqa: E402
+import weapon_forge as WF  # noqa: E402
 from blender_path import find_blender  # noqa: E402
 
 BLENDER = find_blender() or r"C:\Program Files\Blender Foundation\Blender 5.2\blender.exe"
@@ -568,6 +569,132 @@ class TestV8HonestGatesAndRbxPure(unittest.TestCase):
             self.assertLessEqual(len(direct_root.findall(".//Item[@class='MeshPart']")), 8)
             self.assertEqual(len(direct_root.findall(".//Item[@class='Motor6D']")), 4)
 
+    def test_single_blob_ai_soup_catches_18k_tri_soup_while_multi_material_golden_passes(self):
+        # Build a 1-object, 1-material 18,000-triangle decimated triangle-soup tube (0% quads)
+        nx, ny = 90, 100  # 90 * 100 * 2 = 18,000 triangles
+        thetas = np.linspace(0.0, 2.0 * math.pi, nx, endpoint=False)
+        xs = np.linspace(-0.40, 0.40, ny + 1)
+        verts_list = []
+        for j, xval in enumerate(xs):
+            rad = 0.055 + 0.008 * math.sin(j * 0.25)
+            for th in thetas:
+                verts_list.append((float(xval), float(rad * math.cos(th)), float(rad * math.sin(th))))
+        v_soup = np.asarray(verts_list, dtype=np.float64)
+        f_soup = []
+        for j in range(ny):
+            r0 = j * nx
+            r1 = (j + 1) * nx
+            for i in range(nx):
+                ni = (i + 1) % nx
+                f_soup.append((r0 + i, r0 + ni, r1 + ni))
+                f_soup.append((r0 + i, r1 + ni, r1 + i))
+        self.assertEqual(len(f_soup), 18000)
+
+        soup_part = [{
+            "name": "MeltedCarbineBlob",
+            "verts": v_soup,
+            "faces": f_soup,
+            "materials": ["SingleBakedAI_Mat"],
+        }]
+        ab_soup = CA.audit_anti_brick_craft(soup_part, asset_kind="weapon")
+        self.assertTrue(ab_soup["single_blob_ai_soup"], ab_soup)
+        self.assertFalse(ab_soup["passed"], ab_soup)
+        self.assertEqual(ab_soup["total_tris"], 18000)
+        self.assertLess(ab_soup["quad_rate"], 0.15)
+        self.assertEqual(ab_soup["unique_material_slots"], 1)
+        self.assertIsNotNone(ab_soup["hard_cap"])
+        self.assertLessEqual(ab_soup["hard_cap"], 52.0)
+        self.assertLessEqual(ab_soup["score"], 52.0)
+        self.assertIn(
+            "Whole-asset single-material decimated triangle soup detected (melted AI blob route)",
+            ab_soup["tells"],
+        )
+
+        # Composite craft_audit MUST hard-cap melted 18k AI soup <= 52.0 (Grade D or F)
+        pbr = _make_rich_pbr_maps()
+        craft_soup = CA.audit_asset_craft(
+            soup_part,
+            pbr_maps=pbr,
+            unit_scale="meters",
+            profile="hardsurface",
+            asset_kind="weapon",
+        )
+        self.assertLessEqual(craft_soup["craft_score"], 52.0, craft_soup)
+        self.assertIn(craft_soup["grade"], ("D", "F"))
+        self.assertTrue(craft_soup["diagnostics"]["anti_brick_craft"]["single_blob_ai_soup"])
+        self.assertTrue(
+            any("melted ai blob" in t.lower() for t in craft_soup["anti_ai_tells"]),
+            craft_soup["anti_ai_tells"],
+        )
+
+        # Clean multi-material rbx.Asset(low=True)-style weapon passes cleanly!
+        golden_parts = _make_rifle_silhouette_parts()
+        group_mats = ["flats", "bevel", "flats", "hardware", "grip", "grip"]
+        for p, m in zip(golden_parts, group_mats):
+            p["materials"] = [m]
+        ab_golden = CA.audit_anti_brick_craft(golden_parts, asset_kind="weapon")
+        self.assertFalse(ab_golden["single_blob_ai_soup"], ab_golden)
+        self.assertTrue(ab_golden["passed"], ab_golden)
+        self.assertGreaterEqual(ab_golden["unique_material_slots"], 3)
+        self.assertIsNone(ab_golden["hard_cap"])
+        self.assertEqual(ab_golden["score"], 100.0)
+
+    def test_weapon_forge_trellis_graveyard_refuses_hardsurface_whole_unless_overridden(self):
+        with tempfile.TemporaryDirectory(prefix="v9_graveyard_") as td:
+            concept_png = os.path.join(td, "rifle_concept.png")
+            rgba = np.zeros((64, 64, 4), dtype=np.uint8)
+            rgba[16:48, 10:54, :3] = (90, 95, 100)
+            rgba[16:48, 10:54, 3] = 255
+            GDT._write_png_u8(concept_png, rgba)
+
+            # 1. Default allow_whole_hardsurface=False MUST refuse whole-gun AI generation
+            with self.assertRaises(ValueError) as ctx:
+                WF.run_trellis_to_game_asset(
+                    concept_png,
+                    os.path.join(td, "refused_out"),
+                    "BadWholeGun",
+                    part_kind="hardsurface_whole",
+                )
+            msg = str(ctx.exception)
+            self.assertIn("Graveyard", msg)
+            self.assertIn("run_golden_asset_pipeline", msg)
+            self.assertIn("rbx.Asset", msg)
+
+            # 2. CLI trellis --part-kind hardsurface_whole also refuses cleanly (rc=1)
+            rc = WF.main([
+                "trellis",
+                concept_png,
+                "--out",
+                os.path.join(td, "cli_refused"),
+                "--name",
+                "BadWholeGunCLI",
+                "--part-kind",
+                "hardsurface_whole",
+            ])
+            self.assertEqual(rc, 1)
+
+            # 3. Explicit allow_whole_hardsurface=True override proceeds cleanly (Colab bundle, zero GPU)
+            over = WF.run_trellis_to_game_asset(
+                concept_png,
+                os.path.join(td, "override_out"),
+                "OverrideExperiment",
+                use_colab=True,
+                part_kind="hardsurface_whole",
+                allow_whole_hardsurface=True,
+            )
+            self.assertEqual(over["status"], "colab_bundle_ready")
+            self.assertEqual(over["part_kind"], "hardsurface_whole")
+
+            # 4. Default part_kind="organic_ornament" proceeds cleanly without refusal
+            org = WF.run_trellis_to_game_asset(
+                concept_png,
+                os.path.join(td, "ornament_out"),
+                "SkullOrnament",
+                use_colab=True,
+            )
+            self.assertEqual(org["status"], "colab_bundle_ready")
+            self.assertEqual(org["part_kind"], "organic_ornament")
+
 
 # ---------------------------------------------------------------------------
 # 2. Live Blender 5.2 Integration Test (NO PIL in Blender Python 3.13!)
@@ -747,6 +874,88 @@ class TestV8HybridForgeBlender(unittest.TestCase):
             # 3. Direct join_weapon_subassemblies_blender(keep_originals=True) preserves all 55 originals
             self.assertLessEqual(data["joined_direct_count"], 8)
             self.assertEqual(data["originals_preserved"], 55)
+
+    def test_weapon_forge_golden_asset_pipeline_end_to_end(self):
+        golden_script_src = (
+            "import os, sys\n"
+            f"sys.path.insert(0, {os.path.join(ROOT, 'kit', 'blender')!r})\n"
+            "import rbx\n"
+            'a = rbx.Asset("_selftest_v9_golden_blade", tex=256, low=True, ground=False)\n'
+            'a.material("flats", **rbx.finish("gunmetal_parkerized"), wear=0.25)\n'
+            'a.material("brass", **rbx.real("Brass"), wear=0.20)\n'
+            'a.box("BladeBody", size=(0.18, 0.45, 2.2), pos=(0, 0.3, 0), mat="flats", bevel=0.02, group="flats")\n'
+            'a.cylinder("PivotCollar", radius=0.18, length=0.26, pos=(0, 0.3, 1.15), mat="brass", axis="X", group="hardware")\n'
+            'a.joint("PivotJoint", "hardware", "hinge", axis=(1, 0, 0), pivot=(0, 0.3, 1.15), min=-25, max=25, parent="flats")\n'
+            "a.build()\n"
+        )
+        with tempfile.TemporaryDirectory(prefix="parallax_v9_golden_") as td:
+            script_path = os.path.join(td, "build_v9_golden_blade.py")
+            with open(script_path, "w", encoding="utf-8") as fh:
+                fh.write(golden_script_src)
+            out_dir = os.path.join(td, "golden_out")
+
+            res = WF.run_golden_asset_pipeline(
+                script_path,
+                out_dir,
+                "GoldenTestBlade",
+                engines="roblox",
+                preview=True,
+                run_lods=True,
+                blender_bin=BLENDER,
+            )
+            self.assertEqual(res["status"], "pass", res)
+            self.assertEqual(res["mode"], "golden")
+            self.assertGreaterEqual(res["game_tris"], 24)
+            self.assertGreaterEqual(len(res["rbx_groups"]), 2)
+            self.assertIn("flats", res["rbx_groups"])
+            self.assertIn("hardware", res["rbx_groups"])
+            self.assertGreaterEqual(res["unique_material_slots"], 2)
+
+            # 1. Valid binary GLB output
+            glb_path = res["glb_path"]
+            self.assertTrue(glb_path and os.path.isfile(glb_path), res)
+            with open(glb_path, "rb") as fh:
+                self.assertEqual(fh.read(4), b"glTF")
+
+            # 2. Valid Roblox Studio .rbxmx with per-material SurfaceAppearance maps preserved + Motor6D joint
+            rbxmx_path = res["rbxmx_path"]
+            self.assertTrue(rbxmx_path and os.path.isfile(rbxmx_path), res)
+            xml_root = ET.parse(rbxmx_path).getroot()
+            self.assertEqual(xml_root.tag, "roblox")
+            self.assertEqual(xml_root.attrib.get("version"), "4")
+            meshparts = xml_root.findall(".//Item[@class='MeshPart']")
+            self.assertGreaterEqual(len(meshparts), 2)
+
+            color_urls = set()
+            for mp in meshparts:
+                sa = mp.find("Item[@class='SurfaceAppearance']")
+                self.assertIsNotNone(sa)
+                cm = sa.find("./Properties/Content[@name='ColorMap']/url")
+                self.assertIsNotNone(cm)
+                self.assertTrue(cm.text)
+                color_urls.add(cm.text)
+                # Verify preserved per-material texture PNG exists on disk next to .rbxmx
+                self.assertTrue(os.path.isfile(os.path.join(out_dir, cm.text)), f"Missing preserved map {cm.text}")
+            self.assertGreaterEqual(
+                len(color_urls),
+                2,
+                f"Per-material PBR maps must stay distinct across groups, got {color_urls}",
+            )
+
+            motors = xml_root.findall(".//Item[@class='Motor6D']")
+            self.assertGreaterEqual(len(motors), 1, "rbx.Asset a.joint must emit Motor6D in .rbxmx")
+
+            # 3. Valid interactive preview.html with embedded GLB payload
+            preview_html = res["preview_html"]
+            self.assertTrue(preview_html and os.path.isfile(preview_html), res)
+            with open(preview_html, encoding="utf-8") as fh:
+                html_text = fh.read()
+            self.assertIn("__PARALLAX_PREVIEW__", html_text)
+            self.assertIn("data:model/gltf-binary;base64,", html_text)
+
+            # 4. LOD chain generated & anti-brick single_blob_ai_soup is False
+            self.assertGreaterEqual(len(res["lod_chain"]), 2)
+            self.assertFalse(res["craft_audit"]["diagnostics"]["anti_brick_craft"]["single_blob_ai_soup"])
 
 
 # ---------------------------------------------------------------------------
