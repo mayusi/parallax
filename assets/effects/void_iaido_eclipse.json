@@ -1,0 +1,2269 @@
+{
+ "version": 3,
+ "tier": "complex",
+ "mode": "burst",
+ "name": "void_iaido_eclipse",
+ "about": "Void Iaido Eclipse (v5.0 Pure-Sakuga High-Speed Masterwork #4 — 4.10s 4-Act hypersonic iaido draw, concave sculpted smear arc, refractive linear space-cut & delayed backlit sumi-ink vacuum shear, 21 focused layers, 0% Neon, ZERO R6 rig, ZERO explosions, ZERO magic rings, ZERO ground decals): Act I holds dead stillness as a burnished-gold hairline sheath glint tenses with spring recoil over faint depth-faded ink wisps; Act II unleashes a blistering Catmull-Rom whip-pan with Dutch tilt tracking a tilted broad-face Blender-sculpted concave sakuga_smear_arc_heavy (flow_curl_seamless uvDistort, 4-stop colorRamp, sakuga_slash_erosion dry-brush alphaCutout) and a 5x subdivided Catmull-Rom TrailLayer v2 driven by a spline blade-tip node; Act III locks into a 0.07s hitstop and slash_split chromatic dispersion cut (chroma: 0.48) leaving a bold hovering screen-space refract space-tear ribbon over a pitch-black sumi void fissure and 60 velocity-stretched anisotropic steel spark needles; Act IV snaps the vacuum shut 0.25s later, erupting sweeping backlit RTX 5070 gpu_sumi_ink_plume litSmoke wind-shear wakes and 45 tumbling Blender-sculpted sakuga_petal_shard bisected obsidian petals onto the wet-obsidian studio floor.",
+ "meta": {
+  "visual_read": "Out of dead obsidian stillness, a burnished-gold sheath glint erupts into a hypersonic diagonal-horizontal iaido slash carved by a sweeping concave anime dry-brush smear arc and subdivided ink ribbon, freezes on a chromatic slash-split leaving a bold hovering refractive space-tear and steel spark needles, then snaps shut in a delayed backlit sumi-ink wind shear showering 45 bisected obsidian petals.",
+  "storyboard": {
+   "act1": {
+    "cause": "Hypersonic draw tension condenses along the horizon as a burnished-gold sheath glint sweeps cleanly across dead obsidian stillness",
+    "motion_intent": "Near-still suspenseful camera lock with spring-tensed glint anticipation over faint depth-faded floor wisps",
+    "focal_subject": "act1_sheath_glint_blade"
+   },
+   "act2": {
+    "cause": "Instantaneous iaido blade draw slices diagonally-horizontally through space, dragging a tilted broad-face concave sculpted smear crescent and subdivided calligraphic ribbon",
+    "motion_intent": "Blistering Catmull-Rom whip-pan with Dutch roll tracking high-speed expoOut spline blade motion, uvDistort dry-brush smear erosion, and 180-degree shutter blur",
+    "focal_subject": "act2_sakuga_smear_arc_primary"
+   },
+   "act3": {
+    "cause": "Blade sever reaches peak shear, freezing reality in a 0.07s hitstop and chromatic slash-split that leaves a bold refractive linear space-tear hovering over a dark sumi fissure",
+    "motion_intent": "Dead-still post-cut camera lock isolating the screen-space refract space-tear ribbon, obsidian fissure cut, jittering core cut line, and 60 velocity-stretched steel spark needles",
+    "focal_subject": "act3_refract_space_tear_ribbon"
+   },
+   "act4": {
+    "cause": "Delayed 0.25s vacuum snap seals the linear space-tear shut, triggering a violent horizontal sumi-ink wind shear and bisecting 45 falling obsidian petals",
+    "motion_intent": "Crisp snap pullback into serene spring-damped settle as backlit volumetric gpu_sumi_ink_plume sweeps outward and sculpted petals drift onto the wet-obsidian floor",
+    "focal_subject": "act4_sakuga_obsidian_petals"
+   }
+  },
+  "uniqueness_brief": {
+   "metaphor": "Pure-Sakuga Hypersonic Iaido Space-Cut & Delayed Sumi Vacuum Shear",
+   "spatial_origin": "horizontal_beam",
+   "rhythm_mode": "freeze_and_snap",
+   "value_strategy": "negative_space_void",
+   "banned_cliches": [
+    "no_radial_explosion",
+    "no_magic_ring",
+    "no_ground_decal",
+    "no_neon"
+   ]
+  }
+ },
+ "vfx_category": "pure_slash",
+ "scale_tier": "large",
+ "art_style": "sumi_ink",
+ "gameplay_role": "melee_slash",
+ "duration": 4.1,
+ "hits": [
+  1.86
+ ],
+ "hitstop": [
+  {
+   "at": 1.56,
+   "hold": 0.07,
+   "span": 0.035
+  }
+ ],
+ "beats": {
+  "act1_stillness_sheath_glint": 0.1,
+  "act2_hypersonic_iaido_draw": 0.96,
+  "act3_refractive_space_cut": 1.56,
+  "act4_delayed_wind_shear": 2.38
+ },
+ "booth": {
+  "scene": "bare",
+  "stage": "studio",
+  "sky": "studio_dark",
+  "ground": "Basalt",
+  "hideMarkers": true,
+  "shutter": 0.32,
+  "motion": {
+   "actor": false,
+   "weapon": false
+  },
+  "views": [
+   "hero",
+   "side",
+   "front",
+   "top"
+  ],
+  "viewDefs": {
+   "hero": {
+    "pos": [
+     5.8,
+     3.65,
+     6.2
+    ],
+    "look": [
+     0.0,
+     2.55,
+     0.0
+    ],
+    "fov": 45,
+    "pathMode": "catmull",
+    "path": [
+     {
+      "t": 0.0,
+      "pos": [
+       5.8,
+       3.65,
+       6.2
+      ],
+      "look": [
+       0.0,
+       2.55,
+       0.0
+      ],
+      "fov": 44,
+      "roll": 0
+     },
+     {
+      "t": 0.92,
+      "pos": [
+       5.5,
+       3.6,
+       5.9
+      ],
+      "look": [
+       0.0,
+       2.55,
+       0.0
+      ],
+      "fov": 43,
+      "roll": 0
+     },
+     {
+      "t": 1.2,
+      "pos": [
+       2.8,
+       3.85,
+       7.4
+      ],
+      "look": [
+       0.0,
+       2.6,
+       0.0
+      ],
+      "fov": 47,
+      "roll": -8
+     },
+     {
+      "t": 1.54,
+      "pos": [
+       7.2,
+       3.75,
+       4.4
+      ],
+      "look": [
+       0.0,
+       2.65,
+       0.0
+      ],
+      "fov": 44,
+      "roll": 6
+     },
+     {
+      "t": 2.34,
+      "pos": [
+       7.1,
+       3.72,
+       4.5
+      ],
+      "look": [
+       0.0,
+       2.65,
+       0.0
+      ],
+      "fov": 44,
+      "roll": 3
+     },
+     {
+      "t": 2.68,
+      "pos": [
+       5.8,
+       3.8,
+       6.2
+      ],
+      "look": [
+       0.0,
+       2.5,
+       0.0
+      ],
+      "fov": 45,
+      "roll": 0
+     },
+     {
+      "t": 4.1,
+      "pos": [
+       5.6,
+       3.75,
+       6.1
+      ],
+      "look": [
+       0.0,
+       2.45,
+       0.0
+      ],
+      "fov": 44,
+      "roll": 0
+     }
+    ]
+   },
+   "side": {
+    "pos": [
+     10.8,
+     4.2,
+     0.0
+    ],
+    "look": [
+     0.0,
+     2.6,
+     0.0
+    ],
+    "fov": 46
+   },
+   "front": {
+    "pos": [
+     0.0,
+     4.2,
+     10.8
+    ],
+    "look": [
+     0.0,
+     2.6,
+     0.0
+    ],
+    "fov": 46
+   },
+   "top": {
+    "pos": [
+     0.0,
+     13.2,
+     2.0
+    ],
+    "look": [
+     0.0,
+     2.4,
+     0.0
+    ],
+    "fov": 48
+   }
+  }
+ },
+ "palette": {
+  "sumi_obsidian": [
+   10,
+   10,
+   16
+  ],
+  "sumi_charcoal": [
+   24,
+   26,
+   40
+  ],
+  "midnight_indigo": [
+   36,
+   48,
+   112
+  ],
+  "eclipse_indigo": [
+   68,
+   92,
+   196
+  ],
+  "steel_silver": [
+   178,
+   192,
+   222
+  ],
+  "ivory_flash": [
+   242,
+   238,
+   224
+  ],
+  "sheath_gold": [
+   214,
+   152,
+   42
+  ],
+  "vermilion_seal": [
+   184,
+   38,
+   34
+  ]
+ },
+ "points": {
+  "draw_origin": [
+   -3.4,
+   2.5,
+   0.45
+  ],
+  "cut_center": [
+   0.0,
+   2.68,
+   0.2
+  ],
+  "cut_void_back": [
+   0.0,
+   2.68,
+   -0.18
+  ],
+  "ground_mist_origin": [
+   0.0,
+   0.45,
+   0.0
+  ],
+  "wake_left": [
+   -1.35,
+   2.55,
+   0.1
+  ],
+  "wake_right": [
+   1.35,
+   2.78,
+   -0.1
+  ],
+  "back_rim_light": [
+   0.0,
+   7.8,
+   -5.6
+  ]
+ },
+ "layers": [
+  {
+   "name": "sfx_act1_sheath_glint",
+   "kind": "sound",
+   "beat": "act1_stillness_sheath_glint",
+   "at": 0.22,
+   "sound": "katana_hilt_glint",
+   "volume": 0.72,
+   "pitch": [
+    0.98,
+    1.04
+   ],
+   "point": "draw_origin"
+  },
+  {
+   "name": "sfx_act2_iaido_draw_slash",
+   "kind": "sound",
+   "beat": "act2_hypersonic_iaido_draw",
+   "at": 0.96,
+   "sound": "iaijutsu_draw_slash",
+   "volume": 0.92,
+   "pitch": [
+    0.96,
+    1.04
+   ],
+   "point": "cut_center"
+  },
+  {
+   "name": "sfx_act3_space_cut_sever",
+   "kind": "sound",
+   "beat": "act3_refractive_space_cut",
+   "at": 1.56,
+   "sound": "katana_counter_sever",
+   "volume": 0.88,
+   "pitch": [
+    0.94,
+    1.02
+   ],
+   "point": "cut_center"
+  },
+  {
+   "name": "sfx_act4_sheathe_wind_snap",
+   "kind": "sound",
+   "beat": "act4_delayed_wind_shear",
+   "at": 2.38,
+   "sound": "katana_sheathe_click",
+   "volume": 0.84,
+   "pitch": [
+    0.98,
+    1.06
+   ],
+   "point": "cut_center"
+  },
+  {
+   "name": "studio_sakuga_rim_key_light",
+   "kind": "light",
+   "beat": "act1_stillness_sheath_glint",
+   "at": 0.12,
+   "life": 3.78,
+   "point": "back_rim_light",
+   "color": [
+    [
+     0.0,
+     "sheath_gold",
+     "anticipate"
+    ],
+    [
+     0.25,
+     "steel_silver",
+     "expoOut"
+    ],
+    [
+     0.58,
+     "eclipse_indigo",
+     "cubicInOut"
+    ],
+    [
+     1.0,
+     "sumi_charcoal"
+    ]
+   ],
+   "brightness": [
+    [
+     0.0,
+     0.1,
+     "anticipate"
+    ],
+    [
+     0.22,
+     0.22,
+     "expoOut"
+    ],
+    [
+     0.3,
+     0.72,
+     "settle"
+    ],
+    [
+     0.72,
+     0.58,
+     "quadIn"
+    ],
+    [
+     0.9,
+     0.0
+    ],
+    [
+     1.0,
+     0.0
+    ]
+   ],
+   "range": 11.0
+  },
+  {
+   "name": "act1_sheath_glint_blade",
+   "kind": "mesh",
+   "beat": "act1_stillness_sheath_glint",
+   "at": 0.16,
+   "life": 0.8,
+   "point": "draw_origin",
+   "shell": "sakuga_petal_shard",
+   "smooth": true,
+   "material": "SmoothPlastic",
+   "reflectance": 0.54,
+   "roughness": 0.28,
+   "glow": 0.04,
+   "color": [
+    [
+     0.0,
+     "sheath_gold",
+     "anticipate"
+    ],
+    [
+     0.65,
+     "sheath_gold",
+     "backIn"
+    ],
+    [
+     1.0,
+     "eclipse_indigo"
+    ]
+   ],
+   "rimLight": {
+    "color": "sheath_gold",
+    "power": 2.8,
+    "intensity": 1.05
+   },
+   "spring": {
+    "freq": 9.0,
+    "damp": 0.45,
+    "response": 1.3,
+    "target": "scale"
+   },
+   "move": [
+    [
+     0.0,
+     [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "anticipate"
+    ],
+    [
+     0.7,
+     [
+      0.55,
+      -0.08,
+      0.12
+     ],
+     "backIn"
+    ],
+    [
+     1.0,
+     [
+      -0.35,
+      0.06,
+      -0.08
+     ]
+    ]
+   ],
+   "rotate": [
+    [
+     0.0,
+     [
+      12,
+      -20,
+      82
+     ],
+     "anticipate"
+    ],
+    [
+     0.75,
+     [
+      4,
+      10,
+      88
+     ],
+     "backIn"
+    ],
+    [
+     1.0,
+     [
+      0,
+      25,
+      90
+     ]
+    ]
+   ],
+   "scale": [
+    [
+     0.0,
+     [
+      0.04,
+      0.04,
+      0.04
+     ],
+     "expoOut"
+    ],
+    [
+     0.22,
+     [
+      0.22,
+      0.12,
+      1.15
+     ],
+     "settle"
+    ],
+    [
+     0.78,
+     [
+      0.34,
+      0.14,
+      1.5
+     ],
+     "backIn"
+    ],
+    [
+     1.0,
+     [
+      0.08,
+      0.04,
+      0.25
+     ]
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.85,
+     "expoOut"
+    ],
+    [
+     0.16,
+     0.0,
+     "linear"
+    ],
+    [
+     0.88,
+     0.0,
+     "expoIn"
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ]
+  },
+  {
+   "name": "act1_hairline_draw_guide",
+   "kind": "beam",
+   "beat": "act1_stillness_sheath_glint",
+   "at": 0.22,
+   "life": 0.74,
+   "from": [
+    -4.0,
+    2.5,
+    0.35
+   ],
+   "to": [
+    4.0,
+    2.84,
+    -0.25
+   ],
+   "fromMove": [
+    [
+     0.0,
+     [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "anticipate"
+    ],
+    [
+     0.8,
+     [
+      0.4,
+      -0.05,
+      0.0
+     ],
+     "backIn"
+    ],
+    [
+     1.0,
+     [
+      0.0,
+      0.0,
+      0.0
+     ]
+    ]
+   ],
+   "toMove": [
+    [
+     0.0,
+     [
+      -7.4,
+      -0.28,
+      0.55
+     ],
+     "expoOut"
+    ],
+    [
+     0.48,
+     [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "settle"
+    ],
+    [
+     1.0,
+     [
+      0.2,
+      0.04,
+      -0.05
+     ]
+    ]
+   ],
+   "texture": "sakuga_slash_erosion",
+   "speed": 1.2,
+   "segments": 16,
+   "faceCamera": true,
+   "depthFade": 0.55,
+   "width": [
+    [
+     0.0,
+     0.02,
+     "expoOut"
+    ],
+    [
+     0.35,
+     0.14,
+     "settle"
+    ],
+    [
+     0.82,
+     0.08,
+     "expoIn"
+    ],
+    [
+     1.0,
+     0.01
+    ]
+   ],
+   "colorAlong": [
+    [
+     0.0,
+     "sumi_obsidian"
+    ],
+    [
+     0.35,
+     "sheath_gold"
+    ],
+    [
+     0.72,
+     "eclipse_indigo"
+    ],
+    [
+     1.0,
+     "sumi_obsidian"
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.94,
+     "expoOut"
+    ],
+    [
+     0.2,
+     0.18,
+     "linear"
+    ],
+    [
+     0.85,
+     0.26,
+     "expoIn"
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ],
+   "lightEmission": 0.44
+  },
+  {
+   "name": "act1_still_ground_mist",
+   "kind": "sprite",
+   "beat": "act1_stillness_sheath_glint",
+   "at": 0.08,
+   "for": 0.78,
+   "rate": 7,
+   "point": "ground_mist_origin",
+   "orientation": "FacingCamera",
+   "texture": "flow_ink_mist_fb",
+   "flipbook": {
+    "layout": "4x4",
+    "mode": "Loop",
+    "fps": 12
+   },
+   "litSmoke": true,
+   "depthFade": 1.2,
+   "flowBlend": 0.8,
+   "shape": {
+    "type": "Box",
+    "size": [
+     6.2,
+     0.3,
+     2.4
+    ],
+    "style": "Volume"
+   },
+   "lifetime": [
+    0.72,
+    0.96
+   ],
+   "speed": [
+    0.35,
+    0.75
+   ],
+   "direction": "Top",
+   "drag": 1.5,
+   "spread": 38,
+   "size": [
+    [
+     0.0,
+     0.9,
+     "expoOut"
+    ],
+    [
+     0.4,
+     2.1,
+     "settle"
+    ],
+    [
+     1.0,
+     1.2
+    ]
+   ],
+   "color": [
+    [
+     0.0,
+     "sumi_charcoal"
+    ],
+    [
+     0.6,
+     "sumi_obsidian"
+    ],
+    [
+     1.0,
+     "sumi_obsidian"
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.96,
+     "expoOut"
+    ],
+    [
+     0.28,
+     0.68,
+     "linear"
+    ],
+    [
+     0.78,
+     0.82,
+     "quadIn"
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ],
+   "lightEmission": 0.0,
+   "brightness": 0.55
+  },
+  {
+   "name": "iaido_blade_tip_driver",
+   "kind": "mesh",
+   "beat": "act2_hypersonic_iaido_draw",
+   "at": 0.96,
+   "life": 0.66,
+   "point": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "shell": "sakuga_petal_shard",
+   "smooth": true,
+   "material": "SmoothPlastic",
+   "reflectance": 0.6,
+   "roughness": 0.26,
+   "glow": 0.02,
+   "color": "eclipse_indigo",
+   "rimLight": {
+    "color": "sheath_gold",
+    "power": 2.6,
+    "intensity": 0.88
+   },
+   "spline": {
+    "points": [
+     [
+      -4.5,
+      2.22,
+      0.85
+     ],
+     [
+      -1.7,
+      2.18,
+      1.75
+     ],
+     [
+      0.8,
+      2.72,
+      1.2
+     ],
+     [
+      3.0,
+      3.15,
+      -0.05
+     ],
+     [
+      4.6,
+      3.1,
+      -1.05
+     ]
+    ],
+    "ease": "expoOut",
+    "bank": 28,
+    "keys": 30
+   },
+   "scale": [
+    [
+     0.0,
+     [
+      0.16,
+      0.1,
+      0.55
+     ],
+     "expoOut"
+    ],
+    [
+     0.18,
+     [
+      0.4,
+      0.14,
+      1.4
+     ],
+     "settle"
+    ],
+    [
+     0.85,
+     [
+      0.28,
+      0.1,
+      1.05
+     ],
+     "quadIn"
+    ],
+    [
+     1.0,
+     [
+      0.04,
+      0.04,
+      0.12
+     ]
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.72,
+     "expoOut"
+    ],
+    [
+     0.08,
+     0.0,
+     "linear"
+    ],
+    [
+     0.86,
+     0.0,
+     "expoIn"
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ]
+  },
+  {
+   "name": "act2_sakuga_smear_arc_primary",
+   "kind": "mesh",
+   "beat": "act2_hypersonic_iaido_draw",
+   "at": 0.98,
+   "life": 0.72,
+   "point": "cut_center",
+   "shell": "sakuga_smear_arc_heavy",
+   "smooth": true,
+   "material": "SmoothPlastic",
+   "texture": "sakuga_slash_erosion",
+   "surface": 1,
+   "reflectance": 0.3,
+   "roughness": 0.36,
+   "glow": 0.03,
+   "uvDistort": {
+    "map": "flow_curl_seamless",
+    "scroll": [
+     1.4,
+     0.28
+    ],
+    "strength": 0.055,
+    "scale": 0.055
+   },
+   "colorRamp": [
+    [
+     0.0,
+     "sumi_obsidian"
+    ],
+    [
+     0.42,
+     "midnight_indigo"
+    ],
+    [
+     0.76,
+     "eclipse_indigo"
+    ],
+    [
+     1.0,
+     "sheath_gold"
+    ]
+   ],
+   "alphaCutout": {
+    "progress": [
+     [
+      0.0,
+      0.02,
+      "expoOut"
+     ],
+     [
+      0.52,
+      0.12,
+      "cubicInOut"
+     ],
+     [
+      1.0,
+      0.98
+     ]
+    ],
+    "edgeWidth": 0.1,
+    "edgeColor": "sheath_gold",
+    "edgeIntensity": 1.05,
+    "scale": 1.6
+   },
+   "depthFade": 0.6,
+   "rimLight": {
+    "color": "eclipse_indigo",
+    "power": 2.6,
+    "intensity": 1.25
+   },
+   "spring": {
+    "freq": 8.5,
+    "damp": 0.52,
+    "response": 1.2,
+    "target": "scale"
+   },
+   "rotate": [
+    [
+     0.0,
+     [
+      42,
+      -128,
+      -18
+     ],
+     "expoOut"
+    ],
+    [
+     0.22,
+     [
+      38,
+      -8,
+      -14
+     ],
+     "settle"
+    ],
+    [
+     1.0,
+     [
+      34,
+      50,
+      -10
+     ]
+    ]
+   ],
+   "scale": [
+    [
+     0.0,
+     [
+      0.4,
+      0.6,
+      0.4
+     ],
+     "expoOut"
+    ],
+    [
+     0.16,
+     [
+      2.75,
+      1.65,
+      2.55
+     ],
+     "settle"
+    ],
+    [
+     0.82,
+     [
+      2.9,
+      1.4,
+      2.65
+     ],
+     "quadIn"
+    ],
+    [
+     1.0,
+     [
+      2.1,
+      0.45,
+      1.9
+     ]
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.78,
+     "expoOut"
+    ],
+    [
+     0.08,
+     0.0,
+     "linear"
+    ],
+    [
+     0.82,
+     0.08,
+     "expoIn"
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ]
+  },
+  {
+   "name": "act2_sakuga_smear_arc_counter",
+   "kind": "mesh",
+   "beat": "act2_hypersonic_iaido_draw",
+   "at": 0.97,
+   "life": 0.75,
+   "point": [
+    0.15,
+    2.74,
+    0.05
+   ],
+   "shell": "sakuga_smear_arc_heavy",
+   "smooth": true,
+   "material": "SmoothPlastic",
+   "texture": "kintsugi_gold_veins",
+   "surface": 1,
+   "reflectance": 0.16,
+   "roughness": 0.56,
+   "glow": 0.0,
+   "uvDistort": {
+    "map": "flow_curl_seamless",
+    "scroll": [
+     -1.2,
+     0.22
+    ],
+    "strength": 0.055,
+    "scale": 0.055
+   },
+   "colorRamp": [
+    [
+     0.0,
+     "sumi_obsidian"
+    ],
+    [
+     0.52,
+     "sumi_obsidian"
+    ],
+    [
+     0.86,
+     "midnight_indigo"
+    ],
+    [
+     1.0,
+     "sheath_gold"
+    ]
+   ],
+   "alphaCutout": {
+    "progress": [
+     [
+      0.0,
+      0.08,
+      "expoOut"
+     ],
+     [
+      0.54,
+      0.2,
+      "cubicInOut"
+     ],
+     [
+      1.0,
+      0.98
+     ]
+    ],
+    "edgeWidth": 0.08,
+    "edgeColor": "sheath_gold",
+    "edgeIntensity": 1.1,
+    "scale": 1.8
+   },
+   "depthFade": 0.55,
+   "rotate": [
+    [
+     0.0,
+     [
+      32,
+      -110,
+      14
+     ],
+     "expoOut"
+    ],
+    [
+     0.25,
+     [
+      28,
+      16,
+      10
+     ],
+     "settle"
+    ],
+    [
+     1.0,
+     [
+      24,
+      62,
+      6
+     ]
+    ]
+   ],
+   "scale": [
+    [
+     0.0,
+     [
+      0.36,
+      0.5,
+      0.36
+     ],
+     "expoOut"
+    ],
+    [
+     0.18,
+     [
+      2.55,
+      1.35,
+      2.35
+     ],
+     "settle"
+    ],
+    [
+     1.0,
+     [
+      1.95,
+      0.4,
+      1.8
+     ]
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.82,
+     "expoOut"
+    ],
+    [
+     0.08,
+     0.02,
+     "linear"
+    ],
+    [
+     0.82,
+     0.12,
+     "expoIn"
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ]
+  },
+  {
+   "name": "act2_iaido_catmull_trail",
+   "kind": "trail",
+   "beat": "act2_hypersonic_iaido_draw",
+   "at": 0.96,
+   "life": 0.9,
+   "target": "#iaido_blade_tip_driver",
+   "span": [
+    [
+     0.0,
+     -0.95,
+     0.0
+    ],
+    [
+     0.0,
+     0.95,
+     0.0
+    ]
+   ],
+   "subdiv": 5,
+   "texture": "ink_whisker_ribbon",
+   "textureMode": "Stretch",
+   "lifetime": 0.44,
+   "uvDistort": {
+    "map": "flow_curl_seamless",
+    "scroll": [
+     1.1,
+     0.18
+    ],
+    "strength": 0.055,
+    "scale": 0.055
+   },
+   "color": [
+    [
+     0.0,
+     "sheath_gold"
+    ],
+    [
+     0.28,
+     "eclipse_indigo"
+    ],
+    [
+     0.65,
+     "midnight_indigo"
+    ],
+    [
+     1.0,
+     "sumi_obsidian"
+    ]
+   ],
+   "widthScale": [
+    [
+     0.0,
+     1.25
+    ],
+    [
+     0.5,
+     0.78
+    ],
+    [
+     1.0,
+     0.06
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.04
+    ],
+    [
+     0.62,
+     0.22
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ],
+   "depthFade": 0.5,
+   "lightEmission": 0.36,
+   "brightness": 0.98
+  },
+  {
+   "name": "act2_parented_blade_light",
+   "kind": "light",
+   "beat": "act2_hypersonic_iaido_draw",
+   "at": 0.96,
+   "life": 0.66,
+   "parent": "iaido_blade_tip_driver",
+   "localOffset": [
+    0.0,
+    2.2,
+    0.55
+   ],
+   "color": [
+    [
+     0.0,
+     "sheath_gold",
+     "expoOut"
+    ],
+    [
+     0.4,
+     "steel_silver",
+     "settle"
+    ],
+    [
+     1.0,
+     "eclipse_indigo"
+    ]
+   ],
+   "brightness": [
+    [
+     0.0,
+     0.18,
+     "expoOut"
+    ],
+    [
+     0.18,
+     0.74,
+     "settle"
+    ],
+    [
+     0.78,
+     0.58,
+     "quadIn"
+    ],
+    [
+     1.0,
+     0.0
+    ]
+   ],
+   "range": 11.0
+  },
+  {
+   "name": "act3_slash_split_impact",
+   "kind": "impact",
+   "beat": "act3_refractive_space_cut",
+   "at": 1.56,
+   "life": 0.055,
+   "mode": "mono",
+   "impactMode": "slash_split",
+   "chroma": 0.48,
+   "tint": "eclipse_indigo"
+  },
+  {
+   "name": "act3_refract_space_tear_ribbon",
+   "kind": "mesh",
+   "beat": "act3_refractive_space_cut",
+   "at": 1.55,
+   "life": 1.0,
+   "point": "cut_center",
+   "shell": "portal_rift_tear",
+   "smooth": true,
+   "material": "Glass",
+   "texture": "refract_ripple_normal",
+   "surface": 1,
+   "reflectance": 0.0,
+   "roughness": 0.92,
+   "glow": 0.0,
+   "refract": {
+    "strength": 0.16,
+    "scale": 2.6,
+    "scroll": [
+     1.1,
+     0.22
+    ],
+    "fresnel": 1.8
+   },
+   "rimLight": {
+    "color": "eclipse_indigo",
+    "power": 2.4,
+    "intensity": 1.55
+   },
+   "depthFade": 0.6,
+   "color": [
+    [
+     0.0,
+     "eclipse_indigo",
+     "expoOut"
+    ],
+    [
+     0.24,
+     "midnight_indigo",
+     "settle"
+    ],
+    [
+     0.82,
+     "sumi_charcoal",
+     "expoIn"
+    ],
+    [
+     1.0,
+     "sumi_obsidian"
+    ]
+   ],
+   "rotate": [
+    [
+     0.0,
+     [
+      8,
+      45,
+      -83
+     ],
+     "expoOut"
+    ],
+    [
+     0.5,
+     [
+      6,
+      48,
+      -81
+     ],
+     "settle"
+    ],
+    [
+     1.0,
+     [
+      4,
+      50,
+      -83
+     ]
+    ]
+   ],
+   "scale": [
+    [
+     0.0,
+     [
+      0.08,
+      0.2,
+      0.2
+     ],
+     "expoOut"
+    ],
+    [
+     0.08,
+     [
+      1.52,
+      3.9,
+      0.95
+     ],
+     "settle"
+    ],
+    [
+     0.78,
+     [
+      1.4,
+      3.8,
+      0.88
+     ],
+     "backIn"
+    ],
+    [
+     0.92,
+     [
+      0.16,
+      4.0,
+      0.45
+     ],
+     "expoIn"
+    ],
+    [
+     1.0,
+     [
+      0.01,
+      0.1,
+      0.1
+     ]
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.92,
+     "expoOut"
+    ],
+    [
+     0.06,
+     0.42,
+     "linear"
+    ],
+    [
+     0.84,
+     0.48,
+     "expoIn"
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ]
+  },
+  {
+   "name": "act3_eclipse_dark_cut_halo",
+   "kind": "mesh",
+   "beat": "act3_refractive_space_cut",
+   "at": 1.56,
+   "life": 1.0,
+   "point": "cut_void_back",
+   "shell": "rift_curtain_tear",
+   "smooth": true,
+   "material": "SmoothPlastic",
+   "texture": "kintsugi_gold_veins",
+   "surface": 1,
+   "reflectance": 0.06,
+   "roughness": 0.72,
+   "glow": 0.0,
+   "rimLight": {
+    "color": "sheath_gold",
+    "power": 2.8,
+    "intensity": 1.5
+   },
+   "colorRamp": [
+    [
+     0.0,
+     "sumi_obsidian"
+    ],
+    [
+     0.8,
+     "sumi_obsidian"
+    ],
+    [
+     0.92,
+     "sumi_charcoal"
+    ],
+    [
+     1.0,
+     "sheath_gold"
+    ]
+   ],
+   "alphaCutout": {
+    "progress": [
+     [
+      0.0,
+      0.86,
+      "expoOut"
+     ],
+     [
+      0.1,
+      0.14,
+      "settle"
+     ],
+     [
+      0.78,
+      0.18,
+      "backIn"
+     ],
+     [
+      1.0,
+      0.98
+     ]
+    ],
+    "edgeWidth": 0.13,
+    "edgeColor": "sheath_gold",
+    "edgeIntensity": 1.75,
+    "scale": 2.2
+   },
+   "uvDistort": {
+    "map": "flow_curl_seamless",
+    "scroll": [
+     1.0,
+     0.18
+    ],
+    "strength": 0.055,
+    "scale": 0.055
+   },
+   "depthFade": 0.7,
+   "rotate": [
+    [
+     0.0,
+     [
+      10,
+      45,
+      -83
+     ],
+     "expoOut"
+    ],
+    [
+     0.5,
+     [
+      8,
+      48,
+      -81
+     ],
+     "settle"
+    ],
+    [
+     1.0,
+     [
+      6,
+      50,
+      -83
+     ]
+    ]
+   ],
+   "scale": [
+    [
+     0.0,
+     [
+      0.1,
+      0.25,
+      0.25
+     ],
+     "expoOut"
+    ],
+    [
+     0.1,
+     [
+      1.75,
+      3.85,
+      1.05
+     ],
+     "settle"
+    ],
+    [
+     0.8,
+     [
+      1.62,
+      3.75,
+      1.0
+     ],
+     "backIn"
+    ],
+    [
+     1.0,
+     [
+      0.02,
+      0.15,
+      0.15
+     ]
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.85,
+     "expoOut"
+    ],
+    [
+     0.08,
+     0.0,
+     "linear"
+    ],
+    [
+     0.86,
+     0.04,
+     "expoIn"
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ]
+  },
+  {
+   "name": "act3_space_cut_core_beam",
+   "kind": "beam",
+   "beat": "act3_refractive_space_cut",
+   "at": 1.55,
+   "life": 0.96,
+   "from": [
+    -2.75,
+    2.28,
+    4.25
+   ],
+   "to": [
+    4.15,
+    3.18,
+    -2.65
+   ],
+   "boltJitter": 0.14,
+   "segments": 24,
+   "texture": "sakuga_slash_erosion",
+   "speed": 1.8,
+   "faceCamera": true,
+   "uvDistort": {
+    "map": "flow_curl_seamless",
+    "scroll": [
+     1.2,
+     0.18
+    ],
+    "strength": 0.055,
+    "scale": 0.055
+   },
+   "depthFade": 0.5,
+   "width": [
+    [
+     0.0,
+     0.1,
+     "expoOut"
+    ],
+    [
+     0.08,
+     1.22,
+     "settle"
+    ],
+    [
+     0.76,
+     0.78,
+     "backIn"
+    ],
+    [
+     0.9,
+     1.3,
+     "expoIn"
+    ],
+    [
+     1.0,
+     0.02
+    ]
+   ],
+   "colorAlong": [
+    [
+     0.0,
+     "sumi_obsidian"
+    ],
+    [
+     0.2,
+     "sheath_gold"
+    ],
+    [
+     0.5,
+     "ivory_flash"
+    ],
+    [
+     0.8,
+     "sheath_gold"
+    ],
+    [
+     1.0,
+     "sumi_obsidian"
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.92,
+     "expoOut"
+    ],
+    [
+     0.06,
+     0.04,
+     "linear"
+    ],
+    [
+     0.86,
+     0.1,
+     "expoIn"
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ],
+   "lightEmission": 0.72
+  },
+  {
+   "name": "act3_anisotropic_steel_sparks",
+   "kind": "swarm",
+   "beat": "act3_refractive_space_cut",
+   "at": 1.57,
+   "life": 1.75,
+   "spawn": 0.18,
+   "count": 60,
+   "shape": "Block",
+   "material": "SmoothPlastic",
+   "orientVelocity": true,
+   "stretch": 4.4,
+   "point": "cut_center",
+   "radius": 1.25,
+   "speed": [
+    2.8,
+    6.2
+   ],
+   "lifetime": [
+    0.58,
+    1.02
+   ],
+   "drag": 2.6,
+   "gravity": 12.0,
+   "size": [
+    [
+     0.0,
+     0.1,
+     "expoOut"
+    ],
+    [
+     0.18,
+     0.22,
+     "settle"
+    ],
+    [
+     1.0,
+     0.03
+    ]
+   ],
+   "color": [
+    [
+     0.0,
+     "sheath_gold",
+     "expoOut"
+    ],
+    [
+     0.32,
+     "eclipse_indigo",
+     "cubicInOut"
+    ],
+    [
+     0.72,
+     "midnight_indigo"
+    ],
+    [
+     1.0,
+     "sumi_obsidian"
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.15
+    ],
+    [
+     0.75,
+     0.14
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ],
+   "floor": {
+    "y": 0.06,
+    "bounce": 0.45,
+    "onBounce": {
+     "count": 2,
+     "min": 1.8,
+     "max": 28,
+     "life": 0.28,
+     "speed": [
+      2.2,
+      5.5
+     ],
+     "spread": 48,
+     "size": 0.14,
+     "gravity": 16,
+     "color": [
+      188,
+      198,
+      224
+     ]
+    }
+   }
+  },
+  {
+   "name": "act4_vacuum_snap_ink_plume_left",
+   "kind": "sprite",
+   "beat": "act4_delayed_wind_shear",
+   "at": 2.38,
+   "for": 0.34,
+   "rate": 18,
+   "point": "wake_left",
+   "orientation": "FacingCamera",
+   "texture": "gpu_sumi_ink_plume",
+   "flipbook": {
+    "layout": "8x8",
+    "mode": "OneShot",
+    "fps": 30
+   },
+   "litSmoke": true,
+   "depthFade": 1.0,
+   "flowBlend": 0.85,
+   "shape": {
+    "type": "Box",
+    "size": [
+     2.8,
+     0.55,
+     0.7
+    ],
+    "style": "Volume"
+   },
+   "lifetime": [
+    0.62,
+    0.84
+   ],
+   "speed": [
+    2.8,
+    5.6
+   ],
+   "direction": "Top",
+   "drag": 1.35,
+   "spread": 48,
+   "acceleration": [
+    -5.4,
+    0.85,
+    0.45
+   ],
+   "size": [
+    [
+     0.0,
+     1.1,
+     "expoOut"
+    ],
+    [
+     0.28,
+     3.1,
+     "settle"
+    ],
+    [
+     0.78,
+     2.2,
+     "quadIn"
+    ],
+    [
+     1.0,
+     0.3
+    ]
+   ],
+   "color": [
+    [
+     0.0,
+     "sumi_obsidian",
+     "expoOut"
+    ],
+    [
+     0.42,
+     "midnight_indigo",
+     "cubicInOut"
+    ],
+    [
+     0.8,
+     "sumi_charcoal"
+    ],
+    [
+     1.0,
+     "sumi_obsidian"
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.84,
+     "expoOut"
+    ],
+    [
+     0.18,
+     0.24,
+     "linear"
+    ],
+    [
+     0.72,
+     0.52,
+     "quadIn"
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ],
+   "lightEmission": 0.0,
+   "brightness": 0.68,
+   "rotation": [
+    -180,
+    180
+   ],
+   "rotSpeed": [
+    -55,
+    55
+   ],
+   "curl": {
+    "strength": 2.6,
+    "scale": 1.5
+   }
+  },
+  {
+   "name": "act4_vacuum_snap_ink_plume_right",
+   "kind": "sprite",
+   "beat": "act4_delayed_wind_shear",
+   "at": 2.4,
+   "for": 0.32,
+   "rate": 18,
+   "point": "wake_right",
+   "orientation": "FacingCamera",
+   "texture": "gpu_sumi_ink_plume",
+   "flipbook": {
+    "layout": "8x8",
+    "mode": "OneShot",
+    "fps": 30
+   },
+   "litSmoke": true,
+   "depthFade": 1.0,
+   "flowBlend": 0.85,
+   "shape": {
+    "type": "Box",
+    "size": [
+     2.8,
+     0.55,
+     0.7
+    ],
+    "style": "Volume"
+   },
+   "lifetime": [
+    0.6,
+    0.82
+   ],
+   "speed": [
+    2.6,
+    5.4
+   ],
+   "direction": "Top",
+   "drag": 1.35,
+   "spread": 48,
+   "acceleration": [
+    5.4,
+    0.85,
+    -0.45
+   ],
+   "size": [
+    [
+     0.0,
+     1.05,
+     "expoOut"
+    ],
+    [
+     0.28,
+     2.95,
+     "settle"
+    ],
+    [
+     0.78,
+     2.1,
+     "quadIn"
+    ],
+    [
+     1.0,
+     0.28
+    ]
+   ],
+   "color": [
+    [
+     0.0,
+     "sumi_obsidian",
+     "expoOut"
+    ],
+    [
+     0.45,
+     "midnight_indigo",
+     "cubicInOut"
+    ],
+    [
+     1.0,
+     "sumi_obsidian"
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.84,
+     "expoOut"
+    ],
+    [
+     0.18,
+     0.26,
+     "linear"
+    ],
+    [
+     0.72,
+     0.54,
+     "quadIn"
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ],
+   "lightEmission": 0.0,
+   "brightness": 0.68,
+   "rotation": [
+    -180,
+    180
+   ],
+   "rotSpeed": [
+    -55,
+    55
+   ],
+   "curl": {
+    "strength": 2.6,
+    "scale": 1.5
+   }
+  },
+  {
+   "name": "act4_sakuga_obsidian_petals",
+   "kind": "swarm",
+   "beat": "act4_delayed_wind_shear",
+   "at": 2.38,
+   "life": 1.66,
+   "spawn": 0.24,
+   "count": 45,
+   "shell": "sakuga_petal_shard",
+   "material": "SmoothPlastic",
+   "reflectance": 0.42,
+   "roughness": 0.34,
+   "tumble": [
+    2.4,
+    6.2
+   ],
+   "point": "cut_center",
+   "radius": 2.6,
+   "speed": [
+    2.6,
+    6.4
+   ],
+   "lifetime": [
+    1.15,
+    1.38
+   ],
+   "drag": 1.3,
+   "gravity": 5.2,
+   "size": [
+    [
+     0.0,
+     0.2,
+     "backOut"
+    ],
+    [
+     0.16,
+     0.78,
+     "settle"
+    ],
+    [
+     0.78,
+     0.68,
+     "quadIn"
+    ],
+    [
+     1.0,
+     0.1
+    ]
+   ],
+   "color": [
+    [
+     0.0,
+     "vermilion_seal",
+     "expoOut"
+    ],
+    [
+     0.22,
+     "sumi_obsidian",
+     "cubicInOut"
+    ],
+    [
+     0.75,
+     "midnight_indigo"
+    ],
+    [
+     1.0,
+     "sumi_obsidian"
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.72,
+     "expoOut"
+    ],
+    [
+     0.12,
+     0.0,
+     "linear"
+    ],
+    [
+     0.82,
+     0.08,
+     "quadIn"
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ],
+   "floor": {
+    "y": 0.06,
+    "bounce": 0.22
+   },
+   "field": {
+    "elements": [
+     {
+      "kind": "vortex",
+      "at": [
+       0.0,
+       2.2,
+       0.0
+      ],
+      "axis": [
+       0.0,
+       1.0,
+       0.0
+      ],
+      "radius": 4.8,
+      "speed": 6.8,
+      "pull": 1.2,
+      "lift": 0.6
+     }
+    ],
+    "follow": 3.4,
+    "gain": [
+     [
+      0.0,
+      1.6,
+      "expoOut"
+     ],
+     [
+      0.45,
+      0.85,
+      "settle"
+     ],
+     [
+      1.0,
+      0.2
+     ]
+    ]
+   }
+  }
+ ]
+}
