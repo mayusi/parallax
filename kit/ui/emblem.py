@@ -1,16 +1,23 @@
-"""emblem.py — Parallax UI v10 Heraldry, Rank-Badge, Faction Crest & Wax-Seal Lab.
+"""emblem.py — Parallax UI v11 AAA Heraldry, Rank-Badge, Faction Crest & Wax-Seal Lab.
 
-Composes multi-layered heraldic badges, faction crests, rank emblems, and stamped wax seals
-from real cubic Bezier SVG geometry rendered via ``svg_render.py`` (Edge Chromium + Python
-fallback), physically grounded tactile material finishes via ``surface.py``, and curved
-material lettering via ``typecraft.py``.
-
-Supports one-recipe automatic rank tier progression (``--tiers bronze,silver,gold,crimson,mythic``)
-that outputs a visually escalating ladder of badges, a combined contact sheet, and a
-``<piece>.emblem.json`` provenance sidecar.
+Three clean rendering engines (``--engine auto|hybrid|cycles|svg``):
+  - ``hybrid`` (AAA Painted Master + Cohesive Qwen Tier Evolution): generates a clean
+    internal silhouette/depth blueprint mask, paints an AAA sculpted crest via ``paint.py``
+    (``FLUX.2 Klein 4B`` or ``SDXL + ControlNet-Depth``), cuts out cleanly with ``BiRefNet``,
+    upscales via ``Real-ESRGAN x4plus``, evolves multi-tier ladders cohesively via
+    structure-locked ``Qwen-Image-Edit-2511`` (``kit/gen/qwen_edit.py``), and finishes with
+    ``typecraft.py`` curved metallic ribbon lettering + ``comp.py`` optical bloom & rim catchlight.
+  - ``cycles`` (Sculpted 3D Relief): invokes headless Blender Cycles (``emblem_blender.py``)
+    to sculpt true multi-layer 3D beveled shields, fullered swords, faceted octahedral gems in
+    metallic prongs, curved 3D laurels & swept feathered wings shaded with ``lookdev.py``,
+    finished with ``typecraft.py`` ribbon lettering + ``comp.py`` optical bloom.
+  - ``svg`` (Fast Blueprint / CI Legacy Fallback): legacy cubic-Bezier SVG + ``surface.py``
+    path kept 100% backwards compatible when ``--engine svg`` or legacy ``--backend`` flags
+    are explicitly passed; recorded as ``"engine": "svg"`` in ``<piece>.emblem.json``.
 
 CLI:
     python kit/ui/emblem.py <identity>/<piece>
+        [--engine auto|hybrid|cycles|svg]
         [--recipe <emblem.json>]
         [--backing shield|rosette|octagon|wax_seal|wreath|wings]
         [--border riveted|filigree|rope|bevel]
@@ -21,6 +28,8 @@ CLI:
         [--accent #hex]
         [--tiers bronze,silver,gold,crimson,mythic]
         [--size 512]
+        [--samples 48]
+        [--dry-run]
         [--backend auto|chromium|python]
         [--art assets/ui/art]
 """
@@ -34,7 +43,10 @@ import json
 import math
 import os
 import re
+import shutil
+import subprocess
 import sys
+import tempfile
 import time
 from typing import Any
 from xml.sax.saxutils import escape as xml_escape
@@ -48,15 +60,22 @@ KIT = os.path.dirname(HERE)
 ROOT = os.path.dirname(KIT)
 if HERE not in sys.path:
     sys.path.insert(0, HERE)
+if KIT not in sys.path:
+    sys.path.insert(0, KIT)
 
+import comp as COMP  # noqa: E402
+import paint as PAINT  # noqa: E402
 import surface as S  # noqa: E402
 import svg_render as SR  # noqa: E402
 import typecraft as TC  # noqa: E402
+from blender_path import find_blender  # noqa: E402
 
 BACKINGS = ("shield", "rosette", "octagon", "wax_seal", "wreath", "wings")
 BORDERS = ("riveted", "filigree", "rope", "bevel")
 CHARGES = ("star", "sword", "crown", "skull", "rose", "compass")
 KNOWN_TIERS = ("bronze", "silver", "gold", "platinum", "crimson", "mythic")
+ENGINES = ("auto", "hybrid", "cycles", "svg")
+MASTER_PAINTERS = ("auto", "flux", "sdxl", "qwen")
 
 # Escalating tier definitions — each tier advances material richness, jewel count,
 # outer flourishes (laurel sprigs, swept wings, astral rays), specular intensity, and sheen.
@@ -1456,8 +1475,33 @@ def render_emblem(
     size: int = 512,
     tier: str | None = None,
     backend: str = "auto",
+    *,
+    engine: str = "svg",
+    samples: int = 48,
+    world_env: str | None = None,
+    master_engine: str = "auto",
+    models_dir: str | None = None,
+    no_upscale: bool = False,
 ) -> tuple[Image.Image, dict[str, Any]]:
     """Render a single emblem RGBA PIL Image and return `(image, metadata)`."""
+    eng = (engine or "svg").strip().lower()
+    if eng == "auto":
+        eng = resolve_auto_engine(models_dir=models_dir)
+    if eng == "cycles":
+        return render_emblem_cycles(recipe, size=size, tier=tier, samples=samples, world_env=world_env, backend=backend)
+    if eng == "hybrid":
+        return render_emblem_hybrid(
+            recipe,
+            size=size,
+            tier=tier,
+            master_engine=master_engine,
+            models_dir=models_dir,
+            no_upscale=no_upscale,
+            backend=backend,
+        )
+    if eng != "svg":
+        raise ValueError(f"Unknown emblem engine '{engine}' (expected one of {', '.join(ENGINES)})")
+
     svg_text, pal = build_emblem_svg(recipe, tier=tier)
     scale = float(size) / 512.0
     raw_im, info = SR.render_svg(svg_text, size=(512, 512), scale=scale, backend=backend)
@@ -1465,6 +1509,7 @@ def render_emblem(
         raw_im = raw_im.resize((size, size), Image.LANCZOS)
     final = _finish_emblem(raw_im, recipe, pal, backend=info["backend"])
     meta = {
+        "engine": "svg",
         "tier": tier,
         "backend": info["backend"],
         "browser": info.get("browser"),
@@ -1484,11 +1529,38 @@ def render_emblem_tiers(
     tiers: list[str],
     size: int = 512,
     backend: str = "auto",
+    *,
+    engine: str = "svg",
+    samples: int = 48,
+    world_env: str | None = None,
+    master_engine: str = "auto",
+    models_dir: str | None = None,
+    no_upscale: bool = False,
 ) -> tuple[dict[str, Image.Image], Image.Image, dict[str, Any]]:
-    """Render an escalating rank ladder of emblems in one fast SVG batch + a contact sheet."""
+    """Render an escalating rank ladder of emblems + a gallery contact sheet."""
     cleaned_tiers = [t.strip().lower() for t in tiers if t.strip()]
     if not cleaned_tiers:
         raise ValueError("tiers list cannot be empty")
+
+    eng = (engine or "svg").strip().lower()
+    if eng == "auto":
+        eng = resolve_auto_engine(models_dir=models_dir)
+    if eng == "cycles":
+        return render_emblem_tiers_cycles(
+            recipe, tiers=cleaned_tiers, size=size, samples=samples, world_env=world_env, backend=backend
+        )
+    if eng == "hybrid":
+        return render_emblem_tiers_hybrid(
+            recipe,
+            tiers=cleaned_tiers,
+            size=size,
+            master_engine=master_engine,
+            models_dir=models_dir,
+            no_upscale=no_upscale,
+            backend=backend,
+        )
+    if eng != "svg":
+        raise ValueError(f"Unknown emblem engine '{engine}' (expected one of {', '.join(ENGINES)})")
 
     svgs: list[tuple[str, tuple[int, int]]] = []
     pals: list[dict[str, Any]] = []
@@ -1512,6 +1584,7 @@ def render_emblem_tiers(
 
     sheet = build_tier_contact_sheet(tier_images)
     meta = {
+        "engine": "svg",
         "tiers": cleaned_tiers,
         "backend": backend_used,
         "browser": browser_used,
@@ -1519,6 +1592,901 @@ def render_emblem_tiers(
         "contact_sheet_size": [sheet.width, sheet.height],
     }
     return tier_images, sheet, meta
+
+
+# --------------------------------------------------------------------------- v11 AAA Prompt, Blueprint & Capability Helpers
+_BACKING_PROMPTS: dict[str, str] = {
+    "shield": "Gothic heater shield heraldic crest with stepped armored bevel frame and recessed enameled inner field",
+    "rosette": "16-lobe scalloped medieval rosette medallion with fluted metallic petals and raised inner bezel",
+    "octagon": "precision chamfered architectural octagonal crest with stepped beveled metal rim and enameled well",
+    "wax_seal": "thick organic molten crimson sealing wax stamp with raised poured wax collar and pressed royal relief",
+    "wreath": "braided sculpted metallic laurel wreath encircling a beveled circular central medallion",
+    "wings": "swept layered feathered metallic wings flanking an armored central boss shield",
+}
+
+_BORDER_PROMPTS: dict[str, str] = {
+    "riveted": "physical chamfered armor rivets studded around the beveled bezel rim",
+    "filigree": "intricate carved baroque metallic scrollwork filigree hugging the rim",
+    "rope": "braided twisted metallic cable molding framing the border",
+    "bevel": "razor-crisp stepped double-chamfered metallic rim catching specular highlights",
+}
+
+_CHARGE_PROMPTS: dict[str, str] = {
+    "sword": "raised 3D double-edged fullered broadsword centerpiece with curved quillon crossguard and jeweled hilt",
+    "star": "sculpted 8-pointed faceted martial star centerpiece with raised beveled pyramid ridges and central gemstone",
+    "crown": "sculpted imperial jeweled crown centerpiece with arched spiked spires and velvet cap relief",
+    "skull": "sculpted chiseled relief heraldic skull centerpiece with deep brow ridge and recessed sockets",
+    "rose": "layered 3D cupped Tudor heraldic rose centerpiece with pointed sepals and jeweled center boss",
+    "compass": "precision sculpted celestial astrolabe compass rose with degree ring and faceted cardinal needles",
+}
+
+_TIER_MASTER_CUES: dict[str, str] = {
+    "bronze": "weathered hammered dark bronze and scarred iron metalwork, deep umber enamel, subtle verdigris patina in crevices, humble matte finish, no wings",
+    "silver": "brushed cold forged silver and blued steel metalwork, deep royal navy enamel well, inlaid silver rivets, two small faceted sapphire gems, crisp cool rim light",
+    "gold": "royal hammered forged gold relief, deep crimson lacquer enamel well, four prong-set glowing ruby gemstones, sculpted golden laurel branches curving cleanly around both sides",
+    "platinum": "luminous brushed platinum and pale silver-gold filigree, deep midnight sapphire enamel, six glowing aquamarine crystal gems, swept sculpted silver metallic wings and laurel accents, crown finial atop",
+    "crimson": "blackened volcanic forged iron and lacquered blood-crimson enamel, glowing molten ember veins in crevices, six glowing crimson ruby crystals, sharp swept blackened-crimson steel wings and gold laurels, dark crown finial atop",
+    "mythic": "celestial hammered gold and dark obsidian filigree, cosmic deep indigo enamel, eight radiant prismatic amethyst and cyan faceted gemstones, sweeping layered golden feathered wings and royal laurels, jeweled imperial crown finial atop, ethereal gold-cyan rim aura",
+}
+
+_TIER_EVOLUTION_INSTRUCTIONS: dict[str, str] = {
+    "bronze": (
+        "Keep the exact emblem crest silhouette, proportions, central charge, and centered pure black background. "
+        "Transform the metalwork into weathered hammered dark bronze and scarred matte iron with subtle verdigris patina "
+        "in the recesses, dark umber enamel well, no gemstones, no wings, no laurels, dramatic studio rim light, no text, "
+        "AAA game rank emblem craft."
+    ),
+    "silver": (
+        "Keep the exact emblem crest silhouette, proportions, central charge, and centered pure black background. "
+        "Upgrade the metalwork to brushed cold forged silver and blued steel with deep royal navy enamel well, "
+        "fine inlaid silver filigree rivets, and two faceted glowing sapphire gemstones seated in metal prongs on the bezel, "
+        "crisp cool studio rim light, no text, AAA game rank emblem craft."
+    ),
+    "gold": (
+        "Keep the exact emblem crest silhouette, proportions, central charge, and centered pure black background. "
+        "Elevate the crest into royal hammered forged gold relief with deep crimson enamel well, four prong-set glowing "
+        "ruby cabochon gemstones around the bezel, and sculpted golden metallic laurel branches curving gracefully up both outer flanks, "
+        "dramatic warm studio rim light, no text, AAA game rank emblem craft."
+    ),
+    "platinum": (
+        "Keep the exact emblem crest silhouette, proportions, central charge, and centered pure black background. "
+        "Transform into luminous brushed platinum and pale champagne-silver filigree with deep midnight sapphire enamel, "
+        "six faceted glowing aquamarine crystals in bezel prongs, swept sculpted platinum metallic wings and laurel accents flanking the sides, "
+        "and a miniature imperial crown finial atop the crest, crisp studio rim light, no text, AAA game rank emblem craft."
+    ),
+    "crimson": (
+        "Keep the exact emblem crest silhouette, proportions, central charge, and centered pure black background. "
+        "Reforge into blackened volcanic iron and lacquered blood-crimson enamel with glowing molten ember veins inside the crevices, "
+        "six glowing crimson ruby crystals in prongs, sharp swept blackened-crimson steel wings and antique gold laurel accents flanking the sides, "
+        "and a dark spiked crown finial atop the crest, dramatic high-contrast rim lighting, no text, AAA game rank emblem craft."
+    ),
+    "mythic": (
+        "Keep the exact emblem crest silhouette, proportions, central charge, and centered pure black background. "
+        "Ascend into celestial hammered gold and dark obsidian filigree with cosmic indigo enamel, eight radiant prismatic "
+        "amethyst and cyan faceted crystal gems in golden prongs, sweeping layered golden feathered metallic wings and royal laurels "
+        "framing both sides, a jeweled imperial crown finial at the crown, and a subtle ethereal gold-cyan arcane rim aura, "
+        "dramatic studio rim light, no text, AAA game rank emblem craft."
+    ),
+}
+
+
+def check_hybrid_capabilities(models_dir: str | None = None) -> dict[str, Any]:
+    """Inspect local Tier 4 model availability for ``--engine hybrid`` (FLUX.2, SDXL+Depth, Qwen, BiRefNet, Real-ESRGAN)."""
+    mroot = PAINT.models_root(models_dir)
+    flux_ok, flux_missing, _ = PAINT.check_engine_cached("flux", mroot=mroot)
+    sdxl_ok, sdxl_missing, _ = PAINT.check_engine_cached("sdxl", mroot=mroot)
+    qwen_ok, qwen_missing, _ = PAINT.check_engine_cached("qwen", mroot=mroot)
+    birefnet_ok = PAINT._model_present("birefnet", mroot)
+    esrgan_ok = PAINT._model_present("realesrgan-x4plus", mroot)
+
+    preferred_master: str | None = None
+    if flux_ok:
+        preferred_master = "flux"
+    elif sdxl_ok:
+        preferred_master = "sdxl"
+    elif qwen_ok:
+        preferred_master = "qwen"
+
+    return {
+        "available": preferred_master is not None,
+        "preferred_master": preferred_master,
+        "flux_available": flux_ok,
+        "sdxl_available": sdxl_ok,
+        "qwen_available": qwen_ok,
+        "birefnet_available": birefnet_ok,
+        "esrgan_available": esrgan_ok,
+        "models_root": mroot,
+        "missing": {
+            "flux": flux_missing,
+            "sdxl": sdxl_missing,
+            "qwen": qwen_missing,
+        },
+    }
+
+
+def resolve_auto_engine(models_dir: str | None = None) -> str:
+    """Resolve ``--engine auto``: prefer ``hybrid`` if Tier 4 models exist, else ``cycles`` if Blender exists, else ``svg``."""
+    caps = check_hybrid_capabilities(models_dir=models_dir)
+    if caps["available"]:
+        return "hybrid"
+    if find_blender() is not None:
+        return "cycles"
+    return "svg"
+
+
+def build_master_prompt(
+    recipe: dict[str, Any],
+    tier: str | None = None,
+    pal: dict[str, Any] | None = None,
+) -> str:
+    """Build rich AAA art-directed heraldry prompt for ``FLUX.2`` / ``SDXL+Depth`` master crest painting."""
+    backing = str(recipe.get("backing") or "shield").strip().lower()
+    border = str(recipe.get("border") or "bevel").strip().lower()
+    charge = str(recipe.get("charge") or "star").strip().lower()
+    is_custom = os.path.isfile(charge) or charge.endswith((".png", ".svg", ".webp", ".jpg", ".jpeg"))
+    charge_desc = (
+        "sculpted heraldic central relief insignia"
+        if is_custom
+        else _CHARGE_PROMPTS.get(charge, _CHARGE_PROMPTS["star"])
+    )
+    backing_desc = _BACKING_PROMPTS.get(backing, _BACKING_PROMPTS["shield"])
+    border_desc = _BORDER_PROMPTS.get(border, _BORDER_PROMPTS["bevel"])
+
+    tkey = (tier or "").strip().lower()
+    if tkey in _TIER_MASTER_CUES:
+        mat_desc = _TIER_MASTER_CUES[tkey]
+    else:
+        resolved = pal or _resolve_palette(recipe.get("color"), recipe.get("accent"), backing, tier)
+        mat_desc = (
+            f"forged antique metallic relief ({resolved['metal']}) with recessed jewel-enamel inner well ({resolved['enamel']}) "
+            f"and polished highlight accents ({resolved['accent']})"
+        )
+
+    stars = int(recipe.get("stars", 0) or 0)
+    star_clause = f", {stars} sculpted beveled metallic rank stars arched above the top crest" if stars > 0 else ""
+
+    return (
+        f"masterpiece hand-painted AAA game rank emblem crest, {backing_desc}, {border_desc}, "
+        f"{charge_desc}{star_clause}, {mat_desc}, "
+        "sculpted chiseled metal relief, beveled edges, subtle weathered patina, faceted glowing gemstones, "
+        "dramatic studio rim light, front orthographic icon composition, centered on pure black background, "
+        "no text, no letters, no watermark, Baldur's Gate 3 / League of Legends rank emblem craft"
+    )
+
+
+def build_tier_evolution_prompt(
+    tier: str,
+    recipe: dict[str, Any],
+    pal: dict[str, Any] | None = None,
+) -> str:
+    """Build structure-preserving ``Qwen-Image-Edit-2511`` material & ornament tier evolution instruction."""
+    tkey = tier.strip().lower()
+    charge = str(recipe.get("charge") or "star").strip().lower()
+    charge_hint = "" if os.path.isfile(charge) else f" Preserve the central {charge} relief emblem cleanly."
+    base_inst = _TIER_EVOLUTION_INSTRUCTIONS.get(tkey)
+    if base_inst:
+        return base_inst + charge_hint
+    resolved = pal or _resolve_palette(recipe.get("color"), recipe.get("accent"), str(recipe.get("backing") or "shield"), tkey)
+    return (
+        "Keep the exact emblem crest silhouette, proportions, central charge, and centered pure black background. "
+        f"Transform the emblem finish into {tkey} tier forged metalwork ({resolved['metal']}) with recessed enamel ({resolved['enamel']}), "
+        f"accented with {resolved['accent']} highlights and glowing faceted gemstones ({resolved['gem']}), "
+        "dramatic studio rim light, no text, AAA game rank emblem craft." + charge_hint
+    )
+
+
+def build_blueprint_guide(
+    recipe: dict[str, Any],
+    tier: str | None = None,
+    size: int = 512,
+    backend: str = "python",
+) -> Image.Image:
+    """Generate an internal high-contrast grayscale depth/silhouette blueprint mask on pure black.
+
+    Used strictly as structural conditioning for ``--engine hybrid`` (never shipped as final art).
+    Omits ribbon text so the painter never hallucinates garbled typography.
+    """
+    guide_recipe = dict(recipe)
+    guide_recipe["ribbon"] = ""
+    svg_text, _pal = build_emblem_svg(guide_recipe, tier=tier)
+    scale = float(size) / 512.0
+    raw_im, _ = SR.render_svg(svg_text, size=(512, 512), scale=scale, backend=backend)
+    if raw_im.size != (size, size):
+        raw_im = raw_im.resize((size, size), Image.LANCZOS)
+
+    rgba = np.asarray(raw_im.convert("RGBA"), dtype=np.float32)
+    alpha = rgba[..., 3] / 255.0
+    luma = (0.2126 * rgba[..., 0] + 0.7152 * rgba[..., 1] + 0.0722 * rgba[..., 2]) / 255.0
+    mask = alpha > 0.15
+
+    if np.any(mask):
+        dist = ndimage.distance_transform_edt(mask).astype(np.float32)
+        d_norm = np.clip(dist / max(float(dist.max()) * 0.42, 1.0), 0.0, 1.0)
+        # Smooth bas-relief height map: bright domed bevel center + crisp relief luminance cue on pure black
+        relief = np.where(mask, 0.28 + 0.44 * np.power(d_norm, 0.65) + 0.28 * luma, 0.0)
+        relief = ndimage.gaussian_filter(relief, sigma=max(0.6, size / 512.0)) * np.clip(alpha * 1.4, 0.0, 1.0)
+    else:
+        relief = np.zeros_like(alpha)
+
+    u8 = np.clip(np.round(relief * 255.0), 0, 255).astype(np.uint8)
+    return Image.fromarray(np.stack([u8, u8, u8], axis=-1), "RGB")
+
+
+def _clean_cutout_black_bg(raw_rgb: Image.Image) -> tuple[Image.Image, str]:
+    """Run BiRefNet transparent cutout on a black-backed painted crest, with graceful black-key fallback."""
+    try:
+        rgba, _used = PAINT.apply_cutout(raw_rgb)
+        method = "birefnet"
+    except Exception:  # noqa: BLE001 — fallback only if BiRefNet is missing in minimal env
+        arr = np.asarray(raw_rgb.convert("RGB"), dtype=np.float32) / 255.0
+        lum = 0.2126 * arr[..., 0] + 0.7152 * arr[..., 1] + 0.0722 * arr[..., 2]
+        sat = arr.max(axis=-1) - arr.min(axis=-1)
+        fg = np.clip((np.maximum(lum, sat * 0.9) - 0.045) / 0.10, 0.0, 1.0)
+        fg = ndimage.binary_fill_holes(fg > 0.35).astype(np.float32)
+        fg = ndimage.gaussian_filter(fg, sigma=1.1)
+        rgba = raw_rgb.convert("RGBA")
+        rgba.putalpha(Image.fromarray(np.clip(fg * 255.0, 0, 255).astype(np.uint8), "L"))
+        method = "luma_key_fallback"
+
+    # Subtle edge de-fringe to eliminate pure-black halo pixels along soft alpha boundaries
+    arr = np.asarray(rgba, dtype=np.float32) / 255.0
+    rgb = arr[..., :3]
+    alpha = arr[..., 3]
+    # Zero out near-transparent dust and gently tighten feather edge
+    alpha = np.where(alpha < 0.06, 0.0, np.clip((alpha - 0.06) / 0.94, 0.0, 1.0))
+    rgb = np.where((alpha > 0.01)[..., None], rgb, 0.0)
+    out = np.concatenate([np.clip(rgb, 0.0, 1.0), alpha[..., None]], axis=-1)
+    return Image.fromarray(np.clip(np.round(out * 255.0), 0, 255).astype(np.uint8), "RGBA"), method
+
+
+def _render_sculpted_ribbon_plate(
+    pal: dict[str, Any],
+    size: int,
+    light_angle: float,
+    seed: int,
+    backend: str = "python",
+) -> Image.Image:
+    """Render a metallic-trimmed sculpted ribbon banner plate for ``hybrid`` crests when ``--ribbon`` is set."""
+    defs = _svg_defs(pal, light_angle)
+    banner_svg = (
+        '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">'
+        f"{defs}{_ribbon_banner_svg(pal, 256.0, 376.0)}</svg>"
+    )
+    rib_im, _ = SR.render_svg(banner_svg, size=(512, 512), scale=float(size) / 512.0, backend=backend)
+    if rib_im.size != (size, size):
+        rib_im = rib_im.resize((size, size), Image.LANCZOS)
+    return S.apply_surface(rib_im, material=str(pal.get("surface") or "brass"), light_angle=light_angle, strength=0.48, seed=seed)
+
+
+def _apply_rim_catchlight(img: Image.Image, accent_hex: str, strength: float, light_angle: float) -> Image.Image:
+    """Add a razor-clean directional optical rim catchlight along the upper-key edge of the emblem."""
+    if strength <= 1e-4:
+        return img
+    arr = np.asarray(img.convert("RGBA"), dtype=np.float32) / 255.0
+    rgb = arr[..., :3]
+    a = arr[..., 3]
+    inside = a > 0.12
+    if not np.any(inside):
+        return img
+
+    dist_in = ndimage.distance_transform_edt(inside).astype(np.float32)
+    rim = np.exp(-dist_in / max(1.4, img.width * 0.011)) * a
+    # Directional normal gradient pointing toward key light
+    gx = ndimage.sobel(a, axis=1)
+    gy = ndimage.sobel(a, axis=0)
+    ang = math.radians(light_angle - 90.0)
+    lx, ly = math.cos(ang), math.sin(ang)
+    dir_w = np.clip((gx * lx + gy * ly) * 1.4, 0.0, 1.0)
+    catch = ndimage.gaussian_filter(rim * dir_w, sigma=max(0.8, img.width / 256.0))
+    acc_rgb = np.array(_hex_rgb(accent_hex, (255, 232, 165)), dtype=np.float32) / 255.0
+    tint = 0.55 * acc_rgb + 0.45 * np.array([1.0, 0.98, 0.94], dtype=np.float32)
+    out_rgb = np.clip(rgb + catch[..., None] * tint[None, None, :] * float(strength), 0.0, 1.0)
+    out_rgb = np.where((a > 1e-4)[..., None], out_rgb, 0.0)
+    merged = np.concatenate([out_rgb, a[..., None]], axis=-1)
+    return Image.fromarray(np.clip(np.round(merged * 255.0), 0, 255).astype(np.uint8), "RGBA")
+
+
+def _finish_aaa_emblem(
+    raw_rgba: Image.Image,
+    recipe: dict[str, Any],
+    pal: dict[str, Any],
+    *,
+    size: int,
+    ribbon_drawn_in_3d: bool = False,
+    backend: str = "python",
+) -> Image.Image:
+    """Finish a painted (hybrid) or 3D Cycles emblem with optional custom charge, ``typecraft.py`` ribbon & ``comp.py`` bloom."""
+    light_angle = float(recipe.get("light_angle", -45.0))
+    seed = int(recipe.get("seed", 7))
+    ribbon = str(recipe.get("ribbon") or "").strip()
+    charge = str(recipe.get("charge") or "star").strip()
+    font = str(recipe.get("font") or "Antique")
+
+    img = raw_rgba.convert("RGBA")
+    if img.size != (size, size):
+        img = img.resize((size, size), Image.LANCZOS)
+
+    if os.path.isfile(charge):
+        img = _composite_custom_charge(img, charge, ribbon=bool(ribbon), backend=backend)
+
+    if ribbon:
+        if not ribbon_drawn_in_3d:
+            plate = _render_sculpted_ribbon_plate(pal, size=size, light_angle=light_angle, seed=seed, backend=backend)
+            img = img.copy()
+            img.alpha_composite(plate)
+        img = _composite_ribbon_text(img, ribbon, pal, font=font, light_angle=light_angle, seed=seed)
+
+    # Tier-calibrated comp.py optical bloom + directional rim catchlight + soft cast shadow
+    rank = int(pal.get("rank", 2))
+    bloom_strength = {1: 0.14, 2: 0.20, 3: 0.28, 4: 0.36, 5: 0.44}.get(rank, 0.24)
+    bloom_rad = max(6.0, size * 0.028)
+    bloom_thr = 0.72 if rank <= 3 else 0.64
+
+    img = _apply_rim_catchlight(img, pal.get("accent", "#ffdf78"), strength=0.20 + 0.05 * rank, light_angle=light_angle)
+    img = COMP.apply_optical_bloom(
+        img,
+        strength=bloom_strength,
+        radius=bloom_rad,
+        threshold=bloom_thr,
+        halation=0.14 if rank >= 3 else 0.06,
+        preserve_alpha=True,
+    )
+    if float(pal.get("holofoil", 0.0)) > 0.15:
+        img = _apply_holofoil_sheen(img, float(pal["holofoil"]) * 0.45, light_angle=light_angle)
+
+    # Subtle contact + cast shadow via comp.py while keeping outer corners strictly transparent
+    img = COMP.apply_cast_shadow(
+        img,
+        None,
+        angle=light_angle,
+        distance=max(3.0, size * 0.014),
+        blur=max(5.0, size * 0.024),
+        opacity=0.42,
+    )
+    return img
+
+
+# --------------------------------------------------------------------------- Engine 1: Blender Cycles 3D Relief
+def _invoke_emblem_blender(
+    recipe: dict[str, Any],
+    pal: dict[str, Any],
+    tier: str | None,
+    size: int,
+    samples: int,
+    world_env: str | None = None,
+) -> tuple[Image.Image, dict[str, Any]]:
+    blender = find_blender()
+    if not blender:
+        raise RuntimeError("emblem --engine cycles requires Blender (set KIT_BLENDER or install Blender 4.x/5.x)")
+
+    script_path = os.path.join(HERE, "emblem_blender.py")
+    if not os.path.isfile(script_path):
+        raise FileNotFoundError(f"emblem_blender.py not found at {script_path}")
+
+    stars_base = int(recipe.get("stars", 0) or 0)
+    stars = min(5, stars_base + (int(pal.get("star_bonus", 0)) if tier and stars_base > 0 else 0))
+    if tier and stars_base == 0 and int(pal.get("rank", 1)) >= 3:
+        stars = min(5, int(pal.get("rank", 1)) - 2)
+
+    charge = str(recipe.get("charge") or "star").strip()
+    is_custom_file = os.path.isfile(charge) or charge.lower().endswith((".png", ".svg", ".webp", ".jpg", ".jpeg"))
+    ribbon = str(recipe.get("ribbon") or "").strip()
+
+    tmp_dir = tempfile.mkdtemp(prefix="parallax_emblem_cycles_")
+    try:
+        out_png = os.path.join(tmp_dir, "cycles_raw.png")
+        meta_json = os.path.join(tmp_dir, "cycles_meta.json")
+        job_json = os.path.join(tmp_dir, "job.json")
+        job = {
+            "out": out_png,
+            "meta_out": meta_json,
+            "backing": str(recipe.get("backing") or "shield").strip().lower(),
+            "border": str(recipe.get("border") or "bevel").strip().lower(),
+            "charge": charge.lower() if not is_custom_file else "star",
+            "custom_charge": is_custom_file,
+            "tier": tier,
+            "palette": pal,
+            "stars": stars,
+            "has_ribbon": bool(ribbon),
+            "size": int(size),
+            "samples": max(4, int(samples)),
+            "light_angle": float(recipe.get("light_angle", -45.0)),
+            "seed": int(recipe.get("seed", 7)),
+            "world_env": world_env,
+        }
+        with open(job_json, "w", encoding="utf-8") as fh:
+            json.dump(job, fh, indent=1)
+
+        cmd = [
+            blender,
+            "-b",
+            "--factory-startup",
+            "--python-exit-code",
+            "2",
+            "-P",
+            script_path,
+            "--",
+            "--job",
+            job_json,
+        ]
+        res = subprocess.run(cmd, cwd=ROOT, capture_output=True, text=True, encoding="utf-8", errors="replace")
+        if res.returncode != 0 or not os.path.isfile(out_png):
+            tail = (res.stdout or "")[-500:] + "\n" + (res.stderr or "")[-500:]
+            raise RuntimeError(f"emblem_blender.py failed (exit {res.returncode}): {tail.strip()}")
+
+        with Image.open(out_png) as raw_im:
+            loaded = raw_im.convert("RGBA")
+        bl_meta: dict[str, Any] = {}
+        if os.path.isfile(meta_json):
+            with open(meta_json, encoding="utf-8") as fh:
+                bl_meta = json.load(fh)
+        return loaded, bl_meta
+    finally:
+        shutil.rmtree(tmp_dir, ignore_errors=True)
+
+
+def render_emblem_cycles(
+    recipe: dict[str, Any],
+    size: int = 512,
+    tier: str | None = None,
+    samples: int = 48,
+    world_env: str | None = None,
+    backend: str = "python",
+) -> tuple[Image.Image, dict[str, Any]]:
+    """Render a sculpted 3D Cycles relief emblem + ``typecraft.py`` ribbon + ``comp.py`` optical bloom."""
+    backing = str(recipe.get("backing") or "shield").strip().lower()
+    if backing not in BACKINGS:
+        raise ValueError(f"Unknown backing '{backing}' (expected one of {', '.join(BACKINGS)})")
+    border = str(recipe.get("border") or "bevel").strip().lower()
+    if border not in BORDERS:
+        raise ValueError(f"Unknown border '{border}' (expected one of {', '.join(BORDERS)})")
+
+    pal = _resolve_palette(recipe.get("color"), recipe.get("accent"), backing, tier)
+    raw_im, bl_meta = _invoke_emblem_blender(recipe, pal, tier=tier, size=size, samples=samples, world_env=world_env)
+    final = _finish_aaa_emblem(raw_im, recipe, pal, size=size, ribbon_drawn_in_3d=True, backend=backend)
+    meta = {
+        "engine": "cycles",
+        "tier": tier,
+        "backend": "blender_cycles",
+        "browser": None,
+        "samples": int(samples),
+        "mesh_count": bl_meta.get("mesh_count"),
+        "triangle_count": bl_meta.get("triangle_count"),
+        "render_seconds": bl_meta.get("render_seconds"),
+        "size": [final.width, final.height],
+        "palette": {
+            "metal": pal["metal"],
+            "enamel": pal["enamel"],
+            "accent": pal["accent"],
+            "surface": pal["surface"],
+        },
+    }
+    return final, meta
+
+
+def render_emblem_tiers_cycles(
+    recipe: dict[str, Any],
+    tiers: list[str],
+    size: int = 512,
+    samples: int = 48,
+    world_env: str | None = None,
+    backend: str = "python",
+) -> tuple[dict[str, Image.Image], Image.Image, dict[str, Any]]:
+    """Render a multi-tier 3D Cycles sculpted rank ladder + gallery contact sheet."""
+    cleaned = [t.strip().lower() for t in tiers if t.strip()]
+    tier_images: dict[str, Image.Image] = {}
+    per_tier_meta: dict[str, Any] = {}
+    for t in cleaned:
+        im, tm = render_emblem_cycles(
+            recipe, size=size, tier=t, samples=samples, world_env=world_env, backend=backend
+        )
+        tier_images[t] = im
+        per_tier_meta[t] = {
+            "mesh_count": tm.get("mesh_count"),
+            "triangle_count": tm.get("triangle_count"),
+            "render_seconds": tm.get("render_seconds"),
+        }
+    sheet = build_tier_contact_sheet(tier_images)
+    meta = {
+        "engine": "cycles",
+        "tiers": cleaned,
+        "backend": "blender_cycles",
+        "browser": None,
+        "samples": int(samples),
+        "per_tier": per_tier_meta,
+        "size": [size, size],
+        "contact_sheet_size": [sheet.width, sheet.height],
+    }
+    return tier_images, sheet, meta
+
+
+# --------------------------------------------------------------------------- Engine 2: Hybrid Painted Master + Qwen Tier Evolution
+def _select_master_painter(master_engine: str, models_dir: str | None = None) -> tuple[str, dict[str, Any]]:
+    caps = check_hybrid_capabilities(models_dir=models_dir)
+    req = (master_engine or "auto").strip().lower()
+    if req == "auto":
+        chosen = caps["preferred_master"] or "flux"
+    else:
+        chosen = req
+    return chosen, caps
+
+
+def _paint_master_crest(
+    blueprint_img: Image.Image,
+    prompt: str,
+    master_painter: str,
+    seed: int,
+    paint_size: int,
+    tmp_dir: str,
+    models_dir: str | None = None,
+) -> Image.Image:
+    """Paint the AAA master emblem crest via ``kit/ui/paint.py`` conditioned on the internal silhouette blueprint."""
+    bp_path = os.path.join(tmp_dir, "blueprint_guide.png")
+    blueprint_img.save(bp_path)
+    art_tmp = os.path.join(tmp_dir, "paint_art")
+    os.makedirs(art_tmp, exist_ok=True)
+    res = PAINT.paint_piece(
+        target="_emblem_tmp/master",
+        prompt=prompt,
+        layout_path=bp_path,
+        engine=master_painter,
+        candidates=1,
+        seed=seed,
+        strength=0.72,
+        cutout=False,
+        upscale=False,
+        size=max(768, int(paint_size)),
+        dry_run=False,
+        art_root=art_tmp,
+        models_dir=models_dir,
+        use_siglip=False,
+    )
+    if res.get("status") != "pass":
+        raise RuntimeError(res.get("summary") or f"paint.py ({master_painter}) failed")
+    out_p = res["out"]
+    with Image.open(out_p) as im:
+        return im.convert("RGB")
+
+
+def _evolve_tier_with_qwen(
+    master_rgb: Image.Image,
+    instruction: str,
+    seed: int,
+    res_px: int,
+    tmp_dir: str,
+    tier_name: str,
+) -> Image.Image:
+    """Evolve a painted master emblem into a specific rank tier via structure-locked ``kit/gen/qwen_edit.py``."""
+    qwen_script = os.path.join(KIT, "gen", "qwen_edit.py")
+    src_path = os.path.join(tmp_dir, "master_src.png")
+    if not os.path.isfile(src_path):
+        master_rgb.convert("RGB").save(src_path)
+    out_png = os.path.join(tmp_dir, f"qwen_tier_{tier_name}.png")
+    cmd = [
+        sys.executable,
+        qwen_script,
+        "edit",
+        src_path,
+        "--prompt",
+        instruction,
+        "--seed",
+        str(seed),
+        "--res",
+        str(max(512, int(res_px))),
+        "-o",
+        out_png,
+    ]
+    proc = subprocess.run(cmd, cwd=ROOT, capture_output=True, text=True, encoding="utf-8", errors="replace")
+    if proc.returncode != 0 or not os.path.isfile(out_png):
+        tail = (proc.stdout or "")[-400:] + " " + (proc.stderr or "")[-400:]
+        raise RuntimeError(f"qwen_edit.py ({tier_name}) failed (exit {proc.returncode}): {tail.strip()}")
+    with Image.open(out_png) as im:
+        return im.convert("RGB")
+
+
+def _postprocess_painted_crest(
+    raw_rgb: Image.Image,
+    recipe: dict[str, Any],
+    pal: dict[str, Any],
+    *,
+    size: int,
+    no_upscale: bool = False,
+    backend: str = "python",
+) -> tuple[Image.Image, dict[str, Any]]:
+    """Run BiRefNet cutout -> Real-ESRGAN x4plus upscale -> sculpted ribbon + ``typecraft.py`` + ``comp.py`` bloom."""
+    cut_rgba, cutout_method = _clean_cutout_black_bg(raw_rgb)
+    upscaled = False
+    if not no_upscale:
+        try:
+            up_im, _up_info = PAINT.apply_upscale(cut_rgba, factor=2)
+            cut_rgba = up_im.convert("RGBA")
+            upscaled = True
+        except Exception:  # noqa: BLE001 — graceful fallback if Real-ESRGAN missing
+            upscaled = False
+    final = _finish_aaa_emblem(cut_rgba, recipe, pal, size=size, ribbon_drawn_in_3d=False, backend=backend)
+    return final, {"cutout": cutout_method, "upscaled": upscaled}
+
+
+def render_emblem_hybrid(
+    recipe: dict[str, Any],
+    size: int = 512,
+    tier: str | None = None,
+    master_engine: str = "auto",
+    models_dir: str | None = None,
+    no_upscale: bool = False,
+    backend: str = "python",
+) -> tuple[Image.Image, dict[str, Any]]:
+    """Paint a single AAA emblem via internal blueprint -> ``FLUX.2``/``SDXL`` -> ``BiRefNet`` -> ``Real-ESRGAN`` -> ``comp.py``."""
+    backing = str(recipe.get("backing") or "shield").strip().lower()
+    pal = _resolve_palette(recipe.get("color"), recipe.get("accent"), backing, tier)
+    painter, caps = _select_master_painter(master_engine, models_dir=models_dir)
+    if not caps["available"]:
+        raise RuntimeError(
+            "emblem --engine hybrid requires cached flux2-klein-4b, sdxl-base-1.0+controlnet-depth-sdxl, or qwen-image-edit"
+        )
+
+    prompt = build_master_prompt(recipe, tier=tier, pal=pal)
+    blueprint = build_blueprint_guide(recipe, tier=tier, size=max(512, size), backend=backend)
+    tmp_dir = tempfile.mkdtemp(prefix="parallax_emblem_hybrid_")
+    try:
+        raw_rgb = _paint_master_crest(
+            blueprint,
+            prompt=prompt,
+            master_painter=painter,
+            seed=int(recipe.get("seed", 7)),
+            paint_size=max(768, size),
+            tmp_dir=tmp_dir,
+            models_dir=models_dir,
+        )
+        final, pp = _postprocess_painted_crest(
+            raw_rgb, recipe, pal, size=size, no_upscale=no_upscale, backend=backend
+        )
+    finally:
+        shutil.rmtree(tmp_dir, ignore_errors=True)
+
+    meta = {
+        "engine": "hybrid",
+        "tier": tier,
+        "backend": f"hybrid:{painter}",
+        "master_engine": painter,
+        "browser": None,
+        "master_prompt": prompt,
+        "cutout": pp["cutout"],
+        "upscaled": pp["upscaled"],
+        "size": [final.width, final.height],
+        "palette": {
+            "metal": pal["metal"],
+            "enamel": pal["enamel"],
+            "accent": pal["accent"],
+            "surface": pal["surface"],
+        },
+    }
+    return final, meta
+
+
+def render_emblem_tiers_hybrid(
+    recipe: dict[str, Any],
+    tiers: list[str],
+    size: int = 512,
+    master_engine: str = "auto",
+    models_dir: str | None = None,
+    no_upscale: bool = False,
+    backend: str = "python",
+) -> tuple[dict[str, Image.Image], Image.Image, dict[str, Any]]:
+    """Paint one sculpted AAA master crest, then evolve every tier cohesively via ``Qwen-Image-Edit-2511``."""
+    cleaned = [t.strip().lower() for t in tiers if t.strip()]
+    if not cleaned:
+        raise ValueError("tiers list cannot be empty")
+    if len(cleaned) == 1:
+        im, m = render_emblem_hybrid(
+            recipe,
+            size=size,
+            tier=cleaned[0],
+            master_engine=master_engine,
+            models_dir=models_dir,
+            no_upscale=no_upscale,
+            backend=backend,
+        )
+        imgs = {cleaned[0]: im}
+        sheet = build_tier_contact_sheet(imgs)
+        return imgs, sheet, {
+            "engine": "hybrid",
+            "tiers": cleaned,
+            "backend": m["backend"],
+            "master_engine": m["master_engine"],
+            "tier_evolver": None,
+            "browser": None,
+            "master_prompt": m["master_prompt"],
+            "tier_prompts": {cleaned[0]: m["master_prompt"]},
+            "size": [size, size],
+            "contact_sheet_size": [sheet.width, sheet.height],
+        }
+
+    backing = str(recipe.get("backing") or "shield").strip().lower()
+    painter, caps = _select_master_painter(master_engine, models_dir=models_dir)
+    if not caps["available"]:
+        raise RuntimeError(
+            "emblem --engine hybrid requires cached flux2-klein-4b or sdxl-base-1.0+controlnet-depth-sdxl"
+        )
+    if not caps["qwen_available"]:
+        raise RuntimeError(
+            "emblem --engine hybrid --tiers requires cached qwen-image-edit + sd-cpp (lune run kit vision setup qwen-image-edit sd-cpp)"
+        )
+
+    # Anchor master silhouette on a neutral/silver sculpted base so Qwen evolves downward (bronze) & upward (gold/crimson/mythic)
+    master_tier = "silver" if "silver" in cleaned else cleaned[0]
+    master_pal = _resolve_palette(recipe.get("color"), recipe.get("accent"), backing, master_tier)
+    master_prompt = build_master_prompt(recipe, tier=master_tier, pal=master_pal)
+    blueprint = build_blueprint_guide(recipe, tier=None, size=max(512, size), backend=backend)
+    seed_base = int(recipe.get("seed", 7))
+
+    tier_images: dict[str, Image.Image] = {}
+    tier_prompts: dict[str, str] = {}
+    tier_pp: dict[str, Any] = {}
+
+    tmp_dir = tempfile.mkdtemp(prefix="parallax_emblem_hybrid_tiers_")
+    try:
+        master_rgb = _paint_master_crest(
+            blueprint,
+            prompt=master_prompt,
+            master_painter=painter,
+            seed=seed_base,
+            paint_size=max(768, size),
+            tmp_dir=tmp_dir,
+            models_dir=models_dir,
+        )
+        for idx, tname in enumerate(cleaned):
+            tpal = _resolve_palette(recipe.get("color"), recipe.get("accent"), backing, tname)
+            tprompt = build_tier_evolution_prompt(tname, recipe, pal=tpal)
+            tier_prompts[tname] = tprompt
+            evolved_rgb = _evolve_tier_with_qwen(
+                master_rgb,
+                instruction=tprompt,
+                seed=seed_base + idx + 1,
+                res_px=max(768, size),
+                tmp_dir=tmp_dir,
+                tier_name=tname,
+            )
+            final_im, pp = _postprocess_painted_crest(
+                evolved_rgb, recipe, tpal, size=size, no_upscale=no_upscale, backend=backend
+            )
+            tier_images[tname] = final_im
+            tier_pp[tname] = pp
+    finally:
+        shutil.rmtree(tmp_dir, ignore_errors=True)
+
+    sheet = build_tier_contact_sheet(tier_images)
+    meta = {
+        "engine": "hybrid",
+        "tiers": cleaned,
+        "backend": f"hybrid:{painter}+qwen_edit",
+        "master_engine": painter,
+        "master_tier": master_tier,
+        "tier_evolver": "qwen-image-edit-2511",
+        "browser": None,
+        "master_prompt": master_prompt,
+        "tier_prompts": tier_prompts,
+        "postprocess": tier_pp,
+        "size": [size, size],
+        "contact_sheet_size": [sheet.width, sheet.height],
+    }
+    return tier_images, sheet, meta
+
+
+def plan_emblem_dry_run(
+    ident: str,
+    piece: str,
+    recipe: dict[str, Any],
+    *,
+    engine: str,
+    tiers: list[str],
+    size: int,
+    samples: int,
+    master_engine: str,
+    out_dir: str,
+    recipe_src: str | None = None,
+    models_dir: str | None = None,
+    no_upscale: bool = False,
+) -> dict[str, Any]:
+    """Validate blueprint generation, prompts, tier evolution wiring, cache state & sidecar schema without running GPU/Blender."""
+    backing = str(recipe.get("backing") or "shield").strip().lower()
+    if backing not in BACKINGS:
+        raise ValueError(f"Unknown backing '{backing}' (expected one of {', '.join(BACKINGS)})")
+    border = str(recipe.get("border") or "bevel").strip().lower()
+    if border not in BORDERS:
+        raise ValueError(f"Unknown border '{border}' (expected one of {', '.join(BORDERS)})")
+
+    sidecar_path = os.path.join(out_dir, f"{piece}.emblem.json")
+    blueprint = build_blueprint_guide(recipe, tier=None, size=min(256, max(128, size)), backend="python")
+    bp_arr = np.asarray(blueprint, dtype=np.float32)
+    bp_cov = round(float((bp_arr[..., 0] > 16).mean()), 4)
+
+    caps = check_hybrid_capabilities(models_dir=models_dir)
+    painter, _ = _select_master_painter(master_engine, models_dir=models_dir)
+    blender_bin = find_blender()
+
+    master_tier = ("silver" if "silver" in tiers else tiers[0]) if tiers else None
+    master_pal = _resolve_palette(recipe.get("color"), recipe.get("accent"), backing, master_tier)
+    master_prompt = build_master_prompt(recipe, tier=master_tier, pal=master_pal)
+    tier_prompts = {
+        t: build_tier_evolution_prompt(t, recipe, pal=_resolve_palette(recipe.get("color"), recipe.get("accent"), backing, t))
+        for t in tiers
+    }
+
+    tier_files = {t: f"{piece}_{t}.png" for t in tiers}
+    planned_sidecar: dict[str, Any] = {
+        "schema": 1,
+        "route": "emblem",
+        "engine": engine,
+        "kind": "emblem_tiers" if tiers else "emblem",
+        "recipe_source": recipe_src,
+        "backing": backing,
+        "border": border,
+        "charge": recipe["charge"],
+        "ribbon": recipe.get("ribbon") or "",
+        "stars": recipe["stars"],
+        "color": recipe.get("color"),
+        "accent": recipe.get("accent"),
+        "light_angle": recipe["light_angle"],
+        "seed": recipe["seed"],
+        "size": [size, size],
+        "backend": (
+            f"hybrid:{painter}+qwen_edit"
+            if (engine == "hybrid" and len(tiers) > 1)
+            else (f"hybrid:{painter}" if engine == "hybrid" else ("blender_cycles" if engine == "cycles" else "python"))
+        ),
+        "browser": None,
+        "made": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
+    }
+    if tiers:
+        planned_sidecar["tiers"] = tiers
+        planned_sidecar["tier_files"] = tier_files
+        planned_sidecar["contact_sheet"] = f"{piece}_tiers.png"
+    else:
+        planned_sidecar["palette"] = {
+            "metal": master_pal["metal"],
+            "enamel": master_pal["enamel"],
+            "accent": master_pal["accent"],
+            "surface": master_pal["surface"],
+        }
+    if engine == "hybrid":
+        planned_sidecar["master_engine"] = painter
+        planned_sidecar["master_prompt"] = master_prompt
+        if tiers:
+            planned_sidecar["tier_evolver"] = "qwen-image-edit-2511"
+            planned_sidecar["tier_prompts"] = tier_prompts
+    elif engine == "cycles":
+        planned_sidecar["samples"] = int(samples)
+
+    return {
+        "dry_run": True,
+        "engine": engine,
+        "blueprint": {
+            "size": [blueprint.width, blueprint.height],
+            "coverage": bp_cov,
+            "shipped_as_final_art": False,
+        },
+        "capabilities": {
+            "hybrid": caps,
+            "blender_found": blender_bin is not None,
+            "blender_path": blender_bin,
+        },
+        "wiring": {
+            "master_painter": painter if engine == "hybrid" else None,
+            "paint_module": "kit/ui/paint.py" if engine == "hybrid" else None,
+            "qwen_edit_script": "kit/gen/qwen_edit.py" if (engine == "hybrid" and len(tiers) > 1) else None,
+            "cutout": "birefnet" if engine == "hybrid" else None,
+            "upscale": None if (engine != "hybrid" or no_upscale) else "realesrgan-x4plus",
+            "blender_script": "kit/ui/emblem_blender.py" if engine == "cycles" else None,
+            "ribbon_lettering": "kit/ui/typecraft.py" if recipe.get("ribbon") else None,
+            "post_fx": "kit/ui/comp.py" if engine in ("hybrid", "cycles") else "kit/ui/surface.py",
+        },
+        "master_prompt": master_prompt,
+        "tier_prompts": tier_prompts,
+        "planned_sidecar": planned_sidecar,
+        "sidecar": sidecar_path,
+        "tiers": tiers,
+    }
 
 
 def build_tier_contact_sheet(tier_images: dict[str, Image.Image]) -> Image.Image:
@@ -1569,8 +2537,10 @@ def build_tier_contact_sheet(tier_images: dict[str, Image.Image]) -> Image.Image
 
 # --------------------------------------------------------------------------- CLI
 def _build_parser() -> argparse.ArgumentParser:
-    ap = argparse.ArgumentParser(description="Parallax UI v10 Heraldry, Rank-Badge, Faction Crest & Wax-Seal Lab")
+    ap = argparse.ArgumentParser(description="Parallax UI v11 AAA Heraldry, Rank-Badge, Faction Crest & Wax-Seal Lab")
     ap.add_argument("target", help="<identity>/<piece>")
+    ap.add_argument("--engine", default=None, choices=ENGINES, help="rendering engine: auto|hybrid|cycles|svg")
+    ap.add_argument("--master-engine", default="auto", choices=MASTER_PAINTERS, help="master painter for --engine hybrid")
     ap.add_argument("--recipe", default=None, help="optional emblem.json recipe file")
     ap.add_argument("--backing", default=None, choices=BACKINGS, help="heraldic backing silhouette")
     ap.add_argument("--border", default=None, choices=BORDERS, help="border ornamentation style")
@@ -1581,6 +2551,11 @@ def _build_parser() -> argparse.ArgumentParser:
     ap.add_argument("--accent", default=None, help="secondary enamel/accent hex color (#rrggbb)")
     ap.add_argument("--tiers", default=None, help="comma-separated rank progression (e.g. bronze,silver,gold,crimson,mythic)")
     ap.add_argument("--size", type=int, default=None, help="output square pixel size (default 512)")
+    ap.add_argument("--samples", type=int, default=48, help="Blender Cycles samples for --engine cycles (default 48)")
+    ap.add_argument("--world-env", default=None, help="optional world.png reflection map for --engine cycles")
+    ap.add_argument("--no-upscale", action="store_true", help="skip Real-ESRGAN upscale in --engine hybrid")
+    ap.add_argument("--dry-run", action="store_true", help="validate blueprint, prompts, wiring & sidecar without GPU/Blender")
+    ap.add_argument("--models-dir", default=None, help="override Tier 4 local models cache directory")
     ap.add_argument("--font", default=None, help="font name for ribbon lettering (default Antique)")
     ap.add_argument("--light-angle", type=float, default=None, help="key light angle in degrees (default -45)")
     ap.add_argument("--seed", type=int, default=None, help="deterministic RNG seed (default 7)")
@@ -1590,7 +2565,8 @@ def _build_parser() -> argparse.ArgumentParser:
 
 
 def main(argv: list[str] | None = None) -> int:
-    a = _build_parser().parse_args(argv)
+    raw_argv = list(sys.argv[1:] if argv is None else argv)
+    a = _build_parser().parse_args(raw_argv)
     try:
         sys.stdout.reconfigure(encoding="utf-8")
     except Exception:  # noqa: BLE001
@@ -1650,14 +2626,55 @@ def main(argv: list[str] | None = None) -> int:
     elif isinstance(tiers_raw, (list, tuple)):
         tiers = [str(t).strip().lower() for t in tiers_raw if str(t).strip()]
 
+    # Engine resolution: preserve legacy fast SVG path when --backend is explicitly passed without --engine
+    backend_explicit = any(tok == "--backend" or tok.startswith("--backend=") for tok in raw_argv)
+    req_engine = a.engine if a.engine is not None else ("svg" if backend_explicit else recipe.get("engine") or "auto")
+    req_engine = str(req_engine).strip().lower()
+    engine_used = resolve_auto_engine(models_dir=a.models_dir) if req_engine == "auto" else req_engine
+
     out_dir = os.path.join(a.art, ident) if os.path.isabs(a.art) else os.path.join(ROOT, a.art, ident)
-    os.makedirs(out_dir, exist_ok=True)
     sidecar_path = os.path.join(out_dir, f"{piece}.emblem.json")
     t0 = time.time()
 
     try:
+        if a.dry_run:
+            plan = plan_emblem_dry_run(
+                ident,
+                piece,
+                recipe,
+                engine=engine_used,
+                tiers=tiers,
+                size=size,
+                samples=a.samples,
+                master_engine=a.master_engine,
+                out_dir=out_dir,
+                recipe_src=recipe_src,
+                models_dir=a.models_dir,
+                no_upscale=a.no_upscale,
+            )
+            return _emit(
+                "pass",
+                f"emblem dry-run OK: {ident}/{piece} via {engine_used} ({size}x{size}, "
+                f"{len(tiers) if tiers else 1} crest(s), blueprint_cov={plan['blueprint']['coverage']:.2f})",
+                f"re-run without --dry-run to render {ident}/{piece} via --engine {engine_used}",
+                **plan,
+            )
+
+        os.makedirs(out_dir, exist_ok=True)
+
         if tiers:
-            tier_imgs, sheet_im, meta = render_emblem_tiers(recipe, tiers=tiers, size=size, backend=a.backend)
+            tier_imgs, sheet_im, meta = render_emblem_tiers(
+                recipe,
+                tiers=tiers,
+                size=size,
+                backend=a.backend,
+                engine=engine_used,
+                samples=a.samples,
+                world_env=a.world_env,
+                master_engine=a.master_engine,
+                models_dir=a.models_dir,
+                no_upscale=a.no_upscale,
+            )
             tier_files: dict[str, str] = {}
             for tname, im in tier_imgs.items():
                 fname = f"{piece}_{tname}.png"
@@ -1667,9 +2684,10 @@ def main(argv: list[str] | None = None) -> int:
             sheet_path = os.path.join(out_dir, sheet_name)
             sheet_im.save(sheet_path)
 
-            sidecar = {
+            sidecar: dict[str, Any] = {
                 "schema": 1,
                 "route": "emblem",
+                "engine": meta["engine"],
                 "kind": "emblem_tiers",
                 "recipe_source": recipe_src,
                 "backing": recipe["backing"],
@@ -1683,33 +2701,55 @@ def main(argv: list[str] | None = None) -> int:
                 "seed": recipe["seed"],
                 "size": [size, size],
                 "backend": meta["backend"],
-                "browser": meta["browser"],
+                "browser": meta.get("browser"),
                 "tiers": tiers,
                 "tier_files": tier_files,
                 "contact_sheet": sheet_name,
                 "made": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
             }
+            if meta["engine"] == "cycles":
+                sidecar["samples"] = meta.get("samples", a.samples)
+                sidecar["per_tier"] = meta.get("per_tier", {})
+            elif meta["engine"] == "hybrid":
+                sidecar["master_engine"] = meta.get("master_engine")
+                sidecar["tier_evolver"] = meta.get("tier_evolver")
+                sidecar["master_prompt"] = meta.get("master_prompt")
+                sidecar["tier_prompts"] = meta.get("tier_prompts", {})
+
             with open(sidecar_path, "w", encoding="utf-8", newline="\n") as fh:
                 json.dump(sidecar, fh, indent=1)
 
             return _emit(
                 "pass",
                 f"emblem: {ident}/{piece} generated {len(tiers)} rank tiers ({', '.join(tiers)}) at {size}x{size} "
-                f"via {meta['backend']} + contact sheet ({time.time() - t0:.1f}s)",
+                f"via {meta['engine']}/{meta['backend']} + contact sheet ({time.time() - t0:.1f}s)",
                 f"inspect {sheet_path}; use art:{ident}/{piece}_<tier>",
                 outputs=[os.path.join(out_dir, f) for f in tier_files.values()],
                 contact_sheet=sheet_path,
                 sidecar=sidecar_path,
                 tiers=tiers,
+                engine=meta["engine"],
                 backend=meta["backend"],
             )
 
-        out_im, meta = render_emblem(recipe, size=size, tier=None, backend=a.backend)
+        out_im, meta = render_emblem(
+            recipe,
+            size=size,
+            tier=None,
+            backend=a.backend,
+            engine=engine_used,
+            samples=a.samples,
+            world_env=a.world_env,
+            master_engine=a.master_engine,
+            models_dir=a.models_dir,
+            no_upscale=a.no_upscale,
+        )
         out_png = os.path.join(out_dir, f"{piece}.png")
         out_im.save(out_png)
         sidecar = {
             "schema": 1,
             "route": "emblem",
+            "engine": meta["engine"],
             "kind": "emblem",
             "recipe_source": recipe_src,
             "backing": recipe["backing"],
@@ -1723,25 +2763,36 @@ def main(argv: list[str] | None = None) -> int:
             "seed": recipe["seed"],
             "size": [out_im.width, out_im.height],
             "backend": meta["backend"],
-            "browser": meta["browser"],
+            "browser": meta.get("browser"),
             "palette": meta["palette"],
             "made": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
         }
+        if meta["engine"] == "cycles":
+            sidecar["samples"] = meta.get("samples", a.samples)
+            sidecar["mesh_count"] = meta.get("mesh_count")
+            sidecar["triangle_count"] = meta.get("triangle_count")
+        elif meta["engine"] == "hybrid":
+            sidecar["master_engine"] = meta.get("master_engine")
+            sidecar["master_prompt"] = meta.get("master_prompt")
+            sidecar["cutout"] = meta.get("cutout")
+            sidecar["upscaled"] = meta.get("upscaled")
+
         with open(sidecar_path, "w", encoding="utf-8", newline="\n") as fh:
             json.dump(sidecar, fh, indent=1)
 
         return _emit(
             "pass",
             f"emblem: {ident}/{piece}.png {out_im.width}x{out_im.height} ({recipe['backing']}/{recipe['border']}/{os.path.basename(recipe['charge'])}) "
-            f"via {meta['backend']} ({time.time() - t0:.1f}s)",
+            f"via {meta['engine']}/{meta['backend']} ({time.time() - t0:.1f}s)",
             f"inspect {out_png}; use as art:{ident}/{piece}",
             output=out_png,
             sidecar=sidecar_path,
+            engine=meta["engine"],
             backend=meta["backend"],
             size=[out_im.width, out_im.height],
         )
     except Exception as exc:  # noqa: BLE001
-        return _emit("fail", f"emblem: {exc}", "verify backing, border, charge, and recipe options")
+        return _emit("fail", f"emblem: {exc}", "verify backing, border, charge, engine, and recipe options")
 
 
 if __name__ == "__main__":
