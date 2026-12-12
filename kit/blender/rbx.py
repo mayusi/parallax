@@ -129,6 +129,7 @@ class Asset(
         stage_gate=None,
         form=None,
         low=None,
+        clean_cad_topo: bool | None = None,
     ):
         """low=True (or a triangle budget): the HIGH AND LOW route (the 3D crafts plan S1, board card macm): every a.cad
         part is made twice — its HIGH as written (fillets, rounds, fine facets: the bake source, never exported) and its
@@ -428,6 +429,11 @@ class Asset(
         self._high_parts = []  # (object, group)
         self.low_budget = (int(low) if isinstance(low, (int, float)) and not isinstance(low, bool) and low > 1
                            else LOW_BUDGET.get(quality, LOW_BUDGET["prop"]) if low else None)
+        if clean_cad_topo is None:
+            env_ct = os.environ.get("PARALLAX_CLEAN_CAD_TOPO", "").strip().lower()
+            self.clean_cad_topo = env_ct in ("1", "true", "yes", "on")
+        else:
+            self.clean_cad_topo = bool(clean_cad_topo)
         self._low = {}  # group -> {"low_tris", "high_tris", silhouette mm, "cage_mm", "render_fidelity", ...}
         self.reference = reference or {}
         self.spec_name = None  # refs/<name>.spec.json: what the real object IS, part by part (see spec())
@@ -1140,6 +1146,90 @@ class Asset(
         relations: touches, gap=(other, min, max), above, below, left_of, right_of, in_front_of (-Z), behind,
         size={axis: (min, max)}, at={axis: (min, max)} (centre). Roblox space, studs."""
         self.expects.append((name, rules))
+
+    def material(
+        self,
+        name,
+        color,
+        metal=0.0,
+        rough=0.6,
+        wear=None,
+        alpha=1.0,
+        emit=0.0,
+        chip=None,
+        under=None,
+        grime=None,
+        pattern=None,
+        pattern_scale=1.0,
+        scan=None,
+        scan_m=None,
+        relief=None,
+        scan_mix=1.0,
+        pbr=True,
+        satin=False,
+        pattern_mm=None,
+        burnish=None,
+        smudge=None,
+        pattern_depth=1.0,
+        burnish_mm=None,
+        rub=None,
+        life=None,
+        finish=None,
+        vary=0.0,
+        grain=None,
+        grime_tone="dirt",
+        scan_grain=None,
+        scan_color=None,
+        dust=None,
+        layers=None,
+        pattern_axis=None,
+        relief_cap=None,
+    ):
+        """PBR material wrapper applying organic wood scan relief calibration (rbx_materials.calibrate_scan_relief)."""
+        eff_relief = relief
+        if scan is not None:
+            eff_relief = rbx_materials.calibrate_scan_relief(
+                scan, scan_mix=scan_mix, relief=relief, relief_cap=relief_cap
+            )
+        mat = super().material(
+            name,
+            color,
+            metal=metal,
+            rough=rough,
+            wear=wear,
+            alpha=alpha,
+            emit=emit,
+            chip=chip,
+            under=under,
+            grime=grime,
+            pattern=pattern,
+            pattern_scale=pattern_scale,
+            scan=scan,
+            scan_m=scan_m,
+            relief=eff_relief,
+            scan_mix=scan_mix,
+            pbr=pbr,
+            satin=satin,
+            pattern_mm=pattern_mm,
+            burnish=burnish,
+            smudge=smudge,
+            pattern_depth=pattern_depth,
+            burnish_mm=burnish_mm,
+            rub=rub,
+            life=life,
+            finish=finish,
+            vary=vary,
+            grain=grain,
+            grime_tone=grime_tone,
+            scan_grain=scan_grain,
+            scan_color=scan_color,
+            dust=dust,
+            layers=layers,
+            pattern_axis=pattern_axis,
+        )
+        if scan is not None and name in self.mats:
+            self.mats[name]["relief"] = float(eff_relief)
+        return mat
 
     def _lap(self, key, t0):
         """add the seconds since t0 to timing[key] -> now (chain them: t = self._lap("stage", t))"""

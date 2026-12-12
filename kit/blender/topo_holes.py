@@ -2506,6 +2506,1023 @@ def build_planar_hole_topology_2d(
 
 
 # ---------------------------------------------------------------------------
+# v10.0: Reusable 2D Multi-Hole Human-Quad Layout Engine (Curved Outlines + Collars)
+# ---------------------------------------------------------------------------
+
+
+def _lawson_delaunay_flips(
+    tris: list[tuple[int, int, int]],
+    pts_map: dict[int, np.ndarray],
+    constrained_edges: set[tuple[int, int]],
+    max_passes: int = 24,
+) -> list[tuple[int, int, int]]:
+    """Constrained Lawson edge flipping maximizing minimum triangle interior angle."""
+    out = list(tris)
+    if len(out) < 2:
+        return out
+    for _ in range(max_passes):
+        edge_map: dict[tuple[int, int], list[int]] = {}
+        for ti, (a, b, c) in enumerate(out):
+            for u, v in ((a, b), (b, c), (c, a)):
+                ek = (u, v) if u <= v else (v, u)
+                edge_map.setdefault(ek, []).append(ti)
+        touched: set[int] = set()
+        flips = 0
+        for ek, tids in edge_map.items():
+            if len(tids) != 2 or ek in constrained_edges:
+                continue
+            t0, t1 = tids
+            if t0 in touched or t1 in touched:
+                continue
+            tr0, tr1 = out[t0], out[t1]
+            found = None
+            for k in range(3):
+                u, v = tr0[k], tr0[(k + 1) % 3]
+                if (u, v) == ek or (v, u) == ek:
+                    found = (u, v, tr0[(k + 2) % 3])
+                    break
+            if found is None:
+                continue
+            u, v, w0 = found
+            w1 = next((x for x in tr1 if x != u and x != v), None)
+            if w1 is None or w1 == w0:
+                continue
+            new_ek = (w0, w1) if w0 <= w1 else (w1, w0)
+            if new_ek in edge_map:
+                continue
+            pu, pv, pw0, pw1 = pts_map[u], pts_map[v], pts_map[w0], pts_map[w1]
+            # Strict convexity of quad (u, w1, v, w0)
+            if (
+                _orient2d(pu, pw1, pv) <= 1e-13
+                or _orient2d(pv, pw0, pu) <= 1e-13
+                or _orient2d(pw1, pv, pw0) <= 1e-13
+                or _orient2d(pw0, pu, pw1) <= 1e-13
+            ):
+                continue
+            cur_min = min(_tri_min_angle(pu, pv, pw0), _tri_min_angle(pv, pu, pw1))
+            new_min = min(_tri_min_angle(pu, pw1, pw0), _tri_min_angle(pw1, pv, pw0))
+            if new_min > cur_min + 1e-4:
+                out[t0] = (u, w1, w0)
+                out[t1] = (w1, v, w0)
+                touched.add(t0)
+                touched.add(t1)
+                flips += 1
+        if flips == 0:
+            break
+    return out
+
+
+def _pair_tris_to_quads_opt(
+    tris: list[tuple[int, int, int]],
+    pts_map: dict[int, np.ndarray],
+    min_angle_deg: float = 24.0,
+    max_angle_deg: float = 156.0,
+    relax_min_angle_deg: float = 14.0,
+    relax_max_angle_deg: float = 168.0,
+) -> tuple[list[tuple[int, int, int, int]], list[tuple[int, int, int]]]:
+    """Pair adjacent CCW triangles into high-quality convex quads using two-tier greedy + BFS augmenting paths."""
+    nt = len(tris)
+    if nt < 2:
+        return [], list(tris)
+
+    edge_tris: dict[tuple[int, int], list[int]] = {}
+    for ti, (a, b, c) in enumerate(tris):
+        for u, v in ((a, b), (b, c), (c, a)):
+            ek = (u, v) if u <= v else (v, u)
+            edge_tris.setdefault(ek, []).append(ti)
+
+    def _collect_candidates(min_a_deg: float, max_a_deg: float, min_fan_deg: float):
+        cands: list[tuple[float, int, int, tuple[int, int, int, int]]] = []
+        pquad: dict[tuple[int, int], tuple[float, tuple[int, int, int, int]]] = {}
+        nbs: list[list[int]] = [[] for _ in range(nt)]
+        for ek, tids in edge_tris.items():
+            if len(tids) != 2:
+                continue
+            t0, t1 = tids
+            tr0, tr1 = tris[t0], tris[t1]
+            shared = None
+            for k in range(3):
+                u, v = tr0[k], tr0[(k + 1) % 3]
+                if (u, v) == ek or (v, u) == ek:
+                    shared = (u, v, tr0[(k + 2) % 3])
+                    break
+            if shared is None:
+                continue
+            u, v, w0 = shared
+            w1 = next((x for x in tr1 if x != u and x != v), None)
+            if w1 is None or w1 == w0:
+                continue
+            quad = (u, w1, v, w0)
+            q_pts = np.array([pts_map[i] for i in quad], dtype=np.float64)
+            if _signed_area_2d(q_pts) < 0.0:
+                quad = (u, w0, v, w1)
+                q_pts = np.array([pts_map[i] for i in quad], dtype=np.float64)
+            if not _is_good_quad_2d(q_pts, min_angle_deg=min_a_deg, max_angle_deg=max_a_deg):
+                continue
+            min_a = min(
+                math.degrees(_tri_min_angle(q_pts[0], q_pts[1], q_pts[2])),
+                math.degrees(_tri_min_angle(q_pts[0], q_pts[2], q_pts[3])),
+            )
+            if min_a < min_fan_deg:
+                continue
+            score = _quad_quality_2d(q_pts)
+            pk = (t0, t1) if t0 < t1 else (t1, t0)
+            pquad[pk] = (score, quad)
+            cands.append((score, t0, t1, quad))
+            nbs[t0].append(t1)
+            nbs[t1].append(t0)
+        return cands, pquad, nbs
+
+    def _run_augment(match_arr: list[int], nbs: list[list[int]]) -> None:
+        for _round in range(6):
+            improved = False
+            for start in range(nt):
+                if match_arr[start] != -1:
+                    continue
+                parent: dict[int, int] = {start: -1}
+                q_bfs = deque([start])
+                found_end = -1
+                while q_bfs and found_end == -1:
+                    u_t = q_bfs.popleft()
+                    for v_t in nbs[u_t]:
+                        if v_t in parent:
+                            continue
+                        if match_arr[v_t] == -1:
+                            parent[v_t] = u_t
+                            found_end = v_t
+                            break
+                        w_t = match_arr[v_t]
+                        if w_t not in parent:
+                            parent[v_t] = u_t
+                            parent[w_t] = v_t
+                            q_bfs.append(w_t)
+                if found_end != -1:
+                    cur = found_end
+                    while cur != -1:
+                        prev = parent[cur]
+                        next_cur = parent[prev]
+                        match_arr[cur] = prev
+                        match_arr[prev] = cur
+                        cur = next_cur
+                    improved = True
+            if not improved:
+                break
+
+    # Tier 1: strict high-quality quads
+    cand_list, pair_quad, tri_nbs = _collect_candidates(min_angle_deg, max_angle_deg, 7.0)
+    cand_list.sort(key=lambda x: -x[0])
+    match = [-1] * nt
+    for _sc, t0, t1, _q in cand_list:
+        if match[t0] == -1 and match[t1] == -1:
+            match[t0] = t1
+            match[t1] = t0
+    _run_augment(match, tri_nbs)
+
+    # Tier 2: relaxed strictly-convex quads ONLY to pair leftover unmatched triangles (and augment through them)
+    if relax_min_angle_deg < min_angle_deg or relax_max_angle_deg > max_angle_deg:
+        cand_r, pair_quad_r, tri_nbs_r = _collect_candidates(relax_min_angle_deg, relax_max_angle_deg, 5.0)
+        pair_quad.update(pair_quad_r)
+        cand_r.sort(key=lambda x: -x[0])
+        for _sc, t0, t1, _q in cand_r:
+            if match[t0] == -1 and match[t1] == -1:
+                match[t0] = t1
+                match[t1] = t0
+        _run_augment(match, tri_nbs_r)
+
+    quads: list[tuple[int, int, int, int]] = []
+    rem_tris: list[tuple[int, int, int]] = []
+    seen_t = [False] * nt
+    for ti in range(nt):
+        if seen_t[ti]:
+            continue
+        mate = match[ti]
+        if mate != -1 and not seen_t[mate]:
+            pk = (ti, mate) if ti < mate else (mate, ti)
+            if pk in pair_quad:
+                quads.append(pair_quad[pk][1])
+                seen_t[ti] = True
+                seen_t[mate] = True
+                continue
+        seen_t[ti] = True
+        rem_tris.append(tris[ti])
+    return quads, rem_tris
+
+
+def _splice_holes_eberly(
+    outer_vids: list[int],
+    hole_vids_list: list[list[int]],
+    pts_map: dict[int, np.ndarray],
+) -> list[int]:
+    """Splice CW hole loops into a CCW outer loop via mutually-visible bridges (Eberly + visibility fallback)."""
+    poly = list(outer_vids)
+    if not hole_vids_list:
+        return poly
+
+    # Sort holes by descending maximum X coordinate so +X rays never hit an unmerged hole
+    holes_ordered = sorted(
+        [list(h) for h in hole_vids_list if len(h) >= 3],
+        key=lambda h: max(float(pts_map[v][0]) for v in h),
+        reverse=True,
+    )
+
+    def _seg_clear(a_pt: np.ndarray, b_pt: np.ndarray, skip_vids: set[int], cur_poly: list[int], rem_holes: list[list[int]]) -> bool:
+        mp = len(cur_poly)
+        for k in range(mp):
+            u, v = cur_poly[k], cur_poly[(k + 1) % mp]
+            if u in skip_vids or v in skip_vids:
+                continue
+            if _segments_intersect_proper(a_pt, b_pt, pts_map[u], pts_map[v], eps=1e-9):
+                return False
+        for rh in rem_holes:
+            mr = len(rh)
+            for k in range(mr):
+                u, v = rh[k], rh[(k + 1) % mr]
+                if u in skip_vids or v in skip_vids:
+                    continue
+                if _segments_intersect_proper(a_pt, b_pt, pts_map[u], pts_map[v], eps=1e-9):
+                    return False
+        return True
+
+    def _in_cone_ccw(prev_pt: np.ndarray, cur_pt: np.ndarray, next_pt: np.ndarray, tgt_pt: np.ndarray) -> bool:
+        """True if ray cur_pt -> tgt_pt enters the interior (LEFT side) of CCW corner (prev -> cur -> next)."""
+        turn = _orient2d(prev_pt, cur_pt, next_pt)
+        if turn >= -1e-12:
+            # Convex or straight corner: interior is strictly left of both edges
+            return _orient2d(prev_pt, cur_pt, tgt_pt) > 1e-12 and _orient2d(cur_pt, next_pt, tgt_pt) > 1e-12
+        # Reflex corner: exterior is right of both edges
+        return not (_orient2d(prev_pt, cur_pt, tgt_pt) <= 1e-12 and _orient2d(cur_pt, next_pt, tgt_pt) <= 1e-12)
+
+    for h_i, hole in enumerate(holes_ordered):
+        rem_holes = holes_ordered[h_i:]
+        mh = len(hole)
+        m_idx = max(range(mh), key=lambda k: (float(pts_map[hole[k]][0]), float(pts_map[hole[k]][1])))
+        m_vid = hole[m_idx]
+        m_pt = pts_map[m_vid]
+
+        # 1. Eberly +X ray from M to nearest edge of `poly`
+        mp = len(poly)
+        best_x = float("inf")
+        best_edge_k = -1
+        for k in range(mp):
+            va, vb = poly[k], poly[(k + 1) % mp]
+            pa, pb = pts_map[va], pts_map[vb]
+            # For CCW poly, interior is to the left -> edge crossed by +X ray from inside has pa.y <= m.y <= pb.y
+            if pa[1] <= m_pt[1] <= pb[1] and (pb[1] - pa[1]) > 1e-14:
+                t = (m_pt[1] - pa[1]) / (pb[1] - pa[1])
+                ix = pa[0] + t * (pb[0] - pa[0])
+                if ix >= m_pt[0] - 1e-11 and ix < best_x:
+                    best_x = ix
+                    best_edge_k = k
+
+        p_idx = -1
+        if best_edge_k >= 0:
+            va = poly[best_edge_k]
+            vb = poly[(best_edge_k + 1) % mp]
+            pa, pb = pts_map[va], pts_map[vb]
+            ipt = np.array([best_x, m_pt[1]], dtype=np.float64)
+            if float(np.hypot(ipt[0] - pa[0], ipt[1] - pa[1])) <= 1e-10:
+                p_idx = best_edge_k
+            elif float(np.hypot(ipt[0] - pb[0], ipt[1] - pb[1])) <= 1e-10:
+                p_idx = (best_edge_k + 1) % mp
+            else:
+                p_cand_idx = best_edge_k if pa[0] >= pb[0] else (best_edge_k + 1) % mp
+                p_pt = pts_map[poly[p_cand_idx]]
+                # Check for any reflex vertex of `poly` inside triangle (M, I, P)
+                tri_orient = _orient2d(m_pt, ipt, p_pt)
+                best_ref = -1
+                best_ang = float("inf")
+                best_dist = float("inf")
+                if abs(tri_orient) > 1e-14:
+                    t_a, t_b, t_c = (m_pt, ipt, p_pt) if tri_orient > 0.0 else (m_pt, p_pt, ipt)
+                    for j in range(mp):
+                        if j in (best_edge_k, (best_edge_k + 1) % mp):
+                            continue
+                        rj = pts_map[poly[j]]
+                        # Check reflex vertex in CCW poly
+                        if _orient2d(pts_map[poly[(j - 1) % mp]], rj, pts_map[poly[(j + 1) % mp]]) >= 1e-12:
+                            continue
+                        if (
+                            _orient2d(t_a, t_b, rj) >= -1e-11
+                            and _orient2d(t_b, t_c, rj) >= -1e-11
+                            and _orient2d(t_c, t_a, rj) >= -1e-11
+                        ):
+                            dx = float(rj[0] - m_pt[0])
+                            dy = float(rj[1] - m_pt[1])
+                            ang = abs(math.atan2(dy, max(dx, 1e-15)))
+                            d2 = dx * dx + dy * dy
+                            if ang < best_ang - 1e-9 or (abs(ang - best_ang) <= 1e-9 and d2 < best_dist):
+                                best_ang = ang
+                                best_dist = d2
+                                best_ref = j
+                p_idx = best_ref if best_ref >= 0 else p_cand_idx
+
+            # Verify visibility of chosen (m_idx, p_idx)
+            if p_idx >= 0:
+                p_vid = poly[p_idx]
+                p_pt = pts_map[p_vid]
+                if not _seg_clear(m_pt, p_pt, {m_vid, p_vid}, poly, rem_holes):
+                    p_idx = -1
+
+        # 2. Shortest mutually-visible pair fallback (guaranteed to find a clean bridge!)
+        if p_idx < 0:
+            best_pair = None
+            best_d2 = float("inf")
+            for hi_k in range(mh):
+                hv = hole[hi_k]
+                hp = pts_map[hv]
+                h_prev = pts_map[hole[(hi_k - 1) % mh]]
+                h_next = pts_map[hole[(hi_k + 1) % mh]]
+                for pi_k in range(mp):
+                    pv = poly[pi_k]
+                    pp = pts_map[pv]
+                    d2 = float((hp[0] - pp[0]) ** 2 + (hp[1] - pp[1]) ** 2)
+                    if d2 >= best_d2 or d2 <= 1e-20:
+                        continue
+                    p_prev = pts_map[poly[(pi_k - 1) % mp]]
+                    p_next = pts_map[poly[(pi_k + 1) % mp]]
+                    if not _in_cone_ccw(p_prev, pp, p_next, hp):
+                        continue
+                    if not _in_cone_ccw(h_prev, hp, h_next, pp):
+                        continue
+                    if _seg_clear(hp, pp, {hv, pv}, poly, rem_holes):
+                        best_d2 = d2
+                        best_pair = (hi_k, pi_k)
+            if best_pair is not None:
+                m_idx, p_idx = best_pair
+
+        if p_idx < 0:
+            # Last resort: nearest vertex in poly
+            p_idx = min(
+                range(mp),
+                key=lambda k: float((pts_map[poly[k]][0] - m_pt[0]) ** 2 + (pts_map[poly[k]][1] - m_pt[1]) ** 2),
+            )
+
+        # Splice hole into poly at (p_idx, m_idx): P -> M -> hole... -> M -> P
+        poly = poly[: p_idx + 1] + hole[m_idx:] + hole[: m_idx + 1] + poly[p_idx:]
+
+    return poly
+
+
+def _ear_clip_general_ccw(poly_ids: list[int], pts_map: dict[int, np.ndarray]) -> list[tuple[int, int, int]]:
+    """Ear-clipping triangulation supporting bridge-spliced polygons (duplicate bridge vertices)."""
+    rem = list(poly_ids)
+    # Strip consecutive duplicate vertices
+    cleaned: list[int] = []
+    for vid in rem:
+        if not cleaned or cleaned[-1] != vid:
+            cleaned.append(vid)
+    if len(cleaned) >= 2 and cleaned[0] == cleaned[-1]:
+        cleaned.pop()
+    rem = cleaned
+    if len(rem) < 3:
+        return []
+
+    tris: list[tuple[int, int, int]] = []
+    guard = 0
+    max_iter = len(rem) * len(rem) + 32
+    while len(rem) > 3 and guard < max_iter:
+        guard += 1
+        m = len(rem)
+        # First collapse any zero-area hairpin (A, B, A)
+        hairpin = -1
+        for i in range(m):
+            if rem[(i - 1) % m] == rem[(i + 1) % m]:
+                hairpin = i
+                break
+        if hairpin >= 0:
+            rem.pop(hairpin)
+            if len(rem) >= 2:
+                prev_i = (hairpin - 1) % len(rem)
+                if rem[prev_i] == rem[hairpin % len(rem)]:
+                    rem.pop(hairpin % len(rem))
+            continue
+
+        best_ear = -1
+        best_min_ang = -1.0
+        # Only reflex (or coincident) vertices can ever lie inside a convex ear triangle!
+        reflex_vids: list[int] = []
+        seen_ref: set[int] = set()
+        for j in range(m):
+            ja = rem[(j - 1) % m]
+            jb = rem[j]
+            jc = rem[(j + 1) % m]
+            if jb not in seen_ref and _orient2d(pts_map[ja], pts_map[jb], pts_map[jc]) <= 1e-12:
+                seen_ref.add(jb)
+                reflex_vids.append(jb)
+
+        for i in range(m):
+            ia = rem[(i - 1) % m]
+            ib = rem[i]
+            ic = rem[(i + 1) % m]
+            if ia == ib or ib == ic or ia == ic:
+                continue
+            pa, pb, pc = pts_map[ia], pts_map[ib], pts_map[ic]
+            area2 = _orient2d(pa, pb, pc)
+            if area2 <= 1e-14:
+                continue
+            # Ensure no reflex polygon vertex lies inside or on the open diagonal of triangle (pa, pb, pc)
+            inside = False
+            for vid in reflex_vids:
+                if vid in (ia, ib, ic):
+                    continue
+                p = pts_map[vid]
+                if (
+                    _orient2d(pa, pb, p) >= -1e-12
+                    and _orient2d(pb, pc, p) >= -1e-12
+                    and _orient2d(pc, pa, p) >= -1e-12
+                ):
+                    inside = True
+                    break
+            if inside:
+                continue
+            min_ang = _tri_min_angle(pa, pb, pc)
+            if min_ang > best_min_ang:
+                best_min_ang = min_ang
+                best_ear = i
+
+        if best_ear < 0:
+            # Fallback: remove a collinear vertex or accept smallest positive ear
+            dropped = False
+            for i in range(m):
+                ia, ib, ic = rem[(i - 1) % m], rem[i], rem[(i + 1) % m]
+                if abs(_orient2d(pts_map[ia], pts_map[ib], pts_map[ic])) <= 1e-11:
+                    rem.pop(i)
+                    dropped = True
+                    break
+            if not dropped:
+                for i in range(m):
+                    ia, ib, ic = rem[(i - 1) % m], rem[i], rem[(i + 1) % m]
+                    if ia != ib and ib != ic and ia != ic and _orient2d(pts_map[ia], pts_map[ib], pts_map[ic]) > 1e-14:
+                        tris.append((ia, ib, ic))
+                        rem.pop(i)
+                        dropped = True
+                        break
+            if not dropped:
+                break
+        else:
+            ia = rem[(best_ear - 1) % m]
+            ib = rem[best_ear]
+            ic = rem[(best_ear + 1) % m]
+            tris.append((ia, ib, ic))
+            rem.pop(best_ear)
+
+    if len(rem) == 3 and len(set(rem)) == 3:
+        if _orient2d(pts_map[rem[0]], pts_map[rem[1]], pts_map[rem[2]]) > 1e-14:
+            tris.append((rem[0], rem[1], rem[2]))
+    return tris
+
+
+def _extract_grid_boundary_loops(
+    kept_cells: set[tuple[int, int]],
+    grid_vid: dict[tuple[int, int], int],
+) -> list[list[int]]:
+    """Extract oriented closed boundary loops of kept Cartesian grid cells (outer=CCW, cavity=CW)."""
+    directed: set[tuple[int, int]] = set()
+    for i, j in kept_cells:
+        v00 = grid_vid[(i, j)]
+        v10 = grid_vid[(i + 1, j)]
+        v11 = grid_vid[(i + 1, j + 1)]
+        v01 = grid_vid[(i, j + 1)]
+        for a, b in ((v00, v10), (v10, v11), (v11, v01), (v01, v00)):
+            if (b, a) in directed:
+                directed.remove((b, a))
+            else:
+                directed.add((a, b))
+
+    adj: dict[int, list[int]] = {}
+    for a, b in directed:
+        adj.setdefault(a, []).append(b)
+
+    used: set[tuple[int, int]] = set()
+    loops: list[list[int]] = []
+    for start_a, start_b in sorted(directed):
+        if (start_a, start_b) in used:
+            continue
+        loop = [start_a]
+        cur_a, cur_b = start_a, start_b
+        guard = 0
+        max_steps = len(directed) + 4
+        while guard < max_steps:
+            guard += 1
+            used.add((cur_a, cur_b))
+            if cur_b == start_a:
+                break
+            loop.append(cur_b)
+            nxts = [nb for nb in adj.get(cur_b, ()) if (cur_b, nb) not in used]
+            if not nxts:
+                loop = []
+                break
+            cur_a, cur_b = cur_b, nxts[0]
+        if len(loop) >= 3 and cur_b == start_a:
+            loops.append(loop)
+    return loops
+
+
+def _refine_corridor_triangles(
+    tris: list[tuple[int, int, int]],
+    verts_2d: list[np.ndarray],
+    pts_map: dict[int, np.ndarray],
+    constrained_edges: set[tuple[int, int]],
+    outer_pts: np.ndarray,
+    hole_pts_list: list[np.ndarray],
+    max_edge_len: float,
+    min_clearance: float,
+    max_steiner: int = 160,
+) -> list[tuple[int, int, int]]:
+    """Split overly long/wide corridor triangles at safe interior centroids + Lawson Delaunay flips."""
+    if not tris or max_edge_len <= 1e-12:
+        return tris
+    cur = list(tris)
+    added = 0
+    for _pass in range(6):
+        if added >= max_steiner:
+            break
+        # Find worst oversized triangle
+        best_ti = -1
+        best_len = max_edge_len
+        for ti, (a, b, c) in enumerate(cur):
+            pa, pb, pc = pts_map[a], pts_map[b], pts_map[c]
+            l_max = max(
+                float(np.linalg.norm(pb - pa)),
+                float(np.linalg.norm(pc - pb)),
+                float(np.linalg.norm(pa - pc)),
+            )
+            if l_max <= best_len:
+                continue
+            cent = (pa + pb + pc) / 3.0
+            # Verify centroid is safely inside outer and outside all holes/inner loops
+            if not _point_in_polygon_2d(cent, outer_pts):
+                continue
+            if _min_dist_poly_to_poly(cent[None, :], outer_pts) < min_clearance:
+                continue
+            ok_h = True
+            for hp in hole_pts_list:
+                if _point_in_polygon_2d(cent, hp) or _min_dist_poly_to_poly(cent[None, :], hp) < min_clearance:
+                    ok_h = False
+                    break
+            if not ok_h:
+                continue
+            # Ensure split creates 3 positive-area non-degenerate triangles
+            if (
+                _orient2d(pa, pb, cent) > 1e-12
+                and _orient2d(pb, pc, cent) > 1e-12
+                and _orient2d(pc, pa, cent) > 1e-12
+            ):
+                best_len = l_max
+                best_ti = ti
+        if best_ti < 0:
+            break
+        a, b, c = cur.pop(best_ti)
+        cent = (pts_map[a] + pts_map[b] + pts_map[c]) / 3.0
+        nv = len(verts_2d)
+        verts_2d.append(cent.copy())
+        pts_map[nv] = verts_2d[nv]
+        cur.append((a, b, nv))
+        cur.append((b, c, nv))
+        cur.append((c, a, nv))
+        added += 1
+        cur = _lawson_delaunay_flips(cur, pts_map, constrained_edges, max_passes=12)
+    return cur
+
+
+def build_2d_multi_hole_quad_layout(
+    outer_2d,
+    holes_2d,
+    ring_width_ratio: float = 0.35,
+    target_edge_len: float | None = None,
+) -> dict:
+    """Build a clean human-style 2D quad-dominant layout for an arbitrary curved/polygonal outer
+    outline with 0..N internal counterbore/slot holes, keeping ALL outer and hole vertices pinned.
+
+    Architecture (Concentric Hole Collars + PCA-Aligned Cartesian Quad Core + Conformal Corridor):
+      1. Generates a non-overlapping concentric 1-ring pure-quad collar around every hole.
+      2. Aligns a regular 2D Cartesian quad grid to the outer outline's PCA principal axes,
+         keeps strictly interior cells with manifold pinch removal, and gently smooths the grid
+         boundary so it flows conformally around curves and holes.
+      3. Decomposes the narrow remaining corridor(s) via Eberly mutually-visible hole splicing,
+         Constrained Delaunay Lawson flips, optional Steiner refinement on oversized cells, and
+         augmenting-path optimal triangle-to-quad pairing.
+
+    Vertex ID contract:
+      - ``0 .. len(outer_2d)-1``: exact original outer boundary vertices (in input order, pinned).
+      - Consecutive blocks immediately following: exact original hole vertices (in input order, pinned).
+      - Remaining vertices: concentric hole collar rings, interior grid vertices, and Steiner points.
+
+    Returns:
+        Dict with keys ``verts_2d``, ``quads``, ``tris``, ``hole_collar_rings``, ``all_faces``, ``stats``.
+    """
+    outer = np.asarray(outer_2d, dtype=np.float64).reshape(-1, 2)
+    holes_raw = [np.asarray(h, dtype=np.float64).reshape(-1, 2) for h in (holes_2d or []) if len(h) >= 3]
+    if len(outer) < 3:
+        return {
+            "verts_2d": [],
+            "quads": [],
+            "tris": [],
+            "hole_collar_rings": [],
+            "all_faces": [],
+            "stats": {
+                "num_verts": 0,
+                "num_quads": 0,
+                "num_tris": 0,
+                "num_ngons": 0,
+                "quad_rate": 0.0,
+                "hole_count": 0,
+                "collar_quads": 0,
+                "grid_quads": 0,
+                "corridor_quads": 0,
+                "min_angle_deg": 0.0,
+            },
+        }
+
+    # Preserve exact input vertex indexing: outer first, then holes in order.
+    verts_2d: list[np.ndarray] = [p.copy() for p in outer]
+    outer_vids_raw = list(range(len(outer)))
+    if _signed_area_2d(outer) < 0.0:
+        outer_ccw_vids = list(reversed(outer_vids_raw))
+    else:
+        outer_ccw_vids = list(outer_vids_raw)
+    outer_ccw_pts = np.array([verts_2d[v] for v in outer_ccw_vids], dtype=np.float64)
+
+    hole_cw_vids_list: list[list[int]] = []
+    hole_cw_pts_list: list[np.ndarray] = []
+    for h in holes_raw:
+        start = len(verts_2d)
+        for p in h:
+            verts_2d.append(p.copy())
+        h_vids = list(range(start, len(verts_2d)))
+        if _signed_area_2d(h) > 0.0:
+            h_cw = list(reversed(h_vids))
+        else:
+            h_cw = h_vids
+        hole_cw_vids_list.append(h_cw)
+        hole_cw_pts_list.append(np.array([verts_2d[v] for v in h_cw], dtype=np.float64))
+
+    # 1. Concentric 1-ring pure-quad collar around every hole
+    collar_quads: list[tuple[int, int, int, int]] = []
+    hole_collar_rings: list[list[int]] = []
+    active_inner_loops: list[list[int]] = []
+    active_inner_pts: list[np.ndarray] = []
+
+    if hole_cw_pts_list:
+        ring_infos = compute_safe_ring_offset(
+            outer_ccw_pts,
+            hole_cw_pts_list,
+            ring_width_ratio=float(ring_width_ratio),
+            use_square_collar=False,
+        )
+        placed_rings: list[np.ndarray] = []
+        for idx, info in enumerate(ring_infos):
+            r2 = np.asarray(info["ring_2d"], dtype=np.float64).reshape(-1, 2)
+            h_cw = hole_cw_vids_list[idx]
+            # Validate collar ring stays strictly valid and disjoint from previous collars
+            ring_ok = _ring_valid(r2, outer_ccw_pts, hole_cw_pts_list, idx)
+            if ring_ok:
+                for prev_r in placed_rings:
+                    if (
+                        _polygons_intersect_edges(r2, prev_r)
+                        or _point_in_polygon_2d(r2[0], prev_r)
+                        or _point_in_polygon_2d(prev_r[0], r2)
+                    ):
+                        ring_ok = False
+                        break
+            if ring_ok:
+                r_start = len(verts_2d)
+                for p in r2:
+                    verts_2d.append(p.copy())
+                r_vids = list(range(r_start, len(verts_2d)))
+                nh = len(h_cw)
+                for k in range(nh):
+                    k1 = (k + 1) % nh
+                    # Hole is CW -> face lies to the LEFT of (h[k] -> h[k1]); quad is CCW
+                    collar_quads.append((h_cw[k], h_cw[k1], r_vids[k1], r_vids[k]))
+                hole_collar_rings.append(r_vids)
+                active_inner_loops.append(r_vids)
+                active_inner_pts.append(r2)
+                placed_rings.append(r2)
+            else:
+                # Fallback if hole is practically touching outer border: no offset collar
+                hole_collar_rings.append(list(h_cw))
+                active_inner_loops.append(list(h_cw))
+                active_inner_pts.append(hole_cw_pts_list[idx])
+
+    # 2. PCA-aligned Cartesian interior quad grid core
+    center_2d = outer_ccw_pts.mean(axis=0)
+    rel_o = outer_ccw_pts - center_2d[None, :]
+    if len(rel_o) >= 3:
+        _, _, vt2 = np.linalg.svd(rel_o, full_matrices=False)
+        e1 = vt2[0] / max(float(np.linalg.norm(vt2[0])), 1e-12)
+        e2 = np.array([-e1[1], e1[0]], dtype=np.float64)
+    else:
+        e1 = np.array([1.0, 0.0], dtype=np.float64)
+        e2 = np.array([0.0, 1.0], dtype=np.float64)
+
+    uv_o = np.column_stack([rel_o @ e1, rel_o @ e2])
+    u_min, v_min = float(uv_o[:, 0].min()), float(uv_o[:, 1].min())
+    u_max, v_max = float(uv_o[:, 0].max()), float(uv_o[:, 1].max())
+    span_u = max(u_max - u_min, 1e-9)
+    span_v = max(v_max - v_min, 1e-9)
+    span = math.hypot(span_u, span_v)
+
+    # Determine well-proportioned grid cell edge length `h`
+    o_edge_lens = np.linalg.norm(np.roll(outer_ccw_pts, -1, axis=0) - outer_ccw_pts, axis=1)
+    med_o_edge = float(np.median(o_edge_lens)) if len(o_edge_lens) else span / 14.0
+    if target_edge_len is not None and float(target_edge_len) > 1e-9:
+        h = float(target_edge_len)
+    else:
+        h_geom = max(min(span_u, span_v) / 8.5, span / 28.0)
+        if span / 48.0 <= med_o_edge <= span / 5.0:
+            h = 0.45 * med_o_edge + 0.55 * h_geom
+        else:
+            h = h_geom
+        h = max(span / 36.0, min(h, min(span_u, span_v) / 2.8))
+
+    # Keep grid size bounded for snappy execution
+    nu = max(2, int(math.ceil(span_u / max(h, 1e-9))))
+    nv = max(2, int(math.ceil(span_v / max(h, 1e-9))))
+    if nu * nv > 1200:
+        scale_g = math.sqrt((nu * nv) / 1200.0)
+        h *= scale_g
+        nu = max(2, int(math.ceil(span_u / h)))
+        nv = max(2, int(math.ceil(span_v / h)))
+
+    us = np.linspace(u_min, u_max, nu + 1)
+    vs = np.linspace(v_min, v_max, nv + 1)
+    hu = float(us[1] - us[0]) if nu > 0 else h
+    hv = float(vs[1] - vs[0]) if nv > 0 else h
+    h_cell = 0.5 * (hu + hv)
+    margin_out = 0.34 * h_cell
+    margin_hole = 0.34 * h_cell
+
+    # Vectorized grid point generation & fast batch inside/clearance evaluation
+    uu, vv = np.meshgrid(us, vs, indexing="ij")
+    grid_pts = center_2d[None, None, :] + uu[:, :, None] * e1[None, None, :] + vv[:, :, None] * e2[None, None, :]
+
+    def _batch_in_poly(pts_flat: np.ndarray, poly: np.ndarray) -> np.ndarray:
+        x = pts_flat[:, 0]
+        y = pts_flat[:, 1]
+        inside = np.zeros(len(pts_flat), dtype=bool)
+        n_p = len(poly)
+        j = n_p - 1
+        for i_p in range(n_p):
+            xi, yi = float(poly[i_p, 0]), float(poly[i_p, 1])
+            xj, yj = float(poly[j, 0]), float(poly[j, 1])
+            cond = ((yi > y) != (yj > y)) & (x < (xj - xi) * (y - yi) / (yj - yi + 1e-30) + xi)
+            inside ^= cond
+            j = i_p
+        return inside
+
+    def _batch_min_dist(pts_flat: np.ndarray, poly: np.ndarray) -> np.ndarray:
+        px = pts_flat[:, 0]
+        py = pts_flat[:, 1]
+        best_d2 = np.full(len(pts_flat), float("inf"), dtype=np.float64)
+        n_p = len(poly)
+        for i_p in range(n_p):
+            j_p = (i_p + 1) % n_p
+            d2 = _point_to_segment_dist_sq(
+                px, py, float(poly[i_p, 0]), float(poly[i_p, 1]), float(poly[j_p, 0]), float(poly[j_p, 1])
+            )
+            np.minimum(best_d2, d2, out=best_d2)
+        return np.sqrt(np.maximum(best_d2, 0.0))
+
+    def _batch_safe(pts_flat: np.ndarray, m_out: float, m_hole: float) -> np.ndarray:
+        ok = _batch_in_poly(pts_flat, outer_ccw_pts)
+        if not np.any(ok):
+            return ok
+        idx_ok = np.flatnonzero(ok)
+        d_out = _batch_min_dist(pts_flat[idx_ok], outer_ccw_pts)
+        ok[idx_ok] = d_out >= m_out
+        for hp in active_inner_pts:
+            idx_ok = np.flatnonzero(ok)
+            if not len(idx_ok):
+                break
+            in_h = _batch_in_poly(pts_flat[idx_ok], hp)
+            d_h = _batch_min_dist(pts_flat[idx_ok], hp)
+            ok[idx_ok] = (~in_h) & (d_h >= m_hole)
+        return ok
+
+    def _pt_safe(pt: np.ndarray, m_out: float, m_hole: float) -> bool:
+        if not _point_in_polygon_2d(pt, outer_ccw_pts):
+            return False
+        if _min_dist_poly_to_poly(pt[None, :], outer_ccw_pts) < m_out:
+            return False
+        for hp in active_inner_pts:
+            if _point_in_polygon_2d(pt, hp) or _min_dist_poly_to_poly(pt[None, :], hp) < m_hole:
+                return False
+        return True
+
+    valid_v = _batch_safe(grid_pts.reshape(-1, 2), margin_out, margin_hole).reshape(nu + 1, nv + 1)
+    cell_centers = 0.25 * (grid_pts[:-1, :-1] + grid_pts[1:, :-1] + grid_pts[1:, 1:] + grid_pts[:-1, 1:])
+    valid_c = _batch_safe(cell_centers.reshape(-1, 2), margin_out * 0.85, margin_hole * 0.85).reshape(nu, nv)
+    cand_mask = valid_c & valid_v[:-1, :-1] & valid_v[1:, :-1] & valid_v[1:, 1:] & valid_v[:-1, 1:]
+
+    kept_cells: set[tuple[int, int]] = set()
+    for i, j in np.argwhere(cand_mask):
+        ii, jj = int(i), int(j)
+        cell_poly = np.array(
+            [grid_pts[ii, jj], grid_pts[ii + 1, jj], grid_pts[ii + 1, jj + 1], grid_pts[ii, jj + 1]],
+            dtype=np.float64,
+        )
+        if not _polygons_intersect_edges(cell_poly, outer_ccw_pts) and not any(
+            _polygons_intersect_edges(cell_poly, hp) for hp in active_inner_pts
+        ):
+            kept_cells.add((ii, jj))
+
+    # Remove diagonal checkerboard pinch vertices so every grid island boundary is strictly manifold!
+    for _ in range(16):
+        pinches: list[tuple[int, int]] = []
+        for i in range(1, nu):
+            for j in range(1, nv):
+                c00 = (i - 1, j - 1) in kept_cells
+                c10 = (i, j - 1) in kept_cells
+                c01 = (i - 1, j) in kept_cells
+                c11 = (i, j) in kept_cells
+                if c00 and c11 and not c10 and not c01:
+                    pinches.append((i, j))
+                elif c10 and c01 and not c00 and not c11:
+                    pinches.append((i - 1, j))
+        if not pinches:
+            break
+        for cell in pinches:
+            kept_cells.discard(cell)
+
+    grid_quads: list[tuple[int, int, int, int]] = []
+    grid_outer_cw_loops: list[list[int]] = []
+    grid_cavity_ccw_loops: list[list[int]] = []
+
+    if kept_cells:
+        # Allocate vertex IDs for all used grid corners
+        grid_vid: dict[tuple[int, int], int] = {}
+        for i, j in sorted(kept_cells):
+            for corner in ((i, j), (i + 1, j), (i + 1, j + 1), (i, j + 1)):
+                if corner not in grid_vid:
+                    grid_vid[corner] = len(verts_2d)
+                    verts_2d.append(grid_pts[corner[0], corner[1]].copy())
+            grid_quads.append(
+                (
+                    grid_vid[(i, j)],
+                    grid_vid[(i + 1, j)],
+                    grid_vid[(i + 1, j + 1)],
+                    grid_vid[(i, j + 1)],
+                )
+            )
+
+        # Extract grid island boundaries (island outer = CCW, island cavity = CW)
+        g_loops = _extract_grid_boundary_loops(kept_cells, grid_vid)
+
+        # Gentle conformal Laplacian smoothing on grid boundary vertices so staircase curves smoothly!
+        vert_to_gquads: dict[int, list[tuple[int, int, int, int]]] = {}
+        for gq in grid_quads:
+            for v in gq:
+                vert_to_gquads.setdefault(v, []).append(gq)
+
+        for _smooth_it in range(2):
+            for gl in g_loops:
+                m_gl = len(gl)
+                if m_gl < 4:
+                    continue
+                new_positions: dict[int, np.ndarray] = {}
+                for k in range(m_gl):
+                    vc = gl[k]
+                    vp = gl[(k - 1) % m_gl]
+                    vn = gl[(k + 1) % m_gl]
+                    cand = 0.55 * verts_2d[vc] + 0.225 * (verts_2d[vp] + verts_2d[vn])
+                    if not _pt_safe(cand, margin_out * 0.55, margin_hole * 0.55):
+                        continue
+                    # Verify all incident grid quads remain strictly convex & well-shaped
+                    old_p = verts_2d[vc]
+                    verts_2d[vc] = cand
+                    ok_q = True
+                    for gq in vert_to_gquads.get(vc, ()):
+                        q4 = np.array([verts_2d[x] for x in gq], dtype=np.float64)
+                        if not _is_good_quad_2d(q4, min_angle_deg=38.0, max_angle_deg=142.0):
+                            ok_q = False
+                            break
+                    verts_2d[vc] = old_p
+                    if ok_q:
+                        new_positions[vc] = cand
+                for vc, cp in new_positions.items():
+                    verts_2d[vc] = cp
+
+        # Orient loops for the CORRIDOR domain (complement of grid islands):
+        # - Grid island outer (CCW, area > 0) -> reversed to CW hole for corridor!
+        # - Grid island cavity (CW, area < 0) -> reversed to CCW outer boundary for interior cavity corridor!
+        for gl in g_loops:
+            gl_pts = np.array([verts_2d[v] for v in gl], dtype=np.float64)
+            area = _signed_area_2d(gl_pts)
+            if area > 1e-14:
+                grid_outer_cw_loops.append(list(reversed(gl)))
+            elif area < -1e-14:
+                grid_cavity_ccw_loops.append(list(reversed(gl)))
+
+    # 3. Decompose corridor domain into independent (ccw_outer, [cw_holes]) pockets
+    pts_map: dict[int, np.ndarray] = {i: verts_2d[i] for i in range(len(verts_2d))}
+    corridor_outers: list[list[int]] = [outer_ccw_vids] + grid_cavity_ccw_loops
+    corridor_outer_pts: list[np.ndarray] = [
+        np.array([pts_map[v] for v in lp], dtype=np.float64) for lp in corridor_outers
+    ]
+    corridor_outer_areas = [abs(_signed_area_2d(p)) for p in corridor_outer_pts]
+
+    corridor_cw_holes: list[list[int]] = list(active_inner_loops) + list(grid_outer_cw_loops)
+    pocket_holes: list[list[list[int]]] = [[] for _ in corridor_outers]
+
+    for h_lp in corridor_cw_holes:
+        h_pt = pts_map[h_lp[0]]
+        # Assign to smallest-area enclosing corridor outer loop
+        best_oi = 0
+        best_area = float("inf")
+        for oi, (o_pts, o_area) in enumerate(zip(corridor_outer_pts, corridor_outer_areas)):
+            if o_area < best_area and _point_in_polygon_2d(h_pt, o_pts):
+                best_area = o_area
+                best_oi = oi
+        pocket_holes[best_oi].append(h_lp)
+
+    # 4. Mesh each corridor pocket: Eberly splice -> ear-clip -> Lawson CDT -> Steiner refine -> optimal quad pairing
+    corridor_quads: list[tuple[int, int, int, int]] = []
+    corridor_tris: list[tuple[int, int, int]] = []
+
+    for oi, o_loop in enumerate(corridor_outers):
+        h_loops = pocket_holes[oi]
+        o_pts = corridor_outer_pts[oi]
+        h_pts_list = [np.array([pts_map[v] for v in hl], dtype=np.float64) for hl in h_loops]
+
+        # Record true boundary edges as constrained edges for Lawson flips
+        constrained: set[tuple[int, int]] = set()
+        mo = len(o_loop)
+        for k in range(mo):
+            u, v = o_loop[k], o_loop[(k + 1) % mo]
+            constrained.add((u, v) if u <= v else (v, u))
+        for hl in h_loops:
+            mh = len(hl)
+            for k in range(mh):
+                u, v = hl[k], hl[(k + 1) % mh]
+                constrained.add((u, v) if u <= v else (v, u))
+
+        spliced = _splice_holes_eberly(o_loop, h_loops, pts_map)
+        p_tris = _ear_clip_general_ccw(spliced, pts_map)
+        if not p_tris:
+            continue
+        p_tris = _lawson_delaunay_flips(p_tris, pts_map, constrained, max_passes=24)
+        # Refine any overly long triangles in narrow curved pockets where no grid cell fit
+        p_tris = _refine_corridor_triangles(
+            p_tris,
+            verts_2d,
+            pts_map,
+            constrained,
+            o_pts,
+            h_pts_list,
+            max_edge_len=h_cell * 2.15,
+            min_clearance=h_cell * 0.28,
+            max_steiner=120,
+        )
+        p_quads, p_rem_tris = _pair_tris_to_quads_opt(
+            p_tris,
+            pts_map,
+            min_angle_deg=24.0,
+            max_angle_deg=156.0,
+            relax_min_angle_deg=15.0,
+            relax_max_angle_deg=174.0,
+        )
+        corridor_quads.extend(p_quads)
+        corridor_tris.extend(p_rem_tris)
+
+    all_quads = list(collar_quads) + list(grid_quads) + list(corridor_quads)
+    all_tris = list(corridor_tris)
+    all_faces = list(all_quads) + list(all_tris)
+
+    # Measure minimum interior angle across output faces
+    min_ang_rad = math.pi
+    for q in all_quads:
+        p0, p1, p2, p3 = verts_2d[q[0]], verts_2d[q[1]], verts_2d[q[2]], verts_2d[q[3]]
+        min_ang_rad = min(min_ang_rad, _tri_min_angle(p0, p1, p2), _tri_min_angle(p0, p2, p3))
+    for t in all_tris:
+        min_ang_rad = min(min_ang_rad, _tri_min_angle(verts_2d[t[0]], verts_2d[t[1]], verts_2d[t[2]]))
+    min_ang_deg = math.degrees(min_ang_rad) if all_faces else 0.0
+
+    total_faces = len(all_faces)
+    quad_rate = len(all_quads) / float(total_faces) if total_faces else 0.0
+
+    return {
+        "verts_2d": [[float(p[0]), float(p[1])] for p in verts_2d],
+        "quads": all_quads,
+        "tris": all_tris,
+        "hole_collar_rings": hole_collar_rings,
+        "all_faces": all_faces,
+        "stats": {
+            "num_verts": len(verts_2d),
+            "num_quads": len(all_quads),
+            "num_tris": len(all_tris),
+            "num_ngons": 0,
+            "quad_rate": round(quad_rate, 4),
+            "hole_count": len(hole_cw_vids_list),
+            "collar_quads": len(collar_quads),
+            "grid_quads": len(grid_quads),
+            "corridor_quads": len(corridor_quads),
+            "min_angle_deg": round(min_ang_deg, 2),
+        },
+    }
+
+
+# ---------------------------------------------------------------------------
 # Wave B1 / v3: Pure-numpy concentric polar-to-quad dome step-down helpers
 # ---------------------------------------------------------------------------
 

@@ -1840,3 +1840,1282 @@ def retopo_cad(
         "before_audit": before_audit,
         "audit": after_audit,
     }
+
+
+# ---------------------------------------------------------------------------
+# v10.0: Crowned / Curved CAD Face Human-Quad Retopo & Safe LOW-Mesh Pipeline
+# ---------------------------------------------------------------------------
+
+
+def _extract_bmface_cluster_loops(faces: list) -> list[list] | None:
+    """Extract oriented directed boundary BMVert loops of a BMFace cluster.
+
+    Returns None if any boundary vertex is non-manifold (bow-tie / in_deg != 1 or out_deg != 1).
+    """
+    directed: dict[tuple, int] = {}
+    for f in faces:
+        if not f.is_valid:
+            continue
+        verts = list(f.verts)
+        m = len(verts)
+        if m < 3:
+            continue
+        for k in range(m):
+            va = verts[k]
+            vb = verts[(k + 1) % m]
+            if va == vb:
+                continue
+            directed[(va, vb)] = directed.get((va, vb), 0) + 1
+
+    out_adj: dict = {}
+    in_deg: dict = {}
+    boundary_hes: list[tuple] = []
+    for (va, vb), cnt in directed.items():
+        rev = directed.get((vb, va), 0)
+        if cnt > rev:
+            if cnt - rev != 1:
+                return None
+            out_adj.setdefault(va, []).append(vb)
+            in_deg[vb] = in_deg.get(vb, 0) + 1
+            boundary_hes.append((va, vb))
+
+    if not boundary_hes:
+        return []
+    for va, nbs in out_adj.items():
+        if len(nbs) != 1 or in_deg.get(va, 0) != 1:
+            return None
+
+    used: set[tuple] = set()
+    loops: list[list] = []
+    for start_a, start_b in boundary_hes:
+        if (start_a, start_b) in used:
+            continue
+        loop = [start_a]
+        cur_a, cur_b = start_a, start_b
+        guard = 0
+        max_steps = len(boundary_hes) + 4
+        while guard < max_steps:
+            guard += 1
+            used.add((cur_a, cur_b))
+            if cur_b == start_a:
+                break
+            loop.append(cur_b)
+            nxts = out_adj.get(cur_b, ())
+            if len(nxts) != 1:
+                return None
+            cur_a, cur_b = cur_b, nxts[0]
+        if len(loop) >= 3 and cur_b == start_a:
+            loops.append(loop)
+        else:
+            return None
+    return loops
+
+
+def _cluster_pca_tangent_frame(faces: list) -> tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray, float] | None:
+    """Compute local orthonormal PCA tangent frame (origin, u_axis, v_axis, normal, min_dot) for a BMFace cluster."""
+    n_sum = np.zeros(3, dtype=np.float64)
+    face_ns: list[np.ndarray] = []
+    uniq_vs: list = []
+    seen_v: set = set()
+    for f in faces:
+        if not f.is_valid:
+            continue
+        fn = np.array(tuple(f.normal), dtype=np.float64)
+        fn_len = float(np.linalg.norm(fn))
+        if fn_len > 0.5:
+            fn = fn / fn_len
+            area = max(float(f.calc_area()), 1e-12)
+            n_sum += fn * area
+            face_ns.append(fn)
+        for v in f.verts:
+            if v not in seen_v:
+                seen_v.add(v)
+                uniq_vs.append(v)
+
+    n_len = float(np.linalg.norm(n_sum))
+    if n_len <= 1e-12 or len(uniq_vs) < 3 or not face_ns:
+        return None
+    normal = n_sum / n_len
+    min_dot = min(float(np.dot(fn, normal)) for fn in face_ns)
+
+    pts = np.array([tuple(v.co) for v in uniq_vs], dtype=np.float64)
+    origin = pts.mean(axis=0)
+    ref = np.array([1.0, 0.0, 0.0], dtype=np.float64) if abs(float(normal[0])) < 0.9 else np.array([0.0, 1.0, 0.0], dtype=np.float64)
+    e1 = np.cross(normal, ref)
+    e1 /= max(float(np.linalg.norm(e1)), 1e-12)
+    e2 = np.cross(normal, e1)
+    e2 /= max(float(np.linalg.norm(e2)), 1e-12)
+
+    rel = pts - origin[None, :]
+    uv_raw = np.column_stack([rel @ e1, rel @ e2])
+    if len(uv_raw) >= 3:
+        _, _, vt2 = np.linalg.svd(uv_raw, full_matrices=False)
+        u_dir2 = vt2[0] / max(float(np.linalg.norm(vt2[0])), 1e-12)
+        u_axis = u_dir2[0] * e1 + u_dir2[1] * e2
+        u_axis /= max(float(np.linalg.norm(u_axis)), 1e-12)
+    else:
+        u_axis = e1
+    v_axis = np.cross(normal, u_axis)
+    v_axis /= max(float(np.linalg.norm(v_axis)), 1e-12)
+    return origin, u_axis, v_axis, normal, min_dot
+
+
+def _bvh_from_bmfaces(faces: list):
+    """Build a local-space Blender BVHTree from a list of BMFace objects."""
+    from mathutils.bvhtree import BVHTree  # noqa: PLC0415
+
+    verts_list = []
+    v_idx: dict = {}
+    polys_list = []
+    for f in faces:
+        if not f.is_valid:
+            continue
+        p = []
+        for v in f.verts:
+            idx = v_idx.get(v)
+            if idx is None:
+                idx = len(verts_list)
+                v_idx[v] = idx
+                verts_list.append(v.co.copy())
+            p.append(idx)
+        if len(p) >= 3:
+            polys_list.append(p)
+    if not verts_list or not polys_list:
+        return None
+    return BVHTree.FromPolygons(verts_list, polys_list)
+
+
+def _bvh_from_object_in_local(src_obj, dst_obj):
+    """Build a BVHTree of `src_obj` transformed into `dst_obj`'s local coordinate frame."""
+    from mathutils.bvhtree import BVHTree  # noqa: PLC0415
+
+    me = src_obj.data
+    if not len(me.vertices) or not len(me.polygons):
+        return None
+    xform = dst_obj.matrix_world.inverted() @ src_obj.matrix_world
+    verts = [xform @ v.co for v in me.vertices]
+    polys = [tuple(p.vertices) for p in me.polygons if len(p.vertices) >= 3]
+    if not polys:
+        return None
+    return BVHTree.FromPolygons(verts, polys)
+
+
+def _bvh_from_bmesh(bm):
+    """Build a BVHTree directly from a BMesh."""
+    from mathutils.bvhtree import BVHTree  # noqa: PLC0415
+
+    bm.verts.ensure_lookup_table()
+    bm.faces.ensure_lookup_table()
+    verts = [v.co.copy() for v in bm.verts if v.is_valid]
+    if not verts:
+        return None
+    vmap = {v: i for i, v in enumerate(v for v in bm.verts if v.is_valid)}
+    polys = [[vmap[v] for v in f.verts if v in vmap] for f in bm.faces if f.is_valid]
+    polys = [p for p in polys if len(p) >= 3]
+    if not polys:
+        return None
+    return BVHTree.FromPolygons(verts, polys)
+
+
+def retopo_crowned_cad_face(
+    bm,
+    face_cluster,
+    high_bvh,
+    collar_width_ratio: float = 0.35,
+    target_quad_size: float | None = None,
+) -> dict:
+    """Retopologize a gently-crowned or flat multi-hole CAD face cluster into human-style quads
+    with concentric hole collars while keeping exact boundary and hole vertices pinned (watertight).
+
+    Args:
+        bm: Live Blender ``BMesh`` (modified in place).
+        face_cluster: Sequence/set of ``BMFace`` objects forming one smooth patch.
+        high_bvh: ``BVHTree`` of the HIGH reference mesh in ``bm``'s local space (or ``None`` to use
+            the original patch surface itself).
+        collar_width_ratio: Concentric hole collar width ratio relative to hole radius.
+        target_quad_size: Optional target interior quad edge length in ``bm``'s local units.
+
+    Returns:
+        Dict with ``applied`` (bool), ``reason`` (on skip), and before/after face/quad metrics.
+    """
+    from mathutils import Vector  # noqa: PLC0415
+
+    faces = [f for f in face_cluster if f.is_valid]
+    if not faces or (len(faces) == 1 and len(faces[0].verts) <= 4):
+        return {"applied": False, "reason": "too_few_faces"}
+
+    frame = _cluster_pca_tangent_frame(faces)
+    if frame is None:
+        return {"applied": False, "reason": "degenerate_frame"}
+    origin, u_axis, v_axis, n_avg, min_dot = frame
+
+    # Guard against curved patches that wrap past ~72 deg (non-monotone height field)
+    if min_dot < 0.30:
+        return {"applied": False, "reason": "non_monotone_normals", "min_dot": round(min_dot, 4)}
+
+    # Check 2D projection non-foldover across all triangles of `faces`
+    pos_area = 0.0
+    neg_area = 0.0
+    for f in faces:
+        f_pts = np.array([tuple(v.co) for v in f.verts], dtype=np.float64)
+        rel_f = f_pts - origin[None, :]
+        f2 = np.column_stack([rel_f @ u_axis, rel_f @ v_axis])
+        a_f = topo_holes._signed_area_2d(f2)
+        if a_f >= 0.0:
+            pos_area += a_f
+        else:
+            neg_area += -a_f
+    if pos_area <= 1e-14 or neg_area > 0.015 * pos_area:
+        return {"applied": False, "reason": "overlapping_projection"}
+
+    loops = _extract_bmface_cluster_loops(faces)
+    if loops is None or not loops:
+        return {"applied": False, "reason": "non_manifold_boundary"}
+
+    # Project loops to 2D and classify outer (CCW, area > 0) vs holes (CW, area < 0)
+    outer_candidates = []
+    hole_candidates = []
+    for lp in loops:
+        lp3 = np.array([tuple(v.co) for v in lp], dtype=np.float64)
+        rel_lp = lp3 - origin[None, :]
+        lp2 = np.column_stack([rel_lp @ u_axis, rel_lp @ v_axis])
+        area = topo_holes._signed_area_2d(lp2)
+        if area > 1e-12:
+            outer_candidates.append((area, lp, lp2))
+        elif area < -1e-12:
+            hole_candidates.append((area, lp, lp2))
+
+    if len(outer_candidates) != 1:
+        return {"applied": False, "reason": "multiple_or_missing_outer_loops"}
+
+    _, outer_bmv, outer_2d = outer_candidates[0]
+    hole_bmv_list = [h[1] for h in hole_candidates]
+    hole_2d_list = [h[2] for h in hole_candidates]
+
+    # Validate non-self-intersection & containment in 2D before touching `bm`
+    if topo_holes._polygon_self_intersects(outer_2d):
+        return {"applied": False, "reason": "self_intersecting_outer_2d"}
+    for hi, h2 in enumerate(hole_2d_list):
+        if topo_holes._polygon_self_intersects(h2):
+            return {"applied": False, "reason": "self_intersecting_hole_2d"}
+        if topo_holes._polygons_intersect_edges(h2, outer_2d):
+            return {"applied": False, "reason": "hole_intersects_outer_2d"}
+        if not topo_holes._point_in_polygon_2d(h2[0], outer_2d):
+            return {"applied": False, "reason": "hole_outside_outer_2d"}
+        for hj in range(hi + 1, len(hole_2d_list)):
+            if topo_holes._polygons_intersect_edges(h2, hole_2d_list[hj]):
+                return {"applied": False, "reason": "holes_intersect_2d"}
+
+    # Build local patch BVH & capture face metadata/UVs BEFORE modifying `bm`
+    patch_bvh = _bvh_from_bmfaces(faces)
+    if patch_bvh is None:
+        return {"applied": False, "reason": "empty_patch_bvh"}
+
+    mat_idx = int(faces[0].material_index)
+    smooth_flag = any(f.smooth for f in faces)
+    float_layers = [(ly, faces[0][ly]) for ly in bm.faces.layers.float.values()]
+    int_layers = [(ly, faces[0][ly]) for ly in bm.faces.layers.int.values()]
+    uv_layers = list(bm.loops.layers.uv)
+    tri_2d_list = []
+    tri_uv_lists = [[] for _ in uv_layers]
+    if uv_layers:
+        for f in faces:
+            fl = list(f.loops)
+            p_f = np.array(
+                [
+                    [
+                        float(np.dot(np.array(lp.vert.co) - origin, u_axis)),
+                        float(np.dot(np.array(lp.vert.co) - origin, v_axis)),
+                    ]
+                    for lp in fl
+                ],
+                dtype=np.float64,
+            )
+            for k in range(1, len(fl) - 1):
+                tri_2d_list.append([p_f[0], p_f[k], p_f[k + 1]])
+                for ui, uvl in enumerate(uv_layers):
+                    tri_uv_lists[ui].append([tuple(fl[0][uvl].uv), tuple(fl[k][uvl].uv), tuple(fl[k + 1][uvl].uv)])
+    tri_2d_arr = np.asarray(tri_2d_list, dtype=np.float64) if tri_2d_list else np.zeros((0, 3, 2))
+    tri_uv_arrs = [np.asarray(ul, dtype=np.float64) for ul in tri_uv_lists]
+
+    # Measure patch curvature span in local normal direction to size interior quads cleanly
+    all_cl_pts = np.array([tuple(v.co) for f in faces for v in f.verts], dtype=np.float64)
+    z_vals = (all_cl_pts - origin[None, :]) @ n_avg
+    z_span = float(z_vals.max() - z_vals.min()) if len(z_vals) else 0.0
+    u_span = float(outer_2d[:, 0].max() - outer_2d[:, 0].min())
+    v_span = float(outer_2d[:, 1].max() - outer_2d[:, 1].min())
+    outer_span = max(math.hypot(u_span, v_span), 1e-9)
+    min_span = max(min(u_span, v_span), 1e-9)
+
+    eff_target = target_quad_size
+    if eff_target is None:
+        o_lens = np.linalg.norm(np.roll(outer_2d, -1, axis=0) - outer_2d, axis=1)
+        med_o = float(np.median(o_lens)) if len(o_lens) else outer_span / 14.0
+        if z_span > 5e-4 * outer_span:
+            # Estimate curvature radius & target chord length so sag stays minimal (< 0.04 mm)
+            r_est = (outer_span * outer_span) / max(8.0 * z_span, 1e-9)
+            h_curv = math.sqrt(max(8.0 * r_est * (0.00025 * outer_span), 1e-12))
+            eff_target = 0.5 * (h_curv + min(med_o * 1.25, min_span / 4.5))
+            eff_target = max(outer_span / 28.0, min(eff_target, min_span / 3.2))
+        else:
+            eff_target = max(outer_span / 22.0, min(med_o * 1.25, min_span / 3.2))
+
+    # Build 2D human-quad layout with concentric hole collars and pinned boundary/hole vertices
+    layout = topo_holes.build_2d_multi_hole_quad_layout(
+        outer_2d,
+        hole_2d_list,
+        ring_width_ratio=float(collar_width_ratio),
+        target_edge_len=eff_target,
+    )
+    if not layout["all_faces"] or layout["stats"]["num_ngons"] > 0:
+        return {"applied": False, "reason": "layout_failed"}
+
+    # Map pinned vertex IDs to existing BMVerts
+    vid_to_bmv: dict[int, object] = {}
+    for k, bmv in enumerate(outer_bmv):
+        vid_to_bmv[k] = bmv
+    cursor = len(outer_bmv)
+    for hl in hole_bmv_list:
+        for bmv in hl:
+            vid_to_bmv[cursor] = bmv
+            cursor += 1
+    n_pinned = cursor
+
+    # Lift every NEW interior/collar vertex back onto the exact HIGH surface (with patch_bvh local anchor!)
+    n_vec = Vector((float(n_avg[0]), float(n_avg[1]), float(n_avg[2])))
+    ray_pad = max(z_span * 2.5, outer_span * 0.25, 1e-3)
+    step_pad = max(z_span * 0.45, outer_span * 0.06, 1e-4)
+    lifted_3d: dict[int, Vector] = {}
+    max_lift = 0.0
+
+    for vid in range(n_pinned, len(layout["verts_2d"])):
+        u_val, v_val = layout["verts_2d"][vid]
+        p_pl = origin + float(u_val) * u_axis + float(v_val) * v_axis
+        p_plane = Vector((float(p_pl[0]), float(p_pl[1]), float(p_pl[2])))
+
+        # Step A: Local anchor on original patch_bvh (never hits the opposite side of a thin solid!)
+        p_patch = None
+        loc_dn, _ndn, _idn, _ddn = patch_bvh.ray_cast(p_plane + n_vec * ray_pad, -n_vec, 2.0 * ray_pad)
+        if loc_dn is not None:
+            p_patch = loc_dn
+        else:
+            loc_up, _nup, _iup, _dup = patch_bvh.ray_cast(p_plane - n_vec * ray_pad, n_vec, 2.0 * ray_pad)
+            if loc_up is not None:
+                p_patch = loc_up
+            else:
+                loc_nr, _nnr, _inr, _dnr = patch_bvh.find_nearest(p_plane)
+                p_patch = loc_nr if loc_nr is not None else p_plane
+
+        # Step B: Refine onto exact HIGH surface along +/-n_vec (fallback: high_bvh.find_nearest)
+        final_p = p_patch
+        if high_bvh is not None:
+            best_hit = None
+            best_d = float("inf")
+            for sign_r in (-1.0, 1.0):
+                r_orig = p_patch - n_vec * (sign_r * step_pad)
+                r_dir = n_vec * sign_r
+                loc_h, norm_h, _ih, _dh = high_bvh.ray_cast(r_orig, r_dir, 2.0 * step_pad)
+                if loc_h is not None and norm_h is not None and norm_h.dot(n_vec) >= 0.25:
+                    d_p = (loc_h - p_patch).length
+                    if d_p < best_d:
+                        best_d = d_p
+                        best_hit = loc_h
+            if best_hit is not None:
+                final_p = best_hit
+            else:
+                loc_hn, norm_hn, _ihn, d_hn = high_bvh.find_nearest(p_patch, step_pad)
+                if loc_hn is not None and norm_hn is not None and norm_hn.dot(n_vec) >= 0.25 and d_hn <= step_pad:
+                    final_p = loc_hn
+
+        max_lift = max(max_lift, float((final_p - p_patch).length))
+        lifted_3d[vid] = final_p
+
+    faces_before = len(faces)
+    keep_vs = set(vid_to_bmv.values())
+    orphan_vs = list({v for f in faces for v in f.verts if v.is_valid and v not in keep_vs})
+    # Track all edges belonging to `faces` so any interior chord edge between two boundary verts
+    # that becomes a wire edge (`not e.link_faces`) after face deletion is removed cleanly!
+    cluster_edges = list({e for f in faces for e in f.edges if e.is_valid})
+
+    # Replace cluster faces cleanly in `bm`
+    for f in faces:
+        if f.is_valid:
+            bm.faces.remove(f)
+    for e in cluster_edges:
+        if e.is_valid and not e.link_faces:
+            bm.edges.remove(e)
+    for v in orphan_vs:
+        if v.is_valid and not v.link_faces:
+            bm.verts.remove(v)
+
+    for vid, co_vec in lifted_3d.items():
+        vid_to_bmv[vid] = bm.verts.new(co_vec)
+
+    created_faces = []
+    uv_cache: dict[int, list[tuple[float, float]]] = {}
+    for poly_vids in layout["all_faces"]:
+        bm_vs = [vid_to_bmv[v] for v in poly_vids if v in vid_to_bmv]
+        if len(bm_vs) < 3 or len(set(bm_vs)) != len(bm_vs):
+            continue
+        try:
+            nf = bm.faces.new(bm_vs)
+        except ValueError:
+            continue
+        nf.material_index = mat_idx
+        nf.smooth = smooth_flag
+        for ly, val in float_layers:
+            nf[ly] = val
+        for ly, val in int_layers:
+            nf[ly] = val
+        nf.normal_update()
+        if nf.normal.length > 0.5 and nf.normal.dot(n_vec) < 0.0:
+            nf.normal_flip()
+            nf.normal_update()
+        if uv_layers:
+            for lp, vid in zip(nf.loops, poly_vids):
+                uvs = uv_cache.get(vid)
+                if uvs is None:
+                    uvs = topo_holes._sample_uv_barycentric(
+                        np.asarray(layout["verts_2d"][vid], dtype=np.float64), tri_2d_arr, tri_uv_arrs
+                    )
+                    uv_cache[vid] = uvs
+                for uvl, uv_xy in zip(uv_layers, uvs):
+                    lp[uvl].uv = uv_xy
+        created_faces.append(nf)
+
+    quads_after = sum(1 for f in created_faces if f.is_valid and len(f.verts) == 4)
+    tris_after = sum(1 for f in created_faces if f.is_valid and len(f.verts) == 3)
+    return {
+        "applied": True,
+        "faces_before": faces_before,
+        "faces_after": len(created_faces),
+        "quads_after": quads_after,
+        "tris_after": tris_after,
+        "quad_rate_after": round(quads_after / max(len(created_faces), 1), 4),
+        "hole_count": len(hole_bmv_list),
+        "collar_rings": len(layout["hole_collar_rings"]),
+        "max_lift_local": round(max_lift, 6),
+        "created_faces": created_faces,
+    }
+
+
+def _measure_bm_deviation_mm(bm, ref_bvh, mm_per_unit: float, face_subset=None) -> tuple[float, float]:
+    """Measure (p95_mm, max_mm) surface deviation of vertices + face centroids against `ref_bvh`."""
+    if ref_bvh is None:
+        return 0.0, 0.0
+    samples = []
+    if face_subset is not None:
+        seen_v = set()
+        for f in face_subset:
+            if not f.is_valid:
+                continue
+            samples.append(f.calc_center_median())
+            for v in f.verts:
+                if v.is_valid and v not in seen_v:
+                    seen_v.add(v)
+                    samples.append(v.co)
+    else:
+        for v in bm.verts:
+            if v.is_valid:
+                samples.append(v.co)
+        for f in bm.faces:
+            if f.is_valid:
+                samples.append(f.calc_center_median())
+    if not samples:
+        return 0.0, 0.0
+    dists = []
+    scale = float(mm_per_unit)
+    for p in samples:
+        loc, _n, _idx, d = ref_bvh.find_nearest(p)
+        if loc is not None:
+            dists.append(float(d) * scale)
+    if not dists:
+        return 0.0, 0.0
+    arr = np.asarray(dists, dtype=np.float64)
+    return float(np.percentile(arr, 95)), float(np.max(arr))
+
+
+def _bm_topo_stats(bm) -> dict:
+    faces = [f for f in bm.faces if f.is_valid]
+    nf = len(faces)
+    quads = sum(1 for f in faces if len(f.verts) == 4)
+    ngons = sum(1 for f in faces if len(f.verts) > 4)
+    tris = sum(max(0, len(f.verts) - 2) for f in faces)
+    non_manifold = sum(1 for e in bm.edges if e.is_valid and not e.is_manifold)
+    open_edges = sum(1 for e in bm.edges if e.is_valid and e.is_boundary)
+    return {
+        "faces": nf,
+        "quads": quads,
+        "ngons": ngons,
+        "tris": tris,
+        "quad_rate": quads / float(nf) if nf else 0.0,
+        "non_manifold": non_manifold,
+        "open_edges": open_edges,
+    }
+
+
+def _coons_fill_convex_planar_cap(bm, faces: list) -> dict:
+    """Fill a convex hole-free planar cap with even boundary vertex count using a 100%-quad Coons grid."""
+    from mathutils import Vector  # noqa: PLC0415
+
+    live = [f for f in faces if f.is_valid]
+    if not live:
+        return {"applied": False}
+    frame = _cluster_pca_tangent_frame(live)
+    if frame is None:
+        return {"applied": False}
+    origin, u_axis, v_axis, n_avg, min_dot = frame
+    if min_dot < math.cos(math.radians(1.5)):
+        return {"applied": False}
+    loops = _extract_bmface_cluster_loops(live)
+    if loops is None or len(loops) != 1:
+        return {"applied": False}
+    loop_vs = list(loops[0])
+    n_c = len(loop_vs)
+    if n_c < 8 or (n_c % 2) != 0:
+        return {"applied": False}
+
+    pts_3d = np.array([tuple(v.co) for v in loop_vs], dtype=np.float64)
+    rel_3d = pts_3d - origin[None, :]
+    uv2 = np.column_stack([rel_3d @ u_axis, rel_3d @ v_axis])
+    if topo_holes._signed_area_2d(uv2) < 0.0:
+        loop_vs.reverse()
+        pts_3d = pts_3d[::-1]
+        uv2 = uv2[::-1]
+
+    # Require strictly convex loop with >= 6 true turning vertices (circular/rounded cap, not rectangle)
+    if any(topo_holes._orient2d(uv2[k], uv2[(k + 1) % n_c], uv2[(k + 2) % n_c]) < -1e-9 for k in range(n_c)):
+        return {"applied": False}
+    cos_col = math.cos(math.radians(10.0))
+    true_corners = 0
+    for k in range(n_c):
+        d0 = uv2[k] - uv2[(k - 1) % n_c]
+        d1 = uv2[(k + 1) % n_c] - uv2[k]
+        l0, l1 = float(np.linalg.norm(d0)), float(np.linalg.norm(d1))
+        if l0 > 1e-12 and l1 > 1e-12 and float(np.dot(d0, d1)) / (l0 * l1) < cos_col:
+            true_corners += 1
+    if true_corners <= 4:
+        return {"applied": False}
+
+    mat_idx = int(live[0].material_index)
+    smooth_flag = any(f.smooth for f in live)
+    float_layers = [(ly, live[0][ly]) for ly in bm.faces.layers.float.values()]
+    int_layers = [(ly, live[0][ly]) for ly in bm.faces.layers.int.values()]
+
+    keep_vs = set(loop_vs)
+    orphan_vs = list({v for f in live for v in f.verts if v.is_valid and v not in keep_vs})
+    cluster_edges = list({e for f in live for e in f.edges if e.is_valid})
+    for f in live:
+        if f.is_valid:
+            bm.faces.remove(f)
+    for e in cluster_edges:
+        if e.is_valid and not e.link_faces:
+            bm.edges.remove(e)
+    for v in orphan_vs:
+        if v.is_valid and not v.link_faces:
+            bm.verts.remove(v)
+
+    ext2 = uv2.max(axis=0) - uv2.min(axis=0)
+    mid2 = 0.5 * (uv2.max(axis=0) + uv2.min(axis=0))
+    uv_n = (uv2 - mid2[None, :]) / np.maximum(0.5 * ext2[None, :], 1e-9)
+    su = max(1, n_c // 4)
+    sv = max(1, (n_c // 2) - su)
+    c0 = int(np.argmin(np.hypot(uv_n[:, 0] + 1.0, uv_n[:, 1] + 1.0)))
+    idx_cyc = [(c0 + k) % n_c for k in range(n_c)]
+
+    def _arclen(arr):
+        seg = np.linalg.norm(np.diff(arr, axis=0), axis=1)
+        cum = np.concatenate([[0.0], np.cumsum(seg)])
+        return cum / max(float(cum[-1]), 1e-12)
+
+    B3 = pts_3d[idx_cyc[0 : su + 1]]
+    R3 = pts_3d[idx_cyc[su : su + sv + 1]]
+    T3 = pts_3d[idx_cyc[su + sv : 2 * su + sv + 1]][::-1]
+    L3 = pts_3d[idx_cyc[2 * su + sv :] + [idx_cyc[0]]][::-1]
+    sB, sT = _arclen(B3), _arclen(T3)
+    tL, tR = _arclen(L3), _arclen(R3)
+
+    grid_v: dict[tuple[int, int], object] = {}
+    for i in range(su + 1):
+        grid_v[(i, 0)] = loop_vs[idx_cyc[i]]
+        grid_v[(i, sv)] = loop_vs[idx_cyc[2 * su + sv - i]]
+    for j in range(1, sv):
+        grid_v[(su, j)] = loop_vs[idx_cyc[su + j]]
+        grid_v[(0, j)] = loop_vs[idx_cyc[(2 * su + 2 * sv - j) % n_c]]
+    for i in range(1, su):
+        s = 0.5 * (float(sB[i]) + float(sT[i]))
+        for j in range(1, sv):
+            t = 0.5 * (float(tL[j]) + float(tR[j]))
+            pt = (
+                (1.0 - t) * B3[i]
+                + t * T3[i]
+                + (1.0 - s) * L3[j]
+                + s * R3[j]
+                - (
+                    (1.0 - s) * (1.0 - t) * B3[0]
+                    + s * (1.0 - t) * B3[-1]
+                    + s * t * T3[-1]
+                    + (1.0 - s) * t * T3[0]
+                )
+            )
+            grid_v[(i, j)] = bm.verts.new(Vector((float(pt[0]), float(pt[1]), float(pt[2]))))
+
+    n_vec = Vector((float(n_avg[0]), float(n_avg[1]), float(n_avg[2])))
+    created = []
+    for i in range(su):
+        for j in range(sv):
+            try:
+                fq = bm.faces.new((grid_v[(i, j)], grid_v[(i + 1, j)], grid_v[(i + 1, j + 1)], grid_v[(i, j + 1)]))
+            except ValueError:
+                continue
+            fq.material_index = mat_idx
+            fq.smooth = smooth_flag
+            for ly, val in float_layers:
+                fq[ly] = val
+            for ly, val in int_layers:
+                fq[ly] = val
+            fq.normal_update()
+            if fq.normal.length > 0.5 and fq.normal.dot(n_vec) < 0.0:
+                fq.normal_flip()
+                fq.normal_update()
+            created.append(fq)
+    return {"applied": True, "created_faces": created}
+
+
+def _extract_crowned_subpatches(patch: list) -> list[list]:
+    """Sub-segment a G1-smooth CAD shell (with tilt > 65 deg due to tangent perimeter fillets)
+    into isolated gently-crowned sub-patches separated from high-curvature fillet ribbons.
+    """
+    fset = {f for f in patch if f.is_valid}
+    if len(fset) < 20:
+        return []
+    # Try gentle curvature step thresholds (10 deg, 8 deg, 12 deg) to cleanly split dome from G1 fillet
+    for step_deg in (10.0, 8.0, 12.0):
+        cos_step = math.cos(math.radians(step_deg))
+        visited = set()
+        candidates: list[list] = []
+        for seed in sorted(fset, key=lambda f: -f.calc_area()):
+            if seed in visited or seed.normal.length < 0.5:
+                continue
+            q = deque([seed])
+            visited.add(seed)
+            cl = []
+            while q:
+                cur = q.popleft()
+                cl.append(cur)
+                for e in cur.edges:
+                    if len(e.link_faces) != 2 or not e.smooth or e.seam:
+                        continue
+                    nb = e.link_faces[0] if e.link_faces[1] == cur else e.link_faces[1]
+                    if nb not in fset or nb in visited or nb.normal.length < 0.5:
+                        continue
+                    if cur.normal.dot(nb.normal) >= cos_step:
+                        visited.add(nb)
+                        q.append(nb)
+            if len(cl) < 16:
+                continue
+            fr = _cluster_pca_tangent_frame(cl)
+            if fr is None:
+                continue
+            _o, _u, _v, _n, md = fr
+            tilt = math.degrees(math.acos(max(-1.0, min(1.0, md))))
+            if tilt > 48.0:
+                continue
+            lps = _extract_bmface_cluster_loops(cl)
+            if lps is None or len(lps) < 2:
+                continue
+            # Verify it actually has 1 outer loop + >= 1 hole loop
+            out_c = 0
+            hol_c = 0
+            for lp in lps:
+                lp3 = np.array([tuple(v.co) for v in lp], dtype=np.float64)
+                rel_lp = lp3 - _o[None, :]
+                lp2 = np.column_stack([rel_lp @ _u, rel_lp @ _v])
+                a_lp = topo_holes._signed_area_2d(lp2)
+                if a_lp > 1e-12:
+                    out_c += 1
+                elif a_lp < -1e-12:
+                    hol_c += 1
+            if out_c == 1 and hol_c >= 1:
+                candidates.append(cl)
+        if candidates:
+            return candidates
+    return []
+
+
+def _partition_smooth_patches(bm, sharp_deg: float = 30.0) -> list[list]:
+    """Partition BMesh faces into smooth patches separated by sharp creases, seams, and material boundaries."""
+    bm.normal_update()
+    cos_sharp = math.cos(math.radians(float(sharp_deg)))
+    sharp_edges = set()
+    for e in bm.edges:
+        if not e.is_valid:
+            continue
+        if not e.is_manifold or len(e.link_faces) != 2 or not e.smooth or e.seam:
+            sharp_edges.add(e)
+            continue
+        f0, f1 = e.link_faces[0], e.link_faces[1]
+        if f0.material_index != f1.material_index:
+            sharp_edges.add(e)
+            continue
+        if f0.normal.length > 0.5 and f1.normal.length > 0.5 and f0.normal.dot(f1.normal) <= cos_sharp:
+            sharp_edges.add(e)
+
+    visited = set()
+    patches: list[list] = []
+    for seed in bm.faces:
+        if not seed.is_valid or seed in visited:
+            continue
+        q = deque([seed])
+        visited.add(seed)
+        cl = []
+        while q:
+            cur = q.popleft()
+            cl.append(cur)
+            for e in cur.edges:
+                if e in sharp_edges or len(e.link_faces) != 2:
+                    continue
+                nb = e.link_faces[0] if e.link_faces[1] == cur else e.link_faces[1]
+                if nb.is_valid and nb not in visited:
+                    visited.add(nb)
+                    q.append(nb)
+        patches.append(cl)
+    return patches
+
+
+def _pair_3d_smooth_tris_to_quads(bm, max_dihedral_deg: float = 35.0, faces=None) -> int:
+    """Pair adjacent smooth triangles into strictly convex 3D quads via augmenting-path matching.
+
+    Using maximum-cardinality augmenting paths (instead of greedy `join_triangles`) eliminates
+    isolated `T - Q - T` triangles along CAD fillet ribbons, cylinder walls, and curved side walls.
+    Dissolves a triangle-disjoint matching of smooth interior edges so every merged pair produces
+    an exact 4-gon (zero n-gons) while strictly respecting sharp creases, UV seams, and materials.
+    """
+    import bmesh  # noqa: PLC0415
+
+    bm.normal_update()
+    if faces is not None:
+        tris = [f for f in faces if f.is_valid and len(f.verts) == 3]
+    else:
+        tris = [f for f in bm.faces if f.is_valid and len(f.verts) == 3]
+    nt = len(tris)
+    if nt < 2:
+        return 0
+    f_to_i = {f: i for i, f in enumerate(tris)}
+    cos_dih = math.cos(math.radians(float(max_dihedral_deg)))
+
+    cands: list[tuple[float, int, int, object]] = []
+    pair_edge: dict[tuple[int, int], object] = {}
+    nbs: list[list[int]] = [[] for _ in range(nt)]
+
+    cand_edges = list({e for f in tris for e in f.edges if e.is_valid})
+    for e in cand_edges:
+        if not e.is_valid or not e.is_manifold or len(e.link_faces) != 2:
+            continue
+        if not e.smooth or e.seam:
+            continue
+        f0, f1 = e.link_faces[0], e.link_faces[1]
+        i0, i1 = f_to_i.get(f0), f_to_i.get(f1)
+        if i0 is None or i1 is None or i0 == i1:
+            continue
+        if f0.material_index != f1.material_index:
+            continue
+        if f0.normal.length < 0.5 or f1.normal.length < 0.5:
+            continue
+        if f0.normal.dot(f1.normal) < cos_dih:
+            continue
+        # Order quad vertices (u, w1, v, w0) around shared edge e=(u, v)
+        vs0 = list(f0.verts)
+        u, v = e.verts[0], e.verts[1]
+        u_idx = vs0.index(u)
+        if vs0[(u_idx + 1) % 3] != v:
+            u, v = v, u
+        w0 = next((x for x in vs0 if x != u and x != v), None)
+        w1 = next((x for x in f1.verts if x != u and x != v), None)
+        if w0 is None or w1 is None or w0 == w1:
+            continue
+        if bm.edges.get((w0, w1)) is not None:
+            continue
+        n_mid = (f0.normal + f1.normal).normalized()
+        n_np = np.array(tuple(n_mid), dtype=np.float64)
+        ref = np.array([1.0, 0.0, 0.0]) if abs(n_np[0]) < 0.9 else np.array([0.0, 1.0, 0.0])
+        ax_u = np.cross(n_np, ref)
+        ax_u /= max(float(np.linalg.norm(ax_u)), 1e-12)
+        ax_v = np.cross(n_np, ax_u)
+        q3 = np.array([tuple(x.co) for x in (u, w1, v, w0)], dtype=np.float64)
+        rel = q3 - q3.mean(axis=0)[None, :]
+        q2 = np.column_stack([rel @ ax_u, rel @ ax_v])
+        if topo_holes._signed_area_2d(q2) < 0.0:
+            q2 = q2[::-1]
+        if not topo_holes._is_good_quad_2d(q2, min_angle_deg=12.0, max_angle_deg=172.0):
+            continue
+        score = topo_holes._quad_quality_2d(q2) + 1.5 * float(f0.normal.dot(f1.normal))
+        pk = (i0, i1) if i0 < i1 else (i1, i0)
+        if pk not in pair_edge:
+            pair_edge[pk] = e
+            cands.append((score, i0, i1, e))
+            nbs[i0].append(i1)
+            nbs[i1].append(i0)
+
+    if not cands:
+        return 0
+    cands.sort(key=lambda x: -x[0])
+    match = [-1] * nt
+    for _sc, i0, i1, _e in cands:
+        if match[i0] == -1 and match[i1] == -1:
+            match[i0] = i1
+            match[i1] = i0
+
+    # BFS augmenting paths to convert T - Q - ... - Q - T chains into pure quads!
+    for _ in range(10):
+        improved = False
+        for start in range(nt):
+            if match[start] != -1:
+                continue
+            parent: dict[int, int] = {start: -1}
+            q_bfs = deque([start])
+            found_end = -1
+            while q_bfs and found_end == -1:
+                u_t = q_bfs.popleft()
+                for v_t in nbs[u_t]:
+                    if v_t in parent:
+                        continue
+                    if match[v_t] == -1:
+                        parent[v_t] = u_t
+                        found_end = v_t
+                        break
+                    w_t = match[v_t]
+                    if w_t not in parent:
+                        parent[v_t] = u_t
+                        parent[w_t] = v_t
+                        q_bfs.append(w_t)
+            if found_end != -1:
+                cur = found_end
+                while cur != -1:
+                    prev = parent[cur]
+                    next_cur = parent[prev]
+                    match[cur] = prev
+                    match[prev] = cur
+                    cur = next_cur
+                improved = True
+        if not improved:
+            break
+
+    dissolve_es = []
+    seen = [False] * nt
+    for ti in range(nt):
+        if seen[ti]:
+            continue
+        mate = match[ti]
+        if mate != -1 and not seen[mate]:
+            pk = (ti, mate) if ti < mate else (mate, ti)
+            e = pair_edge.get(pk)
+            if e is not None and e.is_valid:
+                dissolve_es.append(e)
+            seen[ti] = True
+            seen[mate] = True
+        else:
+            seen[ti] = True
+
+    if not dissolve_es:
+        return 0
+    bmesh.ops.dissolve_edges(bm, edges=dissolve_es, use_verts=False, use_face_split=False)
+    return len(dissolve_es)
+
+
+def retopo_cad_low_mesh(
+    low_obj,
+    high_obj=None,
+    sharp_deg: float = 30.0,
+    max_dev_mm: float = 0.15,
+    mm_per_unit: float = 280.0,
+) -> dict:
+    """Single-call human-quad CAD retopology for LOW game meshes (with guaranteed rollback safety gate).
+
+    Designed to run right after OpenCASCADE B-Rep tessellation in ``rbx_cad_bridge.py`` BEFORE
+    ``rbx_uvparts`` & ``rbx_bake``:
+      1. Snapshots the original mesh (``bm_backup``) for zero-risk bit-for-bit rollback.
+      2. Preserves material slots and custom float/int face layers (e.g. ``kit_edge_r``).
+      3. Runs ``topo_holes.retopo_planar_holes`` on straight-walled planar multi-hole plates,
+         ``retopo_crowned_cad_face`` on curved-outline planar multi-hole & gently-crowned multi-hole/open
+         patches (snapping interior/collar vertices back onto ``high_obj`` BVH when provided), and
+         structured quad cleanup on cylindrical/fillet/bevel strips (0 n-gons everywhere).
+      4. Verifies strict safety gates (non-manifold, zero n-gons, surface deviation <= ``max_dev_mm``,
+         quad-rate non-regression) and cleanly rolls back if any gate fails.
+    """
+    import bmesh  # noqa: PLC0415
+
+    bm_backup = bmesh.new()
+    bm_backup.from_mesh(low_obj.data)
+    bm_backup.verts.ensure_lookup_table()
+    bm_backup.edges.ensure_lookup_table()
+    bm_backup.faces.ensure_lookup_table()
+    bm_backup.normal_update()
+
+    before = _bm_topo_stats(bm_backup)
+    if before["faces"] == 0:
+        bm_backup.free()
+        return {
+            "applied": False,
+            "rolled_back": False,
+            "reason": "empty_mesh",
+            "quad_rate_before": 0.0,
+            "quad_rate_after": 0.0,
+            "ngons_before": 0,
+            "ngons_after": 0,
+            "tris_before": 0,
+            "tris_after": 0,
+            "non_manifold_before": 0,
+            "non_manifold_after": 0,
+            "p95_dev_mm": 0.0,
+            "max_dev_mm": 0.0,
+            "crowned_patches_retopod": 0,
+            "planar_hole_patches_retopod": 0,
+        }
+
+    # Reference BVH in `low_obj` local space (exact HIGH if provided, else original LOW)
+    ref_bvh = _bvh_from_object_in_local(high_obj, low_obj) if high_obj is not None else None
+    orig_bvh = _bvh_from_bmesh(bm_backup)
+    if ref_bvh is None:
+        ref_bvh = orig_bvh
+
+    _p95_before, max_dev_before = _measure_bm_deviation_mm(bm_backup, ref_bvh, mm_per_unit=mm_per_unit)
+
+    # Check if straight-walled rectangular planar multi-hole regions exist for `topo_holes.retopo_planar_holes`
+    planar_hole_patches_retopod = 0
+    crowned_patches_retopod = 0
+    bm = bm_backup.copy()
+    bm.normal_update()
+
+    # Optional Pass 0: straight-walled planar multi-hole regions (<= 12 outer verts, e.g. machined plates/PCBs)
+    try:
+        pts_p0 = np.array([tuple(v.co) for v in bm.verts], dtype=np.float64)
+        polys_p0 = [tuple(v.index for v in f.verts) for f in bm.faces]
+        mats_p0 = [f.material_index for f in bm.faces]
+        regs_p0 = topo_holes.detect_planar_holes(pts_p0, polys_p0, material_indices=mats_p0, flat_deg=1.0)
+        has_simple_rect_holes = any(len(r.get("outer_loop", ())) <= 12 for r in regs_p0)
+        if has_simple_rect_holes:
+            # Test `topo_holes.retopo_planar_holes` on `low_obj`; keep only if strictly manifold & 0 n-gons
+            bm.to_mesh(low_obj.data)
+            low_obj.data.update()
+            th_res = topo_holes.retopo_planar_holes(
+                low_obj,
+                unit_scale=float(mm_per_unit),
+                ring_width_ratio=0.35,
+                flat_deg=1.0,
+                sharp_deg=sharp_deg,
+                dissolve_collinear_sides=True,
+                clean_flat_caps=False,
+                use_square_collar=True,
+                preserve_uvs=bool(low_obj.data.uv_layers),
+                sync_seams=False,
+                weighted_normal=False,
+                skip_before_audit=True,
+            )
+            bm_th = bmesh.new()
+            bm_th.from_mesh(low_obj.data)
+            bm_th.normal_update()
+            st_th = _bm_topo_stats(bm_th)
+            if (
+                int(th_res.get("regions_processed", 0)) > 0
+                and st_th["non_manifold"] <= before["non_manifold"]
+                and st_th["ngons"] == 0
+            ):
+                bm.free()
+                bm = bm_th
+                planar_hole_patches_retopod += int(th_res.get("regions_processed", 0))
+            else:
+                bm_th.free()
+                bm_backup.to_mesh(low_obj.data)
+                low_obj.data.update()
+    except Exception:  # noqa: BLE001
+        pass
+
+    # Mark sharp B-Rep creases on `bm` (preserving existing sharp/seam edges)
+    cos_sharp = math.cos(math.radians(float(sharp_deg)))
+    for e in bm.edges:
+        if not e.is_valid:
+            continue
+        if not e.is_manifold or len(e.link_faces) != 2:
+            e.smooth = False
+        else:
+            f0, f1 = e.link_faces[0], e.link_faces[1]
+            if f0.material_index != f1.material_index or (
+                f0.normal.length > 0.5 and f1.normal.length > 0.5 and f0.normal.dot(f1.normal) <= cos_sharp
+            ):
+                e.smooth = False
+
+    patches = _partition_smooth_patches(bm, sharp_deg=sharp_deg)
+    modified_faces = set()
+
+    for patch in patches:
+        live = [f for f in patch if f.is_valid]
+        if not live:
+            continue
+
+        p_ngons = sum(1 for f in live if len(f.verts) > 4)
+        p_quads = sum(1 for f in live if len(f.verts) == 4)
+        p_qrate = p_quads / float(len(live))
+
+        frame = _cluster_pca_tangent_frame(live)
+        is_planar = False
+        max_tilt_deg = 180.0
+        n_holes = 0
+        outer_len = 0
+        if frame is not None:
+            _o, _u, _v, n_avg, min_dot = frame
+            max_tilt_deg = math.degrees(math.acos(max(-1.0, min(1.0, min_dot))))
+            is_planar = max_tilt_deg <= 1.5
+            if max_tilt_deg <= 65.0:
+                lps = _extract_bmface_cluster_loops(live)
+                if lps is not None and len(lps) >= 1:
+                    # Count outer vs hole loops
+                    out_c = 0
+                    hol_c = 0
+                    for lp in lps:
+                        lp3 = np.array([tuple(v.co) for v in lp], dtype=np.float64)
+                        rel_lp = lp3 - _o[None, :]
+                        lp2 = np.column_stack([rel_lp @ _u, rel_lp @ _v])
+                        a_lp = topo_holes._signed_area_2d(lp2)
+                        if a_lp > 1e-12:
+                            out_c += 1
+                            outer_len = len(lp)
+                        elif a_lp < -1e-12:
+                            hol_c += 1
+                    if out_c == 1:
+                        n_holes = hol_c
+
+        # Case 1: Planar or gently-crowned multi-hole face -> `retopo_crowned_cad_face`!
+        if n_holes >= 1 and max_tilt_deg <= 65.0 and (p_ngons > 0 or p_qrate < 0.85):
+            res_c = retopo_crowned_cad_face(bm, live, ref_bvh, collar_width_ratio=0.35)
+            if res_c.get("applied"):
+                modified_faces.update(f for f in res_c.get("created_faces", ()) if f.is_valid)
+                if is_planar:
+                    planar_hole_patches_retopod += 1
+                else:
+                    crowned_patches_retopod += 1
+                continue
+
+        # Case 1b: G1-smooth shell with tilt > 65 deg (crowned multi-hole dome tangent to perimeter fillet):
+        # Isolate the crowned dome sub-patch(es) cleanly and retopo them while keeping fillet ribbons intact!
+        if max_tilt_deg > 65.0 and len(live) >= 30:
+            sub_patches = _extract_crowned_subpatches(live)
+            if sub_patches:
+                sub_face_set = {f for sp in sub_patches for f in sp}
+                for sp in sub_patches:
+                    sp_live = [f for f in sp if f.is_valid]
+                    if not sp_live:
+                        continue
+                    res_c = retopo_crowned_cad_face(bm, sp_live, ref_bvh, collar_width_ratio=0.35)
+                    if res_c.get("applied"):
+                        modified_faces.update(f for f in res_c.get("created_faces", ()) if f.is_valid)
+                        crowned_patches_retopod += 1
+                # Quadrangulate the remaining G1 fillet/side-wall faces using augmenting-path matching first!
+                rem_shell = [f for f in live if f.is_valid and f not in sub_face_set]
+                if rem_shell:
+                    _pair_3d_smooth_tris_to_quads(bm, max_dihedral_deg=min(42.0, max(30.0, float(sharp_deg))), faces=rem_shell)
+                    _quadrangulate_patch(bm, [f for f in rem_shell if f.is_valid], max_face_deg=min(35.0, sharp_deg), max_shape_deg=85.0)
+                continue
+
+        # Case 2: Planar n-gon / dense triangulated cap (0 holes, curved/circular outline >= 8 verts)
+        if is_planar and n_holes == 0 and outer_len >= 8 and (p_ngons > 0 or (len(live) >= 6 and p_quads / max(len(live), 1) < 0.70)):
+            # Try lean 100%-quad Coons grid first for convex even-vert circular caps (e.g. counterbore floors)
+            res_coons = _coons_fill_convex_planar_cap(bm, live)
+            if res_coons.get("applied"):
+                modified_faces.update(f for f in res_coons.get("created_faces", ()) if f.is_valid)
+                continue
+            res_c = retopo_crowned_cad_face(bm, live, ref_bvh, collar_width_ratio=0.35)
+            if res_c.get("applied"):
+                modified_faces.update(f for f in res_c.get("created_faces", ()) if f.is_valid)
+                continue
+
+        # Case 3: Structured quad cleanup on cylinders, fillets, bevels, ruled blade lofts, etc.
+        if p_ngons > 0:
+            ngon_fs = [f for f in live if f.is_valid and len(f.verts) > 4]
+            if ngon_fs:
+                t_res = bmesh.ops.triangulate(bm, faces=ngon_fs, quad_method="BEAUTY", ngon_method="BEAUTY")
+                live = [f for f in live if f.is_valid] + [f for f in t_res.get("faces", []) if f.is_valid]
+
+        _pair_3d_smooth_tris_to_quads(bm, max_dihedral_deg=min(42.0, max(30.0, float(sharp_deg))), faces=live)
+        _quadrangulate_patch(bm, [f for f in live if f.is_valid], max_face_deg=min(35.0, sharp_deg), max_shape_deg=85.0)
+
+        # Case 4: Broad curved/crowned open patch that remained poorly triangulated (spider-web) after join_triangles
+        live_after = [f for f in live if f.is_valid]
+        if (
+            not is_planar
+            and n_holes == 0
+            and max_tilt_deg <= 55.0
+            and len(live_after) >= 10
+            and outer_len >= 8
+        ):
+            q_after = sum(1 for f in live_after if len(f.verts) == 4) / float(len(live_after))
+            if q_after < 0.72 and frame is not None:
+                _o, _u, _v, _n, _md = frame
+                cl_pts = np.array([tuple(v.co) for f in live_after for v in f.verts], dtype=np.float64)
+                rel_p = cl_pts - _o[None, :]
+                u_s = float((rel_p @ _u).max() - (rel_p @ _u).min())
+                v_s = float((rel_p @ _v).max() - (rel_p @ _v).min())
+                # Skip thin fillet ribbons (aspect < 0.12)
+                if u_s > 1e-9 and (min(u_s, v_s) / max(u_s, v_s)) >= 0.12:
+                    res_c = retopo_crowned_cad_face(bm, live_after, ref_bvh, collar_width_ratio=0.35)
+                    if res_c.get("applied"):
+                        modified_faces.update(f for f in res_c.get("created_faces", ()) if f.is_valid)
+                        crowned_patches_retopod += 1
+
+    # Global zero-ngon & final triangle-to-quad pass respecting sharp creases & materials
+    bm.normal_update()
+    rem_ngons = [f for f in bm.faces if f.is_valid and len(f.verts) > 4]
+    if rem_ngons:
+        bmesh.ops.triangulate(bm, faces=rem_ngons, quad_method="BEAUTY", ngon_method="BEAUTY")
+        bm.normal_update()
+
+    # Re-apply sharp crease flags before final join_triangles
+    for e in bm.edges:
+        if not e.is_valid:
+            continue
+        if not e.is_manifold or len(e.link_faces) != 2:
+            e.smooth = False
+        else:
+            f0, f1 = e.link_faces[0], e.link_faces[1]
+            if f0.material_index != f1.material_index or (
+                f0.normal.length > 0.5 and f1.normal.length > 0.5 and f0.normal.dot(f1.normal) <= cos_sharp
+            ):
+                e.smooth = False
+
+    rem_tris = [f for f in bm.faces if f.is_valid and len(f.verts) == 3]
+    if len(rem_tris) >= 2:
+        # Pass 1: high-quality near-planar / gentle-curve quad pairing
+        bmesh.ops.join_triangles(
+            bm,
+            faces=rem_tris,
+            cmp_seam=True,
+            cmp_sharp=True,
+            cmp_uvs=bool(bm.loops.layers.uv),
+            cmp_vcols=False,
+            cmp_materials=True,
+            angle_face_threshold=math.radians(min(30.0, sharp_deg)),
+            angle_shape_threshold=math.radians(82.0),
+        )
+        # Pass 2: pair remaining curved fillet/cylinder/flute triangles within smooth patches
+        # (`cmp_sharp=True` guarantees sharp B-Rep creases are NEVER crossed!)
+        rem_tris2 = [f for f in bm.faces if f.is_valid and len(f.verts) == 3]
+        if len(rem_tris2) >= 2:
+            bmesh.ops.join_triangles(
+                bm,
+                faces=rem_tris2,
+                cmp_seam=True,
+                cmp_sharp=True,
+                cmp_uvs=bool(bm.loops.layers.uv),
+                cmp_vcols=False,
+                cmp_materials=True,
+                angle_face_threshold=math.radians(48.0),
+                angle_shape_threshold=math.radians(135.0),
+            )
+    # Pass 3: Augmenting-path 3D smooth triangle-to-quad pairing (cleans remaining adjacent smooth tri pairs)
+    _pair_3d_smooth_tris_to_quads(bm, max_dihedral_deg=min(42.0, max(30.0, float(sharp_deg))))
+
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces[:])
+    bm.normal_update()
+
+    # Recompute clean sharp edges & smooth faces
+    for f in bm.faces:
+        if f.is_valid:
+            f.smooth = True
+    for e in bm.edges:
+        if not e.is_valid:
+            continue
+        if not e.is_manifold or len(e.link_faces) != 2:
+            e.smooth = False
+        else:
+            f0, f1 = e.link_faces[0], e.link_faces[1]
+            e.smooth = (
+                f0.material_index == f1.material_index
+                and f0.normal.length > 0.5
+                and f1.normal.length > 0.5
+                and f0.normal.dot(f1.normal) > cos_sharp
+            )
+
+    after = _bm_topo_stats(bm)
+
+    # Measure surface deviation against `ref_bvh` (both whole mesh and modified retopo faces)
+    p95_whole, max_whole = _measure_bm_deviation_mm(bm, ref_bvh, mm_per_unit=mm_per_unit)
+    live_mod = [f for f in modified_faces if f.is_valid]
+    if live_mod:
+        p95_mod, max_mod = _measure_bm_deviation_mm(bm, ref_bvh, mm_per_unit=mm_per_unit, face_subset=live_mod)
+    else:
+        p95_mod, max_mod = p95_whole, max_whole
+
+    # Strict safety gate verification
+    fail_reason = None
+    if after["non_manifold"] > before["non_manifold"]:
+        fail_reason = f"non_manifold_regressed ({before['non_manifold']} -> {after['non_manifold']})"
+    elif after["ngons"] > 0:
+        fail_reason = f"ngons_remaining ({after['ngons']})"
+    elif after["quad_rate"] + 1e-6 < before["quad_rate"]:
+        fail_reason = f"quad_rate_regressed ({before['quad_rate']:.4f} -> {after['quad_rate']:.4f})"
+    else:
+        # Deviation gate: if original mesh was within max_dev_mm of high_obj, enforce whole-mesh <= max_dev_mm;
+        # if original low_obj intentionally differed on unmodified fillets, enforce modified patches <= max_dev_mm
+        # AND whole mesh did not worsen past max_dev_before + max_dev_mm.
+        if max_dev_before <= float(max_dev_mm):
+            if max_whole > float(max_dev_mm):
+                fail_reason = f"max_dev_mm_exceeded ({max_whole:.5f} > {float(max_dev_mm):.5f})"
+        else:
+            if max_mod > float(max_dev_mm):
+                fail_reason = f"modified_patch_dev_mm_exceeded ({max_mod:.5f} > {float(max_dev_mm):.5f})"
+            elif max_whole > max_dev_before + float(max_dev_mm):
+                fail_reason = f"whole_mesh_dev_mm_regressed ({max_whole:.5f} > {max_dev_before + float(max_dev_mm):.5f})"
+
+    if fail_reason is not None:
+        # Guaranteed clean bit-for-bit rollback to `bm_backup`
+        bm_backup.to_mesh(low_obj.data)
+        low_obj.data.update()
+        bm.free()
+        bm_backup.free()
+        return {
+            "applied": False,
+            "rolled_back": True,
+            "reason": fail_reason,
+            "quad_rate_before": round(before["quad_rate"], 4),
+            "quad_rate_after": round(before["quad_rate"], 4),
+            "candidate_quad_rate": round(after["quad_rate"], 4),
+            "ngons_before": before["ngons"],
+            "ngons_after": before["ngons"],
+            "tris_before": before["tris"],
+            "tris_after": before["tris"],
+            "non_manifold_before": before["non_manifold"],
+            "non_manifold_after": before["non_manifold"],
+            "p95_dev_mm": round(p95_mod if live_mod else p95_whole, 5),
+            "max_dev_mm": round(max_mod if live_mod else max_whole, 5),
+            "whole_p95_dev_mm": round(p95_whole, 5),
+            "whole_max_dev_mm": round(max_whole, 5),
+            "crowned_patches_retopod": crowned_patches_retopod,
+            "planar_hole_patches_retopod": planar_hole_patches_retopod,
+        }
+
+    # Commit clean human-quad mesh to `low_obj`
+    bm.to_mesh(low_obj.data)
+    if len(low_obj.data.polygons):
+        low_obj.data.polygons.foreach_set("use_smooth", [True] * len(low_obj.data.polygons))
+    low_obj.data.update()
+    bm.free()
+    bm_backup.free()
+
+    return {
+        "applied": True,
+        "rolled_back": False,
+        "quad_rate_before": round(before["quad_rate"], 4),
+        "quad_rate_after": round(after["quad_rate"], 4),
+        "ngons_before": before["ngons"],
+        "ngons_after": after["ngons"],
+        "tris_before": before["tris"],
+        "tris_after": after["tris"],
+        "non_manifold_before": before["non_manifold"],
+        "non_manifold_after": after["non_manifold"],
+        "p95_dev_mm": round(p95_mod if (live_mod and max_dev_before > float(max_dev_mm)) else p95_whole, 5),
+        "max_dev_mm": round(max_mod if (live_mod and max_dev_before > float(max_dev_mm)) else max_whole, 5),
+        "whole_p95_dev_mm": round(p95_whole, 5),
+        "whole_max_dev_mm": round(max_whole, 5),
+        "crowned_patches_retopod": crowned_patches_retopod,
+        "planar_hole_patches_retopod": planar_hole_patches_retopod,
+    }

@@ -82,7 +82,7 @@ class CadBridgeMixin:
         return None
 
     def cad(self, name, code, mat, pos=(0, 0, 0), rot=(0, 0, 0), group="main", params=None, tol=0.05, angle=12.0,
-            round_mm=None, edge_roles=None, fillet_mm=None, low=None):
+            round_mm=None, edge_roles=None, fillet_mm=None, low=None, clean_topo=None):
         """A HARD-SURFACE PART IN CODE CAD — build123d on OpenCASCADE (lune run kit tools setup cad): an exact solid, so
         fillets, chamfers, holes, shells, sweeps and lofts come out clean (no boolean slivers, no guessed bevels) at
         the size the code says. `code`: a .py file (as given, under the repo, or assets/models/cad/<code>) or the code
@@ -247,9 +247,13 @@ class CadBridgeMixin:
                     for lp_, i_ in zip(f_.loops, (a_, b_, c_)):
                         lp_[nl_] = brep_n[i_].tolist()
         # each B-rep face came with its own vertices: weld the shared edges (OpenCASCADE gives both sides the same
-        # points), then a flat face becomes one polygon — the curved ones keep their facets
+        # points), then a flat face becomes one polygon — the curved ones keep their facets (skipped on clean_topo LOW
+        # pass so cad_retopo.retopo_cad_low_mesh receives raw B-Rep triangles instead of giant multi-hole n-gons)
+        use_clean_topo = bool(getattr(self, "clean_cad_topo", False) if clean_topo is None else clean_topo)
+        is_low_clean_pass = bool(self.low_budget and not getattr(self, "_in_high", False) and use_clean_topo)
         bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=1e-4 / mm)
-        bmesh.ops.dissolve_limit(bm, angle_limit=math.radians(0.1), verts=bm.verts[:], edges=bm.edges[:])
+        if not is_low_clean_pass:
+            bmesh.ops.dissolve_limit(bm, angle_limit=math.radians(0.1), verts=bm.verts[:], edges=bm.edges[:])
         bm = _drop_micro_faces(bm)  # (a tessellated fillet can leave a sliver under the validator's zero-area line)
         # ... and a collapse there can leave a FIN (a sliver face standing on an edge two faces already close): the
         # Glock frame, 4 open edges from a closed CAD mesh — the boolean tear repair takes it off (kept only if better)
@@ -383,6 +387,22 @@ class CadBridgeMixin:
                       else "none"),
             **({"low_rounded": said.get("low_rounded")} if said.get("low_rounded") else {})})
         obj_ = self._emit(name, bm, mat, group, pos, rot)
+        if is_low_clean_pass:
+            import cad_retopo  # noqa: PLC0415
+
+            high_ref = next((o for o, _g in reversed(self._high_parts) if o.name == f"{name}~high"), None)
+            if high_ref is None:
+                high_ref = next((o for o, _g in reversed(self._high_parts) if o.name.split("~")[0] == name), None)
+            clean_stats = cad_retopo.retopo_cad_low_mesh(obj_, high_obj=high_ref, mm_per_unit=mm)
+            for twin in self._copies.get(name, []):
+                suffix = twin.name.split("~", 1)[1] if "~" in twin.name else ""
+                tw_high = next(
+                    (o for o, _g in reversed(self._high_parts) if suffix and o.name == f"{name}~high~{suffix}"),
+                    high_ref,
+                )
+                cad_retopo.retopo_cad_low_mesh(twin, high_obj=tw_high, mm_per_unit=mm)
+            if self.design.get("cad"):
+                self.design["cad"][-1]["clean_topo"] = clean_stats
         if self.low_budget and not getattr(self, "_in_high", False) and (low_rounds or said.get("low_rounded")):
             # a LOW whose rounds are geometry (mesh rounds, or rounded() corners): the only kind a flat normal map may
             # be baked for (_flat_parts) - a faceted or sharp low keeps the high's corrections in its map
