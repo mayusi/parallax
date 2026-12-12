@@ -1,0 +1,1409 @@
+{
+ "version": 3,
+ "tier": "simple",
+ "mode": "burst",
+ "meta": {
+  "visual_read": "Interlocking hexagonal volcanic basalt columns heave upward from dark obsidian rock as deep incandescent magma crevices pulse through the fractures, releasing slow buoyant heat embers and wispy volcanic ash before cooling back to stone.",
+  "uniqueness_brief": {
+   "metaphor": "Sculpted Hexagonal Volcanic Basalt Columns & Cooling Magma Crevices",
+   "spatial_origin": "ground_up",
+   "rhythm_mode": "multi_pulse",
+   "value_strategy": "matte_physical",
+   "banned_cliches": [
+    "no_radial_explosion",
+    "no_magic_ring",
+    "no_neon"
+   ]
+  }
+ },
+ "vfx_category": "environmental",
+ "scale_tier": "medium",
+ "art_style": "realistic_pbr",
+ "gameplay_role": "tactical_breach",
+ "duration": 2.55,
+ "hits": [
+  0.88,
+  1.68
+ ],
+ "about": "Molten Obsidian Caldera (Masterpiece Collection Wave \u2014 Masterpiece #5, 18 focused layers, 0% Neon, ZERO R6 rig, ZERO radial explosions / magic rings / ground decals): Three staggered interlocking basalt_hex_pillars formations textured with matte porous basalt_volcanic_crust rising from a glossy volcanic obsidian plinth, illuminated from within by 3 layered 4x4 OneShot magma_crust_veins_fb glowing fracture webs, crevice underlights, slow buoyant heat embers, and wispy charcoal volcanic ash.",
+ "palette": {
+  "obsidian_charcoal": [
+   18,
+   20,
+   24
+  ],
+  "volcanic_ash": [
+   54,
+   52,
+   58
+  ],
+  "basalt_crust_tint": [
+   182,
+   176,
+   172
+  ],
+  "magma_cooled": [
+   92,
+   20,
+   14
+  ],
+  "magma_cherry": [
+   228,
+   52,
+   22
+  ],
+  "magma_amber": [
+   248,
+   138,
+   28
+  ],
+  "magma_gold": [
+   255,
+   192,
+   68
+  ]
+ },
+ "points": {
+  "caldera_center": [
+   0.0,
+   0.0,
+   0.0
+  ],
+  "flank_west": [
+   -2.55,
+   0.0,
+   1.05
+  ],
+  "flank_east": [
+   2.45,
+   0.0,
+   -0.95
+  ],
+  "crevice_light_core": [
+   0.0,
+   2.4,
+   0.2
+  ],
+  "rim_light_front": [
+   4.6,
+   6.2,
+   2.8
+  ],
+  "ember_source": [
+   0.0,
+   4.4,
+   0.0
+  ],
+  "ash_source": [
+   0.0,
+   3.8,
+   0.0
+  ]
+ },
+ "beats": {
+  "basalt_column_rise": 0.36,
+  "magma_crevice_pulse": 0.92,
+  "molten_heart_surge": 1.62,
+  "obsidian_cooling": 2.08
+ },
+ "booth": {
+  "scene": "bare",
+  "stage": "studio",
+  "sky": "studio_dark",
+  "ground": "Basalt",
+  "hideMarkers": true,
+  "views": [
+   "hero",
+   "side",
+   "front",
+   "top"
+  ],
+  "motion": {
+   "actor": false,
+   "weapon": false
+  },
+  "viewDefs": {
+   "hero": {
+    "pos": [
+     8.4,
+     5.8,
+     10.4
+    ],
+    "look": [
+     0.0,
+     2.6,
+     0.0
+    ],
+    "fov": 45
+   },
+   "side": {
+    "pos": [
+     12.2,
+     4.4,
+     0.0
+    ],
+    "look": [
+     0.0,
+     2.5,
+     0.0
+    ],
+    "fov": 46
+   },
+   "front": {
+    "pos": [
+     0.0,
+     4.8,
+     12.2
+    ],
+    "look": [
+     0.0,
+     2.5,
+     0.0
+    ],
+    "fov": 46
+   },
+   "top": {
+    "pos": [
+     0.0,
+     15.6,
+     2.8
+    ],
+    "look": [
+     0.0,
+     1.8,
+     0.0
+    ],
+    "fov": 50
+   }
+  }
+ },
+ "layers": [
+  {
+   "name": "sfx_basalt_tectonic_heave",
+   "kind": "sound",
+   "beat": "basalt_column_rise",
+   "at": 0.08,
+   "sound": "volcanic_stone_heave",
+   "volume": 1.05,
+   "pitch": [
+    0.76,
+    0.86
+   ],
+   "point": "caldera_center"
+  },
+  {
+   "name": "sfx_magma_crevice_surge",
+   "kind": "sound",
+   "beat": "magma_crevice_pulse",
+   "at": 0.72,
+   "sound": "molten_fissure_rumble",
+   "volume": 1.1,
+   "pitch": [
+    0.84,
+    0.94
+   ],
+   "point": "caldera_center"
+  },
+  {
+   "name": "sfx_obsidian_crust_cool",
+   "kind": "sound",
+   "beat": "obsidian_cooling",
+   "at": 1.72,
+   "sound": "obsidian_cool_crackle",
+   "volume": 0.9,
+   "pitch": [
+    0.96,
+    1.08
+   ],
+   "point": "caldera_center"
+  },
+  {
+   "name": "b1_caldera_heat_atmosphere",
+   "kind": "world",
+   "beat": "basalt_column_rise",
+   "at": 0.08,
+   "life": 2.24,
+   "exposure": [
+    [
+     0.0,
+     0.0
+    ],
+    [
+     0.24,
+     -0.05
+    ],
+    [
+     0.78,
+     -0.04
+    ],
+    [
+     1.0,
+     0.0
+    ]
+   ],
+   "sun": [
+    [
+     0.0,
+     1.0
+    ],
+    [
+     0.24,
+     0.76
+    ],
+    [
+     0.78,
+     0.8
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ]
+  },
+  {
+   "name": "b2_tectonic_breath_fov",
+   "kind": "fov",
+   "beat": "magma_crevice_pulse",
+   "at": 0.14,
+   "life": 2.18,
+   "delta": [
+    [
+     0.0,
+     0.0
+    ],
+    [
+     0.28,
+     -1.6
+    ],
+    [
+     0.52,
+     -0.9
+    ],
+    [
+     0.74,
+     -1.8
+    ],
+    [
+     1.0,
+     0.0
+    ]
+   ]
+  },
+  {
+   "name": "b1_obsidian_caldera_plinth",
+   "kind": "mesh",
+   "beat": "basalt_column_rise",
+   "at": 0.08,
+   "life": 2.4,
+   "point": "caldera_center",
+   "rotate": [
+    0.0,
+    44.0,
+    0.0
+   ],
+   "shell": "basalt_hex_pillars",
+   "shape": "spikes",
+   "smooth": false,
+   "material": "SmoothPlastic",
+   "texture": "basalt_volcanic_crust",
+   "surface": 1,
+   "glow": 0.0,
+   "roughness": 0.88,
+   "reflectance": 0.12,
+   "color": "obsidian_charcoal",
+   "scale": [
+    [
+     0.0,
+     [
+      2.1,
+      0.04,
+      2.1
+     ]
+    ],
+    [
+     0.14,
+     [
+      2.95,
+      0.36,
+      2.95
+     ]
+    ],
+    [
+     0.86,
+     [
+      2.95,
+      0.36,
+      2.95
+     ]
+    ],
+    [
+     1.0,
+     [
+      1.8,
+      0.04,
+      1.8
+     ]
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.85
+    ],
+    [
+     0.1,
+     0.0
+    ],
+    [
+     0.88,
+     0.0
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ]
+  },
+  {
+   "name": "b1_basalt_hero_columns_core",
+   "kind": "mesh",
+   "beat": "basalt_column_rise",
+   "at": 0.08,
+   "life": 2.38,
+   "point": "caldera_center",
+   "rotate": [
+    0.0,
+    14.0,
+    0.0
+   ],
+   "shell": "basalt_hex_pillars",
+   "shape": "spikes",
+   "smooth": false,
+   "material": "SmoothPlastic",
+   "texture": "basalt_volcanic_crust",
+   "surface": 1,
+   "glow": 0.0,
+   "roughness": 0.84,
+   "reflectance": 0.16,
+   "color": "basalt_crust_tint",
+   "scale": [
+    [
+     0.0,
+     [
+      2.1,
+      0.08,
+      2.1
+     ]
+    ],
+    [
+     0.16,
+     [
+      2.32,
+      2.08,
+      2.32
+     ]
+    ],
+    [
+     0.44,
+     [
+      2.4,
+      2.34,
+      2.4
+     ]
+    ],
+    [
+     0.76,
+     [
+      2.36,
+      2.22,
+      2.36
+     ]
+    ],
+    [
+     0.88,
+     [
+      2.26,
+      1.65,
+      2.26
+     ]
+    ],
+    [
+     1.0,
+     [
+      1.95,
+      0.06,
+      1.95
+     ]
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.72
+    ],
+    [
+     0.1,
+     0.0
+    ],
+    [
+     0.88,
+     0.0
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ]
+  },
+  {
+   "name": "b1_basalt_outer_flank_west",
+   "kind": "mesh",
+   "beat": "basalt_column_rise",
+   "at": 0.14,
+   "life": 2.28,
+   "point": "flank_west",
+   "rotate": [
+    4.0,
+    62.0,
+    -5.0
+   ],
+   "shell": "basalt_hex_pillars",
+   "shape": "spikes",
+   "smooth": false,
+   "material": "SmoothPlastic",
+   "texture": "basalt_volcanic_crust",
+   "surface": 1,
+   "glow": 0.0,
+   "roughness": 0.88,
+   "reflectance": 0.12,
+   "color": "basalt_crust_tint",
+   "scale": [
+    [
+     0.0,
+     [
+      1.3,
+      0.08,
+      1.3
+     ]
+    ],
+    [
+     0.18,
+     [
+      1.56,
+      1.24,
+      1.56
+     ]
+    ],
+    [
+     0.74,
+     [
+      1.6,
+      1.34,
+      1.6
+     ]
+    ],
+    [
+     0.9,
+     [
+      1.46,
+      0.8,
+      1.46
+     ]
+    ],
+    [
+     1.0,
+     [
+      1.2,
+      0.06,
+      1.2
+     ]
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.76
+    ],
+    [
+     0.12,
+     0.0
+    ],
+    [
+     0.88,
+     0.0
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ]
+  },
+  {
+   "name": "b1_basalt_outer_flank_east",
+   "kind": "mesh",
+   "beat": "basalt_column_rise",
+   "at": 0.18,
+   "life": 2.24,
+   "point": "flank_east",
+   "rotate": [
+    -5.0,
+    -76.0,
+    4.0
+   ],
+   "shell": "basalt_hex_pillars",
+   "shape": "spikes",
+   "smooth": false,
+   "material": "SmoothPlastic",
+   "texture": "basalt_volcanic_crust",
+   "surface": 1,
+   "glow": 0.0,
+   "roughness": 0.88,
+   "reflectance": 0.12,
+   "color": "basalt_crust_tint",
+   "scale": [
+    [
+     0.0,
+     [
+      1.25,
+      0.08,
+      1.25
+     ]
+    ],
+    [
+     0.18,
+     [
+      1.48,
+      1.38,
+      1.48
+     ]
+    ],
+    [
+     0.74,
+     [
+      1.52,
+      1.46,
+      1.52
+     ]
+    ],
+    [
+     0.9,
+     [
+      1.38,
+      0.84,
+      1.38
+     ]
+    ],
+    [
+     1.0,
+     [
+      1.15,
+      0.06,
+      1.15
+     ]
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.76
+    ],
+    [
+     0.12,
+     0.0
+    ],
+    [
+     0.88,
+     0.0
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ]
+  },
+  {
+   "name": "b2_basalt_inner_crevice_heat",
+   "kind": "mesh",
+   "beat": "magma_crevice_pulse",
+   "at": 0.22,
+   "life": 2.06,
+   "point": "caldera_center",
+   "rotate": [
+    0.0,
+    14.0,
+    0.0
+   ],
+   "shell": "basalt_hex_pillars",
+   "shape": "spikes",
+   "smooth": false,
+   "material": "ForceField",
+   "texture": "basalt_volcanic_crust",
+   "surface": 1,
+   "fresnelFade": 0.42,
+   "color": [
+    [
+     0.0,
+     "magma_cooled"
+    ],
+    [
+     0.24,
+     "magma_cherry"
+    ],
+    [
+     0.44,
+     "magma_amber"
+    ],
+    [
+     0.6,
+     "magma_cherry"
+    ],
+    [
+     0.76,
+     "magma_amber"
+    ],
+    [
+     1.0,
+     "magma_cooled"
+    ]
+   ],
+   "scale": [
+    [
+     0.0,
+     [
+      2.3,
+      1.85,
+      2.3
+     ]
+    ],
+    [
+     0.22,
+     [
+      2.4,
+      2.26,
+      2.4
+     ]
+    ],
+    [
+     0.44,
+     [
+      2.45,
+      2.38,
+      2.45
+     ]
+    ],
+    [
+     0.76,
+     [
+      2.42,
+      2.26,
+      2.42
+     ]
+    ],
+    [
+     1.0,
+     [
+      2.1,
+      0.65,
+      2.1
+     ]
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.94
+    ],
+    [
+     0.22,
+     0.64
+    ],
+    [
+     0.44,
+     0.48
+    ],
+    [
+     0.6,
+     0.66
+    ],
+    [
+     0.76,
+     0.5
+    ],
+    [
+     0.9,
+     0.8
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ]
+  },
+  {
+   "name": "b2_magma_crevice_veins_pulse1",
+   "kind": "mesh",
+   "beat": "magma_crevice_pulse",
+   "at": 0.44,
+   "life": 0.86,
+   "point": "caldera_center",
+   "rotate": [
+    0.0,
+    14.0,
+    0.0
+   ],
+   "shell": "basalt_hex_pillars",
+   "shape": "spikes",
+   "smooth": false,
+   "material": "ForceField",
+   "texture": "magma_crust_veins_fb",
+   "surface": 1,
+   "flipbook": {
+    "layout": "4x4",
+    "mode": "OneShot",
+    "fps": 14
+   },
+   "fresnelFade": 0.18,
+   "color": [
+    [
+     0.0,
+     "magma_amber"
+    ],
+    [
+     0.35,
+     "magma_gold"
+    ],
+    [
+     0.65,
+     "magma_gold"
+    ],
+    [
+     0.88,
+     "magma_amber"
+    ],
+    [
+     1.0,
+     "magma_cherry"
+    ]
+   ],
+   "scale": [
+    [
+     0.0,
+     [
+      2.34,
+      2.08,
+      2.34
+     ]
+    ],
+    [
+     0.24,
+     [
+      2.42,
+      2.32,
+      2.42
+     ]
+    ],
+    [
+     0.74,
+     [
+      2.46,
+      2.38,
+      2.46
+     ]
+    ],
+    [
+     1.0,
+     [
+      2.42,
+      2.32,
+      2.42
+     ]
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.76
+    ],
+    [
+     0.18,
+     0.04
+    ],
+    [
+     0.74,
+     0.06
+    ],
+    [
+     0.88,
+     0.22
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ]
+  },
+  {
+   "name": "b2_magma_bedrock_veins",
+   "kind": "mesh",
+   "beat": "magma_crevice_pulse",
+   "at": 0.34,
+   "life": 1.82,
+   "point": "caldera_center",
+   "rotate": [
+    0.0,
+    44.0,
+    0.0
+   ],
+   "shell": "basalt_hex_pillars",
+   "shape": "spikes",
+   "smooth": false,
+   "material": "ForceField",
+   "texture": "magma_crust_veins_fb",
+   "surface": 1,
+   "flipbook": {
+    "layout": "4x4",
+    "mode": "OneShot",
+    "fps": 9
+   },
+   "fresnelFade": 0.2,
+   "color": [
+    [
+     0.0,
+     "magma_cherry"
+    ],
+    [
+     0.35,
+     "magma_gold"
+    ],
+    [
+     0.68,
+     "magma_gold"
+    ],
+    [
+     0.84,
+     "magma_cherry"
+    ],
+    [
+     1.0,
+     "magma_cooled"
+    ]
+   ],
+   "scale": [
+    [
+     0.0,
+     [
+      2.85,
+      0.32,
+      2.85
+     ]
+    ],
+    [
+     0.22,
+     [
+      3.02,
+      0.44,
+      3.02
+     ]
+    ],
+    [
+     0.82,
+     [
+      3.04,
+      0.44,
+      3.04
+     ]
+    ],
+    [
+     1.0,
+     [
+      2.55,
+      0.22,
+      2.55
+     ]
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.86
+    ],
+    [
+     0.18,
+     0.1
+    ],
+    [
+     0.76,
+     0.22
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ]
+  },
+  {
+   "name": "b3_magma_crevice_veins_pulse2",
+   "kind": "mesh",
+   "beat": "molten_heart_surge",
+   "at": 1.32,
+   "life": 1.06,
+   "point": "caldera_center",
+   "rotate": [
+    0.0,
+    14.0,
+    0.0
+   ],
+   "shell": "basalt_hex_pillars",
+   "shape": "spikes",
+   "smooth": false,
+   "material": "ForceField",
+   "texture": "magma_crust_veins_fb",
+   "surface": 1,
+   "flipbook": {
+    "layout": "4x4",
+    "mode": "OneShot",
+    "fps": 13
+   },
+   "fresnelFade": 0.18,
+   "color": [
+    [
+     0.0,
+     "magma_amber"
+    ],
+    [
+     0.38,
+     "magma_gold"
+    ],
+    [
+     0.7,
+     "magma_amber"
+    ],
+    [
+     0.88,
+     "magma_cherry"
+    ],
+    [
+     1.0,
+     "magma_cooled"
+    ]
+   ],
+   "scale": [
+    [
+     0.0,
+     [
+      2.42,
+      2.34,
+      2.42
+     ]
+    ],
+    [
+     0.32,
+     [
+      2.46,
+      2.39,
+      2.46
+     ]
+    ],
+    [
+     0.78,
+     [
+      2.38,
+      2.18,
+      2.38
+     ]
+    ],
+    [
+     1.0,
+     [
+      2.15,
+      1.15,
+      2.15
+     ]
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.74
+    ],
+    [
+     0.16,
+     0.04
+    ],
+    [
+     0.72,
+     0.2
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ]
+  },
+  {
+   "name": "b2_magma_crevice_underlight",
+   "kind": "light",
+   "beat": "magma_crevice_pulse",
+   "at": 0.22,
+   "life": 2.12,
+   "point": "crevice_light_core",
+   "color": [
+    [
+     0.0,
+     "magma_cherry"
+    ],
+    [
+     0.44,
+     "magma_amber"
+    ],
+    [
+     0.76,
+     "magma_amber"
+    ],
+    [
+     1.0,
+     "magma_cooled"
+    ]
+   ],
+   "brightness": [
+    [
+     0.0,
+     0.0
+    ],
+    [
+     0.2,
+     2.05
+    ],
+    [
+     0.36,
+     3.05
+    ],
+    [
+     0.54,
+     2.15
+    ],
+    [
+     0.72,
+     3.15
+    ],
+    [
+     1.0,
+     0.0
+    ]
+   ],
+   "range": 11
+  },
+  {
+   "name": "b2_caldera_basalt_warm_rim",
+   "kind": "light",
+   "beat": "magma_crevice_pulse",
+   "at": 0.26,
+   "life": 2.04,
+   "point": "rim_light_front",
+   "color": [
+    [
+     0.0,
+     "magma_cherry"
+    ],
+    [
+     0.55,
+     "magma_amber"
+    ],
+    [
+     1.0,
+     "magma_cooled"
+    ]
+   ],
+   "brightness": [
+    [
+     0.0,
+     0.0
+    ],
+    [
+     0.24,
+     1.25
+    ],
+    [
+     0.76,
+     1.4
+    ],
+    [
+     1.0,
+     0.0
+    ]
+   ],
+   "range": 12
+  },
+  {
+   "name": "b2_caldera_buoyant_embers",
+   "kind": "sprite",
+   "beat": "magma_crevice_pulse",
+   "at": 0.3,
+   "for": 1.42,
+   "rate": 52,
+   "point": "ember_source",
+   "orientation": "FacingCamera",
+   "texture": "ember_spark_soft",
+   "shape": {
+    "type": "Disc",
+    "size": [
+     7.2,
+     1.4,
+     7.2
+    ],
+    "inOut": "InAndOut"
+   },
+   "lifetime": [
+    0.5,
+    0.68
+   ],
+   "speed": [
+    1.8,
+    3.6
+   ],
+   "direction": "Top",
+   "spread": 18,
+   "drag": 1.3,
+   "acceleration": [
+    0.35,
+    1.95,
+    -0.25
+   ],
+   "size": [
+    [
+     0.0,
+     0.14
+    ],
+    [
+     0.35,
+     0.32
+    ],
+    [
+     0.8,
+     0.22
+    ],
+    [
+     1.0,
+     0.04
+    ]
+   ],
+   "color": [
+    [
+     0.0,
+     "magma_gold"
+    ],
+    [
+     0.45,
+     "magma_amber"
+    ],
+    [
+     1.0,
+     "magma_cherry"
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.38
+    ],
+    [
+     0.16,
+     0.02
+    ],
+    [
+     0.8,
+     0.3
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ],
+   "lightEmission": 0.94,
+   "brightness": 1.65
+  },
+  {
+   "name": "b2_volcanic_ash_wisps",
+   "kind": "sprite",
+   "beat": "magma_crevice_pulse",
+   "at": 0.42,
+   "for": 1.38,
+   "rate": 18,
+   "point": "ash_source",
+   "orientation": "FacingCamera",
+   "texture": "pbr_matte_dust_plume_fb",
+   "flipbook": {
+    "layout": "4x4",
+    "mode": "OneShot",
+    "fps": 14
+   },
+   "shape": {
+    "type": "Disc",
+    "size": [
+     5.4,
+     0.6,
+     5.4
+    ],
+    "inOut": "Outward"
+   },
+   "lifetime": [
+    0.52,
+    0.68
+   ],
+   "speed": [
+    1.0,
+    2.05
+   ],
+   "direction": "Top",
+   "spread": 40,
+   "drag": 2.0,
+   "acceleration": [
+    0.4,
+    1.1,
+    -0.25
+   ],
+   "size": [
+    [
+     0.0,
+     1.0
+    ],
+    [
+     0.48,
+     1.95
+    ],
+    [
+     1.0,
+     2.4
+    ]
+   ],
+   "color": [
+    [
+     0.0,
+     "volcanic_ash"
+    ],
+    [
+     0.55,
+     "obsidian_charcoal"
+    ],
+    [
+     1.0,
+     "obsidian_charcoal"
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.88
+    ],
+    [
+     0.28,
+     0.48
+    ],
+    [
+     0.76,
+     0.76
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ],
+   "lightEmission": 0.04,
+   "lightInfluence": 0.96,
+   "brightness": 0.85,
+   "rotation": [
+    -180,
+    180
+   ],
+   "rotSpeed": [
+    -32,
+    32
+   ],
+   "groundLift": 0.6
+  },
+  {
+   "name": "b4_cooling_ember_flecks",
+   "kind": "sprite",
+   "beat": "obsidian_cooling",
+   "at": 1.76,
+   "for": 0.3,
+   "rate": 32,
+   "point": "ember_source",
+   "orientation": "FacingCamera",
+   "texture": "ember_spark_soft",
+   "shape": {
+    "type": "Disc",
+    "size": [
+     6.4,
+     0.8,
+     6.4
+    ],
+    "inOut": "InAndOut"
+   },
+   "lifetime": [
+    0.26,
+    0.36
+   ],
+   "speed": [
+    1.0,
+    2.4
+   ],
+   "direction": "Top",
+   "spread": 22,
+   "drag": 2.0,
+   "acceleration": [
+    0.3,
+    1.25,
+    -0.2
+   ],
+   "size": [
+    [
+     0.0,
+     0.1
+    ],
+    [
+     0.35,
+     0.24
+    ],
+    [
+     1.0,
+     0.03
+    ]
+   ],
+   "color": [
+    [
+     0.0,
+     "magma_cherry"
+    ],
+    [
+     0.55,
+     "magma_cooled"
+    ],
+    [
+     1.0,
+     "volcanic_ash"
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.5
+    ],
+    [
+     0.22,
+     0.1
+    ],
+    [
+     0.8,
+     0.44
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ],
+   "lightEmission": 0.86,
+   "brightness": 1.28
+  }
+ ]
+}

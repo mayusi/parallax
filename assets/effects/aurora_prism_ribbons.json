@@ -1,0 +1,1945 @@
+{
+  "version": 3,
+  "tier": "simple",
+  "mode": "burst",
+  "name": "aurora_prism_ribbons",
+  "about": "Masterpiece #3 Polar Magnetospheric Aurora Borealis Plasma Curtains (`environmental`, 100% Pure-VFX Pro Studio v2, ZERO R6 rig, ZERO ground decals, ZERO center shells, ZERO magic rings, ZERO radial explosions, 18 focused layers): four depth-layered towering pleated `aurora_curtain_ribbon` sculpted curtains scroll silky `aurora_shimmer_curtain` emerald-cyan-violet-magenta plasma drapery across high altitude with tapered vertical geomagnetic light pillars, wide twinkling `aurora_star_dust` arctic stars, and velvety emerald light reflections across the dark studio floor.",
+  "meta": {
+    "visual_read": "Four towering pleated polar aurora borealis curtains sway across high altitude in layered luminous emerald, arctic cyan, and upper violet-magenta plasma drapery, crowned with twinkling arctic star dust and soft emerald light reflections across the dark studio floor.",
+    "uniqueness_brief": {
+      "metaphor": "Polar Magnetospheric Aurora Borealis Plasma Curtains",
+      "spatial_origin": "top_down_sky",
+      "rhythm_mode": "multi_pulse",
+      "value_strategy": "refractive_transparent",
+      "banned_cliches": [
+        "no_ground_decal",
+        "no_center_shell",
+        "no_radial_explosion",
+        "no_magic_ring"
+      ]
+    }
+  },
+  "vfx_category": "environmental",
+  "scale_tier": "large",
+  "art_style": "realistic_pbr",
+  "gameplay_role": "buff_aura",
+  "duration": 2.9,
+  "beats": {
+    "magnetosphere_onset": 0.24,
+    "substorm_surge": 0.96,
+    "zenith_corona": 1.66,
+    "polar_fade": 2.34
+  },
+  "booth": {
+    "scene": "bare",
+    "stage": "studio",
+    "sky": "studio_dark",
+    "ground": "Basalt",
+    "hideMarkers": true,
+    "motion": {
+      "actor": false,
+      "weapon": false
+    },
+    "views": [
+      "hero",
+      "side",
+      "front",
+      "top"
+    ],
+    "viewDefs": {
+      "hero": {
+        "pos": [
+          13.2,
+          3.8,
+          17.8
+        ],
+        "look": [
+          0.2,
+          7.2,
+          -0.5
+        ],
+        "fov": 46
+      },
+      "side": {
+        "pos": [
+          22.5,
+          6.8,
+          0.0
+        ],
+        "look": [
+          0.2,
+          7.2,
+          -0.5
+        ],
+        "fov": 46
+      },
+      "front": {
+        "pos": [
+          0.2,
+          6.8,
+          22.5
+        ],
+        "look": [
+          0.2,
+          7.2,
+          -0.5
+        ],
+        "fov": 46
+      },
+      "top": {
+        "pos": [
+          0.2,
+          24.5,
+          3.2
+        ],
+        "look": [
+          0.2,
+          6.2,
+          -0.5
+        ],
+        "fov": 48
+      }
+    }
+  },
+  "palette": {
+    "midnight_indigo": [
+      8,
+      14,
+      42
+    ],
+    "polar_pine": [
+      6,
+      74,
+      58
+    ],
+    "deep_fjord": [
+      10,
+      62,
+      108
+    ],
+    "midnight_violet": [
+      48,
+      18,
+      96
+    ],
+    "aurora_emerald": [
+      18,
+      224,
+      148
+    ],
+    "arctic_cyan": [
+      28,
+      204,
+      238
+    ],
+    "aurora_violet": [
+      124,
+      62,
+      228
+    ],
+    "polar_magenta": [
+      196,
+      52,
+      178
+    ]
+  },
+  "layers": [
+    {
+      "name": "aurora_curtain_front_glass",
+      "kind": "mesh",
+      "shell": "aurora_curtain_ribbon",
+      "material": "Glass",
+      "smooth": true,
+      "glow": 0.64,
+      "reflectance": 0.34,
+      "roughness": 0.1,
+      "texture": "aurora_shimmer_curtain",
+      "surface": 1,
+      "uvScroll": [
+        0.26,
+        0.0
+      ],
+      "fresnelFade": 0.54,
+      "tipFade": 0.24,
+      "rootFade": 0.18,
+      "point": [
+        -3.0,
+        1.85,
+        2.85
+      ],
+      "move": {
+        "from": [
+          -1.4,
+          -0.35,
+          0.2
+        ],
+        "to": [
+          1.2,
+          0.85,
+          -0.35
+        ],
+        "ease": "quadInOut"
+      },
+      "rotate": [
+        4,
+        24,
+        -4
+      ],
+      "spin": [
+        0,
+        6,
+        0
+      ],
+      "at": 0.06,
+      "life": 2.66,
+      "scale": [
+        [
+          0.0,
+          [
+            1.6,
+            0.7,
+            1.4
+          ]
+        ],
+        [
+          0.14,
+          [
+            2.75,
+            1.95,
+            2.25
+          ]
+        ],
+        [
+          0.42,
+          [
+            3.15,
+            2.48,
+            2.55
+          ]
+        ],
+        [
+          0.68,
+          [
+            2.95,
+            2.25,
+            2.38
+          ]
+        ],
+        [
+          0.86,
+          [
+            2.45,
+            1.65,
+            2.0
+          ]
+        ],
+        [
+          1.0,
+          [
+            1.85,
+            1.05,
+            1.55
+          ]
+        ]
+      ],
+      "color": [
+        [
+          0.0,
+          "polar_pine"
+        ],
+        [
+          0.18,
+          "aurora_emerald"
+        ],
+        [
+          0.48,
+          "arctic_cyan"
+        ],
+        [
+          0.74,
+          "aurora_emerald"
+        ],
+        [
+          0.9,
+          "deep_fjord"
+        ],
+        [
+          1.0,
+          "midnight_indigo"
+        ]
+      ],
+      "transparency": [
+        [
+          0.0,
+          0.96
+        ],
+        [
+          0.12,
+          0.22
+        ],
+        [
+          0.46,
+          0.16
+        ],
+        [
+          0.72,
+          0.28
+        ],
+        [
+          0.88,
+          0.64
+        ],
+        [
+          1.0,
+          1.0
+        ]
+      ],
+      "beat": "magnetosphere_onset"
+    },
+    {
+      "name": "aurora_curtain_front_depth",
+      "kind": "mesh",
+      "shell": "aurora_curtain_ribbon",
+      "material": "SmoothPlastic",
+      "smooth": true,
+      "glow": 0.05,
+      "roughness": 0.34,
+      "texture": "aurora_shimmer_curtain",
+      "surface": 1,
+      "uvScroll": [
+        0.26,
+        0.0
+      ],
+      "fresnelFade": 0.44,
+      "tipFade": 0.26,
+      "rootFade": 0.2,
+      "point": [
+        -3.0,
+        1.85,
+        2.62
+      ],
+      "move": {
+        "from": [
+          -1.4,
+          -0.35,
+          0.2
+        ],
+        "to": [
+          1.2,
+          0.85,
+          -0.35
+        ],
+        "ease": "quadInOut"
+      },
+      "rotate": [
+        4,
+        24,
+        -4
+      ],
+      "spin": [
+        0,
+        6,
+        0
+      ],
+      "at": 0.08,
+      "life": 2.62,
+      "scale": [
+        [
+          0.0,
+          [
+            1.55,
+            0.68,
+            1.35
+          ]
+        ],
+        [
+          0.14,
+          [
+            2.7,
+            1.9,
+            2.2
+          ]
+        ],
+        [
+          0.44,
+          [
+            3.1,
+            2.42,
+            2.5
+          ]
+        ],
+        [
+          0.86,
+          [
+            2.4,
+            1.6,
+            1.95
+          ]
+        ],
+        [
+          1.0,
+          [
+            1.8,
+            1.0,
+            1.5
+          ]
+        ]
+      ],
+      "color": [
+        [
+          0.0,
+          "midnight_indigo"
+        ],
+        [
+          0.24,
+          "polar_pine"
+        ],
+        [
+          0.56,
+          "deep_fjord"
+        ],
+        [
+          0.84,
+          "midnight_violet"
+        ],
+        [
+          1.0,
+          "midnight_indigo"
+        ]
+      ],
+      "transparency": [
+        [
+          0.0,
+          0.98
+        ],
+        [
+          0.14,
+          0.26
+        ],
+        [
+          0.52,
+          0.22
+        ],
+        [
+          0.86,
+          0.66
+        ],
+        [
+          1.0,
+          1.0
+        ]
+      ],
+      "beat": "magnetosphere_onset"
+    },
+    {
+      "name": "aurora_curtain_mid_glass",
+      "kind": "mesh",
+      "shell": "aurora_curtain_ribbon",
+      "material": "Glass",
+      "smooth": true,
+      "glow": 0.66,
+      "reflectance": 0.36,
+      "roughness": 0.08,
+      "texture": "aurora_shimmer_curtain",
+      "surface": 1,
+      "uvScroll": [
+        -0.32,
+        0.0
+      ],
+      "fresnelFade": 0.54,
+      "tipFade": 0.24,
+      "rootFade": 0.18,
+      "point": [
+        -2.75,
+        2.45,
+        -1.1
+      ],
+      "move": {
+        "from": [
+          0.8,
+          -0.25,
+          0.45
+        ],
+        "to": [
+          -0.85,
+          1.05,
+          -0.45
+        ],
+        "ease": "quadInOut"
+      },
+      "rotate": [
+        -3,
+        -16,
+        4
+      ],
+      "spin": [
+        0,
+        -6,
+        0
+      ],
+      "at": 0.36,
+      "life": 2.46,
+      "scale": [
+        [
+          0.0,
+          [
+            1.8,
+            0.75,
+            1.5
+          ]
+        ],
+        [
+          0.2,
+          [
+            3.15,
+            2.38,
+            2.5
+          ]
+        ],
+        [
+          0.5,
+          [
+            3.55,
+            2.82,
+            2.8
+          ]
+        ],
+        [
+          0.76,
+          [
+            3.25,
+            2.45,
+            2.55
+          ]
+        ],
+        [
+          1.0,
+          [
+            2.45,
+            1.45,
+            1.95
+          ]
+        ]
+      ],
+      "color": [
+        [
+          0.0,
+          "deep_fjord"
+        ],
+        [
+          0.22,
+          "arctic_cyan"
+        ],
+        [
+          0.5,
+          "aurora_emerald"
+        ],
+        [
+          0.74,
+          "aurora_violet"
+        ],
+        [
+          1.0,
+          "midnight_indigo"
+        ]
+      ],
+      "transparency": [
+        [
+          0.0,
+          0.96
+        ],
+        [
+          0.16,
+          0.2
+        ],
+        [
+          0.5,
+          0.15
+        ],
+        [
+          0.76,
+          0.24
+        ],
+        [
+          0.9,
+          0.62
+        ],
+        [
+          1.0,
+          1.0
+        ]
+      ],
+      "beat": "substorm_surge"
+    },
+    {
+      "name": "aurora_curtain_mid_depth",
+      "kind": "mesh",
+      "shell": "aurora_curtain_ribbon",
+      "material": "SmoothPlastic",
+      "smooth": true,
+      "glow": 0.05,
+      "roughness": 0.34,
+      "texture": "aurora_shimmer_curtain",
+      "surface": 1,
+      "uvScroll": [
+        -0.32,
+        0.0
+      ],
+      "fresnelFade": 0.44,
+      "tipFade": 0.26,
+      "rootFade": 0.2,
+      "point": [
+        -2.95,
+        2.45,
+        -1.3
+      ],
+      "move": {
+        "from": [
+          0.8,
+          -0.25,
+          0.45
+        ],
+        "to": [
+          -0.85,
+          1.05,
+          -0.45
+        ],
+        "ease": "quadInOut"
+      },
+      "rotate": [
+        -3,
+        -16,
+        4
+      ],
+      "spin": [
+        0,
+        -6,
+        0
+      ],
+      "at": 0.38,
+      "life": 2.42,
+      "scale": [
+        [
+          0.0,
+          [
+            1.75,
+            0.72,
+            1.45
+          ]
+        ],
+        [
+          0.2,
+          [
+            3.1,
+            2.32,
+            2.45
+          ]
+        ],
+        [
+          0.5,
+          [
+            3.48,
+            2.74,
+            2.74
+          ]
+        ],
+        [
+          1.0,
+          [
+            2.4,
+            1.4,
+            1.9
+          ]
+        ]
+      ],
+      "color": [
+        [
+          0.0,
+          "midnight_indigo"
+        ],
+        [
+          0.26,
+          "deep_fjord"
+        ],
+        [
+          0.54,
+          "polar_pine"
+        ],
+        [
+          0.82,
+          "midnight_violet"
+        ],
+        [
+          1.0,
+          "midnight_indigo"
+        ]
+      ],
+      "transparency": [
+        [
+          0.0,
+          0.98
+        ],
+        [
+          0.16,
+          0.24
+        ],
+        [
+          0.52,
+          0.2
+        ],
+        [
+          0.86,
+          0.64
+        ],
+        [
+          1.0,
+          1.0
+        ]
+      ],
+      "beat": "substorm_surge"
+    },
+    {
+      "name": "aurora_curtain_crown_glass",
+      "kind": "mesh",
+      "shell": "aurora_curtain_ribbon",
+      "material": "Glass",
+      "smooth": true,
+      "glow": 0.64,
+      "reflectance": 0.36,
+      "roughness": 0.1,
+      "texture": "aurora_shimmer_curtain",
+      "surface": 1,
+      "uvScroll": [
+        0.22,
+        0.0
+      ],
+      "fresnelFade": 0.54,
+      "tipFade": 0.24,
+      "rootFade": 0.18,
+      "point": [
+        2.2,
+        3.25,
+        -3.8
+      ],
+      "move": {
+        "from": [
+          0.9,
+          -0.25,
+          -0.15
+        ],
+        "to": [
+          -1.1,
+          1.15,
+          0.35
+        ],
+        "ease": "quadInOut"
+      },
+      "rotate": [
+        5,
+        160,
+        4
+      ],
+      "spin": [
+        0,
+        5,
+        0
+      ],
+      "at": 0.58,
+      "life": 2.26,
+      "scale": [
+        [
+          0.0,
+          [
+            1.85,
+            0.8,
+            1.6
+          ]
+        ],
+        [
+          0.2,
+          [
+            3.2,
+            2.42,
+            2.6
+          ]
+        ],
+        [
+          0.52,
+          [
+            3.65,
+            2.95,
+            2.9
+          ]
+        ],
+        [
+          0.78,
+          [
+            3.25,
+            2.48,
+            2.6
+          ]
+        ],
+        [
+          1.0,
+          [
+            2.5,
+            1.5,
+            2.0
+          ]
+        ]
+      ],
+      "color": [
+        [
+          0.0,
+          "midnight_violet"
+        ],
+        [
+          0.24,
+          "aurora_violet"
+        ],
+        [
+          0.52,
+          "polar_magenta"
+        ],
+        [
+          0.76,
+          "arctic_cyan"
+        ],
+        [
+          1.0,
+          "midnight_indigo"
+        ]
+      ],
+      "transparency": [
+        [
+          0.0,
+          0.96
+        ],
+        [
+          0.16,
+          0.22
+        ],
+        [
+          0.52,
+          0.16
+        ],
+        [
+          0.78,
+          0.26
+        ],
+        [
+          0.92,
+          0.64
+        ],
+        [
+          1.0,
+          1.0
+        ]
+      ],
+      "beat": "zenith_corona"
+    },
+    {
+      "name": "aurora_curtain_crown_depth",
+      "kind": "mesh",
+      "shell": "aurora_curtain_ribbon",
+      "material": "SmoothPlastic",
+      "smooth": true,
+      "glow": 0.05,
+      "roughness": 0.36,
+      "texture": "aurora_shimmer_curtain",
+      "surface": 1,
+      "uvScroll": [
+        0.22,
+        0.0
+      ],
+      "fresnelFade": 0.44,
+      "tipFade": 0.26,
+      "rootFade": 0.2,
+      "point": [
+        2.2,
+        3.25,
+        -4.05
+      ],
+      "move": {
+        "from": [
+          0.9,
+          -0.25,
+          -0.15
+        ],
+        "to": [
+          -1.1,
+          1.15,
+          0.35
+        ],
+        "ease": "quadInOut"
+      },
+      "rotate": [
+        5,
+        160,
+        4
+      ],
+      "spin": [
+        0,
+        5,
+        0
+      ],
+      "at": 0.6,
+      "life": 2.22,
+      "scale": [
+        [
+          0.0,
+          [
+            1.8,
+            0.78,
+            1.55
+          ]
+        ],
+        [
+          0.2,
+          [
+            3.14,
+            2.36,
+            2.54
+          ]
+        ],
+        [
+          0.52,
+          [
+            3.58,
+            2.86,
+            2.84
+          ]
+        ],
+        [
+          1.0,
+          [
+            2.45,
+            1.45,
+            1.95
+          ]
+        ]
+      ],
+      "color": [
+        [
+          0.0,
+          "midnight_indigo"
+        ],
+        [
+          0.28,
+          "midnight_violet"
+        ],
+        [
+          0.58,
+          "aurora_violet"
+        ],
+        [
+          0.86,
+          "deep_fjord"
+        ],
+        [
+          1.0,
+          "midnight_indigo"
+        ]
+      ],
+      "transparency": [
+        [
+          0.0,
+          0.98
+        ],
+        [
+          0.18,
+          0.24
+        ],
+        [
+          0.54,
+          0.2
+        ],
+        [
+          0.88,
+          0.64
+        ],
+        [
+          1.0,
+          1.0
+        ]
+      ],
+      "beat": "zenith_corona"
+    },
+    {
+      "name": "aurora_curtain_flank_glass",
+      "kind": "mesh",
+      "shell": "aurora_curtain_ribbon",
+      "material": "Glass",
+      "smooth": true,
+      "glow": 0.66,
+      "reflectance": 0.36,
+      "roughness": 0.08,
+      "texture": "aurora_shimmer_curtain",
+      "surface": 1,
+      "uvScroll": [
+        -0.36,
+        0.0
+      ],
+      "fresnelFade": 0.54,
+      "tipFade": 0.24,
+      "rootFade": 0.18,
+      "point": [
+        3.8,
+        2.35,
+        0.85
+      ],
+      "move": {
+        "from": [
+          -0.45,
+          -0.2,
+          -0.4
+        ],
+        "to": [
+          0.95,
+          0.95,
+          0.35
+        ],
+        "ease": "quadInOut"
+      },
+      "rotate": [
+        -4,
+        -154,
+        -4
+      ],
+      "spin": [
+        0,
+        -6,
+        0
+      ],
+      "at": 0.68,
+      "life": 2.14,
+      "scale": [
+        [
+          0.0,
+          [
+            1.65,
+            0.75,
+            1.45
+          ]
+        ],
+        [
+          0.18,
+          [
+            2.8,
+            2.15,
+            2.3
+          ]
+        ],
+        [
+          0.5,
+          [
+            3.15,
+            2.55,
+            2.55
+          ]
+        ],
+        [
+          0.78,
+          [
+            2.8,
+            2.15,
+            2.28
+          ]
+        ],
+        [
+          1.0,
+          [
+            2.15,
+            1.35,
+            1.75
+          ]
+        ]
+      ],
+      "color": [
+        [
+          0.0,
+          "polar_pine"
+        ],
+        [
+          0.24,
+          "aurora_emerald"
+        ],
+        [
+          0.54,
+          "arctic_cyan"
+        ],
+        [
+          0.8,
+          "polar_magenta"
+        ],
+        [
+          1.0,
+          "midnight_violet"
+        ]
+      ],
+      "transparency": [
+        [
+          0.0,
+          0.96
+        ],
+        [
+          0.16,
+          0.2
+        ],
+        [
+          0.5,
+          0.16
+        ],
+        [
+          0.78,
+          0.3
+        ],
+        [
+          0.92,
+          0.66
+        ],
+        [
+          1.0,
+          1.0
+        ]
+      ],
+      "beat": "substorm_surge"
+    },
+    {
+      "name": "aurora_curtain_flank_depth",
+      "kind": "mesh",
+      "shell": "aurora_curtain_ribbon",
+      "material": "SmoothPlastic",
+      "smooth": true,
+      "glow": 0.05,
+      "roughness": 0.34,
+      "texture": "aurora_shimmer_curtain",
+      "surface": 1,
+      "uvScroll": [
+        -0.36,
+        0.0
+      ],
+      "fresnelFade": 0.44,
+      "tipFade": 0.26,
+      "rootFade": 0.2,
+      "point": [
+        4.0,
+        2.35,
+        1.02
+      ],
+      "move": {
+        "from": [
+          -0.45,
+          -0.2,
+          -0.4
+        ],
+        "to": [
+          0.95,
+          0.95,
+          0.35
+        ],
+        "ease": "quadInOut"
+      },
+      "rotate": [
+        -4,
+        -154,
+        -4
+      ],
+      "spin": [
+        0,
+        -6,
+        0
+      ],
+      "at": 0.7,
+      "life": 2.1,
+      "scale": [
+        [
+          0.0,
+          [
+            1.6,
+            0.72,
+            1.4
+          ]
+        ],
+        [
+          0.18,
+          [
+            2.74,
+            2.1,
+            2.25
+          ]
+        ],
+        [
+          0.5,
+          [
+            3.08,
+            2.48,
+            2.48
+          ]
+        ],
+        [
+          1.0,
+          [
+            2.1,
+            1.3,
+            1.7
+          ]
+        ]
+      ],
+      "color": [
+        [
+          0.0,
+          "midnight_indigo"
+        ],
+        [
+          0.3,
+          "polar_pine"
+        ],
+        [
+          0.62,
+          "deep_fjord"
+        ],
+        [
+          1.0,
+          "midnight_indigo"
+        ]
+      ],
+      "transparency": [
+        [
+          0.0,
+          0.98
+        ],
+        [
+          0.18,
+          0.26
+        ],
+        [
+          0.54,
+          0.22
+        ],
+        [
+          0.88,
+          0.64
+        ],
+        [
+          1.0,
+          1.0
+        ]
+      ],
+      "beat": "substorm_surge"
+    },
+    {
+      "name": "geomagnetic_ray_west",
+      "kind": "beam",
+      "from": [
+        -4.8,
+        12.2,
+        1.8
+      ],
+      "to": [
+        -4.2,
+        3.6,
+        2.2
+      ],
+      "curve0": 0.55,
+      "curve1": -0.45,
+      "texture": "glow",
+      "segments": 16,
+      "faceCamera": true,
+      "at": 0.22,
+      "life": 2.46,
+      "width": [
+        [
+          0.0,
+          0.15
+        ],
+        [
+          0.2,
+          0.75
+        ],
+        [
+          0.55,
+          0.98
+        ],
+        [
+          0.85,
+          0.55
+        ],
+        [
+          1.0,
+          0.12
+        ]
+      ],
+      "color": [
+        [
+          0.0,
+          "polar_pine"
+        ],
+        [
+          0.32,
+          "aurora_emerald"
+        ],
+        [
+          0.68,
+          "arctic_cyan"
+        ],
+        [
+          1.0,
+          "midnight_violet"
+        ]
+      ],
+      "transparency": [
+        [
+          0.0,
+          0.98
+        ],
+        [
+          0.18,
+          0.54
+        ],
+        [
+          0.56,
+          0.44
+        ],
+        [
+          0.86,
+          0.78
+        ],
+        [
+          1.0,
+          1.0
+        ]
+      ],
+      "lightEmission": 0.64,
+      "beat": "magnetosphere_onset"
+    },
+    {
+      "name": "geomagnetic_ray_north",
+      "kind": "beam",
+      "from": [
+        -0.9,
+        13.0,
+        -2.4
+      ],
+      "to": [
+        -0.4,
+        4.2,
+        -2.0
+      ],
+      "curve0": -0.65,
+      "curve1": 0.5,
+      "texture": "glow",
+      "segments": 16,
+      "faceCamera": true,
+      "at": 0.46,
+      "life": 2.34,
+      "width": [
+        [
+          0.0,
+          0.15
+        ],
+        [
+          0.22,
+          0.85
+        ],
+        [
+          0.58,
+          1.05
+        ],
+        [
+          1.0,
+          0.15
+        ]
+      ],
+      "color": [
+        [
+          0.0,
+          "deep_fjord"
+        ],
+        [
+          0.35,
+          "arctic_cyan"
+        ],
+        [
+          0.68,
+          "aurora_violet"
+        ],
+        [
+          1.0,
+          "midnight_indigo"
+        ]
+      ],
+      "transparency": [
+        [
+          0.0,
+          0.98
+        ],
+        [
+          0.18,
+          0.52
+        ],
+        [
+          0.54,
+          0.42
+        ],
+        [
+          0.86,
+          0.76
+        ],
+        [
+          1.0,
+          1.0
+        ]
+      ],
+      "lightEmission": 0.64,
+      "beat": "substorm_surge"
+    },
+    {
+      "name": "geomagnetic_ray_east",
+      "kind": "beam",
+      "from": [
+        4.4,
+        12.6,
+        -0.8
+      ],
+      "to": [
+        3.8,
+        3.8,
+        -0.2
+      ],
+      "curve0": 0.6,
+      "curve1": -0.55,
+      "texture": "glow",
+      "segments": 16,
+      "faceCamera": true,
+      "at": 0.72,
+      "life": 2.12,
+      "width": [
+        [
+          0.0,
+          0.15
+        ],
+        [
+          0.24,
+          0.8
+        ],
+        [
+          0.6,
+          0.98
+        ],
+        [
+          1.0,
+          0.12
+        ]
+      ],
+      "color": [
+        [
+          0.0,
+          "aurora_violet"
+        ],
+        [
+          0.38,
+          "polar_magenta"
+        ],
+        [
+          0.72,
+          "aurora_emerald"
+        ],
+        [
+          1.0,
+          "midnight_indigo"
+        ]
+      ],
+      "transparency": [
+        [
+          0.0,
+          0.98
+        ],
+        [
+          0.2,
+          0.54
+        ],
+        [
+          0.58,
+          0.46
+        ],
+        [
+          0.88,
+          0.78
+        ],
+        [
+          1.0,
+          1.0
+        ]
+      ],
+      "lightEmission": 0.64,
+      "beat": "zenith_corona"
+    },
+    {
+      "name": "geomagnetic_ray_zenith",
+      "kind": "beam",
+      "from": [
+        1.8,
+        13.2,
+        2.0
+      ],
+      "to": [
+        2.2,
+        4.4,
+        2.4
+      ],
+      "curve0": -0.5,
+      "curve1": 0.45,
+      "texture": "glow",
+      "segments": 16,
+      "faceCamera": true,
+      "at": 1.12,
+      "life": 1.72,
+      "width": [
+        [
+          0.0,
+          0.12
+        ],
+        [
+          0.24,
+          0.72
+        ],
+        [
+          0.62,
+          0.9
+        ],
+        [
+          1.0,
+          0.12
+        ]
+      ],
+      "color": [
+        [
+          0.0,
+          "aurora_emerald"
+        ],
+        [
+          0.45,
+          "arctic_cyan"
+        ],
+        [
+          0.82,
+          "aurora_violet"
+        ],
+        [
+          1.0,
+          "midnight_indigo"
+        ]
+      ],
+      "transparency": [
+        [
+          0.0,
+          0.98
+        ],
+        [
+          0.2,
+          0.56
+        ],
+        [
+          0.6,
+          0.48
+        ],
+        [
+          1.0,
+          1.0
+        ]
+      ],
+      "lightEmission": 0.6,
+      "beat": "polar_fade"
+    },
+    {
+      "name": "arctic_crown_starfield",
+      "kind": "sprite",
+      "texture": "aurora_star_dust",
+      "point": [
+        0.0,
+        10.0,
+        -1.5
+      ],
+      "shape": {
+        "type": "Box",
+        "size": [
+          22.0,
+          5.8,
+          12.0
+        ]
+      },
+      "at": 0.14,
+      "for": 1.88,
+      "lifetime": [
+        0.7,
+        0.85
+      ],
+      "rate": 9,
+      "speed": [
+        0.08,
+        0.28
+      ],
+      "spread": 180,
+      "direction": "Top",
+      "gravity": -0.04,
+      "drag": 2.0,
+      "rot": [
+        0,
+        360
+      ],
+      "rotSpeed": [
+        -10,
+        10
+      ],
+      "size": [
+        [
+          0.0,
+          1.25
+        ],
+        [
+          0.4,
+          2.85
+        ],
+        [
+          0.8,
+          2.4
+        ],
+        [
+          1.0,
+          0.95
+        ]
+      ],
+      "color": [
+        [
+          0.0,
+          "arctic_cyan"
+        ],
+        [
+          0.38,
+          "aurora_emerald"
+        ],
+        [
+          0.72,
+          "aurora_violet"
+        ],
+        [
+          1.0,
+          "polar_magenta"
+        ]
+      ],
+      "transparency": [
+        [
+          0.0,
+          0.96
+        ],
+        [
+          0.26,
+          0.26
+        ],
+        [
+          0.74,
+          0.4
+        ],
+        [
+          1.0,
+          1.0
+        ]
+      ],
+      "lightEmission": 0.7,
+      "brightness": 1.1,
+      "beat": "magnetosphere_onset"
+    },
+    {
+      "name": "substorm_zenith_star_glints",
+      "kind": "sprite",
+      "texture": "aurora_star_dust",
+      "point": [
+        0.2,
+        7.6,
+        0.2
+      ],
+      "shape": {
+        "type": "Box",
+        "size": [
+          19.0,
+          5.4,
+          10.0
+        ]
+      },
+      "at": 1.56,
+      "for": 0.62,
+      "lifetime": [
+        0.56,
+        0.68
+      ],
+      "rate": 8,
+      "speed": [
+        0.1,
+        0.35
+      ],
+      "spread": 180,
+      "direction": "Bottom",
+      "gravity": 0.05,
+      "drag": 2.2,
+      "rot": [
+        0,
+        360
+      ],
+      "rotSpeed": [
+        -14,
+        14
+      ],
+      "size": [
+        [
+          0.0,
+          1.1
+        ],
+        [
+          0.38,
+          2.45
+        ],
+        [
+          1.0,
+          0.85
+        ]
+      ],
+      "color": [
+        [
+          0.0,
+          "aurora_emerald"
+        ],
+        [
+          0.48,
+          "arctic_cyan"
+        ],
+        [
+          1.0,
+          "aurora_violet"
+        ]
+      ],
+      "transparency": [
+        [
+          0.0,
+          0.96
+        ],
+        [
+          0.26,
+          0.32
+        ],
+        [
+          0.76,
+          0.5
+        ],
+        [
+          1.0,
+          1.0
+        ]
+      ],
+      "lightEmission": 0.66,
+      "brightness": 1.06,
+      "beat": "zenith_corona"
+    },
+    {
+      "name": "aurora_emerald_floor_bounce",
+      "kind": "light",
+      "point": [
+        0.0,
+        9.8,
+        5.5
+      ],
+      "at": 0.08,
+      "life": 2.74,
+      "color": [
+        [
+          0.0,
+          "polar_pine"
+        ],
+        [
+          0.24,
+          "aurora_emerald"
+        ],
+        [
+          0.54,
+          "arctic_cyan"
+        ],
+        [
+          0.8,
+          "aurora_emerald"
+        ],
+        [
+          1.0,
+          "midnight_indigo"
+        ]
+      ],
+      "brightness": [
+        [
+          0.0,
+          0.0
+        ],
+        [
+          0.14,
+          1.05
+        ],
+        [
+          0.44,
+          1.45
+        ],
+        [
+          0.72,
+          1.2
+        ],
+        [
+          0.9,
+          0.45
+        ],
+        [
+          1.0,
+          0.0
+        ]
+      ],
+      "range": 42,
+      "beat": "substorm_surge"
+    },
+    {
+      "name": "aurora_violet_canopy_key",
+      "kind": "light",
+      "point": [
+        1.5,
+        11.2,
+        -4.2
+      ],
+      "at": 0.18,
+      "life": 2.64,
+      "color": [
+        [
+          0.0,
+          "midnight_violet"
+        ],
+        [
+          0.3,
+          "aurora_violet"
+        ],
+        [
+          0.6,
+          "polar_magenta"
+        ],
+        [
+          0.85,
+          "arctic_cyan"
+        ],
+        [
+          1.0,
+          "midnight_indigo"
+        ]
+      ],
+      "brightness": [
+        [
+          0.0,
+          0.0
+        ],
+        [
+          0.18,
+          1.35
+        ],
+        [
+          0.52,
+          2.05
+        ],
+        [
+          0.8,
+          1.25
+        ],
+        [
+          1.0,
+          0.0
+        ]
+      ],
+      "range": 38,
+      "beat": "zenith_corona"
+    },
+    {
+      "name": "polar_magnetosphere_world",
+      "kind": "world",
+      "at": 0.06,
+      "life": 2.78,
+      "exposure": [
+        [
+          0.0,
+          0.0
+        ],
+        [
+          0.16,
+          -0.14
+        ],
+        [
+          0.58,
+          -0.2
+        ],
+        [
+          0.88,
+          -0.06
+        ],
+        [
+          1.0,
+          0.0
+        ]
+      ],
+      "ambient": [
+        [
+          0.0,
+          1.0
+        ],
+        [
+          0.2,
+          0.74
+        ],
+        [
+          0.65,
+          0.7
+        ],
+        [
+          1.0,
+          1.0
+        ]
+      ],
+      "fogColor": "midnight_indigo",
+      "fogAmount": [
+        [
+          0.0,
+          0.0
+        ],
+        [
+          0.2,
+          0.045
+        ],
+        [
+          0.68,
+          0.055
+        ],
+        [
+          1.0,
+          0.0
+        ]
+      ],
+      "beat": "polar_fade"
+    },
+    {
+      "name": "sfx_polar_aurora_resonance",
+      "kind": "sound",
+      "at": 0.22,
+      "sound": "spectral_wind_chime",
+      "volume": 0.62,
+      "pitch": [
+        0.48,
+        0.56
+      ],
+      "point": [
+        0,
+        6.5,
+        0
+      ],
+      "beat": "magnetosphere_onset"
+    }
+  ]
+}
