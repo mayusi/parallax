@@ -151,6 +151,41 @@
     "ui/verdicts/fieldhud--2026-10-11 (8/10: 'realistic = absence')",
     "preview gate: empty panel / dead space"
    ]
+  },
+  {
+   "id": "svg-clipart-emblem",
+   "match": [
+    "emblem",
+    "crest",
+    "coat of arms",
+    "heraldry",
+    "rank badge",
+    "rank icon",
+    "shield icon",
+    "svg emblem",
+    "clip ?art"
+   ],
+   "reading": "emblems/crests = NEVER hardcoded SVG/PIL shields, swords, laurel wreaths, or wings (those read as cheap 2010 Flash clip art); MUST be painted or sculpted via `emblem --engine hybrid|cycles` with Qwen tier escalation and real relief/patina",
+   "evidence": [
+    "owner verdict 2026-12-13 (emblem_tiers.png: hardcoded SVG/PIL shields/swords/wings read as cheap Flash clip art -> must use painted/sculpted emblem --engine hybrid|cycles)"
+   ]
+  },
+  {
+   "id": "boxed-dashboard",
+   "match": [
+    "dashboard",
+    "multi-?box",
+    "boxed",
+    "box grid",
+    "feature dump",
+    "panel grid",
+    "equal-grid",
+    "arsenal hub"
+   ],
+   "reading": "anti-dashboard = multi-box equal-grid feature dumps with thin outlines read as dev debug panels; hero screens require one dominant focal mass (>=35%), >=25% calm breathing room, <=2 bordered containers, and an authored composition archetype",
+   "evidence": [
+    "owner verdict 2026-12-13 (ArsenalHub.png: multi-box equal-grid feature dump with thin outlines read as a dev debug panel -> require focal >=35%, breathing >=25%, <=2 bordered containers)"
+   ]
   }
  ]
 }

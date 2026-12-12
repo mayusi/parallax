@@ -57,6 +57,17 @@ AXES = {
                  "plant"),
     "voice": ("world", "character", "observer", "enemy", "system"),
 }
+COMPOSITION_ARCHETYPES = (
+    "hero_stage_left_rail",
+    "asymmetric_diagonal_stair",
+    "diegetic_workbench",
+    "floating_atelier",
+    "radial_focus_minimal",
+    "triptych_shutter_reveal",
+    "editorial_split",
+    "full_bleed_sanctum",
+    "diegetic_lens_hud",
+)
 # words that describe a wish, not a thing: a big idea built on them is not a direction
 WISH = ("sleek", "modern", "clean", "futuristic", "minimal", "minimalist", "cyberpunk", "glassmorphism", "high-tech",
         "hi-tech", "cool", "epic", "awesome", "stylish", "premium", "polished", "dynamic", "immersive", "vibrant",
@@ -67,7 +78,7 @@ NON_GAME = ("film", "movie", "anime", "manga", "print", "poster", "signage", "si
             "instrument", "machine", "dashboard", "cockpit", "manual", "ledger", "document", "book", "theatre",
             "kabuki", "painting", "woodblock", "ukiyo-e", "emergency", "transit", "metro", "railway", "talisman",
             "art", "installation", "sculpture", "music", "nature", "science", "medical", "military", "sport", "toy")
-FIELDS = ("key", "title", "big_idea", "world_object", "axes", "feeling", "medium", "verb", "signature_moment", "only_here",
+FIELDS = ("key", "title", "big_idea", "world_object", "axes", "composition", "feeling", "medium", "verb", "signature_moment", "only_here",
           "type_voice", "palette", "shape", "screens", "roblox", "sources", "risk", "not", "frame")
 JP_FONT = ("C:/Windows/Fonts/YuGothB.ttc", "C:/Windows/Fonts/msgothic.ttc", "/usr/share/fonts/opentype/noto/NotoSansCJK-Bold.ttc")
 
@@ -277,6 +288,15 @@ def template(key):
     return {
         "key": key, "title": "", "big_idea": "the <screen> IS <an object of this world>: ...",
         "world_object": "", "axes": {"space": "", "volume": "", "material": "", "voice": ""},
+        "composition": {
+            "archetype": "",
+            "focal_zone": "",
+            "focal_share": 0.45,
+            "breathing_space": 0.35,
+            "max_bordered_boxes": 2,
+            "hierarchy": ["1st: ", "2nd: ", "3rd: "],
+            "what_is_removed": "",
+        },
         "feeling": [], "medium": "", "verb": "how it MOVES (enters, hurts, celebrates)",
         "signature_moment": {"name": "", "beats": [["0.00", ""], ["0.10", ""], ["0.40", ""]]},
         "only_here": "why this could be in no other game",
@@ -394,7 +414,50 @@ def roblox_fonts():
         return set()
 
 
-def check_brief(d):
+def _is_inventory_brief(d):
+    screens = [str(s).lower() for s in (d.get("screens") or []) if str(s).strip()]
+    return bool(screens) and all(any(tok in s for tok in ("inventory", "stash", "bag", "backpack")) for s in screens)
+
+
+def _detect_dashboard_box_grid(elements):
+    """Detect >= 4 similar-sized bordered `rect` boxes arranged in a multi-box dashboard grid."""
+    boxes = []
+    seen_pos = set()
+    screen_area = float(W * H)
+    for el in elements or []:
+        if not isinstance(el, dict) or el.get("kind") != "rect":
+            continue
+        if not (el.get("line") or el.get("stroke") or el.get("border")):
+            continue
+        b = el.get("box")
+        if not isinstance(b, (list, tuple)) or len(b) != 4:
+            continue
+        try:
+            x, y, bw, bh = (float(v) for v in b)
+        except (TypeError, ValueError):
+            continue
+        area = bw * bh
+        if bw < 60 or bh < 40 or area < 4000 or area >= 0.80 * screen_area:
+            continue
+        sig = (round(x, 1), round(y, 1), round(bw, 1), round(bh, 1))
+        if sig in seen_pos:
+            continue
+        seen_pos.add(sig)
+        boxes.append((area, x, y, bw, bh))
+    if len(boxes) < 4:
+        return False, len(boxes), ""
+    boxes.sort(key=lambda t: t[0])
+    for i in range(len(boxes) - 3):
+        lo = boxes[i][0]
+        hi = boxes[i + 3][0]
+        if hi / max(lo, 1.0) <= 3.0:
+            # Count total boxes in this similar-sized cluster
+            cluster = [t for t in boxes if lo * 0.99 <= t[0] <= lo * 3.01]
+            return True, len(cluster), f"{len(cluster)} similar-sized bordered rect boxes (dashboard slop)"
+    return False, len(boxes), ""
+
+
+def check_brief(d, strict_v11=False):
     """-> (errors, warnings) for a whole brief"""
     errs, warns = [], []
     if not str(d.get("ask") or "").strip():
@@ -497,7 +560,54 @@ def check_brief(d):
             warns.append(f"{k}: no sketch frame elements - the board will show only the ground")
         elif not any(isinstance(el, dict) and any(t in el for t in ("t", "in", "wipe", "pulse")) for el in x["frame"]["elements"]):
             warns.append(f"{k}: the signature moment is a still - time its elements (t / in / wipe) and render it: kit ui direct reel")
+        # Anti-dashboard / box-slop validation (v11): reject >= 4 similar-sized bordered rect boxes
+        slop, _slop_n, slop_detail = _detect_dashboard_box_grid((x.get("frame") or {}).get("elements") or [])
+        if slop:
+            errs.append(f"{k}: boxed dashboard slop detected ({slop_detail}) - replace multi-box grid with one dominant focal mass (>=35%), >=25% breathing room, and <=2 bordered containers")
+        # Composition grammar validation (v11)
+        comp = x.get("composition")
+        if comp is None:
+            msg = f"{k}: missing 'composition' block (v11 expects archetype, focal_zone, focal_share >= 0.30, breathing_space >= 0.20, max_bordered_boxes <= 3, hierarchy, what_is_removed)"
+            if strict_v11:
+                errs.append(msg)
+            else:
+                warns.append(msg)
+        elif not isinstance(comp, dict):
+            errs.append(f"{k}: composition must be an object with archetype, focal_zone, focal_share, breathing_space, max_bordered_boxes")
+        else:
+            arch = str(comp.get("archetype") or "").strip()
+            if arch not in COMPOSITION_ARCHETYPES:
+                errs.append(f"{k}: composition.archetype '{arch}' must be one of {', '.join(COMPOSITION_ARCHETYPES)}")
+            if len(str(comp.get("focal_zone") or "").split()) < 2:
+                errs.append(f"{k}: composition.focal_zone must describe where the dominant focal hero sits")
+            fs = comp.get("focal_share")
+            if not isinstance(fs, (int, float)) or isinstance(fs, bool) or fs < 0.30 or fs > 1.0:
+                errs.append(f"{k}: composition.focal_share ({fs}) must be >= 0.30 (one dominant focal mass, no flat dashboards)")
+            bs = comp.get("breathing_space")
+            if not isinstance(bs, (int, float)) or isinstance(bs, bool) or bs < 0.20 or bs > 1.0:
+                errs.append(f"{k}: composition.breathing_space ({bs}) must be >= 0.20 (screen must breathe)")
+            mb = comp.get("max_bordered_boxes")
+            if not isinstance(mb, (int, float)) or isinstance(mb, bool) or mb < 0:
+                errs.append(f"{k}: composition.max_bordered_boxes ({mb}) must be a non-negative integer")
+            elif mb > 3 and not _is_inventory_brief(d):
+                errs.append(f"{k}: composition.max_bordered_boxes ({int(mb)}) > 3 on a non-inventory screen - anti-dashboard rule")
+            hier = [str(h).strip() for h in (comp.get("hierarchy") or []) if str(h).strip() and not re.fullmatch(r"\d+(st|nd|rd|th):", str(h).strip())]
+            if len(hier) < 2:
+                h_msg = f"{k}: composition.hierarchy should list >= 2 reading-order levels (1st, 2nd, 3rd)"
+                (errs if strict_v11 else warns).append(h_msg)
+            if len(str(comp.get("what_is_removed") or "").split()) < 3:
+                rm_msg = f"{k}: composition.what_is_removed should state what chrome/boxes are deliberately removed"
+                (errs if strict_v11 else warns).append(rm_msg)
     # the directions DIVERGE
+    declared_arches = [
+        str((x.get("composition") or {}).get("archetype") or "").strip()
+        for x in dirs
+        if isinstance(x.get("composition"), dict) and str((x.get("composition") or {}).get("archetype") or "").strip()
+    ]
+    if len(declared_arches) >= 2 and len(set(declared_arches)) == 1:
+        errs.append(f"all {len(declared_arches)} directions share composition.archetype '{declared_arches[0]}' - diverge their spatial composition archetypes")
+    elif len(declared_arches) >= 3 and len(set(declared_arches)) < len(declared_arches):
+        warns.append("some directions share a composition.archetype - distinct archetypes create stronger boards")
     for i in range(len(dirs)):
         for j in range(i + 1, len(dirs)):
             a, b = dirs[i], dirs[j]
@@ -538,7 +648,7 @@ def cmd_check(a):
         p, d = load(a.name, a.game)
     except (OSError, json.JSONDecodeError) as e:
         return emit("fail", f"direct check: {e}", f"lune run kit ui direct new {a.name} --ask \"...\"")
-    errs, warns = check_brief(d)
+    errs, warns = check_brief(d, strict_v11=bool(getattr(a, "strict_v11", False)))
     d["checked"] = {"at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()), "errors": len(errs), "warnings": len(warns)}
     save(p, d)
     if errs:
@@ -843,36 +953,99 @@ def specimen(tv, which, text, size, fg, bg):
 
 
 def cover_html(out, d):
-    """every direction's moment side by side at the top of the board: the owner compares them in one glance"""
+    """every direction's North Star concept (preferred) or moment side by side at the top of the board"""
     cells = []
     for x in [x for x in d.get("directions") or [] if str(x.get("title") or "").strip()]:
-        pic = next((p for p in (os.path.join(out, f"{x['key']}.strip.jpg"), os.path.join(out, f"{x['key']}.jpg")) if os.path.isfile(p)), None)
+        pic = next(
+            (p for p in (
+                os.path.join(out, f"{x['key']}.concept.png"),
+                os.path.join(out, f"{x['key']}.strip.jpg"),
+                os.path.join(out, f"{x['key']}.jpg"),
+            ) if os.path.isfile(p)),
+            None,
+        )
         if not pic:
             continue
-        cells.append(f'<a class=cell href="#d-{html.escape(x["key"])}"><img src="{uri(pic, 520)}"><b>{html.escape(x["key"])} · {html.escape(x["title"])}</b>'
-                     f'<span>{html.escape(str((x.get("signature_moment") or {}).get("name") or ""))}</span></a>')
+        comp = x.get("composition") if isinstance(x.get("composition"), dict) else {}
+        sub = str(comp.get("archetype") or (x.get("signature_moment") or {}).get("name") or "")
+        badge = "North Star" if pic.endswith(".concept.png") else "Sketch"
+        cells.append(
+            f'<a class=cell href="#d-{html.escape(x["key"])}"><img src="{uri(pic, 520)}">'
+            f'<b>{html.escape(x["key"])} · {html.escape(x["title"])}</b>'
+            f'<span>{html.escape(badge)} · {html.escape(sub)}</span></a>'
+        )
     return f"<div class=cover>{''.join(cells)}</div>" if cells else ""
 
 
+def composition_html(x):
+    """render composition archetype, focal/breathing budget, hierarchy, and what_is_removed"""
+    comp = x.get("composition")
+    if not isinstance(comp, dict) or not comp:
+        return ""
+    e = html.escape
+    bits = []
+    if comp.get("archetype"):
+        bits.append(f"archetype: <b>{e(str(comp['archetype']))}</b>")
+    if isinstance(comp.get("focal_share"), (int, float)):
+        bits.append(f"focal share: <b>{int(round(float(comp['focal_share']) * 100))}%</b>")
+    if isinstance(comp.get("breathing_space"), (int, float)):
+        bits.append(f"breathing space: <b>{int(round(float(comp['breathing_space']) * 100))}%</b>")
+    if isinstance(comp.get("max_bordered_boxes"), (int, float)):
+        bits.append(f"max bordered boxes: <b>{int(comp['max_bordered_boxes'])}</b>")
+    lines = [f"<p class=comp-meta>{' · '.join(bits)}</p>"] if bits else []
+    if comp.get("focal_zone"):
+        lines.append(f"<p><b>Focal zone:</b> {e(str(comp['focal_zone']))}</p>")
+    hier = [str(h) for h in (comp.get("hierarchy") or []) if str(h).strip()]
+    if hier:
+        lines.append("<p><b>Hierarchy:</b> " + " &rarr; ".join(e(h) for h in hier) + "</p>")
+    if comp.get("what_is_removed"):
+        lines.append(f"<p><b>What is removed:</b> {e(str(comp['what_is_removed']))}</p>")
+    return f"<div class=comp><h3>Composition grammar</h3>{''.join(lines)}</div>" if lines else ""
+
+
 def critique_html(d, key):
-    """what the blind critics said about this direction (rank of n, the cliche they named, what stays, the stronger version)"""
+    """what the blind critics said about this direction (rank of n, cliche, box slop, first 0.5s, what to remove, stronger)"""
     rows = []
     for c in d.get("critiques") or []:
         rank = c.get("ranking") or []
         if key not in rank:
             continue
         n = (c.get("notes") or {}).get(key) or {}
-        rows.append(f"<li><b>#{rank.index(key) + 1} of {len(rank)}</b> ({html.escape(str(c.get('judge')))}) - cliché: "
-                    f"<i>{html.escape(str(n.get('cliche', '')))}</i><br>remembered: {html.escape(str(n.get('remember', '')))}"
-                    f"<br>stronger: {html.escape(str(n.get('stronger', '')))}</li>")
+        extra_lines = []
+        if n.get("box_slop_check"):
+            extra_lines.append(f"<br>box-slop check: {html.escape(str(n.get('box_slop_check')))}")
+        if n.get("first_half_second"):
+            extra_lines.append(f"<br>first 0.5s: {html.escape(str(n.get('first_half_second')))}")
+        elif n.get("remember"):
+            extra_lines.append(f"<br>remembered: {html.escape(str(n.get('remember')))}")
+        if n.get("what_to_remove"):
+            extra_lines.append(f"<br>remove: {html.escape(str(n.get('what_to_remove')))}")
+        rows.append(
+            f"<li><b>#{rank.index(key) + 1} of {len(rank)}</b> ({html.escape(str(c.get('judge')))}) - cliché: "
+            f"<i>{html.escape(str(n.get('cliche', '')))}</i>{''.join(extra_lines)}"
+            f"<br>stronger: {html.escape(str(n.get('stronger', '')))}</li>"
+        )
     return f"<h3>Blind critique</h3><ul class=crit>{''.join(rows)}</ul>" if rows else ""
 
 
 def reel_html(out, key, still, brief_path=None):
-    """the signature moment in motion when `kit ui direct reel` made it (a GIF), else the still sketch"""
+    """prefer painted North Star `<key>.concept.png`, with layout wireframe/reel as collapsible reference"""
+    concept = os.path.join(out, f"{key}.concept.png")
     gif = os.path.join(out, f"{key}.reel.gif")
     stamp = os.path.getmtime(brief_path) if brief_path and os.path.isfile(brief_path) else 0
-    if os.path.isfile(gif) and os.path.getmtime(gif) >= stamp:
+    has_gif = os.path.isfile(gif) and os.path.getmtime(gif) >= stamp
+    if os.path.isfile(concept):
+        ref_html = f'<img class=frame src="{uri(still, 960)}">'
+        if has_gif:
+            with open(gif, "rb") as fh:
+                data = base64.b64encode(fh.read()).decode("ascii")
+            ref_html = f'<img class=frame src="data:image/gif;base64,{data}">'
+        return (
+            f'<img class=frame src="{uri(concept, 1280)}">'
+            f'<p class=why>Painted North Star Visual Target ({html.escape(key)}.concept.png)</p>'
+            f'<details class=wire><summary>Structural layout wireframe / motion sketch</summary>{ref_html}</details>'
+        )
+    if has_gif:
         with open(gif, "rb") as fh:
             data = base64.b64encode(fh.read()).decode("ascii")
         return f'<img class=frame src="data:image/gif;base64,{data}"><p class=why>the signature moment, in motion (a sketch)</p>'
@@ -926,7 +1099,7 @@ def cmd_board(a):
         rec = " rec" if (d.get("recommendation") or {}).get("key") == x["key"] else ""
         secs.append(f"""<section class="dir{rec}" id="d-{e(x['key'])}"><h2><span class=k>{e(x['key'])}</span> {e(x['title'])}{' <em>recommended</em>' if rec else ''}</h2>
 {reel_html(out, x["key"], fp, p)}<p class=big>{e(str(x.get('big_idea')))}</p>
-<p class=axes>{' · '.join(f'{e(k)}: <b>{e(str(v))}</b>' for k, v in ax.items())} · medium: <b>{e(str(x.get('medium')))}</b></p>
+<p class=axes>{' · '.join(f'{e(k)}: <b>{e(str(v))}</b>' for k, v in ax.items())} · medium: <b>{e(str(x.get('medium')))}</b></p>{composition_html(x)}
 <div class=cols><div><h3>How it moves</h3><p>{e(str(x.get('verb')))}</p><h3>Signature moment: {e(str((x.get('signature_moment') or {}).get('name')))}</h3><ol class=beats>{beats}</ol>
 <h3>Only here</h3><p>{e(str(x.get('only_here')))}</p><h3>What each screen becomes</h3><ul>{scr}</ul></div>
 <div><h3>Palette</h3><div class=sws>{sw}</div><p class=why>{e(str(pal.get('why')))}</p><h3>Type voice</h3>{spec}<p class=why>{e(str(tv.get('why')))}</p>
@@ -947,7 +1120,7 @@ em{{font-size:13px;color:#d9b44a;font-style:normal;margin-left:8px}} .frame{{wid
 .axes{{color:#aab}} .cols{{display:grid;grid-template-columns:1fr 1fr;gap:22px}} @media(max-width:860px){{.cols{{grid-template-columns:1fr}}}}
 h3{{margin:14px 0 4px;color:#cfd2ff;font-size:14px;text-transform:uppercase;letter-spacing:.06em}} .sws{{display:flex;flex-wrap:wrap;gap:8px}}
 .sw{{width:92px}} .chip{{height:40px;border-radius:4px;border:1px solid #333}} code{{color:#cde;font-size:12px}} .why{{color:#99a;font-size:13px}}
-.beats li{{margin-bottom:4px}} .crit li{{margin-bottom:6px;color:#d8d8e8}} .cover{{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:10px;margin:14px 0}} .cell{{display:flex;flex-direction:column;background:#141418;border-radius:8px;padding:6px;color:#e9e9ee;text-decoration:none}} .cell span{{color:#99a;font-size:13px}} .pick{{background:#0b0b0e;padding:8px 12px;border-radius:6px}} img{{max-width:100%}}
+.beats li{{margin-bottom:4px}} .crit li{{margin-bottom:6px;color:#d8d8e8}} .comp{{background:#191a22;padding:10px 14px;border-radius:8px;margin:10px 0;border-left:3px solid #d9b44a}} .comp p{{margin:4px 0}} .wire{{margin:8px 0}} .wire summary{{cursor:pointer;color:#9cf;font-size:13px}} .cover{{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:10px;margin:14px 0}} .cell{{display:flex;flex-direction:column;background:#141418;border-radius:8px;padding:6px;color:#e9e9ee;text-decoration:none}} .cell span{{color:#99a;font-size:13px}} .pick{{background:#0b0b0e;padding:8px 12px;border-radius:6px}} img{{max-width:100%}}
 </style></head><body><h1>{e(a.name)} - creative directions</h1><p class=ask>"{e(str(d.get('ask')))}"</p>
 <div class=read><b>The fantasy:</b> {e(str(r.get('fantasy')))}<br><b>The player:</b> {e(str(r.get('player')))}<br><b>When they look:</b> {e(str(r.get('moment_of_use')))}
 <ul>{words}</ul><b>Assumed (correct me):</b> {e('; '.join(r.get('assumptions') or []))}</div>
@@ -956,7 +1129,7 @@ h3{{margin:14px 0 4px;color:#cfd2ff;font-size:14px;text-transform:uppercase;lett
     page = os.path.join(out, "board.html")
     with open(page, "w", encoding="utf-8", newline="\n") as fh:
         fh.write(doc)
-    # one contact sheet of every frame (for a quick look)
+    # one contact sheet of every frame (for a quick look) + v11 board_cover.png
     if frames:
         tiles = [Image.open(f).resize((640, 360)) for f in frames]
         cols = 2
@@ -965,13 +1138,18 @@ h3{{margin:14px 0 4px;color:#cfd2ff;font-size:14px;text-transform:uppercase;lett
         for i, t in enumerate(tiles):
             sheet.paste(t, ((i % cols) * 640, (i // cols) * 360))
         sheet.save(os.path.join(out, "frames.jpg"), quality=88)
+    import direct_concept
+    board_cover = direct_concept.compose_board_cover(d, out, prefer_concept=True)
+    n_concepts = sum(1 for x in d.get("directions") or [] if str(x.get("title") or "").strip() and os.path.isfile(os.path.join(out, f"{x['key']}.concept.png")))
     note = f" ({len(errs)} check problem(s) - run kit ui direct check)" if errs else ""
     if skipped:
         note += f" ({len(skipped)} sketch element(s) skipped: {skipped[0]})"
-    return emit("pass", f"direct board {a.name}: {len(frames)} sketch frame(s) + board -> {page.replace(chr(92), '/')}{note}",
+    kind_lbl = f"{n_concepts} North Star concept(s) + {len(frames)} sketch frame(s)" if n_concepts else f"{len(frames)} sketch frame(s)"
+    return emit("pass", f"direct board {a.name}: {kind_lbl} + board -> {page.replace(chr(92), '/')}{note}",
                 f"fix the skipped element(s) in the brief's frame: {skipped[0]}" if skipped else
-                f"show the owner {page.replace(chr(92), '/')}; their pick: lune run kit ui direct pick {a.name} <key> \"<their words>\" --by owner",
-                page=page.replace(chr(92), "/"), frames=[f.replace(chr(92), "/") for f in frames], skipped=skipped)
+                f"show the owner {board_cover.replace(chr(92), '/')} and {page.replace(chr(92), '/')}; their pick: lune run kit ui direct pick {a.name} <key> \"<their words>\" --by owner",
+                page=page.replace(chr(92), "/"), board_cover=board_cover.replace(chr(92), "/"),
+                frames=[f.replace(chr(92), "/") for f in frames], concepts=n_concepts, skipped=skipped)
 
 
 # ------------------------------------------------------------------ pick
@@ -1072,8 +1250,17 @@ def draft_identity(d, x, ident):
     for k, v in raw_shape.items():
         if k not in shape:
             shape[k] = v
+    direction_meta = {"brief": d["name"], "key": x["key"], "game": d.get("game")}
+    concept_png = os.path.join(out_dir(d), f"{x['key']}.concept.png")
+    if os.path.isfile(concept_png):
+        direction_meta["visual_target"] = concept_png.replace(chr(92), "/")
+    elif x.get("visual_target"):
+        direction_meta["visual_target"] = str(x["visual_target"]).replace(chr(92), "/")
+    comp = x.get("composition")
+    if isinstance(comp, dict) and any(comp.get(k) for k in ("archetype", "focal_zone", "what_is_removed")):
+        direction_meta["composition"] = dict(comp)
     return {
-        "name": ident, "direction": {"brief": d["name"], "key": x["key"], "game": d.get("game")},
+        "name": ident, "direction": direction_meta,
         "about": f"{x.get('title')}: {x.get('big_idea')}",
         "world": (d.get("context") or {}).get("pitch") or "",
         "tokens": tokens,
@@ -1247,7 +1434,7 @@ def cmd_index(a):
         cells = []
         for x in [x for x in d.get("directions") or [] if str(x.get("title") or "").strip()]:
             n_dirs += 1
-            pic = next((p for p in (os.path.join(out, f"{x['key']}.strip.jpg"), os.path.join(out, f"{x['key']}.jpg")) if os.path.isfile(p)), None)
+            pic = next((p for p in (os.path.join(out, f"{x['key']}.concept.png"), os.path.join(out, f"{x['key']}.strip.jpg"), os.path.join(out, f"{x['key']}.jpg")) if os.path.isfile(p)), None)
             img = f'<img src="{uri(pic, 420)}">' if pic else '<div class=none>no sketch yet</div>'
             star = " ★" if x["key"] == rec else ""
             cells.append(f'<div class=cell>{img}<b>{e(x["key"])} · {e(x["title"])}{star}</b><span>{e(str((x.get("signature_moment") or {}).get("name") or ""))}</span></div>')
@@ -1473,6 +1660,19 @@ def main(argv=None):
         s = sub.add_parser(c)
         s.add_argument("name")
         s.add_argument("--game", default=None)
+        if c == "check":
+            s.add_argument("--strict-v11", action="store_true", help="treat missing v11 composition metadata as an error")
+    co = sub.add_parser("concept")
+    co.add_argument("name")
+    co.add_argument("keys", nargs="*")
+    co.add_argument("--game", default=None)
+    co.add_argument("--engine", choices=("flux", "qwen", "sdxl", "auto"), default="auto")
+    co.add_argument("--world", default=None)
+    co.add_argument("--size", default="1280x720")
+    co.add_argument("--dry-run", action="store_true")
+    co.add_argument("--upscale", action="store_true")
+    co.add_argument("--seed", type=int, default=1)
+    co.add_argument("--steps", type=int, default=None)
     pk = sub.add_parser("pick")
     pk.add_argument("name")
     pk.add_argument("key")
@@ -1519,7 +1719,21 @@ def main(argv=None):
     rl.add_argument("--width", type=int, default=640)
     a = ap.parse_args(argv)
     if not a.cmd:
-        return emit("fail", "direct: new | spark | check | board | reel | critique | pick | sources | status | learn | index", "lune run kit ui direct new <name> --ask \"<the owner's words>\"")
+        return emit("fail", "direct: new | spark | check | concept | board | reel | critique | pick | sources | status | learn | index", "lune run kit ui direct new <name> --ask \"<the owner's words>\"")
+    if a.cmd == "concept":
+        import direct_concept
+        c_argv = [a.name, *a.keys, "--engine", a.engine, "--size", a.size, "--seed", str(a.seed)]
+        if a.game:
+            c_argv += ["--game", a.game]
+        if a.world:
+            c_argv += ["--world", a.world]
+        if a.dry_run:
+            c_argv.append("--dry-run")
+        if a.upscale:
+            c_argv.append("--upscale")
+        if a.steps is not None:
+            c_argv += ["--steps", str(a.steps)]
+        return direct_concept.main(c_argv)
     if a.cmd == "critique":
         import direct_critique
         return direct_critique.main([a.name, "--seed", str(a.seed), "--judge", a.judge] + (["--game", a.game] if a.game else [])

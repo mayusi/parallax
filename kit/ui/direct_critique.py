@@ -1,12 +1,14 @@
-"""direct_critique.py — a BLIND critique round for a direction board (v8.3). The author is the worst judge of their own
+"""direct_critique.py — a BLIND critique round for a direction board (v11). The author is the worst judge of their own
 originality; a fresh reviewer who sees the directions numbered in a random order - no titles, no recommendation -
-ranks them, names each one's CLICHE (what a lazy version of it already is), says what they would remember tomorrow,
-and gives each a stronger version. The answers go into the brief and onto the board; the owner still picks.
+ranks them against 5 blunt studio questions (`cliche`, `box_slop_check`, `first_half_second`, `what_to_remove`,
+`stronger`). Prefers painted North Star `<key>.concept.png` frames over wireframe sketches when present.
 
     python kit/ui/direct_critique.py <brief> [--game G] [--seed 5]                  the packet
-        -> build/judge/ui/directions/<game>/<brief>/ brief.md + <n>.jpg (each direction's moment strip or frame) + key.json
+        -> build/judge/ui/directions/<game>/<brief>/ brief.md + <n>.png|<n>.jpg + key.json
     python kit/ui/direct_critique.py <brief> --record <answers.json> [--judge "<who>"]
-        answers.json: {"ranking": [n, ...], "notes": {"<n>": {"cliche": "", "remember": "", "stronger": ""}}}
+        answers.json: {"ranking": [n, ...], "notes": {"<n>": {"cliche": "", "box_slop_check": "",
+                       "first_half_second": "", "what_to_remove": "", "stronger": ""}}}
+        (also backwards compatible with legacy {"cliche", "remember", "stronger"} notes)
 """
 import argparse
 import json
@@ -19,6 +21,8 @@ import time
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import direct  # noqa: E402
+
+CRITIQUE_QUESTIONS = ("cliche", "box_slop_check", "first_half_second", "what_to_remove", "stronger")
 
 
 def emit(status, summary, next_action, **extra):
@@ -37,33 +41,63 @@ def packet(name, d, seed=5, force=False):
         shutil.rmtree(out)
     os.makedirs(out)
     src = direct.out_dir(d)
-    key, blocks = {}, []
+    key, blocks, has_painted = {}, [], False
     for n, i in enumerate(order, 1):
         x = dirs[i]
         key[str(n)] = x["key"]
-        pic = next((p for p in (os.path.join(src, f"{x['key']}.strip.jpg"), os.path.join(src, f"{x['key']}.jpg")) if os.path.isfile(p)), None)
+        pic = next(
+            (p for p in (
+                os.path.join(src, f"{x['key']}.concept.png"),
+                os.path.join(src, f"{x['key']}.strip.jpg"),
+                os.path.join(src, f"{x['key']}.jpg"),
+            ) if os.path.isfile(p)),
+            None,
+        )
+        pic_ext = ".png" if (pic and pic.endswith(".concept.png")) else ".jpg"
+        pic_name = f"{n}{pic_ext}"
         if pic:
-            shutil.copyfile(pic, os.path.join(out, f"{n}.jpg"))
+            shutil.copyfile(pic, os.path.join(out, pic_name))
+            if pic.endswith(".concept.png"):
+                has_painted = True
         beats = "; ".join(f"{b[0]}s {b[1]}" for b in (x.get("signature_moment") or {}).get("beats") or [] if isinstance(b, (list, tuple)) and len(b) >= 2)
-        blocks.append(f"### {n}\n- the idea: {x.get('big_idea')}\n- how it moves: {x.get('verb')}\n- its moment: {beats}\n"
-                      f"- picture: `{n}.jpg`" + (" (six frames across the moment)" if pic and pic.endswith("strip.jpg") else ""))
+        pic_note = (
+            " (painted North Star visual target)"
+            if pic and pic.endswith(".concept.png")
+            else (" (six frames across the moment)" if pic and pic.endswith("strip.jpg") else "")
+        )
+        comp = x.get("composition") if isinstance(x.get("composition"), dict) else {}
+        comp_line = ""
+        if comp.get("archetype"):
+            fs = f", focal {int(round(float(comp['focal_share']) * 100))}%" if isinstance(comp.get("focal_share"), (int, float)) else ""
+            bs = f", breathing {int(round(float(comp['breathing_space']) * 100))}%" if isinstance(comp.get("breathing_space"), (int, float)) else ""
+            rm = f", removed: {comp.get('what_is_removed')}" if comp.get("what_is_removed") else ""
+            comp_line = f"\n- composition: {comp.get('archetype')}{fs}{bs}{rm}"
+        blocks.append(f"### {n}\n- the idea: {x.get('big_idea')}\n- how it moves: {x.get('verb')}\n- its moment: {beats}{comp_line}\n"
+                      f"- picture: `{pic_name}`{pic_note}")
     ask = d.get("ask")
+    medium_note = (
+        "a Roblox game; the pictures include PAINTED NORTH STAR VISUAL TARGETS — judge composition, focal hierarchy, breathing room, and AAA craft ruthlessly"
+        if has_painted
+        else "a Roblox game; the pictures are SKETCHES of each direction on the game's world, not finished art"
+    )
     doc = f"""# Blind critique: {len(dirs)} directions for one screen
 
-The ask was: "{ask}" (a Roblox game; the pictures are SKETCHES of each direction on the game's world, not finished art).
+The ask was: "{ask}" ({medium_note}).
 You see the directions numbered in a random order; their names and the author's favourite are hidden.
 
 {chr(10).join(blocks)}
 
 ## Answer (write `answers.json` beside this file)
 ```
-{{"ranking": [<most original first, by number>],
+{{"ranking": [<most original & strongest craft first, by number>],
   "notes": {{"<n>": {{"cliche": "what a lazy version of this already is (name the game or trope)",
-                    "remember": "the one thing you would remember tomorrow (or 'nothing')",
-                    "stronger": "one change that would make it unforgettable"}}}}}}
+                    "box_slop_check": "does this feel like a multi-box debug dashboard or a real art-directed composition?",
+                    "first_half_second": "what hits your eye in the first 0.5 seconds (one dominant hero, or clutter)?",
+                    "what_to_remove": "which border, panel, widget, or label should be REMOVED so the screen breathes?",
+                    "stronger": "one concrete change that would make it unforgettable"}}}}}}
 ```
-Rank by ORIGINALITY and how memorable the moment is, not by polish (they are sketches). Be blunt: a cliché named is
-worth more than praise. Do not open key.json.
+Rank by ORIGINALITY, SPATIAL COMPOSITION, and AAA CRAFT — punish multi-box feature dumps and visual clichés. Be blunt:
+a cliché or box-slop flaw named is worth more than praise. Do not open key.json.
 """
     with open(os.path.join(out, "brief.md"), "w", encoding="utf-8", newline="\n") as fh:
         fh.write(doc)

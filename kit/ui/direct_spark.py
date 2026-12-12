@@ -85,6 +85,95 @@ INVERSIONS = ["what if the HUD showed only what the ENEMY knows?", "what if noth
               "what if winning made the UI disappear?", "what if every number counted DOWN to something?",
               "what if the UI were the opposite colour mood of the world?", "what if the UI remembered the whole round?"]
 
+# 12 proven real-world AAA / editorial spatial composition grammars (v11: every direction starts from a
+# real spatial grammar, never a multi-box feature-dump dashboard)
+COMPOSITION_GRAMMARS = [
+    {
+        "id": "swiss_editorial_asymmetry",
+        "name": "Swiss editorial asymmetry",
+        "archetype": "editorial_split",
+        "grammar": "commanding 60/40 asymmetric split: monumental visual subject on one side, razor-sharp typographic column and open paper/dark field on the other",
+        "remove": "no equal-width card grid, no outer frame border, no boxy header bar",
+    },
+    {
+        "id": "museum_dark_pedestal",
+        "name": "Museum dark-pedestal spotlight",
+        "archetype": "full_bleed_sanctum",
+        "grammar": "single hero object bathed in directional gallery spotlight on a deep atmospheric dark void, with whisper-quiet museum placard caption at one margin",
+        "remove": "no surrounding stat panels, no background wallpaper, no boxed tooltips",
+    },
+    {
+        "id": "atlus_diagonal_slash",
+        "name": "Atlus diagonal slash tension",
+        "archetype": "asymmetric_diagonal_stair",
+        "grammar": "bold kinetic diagonal axis slicing across open space with stair-stepped typographic strips and one oversized character/weapon silhouette",
+        "remove": "no rectilinear boxes, no symmetrical grid alignment, no static tab bar",
+    },
+    {
+        "id": "supergiant_borderless_stage",
+        "name": "Supergiant borderless stage",
+        "archetype": "hero_stage_left_rail",
+        "grammar": "borderless painted theatrical backdrop where a slim left navigation rail yields 70%+ of the viewport to the luminous hero stage",
+        "remove": "no modal container wall, no boxed footer, no competing secondary panels",
+    },
+    {
+        "id": "fromsoftware_negative_space",
+        "name": "FromSoftware vast negative-space restraint",
+        "archetype": "full_bleed_sanctum",
+        "grammar": "expansive dark atmospheric silence (>40% empty breathing space), hairline gilded dividers, serif gravitas, and one solemn central relic",
+        "remove": "no filled box backgrounds, no neon glow borders, no icon clutter",
+    },
+    {
+        "id": "larian_manuscript_marginalia",
+        "name": "Larian illuminated manuscript marginalia",
+        "archetype": "editorial_split",
+        "grammar": "ornate sculpted centerpiece framed by delicate marginalia rules and heraldic corner flourishes while keeping the main reading field airy",
+        "remove": "no flat grey sub-panels, no stacked stat boxes, no uniform grid cells",
+    },
+    {
+        "id": "bungie_floating_clusters",
+        "name": "Bungie floating spatial clusters",
+        "archetype": "floating_atelier",
+        "grammar": "borderless floating clusters anchored by clean spatial alignment and crisp typography over live 3D depth with zero opaque container walls",
+        "remove": "no heavy panel fills, no boxed borders, no nested card frames",
+    },
+    {
+        "id": "bioshock_brass_tabletop",
+        "name": "BioShock brass tabletop vignette",
+        "archetype": "diegetic_workbench",
+        "grammar": "tactile physical tabletop apparatus lit by warm practical tungsten lamps with recessed brass dials and zero detached floating windows",
+        "remove": "no screen-space HUD boxes, no flat digital sliders, no sterile popups",
+    },
+    {
+        "id": "orbital_astrolabe_focus",
+        "name": "Orbital astrolabe radial focus",
+        "archetype": "radial_focus_minimal",
+        "grammar": "one sculpted concentric ring mechanism orbiting the hero artifact, releasing the four corners to uninterrupted atmospheric space",
+        "remove": "no rectangular sidebars, no corner widget stacks, no boxy action bars",
+    },
+    {
+        "id": "theatrical_shutter_triptych",
+        "name": "Theatrical shutter triptych reveal",
+        "archetype": "triptych_shutter_reveal",
+        "grammar": "three asymmetrical vertical architectural shutters parting to frame one dominant centerpiece, creating tall editorial rhythm",
+        "remove": "no horizontal multi-box rows, no equal-height grid tiles, no modal border",
+    },
+    {
+        "id": "optical_rangefinder_lens",
+        "name": "Optical rangefinder diegetic lens",
+        "archetype": "diegetic_lens_hud",
+        "grammar": "curved optical reticle arcs and micro-etched glass tick marks hugging the periphery so the central world stays completely clear",
+        "remove": "no solid opaque panels, no boxy minimap frame, no corner stat walls",
+    },
+    {
+        "id": "atelier_archival_folio",
+        "name": "Archival folio plate & margin",
+        "archetype": "hero_stage_left_rail",
+        "grammar": "full-bleed specimen plate anchored by a narrow tactile index spine on the left and a single engraved provenance callout at bottom-right",
+        "remove": "no four-quadrant dashboard layout, no boxed filter bars, no overlapping badges",
+    },
+]
+
 
 NOT_THINGS = {"battlegrounds", "anime", "manner", "showcase", "players", "player", "game", "games", "world", "lane",
               "kit's", "fourth", "third", "second", "first", "built", "night", "fight", "style", "genre", "source"}
@@ -116,18 +205,22 @@ def sparks(d, n=12, seed=7):
     crafts = [c for c in CRAFTS if not (direct.content_words(c[0]) & used)]
     rng.shuffle(media)
     rng.shuffle(crafts)
+    grammars = list(COMPOSITION_GRAMMARS)
+    rng.shuffle(grammars)
     share = craft_share()
     out, seen = [], set()
     for i in range(n):
         o = rng.choice(objs)
         voice = rng.choice(VOICES)
+        cg = grammars[i % len(grammars)]
         if crafts and (rng.random() < share or not media):
             c, process = crafts.pop()
             if (o, c) in seen:
                 continue
             seen.add((o, c))
-            out.append({"spark": f"the HUD IS the {o} made by {c}: its animation IS the process - {process}, spoken by {voice}",
+            out.append({"spark": f"the HUD IS the {o} made by {c}: its animation IS the process - {process}, spoken by {voice} (staged via {cg['name']})",
                         "object": o, "craft": c, "process": process, "voice": voice,
+                        "composition_grammar": dict(cg),
                         "constraint": rng.choice(CONSTRAINTS), "inversion": rng.choice(INVERSIONS)})
             continue
         if not media:
@@ -137,8 +230,9 @@ def sparks(d, n=12, seed=7):
         if (o, m) in seen:
             continue
         seen.add((o, m))
-        out.append({"spark": f"the HUD IS the {o} treated as {m}: it {v}, spoken by {voice}",
+        out.append({"spark": f"the HUD IS the {o} treated as {m}: it {v}, spoken by {voice} (staged via {cg['name']})",
                     "object": o, "medium": m, "verb": v, "voice": voice,
+                    "composition_grammar": dict(cg),
                     "constraint": rng.choice(CONSTRAINTS), "inversion": rng.choice(INVERSIONS)})
     return out
 
