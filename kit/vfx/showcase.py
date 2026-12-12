@@ -131,6 +131,8 @@ def build_record_url(
     studio: bool = False,
     noactor: bool = False,
     orbit: float | None = None,
+    subframes: int | None = None,
+    shutter: float | None = None,
 ) -> str:
     """Build the headless browser player recording URL."""
     view_list = ",".join(views)
@@ -153,6 +155,10 @@ def build_record_url(
         orbit_val = float(orbit)
         orbit_str = str(int(round(orbit_val))) if abs(orbit_val - round(orbit_val)) < 1e-6 else f"{orbit_val:g}"
         url += f"&orbit={orbit_str}"
+    if subframes is not None and int(subframes) > 1:
+        sf_val = max(1, int(subframes))
+        sh_val = 0.5 if shutter is None else max(0.0, min(1.0, float(shutter)))
+        url += f"&subframes={sf_val}&shutter={sh_val:g}"
     return url
 
 
@@ -509,7 +515,7 @@ def find_missing_bundle_assets(bundle: dict[str, Any]) -> list[str]:
             missing.add(f"fractures/{pieces_name}.json")
         params = el.get("params")
         seq_name = None
-        if el.get("shape") == "seq":
+        if el.get("shape") in ("seq", "links"):
             if isinstance(params, dict) and isinstance(params.get("seq"), str):
                 seq_name = params["seq"]
             elif isinstance(el.get("seq"), str):
@@ -561,6 +567,20 @@ def build_play_bundle(
                     textures[key] = tex_entry
         except (OSError, ValueError):
             pass
+
+    # Ensure any shader utility texture referenced via uvDistort.map / refract.map / alphaCutout.map is served in bundle
+    tex_dir = os.path.join(build_root, "textures")
+    for el in expanded_preset.get("layers") or []:
+        if not isinstance(el, dict):
+            continue
+        for shader_key in ("uvDistort", "refract", "alphaCutout"):
+            cfg = el.get(shader_key)
+            if isinstance(cfg, dict):
+                mkey = cfg.get("map")
+                if isinstance(mkey, str) and mkey.strip() and mkey.strip() not in textures:
+                    mk = mkey.strip()
+                    if os.path.isfile(os.path.join(tex_dir, f"{mk}.png")):
+                        textures[mk] = {"url": f"/textures/{mk}.png", "grid": 1}
 
     views: dict[str, Any] = {}
     views_path = os.path.join(HERE, "views.json")
@@ -662,7 +682,7 @@ def build_play_bundle(
 
         params = el.get("params")
         sname = None
-        if el.get("shape") == "seq":
+        if el.get("shape") in ("seq", "links"):
             if isinstance(params, dict) and isinstance(params.get("seq"), str):
                 sname = params["seq"]
             elif isinstance(el.get("seq"), str):
@@ -763,6 +783,8 @@ def record_views(
     studio: bool = False,
     noactor: bool = False,
     orbit: float | None = None,
+    subframes: int | None = None,
+    shutter: float | None = None,
 ) -> dict[str, Any]:
     """Start ephemeral capture.py serve and record all views via headless Edge/Chrome."""
     browser_bin = find_browser()
@@ -813,6 +835,8 @@ def record_views(
         studio=studio,
         noactor=noactor,
         orbit=orbit,
+        subframes=subframes,
+        shutter=shutter,
     )
     prof = tempfile.mkdtemp(prefix="showcase_br_")
     br = subprocess.Popen(
@@ -935,12 +959,19 @@ def _pick_studio_beats(
     n = len(indices)
 
     exclude_windows = LG._impact_flash_windows(preset_doc) if isinstance(preset_doc, dict) else None
-    peak_pick = _pick_peak_frame_path(
-        dark_frames_dir,
-        view=view,
-        exclude_windows=exclude_windows,
+    peak_pick = SP.select_climax_hero_frame(
+        dark_map,
+        preset_doc=preset_doc,
         fps=fps,
+        exclude_windows=exclude_windows,
     )
+    if not peak_pick:
+        peak_pick = _pick_peak_frame_path(
+            dark_frames_dir,
+            view=view,
+            exclude_windows=exclude_windows,
+            fps=fps,
+        )
     if peak_pick:
         climax_idx, hero_path = peak_pick
     else:
@@ -1028,6 +1059,8 @@ def run_showcase(
     studio: bool = False,
     orbit: float | None = None,
     studio_fps: float | None = None,
+    shutter: float | None = None,
+    subframes: int | None = None,
     studio_gallery: list[str] | None = None,
     gallery_cols: int = 3,
     gallery_title: str | None = None,
@@ -1151,16 +1184,18 @@ def run_showcase(
     if raw_booth:
         exp_booth = expanded_preset.setdefault("booth", {})
         if isinstance(exp_booth, dict):
-            for key in ("stage", "targetPos", "actorAnim", "animTimes", "targetAnim", "targetAnimTimes", "sky", "viewDefs"):
+            for key in ("stage", "targetPos", "actorAnim", "animTimes", "targetAnim", "targetAnimTimes", "sky", "viewDefs", "shutter"):
                 if key in raw_booth and key not in exp_booth:
                     exp_booth[key] = raw_booth[key]
-            # Preserve authored camera paths inside booth.viewDefs[v].path if expand stripped them
+            # Preserve authored camera paths & v5.0 camera keys inside booth.viewDefs[v] if expand stripped them
             if isinstance(raw_booth.get("viewDefs"), dict) and isinstance(exp_booth.get("viewDefs"), dict):
                 for vname, vdef in raw_booth["viewDefs"].items():
-                    if isinstance(vdef, dict) and "path" in vdef:
+                    if isinstance(vdef, dict):
                         exp_vdef = exp_booth["viewDefs"].setdefault(vname, {})
-                        if isinstance(exp_vdef, dict) and "path" not in exp_vdef:
-                            exp_vdef["path"] = vdef["path"]
+                        if isinstance(exp_vdef, dict):
+                            for cam_key in ("path", "pathMode", "handheld", "rackFocus", "roll"):
+                                if cam_key in vdef and cam_key not in exp_vdef:
+                                    exp_vdef[cam_key] = vdef[cam_key]
     for meta_key in ("meta", "title", "vfx_category", "category", "family", "tier"):
         if meta_key in preset_doc and meta_key not in expanded_preset:
             expanded_preset[meta_key] = preset_doc[meta_key]
@@ -1181,6 +1216,13 @@ def run_showcase(
         studio_fps_eff = SP.STUDIO_GIF_FPS if studio_fps is None else max(1.0, float(studio_fps))
         rec_fps = max(1, int(round(studio_fps_eff)))
         gif_duration_ms = SP.STUDIO_GIF_FRAME_MS if studio_fps is None else None
+        booth_shutter = (expanded_preset.get("booth") or {}).get("shutter") if isinstance(expanded_preset.get("booth"), dict) else None
+        studio_shutter = (
+            float(shutter)
+            if shutter is not None
+            else (float(booth_shutter) if isinstance(booth_shutter, (int, float)) and not isinstance(booth_shutter, bool) else 0.5)
+        )
+        studio_subframes = 4 if subframes is None else max(1, int(subframes))
         dark_run_name = f"{preset_name}_studio_dark_play"
         light_run_name = f"{preset_name}_studio_light_play"
         dark_frames_dir = os.path.join(booth_dir, dark_run_name)
@@ -1213,6 +1255,8 @@ def run_showcase(
                 studio=True,
                 noactor=True,
                 orbit=orbit_deg,
+                subframes=studio_subframes,
+                shutter=studio_shutter,
             )
             gates["record_studio_dark"] = {
                 "ok": rec_dark["ok"],
@@ -1221,6 +1265,8 @@ def run_showcase(
                 "orbit": orbit_deg,
                 "camera_path_active": has_cam_path,
                 "fps": rec_fps,
+                "subframes": studio_subframes,
+                "shutter": studio_shutter,
                 "url": rec_dark.get("url"),
                 "error": rec_dark.get("error"),
             }
@@ -1249,6 +1295,8 @@ def run_showcase(
                 studio=True,
                 noactor=True,
                 orbit=0.0,
+                subframes=studio_subframes,
+                shutter=studio_shutter,
             )
             gates["record_studio_light"] = {
                 "ok": rec_light["ok"],
@@ -1460,6 +1508,8 @@ def run_showcase(
             "camera_path_active": has_cam_path,
             "studio_fps": gif_res.get("fps"),
             "gif_duration_ms": gif_res.get("duration_ms"),
+            "subframes": studio_subframes,
+            "shutter": studio_shutter,
             "summary": f"showcase {preset_name} (studio): gates, plate & motion strip passed -> {target_out.replace(chr(92), '/')}",
             "gates": gates,
             "pov_metrics": pov_metrics,
@@ -1721,6 +1771,8 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--studio", action="store_true", help="Pro Studio presentation mode: pure-VFX cyclorama captures, full-bleed 960x540 hero GIF (30ms exact / 33.3fps), 2400x1350 ArtStation breakdown plate, and 8-beat motion strip")
     parser.add_argument("--orbit", type=float, default=None, help="Smooth turntable camera orbit sweep in degrees for --studio mode (default: 14.0 when --studio is set)")
     parser.add_argument("--studio-fps", type=float, default=None, help="Override Pro Studio capture FPS (default: 33.333 fps / exact 30 ms GIF cadence; legacy non-studio --fps 24 untouched)")
+    parser.add_argument("--shutter", type=float, default=None, help="Cinema shutter angle fraction for sub-frame motion blur (default: 0.5 = 180 deg in --studio mode)")
+    parser.add_argument("--subframes", type=int, default=None, help="Sub-frame accumulation samples per recorded frame (default: 4 in --studio mode, 1 in legacy mode)")
     parser.add_argument("--studio-gallery", nargs="+", default=None, help="Compose an ArtStation gallery sheet (2400x1080 3x2 or 2400x1500 3x3) from studio plate PNGs or showcase directories")
     parser.add_argument("--gallery-cols", type=int, default=3, help="Column count for --studio-gallery (default: 3)")
     parser.add_argument("--gallery-title", default=None, help="Optional header title for --studio-gallery")
@@ -1755,6 +1807,8 @@ def main(argv: list[str] | None = None) -> int:
         studio=ns.studio,
         orbit=ns.orbit,
         studio_fps=ns.studio_fps,
+        shutter=ns.shutter,
+        subframes=ns.subframes,
         studio_gallery=gallery_items,
         gallery_cols=ns.gallery_cols,
         gallery_title=ns.gallery_title,

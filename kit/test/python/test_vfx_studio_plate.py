@@ -6,6 +6,7 @@ import importlib.util
 import json
 import os
 import re
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -712,6 +713,149 @@ class TestShowcaseStudioWiring(unittest.TestCase):
             self.assertEqual(mm["url"], "/textures/missing_maps.png")
             self.assertNotIn("normalUrl", mm)
             self.assertNotIn("roughnessUrl", mm)
+
+    def test_v5_subframes_shutter_url_and_uvdistort_links_bundle(self):
+        url_mb = SC.build_record_url(
+            "crimson_chain_sovereign",
+            ["hero"],
+            port=8111,
+            fps=33,
+            clean=True,
+            sky="studio_dark",
+            studio=True,
+            noactor=True,
+            orbit=0.0,
+            subframes=4,
+            shutter=0.5,
+        )
+        self.assertIn("&subframes=4&shutter=0.5", url_mb)
+
+        url_no_mb = SC.build_record_url("crimson_chain_sovereign", ["hero"], port=8111, fps=24, subframes=1, shutter=0.5)
+        self.assertNotIn("subframes=", url_no_mb)
+        self.assertNotIn("shutter=", url_no_mb)
+
+        with tempfile.TemporaryDirectory(prefix="sc_v5_bundle_") as tmp:
+            effects_dir = os.path.join(tmp, "effects")
+            seq_dir = os.path.join(effects_dir, "seq")
+            build_root = os.path.join(tmp, "build")
+            play_dir = os.path.join(build_root, "vfx", "play")
+            tex_dir = os.path.join(build_root, "textures")
+            os.makedirs(seq_dir, exist_ok=True)
+            os.makedirs(tex_dir, exist_ok=True)
+
+            _make_studio_frame(os.path.join(tex_dir, "custom_flow_map.png"), bg=(128, 128, 128), size=(32, 32))
+            with open(os.path.join(seq_dir, "chain_whip_spine.json"), "w", encoding="utf-8") as fh:
+                json.dump({"frames": [[[0, 0, 0], [0, 1, 0]]]}, fh)
+
+            preset = {
+                "version": 3,
+                "name": "v5_links_demo",
+                "duration": 2.0,
+                "layers": [
+                    {
+                        "name": "whip_links",
+                        "kind": "mesh",
+                        "shape": "links",
+                        "params": {"seq": "chain_whip_spine"},
+                        "uvDistort": {"map": "custom_flow_map", "strength": 0.12},
+                    }
+                ],
+            }
+            bundle_path = SC.build_play_bundle(
+                "v5_links_demo",
+                preset,
+                effects_dir=effects_dir,
+                play_dir=play_dir,
+                build_root=build_root,
+                strict=True,
+            )
+            with open(bundle_path, encoding="utf-8") as fh:
+                bundle = json.load(fh)
+            self.assertIn("custom_flow_map", bundle["textures"])
+            self.assertEqual(bundle["textures"]["custom_flow_map"]["url"], "/textures/custom_flow_map.png")
+            self.assertIn("chain_whip_spine", bundle["seq"])
+
+    def test_climax_aware_hero_selector_prefers_act3_over_calm_act1(self):
+        with tempfile.TemporaryDirectory(prefix="sp_climax_") as tmp:
+            fmap = {}
+            # 20 frames across 4.0s (5 fps): Act I (f2-f4) has a bright calm static disc;
+            # Act III (f13-f15, t=2.4-2.8s) has dynamic expanding climax energy.
+            for i in range(1, 21):
+                p = os.path.join(tmp, f"hero_{i:03d}.png")
+                if i == 1:
+                    _make_studio_frame(p, bg=(10, 12, 18), blobs=[])
+                elif 2 <= i <= 4:
+                    # Static calm opening prop (same radius every frame -> low motion)
+                    _make_studio_frame(p, bg=(10, 12, 18), blobs=[(320, 180, 62, (205, 165, 80))])
+                elif 12 <= i <= 16:
+                    # Dynamic climax burst changing every frame
+                    r = 45 + (i - 12) * 14
+                    _make_studio_frame(
+                        p,
+                        bg=(10, 12, 18),
+                        blobs=[
+                            (320, 180, r, (240, 110, 35)),
+                            (320 + (i - 14) * 18, 180, max(16, r // 2), (75, 185, 250)),
+                        ],
+                    )
+                else:
+                    _make_studio_frame(p, bg=(10, 12, 18), blobs=[(320, 180, 22, (60, 80, 110))])
+                fmap[i] = p
+
+            preset_doc = {
+                "version": 3,
+                "duration": 4.0,
+                "beats": {"act1_omen": 0.2, "act2_rise": 1.2, "act3_climax_strike": 2.4, "act4_resolve": 3.4},
+                "meta": {
+                    "storyboard": [
+                        {"act": "act1", "cause": "a", "motion_intent": "b", "focal_subject": "c"},
+                        {"act": "act2", "cause": "a", "motion_intent": "b", "focal_subject": "c"},
+                        {"act": "act3", "cause": "a", "motion_intent": "b", "focal_subject": "c"},
+                        {"act": "act4", "cause": "a", "motion_intent": "b", "focal_subject": "c"},
+                    ]
+                },
+            }
+            pick = SP.select_climax_hero_frame(fmap, preset_doc=preset_doc, fps=5.0)
+            self.assertIsNotNone(pick)
+            best_idx, _best_path = pick
+            self.assertGreaterEqual(best_idx, 12)
+            self.assertLessEqual(best_idx, 16)
+
+    def test_studio_plate_compare_subcommand_builds_side_by_side_plate(self):
+        with tempfile.TemporaryDirectory(prefix="sp_cmp_") as tmp:
+            before_png = _make_studio_frame(os.path.join(tmp, "demo_v45.png"), blobs=[(320, 180, 50, (190, 140, 60))])
+            after_png = _make_studio_frame(os.path.join(tmp, "demo_v50.png"), blobs=[(320, 180, 75, (250, 160, 40)), (350, 170, 35, (60, 195, 255))])
+            out_cmp = os.path.join(tmp, "comparison.png")
+
+            proc = subprocess.run(
+                [
+                    sys.executable,
+                    STUDIO_PLATE_PY,
+                    "compare",
+                    "--before",
+                    before_png,
+                    "--after",
+                    after_png,
+                    "--out",
+                    out_cmp,
+                    "--left-label",
+                    "v4.5",
+                    "--right-label",
+                    "v5.0",
+                ],
+                capture_output=True,
+                text=True,
+                timeout=30,
+                check=False,
+            )
+            self.assertEqual(proc.returncode, 0, proc.stderr or proc.stdout)
+            verdict = json.loads(proc.stdout.strip().splitlines()[-1])
+            self.assertEqual(verdict["status"], "pass")
+            self.assertEqual(verdict["count"], 1)
+            self.assertTrue(os.path.isfile(out_cmp))
+            with Image.open(out_cmp) as im:
+                self.assertEqual(im.size, (2400, 920))
+                self.assertEqual(im.getpixel((10, 10)), SP.MATTE_BG)
 
 
 if __name__ == "__main__":

@@ -5,9 +5,11 @@ breakdown plates with zero HUD overlays or neon boxes stamped over the artwork.
 
 Public API:
   - extract_palette_swatches(image_path, count=5)
+  - select_climax_hero_frame(frames, preset_doc=None, fps=24.0, exclude_windows=None)
   - build_studio_hero_gif(frame_paths, out_gif, size=(960, 540), fps=24)
   - build_studio_plate(hero_path, beat_paths, light_path, out_png, title, subtitle, metrics_line=None, swatches=None)
   - build_gallery_sheet(items, out_png, cols=3, title=..., subtitle=...)
+  - build_comparison_plate(pairs, out_png, left_label="v4.5", right_label="v5.0", ...)
   - export_mp4_if_available(frame_paths, out_mp4, fps=24, size=(1280, 720))
 """
 
@@ -303,6 +305,168 @@ def extract_palette_swatches(image_path: str, count: int = 5) -> list[dict[str, 
         rgb_int = [int(max(0, min(255, round(float(v))))) for v in c]
         swatches.append({"rgb": rgb_int, "hex": _rgb_to_hex(rgb_int)})
     return swatches
+
+
+_CLIMAX_BEAT_TOKENS = (
+    "climax", "strike", "peak", "rupture", "shatter", "barrage", "release",
+    "deton", "collapse", "jet", "surge", "impact", "eruption", "lash", "whip",
+)
+
+
+def _in_time_windows(t_sec: float, windows: Sequence[tuple[float, float]] | None) -> bool:
+    if not windows:
+        return False
+    for a, b in windows:
+        if float(a) <= t_sec <= float(b):
+            return True
+    return False
+
+
+def _climax_timeline_weight(
+    t_sec: float,
+    duration: float,
+    preset_doc: dict[str, Any] | None,
+) -> float:
+    """Compute a smooth timeline weight biasing Hero selection toward Act III/IV climax beats.
+
+    - Gently attenuates calm Act I opening frames (`u < 0.22`) when a multi-act storyboard exists.
+    - Boosts frames inside Act III / early Act IV (`u in [0.44, 0.84]`) and around named climax beats.
+    """
+    dur = max(0.5, float(duration or 3.0))
+    u = max(0.0, min(1.0, float(t_sec) / dur))
+
+    meta = preset_doc.get("meta") if isinstance(preset_doc, dict) and isinstance(preset_doc.get("meta"), dict) else {}
+    sb = meta.get("storyboard")
+    acts: list[dict[str, Any]] = []
+    if isinstance(sb, list):
+        acts = [a for a in sb if isinstance(a, dict)]
+    elif isinstance(sb, dict):
+        acts = [a for a in sb.values() if isinstance(a, dict)]
+    has_storyboard = len(acts) >= 3
+
+    # Base temporal envelope: avoid empty intro/outro and bias multi-act presets toward Acts III/IV.
+    if has_storyboard:
+        if u < 0.22:
+            weight = 0.42 + 1.1 * u
+        elif u < 0.44:
+            weight = 0.72 + 1.0 * (u - 0.22)
+        elif u <= 0.84:
+            # Peak plateau centered around u=0.64 (Act III / Act IV transition)
+            weight = 1.25 + 0.35 * math.exp(-((u - 0.64) / 0.18) ** 2)
+        else:
+            weight = max(0.35, 1.10 - 3.6 * (u - 0.84))
+    else:
+        if u < 0.14:
+            weight = 0.65 + 1.5 * u
+        elif u <= 0.82:
+            weight = 1.0 + 0.22 * math.exp(-((u - 0.56) / 0.24) ** 2)
+        else:
+            weight = max(0.45, 1.0 - 2.6 * (u - 0.82))
+
+    # Additional Gaussian boost for explicitly authored climax beats or storyboard act timestamps.
+    climax_ts: list[float] = []
+    if isinstance(preset_doc, dict):
+        beats = preset_doc.get("beats")
+        if isinstance(beats, dict):
+            for bname, bval in beats.items():
+                bn = str(bname).lower()
+                if any(tok in bn for tok in _CLIMAX_BEAT_TOKENS) or "act3" in bn or "act_3" in bn or "act4" in bn or "act_4" in bn:
+                    if isinstance(bval, (int, float)) and not isinstance(bval, bool):
+                        climax_ts.append(float(bval) + 0.18)
+                    elif isinstance(bval, list) and bval and isinstance(bval[0], (int, float)):
+                        span = float(bval[1]) if len(bval) >= 2 and isinstance(bval[1], (int, float)) else 0.4
+                        climax_ts.append(float(bval[0]) + 0.45 * max(0.1, span))
+        elif isinstance(beats, list):
+            for row in beats:
+                if not isinstance(row, dict) or not isinstance(row.get("t"), (int, float)):
+                    continue
+                bn = str(row.get("beat") or row.get("name") or "").lower()
+                if any(tok in bn for tok in _CLIMAX_BEAT_TOKENS):
+                    span = float(row.get("len") or 0.4)
+                    climax_ts.append(float(row["t"]) + 0.45 * max(0.1, span))
+
+    if climax_ts:
+        peak_bonus = max(math.exp(-((t_sec - ct) / max(0.28, dur * 0.11)) ** 2) for ct in climax_ts)
+        weight *= 1.0 + 0.42 * peak_bonus
+
+    return float(weight)
+
+
+def select_climax_hero_frame(
+    frames: dict[int, str] | Sequence[str],
+    preset_doc: dict[str, Any] | None = None,
+    fps: float = 24.0,
+    exclude_windows: Sequence[tuple[float, float]] | None = None,
+) -> tuple[int, str] | None:
+    """Climax-aware Hero frame selector weighting Act III/IV storyboard peaks + motion + visual energy."""
+    if isinstance(frames, dict):
+        fmap = {int(k): str(v) for k, v in frames.items() if v and os.path.isfile(str(v))}
+    else:
+        fmap = {i + 1: str(p) for i, p in enumerate(frames) if p and os.path.isfile(str(p))}
+    if not fmap:
+        return None
+
+    indices = sorted(fmap)
+    fps_eff = max(1.0, float(fps))
+    duration = float((preset_doc or {}).get("duration") or max(0.5, (indices[-1] - 1) / fps_eff))
+
+    # Filter out hard whiteout impact-flash windows when non-impact frames exist.
+    candidates = [idx for idx in indices if not _in_time_windows(max(0.0, (idx - 1) / fps_eff), exclude_windows)]
+    if not candidates:
+        candidates = list(indices)
+
+    # Downsample frames once for fast, deterministic visual + temporal motion scoring.
+    thumbs: dict[int, np.ndarray] = {}
+    for idx in indices:
+        with Image.open(fmap[idx]) as im:
+            thumbs[idx] = np.asarray(im.convert("RGB").resize((160, 90), Image.Resampling.BILINEAR), dtype=np.float32)
+
+    base = thumbs[indices[0]]
+    pos_by_idx = {idx: pos for pos, idx in enumerate(indices)}
+
+    # Compute raw visual energy and local temporal motion energy for each candidate.
+    vis_scores: dict[int, float] = {}
+    mot_scores: dict[int, float] = {}
+    for idx in candidates:
+        arr = thumbs[idx]
+        diff_bg = np.abs(arr - base).mean(axis=2) / 255.0
+        fg = diff_bg > 0.045
+        cmax = arr.max(axis=2) / 255.0
+        cmin = arr.min(axis=2) / 255.0
+        sat = np.where(cmax > 1e-3, (cmax - cmin) / np.maximum(cmax, 1e-3), 0.0)
+        lum = (0.2126 * arr[..., 0] + 0.7152 * arr[..., 1] + 0.0722 * arr[..., 2]) / 255.0
+
+        # Reward rich foreground mass + chroma vibrancy while gently penalizing blown-out white frames.
+        fg_energy = float(diff_bg.mean())
+        chroma_energy = float((sat * np.clip(lum * 1.4, 0.0, 1.0) * fg).mean()) if fg.any() else 0.0
+        clip_frac = float((lum > 0.96).mean())
+        clip_pen = max(0.15, 1.0 - max(0.0, clip_frac - 0.10) * 2.5)
+        vis_scores[idx] = (fg_energy * 0.72 + chroma_energy * 0.58) * clip_pen
+
+        pos = pos_by_idx[idx]
+        prev_idx = indices[max(0, pos - 1)]
+        next_idx = indices[min(len(indices) - 1, pos + 1)]
+        d_prev = float(np.abs(arr - thumbs[prev_idx]).mean()) / 255.0
+        d_next = float(np.abs(thumbs[next_idx] - arr).mean()) / 255.0
+        mot_scores[idx] = 0.5 * (d_prev + d_next)
+
+    max_vis = max(max(vis_scores.values(), default=0.0), 1e-6)
+    max_mot = max(max(mot_scores.values(), default=0.0), 1e-6)
+
+    best_idx = candidates[len(candidates) // 2]
+    best_score = -1.0
+    for idx in candidates:
+        t_sec = max(0.0, (idx - 1) / fps_eff)
+        v_norm = vis_scores[idx] / max_vis
+        m_norm = mot_scores[idx] / max_mot
+        tl_w = _climax_timeline_weight(t_sec, duration, preset_doc)
+        # Visual presence dominates so an empty fast camera sweep never wins, boosted by motion + climax weight.
+        score = (0.68 * v_norm + 0.32 * m_norm) * tl_w
+        if score > best_score:
+            best_score = score
+            best_idx = idx
+
+    return best_idx, fmap[best_idx]
 
 
 def build_studio_hero_gif(
@@ -969,6 +1133,136 @@ def export_mp4_if_available(
     }
 
 
+def build_comparison_plate(
+    pairs: Sequence[dict[str, Any] | tuple[str, str] | tuple[str, str, str]],
+    out_png: str,
+    left_label: str = "v4.5",
+    right_label: str = "v5.0",
+    title: str = "PARALLAX VFX — v4.5 vs v5.0 UPGRADE COMPARISON",
+    subtitle: str = "Side-by-Side Pure-VFX Studio Comparison · Zero HUD Overlays · 100% Roblox Parity",
+    size: tuple[int, int] | None = None,
+    effects_dir: str | None = os.path.join("assets", "effects"),
+) -> dict[str, Any]:
+    """Assemble a clean matte-canvas side-by-side Before/After (v4.5 vs v5.0) comparison plate."""
+    resolved_pairs: list[dict[str, str]] = []
+    for idx, raw in enumerate(pairs):
+        if isinstance(raw, dict):
+            b_spec = str(raw.get("before") or raw.get("left") or "")
+            a_spec = str(raw.get("after") or raw.get("right") or "")
+            row_title = str(raw.get("title") or "").strip()
+            row_sub = str(raw.get("subtitle") or "").strip()
+        elif isinstance(raw, (tuple, list)) and len(raw) >= 2:
+            b_spec = str(raw[0] or "")
+            a_spec = str(raw[1] or "")
+            row_title = str(raw[2]).strip() if len(raw) >= 3 else ""
+            row_sub = str(raw[3]).strip() if len(raw) >= 4 else ""
+        else:
+            continue
+        left_entry = _resolve_gallery_input(b_spec, effects_dir=effects_dir)
+        right_entry = _resolve_gallery_input(a_spec, effects_dir=effects_dir)
+        if left_entry is None or right_entry is None:
+            continue
+        resolved_pairs.append({
+            "before": left_entry["image"],
+            "after": right_entry["image"],
+            "title": (row_title or right_entry["title"] or left_entry["title"] or f"COMPARISON {idx + 1:02d}").upper(),
+            "subtitle": row_sub or right_entry["subtitle"] or left_entry["subtitle"],
+        })
+
+    if not resolved_pairs:
+        return {"ok": False, "error": "no valid before/after pairs resolved", "out": None}
+
+    n_rows = len(resolved_pairs)
+    comp_w = int(size[0]) if size else PLATE_W
+    if size:
+        comp_h = int(size[1])
+    else:
+        comp_h = 920 if n_rows == 1 else min(2400, 220 + n_rows * 680)
+
+    canvas = Image.new("RGB", (comp_w, comp_h), MATTE_BG)
+    draw = ImageDraw.Draw(canvas)
+
+    font_title = _load_font(30, weight="bold")
+    font_sub = _load_font(15, weight="regular")
+    font_col = _load_font(16, weight="bold")
+    font_row_title = _load_font(16, weight="bold")
+    font_row_sub = _load_font(13, weight="regular")
+
+    inner_w = comp_w - 2 * MARGIN
+    clean_title = _truncate_text(draw, str(title or "").strip().upper(), font_title, inner_w)
+    draw.text((MARGIN, MARGIN - 2), clean_title, fill=TEXT_PRIMARY, font=font_title)
+    if subtitle:
+        clean_sub = _truncate_text(draw, str(subtitle).strip(), font_sub, inner_w)
+        draw.text((MARGIN, MARGIN + 38), clean_sub, fill=TEXT_MUTED, font=font_sub)
+
+    header_rule_y = 122
+    draw.line([(MARGIN, header_rule_y), (comp_w - MARGIN, header_rule_y)], fill=HAIRLINE, width=1)
+
+    col_gap = 28
+    row_gap = 28
+    col_header_h = 28
+    caption_h = 46
+    grid_top = header_rule_y + 20 + col_header_h
+    grid_h = comp_h - MARGIN - grid_top
+
+    max_tile_w = (inner_w - col_gap) // 2
+    max_tile_h = max(90, (grid_h - (n_rows - 1) * row_gap) // n_rows - caption_h)
+    tile_w = min(max_tile_w, int(round(max_tile_h * 16 / 9)))
+    tile_h = int(round(tile_w * 9 / 16))
+    if tile_h > max_tile_h:
+        tile_h = max_tile_h
+        tile_w = int(round(tile_h * 16 / 9))
+
+    total_w = tile_w * 2 + col_gap
+    total_h = n_rows * (tile_h + caption_h) + (n_rows - 1) * row_gap
+    ox = (comp_w - total_w) // 2
+    oy = grid_top + max(0, (grid_h - total_h) // 2)
+
+    # Column labels strictly above the first row (zero overlay on artwork)
+    col_lbl_y = oy - col_header_h + 2
+    draw.text((ox, col_lbl_y), str(left_label).strip().upper(), fill=TEXT_MUTED, font=font_col)
+    draw.text((ox + tile_w + col_gap, col_lbl_y), str(right_label).strip().upper(), fill=TEXT_PRIMARY, font=font_col)
+
+    rows_meta: list[dict[str, Any]] = []
+    with tempfile.TemporaryDirectory(prefix="vfx_cmp_") as tmp:
+        for r_idx, pair in enumerate(resolved_pairs):
+            ry = oy + r_idx * (tile_h + caption_h + row_gap)
+            left_src = extract_hero_from_plate(pair["before"], os.path.join(tmp, f"l_{r_idx:02d}.png"))
+            right_src = extract_hero_from_plate(pair["after"], os.path.join(tmp, f"r_{r_idx:02d}.png"))
+
+            for c_idx, src in enumerate((left_src, right_src)):
+                cx = ox + c_idx * (tile_w + col_gap)
+                with Image.open(src) as im:
+                    tile = _fit_cover(im, tile_w, tile_h)
+                canvas.paste(tile, (cx, ry))
+                _draw_hairline_frame(draw, cx, ry, tile_w, tile_h)
+
+            ty = ry + tile_h + 10
+            rt = _truncate_text(draw, pair["title"], font_row_title, total_w)
+            draw.text((ox, ty), rt, fill=TEXT_PRIMARY, font=font_row_title)
+            if pair["subtitle"]:
+                rs = _truncate_text(draw, pair["subtitle"], font_row_sub, total_w)
+                draw.text((ox, ty + 22), rs, fill=TEXT_MUTED, font=font_row_sub)
+            rows_meta.append({
+                "title": pair["title"],
+                "left_box": [ox, ry, ox + tile_w, ry + tile_h],
+                "right_box": [ox + tile_w + col_gap, ry, ox + 2 * tile_w + col_gap, ry + tile_h],
+            })
+
+    os.makedirs(os.path.dirname(os.path.abspath(out_png)), exist_ok=True)
+    canvas.save(out_png, format="PNG")
+    return {
+        "ok": True,
+        "out": out_png.replace("\\", "/"),
+        "width": comp_w,
+        "height": comp_h,
+        "count": len(resolved_pairs),
+        "left_label": left_label,
+        "right_label": right_label,
+        "rows": rows_meta,
+    }
+
+
 def _parse_size_arg(raw: str | None) -> tuple[int, int] | None:
     if not raw:
         return None
@@ -991,7 +1285,60 @@ def main(argv: list[str] | None = None) -> int:
     gal.add_argument("--size", default=None, help="Optional canvas WxH (default: 2400x1080 for 3x2, 2400x1500 for 3x3+)")
     gal.add_argument("--effects", default=os.path.join("assets", "effects"), help="Effects dir for automatic metaphor subtitle lookup")
 
+    cmp_p = sub.add_parser("compare", help="Compose a side-by-side Before/After (v4.5 vs v5.0) ArtStation comparison plate.")
+    cmp_p.add_argument("--before", default=None, help="Before (v4.5) studio plate PNG, showcase directory, or raw image")
+    cmp_p.add_argument("--after", default=None, help="After (v5.0) studio plate PNG, showcase directory, or raw image")
+    cmp_p.add_argument("--pairs", nargs="+", default=None, help="Multiple pairs as before::after[::TITLE[::SUBTITLE]]")
+    cmp_p.add_argument("--out", required=True, help="Output PNG path")
+    cmp_p.add_argument("--left-label", default="v4.5", help="Left column label (default: v4.5)")
+    cmp_p.add_argument("--right-label", default="v5.0", help="Right column label (default: v5.0)")
+    cmp_p.add_argument("--title", default="PARALLAX VFX — v4.5 vs v5.0 UPGRADE COMPARISON", help="Plate header title")
+    cmp_p.add_argument("--subtitle", default="Side-by-Side Pure-VFX Studio Comparison · Zero HUD Overlays · 100% Roblox Parity", help="Plate header subtitle")
+    cmp_p.add_argument("--size", default=None, help="Optional canvas WxH (e.g. 2400x920 or 2400x1350)")
+    cmp_p.add_argument("--effects", default=os.path.join("assets", "effects"), help="Effects dir for automatic metadata lookup")
+
     ns = parser.parse_args(argv)
+    if ns.cmd == "compare":
+        pair_list: list[dict[str, str]] = []
+        if ns.before and ns.after:
+            pair_list.append({"before": ns.before, "after": ns.after})
+        if ns.pairs:
+            for tok in ns.pairs:
+                parts = str(tok).split("::")
+                if len(parts) >= 2:
+                    pair_list.append({
+                        "before": parts[0].strip(),
+                        "after": parts[1].strip(),
+                        "title": parts[2].strip() if len(parts) >= 3 else "",
+                        "subtitle": parts[3].strip() if len(parts) >= 4 else "",
+                    })
+        try:
+            size_val = _parse_size_arg(ns.size)
+        except ValueError as exc:
+            print(json.dumps({"schema": 1, "status": "fail", "summary": str(exc)}))
+            return 1
+        res = build_comparison_plate(
+            pair_list,
+            out_png=ns.out,
+            left_label=ns.left_label,
+            right_label=ns.right_label,
+            title=ns.title,
+            subtitle=ns.subtitle,
+            size=size_val,
+            effects_dir=ns.effects,
+        )
+        ok = bool(res.get("ok"))
+        payload = {
+            "schema": 1,
+            "status": "pass" if ok else "fail",
+            "summary": f"studio compare ({res.get('count', 0)} pair(s), {res.get('width')}x{res.get('height')}): {res.get('out')}"
+            if ok
+            else f"studio compare failed: {res.get('error')}",
+            **res,
+        }
+        print(json.dumps(payload))
+        return 0 if ok else 1
+
     if ns.cmd != "gallery":
         parser.print_help()
         return 1

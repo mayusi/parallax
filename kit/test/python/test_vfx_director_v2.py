@@ -1059,7 +1059,7 @@ class TestUniquenessOverhaulOriginalityAndBans(unittest.TestCase):
             self.assertEqual(proc_rigid.returncode, 0, proc_rigid.stderr or proc_rigid.stdout)
             res_rigid = json.loads(proc_rigid.stdout.strip().splitlines()[-1])
             self.assertEqual(res_rigid["status"], "pass", res_rigid)
-            self.assertEqual(res_rigid["rules_checked"], 33)
+            self.assertEqual(res_rigid["rules_checked"], 35)
             self.assertTrue(any(w["rule"] == "animation-craft-alive" for w in res_rigid.get("warnings") or []), res_rigid)
 
             # Living preset passes 33/33 with 0 warnings!
@@ -1074,14 +1074,14 @@ class TestUniquenessOverhaulOriginalityAndBans(unittest.TestCase):
             self.assertEqual(proc_living.returncode, 0, proc_living.stderr or proc_living.stdout)
             res_living = json.loads(proc_living.stdout.strip().splitlines()[-1])
             self.assertEqual(res_living["status"], "pass", res_living)
-            self.assertEqual(res_living["rules_checked"], 33)
+            self.assertEqual(res_living["rules_checked"], 35)
             self.assertEqual(res_living.get("warnings"), [])
         finally:
             shutil.rmtree(tmp, ignore_errors=True)
 
     def test_v4_complex_tier_and_rule32_multi_act_hierarchy_craft(self):
         rules = director.load_rules()
-        self.assertEqual(len(rules), 33)
+        self.assertEqual(len(rules), 35)
         r32 = next((r for r in rules if r.get("id") == "multi-act-hierarchy-craft"), None)
         self.assertIsNotNone(r32)
         self.assertEqual(r32.get("severity"), "warning")
@@ -1180,7 +1180,7 @@ class TestUniquenessOverhaulOriginalityAndBans(unittest.TestCase):
 
     def test_v45_motion_plan_archetypes_and_rule33_causal_story_coherence(self):
         rules = director.load_rules()
-        self.assertEqual(len(rules), 33)
+        self.assertEqual(len(rules), 35)
         r33 = next((r for r in rules if r.get("id") == "causal-story-coherence"), None)
         self.assertIsNotNone(r33)
         self.assertEqual(r33.get("severity"), "warning")
@@ -1250,6 +1250,67 @@ class TestUniquenessOverhaulOriginalityAndBans(unittest.TestCase):
             ],
         }
         self.assertEqual(director.lint_causal_story_coherence(good_complex), [])
+
+    def test_v50_rules_34_shader_flow_and_35_secondary_motion(self):
+        rules = director.load_rules()
+        self.assertEqual(len(rules), 35)
+        r34 = next((r for r in rules if r.get("id") == "shader-flow-and-depth"), None)
+        r35 = next((r for r in rules if r.get("id") == "secondary-motion-and-smear"), None)
+        self.assertIsNotNone(r34)
+        self.assertIsNotNone(r35)
+        self.assertEqual(r34.get("severity"), "warning")
+        self.assertEqual(r35.get("severity"), "warning")
+
+        # Legacy pre-v5 complex presets stay 100% unaffected (0 findings from Rules #34 and #35)
+        legacy_complex = {
+            "version": 3,
+            "tier": "complex",
+            "duration": 4.0,
+            "layers": [{"name": "old_mesh", "kind": "mesh", "shape": "ring", "at": 0.0, "life": 2.0}],
+        }
+        self.assertEqual(director.lint_shader_flow_and_depth(legacy_complex), [])
+        self.assertEqual(director.lint_secondary_motion_and_smear(legacy_complex), [])
+
+        # v5 complex preset missing shader/depth and secondary/smear triggers Rules #34 and #35
+        bare_v5 = {
+            "version": 3,
+            "tier": "complex",
+            "duration": 4.0,
+            "meta": {"v5": True},
+            "layers": [{"name": "flat_card", "kind": "mesh", "shape": "disc", "at": 0.0, "life": 2.0}],
+        }
+        r34_bad = director.lint_shader_flow_and_depth(bare_v5)
+        r35_bad = director.lint_secondary_motion_and_smear(bare_v5)
+        self.assertEqual(len(r34_bad), 2, r34_bad)
+        self.assertEqual(len(r35_bad), 2, r35_bad)
+
+        # Complete v5 complex preset passes both Rule #34 and Rule #35 with 0 findings
+        good_v5 = {
+            "version": 3,
+            "tier": "complex",
+            "duration": 4.2,
+            "meta": {"v5": True},
+            "layers": [
+                {
+                    "name": "hero_chain",
+                    "kind": "mesh",
+                    "shape": "links",
+                    "shell": "chain_link_forged",
+                    "uvDistort": {"map": "flow_curl_seamless", "strength": 0.08},
+                    "depthFade": 1.2,
+                    "spring": {"freq": 5.0, "damp": 0.45},
+                },
+                {
+                    "name": "spark_burst",
+                    "kind": "swarm",
+                    "orientVelocity": True,
+                    "stretch": 3.5,
+                    "texture": "anisotropic_spark_streak",
+                },
+            ],
+        }
+        self.assertEqual(director.lint_shader_flow_and_depth(good_v5), [])
+        self.assertEqual(director.lint_secondary_motion_and_smear(good_v5), [])
 
 
 if __name__ == "__main__":

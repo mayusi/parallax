@@ -1009,6 +1009,158 @@
       "obj": "build/shells/chain_link_spiked.obj",
       "glb": "build/shells/chain_link_spiked.glb",
       "fbx": "build/shells/chain_link_spiked.fbx"
+    },
+    "chain_link_forged": {
+      "name": "chain_link_forged",
+      "file": "build/vfxshells/chain_link_forged.obj",
+      "assetId": "",
+      "tris": 1676,
+      "verts": 924,
+      "native": [
+        0.7847,
+        0.2427,
+        1.433
+      ],
+      "uvScrollAxis": "none",
+      "doubleSided": true,
+      "pivot": "center",
+      "obj": "build/vfxshells/chain_link_forged.obj",
+      "glb": "build/vfxshells/chain_link_forged.glb",
+      "fbx": "build/vfxshells/chain_link_forged.fbx",
+      "sculptBackend": "blender"
+    },
+    "leviathan_head_v2": {
+      "name": "leviathan_head_v2",
+      "file": "build/vfxshells/leviathan_head_v2.obj",
+      "assetId": "",
+      "tris": 2816,
+      "verts": 1739,
+      "native": [
+        1.9234,
+        2.2338,
+        3.1873
+      ],
+      "uvScrollAxis": "none",
+      "doubleSided": true,
+      "pivot": "center",
+      "obj": "build/vfxshells/leviathan_head_v2.obj",
+      "glb": "build/vfxshells/leviathan_head_v2.glb",
+      "fbx": "build/vfxshells/leviathan_head_v2.fbx",
+      "sculptBackend": "blender"
+    },
+    "cathedral_rose_3d": {
+      "name": "cathedral_rose_3d",
+      "file": "build/vfxshells/cathedral_rose_3d.obj",
+      "assetId": "",
+      "tris": 3296,
+      "verts": 8025,
+      "native": [
+        3.04,
+        3.04,
+        0.29
+      ],
+      "uvScrollAxis": "none",
+      "doubleSided": true,
+      "pivot": "center",
+      "obj": "build/vfxshells/cathedral_rose_3d.obj",
+      "glb": "build/vfxshells/cathedral_rose_3d.glb",
+      "fbx": "build/vfxshells/cathedral_rose_3d.fbx",
+      "sculptBackend": "blender"
+    },
+    "dimensional_rift_jaws_a": {
+      "name": "dimensional_rift_jaws_a",
+      "file": "build/vfxshells/dimensional_rift_jaws_a.obj",
+      "assetId": "",
+      "tris": 200,
+      "verts": 600,
+      "native": [
+        2.3536,
+        3.7535,
+        0.7273
+      ],
+      "uvScrollAxis": "v",
+      "doubleSided": true,
+      "pivot": "center",
+      "obj": "build/vfxshells/dimensional_rift_jaws_a.obj",
+      "glb": "build/vfxshells/dimensional_rift_jaws_a.glb",
+      "fbx": "build/vfxshells/dimensional_rift_jaws_a.fbx",
+      "sculptBackend": "blender"
+    },
+    "dimensional_rift_jaws_b": {
+      "name": "dimensional_rift_jaws_b",
+      "file": "build/vfxshells/dimensional_rift_jaws_b.obj",
+      "assetId": "",
+      "tris": 180,
+      "verts": 540,
+      "native": [
+        3.6605,
+        2.2701,
+        0.8761
+      ],
+      "uvScrollAxis": "v",
+      "doubleSided": true,
+      "pivot": "center",
+      "obj": "build/vfxshells/dimensional_rift_jaws_b.obj",
+      "glb": "build/vfxshells/dimensional_rift_jaws_b.glb",
+      "fbx": "build/vfxshells/dimensional_rift_jaws_b.fbx",
+      "sculptBackend": "blender"
+    },
+    "dimensional_rift_jaws_c": {
+      "name": "dimensional_rift_jaws_c",
+      "file": "build/vfxshells/dimensional_rift_jaws_c.obj",
+      "assetId": "",
+      "tris": 200,
+      "verts": 600,
+      "native": [
+        2.795,
+        2.9258,
+        0.7853
+      ],
+      "uvScrollAxis": "v",
+      "doubleSided": true,
+      "pivot": "center",
+      "obj": "build/vfxshells/dimensional_rift_jaws_c.obj",
+      "glb": "build/vfxshells/dimensional_rift_jaws_c.glb",
+      "fbx": "build/vfxshells/dimensional_rift_jaws_c.fbx",
+      "sculptBackend": "blender"
+    },
+    "sakuga_smear_arc_heavy": {
+      "name": "sakuga_smear_arc_heavy",
+      "file": "build/vfxshells/sakuga_smear_arc_heavy.obj",
+      "assetId": "",
+      "tris": 832,
+      "verts": 477,
+      "native": [
+        3.3561,
+        0.1762,
+        2.2269
+      ],
+      "uvScrollAxis": "u",
+      "doubleSided": true,
+      "pivot": "center",
+      "obj": "build/vfxshells/sakuga_smear_arc_heavy.obj",
+      "glb": "build/vfxshells/sakuga_smear_arc_heavy.glb",
+      "fbx": "build/vfxshells/sakuga_smear_arc_heavy.fbx",
+      "sculptBackend": "blender"
+    },
+    "sakuga_petal_shard": {
+      "name": "sakuga_petal_shard",
+      "file": "build/vfxshells/sakuga_petal_shard.obj",
+      "assetId": "",
+      "tris": 336,
+      "verts": 195,
+      "native": [
+        0.8421,
+        0.3148,
+        1.24
+      ],
+      "uvScrollAxis": "none",
+      "doubleSided": true,
+      "pivot": "center",
+      "obj": "build/vfxshells/sakuga_petal_shard.obj",
+      "glb": "build/vfxshells/sakuga_petal_shard.glb",
+      "fbx": "build/vfxshells/sakuga_petal_shard.fbx",
+      "sculptBackend": "blender"
     }
   }
 }

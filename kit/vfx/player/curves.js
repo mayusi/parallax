@@ -161,3 +161,69 @@ export function mulberry(seed) {
     return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
   };
 }
+
+// v5.0 2nd-order spring-damper (1:1 parity with VfxTech.stepSpring #514):
+// state = { pos: number|[x,y,z], vel: number|[x,y,z] }
+export function stepSpring(state, target, dt, freq = 3.0, damp = 0.5, response = 0.0) {
+  const step1 = (p, v, tgt) => {
+    const h = Math.min(Math.max(dt || 0, 0), 0.05);
+    if (h <= 0) return [p, v];
+    const f = Math.max(freq == null ? 3.0 : freq, 1e-3);
+    const z = Math.max(damp == null ? 0.5 : damp, 0.0);
+    const r = response == null ? 0.0 : response;
+    const w = 2 * Math.PI * f;
+    const k1 = z / (Math.PI * f);
+    const k2 = Math.max(1 / (w * w), (h * h) / 2 + (h * k1) / 2, h * k1);
+    const acc = ((tgt - p) * (1 + r * 0.25) - k1 * v) / k2;
+    const vNext = v + acc * h;
+    const pNext = p + vNext * h;
+    return [pNext, vNext];
+  };
+  if (Array.isArray(target)) {
+    const pos = Array.isArray(state.pos) ? state.pos : [target[0], target[1], target[2]];
+    const vel = Array.isArray(state.vel) ? state.vel : [0, 0, 0];
+    const outP = [0, 0, 0], outV = [0, 0, 0];
+    for (let i = 0; i < 3; i++) {
+      const [np, nv] = step1(pos[i], vel[i], target[i]);
+      outP[i] = np; outV[i] = nv;
+    }
+    state.pos = outP; state.vel = outV;
+    return state;
+  }
+  const p0 = typeof state.pos === "number" ? state.pos : target;
+  const v0 = typeof state.vel === "number" ? state.vel : 0;
+  const [np, nv] = step1(p0, v0, target);
+  state.pos = np; state.vel = nv;
+  return state;
+}
+
+// v5.0 3D Catmull-Rom spline evaluator (1:1 parity with VfxTech.evalCatmullRom3 / evalSpline #514)
+export function evalCatmullRom3(pts, u, closed = false, tension = 0.5) {
+  if (!Array.isArray(pts) || pts.length === 0) return [0, 0, 0];
+  const n = pts.length;
+  if (n === 1) return [pts[0][0], pts[0][1], pts[0][2]];
+  const uu = Math.min(Math.max(u, 0), 1);
+  const segs = closed ? n : n - 1;
+  const s = uu * segs;
+  const i = Math.min(Math.floor(s), segs - 1);
+  const t = s - i;
+  const getP = (k) => {
+    if (closed) return pts[((k % n) + n) % n];
+    if (k < 0) return [2 * pts[0][0] - pts[1][0], 2 * pts[0][1] - pts[1][1], 2 * pts[0][2] - pts[1][2]];
+    if (k >= n) return [2 * pts[n - 1][0] - pts[n - 2][0], 2 * pts[n - 1][1] - pts[n - 2][1], 2 * pts[n - 1][2] - pts[n - 2][2]];
+    return pts[k];
+  };
+  const p0 = getP(i - 1), p1 = getP(i), p2 = getP(i + 1), p3 = getP(i + 2);
+  const t2 = t * t, t3 = t2 * t;
+  const h00 = 2 * t3 - 3 * t2 + 1;
+  const h10 = t3 - 2 * t2 + t;
+  const h01 = -2 * t3 + 3 * t2;
+  const h11 = t3 - t2;
+  const out = [0, 0, 0];
+  for (let a = 0; a < 3; a++) {
+    const m1 = (p2[a] - p0[a]) * tension;
+    const m2 = (p3[a] - p1[a]) * tension;
+    out[a] = h00 * p1[a] + h10 * m1 + h01 * p2[a] + h11 * m2;
+  }
+  return out;
+}

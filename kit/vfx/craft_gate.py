@@ -1069,7 +1069,7 @@ def _is_keyframed_track(val: Any) -> bool:
 
 
 def _preset_animation_signals(preset: dict[str, Any] | None) -> dict[str, bool]:
-    """Inspect a preset structurally for v3.3/v4.0 animation & complex hierarchy craft signals."""
+    """Inspect a preset structurally for v3.3/v4.0/v5.0 animation, shader & complex hierarchy craft signals."""
     layers = [l for l in ((preset or {}).get("layers") or []) if isinstance(l, dict)]
     has_eased_curve = False
     has_seq_deform = False
@@ -1078,6 +1078,14 @@ def _preset_animation_signals(preset: dict[str, Any] | None) -> dict[str, bool]:
     has_spline_or_chain = False
     has_erode_edge = False
     has_swarm_shell = False
+    has_uv_distort = False
+    has_color_ramp = False
+    has_alpha_cutout = False
+    has_depth_fade = False
+    has_refract = False
+    has_spring_or_breathe = False
+    has_articulated_links = False
+    has_velocity_stretch = False
 
     curve_keys = (
         "scale", "move", "rotate", "transparency", "size", "color", "width",
@@ -1086,8 +1094,12 @@ def _preset_animation_signals(preset: dict[str, Any] | None) -> dict[str, bool]:
     for l in layers:
         lname = str(l.get("name") or "")
         kind = str(l.get("kind") or "")
-        if kind == "mesh" and str(l.get("shape") or "").strip().lower() == "seq":
+        shape = str(l.get("shape") or "").strip().lower()
+        if kind == "mesh" and shape == "seq":
             has_seq_deform = True
+        if kind == "mesh" and shape == "links":
+            has_articulated_links = True
+            has_spline_or_chain = True
         if isinstance(l.get("orbit"), dict):
             has_animated_rotate = True
             has_eased_curve = True
@@ -1104,6 +1116,20 @@ def _preset_animation_signals(preset: dict[str, Any] | None) -> dict[str, bool]:
                     break
         if isinstance(l.get("erodeEdge"), dict):
             has_erode_edge = True
+        if isinstance(l.get("uvDistort"), dict):
+            has_uv_distort = True
+        if isinstance(l.get("colorRamp"), list) and len(l["colorRamp"]) >= 2:
+            has_color_ramp = True
+        if isinstance(l.get("alphaCutout"), dict):
+            has_alpha_cutout = True
+        if isinstance(l.get("depthFade"), (int, float)) and not isinstance(l.get("depthFade"), bool) and float(l["depthFade"]) > 0:
+            has_depth_fade = True
+        if isinstance(l.get("refract"), dict):
+            has_refract = True
+        if isinstance(l.get("spring"), dict) or isinstance(l.get("breathe"), dict):
+            has_spring_or_breathe = True
+        if bool(l.get("orientVelocity")) or (isinstance(l.get("stretch"), (int, float)) and float(l["stretch"]) > 1.0):
+            has_velocity_stretch = True
         if kind == "swarm" and isinstance(l.get("shell"), str) and l["shell"].strip():
             has_swarm_shell = True
         if kind == "mesh" and _is_keyframed_track(l.get("rotate")):
@@ -1124,6 +1150,14 @@ def _preset_animation_signals(preset: dict[str, Any] | None) -> dict[str, bool]:
         "has_spline_or_chain": has_spline_or_chain,
         "has_erode_edge": has_erode_edge,
         "has_swarm_shell": has_swarm_shell,
+        "has_uv_distort": has_uv_distort,
+        "has_color_ramp": has_color_ramp,
+        "has_alpha_cutout": has_alpha_cutout,
+        "has_depth_fade": has_depth_fade,
+        "has_refract": has_refract,
+        "has_spring_or_breathe": has_spring_or_breathe,
+        "has_articulated_links": has_articulated_links,
+        "has_velocity_stretch": has_velocity_stretch,
     }
 
 
@@ -1224,6 +1258,116 @@ def _beat_metrics(
     return out_beats
 
 
+def check_v5_visual_diagnostics(
+    frame_arrays: list[tuple[float, np.ndarray]],
+    preset: dict[str, Any] | None = None,
+) -> tuple[bool, list[str], dict[str, Any]]:
+    """Craft Gate v4 non-breaking diagnostics: color_temperature_richness, motion_flow_continuity, silhouette_layering_depth."""
+    if len(frame_arrays) < 2:
+        return True, [], {
+            "skipped": True,
+            "frames_checked": len(frame_arrays),
+            "color_temperature_richness": None,
+            "motion_flow_continuity": None,
+            "silhouette_layering_depth": None,
+        }
+
+    base_rgb = frame_arrays[0][1]
+    n = len(frame_arrays)
+
+    # Sample 6 evenly distributed active frames for temperature richness & silhouette layering depth.
+    sample_indices = sorted({max(1, min(n - 1, int(round(f * (n - 1))))) for f in (0.18, 0.34, 0.50, 0.66, 0.80, 0.92)})
+    temp_scores: list[float] = []
+    depth_scores: list[float] = []
+
+    for idx in sample_indices:
+        rgb = frame_arrays[idx][1]
+        fg = _fg_mask(rgb, base_rgb)
+        area = int(fg.sum())
+        if area < 24:
+            continue
+
+        # 1. Color temperature richness (warm/cool chromatic balance + circular hue spread on saturated FG pixels)
+        px = rgb[fg] / 255.0
+        r_c, g_c, b_c = px[:, 0], px[:, 1], px[:, 2]
+        cmax = np.maximum(np.maximum(r_c, g_c), b_c)
+        cmin = np.minimum(np.minimum(r_c, g_c), b_c)
+        diff = cmax - cmin
+        sat = np.where(cmax > 1e-4, diff / np.maximum(cmax, 1e-4), 0.0)
+        lum_px = 0.2126 * r_c + 0.7152 * g_c + 0.0722 * b_c
+        vivid = (sat >= 0.18) & (lum_px >= 0.08)
+        if int(vivid.sum()) >= 16:
+            rv, gv, bv = r_c[vivid], g_c[vivid], b_c[vivid]
+            mxv, dfv = cmax[vivid], diff[vivid]
+            hue = np.zeros_like(mxv)
+            m_r = (mxv == rv) & (dfv > 1e-6)
+            m_g = (mxv == gv) & (dfv > 1e-6) & (~m_r)
+            m_b = (dfv > 1e-6) & (~m_r) & (~m_g)
+            hue[m_r] = (60.0 * ((gv[m_r] - bv[m_r]) / dfv[m_r]) + 360.0) % 360.0
+            hue[m_g] = (60.0 * ((bv[m_g] - rv[m_g]) / dfv[m_g]) + 120.0) % 360.0
+            hue[m_b] = (60.0 * ((rv[m_b] - gv[m_b]) / dfv[m_b]) + 240.0) % 360.0
+
+            rad = np.deg2rad(hue)
+            hue_spread = float(max(0.0, min(1.0, 1.0 - math.hypot(float(np.sin(rad).mean()), float(np.cos(rad).mean())))))
+            warm_share = float(((hue <= 68.0) | (hue >= 312.0)).mean())
+            cool_share = float(((hue >= 150.0) & (hue <= 285.0)).mean())
+            dual_temp = float(min(1.0, 2.0 * min(warm_share, cool_share) + 0.35 * max(warm_share, cool_share)))
+            sat_rich = float(min(1.0, float(sat[vivid].mean()) * 1.35))
+            temp_scores.append(min(1.0, 0.45 * hue_spread + 0.35 * dual_temp + 0.20 * sat_rich))
+        else:
+            # Monochrome / silver-noir effects still earn baseline tonal contrast credit
+            temp_scores.append(round(float(min(0.45, float(np.std(lum_px)) * 1.5)), 4))
+
+        # 2. Silhouette layering depth (luminance bands + foreground internal value range + edge-vs-core contrast)
+        lum_2d = rgb.mean(axis=2)
+        vals = lum_2d[fg]
+        bands = sum(1 for lo, hi in LUM_BANDS if float(((vals >= lo) & (vals < hi)).mean()) >= 0.04)
+        band_term = min(1.0, bands / 4.0)
+        dyn_term = min(1.0, float(np.percentile(vals, 95) - np.percentile(vals, 15)) / 185.0)
+        eroded = (
+            fg
+            & np.roll(fg, 1, axis=0)
+            & np.roll(fg, -1, axis=0)
+            & np.roll(fg, 1, axis=1)
+            & np.roll(fg, -1, axis=1)
+        )
+        rim_mask = fg & (~eroded)
+        if int(eroded.sum()) >= 12 and int(rim_mask.sum()) >= 12:
+            rim_contrast = min(1.0, abs(float(lum_2d[eroded].mean()) - float(lum_2d[rim_mask].mean())) / 85.0)
+        else:
+            rim_contrast = 0.0
+        depth_scores.append(min(1.0, 0.45 * band_term + 0.35 * dyn_term + 0.20 * rim_contrast))
+
+    # 3. Motion flow continuity (smoothness of frame-to-frame velocity curve vs erratic strobing)
+    deltas = [
+        float(np.abs(frame_arrays[i][1] - frame_arrays[i - 1][1]).mean()) / 255.0
+        for i in range(1, n)
+    ]
+    if len(deltas) >= 3:
+        d_arr = np.asarray(deltas, dtype=np.float64)
+        mean_d = float(d_arr.mean())
+        if mean_d <= 1e-5:
+            flow_cont = 0.0
+        else:
+            jerk = float(np.abs(np.diff(d_arr)).mean())
+            jerk_ratio = jerk / max(mean_d, 1e-5)
+            flow_cont = float(max(0.0, min(1.0, 1.0 - 0.35 * jerk_ratio)))
+    else:
+        flow_cont = 1.0 if (deltas and deltas[0] > 1e-4) else 0.0
+
+    temp_rich = round(float(np.mean(temp_scores)), 4) if temp_scores else 0.0
+    sil_depth = round(float(np.mean(depth_scores)), 4) if depth_scores else 0.0
+    flow_val = round(float(flow_cont), 4)
+
+    return True, [], {
+        "skipped": False,
+        "frames_checked": n,
+        "color_temperature_richness": temp_rich,
+        "motion_flow_continuity": flow_val,
+        "silhouette_layering_depth": sil_depth,
+    }
+
+
 def evaluate(
     preset: dict[str, Any],
     frames_dir: str | None = None,
@@ -1256,10 +1400,11 @@ def evaluate(
     ok_pal, prob_pal, warn_pal, info_pal = check_palette_clash(preset)
     ok_diss, prob_diss, info_diss = check_dissolve_alignment(preset, textures_dir=textures_dir, tex_loader=tex_loader)
     ok_dyn, warn_dyn, info_dyn = check_animation_dynamics(loaded, preset)
+    ok_v5, warn_v5, info_v5 = check_v5_visual_diagnostics(loaded, preset)
     beats = _beat_metrics(loaded)
 
     problems = prob_rect + prob_blob + prob_evol + prob_float + prob_flat + prob_punc + prob_pal + prob_diss
-    warnings = list(warn_float) + list(warn_pal) + list(warn_dyn)
+    warnings = list(warn_float) + list(warn_pal) + list(warn_dyn) + list(warn_v5)
     checks = [
         {"name": "hard_rect_edge", "ok": ok_rect, **info_rect},
         {"name": "opaque_smooth_blob", "ok": ok_blob, **info_blob},
@@ -1270,6 +1415,7 @@ def evaluate(
         {"name": "palette_clash_check", "ok": ok_pal, "warnings": warn_pal, **info_pal},
         {"name": "dissolve_alignment_check", "ok": ok_diss, **info_diss},
         {"name": "animation_dynamics", "ok": ok_dyn, "warnings": warn_dyn, **info_dyn},
+        {"name": "v5_visual_diagnostics", "ok": ok_v5, **info_v5},
     ]
     ok = len(problems) == 0
     metrics = {
@@ -1290,6 +1436,9 @@ def evaluate(
         "has_spline_or_chain": info_dyn.get("has_spline_or_chain"),
         "has_erode_edge": info_dyn.get("has_erode_edge"),
         "has_swarm_shell": info_dyn.get("has_swarm_shell"),
+        "color_temperature_richness": info_v5.get("color_temperature_richness"),
+        "motion_flow_continuity": info_v5.get("motion_flow_continuity"),
+        "silhouette_layering_depth": info_v5.get("silhouette_layering_depth"),
     }
     res = {
         "schema": 1,

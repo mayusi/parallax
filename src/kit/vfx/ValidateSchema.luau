@@ -26,6 +26,7 @@ ValidateSchema.MESH_SHAPES = {
 	corona = true,
 	rock = true,
 	seq = true,
+	links = true,
 	Ball = true,
 	Block = true,
 	Cylinder = true,
@@ -113,7 +114,19 @@ ValidateSchema.IN_OUT = { Outward = true, Inward = true, InAndOut = true }
 ValidateSchema.FLIP_MODES = { Loop = true, OneShot = true, PingPong = true, Random = true }
 ValidateSchema.GRIDS = { ["2x2"] = 2, ["4x4"] = 4, ["8x8"] = 8 }
 ValidateSchema.DEBRIS_STYLES = { rock = true, yutapon = true, shard = true }
-ValidateSchema.V45_MESH_KEYS = { rimLight = true, normalTexture = true, roughnessTexture = true }
+ValidateSchema.V45_MESH_KEYS = {
+	rimLight = true,
+	normalTexture = true,
+	roughnessTexture = true,
+	uvDistort = true,
+	colorRamp = true,
+	alphaCutout = true,
+	depthFade = true,
+	refract = true,
+	spring = true,
+	breathe = true,
+}
+ValidateSchema.V5_MESH_KEYS = ValidateSchema.V45_MESH_KEYS
 ValidateSchema.PRESET_TIERS = { simple = true, complex = true }
 ValidateSchema.SCALE_TIERS = { micro = true, small = true, medium = true, large = true, colossal = true }
 ValidateSchema.ART_STYLES = {
@@ -606,6 +619,9 @@ function ValidateSchema.checkHeader(ctx: any, preset: any): (boolean, string, nu
 			end
 			if preset.booth.hideMarkers ~= nil and type(preset.booth.hideMarkers) ~= "boolean" then
 				err("booth.hideMarkers", "booth.hideMarkers must be true or false")
+			end
+			if preset.booth.shutter ~= nil then
+				ctx.num(0, 1)("booth.shutter", preset.booth.shutter)
 			end
 			if preset.booth.animTimes ~= nil then
 				local at = preset.booth.animTimes

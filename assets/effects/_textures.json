@@ -1337,5 +1337,117 @@
     "file": "build/textures/woven_silk_drape.png",
     "grid": 1,
     "id": ""
+  },
+  "flow_curl_seamless": {
+    "id": "",
+    "fallback": "rbxasset://textures/particles/smoke_main.dds",
+    "grid": 1,
+    "frames": 1,
+    "mode": "Static",
+    "size": [
+      1024,
+      1024
+    ],
+    "tiling": true,
+    "tiling_axes": "xy",
+    "about": "Periodically tiling 1024x1024 RG curl-noise UV distortion map for heat-haze, flame, and liquid shader advection"
+  },
+  "sakuga_slash_erosion": {
+    "id": "",
+    "fallback": "rbxasset://textures/particles/sparkles_main.dds",
+    "grid": 1,
+    "frames": 1,
+    "mode": "Static",
+    "size": [
+      1024,
+      1024
+    ],
+    "tiling": false,
+    "tiling_axes": "none",
+    "about": "Crisp 1024x1024 directional dry-brush anime smear alpha erosion mask with calligraphic bristle striations"
+  },
+  "refract_ripple_normal": {
+    "id": "",
+    "fallback": "rbxasset://textures/particles/sparkles_main.dds",
+    "grid": 1,
+    "frames": 1,
+    "mode": "Static",
+    "size": [
+      1024,
+      1024
+    ],
+    "tiling": false,
+    "tiling_axes": "none",
+    "about": "Concentric radial shockwave refraction normal map for screen-space distortion shells and sonic rings"
+  },
+  "anisotropic_spark_streak": {
+    "id": "",
+    "fallback": "rbxasset://textures/particles/sparkles_main.dds",
+    "grid": 1,
+    "frames": 1,
+    "mode": "Static",
+    "size": [
+      1024,
+      1024
+    ],
+    "tiling": false,
+    "tiling_axes": "none",
+    "about": "Needle-sharp glowing anisotropic spark streak with tapered hot core for velocity-stretched swarms"
+  },
+  "gpu_sumi_ink_plume": {
+    "id": "",
+    "fallback": "rbxasset://textures/particles/smoke_main.dds",
+    "grid": 8,
+    "frames": 64,
+    "mode": "OneShot",
+    "size": [
+      1024,
+      1024
+    ],
+    "tiling": false,
+    "tiling_axes": "none",
+    "about": "RTX CUDA 8x8 MacCormack volumetric sumi-ink smoke plume with vorticity curls and directional self-shadowing"
+  },
+  "gpu_forge_fire_burst": {
+    "id": "",
+    "fallback": "rbxasset://textures/particles/fire_main.dds",
+    "grid": 8,
+    "frames": 64,
+    "mode": "OneShot",
+    "size": [
+      1024,
+      1024
+    ],
+    "tiling": false,
+    "tiling_axes": "none",
+    "about": "RTX CUDA 8x8 MacCormack volumetric forge fire burst with blackbody incandescent core and curling soot"
+  },
+  "gpu_shockwave_dust_ring": {
+    "id": "",
+    "fallback": "rbxasset://textures/particles/smoke_main.dds",
+    "grid": 8,
+    "frames": 64,
+    "mode": "OneShot",
+    "size": [
+      1024,
+      1024
+    ],
+    "tiling": false,
+    "tiling_axes": "none",
+    "about": "RTX CUDA 8x8 top-down radial ground-surge shockwave dust ring with raking side-light volumetric relief"
+  },
+  "gpu_plasma_vortex_wisp": {
+    "id": "",
+    "fallback": "rbxasset://textures/particles/smoke_main.dds",
+    "grid": 8,
+    "frames": 64,
+    "mode": "OneShot",
+    "size": [
+      1024,
+      1024
+    ],
+    "tiling": false,
+    "tiling_axes": "none",
+    "about": "RTX CUDA 8x8 Rankine vortex spiral volumetric plasma wisp with high-vorticity helical coils"
   }
 }

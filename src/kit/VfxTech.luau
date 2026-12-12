@@ -343,6 +343,161 @@ function VfxTech.splineLength(pts: { any }, closed: boolean?, tension: number?):
 	return total
 end
 
+-- 1:1 with browser curves.js `evalCatmullRom3`: open uniform Catmull-Rom with phantom endpoints.
+function VfxTech.evalCatmullRom3(pts: { any }, u: number, closed: boolean?, tension: number?): { number }
+	return VfxTech.evalSpline(pts, u, closed == true, if isNum(tension) then tension :: number else 0.5)
+end
+
+-- 1:1 with browser curves.js `stepSpring`: unconditionally stable 2nd-order spring-damper.
+-- Supports scalar number or 3-element table {x, y, z}. Returns (nextPos, nextVel).
+function VfxTech.stepSpring(
+	pos: any,
+	vel: any,
+	target: any,
+	dt: number,
+	freq: number?,
+	damp: number?,
+	response: number?
+): (any, any)
+	local f = math.max(if isNum(freq) then freq :: number else 3.0, 1e-3)
+	local z = math.max(if isNum(damp) then damp :: number else 0.5, 0)
+	local r = if isNum(response) then response :: number else 0
+	local w = 2 * math.pi * f
+	local h = math.clamp(dt, 0, 0.05)
+	if h <= 0 then
+		return pos, vel
+	end
+	local k1 = z / (math.pi * f)
+	local k2 = math.max(1 / (w * w), h * h / 2 + h * k1 / 2, h * k1)
+	local gain = 1 + r * 0.25
+	if isNum(pos) then
+		local v0 = if isNum(vel) then vel else 0
+		local tgt = if isNum(target) then target else pos
+		local acc = ((tgt - pos) * gain - k1 * v0) / k2
+		local v1 = v0 + acc * h
+		return pos + v1 * h, v1
+	end
+	local pOut = { 0, 0, 0 }
+	local vOut = { 0, 0, 0 }
+	for i = 1, 3 do
+		local pi = if type(pos) == "table" and isNum(pos[i]) then pos[i] else 0
+		local vi = if type(vel) == "table" and isNum(vel[i]) then vel[i] else 0
+		local ti = if type(target) == "table" and isNum(target[i]) then target[i] else pi
+		local acc = ((ti - pi) * gain - k1 * vi) / k2
+		local v1 = vi + acc * h
+		vOut[i] = v1
+		pOut[i] = pi + v1 * h
+	end
+	return pOut, vOut
+end
+
+-- Extract intrinsic XYZ Euler angles (degrees) from right-handed basis [R (+X), U (+Y), B (+Z = -T)]
+-- matching CFrame.Angles(rad(rx), rad(ry), rad(rz)) and THREE.Euler(rx*DEG, ry*DEG, rz*DEG, "XYZ").
+local function basisToEulerXYZ(R: { number }, U: { number }, B: { number }): (number, number, number)
+	local ry = math.asin(math.clamp(B[1], -1, 1))
+	local rx, rz
+	if math.abs(B[1]) < 0.99999 then
+		rx = math.atan2(-B[2], B[3])
+		rz = math.atan2(-U[1], R[1])
+	else
+		rx = math.atan2(U[3], U[2])
+		rz = 0
+	end
+	return math.deg(rx), math.deg(ry), math.deg(rz)
+end
+
+-- Places interlocking 3D chain links along a spine polyline using Parallel-Transport Bishop frames
+-- and optional 90-degree alternating roll twist (`twist90`, default true).
+-- Returns array of { position = {x,y,z}, right = R, up = U, forward = T, euler = {rx,ry,rz}, cframe = CFrame? }.
+function VfxTech.chainLinks(spinePts: { any }, linkLength: number?, twist90: boolean?, maxCount: number?): { any }
+	local nPts = if type(spinePts) == "table" then #spinePts else 0
+	if nPts < 2 then
+		return {}
+	end
+	local cum: { number } = table.create(nPts, 0)
+	local total = 0
+	for i = 2, nPts do
+		local a, b = spinePts[i - 1], spinePts[i]
+		local dx, dy, dz = b[1] - a[1], b[2] - a[2], b[3] - a[3]
+		total += math.sqrt(dx * dx + dy * dy + dz * dz)
+		cum[i] = total
+	end
+	if total <= 1e-6 then
+		return {}
+	end
+	local step = math.max(if isNum(linkLength) then linkLength :: number else 0.45, 0.05)
+	local count = math.max(1, math.floor(total / step))
+	if isNum(maxCount) and (maxCount :: number) > 0 then
+		count = math.min(count, math.floor(maxCount :: number))
+	end
+	local function samplePoly(dist: number): ({ number }, { number })
+		local d = math.clamp(dist, 0, total)
+		local seg = 1
+		for i = 2, nPts do
+			if cum[i] >= d or i == nPts then
+				seg = i - 1
+				break
+			end
+		end
+		local a, b = spinePts[seg], spinePts[seg + 1]
+		local span = cum[seg + 1] - cum[seg]
+		local f = if span > 1e-6 then math.clamp((d - cum[seg]) / span, 0, 1) else 0
+		local p = { a[1] + (b[1] - a[1]) * f, a[2] + (b[2] - a[2]) * f, a[3] + (b[3] - a[3]) * f }
+		local t = vNorm(vSub(b, a), { 0, 0, -1 })
+		return p, t
+	end
+	local doTwist = twist90 ~= false
+	local out: { any } = table.create(count)
+	local prevT: { number }? = nil
+	local curU: { number } = { 0, 1, 0 }
+	local curR: { number } = { 1, 0, 0 }
+	local hasCF = typeof ~= nil and CFrame ~= nil and Vector3 ~= nil
+	for k = 1, count do
+		local dist = (k - 0.5) * (total / count)
+		local pos, T = samplePoly(dist)
+		if prevT == nil then
+			local ref = if math.abs(T[2]) < 0.95 then { 0, 1, 0 } else { 1, 0, 0 }
+			curR = vNorm(vCross(T, ref), { 1, 0, 0 })
+			curU = vNorm(vCross(curR, T), { 0, 1, 0 })
+		else
+			local ax = vCross(prevT, T)
+			local axLen = math.sqrt(vDot(ax, ax))
+			if axLen > 1e-6 then
+				local axUnit = { ax[1] / axLen, ax[2] / axLen, ax[3] / axLen }
+				local theta = math.acos(math.clamp(vDot(prevT, T), -1, 1))
+				curU = rotateAxis(curU, axUnit, theta)
+			end
+			curR = vNorm(vCross(T, curU), curR)
+			curU = vNorm(vCross(curR, T), curU)
+		end
+		prevT = T
+		local R, U = curR, curU
+		if doTwist and (k % 2 == 0) then
+			-- Rotate 90 deg around tangent T: R' = U, U' = -R
+			R, U = curU, vScale(curR, -1)
+		end
+		local rx, ry, rz = basisToEulerXYZ(R, U, vScale(T, -1))
+		local cf: any = nil
+		if hasCF then
+			cf = CFrame.fromMatrix(
+				Vector3.new(pos[1], pos[2], pos[3]),
+				Vector3.new(R[1], R[2], R[3]),
+				Vector3.new(U[1], U[2], U[3]),
+				Vector3.new(-T[1], -T[2], -T[3])
+			)
+		end
+		out[k] = {
+			position = pos,
+			right = R,
+			up = U,
+			forward = T,
+			euler = { round(rx, 2), round(ry, 2), round(rz, 2) },
+			cframe = cf,
+		}
+	end
+	return out
+end
+
 -- Trim a vec3 keyframe curve [[u, [x,y,z], ease?], ...] to [0, keepFrac] and re-normalize u to [0, 1]
 -- so syncEnd chain segments preserve exact head velocity while terminating simultaneously at headEnd.
 local function trimVecCurve(seq: any, keepFrac: number): any
@@ -375,21 +530,6 @@ local function trimVecCurve(seq: any, keepFrac: number): any
 		out[1][1] = 0
 	end
 	return out
-end
-
--- Extract intrinsic XYZ Euler angles (degrees) from right-handed basis [R (+X), U (+Y), B (+Z = -T)]
--- matching CFrame.Angles(rad(rx), rad(ry), rad(rz)) and THREE.Euler(rx*DEG, ry*DEG, rz*DEG, "XYZ").
-local function basisToEulerXYZ(R: { number }, U: { number }, B: { number }): (number, number, number)
-	local ry = math.asin(math.clamp(B[1], -1, 1))
-	local rx, rz
-	if math.abs(B[1]) < 0.99999 then
-		rx = math.atan2(-B[2], B[3])
-		rz = math.atan2(-U[1], R[1])
-	else
-		rx = math.atan2(U[3], U[2])
-		rz = 0
-	end
-	return math.deg(rx), math.deg(ry), math.deg(rz)
 end
 
 local function unwrapDeg(ang: number, prev: number): number

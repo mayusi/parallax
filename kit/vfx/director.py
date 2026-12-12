@@ -1380,6 +1380,20 @@ BUILTIN_RULES = [
         "piece": "v4.5_creative_direction_v6",
         "lesson": "Complex-tier presets should declare a 4-act meta.storyboard (each act naming cause, motion_intent, and focal_subject) and avoid unmotivated orphan stationary hero mesh props.",
     },
+    {
+        "id": "shader-flow-and-depth",
+        "type": "shader_flow_and_depth",
+        "severity": "warning",
+        "piece": "v5.0_creative_direction_v7",
+        "lesson": "v5.0 complex presets should pair animated shader surfaces (uvDistort, colorRamp, alphaCutout, refract, or litSmoke) with soft depth integration (depthFade, refract, litSmoke, or rimLight) rather than flat unshaded cards.",
+    },
+    {
+        "id": "secondary-motion-and-smear",
+        "type": "secondary_motion_and_smear",
+        "severity": "warning",
+        "piece": "v5.0_creative_direction_v7",
+        "lesson": "v5.0 complex presets should layer living secondary follow-through (spring, breathe, emitAlong, shape='links', or seq) with kinetic smear/streak motion (orientVelocity, stretch, subdivided trails, boltJitter, or dry-brush smear maps).",
+    },
 ]
 
 
@@ -2657,8 +2671,132 @@ def lint_causal_story_coherence(p, rule=None):
 LINTS["causal_story_coherence"] = lint_causal_story_coherence
 
 
+_V5_LAYER_KEYS = (
+    "uvDistort", "colorRamp", "alphaCutout", "depthFade", "refract",
+    "spring", "breathe", "litSmoke", "flowBlend", "emitAlong",
+    "subdiv", "boltJitter", "orientVelocity", "stretch",
+)
+
+
+def _is_v5_complex_preset(p):
+    """Return True when a preset is a v5.0 `tier: 'complex'` preset (explicit v5 meta or using any v5 feature)."""
+    if not isinstance(p, dict):
+        return False
+    if str(p.get("tier") or "").strip().lower() != "complex":
+        return False
+    meta = p.get("meta") if isinstance(p.get("meta"), dict) else {}
+    if bool(meta.get("v5")):
+        return True
+    for vk in ("engine_version", "version_target", "vfx_version"):
+        v = str(meta.get(vk) or "").strip().lower()
+        if v.startswith("5") or v.startswith("v5"):
+            return True
+    booth = p.get("booth") if isinstance(p.get("booth"), dict) else {}
+    if isinstance(booth.get("shutter"), (int, float)):
+        return True
+    for vd in (booth.get("viewDefs") or {}).values() if isinstance(booth.get("viewDefs"), dict) else ():
+        if isinstance(vd, dict) and any(k in vd for k in ("pathMode", "handheld", "rackFocus")):
+            return True
+    for l in (p.get("layers") or []):
+        if not isinstance(l, dict):
+            continue
+        if str(l.get("shape") or "").strip().lower() == "links":
+            return True
+        if any(l.get(k) is not None for k in _V5_LAYER_KEYS):
+            return True
+    return False
+
+
+def lint_shader_flow_and_depth(p, rule=None):
+    """Rule #34 (Creative Director v7): audit v5.0 `tier: 'complex'` presets for animated shader flow + depth softening."""
+    if not _is_v5_complex_preset(p):
+        return []
+    layers = [l for l in ((p or {}).get("layers") or []) if isinstance(l, dict)]
+    if not layers:
+        return ["v5.0 complex preset has no layers"]
+
+    has_shader_flow = False
+    has_depth_integration = False
+    for l in layers:
+        if (
+            isinstance(l.get("uvDistort"), dict)
+            or (isinstance(l.get("colorRamp"), list) and len(l["colorRamp"]) >= 2)
+            or isinstance(l.get("alphaCutout"), dict)
+            or isinstance(l.get("refract"), dict)
+            or isinstance(l.get("litSmoke"), dict)
+            or (isinstance(l.get("flowBlend"), (int, float)) and float(l["flowBlend"]) > 0)
+        ):
+            has_shader_flow = True
+        if (
+            (isinstance(l.get("depthFade"), (int, float)) and not isinstance(l.get("depthFade"), bool) and float(l["depthFade"]) > 0)
+            or isinstance(l.get("refract"), dict)
+            or isinstance(l.get("litSmoke"), dict)
+            or isinstance(l.get("rimLight"), dict)
+        ):
+            has_depth_integration = True
+
+    problems = []
+    if not has_shader_flow:
+        problems.append(
+            "v5.0 complex preset lacks animated shader surfaces — add uvDistort, colorRamp, alphaCutout, refract, or litSmoke/flowBlend on hero layers"
+        )
+    if not has_depth_integration:
+        problems.append(
+            "v5.0 complex preset lacks depth/atmospheric integration — add depthFade on volumetric sprites/meshes, refract distortion, litSmoke, or Fresnel rimLight"
+        )
+    return problems
+
+
+def lint_secondary_motion_and_smear(p, rule=None):
+    """Rule #35 (Creative Director v7): audit v5.0 `tier: 'complex'` presets for secondary motion + kinetic smear/streaks."""
+    if not _is_v5_complex_preset(p):
+        return []
+    layers = [l for l in ((p or {}).get("layers") or []) if isinstance(l, dict)]
+    if not layers:
+        return ["v5.0 complex preset has no layers"]
+
+    has_secondary = False
+    has_smear_or_streak = False
+    for l in layers:
+        kind = str(l.get("kind") or "").strip().lower()
+        shape = str(l.get("shape") or "").strip().lower()
+        tex = str(l.get("texture") or "").strip().lower()
+        if (
+            isinstance(l.get("spring"), dict)
+            or isinstance(l.get("breathe"), dict)
+            or isinstance(l.get("emitAlong"), dict)
+            or (kind == "mesh" and shape in ("links", "seq"))
+            or (isinstance(l.get("parent"), str) and bool(l["parent"].strip()))
+            or _layer_has_socket_ref(l)
+        ):
+            has_secondary = True
+        if (
+            bool(l.get("orientVelocity"))
+            or (isinstance(l.get("stretch"), (int, float)) and float(l["stretch"]) > 1.0)
+            or (kind == "trail" and (isinstance(l.get("subdiv"), (int, float)) and float(l["subdiv"]) > 1))
+            or (kind == "beam" and isinstance(l.get("boltJitter"), (int, float)) and float(l["boltJitter"]) > 0)
+            or any(tok in tex for tok in ("sakuga_slash", "anisotropic_spark", "smear"))
+        ):
+            has_smear_or_streak = True
+
+    problems = []
+    if not has_secondary:
+        problems.append(
+            "v5.0 complex preset lacks secondary motion/follow-through — add spring/breathe dynamics, emitAlong wake emitters, shape='links', seq deformation, or parent/#socket followers"
+        )
+    if not has_smear_or_streak:
+        problems.append(
+            "v5.0 complex preset lacks kinetic smear or velocity streaks — add orientVelocity/stretch spark swarms, subdivided TrailLayer ribbons, boltJitter beams, or sakuga_slash_erosion/anisotropic_spark_streak maps"
+        )
+    return problems
+
+
+LINTS["shader_flow_and_depth"] = lint_shader_flow_and_depth
+LINTS["secondary_motion_and_smear"] = lint_secondary_motion_and_smear
+
+
 def lint_all_with_advisories(name):
-    """Evaluate all 31 rules (30 JSON + builtin Rule #31), returning (preset, hard_findings, v4_warnings, advisories)."""
+    """Evaluate all 35 rules (30 JSON + builtin Rules #31–#35), returning (preset, hard_findings, v4_warnings, advisories)."""
     # a .json path (selftest fixtures, ad-hoc files): load directly — no expand needed, no parts/beats
     if name.endswith(".json") and os.path.isfile(name):
         try:

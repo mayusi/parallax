@@ -105,10 +105,11 @@ attribute vec3 iPos; attribute vec3 iVel; attribute vec4 iMisc; // size, rot(rad
 attribute vec4 iColor; attribute vec3 iFrame; // frame a, frame b, crossfade t (Roblox FlipbookBlendFrames)
 uniform int orientation; uniform float cells; uniform vec2 grid; uniform float zOff;
 uniform float floorY; uniform float groundLift;
-varying vec2 vUv; varying vec2 vUv2; varying float vMix; varying vec4 vColor;
+varying vec2 vUv; varying vec2 vUv2; varying float vMix; varying vec4 vColor; varying vec2 vQuadUv;
 vec2 cellUv(float f) { float col = mod(f, grid.x); float row = floor(f / grid.x); return vec2((uv.x + col) / grid.x, 1.0 - (1.0 - uv.y + row) / grid.y); }
 void main() {
   vec2 corner = position.xy; // -0.5..0.5
+  vQuadUv = uv;
   float s = iMisc.x; float rot = iMisc.y; float sq = iMisc.z;
   vec2 sz = vec2(s / (1.0 + max(sq, 0.0)), s * (1.0 + max(sq, 0.0)));
   if (sq < 0.0) sz = vec2(s * (1.0 - sq), s / (1.0 - sq));
@@ -143,12 +144,40 @@ void main() {
 }`;
 export const SPRITE_FS = `
 uniform sampler2D map; uniform float lightEmission; uniform float brightness; uniform float dimming;
-varying vec2 vUv; varying vec2 vUv2; varying float vMix; varying vec4 vColor;
+uniform float uFlowBlend; uniform float uLitSmoke; uniform vec3 uKeyCol; uniform vec3 uShadowCol; uniform vec3 uRimCol; uniform float uRimStr;
+uniform float uDepthFade; uniform sampler2D uDepthTex; uniform float uCamNear; uniform float uCamFar; uniform vec2 uInvRes;
+varying vec2 vUv; varying vec2 vUv2; varying float vMix; varying vec4 vColor; varying vec2 vQuadUv;
+float linDepth(float d) { float z = d * 2.0 - 1.0; return (2.0 * uCamNear * uCamFar) / max(uCamFar + uCamNear - z * (uCamFar - uCamNear), 1e-4); }
 void main() {
-  vec4 t = texture2D(map, vUv);
-  if (vMix > 0.0) t = mix(t, texture2D(map, vUv2), vMix); // the game's linear crossfade between flipbook frames
+  vec4 t;
+  if (vMix > 0.0 && uFlowBlend > 0.001) {
+    vec4 t0 = texture2D(map, vUv);
+    vec4 t1 = texture2D(map, vUv2);
+    vec2 flow = (t1.rg - t0.rg) * (0.032 * uFlowBlend);
+    t = mix(texture2D(map, vUv + flow * vMix), texture2D(map, vUv2 - flow * (1.0 - vMix)), vMix);
+  } else {
+    t = texture2D(map, vUv);
+    if (vMix > 0.0) t = mix(t, texture2D(map, vUv2), vMix);
+  }
   float a = t.a * vColor.a;
   vec3 c = t.rgb * vColor.rgb * brightness * dimming;
+  if (uLitSmoke > 0.5) {
+    vec2 q = vQuadUv * 2.0 - 1.0;
+    float r2 = clamp(dot(q, q), 0.0, 1.0);
+    vec3 n = normalize(vec3(q.x, q.y, sqrt(max(0.04, 1.0 - r2))));
+    float keyN = clamp(dot(n, normalize(vec3(-0.45, 0.72, 0.52))) * 0.5 + 0.5, 0.0, 1.0);
+    float rimN = pow(1.0 - clamp(n.z, 0.0, 1.0), 2.2) * uRimStr;
+    vec3 litTint = mix(uShadowCol, uKeyCol, keyN) + uRimCol * rimN;
+    c *= litTint;
+  }
+  if (uDepthFade > 0.001) {
+    float sd = texture2D(uDepthTex, gl_FragCoord.xy * uInvRes).r;
+    if (sd > 0.0 && sd < 0.9999) {
+      float zScene = linDepth(sd);
+      float zFrag = linDepth(gl_FragCoord.z);
+      a *= clamp((zScene - zFrag) / uDepthFade, 0.0, 1.0);
+    }
+  }
   // Roblox: LightEmission 1 = additive, 0 = alpha blend; in between = a mix. Premultiplied output with ONE blend
   // mode (src + dst * (1 - src.a)): additive = colour kept, alpha 0.
   float le = clamp(lightEmission, 0.0, 1.0);
@@ -176,10 +205,22 @@ export class SpriteLayer {
     const le = el.lightEmission || 0;
     const glift = typeof el.groundLift === "number" && el.groundLift > 0 ? el.groundLift : 0;
     this.groundLift = glift;
+    const dfVal = typeof el.depthFade === "number" && el.depthFade > 0 ? el.depthFade * player.scale : 0;
+    if (dfVal > 0) player.needsDepthPass = true;
+    const ls = el.litSmoke && typeof el.litSmoke === "object" ? el.litSmoke : (el.litSmoke === true ? {} : null);
+    const sdu = player.sharedDepthUniforms || { uDepthTex: { value: null }, uCamNear: { value: 0.3 }, uCamFar: { value: 2000 }, uInvRes: { value: new THREE.Vector2(1 / 1280, 1 / 720) } };
     this.mat = new THREE.ShaderMaterial({
       uniforms: { map: { value: texture(b, el.texture) }, orientation: { value: orient }, grid: { value: new THREE.Vector2(grid[0], grid[1]) }, cells: { value: grid[0] * grid[1] },
         zOff: { value: el.zOffset || 0 }, floorY: { value: player.origin ? player.origin.y : 0 }, groundLift: { value: glift * player.scale },
-        lightEmission: { value: le }, brightness: { value: (1 + (CAL.sprite - 1) * Math.min(Math.max(le, 0), 1)) * (el.brightness == null ? 1 : el.brightness) }, dimming: { value: 1 - 0.6 * (el.lightInfluence || 0) } },
+        lightEmission: { value: le }, brightness: { value: (1 + (CAL.sprite - 1) * Math.min(Math.max(le, 0), 1)) * (el.brightness == null ? 1 : el.brightness) }, dimming: { value: 1 - 0.6 * (el.lightInfluence || 0) },
+        uFlowBlend: { value: el.flowBlend === true ? 1.0 : (typeof el.flowBlend === "number" ? Math.max(0, Math.min(1, el.flowBlend)) : 0) },
+        uLitSmoke: { value: ls ? 1.0 : 0.0 },
+        uKeyCol: { value: colorAt((ls && ls.keyColor) || [255, 248, 238], 0, player.palette) },
+        uShadowCol: { value: colorAt((ls && ls.shadowColor) || [54, 62, 82], 0, player.palette) },
+        uRimCol: { value: colorAt((ls && ls.rimColor) || [220, 232, 255], 0, player.palette) },
+        uRimStr: { value: ls && typeof ls.rimStrength === "number" ? Math.max(0, ls.rimStrength) : 0.65 },
+        uDepthFade: { value: dfVal },
+        uDepthTex: sdu.uDepthTex, uCamNear: sdu.uCamNear, uCamFar: sdu.uCamFar, uInvRes: sdu.uInvRes },
       vertexShader: SPRITE_VS, fragmentShader: SPRITE_FS, transparent: true, depthWrite: false, depthTest: true,
       blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, blendEquation: THREE.AddEquation,
     });
@@ -238,7 +279,29 @@ export class SpriteLayer {
         const side = new THREE.Vector3().crossVectors(dir, a).normalize(), up2 = new THREE.Vector3().crossVectors(side, dir);
         dir = dir.clone().multiplyScalar(Math.cos(ang)).addScaledVector(side, Math.sin(ang) * Math.cos(yaw)).addScaledVector(up2, Math.sin(ang) * Math.sin(yaw)).normalize();
       }
-      const worldPos = local.applyMatrix4(frame);
+      const localOff = local.clone();
+      let worldPos = local.applyMatrix4(frame);
+      if (el.emitAlong && typeof el.emitAlong === "object" && typeof el.emitAlong.layer === "string") {
+        const spPts = p.layerSpines && p.layerSpines[el.emitAlong.layer];
+        const mode = el.emitAlong.mode || "spine";
+        const ptToVec = (pt) => (Array.isArray(pt) ? new THREE.Vector3(pt[0] || 0, pt[1] || 0, pt[2] || 0) : new THREE.Vector3(pt.x || 0, pt.y || 0, pt.z || 0));
+        if (Array.isArray(spPts) && spPts.length > 0) {
+          let basePos;
+          if (mode === "head" || spPts.length === 1) basePos = ptToVec(spPts[0]);
+          else if (mode === "tail") basePos = ptToVec(spPts[spPts.length - 1]);
+          else {
+            const f = r() * (spPts.length - 1);
+            const i0 = Math.min(spPts.length - 1, Math.floor(f));
+            const i1 = Math.min(spPts.length - 1, i0 + 1);
+            basePos = ptToVec(spPts[i0]).lerp(ptToVec(spPts[i1]), f - i0);
+          }
+          const jit = typeof el.emitAlong.jitter === "number" ? el.emitAlong.jitter * p.scale : 0;
+          if (jit > 0) basePos.add(new THREE.Vector3((r() * 2 - 1) * jit, (r() * 2 - 1) * jit, (r() * 2 - 1) * jit));
+          worldPos = basePos.add(localOff);
+        } else if (p.layerFrames && p.layerFrames[el.emitAlong.layer]) {
+          worldPos = localOff.applyMatrix4(p.layerFrames[el.emitAlong.layer]);
+        }
+      }
       if (this.groundLift > 0) worldPos.y += this.groundLift * p.scale;
       const worldDir = dir.transformDirection(frame);
       const speed = rangeRand(el.speed || 0, r) * p.scale;

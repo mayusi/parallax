@@ -139,6 +139,21 @@ def check_preset(preset: Any, spec: dict[str, Any] | None = None) -> dict[str, l
             t0, t1, t2, t3 = (float(x) for x in atimes)
             if not (0.0 <= t0 < t1 <= t2 < t3):
                 problems.append(f"booth.animTimes: expected 0 <= t0 < t1 <= t2 < t3 (got {atimes})")
+    if isinstance(booth, dict) and booth.get("shutter") is not None:
+        shv = booth.get("shutter")
+        if isinstance(shv, bool) or not isinstance(shv, (int, float)) or not math.isfinite(float(shv)) or not (0.0 <= float(shv) <= 1.0):
+            problems.append(f"booth.shutter: must be a finite number in [0, 1] (got {shv!r})")
+    view_defs = preset.get("viewDefs")
+    if isinstance(view_defs, dict):
+        for vname, vobj in view_defs.items():
+            if not isinstance(vobj, dict):
+                continue
+            pm = vobj.get("pathMode")
+            if pm is not None and pm not in ("linear", "catmull"):
+                problems.append(f"viewDefs.{vname}.pathMode: unsupported mode {pm!r} (allowed: ['catmull', 'linear'])")
+            rf = vobj.get("rackFocus")
+            if rf is not None and (not isinstance(rf, str) or not rf.strip()):
+                problems.append(f"viewDefs.{vname}.rackFocus: must be a non-empty layer name string")
 
     def _check_pov_key(el: dict[str, Any], label: str, kind_name: str, key: str, default_lo: float, default_hi: float) -> None:
         if key not in el or el[key] is None:
@@ -185,6 +200,38 @@ def check_preset(preset: Any, spec: dict[str, Any] | None = None) -> dict[str, l
                 for kf in val
             )
         return False
+
+    def _check_v5_shader_keys(el: dict[str, Any], label: str, kind_name: str) -> None:
+        uvd = el.get("uvDistort")
+        if uvd is not None:
+            if not isinstance(uvd, dict):
+                problems.append(f"{label}: {kind_name}.uvDistort must be an object")
+            else:
+                if uvd.get("scale") is not None and not _is_fin(uvd["scale"]):
+                    problems.append(f"{label}: {kind_name}.uvDistort.scale must be a finite number")
+                if uvd.get("speed") is not None and not (_is_fin(uvd["speed"]) or _is_vec_n(uvd["speed"], 2)):
+                    problems.append(f"{label}: {kind_name}.uvDistort.speed must be a number or [u, v]")
+        cr = el.get("colorRamp")
+        if cr is not None:
+            if not isinstance(cr, list) or not (2 <= len(cr) <= 4):
+                problems.append(f"{label}: {kind_name}.colorRamp must be a list of 2 to 4 [pos, color] stops")
+            else:
+                for si, stop in enumerate(cr):
+                    if not isinstance(stop, list) or len(stop) < 2 or not _is_fin(stop[0]):
+                        problems.append(f"{label}: {kind_name}.colorRamp[{si}] must be [pos, color]")
+        ac = el.get("alphaCutout")
+        if ac is not None:
+            if not isinstance(ac, dict):
+                problems.append(f"{label}: {kind_name}.alphaCutout must be an object")
+            else:
+                if ac.get("progress") is not None:
+                    _check_curve_eases(ac["progress"], label, "alphaCutout.progress")
+                for fk in ("softness", "edgeWidth"):
+                    if ac.get(fk) is not None and (not _is_fin(ac[fk]) or float(ac[fk]) < 0):
+                        problems.append(f"{label}: {kind_name}.alphaCutout.{fk} must be a finite number >= 0")
+        df = el.get("depthFade")
+        if df is not None and (not _is_fin(df) or float(df) < 0):
+            problems.append(f"{label}: {kind_name}.depthFade must be a finite number >= 0")
 
     CURVE_EASE_FIELDS = (
         "scale", "move", "rotate", "transparency", "color", "glow",
@@ -348,16 +395,86 @@ def check_preset(preset: Any, spec: dict[str, Any] | None = None) -> dict[str, l
                         problems.append(f"{label}: mesh.iridescence.shift must be a finite number")
                 else:
                     problems.append(f"{label}: mesh.iridescence must be a number in [0, 1] or object")
+            _check_v5_shader_keys(el, label, "mesh")
+            ref = el.get("refract")
+            if ref is not None and ref is not False:
+                if _is_fin(ref):
+                    if float(ref) < 0:
+                        problems.append(f"{label}: mesh.refract must be >= 0")
+                elif isinstance(ref, dict):
+                    if ref.get("strength") is not None:
+                        if _is_fin(ref["strength"]):
+                            if float(ref["strength"]) < 0:
+                                problems.append(f"{label}: mesh.refract.strength must be >= 0")
+                        else:
+                            _check_curve_eases(ref["strength"], label, "refract.strength")
+                else:
+                    problems.append(f"{label}: mesh.refract must be a number >= 0 or object")
+            spr = el.get("spring")
+            if spr is not None:
+                if not isinstance(spr, dict):
+                    problems.append(f"{label}: mesh.spring must be an object")
+                else:
+                    if spr.get("freq") is not None and (not _is_fin(spr["freq"]) or float(spr["freq"]) <= 0):
+                        problems.append(f"{label}: mesh.spring.freq must be > 0")
+                    if spr.get("damp") is not None and (not _is_fin(spr["damp"]) or float(spr["damp"]) < 0):
+                        problems.append(f"{label}: mesh.spring.damp must be >= 0")
+                    if spr.get("response") is not None and not _is_fin(spr["response"]):
+                        problems.append(f"{label}: mesh.spring.response must be a finite number")
+                    if spr.get("target") is not None and spr["target"] not in ("scale", "move", "rotate", "all"):
+                        problems.append(f"{label}: mesh.spring.target must be one of scale, move, rotate, all")
+            br = el.get("breathe")
+            if br is not None:
+                if _is_fin(br):
+                    pass
+                elif isinstance(br, dict):
+                    if br.get("amp") is not None and not _is_fin(br["amp"]):
+                        problems.append(f"{label}: mesh.breathe.amp must be a finite number")
+                    if br.get("freq") is not None and (not _is_fin(br["freq"]) or float(br["freq"]) <= 0):
+                        problems.append(f"{label}: mesh.breathe.freq must be > 0")
+                else:
+                    problems.append(f"{label}: mesh.breathe must be a number or object")
+            if el.get("shape") == "links":
+                lpar = el.get("params")
+                if not isinstance(lpar, dict) or not isinstance(lpar.get("seq"), str) or not lpar["seq"].strip():
+                    problems.append(f"{label}: shape 'links' requires params.seq spine sequence name")
+                else:
+                    if lpar.get("twist90") is not None and not isinstance(lpar["twist90"], bool):
+                        problems.append(f"{label}: links params.twist90 must be a boolean")
+                    if lpar.get("count") is not None and (isinstance(lpar["count"], bool) or not isinstance(lpar["count"], int) or not (1 <= lpar["count"] <= 128)):
+                        problems.append(f"{label}: links params.count must be an integer in [1, 128]")
         elif kind == "swarm":
             sh = el.get("shell")
             if sh is not None and (not isinstance(sh, str) or not sh.strip()):
                 problems.append(f"{label}: swarm.shell must be a non-empty string")
+            if el.get("orientVelocity") is not None and not isinstance(el["orientVelocity"], bool):
+                problems.append(f"{label}: swarm.orientVelocity must be a boolean")
+            if el.get("stretch") is not None and (not _is_fin(el["stretch"]) or float(el["stretch"]) < 0):
+                problems.append(f"{label}: swarm.stretch must be a finite number >= 0")
         elif kind == "beam":
             if el.get("curve") is not None and not _is_vec_or_curve(el["curve"], 2):
                 problems.append(f"{label}: beam.curve must be [c0, c1] or keyframed [[u, [c0, c1], ease?], ...]")
             for mf in ("fromMove", "toMove"):
                 if el.get(mf) is not None and not _is_vec_or_curve(el[mf], 3):
                     problems.append(f"{label}: beam.{mf} must be [x, y, z] or keyframed [[u, [x, y, z], ease?], ...]")
+            _check_v5_shader_keys(el, label, "beam")
+            bj = el.get("boltJitter")
+            if bj is not None and bj is not False:
+                if _is_fin(bj):
+                    if float(bj) < 0:
+                        problems.append(f"{label}: beam.boltJitter must be >= 0")
+                elif isinstance(bj, dict):
+                    if bj.get("amp") is not None and (not _is_fin(bj["amp"]) or float(bj["amp"]) < 0):
+                        problems.append(f"{label}: beam.boltJitter.amp must be >= 0")
+                    if bj.get("freq") is not None and (not _is_fin(bj["freq"]) or float(bj["freq"]) <= 0):
+                        problems.append(f"{label}: beam.boltJitter.freq must be > 0")
+                else:
+                    problems.append(f"{label}: beam.boltJitter must be a number >= 0 or object")
+        elif kind == "trail":
+            _check_v5_shader_keys(el, label, "trail")
+            sd = el.get("subdiv")
+            if sd is not None and (isinstance(sd, bool) or not isinstance(sd, int) or not (1 <= sd <= 8)):
+                problems.append(f"{label}: trail.subdiv must be an integer in [1, 8]")
         elif kind == "decal":
             sp = el.get("spin")
             if sp is not None and not (_is_fin(sp) or _is_vec_or_curve(sp, 3)):
@@ -369,6 +486,18 @@ def check_preset(preset: Any, spec: dict[str, Any] | None = None) -> dict[str, l
                 problems.append(f"{label}: sprite.field must be a field name string or object")
             if el.get("curlFreq") is not None and (not _is_fin(el["curlFreq"]) or float(el["curlFreq"]) <= 0):
                 problems.append(f"{label}: sprite.curlFreq must be a finite positive number")
+            if el.get("depthFade") is not None and (not _is_fin(el["depthFade"]) or float(el["depthFade"]) < 0):
+                problems.append(f"{label}: sprite.depthFade must be a finite number >= 0")
+            ls = el.get("litSmoke")
+            if ls is not None and not (isinstance(ls, bool) or isinstance(ls, dict)):
+                problems.append(f"{label}: sprite.litSmoke must be a boolean or object")
+            fb_v = el.get("flowBlend")
+            if fb_v is not None and not (isinstance(fb_v, bool) or (_is_fin(fb_v) and 0.0 <= float(fb_v) <= 1.0)):
+                problems.append(f"{label}: sprite.flowBlend must be a boolean or number in [0, 1]")
+            ea = el.get("emitAlong")
+            if ea is not None:
+                if not isinstance(ea, dict) or not isinstance(ea.get("layer"), str) or not ea["layer"].strip():
+                    problems.append(f"{label}: sprite.emitAlong must be an object with a non-empty 'layer' string")
         elif kind == "debris":
             dst = el.get("style")
             if dst is not None and (not isinstance(dst, str) or dst not in supported_debris_styles):

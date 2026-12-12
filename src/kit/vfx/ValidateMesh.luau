@@ -221,8 +221,12 @@ function ValidateMesh.check(
 				err(p .. ".params", "params is an object of numbers (the shape's size settings)")
 			else
 				for k, v in el.params do
-					local seqKey = el.shape == "seq"
-						and ((k == "seq" and type(v) == "string") or (k == "loop" and type(v) == "boolean"))
+					local seqKey = (el.shape == "seq" or el.shape == "links")
+						and (
+							(k == "seq" and type(v) == "string")
+							or (k == "loop" and type(v) == "boolean")
+							or (el.shape == "links" and k == "twist90" and type(v) == "boolean")
+						)
 					if not isNum(v) and not seqKey then
 						err(`{p}.params.{k}`, "shape params are numbers")
 					end
@@ -314,6 +318,129 @@ function ValidateMesh.check(
 		end
 		if el.roughnessTexture ~= nil then
 			texture(p .. ".roughnessTexture", el.roughnessTexture)
+		end
+		if el.uvDistort ~= nil then
+			if type(el.uvDistort) ~= "table" then
+				err(p .. ".uvDistort", "uvDistort is { map?, scroll?, strength?, scale? }")
+			else
+				local ud = el.uvDistort
+				if ud.map ~= nil then
+					texture(p .. ".uvDistort.map", ud.map)
+				end
+				if ud.scroll ~= nil then
+					ctx.pair(p .. ".uvDistort.scroll", ud.scroll, -100, 100)
+				end
+				if ud.strength ~= nil then
+					num(0, 4)(p .. ".uvDistort.strength", ud.strength)
+				end
+				if ud.scale ~= nil then
+					num(0.05, 64)(p .. ".uvDistort.scale", ud.scale)
+				end
+			end
+		end
+		if el.colorRamp ~= nil then
+			if type(el.colorRamp) ~= "table" or #el.colorRamp < 2 or #el.colorRamp > 8 then
+				err(p .. ".colorRamp", "colorRamp is [[t, col], ...] with 2..8 stops")
+			else
+				for i, st in el.colorRamp do
+					if type(st) ~= "table" or not isNum(st[1]) or st[1] < 0 or st[1] > 1 then
+						err(`{p}.colorRamp[{i}]`, "each colorRamp stop is [t (0..1), color]")
+					else
+						ctx.color(`{p}.colorRamp[{i}][2]`, st[2])
+					end
+				end
+			end
+		end
+		if el.alphaCutout ~= nil then
+			if type(el.alphaCutout) ~= "table" then
+				err(
+					p .. ".alphaCutout",
+					"alphaCutout is { progress?, edgeWidth?, edgeColor?, edgeIntensity?, scroll?, scale? }"
+				)
+			else
+				local ac = el.alphaCutout
+				if ac.progress ~= nil then
+					seq(p .. ".alphaCutout.progress", ac.progress, num(0, 1))
+				end
+				if ac.edgeWidth ~= nil then
+					num(0.005, 0.5)(p .. ".alphaCutout.edgeWidth", ac.edgeWidth)
+				end
+				if ac.edgeColor ~= nil then
+					ctx.color(p .. ".alphaCutout.edgeColor", ac.edgeColor)
+				end
+				if ac.edgeIntensity ~= nil then
+					num(0, 20)(p .. ".alphaCutout.edgeIntensity", ac.edgeIntensity)
+				end
+				if ac.scroll ~= nil then
+					ctx.pair(p .. ".alphaCutout.scroll", ac.scroll, -100, 100)
+				end
+				if ac.scale ~= nil then
+					num(0.05, 64)(p .. ".alphaCutout.scale", ac.scale)
+				end
+			end
+		end
+		if el.depthFade ~= nil then
+			num(0, 100)(p .. ".depthFade", el.depthFade)
+		end
+		if el.refract ~= nil and type(el.refract) ~= "boolean" then
+			if type(el.refract) ~= "table" then
+				err(p .. ".refract", "refract is true/false or { strength?, scale?, scroll?, fresnel? }")
+			else
+				local rf = el.refract
+				if rf.strength ~= nil then
+					num(0, 4)(p .. ".refract.strength", rf.strength)
+				end
+				if rf.scale ~= nil then
+					num(0.05, 64)(p .. ".refract.scale", rf.scale)
+				end
+				if rf.scroll ~= nil then
+					ctx.pair(p .. ".refract.scroll", rf.scroll, -100, 100)
+				end
+				if rf.fresnel ~= nil then
+					num(0, 10)(p .. ".refract.fresnel", rf.fresnel)
+				end
+			end
+		end
+		if el.spring ~= nil then
+			if type(el.spring) ~= "table" then
+				err(p .. ".spring", 'spring is { freq?, damp?, response?, target?: "scale"|"move"|"rotate"|"all" }')
+			else
+				local sp = el.spring
+				if sp.freq ~= nil then
+					num(0.1, 60)(p .. ".spring.freq", sp.freq)
+				end
+				if sp.damp ~= nil then
+					num(0, 10)(p .. ".spring.damp", sp.damp)
+				end
+				if sp.response ~= nil then
+					num(-10, 10)(p .. ".spring.response", sp.response)
+				end
+				if
+					sp.target ~= nil
+					and sp.target ~= "scale"
+					and sp.target ~= "move"
+					and sp.target ~= "rotate"
+					and sp.target ~= "all"
+				then
+					err(p .. ".spring.target", 'spring.target must be "scale" | "move" | "rotate" | "all"')
+				end
+			end
+		end
+		if el.breathe ~= nil then
+			if type(el.breathe) ~= "table" then
+				err(p .. ".breathe", "breathe is { amp?, freq?, axis? }")
+			else
+				local br = el.breathe
+				if br.amp ~= nil then
+					num(0, 2)(p .. ".breathe.amp", br.amp)
+				end
+				if br.freq ~= nil then
+					num(0.05, 30)(p .. ".breathe.freq", br.freq)
+				end
+				if br.axis ~= nil and not isVec(br.axis) then
+					err(p .. ".breathe.axis", "breathe.axis is [x, y, z]")
+				end
+			end
 		end
 		if el.distortion ~= nil then
 			ctx.checkDistortion(p, el.distortion)
@@ -479,6 +606,12 @@ function ValidateMesh.check(
 		end
 		if el.shape ~= nil and el.shape ~= "Ball" and el.shape ~= "Block" and el.shape ~= "Rock" then
 			err(p .. ".shape", "shape: Ball | Block | Rock (mesh particles: faceted stones that tumble)")
+		end
+		if el.orientVelocity ~= nil and type(el.orientVelocity) ~= "boolean" then
+			err(p .. ".orientVelocity", "orientVelocity is true or false")
+		end
+		if el.stretch ~= nil then
+			num(0, 100)(p .. ".stretch", el.stretch)
 		end
 		if el.shell ~= nil then
 			if type(el.shell) ~= "string" or el.shell == "" then

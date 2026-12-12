@@ -1,6 +1,6 @@
 // layers/world.js — beam, decal, light, debris, trail, swarm, lens, crater, and world environment layers.
 import * as THREE from "/lib/vendor/three.module.js";
-import { numAt, colorAt, vecAt, vec2At, isSeq, rangeRand, ease, mulberry } from "../curves.js";
+import { numAt, colorAt, vecAt, vec2At, isSeq, rangeRand, ease, mulberry, evalCatmullRom3 } from "../curves.js";
 import { TAU, DEG, v3, hashName, BASE_SHAPES, toonRamp, spinAngle } from "../pov.js";
 import { CAL, texture } from "./sprite.js";
 
@@ -27,6 +27,105 @@ export function traceStageObstacles(player, p0, p1) {
   return bestHit;
 }
 
+// Shared v5.0 AAA shader helper for BeamLayer & TrailLayer (uvDistort, colorRamp, alphaCutout, depthFade)
+function buildRibbonV5Config(player, el) {
+  const uvd = el.uvDistort && typeof el.uvDistort === "object" ? el.uvDistort : null;
+  const distortTex = uvd ? texture(player.bundle, uvd.map || "noise_soft") : null;
+  const hasDistort = !!(uvd && distortTex);
+  const rampStops = Array.isArray(el.colorRamp) && el.colorRamp.length >= 2 ? el.colorRamp : null;
+  const hasRamp = !!rampStops;
+  const ac = el.alphaCutout && typeof el.alphaCutout === "object" ? el.alphaCutout : null;
+  const hasCutout = !!ac;
+  const cutTex = ac && ac.map ? texture(player.bundle, ac.map) : null;
+  const depthFade = typeof el.depthFade === "number" && el.depthFade > 0 ? el.depthFade : 0;
+  if (depthFade > 0 && player) player.needsDepthPass = true;
+
+  const rampCols = [new THREE.Color(0, 0, 0), new THREE.Color(0.33, 0.33, 0.33), new THREE.Color(0.66, 0.66, 0.66), new THREE.Color(1, 1, 1)];
+  const rampPos = new THREE.Vector4(0, 0.33, 0.66, 1);
+  if (hasRamp) {
+    const sorted = rampStops.slice(0, 4).sort((a, b) => (a[0] || 0) - (b[0] || 0));
+    for (let i = 0; i < 4; i++) {
+      const s = sorted[Math.min(i, sorted.length - 1)];
+      rampCols[i].copy(colorAt(s[1], 0, player.palette));
+      rampPos.setComponent(i, typeof s[0] === "number" ? s[0] : i / 3);
+    }
+  }
+  const dSpd = uvd ? (Array.isArray(uvd.speed) ? uvd.speed : [uvd.speed == null ? 0.3 : uvd.speed, uvd.speed == null ? -0.7 : uvd.speed]) : [0, 0];
+  const uniforms = {
+    uTime: { value: 0 },
+    uDistortTex: { value: distortTex },
+    uDistortScale: { value: uvd && typeof uvd.scale === "number" ? uvd.scale : 0.08 },
+    uDistortSpeed: { value: new THREE.Vector2(dSpd[0] || 0, dSpd[1] || 0) },
+    uDistortTile: { value: uvd && typeof uvd.tile === "number" ? uvd.tile : 1.0 },
+    uRampC0: { value: rampCols[0] }, uRampC1: { value: rampCols[1] }, uRampC2: { value: rampCols[2] }, uRampC3: { value: rampCols[3] },
+    uRampP: { value: rampPos },
+    uCutTex: { value: cutTex },
+    uCutProg: { value: ac && typeof ac.progress === "number" ? ac.progress : 0 },
+    uCutSoft: { value: ac && typeof ac.softness === "number" ? Math.max(0.005, ac.softness) : 0.06 },
+    uCutEdgeW: { value: ac && typeof ac.edgeWidth === "number" ? Math.max(0.0, ac.edgeWidth) : 0.08 },
+    uCutCol: { value: colorAt((ac && ac.edgeColor) || [255, 220, 140], 0, player.palette) },
+    uDepthFade: { value: depthFade },
+  };
+  const key = `${hasDistort ? "d" : ""}${hasRamp ? "r" : ""}${hasCutout ? (cutTex ? "ct" : "c") : ""}${depthFade > 0 ? "z" : ""}`;
+  return {
+    hasDistort, hasRamp, hasCutout, hasCutTex: !!cutTex, depthFade, uniforms, key,
+    patchShader(sh, uvVar) {
+      if (hasDistort) {
+        sh.uniforms.uTime = uniforms.uTime;
+        sh.uniforms.uDistortTex = uniforms.uDistortTex;
+        sh.uniforms.uDistortScale = uniforms.uDistortScale;
+        sh.uniforms.uDistortSpeed = uniforms.uDistortSpeed;
+        sh.uniforms.uDistortTile = uniforms.uDistortTile;
+        sh.fragmentShader = sh.fragmentShader.replace(
+          "#include <map_fragment>",
+          `#ifdef USE_MAP\n\tvec2 _dUv = vMapUv * uDistortTile + uTime * uDistortSpeed;\n\tvec2 _dOff = (texture2D(uDistortTex, _dUv).rg - 0.5) * 2.0 * uDistortScale;\n\tvec4 sampledDiffuseColor = texture2D( map, vMapUv + _dOff );\n\tdiffuseColor *= sampledDiffuseColor;\n#endif`
+        );
+      }
+      if (hasRamp) {
+        sh.uniforms.uRampC0 = uniforms.uRampC0; sh.uniforms.uRampC1 = uniforms.uRampC1;
+        sh.uniforms.uRampC2 = uniforms.uRampC2; sh.uniforms.uRampC3 = uniforms.uRampC3;
+        sh.uniforms.uRampP = uniforms.uRampP;
+      }
+      if (hasCutout) {
+        sh.uniforms.uCutProg = uniforms.uCutProg; sh.uniforms.uCutSoft = uniforms.uCutSoft;
+        sh.uniforms.uCutEdgeW = uniforms.uCutEdgeW; sh.uniforms.uCutCol = uniforms.uCutCol;
+        if (cutTex) sh.uniforms.uCutTex = uniforms.uCutTex;
+      }
+      if (depthFade > 0 && player && player.sharedDepthUniforms) {
+        sh.uniforms.uDepthFade = uniforms.uDepthFade;
+        sh.uniforms.uDepthTex = player.sharedDepthUniforms.uDepthTex;
+        sh.uniforms.uCamNear = player.sharedDepthUniforms.uCamNear;
+        sh.uniforms.uCamFar = player.sharedDepthUniforms.uCamFar;
+        sh.uniforms.uInvRes = player.sharedDepthUniforms.uInvRes;
+      }
+      let fDecl = "";
+      let fPre = "";
+      if (hasDistort) fDecl += "\nuniform float uTime; uniform sampler2D uDistortTex; uniform float uDistortScale; uniform vec2 uDistortSpeed; uniform float uDistortTile;";
+      if (hasRamp) {
+        fDecl += "\nuniform vec3 uRampC0; uniform vec3 uRampC1; uniform vec3 uRampC2; uniform vec3 uRampC3; uniform vec4 uRampP;";
+        fPre += "\n { float _rl = clamp(dot(gl_FragColor.rgb, vec3(0.299, 0.587, 0.114)), 0.0, 1.0); vec3 _rc = mix(uRampC0, uRampC1, smoothstep(uRampP.x, max(uRampP.y, uRampP.x + 1e-4), _rl)); _rc = mix(_rc, uRampC2, smoothstep(uRampP.y, max(uRampP.z, uRampP.y + 1e-4), _rl)); _rc = mix(_rc, uRampC3, smoothstep(uRampP.z, max(uRampP.w, uRampP.z + 1e-4), _rl)); gl_FragColor.rgb = _rc; }";
+      }
+      if (hasCutout) {
+        fDecl += `\nuniform float uCutProg; uniform float uCutSoft; uniform float uCutEdgeW; uniform vec3 uCutCol;${cutTex ? " uniform sampler2D uCutTex;" : ""}`;
+        const maskExpr = cutTex ? `texture2D(uCutTex, ${uvVar}).r` : "dot(gl_FragColor.rgb, vec3(0.299, 0.587, 0.114))";
+        fPre += `\n if (uCutProg > 0.0005) { float _cm = ${maskExpr}; float _ck = smoothstep(uCutProg - uCutSoft, uCutProg + uCutSoft, _cm); if (_ck < 0.002) discard; float _ce = (1.0 - smoothstep(uCutProg, uCutProg + max(uCutEdgeW, 0.001), _cm)) * _ck; gl_FragColor.rgb += uCutCol * (_ce * 2.0); a *= _ck; }`;
+      }
+      if (depthFade > 0) {
+        fDecl += "\nuniform float uDepthFade; uniform sampler2D uDepthTex; uniform float uCamNear; uniform float uCamFar; uniform vec2 uInvRes;\nfloat _linZ(float z){ float ndc = z * 2.0 - 1.0; return (2.0 * uCamNear * uCamFar) / max(uCamFar + uCamNear - ndc * (uCamFar - uCamNear), 1e-4); }";
+        fPre += "\n { vec2 _sUv = gl_FragCoord.xy * uInvRes; float _sd = texture2D(uDepthTex, _sUv).r; if (_sd > 0.0 && _sd < 0.9999) { float _dz = _linZ(_sd) - _linZ(gl_FragCoord.z); a *= smoothstep(0.0, uDepthFade, max(_dz, 0.0)); } }";
+      }
+      return { fDecl, fPre };
+    },
+    updateUniforms(age, u) {
+      uniforms.uTime.value = age;
+      if (hasCutout) {
+        uniforms.uCutProg.value = ac.progress == null ? u : numAt(ac.progress, u, u);
+        if (ac.edgeColor) uniforms.uCutCol.value.copy(colorAt(ac.edgeColor, u, player.palette));
+      }
+    },
+  };
+}
+
 // ---------------------------------------------------------------- beams: a ribbon strip; texture V runs along the beam
 export class BeamLayer {
   constructor(player, el) {
@@ -34,6 +133,7 @@ export class BeamLayer {
     const copies = Math.max(1, el.copies || 1), plane = el.plane || "camera";
     this.plane = plane; this.copies = copies;
     this.strips = [];
+    this.v5 = buildRibbonV5Config(player, el);
     const tex = texture(player.bundle, el.texture);
     for (let c = 0; c < copies; c++) {
       const jitter = (el.jitter || 0) * player.scale;
@@ -45,22 +145,30 @@ export class BeamLayer {
         // (Roblox fades along the length with a sequence, whatever the segments: a straight beam gets >= 8 rows here)
         // (only a STRAIGHT beam: a curved one keeps its segments - Roblox's Beam.Segments draws that polyline in game)
         const straight = !el.curve || (!isSeq(el.curve) && el.curve[0] === 0 && el.curve[1] === 0);
-        const segs = Math.max(el.segments || 10, el.softEnds === 0 || !straight ? 1 : 8);
+        const segs = Math.max(el.segments || 10, (el.softEnds === 0 || !straight) && !el.boltJitter ? 1 : 8);
         const geo = new THREE.BufferGeometry();
         const n = (segs + 1) * 2;
         geo.setAttribute("position", new THREE.BufferAttribute(new Float32Array(n * 3), 3));
         geo.setAttribute("uv", new THREE.BufferAttribute(new Float32Array(n * 2), 2));
+        const aColArr = new Float32Array(n * 3);
+        aColArr.fill(1.0);
+        geo.setAttribute("aColor", new THREE.BufferAttribute(aColArr, 3));
         const idx = [];
         for (let i = 0; i < segs; i++) { const a = i * 2; idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); }
         geo.setIndex(idx);
         const mat = new THREE.MeshBasicMaterial({ map: tex, transparent: true, depthWrite: false, side: THREE.DoubleSide,
           blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, color: 0xffffff });
-        mat.onBeforeCompile = (sh) => { // premultiplied output + per-vertex alpha along the length + brightness
+        mat.customProgramCacheKey = () => `beam_v5_${this.v5.key}`;
+        mat.onBeforeCompile = (sh) => { // premultiplied output + per-vertex alpha & color along length + v5 shaders + brightness
           sh.uniforms.uBright = this.uBright = this.uBright || { value: 1 };
           sh.uniforms.uLE = { value: el.lightEmission == null ? 1 : el.lightEmission };
-          sh.vertexShader = sh.vertexShader.replace("#include <common>", "#include <common>\nattribute float aAlpha; varying float vAlpha;").replace("#include <uv_vertex>", "#include <uv_vertex>\nvAlpha = aAlpha;");
-          sh.fragmentShader = sh.fragmentShader.replace("#include <common>", "#include <common>\nuniform float uBright; uniform float uLE; varying float vAlpha;")
-            .replace("#include <dithering_fragment>", "#include <dithering_fragment>\n float a = gl_FragColor.a * vAlpha; gl_FragColor = vec4(gl_FragColor.rgb * uBright * a, a * (1.0 - clamp(uLE, 0.0, 1.0)));");
+          const { fDecl, fPre } = this.v5.patchShader(sh, "vBeamUv");
+          sh.vertexShader = sh.vertexShader
+            .replace("#include <common>", "#include <common>\nattribute float aAlpha; attribute vec3 aColor; varying float vAlpha; varying vec3 vVertCol; varying vec2 vBeamUv;")
+            .replace("#include <uv_vertex>", "#include <uv_vertex>\nvAlpha = aAlpha; vVertCol = aColor; vBeamUv = uv;");
+          sh.fragmentShader = sh.fragmentShader
+            .replace("#include <common>", `#include <common>\nuniform float uBright; uniform float uLE; varying float vAlpha; varying vec3 vVertCol; varying vec2 vBeamUv;${fDecl}`)
+            .replace("#include <dithering_fragment>", `#include <dithering_fragment>\n gl_FragColor.rgb *= vVertCol; float a = gl_FragColor.a * vAlpha;${fPre} gl_FragColor = vec4(gl_FragColor.rgb * uBright * a, a * (1.0 - clamp(uLE, 0.0, 1.0)));`);
         };
         geo.setAttribute("aAlpha", new THREE.BufferAttribute(new Float32Array(n), 1));
         const mesh = new THREE.Mesh(geo, mat); mesh.frustumCulled = false; mesh.renderOrder = 20 + (el.zOffset || 0) + c * (el.zStep || 0.05);
@@ -75,6 +183,7 @@ export class BeamLayer {
     const u = (t - at) / life, alive = t >= at && u <= 1;
     for (const s of this.strips) s.mesh.visible = alive;
     if (!alive) return 0;
+    this.v5.updateUniforms(t - at, u);
     const p0 = p.worldPoint(el.from).clone();
     if (el.fromMove) p0.add(vecAt(el.fromMove, u).multiplyScalar(p.scale));
     let p1 = p.worldPoint(el.to).clone();
@@ -88,9 +197,17 @@ export class BeamLayer {
     const vis = 1 - numAt(el.fade, u, 0);
     const bright = numAt(el.brightness, u, 1);
     const taper = el.taper || [1, 1];
-    const col = colorAt(el.color, u, p.palette);
+    const useColorAlong = el.colorAlong != null || el.colorMode === "length";
+    const col = (el.colorMode === "length" && el.colorAlong == null) ? new THREE.Color(1, 1, 1) : colorAt(el.color, u, p.palette);
+    const alongSpec = el.colorAlong != null ? el.colorAlong : (el.colorMode === "length" ? el.color : null);
     let dir = new THREE.Vector3().subVectors(p1, p0); if (dir.length() < 1e-4) dir.set(0, 0, 1); dir.normalize();
     const camDir = new THREE.Vector3();
+    const bj = el.boltJitter;
+    const boltAmp = typeof bj === "number" ? bj : (bj && typeof bj === "object" ? (bj.amp == null ? 0.45 : bj.amp) : 0);
+    const boltFreq = bj && typeof bj === "object" && typeof bj.freq === "number" ? bj.freq : 20;
+    const boltBucket = boltAmp > 0 ? Math.floor((t - at) * boltFreq) : 0;
+    const perpA = new THREE.Vector3(Math.abs(dir.y) < 0.9 ? 0 : 1, Math.abs(dir.y) < 0.9 ? 1 : 0, 0).cross(dir).normalize();
+    const perpB = new THREE.Vector3().crossVectors(dir, perpA).normalize();
     for (const s of this.strips) {
       const k = this.copies > 1 ? s.copy / (this.copies - 1) : 0;
       const wk = 1 + (el.widthSpread || 0) * (k - 0.5) * 2;
@@ -100,7 +217,7 @@ export class BeamLayer {
       if (this.plane === "camera") { camDir.subVectors(p.camera.position, q0.clone().lerp(q1, 0.5)); wdir = new THREE.Vector3().crossVectors(dir, camDir).normalize(); if (wdir.length() < 1e-4) wdir.set(0, 1, 0); }
       else if (this.plane === "flat") { wdir = new THREE.Vector3().crossVectors(dir, new THREE.Vector3(0, 1, 0)); if (wdir.length() < 1e-4) wdir.set(1, 0, 0); wdir.normalize(); }
       else { const w0 = Math.abs(dir.y) < 0.95 ? new THREE.Vector3(0, 1, 0) : new THREE.Vector3(1, 0, 0); wdir = w0.clone().addScaledVector(dir, -dir.dot(w0)).normalize(); }
-      const pos = s.geo.attributes.position.array, uv = s.geo.attributes.uv.array, al = s.geo.attributes.aAlpha.array;
+      const pos = s.geo.attributes.position.array, uv = s.geo.attributes.uv.array, al = s.geo.attributes.aAlpha.array, vc = s.geo.attributes.aColor.array;
       const len = q0.distanceTo(q1);
       if (!frozen) s.scroll += s.speed * dt;
       const reps = (el.textureMode || "Wrap") === "Wrap" ? len / ((el.textureLength || 10) * p.scale) : 1;
@@ -109,6 +226,12 @@ export class BeamLayer {
       for (let i = 0; i <= s.segs; i++) {
         const f = i / s.segs;
         const c = curved ? q0.clone().multiplyScalar((1 - f) ** 3).addScaledVector(b1, 3 * (1 - f) ** 2 * f).addScaledVector(b2, 3 * (1 - f) * f * f).addScaledVector(q1, f ** 3) : q0.clone().lerp(q1, f);
+        if (boltAmp > 0 && i > 0 && i < s.segs) {
+          const env = Math.sin(Math.PI * f);
+          const ja = (hash3(i * 13.7 + s.copy * 31.1, boltBucket * 7.3, 1.9) * 2 - 1) * boltAmp * p.scale * env;
+          const jb = (hash3(i * 19.3 + s.copy * 17.7, boltBucket * 11.1, 5.3) * 2 - 1) * boltAmp * p.scale * env;
+          c.addScaledVector(perpA, ja).addScaledVector(perpB, jb);
+        }
         const ww = w * (taper[0] + (taper[1] - taper[0]) * f) * wk;
         const a = c.clone().addScaledVector(wdir, -ww / 2), b = c.clone().addScaledVector(wdir, ww / 2);
         pos.set([a.x, a.y, a.z, b.x, b.y, b.z], i * 6);
@@ -119,8 +242,14 @@ export class BeamLayer {
         const se = el.softEnds == null ? 0.12 : el.softEnds; // soft ends: no flat cap at either end of a beam
         const endK = se > 0 ? Math.min(1, f / se) * Math.min(1, (1 - f) / se) : 1;
         al[i * 2] = al[i * 2 + 1] = (1 - tr) * vis * endK * endK * (3 - 2 * endK);
+        if (useColorAlong && alongSpec != null) {
+          const cf = colorAt(alongSpec, f, p.palette);
+          vc.set([cf.r, cf.g, cf.b, cf.r, cf.g, cf.b], i * 6);
+        } else {
+          vc.set([1, 1, 1, 1, 1, 1], i * 6);
+        }
       }
-      s.geo.attributes.position.needsUpdate = s.geo.attributes.uv.needsUpdate = s.geo.attributes.aAlpha.needsUpdate = true;
+      s.geo.attributes.position.needsUpdate = s.geo.attributes.uv.needsUpdate = s.geo.attributes.aAlpha.needsUpdate = s.geo.attributes.aColor.needsUpdate = true;
       s.mat.color.copy(col);
       if (this.uBright) this.uBright.value = bright * CAL.beam;
     }
@@ -290,28 +419,38 @@ export class DebrisLayerBase {
   dispose() { if (this.chunks) for (const c of this.chunks) { this.p.scene.remove(c.mesh); c.mesh.geometry.dispose(); } }
 }
 
-// trail: a ribbon through the recent positions of two points (a sword's edge: "target": "@blade" + "span", or from/to)
+// trail v2: smooth Catmull-Rom subdivided ribbon + per-vertex color-over-length + v5 shaders
 export class TrailLayer {
   constructor(player, el) {
     this.p = player; this.el = el; this.hist = []; this.maxSamples = 120;
+    this.subdiv = typeof el.subdiv === "number" ? Math.max(1, Math.min(8, Math.round(el.subdiv))) : 4;
+    this.maxPts = this.maxSamples * this.subdiv;
+    this.v5 = buildRibbonV5Config(player, el);
     const geo = new THREE.BufferGeometry();
-    const n = this.maxSamples * 2;
+    const n = this.maxPts * 2;
     geo.setAttribute("position", new THREE.BufferAttribute(new Float32Array(n * 3), 3));
     geo.setAttribute("uv", new THREE.BufferAttribute(new Float32Array(n * 2), 2));
     geo.setAttribute("aAlpha", new THREE.BufferAttribute(new Float32Array(n), 1));
-    const idx = []; for (let i = 0; i < this.maxSamples - 1; i++) { const a = i * 2; idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); }
+    const aCol = new Float32Array(n * 3);
+    aCol.fill(1.0);
+    geo.setAttribute("aColor", new THREE.BufferAttribute(aCol, 3));
+    const idx = []; for (let i = 0; i < this.maxPts - 1; i++) { const a = i * 2; idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); }
     geo.setIndex(idx); geo.setDrawRange(0, 0);
     this.mat = new THREE.MeshBasicMaterial({ map: texture(player.bundle, el.texture), transparent: true, depthWrite: false, side: THREE.DoubleSide, color: 0xffffff, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor });
     const hasTrailTex = !!this.mat.map;
-    this.mat.customProgramCacheKey = () => `trail_${hasTrailTex ? "tex" : "soft"}`;
+    this.mat.customProgramCacheKey = () => `trail_v5_${hasTrailTex ? "tex" : "soft"}_${this.v5.key}`;
     this.mat.onBeforeCompile = (sh) => {
       // "mesh": true = the engine's RIBBON (VfxMesh.ribbon): a SurfaceAppearance part - it blends (no LightEmission add),
       // its colour is the texture's, its fade along the trail only the texture's alpha (the engine ignores vertex alpha)
       sh.uniforms.uBright = { value: el.mesh ? 1 : (el.brightness == null ? 1 : el.brightness) * CAL.beam }; sh.uniforms.uLE = { value: el.mesh ? 0 : (el.lightEmission == null ? 1 : el.lightEmission) };
-      sh.vertexShader = sh.vertexShader.replace("#include <common>", "#include <common>\nattribute float aAlpha; varying float vAlpha; varying vec2 vTrailUv;").replace("#include <uv_vertex>", "#include <uv_vertex>\nvAlpha = aAlpha; vTrailUv = uv;");
+      const { fDecl, fPre } = this.v5.patchShader(sh, "vTrailUv");
+      sh.vertexShader = sh.vertexShader
+        .replace("#include <common>", "#include <common>\nattribute float aAlpha; attribute vec3 aColor; varying float vAlpha; varying vec3 vVertCol; varying vec2 vTrailUv;")
+        .replace("#include <uv_vertex>", "#include <uv_vertex>\nvAlpha = aAlpha; vVertCol = aColor; vTrailUv = uv;");
       const crossEdge = hasTrailTex ? "" : " a *= smoothstep(0.0, 0.24, vTrailUv.y) * smoothstep(1.0, 0.76, vTrailUv.y);";
-      sh.fragmentShader = sh.fragmentShader.replace("#include <common>", "#include <common>\nuniform float uBright; uniform float uLE; varying float vAlpha; varying vec2 vTrailUv;")
-        .replace("#include <dithering_fragment>", `#include <dithering_fragment>\n float a = gl_FragColor.a * vAlpha;${crossEdge} gl_FragColor = vec4(gl_FragColor.rgb * uBright * a, a * (1.0 - clamp(uLE, 0.0, 1.0)));`);
+      sh.fragmentShader = sh.fragmentShader
+        .replace("#include <common>", `#include <common>\nuniform float uBright; uniform float uLE; varying float vAlpha; varying vec3 vVertCol; varying vec2 vTrailUv;${fDecl}`)
+        .replace("#include <dithering_fragment>", `#include <dithering_fragment>\n gl_FragColor.rgb *= vVertCol; float a = gl_FragColor.a * vAlpha;${crossEdge}${fPre} gl_FragColor = vec4(gl_FragColor.rgb * uBright * a, a * (1.0 - clamp(uLE, 0.0, 1.0)));`);
     };
     this.mesh = new THREE.Mesh(geo, this.mat); this.mesh.frustumCulled = false; this.mesh.renderOrder = 22; this.mesh.visible = false; player.scene.add(this.mesh);
   }
@@ -336,21 +475,48 @@ export class TrailLayer {
     const lifetime = el.lifetime || 0.5;
     if (alive && !frozen && dt > 0) { const ends = this.ends(); if (ends) { this.hist.push({ t, a: ends[0], b: ends[1] }); if (this.hist.length > this.maxSamples) this.hist.shift(); } }
     this.hist = this.hist.filter((h) => t - h.t <= lifetime);
-    const n = this.hist.length;
-    this.mesh.visible = n >= 2;
-    if (n < 2) return 0;
-    const pos = this.mesh.geometry.attributes.position.array, uv = this.mesh.geometry.attributes.uv.array, al = this.mesh.geometry.attributes.aAlpha.array;
-    for (let i = 0; i < n; i++) {
-      const h = this.hist[i]; const age = (t - h.t) / lifetime; const f = i / (n - 1);
+    const nRaw = this.hist.length;
+    this.mesh.visible = nRaw >= 2;
+    if (nRaw < 2) return 0;
+    this.v5.updateUniforms(Math.max(0, t - at), Math.max(0, Math.min(1, u)));
+    const sub = nRaw >= 3 ? this.subdiv : 1;
+    const totalPts = Math.min(this.maxPts, (nRaw - 1) * sub + 1);
+    const ptsA = sub > 1 ? this.hist.map((h) => [h.a.x, h.a.y, h.a.z]) : null;
+    const ptsB = sub > 1 ? this.hist.map((h) => [h.b.x, h.b.y, h.b.z]) : null;
+    const pos = this.mesh.geometry.attributes.position.array, uv = this.mesh.geometry.attributes.uv.array, al = this.mesh.geometry.attributes.aAlpha.array, vc = this.mesh.geometry.attributes.aColor.array;
+    const va = new THREE.Vector3(), vb = new THREE.Vector3(), mid = new THREE.Vector3();
+    for (let i = 0; i < totalPts; i++) {
+      const f = totalPts > 1 ? i / (totalPts - 1) : 0;
+      let sampleT;
+      if (sub > 1) {
+        const qa = evalCatmullRom3(ptsA, f, false);
+        const qb = evalCatmullRom3(ptsB, f, false);
+        va.set(qa[0], qa[1], qa[2]);
+        vb.set(qb[0], qb[1], qb[2]);
+        const fi = f * (nRaw - 1), i0 = Math.min(nRaw - 1, Math.floor(fi)), i1 = Math.min(nRaw - 1, i0 + 1), fr = fi - i0;
+        sampleT = this.hist[i0].t + (this.hist[i1].t - this.hist[i0].t) * fr;
+      } else {
+        const h = this.hist[i];
+        va.copy(h.a); vb.copy(h.b); sampleT = h.t;
+      }
+      const age = Math.max(0, Math.min(1, (t - sampleT) / lifetime));
       const tr = el.mesh ? numAt(el.transparency == null ? 0 : el.transparency, Math.min(Math.max(u, 0), 1), 0) : numAt(el.transparency == null ? 0 : el.transparency, age, 0);
       const ws = numAt(el.widthScale == null ? 1 : el.widthScale, age, 1);
-      const mid = h.a.clone().lerp(h.b, 0.5); const a = mid.clone().lerp(h.a, ws), b = mid.clone().lerp(h.b, ws);
+      mid.copy(va).lerp(vb, 0.5);
+      const a = mid.clone().lerp(va, ws), b = mid.clone().lerp(vb, ws);
       const endK = Math.min(1, f / 0.14) * Math.min(1, (1 - f) / 0.08);
       const softCap = endK * endK * (3 - 2 * endK);
-      pos.set([a.x, a.y, a.z, b.x, b.y, b.z], i * 6); uv.set([f, 0, f, 1], i * 4); al[i * 2] = al[i * 2 + 1] = (1 - tr) * softCap;
+      pos.set([a.x, a.y, a.z, b.x, b.y, b.z], i * 6);
+      uv.set([f, 0, f, 1], i * 4);
+      al[i * 2] = al[i * 2 + 1] = (1 - tr) * softCap;
+      // True color-over-length: f=0 (oldest tail) -> f=1 (newest head); age = 1 - f matches Roblox Trail.Color (0=head, 1=tail)
+      const cAt = el.mesh ? new THREE.Color(1, 1, 1) : colorAt(el.color, age, p.palette);
+      vc.set([cAt.r, cAt.g, cAt.b, cAt.r, cAt.g, cAt.b], i * 6);
     }
-    const g = this.mesh.geometry; g.attributes.position.needsUpdate = g.attributes.uv.needsUpdate = g.attributes.aAlpha.needsUpdate = true; g.setDrawRange(0, (n - 1) * 6);
-    this.mat.color.copy(el.mesh ? new THREE.Color(1, 1, 1) : colorAt(el.color, 0, p.palette)); // a SurfaceAppearance ignores the part's Color
+    const g = this.mesh.geometry;
+    g.attributes.position.needsUpdate = g.attributes.uv.needsUpdate = g.attributes.aAlpha.needsUpdate = g.attributes.aColor.needsUpdate = true;
+    g.setDrawRange(0, (totalPts - 1) * 6);
+    this.mat.color.setRGB(1, 1, 1); // vertex attribute aColor carries true color-over-length gradient
     return 0;
   }
   dispose() { this.p.scene.remove(this.mesh); this.mesh.geometry.dispose(); this.mat.dispose(); }
@@ -381,6 +547,25 @@ export function curl3(x, y, z) {
   return new THREE.Vector3(((dy1[2] - dy0[2]) - (dz1[1] - dz0[1])) * k, ((dz1[0] - dz0[0]) - (dx1[2] - dx0[2])) * k, ((dx1[1] - dx0[1]) - (dy1[0] - dy0[0])) * k);
 }
 
+// Tapered 4-sided anisotropic spark needle aligned along +Y (replaces chunky round balls for velocity-stretched sparks)
+function taperedSparkGeo() {
+  const r = 0.14, ym = 0.16;
+  const pts = [
+    [0, 0.5, 0], [0, -0.5, 0],
+    [r, ym, 0], [0, ym, r], [-r, ym, 0], [0, ym, -r],
+  ];
+  const tris = [
+    0, 2, 3,  0, 3, 4,  0, 4, 5,  0, 5, 2,
+    1, 3, 2,  1, 4, 3,  1, 5, 4,  1, 2, 5,
+  ];
+  const pos = [];
+  for (const idx of tris) pos.push(...pts[idx]);
+  const g = new THREE.BufferGeometry();
+  g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
+  g.computeVertexNormals();
+  return g;
+}
+
 export class SwarmLayerBase {
   constructor(player, el) {
     this.p = player; this.el = el;
@@ -403,7 +588,11 @@ export class SwarmLayerBase {
     // "shape": "Rock" - MESH PARTICLES: every particle a faceted stone that tumbles (VfxStage: the same; there each
     // particle is its own stone of EIGHT, cycled; here the same eight, each drawn as instances of itself)
     const rocky = !shellGeo && el.shape === "Rock", rk = (rocky && el.rock && typeof el.rock === "object") ? el.rock : {};
-    let geo = el.shape === "Block" ? new THREE.BoxGeometry(1, 1, 1) : new THREE.SphereGeometry(0.5, 10, 8);
+    this.orientVelocity = !!(el.orientVelocity && !rocky);
+    this.stretchFactor = typeof el.stretch === "number" ? Math.max(0, el.stretch) : 3.5;
+    let geo = this.orientVelocity && !shellGeo
+      ? taperedSparkGeo()
+      : (el.shape === "Block" ? new THREE.BoxGeometry(1, 1, 1) : new THREE.SphereGeometry(0.5, 10, 8));
     const stone = (k) => { const g = SHAPES.rock({ seed: 500 + k + (el.seed || 0) * 37, cuts: rk.cuts, jag: rk.jag, spike: rk.spike, flat: rk.flat }); g.computeBoundingBox(); // (VfxStage: seed 500 + (i - 1) % 8 + ...)
       const bb = g.boundingBox, side = Math.max(bb.max.x - bb.min.x, bb.max.y - bb.min.y, bb.max.z - bb.min.z, 1e-3); // `size` is the stone's LONGEST side
       g.translate(-(bb.max.x + bb.min.x) / 2, -(bb.max.y + bb.min.y) / 2, -(bb.max.z + bb.min.z) / 2); g.scale(1 / side, 1 / side, 1 / side); return g; };
@@ -456,12 +645,12 @@ export class SwarmLayerBase {
       const none = new THREE.Matrix4().makeScale(0, 0, 0); for (const im of this.meshes) for (let i = 0; i < n; i++) im.setMatrixAt(i, none); }
     if (el.trail) { this.trailMat = new THREE.LineBasicMaterial({ transparent: true, opacity: 0.6, blending: neon ? THREE.AdditiveBlending : THREE.NormalBlending, vertexColors: false }); this.trails = []; }
     this.last = null; this.alive = 0;
-    // F1b: the bounce's own burst - small additive spheres (VfxStage: ONE ParticleEmitter, Emit(n) at the contact)
+    // F1b: the bounce's own burst - velocity-stretched tapered additive spark needles (VfxStage: ONE ParticleEmitter, Emit(n) at contact)
     const ob = (el.floor && typeof el.floor === "object") ? el.floor.onBounce : null;
     if (ob && typeof ob === "object") {
       const cap = Math.min(600, (ob.max == null ? 24 : ob.max) * (ob.count == null ? 4 : ob.count));
       this.sub = { spec: ob, used: 0, cap, live: [], rng: mulberry((el.seed || 1) * 104729 + 7),
-        mesh: new THREE.InstancedMesh(new THREE.SphereGeometry(0.5, 6, 4), new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
+        mesh: new THREE.InstancedMesh(taperedSparkGeo(), new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
           color: new THREE.Color(...(ob.color || [255, 236, 190]).map((c) => c / 255)) }), cap) };
       this.sub.mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage); this.sub.mesh.frustumCulled = false; player.scene.add(this.sub.mesh);
       const none = new THREE.Matrix4().makeScale(0, 0, 0); for (let i = 0; i < cap; i++) this.sub.mesh.setMatrixAt(i, none);
@@ -515,7 +704,13 @@ export class SwarmLayerBase {
               sb.live.push({ pos: pos.clone(), vel: new THREE.Vector3(Math.sin(ph) * Math.cos(th), Math.cos(ph), Math.sin(ph) * Math.sin(th)).multiplyScalar(spd), born: t, life: life * (0.7 + 0.3 * sb.rng()) }); } } } } }
       const u = age / q.life, size = Math.max(numAt(el.size == null ? 0.3 : el.size, u, 0.3) * p.scale, 0.05), c = colorAt(el.color, u, p.palette);
       opacity = Math.max(opacity, 1 - numAt(el.transparency, u, 0));
-      if (q.axis) {
+      if (this.orientVelocity) {
+        const vLen = v.length();
+        const quat = new THREE.Quaternion();
+        if (vLen > 1e-4) quat.setFromUnitVectors(new THREE.Vector3(0, 1, 0), v.clone().multiplyScalar(1 / vLen));
+        const stretchL = size * Math.min(18, 1 + (vLen / Math.max(p.scale, 1e-3)) * this.stretchFactor * 0.12);
+        m.compose(pos, quat, new THREE.Vector3(size, stretchL, size));
+      } else if (q.axis) {
         const quat = new THREE.Quaternion().setFromAxisAngle(q.axis, q.rate * age);
         if (q.rot0) quat.multiply(q.rot0);
         m.compose(pos, quat, new THREE.Vector3(size, size, size));
@@ -525,9 +720,22 @@ export class SwarmLayerBase {
       alive++;
     }
     if (this.sub) { const sb = this.sub, g2 = (sb.spec.gravity == null ? 40 : sb.spec.gravity) * p.scale, sz = (sb.spec.size == null ? 0.15 : sb.spec.size) * p.scale, mm = new THREE.Matrix4();
+      const upY = new THREE.Vector3(0, 1, 0), qSub = new THREE.Quaternion(), scSub = new THREE.Vector3();
+      const subStretch = typeof sb.spec.stretch === "number" ? sb.spec.stretch : 4.2;
       sb.live = sb.live.filter((s2) => t - s2.born <= s2.life);
       for (const s2 of sb.live) { s2.vel.y -= g2 * dt; s2.pos.addScaledVector(s2.vel, dt); }
-      for (let i = 0; i < sb.cap; i++) { const s2 = sb.live[i]; if (s2) { const k2 = Math.max(0.001, sz * (1 - (t - s2.born) / s2.life)); mm.makeScale(k2, k2, k2); mm.setPosition(s2.pos); } else mm.makeScale(0, 0, 0); sb.mesh.setMatrixAt(i, mm); }
+      for (let i = 0; i < sb.cap; i++) {
+        const s2 = sb.live[i];
+        if (s2) {
+          const k2 = Math.max(0.001, sz * (1 - (t - s2.born) / s2.life));
+          const vl = s2.vel.length();
+          if (vl > 1e-4) qSub.setFromUnitVectors(upY, s2.vel.clone().multiplyScalar(1 / vl)); else qSub.identity();
+          const lenK = k2 * Math.min(16, 1.5 + (vl / Math.max(p.scale, 1e-3)) * subStretch * 0.14);
+          scSub.set(k2, lenK, k2);
+          mm.compose(s2.pos, qSub, scSub);
+        } else mm.makeScale(0, 0, 0);
+        sb.mesh.setMatrixAt(i, mm);
+      }
       sb.mesh.instanceMatrix.needsUpdate = true; alive += sb.live.length; }
     this.mat.opacity = opacity; for (const im of this.meshes) { im.visible = true; im.instanceMatrix.needsUpdate = true; if (im.instanceColor) im.instanceColor.needsUpdate = true; }
     if (this.trails) {

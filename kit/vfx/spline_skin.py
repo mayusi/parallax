@@ -205,9 +205,9 @@ SEQUENCES = {
         "fps": 30,
         "loop": False,
         "strips": 1,
-        "cols": 14,
-        "rows": 36,
-        "about": "Single continuous spline-skinned celestial serpent body (teardrop cross-section + dorsal fin + tapered tail whip) gliding through Predator Coil -> Tension -> Lunge Strike with 0.000 head socket alignment",
+        "cols": 20,
+        "rows": 45,
+        "about": "v2 high-res continuous spline-skinned celestial serpent body (20x45, dorsal ridge fin plates, ventral belly keel, pectoral crest flares) with 0.000 head socket alignment",
     },
     "calligraphy_brush_sweep": {
         "frames": 42,
@@ -218,28 +218,59 @@ SEQUENCES = {
         "rows": 32,
         "about": "Fluid tapering 3D golden-ink brushstroke ribbon physically painting itself along the opening Act I arc where leviathan_continuous_body awakens",
     },
+    "leviathan_mane_ribbons": {
+        "frames": 60,
+        "fps": 30,
+        "loop": False,
+        "strips": 2,
+        "cols": 4,
+        "rows": 26,
+        "about": "Dual flowing golden energy-mane ribbons trailing dynamically behind leviathan_head_v2 & spine with phase-lagged billowing wind waves",
+    },
+    "chain_whip_spine": {
+        "frames": 60,
+        "fps": 30,
+        "loop": False,
+        "strips": 1,
+        "cols": 0,
+        "rows": 27,
+        "nodes": 28,
+        "spine": True,
+        "about": "60-frame 28-node Verlet + PBD weighted iron chain-whip spine polyline (>4x whip-crack tip amplification, floor slam rebound, taut recoil) for shape='links'",
+    },
 }
 
 
-# --------------------------------------------------------------------------- 1: LEVIATHAN CONTINUOUS BODY + SOCKET
+# --------------------------------------------------------------------------- 1: LEVIATHAN CONTINUOUS BODY v2 + SOCKET
+
+
+def _leviathan_u_head(u_life: float) -> tuple[float, float]:
+    """Shared 3-Act Predator Pacing along arc-length u_head in [0.16..0.99] + lateral slither amp."""
+    if u_life <= 0.32:
+        t_a = u_life / 0.32
+        return 0.16 + 0.28 * _ease_cubic_in_out(t_a), 0.14
+    if u_life <= 0.64:
+        t_b = (u_life - 0.32) / 0.32
+        return 0.44 + 0.21 * (1.0 - (1.0 - t_b) ** 1.55), 0.22 * (0.65 + 0.35 * math.sin(t_b * math.pi))
+    t_c = (u_life - 0.64) / 0.36
+    lunge_k = 0.55 * _ease_cubic_in_out(t_c) + 0.45 * (1.0 - (1.0 - t_c) ** 2.6)
+    return 0.65 + 0.34 * lunge_k, 0.18 * (1.0 - 0.45 * t_c)
 
 
 def build_leviathan_continuous_body() -> tuple[list[np.ndarray], dict, dict]:
-    """60f @ 30fps, loop=False, strips=1, cols=14, rows=36 + exact row=0 head socket JSON."""
+    """60f @ 30fps, loop=False, strips=1, cols=20, rows=48 + exact row=0 head socket JSON."""
     meta = SEQUENCES["leviathan_continuous_body"]
     n_frames, cols, rows = meta["frames"], meta["cols"], meta["rows"]
     spline = ArcLengthSpline(PREDATOR_SPLINE_PTS, samples=256, tension=0.5)
 
-    # Cross-section profile around circumference u in [0, 1]:
-    # Teardrop armored celestial serpent cross-section with prominent dorsal keel crest at top (sa = +1)!
+    # Sculpted v2 cross-section: teardrop armored serpent with dorsal ridge fin plates, ventral belly keel, & pectoral flares!
     us = np.linspace(0.0, 1.0, cols + 1)
     ang = us * TAU
     ca, sa = np.cos(ang), np.sin(ang)
-    # Teardrop shaping: sleek rounded belly (sa < 0), broad muscular flanks, sharp dorsal fin ridge (sa -> +1)!
-    dorsal_fin = np.maximum(0.0, sa) ** 5.0
+    dorsal_fin = np.maximum(0.0, sa) ** 5.5
+    ventral_keel = np.maximum(0.0, -sa) ** 4.0
     lat_fin = (np.abs(ca) ** 6.0) * np.exp(-((sa / 0.32) ** 2))
 
-    # Body occupies 38% of total spline arc-length (long majestic dragon body!)
     body_arc_len = 0.38
     frames = []
     head_move = []
@@ -248,45 +279,25 @@ def build_leviathan_continuous_body() -> tuple[list[np.ndarray], dict, dict]:
 
     for f in range(n_frames):
         u_life = f / float(n_frames - 1)
-        # 3-Act Predator Pacing along arc-length u_head in [0.16 .. 0.99]:
-        #   Act I  (0.00..0.32): Fluid majestic awakening coil (0.16 -> 0.44)
-        #   Act II (0.32..0.64): Tight slowing predator tension coil (0.44 -> 0.65)
-        #   Act III(0.64..1.00): Explosive expoOut predatory lunge strike & follow-through (0.65 -> 0.99)!
-        if u_life <= 0.32:
-            t_a = u_life / 0.32
-            u_head = 0.16 + 0.28 * _ease_cubic_in_out(t_a)
-            s_amp = 0.14
-        elif u_life <= 0.64:
-            t_b = (u_life - 0.32) / 0.32
-            # Slowing coiled tension right before the strike!
-            u_head = 0.44 + 0.21 * (1.0 - (1.0 - t_b) ** 1.55)
-            s_amp = 0.22 * (0.65 + 0.35 * math.sin(t_b * math.pi))
-        else:
-            t_c = (u_life - 0.64) / 0.36
-            # Crisp smooth-onset predatory lunge (cubicInOut -> fast mid-lunge whip with zero single-frame teleport!)
-            lunge_k = 0.55 * _ease_cubic_in_out(t_c) + 0.45 * (1.0 - (1.0 - t_c) ** 2.6)
-            u_head = 0.65 + 0.34 * lunge_k
-            s_amp = 0.18 * (1.0 - 0.45 * t_c)
+        u_head, s_amp = _leviathan_u_head(u_life)
 
-        # Build all rows+1 rings from row=0 (neck socket) -> row=rows (graceful tail whip tip)!
         ring_pts = np.zeros((rows + 1, cols + 1, 3), dtype=np.float64)
         ph_swim = u_life * 4.5 * TAU
 
-        # Sample spine centers first (with lateral organic S-wave slither tapered cleanly to 0 at neck row=0!)
         spine_c = np.zeros((rows + 1, 3), dtype=np.float64)
         spine_R = np.zeros((rows + 1, 3), dtype=np.float64)
         spine_U = np.zeros((rows + 1, 3), dtype=np.float64)
         spine_T = np.zeros((rows + 1, 3), dtype=np.float64)
 
+        eff_body_len = min(body_arc_len, max(0.14, u_head * 0.96))
+        emerge = min(1.0, eff_body_len / 0.28)
         for j in range(rows + 1):
-            vf = j / float(rows)  # 0=neck -> 1=tail whip tip
-            # Active visible arc window (tail emerges organically behind head!)
-            u_s = max(0.0, u_head - vf * body_arc_len)
+            vf = j / float(rows)
+            u_s = max(0.0, u_head - vf * eff_body_len)
             p_s, t_s, r_s, u_s_vec = spline.sample(u_s)
 
-            # Organic lateral S-wave undulation rippling from neck -> tail (zero at j=0 so head stays rock-steady on spline!)
             sway_env = math.sin(vf * math.pi) ** 0.7 + 0.35 * (vf ** 1.4)
-            sway_env *= min(1.0, vf / 0.08)  # exact 0.0 at neck row=0!
+            sway_env *= min(1.0, vf / 0.08) * (0.45 + 0.55 * emerge)  # exact 0.0 at neck row=0, no tight-coil kink on short emerge!
             lat_off = s_amp * sway_env * math.sin(vf * 2.8 * TAU - ph_swim)
             vert_off = 0.35 * s_amp * sway_env * math.cos(vf * 2.4 * TAU - ph_swim)
             spine_c[j] = p_s + r_s * lat_off + u_s_vec * vert_off
@@ -294,57 +305,52 @@ def build_leviathan_continuous_body() -> tuple[list[np.ndarray], dict, dict]:
             spine_R[j] = r_s
             spine_U[j] = u_s_vec
 
-        # Refine ring tangent at j=0 directly from the spine's true neck-to-shoulder direction so head locks flush!
         t_head = spine_T[0].copy()
         r_head = spine_R[0].copy()
         u_head_v = spine_U[0].copy()
-        # Subtle majestic roll bank into curves
         if rows >= 2:
             curv = float(np.dot(spine_T[0] - spine_T[2], r_head))
             bank_rad = max(-0.42, min(0.42, curv * 1.45))
             cb, sb = math.cos(bank_rad), math.sin(bank_rad)
-            r_h_b = r_head * cb + u_head_v * sb
-            u_h_b = -r_head * sb + u_head_v * cb
-            r_head, u_head_v = r_h_b, u_h_b
+            r_head, u_head_v = r_head * cb + u_head_v * sb, -r_head * sb + u_head_v * cb
 
         for j in range(rows + 1):
             vf = j / float(rows)
-            # Re-compute local forward tangent along undulating spine so rings never twist or pinch!
             if j == 0:
                 r_loc, u_loc = r_head, u_head_v
             else:
                 t_loc = spine_c[j - 1] - spine_c[min(rows, j + 1)]
                 tl = float(np.linalg.norm(t_loc))
-                if tl > 1e-6:
-                    t_loc /= tl
-                else:
-                    t_loc = spine_T[j]
+                t_loc = (t_loc / tl) if tl > 1e-6 else spine_T[j]
                 r_loc = spine_R[j] - np.dot(spine_R[j], t_loc) * t_loc
                 rl = float(np.linalg.norm(r_loc))
                 r_loc = (r_loc / rl) if rl > 1e-6 else spine_R[j]
                 u_loc = np.cross(r_loc, t_loc)
                 u_loc /= max(float(np.linalg.norm(u_loc)), 1e-8)
 
-            # Muscular dragon torso profile: solid neck collar (0.30) -> powerful chest/shoulders (0.42) -> graceful whip tail (0.045)
-            neck_join = 0.74 + 0.26 * min(1.0, vf / 0.14)
-            tail_taper = (1.0 - vf) ** 0.78
-            body_r = max(0.042, 0.42 * neck_join * (0.10 + 0.90 * tail_taper))
-            # Prominent undulating celestial dorsal fin crest & sleek lateral winglet ribs along upper body
-            fin_env = math.sin(max(0.02, vf * 0.92 + 0.04) * math.pi) ** 0.8 * (1.0 - 0.35 * vf)
-            d_h = body_r * (0.85 * fin_env) * (0.82 + 0.18 * math.sin(vf * 16.0 * math.pi))
-            l_w = body_r * (0.48 * fin_env) * (0.7 + 0.3 * math.cos(vf * 10.0 * math.pi))
+            neck_join = 0.74 + 0.26 * min(1.0, vf / 0.12)
+            tail_taper = (1.0 - vf) ** 0.76
+            body_r = max(0.072, 0.43 * neck_join * (0.12 + 0.88 * tail_taper))
+
+            # Sculpted imperial dorsal ridge fin plates (serrated scalloped spine crests along back!)
+            emerge = min(1.0, eff_body_len / 0.26)
+            fin_env = (max(0.02, math.sin((0.03 + 0.92 * vf) * math.pi)) ** 0.78) * (1.0 - 0.30 * vf)
+            plate_saw = 0.65 + 0.35 * (0.5 + 0.5 * math.sin(vf * 24.0 * math.pi)) ** 1.6
+            d_h = body_r * (1.02 * fin_env * plate_saw * (0.55 + 0.45 * emerge))
+            # Sleek armored ventral belly keel
+            v_h = body_r * (0.28 * fin_env)
+            # Graceful dual pectoral crest flares (prominent anterior shoulder fins + secondary mid-body celestial fins!)
+            pectoral = math.exp(-(((vf - 0.18) / 0.12) ** 2)) * 0.85 + math.exp(-(((vf - 0.56) / 0.11) ** 2)) * 0.65
+            l_w = body_r * (0.30 * fin_env + 0.62 * pectoral * emerge)
 
             rx = body_r * 1.05 + l_w * lat_fin
-            ry = body_r * 0.92 + d_h * dorsal_fin
-            # Teardrop narrowing slightly toward dorsal ridge for sleek armored silhouette
-            lx = ca * rx * (1.0 - 0.14 * np.maximum(0.0, sa))
+            ry = body_r * 0.92 + d_h * dorsal_fin + v_h * ventral_keel
+            lx = ca * rx * (1.0 - 0.15 * np.maximum(0.0, sa))
             ly = sa * ry
             ring_pts[j] = spine_c[j][None, :] + r_loc[None, :] * lx[:, None] + u_loc[None, :] * ly[:, None]
 
         frames.append(ring_pts.reshape(-1, 3))
 
-        # Exact 1:1 head socket keyframe from ring row=0 center & Bishop basis [R, U, -T]!
-        # (leviathan_dragon_head faces -Z forward, so B = +Z = -T!)
         rx_d, ry_d, rz_d = basis_to_euler_xyz_deg(r_head, u_head_v, -t_head)
         if prev_euler is not None:
             rx_d, ry_d, rz_d = continuous_euler_xyz(rx_d, ry_d, rz_d, *prev_euler)
@@ -356,7 +362,7 @@ def build_leviathan_continuous_body() -> tuple[list[np.ndarray], dict, dict]:
     socket_doc = {
         "schema": 1,
         "seq": "leviathan_continuous_body",
-        "shell": "leviathan_dragon_head",
+        "shell": "leviathan_head_v2",
         "frames": n_frames,
         "fps": meta["fps"],
         "duration": round((n_frames - 1) / float(meta["fps"]), 4),
@@ -417,6 +423,164 @@ def build_calligraphy_brush_sweep() -> tuple[list[np.ndarray], dict]:
     return frames, meta
 
 
+# --------------------------------------------------------------------------- 3: LEVIATHAN MANE RIBBONS (DUAL STRIPS)
+
+
+def build_leviathan_mane_ribbons() -> tuple[list[np.ndarray], dict]:
+    """60f @ 30fps, loop=False, strips=2, cols=4, rows=26 — dual golden energy-mane ribbons trailing head & spine."""
+    meta = SEQUENCES["leviathan_mane_ribbons"]
+    n_frames, cols, rows = meta["frames"], meta["cols"], meta["rows"]
+    spline = ArcLengthSpline(PREDATOR_SPLINE_PTS, samples=256, tension=0.5)
+
+    us = np.linspace(0.0, 1.0, cols + 1)
+    sw = (us - 0.5) * 2.0
+    mane_arc_len = 0.28
+    frames = []
+
+    for f in range(n_frames):
+        u_life = f / float(n_frames - 1)
+        u_head, s_amp = _leviathan_u_head(u_life)
+        ph_wind = u_life * 5.2 * TAU
+
+        eff_mane_len = min(mane_arc_len, max(0.08, u_head * 0.94))
+        strips = []
+        for side in (-1.0, 1.0):
+            ring_pts = np.zeros((rows + 1, cols + 1, 3), dtype=np.float64)
+            for j in range(rows + 1):
+                vf = j / float(rows)  # 0=attached to dragon cheek/collar -> 1=flowing whipped golden tip
+                u_s = max(0.0, u_head - vf * eff_mane_len)
+                p_s, t_s, r_s, u_s_vec = spline.sample(u_s)
+
+                # Billowing silk flare spreading outward & upward behind the celestial dragon head!
+                flare_r = side * (0.34 + 0.58 * (vf ** 0.85)) + 0.28 * (vf ** 1.15) * math.sin(vf * 3.4 * TAU - ph_wind + side * 0.9)
+                flare_u = 0.22 + 0.42 * (vf ** 0.9) + 0.22 * (vf ** 1.1) * math.cos(vf * 2.8 * TAU - ph_wind - side * 0.6)
+                center = p_s + r_s * flare_r + u_s_vec * flare_u
+
+                # Graceful tapered silk streamer width + rippling aerodynamic twist
+                half_w = max(0.024, 0.24 * (0.45 + 0.55 * math.sin(vf * math.pi)) * (1.0 - 0.72 * (vf ** 1.4)))
+                tw = side * 0.45 + 0.85 * math.sin(vf * 2.2 * TAU - ph_wind * 0.8) * vf
+                ct, st = math.cos(tw), math.sin(tw)
+                w_dir = r_s * ct + u_s_vec * st
+                n_dir = -r_s * st + u_s_vec * ct
+                arch = 0.055 * (1.0 - sw * sw) * half_w
+                ring_pts[j] = center[None, :] + w_dir[None, :] * (sw * half_w)[:, None] + n_dir[None, :] * arch[:, None]
+
+            strips.append(ring_pts.reshape(-1, 3))
+        frames.append(np.concatenate(strips, axis=0))
+
+    return frames, meta
+
+
+# --------------------------------------------------------------------------- 4: CHAIN WHIP SPINE (28-NODE VERLET POLYLINE)
+
+
+def build_chain_whip_spine() -> dict:
+    """60f @ 30fps, loop=False, 28-node tapered-mass Verlet + PBD whip spine polyline for shape='links'."""
+    meta = SEQUENCES["chain_whip_spine"]
+    n_frames = meta["frames"]
+    n_nodes = meta["nodes"]  # 28 interlocking iron links!
+    seg_len = 0.235          # total chain whip length = 27 * 0.235 = 6.345 studs!
+    floor_y = 0.14
+
+    # Classic bullwhip tapered mass ratio (heavy iron shackle -> agile cracker tip => >4x whip-crack velocity!)
+    masses = np.array([9.0 * ((0.015 / 9.0) ** (i / float(n_nodes - 1))) for i in range(n_nodes)], dtype=np.float64)
+    inv_m = 1.0 / masses
+    inv_m[0] = 0.0  # row=0 shackle anchored to caster's sweeping lash hand
+
+    def shackle_pos(tf: float) -> np.ndarray:
+        if tf <= 9.0:
+            u = _ease_cubic_in_out(tf / 9.0)
+            return np.array([0.16 * math.sin(u * math.pi), 2.85 + 1.15 * u, 1.45 + 0.85 * u], dtype=np.float64)
+        if tf <= 20.0:
+            u = _ease_cubic_in_out((tf - 9.0) / 11.0)
+            return np.array([0.12 * math.sin(u * math.pi), 4.00 - 1.85 * u, 2.30 - 2.65 * u], dtype=np.float64)
+        if tf <= 24.0:
+            # Crisp reverse wrist arrest launching tight bullwhip wave down all 28 links (>4x tip crack!)
+            u = _ease_cubic_in_out((tf - 20.0) / 4.0)
+            return np.array([0.0, 2.15 - 0.35 * u, -0.35 + 0.65 * u], dtype=np.float64)
+        if tf <= 42.0:
+            u = (tf - 24.0) / 18.0
+            return np.array([0.0, 1.80 - 0.12 * math.sin(u * math.pi), 0.30], dtype=np.float64)
+        # Taut authoritative recoil yank back along +Z!
+        u = _ease_cubic_in_out((tf - 42.0) / 17.0)
+        return np.array([0.0, 1.80 + 0.95 * u, 0.30 + 3.45 * u], dtype=np.float64)
+
+    h0 = shackle_pos(0.0)
+    pos = np.array([[0.0, max(floor_y + 0.12, h0[1] - 0.10 * i), h0[2] + seg_len * i * 0.92] for i in range(n_nodes)], dtype=np.float64)
+    prev = pos.copy()
+
+    dt_frame = 1.0 / 30.0
+    substeps = 12
+    dt = dt_frame / substeps
+    gravity = np.array([0.0, -24.0, 0.0], dtype=np.float64)
+
+    frames_out = []
+    shackle_keys = []
+    tip_keys = []
+    h_speeds = []
+    t_speeds = []
+
+    for f in range(n_frames):
+        hs0 = pos[0].copy()
+        ts0 = pos[-1].copy()
+        for s_i in range(substeps):
+            tf = f + (s_i + 1) / float(substeps)
+            h_cur = shackle_pos(tf)
+            drag = 0.9992 if f < 38 else 0.986
+            vel = (pos - prev) * drag
+            prev = pos.copy()
+            pos = pos + vel + gravity[None, :] * (dt * dt)
+            pos[0] = h_cur
+
+            for _ in range(28):
+                pos[0] = h_cur
+                for i in range(n_nodes - 1):
+                    d = pos[i + 1] - pos[i]
+                    dist = float(np.linalg.norm(d))
+                    if dist < 1e-8:
+                        continue
+                    diff = (dist - seg_len) / dist
+                    w0, w1 = inv_m[i], inv_m[i + 1]
+                    wsum = w0 + w1
+                    if wsum > 0.0:
+                        corr = d * diff
+                        pos[i] += corr * (w0 / wsum)
+                        pos[i + 1] -= corr * (w1 / wsum)
+                for i in range(1, n_nodes):
+                    if pos[i, 1] < floor_y:
+                        vy_in = pos[i, 1] - prev[i, 1]
+                        pos[i, 1] = floor_y
+                        if vy_in < 0.0:
+                            prev[i, 1] = floor_y + vy_in * 0.52
+                            prev[i, 0] = pos[i, 0] - (pos[i, 0] - prev[i, 0]) * 0.85
+                            prev[i, 2] = pos[i, 2] - (pos[i, 2] - prev[i, 2]) * 0.85
+
+        h_speeds.append(float(np.linalg.norm(pos[0] - hs0)) / dt_frame)
+        t_speeds.append(float(np.linalg.norm(pos[-1] - ts0)) / dt_frame)
+
+        u_life = round(f / float(n_frames - 1), 4)
+        fr_list = [[round(float(p[0]), 3), round(float(p[1]), 3), round(float(p[2]), 3)] for p in pos]
+        frames_out.append(fr_list)
+        shackle_keys.append([u_life, fr_list[0]])
+        tip_keys.append([u_life, fr_list[-1]])
+
+    amp = round(max(t_speeds[1:]) / max(max(h_speeds[1:]), 1e-4), 2)
+    return {
+        "schema": 1,
+        "about": f"{meta['about']} (kit/vfx/spline_skin.py chain_whip_spine, 60f @ 30fps, 28 nodes, amp={amp}x)",
+        "recipe": "spline_skin",
+        "spine": True,
+        "fps": meta["fps"],
+        "loop": False,
+        "nodes": n_nodes,
+        "linkLength": seg_len,
+        "whip_amplification": amp,
+        "frames": frames_out,
+        "shackle": shackle_keys,
+        "tip": tip_keys,
+    }
+
+
 # --------------------------------------------------------------------------- Validation, Bake & CLI
 
 
@@ -456,10 +620,35 @@ def bake(names=None, out_dir=DEFAULT_OUT):
     results = []
 
     for name in targets:
+        if name == "chain_whip_spine":
+            spine_doc = build_chain_whip_spine()
+            pts = np.asarray(spine_doc["frames"], dtype=np.float64)
+            if not np.all(np.isfinite(pts)):
+                raise ValueError("chain_whip_spine: NaN/Inf points generated")
+            out_path = os.path.join(out_dir, f"{name}.json")
+            kb = _write_json_atomic(out_path, spine_doc, compact=True)
+            results.append(
+                {
+                    "name": name,
+                    "file": out_path.replace("\\", "/"),
+                    "spine": True,
+                    "frames": len(spine_doc["frames"]),
+                    "fps": spine_doc["fps"],
+                    "loop": False,
+                    "nodes": spine_doc["nodes"],
+                    "whip_amplification": spine_doc["whip_amplification"],
+                    "kb": round(kb, 1),
+                }
+            )
+            continue
+
         socket_doc = None
         if name == "leviathan_continuous_body":
             frames, meta, socket_doc = build_leviathan_continuous_body()
-            digits = 2  # 0.01 stud precision keeps 60f x 555v comfortably < 560 KB!
+            digits = 2  # 0.01 stud precision keeps 60f x 1029v cleanly < 900 KB!
+        elif name == "leviathan_mane_ribbons":
+            frames, meta = build_leviathan_mane_ribbons()
+            digits = 3
         else:
             frames, meta = build_calligraphy_brush_sweep()
             digits = 3
@@ -470,7 +659,14 @@ def bake(names=None, out_dir=DEFAULT_OUT):
         if not np.all(np.isfinite(arr)):
             raise ValueError(f"{name}: NaN/Inf vertices generated")
 
-        flat = [[round(float(x), digits) for x in fr.reshape(-1)] for fr in frames]
+        def _q(val: float):
+            r = round(float(val), digits)
+            if r == 0.0:
+                return 0
+            iv = int(r)
+            return iv if r == iv else r
+
+        flat = [[_q(x) for x in fr.reshape(-1)] for fr in frames]
         rounded = np.asarray(flat, dtype=np.float64).reshape(meta["frames"], n_verts, 3)
         degen = sum(count_degenerate_quads(rounded[f], cols, rows, strips) for f in range(meta["frames"]))
         if degen > 0:
@@ -493,6 +689,8 @@ def bake(names=None, out_dir=DEFAULT_OUT):
             "rows": rows,
             "frames": flat,
         }
+        if strips > 1:
+            doc["strips"] = strips
         out_path = os.path.join(out_dir, f"{name}.json")
         kb = _write_json_atomic(out_path, doc, compact=True)
         entry = {

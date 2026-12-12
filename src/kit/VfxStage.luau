@@ -37,6 +37,7 @@ local VfxShells = require("./VfxShells")
 local VfxStageMath = require("./VfxStageMath")
 
 local StageDebris = require("./vfx/StageDebris")
+local StageEmitter = require("./vfx/StageEmitter")
 local StageHelpers = require("./vfx/StageHelpers")
 local StageImpact = require("./vfx/StageImpact")
 local StageMesh = require("./vfx/StageMesh")
@@ -1017,6 +1018,7 @@ function VfxStage.play(preset: any, where: CFrame, opts: any?): Stage
 		return lod
 	end
 	local layerFrames: { [string]: CFrame } = {}
+	local layerSpines: { [string]: { any } } = {}
 	local _, worldPoint, frameAt = StageHelpers.makePointResolvers(preset, o, anchors, scale, getWhere, layerFrames)
 
 	local function resolveParentFrame(el: any): CFrame?
@@ -1098,7 +1100,9 @@ function VfxStage.play(preset: any, where: CFrame, opts: any?): Stage
 		end
 		local follow = (
 			type(el.point) == "string" and (string.sub(el.point, 1, 1) == "@" or string.sub(el.point, 1, 1) == "#")
-		) or (type(el.parent) == "string" and el.parent ~= "")
+		)
+			or (type(el.parent) == "string" and el.parent ~= "")
+			or (type(el.emitAlong) == "table")
 		local main = StageSpriteBeam.buildSpriteEmitter(stageCtx, el, {}, parentFor, follow)
 		local twin = if el.twin
 			then StageSpriteBeam.buildSpriteEmitter(stageCtx, el, el.twin, parentFor, follow)
@@ -1142,6 +1146,11 @@ function VfxStage.play(preset: any, where: CFrame, opts: any?): Stage
 					end
 				else
 					nextCF = frameAt(el.point, el.aim, el.rotate)
+				end
+				if type(el.emitAlong) == "table" then
+					local eaDur = math.max(if for_ > 0 then for_ else 1, 1e-3)
+					local eaU = math.clamp((t - (el.at or 0)) / eaDur, 0, 1)
+					nextCF = StageEmitter.resolveEmitAlongCF(el, eaU, layerFrames, layerSpines, nextCF)
 				end
 				if el.shape then
 					holder.CFrame = nextCF + liftVec
@@ -1299,6 +1308,38 @@ function VfxStage.play(preset: any, where: CFrame, opts: any?): Stage
 		if isDistortion and not lod.allowDistortion then
 			return
 		end
+		if el.shape == "links" then
+			local life = lifeOf(el)
+			local linksAsm = StageEmitter.buildLinksAssembly(el, o, root, textures, scale, layerSpines)
+			table.insert(cleanups, function()
+				linksAsm.destroy()
+			end)
+			table.insert(updaters, function(t)
+				local at = el.at or 0
+				local u = (t - at) / life
+				if t < at or u > 1 then
+					linksAsm.hide()
+					if type(el.name) == "string" then
+						layerFrames[el.name] = nil
+						layerSpines[el.name] = nil
+					end
+					return
+				end
+				local age = t - at
+				local grow = vecAt(el.scale or 1, u) * scale
+				local cf = resolveParentFrame(el) or frameAt(el.point, el.aim, el.rotate, u)
+				if el.move ~= nil then
+					cf *= CFrame.new(vecAt(el.move, u) * scale)
+				end
+				if type(el.name) == "string" then
+					layerFrames[el.name] = cf
+				end
+				local transp = math.clamp(numAt(el.transparency, u, 0), 0, 1)
+				local col = colorAt(el.color, u, palette)
+				linksAsm.update(age, cf, grow, transp, col)
+			end)
+			return
+		end
 		local life = lifeOf(el)
 		if el.distortion == true or type(el.distortion) == "table" then
 			local dCfg = if type(el.distortion) == "table" then el.distortion else {}
@@ -1444,6 +1485,12 @@ function VfxStage.play(preset: any, where: CFrame, opts: any?): Stage
 		-- forced perspective held on a drawing ("step"): the multiplier and the drawing it was read in
 		local forcedHeld: number? = nil
 		local forcedDrawing: number? = nil
+		local springLastT: number? = nil
+		local springScale = { init = false }
+		local springMove = { init = false }
+		local springRot = { init = false }
+		local springCfg = if type(el.spring) == "table" then el.spring else nil
+		local springTarget = if springCfg then (springCfg.target or "scale") else nil
 		table.insert(updaters, function(t)
 			local mp: BasePart? = part or standin
 			if not mp then
@@ -1469,7 +1516,17 @@ function VfxStage.play(preset: any, where: CFrame, opts: any?): Stage
 			-- step: the layer's clock held on drawings (12 = "on twos", the anime cadence)
 			local age = if el.step then math.floor((t - at) * el.step) / el.step else t - at
 			local u = age / life
+			local springDt = if springLastT ~= nil then math.clamp(t - springLastT, 0, 0.05) else 0
+			springLastT = t
 			local grow = vecAt(el.scale or 1, u) * scale -- (studs to one of the mesh's own units)
+			if springCfg and (springTarget == "scale" or springTarget == "all") then
+				local sp = StageEmitter.stepVecSpring(springScale, { grow.X, grow.Y, grow.Z }, springDt, springCfg)
+				grow = Vector3.new(math.max(sp[1], 1e-4), math.max(sp[2], 1e-4), math.max(sp[3], 1e-4))
+			end
+			if type(el.breathe) == "table" then
+				local br = StageEmitter.evalBreathe(el.breathe, age)
+				grow = Vector3.new(grow.X * br[1], grow.Y * br[2], grow.Z * br[3])
+			end
 			local size = native * grow
 			local spin = spinAngle(el.spin, age, life)
 			local isAnimRot = VfxStageMath.isSeq(el.rotate)
@@ -1504,10 +1561,19 @@ function VfxStage.play(preset: any, where: CFrame, opts: any?): Stage
 				end
 			end
 			if el.move ~= nil then -- a position offset over life in the layer's frame (a cloud that rises, a cap that climbs)
-				cf *= CFrame.new(vecAt(el.move, u) * scale)
+				local mv = vecAt(el.move, u) * scale
+				if springCfg and (springTarget == "move" or springTarget == "all") then
+					local sm = StageEmitter.stepVecSpring(springMove, { mv.X, mv.Y, mv.Z }, springDt, springCfg)
+					mv = Vector3.new(sm[1], sm[2], sm[3])
+				end
+				cf *= CFrame.new(mv)
 			end
 			if isAnimRot then
 				local rv = vecAt(el.rotate, u)
+				if springCfg and (springTarget == "rotate" or springTarget == "all") then
+					local sr = StageEmitter.stepVecSpring(springRot, { rv.X, rv.Y, rv.Z }, springDt, springCfg)
+					rv = Vector3.new(sr[1], sr[2], sr[3])
+				end
 				cf *= CFrame.Angles(math.rad(rv.X), math.rad(rv.Y), math.rad(rv.Z))
 			end
 			if el.groundConform == true and groundRayFn then

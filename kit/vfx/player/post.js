@@ -538,12 +538,26 @@ export function setupPostFor(p) {
   p.rtScene = mk(w, h); { const dt = new THREE.DepthTexture(w, h); dt.format = THREE.DepthStencilFormat; dt.type = THREE.UnsignedInt248Type; p.rtScene.depthTexture = dt; }
   // rtA / rtB: the bloom blur; rtC / rtD: the screen blur + depth of field (R1, R6)
   p.rtA = mk(w >> 2, h >> 2); p.rtB = mk(w >> 2, h >> 2); p.rtC = mk(w >> 2, h >> 2); p.rtD = mk(w >> 2, h >> 2); p.rtMetrics = new THREE.WebGLRenderTarget(64, 36, { type: THREE.UnsignedByteType });
-  // Pro Studio v4.5: 3-level progressive bloom pyramid (w>>2, w>>3, w>>4) + half-res wet-obsidian planar reflection
+  // Pro Studio v4.5/v5.0: 3-level progressive bloom pyramid (w>>2, w>>3, w>>4), half-res planar reflection,
+  // opaque depth pre-pass (rtDepth), screen-space refraction distortion (rtDistort), and 180-deg shutter accumulation (rtAccum)
   const wMid = Math.max(16, w >> 3), hMid = Math.max(16, h >> 3);
   const wWide = Math.max(8, w >> 4), hWide = Math.max(8, h >> 4);
   p.rtMidA = mk(wMid, hMid); p.rtMidB = mk(wMid, hMid);
   p.rtWideA = mk(wWide, hWide); p.rtWideB = mk(wWide, hWide);
   p.rtBloomOut = mk(w >> 2, h >> 2);
+  p.rtDepth = new THREE.WebGLRenderTarget(w, h, { type: THREE.UnsignedByteType, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter, depthBuffer: true, stencilBuffer: true });
+  { const ddt = new THREE.DepthTexture(w, h); ddt.format = THREE.DepthStencilFormat; ddt.type = THREE.UnsignedInt248Type; p.rtDepth.depthTexture = ddt; }
+  p.sharedDepthUniforms = p.sharedDepthUniforms || {
+    uDepthTex: { value: p.rtDepth.depthTexture },
+    uCamNear: { value: 0.3 },
+    uCamFar: { value: 2000.0 },
+    uInvRes: { value: new THREE.Vector2(1 / Math.max(w, 1), 1 / Math.max(h, 1)) },
+  };
+  p.sharedDepthUniforms.uDepthTex.value = p.rtDepth.depthTexture;
+  p.sharedDepthUniforms.uInvRes.value.set(1 / Math.max(w, 1), 1 / Math.max(h, 1));
+  p.rtDistort = new THREE.WebGLRenderTarget(Math.max(64, w >> 1), Math.max(36, h >> 1), { type: THREE.HalfFloatType, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, depthBuffer: false });
+  p.rtSceneWarped = mk(w, h);
+  p.rtAccum = mk(w, h);
   p.rtReflect = new THREE.WebGLRenderTarget(Math.max(64, w >> 1), Math.max(36, h >> 1), { type: THREE.HalfFloatType, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, depthBuffer: true });
   p.refCam = new THREE.PerspectiveCamera(70, w / Math.max(h, 1), 0.3, 2000);
   if (p.studioFloor && p.studioFloor.userData && p.studioFloor.userData.reflectUniforms) {
@@ -554,6 +568,18 @@ export function setupPostFor(p) {
     uniforms: { tTight: { value: null }, tMid: { value: null }, tWide: { value: null } },
     vertexShader: "varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }",
     fragmentShader: "uniform sampler2D tTight; uniform sampler2D tMid; uniform sampler2D tWide; varying vec2 vUv; void main(){ vec3 c = texture2D(tTight, vUv).rgb * 0.50 + texture2D(tMid, vUv).rgb * 0.35 + texture2D(tWide, vUv).rgb * 0.22; gl_FragColor = vec4(c, 1.0); }",
+  });
+  p.distortWarpMat = new THREE.ShaderMaterial({
+    uniforms: { tex: { value: null }, distort: { value: null } },
+    vertexShader: "varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }",
+    fragmentShader: "uniform sampler2D tex; uniform sampler2D distort; varying vec2 vUv; void main(){ vec2 off = texture2D(distort, vUv).rg * 0.045; vec2 uv = clamp(vUv + off, 0.0, 1.0); gl_FragColor = vec4(texture2D(tex, uv).rgb, 1.0); }",
+  });
+  p.accumAddMat = new THREE.ShaderMaterial({
+    uniforms: { tex: { value: null }, weight: { value: 1.0 } },
+    transparent: true, depthTest: false, depthWrite: false,
+    blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor, blendEquation: THREE.AddEquation,
+    vertexShader: "varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }",
+    fragmentShader: "uniform sampler2D tex; uniform float weight; varying vec2 vUv; void main(){ gl_FragColor = vec4(texture2D(tex, vUv).rgb * weight, 1.0); }",
   });
   p.threshMat = new THREE.ShaderMaterial({ uniforms: { tex: { value: null }, threshold: { value: 1.0 } }, vertexShader: "varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }",
     fragmentShader: "uniform sampler2D tex; uniform float threshold; varying vec2 vUv; void main(){ vec3 c = texture2D(tex, vUv).rgb; float l = max(c.r, max(c.g, c.b)); gl_FragColor = vec4(c * smoothstep(threshold * 0.6, threshold * 1.4, l), 1.0); }" });
@@ -1030,30 +1056,94 @@ export function drawFor(p) {
   if (!p.frame) p.cutCheck = null;
   if (p.frame) { if (p.frame.comic) p.drawComic(); else p.drawFrame(); return; }
   const r = p.renderer; r.outputColorSpace = THREE.LinearSRGBColorSpace;
-  // Wet-Obsidian Studio Floor Planar Reflection Pass (studio_dark only, mirrored camera across y=0)
-  if (p.skyName === "studio_dark" && p.studioFloor && p.studioFloor.userData && p.studioFloor.userData.reflectUniforms && p.rtReflect && p.refCam) {
-    const ru = p.studioFloor.userData.reflectUniforms;
-    const cam = p.camera, rc = p.refCam;
-    cam.updateMatrixWorld(true);
-    const fwd = new THREE.Vector3(0, 0, -1).applyQuaternion(cam.quaternion);
-    const lookPt = cam.position.clone().addScaledVector(fwd, 10);
-    rc.fov = cam.fov; rc.aspect = cam.aspect; rc.near = cam.near; rc.far = cam.far;
-    rc.position.set(cam.position.x, -cam.position.y, cam.position.z);
-    rc.up.set(0, 1, 0);
-    rc.lookAt(lookPt.x, -lookPt.y, lookPt.z);
-    rc.updateProjectionMatrix(); rc.updateMatrixWorld(true);
-    ru.uRefVP.value.multiplyMatrices(rc.projectionMatrix, rc.matrixWorldInverse);
-    ru.uReflectTex.value = p.rtReflect.texture;
-    const prevFloorVis = p.studioFloor.visible;
-    const prevGridVis = p.studioGrid ? p.studioGrid.visible : false;
-    p.studioFloor.visible = false;
-    if (p.studioGrid) p.studioGrid.visible = false;
-    r.setRenderTarget(p.rtReflect); r.clear(); r.render(p.scene, rc);
-    p.studioFloor.visible = prevFloorVis;
-    if (p.studioGrid) p.studioGrid.visible = prevGridVis;
+  const renderSingleHDR = () => {
+    // 1. Wet-Obsidian Studio Floor Planar Reflection Pass (studio_dark only, mirrored camera across y=0)
+    if (p.skyName === "studio_dark" && p.studioFloor && p.studioFloor.userData && p.studioFloor.userData.reflectUniforms && p.rtReflect && p.refCam) {
+      const ru = p.studioFloor.userData.reflectUniforms;
+      const cam = p.camera, rc = p.refCam;
+      cam.updateMatrixWorld(true);
+      const fwd = new THREE.Vector3(0, 0, -1).applyQuaternion(cam.quaternion);
+      const lookPt = cam.position.clone().addScaledVector(fwd, 10);
+      rc.fov = cam.fov; rc.aspect = cam.aspect; rc.near = cam.near; rc.far = cam.far;
+      rc.position.set(cam.position.x, -cam.position.y, cam.position.z);
+      rc.up.set(0, 1, 0);
+      rc.lookAt(lookPt.x, -lookPt.y, lookPt.z);
+      rc.updateProjectionMatrix(); rc.updateMatrixWorld(true);
+      ru.uRefVP.value.multiplyMatrices(rc.projectionMatrix, rc.matrixWorldInverse);
+      ru.uReflectTex.value = p.rtReflect.texture;
+      const prevFloorVis = p.studioFloor.visible;
+      const prevGridVis = p.studioGrid ? p.studioGrid.visible : false;
+      p.studioFloor.visible = false;
+      if (p.studioGrid) p.studioGrid.visible = false;
+      r.setRenderTarget(p.rtReflect); r.clear(); r.render(p.scene, rc);
+      p.studioFloor.visible = prevFloorVis;
+      if (p.studioGrid) p.studioGrid.visible = prevGridVis;
+    }
+    // 2. Opaque Depth Pre-Pass (ONLY when any layer uses depthFade > 0)
+    if (p.needsDepthPass && p.rtDepth && p.sharedDepthUniforms) {
+      p.sharedDepthUniforms.uCamNear.value = p.camera.near;
+      p.sharedDepthUniforms.uCamFar.value = p.camera.far;
+      const hidden = [];
+      for (const o of p.scene.children) {
+        if (o.visible && o.isMesh && o.material && (o.material.transparent && !o.material.depthWrite)) {
+          o.visible = false; hidden.push(o);
+        }
+      }
+      r.setRenderTarget(p.rtDepth); r.clear(); r.render(p.scene, p.camera);
+      for (const o of hidden) o.visible = true;
+    }
+    // 3. Main HDR Scene Render
+    r.setRenderTarget(p.rtScene); r.clear(); r.render(p.scene, p.camera);
+    // 4. Screen-Space Refraction Distortion Pass (ONLY when visible refract meshes exist)
+    const activeRefract = (p.layers || []).filter((l) => l.refractMat && l.mesh && l.mesh.visible);
+    if (activeRefract.length > 0 && p.rtDistort && p.rtSceneWarped && p.distortWarpMat) {
+      const savedVis = [];
+      for (const o of p.scene.children) { if (o.visible && !o.isLight) { savedVis.push(o); o.visible = false; } }
+      const savedMats = [];
+      for (const l of activeRefract) { savedMats.push([l.mesh, l.mesh.material]); l.mesh.visible = true; l.mesh.material = l.refractMat; }
+      const prevBg = p.scene.background;
+      p.scene.background = null;
+      r.setClearColor(0x000000, 1);
+      r.setRenderTarget(p.rtDistort); r.clear(); r.render(p.scene, p.camera);
+      p.scene.background = prevBg;
+      for (const [m, mat] of savedMats) m.material = mat;
+      for (const o of savedVis) o.visible = true;
+      p.postMesh.material = p.distortWarpMat;
+      p.distortWarpMat.uniforms.tex.value = p.rtScene.texture;
+      p.distortWarpMat.uniforms.distort.value = p.rtDistort.texture;
+      r.setRenderTarget(p.rtSceneWarped); r.clear(); r.render(p.postScene, p.postCam);
+      return p.rtSceneWarped.texture;
+    }
+    return p.rtScene.texture;
+  };
+
+  // 180-deg Cinema Shutter Sub-Frame Motion Blur (record mode + subframes > 1)
+  let sceneTex;
+  if (p.record && p.subframes > 1 && p.shutter > 0 && p.rtAccum && p.accumAddMat && typeof p.evalSubframe === "function") {
+    const N = p.subframes;
+    const frameDt = 1 / Math.max(p.recordFps || 33.333, 1);
+    const span = frameDt * p.shutter;
+    const savedT = p.time;
+    r.setClearColor(0x000000, 1);
+    r.setRenderTarget(p.rtAccum); r.clear();
+    for (let k = 0; k < N; k++) {
+      const subT = Math.max(0, savedT - span * 0.5 + span * ((k + 0.5) / N));
+      p.evalSubframe(subT);
+      const subTex = renderSingleHDR();
+      p.postMesh.material = p.accumAddMat;
+      p.accumAddMat.uniforms.tex.value = subTex;
+      p.accumAddMat.uniforms.weight.value = 1 / N;
+      r.autoClear = false;
+      r.setRenderTarget(p.rtAccum); r.render(p.postScene, p.postCam);
+      r.autoClear = true;
+    }
+    p.evalSubframe(savedT);
+    sceneTex = p.rtAccum.texture;
+  } else {
+    sceneTex = renderSingleHDR();
   }
-  r.setRenderTarget(p.rtScene); r.clear(); r.render(p.scene, p.camera);
-  p.postMesh.material = p.threshMat; p.threshMat.uniforms.tex.value = p.rtScene.texture; p.threshMat.uniforms.threshold.value = 1.0 / (1 + p.post.bloom * 0.8);
+
+  p.postMesh.material = p.threshMat; p.threshMat.uniforms.tex.value = sceneTex; p.threshMat.uniforms.threshold.value = 1.0 / (1 + p.post.bloom * 0.8);
   r.setRenderTarget(p.rtA); r.render(p.postScene, p.postCam);
   p.postMesh.material = p.blurMat;
   const w0 = p.rtA.width, h0 = p.rtA.height;
@@ -1112,7 +1202,7 @@ export function drawFor(p) {
       src = p.rtD.texture; }
     p.blurMat.uniforms.spread.value = 1.0;
   }
-  p.postMesh.material = p.finalMat; const u = p.finalMat.uniforms; u.tex.value = p.rtScene.texture; u.bloom.value = bloomTex; u.bloomK.value = 0.85 + p.post.bloom;
+  p.postMesh.material = p.finalMat; const u = p.finalMat.uniforms; u.tex.value = sceneTex; u.bloom.value = bloomTex; u.bloomK.value = 0.85 + p.post.bloom;
   u.blurTex.value = p.rtD.texture; u.blurMix.value = Math.min(1, blurSize / 12);
   u.depthTex.value = p.rtScene.depthTexture; u.camNear.value = p.camera.near; u.camFar.value = p.camera.far; u.dofK.value = dofK; u.dofFocus.value = p.world.dofFocus || 30; u.dofRadius.value = 30;
   u.brightness.value = p.post.brightness; u.contrast.value = p.post.contrast; u.saturation.value = p.post.saturation; u.tint.value.copy(p.post.tint);

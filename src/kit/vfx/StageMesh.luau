@@ -135,9 +135,14 @@ function StageMesh.applyMeshFade(
 	return math.clamp(baseTransp, 0, 1)
 end
 
--- Returns true if the mesh layer requests v4.0/v4.5 procedural burn-edge dissolve, thin-film iridescence, or Fresnel rimLight.
+-- Returns true if the mesh layer requests v4.0/v4.5/v5.0 procedural shading (erodeEdge, iridescence, rimLight, colorRamp, alphaCutout, refract).
 function StageMesh.hasV4Shading(el: any): boolean
-	return el.erodeEdge ~= nil or el.iridescence ~= nil or el.rimLight ~= nil
+	return el.erodeEdge ~= nil
+		or el.iridescence ~= nil
+		or el.rimLight ~= nil
+		or el.colorRamp ~= nil
+		or el.alphaCutout ~= nil
+		or el.refract ~= nil
 end
 
 -- Evaluates v4.0 burn-edge dissolve parity for Roblox MeshPart (smooth frontier transparency + incandescent burn color).
@@ -227,7 +232,93 @@ function StageMesh.evalRimLight(
 	}
 end
 
--- Applies v4.0/v4.5 erodeEdge, iridescence, & rimLight parity modulation on a Roblox BasePart/MeshPart.
+-- Evaluates a v5.0 2..4-stop colorRamp [[t0, col0], [t1, col1], ...] at normalized t in [0, 1].
+-- Returns {r, g, b} in [0, 1].
+function StageMesh.evalColorRamp(
+	ramp: any,
+	t: number,
+	palette: any,
+	rgbRawFn: (any, any) -> (number, number, number)
+): { number }
+	if type(ramp) ~= "table" or #ramp == 0 then
+		return { 1, 1, 1 }
+	end
+	local u = math.clamp(t, 0, 1)
+	if #ramp == 1 then
+		local r, g, b = rgbRawFn(ramp[1][2], palette)
+		return { r, g, b }
+	end
+	for i = 1, #ramp - 1 do
+		local a, b = ramp[i], ramp[i + 1]
+		if u <= b[1] or i == #ramp - 1 then
+			local span = b[1] - a[1]
+			local k = if span > 1e-6 then math.clamp((u - a[1]) / span, 0, 1) else 0
+			local ar, ag, ab = rgbRawFn(a[2], palette)
+			local br, bg, bb = rgbRawFn(b[2], palette)
+			return {
+				ar + (br - ar) * k,
+				ag + (bg - ag) * k,
+				ab + (bb - ab) * k,
+			}
+		end
+	end
+	local lr, lg, lb = rgbRawFn(ramp[#ramp][2], palette)
+	return { lr, lg, lb }
+end
+
+-- Evaluates v5.0 alphaCutout procedural erosion parity for Roblox MeshPart.
+-- Returns (transparency, {r, g, b}, emissiveBoost). Zero-op when cfg is nil.
+function StageMesh.evalAlphaCutout(
+	cfg: any,
+	u: number,
+	baseTransp: number,
+	baseRgb: { number },
+	palette: any,
+	numAtFn: (any, number, number) -> number,
+	rgbRawFn: (any, any) -> (number, number, number)
+): (number, { number }, number)
+	if type(cfg) ~= "table" then
+		return math.clamp(baseTransp, 0, 1), baseRgb, 0
+	end
+	local prog = math.clamp(numAtFn(cfg.progress, u, 0), 0, 1)
+	local width = math.clamp(if type(cfg.edgeWidth) == "number" then cfg.edgeWidth else 0.08, 0.005, 0.5)
+	local intensity = if type(cfg.edgeIntensity) == "number" then math.max(cfg.edgeIntensity, 0) else 2.2
+	local alpha = 1 - StageMesh.smoothstep(0, 1, prog)
+	local frontier = (math.sin(math.pi * prog) ^ 0.65) * math.clamp(width / 0.08, 0.5, 2.0)
+	local blend = math.clamp(frontier * 0.75, 0, 1)
+	local er, eg, eb = rgbRawFn(cfg.edgeColor or { 255, 190, 80 }, palette)
+	local outRgb = {
+		baseRgb[1] + (er - baseRgb[1]) * blend,
+		baseRgb[2] + (eg - baseRgb[2]) * blend,
+		baseRgb[3] + (eb - baseRgb[3]) * blend,
+	}
+	local outTransp = math.clamp(1 - (1 - math.clamp(baseTransp, 0, 1)) * alpha, 0, 1)
+	return outTransp, outRgb, frontier * intensity
+end
+
+-- Applies native Roblox Glass screen-space refraction parity for v5.0 `refract` meshes.
+-- Sets Enum.Material.Glass, Transparency ~0.96, and Reflectance cleanly.
+function StageMesh.applyRefractGlass(part: any, cfg: any): boolean
+	if part == nil or cfg == nil or cfg == false then
+		return false
+	end
+	local strength = if type(cfg) == "table" and type(cfg.strength) == "number"
+		then math.clamp(cfg.strength, 0, 1)
+		else 0.5
+	local fresnel = if type(cfg) == "table" and type(cfg.fresnel) == "number"
+		then math.clamp(cfg.fresnel, 0, 4)
+		else 1.0
+	pcall(function()
+		if Enum ~= nil and Enum.Material ~= nil then
+			part.Material = Enum.Material.Glass
+		end
+	end)
+	part.Transparency = math.clamp(0.96 + (0.5 - strength) * 0.04, 0.94, 0.99)
+	part.Reflectance = math.clamp(fresnel * 0.12, 0, 0.5)
+	return true
+end
+
+-- Applies v4.0/v4.5/v5.0 erodeEdge, alphaCutout, colorRamp, iridescence, rimLight, & refract parity on a Roblox BasePart/MeshPart.
 function StageMesh.applyV4Shading(
 	mp: BasePart,
 	el: any,
@@ -246,8 +337,16 @@ function StageMesh.applyV4Shading(
 	local rgb = { baseColor.R, baseColor.G, baseColor.B }
 	local transp = baseTransp
 	local emissiveBoost = 0
+	if el.colorRamp ~= nil then
+		rgb = StageMesh.evalColorRamp(el.colorRamp, u, palette, rgbRawFn)
+	end
 	if el.erodeEdge ~= nil then
 		transp, rgb, emissiveBoost = StageMesh.evalErodeEdge(el, u, transp, rgb, palette, numAtFn, rgbRawFn)
+	end
+	if el.alphaCutout ~= nil then
+		local acBoost: number
+		transp, rgb, acBoost = StageMesh.evalAlphaCutout(el.alphaCutout, u, transp, rgb, palette, numAtFn, rgbRawFn)
+		emissiveBoost += acBoost
 	end
 	local ndotv = 0.5
 	if (el.iridescence ~= nil or el.rimLight ~= nil) and camPos ~= nil then
@@ -261,6 +360,10 @@ function StageMesh.applyV4Shading(
 	end
 	if el.rimLight ~= nil then
 		rgb = StageMesh.evalRimLight(el, ndotv, rgb, palette, rgbRawFn)
+	end
+	if el.refract ~= nil and el.refract ~= false then
+		StageMesh.applyRefractGlass(mp, el.refract)
+		transp = mp.Transparency
 	end
 	local finalColor = Color3.new(math.clamp(rgb[1], 0, 1), math.clamp(rgb[2], 0, 1), math.clamp(rgb[3], 0, 1))
 	if emissiveBoost > 0 and el.surface ~= nil then

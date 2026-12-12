@@ -142,6 +142,28 @@
     "studio.pyramidBloom",
     "studio.planarReflect"
   ],
+  "v5_aaa_features": [
+    "mesh.uvDistort",
+    "mesh.colorRamp",
+    "mesh.alphaCutout",
+    "mesh.depthFade",
+    "mesh.refract",
+    "mesh.spring",
+    "mesh.breathe",
+    "mesh.shape_links",
+    "sprite.depthFade",
+    "sprite.litSmoke",
+    "sprite.flowBlend",
+    "sprite.emitAlong",
+    "trail.subdiv",
+    "trail.colorOverLength",
+    "beam.boltJitter",
+    "swarm.orientVelocity",
+    "swarm.stretch",
+    "studio.softShadows",
+    "studio.shutterBlur",
+    "camera.catmull"
+  ],
   "banned_features": {
     "mesh.erode": "Roblox ignores per-vertex alpha on runtime meshes; use a baked dissolve flipbook via kit/vfx/dissolve.py instead.",
     "mesh.seq_pivot_base": "Use pivot: \"origin\" on mesh sequences so Roblox MeshPart bounds match the browser player.",

@@ -101,10 +101,12 @@ function StageHelpers.colorSeq(v: any, palette: any): ColorSequence
 	end
 	local kps = {}
 	for _, kp in v do
-		table.insert(kps, ColorSequenceKeypoint.new(kp[1], StageHelpers.rgb(kp[2], palette)))
+		table.insert(kps, ColorSequenceKeypoint.new(math.clamp(kp[1], 0, 1), StageHelpers.rgb(kp[2], palette)))
 	end
 	return ColorSequence.new(kps)
 end
+
+StageHelpers.colorSeqOverLength = StageHelpers.colorSeq
 
 function StageHelpers.fadedSeq(v: any, visible: number): NumberSequence
 	if v == nil or type(v) == "number" then
