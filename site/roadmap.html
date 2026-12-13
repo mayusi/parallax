@@ -45,20 +45,32 @@
 <h2 id="engine-seam">The engine seam</h2>
 <p>A project names its engine in <code>kit.config.json</code> (or <code>parallax.config.json</code>):</p>
 <pre><code>{ "engine": "roblox" }</code></pre>
-<p><code>roblox</code> is the default and the only engine with emitters today. The values <code>godot</code>, <code>unreal</code> and <code>unity</code> are recognised and answered with a pointer to the roadmap in <code>docs/ENGINES.md</code>. Running <code>lune run parallax doctor</code> shows the active engine.</p>
-<p>The engine seam is live for the world pipeline today, separating pure engine-agnostic core modules from thin per-engine emitters:</p>
+<p><code>roblox</code> is the default and primary production engine today. The values <code>godot</code>, <code>unreal</code> and <code>unity</code> are recognised in config, already ship 3D asset emitters (<code>kit/engines/{godot,unreal,unity}_emit.py</code> + <code>kit/core/export_profiles.py</code>) and an initial Godot VFX compiler (<code>kit/engines/godot/vfx/compiler.py</code>), and point to the full nine-driver roadmap in <code>docs/ENGINES.md</code>. Running <code>lune run parallax doctor</code> shows the active engine.</p>
+<p>The engine seam is live across the world, UI, VFX, animation, and 3D export pipelines today, separating pure engine-agnostic core modules from thin per-engine emitters:</p>
 <pre><code>kit/
   core/
-    world/                 engine-agnostic world core (live today): math, skin, terrain_field, town_geom, style_pack, street_dresser, steps_arch, steps_nature, steps_layout, lights_budget, town_bend, town_metrics, town_steps
+    export_profiles.py     engine-neutral 3D export profiles (Roblox, Godot 4, Unreal 5, Unity)
+    world/                 engine-agnostic world core (live today, 14 modules)
+    ui/                    engine-agnostic UI core (live today): tokens, layout, gates
+    vfx/                   engine-agnostic VFX core (live today): ir.py, parity.py, shells.py
+    anim/                  engine-agnostic animation core (live today): blocking, motion, paths, pipeline, v32_commands
   engines/
+    roblox_emit.py         3D Roblox emitter (Single-UV flattener, Motor6D/MeshPart)
+    godot_emit.py          3D Godot 4 emitter (.glb / .tscn + collision)
+    unreal_emit.py         3D Unreal Engine 5 emitter (FBX/GLB + import manifest)
+    unity_emit.py          3D Unity emitter (FBX/GLB + .meta / prefab manifest)
     roblox/
       world/               Roblox world emitters (live today): rojo_emitter, meshpart_emitter, lighting_compiler
-    godot/                 planned: .tscn / .tres text compiler, glTF animation libraries, Godot CLI / MCP, GDScript or C# runtime
+      ui/                  Roblox UI emitters (live today): rojo_emitter
+      vfx/                 Roblox VFX emitters (live today): manifest.py
+      anim/                Roblox animation emitters (live today): probe, studio
+    godot/
+      vfx/compiler.py      initial Godot 4 VFX compiler (from kit/core/vfx/ir.py)
     unreal/                planned: Unreal Python AssetImportTask, .umap / .uasset, Niagara / MetaSounds, Remote Control
     unity/                 planned: C# AssetPostprocessor and .meta, Prefab / UXML / USS, Unity MCP, runtime package
 runtime/
   core/        pure rules and state machines
-  roblox/      today's src/kit/ Luau wrappers (Environment, ZoneMood, TerrainStream, WorldHlod, WorldMeshes, WorldStream, RoadBed, ...)
+  roblox/      today's src/kit/ Luau wrappers (Environment, ZoneMood, TerrainStream, WorldHlod, WorldMeshes, WorldStream, RoadBed, Ui, UiArchetypes, UiCanvasFx, VfxPool, VfxImpactV2, VfxInteract, VfxSequence, AnimRootGuard, AnimRuntimeLayers, ...)
   godot/       addons/parallax/
   unreal/      Plugins/Parallax/
   unity/       Packages/com.parallax.runtime/</code></pre>
@@ -97,7 +109,7 @@ runtime/
 <ul>
   <li>macOS and Linux as first-class platforms.</li>
   <li>A one-step install of the MCP server.</li>
-  <li>The remaining known limits: locomotion clips and input steering, a runtime prop player, and quality checks for town dressing (v3.2 shipped breakaway water spray, 3D liquid crowns, and RTX CUDA GPU volumetric smoke/fire).</li>
+  <li>The remaining known limits: locomotion start/stop/pivot clips and input steering, a Studio-proven runtime prop player, and quality checks for town dressing (v4.0.0 shipped breakaway water spray, 3D liquid crowns, RTX CUDA GPU volumetric smoke/fire, and 4-engine 3D emitters).</li>
   <li>Shared knowledge: opt-in syncing of lessons and golden sets between projects and teams.</li>
 </ul>
 </section>
@@ -130,6 +142,7 @@ runtime/
   </div>
 
   <div class="tab-panel" data-panel="next-3d" id="next-3d">
+    <div class="tip"><span class="callout-title">Shipped in v4.0.0</span><p>Modular <code>rbx.py</code> split, clean-quad multi-hole CAD retopo (<code>cad_retopo.py</code>, <code>topo_holes.py</code> v2, <code>topo_audit.py</code>), 256³ QEF dual contouring SDF, 29 Smart PBR v4 presets, trim atlas pipeline, Craft Audit v2 + 5-pass critic, unified hybrid <code>weapon_forge.py</code>, 4-engine 3D emitters (<code>export3d</code>: Roblox, Godot 4, Unreal 5, Unity), and opt-in Colab GPU bridge (<code>colab</code>).</p></div>
     <div class="limit"><span class="callout-title">Known limit</span><p><code>sharpen</code> makes a generated part's soft surface sharp, view by view, but it cannot fix a shape. Look at the shape from every view first.</p></div>
     <div class="limit"><span class="callout-title">Known limit</span><p><code>gen mv-shape</code> and <code>gen paint</code> (Hunyuan3D-2) are for private assets only. The reason is the Tencent Hunyuan licence recorded in <code>VETLOG.md</code>, which limits where their outputs may be shown.</p></div>
     <div class="limit"><span class="callout-title">Known limit</span><p><code>vision angle</code> and <code>vision edit</code> (Qwen-Image-Edit) are LOW TRUST: their pictures are generated, so look at them and never measure from them.</p></div>
@@ -145,16 +158,19 @@ runtime/
   </div>
 
   <div class="tab-panel" data-panel="next-anim" id="next-anim">
+    <div class="tip"><span class="callout-title">Shipped in v4.0.0</span><p>Modular <code>kit/core/anim/</code> + <code>kit/engines/roblox/anim/</code> seam, unified <code>R6_IK.blend</code> IK core, <code>motion_core</code> with dynamic FPS, MotionBricks ONNX activation, video mocap 3D lifting, paired sync moves, <code>loved_r6_adapt</code>, OBB/bar collision &amp; honest gates, <code>AnimRootGuard</code>, and <code>AnimRuntimeLayers</code>.</p></div>
     <div class="limit"><span class="callout-title">Known limit</span><p>The authoring tools (key poses, strikes, cycles, rearm, the feel pass) work on R6. Each build also compiles R15 KeyframeSequences, and <code>anim import</code> retargets a real animation onto the R15 rig.</p></div>
     <div class="limit"><span class="callout-title">Known limit</span><p>A named animation build starts its clock: 30 minutes for a complex clip (the default), 10 for a simple one, 60 for a hero clip you approved. Past it, no change builds until you extend it with your words (<code>clock --extend</code>).</p></div>
   </div>
 
   <div class="tab-panel" data-panel="next-world" id="next-world">
+    <div class="tip"><span class="callout-title">Shipped in v4.0.0</span><p>Engine-agnostic <code>kit/core/world/</code> + Roblox emitters, World v4–v4.5 Blender-native environment pipeline (2K tiling arch PBR, enterable POIs, CAD hero library, BVH contact audits, micro-detail engine, vignette dresser, world director, camera framing gate, 4-layer terrain, god-rays, Roblox PBR baking), 6 style packs, SDF terrain stamping &amp; streaming, 3D R6+R15 <code>nav_audit</code>, HLOD baker, and 3 turnkey starter worlds (<code>world demo</code>).</p></div>
     <div class="limit"><span class="callout-title">Known limit</span><p>A world errors above 10,000 parts and warns above 3,000 (heavy for mobile): merge pieces or use meshes.</p></div>
     <div class="limit"><span class="callout-title">Known limit</span><p><code>world look</code> renders stations in Blender (Tier 1). <code>world studio</code> shows the same stations in Roblox Studio's own light and needs Studio open with its MCP.</p></div>
   </div>
 
   <div class="tab-panel" data-panel="next-ui" id="next-ui">
+    <div class="tip"><span class="callout-title">Shipped in v4.0.0</span><p>UI v9–v11: modular <code>kit/core/ui/</code> + <code>kit/engines/roblox/ui/</code> seam, SVG craft engine &amp; tactile surfaces, Blender Cycles 3D look-dev &amp; sculpted 3D / hybrid FLUX.2-Qwen emblem engines, SAM 3 decompose + relight, typecraft shaders, <code>uifx.py</code> flipbooks, heraldry &amp; portrait studio, 6 AAA <code>UiArchetypes</code>, procedural <code>UiCanvasFx</code> &amp; foley synthesizer, interactive artboard / MaxRects atlas / VRAM audit / Elo rate workbench, Creative Direction v2, art-first archetypes, and anti-box-slop &amp; lighting coherence gates.</p></div>
     <div class="limit"><span class="callout-title">Known limit</span><p>UI pieces start from real reference images, not words. The refs lock lives in the UI compile step.</p></div>
     <div class="limit"><span class="callout-title">Known limit</span><p><code>ui booth</code> and <code>ui bundle</code> show a screen in Roblox Studio, so they need Studio running with its MCP.</p></div>
   </div>

@@ -501,6 +501,7 @@ lune run parallax world sky &lt;Name&gt; --sun 25,180 --clouds 0.4 --size 512</c
 
 <section>
 <h2 id="limits">Known limits</h2>
+<div class="tip"><span class="callout-title">Shipped in v4.0.0</span><p>Engine-agnostic <code>kit/core/world/</code> (14 modules) + Roblox emitters, World v4–v4.5 Blender-native environment pipeline (photoreal 2K tiling arch PBR, punched-aperture enterable POIs, precision Blender CAD hero library, BVH contact audits, micro-detail engine, vignette dresser, world director, camera framing gate, 4-layer terrain, god-rays, and Roblox PBR baking), 6 style packs, SDF terrain stamping &amp; streaming, 3D R6+R15 <code>nav_audit</code>, HLOD baker, and 3 turnkey starter worlds (<code>world demo</code>).</p></div>
 <div class="limit"><span class="callout-title">Known limit</span><p>Coloured light on water turns muddy. Light water by intensity only; keep the hue neutral.</p></div>
 <div class="limit"><span class="callout-title">Known limit</span><p>Yards, markets, and lamps are checked for presence, not for quality. The check gate passes a yard that exists but reads poorly.</p></div>
 <div class="limit"><span class="callout-title">Known limit</span><p>The voxel reachability check uses 1-stud cells (2 studs on maps larger than 400,000 square studs). A gap narrower than the voxel body-width that still holds a whole voxel can read as passable. Narrow stairs and doorways that the coarse grid misses are rechecked at 1-stud cells and listed as fine-rechecked in the stats.</p></div>

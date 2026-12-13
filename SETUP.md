@@ -132,7 +132,7 @@ authors - answer yes.
 lune run parallax version
 ```
 
-You should see `summary: kit 3.2.0` (or newer).
+You should see `summary: kit 4.0.0` (or newer).
 
 **If it fails** - `lune` not recognized: open a new terminal (Rokit adds its folder to PATH). The trust prompt cannot
 be answered (an AI agent with no interactive terminal): ask the person to run `rokit install` once in their own

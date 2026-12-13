@@ -27,14 +27,17 @@ A project names its engine in `kit.config.json` (or `parallax.config.json`):
 { "engine": "roblox" }
 ```
 
-`roblox` is the default and the only engine with emitters today; `godot`, `unreal` and `unity` are recognised and
-answered with this roadmap. The engine seam is live for both the world and UI pipelines today, separating pure
-engine-agnostic core modules from thin per-engine emitters:
+`roblox` is the default and primary production engine today; `godot`, `unreal` and `unity` are recognised in config,
+already have 3D asset emitters (`kit/engines/{godot,unreal,unity}_emit.py` + `kit/core/export_profiles.py`) and an
+initial Godot VFX compiler (`kit/engines/godot/vfx/compiler.py`), and carry this roadmap for full nine-driver support.
+The engine seam is live across the world, UI, VFX, animation, and 3D export pipelines:
 
 ```text
 kit/
   core/
-    world/                 engine-agnostic world core (live today):
+    export_profiles.py     engine-neutral 3D export profiles (Roblox, Godot 4, Unreal 5, Unity)
+    world/                 engine-agnostic world core (live today, 14 modules):
+      detail_kit.luau      world micro-detail kit definitions and placement helpers
       lights_budget.luau   shadow-casting light selection and spatial density budgeting
       math.luau            3D rotation, grid, and deterministic math helpers
       skin.luau            building skin fit validation and season expansion
@@ -52,7 +55,21 @@ kit/
       tokens.luau          skin palettes, identity token resolution, colour parsing, HSV & WCAG contrast math
       layout.luau          UDim / percent / edge-expression coordinate solver, viewport reflows & slot placement
       gates.luau           screen spec validation, accessibility/contrast, safe-inset, archetype & taste gates
+    vfx/                   engine-agnostic VFX core (live today):
+      ir.py                neutral VFX IR (schema 1) with zero engine identifiers
+      parity.py            browser-to-engine parity verification helpers
+      shells.py            static sculpted shell verification & registry core
+    anim/                  engine-agnostic animation core (live today):
+      blocking.luau        key-pose blocking sheets & approval state
+      motion.luau          motion authoring & candidate orchestration
+      paths.luau           neutral clip/dossier path resolution
+      pipeline.luau        animation pipeline stages & gates
+      v32_commands.luau    v3.2 animation subcommands
   engines/
+    roblox_emit.py         3D Roblox emitter (Single-UV flattener, Motor6D/MeshPart)
+    godot_emit.py          3D Godot 4 emitter (.glb / .tscn + collision)
+    unreal_emit.py         3D Unreal Engine 5 emitter (FBX/GLB + import manifest)
+    unity_emit.py          3D Unity emitter (FBX/GLB + .meta / prefab manifest)
     roblox/
       world/               Roblox world emitters (live today):
         lighting_compiler.luau Lighting/Atmosphere/Clouds/Sky/DepthOfField Rojo trees + LightingZone crossfades
@@ -60,12 +77,18 @@ kit/
         rojo_emitter.luau      Rojo .model.json / .rbxlx parts, streaming cells, terrain chunks, HLOD cells, scratch places
       ui/                  Roblox UI emitters (live today):
         rojo_emitter.luau      Rojo ScreenGui / BillboardGui / SurfaceGui .model.json node trees, StyleSheets & Kit_* attributes
-    godot/                 planned: .tscn / .tres text compiler, glTF animation libraries, Godot CLI / MCP, GDScript/C#
+      vfx/                 Roblox VFX emitters (live today):
+        manifest.py            Rojo VfxShells.model.json manifest & Open Cloud ID sync
+      anim/                Roblox animation emitters (live today):
+        probe.luau             Studio runtime animation probe
+        studio.luau            Studio proof capture runner
+    godot/
+      vfx/compiler.py      initial Godot 4 VFX compiler (from kit/core/vfx/ir.py)
     unreal/                planned: Unreal Python AssetImportTask, .umap / .uasset, Niagara / MetaSounds, Remote Control
     unity/                 planned: C# AssetPostprocessor and .meta, Prefab / UXML / USS, Unity MCP, runtime package
 runtime/
   core/        pure rules and state machines (UiCombat, UiStyleRules, UiTextRules, UiArchetypes math, UiCanvasFx kernels, ...)
-  roblox/      today's src/kit/ wrappers (Environment, ZoneMood, TerrainStream, WorldHlod, WorldMeshes, WorldStream, RoadBed, Ui, UiArchetypes, UiCanvasFx, ...)
+  roblox/      today's src/kit/ wrappers (Environment, ZoneMood, TerrainStream, WorldHlod, WorldMeshes, WorldStream, RoadBed, Ui, UiArchetypes, UiCanvasFx, VfxPool, VfxImpactV2, VfxInteract, VfxSequence, AnimRootGuard, AnimRuntimeLayers, ...)
   godot/       addons/parallax/
   unreal/      Plugins/Parallax/
   unity/       Packages/com.parallax.runtime/

@@ -447,11 +447,11 @@ lune run parallax promote screen MyScreen --about "..."</code></pre>
 
 <section>
 <h2 id="limits">Known limits</h2>
+<div class="tip"><span class="callout-title">Shipped in v4.0.0</span><p>UI v9–v11: modular <code>kit/core/ui/</code> + <code>kit/engines/roblox/ui/</code> seam, 2D SVG craft engine &amp; tactile surfaces, Blender Cycles 3D look-dev &amp; sculpted 3D / hybrid FLUX.2-Qwen emblem engines, SAM 3 layer decompose + unified relight, typecraft shaders, <code>uifx.py</code> flipbooks, heraldry lab &amp; 3D-to-2D portrait studio, 6 AAA <code>UiArchetypes</code>, procedural <code>UiCanvasFx</code> &amp; UI foley synthesizer, interactive artboard / MaxRects atlas / VRAM audit / Elo rate workbench, Creative Direction v2 (North Star concepts), art-first archetypes, and anti-box-slop &amp; lighting coherence gates (<code>coherence.py</code>).</p></div>
 <div class="limit"><span class="callout-title">Known limit</span><p>Roblox caps <code>TextSize</code> at 100. There is no letter-spacing on text labels; use glyph lists as the alternative.</p></div>
 <div class="limit"><span class="callout-title">Known limit</span><p>Roblox does not support custom TTF fonts. Every font must be an <code>Enum.Font</code> value. The pipeline maps each one to its Google Fonts family for previews.</p></div>
 <div class="limit"><span class="callout-title">Known limit</span><p>SigLIP 2 cannot find faces in ink art. If a piece is an inked portrait, similarity search will not locate it by face.</p></div>
 <div class="limit"><span class="callout-title">Known limit</span><p>A derived screen can drop new nodes. Look at a derived screen's preview after you add nodes.</p></div>
-<div class="limit"><span class="callout-title">Known limit</span><p>Light direction across pieces is not measured yet. The pipeline does not enforce consistent light direction between separately made pieces on the same screen.</p></div>
 <div class="limit"><span class="callout-title">Known limit</span><p>Taste is yours: the kit's own judge rates screens lower than people do. Use it for catching bugs, not for quality scores.</p></div>
 </section>
 

@@ -144,14 +144,18 @@ sheet (you approve), draft, blockout (you approve), shape, surface, mechanism, l
 
 - References: picture search, real-object dossiers with graded facts, patents and two measured reference models per
   asset, with local segmentation (BiRefNet, SAM 3) and similarity search (SigLIP 2, DINOv2).
-- Construction: CAD on OpenCASCADE for hard surfaces (profiles, fillets, booleans, revolves, sweeps and a parts
-  library of threads, beads, rings, settings, gems, chains and screws) and a picture-first route for organic parts.
-  Local 3D generators (TRELLIS.2, Pixal3D, Hunyuan3D-2mv, PartCrafter) supply drafts as look targets, never the final
-  mesh.
-- Surfacing: scanned PBR materials, Blender bakes (normal, colour, roughness, metal), stamps, ornament relief from an
-  SVG or PNG, mouldings and contact wear.
-- Assembly: cloth drapes, mechanisms (joints, an action on a timeline, take-apart views), high-to-low bakes per part
-  group inside a game budget, UVs by part, and CMA-ES fitting of proportions to traced reference views.
+- Construction: CAD on OpenCASCADE for hard surfaces (profiles, fillets, booleans, revolves, sweeps, multi-hole
+  clean-quad CAD retopology via `cad_retopo.py` / `topo_holes.py`, and a parts library of threads, beads, rings,
+  settings, gems, chains and screws), a picture-first route and 256³ QEF dual contouring SDF (`sdf_sculpt.py`) for
+  organic parts, and a unified hybrid weapon forge (`weapon_forge.py`). Local 3D generators (TRELLIS.2, Pixal3D,
+  Hunyuan3D-2mv, PartCrafter) supply drafts as look targets, never the final mesh.
+- Surfacing: 29 Smart PBR procedural material presets (`pbr_smart_materials.py`), scanned PBR materials, 7-channel
+  Blender bakes (normal, colour, roughness, metal, AO, curvature), trim atlases, ornament relief from an SVG or PNG,
+  mouldings and contact wear.
+- Assembly & export: cloth drapes, foliage, mechanisms (joints, an action on a timeline, take-apart views), high-to-low
+  bakes per part group inside a game budget, UVs by part, CMA-ES proportion fitting, `topo_audit` / Craft Audit v2 /
+  5-pass visual critic, and 4-engine 3D emitters (`roblox`, `godot`, `unreal`, `unity` via `lune run parallax export3d`,
+  plus opt-in Colab GPU baking via `lune run parallax colab`).
 
 Gates: every traced view matches its reference (IoU of at least 0.9) or is excluded with a written reason; hero hard
 surfaces stay within 1.5 mm of a reference model's sections; the sheet carries a picture, a sourced size and at least
@@ -169,24 +173,30 @@ motion), textures, preset, play and record, a style sheet (you approve), judge a
 in a browser player; Roblox Studio is used only to prove engine facts.
 
 - Breakdown: a reference clip analysed frame by frame (dense timing, camera stabilisation, outline tracing) into a
-  beat chart, planned against a register of 104 named effect methods. A method that a beat plans but does not use
-  fails the build.
-- Textures and simulation: compositing sheets, ink sheets traced from the reference, Blender recipes, and bakers for
-  cloth, soft bodies, sand, hair, water, FLIP and PBF liquids and settling fracture debris, plus Geometry Nodes ripples
-  and scatter and Mantaflow GPU smoke.
-- Motion: particles with authored flow fields and point attractors, screen-size forcing, lens flares, chromatic
-  aberration, motion-vector inbetweening, mesh shells and flipbook cards.
-- Runtime: one clock for hit-stop and slow motion, composition, EditableMesh shells and a validator; a creative
-  director that learns your taste from the vault, and an evolve loop that offers four variants for you to pick from.
+  beat chart, planned against a register of 104 named effect methods (`88/91` proven owner methods). A method that a
+  beat plans but does not use fails the build. Everyday combat effects declaring `"tier": "simple"` can use the Simple
+  Combat Fast-Track while keeping validator, parity, and look checks active.
+- Textures, shells & simulation: 229 registered procedural and RTX CUDA `8×8` MacCormack volumetric textures (+ 6 Sobel
+  PBR `_n`/`_r` pairs), 64 degenerate-free static `VfxShells` (56 procedural + 8 Blender 5.2 hero shells), 12
+  living/physics/spline-skinned `seq` caches (27 total), plus breakaway water spray (`vfx water --v3`), 3D liquid crowns
+  (`vfx liquid --v3`), cloth, soft bodies, sand, Voronoi fractures, Geometry Nodes ripples, and PyTorch CUDA volumetric
+  smoke/fire (`sim_fx.py --gpu`).
+- Motion & shaders: 1:1 JS↔Luau parity (`< 1e-4` via `vfx parity` and `vfx studio-parity`) covering 18 easing curves,
+  topological `parent`/`localOffset` rigging and `#<layer>` sockets, arc-length splines, articulated 3D `links` chains,
+  AAA custom fragment shaders (`uvDistort`, `colorRamp`, `alphaCutout`, `depthFade`, `refract`, `erodeEdge`,
+  `iridescence`, Fresnel `rimLight`), 3-level mipmap bloom, wet-obsidian planar reflections, and 180° shutter motion
+  blur in Pro Studio (`33.3 fps` Hero GIFs, `60 fps` MP4, ArtStation plates).
+- Runtime: zero-GC `VfxPool` with 4-tier distance/FPS LOD, `VfxImpactV2`, `VfxInteract`, `VfxSequence`, Creative
+  Director v7 (35/35 rules), Craft Gate v4, an evolve loop, and 73 verified MIT-safe presets.
 
-Gates: validator budgets (layers, particle counts and rates, live particles, light range); norms measured from shipped
-Roblox effects (share of non-additive layers, lifetimes, front-loaded curves, a dark twin behind every bright shape,
-about five colours); the strike holds at least 3% of the hero view before its impact frames; and the effect must match
-the scene's coverage, light, colour and detail before a test frame is shown.
+Gates: validator budgets (layers, particle counts and rates, live particles, light range); browser-to-Roblox parity
+(`parity_gate.py`); Night/Daylight/Studio `look_gate.py`; Craft Gate v4; norms measured from shipped Roblox effects;
+and Creative Director v7 taste rules.
 
-Known limits: water does not break or spray yet, liquids are flipbook slices, the Mantaflow smoke route is not yet
-proven end to end, camera stabilisation fails on flat backgrounds, and the method gate reads what a preset is made of,
-not how it looks. [Full VFX reference](https://mayusi.github.io/parallax/pipelines/vfx.html)
+Known limits: effects are made and judged in the browser player (`vfx play` / `vfx showcase --clean`), while live
+Studio captures (`vfx studio-parity`) require Studio open with its MCP; static shell MeshIds require one Open Cloud
+upload pass per experience; camera stabilisation fails on flat backgrounds; and the method gate reads what a preset is
+made of, not how it looks. [Full VFX reference](https://mayusi.github.io/parallax/pipelines/vfx.html)
 
 ### Animation
 
@@ -196,14 +206,15 @@ gates, your picks, Studio proof and verdict.
 
 - Research: move dossiers with measured phase timings, and offline footage analysis (MediaPipe Pose) for timings,
   foot speed, hip and chest turn, pivot and lean.
-- Authoring: beat script, gesture specs, pose prior and a spring engine at 60 fps, with effort sliders, arm habits,
-  whip and blade planes, and an intent (calm, proper, aggressive) read from catalog tempo. Weapon movesets (one- and
-  two-handed), physics hit reactions (MuJoCo) and animated props with joint ranges.
+- Authoring: unified `R6_IK.blend` rig/IK core, `motion_core` with dynamic FPS, beat script, gesture specs, pose prior
+  and procedural spring engine calibrated to catalog tempo, MotionBricks ONNX activation, video mocap 3D lifting,
+  paired sync moves, `loved_r6_adapt`, Action Director, weapon movesets (one- and two-handed), physics hit reactions
+  (MuJoCo) and animated props with joint ranges.
 - Selection: about 2.5 gate-clean candidates are built for every one you see; the eight most different reach you,
   and your picks steer the next round.
-- Repair and runtime: grip solve, collision repair, foot planting, gap filling and animated glTF export; a runtime
-  with inertialization, additive layers, motion warping, matching tables, foot placement, ragdoll get-up, secondary
-  motion, cutscenes and look-at.
+- Repair and runtime: grip solve, OBB/bar collision repair, foot planting, gap filling and animated glTF export;
+  `AnimRootGuard` and `AnimRuntimeLayers` plus inertialization, additive layers, motion warping, matching tables,
+  foot placement, ragdoll get-up, secondary motion, cutscenes and look-at.
 
 Gates: planted feet (skate under 0.1 studs per frame), pops and seams, the hit on the striker's fastest frame,
 readability, and no statues, floaty or robotic arms, jitter or frozen limbs. The weapon stays in hand, and weapon,
@@ -230,10 +241,12 @@ your verdict. Three MIT-safe turnkey starter worlds ship in [`examples/worlds/`]
 - Terrain: shaped by rivers (stream-power incision), thermal and droplet erosion, a heightmap painter with keep masks,
   real elevation data, SDF pad/terrace/roadbed stamping with erosion protection masks (`world stamp`), and tiled
   >2,000-stud runtime streaming (`TerrainStream.luau`, offline Studio voxel bake).
-- Look & runtime: scanned CC0 materials, native `MeshPart` + `SurfaceAppearance` Rojo compilation, `LightingZone`
-  crossfades (`ZoneMood.luau`), per-cell silhouette-preserving HLOD proxy/skyline-atlas baking (`world hlod`,
-  `WorldHlod.luau`), and look stations that render every spawn and view at 1920×1080 beside its measured reference with
-  Blender, Web, and Studio parity.
+- Look & runtime: Blender-native World v4–v4.5 environment pipeline (photoreal 2K tiling arch PBR, punched-aperture
+  enterable POIs, precision Blender CAD hero library, BVH contact audits, micro-detail engine, vignette dresser, world
+  director, camera framing gate, 4-layer terrain, god-rays, Roblox PBR baking), scanned CC0 materials, native `MeshPart`
+  + `SurfaceAppearance` Rojo compilation, `LightingZone` crossfades (`ZoneMood.luau`), per-cell silhouette-preserving
+  HLOD proxy/skyline-atlas baking (`world hlod`, `WorldHlod.luau`), and look stations that render every spawn and view
+  at 1920×1080 beside its measured reference with Blender, Web, and Studio parity.
 
 Gates: R6 reachability on the real jump arc with `WedgePart` LOS refinement (`world check`), true 3D R6+R15 capsule
 sweeps across stairs, ramps, and doorways plus per-cell performance budgets (`world nav`), traps, spawn fairness, camera
@@ -251,15 +264,22 @@ previewed at phone, tablet and desktop sizes with the real fonts, and animated b
 direction (you pick), identity, pieces, assembly, look (a sheet and a reel), two fresh reviewers who hunt bugs, and
 your verdict.
 
-- Identity: three to five original design directions before any screen, then an identity pack sampled from real
-  references (tokens, a font trio, shape language, motion rules and bans).
-- Pieces: rendered, traced, inked, lettered or spun, never a tinted font glyph standing in for art.
-- Assembly: anchors, HUD size contracts measured at real screen sizes, and motion reels.
-- Runtime: springs, choreographed entrances, bar ghosts and rolling counters.
+- Identity & direction: Creative Direction v2 (North Star concepts, composition grammar, anti-dashboard, sparks,
+  critique) producing three to five original design directions before any screen, then an identity pack sampled from
+  real references (tokens, a font trio, shape language, motion rules and bans).
+- Pieces & art engines (UI v9–v11): 2D SVG craft engine, tactile surfaces, Blender Cycles 3D look-dev plates and
+  sculpted 3D / hybrid FLUX.2-Qwen emblem engines, heraldry lab & 3D-to-2D portrait studio, SAM 3 layer decompose +
+  relight, typecraft shaders, animated UI VFX flipbooks (`uifx.py`), and art-first archetypes — never a tinted font
+  glyph or bare box standing in for art.
+- Assembly & workbench: modular `kit/core/ui/` + `kit/engines/roblox/ui/` compiler, anchors, HUD size contracts
+  measured at real screen sizes, 6 AAA UI archetypes (`UiArchetypes`), interactive artboard, MaxRects extruded atlas,
+  VRAM budget audit, Elo rate workbench, UI foley synthesizer, and audio-synced MP4 motion reels.
+- Runtime: springs, choreographed entrances, procedural `UiCanvasFx` shaders, ambient particles, bar ghosts and rolling
+  counters.
 
-Gates: the identity's bans, HUD size floors, readability, touch targets, photosensitivity (WCAG 2.3.1), craft lints
-(`near_align`, `uneven_gap`, `squint`), palette checks, saliency, fuzz rendering for edge data, localisation overflow
-and a regression diff against the golden version.
+Gates: anti-box-slop composition gate, anti-PIL & lighting coherence gates, the identity's bans, HUD size floors,
+readability, touch targets, photosensitivity (WCAG 2.3.1), craft lints (`near_align`, `uneven_gap`, `squint`), palette
+checks, saliency, fuzz rendering for edge data, localisation overflow and a regression diff against the golden version.
 
 Known limits: taste is yours, since the model's own judge rates it lower than people do; Roblox caps text size at 100
 and has no letter-spacing. [Full interfaces reference](https://mayusi.github.io/parallax/pipelines/ui.html)
@@ -487,23 +507,26 @@ download, checksum or backup. Neither takes a game back to an older kit than the
 
 Planned, in no fixed order:
 
-- Other engines: Godot first, then Unreal Engine and Unity. About 70% of the kit is already engine-agnostic, and much
-  of what the pipelines make is engine-neutral (FBX and glTF models, baked PBR maps, glTF animation, OGG sound). Each
-  engine gets nine drivers (assets, scenes, animation, materials, audio, the engine bridge, code, publishing and a
-  runtime SDK) behind the same MCP server and gates. A project already names its engine in `kit.config.json`
-  (`"engine": "roblox"`); the architecture is in [docs/ENGINES.md](docs/ENGINES.md).
+- Other engines: Godot first, then Unreal Engine and Unity. About 70% of the kit is already engine-agnostic, and
+  engine-neutral core seams now live across `kit/core/{world,ui,vfx,anim}/` alongside 3D multi-engine emitters
+  (`kit/engines/{roblox,godot,unreal,unity}_emit.py`) and an initial Godot VFX compiler. Each engine gets nine drivers
+  (assets, scenes, animation, materials, audio, the engine bridge, code, publishing and a runtime SDK) behind the same
+  MCP server and gates. A project already names its engine in `kit.config.json` (`"engine": "roblox"`); the
+  architecture is in [docs/ENGINES.md](docs/ENGINES.md).
 - macOS and Linux as first-class platforms.
 - A one-step install of the MCP server.
-- The known limits listed above: locomotion clips and input steering, water that breaks and sprays, a proven smoke
-  route, a runtime prop player, and quality checks for town dressing.
+- The remaining known limits: locomotion start/stop/pivot clips and input steering, a Studio-proven runtime prop
+  player, and quality checks for town dressing (v4.0.0 shipped breakaway water spray, 3D liquid crowns, and RTX CUDA
+  GPU volumetric smoke/fire).
 - Opt-in sharing of lessons and golden sets between projects and teams.
 
 Ideas and requests are welcome in the issues.
 
 ## Status
 
-Version 3.2.0 is the current release (December 2026), Windows first. The kit's own tests: more than 1,900 Luau specs,
-more than 5,000 Python tests, and a selftest in which every content gate must catch its bad fixture.
+Version 4.0.0 is the current release (December 2026), Windows first. The kit's own tests: more than 2,100 Luau specs
+(205 spec files), more than 6,600 Python tests (711 test files), and a selftest in which every content gate must catch
+its bad fixture.
 
 ## Contributing, security and license
 

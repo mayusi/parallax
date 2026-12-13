@@ -1,6 +1,6 @@
 [package]
 name = "mayusi/parallax"
-version = "3.2.0"
+version = "4.0.0"
 registry = "https://github.com/UpliftGames/wally-index"
 realm = "shared"
 license = "MIT"
