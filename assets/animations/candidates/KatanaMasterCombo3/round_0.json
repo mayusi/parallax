@@ -1,0 +1,346 @@
+{
+ "schema": 1,
+ "name": "KatanaMasterCombo3",
+ "dossier": "sword_slash_set",
+ "round": 0,
+ "seed": 9984,
+ "builder": "proc_blade",
+ "efforts": 2,
+ "reach": {
+  "time": [
+   1.5,
+   1.0
+  ],
+  "weight": [
+   1.5,
+   1.0
+  ],
+  "space": [
+   2.0,
+   1.0
+  ],
+  "flow": [
+   2.5,
+   1.0
+  ]
+ },
+ "lines": [
+  {
+   "kind": null,
+   "deg": 0
+  },
+  {
+   "kind": "roll",
+   "deg": 30
+  },
+  {
+   "kind": "yaw",
+   "deg": 25
+  },
+  {
+   "kind": "tilt",
+   "deg": -25
+  }
+ ],
+ "change": "round 0: the dossier's keys spread over the four effort sliders",
+ "parents": [],
+ "candidates": [
+  {
+   "id": "KatanaMasterCombo3/r0/c0",
+   "sliders": {
+    "time": -0.42,
+    "weight": 0.36,
+    "space": -0.15,
+    "flow": -0.76,
+    "arms": "habit:0:out",
+    "variant": 0
+   },
+   "lineage": [
+    "dossier:sword_slash_set"
+   ],
+   "clip": "build/candidates/KatanaMasterCombo3/round_0/c0.clip.json",
+   "hit_t": 0.383333,
+   "seconds": 1.92,
+   "warnings": [
+    "vocab: whip_sword_arm 82.44 outside loved p10-p90 [106.888, 162.762]",
+    "recovery: the move returns to its guard with its lead foot where it stepped (the body rises out of a frozen lunge) - its gesture should say \"recovery\": \"back\" (the foot steps back into the guard) or \"none\""
+   ],
+   "gallery": {
+    "role": "spread",
+    "mean": 0.0,
+    "std": 1.0,
+    "spacing": 0.3896,
+    "proposed": false
+   }
+  },
+  {
+   "id": "KatanaMasterCombo3/r0/c5",
+   "sliders": {
+    "time": -0.26,
+    "weight": -0.65,
+    "space": -0.8,
+    "flow": 0.41,
+    "arms": "prior:1:out",
+    "variant": 1
+   },
+   "lineage": [
+    "dossier:sword_slash_set"
+   ],
+   "clip": "build/candidates/KatanaMasterCombo3/round_0/c5.clip.json",
+   "hit_t": 0.4,
+   "seconds": 1.85,
+   "warnings": [
+    "vocab: swing_sword_arm 36.05 outside loved p10-p90 [51.043, 140.638]",
+    "recovery: the move returns to its guard with its lead foot where it stepped (the body rises out of a frozen lunge) - its gesture should say \"recovery\": \"back\" (the foot steps back into the guard) or \"none\""
+   ],
+   "gallery": {
+    "role": "spread",
+    "mean": 0.0,
+    "std": 1.0,
+    "spacing": 0.6073,
+    "proposed": false
+   }
+  },
+  {
+   "id": "KatanaMasterCombo3/r0/c12",
+   "sliders": {
+    "time": 0.02,
+    "weight": 0.26,
+    "space": 0.42,
+    "flow": -0.02,
+    "arms": "habit:0:down_back",
+    "variant": 1
+   },
+   "lineage": [
+    "dossier:sword_slash_set"
+   ],
+   "clip": "build/candidates/KatanaMasterCombo3/round_0/c12.clip.json",
+   "hit_t": 0.383333,
+   "seconds": 1.73,
+   "warnings": [
+    "vocab: whip_sword_arm 62.55 outside loved p10-p90 [106.888, 162.762]",
+    "recovery: the move returns to its guard with its lead foot where it stepped (the body rises out of a frozen lunge) - its gesture should say \"recovery\": \"back\" (the foot steps back into the guard) or \"none\""
+   ],
+   "gallery": {
+    "role": "spread",
+    "mean": 0.0,
+    "std": 1.0,
+    "spacing": 0.5143,
+    "proposed": false
+   }
+  },
+  {
+   "id": "KatanaMasterCombo3/r0/c10",
+   "sliders": {
+    "time": -0.99,
+    "weight": -0.37,
+    "space": 0.85,
+    "flow": -0.42,
+    "arms": "habit:2:up",
+    "variant": 3
+   },
+   "lineage": [
+    "dossier:sword_slash_set"
+   ],
+   "clip": "build/candidates/KatanaMasterCombo3/round_0/c10.clip.json",
+   "hit_t": 0.466667,
+   "seconds": 2.13,
+   "warnings": [
+    "vocab: whip_sword_arm 45.49 outside loved p10-p90 [106.888, 162.762]",
+    "vocab: swing_free_arm 30.79 outside loved p10-p90 [39.102, 124.183]",
+    "recovery: the move returns to its guard with its lead foot where it stepped (the body rises out of a frozen lunge) - its gesture should say \"recovery\": \"back\" (the foot steps back into the guard) or \"none\""
+   ],
+   "gallery": {
+    "role": "spread",
+    "mean": 0.0,
+    "std": 1.0,
+    "spacing": 0.5432,
+    "proposed": false
+   }
+  },
+  {
+   "id": "KatanaMasterCombo3/r0/c16",
+   "sliders": {
+    "time": 0.77,
+    "weight": -0.98,
+    "space": -0.7,
+    "flow": 0.21,
+    "arms": "habit:0:out",
+    "variant": 2
+   },
+   "lineage": [
+    "dossier:sword_slash_set"
+   ],
+   "clip": "build/candidates/KatanaMasterCombo3/round_0/c16.clip.json",
+   "hit_t": 0.3,
+   "seconds": 1.53,
+   "warnings": [
+    "recovery: the move returns to its guard with its lead foot where it stepped (the body rises out of a frozen lunge) - its gesture should say \"recovery\": \"back\" (the foot steps back into the guard) or \"none\""
+   ],
+   "gallery": {
+    "role": "spread",
+    "mean": 0.0,
+    "std": 1.0,
+    "spacing": 0.4836,
+    "proposed": false
+   }
+  },
+  {
+   "id": "KatanaMasterCombo3/r0/c11",
+   "sliders": {
+    "time": -0.7,
+    "weight": 0.14,
+    "space": 0.36,
+    "flow": -0.53,
+    "arms": "prior:0:down_back",
+    "variant": 0
+   },
+   "lineage": [
+    "dossier:sword_slash_set"
+   ],
+   "clip": "build/candidates/KatanaMasterCombo3/round_0/c11.clip.json",
+   "hit_t": 0.383333,
+   "seconds": 2.02,
+   "warnings": [
+    "vocab: whip_sword_arm 99.16 outside loved p10-p90 [106.888, 162.762]",
+    "recovery: the move returns to its guard with its lead foot where it stepped (the body rises out of a frozen lunge) - its gesture should say \"recovery\": \"back\" (the foot steps back into the guard) or \"none\""
+   ],
+   "gallery": {
+    "role": "spread",
+    "mean": 0.0,
+    "std": 1.0,
+    "spacing": 0.3896,
+    "proposed": false
+   }
+  }
+ ],
+ "rejected": [
+  {
+   "id": "KatanaMasterCombo3/r0/c1",
+   "sliders": {
+    "time": 0.27,
+    "weight": -0.2,
+    "space": -0.92,
+    "flow": -0.38,
+    "arms": "habit:1:down_back",
+    "variant": 1
+   },
+   "why": [
+    "dossier: hit_on_speed 0.617 outside [0.65, 1.0]"
+   ]
+  },
+  {
+   "id": "KatanaMasterCombo3/r0/c8",
+   "sliders": {
+    "time": -0.3,
+    "weight": 0.42,
+    "space": -0.07,
+    "flow": 0.25,
+    "arms": "habit:0:out",
+    "variant": 1
+   },
+   "why": [
+    "proc: readable"
+   ]
+  },
+  {
+   "id": "KatanaMasterCombo3/r0/c14",
+   "sliders": {
+    "time": -0.63,
+    "weight": -0.92,
+    "space": -0.63,
+    "flow": 0.04,
+    "arms": "habit:1:out",
+    "variant": 3
+   },
+   "why": [
+    "engine: pops: Left Arm 16 deg at 1.20 s \u2014 a one-frame snap; spread it over frames or eas"
+   ]
+  },
+  {
+   "id": "KatanaMasterCombo3/r0/c15",
+   "sliders": {
+    "time": 0.82,
+    "weight": 0.29,
+    "space": 0.03,
+    "flow": 0.68,
+    "arms": "habit:2:across",
+    "variant": 0
+   },
+   "why": [
+    "physics: snaps ['Head']"
+   ]
+  },
+  {
+   "id": "KatanaMasterCombo3/r0/c18",
+   "sliders": {
+    "time": -0.82,
+    "weight": -0.03,
+    "space": -0.58,
+    "flow": -0.14,
+    "arms": "habit:2:up",
+    "variant": 0
+   },
+   "why": [
+    "engine: pops: Head 18 deg at 0.45 s \u2014 a one-frame snap; spread it over frames or ease it"
+   ]
+  },
+  {
+   "id": "KatanaMasterCombo3/r0/c19",
+   "sliders": {
+    "time": 0.09,
+    "weight": 0.96,
+    "space": -0.87,
+    "flow": 0.58,
+    "arms": "prior:0:down_back",
+    "variant": 1
+   },
+   "why": [
+    "engine: pops: Left Arm 18 deg at 0.37 s \u2014 a one-frame snap; spread it over frames or eas",
+    "physics: snaps ['Head']"
+   ]
+  },
+  {
+   "id": "KatanaMasterCombo3/r0/c20",
+   "sliders": {
+    "time": 0.71,
+    "weight": -0.13,
+    "space": 0.98,
+    "flow": 0.48,
+    "arms": "habit:0:down_back",
+    "variant": 2
+   },
+   "why": [
+    "engine: pops: Left Arm 17 deg at 0.92 s \u2014 a one-frame snap; spread it over frames or eas"
+   ]
+  }
+ ],
+ "gallery": {
+  "model": "nothing learned yet (0 candidate(s) shown, no pick or rejection of the owner's on them)",
+  "pool": 15,
+  "measure": "motion",
+  "sheet": [
+   0.3896,
+   0.6869
+  ],
+  "first_built": [
+   0.1584,
+   0.5356
+  ],
+  "roles": {
+   "spread": 6
+  },
+  "diversity_min": 0.5972,
+  "diversity_clones": 0,
+  "evidence": {
+   "rounds": 0,
+   "shown": 0,
+   "picks": 0,
+   "pairs": 0,
+   "rejected": 0,
+   "all_bad_rounds": 0,
+   "other_generator": 0
+  },
+  "unshown": 9
+ }
+}

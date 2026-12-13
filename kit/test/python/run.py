@@ -40,8 +40,8 @@ import time
 try:
     import numpy  # noqa: F401
 except ImportError:
-    print("python tests: SKIPPED — numpy is not installed in this python (pip install numpy, or set PYTHON)")
-    sys.exit(0)
+    print("python tests: FAILED — numpy is not installed in this python (pip install numpy, or set PYTHON)")
+    sys.exit(1)
 
 here = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, here)
@@ -81,13 +81,16 @@ if "--changed" in sys.argv:
 
 RAN = re.compile(r"^Ran (\d+) tests?", re.M)
 BAD = re.compile(r"^FAILED \((.*)\)", re.M)
-PYTEST_COUNT = re.compile(r"(\d+) (passed|failed|error)")
+PYTEST_COUNT = re.compile(r"(\d+) (passed|failed|error|skipped)")
+UNITTEST_SKIP = re.compile(r"skipped=(\d+)")
 FUNCTION_TEST = re.compile(r"^def test_", re.M)
 # what a file drives, read from its source: the GPU (generators, COLMAP's dense stereo, the vision server) or Blender
 GPU_FILE = re.compile(r"torch|cuda|trellis|flux|colmap|photoscan|vision[/\\]serve", re.I)
 BLENDER_FILE = re.compile(r"blender|\bbpy\b|\brbx\b|cad_check|run_blender", re.I)
-run = failed = errors = 0
+run = failed = errors = skipped_total = 0
 broken = []
+skipped_files = []
+stopped = []
 try:
     import pytest  # noqa: F401
 
@@ -208,31 +211,34 @@ def run_file(f, argv, limit, attempts):
 
 
 def test_file(f, attempts=1):
-    """one test file in its own interpreter -> (tests run, failed, errors, the report to print or None)"""
+    """one test file in its own interpreter -> (tests run, failed, errors, skipped, report or None)"""
     path = os.path.join(here, f)
     limit = limit_for(f)
     if is_function_style(path):
         if not HAVE_PYTEST:
-            return 0, 0, 1, f"--- {f}: pytest-style tests and no pytest in this python (pip install pytest) — NOT run"
+            return 0, 0, 1, 0, f"--- {f}: pytest-style tests and no pytest in this python (pip install pytest) — NOT run"
         p, out = run_file(f, [sys.executable, "-m", "pytest", "-q", "-p", "no:cacheprovider", path], limit, attempts)
         if p is None:
-            return 0, 0, 1, f"--- {f} (pytest): TIMED OUT after {limit} s (KIT_PY_TEST_TIMEOUT / its KIT_PY_FILE_TIMEOUT / 3x its last time)"
+            return 0, 0, 1, 0, f"--- {f} (pytest): TIMED OUT after {limit} s (KIT_PY_TEST_TIMEOUT / its KIT_PY_FILE_TIMEOUT / 3x its last time)"
         counts = {k: int(v) for v, k in PYTEST_COUNT.findall(out)}
         n = counts.get("passed", 0) + counts.get("failed", 0)
+        sk = counts.get("skipped", 0)
         if p.returncode == 0:
-            return n, 0, 0, None
+            return n, 0, 0, sk, None
         fails, errs = counts.get("failed", 0), counts.get("error", 0)
         if fails == 0 and errs == 0:
             errs = 1  # a collection error, or nothing collected (exit 5)
         tail = "\n".join(out.strip().splitlines()[-25:])
-        return n, fails, errs, f"--- {f} (pytest): {fails} failed, {errs} errors\n{tail}"
+        return n, fails, errs, sk, f"--- {f} (pytest): {fails} failed, {errs} errors\n{tail}"
     p, out = run_file(f, [sys.executable, "-m", "unittest", "-q", f[:-3]], limit, attempts)
     if p is None:
-        return 0, 0, 1, f"--- {f}: TIMED OUT after {limit} s (KIT_PY_TEST_TIMEOUT / its KIT_PY_FILE_TIMEOUT / 3x its last time)"
+        return 0, 0, 1, 0, f"--- {f}: TIMED OUT after {limit} s (KIT_PY_TEST_TIMEOUT / its KIT_PY_FILE_TIMEOUT / 3x its last time)"
     m = RAN.search(out)
     n = int(m.group(1)) if m else 0
+    sk_m = UNITTEST_SKIP.search(out)
+    sk = int(sk_m.group(1)) if sk_m else 0
     if p.returncode == 0:
-        return n, 0, 0, None
+        return n, 0, 0, sk, None
     detail = BAD.search(out)
     fails = errs = 0
     if detail:
@@ -246,7 +252,7 @@ def test_file(f, attempts=1):
         errs = 1  # a crash before the summary (an import error, a syntax error)
     # the tail of the output names the failing test and its assertion / traceback
     tail = "\n".join(out.strip().splitlines()[-25:])
-    return n, fails, errs, f"--- {f}: {fails} failed, {errs} errors\n{tail}"
+    return n, fails, errs, sk, f"--- {f}: {fails} failed, {errs} errors\n{tail}"
 
 
 def env_int(*names, default):
@@ -309,7 +315,7 @@ def run_pool(names, jobs):
             try:
                 r = test_file(f)
             except Exception as e:  # (the runner must name the file, never die silently)
-                r = (0, 0, 1, f"--- {f}: the runner failed on it: {e!r}")
+                r = (0, 0, 1, 0, f"--- {f}: the runner failed on it: {e!r}")
             with lock:
                 out[f] = r
             q.done(f)
@@ -323,7 +329,7 @@ def run_pool(names, jobs):
 
 
 def failed_beside(r):
-    return r[3] is not None and "NOT run" not in r[3]
+    return r[4] is not None and "NOT run" not in r[4]
 
 
 # the second pass: files that failed beside the others, a third of the pool at a time (2026-11-23, the owner: "speed
@@ -334,21 +340,29 @@ try:
     if JOBS > 1 and len(files) > 1:
         results.update(run_pool(files, JOBS))
         again = [f for f in files if failed_beside(results[f])]
+        for f in again:
+            if "TIMED OUT" in (results[f][4] or "") and f not in stopped:
+                stopped.append(f)
         second = run_pool(again, RETRY_JOBS) if len(again) > 1 and RETRY_JOBS > 1 else {}
         # the lone runs: a file that failed beside the others (twice, when there was a second pass), again on its
         # own (the retry), and only that run counts
         for f in again:
             if f in second and not failed_beside(second[f]):
-                collided.append(f)
+                if f not in stopped:
+                    collided.append(f)
                 results[f] = second[f]
                 continue
             alone = test_file(f, attempts=2)
-            if alone[3] is None:
+            if "TIMED OUT" in (alone[4] or "") and f not in stopped:
+                stopped.append(f)
+            if alone[4] is None and f not in stopped:
                 collided.append(f)
             results[f] = alone
     else:
         for f in files:
             results[f] = test_file(f, attempts=2)
+            if "TIMED OUT" in (results[f][4] or "") and f not in stopped:
+                stopped.append(f)
 finally:
     shutil.rmtree(TEMP_ROOT, ignore_errors=True)
 wall = time.time() - started_at
@@ -359,7 +373,7 @@ keep = load_timings()
 for f, s in took_by_file.items():
     r = results.get(f)
     if r is not None:
-        keep[f] = _proc.remember(keep.get(f), s, "TIMED OUT" in (r[3] or ""), limit_for(f), kinds.get(f))
+        keep[f] = _proc.remember(keep.get(f), s, "TIMED OUT" in (r[4] or ""), limit_for(f), kinds.get(f))
 try:
     os.makedirs(os.path.dirname(TIMINGS), exist_ok=True)
     with open(TIMINGS, "w", encoding="utf-8") as fh:
@@ -368,24 +382,31 @@ except OSError:
     pass
 
 for f in files:  # (in name order, whatever order they finished in)
-    n, fails, errs, report = results[f]
+    n, fails, errs, sk, report = results[f]
     run += n
     failed += fails
     errors += errs
+    skipped_total += sk
+    if sk > 0:
+        skipped_files.append(f"{f} ({sk} skipped)")
     if report is not None:
         broken.append(f)
         print(report)
 
 count = {k: sum(1 for f in files if kinds[f] == k) for k in ("plain", "blender", "gpu")}
 print(
-    f"python tests: {run} run, {failed} failed, {errors} errors ({len(files)} files, each in its own interpreter,"
+    f"python tests: {run} run, {failed} failed, {errors} errors, {skipped_total} skipped ({len(files)} files, each in its own interpreter,"
     f" {JOBS} at a time: {count['plain']} plain, {count['blender']} Blender (<= {SLOTS['blender']}),"
     f" {count['gpu']} GPU (<= {SLOTS['gpu']}); {wall:.0f} s)"
 )
+if skipped_total > 0:
+    print("skipped: " + str(skipped_total) + " (" + ", ".join(skipped_files) + ")")
 if slow:
     print("slow files (> %d s): " % SLOW + ", ".join(sorted(slow)))
 if retried:
     print("retried once after a crash or a timeout with no test summary: " + ", ".join(sorted(retried)))
+if stopped:
+    print("stopped (timed out): " + ", ".join(sorted(stopped)))
 if collided:
     print("failed beside the others, passed when run again (a collision, not a failure): " + ", ".join(collided))
 if broken:

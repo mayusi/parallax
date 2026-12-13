@@ -17,6 +17,12 @@ variant 0; a genome's "variant" picks one (round 0 deals them out in turn; a bre
 import copy
 import json
 import os
+import sys
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+if HERE not in sys.path:
+    sys.path.insert(0, HERE)
+import motion_core as MC  # noqa: E402
 
 ANIM = os.path.join("assets", "animations")
 CROUCH_MAX = 0.55                    # R-anim-6: a crouch never slides a leg ~0.3-0.45 studs into the torso past this
@@ -58,12 +64,7 @@ def base_move(d, name):
 
 def retime(t, old, new):
     """a time through the keys' old -> new times (piecewise linear; past the end it shifts with the last key)"""
-    if t <= old[0]:
-        return t
-    for a0, a1, b0, b1 in zip(old, old[1:], new, new[1:]):
-        if t <= a1:
-            return b0 + (t - a0) * (b1 - b0) / max(a1 - a0, 1e-9)
-    return t - old[-1] + new[-1]
+    return MC.retime_piecewise(t, old, new)
 
 
 def apply_sliders(m, s):
@@ -108,12 +109,21 @@ def apply_sliders(m, s):
     return m
 
 
-def build(d, s, name):
+def build(d, s, name, *, verdict_edits=None):
     """(clip, build) - the candidate's clip from the move + its sliders; the build carries the vocabulary gate"""
     import strike as S
-    m = apply_sliders(with_variant(base_move(d, name), s.get("variant", 0)), s)
+    s_in = dict(s or {})
+    edits = verdict_edits if verdict_edits is not None else s_in.get("verdict_edits")
+    m = apply_sliders(with_variant(base_move(d, name), s_in.get("variant", 0)), s_in)
+    applied_edits = []
+    if edits:
+        import verdict_feedback as VF  # noqa: PLC0415
+
+        m, applied_edits = VF.apply_edits_for_route("proc_strike", m, edits)
     m["name"] = name
     c, _ = S.generate(m)
+    if applied_edits:
+        c["source"] = {**(c.get("source") or {}), "verdict_edits_applied": applied_edits}
     if not c.get("beats"):                                   # (its own beats in the clip: the sheet poses them, j6x7)
         import clip_beats as CB
         hit = next((float(e["t"]) for e in c.get("events") or [] if e.get("name") == "Hit"), None)

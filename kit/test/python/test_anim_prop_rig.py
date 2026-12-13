@@ -609,7 +609,8 @@ def test_the_builds_own_check_names_every_prop_whose_model_changed(tmp_path, cap
     man.write_text("{not json", encoding="utf-8")
     assert "cannot be checked against the model" in PR.stale_all(str(keep), str(models))[0]
     code = open(os.path.join(ROOT, "kit", "cmd", "anim.luau"), encoding="utf-8").read()
-    assert "AnimCmd.propsStale()" in code and '"stale-all"' in code, "the animation build no longer runs the props' check"
+    pipe_code = open(os.path.join(ROOT, "kit", "core", "anim", "pipeline.luau"), encoding="utf-8").read()
+    assert "AnimCmd.propsStale()" in code and '"stale-all"' in pipe_code, "the animation build no longer runs the props' check"
 
 
 def test_what_the_lifted_bans_allow_a_range_off_rest_and_a_hinge_past_a_half_turn():

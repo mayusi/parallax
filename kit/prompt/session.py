@@ -195,6 +195,18 @@ def stamp(packet, packet_path, prompt_sha, lane=None, model=None, session_id=Non
     }
     if same:  # (a re-compile inside the session started at its first compile)
         s["started_at"] = old.get("started_at") or s["started_at"]
+    # this harness session's FIRST start and every file its earlier records touched, kept across a refresh after its
+    # ttl or a lane switch (which start started_at and touched_pipeline_files again): kit anim sets aside only
+    # uncommitted sources older than that first start and touched by none of its records (B2 of
+    # board/plans/2026-11-28-anim-pipeline-deep-dive.md - the review of card 4j54: a refresh had reset both)
+    sid = s.get("session_id")
+    mine = bool(old) and bool(sid) and old.get("session_id") == sid
+    s["first_started_at"] = (old.get("first_started_at") or old.get("started_at") or s["started_at"]) if mine \
+        else s["started_at"]
+    before = {x for x in (old.get("touched_before") or []) if isinstance(x, str)} if mine else set()
+    if mine and not same:
+        before |= {x for x in (old.get("touched_pipeline_files") or []) if isinstance(x, str)}
+    s["touched_before"] = sorted(before)
     write(s, base)
     return s
 

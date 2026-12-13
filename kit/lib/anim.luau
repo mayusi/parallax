@@ -1420,17 +1420,19 @@ function Anim.modelFromClip(clip: Clip, rigName: string): (any?, any, { Issue })
 		for part, names in sources do
 			local m, p = REST_ROT, { 0, 0, 0 }
 			local euler: { number }? = nil
+			local partEase, partDir = "Cubic", "InOut"
 			for k, name in names do
 				local rot, pos, eu, e, d = valueAt(name, t)
 				if k == 1 then
-					m, p, euler, ease, dir = rot, pos, eu, e, d
+					m, p, euler, partEase, partDir = rot, pos, eu, e, d
 				else
 					m = Rig.mul3(m, rot)
 					p = { p[1] + pos[1], p[2] + pos[2], p[3] + pos[3] }
 					euler = nil
 				end
 			end
-			pose[part] = { rot = euler or Rig.eulerOf(m), pos = p }
+			ease, dir = partEase, partDir
+			pose[part] = { rot = euler or Rig.eulerOf(m), pos = p, ease = partEase, dir = partDir }
 			local jt, jp = Rig.toJointM(rig.joints[part].c0, m, p)
 			transforms[part] = { rot = jt, pos = jp }
 		end
@@ -1511,9 +1513,10 @@ function Anim.modelFromClip(clip: Clip, rigName: string): (any?, any, { Issue })
 		local props: { [string]: any } = { Weight = if moved[part] then 1 else 0 }
 		if moved[part] then
 			local tr = frame.transforms[part]
+			local pPose = frame.pose and frame.pose[part]
 			props.CFrame = { CFrame = { position = tr.pos, orientation = tr.rot } }
-			props.EasingStyle = Anim.poseStyle(frame.ease)
-			props.EasingDirection = Anim.poseDirection(frame.dir)
+			props.EasingStyle = Anim.poseStyle((pPose and pPose.ease) or frame.ease)
+			props.EasingDirection = Anim.poseDirection((pPose and pPose.dir) or frame.dir)
 		else
 			props.CFrame = { CFrame = { position = { 0, 0, 0 }, orientation = REST_ROT } }
 		end

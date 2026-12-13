@@ -208,3 +208,31 @@ def style_profile(style, base="walk"):
     name = f"style-{style.lower()}"
     GAITS[name] = g
     return name
+
+
+def build_gait(kind="walk", direction="forward", name=None):
+    """Build a complete procedural walk/run/jog/sprint/sneak loop clip via proc_r6.sim (Sprint 6 N3)."""
+    import proc_r6 as P  # noqa: PLC0415
+    ks, g = keys(kind, direction=direction)
+    dur = float(g["period"])
+    params = {
+        "follow": {"Torso": 0.15, "Head": 0.35, "Right Arm": 0.35, "Left Arm": 0.35, "Right Leg": 0.25, "Left Leg": 0.25},
+        "delay": {"Head": 0.02, "Right Arm": 0.02, "Left Arm": 0.02},
+        "lean_v": 0.0,
+        "lean_a": 0.0,
+    }
+    clip = P.sim(ks, dur, params, loop=True, plant=True, interp="hermite", name=name or f"Proc{kind.title()}")
+    clip["source"] = {"kind": "proc_gait", "gait": kind, "direction": direction}
+    return clip
+
+
+if __name__ == "__main__":
+    import json
+    if sys.argv[1:2] == ["build"] and len(sys.argv) >= 4:
+        kind, out = sys.argv[2], sys.argv[3]
+        nm = sys.argv[4] if len(sys.argv) >= 5 else None
+        clip = build_gait(kind=kind, name=nm)
+        os.makedirs(os.path.dirname(os.path.abspath(out)), exist_ok=True)
+        with open(out, "w", encoding="utf-8", newline="\n") as fh:
+            json.dump(clip, fh, indent=1)
+        print(json.dumps({"built": out, "name": clip["name"], "frames": len(clip["times"]), "duration": clip["times"][-1]}))

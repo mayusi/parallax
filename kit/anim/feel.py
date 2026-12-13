@@ -96,12 +96,15 @@ def warp(times, hits, fps, anticipation, snap, hitstop, recovery):
     T = times[-1]
     snaps = snap if isinstance(snap, dict) else {h: snap for h in hits}
     # the speed of the source clock per output second, per source time
+    # Priority across all hits: snap > anticipation > recovery (so Hit 1's recovery never clobbers Hit 2+'s snap)
     def speed(t):
+        for h in hits:
+            if h - 0.08 <= t < h:
+                return 1.0 / snaps.get(h, 0.55)      # fast INTO the strike (snap < 1 means FASTER)
         for h in hits:
             if h - 0.25 <= t < h - 0.08:
                 return 1.0 / anticipation            # slow before the strike
-            if h - 0.08 <= t < h:
-                return 1.0 / snaps.get(h, 0.55)      # fast INTO the strike (snap < 1 means FASTER)
+        for h in hits:
             if h <= t < h + 0.45:
                 return 1.0 / recovery                # the slow return
         return 1.0
@@ -262,7 +265,7 @@ def seat_off_hand(clip, rig):
 
 
 def apply(src, spec, rig):
-    fps = int(src.get("fps") or 30)
+    fps = round(float(src.get("fps") or 30))
     dt = 1.0 / fps
     times = list(src["times"])
     hits = [h for h in hit_times(src, rig, spec) if 0.0 < h < times[-1]]
@@ -290,12 +293,14 @@ def apply(src, spec, rig):
     # overshoot: right after each hit's hold, push the pose past the hit by `overshoot` of the last source step,
     # then settle back over `settle` frames
     hit_out = []
+    hit_pairs = []
     for h in hits:
         idx = [k for k, s_t in enumerate(src_samples) if abs(s_t - h) < 1e-9]
         if not idx:
             continue
         last = idx[-1]
         hit_out.append(out_times[idx[0]])
+        hit_pairs.append((h, out_times[idx[0]]))
         if last + 1 >= len(src_samples):
             continue
         for part, j in joints.items():
@@ -324,8 +329,60 @@ def apply(src, spec, rig):
     def remap(t):
         k = int(np.argmin([abs(s_t - t) for s_t in src_samples]))
         return out_times[k]
-    clip["events"] = [{"name": "Hit", "t": round(t, 6)} for t in hit_out] + [
-        dict(e, t=round(remap(float(e["t"])), 6)) for e in (src.get("events") or []) if str(e.get("name", "")).lower() not in C.HIT_NAMES]
+    if isinstance(src.get("beats"), dict):
+        remapped_beats = {}
+        for b_name, span in src["beats"].items():
+            if isinstance(span, (list, tuple)) and len(span) == 2:
+                try:
+                    ra = round(float(remap(float(span[0]))), 6)
+                    rb = round(float(remap(float(span[1]))), 6)
+                    remapped_beats[b_name] = [ra, max(ra, rb)]
+                except (TypeError, ValueError):
+                    remapped_beats[b_name] = span
+            else:
+                remapped_beats[b_name] = span
+        clip["beats"] = remapped_beats
+    src_evs = [e for e in (src.get("events") or []) if isinstance(e, dict)]
+    src_hits = [e for e in src_evs if str(e.get("name", "")).lower() in C.HIT_NAMES]
+    has_sw = isinstance(src.get("sword"), dict)
+    used_hit_idx = set()
+    remapped_hits = []
+    for h_src, t_out in hit_pairs:
+        best_i = None
+        best_d = float("inf")
+        for idx_h, ev_h in enumerate(src_hits):
+            if idx_h in used_hit_idx:
+                continue
+            try:
+                d_h = abs(float(ev_h.get("t", 0.0)) - float(h_src))
+            except (TypeError, ValueError):
+                continue
+            if d_h < best_d:
+                best_d = d_h
+                best_i = idx_h
+        if best_i is not None:
+            used_hit_idx.add(best_i)
+            ev_copy = dict(src_hits[best_i])
+            ev_copy["name"] = ev_copy.get("name") or "Hit"
+            ev_copy["t"] = round(float(t_out), 6)
+            if not ev_copy.get("by") and has_sw:
+                ev_copy["by"] = "Blade"
+            remapped_hits.append(ev_copy)
+        else:
+            ev_new = {"name": "Hit", "t": round(float(t_out), 6)}
+            if has_sw:
+                ev_new["by"] = "Blade"
+            remapped_hits.append(ev_new)
+    other_evs = [
+        dict(e, t=round(remap(float(e["t"])), 6))
+        for e in src_evs
+        if str(e.get("name", "")).lower() not in C.HIT_NAMES and isinstance(e.get("t"), (int, float))
+    ]
+    _ev_rank = {"Swing": 10, "ActiveStart": 20, "Smear": 25, "Hit": 30, "Impact": 30, "HitstopStart": 32, "HitstopEnd": 35, "ActiveEnd": 40}
+    clip["events"] = sorted(
+        remapped_hits + other_evs,
+        key=lambda e: (float(e.get("t", 0.0)), _ev_rank.get(str(e.get("name", "")), 50), str(e.get("name", ""))),
+    )
     # the WEAPON's own track (a pose clip's animated grip: one frame per source frame, like a joint) is retimed with the
     # arms - copied through unchanged it drifted out of the hand (Sample Game, 2026-10-26)
     if isinstance(src.get("grip"), list) and len(src["grip"]) == len(times):

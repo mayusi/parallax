@@ -170,15 +170,40 @@ function Accept.measure(kind: string, name: string, root: string, worldCheck: ((
 		local src = first({
 			root .. "assets/animations/" .. name .. ".json",
 			root .. "assets/animations/" .. name .. ".pose.json",
+			root .. "assets/animations/" .. name .. ".move.json",
+			root .. "assets/animations/" .. name .. ".gait.json",
+			root .. "assets/animations/" .. name .. ".dossier.json",
+			root .. "assets/animations/" .. name .. ".feel.json",
+			root .. "assets/animations/" .. name .. ".rearm.json",
+			root .. "assets/animations/" .. name .. ".warp.json",
+			root .. "assets/animations/" .. name .. ".blend",
 		})
 		if not src then
 			return { numbers = nums, hashes = hashes, missing = root .. "assets/animations/" .. name .. ".json" }
 		end
 		hash("source", { src })
-		hash("evidence", { root .. "build/animations/" .. name .. ".png" })
-		local m = readJson(root .. "build/animations/" .. name .. ".metrics.json")
+		local cp = first({
+			root .. "build/animations/" .. name .. "_R6.clip.json",
+			root .. "build/animations/" .. name .. ".clip.json",
+		})
+		if cp then
+			hash("clip", { cp })
+		end
+		local ev = first({
+			root .. "build/animations/" .. name .. "_R6.png",
+			root .. "build/animations/" .. name .. ".png",
+		})
+		hash("evidence", { ev or (root .. "build/animations/" .. name .. ".png") })
+		local mp = first({
+			root .. "build/animations/" .. name .. "_R6.metrics.json",
+			root .. "build/animations/" .. name .. ".metrics.json",
+		})
+		local m = if mp then readJson(mp) else nil
 		if type(m) == "table" and type(m.problems) == "table" then
 			nums.problems = #m.problems
+		end
+		if type(m) == "table" and type(m.proc_gates_failed) == "number" then
+			nums.proc_gates_failed = m.proc_gates_failed
 		end
 	elseif kind == "system" then
 		local game = root ~= "" and fs.isDir(root)
@@ -219,10 +244,52 @@ function Accept.compare(floor: any, now: Measure): ({ string }, { string })
 	end
 	for key, was in (if type(floor.hashes) == "table" then floor.hashes else {}) do
 		if now.hashes[key] ~= nil and now.hashes[key] ~= was then
-			table.insert(notes, `{key} changed since the owner's {floor.verdict and floor.verdict.score or "?"}/10`)
+			local extra = if floor.kind == "anim"
+				then ` — re-check before/after: lune run kit anim diff {tostring(floor.name or "")}`
+				else ""
+			table.insert(
+				notes,
+				`{key} changed since the owner's {floor.verdict and floor.verdict.score or "?"}/10{extra}`
+			)
 		end
 	end
 	return fails, notes
+end
+
+-- Lock every un-floored owner keeper (>= 7) whose built files exist on disk (N12)
+function Accept.acceptLoved(kind: string, root: string?, words: string?): { locked: { string }, skipped: { string } }
+	local out = { locked = {}, skipped = {} }
+	local dept = Vault.dept(kind)
+	if not dept then
+		return out
+	end
+	local r = root or ""
+	local seen: { [string]: boolean } = {}
+	for _, n in Vault.verdicts(dept) do
+		local f = n.front
+		local name = tostring(f.name or "")
+		local s = tonumber(f.score)
+		if
+			name ~= ""
+			and not seen[string.lower(name)]
+			and f.source == "owner"
+			and f.inferred ~= true
+			and s
+			and s >= 7
+		then
+			seen[string.lower(name)] = true
+			if fs.isFile(Accept.floorPath(r, kind, name)) then
+				continue
+			end
+			local ok, summary = Accept.accept(kind, name, r, words or "loved keeper (>= 7)", false)
+			if ok then
+				table.insert(out.locked, name)
+			else
+				table.insert(out.skipped, `{name}: {summary}`)
+			end
+		end
+	end
+	return out
 end
 
 function Accept.floorPath(root: string, kind: string, name: string): string

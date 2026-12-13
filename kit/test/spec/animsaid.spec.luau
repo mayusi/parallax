@@ -50,7 +50,7 @@ return function()
 			)
 		end)
 		test.case("a move, a gait, an import: the build merges the same words from the source file", function()
-			local build = fs.readFile("kit/cmd/anim.luau")
+			local build = fs.readFile("kit/cmd/anim.luau") .. "\n" .. fs.readFile("kit/core/anim/pipeline.luau")
 			check.truthy(
 				string.find(build, '"target",\n\t\t\t"contact",\n\t\t\t"hands",\n\t\t\t"slides",\n', 1, true) ~= nil
 			)

@@ -1,0 +1,120 @@
+{
+ "name": "sword_slash_3_yoko",
+ "kind": "blade",
+ "two_hand": true,
+ "hand": "Right Arm",
+ "free": "Left Arm",
+ "lead_leg": "Left Leg",
+ "rear_leg": "Right Leg",
+ "target": [0.0, 0.3, -3.0],
+ "grip_spacing": 0.50,
+ "arm_slide": 1.60,
+ "arm_twist_rate": 16.0,
+ "leg_slide": 0.90,
+ "end": 0.96,
+ "feet": {
+  "Left Leg": [
+   {"t": 0.0, "at": [-0.55, -0.30]},
+   {"t": 0.14, "at": [-0.55, -0.30]},
+   {"t": 0.38, "at": [-0.74, -1.04], "lift": 0.32},
+   {"t": 0.62, "at": [-0.74, -1.04]},
+   {"t": 0.92, "at": [-0.55, -0.30], "lift": 0.24}
+  ],
+  "Right Leg": [
+   {"t": 0.0, "at": [0.58, 0.36]},
+   {"t": 0.92, "at": [0.58, 0.36]}
+  ]
+ },
+ "beats": [
+  {
+   "name": "guard",
+   "t": 0.0,
+   "phase": "rest",
+   "stiff": 1.0,
+   "torso": {"pitch": 10.0, "roll": -2.0, "yaw": 16.0, "x": 0.0, "crouch": 0.26, "z": 0.0},
+   "sword": {"reach": [0.35, -0.05, -0.92], "blade": [-0.15, 0.72, -0.68]},
+   "head": {"look": 1.0, "tilt": 0.0}
+  },
+  {
+   "name": "thought",
+   "t": 0.08,
+   "seg": "settle",
+   "phase": "rest",
+   "stiff": 0.9,
+   "torso": {"pitch": 11.0, "roll": 1.0, "yaw": 4.0, "crouch": 0.26, "z": 0.02},
+   "sword": {"reach": [0.48, 0.02, -0.86], "blade": [0.12, 0.45, -0.88]},
+   "head": {"look": 1.0, "tilt": -1.0}
+  },
+  {
+   "name": "windup",
+   "t": 0.25,
+   "seg": "antic",
+   "phase": "windup",
+   "stiff": 1.05,
+   "torso": {"pitch": 10.0, "roll": 10.0, "yaw": -30.0, "x": -0.10, "crouch": 0.32, "z": 0.14},
+   "sword": {"reach": [0.94, 0.24, 0.45], "blade": [0.88, 0.10, 0.46]},
+   "head": {"look": 1.0, "tilt": -5.0}
+  },
+  {
+   "name": "launch",
+   "t": 0.32,
+   "seg": "stroke",
+   "phase": ["windup", "strike", 0.35],
+   "stiff": 1.35,
+   "torso": {"pitch": 18.0, "roll": 0.0, "yaw": 0.0, "x": 0.0, "crouch": 0.36, "z": -0.24},
+   "sword": {"reach": [0.42, 0.06, -0.90], "blade": [0.18, 0.04, -0.98]},
+   "head": {"look": 1.0, "tilt": 1.0}
+  },
+  {
+   "name": "contact",
+   "t": 0.39,
+   "seg": "stroke",
+   "phase": "strike",
+   "stiff": 1.65,
+   "torso": {"pitch": 22.0, "roll": -12.0, "yaw": 34.0, "x": 0.12, "crouch": 0.40, "z": -0.54},
+   "sword": {"reach": [-0.66, -0.06, -0.74], "blade": [-0.90, -0.06, -0.43]},
+   "head": {"look": 1.0, "tilt": 5.0}
+  },
+  {
+   "name": "through",
+   "t": 0.46,
+   "seg": "through",
+   "phase": "strike",
+   "stiff": 1.35,
+   "torso": {"pitch": 24.0, "roll": -14.0, "yaw": 40.0, "x": 0.14, "crouch": 0.42, "z": -0.58},
+   "sword": {"reach": [-0.94, -0.20, 0.40], "blade": [-0.94, -0.08, -0.33]},
+   "head": {"look": 1.0, "tilt": 5.0}
+  },
+  {
+   "name": "hold",
+   "t": 0.59,
+   "seg": "hold",
+   "phase": "after",
+   "drift": true,
+   "stiff": 0.9,
+   "torso": {"pitch": 20.0, "roll": -10.0, "yaw": 36.0, "x": 0.11, "crouch": 0.38, "z": -0.50},
+   "sword": {"reach": [-0.88, -0.14, 0.12], "blade": [-0.88, -0.06, -0.47]},
+   "head": {"look": 1.0, "tilt": 4.0}
+  },
+  {
+   "name": "recover",
+   "t": 0.77,
+   "seg": "settle",
+   "phase": ["after", "rest", 0.5],
+   "stiff": 0.9,
+   "torso": {"pitch": 14.0, "roll": -4.0, "yaw": 22.0, "x": 0.04, "crouch": 0.28, "z": -0.18},
+   "sword": {"reach": [-0.15, -0.08, -0.98], "blade": [-0.36, 0.38, -0.85]},
+   "head": {"look": 1.0, "tilt": 1.0}
+  },
+  {
+   "name": "settle",
+   "t": 0.92,
+   "seg": "settle",
+   "phase": "rest",
+   "stiff": 1.0,
+   "torso": {"pitch": 10.0, "roll": -2.0, "yaw": 16.0, "x": 0.0, "crouch": 0.26, "z": 0.0},
+   "sword": {"reach": [0.35, -0.05, -0.92], "blade": [-0.15, 0.72, -0.68]},
+   "head": {"look": 1.0, "tilt": 0.0}
+  }
+ ]
+}

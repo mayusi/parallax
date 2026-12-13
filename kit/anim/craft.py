@@ -203,8 +203,14 @@ def taste(c, group="attack", l2=5.0):
         x = np.concatenate([fx, shape_vector(c, rig)])
         contrib = sorted(zip(TASTE_FEATS, fx * w[:len(TASTE_FEATS)]), key=lambda kv: kv[1])
         return float(1 / (1 + np.exp(-(x @ w + b)))), contrib[:3], contrib[-3:]
-    rows = [r for r in json.load(open(os.path.join(LIB, "craft_features.json"), encoding="utf-8"))
-            if r["group"] == group and r["label"] in ("love", "bad", "laggy")]
+    cf_path = os.path.join(LIB, "craft_features.json")
+    if not os.path.isfile(cf_path):
+        raise FileNotFoundError(
+            f"craft features missing ({cf_path}); run lune run kit anim calibrate --rebuild"
+        )
+    with open(cf_path, encoding="utf-8") as fh:
+        rows = [r for r in json.load(fh)
+                if r["group"] == group and r["label"] in ("love", "bad", "laggy")]
     M, S, y = [], [], []
     for r in rows:
         sv = shape_vector(json.load(open(os.path.join(LIB, "clips", f"{r['id']}.clip.json"), encoding="utf-8")), rig)
@@ -242,8 +248,14 @@ def taste_range(c, group="attack", l2=5.0, n=25, seed=1):
     rig = C.load_rig("r6")
     if (group, l2) not in _ENSEMBLE:
         taste(c, group, l2)                                      # fills the normaliser in _TASTE_CACHE
-        rows = [r for r in json.load(open(os.path.join(LIB, "craft_features.json"), encoding="utf-8"))
-                if r["group"] == group and r["label"] in ("love", "bad", "laggy")]
+        cf_path = os.path.join(LIB, "craft_features.json")
+        if not os.path.isfile(cf_path):
+            raise FileNotFoundError(
+                f"craft features missing ({cf_path}); run lune run kit anim calibrate --rebuild"
+            )
+        with open(cf_path, encoding="utf-8") as fh:
+            rows = [r for r in json.load(fh)
+                    if r["group"] == group and r["label"] in ("love", "bad", "laggy")]
         M, S, y = [], [], []
         for r in rows:
             sv = shape_vector(json.load(open(os.path.join(LIB, "clips", f"{r['id']}.clip.json"), encoding="utf-8")), rig)

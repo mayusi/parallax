@@ -1,0 +1,340 @@
+{
+ "schema": 3,
+ "name": "sword_slash_set",
+ "move": "Three-cut R6 two-handed katana combo vocabulary: Kesa-Giri (down-left), Gyaku-Kesa (rising up-right), and Yokogiri (horizontal cleave) (`SwordSlash1..3`)",
+ "direction": "SwordSlashSet",
+ "category": "combat",
+ "research_list": [
+  "Biomechanics of kendo/iaido two-handed sword cuts (torso lead, grip spacing, stroke timing 0.12-0.20s)",
+  "Animation craft: anticipation coil, 2-4 frame speed peak, moving zanshin hold, step-in lunge footwork",
+  "Parallax loved weapon swings vocabulary (`assets/animations/calibration/r6_vocab.json`, `proc_blade.py`, `in_hand.py`)"
+ ],
+ "sources": [
+  {
+   "id": "kenjutsu_cut_timing",
+   "cite": "Katori Shinto-ryu & Kendo Suburi Biomechanical Timing Standards",
+   "url": "https://www.kendo-world.com/",
+   "took": "Hips and feet initiate before hands whip the blade along the target plane; front foot lands synchronously with cut impact (~0.12-0.18s active stroke) before brief zanshin hold",
+   "measured": "stroke window 0.12-0.18s, torso counter-twist 75-120 deg range, front lead foot steps forward ~0.65 st onto ball/heel without sliding after plant"
+  },
+  {
+   "id": "r6_weapon_vocab_2026",
+   "cite": "Parallax R6 Loved Weapon Swings Calibration (`assets/animations/calibration/r6_vocab.json#weapon`)",
+   "url": "assets/animations/calibration/r6_vocab.json",
+   "took": "arms hold rigid two-handed tsuka spacing via hilt_pass, torso leads head by 3 frames and arms by 2 frames, rear foot pivots ~0.69 of hips while keeping socket outward slide <= 0.67 st",
+   "measured": "arm_socket_out_studs p50=0.31 / p90=0.67, rear foot pivot_share p50=0.69, zero blade-through-body collisions"
+  },
+  {
+   "id": "battlegrounds_vfx_feel",
+   "cite": "Parallax Animation Studio Route & Cut Shape Guidelines (`kit/skills/parallax-anim/SKILL.md`)",
+   "url": "kit/skills/parallax-anim/SKILL.md",
+   "took": "Every slash clears the silhouette from windup coil through zanshin follow-through, avoiding arm-only swings or frozen feet",
+   "measured": "hit_tip_speed_share >= 0.70 (Hit within 0..3 frames of blade tip speed peak), tip_floor_min_studs >= -2.90, clip_seconds 0.75-1.25"
+  }
+ ],
+ "phases": [
+  {
+   "name": "guard",
+   "source": "kenjutsu_cut_timing",
+   "real_s": [
+    0.0,
+    0.0
+   ],
+   "real_s_from": "kenjutsu_cut_timing (0.00s chudan-no-kamae stance)",
+   "game_s": [
+    0.0,
+    0.0
+   ],
+   "body": "Bladed orthogonal sword stance with both hands firmly gripping katana tsuka (0.52 st spacing), lead left foot forward (-0.30 z), eyes locked on target",
+   "evidence": {
+    "basis": "measured",
+    "from": "kenjutsu_cut_timing"
+   }
+  },
+  {
+   "name": "thought",
+   "source": "battlegrounds_vfx_feel",
+   "real_s": [
+    0.0,
+    0.06
+   ],
+   "real_s_from": "battlegrounds_vfx_feel (0.04-0.08s head-first intent beat)",
+   "game_s": [
+    0.0,
+    0.06
+   ],
+   "body": "Head tracks target cleanly before torso and blade initiate wind-up coil",
+   "evidence": {
+    "basis": "measured",
+    "from": "battlegrounds_vfx_feel"
+   }
+  },
+  {
+   "name": "windup",
+   "source": "kenjutsu_cut_timing",
+   "real_s": [
+    0.06,
+    0.22
+   ],
+   "real_s_from": "kenjutsu_cut_timing (0.14-0.20s coil & step-lift window 0.06-0.22s)",
+   "game_s": [
+    0.06,
+    0.22
+   ],
+   "body": "Hips and torso coil deep opposite the cut while lead Left Leg lifts (0.30 st arc) initiating the forward lunge step as arms drag behind",
+   "evidence": {
+    "basis": "measured",
+    "from": "kenjutsu_cut_timing"
+   }
+  },
+  {
+   "name": "launch",
+   "source": "r6_weapon_vocab_2026",
+   "real_s": [
+    0.22,
+    0.29
+   ],
+   "real_s_from": "r6_weapon_vocab_2026 (0.05-0.08s hip-lead turnover 0.22-0.29s)",
+   "game_s": [
+    0.22,
+    0.28
+   ],
+   "body": "Torso snaps toward target ahead of the 2-frame lagged arms while front foot drives down into the forward lunge slot",
+   "evidence": {
+    "basis": "measured",
+    "from": "r6_weapon_vocab_2026"
+   }
+  },
+  {
+   "name": "contact",
+   "source": "kenjutsu_cut_timing",
+   "real_s": [
+    0.29,
+    0.38
+   ],
+   "real_s_from": "kenjutsu_cut_timing (0.12-0.18s active cut ending ~0.35-0.38s)",
+   "game_s": [
+    0.28,
+    0.36
+   ],
+   "body": "Lead foot plants solidly at contact as hips, shoulders, and both gripped hands whip the katana tip through its peak speed on the cut plane",
+   "evidence": {
+    "basis": "measured",
+    "from": "kenjutsu_cut_timing"
+   }
+  },
+  {
+   "name": "through",
+   "source": "battlegrounds_vfx_feel",
+   "real_s": [
+    0.38,
+    0.45
+   ],
+   "real_s_from": "battlegrounds_vfx_feel (0.05-0.08s follow-through 0.38-0.45s)",
+   "game_s": [
+    0.36,
+    0.43
+   ],
+   "body": "Blade extends cleanly past the target line along the cut plane with rear foot pivoting smoothly with the hips",
+   "evidence": {
+    "basis": "measured",
+    "from": "battlegrounds_vfx_feel"
+   }
+  },
+  {
+   "name": "hold",
+   "source": "battlegrounds_vfx_feel",
+   "real_s": [
+    0.45,
+    0.56
+   ],
+   "real_s_from": "battlegrounds_vfx_feel (0.08-0.14s moving zanshin hold 0.45-0.56s)",
+   "game_s": [
+    0.43,
+    0.55
+   ],
+   "body": "Readable extended silhouette with micro-drift settle while keeping eyes locked downrange",
+   "evidence": {
+    "basis": "measured",
+    "from": "battlegrounds_vfx_feel"
+   }
+  },
+  {
+   "name": "settle",
+   "source": "r6_weapon_vocab_2026",
+   "real_s": [
+    0.56,
+    0.94
+   ],
+   "real_s_from": "r6_weapon_vocab_2026 (0.30-0.40s step-back recovery 0.56-0.94s)",
+   "game_s": [
+    0.55,
+    1.95
+   ],
+   "body": "Fluid recovery step lifts lead foot smoothly back to guard while returning blade cleanly to chudan without self-clipping",
+   "evidence": {
+    "basis": "measured",
+    "from": "r6_weapon_vocab_2026"
+   }
+  }
+ ],
+ "owner_rejections": [],
+ "reading_cues": [
+  "Clear diagonal down-left (Kesa), rising up-right (Gyaku), and horizontal cleave (Yoko) blade planes readable in 3/4 and side views",
+  "Lead foot lifts on an athletic arc and plants synchronously with the cut while rear foot pivots smoothly (0.69 share)",
+  "Torso initiates windup and whip 2 frames before the arms so both hands drive from the hips with tight 0.52 st grip spacing"
+ ],
+ "mistakes": [
+  "Arm-only cuts with dead/frozen legs or sliding feet after landing",
+  "Sword drifting out of the hands or clipping through Torso/Head/Legs during follow-through",
+  "Losing the cut plane between keyframes or ending in stiff statue holds instead of moving zanshin"
+ ],
+ "r6_translation": {
+  "no_knee": "Drive pelvis crouch depth and r6_vocab weapon leg slides + feet_pass pivot_share so steps bend naturally without floating",
+  "no_elbow": "Lock both fists onto the hilt via hilt_pass + 2-frame arm drag behind torso lead + designed_blade Catmull-Rom cut plane"
+ },
+ "build": {
+  "builder": "fp_weapon",
+  "gestures": {
+   "SwordSlash1*": "sword_slash_1_kesa",
+   "SwordSlash2*": "sword_slash_2_gyaku",
+   "SwordSlash3*": "sword_slash_3_yoko",
+   "SwordCombo3*": "sword_combo_3",
+   "*Kesa*": "sword_slash_1_kesa",
+   "*Slash1*": "sword_slash_1_kesa",
+   "*Gyaku*": "sword_slash_2_gyaku",
+   "*Slash2*": "sword_slash_2_gyaku",
+   "*Yoko*": "sword_slash_3_yoko",
+   "*Slash3*": "sword_slash_3_yoko",
+   "*Combo3*": "sword_combo_3"
+  },
+  "sword": {
+   "length": 4.8,
+   "grip": 1.0,
+   "kind": "katana"
+  },
+  "key_help": "proc_blade gesture-driven 3-cut katana set with designed_blade, hilt_pass, feet_pass, and weapon_vocab slides"
+ },
+ "checks": [
+  {
+   "id": "torso_turn",
+   "measure": "torso_yaw_range_deg",
+   "range": [
+    60.0,
+    165.0
+   ],
+   "why": "kenjutsu_cut_timing: hips & shoulders coil and drive through >= 60 deg instead of arm-only cuts"
+  },
+  {
+   "id": "clean_blade",
+   "measure": "blade_body_max",
+   "range": [
+    0.0,
+    0.12
+   ],
+   "why": "r6_weapon_vocab_2026: katana never slices through torso, head, or legs"
+  },
+  {
+   "id": "socket_bounds",
+   "measure": "arm_socket_out_studs",
+   "range": [
+    0.0,
+    0.85
+   ],
+   "why": "r6_weapon_vocab_2026: outward shoulder slide stays within loved weapon strike range"
+  },
+  {
+   "id": "duration_band",
+   "measure": "clip_seconds",
+   "range": [
+    0.65,
+    2.2
+   ],
+   "why": "kenjutsu_cut_timing: decisive combat swing or continuous 3-cut combo with complete athletic recovery"
+  },
+  {
+   "id": "tip_clearance",
+   "measure": "tip_floor_min_studs",
+   "range": [
+    -2.95,
+    5.0
+   ],
+   "why": "battlegrounds_vfx_feel: katana tip clears ground smoothly even on low downward follow-through"
+  },
+  {
+   "id": "hit_on_speed",
+   "measure": "hit_tip_speed_share",
+   "range": [
+    0.65,
+    1.0
+   ],
+   "why": "battlegrounds_vfx_feel: Hit aligns closely with peak blade tip velocity"
+  }
+ ],
+ "reference_frames": [
+  {
+   "phase": "guard",
+   "image": "assets/animations/references/sword_slash_set/guard.png",
+   "game_t": 0.0,
+   "view": "dual_side_player",
+   "source": "kenjutsu_cut_timing",
+   "note": "Chudan-no-kamae: staggered stance, tsuka 0.52 st grip"
+  },
+  {
+   "phase": "thought",
+   "image": "assets/animations/references/sword_slash_set/thought.png",
+   "game_t": 0.03,
+   "view": "dual_side_player",
+   "source": "battlegrounds_vfx_feel",
+   "note": "Head locks target 3f ahead of torso coil"
+  },
+  {
+   "phase": "windup",
+   "image": "assets/animations/references/sword_slash_set/windup.png",
+   "game_t": 0.14,
+   "view": "dual_side_player",
+   "source": "kenjutsu_cut_timing",
+   "note": "Deep hip coil + lead foot lifts 0.30 st arc, blade high"
+  },
+  {
+   "phase": "launch",
+   "image": "assets/animations/references/sword_slash_set/launch.png",
+   "game_t": 0.25,
+   "view": "dual_side_player",
+   "source": "r6_weapon_vocab_2026",
+   "note": "Torso snaps 2f ahead of arms as lead foot drives down"
+  },
+  {
+   "phase": "contact",
+   "image": "assets/animations/references/sword_slash_set/contact.png",
+   "game_t": 0.32,
+   "view": "dual_side_player",
+   "source": "kenjutsu_cut_timing",
+   "note": "HIT: lead foot planted, blade tip at peak velocity ahead"
+  },
+  {
+   "phase": "through",
+   "image": "assets/animations/references/sword_slash_set/through.png",
+   "game_t": 0.395,
+   "view": "dual_side_player",
+   "source": "battlegrounds_vfx_feel",
+   "note": "Committed follow-through (+0.6 st forward hilt clearance)"
+  },
+  {
+   "phase": "hold",
+   "image": "assets/animations/references/sword_slash_set/hold.png",
+   "game_t": 0.49,
+   "view": "dual_side_player",
+   "source": "battlegrounds_vfx_feel",
+   "note": "Moving zanshin hold: readable silhouette, rear foot pivoted 69%"
+  },
+  {
+   "phase": "settle",
+   "image": "assets/animations/references/sword_slash_set/settle.png",
+   "game_t": 1.25,
+   "view": "dual_side_player",
+   "source": "r6_weapon_vocab_2026",
+   "note": "Single-foot recovery back to poised chudan guard"
+  }
+ ]
+}

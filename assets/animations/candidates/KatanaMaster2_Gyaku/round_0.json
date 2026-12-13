@@ -1,0 +1,340 @@
+{
+ "schema": 1,
+ "name": "KatanaMaster2_Gyaku",
+ "dossier": "sword_slash_set",
+ "round": 0,
+ "seed": 2579,
+ "builder": "proc_blade",
+ "efforts": 2,
+ "reach": {
+  "time": [
+   2.5,
+   1.5
+  ],
+  "weight": [
+   2.5,
+   1.5
+  ],
+  "space": [
+   1.5,
+   2.5
+  ],
+  "flow": [
+   2.5,
+   2.5
+  ]
+ },
+ "lines": [
+  {
+   "kind": null,
+   "deg": 0
+  },
+  {
+   "kind": "roll",
+   "deg": 30
+  },
+  {
+   "kind": "yaw",
+   "deg": -25
+  },
+  {
+   "kind": "tilt",
+   "deg": -25
+  }
+ ],
+ "change": "round 0: the dossier's keys spread over the four effort sliders",
+ "parents": [],
+ "candidates": [
+  {
+   "id": "KatanaMaster2_Gyaku/r0/c2",
+   "sliders": {
+    "time": 0.02,
+    "weight": -0.63,
+    "space": 0.21,
+    "flow": 0.02,
+    "arms": "habit:2:up",
+    "variant": 2
+   },
+   "lineage": [
+    "dossier:sword_slash_set"
+   ],
+   "clip": "build/candidates/KatanaMaster2_Gyaku/round_0/c2.clip.json",
+   "hit_t": 0.366667,
+   "seconds": 0.95,
+   "warnings": [],
+   "gallery": {
+    "role": "spread",
+    "mean": 0.0,
+    "std": 1.0,
+    "spacing": 0.5089,
+    "proposed": false
+   }
+  },
+  {
+   "id": "KatanaMaster2_Gyaku/r0/c21",
+   "sliders": {
+    "time": 0.59,
+    "weight": 0.74,
+    "space": 0.71,
+    "flow": -0.63,
+    "arms": "prior:1:out",
+    "variant": 3
+   },
+   "lineage": [
+    "dossier:sword_slash_set"
+   ],
+   "clip": "build/candidates/KatanaMaster2_Gyaku/round_0/c21.clip.json",
+   "hit_t": 0.283333,
+   "seconds": 0.85,
+   "warnings": [
+    "vocab: whip_sword_arm 100.83 outside loved p10-p90 [106.888, 162.762]"
+   ],
+   "gallery": {
+    "role": "spread",
+    "mean": 0.0,
+    "std": 1.0,
+    "spacing": 0.3881,
+    "proposed": false
+   }
+  },
+  {
+   "id": "KatanaMaster2_Gyaku/r0/c19",
+   "sliders": {
+    "time": -0.76,
+    "weight": 0.14,
+    "space": -0.93,
+    "flow": 0.91,
+    "arms": "prior:0:down_back",
+    "variant": 1
+   },
+   "lineage": [
+    "dossier:sword_slash_set"
+   ],
+   "clip": "build/candidates/KatanaMaster2_Gyaku/round_0/c19.clip.json",
+   "hit_t": 0.466667,
+   "seconds": 1.22,
+   "warnings": [
+    "vocab: whip_sword_arm 41.87 outside loved p10-p90 [106.888, 162.762]",
+    "vocab: swing_sword_arm 37.00 outside loved p10-p90 [51.043, 140.638]"
+   ],
+   "gallery": {
+    "role": "spread",
+    "mean": 0.0,
+    "std": 1.0,
+    "spacing": 0.38,
+    "proposed": false
+   }
+  },
+  {
+   "id": "KatanaMaster2_Gyaku/r0/c6",
+   "sliders": {
+    "time": 0.14,
+    "weight": -0.76,
+    "space": 0.82,
+    "flow": -0.51,
+    "arms": "habit:1:out",
+    "variant": 2
+   },
+   "lineage": [
+    "dossier:sword_slash_set"
+   ],
+   "clip": "build/candidates/KatanaMaster2_Gyaku/round_0/c6.clip.json",
+   "hit_t": 0.35,
+   "seconds": 0.93,
+   "warnings": [
+    "vocab: swing_free_arm 35.67 outside loved p10-p90 [39.102, 124.183]"
+   ],
+   "gallery": {
+    "role": "spread",
+    "mean": 0.0,
+    "std": 1.0,
+    "spacing": 0.4902,
+    "proposed": false
+   }
+  },
+  {
+   "id": "KatanaMaster2_Gyaku/r0/c11",
+   "sliders": {
+    "time": 0.81,
+    "weight": -0.54,
+    "space": 0.4,
+    "flow": 0.57,
+    "arms": "prior:0:down_back",
+    "variant": 0
+   },
+   "lineage": [
+    "dossier:sword_slash_set"
+   ],
+   "clip": "build/candidates/KatanaMaster2_Gyaku/round_0/c11.clip.json",
+   "hit_t": 0.3,
+   "seconds": 0.8,
+   "warnings": [
+    "vocab: whip_sword_arm 81.18 outside loved p10-p90 [106.888, 162.762]"
+   ],
+   "gallery": {
+    "role": "spread",
+    "mean": 0.0,
+    "std": 1.0,
+    "spacing": 0.3674,
+    "proposed": false
+   }
+  },
+  {
+   "id": "KatanaMaster2_Gyaku/r0/c14",
+   "sliders": {
+    "time": -0.02,
+    "weight": -0.08,
+    "space": 0.08,
+    "flow": -0.69,
+    "arms": "habit:1:out",
+    "variant": 3
+   },
+   "lineage": [
+    "dossier:sword_slash_set"
+   ],
+   "clip": "build/candidates/KatanaMaster2_Gyaku/round_0/c14.clip.json",
+   "hit_t": 0.366667,
+   "seconds": 0.97,
+   "warnings": [
+    "vocab: whip_sword_arm 51.39 outside loved p10-p90 [106.888, 162.762]",
+    "vocab: swing_sword_arm 32.39 outside loved p10-p90 [51.043, 140.638]",
+    "vocab: swing_free_arm 38.34 outside loved p10-p90 [39.102, 124.183]"
+   ],
+   "gallery": {
+    "role": "spread",
+    "mean": 0.0,
+    "std": 1.0,
+    "spacing": 0.3674,
+    "proposed": false
+   }
+  }
+ ],
+ "rejected": [
+  {
+   "id": "KatanaMaster2_Gyaku/r0/c0",
+   "sliders": {
+    "time": 0.1,
+    "weight": 0.63,
+    "space": 0.15,
+    "flow": -0.02,
+    "arms": "habit:0:out",
+    "variant": 0
+   },
+   "why": [
+    "dossier: torso_turn 57.095 outside [60.0, 165.0]"
+   ]
+  },
+  {
+   "id": "KatanaMaster2_Gyaku/r0/c1",
+   "sliders": {
+    "time": -0.59,
+    "weight": -0.98,
+    "space": 0.03,
+    "flow": 0.8,
+    "arms": "habit:1:down_back",
+    "variant": 1
+   },
+   "why": [
+    "engine: pops: Left Arm 32 deg at 0.45 s \u2014 a one-frame snap; spread it over frames or eas"
+   ]
+  },
+  {
+   "id": "KatanaMaster2_Gyaku/r0/c7",
+   "sliders": {
+    "time": 0.92,
+    "weight": 0.25,
+    "space": 0.52,
+    "flow": 0.71,
+    "arms": "habit:2:across",
+    "variant": 3
+   },
+   "why": [
+    "dossier: torso_turn 54.473 outside [60.0, 165.0]"
+   ]
+  },
+  {
+   "id": "KatanaMaster2_Gyaku/r0/c8",
+   "sliders": {
+    "time": -0.99,
+    "weight": 0.98,
+    "space": 0.35,
+    "flow": -0.09,
+    "arms": "habit:0:out",
+    "variant": 1
+   },
+   "why": [
+    "dossier: torso_turn 52.194 outside [60.0, 165.0]"
+   ]
+  },
+  {
+   "id": "KatanaMaster2_Gyaku/r0/c12",
+   "sliders": {
+    "time": -0.93,
+    "weight": 0.92,
+    "space": 0.26,
+    "flow": 0.41,
+    "arms": "habit:0:down_back",
+    "variant": 1
+   },
+   "why": [
+    "dossier: torso_turn 53.493 outside [60.0, 165.0]"
+   ]
+  },
+  {
+   "id": "KatanaMaster2_Gyaku/r0/c13",
+   "sliders": {
+    "time": -0.18,
+    "weight": -0.85,
+    "space": -0.79,
+    "flow": -0.46,
+    "arms": "prior:1:out",
+    "variant": 2
+   },
+   "why": [
+    "owner fault: arm-only (hand_sweep_studs 2.635 < 3.0)"
+   ]
+  },
+  {
+   "id": "KatanaMaster2_Gyaku/r0/c16",
+   "sliders": {
+    "time": 0.35,
+    "weight": -0.9,
+    "space": -0.6,
+    "flow": -0.82,
+    "arms": "habit:0:out",
+    "variant": 2
+   },
+   "why": [
+    "owner fault: arm-only (hand_sweep_studs 2.646 < 3.0)"
+   ]
+  }
+ ],
+ "gallery": {
+  "model": "nothing learned yet (0 candidate(s) shown, no pick or rejection of the owner's on them)",
+  "pool": 15,
+  "measure": "motion",
+  "sheet": [
+   0.3674,
+   0.5908
+  ],
+  "first_built": [
+   0.1353,
+   0.5743
+  ],
+  "roles": {
+   "spread": 6
+  },
+  "diversity_min": 0.6851,
+  "diversity_clones": 0,
+  "evidence": {
+   "rounds": 0,
+   "shown": 0,
+   "picks": 0,
+   "pairs": 0,
+   "rejected": 0,
+   "all_bad_rounds": 0,
+   "other_generator": 0
+  },
+  "unshown": 9
+ }
+}

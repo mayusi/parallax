@@ -218,4 +218,10 @@ function Routes.words(dept: string): { [string]: { string } }
 	return out
 end
 
+-- the department's full command/tool registry (anim.registry in kit/knowledge/routes.json), or {}
+function Routes.registry(dept: string): { [string]: any }
+	local d = Routes.load()[dept]
+	return if type(d) == "table" and type(d.registry) == "table" then d.registry else {}
+end
+
 return Routes

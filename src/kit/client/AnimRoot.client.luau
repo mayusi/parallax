@@ -32,6 +32,12 @@ local Ragdoll = if ragdoll and ragdoll:IsA("ModuleScript") then require(ragdoll)
 local kitFolder = ReplicatedStorage:WaitForChild("kit")
 local secondary = kitFolder:FindFirstChild("AnimSecondary")
 local Secondary = if secondary and secondary:IsA("ModuleScript") then require(secondary) :: any else nil
+local gripMod = kitFolder:FindFirstChild("AnimGrip")
+local AnimGrip = if gripMod and gripMod:IsA("ModuleScript") then require(gripMod) :: any else nil
+local aimMod = kitFolder:FindFirstChild("AnimAim")
+local AnimAim = if aimMod and aimMod:IsA("ModuleScript") then require(aimMod) :: any else nil
+local propMod = kitFolder:FindFirstChild("AnimProp")
+local AnimProp = if propMod and propMod:IsA("ModuleScript") then require(propMod) :: any else nil
 
 -- THE LAYERS' LIFECYCLE (2026-11-15, the owner's limitations list A-R01; the rule: kit.AnimLife, spec'd): every layer
 -- this client runs for a character is one of a kind, stopped when the character is gone (a respawn, a leave, a
@@ -141,6 +147,25 @@ local function effects(character: Model)
 			return Ragdoll.watch(character)
 		end)
 	end
+	if AnimGrip and AnimGrip.watchCharacter and Players:GetPlayerFromCharacter(character) == nil then
+		-- Local client-only NPCs (player characters are wired authoritatively by server AnimGrip.server.luau)
+		life:start(character, "grip", function()
+			return AnimGrip.watchCharacter(character)
+		end)
+	end
+	if AnimAim and kitFolder:GetAttribute("KitAim") == true then
+		life:start(character, "aim", function()
+			local muzzle = character:FindFirstChild("Muzzle", true)
+			local targetAttr = character:GetAttribute("KitAimTarget")
+			if muzzle and (muzzle:IsA("BasePart") or muzzle:IsA("Attachment")) then
+				return AnimAim.barrel(character, function()
+					local v = character:GetAttribute("KitAimTarget") or targetAttr
+					return if typeof(v) == "Vector3" then v else nil
+				end, { muzzle = muzzle :: any })
+			end
+			return nil
+		end, { suspends = true })
+	end
 	-- FOOT PLACEMENT, on every client for every character it shows: stood down while a ragdoll has the body
 	if kitFolder:GetAttribute("KitFeet") == true then
 		life:start(character, "feet", function()
@@ -216,6 +241,20 @@ CollectionService:GetInstanceAddedSignal("KitCharacter"):Connect(function(npc)
 		effects(npc)
 	end
 end)
+
+-- INTERACTIVE PROPS (Sprint 7 N7): attach AnimationController + Animator when KitProps is enabled
+if AnimProp and kitFolder:GetAttribute("KitProps") == true then
+	for _, prop in CollectionService:GetTagged("KitProp") do
+		if prop:IsA("Model") then
+			AnimProp.attach(prop)
+		end
+	end
+	CollectionService:GetInstanceAddedSignal("KitProp"):Connect(function(prop)
+		if prop:IsA("Model") then
+			AnimProp.attach(prop)
+		end
+	end)
+end
 
 -- GAME CUTSCENES (2026-10-24): every cutscene the server broadcasts (Cutscene.broadcast) plays here as a viewer - the
 -- camera and the cinema bars, joined where it is - with nothing for the game to wire

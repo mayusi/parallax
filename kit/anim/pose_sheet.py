@@ -32,6 +32,7 @@ import time
 import numpy as np
 
 HERE = os.path.dirname(os.path.abspath(__file__))
+ROOT = os.path.abspath(os.path.join(HERE, "..", ".."))
 if HERE not in sys.path:
     sys.path.insert(0, HERE)
 import clip as C            # noqa: E402
@@ -43,11 +44,17 @@ STRIP_SIZE = 512            # a strip frame's width (they were about 420 px, two
 STRIP_RATE = 12             # strip frames a second
 # the views, as directions FROM the character TO the camera in the rig file's axes (Blender: x = its right, y = the
 # way it faces, z = up). "player" and "side" are look_r6's "game" and "side" (it reads them from here)
-VIEW_DIRS = {"player": (0.18, -0.85, 0.5), "side": (1.0, 0.0, 0.12), "top": (0.0, 0.0, 1.0), "front": (0.0, 1.0, 0.15)}
+VIEW_DIRS = {"player": (0.18, -0.85, 0.5), "side": (1.0, 0.0, 0.12), "top": (0.0, 0.0, 1.0), "front": (0.0, 1.0, 0.15),
+             "front3q": (0.72, 0.78, 0.38)}
 VIEW_TITLE = {"player": "PLAYER'S CAMERA (behind and above)", "side": "SIDE (it faces right)",
-              "top": "ABOVE (it faces up the picture)", "front": "FRONT (its right arm on your left)"}
+              "top": "ABOVE (it faces up the picture)", "front": "FRONT (its right arm on your left)",
+              "front3q": "FRONT THREE-QUARTER (from its right front, above)"}
 VIEW_ORTHO = ("top",)       # a plan view has no perspective: the centre of mass stands exactly over its floor point
 KEY_VIEWS = ("player", "side", "top")
+# a BLOCKING is what the owner answers from a picture: it leads with the front three-quarter (the pick sheets' own
+# three-quarter, look_r6 "three-quarter"). 2026-11-26: the blocking gif from the player's camera - the body seen from
+# behind, the blade thin and pale - read "horrible" and the poses "stiff"; he hates views from behind
+BLOCKING_LEAD_VIEW = "front3q"
 KEY_ASPECT = (1.0, 1.6)     # a key pose's pane is KEY_SIZE high and, per view, as wide as its WIDEST pose needs: a
 #                             blade held out sideways in a square pane left the body 250 px tall (looked at 2026-11-12)
 STRIP_VIEWS = ("player", "side")
@@ -320,7 +327,7 @@ def extremes(clip, frames=None, below=0.35, apart=0.1):
     the poses a move without authored keys is judged at. The mean speed of the hands, the soles and the blade's tip,
     smoothed over 5 frames; its local minima under `below` of its peak, `apart` seconds from each other -> [seconds]"""
     if frames is None:
-        frames = C.world_frames(clip, C.load_rig("r6"))
+        frames = C.world_frames(clip, C.load_rig("r6", root=ROOT))
     pth = paths(clip, frames)
     n = len(frames)
     if n < 7:
@@ -410,13 +417,14 @@ def plan(name, clip, move=None, dossier_name=None, dossier=None, strips=True, cl
                # an open note whose pose is no longer in the blocking has no row: it is said at the top of the sheet
                "orphans": [n for n in blocking.get("notes") or [] if n.get("pose") is None and n.get("state") == "open"]}
     front = any((k["reference"] or {}).get("view") == "front" for k in keys)
+    lead = [BLOCKING_LEAD_VIEW] if blocking else []          # (a blocking's sheet and its gif lead with the front 3/4)
     return {"schema": 1, "name": name, "clip": clip_path, "rig": clip.get("rig"), "inputs": list(inputs or []),
             "blocking": blk,
             "phase_by": phase_by, "phase_note": phase_note,
             "fps": float(clip.get("fps") or round(1.0 / (clip["times"][1] - clip["times"][0]))),
             "duration": float(clip["times"][-1]), "dossier": dossier_name if dossier else None, "hits": hits,
-            "keys": keys, "key_views": list(KEY_VIEWS) + (["front"] if front else []), "key_height": KEY_SIZE,
-            "strip_views": list(STRIP_VIEWS) if strips else [], "strip_height": STRIP_SIZE, "strip_rate": STRIP_RATE,
+            "keys": keys, "key_views": lead + list(KEY_VIEWS) + (["front"] if front else []), "key_height": KEY_SIZE,
+            "strip_views": (lead + list(STRIP_VIEWS)) if strips else [], "strip_height": STRIP_SIZE, "strip_rate": STRIP_RATE,
             # (a blocking's strip also holds every pose's OWN frame: a pose held under 1/12 s is rendered too)
             "strip_frames": (sorted(set(strip_frames(clip)) | ({int(p["frame"]) for p in blocking.get("poses") or []}
                                                                if blocking else set())) if strips else [])}
@@ -790,7 +798,7 @@ def pages(folder):
     pl = json.load(open(os.path.join(folder, "plan.json"), encoding="utf-8"))
     rn = json.load(open(os.path.join(folder, "render.json"), encoding="utf-8"))
     clip = json.load(open(pl["clip"], encoding="utf-8"))
-    rig = C.load_rig("r6")
+    rig = C.load_rig("r6", root=ROOT)
     frames = C.world_frames(clip, rig)
     origin = rn["origin"]
     pth = paths(clip, frames)

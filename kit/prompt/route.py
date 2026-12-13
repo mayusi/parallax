@@ -566,15 +566,89 @@ def entities(raw):
     return out
 
 
+# how a request in the kit's own lane NAMES a pipeline (B3): a lane's name followed by a pipeline word - other lane names
+# and list words between allowed ("the anim, vfx and world pipelines"). A jargon name (anim, vfx, sfx, 3d, ui) may have
+# two more words before its pipeline word ("the anim lane's lessons", "the 3d model generator"); a plain English name
+# (animation, effects, sound, world, mesh ...) only the pipeline word itself ("the animation pipeline" - never "it
+# sounds like the gate is flaky"). Or a pipeline / lane / route "of" / "for" the name ("the pipeline for animations"),
+# or the lane's own command ("kit anim taste", "parallax vfx").
+KIT_LANE_JARGON = {"anim": "anim", "vfx": "vfx", "sfx": "sfx", "3d": "3d", "ui": "ui", "gui": "ui",
+                   "worldbuilding": "world"}
+KIT_LANE_PLAIN = {"animation": "anim", "animations": "anim", "effect": "vfx", "effects": "vfx", "sound": "sfx",
+                  "sounds": "sfx", "audio": "sfx", "world": "world", "worlds": "world", "modeling": "3d", "modelling": "3d",
+                  "mesh": "3d", "meshes": "3d", "sculpt": "3d", "sculpting": "3d", "blender": "3d"}
+KIT_LANE_PHRASES = (("visual effects", "vfx"), ("sound effects", "sfx"), ("world building", "worldbuilding"))
+KIT_LANE_COMMANDS = {"anim": "anim", "vfx": "vfx", "sfx": "sfx", "sheet": "3d", "blockout": "3d"}
+KIT_PIPE_WORDS = frozenset((
+    "pipeline", "pipelines", "lane", "lanes", "route", "routes", "engine", "engines", "tools", "tooling", "gate", "gates",
+    "builder", "builders", "generator", "generators", "stage", "stages", "department", "skill", "commands", "judge",
+    "judges", "method", "methods", "workflow", "workflows", "loop", "loops", "plan", "plans", "checks", "card", "cards",
+    "craft", "crafts", "pack", "packs", "ears", "book", "library", "libraries", "lessons", "graveyard"))
+KIT_PIPE_OF = frozenset(("pipeline", "pipelines", "lane", "lanes", "route", "routes", "department"))
+KIT_LIST_WORDS = frozenset((",", "/", "&", "and", "or"))
+
+
+def kit_named_lanes(raw):
+    """the content lanes a request in the kit's own lane names AS A PIPELINE, in the order it names them -> [lane]; a
+    lane's content words never do (a menu, a sound, a map in a request about the kit's own board or CLI)"""
+    t = re.sub(r"\s+", " ", strip_negated(raw).lower())
+    for phrase, one in KIT_LANE_PHRASES:
+        t = t.replace(phrase, one)
+    toks = [re.sub(r"['’]s$", "", w) for w in re.findall(r"[a-z0-9]+(?:['’][a-z]+)?|[,/&]", t)]
+
+    def lane_of(w):
+        return KIT_LANE_JARGON.get(w) or KIT_LANE_PLAIN.get(w)
+
+    found = []  # (where it is named, lane)
+    for i, w in enumerate(toks):
+        lane = lane_of(w)
+        if lane:  # (its name, then its pipeline word: other names and list words between are free)
+            budget = 2 if w in KIT_LANE_JARGON else 0
+            for nxt in toks[i + 1:]:
+                if nxt in KIT_PIPE_WORDS:
+                    found.append((i, lane))
+                    break
+                if lane_of(nxt) or nxt in KIT_LIST_WORDS:
+                    continue
+                budget -= 1
+                if budget < 0:
+                    break
+        if w in KIT_PIPE_OF and i + 1 < len(toks) and toks[i + 1] in ("of", "for"):  # ("the pipeline for animations")
+            j = i + 2 + (1 if i + 2 < len(toks) and toks[i + 2] == "the" else 0)
+            while j < len(toks) and (lane_of(toks[j]) or toks[j] in KIT_LIST_WORDS):
+                if lane_of(toks[j]):
+                    found.append((j, lane_of(toks[j])))
+                j += 1
+        if w in ("kit", "parallax") and i + 1 < len(toks) and toks[i + 1] in KIT_LANE_COMMANDS:
+            found.append((i + 1, KIT_LANE_COMMANDS[toks[i + 1]]))
+    out = []
+    for _pos, lane in sorted(found):
+        if lane not in out:
+            out.append(lane)
+    return out
+
+
 def route_intent(raw_prompt, active_game_name=None, lane_hint=None, piece=None):
     """raw text -> {lanes[], scores, entities, xp_coupling, families, repo_grounding}; `piece`: the piece it is for (its
     brief / dossier / scene breakdown splits it into parts for the parts libraries; its own past parts are left out)"""
     if not (raw_prompt or "").strip():
         raise ValueError("an empty prompt: say what to make")
     scores = lane_scores(raw_prompt)
-    if lane_hint:
-        # (code / qa, and the kit's own lane - kit / parallax: the kit's code is systems work for PROMPT-X)
-        hint = "systems" if lane_hint in ("code", "qa", "kit", "parallax") else lane_hint
+    if lane_hint in ("kit", "parallax"):
+        # the kit's own lane works ON the pipelines: a pipeline it NAMES leads, with that lane's cases, lessons and
+        # graveyard; anything else is the kit's own code - systems work, as before. (B3 of
+        # board/plans/2026-11-28-anim-pipeline-deep-dive.md: +100 to systems sent "a deep dive onto the animation
+        # pipeline" to code:gameplay_system, with game-service rules and none of the anim lane's lessons. A lane's
+        # content words never name it here: a menu, a sound, a map or "any model" in a request about the kit's board,
+        # its CLI or the AI model using it is the kit's code - kit_named_lanes)
+        named = kit_named_lanes(raw_prompt)
+        if named:  # (in the order the request names them)
+            scores = {lane: 100 - k for k, lane in enumerate(named)}
+        else:
+            scores["systems"] = scores.get("systems", 0) + 100
+    elif lane_hint:
+        # (code / qa: systems work for PROMPT-X)
+        hint = "systems" if lane_hint in ("code", "qa") else lane_hint
         if hint in models.LANES:
             scores[hint] = scores.get(hint, 0) + 100  # kit start <lane> --prompt: that lane leads
     ranked = sorted(scores, key=lambda lane: (-scores[lane], models.LANES.index(lane)))
@@ -587,7 +661,9 @@ def route_intent(raw_prompt, active_game_name=None, lane_hint=None, piece=None):
     coupling = []
     rw = set(words(strip_negated(raw_prompt)))
     combat = bool(rw & COMBAT) or bool(ents["weapons"])
-    if combat and ("anim" in lanes or "vfx" in lanes):
+    # (never in the kit's own lane: work ON a pipeline is not a combat move, and the coupling would bring the gameplay
+    #  code case back - B3)
+    if combat and ("anim" in lanes or "vfx" in lanes) and lane_hint not in ("kit", "parallax"):
         # a combat move is one clock: the hit frame drives the sound and the server's hit window
         for lane, why in (("sfx", "the hit sound lands within 1 frame of the hit"), ("systems", "the move's frames run on the one combat clock (Moves)")):
             if lane not in lanes:

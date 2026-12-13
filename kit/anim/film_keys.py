@@ -114,7 +114,9 @@ def main(argv):
     sp = [d for d in film["loved_space_deg"] if d is not None]
     near = f"; {min(sp):.1f}-{max(sp):.1f} deg/joint from the loved pose space" if sp else ""
     return emit("pass", f"film {name}: {len(recs)} key poses at {times} s (fit error <= {worst * 100:.1f} % of the body's size{near}) -> {fp.replace(os.sep, '/')}",
-                f"LOOK: lune run kit anim thumbs-style check by building a strike from these keys; or open one in the roto page to flip a limb",
+                f"LOOK: build a strike from these keys (its keys take {name}.film.json's times as they are), then look at "
+                f"its key poses large: lune run kit anim sheet {name}; a limb the wrong way: fit that frame again by "
+                f"pointing: lune run kit anim roto <the frame's picture> --as {name}_k<i>",
                 film=fp.replace(os.sep, "/"))
 
 

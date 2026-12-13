@@ -149,7 +149,12 @@ _V = None
 def load():
     global _V
     if _V is None:
-        prims = json.load(open(VOCAB, encoding="utf-8"))["prims"]
+        if not os.path.isfile(VOCAB) or not os.path.isfile(POSES):
+            raise FileNotFoundError(
+                f"motion_vocab data missing ({VOCAB} / {POSES}); run lune run kit anim calibrate --rebuild"
+            )
+        with open(VOCAB, encoding="utf-8") as fh:
+            prims = json.load(fh)["prims"]
         P = np.load(POSES)
         _V = (prims, P["start"], P["end"], {p["pid"]: i for i, p in enumerate(prims)})
     return _V

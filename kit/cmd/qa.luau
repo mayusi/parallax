@@ -267,6 +267,11 @@ function Qa.accept(rawArgs: { string }): number
 	end
 	-- a system's floor is its game's; every other piece lives in the active game (or the project)
 	local root = if kind == "system" then `games/{name}/` else Config.root()
+	if name == "--loved" then
+		local res = Accept.acceptLoved(kind, root, table.concat(words, " "))
+		local summary = `accept {kind} --loved: {#res.locked} floor(s) locked, {#res.skipped} skipped`
+		return Run.report("accept", {}, C.PASS, summary, "lune run kit verify")
+	end
 	local ok, summary, nextAction = Accept.accept(
 		kind,
 		name,

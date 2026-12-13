@@ -92,5 +92,6 @@ def test_an_intent_retimes_the_cut_and_the_clip_keeps_its_length():
     aggr = {b["name"]: b["t"] for b in PB.effort(g, s, "aggressive")[0]}
     cut = lambda bt: bt["through"] - bt["furikaburi"]  # noqa: E731
     assert cut(calm) > cut(base) * 1.1 and cut(aggr) < cut(base) * 0.55
+    last_beat = g["beats"][-1]["name"]
     for bt in (calm, aggr):                                  # the held zanshin pays the time back
-        assert abs(bt["chudan_end"] - base["chudan_end"]) < 1e-3
+        assert abs(bt[last_beat] - base[last_beat]) < 1e-3

@@ -1,0 +1,257 @@
+{
+ "schema": 1,
+ "name": "katana_kesa",
+ "move": "a katana KESA-GIRI: the downward diagonal from the right shoulder to the left hip",
+ "category": "combat",
+ "why_this_variant": "the owner's 'side swing left' made Japanese (2026-10-18) - the first cut of the katana combo",
+ "sources": [
+  {
+   "id": "tameshigiri",
+   "cite": "Wikipedia, 'Tameshigiri' (test cutting; the cuts' names and lines)",
+   "url": "https://en.wikipedia.org/wiki/Tameshigiri",
+   "took": "kesa-giri: 'downward diagonal', with 'rotation of the body to aid in the cut'; kiri-age: 'upward diagonal' - 'the same angle' as kesa-giri but working 'against gravity'; yoko: 'horizontal'; jodan-giri: 'straight downward'; makko-giri named among the cuts"
+  },
+  {
+   "id": "kendo",
+   "cite": "Wikipedia, 'Kendo'",
+   "url": "https://en.wikipedia.org/wiki/Kendo",
+   "took": "fumikomi-ashi: 'similar to a stamp of the front foot, during a strike'; zanshin: 'continuation of awareness' shown 'throughout the execution of the strike' - ready to attack again; kiai: a shout 'to express their fighting spirit when striking'"
+  },
+  {
+   "id": "chudan",
+   "cite": "Wikipedia, 'Chudan-no-kamae'",
+   "url": "https://en.wikipedia.org/wiki/Ch%C5%ABdan-no-kamae",
+   "took": "the base guard: both hands 'at roughly the height of the navel', 'the tip of the weapon is pointed at the opponent's throat'; the left foot slightly behind the right, the left heel slightly raised; the centre of gravity between both feet"
+  },
+  {
+   "id": "stances",
+   "cite": "swordis.com, 'Japanese sword stances'",
+   "url": "https://swordis.com/blog/japanese-sword-stances/",
+   "took": "jodan: the left hand 'above the left eye and about a fist's distance from the forehead', the sword above the head; hasso: 'the blade is at a 90-degree angle pointing skywards', the tsuba 'at the height of one's mouth'; waki-gamae: the sword 'held at a 45-degree angle facing the ground, below the waist'; gedan: the right hand under the guard, the left behind it"
+  },
+  {
+   "id": "loved_r6",
+   "cite": "the owner's loved native R6 slashes (Sword Fox 1-4, BEST R6 1-3) + GreatswordSideCut v2 and the greatsword combo, both LOVED 2026-10-18 - measured by diagnostics (statistics, never poses)",
+   "url": "diagnostics/gs_combo.py",
+   "took": "the R6 SHAPE: the hands sweep 4.5-5.5 studs across the body in the torso frame, high and wide on one side to low on the other; the one-piece arms slide to reach (1.24-3.21 studs); a combo cut ends in its follow-through; the fastest arm 930-2234 deg/s; slashes 0.73-1.52 s"
+  },
+  {
+   "id": "loved_hq_legs",
+   "cite": "the owner's loved High Quality R6 Combat Animations (Creator Store 125909948357929, starkillstreak) Combat1-5",
+   "url": "diagnostics/gs_combo.py",
+   "took": "the LEGS: crouched 0.3-0.6 studs, the legs slid 0.4-0.8 INTO the torso (bent knees on a kneeless rig), the feet planted 1.5-2.6 apart, clips 0.52-0.82 s - the aggressive tempo"
+  },
+  {
+   "id": "owner",
+   "cite": "the owner, 2026-10-18",
+   "url": "kit/knowledge/vault/anim/golden.md",
+   "took": "'WAY MORE AGGRESIVE I WANNA FEEL THOSE SLASH ANIAMTIONS AAND IN A KATANA JAPANESE TRADITIONAL WAY'; the greatsword combo's legs were 'the issue' until they crouched; 'quick flashes' = single-frame snaps"
+  }
+ ],
+ "phases": [
+  {
+   "name": "kamae",
+   "real_s": null,
+   "game_s": [
+    0.0,
+    0.0
+   ],
+   "source": "chudan",
+   "body": "the previous cut's zanshin (or chudan: the tip at the throat)"
+  },
+  {
+   "name": "furikaburi",
+   "real_s": null,
+   "game_s": [
+    0.0,
+    0.15
+   ],
+   "source": "stances",
+   "body": "from chudan the blade snaps up to the right shoulder (hasso-like: the blade skyward and back), a held coil"
+  },
+  {
+   "name": "cut",
+   "real_s": null,
+   "game_s": [
+    0.15,
+    0.31
+   ],
+   "source": "tameshigiri, kendo",
+   "body": "the diagonal cut down to the left, the front foot STAMPING forward (fumikomi), the body unwinding"
+  },
+  {
+   "name": "zanshin",
+   "real_s": null,
+   "game_s": [
+    0.31,
+    0.62
+   ],
+   "source": "kendo",
+   "body": "the blade stops DEAD low-left, the body leaning in, alert; the back foot drags up"
+  }
+ ],
+ "reading_cues": [
+  "a sharp raise and a held beat - then the cut all at once",
+  "the blade travels DOWN-LEFT on a diagonal",
+  "the front foot stamps forward with the cut",
+  "the blade stops dead - no long follow-through"
+ ],
+ "mistakes": [
+  "a slow wind-up",
+  "a flat horizontal sweep",
+  "the feet frozen while the arms cut",
+  "the blade sailing on past the target"
+ ],
+ "r6_translation": {
+  "no_elbow": "both one-piece arms solved onto the tsuka, the hands close (a 0.5 stud grip); they SLIDE along themselves to reach (strike.py arm_slide), as the loved R6 animators do",
+  "no_knee": "the legs crouch and slide INTO the torso (bent knees), planted, the feet pivoting a quarter of the body's turn; a stamping front foot lifts and lands ahead (fumikomi), the back foot drags up after (okuri-ashi)",
+  "the_blade": "strike.py draws and times the katana; the Hit on the CONTACT frame within 0..3 frames of a strike peak"
+ },
+ "build": {
+  "builder": "strike",
+  "move_file": "assets/animations/Katana1Kesa.move.json"
+ },
+ "checks": [
+  {
+   "id": "torso_turn",
+   "measure": "torso_yaw_range_deg",
+   "range": [
+    60,
+    158
+   ],
+   "why": "the body unwinds across the diagonal (kesa-giri: 'rotation of the body to aid in the cut'); a katana cut turns less than a greatsword's sweep (the loved two-handed slashes 109-143)",
+   "edit": {
+    "key": "wind",
+    "field": "yaw",
+    "sign": 1
+   }
+  },
+  {
+   "id": "arms_slide",
+   "measure": "arm_slide_max_studs",
+   "range": [
+    1.1,
+    3.5
+   ],
+   "why": "the one-piece arms EXTEND by sliding (loved 1.24-3.21) | range = the loved envelope +- 10 %",
+   "edit": {
+    "key": "contact",
+    "field": "grip",
+    "sign": 1,
+    "note": "the cut further out from the body"
+   }
+  },
+  {
+   "id": "holds",
+   "measure": "main_arm_hold_s",
+   "range": [
+    0.045,
+    0.55
+   ],
+   "why": "the main arm HOLDS its extreme - zanshin (loved 0.05-0.5 s) | range = the loved envelope +- 10 %",
+   "edit": {
+    "key": "hold",
+    "field": "t",
+    "sign": 1
+   }
+  },
+  {
+   "id": "arm_speed",
+   "measure": "arm_peak_dps",
+   "range": [
+    840,
+    2460
+   ],
+   "why": "the fastest arm inside the loved range (930-2234 deg/s, +-10 %): v1 pushed every cut to the top and compressed it (0.63 s, a 2.7-stud sweep) - the owner: 'the quality has shotdown 10 folds ... i meant aggresicve as in cool'",
+   "edit": {
+    "key": "contact",
+    "field": "t",
+    "sign": 1,
+    "note": "a longer sweep into the contact"
+   }
+  },
+  {
+   "id": "legs",
+   "measure": "leg_twist_max_deg",
+   "range": [
+    0,
+    82
+   ],
+   "why": "the legs as the loved HQ R6 pack does them: planted, the hips twisting over them, up to 75 deg + 10 %",
+   "edit": {
+    "key": "legs",
+    "field": "mode",
+    "sign": -1,
+    "note": "legs planted (leg_slide + pelvis_drop_max)"
+   }
+  },
+  {
+   "id": "length",
+   "measure": "clip_seconds",
+   "range": [
+    0.66,
+    1.1
+   ],
+   "why": "a combo cut at the loved greatsword combo's pace x 0.9 (0.83-0.87 s; v1's 0.63 s cuts were rejected); the loved slashes 0.73-1.52 s, -10 %",
+   "edit": {
+    "key": "end",
+    "field": "t",
+    "sign": -1
+   }
+  },
+  {
+   "id": "blade_path",
+   "measure": "blade_path_off_deg",
+   "dir": [
+    -0.7,
+    -0.7,
+    0
+   ],
+   "range": [
+    0,
+    45
+   ],
+   "why": "a kesa-giri moves the blade DOWN and LEFT at contact; within 45 deg reads as the diagonal",
+   "edit": {
+    "key": "contact",
+    "field": "dir",
+    "sign": -1,
+    "note": "the blade on its line at contact"
+   }
+  }
+ ],
+ "reference_frames": [
+  {
+   "phase": "kamae",
+   "image": "assets/animations/references/katana_kesa/kamae.png",
+   "game_t": 0.0,
+   "view": "dual_side_player",
+   "source": "chudan",
+   "note": "Chudan-no-kamae guard; two-hand tsuka grip aimed toward opponent"
+  },
+  {
+   "phase": "furikaburi",
+   "image": "assets/animations/references/katana_kesa/furikaburi.png",
+   "game_t": 0.075,
+   "view": "dual_side_player",
+   "source": "stances",
+   "note": "High diagonal raise above right shoulder; deep hip coil and step"
+  },
+  {
+   "phase": "cut",
+   "image": "assets/animations/references/katana_kesa/cut.png",
+   "game_t": 0.23,
+   "view": "dual_side_player",
+   "source": "tameshigiri, kendo",
+   "note": "Diagonal kesa cut through target; lead foot planted ahead of blade peak"
+  },
+  {
+   "phase": "zanshin",
+   "image": "assets/animations/references/katana_kesa/zanshin.png",
+   "game_t": 0.465,
+   "view": "dual_side_player",
+   "source": "kendo",
+   "note": "Committed follow-through hold with poised awareness and clean recovery"
+  }
+ ]
+}

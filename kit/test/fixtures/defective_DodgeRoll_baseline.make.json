@@ -1,0 +1,308 @@
+{
+ "schema": 1,
+ "status": "pass",
+ "piece": "DodgeRoll",
+ "brief": "A person dives forward into a tight tucked athletic forward shoulder dodge roll on the ground, then springs up cleanly into a compact ready combat stance.",
+ "dossier": "dodgeroll",
+ "category": "locomotion",
+ "dry_run": false,
+ "updated_at": "2026-11-29T21:56:43.540169Z",
+ "skipped_tools": [
+  {
+   "tool": "block",
+   "why": "neural HY-Motion clip bypasses manual blocking"
+  }
+ ],
+ "owner_stop": "verdict",
+ "provenance": {
+  "clip": "build/animations/DodgeRoll.clip.json",
+  "clip_sha256": "6ae0f3ea04cfac719c7522413252265fc8ccf4122a20e88d9d05257d8a02508a",
+  "vision_overall": 84.77,
+  "vision_gate": "PASS",
+  "vision_flags": [],
+  "owner_judge_score": 0.238,
+  "owner_judge_artifact_cost": 0.0,
+  "motion_critic_score": 0.5442,
+  "owner_faults": [],
+  "rounds_run": 0,
+  "tools_executed": [
+   "loved_lib",
+   "proc_dossier",
+   "hymotion",
+   "metrics",
+   "proc_gates",
+   "vision",
+   "owner_judge",
+   "motion_critic",
+   "owner_faults",
+   "dossier_measure",
+   "visual_review"
+  ],
+  "tournament": {
+   "engine": "hymotion",
+   "count": 3,
+   "winner_idx": 2,
+   "winner_score": 84.77,
+   "scores": [
+    {
+     "idx": 0,
+     "score": 66.0,
+     "gate": "WARN",
+     "oj": 0.148,
+     "mc": 0.6782,
+     "art": 0.0015
+    },
+    {
+     "idx": 1,
+     "score": 66.0,
+     "gate": "WARN",
+     "oj": 0.1327,
+     "mc": 0.9707,
+     "art": 0.0
+    },
+    {
+     "idx": 2,
+     "score": 84.77,
+     "gate": "PASS",
+     "oj": 0.238,
+     "mc": 0.5442,
+     "art": 0.0
+    }
+   ]
+  }
+ },
+ "stages": [
+  {
+   "stage": "dossier",
+   "default_commands": [
+    "dossier",
+    "find",
+    "ref-board"
+   ],
+   "ran": [
+    {
+     "command": "find",
+     "loved_matches": 5,
+     "top": [
+      {
+       "id": "s15259391918_6",
+       "name": null,
+       "text": "Roll | R6 Parkour Animations | dash | crouch | fast | lean | raised | spin | strike | thru",
+       "match": 4
+      },
+      {
+       "id": "d4901516_0_1",
+       "name": null,
+       "text": "KeyframeSequence | Help with: playing animations without resetting in the best way; a \"pos",
+       "match": 3
+      },
+      {
+       "id": "d4901516_0_6",
+       "name": null,
+       "text": "KeyframeSequence_2 | Help with: playing animations without resetting in the best way; a \"p",
+       "match": 3
+      }
+     ]
+    },
+    {
+     "command": "dossier",
+     "cmd": "kit/anim/proc_dossier.py check dodgeroll",
+     "exit": 0,
+     "tail": "{\"schema\": 1, \"status\": \"pass\", \"summary\": \"dossier dodgeroll: 3 sources, 3 phases, 5 checks - complete; its moving phases rest on 3 measured; 3 phase(s) with no reference frame kept; catalogue: its name says no weapon, hand, direction or k"
+    }
+   ],
+   "skipped": [],
+   "status": "ok"
+  },
+  {
+   "stage": "design",
+   "default_commands": [
+    "design",
+    "direction"
+   ],
+   "ran": [],
+   "skipped": [],
+   "status": "not_needed_single"
+  },
+  {
+   "stage": "blocking",
+   "default_commands": [
+    "block"
+   ],
+   "ran": [],
+   "skipped": [
+    {
+     "command": "block",
+     "why": "neural HY-Motion clip bypasses manual blocking"
+    }
+   ],
+   "status": "ok"
+  },
+  {
+   "stage": "author",
+   "default_commands": [
+    "candidates",
+    "direct",
+    "make",
+    "new",
+    "stylize"
+   ],
+   "ran": [
+    {
+     "command": "hymotion",
+     "exit": 0,
+     "tournament": {
+      "engine": "hymotion",
+      "count": 3,
+      "winner_idx": 2,
+      "winner_score": 84.77,
+      "scores": [
+       {
+        "idx": 0,
+        "score": 66.0,
+        "gate": "WARN",
+        "oj": 0.148,
+        "mc": 0.6782,
+        "art": 0.0015
+       },
+       {
+        "idx": 1,
+        "score": 66.0,
+        "gate": "WARN",
+        "oj": 0.1327,
+        "mc": 0.9707,
+        "art": 0.0
+       },
+       {
+        "idx": 2,
+        "score": 84.77,
+        "gate": "PASS",
+        "oj": 0.238,
+        "mc": 0.5442,
+        "art": 0.0
+       }
+      ]
+     }
+    }
+   ],
+   "skipped": [],
+   "status": "ok"
+  },
+  {
+   "stage": "gates",
+   "default_commands": [
+    "<build>",
+    "guard",
+    "vision"
+   ],
+   "ran": [
+    {
+     "command": "metrics",
+     "cmd": "kit/anim/metrics.py C:\\Users\\Naxte\\teamwork_projects\\parallax-anim-v3.2\\build\\animations\\DodgeRoll.clip.json",
+     "exit": 0,
+     "tail": "{\"schema\": 1, \"status\": \"pass\", \"summary\": \"DodgeRoll.json.cand2; Head peaks 42.21 studs/s at 0.25 s; feet planted; 0 pop(s)\", \"file\": \"C:/Users/Naxte/teamwork_projects/parallax-anim-v3.2/build/animations/DodgeRoll.metrics.json\"}"
+    },
+    {
+     "command": "proc_gates",
+     "cmd": "kit/anim/proc_gates.py check C:\\Users\\Naxte\\teamwork_projects\\parallax-anim-v3.2\\build\\animations\\DodgeRoll.clip.json --category locomotion",
+     "exit": 0,
+     "tail": "pass"
+    },
+    {
+     "command": "vision",
+     "exit": 0,
+     "overall": 84.77,
+     "gate": "PASS",
+     "flags": [],
+     "sheet": "build/animations/DodgeRoll.vision.png"
+    },
+    {
+     "command": "owner_judge",
+     "exit": 0,
+     "score": 0.238,
+     "artifact_cost": 0.0,
+     "artifacts": [],
+     "top_gaps": [
+      "how much the torso's turning shakes (jitter): less than what he loves (his band 0.05-0.53, this 0.05)",
+      "how far it leans forward: more than what he loves (his band -0.00-77.42, this 171.67)",
+      "how low the body goes: more than what he loves (his band -0.00-1.61, this 1.99)"
+     ]
+    },
+    {
+     "command": "motion_critic",
+     "exit": 0,
+     "p_human": 0.5442
+    },
+    {
+     "command": "owner_faults",
+     "exit": 0,
+     "faults": []
+    },
+    {
+     "command": "dossier_measure",
+     "cmd": "kit/anim/proc_dossier.py measure dodgeroll C:\\Users\\Naxte\\teamwork_projects\\parallax-anim-v3.2\\build\\animations\\DodgeRoll.clip.json",
+     "exit": 0,
+     "tail": "{\"schema\": 1, \"status\": \"pass\", \"summary\": \"5/5 dossier checks pass\", \"next_action\": \"none - proceed\", \"events\": {\"hit\": 0.0}}"
+    },
+    {
+     "command": "guard",
+     "exit": 0,
+     "tail": "pipeline_guard DodgeRoll: PASS (sha256=6ae0f3ea04cf, vision=84.77/PASS)"
+    }
+   ],
+   "skipped": [],
+   "status": "ok"
+  },
+  {
+   "stage": "picks",
+   "default_commands": [
+    "look",
+    "picks",
+    "sheet"
+   ],
+   "ran": [
+    {
+     "command": "visual_review",
+     "cmd": "kit/anim/visual_review.py C:\\Users\\Naxte\\teamwork_projects\\parallax-anim-v3.2\\build\\animations\\DodgeRoll.clip.json --gif C:\\Users\\Naxte\\teamwork_projects\\parallax-anim-v3.2\\build\\animations\\DodgeRoll.review.gif --strip C:\\Users\\Naxte\\teamwork_projects\\parallax-anim-v3.2\\build\\animations\\DodgeRoll.review_strip.png --flat",
+     "exit": 0,
+     "tail": "{\"schema\": 1, \"status\": \"pass\", \"clip\": \"C:\\\\Users\\\\Naxte\\\\teamwork_projects\\\\parallax-anim-v3.2\\\\build\\\\animations\\\\DodgeRoll.clip.json\", \"frames\": 95, \"gif\": \"C:\\\\Users\\\\Naxte\\\\teamwork_projects\\\\parallax-anim-v3.2\\\\build\\\\animations\\\\Dod",
+     "gif": "build/animations/DodgeRoll.review.gif",
+     "strip": "build/animations/DodgeRoll.review_strip.png"
+    }
+   ],
+   "skipped": [],
+   "status": "ok"
+  },
+  {
+   "stage": "studio",
+   "default_commands": [
+    "play",
+    "record"
+   ],
+   "ran": [
+    {
+     "command": "play",
+     "note": "lune run kit anim play DodgeRoll --rig R6"
+    }
+   ],
+   "skipped": [],
+   "status": "ok"
+  },
+  {
+   "stage": "verdict",
+   "default_commands": [
+    "verdict"
+   ],
+   "ran": [
+    {
+     "command": "verdict",
+     "note": "lune run kit verdict anim DodgeRoll <0-10> \"<his words>\""
+    }
+   ],
+   "skipped": [],
+   "status": "owner_stop"
+  }
+ ],
+ "summary": "anim make DodgeRoll: 8/8 stage(s), paused at verdict",
+ "next_action": "lune run kit verdict anim DodgeRoll <0-10> \"<his words>\""
+}

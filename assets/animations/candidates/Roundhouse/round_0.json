@@ -1,0 +1,145 @@
+{
+ "schema": 1,
+ "name": "Roundhouse",
+ "dossier": "roundhouse_kick",
+ "round": 0,
+ "seed": 8406,
+ "change": "round 0: the dossier's keys spread over the four effort sliders",
+ "parents": [],
+ "candidates": [
+  {
+   "id": "Roundhouse/r0/c0",
+   "sliders": {
+    "time": 0.3,
+    "weight": 0.79,
+    "space": 0.85,
+    "flow": -0.04
+   },
+   "lineage": [
+    "dossier:roundhouse_kick"
+   ],
+   "clip": "build/candidates/Roundhouse/round_0/c0.clip.json",
+   "hit_t": 0.4167,
+   "seconds": 1.23
+  },
+  {
+   "id": "Roundhouse/r0/c1",
+   "sliders": {
+    "time": -0.04,
+    "weight": -0.48,
+    "space": -0.6,
+    "flow": -0.54
+   },
+   "lineage": [
+    "dossier:roundhouse_kick"
+   ],
+   "clip": "build/candidates/Roundhouse/round_0/c1.clip.json",
+   "hit_t": 0.4,
+   "seconds": 1.28
+  },
+  {
+   "id": "Roundhouse/r0/c2",
+   "sliders": {
+    "time": -0.89,
+    "weight": 0.4,
+    "space": -0.86,
+    "flow": 0.11
+   },
+   "lineage": [
+    "dossier:roundhouse_kick"
+   ],
+   "clip": "build/candidates/Roundhouse/round_0/c2.clip.json",
+   "hit_t": 0.416667,
+   "seconds": 1.4
+  },
+  {
+   "id": "Roundhouse/r0/c3",
+   "sliders": {
+    "time": 0.11,
+    "weight": 0.14,
+    "space": -0.12,
+    "flow": 0.44
+   },
+   "lineage": [
+    "dossier:roundhouse_kick"
+   ],
+   "clip": "build/candidates/Roundhouse/round_0/c3.clip.json",
+   "hit_t": 0.4,
+   "seconds": 1.27
+  },
+  {
+   "id": "Roundhouse/r0/c5",
+   "sliders": {
+    "time": 0.81,
+    "weight": -0.73,
+    "space": -0.39,
+    "flow": 0.9
+   },
+   "lineage": [
+    "dossier:roundhouse_kick"
+   ],
+   "clip": "build/candidates/Roundhouse/round_0/c5.clip.json",
+   "hit_t": 0.383333,
+   "seconds": 1.17
+  },
+  {
+   "id": "Roundhouse/r0/c6",
+   "sliders": {
+    "time": -0.8,
+    "weight": -0.06,
+    "space": 0.39,
+    "flow": 0.6
+   },
+   "lineage": [
+    "dossier:roundhouse_kick"
+   ],
+   "clip": "build/candidates/Roundhouse/round_0/c6.clip.json",
+   "hit_t": 0.4333,
+   "seconds": 1.38
+  },
+  {
+   "id": "Roundhouse/r0/c7",
+   "sliders": {
+    "time": 0.54,
+    "weight": -0.65,
+    "space": 0.03,
+    "flow": 0.07
+   },
+   "lineage": [
+    "dossier:roundhouse_kick"
+   ],
+   "clip": "build/candidates/Roundhouse/round_0/c7.clip.json",
+   "hit_t": 0.383333,
+   "seconds": 1.2
+  },
+  {
+   "id": "Roundhouse/r0/c8",
+   "sliders": {
+    "time": -0.36,
+    "weight": -0.54,
+    "space": 0.52,
+    "flow": -0.64
+   },
+   "lineage": [
+    "dossier:roundhouse_kick"
+   ],
+   "clip": "build/candidates/Roundhouse/round_0/c8.clip.json",
+   "hit_t": 0.4333,
+   "seconds": 1.33
+  }
+ ],
+ "rejected": [
+  {
+   "id": "Roundhouse/r0/c4",
+   "sliders": {
+    "time": -0.45,
+    "weight": -0.95,
+    "space": 0.15,
+    "flow": -0.28
+   },
+   "why": [
+    "dossier: windup 0.113 outside [0.12, 0.7]"
+   ]
+  }
+ ]
+}

@@ -1,0 +1,22 @@
+{
+ "schema": 1,
+ "kind": "anim",
+ "name": "FastLeanSprint",
+ "verdict": {
+  "score": 8.5,
+  "words": "owner-approved keeper baseline",
+  "source": "owner"
+ },
+ "owner_score": 8.5,
+ "words": "owner-approved keeper baseline",
+ "locked_at": "2026-12-04T02:04:57.634571Z",
+ "numbers": {
+  "problems": 0,
+  "frames": 33,
+  "owner_score": 8.5
+ },
+ "hashes": {
+  "clip": "c4e9c939dbe7db100beb3029406107df9da647c64df536345e42723007a300ce"
+ },
+ "clip_rel": "build/animations/FastLeanSprint.clip.json"
+}

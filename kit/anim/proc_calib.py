@@ -15,18 +15,21 @@ Per category (the label group of the loved, game-licensed clips: idle, locomotio
                (<1 Hz, 1-3, 3-6, >6 Hz) - percentiles over clips
     python kit/anim/proc_calib.py build   -> assets/animations/calibration/proc_calib.json
     from proc_calib import load"""
+import hashlib
 import json
 import os
 import re
 import sys
+import time
 
 import numpy as np
 
 HERE = os.path.dirname(os.path.abspath(__file__))
+ROOT = os.path.abspath(os.path.join(HERE, "..", ".."))
 if HERE not in sys.path:
     sys.path.insert(0, HERE)
 
-OUT = os.path.join("assets", "animations", "calibration", "proc_calib.json")
+OUT = os.path.join(ROOT, "assets", "animations", "calibration", "proc_calib.json")
 JOINTS = ["Torso", "Head", "Right Arm", "Left Arm", "Right Leg", "Left Leg"]
 PCT = (10, 25, 50, 75, 90, 95)
 FPS = 60
@@ -148,9 +151,118 @@ def bands(w, k):
     return [float(P[(f >= lo) & (f < hi)].sum() / tot) for lo, hi in ((0.01, 1), (1, 3), (3, 6), (6, 31))]
 
 
+def _loved_provider():
+    """Return a loved-clip provider (diagnostics/translate_test if present, else kit/anim/loved_lib)."""
+    try:
+        import loved_lib as LL  # noqa: PLC0415
+        if LL.available():
+            return LL
+    except Exception:  # noqa: BLE001
+        pass
+    try:
+        sys.path.insert(0, os.path.join(os.path.dirname(HERE), "..", "diagnostics"))
+        import translate_test as TT  # noqa: PLC0415
+        return TT
+    except Exception:  # noqa: BLE001
+        return None
+
+
+def _source_labels(lib_dir=None):
+    """Try loading the loved library index/labels without raising when absent."""
+    ll = _loved_provider()
+    if ll is not None and not lib_dir:
+        try:
+            return list(ll.labels())
+        except Exception:  # noqa: BLE001
+            pass
+    if lib_dir:
+        r6data_lbl = os.path.join(os.path.dirname(os.path.abspath(lib_dir)), "r6data", "labels.jsonl")
+        if os.path.isfile(r6data_lbl):
+            try:
+                out = []
+                with open(r6data_lbl, encoding="utf-8") as fh:
+                    for line in fh:
+                        s = line.strip()
+                        if not s:
+                            continue
+                        rec = json.loads(s)
+                        if isinstance(rec, dict) and rec.get("augmentation") is None:
+                            out.append(rec)
+                if out:
+                    return out
+            except (OSError, ValueError):
+                pass
+        idx = os.path.join(lib_dir, "index.json")
+        if os.path.isfile(idx):
+            try:
+                with open(idx, encoding="utf-8") as fh:
+                    data = json.load(fh)
+                if isinstance(data, list):
+                    return data
+                if isinstance(data, dict) and isinstance(data.get("clips"), list):
+                    return data["clips"]
+            except (OSError, ValueError):
+                return None
+    return None
+
+
+def inputs_sha(lib_dir=None):
+    """16-char hash of loved-library calibration inputs + binning parameters, or None when library is absent."""
+    labels = _source_labels(lib_dir)
+    if not labels:
+        return None
+    rows = sorted(
+        (
+            str(lb.get("id", "")),
+            str(lb.get("owner_verdict", "")),
+            str(lb.get("licence", "")),
+            str(lb.get("group", "")),
+        )
+        for lb in labels
+        if lb.get("owner_verdict") == "love"
+    )
+    payload = json.dumps({"schema": 1, "fps": FPS, "pct": list(PCT), "rows": rows}, separators=(",", ":"))
+    return hashlib.sha256(payload.encode("utf-8")).hexdigest()[:16]
+
+
+def check_stamp(cal=None, lib_dir=None):
+    """Check whether proc_calib.json matches current calibration source inputs (B11)."""
+    if cal is None:
+        try:
+            cal = load()
+        except OSError as e:
+            return {"fresh": False, "stored": None, "current": None, "warning": f"calibration missing: {e}"}
+    stored = cal.get("inputs_sha")
+    current = inputs_sha(lib_dir)
+    if current is None:
+        return {
+            "fresh": True,
+            "skipped": True,
+            "stored": stored,
+            "current": None,
+            "warning": "calibration source library absent; inputs_sha stamp unchecked",
+        }
+    if not stored:
+        return {
+            "fresh": False,
+            "stored": None,
+            "current": current,
+            "warning": f"proc_calib.json has no inputs_sha stamp (expected {current}); rebuild calibration",
+        }
+    if stored != current:
+        return {
+            "fresh": False,
+            "stored": stored,
+            "current": current,
+            "warning": f"proc_calib.json inputs_sha stale ({stored} != {current}); rebuild calibration",
+        }
+    return {"fresh": True, "stored": stored, "current": current}
+
+
 def build():
-    sys.path.insert(0, os.path.join(os.path.dirname(HERE), "..", "diagnostics"))
-    import translate_test as TT
+    TT = _loved_provider()
+    if TT is None:
+        raise FileNotFoundError("loved library unavailable (_artifacts/r6data/labels.jsonl + _artifacts/r6lib/clips)")
     cats = {}
     for lb in TT.labels():
         if lb["owner_verdict"] != "love" or lb["licence"] != "game" or re.search(r"victim|knocked", lb["text"] or "", re.I):
@@ -176,7 +288,13 @@ def build():
         for k, j in enumerate(JOINTS):
             b = bands(w, k)
             g["life"][j].append([float(w[:, k].mean()), float(np.percentile(w[:, k], 95))] + (b or [np.nan] * 4))
-    out = {"schema": 1, "about": "loved-clip STATISTICS only (no poses) - plan 2026-10-13 step 1", "categories": {}}
+    out = {
+        "schema": 1,
+        "about": "loved-clip STATISTICS only (no poses) - plan 2026-10-13 step 1",
+        "inputs_sha": inputs_sha(),
+        "built_at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
+        "categories": {},
+    }
     for name, g in cats.items():
         ge = g["gesture"]
         E = np.array(g["ease"]) if g["ease"] else np.zeros((0, 20))
@@ -199,7 +317,9 @@ def build():
                             **(pct(g["body"]) or {})},
         }
     os.makedirs(os.path.dirname(OUT), exist_ok=True)
-    json.dump(out, open(OUT, "w", encoding="utf-8"), indent=1)
+    with open(OUT, "w", encoding="utf-8", newline="\n") as fh:
+        json.dump(out, fh, indent=1)
+        fh.write("\n")
     return out
 
 
@@ -244,6 +364,13 @@ def coverage(category, kind=None):
 
 if __name__ == "__main__":
     sys.stdout.reconfigure(encoding="utf-8")
+    if sys.argv[1:2] == ["check"]:
+        st = check_stamp()
+        status = "pass" if st.get("fresh") else "fail"
+        print(json.dumps({"schema": 1, "status": status, **st,
+                          "summary": st.get("warning") or f"calibration stamp fresh ({st.get('stored')})",
+                          "next_action": "lune run kit anim calibrate --rebuild" if not st.get("fresh") else "none - proceed"}))
+        sys.exit(0 if st.get("fresh") else 1)
     if sys.argv[1:2] == ["coverage"]:
         a = sys.argv[2:]
         line, warn = coverage(a[0], a[a.index("--kind") + 1] if "--kind" in a else None)

@@ -1,0 +1,363 @@
+{
+ "schema": 1,
+ "name": "SwordSlash2",
+ "dossier": "sword_slash_set",
+ "round": 0,
+ "seed": 7443,
+ "builder": "proc_blade",
+ "efforts": 2,
+ "reach": {
+  "time": [
+   2.5,
+   2.0
+  ],
+  "weight": [
+   2.5,
+   1.5
+  ],
+  "space": [
+   1.0,
+   2.5
+  ],
+  "flow": [
+   2.5,
+   2.5
+  ]
+ },
+ "lines": [
+  {
+   "kind": null,
+   "deg": 0
+  },
+  {
+   "kind": "roll",
+   "deg": 30
+  },
+  {
+   "kind": "yaw",
+   "deg": -25
+  },
+  {
+   "kind": "tilt",
+   "deg": -25
+  }
+ ],
+ "intent": "proper",
+ "change": "round 0: the dossier's keys spread over the four effort sliders",
+ "parents": [],
+ "candidates": [
+  {
+   "id": "SwordSlash2/r0/c4",
+   "sliders": {
+    "time": 0.69,
+    "weight": -0.62,
+    "space": 0.4,
+    "flow": -0.66,
+    "arms": "habit:0:down_back",
+    "variant": 0
+   },
+   "lineage": [
+    "dossier:sword_slash_set"
+   ],
+   "clip": "build/candidates/SwordSlash2/round_0/c4.clip.json",
+   "hit_t": 0.233333,
+   "seconds": 0.78,
+   "warnings": [
+    "vocab: swing_free_arm 38.72 outside loved p10-p90 [39.102, 124.183]"
+   ],
+   "intent_read": {
+    "intent": "proper",
+    "tempo_deg_s": 1341.0,
+    "snap_frames": 6,
+    "amp_deg": 134.1
+   },
+   "gallery": {
+    "role": "spread",
+    "mean": 0.0,
+    "std": 1.0,
+    "spacing": 0.439,
+    "proposed": false
+   }
+  },
+  {
+   "id": "SwordSlash2/r0/c17",
+   "sliders": {
+    "time": 0.18,
+    "weight": 0.59,
+    "space": -0.74,
+    "flow": -0.97,
+    "arms": "habit:1:down_back",
+    "variant": 3
+   },
+   "lineage": [
+    "dossier:sword_slash_set"
+   ],
+   "clip": "build/candidates/SwordSlash2/round_0/c17.clip.json",
+   "hit_t": 0.283333,
+   "seconds": 0.92,
+   "warnings": [
+    "vocab: whip_sword_arm 81.12 outside loved p10-p90 [106.888, 162.762]",
+    "vocab: swing_sword_arm 38.64 outside loved p10-p90 [51.043, 140.638]"
+   ],
+   "intent_read": {
+    "intent": "proper",
+    "tempo_deg_s": 1007.3,
+    "snap_frames": 8,
+    "amp_deg": 134.3
+   },
+   "gallery": {
+    "role": "spread",
+    "mean": 0.0,
+    "std": 1.0,
+    "spacing": 0.4611,
+    "proposed": false
+   }
+  },
+  {
+   "id": "SwordSlash2/r0/c13",
+   "sliders": {
+    "time": 0.48,
+    "weight": -0.48,
+    "space": 0.06,
+    "flow": -0.36,
+    "arms": "prior:1:out",
+    "variant": 2
+   },
+   "lineage": [
+    "dossier:sword_slash_set"
+   ],
+   "clip": "build/candidates/SwordSlash2/round_0/c13.clip.json",
+   "hit_t": 0.25,
+   "seconds": 0.83,
+   "warnings": [
+    "vocab: whip_sword_arm 106.06 outside loved p10-p90 [106.888, 162.762]",
+    "vocab: swing_free_arm 37.70 outside loved p10-p90 [39.102, 124.183]"
+   ],
+   "intent_read": {
+    "intent": "proper",
+    "tempo_deg_s": 1136.6,
+    "snap_frames": 7,
+    "amp_deg": 132.6
+   },
+   "gallery": {
+    "role": "spread",
+    "mean": 0.0,
+    "std": 1.0,
+    "spacing": 0.439,
+    "proposed": false
+   }
+  }
+ ],
+ "rejected": [
+  {
+   "id": "SwordSlash2/r0/c0",
+   "sliders": {
+    "time": -0.15,
+    "weight": -0.96,
+    "space": -0.37,
+    "flow": -0.18,
+    "arms": "habit:0:out",
+    "variant": 0
+   },
+   "why": [
+    "intent: reads calm (810.6 deg/s), asked proper"
+   ]
+  },
+  {
+   "id": "SwordSlash2/r0/c1",
+   "sliders": {
+    "time": -0.8,
+    "weight": -0.03,
+    "space": 0.94,
+    "flow": -0.93,
+    "arms": "habit:1:down_back",
+    "variant": 1
+   },
+   "why": [
+    "intent: reads calm (652.5 deg/s), asked proper"
+   ]
+  },
+  {
+   "id": "SwordSlash2/r0/c2",
+   "sliders": {
+    "time": -0.96,
+    "weight": -0.17,
+    "space": 0.72,
+    "flow": -0.74,
+    "arms": "habit:2:up",
+    "variant": 2
+   },
+   "why": [
+    "intent: reads calm (576.0 deg/s), asked proper"
+   ]
+  },
+  {
+   "id": "SwordSlash2/r0/c3",
+   "sliders": {
+    "time": -0.73,
+    "weight": -0.82,
+    "space": -0.6,
+    "flow": -0.3,
+    "arms": "prior:0:down_back",
+    "variant": 3
+   },
+   "why": [
+    "intent: reads calm (622.2 deg/s), asked proper"
+   ]
+  },
+  {
+   "id": "SwordSlash2/r0/c5",
+   "sliders": {
+    "time": -0.53,
+    "weight": 0.26,
+    "space": 0.3,
+    "flow": -0.14,
+    "arms": "prior:1:out",
+    "variant": 1
+   },
+   "why": [
+    "intent: reads calm (641.5 deg/s), asked proper"
+   ]
+  },
+  {
+   "id": "SwordSlash2/r0/c6",
+   "sliders": {
+    "time": -0.41,
+    "weight": 0.75,
+    "space": 0.52,
+    "flow": -0.52,
+    "arms": "habit:1:out",
+    "variant": 2
+   },
+   "why": [
+    "dossier: torso_turn 54.038 outside [60.0, 165.0]"
+   ]
+  },
+  {
+   "id": "SwordSlash2/r0/c7",
+   "sliders": {
+    "time": 0.58,
+    "weight": -0.4,
+    "space": 0.82,
+    "flow": -0.79,
+    "arms": "habit:2:across",
+    "variant": 3
+   },
+   "why": [
+    "intent: reads calm (172.2 deg/s), asked proper"
+   ]
+  },
+  {
+   "id": "SwordSlash2/r0/c8",
+   "sliders": {
+    "time": 0.93,
+    "weight": 0.06,
+    "space": -0.97,
+    "flow": -0.26,
+    "arms": "habit:0:out",
+    "variant": 1
+   },
+   "why": [
+    "owner fault: arm-only (hand_sweep_studs 2.696 < 3.0)"
+   ]
+  },
+  {
+   "id": "SwordSlash2/r0/c9",
+   "sliders": {
+    "time": -0.03,
+    "weight": 0.42,
+    "space": 0.6,
+    "flow": -0.57,
+    "arms": "habit:1:down_back",
+    "variant": 2
+   },
+   "why": [
+    "dossier: torso_turn 59.444 outside [60.0, 165.0]"
+   ]
+  },
+  {
+   "id": "SwordSlash2/r0/c11",
+   "sliders": {
+    "time": -0.59,
+    "weight": -0.74,
+    "space": -0.5,
+    "flow": -0.08,
+    "arms": "prior:0:down_back",
+    "variant": 0
+   },
+   "why": [
+    "intent: reads calm (625.8 deg/s), asked proper"
+   ]
+  },
+  {
+   "id": "SwordSlash2/r0/c12",
+   "sliders": {
+    "time": 0.42,
+    "weight": -0.27,
+    "space": -0.84,
+    "flow": -0.69,
+    "arms": "habit:0:down_back",
+    "variant": 1
+   },
+   "why": [
+    "owner fault: arm-only (hand_sweep_studs 2.655 < 3.0)"
+   ]
+  },
+  {
+   "id": "SwordSlash2/r0/c14",
+   "sliders": {
+    "time": 0.86,
+    "weight": 0.81,
+    "space": -0.18,
+    "flow": -0.86,
+    "arms": "habit:1:out",
+    "variant": 3
+   },
+   "why": [
+    "physics: snaps ['Left Leg']"
+   ]
+  },
+  {
+   "id": "SwordSlash2/r0/c15",
+   "sliders": {
+    "time": -0.3,
+    "weight": 0.94,
+    "space": 0.15,
+    "flow": -0.46,
+    "arms": "habit:2:across",
+    "variant": 0
+   },
+   "why": [
+    "dossier: torso_turn 52.558 outside [60.0, 165.0]"
+   ]
+  }
+ ],
+ "gallery": {
+  "model": "nothing learned yet (0 candidate(s) shown, no pick or rejection of the owner's on them)",
+  "pool": 5,
+  "measure": "motion",
+  "sheet": [
+   0.439,
+   0.4851
+  ],
+  "first_built": [
+   0.3759,
+   0.4343
+  ],
+  "roles": {
+   "spread": 3
+  },
+  "diversity_min": 0.8382,
+  "diversity_clones": 0,
+  "evidence": {
+   "rounds": 0,
+   "shown": 0,
+   "picks": 0,
+   "pairs": 0,
+   "rejected": 0,
+   "all_bad_rounds": 0,
+   "other_generator": 0
+  },
+  "unshown": 2
+ }
+}

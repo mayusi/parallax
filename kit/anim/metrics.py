@@ -8,7 +8,9 @@ import json
 import os
 import sys
 
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+HERE = os.path.dirname(os.path.abspath(__file__))
+ROOT = os.path.abspath(os.path.join(HERE, "..", ".."))
+sys.path.insert(0, HERE)
 import clip as C  # noqa: E402
 
 
@@ -19,7 +21,8 @@ def main(argv):
         return 1
     path = argv[0]
     clip = C.load_clip(path)
-    rig = C.load_rig(clip["rig"])
+    rig_root = "." if os.path.isfile(C.rig_path(clip["rig"], ".")) else ROOT
+    rig = C.load_rig(clip["rig"], root=rig_root)
     m = C.metrics(clip, rig)
     # THE WEAPON IN A HAND AT EVERY FRAME (kit/anim/in_hand.py; the owner's method lists 2026-11-13, attachment
     # sockets): the weapon out of both hands with no toss declared by the clip's events is a problem of the clip
@@ -67,11 +70,20 @@ def main(argv):
     if unfinished:
         m["problems"].append(unfinished)
     # THE STRIKE AS THE PLAYER'S CAMERA SEES IT (kit/anim/camera_read.py; the owner's older list, AN-36): how much of
-    # the strike is seen to move from behind and from 45 degrees to either side - a reading, never a failure
+    # the strike is seen to move from behind and from 45 degrees to either side — never silently dropped!
     import camera_read as CR
-    seen, _ = CR.gate(clip)
+    seen, cam_problem = CR.gate(clip)
     if seen is not None:
         m["camera"] = seen
+    if cam_problem:
+        m.setdefault("warnings", []).append(cam_problem)
+        # Fail hard when critically unreadable at player game distance (< 0.12) or strict mode requested
+        worst_cam = None
+        if isinstance(seen, dict):
+            vals = [float(v) for v in seen.values() if isinstance(v, (int, float))]
+            worst_cam = min(vals) if vals else None
+        if os.environ.get("PARALLAX_STRICT_CAMERA_READ") == "1" or (worst_cam is not None and worst_cam < 0.12):
+            m["problems"].append(cam_problem)
     # A JOINT THAT TURNS FASTER THAN THE FRAMES CAN CARRY (kit/anim/fast_turns.py): over 90 degrees between two frames
     # the way round is not defined - a swing of two big steps side by side, which the pop gate does not see
     import fast_turns as FT

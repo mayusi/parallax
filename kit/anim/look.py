@@ -127,6 +127,8 @@ def build_katana(length, grip):
     real = _built_katana()
     if real is not None:
         return real, half
+    if os.environ.get("KIT_LOOK_STANDIN") != "1":
+        print("[warn] look: built katana model missing (build/models/katana.blend); rendering visible stand-in — run lune run kit asset katana", file=sys.stderr)
     tsuba_y = grip + 0.1
     tip_y = tsuba_y + (length - half)
     verts, faces = [], []

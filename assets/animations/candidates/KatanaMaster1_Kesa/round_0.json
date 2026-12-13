@@ -1,0 +1,288 @@
+{
+ "schema": 1,
+ "name": "KatanaMaster1_Kesa",
+ "dossier": "sword_slash_set",
+ "round": 0,
+ "seed": 1806,
+ "builder": "proc_blade",
+ "efforts": 2,
+ "reach": {
+  "time": [
+   2.5,
+   2.0
+  ],
+  "weight": [
+   1.5,
+   2.5
+  ],
+  "space": [
+   2.0,
+   1.0
+  ],
+  "flow": [
+   2.5,
+   2.5
+  ]
+ },
+ "lines": [
+  {
+   "kind": null,
+   "deg": 0
+  },
+  {
+   "kind": "yaw",
+   "deg": 25
+  },
+  {
+   "kind": "tilt",
+   "deg": -25
+  },
+  {
+   "kind": "tilt",
+   "deg": 25
+  }
+ ],
+ "change": "round 0: the dossier's keys spread over the four effort sliders",
+ "parents": [],
+ "candidates": [
+  {
+   "id": "KatanaMaster1_Kesa/r0/c0",
+   "sliders": {
+    "time": -0.1,
+    "weight": 0.09,
+    "space": 0.63,
+    "flow": 0.64,
+    "arms": "habit:0:out",
+    "variant": 0
+   },
+   "lineage": [
+    "dossier:sword_slash_set"
+   ],
+   "clip": "build/candidates/KatanaMaster1_Kesa/round_0/c0.clip.json",
+   "hit_t": 0.45,
+   "seconds": 0.97,
+   "warnings": [
+    "vocab: whip_sword_arm 64.49 outside loved p10-p90 [106.888, 162.762]",
+    "vocab: swing_lead_leg 69.80 outside loved p10-p90 [10.308, 62.865]"
+   ],
+   "gallery": {
+    "role": "spread",
+    "mean": 0.0,
+    "std": 1.0,
+    "spacing": 0.2627,
+    "proposed": false
+   }
+  },
+  {
+   "id": "KatanaMaster1_Kesa/r0/c12",
+   "sliders": {
+    "time": 0.26,
+    "weight": 0.85,
+    "space": -0.81,
+    "flow": -0.42,
+    "arms": "habit:0:down_back",
+    "variant": 1
+   },
+   "lineage": [
+    "dossier:sword_slash_set"
+   ],
+   "clip": "build/candidates/KatanaMaster1_Kesa/round_0/c12.clip.json",
+   "hit_t": 0.35,
+   "seconds": 0.87,
+   "warnings": [
+    "vocab: swing_sword_arm 42.71 outside loved p10-p90 [51.043, 140.638]",
+    "vocab: swing_free_arm 38.17 outside loved p10-p90 [39.102, 124.183]",
+    "vocab: swing_lead_leg 74.37 outside loved p10-p90 [10.308, 62.865]"
+   ],
+   "gallery": {
+    "role": "spread",
+    "mean": 0.0,
+    "std": 1.0,
+    "spacing": 0.2938,
+    "proposed": false
+   }
+  },
+  {
+   "id": "KatanaMaster1_Kesa/r0/c7",
+   "sliders": {
+    "time": 0.48,
+    "weight": 0.97,
+    "space": 0.86,
+    "flow": 0.96,
+    "arms": "habit:2:across",
+    "variant": 3
+   },
+   "lineage": [
+    "dossier:sword_slash_set"
+   ],
+   "clip": "build/candidates/KatanaMaster1_Kesa/round_0/c7.clip.json",
+   "hit_t": 0.316667,
+   "seconds": 0.82,
+   "warnings": [
+    "vocab: swing_lead_leg 83.46 outside loved p10-p90 [10.308, 62.865]"
+   ],
+   "gallery": {
+    "role": "spread",
+    "mean": 0.0,
+    "std": 1.0,
+    "spacing": 0.3678,
+    "proposed": false
+   }
+  },
+  {
+   "id": "KatanaMaster1_Kesa/r0/c1",
+   "sliders": {
+    "time": 0.04,
+    "weight": -0.25,
+    "space": -0.31,
+    "flow": 0.15,
+    "arms": "habit:1:down_back",
+    "variant": 1
+   },
+   "lineage": [
+    "dossier:sword_slash_set"
+   ],
+   "clip": "build/candidates/KatanaMaster1_Kesa/round_0/c1.clip.json",
+   "hit_t": 0.4,
+   "seconds": 0.93,
+   "warnings": [
+    "vocab: whip_sword_arm 89.18 outside loved p10-p90 [106.888, 162.762]"
+   ],
+   "gallery": {
+    "role": "spread",
+    "mean": 0.0,
+    "std": 1.0,
+    "spacing": 0.3243,
+    "proposed": false
+   }
+  },
+  {
+   "id": "KatanaMaster1_Kesa/r0/c9",
+   "sliders": {
+    "time": -0.85,
+    "weight": 0.92,
+    "space": -0.41,
+    "flow": 0.42,
+    "arms": "habit:1:down_back",
+    "variant": 2
+   },
+   "lineage": [
+    "dossier:sword_slash_set"
+   ],
+   "clip": "build/candidates/KatanaMaster1_Kesa/round_0/c9.clip.json",
+   "hit_t": 0.533333,
+   "seconds": 1.22,
+   "warnings": [
+    "vocab: swing_lead_leg 97.25 outside loved p10-p90 [10.308, 62.865]"
+   ],
+   "gallery": {
+    "role": "spread",
+    "mean": 0.0,
+    "std": 1.0,
+    "spacing": 0.2937,
+    "proposed": false
+   }
+  },
+  {
+   "id": "KatanaMaster1_Kesa/r0/c11",
+   "sliders": {
+    "time": 0.93,
+    "weight": 0.7,
+    "space": 0.13,
+    "flow": -0.46,
+    "arms": "prior:0:down_back",
+    "variant": 0
+   },
+   "lineage": [
+    "dossier:sword_slash_set"
+   ],
+   "clip": "build/candidates/KatanaMaster1_Kesa/round_0/c11.clip.json",
+   "hit_t": 0.233333,
+   "seconds": 0.7,
+   "warnings": [
+    "vocab: whip_sword_arm 36.32 outside loved p10-p90 [106.888, 162.762]",
+    "vocab: swing_lead_leg 73.98 outside loved p10-p90 [10.308, 62.865]"
+   ],
+   "gallery": {
+    "role": "spread",
+    "mean": 0.0,
+    "std": 1.0,
+    "spacing": 0.2627,
+    "proposed": false
+   }
+  }
+ ],
+ "rejected": [
+  {
+   "id": "KatanaMaster1_Kesa/r0/c2",
+   "sliders": {
+    "time": 0.35,
+    "weight": 0.74,
+    "space": -0.97,
+    "flow": 0.74,
+    "arms": "habit:2:up",
+    "variant": 2
+   },
+   "why": [
+    "engine: pops: Head 40 deg at 0.38 s, Left Arm 29 deg at 0.38 s \u2014 a one-frame snap; sprea",
+    "physics: snaps ['Left Arm', 'Left Leg']"
+   ]
+  },
+  {
+   "id": "KatanaMaster1_Kesa/r0/c6",
+   "sliders": {
+    "time": -0.52,
+    "weight": 0.31,
+    "space": 0.04,
+    "flow": -0.58,
+    "arms": "habit:1:out",
+    "variant": 2
+   },
+   "why": [
+    "owner fault: arm-only (hand_sweep_studs 2.951 < 3.0)"
+   ]
+  },
+  {
+   "id": "KatanaMaster1_Kesa/r0/c10",
+   "sliders": {
+    "time": -0.65,
+    "weight": 0.36,
+    "space": 0.7,
+    "flow": -0.51,
+    "arms": "habit:2:up",
+    "variant": 3
+   },
+   "why": [
+    "owner fault: arm-only (hand_sweep_studs 2.584 < 3.0)"
+   ]
+  }
+ ],
+ "gallery": {
+  "model": "nothing learned yet (0 candidate(s) shown, no pick or rejection of the owner's on them)",
+  "pool": 15,
+  "measure": "motion",
+  "sheet": [
+   0.2627,
+   0.4166
+  ],
+  "first_built": [
+   0.1413,
+   0.3365
+  ],
+  "roles": {
+   "spread": 6
+  },
+  "diversity_min": 0.5807,
+  "diversity_clones": 0,
+  "evidence": {
+   "rounds": 0,
+   "shown": 0,
+   "picks": 0,
+   "pairs": 0,
+   "rejected": 0,
+   "all_bad_rounds": 0,
+   "other_generator": 0
+  },
+  "unshown": 9
+ }
+}

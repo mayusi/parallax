@@ -15,6 +15,7 @@ import sys
 import numpy as np
 
 HERE = os.path.dirname(os.path.abspath(__file__))
+ROOT = os.path.abspath(os.path.join(HERE, "..", ".."))
 if HERE not in sys.path:
     sys.path.insert(0, HERE)
 import proc_director as DR  # noqa: E402
@@ -28,10 +29,17 @@ REQUIRED = {"move": str, "sources": list, "phases": list, "reading_cues": list, 
 MIN = {"sources": 3, "phases": 3, "reading_cues": 3, "mistakes": 3, "checks": 5}
 
 
+def _resolve_repo_path(p):
+    if os.path.isabs(p) or os.path.exists(p):
+        return p
+    cand = os.path.join(ROOT, p)
+    return cand if os.path.exists(cand) else p
+
+
 def require(name):
     """load a dossier and refuse an incomplete one: every section present, enough sources / phases / cues / mistakes /
     checks, every source says what was TAKEN from it, every check names its measure, range and why"""
-    path = os.path.join(DIR, f"{name}.json")
+    path = _resolve_repo_path(os.path.join(DIR, f"{name}.json"))
     if not os.path.exists(path):
         raise SystemExit(f"no dossier for '{name}': research the move first -> {path} (see roundhouse_kick.json)")
     d = json.load(open(path, encoding="utf-8"))
@@ -60,11 +68,14 @@ def locked(name):
     evidence). Mirrors kit/lib/locks.luau: only a record whose `by` starts with "owner" (and `who`, if any, is owner)
     counts."""
     try:
-        L = json.load(open(LOCKS, encoding="utf-8"))
+        L = json.load(open(_resolve_repo_path(LOCKS), encoding="utf-8"))
     except (OSError, ValueError):
         L = {}
     old = {str(f).lower() for f in ((L.get("grandfathered") or {}).get("anim") or [])}
-    if f"{DIR}/{name}.json".replace(os.sep, "/").lower() in old:  # case-insensitive, as Windows file names are
+    if (
+        f"assets/animations/dossiers/{name}.json".lower() in old
+        or f"{DIR}/{name}.json".replace(os.sep, "/").lower() in old
+    ):  # case-insensitive, as Windows file names are
         return False
     w = ((L.get("waivers") or {}).get("anim") or {}).get(name)
     owner = (isinstance(w, dict) and str(w.get("who", "owner")).lower() == "owner"
@@ -82,7 +93,8 @@ def direction_missing(d):
         return []
     if not isinstance(piece, str) or "TODO" in piece:
         return ["direction: decide it first - lune run kit anim direction <Piece> --new, then name it in the dossier"]
-    doc = os.path.join("assets", "animations", "direction", f"{piece}.md")
+    doc_cwd = os.path.join("assets", "animations", "direction", f"{piece}.md")
+    doc = doc_cwd if os.path.isfile(doc_cwd) else os.path.join(ROOT, "assets", "animations", "direction", f"{piece}.md")
     if not os.path.isfile(doc):
         return [f"direction: {doc} does not exist (lune run kit anim direction {piece} --new)"]
     sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
@@ -135,7 +147,7 @@ def rejection_missing(d, clip_names):
     note) with `changed` - what the dossier now says differently. A rejected move's dossier must also be schema 2
     (measured evidence). So a 'no' is never answered by re-keying blind"""
     try:
-        allv = json.load(open(VERDICTS, encoding="utf-8")).get("verdicts") or {}
+        allv = json.load(open(_resolve_repo_path(VERDICTS), encoding="utf-8")).get("verdicts") or {}
     except (OSError, ValueError):
         return []
     names = set(clip_names) | set(d.get("clips") or [])
@@ -189,7 +201,7 @@ def snake(name):
 def legacy():
     """clip sources made BEFORE the dossier rule (owner 2026-10-14): grandfathered, never extended"""
     try:
-        return set(json.load(open(LEGACY, encoding="utf-8"))["sources"])
+        return set(json.load(open(_resolve_repo_path(LEGACY), encoding="utf-8"))["sources"])
     except (OSError, ValueError, KeyError):
         return set()
 
@@ -262,7 +274,7 @@ def phases_for(d, times, hit_t=None):
 REFERENCE_VIEWS = ("player", "side", "top", "front")     # the view of OURS a reference frame was filmed like
 
 
-def reference_frames(d, root="."):
+def reference_frames(d, root=ROOT):
     """the dossier's REFERENCE FRAMES (`reference_frames`): the real move's own pictures, by phase - what a key pose is
     LOOKED AT beside (kit anim sheet, kit anim compare). Each entry: {phase, video + t (seconds into that clip) |
     image (a still picture), game_t (the moment of OUR clip it answers), note, source (a sources[] id), view (which of
@@ -272,12 +284,13 @@ def reference_frames(d, root="."):
     -> [{..., path, missing: why it cannot be shown or None}]"""
     names = {p.get("name") for p in d.get("phases") or [] if isinstance(p, dict)}
     out = []
+    base = root or ROOT
     for r in d.get("reference_frames") or []:
         if not isinstance(r, dict):
             continue
         e = dict(r)
         src = r.get("video") or r.get("image")
-        e["path"] = os.path.join(root, src) if isinstance(src, str) and not os.path.isabs(src) else src
+        e["path"] = os.path.join(base, src) if isinstance(src, str) and not os.path.isabs(src) else src
         why = None
         if not isinstance(src, str) or not src:
             why = "names no video and no image"
@@ -294,7 +307,7 @@ def reference_frames(d, root="."):
     return out
 
 
-def reference_for(d, t, root=".", refs=None, phase=False):
+def reference_for(d, t, root=ROOT, refs=None, phase=False):
     """the reference frame a key pose at game time t is looked at beside: its PHASE's frame, the one whose game_t is
     nearest when the phase has several. `phase`: the pose's phase when the caller knows it (phases_for; a clip not
     timed like its dossier: the frame nearest the END of the phase, the pose it arrives at); left out: phase_at(d, t).
@@ -532,7 +545,7 @@ def sword_measures(c, d):
         vals["body_drive_studs"] = float(-(world(hi_, pp[hi_, 0])[2] - world(0, pp[0, 0])[2]))
         pose = {j: list(qq[hi_, k]) + list(pp[hi_, k]) for k, j in enumerate(J)}
         vals["guard_hands_min_height_studs"] = float(min(DR.end(pose, a)[1] for a in ("Right Arm", "Left Arm")))
-        rep = SK.arm_sink_report(c, C.load_rig("r6"), 0.0)
+        rep = SK.arm_sink_report(c, C.load_rig("r6", root=ROOT), 0.0)
         vals["arm_sink_max"] = float(rep["worst"]) if rep else 0.0
         vals["hit_time_s"] = float(hi_ / fps)
     fns = {k: (lambda ck, k=k: vals.get(k, float("nan"))) for k in vals}
@@ -549,18 +562,34 @@ def body_pose_fns(c):
     (studs under rest) and the lowest point of any part over the floor (rest root = 3 over it). A check picks a
     statistic: {"leg": "R"|"L", "stat": "mean"|"min"|"max"|"range"|"at", "t": s (with "at"; "end" = the last frame)}"""
     import clip as C
-    rig = C.load_rig("R6")
+    rig = C.load_rig("R6", root=ROOT)
     W = C.world_frames(c, rig)
     n = len(W)
     rows = {k: np.zeros(n) for k in ("pitchR", "pitchL", "splayR", "splayL", "slideR", "slideL", "lean", "roll",
                                      "drop", "lowest")}
+    sole_loc = np.array([0.0, -1.0, 0.0, 1.0], dtype=float)
+    r_sole_y = np.zeros(n)
+    l_sole_y = np.zeros(n)
+    up_ys = np.zeros(n)
+    t_ys = np.zeros(n)
+    up_hip_gaps = []
+    inv_t_ys = []
+    max_inv_splay = 0.0
     for i, fr in enumerate(W):
         T = fr["Torso"]
-        up = T[:3, :3] @ np.array([0.0, 1.0, 0.0])
+        Rt = T[:3, :3]
+        up = Rt @ np.array([0.0, 1.0, 0.0])
+        up_ys[i] = float(T[1, 1])
+        t_ys[i] = float(T[1, 3])
+        if up_ys[i] < 0.0:
+            inv_t_ys.append(t_ys[i])
         rows["lean"][i] = math.degrees(math.atan2(-up[2], up[1]))
         rows["roll"][i] = math.degrees(math.atan2(up[0], up[1]))
         rows["drop"][i] = -float(T[1, 3])
         rows["lowest"][i] = min(C.lowest(rig, p, fr[p]) for p in fr if p in rig["sizes"] and p != rig["root"]) + 3.0
+        r_sole_y[i] = float((fr["Right Leg"] @ sole_loc)[1])
+        l_sole_y[i] = float((fr["Left Leg"] @ sole_loc)[1])
+        sole_i = min(r_sole_y[i], l_sole_y[i])
         for side, part, hx in (("R", "Right Leg", 0.5), ("L", "Left Leg", -0.5)):
             m = fr[part]
             top = (m @ np.array([0.0, 1.0, 0.0, 1.0]))[:3]
@@ -570,12 +599,50 @@ def body_pose_fns(c):
             rows["pitch" + side][i] = math.degrees(math.atan2(-d[2], -d[1]))
             rows["splay" + side][i] = math.degrees(math.asin(max(-1.0, min(1.0, d[0] * (1 if side == "R" else -1)
                                                                     / max(1e-9, float(np.linalg.norm(d)))))))
-            rows["slide" + side][i] = float((top - hip) @ (T[:3, :3] @ np.array([0.0, 1.0, 0.0])))
+            rows["slide" + side][i] = float((top - hip) @ (Rt @ np.array([0.0, 1.0, 0.0])))
+            if up_ys[i] >= 0.70 and sole_i > -2.80:
+                up_hip_gaps.append(float(np.linalg.norm(top - hip)))
+            if up_ys[i] < 0.20:
+                d_leg = Rt.T @ d
+                inv_sp = math.degrees(math.asin(min(1.0, abs(float(d_leg[0])) / max(1e-9, float(np.linalg.norm(d_leg))))))
+                max_inv_splay = max(max_inv_splay, inv_sp)
     fps = float(c.get("fps", 60))
+
+    def _yaw_err(fr):
+        fwd = fr["Torso"][:3, :3] @ np.array([0.0, 0.0, -1.0], dtype=float)
+        return math.degrees(math.atan2(abs(float(fwd[0])), float(-fwd[2])))
+
+    sole_start = float(min(r_sole_y[0], l_sole_y[0]) + 3.0) if n else 0.0
+    sole_end = float(min(r_sole_y[-1], l_sole_y[-1]) + 3.0) if n else 0.0
+    facing_start = _yaw_err(W[0]) if n else 0.0
+    facing_end = _yaw_err(W[-1]) if n else 0.0
+
+    times = np.asarray(c.get("times") or [i / max(fps, 1.0) for i in range(n)], dtype=float)
+    dt = np.maximum(np.diff(times), 1e-6) if n > 1 else np.array([1.0 / max(fps, 1.0)])
+    parts = [p for p in ("Torso", "Head", "Right Arm", "Left Arm", "Right Leg", "Left Leg") if p in W[0]]
+    k_tail = 0
+    for i in range(n - 2, -1, -1):
+        max_ang_s = 0.0
+        max_lin_s = 0.0
+        for p in parts:
+            dR = W[i][p][:3, :3].T @ W[i + 1][p][:3, :3]
+            tr = max(-1.0, min(1.0, (float(dR[0, 0] + dR[1, 1] + dR[2, 2]) - 1.0) * 0.5))
+            max_ang_s = max(max_ang_s, math.degrees(math.acos(tr)) / float(dt[i]))
+            max_lin_s = max(max_lin_s, float(np.linalg.norm(W[i + 1][p][:3, 3] - W[i][p][:3, 3])) / float(dt[i]))
+        if max_ang_s <= 210.0 and max_lin_s <= 4.8:
+            k_tail += 1
+        else:
+            break
+    dead_tail_share = float(k_tail) / float(max(1, n))
+    up_hip_max = max(up_hip_gaps) if up_hip_gaps else 0.0
+    inv_t_mean = float(np.mean(inv_t_ys)) if inv_t_ys else 0.0
 
     def stat(key):
         def f(ck):
-            v = rows[key + str(ck.get("leg", ""))] if key in ("pitch", "splay", "slide") else rows[key]
+            if key == "splay" and not ck.get("leg"):
+                v = np.maximum(rows["splayR"], rows["splayL"])
+            else:
+                v = rows[key + str(ck.get("leg", ""))] if key in ("pitch", "splay", "slide") else rows[key]
             s = ck.get("stat", "mean")
             if s == "at":
                 t = ck.get("t", 0)
@@ -585,7 +652,15 @@ def body_pose_fns(c):
         return f
     return {"leg_pitch_deg": stat("pitch"), "leg_splay_deg": stat("splay"), "leg_slide_studs": stat("slide"),
             "torso_lean_deg": stat("lean"), "torso_roll_deg": stat("roll"), "torso_drop_studs": stat("drop"),
-            "lowest_part_studs": stat("lowest")}
+            "lowest_part_studs": stat("lowest"),
+            "sole_start_clearance_studs": lambda _ck: sole_start,
+            "sole_end_clearance_studs": lambda _ck: sole_end,
+            "facing_start_err_deg": lambda _ck: facing_start,
+            "facing_end_err_deg": lambda _ck: facing_end,
+            "dead_tail_share": lambda _ck: dead_tail_share,
+            "upright_hip_gap_studs": lambda _ck: up_hip_max,
+            "inv_torso_max_y": lambda _ck: inv_t_mean,
+            "inv_leg_splay_deg": lambda _ck: max_inv_splay}
 
 
 FP_EYE = np.array([0.0, 1.5, 0.0])          # the first-person camera: the head's centre (root + 1.5), looking -z
@@ -735,7 +810,7 @@ def fp_measures(c, d):
         vals["shots_from_a_gun_in_the_air"] = float(sum(
             1 for e in shots if up("L" if str(e.get("value", "")).upper() == "L" else "R", float(e.get("t", 0.0)))))
     if n:
-        rig = C.load_rig("r6")
+        rig = C.load_rig("r6", root=ROOT)
         blocked = 0
         for i in range(n):
             W = C.fk(rig, C.character_transforms(c, rig, i))
@@ -836,7 +911,7 @@ def cut_measures(c, tp_camera=None):
     if tp_camera is not None:
         # the WHOLE clip (a trick, a twirl: the blade IS the show - the governor 2026-11-04), every 3rd frame, Hit or not
         # (a toss has none); an arms-only clip's other parts at rest
-        rig = C.load_rig("r6")
+        rig = C.load_rig("r6", root=ROOT)
         full = dict(c, joints=dict(c["joints"]))
         for j in J:
             full["joints"].setdefault(j, {"frames": [[0, 0, 0, 1, 0, 0, 0]] * len(c["times"])})
@@ -863,7 +938,7 @@ def cut_measures(c, tp_camera=None):
     if hit is None:
         # (a trick with no Hit - a toss: its legs' widest angle is still a whole-clip number)
         if all(lg in (c.get("joints") or {}) for lg in ("Right Leg", "Left Leg")):
-            Wl = C.world_frames(c, C.load_rig("r6"))
+            Wl = C.world_frames(c, C.load_rig("r6", root=ROOT))
             out["leg_angle_max_deg"] = float(max(np.degrees(np.arccos(np.clip(w[lg][1, 1] / max(np.linalg.norm(w[lg][:3, 1]), 1e-9), -1, 1)))
                                                  for w in Wl for lg in ("Right Leg", "Left Leg")))
         return out
@@ -881,7 +956,7 @@ def cut_measures(c, tp_camera=None):
     out["cut_front_share"] = float(np.mean([front(mid[i]) for i in cut])) if cut else 0.0
     out["cut_arm_drive"] = float(np.mean([gv[i - 1] / max(v[i - 1], 1e-9) for i in cut])) if cut else 0.0
     if all(lg in (c.get("joints") or {}) for lg in ("Right Leg", "Left Leg")):
-        W = C.world_frames(c, C.load_rig("r6"))
+        W = C.world_frames(c, C.load_rig("r6", root=ROOT))
         sole = {lg: np.array([(w[lg] @ np.array([0, -1.0, 0, 1]))[:3] for w in W]) for lg in ("Right Leg", "Left Leg")}
         out["stance_split_hit_studs"] = float(abs(sole["Right Leg"][at, 2] - sole["Left Leg"][at, 2]))
         floor = min(sole["Right Leg"][0, 1], sole["Left Leg"][0, 1])
@@ -905,7 +980,7 @@ def cut_measures(c, tp_camera=None):
                for w in W for lg in ("Right Leg", "Left Leg")]
         out["leg_angle_max_deg"] = float(max(ang))
         if tp_camera is not None and cut:
-            rig = C.load_rig("r6")
+            rig = C.load_rig("r6", root=ROOT)
             seen = []
             for i in cut:
                 seen += blade_seen(W[i], rig, *_blade_view(c, i, grip[i], tip[i], tp_camera))
@@ -924,7 +999,7 @@ def clear_measures(c):
       arm_socket_out_studs  the most either arm slides sideways OUT of its shoulder (the loved R6 strikes: p50 0.31,
                             p90 0.67 - r6_vocab weapon slide_outward)"""
     import clip as C
-    rig = C.load_rig("r6")
+    rig = C.load_rig("r6", root=ROOT)
     W = C.world_frames(c, rig)
     out = {"arm_socket_out_studs": 0.0}
     for arm, s in (("Right Arm", 1.0), ("Left Arm", -1.0)):
@@ -967,7 +1042,7 @@ def pose_measures(c):
         t_c = next((float(e["t"]) for e in evs if e.get("name") == "Hit"), None)
     if t_c is None or not c.get("joints"):
         return out
-    rig = C.load_rig("r6")
+    rig = C.load_rig("r6", root=ROOT)
     W = C.world_frames(c, rig)
     fps = float(c.get("fps", 60))
     n = len(W)
@@ -1015,38 +1090,39 @@ def measures(c, d):
         return sword_measures(c, d)
     if d["build"].get("builder") == "fp_weapon":
         fns, ev = fp_measures(c, d)
-        if (c.get("sword") or {}).get("tip"):
-            # a strike-route clip in a weapon dossier (Greatsword's swings, 2026-10-31): the body's own sword measures too
-            # (the torso's turn, the arms in the body), solved only when a check asks for one
-            cache = {}
+        cache = {}
 
-            def sword(k):
-                if k == "arm_sink_max":                  # (sword_measures keeps it for the unarmed blows)
-                    import clip as C
-                    import strike as SK
-                    rep = SK.arm_sink_report(c, C.load_rig("r6"), 0.0)
-                    return lambda ck: float(rep["worst"]) if rep else 0.0
-                if "f" not in cache:
-                    # a masked clip (a Run version: arms + torso only) has no leg joints - they sit at rest
-                    full = dict(c, joints=dict(c["joints"]))
-                    for j in J:
-                        full["joints"].setdefault(j, {"frames": [[0, 0, 0, 1, 0, 0, 0]] * len(c["times"])})
-                    cache["f"] = sword_measures(full, d)[0]
-                return cache["f"][k]
-            for k in ("torso_yaw_range_deg", "arm_sink_max"):
-                fns.setdefault(k, lambda ck, k=k: sword(k)(ck))
+        def sword(k):
+            if k == "arm_sink_max":                  # (sword_measures keeps it for the unarmed blows)
+                import clip as C
+                import strike as SK
+                rep = SK.arm_sink_report(c, C.load_rig("r6", root=ROOT), 0.0)
+                return lambda ck: float(rep["worst"]) if rep else 0.0
+            if "f" not in cache:
+                # a masked clip (a Run version: arms + torso only) has no leg joints - they sit at rest
+                full = dict(c, joints=dict(c["joints"]))
+                for j in J:
+                    full["joints"].setdefault(j, {"frames": [[0, 0, 0, 1, 0, 0, 0]] * len(c["times"])})
+                cache["f"] = sword_measures(full, d)[0]
+            return cache["f"][k]
+
+        for k in ("torso_yaw_range_deg", "arm_sink_max"):
+            fns.setdefault(k, lambda ck, k=k: sword(k)(ck))
+        for k in CLEAR_MEASURES:
+            fns.setdefault(k, lambda ck, k=k: cache.setdefault("clear", clear_measures(c)).get(k, float("nan")))
+        if (c.get("sword") or {}).get("tip"):
             for k in CUT_MEASURES:
                 fns.setdefault(k, lambda ck, k=k: cache.setdefault("cut", cut_measures(c, (d.get("build") or {}).get("tp_camera"))).get(k, float("nan")))
             for k in POSE_MEASURES:
                 fns.setdefault(k, lambda ck, k=k: cache.setdefault("pose", pose_measures(c)).get(k, float("nan")))
-            for k in CLEAR_MEASURES:
-                fns.setdefault(k, lambda ck, k=k: cache.setdefault("clear", clear_measures(c)).get(k, float("nan")))
             for k in SR.SHAPE_MEASURES:
                 fns.setdefault(k, lambda ck, k=k: cache.setdefault("shape", SR.measure(c)).get(k, float("nan")))
         return fns, ev
     q, p = _world(c)
     n = len(q)
     b = d["build"]
+    if "kick_leg" not in b or "support_leg" not in b:
+        return sword_measures(c, d)
     K, S = b["kick_leg"], b["support_leg"]
     ks, ss = J.index(K), J.index(S)
     ev, ksole = _events(c, d, q, p)
@@ -1155,7 +1231,9 @@ MEASURES = {"head_peak_deg", "head_to_peak_s", "head_speed_deg_s", "torso_peak_d
             "shot_count", "shots_aim_err_max_deg", "toss_flight_min_s", "toss_flight_max_s", "shots_while_other_up",
             "shots_from_a_gun_in_the_air", "tp_center_blocked_share", "hit_tip_speed_share", "tip_floor_min_studs",
             "leg_pitch_deg", "leg_splay_deg", "leg_slide_studs", "torso_lean_deg", "torso_roll_deg", "torso_drop_studs",
-            "lowest_part_studs"} | set(CUT_MEASURES) | set(POSE_MEASURES) | set(CLEAR_MEASURES) | set(SR.SHAPE_MEASURES)
+            "lowest_part_studs", "sole_start_clearance_studs", "sole_end_clearance_studs",
+            "facing_start_err_deg", "facing_end_err_deg", "dead_tail_share",
+            "upright_hip_gap_studs", "inv_torso_max_y", "inv_leg_splay_deg"} | set(CUT_MEASURES) | set(POSE_MEASURES) | set(CLEAR_MEASURES) | set(SR.SHAPE_MEASURES)
 
 
 def applies(ck, name):

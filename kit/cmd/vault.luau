@@ -569,6 +569,42 @@ return function(Cli_: any)
 			do
 				print(`  {line}`)
 			end
+			-- Sprint 8 N6: anim verdicts act on future builds (<= 3 blocks route+settings cross-piece; >= 7 auto-accepts)
+			if kind == "anim" and score ~= nil and flags.inferred ~= true then
+				local clipHint = if fs.isFile(`build/animations/{name}_R6.clip.json`)
+					then `build/animations/{name}_R6.clip.json`
+					elseif fs.isFile(`build/animations/{name}.clip.json`) then `build/animations/{name}.clip.json`
+					else nil
+				if score <= 3 then
+					local argv = {
+						"kit/anim/verdict_actions.py",
+						"reject",
+						name,
+						tostring(score),
+						"--route",
+						tostring(route or "unknown"),
+						"--words",
+						text,
+					}
+					if clipHint then
+						table.insert(argv, "--clip")
+						table.insert(argv, clipHint)
+					end
+					pcall(Run.spawn, "verdict reject", Run.tool("python"), argv, true)
+				elseif score >= 7 then
+					local Accept = require("../qa/accept")
+					local okAcc, accMsg = Accept.accept("anim", name, "", text, false)
+					if okAcc then
+						print(`  {accMsg}`)
+					end
+					local keepArgs = { "kit/anim/verdict_actions.py", "keep", name, tostring(score) }
+					if clipHint then
+						table.insert(keepArgs, "--clip")
+						table.insert(keepArgs, clipHint)
+					end
+					pcall(Run.spawn, "verdict keep", Run.tool("python"), keepArgs, true)
+				end
+			end
 			-- enforced learning (rule 1): this verdict owes its lane a lesson; kit new and kit handoff refuse until paid
 			local owes = false
 			if vdept then

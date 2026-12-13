@@ -598,6 +598,20 @@ function Game.create(name: string): Run.Step
 		`{root}/assets/sounds/_events.json`,
 		'{\n "maxVoices": 32,\n "buses": {},\n "snapshots": {},\n "events": {}\n}\n'
 	)
+	fs.writeFile(
+		`{root}/src/server/MovesBootstrap.server.luau`,
+		"-- Auto-wired Moves bootstrap (Sprint 7 N7): serves every compiled moveset in ReplicatedStorage.KitMoves\n"
+			.. 'local ReplicatedStorage = game:GetService("ReplicatedStorage")\n'
+			.. 'local Moves = require(ReplicatedStorage:WaitForChild("kit"):WaitForChild("Moves"))\n'
+			.. 'local kitMoves = ReplicatedStorage:FindFirstChild("KitMoves") or ReplicatedStorage:WaitForChild("KitMoves", 5)\n'
+			.. "if kitMoves then\n"
+			.. "\tfor _, child in kitMoves:GetChildren() do\n"
+			.. '\t\tif child:IsA("ModuleScript") then\n'
+			.. "\t\t\tMoves.serve(child.Name)\n"
+			.. "\t\tend\n"
+			.. "\tend\n"
+			.. "end\n"
+	)
 	Game.syncKit(name)
 	return Run.step("game new", true, root, { summary = `{root}/ made (brief, layout, Rojo project, kit runtime)` })
 end

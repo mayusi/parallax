@@ -5,6 +5,18 @@ description: Make Roblox R6 character animations (attacks, abilities, emotes, id
 
 # parallax-anim — the route card (the detail is in `reference/`; the record is in `kit/knowledge/vault/anim/`)
 
+## Mandatory Full-Pipeline Quality Contract (Enforced)
+Every new animation MUST use **one canonical universal path**: `lune run kit anim make <Name> "<brief>"`:
+`text (--engine auto|hymotion|direct) / video (--from-video <mp4_or_pt>) / .blend (--from-blend <ref.blend>) -> R6/R15 retarget -> stylize v2 (socket-locked) -> multi-candidate anim_vision tournament + beat-targeted repair -> 3-view visual_review -> pipeline_guard`
+Provenance SHA-256 is stamped to `.verify/make/<Name>.json` and checked by `lune run kit anim guard <Name> [--strict]`:
+1. **No raw `pose_r6.py` bypasses:** Hand-built sparse `.pose.json` / `.clip.json` files without a matching `.verify/make/<Name>.json` provenance hash fail `guard` (and fail unconditionally under `--strict` / `PARALLAX_STRICT_GUARD=1`).
+2. **Unified authoring inputs via `make`:**
+   - **Text (`--engine auto|hymotion|direct`, `--candidates 3`):** Runs `HY-Motion 1.0 Lite` (when ready) or `action_director.py` across multiple seeds/styles, scores every candidate with `anim_vision.py`, picks the highest-scoring non-FAIL winner, and stamps `provenance.tournament`.
+   - **Video (`--from-video <mp4|hmr4d_results.pt>`):** Runs world-grounded `GVHMR` (`gvhmr_bridge.py` / `video_mocap.py --lifter auto`) -> `smpl_retarget.py` -> socket-locked `stylize_r6.py`.
+   - **Reference `.blend` (`--from-blend <ref.blend>` / `mirror`):** Extracts lockstep trajectories, grounds pivot foot, clamps limb sockets, appends recovery.
+3. **Full craft & multi-round vision stack (`stylize` + `vision` + `visual_review` + `guard`):** Applies socket-locked `stylize_r6.py` (max arm detach <= 0.26 studs, optional `--tighten-splay` & `--hitstop-mode engine`), runs `metrics.py` + `proc_gates.py` + `anim_vision.py` -> beat-targeted repair (`--polish-rounds 2`) -> clean helper-free 3-view `visual_review.py` GIF/strip before reporting done.
+4. **Deprecated direct generators (DO NOT invoke standalone for final assets):** `pose_r6.py`, `strike_r6.py`, `gait_r6.py`, `proc_strike.py`, `roto.py`, and unguarded `candidates` bypasses. Route everything through `make`.
+
 Start: `lune run kit status --dept anim` (the rulings, the golden set, the graveyard), then `kit help --stage
 anim:<stage>`. Read `assets/rigs/R6_IK.md` before touching the rig: drive its CONTROLLERS (Body, Head.001,
 Arm.R/L, FKLeg.R/L, Main Controller); never `obj.copy()` the armature; evaluate twice per frame (driver cycle).
@@ -19,6 +31,11 @@ Arm.R/L, FKLeg.R/L, Main Controller); never `obj.copy()` the armature; evaluate 
 - **The route**: its dossier's build block: the builder (strike, fp_weapon, locomotion ...) and its source kinds (.move, .pose, .gait, .import, a script); a clip is taken to the dossier that builds it. A piece made a NEW way (a way gained, not one dropped) refuses its build until
   `kit answer anim <name> --reroute` and every lesson is answered again for the new route (a copied answer
   does not count).
+
+## A SWORD MOVE: the procedural route, legs, and `kit anim auto` (2026-11-28)
+- **The route & stance**: new sword moves belong on `proc_blade` (`--blade <gesture>`, `--footwork planted|turning`), with `stance_pass` standing >= 1.3 studs wide, capped lead leg slide, step landing 4 frames before Hit, and `"recovery": "back" | "none"` bringing the lead foot back to guard on trailing `rest` beats.
+- **`kit anim auto <Name> --dossier <move> [--blade <gesture>] [--intent ...]`** (`kit/anim/autoloop.py`): keeps the move's design untouched when gate-clean and jitter-free; otherwise searches efforts and taste knobs while holding all gates, removes jitter above the loved band (`owner_judge.py`) at minimum drift from the design, and reports generator gaps -> `build/auto/<Name>/run_<K>/`.
+- **`kit anim taste` (rejected 1/10, 2026-11-28)**: making or serving a tap session refuses and quotes the owner's verdict; `--learn` and `--show` still read saved taps (`kit anim candidates ... --taste`).
 
 ## LOOK at the move, large, beside its reference (the studio route's A0, 2026-11-12)
 A pose was judged from 360 x 450 views framed on a sphere round the clip (the body a third of the picture, the blade out
@@ -419,7 +436,8 @@ Every sword move he loved had its key poses designed and corrected BEFORE the in
     them as the sheet; his yes is to the file AS IT WAS (its content, not its bytes): any change to it since makes
     the yes stale. The 213 posed files of 11-14 are frozen in `blocks/_before_blocking_posed.json` (that list
     excuses posed files only). Not asked: a posed file the owner made his own `.blend` of (`kit anim edit`).
-    `kit anim tune` rewrites a posed file per candidate: a posed move made after the rule cannot be tuned before
+    `kit/anim/tune.py` (a library a generator script imports — `from tune import tune`; no `kit anim`
+    command runs it) rewrites a posed file per candidate: a posed move made after the rule cannot be tuned before
     his yes.
   - NOT locked: a hit reaction (simulated from an impulse: it has no key poses - the lock says so); and, never
     read by the lock (card r66z): a `.blend` source and its bake, a keyframe spec, a gait, an import.
@@ -565,6 +583,11 @@ track drives) · a background Studio window plays at 6-10 Hz (time playtests off
 not a light hit (the head whip saturates) · a cut swung in front of the chest hides behind the torso from the game
 camera (check blade seen %, cheat the yaw, widen the follow-through - never a wind-up) · the verdict cap counts NEW
 dossiers without the owner's own score (3), not the `verdict pending` list of inferred ones.
+
+## Runtime modules (`src/kit/`)
+- **AnimGrip**: auto-attached by `AnimRoot.client.luau` whenever a `Tool` with a `Handle` is equipped (opt out via `KitNoAutoGrip = true` attribute on character or Tool; optional `KitGripPoint` / `KitHandOffset` attributes).
+- **Moves**: auto-served on new games by starter `src/server/MovesBootstrap.server.luau` for every compiled `ReplicatedStorage.KitMoves.<Set>`.
+- **AnimAim** / **AnimProp** / **AnimCurve**: `AnimAim.barrel(...)` wires via `KitAim = true` on `ReplicatedStorage.kit` (requires a descendant `Muzzle` + `KitAimTarget`); `AnimProp.attach` / `AnimProp.play` step character-locked props; `AnimCurve.fromSequence` exports 30 Hz CurveAnimations when humans need Curve Editor assets (60 fps combat stays `KeyframeSequence`).
 
 ## Read next
 `reference/04-rigs-*.md` · `reference/05-procedural-locomotion-*.md` · `reference/07-weapon-movesets-*.md` ·

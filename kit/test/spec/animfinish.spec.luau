@@ -75,7 +75,7 @@ return function()
 		test.case(
 			"the build applies it where every route's clip passes, and every route's source may say it",
 			function()
-				local build = fs.readFile("kit/cmd/anim.luau")
+				local build = fs.readFile("kit/cmd/anim.luau") .. "\n" .. fs.readFile("kit/core/anim/pipeline.luau")
 				for _, line in
 					{
 						"if (clip :: any).finish ~= nil then",

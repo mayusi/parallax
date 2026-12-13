@@ -766,6 +766,42 @@ def read_event():
         return {}
 
 
+CRASH_LOG = ".verify/guard_crashes.jsonl"
+CRASH_KEEP = 200  # (the newest crashes kept: the log is cut back to them once it holds twice as many)
+
+
+def log_crash(hook, event, err, root=None):
+    """a crash lets the work through (a broken guard never stops the agent's work) and is KEPT: one JSON line in
+    .verify/guard_crashes.jsonl (the newest CRASH_KEEP), which `kit status` and `kit start` show
+    (kit/lib/guardlog.luau). B4 of board/plans/2026-11-28-anim-pipeline-deep-dive.md: one stderr line - which a
+    model never sees on a pass - was all, so a broken guard meant no gate and nobody knew. -> the log's path, or None
+    when it could not be written (never raises: the log of a crash must not be a second one)"""
+    try:
+        import datetime  # noqa: PLC0415  (only on a crash: off the fast path)
+        import traceback  # noqa: PLC0415
+
+        path = os.path.join(root or repo_root(), CRASH_LOG)
+        ev = event if isinstance(event, dict) else {}
+        rec = {"at": datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"), "hook": hook,
+               "tool": ev.get("tool_name"), "session": ev.get("session_id"),
+               "error": f"{type(err).__name__}: {err}"[:300],
+               "where": [f"{os.path.basename(f.filename)}:{f.lineno} {f.name}"
+                         for f in traceback.extract_tb(err.__traceback__)[-3:]]}
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        with open(path, "a", encoding="utf-8", newline="\n") as fh:  # (an append: two hooks crashing at once both land)
+            fh.write(json.dumps(rec, ensure_ascii=False) + "\n")
+        with open(path, encoding="utf-8", errors="replace") as fh:
+            lines = [ln for ln in fh.read().splitlines() if ln.strip()]
+        if len(lines) > 2 * CRASH_KEEP:  # (atomic cut back to the newest CRASH_KEEP, never on every crash)
+            tmp = f"{path}.{os.getpid()}.tmp"
+            with open(tmp, "w", encoding="utf-8", newline="\n") as fh:
+                fh.write("\n".join(lines[-CRASH_KEEP:]) + "\n")
+            os.replace(tmp, path)
+        return path
+    except Exception:  # noqa: BLE001
+        return None
+
+
 def main(argv=None):
     argv = sys.argv[1:] if argv is None else argv
     if "--active" in argv:
@@ -779,6 +815,7 @@ def main(argv=None):
         return pre_commit(argv)
     if mode() == "off":
         return 0
+    ev = {}
     try:
         ev = read_event()
         if hook == "pre-tool":
@@ -787,8 +824,10 @@ def main(argv=None):
             return post_tool(ev)
         if hook == "stop":
             return stop(ev)
-    except Exception as e:  # noqa: BLE001  (a broken guard never stops the agent's work: it says so)
-        sys.stderr.write(f"[parallax] the guard crashed (not blocking): {type(e).__name__}: {e}\n")
+    except Exception as e:  # noqa: BLE001  (a broken guard never stops the agent's work: it says so, and keeps it)
+        kept = log_crash(hook, ev, e)
+        sys.stderr.write(f"[parallax] the guard crashed (not blocking): {type(e).__name__}: {e}"
+                         + (f" - kept in {CRASH_LOG} (kit status and kit start show it)\n" if kept else "\n"))
         return 0
     sys.stderr.write("usage: parallax_guard.py --hook pre-tool|post-tool|stop|pre-commit\n")
     return 0

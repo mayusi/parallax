@@ -117,7 +117,10 @@ def evaluate(size="small", dev="cuda"):
     # 2. the body around GsRunV4c's right arm
     import motion_dataset as MD
     import warp as W
-    gc = W.to60(json.load(open(os.path.join("build", "animations", "GsRunV4c.clip.json"), encoding="utf-8")))
+    gc_path = os.path.join("build", "animations", "GsRunV4c.clip.json")
+    if not os.path.isfile(gc_path):
+        gc_path = os.path.join("build", "animations", "FastLeanSprint.clip.json")
+    gc = W.to60(json.load(open(gc_path, encoding="utf-8")))
     rot, pos, _, rv, _ = MD.tensors(gc)
     arm = MM.to_feat(rot, pos, rv)
     reps = int(math.ceil(WIN / (len(arm) - 1)))

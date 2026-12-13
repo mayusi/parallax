@@ -64,6 +64,64 @@ class TempVault(unittest.TestCase):
 
 
 class Routing(unittest.TestCase):
+    def test_the_kit_lane_keeps_the_pipeline_its_words_name(self):
+        for hint in ("kit", "parallax"):
+            r = route.route_intent("Do a deep dive onto the animation pipeline: its bugs first, then what never "
+                                   "switches on when a model uses it", "none", hint)
+            self.assertEqual(r["lanes"][0], "anim", r["lanes"])
+            self.assertNotIn("systems", r["lanes"])
+            self.assertTrue(r["case_contracts"], r)
+            self.assertEqual({c["lane"] for c in r["case_contracts"]}, {"anim"}, r["case_contracts"])
+
+    def test_the_kit_lane_with_no_pipeline_in_its_words_is_the_kits_code(self):
+        for words in ("make the guard log its crashes", "fix the vault migrator"):
+            r = route.route_intent(words, "none", "kit")
+            self.assertEqual(r["lanes"], ["systems"], (words, r["scores"]))
+
+    def test_a_kit_request_about_its_own_board_cli_or_sounds_stays_the_kits_code(self):
+        for words in ("make kit status show the board as a web page with buttons and a menu",
+                      "the kit help menu should print every command on screen",
+                      "make the kit's selftest effects of concurrent runs not collide",
+                      "add a sound when kit verify finishes", "the world map of the board is hard to read"):
+            r = route.route_intent(words, "none", "kit")
+            self.assertEqual(r["lanes"], ["systems"], (words, r["scores"]))
+
+    def test_the_kit_lane_names_a_pipeline_beside_a_pipeline_word_or_by_its_command(self):
+        self.assertEqual(route.kit_named_lanes("make kit anim taste refuse to serve"), ["anim"])
+        self.assertEqual(route.kit_named_lanes("the anim engine's slerp"), ["anim"])
+        self.assertEqual(route.kit_named_lanes("the pipeline for animations and the vfx lane"), ["anim", "vfx"])
+        r = route.route_intent("the pipeline for animations and the vfx lane", "none", "kit")
+        self.assertEqual(r["lanes"], ["anim", "vfx"], r["scores"])
+        self.assertNotIn("systems", r["lanes"])
+
+    def test_the_kit_lane_reads_lists_and_the_owners_own_words_for_his_pipelines(self):
+        named = route.kit_named_lanes
+        self.assertEqual(named("the anim, vfx and world pipelines need a judge"), ["anim", "vfx", "world"])
+        self.assertEqual(named("the pipelines for anim and vfx"), ["anim", "vfx"])
+        for words, lane in (("the vfx methods need registering", "vfx"), ("improve the anim workflow", "anim"),
+                            ("the anim judge ranks versions wrong", "anim"), ("the 3d crafts plan", "3d"),
+                            ("the ui identity packs", "ui"), ("make the sfx ears better", "sfx"),
+                            ("the mesh pipeline", "3d"), ("the blender tools for sculpting", "3d"),
+                            ("the visual effects pipeline", "vfx")):
+            self.assertEqual(named(words), [lane], words)
+
+    def test_in_the_kit_lane_plain_words_name_a_pipeline_only_right_before_its_pipeline_word(self):
+        for words in ("it sounds like the gate is flaky", "the effect of the gate on speed",
+                      "the kit ui for the board is ugly", "the gates for the world"):
+            self.assertEqual(route.kit_named_lanes(words), [], words)
+        r = route.route_intent("the anim pipeline's sword combo moves", "none", "kit")
+        self.assertEqual(r["lanes"], ["anim"], r)
+        self.assertEqual(r["xp_coupling"], [])
+
+    def test_in_the_kit_lane_a_model_is_the_ai_model_never_by_itself_the_3d_lane(self):
+        r = route.route_intent("find what never switches on when any model, such as you or any other model, is using "
+                               "the animation pipeline", "none", "kit")
+        self.assertEqual(r["lanes"], ["anim"], r["scores"])
+        r = route.route_intent("the 3d pipeline's sculpt stage, for any model that uses it", "none", "kit")
+        self.assertEqual(r["lanes"][0], "3d", r["scores"])
+        r = route.route_intent("a sword model for the katana duel", "none")
+        self.assertIn("3d", r["lanes"])
+
     def test_v4_worked_example_lanes(self):
         r = route.route_intent(V4_RAW, "none")
         self.assertEqual(r["lanes"], ["vfx", "anim", "ui", "sfx", "systems"])  # V4 9.4 stage 1

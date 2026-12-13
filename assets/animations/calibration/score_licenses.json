@@ -1,0 +1,115 @@
+{
+ "schema": 1,
+ "floor": 0.7,
+ "min_ab_votes": 5,
+ "calibrated_at": "2026-12-04T02:32:28.919289Z",
+ "scores": {
+  "jitter_artifacts": {
+   "score": "jitter_artifacts",
+   "licensed": true,
+   "accuracy": 0.99,
+   "votes": 142,
+   "untied": 98,
+   "floor": 0.7,
+   "calibrated_at": "2026-12-04T02:31:02.471470Z",
+   "source": "owner_judge.json:within_move.ab_votes",
+   "family_pairs_accuracy": 0.556,
+   "reason": "jitter_artifacts empirically validated on 142 real blind A/B votes (0.990 >= 0.70 over 98 untied votes).",
+   "library_benchmark": {
+    "loved_clips": 25,
+    "bad_clips": 25,
+    "pairs": 625,
+    "untied": 370,
+    "auc": 0.452,
+    "untied_accuracy": 0.4189
+   }
+  },
+  "anim_vision": {
+   "score": "anim_vision",
+   "licensed": false,
+   "accuracy": 0.5594,
+   "votes": 0,
+   "untied": 0,
+   "floor": 0.7,
+   "calibrated_at": "2026-12-04T02:31:04.066181Z",
+   "source": "loved_lib_combat",
+   "reason": "'anim_vision' NOT licensed (within-move A/B votes=0; cross-move loved_lib accuracy=0.5594, floor=0.70); tie-breaks must use jitter only.",
+   "library_benchmark": {
+    "loved_clips": 25,
+    "bad_clips": 25,
+    "pairs": 625,
+    "untied": 606,
+    "auc": 0.5576,
+    "untied_accuracy": 0.5594
+   }
+  },
+  "owner_judge": {
+   "score": "owner_judge",
+   "licensed": false,
+   "accuracy": 0.486,
+   "votes": 142,
+   "untied": 142,
+   "floor": 0.7,
+   "calibrated_at": "2026-12-04T02:31:14.329555Z",
+   "source": "owner_judge.json:within_move.ab_votes",
+   "family_pairs_accuracy": 0.5,
+   "held_out_library_auc": 0.816,
+   "reason": "'owner_judge' NOT licensed for within-move ranking (measured 0.486 < 0.70 across 142 real blind A/B votes; family_pairs=0.5); tie-breaks must use jitter only.",
+   "library_benchmark": {
+    "loved_clips": 25,
+    "bad_clips": 25,
+    "pairs": 625,
+    "untied": 625,
+    "auc": 0.8784,
+    "untied_accuracy": 0.8784
+   }
+  },
+  "motion_critic": {
+   "score": "motion_critic",
+   "licensed": false,
+   "accuracy": 0.6432,
+   "votes": 0,
+   "untied": 0,
+   "floor": 0.7,
+   "calibrated_at": "2026-12-04T02:31:18.020919Z",
+   "source": "loved_lib_combat",
+   "reason": "'motion_critic' NOT licensed (within-move A/B votes=0; cross-move loved_lib accuracy=0.6432, floor=0.70); tie-breaks must use jitter only.",
+   "library_benchmark": {
+    "loved_clips": 25,
+    "bad_clips": 25,
+    "pairs": 625,
+    "untied": 625,
+    "auc": 0.6432,
+    "untied_accuracy": 0.6432
+   }
+  },
+  "vlm_critic": {
+   "score": "vlm_critic",
+   "licensed": false,
+   "accuracy": 0.51,
+   "votes": 0,
+   "untied": 0,
+   "floor": 0.7,
+   "calibrated_at": "2026-12-04T02:31:26.911268Z",
+   "source": "loved_lib_sheets",
+   "reason": "'vlm_critic' NOT licensed for within-move tie-breaking (within-move A/B votes=0; cross-move loved_lib sheet accuracy=0.51, floor=0.70).",
+   "library_benchmark": {
+    "schema": 1,
+    "backend": "local_siglip2",
+    "mode": "loved_lib_sheets",
+    "loved_clips": 10,
+    "bad_clips": 10,
+    "pairs": 100,
+    "untied": 100,
+    "untied_accuracy": 0.51,
+    "auc": 0.51,
+    "pos_mean_score": 1.7117,
+    "neg_mean_score": 1.9052,
+    "pixel_pass_rate_loved": 1.0,
+    "pixel_pass_rate_bad": 1.0,
+    "licensed": false,
+    "calibrated_at": "2026-12-04T02:31:27.667693Z"
+   }
+  }
+ }
+}

@@ -110,6 +110,12 @@ Enforcer.LOOKUP = {
 	methods = true,
 	cost = true,
 	status = true,
+	usage = true,
+	["route-card"] = true,
+	["ref-board"] = true,
+	evidence = true,
+	fidelity = true,
+	["probe-features"] = true,
 	["--status"] = true,
 	["--check"] = true,
 	["--list"] = true,
@@ -159,6 +165,28 @@ local function readJson(path: string): any?
 	end
 	local ok, v = pcall(serde.decode, "json" :: any, fs.readFile(path))
 	return if ok and type(v) == "table" then v else nil
+end
+
+function Enforcer.harnessId(): string?
+	for _, k in { "PARALLAX_SESSION_ID", "CLAUDE_CODE_SESSION_ID", "CODEX_SESSION_ID", "GEMINI_SESSION_ID" } do
+		local v = process.env[k]
+		if type(v) == "string" and v ~= "" then
+			return v
+		end
+	end
+	return nil
+end
+
+function Enforcer.sessionPath(): string
+	local id = Enforcer.harnessId()
+	if id then
+		local clean = string.gsub(id, "[^%w._-]", "_")
+		local p = `.verify/sessions/{clean}.json`
+		if fs.isFile(p) then
+			return p
+		end
+	end
+	return Enforcer.SESSION
 end
 
 -- the checkout's branch from .git/HEAD (nil when unknown)
@@ -355,6 +383,22 @@ local function take(args: { string }, flag: string, valued: boolean): (string | 
 	return nil
 end
 
+-- inspect all values of a flag without stripping it from args
+local function peekAll(args: { string }, flag: string): { string }
+	local out = {}
+	for i = 1, #args do
+		if args[i] == flag then
+			local nxt = args[i + 1]
+			if nxt ~= nil and string.sub(nxt, 1, 2) ~= "--" then
+				table.insert(out, nxt)
+			else
+				table.insert(out, "")
+			end
+		end
+	end
+	return out
+end
+
 local function logTo(field: string, entry: any)
 	local s = readJson(Enforcer.SESSION)
 	if not s then
@@ -476,10 +520,25 @@ function Enforcer.check(name: string, args: { string }): number?
 	if Enforcer.MUTATING[name] == nil then
 		return nil -- not a pipeline mutation (lint, test, refs, trace, ...): its args are its own (kit decide --why)
 	end
-	-- the escape hatches come out of a GATED command's args (that command never sees them)
+	-- the escape hatches come out of a GATED command's args (that command never sees them),
+	-- except `anim make`, which natively handles `--skip-tool` + `--why` in make_orchestrator.py
 	local maint = take(args, "--maintenance", true)
-	local skipTool = take(args, "--skip-tool", true)
-	local why = take(args, "--why", true)
+	local preserveSkip = name == "anim" and args[1] == "make"
+	local skipTools: { string } = {}
+	local skipTool: (string | boolean)? = nil
+	local why: (string | boolean)? = nil
+	if preserveSkip then
+		skipTools = peekAll(args, "--skip-tool")
+		skipTool = skipTools[1]
+		local whys = peekAll(args, "--why")
+		why = whys[#whys]
+	else
+		skipTool = take(args, "--skip-tool", true)
+		why = take(args, "--why", true)
+		if type(skipTool) == "string" then
+			table.insert(skipTools, skipTool)
+		end
+	end
 	local sub = args[1]
 	if (name == "asset" and sub == "all") or (sub and Enforcer.LOOKUP[sub]) then
 		return nil
@@ -523,9 +582,11 @@ function Enforcer.check(name: string, args: { string }): number?
 			table.insert(skipped, e.tool)
 		end
 	end
-	if type(skipTool) == "string" then
-		table.insert(skipped, skipTool)
-		logTo("skipped_tools", { at = now, command = name, tool = skipTool, why = why })
+	for _, st in skipTools do
+		if st ~= "" then
+			table.insert(skipped, st)
+			logTo("skipped_tools", { at = now, command = name, tool = st, why = why })
+		end
 	end
 	-- d. the command's own words against the case's forbidden routes
 	local contract = Enforcer.contractFor(s, lane)
@@ -553,6 +614,51 @@ function Enforcer.check(name: string, args: { string }): number?
 		end
 	end
 	return nil
+end
+
+Enforcer.ANIM_GATES = {
+	dossier_schema2 = { tool = "kit/anim/proc_dossier.py", fn = "require" },
+	design_approval_lock = { tool = "kit/anim/set_design.py", fn = "lock" },
+	["cousin_dist>=2.8st"] = { tool = "kit/anim/set_design.py", fn = "check" },
+	["pose_link<=6deg"] = { tool = "kit/anim/metrics.py", fn = "check" },
+	blocking_approval_lock = { tool = "kit/anim/blocking.py", fn = "lock" },
+	in_hand = { tool = "kit/anim/in_hand.py", fn = "check" },
+	collide_repair = { tool = "kit/anim/collide_repair.py", fn = "repair" },
+	motion_gates = { tool = "kit/anim/metrics.py", fn = "check" },
+	studio_play = { tool = "kit/engines/roblox/anim/studio.luau", fn = "record" },
+	studio_2client = { tool = "kit/engines/roblox/anim/studio.luau", fn = "record" },
+	anim_client_layers_studio = { tool = "kit/engines/roblox/anim/studio.luau", fn = "record" },
+	["anim_client_layers Studio playtest"] = { tool = "kit/engines/roblox/anim/studio.luau", fn = "record" },
+	hit_timing = { tool = "kit/anim/metrics.py", fn = "check" },
+	readable = { tool = "kit/anim/proc_gates.py", fn = "check" },
+	no_statue = { tool = "kit/anim/proc_gates.py", fn = "check" },
+	seam_gate = { tool = "kit/anim/metrics.py", fn = "check" },
+	planted_feet = { tool = "kit/anim/metrics.py", fn = "check" },
+	no_pop = { tool = "kit/anim/metrics.py", fn = "check" },
+	grip_solve = { tool = "kit/anim/grip_solve.py", fn = "solve" },
+	vetlog_entry = { tool = "kit/lib/lanelocks.luau", fn = "step" },
+	haltWindow_spec = { tool = "kit/cmd/moves.luau", fn = "step" },
+}
+
+-- Verify that every mandatory_gate listed in an anim case registry file maps to real code on disk (N9)
+function Enforcer.verifyCaseGates(casePath: string?): (boolean, { string })
+	local p = casePath or "kit/knowledge/cases/anim.json"
+	local data = readJson(p)
+	if not data or type(data.cases) ~= "table" then
+		return false, { `{p}: unreadable case registry` }
+	end
+	local problems = {}
+	for _, c in data.cases do
+		for _, gate in if type(c.mandatory_gates) == "table" then c.mandatory_gates else {} do
+			local spec = Enforcer.ANIM_GATES[gate]
+			if not spec then
+				table.insert(problems, `{c.case_id}: unmapped mandatory gate "{gate}"`)
+			elseif not fs.isFile(spec.tool) then
+				table.insert(problems, `{c.case_id}: gate "{gate}" points to missing file "{spec.tool}"`)
+			end
+		end
+	end
+	return #problems == 0, problems
 end
 
 -- after a command: a passing `verify` and a written `handoff` are stamped on the session (the Stop hook then stays

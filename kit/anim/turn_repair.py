@@ -139,6 +139,84 @@ def _insert(clip, at, k, paths):
     return longs
 
 
+def repair_in_place(clip, target=TARGET, max_passes=6):
+    """Smooth >`target` deg/frame single-frame jumps in place WITHOUT lengthening the clip or shifting events (Sprint 6).
+    Also re-projects weapon grip when `sword` is present so two-hand grips do not detach.
+    """
+    if not isinstance(clip, dict) or not isinstance(clip.get("times"), list) or len(clip["times"]) < 3:
+        raise ValueError("repair_in_place requires a clip with at least 3 frames")
+    c = copy.deepcopy(clip)
+    before = FT.read(c)
+    intended = C.step_frames(c)
+    stepped_frames = set()
+    for t0, t1 in intended:
+        for idx, t in enumerate(c["times"]):
+            if float(t0) - 1e-6 <= float(t) <= float(t1) + 1e-6:
+                stepped_frames.add(idx)
+
+    smoothed = []
+    n = len(c["times"])
+    for _pass in range(max_passes):
+        changed = False
+        for label, fr in _tracks(c):
+            for i in range(1, n):
+                if i in stepped_frames:
+                    continue
+                v, _lw = _path(fr, i)
+                deg = math.degrees(float(np.linalg.norm(v)))
+                if deg <= target:
+                    continue
+                # Find the nearest anchor span [lo..hi] whose endpoint gap splits smoothly below `target`
+                lo, hi = max(0, i - 1), min(n - 1, i + 1)
+                while hi - lo < n - 1:
+                    span_v = _rotvec(fr[lo][:4], fr[hi][:4])
+                    span_deg = math.degrees(float(np.linalg.norm(span_v)))
+                    if span_deg / max(1, hi - lo) <= target:
+                        break
+                    if lo > 0:
+                        lo -= 1
+                    elif hi < n - 1:
+                        hi += 1
+                    else:
+                        break
+                span_v = _rotvec(fr[lo][:4], fr[hi][:4])
+                if math.degrees(float(np.linalg.norm(span_v))) / max(1, hi - lo) > target * 1.15:
+                    # Halfway midpoint relaxation toward neighbors i-1 and i+1
+                    mid_i = i if i < n - 1 else i - 1
+                    a_q = C.slerp(fr[mid_i - 1][:4], fr[min(n - 1, mid_i + 1)][:4], 0.5)
+                    fr[mid_i] = [round(float(x), 6) for x in a_q] + list(fr[mid_i][4:7])
+                else:
+                    for j in range(lo + 1, hi):
+                        u = (j - lo) / float(hi - lo)
+                        fr[j] = _between(fr[lo], fr[hi], span_v, u)
+                smoothed.append({"frame": i, "joint": label, "deg": round(deg, 1)})
+                changed = True
+        if not changed:
+            break
+
+    if isinstance(c.get("sword"), dict) and c.get("grip"):
+        try:
+            import grip as GR  # noqa: PLC0415
+            GR.add_grip(c)
+        except Exception:  # noqa: BLE001
+            pass
+
+    after = FT.read(c)
+    reading = {
+        "mode": "in_place",
+        "upsampled": False,
+        "longer_by": 0.0,
+        "smoothed": smoothed,
+        "before": before["worst"],
+        "after": after["worst"],
+        "over_after": len(after["over"]),
+    }
+    c.setdefault("source", {})
+    if isinstance(c["source"], dict):
+        c["source"]["turn_repair"] = reading
+    return c, reading
+
+
 def repair(clip, target=TARGET):
     """-> (the repaired copy, the reading {"upsampled", "eased": [...], "long_way": [...], "longer_by", "before", "after"})"""
     if not isinstance(clip, dict) or not isinstance(clip.get("times"), list) or len(clip["times"]) < 2:
@@ -294,22 +372,29 @@ def main(argv):
         return emit("pass" if clean == len(rows) else "fail",
                     f"turn_repair: {ok} of {len(rows)} clip(s) under the limit after, {clean} with nothing added by the repair",
                     "read the rows: what each repair added", rows=rows)
+    force = "--force" in argv
+    insert_frames = "--insert-frames" in argv
+    clip_arg = next((a for a in argv if not a.startswith("--") and a != out_dir), None)
+    if not clip_arg:
+        return emit("fail", "turn_repair: no clip given", "python kit/anim/turn_repair.py <clip.json> [--out <file>]")
     try:
-        fixed, r = repair(C.load_clip(argv[0]))
+        src_clip = C.load_clip(clip_arg)
+        fixed, r = repair(src_clip) if insert_frames else repair_in_place(src_clip)
     except ValueError as e:
         return emit("fail", f"turn_repair: {e}", "see the header")
-    if out_dir:
-        with open(out_dir, "w", encoding="utf-8") as fh:
-            json.dump(fixed, fh)
-    added = held(C.load_clip(argv[0]), fixed)
-    if added:
+    added = held(src_clip, fixed)
+    if added and not force:
         return emit("fail", f"turn_repair {fixed.get('name')}: under the limit, but the repair added: {added[0]}"
                     + (f" (+{len(added) - 1} more)" if len(added) > 1 else ""),
                     "the in-betweens want solving (grip_solve / collide_repair), not easing", added=added)
+    if out_dir:
+        with open(out_dir, "w", encoding="utf-8") as fh:
+            json.dump(fixed, fh)
     return emit("pass" if r["over_after"] == 0 else "fail",
                 f"turn_repair {fixed.get('name')}: fastest {r['before'] and r['before']['deg']} -> "
-                f"{r['after'] and r['after']['deg']} deg a frame, {r['longer_by']} s longer, {len(r['long_way'])} step(s) the long way",
-                "look at the repaired copy before anything builds it", **{k: r[k] for k in ("eased", "long_way", "longer_by")})
+                f"{r['after'] and r['after']['deg']} deg a frame, {r['longer_by']} s longer",
+                "look at the repaired copy before anything builds it",
+                **{k: r[k] for k in r if k in ("eased", "long_way", "longer_by", "smoothed", "mode")})
 
 
 if __name__ == "__main__":

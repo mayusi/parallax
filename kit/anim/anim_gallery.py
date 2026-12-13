@@ -228,7 +228,219 @@ def label(s):
     return f"{nums} {s.get('arms') or ''}".strip()
 
 
+def _rel_href(target_abs, base_dir):
+    try:
+        return os.path.relpath(target_abs, base_dir).replace("\\", "/")
+    except ValueError:
+        return target_abs.replace("\\", "/")
+
+
+def build_review_board(out_html, verify_dir=None, build_dir=None, names=None, root="."):
+    """Generate a single-page HTML pipeline visual review gallery showing every clip's
+    3-view GIF, pose sheet, structural contract checks, PromptX spec, and Roblox export status."""
+    from html import escape as _h  # noqa: PLC0415
+
+    v_dir = verify_dir or os.path.join(root, ".verify", "make")
+    b_dir = build_dir or os.path.join(root, "build", "animations")
+    out_abs = out_html if os.path.isabs(out_html) else os.path.join(root, out_html)
+    out_dir = os.path.dirname(os.path.abspath(out_abs))
+    os.makedirs(out_dir, exist_ok=True)
+
+    ledgers = []
+    if os.path.isdir(v_dir):
+        for p in sorted(glob.glob(os.path.join(v_dir, "*.json"))):
+            if p.endswith(".vlm.json"):
+                continue
+            try:
+                with open(p, encoding="utf-8") as fh:
+                    rec = json.load(fh)
+                if isinstance(rec, dict) and rec.get("piece"):
+                    if not names or rec["piece"] in names:
+                        ledgers.append(rec)
+            except (OSError, ValueError):
+                continue
+
+    cards_html = []
+    summary_rows = []
+    for rec in ledgers:
+        piece = str(rec.get("piece") or "Unknown")
+        status = str(rec.get("status") or "unknown").lower()
+        prov = rec.get("provenance") if isinstance(rec.get("provenance"), dict) else {}
+        engine = str(prov.get("engine") or "unknown")
+        cat = str(rec.get("category") or "combat")
+        brief = str(rec.get("brief") or "")
+        sc_pass = prov.get("structural_contracts_pass")
+        vlm_pass = prov.get("vlm_critic_pass")
+        vis_score = prov.get("vision_overall")
+        vis_gate = prov.get("vision_gate") or "N/A"
+        jitter = prov.get("owner_judge_artifact_cost")
+        exp = prov.get("export") if isinstance(prov.get("export"), dict) else {}
+        px = rec.get("promptx") if isinstance(rec.get("promptx"), dict) else {}
+
+        # Locate visual artifacts
+        gif_abs = os.path.join(b_dir, f"{piece}.review.gif")
+        strip_abs = os.path.join(b_dir, f"{piece}.review_strip.png")
+        vis_abs = os.path.join(b_dir, f"{piece}.vision.png")
+        ps_rel = prov.get("pose_sheet")
+        ps_abs = os.path.join(root, ps_rel) if ps_rel else os.path.join(b_dir, f"{piece}.sheet", "pose_sheet.png")
+
+        media_parts = []
+        if os.path.isfile(gif_abs):
+            href = _rel_href(gif_abs, out_dir)
+            media_parts.append(f'<div class="media-box"><div class="m-lbl">3-View Review GIF</div><img src="{_h(href)}" alt="{_h(piece)} gif" loading="lazy"/></div>')
+        elif os.path.isfile(strip_abs):
+            href = _rel_href(strip_abs, out_dir)
+            media_parts.append(f'<div class="media-box"><div class="m-lbl">3-View Strip</div><img src="{_h(href)}" alt="{_h(piece)} strip" loading="lazy"/></div>')
+        if os.path.isfile(ps_abs):
+            href = _rel_href(ps_abs, out_dir)
+            media_parts.append(f'<div class="media-box"><div class="m-lbl">Pose Sheet</div><a href="{_h(href)}" target="_blank"><img src="{_h(href)}" alt="{_h(piece)} pose sheet" loading="lazy"/></a></div>')
+        elif os.path.isfile(vis_abs):
+            href = _rel_href(vis_abs, out_dir)
+            media_parts.append(f'<div class="media-box"><div class="m-lbl">Vision Sheet</div><img src="{_h(href)}" alt="{_h(piece)} vision" loading="lazy"/></div>')
+        if not media_parts:
+            media_parts.append('<div class="media-box empty">No rendered GIF / Pose Sheet yet</div>')
+
+        def _badge(lbl, ok):
+            cls = "ok" if ok is True else ("bad" if ok is False else "neu")
+            txt = "PASS" if ok is True else ("FAIL" if ok is False else "N/A")
+            return f'<span class="badge {cls}">{_h(lbl)}: {txt}</span>'
+
+        exp_ok = exp.get("pass") if exp else None
+        mk_cnt = (exp.get("marker_validation") or {}).get("count") if isinstance(exp.get("marker_validation"), dict) else None
+        exp_links = []
+        for ek in ("glb", "rbxmx", "markers_json"):
+            ep = exp.get(ek)
+            if ep:
+                e_abs = ep if os.path.isabs(ep) else os.path.join(root, ep)
+                if os.path.isfile(e_abs):
+                    exp_links.append(f'<a href="{_h(_rel_href(e_abs, out_dir))}">{_h(ek.upper())}</a>')
+
+        badges = "".join([
+            _badge("Make", status == "pass"),
+            _badge("Contracts", sc_pass),
+            _badge("VLM/CV", vlm_pass),
+            _badge("Export", exp_ok),
+        ])
+        meta_line = (
+            f"engine: <b>{_h(engine)}</b> | category: <b>{_h(cat)}</b> | "
+            f"vision: <b>{_h(str(vis_score))}/{_h(str(vis_gate))}</b> | "
+            f"jitter: <b>{_h(str(jitter))}</b>"
+            + (f" | intent: <b>{_h(str(px.get('intent')))}</b>" if px.get("intent") else "")
+            + (f" | markers: <b>{mk_cnt}</b>" if mk_cnt is not None else "")
+        )
+        export_html = f'<div class="exports">Export: {" · ".join(exp_links)}</div>' if exp_links else '<div class="exports">Export: none</div>'
+        sc_fails = prov.get("structural_contracts_failures") or []
+        fail_html = (
+            '<ul class="fails">' + "".join(f"<li>{_h(str(f))}</li>" for f in sc_fails[:5]) + "</ul>"
+            if sc_fails
+            else ""
+        )
+
+        cards_html.append(
+            f'<section class="card" data-status="{_h(status)}" data-engine="{_h(engine)}">'
+            f'<div class="card-head"><h2>{_h(piece)}</h2><div class="badges">{badges}</div></div>'
+            f'<div class="brief">{_h(brief)}</div>'
+            f'<div class="meta">{meta_line}</div>'
+            f'{export_html}{fail_html}'
+            f'<div class="media-grid">{"".join(media_parts)}</div>'
+            f"</section>"
+        )
+        summary_rows.append({"piece": piece, "status": status, "engine": engine, "contracts_pass": sc_pass, "export_pass": exp_ok})
+
+    html_doc = f"""<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8"/>
+<title>Parallax R6 Animation Pipeline Review Gallery</title>
+<style>
+  body {{ background:#12151c; color:#e6ecf5; font-family:Segoe UI,system-ui,sans-serif; margin:0; padding:20px; }}
+  header {{ display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px; border-bottom:1px solid #2b3242; padding-bottom:14px; margin-bottom:20px; }}
+  h1 {{ margin:0; font-size:22px; }}
+  .filters button {{ background:#1f2533; color:#dbe5f5; border:1px solid #384359; border-radius:6px; padding:6px 12px; cursor:pointer; margin-right:6px; }}
+  .filters button.active {{ background:#2f6fed; border-color:#5b92ff; }}
+  .grid {{ display:grid; grid-template-columns:repeat(auto-fill, minmax(560px, 1fr)); gap:18px; }}
+  .card {{ background:#1a1f2b; border:1px solid #2d3548; border-radius:10px; padding:14px; }}
+  .card-head {{ display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap; }}
+  .card-head h2 {{ margin:0; font-size:18px; color:#fff; }}
+  .badges {{ display:flex; gap:6px; flex-wrap:wrap; }}
+  .badge {{ font-size:11px; font-weight:600; padding:3px 8px; border-radius:999px; }}
+  .badge.ok {{ background:#143d28; color:#6ef2a8; border:1px solid #27734c; }}
+  .badge.bad {{ background:#4a171c; color:#ff8d97; border:1px solid #8a2c35; }}
+  .badge.neu {{ background:#262d3d; color:#a9b6cc; border:1px solid #3c465c; }}
+  .brief {{ margin:8px 0 4px; color:#b8c6dc; font-size:13px; }}
+  .meta, .exports {{ font-size:12px; color:#92a3bd; margin-bottom:6px; }}
+  .exports a {{ color:#7db2ff; text-decoration:none; margin-right:6px; }}
+  .fails {{ margin:6px 0; padding-left:18px; color:#ff969f; font-size:12px; }}
+  .media-grid {{ display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-top:10px; }}
+  .media-box {{ background:#0e1117; border:1px solid #252c3b; border-radius:6px; padding:6px; text-align:center; }}
+  .media-box img {{ max-width:100%; max-height:320px; object-fit:contain; border-radius:4px; }}
+  .m-lbl {{ font-size:11px; color:#8fa4c4; margin-bottom:4px; }}
+  .empty {{ padding:28px; color:#6e7d94; grid-column:1 / -1; }}
+</style>
+</head>
+<body>
+<header>
+  <div><h1>Parallax R6 Animation Pipeline Review Gallery</h1><div class="meta">{len(cards_html)} clip(s) indexed</div></div>
+  <div class="filters">
+    <button class="active" onclick="filterCards('all', this)">All ({len(cards_html)})</button>
+    <button onclick="filterCards('pass', this)">Pass ({sum(1 for r in summary_rows if r['status']=='pass')})</button>
+    <button onclick="filterCards('fail', this)">Fail ({sum(1 for r in summary_rows if r['status']!='pass')})</button>
+  </div>
+</header>
+<div class="grid">
+  {"".join(cards_html) or '<div class="card">No make ledgers found in .verify/make/</div>'}
+</div>
+<script>
+function filterCards(mode, btn) {{
+  document.querySelectorAll('.filters button').forEach(b => b.classList.remove('active'));
+  btn.classList.add('active');
+  document.querySelectorAll('.card').forEach(c => {{
+    const st = c.getAttribute('data-status');
+    c.style.display = (mode === 'all' || (mode === 'pass' && st === 'pass') || (mode === 'fail' && st !== 'pass')) ? '' : 'none';
+  }});
+}}
+</script>
+</body>
+</html>
+"""
+    with open(out_abs, "w", encoding="utf-8", newline="\n") as fh:
+        fh.write(html_doc)
+    return {
+        "schema": 1,
+        "status": "pass",
+        "html": out_abs,
+        "clips": len(summary_rows),
+        "entries": summary_rows,
+        "summary": f"anim gallery board: {len(summary_rows)} clip(s) -> {out_abs}",
+        "next_action": f"open {out_abs}",
+    }
+
+
+def _flag_val(argv, flag, default=None):
+    if flag not in argv:
+        return default
+    idx = argv.index(flag)
+    if idx + 1 >= len(argv) or argv[idx + 1].startswith("--"):
+        raise ValueError(f"{flag} requires a value")
+    return argv[idx + 1]
+
+
 def main(argv):
+    if "--html" in argv or (argv and argv[0] == "board"):
+        try:
+            out_html = (
+                _flag_val(argv, "--html")
+                if "--html" in argv
+                else _flag_val(argv, "--out", os.path.join("build", "animations", "review_board.html"))
+            )
+            verify_dir = _flag_val(argv, "--verify-dir", None)
+            build_dir = _flag_val(argv, "--build-dir", None)
+        except ValueError as exc:
+            print(json.dumps({"schema": 1, "status": "fail", "summary": f"anim_gallery: {exc}", "next_action": "supply a value after each flag"}))
+            return 2
+        rep = build_review_board(out_html, verify_dir=verify_dir, build_dir=build_dir)
+        print(json.dumps(rep))
+        return 0
     names = argv[:1] or sorted(os.path.basename(os.path.dirname(p)) for p in glob.glob(os.path.join(MANIFESTS, "*", "round_0.json")))
     lines = []
     for name in names:

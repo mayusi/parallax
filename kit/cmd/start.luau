@@ -138,6 +138,152 @@ function Start.tasteModelLine(dept: string): string?
 	return `- taste model: off - {j.why or "not trained"} (it re-tests after every verdict)`
 end
 
+-- concise non-blocking session-start visibility for the `anim` lane:
+--   1. revisit list (moves scored 4..6.5 across owner verdicts / calibration files)
+--   2. unused-command stats from .verify/anim_usage.jsonl vs kit/knowledge/routes.json
+-- Always guarded with pcall so missing files or empty workspaces gracefully skip without breaking tests.
+function Start.animVisibilityLines(dept: string): { string }
+	if dept ~= "anim" then
+		return {}
+	end
+	local out: { string } = {}
+	pcall(function()
+		local latest: { [string]: { piece: string, score: number } } = {}
+		local totalScored = 0
+		local wordToScore: { [string]: number } = {
+			loved = 9.0,
+			good = 7.5,
+			ok = 5.5,
+			bad = 3.0,
+			horrible = 1.5,
+		}
+		local function scoreOf(row: any): number?
+			if type(row) ~= "table" then
+				return nil
+			end
+			if type(row.score) == "number" then
+				return row.score
+			end
+			if type(row.verdict) == "string" then
+				return wordToScore[string.lower(row.verdict)]
+			end
+			return nil
+		end
+		local function ingest(rows: any)
+			if type(rows) ~= "table" then
+				return
+			end
+			if #rows > 0 then
+				for _, row in rows do
+					local sc = scoreOf(row)
+					if sc ~= nil then
+						local name = tostring(row.piece or row.name or "")
+						if name ~= "" then
+							latest[string.lower(name)] = { piece = name, score = sc }
+							totalScored += 1
+						end
+					end
+				end
+			else
+				for pieceName, vList in rows do
+					if type(pieceName) == "string" and type(vList) == "table" then
+						for _, row in vList do
+							local sc = scoreOf(row)
+							if sc ~= nil then
+								latest[string.lower(pieceName)] = { piece = pieceName, score = sc }
+								totalScored += 1
+							end
+						end
+					end
+				end
+			end
+		end
+		local function readJsonFile(path: string): any?
+			if not fs.isFile(path) then
+				return nil
+			end
+			local ok, decoded = pcall(serde.decode, "json" :: any, fs.readFile(path))
+			return if ok and type(decoded) == "table" then decoded else nil
+		end
+		local rej = readJsonFile("assets/animations/calibration/rejected_routes.json")
+		if rej then
+			ingest(rej.rejected)
+		end
+		local keep = readJsonFile("assets/animations/calibration/accepted_keepers.json")
+		if keep then
+			ingest(keep.keepers)
+		end
+		local verd = readJsonFile("assets/animations/verdicts.json")
+		if verd then
+			ingest(verd.pieces or verd.verdicts)
+		end
+		local revisit: { { piece: string, score: number } } = {}
+		for _, entry in latest do
+			if entry.score >= 4.0 and entry.score <= 6.5 then
+				table.insert(revisit, entry)
+			end
+		end
+		table.sort(revisit, function(a, b)
+			if a.score ~= b.score then
+				return a.score < b.score
+			end
+			return a.piece < b.piece
+		end)
+		if #revisit > 0 then
+			local shown: { string } = {}
+			for i = 1, math.min(5, #revisit) do
+				table.insert(shown, string.format("%s (%.1f)", revisit[i].piece, revisit[i].score))
+			end
+			local extra = if #revisit > 5 then `, +{#revisit - 5} more` else ""
+			table.insert(
+				out,
+				`-- anim revisit (4-6): {#revisit} move(s) [{table.concat(shown, ", ")}{extra}] — lune run kit anim scoreboard`
+			)
+		elseif totalScored > 0 then
+			table.insert(out, "-- anim revisit (4-6): 0 move(s) queued — lune run kit anim scoreboard")
+		end
+	end)
+	pcall(function()
+		local reg = Routes.registry("anim")
+		if type(reg) ~= "table" then
+			return
+		end
+		local active: { [string]: boolean } = {}
+		local totalActive = 0
+		for sub, meta in reg do
+			if type(meta) == "table" and meta.status ~= "retired" then
+				active[sub] = true
+				totalActive += 1
+			end
+		end
+		if totalActive == 0 then
+			return
+		end
+		local usedSet: { [string]: boolean } = {}
+		local ledgerPath = ".verify/anim_usage.jsonl"
+		if fs.isFile(ledgerPath) then
+			for _, line in string.split(fs.readFile(ledgerPath), "\n") do
+				if #line > 2 then
+					local ok, rec = pcall(serde.decode, "json" :: any, line)
+					if ok and type(rec) == "table" and type(rec.sub) == "string" and active[rec.sub] then
+						usedSet[rec.sub] = true
+					end
+				end
+			end
+		end
+		local usedCount = 0
+		for _ in usedSet do
+			usedCount += 1
+		end
+		local unusedCount = math.max(0, totalActive - usedCount)
+		table.insert(
+			out,
+			`-- anim usage: {usedCount}/{totalActive} command(s) ran, {unusedCount} unused — lune run kit anim usage`
+		)
+	end)
+	return out
+end
+
 Start.DEPTS = { "3d", "vfx", "ui", "anim", "world", "sfx", "code", "qa", "kit" }
 
 -- board task areas per lane (world tasks were filed as "design" before the world lane had its own name)
@@ -743,6 +889,15 @@ return function(Cli: any)
 				print(
 					`-- tidy: {#dupes} pair(s) of near-duplicate {dept} lessons - merge them: lune run kit vault garden {dept}`
 				)
+			end
+			-- a guard that crashed let the work through ungated: said at the next start (kit/lib/guardlog.luau)
+			local crashed = require("../lib/guardlog").line()
+			if crashed then
+				print(crashed)
+			end
+			-- anim lane visibility: 1-2 non-blocking lines for revisit list (4-6 scored moves) & unused commands
+			for _, line in Start.animVisibilityLines(dept) do
+				print(line)
 			end
 			-- the loose ends: the owner's asks first (this lane's before the rest), so none is forgotten between sessions
 			local ends = Board.looseEnds(Board.tasks())

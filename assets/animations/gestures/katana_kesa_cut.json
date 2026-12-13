@@ -1,0 +1,260 @@
+{
+ "schema": 1,
+ "name": "katana_kesa_cut",
+ "kind": "blade",
+ "about": "the kit home's katana KESA-GIRI, TWO-HANDED, designed by craft for the procedural route (2026-11-11; the owner, after the roundhouse calm + aggressive were kept: prove the generator on a different kind of move). From chudan the hands rise over the right shoulder (furikaburi), the cut falls on the diagonal from high right to low left in front of him as the right foot stamps in (fumikomi), a held ZANSHIN low left, and the clip ENDS there (2026-11-28: a combo cut ends in its follow-through, as the owner's loved Katana1Kesa does - its last two keys the same low pose held 0.3 s; the return to chudan was 'the end where he goes idle ... looks stupid', and the lead foot stepping back into the guard on that return was 'Still off'). The research is assets/animations/dossiers/katana_kesa.json (its phases kamae / furikaburi / cut / zanshin, cues, mistakes, checks); the loved katana chain only calibrates (the crouch held the whole clip, the hands sweeping high-wide to low-across) - never a pose source. Craft: the line of action from the rear heel through the hips to the tip at contact; the torso coils right on the raise and the cut rides its uncoil (the hips lead); both fists on the tsuka, the right one at the guard (proc_blade.two_hand) Timing: the swing over from the raise is slower than the cut (0.09 s for its 83 deg; the cut 44 + 67 deg in 0.03 + 0.05 s) - the cut is the fastest moment, as a real kesa accelerates into contact (2026-11-11: timed evenly, the swing over outran the cut and the Hit landed on it)",
+ "hand": "Right Arm",
+ "free": "Left Arm",
+ "two_hand": true,
+ "grip_spacing": 0.5,
+ "arm_slide": 2.0,
+ "lead_leg": "Right Leg",
+ "rear_leg": "Left Leg",
+ "target": [
+  0.0,
+  0.8,
+  -6.0
+ ],
+ "segments": {
+  "antic": "the raise (furikaburi) and the swing over into the cut - its own pace whatever the intent: the cut itself accelerates into contact",
+  "stroke": "the cut",
+  "through": "the follow-through low left",
+  "hold": "the held zanshin (a moving hold) - the clip ENDS in it, as the loved Katana1Kesa ends in its held follow-through"
+ },
+ "beats": [
+  {
+   "name": "chudan",
+   "t": 0.0,
+   "phase": "rest",
+   "torso": {
+    "yaw": -10,
+    "pitch": 5,
+    "roll": 0,
+    "crouch": 0.6,
+    "x": 0.0,
+    "z": 0.0
+   },
+   "sword": {
+    "reach": [
+     -0.25,
+     -0.5,
+     -0.83
+    ],
+    "blade": [
+     0.05,
+     0.4,
+     -0.92
+    ]
+   },
+   "head": {
+    "look": 0.6
+   }
+  },
+  {
+   "name": "thought",
+   "t": 0.06,
+   "seg": "antic",
+   "head": {
+    "look": 1.0
+   }
+  },
+  {
+   "name": "furikaburi",
+   "t": 0.24,
+   "seg": "antic",
+   "phase": "windup",
+   "torso": {
+    "yaw": -38,
+    "pitch": -2,
+    "roll": -6,
+    "crouch": 0.58,
+    "x": 0.05,
+    "z": 0.1
+   },
+   "sword": {
+    "reach": [
+     0.25,
+     0.92,
+     0.3
+    ],
+    "blade": [
+     0.35,
+     0.5,
+     0.8
+    ]
+   }
+  },
+  {
+   "name": "drop",
+   "t": 0.33,
+   "seg": "antic",
+   "phase": [
+    "windup",
+    "strike",
+    0.5
+   ],
+   "torso": {
+    "yaw": -12,
+    "pitch": 8,
+    "roll": 2,
+    "crouch": 0.64,
+    "x": 0.0,
+    "z": -0.2
+   },
+   "sword": {
+    "reach": [
+     0.35,
+     0.55,
+     -0.76
+    ],
+    "blade": [
+     0.5,
+     0.7,
+     -0.5
+    ]
+   }
+  },
+  {
+   "name": "contact",
+   "t": 0.36,
+   "seg": "stroke",
+   "phase": "strike",
+   "torso": {
+    "yaw": 22,
+    "pitch": 14,
+    "roll": 6,
+    "crouch": 0.7,
+    "x": -0.04,
+    "z": -0.45
+   },
+   "sword": {
+    "reach": [
+     0.0,
+     -0.1,
+     -0.99
+    ],
+    "blade": [
+     0.3,
+     0.15,
+     -0.94
+    ]
+   }
+  },
+  {
+   "name": "through",
+   "t": 0.41,
+   "seg": "through",
+   "phase": [
+    "strike",
+    "after",
+    0.5
+   ],
+   "torso": {
+    "yaw": 42,
+    "pitch": 18,
+    "roll": 8,
+    "crouch": 0.74,
+    "x": -0.08,
+    "z": -0.55
+   },
+   "sword": {
+    "reach": [
+     -0.35,
+     -0.55,
+     -0.76
+    ],
+    "blade": [
+     -0.5,
+     -0.55,
+     -0.67
+    ]
+   }
+  },
+  {
+   "name": "zanshin",
+   "t": 0.52,
+   "seg": "hold",
+   "phase": "after",
+   "drift": true,
+   "torso": {
+    "yaw": 45,
+    "pitch": 18,
+    "roll": 8,
+    "crouch": 0.74,
+    "x": -0.08,
+    "z": -0.55
+   },
+   "sword": {
+    "reach": [
+     -0.45,
+     -0.7,
+     -0.55
+    ],
+    "blade": [
+     -0.55,
+     -0.7,
+     -0.45
+    ]
+   }
+  },
+  {
+   "name": "zanshin_b",
+   "t": 0.72,
+   "seg": "hold",
+   "phase": "after",
+   "drift": true
+  }
+ ],
+ "feet": {
+  "about": "soles in character space (x right, z back): the right foot stamps in as the cut lands (fumikomi) and stays forward through the zanshin, the rear (left) foot pivots on its sole with the hips (the build's pivot_share). The clip ends in the zanshin with the right foot still where it stamped (no return to the guard: see about).",
+  "Right Leg": [
+   {
+    "t": 0.0,
+    "at": [
+     0.45,
+     -0.55
+    ]
+   },
+   {
+    "t": 0.28,
+    "at": [
+     0.45,
+     -0.55
+    ]
+   },
+   {
+    "t": 0.37,
+    "at": [
+     0.42,
+     -1.45
+    ],
+    "lift": 0.35
+   },
+   {
+    "t": 0.8,
+    "at": [
+     0.42,
+     -1.45
+    ]
+   }
+  ],
+  "Left Leg": [
+   {
+    "t": 0.0,
+    "at": [
+     -0.5,
+     1.0
+    ]
+   },
+   {
+    "t": 0.8,
+    "at": [
+     -0.5,
+     1.0
+    ]
+   }
+  ]
+ },
+ "end": 0.8,
+ "leg_slide": 1.0
+}

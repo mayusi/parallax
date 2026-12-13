@@ -1,0 +1,399 @@
+{
+ "schema": 1,
+ "name": "KatanaMaster3_Yoko",
+ "dossier": "sword_slash_set",
+ "round": 0,
+ "seed": 4217,
+ "builder": "proc_blade",
+ "efforts": 2,
+ "reach": {
+  "time": [
+   1.0,
+   1.5
+  ],
+  "weight": [
+   1.0,
+   2.5
+  ],
+  "space": [
+   2.0,
+   1.0
+  ],
+  "flow": [
+   1.0,
+   2.5
+  ]
+ },
+ "lines": [
+  {
+   "kind": null,
+   "deg": 0
+  },
+  {
+   "kind": "yaw",
+   "deg": -25
+  },
+  {
+   "kind": "roll",
+   "deg": 30
+  },
+  {
+   "kind": "roll",
+   "deg": -30
+  }
+ ],
+ "change": "round 0: the dossier's keys spread over the four effort sliders",
+ "parents": [],
+ "candidates": [
+  {
+   "id": "KatanaMaster3_Yoko/r0/c2",
+   "sliders": {
+    "time": 0.31,
+    "weight": -0.91,
+    "space": -0.04,
+    "flow": 0.69,
+    "arms": "habit:2:up",
+    "variant": 2
+   },
+   "lineage": [
+    "dossier:sword_slash_set"
+   ],
+   "clip": "build/candidates/KatanaMaster3_Yoko/round_0/c2.clip.json",
+   "hit_t": 0.383333,
+   "seconds": 0.9,
+   "warnings": [
+    "vocab: whip_sword_arm 100.71 outside loved p10-p90 [106.888, 162.762]",
+    "vocab: swing_sword_arm 41.36 outside loved p10-p90 [51.043, 140.638]"
+   ],
+   "gallery": {
+    "role": "spread",
+    "mean": 0.0,
+    "std": 1.0,
+    "spacing": 0.6015,
+    "proposed": false
+   }
+  },
+  {
+   "id": "KatanaMaster3_Yoko/r0/c7",
+   "sliders": {
+    "time": 0.74,
+    "weight": 0.26,
+    "space": 0.19,
+    "flow": -0.68,
+    "arms": "habit:2:across",
+    "variant": 3
+   },
+   "lineage": [
+    "dossier:sword_slash_set"
+   ],
+   "clip": "build/candidates/KatanaMaster3_Yoko/round_0/c7.clip.json",
+   "hit_t": 0.333333,
+   "seconds": 0.82,
+   "warnings": [
+    "vocab: whip_sword_arm 105.92 outside loved p10-p90 [106.888, 162.762]"
+   ],
+   "gallery": {
+    "role": "spread",
+    "mean": 0.0,
+    "std": 1.0,
+    "spacing": 0.4695,
+    "proposed": false
+   }
+  },
+  {
+   "id": "KatanaMaster3_Yoko/r0/c8",
+   "sliders": {
+    "time": 0.98,
+    "weight": -0.47,
+    "space": 0.35,
+    "flow": -0.04,
+    "arms": "habit:0:out",
+    "variant": 1
+   },
+   "lineage": [
+    "dossier:sword_slash_set"
+   ],
+   "clip": "build/candidates/KatanaMaster3_Yoko/round_0/c8.clip.json",
+   "hit_t": 0.316667,
+   "seconds": 0.77,
+   "warnings": [
+    "vocab: swing_free_arm 147.31 outside loved p10-p90 [39.102, 124.183]"
+   ],
+   "gallery": {
+    "role": "spread",
+    "mean": 0.0,
+    "std": 1.0,
+    "spacing": 0.4342,
+    "proposed": false
+   }
+  },
+  {
+   "id": "KatanaMaster3_Yoko/r0/c22",
+   "sliders": {
+    "time": -0.09,
+    "weight": 0.18,
+    "space": -0.91,
+    "flow": -0.26,
+    "arms": "habit:1:out",
+    "variant": 0
+   },
+   "lineage": [
+    "dossier:sword_slash_set"
+   ],
+   "clip": "build/candidates/KatanaMaster3_Yoko/round_0/c22.clip.json",
+   "hit_t": 0.4,
+   "seconds": 0.97,
+   "warnings": [
+    "vocab: swing_sword_arm 31.71 outside loved p10-p90 [51.043, 140.638]"
+   ],
+   "gallery": {
+    "role": "spread",
+    "mean": 0.0,
+    "std": 1.0,
+    "spacing": 0.4846,
+    "proposed": false
+   }
+  },
+  {
+   "id": "KatanaMaster3_Yoko/r0/c14",
+   "sliders": {
+    "time": -0.82,
+    "weight": 0.7,
+    "space": 0.24,
+    "flow": 0.04,
+    "arms": "habit:1:out",
+    "variant": 3
+   },
+   "lineage": [
+    "dossier:sword_slash_set"
+   ],
+   "clip": "build/candidates/KatanaMaster3_Yoko/round_0/c14.clip.json",
+   "hit_t": 0.416667,
+   "seconds": 1.07,
+   "warnings": [],
+   "gallery": {
+    "role": "spread",
+    "mean": 0.0,
+    "std": 1.0,
+    "spacing": 0.4695,
+    "proposed": false
+   }
+  },
+  {
+   "id": "KatanaMaster3_Yoko/r0/c15",
+   "sliders": {
+    "time": -0.59,
+    "weight": 0.9,
+    "space": 0.79,
+    "flow": 0.07,
+    "arms": "habit:2:across",
+    "variant": 0
+   },
+   "lineage": [
+    "dossier:sword_slash_set"
+   ],
+   "clip": "build/candidates/KatanaMaster3_Yoko/round_0/c15.clip.json",
+   "hit_t": 0.433333,
+   "seconds": 1.03,
+   "warnings": [
+    "vocab: whip_sword_arm 50.76 outside loved p10-p90 [106.888, 162.762]"
+   ],
+   "gallery": {
+    "role": "spread",
+    "mean": 0.0,
+    "std": 1.0,
+    "spacing": 0.4342,
+    "proposed": false
+   }
+  }
+ ],
+ "rejected": [
+  {
+   "id": "KatanaMaster3_Yoko/r0/c0",
+   "sliders": {
+    "time": 0.1,
+    "weight": -0.42,
+    "space": 0.96,
+    "flow": 0.42,
+    "arms": "habit:0:out",
+    "variant": 0
+   },
+   "why": [
+    "physics: snaps ['Head']"
+   ]
+  },
+  {
+   "id": "KatanaMaster3_Yoko/r0/c1",
+   "sliders": {
+    "time": -0.23,
+    "weight": 0.03,
+    "space": 0.1,
+    "flow": -0.19,
+    "arms": "habit:1:down_back",
+    "variant": 1
+   },
+   "why": [
+    "engine: pops: Head 31 deg at 0.32 s, Left Arm 36 deg at 0.32 s \u2014 a one-frame snap; sprea"
+   ]
+  },
+  {
+   "id": "KatanaMaster3_Yoko/r0/c5",
+   "sliders": {
+    "time": 0.86,
+    "weight": -0.24,
+    "space": -0.25,
+    "flow": -0.35,
+    "arms": "prior:1:out",
+    "variant": 1
+   },
+   "why": [
+    "engine: pops: Left Arm 23 deg at 0.33 s \u2014 a one-frame snap; spread it over frames or eas"
+   ]
+  },
+  {
+   "id": "KatanaMaster3_Yoko/r0/c6",
+   "sliders": {
+    "time": -0.4,
+    "weight": -0.01,
+    "space": 0.42,
+    "flow": -0.87,
+    "arms": "habit:1:out",
+    "variant": 2
+   },
+   "why": [
+    "owner fault: arm-only (hand_sweep_studs 2.897 < 3.0)"
+   ]
+  },
+  {
+   "id": "KatanaMaster3_Yoko/r0/c10",
+   "sliders": {
+    "time": -0.75,
+    "weight": -0.65,
+    "space": -0.8,
+    "flow": -0.43,
+    "arms": "habit:2:up",
+    "variant": 3
+   },
+   "why": [
+    "dossier: torso_turn 57.284 outside [60.0, 165.0]"
+   ]
+  },
+  {
+   "id": "KatanaMaster3_Yoko/r0/c12",
+   "sliders": {
+    "time": 0.82,
+    "weight": 0.88,
+    "space": 0.12,
+    "flow": 0.52,
+    "arms": "habit:0:down_back",
+    "variant": 1
+   },
+   "why": [
+    "engine: pops: Left Arm 21 deg at 0.35 s \u2014 a one-frame snap; spread it over frames or eas"
+   ]
+  },
+  {
+   "id": "KatanaMaster3_Yoko/r0/c13",
+   "sliders": {
+    "time": -0.15,
+    "weight": -0.98,
+    "space": -0.97,
+    "flow": 0.92,
+    "arms": "prior:1:out",
+    "variant": 2
+   },
+   "why": [
+    "dossier: torso_turn 50.541 outside [60.0, 165.0]",
+    "dossier: clean_blade 0.235 outside [0.0, 0.12]",
+    "dossier: socket_bounds 0.919 outside [0.0, 0.85]"
+   ]
+  },
+  {
+   "id": "KatanaMaster3_Yoko/r0/c16",
+   "sliders": {
+    "time": 0.23,
+    "weight": -0.51,
+    "space": -0.59,
+    "flow": 0.27,
+    "arms": "habit:0:out",
+    "variant": 2
+   },
+   "why": [
+    "dossier: torso_turn 56.391 outside [60.0, 165.0]",
+    "dossier: socket_bounds 1.083 outside [0.0, 0.85]"
+   ]
+  },
+  {
+   "id": "KatanaMaster3_Yoko/r0/c18",
+   "sliders": {
+    "time": -0.68,
+    "weight": -0.2,
+    "space": 0.58,
+    "flow": 0.81,
+    "arms": "habit:2:up",
+    "variant": 0
+   },
+   "why": [
+    "owner fault: arm-only (hand_sweep_studs 2.994 < 3.0)"
+   ]
+  },
+  {
+   "id": "KatanaMaster3_Yoko/r0/c21",
+   "sliders": {
+    "time": 0.58,
+    "weight": -0.36,
+    "space": -0.35,
+    "flow": -0.52,
+    "arms": "prior:1:out",
+    "variant": 3
+   },
+   "why": [
+    "engine: pops: Left Arm 24 deg at 0.33 s \u2014 a one-frame snap; spread it over frames or eas",
+    "dossier: hit_on_speed 0.633 outside [0.65, 1.0]"
+   ]
+  },
+  {
+   "id": "KatanaMaster3_Yoko/r0/c23",
+   "sliders": {
+    "time": 0.69,
+    "weight": -0.68,
+    "space": -0.69,
+    "flow": 0.15,
+    "arms": "habit:2:across",
+    "variant": 1
+   },
+   "why": [
+    "engine: pops: Left Arm 21 deg at 0.35 s \u2014 a one-frame snap; spread it over frames or eas",
+    "dossier: torso_turn 52.26 outside [60.0, 165.0]"
+   ]
+  }
+ ],
+ "gallery": {
+  "model": "nothing learned yet (0 candidate(s) shown, no pick or rejection of the owner's on them)",
+  "pool": 15,
+  "measure": "motion",
+  "sheet": [
+   0.4342,
+   0.6206
+  ],
+  "first_built": [
+   0.1318,
+   0.5686
+  ],
+  "roles": {
+   "spread": 6
+  },
+  "diversity_min": 0.7114,
+  "diversity_clones": 0,
+  "evidence": {
+   "rounds": 0,
+   "shown": 0,
+   "picks": 0,
+   "pairs": 0,
+   "rejected": 0,
+   "all_bad_rounds": 0,
+   "other_generator": 0
+  },
+  "unshown": 9
+ }
+}

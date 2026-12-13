@@ -7,20 +7,31 @@ sword clip's blade as its own animated node. Roblox and glTF are both right-hand
     python kit/anim/export_clip.py <cutscene scene.json> <out.glb> --cutscene [--fbx <out.fbx>] [--gltf]
     (--gltf: the same scene as <out>.gltf too - one JSON text file, the buffer embedded)
 """
+import hashlib
 import json
 import math
 import os
 import struct
 import subprocess
 import sys
+import xml.etree.ElementTree as ET
+from xml.sax.saxutils import escape as _xml_esc
 
 import numpy as np
 
 HERE = os.path.dirname(os.path.abspath(__file__))
+ROOT = os.path.abspath(os.path.join(HERE, "..", ".."))
 if HERE not in sys.path:
     sys.path.insert(0, HERE)
 import clip as C  # noqa: E402
 import motion_lib as ML  # noqa: E402
+
+
+def _load_rig(rig_name: str = "r6", root: str | None = None):
+    base = root or ROOT
+    if os.path.isfile(C.rig_path(rig_name, base)):
+        return C.load_rig(rig_name, root=base)
+    return C.load_rig(rig_name, root=ROOT)
 
 PARTS = ["Torso", "Head", "Right Arm", "Left Arm", "Right Leg", "Left Leg"]
 COLOURS = {"Torso": (0.05, 0.41, 0.67), "Head": (0.96, 0.8, 0.19), "Right Arm": (0.96, 0.8, 0.19),
@@ -280,6 +291,436 @@ bpy.ops.export_scene.fbx(filepath=dst, bake_anim=True, bake_anim_use_all_actions
 print("FBX_OK")
 """
 
+PRIORITY_ENUM = {
+    "Idle": 0,
+    "Movement": 1,
+    "Action": 2,
+    "Action2": 3,
+    "Action3": 4,
+    "Action4": 5,
+    "Core": 1000,
+}
+
+MARKER_ORDER_RANK = {
+    "PairStart": 0,
+    "Swing": 1,
+    "ActiveStart": 2,
+    "Smear": 3,
+    "Hit": 4,
+    "ReactHit": 4,
+    "Commit": 5,
+    "FootL": 6,
+    "FootR": 6,
+    "Takeoff": 6,
+    "Apex": 7,
+    "Land": 8,
+    "PivotPlant": 8,
+    "PairEnd": 9,
+}
+
+
+def _sha256_file(path):
+    h = hashlib.sha256()
+    with open(path, "rb") as fh:
+        while True:
+            chunk = fh.read(65536)
+            if not chunk:
+                break
+            h.update(chunk)
+    return h.hexdigest()
+
+
+def normalize_event_markers(clip, rig, category="combat"):
+    """Return a clean, monotonically sorted KeyframeMarker timing table for Roblox Studio export.
+
+    Preserves all authored events and fills standard combat (`Swing`, `ActiveStart`, `Smear`, `Hit`)
+    or locomotion (`FootL`, `FootR`) markers when absent so runtime scripts always receive a
+    complete, deterministic event contract.
+    """
+    times = [float(t) for t in (clip.get("times") or [0.0])]
+    dur = float(times[-1]) if times else 0.0
+    cat = str(category or "combat").strip().lower()
+
+    raw = []
+    for ev in clip.get("events") or []:
+        if not isinstance(ev, dict) or not str(ev.get("name") or "").strip():
+            continue
+        t_val = float(ev.get("t", 0.0))
+        if not math.isfinite(t_val):
+            continue
+        t_clamped = round(max(0.0, min(dur, t_val)), 6)
+        raw.append({
+            "name": str(ev["name"]).strip(),
+            "t": t_clamped,
+            "value": str(ev.get("value", ev.get("by", "")) or ""),
+        })
+
+    existing_names = {m["name"] for m in raw}
+
+    if cat == "combat":
+        hit_times = sorted(m["t"] for m in raw if m["name"].lower() in C.HIT_NAMES)
+        if hit_times:
+            first_hit = hit_times[0]
+            if "Swing" not in existing_names:
+                t_swing = round(max(0.0, first_hit - 0.14), 6)
+                raw.append({"name": "Swing", "t": t_swing, "value": "auto"})
+            if "ActiveStart" not in existing_names:
+                t_swing = min((m["t"] for m in raw if m["name"] == "Swing"), default=0.0)
+                t_act = round(max(t_swing, first_hit - 0.04), 6)
+                raw.append({"name": "ActiveStart", "t": t_act, "value": "auto"})
+            if "Smear" not in existing_names:
+                t_act = min((m["t"] for m in raw if m["name"] == "ActiveStart"), default=0.0)
+                t_smear = round(max(t_act, min(first_hit, first_hit - (1.0 / 60.0))), 6)
+                raw.append({"name": "Smear", "t": t_smear, "value": "auto"})
+    elif cat == "locomotion" and not ({"FootL", "FootR"} & existing_names) and len(times) >= 4:
+        try:
+            W = C.world_frames(clip, rig)
+            ground = float(C.rest_ground(rig, ["Left Leg", "Right Leg"]) or -3.0)
+            thresh = ground + float(C.CONTACT)
+            sole = np.array([0.0, -1.0, 0.0, 1.0], dtype=float)
+            for leg, mname in (("Left Leg", "FootL"), ("Right Leg", "FootR")):
+                if leg not in W[0]:
+                    continue
+                on = [float((w[leg] @ sole)[1]) <= thresh for w in W]
+                for idx in range(1, len(on)):
+                    if on[idx] and not on[idx - 1]:
+                        raw.append({"name": mname, "t": round(times[idx], 6), "value": leg})
+        except Exception:
+            pass
+
+    raw.sort(key=lambda m: (float(m["t"]), MARKER_ORDER_RANK.get(m["name"], 50), m["name"]))
+    dedup = []
+    seen = set()
+    for m in raw:
+        key = (m["name"], round(float(m["t"]), 5))
+        if key not in seen:
+            seen.add(key)
+            dedup.append(m)
+    return dedup
+
+
+def validate_event_markers(markers, duration, category="combat"):
+    """Validate KeyframeMarker table: finite bounded timestamps, strict monotonic ordering, valid combat sequence."""
+    failures = []
+    prev_t = -1.0
+    dur = float(duration)
+    for idx, m in enumerate(markers or []):
+        if not isinstance(m, dict):
+            failures.append(f"marker[{idx}]: expected object")
+            continue
+        name = str(m.get("name") or "").strip()
+        if not name:
+            failures.append(f"marker[{idx}]: missing name")
+        try:
+            t_val = float(m.get("t"))
+        except (TypeError, ValueError):
+            failures.append(f"marker[{idx}] ({name}): non-numeric timestamp")
+            continue
+        if not math.isfinite(t_val):
+            failures.append(f"marker[{idx}] ({name}): non-finite timestamp")
+            continue
+        if t_val < -1e-6 or t_val > dur + 1e-4:
+            failures.append(f"marker[{idx}] ({name}): t={t_val:.4f} outside [0, {dur:.4f}]")
+        if t_val < prev_t - 1e-9:
+            failures.append(f"marker[{idx}] ({name}): non-monotonic t={t_val:.4f} < prev {prev_t:.4f}")
+        prev_t = t_val
+
+    by_name = {}
+    for m in markers or []:
+        if isinstance(m, dict) and m.get("name"):
+            by_name.setdefault(str(m["name"]), []).append(float(m.get("t", 0.0)))
+
+    if str(category or "").lower() == "combat" and "Hit" in by_name:
+        h0 = min(by_name["Hit"])
+        if "Swing" in by_name and min(by_name["Swing"]) > h0 + 1e-6:
+            failures.append("marker_order: Swing occurs after Hit")
+        if "ActiveStart" in by_name and min(by_name["ActiveStart"]) > h0 + 1e-6:
+            failures.append("marker_order: ActiveStart occurs after Hit")
+        if "Swing" in by_name and "ActiveStart" in by_name and min(by_name["Swing"]) > min(by_name["ActiveStart"]) + 1e-6:
+            failures.append("marker_order: Swing occurs after ActiveStart")
+
+    return {
+        "schema": 1,
+        "status": "pass" if not failures else "fail",
+        "pass": len(failures) == 0,
+        "count": len(markers or []),
+        "monotonic": not any("non-monotonic" in f for f in failures),
+        "duration": round(dur, 6),
+        "markers": list(markers or []),
+        "failures": failures,
+    }
+
+
+def _cframe_xml(M):
+    """Format a 4x4 numpy matrix as a Roblox XML CoordinateFrame property."""
+    return (
+        f'<CoordinateFrame name="CFrame">'
+        f"<X>{M[0, 3]:.6f}</X><Y>{M[1, 3]:.6f}</Y><Z>{M[2, 3]:.6f}</Z>"
+        f"<R00>{M[0, 0]:.6f}</R00><R01>{M[0, 1]:.6f}</R01><R02>{M[0, 2]:.6f}</R02>"
+        f"<R10>{M[1, 0]:.6f}</R10><R11>{M[1, 1]:.6f}</R11><R12>{M[1, 2]:.6f}</R12>"
+        f"<R20>{M[2, 0]:.6f}</R20><R21>{M[2, 1]:.6f}</R21><R22>{M[2, 2]:.6f}</R22>"
+        f"</CoordinateFrame>"
+    )
+
+
+def _pose_transform_matrix(frame_7, rig, part):
+    """Convert character-space joint frame [qx,qy,qz,qw,px,py,pz] to Roblox Motor6D.Transform matrix."""
+    R_char = C.quat_mat(frame_7[:4])
+    p_char = np.array([float(frame_7[4]), float(frame_7[5]), float(frame_7[6])], dtype=float)
+    jdef = (rig.get("joints") or {}).get(part)
+    if not jdef or "c0" not in jdef:
+        M = np.eye(4, dtype=float)
+        M[:3, :3] = R_char
+        M[:3, 3] = p_char
+        return M
+    c0 = jdef["c0"]
+    if isinstance(c0, (list, tuple)) and len(c0) == 12:
+        # Canonical Roblox CFrame [x, y, z, r00..r22] — match clip.py / frame_contract.ENGINE_POSES exactly
+        tj, pj = C.joint_space(rig, part, R_char, p_char)
+    elif isinstance(c0, dict) and "rot" in c0:
+        R0 = C.euler_mat(c0["rot"])
+        tj = R0.T @ R_char @ R0
+        pj = R0.T @ p_char
+    else:
+        c0_arr = np.asarray(c0, dtype=float)
+        if c0_arr.shape == (3, 3):
+            R0 = c0_arr
+            tj = R0.T @ R_char @ R0
+            pj = R0.T @ p_char
+        else:
+            tj, pj = R_char, p_char
+    M = np.eye(4, dtype=float)
+    M[:3, :3] = tj
+    M[:3, 3] = pj
+    return M
+
+
+def write_rbxmx(clip, rig, out_path, markers=None):
+    """Write a ready-to-import Roblox Studio XML KeyframeSequence (.rbxmx) with KeyframeMarkers."""
+    times = [float(t) for t in (clip.get("times") or [])]
+    if not times:
+        raise ValueError("clip has no frames to export to .rbxmx")
+    name = str(clip.get("name") or os.path.splitext(os.path.basename(out_path))[0])
+    loop_str = "true" if clip.get("loop") else "false"
+    prio_val = PRIORITY_ENUM.get(str(clip.get("priority") or "Action"), 2)
+    joints = clip.get("joints") or {}
+
+    # Assign each marker to its nearest keyframe index
+    markers_by_frame = {}
+    t_arr = np.asarray(times, dtype=float)
+    for m in markers or []:
+        idx = int(np.argmin(np.abs(t_arr - float(m["t"]))))
+        markers_by_frame.setdefault(idx, []).append(m)
+
+    id_mat = np.eye(4, dtype=float)
+    child_parts = [p for p in ("Head", "Right Arm", "Left Arm", "Right Leg", "Left Leg") if p in joints and joints[p].get("frames")]
+    root_track = clip.get("root") if isinstance(clip.get("root"), list) and len(clip["root"]) == len(times) else None
+    is_r6 = str(clip.get("rig") or "R6").upper() == "R6"
+    grip_track = clip.get("grip") if (is_r6 and isinstance(clip.get("grip"), list) and len(clip["grip"]) == len(times)) else None
+    grip_left_track = clip.get("grip_left") if (is_r6 and isinstance(clip.get("grip_left"), list) and len(clip["grip_left"]) == len(times)) else None
+    sw = clip.get("sword") if isinstance(clip.get("sword"), dict) else None
+    hand_off = float(sw.get("grip") or 0.0) / 2.0 if (sw and sw.get("grip_origin") == "hand") else 0.0
+
+    props_on = {}
+    if is_r6 and isinstance(clip.get("props"), dict):
+        for p_name in sorted(clip["props"]):
+            pr = clip["props"][p_name]
+            if not isinstance(pr, dict):
+                continue
+            p_frames = pr.get("frames")
+            carrier = pr.get("carrier")
+            if isinstance(p_frames, list) and len(p_frames) == len(times) and isinstance(carrier, str):
+                props_on.setdefault(carrier, []).append((str(p_name), p_frames))
+
+    def _emit_child_pose(lines_out, indent, pose_name, M):
+        lines_out.append(f'{indent}<Item class="Pose">')
+        lines_out.append(f"{indent} <Properties>")
+        lines_out.append(f'{indent}  <string name="Name">{_xml_esc(pose_name)}</string>')
+        lines_out.append(f"{indent}  {_cframe_xml(M)}")
+        lines_out.append(f'{indent}  <float name="Weight">1</float>')
+        lines_out.append(f'{indent}  <token name="EasingStyle">0</token>')
+        lines_out.append(f'{indent}  <token name="EasingDirection">0</token>')
+        lines_out.append(f"{indent} </Properties>")
+        lines_out.append(f"{indent}</Item>")
+
+    def _grip_matrix(g_frame, off=0.0):
+        R_g = C.quat_mat(g_frame[:4])
+        pos = np.array([float(g_frame[4]), float(g_frame[5]), float(g_frame[6])], dtype=float)
+        if off > 0.0:
+            y_axis = R_g[:, 1]
+            pos = pos + off * y_axis
+            pos = float(np.dot(y_axis, pos)) * y_axis
+        M_g = np.eye(4, dtype=float)
+        M_g[:3, :3] = R_g
+        M_g[:3, 3] = pos
+        return M_g
+
+    lines = [
+        '<roblox xmlns:xmime="http://www.w3.org/2005/05/xmlmime" version="4">',
+        ' <Item class="KeyframeSequence">',
+        "  <Properties>",
+        f'   <string name="Name">{_xml_esc(name)}</string>',
+        f'   <bool name="Loop">{loop_str}</bool>',
+        f'   <token name="Priority">{prio_val}</token>',
+        "  </Properties>",
+    ]
+
+    for i, t_val in enumerate(times):
+        lines.append('  <Item class="Keyframe">')
+        lines.append("   <Properties>")
+        lines.append('    <string name="Name">Keyframe</string>')
+        lines.append(f'    <float name="Time">{t_val:.6f}</float>')
+        lines.append("   </Properties>")
+
+        for mk in markers_by_frame.get(i, []):
+            lines.append('   <Item class="KeyframeMarker">')
+            lines.append("    <Properties>")
+            lines.append(f'     <string name="Name">{_xml_esc(str(mk["name"]))}</string>')
+            lines.append(f'     <string name="Value">{_xml_esc(str(mk.get("value", "")))}</string>')
+            lines.append("    </Properties>")
+            lines.append("   </Item>")
+
+        # HumanoidRootPart (Weight=0 container) -> Torso -> limbs
+        lines.append('   <Item class="Pose">')
+        lines.append("    <Properties>")
+        lines.append('     <string name="Name">HumanoidRootPart</string>')
+        lines.append(f"     {_cframe_xml(id_mat)}")
+        lines.append('     <float name="Weight">0</float>')
+        lines.append("    </Properties>")
+
+        tor_fr = (joints.get("Torso") or {}).get("frames")
+        tor_frame = tor_fr[i] if (tor_fr and i < len(tor_fr)) else [0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0]
+        if root_track is not None:
+            rf = root_track[i]
+            R_root = C.quat_mat(rf[:4])
+            p_root = np.array([float(rf[4]), float(rf[5]), float(rf[6])], dtype=float)
+            R_tor = C.quat_mat(tor_frame[:4])
+            p_tor = np.array([float(tor_frame[4]), float(tor_frame[5]), float(tor_frame[6])], dtype=float)
+            q_comp = C.mat_quat(R_root @ R_tor)
+            p_comp = R_root @ p_tor + p_root
+            tor_frame = [float(v) for v in q_comp] + [float(v) for v in p_comp]
+        tor_M = _pose_transform_matrix(tor_frame, rig, "Torso") if (tor_fr and i < len(tor_fr)) or root_track is not None else id_mat
+        lines.append('    <Item class="Pose">')
+        lines.append("     <Properties>")
+        lines.append('      <string name="Name">Torso</string>')
+        lines.append(f"      {_cframe_xml(tor_M)}")
+        lines.append('      <float name="Weight">1</float>')
+        lines.append('      <token name="EasingStyle">0</token>')
+        lines.append('      <token name="EasingDirection">0</token>')
+        lines.append("     </Properties>")
+
+        for part in child_parts:
+            p_fr = joints[part]["frames"]
+            p_M = _pose_transform_matrix(p_fr[i], rig, part) if i < len(p_fr) else id_mat
+            lines.append('     <Item class="Pose">')
+            lines.append("      <Properties>")
+            lines.append(f'       <string name="Name">{_xml_esc(part)}</string>')
+            lines.append(f"       {_cframe_xml(p_M)}")
+            lines.append('       <float name="Weight">1</float>')
+            lines.append('       <token name="EasingStyle">0</token>')
+            lines.append('       <token name="EasingDirection">0</token>')
+            lines.append("      </Properties>")
+            handle_track = grip_track if part == "Right Arm" else (grip_left_track if part == "Left Arm" else None)
+            if handle_track is not None:
+                _emit_child_pose(lines, "      ", "Handle", _grip_matrix(handle_track[i], hand_off if part == "Right Arm" else 0.0))
+            for pr_name, pr_frames in props_on.get(part, ()):
+                _emit_child_pose(lines, "      ", pr_name, _grip_matrix(pr_frames[i], 0.0))
+            lines.append("     </Item>")
+
+        for pr_name, pr_frames in props_on.get("Torso", ()):
+            _emit_child_pose(lines, "     ", pr_name, _grip_matrix(pr_frames[i], 0.0))
+
+        lines.append("    </Item>")  # Torso
+        for pr_name, pr_frames in props_on.get("HumanoidRootPart", ()):
+            _emit_child_pose(lines, "    ", pr_name, _grip_matrix(pr_frames[i], 0.0))
+        lines.append("   </Item>")   # HumanoidRootPart
+        lines.append("  </Item>")     # Keyframe
+
+    lines.append(" </Item>")
+    lines.append("</roblox>")
+    xml_text = "\n".join(lines) + "\n"
+
+    # Self-verify well-formed XML before writing
+    ET.fromstring(xml_text)
+
+    os.makedirs(os.path.dirname(os.path.abspath(out_path)), exist_ok=True)
+    with open(out_path, "w", encoding="utf-8", newline="\n") as fh:
+        fh.write(xml_text)
+    return {
+        "rbxmx": out_path,
+        "frames": len(times),
+        "markers": len(markers or []),
+        "sha256": _sha256_file(out_path),
+    }
+
+
+def _safe_rel(path, root):
+    try:
+        if os.path.commonpath([os.path.abspath(path), os.path.abspath(root)]) == os.path.abspath(root):
+            return os.path.relpath(path, root).replace("\\", "/")
+    except ValueError:
+        pass
+    return path.replace("\\", "/")
+
+
+def export_studio_bundle(clip_path, out_dir, name=None, category="combat", root=ROOT):
+    """Export `.glb`, Roblox Studio `.rbxmx` KeyframeSequence, and verified `.markers.json` bundle."""
+    clip = C.load_clip(clip_path)
+    if str(clip.get("rig") or "R6").upper() != "R6":
+        raise ValueError(f"{clip_path}: expected R6 clip for studio bundle export, got {clip.get('rig')!r}")
+    rig = _load_rig("r6", root=root)
+    piece = str(name or clip.get("name") or os.path.splitext(os.path.basename(clip_path))[0])
+    os.makedirs(out_dir, exist_ok=True)
+
+    glb_path = os.path.join(out_dir, f"{piece}.glb")
+    rbxmx_path = os.path.join(out_dir, f"{piece}.rbxmx")
+    markers_path = os.path.join(out_dir, f"{piece}.markers.json")
+
+    glb_info = glb(clip, rig, glb_path)
+    markers = normalize_event_markers(clip, rig, category=category)
+    dur = float((clip.get("times") or [0.0])[-1])
+    mv = validate_event_markers(markers, dur, category=category)
+    rbx_info = write_rbxmx(clip, rig, rbxmx_path, markers=markers)
+
+    glb_sha = _sha256_file(glb_path)
+    rbx_sha = rbx_info["sha256"]
+    marker_doc = {
+        "schema": 1,
+        "piece": piece,
+        "category": category,
+        "fps": int(round(C.clip_fps(clip))),
+        "frames": glb_info["frames"],
+        "duration": round(dur, 6),
+        "artifacts": {
+            "glb": _safe_rel(glb_path, root),
+            "glb_sha256": glb_sha,
+            "rbxmx": _safe_rel(rbxmx_path, root),
+            "rbxmx_sha256": rbx_sha,
+        },
+        "validation": mv,
+        "markers": markers,
+    }
+    with open(markers_path, "w", encoding="utf-8", newline="\n") as fh:
+        json.dump(marker_doc, fh, indent=1)
+        fh.write("\n")
+
+    return {
+        "schema": 1,
+        "status": "pass" if mv["pass"] else "fail",
+        "pass": mv["pass"],
+        "piece": piece,
+        "frames": glb_info["frames"],
+        "duration": round(dur, 6),
+        "nodes": glb_info["nodes"],
+        "glb": _safe_rel(glb_path, root),
+        "glb_sha256": glb_sha,
+        "rbxmx": _safe_rel(rbxmx_path, root),
+        "rbxmx_sha256": rbx_sha,
+        "markers_json": _safe_rel(markers_path, root),
+        "markers_sha256": _sha256_file(markers_path),
+        "marker_validation": mv,
+    }
+
 
 def fbx(glb_path, fbx_path):
     import tempfile
@@ -296,10 +737,27 @@ def fbx(glb_path, fbx_path):
     return p.returncode == 0 and "FBX_OK" in p.stdout and os.path.isfile(fbx_path), (p.stderr or p.stdout)[-800:]
 
 
-def main(argv):
+def _flag_val(argv, flag, default=None):
+    if flag not in argv:
+        return default
+    idx = argv.index(flag)
+    if idx + 1 >= len(argv) or argv[idx + 1].startswith("--"):
+        raise ValueError(f"{flag} requires a value")
+    return argv[idx + 1]
+
+
+def main(argv, root=ROOT):
     if len(argv) < 2:
         print(__doc__)
         return 2
+    try:
+        return _main_impl(argv, root=root)
+    except ValueError as e:
+        ML.emit("fail", f"export_clip: {e}", "supply a value after each flag")
+        return 2
+
+
+def _main_impl(argv, root=ROOT):
     src, out = argv[0], argv[1]
     if "--cutscene" in argv:
         # a planned cutscene (kit/anim/cutscene.py's scene.json): every actor's composed clip on one clock
@@ -311,13 +769,13 @@ def main(argv):
             ML.emit("fail", f"{src}: actor(s) {', '.join(wrong)} are not R6 clips", "re-plan the cutscene")
             return 1
         os.makedirs(os.path.dirname(os.path.abspath(out)), exist_ok=True)
-        info = glb_actors(acts, C.load_rig("r6"), out, scene.get("name", "Cutscene"), camera=scene.get("camera"),
+        info = glb_actors(acts, _load_rig("r6", root=root), out, scene.get("name", "Cutscene"), camera=scene.get("camera"),
                           fps=int(scene.get("fps") or 60))
         msg = f"{info['frames']} frames ({info['duration']:.2f} s), {len(acts)} actors, {len(info['nodes'])} nodes -> {out}"
         if "--gltf" in argv:
             msg += f" + {gltf_json(out, os.path.splitext(out)[0] + '.gltf')}"
         if "--fbx" in argv:
-            fp = argv[argv.index("--fbx") + 1]
+            fp = _flag_val(argv, "--fbx")
             ok, tail = fbx(out, fp)
             if not ok:
                 ML.emit("fail", f"glb written ({msg}) but the FBX export failed: {tail}", "read Blender's output")
@@ -325,18 +783,50 @@ def main(argv):
             msg += f" + {fp}"
         ML.emit("pass", f"exported cutscene {scene.get('name')}: {msg}", "open it in Blender / any glTF viewer")
         return 0
+    if "--studio-bundle" in argv:
+        out_dir = _flag_val(argv, "--studio-bundle")
+        cat = _flag_val(argv, "--category", "combat")
+        nm = _flag_val(argv, "--name", None)
+        rep = export_studio_bundle(src, out_dir, name=nm, category=cat, root=root)
+        ML.emit(
+            rep["status"],
+            f"studio bundle {rep['piece']}: {rep['frames']}f, {rep['marker_validation']['count']} markers -> {out_dir}",
+            "import .rbxmx in Roblox Studio or open .glb",
+            bundle=rep,
+        )
+        return 0 if rep["pass"] else 1
     clip = C.load_clip(src)
     if clip.get("rig") != "R6":
         ML.emit("fail", f"{src} is a {clip.get('rig')} clip: export the R6 one (build/animations/<Name>.r6.clip.json)",
                 "pass the .r6.clip.json")
         return 1
+    # Validate all flag values upfront before writing any output files
+    cat = _flag_val(argv, "--category", "combat") if ("--rbxmx" in argv or "--markers" in argv) else None
+    rp = _flag_val(argv, "--rbxmx") if "--rbxmx" in argv else None
+    mp = _flag_val(argv, "--markers") if "--markers" in argv else None
+    fp = _flag_val(argv, "--fbx") if "--fbx" in argv else None
     os.makedirs(os.path.dirname(os.path.abspath(out)), exist_ok=True)
-    info = glb(clip, C.load_rig("r6"), out)
+    rig = _load_rig("r6", root=root)
+    info = glb(clip, rig, out)
     msg = f"{info['frames']} frames ({info['duration']:.2f} s), nodes {', '.join(info['nodes'])} -> {out}"
     if "--gltf" in argv:
         msg += f" + {gltf_json(out, os.path.splitext(out)[0] + '.gltf')}"
-    if "--fbx" in argv:
-        fp = argv[argv.index("--fbx") + 1]
+    if rp is not None or mp is not None:
+        mks = normalize_event_markers(clip, rig, category=cat)
+        mv = validate_event_markers(mks, float(clip["times"][-1]), category=cat)
+        if not mv["pass"]:
+            ML.emit("fail", f"marker contract failed: {mv['failures']}", "fix clip events")
+            return 1
+        if rp is not None:
+            write_rbxmx(clip, rig, rp, markers=mks)
+            msg += f" + {rp}"
+        if mp is not None:
+            os.makedirs(os.path.dirname(os.path.abspath(mp)), exist_ok=True)
+            with open(mp, "w", encoding="utf-8", newline="\n") as fh:
+                json.dump({"schema": 1, "validation": mv, "markers": mks}, fh, indent=1)
+                fh.write("\n")
+            msg += f" + {mp}"
+    if fp is not None:
         ok, tail = fbx(out, fp)
         if not ok:
             ML.emit("fail", f"glb written ({msg}) but the FBX export failed: {tail}", "read Blender's output")

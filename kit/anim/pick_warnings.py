@@ -75,13 +75,23 @@ def annotate(doc, cards):
             continue  # dropped by proc_picks (not faithful on the rig): not on the sheet, not counted
         present += 1
         warnings = [str(w) for w in (c.get("warnings") or [])]
-        if not warnings:
+        not_checked = [str(x) for x in (c.get("not_checked") or [])]
+        if not warnings and not not_checked:
             continue
-        block = (
-            '<div class="kitwarn"><b>Kit warnings (outside the loved range):</b> '
-            + "; ".join(html.escape(w) for w in warnings)
-            + "</div>"
-        )
+        parts = []
+        if warnings:
+            parts.append(
+                '<div class="kitwarn"><b>Kit warnings (outside the loved range):</b> '
+                + "; ".join(html.escape(w) for w in warnings)
+                + "</div>"
+            )
+        if not_checked:
+            parts.append(
+                '<div class="kitwarn kitnotchecked"><b>Not checked:</b> '
+                + "; ".join(html.escape(w) for w in not_checked)
+                + "</div>"
+            )
+        block = "".join(parts)
         cap = doc.find("</figcaption>", at)
         if cap < 0:
             continue

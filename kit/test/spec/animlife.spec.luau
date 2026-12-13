@@ -225,9 +225,9 @@ return function()
 				local feet = string.find(client, 'life:start(character, "feet", function()', 1, true) :: number
 				local fx = string.find(client, 'life:start(character, "effects", function()', 1, true) :: number
 				check.truthy(hooked < waits and waits < feet and feet < fx)
-				-- feet and the motion set stand down for a ragdoll; the get-up watch and secondary motion do not
+				-- aim, feet, and the motion set stand down for a ragdoll; the get-up watch and secondary motion do not
 				local _, standDown = string.gsub(client, "{ suspends = true }", "")
-				check.equal(standDown, 2)
+				check.equal(standDown, 3)
 			end
 		)
 	end)

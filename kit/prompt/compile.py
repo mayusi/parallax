@@ -74,10 +74,12 @@ def _items(ir, prof):
         if local and it.get("lane") == lead:
             it = dict(it, priority=1)  # a small model keeps its one lane's rules above everything else
         add("guardrails", it, it.get("why", ""))
+    lead_grave = [it for it in ir["failure_preventers"] if it.get("lane") == lead and it.get("source") == "vault graveyard"]
     kept = 0
     for it in ir["failure_preventers"]:
-        if local and kept < 2 and it.get("lane") == lead and it.get("source") == "vault graveyard":
-            it = dict(it, priority=0)  # a small model keeps its lane's two best-matched failure records above all
+        is_grave = it.get("source") == "vault graveyard"
+        if local and kept < 2 and is_grave and (it.get("lane") == lead or not lead_grave):
+            it = dict(it, priority=0, lane=lead)  # a small model keeps its two best-matched graveyard records above all
             kept += 1
         add("guardrails", it, it.get("source", ""))
     for it in ir["decisions"]:

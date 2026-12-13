@@ -42,6 +42,7 @@ draws and swaps declare themselves with those events. What still fails is listed
 written once by `freeze`): clips made before the rule are said, never failed; the list is never extended."""
 import datetime
 import json
+import math
 import os
 import re
 import sys
@@ -49,6 +50,7 @@ import sys
 import numpy as np
 
 HERE = os.path.dirname(os.path.abspath(__file__))
+ROOT = os.path.abspath(os.path.join(HERE, "..", ".."))
 if HERE not in sys.path:
     sys.path.insert(0, HERE)
 
@@ -138,6 +140,14 @@ def on_blade_said(clip, n, fps):
     out = {h: np.zeros(n, bool) for h in ("RightHand", "LeftHand")}
     if said is None:
         return out
+    if (
+        isinstance(fps, (bool, np.bool_))
+        or not isinstance(fps, (int, float, np.integer, np.floating))
+        or not math.isfinite(float(fps))
+        or float(fps) <= 0.0
+    ):
+        raise ValueError(f'"on_blade": fps must be a finite number > 0 (got {fps!r})')
+    fps_f = float(fps)
     if not isinstance(said, dict) or any(k not in ("right", "left") for k in said):
         raise ValueError('"on_blade" is {"right": [[from, to], ...] | true, "left": ...} (seconds)')
     for k, v in said.items():
@@ -145,22 +155,40 @@ def on_blade_said(clip, n, fps):
         if v is True:
             out[hand][:] = True
             continue
-        if not isinstance(v, list) or any(not isinstance(w, (list, tuple)) or len(w) != 2
-                                          or any(isinstance(x, bool) or not isinstance(x, (int, float)) for x in w) for w in v):
-            raise ValueError(f'"on_blade".{k} is true or a list of [from, to] in seconds')
+        if not isinstance(v, list) or any(
+            not isinstance(w, (list, tuple))
+            or len(w) != 2
+            or any(
+                isinstance(x, (bool, np.bool_))
+                or not isinstance(x, (int, float, np.integer, np.floating))
+                or not math.isfinite(float(x))
+                for x in w
+            )
+            for w in v
+        ):
+            raise ValueError(f'"on_blade".{k} is true or a list of finite [from, to] in seconds')
         for a, b in v:
-            out[hand][max(0, int(round(float(a) * fps))):min(n, int(round(float(b) * fps)) + 1)] = True
+            fa = float(a) * fps_f
+            fb = float(b) * fps_f
+            if not (math.isfinite(fa) and math.isfinite(fb)):
+                raise ValueError(f'"on_blade".{k} interval [{a!r}, {b!r}] overflows finite frame bounds')
+            try:
+                i0 = max(0, int(round(fa)))
+                i1 = min(n, int(round(fb)) + 1)
+            except (ValueError, OverflowError) as exc:
+                raise ValueError(f'"on_blade".{k} interval [{a!r}, {b!r}] invalid: {exc}') from exc
+            out[hand][i0:i1] = True
     return out
 
 
-def read(clip):
+def read(clip, root=ROOT):
     """-> {weapon, frames, fps, free: [per frame, studs from the nearer hand], windows, loose: [[first, last, worst
     studs, its frame]], worst}. weapon False = the clip carries none (nothing to hold)"""
     import clip as C
     import pose_sheet as PS
     if clip.get("rig") not in (None, "R6"):
         raise ValueError(f"it is a {clip.get('rig')} clip - the weapon is read on the R6 clip")
-    rig = C.load_rig("r6")
+    rig = C.load_rig("r6", root=root or ROOT)
     W = C.world_frames(clip, rig)
     p = PS.paths(clip, W)
     fps = float(clip.get("fps") or 30)
@@ -364,7 +392,7 @@ def gate(clip):
     out = {"worst_studs": r["worst"], "windows": r["windows"], "loose": r["loose"], "hands": r.get("grip"), "on": r.get("on"),
            "on_blade": r.get("blade") or []}
     src = (clip.get("source") or {}).get("file") if isinstance(clip.get("source"), dict) else None
-    anims = os.path.dirname(src) if isinstance(src, str) and src else os.path.join("assets", "animations")
+    anims = (os.path.dirname(src) if os.path.isabs(src) else os.path.dirname(os.path.join(ROOT, src))) if isinstance(src, str) and src else os.path.join(ROOT, "assets", "animations")
     if r["weapon"] and r.get("blade") and not r["loose"]:
         try:
             old_blade = before(os.path.join(anims, "blocks", BLADE_BEFORE))
