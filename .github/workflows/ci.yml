@@ -5,9 +5,26 @@ jobs:
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
-      # installs Rokit and the pinned tools from rokit.toml (`rokit install --no-trust-check`): a CI machine has no
-      # terminal to answer Rokit's trust prompt, so a plain `rokit install` here would stop on the first tool
-      - uses: CompeyDev/setup-rokit@v0.2.1
+      # Installs Rokit v1.2.0 with built-in PowerShell Expand-Archive (windows-latest no longer ships `unzip` in Git Bash)
+      # and installs the pinned tools from rokit.toml with `--no-trust-check` (no interactive terminal in CI).
+      - name: Install Rokit toolchain
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $ErrorActionPreference = "Stop"
+          $PSNativeCommandUseErrorActionPreference = $true
+          $rokitVer = "1.2.0"
+          $zip = Join-Path $env:RUNNER_TEMP "rokit.zip"
+          $dir = Join-Path $env:RUNNER_TEMP "rokit"
+          Invoke-WebRequest -Uri "https://github.com/rojo-rbx/rokit/releases/download/v$rokitVer/rokit-$rokitVer-windows-x86_64.zip" -OutFile $zip
+          Expand-Archive -Path $zip -DestinationPath $dir -Force
+          & (Join-Path $dir "rokit.exe") self-install
+          $rokitBin = Join-Path $env:USERPROFILE ".rokit\bin"
+          $rokitBin | Out-File -FilePath $env:GITHUB_PATH -Encoding utf8 -Append
+          $env:PATH = "$rokitBin;$env:PATH"
+          rokit authenticate github --token $env:GH_TOKEN
+          rokit install --no-trust-check
       # the pinned Wally (0.3.2) installs what wally.lock records and has no --locked flag: fail if the lock moved
       - run: wally install
       - run: git diff --exit-code wally.lock
