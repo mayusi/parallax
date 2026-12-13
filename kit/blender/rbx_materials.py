@@ -32,7 +32,45 @@ COVERED = {"paint", "painted", "coat", "coated", "dark", "black", "worn", "dirty
            "glow", "emissive", "light", "decal", "label", "text", "stripe", "stripes", "trim"}
 DE_WARN = 25.0  # Lab difference above which a named material is "nothing like" the real one
 
+# Organic wood scan relief calibration (v10.0):
+# Scanned hardwood height maps (e.g. Wood066) carry high-contrast pore & grain gradients that, at
+# default full scan_mix bump strength (up to 1.5 mm), exceed close-up normal-fidelity tolerances
+# against smooth CAD HIGH surfaces. Capping default wood relief to ~0.045 (~0.068 mm physical pore
+# depth) preserves crisp natural grain & specular breakup while keeping baked shading faithful.
+ORGANIC_WOOD_SCAN_PREFIXES = ("wood", "bark", "plank", "timber", "log")
+ORGANIC_WOOD_RELIEF_CAP = 0.045
+
 _cache = {}
+
+
+def is_organic_wood_scan(scan) -> bool:
+    """Return True if a scan identifier refers to an organic wood/bark/timber texture set."""
+    if not isinstance(scan, str):
+        return False
+    low = scan.strip().lower()
+    return any(low.startswith(prefix) for prefix in ORGANIC_WOOD_SCAN_PREFIXES)
+
+
+def calibrate_scan_relief(scan, scan_mix: float = 1.0, relief=None, relief_cap=None) -> float:
+    """Calibrate scan bump relief strength for PBR baking & close-up normal fidelity.
+
+    - When ``relief`` is explicitly given by the caller, it is honored directly (optionally clamped
+      by ``relief_cap`` if also provided).
+    - When ``relief`` is ``None`` (default), organic wood scans (e.g. ``Wood066``) are smoothly
+      scaled with ``scan_mix`` and capped at ``ORGANIC_WOOD_RELIEF_CAP`` (or ``relief_cap``) so
+      rich grain and pores remain visible without over-perturbing baked shading normals against
+      smooth CAD HIGH geometry. Non-wood scans keep the existing ``scan_mix`` default (optionally
+      clamped by ``relief_cap``).
+    """
+    cap = None if relief_cap is None else max(0.0, float(relief_cap))
+    if relief is not None:
+        val = max(0.0, float(relief))
+        return min(val, cap) if cap is not None else val
+    base = max(0.0, float(scan_mix))
+    if is_organic_wood_scan(scan):
+        eff_cap = ORGANIC_WOOD_RELIEF_CAP if cap is None else cap
+        return round(min(base * 0.06, eff_cap), 6)
+    return min(base, cap) if cap is not None else base
 
 
 def load():

@@ -1816,6 +1816,51 @@ def export_v4_to_roblox(
     }
 
 
+def emit_world_prop_roblox(
+    name: str,
+    mesh_objs: Any,
+    out_dir: str,
+    textures: dict[str, Any] | None = None,
+    lod_objs: Any = None,
+    collision_objs: list[Any] | None = None,
+    *,
+    armature_objs: list[Any] | None = None,
+    source_unit_scale: str = "studs",
+    max_tris_per_mesh: int = 10_000,
+    max_tex_res: int = 1024,
+    flatten_dual_uv: bool = True,
+    export_fbx: bool = True,
+    **kwargs: Any,
+) -> dict[str, Any]:
+    """Bridge World v4 prop/building export directly to ``kit.engines.roblox_emit``.
+
+    Enforces Roblox Studio's 10,000-tri per-MeshPart budget, <=1024px SurfaceAppearance
+    separate PBR maps, Dual-UV -> Single-UV0 flattening, and separated LOD/collision FBX files.
+    """
+    kit_dir = os.path.join(REPO_ROOT, "kit")
+    engines_dir = os.path.join(kit_dir, "engines")
+    for p in (kit_dir, engines_dir):
+        if p not in sys.path:
+            sys.path.insert(0, p)
+    import roblox_emit  # noqa: PLC0415
+
+    return roblox_emit.emit_roblox_asset(
+        name,
+        mesh_objs,
+        out_dir,
+        textures=textures,
+        lod_objs=lod_objs,
+        collision_objs=collision_objs,
+        export_fbx=export_fbx,
+        armature_objs=armature_objs,
+        source_unit_scale=source_unit_scale,
+        max_tris_per_mesh=max_tris_per_mesh,
+        max_tex_res=max_tex_res,
+        flatten_dual_uv=flatten_dual_uv,
+        **kwargs,
+    )
+
+
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(prog="world v4 export-roblox")
     ap.add_argument("scene_spec", help="Path to scene_v4.json")

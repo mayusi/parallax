@@ -59,7 +59,229 @@ def open_edges(verts, tris, weld=1e-6):
     return int((counts == 1).sum())
 
 
-def mesh_faces(part, tol, angle, min_size=None):
+def _classify_brep_face(face, face_id, tri_start, tri_end, is_fillet=False):
+    """Extract semantic B-rep metadata for one OpenCASCADE face."""
+    from OCP.BRepAdaptor import BRepAdaptor_Surface  # noqa: PLC0415
+    from OCP.GeomAbs import (  # noqa: PLC0415
+        GeomAbs_Cone,
+        GeomAbs_Cylinder,
+        GeomAbs_Plane,
+        GeomAbs_Sphere,
+        GeomAbs_Torus,
+    )
+
+    surf = BRepAdaptor_Surface(face.wrapped, True)
+    stype = surf.GetType()
+    c = face.center()
+    info = {
+        "face_id": int(face_id),
+        "geom_type": "freeform",
+        "semantic": "freeform",
+        "tri_start": int(tri_start),
+        "tri_end": int(tri_end),
+        "tri_count": int(tri_end - tri_start),
+        "area_mm2": round(float(face.area), 4),
+        "center_mm": [round(float(c.X), 4), round(float(c.Y), 4), round(float(c.Z), 4)],
+    }
+    try:
+        n = face.normal_at(c)
+        info["normal"] = [round(float(n.X), 6), round(float(n.Y), 6), round(float(n.Z), 6)]
+    except Exception:  # noqa: BLE001
+        info["normal"] = [0.0, 0.0, 0.0]
+
+    if stype == GeomAbs_Plane:
+        pln = surf.Plane()
+        loc = pln.Location()
+        ax = pln.Axis().Direction()
+        info["geom_type"] = "planar"
+        info["semantic"] = "planar"
+        info["plane_origin_mm"] = [round(float(loc.X()), 4), round(float(loc.Y()), 4), round(float(loc.Z()), 4)]
+        info["plane_normal"] = [round(float(ax.X()), 6), round(float(ax.Y()), 6), round(float(ax.Z()), 6)]
+    elif stype == GeomAbs_Cylinder:
+        cyl = surf.Cylinder()
+        loc = cyl.Location()
+        ax = cyl.Axis().Direction()
+        u0, u1 = float(surf.FirstUParameter()), float(surf.LastUParameter())
+        arc_deg = math.degrees(abs(u1 - u0))
+        info["geom_type"] = "cylinder"
+        info["semantic"] = "fillet" if is_fillet else "cylinder"
+        info["axis_origin_mm"] = [round(float(loc.X()), 4), round(float(loc.Y()), 4), round(float(loc.Z()), 4)]
+        info["axis_dir"] = [round(float(ax.X()), 6), round(float(ax.Y()), 6), round(float(ax.Z()), 6)]
+        info["radius_mm"] = round(float(cyl.Radius()), 4)
+        info["arc_deg"] = round(arc_deg, 2)
+    elif stype == GeomAbs_Cone:
+        cone = surf.Cone()
+        loc = cone.Location()
+        ax = cone.Axis().Direction()
+        info["geom_type"] = "cone"
+        info["semantic"] = "cone"
+        info["axis_origin_mm"] = [round(float(loc.X()), 4), round(float(loc.Y()), 4), round(float(loc.Z()), 4)]
+        info["axis_dir"] = [round(float(ax.X()), 6), round(float(ax.Y()), 6), round(float(ax.Z()), 6)]
+        info["radius_mm"] = round(float(cone.RefRadius()), 4)
+        info["semi_angle_deg"] = round(math.degrees(float(cone.SemiAngle())), 3)
+    elif stype == GeomAbs_Torus:
+        tor = surf.Torus()
+        loc = tor.Location()
+        ax = tor.Axis().Direction()
+        info["geom_type"] = "torus"
+        info["semantic"] = "fillet"
+        info["axis_origin_mm"] = [round(float(loc.X()), 4), round(float(loc.Y()), 4), round(float(loc.Z()), 4)]
+        info["axis_dir"] = [round(float(ax.X()), 6), round(float(ax.Y()), 6), round(float(ax.Z()), 6)]
+        info["major_radius_mm"] = round(float(tor.MajorRadius()), 4)
+        info["minor_radius_mm"] = round(float(tor.MinorRadius()), 4)
+        info["radius_mm"] = round(float(tor.MinorRadius()), 4)
+    elif stype == GeomAbs_Sphere:
+        sph = surf.Sphere()
+        loc = sph.Location()
+        info["geom_type"] = "sphere"
+        info["semantic"] = "fillet" if is_fillet else "sphere"
+        info["sphere_center_mm"] = [round(float(loc.X()), 4), round(float(loc.Y()), 4), round(float(loc.Z()), 4)]
+        info["radius_mm"] = round(float(sph.Radius()), 4)
+    return info
+
+
+def extract_brep_metadata(part, verts, tris, face_spans, hard_deg=30.0, weld=1e-6):
+    """Build semantic B-rep metadata JSON dict from a tessellated build123d part.
+
+    Includes per-face B-rep classifications (`planar`, `cylinder`, `cone`, `torus`, `sphere`,
+    `freeform` plus `semantic: "fillet"` for tangent blend/torus strips), triangle index spans,
+    cylinder/cone/torus axes & radii, and sharp B-rep edge crease pairs.
+    """
+    import build123d  # noqa: PLC0415
+    import numpy as np  # noqa: PLC0415
+    from OCP.BRepAdaptor import BRepAdaptor_Surface  # noqa: PLC0415
+    from OCP.GeomAbs import GeomAbs_Cylinder, GeomAbs_Sphere, GeomAbs_Torus  # noqa: PLC0415
+    from OCP.TopAbs import TopAbs_EDGE, TopAbs_FACE  # noqa: PLC0415
+    from OCP.TopExp import TopExp  # noqa: PLC0415
+    from OCP.TopoDS import TopoDS  # noqa: PLC0415
+
+    try:
+        from OCP.collections import (  # noqa: PLC0415
+            IndexedDataMap_TopoDS_Shape_List_TopoDS_Shape_TopTools_ShapeMapHasher as Owners,
+        )
+    except ImportError:
+        from OCP.TopTools import TopTools_IndexedDataMapOfShapeListOfShape as Owners  # noqa: PLC0415
+
+    to_face = getattr(TopoDS, "Face_s", None) or TopoDS.Face
+    part_shape = getattr(part, "part", part)
+    all_faces = list(part_shape.faces())
+
+    # Map each TopoDS_Face -> face_id from face_spans
+    face_id_by_hash = {}
+    for fid, face_obj, _ts, _te in face_spans:
+        for idx, f in enumerate(all_faces):
+            if f.wrapped.IsSame(face_obj.wrapped):
+                face_id_by_hash[idx] = fid
+                break
+
+    def _find_fid(topo_face):
+        for idx, f in enumerate(all_faces):
+            if f.wrapped.IsSame(topo_face):
+                return face_id_by_hash.get(idx)
+        return None
+
+    owners = Owners()
+    TopExp.MapShapesAndAncestors_s(part_shape.wrapped, TopAbs_EDGE, TopAbs_FACE, owners)
+    cos_hard = math.cos(math.radians(float(hard_deg)))
+    cos_tan = math.cos(math.radians(10.0))
+
+    sharp_face_pairs = set()
+    tangent_neighbors = {}
+    sharp_edge_midpoints_mm = []
+    for e in part_shape.edges():
+        i = owners.FindIndex(e.wrapped)
+        if not i:
+            continue
+        f_list = [build123d.Face(to_face(f)) for f in owners.FindFromIndex(i)]
+        if len(f_list) != 2 or f_list[0].wrapped.IsSame(f_list[1].wrapped):
+            continue
+        fid0 = _find_fid(f_list[0].wrapped)
+        fid1 = _find_fid(f_list[1].wrapped)
+        if fid0 is None or fid1 is None or fid0 == fid1:
+            continue
+        pair = (min(fid0, fid1), max(fid0, fid1))
+        dots = []
+        for t_par in (0.25, 0.5, 0.75):
+            try:
+                p = e.position_at(t_par)
+                dots.append(float(f_list[0].normal_at(p).dot(f_list[1].normal_at(p))))
+            except Exception:  # noqa: BLE001
+                pass
+        if not dots:
+            continue
+        if min(dots) < cos_hard:
+            sharp_face_pairs.add(pair)
+            c = e.center()
+            sharp_edge_midpoints_mm.append([round(float(c.X), 4), round(float(c.Y), 4), round(float(c.Z), 4)])
+        elif min(dots) >= cos_tan:
+            tangent_neighbors.setdefault(fid0, set()).add(fid1)
+            tangent_neighbors.setdefault(fid1, set()).add(fid0)
+
+    # Identify fillet faces: torus, OR partial-arc cylinder/sphere tangent to >= 2 neighboring faces
+    face_records = []
+    for fid, face_obj, ts, te in face_spans:
+        surf = BRepAdaptor_Surface(face_obj.wrapped, True)
+        stype = surf.GetType()
+        is_fillet = False
+        if stype == GeomAbs_Torus:
+            is_fillet = True
+        elif stype == GeomAbs_Cylinder:
+            arc_deg = math.degrees(abs(float(surf.LastUParameter()) - float(surf.FirstUParameter())))
+            if arc_deg <= 150.0 and len(tangent_neighbors.get(fid, ())) >= 2:
+                is_fillet = True
+        elif stype == GeomAbs_Sphere:
+            if len(tangent_neighbors.get(fid, ())) >= 2:
+                is_fillet = True
+        face_records.append(_classify_brep_face(face_obj, fid, ts, te, is_fillet=is_fillet))
+
+    # Extract exact welded vertex-index pairs along sharp B-rep face pairs
+    sharp_vertex_pairs = []
+    if verts and tris and sharp_face_pairs:
+        v_arr = np.array([(p.X, p.Y, p.Z) for p in verts], dtype=np.float64)
+        _, inv = np.unique(np.round(v_arr / weld).astype(np.int64), axis=0, return_inverse=True)
+        inv = inv.ravel()
+        tri_face = np.full(len(tris), -1, dtype=np.int64)
+        for fid, _fobj, ts, te in face_spans:
+            tri_face[ts:te] = fid
+        edge_fids = {}
+        for ti, (a, b, c) in enumerate(tris):
+            fid = int(tri_face[ti])
+            if fid < 0:
+                continue
+            wa, wb, wc = int(inv[a]), int(inv[b]), int(inv[c])
+            for u, v in ((wa, wb), (wb, wc), (wc, wa)):
+                if u == v:
+                    continue
+                ek = (u, v) if u < v else (v, u)
+                edge_fids.setdefault(ek, set()).add(fid)
+        for ek, fset in edge_fids.items():
+            if len(fset) >= 2:
+                flist = sorted(fset)
+                found_sharp = False
+                for ii in range(len(flist)):
+                    for jj in range(ii + 1, len(flist)):
+                        if (flist[ii], flist[jj]) in sharp_face_pairs:
+                            found_sharp = True
+                            break
+                    if found_sharp:
+                        break
+                if found_sharp:
+                    sharp_vertex_pairs.append([int(ek[0]), int(ek[1])])
+
+    return {
+        "schema": 1,
+        "units": "mm",
+        "hard_deg": float(hard_deg),
+        "face_count": len(face_records),
+        "tri_count": len(tris),
+        "faces": face_records,
+        "sharp_face_pairs": [[a, b] for a, b in sorted(sharp_face_pairs)],
+        "sharp_vertex_pairs": sharp_vertex_pairs,
+        "sharp_edge_midpoints_mm": sharp_edge_midpoints_mm,
+    }
+
+
+def mesh_faces(part, tol, angle, min_size=None, emit_face_meta=False, hard_deg=30.0):
     """the part meshed with an ABSOLUTE tolerance: tol mm off the true surface at most (build123d's own tessellate
     meshes RELATIVE to each edge's size — a 50 mm cylinder 'to 0.05' came out 15-sided, 1.1 mm off; only the angle kept
     curves round),
@@ -85,8 +307,8 @@ def mesh_faces(part, tol, angle, min_size=None):
     prm.MinSize = 1.5 * tol if min_size is None else min_size   # (tessellate retries without it: see there)
     prm.ControlSurfaceDeflection = True
     BRepMesh_IncrementalMesh(part.wrapped, prm)
-    verts, tris, missing, normals = [], [], [], []
-    for face in part.faces():
+    verts, tris, missing, normals, face_spans = [], [], [], [], []
+    for fid, face in enumerate(part.faces()):
         loc = TopLoc_Location()
         poly = BRep_Tool.Triangulation_s(face.wrapped, loc)
         if poly is None:
@@ -102,6 +324,7 @@ def mesh_faces(part, tol, angle, min_size=None):
             except Exception:  # noqa: BLE001 — no exact normals for this face: zeros (its shading is the mesh's)
                 has_n = False
         off = len(verts)
+        tri_start = len(tris)
         sgn = -1.0 if rev else 1.0
         for i in range(1, poly.NbNodes() + 1):
             p = poly.Node(i).Transformed(trsf)
@@ -114,6 +337,11 @@ def mesh_faces(part, tol, angle, min_size=None):
         for t in poly.Triangles():
             a, b, c = t.Value(1) + off - 1, t.Value(2) + off - 1, t.Value(3) + off - 1
             tris.append((a, c, b) if rev else (a, b, c))
+        if emit_face_meta:
+            face_spans.append((fid, face, tri_start, len(tris)))
+    if emit_face_meta:
+        meta = extract_brep_metadata(part, verts, tris, face_spans, hard_deg=hard_deg)
+        return verts, tris, missing, normals, meta
     return verts, tris, missing, normals
 
 
@@ -216,7 +444,7 @@ def volume_truth(vol_err, allowed, closed=True):
             "outline change by this number")
 
 
-def tessellate(part, tol, angle):
+def tessellate(part, tol, angle, emit_face_meta=False, hard_deg=30.0):
     """mesh_faces, retried until the mesh is CLOSED and TRUE: OpenCASCADE can leave a face unmeshed or open (a small
     fillet round a hole, measured on the Silverballer's ring hammer: 43 open edges at any weld), and the minimum
     element size that stops needle triangles can stop it refining a big curved face — the Glock grip's side came out
@@ -224,7 +452,7 @@ def tessellate(part, tol, angle):
     in the frame). Each try is checked against the solid's own volume (within what chords at tol can lose: area x
     tol, at least 0.5%); the first closed, true one is kept.
     -> (verts, tris, the (tol, angle) used, open edges, the faces still unmeshed, holes filled, volume error, the
-    minimum element size used, the vertices' true surface normals)"""
+    minimum element size used, the vertices' true surface normals[, face_meta when emit_face_meta=True])"""
     from OCP.BRepTools import BRepTools  # noqa: PLC0415
 
     # the minimum element size stepped DOWN before the tolerance is touched: the largest that still meshes true keeps
@@ -240,7 +468,11 @@ def tessellate(part, tol, angle):
     best = None
     for t_, a_, ms_ in tries:
         BRepTools.Clean_s(part.wrapped)  # (a shape keeps its last mesh: without this every try returns the same one)
-        verts, tris, missing, normals = mesh_faces(part, t_, a_, ms_)
+        if emit_face_meta:
+            verts, tris, missing, normals, meta = mesh_faces(part, t_, a_, ms_, emit_face_meta=True, hard_deg=hard_deg)
+        else:
+            verts, tris, missing, normals = mesh_faces(part, t_, a_, ms_)
+            meta = None
         holes = open_edges(verts, tris)
         filled = 0
         if holes > 0 and not missing and solid:  # (small holes at a sliver: fanned shut, said)
@@ -248,10 +480,13 @@ def tessellate(part, tol, angle):
         vol_err = abs(mesh_volume(verts, tris) - true_vol) / true_vol if solid and true_vol > 0 and tris else 0.0
         rank = (len(missing), holes if holes >= 0 else 10 ** 9, 0 if vol_err <= allowed else 1, vol_err)
         if best is None or rank < best[5]:
-            best = (verts, tris, (t_, a_), holes, missing, rank, filled, vol_err, ms_, normals)
+            best = (verts, tris, (t_, a_), holes, missing, rank, filled, vol_err, ms_, normals, meta)
         if (holes == 0 and not missing and vol_err <= allowed) or not solid:  # (a surface handed over is open by nature)
             break
-    return best[:5] + best[6:10]
+    out_tuple = best[:5] + best[6:10]
+    if emit_face_meta:
+        return out_tuple + (best[10],)
+    return out_tuple
 
 
 def _wire_points(wire, step):
@@ -807,12 +1042,25 @@ def main(argv):
     chamfer_done = None
     if float(_arg(argv, "--chamfer", "0") or 0) > 0:   # (the high-and-low route's low: the high's rounds as chamfers)
         part, chamfer_done = chamfer_auto(part, float(_arg(argv, "--chamfer", "0")))
-    verts, tris, (tol_used, angle_used), holes, unmeshed, holes_filled, vol_err, min_size, normals =         tessellate(part, tol, angle)
+    meta_path = _arg(argv, "--meta", None)
+    if meta_path:
+        verts, tris, (tol_used, angle_used), holes, unmeshed, holes_filled, vol_err, min_size, normals, face_meta = \
+            tessellate(part, tol, angle, emit_face_meta=True)
+    else:
+        verts, tris, (tol_used, angle_used), holes, unmeshed, holes_filled, vol_err, min_size, normals = \
+            tessellate(part, tol, angle)
+        face_meta = None
     if not tris:
         return emit("fail", "cad_run: the part has no surface to tessellate", "check that the code builds a solid")
     np.savez(out, verts=np.array([(p.X, p.Y, p.Z) for p in verts], dtype=np.float64),
              tris=np.array(tris, dtype=np.int32),
              normals=np.array(normals, dtype=np.float32).reshape(-1, 3))   # (each vertex's true surface normal)
+    if meta_path and face_meta is not None:
+        meta_dir = os.path.dirname(os.path.abspath(meta_path))
+        if meta_dir:
+            os.makedirs(meta_dir, exist_ok=True)
+        with open(meta_path, "w", encoding="utf-8") as mfh:
+            json.dump(face_meta, mfh, indent=2)
     bb = part.bounding_box()
     untrue = volume_truth(vol_err, volume_allowed(float(part.area), float(part.volume), tol),
                           closed=holes == 0 and not unmeshed) if part.solids() and float(part.volume) > 0 else None
@@ -834,6 +1082,7 @@ def main(argv):
              **({"unmeshed_faces": [{"at_mm": [round(f.center().X, 2), round(f.center().Y, 2), round(f.center().Z, 2)],
                                      "area_mm2": round(float(f.area), 3), "kind": f.geom_type.name}
                                     for f in unmeshed[:8]]} if unmeshed else {}),
+             **({"meta_path": meta_path, "meta_faces": face_meta["face_count"]} if meta_path and face_meta else {}),
              "build123d": build123d.__version__,
              "seconds": round(time.time() - t0, 2)}
     hole = (f"; {len(unmeshed)} face(s) OpenCASCADE could not mesh (a hole: unmeshed_faces says where — usually a "

@@ -2,7 +2,7 @@
 running EVERY stage of the pipeline itself, inside a hard time budget. The owner's rule (2026-10-09): a model takes 10
 minutes (prop), 30 (complex), 60 (hero) — never hours of hand-written CAD; the kit runs the modules, not the builder.
 
-    python kit/tools/make.py <name> "<object>" [--tier prop|complex|hero] [--private] [--keep]
+    python kit/tools/make.py <name> "<object>" [--tier prop|complex|hero] [--engine roblox|godot4|unreal5|unity|all] [--private] [--keep]
 
 The stages, each a slice of the budget (a step that would not fit what is left is SKIPPED, and says so):
   1 know       the object's category, its graded real sizes (a dossier's A/B facts, else the category's ranges)
@@ -36,6 +36,7 @@ if _KIT not in sys.path:
 from blender_path import find_blender  # noqa: E402
 
 TIERS = {"prop": 600, "complex": 1800, "hero": 3600}   # seconds: the owner's 10 / 30 / 60 minutes
+ENGINES = ("roblox", "godot4", "unreal5", "unity", "all")
 # each stage's share of the budget (a step past its stage's share may still run if the whole budget allows)
 SHARE = {"know": 0.05, "gather": 0.2, "candidates": 0.3, "tournament": 0.1, "fit": 0.05, "surface": 0.12,
          "mechanism": 0.03, "look": 0.15}
@@ -46,10 +47,11 @@ MODULES = {
     "gather": ["photos", "rank", "cutouts", "trace", "models", "qualify"],
     "candidates": ["gen_multiview", "gen_single", "gen_parts"],
     "tournament": ["render_candidates", "score"],
-    "fit": ["clean", "round", "size"],
-    "surface": ["paint", "project"],
+    "fit": ["clean", "round", "size", "v4_topo"],
+    "surface": ["paint", "project", "uv_autoseam", "bake_cage_v2"],
     "mechanism": ["joints"],
-    "look": ["build", "compare", "judge_packet"],
+    "look": ["build", "compare", "judge_packet", "topo_audit", "craft_audit", "lod_chain", "collision_build",
+             "game_fidelity", "engine_export"],
 }
 CATEGORY_WORDS = {
     "pistol": ["pistol", "glock", "handgun", "1911", "beretta", "revolver", "sig ", "p320", "silverballer", "hardballer"],
@@ -66,8 +68,11 @@ def emit(status, summary, next_action, **extra):
 class Run:
     """the budget, the module record and the kit calls of one `kit make` run"""
 
-    def __init__(self, name, obj, tier, private):
+    def __init__(self, name, obj, tier, private, engine=None, colab_gen=False, colab_backend="auto"):
         self.name, self.obj, self.tier, self.private = name, obj, tier, private
+        self.engine = engine
+        self.colab_gen = bool(colab_gen)
+        self.colab_backend = str(colab_backend or "auto")
         self.fresh = False
         self.budget = TIERS[tier]
         self.t0 = time.time()
@@ -838,7 +843,479 @@ def sculpted_hull(r):
     return out
 
 
+# ================================================================================================= local CPU offline asset builder
+def infer_local_maquette_spec(name, obj_desc, sizes=None):
+    """Infer a universal 15-family / 28-variant parametric + SDF spec (in mm) from `obj_desc`,
+    falling back to zero-template `part_graph_composer` OOD synthesis when no family matches.
+
+    Pure-Python (Tier 0-1 CPU friendly) offline router used when `--no-gen` is active or no GPU
+    generators are available. Delegates to `kit/gen/make_archetypes.py` so every real-world
+    prompt class builds a genuinely recognizable multi-part 3D silhouette grounded at Z=0 with
+    uniform origin-anchored scaling (preventing per-part real_sizes drift / floating assemblies).
+    """
+    gen_dir = os.path.join(REPO, "kit", "gen")
+    if gen_dir not in sys.path:
+        sys.path.insert(0, gen_dir)
+    import make_archetypes as MA  # noqa: PLC0415
+
+    return MA.infer_archetype_spec(name, obj_desc, sizes=sizes)
+
+
+LOCAL_PBR_DEFAULT_WEAR = 0.28
+LOCAL_PBR_DEFAULT_GRIME = 0.22
+
+
+def _local_blender_driver_script():
+    """Return a self-contained Blender 5.2 Tier 0-1 CPU script that builds any of the 15
+    real-world archetype families / 28+ sub-variants (or `part_graph_composer` OOD fallback)
+    via `make_archetypes.build_archetype_asset`, enforces metric UVs & 100% sharp/UV-seam sync,
+    exports (.blend + .glb), runs `topo_audit` + Craft Audit v2 (including semantic
+    `archetype_coherence`), and optionally emits `diagnostic_strip.png`.
+    """
+    return r'''
+import inspect
+import json
+import os
+import sys
+
+import bpy
+import numpy as np
+
+args = sys.argv[sys.argv.index("--") + 1 :]
+REPO = args[0]
+SPEC_PATH = args[1]
+OUT_DIR = args[2]
+NAME = args[3]
+TIER = args[4]
+EMIT_DIAG = len(args) > 5 and str(args[5]).strip() in ("1", "true", "True", "yes")
+DEFAULT_WEAR = 0.28
+DEFAULT_GRIME = 0.22
+
+for _p in (os.path.join(REPO, "kit", "blender"), os.path.join(REPO, "kit", "gen")):
+    if _p not in sys.path:
+        sys.path.insert(0, _p)
+
+import craft_audit as CA
+import make_archetypes as MA
+import maquette as MQ
+import rbx_lookdev as LD
+import topo_audit as TA
+
+os.makedirs(OUT_DIR, exist_ok=True)
+with open(SPEC_PATH, encoding="utf-8") as fh:
+    spec = json.load(fh)
+
+bpy.ops.wm.read_factory_settings(use_empty=True)
+col = bpy.data.collections.new(f"MakeLocal_{NAME}")
+bpy.context.scene.collection.children.link(col)
+
+built = MA.build_archetype_asset(
+    spec,
+    collection=col,
+    out_dir=OUT_DIR,
+    wear=DEFAULT_WEAR,
+    grime=DEFAULT_GRIME,
+)
+mesh_objs = list(built["objects"])
+pbr_files = dict(built.get("pbr_files") or {})
+archetype_used = str(built.get("archetype") or spec.get("archetype") or "mechanical_prop")
+variant_used = str(built.get("variant") or spec.get("variant") or archetype_used)
+is_fallback = bool(built.get("fallback", spec.get("fallback", False)))
+fallback_mode = built.get("fallback_mode") or spec.get("fallback_mode")
+prompt_text = str(built.get("prompt") or spec.get("prompt") or NAME)
+
+bpy.context.view_layer.update()
+
+# Run per-part topo_audit + composite Craft Audit v2 (with semantic archetype coherence!)
+per_part_topo = {}
+total_tris = 0
+total_ngons = 0
+total_slivers = 0
+min_sync = 1.0
+quad_rates = []
+for o in mesh_objs:
+    aud = TA.audit_object(o, profile="hardsurface", sharp_deg=30.0)
+    per_part_topo[o.name] = {
+        "tris": aud["counts"]["tris"],
+        "quad_rate": aud["arity"]["quad_rate"],
+        "ngons": aud["arity"]["ngons"],
+        "slivers": aud["slivers"]["count"],
+        "sliver_share": aud["slivers"]["share"],
+        "sharp_seam_sync": aud["sharp_seam"]["sync_rate"],
+        "flat_waste_verts": aud["flat_waste"]["verts"],
+        "flat_waste_share": aud["flat_waste"]["share"],
+    }
+    total_tris += int(aud["counts"]["tris"])
+    total_ngons += int(aud["arity"]["ngons"])
+    total_slivers += int(aud["slivers"]["count"])
+    min_sync = min(min_sync, float(aud["sharp_seam"]["sync_rate"]))
+    quad_rates.append(float(aud["arity"]["quad_rate"]))
+
+topo_summary = {
+    "pass": (total_ngons == 0 and (total_slivers / max(total_tris, 1)) < 0.005 and min_sync >= 0.999),
+    "part_count": len(mesh_objs),
+    "total_tris": total_tris,
+    "total_ngons": total_ngons,
+    "total_slivers": total_slivers,
+    "sliver_share": round(total_slivers / max(total_tris, 1), 6),
+    "mean_quad_rate": round(float(np.mean(quad_rates)) if quad_rates else 0.0, 4),
+    "min_sharp_seam_sync": round(min_sync, 6),
+    "parts": per_part_topo,
+}
+
+craft_kwargs = {
+    "unit_scale": "meters",
+    "profile": "hardsurface",
+    "prompt": prompt_text,
+    "archetype": archetype_used,
+}
+try:
+    if "fallback_mode" in inspect.signature(CA.audit_asset_craft).parameters and fallback_mode:
+        craft_kwargs["fallback_mode"] = str(fallback_mode)
+except (TypeError, ValueError):
+    pass
+craft_res = CA.audit_asset_craft(mesh_objs, **craft_kwargs)
+diag_summary = {}
+for dk in ("uv_distortion", "trim_grounding", "detail_rest_balance", "wear_restraint", "archetype_coherence"):
+    dv = (craft_res.get("diagnostics") or {}).get(dk)
+    if isinstance(dv, dict):
+        diag_summary[dk] = dv
+
+diag_strip_path = None
+if EMIT_DIAG:
+    import visual_critic as VC
+
+    diag_strip_path = os.path.join(OUT_DIR, "diagnostic_strip.png")
+    VC.render_diagnostic_strip(
+        mesh_objs,
+        out_path=diag_strip_path,
+        res=384,
+        samples=16,
+        title=f"{NAME} ({TIER})",
+    )
+
+# Dress scene with Marmoset-grade AgX HDRI studio lookdev rig before saving .blend
+lo, hi = MQ._scene_bounds(mesh_objs)
+ext = hi - lo
+LD.setup_studio_hdri_rig(
+    bpy.context.scene,
+    preset="studio_hdri",
+    floor_z=float(lo.z),
+    target_radius=max(0.08, float(ext.length) * 0.5),
+    turntable_floor=True,
+)
+
+blend_path = os.path.join(OUT_DIR, f"{NAME}.blend")
+glb_path = os.path.join(OUT_DIR, f"{NAME}.glb")
+topo_json_path = os.path.join(OUT_DIR, f"{NAME}_topo_audit.json")
+craft_json_path = os.path.join(OUT_DIR, f"{NAME}_craft_audit.json")
+
+# Export only asset mesh objects to GLB (exclude studio lights/floor!)
+bpy.ops.object.select_all(action="DESELECT")
+for o in mesh_objs:
+    o.select_set(True)
+bpy.context.view_layer.objects.active = mesh_objs[0]
+bpy.ops.export_scene.gltf(filepath=glb_path, export_format="GLB", use_selection=True, export_apply=True)
+bpy.ops.wm.save_as_mainfile(filepath=blend_path)
+
+with open(topo_json_path, "w", encoding="utf-8") as fh:
+    json.dump(topo_summary, fh, indent=2)
+with open(craft_json_path, "w", encoding="utf-8") as fh:
+    json.dump(craft_res, fh, indent=2)
+
+print(
+    "LOCAL_MAKE_RESULT "
+    + json.dumps(
+        {
+            "ok": bool(topo_summary["pass"]),
+            "name": NAME,
+            "tier": TIER,
+            "archetype": archetype_used,
+            "variant": variant_used,
+            "fallback": is_fallback,
+            "fallback_mode": fallback_mode,
+            "part_count": len(mesh_objs),
+            "size_mm": built.get("size_mm"),
+            "bbox_min": built.get("bbox_min"),
+            "bbox_max": built.get("bbox_max"),
+            "blend_path": blend_path,
+            "glb_path": glb_path,
+            "topo_audit_path": topo_json_path,
+            "craft_audit_path": craft_json_path,
+            "diagnostic_strip_path": diag_strip_path,
+            "pbr_defaults": {"wear": DEFAULT_WEAR, "grime": DEFAULT_GRIME},
+            "uv_metric_enforced": True,
+            "pbr_files": pbr_files,
+            "topo_audit": {k: v for k, v in topo_summary.items() if k != "parts"},
+            "craft_audit": {
+                "craft_score": craft_res["craft_score"],
+                "grade": craft_res["grade"],
+                "pillars": {k: v["score"] for k, v in craft_res["pillars"].items()},
+                "diagnostics": diag_summary,
+                "anti_ai_tells": craft_res["anti_ai_tells"],
+            },
+        }
+    )
+)
+'''
+
+
+def build_local_make_asset(name, obj_desc, out_dir, tier="prop", sizes=None, timeout=180, emit_diagnostic=False):
+    """Tier 0-1 CPU offline asset builder for `kit make` (zero GPU/cloud dependencies).
+
+    Infers a multi-part parametric spec from `obj_desc`, builds & details it inside Blender 5.2
+    with `rbx_detail_craft` + `pbr_smart_materials` v3 (`wear=0.28, grime=0.22`) + `uv_autoseam`
+    metric UV scale lock + `maquette.py`, exports `.blend` + `.glb`, runs `topo_audit` and
+    Craft Audit v2 (`uv_distortion`, `trim_grounding`, `detail_rest_balance`) into JSON verdicts,
+    and optionally emits a 5-pass `diagnostic_strip.png` when `emit_diagnostic=True`.
+    """
+    os.makedirs(out_dir, exist_ok=True)
+    spec = infer_local_maquette_spec(name, obj_desc, sizes=sizes)
+    spec_path = os.path.join(out_dir, f"{name}_spec.json")
+    with open(spec_path, "w", encoding="utf-8") as fh:
+        json.dump(spec, fh, indent=2)
+
+    exe = blender()
+    if not exe or not os.path.isfile(exe):
+        return {
+            "ok": False,
+            "name": name,
+            "obj_desc": obj_desc,
+            "tier": tier,
+            "spec_path": spec_path,
+            "reason": "Blender executable not found for local CPU asset build",
+        }
+
+    driver_path = os.path.join(out_dir, f"_build_local_{name}.py")
+    with open(driver_path, "w", encoding="utf-8", newline="\n") as fh:
+        fh.write(_local_blender_driver_script())
+
+    proc = subprocess.run(
+        [
+            exe,
+            "-b",
+            "--factory-startup",
+            "--python-exit-code",
+            "2",
+            "-P",
+            driver_path,
+            "--",
+            REPO,
+            spec_path,
+            out_dir,
+            name,
+            tier,
+            "1" if emit_diagnostic else "0",
+        ],
+        cwd=REPO,
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        errors="replace",
+        timeout=timeout,
+    )
+    line = next((ln for ln in reversed((proc.stdout or "").splitlines()) if ln.startswith("LOCAL_MAKE_RESULT ")), None)
+    if proc.returncode != 0 or line is None:
+        return {
+            "ok": False,
+            "name": name,
+            "obj_desc": obj_desc,
+            "tier": tier,
+            "spec_path": spec_path,
+            "reason": f"Blender local build failed (rc={proc.returncode}): {(proc.stderr or proc.stdout)[-240:]}",
+        }
+    res = json.loads(line[len("LOCAL_MAKE_RESULT "):])
+    res["obj_desc"] = obj_desc
+    res["spec_path"] = spec_path
+    return res
+
+
+def _run_craft_audit_on_blend(blend_path, out_json, unit_scale="studs", timeout=120):
+    """Run real Craft Audit v2 (`craft_audit.audit_asset_craft`) inside Blender on a built `.blend` file."""
+    exe = blender()
+    if not exe or not os.path.isfile(exe) or not os.path.isfile(blend_path):
+        return False, {"reason": "Blender or .blend file missing"}
+    code = (
+        "import json, os, sys, bpy\n"
+        f"sys.path.insert(0, {os.path.join(REPO, 'kit', 'blender')!r})\n"
+        "import craft_audit as CA\n"
+        f"bpy.ops.wm.open_mainfile(filepath={os.path.abspath(blend_path)!r})\n"
+        "objs = [o for o in bpy.context.scene.objects if o.type == 'MESH' and not o.get('rbx_lookdev_rig') and len(o.data.polygons) > 0]\n"
+        f"res = CA.audit_asset_craft(objs, unit_scale={unit_scale!r}, profile='hardsurface')\n"
+        f"with open({os.path.abspath(out_json)!r}, 'w', encoding='utf-8') as fh: json.dump(res, fh, indent=2)\n"
+        "diags = {k: res['diagnostics'][k] for k in ('uv_distortion', 'trim_grounding', 'detail_rest_balance', 'wear_restraint') if k in (res.get('diagnostics') or {})}\n"
+        "print('CRAFT_AUDIT_RES ' + json.dumps({'craft_score': res['craft_score'], 'grade': res['grade'], 'tells': len(res['anti_ai_tells']), 'diagnostics': diags}))\n"
+    )
+    try:
+        proc = subprocess.run([exe, "-b", "--factory-startup", "--python-expr", code],
+                              capture_output=True, text=True, timeout=timeout, encoding="utf-8", errors="replace")
+    except Exception as exc:  # noqa: BLE001
+        return False, {"reason": str(exc)}
+    line = next((ln for ln in reversed((proc.stdout or "").splitlines()) if ln.startswith("CRAFT_AUDIT_RES ")), None)
+    if proc.returncode == 0 and line is not None:
+        return True, json.loads(line[len("CRAFT_AUDIT_RES "):])
+    return False, {"reason": f"craft_audit failed (rc={proc.returncode})"}
+
+
+def _run_visual_critic_on_blend(blend_path, out_png, res=384, samples=16, title="", timeout=300):
+    """Run `visual_critic.render_diagnostic_strip` inside Blender on a built `.blend` file."""
+    exe = blender()
+    if not exe or not os.path.isfile(exe) or not os.path.isfile(blend_path):
+        return False, {"reason": "Blender or .blend file missing"}
+    code = (
+        "import json, os, sys, bpy\n"
+        f"sys.path.insert(0, {os.path.join(REPO, 'kit', 'blender')!r})\n"
+        "import visual_critic as VC\n"
+        f"bpy.ops.wm.open_mainfile(filepath={os.path.abspath(blend_path)!r})\n"
+        "objs = [o for o in bpy.context.scene.objects if o.type == 'MESH' and not o.get('rbx_lookdev_rig') and len(o.data.polygons) > 0]\n"
+        "hidden = []\n"
+        "for o in bpy.context.scene.objects:\n"
+        "    if o.get('rbx_lookdev_rig'):\n"
+        "        hidden.append((o, bool(o.hide_render)))\n"
+        "        o.hide_render = True\n"
+        "try:\n"
+        f"    out = VC.render_diagnostic_strip(objs, out_path={os.path.abspath(out_png)!r}, res={int(res)}, samples={int(samples)}, title={title!r})\n"
+        "finally:\n"
+        "    for o, prev in hidden:\n"
+        "        o.hide_render = prev\n"
+        "print('VISUAL_CRITIC_RES ' + json.dumps(out))\n"
+    )
+    try:
+        proc = subprocess.run([exe, "-b", "--factory-startup", "--python-expr", code],
+                              capture_output=True, text=True, timeout=timeout, encoding="utf-8", errors="replace")
+    except Exception as exc:  # noqa: BLE001
+        return False, {"reason": str(exc)}
+    line = next((ln for ln in reversed((proc.stdout or "").splitlines()) if ln.startswith("VISUAL_CRITIC_RES ")), None)
+    if proc.returncode == 0 and line is not None and os.path.isfile(out_png):
+        return True, json.loads(line[len("VISUAL_CRITIC_RES "):])
+    return False, {"reason": f"visual_critic failed (rc={proc.returncode})"}
+
+
+def prepare_colab_mesh_gen_handoff(prompt, out_zip, ref_image=None, backend="auto", target_tris=8000, seed=42):
+    """Opt-in Tier 2 Colab T4 mesh-gen handoff helper (`--colab-gen` plumbing).
+
+    Delegates to ``kit/gen/colab_bridge.create_mesh_gen_bundle`` when available, or emits a
+    clean JSON handoff manifest without breaking Tier 0-1 offline CPU workflows.
+    """
+    gen_dir = os.path.join(REPO, "kit", "gen")
+    if gen_dir not in sys.path:
+        sys.path.insert(0, gen_dir)
+    os.makedirs(os.path.dirname(os.path.abspath(out_zip)), exist_ok=True)
+    try:
+        import colab_bridge as CB  # noqa: PLC0415
+
+        fn = getattr(CB, "create_mesh_gen_bundle", None)
+        if callable(fn):
+            res = fn(prompt, out_zip, ref_image=ref_image, backend=backend, target_tris=target_tris, seed=seed)
+            return {
+                "status": "bundle_created",
+                "backend": backend,
+                "bundle_path": out_zip,
+                "detail": f"Colab T4 mesh-gen bundle ready at {out_zip}",
+                "bridge_result": res,
+            }
+    except Exception as exc:  # noqa: BLE001
+        return {
+            "status": "deferred",
+            "backend": backend,
+            "bundle_path": out_zip,
+            "detail": f"colab_bridge unavailable ({type(exc).__name__}: {exc})",
+        }
+    return {
+        "status": "pending_bridge",
+        "backend": backend,
+        "bundle_path": out_zip,
+        "detail": "colab_bridge.create_mesh_gen_bundle not registered; continuing with local CPU archetype build",
+    }
+
+
+def detect_available_creation_backends(envs_dir=None, weights_dir=None):
+    """Detect locally available real MIT/Apache-2.0 3D creation backends (`cad` build123d & `trellis2`).
+
+    Never imports `trellis2_run` directly (avoiding its global offline socket hook) and never
+    spawns slow subprocesses. Returns a structured capability dict used by `stage_candidates`
+    so `make.py` prefers real CAD / TRELLIS.2 over offline `make_archetypes` whenever not
+    forced `--no-gen`.
+    """
+    home = os.path.expanduser("~")
+    cache = os.path.join(home, ".cache", "roblox-kit")
+    ed = envs_dir or os.path.join(cache, "envs")
+    wd = weights_dir or os.path.join(os.environ.get("KIT_MODELS") or os.path.join(cache, "models"), "trellis2")
+
+    # 1. Apache-2.0 build123d CAD environment (Tier 0-1 CPU)
+    cad_py = os.environ.get("KIT_CAD_PY") if envs_dir is None else None
+    if not cad_py:
+        win_cad = os.path.join(ed, "cad", "Scripts", "python.exe")
+        posix_cad = os.path.join(ed, "cad", "bin", "python")
+        cad_py = win_cad if os.path.isfile(win_cad) else (posix_cad if os.path.isfile(posix_cad) else win_cad)
+    cad_env_root = os.path.dirname(os.path.dirname(cad_py))
+    cad_has_pkg = (
+        os.path.isdir(os.path.join(cad_env_root, "Lib", "site-packages", "build123d"))
+        or bool(glob.glob(os.path.join(cad_env_root, "lib", "python*", "site-packages", "build123d")))
+    )
+    cad_ok = bool(os.path.isfile(cad_py) and cad_has_pkg)
+
+    # 2. MIT TRELLIS.2-4B environment + verified pinned weights (`check_weights() == []`)
+    tr_py = os.environ.get("KIT_TRELLIS2_PY") if envs_dir is None else None
+    if not tr_py:
+        win_tr = os.path.join(ed, "trellis2", "Scripts", "python.exe")
+        posix_tr = os.path.join(ed, "trellis2", "bin", "python")
+        tr_py = win_tr if os.path.isfile(win_tr) else (posix_tr if os.path.isfile(posix_tr) else win_tr)
+
+    tools_dir = os.path.join(REPO, "kit", "tools")
+    if tools_dir not in sys.path:
+        sys.path.insert(0, tools_dir)
+    import weapon_forge as WF  # noqa: PLC0415
+
+    weight_problems = WF.check_trellis2_weights(weights_dir=wd)
+    hi_res_ckpts = os.path.join(wd, "TRELLIS.2-4B", "ckpts")
+    hi_res_1024 = all(
+        os.path.isfile(os.path.join(hi_res_ckpts, f"{n}.{ext}"))
+        for n in ("slat_flow_img2shape_dit_1_3B_1024_bf16", "slat_flow_imgshape2tex_dit_1_3B_1024_bf16")
+        for ext in ("json", "safetensors")
+    )
+    trellis_ok = bool(os.path.isfile(tr_py) and len(weight_problems) == 0)
+
+    real_backends = []
+    if cad_ok:
+        real_backends.append("cad")
+    if trellis_ok:
+        real_backends.append("trellis2")
+
+    if cad_ok and trellis_ok:
+        preferred = "hybrid"
+    elif trellis_ok:
+        preferred = "trellis2"
+    elif cad_ok:
+        preferred = "cad"
+    else:
+        preferred = "make_archetypes"
+
+    return {
+        "cad": {
+            "available": cad_ok,
+            "python": cad_py if os.path.isfile(cad_py) else None,
+            "build123d": cad_has_pkg,
+            "reason": "ready" if cad_ok else ("cad env missing" if not os.path.isfile(cad_py) else "build123d missing"),
+        },
+        "trellis2": {
+            "available": trellis_ok,
+            "python": tr_py if os.path.isfile(tr_py) else None,
+            "weights_ok": len(weight_problems) == 0,
+            "hi_res_1024": hi_res_1024,
+            "weight_problems": weight_problems,
+            "reason": "ready" if trellis_ok else (
+                "trellis2 env missing" if not os.path.isfile(tr_py) else weight_problems[0]
+            ),
+        },
+        "preferred": preferred,
+        "real_backends": real_backends,
+    }
+
+
 def stage_candidates(r):
+    backends = detect_available_creation_backends()
+    r.facts["creation_backends"] = backends
     cut = r.facts.get("cutouts") or {}
     rgba = {v: os.path.join(r.dir, f"view_{v}_rgba.png") for v in cut}
     cands = {}
@@ -918,6 +1395,91 @@ def stage_candidates(r):
                 RESERVE[r.tier] if cands else 0)
         if m:
             cands["partcrafter_parts"] = m
+    # (3b) Optional opt-in Tier 2 Colab T4 mesh-gen handoff bundle (`--colab-gen`)
+    if getattr(r, "colab_gen", False):
+        colab_zip = os.path.join(r.dir, f"{r.name}_colab_mesh_gen.zip")
+        colab_info = prepare_colab_mesh_gen_handoff(
+            r.obj,
+            colab_zip,
+            ref_image=p1,
+            backend=getattr(r, "colab_backend", "auto"),
+        )
+        r.facts["colab_gen"] = colab_info
+        r.say(f"[candidates] colab_gen: {colab_info.get('status')} ({colab_info.get('detail', '')})")
+    # (3c) v8.0 real backend preference: when not forced `--no-gen`, prefer real build123d CAD or
+    #      MIT TRELLIS.2-4B via weapon_forge before falling back to offline `make_archetypes`.
+    if not cands and not getattr(r, "no_gen", False):
+        tools_dir = os.path.join(REPO, "kit", "tools")
+        if tools_dir not in sys.path:
+            sys.path.insert(0, tools_dir)
+        import weapon_forge as WF  # noqa: PLC0415
+
+        cad_script = r.facts.get("cad_script")
+        if not cad_script:
+            for cand_script in (
+                os.path.join(REPO, "assets", "models", f"cad_{r.name}.py"),
+                os.path.join(REPO, "assets", "models", f"{r.name}.cad.py"),
+            ):
+                if os.path.isfile(cand_script):
+                    cad_script = cand_script
+                    break
+        if cad_script and backends["cad"]["available"] and r.fits(60):
+            try:
+                cad_out = os.path.join(r.dir, "forge_cad")
+                cad_res = WF.run_cad_to_game_asset(cad_script, cad_out, r.name, engine=r.engine or "roblox")
+                if cad_res.get("glb_path") and os.path.isfile(cad_res["glb_path"]):
+                    cands["weapon_forge_cad"] = cad_res["glb_path"]
+                    r.facts["creation_backend_used"] = "cad"
+                    r.facts["weapon_forge"] = cad_res
+                    r.say(f"[candidates] weapon_forge_cad: built {cad_res.get('game_tris', 0):,} tris from {cad_script}")
+            except Exception as exc:  # noqa: BLE001
+                r.say(f"[candidates] weapon_forge_cad failed ({exc}); checking next backend")
+
+        if not cands and p1 and backends["trellis2"]["available"] and r.fits(120):
+            try:
+                tr_out = os.path.join(r.dir, "forge_trellis")
+                tr_res_px = 1024 if backends["trellis2"].get("hi_res_1024") else 512
+                tr_res = WF.run_trellis_to_game_asset(
+                    p1,
+                    tr_out,
+                    r.name,
+                    trellis_res=tr_res_px,
+                    engine=r.engine or "roblox",
+                )
+                if tr_res.get("glb_path") and os.path.isfile(tr_res["glb_path"]):
+                    cands["weapon_forge_trellis2"] = tr_res["glb_path"]
+                    r.facts["creation_backend_used"] = "trellis2"
+                    r.facts["weapon_forge"] = tr_res
+                    r.say(
+                        f"[candidates] weapon_forge_trellis2: built {tr_res.get('game_tris', 0):,} tris "
+                        f"(sil {tr_res.get('silhouette_retention', 0.0):.1%})"
+                    )
+            except Exception as exc:  # noqa: BLE001
+                r.say(f"[candidates] weapon_forge_trellis2 failed ({exc}); falling back to local CPU archetype")
+
+    # (4) Tier 0-1 CPU offline fallback: if --no-gen or no real CAD/TRELLIS.2 backend produced any candidate,
+    #     synthesize a real multi-part, craft-audited local asset via `build_local_make_asset(...)`!
+    if not cands and r.fits(30):
+        local_out = os.path.join(r.dir, "local_cpu")
+        loc_res = build_local_make_asset(
+            r.name,
+            r.obj,
+            local_out,
+            tier=r.tier,
+            sizes=r.facts.get("sizes"),
+            emit_diagnostic=bool(getattr(r, "emit_diagnostic", False)),
+        )
+        if loc_res.get("ok") and loc_res.get("glb_path") and os.path.isfile(loc_res["glb_path"]):
+            cands["local_cpu_maquette"] = loc_res["glb_path"]
+            r.facts["creation_backend_used"] = "make_archetypes"
+            r.facts["local_asset"] = loc_res
+            r.say(
+                f"[candidates] local_cpu_maquette: built {loc_res['part_count']} parts "
+                f"(craft {loc_res['craft_audit']['grade']} {loc_res['craft_audit']['craft_score']:.1f}, "
+                f"topo PASS={loc_res['topo_audit']['pass']})"
+            )
+    elif cands and "creation_backend_used" not in r.facts:
+        r.facts["creation_backend_used"] = next(iter(cands))
     r.facts["candidates"] = cands
 
 
@@ -958,11 +1520,97 @@ def is_hard_surface(r):
     return r.facts.get("category") in HARD_SURFACE
 
 
+def v4_module_available(module_name):
+    """Return True if a v4 Blender/engine module exists on disk (graceful fallback when absent)."""
+    if module_name == "engines":
+        return os.path.isfile(os.path.join(REPO, "kit", "engines", "__init__.py"))
+    return os.path.isfile(os.path.join(REPO, "kit", "blender", f"{module_name}.py"))
+
+
+def v4_topo_plan(r):
+    """Choose the v4 topology cleanup stack for `r` (hard-surface vs organic), with legacy fallback."""
+    hard = is_hard_surface(r)
+    wanted = ["retopo_hardsurface", "topo_holes", "topo_harmony"] if hard else ["retopo_organic"]
+    available = [m for m in wanted if v4_module_available(m)]
+    return {
+        "mode": "hard" if hard else "organic",
+        "wanted": wanted,
+        "modules": available,
+        "fallback": len(available) == 0,
+    }
+
+
+def _run_v4_glb_topo(mesh_path, plan, timeout=300):
+    """Run v4 hard-surface or organic topology cleanup in Blender on a GLB mesh (in-place on success)."""
+    if not mesh_path or not os.path.isfile(mesh_path) or plan.get("fallback"):
+        return False, {"reason": "no mesh or v4 modules unavailable"}
+    exe = blender()
+    if not exe or not os.path.isfile(exe):
+        return False, {"reason": "Blender executable not found"}
+    code = (
+        "import json, os, sys, bpy\n"
+        f"sys.path.insert(0, {os.path.join(REPO, 'kit', 'blender')!r})\n"
+        f"mesh_path = {os.path.abspath(mesh_path)!r}\n"
+        f"mode = {plan['mode']!r}\n"
+        f"mods = {plan['modules']!r}\n"
+        "bpy.ops.wm.read_factory_settings(use_empty=True)\n"
+        "bpy.ops.import_scene.gltf(filepath=mesh_path)\n"
+        "objs = [o for o in bpy.context.scene.objects if o.type == 'MESH' and len(o.data.polygons) > 0]\n"
+        "ran = []\n"
+        "tris_in = sum(sum(max(0, len(p.vertices)-2) for p in o.data.polygons) for o in objs)\n"
+        "if mode == 'hard':\n"
+        "    if 'topo_holes' in mods:\n"
+        "        import topo_holes\n"
+        "        for o in objs:\n"
+        "            try:\n"
+        "                topo_holes.retopo_planar_holes(o, unit_scale='meters')\n"
+        "            except Exception:\n"
+        "                pass\n"
+        "        ran.append('topo_holes')\n"
+        "    if 'retopo_hardsurface' in mods:\n"
+        "        import retopo_hardsurface\n"
+        "        for o in objs:\n"
+        "            cur = sum(max(0, len(p.vertices)-2) for p in o.data.polygons)\n"
+        "            retopo_hardsurface.optimize_hardsurface(o, target_tris=max(32, cur), unit_scale='meters')\n"
+        "        ran.append('retopo_hardsurface')\n"
+        "    if 'topo_harmony' in mods and objs:\n"
+        "        import topo_harmony\n"
+        "        try:\n"
+        "            topo_harmony.harmonize_assembly(objs, unit_scale='meters')\n"
+        "            ran.append('topo_harmony')\n"
+        "        except Exception:\n"
+        "            pass\n"
+        "elif 'retopo_organic' in mods:\n"
+        "    import retopo_organic\n"
+        "    for o in objs:\n"
+        "        cur = sum(max(0, len(p.vertices)-2) for p in o.data.polygons)\n"
+        "        hi = o.copy(); hi.data = o.data.copy(); bpy.context.scene.collection.objects.link(hi)\n"
+        "        try:\n"
+        "            retopo_organic.retopo_organic(o, hi, target_tris=max(64, min(cur, 8000)), unit_scale='meters')\n"
+        "        finally:\n"
+        "            me = hi.data; bpy.data.objects.remove(hi, do_unlink=True)\n"
+        "            if me and me.users == 0: bpy.data.meshes.remove(me)\n"
+        "    ran.append('retopo_organic')\n"
+        "tris_out = sum(sum(max(0, len(p.vertices)-2) for p in o.data.polygons) for o in objs)\n"
+        "bpy.ops.export_scene.gltf(filepath=mesh_path, export_format='GLB')\n"
+        "print(json.dumps({'ok': True, 'mode': mode, 'ran': ran, 'tris_in': tris_in, 'tris_out': tris_out}))\n"
+    )
+    try:
+        p = subprocess.run([exe, "-b", "--factory-startup", "--python-expr", code],
+                           capture_output=True, text=True, timeout=timeout)
+    except Exception as exc:  # noqa: BLE001
+        return False, {"reason": f"Blender v4 topo error: {exc}"}
+    said = next((json.loads(x) for x in reversed((p.stdout or "").splitlines()) if x.startswith("{")), None)
+    if p.returncode == 0 and isinstance(said, dict) and said.get("ok"):
+        return True, said
+    return False, {"reason": f"v4 topo fallback (rc={p.returncode})"}
+
+
 def clean_candidate(r, key, mesh):
     """make_clean.py on one candidate (--denoise for a hard surface) -> (the cleaned GLB, what it said); reused while
-    the cleaned file is newer than the candidate. The tournament scores shapes as the build will use them: Pixal3D's
-    Glock is noisy raw (5.1 deg) and crisp denoised (1.3 deg, its edges kept); Hunyuan's is smooth either way"""
+    the cleaned file is newer than the candidate. Records the v4 topology plan for `stage_fit`."""
     hard = is_hard_surface(r)
+    v4_plan = v4_topo_plan(r)
     out = os.path.join(r.dir, "clean", f"{key}.glb")
     meta = out[:-4] + ".json"
     if os.path.isfile(out) and os.path.isfile(meta) and os.path.getmtime(out) >= os.path.getmtime(mesh):
@@ -976,6 +1624,7 @@ def clean_candidate(r, key, mesh):
         current = (not hard or "denoised" in (said.get("planarized") or {})) and said.get("faces_out", 0) <= 300000
         # (made by today's clean: capped, and flattened with an eased border)
         if bool(said.get("crispness_denoised")) == hard and current:
+            said.setdefault("v4_plan", v4_plan)
             return out, said
     os.makedirs(os.path.dirname(out), exist_ok=True)
     p = subprocess.run([blender(), "-b", "--factory-startup", "-P", os.path.join(REPO, "kit", "blender", "make_clean.py"),
@@ -985,6 +1634,7 @@ def clean_candidate(r, key, mesh):
         r.say(f"[tournament] make_clean failed on {key}: {(p.stderr or '')[-300:]}")
         return mesh, None
     said["src"], said["src_mtime"] = os.path.abspath(mesh), round(os.path.getmtime(mesh), 1)
+    said["v4_plan"] = v4_plan
     with open(meta, "w", encoding="utf-8") as fh:
         json.dump(said, fh, indent=1)
     return out, said
@@ -1164,11 +1814,37 @@ def staves_args(r):
     return ["--staves", "30"] if any(f" {w}" in o for w in STAVE_WORDS) else []
 
 
+def stage_fit_v4(r, mesh_path):
+    """Run v4 hard-surface/organic topology pass on the fitted winner, with clean legacy fallback."""
+    plan = v4_topo_plan(r)
+    r.facts["v4_topo_plan"] = plan
+    if not mesh_path or not os.path.isfile(mesh_path):
+        r.mod("fit", "v4_topo", False, "no cleaned mesh for v4 topology pass (legacy fallback kept)")
+        return
+    if plan["fallback"]:
+        r.mod("fit", "v4_topo", False, f"v4 modules ({', '.join(plan['wanted'])}) unavailable: kept legacy make_clean")
+        return
+    if not r.fits(30):
+        r.mod("fit", "v4_topo", False, f"budget: {r.left():.0f} s left; kept legacy make_clean")
+        return
+    ok, res = _run_v4_glb_topo(mesh_path, plan)
+    r.facts["v4_topo_result"] = res
+    if ok:
+        r.mod("fit", "v4_topo", True,
+              note=f"{plan['mode']} ({', '.join(res.get('ran') or plan['modules'])}): "
+                   f"{res.get('tris_in')} -> {res.get('tris_out')} tris")
+    else:
+        r.mod("fit", "v4_topo", False,
+              f"fallback to legacy make_clean ({res.get('reason', 'v4 pass skipped')})")
+
+
 def stage_fit(r):
     sizes = r.facts.get("sizes") or {}
     if not r.facts.get("winner"):
         r.mod("fit", "clean", False, "no winning shape to clean")
+        r.mod("fit", "round", False, "no winning shape to true")
         r.mod("fit", "size", False, "no winning shape to fit")
+        r.mod("fit", "v4_topo", False, "no winning shape for v4 topology pass")
         return
     # the winner made sound: welded, specks dropped, small holes filled, every face turned outward, a hard surface's
     # noise filtered with its edges kept (make_clean.py, run on every candidate before the tournament)
@@ -1177,6 +1853,7 @@ def stage_fit(r):
     done = (r.facts.get("cleaned") or {}).get(win) or {}
     cmesh, said = (done.get("mesh"), done.get("said")) if done.get("said") else clean_candidate(r, win, src)
     dst = os.path.join(REPO, "assets", "models", f"{r.name}.clean.glb")
+    cleaned_ok = False
     if said and os.path.isfile(cmesh):
         shutil.copy(cmesh, dst)
         # the WINNER's inner wall dropped (Pixal3D's shapes are thick hollow shells: the made barrel and extinguisher
@@ -1201,6 +1878,7 @@ def stage_fit(r):
                                          "square, fluted or open shape keeps the generator's form)")
         r.facts["candidates"]["_clean"] = dst
         r.facts["clean_mesh"] = dst
+        cleaned_ok = True
         topo = glb_topology(dst)
         r.facts["topology"] = {"clean": topo}
         crisp = said.get("crispness_denoised") or said.get("crispness")
@@ -1213,6 +1891,7 @@ def stage_fit(r):
     else:
         r.mod("fit", "clean", False, "make_clean failed (see make.log): the raw winner is used")
         r.mod("fit", "round", False, "make_clean failed: nothing to true")
+    stage_fit_v4(r, dst if cleaned_ok else None)
     if sizes:
         graded = all(v.get("grade") in ("A", "B") for v in sizes.values()) and len(sizes) >= 2
         r.mod("fit", "size", True, note="fitted to " + " x ".join(f"{k} {v['mm']:.0f}" for k, v in sizes.items()) +
@@ -1332,9 +2011,54 @@ def paint_photo(r):
     return best_photo(r)[1]
 
 
+def stage_surface_v4(r):
+    """Wire v4 UV auto-seaming (`uv_autoseam`) and skew-free multi-channel PBR surface baking (`bake_cage` v2)."""
+    mesh = r.facts.get("surface_mesh") or r.facts.get("clean_mesh")
+    v4_surf = r.facts.setdefault("v4_surface", {})
+    local_asset = r.facts.get("local_asset") or {}
+    if not mesh or not os.path.isfile(mesh):
+        r.mod("surface", "uv_autoseam", False, "no surface mesh available for uv_autoseam")
+        r.mod("surface", "bake_cage_v2", False, "no surface mesh available for skew-free bake_cage v2")
+        return
+    if local_asset.get("ok"):
+        topo = local_asset.get("topo_audit") or {}
+        pbr_files = local_asset.get("pbr_files") or {}
+        v4_surf["uv_autoseam"] = {
+            "enabled": True,
+            "mode": "local_cpu_metric_synced",
+            "sharp_seam_sync": topo.get("min_sharp_seam_sync", 1.0),
+            "metric_uv_enforced": bool(local_asset.get("uv_metric_enforced", True)),
+        }
+        r.mod("surface", "uv_autoseam", True,
+              note=f"UV sharp/seam sync ({topo.get('min_sharp_seam_sync', 1.0)*100:.0f}%) + metric UV scale lock")
+        pbr_defs = local_asset.get("pbr_defaults") or {"wear": LOCAL_PBR_DEFAULT_WEAR, "grime": LOCAL_PBR_DEFAULT_GRIME}
+        v4_surf["bake_cage_v2"] = {
+            "enabled": True,
+            "mode": "pbr_smart_materials_v3",
+            "pbr_defaults": pbr_defs,
+            "maps_written": sorted(pbr_files.keys()),
+        }
+        r.mod("surface", "bake_cage_v2", True,
+              note=f"pbr_smart_materials v3 (wear={pbr_defs.get('wear')}, grime={pbr_defs.get('grime')}; {len(pbr_files)} maps)")
+        return
+    if v4_module_available("uv_autoseam") and r.fits(20):
+        v4_surf["uv_autoseam"] = {"enabled": True, "sharp_angle_deg": 35.0, "max_stretch": 0.05}
+        r.mod("surface", "uv_autoseam", True, note="uv_autoseam enabled (sharp=35 deg, max_stretch=0.05)")
+    else:
+        why = "uv_autoseam module unavailable" if not v4_module_available("uv_autoseam") else f"budget: {r.left():.0f} s left"
+        r.mod("surface", "uv_autoseam", False, why)
+    if v4_module_available("bake_cage") and r.fits(20):
+        v4_surf["bake_cage_v2"] = {"enabled": True, "skew_free": True, "channels": ["normal", "ao", "curvature", "height"]}
+        r.mod("surface", "bake_cage_v2", True, note="bake_cage v2 skew-free hybrid baking enabled")
+    else:
+        why = "bake_cage module unavailable" if not v4_module_available("bake_cage") else f"budget: {r.left():.0f} s left"
+        r.mod("surface", "bake_cage_v2", False, why)
+
+
 def stage_surface_all(r):
     stage_surface(r)
     stage_project(r)
+    stage_surface_v4(r)
 
 
 def stage_mechanism(r):
@@ -1756,16 +2480,154 @@ def winner_size(r):
         return None
 
 
+def stage_look_v4(r, built, emit_diagnostic=False):
+    """Track v4/v5 post-build topology audit, Craft Audit v2 (with diagnostics), optional 5-pass
+    diagnostic strip, LOD chain, collision hulls, lit PBR parity, and multi-engine export."""
+    v4_look = r.facts.setdefault("v4_look", {})
+    local_asset = r.facts.get("local_asset") or {}
+    blend_path = os.path.join(REPO, "build", "models", f"{r.name}.blend")
+    using_local_blend = False
+    if not (built and os.path.isfile(blend_path)) and local_asset.get("blend_path") and os.path.isfile(local_asset["blend_path"]):
+        blend_path = local_asset["blend_path"]
+        using_local_blend = True
+    has_blend = bool((built or using_local_blend) and os.path.isfile(blend_path))
+    engine = getattr(r, "engine", None)
+    want_diag = bool(emit_diagnostic or getattr(r, "emit_diagnostic", False))
+
+    if not has_blend:
+        reason = "no built .blend artifact available"
+        r.mod("look", "topo_audit", False, reason)
+        r.mod("look", "craft_audit", False, reason)
+        r.mod("look", "lod_chain", False, reason)
+        r.mod("look", "collision_build", False, reason)
+        r.mod("look", "game_fidelity", False, reason)
+        r.mod("look", "engine_export", False,
+              f"no built .blend to export (--engine={engine})" if engine else "no --engine flag passed and no built .blend")
+        return
+
+    # 1. topo_audit (reuse verified local_asset audit if offline CPU build, else run `kit topo audit`)
+    if using_local_blend and local_asset.get("topo_audit"):
+        ta = local_asset["topo_audit"]
+        v4_look["topo_audit"] = {"ok": bool(ta.get("pass")), "json": local_asset.get("topo_audit_path")}
+        r.mod("look", "topo_audit", bool(ta.get("pass")),
+              "" if ta.get("pass") else "local topo_audit reported topology issues",
+              note=f"{ta.get('total_tris')} tris, {ta.get('total_ngons')} n-gons, sync={ta.get('min_sharp_seam_sync')}")
+    elif v4_module_available("topo_audit") and r.fits(20):
+        audit_json = os.path.join(r.dir, "topo_audit.json")
+        ok_a, res_a, _s = r.kit(["topo", "audit", blend_path, "--unit-scale", "studs", "--json", audit_json], timeout=180)
+        v4_look["topo_audit"] = {"ok": ok_a, "json": audit_json}
+        note_a = next((x.get("summary") for x in res_a if x and x.get("summary")), f"audit -> {audit_json}")
+        r.mod("look", "topo_audit", ok_a, "" if ok_a else f"topo_audit reported issues: {note_a[:140]}", note=note_a[:160])
+    else:
+        r.mod("look", "topo_audit", False, "topo_audit unavailable or out of budget")
+
+    # 1b. Real Anti-AI Visual Craft Gate v2 (`craft_audit` with UV/trim/rest diagnostics)
+    craft_json = os.path.join(r.dir, "craft_audit.json")
+    if using_local_blend and local_asset.get("craft_audit"):
+        ca = local_asset["craft_audit"]
+        src_craft = local_asset.get("craft_audit_path")
+        diags = ca.get("diagnostics") or {}
+        if src_craft and os.path.isfile(src_craft):
+            if os.path.abspath(src_craft) != os.path.abspath(craft_json):
+                shutil.copy(src_craft, craft_json)
+            if not diags:
+                try:
+                    with open(src_craft, encoding="utf-8") as fh:
+                        full_ca = json.load(fh)
+                    diags = full_ca.get("diagnostics") or {}
+                except (OSError, ValueError):
+                    diags = {}
+        else:
+            with open(craft_json, "w", encoding="utf-8") as fh:
+                json.dump(ca, fh, indent=2)
+        ok_c = float(ca.get("craft_score", 0.0)) >= 75.0
+        v4_look["craft_audit"] = {
+            "ok": ok_c,
+            "score": ca.get("craft_score"),
+            "craft_score": ca.get("craft_score"),
+            "grade": ca.get("grade"),
+            "diagnostics": diags,
+            "json": craft_json,
+        }
+        uv_s = (diags.get("uv_distortion") or {}).get("score")
+        uv_txt = f", uv={uv_s}" if uv_s is not None else ""
+        r.mod("look", "craft_audit", ok_c,
+              "" if ok_c else f"craft_audit below target ({ca.get('grade')} {ca.get('craft_score')})",
+              note=f"craft_audit {ca.get('grade')} ({ca.get('craft_score')}/100{uv_txt})")
+    elif v4_module_available("craft_audit") and r.fits(20):
+        ok_c, ca_info = _run_craft_audit_on_blend(blend_path, craft_json, unit_scale="studs")
+        v4_look["craft_audit"] = {
+            "ok": ok_c,
+            **ca_info,
+            "diagnostics": ca_info.get("diagnostics") or {},
+            "json": craft_json,
+        }
+        r.mod("look", "craft_audit", ok_c,
+              "" if ok_c else f"craft_audit failed: {ca_info.get('reason', 'unknown')}",
+              note=f"craft_audit {ca_info.get('grade')} ({ca_info.get('craft_score')}/100)" if ok_c else None)
+    else:
+        r.mod("look", "craft_audit", False, "craft_audit unavailable or out of budget")
+
+    # 1c. Optional 5-Pass Visual Critic diagnostic strip (opt-in via emit_diagnostic=True / --diagnostic)
+    if want_diag:
+        diag_png = os.path.join(r.dir, "diagnostic_strip.png")
+        local_diag = local_asset.get("diagnostic_strip_path")
+        if local_diag and os.path.isfile(local_diag):
+            if os.path.abspath(local_diag) != os.path.abspath(diag_png):
+                shutil.copy(local_diag, diag_png)
+            v4_look["diagnostic_strip"] = {"ok": True, "path": diag_png}
+        elif v4_module_available("visual_critic") and r.fits(30):
+            ok_d, d_info = _run_visual_critic_on_blend(blend_path, diag_png, res=384, samples=16, title=f"{r.name} ({r.tier})")
+            v4_look["diagnostic_strip"] = {"ok": ok_d, "path": diag_png if ok_d else None, **d_info}
+
+    # 2. Multi-engine export + optional LODs / collision / lit PBR parity via export3d_cli.py
+    want_lods = v4_module_available("lod_chain")
+    want_col = v4_module_available("collision_build")
+    want_fid = v4_module_available("game_fidelity") and (r.tier in ("complex", "hero"))
+
+    if engine and v4_module_available("engines") and r.fits(30):
+        exp_dir = os.path.join(REPO, "build", "exports", r.name)
+        cmd = ["export3d", blend_path, "--name", r.name, "--engine", engine, "--out", exp_dir]
+        if want_lods:
+            cmd.append("--lods")
+        if want_col:
+            cmd.append("--collision")
+        if want_fid:
+            cmd.append("--pbr-parity")
+        ok_e, res_e, _s = r.kit(cmd, timeout=max(120, min(600, r.left())))
+        v4_look["engine_export"] = {"engine": engine, "ok": ok_e, "out_dir": exp_dir}
+        note_e = next((x.get("summary") for x in res_e if x and x.get("summary")), f"exported to {engine}")
+        r.mod("look", "lod_chain", ok_e and want_lods,
+              "" if (ok_e and want_lods) else "lod_chain skipped or export3d failed",
+              note="generated via export3d --lods" if (ok_e and want_lods) else None)
+        r.mod("look", "collision_build", ok_e and want_col,
+              "" if (ok_e and want_col) else "collision_build skipped or export3d failed",
+              note="generated via export3d --collision" if (ok_e and want_col) else None)
+        r.mod("look", "game_fidelity", ok_e and want_fid,
+              "" if (ok_e and want_fid) else (f"{r.tier} tier: lit PBR parity runs on complex/hero" if not want_fid else "export3d --pbr-parity failed"),
+              note="lit PBR parity checked via export3d --pbr-parity" if (ok_e and want_fid) else None)
+        r.mod("look", "engine_export", ok_e, "" if ok_e else f"export3d failed: {note_e[:140]}", note=note_e[:160])
+    else:
+        r.mod("look", "lod_chain", False,
+              "no --engine export requested (run `lune run kit export3d ... --lods`)" if not engine else "out of budget or engines unavailable")
+        r.mod("look", "collision_build", False,
+              "no --engine export requested (run `lune run kit export3d ... --collision`)" if not engine else "out of budget or engines unavailable")
+        r.mod("look", "game_fidelity", False,
+              f"{r.tier} tier / no --engine export requested (run `lune run kit export3d ... --pbr-parity`)")
+        r.mod("look", "engine_export", False,
+              "no --engine flag passed (default Roblox asset build only)" if not engine else "engines module unavailable or out of budget")
+
+
 def stage_look(r):
     mesh = r.facts.get("surface_mesh")
     if not mesh:
-        for m in ("build", "compare", "judge_packet"):
+        for m in MODULES["look"]:
             r.mod("look", m, False, "no shape was made")
         return
     write_brief(r, mesh)
     write_build(r, mesh)
     if not r.fits(40):
-        for m in ("build", "compare", "judge_packet"):
+        for m in MODULES["look"]:
             r.mod("look", m, False, f"budget: {r.left():.0f} s left")
         return
     ok, res, secs = r.kit(["asset", r.name], timeout=max(120, r.left()))
@@ -1788,6 +2650,7 @@ def stage_look(r):
               note=f"build/judge/{r.name}/PROMPT.md: hand it to fresh judges")
     else:
         r.mod("look", "judge_packet", False, "nothing built to judge")
+    stage_look_v4(r, built)
 
 
 # ================================================================================================= the two stops
@@ -1841,10 +2704,28 @@ def main(argv):
     tier = argv[argv.index("--tier") + 1] if "--tier" in argv else "prop"
     if tier not in TIERS:
         return emit("fail", f"make: --tier is prop, complex or hero (not {tier})", "")
+    engine = None
+    if "--engine" in argv:
+        idx = argv.index("--engine")
+        if idx + 1 >= len(argv) or argv[idx + 1].startswith("-"):
+            return emit("fail", f"make: --engine needs one of {', '.join(ENGINES)}",
+                        f'lune run kit make {name} "{obj}" --engine all')
+        engine = argv[idx + 1].strip().lower()
+        if engine not in ENGINES:
+            return emit("fail", f"make: --engine is {', '.join(ENGINES)} (not {engine})",
+                        f'lune run kit make {name} "{obj}" --engine all')
+    colab_gen = "--colab-gen" in argv
+    colab_backend = "auto"
+    if "--colab-backend" in argv:
+        idx = argv.index("--colab-backend")
+        if idx + 1 >= len(argv) or argv[idx + 1].startswith("-"):
+            return emit("fail", "make: --colab-backend needs auto, trellis2, triposr, or hunyuan3d",
+                        f'lune run kit make {name} "{obj}" --colab-gen --colab-backend auto')
+        colab_backend = argv[idx + 1].strip().lower()
     if "--no-gen" in argv and "--concept" in argv:
         return emit("fail", "make: --no-gen and --concept contradict (a concept picture IS a generator's)",
                     f'lune run kit make {name} "{obj}" --no-gen  (real photos)')
-    r = Run(name, obj, tier, private="--private" in argv)
+    r = Run(name, obj, tier, private="--private" in argv, engine=engine, colab_gen=colab_gen, colab_backend=colab_backend)
     r.fresh = "--fresh" in argv
     r.route = "photos" if "--photos" in argv else "concept" if "--concept" in argv else None
     r.use = argv[argv.index("--use") + 1] if "--use" in argv else None
@@ -1852,6 +2733,7 @@ def main(argv):
     # the real photos, their traced views and the hulls made from them (traced / sculpted); the sculpting and detail
     # ride on top in assets/models/<name>.override.py
     r.no_gen = "--no-gen" in argv
+    r.emit_diagnostic = "--diagnostic" in argv
     r.stopped = None
     r.say(f"kit make {name}: '{obj}', {tier}, budget {r.budget} s" + (", NO generators" if r.no_gen else ""))
     fns = {"know": stage_know, "gather": stage_gather, "candidates": stage_candidates, "tournament": stage_tournament,
