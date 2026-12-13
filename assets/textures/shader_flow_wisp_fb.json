@@ -1,0 +1,15 @@
+{
+  "engine": "procedural",
+  "recipe": "shader_bake",
+  "generator": "kit/vfx/shader_bake.py",
+  "frames": 16,
+  "grid": 4,
+  "cell": 256,
+  "size": [
+    1024,
+    1024
+  ],
+  "mode": "Loop",
+  "tiling": false,
+  "about": "Seamless looping curl-noise advected shadow smoke tendrils (4x4 Loop, crisp curling obsidian-violet filaments with silver-lavender rim highlights)"
+}

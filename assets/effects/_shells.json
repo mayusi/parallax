@@ -1,0 +1,1166 @@
+{
+  "schema": 1,
+  "_help": "Pre-baked static MeshPart VFX shell library (kit/vfx/shell_library.py). Upload each .fbx/.obj in Studio or via Open Cloud and set assetId.",
+  "shells": {
+    "slash_crescent": {
+      "name": "slash_crescent",
+      "file": "build/shells/slash_crescent.obj",
+      "assetId": "",
+      "tris": 640,
+      "verts": 205,
+      "native": [
+        2.0463,
+        0.05,
+        1.1231
+      ],
+      "uvScrollAxis": "u",
+      "doubleSided": true,
+      "pivot": "center",
+      "obj": "build/shells/slash_crescent.obj",
+      "glb": "build/shells/slash_crescent.glb",
+      "fbx": "build/shells/slash_crescent.fbx"
+    },
+    "beam_cone": {
+      "name": "beam_cone",
+      "file": "build/shells/beam_cone.obj",
+      "assetId": "",
+      "tris": 1024,
+      "verts": 297,
+      "native": [
+        2.0,
+        1.0,
+        2.0
+      ],
+      "uvScrollAxis": "v",
+      "doubleSided": true,
+      "pivot": "base",
+      "obj": "build/shells/beam_cone.obj",
+      "glb": "build/shells/beam_cone.glb",
+      "fbx": "build/shells/beam_cone.fbx"
+    },
+    "shockwave_ring": {
+      "name": "shockwave_ring",
+      "file": "build/shells/shockwave_ring.obj",
+      "assetId": "",
+      "tris": 384,
+      "verts": 147,
+      "native": [
+        2.0,
+        0.05,
+        2.0
+      ],
+      "uvScrollAxis": "v",
+      "doubleSided": true,
+      "pivot": "center",
+      "obj": "build/shells/shockwave_ring.obj",
+      "glb": "build/shells/shockwave_ring.glb",
+      "fbx": "build/shells/shockwave_ring.fbx"
+    },
+    "shockwave_dome": {
+      "name": "shockwave_dome",
+      "file": "build/shells/shockwave_dome.obj",
+      "assetId": "",
+      "tris": 1280,
+      "verts": 363,
+      "native": [
+        2.0,
+        0.9998,
+        2.0
+      ],
+      "uvScrollAxis": "v",
+      "doubleSided": true,
+      "pivot": "center",
+      "obj": "build/shells/shockwave_dome.obj",
+      "glb": "build/shells/shockwave_dome.glb",
+      "fbx": "build/shells/shockwave_dome.fbx"
+    },
+    "vortex_spiral": {
+      "name": "vortex_spiral",
+      "file": "build/shells/vortex_spiral.obj",
+      "assetId": "",
+      "tris": 576,
+      "verts": 219,
+      "native": [
+        1.8875,
+        1.24,
+        1.775
+      ],
+      "uvScrollAxis": "u",
+      "doubleSided": true,
+      "pivot": "base",
+      "obj": "build/shells/vortex_spiral.obj",
+      "glb": "build/shells/vortex_spiral.glb",
+      "fbx": "build/shells/vortex_spiral.fbx"
+    },
+    "lightning_bolt": {
+      "name": "lightning_bolt",
+      "file": "build/shells/lightning_bolt.obj",
+      "assetId": "",
+      "tris": 384,
+      "verts": 119,
+      "native": [
+        0.5509,
+        1.0,
+        0.5944
+      ],
+      "uvScrollAxis": "v",
+      "doubleSided": true,
+      "pivot": "base",
+      "obj": "build/shells/lightning_bolt.obj",
+      "glb": "build/shells/lightning_bolt.glb",
+      "fbx": "build/shells/lightning_bolt.fbx"
+    },
+    "aura_crown": {
+      "name": "aura_crown",
+      "file": "build/shells/aura_crown.obj",
+      "assetId": "",
+      "tris": 512,
+      "verts": 320,
+      "native": [
+        1.9601,
+        0.9974,
+        1.9859
+      ],
+      "uvScrollAxis": "v",
+      "doubleSided": true,
+      "pivot": "base",
+      "obj": "build/shells/aura_crown.obj",
+      "glb": "build/shells/aura_crown.glb",
+      "fbx": "build/shells/aura_crown.fbx"
+    },
+    "ground_crack_disc": {
+      "name": "ground_crack_disc",
+      "file": "build/shells/ground_crack_disc.obj",
+      "assetId": "",
+      "tris": 576,
+      "verts": 185,
+      "native": [
+        2.0,
+        0.05,
+        2.0
+      ],
+      "uvScrollAxis": "none",
+      "doubleSided": true,
+      "pivot": "center",
+      "obj": "build/shells/ground_crack_disc.obj",
+      "glb": "build/shells/ground_crack_disc.glb",
+      "fbx": "build/shells/ground_crack_disc.fbx"
+    },
+    "slash_double_arc": {
+      "name": "slash_double_arc",
+      "file": "build/shells/slash_double_arc.obj",
+      "assetId": "",
+      "tris": 912,
+      "verts": 301,
+      "native": [
+        2.06,
+        0.145,
+        1.1465
+      ],
+      "uvScrollAxis": "u",
+      "doubleSided": true,
+      "pivot": "center",
+      "obj": "build/shells/slash_double_arc.obj",
+      "glb": "build/shells/slash_double_arc.glb",
+      "fbx": "build/shells/slash_double_arc.fbx"
+    },
+    "slash_thrust_lance": {
+      "name": "slash_thrust_lance",
+      "file": "build/shells/slash_thrust_lance.obj",
+      "assetId": "",
+      "tris": 1344,
+      "verts": 400,
+      "native": [
+        1.12,
+        2.0,
+        1.12
+      ],
+      "uvScrollAxis": "v",
+      "doubleSided": true,
+      "pivot": "base",
+      "obj": "build/shells/slash_thrust_lance.obj",
+      "glb": "build/shells/slash_thrust_lance.glb",
+      "fbx": "build/shells/slash_thrust_lance.fbx"
+    },
+    "beam_cylinder_ribbed": {
+      "name": "beam_cylinder_ribbed",
+      "file": "build/shells/beam_cylinder_ribbed.obj",
+      "assetId": "",
+      "tris": 2048,
+      "verts": 561,
+      "native": [
+        2.0,
+        1.0,
+        2.0
+      ],
+      "uvScrollAxis": "v",
+      "doubleSided": true,
+      "pivot": "base",
+      "obj": "build/shells/beam_cylinder_ribbed.obj",
+      "glb": "build/shells/beam_cylinder_ribbed.glb",
+      "fbx": "build/shells/beam_cylinder_ribbed.fbx"
+    },
+    "shockwave_torus": {
+      "name": "shockwave_torus",
+      "file": "build/shells/shockwave_torus.obj",
+      "assetId": "",
+      "tris": 1728,
+      "verts": 481,
+      "native": [
+        2.0,
+        0.4,
+        2.0
+      ],
+      "uvScrollAxis": "u",
+      "doubleSided": true,
+      "pivot": "center",
+      "obj": "build/shells/shockwave_torus.obj",
+      "glb": "build/shells/shockwave_torus.glb",
+      "fbx": "build/shells/shockwave_torus.fbx"
+    },
+    "ground_crater_bowl": {
+      "name": "ground_crater_bowl",
+      "file": "build/shells/ground_crater_bowl.obj",
+      "assetId": "",
+      "tris": 1440,
+      "verts": 407,
+      "native": [
+        2.0,
+        0.5533,
+        2.0
+      ],
+      "uvScrollAxis": "v",
+      "doubleSided": true,
+      "pivot": "center",
+      "obj": "build/shells/ground_crater_bowl.obj",
+      "glb": "build/shells/ground_crater_bowl.glb",
+      "fbx": "build/shells/ground_crater_bowl.fbx"
+    },
+    "impact_starburst": {
+      "name": "impact_starburst",
+      "file": "build/shells/impact_starburst.obj",
+      "assetId": "",
+      "tris": 336,
+      "verts": 224,
+      "native": [
+        1.857,
+        1.7543,
+        1.6775
+      ],
+      "uvScrollAxis": "v",
+      "doubleSided": true,
+      "pivot": "center",
+      "obj": "build/shells/impact_starburst.obj",
+      "glb": "build/shells/impact_starburst.glb",
+      "fbx": "build/shells/impact_starburst.fbx"
+    },
+    "energy_sphere_layered": {
+      "name": "energy_sphere_layered",
+      "file": "build/shells/energy_sphere_layered.obj",
+      "assetId": "",
+      "tris": 1920,
+      "verts": 550,
+      "native": [
+        2.0,
+        1.9996,
+        2.0
+      ],
+      "uvScrollAxis": "u",
+      "doubleSided": true,
+      "pivot": "center",
+      "obj": "build/shells/energy_sphere_layered.obj",
+      "glb": "build/shells/energy_sphere_layered.glb",
+      "fbx": "build/shells/energy_sphere_layered.fbx"
+    },
+    "wind_ribbon_wrap": {
+      "name": "wind_ribbon_wrap",
+      "file": "build/shells/wind_ribbon_wrap.obj",
+      "assetId": "",
+      "tris": 768,
+      "verts": 297,
+      "native": [
+        1.9845,
+        1.4007,
+        1.9304
+      ],
+      "uvScrollAxis": "u",
+      "doubleSided": true,
+      "pivot": "base",
+      "obj": "build/shells/wind_ribbon_wrap.obj",
+      "glb": "build/shells/wind_ribbon_wrap.glb",
+      "fbx": "build/shells/wind_ribbon_wrap.fbx"
+    },
+    "crystal_spire_cluster": {
+      "name": "crystal_spire_cluster",
+      "file": "build/shells/crystal_spire_cluster.obj",
+      "assetId": "",
+      "tris": 480,
+      "verts": 175,
+      "native": [
+        1.5592,
+        2.0,
+        1.3574
+      ],
+      "uvScrollAxis": "v",
+      "doubleSided": true,
+      "pivot": "base",
+      "obj": "build/shells/crystal_spire_cluster.obj",
+      "glb": "build/shells/crystal_spire_cluster.glb",
+      "fbx": "build/shells/crystal_spire_cluster.fbx"
+    },
+    "claw_rake_triple": {
+      "name": "claw_rake_triple",
+      "file": "build/shells/claw_rake_triple.obj",
+      "assetId": "",
+      "tris": 1152,
+      "verts": 396,
+      "native": [
+        2.0686,
+        0.7103,
+        1.0731
+      ],
+      "uvScrollAxis": "u",
+      "doubleSided": true,
+      "pivot": "center",
+      "obj": "build/shells/claw_rake_triple.obj",
+      "glb": "build/shells/claw_rake_triple.glb",
+      "fbx": "build/shells/claw_rake_triple.fbx"
+    },
+    "wave_crest_curl": {
+      "name": "wave_crest_curl",
+      "file": "build/shells/wave_crest_curl.obj",
+      "assetId": "",
+      "tris": 1728,
+      "verts": 481,
+      "native": [
+        1.7711,
+        1.3183,
+        0.9263
+      ],
+      "uvScrollAxis": "u",
+      "doubleSided": true,
+      "pivot": "base",
+      "obj": "build/shells/wave_crest_curl.obj",
+      "glb": "build/shells/wave_crest_curl.glb",
+      "fbx": "build/shells/wave_crest_curl.fbx"
+    },
+    "meteor_boulder": {
+      "name": "meteor_boulder",
+      "file": "build/shells/meteor_boulder.obj",
+      "assetId": "",
+      "tris": 448,
+      "verts": 135,
+      "native": [
+        1.9091,
+        1.8161,
+        1.8475
+      ],
+      "uvScrollAxis": "none",
+      "doubleSided": true,
+      "pivot": "center",
+      "obj": "build/shells/meteor_boulder.obj",
+      "glb": "build/shells/meteor_boulder.glb",
+      "fbx": "build/shells/meteor_boulder.fbx"
+    },
+    "tendril_whip": {
+      "name": "tendril_whip",
+      "file": "build/shells/tendril_whip.obj",
+      "assetId": "",
+      "tris": 1344,
+      "verts": 377,
+      "native": [
+        0.806,
+        2.2118,
+        0.546
+      ],
+      "uvScrollAxis": "v",
+      "doubleSided": true,
+      "pivot": "base",
+      "obj": "build/shells/tendril_whip.obj",
+      "glb": "build/shells/tendril_whip.glb",
+      "fbx": "build/shells/tendril_whip.fbx"
+    },
+    "chain_link_helix": {
+      "name": "chain_link_helix",
+      "file": "build/shells/chain_link_helix.obj",
+      "assetId": "",
+      "tris": 2240,
+      "verts": 750,
+      "native": [
+        1.1428,
+        2.2719,
+        1.1602
+      ],
+      "uvScrollAxis": "v",
+      "doubleSided": true,
+      "pivot": "base",
+      "obj": "build/shells/chain_link_helix.obj",
+      "glb": "build/shells/chain_link_helix.glb",
+      "fbx": "build/shells/chain_link_helix.fbx"
+    },
+    "portal_rift_tear": {
+      "name": "portal_rift_tear",
+      "file": "build/shells/portal_rift_tear.obj",
+      "assetId": "",
+      "tris": 576,
+      "verts": 175,
+      "native": [
+        1.3239,
+        2.36,
+        0.28
+      ],
+      "uvScrollAxis": "v",
+      "doubleSided": true,
+      "pivot": "center",
+      "obj": "build/shells/portal_rift_tear.obj",
+      "glb": "build/shells/portal_rift_tear.glb",
+      "fbx": "build/shells/portal_rift_tear.fbx"
+    },
+    "shield_hex_dome": {
+      "name": "shield_hex_dome",
+      "file": "build/shells/shield_hex_dome.obj",
+      "assetId": "",
+      "tris": 432,
+      "verts": 133,
+      "native": [
+        2.05,
+        1.0003,
+        1.945
+      ],
+      "uvScrollAxis": "v",
+      "doubleSided": true,
+      "pivot": "center",
+      "obj": "build/shells/shield_hex_dome.obj",
+      "glb": "build/shells/shield_hex_dome.glb",
+      "fbx": "build/shells/shield_hex_dome.fbx"
+    },
+    "wing_feather_fan": {
+      "name": "wing_feather_fan",
+      "file": "build/shells/wing_feather_fan.obj",
+      "assetId": "",
+      "tris": 672,
+      "verts": 273,
+      "native": [
+        1.8215,
+        1.1363,
+        0.4396
+      ],
+      "uvScrollAxis": "u",
+      "doubleSided": true,
+      "pivot": "base",
+      "obj": "build/shells/wing_feather_fan.obj",
+      "glb": "build/shells/wing_feather_fan.glb",
+      "fbx": "build/shells/wing_feather_fan.fbx"
+    },
+    "flame_lick_crown": {
+      "name": "flame_lick_crown",
+      "file": "build/shells/flame_lick_crown.obj",
+      "assetId": "",
+      "tris": 1568,
+      "verts": 525,
+      "native": [
+        1.5823,
+        2.1487,
+        1.5239
+      ],
+      "uvScrollAxis": "v",
+      "doubleSided": true,
+      "pivot": "base",
+      "obj": "build/shells/flame_lick_crown.obj",
+      "glb": "build/shells/flame_lick_crown.glb",
+      "fbx": "build/shells/flame_lick_crown.fbx"
+    },
+    "slash_smear_ribbon": {
+      "name": "slash_smear_ribbon",
+      "file": "build/shells/slash_smear_ribbon.obj",
+      "assetId": "",
+      "tris": 704,
+      "verts": 225,
+      "native": [
+        2.443,
+        0.2654,
+        1.8147
+      ],
+      "uvScrollAxis": "u",
+      "doubleSided": true,
+      "pivot": "center",
+      "obj": "build/shells/slash_smear_ribbon.obj",
+      "glb": "build/shells/slash_smear_ribbon.glb",
+      "fbx": "build/shells/slash_smear_ribbon.fbx"
+    },
+    "rift_curtain_tear": {
+      "name": "rift_curtain_tear",
+      "file": "build/shells/rift_curtain_tear.obj",
+      "assetId": "",
+      "tris": 1792,
+      "verts": 522,
+      "native": [
+        1.3481,
+        2.4812,
+        0.4341
+      ],
+      "uvScrollAxis": "v",
+      "doubleSided": true,
+      "pivot": "center",
+      "obj": "build/shells/rift_curtain_tear.obj",
+      "glb": "build/shells/rift_curtain_tear.glb",
+      "fbx": "build/shells/rift_curtain_tear.fbx"
+    },
+    "ornate_incense_censer": {
+      "name": "ornate_incense_censer",
+      "file": "build/shells/ornate_incense_censer.obj",
+      "assetId": "",
+      "tris": 4288,
+      "verts": 1225,
+      "native": [
+        1.5828,
+        0.9352,
+        1.3834
+      ],
+      "uvScrollAxis": "none",
+      "doubleSided": true,
+      "pivot": "base",
+      "obj": "build/shells/ornate_incense_censer.obj",
+      "glb": "build/shells/ornate_incense_censer.glb",
+      "fbx": "build/shells/ornate_incense_censer.fbx"
+    },
+    "spiral_torsion_ribbons": {
+      "name": "spiral_torsion_ribbons",
+      "file": "build/shells/spiral_torsion_ribbons.obj",
+      "assetId": "",
+      "tris": 3072,
+      "verts": 975,
+      "native": [
+        1.9786,
+        2.242,
+        2.1093
+      ],
+      "uvScrollAxis": "u",
+      "doubleSided": true,
+      "pivot": "base",
+      "obj": "build/shells/spiral_torsion_ribbons.obj",
+      "glb": "build/shells/spiral_torsion_ribbons.glb",
+      "fbx": "build/shells/spiral_torsion_ribbons.fbx"
+    },
+    "water_bore_crest": {
+      "name": "water_bore_crest",
+      "file": "build/shells/water_bore_crest.obj",
+      "assetId": "",
+      "tris": 2688,
+      "verts": 735,
+      "native": [
+        2.5599,
+        1.1156,
+        1.6649
+      ],
+      "uvScrollAxis": "u",
+      "doubleSided": true,
+      "pivot": "base",
+      "obj": "build/shells/water_bore_crest.obj",
+      "glb": "build/shells/water_bore_crest.glb",
+      "fbx": "build/shells/water_bore_crest.fbx"
+    },
+    "water_crescent_wave": {
+      "name": "water_crescent_wave",
+      "file": "build/shells/water_crescent_wave.obj",
+      "assetId": "",
+      "tris": 3328,
+      "verts": 901,
+      "native": [
+        2.7385,
+        1.2128,
+        0.8362
+      ],
+      "uvScrollAxis": "u",
+      "doubleSided": true,
+      "pivot": "base",
+      "obj": "build/shells/water_crescent_wave.obj",
+      "glb": "build/shells/water_crescent_wave.glb",
+      "fbx": "build/shells/water_crescent_wave.fbx"
+    },
+    "water_splash_crown": {
+      "name": "water_splash_crown",
+      "file": "build/shells/water_splash_crown.obj",
+      "assetId": "",
+      "tris": 3072,
+      "verts": 833,
+      "native": [
+        2.9872,
+        1.6467,
+        2.9622
+      ],
+      "uvScrollAxis": "v",
+      "doubleSided": true,
+      "pivot": "base",
+      "obj": "build/shells/water_splash_crown.obj",
+      "glb": "build/shells/water_splash_crown.glb",
+      "fbx": "build/shells/water_splash_crown.fbx"
+    },
+    "vortex_lance_helix": {
+      "name": "vortex_lance_helix",
+      "file": "build/shells/vortex_lance_helix.obj",
+      "assetId": "",
+      "tris": 3072,
+      "verts": 975,
+      "native": [
+        1.5264,
+        2.5601,
+        1.4334
+      ],
+      "uvScrollAxis": "u",
+      "doubleSided": true,
+      "pivot": "base",
+      "obj": "build/shells/vortex_lance_helix.obj",
+      "glb": "build/shells/vortex_lance_helix.glb",
+      "fbx": "build/shells/vortex_lance_helix.fbx"
+    },
+    "crescent_slash_blade": {
+      "name": "crescent_slash_blade",
+      "file": "build/shells/crescent_slash_blade.obj",
+      "assetId": "",
+      "tris": 1920,
+      "verts": 539,
+      "native": [
+        2.0864,
+        0.1157,
+        0.9539
+      ],
+      "uvScrollAxis": "u",
+      "doubleSided": true,
+      "pivot": "center",
+      "obj": "build/shells/crescent_slash_blade.obj",
+      "glb": "build/shells/crescent_slash_blade.glb",
+      "fbx": "build/shells/crescent_slash_blade.fbx"
+    },
+    "hex_aegis_buckler": {
+      "name": "hex_aegis_buckler",
+      "file": "build/shells/hex_aegis_buckler.obj",
+      "assetId": "",
+      "tris": 2016,
+      "verts": 592,
+      "native": [
+        2.1664,
+        2.6818,
+        0.3761
+      ],
+      "uvScrollAxis": "none",
+      "doubleSided": true,
+      "pivot": "center",
+      "obj": "build/shells/hex_aegis_buckler.obj",
+      "glb": "build/shells/hex_aegis_buckler.glb",
+      "fbx": "build/shells/hex_aegis_buckler.fbx"
+    },
+    "lotus_petal_bloom": {
+      "name": "lotus_petal_bloom",
+      "file": "build/shells/lotus_petal_bloom.obj",
+      "assetId": "",
+      "tris": 4608,
+      "verts": 1456,
+      "native": [
+        3.3294,
+        1.4576,
+        3.3294
+      ],
+      "uvScrollAxis": "v",
+      "doubleSided": true,
+      "pivot": "base",
+      "obj": "build/shells/lotus_petal_bloom.obj",
+      "glb": "build/shells/lotus_petal_bloom.glb",
+      "fbx": "build/shells/lotus_petal_bloom.fbx"
+    },
+    "glacial_crystal_cluster": {
+      "name": "glacial_crystal_cluster",
+      "file": "build/shells/glacial_crystal_cluster.obj",
+      "assetId": "",
+      "tris": 840,
+      "verts": 294,
+      "native": [
+        2.1502,
+        2.6632,
+        2.2511
+      ],
+      "uvScrollAxis": "v",
+      "doubleSided": true,
+      "pivot": "base",
+      "obj": "build/shells/glacial_crystal_cluster.obj",
+      "glb": "build/shells/glacial_crystal_cluster.glb",
+      "fbx": "build/shells/glacial_crystal_cluster.fbx"
+    },
+    "origami_crane_folded": {
+      "name": "origami_crane_folded",
+      "file": "build/shells/origami_crane_folded.obj",
+      "assetId": "",
+      "tris": 80,
+      "verts": 120,
+      "native": [
+        2.36,
+        1.02,
+        2.0
+      ],
+      "uvScrollAxis": "none",
+      "doubleSided": true,
+      "pivot": "center",
+      "obj": "build/shells/origami_crane_folded.obj",
+      "glb": "build/shells/origami_crane_folded.glb",
+      "fbx": "build/shells/origami_crane_folded.fbx"
+    },
+    "time_mirror_shards": {
+      "name": "time_mirror_shards",
+      "file": "build/shells/time_mirror_shards.obj",
+      "assetId": "",
+      "tris": 280,
+      "verts": 420,
+      "native": [
+        4.5823,
+        5.0977,
+        4.0203
+      ],
+      "uvScrollAxis": "none",
+      "doubleSided": true,
+      "pivot": "base",
+      "obj": "build/shells/time_mirror_shards.obj",
+      "glb": "build/shells/time_mirror_shards.glb",
+      "fbx": "build/shells/time_mirror_shards.fbx"
+    },
+    "cymatic_wave_lens": {
+      "name": "cymatic_wave_lens",
+      "file": "build/shells/cymatic_wave_lens.obj",
+      "assetId": "",
+      "tris": 4608,
+      "verts": 1225,
+      "native": [
+        2.96,
+        0.4776,
+        2.96
+      ],
+      "uvScrollAxis": "v",
+      "doubleSided": true,
+      "pivot": "center",
+      "obj": "build/shells/cymatic_wave_lens.obj",
+      "glb": "build/shells/cymatic_wave_lens.glb",
+      "fbx": "build/shells/cymatic_wave_lens.fbx"
+    },
+    "void_singularity_horizon": {
+      "name": "void_singularity_horizon",
+      "file": "build/shells/void_singularity_horizon.obj",
+      "assetId": "",
+      "tris": 4800,
+      "verts": 1365,
+      "native": [
+        3.36,
+        2.112,
+        3.36
+      ],
+      "uvScrollAxis": "u",
+      "doubleSided": true,
+      "pivot": "center",
+      "obj": "build/shells/void_singularity_horizon.obj",
+      "glb": "build/shells/void_singularity_horizon.glb",
+      "fbx": "build/shells/void_singularity_horizon.fbx"
+    },
+    "marionette_crossbar_3d": {
+      "name": "marionette_crossbar_3d",
+      "file": "build/shells/marionette_crossbar_3d.obj",
+      "assetId": "",
+      "tris": 3456,
+      "verts": 1962,
+      "native": [
+        2.88,
+        0.604,
+        2.32
+      ],
+      "uvScrollAxis": "none",
+      "doubleSided": true,
+      "pivot": "center",
+      "obj": "build/shells/marionette_crossbar_3d.obj",
+      "glb": "build/shells/marionette_crossbar_3d.glb",
+      "fbx": "build/shells/marionette_crossbar_3d.fbx"
+    },
+    "glitch_rift_shard": {
+      "name": "glitch_rift_shard",
+      "file": "build/shells/glitch_rift_shard.obj",
+      "assetId": "",
+      "tris": 528,
+      "verts": 792,
+      "native": [
+        2.0965,
+        2.5387,
+        0.7456
+      ],
+      "uvScrollAxis": "v",
+      "doubleSided": true,
+      "pivot": "center",
+      "obj": "build/shells/glitch_rift_shard.obj",
+      "glb": "build/shells/glitch_rift_shard.glb",
+      "fbx": "build/shells/glitch_rift_shard.fbx"
+    },
+    "abyssal_jelly_bell": {
+      "name": "abyssal_jelly_bell",
+      "file": "build/shells/abyssal_jelly_bell.obj",
+      "assetId": "",
+      "tris": 6400,
+      "verts": 1874,
+      "native": [
+        2.6026,
+        2.6662,
+        2.6026
+      ],
+      "uvScrollAxis": "v",
+      "doubleSided": true,
+      "pivot": "center",
+      "obj": "build/shells/abyssal_jelly_bell.obj",
+      "glb": "build/shells/abyssal_jelly_bell.glb",
+      "fbx": "build/shells/abyssal_jelly_bell.fbx"
+    },
+    "ferrofluid_spike_crown": {
+      "name": "ferrofluid_spike_crown",
+      "file": "build/shells/ferrofluid_spike_crown.obj",
+      "assetId": "",
+      "tris": 7168,
+      "verts": 1881,
+      "native": [
+        3.12,
+        1.8785,
+        3.12
+      ],
+      "uvScrollAxis": "none",
+      "doubleSided": true,
+      "pivot": "base",
+      "obj": "build/shells/ferrofluid_spike_crown.obj",
+      "glb": "build/shells/ferrofluid_spike_crown.glb",
+      "fbx": "build/shells/ferrofluid_spike_crown.fbx"
+    },
+    "cathedral_rose_window": {
+      "name": "cathedral_rose_window",
+      "file": "build/shells/cathedral_rose_window.obj",
+      "assetId": "",
+      "tris": 6208,
+      "verts": 7449,
+      "native": [
+        3.0,
+        3.0,
+        0.21
+      ],
+      "uvScrollAxis": "none",
+      "doubleSided": true,
+      "pivot": "center",
+      "obj": "build/shells/cathedral_rose_window.obj",
+      "glb": "build/shells/cathedral_rose_window.glb",
+      "fbx": "build/shells/cathedral_rose_window.fbx"
+    },
+    "orrery_armillary_rings": {
+      "name": "orrery_armillary_rings",
+      "file": "build/shells/orrery_armillary_rings.obj",
+      "assetId": "",
+      "tris": 6464,
+      "verts": 1915,
+      "native": [
+        2.9171,
+        3.015,
+        2.5293
+      ],
+      "uvScrollAxis": "u",
+      "doubleSided": true,
+      "pivot": "center",
+      "obj": "build/shells/orrery_armillary_rings.obj",
+      "glb": "build/shells/orrery_armillary_rings.glb",
+      "fbx": "build/shells/orrery_armillary_rings.fbx"
+    },
+    "kintsugi_vessel_shards": {
+      "name": "kintsugi_vessel_shards",
+      "file": "build/shells/kintsugi_vessel_shards.obj",
+      "assetId": "",
+      "tris": 4960,
+      "verts": 2940,
+      "native": [
+        2.0695,
+        2.54,
+        2.0659
+      ],
+      "uvScrollAxis": "none",
+      "doubleSided": true,
+      "pivot": "base",
+      "obj": "build/shells/kintsugi_vessel_shards.obj",
+      "glb": "build/shells/kintsugi_vessel_shards.glb",
+      "fbx": "build/shells/kintsugi_vessel_shards.fbx"
+    },
+    "aurora_curtain_ribbon": {
+      "name": "aurora_curtain_ribbon",
+      "file": "build/shells/aurora_curtain_ribbon.obj",
+      "assetId": "",
+      "tris": 6144,
+      "verts": 1625,
+      "native": [
+        4.4668,
+        4.2394,
+        2.0685
+      ],
+      "uvScrollAxis": "u",
+      "doubleSided": true,
+      "pivot": "base",
+      "obj": "build/shells/aurora_curtain_ribbon.obj",
+      "glb": "build/shells/aurora_curtain_ribbon.glb",
+      "fbx": "build/shells/aurora_curtain_ribbon.fbx"
+    },
+    "clockwork_butterfly_wing": {
+      "name": "clockwork_butterfly_wing",
+      "file": "build/shells/clockwork_butterfly_wing.obj",
+      "assetId": "",
+      "tris": 3840,
+      "verts": 1127,
+      "native": [
+        2.7772,
+        0.6984,
+        2.0991
+      ],
+      "uvScrollAxis": "none",
+      "doubleSided": true,
+      "pivot": "center",
+      "obj": "build/shells/clockwork_butterfly_wing.obj",
+      "glb": "build/shells/clockwork_butterfly_wing.glb",
+      "fbx": "build/shells/clockwork_butterfly_wing.fbx"
+    },
+    "basalt_hex_pillars": {
+      "name": "basalt_hex_pillars",
+      "file": "build/shells/basalt_hex_pillars.obj",
+      "assetId": "",
+      "tris": 660,
+      "verts": 990,
+      "native": [
+        2.9035,
+        2.8509,
+        3.3427
+      ],
+      "uvScrollAxis": "v",
+      "doubleSided": true,
+      "pivot": "base",
+      "obj": "build/shells/basalt_hex_pillars.obj",
+      "glb": "build/shells/basalt_hex_pillars.glb",
+      "fbx": "build/shells/basalt_hex_pillars.fbx"
+    },
+    "mycelium_canopy_cluster": {
+      "name": "mycelium_canopy_cluster",
+      "file": "build/shells/mycelium_canopy_cluster.obj",
+      "assetId": "",
+      "tris": 6800,
+      "verts": 2070,
+      "native": [
+        2.5296,
+        2.9592,
+        2.4585
+      ],
+      "uvScrollAxis": "v",
+      "doubleSided": true,
+      "pivot": "base",
+      "obj": "build/shells/mycelium_canopy_cluster.obj",
+      "glb": "build/shells/mycelium_canopy_cluster.glb",
+      "fbx": "build/shells/mycelium_canopy_cluster.fbx"
+    },
+    "leviathan_dragon_head": {
+      "name": "leviathan_dragon_head",
+      "file": "build/shells/leviathan_dragon_head.obj",
+      "assetId": "",
+      "tris": 4464,
+      "verts": 1391,
+      "native": [
+        1.6109,
+        1.9062,
+        2.8064
+      ],
+      "uvScrollAxis": "none",
+      "doubleSided": true,
+      "pivot": "center",
+      "obj": "build/shells/leviathan_dragon_head.obj",
+      "glb": "build/shells/leviathan_dragon_head.glb",
+      "fbx": "build/shells/leviathan_dragon_head.fbx"
+    },
+    "leviathan_spine_seg": {
+      "name": "leviathan_spine_seg",
+      "file": "build/shells/leviathan_spine_seg.obj",
+      "assetId": "",
+      "tris": 2240,
+      "verts": 667,
+      "native": [
+        2.16,
+        1.2877,
+        1.98
+      ],
+      "uvScrollAxis": "v",
+      "doubleSided": true,
+      "pivot": "center",
+      "obj": "build/shells/leviathan_spine_seg.obj",
+      "glb": "build/shells/leviathan_spine_seg.glb",
+      "fbx": "build/shells/leviathan_spine_seg.fbx"
+    },
+    "chain_link_spiked": {
+      "name": "chain_link_spiked",
+      "file": "build/shells/chain_link_spiked.obj",
+      "assetId": "",
+      "tris": 1904,
+      "verts": 612,
+      "native": [
+        1.8,
+        0.78,
+        2.0539
+      ],
+      "uvScrollAxis": "none",
+      "doubleSided": true,
+      "pivot": "center",
+      "obj": "build/shells/chain_link_spiked.obj",
+      "glb": "build/shells/chain_link_spiked.glb",
+      "fbx": "build/shells/chain_link_spiked.fbx"
+    },
+    "chain_link_forged": {
+      "name": "chain_link_forged",
+      "file": "build/vfxshells/chain_link_forged.obj",
+      "assetId": "",
+      "tris": 1676,
+      "verts": 924,
+      "native": [
+        0.7847,
+        0.2427,
+        1.433
+      ],
+      "uvScrollAxis": "none",
+      "doubleSided": true,
+      "pivot": "center",
+      "obj": "build/vfxshells/chain_link_forged.obj",
+      "glb": "build/vfxshells/chain_link_forged.glb",
+      "fbx": "build/vfxshells/chain_link_forged.fbx",
+      "sculptBackend": "blender"
+    },
+    "leviathan_head_v2": {
+      "name": "leviathan_head_v2",
+      "file": "build/vfxshells/leviathan_head_v2.obj",
+      "assetId": "",
+      "tris": 2816,
+      "verts": 1739,
+      "native": [
+        1.9234,
+        2.2338,
+        3.1873
+      ],
+      "uvScrollAxis": "none",
+      "doubleSided": true,
+      "pivot": "center",
+      "obj": "build/vfxshells/leviathan_head_v2.obj",
+      "glb": "build/vfxshells/leviathan_head_v2.glb",
+      "fbx": "build/vfxshells/leviathan_head_v2.fbx",
+      "sculptBackend": "blender"
+    },
+    "cathedral_rose_3d": {
+      "name": "cathedral_rose_3d",
+      "file": "build/vfxshells/cathedral_rose_3d.obj",
+      "assetId": "",
+      "tris": 3296,
+      "verts": 8025,
+      "native": [
+        3.04,
+        3.04,
+        0.29
+      ],
+      "uvScrollAxis": "none",
+      "doubleSided": true,
+      "pivot": "center",
+      "obj": "build/vfxshells/cathedral_rose_3d.obj",
+      "glb": "build/vfxshells/cathedral_rose_3d.glb",
+      "fbx": "build/vfxshells/cathedral_rose_3d.fbx",
+      "sculptBackend": "blender"
+    },
+    "dimensional_rift_jaws_a": {
+      "name": "dimensional_rift_jaws_a",
+      "file": "build/vfxshells/dimensional_rift_jaws_a.obj",
+      "assetId": "",
+      "tris": 200,
+      "verts": 600,
+      "native": [
+        2.3536,
+        3.7535,
+        0.7273
+      ],
+      "uvScrollAxis": "v",
+      "doubleSided": true,
+      "pivot": "center",
+      "obj": "build/vfxshells/dimensional_rift_jaws_a.obj",
+      "glb": "build/vfxshells/dimensional_rift_jaws_a.glb",
+      "fbx": "build/vfxshells/dimensional_rift_jaws_a.fbx",
+      "sculptBackend": "blender"
+    },
+    "dimensional_rift_jaws_b": {
+      "name": "dimensional_rift_jaws_b",
+      "file": "build/vfxshells/dimensional_rift_jaws_b.obj",
+      "assetId": "",
+      "tris": 180,
+      "verts": 540,
+      "native": [
+        3.6605,
+        2.2701,
+        0.8761
+      ],
+      "uvScrollAxis": "v",
+      "doubleSided": true,
+      "pivot": "center",
+      "obj": "build/vfxshells/dimensional_rift_jaws_b.obj",
+      "glb": "build/vfxshells/dimensional_rift_jaws_b.glb",
+      "fbx": "build/vfxshells/dimensional_rift_jaws_b.fbx",
+      "sculptBackend": "blender"
+    },
+    "dimensional_rift_jaws_c": {
+      "name": "dimensional_rift_jaws_c",
+      "file": "build/vfxshells/dimensional_rift_jaws_c.obj",
+      "assetId": "",
+      "tris": 200,
+      "verts": 600,
+      "native": [
+        2.795,
+        2.9258,
+        0.7853
+      ],
+      "uvScrollAxis": "v",
+      "doubleSided": true,
+      "pivot": "center",
+      "obj": "build/vfxshells/dimensional_rift_jaws_c.obj",
+      "glb": "build/vfxshells/dimensional_rift_jaws_c.glb",
+      "fbx": "build/vfxshells/dimensional_rift_jaws_c.fbx",
+      "sculptBackend": "blender"
+    },
+    "sakuga_smear_arc_heavy": {
+      "name": "sakuga_smear_arc_heavy",
+      "file": "build/vfxshells/sakuga_smear_arc_heavy.obj",
+      "assetId": "",
+      "tris": 832,
+      "verts": 477,
+      "native": [
+        3.3561,
+        0.1762,
+        2.2269
+      ],
+      "uvScrollAxis": "u",
+      "doubleSided": true,
+      "pivot": "center",
+      "obj": "build/vfxshells/sakuga_smear_arc_heavy.obj",
+      "glb": "build/vfxshells/sakuga_smear_arc_heavy.glb",
+      "fbx": "build/vfxshells/sakuga_smear_arc_heavy.fbx",
+      "sculptBackend": "blender"
+    },
+    "sakuga_petal_shard": {
+      "name": "sakuga_petal_shard",
+      "file": "build/vfxshells/sakuga_petal_shard.obj",
+      "assetId": "",
+      "tris": 336,
+      "verts": 195,
+      "native": [
+        0.8421,
+        0.3148,
+        1.24
+      ],
+      "uvScrollAxis": "none",
+      "doubleSided": true,
+      "pivot": "center",
+      "obj": "build/vfxshells/sakuga_petal_shard.obj",
+      "glb": "build/vfxshells/sakuga_petal_shard.glb",
+      "fbx": "build/vfxshells/sakuga_petal_shard.fbx",
+      "sculptBackend": "blender"
+    }
+  }
+}

@@ -1,0 +1,14 @@
+{
+ "engine": "fx",
+ "recipe": "magic_textures",
+ "generator": "kit/vfx/magic_textures.py",
+ "frames": 16,
+ "grid": 4,
+ "size": [
+  512,
+  512
+ ],
+ "mode": "OneShot",
+ "of": "magic_shock_cloud_fb",
+ "light": "right"
+}

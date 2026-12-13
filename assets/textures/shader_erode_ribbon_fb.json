@@ -1,0 +1,15 @@
+{
+  "engine": "procedural",
+  "recipe": "shader_bake",
+  "generator": "kit/vfx/shader_bake.py",
+  "frames": 16,
+  "grid": 4,
+  "cell": 256,
+  "size": [
+    1024,
+    1024
+  ],
+  "mode": "OneShot",
+  "tiling": false,
+  "about": "Stylized curved diagonal shadow-wisp ribbon eroding tail-to-tip (4x4 OneShot, dark smoky core with crisp bright violet-white erosion front)"
+}

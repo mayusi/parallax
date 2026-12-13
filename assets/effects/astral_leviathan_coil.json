@@ -1,0 +1,2853 @@
+{
+  "version": 3,
+  "tier": "complex",
+  "mode": "burst",
+  "vfx_category": "organic_strand",
+  "scale_tier": "large",
+  "art_style": "realistic_pbr",
+  "gameplay_role": "buff_aura",
+  "duration": 4.4,
+  "hits": [
+    2.78
+  ],
+  "timewarp": [
+    [
+      0.0,
+      1.0
+    ],
+    [
+      2.26,
+      1.0
+    ],
+    [
+      2.36,
+      0.38
+    ],
+    [
+      2.68,
+      0.38
+    ],
+    [
+      2.76,
+      1.0
+    ],
+    [
+      4.4,
+      1.0
+    ]
+  ],
+  "beats": {
+    "act1_brush_omen": 0.42,
+    "act2_serpent_awaken": 1.48,
+    "act3_predator_strike": 2.78,
+    "act4_gold_ink_burn": 3.65
+  },
+  "about": "Astral Leviathan Coil (v5.0 AAA Re-Forge \u2014 4-Act Pure VFX, ZERO R6 rig, 0% Neon, 180-deg Shutter Blur): Sweeping 3D golden-ink brushstroke (`calligraphy_brush_sweep`) and RTX 5070 CUDA volumetric `gpu_sumi_ink_plume` (`litSmoke` + `depthFade` + `flowBlend`) awaken a ribbed continuous spline-skinned dragon (`leviathan_continuous_body` v2) with 4-stop `colorRamp` (obsidian -> bronze -> 24k gold), `uvDistort`, PBR `_n`/`_r`, and `rimLight`, locked 0.000-stud to Blender-sculpted `leviathan_head_v2` (`spring` lunge recoil) and dual `leviathan_mane_ribbons` (`alphaCutout` `sakuga_slash_erosion`), surging through `0.38x` coiled tension into a chromatic predator lunge trailing `emitAlong` spine needles, velocity-stretched spark needles, and Catmull-Rom `TrailLayer` v2 whisker ribbons.",
+  "meta": {
+    "motion_archetype": "predator_strike_recoil",
+    "visual_read": "A sweeping 3D golden-ink brushstroke and GPU-simulated volumetric sumi-ink wake awaken a ribbed velvet-obsidian and 24-karat gold celestial dragon with flowing energy-mane ribbons and a locked sculpted horned head; coiled tension erupts into a motion-blurred lunge strike and molten gold dissolve.",
+    "storyboard": [
+      {
+        "act": "act1_stalk",
+        "cause": "single 3D golden-ink brushstroke paints the awakening arc trailed by RTX 5070 volumetric sumi-ink",
+        "motion_intent": "fluid asymmetric sweep pulling lit volumetric ink plumes into its wake",
+        "focal_subject": "b1_calligraphy_brush_arc"
+      },
+      {
+        "act": "act2_coil",
+        "cause": "ribbed continuous dragon body, Blender-sculpted horned head, and dual golden mane ribbons emerge flush from the brushstroke",
+        "motion_intent": "continuous S-wave undulation with 4-stop obsidian-to-gold colorRamp, uvDistort, PBR relief, and spring recoil",
+        "focal_subject": "leviathan_body"
+      },
+      {
+        "act": "act3_strike",
+        "cause": "coiled spine hangs taut in 0.38x timewarp tension then unleashes a blistering predator lunge strike",
+        "motion_intent": "motion-blurred Catmull-Rom tracking lunge with emitAlong spine needles, stretched spark needles, TrailLayer v2 whiskers, and chroma 0.35",
+        "focal_subject": "leviathan_head"
+      },
+      {
+        "act": "act4_recoil",
+        "cause": "spent celestial serpent burns cleanly back into volumetric gold-rimmed sumi-ink",
+        "motion_intent": "smoldering 24k gold erodeEdge and alphaCutout dissolve resolving into lit volumetric ink plumes",
+        "focal_subject": "b4_gpu_ink_resolve_plume"
+      }
+    ],
+    "uniqueness_brief": {
+      "metaphor": "4-Act Calligraphic Brushstroke Awakening & Seamless Velvet-Gold Leviathan Strike",
+      "spatial_origin": "horizontal_beam",
+      "rhythm_mode": "multi_pulse",
+      "value_strategy": "refractive_transparent",
+      "banned_cliches": [
+        "no_radial_explosion",
+        "no_ground_decal",
+        "no_magic_ring"
+      ]
+    }
+  },
+  "booth": {
+    "stage": "studio",
+    "sky": "studio_dark",
+    "scene": "bare",
+    "hideMarkers": true,
+    "shutter": 0.3,
+    "motion": {
+      "actor": false,
+      "weapon": false
+    },
+    "views": [
+      "hero",
+      "side",
+      "front",
+      "top"
+    ],
+    "viewDefs": {
+      "hero": {
+        "pos": [
+          6.3,
+          3.2,
+          5.9
+        ],
+        "look": [
+          0.1,
+          2.6,
+          -0.3
+        ],
+        "fov": 45,
+        "pathMode": "catmull",
+        "handheld": {
+          "amp": 0.12,
+          "freq": 1.3
+        },
+        "path": [
+          {
+            "t": 0.0,
+            "pos": [
+              6.4,
+              3.2,
+              6.6
+            ],
+            "look": [
+              -0.3,
+              2.6,
+              0.4
+            ],
+            "fov": 44,
+            "roll": 0.0
+          },
+          {
+            "t": 0.85,
+            "pos": [
+              5.6,
+              3.1,
+              6.2
+            ],
+            "look": [
+              0.0,
+              2.6,
+              0.3
+            ],
+            "fov": 42,
+            "roll": -2.2
+          },
+          {
+            "t": 1.65,
+            "pos": [
+              6.4,
+              3.4,
+              5.6
+            ],
+            "look": [
+              0.2,
+              2.8,
+              0.0
+            ],
+            "fov": 45,
+            "roll": 1.6
+          },
+          {
+            "t": 2.3,
+            "pos": [
+              6.2,
+              3.5,
+              4.8
+            ],
+            "look": [
+              0.1,
+              2.9,
+              -0.3
+            ],
+            "fov": 44,
+            "roll": 2.4
+          },
+          {
+            "t": 2.7,
+            "pos": [
+              6.0,
+              3.4,
+              4.4
+            ],
+            "look": [
+              0.1,
+              2.8,
+              -0.4
+            ],
+            "fov": 43,
+            "roll": -1.8
+          },
+          {
+            "t": 3.25,
+            "pos": [
+              7.2,
+              3.3,
+              2.8
+            ],
+            "look": [
+              0.7,
+              2.6,
+              -1.5
+            ],
+            "fov": 47,
+            "roll": 1.4
+          },
+          {
+            "t": 4.4,
+            "pos": [
+              7.2,
+              3.2,
+              2.6
+            ],
+            "look": [
+              0.7,
+              2.6,
+              -1.6
+            ],
+            "fov": 44,
+            "roll": 0.0
+          }
+        ]
+      },
+      "side": {
+        "pos": [
+          10.8,
+          3.8,
+          0.0
+        ],
+        "look": [
+          0.0,
+          2.8,
+          -0.4
+        ],
+        "fov": 46
+      },
+      "front": {
+        "pos": [
+          0.0,
+          3.8,
+          -11.2
+        ],
+        "look": [
+          0.0,
+          2.8,
+          -0.4
+        ],
+        "fov": 46
+      },
+      "top": {
+        "pos": [
+          0.0,
+          14.2,
+          1.8
+        ],
+        "look": [
+          0.0,
+          2.6,
+          -0.4
+        ],
+        "fov": 48
+      }
+    }
+  },
+  "palette": {
+    "sumi_obsidian": [
+      10,
+      12,
+      22
+    ],
+    "velvet_obsidian": [
+      30,
+      32,
+      48
+    ],
+    "midnight_bronze": [
+      48,
+      36,
+      32
+    ],
+    "astral_indigo": [
+      44,
+      56,
+      106
+    ],
+    "antique_bronze": [
+      184,
+      114,
+      18
+    ],
+    "dragon_gold_deep": [
+      182,
+      112,
+      12
+    ],
+    "dragon_gold_bright": [
+      255,
+      178,
+      22
+    ],
+    "celestial_jade": [
+      42,
+      172,
+      196
+    ],
+    "ember_gold": [
+      255,
+      208,
+      48
+    ]
+  },
+  "points": {
+    "coil_origin": [
+      0.0,
+      0.0,
+      0.0
+    ],
+    "coil_center": [
+      0.0,
+      2.8,
+      0.0
+    ],
+    "brush_wake_pt": [
+      -0.4,
+      2.5,
+      0.4
+    ],
+    "strike_burn_pt": [
+      1.4,
+      2.6,
+      -2.4
+    ],
+    "light_gallery_rim": [
+      -5.2,
+      8.2,
+      -4.4
+    ]
+  },
+  "layers": [
+    {
+      "name": "sfx_act1_brush_sweep",
+      "kind": "sound",
+      "beat": "1",
+      "at": 0.08,
+      "sound": "infinite_spin_hum",
+      "volume": 0.72,
+      "pitch": [
+        0.78,
+        0.86
+      ],
+      "point": "coil_center"
+    },
+    {
+      "name": "sfx_act2_leviathan_awaken",
+      "kind": "sound",
+      "beat": "2",
+      "at": 0.96,
+      "sound": "tidal_whoosh_heavy",
+      "volume": 0.92,
+      "pitch": [
+        0.86,
+        0.94
+      ],
+      "point": "coil_center"
+    },
+    {
+      "name": "sfx_act3_predator_strike",
+      "kind": "sound",
+      "beat": "3",
+      "at": 2.74,
+      "sound": "golden_ratio_lock",
+      "volume": 0.96,
+      "pitch": [
+        1.02,
+        1.1
+      ],
+      "point": "coil_center"
+    },
+    {
+      "name": "sfx_act4_ink_burn_resolve",
+      "kind": "sound",
+      "beat": "4",
+      "at": 3.45,
+      "sound": "light_curtain_part",
+      "volume": 0.74,
+      "pitch": [
+        0.96,
+        1.04
+      ],
+      "point": "coil_center"
+    },
+    {
+      "name": "w1_leviathan_studio_iris",
+      "kind": "world",
+      "beat": "1",
+      "at": 0.04,
+      "life": 4.28,
+      "sun": [
+        [
+          0.0,
+          1.0,
+          "expoOut"
+        ],
+        [
+          0.16,
+          0.56,
+          "cubicInOut"
+        ],
+        [
+          0.64,
+          0.5,
+          "settle"
+        ],
+        [
+          0.88,
+          0.58,
+          "cubicIn"
+        ],
+        [
+          1.0,
+          1.0
+        ]
+      ],
+      "ambient": [
+        [
+          0.0,
+          1.0,
+          "expoOut"
+        ],
+        [
+          0.16,
+          0.58,
+          "cubicInOut"
+        ],
+        [
+          0.88,
+          0.6,
+          "cubicIn"
+        ],
+        [
+          1.0,
+          1.0
+        ]
+      ],
+      "exposure": [
+        [
+          0.0,
+          0.0,
+          "expoOut"
+        ],
+        [
+          0.16,
+          -0.14,
+          "cubicInOut"
+        ],
+        [
+          0.64,
+          -0.18,
+          "settle"
+        ],
+        [
+          0.88,
+          -0.12,
+          "cubicIn"
+        ],
+        [
+          1.0,
+          0.0
+        ]
+      ]
+    },
+    {
+      "name": "v1_leviathan_gallery_vignette",
+      "kind": "lens",
+      "beat": "1",
+      "at": 0.06,
+      "life": 4.24,
+      "vignette": [
+        [
+          0.0,
+          0.0,
+          "expoOut"
+        ],
+        [
+          0.14,
+          0.36,
+          "cubicInOut"
+        ],
+        [
+          0.86,
+          0.34,
+          "cubicIn"
+        ],
+        [
+          1.0,
+          0.0
+        ]
+      ],
+      "vignetteColor": "sumi_obsidian"
+    },
+    {
+      "name": "b1_calligraphy_brush_arc",
+      "kind": "mesh",
+      "beat": "1",
+      "at": 0.06,
+      "life": 1.36,
+      "point": "coil_origin",
+      "shape": "seq",
+      "pivot": "origin",
+      "params": {
+        "seq": "calligraphy_brush_sweep",
+        "fps": 30,
+        "loop": false
+      },
+      "material": "SmoothPlastic",
+      "texture": "ink_whisker_ribbon",
+      "surface": 1,
+      "smooth": true,
+      "reflectance": 0.44,
+      "roughness": 0.3,
+      "glow": 0.08,
+      "uvDistort": {
+        "map": "flow_curl_seamless",
+        "scroll": [
+          0.22,
+          -0.36
+        ],
+        "strength": 0.045,
+        "scale": 1.6
+      },
+      "colorRamp": [
+        [
+          0.0,
+          "sumi_obsidian"
+        ],
+        [
+          0.36,
+          "midnight_bronze"
+        ],
+        [
+          0.66,
+          "antique_bronze"
+        ],
+        [
+          0.92,
+          "dragon_gold_bright"
+        ]
+      ],
+      "rimLight": {
+        "color": "dragon_gold_bright",
+        "power": 2.3,
+        "intensity": 1.55
+      },
+      "erodeEdge": {
+        "width": 0.09,
+        "color": "dragon_gold_bright",
+        "intensity": 1.25,
+        "scale": 3.0,
+        "progress": [
+          [
+            0.0,
+            0.0,
+            "linear"
+          ],
+          [
+            0.64,
+            0.0,
+            "expoIn"
+          ],
+          [
+            0.97,
+            1.0
+          ],
+          [
+            1.0,
+            1.0
+          ]
+        ]
+      },
+      "color": [
+        [
+          0.0,
+          "velvet_obsidian",
+          "expoOut"
+        ],
+        [
+          0.45,
+          "antique_bronze",
+          "cubicInOut"
+        ],
+        [
+          0.85,
+          "dragon_gold_deep",
+          "cubicIn"
+        ],
+        [
+          1.0,
+          "sumi_obsidian"
+        ]
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "transparency": [
+        [
+          0.0,
+          0.55,
+          "expoOut"
+        ],
+        [
+          0.1,
+          0.02,
+          "linear"
+        ],
+        [
+          0.76,
+          0.08,
+          "cubicIn"
+        ],
+        [
+          0.98,
+          1.0
+        ],
+        [
+          1.0,
+          1.0
+        ]
+      ]
+    },
+    {
+      "name": "b1_gpu_sumi_ink_volumetric",
+      "kind": "sprite",
+      "beat": "1",
+      "at": 0.12,
+      "for": 1.2,
+      "rate": 16,
+      "point": "brush_wake_pt",
+      "texture": "gpu_sumi_ink_plume",
+      "flipbook": {
+        "layout": "8x8",
+        "mode": "OneShot",
+        "fps": 28
+      },
+      "shape": {
+        "type": "Sphere",
+        "size": [
+          4.8,
+          2.4,
+          4.8
+        ],
+        "inOut": "Inward"
+      },
+      "speed": [
+        0.4,
+        1.2
+      ],
+      "drag": 1.8,
+      "field": {
+        "elements": [
+          {
+            "kind": "vortex",
+            "at": [
+              0.0,
+              2.8,
+              0.0
+            ],
+            "axis": [
+              0.0,
+              1.0,
+              0.0
+            ],
+            "radius": 5.2,
+            "speed": 9.8,
+            "pull": 2.1,
+            "lift": 1.4
+          }
+        ],
+        "gain": 0.68,
+        "follow": 5.0
+      },
+      "curl": 3.2,
+      "curlFreq": 0.3,
+      "depthFade": 1.6,
+      "flowBlend": 1.0,
+      "litSmoke": {
+        "keyColor": "antique_bronze",
+        "shadowColor": "sumi_obsidian",
+        "rimColor": "dragon_gold_bright",
+        "rimStrength": 0.92
+      },
+      "lifetime": [
+        0.85,
+        1.25
+      ],
+      "size": [
+        [
+          0.0,
+          0.55,
+          "expoOut"
+        ],
+        [
+          0.38,
+          1.95,
+          "cubicInOut"
+        ],
+        [
+          1.0,
+          0.65
+        ]
+      ],
+      "color": [
+        [
+          0.0,
+          "astral_indigo",
+          "expoOut"
+        ],
+        [
+          0.55,
+          "velvet_obsidian",
+          "cubicIn"
+        ],
+        [
+          1.0,
+          "sumi_obsidian"
+        ]
+      ],
+      "transparency": [
+        [
+          0.0,
+          0.88,
+          "expoOut"
+        ],
+        [
+          0.22,
+          0.28,
+          "cubicInOut"
+        ],
+        [
+          0.76,
+          0.48,
+          "cubicIn"
+        ],
+        [
+          1.0,
+          1.0
+        ]
+      ],
+      "lightEmission": 0.1,
+      "brightness": 0.95
+    },
+    {
+      "name": "leviathan_body",
+      "kind": "mesh",
+      "beat": "2",
+      "at": 0.94,
+      "life": 3.18,
+      "point": "coil_origin",
+      "shape": "seq",
+      "pivot": "origin",
+      "params": {
+        "seq": "leviathan_continuous_body",
+        "fps": 26,
+        "loop": false
+      },
+      "material": "SmoothPlastic",
+      "texture": "leviathan_scales_gold",
+      "surface": 1,
+      "smooth": true,
+      "reflectance": 0.56,
+      "roughness": 0.26,
+      "glow": 0.05,
+      "uvDistort": {
+        "map": "flow_curl_seamless",
+        "scroll": [
+          0.14,
+          -0.28
+        ],
+        "strength": 0.022,
+        "scale": 1.8
+      },
+      "colorRamp": [
+        [
+          0.0,
+          "sumi_obsidian"
+        ],
+        [
+          0.36,
+          "midnight_bronze"
+        ],
+        [
+          0.66,
+          "antique_bronze"
+        ],
+        [
+          0.92,
+          "dragon_gold_bright"
+        ]
+      ],
+      "rimLight": {
+        "color": "dragon_gold_bright",
+        "power": 3.0,
+        "intensity": 1.65
+      },
+      "iridescence": {
+        "strength": 0.12,
+        "shift": 0.42
+      },
+      "breathe": {
+        "amp": 0.018,
+        "freq": 2.4
+      },
+      "erodeEdge": {
+        "width": 0.08,
+        "color": "dragon_gold_deep",
+        "intensity": 0.95,
+        "scale": 3.4,
+        "progress": [
+          [
+            0.0,
+            0.0,
+            "linear"
+          ],
+          [
+            0.7,
+            0.0,
+            "cubicIn"
+          ],
+          [
+            0.96,
+            1.0,
+            "expoOut"
+          ],
+          [
+            1.0,
+            1.0
+          ]
+        ]
+      },
+      "color": [
+        [
+          0.0,
+          "velvet_obsidian",
+          "expoOut"
+        ],
+        [
+          0.18,
+          "antique_bronze",
+          "cubicInOut"
+        ],
+        [
+          0.58,
+          "antique_bronze",
+          "settle"
+        ],
+        [
+          0.86,
+          "velvet_obsidian",
+          "cubicIn"
+        ],
+        [
+          1.0,
+          "sumi_obsidian"
+        ]
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "transparency": [
+        [
+          0.0,
+          0.72,
+          "expoOut"
+        ],
+        [
+          0.06,
+          0.0,
+          "linear"
+        ],
+        [
+          0.88,
+          0.08,
+          "cubicIn"
+        ],
+        [
+          0.98,
+          1.0
+        ],
+        [
+          1.0,
+          1.0
+        ]
+      ]
+    },
+    {
+      "name": "leviathan_head",
+      "kind": "mesh",
+      "beat": "2",
+      "at": 0.94,
+      "life": 3.18,
+      "point": "coil_origin",
+      "shell": "leviathan_head_v2",
+      "shape": "Block",
+      "material": "SmoothPlastic",
+      "texture": "leviathan_scales_gold",
+      "surface": 1,
+      "smooth": true,
+      "reflectance": 0.6,
+      "roughness": 0.22,
+      "glow": 0.05,
+      "uvDistort": {
+        "map": "flow_curl_seamless",
+        "scroll": [
+          0.12,
+          -0.22
+        ],
+        "strength": 0.018,
+        "scale": 1.6
+      },
+      "colorRamp": [
+        [
+          0.0,
+          "sumi_obsidian"
+        ],
+        [
+          0.36,
+          "midnight_bronze"
+        ],
+        [
+          0.66,
+          "antique_bronze"
+        ],
+        [
+          0.92,
+          "dragon_gold_bright"
+        ]
+      ],
+      "rimLight": {
+        "color": "dragon_gold_bright",
+        "power": 2.7,
+        "intensity": 1.68
+      },
+      "iridescence": {
+        "strength": 0.14,
+        "shift": 0.45
+      },
+      "spring": {
+        "freq": 4.8,
+        "damp": 0.52,
+        "response": 0.45,
+        "target": "scale"
+      },
+      "erodeEdge": {
+        "width": 0.08,
+        "color": "dragon_gold_deep",
+        "intensity": 0.95,
+        "scale": 3.4,
+        "progress": [
+          [
+            0.0,
+            0.0,
+            "linear"
+          ],
+          [
+            0.68,
+            0.0,
+            "cubicIn"
+          ],
+          [
+            0.95,
+            1.0,
+            "expoOut"
+          ],
+          [
+            1.0,
+            1.0
+          ]
+        ]
+      },
+      "move": [
+        [
+          0.0,
+          [
+            0.36,
+            1.804,
+            2.981
+          ]
+        ],
+        [
+          0.0121,
+          [
+            0.364,
+            1.805,
+            2.981
+          ]
+        ],
+        [
+          0.0242,
+          [
+            0.396,
+            1.81,
+            2.976
+          ]
+        ],
+        [
+          0.0363,
+          [
+            0.481,
+            1.826,
+            2.961
+          ]
+        ],
+        [
+          0.0484,
+          [
+            0.646,
+            1.856,
+            2.93
+          ]
+        ],
+        [
+          0.0604,
+          [
+            0.916,
+            1.91,
+            2.87
+          ]
+        ],
+        [
+          0.0726,
+          [
+            1.308,
+            1.999,
+            2.751
+          ]
+        ],
+        [
+          0.0846,
+          [
+            1.808,
+            2.153,
+            2.493
+          ]
+        ],
+        [
+          0.0968,
+          [
+            2.298,
+            2.398,
+            1.945
+          ]
+        ],
+        [
+          0.1088,
+          [
+            2.69,
+            2.719,
+            1.084
+          ]
+        ],
+        [
+          0.121,
+          [
+            2.871,
+            3.109,
+            0.002
+          ]
+        ],
+        [
+          0.133,
+          [
+            2.685,
+            3.471,
+            -0.869
+          ]
+        ],
+        [
+          0.1451,
+          [
+            2.265,
+            3.739,
+            -1.433
+          ]
+        ],
+        [
+          0.1572,
+          [
+            1.872,
+            3.921,
+            -1.795
+          ]
+        ],
+        [
+          0.1693,
+          [
+            1.564,
+            4.041,
+            -2.023
+          ]
+        ],
+        [
+          0.1814,
+          [
+            1.346,
+            4.116,
+            -2.158
+          ]
+        ],
+        [
+          0.1935,
+          [
+            1.212,
+            4.158,
+            -2.232
+          ]
+        ],
+        [
+          0.2056,
+          [
+            1.143,
+            4.178,
+            -2.267
+          ]
+        ],
+        [
+          0.2177,
+          [
+            1.119,
+            4.185,
+            -2.278
+          ]
+        ],
+        [
+          0.2298,
+          [
+            1.066,
+            4.2,
+            -2.303
+          ]
+        ],
+        [
+          0.2419,
+          [
+            0.635,
+            4.301,
+            -2.456
+          ]
+        ],
+        [
+          0.254,
+          [
+            0.189,
+            4.358,
+            -2.493
+          ]
+        ],
+        [
+          0.2661,
+          [
+            -0.236,
+            4.354,
+            -2.385
+          ]
+        ],
+        [
+          0.2782,
+          [
+            -0.621,
+            4.32,
+            -2.21
+          ]
+        ],
+        [
+          0.2903,
+          [
+            -0.972,
+            4.271,
+            -2.005
+          ]
+        ],
+        [
+          0.3024,
+          [
+            -1.294,
+            4.214,
+            -1.785
+          ]
+        ],
+        [
+          0.3145,
+          [
+            -1.588,
+            4.15,
+            -1.559
+          ]
+        ],
+        [
+          0.3265,
+          [
+            -1.857,
+            4.083,
+            -1.329
+          ]
+        ],
+        [
+          0.3387,
+          [
+            -2.098,
+            4.013,
+            -1.098
+          ]
+        ],
+        [
+          0.3507,
+          [
+            -2.31,
+            3.939,
+            -0.865
+          ]
+        ],
+        [
+          0.3629,
+          [
+            -2.482,
+            3.86,
+            -0.629
+          ]
+        ],
+        [
+          0.3749,
+          [
+            -2.582,
+            3.776,
+            -0.381
+          ]
+        ],
+        [
+          0.3871,
+          [
+            -2.605,
+            3.696,
+            -0.136
+          ]
+        ],
+        [
+          0.3991,
+          [
+            -2.581,
+            3.622,
+            0.087
+          ]
+        ],
+        [
+          0.4112,
+          [
+            -2.531,
+            3.556,
+            0.281
+          ]
+        ],
+        [
+          0.4233,
+          [
+            -2.473,
+            3.498,
+            0.443
+          ]
+        ],
+        [
+          0.4354,
+          [
+            -2.413,
+            3.449,
+            0.57
+          ]
+        ],
+        [
+          0.4475,
+          [
+            -2.365,
+            3.413,
+            0.658
+          ]
+        ],
+        [
+          0.4596,
+          [
+            -2.284,
+            3.357,
+            0.788
+          ]
+        ],
+        [
+          0.4717,
+          [
+            -1.973,
+            3.16,
+            1.115
+          ]
+        ],
+        [
+          0.4838,
+          [
+            -1.587,
+            2.923,
+            1.215
+          ]
+        ],
+        [
+          0.4959,
+          [
+            -1.182,
+            2.713,
+            1.127
+          ]
+        ],
+        [
+          0.508,
+          [
+            -0.785,
+            2.525,
+            0.954
+          ]
+        ],
+        [
+          0.5201,
+          [
+            -0.395,
+            2.346,
+            0.714
+          ]
+        ],
+        [
+          0.5322,
+          [
+            -0.012,
+            2.172,
+            0.395
+          ]
+        ],
+        [
+          0.5443,
+          [
+            0.338,
+            2.005,
+            -0.03
+          ]
+        ],
+        [
+          0.5564,
+          [
+            0.604,
+            1.839,
+            -0.588
+          ]
+        ],
+        [
+          0.5684,
+          [
+            0.828,
+            1.678,
+            -1.251
+          ]
+        ],
+        [
+          0.5806,
+          [
+            1.058,
+            1.531,
+            -2.015
+          ]
+        ],
+        [
+          0.5926,
+          [
+            1.348,
+            1.442,
+            -2.823
+          ]
+        ],
+        [
+          0.6048,
+          [
+            1.731,
+            1.5,
+            -3.434
+          ]
+        ],
+        [
+          0.6168,
+          [
+            2.135,
+            1.697,
+            -3.813
+          ]
+        ],
+        [
+          0.629,
+          [
+            2.472,
+            1.907,
+            -4.053
+          ]
+        ],
+        [
+          0.641,
+          [
+            2.733,
+            2.084,
+            -4.212
+          ]
+        ],
+        [
+          0.6532,
+          [
+            2.923,
+            2.218,
+            -4.32
+          ]
+        ],
+        [
+          0.6652,
+          [
+            3.053,
+            2.311,
+            -4.392
+          ]
+        ],
+        [
+          0.6773,
+          [
+            3.134,
+            2.369,
+            -4.437
+          ]
+        ],
+        [
+          0.6894,
+          [
+            3.177,
+            2.4,
+            -4.461
+          ]
+        ],
+        [
+          0.7015,
+          [
+            3.194,
+            2.412,
+            -4.471
+          ]
+        ],
+        [
+          0.7136,
+          [
+            3.196,
+            2.413,
+            -4.472
+          ]
+        ],
+        [
+          1.0,
+          [
+            3.196,
+            2.413,
+            -4.472
+          ]
+        ]
+      ],
+      "rotate": [
+        [
+          0.0,
+          [
+            48.27,
+            -76.56,
+            59.57
+          ]
+        ],
+        [
+          0.0121,
+          [
+            48.19,
+            -76.54,
+            59.49
+          ]
+        ],
+        [
+          0.0242,
+          [
+            47.65,
+            -76.34,
+            58.93
+          ]
+        ],
+        [
+          0.0363,
+          [
+            46.23,
+            -75.78,
+            57.42
+          ]
+        ],
+        [
+          0.0484,
+          [
+            43.56,
+            -74.52,
+            54.54
+          ]
+        ],
+        [
+          0.0604,
+          [
+            39.57,
+            -71.91,
+            50.05
+          ]
+        ],
+        [
+          0.0726,
+          [
+            34.35,
+            -66.07,
+            43.42
+          ]
+        ],
+        [
+          0.0846,
+          [
+            28.01,
+            -49.83,
+            31.81
+          ]
+        ],
+        [
+          0.0968,
+          [
+            21.7,
+            -30.74,
+            30.83
+          ]
+        ],
+        [
+          0.1088,
+          [
+            19.73,
+            -16.41,
+            32.44
+          ]
+        ],
+        [
+          0.121,
+          [
+            20.56,
+            -0.64,
+            31.47
+          ]
+        ],
+        [
+          0.133,
+          [
+            24.63,
+            25.96,
+            22.21
+          ]
+        ],
+        [
+          0.1451,
+          [
+            26.18,
+            40.31,
+            27.84
+          ]
+        ],
+        [
+          0.1572,
+          [
+            27.32,
+            47.7,
+            28.64
+          ]
+        ],
+        [
+          0.1693,
+          [
+            28.36,
+            52.82,
+            27.95
+          ]
+        ],
+        [
+          0.1814,
+          [
+            29.31,
+            56.54,
+            26.78
+          ]
+        ],
+        [
+          0.1935,
+          [
+            30.06,
+            59.01,
+            25.69
+          ]
+        ],
+        [
+          0.2056,
+          [
+            30.51,
+            60.33,
+            25.01
+          ]
+        ],
+        [
+          0.2177,
+          [
+            30.69,
+            60.82,
+            24.73
+          ]
+        ],
+        [
+          0.2298,
+          [
+            31.1,
+            61.91,
+            24.09
+          ]
+        ],
+        [
+          0.2419,
+          [
+            38.21,
+            72.95,
+            13.47
+          ]
+        ],
+        [
+          0.254,
+          [
+            -27.33,
+            96.6,
+            70.02
+          ]
+        ],
+        [
+          0.2661,
+          [
+            8.44,
+            110.68,
+            38.77
+          ]
+        ],
+        [
+          0.2782,
+          [
+            12.52,
+            118.34,
+            43.66
+          ]
+        ],
+        [
+          0.2903,
+          [
+            14.21,
+            123.27,
+            45.4
+          ]
+        ],
+        [
+          0.3024,
+          [
+            15.21,
+            127.0,
+            45.96
+          ]
+        ],
+        [
+          0.3145,
+          [
+            15.95,
+            130.22,
+            45.91
+          ]
+        ],
+        [
+          0.3265,
+          [
+            16.6,
+            133.37,
+            45.41
+          ]
+        ],
+        [
+          0.3387,
+          [
+            17.24,
+            136.9,
+            44.29
+          ]
+        ],
+        [
+          0.3507,
+          [
+            18.01,
+            141.7,
+            41.92
+          ]
+        ],
+        [
+          0.3629,
+          [
+            18.98,
+            150.8,
+            35.81
+          ]
+        ],
+        [
+          0.3749,
+          [
+            18.31,
+            167.9,
+            26.55
+          ]
+        ],
+        [
+          0.3871,
+          [
+            18.1,
+            181.06,
+            25.13
+          ]
+        ],
+        [
+          0.3991,
+          [
+            18.5,
+            190.08,
+            29.06
+          ]
+        ],
+        [
+          0.4112,
+          [
+            19.3,
+            196.59,
+            31.99
+          ]
+        ],
+        [
+          0.4233,
+          [
+            20.35,
+            201.52,
+            33.69
+          ]
+        ],
+        [
+          0.4354,
+          [
+            21.56,
+            205.27,
+            34.66
+          ]
+        ],
+        [
+          0.4475,
+          [
+            22.67,
+            207.92,
+            35.12
+          ]
+        ],
+        [
+          0.4596,
+          [
+            24.89,
+            212.03,
+            35.52
+          ]
+        ],
+        [
+          0.4717,
+          [
+            42.51,
+            227.27,
+            38.71
+          ]
+        ],
+        [
+          0.4838,
+          [
+            95.95,
+            240.68,
+            82.64
+          ]
+        ],
+        [
+          0.4959,
+          [
+            124.73,
+            239.19,
+            112.67
+          ]
+        ],
+        [
+          0.508,
+          [
+            138.55,
+            234.97,
+            131.73
+          ]
+        ],
+        [
+          0.5201,
+          [
+            147.54,
+            229.77,
+            140.47
+          ]
+        ],
+        [
+          0.5322,
+          [
+            154.87,
+            222.81,
+            144.89
+          ]
+        ],
+        [
+          0.5443,
+          [
+            161.51,
+            210.63,
+            143.65
+          ]
+        ],
+        [
+          0.5564,
+          [
+            164.96,
+            200.39,
+            151.77
+          ]
+        ],
+        [
+          0.5684,
+          [
+            167.59,
+            196.7,
+            158.93
+          ]
+        ],
+        [
+          0.5806,
+          [
+            170.92,
+            197.04,
+            163.31
+          ]
+        ],
+        [
+          0.5926,
+          [
+            177.66,
+            203.94,
+            170.81
+          ]
+        ],
+        [
+          0.6048,
+          [
+            197.73,
+            219.8,
+            188.98
+          ]
+        ],
+        [
+          0.6168,
+          [
+            216.1,
+            225.68,
+            195.99
+          ]
+        ],
+        [
+          0.629,
+          [
+            225.52,
+            227.26,
+            200.2
+          ]
+        ],
+        [
+          0.641,
+          [
+            230.13,
+            227.73,
+            202.18
+          ]
+        ],
+        [
+          0.6532,
+          [
+            232.02,
+            227.86,
+            202.61
+          ]
+        ],
+        [
+          0.6652,
+          [
+            232.27,
+            227.88,
+            201.98
+          ]
+        ],
+        [
+          0.6773,
+          [
+            231.77,
+            227.85,
+            200.93
+          ]
+        ],
+        [
+          0.6894,
+          [
+            231.18,
+            227.81,
+            200.03
+          ]
+        ],
+        [
+          0.7015,
+          [
+            230.81,
+            227.78,
+            199.53
+          ]
+        ],
+        [
+          0.7136,
+          [
+            230.75,
+            227.77,
+            199.45
+          ]
+        ],
+        [
+          1.0,
+          [
+            230.75,
+            227.77,
+            199.45
+          ]
+        ]
+      ],
+      "scale": [
+        [
+          0.0,
+          [
+            0.58,
+            0.58,
+            0.58
+          ],
+          "backOut"
+        ],
+        [
+          0.06,
+          [
+            0.96,
+            0.96,
+            1.0
+          ],
+          "cubicInOut"
+        ],
+        [
+          0.54,
+          [
+            1.0,
+            1.0,
+            1.04
+          ],
+          "anticipate"
+        ],
+        [
+          0.62,
+          [
+            1.14,
+            1.12,
+            1.18
+          ],
+          "snap"
+        ],
+        [
+          0.74,
+          [
+            0.98,
+            0.98,
+            1.02
+          ],
+          "settle"
+        ],
+        [
+          0.92,
+          [
+            0.96,
+            0.96,
+            1.0
+          ],
+          "cubicIn"
+        ],
+        [
+          1.0,
+          [
+            0.7,
+            0.7,
+            0.74
+          ]
+        ]
+      ],
+      "color": [
+        [
+          0.0,
+          "velvet_obsidian",
+          "expoOut"
+        ],
+        [
+          0.2,
+          "antique_bronze",
+          "cubicInOut"
+        ],
+        [
+          0.58,
+          "antique_bronze",
+          "settle"
+        ],
+        [
+          0.86,
+          "velvet_obsidian",
+          "cubicIn"
+        ],
+        [
+          1.0,
+          "sumi_obsidian"
+        ]
+      ],
+      "transparency": [
+        [
+          0.0,
+          0.72,
+          "expoOut"
+        ],
+        [
+          0.06,
+          0.0,
+          "linear"
+        ],
+        [
+          0.86,
+          0.1,
+          "cubicIn"
+        ],
+        [
+          0.97,
+          1.0
+        ],
+        [
+          1.0,
+          1.0
+        ]
+      ]
+    },
+    {
+      "name": "b2_leviathan_mane_ribbons",
+      "kind": "mesh",
+      "beat": "2",
+      "at": 0.94,
+      "life": 3.18,
+      "point": "coil_origin",
+      "shape": "seq",
+      "pivot": "origin",
+      "params": {
+        "seq": "leviathan_mane_ribbons",
+        "fps": 26,
+        "loop": false
+      },
+      "material": "ForceField",
+      "texture": "sakuga_slash_erosion",
+      "surface": 1,
+      "smooth": true,
+      "uvScroll": [
+        0.65,
+        0.0
+      ],
+      "uvDistort": {
+        "map": "flow_curl_seamless",
+        "scroll": [
+          0.32,
+          -0.45
+        ],
+        "strength": 0.065,
+        "scale": 1.9
+      },
+      "alphaCutout": {
+        "progress": [
+          [
+            0.0,
+            0.12,
+            "expoOut"
+          ],
+          [
+            0.16,
+            0.06,
+            "cubicInOut"
+          ],
+          [
+            0.68,
+            0.08,
+            "cubicIn"
+          ],
+          [
+            0.96,
+            0.98
+          ],
+          [
+            1.0,
+            1.0
+          ]
+        ],
+        "edgeWidth": 0.09,
+        "edgeColor": "ember_gold",
+        "edgeIntensity": 1.35,
+        "scroll": [
+          0.28,
+          -0.18
+        ],
+        "scale": 2.0
+      },
+      "depthFade": 0.85,
+      "color": [
+        [
+          0.0,
+          "antique_bronze",
+          "expoOut"
+        ],
+        [
+          0.24,
+          "dragon_gold_bright",
+          "cubicInOut"
+        ],
+        [
+          0.64,
+          "ember_gold",
+          "settle"
+        ],
+        [
+          1.0,
+          "dragon_gold_deep"
+        ]
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "transparency": [
+        [
+          0.0,
+          0.88,
+          "expoOut"
+        ],
+        [
+          0.1,
+          0.14,
+          "linear"
+        ],
+        [
+          0.8,
+          0.24,
+          "cubicIn"
+        ],
+        [
+          0.97,
+          1.0
+        ],
+        [
+          1.0,
+          1.0
+        ]
+      ]
+    },
+    {
+      "name": "b3_leviathan_whisker_left",
+      "kind": "trail",
+      "beat": "3",
+      "at": 1.0,
+      "life": 2.66,
+      "target": "#leviathan_head",
+      "span": [
+        [
+          -0.44,
+          0.1,
+          -0.56
+        ],
+        [
+          -1.26,
+          0.44,
+          -0.28
+        ]
+      ],
+      "subdiv": 4,
+      "texture": "ink_whisker_ribbon",
+      "uvDistort": {
+        "map": "flow_curl_seamless",
+        "scroll": [
+          0.25,
+          -0.35
+        ],
+        "strength": 0.04,
+        "scale": 1.5
+      },
+      "depthFade": 0.8,
+      "lifetime": 0.72,
+      "minLength": 0.05,
+      "color": [
+        [
+          0.0,
+          "ember_gold",
+          "expoOut"
+        ],
+        [
+          0.45,
+          "dragon_gold_bright",
+          "cubicInOut"
+        ],
+        [
+          0.82,
+          "antique_bronze"
+        ],
+        [
+          1.0,
+          "astral_indigo"
+        ]
+      ],
+      "transparency": [
+        [
+          0.0,
+          0.04,
+          "expoOut"
+        ],
+        [
+          0.55,
+          0.24,
+          "cubicIn"
+        ],
+        [
+          1.0,
+          1.0
+        ]
+      ],
+      "lightEmission": 0.56,
+      "brightness": 1.24
+    },
+    {
+      "name": "b3_leviathan_whisker_right",
+      "kind": "trail",
+      "beat": "3",
+      "at": 1.0,
+      "life": 2.66,
+      "target": "#leviathan_head",
+      "span": [
+        [
+          0.44,
+          0.1,
+          -0.56
+        ],
+        [
+          1.26,
+          0.44,
+          -0.28
+        ]
+      ],
+      "subdiv": 4,
+      "texture": "ink_whisker_ribbon",
+      "uvDistort": {
+        "map": "flow_curl_seamless",
+        "scroll": [
+          -0.25,
+          -0.35
+        ],
+        "strength": 0.04,
+        "scale": 1.5
+      },
+      "depthFade": 0.8,
+      "lifetime": 0.72,
+      "minLength": 0.05,
+      "color": [
+        [
+          0.0,
+          "dragon_gold_bright",
+          "expoOut"
+        ],
+        [
+          0.45,
+          "antique_bronze",
+          "cubicInOut"
+        ],
+        [
+          0.82,
+          "astral_indigo"
+        ],
+        [
+          1.0,
+          "sumi_obsidian"
+        ]
+      ],
+      "transparency": [
+        [
+          0.0,
+          0.04,
+          "expoOut"
+        ],
+        [
+          0.55,
+          0.24,
+          "cubicIn"
+        ],
+        [
+          1.0,
+          1.0
+        ]
+      ],
+      "lightEmission": 0.56,
+      "brightness": 1.24
+    },
+    {
+      "name": "b3_spine_emit_along_embers",
+      "kind": "sprite",
+      "beat": "3",
+      "at": 1.04,
+      "for": 2.48,
+      "rate": 38,
+      "point": "coil_origin",
+      "emitAlong": {
+        "layer": "leviathan_body",
+        "mode": "spine",
+        "jitter": 0.32
+      },
+      "texture": "anisotropic_spark_streak",
+      "velocityAlign": true,
+      "speed": [
+        0.8,
+        2.6
+      ],
+      "drag": 1.8,
+      "field": {
+        "elements": [
+          {
+            "kind": "vortex",
+            "at": [
+              0.0,
+              2.8,
+              0.0
+            ],
+            "axis": [
+              0.0,
+              1.0,
+              0.0
+            ],
+            "radius": 5.2,
+            "speed": 9.8,
+            "pull": 2.1,
+            "lift": 1.4
+          }
+        ],
+        "gain": 0.76,
+        "follow": 5.5
+      },
+      "curl": 3.8,
+      "curlFreq": 0.4,
+      "depthFade": 1.1,
+      "lifetime": [
+        0.46,
+        0.78
+      ],
+      "size": [
+        [
+          0.0,
+          0.12,
+          "expoOut"
+        ],
+        [
+          0.3,
+          0.38,
+          "cubicInOut"
+        ],
+        [
+          1.0,
+          0.05
+        ]
+      ],
+      "color": [
+        [
+          0.0,
+          "ember_gold",
+          "expoOut"
+        ],
+        [
+          0.52,
+          "dragon_gold_bright",
+          "cubicIn"
+        ],
+        [
+          1.0,
+          "antique_bronze"
+        ]
+      ],
+      "transparency": [
+        [
+          0.0,
+          0.45,
+          "expoOut"
+        ],
+        [
+          0.22,
+          0.06,
+          "linear"
+        ],
+        [
+          0.76,
+          0.28,
+          "cubicIn"
+        ],
+        [
+          1.0,
+          1.0
+        ]
+      ],
+      "lightEmission": 0.62,
+      "brightness": 1.22
+    },
+    {
+      "name": "b3_strike_velocity_needles",
+      "kind": "swarm",
+      "beat": "3",
+      "at": 2.52,
+      "life": 1.48,
+      "point": "coil_center",
+      "count": 36,
+      "radius": 2.2,
+      "shape": "Ball",
+      "material": "SmoothPlastic",
+      "orientVelocity": true,
+      "stretch": 4.8,
+      "size": 0.065,
+      "speed": [
+        3.2,
+        7.6
+      ],
+      "drag": 2.0,
+      "field": {
+        "elements": [
+          {
+            "kind": "vortex",
+            "at": [
+              0.0,
+              2.8,
+              0.0
+            ],
+            "axis": [
+              0.0,
+              1.0,
+              0.0
+            ],
+            "radius": 5.2,
+            "speed": 9.8,
+            "pull": 2.1,
+            "lift": 1.4
+          }
+        ],
+        "gain": 0.85,
+        "follow": 6.0
+      },
+      "color": [
+        [
+          0.0,
+          "ember_gold",
+          "snap"
+        ],
+        [
+          0.55,
+          "dragon_gold_bright",
+          "cubicIn"
+        ],
+        [
+          1.0,
+          "antique_bronze"
+        ]
+      ],
+      "transparency": [
+        [
+          0.0,
+          0.55,
+          "snap"
+        ],
+        [
+          0.14,
+          0.04,
+          "linear"
+        ],
+        [
+          0.78,
+          0.28,
+          "cubicIn"
+        ],
+        [
+          1.0,
+          1.0
+        ]
+      ]
+    },
+    {
+      "name": "l1_leviathan_head_light",
+      "kind": "light",
+      "beat": "2",
+      "at": 0.96,
+      "life": 3.08,
+      "parent": "leviathan_head",
+      "localOffset": [
+        0.0,
+        1.7,
+        -0.3
+      ],
+      "color": [
+        [
+          0.0,
+          "antique_bronze",
+          "expoOut"
+        ],
+        [
+          0.58,
+          "dragon_gold_bright",
+          "snap"
+        ],
+        [
+          1.0,
+          "dragon_gold_deep"
+        ]
+      ],
+      "range": 10.5,
+      "brightness": [
+        [
+          0.0,
+          0.3,
+          "expoOut"
+        ],
+        [
+          0.16,
+          1.7,
+          "cubicInOut"
+        ],
+        [
+          0.6,
+          2.6,
+          "snap"
+        ],
+        [
+          0.76,
+          1.4,
+          "cubicIn"
+        ],
+        [
+          1.0,
+          0.0
+        ]
+      ]
+    },
+    {
+      "name": "l2_leviathan_gallery_rim",
+      "kind": "light",
+      "beat": "2",
+      "at": 0.2,
+      "life": 3.92,
+      "point": "light_gallery_rim",
+      "color": [
+        [
+          0.0,
+          "astral_indigo",
+          "expoOut"
+        ],
+        [
+          0.52,
+          "celestial_jade",
+          "settle"
+        ],
+        [
+          1.0,
+          "astral_indigo"
+        ]
+      ],
+      "range": 12.0,
+      "brightness": [
+        [
+          0.0,
+          0.2,
+          "expoOut"
+        ],
+        [
+          0.2,
+          1.6,
+          "cubicInOut"
+        ],
+        [
+          0.64,
+          2.1,
+          "settle"
+        ],
+        [
+          0.88,
+          1.1,
+          "cubicIn"
+        ],
+        [
+          1.0,
+          0.0
+        ]
+      ]
+    },
+    {
+      "name": "cam_act2_awaken_fov",
+      "kind": "fov",
+      "beat": "2",
+      "at": 0.94,
+      "life": 0.38,
+      "delta": [
+        [
+          0.0,
+          0.0,
+          "snap"
+        ],
+        [
+          0.22,
+          -4.5,
+          "backOut"
+        ],
+        [
+          1.0,
+          0.0
+        ]
+      ]
+    },
+    {
+      "name": "cam_act3_strike_fov",
+      "kind": "fov",
+      "beat": "3",
+      "at": 2.72,
+      "life": 0.44,
+      "delta": [
+        [
+          0.0,
+          0.0,
+          "snap"
+        ],
+        [
+          0.2,
+          -6.0,
+          "expoOut"
+        ],
+        [
+          1.0,
+          0.0
+        ]
+      ]
+    },
+    {
+      "name": "scr_act3_strike_chroma",
+      "kind": "screen",
+      "beat": "3",
+      "at": 2.72,
+      "life": 0.42,
+      "color": "dragon_gold_bright",
+      "opacity": [
+        [
+          0.0,
+          0.0,
+          "snap"
+        ],
+        [
+          0.18,
+          0.04,
+          "expoOut"
+        ],
+        [
+          1.0,
+          0.0
+        ]
+      ],
+      "chroma": [
+        [
+          0.0,
+          0.0,
+          "snap"
+        ],
+        [
+          0.18,
+          0.35,
+          "expoOut"
+        ],
+        [
+          1.0,
+          0.0
+        ]
+      ]
+    },
+    {
+      "name": "b4_gpu_ink_resolve_plume",
+      "kind": "sprite",
+      "beat": "4",
+      "at": 3.18,
+      "for": 0.44,
+      "rate": 18,
+      "point": "strike_burn_pt",
+      "texture": "gpu_sumi_ink_plume",
+      "flipbook": {
+        "layout": "8x8",
+        "mode": "OneShot",
+        "fps": 30
+      },
+      "shape": {
+        "type": "Sphere",
+        "size": [
+          4.2,
+          2.2,
+          4.2
+        ],
+        "inOut": "Outward"
+      },
+      "speed": [
+        0.4,
+        1.3
+      ],
+      "drag": 1.8,
+      "acceleration": [
+        0.0,
+        0.9,
+        0.0
+      ],
+      "field": {
+        "elements": [
+          {
+            "kind": "vortex",
+            "at": [
+              0.0,
+              2.8,
+              0.0
+            ],
+            "axis": [
+              0.0,
+              1.0,
+              0.0
+            ],
+            "radius": 5.2,
+            "speed": 9.8,
+            "pull": 2.1,
+            "lift": 1.4
+          }
+        ],
+        "gain": 0.72,
+        "follow": 5.5
+      },
+      "curl": 3.6,
+      "curlFreq": 0.38,
+      "depthFade": 1.5,
+      "flowBlend": 1.0,
+      "litSmoke": {
+        "keyColor": "antique_bronze",
+        "shadowColor": "sumi_obsidian",
+        "rimColor": "dragon_gold_bright",
+        "rimStrength": 0.85
+      },
+      "lifetime": [
+        0.54,
+        0.72
+      ],
+      "size": [
+        [
+          0.0,
+          0.55,
+          "expoOut"
+        ],
+        [
+          0.35,
+          1.65,
+          "cubicInOut"
+        ],
+        [
+          1.0,
+          0.45
+        ]
+      ],
+      "color": [
+        [
+          0.0,
+          "antique_bronze",
+          "expoOut"
+        ],
+        [
+          0.55,
+          "velvet_obsidian",
+          "cubicIn"
+        ],
+        [
+          1.0,
+          "sumi_obsidian"
+        ]
+      ],
+      "transparency": [
+        [
+          0.0,
+          0.84,
+          "expoOut"
+        ],
+        [
+          0.24,
+          0.34,
+          "cubicInOut"
+        ],
+        [
+          0.76,
+          0.58,
+          "cubicIn"
+        ],
+        [
+          1.0,
+          1.0
+        ]
+      ],
+      "lightEmission": 0.12,
+      "brightness": 0.94
+    }
+  ]
+}

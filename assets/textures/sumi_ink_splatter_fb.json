@@ -1,0 +1,12 @@
+{
+ "engine": "fx",
+ "recipe": "style_textures",
+ "generator": "kit/vfx/style_textures.py",
+ "frames": 16,
+ "grid": 4,
+ "size": [
+  1024,
+  1024
+ ],
+ "mode": "OneShot"
+}

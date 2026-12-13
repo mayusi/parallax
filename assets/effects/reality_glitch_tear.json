@@ -1,0 +1,1615 @@
+{
+ "version": 3,
+ "tier": "simple",
+ "mode": "burst",
+ "meta": {
+  "visual_read": "Empty studio space fractures in stepped stop-motion into jagged 3D floating glitch-rift prisms, vertical cyan-magenta pixel-sort melt tears, and offset RGB scanlines before snapping sharply back into a clean horizontal CRT signal lock.",
+  "uniqueness_brief": {
+   "metaphor": "Corrupted VHS / RGB Reality Frame Tear",
+   "spatial_origin": "screen_glitch",
+   "rhythm_mode": "digital_glitch",
+   "value_strategy": "rgb_chromatic",
+   "banned_cliches": [
+    "no_ground_decal",
+    "no_center_shell",
+    "no_magic_ring",
+    "no_radial_explosion"
+   ]
+  }
+ },
+ "vfx_category": "spatial_fold",
+ "scale_tier": "medium",
+ "art_style": "anime_sakuga",
+ "gameplay_role": "crowd_control",
+ "duration": 2.0,
+ "hits": [
+  0.58,
+  1.05
+ ],
+ "about": "Reality Glitch Tear (Pro Studio Pure-VFX Rework — 2.0s stepped 3D spatial fracture & vertical pixel-sort melt, 20 clean layers, ZERO R6 rig, ZERO ground decals / ZERO center shells / ZERO magic rings / ZERO radial explosions): Asymmetric flanking 3D glitch_rift_shard fracture prisms crack open empty studio space around animated 4x4 glitch_pixelsort_fb vertical pixel-sort melt curtains, crossed glitch_rgb_slice_fb VHS scanline tears, offset cyan/magenta glitch_corrupt_grid tracking bars, and chromatic lens aberration before stuttering shut into a crisp horizontal CRT scanline lock.",
+ "palette": {
+  "pitch_black": [
+   6,
+   6,
+   10
+  ],
+  "glitch_cyan": [
+   0,
+   206,
+   232
+  ],
+  "glitch_magenta": [
+   228,
+   0,
+   100
+  ],
+  "signal_white": [
+   178,
+   242,
+   255
+  ],
+  "rgb_true": [
+   232,
+   228,
+   238
+  ]
+ },
+ "points": {
+  "rift_center": [
+   0.0,
+   3.2,
+   0.0
+  ],
+  "rift_center_hi": [
+   0.0,
+   3.5,
+   0.15
+  ],
+  "shard_left_front": [
+   -2.55,
+   3.35,
+   0.7
+  ],
+  "shard_right_front": [
+   2.55,
+   3.05,
+   -0.65
+  ],
+  "shard_left_high": [
+   -2.45,
+   4.3,
+   -1.05
+  ],
+  "shard_right_low": [
+   2.45,
+   2.25,
+   1.05
+  ],
+  "shard_void_cut": [
+   -2.35,
+   3.1,
+   -0.25
+  ],
+  "shard_void_counter": [
+   2.35,
+   3.65,
+   0.35
+  ],
+  "recovery_left": [
+   -2.4,
+   3.4,
+   0.6
+  ],
+  "recovery_right": [
+   2.4,
+   2.9,
+   -0.6
+  ],
+  "drift_flank": [
+   2.5,
+   3.3,
+   0.85
+  ],
+  "bar_cyan_offset": [
+   -1.85,
+   3.75,
+   0.95
+  ],
+  "bar_magenta_offset": [
+   1.85,
+   2.55,
+   -0.95
+  ],
+  "studio_rim_light": [
+   0.4,
+   4.2,
+   1.8
+  ]
+ },
+ "beats": {
+  "tracking_slip_split": 0.22,
+  "spatial_rift_overload": 0.68,
+  "stuttering_recovery": 1.32,
+  "hard_signal_lock": 1.72
+ },
+ "booth": {
+  "scene": "bare",
+  "stage": "studio",
+  "sky": "studio_dark",
+  "ground": "Basalt",
+  "hideMarkers": true,
+  "views": [
+   "hero",
+   "side",
+   "front",
+   "top"
+  ],
+  "motion": {
+   "actor": false,
+   "weapon": false
+  },
+  "viewDefs": {
+   "hero": {
+    "pos": [
+     7.6,
+     3.8,
+     7.8
+    ],
+    "look": [
+     0.0,
+     3.2,
+     0.0
+    ],
+    "fov": 46
+   },
+   "side": {
+    "pos": [
+     14.2,
+     3.8,
+     0.0
+    ],
+    "look": [
+     0.0,
+     3.2,
+     0.0
+    ],
+    "fov": 46
+   },
+   "front": {
+    "pos": [
+     0.0,
+     3.8,
+     14.2
+    ],
+    "look": [
+     0.0,
+     3.2,
+     0.0
+    ],
+    "fov": 46
+   },
+   "top": {
+    "pos": [
+     0.0,
+     16.5,
+     3.5
+    ],
+    "look": [
+     0.0,
+     2.4,
+     0.0
+    ],
+    "fov": 48
+   }
+  }
+ },
+ "layers": [
+  {
+   "name": "b1_pixelsort_melt_open",
+   "kind": "mesh",
+   "beat": "tracking_slip_split",
+   "at": 0.04,
+   "life": 0.62,
+   "point": "rift_center",
+   "shape": "cards",
+   "params": {
+    "count": 1,
+    "width": 1.0,
+    "height": 1.0
+   },
+   "material": "Neon",
+   "texture": "glitch_pixelsort_fb",
+   "surface": 1,
+   "flipbook": {
+    "layout": "4x4",
+    "mode": "OneShot",
+    "fps": 22
+   },
+   "step": 8,
+   "rotate": [
+    0,
+    38,
+    0
+   ],
+   "color": "rgb_true",
+   "glow": 1.15,
+   "scale": [
+    [
+     0.0,
+     [
+      3.8,
+      2.6,
+      1.0
+     ]
+    ],
+    [
+     0.32,
+     [
+      7.2,
+      5.4,
+      1.0
+     ]
+    ],
+    [
+     0.78,
+     [
+      7.8,
+      5.8,
+      1.0
+     ]
+    ],
+    [
+     1.0,
+     [
+      5.2,
+      3.2,
+      1.0
+     ]
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.12
+    ],
+    [
+     0.76,
+     0.08
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ]
+  },
+  {
+   "name": "b1_cyan_left_shard_3d",
+   "kind": "mesh",
+   "beat": "tracking_slip_split",
+   "at": 0.08,
+   "life": 1.24,
+   "point": "shard_left_front",
+   "shell": "glitch_rift_shard",
+   "smooth": false,
+   "material": "Neon",
+   "texture": "glitch_corrupt_grid",
+   "surface": 1,
+   "step": 8,
+   "uvScroll": [
+    0.0,
+    -3.2
+   ],
+   "rotate": [
+    10,
+    28,
+    -14
+   ],
+   "color": "glitch_cyan",
+   "glow": 1.18,
+   "move": [
+    [
+     0.0,
+     [
+      0.8,
+      0.0,
+      0.0
+     ]
+    ],
+    [
+     0.22,
+     [
+      0.0,
+      0.18,
+      0.0
+     ]
+    ],
+    [
+     0.72,
+     [
+      -0.35,
+      -0.12,
+      0.15
+     ]
+    ],
+    [
+     1.0,
+     [
+      0.55,
+      0.0,
+      0.0
+     ]
+    ]
+   ],
+   "scale": [
+    [
+     0.0,
+     [
+      0.55,
+      0.5,
+      0.55
+     ]
+    ],
+    [
+     0.18,
+     [
+      1.45,
+      1.55,
+      1.35
+     ]
+    ],
+    [
+     0.78,
+     [
+      1.55,
+      1.62,
+      1.4
+     ]
+    ],
+    [
+     1.0,
+     [
+      0.45,
+      0.35,
+      0.45
+     ]
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.32
+    ],
+    [
+     0.12,
+     0.04
+    ],
+    [
+     0.84,
+     0.1
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ]
+  },
+  {
+   "name": "b1_magenta_right_shard_3d",
+   "kind": "mesh",
+   "beat": "tracking_slip_split",
+   "at": 0.1,
+   "life": 1.24,
+   "point": "shard_right_front",
+   "shell": "glitch_rift_shard",
+   "smooth": false,
+   "material": "Neon",
+   "texture": "glitch_corrupt_grid",
+   "surface": 1,
+   "step": 8,
+   "uvScroll": [
+    0.0,
+    3.4
+   ],
+   "rotate": [
+    -12,
+    -34,
+    16
+   ],
+   "color": "glitch_magenta",
+   "glow": 1.18,
+   "move": [
+    [
+     0.0,
+     [
+      -0.8,
+      0.0,
+      0.0
+     ]
+    ],
+    [
+     0.22,
+     [
+      0.0,
+      -0.16,
+      0.0
+     ]
+    ],
+    [
+     0.72,
+     [
+      0.38,
+      0.16,
+      -0.15
+     ]
+    ],
+    [
+     1.0,
+     [
+      -0.55,
+      0.0,
+      0.0
+     ]
+    ]
+   ],
+   "scale": [
+    [
+     0.0,
+     [
+      0.55,
+      0.5,
+      0.55
+     ]
+    ],
+    [
+     0.18,
+     [
+      1.45,
+      1.55,
+      1.35
+     ]
+    ],
+    [
+     0.78,
+     [
+      1.52,
+      1.6,
+      1.4
+     ]
+    ],
+    [
+     1.0,
+     [
+      0.45,
+      0.35,
+      0.45
+     ]
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.32
+    ],
+    [
+     0.12,
+     0.04
+    ],
+    [
+     0.84,
+     0.1
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ]
+  },
+  {
+   "name": "b1_sfx_vhs_tracking_slip",
+   "kind": "sound",
+   "beat": "tracking_slip_split",
+   "at": 0.08,
+   "sound": "vhs_tracking_slip",
+   "volume": 0.88,
+   "pitch": [
+    0.96,
+    1.06
+   ],
+   "point": "rift_center"
+  },
+  {
+   "name": "b2_rift_shard_upper_cyan",
+   "kind": "mesh",
+   "beat": "spatial_rift_overload",
+   "at": 0.4,
+   "life": 0.94,
+   "point": "shard_left_high",
+   "shell": "glitch_rift_shard",
+   "smooth": false,
+   "material": "Neon",
+   "texture": "glitch_pixelsort_fb",
+   "surface": 1,
+   "flipbook": {
+    "layout": "4x4",
+    "mode": "OneShot",
+    "fps": 16
+   },
+   "step": 8,
+   "rotate": [
+    -18,
+    58,
+    -24
+   ],
+   "color": "glitch_cyan",
+   "glow": 1.2,
+   "scale": [
+    [
+     0.0,
+     [
+      0.5,
+      0.5,
+      0.5
+     ]
+    ],
+    [
+     0.16,
+     [
+      1.35,
+      1.48,
+      1.25
+     ]
+    ],
+    [
+     0.78,
+     [
+      1.42,
+      1.54,
+      1.3
+     ]
+    ],
+    [
+     1.0,
+     [
+      0.4,
+      0.3,
+      0.4
+     ]
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.25
+    ],
+    [
+     0.14,
+     0.04
+    ],
+    [
+     0.82,
+     0.1
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ]
+  },
+  {
+   "name": "b2_rift_shard_lower_magenta",
+   "kind": "mesh",
+   "beat": "spatial_rift_overload",
+   "at": 0.43,
+   "life": 0.92,
+   "point": "shard_right_low",
+   "shell": "glitch_rift_shard",
+   "smooth": false,
+   "material": "Neon",
+   "texture": "glitch_pixelsort_fb",
+   "surface": 1,
+   "flipbook": {
+    "layout": "4x4",
+    "mode": "OneShot",
+    "fps": 16
+   },
+   "step": 8,
+   "rotate": [
+    22,
+    -52,
+    20
+   ],
+   "color": "glitch_magenta",
+   "glow": 1.2,
+   "scale": [
+    [
+     0.0,
+     [
+      0.5,
+      0.5,
+      0.5
+     ]
+    ],
+    [
+     0.16,
+     [
+      1.35,
+      1.48,
+      1.25
+     ]
+    ],
+    [
+     0.78,
+     [
+      1.42,
+      1.54,
+      1.3
+     ]
+    ],
+    [
+     1.0,
+     [
+      0.4,
+      0.3,
+      0.4
+     ]
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.25
+    ],
+    [
+     0.14,
+     0.04
+    ],
+    [
+     0.82,
+     0.1
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ]
+  },
+  {
+   "name": "b2_rift_shard_black_void_cut",
+   "kind": "mesh",
+   "beat": "spatial_rift_overload",
+   "at": 0.36,
+   "life": 0.94,
+   "point": "shard_void_cut",
+   "shell": "glitch_rift_shard",
+   "smooth": false,
+   "material": "SmoothPlastic",
+   "step": 8,
+   "rotate": [
+    6,
+    46,
+    8
+   ],
+   "color": "pitch_black",
+   "glow": 0.0,
+   "roughness": 0.92,
+   "scale": [
+    [
+     0.0,
+     [
+      0.85,
+      0.85,
+      0.85
+     ]
+    ],
+    [
+     0.12,
+     [
+      2.35,
+      2.45,
+      1.95
+     ]
+    ],
+    [
+     0.82,
+     [
+      2.45,
+      2.55,
+      2.05
+     ]
+    ],
+    [
+     1.0,
+     [
+      0.55,
+      0.45,
+      0.55
+     ]
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.18
+    ],
+    [
+     0.1,
+     0.0
+    ],
+    [
+     0.86,
+     0.04
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ]
+  },
+  {
+   "name": "b2_rift_shard_black_void_counter",
+   "kind": "mesh",
+   "beat": "spatial_rift_overload",
+   "at": 0.38,
+   "life": 0.92,
+   "point": "shard_void_counter",
+   "shell": "glitch_rift_shard",
+   "smooth": false,
+   "material": "SmoothPlastic",
+   "step": 8,
+   "rotate": [
+    -14,
+    -38,
+    -12
+   ],
+   "color": "pitch_black",
+   "glow": 0.0,
+   "roughness": 0.92,
+   "scale": [
+    [
+     0.0,
+     [
+      0.8,
+      0.8,
+      0.8
+     ]
+    ],
+    [
+     0.12,
+     [
+      2.15,
+      2.3,
+      1.85
+     ]
+    ],
+    [
+     0.82,
+     [
+      2.25,
+      2.4,
+      1.95
+     ]
+    ],
+    [
+     1.0,
+     [
+      0.5,
+      0.4,
+      0.5
+     ]
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.18
+    ],
+    [
+     0.1,
+     0.0
+    ],
+    [
+     0.86,
+     0.04
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ]
+  },
+  {
+   "name": "b2_pixelsort_melt_hero",
+   "kind": "mesh",
+   "beat": "spatial_rift_overload",
+   "at": 0.42,
+   "life": 0.77,
+   "point": "rift_center",
+   "shape": "cards",
+   "params": {
+    "count": 2,
+    "width": 1.0,
+    "height": 1.0
+   },
+   "material": "Neon",
+   "texture": "glitch_pixelsort_fb",
+   "surface": 1,
+   "flipbook": {
+    "layout": "4x4",
+    "mode": "OneShot",
+    "fps": 16
+   },
+   "step": 8,
+   "rotate": [
+    0,
+    36,
+    0
+   ],
+   "color": "rgb_true",
+   "glow": 1.18,
+   "scale": [
+    [
+     0.0,
+     [
+      4.4,
+      3.8,
+      4.4
+     ]
+    ],
+    [
+     0.18,
+     [
+      7.6,
+      6.6,
+      7.6
+     ]
+    ],
+    [
+     0.78,
+     [
+      8.0,
+      7.0,
+      8.0
+     ]
+    ],
+    [
+     1.0,
+     [
+      4.8,
+      2.6,
+      4.8
+     ]
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.08
+    ],
+    [
+     0.78,
+     0.06
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ]
+  },
+  {
+   "name": "b2_rgb_slice_tear_cross",
+   "kind": "mesh",
+   "beat": "spatial_rift_overload",
+   "at": 0.45,
+   "life": 0.74,
+   "point": "rift_center_hi",
+   "shape": "cards",
+   "params": {
+    "count": 2,
+    "width": 1.0,
+    "height": 1.0
+   },
+   "material": "Neon",
+   "texture": "glitch_rgb_slice_fb",
+   "surface": 1,
+   "flipbook": {
+    "layout": "4x4",
+    "mode": "OneShot",
+    "fps": 17
+   },
+   "step": 8,
+   "rotate": [
+    8,
+    -24,
+    -6
+   ],
+   "color": "rgb_true",
+   "glow": 1.12,
+   "scale": [
+    [
+     0.0,
+     [
+      4.8,
+      3.0,
+      4.8
+     ]
+    ],
+    [
+     0.2,
+     [
+      9.4,
+      5.2,
+      9.4
+     ]
+    ],
+    [
+     0.76,
+     [
+      9.8,
+      4.8,
+      9.8
+     ]
+    ],
+    [
+     1.0,
+     [
+      5.6,
+      1.6,
+      5.6
+     ]
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.06
+    ],
+    [
+     0.78,
+     0.08
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ]
+  },
+  {
+   "name": "b2_corrupt_grid_cyan_bar",
+   "kind": "mesh",
+   "beat": "spatial_rift_overload",
+   "at": 0.44,
+   "life": 0.82,
+   "point": "bar_cyan_offset",
+   "shape": "cards",
+   "params": {
+    "count": 1,
+    "width": 1.0,
+    "height": 1.0
+   },
+   "material": "Neon",
+   "texture": "glitch_corrupt_grid",
+   "surface": 1,
+   "step": 8,
+   "uvScroll": [
+    -4.2,
+    0.0
+   ],
+   "rotate": [
+    8,
+    42,
+    0
+   ],
+   "color": "glitch_cyan",
+   "glow": 1.12,
+   "scale": [
+    [
+     0.0,
+     [
+      3.6,
+      1.6,
+      1.0
+     ]
+    ],
+    [
+     0.22,
+     [
+      8.8,
+      2.6,
+      1.0
+     ]
+    ],
+    [
+     0.76,
+     [
+      9.2,
+      2.2,
+      1.0
+     ]
+    ],
+    [
+     1.0,
+     [
+      4.2,
+      0.5,
+      1.0
+     ]
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.08
+    ],
+    [
+     0.76,
+     0.14
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ]
+  },
+  {
+   "name": "b2_corrupt_grid_magenta_bar",
+   "kind": "mesh",
+   "beat": "spatial_rift_overload",
+   "at": 0.48,
+   "life": 0.8,
+   "point": "bar_magenta_offset",
+   "shape": "cards",
+   "params": {
+    "count": 1,
+    "width": 1.0,
+    "height": 1.0
+   },
+   "material": "Neon",
+   "texture": "glitch_corrupt_grid",
+   "surface": 1,
+   "step": 8,
+   "uvScroll": [
+    4.2,
+    0.0
+   ],
+   "rotate": [
+    -8,
+    -40,
+    0
+   ],
+   "color": "glitch_magenta",
+   "glow": 1.12,
+   "scale": [
+    [
+     0.0,
+     [
+      3.6,
+      1.5,
+      1.0
+     ]
+    ],
+    [
+     0.22,
+     [
+      8.6,
+      2.4,
+      1.0
+     ]
+    ],
+    [
+     0.76,
+     [
+      9.0,
+      2.0,
+      1.0
+     ]
+    ],
+    [
+     1.0,
+     [
+      4.0,
+      0.5,
+      1.0
+     ]
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.08
+    ],
+    [
+     0.76,
+     0.14
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ]
+  },
+  {
+   "name": "b2_pixelsort_drift_shards",
+   "kind": "sprite",
+   "beat": "spatial_rift_overload",
+   "at": 0.48,
+   "count": 5,
+   "point": "drift_flank",
+   "texture": "glitch_pixelsort_fb",
+   "flipbook": {
+    "layout": "4x4",
+    "mode": "OneShot",
+    "fps": 18,
+    "startRandom": true
+   },
+   "shape": {
+    "type": "Box",
+    "size": [
+     6.2,
+     3.8,
+     5.2
+    ],
+    "inOut": "Outward"
+   },
+   "speed": [
+    0.4,
+    1.2
+   ],
+   "drag": 4.2,
+   "lifetime": [
+    0.58,
+    0.8
+   ],
+   "size": [
+    [
+     0.0,
+     2.8
+    ],
+    [
+     0.3,
+     4.8
+    ],
+    [
+     0.8,
+     4.2
+    ],
+    [
+     1.0,
+     1.8
+    ]
+   ],
+   "rotation": 0,
+   "color": "rgb_true",
+   "transparency": [
+    [
+     0.0,
+     0.08
+    ],
+    [
+     0.76,
+     0.14
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ],
+   "lightEmission": 0.45,
+   "lightInfluence": 0.55,
+   "brightness": 1.0
+  },
+  {
+   "name": "b2_studio_contrast_world",
+   "kind": "world",
+   "beat": "spatial_rift_overload",
+   "at": 0.12,
+   "life": 1.62,
+   "sun": [
+    [
+     0.0,
+     1.0
+    ],
+    [
+     0.12,
+     0.34
+    ],
+    [
+     0.82,
+     0.38
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ],
+   "ambient": [
+    [
+     0.0,
+     1.0
+    ],
+    [
+     0.12,
+     0.4
+    ],
+    [
+     0.82,
+     0.44
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ],
+   "exposure": [
+    [
+     0.0,
+     0.0
+    ],
+    [
+     0.12,
+     -0.24
+    ],
+    [
+     0.82,
+     -0.22
+    ],
+    [
+     1.0,
+     0.0
+    ]
+   ]
+  },
+  {
+   "name": "b2_glitch_cyan_rim_light",
+   "kind": "light",
+   "beat": "spatial_rift_overload",
+   "at": 0.14,
+   "life": 1.56,
+   "point": "studio_rim_light",
+   "color": [
+    [
+     0.0,
+     "glitch_cyan"
+    ],
+    [
+     0.55,
+     "glitch_magenta"
+    ],
+    [
+     0.85,
+     "glitch_cyan"
+    ],
+    [
+     1.0,
+     "pitch_black"
+    ]
+   ],
+   "range": [
+    [
+     0.0,
+     7
+    ],
+    [
+     0.5,
+     8.5
+    ],
+    [
+     1.0,
+     4
+    ]
+   ],
+   "brightness": [
+    [
+     0.0,
+     0.5
+    ],
+    [
+     0.35,
+     1.35
+    ],
+    [
+     0.65,
+     1.15
+    ],
+    [
+     1.0,
+     0.0
+    ]
+   ]
+  },
+  {
+   "name": "b2_sfx_reality_glitch_tear",
+   "kind": "sound",
+   "beat": "spatial_rift_overload",
+   "at": 0.44,
+   "sound": "reality_glitch_tear",
+   "volume": 1.0,
+   "pitch": [
+    0.95,
+    1.06
+   ],
+   "point": "rift_center"
+  },
+  {
+   "name": "b3_recovery_pixelsort_collapse",
+   "kind": "mesh",
+   "beat": "stuttering_recovery",
+   "at": 1.24,
+   "life": 0.44,
+   "point": "recovery_left",
+   "move": [
+    [
+     0.0,
+     [
+      0.0,
+      0.0,
+      0.0
+     ]
+    ],
+    [
+     1.0,
+     [
+      2.4,
+      -0.2,
+      -0.6
+     ]
+    ]
+   ],
+   "shape": "cards",
+   "params": {
+    "count": 2,
+    "width": 1.0,
+    "height": 1.0
+   },
+   "material": "Neon",
+   "texture": "glitch_pixelsort_fb",
+   "surface": 1,
+   "flipbook": {
+    "layout": "4x4",
+    "mode": "OneShot",
+    "fps": 26
+   },
+   "step": 8,
+   "rotate": [
+    0,
+    24,
+    0
+   ],
+   "color": "glitch_cyan",
+   "glow": 1.12,
+   "scale": [
+    [
+     0.0,
+     [
+      7.4,
+      5.2,
+      7.4
+     ]
+    ],
+    [
+     0.42,
+     [
+      4.8,
+      3.0,
+      4.8
+     ]
+    ],
+    [
+     0.82,
+     [
+      2.2,
+      1.2,
+      2.2
+     ]
+    ],
+    [
+     1.0,
+     [
+      0.3,
+      0.2,
+      0.3
+     ]
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.08
+    ],
+    [
+     0.76,
+     0.16
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ]
+  },
+  {
+   "name": "b3_recovery_magenta_slice",
+   "kind": "mesh",
+   "beat": "stuttering_recovery",
+   "at": 1.28,
+   "life": 0.4,
+   "point": "recovery_right",
+   "move": [
+    [
+     0.0,
+     [
+      0.0,
+      0.0,
+      0.0
+     ]
+    ],
+    [
+     1.0,
+     [
+      -2.4,
+      0.3,
+      0.6
+     ]
+    ]
+   ],
+   "shape": "cards",
+   "params": {
+    "count": 1,
+    "width": 1.0,
+    "height": 1.0
+   },
+   "material": "Neon",
+   "texture": "glitch_rgb_slice_fb",
+   "surface": 1,
+   "flipbook": {
+    "layout": "4x4",
+    "mode": "OneShot",
+    "fps": 26
+   },
+   "step": 8,
+   "rotate": [
+    0,
+    -32,
+    0
+   ],
+   "color": "glitch_magenta",
+   "glow": 1.12,
+   "scale": [
+    [
+     0.0,
+     [
+      7.2,
+      3.8,
+      1.0
+     ]
+    ],
+    [
+     0.44,
+     [
+      4.4,
+      2.0,
+      1.0
+     ]
+    ],
+    [
+     0.82,
+     [
+      2.0,
+      0.8,
+      1.0
+     ]
+    ],
+    [
+     1.0,
+     [
+      0.2,
+      0.1,
+      1.0
+     ]
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.08
+    ],
+    [
+     0.76,
+     0.16
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ]
+  },
+  {
+   "name": "b4_signal_lock_scanline",
+   "kind": "mesh",
+   "beat": "hard_signal_lock",
+   "at": 1.69,
+   "life": 0.28,
+   "point": "rift_center",
+   "shape": "cards",
+   "params": {
+    "count": 2,
+    "width": 1.0,
+    "height": 1.0
+   },
+   "material": "Neon",
+   "texture": "glitch_corrupt_grid",
+   "surface": 1,
+   "step": 12,
+   "uvScroll": [
+    5.0,
+    0.0
+   ],
+   "rotate": [
+    0,
+    38,
+    0
+   ],
+   "color": "signal_white",
+   "glow": 1.15,
+   "scale": [
+    [
+     0.0,
+     [
+      12.5,
+      1.05,
+      12.5
+     ]
+    ],
+    [
+     0.35,
+     [
+      14.5,
+      0.56,
+      14.5
+     ]
+    ],
+    [
+     0.75,
+     [
+      9.5,
+      0.22,
+      9.5
+     ]
+    ],
+    [
+     1.0,
+     [
+      0.2,
+      0.04,
+      0.2
+     ]
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.06
+    ],
+    [
+     0.72,
+     0.14
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ]
+  },
+  {
+   "name": "b4_sfx_signal_lock_snap",
+   "kind": "sound",
+   "beat": "hard_signal_lock",
+   "at": 1.64,
+   "sound": "vhs_signal_lock",
+   "volume": 0.9,
+   "pitch": [
+    0.98,
+    1.04
+   ],
+   "point": "rift_center"
+  }
+ ]
+}

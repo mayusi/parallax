@@ -1,0 +1,31 @@
+{
+  "engine": "fx",
+  "recipe": "comp",
+  "about": "UV-warped gradient-mapped energy flare baked via kit/vfx/comp.py",
+  "frames": 16,
+  "grid": 4,
+  "cell": 256,
+  "comp": {
+    "loop": true,
+    "source": {
+      "texture": "comp_flame_graph"
+    },
+    "warp": {
+      "scale": 3,
+      "amount": 0.045,
+      "pan": [1, 1],
+      "seed": 9
+    },
+    "ramp": [
+      [0.0, [24, 14, 56]],
+      [0.45, [48, 196, 255]],
+      [0.85, [196, 240, 255]],
+      [1.0, [255, 255, 255]]
+    ]
+  },
+  "post": {
+    "alpha": "coverage",
+    "tonemap": false,
+    "border": 0
+  }
+}

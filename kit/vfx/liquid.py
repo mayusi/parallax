@@ -334,24 +334,103 @@ def simulate(a, n=NX, keep=None):
     return out
 
 
+def _splat_bilinear(grid, px_f, py_f, val):
+    """Sub-pixel bilinear particle splatting (eliminates integer-grid stair-stepping & pixelation)."""
+    h, w = grid.shape
+    x0 = np.clip(np.floor(px_f).astype(int), 0, w - 1)
+    y0 = np.clip(np.floor(py_f).astype(int), 0, h - 1)
+    x1 = np.minimum(x0 + 1, w - 1)
+    y1 = np.minimum(y0 + 1, h - 1)
+    fx = np.clip(px_f - x0, 0.0, 1.0)
+    fy = np.clip(py_f - y0, 0.0, 1.0)
+    np.add.at(grid, (y0, x0), val * (1.0 - fx) * (1.0 - fy))
+    np.add.at(grid, (y0, x1), val * fx * (1.0 - fy))
+    np.add.at(grid, (y1, x0), val * (1.0 - fx) * fy)
+    np.add.at(grid, (y1, x1), val * fx * fy)
+
+
 def render(frame, cell=128):
-    """a frame's particles -> its picture, premultiplied RGBA (linear): the body as one smooth shape (a blob a particle,
-    cut at half), foam and spray brighter. White: the layer's own colour tints it"""
+    """a frame's particles -> its picture, premultiplied RGBA (linear): translucent glossy curved water arcs,
+    2D heightfield normal lighting, crisp Blinn-Phong specular glints, Fresnel meniscus rim, and velocity-stretched
+    aerated foam & spray droplet streaks."""
     from scipy.ndimage import gaussian_filter
 
-    pos, _, foam, spray = frame
-    px = np.clip((pos[:, 0] * cell).astype(int), 0, cell - 1)
-    py = np.clip(((1 - pos[:, 1]) * cell).astype(int), 0, cell - 1)
+    pos, vel, foam, spray = frame
+    px_f = np.clip(pos[:, 0] * (cell - 1), 0.0, cell - 1.0001)
+    py_f = np.clip((1.0 - pos[:, 1]) * (cell - 1), 0.0, cell - 1.0001)
     each = (cell / (NX * PER)) ** 2                                         # the picture's cells a particle fills
     dens, white, mist = np.zeros((cell, cell)), np.zeros((cell, cell)), np.zeros((cell, cell))
-    np.add.at(dens, (py[~spray], px[~spray]), each)
-    np.add.at(white, (py, px), each * foam)
-    np.add.at(mist, (py[spray], px[spray]), each)
-    blur = cell / NX * 0.9
-    dens, white, mist = gaussian_filter(dens, blur), gaussian_filter(white, blur), gaussian_filter(mist, blur * 0.7)
-    alpha = np.clip((dens - 0.35) / 0.3, 0.0, 1.0)
-    alpha = np.maximum(alpha, np.clip(mist * 9.0, 0.0, 0.9))                 # (one particle of spray is a dot you can see)
-    light = 0.55 + 0.45 * np.clip(np.maximum(1.6 * white / np.maximum(dens, 1e-6), mist * 9.0), 0.0, 1.0)
+
+    # Velocity in image pixels (y is inverted in image coords: +vy in world -> -dy in image)
+    vx_px = vel[:, 0] * (cell / 42.0)
+    vy_px = -vel[:, 1] * (cell / 42.0)
+    spd = np.sqrt(vx_px * vx_px + vy_px * vy_px)
+    max_streak = max(cell * 0.052, 2.5)
+    scale_v = np.where(spd > max_streak, max_streak / np.maximum(spd, 1e-6), 1.0)
+    svx, svy = vx_px * scale_v, vy_px * scale_v
+
+    body_m = ~spray
+    if body_m.any():
+        # Subtle 3-tap velocity-stretched body splat on fast-moving liquid crests -> smooth curved water arcs
+        bx, by = px_f[body_m], py_f[body_m]
+        bvx, bvy = svx[body_m] * 0.45, svy[body_m] * 0.45
+        for frac, w in ((0.0, 0.56), (0.5, 0.28), (1.0, 0.16)):
+            sx = np.clip(bx - bvx * frac, 0.0, cell - 1.0001)
+            sy = np.clip(by - bvy * frac, 0.0, cell - 1.0001)
+            _splat_bilinear(dens, sx, sy, each * w)
+
+    # Foam with subtle 3-tap velocity stretch along surface arcs
+    foam_m = foam > 1e-4
+    if foam_m.any():
+        fx_, fy_, fw_ = px_f[foam_m], py_f[foam_m], each * foam[foam_m]
+        fvx, fvy = svx[foam_m] * 0.65, svy[foam_m] * 0.65
+        for frac, w in ((0.0, 0.50), (0.5, 0.32), (1.0, 0.18)):
+            sx = np.clip(fx_ - fvx * frac, 0.0, cell - 1.0001)
+            sy = np.clip(fy_ - fvy * frac, 0.0, cell - 1.0001)
+            _splat_bilinear(white, sx, sy, fw_ * w)
+
+    # Spray particles -> elongated 5-tap tapered teardrop velocity streaks (never round blob dots!)
+    if spray.any():
+        rx, ry = px_f[spray], py_f[spray]
+        rvx, rvy = svx[spray] * 1.15, svy[spray] * 1.15
+        for frac, w in ((0.0, 0.36), (0.25, 0.26), (0.5, 0.18), (0.75, 0.12), (1.0, 0.08)):
+            sx = np.clip(rx - rvx * frac, 0.0, cell - 1.0001)
+            sy = np.clip(ry - rvy * frac, 0.0, cell - 1.0001)
+            _splat_bilinear(mist, sx, sy, each * w)
+
+    blur = cell / NX * 0.78
+    dens = gaussian_filter(dens, blur)
+    white = gaussian_filter(white, max(blur * 0.72, 0.85))
+    mist = gaussian_filter(mist, max(blur * 0.42, 0.70))
+
+    # Crisp smooth metaball water arc silhouette + sleek velocity-stretched spray teardrops
+    alpha = np.clip((dens - 0.34) / 0.25, 0.0, 1.0)
+    alpha = alpha * alpha * (3.0 - 2.0 * alpha)
+    alpha = np.maximum(alpha, np.clip(mist * 11.5, 0.0, 0.94))
+
+    # 2D heightfield gradient normal -> top-left key diffuse + crisp glossy Blinn-Phong specular + Fresnel rim
+    dens_n = gaussian_filter(dens, max(blur * 1.10, 1.1))
+    gy, gx = np.gradient(dens_n)
+    scale_g = max(cell / 48.0, 1.0)
+    nx = -gx * scale_g * 2.6
+    ny = -gy * scale_g * 2.6
+    nz = np.ones_like(nx) * 0.82
+    inv_len = 1.0 / np.sqrt(nx * nx + ny * ny + nz * nz + 1e-9)
+    nx, ny, nz = nx * inv_len, ny * inv_len, nz * inv_len
+
+    # Key light from upper-left-front (-0.38, -0.72, 0.58) in image coords (y down)
+    lx, ly, lz = -0.38, -0.72, 0.58
+    ndotl = np.clip(nx * lx + ny * ly + nz * lz, 0.0, 1.0)
+    hx, hy, hz = lx, ly, lz + 1.0
+    h_inv = 1.0 / math.sqrt(hx * hx + hy * hy + hz * hz)
+    ndoth = np.clip(nx * hx * h_inv + ny * hy * h_inv + nz * hz * h_inv, 0.0, 1.0)
+    spec = (ndoth ** 24.0) * 0.18
+    # Crisp grazing Fresnel meniscus rim along curved liquid arcs
+    fresnel = ((1.0 - nz) ** 2.3) * 0.15
+    # Deep translucent water body normal shading stays <= 0.70 so > 0.75 is strictly genuine aerated foam & spray
+    body_shade = np.clip(0.35 + 0.18 * ndotl + spec + fresnel, 0.32, 0.70)
+    foam_mix = np.clip(np.maximum(1.50 * white / np.maximum(dens, 1e-6), mist * 9.5), 0.0, 1.0)
+    light = np.clip(body_shade * (1.0 - foam_mix) + 0.99 * foam_mix, 0.0, 1.0)
     return np.stack([light * alpha, light * alpha, light * alpha, alpha], -1)
 
 
@@ -577,7 +656,86 @@ DIRS = ("--specs-dir", "--frames-dir", "--look-dir")
 ASKS = {"--solver": "solver", "--scene": "scene", "--gravity": "gravity", "--fill": "fill", "--seed": "seed", "--fps": "fps"}
 
 
+def bake_v3_crown_3d(
+    key,
+    out_dir=LOOK,
+    frames=16,
+    cell=64,
+    seed=1,
+    cols=24,
+    rows=10,
+    use_blender=False,
+    blender_exe=None,
+):
+    """v3.2 3D-depth delegation hook: radial 3D crown splash seq + 4-yaw Fresnel impostors via sim_fx."""
+    here = os.path.dirname(os.path.abspath(__file__))
+    if here not in sys.path:
+        sys.path.insert(0, here)
+    import sim_fx  # noqa: PLC0415
+
+    return sim_fx.bake_liquid_splash_3d(
+        name=key,
+        out_dir=out_dir,
+        frames=int(frames),
+        cell=int(cell),
+        seed=int(seed),
+        cols=int(cols),
+        rows=int(rows),
+        use_blender=bool(use_blender),
+        blender_exe=blender_exe,
+    )
+
+
+def _main_v3_3d(argv):
+    usage = "python kit/vfx/liquid.py <key> --v3 [--out-dir build/vfx/liquid] [--frames 16] [--cell 64] [--seed 1] [--cols 24] [--rows 10] [--blender]"
+    opts = {"--out-dir": LOOK, "--look-dir": LOOK, "--frames": "16", "--cell": "64", "--seed": "1", "--cols": "24", "--rows": "10", "--blender-exe": ""}
+    use_blender = False
+    names, i = [], 0
+    while i < len(argv):
+        tok = argv[i]
+        if tok in ("--v3", "--3d", "--sim-fx"):
+            i += 1
+        elif tok == "--blender":
+            use_blender = True
+            i += 1
+        elif tok in opts:
+            if i + 1 >= len(argv):
+                return out("fail", f"liquid --v3: {tok} has no value", usage)
+            opts[tok] = argv[i + 1]
+            i += 2
+        elif tok.startswith("--"):
+            return out("fail", f"liquid --v3: {tok} is not an option", usage)
+        else:
+            names.append(tok)
+            i += 1
+    if len(names) != 1 or not re.fullmatch(r"[a-z][a-z0-9_]*", names[0]):
+        return out("fail", "liquid --v3: needs a texture key (lower-case letters, digits, _)", usage)
+    key = names[0]
+    out_dir = opts["--out-dir"] if opts["--out-dir"] != LOOK else opts["--look-dir"]
+    res = bake_v3_crown_3d(
+        key=key,
+        out_dir=out_dir,
+        frames=int(opts["--frames"]),
+        cell=int(opts["--cell"]),
+        seed=int(opts["--seed"]),
+        cols=int(opts["--cols"]),
+        rows=int(opts["--rows"]),
+        use_blender=use_blender,
+        blender_exe=opts["--blender-exe"] or None,
+    )
+    return out(
+        "pass",
+        f"liquid --v3 {key}: {res['metrics']['frames']} frames, z_span={res['metrics']['z_depth_span']}, {res['metrics']['view_count']} yaw views ({res['metrics']['renderer']})",
+        "none",
+        mode="v3_sim_fx",
+        outputs=res["outputs"],
+        metrics=res["metrics"],
+    )
+
+
 def _main(argv):
+    if any(flag in argv for flag in ("--v3", "--3d", "--sim-fx")):
+        return _main_v3_3d(argv)
     if "--specs" in argv:
         return build_step(argv)
     usage = "lune run kit vfx liquid <key> [--solver flip|pbf] [--scene dam|drop|slosh] [--gravity 4] [--fill 0.4] [--seed 1] [--fps 24] [--grid 8|4] [--cell 128] [--no-foam]"

@@ -1,0 +1,3822 @@
+{
+  "version": 3,
+  "tier": "simple",
+  "mode": "burst",
+  "scale_tier": "large",
+  "art_style": "avant_garde",
+  "gameplay_role": "mobility_dash",
+  "duration": 3.4,
+  "hits": [
+    1.96
+  ],
+  "hitstop": [
+    {
+      "at": 1.96,
+      "hold": 0.06,
+      "span": 0.03
+    }
+  ],
+  "about": "Flag Dimension Fold (Hard-Test Showcase \u2014 Large 3.4s Avant-Garde Mobility Dash): Parallel-dimension cloth-veil hopping across a 16-stud duel corridor combining PBD cloth (`dimension_veil_sweep`), Blender 5.2 Geometry Nodes 5-pane sliding mirror fold (`dimension_slice_fold`), bespoke `dimension_rift_mirror` prism echo panes, real Voronoi `stained_glass_pane` reality shards, 2-frame `invert` reality-compression snap, twin magenta-cerulean `sweep` emergence rings, star-mote swarm, and spatial `sound` cues.",
+  "palette": {
+    "abyss_navy": [
+      10,
+      14,
+      40
+    ],
+    "royal_cobalt": [
+      20,
+      48,
+      140
+    ],
+    "crimson_silk": [
+      184,
+      30,
+      72
+    ],
+    "imperial_pink": [
+      255,
+      84,
+      184
+    ],
+    "cerulean_star": [
+      54,
+      180,
+      255
+    ],
+    "silver_star": [
+      244,
+      250,
+      255
+    ]
+  },
+  "points": {
+    "origin_ground": [
+      0.0,
+      0.08,
+      0.0
+    ],
+    "origin_mid": [
+      0.0,
+      3.6,
+      0.0
+    ],
+    "corridor_mid": [
+      0.0,
+      4.0,
+      -8.0
+    ],
+    "arrival_ground": [
+      0.0,
+      0.08,
+      -16.0
+    ],
+    "arrival_mid": [
+      0.0,
+      4.2,
+      -16.0
+    ]
+  },
+  "beats": {
+    "veil_cloth_descent": 0.36,
+    "dimension_fold_echoes": 1.24,
+    "parallel_mirror_emerge": 1.96,
+    "dimensional_seam_close": 2.94
+  },
+  "booth": {
+    "scene": "bare",
+    "sky": "night",
+    "ground": "Basalt",
+    "stage": "duel",
+    "targetPos": [
+      0.0,
+      0.0,
+      -16.0
+    ],
+    "hideMarkers": true,
+    "views": [
+      "hero",
+      "side",
+      "front",
+      "top"
+    ],
+    "motion": {
+      "actor": false,
+      "weapon": false
+    },
+    "viewDefs": {
+      "hero": {
+        "pos": [
+          24.5,
+          12.5,
+          5.0
+        ],
+        "look": [
+          0.0,
+          4.5,
+          -8.0
+        ],
+        "fov": 54
+      },
+      "side": {
+        "pos": [
+          27.5,
+          9.5,
+          -8.0
+        ],
+        "look": [
+          0.0,
+          4.5,
+          -8.0
+        ],
+        "fov": 54
+      },
+      "front": {
+        "pos": [
+          10.0,
+          9.5,
+          -33.0
+        ],
+        "look": [
+          0.0,
+          4.5,
+          -8.0
+        ],
+        "fov": 54
+      },
+      "top": {
+        "pos": [
+          0.0,
+          38.0,
+          -7.0
+        ],
+        "look": [
+          0.0,
+          3.0,
+          -8.0
+        ],
+        "fov": 54
+      }
+    }
+  },
+  "layers": [
+    {
+      "name": "sfx_veil_dimension_drape",
+      "kind": "sound",
+      "beat": "1",
+      "at": 0.08,
+      "sound": "veil_dimension_drape",
+      "volume": 0.95,
+      "pitch": [
+        0.95,
+        1.05
+      ],
+      "point": "origin_mid"
+    },
+    {
+      "name": "sfx_dimension_fold_snap",
+      "kind": "sound",
+      "beat": "2",
+      "at": 0.98,
+      "sound": "dimension_fold_snap",
+      "volume": 1.15,
+      "pitch": [
+        0.94,
+        1.06
+      ],
+      "point": "corridor_mid"
+    },
+    {
+      "name": "sfx_dimension_emerge_shatter",
+      "kind": "sound",
+      "beat": "3",
+      "at": 1.8,
+      "sound": "dimension_emerge_shatter",
+      "volume": 1.2,
+      "pitch": [
+        0.95,
+        1.05
+      ],
+      "point": "arrival_mid"
+    },
+    {
+      "name": "b1_origin_caster_highlight",
+      "kind": "highlight",
+      "beat": "1",
+      "at": 0.02,
+      "life": 0.98,
+      "target": "@body",
+      "fill": [
+        [
+          0.0,
+          "royal_cobalt"
+        ],
+        [
+          0.55,
+          "imperial_pink"
+        ],
+        [
+          1.0,
+          "cerulean_star"
+        ]
+      ],
+      "outline": [
+        [
+          0.0,
+          "imperial_pink"
+        ],
+        [
+          0.5,
+          "silver_star"
+        ],
+        [
+          1.0,
+          "cerulean_star"
+        ]
+      ],
+      "fillTransparency": [
+        [
+          0.0,
+          0.85
+        ],
+        [
+          0.3,
+          0.44
+        ],
+        [
+          0.85,
+          0.28
+        ],
+        [
+          1.0,
+          1.0
+        ]
+      ],
+      "outlineTransparency": [
+        [
+          0.0,
+          0.6
+        ],
+        [
+          0.2,
+          0.0
+        ],
+        [
+          0.88,
+          0.0
+        ],
+        [
+          1.0,
+          1.0
+        ]
+      ]
+    },
+    {
+      "name": "b1_origin_shadow_decal",
+      "kind": "decal",
+      "beat": "1",
+      "at": 0.0,
+      "life": 1.48,
+      "point": "origin_ground",
+      "texture": "real_scorch_decal",
+      "size": [
+        [
+          0.0,
+          4.0
+        ],
+        [
+          0.2,
+          13.5
+        ],
+        [
+          0.8,
+          14.0
+        ],
+        [
+          1.0,
+          10.0
+        ]
+      ],
+      "color": [
+        [
+          0.0,
+          "abyss_navy"
+        ],
+        [
+          0.5,
+          "royal_cobalt"
+        ],
+        [
+          1.0,
+          "abyss_navy"
+        ]
+      ],
+      "transparency": [
+        [
+          0.0,
+          0.72
+        ],
+        [
+          0.18,
+          0.16
+        ],
+        [
+          0.76,
+          0.24
+        ],
+        [
+          1.0,
+          1.0
+        ]
+      ]
+    },
+    {
+      "name": "b1_origin_prism_floor_seal",
+      "kind": "mesh",
+      "beat": "1",
+      "at": 0.02,
+      "life": 1.38,
+      "point": [
+        0.0,
+        0.16,
+        0.0
+      ],
+      "shell": "ground_crack_disc",
+      "shape": "disc",
+      "material": "Neon",
+      "texture": "dimension_rift_mirror",
+      "surface": 1,
+      "edgeFade": 0.16,
+      "color": [
+        [
+          0.0,
+          "cerulean_star"
+        ],
+        [
+          0.45,
+          "imperial_pink"
+        ],
+        [
+          0.85,
+          "silver_star"
+        ],
+        [
+          1.0,
+          "royal_cobalt"
+        ]
+      ],
+      "spin": [
+        0,
+        36,
+        0
+      ],
+      "scale": [
+        [
+          0.0,
+          [
+            2.0,
+            1.0,
+            2.0
+          ]
+        ],
+        [
+          0.22,
+          [
+            10.8,
+            1.0,
+            10.8
+          ]
+        ],
+        [
+          0.78,
+          [
+            11.2,
+            1.0,
+            11.2
+          ]
+        ],
+        [
+          1.0,
+          [
+            2.4,
+            1.0,
+            2.4
+          ]
+        ]
+      ],
+      "transparency": [
+        [
+          0.0,
+          0.82
+        ],
+        [
+          0.18,
+          0.16
+        ],
+        [
+          0.78,
+          0.22
+        ],
+        [
+          1.0,
+          1.0
+        ]
+      ]
+    },
+    {
+      "name": "b1_origin_cobalt_rim_ring",
+      "kind": "mesh",
+      "beat": "1",
+      "at": 0.04,
+      "life": 1.32,
+      "point": [
+        0.0,
+        0.24,
+        0.0
+      ],
+      "shell": "shockwave_ring",
+      "shape": "ring",
+      "material": "SmoothPlastic",
+      "toon": true,
+      "step": 12,
+      "texture": "dimension_rift_mirror",
+      "surface": 1,
+      "outline": "abyss_navy",
+      "outlineWidth": 0.045,
+      "color": [
+        [
+          0.0,
+          "royal_cobalt"
+        ],
+        [
+          0.5,
+          "crimson_silk"
+        ],
+        [
+          1.0,
+          "abyss_navy"
+        ]
+      ],
+      "spin": [
+        0,
+        -48,
+        0
+      ],
+      "scale": [
+        [
+          0.0,
+          [
+            2.2,
+            1.0,
+            2.2
+          ]
+        ],
+        [
+          0.24,
+          [
+            9.6,
+            1.0,
+            9.6
+          ]
+        ],
+        [
+          0.78,
+          [
+            9.8,
+            1.0,
+            9.8
+          ]
+        ],
+        [
+          1.0,
+          [
+            2.8,
+            1.0,
+            2.8
+          ]
+        ]
+      ],
+      "transparency": [
+        [
+          0.0,
+          0.85
+        ],
+        [
+          0.18,
+          0.22
+        ],
+        [
+          0.78,
+          0.3
+        ],
+        [
+          1.0,
+          1.0
+        ]
+      ]
+    },
+    {
+      "name": "b1_origin_veil_cloth_silk",
+      "kind": "mesh",
+      "beat": "1",
+      "at": 0.04,
+      "life": 1.04,
+      "point": [
+        0.0,
+        7.8,
+        -1.8
+      ],
+      "rotate": [
+        0.0,
+        22.0,
+        0.0
+      ],
+      "move": [
+        [
+          0.0,
+          [
+            0.0,
+            2.4,
+            0.0
+          ]
+        ],
+        [
+          0.26,
+          [
+            0.0,
+            0.0,
+            0.0
+          ]
+        ],
+        [
+          0.78,
+          [
+            0.0,
+            -0.5,
+            0.4
+          ]
+        ],
+        [
+          1.0,
+          [
+            0.0,
+            -2.4,
+            0.9
+          ]
+        ]
+      ],
+      "shape": "seq",
+      "pivot": "origin",
+      "params": {
+        "seq": "dimension_veil_sweep",
+        "fps": 24,
+        "loop": true
+      },
+      "material": "SmoothPlastic",
+      "toon": true,
+      "texture": "woven_silk_drape",
+      "surface": 1,
+      "outline": "abyss_navy",
+      "outlineWidth": 0.045,
+      "color": [
+        [
+          0.0,
+          "crimson_silk"
+        ],
+        [
+          0.45,
+          "imperial_pink"
+        ],
+        [
+          0.8,
+          "royal_cobalt"
+        ],
+        [
+          1.0,
+          "abyss_navy"
+        ]
+      ],
+      "scale": [
+        [
+          0.0,
+          [
+            12.5,
+            12.5,
+            12.5
+          ]
+        ],
+        [
+          0.24,
+          [
+            14.5,
+            14.5,
+            14.5
+          ]
+        ],
+        [
+          0.82,
+          [
+            14.8,
+            14.8,
+            14.8
+          ]
+        ],
+        [
+          1.0,
+          [
+            2.2,
+            13.5,
+            1.5
+          ]
+        ]
+      ],
+      "transparency": [
+        [
+          0.0,
+          0.72
+        ],
+        [
+          0.16,
+          0.04
+        ],
+        [
+          0.82,
+          0.1
+        ],
+        [
+          1.0,
+          1.0
+        ]
+      ]
+    },
+    {
+      "name": "b1_origin_veil_cloth_iridescent",
+      "kind": "mesh",
+      "beat": "1",
+      "at": 0.06,
+      "life": 1.02,
+      "point": [
+        0.0,
+        7.86,
+        -1.68
+      ],
+      "rotate": [
+        0.0,
+        22.0,
+        0.0
+      ],
+      "move": [
+        [
+          0.0,
+          [
+            0.0,
+            2.4,
+            0.0
+          ]
+        ],
+        [
+          0.26,
+          [
+            0.0,
+            0.0,
+            0.0
+          ]
+        ],
+        [
+          0.78,
+          [
+            0.0,
+            -0.5,
+            0.4
+          ]
+        ],
+        [
+          1.0,
+          [
+            0.0,
+            -2.4,
+            0.9
+          ]
+        ]
+      ],
+      "shape": "seq",
+      "pivot": "origin",
+      "params": {
+        "seq": "dimension_veil_sweep",
+        "fps": 24,
+        "loop": true
+      },
+      "material": "ForceField",
+      "texture": "woven_silk_drape",
+      "surface": 1,
+      "color": [
+        [
+          0.0,
+          "cerulean_star"
+        ],
+        [
+          0.5,
+          "imperial_pink"
+        ],
+        [
+          1.0,
+          "silver_star"
+        ]
+      ],
+      "scale": [
+        [
+          0.0,
+          [
+            12.8,
+            12.8,
+            12.8
+          ]
+        ],
+        [
+          0.24,
+          [
+            14.8,
+            14.8,
+            14.8
+          ]
+        ],
+        [
+          0.82,
+          [
+            15.1,
+            15.1,
+            15.1
+          ]
+        ],
+        [
+          1.0,
+          [
+            2.4,
+            13.8,
+            1.6
+          ]
+        ]
+      ],
+      "transparency": [
+        [
+          0.0,
+          0.88
+        ],
+        [
+          0.2,
+          0.46
+        ],
+        [
+          0.82,
+          0.5
+        ],
+        [
+          1.0,
+          1.0
+        ]
+      ]
+    },
+    {
+      "name": "b1_origin_fold_rift_seam",
+      "kind": "mesh",
+      "beat": "1",
+      "at": 0.14,
+      "life": 1.06,
+      "point": "origin_mid",
+      "shell": "portal_rift_tear",
+      "shape": "cards",
+      "material": "Neon",
+      "texture": "dimension_rift_mirror",
+      "surface": 1,
+      "color": [
+        [
+          0.0,
+          "cerulean_star"
+        ],
+        [
+          0.45,
+          "imperial_pink"
+        ],
+        [
+          0.85,
+          "silver_star"
+        ],
+        [
+          1.0,
+          "royal_cobalt"
+        ]
+      ],
+      "scale": [
+        [
+          0.0,
+          [
+            0.4,
+            2.5,
+            0.4
+          ]
+        ],
+        [
+          0.35,
+          [
+            3.6,
+            8.2,
+            3.6
+          ]
+        ],
+        [
+          0.78,
+          [
+            4.2,
+            8.8,
+            4.2
+          ]
+        ],
+        [
+          1.0,
+          [
+            0.25,
+            9.2,
+            0.25
+          ]
+        ]
+      ],
+      "transparency": [
+        [
+          0.0,
+          0.82
+        ],
+        [
+          0.22,
+          0.14
+        ],
+        [
+          0.82,
+          0.1
+        ],
+        [
+          1.0,
+          1.0
+        ]
+      ]
+    },
+    {
+      "name": "b1_origin_sweep_fold_arc",
+      "kind": "mesh",
+      "beat": "1",
+      "at": 0.18,
+      "life": 0.88,
+      "point": [
+        0.0,
+        3.8,
+        0.0
+      ],
+      "rotate": [
+        18.0,
+        0.0,
+        -24.0
+      ],
+      "shape": "arc",
+      "params": {
+        "radius": 6.4,
+        "width": 1.4,
+        "angle": 270,
+        "segs": 26
+      },
+      "material": "Neon",
+      "texture": "blade_slash_streak",
+      "surface": 1,
+      "glow": 0.9,
+      "edgeFade": 0.2,
+      "color": [
+        [
+          0.0,
+          "imperial_pink"
+        ],
+        [
+          0.5,
+          "cerulean_star"
+        ],
+        [
+          1.0,
+          "silver_star"
+        ]
+      ],
+      "uvScroll": [
+        2.4,
+        0.0
+      ],
+      "spin": [
+        0,
+        165,
+        0
+      ],
+      "sweep": {
+        "head": [
+          [
+            0.0,
+            0.06
+          ],
+          [
+            0.42,
+            1.0
+          ],
+          [
+            1.0,
+            1.0
+          ]
+        ],
+        "tail": [
+          [
+            0.0,
+            0.0
+          ],
+          [
+            0.36,
+            0.0
+          ],
+          [
+            1.0,
+            1.0
+          ]
+        ]
+      },
+      "transparency": [
+        [
+          0.0,
+          0.35
+        ],
+        [
+          0.2,
+          0.1
+        ],
+        [
+          0.78,
+          0.22
+        ],
+        [
+          1.0,
+          1.0
+        ]
+      ]
+    },
+    {
+      "name": "b1_origin_veil_mist",
+      "kind": "sprite",
+      "beat": "1",
+      "at": 0.08,
+      "count": 10,
+      "point": "origin_ground",
+      "orientation": "FacingCameraWorldUp",
+      "groundLift": 2.0,
+      "texture": "flow_ink_mist_fb",
+      "flipbook": {
+        "layout": "4x4",
+        "mode": "OneShot",
+        "fps": 15,
+        "startRandom": true
+      },
+      "shape": {
+        "type": "Disc",
+        "size": [
+          10.0,
+          1.0,
+          10.0
+        ],
+        "inOut": "Outward"
+      },
+      "speed": [
+        1.5,
+        4.0
+      ],
+      "spread": 40,
+      "drag": 2.0,
+      "acceleration": [
+        0,
+        2.8,
+        0
+      ],
+      "lifetime": [
+        0.56,
+        0.82
+      ],
+      "size": [
+        [
+          0.0,
+          2.6
+        ],
+        [
+          0.45,
+          5.4
+        ],
+        [
+          1.0,
+          6.8
+        ]
+      ],
+      "rotation": [
+        0,
+        360
+      ],
+      "rotSpeed": [
+        -22,
+        22
+      ],
+      "color": [
+        [
+          0.0,
+          "royal_cobalt"
+        ],
+        [
+          0.45,
+          "crimson_silk"
+        ],
+        [
+          1.0,
+          "abyss_navy"
+        ]
+      ],
+      "transparency": [
+        [
+          0.0,
+          0.65
+        ],
+        [
+          0.22,
+          0.24
+        ],
+        [
+          0.78,
+          0.58
+        ],
+        [
+          1.0,
+          1.0
+        ]
+      ],
+      "lightEmission": 0.24,
+      "brightness": 0.96
+    },
+    {
+      "name": "b1_origin_light",
+      "kind": "light",
+      "beat": "1",
+      "at": 0.04,
+      "life": 1.12,
+      "point": "origin_mid",
+      "color": [
+        [
+          0.0,
+          "royal_cobalt"
+        ],
+        [
+          0.55,
+          "imperial_pink"
+        ],
+        [
+          1.0,
+          "cerulean_star"
+        ]
+      ],
+      "range": [
+        [
+          0.0,
+          16
+        ],
+        [
+          0.6,
+          28
+        ],
+        [
+          1.0,
+          18
+        ]
+      ],
+      "brightness": [
+        [
+          0.0,
+          1.0
+        ],
+        [
+          0.6,
+          3.2
+        ],
+        [
+          1.0,
+          1.6
+        ]
+      ]
+    },
+    {
+      "name": "b23_dimension_void_world",
+      "kind": "world",
+      "beat": "2",
+      "at": 0.88,
+      "life": 1.92,
+      "exposure": [
+        [
+          0.0,
+          0.0
+        ],
+        [
+          0.08,
+          -0.56
+        ],
+        [
+          0.8,
+          -0.48
+        ],
+        [
+          1.0,
+          0.0
+        ]
+      ],
+      "sun": [
+        [
+          0.0,
+          1.0
+        ],
+        [
+          0.08,
+          0.5
+        ],
+        [
+          0.8,
+          0.58
+        ],
+        [
+          1.0,
+          1.0
+        ]
+      ],
+      "fogColor": "abyss_navy",
+      "fogAmount": [
+        [
+          0.0,
+          0.0
+        ],
+        [
+          0.1,
+          0.2
+        ],
+        [
+          0.8,
+          0.14
+        ],
+        [
+          1.0,
+          0.0
+        ]
+      ]
+    },
+    {
+      "name": "b2_invert_reality_snap",
+      "kind": "impact",
+      "beat": "2",
+      "at": 1.02,
+      "life": 0.042,
+      "impactMode": "invert",
+      "mode": "invert",
+      "tint": "cerulean_star"
+    },
+    {
+      "name": "b2_fold_chromatic_lens",
+      "kind": "lens",
+      "beat": "2",
+      "at": 0.98,
+      "life": 0.52,
+      "point": "corridor_mid",
+      "zoom": [
+        [
+          0.0,
+          0.34
+        ],
+        [
+          0.3,
+          0.14
+        ],
+        [
+          0.72,
+          0.0
+        ],
+        [
+          1.0,
+          0.0
+        ]
+      ],
+      "aberration": [
+        [
+          0.0,
+          0.34
+        ],
+        [
+          0.35,
+          0.12
+        ],
+        [
+          1.0,
+          0.0
+        ]
+      ],
+      "streaks": [
+        [
+          0.0,
+          0.32
+        ],
+        [
+          0.35,
+          0.1
+        ],
+        [
+          1.0,
+          0.0
+        ]
+      ],
+      "streakSpeed": 2.6,
+      "zoomColor": "imperial_pink"
+    },
+    {
+      "name": "b2_fold_shake",
+      "kind": "shake",
+      "beat": "2",
+      "at": 1.0,
+      "life": 0.42,
+      "amplitude": [
+        [
+          0.0,
+          0.0
+        ],
+        [
+          0.1,
+          1.2
+        ],
+        [
+          0.5,
+          0.4
+        ],
+        [
+          1.0,
+          0.0
+        ]
+      ],
+      "kick": [
+        0.9,
+        -0.7
+      ]
+    },
+    {
+      "name": "b2_fold_fov",
+      "kind": "fov",
+      "beat": "2",
+      "at": 0.98,
+      "life": 0.48,
+      "delta": [
+        [
+          0.0,
+          0.0
+        ],
+        [
+          0.14,
+          7.5
+        ],
+        [
+          0.5,
+          2.0
+        ],
+        [
+          1.0,
+          0.0
+        ]
+      ]
+    },
+    {
+      "name": "b2_origin_collapse_slit",
+      "kind": "beam",
+      "beat": "2",
+      "at": 0.94,
+      "life": 0.56,
+      "from": [
+        0.0,
+        0.2,
+        0.0
+      ],
+      "to": [
+        0.0,
+        8.8,
+        0.0
+      ],
+      "segments": 8,
+      "texture": "blade_slash_streak",
+      "textureSpeed": -4.0,
+      "textureLength": 6.0,
+      "width": [
+        [
+          0.0,
+          2.4
+        ],
+        [
+          0.22,
+          0.95
+        ],
+        [
+          0.7,
+          0.25
+        ],
+        [
+          1.0,
+          0.02
+        ]
+      ],
+      "color": [
+        [
+          0.0,
+          "silver_star"
+        ],
+        [
+          0.35,
+          "imperial_pink"
+        ],
+        [
+          0.8,
+          "cerulean_star"
+        ],
+        [
+          1.0,
+          "royal_cobalt"
+        ]
+      ],
+      "lightEmission": 0.9,
+      "brightness": [
+        [
+          0.0,
+          1.15
+        ],
+        [
+          0.5,
+          1.05
+        ],
+        [
+          1.0,
+          0.1
+        ]
+      ],
+      "fade": [
+        [
+          0.0,
+          0.0
+        ],
+        [
+          0.78,
+          0.2
+        ],
+        [
+          1.0,
+          1.0
+        ]
+      ],
+      "softEnds": 0.08
+    },
+    {
+      "name": "b2_corridor_fold_seam_beam",
+      "kind": "beam",
+      "beat": "2",
+      "at": 0.96,
+      "life": 1.24,
+      "from": [
+        0.0,
+        3.6,
+        0.0
+      ],
+      "to": [
+        0.0,
+        3.6,
+        -16.0
+      ],
+      "curve": [
+        3.5,
+        3.5
+      ],
+      "curveAxis": [
+        1.0,
+        0.0,
+        0.0
+      ],
+      "segments": 18,
+      "grow": 0.55,
+      "texture": "blade_slash_streak",
+      "textureSpeed": -4.2,
+      "textureLength": 6.5,
+      "width": [
+        [
+          0.0,
+          0.4
+        ],
+        [
+          0.25,
+          1.8
+        ],
+        [
+          0.78,
+          1.2
+        ],
+        [
+          1.0,
+          0.05
+        ]
+      ],
+      "color": [
+        [
+          0.0,
+          "imperial_pink"
+        ],
+        [
+          0.45,
+          "cerulean_star"
+        ],
+        [
+          0.85,
+          "silver_star"
+        ],
+        [
+          1.0,
+          "royal_cobalt"
+        ]
+      ],
+      "lightEmission": 0.82,
+      "brightness": [
+        [
+          0.0,
+          1.08
+        ],
+        [
+          0.5,
+          1.02
+        ],
+        [
+          1.0,
+          0.15
+        ]
+      ],
+      "fade": [
+        [
+          0.0,
+          0.0
+        ],
+        [
+          0.78,
+          0.22
+        ],
+        [
+          1.0,
+          1.0
+        ]
+      ],
+      "softEnds": 0.08
+    },
+    {
+      "name": "b2_echo_mirror_pane_1_glass",
+      "kind": "mesh",
+      "beat": "2",
+      "at": 0.94,
+      "life": 1.26,
+      "point": [
+        1.6,
+        4.1,
+        -4.4
+      ],
+      "rotate": [
+        0.0,
+        16.0,
+        5.0
+      ],
+      "shape": "cards",
+      "params": {
+        "count": 1,
+        "width": 1.0,
+        "height": 1.0
+      },
+      "material": "Glass",
+      "texture": "dimension_rift_mirror",
+      "surface": 1,
+      "reflectance": 0.55,
+      "roughness": 0.14,
+      "color": [
+        [
+          0.0,
+          "imperial_pink"
+        ],
+        [
+          0.5,
+          "cerulean_star"
+        ],
+        [
+          1.0,
+          "royal_cobalt"
+        ]
+      ],
+      "scale": [
+        [
+          0.0,
+          [
+            0.3,
+            7.0,
+            1.0
+          ]
+        ],
+        [
+          0.14,
+          [
+            5.2,
+            7.0,
+            1.0
+          ]
+        ],
+        [
+          0.82,
+          [
+            5.5120000000000005,
+            7.28,
+            1.0
+          ]
+        ],
+        [
+          1.0,
+          [
+            0.2,
+            7.0,
+            1.0
+          ]
+        ]
+      ],
+      "transparency": [
+        [
+          0.0,
+          0.72
+        ],
+        [
+          0.14,
+          0.22
+        ],
+        [
+          0.8,
+          0.34
+        ],
+        [
+          1.0,
+          1.0
+        ]
+      ]
+    },
+    {
+      "name": "b2_echo_mirror_pane_1_frame",
+      "kind": "mesh",
+      "beat": "2",
+      "at": 0.94,
+      "life": 1.26,
+      "point": [
+        1.6,
+        4.1,
+        -4.32
+      ],
+      "rotate": [
+        0.0,
+        16.0,
+        5.0
+      ],
+      "shape": "cards",
+      "params": {
+        "count": 1,
+        "width": 1.0,
+        "height": 1.0
+      },
+      "material": "ForceField",
+      "texture": "dimension_rift_mirror",
+      "surface": 1,
+      "color": [
+        [
+          0.0,
+          "cerulean_star"
+        ],
+        [
+          0.5,
+          "imperial_pink"
+        ],
+        [
+          1.0,
+          "royal_cobalt"
+        ]
+      ],
+      "scale": [
+        [
+          0.0,
+          [
+            0.35,
+            7.140000000000001,
+            1.0
+          ]
+        ],
+        [
+          0.14,
+          [
+            5.356000000000001,
+            7.21,
+            1.0
+          ]
+        ],
+        [
+          0.82,
+          [
+            5.668000000000001,
+            7.42,
+            1.0
+          ]
+        ],
+        [
+          1.0,
+          [
+            0.25,
+            7.140000000000001,
+            1.0
+          ]
+        ]
+      ],
+      "transparency": [
+        [
+          0.0,
+          0.78
+        ],
+        [
+          0.14,
+          0.14
+        ],
+        [
+          0.8,
+          0.28
+        ],
+        [
+          1.0,
+          1.0
+        ]
+      ]
+    },
+    {
+      "name": "b2_echo_mirror_pane_2_glass",
+      "kind": "mesh",
+      "beat": "2",
+      "at": 1.12,
+      "life": 1.22,
+      "point": [
+        -1.8,
+        4.3,
+        -8.8
+      ],
+      "rotate": [
+        0.0,
+        -18.0,
+        -5.0
+      ],
+      "shape": "cards",
+      "params": {
+        "count": 1,
+        "width": 1.0,
+        "height": 1.0
+      },
+      "material": "Glass",
+      "texture": "dimension_rift_mirror",
+      "surface": 1,
+      "reflectance": 0.55,
+      "roughness": 0.14,
+      "color": [
+        [
+          0.0,
+          "cerulean_star"
+        ],
+        [
+          0.5,
+          "imperial_pink"
+        ],
+        [
+          1.0,
+          "royal_cobalt"
+        ]
+      ],
+      "scale": [
+        [
+          0.0,
+          [
+            0.3,
+            7.6,
+            1.0
+          ]
+        ],
+        [
+          0.14,
+          [
+            5.8,
+            7.6,
+            1.0
+          ]
+        ],
+        [
+          0.82,
+          [
+            6.148,
+            7.904,
+            1.0
+          ]
+        ],
+        [
+          1.0,
+          [
+            0.2,
+            7.6,
+            1.0
+          ]
+        ]
+      ],
+      "transparency": [
+        [
+          0.0,
+          0.72
+        ],
+        [
+          0.14,
+          0.22
+        ],
+        [
+          0.8,
+          0.34
+        ],
+        [
+          1.0,
+          1.0
+        ]
+      ]
+    },
+    {
+      "name": "b2_echo_mirror_pane_2_frame",
+      "kind": "mesh",
+      "beat": "2",
+      "at": 1.12,
+      "life": 1.22,
+      "point": [
+        -1.8,
+        4.3,
+        -8.72
+      ],
+      "rotate": [
+        0.0,
+        -18.0,
+        -5.0
+      ],
+      "shape": "cards",
+      "params": {
+        "count": 1,
+        "width": 1.0,
+        "height": 1.0
+      },
+      "material": "ForceField",
+      "texture": "dimension_rift_mirror",
+      "surface": 1,
+      "color": [
+        [
+          0.0,
+          "imperial_pink"
+        ],
+        [
+          0.5,
+          "cerulean_star"
+        ],
+        [
+          1.0,
+          "royal_cobalt"
+        ]
+      ],
+      "scale": [
+        [
+          0.0,
+          [
+            0.35,
+            7.752,
+            1.0
+          ]
+        ],
+        [
+          0.14,
+          [
+            5.974,
+            7.827999999999999,
+            1.0
+          ]
+        ],
+        [
+          0.82,
+          [
+            6.322,
+            8.056,
+            1.0
+          ]
+        ],
+        [
+          1.0,
+          [
+            0.25,
+            7.752,
+            1.0
+          ]
+        ]
+      ],
+      "transparency": [
+        [
+          0.0,
+          0.78
+        ],
+        [
+          0.14,
+          0.14
+        ],
+        [
+          0.8,
+          0.28
+        ],
+        [
+          1.0,
+          1.0
+        ]
+      ]
+    },
+    {
+      "name": "b2_echo_mirror_pane_3_glass",
+      "kind": "mesh",
+      "beat": "2",
+      "at": 1.3,
+      "life": 1.18,
+      "point": [
+        1.4,
+        4.5,
+        -12.8
+      ],
+      "rotate": [
+        0.0,
+        14.0,
+        4.0
+      ],
+      "shape": "cards",
+      "params": {
+        "count": 1,
+        "width": 1.0,
+        "height": 1.0
+      },
+      "material": "Glass",
+      "texture": "dimension_rift_mirror",
+      "surface": 1,
+      "reflectance": 0.55,
+      "roughness": 0.14,
+      "color": [
+        [
+          0.0,
+          "imperial_pink"
+        ],
+        [
+          0.5,
+          "silver_star"
+        ],
+        [
+          1.0,
+          "royal_cobalt"
+        ]
+      ],
+      "scale": [
+        [
+          0.0,
+          [
+            0.3,
+            8.2,
+            1.0
+          ]
+        ],
+        [
+          0.14,
+          [
+            6.2,
+            8.2,
+            1.0
+          ]
+        ],
+        [
+          0.82,
+          [
+            6.572000000000001,
+            8.527999999999999,
+            1.0
+          ]
+        ],
+        [
+          1.0,
+          [
+            0.2,
+            8.2,
+            1.0
+          ]
+        ]
+      ],
+      "transparency": [
+        [
+          0.0,
+          0.72
+        ],
+        [
+          0.14,
+          0.22
+        ],
+        [
+          0.8,
+          0.34
+        ],
+        [
+          1.0,
+          1.0
+        ]
+      ]
+    },
+    {
+      "name": "b2_echo_mirror_pane_3_frame",
+      "kind": "mesh",
+      "beat": "2",
+      "at": 1.3,
+      "life": 1.18,
+      "point": [
+        1.4,
+        4.5,
+        -12.72
+      ],
+      "rotate": [
+        0.0,
+        14.0,
+        4.0
+      ],
+      "shape": "cards",
+      "params": {
+        "count": 1,
+        "width": 1.0,
+        "height": 1.0
+      },
+      "material": "ForceField",
+      "texture": "dimension_rift_mirror",
+      "surface": 1,
+      "color": [
+        [
+          0.0,
+          "silver_star"
+        ],
+        [
+          0.5,
+          "imperial_pink"
+        ],
+        [
+          1.0,
+          "royal_cobalt"
+        ]
+      ],
+      "scale": [
+        [
+          0.0,
+          [
+            0.35,
+            8.363999999999999,
+            1.0
+          ]
+        ],
+        [
+          0.14,
+          [
+            6.386,
+            8.446,
+            1.0
+          ]
+        ],
+        [
+          0.82,
+          [
+            6.758000000000001,
+            8.692,
+            1.0
+          ]
+        ],
+        [
+          1.0,
+          [
+            0.25,
+            8.363999999999999,
+            1.0
+          ]
+        ]
+      ],
+      "transparency": [
+        [
+          0.0,
+          0.78
+        ],
+        [
+          0.14,
+          0.14
+        ],
+        [
+          0.8,
+          0.28
+        ],
+        [
+          1.0,
+          1.0
+        ]
+      ]
+    },
+    {
+      "name": "b2_corridor_star_sparks",
+      "kind": "sprite",
+      "beat": "2",
+      "at": 0.96,
+      "for": 0.65,
+      "rate": 68,
+      "point": "corridor_mid",
+      "texture": "star",
+      "shape": {
+        "type": "Box",
+        "size": [
+          6.5,
+          6.0,
+          14.0
+        ]
+      },
+      "speed": [
+        4,
+        12
+      ],
+      "spread": 30,
+      "drag": 1.2,
+      "acceleration": [
+        0,
+        1.5,
+        -14.0
+      ],
+      "lifetime": [
+        0.36,
+        0.62
+      ],
+      "size": [
+        [
+          0.0,
+          0.35
+        ],
+        [
+          0.4,
+          0.95
+        ],
+        [
+          1.0,
+          0.14
+        ]
+      ],
+      "rotation": [
+        0,
+        360
+      ],
+      "rotSpeed": [
+        -95,
+        95
+      ],
+      "color": [
+        [
+          0.0,
+          "silver_star"
+        ],
+        [
+          0.35,
+          "imperial_pink"
+        ],
+        [
+          0.75,
+          "cerulean_star"
+        ],
+        [
+          1.0,
+          "royal_cobalt"
+        ]
+      ],
+      "transparency": [
+        [
+          0.0,
+          0.65
+        ],
+        [
+          0.18,
+          0.08
+        ],
+        [
+          0.82,
+          0.28
+        ],
+        [
+          1.0,
+          1.0
+        ]
+      ],
+      "lightEmission": 0.86,
+      "brightness": 1.06
+    },
+    {
+      "name": "b3_arrival_target_highlight",
+      "kind": "highlight",
+      "beat": "3",
+      "at": 1.72,
+      "life": 0.96,
+      "target": "@victim",
+      "fill": [
+        [
+          0.0,
+          "imperial_pink"
+        ],
+        [
+          0.45,
+          "cerulean_star"
+        ],
+        [
+          1.0,
+          "royal_cobalt"
+        ]
+      ],
+      "outline": [
+        [
+          0.0,
+          "silver_star"
+        ],
+        [
+          0.5,
+          "imperial_pink"
+        ],
+        [
+          1.0,
+          "cerulean_star"
+        ]
+      ],
+      "fillTransparency": [
+        [
+          0.0,
+          0.28
+        ],
+        [
+          0.55,
+          0.46
+        ],
+        [
+          1.0,
+          1.0
+        ]
+      ],
+      "outlineTransparency": [
+        [
+          0.0,
+          0.0
+        ],
+        [
+          0.78,
+          0.0
+        ],
+        [
+          1.0,
+          1.0
+        ]
+      ]
+    },
+    {
+      "name": "b3_arrival_shadow_decal",
+      "kind": "decal",
+      "beat": "3",
+      "at": 1.56,
+      "life": 1.78,
+      "point": "arrival_ground",
+      "texture": "real_scorch_decal",
+      "size": [
+        [
+          0.0,
+          4.0
+        ],
+        [
+          0.16,
+          16.5
+        ],
+        [
+          0.8,
+          17.2
+        ],
+        [
+          1.0,
+          14.0
+        ]
+      ],
+      "color": [
+        [
+          0.0,
+          "abyss_navy"
+        ],
+        [
+          0.5,
+          "royal_cobalt"
+        ],
+        [
+          1.0,
+          "abyss_navy"
+        ]
+      ],
+      "transparency": [
+        [
+          0.0,
+          0.68
+        ],
+        [
+          0.14,
+          0.1
+        ],
+        [
+          0.76,
+          0.2
+        ],
+        [
+          1.0,
+          1.0
+        ]
+      ]
+    },
+    {
+      "name": "b3_mirror_slice_fold_glass",
+      "kind": "mesh",
+      "beat": "3",
+      "at": 1.48,
+      "life": 1.84,
+      "point": "arrival_ground",
+      "rotate": [
+        0.0,
+        42.0,
+        0.0
+      ],
+      "shape": "seq",
+      "pivot": "origin",
+      "params": {
+        "seq": "dimension_slice_fold",
+        "fps": 24,
+        "loop": false
+      },
+      "material": "Glass",
+      "texture": "dimension_rift_mirror",
+      "surface": 1,
+      "reflectance": 0.58,
+      "roughness": 0.14,
+      "color": [
+        [
+          0.0,
+          "cerulean_star"
+        ],
+        [
+          0.35,
+          "imperial_pink"
+        ],
+        [
+          0.72,
+          "royal_cobalt"
+        ],
+        [
+          1.0,
+          "cerulean_star"
+        ]
+      ],
+      "scale": 13.5,
+      "transparency": [
+        [
+          0.0,
+          0.45
+        ],
+        [
+          0.1,
+          0.12
+        ],
+        [
+          0.82,
+          0.16
+        ],
+        [
+          0.95,
+          0.42
+        ],
+        [
+          1.0,
+          1.0
+        ]
+      ]
+    },
+    {
+      "name": "b3_mirror_slice_fold_edges",
+      "kind": "mesh",
+      "beat": "3",
+      "at": 1.48,
+      "life": 1.84,
+      "point": [
+        0.0,
+        0.04,
+        -16.0
+      ],
+      "rotate": [
+        0.0,
+        42.0,
+        0.0
+      ],
+      "shape": "seq",
+      "pivot": "origin",
+      "params": {
+        "seq": "dimension_slice_fold",
+        "fps": 24,
+        "loop": false
+      },
+      "material": "ForceField",
+      "texture": "dimension_rift_mirror",
+      "surface": 1,
+      "color": [
+        [
+          0.0,
+          "imperial_pink"
+        ],
+        [
+          0.38,
+          "cerulean_star"
+        ],
+        [
+          0.7,
+          "imperial_pink"
+        ],
+        [
+          1.0,
+          "cerulean_star"
+        ]
+      ],
+      "scale": 13.72,
+      "transparency": [
+        [
+          0.0,
+          0.55
+        ],
+        [
+          0.12,
+          0.12
+        ],
+        [
+          0.82,
+          0.18
+        ],
+        [
+          0.95,
+          0.48
+        ],
+        [
+          1.0,
+          1.0
+        ]
+      ]
+    },
+    {
+      "name": "b3_arrival_veil_cloth_whip",
+      "kind": "mesh",
+      "beat": "3",
+      "at": 1.66,
+      "life": 1.08,
+      "point": [
+        0.0,
+        8.2,
+        -17.8
+      ],
+      "rotate": [
+        0.0,
+        26.0,
+        0.0
+      ],
+      "move": [
+        [
+          0.0,
+          [
+            0.0,
+            -2.0,
+            0.0
+          ]
+        ],
+        [
+          0.32,
+          [
+            0.0,
+            0.8,
+            0.2
+          ]
+        ],
+        [
+          0.75,
+          [
+            0.0,
+            2.4,
+            0.6
+          ]
+        ],
+        [
+          1.0,
+          [
+            0.0,
+            4.8,
+            1.0
+          ]
+        ]
+      ],
+      "shape": "seq",
+      "pivot": "origin",
+      "params": {
+        "seq": "dimension_veil_sweep",
+        "fps": 24,
+        "loop": true
+      },
+      "material": "SmoothPlastic",
+      "toon": true,
+      "texture": "woven_silk_drape",
+      "surface": 1,
+      "outline": "abyss_navy",
+      "outlineWidth": 0.045,
+      "color": [
+        [
+          0.0,
+          "crimson_silk"
+        ],
+        [
+          0.45,
+          "royal_cobalt"
+        ],
+        [
+          0.85,
+          "crimson_silk"
+        ],
+        [
+          1.0,
+          "abyss_navy"
+        ]
+      ],
+      "scale": [
+        [
+          0.0,
+          [
+            3.0,
+            11.5,
+            3.0
+          ]
+        ],
+        [
+          0.18,
+          [
+            14.4,
+            14.4,
+            14.4
+          ]
+        ],
+        [
+          0.78,
+          [
+            14.8,
+            14.6,
+            14.8
+          ]
+        ],
+        [
+          1.0,
+          [
+            11.5,
+            10.0,
+            11.5
+          ]
+        ]
+      ],
+      "transparency": [
+        [
+          0.0,
+          0.65
+        ],
+        [
+          0.16,
+          0.05
+        ],
+        [
+          0.78,
+          0.18
+        ],
+        [
+          1.0,
+          1.0
+        ]
+      ]
+    },
+    {
+      "name": "b3_voronoi_reality_shards",
+      "kind": "debris",
+      "beat": "3",
+      "at": 1.8,
+      "life": 1.44,
+      "point": "arrival_mid",
+      "rotate": [
+        -90.0,
+        0.0,
+        0.0
+      ],
+      "pieces": "stained_glass_pane",
+      "style": "shard",
+      "material": "Glass",
+      "speed": 14.5,
+      "gravity": 24.0,
+      "floor": "hit",
+      "color": [
+        [
+          0.0,
+          "imperial_pink"
+        ],
+        [
+          0.34,
+          "cerulean_star"
+        ],
+        [
+          0.68,
+          "crimson_silk"
+        ],
+        [
+          1.0,
+          "royal_cobalt"
+        ]
+      ]
+    },
+    {
+      "name": "b3_sweep_emerge_arc_magenta",
+      "kind": "mesh",
+      "beat": "3",
+      "at": 1.78,
+      "life": 0.96,
+      "point": "arrival_mid",
+      "rotate": [
+        16.0,
+        0.0,
+        -20.0
+      ],
+      "shape": "arc",
+      "params": {
+        "radius": 8.6,
+        "width": 1.65,
+        "angle": 300,
+        "segs": 28
+      },
+      "material": "Neon",
+      "texture": "sakuga_slash_arc_fb",
+      "surface": 1,
+      "flipbook": {
+        "layout": "4x4",
+        "mode": "OneShot",
+        "fps": 18
+      },
+      "glow": 0.9,
+      "edgeFade": 0.2,
+      "color": [
+        [
+          0.0,
+          "silver_star"
+        ],
+        [
+          0.3,
+          "imperial_pink"
+        ],
+        [
+          0.78,
+          "crimson_silk"
+        ],
+        [
+          1.0,
+          "royal_cobalt"
+        ]
+      ],
+      "spin": [
+        0,
+        185,
+        0
+      ],
+      "sweep": {
+        "head": [
+          [
+            0.0,
+            0.08
+          ],
+          [
+            0.36,
+            1.0
+          ],
+          [
+            1.0,
+            1.0
+          ]
+        ],
+        "tail": [
+          [
+            0.0,
+            0.0
+          ],
+          [
+            0.4,
+            0.0
+          ],
+          [
+            1.0,
+            1.0
+          ]
+        ]
+      },
+      "transparency": [
+        [
+          0.0,
+          0.28
+        ],
+        [
+          0.16,
+          0.08
+        ],
+        [
+          0.76,
+          0.24
+        ],
+        [
+          1.0,
+          1.0
+        ]
+      ]
+    },
+    {
+      "name": "b3_sweep_emerge_arc_cerulean",
+      "kind": "mesh",
+      "beat": "3",
+      "at": 1.82,
+      "life": 0.94,
+      "point": [
+        0.0,
+        4.8,
+        -16.0
+      ],
+      "rotate": [
+        -18.0,
+        180.0,
+        22.0
+      ],
+      "shape": "arc",
+      "params": {
+        "radius": 7.8,
+        "width": 1.45,
+        "angle": 290,
+        "segs": 28
+      },
+      "material": "Neon",
+      "texture": "blade_slash_streak",
+      "surface": 1,
+      "glow": 0.9,
+      "edgeFade": 0.2,
+      "color": [
+        [
+          0.0,
+          "cerulean_star"
+        ],
+        [
+          0.45,
+          "silver_star"
+        ],
+        [
+          0.85,
+          "royal_cobalt"
+        ],
+        [
+          1.0,
+          "abyss_navy"
+        ]
+      ],
+      "uvScroll": [
+        -2.8,
+        0.0
+      ],
+      "spin": [
+        0,
+        -195,
+        0
+      ],
+      "sweep": {
+        "head": [
+          [
+            0.0,
+            0.08
+          ],
+          [
+            0.38,
+            1.0
+          ],
+          [
+            1.0,
+            1.0
+          ]
+        ],
+        "tail": [
+          [
+            0.0,
+            0.0
+          ],
+          [
+            0.42,
+            0.0
+          ],
+          [
+            1.0,
+            1.0
+          ]
+        ]
+      },
+      "transparency": [
+        [
+          0.0,
+          0.3
+        ],
+        [
+          0.16,
+          0.1
+        ],
+        [
+          0.76,
+          0.26
+        ],
+        [
+          1.0,
+          1.0
+        ]
+      ]
+    },
+    {
+      "name": "b3_arrival_glass_dome",
+      "kind": "mesh",
+      "beat": "3",
+      "at": 1.8,
+      "life": 0.82,
+      "point": "arrival_ground",
+      "shell": "shockwave_dome",
+      "shape": "dome",
+      "material": "Glass",
+      "color": [
+        [
+          0.0,
+          "imperial_pink"
+        ],
+        [
+          0.42,
+          "cerulean_star"
+        ],
+        [
+          1.0,
+          "royal_cobalt"
+        ]
+      ],
+      "smooth": true,
+      "reflectance": 0.5,
+      "roughness": 0.14,
+      "scale": [
+        [
+          0.0,
+          [
+            2.6,
+            2.2,
+            2.6
+          ]
+        ],
+        [
+          0.22,
+          [
+            12.4,
+            9.6,
+            12.4
+          ]
+        ],
+        [
+          0.76,
+          [
+            15.4,
+            11.4,
+            15.4
+          ]
+        ],
+        [
+          1.0,
+          [
+            16.8,
+            12.0,
+            16.8
+          ]
+        ]
+      ],
+      "transparency": [
+        [
+          0.0,
+          0.56
+        ],
+        [
+          0.24,
+          0.72
+        ],
+        [
+          0.76,
+          0.88
+        ],
+        [
+          1.0,
+          1.0
+        ]
+      ]
+    },
+    {
+      "name": "b3_arrival_prism_floor_seal",
+      "kind": "mesh",
+      "beat": "3",
+      "at": 1.54,
+      "life": 1.76,
+      "point": [
+        0.0,
+        0.16,
+        -16.0
+      ],
+      "shell": "ground_crack_disc",
+      "shape": "disc",
+      "material": "Neon",
+      "texture": "dimension_rift_mirror",
+      "surface": 1,
+      "edgeFade": 0.16,
+      "color": [
+        [
+          0.0,
+          "imperial_pink"
+        ],
+        [
+          0.4,
+          "cerulean_star"
+        ],
+        [
+          0.8,
+          "royal_cobalt"
+        ],
+        [
+          1.0,
+          "abyss_navy"
+        ]
+      ],
+      "spin": [
+        0,
+        -42,
+        0
+      ],
+      "scale": [
+        [
+          0.0,
+          [
+            2.0,
+            1.0,
+            2.0
+          ]
+        ],
+        [
+          0.16,
+          [
+            13.2,
+            1.0,
+            13.2
+          ]
+        ],
+        [
+          0.78,
+          [
+            14.0,
+            1.0,
+            14.0
+          ]
+        ],
+        [
+          1.0,
+          [
+            1.8,
+            1.0,
+            1.8
+          ]
+        ]
+      ],
+      "transparency": [
+        [
+          0.0,
+          0.65
+        ],
+        [
+          0.14,
+          0.14
+        ],
+        [
+          0.76,
+          0.24
+        ],
+        [
+          1.0,
+          1.0
+        ]
+      ]
+    },
+    {
+      "name": "b3_arrival_cobalt_shock_torus",
+      "kind": "mesh",
+      "beat": "3",
+      "at": 1.78,
+      "life": 0.84,
+      "point": [
+        0.0,
+        0.28,
+        -16.0
+      ],
+      "shell": "shockwave_ring",
+      "shape": "ring",
+      "material": "SmoothPlastic",
+      "toon": true,
+      "step": 12,
+      "texture": "dimension_rift_mirror",
+      "surface": 1,
+      "outline": "abyss_navy",
+      "outlineWidth": 0.05,
+      "color": [
+        [
+          0.0,
+          "royal_cobalt"
+        ],
+        [
+          0.38,
+          "crimson_silk"
+        ],
+        [
+          0.76,
+          "royal_cobalt"
+        ],
+        [
+          1.0,
+          "abyss_navy"
+        ]
+      ],
+      "uvScroll": [
+        1.8,
+        0.0
+      ],
+      "spin": [
+        0,
+        155,
+        0
+      ],
+      "scale": [
+        [
+          0.0,
+          [
+            2.8,
+            1.0,
+            2.8
+          ]
+        ],
+        [
+          0.22,
+          [
+            11.8,
+            1.0,
+            11.8
+          ]
+        ],
+        [
+          1.0,
+          [
+            14.2,
+            1.0,
+            14.2
+          ]
+        ]
+      ],
+      "transparency": [
+        [
+          0.0,
+          0.28
+        ],
+        [
+          0.16,
+          0.18
+        ],
+        [
+          0.75,
+          0.44
+        ],
+        [
+          1.0,
+          1.0
+        ]
+      ]
+    },
+    {
+      "name": "b3_arrival_shatter_cards",
+      "kind": "mesh",
+      "beat": "3",
+      "at": 1.8,
+      "life": 0.72,
+      "point": "arrival_mid",
+      "shape": "cards",
+      "params": {
+        "count": 3,
+        "width": 1.0,
+        "height": 1.0
+      },
+      "material": "Neon",
+      "texture": "dissolve_ice_shatter_fb",
+      "surface": 1,
+      "flipbook": {
+        "layout": "4x4",
+        "mode": "OneShot",
+        "fps": 22
+      },
+      "step": 12,
+      "color": [
+        [
+          0.0,
+          "silver_star"
+        ],
+        [
+          0.3,
+          "imperial_pink"
+        ],
+        [
+          0.7,
+          "cerulean_star"
+        ],
+        [
+          1.0,
+          "royal_cobalt"
+        ]
+      ],
+      "spin": [
+        14,
+        130,
+        -12
+      ],
+      "scale": [
+        [
+          0.0,
+          [
+            4.6,
+            4.6,
+            4.6
+          ]
+        ],
+        [
+          0.22,
+          [
+            13.8,
+            13.0,
+            13.8
+          ]
+        ],
+        [
+          1.0,
+          [
+            16.2,
+            14.5,
+            16.2
+          ]
+        ]
+      ],
+      "transparency": [
+        [
+          0.0,
+          0.2
+        ],
+        [
+          0.16,
+          0.1
+        ],
+        [
+          0.74,
+          0.42
+        ],
+        [
+          1.0,
+          1.0
+        ]
+      ]
+    },
+    {
+      "name": "b3_arrival_star_mote_swarm",
+      "kind": "swarm",
+      "beat": "3",
+      "at": 1.76,
+      "life": 1.48,
+      "spawn": 0.42,
+      "count": 72,
+      "shape": "Ball",
+      "material": "Neon",
+      "point": [
+        0.0,
+        4.6,
+        -16.0
+      ],
+      "radius": 2.4,
+      "speed": [
+        6.0,
+        15.0
+      ],
+      "lifetime": [
+        0.72,
+        1.02
+      ],
+      "drag": 1.15,
+      "gravity": 0.0,
+      "attract": {
+        "point": [
+          0.0,
+          6.4,
+          -16.0
+        ],
+        "strength": [
+          [
+            0.0,
+            4.0
+          ],
+          [
+            0.5,
+            14.0
+          ],
+          [
+            1.0,
+            6.0
+          ]
+        ],
+        "swirl": [
+          [
+            0.0,
+            18.0
+          ],
+          [
+            1.0,
+            10.0
+          ]
+        ]
+      },
+      "size": [
+        [
+          0.0,
+          0.22
+        ],
+        [
+          0.35,
+          0.44
+        ],
+        [
+          0.8,
+          0.34
+        ],
+        [
+          1.0,
+          0.08
+        ]
+      ],
+      "color": [
+        [
+          0.0,
+          "silver_star"
+        ],
+        [
+          0.32,
+          "imperial_pink"
+        ],
+        [
+          0.72,
+          "cerulean_star"
+        ],
+        [
+          1.0,
+          "royal_cobalt"
+        ]
+      ],
+      "transparency": [
+        [
+          0.0,
+          0.55
+        ],
+        [
+          0.16,
+          0.04
+        ],
+        [
+          0.8,
+          0.24
+        ],
+        [
+          1.0,
+          1.0
+        ]
+      ]
+    },
+    {
+      "name": "b3_arrival_prism_sparks",
+      "kind": "sprite",
+      "beat": "3",
+      "at": 1.8,
+      "count": 85,
+      "point": "arrival_mid",
+      "texture": "real_spark_streak",
+      "shape": {
+        "type": "Sphere",
+        "size": [
+          4.8,
+          5.2,
+          4.8
+        ],
+        "inOut": "Outward"
+      },
+      "speed": [
+        15,
+        34
+      ],
+      "drag": 2.2,
+      "acceleration": [
+        0,
+        -8,
+        0
+      ],
+      "lifetime": [
+        0.42,
+        0.82
+      ],
+      "orientation": "VelocityParallel",
+      "squash": [
+        [
+          0.0,
+          1.8
+        ],
+        [
+          0.5,
+          1.0
+        ],
+        [
+          1.0,
+          0.25
+        ]
+      ],
+      "size": [
+        [
+          0.0,
+          0.88
+        ],
+        [
+          0.4,
+          0.56
+        ],
+        [
+          1.0,
+          0.12
+        ]
+      ],
+      "color": [
+        [
+          0.0,
+          "silver_star"
+        ],
+        [
+          0.3,
+          "imperial_pink"
+        ],
+        [
+          0.72,
+          "cerulean_star"
+        ],
+        [
+          1.0,
+          "royal_cobalt"
+        ]
+      ],
+      "transparency": [
+        [
+          0.0,
+          0.0
+        ],
+        [
+          0.68,
+          0.16
+        ],
+        [
+          1.0,
+          1.0
+        ]
+      ],
+      "lightEmission": 0.88,
+      "brightness": 1.08
+    },
+    {
+      "name": "b3_arrival_lens",
+      "kind": "lens",
+      "beat": "3",
+      "at": 1.82,
+      "life": 0.46,
+      "point": "arrival_mid",
+      "zoom": [
+        [
+          0.0,
+          0.3
+        ],
+        [
+          0.32,
+          0.12
+        ],
+        [
+          0.72,
+          0.0
+        ],
+        [
+          1.0,
+          0.0
+        ]
+      ],
+      "aberration": [
+        [
+          0.0,
+          0.26
+        ],
+        [
+          0.38,
+          0.08
+        ],
+        [
+          1.0,
+          0.0
+        ]
+      ],
+      "streaks": [
+        [
+          0.0,
+          0.3
+        ],
+        [
+          0.36,
+          0.08
+        ],
+        [
+          1.0,
+          0.0
+        ]
+      ],
+      "streakSpeed": 2.4,
+      "zoomColor": "cerulean_star"
+    },
+    {
+      "name": "b3_arrival_shake",
+      "kind": "shake",
+      "beat": "3",
+      "at": 1.8,
+      "life": 0.56,
+      "amplitude": [
+        [
+          0.0,
+          0.0
+        ],
+        [
+          0.08,
+          1.3
+        ],
+        [
+          0.42,
+          0.45
+        ],
+        [
+          1.0,
+          0.0
+        ]
+      ],
+      "kick": [
+        -1.0,
+        0.8
+      ]
+    },
+    {
+      "name": "b3_arrival_fov",
+      "kind": "fov",
+      "beat": "3",
+      "at": 1.8,
+      "life": 0.52,
+      "delta": [
+        [
+          0.0,
+          0.0
+        ],
+        [
+          0.1,
+          7.8
+        ],
+        [
+          0.46,
+          2.0
+        ],
+        [
+          1.0,
+          0.0
+        ]
+      ]
+    },
+    {
+      "name": "b3_arrival_light",
+      "kind": "light",
+      "beat": "3",
+      "at": 1.72,
+      "life": 1.12,
+      "point": "arrival_mid",
+      "color": [
+        [
+          0.0,
+          "imperial_pink"
+        ],
+        [
+          0.4,
+          "cerulean_star"
+        ],
+        [
+          0.8,
+          "royal_cobalt"
+        ],
+        [
+          1.0,
+          "abyss_navy"
+        ]
+      ],
+      "range": [
+        [
+          0.0,
+          38
+        ],
+        [
+          0.5,
+          30
+        ],
+        [
+          1.0,
+          12
+        ]
+      ],
+      "brightness": [
+        [
+          0.0,
+          4.4
+        ],
+        [
+          0.3,
+          3.2
+        ],
+        [
+          0.75,
+          1.4
+        ],
+        [
+          1.0,
+          0.0
+        ]
+      ]
+    },
+    {
+      "name": "b4_closing_hairline_seam",
+      "kind": "mesh",
+      "beat": "4",
+      "at": 2.66,
+      "life": 0.7,
+      "point": [
+        0.0,
+        5.2,
+        -16.0
+      ],
+      "shell": "portal_rift_tear",
+      "shape": "cards",
+      "material": "Neon",
+      "texture": "dimension_rift_mirror",
+      "surface": 1,
+      "color": [
+        [
+          0.0,
+          "imperial_pink"
+        ],
+        [
+          0.45,
+          "cerulean_star"
+        ],
+        [
+          0.85,
+          "silver_star"
+        ],
+        [
+          1.0,
+          "royal_cobalt"
+        ]
+      ],
+      "scale": [
+        [
+          0.0,
+          [
+            3.2,
+            10.6,
+            3.2
+          ]
+        ],
+        [
+          0.45,
+          [
+            1.4,
+            11.2,
+            1.4
+          ]
+        ],
+        [
+          0.82,
+          [
+            0.35,
+            11.4,
+            0.35
+          ]
+        ],
+        [
+          1.0,
+          [
+            0.05,
+            8.0,
+            0.05
+          ]
+        ]
+      ],
+      "transparency": [
+        [
+          0.0,
+          0.55
+        ],
+        [
+          0.22,
+          0.1
+        ],
+        [
+          0.78,
+          0.22
+        ],
+        [
+          1.0,
+          1.0
+        ]
+      ]
+    },
+    {
+      "name": "b4_closing_prism_mist",
+      "kind": "sprite",
+      "beat": "4",
+      "at": 2.68,
+      "count": 10,
+      "point": "arrival_ground",
+      "orientation": "FacingCameraWorldUp",
+      "groundLift": 2.8,
+      "texture": "dissolve_smoke_curl_fb",
+      "flipbook": {
+        "layout": "4x4",
+        "mode": "OneShot",
+        "fps": 18,
+        "startRandom": true
+      },
+      "shape": {
+        "type": "Cylinder",
+        "size": [
+          10.0,
+          7.0,
+          10.0
+        ],
+        "inOut": "Outward"
+      },
+      "speed": [
+        1.5,
+        4.0
+      ],
+      "spread": 44,
+      "drag": 2.0,
+      "acceleration": [
+        0,
+        3.0,
+        0
+      ],
+      "lifetime": [
+        0.42,
+        0.66
+      ],
+      "size": [
+        [
+          0.0,
+          3.2
+        ],
+        [
+          0.45,
+          6.4
+        ],
+        [
+          1.0,
+          7.8
+        ]
+      ],
+      "rotation": [
+        0,
+        360
+      ],
+      "rotSpeed": [
+        -18,
+        18
+      ],
+      "color": [
+        [
+          0.0,
+          "imperial_pink"
+        ],
+        [
+          0.38,
+          "cerulean_star"
+        ],
+        [
+          0.76,
+          "royal_cobalt"
+        ],
+        [
+          1.0,
+          "abyss_navy"
+        ]
+      ],
+      "transparency": [
+        [
+          0.0,
+          0.62
+        ],
+        [
+          0.22,
+          0.28
+        ],
+        [
+          0.76,
+          0.66
+        ],
+        [
+          1.0,
+          1.0
+        ]
+      ],
+      "lightEmission": 0.36,
+      "brightness": 1.0
+    },
+    {
+      "name": "b4_closing_star_motes",
+      "kind": "sprite",
+      "beat": "4",
+      "at": 2.68,
+      "for": 0.24,
+      "rate": 58,
+      "point": "arrival_ground",
+      "groundLift": 1.2,
+      "texture": "star",
+      "direction": "Top",
+      "shape": {
+        "type": "Disc",
+        "size": [
+          12.0,
+          1.0,
+          12.0
+        ]
+      },
+      "speed": [
+        3.5,
+        9.5
+      ],
+      "spread": 32,
+      "drag": 1.4,
+      "acceleration": [
+        0,
+        3.4,
+        0
+      ],
+      "lifetime": [
+        0.26,
+        0.42
+      ],
+      "size": [
+        [
+          0.0,
+          0.32
+        ],
+        [
+          0.38,
+          0.8
+        ],
+        [
+          1.0,
+          0.12
+        ]
+      ],
+      "rotation": [
+        0,
+        360
+      ],
+      "rotSpeed": [
+        -80,
+        80
+      ],
+      "color": [
+        [
+          0.0,
+          "silver_star"
+        ],
+        [
+          0.35,
+          "imperial_pink"
+        ],
+        [
+          0.75,
+          "cerulean_star"
+        ],
+        [
+          1.0,
+          "royal_cobalt"
+        ]
+      ],
+      "transparency": [
+        [
+          0.0,
+          0.55
+        ],
+        [
+          0.2,
+          0.12
+        ],
+        [
+          0.78,
+          0.54
+        ],
+        [
+          1.0,
+          1.0
+        ]
+      ],
+      "lightEmission": 0.86,
+      "brightness": 1.06
+    },
+    {
+      "name": "b4_afterglow_light",
+      "kind": "light",
+      "beat": "4",
+      "at": 2.74,
+      "life": 0.62,
+      "point": "arrival_mid",
+      "color": [
+        [
+          0.0,
+          "cerulean_star"
+        ],
+        [
+          0.55,
+          "royal_cobalt"
+        ],
+        [
+          1.0,
+          "abyss_navy"
+        ]
+      ],
+      "range": [
+        [
+          0.0,
+          20
+        ],
+        [
+          0.55,
+          10
+        ],
+        [
+          1.0,
+          4
+        ]
+      ],
+      "brightness": [
+        [
+          0.0,
+          1.5
+        ],
+        [
+          0.5,
+          0.6
+        ],
+        [
+          1.0,
+          0.0
+        ]
+      ]
+    }
+  ]
+}

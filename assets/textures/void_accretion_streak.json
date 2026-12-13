@@ -1,0 +1,17 @@
+{
+  "engine": "procedural",
+  "recipe": "original_bakers",
+  "concept": "void",
+  "generator": "kit/vfx/original_bakers.py",
+  "frames": 1,
+  "grid": 1,
+  "cell": 1024,
+  "size": [
+    1024,
+    1024
+  ],
+  "mode": "Static",
+  "tiling": true,
+  "tiling_axes": "xy",
+  "about": "H+V seamless stark pure-white and deep-ultraviolet warped accretion light streaks across pitch-black negative space"
+}

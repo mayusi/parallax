@@ -1,0 +1,17 @@
+{
+  "engine": "procedural",
+  "recipe": "original_bakers",
+  "concept": "time",
+  "generator": "kit/vfx/original_bakers.py",
+  "frames": 1,
+  "grid": 1,
+  "cell": 1024,
+  "size": [
+    1024,
+    1024
+  ],
+  "mode": "Static",
+  "tiling": false,
+  "tiling_axes": "none",
+  "about": "Fractured antique ivory-gold Roman clockwork chapter ring, frozen bent hands, and razor hairline glass spiderweb cracks"
+}

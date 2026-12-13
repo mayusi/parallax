@@ -1,0 +1,17 @@
+{
+  "schema": 1,
+  "engine": "procedural",
+  "name": "kintsugi_crack_glow_fb",
+  "concept": "kintsugi",
+  "about": "4x4 OneShot animated molten 24k gold lacquer racing and glowing along organic ceramic fracture seams",
+  "size": [
+    1024,
+    1024
+  ],
+  "grid": 4,
+  "frames": 16,
+  "tiling": false,
+  "tiling_axes": "none",
+  "mode": "OneShot",
+  "baker": "kit/vfx/masterpiece_bakers.py"
+}

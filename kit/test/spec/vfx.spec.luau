@@ -542,7 +542,7 @@ return function()
 		test.case("a well-formed v3 preset passes", function()
 			check.equal(describe(VfxValidate.errors(VfxValidate.preset("good", good, textures, meshes))), "")
 		end)
-		test.case("a sheet that breaks up on a mesh: its window, its mode, its surface; erode is warned", function()
+		test.case("a sheet that breaks up on a mesh: its window, its mode, its surface; erode is errored", function()
 			-- (2026-11-13, the VFX methods audit: a mesh's erode shows in the player only, a baked dissolve sheet -
 			-- kit vfx dissolve - played through a surface inside "over" is what the game shows)
 			local function shell(extra: { [string]: any }): any
@@ -572,11 +572,11 @@ return function()
 			check.is_true(string.find(bare, 'needs "surface": 1 on its mesh', 1, true) ~= nil)
 			local back = said(shell({ surface = 1, flipbook = sheet("OneShot", { 0.9, 0.2 }) }), "error")
 			check.is_true(string.find(back, "0 <= start < end <= 1", 1, true) ~= nil)
-			-- erode is still a preset the player takes (no error) and now says where it does NOT show
-			check.equal(said(shell({ erode = { 0.6, 1 } }), "error"), "")
-			local warned = said(shell({ erode = { 0.6, 1 } }), "warn")
-			check.is_true(string.find(warned, "erode shows in the browser player only", 1, true) ~= nil)
-			check.is_true(string.find(warned, "kit vfx dissolve", 1, true) ~= nil)
+			-- erode is hard-banned under the Browser-to-Roblox parity contract (it pops off in Roblox)
+			local errored = said(shell({ erode = { 0.6, 1 } }), "error")
+			check.is_true(string.find(errored, "erode shows in the browser player only", 1, true) ~= nil)
+			check.is_true(string.find(errored, "kit vfx dissolve", 1, true) ~= nil)
+			check.equal(said(shell({ erode = { 0.6, 1 } }), "warn"), "")
 			check.equal(said(shell({}), "warn"), "")
 		end)
 		test.case("a debris layer that flies a fracture plan's pieces", function()
@@ -1011,6 +1011,156 @@ return function()
 			)
 			check.is_true(string.find(msgs, "particles alive at the peak", 1, true) ~= nil)
 		end)
+		test.case(
+			"v3.2 keys (raycast, onHit, alignNormal, groundConform, speedLines, distortion) validate and mesh fadeIn/fadeOut/fadeSides warn",
+			function()
+				local valid = {
+					version = 3,
+					duration = 2,
+					layers = {
+						{
+							name = "ray_beam",
+							kind = "beam",
+							from = { 0, 2, 0 },
+							to = { 0, 2, -20 },
+							life = 0.5,
+							raycast = true,
+							onHit = { count = 12, texture = "glow", size = 0.8 },
+						},
+						{
+							name = "wall_mark",
+							kind = "decal",
+							texture = "glow",
+							life = 0.6,
+							alignNormal = true,
+						},
+						{
+							name = "slope_crater",
+							kind = "crater",
+							life = 0.8,
+							radius = 4,
+							alignNormal = true,
+						},
+						{
+							name = "ground_wave",
+							kind = "mesh",
+							shape = "ring",
+							life = 0.5,
+							groundConform = true,
+							distortion = { shape = "shockwave_ring", transparency = 0.94, scaleStart = 1, scaleEnd = 6 },
+						},
+						{
+							name = "ground_trail",
+							kind = "trail",
+							from = { 0, 1, 0 },
+							to = { 0, 1, -8 },
+							life = 0.5,
+							groundConform = true,
+						},
+						{
+							name = "hit_frame",
+							kind = "impact",
+							life = 0.08,
+							mode = "invert",
+							speedLines = { rayCount = 24, innerRadius = 0.1, outerStretch = 0.9, holdFrames = 2 },
+							distortion = true,
+						},
+					},
+				}
+				check.equal(describe(VfxValidate.errors(VfxValidate.preset("v32ok", valid, textures, meshes))), "")
+
+				local bad = {
+					version = 3,
+					duration = 2,
+					layers = {
+						{
+							name = "b",
+							kind = "beam",
+							from = { 0, 0, 0 },
+							to = { 0, 1, 0 },
+							life = 0.5,
+							raycast = "yes",
+							onHit = 42,
+						},
+						{ name = "d", kind = "decal", texture = "glow", life = 0.5, alignNormal = "up" },
+						{ name = "m", kind = "mesh", shape = "ring", life = 0.5, groundConform = 1, distortion = 123 },
+						{ name = "i", kind = "impact", life = 0.08, speedLines = { rayCount = 2 } },
+					},
+				}
+				local badMsgs = describe(VfxValidate.errors(VfxValidate.preset("v32bad", bad, textures, meshes)))
+				for _, needle in
+					{ ".raycast", ".onHit", ".alignNormal", ".groundConform", ".distortion", ".speedLines.rayCount" }
+				do
+					check.is_true(string.find(badMsgs, needle, 1, true) ~= nil)
+				end
+
+				local faded = {
+					version = 3,
+					duration = 1,
+					layers = {
+						{
+							name = "faded_arc",
+							kind = "mesh",
+							shape = "arc",
+							life = 0.4,
+							params = { fadeIn = 0.2, fadeOut = 0.3, fadeSides = 0.1 },
+						},
+					},
+				}
+				local fadeIssues = VfxValidate.preset("faded", faded, textures, meshes)
+				check.equal(#VfxValidate.errors(fadeIssues), 0)
+				local warns = {}
+				for _, iss in fadeIssues do
+					if iss.severity == "warn" then
+						table.insert(warns, iss.path .. ":" .. iss.message)
+					end
+				end
+				local warnText = table.concat(warns, " | ")
+				for _, fk in { "fadeIn", "fadeOut", "fadeSides" } do
+					check.is_true(string.find(warnText, fk, 1, true) ~= nil)
+				end
+			end
+		)
+		test.case("POV keys (edgeFade, povTilt on mesh; groundLift on sprite) validate cleanly", function()
+			local okPreset = {
+				version = 3,
+				duration = 2,
+				layers = {
+					{
+						name = "ring_pov",
+						kind = "mesh",
+						shape = "ring",
+						life = 0.6,
+						edgeFade = 0.25,
+						povTilt = 0.35,
+					},
+					{
+						name = "ground_puff",
+						kind = "sprite",
+						texture = "glow",
+						count = 8,
+						lifetime = 0.5,
+						orientation = "FacingCameraWorldUp",
+						groundLift = 1.5,
+					},
+				},
+			}
+			check.equal(describe(VfxValidate.errors(VfxValidate.preset("pov_ok", okPreset, textures, meshes))), "")
+
+			local badPreset = {
+				version = 3,
+				duration = 2,
+				layers = {
+					{ name = "m1", kind = "mesh", shape = "ring", life = 0.5, edgeFade = 1.5, povTilt = -0.1 },
+					{ name = "s1", kind = "sprite", texture = "glow", count = 4, lifetime = 0.5, groundLift = 100 },
+					{ name = "s2", kind = "sprite", texture = "glow", count = 4, lifetime = 0.5, groundLift = -1 },
+				},
+			}
+			local badMsgs = describe(VfxValidate.errors(VfxValidate.preset("pov_bad", badPreset, textures, meshes)))
+			for _, needle in { ".edgeFade", ".povTilt", "layers[2](s1).groundLift", "layers[3](s2).groundLift" } do
+				check.is_true(string.find(badMsgs, needle, 1, true) ~= nil)
+			end
+		end)
 	end)
 
 	-- VfxImpact (bullet hits by surface, Sample Game R25): every material -> one of 14 kinds, never an EditableMesh
@@ -1068,6 +1218,58 @@ return function()
 			check.equal(errs("world"), "")
 			check.equal(errs("hit"), "")
 			check.is_true(string.find(errs("ground"), "floor", 1, true) ~= nil)
+		end)
+		test.case("debris style: rock | yutapon | shard and outline validation", function()
+			local function errs(extra: { [string]: any }): string
+				local layer: { [string]: any } = { name = "blocks", kind = "debris", life = 0.8 }
+				for k, v in extra do
+					layer[k] = v
+				end
+				return describe(VfxValidate.errors(VfxValidate.preset("yutapon", {
+					version = 3,
+					duration = 1,
+					palette = { ink = { 10, 8, 16 } },
+					layers = { layer },
+				}, {}, {})))
+			end
+			check.equal(errs({ style = "yutapon", outline = "ink" }), "")
+			check.equal(errs({ style = "rock" }), "")
+			check.equal(errs({ style = "shard", outline = { 12, 12, 16 } }), "")
+			check.is_true(string.find(errs({ style = "foam" }), "style", 1, true) ~= nil)
+		end)
+		test.case("top-level Creative Director metadata (scale_tier, art_style, gameplay_role, booth.stage)", function()
+			local function errs(extra: { [string]: any }): string
+				local preset: { [string]: any } = {
+					version = 3,
+					duration = 1,
+					layers = { { name = "hit", kind = "debris", life = 0.5 } },
+				}
+				for k, v in extra do
+					preset[k] = v
+				end
+				return describe(VfxValidate.errors(VfxValidate.preset("meta", preset, {}, {})))
+			end
+			for _, tier in { "micro", "small", "medium", "large", "colossal" } do
+				check.equal(errs({ scale_tier = tier }), "")
+			end
+			for _, style in { "realistic_pbr", "anime_sakuga", "sumi_ink", "scifi_holo", "avant_garde" } do
+				check.equal(errs({ art_style = style }), "")
+			end
+			for _, stage in { "clean", "combat", "duel", "colossal_scale" } do
+				check.equal(
+					errs({
+						gameplay_role = "parry",
+						booth = { stage = stage, targetPos = { 0, 0, -14 }, hideMarkers = true },
+					}),
+					""
+				)
+			end
+			check.is_true(string.find(errs({ scale_tier = "gigantic" }), "scale_tier", 1, true) ~= nil)
+			check.is_true(string.find(errs({ art_style = "pixel_art" }), "art_style", 1, true) ~= nil)
+			check.is_true(string.find(errs({ gameplay_role = "" }), "gameplay_role", 1, true) ~= nil)
+			check.is_true(string.find(errs({ booth = { stage = "arena" } }), "booth.stage", 1, true) ~= nil)
+			check.is_true(string.find(errs({ booth = { targetPos = { 0, 1 } } }), "booth.targetPos", 1, true) ~= nil)
+			check.is_true(string.find(errs({ booth = { hideMarkers = "yes" } }), "booth.hideMarkers", 1, true) ~= nil)
 		end)
 	end)
 end

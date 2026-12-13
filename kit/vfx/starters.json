@@ -24,7 +24,9 @@
    "cda0aa708d3bc5c360960d6ec9016d1483f86bb2328a65ab38d343fba5aaea89"
   ],
   "effect/nuke_v4": [
-   "4c4a8a3f5d0c0da193adf5f29a0ea48b5163b4811787e643ca46fe17bae9291a"
+   "4a8318a3a641defb2ebb43ec925207974bf35151c671685fe3dcfc712d3f2fe7",
+   "4c4a8a3f5d0c0da193adf5f29a0ea48b5163b4811787e643ca46fe17bae9291a",
+   "d6aad03c1d0247eff91f4ae5714ba001a85aeb5facb0fe0f6a73890abfa96f62"
   ],
   "effect/orbital_strike": [
    "ddeb03d5489c1d9f6bbd4d4e7755e122b762c93fa00780e53bff9aab2696a47a"
@@ -33,7 +35,8 @@
    "26fa2db00eb1d72bdf849137aa6f8e74d50d59daad108ef9616762c8aba020e7"
   ],
   "effect/techniques": [
-   "c9a3149de7835bf4b822e9da5696c2b1249c4840d4cbdb4349acf7f53ca4d4be"
+   "c9a3149de7835bf4b822e9da5696c2b1249c4840d4cbdb4349acf7f53ca4d4be",
+   "ce78a6c28b2c4fa6edaac5251d6cc3e1f355aad2b2ee4340fba763f774b9b98f"
   ],
   "effect/time_surge": [
    "1d09de9e802679bb7c954af570592d01c1648b182711eb95604f4e4d36933c17"

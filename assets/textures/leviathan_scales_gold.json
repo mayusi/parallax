@@ -1,0 +1,17 @@
+{
+  "schema": 1,
+  "engine": "procedural",
+  "name": "leviathan_scales_gold",
+  "concept": "leviathan",
+  "about": "H+V seamless overlapping obsidian-indigo celestial dragon scales trimmed in hammered 24k gold",
+  "size": [
+    1024,
+    1024
+  ],
+  "grid": 1,
+  "frames": 1,
+  "tiling": true,
+  "tiling_axes": "xy",
+  "mode": "Static",
+  "baker": "kit/vfx/v4_bakers.py"
+}

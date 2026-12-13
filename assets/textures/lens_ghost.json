@@ -1,0 +1,16 @@
+{
+ "engine": "fx",
+ "recipe": "import",
+ "about": "a faint disc with a brighter rim: a lens flare's ghost (the lens layer's `flare`) (kit/vfx/lens.py)",
+ "pack": "kit generated (lens)",
+ "source": "_downloads/kit_generated/textures/lens_ghost.png",
+ "frames": 1,
+ "grid": 1,
+ "cell": 0,
+ "premultiply": false,
+ "post": {
+  "alpha": "coverage",
+  "tonemap": false,
+  "border": 0
+ }
+}

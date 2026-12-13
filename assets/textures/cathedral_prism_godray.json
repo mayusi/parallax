@@ -1,0 +1,17 @@
+{
+  "schema": 1,
+  "engine": "procedural",
+  "name": "cathedral_prism_godray",
+  "concept": "cathedral",
+  "about": "Soft chromatic volumetric cathedral light-shaft beam with prismatic dispersion fading top-to-bottom",
+  "size": [
+    1024,
+    1024
+  ],
+  "grid": 1,
+  "frames": 1,
+  "tiling": false,
+  "tiling_axes": "none",
+  "mode": "Static",
+  "baker": "kit/vfx/frontier_bakers.py"
+}

@@ -1,0 +1,17 @@
+{
+  "schema": 1,
+  "engine": "procedural",
+  "name": "butterfly_filigree_opal",
+  "concept": "butterfly",
+  "about": "Symmetrical ornate swallowtail wing art with antique bronze filigree lacework and iridescent morpho-cyan opal panes aligned 1:1 with clockwork_butterfly_wing",
+  "size": [
+    1024,
+    1024
+  ],
+  "grid": 1,
+  "frames": 1,
+  "tiling": false,
+  "tiling_axes": "none",
+  "mode": "Static",
+  "baker": "kit/vfx/masterpiece_bakers.py"
+}

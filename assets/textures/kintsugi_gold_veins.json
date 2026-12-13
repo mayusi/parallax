@@ -1,0 +1,17 @@
+{
+  "schema": 1,
+  "engine": "procedural",
+  "name": "kintsugi_gold_veins",
+  "concept": "kintsugi",
+  "about": "H+V seamless glazed celadon-ivory Song porcelain with gleaming 24k molten gold lacquer kintsugi fault seams",
+  "size": [
+    1024,
+    1024
+  ],
+  "grid": 1,
+  "frames": 1,
+  "tiling": true,
+  "tiling_axes": "xy",
+  "mode": "Static",
+  "baker": "kit/vfx/masterpiece_bakers.py"
+}

@@ -1,0 +1,17 @@
+{
+  "schema": 1,
+  "engine": "procedural",
+  "name": "ink_whisker_ribbon",
+  "concept": "leviathan",
+  "about": "Feathered sumi-ink calligraphy brushstroke and luminous liquid-gold whisker streamer",
+  "size": [
+    1024,
+    1024
+  ],
+  "grid": 1,
+  "frames": 1,
+  "tiling": false,
+  "tiling_axes": "none",
+  "mode": "Static",
+  "baker": "kit/vfx/v4_bakers.py"
+}

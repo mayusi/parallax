@@ -1,0 +1,1652 @@
+{
+  "version": 3,
+  "tier": "simple",
+  "mode": "burst",
+  "name": "ocean_wave_sweep",
+  "about": "Clean Family 2 standalone Water & Liquid VFX showcase (`liquid_water`, 0% Neon, 19 focused layers): fighter thrusts forward (`cast_thrust`) out of a sculpted `water_splash_crown`, unleashing layered forward-rushing `water_crescent_wave` ocean barrels scrolling `water_caustic_flow` & crisp lip-hugging `water_crest_foam_streak` over a glistening `water_wet_trail_decal`, shattering into bold `water_splash_arc_fb` horn & apex water sheets and delicate lacy `water_foam_wisp` sea spray across Night & Daylight.",
+  "meta": {
+    "visual_read": "Fighter thrusts forward, unleashing a sweeping translucent turquoise ocean crescent wave with a frothy white foam crest, crashing water-sheet splashes, and a shimmering wet caustic trail."
+  },
+  "vfx_category": "liquid_water",
+  "scale_tier": "medium",
+  "art_style": "realistic_pbr",
+  "gameplay_role": "line_advance",
+  "duration": 2.4,
+  "beats": {
+    "gather_surge": 0.14,
+    "crescent_sweep": 0.72,
+    "crest_break": 1.14,
+    "foam_recede": 1.92
+  },
+  "booth": {
+    "scene": "bare",
+    "stage": "combat",
+    "sky": "night",
+    "ground": "Basalt",
+    "actorAnim": "cast_thrust",
+    "animTimes": [
+      0.2,
+      0.55,
+      1.45,
+      2.05
+    ],
+    "hideMarkers": true,
+    "motion": {
+      "actor": false,
+      "weapon": false
+    },
+    "views": [
+      "hero",
+      "side",
+      "front",
+      "top"
+    ],
+    "viewDefs": {
+      "hero": {
+        "pos": [
+          15.5,
+          6.4,
+          -18.5
+        ],
+        "look": [
+          0,
+          2.0,
+          -7.8
+        ],
+        "fov": 50
+      },
+      "side": {
+        "pos": [
+          20.5,
+          4.6,
+          -7.5
+        ],
+        "look": [
+          0,
+          2.2,
+          -7.5
+        ],
+        "fov": 50
+      },
+      "front": {
+        "pos": [
+          0,
+          6.2,
+          -27.5
+        ],
+        "look": [
+          0,
+          2.2,
+          -7.5
+        ],
+        "fov": 50
+      },
+      "top": {
+        "pos": [
+          0,
+          25.0,
+          -4.5
+        ],
+        "look": [
+          0,
+          0.5,
+          -7.5
+        ],
+        "fov": 52
+      }
+    }
+  },
+  "palette": {
+    "abyss_teal": [
+      4,
+      34,
+      54
+    ],
+    "ocean_deep": [
+      8,
+      84,
+      122
+    ],
+    "marine_mid": [
+      18,
+      152,
+      194
+    ],
+    "aqua_crest": [
+      42,
+      208,
+      232
+    ],
+    "seafoam": [
+      168,
+      236,
+      246
+    ],
+    "mist_cool": [
+      144,
+      212,
+      230
+    ]
+  },
+  "layers": [
+    {
+      "name": "sfx_wave_gather_surge",
+      "kind": "sound",
+      "at": 0.04,
+      "sound": "ocean_rain_ripples_swell",
+      "volume": 0.88,
+      "pitch": [
+        0.96,
+        1.06
+      ],
+      "point": [
+        0,
+        1.2,
+        -2.0
+      ],
+      "beat": "gather_surge"
+    },
+    {
+      "name": "gather_splash_crown_body",
+      "kind": "mesh",
+      "shell": "water_splash_crown",
+      "material": "SmoothPlastic",
+      "smooth": true,
+      "glow": 0.0,
+      "reflectance": 0.28,
+      "roughness": 0.14,
+      "texture": "water_caustic_flow",
+      "surface": 1,
+      "uvScroll": [
+        0.0,
+        -0.75
+      ],
+      "rootFade": 0.24,
+      "tipFade": 0.22,
+      "fresnelFade": 0.32,
+      "point": [
+        0,
+        0.04,
+        -2.1
+      ],
+      "spin": [
+        0,
+        26,
+        0
+      ],
+      "at": 0.02,
+      "life": 0.66,
+      "scale": [
+        [
+          0.0,
+          [
+            0.85,
+            0.32,
+            0.85
+          ]
+        ],
+        [
+          0.36,
+          [
+            1.85,
+            1.75,
+            1.85
+          ]
+        ],
+        [
+          0.72,
+          [
+            2.2,
+            1.95,
+            2.2
+          ]
+        ],
+        [
+          1.0,
+          [
+            2.45,
+            0.75,
+            2.45
+          ]
+        ]
+      ],
+      "color": [
+        [
+          0.0,
+          "ocean_deep"
+        ],
+        [
+          0.5,
+          "marine_mid"
+        ],
+        [
+          1.0,
+          "aqua_crest"
+        ]
+      ],
+      "transparency": [
+        [
+          0.0,
+          1.0
+        ],
+        [
+          0.18,
+          0.1
+        ],
+        [
+          0.74,
+          0.24
+        ],
+        [
+          1.0,
+          1.0
+        ]
+      ],
+      "beat": "gather_surge"
+    },
+    {
+      "name": "gather_splash_crown_glass",
+      "kind": "mesh",
+      "shell": "water_splash_crown",
+      "material": "Glass",
+      "smooth": true,
+      "texture": "water_caustic_flow",
+      "surface": 1,
+      "uvScroll": [
+        0.18,
+        -0.95
+      ],
+      "rootFade": 0.22,
+      "tipFade": 0.18,
+      "fresnelFade": 0.28,
+      "point": [
+        0,
+        0.07,
+        -2.1
+      ],
+      "spin": [
+        0,
+        26,
+        0
+      ],
+      "at": 0.02,
+      "life": 0.66,
+      "scale": [
+        [
+          0.0,
+          [
+            0.88,
+            0.35,
+            0.88
+          ]
+        ],
+        [
+          0.36,
+          [
+            1.9,
+            1.82,
+            1.9
+          ]
+        ],
+        [
+          0.72,
+          [
+            2.26,
+            2.02,
+            2.26
+          ]
+        ],
+        [
+          1.0,
+          [
+            2.52,
+            0.8,
+            2.52
+          ]
+        ]
+      ],
+      "color": [
+        [
+          0.0,
+          "marine_mid"
+        ],
+        [
+          0.5,
+          "aqua_crest"
+        ],
+        [
+          1.0,
+          "seafoam"
+        ]
+      ],
+      "transparency": [
+        [
+          0.0,
+          1.0
+        ],
+        [
+          0.18,
+          0.2
+        ],
+        [
+          0.74,
+          0.36
+        ],
+        [
+          1.0,
+          1.0
+        ]
+      ],
+      "beat": "gather_surge"
+    },
+    {
+      "name": "caster_sea_rim_light",
+      "kind": "light",
+      "point": [
+        2.2,
+        4.4,
+        -1.8
+      ],
+      "at": 0.02,
+      "life": 0.9,
+      "color": [
+        [
+          0.0,
+          "marine_mid"
+        ],
+        [
+          0.5,
+          "aqua_crest"
+        ],
+        [
+          1.0,
+          "ocean_deep"
+        ]
+      ],
+      "brightness": [
+        [
+          0.0,
+          0.0
+        ],
+        [
+          0.3,
+          1.9
+        ],
+        [
+          0.68,
+          1.6
+        ],
+        [
+          1.0,
+          0.0
+        ]
+      ],
+      "range": 26,
+      "beat": "gather_surge"
+    },
+    {
+      "name": "caster_water_sheen_highlight",
+      "kind": "highlight",
+      "target": "@body",
+      "fill": [
+        [
+          0.0,
+          "ocean_deep"
+        ],
+        [
+          0.55,
+          "marine_mid"
+        ],
+        [
+          1.0,
+          "ocean_deep"
+        ]
+      ],
+      "outline": [
+        [
+          0.0,
+          "aqua_crest"
+        ],
+        [
+          0.55,
+          "seafoam"
+        ],
+        [
+          1.0,
+          "aqua_crest"
+        ]
+      ],
+      "fillTransparency": [
+        [
+          0.0,
+          1.0
+        ],
+        [
+          0.16,
+          0.76
+        ],
+        [
+          0.8,
+          0.8
+        ],
+        [
+          1.0,
+          1.0
+        ]
+      ],
+      "outlineTransparency": [
+        [
+          0.0,
+          1.0
+        ],
+        [
+          0.16,
+          0.3
+        ],
+        [
+          0.8,
+          0.42
+        ],
+        [
+          1.0,
+          1.0
+        ]
+      ],
+      "depthMode": "Occluded",
+      "at": 0.08,
+      "life": 1.6,
+      "beat": "gather_surge"
+    },
+    {
+      "name": "sfx_ocean_crescent_roar",
+      "kind": "sound",
+      "at": 0.46,
+      "sound": "ocean_tidal_bore_surge",
+      "volume": 1.18,
+      "pitch": [
+        0.94,
+        1.04
+      ],
+      "point": [
+        0,
+        2.0,
+        -5.5
+      ],
+      "beat": "crescent_sweep"
+    },
+    {
+      "name": "crescent_wave_deep_barrel",
+      "kind": "mesh",
+      "shell": "water_crescent_wave",
+      "material": "SmoothPlastic",
+      "smooth": true,
+      "glow": 0.0,
+      "reflectance": 0.3,
+      "roughness": 0.14,
+      "texture": "water_caustic_flow",
+      "surface": 1,
+      "uvScroll": [
+        0.0,
+        -0.95
+      ],
+      "rootFade": 0.2,
+      "tipFade": 0.1,
+      "fresnelFade": 0.26,
+      "point": [
+        0,
+        0.04,
+        -1.5
+      ],
+      "move": {
+        "from": [
+          0,
+          0,
+          0
+        ],
+        "to": [
+          0,
+          0,
+          -11.0
+        ],
+        "ease": "cubicOut"
+      },
+      "at": 0.42,
+      "life": 1.56,
+      "scale": [
+        [
+          0.0,
+          [
+            2.0,
+            1.2,
+            2.0
+          ]
+        ],
+        [
+          0.16,
+          [
+            4.2,
+            3.7,
+            4.0
+          ]
+        ],
+        [
+          0.58,
+          [
+            5.3,
+            4.5,
+            4.9
+          ]
+        ],
+        [
+          0.82,
+          [
+            5.6,
+            2.7,
+            5.0
+          ]
+        ],
+        [
+          1.0,
+          [
+            5.4,
+            0.6,
+            4.6
+          ]
+        ]
+      ],
+      "color": [
+        [
+          0.0,
+          "ocean_deep"
+        ],
+        [
+          0.32,
+          "marine_mid"
+        ],
+        [
+          0.72,
+          "aqua_crest"
+        ],
+        [
+          1.0,
+          "ocean_deep"
+        ]
+      ],
+      "transparency": [
+        [
+          0.0,
+          1.0
+        ],
+        [
+          0.1,
+          0.08
+        ],
+        [
+          0.74,
+          0.2
+        ],
+        [
+          1.0,
+          1.0
+        ]
+      ],
+      "beat": "crescent_sweep"
+    },
+    {
+      "name": "crescent_wave_glass_barrel",
+      "kind": "mesh",
+      "shell": "water_crescent_wave",
+      "material": "Glass",
+      "smooth": true,
+      "texture": "water_caustic_flow",
+      "surface": 1,
+      "uvScroll": [
+        0.16,
+        -1.15
+      ],
+      "rootFade": 0.18,
+      "tipFade": 0.08,
+      "fresnelFade": 0.22,
+      "point": [
+        0,
+        0.08,
+        -1.56
+      ],
+      "move": {
+        "from": [
+          0,
+          0,
+          0
+        ],
+        "to": [
+          0,
+          0,
+          -11.0
+        ],
+        "ease": "cubicOut"
+      },
+      "at": 0.42,
+      "life": 1.56,
+      "scale": [
+        [
+          0.0,
+          [
+            2.04,
+            1.24,
+            2.04
+          ]
+        ],
+        [
+          0.16,
+          [
+            4.28,
+            3.8,
+            4.08
+          ]
+        ],
+        [
+          0.58,
+          [
+            5.4,
+            4.62,
+            5.0
+          ]
+        ],
+        [
+          0.82,
+          [
+            5.7,
+            2.8,
+            5.1
+          ]
+        ],
+        [
+          1.0,
+          [
+            5.48,
+            0.65,
+            4.68
+          ]
+        ]
+      ],
+      "color": [
+        [
+          0.0,
+          "marine_mid"
+        ],
+        [
+          0.42,
+          "aqua_crest"
+        ],
+        [
+          0.76,
+          "seafoam"
+        ],
+        [
+          1.0,
+          "marine_mid"
+        ]
+      ],
+      "transparency": [
+        [
+          0.0,
+          1.0
+        ],
+        [
+          0.1,
+          0.18
+        ],
+        [
+          0.74,
+          0.3
+        ],
+        [
+          1.0,
+          1.0
+        ]
+      ],
+      "beat": "crescent_sweep"
+    },
+    {
+      "name": "crescent_wave_foam_crest",
+      "kind": "mesh",
+      "shell": "water_crescent_wave",
+      "material": "ForceField",
+      "smooth": true,
+      "texture": "water_crest_foam_streak",
+      "surface": 1,
+      "uvScroll": [
+        0.52,
+        0.0
+      ],
+      "rootFade": 0.7,
+      "tipFade": 0.06,
+      "fresnelFade": 0.22,
+      "point": [
+        0,
+        0.14,
+        -1.64
+      ],
+      "move": {
+        "from": [
+          0,
+          0,
+          0
+        ],
+        "to": [
+          0,
+          0,
+          -11.0
+        ],
+        "ease": "cubicOut"
+      },
+      "at": 0.46,
+      "life": 1.48,
+      "scale": [
+        [
+          0.0,
+          [
+            2.1,
+            1.28,
+            2.1
+          ]
+        ],
+        [
+          0.16,
+          [
+            4.38,
+            3.9,
+            4.18
+          ]
+        ],
+        [
+          0.58,
+          [
+            5.52,
+            4.74,
+            5.1
+          ]
+        ],
+        [
+          0.82,
+          [
+            5.8,
+            2.88,
+            5.18
+          ]
+        ],
+        [
+          1.0,
+          [
+            5.56,
+            0.7,
+            4.74
+          ]
+        ]
+      ],
+      "color": [
+        [
+          0.0,
+          "aqua_crest"
+        ],
+        [
+          0.45,
+          "seafoam"
+        ],
+        [
+          0.8,
+          "aqua_crest"
+        ],
+        [
+          1.0,
+          "marine_mid"
+        ]
+      ],
+      "transparency": [
+        [
+          0.0,
+          1.0
+        ],
+        [
+          0.14,
+          0.5
+        ],
+        [
+          0.76,
+          0.64
+        ],
+        [
+          1.0,
+          1.0
+        ]
+      ],
+      "beat": "crescent_sweep"
+    },
+    {
+      "name": "wet_caustic_trail_decal",
+      "kind": "decal",
+      "texture": "water_wet_trail_decal",
+      "point": [
+        0,
+        0.05,
+        -7.8
+      ],
+      "at": 0.46,
+      "life": 1.88,
+      "size": [
+        [
+          0.0,
+          [
+            5.6,
+            0.2,
+            4.0
+          ]
+        ],
+        [
+          0.22,
+          [
+            9.8,
+            0.2,
+            11.5
+          ]
+        ],
+        [
+          0.56,
+          [
+            12.4,
+            0.2,
+            18.2
+          ]
+        ],
+        [
+          0.86,
+          [
+            12.8,
+            0.2,
+            18.8
+          ]
+        ],
+        [
+          1.0,
+          [
+            12.0,
+            0.2,
+            18.0
+          ]
+        ]
+      ],
+      "color": [
+        [
+          0.0,
+          "ocean_deep"
+        ],
+        [
+          0.45,
+          "aqua_crest"
+        ],
+        [
+          0.82,
+          "marine_mid"
+        ],
+        [
+          1.0,
+          "abyss_teal"
+        ]
+      ],
+      "transparency": [
+        [
+          0.0,
+          1.0
+        ],
+        [
+          0.14,
+          0.14
+        ],
+        [
+          0.74,
+          0.3
+        ],
+        [
+          1.0,
+          1.0
+        ]
+      ],
+      "beat": "crescent_sweep"
+    },
+    {
+      "name": "advancing_wave_crest_light",
+      "kind": "light",
+      "point": [
+        3.5,
+        6.8,
+        -1.5
+      ],
+      "move": {
+        "from": [
+          0,
+          0,
+          0
+        ],
+        "to": [
+          0,
+          0,
+          -9.5
+        ],
+        "ease": "cubicOut"
+      },
+      "at": 0.46,
+      "life": 1.48,
+      "color": [
+        [
+          0.0,
+          "aqua_crest"
+        ],
+        [
+          0.5,
+          "seafoam"
+        ],
+        [
+          1.0,
+          "ocean_deep"
+        ]
+      ],
+      "brightness": [
+        [
+          0.0,
+          0.0
+        ],
+        [
+          0.24,
+          2.2
+        ],
+        [
+          0.68,
+          1.8
+        ],
+        [
+          1.0,
+          0.0
+        ]
+      ],
+      "range": 32,
+      "beat": "crescent_sweep"
+    },
+    {
+      "name": "wave_thrust_fov_breath",
+      "kind": "fov",
+      "at": 0.48,
+      "life": 0.86,
+      "delta": [
+        [
+          0.0,
+          0.0
+        ],
+        [
+          0.35,
+          -2.5
+        ],
+        [
+          1.0,
+          0.0
+        ]
+      ],
+      "beat": "crescent_sweep"
+    },
+    {
+      "name": "sfx_wave_crest_break",
+      "kind": "sound",
+      "at": 0.86,
+      "sound": "liquid_flip_crown_splash",
+      "volume": 1.15,
+      "pitch": [
+        0.95,
+        1.06
+      ],
+      "point": [
+        0,
+        2.4,
+        -14.5
+      ],
+      "beat": "crest_break"
+    },
+    {
+      "name": "horn_splash_arc_left",
+      "kind": "mesh",
+      "shape": "cards",
+      "params": {
+        "w": 14.8,
+        "h": 10.8,
+        "n": 2
+      },
+      "material": "SmoothPlastic",
+      "smooth": true,
+      "glow": 0.0,
+      "reflectance": 0.28,
+      "roughness": 0.14,
+      "texture": "water_splash_arc_fb",
+      "surface": 1,
+      "edgeFade": 0.26,
+      "rootFade": 0.1,
+      "flipbook": {
+        "layout": "4x4",
+        "mode": "OneShot",
+        "over": [
+          0.16,
+          1.0
+        ]
+      },
+      "point": [
+        -6.4,
+        2.4,
+        -13.4
+      ],
+      "move": {
+        "from": [
+          0,
+          0,
+          0
+        ],
+        "to": [
+          -2.2,
+          0.9,
+          -4.0
+        ],
+        "ease": "cubicOut"
+      },
+      "rotate": [
+        0,
+        26,
+        14
+      ],
+      "at": 0.84,
+      "life": 0.88,
+      "scale": [
+        [
+          0.0,
+          [
+            0.82,
+            0.78,
+            0.82
+          ]
+        ],
+        [
+          0.35,
+          [
+            1.22,
+            1.28,
+            1.22
+          ]
+        ],
+        [
+          0.8,
+          [
+            1.3,
+            1.16,
+            1.3
+          ]
+        ],
+        [
+          1.0,
+          [
+            1.14,
+            0.88,
+            1.14
+          ]
+        ]
+      ],
+      "color": [
+        [
+          0.0,
+          "aqua_crest"
+        ],
+        [
+          0.45,
+          "seafoam"
+        ],
+        [
+          1.0,
+          "aqua_crest"
+        ]
+      ],
+      "transparency": [
+        [
+          0.0,
+          1.0
+        ],
+        [
+          0.1,
+          0.04
+        ],
+        [
+          0.78,
+          0.22
+        ],
+        [
+          1.0,
+          1.0
+        ]
+      ],
+      "beat": "crest_break"
+    },
+    {
+      "name": "horn_splash_arc_right",
+      "kind": "mesh",
+      "shape": "cards",
+      "params": {
+        "w": 14.8,
+        "h": 10.8,
+        "n": 2
+      },
+      "material": "SmoothPlastic",
+      "smooth": true,
+      "glow": 0.0,
+      "reflectance": 0.28,
+      "roughness": 0.14,
+      "texture": "water_splash_arc_fb",
+      "surface": 1,
+      "edgeFade": 0.26,
+      "rootFade": 0.1,
+      "flipbook": {
+        "layout": "4x4",
+        "mode": "OneShot",
+        "over": [
+          0.16,
+          1.0
+        ]
+      },
+      "point": [
+        6.4,
+        2.4,
+        -13.4
+      ],
+      "move": {
+        "from": [
+          0,
+          0,
+          0
+        ],
+        "to": [
+          2.2,
+          0.9,
+          -4.0
+        ],
+        "ease": "cubicOut"
+      },
+      "rotate": [
+        0,
+        -26,
+        -14
+      ],
+      "at": 0.86,
+      "life": 0.88,
+      "scale": [
+        [
+          0.0,
+          [
+            0.82,
+            0.78,
+            0.82
+          ]
+        ],
+        [
+          0.35,
+          [
+            1.22,
+            1.28,
+            1.22
+          ]
+        ],
+        [
+          0.8,
+          [
+            1.3,
+            1.16,
+            1.3
+          ]
+        ],
+        [
+          1.0,
+          [
+            1.14,
+            0.88,
+            1.14
+          ]
+        ]
+      ],
+      "color": [
+        [
+          0.0,
+          "aqua_crest"
+        ],
+        [
+          0.45,
+          "seafoam"
+        ],
+        [
+          1.0,
+          "aqua_crest"
+        ]
+      ],
+      "transparency": [
+        [
+          0.0,
+          1.0
+        ],
+        [
+          0.1,
+          0.04
+        ],
+        [
+          0.78,
+          0.22
+        ],
+        [
+          1.0,
+          1.0
+        ]
+      ],
+      "beat": "crest_break"
+    },
+    {
+      "name": "crest_apex_splash_arc",
+      "kind": "mesh",
+      "shape": "cards",
+      "params": {
+        "w": 15.6,
+        "h": 10.2,
+        "n": 2
+      },
+      "material": "SmoothPlastic",
+      "smooth": true,
+      "glow": 0.0,
+      "reflectance": 0.28,
+      "roughness": 0.14,
+      "texture": "water_splash_arc_fb",
+      "surface": 1,
+      "edgeFade": 0.28,
+      "rootFade": 0.12,
+      "flipbook": {
+        "layout": "4x4",
+        "mode": "OneShot",
+        "over": [
+          0.16,
+          1.0
+        ]
+      },
+      "point": [
+        0,
+        3.6,
+        -14.2
+      ],
+      "move": {
+        "from": [
+          0,
+          0,
+          0
+        ],
+        "to": [
+          0,
+          1.0,
+          -3.8
+        ],
+        "ease": "cubicOut"
+      },
+      "at": 0.88,
+      "life": 0.86,
+      "scale": [
+        [
+          0.0,
+          [
+            0.84,
+            0.78,
+            0.84
+          ]
+        ],
+        [
+          0.36,
+          [
+            1.22,
+            1.26,
+            1.22
+          ]
+        ],
+        [
+          0.8,
+          [
+            1.3,
+            1.14,
+            1.3
+          ]
+        ],
+        [
+          1.0,
+          [
+            1.12,
+            0.84,
+            1.12
+          ]
+        ]
+      ],
+      "color": [
+        [
+          0.0,
+          "aqua_crest"
+        ],
+        [
+          0.5,
+          "seafoam"
+        ],
+        [
+          1.0,
+          "aqua_crest"
+        ]
+      ],
+      "transparency": [
+        [
+          0.0,
+          1.0
+        ],
+        [
+          0.12,
+          0.1
+        ],
+        [
+          0.78,
+          0.28
+        ],
+        [
+          1.0,
+          1.0
+        ]
+      ],
+      "beat": "crest_break"
+    },
+    {
+      "name": "crest_foam_wisp_spray",
+      "kind": "sprite",
+      "texture": "water_foam_wisp",
+      "point": [
+        0,
+        0.42,
+        -14.6
+      ],
+      "shape": {
+        "type": "Box",
+        "size": [
+          12.4,
+          0.35,
+          4.2
+        ]
+      },
+      "at": 0.88,
+      "for": 0.56,
+      "lifetime": [
+        0.46,
+        0.74
+      ],
+      "rate": 18,
+      "speed": [
+        0.4,
+        1.3
+      ],
+      "spread": 72,
+      "direction": "Top",
+      "gravity": 6,
+      "drag": 2.2,
+      "rot": [
+        0,
+        360
+      ],
+      "rotSpeed": [
+        -55,
+        55
+      ],
+      "size": [
+        [
+          0.0,
+          2.0
+        ],
+        [
+          0.45,
+          3.6
+        ],
+        [
+          1.0,
+          4.6
+        ]
+      ],
+      "color": [
+        [
+          0.0,
+          "aqua_crest"
+        ],
+        [
+          0.45,
+          "seafoam"
+        ],
+        [
+          1.0,
+          "mist_cool"
+        ]
+      ],
+      "transparency": [
+        [
+          0.0,
+          0.88
+        ],
+        [
+          0.28,
+          0.64
+        ],
+        [
+          0.78,
+          0.82
+        ],
+        [
+          1.0,
+          1.0
+        ]
+      ],
+      "lightEmission": 0.12,
+      "brightness": 0.94,
+      "groundLift": 0.35,
+      "onMaterial": {
+        "Basalt|Slate|Rock|Concrete": {
+          "color": [
+            146,
+            212,
+            232
+          ]
+        },
+        "Sand|Ground|Grass": {
+          "color": [
+            172,
+            224,
+            238
+          ]
+        },
+        "Water": {
+          "color": [
+            210,
+            244,
+            255
+          ],
+          "lightEmission": 0.16
+        },
+        "*": {
+          "color": [
+            172,
+            226,
+            242
+          ]
+        }
+      },
+      "beat": "crest_break"
+    },
+    {
+      "name": "crest_spray_droplet_streaks",
+      "kind": "sprite",
+      "texture": "spark",
+      "point": [
+        0,
+        3.2,
+        -15.0
+      ],
+      "shape": {
+        "type": "Box",
+        "size": [
+          12.0,
+          1.2,
+          3.2
+        ]
+      },
+      "at": 0.9,
+      "lifetime": [
+        0.44,
+        0.7
+      ],
+      "count": 48,
+      "speed": [
+        6.8,
+        14.2
+      ],
+      "spread": 60,
+      "direction": "Top",
+      "gravity": 26,
+      "drag": 0.56,
+      "orientation": "VelocityParallel",
+      "size": [
+        [
+          0.0,
+          0.18
+        ],
+        [
+          0.35,
+          0.28
+        ],
+        [
+          1.0,
+          0.08
+        ]
+      ],
+      "squish": 2.0,
+      "color": [
+        [
+          0.0,
+          "aqua_crest"
+        ],
+        [
+          0.5,
+          "seafoam"
+        ],
+        [
+          1.0,
+          "mist_cool"
+        ]
+      ],
+      "transparency": [
+        [
+          0.0,
+          0.26
+        ],
+        [
+          0.5,
+          0.34
+        ],
+        [
+          1.0,
+          1.0
+        ]
+      ],
+      "lightEmission": 0.28,
+      "brightness": 1.0,
+      "beat": "crest_break"
+    },
+    {
+      "name": "receding_seafoam_wisps",
+      "kind": "sprite",
+      "texture": "water_foam_wisp",
+      "point": [
+        0,
+        0.22,
+        -10.4
+      ],
+      "shape": {
+        "type": "Box",
+        "size": [
+          10.0,
+          0.2,
+          13.2
+        ]
+      },
+      "at": 1.62,
+      "lifetime": [
+        0.46,
+        0.72
+      ],
+      "count": 12,
+      "speed": [
+        0.15,
+        0.5
+      ],
+      "spread": 64,
+      "direction": "Top",
+      "gravity": 3,
+      "drag": 2.4,
+      "rot": [
+        0,
+        360
+      ],
+      "rotSpeed": [
+        -40,
+        40
+      ],
+      "size": [
+        [
+          0.0,
+          1.8
+        ],
+        [
+          0.45,
+          3.2
+        ],
+        [
+          1.0,
+          4.0
+        ]
+      ],
+      "color": [
+        [
+          0.0,
+          "aqua_crest"
+        ],
+        [
+          0.5,
+          "seafoam"
+        ],
+        [
+          1.0,
+          "mist_cool"
+        ]
+      ],
+      "transparency": [
+        [
+          0.0,
+          0.88
+        ],
+        [
+          0.34,
+          0.68
+        ],
+        [
+          1.0,
+          1.0
+        ]
+      ],
+      "lightEmission": 0.12,
+      "brightness": 0.92,
+      "groundLift": 0.25,
+      "beat": "foam_recede"
+    }
+  ]
+}

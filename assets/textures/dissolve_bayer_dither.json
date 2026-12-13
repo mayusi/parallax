@@ -1,0 +1,25 @@
+{
+ "engine": "fx",
+ "recipe": "dissolve",
+ "about": "plain breaking up over 16 cells (dither; kit/vfx/dissolve.py): cell 0 whole, the last cell empty. On a mesh: \"surface\": 1 and \"flipbook\": {\"layout\": \"4x4\", \"mode\": \"OneShot\", \"over\": [start, end]}",
+ "frames": 16,
+ "grid": 4,
+ "cell": 256,
+ "from": "plain",
+ "dissolve": {
+  "pattern": "dither",
+  "cells": 16,
+  "cell": 256,
+  "soft": 0.0,
+  "density": 0.45,
+  "curve": 1.0,
+  "seed": 7,
+  "mask": "silhouette",
+  "dot": 2
+ },
+ "post": {
+  "alpha": "coverage",
+  "tonemap": false,
+  "border": 0
+ }
+}

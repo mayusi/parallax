@@ -1,0 +1,17 @@
+{
+  "engine": "procedural",
+  "recipe": "original_bakers",
+  "concept": "origami",
+  "generator": "kit/vfx/original_bakers.py",
+  "frames": 1,
+  "grid": 1,
+  "cell": 1024,
+  "size": [
+    1024,
+    1024
+  ],
+  "mode": "Static",
+  "tiling": false,
+  "tiling_axes": "none",
+  "about": "Authentic matte cream rice-paper talisman with bold hand-painted sumi-e black calligraphy strokes and crisp vermilion square seal stamp"
+}

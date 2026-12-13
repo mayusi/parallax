@@ -1,0 +1,16 @@
+{
+ "engine": "fx",
+ "recipe": "view_variant",
+ "of": "gpu_incense_smoke",
+ "yaw": 180.0,
+ "frames": 16,
+ "grid": 4,
+ "cell": 256,
+ "post": {
+  "alpha": "coverage",
+  "tonemap": true,
+  "exposure": 1.1,
+  "border": 0.03
+ },
+ "about": "gpu_incense_smoke's simulation seen from 180 degrees round it (kit vfx impostor, one of 8)"
+}

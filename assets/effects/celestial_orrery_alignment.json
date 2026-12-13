@@ -1,0 +1,2253 @@
+{
+  "version": 3,
+  "tier": "simple",
+  "mode": "burst",
+  "vfx_category": "optical_refraction",
+  "scale_tier": "medium",
+  "art_style": "realistic_pbr",
+  "gameplay_role": "buff_aura",
+  "duration": 2.6,
+  "hits": [
+    1.06,
+    1.54
+  ],
+  "timewarp": [
+    [
+      0.0,
+      1.0
+    ],
+    [
+      0.98,
+      1.0
+    ],
+    [
+      1.05,
+      0.42
+    ],
+    [
+      1.26,
+      0.42
+    ],
+    [
+      1.34,
+      1.0
+    ],
+    [
+      2.6,
+      1.0
+    ]
+  ],
+  "beats": {
+    "armillary_spin_up": 0.48,
+    "syzygy_lock": 1.06,
+    "eclipse_hold": 1.54,
+    "celestial_resolve": 2.15
+  },
+  "about": "Celestial Orrery Alignment (v3.3 Living Rebuild #2 \u2014 Pro Studio v2 Pure VFX, ZERO R6 rig, 0% Neon): Three nested antique-brass `orrery_armillary_rings` gimbals accelerate (`anticipate` -> `expoIn`) into a razor-crisp `backOut` + `settle` mechanical eclipse lock-in during a `timewarp` syzygy hold while `VfxTech.orbit` tangent-banked sapphire planets, an eased precessing ecliptic star chart, and snapping champagne-gold syzygy beams converge around a refractive sapphire-glass solar heart.",
+  "meta": {
+    "visual_read": "Three nested antique-brass armillary gimbals wind up and accelerate into a dead-stop mechanical syzygy eclipse lock while tangent-banked sapphire planets orbit around a glowing glass solar core and snapping champagne-gold alignment axes.",
+    "uniqueness_brief": {
+      "metaphor": "Kinetic Antique-Brass & Sapphire Celestial Astrolabe Orrery",
+      "spatial_origin": "asymmetric_midair",
+      "rhythm_mode": "freeze_and_snap",
+      "value_strategy": "matte_physical",
+      "banned_cliches": [
+        "no_ground_decal",
+        "no_radial_explosion",
+        "no_magic_ring"
+      ]
+    }
+  },
+  "booth": {
+    "stage": "studio",
+    "sky": "studio_dark",
+    "scene": "bare",
+    "hideMarkers": true,
+    "motion": {
+      "actor": false,
+      "weapon": false
+    },
+    "views": [
+      "hero",
+      "side",
+      "front",
+      "top"
+    ],
+    "viewDefs": {
+      "hero": {
+        "pos": [
+          6.6,
+          5.1,
+          6.6
+        ],
+        "look": [
+          0.0,
+          3.8,
+          0.0
+        ],
+        "fov": 46
+      },
+      "side": {
+        "pos": [
+          9.2,
+          4.4,
+          0.0
+        ],
+        "look": [
+          0.0,
+          3.8,
+          0.0
+        ],
+        "fov": 44
+      },
+      "front": {
+        "pos": [
+          0.0,
+          4.4,
+          -9.2
+        ],
+        "look": [
+          0.0,
+          3.8,
+          0.0
+        ],
+        "fov": 44
+      },
+      "top": {
+        "pos": [
+          0.0,
+          12.6,
+          1.5
+        ],
+        "look": [
+          0.0,
+          3.6,
+          0.0
+        ],
+        "fov": 46
+      }
+    }
+  },
+  "palette": {
+    "obsidian_bronze": [
+      22,
+      18,
+      16
+    ],
+    "antique_brass": [
+      168,
+      122,
+      48
+    ],
+    "gilded_gold": [
+      232,
+      184,
+      78
+    ],
+    "champagne_star": [
+      252,
+      206,
+      86
+    ],
+    "deep_sapphire": [
+      18,
+      52,
+      146
+    ],
+    "celestial_sapphire": [
+      58,
+      148,
+      255
+    ]
+  },
+  "points": {
+    "orrery_core": [
+      0.0,
+      3.8,
+      0.0
+    ],
+    "syzygy_west": [
+      -4.0,
+      3.8,
+      0.0
+    ],
+    "syzygy_east": [
+      4.0,
+      3.8,
+      0.0
+    ],
+    "polar_bottom": [
+      0.0,
+      0.7,
+      0.0
+    ],
+    "polar_top": [
+      0.0,
+      6.7,
+      0.0
+    ],
+    "light_brass_key": [
+      4.6,
+      7.6,
+      4.6
+    ],
+    "light_sapphire_rim": [
+      -4.8,
+      7.4,
+      -4.2
+    ]
+  },
+  "layers": [
+    {
+      "name": "sfx_orrery_clockwork_spin",
+      "kind": "sound",
+      "beat": "1",
+      "at": 0.06,
+      "sound": "infinite_spin_hum",
+      "volume": 0.78,
+      "pitch": [
+        0.88,
+        0.96
+      ],
+      "point": "orrery_core"
+    },
+    {
+      "name": "sfx_syzygy_alignment_chime",
+      "kind": "sound",
+      "beat": "2",
+      "at": 1.06,
+      "sound": "crystal_resonance_pulse",
+      "volume": 0.96,
+      "pitch": [
+        1.06,
+        1.14
+      ],
+      "point": "orrery_core"
+    },
+    {
+      "name": "sfx_astrolabe_resolve",
+      "kind": "sound",
+      "beat": "4",
+      "at": 1.92,
+      "sound": "golden_ratio_lock",
+      "volume": 0.72,
+      "pitch": [
+        0.94,
+        1.02
+      ],
+      "point": "orrery_core"
+    },
+    {
+      "name": "w1_orrery_gallery_contrast",
+      "kind": "world",
+      "beat": "2",
+      "at": 0.06,
+      "life": 2.44,
+      "sun": [
+        [
+          0.0,
+          1.0,
+          "expoOut"
+        ],
+        [
+          0.18,
+          0.56,
+          "cubicInOut"
+        ],
+        [
+          0.44,
+          0.5,
+          "settle"
+        ],
+        [
+          0.82,
+          0.58,
+          "cubicIn"
+        ],
+        [
+          1.0,
+          1.0
+        ]
+      ],
+      "ambient": [
+        [
+          0.0,
+          1.0,
+          "expoOut"
+        ],
+        [
+          0.18,
+          0.6,
+          "cubicInOut"
+        ],
+        [
+          0.82,
+          0.62,
+          "cubicIn"
+        ],
+        [
+          1.0,
+          1.0
+        ]
+      ],
+      "exposure": [
+        [
+          0.0,
+          0.0,
+          "expoOut"
+        ],
+        [
+          0.18,
+          -0.14,
+          "cubicInOut"
+        ],
+        [
+          0.44,
+          -0.18,
+          "snap"
+        ],
+        [
+          0.82,
+          -0.12,
+          "cubicIn"
+        ],
+        [
+          1.0,
+          0.0
+        ]
+      ]
+    },
+    {
+      "name": "b1_orrery_outer_brass",
+      "kind": "mesh",
+      "beat": "1",
+      "at": 0.04,
+      "life": 2.48,
+      "point": "orrery_core",
+      "shell": "orrery_armillary_rings",
+      "shape": "Block",
+      "material": "SmoothPlastic",
+      "texture": "orrery_brass_engravings",
+      "surface": 1,
+      "smooth": true,
+      "reflectance": 0.78,
+      "roughness": 0.2,
+      "glow": [
+        [
+          0.0,
+          0.03,
+          "expoOut"
+        ],
+        [
+          0.42,
+          0.1,
+          "snap"
+        ],
+        [
+          0.58,
+          0.06,
+          "settle"
+        ],
+        [
+          1.0,
+          0.03
+        ]
+      ],
+      "rotate": [
+        [
+          0.0,
+          [
+            14.0,
+            -24.0,
+            10.0
+          ],
+          "anticipate"
+        ],
+        [
+          0.14,
+          [
+            24.0,
+            -48.0,
+            18.0
+          ],
+          "expoIn"
+        ],
+        [
+          0.4,
+          [
+            -14.0,
+            162.0,
+            -10.0
+          ],
+          "backOut"
+        ],
+        [
+          0.46,
+          [
+            0.0,
+            180.0,
+            0.0
+          ],
+          "settle"
+        ],
+        [
+          0.6,
+          [
+            0.0,
+            180.0,
+            0.0
+          ],
+          "expoOut"
+        ],
+        [
+          0.86,
+          [
+            18.0,
+            265.0,
+            14.0
+          ],
+          "cubicIn"
+        ],
+        [
+          1.0,
+          [
+            26.0,
+            305.0,
+            18.0
+          ]
+        ]
+      ],
+      "uvScroll": [
+        0.16,
+        0.0
+      ],
+      "color": [
+        [
+          0.0,
+          "obsidian_bronze",
+          "expoOut"
+        ],
+        [
+          0.16,
+          "antique_brass",
+          "expoIn"
+        ],
+        [
+          0.42,
+          "gilded_gold",
+          "snap"
+        ],
+        [
+          0.6,
+          "gilded_gold",
+          "settle"
+        ],
+        [
+          0.84,
+          "antique_brass",
+          "cubicIn"
+        ],
+        [
+          1.0,
+          "obsidian_bronze"
+        ]
+      ],
+      "scale": [
+        [
+          0.0,
+          [
+            0.55,
+            0.55,
+            0.55
+          ],
+          "expoOut"
+        ],
+        [
+          0.1,
+          [
+            1.66,
+            1.66,
+            1.66
+          ],
+          "anticipate"
+        ],
+        [
+          0.39,
+          [
+            1.56,
+            1.56,
+            1.56
+          ],
+          "backOut"
+        ],
+        [
+          0.45,
+          [
+            1.82,
+            1.82,
+            1.82
+          ],
+          "settle"
+        ],
+        [
+          0.6,
+          [
+            1.78,
+            1.78,
+            1.78
+          ],
+          "cubicInOut"
+        ],
+        [
+          0.86,
+          [
+            1.64,
+            1.64,
+            1.64
+          ],
+          "cubicIn"
+        ],
+        [
+          1.0,
+          [
+            0.32,
+            0.32,
+            0.32
+          ]
+        ]
+      ],
+      "transparency": [
+        [
+          0.0,
+          0.9,
+          "expoOut"
+        ],
+        [
+          0.08,
+          0.0,
+          "linear"
+        ],
+        [
+          0.88,
+          0.02,
+          "cubicIn"
+        ],
+        [
+          1.0,
+          1.0
+        ]
+      ]
+    },
+    {
+      "name": "b1_orrery_mid_gimbal",
+      "kind": "mesh",
+      "beat": "1",
+      "at": 0.1,
+      "life": 2.38,
+      "point": "orrery_core",
+      "shell": "orrery_armillary_rings",
+      "shape": "Block",
+      "material": "SmoothPlastic",
+      "texture": "orrery_brass_engravings",
+      "surface": 1,
+      "smooth": true,
+      "reflectance": 0.8,
+      "roughness": 0.18,
+      "glow": 0.07,
+      "rotate": [
+        [
+          0.0,
+          [
+            -28.0,
+            56.0,
+            -24.0
+          ],
+          "anticipate"
+        ],
+        [
+          0.14,
+          [
+            -38.0,
+            84.0,
+            -34.0
+          ],
+          "expoIn"
+        ],
+        [
+          0.39,
+          [
+            12.0,
+            -158.0,
+            14.0
+          ],
+          "backOut"
+        ],
+        [
+          0.45,
+          [
+            0.0,
+            -180.0,
+            0.0
+          ],
+          "settle"
+        ],
+        [
+          0.6,
+          [
+            0.0,
+            -180.0,
+            0.0
+          ],
+          "expoOut"
+        ],
+        [
+          0.86,
+          [
+            -26.0,
+            -278.0,
+            -20.0
+          ],
+          "cubicIn"
+        ],
+        [
+          1.0,
+          [
+            -36.0,
+            -320.0,
+            -28.0
+          ]
+        ]
+      ],
+      "uvScroll": [
+        -0.2,
+        0.0
+      ],
+      "color": [
+        [
+          0.0,
+          "obsidian_bronze",
+          "expoOut"
+        ],
+        [
+          0.4,
+          "gilded_gold",
+          "snap"
+        ],
+        [
+          0.62,
+          "antique_brass",
+          "cubicIn"
+        ],
+        [
+          1.0,
+          "obsidian_bronze"
+        ]
+      ],
+      "scale": [
+        [
+          0.0,
+          [
+            0.22,
+            0.22,
+            0.22
+          ],
+          "backOut"
+        ],
+        [
+          0.16,
+          [
+            1.14,
+            1.14,
+            1.14
+          ],
+          "anticipate"
+        ],
+        [
+          0.44,
+          [
+            1.22,
+            1.22,
+            1.22
+          ],
+          "settle"
+        ],
+        [
+          0.86,
+          [
+            1.1,
+            1.1,
+            1.1
+          ],
+          "cubicIn"
+        ],
+        [
+          1.0,
+          [
+            0.2,
+            0.2,
+            0.2
+          ]
+        ]
+      ],
+      "transparency": [
+        [
+          0.0,
+          0.9,
+          "expoOut"
+        ],
+        [
+          0.1,
+          0.0,
+          "linear"
+        ],
+        [
+          0.88,
+          0.04,
+          "cubicIn"
+        ],
+        [
+          1.0,
+          1.0
+        ]
+      ]
+    },
+    {
+      "name": "b1_orrery_inner_brass",
+      "kind": "mesh",
+      "beat": "1",
+      "at": 0.16,
+      "life": 2.28,
+      "point": "orrery_core",
+      "shell": "orrery_armillary_rings",
+      "shape": "Block",
+      "material": "SmoothPlastic",
+      "texture": "orrery_brass_engravings",
+      "surface": 1,
+      "smooth": true,
+      "reflectance": 0.82,
+      "roughness": 0.16,
+      "glow": 0.1,
+      "rotate": [
+        [
+          0.0,
+          [
+            36.0,
+            -40.0,
+            -30.0
+          ],
+          "anticipate"
+        ],
+        [
+          0.14,
+          [
+            48.0,
+            -76.0,
+            -42.0
+          ],
+          "expoIn"
+        ],
+        [
+          0.38,
+          [
+            -10.0,
+            326.0,
+            12.0
+          ],
+          "backOut"
+        ],
+        [
+          0.44,
+          [
+            0.0,
+            360.0,
+            0.0
+          ],
+          "settle"
+        ],
+        [
+          0.6,
+          [
+            0.0,
+            360.0,
+            0.0
+          ],
+          "expoOut"
+        ],
+        [
+          0.86,
+          [
+            34.0,
+            485.0,
+            -26.0
+          ],
+          "cubicIn"
+        ],
+        [
+          1.0,
+          [
+            48.0,
+            540.0,
+            -38.0
+          ]
+        ]
+      ],
+      "uvScroll": [
+        0.28,
+        0.0
+      ],
+      "color": [
+        [
+          0.0,
+          "antique_brass",
+          "expoOut"
+        ],
+        [
+          0.42,
+          "gilded_gold",
+          "snap"
+        ],
+        [
+          0.64,
+          "antique_brass",
+          "cubicIn"
+        ],
+        [
+          1.0,
+          "obsidian_bronze"
+        ]
+      ],
+      "scale": [
+        [
+          0.0,
+          [
+            0.18,
+            0.18,
+            0.18
+          ],
+          "backOut"
+        ],
+        [
+          0.18,
+          [
+            0.72,
+            0.72,
+            0.72
+          ],
+          "anticipate"
+        ],
+        [
+          0.44,
+          [
+            0.78,
+            0.78,
+            0.78
+          ],
+          "settle"
+        ],
+        [
+          0.86,
+          [
+            0.68,
+            0.68,
+            0.68
+          ],
+          "cubicIn"
+        ],
+        [
+          1.0,
+          [
+            0.16,
+            0.16,
+            0.16
+          ]
+        ]
+      ],
+      "transparency": [
+        [
+          0.0,
+          0.9,
+          "expoOut"
+        ],
+        [
+          0.1,
+          0.0,
+          "linear"
+        ],
+        [
+          0.88,
+          0.04,
+          "cubicIn"
+        ],
+        [
+          1.0,
+          1.0
+        ]
+      ]
+    },
+    {
+      "name": "b1_sapphire_heart_crystal",
+      "kind": "mesh",
+      "beat": "1",
+      "at": 0.08,
+      "life": 2.4,
+      "point": "orrery_core",
+      "shell": "glacial_crystal_cluster",
+      "shape": "Block",
+      "material": "SmoothPlastic",
+      "smooth": false,
+      "reflectance": 0.78,
+      "roughness": 0.16,
+      "glow": [
+        [
+          0.0,
+          0.14,
+          "expoOut"
+        ],
+        [
+          0.43,
+          0.28,
+          "snap"
+        ],
+        [
+          0.62,
+          0.18,
+          "cubicIn"
+        ],
+        [
+          1.0,
+          0.1
+        ]
+      ],
+      "rotate": [
+        [
+          0.0,
+          [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "expoIn"
+        ],
+        [
+          0.42,
+          [
+            18.0,
+            180.0,
+            -12.0
+          ],
+          "backOut"
+        ],
+        [
+          0.6,
+          [
+            18.0,
+            180.0,
+            -12.0
+          ],
+          "expoOut"
+        ],
+        [
+          1.0,
+          [
+            6.0,
+            310.0,
+            8.0
+          ]
+        ]
+      ],
+      "color": [
+        [
+          0.0,
+          "deep_sapphire",
+          "expoOut"
+        ],
+        [
+          0.4,
+          "celestial_sapphire",
+          "snap"
+        ],
+        [
+          0.46,
+          "celestial_sapphire",
+          "settle"
+        ],
+        [
+          0.64,
+          "celestial_sapphire",
+          "cubicIn"
+        ],
+        [
+          1.0,
+          "deep_sapphire"
+        ]
+      ],
+      "scale": [
+        [
+          0.0,
+          [
+            0.1,
+            0.1,
+            0.1
+          ],
+          "backOut"
+        ],
+        [
+          0.16,
+          [
+            0.34,
+            0.34,
+            0.34
+          ],
+          "anticipate"
+        ],
+        [
+          0.4,
+          [
+            0.28,
+            0.28,
+            0.28
+          ],
+          "snap"
+        ],
+        [
+          0.46,
+          [
+            0.48,
+            0.48,
+            0.48
+          ],
+          "settle"
+        ],
+        [
+          0.62,
+          [
+            0.38,
+            0.38,
+            0.38
+          ],
+          "cubicIn"
+        ],
+        [
+          1.0,
+          [
+            0.08,
+            0.08,
+            0.08
+          ]
+        ]
+      ],
+      "transparency": [
+        [
+          0.0,
+          0.88,
+          "expoOut"
+        ],
+        [
+          0.08,
+          0.0,
+          "linear"
+        ],
+        [
+          0.88,
+          0.06,
+          "cubicIn"
+        ],
+        [
+          1.0,
+          1.0
+        ]
+      ]
+    },
+    {
+      "name": "b1_sapphire_solar_glass",
+      "kind": "mesh",
+      "beat": "1",
+      "at": 0.08,
+      "life": 2.4,
+      "point": "orrery_core",
+      "shape": "sphere",
+      "material": "Glass",
+      "smooth": true,
+      "reflectance": 0.65,
+      "roughness": 0.14,
+      "glow": [
+        [
+          0.0,
+          0.14,
+          "expoOut"
+        ],
+        [
+          0.43,
+          0.28,
+          "snap"
+        ],
+        [
+          0.64,
+          0.18,
+          "cubicIn"
+        ],
+        [
+          1.0,
+          0.1
+        ]
+      ],
+      "color": [
+        [
+          0.0,
+          "deep_sapphire",
+          "expoOut"
+        ],
+        [
+          0.4,
+          "celestial_sapphire",
+          "snap"
+        ],
+        [
+          0.46,
+          "champagne_star",
+          "settle"
+        ],
+        [
+          0.66,
+          "celestial_sapphire",
+          "cubicIn"
+        ],
+        [
+          1.0,
+          "deep_sapphire"
+        ]
+      ],
+      "scale": [
+        [
+          0.0,
+          [
+            0.18,
+            0.18,
+            0.18
+          ],
+          "backOut"
+        ],
+        [
+          0.18,
+          [
+            0.94,
+            0.94,
+            0.94
+          ],
+          "anticipate"
+        ],
+        [
+          0.4,
+          [
+            0.82,
+            0.82,
+            0.82
+          ],
+          "backOut"
+        ],
+        [
+          0.46,
+          [
+            1.34,
+            1.34,
+            1.34
+          ],
+          "settle"
+        ],
+        [
+          0.62,
+          [
+            1.04,
+            1.04,
+            1.04
+          ],
+          "cubicIn"
+        ],
+        [
+          1.0,
+          [
+            0.18,
+            0.18,
+            0.18
+          ]
+        ]
+      ],
+      "transparency": [
+        [
+          0.0,
+          0.92,
+          "expoOut"
+        ],
+        [
+          0.1,
+          0.42,
+          "cubicInOut"
+        ],
+        [
+          0.46,
+          0.3,
+          "settle"
+        ],
+        [
+          0.86,
+          0.46,
+          "cubicIn"
+        ],
+        [
+          1.0,
+          1.0
+        ]
+      ]
+    },
+    {
+      "name": "b1_star_chart_ecliptic",
+      "kind": "mesh",
+      "beat": "1",
+      "at": 0.1,
+      "life": 2.38,
+      "point": "orrery_core",
+      "shape": "cards",
+      "params": {
+        "count": 1,
+        "width": 1.0,
+        "height": 1.0
+      },
+      "material": "ForceField",
+      "texture": "orrery_star_chart_lines",
+      "surface": 1,
+      "rotate": [
+        [
+          0.0,
+          [
+            78.0,
+            18.0,
+            -18.0
+          ],
+          "expoIn"
+        ],
+        [
+          0.42,
+          [
+            72.0,
+            6.0,
+            -6.0
+          ],
+          "backOut"
+        ],
+        [
+          0.6,
+          [
+            72.0,
+            6.0,
+            -6.0
+          ],
+          "expoOut"
+        ],
+        [
+          1.0,
+          [
+            76.0,
+            -14.0,
+            12.0
+          ]
+        ]
+      ],
+      "spin": [
+        [
+          0.0,
+          [
+            0.0,
+            0.0,
+            -18.0
+          ],
+          "expoIn"
+        ],
+        [
+          0.36,
+          [
+            0.0,
+            0.0,
+            -195.0
+          ],
+          "snap"
+        ],
+        [
+          0.43,
+          [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "linear"
+        ],
+        [
+          0.6,
+          [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "expoOut"
+        ],
+        [
+          0.86,
+          [
+            0.0,
+            0.0,
+            58.0
+          ],
+          "cubicIn"
+        ],
+        [
+          1.0,
+          [
+            0.0,
+            0.0,
+            14.0
+          ]
+        ]
+      ],
+      "color": [
+        [
+          0.0,
+          "antique_brass",
+          "expoOut"
+        ],
+        [
+          0.42,
+          "champagne_star",
+          "snap"
+        ],
+        [
+          0.62,
+          "gilded_gold",
+          "cubicIn"
+        ],
+        [
+          1.0,
+          "antique_brass"
+        ]
+      ],
+      "scale": [
+        [
+          0.0,
+          [
+            2.2,
+            2.2,
+            1.0
+          ],
+          "expoOut"
+        ],
+        [
+          0.1,
+          [
+            5.9,
+            5.9,
+            1.0
+          ],
+          "anticipate"
+        ],
+        [
+          0.44,
+          [
+            6.6,
+            6.6,
+            1.0
+          ],
+          "settle"
+        ],
+        [
+          0.84,
+          [
+            5.9,
+            5.9,
+            1.0
+          ],
+          "cubicIn"
+        ],
+        [
+          1.0,
+          [
+            2.0,
+            2.0,
+            1.0
+          ]
+        ]
+      ],
+      "transparency": [
+        [
+          0.0,
+          0.92,
+          "expoOut"
+        ],
+        [
+          0.12,
+          0.04,
+          "cubicInOut"
+        ],
+        [
+          0.46,
+          0.02,
+          "settle"
+        ],
+        [
+          0.84,
+          0.16,
+          "cubicIn"
+        ],
+        [
+          1.0,
+          1.0
+        ]
+      ]
+    },
+    {
+      "name": "b2_planet_sapphire_west",
+      "kind": "mesh",
+      "beat": "2",
+      "at": 0.12,
+      "life": 2.34,
+      "point": "orrery_core",
+      "shell": "glacial_crystal_cluster",
+      "shape": "Block",
+      "material": "SmoothPlastic",
+      "smooth": false,
+      "reflectance": 0.8,
+      "roughness": 0.16,
+      "glow": 0.0,
+      "orbit": {
+        "radius": [
+          3.05,
+          2.5
+        ],
+        "height": [
+          1.15,
+          -0.35
+        ],
+        "turns": 1.35,
+        "phase": 18,
+        "tilt": 18,
+        "bank": 22,
+        "ease": "cubicInOut",
+        "keys": 28
+      },
+      "color": [
+        [
+          0.0,
+          "deep_sapphire",
+          "expoOut"
+        ],
+        [
+          0.44,
+          "celestial_sapphire",
+          "snap"
+        ],
+        [
+          1.0,
+          "deep_sapphire"
+        ]
+      ],
+      "scale": [
+        [
+          0.0,
+          [
+            0.06,
+            0.06,
+            0.06
+          ],
+          "backOut"
+        ],
+        [
+          0.14,
+          [
+            0.26,
+            0.26,
+            0.26
+          ],
+          "anticipate"
+        ],
+        [
+          0.46,
+          [
+            0.34,
+            0.34,
+            0.34
+          ],
+          "settle"
+        ],
+        [
+          0.86,
+          [
+            0.26,
+            0.26,
+            0.26
+          ],
+          "cubicIn"
+        ],
+        [
+          1.0,
+          [
+            0.06,
+            0.06,
+            0.06
+          ]
+        ]
+      ],
+      "transparency": [
+        [
+          0.0,
+          0.9,
+          "expoOut"
+        ],
+        [
+          0.1,
+          0.0,
+          "linear"
+        ],
+        [
+          0.88,
+          0.06,
+          "cubicIn"
+        ],
+        [
+          1.0,
+          1.0
+        ]
+      ]
+    },
+    {
+      "name": "b2_planet_sapphire_east",
+      "kind": "mesh",
+      "beat": "2",
+      "at": 0.18,
+      "life": 2.26,
+      "point": "orrery_core",
+      "shell": "glacial_crystal_cluster",
+      "shape": "Block",
+      "material": "SmoothPlastic",
+      "smooth": false,
+      "reflectance": 0.8,
+      "roughness": 0.16,
+      "glow": 0.0,
+      "orbit": {
+        "radius": [
+          2.95,
+          2.4
+        ],
+        "height": [
+          -1.05,
+          0.45
+        ],
+        "turns": -1.35,
+        "phase": 198,
+        "tilt": -20,
+        "bank": -22,
+        "ease": "cubicInOut",
+        "keys": 28
+      },
+      "color": [
+        [
+          0.0,
+          "deep_sapphire",
+          "expoOut"
+        ],
+        [
+          0.44,
+          "celestial_sapphire",
+          "snap"
+        ],
+        [
+          1.0,
+          "deep_sapphire"
+        ]
+      ],
+      "scale": [
+        [
+          0.0,
+          [
+            0.06,
+            0.06,
+            0.06
+          ],
+          "backOut"
+        ],
+        [
+          0.14,
+          [
+            0.24,
+            0.24,
+            0.24
+          ],
+          "anticipate"
+        ],
+        [
+          0.46,
+          [
+            0.32,
+            0.32,
+            0.32
+          ],
+          "settle"
+        ],
+        [
+          0.86,
+          [
+            0.24,
+            0.24,
+            0.24
+          ],
+          "cubicIn"
+        ],
+        [
+          1.0,
+          [
+            0.06,
+            0.06,
+            0.06
+          ]
+        ]
+      ],
+      "transparency": [
+        [
+          0.0,
+          0.9,
+          "expoOut"
+        ],
+        [
+          0.1,
+          0.0,
+          "linear"
+        ],
+        [
+          0.88,
+          0.06,
+          "cubicIn"
+        ],
+        [
+          1.0,
+          1.0
+        ]
+      ]
+    },
+    {
+      "name": "b2_planet_gold_zenith",
+      "kind": "mesh",
+      "beat": "2",
+      "at": 0.24,
+      "life": 2.18,
+      "point": "orrery_core",
+      "shell": "orrery_armillary_rings",
+      "shape": "Block",
+      "material": "SmoothPlastic",
+      "texture": "orrery_brass_engravings",
+      "surface": 1,
+      "smooth": true,
+      "reflectance": 0.82,
+      "roughness": 0.16,
+      "glow": 0.06,
+      "orbit": {
+        "radius": [
+          2.35,
+          1.85
+        ],
+        "height": [
+          1.75,
+          2.2
+        ],
+        "turns": 1.15,
+        "phase": 95,
+        "tilt": 36,
+        "bank": 24,
+        "ease": "expoOut",
+        "keys": 26
+      },
+      "color": [
+        [
+          0.0,
+          "antique_brass",
+          "expoOut"
+        ],
+        [
+          0.46,
+          "gilded_gold",
+          "settle"
+        ],
+        [
+          1.0,
+          "obsidian_bronze"
+        ]
+      ],
+      "scale": [
+        [
+          0.0,
+          [
+            0.06,
+            0.06,
+            0.06
+          ],
+          "backOut"
+        ],
+        [
+          0.16,
+          [
+            0.28,
+            0.28,
+            0.28
+          ],
+          "anticipate"
+        ],
+        [
+          0.46,
+          [
+            0.34,
+            0.34,
+            0.34
+          ],
+          "settle"
+        ],
+        [
+          0.86,
+          [
+            0.28,
+            0.28,
+            0.28
+          ],
+          "cubicIn"
+        ],
+        [
+          1.0,
+          [
+            0.06,
+            0.06,
+            0.06
+          ]
+        ]
+      ],
+      "transparency": [
+        [
+          0.0,
+          0.9,
+          "expoOut"
+        ],
+        [
+          0.1,
+          0.0,
+          "linear"
+        ],
+        [
+          0.88,
+          0.06,
+          "cubicIn"
+        ],
+        [
+          1.0,
+          1.0
+        ]
+      ]
+    },
+    {
+      "name": "b2_syzygy_ecliptic_axis",
+      "kind": "beam",
+      "beat": "2",
+      "at": 1.0,
+      "life": 0.72,
+      "from": "syzygy_west",
+      "to": "syzygy_east",
+      "curve": [
+        [
+          0.0,
+          [
+            1.8,
+            -1.5
+          ],
+          "expoOut"
+        ],
+        [
+          0.14,
+          [
+            0.0,
+            0.0
+          ],
+          "snap"
+        ],
+        [
+          0.72,
+          [
+            0.0,
+            0.0
+          ],
+          "cubicIn"
+        ],
+        [
+          1.0,
+          [
+            -1.4,
+            1.2
+          ]
+        ]
+      ],
+      "segments": 14,
+      "texture": "blade_slash_streak",
+      "textureSpeed": 3.4,
+      "width": [
+        [
+          0.0,
+          0.05,
+          "snap"
+        ],
+        [
+          0.14,
+          0.68,
+          "settle"
+        ],
+        [
+          0.68,
+          0.36,
+          "cubicIn"
+        ],
+        [
+          1.0,
+          0.0
+        ]
+      ],
+      "taper": [
+        0.08,
+        0.08
+      ],
+      "color": [
+        [
+          0.0,
+          "gilded_gold",
+          "snap"
+        ],
+        [
+          0.18,
+          "champagne_star",
+          "settle"
+        ],
+        [
+          0.76,
+          "gilded_gold",
+          "cubicIn"
+        ],
+        [
+          1.0,
+          "antique_brass"
+        ]
+      ],
+      "fade": [
+        [
+          0.0,
+          0.22,
+          "snap"
+        ],
+        [
+          0.14,
+          0.0,
+          "linear"
+        ],
+        [
+          0.76,
+          0.14,
+          "cubicIn"
+        ],
+        [
+          1.0,
+          1.0
+        ]
+      ],
+      "lightEmission": 0.72,
+      "brightness": 1.42
+    },
+    {
+      "name": "b2_syzygy_polar_meridian",
+      "kind": "beam",
+      "beat": "2",
+      "at": 1.04,
+      "life": 0.68,
+      "from": "polar_bottom",
+      "to": "polar_top",
+      "curve": [
+        [
+          0.0,
+          [
+            -1.5,
+            1.4
+          ],
+          "expoOut"
+        ],
+        [
+          0.15,
+          [
+            0.0,
+            0.0
+          ],
+          "snap"
+        ],
+        [
+          0.72,
+          [
+            0.0,
+            0.0
+          ],
+          "cubicIn"
+        ],
+        [
+          1.0,
+          [
+            1.2,
+            -1.1
+          ]
+        ]
+      ],
+      "segments": 14,
+      "texture": "marionette_thread_glow",
+      "textureSpeed": 2.4,
+      "width": [
+        [
+          0.0,
+          0.3,
+          "snap"
+        ],
+        [
+          0.18,
+          1.7,
+          "settle"
+        ],
+        [
+          0.72,
+          1.15,
+          "cubicIn"
+        ],
+        [
+          1.0,
+          0.0
+        ]
+      ],
+      "taper": [
+        0.14,
+        0.14
+      ],
+      "color": [
+        [
+          0.0,
+          "deep_sapphire",
+          "snap"
+        ],
+        [
+          0.2,
+          "celestial_sapphire",
+          "settle"
+        ],
+        [
+          0.74,
+          "champagne_star",
+          "cubicIn"
+        ],
+        [
+          1.0,
+          "deep_sapphire"
+        ]
+      ],
+      "fade": [
+        [
+          0.0,
+          0.26,
+          "snap"
+        ],
+        [
+          0.16,
+          0.02,
+          "linear"
+        ],
+        [
+          0.76,
+          0.18,
+          "cubicIn"
+        ],
+        [
+          1.0,
+          1.0
+        ]
+      ],
+      "lightEmission": 0.68,
+      "brightness": 1.38
+    },
+    {
+      "name": "b2_syzygy_star_glint",
+      "kind": "sprite",
+      "beat": "2",
+      "at": 1.06,
+      "count": 1,
+      "point": "orrery_core",
+      "texture": "sakuga_cel_sparks_fb",
+      "flipbook": {
+        "layout": "4x4",
+        "mode": "OneShot",
+        "fps": 22
+      },
+      "lifetime": 0.48,
+      "speed": 0.0,
+      "size": [
+        [
+          0.0,
+          0.45,
+          "snap"
+        ],
+        [
+          0.22,
+          2.38,
+          "settle"
+        ],
+        [
+          0.72,
+          1.72,
+          "cubicIn"
+        ],
+        [
+          1.0,
+          0.15
+        ]
+      ],
+      "rotation": 14,
+      "color": "champagne_star",
+      "transparency": [
+        [
+          0.0,
+          0.08,
+          "expoOut"
+        ],
+        [
+          0.68,
+          0.2,
+          "cubicIn"
+        ],
+        [
+          1.0,
+          1.0
+        ]
+      ],
+      "lightEmission": 0.58,
+      "brightness": 1.22
+    },
+    {
+      "name": "b3_celestial_star_motes",
+      "kind": "sprite",
+      "beat": "3",
+      "at": 0.28,
+      "for": 1.42,
+      "rate": 18,
+      "point": "orrery_core",
+      "texture": "aurora_star_dust",
+      "shape": {
+        "type": "Sphere",
+        "size": [
+          6.4,
+          5.2,
+          6.4
+        ],
+        "inOut": "Outward"
+      },
+      "speed": [
+        0.25,
+        0.9
+      ],
+      "drag": 2.4,
+      "lifetime": [
+        0.55,
+        0.85
+      ],
+      "size": [
+        [
+          0.0,
+          0.18,
+          "expoOut"
+        ],
+        [
+          0.35,
+          0.46,
+          "cubicInOut"
+        ],
+        [
+          1.0,
+          0.06
+        ]
+      ],
+      "color": [
+        [
+          0.0,
+          "champagne_star",
+          "expoOut"
+        ],
+        [
+          0.55,
+          "celestial_sapphire",
+          "cubicIn"
+        ],
+        [
+          1.0,
+          "antique_brass"
+        ]
+      ],
+      "transparency": [
+        [
+          0.0,
+          0.65,
+          "expoOut"
+        ],
+        [
+          0.24,
+          0.08,
+          "linear"
+        ],
+        [
+          0.78,
+          0.28,
+          "cubicIn"
+        ],
+        [
+          1.0,
+          1.0
+        ]
+      ],
+      "lightEmission": 0.62,
+      "brightness": 1.14
+    },
+    {
+      "name": "l1_orrery_brass_key",
+      "kind": "light",
+      "beat": "1",
+      "at": 0.06,
+      "life": 2.42,
+      "point": "light_brass_key",
+      "color": [
+        [
+          0.0,
+          "antique_brass",
+          "expoOut"
+        ],
+        [
+          0.44,
+          "gilded_gold",
+          "snap"
+        ],
+        [
+          0.7,
+          "gilded_gold",
+          "cubicIn"
+        ],
+        [
+          1.0,
+          "obsidian_bronze"
+        ]
+      ],
+      "range": 10,
+      "brightness": [
+        [
+          0.0,
+          0.25,
+          "expoOut"
+        ],
+        [
+          0.18,
+          1.8,
+          "expoIn"
+        ],
+        [
+          0.45,
+          2.3,
+          "settle"
+        ],
+        [
+          0.84,
+          1.6,
+          "cubicIn"
+        ],
+        [
+          1.0,
+          0.0
+        ]
+      ]
+    },
+    {
+      "name": "l2_orrery_sapphire_rim",
+      "kind": "light",
+      "beat": "2",
+      "at": 0.12,
+      "life": 2.32,
+      "point": "light_sapphire_rim",
+      "color": [
+        [
+          0.0,
+          "deep_sapphire",
+          "expoOut"
+        ],
+        [
+          0.46,
+          "celestial_sapphire",
+          "settle"
+        ],
+        [
+          1.0,
+          "deep_sapphire"
+        ]
+      ],
+      "range": 9.5,
+      "brightness": [
+        [
+          0.0,
+          0.2,
+          "expoOut"
+        ],
+        [
+          0.22,
+          1.6,
+          "expoIn"
+        ],
+        [
+          0.46,
+          2.2,
+          "settle"
+        ],
+        [
+          0.84,
+          1.4,
+          "cubicIn"
+        ],
+        [
+          1.0,
+          0.0
+        ]
+      ]
+    },
+    {
+      "name": "v1_orrery_gallery_vignette",
+      "kind": "lens",
+      "beat": "2",
+      "at": 0.08,
+      "life": 2.38,
+      "vignette": [
+        [
+          0.0,
+          0.0,
+          "expoOut"
+        ],
+        [
+          0.16,
+          0.36,
+          "cubicInOut"
+        ],
+        [
+          0.82,
+          0.34,
+          "cubicIn"
+        ],
+        [
+          1.0,
+          0.0
+        ]
+      ],
+      "vignetteColor": "obsidian_bronze"
+    }
+  ]
+}

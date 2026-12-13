@@ -1,0 +1,4592 @@
+{
+ "version": 3,
+ "tier": "simple",
+ "mode": "burst",
+ "scale_tier": "medium",
+ "art_style": "anime_sakuga",
+ "gameplay_role": "projectile",
+ "duration": 2.85,
+ "hits": [
+  1.74
+ ],
+ "hitstop": [
+  {
+   "at": 1.74,
+   "hold": 0.08,
+   "span": 0.04
+  }
+ ],
+ "about": "Serpent Spirit Tether (Wave 2 Showcase 4/6 \u2014 Medium 28-Stud Bezier-Path Projectile): Coiling 3D Imperial-Jade & Gold Spirit Dragon weaving along a sweeping cubic Bezier `path` from caster [0, 0, 0] to distant target [0, 0, -28] with multi-segment `tendril_whip` + `dragon_scale_energy` (`toon: true`, `outline`, gold `rim`), path-walking spirit flames & caustic mist, live trailed scale swarm, and a coiling `slash_split` spirit bite at the target.",
+ "palette": {
+  "obsidian_ink": [
+   4,
+   16,
+   16
+  ],
+  "ink_pine": [
+   6,
+   32,
+   29
+  ],
+  "spirit_teal": [
+   14,
+   116,
+   144
+  ],
+  "spirit_jade": [
+   0,
+   230,
+   168
+  ],
+  "amber_gold": [
+   235,
+   165,
+   32
+  ],
+  "dragon_gold": [
+   255,
+   209,
+   102
+  ],
+  "jade_cream": [
+   216,
+   255,
+   240
+  ]
+ },
+ "points": {
+  "caster_ground": [
+   0.0,
+   0.14,
+   0.0
+  ],
+  "caster_ground_hi": [
+   0.0,
+   0.34,
+   0.0
+  ],
+  "target_ground": [
+   0.0,
+   0.14,
+   -28.0
+  ],
+  "target_ground_hi": [
+   0.0,
+   0.36,
+   -28.0
+  ],
+  "target_mid": [
+   0.0,
+   3.5,
+   -28.0
+  ]
+ },
+ "beats": {
+  "spirit_summon_coil": 0.08,
+  "bezier_dragon_lunge": 0.96,
+  "coiling_spirit_bite": 1.74,
+  "scale_mist_dissolve": 2.28
+ },
+ "booth": {
+  "scene": "bare",
+  "sky": "night",
+  "ground": "Basalt",
+  "stage": "duel",
+  "targetPos": [
+   0.0,
+   0.0,
+   -28.0
+  ],
+  "hideMarkers": true,
+  "views": [
+   "hero",
+   "side",
+   "front",
+   "top"
+  ],
+  "motion": {
+   "actor": false,
+   "weapon": false
+  },
+  "viewDefs": {
+   "hero": {
+    "pos": [
+     27.0,
+     14.5,
+     -2.5
+    ],
+    "look": [
+     0.0,
+     4.5,
+     -14.0
+    ],
+    "fov": 54
+   },
+   "side": {
+    "pos": [
+     34.0,
+     9.5,
+     -14.0
+    ],
+    "look": [
+     0.0,
+     4.5,
+     -14.0
+    ],
+    "fov": 54
+   },
+   "front": {
+    "pos": [
+     14.0,
+     10.5,
+     -42.0
+    ],
+    "look": [
+     0.0,
+     4.5,
+     -14.0
+    ],
+    "fov": 54
+   },
+   "top": {
+    "pos": [
+     0.0,
+     45.0,
+     -13.0
+    ],
+    "look": [
+     0.0,
+     3.0,
+     -14.0
+    ],
+    "fov": 54
+   }
+  }
+ },
+ "layers": [
+  {
+   "name": "b1_caster_spirit_highlight",
+   "kind": "highlight",
+   "beat": "1",
+   "at": 0.02,
+   "life": 0.68,
+   "target": "@body",
+   "fill": [
+    [
+     0.0,
+     "spirit_jade"
+    ],
+    [
+     0.7,
+     "dragon_gold"
+    ],
+    [
+     1.0,
+     "spirit_teal"
+    ]
+   ],
+   "outline": [
+    [
+     0.0,
+     "dragon_gold"
+    ],
+    [
+     0.5,
+     "jade_cream"
+    ],
+    [
+     1.0,
+     "spirit_jade"
+    ]
+   ],
+   "fillTransparency": [
+    [
+     0.0,
+     0.85
+    ],
+    [
+     0.35,
+     0.45
+    ],
+    [
+     0.85,
+     0.35
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ],
+   "outlineTransparency": [
+    [
+     0.0,
+     0.6
+    ],
+    [
+     0.25,
+     0.0
+    ],
+    [
+     0.85,
+     0.0
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ]
+  },
+  {
+   "name": "b1_caster_ink_anchor_disc",
+   "kind": "mesh",
+   "beat": "1",
+   "at": 0.0,
+   "life": 0.88,
+   "point": [
+    0.0,
+    0.09,
+    0.0
+   ],
+   "shell": "ground_crack_disc",
+   "shape": "disc",
+   "material": "SmoothPlastic",
+   "toon": true,
+   "step": 12,
+   "texture": "ground_fissure_mono",
+   "surface": 1,
+   "color": [
+    [
+     0.0,
+     "obsidian_ink"
+    ],
+    [
+     0.6,
+     "ink_pine"
+    ],
+    [
+     1.0,
+     "obsidian_ink"
+    ]
+   ],
+   "spin": [
+    0,
+    35,
+    0
+   ],
+   "scale": [
+    [
+     0.0,
+     [
+      2.0,
+      1.0,
+      2.0
+     ]
+    ],
+    [
+     0.22,
+     [
+      7.2,
+      1.0,
+      7.2
+     ]
+    ],
+    [
+     0.84,
+     [
+      7.8,
+      1.0,
+      7.8
+     ]
+    ],
+    [
+     1.0,
+     [
+      5.5,
+      1.0,
+      5.5
+     ]
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.85
+    ],
+    [
+     0.18,
+     0.08
+    ],
+    [
+     0.8,
+     0.2
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ]
+  },
+  {
+   "name": "b1_caster_caustic_pool",
+   "kind": "mesh",
+   "beat": "1",
+   "at": 0.0,
+   "life": 0.86,
+   "point": "caster_ground",
+   "shell": "ground_crack_disc",
+   "shape": "disc",
+   "material": "Neon",
+   "texture": "flow_water_caustic_fb",
+   "surface": 1,
+   "flipbook": {
+    "layout": "4x4",
+    "mode": "Loop",
+    "fps": 18
+   },
+   "edgeFade": 0.16,
+   "color": [
+    [
+     0.0,
+     "spirit_teal"
+    ],
+    [
+     0.45,
+     "spirit_jade"
+    ],
+    [
+     0.85,
+     "dragon_gold"
+    ],
+    [
+     1.0,
+     "ink_pine"
+    ]
+   ],
+   "spin": [
+    0,
+    75,
+    0
+   ],
+   "scale": [
+    [
+     0.0,
+     [
+      1.6,
+      1.0,
+      1.6
+     ]
+    ],
+    [
+     0.24,
+     [
+      6.4,
+      1.0,
+      6.4
+     ]
+    ],
+    [
+     0.82,
+     [
+      7.2,
+      1.0,
+      7.2
+     ]
+    ],
+    [
+     1.0,
+     [
+      5.0,
+      1.0,
+      5.0
+     ]
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.85
+    ],
+    [
+     0.18,
+     0.16
+    ],
+    [
+     0.78,
+     0.28
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ]
+  },
+  {
+   "name": "b1_caster_pool_torus",
+   "kind": "mesh",
+   "beat": "1",
+   "at": 0.02,
+   "life": 0.82,
+   "point": "caster_ground_hi",
+   "shell": "shockwave_torus",
+   "shape": "torus",
+   "material": "SmoothPlastic",
+   "toon": true,
+   "step": 12,
+   "texture": "dragon_scale_energy",
+   "surface": 1,
+   "outline": "obsidian_ink",
+   "outlineWidth": 0.045,
+   "color": [
+    [
+     0.0,
+     "spirit_teal"
+    ],
+    [
+     0.5,
+     "spirit_jade"
+    ],
+    [
+     1.0,
+     "amber_gold"
+    ]
+   ],
+   "uvScroll": [
+    1.4,
+    0.0
+   ],
+   "spin": [
+    0,
+    -110,
+    0
+   ],
+   "scale": [
+    [
+     0.0,
+     [
+      2.0,
+      0.6,
+      2.0
+     ]
+    ],
+    [
+     0.24,
+     [
+      6.6,
+      1.0,
+      6.6
+     ]
+    ],
+    [
+     0.82,
+     [
+      7.0,
+      0.9,
+      7.0
+     ]
+    ],
+    [
+     1.0,
+     [
+      4.5,
+      0.4,
+      4.5
+     ]
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.88
+    ],
+    [
+     0.18,
+     0.12
+    ],
+    [
+     0.8,
+     0.24
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ]
+  },
+  {
+   "name": "b1_caster_summon_dragon_coil",
+   "kind": "mesh",
+   "beat": "1",
+   "at": 0.04,
+   "life": 0.72,
+   "point": [
+    0.0,
+    0.35,
+    0.0
+   ],
+   "shell": "tendril_whip",
+   "shape": "spiral",
+   "pivot": "base",
+   "material": "SmoothPlastic",
+   "toon": true,
+   "step": 12,
+   "texture": "dragon_scale_energy",
+   "surface": 1,
+   "outline": "obsidian_ink",
+   "outlineWidth": 0.05,
+   "rim": {
+    "color": "dragon_gold",
+    "scale": 1.07,
+    "transparency": 0.48
+   },
+   "color": [
+    [
+     0.0,
+     "spirit_teal"
+    ],
+    [
+     0.4,
+     "spirit_jade"
+    ],
+    [
+     0.8,
+     "dragon_gold"
+    ],
+    [
+     1.0,
+     "spirit_jade"
+    ]
+   ],
+   "uvScroll": [
+    0.0,
+    -2.4
+   ],
+   "spin": [
+    0,
+    260,
+    0
+   ],
+   "scale": [
+    [
+     0.0,
+     [
+      1.8,
+      0.8,
+      1.8
+     ]
+    ],
+    [
+     0.28,
+     [
+      3.4,
+      4.4,
+      3.4
+     ]
+    ],
+    [
+     0.8,
+     [
+      3.6,
+      4.8,
+      3.6
+     ]
+    ],
+    [
+     1.0,
+     [
+      2.2,
+      3.4,
+      2.2
+     ]
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.82
+    ],
+    [
+     0.18,
+     0.04
+    ],
+    [
+     0.82,
+     0.12
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ]
+  },
+  {
+   "name": "b1_caster_summon_spiral",
+   "kind": "mesh",
+   "beat": "1",
+   "at": 0.06,
+   "life": 0.7,
+   "point": [
+    0.0,
+    0.35,
+    0.0
+   ],
+   "rotate": [
+    0,
+    180,
+    0
+   ],
+   "shell": "vortex_spiral",
+   "shape": "spiral",
+   "pivot": "base",
+   "material": "Neon",
+   "step": 12,
+   "texture": "dragon_scale_energy",
+   "surface": 1,
+   "color": [
+    [
+     0.0,
+     "amber_gold"
+    ],
+    [
+     0.5,
+     "spirit_jade"
+    ],
+    [
+     1.0,
+     "spirit_teal"
+    ]
+   ],
+   "uvScroll": [
+    2.2,
+    0.0
+   ],
+   "spin": [
+    0,
+    -280,
+    0
+   ],
+   "scale": [
+    [
+     0.0,
+     [
+      2.2,
+      1.2,
+      2.2
+     ]
+    ],
+    [
+     0.3,
+     [
+      4.2,
+      6.8,
+      4.2
+     ]
+    ],
+    [
+     0.85,
+     [
+      4.6,
+      7.6,
+      4.6
+     ]
+    ],
+    [
+     1.0,
+     [
+      2.6,
+      5.5,
+      2.6
+     ]
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.85
+    ],
+    [
+     0.2,
+     0.18
+    ],
+    [
+     0.82,
+     0.3
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ]
+  },
+  {
+   "name": "b1_caster_mane_flames",
+   "kind": "sprite",
+   "beat": "1",
+   "at": 0.08,
+   "count": 8,
+   "point": [
+    0.0,
+    1.6,
+    0.0
+   ],
+   "orientation": "FacingCameraWorldUp",
+   "groundLift": 1.6,
+   "texture": "sakuga_flame_lick_fb",
+   "flipbook": {
+    "layout": "4x4",
+    "mode": "OneShot",
+    "fps": 18,
+    "startRandom": true
+   },
+   "shape": {
+    "type": "Cylinder",
+    "size": [
+     4.5,
+     4.2,
+     4.5
+    ],
+    "inOut": "Outward"
+   },
+   "speed": [
+    1.5,
+    4.5
+   ],
+   "spread": 32,
+   "drag": 1.8,
+   "acceleration": [
+    0,
+    5.0,
+    0
+   ],
+   "lifetime": [
+    0.42,
+    0.64
+   ],
+   "size": [
+    [
+     0.0,
+     1.8
+    ],
+    [
+     0.4,
+     3.6
+    ],
+    [
+     1.0,
+     1.2
+    ]
+   ],
+   "rotation": [
+    -12,
+    12
+   ],
+   "color": [
+    [
+     0.0,
+     "dragon_gold"
+    ],
+    [
+     0.38,
+     "spirit_jade"
+    ],
+    [
+     0.8,
+     "spirit_teal"
+    ],
+    [
+     1.0,
+     "ink_pine"
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.55
+    ],
+    [
+     0.2,
+     0.12
+    ],
+    [
+     0.8,
+     0.45
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ],
+   "lightEmission": 0.75,
+   "brightness": 1.05
+  },
+  {
+   "name": "b1_caster_spirit_sparks",
+   "kind": "sprite",
+   "beat": "1",
+   "at": 0.04,
+   "for": 0.62,
+   "rate": 52,
+   "point": "caster_ground",
+   "groundLift": 0.6,
+   "texture": "spark",
+   "direction": "Top",
+   "shape": {
+    "type": "Disc",
+    "size": [
+     7.0,
+     0.5,
+     7.0
+    ]
+   },
+   "speed": [
+    6,
+    14
+   ],
+   "spread": 25,
+   "drag": 1.0,
+   "acceleration": [
+    0,
+    4.0,
+    0
+   ],
+   "lifetime": [
+    0.36,
+    0.62
+   ],
+   "orientation": "VelocityParallel",
+   "squash": [
+    [
+     0.0,
+     0.6
+    ],
+    [
+     0.5,
+     1.4
+    ],
+    [
+     1.0,
+     0.3
+    ]
+   ],
+   "size": [
+    [
+     0.0,
+     0.28
+    ],
+    [
+     0.4,
+     0.78
+    ],
+    [
+     1.0,
+     0.14
+    ]
+   ],
+   "color": [
+    [
+     0.0,
+     "dragon_gold"
+    ],
+    [
+     0.45,
+     "spirit_jade"
+    ],
+    [
+     1.0,
+     "spirit_teal"
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.7
+    ],
+    [
+     0.2,
+     0.1
+    ],
+    [
+     0.85,
+     0.25
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ],
+   "lightEmission": 0.85,
+   "brightness": 1.08
+  },
+  {
+   "name": "b1_caster_light",
+   "kind": "light",
+   "beat": "1",
+   "at": 0.02,
+   "life": 0.74,
+   "point": [
+    0.0,
+    3.2,
+    0.0
+   ],
+   "color": [
+    [
+     0.0,
+     "spirit_teal"
+    ],
+    [
+     0.55,
+     "spirit_jade"
+    ],
+    [
+     1.0,
+     "dragon_gold"
+    ]
+   ],
+   "range": [
+    [
+     0.0,
+     14
+    ],
+    [
+     0.6,
+     26
+    ],
+    [
+     1.0,
+     16
+    ]
+   ],
+   "brightness": [
+    [
+     0.0,
+     0.9
+    ],
+    [
+     0.6,
+     3.2
+    ],
+    [
+     1.0,
+     1.2
+    ]
+   ]
+  },
+  {
+   "name": "b2_dragon_head_snout",
+   "kind": "mesh",
+   "beat": "2",
+   "at": 0.58,
+   "life": 1.06,
+   "point": [
+    0.0,
+    3.2,
+    -1.0
+   ],
+   "rotate": [
+    -90.0,
+    0.0,
+    0.0
+   ],
+   "path": {
+    "points": [
+     [
+      0.0,
+      -0.0,
+      0.0
+     ],
+     [
+      16.0,
+      9.0,
+      7.0
+     ],
+     [
+      -15.0,
+      18.0,
+      3.8
+     ],
+     [
+      0.0,
+      27.0,
+      0.3
+     ]
+    ],
+    "keys": 24,
+    "ease": "inOut"
+   },
+   "shell": "slash_thrust_lance",
+   "shape": "cone",
+   "pivot": "base",
+   "material": "SmoothPlastic",
+   "toon": true,
+   "step": 12,
+   "texture": "dragon_scale_energy",
+   "surface": 1,
+   "outline": "obsidian_ink",
+   "outlineWidth": 0.055,
+   "rim": {
+    "color": "dragon_gold",
+    "scale": 1.08,
+    "transparency": 0.42
+   },
+   "color": [
+    [
+     0.0,
+     "spirit_jade"
+    ],
+    [
+     0.45,
+     "dragon_gold"
+    ],
+    [
+     0.85,
+     "spirit_jade"
+    ],
+    [
+     1.0,
+     "jade_cream"
+    ]
+   ],
+   "uvScroll": [
+    0.0,
+    -3.2
+   ],
+   "scale": [
+    [
+     0.0,
+     [
+      1.2,
+      1.8,
+      1.2
+     ]
+    ],
+    [
+     0.12,
+     [
+      2.4,
+      3.8,
+      2.4
+     ]
+    ],
+    [
+     0.9,
+     [
+      2.6,
+      4.0,
+      2.6
+     ]
+    ],
+    [
+     1.0,
+     [
+      1.8,
+      2.6,
+      1.8
+     ]
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.55
+    ],
+    [
+     0.1,
+     0.02
+    ],
+    [
+     0.92,
+     0.06
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ]
+  },
+  {
+   "name": "b2_dragon_head_horns",
+   "kind": "mesh",
+   "beat": "2",
+   "at": 0.58,
+   "life": 1.06,
+   "point": [
+    0.0,
+    3.2,
+    -1.0
+   ],
+   "rotate": [
+    -90.0,
+    0.0,
+    0.0
+   ],
+   "path": {
+    "points": [
+     [
+      0.0,
+      -0.0,
+      0.0
+     ],
+     [
+      16.0,
+      9.0,
+      7.0
+     ],
+     [
+      -15.0,
+      18.0,
+      3.8
+     ],
+     [
+      0.0,
+      27.0,
+      0.3
+     ]
+    ],
+    "keys": 24,
+    "ease": "inOut"
+   },
+   "shell": "aura_crown",
+   "shape": "crown",
+   "pivot": "base",
+   "material": "Neon",
+   "step": 12,
+   "texture": "dragon_scale_energy",
+   "surface": 1,
+   "outline": "obsidian_ink",
+   "outlineWidth": 0.04,
+   "color": [
+    [
+     0.0,
+     "amber_gold"
+    ],
+    [
+     0.45,
+     "dragon_gold"
+    ],
+    [
+     0.85,
+     "spirit_jade"
+    ],
+    [
+     1.0,
+     "dragon_gold"
+    ]
+   ],
+   "uvScroll": [
+    0.0,
+    -2.6
+   ],
+   "spin": [
+    0,
+    160,
+    0
+   ],
+   "scale": [
+    [
+     0.0,
+     [
+      1.4,
+      1.5,
+      1.4
+     ]
+    ],
+    [
+     0.14,
+     [
+      3.0,
+      3.4,
+      3.0
+     ]
+    ],
+    [
+     0.9,
+     [
+      3.2,
+      3.6,
+      3.2
+     ]
+    ],
+    [
+     1.0,
+     [
+      2.0,
+      2.2,
+      2.0
+     ]
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.65
+    ],
+    [
+     0.12,
+     0.12
+    ],
+    [
+     0.92,
+     0.16
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ]
+  },
+  {
+   "name": "b2_dragon_body_seg1",
+   "kind": "mesh",
+   "beat": "2",
+   "at": 0.64,
+   "life": 1.04,
+   "point": [
+    0.0,
+    3.2,
+    -1.0
+   ],
+   "rotate": [
+    -90.0,
+    0.0,
+    0.0
+   ],
+   "path": {
+    "points": [
+     [
+      0.0,
+      -0.0,
+      0.0
+     ],
+     [
+      16.0,
+      9.0,
+      7.0
+     ],
+     [
+      -15.0,
+      18.0,
+      3.8
+     ],
+     [
+      0.0,
+      27.0,
+      0.3
+     ]
+    ],
+    "keys": 24,
+    "ease": "inOut"
+   },
+   "shell": "tendril_whip",
+   "shape": "spiral",
+   "pivot": "base",
+   "material": "SmoothPlastic",
+   "toon": true,
+   "step": 12,
+   "texture": "dragon_scale_energy",
+   "surface": 1,
+   "outline": "obsidian_ink",
+   "outlineWidth": 0.055,
+   "rim": {
+    "color": "dragon_gold",
+    "scale": 1.07,
+    "transparency": 0.45
+   },
+   "color": [
+    [
+     0.0,
+     "spirit_jade"
+    ],
+    [
+     0.55,
+     "spirit_teal"
+    ],
+    [
+     0.88,
+     "spirit_jade"
+    ],
+    [
+     1.0,
+     "dragon_gold"
+    ]
+   ],
+   "uvScroll": [
+    0.0,
+    -3.4
+   ],
+   "spin": [
+    0,
+    210,
+    0
+   ],
+   "scale": [
+    [
+     0.0,
+     [
+      1.6,
+      2.4,
+      1.6
+     ]
+    ],
+    [
+     0.14,
+     [
+      3.0,
+      5.2,
+      3.0
+     ]
+    ],
+    [
+     0.88,
+     [
+      2.8,
+      5.0,
+      2.8
+     ]
+    ],
+    [
+     1.0,
+     [
+      1.4,
+      3.0,
+      1.4
+     ]
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.5
+    ],
+    [
+     0.1,
+     0.02
+    ],
+    [
+     0.9,
+     0.08
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ]
+  },
+  {
+   "name": "b2_dragon_body_seg2",
+   "kind": "mesh",
+   "beat": "2",
+   "at": 0.72,
+   "life": 1.02,
+   "point": [
+    0.0,
+    3.2,
+    -1.0
+   ],
+   "rotate": [
+    -90.0,
+    0.0,
+    0.0
+   ],
+   "path": {
+    "points": [
+     [
+      0.0,
+      -0.0,
+      0.0
+     ],
+     [
+      16.0,
+      9.0,
+      7.0
+     ],
+     [
+      -15.0,
+      18.0,
+      3.8
+     ],
+     [
+      0.0,
+      27.0,
+      0.3
+     ]
+    ],
+    "keys": 24,
+    "ease": "inOut"
+   },
+   "shell": "tendril_whip",
+   "shape": "spiral",
+   "pivot": "base",
+   "material": "SmoothPlastic",
+   "toon": true,
+   "step": 12,
+   "texture": "dragon_scale_energy",
+   "surface": 1,
+   "outline": "obsidian_ink",
+   "outlineWidth": 0.05,
+   "color": [
+    [
+     0.0,
+     "spirit_teal"
+    ],
+    [
+     0.45,
+     "spirit_jade"
+    ],
+    [
+     0.85,
+     "amber_gold"
+    ],
+    [
+     1.0,
+     "spirit_teal"
+    ]
+   ],
+   "uvScroll": [
+    0.0,
+    -3.2
+   ],
+   "spin": [
+    0,
+    -195,
+    0
+   ],
+   "scale": [
+    [
+     0.0,
+     [
+      1.5,
+      2.4,
+      1.5
+     ]
+    ],
+    [
+     0.16,
+     [
+      2.8,
+      5.0,
+      2.8
+     ]
+    ],
+    [
+     0.88,
+     [
+      2.6,
+      4.8,
+      2.6
+     ]
+    ],
+    [
+     1.0,
+     [
+      1.1,
+      2.8,
+      1.1
+     ]
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.55
+    ],
+    [
+     0.12,
+     0.04
+    ],
+    [
+     0.9,
+     0.12
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ]
+  },
+  {
+   "name": "b2_dragon_body_seg3",
+   "kind": "mesh",
+   "beat": "2",
+   "at": 0.8,
+   "life": 0.98,
+   "point": [
+    0.0,
+    3.2,
+    -1.0
+   ],
+   "rotate": [
+    -90.0,
+    0.0,
+    0.0
+   ],
+   "path": {
+    "points": [
+     [
+      0.0,
+      -0.0,
+      0.0
+     ],
+     [
+      16.0,
+      9.0,
+      7.0
+     ],
+     [
+      -15.0,
+      18.0,
+      3.8
+     ],
+     [
+      0.0,
+      27.0,
+      0.3
+     ]
+    ],
+    "keys": 24,
+    "ease": "inOut"
+   },
+   "shell": "tendril_whip",
+   "shape": "spiral",
+   "pivot": "base",
+   "material": "SmoothPlastic",
+   "toon": true,
+   "step": 12,
+   "texture": "dragon_scale_energy",
+   "surface": 1,
+   "outline": "obsidian_ink",
+   "outlineWidth": 0.045,
+   "color": [
+    [
+     0.0,
+     "ink_pine"
+    ],
+    [
+     0.35,
+     "spirit_teal"
+    ],
+    [
+     0.75,
+     "spirit_jade"
+    ],
+    [
+     1.0,
+     "ink_pine"
+    ]
+   ],
+   "uvScroll": [
+    0.0,
+    -3.6
+   ],
+   "spin": [
+    0,
+    240,
+    0
+   ],
+   "scale": [
+    [
+     0.0,
+     [
+      1.2,
+      2.2,
+      1.2
+     ]
+    ],
+    [
+     0.18,
+     [
+      2.2,
+      4.6,
+      2.2
+     ]
+    ],
+    [
+     0.88,
+     [
+      2.0,
+      4.2,
+      2.0
+     ]
+    ],
+    [
+     1.0,
+     [
+      0.9,
+      2.4,
+      0.9
+     ]
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.6
+    ],
+    [
+     0.14,
+     0.06
+    ],
+    [
+     0.88,
+     0.18
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ]
+  },
+  {
+   "name": "b2_dragon_energy_wake_coil",
+   "kind": "mesh",
+   "beat": "2",
+   "at": 0.62,
+   "life": 1.06,
+   "point": [
+    0.0,
+    3.2,
+    -1.0
+   ],
+   "rotate": [
+    -90.0,
+    0.0,
+    0.0
+   ],
+   "path": {
+    "points": [
+     [
+      0.0,
+      -0.0,
+      0.0
+     ],
+     [
+      16.0,
+      9.0,
+      7.0
+     ],
+     [
+      -15.0,
+      18.0,
+      3.8
+     ],
+     [
+      0.0,
+      27.0,
+      0.3
+     ]
+    ],
+    "keys": 24,
+    "ease": "inOut"
+   },
+   "shell": "vortex_spiral",
+   "shape": "spiral",
+   "pivot": "base",
+   "material": "Neon",
+   "step": 12,
+   "texture": "blade_slash_streak",
+   "surface": 1,
+   "color": [
+    [
+     0.0,
+     "dragon_gold"
+    ],
+    [
+     0.45,
+     "spirit_jade"
+    ],
+    [
+     1.0,
+     "spirit_teal"
+    ]
+   ],
+   "uvScroll": [
+    3.2,
+    0.0
+   ],
+   "spin": [
+    0,
+    340,
+    0
+   ],
+   "scale": [
+    [
+     0.0,
+     [
+      1.6,
+      3.0,
+      1.6
+     ]
+    ],
+    [
+     0.16,
+     [
+      3.2,
+      6.2,
+      3.2
+     ]
+    ],
+    [
+     0.9,
+     [
+      3.0,
+      5.8,
+      3.0
+     ]
+    ],
+    [
+     1.0,
+     [
+      1.2,
+      3.2,
+      1.2
+     ]
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.65
+    ],
+    [
+     0.14,
+     0.16
+    ],
+    [
+     0.88,
+     0.28
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ]
+  },
+  {
+   "name": "b2_scurve_gate_ring_a",
+   "kind": "mesh",
+   "beat": "2",
+   "at": 0.84,
+   "life": 0.78,
+   "point": [
+    4.4,
+    6.9,
+    -8.6
+   ],
+   "rotate": [
+    90.0,
+    -24.0,
+    0.0
+   ],
+   "shell": "shockwave_torus",
+   "shape": "torus",
+   "material": "SmoothPlastic",
+   "toon": true,
+   "step": 12,
+   "texture": "dragon_scale_energy",
+   "surface": 1,
+   "outline": "obsidian_ink",
+   "outlineWidth": 0.045,
+   "color": [
+    [
+     0.0,
+     "dragon_gold"
+    ],
+    [
+     0.4,
+     "spirit_jade"
+    ],
+    [
+     1.0,
+     "spirit_teal"
+    ]
+   ],
+   "uvScroll": [
+    1.8,
+    0.0
+   ],
+   "spin": [
+    0,
+    140,
+    0
+   ],
+   "scale": [
+    [
+     0.0,
+     [
+      1.2,
+      0.6,
+      1.2
+     ]
+    ],
+    [
+     0.22,
+     [
+      4.6,
+      1.1,
+      4.6
+     ]
+    ],
+    [
+     1.0,
+     [
+      6.4,
+      0.4,
+      6.4
+     ]
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.35
+    ],
+    [
+     0.2,
+     0.1
+    ],
+    [
+     0.76,
+     0.38
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ]
+  },
+  {
+   "name": "b2_scurve_gate_ring_b",
+   "kind": "mesh",
+   "beat": "2",
+   "at": 1.16,
+   "life": 0.72,
+   "point": [
+    -3.8,
+    6.2,
+    -20.4
+   ],
+   "rotate": [
+    90.0,
+    22.0,
+    0.0
+   ],
+   "shell": "shockwave_torus",
+   "shape": "torus",
+   "material": "SmoothPlastic",
+   "toon": true,
+   "step": 12,
+   "texture": "dragon_scale_energy",
+   "surface": 1,
+   "outline": "obsidian_ink",
+   "outlineWidth": 0.045,
+   "color": [
+    [
+     0.0,
+     "spirit_jade"
+    ],
+    [
+     0.45,
+     "dragon_gold"
+    ],
+    [
+     1.0,
+     "ink_pine"
+    ]
+   ],
+   "uvScroll": [
+    -1.8,
+    0.0
+   ],
+   "spin": [
+    0,
+    -140,
+    0
+   ],
+   "scale": [
+    [
+     0.0,
+     [
+      1.2,
+      0.6,
+      1.2
+     ]
+    ],
+    [
+     0.22,
+     [
+      4.8,
+      1.1,
+      4.8
+     ]
+    ],
+    [
+     1.0,
+     [
+      6.6,
+      0.4,
+      6.6
+     ]
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.35
+    ],
+    [
+     0.2,
+     0.1
+    ],
+    [
+     0.76,
+     0.38
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ]
+  },
+  {
+   "name": "b2_spirit_tether_beam_jade",
+   "kind": "beam",
+   "beat": "2",
+   "at": 0.6,
+   "life": 1.34,
+   "from": [
+    0.0,
+    5.2,
+    -1.0
+   ],
+   "to": [
+    0.0,
+    5.0,
+    -28.0
+   ],
+   "curve": [
+    15.5,
+    14.5
+   ],
+   "curveAxis": [
+    1.0,
+    0.0,
+    0.0
+   ],
+   "segments": 24,
+   "grow": 0.85,
+   "texture": "dragon_scale_energy",
+   "textureSpeed": -3.4,
+   "textureLength": 7.0,
+   "width": [
+    [
+     0.0,
+     1.4
+    ],
+    [
+     0.25,
+     2.2
+    ],
+    [
+     0.75,
+     1.6
+    ],
+    [
+     1.0,
+     0.1
+    ]
+   ],
+   "taper": [
+    0.7,
+    1.1
+   ],
+   "color": [
+    [
+     0.0,
+     "spirit_jade"
+    ],
+    [
+     0.55,
+     "spirit_teal"
+    ],
+    [
+     0.85,
+     "dragon_gold"
+    ],
+    [
+     1.0,
+     "ink_pine"
+    ]
+   ],
+   "lightEmission": 0.72,
+   "brightness": [
+    [
+     0.0,
+     1.1
+    ],
+    [
+     0.5,
+     1.02
+    ],
+    [
+     1.0,
+     0.2
+    ]
+   ],
+   "fade": [
+    [
+     0.0,
+     0.0
+    ],
+    [
+     0.76,
+     0.16
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ],
+   "softEnds": 0.08
+  },
+  {
+   "name": "b2_spirit_tether_beam_gold",
+   "kind": "beam",
+   "beat": "2",
+   "at": 0.64,
+   "life": 1.3,
+   "from": [
+    0.0,
+    5.6,
+    -1.0
+   ],
+   "to": [
+    0.0,
+    5.2,
+    -28.0
+   ],
+   "curve": [
+    13.5,
+    12.5
+   ],
+   "curveAxis": [
+    1.0,
+    0.0,
+    0.0
+   ],
+   "segments": 24,
+   "grow": 0.88,
+   "texture": "blade_slash_streak",
+   "textureSpeed": -4.6,
+   "textureLength": 8.0,
+   "width": [
+    [
+     0.0,
+     1.0
+    ],
+    [
+     0.25,
+     1.5
+    ],
+    [
+     0.75,
+     1.1
+    ],
+    [
+     1.0,
+     0.05
+    ]
+   ],
+   "taper": [
+    0.6,
+    1.0
+   ],
+   "color": [
+    [
+     0.0,
+     "amber_gold"
+    ],
+    [
+     0.45,
+     "dragon_gold"
+    ],
+    [
+     0.85,
+     "spirit_jade"
+    ],
+    [
+     1.0,
+     "ink_pine"
+    ]
+   ],
+   "lightEmission": 0.78,
+   "brightness": [
+    [
+     0.0,
+     1.12
+    ],
+    [
+     0.5,
+     1.0
+    ],
+    [
+     1.0,
+     0.2
+    ]
+   ],
+   "fade": [
+    [
+     0.0,
+     0.0
+    ],
+    [
+     0.76,
+     0.18
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ],
+   "softEnds": 0.08
+  },
+  {
+   "name": "b2_trailed_scale_swarm",
+   "kind": "swarm",
+   "beat": "2",
+   "at": 0.6,
+   "life": 1.24,
+   "spawn": 0.52,
+   "count": 32,
+   "point": [
+    0.0,
+    3.6,
+    -2.0
+   ],
+   "radius": 2.6,
+   "speed": [
+    3.0,
+    7.0
+   ],
+   "lifetime": [
+    0.68,
+    1.08
+   ],
+   "drag": 0.55,
+   "attract": {
+    "point": [
+     0.0,
+     3.8,
+     -28.0
+    ],
+    "strength": [
+     [
+      0.0,
+      26
+     ],
+     [
+      0.5,
+      48
+     ],
+     [
+      1.0,
+      72
+     ]
+    ],
+    "swirl": [
+     [
+      0.0,
+      24
+     ],
+     [
+      1.0,
+      14
+     ]
+    ]
+   },
+   "trail": {
+    "lifetime": 0.34
+   },
+   "size": [
+    [
+     0.0,
+     0.32
+    ],
+    [
+     0.5,
+     0.46
+    ],
+    [
+     1.0,
+     0.22
+    ]
+   ],
+   "color": [
+    [
+     0.0,
+     "dragon_gold"
+    ],
+    [
+     0.45,
+     "spirit_jade"
+    ],
+    [
+     1.0,
+     "spirit_teal"
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.45
+    ],
+    [
+     0.2,
+     0.06
+    ],
+    [
+     0.85,
+     0.2
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ]
+  },
+  {
+   "name": "b2_path_spirit_mane_flames",
+   "kind": "sprite",
+   "beat": "2",
+   "at": 0.6,
+   "for": 1.02,
+   "count": 20,
+   "point": [
+    0.0,
+    3.2,
+    -1.0
+   ],
+   "path": {
+    "points": [
+     [
+      0.0,
+      0.0,
+      0.0
+     ],
+     [
+      16.0,
+      7.0,
+      -9.0
+     ],
+     [
+      -15.0,
+      3.8,
+      -18.0
+     ],
+     [
+      0.0,
+      0.3,
+      -27.0
+     ]
+    ],
+    "segments": 10,
+    "ease": "inOut"
+   },
+   "texture": "sakuga_flame_lick_fb",
+   "flipbook": {
+    "layout": "4x4",
+    "mode": "OneShot",
+    "fps": 18,
+    "startRandom": true
+   },
+   "shape": {
+    "type": "Sphere",
+    "size": [
+     3.0,
+     2.5,
+     3.0
+    ],
+    "inOut": "Outward"
+   },
+   "speed": [
+    1.5,
+    4.5
+   ],
+   "drag": 1.8,
+   "acceleration": [
+    0,
+    4.2,
+    0
+   ],
+   "lifetime": [
+    0.38,
+    0.62
+   ],
+   "size": [
+    [
+     0.0,
+     2.2
+    ],
+    [
+     0.4,
+     4.4
+    ],
+    [
+     1.0,
+     1.4
+    ]
+   ],
+   "rotation": [
+    -18,
+    18
+   ],
+   "color": [
+    [
+     0.0,
+     "dragon_gold"
+    ],
+    [
+     0.38,
+     "spirit_jade"
+    ],
+    [
+     0.78,
+     "spirit_teal"
+    ],
+    [
+     1.0,
+     "ink_pine"
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.45
+    ],
+    [
+     0.2,
+     0.12
+    ],
+    [
+     0.8,
+     0.45
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ],
+   "lightEmission": 0.72,
+   "brightness": 1.05
+  },
+  {
+   "name": "b2_path_caustic_mist",
+   "kind": "sprite",
+   "beat": "2",
+   "at": 0.62,
+   "for": 1.02,
+   "count": 20,
+   "point": [
+    0.0,
+    3.2,
+    -1.0
+   ],
+   "path": {
+    "points": [
+     [
+      0.0,
+      0.0,
+      0.0
+     ],
+     [
+      16.0,
+      7.0,
+      -9.0
+     ],
+     [
+      -15.0,
+      3.8,
+      -18.0
+     ],
+     [
+      0.0,
+      0.3,
+      -27.0
+     ]
+    ],
+    "segments": 10,
+    "ease": "inOut"
+   },
+   "texture": "flow_water_caustic_fb",
+   "flipbook": {
+    "layout": "4x4",
+    "mode": "OneShot",
+    "fps": 16,
+    "startRandom": true
+   },
+   "shape": {
+    "type": "Sphere",
+    "size": [
+     3.5,
+     2.8,
+     3.5
+    ],
+    "inOut": "Outward"
+   },
+   "speed": [
+    1.2,
+    3.5
+   ],
+   "drag": 2.0,
+   "acceleration": [
+    0,
+    1.8,
+    0
+   ],
+   "lifetime": [
+    0.46,
+    0.72
+   ],
+   "size": [
+    [
+     0.0,
+     2.4
+    ],
+    [
+     0.45,
+     5.2
+    ],
+    [
+     1.0,
+     6.4
+    ]
+   ],
+   "rotation": [
+    0,
+    360
+   ],
+   "rotSpeed": [
+    -30,
+    30
+   ],
+   "color": [
+    [
+     0.0,
+     "spirit_jade"
+    ],
+    [
+     0.45,
+     "spirit_teal"
+    ],
+    [
+     1.0,
+     "ink_pine"
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.62
+    ],
+    [
+     0.22,
+     0.24
+    ],
+    [
+     0.78,
+     0.56
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ],
+   "lightEmission": 0.52,
+   "brightness": 1.02
+  },
+  {
+   "name": "b2_path_cel_wake_smoke",
+   "kind": "sprite",
+   "beat": "2",
+   "at": 0.66,
+   "for": 1.0,
+   "count": 16,
+   "point": [
+    0.0,
+    3.0,
+    -1.0
+   ],
+   "path": {
+    "points": [
+     [
+      0.0,
+      0.0,
+      0.0
+     ],
+     [
+      16.0,
+      7.0,
+      -9.0
+     ],
+     [
+      -15.0,
+      3.8,
+      -18.0
+     ],
+     [
+      0.0,
+      0.3,
+      -27.0
+     ]
+    ],
+    "segments": 8,
+    "ease": "inOut"
+   },
+   "texture": "sakuga_smoke_fb",
+   "flipbook": {
+    "layout": "4x4",
+    "mode": "OneShot",
+    "fps": 15,
+    "startRandom": true
+   },
+   "shape": {
+    "type": "Sphere",
+    "size": [
+     3.2,
+     2.2,
+     3.2
+    ],
+    "inOut": "Outward"
+   },
+   "speed": [
+    1.2,
+    3.2
+   ],
+   "drag": 2.2,
+   "acceleration": [
+    0,
+    1.5,
+    0
+   ],
+   "lifetime": [
+    0.48,
+    0.74
+   ],
+   "size": [
+    [
+     0.0,
+     2.2
+    ],
+    [
+     0.45,
+     4.8
+    ],
+    [
+     1.0,
+     5.8
+    ]
+   ],
+   "rotation": [
+    0,
+    360
+   ],
+   "rotSpeed": [
+    -22,
+    22
+   ],
+   "color": [
+    [
+     0.0,
+     "jade_cream"
+    ],
+    [
+     0.35,
+     "spirit_teal"
+    ],
+    [
+     1.0,
+     "ink_pine"
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.65
+    ],
+    [
+     0.22,
+     0.26
+    ],
+    [
+     0.78,
+     0.6
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ],
+   "lightEmission": 0.26,
+   "brightness": 0.98
+  },
+  {
+   "name": "b2_dragon_flight_light",
+   "kind": "light",
+   "beat": "2",
+   "at": 0.6,
+   "life": 1.06,
+   "point": [
+    0.0,
+    6.2,
+    -14.0
+   ],
+   "color": [
+    [
+     0.0,
+     "spirit_jade"
+    ],
+    [
+     0.5,
+     "dragon_gold"
+    ],
+    [
+     1.0,
+     "spirit_teal"
+    ]
+   ],
+   "range": [
+    [
+     0.0,
+     24
+    ],
+    [
+     0.5,
+     38
+    ],
+    [
+     1.0,
+     28
+    ]
+   ],
+   "brightness": [
+    [
+     0.0,
+     1.2
+    ],
+    [
+     0.5,
+     3.4
+    ],
+    [
+     1.0,
+     1.8
+    ]
+   ]
+  },
+  {
+   "name": "b3_spirit_pressure_world",
+   "kind": "world",
+   "beat": "3",
+   "at": 1.56,
+   "life": 0.84,
+   "exposure": [
+    [
+     0.0,
+     0.0
+    ],
+    [
+     0.12,
+     -0.52
+    ],
+    [
+     0.76,
+     -0.44
+    ],
+    [
+     1.0,
+     0.0
+    ]
+   ],
+   "sun": [
+    [
+     0.0,
+     1.0
+    ],
+    [
+     0.12,
+     0.56
+    ],
+    [
+     0.76,
+     0.64
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ],
+   "fogColor": "ink_pine",
+   "fogAmount": [
+    [
+     0.0,
+     0.0
+    ],
+    [
+     0.14,
+     0.18
+    ],
+    [
+     0.76,
+     0.12
+    ],
+    [
+     1.0,
+     0.0
+    ]
+   ]
+  },
+  {
+   "name": "b3_target_bite_highlight",
+   "kind": "highlight",
+   "beat": "3",
+   "at": 1.58,
+   "life": 0.72,
+   "target": "@victim",
+   "fill": [
+    [
+     0.0,
+     "dragon_gold"
+    ],
+    [
+     0.4,
+     "spirit_jade"
+    ],
+    [
+     1.0,
+     "spirit_teal"
+    ]
+   ],
+   "outline": [
+    [
+     0.0,
+     "jade_cream"
+    ],
+    [
+     0.5,
+     "dragon_gold"
+    ],
+    [
+     1.0,
+     "ink_pine"
+    ]
+   ],
+   "fillTransparency": [
+    [
+     0.0,
+     0.2
+    ],
+    [
+     0.5,
+     0.4
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ],
+   "outlineTransparency": [
+    [
+     0.0,
+     0.0
+    ],
+    [
+     0.75,
+     0.0
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ]
+  },
+  {
+   "name": "b3_bite_slash_split_impact",
+   "kind": "impact",
+   "beat": "3",
+   "impactMode": "slash_split",
+   "at": 1.6,
+   "life": 0.036,
+   "tint": "jade_cream"
+  },
+  {
+   "name": "b3_bite_lens_punch",
+   "kind": "lens",
+   "beat": "3",
+   "at": 1.66,
+   "life": 0.36,
+   "point": "target_mid",
+   "zoom": [
+    [
+     0.0,
+     0.32
+    ],
+    [
+     0.3,
+     0.12
+    ],
+    [
+     0.7,
+     0.0
+    ],
+    [
+     1.0,
+     0.0
+    ]
+   ],
+   "aberration": [
+    [
+     0.0,
+     0.2
+    ],
+    [
+     0.4,
+     0.06
+    ],
+    [
+     1.0,
+     0.0
+    ]
+   ],
+   "streaks": [
+    [
+     0.0,
+     0.34
+    ],
+    [
+     0.35,
+     0.1
+    ],
+    [
+     1.0,
+     0.0
+    ]
+   ],
+   "streakSpeed": 2.4,
+   "zoomColor": "dragon_gold"
+  },
+  {
+   "name": "b3_bite_shake",
+   "kind": "shake",
+   "beat": "3",
+   "at": 1.66,
+   "life": 0.56,
+   "amplitude": [
+    [
+     0.0,
+     0.0
+    ],
+    [
+     0.06,
+     1.4
+    ],
+    [
+     0.38,
+     0.55
+    ],
+    [
+     1.0,
+     0.0
+    ]
+   ],
+   "kick": [
+    -1.2,
+    0.9
+   ]
+  },
+  {
+   "name": "b3_bite_fov",
+   "kind": "fov",
+   "beat": "3",
+   "at": 1.66,
+   "life": 0.52,
+   "delta": [
+    [
+     0.0,
+     0.0
+    ],
+    [
+     0.08,
+     8.8
+    ],
+    [
+     0.42,
+     2.4
+    ],
+    [
+     1.0,
+     0.0
+    ]
+   ]
+  },
+  {
+   "name": "b3_target_coiling_dragon_spiral",
+   "kind": "mesh",
+   "beat": "3",
+   "at": 1.62,
+   "life": 0.84,
+   "point": "target_ground",
+   "shell": "vortex_spiral",
+   "shape": "spiral",
+   "pivot": "base",
+   "material": "SmoothPlastic",
+   "toon": true,
+   "step": 12,
+   "texture": "dragon_scale_energy",
+   "surface": 1,
+   "outline": "obsidian_ink",
+   "outlineWidth": 0.075,
+   "rim": {
+    "color": "dragon_gold",
+    "scale": 1.07,
+    "transparency": 0.36
+   },
+   "color": [
+    [
+     0.0,
+     "dragon_gold"
+    ],
+    [
+     0.32,
+     "spirit_jade"
+    ],
+    [
+     0.72,
+     "spirit_teal"
+    ],
+    [
+     1.0,
+     "obsidian_ink"
+    ]
+   ],
+   "uvScroll": [
+    3.0,
+    0.0
+   ],
+   "spin": [
+    0,
+    320,
+    0
+   ],
+   "scale": [
+    [
+     0.0,
+     [
+      6.4,
+      7.0,
+      6.4
+     ]
+    ],
+    [
+     0.1,
+     [
+      6.0,
+      12.2,
+      6.0
+     ]
+    ],
+    [
+     0.74,
+     [
+      6.6,
+      12.6,
+      6.6
+     ]
+    ],
+    [
+     1.0,
+     [
+      4.2,
+      8.5,
+      4.2
+     ]
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.25
+    ],
+    [
+     0.08,
+     0.02
+    ],
+    [
+     0.78,
+     0.14
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ]
+  },
+  {
+   "name": "b3_target_coiling_dragon_tendril",
+   "kind": "mesh",
+   "beat": "3",
+   "at": 1.62,
+   "life": 0.82,
+   "point": "target_ground",
+   "rotate": [
+    0,
+    180,
+    0
+   ],
+   "shell": "tendril_whip",
+   "shape": "spiral",
+   "pivot": "base",
+   "material": "SmoothPlastic",
+   "toon": true,
+   "step": 12,
+   "texture": "dragon_scale_energy",
+   "surface": 1,
+   "outline": "obsidian_ink",
+   "outlineWidth": 0.075,
+   "rim": {
+    "color": "spirit_jade",
+    "scale": 1.07,
+    "transparency": 0.44
+   },
+   "color": [
+    [
+     0.0,
+     "ink_pine"
+    ],
+    [
+     0.35,
+     "spirit_teal"
+    ],
+    [
+     0.75,
+     "ink_pine"
+    ],
+    [
+     1.0,
+     "obsidian_ink"
+    ]
+   ],
+   "uvScroll": [
+    0.0,
+    -3.0
+   ],
+   "spin": [
+    0,
+    -240,
+    0
+   ],
+   "scale": [
+    [
+     0.0,
+     [
+      4.2,
+      4.0,
+      4.2
+     ]
+    ],
+    [
+     0.1,
+     [
+      5.4,
+      6.6,
+      5.4
+     ]
+    ],
+    [
+     0.78,
+     [
+      5.6,
+      6.8,
+      5.6
+     ]
+    ],
+    [
+     1.0,
+     [
+      2.6,
+      4.0,
+      2.6
+     ]
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.25
+    ],
+    [
+     0.08,
+     0.02
+    ],
+    [
+     0.78,
+     0.14
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ]
+  },
+  {
+   "name": "b3_target_bite_jaws_arc",
+   "kind": "mesh",
+   "beat": "3",
+   "at": 1.58,
+   "life": 0.56,
+   "point": "target_mid",
+   "rotate": [
+    64.0,
+    22.0,
+    -26.0
+   ],
+   "shell": "slash_double_arc",
+   "shape": "arc",
+   "material": "SmoothPlastic",
+   "toon": true,
+   "step": 12,
+   "texture": "blade_slash_streak",
+   "surface": 1,
+   "outline": "obsidian_ink",
+   "outlineWidth": 0.045,
+   "edgeFade": 0.16,
+   "povTilt": 0.24,
+   "color": [
+    [
+     0.0,
+     "dragon_gold"
+    ],
+    [
+     0.35,
+     "spirit_jade"
+    ],
+    [
+     0.78,
+     "spirit_teal"
+    ],
+    [
+     1.0,
+     "ink_pine"
+    ]
+   ],
+   "uvScroll": [
+    2.8,
+    0.0
+   ],
+   "spin": [
+    0,
+    260,
+    18
+   ],
+   "scale": [
+    [
+     0.0,
+     [
+      4.5,
+      2.8,
+      4.5
+     ]
+    ],
+    [
+     0.2,
+     [
+      8.8,
+      5.2,
+      8.8
+     ]
+    ],
+    [
+     0.76,
+     [
+      9.6,
+      5.4,
+      9.6
+     ]
+    ],
+    [
+     1.0,
+     [
+      6.5,
+      3.0,
+      6.5
+     ]
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.3
+    ],
+    [
+     0.16,
+     0.06
+    ],
+    [
+     0.74,
+     0.28
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ]
+  },
+  {
+   "name": "b3_target_glass_dome",
+   "kind": "mesh",
+   "beat": "3",
+   "at": 1.58,
+   "life": 0.7,
+   "point": "target_ground",
+   "shell": "shockwave_dome",
+   "shape": "dome",
+   "material": "Glass",
+   "color": [
+    [
+     0.0,
+     "spirit_jade"
+    ],
+    [
+     0.45,
+     "dragon_gold"
+    ],
+    [
+     1.0,
+     "spirit_teal"
+    ]
+   ],
+   "smooth": true,
+   "reflectance": 0.45,
+   "roughness": 0.18,
+   "scale": [
+    [
+     0.0,
+     [
+      2.6,
+      2.0,
+      2.6
+     ]
+    ],
+    [
+     0.26,
+     [
+      11.2,
+      8.4,
+      11.2
+     ]
+    ],
+    [
+     0.75,
+     [
+      14.2,
+      10.2,
+      14.2
+     ]
+    ],
+    [
+     1.0,
+     [
+      15.5,
+      11.0,
+      15.5
+     ]
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.6
+    ],
+    [
+     0.26,
+     0.74
+    ],
+    [
+     0.76,
+     0.88
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ]
+  },
+  {
+   "name": "b3_target_bite_torus",
+   "kind": "mesh",
+   "beat": "3",
+   "at": 1.58,
+   "life": 0.74,
+   "point": "target_ground_hi",
+   "shell": "shockwave_torus",
+   "shape": "torus",
+   "material": "SmoothPlastic",
+   "toon": true,
+   "step": 12,
+   "texture": "dragon_scale_energy",
+   "surface": 1,
+   "outline": "obsidian_ink",
+   "outlineWidth": 0.065,
+   "color": [
+    [
+     0.0,
+     "ink_pine"
+    ],
+    [
+     0.35,
+     "spirit_teal"
+    ],
+    [
+     0.75,
+     "ink_pine"
+    ],
+    [
+     1.0,
+     "obsidian_ink"
+    ]
+   ],
+   "uvScroll": [
+    1.8,
+    0.0
+   ],
+   "spin": [
+    0,
+    160,
+    0
+   ],
+   "scale": [
+    [
+     0.0,
+     [
+      2.8,
+      1.0,
+      2.8
+     ]
+    ],
+    [
+     0.2,
+     [
+      11.2,
+      1.8,
+      11.2
+     ]
+    ],
+    [
+     1.0,
+     [
+      14.5,
+      0.6,
+      14.5
+     ]
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.2
+    ],
+    [
+     0.16,
+     0.04
+    ],
+    [
+     0.75,
+     0.36
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ]
+  },
+  {
+   "name": "b3_target_scorch_decal",
+   "kind": "decal",
+   "beat": "3",
+   "at": 1.6,
+   "life": 1.18,
+   "point": "target_ground",
+   "texture": "real_scorch_decal",
+   "size": [
+    [
+     0.0,
+     5.0
+    ],
+    [
+     0.12,
+     17.5
+    ],
+    [
+     0.85,
+     18.2
+    ],
+    [
+     1.0,
+     18.2
+    ]
+   ],
+   "color": [
+    [
+     0.0,
+     "obsidian_ink"
+    ],
+    [
+     0.5,
+     "ink_pine"
+    ],
+    [
+     1.0,
+     "obsidian_ink"
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.45
+    ],
+    [
+     0.1,
+     0.06
+    ],
+    [
+     0.72,
+     0.16
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ]
+  },
+  {
+   "name": "b3_target_ink_scorch_disc",
+   "kind": "mesh",
+   "beat": "3",
+   "at": 1.58,
+   "life": 1.18,
+   "point": [
+    0.0,
+    0.09,
+    -28.0
+   ],
+   "shell": "ground_crack_disc",
+   "shape": "disc",
+   "material": "SmoothPlastic",
+   "toon": true,
+   "step": 12,
+   "texture": "ground_fissure_mono",
+   "surface": 1,
+   "color": [
+    [
+     0.0,
+     "obsidian_ink"
+    ],
+    [
+     0.55,
+     "ink_pine"
+    ],
+    [
+     1.0,
+     "obsidian_ink"
+    ]
+   ],
+   "scale": [
+    [
+     0.0,
+     [
+      3.0,
+      1.0,
+      3.0
+     ]
+    ],
+    [
+     0.14,
+     [
+      12.4,
+      1.0,
+      12.4
+     ]
+    ],
+    [
+     0.78,
+     [
+      13.2,
+      1.0,
+      13.2
+     ]
+    ],
+    [
+     1.0,
+     [
+      13.4,
+      1.0,
+      13.4
+     ]
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.35
+    ],
+    [
+     0.12,
+     0.06
+    ],
+    [
+     0.72,
+     0.24
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ]
+  },
+  {
+   "name": "b3_target_bite_core_flare",
+   "kind": "mesh",
+   "beat": "3",
+   "at": 1.64,
+   "life": 0.5,
+   "point": "target_mid",
+   "shell": "energy_sphere_layered",
+   "shape": "sphere",
+   "material": "Neon",
+   "texture": "pulsar_core_flare_fb",
+   "surface": 1,
+   "flipbook": {
+    "layout": "4x4",
+    "mode": "OneShot",
+    "fps": 22
+   },
+   "color": [
+    [
+     0.0,
+     "jade_cream"
+    ],
+    [
+     0.35,
+     "dragon_gold"
+    ],
+    [
+     0.75,
+     "spirit_jade"
+    ],
+    [
+     1.0,
+     "spirit_teal"
+    ]
+   ],
+   "spin": [
+    15,
+    180,
+    -10
+   ],
+   "scale": [
+    [
+     0.0,
+     [
+      3.2,
+      3.2,
+      3.2
+     ]
+    ],
+    [
+     0.16,
+     [
+      6.4,
+      6.4,
+      6.4
+     ]
+    ],
+    [
+     0.72,
+     [
+      5.0,
+      5.0,
+      5.0
+     ]
+    ],
+    [
+     1.0,
+     [
+      2.0,
+      2.0,
+      2.0
+     ]
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.12
+    ],
+    [
+     0.16,
+     0.06
+    ],
+    [
+     0.72,
+     0.32
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ]
+  },
+  {
+   "name": "b3_target_caustic_pool",
+   "kind": "mesh",
+   "beat": "3",
+   "at": 1.62,
+   "life": 1.14,
+   "point": "target_ground",
+   "shell": "ground_crack_disc",
+   "shape": "disc",
+   "material": "Neon",
+   "texture": "flow_water_caustic_fb",
+   "surface": 1,
+   "flipbook": {
+    "layout": "4x4",
+    "mode": "Loop",
+    "fps": 18
+   },
+   "edgeFade": 0.16,
+   "color": [
+    [
+     0.0,
+     "spirit_jade"
+    ],
+    [
+     0.45,
+     "dragon_gold"
+    ],
+    [
+     0.8,
+     "spirit_teal"
+    ],
+    [
+     1.0,
+     "ink_pine"
+    ]
+   ],
+   "spin": [
+    0,
+    -85,
+    0
+   ],
+   "scale": [
+    [
+     0.0,
+     [
+      4.8,
+      1.0,
+      4.8
+     ]
+    ],
+    [
+     0.1,
+     [
+      11.8,
+      1.0,
+      11.8
+     ]
+    ],
+    [
+     0.8,
+     [
+      12.8,
+      1.0,
+      12.8
+     ]
+    ],
+    [
+     1.0,
+     [
+      13.0,
+      1.0,
+      13.0
+     ]
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.35
+    ],
+    [
+     0.1,
+     0.12
+    ],
+    [
+     0.74,
+     0.34
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ]
+  },
+  {
+   "name": "b3_target_spirit_fissure",
+   "kind": "mesh",
+   "beat": "3",
+   "at": 1.58,
+   "life": 1.16,
+   "point": [
+    0.0,
+    0.22,
+    -28.0
+   ],
+   "shell": "ground_crack_disc",
+   "shape": "disc",
+   "material": "Neon",
+   "texture": "ground_fissure_mono",
+   "surface": 1,
+   "color": [
+    [
+     0.0,
+     "dragon_gold"
+    ],
+    [
+     0.35,
+     "spirit_jade"
+    ],
+    [
+     0.75,
+     "spirit_teal"
+    ],
+    [
+     1.0,
+     "ink_pine"
+    ]
+   ],
+   "scale": [
+    [
+     0.0,
+     [
+      2.0,
+      1.0,
+      2.0
+     ]
+    ],
+    [
+     0.12,
+     [
+      9.8,
+      1.0,
+      9.8
+     ]
+    ],
+    [
+     0.8,
+     [
+      10.6,
+      1.0,
+      10.6
+     ]
+    ],
+    [
+     1.0,
+     [
+      10.8,
+      1.0,
+      10.8
+     ]
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.45
+    ],
+    [
+     0.12,
+     0.12
+    ],
+    [
+     0.74,
+     0.34
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ]
+  },
+  {
+   "name": "b3_target_blade_impact_cards",
+   "kind": "mesh",
+   "beat": "3",
+   "at": 1.58,
+   "life": 0.7,
+   "point": "target_mid",
+   "shape": "cards",
+   "params": {
+    "count": 3,
+    "width": 1.0,
+    "height": 1.0
+   },
+   "material": "Neon",
+   "texture": "blade_impact_burst_fb",
+   "surface": 1,
+   "flipbook": {
+    "layout": "4x4",
+    "mode": "OneShot",
+    "fps": 22
+   },
+   "step": 12,
+   "color": [
+    [
+     0.0,
+     "jade_cream"
+    ],
+    [
+     0.28,
+     "dragon_gold"
+    ],
+    [
+     0.65,
+     "spirit_jade"
+    ],
+    [
+     1.0,
+     "spirit_teal"
+    ]
+   ],
+   "spin": [
+    14,
+    145,
+    -12
+   ],
+   "scale": [
+    [
+     0.0,
+     [
+      5.4,
+      5.4,
+      5.4
+     ]
+    ],
+    [
+     0.22,
+     [
+      15.0,
+      13.8,
+      15.0
+     ]
+    ],
+    [
+     1.0,
+     [
+      17.0,
+      15.0,
+      17.0
+     ]
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.16
+    ],
+    [
+     0.16,
+     0.08
+    ],
+    [
+     0.74,
+     0.38
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ]
+  },
+  {
+   "name": "b3_target_nakamura_smoke",
+   "kind": "sprite",
+   "beat": "3",
+   "at": 1.6,
+   "count": 10,
+   "point": "target_ground",
+   "orientation": "FacingCameraWorldUp",
+   "groundLift": 2.8,
+   "texture": "sakuga_smoke_fb",
+   "flipbook": {
+    "layout": "4x4",
+    "mode": "OneShot",
+    "fps": 14,
+    "startRandom": true
+   },
+   "shape": {
+    "type": "Disc",
+    "size": [
+     11.5,
+     1.2,
+     11.5
+    ],
+    "inOut": "Outward"
+   },
+   "speed": [
+    3.5,
+    8.5
+   ],
+   "spread": 52,
+   "drag": 2.1,
+   "acceleration": [
+    0,
+    3.8,
+    0
+   ],
+   "lifetime": [
+    0.68,
+    1.06
+   ],
+   "size": [
+    [
+     0.0,
+     3.2
+    ],
+    [
+     0.42,
+     7.4
+    ],
+    [
+     1.0,
+     9.0
+    ]
+   ],
+   "rotation": [
+    0,
+    360
+   ],
+   "rotSpeed": [
+    -18,
+    18
+   ],
+   "color": [
+    [
+     0.0,
+     "spirit_jade"
+    ],
+    [
+     0.25,
+     "spirit_teal"
+    ],
+    [
+     0.62,
+     "ink_pine"
+    ],
+    [
+     1.0,
+     "obsidian_ink"
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.52
+    ],
+    [
+     0.18,
+     0.14
+    ],
+    [
+     0.74,
+     0.48
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ],
+   "lightEmission": 0.14,
+   "brightness": 0.94
+  },
+  {
+   "name": "b3_target_bite_sparks",
+   "kind": "sprite",
+   "beat": "3",
+   "at": 1.59,
+   "count": 85,
+   "point": "target_mid",
+   "texture": "real_spark_streak",
+   "shape": {
+    "type": "Sphere",
+    "size": [
+     4.5,
+     4.5,
+     4.5
+    ],
+    "inOut": "Outward"
+   },
+   "speed": [
+    16,
+    38
+   ],
+   "drag": 2.2,
+   "acceleration": [
+    0,
+    -10,
+    0
+   ],
+   "lifetime": [
+    0.42,
+    0.86
+   ],
+   "orientation": "VelocityParallel",
+   "squash": [
+    [
+     0.0,
+     1.8
+    ],
+    [
+     0.5,
+     1.0
+    ],
+    [
+     1.0,
+     0.25
+    ]
+   ],
+   "size": [
+    [
+     0.0,
+     0.95
+    ],
+    [
+     0.4,
+     0.62
+    ],
+    [
+     1.0,
+     0.12
+    ]
+   ],
+   "color": [
+    [
+     0.0,
+     "dragon_gold"
+    ],
+    [
+     0.3,
+     "spirit_jade"
+    ],
+    [
+     0.72,
+     "spirit_teal"
+    ],
+    [
+     1.0,
+     "ink_pine"
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.0
+    ],
+    [
+     0.68,
+     0.16
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ],
+   "lightEmission": 0.88,
+   "brightness": 1.08
+  },
+  {
+   "name": "b3_target_bite_light",
+   "kind": "light",
+   "beat": "3",
+   "at": 1.57,
+   "life": 0.84,
+   "point": "target_mid",
+   "color": [
+    [
+     0.0,
+     "dragon_gold"
+    ],
+    [
+     0.3,
+     "spirit_jade"
+    ],
+    [
+     0.75,
+     "spirit_teal"
+    ],
+    [
+     1.0,
+     "ink_pine"
+    ]
+   ],
+   "range": [
+    [
+     0.0,
+     38
+    ],
+    [
+     0.5,
+     28
+    ],
+    [
+     1.0,
+     10
+    ]
+   ],
+   "brightness": [
+    [
+     0.0,
+     4.8
+    ],
+    [
+     0.22,
+     3.4
+    ],
+    [
+     0.72,
+     1.4
+    ],
+    [
+     1.0,
+     0.0
+    ]
+   ]
+  },
+  {
+   "name": "b4_dragon_dissolve_curl_sprites",
+   "kind": "sprite",
+   "beat": "4",
+   "at": 2.16,
+   "count": 12,
+   "point": "target_ground",
+   "orientation": "FacingCameraWorldUp",
+   "groundLift": 3.4,
+   "texture": "dissolve_smoke_curl_fb",
+   "flipbook": {
+    "layout": "4x4",
+    "mode": "OneShot",
+    "fps": 16,
+    "startRandom": true
+   },
+   "shape": {
+    "type": "Cylinder",
+    "size": [
+     11.0,
+     7.5,
+     11.0
+    ],
+    "inOut": "Outward"
+   },
+   "speed": [
+    1.5,
+    4.2
+   ],
+   "spread": 48,
+   "drag": 2.0,
+   "acceleration": [
+    0,
+    3.4,
+    0
+   ],
+   "lifetime": [
+    0.46,
+    0.64
+   ],
+   "size": [
+    [
+     0.0,
+     3.8
+    ],
+    [
+     0.45,
+     7.6
+    ],
+    [
+     1.0,
+     9.2
+    ]
+   ],
+   "rotation": [
+    0,
+    360
+   ],
+   "rotSpeed": [
+    -20,
+    20
+   ],
+   "color": [
+    [
+     0.0,
+     "dragon_gold"
+    ],
+    [
+     0.32,
+     "spirit_jade"
+    ],
+    [
+     0.72,
+     "spirit_teal"
+    ],
+    [
+     1.0,
+     "ink_pine"
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.62
+    ],
+    [
+     0.22,
+     0.28
+    ],
+    [
+     0.74,
+     0.66
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ],
+   "lightEmission": 0.42,
+   "brightness": 1.02
+  },
+  {
+   "name": "b4_dragon_dissolve_cards",
+   "kind": "mesh",
+   "beat": "4",
+   "at": 2.18,
+   "life": 0.62,
+   "point": "target_mid",
+   "shape": "cards",
+   "params": {
+    "count": 3,
+    "width": 1.0,
+    "height": 1.0
+   },
+   "material": "SmoothPlastic",
+   "toon": true,
+   "step": 12,
+   "texture": "dissolve_smoke_curl_fb",
+   "surface": 1,
+   "flipbook": {
+    "layout": "4x4",
+    "mode": "OneShot",
+    "fps": 18
+   },
+   "color": [
+    [
+     0.0,
+     "spirit_jade"
+    ],
+    [
+     0.45,
+     "spirit_teal"
+    ],
+    [
+     1.0,
+     "ink_pine"
+    ]
+   ],
+   "spin": [
+    0,
+    75,
+    0
+   ],
+   "scale": [
+    [
+     0.0,
+     [
+      7.5,
+      7.5,
+      7.5
+     ]
+    ],
+    [
+     0.5,
+     [
+      11.5,
+      10.5,
+      11.5
+     ]
+    ],
+    [
+     1.0,
+     [
+      13.0,
+      11.5,
+      13.0
+     ]
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.45
+    ],
+    [
+     0.22,
+     0.24
+    ],
+    [
+     0.74,
+     0.68
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ]
+  },
+  {
+   "name": "b4_golden_scale_embers",
+   "kind": "sprite",
+   "beat": "4",
+   "at": 2.14,
+   "for": 0.28,
+   "rate": 68,
+   "point": "target_ground",
+   "groundLift": 1.0,
+   "texture": "spark",
+   "direction": "Top",
+   "shape": {
+    "type": "Disc",
+    "size": [
+     13.0,
+     1.0,
+     13.0
+    ]
+   },
+   "speed": [
+    4.0,
+    11.0
+   ],
+   "spread": 36,
+   "drag": 1.3,
+   "acceleration": [
+    0,
+    4.0,
+    0
+   ],
+   "lifetime": [
+    0.28,
+    0.4
+   ],
+   "orientation": "VelocityParallel",
+   "squash": [
+    [
+     0.0,
+     0.5
+    ],
+    [
+     0.5,
+     1.1
+    ],
+    [
+     1.0,
+     0.2
+    ]
+   ],
+   "size": [
+    [
+     0.0,
+     0.3
+    ],
+    [
+     0.35,
+     0.78
+    ],
+    [
+     1.0,
+     0.12
+    ]
+   ],
+   "color": [
+    [
+     0.0,
+     "dragon_gold"
+    ],
+    [
+     0.4,
+     "amber_gold"
+    ],
+    [
+     0.75,
+     "spirit_jade"
+    ],
+    [
+     1.0,
+     "ink_pine"
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.55
+    ],
+    [
+     0.2,
+     0.12
+    ],
+    [
+     0.78,
+     0.5
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ],
+   "lightEmission": 0.86,
+   "brightness": 1.06
+  },
+  {
+   "name": "b4_afterglow_ring",
+   "kind": "mesh",
+   "beat": "4",
+   "at": 2.18,
+   "life": 0.62,
+   "point": "target_ground_hi",
+   "shell": "shockwave_ring",
+   "shape": "ring",
+   "material": "Neon",
+   "texture": "dragon_scale_energy",
+   "surface": 1,
+   "edgeFade": 0.18,
+   "color": [
+    [
+     0.0,
+     "dragon_gold"
+    ],
+    [
+     0.45,
+     "spirit_teal"
+    ],
+    [
+     1.0,
+     "ink_pine"
+    ]
+   ],
+   "uvScroll": [
+    -1.2,
+    0.0
+   ],
+   "spin": [
+    0,
+    -45,
+    0
+   ],
+   "scale": [
+    [
+     0.0,
+     [
+      7.5,
+      1.0,
+      7.5
+     ]
+    ],
+    [
+     0.6,
+     [
+      12.0,
+      1.0,
+      12.0
+     ]
+    ],
+    [
+     1.0,
+     [
+      14.2,
+      1.0,
+      14.2
+     ]
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.55
+    ],
+    [
+     0.22,
+     0.32
+    ],
+    [
+     0.75,
+     0.68
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ]
+  },
+  {
+   "name": "b4_afterglow_light",
+   "kind": "light",
+   "beat": "4",
+   "at": 2.18,
+   "life": 0.62,
+   "point": "target_mid",
+   "color": [
+    [
+     0.0,
+     "spirit_jade"
+    ],
+    [
+     0.55,
+     "spirit_teal"
+    ],
+    [
+     1.0,
+     "ink_pine"
+    ]
+   ],
+   "range": [
+    [
+     0.0,
+     22
+    ],
+    [
+     0.55,
+     12
+    ],
+    [
+     1.0,
+     4
+    ]
+   ],
+   "brightness": [
+    [
+     0.0,
+     1.8
+    ],
+    [
+     0.5,
+     0.8
+    ],
+    [
+     1.0,
+     0.0
+    ]
+   ]
+  }
+ ]
+}

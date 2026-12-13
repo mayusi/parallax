@@ -1,0 +1,1453 @@
+{
+  "_help": "id = rbxassetid://<n> after uploading vfx/out/<key>.png (Studio Asset Manager). Empty id -> fallback (built-in texture, flipbook disabled). grid must match the generated texture spec.",
+  "abyssal_biolum_veins": {
+    "id": "",
+    "file": "build/textures/abyssal_biolum_veins.png",
+    "grid": 1,
+    "fallback": "rbxasset://textures/particles/sparkles_main.dds"
+  },
+  "abyssal_plankton_motes": {
+    "id": "",
+    "file": "build/textures/abyssal_plankton_motes.png",
+    "grid": 1,
+    "fallback": "rbxasset://textures/particles/sparkles_main.dds"
+  },
+  "abyssal_tentacle_ribbon": {
+    "id": "",
+    "file": "build/textures/abyssal_tentacle_ribbon.png",
+    "grid": 1,
+    "fallback": "rbxasset://textures/particles/sparkles_main.dds"
+  },
+  "acoustic_pressure_ring": {
+    "fallback": "rbxasset://textures/particles/smoke_main.dds",
+    "file": "build/textures/acoustic_pressure_ring.png",
+    "grid": 1,
+    "id": ""
+  },
+  "aurora_shimmer_curtain": {
+    "id": "",
+    "file": "build/textures/aurora_shimmer_curtain.png",
+    "grid": 1,
+    "fallback": "rbxasset://textures/particles/smoke_main.dds"
+  },
+  "aurora_star_dust": {
+    "id": "",
+    "file": "build/textures/aurora_star_dust.png",
+    "grid": 1,
+    "fallback": "rbxasset://textures/particles/sparkles_main.dds"
+  },
+  "basalt_volcanic_crust": {
+    "id": "",
+    "file": "build/textures/basalt_volcanic_crust.png",
+    "grid": 1,
+    "fallback": "rbxasset://textures/particles/smoke_main.dds",
+    "normal_file": "basalt_volcanic_crust_n.png",
+    "roughness_file": "basalt_volcanic_crust_r.png"
+  },
+  "blade_impact_burst_fb": {
+    "fallback": "rbxasset://textures/particles/sparkles_main.dds",
+    "file": "build/textures/blade_impact_burst_fb.png",
+    "grid": 4,
+    "id": ""
+  },
+  "blade_slash_streak": {
+    "fallback": "rbxasset://textures/particles/sparkles_main.dds",
+    "file": "build/textures/blade_slash_streak.png",
+    "grid": 1,
+    "id": ""
+  },
+  "butterfly_filigree_opal": {
+    "id": "",
+    "file": "build/textures/butterfly_filigree_opal.png",
+    "grid": 1,
+    "fallback": "rbxasset://textures/particles/sparkles_main.dds"
+  },
+  "butterfly_gold_pollen": {
+    "id": "",
+    "file": "build/textures/butterfly_gold_pollen.png",
+    "grid": 1,
+    "fallback": "rbxasset://textures/particles/sparkles_main.dds"
+  },
+  "cathedral_prism_godray": {
+    "id": "",
+    "file": "build/textures/cathedral_prism_godray.png",
+    "grid": 1,
+    "fallback": "rbxasset://textures/particles/sparkles_main.dds"
+  },
+  "cathedral_stained_rose": {
+    "id": "",
+    "file": "build/textures/cathedral_stained_rose.png",
+    "grid": 1,
+    "fallback": "rbxasset://textures/particles/sparkles_main.dds"
+  },
+  "chain_rune_links": {
+    "fallback": "rbxasset://textures/particles/sparkles_main.dds",
+    "file": "build/textures/chain_rune_links.png",
+    "grid": 1,
+    "id": ""
+  },
+  "claw_rake_streak": {
+    "fallback": "rbxasset://textures/particles/sparkles_main.dds",
+    "file": "build/textures/claw_rake_streak.png",
+    "grid": 1,
+    "id": ""
+  },
+  "comp_flame_graph": {
+    "fallback": "rbxasset://textures/particles/fire_main.dds",
+    "file": "build/textures/comp_flame_graph.png",
+    "grid": 4,
+    "id": ""
+  },
+  "comp_halftone_burst": {
+    "fallback": "rbxasset://textures/particles/sparkles_main.dds",
+    "file": "build/textures/comp_halftone_burst.png",
+    "grid": 4,
+    "id": ""
+  },
+  "comp_warp_map": {
+    "fallback": "rbxasset://textures/particles/sparkles_main.dds",
+    "file": "build/textures/comp_warp_map.png",
+    "grid": 4,
+    "id": ""
+  },
+  "crystal_ice_facet": {
+    "fallback": "rbxasset://textures/particles/sparkles_main.dds",
+    "file": "build/textures/crystal_ice_facet.png",
+    "grid": 1,
+    "id": ""
+  },
+  "cyber_glitch_burst_fb": {
+    "fallback": "rbxasset://textures/particles/sparkles_main.dds",
+    "file": "build/textures/cyber_glitch_burst_fb.png",
+    "grid": 4,
+    "id": ""
+  },
+  "cyber_scanline_grid": {
+    "fallback": "rbxasset://textures/particles/sparkles_main.dds",
+    "file": "build/textures/cyber_scanline_grid.png",
+    "grid": 1,
+    "id": ""
+  },
+  "cymatic_chladni_pattern": {
+    "fallback": "rbxasset://textures/particles/sparkles_main.dds",
+    "file": "build/textures/cymatic_chladni_pattern.png",
+    "grid": 1,
+    "id": ""
+  },
+  "cymatic_sand_nodes_fb": {
+    "id": "",
+    "file": "build/textures/cymatic_sand_nodes_fb.png",
+    "grid": 4,
+    "fallback": "rbxasset://textures/particles/sparkles_main.dds"
+  },
+  "dimension_rift_mirror": {
+    "fallback": "rbxasset://textures/particles/sparkles_main.dds",
+    "file": "build/textures/dimension_rift_mirror.png",
+    "grid": 1,
+    "id": ""
+  },
+  "dissolve_bayer_dither": {
+    "fallback": "rbxasset://textures/particles/smoke_main.dds",
+    "file": "build/textures/dissolve_bayer_dither.png",
+    "grid": 4,
+    "id": ""
+  },
+  "dissolve_fire_lick_fb": {
+    "fallback": "rbxasset://textures/particles/fire_main.dds",
+    "file": "build/textures/dissolve_fire_lick_fb.png",
+    "grid": 4,
+    "id": ""
+  },
+  "dissolve_ice_shatter_fb": {
+    "fallback": "rbxasset://textures/particles/sparkles_main.dds",
+    "file": "build/textures/dissolve_ice_shatter_fb.png",
+    "grid": 4,
+    "id": ""
+  },
+  "dissolve_ink_shred_fb": {
+    "fallback": "rbxasset://textures/particles/smoke_main.dds",
+    "file": "build/textures/dissolve_ink_shred_fb.png",
+    "grid": 4,
+    "id": ""
+  },
+  "dissolve_patch_burn": {
+    "fallback": "rbxasset://textures/particles/smoke_main.dds",
+    "file": "build/textures/dissolve_patch_burn.png",
+    "grid": 4,
+    "id": ""
+  },
+  "dissolve_smoke_curl_fb": {
+    "fallback": "rbxasset://textures/particles/smoke_main.dds",
+    "file": "build/textures/dissolve_smoke_curl_fb.png",
+    "grid": 4,
+    "id": ""
+  },
+  "dragon_scale_energy": {
+    "fallback": "rbxasset://textures/particles/sparkles_main.dds",
+    "file": "build/textures/dragon_scale_energy.png",
+    "grid": 1,
+    "id": ""
+  },
+  "dust": {
+    "fallback": "rbxasset://textures/particles/smoke_main.dds",
+    "file": "build/textures/dust.png",
+    "grid": 1,
+    "id": ""
+  },
+  "ember_spark_soft": {
+    "fallback": "rbxasset://textures/particles/sparkles_main.dds",
+    "file": "build/textures/ember_spark_soft.png",
+    "grid": 1,
+    "id": ""
+  },
+  "feather_energy_plume": {
+    "fallback": "rbxasset://textures/particles/sparkles_main.dds",
+    "file": "build/textures/feather_energy_plume.png",
+    "grid": 1,
+    "id": ""
+  },
+  "ferrofluid_chrome_ripple": {
+    "id": "",
+    "file": "build/textures/ferrofluid_chrome_ripple.png",
+    "grid": 1,
+    "fallback": "rbxasset://textures/particles/smoke_main.dds"
+  },
+  "ferrofluid_magnetic_pool": {
+    "id": "",
+    "file": "build/textures/ferrofluid_magnetic_pool.png",
+    "grid": 1,
+    "fallback": "rbxasset://textures/particles/smoke_main.dds"
+  },
+  "fire": {
+    "fallback": "rbxasset://textures/particles/fire_main.dds",
+    "file": "build/textures/fire.png",
+    "grid": 4,
+    "id": ""
+  },
+  "flow_ink_mist_fb": {
+    "fallback": "rbxasset://textures/particles/smoke_main.dds",
+    "file": "build/textures/flow_ink_mist_fb.png",
+    "grid": 4,
+    "id": ""
+  },
+  "flow_ribbon_sheet": {
+    "fallback": "rbxasset://textures/particles/smoke_main.dds",
+    "file": "build/textures/flow_ribbon_sheet.png",
+    "grid": 4,
+    "id": ""
+  },
+  "flow_water_caustic_fb": {
+    "fallback": "rbxasset://textures/particles/sparkles_main.dds",
+    "file": "build/textures/flow_water_caustic_fb.png",
+    "grid": 4,
+    "id": ""
+  },
+  "flow_wind_pressure_fb": {
+    "fallback": "rbxasset://textures/particles/sparkles_main.dds",
+    "file": "build/textures/flow_wind_pressure_fb.png",
+    "grid": 4,
+    "id": ""
+  },
+  "forged_ember_chain": {
+    "id": "",
+    "file": "build/textures/forged_ember_chain.png",
+    "grid": 1,
+    "fallback": "rbxasset://textures/particles/smoke_main.dds",
+    "normal_file": "forged_ember_chain_n.png",
+    "roughness_file": "forged_ember_chain_r.png"
+  },
+  "frost_crystal_refract": {
+    "fallback": "rbxasset://textures/particles/smoke_main.dds",
+    "file": "build/textures/frost_crystal_refract.png",
+    "grid": 1,
+    "id": ""
+  },
+  "frost_ground_rime_decal": {
+    "fallback": "rbxasset://textures/particles/smoke_main.dds",
+    "file": "build/textures/frost_ground_rime_decal.png",
+    "grid": 1,
+    "id": ""
+  },
+  "frost_mist_shard_fb": {
+    "fallback": "rbxasset://textures/particles/smoke_main.dds",
+    "file": "build/textures/frost_mist_shard_fb.png",
+    "grid": 4,
+    "id": ""
+  },
+  "glitch_corrupt_grid": {
+    "fallback": "rbxasset://textures/particles/sparkles_main.dds",
+    "file": "build/textures/glitch_corrupt_grid.png",
+    "grid": 1,
+    "id": ""
+  },
+  "glitch_pixelsort_fb": {
+    "id": "",
+    "file": "build/textures/glitch_pixelsort_fb.png",
+    "grid": 4,
+    "fallback": "rbxasset://textures/particles/sparkles_main.dds"
+  },
+  "glitch_rgb_slice_fb": {
+    "fallback": "rbxasset://textures/particles/sparkles_main.dds",
+    "file": "build/textures/glitch_rgb_slice_fb.png",
+    "grid": 4,
+    "id": ""
+  },
+  "glow": {
+    "fallback": "rbxasset://textures/particles/sparkles_main.dds",
+    "file": "build/textures/glow.png",
+    "grid": 1,
+    "id": ""
+  },
+  "golden_ratio_spiral": {
+    "fallback": "rbxasset://textures/particles/sparkles_main.dds",
+    "file": "build/textures/golden_ratio_spiral.png",
+    "grid": 1,
+    "id": ""
+  },
+  "gpu_ember_fire": {
+    "fallback": "rbxasset://textures/particles/fire_main.dds",
+    "file": "build/textures/gpu_ember_fire.png",
+    "grid": 4,
+    "id": ""
+  },
+  "gpu_incense_smoke": {
+    "fallback": "rbxasset://textures/particles/smoke_main.dds",
+    "file": "build/textures/gpu_incense_smoke.png",
+    "grid": 4,
+    "id": ""
+  },
+  "gpu_incense_smoke_v045": {
+    "fallback": "rbxasset://textures/particles/smoke_main.dds",
+    "file": "build/textures/gpu_incense_smoke_v045.png",
+    "grid": 4,
+    "id": ""
+  },
+  "gpu_incense_smoke_v090": {
+    "fallback": "rbxasset://textures/particles/smoke_main.dds",
+    "file": "build/textures/gpu_incense_smoke_v090.png",
+    "grid": 4,
+    "id": ""
+  },
+  "gpu_incense_smoke_v135": {
+    "fallback": "rbxasset://textures/particles/smoke_main.dds",
+    "file": "build/textures/gpu_incense_smoke_v135.png",
+    "grid": 4,
+    "id": ""
+  },
+  "gpu_incense_smoke_v180": {
+    "fallback": "rbxasset://textures/particles/smoke_main.dds",
+    "file": "build/textures/gpu_incense_smoke_v180.png",
+    "grid": 4,
+    "id": ""
+  },
+  "gpu_incense_smoke_v225": {
+    "fallback": "rbxasset://textures/particles/smoke_main.dds",
+    "file": "build/textures/gpu_incense_smoke_v225.png",
+    "grid": 4,
+    "id": ""
+  },
+  "gpu_incense_smoke_v270": {
+    "fallback": "rbxasset://textures/particles/smoke_main.dds",
+    "file": "build/textures/gpu_incense_smoke_v270.png",
+    "grid": 4,
+    "id": ""
+  },
+  "gpu_incense_smoke_v315": {
+    "fallback": "rbxasset://textures/particles/smoke_main.dds",
+    "file": "build/textures/gpu_incense_smoke_v315.png",
+    "grid": 4,
+    "id": ""
+  },
+  "ground_fissure_mono": {
+    "fallback": "rbxasset://textures/particles/smoke_main.dds",
+    "file": "build/textures/ground_fissure_mono.png",
+    "grid": 1,
+    "id": ""
+  },
+  "ground_scorch_fissure": {
+    "fallback": "rbxasset://textures/particles/smoke_main.dds",
+    "file": "build/textures/ground_scorch_fissure.png",
+    "grid": 1,
+    "id": ""
+  },
+  "heal_botanical_decal": {
+    "fallback": "rbxasset://textures/particles/smoke_main.dds",
+    "file": "build/textures/heal_botanical_decal.png",
+    "grid": 1,
+    "id": ""
+  },
+  "heal_petal_drift_fb": {
+    "fallback": "rbxasset://textures/particles/sparkles_main.dds",
+    "file": "build/textures/heal_petal_drift_fb.png",
+    "grid": 4,
+    "id": ""
+  },
+  "heal_petal_leaf": {
+    "fallback": "rbxasset://textures/particles/sparkles_main.dds",
+    "file": "build/textures/heal_petal_leaf.png",
+    "grid": 1,
+    "id": ""
+  },
+  "heal_ribbon_flow": {
+    "fallback": "rbxasset://textures/particles/smoke_main.dds",
+    "file": "build/textures/heal_ribbon_flow.png",
+    "grid": 1,
+    "id": ""
+  },
+  "hex_shield_grid": {
+    "fallback": "rbxasset://textures/particles/sparkles_main.dds",
+    "file": "build/textures/hex_shield_grid.png",
+    "grid": 1,
+    "id": ""
+  },
+  "ink_whisker_ribbon": {
+    "id": "",
+    "file": "build/textures/ink_whisker_ribbon.png",
+    "grid": 1,
+    "fallback": "rbxasset://textures/particles/smoke_main.dds"
+  },
+  "kanada_flare": {
+    "fallback": "rbxasset://textures/particles/sparkles_main.dds",
+    "file": "build/textures/kanada_flare.png",
+    "grid": 4,
+    "id": ""
+  },
+  "kintsugi_crack_glow_fb": {
+    "id": "",
+    "file": "build/textures/kintsugi_crack_glow_fb.png",
+    "grid": 4,
+    "fallback": "rbxasset://textures/particles/sparkles_main.dds"
+  },
+  "kintsugi_gold_veins": {
+    "id": "",
+    "file": "build/textures/kintsugi_gold_veins.png",
+    "grid": 1,
+    "fallback": "rbxasset://textures/particles/sparkles_main.dds",
+    "normal_file": "kintsugi_gold_veins_n.png",
+    "roughness_file": "kintsugi_gold_veins_r.png"
+  },
+  "lens_dirt": {
+    "fallback": "rbxasset://textures/particles/sparkles_main.dds",
+    "file": "build/textures/lens_dirt.png",
+    "grid": 1,
+    "id": ""
+  },
+  "lens_fringe": {
+    "fallback": "rbxasset://textures/particles/sparkles_main.dds",
+    "file": "build/textures/lens_fringe.png",
+    "grid": 1,
+    "id": ""
+  },
+  "lens_ghost": {
+    "fallback": "rbxasset://textures/particles/sparkles_main.dds",
+    "file": "build/textures/lens_ghost.png",
+    "grid": 1,
+    "id": ""
+  },
+  "lens_glow": {
+    "fallback": "rbxasset://textures/particles/sparkles_main.dds",
+    "file": "build/textures/lens_glow.png",
+    "grid": 1,
+    "id": ""
+  },
+  "lens_streak": {
+    "fallback": "rbxasset://textures/particles/sparkles_main.dds",
+    "file": "build/textures/lens_streak.png",
+    "grid": 1,
+    "id": ""
+  },
+  "lens_streaks": {
+    "fallback": "rbxasset://textures/particles/sparkles_main.dds",
+    "file": "build/textures/lens_streaks.png",
+    "grid": 1,
+    "id": ""
+  },
+  "lens_vignette": {
+    "fallback": "rbxasset://textures/particles/sparkles_main.dds",
+    "file": "build/textures/lens_vignette.png",
+    "grid": 1,
+    "id": ""
+  },
+  "lens_zoom": {
+    "fallback": "rbxasset://textures/particles/sparkles_main.dds",
+    "file": "build/textures/lens_zoom.png",
+    "grid": 1,
+    "id": ""
+  },
+  "leviathan_scales_gold": {
+    "id": "",
+    "file": "build/textures/leviathan_scales_gold.png",
+    "grid": 1,
+    "fallback": "rbxasset://textures/particles/sparkles_main.dds",
+    "normal_file": "leviathan_scales_gold_n.png",
+    "roughness_file": "leviathan_scales_gold_r.png"
+  },
+  "liquid_flip_drop": {
+    "fallback": "rbxasset://textures/particles/smoke_main.dds",
+    "file": "build/textures/liquid_flip_drop.png",
+    "grid": 4,
+    "id": ""
+  },
+  "liquid_pbf_dam": {
+    "fallback": "rbxasset://textures/particles/smoke_main.dds",
+    "file": "build/textures/liquid_pbf_dam.png",
+    "grid": 4,
+    "id": ""
+  },
+  "magic_arcane_burst_fb": {
+    "fallback": "rbxasset://textures/particles/sparkles_main.dds",
+    "file": "build/textures/magic_arcane_burst_fb.png",
+    "grid": 4,
+    "id": ""
+  },
+  "magic_circle_abyssal": {
+    "fallback": "rbxasset://textures/particles/sparkles_main.dds",
+    "file": "build/textures/magic_circle_abyssal.png",
+    "grid": 1,
+    "id": ""
+  },
+  "magic_circle_celestial": {
+    "fallback": "rbxasset://textures/particles/sparkles_main.dds",
+    "file": "build/textures/magic_circle_celestial.png",
+    "grid": 1,
+    "id": ""
+  },
+  "magic_circle_solaris": {
+    "fallback": "rbxasset://textures/particles/sparkles_main.dds",
+    "file": "build/textures/magic_circle_solaris.png",
+    "grid": 1,
+    "id": ""
+  },
+  "magic_circle_tempest": {
+    "fallback": "rbxasset://textures/particles/sparkles_main.dds",
+    "file": "build/textures/magic_circle_tempest.png",
+    "grid": 1,
+    "id": ""
+  },
+  "magic_fire_eruption_fb": {
+    "fallback": "rbxasset://textures/particles/fire_main.dds",
+    "file": "build/textures/magic_fire_eruption_fb.png",
+    "grid": 4,
+    "id": ""
+  },
+  "magic_fire_eruption_fb_lit_back": {
+    "fallback": "rbxasset://textures/particles/fire_main.dds",
+    "file": "build/textures/magic_fire_eruption_fb_lit_back.png",
+    "grid": 4,
+    "id": ""
+  },
+  "magic_fire_eruption_fb_lit_front": {
+    "fallback": "rbxasset://textures/particles/fire_main.dds",
+    "file": "build/textures/magic_fire_eruption_fb_lit_front.png",
+    "grid": 4,
+    "id": ""
+  },
+  "magic_fire_eruption_fb_lit_left": {
+    "fallback": "rbxasset://textures/particles/fire_main.dds",
+    "file": "build/textures/magic_fire_eruption_fb_lit_left.png",
+    "grid": 4,
+    "id": ""
+  },
+  "magic_fire_eruption_fb_lit_right": {
+    "fallback": "rbxasset://textures/particles/fire_main.dds",
+    "file": "build/textures/magic_fire_eruption_fb_lit_right.png",
+    "grid": 4,
+    "id": ""
+  },
+  "magic_fire_eruption_fb_lit_top": {
+    "fallback": "rbxasset://textures/particles/fire_main.dds",
+    "file": "build/textures/magic_fire_eruption_fb_lit_top.png",
+    "grid": 4,
+    "id": ""
+  },
+  "magic_rune_pillar_band": {
+    "fallback": "rbxasset://textures/particles/sparkles_main.dds",
+    "file": "build/textures/magic_rune_pillar_band.png",
+    "grid": 1,
+    "id": ""
+  },
+  "magic_shock_cloud_fb": {
+    "fallback": "rbxasset://textures/particles/smoke_main.dds",
+    "file": "build/textures/magic_shock_cloud_fb.png",
+    "grid": 4,
+    "id": ""
+  },
+  "magic_shock_cloud_fb_lit_back": {
+    "fallback": "rbxasset://textures/particles/smoke_main.dds",
+    "file": "build/textures/magic_shock_cloud_fb_lit_back.png",
+    "grid": 4,
+    "id": ""
+  },
+  "magic_shock_cloud_fb_lit_front": {
+    "fallback": "rbxasset://textures/particles/smoke_main.dds",
+    "file": "build/textures/magic_shock_cloud_fb_lit_front.png",
+    "grid": 4,
+    "id": ""
+  },
+  "magic_shock_cloud_fb_lit_left": {
+    "fallback": "rbxasset://textures/particles/smoke_main.dds",
+    "file": "build/textures/magic_shock_cloud_fb_lit_left.png",
+    "grid": 4,
+    "id": ""
+  },
+  "magic_shock_cloud_fb_lit_right": {
+    "fallback": "rbxasset://textures/particles/smoke_main.dds",
+    "file": "build/textures/magic_shock_cloud_fb_lit_right.png",
+    "grid": 4,
+    "id": ""
+  },
+  "magic_shock_cloud_fb_lit_top": {
+    "fallback": "rbxasset://textures/particles/smoke_main.dds",
+    "file": "build/textures/magic_shock_cloud_fb_lit_top.png",
+    "grid": 4,
+    "id": ""
+  },
+  "magic_void_lightning_fb": {
+    "fallback": "rbxasset://textures/particles/sparkles_main.dds",
+    "file": "build/textures/magic_void_lightning_fb.png",
+    "grid": 4,
+    "id": ""
+  },
+  "magma_crust_veins_fb": {
+    "id": "",
+    "file": "build/textures/magma_crust_veins_fb.png",
+    "grid": 4,
+    "fallback": "rbxasset://textures/particles/fire_main.dds"
+  },
+  "marionette_cross_anchor": {
+    "fallback": "rbxasset://textures/particles/sparkles_main.dds",
+    "file": "build/textures/marionette_cross_anchor.png",
+    "grid": 1,
+    "id": ""
+  },
+  "marionette_thread_glow": {
+    "fallback": "rbxasset://textures/particles/sparkles_main.dds",
+    "file": "build/textures/marionette_thread_glow.png",
+    "grid": 1,
+    "id": ""
+  },
+  "mesh_golden_vortex_flow": {
+    "fallback": "rbxasset://textures/particles/smoke_main.dds",
+    "file": "build/textures/mesh_golden_vortex_flow.png",
+    "grid": 1,
+    "id": ""
+  },
+  "mesh_slash_energy_arc": {
+    "fallback": "rbxasset://textures/particles/smoke_main.dds",
+    "file": "build/textures/mesh_slash_energy_arc.png",
+    "grid": 1,
+    "id": ""
+  },
+  "mirror_crack_voronoi": {
+    "id": "",
+    "file": "build/textures/mirror_crack_voronoi.png",
+    "grid": 1,
+    "fallback": "rbxasset://textures/particles/sparkles_main.dds"
+  },
+  "mycelium_gill_glow": {
+    "id": "",
+    "file": "build/textures/mycelium_gill_glow.png",
+    "grid": 1,
+    "fallback": "rbxasset://textures/particles/sparkles_main.dds"
+  },
+  "mycelium_neural_veins": {
+    "id": "",
+    "file": "build/textures/mycelium_neural_veins.png",
+    "grid": 1,
+    "fallback": "rbxasset://textures/particles/sparkles_main.dds"
+  },
+  "origami_burn_edge_fb": {
+    "fallback": "rbxasset://textures/particles/fire_main.dds",
+    "file": "build/textures/origami_burn_edge_fb.png",
+    "grid": 4,
+    "id": ""
+  },
+  "origami_talisman_paper": {
+    "fallback": "rbxasset://textures/particles/smoke_main.dds",
+    "file": "build/textures/origami_talisman_paper.png",
+    "grid": 1,
+    "id": ""
+  },
+  "orrery_brass_engravings": {
+    "id": "",
+    "file": "build/textures/orrery_brass_engravings.png",
+    "grid": 1,
+    "fallback": "rbxasset://textures/particles/sparkles_main.dds",
+    "normal_file": "orrery_brass_engravings_n.png",
+    "roughness_file": "orrery_brass_engravings_r.png"
+  },
+  "orrery_star_chart_lines": {
+    "id": "",
+    "file": "build/textures/orrery_star_chart_lines.png",
+    "grid": 1,
+    "fallback": "rbxasset://textures/particles/sparkles_main.dds"
+  },
+  "parry_deflect_spark_fb": {
+    "fallback": "rbxasset://textures/particles/sparkles_main.dds",
+    "file": "build/textures/parry_deflect_spark_fb.png",
+    "grid": 4,
+    "id": ""
+  },
+  "pbr_gravel_debris_spray": {
+    "fallback": "rbxasset://textures/particles/smoke_main.dds",
+    "file": "build/textures/pbr_gravel_debris_spray.png",
+    "grid": 1,
+    "id": ""
+  },
+  "pbr_ground_crater_decal": {
+    "fallback": "rbxasset://textures/particles/smoke_main.dds",
+    "file": "build/textures/pbr_ground_crater_decal.png",
+    "grid": 1,
+    "id": ""
+  },
+  "pbr_matte_dust_plume_fb": {
+    "fallback": "rbxasset://textures/particles/smoke_main.dds",
+    "file": "build/textures/pbr_matte_dust_plume_fb.png",
+    "grid": 4,
+    "id": ""
+  },
+  "pulsar_accretion_ring": {
+    "fallback": "rbxasset://textures/particles/sparkles_main.dds",
+    "file": "build/textures/pulsar_accretion_ring.png",
+    "grid": 4,
+    "id": ""
+  },
+  "pulsar_beam_skin": {
+    "fallback": "rbxasset://textures/particles/sparkles_main.dds",
+    "file": "build/textures/pulsar_beam_skin.png",
+    "grid": 1,
+    "id": ""
+  },
+  "pulsar_core_flare_fb": {
+    "fallback": "rbxasset://textures/particles/sparkles_main.dds",
+    "file": "build/textures/pulsar_core_flare_fb.png",
+    "grid": 4,
+    "id": ""
+  },
+  "pulsar_corona_star": {
+    "fallback": "rbxasset://textures/particles/sparkles_main.dds",
+    "file": "build/textures/pulsar_corona_star.png",
+    "grid": 4,
+    "id": ""
+  },
+  "pulsar_crack_burst": {
+    "fallback": "rbxasset://textures/particles/sparkles_main.dds",
+    "file": "build/textures/pulsar_crack_burst.png",
+    "grid": 4,
+    "id": ""
+  },
+  "pulsar_crater_skin": {
+    "fallback": "rbxasset://textures/particles/sparkles_main.dds",
+    "file": "build/textures/pulsar_crater_skin.png",
+    "grid": 1,
+    "id": ""
+  },
+  "pulsar_lightning_fb": {
+    "fallback": "rbxasset://textures/particles/sparkles_main.dds",
+    "file": "build/textures/pulsar_lightning_fb.png",
+    "grid": 4,
+    "id": ""
+  },
+  "pulsar_plasma_burst_fb": {
+    "fallback": "rbxasset://textures/particles/sparkles_main.dds",
+    "file": "build/textures/pulsar_plasma_burst_fb.png",
+    "grid": 4,
+    "id": ""
+  },
+  "pulsar_ribbon_skin": {
+    "fallback": "rbxasset://textures/particles/sparkles_main.dds",
+    "file": "build/textures/pulsar_ribbon_skin.png",
+    "grid": 1,
+    "id": ""
+  },
+  "pulsar_ring_skin": {
+    "fallback": "rbxasset://textures/particles/sparkles_main.dds",
+    "file": "build/textures/pulsar_ring_skin.png",
+    "grid": 1,
+    "id": ""
+  },
+  "pulsar_shock_puff_fb": {
+    "fallback": "rbxasset://textures/particles/smoke_main.dds",
+    "file": "build/textures/pulsar_shock_puff_fb.png",
+    "grid": 4,
+    "id": ""
+  },
+  "pulsar_shock_puff_fb_lit_back": {
+    "fallback": "rbxasset://textures/particles/smoke_main.dds",
+    "file": "build/textures/pulsar_shock_puff_fb_lit_back.png",
+    "grid": 4,
+    "id": ""
+  },
+  "pulsar_shock_puff_fb_lit_front": {
+    "fallback": "rbxasset://textures/particles/smoke_main.dds",
+    "file": "build/textures/pulsar_shock_puff_fb_lit_front.png",
+    "grid": 4,
+    "id": ""
+  },
+  "pulsar_shock_puff_fb_lit_left": {
+    "fallback": "rbxasset://textures/particles/smoke_main.dds",
+    "file": "build/textures/pulsar_shock_puff_fb_lit_left.png",
+    "grid": 4,
+    "id": ""
+  },
+  "pulsar_shock_puff_fb_lit_right": {
+    "fallback": "rbxasset://textures/particles/smoke_main.dds",
+    "file": "build/textures/pulsar_shock_puff_fb_lit_right.png",
+    "grid": 4,
+    "id": ""
+  },
+  "pulsar_shock_puff_fb_lit_top": {
+    "fallback": "rbxasset://textures/particles/smoke_main.dds",
+    "file": "build/textures/pulsar_shock_puff_fb_lit_top.png",
+    "grid": 4,
+    "id": ""
+  },
+  "pulsar_smoke": {
+    "fallback": "rbxasset://textures/particles/smoke_main.dds",
+    "file": "build/textures/pulsar_smoke.png",
+    "grid": 4,
+    "id": ""
+  },
+  "pulsar_smoke_lit_back": {
+    "fallback": "rbxasset://textures/particles/smoke_main.dds",
+    "file": "build/textures/pulsar_smoke_lit_back.png",
+    "grid": 4,
+    "id": ""
+  },
+  "pulsar_smoke_lit_front": {
+    "fallback": "rbxasset://textures/particles/smoke_main.dds",
+    "file": "build/textures/pulsar_smoke_lit_front.png",
+    "grid": 4,
+    "id": ""
+  },
+  "pulsar_smoke_lit_left": {
+    "fallback": "rbxasset://textures/particles/smoke_main.dds",
+    "file": "build/textures/pulsar_smoke_lit_left.png",
+    "grid": 4,
+    "id": ""
+  },
+  "pulsar_smoke_lit_right": {
+    "fallback": "rbxasset://textures/particles/smoke_main.dds",
+    "file": "build/textures/pulsar_smoke_lit_right.png",
+    "grid": 4,
+    "id": ""
+  },
+  "pulsar_smoke_lit_top": {
+    "fallback": "rbxasset://textures/particles/smoke_main.dds",
+    "file": "build/textures/pulsar_smoke_lit_top.png",
+    "grid": 4,
+    "id": ""
+  },
+  "pulsar_sphere_skin": {
+    "fallback": "rbxasset://textures/particles/sparkles_main.dds",
+    "file": "build/textures/pulsar_sphere_skin.png",
+    "grid": 1,
+    "id": ""
+  },
+  "pulsar_spike_skin": {
+    "fallback": "rbxasset://textures/particles/sparkles_main.dds",
+    "file": "build/textures/pulsar_spike_skin.png",
+    "grid": 1,
+    "id": ""
+  },
+  "real_diesel_smoke_fb": {
+    "fallback": "rbxasset://textures/particles/smoke_main.dds",
+    "file": "build/textures/real_diesel_smoke_fb.png",
+    "grid": 4,
+    "id": ""
+  },
+  "real_diesel_smoke_fb_lit_back": {
+    "fallback": "rbxasset://textures/particles/smoke_main.dds",
+    "file": "build/textures/real_diesel_smoke_fb_lit_back.png",
+    "grid": 4,
+    "id": ""
+  },
+  "real_diesel_smoke_fb_lit_front": {
+    "fallback": "rbxasset://textures/particles/smoke_main.dds",
+    "file": "build/textures/real_diesel_smoke_fb_lit_front.png",
+    "grid": 4,
+    "id": ""
+  },
+  "real_diesel_smoke_fb_lit_left": {
+    "fallback": "rbxasset://textures/particles/smoke_main.dds",
+    "file": "build/textures/real_diesel_smoke_fb_lit_left.png",
+    "grid": 4,
+    "id": ""
+  },
+  "real_diesel_smoke_fb_lit_right": {
+    "fallback": "rbxasset://textures/particles/smoke_main.dds",
+    "file": "build/textures/real_diesel_smoke_fb_lit_right.png",
+    "grid": 4,
+    "id": ""
+  },
+  "real_diesel_smoke_fb_lit_top": {
+    "fallback": "rbxasset://textures/particles/smoke_main.dds",
+    "file": "build/textures/real_diesel_smoke_fb_lit_top.png",
+    "grid": 4,
+    "id": ""
+  },
+  "real_dust_plume_fb": {
+    "fallback": "rbxasset://textures/particles/smoke_main.dds",
+    "file": "build/textures/real_dust_plume_fb.png",
+    "grid": 4,
+    "id": ""
+  },
+  "real_dust_plume_fb_lit_back": {
+    "fallback": "rbxasset://textures/particles/smoke_main.dds",
+    "file": "build/textures/real_dust_plume_fb_lit_back.png",
+    "grid": 4,
+    "id": ""
+  },
+  "real_dust_plume_fb_lit_front": {
+    "fallback": "rbxasset://textures/particles/smoke_main.dds",
+    "file": "build/textures/real_dust_plume_fb_lit_front.png",
+    "grid": 4,
+    "id": ""
+  },
+  "real_dust_plume_fb_lit_left": {
+    "fallback": "rbxasset://textures/particles/smoke_main.dds",
+    "file": "build/textures/real_dust_plume_fb_lit_left.png",
+    "grid": 4,
+    "id": ""
+  },
+  "real_dust_plume_fb_lit_right": {
+    "fallback": "rbxasset://textures/particles/smoke_main.dds",
+    "file": "build/textures/real_dust_plume_fb_lit_right.png",
+    "grid": 4,
+    "id": ""
+  },
+  "real_dust_plume_fb_lit_top": {
+    "fallback": "rbxasset://textures/particles/smoke_main.dds",
+    "file": "build/textures/real_dust_plume_fb_lit_top.png",
+    "grid": 4,
+    "id": ""
+  },
+  "real_fuel_blast_fb": {
+    "fallback": "rbxasset://textures/particles/fire_main.dds",
+    "file": "build/textures/real_fuel_blast_fb.png",
+    "grid": 4,
+    "id": ""
+  },
+  "real_fuel_blast_fb_lit_back": {
+    "fallback": "rbxasset://textures/particles/fire_main.dds",
+    "file": "build/textures/real_fuel_blast_fb_lit_back.png",
+    "grid": 4,
+    "id": ""
+  },
+  "real_fuel_blast_fb_lit_front": {
+    "fallback": "rbxasset://textures/particles/fire_main.dds",
+    "file": "build/textures/real_fuel_blast_fb_lit_front.png",
+    "grid": 4,
+    "id": ""
+  },
+  "real_fuel_blast_fb_lit_left": {
+    "fallback": "rbxasset://textures/particles/fire_main.dds",
+    "file": "build/textures/real_fuel_blast_fb_lit_left.png",
+    "grid": 4,
+    "id": ""
+  },
+  "real_fuel_blast_fb_lit_right": {
+    "fallback": "rbxasset://textures/particles/fire_main.dds",
+    "file": "build/textures/real_fuel_blast_fb_lit_right.png",
+    "grid": 4,
+    "id": ""
+  },
+  "real_fuel_blast_fb_lit_top": {
+    "fallback": "rbxasset://textures/particles/fire_main.dds",
+    "file": "build/textures/real_fuel_blast_fb_lit_top.png",
+    "grid": 4,
+    "id": ""
+  },
+  "real_muzzle_flash_front": {
+    "fallback": "rbxasset://textures/particles/fire_main.dds",
+    "file": "build/textures/real_muzzle_flash_front.png",
+    "grid": 1,
+    "id": ""
+  },
+  "real_muzzle_flash_side": {
+    "fallback": "rbxasset://textures/particles/fire_main.dds",
+    "file": "build/textures/real_muzzle_flash_side.png",
+    "grid": 1,
+    "id": ""
+  },
+  "real_scorch_decal": {
+    "fallback": "rbxasset://textures/particles/smoke_main.dds",
+    "file": "build/textures/real_scorch_decal.png",
+    "grid": 1,
+    "id": ""
+  },
+  "real_spark_streak": {
+    "fallback": "rbxasset://textures/particles/sparkles_main.dds",
+    "file": "build/textures/real_spark_streak.png",
+    "grid": 1,
+    "id": ""
+  },
+  "relativistic_jet_beam": {
+    "id": "",
+    "file": "build/textures/relativistic_jet_beam.png",
+    "grid": 1,
+    "fallback": "rbxasset://textures/particles/sparkles_main.dds"
+  },
+  "rift_void_crack": {
+    "fallback": "rbxasset://textures/particles/sparkles_main.dds",
+    "file": "build/textures/rift_void_crack.png",
+    "grid": 1,
+    "id": ""
+  },
+  "ring": {
+    "fallback": "rbxasset://textures/particles/sparkles_main.dds",
+    "file": "build/textures/ring.png",
+    "grid": 1,
+    "id": ""
+  },
+  "sakuga_cel_sparks_fb": {
+    "fallback": "rbxasset://textures/particles/sparkles_main.dds",
+    "file": "build/textures/sakuga_cel_sparks_fb.png",
+    "grid": 4,
+    "id": ""
+  },
+  "sakuga_draw_slash_fb": {
+    "fallback": "rbxasset://textures/particles/sparkles_main.dds",
+    "file": "build/textures/sakuga_draw_slash_fb.png",
+    "grid": 4,
+    "id": ""
+  },
+  "sakuga_flame_lick_fb": {
+    "fallback": "rbxasset://textures/particles/fire_main.dds",
+    "file": "build/textures/sakuga_flame_lick_fb.png",
+    "grid": 4,
+    "id": ""
+  },
+  "sakuga_ink_burst_fb": {
+    "fallback": "rbxasset://textures/particles/smoke_main.dds",
+    "file": "build/textures/sakuga_ink_burst_fb.png",
+    "grid": 4,
+    "id": ""
+  },
+  "sakuga_kanada_bolt_fb": {
+    "fallback": "rbxasset://textures/particles/sparkles_main.dds",
+    "file": "build/textures/sakuga_kanada_bolt_fb.png",
+    "grid": 4,
+    "id": ""
+  },
+  "sakuga_slash_arc_fb": {
+    "fallback": "rbxasset://textures/particles/sparkles_main.dds",
+    "file": "build/textures/sakuga_slash_arc_fb.png",
+    "grid": 4,
+    "id": ""
+  },
+  "sakuga_smoke_fb": {
+    "fallback": "rbxasset://textures/particles/smoke_main.dds",
+    "file": "build/textures/sakuga_smoke_fb.png",
+    "grid": 4,
+    "id": ""
+  },
+  "sakuga_speed_slash_cut": {
+    "fallback": "rbxasset://textures/particles/sparkles_main.dds",
+    "file": "build/textures/sakuga_speed_slash_cut.png",
+    "grid": 1,
+    "id": ""
+  },
+  "shader_erode_ribbon_fb": {
+    "fallback": "rbxasset://textures/particles/smoke_main.dds",
+    "file": "build/textures/shader_erode_ribbon_fb.png",
+    "grid": 4,
+    "id": ""
+  },
+  "shader_erode_veil_fb": {
+    "fallback": "rbxasset://textures/particles/smoke_main.dds",
+    "file": "build/textures/shader_erode_veil_fb.png",
+    "grid": 4,
+    "id": ""
+  },
+  "shader_flow_wisp_fb": {
+    "fallback": "rbxasset://textures/particles/smoke_main.dds",
+    "file": "build/textures/shader_flow_wisp_fb.png",
+    "grid": 4,
+    "id": ""
+  },
+  "shader_rim_streak": {
+    "fallback": "rbxasset://textures/particles/smoke_main.dds",
+    "file": "build/textures/shader_rim_streak.png",
+    "grid": 1,
+    "id": ""
+  },
+  "shader_shadow_pool_decal": {
+    "fallback": "rbxasset://textures/particles/smoke_main.dds",
+    "file": "build/textures/shader_shadow_pool_decal.png",
+    "grid": 1,
+    "id": ""
+  },
+  "shield_hex_grid_flow": {
+    "fallback": "rbxasset://textures/particles/smoke_main.dds",
+    "file": "build/textures/shield_hex_grid_flow.png",
+    "grid": 1,
+    "id": ""
+  },
+  "shield_hex_ripple_fb": {
+    "fallback": "rbxasset://textures/particles/sparkles_main.dds",
+    "file": "build/textures/shield_hex_ripple_fb.png",
+    "grid": 4,
+    "id": ""
+  },
+  "sim_pyroclastic_smoke_fb": {
+    "fallback": "rbxasset://textures/particles/smoke_main.dds",
+    "file": "build/textures/sim_pyroclastic_smoke_fb.png",
+    "grid": 4,
+    "id": ""
+  },
+  "sim_pyroclastic_smoke_fb_lit_back": {
+    "fallback": "rbxasset://textures/particles/smoke_main.dds",
+    "file": "build/textures/sim_pyroclastic_smoke_fb_lit_back.png",
+    "grid": 4,
+    "id": ""
+  },
+  "sim_pyroclastic_smoke_fb_lit_front": {
+    "fallback": "rbxasset://textures/particles/smoke_main.dds",
+    "file": "build/textures/sim_pyroclastic_smoke_fb_lit_front.png",
+    "grid": 4,
+    "id": ""
+  },
+  "sim_pyroclastic_smoke_fb_lit_left": {
+    "fallback": "rbxasset://textures/particles/smoke_main.dds",
+    "file": "build/textures/sim_pyroclastic_smoke_fb_lit_left.png",
+    "grid": 4,
+    "id": ""
+  },
+  "sim_pyroclastic_smoke_fb_lit_right": {
+    "fallback": "rbxasset://textures/particles/smoke_main.dds",
+    "file": "build/textures/sim_pyroclastic_smoke_fb_lit_right.png",
+    "grid": 4,
+    "id": ""
+  },
+  "sim_pyroclastic_smoke_fb_lit_top": {
+    "fallback": "rbxasset://textures/particles/smoke_main.dds",
+    "file": "build/textures/sim_pyroclastic_smoke_fb_lit_top.png",
+    "grid": 4,
+    "id": ""
+  },
+  "sim_volcano_fire_fb": {
+    "fallback": "rbxasset://textures/particles/fire_main.dds",
+    "file": "build/textures/sim_volcano_fire_fb.png",
+    "grid": 4,
+    "id": ""
+  },
+  "sim_volcano_fire_fb_lit_back": {
+    "fallback": "rbxasset://textures/particles/fire_main.dds",
+    "file": "build/textures/sim_volcano_fire_fb_lit_back.png",
+    "grid": 4,
+    "id": ""
+  },
+  "sim_volcano_fire_fb_lit_front": {
+    "fallback": "rbxasset://textures/particles/fire_main.dds",
+    "file": "build/textures/sim_volcano_fire_fb_lit_front.png",
+    "grid": 4,
+    "id": ""
+  },
+  "sim_volcano_fire_fb_lit_left": {
+    "fallback": "rbxasset://textures/particles/fire_main.dds",
+    "file": "build/textures/sim_volcano_fire_fb_lit_left.png",
+    "grid": 4,
+    "id": ""
+  },
+  "sim_volcano_fire_fb_lit_right": {
+    "fallback": "rbxasset://textures/particles/fire_main.dds",
+    "file": "build/textures/sim_volcano_fire_fb_lit_right.png",
+    "grid": 4,
+    "id": ""
+  },
+  "sim_volcano_fire_fb_lit_top": {
+    "fallback": "rbxasset://textures/particles/fire_main.dds",
+    "file": "build/textures/sim_volcano_fire_fb_lit_top.png",
+    "grid": 4,
+    "id": ""
+  },
+  "sim_water_crown_fb": {
+    "fallback": "rbxasset://textures/particles/smoke_main.dds",
+    "file": "build/textures/sim_water_crown_fb.png",
+    "grid": 4,
+    "id": ""
+  },
+  "sim_water_spray_fb": {
+    "fallback": "rbxasset://textures/particles/smoke_main.dds",
+    "file": "build/textures/sim_water_spray_fb.png",
+    "grid": 4,
+    "id": ""
+  },
+  "singularity_accretion_dust": {
+    "id": "",
+    "file": "build/textures/singularity_accretion_dust.png",
+    "grid": 1,
+    "fallback": "rbxasset://textures/particles/smoke_main.dds"
+  },
+  "slash_edge_inbetween": {
+    "fallback": "rbxasset://textures/particles/sparkles_main.dds",
+    "file": "build/textures/slash_edge_inbetween.png",
+    "grid": 4,
+    "id": ""
+  },
+  "smoke": {
+    "fallback": "rbxasset://textures/particles/smoke_main.dds",
+    "file": "build/textures/smoke.png",
+    "grid": 4,
+    "id": ""
+  },
+  "spark": {
+    "fallback": "rbxasset://textures/particles/sparkles_main.dds",
+    "file": "build/textures/spark.png",
+    "grid": 1,
+    "id": ""
+  },
+  "stained_glass_prism": {
+    "fallback": "rbxasset://textures/particles/sparkles_main.dds",
+    "file": "build/textures/stained_glass_prism.png",
+    "grid": 1,
+    "id": ""
+  },
+  "stained_shatter_glass": {
+    "id": "",
+    "file": "build/textures/stained_shatter_glass.png",
+    "grid": 1,
+    "fallback": "rbxasset://textures/particles/sparkles_main.dds",
+    "normal_file": "stained_shatter_glass_n.png",
+    "roughness_file": "stained_shatter_glass_r.png"
+  },
+  "star": {
+    "fallback": "rbxasset://textures/particles/sparkles_main.dds",
+    "file": "build/textures/star.png",
+    "grid": 1,
+    "id": ""
+  },
+  "sumi_dry_brush_stroke": {
+    "fallback": "rbxasset://textures/particles/smoke_main.dds",
+    "file": "build/textures/sumi_dry_brush_stroke.png",
+    "grid": 1,
+    "id": ""
+  },
+  "sumi_ink_splatter_fb": {
+    "fallback": "rbxasset://textures/particles/smoke_main.dds",
+    "file": "build/textures/sumi_ink_splatter_fb.png",
+    "grid": 4,
+    "id": ""
+  },
+  "time_clockwork_fracture": {
+    "fallback": "rbxasset://textures/particles/sparkles_main.dds",
+    "file": "build/textures/time_clockwork_fracture.png",
+    "grid": 1,
+    "id": ""
+  },
+  "time_mirror_glint": {
+    "fallback": "rbxasset://textures/particles/sparkles_main.dds",
+    "file": "build/textures/time_mirror_glint.png",
+    "grid": 1,
+    "id": ""
+  },
+  "void_accretion_streak": {
+    "fallback": "rbxasset://textures/particles/smoke_main.dds",
+    "file": "build/textures/void_accretion_streak.png",
+    "grid": 1,
+    "id": ""
+  },
+  "void_lensing_halo": {
+    "id": "",
+    "file": "build/textures/void_lensing_halo.png",
+    "grid": 1,
+    "fallback": "rbxasset://textures/particles/sparkles_main.dds"
+  },
+  "void_portal_burn_fb": {
+    "id": "",
+    "file": "build/textures/void_portal_burn_fb.png",
+    "grid": 4,
+    "fallback": "rbxasset://textures/particles/fire_main.dds"
+  },
+  "void_suction_dust_fb": {
+    "fallback": "rbxasset://textures/particles/smoke_main.dds",
+    "file": "build/textures/void_suction_dust_fb.png",
+    "grid": 4,
+    "id": ""
+  },
+  "vol_energy": {
+    "fallback": "rbxasset://textures/particles/smoke_main.dds",
+    "file": "build/textures/vol_energy.png",
+    "grid": 4,
+    "id": ""
+  },
+  "vol_explosion": {
+    "fallback": "rbxasset://textures/particles/smoke_main.dds",
+    "file": "build/textures/vol_explosion.png",
+    "grid": 4,
+    "id": ""
+  },
+  "vol_fire": {
+    "fallback": "rbxasset://textures/particles/smoke_main.dds",
+    "file": "build/textures/vol_fire.png",
+    "grid": 4,
+    "id": ""
+  },
+  "vol_smoke": {
+    "fallback": "rbxasset://textures/particles/smoke_main.dds",
+    "file": "build/textures/vol_smoke.png",
+    "grid": 4,
+    "id": ""
+  },
+  "water_caustic_disc": {
+    "fallback": "rbxasset://textures/particles/sparkles_main.dds",
+    "file": "build/textures/water_caustic_disc.png",
+    "grid": 1,
+    "id": ""
+  },
+  "water_caustic_flow": {
+    "fallback": "rbxasset://textures/particles/smoke_main.dds",
+    "file": "build/textures/water_caustic_flow.png",
+    "grid": 1,
+    "id": ""
+  },
+  "water_crest_foam_streak": {
+    "fallback": "rbxasset://textures/particles/smoke_main.dds",
+    "file": "build/textures/water_crest_foam_streak.png",
+    "grid": 1,
+    "id": ""
+  },
+  "water_foam_wisp": {
+    "fallback": "rbxasset://textures/particles/smoke_main.dds",
+    "file": "build/textures/water_foam_wisp.png",
+    "grid": 1,
+    "id": ""
+  },
+  "water_splash_arc_fb": {
+    "fallback": "rbxasset://textures/particles/smoke_main.dds",
+    "file": "build/textures/water_splash_arc_fb.png",
+    "grid": 4,
+    "id": ""
+  },
+  "water_wave_ribbon": {
+    "fallback": "rbxasset://textures/particles/sparkles_main.dds",
+    "file": "build/textures/water_wave_ribbon.png",
+    "grid": 1,
+    "id": ""
+  },
+  "water_wet_trail_decal": {
+    "fallback": "rbxasset://textures/particles/smoke_main.dds",
+    "file": "build/textures/water_wet_trail_decal.png",
+    "grid": 1,
+    "id": ""
+  },
+  "woven_silk_drape": {
+    "fallback": "rbxasset://textures/particles/smoke_main.dds",
+    "file": "build/textures/woven_silk_drape.png",
+    "grid": 1,
+    "id": ""
+  },
+  "flow_curl_seamless": {
+    "id": "",
+    "fallback": "rbxasset://textures/particles/smoke_main.dds",
+    "grid": 1,
+    "frames": 1,
+    "mode": "Static",
+    "size": [
+      1024,
+      1024
+    ],
+    "tiling": true,
+    "tiling_axes": "xy",
+    "about": "Periodically tiling 1024x1024 RG curl-noise UV distortion map for heat-haze, flame, and liquid shader advection"
+  },
+  "sakuga_slash_erosion": {
+    "id": "",
+    "fallback": "rbxasset://textures/particles/sparkles_main.dds",
+    "grid": 1,
+    "frames": 1,
+    "mode": "Static",
+    "size": [
+      1024,
+      1024
+    ],
+    "tiling": false,
+    "tiling_axes": "none",
+    "about": "Crisp 1024x1024 directional dry-brush anime smear alpha erosion mask with calligraphic bristle striations"
+  },
+  "refract_ripple_normal": {
+    "id": "",
+    "fallback": "rbxasset://textures/particles/sparkles_main.dds",
+    "grid": 1,
+    "frames": 1,
+    "mode": "Static",
+    "size": [
+      1024,
+      1024
+    ],
+    "tiling": false,
+    "tiling_axes": "none",
+    "about": "Concentric radial shockwave refraction normal map for screen-space distortion shells and sonic rings"
+  },
+  "anisotropic_spark_streak": {
+    "id": "",
+    "fallback": "rbxasset://textures/particles/sparkles_main.dds",
+    "grid": 1,
+    "frames": 1,
+    "mode": "Static",
+    "size": [
+      1024,
+      1024
+    ],
+    "tiling": false,
+    "tiling_axes": "none",
+    "about": "Needle-sharp glowing anisotropic spark streak with tapered hot core for velocity-stretched swarms"
+  },
+  "gpu_sumi_ink_plume": {
+    "id": "",
+    "fallback": "rbxasset://textures/particles/smoke_main.dds",
+    "grid": 8,
+    "frames": 64,
+    "mode": "OneShot",
+    "size": [
+      1024,
+      1024
+    ],
+    "tiling": false,
+    "tiling_axes": "none",
+    "about": "RTX CUDA 8x8 MacCormack volumetric sumi-ink smoke plume with vorticity curls and directional self-shadowing"
+  },
+  "gpu_forge_fire_burst": {
+    "id": "",
+    "fallback": "rbxasset://textures/particles/fire_main.dds",
+    "grid": 8,
+    "frames": 64,
+    "mode": "OneShot",
+    "size": [
+      1024,
+      1024
+    ],
+    "tiling": false,
+    "tiling_axes": "none",
+    "about": "RTX CUDA 8x8 MacCormack volumetric forge fire burst with blackbody incandescent core and curling soot"
+  },
+  "gpu_shockwave_dust_ring": {
+    "id": "",
+    "fallback": "rbxasset://textures/particles/smoke_main.dds",
+    "grid": 8,
+    "frames": 64,
+    "mode": "OneShot",
+    "size": [
+      1024,
+      1024
+    ],
+    "tiling": false,
+    "tiling_axes": "none",
+    "about": "RTX CUDA 8x8 top-down radial ground-surge shockwave dust ring with raking side-light volumetric relief"
+  },
+  "gpu_plasma_vortex_wisp": {
+    "id": "",
+    "fallback": "rbxasset://textures/particles/smoke_main.dds",
+    "grid": 8,
+    "frames": 64,
+    "mode": "OneShot",
+    "size": [
+      1024,
+      1024
+    ],
+    "tiling": false,
+    "tiling_axes": "none",
+    "about": "RTX CUDA 8x8 Rankine vortex spiral volumetric plasma wisp with high-vorticity helical coils"
+  }
+}

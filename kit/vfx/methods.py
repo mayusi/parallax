@@ -523,13 +523,30 @@ def layer_proves(alt, layer, specs, effects=None):
     return any(k in alt for k in ("kind", "has", "lacks", "where", "where_not", "positive", "zero", "nonzero", "texture", "plan", "kept", "rests", "least"))
 
 
-def proved(method, layers, specs, effects, set_name, beat=None):
+def overlaps_beat(layer, window):
+    """Return True unless BOTH chart window=(w0, w1) AND layer explicit numeric at/life exist and are disjoint."""
+    if window is None:
+        return True
+    at, life = layer.get("at"), layer.get("life")
+    if isinstance(at, bool) or not isinstance(at, (int, float)):
+        return True
+    if isinstance(life, bool) or not isinstance(life, (int, float)):
+        return True
+    w0, w1 = window
+    start = float(at)
+    end = start + max(0.0, float(life))
+    return (end >= w0 - 1e-6) and (start <= w1 + 1e-6)
+
+
+def proved(method, layers, specs, effects, set_name, beat=None, window=None):
     """is the method used by these layers (of that beat)? -> the alternative that proves it, or None. Only a layer
-    that draws something counts"""
+    that draws something counts; when `window` is given, layers with explicit numeric at/life completely disjoint from
+    the beat window do not prove that beat."""
     alive = [layer for layer in layers if draws(layer)]
+    timed = [layer for layer in alive if overlaps_beat(layer, window)] if window is not None else alive
     for alt in method.get("proof") or []:
         if "layers_min" in alt:
-            if len(alive) >= alt["layers_min"]:
+            if len(timed) >= alt["layers_min"]:
                 return alt
         elif "file" in alt:
             name = alt["file"].replace("{set}", glob.escape(set_name or ""))
@@ -538,7 +555,7 @@ def proved(method, layers, specs, effects, set_name, beat=None):
             name = name.replace("{beat}", glob.escape(str(beat)))
             if set_name and glob.glob(os.path.join(effects, name)):
                 return alt
-        elif any(layer_proves(alt, layer, specs, effects) for layer in alive):
+        elif any(layer_proves(alt, layer, specs, effects) for layer in timed):
             return alt
     return None
 
@@ -622,6 +639,25 @@ def ids_of(v):
 
 def nots_of(v):
     return {k: w for k, w in v.items() if isinstance(k, str)} if isinstance(v, dict) else {}
+
+
+def beat_windows(chart):
+    """{beat id: (t0, t1)} for chart rows with explicit numeric t and len."""
+    windows = {}
+    for row in chart.get("beats") or []:
+        if not isinstance(row, dict):
+            continue
+        b = beat_id(row.get("beat"))
+        if b is None or b in windows:
+            continue
+        t, length = row.get("t"), row.get("len")
+        if (
+            isinstance(t, (int, float)) and not isinstance(t, bool)
+            and isinstance(length, (int, float)) and not isinstance(length, bool)
+            and length >= 0
+        ):
+            windows[b] = (float(t), float(t) + float(length))
+    return windows
 
 
 def plan_of(chart):
@@ -842,9 +878,11 @@ def gate(by, chart, words, raw, expanded, specs, effects, set_name, refused_only
     # refused on a new piece, whatever its plan says
     problems += refused_in(layers, specs)
     seen = owner_saw(chart)
+    windows = beat_windows(chart)
     record = {}
     for b in built:
         p, mine = plan[b], (by_beat.get(b, []) if tagged else layers)
+        win = windows.get(b)
         used, said = [], []
         for mid in p["methods"]:
             m = by.get(mid)
@@ -852,8 +890,14 @@ def gate(by, chart, words, raw, expanded, specs, effects, set_name, refused_only
                 continue
             if not m.get("proof"):
                 said.append(mid)
-            elif proved(m, mine, specs, effects, set_name, b):
+            elif proved(m, mine, specs, effects, set_name, b, window=win):
                 used.append(mid)
+            elif win is not None and proved(m, mine, specs, effects, set_name, b):
+                w0, w1 = win
+                problems.append(
+                    f'beat {b} plans "{m["name"]}" at [{w0:.2f}s, {w1:.2f}s], '
+                    f"but the proving layer plays outside that beat clock window"
+                )
             else:
                 problems.append(f'beat {b} plans "{m["name"]}" and nothing that plays in that beat uses it - it shows as: {say_proof(m)}. '
                                 f"Use it, or change the plan where the owner reads it (the chart)")

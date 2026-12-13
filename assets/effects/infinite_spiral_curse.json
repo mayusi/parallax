@@ -1,0 +1,4321 @@
+{
+ "version": 3,
+ "tier": "simple",
+ "mode": "burst",
+ "vfx_category": "curse_debuff",
+ "scale_tier": "large",
+ "art_style": "anime_sakuga",
+ "gameplay_role": "projectile",
+ "duration": 3.6,
+ "hits": [
+  1.36,
+  2.15
+ ],
+ "about": "Infinite Spiral Curse (AAA Phase 2 Re-Forge \u2014 Burnished Gold, Ivory Core & Deep Royal Indigo Geometric Spatial Curse): Large 3.6s anime-sakuga spatial curse synced to `actorAnim: spin_lock` on the 16-stud 1v1 duel stage (ZERO explosions, ZERO bedsheet curtains, ZERO dummy z-fighting, ZERO pastel pink/cyan neon hoops). Features a floating vertical `forced`-perspective `golden_ratio_spiral` Golden Rectangle, a sleek crescent `rift_curtain_tear` dimensional slit (`tipFade`/`rootFade`/`fresnelFade`), a curved Bezier `path` burnished-gold nail with live `trail`, THREE non-overlapping sculpted `spiral_torsion_ribbons` shells (`Metal` PBR burnished gold + luminous ivory-gold + royal-indigo shadow ribbons) clearing the 5.2-stud actor cleanly over an engraved burnished-gold Fibonacci floor sigil & deep-indigo swirling spatial gravity sink.",
+ "palette": {
+  "void_indigo": [
+   12,
+   10,
+   32
+  ],
+  "royal_indigo": [
+   44,
+   24,
+   96
+  ],
+  "violet_shadow": [
+   88,
+   46,
+   152
+  ],
+  "bronze_deep": [
+   146,
+   94,
+   24
+  ],
+  "burnished_gold": [
+   224,
+   162,
+   42
+  ],
+  "gold_pure": [
+   255,
+   206,
+   78
+  ],
+  "warm_amber": [
+   248,
+   174,
+   52
+  ],
+  "ivory_core": [
+   255,
+   244,
+   210
+  ]
+ },
+ "points": {
+  "caster_floor_start": [
+   0.0,
+   0.14,
+   -1.2
+  ],
+  "caster_floor_hi": [
+   0.0,
+   0.22,
+   -1.2
+  ],
+  "caster_nail": [
+   0.0,
+   3.2,
+   -1.2
+  ],
+  "caster_light_hi": [
+   0.0,
+   4.4,
+   -1.4
+  ],
+  "caster_overlay": [
+   2.2,
+   3.5,
+   -1.6
+  ],
+  "caster_overlay_back": [
+   2.2,
+   3.5,
+   -1.4
+  ],
+  "path_mid": [
+   0.8,
+   3.6,
+   -8.5
+  ],
+  "curtain_seam_center": [
+   0.0,
+   3.8,
+   -14.2
+  ],
+  "curtain_seam_back": [
+   0.0,
+   3.8,
+   -14.28
+  ],
+  "curtain_seam_hi": [
+   0.0,
+   7.8,
+   -14.12
+  ],
+  "curtain_seam_lo": [
+   0.0,
+   0.25,
+   -14.12
+  ],
+  "curtain_light_hi": [
+   0.0,
+   5.4,
+   -14.2
+  ],
+  "curtain_pry_pt": [
+   0.0,
+   3.4,
+   -14.2
+  ],
+  "shaft_l1_hi": [
+   -0.95,
+   7.9,
+   -14.2
+  ],
+  "shaft_l1_lo": [
+   -0.95,
+   0.18,
+   -14.2
+  ],
+  "shaft_l2_hi": [
+   -2.35,
+   7.5,
+   -14.26
+  ],
+  "shaft_l2_lo": [
+   -2.35,
+   0.18,
+   -14.26
+  ],
+  "shaft_r1_hi": [
+   0.95,
+   7.9,
+   -14.2
+  ],
+  "shaft_r1_lo": [
+   0.95,
+   0.18,
+   -14.2
+  ],
+  "shaft_r2_hi": [
+   2.35,
+   7.5,
+   -14.26
+  ],
+  "shaft_r2_lo": [
+   2.35,
+   0.18,
+   -14.26
+  ],
+  "target_ground": [
+   0.0,
+   0.14,
+   -16.0
+  ],
+  "target_ground_hi": [
+   0.0,
+   0.2,
+   -16.0
+  ],
+  "target_ground_hi2": [
+   0.0,
+   0.26,
+   -16.0
+  ],
+  "target_ground_hi3": [
+   0.0,
+   0.32,
+   -16.0
+  ],
+  "target_chest": [
+   0.0,
+   3.2,
+   -16.0
+  ],
+  "target_torso": [
+   0.0,
+   3.4,
+   -16.0
+  ],
+  "target_shoulders": [
+   0.0,
+   5.0,
+   -16.0
+  ],
+  "target_crown": [
+   0.0,
+   6.4,
+   -16.0
+  ]
+ },
+ "beats": {
+  "ratio_lock": 0.0,
+  "curtain_part": 1.15,
+  "spin_lock": 1.5,
+  "vortex_drain": 3.1
+ },
+ "booth": {
+  "stage": "duel",
+  "targetPos": [
+   0.0,
+   0.0,
+   -16.0
+  ],
+  "actorAnim": "spin_lock",
+  "scene": "bare",
+  "sky": "night",
+  "ground": "Basalt",
+  "hideMarkers": true,
+  "views": [
+   "hero",
+   "side",
+   "front",
+   "top"
+  ],
+  "motion": {
+   "actor": false,
+   "weapon": false
+  },
+  "viewDefs": {
+   "hero": {
+    "pos": [
+     17.5,
+     9.0,
+     3.5
+    ],
+    "look": [
+     0.0,
+     3.4,
+     -9.5
+    ],
+    "fov": 50
+   },
+   "side": {
+    "pos": [
+     24.0,
+     6.8,
+     -8.5
+    ],
+    "look": [
+     0.0,
+     3.4,
+     -8.5
+    ],
+    "fov": 50
+   },
+   "front": {
+    "pos": [
+     7.5,
+     7.2,
+     -28.0
+    ],
+    "look": [
+     0.0,
+     3.4,
+     -10.5
+    ],
+    "fov": 50
+   },
+   "top": {
+    "pos": [
+     0.0,
+     32.0,
+     -7.5
+    ],
+    "look": [
+     0.0,
+     0.5,
+     -8.5
+    ],
+    "fov": 50
+   }
+  }
+ },
+ "layers": [
+  {
+   "name": "s1_golden_ratio_lock",
+   "kind": "sound",
+   "beat": "1",
+   "at": 0.06,
+   "sound": "golden_ratio_lock",
+   "volume": 0.95,
+   "pitch": [
+    0.97,
+    1.04
+   ],
+   "point": [
+    0,
+    3.2,
+    -1.2
+   ]
+  },
+  {
+   "name": "s2_light_curtain_part",
+   "kind": "sound",
+   "beat": "2",
+   "at": 1.16,
+   "sound": "light_curtain_part",
+   "volume": 1.1,
+   "pitch": [
+    0.95,
+    1.03
+   ],
+   "point": [
+    0,
+    3.4,
+    -14.2
+   ]
+  },
+  {
+   "name": "s3_infinite_spin_hum",
+   "kind": "sound",
+   "beat": "3",
+   "at": 1.5,
+   "sound": "infinite_spin_hum",
+   "volume": 1.1,
+   "pitch": [
+    0.96,
+    1.05
+   ],
+   "point": [
+    0,
+    3.0,
+    -16.0
+   ]
+  },
+  {
+   "name": "b1_eerie_curse_atmosphere",
+   "kind": "world",
+   "beat": "1",
+   "at": 0.04,
+   "life": 3.52,
+   "exposure": [
+    [
+     0.0,
+     0.0
+    ],
+    [
+     0.22,
+     -0.14
+    ],
+    [
+     0.65,
+     -0.2
+    ],
+    [
+     0.9,
+     -0.08
+    ],
+    [
+     1.0,
+     0.0
+    ]
+   ],
+   "sky": [
+    [
+     0.0,
+     "void_indigo"
+    ],
+    [
+     0.55,
+     "royal_indigo"
+    ],
+    [
+     1.0,
+     "void_indigo"
+    ]
+   ],
+   "skyAmount": [
+    [
+     0.0,
+     0.0
+    ],
+    [
+     0.22,
+     0.3
+    ],
+    [
+     0.65,
+     0.38
+    ],
+    [
+     0.9,
+     0.16
+    ],
+    [
+     1.0,
+     0.0
+    ]
+   ],
+   "sun": [
+    [
+     0.0,
+     1.0
+    ],
+    [
+     0.25,
+     0.68
+    ],
+    [
+     0.78,
+     0.7
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ],
+   "dof": [
+    [
+     0.0,
+     0.0
+    ],
+    [
+     0.38,
+     0.2
+    ],
+    [
+     0.8,
+     0.16
+    ],
+    [
+     1.0,
+     0.0
+    ]
+   ],
+   "focus": 19.0
+  },
+  {
+   "name": "b2_curse_chromatic_lens",
+   "kind": "lens",
+   "beat": "2",
+   "at": 1.16,
+   "life": 1.98,
+   "point": "target_chest",
+   "aberration": [
+    [
+     0.0,
+     0.03
+    ],
+    [
+     0.14,
+     0.12
+    ],
+    [
+     0.55,
+     0.04
+    ],
+    [
+     1.0,
+     0.0
+    ]
+   ],
+   "vignette": [
+    [
+     0.0,
+     0.0
+    ],
+    [
+     0.16,
+     0.2
+    ],
+    [
+     0.78,
+     0.12
+    ],
+    [
+     1.0,
+     0.0
+    ]
+   ],
+   "vignetteColor": "void_indigo"
+  },
+  {
+   "name": "b1_caster_lock_highlight",
+   "kind": "highlight",
+   "beat": "1",
+   "at": 0.04,
+   "life": 0.9,
+   "target": "@body",
+   "fill": [
+    [
+     0.0,
+     "bronze_deep"
+    ],
+    [
+     0.55,
+     "burnished_gold"
+    ],
+    [
+     1.0,
+     "royal_indigo"
+    ]
+   ],
+   "outline": "gold_pure",
+   "fillTransparency": [
+    [
+     0.0,
+     0.9
+    ],
+    [
+     0.28,
+     0.62
+    ],
+    [
+     0.85,
+     0.68
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ],
+   "outlineTransparency": [
+    [
+     0.0,
+     0.85
+    ],
+    [
+     0.22,
+     0.14
+    ],
+    [
+     0.85,
+     0.26
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ]
+  },
+  {
+   "name": "b1_golden_rectangle_forced_panel",
+   "kind": "mesh",
+   "beat": "1",
+   "at": 0.04,
+   "life": 0.94,
+   "point": "caster_overlay",
+   "shell": "ground_crack_disc",
+   "shape": "disc",
+   "material": "ForceField",
+   "surface": 1,
+   "texture": "golden_ratio_spiral",
+   "fresnelFade": 0.22,
+   "rotate": [
+    90,
+    -14,
+    0
+   ],
+   "spin": [
+    0,
+    0,
+    18
+   ],
+   "forced": {
+    "ref": 20,
+    "keep": 0.55,
+    "min": 0.6,
+    "max": 1.8
+   },
+   "color": [
+    [
+     0.0,
+     "burnished_gold"
+    ],
+    [
+     0.45,
+     "gold_pure"
+    ],
+    [
+     0.85,
+     "ivory_core"
+    ],
+    [
+     1.0,
+     "warm_amber"
+    ]
+   ],
+   "glow": 1.28,
+   "scale": [
+    [
+     0.0,
+     [
+      2.2,
+      0.15,
+      2.2
+     ]
+    ],
+    [
+     0.24,
+     [
+      6.4,
+      0.15,
+      6.4
+     ]
+    ],
+    [
+     0.84,
+     [
+      6.8,
+      0.15,
+      6.8
+     ]
+    ],
+    [
+     1.0,
+     [
+      7.6,
+      0.15,
+      7.6
+     ]
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     1.0
+    ],
+    [
+     0.16,
+     0.12
+    ],
+    [
+     0.82,
+     0.16
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ]
+  },
+  {
+   "name": "b1_golden_rect_indigo_echo",
+   "kind": "mesh",
+   "beat": "1",
+   "at": 0.08,
+   "life": 0.88,
+   "point": "caster_overlay_back",
+   "shell": "ground_crack_disc",
+   "shape": "disc",
+   "material": "ForceField",
+   "surface": 1,
+   "texture": "golden_ratio_spiral",
+   "fresnelFade": 0.28,
+   "rotate": [
+    90,
+    -14,
+    0
+   ],
+   "spin": [
+    0,
+    0,
+    -28
+   ],
+   "forced": {
+    "ref": 20,
+    "keep": 0.55,
+    "min": 0.6,
+    "max": 1.8
+   },
+   "color": [
+    [
+     0.0,
+     "royal_indigo"
+    ],
+    [
+     0.5,
+     "violet_shadow"
+    ],
+    [
+     1.0,
+     "burnished_gold"
+    ]
+   ],
+   "glow": 1.05,
+   "scale": [
+    [
+     0.0,
+     [
+      1.8,
+      0.15,
+      1.8
+     ]
+    ],
+    [
+     0.26,
+     [
+      5.2,
+      0.15,
+      5.2
+     ]
+    ],
+    [
+     0.84,
+     [
+      5.5,
+      0.15,
+      5.5
+     ]
+    ],
+    [
+     1.0,
+     [
+      6.2,
+      0.15,
+      6.2
+     ]
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     1.0
+    ],
+    [
+     0.18,
+     0.28
+    ],
+    [
+     0.82,
+     0.36
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ]
+  },
+  {
+   "name": "b1_target_lock_floor_sigil",
+   "kind": "mesh",
+   "beat": "1",
+   "at": 0.08,
+   "life": 1.42,
+   "point": "target_ground_hi",
+   "shell": "ground_crack_disc",
+   "shape": "disc",
+   "material": "ForceField",
+   "surface": 1,
+   "texture": "golden_ratio_spiral",
+   "edgeFade": 0.18,
+   "spin": [
+    0,
+    55,
+    0
+   ],
+   "color": [
+    [
+     0.0,
+     "bronze_deep"
+    ],
+    [
+     0.4,
+     "burnished_gold"
+    ],
+    [
+     0.85,
+     "gold_pure"
+    ],
+    [
+     1.0,
+     "ivory_core"
+    ]
+   ],
+   "glow": 1.18,
+   "scale": [
+    [
+     0.0,
+     [
+      2.2,
+      0.15,
+      2.2
+     ]
+    ],
+    [
+     0.25,
+     [
+      5.0,
+      0.15,
+      5.0
+     ]
+    ],
+    [
+     0.9,
+     [
+      5.8,
+      0.15,
+      5.8
+     ]
+    ],
+    [
+     1.0,
+     [
+      6.4,
+      0.15,
+      6.4
+     ]
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.94
+    ],
+    [
+     0.18,
+     0.36
+    ],
+    [
+     0.85,
+     0.28
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ]
+  },
+  {
+   "name": "b1_nail_tip_corona",
+   "kind": "mesh",
+   "beat": "1",
+   "at": 0.08,
+   "life": 0.78,
+   "point": "caster_nail",
+   "shape": "corona",
+   "material": "ForceField",
+   "surface": 1,
+   "texture": "glow",
+   "smooth": true,
+   "fresnelFade": 0.28,
+   "rotate": [
+    90,
+    0,
+    0
+   ],
+   "spin": [
+    0,
+    0,
+    920
+   ],
+   "color": [
+    [
+     0.0,
+     "burnished_gold"
+    ],
+    [
+     0.55,
+     "gold_pure"
+    ],
+    [
+     1.0,
+     "ivory_core"
+    ]
+   ],
+   "glow": 1.32,
+   "scale": [
+    [
+     0.0,
+     [
+      0.4,
+      0.4,
+      0.4
+     ]
+    ],
+    [
+     0.35,
+     [
+      1.5,
+      1.5,
+      1.5
+     ]
+    ],
+    [
+     0.88,
+     [
+      1.8,
+      1.8,
+      1.8
+     ]
+    ],
+    [
+     1.0,
+     [
+      1.0,
+      1.0,
+      1.0
+     ]
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.9
+    ],
+    [
+     0.2,
+     0.12
+    ],
+    [
+     0.88,
+     0.12
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ]
+  },
+  {
+   "name": "b1_nail_tip_micro_spiral",
+   "kind": "mesh",
+   "beat": "1",
+   "at": 0.1,
+   "life": 0.76,
+   "point": "caster_nail",
+   "shape": "spiral",
+   "material": "ForceField",
+   "surface": 1,
+   "texture": "golden_ratio_spiral",
+   "smooth": true,
+   "tipFade": 0.25,
+   "rootFade": 0.25,
+   "rotate": [
+    -90,
+    0,
+    0
+   ],
+   "spin": [
+    0,
+    0,
+    -1080
+   ],
+   "color": [
+    [
+     0.0,
+     "gold_pure"
+    ],
+    [
+     0.55,
+     "warm_amber"
+    ],
+    [
+     1.0,
+     "ivory_core"
+    ]
+   ],
+   "glow": 1.24,
+   "scale": [
+    [
+     0.0,
+     [
+      0.5,
+      0.8,
+      0.5
+     ]
+    ],
+    [
+     0.45,
+     [
+      1.2,
+      2.2,
+      1.2
+     ]
+    ],
+    [
+     1.0,
+     [
+      0.8,
+      1.6,
+      0.8
+     ]
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.92
+    ],
+    [
+     0.22,
+     0.18
+    ],
+    [
+     0.86,
+     0.22
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ]
+  },
+  {
+   "name": "b1_nail_charge_sparks",
+   "kind": "sprite",
+   "beat": "1",
+   "at": 0.1,
+   "count": 24,
+   "point": "caster_nail",
+   "texture": "ember_spark_soft",
+   "shape": {
+    "type": "Sphere",
+    "size": [
+     2.4,
+     2.4,
+     2.4
+    ],
+    "inOut": "Inward"
+   },
+   "speed": [
+    3.2,
+    6.2
+   ],
+   "drag": 1.8,
+   "lifetime": [
+    0.35,
+    0.62
+   ],
+   "orientation": "VelocityParallel",
+   "squash": [
+    [
+     0.0,
+     0.65
+    ],
+    [
+     0.5,
+     0.85
+    ],
+    [
+     1.0,
+     0.35
+    ]
+   ],
+   "size": [
+    [
+     0.0,
+     0.22
+    ],
+    [
+     0.5,
+     0.28
+    ],
+    [
+     1.0,
+     0.06
+    ]
+   ],
+   "color": [
+    [
+     0.0,
+     "ivory_core"
+    ],
+    [
+     0.55,
+     "gold_pure"
+    ],
+    [
+     1.0,
+     "burnished_gold"
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.62
+    ],
+    [
+     0.22,
+     0.14
+    ],
+    [
+     0.82,
+     0.36
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ],
+   "lightEmission": 0.92,
+   "brightness": 1.06
+  },
+  {
+   "name": "b1_caster_nail_light",
+   "kind": "light",
+   "beat": "1",
+   "at": 0.08,
+   "life": 0.82,
+   "point": "caster_light_hi",
+   "color": [
+    [
+     0.0,
+     "warm_amber"
+    ],
+    [
+     0.6,
+     "gold_pure"
+    ],
+    [
+     1.0,
+     "ivory_core"
+    ]
+   ],
+   "range": 14,
+   "brightness": [
+    [
+     0.0,
+     0.0
+    ],
+    [
+     0.35,
+     1.1
+    ],
+    [
+     0.85,
+     1.3
+    ],
+    [
+     1.0,
+     0.0
+    ]
+   ]
+  },
+  {
+   "name": "b1_barrier_rift_veil_gold",
+   "kind": "mesh",
+   "beat": "1",
+   "at": 0.04,
+   "life": 1.54,
+   "point": "curtain_seam_center",
+   "shell": "rift_curtain_tear",
+   "shape": "spikes",
+   "material": "ForceField",
+   "surface": 1,
+   "texture": "glow",
+   "smooth": true,
+   "tipFade": 0.42,
+   "rootFade": 0.36,
+   "fresnelFade": 0.52,
+   "color": [
+    [
+     0.0,
+     "burnished_gold"
+    ],
+    [
+     0.62,
+     "gold_pure"
+    ],
+    [
+     0.8,
+     "ivory_core"
+    ],
+    [
+     1.0,
+     "warm_amber"
+    ]
+   ],
+   "glow": 1.3,
+   "scale": [
+    [
+     0.0,
+     [
+      2.2,
+      5.4,
+      1.0
+     ]
+    ],
+    [
+     0.16,
+     [
+      3.4,
+      6.8,
+      1.4
+     ]
+    ],
+    [
+     0.68,
+     [
+      3.6,
+      7.0,
+      1.5
+     ]
+    ],
+    [
+     0.86,
+     [
+      6.8,
+      7.6,
+      2.0
+     ]
+    ],
+    [
+     1.0,
+     [
+      8.2,
+      7.2,
+      1.8
+     ]
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.96
+    ],
+    [
+     0.16,
+     0.44
+    ],
+    [
+     0.74,
+     0.28
+    ],
+    [
+     0.88,
+     0.42
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ]
+  },
+  {
+   "name": "b1_barrier_rift_indigo_core",
+   "kind": "mesh",
+   "beat": "1",
+   "at": 0.06,
+   "life": 1.5,
+   "point": "curtain_seam_back",
+   "shell": "rift_curtain_tear",
+   "shape": "spikes",
+   "material": "ForceField",
+   "surface": 1,
+   "texture": "flow_ink_mist_fb",
+   "flipbook": {
+    "layout": "4x4",
+    "mode": "Loop",
+    "fps": 14
+   },
+   "smooth": true,
+   "tipFade": 0.44,
+   "rootFade": 0.38,
+   "fresnelFade": 0.46,
+   "color": [
+    [
+     0.0,
+     "void_indigo"
+    ],
+    [
+     0.55,
+     "royal_indigo"
+    ],
+    [
+     0.85,
+     "violet_shadow"
+    ],
+    [
+     1.0,
+     "void_indigo"
+    ]
+   ],
+   "glow": 0.28,
+   "scale": [
+    [
+     0.0,
+     [
+      1.6,
+      5.0,
+      0.8
+     ]
+    ],
+    [
+     0.18,
+     [
+      2.6,
+      6.4,
+      1.1
+     ]
+    ],
+    [
+     0.68,
+     [
+      2.8,
+      6.6,
+      1.2
+     ]
+    ],
+    [
+     0.86,
+     [
+      5.4,
+      7.2,
+      1.6
+     ]
+    ],
+    [
+     1.0,
+     [
+      6.4,
+      6.8,
+      1.4
+     ]
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.96
+    ],
+    [
+     0.18,
+     0.32
+    ],
+    [
+     0.76,
+     0.26
+    ],
+    [
+     0.9,
+     0.56
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ]
+  },
+  {
+   "name": "b1_barrier_ratio_ring",
+   "kind": "mesh",
+   "beat": "1",
+   "at": 0.1,
+   "life": 1.38,
+   "point": "curtain_pry_pt",
+   "shell": "ground_crack_disc",
+   "shape": "disc",
+   "material": "ForceField",
+   "surface": 1,
+   "texture": "golden_ratio_spiral",
+   "fresnelFade": 0.24,
+   "rotate": [
+    90,
+    0,
+    0
+   ],
+   "spin": [
+    0,
+    0,
+    -45
+   ],
+   "color": [
+    [
+     0.0,
+     "bronze_deep"
+    ],
+    [
+     0.45,
+     "burnished_gold"
+    ],
+    [
+     0.82,
+     "ivory_core"
+    ],
+    [
+     1.0,
+     "gold_pure"
+    ]
+   ],
+   "glow": 1.22,
+   "scale": [
+    [
+     0.0,
+     [
+      1.8,
+      0.14,
+      1.8
+     ]
+    ],
+    [
+     0.22,
+     [
+      4.6,
+      0.14,
+      4.6
+     ]
+    ],
+    [
+     0.78,
+     [
+      5.0,
+      0.14,
+      5.0
+     ]
+    ],
+    [
+     1.0,
+     [
+      7.8,
+      0.14,
+      7.8
+     ]
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.95
+    ],
+    [
+     0.2,
+     0.3
+    ],
+    [
+     0.78,
+     0.22
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ]
+  },
+  {
+   "name": "b1_curtain_light_shaft_l1",
+   "kind": "beam",
+   "beat": "1",
+   "at": 0.04,
+   "life": 1.18,
+   "from": "shaft_l1_hi",
+   "to": "shaft_l1_lo",
+   "texture": "glow",
+   "width": [
+    [
+     0.0,
+     0.15
+    ],
+    [
+     0.16,
+     1.15
+    ],
+    [
+     0.78,
+     1.3224999999999998
+    ],
+    [
+     1.0,
+     0.1
+    ]
+   ],
+   "color": [
+    [
+     0.0,
+     "burnished_gold"
+    ],
+    [
+     0.65,
+     "gold_pure"
+    ],
+    [
+     0.88,
+     "ivory_core"
+    ],
+    [
+     1.0,
+     "warm_amber"
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.95
+    ],
+    [
+     0.16,
+     0.34
+    ],
+    [
+     0.78,
+     0.24
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ],
+   "lightEmission": 0.92,
+   "textureSpeed": 0.85,
+   "segments": 8,
+   "faceCamera": true
+  },
+  {
+   "name": "b1_curtain_light_shaft_l2",
+   "kind": "beam",
+   "beat": "1",
+   "at": 0.07,
+   "life": 1.44,
+   "from": "shaft_l2_hi",
+   "to": "shaft_l2_lo",
+   "texture": "glow",
+   "width": [
+    [
+     0.0,
+     0.15
+    ],
+    [
+     0.16,
+     0.95
+    ],
+    [
+     0.78,
+     1.0924999999999998
+    ],
+    [
+     1.0,
+     0.1
+    ]
+   ],
+   "color": [
+    [
+     0.0,
+     "burnished_gold"
+    ],
+    [
+     0.65,
+     "gold_pure"
+    ],
+    [
+     0.88,
+     "ivory_core"
+    ],
+    [
+     1.0,
+     "warm_amber"
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.95
+    ],
+    [
+     0.16,
+     0.34
+    ],
+    [
+     0.78,
+     0.24
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ],
+   "lightEmission": 0.92,
+   "textureSpeed": 0.85,
+   "segments": 8,
+   "faceCamera": true
+  },
+  {
+   "name": "b1_curtain_light_shaft_r1",
+   "kind": "beam",
+   "beat": "1",
+   "at": 0.04,
+   "life": 1.18,
+   "from": "shaft_r1_hi",
+   "to": "shaft_r1_lo",
+   "texture": "glow",
+   "width": [
+    [
+     0.0,
+     0.15
+    ],
+    [
+     0.16,
+     1.15
+    ],
+    [
+     0.78,
+     1.3224999999999998
+    ],
+    [
+     1.0,
+     0.1
+    ]
+   ],
+   "color": [
+    [
+     0.0,
+     "burnished_gold"
+    ],
+    [
+     0.65,
+     "gold_pure"
+    ],
+    [
+     0.88,
+     "ivory_core"
+    ],
+    [
+     1.0,
+     "warm_amber"
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.95
+    ],
+    [
+     0.16,
+     0.34
+    ],
+    [
+     0.78,
+     0.24
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ],
+   "lightEmission": 0.92,
+   "textureSpeed": 0.85,
+   "segments": 8,
+   "faceCamera": true
+  },
+  {
+   "name": "b1_curtain_light_shaft_r2",
+   "kind": "beam",
+   "beat": "1",
+   "at": 0.07,
+   "life": 1.44,
+   "from": "shaft_r2_hi",
+   "to": "shaft_r2_lo",
+   "texture": "glow",
+   "width": [
+    [
+     0.0,
+     0.15
+    ],
+    [
+     0.16,
+     0.95
+    ],
+    [
+     0.78,
+     1.0924999999999998
+    ],
+    [
+     1.0,
+     0.1
+    ]
+   ],
+   "color": [
+    [
+     0.0,
+     "burnished_gold"
+    ],
+    [
+     0.65,
+     "gold_pure"
+    ],
+    [
+     0.88,
+     "ivory_core"
+    ],
+    [
+     1.0,
+     "warm_amber"
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.95
+    ],
+    [
+     0.16,
+     0.34
+    ],
+    [
+     0.78,
+     0.24
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ],
+   "lightEmission": 0.92,
+   "textureSpeed": 0.85,
+   "segments": 8,
+   "faceCamera": true
+  },
+  {
+   "name": "b1_curtain_ambient_motes",
+   "kind": "sprite",
+   "beat": "1",
+   "at": 0.06,
+   "count": 28,
+   "point": "curtain_seam_center",
+   "texture": "ember_spark_soft",
+   "shape": {
+    "type": "Box",
+    "size": [
+     4.8,
+     6.2,
+     0.6
+    ]
+   },
+   "direction": "Top",
+   "speed": [
+    0.8,
+    2.0
+   ],
+   "spread": 12,
+   "drag": 1.2,
+   "lifetime": [
+    0.85,
+    1.4
+   ],
+   "size": [
+    [
+     0.0,
+     0.2
+    ],
+    [
+     0.5,
+     0.32
+    ],
+    [
+     1.0,
+     0.06
+    ]
+   ],
+   "color": [
+    [
+     0.0,
+     "burnished_gold"
+    ],
+    [
+     0.55,
+     "gold_pure"
+    ],
+    [
+     1.0,
+     "ivory_core"
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.72
+    ],
+    [
+     0.25,
+     0.22
+    ],
+    [
+     0.82,
+     0.48
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ],
+   "lightEmission": 0.9,
+   "brightness": 1.06
+  },
+  {
+   "name": "b1_curtain_glow_light",
+   "kind": "light",
+   "beat": "1",
+   "at": 0.04,
+   "life": 1.52,
+   "point": "curtain_light_hi",
+   "color": [
+    [
+     0.0,
+     "warm_amber"
+    ],
+    [
+     0.7,
+     "gold_pure"
+    ],
+    [
+     1.0,
+     "ivory_core"
+    ]
+   ],
+   "range": 16,
+   "brightness": [
+    [
+     0.0,
+     0.0
+    ],
+    [
+     0.16,
+     1.0
+    ],
+    [
+     0.78,
+     1.3
+    ],
+    [
+     1.0,
+     0.0
+    ]
+   ]
+  },
+  {
+   "name": "b2_nail_cast_trail",
+   "kind": "trail",
+   "beat": "2",
+   "at": 0.8,
+   "life": 0.38,
+   "target": "@blade",
+   "span": [
+    [
+     0.0,
+     -2.2,
+     0.0
+    ],
+    [
+     0.0,
+     -0.4,
+     0.0
+    ]
+   ],
+   "texture": "glow",
+   "textureMode": "Stretch",
+   "lifetime": 0.26,
+   "color": [
+    [
+     0.0,
+     "ivory_core"
+    ],
+    [
+     0.45,
+     "gold_pure"
+    ],
+    [
+     1.0,
+     "burnished_gold"
+    ]
+   ],
+   "widthScale": [
+    [
+     0.0,
+     1.0
+    ],
+    [
+     0.6,
+     0.65
+    ],
+    [
+     1.0,
+     0.05
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.12
+    ],
+    [
+     0.7,
+     0.35
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ],
+   "lightEmission": 0.9,
+   "brightness": 1.08
+  },
+  {
+   "name": "b2_spline_nail_corona",
+   "kind": "mesh",
+   "beat": "2",
+   "at": 0.82,
+   "life": 0.72,
+   "point": "caster_nail",
+   "shape": "corona",
+   "material": "ForceField",
+   "surface": 1,
+   "texture": "glow",
+   "smooth": true,
+   "fresnelFade": 0.25,
+   "rotate": [
+    90,
+    0,
+    0
+   ],
+   "spin": [
+    0,
+    0,
+    1280
+   ],
+   "path": {
+    "points": [
+     [
+      0.0,
+      0.0,
+      0.0
+     ],
+     [
+      2.6,
+      1.1,
+      -4.8
+     ],
+     [
+      -2.0,
+      -0.35,
+      -10.2
+     ],
+     [
+      0.0,
+      0.0,
+      -14.8
+     ]
+    ],
+    "keys": 24,
+    "ease": "inOut"
+   },
+   "color": [
+    [
+     0.0,
+     "burnished_gold"
+    ],
+    [
+     0.45,
+     "gold_pure"
+    ],
+    [
+     0.85,
+     "ivory_core"
+    ],
+    [
+     1.0,
+     "ivory_core"
+    ]
+   ],
+   "glow": 1.38,
+   "scale": [
+    [
+     0.0,
+     [
+      1.6,
+      1.6,
+      1.6
+     ]
+    ],
+    [
+     0.5,
+     [
+      2.3,
+      2.3,
+      2.3
+     ]
+    ],
+    [
+     0.9,
+     [
+      2.7,
+      2.7,
+      2.7
+     ]
+    ],
+    [
+     1.0,
+     [
+      1.0,
+      1.0,
+      1.0
+     ]
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.14
+    ],
+    [
+     0.12,
+     0.04
+    ],
+    [
+     0.9,
+     0.06
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ]
+  },
+  {
+   "name": "b2_spline_nail_helix",
+   "kind": "mesh",
+   "beat": "2",
+   "at": 0.82,
+   "life": 0.72,
+   "point": "caster_nail",
+   "shape": "spiral",
+   "material": "SmoothPlastic",
+   "roughness": 0.26,
+   "reflectance": 0.44,
+   "smooth": true,
+   "tipFade": 0.25,
+   "rootFade": 0.25,
+   "texture": "golden_ratio_spiral",
+   "surface": 1,
+   "rotate": [
+    -90,
+    0,
+    0
+   ],
+   "spin": [
+    0,
+    0,
+    -1440
+   ],
+   "path": {
+    "points": [
+     [
+      0.0,
+      0.0,
+      0.0
+     ],
+     [
+      2.6,
+      1.1,
+      -4.8
+     ],
+     [
+      -2.0,
+      -0.35,
+      -10.2
+     ],
+     [
+      0.0,
+      0.0,
+      -14.8
+     ]
+    ],
+    "keys": 24,
+    "ease": "inOut"
+   },
+   "color": [
+    [
+     0.0,
+     "burnished_gold"
+    ],
+    [
+     0.5,
+     "gold_pure"
+    ],
+    [
+     1.0,
+     "ivory_core"
+    ]
+   ],
+   "glow": 0.45,
+   "scale": [
+    [
+     0.0,
+     [
+      1.2,
+      2.6,
+      1.2
+     ]
+    ],
+    [
+     0.55,
+     [
+      1.6,
+      3.6,
+      1.6
+     ]
+    ],
+    [
+     1.0,
+     [
+      0.9,
+      2.0,
+      0.9
+     ]
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.24
+    ],
+    [
+     0.12,
+     0.06
+    ],
+    [
+     0.88,
+     0.1
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ]
+  },
+  {
+   "name": "b2_spline_nail_spark_wake",
+   "kind": "sprite",
+   "beat": "2",
+   "at": 0.82,
+   "for": 0.68,
+   "count": 76,
+   "point": [
+    0.0,
+    3.2,
+    -1.2
+   ],
+   "path": {
+    "points": [
+     [
+      0.0,
+      0.0,
+      0.0
+     ],
+     [
+      2.6,
+      1.1,
+      -4.8
+     ],
+     [
+      -2.0,
+      -0.35,
+      -10.2
+     ],
+     [
+      0.0,
+      0.0,
+      -14.8
+     ]
+    ],
+    "segments": 14,
+    "ease": "inOut"
+   },
+   "texture": "real_spark_streak",
+   "shape": {
+    "type": "Sphere",
+    "size": [
+     0.9,
+     0.9,
+     0.9
+    ],
+    "inOut": "Outward"
+   },
+   "speed": [
+    2.0,
+    6.0
+   ],
+   "spread": 42,
+   "drag": 2.4,
+   "lifetime": [
+    0.36,
+    0.6
+   ],
+   "orientation": "VelocityParallel",
+   "squash": [
+    [
+     0.0,
+     1.6
+    ],
+    [
+     0.5,
+     1.0
+    ],
+    [
+     1.0,
+     0.3
+    ]
+   ],
+   "size": [
+    [
+     0.0,
+     0.4
+    ],
+    [
+     0.45,
+     0.26
+    ],
+    [
+     1.0,
+     0.06
+    ]
+   ],
+   "color": [
+    [
+     0.0,
+     "ivory_core"
+    ],
+    [
+     0.4,
+     "gold_pure"
+    ],
+    [
+     0.8,
+     "burnished_gold"
+    ],
+    [
+     1.0,
+     "violet_shadow"
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.08
+    ],
+    [
+     0.65,
+     0.24
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ],
+   "lightEmission": 0.92,
+   "brightness": 1.06
+  },
+  {
+   "name": "b2_spline_ribbon_seg1",
+   "kind": "beam",
+   "beat": "2",
+   "at": 0.84,
+   "life": 0.64,
+   "from": "caster_nail",
+   "to": "path_mid",
+   "texture": "glow",
+   "curve": [
+    2.0,
+    0.8
+   ],
+   "width": [
+    [
+     0.0,
+     0.2
+    ],
+    [
+     0.22,
+     0.92
+    ],
+    [
+     0.75,
+     0.6
+    ],
+    [
+     1.0,
+     0.05
+    ]
+   ],
+   "color": [
+    [
+     0.0,
+     "ivory_core"
+    ],
+    [
+     0.45,
+     "gold_pure"
+    ],
+    [
+     1.0,
+     "burnished_gold"
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.75
+    ],
+    [
+     0.18,
+     0.16
+    ],
+    [
+     0.76,
+     0.36
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ],
+   "lightEmission": 0.92,
+   "textureSpeed": -3.2,
+   "segments": 12,
+   "faceCamera": true
+  },
+  {
+   "name": "b2_spline_ribbon_seg2",
+   "kind": "beam",
+   "beat": "2",
+   "at": 0.98,
+   "life": 0.6,
+   "from": "path_mid",
+   "to": "target_chest",
+   "texture": "glow",
+   "curve": [
+    -1.8,
+    -0.3
+   ],
+   "width": [
+    [
+     0.0,
+     0.2
+    ],
+    [
+     0.22,
+     1.0
+    ],
+    [
+     0.75,
+     0.68
+    ],
+    [
+     1.0,
+     0.05
+    ]
+   ],
+   "color": [
+    [
+     0.0,
+     "gold_pure"
+    ],
+    [
+     0.5,
+     "ivory_core"
+    ],
+    [
+     1.0,
+     "warm_amber"
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.75
+    ],
+    [
+     0.18,
+     0.14
+    ],
+    [
+     0.76,
+     0.34
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ],
+   "lightEmission": 0.94,
+   "textureSpeed": -3.6,
+   "segments": 12,
+   "faceCamera": true
+  },
+  {
+   "name": "b2_gliding_wormhole_ink_sink",
+   "kind": "mesh",
+   "beat": "2",
+   "at": 0.84,
+   "life": 0.7,
+   "point": "caster_floor_start",
+   "shell": "ground_crack_disc",
+   "shape": "disc",
+   "material": "ForceField",
+   "surface": 1,
+   "texture": "flow_ink_mist_fb",
+   "flipbook": {
+    "layout": "4x4",
+    "mode": "Loop",
+    "fps": 18
+   },
+   "edgeFade": 0.24,
+   "spin": [
+    0,
+    -680,
+    0
+   ],
+   "path": {
+    "points": [
+     [
+      0.0,
+      0.0,
+      0.0
+     ],
+     [
+      2.6,
+      0.0,
+      -4.8
+     ],
+     [
+      -2.0,
+      0.0,
+      -10.2
+     ],
+     [
+      0.0,
+      0.0,
+      -14.8
+     ]
+    ],
+    "keys": 24,
+    "ease": "inOut"
+   },
+   "color": "void_indigo",
+   "glow": 0.0,
+   "scale": [
+    [
+     0.0,
+     [
+      2.4,
+      0.14,
+      2.4
+     ]
+    ],
+    [
+     0.18,
+     [
+      5.4,
+      0.14,
+      5.4
+     ]
+    ],
+    [
+     0.85,
+     [
+      6.2,
+      0.14,
+      6.2
+     ]
+    ],
+    [
+     1.0,
+     [
+      6.8,
+      0.14,
+      6.8
+     ]
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.88
+    ],
+    [
+     0.12,
+     0.06
+    ],
+    [
+     0.88,
+     0.08
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ]
+  },
+  {
+   "name": "b2_gliding_wormhole_fibonacci_arcs",
+   "kind": "mesh",
+   "beat": "2",
+   "at": 0.84,
+   "life": 0.7,
+   "point": "caster_floor_hi",
+   "shell": "ground_crack_disc",
+   "shape": "disc",
+   "material": "ForceField",
+   "surface": 1,
+   "texture": "golden_ratio_spiral",
+   "edgeFade": 0.18,
+   "spin": [
+    0,
+    720,
+    0
+   ],
+   "path": {
+    "points": [
+     [
+      0.0,
+      0.0,
+      0.0
+     ],
+     [
+      2.6,
+      0.0,
+      -4.8
+     ],
+     [
+      -2.0,
+      0.0,
+      -10.2
+     ],
+     [
+      0.0,
+      0.0,
+      -14.8
+     ]
+    ],
+    "keys": 24,
+    "ease": "inOut"
+   },
+   "color": [
+    [
+     0.0,
+     "burnished_gold"
+    ],
+    [
+     0.45,
+     "gold_pure"
+    ],
+    [
+     0.82,
+     "ivory_core"
+    ],
+    [
+     1.0,
+     "gold_pure"
+    ]
+   ],
+   "glow": 1.32,
+   "scale": [
+    [
+     0.0,
+     [
+      2.0,
+      0.15,
+      2.0
+     ]
+    ],
+    [
+     0.18,
+     [
+      4.8,
+      0.15,
+      4.8
+     ]
+    ],
+    [
+     0.85,
+     [
+      5.8,
+      0.15,
+      5.8
+     ]
+    ],
+    [
+     1.0,
+     [
+      6.4,
+      0.15,
+      6.4
+     ]
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.88
+    ],
+    [
+     0.12,
+     0.16
+    ],
+    [
+     0.86,
+     0.14
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ]
+  },
+  {
+   "name": "b2_curtain_seam_tear_slit",
+   "kind": "beam",
+   "beat": "2",
+   "at": 1.12,
+   "life": 0.44,
+   "from": "curtain_seam_hi",
+   "to": "curtain_seam_lo",
+   "texture": "glow",
+   "width": [
+    [
+     0.0,
+     0.15
+    ],
+    [
+     0.35,
+     1.95
+    ],
+    [
+     0.75,
+     1.5
+    ],
+    [
+     1.0,
+     0.1
+    ]
+   ],
+   "color": [
+    [
+     0.0,
+     "gold_pure"
+    ],
+    [
+     0.35,
+     "ivory_core"
+    ],
+    [
+     0.78,
+     "ivory_core"
+    ],
+    [
+     1.0,
+     "burnished_gold"
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.72
+    ],
+    [
+     0.22,
+     0.04
+    ],
+    [
+     0.78,
+     0.1
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ],
+   "lightEmission": 0.96,
+   "textureSpeed": -2.4,
+   "segments": 8,
+   "faceCamera": true
+  },
+  {
+   "name": "b2_curtain_part_star_flare",
+   "kind": "sprite",
+   "beat": "2",
+   "at": 1.2,
+   "count": 2,
+   "point": "curtain_pry_pt",
+   "texture": "star",
+   "lifetime": 0.42,
+   "speed": 0,
+   "rotSpeed": [
+    -90,
+    90
+   ],
+   "size": [
+    [
+     0.0,
+     2.4
+    ],
+    [
+     0.35,
+     6.2
+    ],
+    [
+     1.0,
+     3.6
+    ]
+   ],
+   "color": [
+    [
+     0.0,
+     "ivory_core"
+    ],
+    [
+     0.4,
+     "gold_pure"
+    ],
+    [
+     0.8,
+     "burnished_gold"
+    ],
+    [
+     1.0,
+     "bronze_deep"
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.18
+    ],
+    [
+     0.18,
+     0.08
+    ],
+    [
+     0.76,
+     0.34
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ],
+   "lightEmission": 0.94,
+   "brightness": 1.14
+  },
+  {
+   "name": "b2_curtain_pry_sparks",
+   "kind": "sprite",
+   "beat": "2",
+   "at": 1.18,
+   "count": 32,
+   "point": "curtain_pry_pt",
+   "texture": "ember_spark_soft",
+   "shape": {
+    "type": "Box",
+    "size": [
+     1.0,
+     6.4,
+     0.6
+    ]
+   },
+   "speed": [
+    4.5,
+    11.5
+   ],
+   "spread": 64,
+   "drag": 2.4,
+   "lifetime": [
+    0.32,
+    0.58
+   ],
+   "orientation": "VelocityParallel",
+   "squash": [
+    [
+     0.0,
+     1.5
+    ],
+    [
+     0.5,
+     1.0
+    ],
+    [
+     1.0,
+     0.3
+    ]
+   ],
+   "size": [
+    [
+     0.0,
+     0.36
+    ],
+    [
+     0.5,
+     0.26
+    ],
+    [
+     1.0,
+     0.06
+    ]
+   ],
+   "color": [
+    [
+     0.0,
+     "ivory_core"
+    ],
+    [
+     0.4,
+     "gold_pure"
+    ],
+    [
+     0.8,
+     "burnished_gold"
+    ],
+    [
+     1.0,
+     "bronze_deep"
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.12
+    ],
+    [
+     0.68,
+     0.28
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ],
+   "lightEmission": 0.92,
+   "brightness": 1.06
+  },
+  {
+   "name": "b3_victim_spin_lock_highlight",
+   "kind": "highlight",
+   "beat": "3",
+   "at": 1.48,
+   "life": 1.72,
+   "target": "@victim",
+   "fill": [
+    [
+     0.0,
+     "burnished_gold"
+    ],
+    [
+     0.4,
+     "bronze_deep"
+    ],
+    [
+     0.75,
+     "royal_indigo"
+    ],
+    [
+     1.0,
+     "void_indigo"
+    ]
+   ],
+   "outline": "gold_pure",
+   "fillTransparency": [
+    [
+     0.0,
+     0.42
+    ],
+    [
+     0.2,
+     0.54
+    ],
+    [
+     0.84,
+     0.58
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ],
+   "outlineTransparency": [
+    [
+     0.0,
+     0.06
+    ],
+    [
+     0.86,
+     0.14
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ]
+  },
+  {
+   "name": "b3_torsion_ribbons_metallic_gold",
+   "kind": "mesh",
+   "beat": "3",
+   "at": 1.48,
+   "life": 1.68,
+   "point": "target_ground",
+   "shell": "spiral_torsion_ribbons",
+   "shape": "spiral",
+   "material": "SmoothPlastic",
+   "roughness": 0.26,
+   "reflectance": 0.46,
+   "surface": 1,
+   "texture": "golden_ratio_spiral",
+   "smooth": true,
+   "tipFade": 0.3,
+   "rootFade": 0.24,
+   "fresnelFade": 0.32,
+   "uvScroll": [
+    -1.2,
+    0.0
+   ],
+   "spin": [
+    0,
+    320,
+    0
+   ],
+   "color": [
+    [
+     0.0,
+     "burnished_gold"
+    ],
+    [
+     0.4,
+     "gold_pure"
+    ],
+    [
+     0.78,
+     "ivory_core"
+    ],
+    [
+     1.0,
+     "bronze_deep"
+    ]
+   ],
+   "glow": 0.48,
+   "scale": [
+    [
+     0.0,
+     [
+      2.8,
+      2.8,
+      2.8
+     ]
+    ],
+    [
+     0.1,
+     [
+      5.2,
+      5.9,
+      5.2
+     ]
+    ],
+    [
+     0.84,
+     [
+      5.4,
+      6.1,
+      5.4
+     ]
+    ],
+    [
+     1.0,
+     [
+      3.2,
+      4.0,
+      3.2
+     ]
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.76
+    ],
+    [
+     0.1,
+     0.08
+    ],
+    [
+     0.86,
+     0.14
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ]
+  },
+  {
+   "name": "b3_torsion_ribbons_luminous_ivory",
+   "kind": "mesh",
+   "beat": "3",
+   "at": 1.5,
+   "life": 1.66,
+   "point": "target_ground",
+   "shell": "spiral_torsion_ribbons",
+   "shape": "spiral",
+   "material": "ForceField",
+   "surface": 1,
+   "texture": "glow",
+   "smooth": true,
+   "tipFade": 0.34,
+   "rootFade": 0.26,
+   "fresnelFade": 0.38,
+   "uvScroll": [
+    1.5,
+    0.0
+   ],
+   "spin": [
+    0,
+    -250,
+    0
+   ],
+   "color": [
+    [
+     0.0,
+     "gold_pure"
+    ],
+    [
+     0.45,
+     "ivory_core"
+    ],
+    [
+     0.8,
+     "warm_amber"
+    ],
+    [
+     1.0,
+     "burnished_gold"
+    ]
+   ],
+   "glow": 1.28,
+   "scale": [
+    [
+     0.0,
+     [
+      3.4,
+      3.2,
+      3.4
+     ]
+    ],
+    [
+     0.12,
+     [
+      6.4,
+      6.5,
+      6.4
+     ]
+    ],
+    [
+     0.84,
+     [
+      6.6,
+      6.7,
+      6.6
+     ]
+    ],
+    [
+     1.0,
+     [
+      3.8,
+      4.4,
+      3.8
+     ]
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.8
+    ],
+    [
+     0.1,
+     0.16
+    ],
+    [
+     0.86,
+     0.22
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ]
+  },
+  {
+   "name": "b3_torsion_ribbons_indigo_shadow",
+   "kind": "mesh",
+   "beat": "3",
+   "at": 1.52,
+   "life": 1.64,
+   "point": "target_ground",
+   "shell": "spiral_torsion_ribbons",
+   "shape": "spiral",
+   "material": "ForceField",
+   "surface": 1,
+   "texture": "flow_ink_mist_fb",
+   "flipbook": {
+    "layout": "4x4",
+    "mode": "Loop",
+    "fps": 16
+   },
+   "smooth": true,
+   "tipFade": 0.38,
+   "rootFade": 0.3,
+   "fresnelFade": 0.44,
+   "spin": [
+    0,
+    180,
+    0
+   ],
+   "color": [
+    [
+     0.0,
+     "royal_indigo"
+    ],
+    [
+     0.45,
+     "violet_shadow"
+    ],
+    [
+     0.82,
+     "royal_indigo"
+    ],
+    [
+     1.0,
+     "void_indigo"
+    ]
+   ],
+   "glow": 0.52,
+   "scale": [
+    [
+     0.0,
+     [
+      4.0,
+      3.5,
+      4.0
+     ]
+    ],
+    [
+     0.14,
+     [
+      7.4,
+      6.9,
+      7.4
+     ]
+    ],
+    [
+     0.84,
+     [
+      7.6,
+      7.1,
+      7.6
+     ]
+    ],
+    [
+     1.0,
+     [
+      4.6,
+      4.8,
+      4.6
+     ]
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.84
+    ],
+    [
+     0.14,
+     0.24
+    ],
+    [
+     0.86,
+     0.32
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ]
+  },
+  {
+   "name": "b3_gravity_sink_ink_core",
+   "kind": "mesh",
+   "beat": "3",
+   "at": 1.48,
+   "life": 1.72,
+   "point": "target_ground",
+   "shell": "ground_crack_disc",
+   "shape": "disc",
+   "material": "ForceField",
+   "surface": 1,
+   "texture": "flow_ink_mist_fb",
+   "flipbook": {
+    "layout": "4x4",
+    "mode": "Loop",
+    "fps": 18
+   },
+   "edgeFade": 0.26,
+   "spin": [
+    0,
+    -640,
+    0
+   ],
+   "color": "void_indigo",
+   "glow": 0.0,
+   "scale": [
+    [
+     0.0,
+     [
+      5.0,
+      0.14,
+      5.0
+     ]
+    ],
+    [
+     0.12,
+     [
+      7.8,
+      0.14,
+      7.8
+     ]
+    ],
+    [
+     0.88,
+     [
+      7.4,
+      0.14,
+      7.4
+     ]
+    ],
+    [
+     1.0,
+     [
+      4.6,
+      0.14,
+      4.6
+     ]
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.5
+    ],
+    [
+     0.08,
+     0.04
+    ],
+    [
+     0.9,
+     0.06
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ]
+  },
+  {
+   "name": "b3_gravity_sink_abyss_swirl",
+   "kind": "mesh",
+   "beat": "3",
+   "at": 1.49,
+   "life": 1.7,
+   "point": "target_ground_hi",
+   "shell": "ground_crack_disc",
+   "shape": "disc",
+   "material": "ForceField",
+   "surface": 1,
+   "texture": "dissolve_smoke_curl_fb",
+   "flipbook": {
+    "layout": "4x4",
+    "mode": "Loop",
+    "fps": 20
+   },
+   "edgeFade": 0.28,
+   "spin": [
+    0,
+    780,
+    0
+   ],
+   "color": [
+    [
+     0.0,
+     "royal_indigo"
+    ],
+    [
+     0.5,
+     "violet_shadow"
+    ],
+    [
+     1.0,
+     "void_indigo"
+    ]
+   ],
+   "glow": 0.22,
+   "scale": [
+    [
+     0.0,
+     [
+      4.2,
+      0.15,
+      4.2
+     ]
+    ],
+    [
+     0.12,
+     [
+      6.4,
+      0.15,
+      6.4
+     ]
+    ],
+    [
+     0.88,
+     [
+      6.0,
+      0.15,
+      6.0
+     ]
+    ],
+    [
+     1.0,
+     [
+      3.6,
+      0.15,
+      3.6
+     ]
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.5
+    ],
+    [
+     0.1,
+     0.1
+    ],
+    [
+     0.88,
+     0.14
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ]
+  },
+  {
+   "name": "b3_gravity_sink_fibonacci_gold",
+   "kind": "mesh",
+   "beat": "3",
+   "at": 1.48,
+   "life": 1.72,
+   "point": "target_ground_hi2",
+   "shell": "ground_crack_disc",
+   "shape": "disc",
+   "material": "ForceField",
+   "surface": 1,
+   "texture": "golden_ratio_spiral",
+   "edgeFade": 0.18,
+   "spin": [
+    0,
+    540,
+    0
+   ],
+   "color": [
+    [
+     0.0,
+     "burnished_gold"
+    ],
+    [
+     0.45,
+     "gold_pure"
+    ],
+    [
+     0.8,
+     "ivory_core"
+    ],
+    [
+     1.0,
+     "bronze_deep"
+    ]
+   ],
+   "glow": 1.24,
+   "scale": [
+    [
+     0.0,
+     [
+      4.6,
+      0.15,
+      4.6
+     ]
+    ],
+    [
+     0.12,
+     [
+      6.6,
+      0.15,
+      6.6
+     ]
+    ],
+    [
+     0.88,
+     [
+      6.4,
+      0.15,
+      6.4
+     ]
+    ],
+    [
+     1.0,
+     [
+      4.2,
+      0.15,
+      4.2
+     ]
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.62
+    ],
+    [
+     0.1,
+     0.16
+    ],
+    [
+     0.88,
+     0.22
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ]
+  },
+  {
+   "name": "b3_gravity_sink_fibonacci_indigo",
+   "kind": "mesh",
+   "beat": "3",
+   "at": 1.52,
+   "life": 1.66,
+   "point": "target_ground_hi3",
+   "shell": "ground_crack_disc",
+   "shape": "disc",
+   "material": "ForceField",
+   "surface": 1,
+   "texture": "golden_ratio_spiral",
+   "edgeFade": 0.22,
+   "spin": [
+    0,
+    -420,
+    0
+   ],
+   "color": [
+    [
+     0.0,
+     "violet_shadow"
+    ],
+    [
+     0.5,
+     "warm_amber"
+    ],
+    [
+     1.0,
+     "royal_indigo"
+    ]
+   ],
+   "glow": 1.12,
+   "scale": [
+    [
+     0.0,
+     [
+      3.2,
+      0.15,
+      3.2
+     ]
+    ],
+    [
+     0.14,
+     [
+      4.6,
+      0.15,
+      4.6
+     ]
+    ],
+    [
+     0.88,
+     [
+      4.4,
+      0.15,
+      4.4
+     ]
+    ],
+    [
+     1.0,
+     [
+      2.8,
+      0.15,
+      2.8
+     ]
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.72
+    ],
+    [
+     0.12,
+     0.28
+    ],
+    [
+     0.88,
+     0.34
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ]
+  },
+  {
+   "name": "b3_gravity_sink_razor_rim",
+   "kind": "mesh",
+   "beat": "3",
+   "at": 1.5,
+   "life": 1.68,
+   "point": "target_ground_hi3",
+   "shape": "arc",
+   "params": {
+    "radius": 3.3,
+    "width": 0.28,
+    "angle": 310,
+    "segs": 32
+   },
+   "material": "ForceField",
+   "surface": 1,
+   "texture": "glow",
+   "fresnelFade": 0.25,
+   "spin": [
+    0,
+    560,
+    0
+   ],
+   "color": [
+    [
+     0.0,
+     "burnished_gold"
+    ],
+    [
+     0.5,
+     "gold_pure"
+    ],
+    [
+     1.0,
+     "ivory_core"
+    ]
+   ],
+   "glow": 1.24,
+   "edgeFade": 0.2,
+   "sweep": {
+    "head": [
+     [
+      0.0,
+      0.15
+     ],
+     [
+      0.22,
+      1.0
+     ],
+     [
+      1.0,
+      1.0
+     ]
+    ],
+    "tail": [
+     [
+      0.0,
+      0.0
+     ],
+     [
+      0.78,
+      0.0
+     ],
+     [
+      1.0,
+      1.0
+     ]
+    ]
+   },
+   "transparency": [
+    [
+     0.0,
+     0.4
+    ],
+    [
+     0.12,
+     0.18
+    ],
+    [
+     0.86,
+     0.26
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ]
+  },
+  {
+   "name": "b3_overhead_ratio_curse_stamp",
+   "kind": "mesh",
+   "beat": "3",
+   "at": 1.54,
+   "life": 1.62,
+   "point": "target_crown",
+   "shell": "ground_crack_disc",
+   "shape": "disc",
+   "material": "ForceField",
+   "surface": 1,
+   "texture": "golden_ratio_spiral",
+   "edgeFade": 0.16,
+   "fresnelFade": 0.24,
+   "rotate": [
+    10,
+    0,
+    -6
+   ],
+   "spin": [
+    0,
+    140,
+    0
+   ],
+   "color": [
+    [
+     0.0,
+     "gold_pure"
+    ],
+    [
+     0.5,
+     "ivory_core"
+    ],
+    [
+     1.0,
+     "burnished_gold"
+    ]
+   ],
+   "glow": 1.24,
+   "scale": [
+    [
+     0.0,
+     [
+      1.6,
+      0.15,
+      1.6
+     ]
+    ],
+    [
+     0.14,
+     [
+      5.0,
+      0.15,
+      5.0
+     ]
+    ],
+    [
+     0.86,
+     [
+      4.8,
+      0.15,
+      4.8
+     ]
+    ],
+    [
+     1.0,
+     [
+      2.0,
+      0.15,
+      2.0
+     ]
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.85
+    ],
+    [
+     0.12,
+     0.18
+    ],
+    [
+     0.86,
+     0.26
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ]
+  },
+  {
+   "name": "b3_spin_lock_star_flare",
+   "kind": "sprite",
+   "beat": "3",
+   "at": 1.5,
+   "count": 2,
+   "point": "target_torso",
+   "texture": "star",
+   "lifetime": 0.62,
+   "speed": 0,
+   "rotSpeed": [
+    -120,
+    120
+   ],
+   "size": [
+    [
+     0.0,
+     2.4
+    ],
+    [
+     0.35,
+     5.8
+    ],
+    [
+     1.0,
+     3.2
+    ]
+   ],
+   "color": [
+    [
+     0.0,
+     "ivory_core"
+    ],
+    [
+     0.45,
+     "gold_pure"
+    ],
+    [
+     0.8,
+     "burnished_gold"
+    ],
+    [
+     1.0,
+     "bronze_deep"
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.24
+    ],
+    [
+     0.16,
+     0.14
+    ],
+    [
+     0.78,
+     0.48
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ],
+   "lightEmission": 0.9,
+   "brightness": 1.06
+  },
+  {
+   "name": "b3_spin_lock_helix_sparks",
+   "kind": "sprite",
+   "beat": "3",
+   "at": 1.5,
+   "count": 64,
+   "point": "target_torso",
+   "groundLift": 0.5,
+   "texture": "ember_spark_soft",
+   "shape": {
+    "type": "Cylinder",
+    "size": [
+     6.4,
+     6.8,
+     6.4
+    ],
+    "inOut": "Inward"
+   },
+   "speed": [
+    3.2,
+    8.8
+   ],
+   "spread": 34,
+   "drag": 1.6,
+   "acceleration": [
+    0,
+    -3.2,
+    0
+   ],
+   "lifetime": [
+    0.7,
+    1.45
+   ],
+   "orientation": "VelocityParallel",
+   "squash": [
+    [
+     0.0,
+     1.4
+    ],
+    [
+     0.5,
+     1.0
+    ],
+    [
+     1.0,
+     0.35
+    ]
+   ],
+   "size": [
+    [
+     0.0,
+     0.38
+    ],
+    [
+     0.45,
+     0.28
+    ],
+    [
+     1.0,
+     0.08
+    ]
+   ],
+   "color": [
+    [
+     0.0,
+     "ivory_core"
+    ],
+    [
+     0.4,
+     "gold_pure"
+    ],
+    [
+     0.8,
+     "burnished_gold"
+    ],
+    [
+     1.0,
+     "bronze_deep"
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.14
+    ],
+    [
+     0.7,
+     0.26
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ],
+   "lightEmission": 0.92,
+   "brightness": 1.06
+  },
+  {
+   "name": "b3_wormhole_ink_pull",
+   "kind": "sprite",
+   "beat": "3",
+   "at": 1.52,
+   "count": 10,
+   "point": "target_ground",
+   "orientation": "FacingCameraWorldUp",
+   "groundLift": 1.5,
+   "texture": "flow_ink_mist_fb",
+   "flipbook": {
+    "layout": "4x4",
+    "mode": "OneShot",
+    "fps": 14,
+    "startRandom": true
+   },
+   "shape": {
+    "type": "Disc",
+    "size": [
+     7.0,
+     0.4,
+     7.0
+    ],
+    "inOut": "Inward"
+   },
+   "speed": [
+    2.2,
+    4.8
+   ],
+   "spread": 22,
+   "drag": 2.0,
+   "lifetime": [
+    1.05,
+    1.56
+   ],
+   "size": [
+    [
+     0.0,
+     2.6
+    ],
+    [
+     0.45,
+     4.6
+    ],
+    [
+     1.0,
+     2.2
+    ]
+   ],
+   "rotation": [
+    -24,
+    24
+   ],
+   "color": [
+    [
+     0.0,
+     "royal_indigo"
+    ],
+    [
+     0.45,
+     "void_indigo"
+    ],
+    [
+     1.0,
+     "void_indigo"
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.72
+    ],
+    [
+     0.22,
+     0.24
+    ],
+    [
+     0.8,
+     0.48
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ],
+   "lightEmission": 0.04,
+   "brightness": 1.0
+  },
+  {
+   "name": "b3_spin_lock_light",
+   "kind": "light",
+   "beat": "3",
+   "at": 1.48,
+   "life": 1.7,
+   "point": "target_shoulders",
+   "color": [
+    [
+     0.0,
+     "gold_pure"
+    ],
+    [
+     0.45,
+     "warm_amber"
+    ],
+    [
+     0.85,
+     "burnished_gold"
+    ],
+    [
+     1.0,
+     "bronze_deep"
+    ]
+   ],
+   "range": 24,
+   "brightness": [
+    [
+     0.0,
+     2.0
+    ],
+    [
+     0.5,
+     2.2
+    ],
+    [
+     0.86,
+     1.5
+    ],
+    [
+     1.0,
+     0.0
+    ]
+   ],
+   "flicker": {
+    "amount": 0.18,
+    "rate": 14,
+    "field": "brightness",
+    "seed": 89
+   }
+  },
+  {
+   "name": "b4_gravity_sink_drain_core",
+   "kind": "mesh",
+   "beat": "4",
+   "at": 3.08,
+   "life": 0.48,
+   "point": "target_ground",
+   "shell": "ground_crack_disc",
+   "shape": "disc",
+   "material": "ForceField",
+   "surface": 1,
+   "texture": "flow_ink_mist_fb",
+   "flipbook": {
+    "layout": "4x4",
+    "mode": "Loop",
+    "fps": 22
+   },
+   "edgeFade": 0.24,
+   "spin": [
+    0,
+    -900,
+    0
+   ],
+   "color": "void_indigo",
+   "glow": 0.0,
+   "scale": [
+    [
+     0.0,
+     [
+      5.6,
+      0.14,
+      5.6
+     ]
+    ],
+    [
+     0.65,
+     [
+      2.2,
+      0.14,
+      2.2
+     ]
+    ],
+    [
+     1.0,
+     [
+      0.25,
+      0.14,
+      0.25
+     ]
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.1
+    ],
+    [
+     0.7,
+     0.28
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ]
+  },
+  {
+   "name": "b4_gravity_sink_drain_rim",
+   "kind": "mesh",
+   "beat": "4",
+   "at": 3.08,
+   "life": 0.48,
+   "point": "target_ground_hi",
+   "shell": "ground_crack_disc",
+   "shape": "disc",
+   "material": "ForceField",
+   "surface": 1,
+   "texture": "golden_ratio_spiral",
+   "edgeFade": 0.18,
+   "spin": [
+    0,
+    860,
+    0
+   ],
+   "color": [
+    [
+     0.0,
+     "gold_pure"
+    ],
+    [
+     0.5,
+     "burnished_gold"
+    ],
+    [
+     1.0,
+     "bronze_deep"
+    ]
+   ],
+   "glow": 1.18,
+   "scale": [
+    [
+     0.0,
+     [
+      5.6,
+      0.15,
+      5.6
+     ]
+    ],
+    [
+     0.65,
+     [
+      2.4,
+      0.15,
+      2.4
+     ]
+    ],
+    [
+     1.0,
+     [
+      0.25,
+      0.15,
+      0.25
+     ]
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.2
+    ],
+    [
+     0.65,
+     0.36
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ]
+  },
+  {
+   "name": "b4_torsion_ribbons_drain_echo",
+   "kind": "mesh",
+   "beat": "4",
+   "at": 3.08,
+   "life": 0.48,
+   "point": "target_ground",
+   "shell": "spiral_torsion_ribbons",
+   "shape": "spiral",
+   "material": "ForceField",
+   "surface": 1,
+   "texture": "glow",
+   "smooth": true,
+   "tipFade": 0.4,
+   "rootFade": 0.3,
+   "fresnelFade": 0.45,
+   "spin": [
+    0,
+    520,
+    0
+   ],
+   "color": [
+    [
+     0.0,
+     "gold_pure"
+    ],
+    [
+     0.55,
+     "burnished_gold"
+    ],
+    [
+     1.0,
+     "royal_indigo"
+    ]
+   ],
+   "glow": 1.16,
+   "scale": [
+    [
+     0.0,
+     [
+      5.4,
+      6.2,
+      5.4
+     ]
+    ],
+    [
+     0.6,
+     [
+      2.8,
+      3.0,
+      2.8
+     ]
+    ],
+    [
+     1.0,
+     [
+      1.2,
+      0.6,
+      1.2
+     ]
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.24
+    ],
+    [
+     0.65,
+     0.46
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ]
+  },
+  {
+   "name": "b4_drain_sparks",
+   "kind": "sprite",
+   "beat": "4",
+   "at": 3.06,
+   "count": 28,
+   "point": "target_torso",
+   "texture": "ember_spark_soft",
+   "shape": {
+    "type": "Cylinder",
+    "size": [
+     4.8,
+     5.0,
+     4.8
+    ],
+    "inOut": "Inward"
+   },
+   "speed": [
+    3.0,
+    6.8
+   ],
+   "drag": 2.0,
+   "acceleration": [
+    0,
+    -12.0,
+    0
+   ],
+   "lifetime": [
+    0.3,
+    0.5
+   ],
+   "orientation": "VelocityParallel",
+   "squash": [
+    [
+     0.0,
+     1.2
+    ],
+    [
+     0.5,
+     0.8
+    ],
+    [
+     1.0,
+     0.3
+    ]
+   ],
+   "size": [
+    [
+     0.0,
+     0.3
+    ],
+    [
+     0.5,
+     0.22
+    ],
+    [
+     1.0,
+     0.05
+    ]
+   ],
+   "color": [
+    [
+     0.0,
+     "ivory_core"
+    ],
+    [
+     0.5,
+     "gold_pure"
+    ],
+    [
+     1.0,
+     "burnished_gold"
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.22
+    ],
+    [
+     0.65,
+     0.48
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ],
+   "lightEmission": 0.9,
+   "brightness": 1.04
+  }
+ ]
+}

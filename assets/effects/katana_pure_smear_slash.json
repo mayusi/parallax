@@ -1,0 +1,1623 @@
+{
+ "version": 3,
+ "tier": "simple",
+ "mode": "burst",
+ "vfx_category": "pure_slash",
+ "scale_tier": "small",
+ "art_style": "anime_sakuga",
+ "gameplay_role": "melee_combo",
+ "duration": 1.15,
+ "hits": [
+  0.52
+ ],
+ "about": "Katana Pure Smear Slash (Phase 4 #1 \u2014 Pure Weapon Smear Slash, ZERO Explosions): Small 1.15s razor-sharp anime sakuga iaido cross-sever on the close duel stage ([0,0,0] -> [0,0,-5.5]) built exclusively from pure procedural swept sword-arc geometry, slash_edge_inbetween motion-vector edge flipbook smears, forced-perspective counter arc, afterimage echoes, hand-drawn boil dual-scroll contours, 1-frame slash_split impact, tiny metallic steel glints, and spatial katana audio \u2014 zero craters, debris, shockwaves, or smoke.",
+ "palette": {
+  "ink_black": [
+   8,
+   7,
+   14
+  ],
+  "obsidian_indigo": [
+   24,
+   18,
+   46
+  ],
+  "crimson_edge": [
+   238,
+   28,
+   56
+  ],
+  "scarlet_ribbon": [
+   255,
+   58,
+   72
+  ],
+  "hot_amber": [
+   255,
+   138,
+   28
+  ],
+  "ember_gold": [
+   255,
+   196,
+   42
+  ]
+ },
+ "points": {
+  "hilt_draw": [
+   0.55,
+   2.7,
+   -0.7
+  ],
+  "slash_mid": [
+   0.0,
+   3.1,
+   -2.8
+  ],
+  "slash_light": [
+   0.0,
+   3.4,
+   -2.8
+  ],
+  "sever_apex": [
+   0.0,
+   3.2,
+   -3.5
+  ],
+  "sever_light": [
+   0.0,
+   3.6,
+   -4.6
+  ],
+  "target_chest": [
+   0.0,
+   3.2,
+   -5.2
+  ],
+  "cut_a_start": [
+   -3.4,
+   1.4,
+   -5.1
+  ],
+  "cut_a_end": [
+   3.4,
+   5.1,
+   -5.3
+  ],
+  "cut_b_start": [
+   -3.8,
+   4.9,
+   -5.3
+  ],
+  "cut_b_end": [
+   3.8,
+   1.6,
+   -5.1
+  ]
+ },
+ "beats": {
+  "iaido_draw": 0.08,
+  "smear_slash": 0.34,
+  "forced_sever": 0.56,
+  "razor_fade": 0.8
+ },
+ "booth": {
+  "scene": "bare",
+  "stage": "duel",
+  "targetPos": [
+   0,
+   0,
+   -5.5
+  ],
+  "sky": "night",
+  "ground": "Basalt",
+  "hideMarkers": true,
+  "views": [
+   "hero",
+   "side",
+   "front",
+   "top"
+  ],
+  "motion": {
+   "actor": false,
+   "weapon": false
+  },
+  "viewDefs": {
+   "hero": {
+    "pos": [
+     9.2,
+     5.2,
+     2.2
+    ],
+    "look": [
+     0.0,
+     3.0,
+     -2.8
+    ],
+    "fov": 48
+   },
+   "side": {
+    "pos": [
+     11.2,
+     3.8,
+     -2.8
+    ],
+    "look": [
+     0.0,
+     3.0,
+     -2.8
+    ],
+    "fov": 48
+   },
+   "front": {
+    "pos": [
+     2.4,
+     4.0,
+     -12.2
+    ],
+    "look": [
+     0.0,
+     3.0,
+     -2.8
+    ],
+    "fov": 48
+   },
+   "top": {
+    "pos": [
+     0.0,
+     14.8,
+     -0.5
+    ],
+    "look": [
+     0.0,
+     2.0,
+     -2.8
+    ],
+    "fov": 50
+   }
+  }
+ },
+ "layers": [
+  {
+   "name": "s1_katana_draw_shing",
+   "kind": "sound",
+   "beat": "1",
+   "at": 0.03,
+   "sound": "katana_draw_shing",
+   "volume": 0.95,
+   "pitch": [
+    1.02,
+    1.12
+   ],
+   "point": "hilt_draw"
+  },
+  {
+   "name": "s2_katana_smear_slash_1",
+   "kind": "sound",
+   "beat": "2",
+   "at": 0.16,
+   "sound": "katana_smear_slash",
+   "volume": 1.15,
+   "pitch": [
+    0.96,
+    1.06
+   ],
+   "point": "slash_mid"
+  },
+  {
+   "name": "s3_katana_counter_sever_2",
+   "kind": "sound",
+   "beat": "3",
+   "at": 0.46,
+   "sound": "katana_counter_sever",
+   "volume": 1.25,
+   "pitch": [
+    0.92,
+    1.04
+   ],
+   "point": "target_chest"
+  },
+  {
+   "name": "b1_iaido_hilt_glint",
+   "kind": "mesh",
+   "beat": "1",
+   "at": 0.02,
+   "life": 0.18,
+   "point": "hilt_draw",
+   "shape": "corona",
+   "params": {
+    "count": 16,
+    "radius": 0.16,
+    "l0": 0.35,
+    "l1": 1.15,
+    "width": 0.1,
+    "seed": 11
+   },
+   "material": "Neon",
+   "texture": "blade_slash_streak",
+   "surface": 1,
+   "color": [
+    [
+     0.0,
+     "ember_gold"
+    ],
+    [
+     0.45,
+     "hot_amber"
+    ],
+    [
+     1.0,
+     "crimson_edge"
+    ]
+   ],
+   "spin": [
+    0.0,
+    0.0,
+    140.0
+   ],
+   "scale": [
+    [
+     0.0,
+     [
+      1.05,
+      1.05,
+      1.05
+     ]
+    ],
+    [
+     0.35,
+     [
+      1.35,
+      1.35,
+      1.35
+     ]
+    ],
+    [
+     1.0,
+     [
+      1.05,
+      1.05,
+      1.05
+     ]
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.65
+    ],
+    [
+     0.28,
+     0.06
+    ],
+    [
+     0.75,
+     0.55
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ]
+  },
+  {
+   "name": "b1_iaido_draw_sightline",
+   "kind": "beam",
+   "beat": "1",
+   "at": 0.03,
+   "life": 0.16,
+   "from": "hilt_draw",
+   "to": "target_chest",
+   "texture": "blade_slash_streak",
+   "width": [
+    [
+     0.0,
+     0.04
+    ],
+    [
+     0.35,
+     0.24
+    ],
+    [
+     1.0,
+     0.0
+    ]
+   ],
+   "color": [
+    [
+     0.0,
+     "ember_gold"
+    ],
+    [
+     0.5,
+     "hot_amber"
+    ],
+    [
+     1.0,
+     "crimson_edge"
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.35
+    ],
+    [
+     0.3,
+     0.06
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ],
+   "lightEmission": 0.9
+  },
+  {
+   "name": "b1_iaido_micro_glints",
+   "kind": "sprite",
+   "beat": "1",
+   "at": 0.04,
+   "point": "hilt_draw",
+   "orientation": "VelocityParallel",
+   "texture": "real_spark_streak",
+   "squash": 3.0,
+   "count": 8,
+   "lifetime": [
+    0.1,
+    0.18
+   ],
+   "speed": [
+    5.5,
+    11.5
+   ],
+   "direction": "Front",
+   "spread": 32,
+   "drag": 2.2,
+   "size": [
+    [
+     0.0,
+     0.34
+    ],
+    [
+     0.5,
+     0.22
+    ],
+    [
+     1.0,
+     0.04
+    ]
+   ],
+   "color": [
+    [
+     0.0,
+     "ember_gold"
+    ],
+    [
+     0.5,
+     "hot_amber"
+    ],
+    [
+     1.0,
+     "crimson_edge"
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.2
+    ],
+    [
+     0.3,
+     0.02
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ],
+   "lightEmission": 0.92,
+   "brightness": 1.18
+  },
+  {
+   "name": "b2_primary_smear_sweep_arc",
+   "kind": "mesh",
+   "beat": "2",
+   "at": 0.15,
+   "life": 0.4,
+   "point": "slash_mid",
+   "rotate": [
+    18.0,
+    -14.0,
+    -36.0
+   ],
+   "shape": "arc",
+   "params": {
+    "radius": 4.2,
+    "width": 1.65,
+    "arc": 205,
+    "ridge": 0.22,
+    "strands": 2
+   },
+   "material": "ForceField",
+   "texture": "slash_edge_inbetween",
+   "surface": 1,
+   "flipbook": {
+    "layout": "4x4",
+    "mode": "OneShot"
+   },
+   "step": 12,
+   "edgeFade": 0.18,
+   "povTilt": 0.22,
+   "sweep": {
+    "head": [
+     [
+      0.0,
+      0.06
+     ],
+     [
+      0.36,
+      1.0
+     ],
+     [
+      1.0,
+      1.0
+     ]
+    ],
+    "tail": [
+     [
+      0.0,
+      0.0
+     ],
+     [
+      0.32,
+      0.0
+     ],
+     [
+      0.92,
+      1.0
+     ],
+     [
+      1.0,
+      1.0
+     ]
+    ]
+   },
+   "color": [
+    [
+     0.0,
+     "ember_gold"
+    ],
+    [
+     0.32,
+     "hot_amber"
+    ],
+    [
+     0.68,
+     "crimson_edge"
+    ],
+    [
+     1.0,
+     "obsidian_indigo"
+    ]
+   ],
+   "scale": [
+    [
+     0.0,
+     [
+      0.85,
+      0.9,
+      0.85
+     ]
+    ],
+    [
+     0.22,
+     [
+      1.08,
+      1.05,
+      1.08
+     ]
+    ],
+    [
+     1.0,
+     [
+      1.14,
+      0.92,
+      1.14
+     ]
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.22
+    ],
+    [
+     0.12,
+     0.02
+    ],
+    [
+     0.72,
+     0.18
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ]
+  },
+  {
+   "name": "b2_primary_ink_contour_arc",
+   "kind": "mesh",
+   "beat": "2",
+   "at": 0.16,
+   "life": 0.38,
+   "point": "slash_mid",
+   "rotate": [
+    18.0,
+    -14.0,
+    -36.0
+   ],
+   "shape": "arc",
+   "params": {
+    "radius": 4.45,
+    "width": 1.35,
+    "arc": 200,
+    "ridge": 0.16,
+    "strands": 1
+   },
+   "material": "SmoothPlastic",
+   "texture": "sumi_dry_brush_stroke",
+   "surface": 1,
+   "toon": true,
+   "step": 12,
+   "outline": "ink_black",
+   "outlineWidth": 0.075,
+   "edgeFade": 0.16,
+   "sweep": {
+    "head": [
+     [
+      0.0,
+      0.04
+     ],
+     [
+      0.38,
+      1.0
+     ],
+     [
+      1.0,
+      1.0
+     ]
+    ],
+    "tail": [
+     [
+      0.0,
+      0.0
+     ],
+     [
+      0.35,
+      0.0
+     ],
+     [
+      0.94,
+      1.0
+     ],
+     [
+      1.0,
+      1.0
+     ]
+    ]
+   },
+   "color": [
+    [
+     0.0,
+     "crimson_edge"
+    ],
+    [
+     0.42,
+     "obsidian_indigo"
+    ],
+    [
+     1.0,
+     "ink_black"
+    ]
+   ],
+   "scale": [
+    [
+     0.0,
+     [
+      0.88,
+      0.92,
+      0.88
+     ]
+    ],
+    [
+     0.24,
+     [
+      1.08,
+      1.04,
+      1.08
+     ]
+    ],
+    [
+     1.0,
+     [
+      1.12,
+      0.88,
+      1.12
+     ]
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.3
+    ],
+    [
+     0.14,
+     0.02
+    ],
+    [
+     0.74,
+     0.22
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ]
+  },
+  {
+   "name": "b2_primary_steel_razor_core",
+   "kind": "mesh",
+   "beat": "2",
+   "at": 0.16,
+   "life": 0.34,
+   "point": "slash_mid",
+   "rotate": [
+    18.0,
+    -14.0,
+    -36.0
+   ],
+   "shape": "arc",
+   "params": {
+    "radius": 4.0,
+    "width": 0.65,
+    "arc": 198,
+    "ridge": 0.12,
+    "strands": 1
+   },
+   "material": "Neon",
+   "texture": "blade_slash_streak",
+   "surface": 1,
+   "step": 12,
+   "edgeFade": 0.2,
+   "sweep": {
+    "head": [
+     [
+      0.0,
+      0.08
+     ],
+     [
+      0.34,
+      1.0
+     ],
+     [
+      1.0,
+      1.0
+     ]
+    ],
+    "tail": [
+     [
+      0.0,
+      0.0
+     ],
+     [
+      0.28,
+      0.0
+     ],
+     [
+      0.88,
+      1.0
+     ],
+     [
+      1.0,
+      1.0
+     ]
+    ]
+   },
+   "color": [
+    [
+     0.0,
+     "ember_gold"
+    ],
+    [
+     0.45,
+     "hot_amber"
+    ],
+    [
+     1.0,
+     "scarlet_ribbon"
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.25
+    ],
+    [
+     0.1,
+     0.0
+    ],
+    [
+     0.7,
+     0.3
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ]
+  },
+  {
+   "name": "b2_slash1_inbetween_card",
+   "kind": "mesh",
+   "beat": "2",
+   "at": 0.17,
+   "life": 0.34,
+   "point": "slash_mid",
+   "rotate": [
+    12.0,
+    -16.0,
+    -32.0
+   ],
+   "shape": "cards",
+   "params": {
+    "count": 2,
+    "width": 6.4,
+    "height": 6.4
+   },
+   "material": "ForceField",
+   "texture": "slash_edge_inbetween",
+   "surface": 1,
+   "flipbook": {
+    "layout": "4x4",
+    "mode": "OneShot"
+   },
+   "step": 12,
+   "color": [
+    [
+     0.0,
+     "ember_gold"
+    ],
+    [
+     0.45,
+     "hot_amber"
+    ],
+    [
+     1.0,
+     "crimson_edge"
+    ]
+   ],
+   "scale": [
+    [
+     0.0,
+     [
+      0.75,
+      0.75,
+      0.75
+     ]
+    ],
+    [
+     0.28,
+     [
+      1.15,
+      1.15,
+      1.15
+     ]
+    ],
+    [
+     1.0,
+     [
+      1.22,
+      1.22,
+      1.22
+     ]
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.45
+    ],
+    [
+     0.16,
+     0.08
+    ],
+    [
+     0.72,
+     0.35
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ]
+  },
+  {
+   "name": "b2_slash1_gleam_light",
+   "kind": "light",
+   "beat": "2",
+   "at": 0.15,
+   "life": 0.36,
+   "point": "slash_light",
+   "color": [
+    [
+     0.0,
+     "crimson_edge"
+    ],
+    [
+     0.55,
+     "crimson_edge"
+    ],
+    [
+     1.0,
+     "obsidian_indigo"
+    ]
+   ],
+   "range": [
+    [
+     0.0,
+     8
+    ],
+    [
+     0.3,
+     14
+    ],
+    [
+     1.0,
+     6
+    ]
+   ],
+   "brightness": [
+    [
+     0.0,
+     0.0
+    ],
+    [
+     0.18,
+     3.8
+    ],
+    [
+     0.65,
+     1.8
+    ],
+    [
+     1.0,
+     0.0
+    ]
+   ]
+  },
+  {
+   "name": "b3_apex_slash_split_1f",
+   "kind": "impact",
+   "beat": "3",
+   "at": 0.47,
+   "life": 0.045,
+   "impactMode": "slash_split",
+   "camera": "none",
+   "tint": "ember_gold"
+  },
+  {
+   "name": "b3_counter_forced_echo_boil_arc",
+   "kind": "mesh",
+   "beat": "3",
+   "at": 0.45,
+   "life": 0.48,
+   "point": "sever_apex",
+   "rotate": [
+    -22.0,
+    18.0,
+    42.0
+   ],
+   "shape": "arc",
+   "params": {
+    "radius": 4.9,
+    "width": 1.9,
+    "arc": 225,
+    "ridge": 0.26,
+    "strands": 2
+   },
+   "material": "ForceField",
+   "texture": "slash_edge_inbetween",
+   "surface": 1,
+   "flipbook": {
+    "layout": "4x4",
+    "mode": "OneShot"
+   },
+   "step": 12,
+   "edgeFade": 0.18,
+   "forced": {
+    "ref": 14.0,
+    "keep": 0.65,
+    "min": 0.6,
+    "max": 1.8
+   },
+   "echo": {
+    "count": 3,
+    "lag": 0.045,
+    "fade": 0.42,
+    "shrink": 0.94
+   },
+   "boil": {
+    "texture": "blade_slash_streak",
+    "uvScroll": [
+     2.4,
+     0.0
+    ],
+    "scale": 1.04,
+    "transparency": [
+     [
+      0.0,
+      0.34
+     ],
+     [
+      0.65,
+      0.48
+     ],
+     [
+      1.0,
+      1.0
+     ]
+    ]
+   },
+   "spin": [
+    0.0,
+    260.0,
+    0.0
+   ],
+   "color": [
+    [
+     0.0,
+     "ember_gold"
+    ],
+    [
+     0.28,
+     "hot_amber"
+    ],
+    [
+     0.64,
+     "crimson_edge"
+    ],
+    [
+     1.0,
+     "obsidian_indigo"
+    ]
+   ],
+   "scale": [
+    [
+     0.0,
+     [
+      0.72,
+      0.85,
+      0.72
+     ]
+    ],
+    [
+     0.18,
+     [
+      1.14,
+      1.08,
+      1.14
+     ]
+    ],
+    [
+     1.0,
+     [
+      1.22,
+      0.88,
+      1.22
+     ]
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.2
+    ],
+    [
+     0.1,
+     0.02
+    ],
+    [
+     0.7,
+     0.22
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ]
+  },
+  {
+   "name": "b3_counter_ink_sweep_arc",
+   "kind": "mesh",
+   "beat": "3",
+   "at": 0.46,
+   "life": 0.56,
+   "point": "sever_apex",
+   "rotate": [
+    -22.0,
+    18.0,
+    42.0
+   ],
+   "shape": "arc",
+   "params": {
+    "radius": 5.2,
+    "width": 1.55,
+    "arc": 220,
+    "ridge": 0.18,
+    "strands": 1
+   },
+   "material": "SmoothPlastic",
+   "texture": "sumi_dry_brush_stroke",
+   "surface": 1,
+   "toon": true,
+   "step": 12,
+   "outline": "ink_black",
+   "outlineWidth": 0.085,
+   "edgeFade": 0.16,
+   "sweep": {
+    "head": [
+     [
+      0.0,
+      0.06
+     ],
+     [
+      0.34,
+      1.0
+     ],
+     [
+      1.0,
+      1.0
+     ]
+    ],
+    "tail": [
+     [
+      0.0,
+      0.0
+     ],
+     [
+      0.36,
+      0.0
+     ],
+     [
+      0.95,
+      1.0
+     ],
+     [
+      1.0,
+      1.0
+     ]
+    ]
+   },
+   "color": [
+    [
+     0.0,
+     "crimson_edge"
+    ],
+    [
+     0.38,
+     "obsidian_indigo"
+    ],
+    [
+     1.0,
+     "ink_black"
+    ]
+   ],
+   "scale": [
+    [
+     0.0,
+     [
+      0.78,
+      0.88,
+      0.78
+     ]
+    ],
+    [
+     0.22,
+     [
+      1.12,
+      1.06,
+      1.12
+     ]
+    ],
+    [
+     1.0,
+     [
+      1.18,
+      0.85,
+      1.18
+     ]
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.25
+    ],
+    [
+     0.12,
+     0.02
+    ],
+    [
+     0.74,
+     0.24
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ]
+  },
+  {
+   "name": "b3_counter_steel_edge_arc",
+   "kind": "mesh",
+   "beat": "3",
+   "at": 0.46,
+   "life": 0.52,
+   "point": "sever_apex",
+   "rotate": [
+    -22.0,
+    18.0,
+    42.0
+   ],
+   "shape": "arc",
+   "params": {
+    "radius": 4.75,
+    "width": 1.15,
+    "arc": 222,
+    "ridge": 0.16,
+    "strands": 2
+   },
+   "material": "Neon",
+   "texture": "blade_slash_streak",
+   "surface": 1,
+   "step": 12,
+   "edgeFade": 0.18,
+   "sweep": {
+    "head": [
+     [
+      0.0,
+      0.1
+     ],
+     [
+      0.24,
+      1.0
+     ],
+     [
+      1.0,
+      1.0
+     ]
+    ],
+    "tail": [
+     [
+      0.0,
+      0.0
+     ],
+     [
+      0.46,
+      0.0
+     ],
+     [
+      0.92,
+      1.0
+     ],
+     [
+      1.0,
+      1.0
+     ]
+    ]
+   },
+   "color": [
+    [
+     0.0,
+     "ember_gold"
+    ],
+    [
+     0.42,
+     "hot_amber"
+    ],
+    [
+     0.78,
+     "scarlet_ribbon"
+    ],
+    [
+     1.0,
+     "crimson_edge"
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.18
+    ],
+    [
+     0.08,
+     0.0
+    ],
+    [
+     0.66,
+     0.16
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ]
+  },
+  {
+   "name": "b3_sever_hairline_cross_a",
+   "kind": "beam",
+   "beat": "3",
+   "at": 0.47,
+   "life": 0.48,
+   "from": "cut_a_start",
+   "to": "cut_a_end",
+   "texture": "blade_slash_streak",
+   "width": [
+    [
+     0.0,
+     0.06
+    ],
+    [
+     0.14,
+     0.4
+    ],
+    [
+     0.65,
+     0.16
+    ],
+    [
+     1.0,
+     0.0
+    ]
+   ],
+   "color": [
+    [
+     0.0,
+     "ember_gold"
+    ],
+    [
+     0.38,
+     "hot_amber"
+    ],
+    [
+     0.75,
+     "crimson_edge"
+    ],
+    [
+     1.0,
+     "ink_black"
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.14
+    ],
+    [
+     0.14,
+     0.0
+    ],
+    [
+     0.78,
+     0.34
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ],
+   "lightEmission": 0.92
+  },
+  {
+   "name": "b3_sever_hairline_cross_b",
+   "kind": "beam",
+   "beat": "3",
+   "at": 0.48,
+   "life": 0.48,
+   "from": "cut_b_start",
+   "to": "cut_b_end",
+   "texture": "blade_slash_streak",
+   "width": [
+    [
+     0.0,
+     0.05
+    ],
+    [
+     0.16,
+     0.34
+    ],
+    [
+     0.68,
+     0.14
+    ],
+    [
+     1.0,
+     0.0
+    ]
+   ],
+   "color": [
+    [
+     0.0,
+     "ember_gold"
+    ],
+    [
+     0.4,
+     "scarlet_ribbon"
+    ],
+    [
+     0.8,
+     "crimson_edge"
+    ],
+    [
+     1.0,
+     "ink_black"
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.18
+    ],
+    [
+     0.16,
+     0.0
+    ],
+    [
+     0.8,
+     0.38
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ],
+   "lightEmission": 0.88
+  },
+  {
+   "name": "b3_apex_metallic_glints",
+   "kind": "sprite",
+   "beat": "3",
+   "at": 0.47,
+   "point": "target_chest",
+   "orientation": "VelocityParallel",
+   "texture": "real_spark_streak",
+   "squash": 3.4,
+   "count": 12,
+   "lifetime": [
+    0.22,
+    0.44
+   ],
+   "speed": [
+    9.5,
+    22.0
+   ],
+   "direction": "Right",
+   "spread": 68,
+   "drag": 2.4,
+   "acceleration": [
+    0.0,
+    -5.0,
+    0.0
+   ],
+   "size": [
+    [
+     0.0,
+     0.44
+    ],
+    [
+     0.45,
+     0.28
+    ],
+    [
+     1.0,
+     0.04
+    ]
+   ],
+   "color": [
+    [
+     0.0,
+     "ember_gold"
+    ],
+    [
+     0.35,
+     "hot_amber"
+    ],
+    [
+     0.75,
+     "crimson_edge"
+    ],
+    [
+     1.0,
+     "obsidian_indigo"
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.15
+    ],
+    [
+     0.18,
+     0.0
+    ],
+    [
+     0.78,
+     0.45
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ],
+   "lightEmission": 0.94,
+   "brightness": 1.22
+  },
+  {
+   "name": "b3_apex_steel_star_gleam",
+   "kind": "sprite",
+   "beat": "3",
+   "at": 0.48,
+   "point": "target_chest",
+   "orientation": "FacingCamera",
+   "texture": "kanada_flare",
+   "flipbook": {
+    "layout": "4x4",
+    "mode": "OneShot",
+    "fps": 26
+   },
+   "count": 2,
+   "lifetime": [
+    0.22,
+    0.3
+   ],
+   "speed": [
+    0.0,
+    0.4
+   ],
+   "size": [
+    [
+     0.0,
+     1.6
+    ],
+    [
+     0.28,
+     3.8
+    ],
+    [
+     1.0,
+     0.6
+    ]
+   ],
+   "color": [
+    [
+     0.0,
+     "ember_gold"
+    ],
+    [
+     0.45,
+     "hot_amber"
+    ],
+    [
+     1.0,
+     "crimson_edge"
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.2
+    ],
+    [
+     0.22,
+     0.02
+    ],
+    [
+     0.75,
+     0.45
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ],
+   "lightEmission": 0.9,
+   "brightness": 1.12,
+   "rotation": [
+    -18,
+    18
+   ]
+  },
+  {
+   "name": "b3_sever_blade_light",
+   "kind": "light",
+   "beat": "3",
+   "at": 0.45,
+   "life": 0.56,
+   "point": "sever_light",
+   "color": [
+    [
+     0.0,
+     "hot_amber"
+    ],
+    [
+     0.4,
+     "crimson_edge"
+    ],
+    [
+     1.0,
+     "obsidian_indigo"
+    ]
+   ],
+   "range": [
+    [
+     0.0,
+     11
+    ],
+    [
+     0.24,
+     20
+    ],
+    [
+     1.0,
+     8
+    ]
+   ],
+   "brightness": [
+    [
+     0.0,
+     0.0
+    ],
+    [
+     0.18,
+     8.0
+    ],
+    [
+     0.5,
+     6.6
+    ],
+    [
+     1.0,
+     0.0
+    ]
+   ]
+  },
+  {
+   "name": "b3_katana_fov_snap",
+   "kind": "fov",
+   "beat": "3",
+   "at": 0.46,
+   "life": 0.28,
+   "delta": [
+    [
+     0.0,
+     0.0
+    ],
+    [
+     0.18,
+     -2.8
+    ],
+    [
+     0.6,
+     0.8
+    ],
+    [
+     1.0,
+     0.0
+    ]
+   ]
+  }
+ ]
+}

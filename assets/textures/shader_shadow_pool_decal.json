@@ -1,0 +1,15 @@
+{
+  "engine": "procedural",
+  "recipe": "shader_bake",
+  "generator": "kit/vfx/shader_bake.py",
+  "frames": 1,
+  "grid": 1,
+  "cell": 1024,
+  "size": [
+    1024,
+    1024
+  ],
+  "mode": "Static",
+  "tiling": false,
+  "about": "Swirling obsidian-violet ink shadow pool ground decal with organic multi-lobe wispy radial edge feathering (zero hard rim)"
+}

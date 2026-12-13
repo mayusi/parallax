@@ -1,0 +1,1739 @@
+{
+ "version": 3,
+ "tier": "simple",
+ "mode": "burst",
+ "meta": {
+  "clean_reset_family": "shield_parry",
+  "visual_read": "Incoming energy lance slams into a curved golden-cyan hexagonal energy buckler raised by the defender, rippling out concentric hex shockwaves before deflecting the bolt skyward in a clean spark fan."
+ },
+ "vfx_category": "mesh_aura",
+ "scale_tier": "medium",
+ "art_style": "scifi_holo",
+ "gameplay_role": "shield_counter",
+ "duration": 2.1,
+ "hits": [
+  0.76
+ ],
+ "about": "Aegis Hex Parry (Clean Reset Family 7 \u2014 Defensive Shields & Perfect-Parry Deflection, Medium 2.1s): Duel shield-counter synced to `actorAnim: \"cast_thrust\"` and `targetAnim: \"guard_brace\"`. Caster fires a sleek cyan plasma lance across the duel lane into a curved sculpted `hex_aegis_buckler` (`shield_hex_grid_flow`, Fresnel Glass + golden-cyan rim); at impact (`0.56s`), `shield_hex_ripple_fb` expands concentric hex shockwaves across the buckler while `parry_deflect_spark_fb` bursts in a blazing golden ricochet fan and deflects the bolt cleanly skyward before a serene hex power-down.",
+ "palette": {
+  "deep_cobalt": [
+   6,
+   16,
+   46
+  ],
+  "holo_teal": [
+   16,
+   138,
+   192
+  ],
+  "electric_cyan": [
+   46,
+   206,
+   244
+  ],
+  "amber_gold": [
+   228,
+   152,
+   26
+  ],
+  "solar_gold": [
+   255,
+   204,
+   68
+  ],
+  "ivory_core": [
+   255,
+   242,
+   204
+  ]
+ },
+ "points": {
+  "cast_hand": [
+   0.0,
+   2.85,
+   -0.9
+  ],
+  "buckler_hit": [
+   0.0,
+   2.85,
+   -11.15
+  ],
+  "buckler_center": [
+   0.0,
+   2.85,
+   -11.55
+  ],
+  "sky_deflect_end": [
+   4.6,
+   9.65,
+   -6.2
+  ]
+ },
+ "beats": {
+  "lance_cast_buckler_raise": 0.36,
+  "perfect_parry_hex_ripple": 0.72,
+  "skyward_deflection_bolt": 0.96,
+  "clean_buckler_powerdown": 1.66
+ },
+ "booth": {
+  "scene": "bare",
+  "sky": "night",
+  "ground": "Basalt",
+  "stage": "duel",
+  "targetPos": [
+   0.0,
+   0.0,
+   -14.0
+  ],
+  "actorAnim": "cast_thrust",
+  "animTimes": [
+   0.15,
+   0.45,
+   1.1,
+   1.65
+  ],
+  "targetAnim": "guard_brace",
+  "targetAnimTimes": [
+   0.18,
+   0.58,
+   1.38,
+   1.92
+  ],
+  "hideMarkers": true,
+  "views": [
+   "hero",
+   "side",
+   "front",
+   "top"
+  ],
+  "motion": {
+   "actor": false,
+   "weapon": false
+  },
+  "viewDefs": {
+   "hero": {
+    "pos": [
+     11.4,
+     5.7,
+     -2.1
+    ],
+    "look": [
+     0.2,
+     3.0,
+     -9.0
+    ],
+    "fov": 47
+   },
+   "side": {
+    "pos": [
+     12.8,
+     5.2,
+     -9.0
+    ],
+    "look": [
+     0.2,
+     3.2,
+     -9.2
+    ],
+    "fov": 50
+   },
+   "front": {
+    "pos": [
+     6.8,
+     5.4,
+     -20.5
+    ],
+    "look": [
+     0.4,
+     3.2,
+     -7.5
+    ],
+    "fov": 52
+   },
+   "top": {
+    "pos": [
+     4.4,
+     17.5,
+     -8.5
+    ],
+    "look": [
+     0.4,
+     1.5,
+     -8.8
+    ],
+    "fov": 50
+   }
+  }
+ },
+ "layers": [
+  {
+   "name": "sfx_parry_impact_ring",
+   "kind": "sound",
+   "beat": "2",
+   "at": 0.55,
+   "sound": "celestial_lance_impact",
+   "volume": 0.85,
+   "pitch": [
+    1.08,
+    1.16
+   ],
+   "point": "buckler_hit"
+  },
+  {
+   "name": "sfx_buckler_powerdown",
+   "kind": "sound",
+   "beat": "4",
+   "at": 1.38,
+   "sound": "crystal_resonance_pulse",
+   "volume": 0.62,
+   "pitch": [
+    0.88,
+    0.96
+   ],
+   "point": "buckler_center"
+  },
+  {
+   "name": "b1_caster_muzzle_charge",
+   "kind": "mesh",
+   "beat": "1",
+   "at": 0.06,
+   "life": 0.36,
+   "point": [
+    0.0,
+    2.85,
+    -0.8
+   ],
+   "shape": "sphere",
+   "material": "ForceField",
+   "smooth": true,
+   "texture": "shield_hex_grid_flow",
+   "surface": 1,
+   "fresnelFade": 0.42,
+   "color": [
+    [
+     0.0,
+     "electric_cyan"
+    ],
+    [
+     0.55,
+     "holo_teal"
+    ],
+    [
+     1.0,
+     "deep_cobalt"
+    ]
+   ],
+   "scale": [
+    [
+     0.0,
+     0.45
+    ],
+    [
+     0.35,
+     1.45
+    ],
+    [
+     1.0,
+     0.25
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.72
+    ],
+    [
+     0.25,
+     0.14
+    ],
+    [
+     0.8,
+     0.46
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ]
+  },
+  {
+   "name": "b1_incoming_plasma_lance",
+   "kind": "mesh",
+   "beat": "1",
+   "at": 0.14,
+   "life": 0.44,
+   "point": [
+    0.0,
+    2.85,
+    -1.0
+   ],
+   "move": [
+    [
+     0.0,
+     [
+      0.0,
+      0.0,
+      0.0
+     ]
+    ],
+    [
+     1.0,
+     [
+      0.0,
+      0.0,
+      -10.1
+     ]
+    ]
+   ],
+   "rotate": [
+    -90.0,
+    0.0,
+    0.0
+   ],
+   "shape": "cone",
+   "material": "Neon",
+   "smooth": true,
+   "texture": "ember_spark_soft",
+   "surface": 1,
+   "tipFade": 0.08,
+   "rootFade": 0.36,
+   "color": [
+    [
+     0.0,
+     "ivory_core"
+    ],
+    [
+     0.35,
+     "electric_cyan"
+    ],
+    [
+     1.0,
+     "holo_teal"
+    ]
+   ],
+   "scale": [
+    [
+     0.0,
+     [
+      0.3,
+      2.4,
+      0.3
+     ]
+    ],
+    [
+     0.25,
+     [
+      0.56,
+      4.4,
+      0.56
+     ]
+    ],
+    [
+     0.92,
+     [
+      0.58,
+      4.4,
+      0.58
+     ]
+    ],
+    [
+     1.0,
+     [
+      0.18,
+      1.8,
+      0.18
+     ]
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.5
+    ],
+    [
+     0.12,
+     0.02
+    ],
+    [
+     0.9,
+     0.04
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ]
+  },
+  {
+   "name": "b1_incoming_lance_beam",
+   "kind": "beam",
+   "beat": "1",
+   "at": 0.16,
+   "life": 0.44,
+   "from": "cast_hand",
+   "to": "buckler_hit",
+   "width": [
+    [
+     0.0,
+     0.56
+    ],
+    [
+     0.65,
+     0.72
+    ],
+    [
+     1.0,
+     0.12
+    ]
+   ],
+   "taper": [
+    0.25,
+    1.0
+   ],
+   "grow": 0.36,
+   "texture": "blade_slash_streak",
+   "textureSpeed": 3.5,
+   "color": [
+    [
+     0.0,
+     "holo_teal"
+    ],
+    [
+     0.45,
+     "electric_cyan"
+    ],
+    [
+     0.85,
+     "ivory_core"
+    ],
+    [
+     1.0,
+     "holo_teal"
+    ]
+   ],
+   "fade": [
+    [
+     0.0,
+     0.08
+    ],
+    [
+     0.72,
+     0.18
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ],
+   "brightness": 1.65,
+   "lightEmission": 0.95
+  },
+  {
+   "name": "b1_defender_brace_highlight",
+   "kind": "highlight",
+   "beat": "1",
+   "at": 0.18,
+   "life": 1.62,
+   "target": "@victim",
+   "fill": [
+    [
+     0.0,
+     "deep_cobalt"
+    ],
+    [
+     0.26,
+     "holo_teal"
+    ],
+    [
+     0.65,
+     "deep_cobalt"
+    ],
+    [
+     1.0,
+     "deep_cobalt"
+    ]
+   ],
+   "outline": [
+    [
+     0.0,
+     "electric_cyan"
+    ],
+    [
+     0.26,
+     "solar_gold"
+    ],
+    [
+     0.55,
+     "electric_cyan"
+    ],
+    [
+     1.0,
+     "holo_teal"
+    ]
+   ],
+   "fillTransparency": [
+    [
+     0.0,
+     0.94
+    ],
+    [
+     0.24,
+     0.88
+    ],
+    [
+     0.75,
+     0.92
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ],
+   "outlineTransparency": [
+    [
+     0.0,
+     0.65
+    ],
+    [
+     0.16,
+     0.14
+    ],
+    [
+     0.26,
+     0.05
+    ],
+    [
+     0.82,
+     0.24
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ]
+  },
+  {
+   "name": "b1_aegis_buckler_glass",
+   "kind": "mesh",
+   "beat": "1",
+   "at": 0.16,
+   "life": 1.88,
+   "point": [
+    0.0,
+    2.85,
+    -11.55
+   ],
+   "rotate": [
+    0.0,
+    180.0,
+    0.0
+   ],
+   "shell": "hex_aegis_buckler",
+   "shape": "cards",
+   "material": "Glass",
+   "smooth": true,
+   "glow": 0.65,
+   "reflectance": 0.34,
+   "roughness": 0.14,
+   "texture": "shield_hex_grid_flow",
+   "surface": 1,
+   "uvScroll": [
+    0.08,
+    0.22
+   ],
+   "fresnelFade": 0.22,
+   "color": [
+    [
+     0.0,
+     "holo_teal"
+    ],
+    [
+     0.18,
+     "electric_cyan"
+    ],
+    [
+     0.24,
+     "ivory_core"
+    ],
+    [
+     0.48,
+     "electric_cyan"
+    ],
+    [
+     0.8,
+     "holo_teal"
+    ],
+    [
+     1.0,
+     "deep_cobalt"
+    ]
+   ],
+   "scale": [
+    [
+     0.0,
+     [
+      0.35,
+      0.35,
+      0.35
+     ]
+    ],
+    [
+     0.12,
+     [
+      1.74,
+      1.74,
+      1.8
+     ]
+    ],
+    [
+     0.24,
+     [
+      1.96,
+      1.96,
+      2.08
+     ]
+    ],
+    [
+     0.46,
+     [
+      1.8,
+      1.8,
+      1.88
+     ]
+    ],
+    [
+     0.86,
+     [
+      1.74,
+      1.74,
+      1.8
+     ]
+    ],
+    [
+     1.0,
+     [
+      0.4,
+      0.4,
+      0.4
+     ]
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.86
+    ],
+    [
+     0.12,
+     0.2
+    ],
+    [
+     0.24,
+     0.08
+    ],
+    [
+     0.82,
+     0.28
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ]
+  },
+  {
+   "name": "b1_aegis_buckler_rim",
+   "kind": "mesh",
+   "beat": "1",
+   "at": 0.16,
+   "life": 1.86,
+   "point": [
+    0.0,
+    2.85,
+    -11.49
+   ],
+   "rotate": [
+    0.0,
+    180.0,
+    0.0
+   ],
+   "shell": "hex_aegis_buckler",
+   "shape": "cards",
+   "material": "ForceField",
+   "smooth": true,
+   "texture": "shield_hex_grid_flow",
+   "surface": 1,
+   "uvScroll": [
+    -0.06,
+    -0.18
+   ],
+   "fresnelFade": 0.16,
+   "color": [
+    [
+     0.0,
+     "electric_cyan"
+    ],
+    [
+     0.22,
+     "ivory_core"
+    ],
+    [
+     0.44,
+     "electric_cyan"
+    ],
+    [
+     0.78,
+     "holo_teal"
+    ],
+    [
+     1.0,
+     "deep_cobalt"
+    ]
+   ],
+   "scale": [
+    [
+     0.0,
+     [
+      0.4,
+      0.4,
+      0.4
+     ]
+    ],
+    [
+     0.12,
+     [
+      1.82,
+      1.82,
+      1.9
+     ]
+    ],
+    [
+     0.24,
+     [
+      2.06,
+      2.06,
+      2.2
+     ]
+    ],
+    [
+     0.46,
+     [
+      1.88,
+      1.88,
+      1.96
+     ]
+    ],
+    [
+     0.86,
+     [
+      1.82,
+      1.82,
+      1.88
+     ]
+    ],
+    [
+     1.0,
+     [
+      0.45,
+      0.45,
+      0.45
+     ]
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.82
+    ],
+    [
+     0.12,
+     0.1
+    ],
+    [
+     0.24,
+     0.02
+    ],
+    [
+     0.82,
+     0.22
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ]
+  },
+  {
+   "name": "b2_parry_hex_ripple",
+   "kind": "mesh",
+   "beat": "2",
+   "at": 0.54,
+   "life": 0.62,
+   "point": [
+    0.0,
+    2.85,
+    -11.14
+   ],
+   "rotate": [
+    0.0,
+    180.0,
+    0.0
+   ],
+   "shell": "hex_aegis_buckler",
+   "shape": "cards",
+   "material": "Neon",
+   "smooth": true,
+   "texture": "shield_hex_ripple_fb",
+   "surface": 1,
+   "flipbook": {
+    "layout": "4x4",
+    "mode": "OneShot",
+    "over": [
+     0.0,
+     0.96
+    ]
+   },
+   "fresnelFade": 0.14,
+   "color": [
+    [
+     0.0,
+     "ivory_core"
+    ],
+    [
+     0.3,
+     "electric_cyan"
+    ],
+    [
+     0.72,
+     "electric_cyan"
+    ],
+    [
+     1.0,
+     "holo_teal"
+    ]
+   ],
+   "scale": [
+    [
+     0.0,
+     [
+      1.55,
+      1.55,
+      1.55
+     ]
+    ],
+    [
+     0.34,
+     [
+      2.6,
+      2.6,
+      2.35
+     ]
+    ],
+    [
+     1.0,
+     [
+      3.05,
+      3.05,
+      2.5
+     ]
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.36
+    ],
+    [
+     0.08,
+     0.02
+    ],
+    [
+     0.74,
+     0.2
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ]
+  },
+  {
+   "name": "b2_parry_ground_hex_ripple",
+   "kind": "mesh",
+   "beat": "2",
+   "at": 0.54,
+   "life": 0.6,
+   "point": [
+    0.0,
+    0.08,
+    -11.45
+   ],
+   "shape": "disc",
+   "material": "Neon",
+   "texture": "shield_hex_ripple_fb",
+   "surface": 1,
+   "edgeFade": 0.45,
+   "flipbook": {
+    "layout": "4x4",
+    "mode": "OneShot",
+    "over": [
+     0.0,
+     0.96
+    ]
+   },
+   "color": [
+    [
+     0.0,
+     "ivory_core"
+    ],
+    [
+     0.32,
+     "electric_cyan"
+    ],
+    [
+     0.72,
+     "holo_teal"
+    ],
+    [
+     1.0,
+     "deep_cobalt"
+    ]
+   ],
+   "scale": [
+    [
+     0.0,
+     [
+      2.0,
+      1.0,
+      2.0
+     ]
+    ],
+    [
+     0.35,
+     [
+      7.2,
+      1.0,
+      7.2
+     ]
+    ],
+    [
+     1.0,
+     [
+      8.6,
+      1.0,
+      8.6
+     ]
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.5
+    ],
+    [
+     0.12,
+     0.1
+    ],
+    [
+     0.76,
+     0.34
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ]
+  },
+  {
+   "name": "b2_parry_ground_cobalt_base",
+   "kind": "decal",
+   "beat": "2",
+   "at": 0.54,
+   "life": 0.62,
+   "point": [
+    0.0,
+    0.04,
+    -11.45
+   ],
+   "texture": "shader_shadow_pool_decal",
+   "color": "deep_cobalt",
+   "size": [
+    [
+     0.0,
+     [
+      4.0,
+      1.0,
+      4.0
+     ]
+    ],
+    [
+     0.24,
+     [
+      12.6,
+      1.0,
+      12.6
+     ]
+    ],
+    [
+     1.0,
+     [
+      13.4,
+      1.0,
+      13.4
+     ]
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.76
+    ],
+    [
+     0.12,
+     0.06
+    ],
+    [
+     0.78,
+     0.44
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ]
+  },
+  {
+   "name": "b2_parry_deflect_spark_fan",
+   "kind": "mesh",
+   "beat": "2",
+   "at": 0.54,
+   "life": 0.58,
+   "point": [
+    0.55,
+    3.25,
+    -10.72
+   ],
+   "rotate": [
+    0.0,
+    22.0,
+    14.0
+   ],
+   "shape": "cards",
+   "params": {
+    "count": 2,
+    "width": 1.0,
+    "height": 1.0
+   },
+   "material": "Neon",
+   "texture": "parry_deflect_spark_fb",
+   "surface": 1,
+   "edgeFade": 0.35,
+   "flipbook": {
+    "layout": "4x4",
+    "mode": "OneShot",
+    "over": [
+     0.0,
+     0.96
+    ]
+   },
+   "color": [
+    [
+     0.0,
+     "ivory_core"
+    ],
+    [
+     0.28,
+     "solar_gold"
+    ],
+    [
+     0.72,
+     "amber_gold"
+    ],
+    [
+     1.0,
+     "solar_gold"
+    ]
+   ],
+   "scale": [
+    [
+     0.0,
+     [
+      2.6,
+      2.6,
+      2.6
+     ]
+    ],
+    [
+     0.26,
+     [
+      6.4,
+      6.4,
+      5.4
+     ]
+    ],
+    [
+     1.0,
+     [
+      7.2,
+      7.2,
+      5.8
+     ]
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.4
+    ],
+    [
+     0.08,
+     0.02
+    ],
+    [
+     0.74,
+     0.3
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ]
+  },
+  {
+   "name": "b2_parry_ricochet_sparks",
+   "kind": "sprite",
+   "beat": "2",
+   "at": 0.55,
+   "count": 24,
+   "point": [
+    0.0,
+    2.85,
+    -11.15
+   ],
+   "orientation": "VelocityParallel",
+   "texture": "ember_spark_soft",
+   "shape": {
+    "type": "Sphere",
+    "radius": 0.45
+   },
+   "speed": [
+    6.0,
+    13.5
+   ],
+   "spread": 52,
+   "drag": 3.8,
+   "acceleration": [
+    3.2,
+    4.2,
+    3.6
+   ],
+   "lifetime": [
+    0.3,
+    0.5
+   ],
+   "size": [
+    [
+     0.0,
+     0.24
+    ],
+    [
+     0.28,
+     0.64
+    ],
+    [
+     1.0,
+     0.06
+    ]
+   ],
+   "color": [
+    [
+     0.0,
+     "ivory_core"
+    ],
+    [
+     0.32,
+     "solar_gold"
+    ],
+    [
+     0.76,
+     "amber_gold"
+    ],
+    [
+     1.0,
+     "electric_cyan"
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.4
+    ],
+    [
+     0.16,
+     0.04
+    ],
+    [
+     0.78,
+     0.45
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ],
+   "lightEmission": 0.92,
+   "brightness": 1.32
+  },
+  {
+   "name": "b2_parry_impact_shake",
+   "kind": "shake",
+   "beat": "2",
+   "at": 0.55,
+   "life": 0.14,
+   "amplitude": 0.3,
+   "frequency": 28
+  },
+  {
+   "name": "b2_parry_world_focus",
+   "kind": "world",
+   "beat": "2",
+   "at": 0.54,
+   "life": 0.54,
+   "exposure": [
+    [
+     0.0,
+     0.0
+    ],
+    [
+     0.16,
+     -0.34
+    ],
+    [
+     0.72,
+     -0.24
+    ],
+    [
+     1.0,
+     0.0
+    ]
+   ],
+   "sun": [
+    [
+     0.0,
+     1.0
+    ],
+    [
+     0.16,
+     0.72
+    ],
+    [
+     0.72,
+     0.8
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ]
+  },
+  {
+   "name": "b3_deflected_bolt_head",
+   "kind": "mesh",
+   "beat": "3",
+   "at": 0.56,
+   "life": 0.8,
+   "point": [
+    0.0,
+    2.85,
+    -11.15
+   ],
+   "move": [
+    [
+     0.0,
+     [
+      0.0,
+      0.0,
+      0.0
+     ]
+    ],
+    [
+     0.52,
+     [
+      2.4,
+      3.55,
+      2.58
+     ]
+    ],
+    [
+     1.0,
+     [
+      4.6,
+      6.8,
+      4.95
+     ]
+    ]
+   ],
+   "rotate": [
+    37.4,
+    0.0,
+    -28.3
+   ],
+   "shape": "cone",
+   "material": "Neon",
+   "smooth": true,
+   "texture": "ember_spark_soft",
+   "surface": 1,
+   "tipFade": 0.08,
+   "rootFade": 0.4,
+   "color": [
+    [
+     0.0,
+     "ivory_core"
+    ],
+    [
+     0.32,
+     "solar_gold"
+    ],
+    [
+     0.78,
+     "amber_gold"
+    ],
+    [
+     1.0,
+     "electric_cyan"
+    ]
+   ],
+   "scale": [
+    [
+     0.0,
+     [
+      0.24,
+      2.0,
+      0.24
+     ]
+    ],
+    [
+     0.18,
+     [
+      0.48,
+      4.0,
+      0.48
+     ]
+    ],
+    [
+     0.82,
+     [
+      0.42,
+      3.6,
+      0.42
+     ]
+    ],
+    [
+     1.0,
+     [
+      0.12,
+      1.4,
+      0.12
+     ]
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.45
+    ],
+    [
+     0.12,
+     0.04
+    ],
+    [
+     0.8,
+     0.14
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ]
+  },
+  {
+   "name": "b3_deflected_bolt_beam",
+   "kind": "beam",
+   "beat": "3",
+   "at": 0.56,
+   "life": 0.86,
+   "from": "buckler_hit",
+   "to": "sky_deflect_end",
+   "width": [
+    [
+     0.0,
+     0.72
+    ],
+    [
+     0.52,
+     0.62
+    ],
+    [
+     1.0,
+     0.08
+    ]
+   ],
+   "taper": [
+    0.3,
+    1.0
+   ],
+   "grow": 0.54,
+   "texture": "blade_slash_streak",
+   "textureSpeed": 4.2,
+   "color": [
+    [
+     0.0,
+     "ivory_core"
+    ],
+    [
+     0.35,
+     "solar_gold"
+    ],
+    [
+     0.78,
+     "amber_gold"
+    ],
+    [
+     1.0,
+     "electric_cyan"
+    ]
+   ],
+   "fade": [
+    [
+     0.0,
+     0.05
+    ],
+    [
+     0.72,
+     0.22
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ],
+   "brightness": 1.75,
+   "lightEmission": 0.95
+  },
+  {
+   "name": "b3_deflect_trail_sparks",
+   "kind": "sprite",
+   "beat": "3",
+   "at": 0.6,
+   "for": 0.46,
+   "rate": 28,
+   "point": [
+    1.8,
+    5.4,
+    -9.2
+   ],
+   "orientation": "VelocityParallel",
+   "texture": "ember_spark_soft",
+   "shape": {
+    "type": "Box",
+    "size": [
+     2.4,
+     3.2,
+     2.4
+    ]
+   },
+   "speed": [
+    2.4,
+    5.8
+   ],
+   "spread": 24,
+   "drag": 2.5,
+   "acceleration": [
+    1.6,
+    2.8,
+    1.8
+   ],
+   "lifetime": [
+    0.26,
+    0.42
+   ],
+   "size": [
+    [
+     0.0,
+     0.18
+    ],
+    [
+     0.35,
+     0.48
+    ],
+    [
+     1.0,
+     0.06
+    ]
+   ],
+   "color": [
+    [
+     0.0,
+     "ivory_core"
+    ],
+    [
+     0.38,
+     "solar_gold"
+    ],
+    [
+     0.8,
+     "amber_gold"
+    ],
+    [
+     1.0,
+     "electric_cyan"
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.6
+    ],
+    [
+     0.2,
+     0.12
+    ],
+    [
+     0.78,
+     0.52
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ],
+   "lightEmission": 0.88,
+   "brightness": 1.24
+  },
+  {
+   "name": "b4_buckler_dissipate_motes",
+   "kind": "sprite",
+   "beat": "4",
+   "at": 1.24,
+   "for": 0.44,
+   "rate": 20,
+   "point": [
+    0.0,
+    2.85,
+    -11.75
+   ],
+   "texture": "ember_spark_soft",
+   "shape": {
+    "type": "Box",
+    "size": [
+     2.8,
+     3.2,
+     0.65
+    ]
+   },
+   "speed": [
+    0.4,
+    1.3
+   ],
+   "spread": 32,
+   "drag": 2.4,
+   "acceleration": [
+    0.0,
+    1.3,
+    0.25
+   ],
+   "lifetime": [
+    0.22,
+    0.36
+   ],
+   "size": [
+    [
+     0.0,
+     0.16
+    ],
+    [
+     0.4,
+     0.42
+    ],
+    [
+     1.0,
+     0.06
+    ]
+   ],
+   "rotation": [
+    -18,
+    18
+   ],
+   "rotSpeed": [
+    -18,
+    18
+   ],
+   "color": [
+    [
+     0.0,
+     "electric_cyan"
+    ],
+    [
+     0.5,
+     "amber_gold"
+    ],
+    [
+     1.0,
+     "holo_teal"
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.68
+    ],
+    [
+     0.24,
+     0.16
+    ],
+    [
+     0.8,
+     0.56
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ],
+   "lightEmission": 0.85,
+   "brightness": 1.18
+  },
+  {
+   "name": "l_parry_gold_key",
+   "kind": "light",
+   "beat": "2",
+   "at": 0.54,
+   "life": 1.26,
+   "point": [
+    1.4,
+    4.0,
+    -9.8
+   ],
+   "color": [
+    [
+     0.0,
+     "solar_gold"
+    ],
+    [
+     0.35,
+     "amber_gold"
+    ],
+    [
+     0.82,
+     "electric_cyan"
+    ],
+    [
+     1.0,
+     "deep_cobalt"
+    ]
+   ],
+   "range": [
+    [
+     0.0,
+     9
+    ],
+    [
+     0.12,
+     13
+    ],
+    [
+     0.76,
+     10
+    ],
+    [
+     1.0,
+     4
+    ]
+   ],
+   "brightness": [
+    [
+     0.0,
+     0.5
+    ],
+    [
+     0.1,
+     2.4
+    ],
+    [
+     0.68,
+     1.2
+    ],
+    [
+     1.0,
+     0.0
+    ]
+   ]
+  },
+  {
+   "name": "l_buckler_cyan_rim",
+   "kind": "light",
+   "beat": "1",
+   "at": 0.18,
+   "life": 1.82,
+   "point": [
+    -2.2,
+    3.8,
+    -13.2
+   ],
+   "color": [
+    [
+     0.0,
+     "holo_teal"
+    ],
+    [
+     0.28,
+     "electric_cyan"
+    ],
+    [
+     0.76,
+     "holo_teal"
+    ],
+    [
+     1.0,
+     "deep_cobalt"
+    ]
+   ],
+   "range": [
+    [
+     0.0,
+     8
+    ],
+    [
+     0.24,
+     13
+    ],
+    [
+     0.84,
+     11
+    ],
+    [
+     1.0,
+     4
+    ]
+   ],
+   "brightness": [
+    [
+     0.0,
+     0.4
+    ],
+    [
+     0.24,
+     1.8
+    ],
+    [
+     0.8,
+     1.1
+    ],
+    [
+     1.0,
+     0.0
+    ]
+   ]
+  }
+ ]
+}

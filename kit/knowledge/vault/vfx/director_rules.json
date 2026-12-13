@@ -6,7 +6,7 @@
    "type": "swarm_trails",
    "max": 300,
    "since": "2026-10-24",
-   "piece": "ember_murmuration round 1",
+   "piece": "spark_flock round 1",
    "lesson": "trails on a flock of hundreds draw HAIR, not birds: a murmuration is dots; keep trails for sparks and scatter (a few hundred at most)"
   },
   {
@@ -14,7 +14,7 @@
    "type": "swarm_dot_size",
    "min_ratio": 0.0055,
    "since": "2026-10-24",
-   "piece": "ember_murmuration round 2",
+   "piece": "spark_flock round 2",
    "lesson": "a swarm dot under ~0.55% of the camera distance (0.15 studs at 30) vanishes: the mass is there but does not read (trailed swarms read as streaks and are exempt: nuke_v4)"
   },
   {
@@ -22,9 +22,9 @@
    "type": "mesh_footprint",
    "max_ratio": 0.6,
    "since": "2026-10-24",
-   "piece": "ember_murmuration round 1",
+   "piece": "spark_flock round 1",
    "min_band": 0.2,
-   "lesson": "a WIDE-band ground ring (band >= 0.2 of its radius, or strands) wider than ~0.6 of the hero camera's distance fills the floor as a flat plate; size it to the effect (thin travelling rings are fine - until they reach ~0.9 of the camera distance and sweep past it as fat bands: resonance round 3)"
+   "lesson": "a WIDE-band ground ring (band >= 0.2 of its radius, or strands) wider than ~0.6 of the hero camera's distance fills the floor as a flat plate; size it to the effect (thin travelling rings are fine - until they reach ~0.9 of the camera distance and sweep past it as fat bands: pulse_ring round 3)"
   },
   {
    "id": "grey-smoke-rocks",
@@ -34,7 +34,7 @@
     "day"
    ],
    "since": "2026-10-24",
-   "piece": "ember_murmuration round 1",
+   "piece": "spark_flock round 1",
    "max_lum": 240,
    "lesson": "grey or pale unlit cel smoke under a warm / day sky reads as a stack of grey ROCKS - even tinted rosy [236, 214, 206] (round 3): the cel shadow bands go grey under that light; drop it, light it (lightEmission) or use a dust that belongs to the scene"
   },
@@ -42,8 +42,8 @@
    "id": "untextured-neon-mesh",
    "type": "neon_untextured_mesh",
    "since": "2026-10-15",
-   "piece": "rasengan",
-   "lesson": "untextured Neon reads as plastic when it is a SHARE of the effect (>= 20 % of the meshes) or a VOLUME (sphere / spikes / cone / spiral ...); air / energy is never a solid surface (rasengan 'looks horrible', the all-mesh saiyans 'so bad'). Calibrated: a few accent rings are fine (starblade 9.5, saiyan_ssj_3d 9.0)",
+   "piece": "energy_orb",
+   "lesson": "untextured Neon reads as plastic when it is a SHARE of the effect (>= 20 % of the meshes) or a VOLUME (sphere / spikes / cone / spiral ...); air / energy is never a solid surface (untextured energy orbs and all-mesh auras read like plastic). Calibrated: a few accent rings alongside textured shells are fine",
    "max_share": 0.2
   },
   {
@@ -60,7 +60,7 @@
    ],
    "min_size": 8,
    "since": "2026-10-24",
-   "piece": "sumi_seal round 1",
+   "piece": "ink_seal round 1",
    "lesson": "a big glowing ground decal in a saturated colour on a LIGHT ground (sand) reads as a flat coloured plate (vermilion cracks became a pink disc) - mute it or keep the ground answer to crest / rocks / dust"
   },
   {
@@ -69,7 +69,7 @@
    "max_count": 5,
    "min_size": 10,
    "since": "2026-10-24",
-   "piece": "sumi_seal round 1, ember_murmuration round 1",
+   "piece": "ink_seal round 1, spark_flock round 1",
    "lesson": "a handful of giant CEL smoke puffs (<= 5 particles, >= 10 studs) reads as a stack of ROCKS / a tower, not a bloom: more, smaller, faster puffs with a wider spread. (Lit simulated smoke is exempt: one sim sprite is a whole volume - nuke_v4, loved at 8.7, is a single 140-stud sprite; the rule once flagged lit steam, 2026-10-24)"
   },
   {
@@ -87,7 +87,7 @@
    "max_height": 3,
    "min_brightness": 6,
    "since": "2026-10-24",
-   "piece": "sumi_seal round 2, gravity_lance round 1",
+   "piece": "ink_seal round 2, lance_strike round 1",
    "lesson": "a bright saturated point light near a LIGHT ground paints a coloured disc on it that reads as a flat plate (vermilion -> pink, violet -> lilac); keep hit lights white-ish, high, or off a light floor"
   },
   {
@@ -95,7 +95,7 @@
    "type": "echo_stack",
    "max_copies": 2,
    "since": "2026-10-24",
-   "piece": "resonance round 2",
+   "piece": "pulse_ring round 2",
    "lesson": "echoes of a translucent Neon RING stack into one solid dish (4 notes x 4 copies of a 0.12 band = a teal bowl): one echo at most, hairline width"
   },
   {
@@ -112,7 +112,7 @@
    ],
    "min_band": 0.2,
    "since": "2026-10-24",
-   "piece": "sumi_seal round 3, gravity_lance round 2",
+   "piece": "ink_seal round 3, lance_strike round 2",
    "lesson": "a wide-band (>= 0.2 of its radius) saturated Neon ground ring is translucent: on a LIGHT ground it reads as a coloured plate at ANY size (vermilion -> pink, violet -> lilac) - a dark ground, an ink / opaque ring, or no crest"
   },
   {
@@ -128,15 +128,15 @@
    "id": "frames-need-shapes",
    "type": "frames_drawable",
    "since": "2026-10-24",
-   "piece": "hoarfrost rounds 1-4",
-   "lesson": "impact frames draw only lit Lambert shapes (actor, debris, Lambert swarms -> ink) and bright saturated layers (-> energy); at a framed hit something drawable must be alive AND grown - hoarfrost's frames at a Glass, still-flat eruption were empty for 4 rounds. Move the frames to the beat whose shapes are drawable at their peak"
+   "piece": "ice_burst rounds 1-4",
+   "lesson": "impact frames draw only lit Lambert shapes (actor, debris, Lambert swarms -> ink) and bright saturated layers (-> energy); at a framed hit something drawable must be alive AND grown - an early ice burst's frames at a Glass, still-flat eruption were empty for 4 rounds. Move the frames to the beat whose shapes are drawable at their peak"
   },
   {
    "id": "cut-frames-need-arc",
    "type": "cut_frames_arc",
    "min_head": 0.2,
    "since": "2026-10-24",
-   "piece": "sandfall round 1",
+   "piece": "slash_cut round 1",
    "lesson": "slash frames (draw.slash / split, lines 'cut') read the cut line from an ARC alive at the hit; a sweep starting at zero length has no centreline there and the frames draw nothing - enter the cut partly drawn or keep a guide arc alive across the hit"
   },
   {
@@ -145,7 +145,7 @@
    "max_cards": 2,
    "since": "2026-11-10",
    "piece": "quenchstrike 6, nuke_v3, nuke_v2 8 (their judged versions)",
-   "lesson": "smoke / steam / dust is ONE simulated event card, never a swarm of LIT puff cards: each lit card is lit on its own and reads as a lump (cotton balls, rocks) - quenchstrike 'The Effects like Smoke looks horrible' (27 lit gpu_smoke puffs), nuke_v3 'the smoke looks bad around' and nuke_v2 'the smoke around it' (4-6 lit puff emitters round the mushroom) vs nuke_v4 8.7 (the same mushroom + ONE simulated surge card). Simulate the event (kit/vfx/gpusim.py surge / stem / swirl) as one lit card; unlit sim puffs blending into one wall are fine (starblade 9.5)",
+   "lesson": "smoke / steam / dust is ONE simulated event card, never a swarm of LIT puff cards: each lit card is lit on its own and reads as a lump (cotton balls, rocks) - quenchstrike 'The Effects like Smoke looks horrible' (27 lit gpu_smoke puffs), nuke_v3 'the smoke looks bad around' and nuke_v2 'the smoke around it' (4-6 lit puff emitters round the mushroom) vs nuke_v4 8.7 (the same mushroom + ONE simulated surge card). Simulate the event (kit/vfx/gpusim.py surge / stem / swirl) as one lit card; unlit sim puffs blending into one wall are fine",
    "evidence": [
     {
      "piece": "quenchstrike",
@@ -190,7 +190,7 @@
    "max_sprite_share": 0.75,
    "since": "2026-11-11",
    "piece": "flame_arc (its judged version, REDO 2026-11-11)",
-   "lesson": "a whole technique built as a THIN stack - few kinds of layer, mostly flat sprites - reads cheap beside his loved pieces: flame_arc (REDO 2026-11-11: 'Does not look high quality ... genuine dookie') was 61 layers of 5 kinds, 85 % sprites; flame_arc_keybeat (REDO 2026-11-10) 10 layers of 3 kinds, 80 % sprites. His loved pieces use 7-13 kinds and at most 67 % sprites; starblade r6 (9.5) is 148 layers of 13 kinds - mesh shells, beams, lights, screen + fov + shake, decals, debris, a trail, a glow, sound. Build the key beat's look from meshes + rendered textures + light + camera + ground, not from more sprites",
+   "lesson": "a whole technique built as a THIN stack - few kinds of layer, mostly flat sprites - reads cheap beside high-scoring hero pieces: flame_arc (REDO 2026-11-11: 'Does not look high quality ... genuine dookie') was 61 layers of 5 kinds, 85 % sprites; flame_arc_keybeat (REDO 2026-11-10) 10 layers of 3 kinds, 80 % sprites. High-scoring hero pieces use 7-13 kinds and at most 67 % sprites (combining mesh shells, beams, lights, screen + fov + shake, decals, debris, a trail, a glow, sound). Build the key beat's look from meshes + rendered textures + light + camera + ground, not from more sprites",
    "evidence": [
     {
      "piece": "flame_arc",
@@ -205,6 +205,113 @@
      "judged": "kit/selftest/vfx/owner_faults/flame_arc_keybeat/preset.json"
     }
    ]
+  },
+  {
+   "id": "no-unwanted-explosion",
+   "type": "no_unwanted_explosion",
+   "since": "2026-12-08",
+   "piece": "anti-explosion discipline",
+   "lesson": "non-explosion VFX categories (pure_slash, spatial_fold, mesh_aura, liquid_water, dissolve_stealth, organic_strand, curse_debuff, optical_refraction) must not carry craters, shockwave domes, ground_fissure / real_scorch_decal / magic_circle textures, or (for pure_slash, spatial_fold, dissolve_stealth, liquid_water, organic_strand) debris chunks - craft bespoke silhouette geometry instead of explosion boilerplate"
+  },
+  {
+   "id": "plain-square-dissolve-card",
+   "type": "plain_square_dissolve_card",
+   "since": "2026-12-08",
+   "piece": "Creative Director v3",
+   "lesson": "dissolve/dither textures baked with from='plain' and no organic silhouette mask draw raw hard-edged rectangular boxes on mesh cards/discs: bake with an organic mask (--mask silhouette|wisp|aura|vignette) so outer borders feather cleanly to alpha 0"
+  },
+  {
+   "id": "opaque-haze-blob",
+   "type": "opaque_haze_blob",
+   "since": "2026-12-08",
+   "piece": "Creative Director v3",
+   "lesson": "a haze host layer with low transparency (< 0.82, or < 0.85 on large sphere/Ball/dome) renders as an opaque tinted egg instead of refractive air shimmer: keep haze hosts near-invisible (>= 0.85-0.94 transparency)"
+  },
+  {
+   "id": "square-water-tile",
+   "type": "square_water_tile",
+   "since": "2026-12-08",
+   "piece": "Creative Director v3",
+   "lesson": "a square-grid water.py seq rendered opaque (non-Glass, min transparency < 0.20) without --shape disc or a radial-feathered alpha texture reads as a hard-edged floating tank: bake water.py with --shape disc or feather the shoreline alpha"
+  },
+  {
+   "id": "mismatched-cloth-skin",
+   "type": "mismatched_cloth_skin",
+   "since": "2026-12-08",
+   "piece": "Creative Director v3",
+   "lesson": "skinning a cloth.py seq with a hard-framed geometric/prism/HUD/magic-circle texture makes draped fabric read like a rigid glowing signboard: pair cloth meshes with woven or feathered fabric textures"
+  },
+  {
+   "id": "light-palette-harmony",
+   "type": "light_palette_harmony",
+   "severity": "v4_warn",
+   "since": "2026-12-11",
+   "piece": "Creative Director v4",
+   "lesson": "point lights and emissive accents must harmonize with the primary mesh/particle hue family: a bright warm orange/amber light under a cool purple/indigo stealth or curse preset reads as an accidental color clash (prism_refraction / optical_refraction are exempt)"
+  },
+  {
+   "id": "actor-choreography-match",
+   "type": "actor_choreography_match",
+   "severity": "v4_warn",
+   "since": "2026-12-11",
+   "piece": "Creative Director v4",
+   "lesson": "dissolve_stealth / stealth_dissolve presets staged on combat or duel must drive the actor with booth.actorAnim (e.g. stealth_cloak or sandwich_vanish) so the character dematerializes in sync with the FX instead of standing frozen inside it"
+  },
+  {
+   "id": "cloth-peel-nonflat",
+   "type": "cloth_peel_nonflat",
+   "severity": "v4_warn",
+   "since": "2026-12-11",
+   "piece": "Creative Director v4",
+   "lesson": "active vertical cloth.py seq frames (bbox_height >= 0.8 studs) must hold real 3D curvature (PCA planarity >= 0.035 on > 75% of vertical frames) instead of lifting like a stiff flat mattress/card (flat floor-collapse frames < 0.8 studs are allowed)"
+  },
+  {
+   "id": "prop-silhouette-craft",
+   "type": "prop_silhouette_craft",
+   "severity": "v4_warn",
+   "since": "2026-12-11",
+   "piece": "Creative Director v4",
+   "lesson": "environmental hero props must use sculpted VfxShells (e.g. ornate_incense_censer) rather than stacked low-segment primitive cone/Cylinder/tube placeholders"
+  },
+  {
+   "id": "dissolve-actor-anchor",
+   "type": "dissolve_actor_anchor",
+   "severity": "v4_warn",
+   "since": "2026-12-11",
+   "piece": "Creative Director v4",
+   "lesson": "silhouette-masked dissolve layers on combat or duel stages must anchor inside the 5.2-stud actor envelope (center Y in [1.8, 3.6], height in [3.6, 6.8]) so they align to the character instead of floating as a double-headed sticker"
+  },
+  {
+   "id": "anti-method-clutter",
+   "type": "anti_method_clutter",
+   "severity": "v4_warn",
+   "since": "2026-12-11",
+   "piece": "Creative Director v4 Clean Reset",
+   "lesson": "do not cram >= 4 competing full-body focal overlay layers (size/scale >= 2.5 studs) onto the same origin within a 0.5s window on small/medium presets: restraint and one unmistakable silhouette beat Frankenstein method stacking"
+  },
+  {
+   "id": "no-flat-sticker-dissolve",
+   "type": "no_flat_sticker_dissolve",
+   "severity": "v4_warn",
+   "since": "2026-12-11",
+   "piece": "Creative Director v4 Clean Reset",
+   "lesson": "do not paste dissolve_bayer_dither as a flat 2D card or sprite in front of a character: use a true 3D shader-eroded mesh veil (shader_erode_* on a 3D mesh/shell with tipFade/rootFade/fresnelFade) so the effect reads in 3D from every angle"
+  },
+  {
+   "id": "visual-read-intent",
+   "type": "visual_read_intent",
+   "severity": "v4_warn",
+   "since": "2026-12-11",
+   "piece": "Creative Director v4 Clean Reset",
+   "lesson": "when a preset declares visual_read (meta.visual_read / director.visual_read / visual_read), it must be a clear plain-English sentence (>= 15 chars) stating what a player should instantly recognize in 0.5s"
+  },
+  {
+   "id": "banned-cliche-respected",
+   "type": "banned_cliche_respected",
+   "severity": "error",
+   "since": "2026-12-11",
+   "piece": "Creative Director v4 Uniqueness Overhaul",
+   "lesson": "when a preset declares meta.uniqueness_brief.banned_cliches (no_ground_decal, no_center_shell, no_glow_sparks, no_neon, no_radial_explosion, no_magic_ring), it must strictly honor every single self-imposed ban to prevent template regression"
   }
  ],
  "praised": {}

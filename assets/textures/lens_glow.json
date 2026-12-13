@@ -1,0 +1,16 @@
+{
+ "engine": "fx",
+ "recipe": "import",
+ "about": "a soft round glow, hot in the middle: a lens flare's light (the lens layer's `flare`) (kit/vfx/lens.py)",
+ "pack": "kit generated (lens)",
+ "source": "_downloads/kit_generated/textures/lens_glow.png",
+ "frames": 1,
+ "grid": 1,
+ "cell": 0,
+ "premultiply": false,
+ "post": {
+  "alpha": "coverage",
+  "tonemap": false,
+  "border": 0
+ }
+}

@@ -1,0 +1,1907 @@
+{
+ "version": 3,
+ "tier": "simple",
+ "mode": "burst",
+ "vfx_category": "organic_strand",
+ "scale_tier": "medium",
+ "art_style": "realistic_pbr",
+ "gameplay_role": "buff_aura",
+ "duration": 2.8,
+ "hits": [
+  0.78,
+  1.32,
+  1.86
+ ],
+ "meta": {
+  "visual_read": "A branching cyan-amber fungal neural network pulses rapid bioluminescent signals across the obsidian studio floor, nourishing a sculpted cluster of five glowing fluted-gill forest mushrooms that exhale a dreamy slow-motion canopy of golden-teal spores.",
+  "uniqueness_brief": {
+   "metaphor": "Bioluminescent Forest Mycelium Neural Root Pulse & Spore Canopy",
+   "spatial_origin": "ground_up",
+   "rhythm_mode": "multi_pulse",
+   "value_strategy": "refractive_transparent",
+   "banned_cliches": [
+    "no_radial_explosion",
+    "no_magic_ring"
+   ]
+  }
+ },
+ "about": "Biolum Mycelium Network (Masterpiece Collection Wave #6 \u2014 2.8s pure-VFX Pro Studio botanical bioluminescence showcase, ZERO R6 rig, 0% Neon): branching cyan-amber mycelium_neural_veins pulse across the satin studio floor across 3 rhythmic synaptic waves, feeding sculpted mycelium_canopy_cluster forest mushrooms with fluted mycelium_gill_glow bell caps and ascending hyphae synapse filaments before releasing a dreamy slow-motion canopy of golden honey-amber and electric-teal spores.",
+ "palette": {
+  "humus_obsidian": [
+   4,
+   14,
+   18
+  ],
+  "midnight_forest": [
+   5,
+   18,
+   25
+  ],
+  "deep_root_emerald": [
+   6,
+   36,
+   44
+  ],
+  "deep_teal_velvet": [
+   8,
+   54,
+   62
+  ],
+  "deep_amber_bark": [
+   66,
+   28,
+   8
+  ],
+  "electric_teal": [
+   0,
+   228,
+   212
+  ],
+  "vivid_cyan_glow": [
+   18,
+   242,
+   250
+  ],
+  "burnt_amber_core": [
+   196,
+   98,
+   12
+  ],
+  "molten_amber_gold": [
+   255,
+   152,
+   12
+  ]
+ },
+ "points": {
+  "root_center": [
+   0.0,
+   0.0,
+   0.0
+  ],
+  "root_pulse_disc": [
+   0.0,
+   0.05,
+   0.0
+  ],
+  "root_glass_disc": [
+   0.0,
+   0.1,
+   0.0
+  ],
+  "grove_root": [
+   0.0,
+   0.02,
+   0.0
+  ],
+  "companion_grove_root": [
+   -1.45,
+   0.02,
+   1.1
+  ],
+  "synapse_node_ne": [
+   3.0,
+   0.14,
+   -2.3
+  ],
+  "synapse_node_nw": [
+   -2.8,
+   0.14,
+   -2.4
+  ],
+  "synapse_node_se": [
+   2.7,
+   0.14,
+   2.6
+  ],
+  "synapse_node_sw": [
+   -3.0,
+   0.14,
+   2.2
+  ],
+  "gill_hub_ne": [
+   0.75,
+   3.25,
+   -0.55
+  ],
+  "gill_hub_nw": [
+   -0.85,
+   2.75,
+   -0.45
+  ],
+  "gill_hub_se": [
+   0.6,
+   2.2,
+   0.72
+  ],
+  "gill_hub_sw": [
+   -0.95,
+   2.05,
+   0.85
+  ],
+  "canopy_spore_origin": [
+   0.0,
+   2.55,
+   0.0
+  ],
+  "canopy_drift_origin": [
+   0.0,
+   2.1,
+   0.0
+  ],
+  "canopy_upper_crown": [
+   0.0,
+   5.2,
+   0.0
+  ],
+  "underglow_light_pos": [
+   0.0,
+   2.65,
+   0.0
+  ],
+  "canopy_rim_light_pos": [
+   3.6,
+   4.8,
+   3.2
+  ]
+ },
+ "booth": {
+  "stage": "studio",
+  "sky": "studio_dark",
+  "scene": "bare",
+  "hideMarkers": true,
+  "views": [
+   "hero",
+   "side",
+   "front",
+   "top"
+  ],
+  "motion": {
+   "actor": false,
+   "weapon": false
+  },
+  "viewDefs": {
+   "hero": {
+    "pos": [
+     8.4,
+     3.65,
+     8.4
+    ],
+    "look": [
+     0.0,
+     2.25,
+     0.0
+    ],
+    "fov": 43
+   },
+   "side": {
+    "pos": [
+     12.4,
+     3.5,
+     0.0
+    ],
+    "look": [
+     0.0,
+     2.2,
+     0.0
+    ],
+    "fov": 43
+   },
+   "front": {
+    "pos": [
+     0.0,
+     3.5,
+     12.4
+    ],
+    "look": [
+     0.0,
+     2.2,
+     0.0
+    ],
+    "fov": 43
+   },
+   "top": {
+    "pos": [
+     0.0,
+     14.2,
+     2.2
+    ],
+    "look": [
+     0.0,
+     0.8,
+     0.0
+    ],
+    "fov": 43
+   }
+  }
+ },
+ "layers": [
+  {
+   "kind": "sound",
+   "name": "sfx_mycelium_root_awaken",
+   "at": 0.06,
+   "life": 1.25,
+   "sound": "infinite_spin_hum",
+   "volume": 0.62,
+   "pitch": 0.78
+  },
+  {
+   "kind": "sound",
+   "name": "sfx_neural_synapse_pulse",
+   "at": 0.56,
+   "life": 0.9,
+   "sound": "light_curtain_part",
+   "volume": 0.78,
+   "pitch": 1.04
+  },
+  {
+   "kind": "sound",
+   "name": "sfx_spore_canopy_bloom",
+   "at": 1.24,
+   "life": 1.15,
+   "sound": "golden_ratio_lock",
+   "volume": 0.82,
+   "pitch": 1.18
+  },
+  {
+   "kind": "decal",
+   "name": "b1_forest_humus_bed",
+   "at": 0.04,
+   "life": 2.66,
+   "point": "root_center",
+   "texture": "ferrofluid_magnetic_pool",
+   "wrap": true,
+   "size": [
+    [
+     0.0,
+     1.6
+    ],
+    [
+     0.12,
+     6.4
+    ],
+    [
+     0.24,
+     8.6
+    ],
+    [
+     0.52,
+     9.2
+    ],
+    [
+     0.78,
+     8.8
+    ],
+    [
+     0.92,
+     5.6
+    ],
+    [
+     1.0,
+     1.6
+    ]
+   ],
+   "color": [
+    [
+     0.0,
+     "humus_obsidian"
+    ],
+    [
+     0.5,
+     "humus_obsidian"
+    ],
+    [
+     1.0,
+     "humus_obsidian"
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.94
+    ],
+    [
+     0.08,
+     0.04
+    ],
+    [
+     0.84,
+     0.08
+    ],
+    [
+     0.95,
+     0.66
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ]
+  },
+  {
+   "kind": "decal",
+   "name": "b1_mycelium_root_decal",
+   "at": 0.06,
+   "life": 2.62,
+   "point": "root_center",
+   "texture": "mycelium_neural_veins",
+   "wrap": true,
+   "size": [
+    [
+     0.0,
+     1.4
+    ],
+    [
+     0.14,
+     5.6
+    ],
+    [
+     0.28,
+     8.2
+    ],
+    [
+     0.52,
+     9.2
+    ],
+    [
+     0.78,
+     8.8
+    ],
+    [
+     0.92,
+     5.8
+    ],
+    [
+     1.0,
+     1.6
+    ]
+   ],
+   "color": [
+    [
+     0.0,
+     "deep_root_emerald"
+    ],
+    [
+     0.24,
+     "electric_teal"
+    ],
+    [
+     0.52,
+     "molten_amber_gold"
+    ],
+    [
+     0.78,
+     "electric_teal"
+    ],
+    [
+     1.0,
+     "midnight_forest"
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.96
+    ],
+    [
+     0.08,
+     0.0
+    ],
+    [
+     0.85,
+     0.04
+    ],
+    [
+     0.95,
+     0.58
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ]
+  },
+  {
+   "kind": "mesh",
+   "name": "b1_neural_synapse_pulse_web",
+   "at": 0.12,
+   "life": 2.52,
+   "point": "root_pulse_disc",
+   "shell": "ground_crack_disc",
+   "shape": "disc",
+   "material": "ForceField",
+   "smooth": true,
+   "surface": 1,
+   "texture": "mycelium_neural_veins",
+   "edgeFade": 0.18,
+   "spin": [
+    0,
+    4,
+    0
+   ],
+   "scale": [
+    [
+     0.0,
+     [
+      1.6,
+      0.08,
+      1.6
+     ]
+    ],
+    [
+     0.16,
+     [
+      6.2,
+      0.12,
+      6.2
+     ]
+    ],
+    [
+     0.32,
+     [
+      8.2,
+      0.14,
+      8.2
+     ]
+    ],
+    [
+     0.54,
+     [
+      8.8,
+      0.16,
+      8.8
+     ]
+    ],
+    [
+     0.78,
+     [
+      8.4,
+      0.14,
+      8.4
+     ]
+    ],
+    [
+     0.93,
+     [
+      4.8,
+      0.1,
+      4.8
+     ]
+    ],
+    [
+     1.0,
+     [
+      1.4,
+      0.06,
+      1.4
+     ]
+    ]
+   ],
+   "color": [
+    [
+     0.0,
+     "electric_teal"
+    ],
+    [
+     0.18,
+     "molten_amber_gold"
+    ],
+    [
+     0.32,
+     "electric_teal"
+    ],
+    [
+     0.45,
+     "molten_amber_gold"
+    ],
+    [
+     0.58,
+     "vivid_cyan_glow"
+    ],
+    [
+     0.68,
+     "molten_amber_gold"
+    ],
+    [
+     0.85,
+     "electric_teal"
+    ],
+    [
+     1.0,
+     "deep_root_emerald"
+    ]
+   ],
+   "glow": 0.42,
+   "transparency": [
+    [
+     0.0,
+     0.96
+    ],
+    [
+     0.12,
+     0.56
+    ],
+    [
+     0.18,
+     0.16
+    ],
+    [
+     0.3,
+     0.58
+    ],
+    [
+     0.45,
+     0.14
+    ],
+    [
+     0.57,
+     0.54
+    ],
+    [
+     0.68,
+     0.18
+    ],
+    [
+     0.84,
+     0.6
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ]
+  },
+  {
+   "kind": "mesh",
+   "name": "b1_secondary_hyphae_glass_web",
+   "at": 0.18,
+   "life": 2.42,
+   "point": "root_glass_disc",
+   "shell": "ground_crack_disc",
+   "shape": "disc",
+   "material": "Glass",
+   "reflectance": 0.62,
+   "roughness": 0.1,
+   "smooth": true,
+   "surface": 1,
+   "texture": "mycelium_neural_veins",
+   "edgeFade": 0.24,
+   "rotate": [
+    0,
+    52,
+    0
+   ],
+   "spin": [
+    0,
+    -3,
+    0
+   ],
+   "scale": [
+    [
+     0.0,
+     [
+      1.6,
+      0.08,
+      1.6
+     ]
+    ],
+    [
+     0.24,
+     [
+      7.6,
+      0.12,
+      7.6
+     ]
+    ],
+    [
+     0.54,
+     [
+      8.8,
+      0.14,
+      8.8
+     ]
+    ],
+    [
+     0.82,
+     [
+      8.0,
+      0.12,
+      8.0
+     ]
+    ],
+    [
+     1.0,
+     [
+      1.8,
+      0.06,
+      1.8
+     ]
+    ]
+   ],
+   "color": [
+    [
+     0.0,
+     "burnt_amber_core"
+    ],
+    [
+     0.36,
+     "electric_teal"
+    ],
+    [
+     0.68,
+     "molten_amber_gold"
+    ],
+    [
+     1.0,
+     "deep_teal_velvet"
+    ]
+   ],
+   "glow": 0.18,
+   "transparency": [
+    [
+     0.0,
+     0.96
+    ],
+    [
+     0.14,
+     0.44
+    ],
+    [
+     0.52,
+     0.3
+    ],
+    [
+     0.82,
+     0.5
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ]
+  },
+  {
+   "kind": "mesh",
+   "name": "b2_mycelium_grove_body",
+   "at": 0.24,
+   "life": 2.4,
+   "point": "grove_root",
+   "shell": "mycelium_canopy_cluster",
+   "shape": "crown",
+   "material": "SmoothPlastic",
+   "reflectance": 0.08,
+   "roughness": 0.48,
+   "smooth": true,
+   "spin": [
+    0,
+    5,
+    0
+   ],
+   "scale": [
+    [
+     0.0,
+     [
+      0.5,
+      0.12,
+      0.5
+     ]
+    ],
+    [
+     0.14,
+     [
+      1.62,
+      1.58,
+      1.62
+     ]
+    ],
+    [
+     0.22,
+     [
+      1.86,
+      1.92,
+      1.86
+     ]
+    ],
+    [
+     0.44,
+     [
+      1.94,
+      2.04,
+      1.94
+     ]
+    ],
+    [
+     0.56,
+     [
+      1.86,
+      1.92,
+      1.86
+     ]
+    ],
+    [
+     0.68,
+     [
+      1.98,
+      2.1,
+      1.98
+     ]
+    ],
+    [
+     0.84,
+     [
+      1.66,
+      1.6,
+      1.66
+     ]
+    ],
+    [
+     0.95,
+     [
+      0.9,
+      0.58,
+      0.9
+     ]
+    ],
+    [
+     1.0,
+     [
+      0.34,
+      0.06,
+      0.34
+     ]
+    ]
+   ],
+   "color": [
+    [
+     0.0,
+     "midnight_forest"
+    ],
+    [
+     0.18,
+     "deep_root_emerald"
+    ],
+    [
+     0.44,
+     "deep_teal_velvet"
+    ],
+    [
+     0.68,
+     "deep_amber_bark"
+    ],
+    [
+     0.86,
+     "deep_root_emerald"
+    ],
+    [
+     1.0,
+     "midnight_forest"
+    ]
+   ],
+   "glow": 0.0,
+   "transparency": [
+    [
+     0.0,
+     0.9
+    ],
+    [
+     0.07,
+     0.0
+    ],
+    [
+     0.87,
+     0.0
+    ],
+    [
+     0.96,
+     0.58
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ]
+  },
+  {
+   "kind": "mesh",
+   "name": "b2_mycelium_gill_biolum_coat",
+   "at": 0.28,
+   "life": 2.34,
+   "point": "grove_root",
+   "shell": "mycelium_canopy_cluster",
+   "shape": "crown",
+   "material": "Glass",
+   "reflectance": 0.45,
+   "roughness": 0.14,
+   "smooth": true,
+   "surface": 1,
+   "texture": "mycelium_gill_glow",
+   "fresnelFade": 0.56,
+   "rootFade": 0.28,
+   "rotate": [
+    0,
+    1,
+    0
+   ],
+   "spin": [
+    0,
+    5,
+    0
+   ],
+   "scale": [
+    [
+     0.0,
+     [
+      0.52,
+      0.13,
+      0.52
+     ]
+    ],
+    [
+     0.14,
+     [
+      1.66,
+      1.62,
+      1.66
+     ]
+    ],
+    [
+     0.22,
+     [
+      1.9,
+      1.96,
+      1.9
+     ]
+    ],
+    [
+     0.44,
+     [
+      1.98,
+      2.08,
+      1.98
+     ]
+    ],
+    [
+     0.56,
+     [
+      1.9,
+      1.96,
+      1.9
+     ]
+    ],
+    [
+     0.68,
+     [
+      2.02,
+      2.14,
+      2.02
+     ]
+    ],
+    [
+     0.84,
+     [
+      1.7,
+      1.64,
+      1.7
+     ]
+    ],
+    [
+     0.95,
+     [
+      0.92,
+      0.6,
+      0.92
+     ]
+    ],
+    [
+     1.0,
+     [
+      0.36,
+      0.07,
+      0.36
+     ]
+    ]
+   ],
+   "color": [
+    [
+     0.0,
+     "electric_teal"
+    ],
+    [
+     0.18,
+     "molten_amber_gold"
+    ],
+    [
+     0.34,
+     "vivid_cyan_glow"
+    ],
+    [
+     0.44,
+     "molten_amber_gold"
+    ],
+    [
+     0.6,
+     "electric_teal"
+    ],
+    [
+     0.68,
+     "molten_amber_gold"
+    ],
+    [
+     0.86,
+     "vivid_cyan_glow"
+    ],
+    [
+     1.0,
+     "deep_root_emerald"
+    ]
+   ],
+   "glow": 0.24,
+   "transparency": [
+    [
+     0.0,
+     0.96
+    ],
+    [
+     0.12,
+     0.5
+    ],
+    [
+     0.42,
+     0.42
+    ],
+    [
+     0.67,
+     0.4
+    ],
+    [
+     0.88,
+     0.62
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ]
+  },
+  {
+   "kind": "mesh",
+   "name": "b2_mycelium_companion_cluster",
+   "at": 0.38,
+   "life": 2.18,
+   "point": "companion_grove_root",
+   "shell": "mycelium_canopy_cluster",
+   "shape": "crown",
+   "material": "SmoothPlastic",
+   "reflectance": 0.08,
+   "roughness": 0.48,
+   "smooth": true,
+   "rotate": [
+    0,
+    146,
+    0
+   ],
+   "spin": [
+    0,
+    -4,
+    0
+   ],
+   "scale": [
+    [
+     0.0,
+     [
+      0.24,
+      0.06,
+      0.24
+     ]
+    ],
+    [
+     0.18,
+     [
+      1.02,
+      0.98,
+      1.02
+     ]
+    ],
+    [
+     0.44,
+     [
+      1.26,
+      1.3,
+      1.26
+     ]
+    ],
+    [
+     0.7,
+     [
+      1.32,
+      1.36,
+      1.32
+     ]
+    ],
+    [
+     0.88,
+     [
+      0.96,
+      0.86,
+      0.96
+     ]
+    ],
+    [
+     1.0,
+     [
+      0.22,
+      0.05,
+      0.22
+     ]
+    ]
+   ],
+   "color": [
+    [
+     0.0,
+     "midnight_forest"
+    ],
+    [
+     0.38,
+     "deep_root_emerald"
+    ],
+    [
+     0.68,
+     "deep_teal_velvet"
+    ],
+    [
+     1.0,
+     "midnight_forest"
+    ]
+   ],
+   "glow": 0.0,
+   "transparency": [
+    [
+     0.0,
+     0.92
+    ],
+    [
+     0.09,
+     0.0
+    ],
+    [
+     0.86,
+     0.0
+    ],
+    [
+     0.96,
+     0.62
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ]
+  },
+  {
+   "kind": "beam",
+   "name": "b2_hyphae_synapse_arc_ne",
+   "at": 0.44,
+   "life": 1.88,
+   "from": "synapse_node_ne",
+   "to": "gill_hub_ne",
+   "curve": [
+    1.8,
+    -1.6
+   ],
+   "texture": "abyssal_tentacle_ribbon",
+   "textureSpeed": 2.2,
+   "textureLength": 2.4,
+   "width": [
+    [
+     0.0,
+     0.04
+    ],
+    [
+     0.24,
+     0.2
+    ],
+    [
+     0.52,
+     0.26
+    ],
+    [
+     0.8,
+     0.16
+    ],
+    [
+     1.0,
+     0.03
+    ]
+   ],
+   "color": [
+    [
+     0.0,
+     "vivid_cyan_glow"
+    ],
+    [
+     0.42,
+     "molten_amber_gold"
+    ],
+    [
+     0.74,
+     "electric_teal"
+    ],
+    [
+     1.0,
+     "deep_root_emerald"
+    ]
+   ],
+   "lightEmission": 0.82,
+   "transparency": [
+    [
+     0.0,
+     0.96
+    ],
+    [
+     0.18,
+     0.2
+    ],
+    [
+     0.54,
+     0.12
+    ],
+    [
+     0.84,
+     0.44
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ]
+  },
+  {
+   "kind": "beam",
+   "name": "b2_hyphae_synapse_arc_nw",
+   "at": 0.5,
+   "life": 1.82,
+   "from": "synapse_node_nw",
+   "to": "gill_hub_nw",
+   "curve": [
+    -1.7,
+    1.6
+   ],
+   "texture": "abyssal_tentacle_ribbon",
+   "textureSpeed": 2.4,
+   "textureLength": 2.2,
+   "width": [
+    [
+     0.0,
+     0.04
+    ],
+    [
+     0.26,
+     0.19
+    ],
+    [
+     0.54,
+     0.25
+    ],
+    [
+     0.8,
+     0.15
+    ],
+    [
+     1.0,
+     0.03
+    ]
+   ],
+   "color": [
+    [
+     0.0,
+     "molten_amber_gold"
+    ],
+    [
+     0.44,
+     "vivid_cyan_glow"
+    ],
+    [
+     0.74,
+     "molten_amber_gold"
+    ],
+    [
+     1.0,
+     "deep_root_emerald"
+    ]
+   ],
+   "lightEmission": 0.82,
+   "transparency": [
+    [
+     0.0,
+     0.96
+    ],
+    [
+     0.18,
+     0.22
+    ],
+    [
+     0.54,
+     0.14
+    ],
+    [
+     0.84,
+     0.46
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ]
+  },
+  {
+   "kind": "beam",
+   "name": "b2_hyphae_synapse_arc_se",
+   "at": 0.56,
+   "life": 1.76,
+   "from": "synapse_node_se",
+   "to": "gill_hub_se",
+   "curve": [
+    1.5,
+    1.7
+   ],
+   "texture": "abyssal_tentacle_ribbon",
+   "textureSpeed": 2.0,
+   "textureLength": 2.4,
+   "width": [
+    [
+     0.0,
+     0.04
+    ],
+    [
+     0.24,
+     0.18
+    ],
+    [
+     0.54,
+     0.24
+    ],
+    [
+     0.82,
+     0.14
+    ],
+    [
+     1.0,
+     0.03
+    ]
+   ],
+   "color": [
+    [
+     0.0,
+     "electric_teal"
+    ],
+    [
+     0.44,
+     "molten_amber_gold"
+    ],
+    [
+     0.74,
+     "vivid_cyan_glow"
+    ],
+    [
+     1.0,
+     "deep_root_emerald"
+    ]
+   ],
+   "lightEmission": 0.8,
+   "transparency": [
+    [
+     0.0,
+     0.96
+    ],
+    [
+     0.18,
+     0.22
+    ],
+    [
+     0.54,
+     0.16
+    ],
+    [
+     0.84,
+     0.48
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ]
+  },
+  {
+   "kind": "beam",
+   "name": "b2_hyphae_synapse_arc_sw",
+   "at": 0.62,
+   "life": 1.7,
+   "from": "synapse_node_sw",
+   "to": "gill_hub_sw",
+   "curve": [
+    -1.6,
+    -1.5
+   ],
+   "texture": "abyssal_tentacle_ribbon",
+   "textureSpeed": 2.3,
+   "textureLength": 2.2,
+   "width": [
+    [
+     0.0,
+     0.04
+    ],
+    [
+     0.24,
+     0.18
+    ],
+    [
+     0.54,
+     0.24
+    ],
+    [
+     0.82,
+     0.14
+    ],
+    [
+     1.0,
+     0.03
+    ]
+   ],
+   "color": [
+    [
+     0.0,
+     "molten_amber_gold"
+    ],
+    [
+     0.46,
+     "electric_teal"
+    ],
+    [
+     0.76,
+     "burnt_amber_core"
+    ],
+    [
+     1.0,
+     "deep_root_emerald"
+    ]
+   ],
+   "lightEmission": 0.8,
+   "transparency": [
+    [
+     0.0,
+     0.96
+    ],
+    [
+     0.18,
+     0.24
+    ],
+    [
+     0.54,
+     0.16
+    ],
+    [
+     0.84,
+     0.48
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ]
+  },
+  {
+   "kind": "sprite",
+   "name": "b3_golden_gill_spores",
+   "at": 0.72,
+   "for": 0.98,
+   "point": "canopy_spore_origin",
+   "texture": "butterfly_gold_pollen",
+   "emit": 32,
+   "rate": 34,
+   "lifetime": [
+    0.68,
+    1.05
+   ],
+   "speed": [
+    1.4,
+    2.9
+   ],
+   "spread": 115,
+   "direction": "Top",
+   "drag": 1.3,
+   "acceleration": [
+    0,
+    0.95,
+    0
+   ],
+   "rotSpeed": [
+    -42,
+    42
+   ],
+   "size": [
+    [
+     0.0,
+     0.36
+    ],
+    [
+     0.24,
+     1.05
+    ],
+    [
+     0.64,
+     0.88
+    ],
+    [
+     1.0,
+     0.18
+    ]
+   ],
+   "color": [
+    [
+     0.0,
+     "molten_amber_gold"
+    ],
+    [
+     0.48,
+     "burnt_amber_core"
+    ],
+    [
+     0.82,
+     "electric_teal"
+    ],
+    [
+     1.0,
+     "vivid_cyan_glow"
+    ]
+   ],
+   "lightEmission": 0.86,
+   "transparency": [
+    [
+     0.0,
+     0.9
+    ],
+    [
+     0.14,
+     0.04
+    ],
+    [
+     0.74,
+     0.18
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ]
+  },
+  {
+   "kind": "sprite",
+   "name": "b3_teal_canopy_bokeh_spores",
+   "at": 0.9,
+   "for": 0.9,
+   "point": "canopy_drift_origin",
+   "texture": "abyssal_plankton_motes",
+   "emit": 28,
+   "rate": 30,
+   "lifetime": [
+    0.66,
+    0.96
+   ],
+   "speed": [
+    1.2,
+    2.6
+   ],
+   "spread": 148,
+   "direction": "Top",
+   "drag": 1.4,
+   "acceleration": [
+    0,
+    0.85,
+    0
+   ],
+   "rotSpeed": [
+    -26,
+    26
+   ],
+   "size": [
+    [
+     0.0,
+     0.42
+    ],
+    [
+     0.26,
+     1.24
+    ],
+    [
+     0.68,
+     1.02
+    ],
+    [
+     1.0,
+     0.22
+    ]
+   ],
+   "color": [
+    [
+     0.0,
+     "vivid_cyan_glow"
+    ],
+    [
+     0.48,
+     "electric_teal"
+    ],
+    [
+     0.82,
+     "molten_amber_gold"
+    ],
+    [
+     1.0,
+     "burnt_amber_core"
+    ]
+   ],
+   "lightEmission": 0.82,
+   "transparency": [
+    [
+     0.0,
+     0.92
+    ],
+    [
+     0.16,
+     0.1
+    ],
+    [
+     0.74,
+     0.22
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ]
+  },
+  {
+   "kind": "swarm",
+   "name": "b3_floating_spore_pearls",
+   "at": 0.84,
+   "life": 1.86,
+   "spawn": 0.52,
+   "count": 38,
+   "seed": 31,
+   "point": "canopy_spore_origin",
+   "shape": "Ball",
+   "material": "SmoothPlastic",
+   "reflectance": 0.82,
+   "roughness": 0.14,
+   "radius": 2.8,
+   "speed": [
+    0.9,
+    2.2
+   ],
+   "lifetime": [
+    0.85,
+    1.34
+   ],
+   "gravity": 0.0,
+   "drag": [
+    [
+     0.0,
+     2.0
+    ],
+    [
+     0.55,
+     2.7
+    ],
+    [
+     1.0,
+     1.5
+    ]
+   ],
+   "curl": {
+    "scale": 2.5,
+    "strength": 3.6,
+    "speed": 0.44
+   },
+   "attract": {
+    "point": "canopy_upper_crown",
+    "strength": [
+     [
+      0.0,
+      6.2
+     ],
+     [
+      0.5,
+      9.8
+     ],
+     [
+      1.0,
+      3.0
+     ]
+    ],
+    "swirl": [
+     [
+      0.0,
+      4.0
+     ],
+     [
+      0.5,
+      6.5
+     ],
+     [
+      1.0,
+      2.4
+     ]
+    ]
+   },
+   "floor": {
+    "y": 0.35,
+    "bounce": 0.25
+   },
+   "size": [
+    [
+     0.0,
+     0.06
+    ],
+    [
+     0.18,
+     0.22
+    ],
+    [
+     0.58,
+     0.26
+    ],
+    [
+     0.86,
+     0.16
+    ],
+    [
+     1.0,
+     0.05
+    ]
+   ],
+   "color": [
+    [
+     0.0,
+     "molten_amber_gold"
+    ],
+    [
+     0.42,
+     "burnt_amber_core"
+    ],
+    [
+     0.72,
+     "electric_teal"
+    ],
+    [
+     1.0,
+     "vivid_cyan_glow"
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.9
+    ],
+    [
+     0.12,
+     0.0
+    ],
+    [
+     0.84,
+     0.04
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ]
+  },
+  {
+   "kind": "light",
+   "name": "b1_root_biolum_underglow",
+   "at": 0.16,
+   "life": 2.48,
+   "point": "underglow_light_pos",
+   "color": [
+    [
+     0.0,
+     "electric_teal"
+    ],
+    [
+     0.24,
+     "molten_amber_gold"
+    ],
+    [
+     0.5,
+     "electric_teal"
+    ],
+    [
+     0.74,
+     "molten_amber_gold"
+    ],
+    [
+     1.0,
+     "deep_root_emerald"
+    ]
+   ],
+   "brightness": [
+    [
+     0.0,
+     0.2
+    ],
+    [
+     0.18,
+     1.1
+    ],
+    [
+     0.32,
+     0.7
+    ],
+    [
+     0.46,
+     1.3
+    ],
+    [
+     0.6,
+     0.8
+    ],
+    [
+     0.7,
+     1.2
+    ],
+    [
+     0.88,
+     0.5
+    ],
+    [
+     1.0,
+     0.0
+    ]
+   ],
+   "range": 9
+  },
+  {
+   "kind": "light",
+   "name": "b2_canopy_amber_rim_light",
+   "at": 0.42,
+   "life": 2.16,
+   "point": "canopy_rim_light_pos",
+   "color": [
+    [
+     0.0,
+     "molten_amber_gold"
+    ],
+    [
+     0.5,
+     "burnt_amber_core"
+    ],
+    [
+     1.0,
+     "electric_teal"
+    ]
+   ],
+   "brightness": [
+    [
+     0.0,
+     0.2
+    ],
+    [
+     0.3,
+     0.9
+    ],
+    [
+     0.56,
+     1.2
+    ],
+    [
+     0.84,
+     0.7
+    ],
+    [
+     1.0,
+     0.0
+    ]
+   ],
+   "range": 10
+  },
+  {
+   "kind": "mesh",
+   "name": "b4_mycelium_exhale_veins",
+   "at": 1.8,
+   "life": 0.9,
+   "point": "root_pulse_disc",
+   "shell": "ground_crack_disc",
+   "shape": "disc",
+   "material": "Glass",
+   "reflectance": 0.55,
+   "roughness": 0.14,
+   "smooth": true,
+   "surface": 1,
+   "texture": "mycelium_neural_veins",
+   "edgeFade": 0.32,
+   "rotate": [
+    0,
+    26,
+    0
+   ],
+   "scale": [
+    [
+     0.0,
+     [
+      9.6,
+      0.14,
+      9.6
+     ]
+    ],
+    [
+     0.5,
+     [
+      6.4,
+      0.1,
+      6.4
+     ]
+    ],
+    [
+     1.0,
+     [
+      1.4,
+      0.06,
+      1.4
+     ]
+    ]
+   ],
+   "color": [
+    [
+     0.0,
+     "molten_amber_gold"
+    ],
+    [
+     0.45,
+     "electric_teal"
+    ],
+    [
+     1.0,
+     "midnight_forest"
+    ]
+   ],
+   "glow": 0.24,
+   "transparency": [
+    [
+     0.0,
+     0.92
+    ],
+    [
+     0.24,
+     0.34
+    ],
+    [
+     0.72,
+     0.64
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ]
+  }
+ ]
+}

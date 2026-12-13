@@ -1,0 +1,17 @@
+{
+  "schema": 1,
+  "engine": "procedural",
+  "name": "void_lensing_halo",
+  "concept": "void_rework",
+  "about": "Razor-thin asymmetric pure-white gravitational Einstein lensing crescent with faint ultraviolet photon rim",
+  "size": [
+    1024,
+    1024
+  ],
+  "grid": 1,
+  "frames": 1,
+  "tiling": false,
+  "tiling_axes": "none",
+  "mode": "Static",
+  "baker": "kit/vfx/frontier_bakers.py"
+}

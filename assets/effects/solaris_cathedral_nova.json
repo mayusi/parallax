@@ -1,0 +1,6713 @@
+{
+ "version": 3,
+ "tier": "simple",
+ "mode": "burst",
+ "duration": 3.8,
+ "hits": [
+  1.8
+ ],
+ "hitstop": [
+  {
+   "at": 1.8,
+   "hold": 0.08,
+   "span": 0.04
+  }
+ ],
+ "about": "Solaris Cathedral Nova (Arcane Sovereign Pack 4/4): Colossal Sacred Flame Mandala Circle & Solar Supernova Pillar combining 38-stud counter-rotating sun-wheel mandalas, UV-scrolling cathedral rune walls, stacked rising flame crowns, roaring 4x4 fire eruption & arcane burst flipbooks, refractive Glass shockwave dome, and directional-lit volcanic ashfall across 4 POVs.",
+ "palette": {
+  "obsidian": [
+   30,
+   11,
+   5
+  ],
+  "char": [
+   78,
+   22,
+   8
+  ],
+  "crimson": [
+   255,
+   42,
+   0
+  ],
+  "amber": [
+   255,
+   122,
+   0
+  ],
+  "gold": [
+   255,
+   206,
+   56
+  ],
+  "molten": [
+   255,
+   224,
+   102
+  ],
+  "ivory": [
+   255,
+   242,
+   204
+  ],
+  "white": [
+   255,
+   248,
+   232
+  ]
+ },
+ "points": {
+  "ground": [
+   0.0,
+   0.14,
+   0.0
+  ],
+  "ground_mid": [
+   0.0,
+   0.28,
+   0.0
+  ],
+  "ground_hi": [
+   0.0,
+   0.44,
+   0.0
+  ],
+  "crown_lo": [
+   0.0,
+   5.2,
+   0.0
+  ],
+  "crown_mid": [
+   0.0,
+   10.5,
+   0.0
+  ],
+  "core": [
+   0.0,
+   10.5,
+   0.0
+  ],
+  "crown_hi": [
+   0.0,
+   16.5,
+   0.0
+  ],
+  "zenith": [
+   0.0,
+   34.0,
+   0.0
+  ],
+  "rim_n": [
+   0.0,
+   0.35,
+   -14.8
+  ],
+  "rim_s": [
+   0.0,
+   0.35,
+   14.8
+  ],
+  "rim_e": [
+   14.8,
+   0.35,
+   0.0
+  ],
+  "rim_w": [
+   -14.8,
+   0.35,
+   0.0
+  ]
+ },
+ "beats": {
+  "sigil": 0.0,
+  "crown": 1.0,
+  "eruption": 1.8,
+  "ashfall": 2.8
+ },
+ "booth": {
+  "scene": "bare",
+  "sky": "night",
+  "ground": "Basalt",
+  "views": [
+   "hero",
+   "side",
+   "front",
+   "top"
+  ],
+  "motion": {
+   "actor": false,
+   "weapon": false
+  },
+  "viewDefs": {
+   "hero": {
+    "pos": [
+     40.0,
+     24.0,
+     40.0
+    ],
+    "look": [
+     0.0,
+     11.5,
+     0.0
+    ],
+    "fov": 54
+   },
+   "side": {
+    "pos": [
+     50.0,
+     17.0,
+     0.0
+    ],
+    "look": [
+     0.0,
+     11.5,
+     0.0
+    ],
+    "fov": 54
+   },
+   "front": {
+    "pos": [
+     0.0,
+     17.0,
+     50.0
+    ],
+    "look": [
+     0.0,
+     11.5,
+     0.0
+    ],
+    "fov": 54
+   },
+   "top": {
+    "pos": [
+     0.0,
+     64.0,
+     8.0
+    ],
+    "look": [
+     0.0,
+     6.0,
+     0.0
+    ],
+    "fov": 54
+   }
+  }
+ },
+ "layers": [
+  {
+   "name": "b1_mandala_outer_main",
+   "kind": "mesh",
+   "beat": "1",
+   "at": 0.0,
+   "life": 3.55,
+   "point": "ground",
+   "shell": "ground_crack_disc",
+   "shape": "disc",
+   "material": "Neon",
+   "texture": "magic_circle_solaris",
+   "surface": 1,
+   "edgeFade": 0.15,
+   "color": [
+    [
+     0.0,
+     "crimson"
+    ],
+    [
+     0.14,
+     "amber"
+    ],
+    [
+     0.48,
+     "gold"
+    ],
+    [
+     0.54,
+     "molten"
+    ],
+    [
+     0.78,
+     "amber"
+    ],
+    [
+     1.0,
+     "crimson"
+    ]
+   ],
+   "spin": [
+    [
+     0.0,
+     [
+      0,
+      18,
+      0
+     ]
+    ],
+    [
+     0.5,
+     [
+      0,
+      38,
+      0
+     ]
+    ],
+    [
+     1.0,
+     [
+      0,
+      12,
+      0
+     ]
+    ]
+   ],
+   "scale": [
+    [
+     0.0,
+     [
+      2.0,
+      1.0,
+      2.0
+     ]
+    ],
+    [
+     0.1,
+     [
+      19.0,
+      1.0,
+      19.0
+     ]
+    ],
+    [
+     0.5,
+     [
+      19.6,
+      1.0,
+      19.6
+     ]
+    ],
+    [
+     0.55,
+     [
+      20.4,
+      1.0,
+      20.4
+     ]
+    ],
+    [
+     0.86,
+     [
+      19.8,
+      1.0,
+      19.8
+     ]
+    ],
+    [
+     1.0,
+     [
+      18.5,
+      1.0,
+      18.5
+     ]
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.95
+    ],
+    [
+     0.07,
+     0.12
+    ],
+    [
+     0.52,
+     0.08
+    ],
+    [
+     0.84,
+     0.22
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ]
+  },
+  {
+   "name": "b1_mandala_inner_counter",
+   "kind": "mesh",
+   "beat": "1",
+   "at": 0.04,
+   "life": 3.35,
+   "point": "ground_hi",
+   "shell": "ground_crack_disc",
+   "shape": "disc",
+   "material": "Neon",
+   "texture": "magic_circle_solaris",
+   "surface": 1,
+   "edgeFade": 0.15,
+   "color": [
+    [
+     0.0,
+     "amber"
+    ],
+    [
+     0.25,
+     "molten"
+    ],
+    [
+     0.54,
+     "gold"
+    ],
+    [
+     0.82,
+     "crimson"
+    ],
+    [
+     1.0,
+     "char"
+    ]
+   ],
+   "spin": [
+    [
+     0.0,
+     [
+      0,
+      -32,
+      0
+     ]
+    ],
+    [
+     0.52,
+     [
+      0,
+      -64,
+      0
+     ]
+    ],
+    [
+     1.0,
+     [
+      0,
+      -18,
+      0
+     ]
+    ]
+   ],
+   "scale": [
+    [
+     0.0,
+     [
+      1.5,
+      1.0,
+      1.5
+     ]
+    ],
+    [
+     0.12,
+     [
+      16.4,
+      1.0,
+      16.4
+     ]
+    ],
+    [
+     0.52,
+     [
+      17.0,
+      1.0,
+      17.0
+     ]
+    ],
+    [
+     0.86,
+     [
+      16.5,
+      1.0,
+      16.5
+     ]
+    ],
+    [
+     1.0,
+     [
+      14.5,
+      1.0,
+      14.5
+     ]
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.95
+    ],
+    [
+     0.09,
+     0.16
+    ],
+    [
+     0.52,
+     0.12
+    ],
+    [
+     0.84,
+     0.28
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ]
+  },
+  {
+   "name": "b1_mandala_altar_core",
+   "kind": "mesh",
+   "beat": "1",
+   "at": 0.06,
+   "life": 2.95,
+   "point": "ground_mid",
+   "shell": "ground_crack_disc",
+   "shape": "disc",
+   "material": "Neon",
+   "texture": "magic_circle_solaris",
+   "surface": 1,
+   "edgeFade": 0.15,
+   "color": [
+    [
+     0.0,
+     "gold"
+    ],
+    [
+     0.56,
+     "molten"
+    ],
+    [
+     0.84,
+     "amber"
+    ],
+    [
+     1.0,
+     "crimson"
+    ]
+   ],
+   "spin": [
+    0,
+    56,
+    0
+   ],
+   "scale": [
+    [
+     0.0,
+     [
+      1.2,
+      1.0,
+      1.2
+     ]
+    ],
+    [
+     0.12,
+     [
+      9.2,
+      1.0,
+      9.2
+     ]
+    ],
+    [
+     0.58,
+     [
+      10.4,
+      1.0,
+      10.4
+     ]
+    ],
+    [
+     1.0,
+     [
+      8.2,
+      1.0,
+      8.2
+     ]
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.9
+    ],
+    [
+     0.1,
+     0.2
+    ],
+    [
+     0.62,
+     0.16
+    ],
+    [
+     0.86,
+     0.34
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ]
+  },
+  {
+   "name": "b1_perimeter_torus_3d",
+   "kind": "mesh",
+   "beat": "1",
+   "at": 0.03,
+   "life": 3.4,
+   "point": "ground_hi",
+   "shell": "shockwave_torus",
+   "shape": "torus",
+   "material": "Neon",
+   "texture": "magic_rune_pillar_band",
+   "surface": 1,
+   "color": [
+    [
+     0.0,
+     "crimson"
+    ],
+    [
+     0.25,
+     "amber"
+    ],
+    [
+     0.54,
+     "gold"
+    ],
+    [
+     0.82,
+     "crimson"
+    ],
+    [
+     1.0,
+     "char"
+    ]
+   ],
+   "uvScroll": [
+    0.85,
+    0.2
+   ],
+   "spin": [
+    0,
+    26,
+    0
+   ],
+   "scale": [
+    [
+     0.0,
+     [
+      3.0,
+      0.5,
+      3.0
+     ]
+    ],
+    [
+     0.1,
+     [
+      19.4,
+      2.3,
+      19.4
+     ]
+    ],
+    [
+     0.52,
+     [
+      20.0,
+      2.6,
+      20.0
+     ]
+    ],
+    [
+     0.85,
+     [
+      19.8,
+      2.0,
+      19.8
+     ]
+    ],
+    [
+     1.0,
+     [
+      18.6,
+      0.8,
+      18.6
+     ]
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.95
+    ],
+    [
+     0.09,
+     0.16
+    ],
+    [
+     0.52,
+     0.12
+    ],
+    [
+     0.84,
+     0.34
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ]
+  },
+  {
+   "name": "b1_inner_torus_3d",
+   "kind": "mesh",
+   "beat": "1",
+   "at": 0.08,
+   "life": 2.8,
+   "point": "ground_hi",
+   "shell": "shockwave_torus",
+   "shape": "torus",
+   "material": "Neon",
+   "texture": "glow",
+   "surface": 1,
+   "color": [
+    [
+     0.0,
+     "amber"
+    ],
+    [
+     0.55,
+     "gold"
+    ],
+    [
+     1.0,
+     "crimson"
+    ]
+   ],
+   "uvScroll": [
+    -1.2,
+    0.3
+   ],
+   "spin": [
+    0,
+    -45,
+    0
+   ],
+   "scale": [
+    [
+     0.0,
+     [
+      2.0,
+      0.4,
+      2.0
+     ]
+    ],
+    [
+     0.14,
+     [
+      11.6,
+      1.5,
+      11.6
+     ]
+    ],
+    [
+     0.62,
+     [
+      12.4,
+      1.7,
+      12.4
+     ]
+    ],
+    [
+     1.0,
+     [
+      10.8,
+      0.6,
+      10.8
+     ]
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.92
+    ],
+    [
+     0.12,
+     0.28
+    ],
+    [
+     0.8,
+     0.36
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ]
+  },
+  {
+   "name": "b1_cathedral_rune_wall",
+   "kind": "mesh",
+   "beat": "1",
+   "at": 0.1,
+   "life": 2.75,
+   "point": "ground",
+   "shell": "beam_cylinder_ribbed",
+   "shape": "tube",
+   "material": "Neon",
+   "texture": "magic_rune_pillar_band",
+   "surface": 1,
+   "color": [
+    [
+     0.0,
+     "crimson"
+    ],
+    [
+     0.28,
+     "amber"
+    ],
+    [
+     0.62,
+     "gold"
+    ],
+    [
+     0.88,
+     "amber"
+    ],
+    [
+     1.0,
+     "crimson"
+    ]
+   ],
+   "uvScroll": [
+    0.42,
+    -0.35
+   ],
+   "spin": [
+    0,
+    16,
+    0
+   ],
+   "scale": [
+    [
+     0.0,
+     [
+      16.8,
+      0.6,
+      16.8
+     ]
+    ],
+    [
+     0.16,
+     [
+      17.0,
+      9.2,
+      17.0
+     ]
+    ],
+    [
+     0.6,
+     [
+      17.2,
+      11.5,
+      17.2
+     ]
+    ],
+    [
+     0.72,
+     [
+      18.0,
+      15.0,
+      18.0
+     ]
+    ],
+    [
+     1.0,
+     [
+      18.5,
+      7.5,
+      18.5
+     ]
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.96
+    ],
+    [
+     0.14,
+     0.28
+    ],
+    [
+     0.64,
+     0.22
+    ],
+    [
+     0.86,
+     0.42
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ]
+  },
+  {
+   "name": "b1_cathedral_flame_crown",
+   "kind": "mesh",
+   "beat": "1",
+   "at": 0.14,
+   "life": 1.66,
+   "point": "ground",
+   "shell": "aura_crown",
+   "shape": "crown",
+   "material": "Neon",
+   "texture": "magic_rune_pillar_band",
+   "surface": 1,
+   "color": [
+    [
+     0.0,
+     "crimson"
+    ],
+    [
+     0.45,
+     "amber"
+    ],
+    [
+     0.85,
+     "gold"
+    ],
+    [
+     1.0,
+     "crimson"
+    ]
+   ],
+   "uvScroll": [
+    -0.55,
+    -1.2
+   ],
+   "spin": [
+    0,
+    -24,
+    0
+   ],
+   "scale": [
+    [
+     0.0,
+     [
+      14.5,
+      1.0,
+      14.5
+     ]
+    ],
+    [
+     0.24,
+     [
+      15.6,
+      9.2,
+      15.6
+     ]
+    ],
+    [
+     0.82,
+     [
+      16.2,
+      11.8,
+      16.2
+     ]
+    ],
+    [
+     1.0,
+     [
+      15.0,
+      7.0,
+      15.0
+     ]
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.95
+    ],
+    [
+     0.18,
+     0.24
+    ],
+    [
+     0.82,
+     0.22
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ]
+  },
+  {
+   "name": "b1_orbit_ribbon_a",
+   "kind": "mesh",
+   "beat": "1",
+   "at": 0.16,
+   "life": 1.62,
+   "point": "crown_lo",
+   "rotate": [
+    14,
+    0,
+    -10
+   ],
+   "shell": "slash_crescent",
+   "shape": "arc",
+   "material": "Neon",
+   "texture": "glow",
+   "surface": 1,
+   "edgeFade": 0.2,
+   "povTilt": 0.22,
+   "color": [
+    [
+     0.0,
+     "crimson"
+    ],
+    [
+     0.5,
+     "amber"
+    ],
+    [
+     1.0,
+     "gold"
+    ]
+   ],
+   "uvScroll": [
+    1.8,
+    0.0
+   ],
+   "spin": [
+    0,
+    165,
+    12
+   ],
+   "scale": [
+    [
+     0.0,
+     [
+      11.0,
+      2.2,
+      11.0
+     ]
+    ],
+    [
+     0.35,
+     [
+      15.2,
+      3.6,
+      15.2
+     ]
+    ],
+    [
+     0.85,
+     [
+      13.0,
+      3.2,
+      13.0
+     ]
+    ],
+    [
+     1.0,
+     [
+      8.5,
+      2.0,
+      8.5
+     ]
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.95
+    ],
+    [
+     0.18,
+     0.24
+    ],
+    [
+     0.84,
+     0.22
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ]
+  },
+  {
+   "name": "b1_orbit_ribbon_b",
+   "kind": "mesh",
+   "beat": "1",
+   "at": 0.22,
+   "life": 1.56,
+   "point": "crown_lo",
+   "rotate": [
+    -16,
+    135,
+    12
+   ],
+   "shell": "slash_double_arc",
+   "shape": "arc",
+   "material": "Neon",
+   "texture": "magic_rune_pillar_band",
+   "surface": 1,
+   "edgeFade": 0.2,
+   "povTilt": 0.22,
+   "color": [
+    [
+     0.0,
+     "amber"
+    ],
+    [
+     0.6,
+     "gold"
+    ],
+    [
+     1.0,
+     "crimson"
+    ]
+   ],
+   "uvScroll": [
+    -2.1,
+    0.0
+   ],
+   "spin": [
+    0,
+    -195,
+    -14
+   ],
+   "scale": [
+    [
+     0.0,
+     [
+      9.5,
+      2.0,
+      9.5
+     ]
+    ],
+    [
+     0.4,
+     [
+      13.5,
+      3.2,
+      13.5
+     ]
+    ],
+    [
+     0.85,
+     [
+      11.2,
+      2.8,
+      11.2
+     ]
+    ],
+    [
+     1.0,
+     [
+      7.2,
+      1.8,
+      7.2
+     ]
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.95
+    ],
+    [
+     0.18,
+     0.24
+    ],
+    [
+     0.84,
+     0.22
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ]
+  },
+  {
+   "name": "b1_perimeter_fire_lit_n",
+   "kind": "sprite",
+   "beat": "1",
+   "at": 0.16,
+   "count": 2,
+   "point": "rim_n",
+   "orientation": "FacingCameraWorldUp",
+   "groundLift": 5.4,
+   "texture": "magic_fire_eruption_fb",
+   "lit": {
+    "top": "magic_fire_eruption_fb_lit_top",
+    "left": "magic_fire_eruption_fb_lit_left",
+    "right": "magic_fire_eruption_fb_lit_right",
+    "back": "magic_fire_eruption_fb_lit_back",
+    "front": "magic_fire_eruption_fb_lit_front"
+   },
+   "flipbook": {
+    "layout": "4x4",
+    "mode": "OneShot",
+    "fps": 15
+   },
+   "lifetime": 1.12,
+   "speed": [
+    0.8,
+    1.8
+   ],
+   "spread": 22,
+   "drag": 1.5,
+   "acceleration": [
+    0,
+    4.2,
+    0
+   ],
+   "size": [
+    [
+     0.0,
+     7.5
+    ],
+    [
+     0.4,
+     15.0
+    ],
+    [
+     1.0,
+     11.5
+    ]
+   ],
+   "rotation": [
+    -12,
+    12
+   ],
+   "color": [
+    [
+     0.0,
+     "molten"
+    ],
+    [
+     0.45,
+     "amber"
+    ],
+    [
+     1.0,
+     "crimson"
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.65
+    ],
+    [
+     0.16,
+     0.1
+    ],
+    [
+     0.78,
+     0.24
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ],
+   "lightEmission": 0.72,
+   "lightInfluence": 0.18,
+   "brightness": 1.1
+  },
+  {
+   "name": "b1_perimeter_fire_lit_s",
+   "kind": "sprite",
+   "beat": "1",
+   "at": 0.22,
+   "count": 2,
+   "point": "rim_s",
+   "orientation": "FacingCameraWorldUp",
+   "groundLift": 5.4,
+   "texture": "magic_fire_eruption_fb",
+   "lit": {
+    "top": "magic_fire_eruption_fb_lit_top",
+    "left": "magic_fire_eruption_fb_lit_left",
+    "right": "magic_fire_eruption_fb_lit_right",
+    "back": "magic_fire_eruption_fb_lit_back",
+    "front": "magic_fire_eruption_fb_lit_front"
+   },
+   "flipbook": {
+    "layout": "4x4",
+    "mode": "OneShot",
+    "fps": 15
+   },
+   "lifetime": 1.12,
+   "speed": [
+    0.8,
+    1.8
+   ],
+   "spread": 22,
+   "drag": 1.5,
+   "acceleration": [
+    0,
+    4.2,
+    0
+   ],
+   "size": [
+    [
+     0.0,
+     7.5
+    ],
+    [
+     0.4,
+     15.0
+    ],
+    [
+     1.0,
+     11.5
+    ]
+   ],
+   "rotation": [
+    -12,
+    12
+   ],
+   "color": [
+    [
+     0.0,
+     "molten"
+    ],
+    [
+     0.45,
+     "amber"
+    ],
+    [
+     1.0,
+     "crimson"
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.65
+    ],
+    [
+     0.16,
+     0.1
+    ],
+    [
+     0.78,
+     0.24
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ],
+   "lightEmission": 0.72,
+   "lightInfluence": 0.18,
+   "brightness": 1.1
+  },
+  {
+   "name": "b1_perimeter_fire_ring",
+   "kind": "sprite",
+   "beat": "1",
+   "at": 0.14,
+   "for": 0.92,
+   "rate": 18,
+   "point": "ground",
+   "orientation": "FacingCameraWorldUp",
+   "groundLift": 4.8,
+   "texture": "magic_fire_eruption_fb",
+   "flipbook": {
+    "layout": "4x4",
+    "mode": "OneShot",
+    "fps": 18,
+    "startRandom": true
+   },
+   "shape": {
+    "type": "Disc",
+    "size": [
+     34.0,
+     0.5,
+     34.0
+    ],
+    "inOut": "Outward"
+   },
+   "direction": "Top",
+   "speed": [
+    2.4,
+    5.8
+   ],
+   "spread": 18,
+   "drag": 1.2,
+   "acceleration": [
+    0,
+    6.0,
+    0
+   ],
+   "lifetime": [
+    0.6,
+    0.9
+   ],
+   "size": [
+    [
+     0.0,
+     5.4
+    ],
+    [
+     0.35,
+     11.2
+    ],
+    [
+     1.0,
+     6.8
+    ]
+   ],
+   "rotation": [
+    -15,
+    15
+   ],
+   "color": [
+    [
+     0.0,
+     "molten"
+    ],
+    [
+     0.38,
+     "amber"
+    ],
+    [
+     1.0,
+     "crimson"
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.72
+    ],
+    [
+     0.18,
+     0.14
+    ],
+    [
+     0.76,
+     0.34
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ],
+   "lightEmission": 0.78,
+   "brightness": 1.08
+  },
+  {
+   "name": "b1_altar_fire_cards",
+   "kind": "mesh",
+   "beat": "1",
+   "at": 0.12,
+   "life": 1.66,
+   "point": "crown_lo",
+   "shape": "cards",
+   "params": {
+    "count": 4,
+    "width": 1.0,
+    "height": 1.0
+   },
+   "material": "Neon",
+   "texture": "magic_fire_eruption_fb",
+   "surface": 1,
+   "flipbook": {
+    "layout": "4x4",
+    "mode": "Loop",
+    "fps": 16
+   },
+   "color": [
+    [
+     0.0,
+     "amber"
+    ],
+    [
+     0.5,
+     "gold"
+    ],
+    [
+     1.0,
+     "crimson"
+    ]
+   ],
+   "spin": [
+    0,
+    85,
+    0
+   ],
+   "scale": [
+    [
+     0.0,
+     [
+      4.0,
+      4.5,
+      4.0
+     ]
+    ],
+    [
+     0.35,
+     [
+      12.0,
+      14.5,
+      12.0
+     ]
+    ],
+    [
+     0.88,
+     [
+      13.2,
+      16.0,
+      13.2
+     ]
+    ],
+    [
+     1.0,
+     [
+      8.0,
+      10.5,
+      8.0
+     ]
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.85
+    ],
+    [
+     0.16,
+     0.14
+    ],
+    [
+     0.82,
+     0.16
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ]
+  },
+  {
+   "name": "b1_rising_ember_sparks",
+   "kind": "sprite",
+   "beat": "1",
+   "at": 0.08,
+   "for": 0.95,
+   "rate": 72,
+   "point": "ground",
+   "groundLift": 0.8,
+   "texture": "spark",
+   "shape": {
+    "type": "Disc",
+    "size": [
+     34.0,
+     0.6,
+     34.0
+    ],
+    "inOut": "Outward"
+   },
+   "direction": "Top",
+   "speed": [
+    8.5,
+    19.5
+   ],
+   "spread": 22,
+   "drag": 0.8,
+   "acceleration": [
+    0,
+    6.0,
+    0
+   ],
+   "lifetime": [
+    0.55,
+    0.95
+   ],
+   "orientation": "VelocityParallel",
+   "squash": [
+    [
+     0.0,
+     0.6
+    ],
+    [
+     0.45,
+     1.4
+    ],
+    [
+     1.0,
+     0.35
+    ]
+   ],
+   "size": [
+    [
+     0.0,
+     0.38
+    ],
+    [
+     0.35,
+     1.05
+    ],
+    [
+     1.0,
+     0.22
+    ]
+   ],
+   "color": [
+    [
+     0.0,
+     "molten"
+    ],
+    [
+     0.45,
+     "amber"
+    ],
+    [
+     1.0,
+     "crimson"
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.72
+    ],
+    [
+     0.2,
+     0.08
+    ],
+    [
+     0.82,
+     0.2
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ],
+   "lightEmission": 0.92,
+   "brightness": 1.05
+  },
+  {
+   "name": "b1_orbiting_cinder_swarm",
+   "kind": "swarm",
+   "beat": "1",
+   "at": 0.1,
+   "life": 1.66,
+   "spawn": 0.4,
+   "count": 48,
+   "point": "core",
+   "radius": 14.5,
+   "speed": [
+    2.0,
+    4.5
+   ],
+   "lifetime": [
+    1.15,
+    1.55
+   ],
+   "drag": 0.7,
+   "attract": {
+    "point": "core",
+    "strength": [
+     [
+      0.0,
+      16
+     ],
+     [
+      0.7,
+      36
+     ],
+     [
+      1.0,
+      65
+     ]
+    ],
+    "swirl": [
+     [
+      0.0,
+      26
+     ],
+     [
+      1.0,
+      58
+     ]
+    ]
+   },
+   "size": [
+    [
+     0.0,
+     0.42
+    ],
+    [
+     0.5,
+     0.64
+    ],
+    [
+     1.0,
+     0.38
+    ]
+   ],
+   "color": [
+    [
+     0.0,
+     "crimson"
+    ],
+    [
+     0.5,
+     "amber"
+    ],
+    [
+     1.0,
+     "gold"
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.75
+    ],
+    [
+     0.18,
+     0.1
+    ],
+    [
+     0.86,
+     0.16
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ]
+  },
+  {
+   "name": "b1_altar_glow_light",
+   "kind": "light",
+   "beat": "1",
+   "at": 0.0,
+   "life": 1.78,
+   "point": "core",
+   "color": [
+    [
+     0.0,
+     "crimson"
+    ],
+    [
+     0.55,
+     "amber"
+    ],
+    [
+     1.0,
+     "gold"
+    ]
+   ],
+   "range": [
+    [
+     0.0,
+     28
+    ],
+    [
+     0.65,
+     50
+    ],
+    [
+     1.0,
+     40
+    ]
+   ],
+   "brightness": [
+    [
+     0.0,
+     0.9
+    ],
+    [
+     0.5,
+     3.4
+    ],
+    [
+     0.92,
+     4.2
+    ],
+    [
+     1.0,
+     2.2
+    ]
+   ]
+  },
+  {
+   "name": "b2_obsidian_ember_anchor",
+   "kind": "mesh",
+   "beat": "2",
+   "at": 0.98,
+   "life": 1.82,
+   "point": "core",
+   "shape": "sphere",
+   "material": "SmoothPlastic",
+   "color": "obsidian",
+   "smooth": true,
+   "scale": [
+    [
+     0.0,
+     [
+      0.4,
+      0.4,
+      0.4
+     ]
+    ],
+    [
+     0.24,
+     [
+      2.6,
+      2.6,
+      2.6
+     ]
+    ],
+    [
+     0.42,
+     [
+      1.5,
+      1.5,
+      1.5
+     ]
+    ],
+    [
+     0.48,
+     [
+      3.4,
+      3.4,
+      3.4
+     ]
+    ],
+    [
+     0.84,
+     [
+      2.0,
+      2.0,
+      2.0
+     ]
+    ],
+    [
+     1.0,
+     [
+      0.1,
+      0.1,
+      0.1
+     ]
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.65
+    ],
+    [
+     0.12,
+     0.0
+    ],
+    [
+     0.86,
+     0.0
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ],
+   "glow": 0.0,
+   "outline": "amber",
+   "outlineWidth": 0.09
+  },
+  {
+   "name": "b2_world_anticipation_dip",
+   "kind": "world",
+   "beat": "2",
+   "at": 1.06,
+   "life": 0.72,
+   "exposure": [
+    [
+     0.0,
+     0.0
+    ],
+    [
+     0.4,
+     -0.4
+    ],
+    [
+     0.88,
+     -0.6
+    ],
+    [
+     1.0,
+     0.0
+    ]
+   ],
+   "sky": "obsidian",
+   "skyAmount": [
+    [
+     0.0,
+     0.0
+    ],
+    [
+     0.55,
+     0.48
+    ],
+    [
+     1.0,
+     0.0
+    ]
+   ]
+  },
+  {
+   "name": "b2_charge_fov_pull",
+   "kind": "fov",
+   "beat": "2",
+   "at": 1.05,
+   "life": 0.74,
+   "delta": [
+    [
+     0.0,
+     0.0
+    ],
+    [
+     0.5,
+     -4.5
+    ],
+    [
+     0.92,
+     -6.5
+    ],
+    [
+     1.0,
+     0.0
+    ]
+   ]
+  },
+  {
+   "name": "b2_charge_vignette",
+   "kind": "lens",
+   "beat": "2",
+   "at": 1.06,
+   "life": 0.72,
+   "point": "core",
+   "aberration": [
+    [
+     0.0,
+     0.0
+    ],
+    [
+     0.75,
+     0.1
+    ],
+    [
+     1.0,
+     0.0
+    ]
+   ],
+   "vignette": [
+    [
+     0.0,
+     0.0
+    ],
+    [
+     0.55,
+     0.28
+    ],
+    [
+     0.92,
+     0.42
+    ],
+    [
+     1.0,
+     0.0
+    ]
+   ],
+   "vignetteColor": "obsidian"
+  },
+  {
+   "name": "b2_crown_mandala_lo",
+   "kind": "mesh",
+   "beat": "2",
+   "at": 1.0,
+   "life": 0.86,
+   "point": "crown_lo",
+   "shell": "ground_crack_disc",
+   "shape": "disc",
+   "material": "Neon",
+   "texture": "magic_circle_solaris",
+   "surface": 1,
+   "edgeFade": 0.16,
+   "povTilt": 0.24,
+   "color": [
+    [
+     0.0,
+     "amber"
+    ],
+    [
+     0.55,
+     "gold"
+    ],
+    [
+     0.9,
+     "molten"
+    ],
+    [
+     1.0,
+     "crimson"
+    ]
+   ],
+   "spin": [
+    0,
+    72,
+    0
+   ],
+   "move": [
+    [
+     0.0,
+     [
+      0,
+      -1.5,
+      0
+     ]
+    ],
+    [
+     0.85,
+     [
+      0,
+      2.0,
+      0
+     ]
+    ],
+    [
+     1.0,
+     [
+      0,
+      2.6,
+      0
+     ]
+    ]
+   ],
+   "scale": [
+    [
+     0.0,
+     [
+      5.5,
+      1.0,
+      5.5
+     ]
+    ],
+    [
+     0.24,
+     [
+      13.6,
+      1.0,
+      13.6
+     ]
+    ],
+    [
+     0.82,
+     [
+      12.0,
+      1.0,
+      12.0
+     ]
+    ],
+    [
+     1.0,
+     [
+      15.0,
+      1.0,
+      15.0
+     ]
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.92
+    ],
+    [
+     0.16,
+     0.16
+    ],
+    [
+     0.82,
+     0.14
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ]
+  },
+  {
+   "name": "b2_crown_mandala_mid",
+   "kind": "mesh",
+   "beat": "2",
+   "at": 1.06,
+   "life": 0.8,
+   "point": "crown_mid",
+   "rotate": [
+    10,
+    0,
+    -8
+   ],
+   "shell": "ground_crack_disc",
+   "shape": "disc",
+   "material": "Neon",
+   "texture": "magic_circle_solaris",
+   "surface": 1,
+   "edgeFade": 0.16,
+   "povTilt": 0.26,
+   "color": [
+    [
+     0.0,
+     "crimson"
+    ],
+    [
+     0.45,
+     "amber"
+    ],
+    [
+     0.85,
+     "gold"
+    ],
+    [
+     1.0,
+     "molten"
+    ]
+   ],
+   "spin": [
+    0,
+    -110,
+    0
+   ],
+   "scale": [
+    [
+     0.0,
+     [
+      4.5,
+      1.0,
+      4.5
+     ]
+    ],
+    [
+     0.26,
+     [
+      11.4,
+      1.0,
+      11.4
+     ]
+    ],
+    [
+     0.84,
+     [
+      9.0,
+      1.0,
+      9.0
+     ]
+    ],
+    [
+     1.0,
+     [
+      13.0,
+      1.0,
+      13.0
+     ]
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.92
+    ],
+    [
+     0.16,
+     0.14
+    ],
+    [
+     0.82,
+     0.12
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ]
+  },
+  {
+   "name": "b2_crown_mandala_hi",
+   "kind": "mesh",
+   "beat": "2",
+   "at": 1.12,
+   "life": 0.74,
+   "point": "crown_hi",
+   "rotate": [
+    -8,
+    30,
+    8
+   ],
+   "shell": "ground_crack_disc",
+   "shape": "disc",
+   "material": "Neon",
+   "texture": "magic_circle_solaris",
+   "surface": 1,
+   "edgeFade": 0.16,
+   "povTilt": 0.24,
+   "color": [
+    [
+     0.0,
+     "gold"
+    ],
+    [
+     0.6,
+     "molten"
+    ],
+    [
+     1.0,
+     "amber"
+    ]
+   ],
+   "spin": [
+    0,
+    145,
+    0
+   ],
+   "move": [
+    [
+     0.0,
+     [
+      0,
+      -2.0,
+      0
+     ]
+    ],
+    [
+     0.85,
+     [
+      0,
+      2.2,
+      0
+     ]
+    ],
+    [
+     1.0,
+     [
+      0,
+      3.2,
+      0
+     ]
+    ]
+   ],
+   "scale": [
+    [
+     0.0,
+     [
+      3.8,
+      1.0,
+      3.8
+     ]
+    ],
+    [
+     0.28,
+     [
+      9.2,
+      1.0,
+      9.2
+     ]
+    ],
+    [
+     0.84,
+     [
+      7.6,
+      1.0,
+      7.6
+     ]
+    ],
+    [
+     1.0,
+     [
+      10.6,
+      1.0,
+      10.6
+     ]
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.92
+    ],
+    [
+     0.18,
+     0.16
+    ],
+    [
+     0.82,
+     0.14
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ]
+  },
+  {
+   "name": "b2_crown_torus_lo",
+   "kind": "mesh",
+   "beat": "2",
+   "at": 1.0,
+   "life": 0.84,
+   "point": "crown_lo",
+   "shell": "shockwave_torus",
+   "shape": "torus",
+   "material": "Neon",
+   "texture": "magic_rune_pillar_band",
+   "surface": 1,
+   "color": [
+    [
+     0.0,
+     "crimson"
+    ],
+    [
+     0.55,
+     "amber"
+    ],
+    [
+     1.0,
+     "gold"
+    ]
+   ],
+   "uvScroll": [
+    1.4,
+    0.3
+   ],
+   "spin": [
+    0,
+    -80,
+    0
+   ],
+   "move": [
+    [
+     0.0,
+     [
+      0,
+      -1.5,
+      0
+     ]
+    ],
+    [
+     0.85,
+     [
+      0,
+      2.0,
+      0
+     ]
+    ],
+    [
+     1.0,
+     [
+      0,
+      2.6,
+      0
+     ]
+    ]
+   ],
+   "scale": [
+    [
+     0.0,
+     [
+      5.5,
+      0.7,
+      5.5
+     ]
+    ],
+    [
+     0.25,
+     [
+      13.8,
+      1.5,
+      13.8
+     ]
+    ],
+    [
+     0.85,
+     [
+      12.0,
+      1.4,
+      12.0
+     ]
+    ],
+    [
+     1.0,
+     [
+      15.0,
+      0.8,
+      15.0
+     ]
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.92
+    ],
+    [
+     0.18,
+     0.22
+    ],
+    [
+     0.82,
+     0.2
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ]
+  },
+  {
+   "name": "b2_crown_torus_mid",
+   "kind": "mesh",
+   "beat": "2",
+   "at": 1.06,
+   "life": 0.78,
+   "point": "crown_mid",
+   "rotate": [
+    10,
+    0,
+    -8
+   ],
+   "shell": "shockwave_torus",
+   "shape": "torus",
+   "material": "Neon",
+   "texture": "glow",
+   "surface": 1,
+   "color": [
+    [
+     0.0,
+     "amber"
+    ],
+    [
+     0.6,
+     "gold"
+    ],
+    [
+     1.0,
+     "crimson"
+    ]
+   ],
+   "uvScroll": [
+    -1.8,
+    0.35
+   ],
+   "spin": [
+    0,
+    120,
+    0
+   ],
+   "scale": [
+    [
+     0.0,
+     [
+      4.6,
+      0.6,
+      4.6
+     ]
+    ],
+    [
+     0.28,
+     [
+      11.6,
+      1.4,
+      11.6
+     ]
+    ],
+    [
+     0.84,
+     [
+      9.0,
+      1.3,
+      9.0
+     ]
+    ],
+    [
+     1.0,
+     [
+      13.0,
+      0.7,
+      13.0
+     ]
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.92
+    ],
+    [
+     0.18,
+     0.26
+    ],
+    [
+     0.82,
+     0.24
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ]
+  },
+  {
+   "name": "b2_crown_torus_hi",
+   "kind": "mesh",
+   "beat": "2",
+   "at": 1.12,
+   "life": 0.72,
+   "point": "crown_hi",
+   "rotate": [
+    -8,
+    30,
+    8
+   ],
+   "shell": "shockwave_torus",
+   "shape": "torus",
+   "material": "Neon",
+   "texture": "magic_rune_pillar_band",
+   "surface": 1,
+   "color": [
+    [
+     0.0,
+     "gold"
+    ],
+    [
+     0.6,
+     "amber"
+    ],
+    [
+     1.0,
+     "crimson"
+    ]
+   ],
+   "uvScroll": [
+    2.2,
+    0.25
+   ],
+   "spin": [
+    0,
+    -150,
+    0
+   ],
+   "move": [
+    [
+     0.0,
+     [
+      0,
+      -2.0,
+      0
+     ]
+    ],
+    [
+     0.85,
+     [
+      0,
+      2.2,
+      0
+     ]
+    ],
+    [
+     1.0,
+     [
+      0,
+      3.2,
+      0
+     ]
+    ]
+   ],
+   "scale": [
+    [
+     0.0,
+     [
+      3.8,
+      0.5,
+      3.8
+     ]
+    ],
+    [
+     0.28,
+     [
+      9.4,
+      1.2,
+      9.4
+     ]
+    ],
+    [
+     0.84,
+     [
+      7.6,
+      1.1,
+      7.6
+     ]
+    ],
+    [
+     1.0,
+     [
+      10.6,
+      0.6,
+      10.6
+     ]
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.92
+    ],
+    [
+     0.18,
+     0.22
+    ],
+    [
+     0.82,
+     0.2
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ]
+  },
+  {
+   "name": "b2_sun_core_sphere",
+   "kind": "mesh",
+   "beat": "2",
+   "at": 0.98,
+   "life": 1.85,
+   "point": "core",
+   "shell": "energy_sphere_layered",
+   "shape": "sphere",
+   "material": "Neon",
+   "texture": "fire",
+   "surface": 1,
+   "flipbook": {
+    "layout": "4x4",
+    "mode": "Loop",
+    "fps": 20
+   },
+   "color": [
+    [
+     0.0,
+     "crimson"
+    ],
+    [
+     0.32,
+     "amber"
+    ],
+    [
+     0.44,
+     "molten"
+    ],
+    [
+     0.52,
+     "gold"
+    ],
+    [
+     0.78,
+     "amber"
+    ],
+    [
+     1.0,
+     "crimson"
+    ]
+   ],
+   "spin": [
+    [
+     0.0,
+     [
+      0,
+      110,
+      0
+     ]
+    ],
+    [
+     0.45,
+     [
+      0,
+      420,
+      0
+     ]
+    ],
+    [
+     1.0,
+     [
+      0,
+      160,
+      0
+     ]
+    ]
+   ],
+   "scale": [
+    [
+     0.0,
+     [
+      1.4,
+      1.4,
+      1.4
+     ]
+    ],
+    [
+     0.32,
+     [
+      4.8,
+      4.8,
+      4.8
+     ]
+    ],
+    [
+     0.43,
+     [
+      2.8,
+      2.8,
+      2.8
+     ]
+    ],
+    [
+     0.48,
+     [
+      6.4,
+      6.4,
+      6.4
+     ]
+    ],
+    [
+     0.78,
+     [
+      4.8,
+      4.8,
+      4.8
+     ]
+    ],
+    [
+     1.0,
+     [
+      0.4,
+      0.4,
+      0.4
+     ]
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.85
+    ],
+    [
+     0.14,
+     0.2
+    ],
+    [
+     0.46,
+     0.14
+    ],
+    [
+     0.82,
+     0.3
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ]
+  },
+  {
+   "name": "b2_sun_corona_dome",
+   "kind": "mesh",
+   "beat": "2",
+   "at": 1.04,
+   "life": 0.8,
+   "point": "core",
+   "shell": "shockwave_dome",
+   "shape": "dome",
+   "material": "Neon",
+   "texture": "glow",
+   "surface": 1,
+   "color": [
+    [
+     0.0,
+     "amber"
+    ],
+    [
+     0.55,
+     "gold"
+    ],
+    [
+     1.0,
+     "crimson"
+    ]
+   ],
+   "uvScroll": [
+    -0.9,
+    -1.5
+   ],
+   "spin": [
+    0,
+    -180,
+    0
+   ],
+   "scale": [
+    [
+     0.0,
+     [
+      2.2,
+      1.8,
+      2.2
+     ]
+    ],
+    [
+     0.6,
+     [
+      5.8,
+      5.2,
+      5.8
+     ]
+    ],
+    [
+     0.9,
+     [
+      3.6,
+      3.2,
+      3.6
+     ]
+    ],
+    [
+     1.0,
+     [
+      6.4,
+      5.5,
+      6.4
+     ]
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.9
+    ],
+    [
+     0.2,
+     0.36
+    ],
+    [
+     0.85,
+     0.3
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ]
+  },
+  {
+   "name": "b2_solar_cyclone_outer",
+   "kind": "mesh",
+   "beat": "2",
+   "at": 1.02,
+   "life": 0.8,
+   "point": "ground",
+   "shell": "vortex_spiral",
+   "shape": "spiral",
+   "material": "Neon",
+   "texture": "magic_rune_pillar_band",
+   "surface": 1,
+   "color": [
+    [
+     0.0,
+     "crimson"
+    ],
+    [
+     0.5,
+     "amber"
+    ],
+    [
+     1.0,
+     "gold"
+    ]
+   ],
+   "uvScroll": [
+    -2.4,
+    0.0
+   ],
+   "spin": [
+    0,
+    -340,
+    0
+   ],
+   "scale": [
+    [
+     0.0,
+     [
+      14.0,
+      15.0,
+      14.0
+     ]
+    ],
+    [
+     0.55,
+     [
+      11.0,
+      21.0,
+      11.0
+     ]
+    ],
+    [
+     0.9,
+     [
+      7.8,
+      23.0,
+      7.8
+     ]
+    ],
+    [
+     1.0,
+     [
+      9.5,
+      24.5,
+      9.5
+     ]
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.95
+    ],
+    [
+     0.16,
+     0.22
+    ],
+    [
+     0.84,
+     0.18
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ]
+  },
+  {
+   "name": "b2_solar_cyclone_inner",
+   "kind": "mesh",
+   "beat": "2",
+   "at": 1.08,
+   "life": 0.74,
+   "point": "crown_lo",
+   "shell": "wind_ribbon_wrap",
+   "shape": "spiral",
+   "material": "Neon",
+   "texture": "glow",
+   "surface": 1,
+   "color": [
+    [
+     0.0,
+     "amber"
+    ],
+    [
+     0.6,
+     "gold"
+    ],
+    [
+     1.0,
+     "crimson"
+    ]
+   ],
+   "uvScroll": [
+    2.8,
+    0.0
+   ],
+   "spin": [
+    0,
+    420,
+    0
+   ],
+   "scale": [
+    [
+     0.0,
+     [
+      9.8,
+      11.0,
+      9.8
+     ]
+    ],
+    [
+     0.65,
+     [
+      7.4,
+      15.0,
+      7.4
+     ]
+    ],
+    [
+     1.0,
+     [
+      5.2,
+      16.5,
+      5.2
+     ]
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.94
+    ],
+    [
+     0.18,
+     0.26
+    ],
+    [
+     0.84,
+     0.22
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ]
+  },
+  {
+   "name": "b2_cathedral_rune_spire",
+   "kind": "mesh",
+   "beat": "2",
+   "at": 1.04,
+   "life": 0.78,
+   "point": "ground",
+   "shell": "beam_cylinder_ribbed",
+   "shape": "tube",
+   "material": "Neon",
+   "texture": "magic_rune_pillar_band",
+   "surface": 1,
+   "color": [
+    [
+     0.0,
+     "amber"
+    ],
+    [
+     0.55,
+     "gold"
+    ],
+    [
+     1.0,
+     "molten"
+    ]
+   ],
+   "uvScroll": [
+    -0.75,
+    -1.6
+   ],
+   "spin": [
+    0,
+    -75,
+    0
+   ],
+   "scale": [
+    [
+     0.0,
+     [
+      8.2,
+      6.0,
+      8.2
+     ]
+    ],
+    [
+     0.45,
+     [
+      7.0,
+      19.5,
+      7.0
+     ]
+    ],
+    [
+     0.88,
+     [
+      5.0,
+      22.0,
+      5.0
+     ]
+    ],
+    [
+     1.0,
+     [
+      6.2,
+      23.0,
+      6.2
+     ]
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.95
+    ],
+    [
+     0.18,
+     0.26
+    ],
+    [
+     0.85,
+     0.2
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ]
+  },
+  {
+   "name": "b2_core_fire_cards",
+   "kind": "mesh",
+   "beat": "2",
+   "at": 1.02,
+   "life": 0.8,
+   "point": "core",
+   "shape": "cards",
+   "params": {
+    "count": 4,
+    "width": 1.0,
+    "height": 1.0
+   },
+   "material": "Neon",
+   "texture": "magic_fire_eruption_fb",
+   "surface": 1,
+   "flipbook": {
+    "layout": "4x4",
+    "mode": "Loop",
+    "fps": 20
+   },
+   "color": [
+    [
+     0.0,
+     "amber"
+    ],
+    [
+     0.5,
+     "gold"
+    ],
+    [
+     1.0,
+     "crimson"
+    ]
+   ],
+   "spin": [
+    14,
+    165,
+    -10
+   ],
+   "scale": [
+    [
+     0.0,
+     [
+      6.0,
+      7.0,
+      6.0
+     ]
+    ],
+    [
+     0.5,
+     [
+      13.5,
+      15.5,
+      13.5
+     ]
+    ],
+    [
+     0.9,
+     [
+      10.0,
+      12.0,
+      10.0
+     ]
+    ],
+    [
+     1.0,
+     [
+      14.5,
+      16.5,
+      14.5
+     ]
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.85
+    ],
+    [
+     0.16,
+     0.14
+    ],
+    [
+     0.84,
+     0.14
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ]
+  },
+  {
+   "name": "b2_core_flare_cards",
+   "kind": "mesh",
+   "beat": "2",
+   "at": 1.08,
+   "life": 0.74,
+   "point": "core",
+   "shape": "cards",
+   "params": {
+    "count": 3,
+    "width": 1.0,
+    "height": 1.0
+   },
+   "material": "Neon",
+   "texture": "fire",
+   "surface": 1,
+   "flipbook": {
+    "layout": "4x4",
+    "mode": "Loop",
+    "fps": 22
+   },
+   "color": [
+    [
+     0.0,
+     "amber"
+    ],
+    [
+     0.6,
+     "gold"
+    ],
+    [
+     1.0,
+     "crimson"
+    ]
+   ],
+   "spin": [
+    -18,
+    -190,
+    16
+   ],
+   "scale": [
+    [
+     0.0,
+     [
+      4.5,
+      4.5,
+      4.5
+     ]
+    ],
+    [
+     0.6,
+     [
+      10.5,
+      11.5,
+      10.5
+     ]
+    ],
+    [
+     1.0,
+     [
+      7.0,
+      8.0,
+      7.0
+     ]
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.88
+    ],
+    [
+     0.18,
+     0.24
+    ],
+    [
+     0.84,
+     0.2
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ]
+  },
+  {
+   "name": "b2_perimeter_fire_lit_e",
+   "kind": "sprite",
+   "beat": "2",
+   "at": 1.05,
+   "count": 2,
+   "point": "rim_e",
+   "orientation": "FacingCameraWorldUp",
+   "groundLift": 5.6,
+   "texture": "magic_fire_eruption_fb",
+   "lit": {
+    "top": "magic_fire_eruption_fb_lit_top",
+    "left": "magic_fire_eruption_fb_lit_left",
+    "right": "magic_fire_eruption_fb_lit_right",
+    "back": "magic_fire_eruption_fb_lit_back",
+    "front": "magic_fire_eruption_fb_lit_front"
+   },
+   "flipbook": {
+    "layout": "4x4",
+    "mode": "OneShot",
+    "fps": 16
+   },
+   "lifetime": 0.9,
+   "speed": [
+    1.0,
+    2.2
+   ],
+   "spread": 22,
+   "drag": 1.4,
+   "acceleration": [
+    0,
+    4.5,
+    0
+   ],
+   "size": [
+    [
+     0.0,
+     7.6
+    ],
+    [
+     0.42,
+     15.2
+    ],
+    [
+     1.0,
+     11.5
+    ]
+   ],
+   "rotation": [
+    -12,
+    12
+   ],
+   "color": [
+    [
+     0.0,
+     "molten"
+    ],
+    [
+     0.45,
+     "amber"
+    ],
+    [
+     1.0,
+     "crimson"
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.66
+    ],
+    [
+     0.16,
+     0.12
+    ],
+    [
+     0.76,
+     0.26
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ],
+   "lightEmission": 0.72,
+   "lightInfluence": 0.18,
+   "brightness": 1.1
+  },
+  {
+   "name": "b2_perimeter_fire_lit_w",
+   "kind": "sprite",
+   "beat": "2",
+   "at": 1.1,
+   "count": 2,
+   "point": "rim_w",
+   "orientation": "FacingCameraWorldUp",
+   "groundLift": 5.6,
+   "texture": "magic_fire_eruption_fb",
+   "lit": {
+    "top": "magic_fire_eruption_fb_lit_top",
+    "left": "magic_fire_eruption_fb_lit_left",
+    "right": "magic_fire_eruption_fb_lit_right",
+    "back": "magic_fire_eruption_fb_lit_back",
+    "front": "magic_fire_eruption_fb_lit_front"
+   },
+   "flipbook": {
+    "layout": "4x4",
+    "mode": "OneShot",
+    "fps": 16
+   },
+   "lifetime": 0.9,
+   "speed": [
+    1.0,
+    2.2
+   ],
+   "spread": 22,
+   "drag": 1.4,
+   "acceleration": [
+    0,
+    4.5,
+    0
+   ],
+   "size": [
+    [
+     0.0,
+     7.6
+    ],
+    [
+     0.42,
+     15.2
+    ],
+    [
+     1.0,
+     11.5
+    ]
+   ],
+   "rotation": [
+    -12,
+    12
+   ],
+   "color": [
+    [
+     0.0,
+     "molten"
+    ],
+    [
+     0.45,
+     "amber"
+    ],
+    [
+     1.0,
+     "crimson"
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.66
+    ],
+    [
+     0.16,
+     0.12
+    ],
+    [
+     0.76,
+     0.26
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ],
+   "lightEmission": 0.72,
+   "lightInfluence": 0.18,
+   "brightness": 1.1
+  },
+  {
+   "name": "b2_inward_solar_sparks",
+   "kind": "sprite",
+   "beat": "2",
+   "at": 1.02,
+   "for": 0.74,
+   "rate": 98,
+   "point": "core",
+   "texture": "spark",
+   "shape": {
+    "type": "Sphere",
+    "size": [
+     28.0,
+     22.0,
+     28.0
+    ],
+    "style": "Surface",
+    "inOut": "Inward"
+   },
+   "speed": [
+    16.0,
+    28.0
+   ],
+   "lifetime": [
+    0.42,
+    0.68
+   ],
+   "drag": 0.35,
+   "orientation": "VelocityParallel",
+   "squash": [
+    [
+     0.0,
+     0.6
+    ],
+    [
+     0.45,
+     1.5
+    ],
+    [
+     1.0,
+     0.35
+    ]
+   ],
+   "size": [
+    [
+     0.0,
+     0.35
+    ],
+    [
+     0.35,
+     1.0
+    ],
+    [
+     1.0,
+     0.2
+    ]
+   ],
+   "color": [
+    [
+     0.0,
+     "crimson"
+    ],
+    [
+     0.45,
+     "amber"
+    ],
+    [
+     0.85,
+     "gold"
+    ],
+    [
+     1.0,
+     "molten"
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.78
+    ],
+    [
+     0.18,
+     0.08
+    ],
+    [
+     0.85,
+     0.16
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ],
+   "lightEmission": 0.92,
+   "brightness": 1.05
+  },
+  {
+   "name": "b2_pre_nova_glint",
+   "kind": "sprite",
+   "beat": "2",
+   "at": 1.48,
+   "count": 1,
+   "point": "core",
+   "texture": "kanada_flare",
+   "flipbook": {
+    "layout": "4x4",
+    "mode": "OneShot",
+    "fps": 26
+   },
+   "lifetime": 0.32,
+   "speed": 0,
+   "size": [
+    [
+     0.0,
+     4.5
+    ],
+    [
+     0.38,
+     17.5
+    ],
+    [
+     1.0,
+     4.8
+    ]
+   ],
+   "color": [
+    [
+     0.0,
+     "amber"
+    ],
+    [
+     0.45,
+     "molten"
+    ],
+    [
+     1.0,
+     "crimson"
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.24
+    ],
+    [
+     0.68,
+     0.18
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ],
+   "lightEmission": 0.85,
+   "brightness": 1.0,
+   "zOffset": 2.0
+  },
+  {
+   "name": "b3_anime_impact_flash",
+   "kind": "impact",
+   "beat": "3",
+   "at": 1.798,
+   "life": 0.034,
+   "mode": "mono",
+   "tint": "amber"
+  },
+  {
+   "name": "b3_impact_screen_pop",
+   "kind": "screen",
+   "beat": "3",
+   "at": 1.795,
+   "life": 0.075,
+   "brightness": [
+    [
+     0.0,
+     0.1
+    ],
+    [
+     0.5,
+     0.05
+    ],
+    [
+     1.0,
+     0.0
+    ]
+   ],
+   "contrast": [
+    [
+     0.0,
+     0.24
+    ],
+    [
+     0.5,
+     0.12
+    ],
+    [
+     1.0,
+     0.0
+    ]
+   ],
+   "saturation": [
+    [
+     0.0,
+     0.26
+    ],
+    [
+     0.6,
+     0.12
+    ],
+    [
+     1.0,
+     0.0
+    ]
+   ],
+   "bloom": [
+    [
+     0.0,
+     0.28
+    ],
+    [
+     0.5,
+     0.14
+    ],
+    [
+     1.0,
+     0.0
+    ]
+   ],
+   "tint": "amber",
+   "tintAmount": [
+    [
+     0.0,
+     0.16
+    ],
+    [
+     1.0,
+     0.0
+    ]
+   ]
+  },
+  {
+   "name": "b3_eruption_fov",
+   "kind": "fov",
+   "beat": "3",
+   "at": 1.78,
+   "life": 0.86,
+   "delta": [
+    [
+     0.0,
+     0.0
+    ],
+    [
+     0.06,
+     9.5
+    ],
+    [
+     0.35,
+     3.5
+    ],
+    [
+     1.0,
+     0.0
+    ]
+   ]
+  },
+  {
+   "name": "b3_eruption_shake",
+   "kind": "shake",
+   "beat": "3",
+   "at": 1.78,
+   "life": 0.92,
+   "amplitude": [
+    [
+     0.0,
+     0.0
+    ],
+    [
+     0.05,
+     1.45
+    ],
+    [
+     0.3,
+     0.68
+    ],
+    [
+     0.72,
+     0.2
+    ],
+    [
+     1.0,
+     0.0
+    ]
+   ],
+   "kick": [
+    1.6,
+    -1.1
+   ]
+  },
+  {
+   "name": "b3_eruption_speedlines_lens",
+   "kind": "lens",
+   "beat": "3",
+   "at": 1.79,
+   "life": 0.8,
+   "point": "core",
+   "aberration": [
+    [
+     0.0,
+     0.2
+    ],
+    [
+     0.28,
+     0.08
+    ],
+    [
+     1.0,
+     0.0
+    ]
+   ],
+   "zoom": [
+    [
+     0.0,
+     0.44
+    ],
+    [
+     0.22,
+     0.2
+    ],
+    [
+     0.58,
+     0.0
+    ],
+    [
+     1.0,
+     0.0
+    ]
+   ],
+   "zoomColor": "molten",
+   "flare": {
+    "strength": [
+     [
+      0.0,
+      0.56
+     ],
+     [
+      0.22,
+      0.36
+     ],
+     [
+      0.68,
+      0.12
+     ],
+     [
+      1.0,
+      0.0
+     ]
+    ],
+    "ghosts": 5,
+    "size": 0.15,
+    "streak": 0.58,
+    "squeeze": 1.75,
+    "color": [
+     [
+      0.0,
+      "molten"
+     ],
+     [
+      0.45,
+      "amber"
+     ],
+     [
+      1.0,
+      "crimson"
+     ]
+    ]
+   }
+  },
+  {
+   "name": "b3_supernova_pillar_ribbed",
+   "kind": "mesh",
+   "beat": "3",
+   "at": 1.79,
+   "life": 1.02,
+   "point": "ground",
+   "shell": "beam_cylinder_ribbed",
+   "shape": "tube",
+   "material": "Neon",
+   "texture": "fire",
+   "surface": 1,
+   "flipbook": {
+    "layout": "4x4",
+    "mode": "Loop",
+    "fps": 22
+   },
+   "color": [
+    [
+     0.0,
+     "gold"
+    ],
+    [
+     0.24,
+     "amber"
+    ],
+    [
+     0.62,
+     "crimson"
+    ],
+    [
+     1.0,
+     "char"
+    ]
+   ],
+   "spin": [
+    0,
+    220,
+    0
+   ],
+   "scale": [
+    [
+     0.0,
+     [
+      3.6,
+      22.0,
+      3.6
+     ]
+    ],
+    [
+     0.06,
+     [
+      6.6,
+      31.0,
+      6.6
+     ]
+    ],
+    [
+     0.35,
+     [
+      7.4,
+      32.5,
+      7.4
+     ]
+    ],
+    [
+     0.74,
+     [
+      5.2,
+      30.5,
+      5.2
+     ]
+    ],
+    [
+     1.0,
+     [
+      0.8,
+      25.0,
+      0.8
+     ]
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.24
+    ],
+    [
+     0.08,
+     0.14
+    ],
+    [
+     0.7,
+     0.24
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ]
+  },
+  {
+   "name": "b3_supernova_pillar_cone",
+   "kind": "mesh",
+   "beat": "3",
+   "at": 1.79,
+   "life": 0.96,
+   "point": "ground",
+   "shell": "beam_cone",
+   "shape": "cone",
+   "material": "Neon",
+   "texture": "magic_fire_eruption_fb",
+   "surface": 1,
+   "flipbook": {
+    "layout": "4x4",
+    "mode": "Loop",
+    "fps": 20
+   },
+   "color": [
+    [
+     0.0,
+     "molten"
+    ],
+    [
+     0.28,
+     "gold"
+    ],
+    [
+     0.68,
+     "amber"
+    ],
+    [
+     1.0,
+     "crimson"
+    ]
+   ],
+   "spin": [
+    0,
+    -340,
+    0
+   ],
+   "scale": [
+    [
+     0.0,
+     [
+      5.8,
+      24.0,
+      5.8
+     ]
+    ],
+    [
+     0.06,
+     [
+      9.8,
+      31.5,
+      9.8
+     ]
+    ],
+    [
+     0.42,
+     [
+      10.6,
+      33.0,
+      10.6
+     ]
+    ],
+    [
+     0.78,
+     [
+      6.0,
+      29.5,
+      6.0
+     ]
+    ],
+    [
+     1.0,
+     [
+      1.2,
+      24.0,
+      1.2
+     ]
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.28
+    ],
+    [
+     0.08,
+     0.18
+    ],
+    [
+     0.72,
+     0.3
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ]
+  },
+  {
+   "name": "b3_supernova_pillar_beam",
+   "kind": "beam",
+   "beat": "3",
+   "at": 1.79,
+   "life": 0.92,
+   "from": "ground",
+   "to": "zenith",
+   "texture": "glow",
+   "textureSpeed": -4.8,
+   "textureLength": 10.0,
+   "grow": 0.03,
+   "width": [
+    [
+     0.0,
+     2.2
+    ],
+    [
+     0.06,
+     4.2
+    ],
+    [
+     0.52,
+     3.4
+    ],
+    [
+     0.84,
+     1.1
+    ],
+    [
+     1.0,
+     0.15
+    ]
+   ],
+   "taper": [
+    1.0,
+    0.5
+   ],
+   "color": [
+    [
+     0.0,
+     "ivory"
+    ],
+    [
+     0.22,
+     "molten"
+    ],
+    [
+     0.65,
+     "amber"
+    ],
+    [
+     1.0,
+     "crimson"
+    ]
+   ],
+   "lightEmission": 0.72,
+   "brightness": [
+    [
+     0.0,
+     1.02
+    ],
+    [
+     0.35,
+     0.92
+    ],
+    [
+     0.8,
+     0.62
+    ],
+    [
+     1.0,
+     0.15
+    ]
+   ],
+   "fade": [
+    [
+     0.0,
+     0.1
+    ],
+    [
+     0.74,
+     0.18
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ],
+   "softEnds": 0.08
+  },
+  {
+   "name": "b3_cathedral_rune_pillar_wall",
+   "kind": "mesh",
+   "beat": "3",
+   "at": 1.8,
+   "life": 1.04,
+   "point": "ground",
+   "shell": "beam_cylinder_ribbed",
+   "shape": "tube",
+   "material": "Neon",
+   "texture": "magic_rune_pillar_band",
+   "surface": 1,
+   "color": [
+    [
+     0.0,
+     "molten"
+    ],
+    [
+     0.35,
+     "gold"
+    ],
+    [
+     0.75,
+     "amber"
+    ],
+    [
+     1.0,
+     "crimson"
+    ]
+   ],
+   "uvScroll": [
+    0.78,
+    -2.2
+   ],
+   "spin": [
+    0,
+    95,
+    0
+   ],
+   "scale": [
+    [
+     0.0,
+     [
+      9.2,
+      20.0,
+      9.2
+     ]
+    ],
+    [
+     0.1,
+     [
+      12.8,
+      28.0,
+      12.8
+     ]
+    ],
+    [
+     0.58,
+     [
+      13.8,
+      30.0,
+      13.8
+     ]
+    ],
+    [
+     1.0,
+     [
+      11.2,
+      23.0,
+      11.2
+     ]
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.42
+    ],
+    [
+     0.1,
+     0.24
+    ],
+    [
+     0.72,
+     0.34
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ]
+  },
+  {
+   "name": "b3_pillar_burst_crown_base",
+   "kind": "mesh",
+   "beat": "3",
+   "at": 1.79,
+   "life": 0.98,
+   "point": "ground",
+   "shell": "aura_crown",
+   "shape": "crown",
+   "material": "Neon",
+   "texture": "magic_rune_pillar_band",
+   "surface": 1,
+   "color": [
+    [
+     0.0,
+     "gold"
+    ],
+    [
+     0.35,
+     "amber"
+    ],
+    [
+     0.8,
+     "crimson"
+    ],
+    [
+     1.0,
+     "char"
+    ]
+   ],
+   "uvScroll": [
+    0.35,
+    -3.0
+   ],
+   "spin": [
+    0,
+    140,
+    0
+   ],
+   "scale": [
+    [
+     0.0,
+     [
+      9.0,
+      8.0,
+      9.0
+     ]
+    ],
+    [
+     0.12,
+     [
+      16.5,
+      16.5,
+      16.5
+     ]
+    ],
+    [
+     0.65,
+     [
+      18.8,
+      18.5,
+      18.8
+     ]
+    ],
+    [
+     1.0,
+     [
+      16.5,
+      11.0,
+      16.5
+     ]
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.34
+    ],
+    [
+     0.1,
+     0.16
+    ],
+    [
+     0.72,
+     0.28
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ]
+  },
+  {
+   "name": "b3_pillar_burst_crown_mid",
+   "kind": "mesh",
+   "beat": "3",
+   "at": 1.81,
+   "life": 0.94,
+   "point": "crown_mid",
+   "shell": "aura_crown",
+   "shape": "crown",
+   "material": "Neon",
+   "texture": "magic_rune_pillar_band",
+   "surface": 1,
+   "color": [
+    [
+     0.0,
+     "molten"
+    ],
+    [
+     0.45,
+     "amber"
+    ],
+    [
+     1.0,
+     "crimson"
+    ]
+   ],
+   "uvScroll": [
+    -0.65,
+    -2.4
+   ],
+   "spin": [
+    0,
+    -165,
+    0
+   ],
+   "scale": [
+    [
+     0.0,
+     [
+      7.2,
+      6.5,
+      7.2
+     ]
+    ],
+    [
+     0.14,
+     [
+      12.5,
+      13.5,
+      12.5
+     ]
+    ],
+    [
+     0.68,
+     [
+      14.5,
+      15.5,
+      14.5
+     ]
+    ],
+    [
+     1.0,
+     [
+      11.8,
+      9.0,
+      11.8
+     ]
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.42
+    ],
+    [
+     0.12,
+     0.22
+    ],
+    [
+     0.74,
+     0.34
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ]
+  },
+  {
+   "name": "b3_supernova_vortex_cyclone",
+   "kind": "mesh",
+   "beat": "3",
+   "at": 1.8,
+   "life": 1.0,
+   "point": "ground",
+   "shell": "vortex_spiral",
+   "shape": "spiral",
+   "material": "Neon",
+   "texture": "magic_rune_pillar_band",
+   "surface": 1,
+   "color": [
+    [
+     0.0,
+     "gold"
+    ],
+    [
+     0.4,
+     "amber"
+    ],
+    [
+     0.85,
+     "crimson"
+    ],
+    [
+     1.0,
+     "char"
+    ]
+   ],
+   "uvScroll": [
+    3.2,
+    0.0
+   ],
+   "spin": [
+    0,
+    440,
+    0
+   ],
+   "scale": [
+    [
+     0.0,
+     [
+      9.5,
+      20.0,
+      9.5
+     ]
+    ],
+    [
+     0.12,
+     [
+      13.8,
+      28.0,
+      13.8
+     ]
+    ],
+    [
+     0.68,
+     [
+      15.5,
+      31.0,
+      15.5
+     ]
+    ],
+    [
+     1.0,
+     [
+      13.0,
+      26.0,
+      13.0
+     ]
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.36
+    ],
+    [
+     0.1,
+     0.16
+    ],
+    [
+     0.72,
+     0.26
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ]
+  },
+  {
+   "name": "b3_supernova_vortex_counter",
+   "kind": "mesh",
+   "beat": "3",
+   "at": 1.81,
+   "life": 0.96,
+   "point": "crown_lo",
+   "shell": "wind_ribbon_wrap",
+   "shape": "spiral",
+   "material": "Neon",
+   "texture": "glow",
+   "surface": 1,
+   "color": [
+    [
+     0.0,
+     "amber"
+    ],
+    [
+     0.45,
+     "gold"
+    ],
+    [
+     1.0,
+     "crimson"
+    ]
+   ],
+   "uvScroll": [
+    -3.0,
+    0.0
+   ],
+   "spin": [
+    0,
+    -400,
+    0
+   ],
+   "scale": [
+    [
+     0.0,
+     [
+      8.0,
+      15.0,
+      8.0
+     ]
+    ],
+    [
+     0.15,
+     [
+      12.2,
+      22.0,
+      12.2
+     ]
+    ],
+    [
+     0.7,
+     [
+      14.5,
+      24.5,
+      14.5
+     ]
+    ],
+    [
+     1.0,
+     [
+      11.0,
+      19.0,
+      11.0
+     ]
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.38
+    ],
+    [
+     0.12,
+     0.22
+    ],
+    [
+     0.74,
+     0.32
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ]
+  },
+  {
+   "name": "b3_equatorial_fire_torus",
+   "kind": "mesh",
+   "beat": "3",
+   "at": 1.79,
+   "life": 0.96,
+   "point": "core",
+   "shell": "shockwave_torus",
+   "shape": "torus",
+   "material": "Neon",
+   "texture": "magic_rune_pillar_band",
+   "surface": 1,
+   "color": [
+    [
+     0.0,
+     "molten"
+    ],
+    [
+     0.3,
+     "amber"
+    ],
+    [
+     0.78,
+     "crimson"
+    ],
+    [
+     1.0,
+     "char"
+    ]
+   ],
+   "uvScroll": [
+    2.0,
+    0.4
+   ],
+   "spin": [
+    0,
+    210,
+    0
+   ],
+   "scale": [
+    [
+     0.0,
+     [
+      5.5,
+      1.6,
+      5.5
+     ]
+    ],
+    [
+     0.18,
+     [
+      15.5,
+      2.8,
+      15.5
+     ]
+    ],
+    [
+     0.62,
+     [
+      20.5,
+      2.4,
+      20.5
+     ]
+    ],
+    [
+     1.0,
+     [
+      23.0,
+      1.2,
+      23.0
+     ]
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.22
+    ],
+    [
+     0.15,
+     0.14
+    ],
+    [
+     0.7,
+     0.28
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ]
+  },
+  {
+   "name": "b3_ground_blast_torus",
+   "kind": "mesh",
+   "beat": "3",
+   "at": 1.8,
+   "life": 0.98,
+   "point": "ground_hi",
+   "shell": "shockwave_torus",
+   "shape": "torus",
+   "material": "Neon",
+   "texture": "glow",
+   "surface": 1,
+   "color": [
+    [
+     0.0,
+     "gold"
+    ],
+    [
+     0.35,
+     "amber"
+    ],
+    [
+     0.8,
+     "crimson"
+    ],
+    [
+     1.0,
+     "char"
+    ]
+   ],
+   "uvScroll": [
+    -1.8,
+    0.35
+   ],
+   "spin": [
+    0,
+    -160,
+    0
+   ],
+   "scale": [
+    [
+     0.0,
+     [
+      5.0,
+      1.5,
+      5.0
+     ]
+    ],
+    [
+     0.2,
+     [
+      15.5,
+      2.6,
+      15.5
+     ]
+    ],
+    [
+     0.68,
+     [
+      21.0,
+      2.2,
+      21.0
+     ]
+    ],
+    [
+     1.0,
+     [
+      23.5,
+      1.0,
+      23.5
+     ]
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.28
+    ],
+    [
+     0.16,
+     0.2
+    ],
+    [
+     0.72,
+     0.34
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ]
+  },
+  {
+   "name": "b3_glass_shockwave_dome",
+   "kind": "mesh",
+   "beat": "3",
+   "at": 1.79,
+   "life": 0.86,
+   "point": "ground",
+   "shell": "shockwave_dome",
+   "shape": "dome",
+   "material": "Glass",
+   "color": [
+    [
+     0.0,
+     "amber"
+    ],
+    [
+     0.5,
+     "crimson"
+    ],
+    [
+     1.0,
+     "gold"
+    ]
+   ],
+   "smooth": true,
+   "reflectance": 0.44,
+   "roughness": 0.18,
+   "scale": [
+    [
+     0.0,
+     [
+      5.5,
+      4.5,
+      5.5
+     ]
+    ],
+    [
+     0.22,
+     [
+      15.0,
+      13.0,
+      15.0
+     ]
+    ],
+    [
+     0.68,
+     [
+      20.5,
+      17.5,
+      20.5
+     ]
+    ],
+    [
+     1.0,
+     [
+      22.5,
+      18.8,
+      22.5
+     ]
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.62
+    ],
+    [
+     0.24,
+     0.74
+    ],
+    [
+     0.75,
+     0.88
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ]
+  },
+  {
+   "name": "b3_glass_equatorial_torus",
+   "kind": "mesh",
+   "beat": "3",
+   "at": 1.8,
+   "life": 0.88,
+   "point": "core",
+   "shell": "shockwave_torus",
+   "shape": "torus",
+   "material": "Glass",
+   "color": [
+    [
+     0.0,
+     "gold"
+    ],
+    [
+     0.45,
+     "amber"
+    ],
+    [
+     1.0,
+     "crimson"
+    ]
+   ],
+   "smooth": true,
+   "reflectance": 0.46,
+   "roughness": 0.2,
+   "spin": [
+    0,
+    175,
+    0
+   ],
+   "scale": [
+    [
+     0.0,
+     [
+      5.0,
+      1.4,
+      5.0
+     ]
+    ],
+    [
+     0.22,
+     [
+      14.0,
+      2.4,
+      14.0
+     ]
+    ],
+    [
+     0.68,
+     [
+      19.0,
+      2.0,
+      19.0
+     ]
+    ],
+    [
+     1.0,
+     [
+      21.5,
+      1.2,
+      21.5
+     ]
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.64
+    ],
+    [
+     0.25,
+     0.76
+    ],
+    [
+     0.76,
+     0.9
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ]
+  },
+  {
+   "name": "b3_impact_starburst_3d",
+   "kind": "mesh",
+   "beat": "3",
+   "at": 1.79,
+   "life": 0.76,
+   "point": "core",
+   "shell": "impact_starburst",
+   "shape": "spikes",
+   "material": "Neon",
+   "texture": "spark",
+   "surface": 1,
+   "color": [
+    [
+     0.0,
+     "molten"
+    ],
+    [
+     0.35,
+     "amber"
+    ],
+    [
+     1.0,
+     "crimson"
+    ]
+   ],
+   "uvScroll": [
+    0.0,
+    -3.5
+   ],
+   "spin": [
+    15,
+    110,
+    -12
+   ],
+   "scale": [
+    [
+     0.0,
+     [
+      4.0,
+      4.0,
+      4.0
+     ]
+    ],
+    [
+     0.14,
+     [
+      15.5,
+      15.5,
+      15.5
+     ]
+    ],
+    [
+     0.65,
+     [
+      18.0,
+      18.0,
+      18.0
+     ]
+    ],
+    [
+     1.0,
+     [
+      13.5,
+      13.5,
+      13.5
+     ]
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.28
+    ],
+    [
+     0.12,
+     0.14
+    ],
+    [
+     0.72,
+     0.32
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ]
+  },
+  {
+   "name": "b3_fire_eruption_cards_hero",
+   "kind": "mesh",
+   "beat": "3",
+   "at": 1.8,
+   "life": 1.04,
+   "point": "core",
+   "shape": "cards",
+   "params": {
+    "count": 4,
+    "width": 1.0,
+    "height": 1.0
+   },
+   "material": "Neon",
+   "texture": "magic_fire_eruption_fb",
+   "surface": 1,
+   "flipbook": {
+    "layout": "4x4",
+    "mode": "OneShot",
+    "fps": 15
+   },
+   "color": [
+    [
+     0.0,
+     "gold"
+    ],
+    [
+     0.35,
+     "amber"
+    ],
+    [
+     0.8,
+     "crimson"
+    ],
+    [
+     1.0,
+     "char"
+    ]
+   ],
+   "spin": [
+    6,
+    95,
+    -5
+   ],
+   "scale": [
+    [
+     0.0,
+     [
+      12.0,
+      14.0,
+      12.0
+     ]
+    ],
+    [
+     0.24,
+     [
+      23.0,
+      26.0,
+      23.0
+     ]
+    ],
+    [
+     0.72,
+     [
+      26.5,
+      29.5,
+      26.5
+     ]
+    ],
+    [
+     1.0,
+     [
+      23.0,
+      26.0,
+      23.0
+     ]
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.26
+    ],
+    [
+     0.14,
+     0.1
+    ],
+    [
+     0.76,
+     0.28
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ]
+  },
+  {
+   "name": "b3_fire_eruption_cards_upper",
+   "kind": "mesh",
+   "beat": "3",
+   "at": 1.82,
+   "life": 0.98,
+   "point": "crown_hi",
+   "shape": "cards",
+   "params": {
+    "count": 4,
+    "width": 1.0,
+    "height": 1.0
+   },
+   "material": "Neon",
+   "texture": "magic_fire_eruption_fb",
+   "surface": 1,
+   "flipbook": {
+    "layout": "4x4",
+    "mode": "OneShot",
+    "fps": 16
+   },
+   "color": [
+    [
+     0.0,
+     "molten"
+    ],
+    [
+     0.4,
+     "amber"
+    ],
+    [
+     0.85,
+     "crimson"
+    ],
+    [
+     1.0,
+     "char"
+    ]
+   ],
+   "spin": [
+    -6,
+    -110,
+    6
+   ],
+   "move": [
+    [
+     0.0,
+     [
+      0,
+      0,
+      0
+     ]
+    ],
+    [
+     1.0,
+     [
+      0,
+      5.5,
+      0
+     ]
+    ]
+   ],
+   "scale": [
+    [
+     0.0,
+     [
+      8.5,
+      10.0,
+      8.5
+     ]
+    ],
+    [
+     0.28,
+     [
+      17.5,
+      20.0,
+      17.5
+     ]
+    ],
+    [
+     0.76,
+     [
+      20.5,
+      22.0,
+      20.5
+     ]
+    ],
+    [
+     1.0,
+     [
+      17.0,
+      18.0,
+      17.0
+     ]
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.34
+    ],
+    [
+     0.16,
+     0.14
+    ],
+    [
+     0.78,
+     0.32
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ]
+  },
+  {
+   "name": "b3_arcane_burst_cards_hero",
+   "kind": "mesh",
+   "beat": "3",
+   "at": 1.79,
+   "life": 0.9,
+   "point": "core",
+   "shape": "cards",
+   "params": {
+    "count": 3,
+    "width": 1.0,
+    "height": 1.0
+   },
+   "material": "Neon",
+   "texture": "magic_arcane_burst_fb",
+   "surface": 1,
+   "flipbook": {
+    "layout": "4x4",
+    "mode": "OneShot",
+    "fps": 18
+   },
+   "color": [
+    [
+     0.0,
+     "amber"
+    ],
+    [
+     0.45,
+     "amber"
+    ],
+    [
+     1.0,
+     "crimson"
+    ]
+   ],
+   "spin": [
+    -10,
+    -120,
+    14
+   ],
+   "scale": [
+    [
+     0.0,
+     [
+      8.5,
+      8.5,
+      8.5
+     ]
+    ],
+    [
+     0.22,
+     [
+      20.0,
+      20.0,
+      20.0
+     ]
+    ],
+    [
+     0.75,
+     [
+      24.0,
+      24.0,
+      24.0
+     ]
+    ],
+    [
+     1.0,
+     [
+      21.5,
+      21.5,
+      21.5
+     ]
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.36
+    ],
+    [
+     0.14,
+     0.2
+    ],
+    [
+     0.74,
+     0.36
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ]
+  },
+  {
+   "name": "b3_ground_fire_eruption_lit",
+   "kind": "sprite",
+   "beat": "3",
+   "at": 1.81,
+   "count": 2,
+   "point": "ground",
+   "orientation": "FacingCameraWorldUp",
+   "groundLift": 8.0,
+   "texture": "magic_fire_eruption_fb",
+   "lit": {
+    "top": "magic_fire_eruption_fb_lit_top",
+    "left": "magic_fire_eruption_fb_lit_left",
+    "right": "magic_fire_eruption_fb_lit_right",
+    "back": "magic_fire_eruption_fb_lit_back",
+    "front": "magic_fire_eruption_fb_lit_front"
+   },
+   "flipbook": {
+    "layout": "4x4",
+    "mode": "OneShot",
+    "fps": 14
+   },
+   "lifetime": 1.15,
+   "speed": [
+    1.0,
+    2.4
+   ],
+   "spread": 32,
+   "drag": 1.6,
+   "acceleration": [
+    0,
+    4.4,
+    0
+   ],
+   "size": [
+    [
+     0.0,
+     13.0
+    ],
+    [
+     0.38,
+     25.0
+    ],
+    [
+     1.0,
+     27.5
+    ]
+   ],
+   "rotation": [
+    -14,
+    14
+   ],
+   "color": [
+    [
+     0.0,
+     "gold"
+    ],
+    [
+     0.4,
+     "amber"
+    ],
+    [
+     0.8,
+     "crimson"
+    ],
+    [
+     1.0,
+     "char"
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.6
+    ],
+    [
+     0.14,
+     0.12
+    ],
+    [
+     0.76,
+     0.3
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ],
+   "lightEmission": 0.64,
+   "lightInfluence": 0.2,
+   "brightness": 1.06
+  },
+  {
+   "name": "b3_ground_shock_cloud_lit",
+   "kind": "sprite",
+   "beat": "3",
+   "at": 1.83,
+   "count": 2,
+   "point": "ground",
+   "orientation": "FacingCameraWorldUp",
+   "groundLift": 6.6,
+   "texture": "magic_shock_cloud_fb",
+   "lit": {
+    "top": "magic_shock_cloud_fb_lit_top",
+    "left": "magic_shock_cloud_fb_lit_left",
+    "right": "magic_shock_cloud_fb_lit_right",
+    "back": "magic_shock_cloud_fb_lit_back",
+    "front": "magic_shock_cloud_fb_lit_front"
+   },
+   "flipbook": {
+    "layout": "4x4",
+    "mode": "OneShot",
+    "fps": 14
+   },
+   "lifetime": 1.25,
+   "speed": [
+    0.8,
+    2.0
+   ],
+   "spread": 48,
+   "drag": 1.8,
+   "acceleration": [
+    0,
+    2.4,
+    0
+   ],
+   "size": [
+    [
+     0.0,
+     12.0
+    ],
+    [
+     0.42,
+     24.0
+    ],
+    [
+     1.0,
+     28.0
+    ]
+   ],
+   "rotation": [
+    0,
+    360
+   ],
+   "rotSpeed": [
+    -18,
+    18
+   ],
+   "color": [
+    [
+     0.0,
+     "amber"
+    ],
+    [
+     0.32,
+     "crimson"
+    ],
+    [
+     0.68,
+     "char"
+    ],
+    [
+     1.0,
+     "obsidian"
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.66
+    ],
+    [
+     0.18,
+     0.2
+    ],
+    [
+     0.78,
+     0.5
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ],
+   "lightEmission": 0.28,
+   "lightInfluence": 0.28,
+   "brightness": 1.05
+  },
+  {
+   "name": "b3_outward_fire_ring",
+   "kind": "sprite",
+   "beat": "3",
+   "at": 1.82,
+   "count": 12,
+   "point": "ground",
+   "orientation": "FacingCameraWorldUp",
+   "groundLift": 5.6,
+   "texture": "magic_fire_eruption_fb",
+   "flipbook": {
+    "layout": "4x4",
+    "mode": "OneShot",
+    "fps": 16,
+    "startRandom": true
+   },
+   "shape": {
+    "type": "Disc",
+    "size": [
+     24.0,
+     0.8,
+     24.0
+    ],
+    "inOut": "Outward"
+   },
+   "speed": [
+    4.2,
+    10.0
+   ],
+   "spread": 45,
+   "drag": 1.9,
+   "acceleration": [
+    0,
+    4.2,
+    0
+   ],
+   "lifetime": [
+    0.82,
+    1.12
+   ],
+   "size": [
+    [
+     0.0,
+     7.5
+    ],
+    [
+     0.4,
+     15.2
+    ],
+    [
+     1.0,
+     11.4
+    ]
+   ],
+   "rotation": [
+    -18,
+    18
+   ],
+   "color": [
+    [
+     0.0,
+     "gold"
+    ],
+    [
+     0.38,
+     "amber"
+    ],
+    [
+     0.8,
+     "crimson"
+    ],
+    [
+     1.0,
+     "char"
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.68
+    ],
+    [
+     0.16,
+     0.14
+    ],
+    [
+     0.78,
+     0.38
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ],
+   "lightEmission": 0.7,
+   "brightness": 1.05
+  },
+  {
+   "name": "b3_outward_arcane_bursts",
+   "kind": "sprite",
+   "beat": "3",
+   "at": 1.8,
+   "count": 6,
+   "point": "core",
+   "texture": "magic_arcane_burst_fb",
+   "flipbook": {
+    "layout": "4x4",
+    "mode": "OneShot",
+    "fps": 18,
+    "startRandom": true
+   },
+   "shape": {
+    "type": "Sphere",
+    "size": [
+     11.0,
+     9.0,
+     11.0
+    ],
+    "inOut": "Outward"
+   },
+   "speed": [
+    4.5,
+    10.5
+   ],
+   "drag": 2.2,
+   "lifetime": [
+    0.65,
+    0.92
+   ],
+   "size": [
+    [
+     0.0,
+     5.8
+    ],
+    [
+     0.45,
+     12.0
+    ],
+    [
+     1.0,
+     14.5
+    ]
+   ],
+   "rotation": [
+    0,
+    360
+   ],
+   "rotSpeed": [
+    -45,
+    45
+   ],
+   "color": [
+    [
+     0.0,
+     "amber"
+    ],
+    [
+     0.45,
+     "amber"
+    ],
+    [
+     1.0,
+     "crimson"
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.66
+    ],
+    [
+     0.18,
+     0.22
+    ],
+    [
+     0.76,
+     0.44
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ],
+   "lightEmission": 0.8,
+   "brightness": 1.02
+  },
+  {
+   "name": "b3_volcanic_rock_debris",
+   "kind": "debris",
+   "beat": "3",
+   "at": 1.8,
+   "life": 1.92,
+   "point": "ground",
+   "count": 18,
+   "shape": "rock",
+   "material": "Basalt",
+   "color": [
+    [
+     0.0,
+     "obsidian"
+    ],
+    [
+     0.35,
+     "char"
+    ],
+    [
+     1.0,
+     "obsidian"
+    ]
+   ],
+   "outline": "amber",
+   "size": [
+    0.85,
+    1.85
+   ],
+   "speed": [
+    18,
+    36
+   ],
+   "spread": 66,
+   "gravity": 44,
+   "floor": "hit"
+  },
+  {
+   "name": "b3_supernova_sparks_burst",
+   "kind": "sprite",
+   "beat": "3",
+   "at": 1.8,
+   "count": 120,
+   "point": "core",
+   "texture": "spark",
+   "shape": {
+    "type": "Sphere",
+    "size": [
+     4.8,
+     4.8,
+     4.8
+    ],
+    "inOut": "Outward"
+   },
+   "speed": [
+    24,
+    54
+   ],
+   "drag": 2.1,
+   "acceleration": [
+    0,
+    -10,
+    0
+   ],
+   "lifetime": [
+    0.6,
+    1.25
+   ],
+   "orientation": "VelocityParallel",
+   "squash": [
+    [
+     0.0,
+     1.8
+    ],
+    [
+     0.5,
+     0.95
+    ],
+    [
+     1.0,
+     0.25
+    ]
+   ],
+   "size": [
+    [
+     0.0,
+     1.15
+    ],
+    [
+     0.4,
+     0.78
+    ],
+    [
+     1.0,
+     0.14
+    ]
+   ],
+   "color": [
+    [
+     0.0,
+     "molten"
+    ],
+    [
+     0.25,
+     "gold"
+    ],
+    [
+     0.65,
+     "amber"
+    ],
+    [
+     1.0,
+     "crimson"
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.05
+    ],
+    [
+     0.68,
+     0.16
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ],
+   "lightEmission": 0.95,
+   "brightness": 1.05
+  },
+  {
+   "name": "b3_supernova_light",
+   "kind": "light",
+   "beat": "3",
+   "at": 1.79,
+   "life": 1.05,
+   "point": "core",
+   "color": [
+    [
+     0.0,
+     "molten"
+    ],
+    [
+     0.25,
+     "amber"
+    ],
+    [
+     0.72,
+     "crimson"
+    ],
+    [
+     1.0,
+     "char"
+    ]
+   ],
+   "range": [
+    [
+     0.0,
+     60
+    ],
+    [
+     0.5,
+     48
+    ],
+    [
+     1.0,
+     22
+    ]
+   ],
+   "brightness": [
+    [
+     0.0,
+     6.0
+    ],
+    [
+     0.16,
+     4.6
+    ],
+    [
+     0.62,
+     2.4
+    ],
+    [
+     1.0,
+     0.0
+    ]
+   ]
+  },
+  {
+   "name": "b4_scorched_ground_cracks",
+   "kind": "mesh",
+   "beat": "4",
+   "at": 1.84,
+   "life": 1.94,
+   "point": "ground",
+   "shell": "ground_crack_disc",
+   "shape": "disc",
+   "material": "Neon",
+   "texture": "magic_circle_solaris",
+   "surface": 1,
+   "color": [
+    [
+     0.0,
+     "molten"
+    ],
+    [
+     0.25,
+     "amber"
+    ],
+    [
+     0.62,
+     "crimson"
+    ],
+    [
+     1.0,
+     "char"
+    ]
+   ],
+   "scale": [
+    [
+     0.0,
+     [
+      4.5,
+      1.0,
+      4.5
+     ]
+    ],
+    [
+     0.08,
+     [
+      16.5,
+      1.0,
+      16.5
+     ]
+    ],
+    [
+     0.72,
+     [
+      17.8,
+      1.0,
+      17.8
+     ]
+    ],
+    [
+     1.0,
+     [
+      17.8,
+      1.0,
+      17.8
+     ]
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.48
+    ],
+    [
+     0.08,
+     0.16
+    ],
+    [
+     0.68,
+     0.28
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ]
+  },
+  {
+   "name": "b4_ground_crater_bowl",
+   "kind": "mesh",
+   "beat": "4",
+   "at": 2.62,
+   "life": 1.14,
+   "point": "ground",
+   "shell": "ground_crater_bowl",
+   "shape": "disc",
+   "material": "Neon",
+   "texture": "dust",
+   "surface": 1,
+   "color": [
+    [
+     0.0,
+     "amber"
+    ],
+    [
+     0.45,
+     "crimson"
+    ],
+    [
+     1.0,
+     "char"
+    ]
+   ],
+   "scale": [
+    [
+     0.0,
+     [
+      13.5,
+      2.2,
+      13.5
+     ]
+    ],
+    [
+     0.7,
+     [
+      14.2,
+      2.0,
+      14.2
+     ]
+    ],
+    [
+     1.0,
+     [
+      14.2,
+      1.4,
+      14.2
+     ]
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.62
+    ],
+    [
+     0.18,
+     0.36
+    ],
+    [
+     0.72,
+     0.56
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ]
+  },
+  {
+   "name": "b4_cooling_mandala_outer",
+   "kind": "mesh",
+   "beat": "4",
+   "at": 2.74,
+   "life": 1.04,
+   "point": "ground_hi",
+   "shell": "ground_crack_disc",
+   "shape": "disc",
+   "material": "Neon",
+   "texture": "magic_circle_solaris",
+   "surface": 1,
+   "edgeFade": 0.15,
+   "color": [
+    [
+     0.0,
+     "amber"
+    ],
+    [
+     0.45,
+     "crimson"
+    ],
+    [
+     1.0,
+     "char"
+    ]
+   ],
+   "spin": [
+    0,
+    14,
+    0
+   ],
+   "scale": [
+    [
+     0.0,
+     [
+      19.2,
+      1.0,
+      19.2
+     ]
+    ],
+    [
+     0.65,
+     [
+      20.6,
+      1.0,
+      20.6
+     ]
+    ],
+    [
+     1.0,
+     [
+      21.5,
+      1.0,
+      21.5
+     ]
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.44
+    ],
+    [
+     0.22,
+     0.3
+    ],
+    [
+     0.76,
+     0.66
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ]
+  },
+  {
+   "name": "b4_cooling_crown_halo",
+   "kind": "mesh",
+   "beat": "4",
+   "at": 2.75,
+   "life": 1.01,
+   "point": "crown_mid",
+   "shell": "shockwave_torus",
+   "shape": "torus",
+   "material": "Neon",
+   "texture": "magic_rune_pillar_band",
+   "surface": 1,
+   "color": [
+    [
+     0.0,
+     "amber"
+    ],
+    [
+     0.5,
+     "crimson"
+    ],
+    [
+     1.0,
+     "char"
+    ]
+   ],
+   "uvScroll": [
+    0.7,
+    0.15
+   ],
+   "spin": [
+    0,
+    -55,
+    0
+   ],
+   "move": [
+    [
+     0.0,
+     [
+      0,
+      0,
+      0
+     ]
+    ],
+    [
+     1.0,
+     [
+      0,
+      5.5,
+      0
+     ]
+    ]
+   ],
+   "scale": [
+    [
+     0.0,
+     [
+      11.5,
+      1.0,
+      11.5
+     ]
+    ],
+    [
+     0.65,
+     [
+      14.8,
+      0.7,
+      14.8
+     ]
+    ],
+    [
+     1.0,
+     [
+      16.5,
+      0.35,
+      16.5
+     ]
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.56
+    ],
+    [
+     0.24,
+     0.36
+    ],
+    [
+     0.75,
+     0.68
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ]
+  },
+  {
+   "name": "b4_cooling_ribbon_drift",
+   "kind": "mesh",
+   "beat": "4",
+   "at": 2.74,
+   "life": 1.02,
+   "point": "core",
+   "rotate": [
+    16,
+    40,
+    -12
+   ],
+   "shell": "slash_crescent",
+   "shape": "arc",
+   "material": "Neon",
+   "texture": "glow",
+   "surface": 1,
+   "edgeFade": 0.22,
+   "povTilt": 0.24,
+   "color": [
+    [
+     0.0,
+     "gold"
+    ],
+    [
+     0.45,
+     "amber"
+    ],
+    [
+     1.0,
+     "crimson"
+    ]
+   ],
+   "uvScroll": [
+    1.2,
+    0.0
+   ],
+   "spin": [
+    [
+     0.0,
+     [
+      0,
+      190,
+      10
+     ]
+    ],
+    [
+     1.0,
+     [
+      0,
+      45,
+      0
+     ]
+    ]
+   ],
+   "scale": [
+    [
+     0.0,
+     [
+      12.5,
+      2.8,
+      12.5
+     ]
+    ],
+    [
+     0.65,
+     [
+      15.5,
+      2.2,
+      15.5
+     ]
+    ],
+    [
+     1.0,
+     [
+      17.5,
+      1.2,
+      17.5
+     ]
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.52
+    ],
+    [
+     0.22,
+     0.34
+    ],
+    [
+     0.76,
+     0.68
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ]
+  },
+  {
+   "name": "b4_volcanic_ash_cloud_lit",
+   "kind": "sprite",
+   "beat": "4",
+   "at": 2.66,
+   "count": 2,
+   "point": "ground",
+   "orientation": "FacingCameraWorldUp",
+   "groundLift": 7.2,
+   "texture": "magic_shock_cloud_fb",
+   "lit": {
+    "top": "magic_shock_cloud_fb_lit_top",
+    "left": "magic_shock_cloud_fb_lit_left",
+    "right": "magic_shock_cloud_fb_lit_right",
+    "back": "magic_shock_cloud_fb_lit_back",
+    "front": "magic_shock_cloud_fb_lit_front"
+   },
+   "flipbook": {
+    "layout": "4x4",
+    "mode": "OneShot",
+    "fps": 14
+   },
+   "lifetime": 1.1,
+   "speed": [
+    0.8,
+    1.8
+   ],
+   "spread": 40,
+   "drag": 1.5,
+   "acceleration": [
+    0,
+    3.6,
+    0
+   ],
+   "size": [
+    [
+     0.0,
+     13.0
+    ],
+    [
+     0.45,
+     22.0
+    ],
+    [
+     1.0,
+     26.5
+    ]
+   ],
+   "rotation": [
+    0,
+    360
+   ],
+   "rotSpeed": [
+    -14,
+    14
+   ],
+   "color": [
+    [
+     0.0,
+     "crimson"
+    ],
+    [
+     0.38,
+     "char"
+    ],
+    [
+     1.0,
+     "obsidian"
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.66
+    ],
+    [
+     0.22,
+     0.28
+    ],
+    [
+     0.76,
+     0.58
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ],
+   "lightEmission": 0.22,
+   "lightInfluence": 0.28,
+   "brightness": 1.0
+  },
+  {
+   "name": "b4_volcanic_ash_plumes",
+   "kind": "sprite",
+   "beat": "4",
+   "at": 2.7,
+   "count": 10,
+   "point": "ground",
+   "orientation": "FacingCameraWorldUp",
+   "groundLift": 5.0,
+   "texture": "magic_shock_cloud_fb",
+   "flipbook": {
+    "layout": "4x4",
+    "mode": "OneShot",
+    "fps": 14,
+    "startRandom": true
+   },
+   "shape": {
+    "type": "Disc",
+    "size": [
+     24.0,
+     1.0,
+     24.0
+    ],
+    "inOut": "Outward"
+   },
+   "speed": [
+    1.8,
+    4.4
+   ],
+   "spread": 50,
+   "drag": 1.8,
+   "acceleration": [
+    0,
+    3.2,
+    0
+   ],
+   "lifetime": [
+    0.76,
+    1.05
+   ],
+   "size": [
+    [
+     0.0,
+     7.0
+    ],
+    [
+     0.45,
+     13.5
+    ],
+    [
+     1.0,
+     17.0
+    ]
+   ],
+   "rotation": [
+    0,
+    360
+   ],
+   "rotSpeed": [
+    -18,
+    18
+   ],
+   "color": [
+    [
+     0.0,
+     "amber"
+    ],
+    [
+     0.35,
+     "char"
+    ],
+    [
+     1.0,
+     "obsidian"
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.72
+    ],
+    [
+     0.24,
+     0.34
+    ],
+    [
+     0.78,
+     0.66
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ],
+   "lightEmission": 0.2,
+   "brightness": 1.0
+  },
+  {
+   "name": "b4_drifting_molten_embers",
+   "kind": "sprite",
+   "beat": "4",
+   "at": 2.72,
+   "count": 72,
+   "point": "core",
+   "texture": "star",
+   "shape": {
+    "type": "Sphere",
+    "size": [
+     28.0,
+     20.0,
+     28.0
+    ],
+    "inOut": "Outward"
+   },
+   "speed": [
+    1.5,
+    4.8
+   ],
+   "drag": 1.4,
+   "acceleration": [
+    0,
+    3.6,
+    0
+   ],
+   "lifetime": [
+    0.68,
+    1.04
+   ],
+   "size": [
+    [
+     0.0,
+     0.32
+    ],
+    [
+     0.32,
+     0.96
+    ],
+    [
+     1.0,
+     0.16
+    ]
+   ],
+   "rotation": [
+    0,
+    360
+   ],
+   "rotSpeed": [
+    -80,
+    80
+   ],
+   "color": [
+    [
+     0.0,
+     "molten"
+    ],
+    [
+     0.45,
+     "amber"
+    ],
+    [
+     1.0,
+     "crimson"
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.7
+    ],
+    [
+     0.22,
+     0.12
+    ],
+    [
+     0.78,
+     0.34
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ],
+   "lightEmission": 0.9,
+   "brightness": 1.05
+  },
+  {
+   "name": "b4_falling_ash_sparks",
+   "kind": "sprite",
+   "beat": "4",
+   "at": 2.78,
+   "count": 56,
+   "point": "core",
+   "texture": "spark",
+   "shape": {
+    "type": "Sphere",
+    "size": [
+     32.0,
+     18.0,
+     32.0
+    ],
+    "inOut": "Outward"
+   },
+   "speed": [
+    2.0,
+    6.0
+   ],
+   "drag": 1.6,
+   "acceleration": [
+    0,
+    -5.5,
+    0
+   ],
+   "lifetime": [
+    0.58,
+    0.98
+   ],
+   "orientation": "VelocityParallel",
+   "squash": [
+    [
+     0.0,
+     0.8
+    ],
+    [
+     0.5,
+     0.55
+    ],
+    [
+     1.0,
+     0.25
+    ]
+   ],
+   "size": [
+    [
+     0.0,
+     0.45
+    ],
+    [
+     0.4,
+     0.68
+    ],
+    [
+     1.0,
+     0.12
+    ]
+   ],
+   "color": [
+    [
+     0.0,
+     "amber"
+    ],
+    [
+     0.55,
+     "crimson"
+    ],
+    [
+     1.0,
+     "char"
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.65
+    ],
+    [
+     0.22,
+     0.18
+    ],
+    [
+     0.8,
+     0.48
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ],
+   "lightEmission": 0.85,
+   "brightness": 1.0
+  },
+  {
+   "name": "b4_afterglow_light",
+   "kind": "light",
+   "beat": "4",
+   "at": 2.75,
+   "life": 1.02,
+   "point": "ground_hi",
+   "color": [
+    [
+     0.0,
+     "amber"
+    ],
+    [
+     0.55,
+     "crimson"
+    ],
+    [
+     1.0,
+     "obsidian"
+    ]
+   ],
+   "range": [
+    [
+     0.0,
+     48
+    ],
+    [
+     0.55,
+     32
+    ],
+    [
+     1.0,
+     14
+    ]
+   ],
+   "brightness": [
+    [
+     0.0,
+     3.0
+    ],
+    [
+     0.45,
+     1.6
+    ],
+    [
+     1.0,
+     0.0
+    ]
+   ]
+  }
+ ]
+}

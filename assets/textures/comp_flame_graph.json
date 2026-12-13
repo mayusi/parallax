@@ -1,0 +1,91 @@
+{
+ "engine": "fx",
+ "recipe": "comp",
+ "about": "a graph look (kit/vfx/comp.py): EDIT the \"comp\" block - its ramp is white on purpose: put the scene's measured colours in it",
+ "frames": 16,
+ "grid": 4,
+ "cell": 256,
+ "comp": {
+  "loop": true,
+  "graph": {
+   "nodes": {
+    "core": {
+     "op": "shape",
+     "sdf": "disc",
+     "radius": 0.16,
+     "soft": 0.03,
+     "falloff": 0.16
+    },
+    "halo": {
+     "op": "shape",
+     "sdf": "ring",
+     "radius": 0.33,
+     "width": 0.05,
+     "soft": 0.02
+    },
+    "clouds": {
+     "op": "noise",
+     "scale": 5,
+     "octaves": 3,
+     "pan": [
+      1,
+      0
+     ],
+     "seed": 3,
+     "contrast": 1.6
+    },
+    "drift": {
+     "op": "noise",
+     "scale": 3,
+     "octaves": 2,
+     "pan": [
+      0,
+      1
+     ],
+     "seed": 11,
+     "contrast": 1.0
+    },
+    "torn": {
+     "op": "mul",
+     "a": "halo",
+     "b": "clouds"
+    },
+    "bent": {
+     "op": "warp",
+     "of": "torn",
+     "by": "drift",
+     "amount": 0.03
+    },
+    "both": {
+     "op": "max",
+     "a": "core",
+     "b": "bent"
+    }
+   },
+   "value": "both"
+  },
+  "ramp": [
+   [
+    0,
+    [
+     255,
+     255,
+     255
+    ]
+   ],
+   [
+    1,
+    [
+     255,
+     255,
+     255
+    ]
+   ]
+  ]
+ },
+ "post": {
+  "alpha": "coverage",
+  "tonemap": false,
+  "border": 0
+ }
+}

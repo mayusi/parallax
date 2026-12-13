@@ -1,0 +1,3642 @@
+{
+  "version": 3,
+  "tier": "simple",
+  "mode": "burst",
+  "name": "jade_sanctuary_bloom",
+  "about": "Avant-garde painterly non-violent healing & sanctuary buff: shimmering caustic jade spring pool, rising counter-spiraling botanical ribbons & curl-drifting leaf swarm, unfurling sacred lotus chalice with ForceField pearl-jade rim sheen, and gentle dew dissipation.",
+  "scale_tier": "medium",
+  "art_style": "avant_garde",
+  "gameplay_role": "heal_buff",
+  "duration": 3.2,
+  "beats": {
+    "awakening": 0.08,
+    "ribbons": 0.95,
+    "resonance": 1.8,
+    "dissipation": 2.6
+  },
+  "booth": {
+    "scene": "bare",
+    "stage": "combat",
+    "sky": "night",
+    "ground": "Basalt",
+    "hideMarkers": true,
+    "motion": {
+      "actor": false,
+      "weapon": false
+    },
+    "views": [
+      "hero",
+      "side",
+      "front",
+      "top"
+    ],
+    "viewDefs": {
+      "hero": {
+        "pos": [
+          20,
+          11.5,
+          20
+        ],
+        "look": [
+          0,
+          4.2,
+          0
+        ],
+        "fov": 52
+      },
+      "side": {
+        "pos": [
+          24,
+          7.5,
+          0
+        ],
+        "look": [
+          0,
+          4.2,
+          0
+        ],
+        "fov": 52
+      },
+      "front": {
+        "pos": [
+          0,
+          7.5,
+          24
+        ],
+        "look": [
+          0,
+          4.2,
+          0
+        ],
+        "fov": 52
+      },
+      "top": {
+        "pos": [
+          0,
+          28,
+          4
+        ],
+        "look": [
+          0,
+          3.5,
+          0
+        ],
+        "fov": 52
+      }
+    }
+  },
+  "palette": {
+    "jade": [
+      28,
+      224,
+      152
+    ],
+    "jade_deep": [
+      16,
+      162,
+      112
+    ],
+    "emerald": [
+      11,
+      94,
+      74
+    ],
+    "forest_shadow": [
+      6,
+      52,
+      42
+    ],
+    "mint_gold": [
+      250,
+      218,
+      118
+    ],
+    "mint_soft": [
+      172,
+      245,
+      208
+    ],
+    "pearl": [
+      250,
+      245,
+      226
+    ],
+    "amber_dew": [
+      240,
+      196,
+      84
+    ]
+  },
+  "layers": [
+    {
+      "name": "ground_emerald_pool",
+      "kind": "mesh",
+      "shell": "ground_crack_disc",
+      "material": "SmoothPlastic",
+      "toon": true,
+      "texture": "flow_water_caustic_fb",
+      "surface": 1,
+      "flipbook": {
+        "layout": "4x4",
+        "fps": 10,
+        "mode": "Loop"
+      },
+      "point": [
+        0,
+        0.07,
+        0
+      ],
+      "at": 0.0,
+      "life": 3.16,
+      "scale": [
+        [
+          0.0,
+          [
+            0.5,
+            0.1,
+            0.5
+          ]
+        ],
+        [
+          0.22,
+          [
+            14.4,
+            0.12,
+            14.4
+          ]
+        ],
+        [
+          0.58,
+          [
+            16.0,
+            0.14,
+            16.0
+          ]
+        ],
+        [
+          0.82,
+          [
+            12.4,
+            0.12,
+            12.4
+          ]
+        ],
+        [
+          1.0,
+          [
+            0.4,
+            0.08,
+            0.4
+          ]
+        ]
+      ],
+      "spin": [
+        0,
+        6,
+        0
+      ],
+      "color": [
+        [
+          0.0,
+          "emerald"
+        ],
+        [
+          0.55,
+          "forest_shadow"
+        ],
+        [
+          1.0,
+          "emerald"
+        ]
+      ],
+      "transparency": [
+        [
+          0.0,
+          1.0
+        ],
+        [
+          0.1,
+          0.16
+        ],
+        [
+          0.78,
+          0.22
+        ],
+        [
+          1.0,
+          1.0
+        ]
+      ],
+      "edgeFade": 0.14,
+      "beat": "awakening"
+    },
+    {
+      "name": "ground_caustic_net_a",
+      "kind": "mesh",
+      "shell": "ground_crack_disc",
+      "material": "Neon",
+      "texture": "flow_water_caustic_fb",
+      "surface": 1,
+      "flipbook": {
+        "layout": "4x4",
+        "fps": 12,
+        "mode": "Loop"
+      },
+      "point": [
+        0,
+        0.14,
+        0
+      ],
+      "at": 0.0,
+      "life": 3.16,
+      "scale": [
+        [
+          0.0,
+          [
+            0.4,
+            0.12,
+            0.4
+          ]
+        ],
+        [
+          0.24,
+          [
+            13.6,
+            0.14,
+            13.6
+          ]
+        ],
+        [
+          0.6,
+          [
+            15.2,
+            0.16,
+            15.2
+          ]
+        ],
+        [
+          0.84,
+          [
+            11.2,
+            0.14,
+            11.2
+          ]
+        ],
+        [
+          1.0,
+          [
+            0.3,
+            0.08,
+            0.3
+          ]
+        ]
+      ],
+      "spin": [
+        0,
+        12,
+        0
+      ],
+      "color": [
+        [
+          0.0,
+          "jade"
+        ],
+        [
+          0.55,
+          "jade_deep"
+        ],
+        [
+          0.85,
+          "jade"
+        ],
+        [
+          1.0,
+          "emerald"
+        ]
+      ],
+      "transparency": [
+        [
+          0.0,
+          1.0
+        ],
+        [
+          0.1,
+          0.3
+        ],
+        [
+          0.58,
+          0.26
+        ],
+        [
+          0.84,
+          0.4
+        ],
+        [
+          1.0,
+          1.0
+        ]
+      ],
+      "edgeFade": 0.16,
+      "beat": "awakening"
+    },
+    {
+      "name": "ground_caustic_net_b",
+      "kind": "mesh",
+      "shell": "ground_crack_disc",
+      "material": "Neon",
+      "texture": "flow_water_caustic_fb",
+      "surface": 1,
+      "flipbook": {
+        "layout": "4x4",
+        "fps": 10,
+        "mode": "Loop"
+      },
+      "point": [
+        0,
+        0.2,
+        0
+      ],
+      "at": 0.05,
+      "life": 3.09,
+      "scale": [
+        [
+          0.0,
+          [
+            0.3,
+            0.1,
+            0.3
+          ]
+        ],
+        [
+          0.25,
+          [
+            9.2,
+            0.12,
+            9.2
+          ]
+        ],
+        [
+          0.6,
+          [
+            10.8,
+            0.14,
+            10.8
+          ]
+        ],
+        [
+          0.84,
+          [
+            7.8,
+            0.12,
+            7.8
+          ]
+        ],
+        [
+          1.0,
+          [
+            0.3,
+            0.08,
+            0.3
+          ]
+        ]
+      ],
+      "spin": [
+        0,
+        -18,
+        0
+      ],
+      "color": [
+        [
+          0.0,
+          "amber_dew"
+        ],
+        [
+          0.5,
+          "mint_gold"
+        ],
+        [
+          0.82,
+          "jade"
+        ],
+        [
+          1.0,
+          "emerald"
+        ]
+      ],
+      "transparency": [
+        [
+          0.0,
+          1.0
+        ],
+        [
+          0.12,
+          0.4
+        ],
+        [
+          0.58,
+          0.34
+        ],
+        [
+          0.84,
+          0.48
+        ],
+        [
+          1.0,
+          1.0
+        ]
+      ],
+      "edgeFade": 0.18,
+      "beat": "awakening"
+    },
+    {
+      "name": "ground_sanctuary_halo_outer",
+      "kind": "mesh",
+      "shell": "shockwave_ring",
+      "material": "Neon",
+      "texture": "flow_water_caustic_fb",
+      "surface": 1,
+      "flipbook": {
+        "layout": "4x4",
+        "fps": 10,
+        "mode": "Loop"
+      },
+      "point": [
+        0,
+        0.24,
+        0
+      ],
+      "at": 0.04,
+      "life": 3.11,
+      "scale": [
+        [
+          0.0,
+          [
+            0.6,
+            0.16,
+            0.6
+          ]
+        ],
+        [
+          0.24,
+          [
+            14.6,
+            0.22,
+            14.6
+          ]
+        ],
+        [
+          0.6,
+          [
+            15.8,
+            0.26,
+            15.8
+          ]
+        ],
+        [
+          0.84,
+          [
+            12.0,
+            0.2,
+            12.0
+          ]
+        ],
+        [
+          1.0,
+          [
+            0.5,
+            0.12,
+            0.5
+          ]
+        ]
+      ],
+      "spin": [
+        0,
+        14,
+        0
+      ],
+      "color": [
+        [
+          0.0,
+          "jade"
+        ],
+        [
+          0.55,
+          "amber_dew"
+        ],
+        [
+          1.0,
+          "jade_deep"
+        ]
+      ],
+      "transparency": [
+        [
+          0.0,
+          1.0
+        ],
+        [
+          0.14,
+          0.34
+        ],
+        [
+          0.78,
+          0.44
+        ],
+        [
+          1.0,
+          1.0
+        ]
+      ],
+      "edgeFade": 0.15,
+      "beat": "awakening"
+    },
+    {
+      "name": "ground_sanctuary_rim_emerald",
+      "kind": "mesh",
+      "shell": "shockwave_torus",
+      "material": "SmoothPlastic",
+      "toon": true,
+      "outline": "forest_shadow",
+      "outlineWidth": 0.05,
+      "texture": "flow_water_caustic_fb",
+      "surface": 1,
+      "flipbook": {
+        "layout": "4x4",
+        "fps": 10,
+        "mode": "Loop"
+      },
+      "point": [
+        0,
+        0.2,
+        0
+      ],
+      "at": 0.06,
+      "life": 3.08,
+      "scale": [
+        [
+          0.0,
+          [
+            0.5,
+            0.16,
+            0.5
+          ]
+        ],
+        [
+          0.24,
+          [
+            14.4,
+            0.24,
+            14.4
+          ]
+        ],
+        [
+          0.6,
+          [
+            15.6,
+            0.28,
+            15.6
+          ]
+        ],
+        [
+          0.84,
+          [
+            11.8,
+            0.22,
+            11.8
+          ]
+        ],
+        [
+          1.0,
+          [
+            0.4,
+            0.14,
+            0.4
+          ]
+        ]
+      ],
+      "spin": [
+        0,
+        -16,
+        0
+      ],
+      "color": [
+        [
+          0.0,
+          "emerald"
+        ],
+        [
+          0.55,
+          "jade_deep"
+        ],
+        [
+          1.0,
+          "forest_shadow"
+        ]
+      ],
+      "transparency": [
+        [
+          0.0,
+          1.0
+        ],
+        [
+          0.14,
+          0.22
+        ],
+        [
+          0.8,
+          0.3
+        ],
+        [
+          1.0,
+          1.0
+        ]
+      ],
+      "beat": "awakening"
+    },
+    {
+      "name": "ground_caustic_ripple_wave",
+      "kind": "mesh",
+      "shell": "ground_crack_disc",
+      "material": "Neon",
+      "texture": "flow_wind_pressure_fb",
+      "surface": 1,
+      "flipbook": {
+        "layout": "4x4",
+        "fps": 12,
+        "mode": "Loop"
+      },
+      "point": [
+        0,
+        0.28,
+        0
+      ],
+      "at": 0.08,
+      "life": 0.9,
+      "scale": [
+        [
+          0.0,
+          [
+            1.8,
+            0.14,
+            1.8
+          ]
+        ],
+        [
+          0.5,
+          [
+            11.2,
+            0.16,
+            11.2
+          ]
+        ],
+        [
+          1.0,
+          [
+            16.4,
+            0.12,
+            16.4
+          ]
+        ]
+      ],
+      "spin": [
+        0,
+        20,
+        0
+      ],
+      "color": [
+        [
+          0.0,
+          "mint_soft"
+        ],
+        [
+          0.5,
+          "jade"
+        ],
+        [
+          1.0,
+          "emerald"
+        ]
+      ],
+      "transparency": [
+        [
+          0.0,
+          1.0
+        ],
+        [
+          0.16,
+          0.24
+        ],
+        [
+          0.72,
+          0.5
+        ],
+        [
+          1.0,
+          1.0
+        ]
+      ],
+      "edgeFade": 0.16,
+      "beat": "awakening"
+    },
+    {
+      "name": "fighter_sanctuary_highlight",
+      "kind": "highlight",
+      "target": "@body",
+      "fill": [
+        [
+          0.0,
+          "emerald"
+        ],
+        [
+          0.55,
+          "jade"
+        ],
+        [
+          1.0,
+          "emerald"
+        ]
+      ],
+      "outline": [
+        [
+          0.0,
+          "jade"
+        ],
+        [
+          0.55,
+          "mint_gold"
+        ],
+        [
+          1.0,
+          "jade"
+        ]
+      ],
+      "fillTransparency": [
+        [
+          0.0,
+          1.0
+        ],
+        [
+          0.15,
+          0.62
+        ],
+        [
+          0.8,
+          0.66
+        ],
+        [
+          1.0,
+          1.0
+        ]
+      ],
+      "outlineTransparency": [
+        [
+          0.0,
+          1.0
+        ],
+        [
+          0.15,
+          0.18
+        ],
+        [
+          0.8,
+          0.24
+        ],
+        [
+          1.0,
+          1.0
+        ]
+      ],
+      "depthMode": "Occluded",
+      "at": 0.05,
+      "life": 3.0,
+      "beat": "awakening"
+    },
+    {
+      "name": "fighter_emerald_aura_shell",
+      "kind": "mesh",
+      "shell": "aura_crown",
+      "material": "ForceField",
+      "texture": "flow_water_caustic_fb",
+      "surface": 1,
+      "flipbook": {
+        "layout": "4x4",
+        "fps": 10,
+        "mode": "Loop"
+      },
+      "point": [
+        0,
+        0.25,
+        0
+      ],
+      "at": 0.1,
+      "life": 2.92,
+      "scale": [
+        [
+          0.0,
+          [
+            2.4,
+            3.6,
+            2.4
+          ]
+        ],
+        [
+          0.25,
+          [
+            3.4,
+            5.0,
+            3.4
+          ]
+        ],
+        [
+          0.62,
+          [
+            3.8,
+            5.4,
+            3.8
+          ]
+        ],
+        [
+          0.85,
+          [
+            3.4,
+            4.8,
+            3.4
+          ]
+        ],
+        [
+          1.0,
+          [
+            2.4,
+            3.4,
+            2.4
+          ]
+        ]
+      ],
+      "spin": [
+        0,
+        22,
+        0
+      ],
+      "color": [
+        [
+          0.0,
+          "jade"
+        ],
+        [
+          0.55,
+          "mint_gold"
+        ],
+        [
+          1.0,
+          "emerald"
+        ]
+      ],
+      "transparency": [
+        [
+          0.0,
+          1.0
+        ],
+        [
+          0.14,
+          0.62
+        ],
+        [
+          0.6,
+          0.56
+        ],
+        [
+          0.84,
+          0.68
+        ],
+        [
+          1.0,
+          1.0
+        ]
+      ],
+      "beat": "awakening"
+    },
+    {
+      "name": "sanctuary_spring_light",
+      "kind": "light",
+      "point": [
+        0,
+        3.2,
+        0
+      ],
+      "at": 0.0,
+      "life": 3.14,
+      "color": [
+        [
+          0.0,
+          "jade"
+        ],
+        [
+          0.55,
+          "mint_gold"
+        ],
+        [
+          1.0,
+          "jade"
+        ]
+      ],
+      "brightness": [
+        [
+          0.0,
+          0.0
+        ],
+        [
+          0.18,
+          2.0
+        ],
+        [
+          0.58,
+          2.8
+        ],
+        [
+          0.84,
+          1.5
+        ],
+        [
+          1.0,
+          0.0
+        ]
+      ],
+      "range": 28,
+      "beat": "awakening"
+    },
+    {
+      "name": "spring_floor_mist_sprites",
+      "kind": "sprite",
+      "texture": "glow",
+      "point": [
+        0,
+        0.4,
+        0
+      ],
+      "shape": {
+        "type": "Disc",
+        "size": [
+          12.0,
+          0.4,
+          12.0
+        ]
+      },
+      "at": 0.08,
+      "for": 1.95,
+      "life": 1.0,
+      "rate": 10,
+      "speed": [
+        0.4,
+        1.1
+      ],
+      "spread": 18,
+      "direction": "Top",
+      "size": [
+        [
+          0.0,
+          1.2
+        ],
+        [
+          0.45,
+          2.6
+        ],
+        [
+          1.0,
+          3.2
+        ]
+      ],
+      "color": [
+        [
+          0.0,
+          "emerald"
+        ],
+        [
+          0.5,
+          "jade"
+        ],
+        [
+          1.0,
+          "mint_soft"
+        ]
+      ],
+      "transparency": [
+        [
+          0.0,
+          1.0
+        ],
+        [
+          0.25,
+          0.72
+        ],
+        [
+          0.75,
+          0.8
+        ],
+        [
+          1.0,
+          1.0
+        ]
+      ],
+      "lightEmission": 0.45,
+      "brightness": 0.92,
+      "groundLift": 0.55,
+      "beat": "awakening"
+    },
+    {
+      "name": "botanical_ribbon_up_a",
+      "kind": "mesh",
+      "shell": "wind_ribbon_wrap",
+      "material": "Neon",
+      "texture": "feather_energy_plume",
+      "surface": 1,
+      "uvScroll": [
+        0,
+        -0.75
+      ],
+      "point": [
+        0,
+        0.4,
+        0
+      ],
+      "at": 0.56,
+      "life": 1.9,
+      "move": [
+        [
+          0.0,
+          [
+            0,
+            0.0,
+            0
+          ]
+        ],
+        [
+          0.55,
+          [
+            0,
+            2.6,
+            0
+          ]
+        ],
+        [
+          1.0,
+          [
+            0,
+            5.2,
+            0
+          ]
+        ]
+      ],
+      "scale": [
+        [
+          0.0,
+          [
+            3.0,
+            1.8,
+            3.0
+          ]
+        ],
+        [
+          0.42,
+          [
+            7.4,
+            4.2,
+            7.4
+          ]
+        ],
+        [
+          0.82,
+          [
+            8.4,
+            4.8,
+            8.4
+          ]
+        ],
+        [
+          1.0,
+          [
+            6.2,
+            3.6,
+            6.2
+          ]
+        ]
+      ],
+      "spin": [
+        0,
+        82,
+        0
+      ],
+      "color": [
+        [
+          0.0,
+          "jade"
+        ],
+        [
+          0.5,
+          "amber_dew"
+        ],
+        [
+          1.0,
+          "jade_deep"
+        ]
+      ],
+      "transparency": [
+        [
+          0.0,
+          1.0
+        ],
+        [
+          0.18,
+          0.34
+        ],
+        [
+          0.74,
+          0.42
+        ],
+        [
+          1.0,
+          1.0
+        ]
+      ],
+      "beat": "ribbons"
+    },
+    {
+      "name": "botanical_ribbon_up_b",
+      "kind": "mesh",
+      "shell": "wind_ribbon_wrap",
+      "material": "SmoothPlastic",
+      "toon": true,
+      "outline": "forest_shadow",
+      "outlineWidth": 0.05,
+      "texture": "feather_energy_plume",
+      "surface": 1,
+      "uvScroll": [
+        0,
+        -0.6
+      ],
+      "point": [
+        0,
+        0.55,
+        0
+      ],
+      "rotate": [
+        0,
+        120,
+        0
+      ],
+      "at": 0.62,
+      "life": 1.86,
+      "move": [
+        [
+          0.0,
+          [
+            0,
+            0.0,
+            0
+          ]
+        ],
+        [
+          0.55,
+          [
+            0,
+            2.4,
+            0
+          ]
+        ],
+        [
+          1.0,
+          [
+            0,
+            4.8,
+            0
+          ]
+        ]
+      ],
+      "scale": [
+        [
+          0.0,
+          [
+            3.4,
+            1.8,
+            3.4
+          ]
+        ],
+        [
+          0.42,
+          [
+            8.0,
+            4.4,
+            8.0
+          ]
+        ],
+        [
+          0.82,
+          [
+            9.0,
+            5.0,
+            9.0
+          ]
+        ],
+        [
+          1.0,
+          [
+            6.6,
+            3.6,
+            6.6
+          ]
+        ]
+      ],
+      "spin": [
+        0,
+        -70,
+        0
+      ],
+      "color": [
+        [
+          0.0,
+          "emerald"
+        ],
+        [
+          0.55,
+          "jade_deep"
+        ],
+        [
+          1.0,
+          "forest_shadow"
+        ]
+      ],
+      "transparency": [
+        [
+          0.0,
+          1.0
+        ],
+        [
+          0.18,
+          0.26
+        ],
+        [
+          0.74,
+          0.36
+        ],
+        [
+          1.0,
+          1.0
+        ]
+      ],
+      "beat": "ribbons"
+    },
+    {
+      "name": "botanical_vortex_gold",
+      "kind": "mesh",
+      "shell": "vortex_spiral",
+      "material": "Neon",
+      "texture": "feather_energy_plume",
+      "surface": 1,
+      "uvScroll": [
+        0,
+        -0.95
+      ],
+      "point": [
+        0,
+        0.25,
+        0
+      ],
+      "at": 0.7,
+      "life": 1.82,
+      "move": [
+        [
+          0.0,
+          [
+            0,
+            0.0,
+            0
+          ]
+        ],
+        [
+          0.55,
+          [
+            0,
+            1.8,
+            0
+          ]
+        ],
+        [
+          1.0,
+          [
+            0,
+            3.6,
+            0
+          ]
+        ]
+      ],
+      "scale": [
+        [
+          0.0,
+          [
+            2.4,
+            2.8,
+            2.4
+          ]
+        ],
+        [
+          0.48,
+          [
+            6.0,
+            6.8,
+            6.0
+          ]
+        ],
+        [
+          0.84,
+          [
+            6.8,
+            7.6,
+            6.8
+          ]
+        ],
+        [
+          1.0,
+          [
+            5.2,
+            6.0,
+            5.2
+          ]
+        ]
+      ],
+      "spin": [
+        0,
+        98,
+        0
+      ],
+      "color": [
+        [
+          0.0,
+          "amber_dew"
+        ],
+        [
+          0.5,
+          "mint_gold"
+        ],
+        [
+          0.85,
+          "jade"
+        ],
+        [
+          1.0,
+          "emerald"
+        ]
+      ],
+      "transparency": [
+        [
+          0.0,
+          1.0
+        ],
+        [
+          0.2,
+          0.34
+        ],
+        [
+          0.74,
+          0.42
+        ],
+        [
+          1.0,
+          1.0
+        ]
+      ],
+      "beat": "ribbons"
+    },
+    {
+      "name": "botanical_ribbon_high_sheen",
+      "kind": "mesh",
+      "shell": "wind_ribbon_wrap",
+      "material": "ForceField",
+      "texture": "feather_energy_plume",
+      "surface": 1,
+      "uvScroll": [
+        0,
+        -0.55
+      ],
+      "point": [
+        0,
+        2.2,
+        0
+      ],
+      "rotate": [
+        0,
+        240,
+        0
+      ],
+      "at": 0.84,
+      "life": 1.76,
+      "move": [
+        [
+          0.0,
+          [
+            0,
+            0.0,
+            0
+          ]
+        ],
+        [
+          0.6,
+          [
+            0,
+            2.2,
+            0
+          ]
+        ],
+        [
+          1.0,
+          [
+            0,
+            4.2,
+            0
+          ]
+        ]
+      ],
+      "scale": [
+        [
+          0.0,
+          [
+            4.0,
+            2.0,
+            4.0
+          ]
+        ],
+        [
+          0.5,
+          [
+            8.6,
+            3.8,
+            8.6
+          ]
+        ],
+        [
+          1.0,
+          [
+            9.6,
+            4.2,
+            9.6
+          ]
+        ]
+      ],
+      "spin": [
+        0,
+        54,
+        0
+      ],
+      "color": [
+        [
+          0.0,
+          "mint_gold"
+        ],
+        [
+          0.55,
+          "pearl"
+        ],
+        [
+          1.0,
+          "jade"
+        ]
+      ],
+      "transparency": [
+        [
+          0.0,
+          1.0
+        ],
+        [
+          0.22,
+          0.46
+        ],
+        [
+          0.74,
+          0.56
+        ],
+        [
+          1.0,
+          1.0
+        ]
+      ],
+      "beat": "ribbons"
+    },
+    {
+      "name": "healing_mote_swarm_jade",
+      "kind": "swarm",
+      "point": [
+        0,
+        0.9,
+        0
+      ],
+      "shape": "Ball",
+      "spread": 180,
+      "at": 0.65,
+      "life": 2.38,
+      "count": 48,
+      "speed": [
+        1.8,
+        3.6
+      ],
+      "size": 0.4,
+      "color": [
+        [
+          0.0,
+          "emerald"
+        ],
+        [
+          0.35,
+          "jade"
+        ],
+        [
+          0.75,
+          "mint_gold"
+        ],
+        [
+          1.0,
+          "pearl"
+        ]
+      ],
+      "curl": {
+        "strength": 7.5,
+        "scale": 4.2,
+        "speed": 0.35
+      },
+      "attract": {
+        "point": [
+          0,
+          7.6,
+          0
+        ],
+        "strength": 3.4,
+        "swirl": 5.6
+      },
+      "gravity": 0,
+      "drag": 0.85,
+      "beat": "ribbons"
+    },
+    {
+      "name": "healing_mote_swarm_gold",
+      "kind": "swarm",
+      "point": [
+        0,
+        1.6,
+        0
+      ],
+      "shape": "Ball",
+      "spread": 180,
+      "at": 0.82,
+      "life": 2.25,
+      "count": 34,
+      "speed": [
+        1.4,
+        3.0
+      ],
+      "size": 0.36,
+      "color": [
+        [
+          0.0,
+          "amber_dew"
+        ],
+        [
+          0.45,
+          "mint_gold"
+        ],
+        [
+          0.85,
+          "pearl"
+        ],
+        [
+          1.0,
+          "mint_soft"
+        ]
+      ],
+      "curl": {
+        "strength": 6.0,
+        "scale": 3.8,
+        "speed": 0.42
+      },
+      "attract": {
+        "point": [
+          0,
+          8.6,
+          0
+        ],
+        "strength": 3.0,
+        "swirl": -4.8
+      },
+      "gravity": 0,
+      "drag": 0.75,
+      "beat": "ribbons"
+    },
+    {
+      "name": "drifting_leaf_cloud_jade",
+      "kind": "sprite",
+      "texture": "heal_petal_leaf",
+      "point": [
+        0,
+        0.8,
+        0
+      ],
+      "shape": {
+        "type": "Cylinder",
+        "size": [
+          13.2,
+          1.2,
+          13.2
+        ]
+      },
+      "at": 0.62,
+      "for": 1.4,
+      "life": 1.05,
+      "rate": 26,
+      "speed": [
+        1.8,
+        3.6
+      ],
+      "spread": 26,
+      "direction": "Top",
+      "gravity": -0.5,
+      "drag": 0.85,
+      "rot": [
+        0,
+        360
+      ],
+      "rotSpeed": [
+        -90,
+        90
+      ],
+      "size": [
+        [
+          0.0,
+          0.34
+        ],
+        [
+          0.22,
+          1.18
+        ],
+        [
+          0.76,
+          1.04
+        ],
+        [
+          1.0,
+          0.28
+        ]
+      ],
+      "color": [
+        [
+          0.0,
+          "emerald"
+        ],
+        [
+          0.32,
+          "jade"
+        ],
+        [
+          0.75,
+          "mint_soft"
+        ],
+        [
+          1.0,
+          "pearl"
+        ]
+      ],
+      "transparency": [
+        [
+          0.0,
+          1.0
+        ],
+        [
+          0.15,
+          0.06
+        ],
+        [
+          0.78,
+          0.16
+        ],
+        [
+          1.0,
+          1.0
+        ]
+      ],
+      "lightEmission": 0.5,
+      "brightness": 0.98,
+      "groundLift": 1.2,
+      "beat": "ribbons"
+    },
+    {
+      "name": "drifting_leaf_cloud_emerald",
+      "kind": "sprite",
+      "texture": "heal_petal_leaf",
+      "point": [
+        0,
+        0.6,
+        0
+      ],
+      "shape": {
+        "type": "Cylinder",
+        "size": [
+          14.2,
+          1.2,
+          14.2
+        ]
+      },
+      "at": 0.68,
+      "for": 1.36,
+      "life": 1.05,
+      "rate": 22,
+      "speed": [
+        1.5,
+        3.1
+      ],
+      "spread": 32,
+      "direction": "Top",
+      "gravity": -0.35,
+      "drag": 0.9,
+      "rot": [
+        0,
+        360
+      ],
+      "rotSpeed": [
+        -70,
+        70
+      ],
+      "size": [
+        [
+          0.0,
+          0.38
+        ],
+        [
+          0.24,
+          1.28
+        ],
+        [
+          0.78,
+          1.1
+        ],
+        [
+          1.0,
+          0.3
+        ]
+      ],
+      "color": [
+        [
+          0.0,
+          "forest_shadow"
+        ],
+        [
+          0.35,
+          "emerald"
+        ],
+        [
+          0.75,
+          "jade_deep"
+        ],
+        [
+          1.0,
+          "jade"
+        ]
+      ],
+      "transparency": [
+        [
+          0.0,
+          1.0
+        ],
+        [
+          0.14,
+          0.03
+        ],
+        [
+          0.78,
+          0.14
+        ],
+        [
+          1.0,
+          1.0
+        ]
+      ],
+      "lightEmission": 0.18,
+      "brightness": 0.9,
+      "groundLift": 1.2,
+      "beat": "ribbons"
+    },
+    {
+      "name": "drifting_gold_sparkles",
+      "kind": "sprite",
+      "texture": "star",
+      "point": [
+        0,
+        1.2,
+        0
+      ],
+      "shape": {
+        "type": "Cylinder",
+        "size": [
+          12.4,
+          1.6,
+          12.4
+        ]
+      },
+      "at": 0.76,
+      "for": 1.34,
+      "life": 0.96,
+      "rate": 18,
+      "speed": [
+        1.6,
+        3.2
+      ],
+      "spread": 24,
+      "direction": "Top",
+      "rot": [
+        0,
+        180
+      ],
+      "rotSpeed": [
+        -55,
+        55
+      ],
+      "size": [
+        [
+          0.0,
+          0.12
+        ],
+        [
+          0.24,
+          0.76
+        ],
+        [
+          0.74,
+          0.5
+        ],
+        [
+          1.0,
+          0.06
+        ]
+      ],
+      "color": [
+        [
+          0.0,
+          "mint_gold"
+        ],
+        [
+          0.5,
+          "pearl"
+        ],
+        [
+          1.0,
+          "amber_dew"
+        ]
+      ],
+      "transparency": [
+        [
+          0.0,
+          1.0
+        ],
+        [
+          0.18,
+          0.12
+        ],
+        [
+          0.75,
+          0.26
+        ],
+        [
+          1.0,
+          1.0
+        ]
+      ],
+      "lightEmission": 0.68,
+      "brightness": 1.02,
+      "groundLift": 1.0,
+      "beat": "ribbons"
+    },
+    {
+      "name": "lotus_petal_1",
+      "kind": "mesh",
+      "shell": "wing_feather_fan",
+      "texture": "feather_energy_plume",
+      "surface": 1,
+      "point": [
+        0.0,
+        0.35,
+        3.8
+      ],
+      "rotate": [
+        40,
+        0,
+        0
+      ],
+      "at": 1.4,
+      "life": 1.26,
+      "scale": [
+        [
+          0.0,
+          [
+            1.4,
+            0.8,
+            0.9
+          ]
+        ],
+        [
+          0.28,
+          [
+            6.2,
+            5.8,
+            2.6
+          ]
+        ],
+        [
+          0.72,
+          [
+            6.8,
+            6.4,
+            2.8
+          ]
+        ],
+        [
+          1.0,
+          [
+            5.0,
+            4.2,
+            2.0
+          ]
+        ]
+      ],
+      "transparency": [
+        [
+          0.0,
+          1.0
+        ],
+        [
+          0.2,
+          0.12
+        ],
+        [
+          0.74,
+          0.2
+        ],
+        [
+          1.0,
+          1.0
+        ]
+      ],
+      "beat": "resonance",
+      "material": "SmoothPlastic",
+      "toon": true,
+      "outline": "forest_shadow",
+      "outlineWidth": 0.06,
+      "color": [
+        [
+          0.0,
+          "emerald"
+        ],
+        [
+          0.45,
+          "jade_deep"
+        ],
+        [
+          0.85,
+          "jade"
+        ],
+        [
+          1.0,
+          "emerald"
+        ]
+      ]
+    },
+    {
+      "name": "lotus_petal_2",
+      "kind": "mesh",
+      "shell": "wing_feather_fan",
+      "texture": "feather_energy_plume",
+      "surface": 1,
+      "point": [
+        3.29,
+        0.35,
+        1.9
+      ],
+      "rotate": [
+        40,
+        60,
+        0
+      ],
+      "at": 1.44,
+      "life": 1.26,
+      "scale": [
+        [
+          0.0,
+          [
+            1.4,
+            0.8,
+            0.9
+          ]
+        ],
+        [
+          0.28,
+          [
+            6.2,
+            5.8,
+            2.6
+          ]
+        ],
+        [
+          0.72,
+          [
+            6.8,
+            6.4,
+            2.8
+          ]
+        ],
+        [
+          1.0,
+          [
+            5.0,
+            4.2,
+            2.0
+          ]
+        ]
+      ],
+      "transparency": [
+        [
+          0.0,
+          1.0
+        ],
+        [
+          0.2,
+          0.18
+        ],
+        [
+          0.74,
+          0.28
+        ],
+        [
+          1.0,
+          1.0
+        ]
+      ],
+      "beat": "resonance",
+      "material": "Neon",
+      "color": [
+        [
+          0.0,
+          "jade"
+        ],
+        [
+          0.45,
+          "mint_gold"
+        ],
+        [
+          0.85,
+          "pearl"
+        ],
+        [
+          1.0,
+          "jade"
+        ]
+      ]
+    },
+    {
+      "name": "lotus_petal_3",
+      "kind": "mesh",
+      "shell": "wing_feather_fan",
+      "texture": "feather_energy_plume",
+      "surface": 1,
+      "point": [
+        3.29,
+        0.35,
+        -1.9
+      ],
+      "rotate": [
+        40,
+        120,
+        0
+      ],
+      "at": 1.4,
+      "life": 1.26,
+      "scale": [
+        [
+          0.0,
+          [
+            1.4,
+            0.8,
+            0.9
+          ]
+        ],
+        [
+          0.28,
+          [
+            6.2,
+            5.8,
+            2.6
+          ]
+        ],
+        [
+          0.72,
+          [
+            6.8,
+            6.4,
+            2.8
+          ]
+        ],
+        [
+          1.0,
+          [
+            5.0,
+            4.2,
+            2.0
+          ]
+        ]
+      ],
+      "transparency": [
+        [
+          0.0,
+          1.0
+        ],
+        [
+          0.2,
+          0.12
+        ],
+        [
+          0.74,
+          0.2
+        ],
+        [
+          1.0,
+          1.0
+        ]
+      ],
+      "beat": "resonance",
+      "material": "SmoothPlastic",
+      "toon": true,
+      "outline": "forest_shadow",
+      "outlineWidth": 0.06,
+      "color": [
+        [
+          0.0,
+          "emerald"
+        ],
+        [
+          0.45,
+          "jade_deep"
+        ],
+        [
+          0.85,
+          "jade"
+        ],
+        [
+          1.0,
+          "emerald"
+        ]
+      ]
+    },
+    {
+      "name": "lotus_petal_4",
+      "kind": "mesh",
+      "shell": "wing_feather_fan",
+      "texture": "feather_energy_plume",
+      "surface": 1,
+      "point": [
+        0.0,
+        0.35,
+        -3.8
+      ],
+      "rotate": [
+        40,
+        180,
+        0
+      ],
+      "at": 1.44,
+      "life": 1.26,
+      "scale": [
+        [
+          0.0,
+          [
+            1.4,
+            0.8,
+            0.9
+          ]
+        ],
+        [
+          0.28,
+          [
+            6.2,
+            5.8,
+            2.6
+          ]
+        ],
+        [
+          0.72,
+          [
+            6.8,
+            6.4,
+            2.8
+          ]
+        ],
+        [
+          1.0,
+          [
+            5.0,
+            4.2,
+            2.0
+          ]
+        ]
+      ],
+      "transparency": [
+        [
+          0.0,
+          1.0
+        ],
+        [
+          0.2,
+          0.18
+        ],
+        [
+          0.74,
+          0.28
+        ],
+        [
+          1.0,
+          1.0
+        ]
+      ],
+      "beat": "resonance",
+      "material": "Neon",
+      "color": [
+        [
+          0.0,
+          "jade"
+        ],
+        [
+          0.45,
+          "mint_gold"
+        ],
+        [
+          0.85,
+          "pearl"
+        ],
+        [
+          1.0,
+          "jade"
+        ]
+      ]
+    },
+    {
+      "name": "lotus_petal_5",
+      "kind": "mesh",
+      "shell": "wing_feather_fan",
+      "texture": "feather_energy_plume",
+      "surface": 1,
+      "point": [
+        -3.29,
+        0.35,
+        -1.9
+      ],
+      "rotate": [
+        40,
+        240,
+        0
+      ],
+      "at": 1.4,
+      "life": 1.26,
+      "scale": [
+        [
+          0.0,
+          [
+            1.4,
+            0.8,
+            0.9
+          ]
+        ],
+        [
+          0.28,
+          [
+            6.2,
+            5.8,
+            2.6
+          ]
+        ],
+        [
+          0.72,
+          [
+            6.8,
+            6.4,
+            2.8
+          ]
+        ],
+        [
+          1.0,
+          [
+            5.0,
+            4.2,
+            2.0
+          ]
+        ]
+      ],
+      "transparency": [
+        [
+          0.0,
+          1.0
+        ],
+        [
+          0.2,
+          0.12
+        ],
+        [
+          0.74,
+          0.2
+        ],
+        [
+          1.0,
+          1.0
+        ]
+      ],
+      "beat": "resonance",
+      "material": "SmoothPlastic",
+      "toon": true,
+      "outline": "forest_shadow",
+      "outlineWidth": 0.06,
+      "color": [
+        [
+          0.0,
+          "emerald"
+        ],
+        [
+          0.45,
+          "jade_deep"
+        ],
+        [
+          0.85,
+          "jade"
+        ],
+        [
+          1.0,
+          "emerald"
+        ]
+      ]
+    },
+    {
+      "name": "lotus_petal_6",
+      "kind": "mesh",
+      "shell": "wing_feather_fan",
+      "texture": "feather_energy_plume",
+      "surface": 1,
+      "point": [
+        -3.29,
+        0.35,
+        1.9
+      ],
+      "rotate": [
+        40,
+        300,
+        0
+      ],
+      "at": 1.44,
+      "life": 1.26,
+      "scale": [
+        [
+          0.0,
+          [
+            1.4,
+            0.8,
+            0.9
+          ]
+        ],
+        [
+          0.28,
+          [
+            6.2,
+            5.8,
+            2.6
+          ]
+        ],
+        [
+          0.72,
+          [
+            6.8,
+            6.4,
+            2.8
+          ]
+        ],
+        [
+          1.0,
+          [
+            5.0,
+            4.2,
+            2.0
+          ]
+        ]
+      ],
+      "transparency": [
+        [
+          0.0,
+          1.0
+        ],
+        [
+          0.2,
+          0.18
+        ],
+        [
+          0.74,
+          0.28
+        ],
+        [
+          1.0,
+          1.0
+        ]
+      ],
+      "beat": "resonance",
+      "material": "Neon",
+      "color": [
+        [
+          0.0,
+          "jade"
+        ],
+        [
+          0.45,
+          "mint_gold"
+        ],
+        [
+          0.85,
+          "pearl"
+        ],
+        [
+          1.0,
+          "jade"
+        ]
+      ]
+    },
+    {
+      "name": "lotus_inner_sheen_1",
+      "kind": "mesh",
+      "shell": "wing_feather_fan",
+      "material": "ForceField",
+      "texture": "feather_energy_plume",
+      "surface": 1,
+      "point": [
+        1.45,
+        0.5,
+        2.51
+      ],
+      "rotate": [
+        20,
+        30,
+        0
+      ],
+      "at": 1.46,
+      "life": 1.2,
+      "scale": [
+        [
+          0.0,
+          [
+            1.2,
+            1.0,
+            0.8
+          ]
+        ],
+        [
+          0.32,
+          [
+            4.8,
+            6.2,
+            2.2
+          ]
+        ],
+        [
+          0.74,
+          [
+            5.4,
+            6.8,
+            2.4
+          ]
+        ],
+        [
+          1.0,
+          [
+            4.0,
+            4.8,
+            1.8
+          ]
+        ]
+      ],
+      "color": [
+        [
+          0.0,
+          "mint_gold"
+        ],
+        [
+          0.5,
+          "pearl"
+        ],
+        [
+          1.0,
+          "mint_soft"
+        ]
+      ],
+      "transparency": [
+        [
+          0.0,
+          1.0
+        ],
+        [
+          0.24,
+          0.36
+        ],
+        [
+          0.74,
+          0.46
+        ],
+        [
+          1.0,
+          1.0
+        ]
+      ],
+      "beat": "resonance"
+    },
+    {
+      "name": "lotus_inner_sheen_2",
+      "kind": "mesh",
+      "shell": "wing_feather_fan",
+      "material": "ForceField",
+      "texture": "feather_energy_plume",
+      "surface": 1,
+      "point": [
+        1.45,
+        0.5,
+        -2.51
+      ],
+      "rotate": [
+        20,
+        150,
+        0
+      ],
+      "at": 1.46,
+      "life": 1.2,
+      "scale": [
+        [
+          0.0,
+          [
+            1.2,
+            1.0,
+            0.8
+          ]
+        ],
+        [
+          0.32,
+          [
+            4.8,
+            6.2,
+            2.2
+          ]
+        ],
+        [
+          0.74,
+          [
+            5.4,
+            6.8,
+            2.4
+          ]
+        ],
+        [
+          1.0,
+          [
+            4.0,
+            4.8,
+            1.8
+          ]
+        ]
+      ],
+      "color": [
+        [
+          0.0,
+          "mint_gold"
+        ],
+        [
+          0.5,
+          "pearl"
+        ],
+        [
+          1.0,
+          "mint_soft"
+        ]
+      ],
+      "transparency": [
+        [
+          0.0,
+          1.0
+        ],
+        [
+          0.24,
+          0.36
+        ],
+        [
+          0.74,
+          0.46
+        ],
+        [
+          1.0,
+          1.0
+        ]
+      ],
+      "beat": "resonance"
+    },
+    {
+      "name": "lotus_inner_sheen_3",
+      "kind": "mesh",
+      "shell": "wing_feather_fan",
+      "material": "ForceField",
+      "texture": "feather_energy_plume",
+      "surface": 1,
+      "point": [
+        -2.9,
+        0.5,
+        -0.0
+      ],
+      "rotate": [
+        20,
+        270,
+        0
+      ],
+      "at": 1.46,
+      "life": 1.2,
+      "scale": [
+        [
+          0.0,
+          [
+            1.2,
+            1.0,
+            0.8
+          ]
+        ],
+        [
+          0.32,
+          [
+            4.8,
+            6.2,
+            2.2
+          ]
+        ],
+        [
+          0.74,
+          [
+            5.4,
+            6.8,
+            2.4
+          ]
+        ],
+        [
+          1.0,
+          [
+            4.0,
+            4.8,
+            1.8
+          ]
+        ]
+      ],
+      "color": [
+        [
+          0.0,
+          "mint_gold"
+        ],
+        [
+          0.5,
+          "pearl"
+        ],
+        [
+          1.0,
+          "mint_soft"
+        ]
+      ],
+      "transparency": [
+        [
+          0.0,
+          1.0
+        ],
+        [
+          0.24,
+          0.36
+        ],
+        [
+          0.74,
+          0.46
+        ],
+        [
+          1.0,
+          1.0
+        ]
+      ],
+      "beat": "resonance"
+    },
+    {
+      "name": "lotus_chalice_crown",
+      "kind": "mesh",
+      "shell": "aura_crown",
+      "material": "SmoothPlastic",
+      "toon": true,
+      "outline": "forest_shadow",
+      "outlineWidth": 0.05,
+      "texture": "feather_energy_plume",
+      "surface": 1,
+      "uvScroll": [
+        0,
+        -0.25
+      ],
+      "point": [
+        0,
+        0.22,
+        0
+      ],
+      "at": 1.44,
+      "life": 1.24,
+      "scale": [
+        [
+          0.0,
+          [
+            3.0,
+            0.6,
+            3.0
+          ]
+        ],
+        [
+          0.3,
+          [
+            7.2,
+            3.2,
+            7.2
+          ]
+        ],
+        [
+          0.74,
+          [
+            7.8,
+            3.6,
+            7.8
+          ]
+        ],
+        [
+          1.0,
+          [
+            6.4,
+            2.4,
+            6.4
+          ]
+        ]
+      ],
+      "spin": [
+        0,
+        16,
+        0
+      ],
+      "color": [
+        [
+          0.0,
+          "emerald"
+        ],
+        [
+          0.5,
+          "jade_deep"
+        ],
+        [
+          1.0,
+          "emerald"
+        ]
+      ],
+      "transparency": [
+        [
+          0.0,
+          1.0
+        ],
+        [
+          0.22,
+          0.34
+        ],
+        [
+          0.74,
+          0.42
+        ],
+        [
+          1.0,
+          1.0
+        ]
+      ],
+      "beat": "resonance"
+    },
+    {
+      "name": "lotus_chalice_rim_sheen",
+      "kind": "mesh",
+      "shell": "aura_crown",
+      "material": "ForceField",
+      "texture": "feather_energy_plume",
+      "surface": 1,
+      "point": [
+        0,
+        0.28,
+        0
+      ],
+      "at": 1.48,
+      "life": 1.2,
+      "scale": [
+        [
+          0.0,
+          [
+            3.4,
+            0.8,
+            3.4
+          ]
+        ],
+        [
+          0.32,
+          [
+            8.2,
+            4.4,
+            8.2
+          ]
+        ],
+        [
+          0.74,
+          [
+            8.8,
+            4.8,
+            8.8
+          ]
+        ],
+        [
+          1.0,
+          [
+            7.2,
+            3.4,
+            7.2
+          ]
+        ]
+      ],
+      "spin": [
+        0,
+        -14,
+        0
+      ],
+      "color": [
+        [
+          0.0,
+          "pearl"
+        ],
+        [
+          0.5,
+          "mint_gold"
+        ],
+        [
+          1.0,
+          "jade"
+        ]
+      ],
+      "transparency": [
+        [
+          0.0,
+          1.0
+        ],
+        [
+          0.24,
+          0.48
+        ],
+        [
+          0.72,
+          0.58
+        ],
+        [
+          1.0,
+          1.0
+        ]
+      ],
+      "beat": "resonance"
+    },
+    {
+      "name": "sanctuary_light_veil",
+      "kind": "mesh",
+      "shape": "tube",
+      "params": {
+        "rTop": 4.2,
+        "rBot": 3.0,
+        "h": 9.2
+      },
+      "material": "Neon",
+      "texture": "magic_rune_pillar_band",
+      "surface": 1,
+      "uvScroll": [
+        0.08,
+        -0.35
+      ],
+      "point": [
+        0,
+        0.2,
+        0
+      ],
+      "pivot": "base",
+      "at": 1.5,
+      "life": 1.18,
+      "scale": [
+        [
+          0.0,
+          [
+            0.7,
+            0.2,
+            0.7
+          ]
+        ],
+        [
+          0.28,
+          [
+            1.0,
+            1.0,
+            1.0
+          ]
+        ],
+        [
+          0.74,
+          [
+            1.06,
+            1.05,
+            1.06
+          ]
+        ],
+        [
+          1.0,
+          [
+            0.92,
+            0.9,
+            0.92
+          ]
+        ]
+      ],
+      "spin": [
+        0,
+        12,
+        0
+      ],
+      "color": [
+        [
+          0.0,
+          "jade"
+        ],
+        [
+          0.5,
+          "mint_gold"
+        ],
+        [
+          1.0,
+          "mint_soft"
+        ]
+      ],
+      "transparency": [
+        [
+          0.0,
+          1.0
+        ],
+        [
+          0.26,
+          0.66
+        ],
+        [
+          0.72,
+          0.7
+        ],
+        [
+          1.0,
+          1.0
+        ]
+      ],
+      "beat": "resonance"
+    },
+    {
+      "name": "sanctuary_canopy_halo",
+      "kind": "mesh",
+      "shell": "shockwave_ring",
+      "material": "Neon",
+      "texture": "flow_water_caustic_fb",
+      "surface": 1,
+      "flipbook": {
+        "layout": "4x4",
+        "fps": 10,
+        "mode": "Loop"
+      },
+      "point": [
+        0,
+        7.2,
+        0
+      ],
+      "at": 1.54,
+      "life": 1.14,
+      "scale": [
+        [
+          0.0,
+          [
+            2.4,
+            0.2,
+            2.4
+          ]
+        ],
+        [
+          0.36,
+          [
+            7.8,
+            0.26,
+            7.8
+          ]
+        ],
+        [
+          0.76,
+          [
+            8.6,
+            0.28,
+            8.6
+          ]
+        ],
+        [
+          1.0,
+          [
+            6.8,
+            0.2,
+            6.8
+          ]
+        ]
+      ],
+      "spin": [
+        0,
+        -24,
+        0
+      ],
+      "color": [
+        [
+          0.0,
+          "amber_dew"
+        ],
+        [
+          0.5,
+          "mint_gold"
+        ],
+        [
+          1.0,
+          "jade"
+        ]
+      ],
+      "transparency": [
+        [
+          0.0,
+          1.0
+        ],
+        [
+          0.24,
+          0.38
+        ],
+        [
+          0.74,
+          0.48
+        ],
+        [
+          1.0,
+          1.0
+        ]
+      ],
+      "edgeFade": 0.18,
+      "beat": "resonance"
+    },
+    {
+      "name": "resonance_caustic_pulse",
+      "kind": "mesh",
+      "shell": "ground_crack_disc",
+      "material": "Neon",
+      "texture": "flow_wind_pressure_fb",
+      "surface": 1,
+      "flipbook": {
+        "layout": "4x4",
+        "fps": 12,
+        "mode": "Loop"
+      },
+      "point": [
+        0,
+        0.3,
+        0
+      ],
+      "at": 1.58,
+      "life": 1.08,
+      "scale": [
+        [
+          0.0,
+          [
+            3.0,
+            0.14,
+            3.0
+          ]
+        ],
+        [
+          0.5,
+          [
+            14.8,
+            0.16,
+            14.8
+          ]
+        ],
+        [
+          1.0,
+          [
+            16.8,
+            0.12,
+            16.8
+          ]
+        ]
+      ],
+      "spin": [
+        0,
+        22,
+        0
+      ],
+      "color": [
+        [
+          0.0,
+          "mint_gold"
+        ],
+        [
+          0.5,
+          "jade"
+        ],
+        [
+          1.0,
+          "emerald"
+        ]
+      ],
+      "transparency": [
+        [
+          0.0,
+          1.0
+        ],
+        [
+          0.18,
+          0.24
+        ],
+        [
+          0.7,
+          0.48
+        ],
+        [
+          1.0,
+          1.0
+        ]
+      ],
+      "edgeFade": 0.16,
+      "beat": "resonance"
+    },
+    {
+      "name": "sanctuary_sunbeam_1",
+      "kind": "beam",
+      "from": [
+        3.4,
+        0.2,
+        2.2
+      ],
+      "to": [
+        1.4,
+        9.6,
+        0.9
+      ],
+      "texture": "feather_energy_plume",
+      "textureSpeed": -0.55,
+      "textureLength": 8.0,
+      "width": [
+        [
+          0.0,
+          0.3
+        ],
+        [
+          0.4,
+          1.4
+        ],
+        [
+          0.8,
+          1.1
+        ],
+        [
+          1.0,
+          0.2
+        ]
+      ],
+      "brightness": 1.1,
+      "softEnds": 0.32,
+      "segments": 12,
+      "copies": 2,
+      "color": [
+        [
+          0.0,
+          "jade"
+        ],
+        [
+          0.5,
+          "mint_gold"
+        ],
+        [
+          1.0,
+          "pearl"
+        ]
+      ],
+      "transparency": [
+        [
+          0.0,
+          1.0
+        ],
+        [
+          0.24,
+          0.5
+        ],
+        [
+          0.74,
+          0.58
+        ],
+        [
+          1.0,
+          1.0
+        ]
+      ],
+      "at": 1.52,
+      "life": 1.14,
+      "beat": "resonance"
+    },
+    {
+      "name": "sanctuary_sunbeam_2",
+      "kind": "beam",
+      "from": [
+        -3.2,
+        0.2,
+        -2.4
+      ],
+      "to": [
+        -1.3,
+        9.4,
+        -1.0
+      ],
+      "texture": "feather_energy_plume",
+      "textureSpeed": -0.55,
+      "textureLength": 8.0,
+      "width": [
+        [
+          0.0,
+          0.3
+        ],
+        [
+          0.4,
+          1.4
+        ],
+        [
+          0.8,
+          1.1
+        ],
+        [
+          1.0,
+          0.2
+        ]
+      ],
+      "brightness": 1.1,
+      "softEnds": 0.32,
+      "segments": 12,
+      "copies": 2,
+      "color": [
+        [
+          0.0,
+          "mint_gold"
+        ],
+        [
+          0.5,
+          "mint_soft"
+        ],
+        [
+          1.0,
+          "jade"
+        ]
+      ],
+      "transparency": [
+        [
+          0.0,
+          1.0
+        ],
+        [
+          0.24,
+          0.5
+        ],
+        [
+          0.74,
+          0.58
+        ],
+        [
+          1.0,
+          1.0
+        ]
+      ],
+      "at": 1.52,
+      "life": 1.14,
+      "beat": "resonance"
+    },
+    {
+      "name": "resonance_gentle_breath_fov",
+      "kind": "fov",
+      "at": 1.5,
+      "life": 1.18,
+      "delta": [
+        [
+          0.0,
+          0.0
+        ],
+        [
+          0.45,
+          -2.4
+        ],
+        [
+          1.0,
+          0.0
+        ]
+      ],
+      "beat": "resonance"
+    },
+    {
+      "name": "resonance_canopy_light",
+      "kind": "light",
+      "point": [
+        0,
+        6.8,
+        0
+      ],
+      "at": 1.52,
+      "life": 1.16,
+      "color": [
+        [
+          0.0,
+          "jade"
+        ],
+        [
+          0.5,
+          "mint_gold"
+        ],
+        [
+          1.0,
+          "pearl"
+        ]
+      ],
+      "brightness": [
+        [
+          0.0,
+          0.0
+        ],
+        [
+          0.35,
+          2.8
+        ],
+        [
+          0.7,
+          2.2
+        ],
+        [
+          1.0,
+          0.0
+        ]
+      ],
+      "range": 26,
+      "beat": "resonance"
+    },
+    {
+      "name": "dissipation_farewell_leaves_jade",
+      "kind": "sprite",
+      "texture": "heal_petal_leaf",
+      "point": [
+        0,
+        2.8,
+        0
+      ],
+      "shape": {
+        "type": "Cylinder",
+        "size": [
+          12.4,
+          2.2,
+          12.4
+        ]
+      },
+      "at": 2.18,
+      "life": 0.84,
+      "count": 30,
+      "speed": [
+        2.2,
+        4.2
+      ],
+      "spread": 34,
+      "direction": "Top",
+      "gravity": -1.0,
+      "drag": 1.05,
+      "rot": [
+        0,
+        360
+      ],
+      "rotSpeed": [
+        -80,
+        80
+      ],
+      "size": [
+        [
+          0.0,
+          0.96
+        ],
+        [
+          0.45,
+          0.78
+        ],
+        [
+          1.0,
+          0.08
+        ]
+      ],
+      "color": [
+        [
+          0.0,
+          "jade"
+        ],
+        [
+          0.45,
+          "mint_soft"
+        ],
+        [
+          0.85,
+          "mint_gold"
+        ],
+        [
+          1.0,
+          "pearl"
+        ]
+      ],
+      "transparency": [
+        [
+          0.0,
+          0.1
+        ],
+        [
+          0.55,
+          0.3
+        ],
+        [
+          1.0,
+          1.0
+        ]
+      ],
+      "lightEmission": 0.5,
+      "brightness": 0.98,
+      "groundLift": 1.4,
+      "beat": "dissipation"
+    },
+    {
+      "name": "dissipation_farewell_leaves_emerald",
+      "kind": "sprite",
+      "texture": "heal_petal_leaf",
+      "point": [
+        0,
+        2.4,
+        0
+      ],
+      "shape": {
+        "type": "Cylinder",
+        "size": [
+          13.4,
+          2.0,
+          13.4
+        ]
+      },
+      "at": 2.18,
+      "life": 0.84,
+      "count": 22,
+      "speed": [
+        1.8,
+        3.6
+      ],
+      "spread": 38,
+      "direction": "Top",
+      "gravity": -0.8,
+      "drag": 1.0,
+      "rot": [
+        0,
+        360
+      ],
+      "rotSpeed": [
+        -65,
+        65
+      ],
+      "size": [
+        [
+          0.0,
+          1.06
+        ],
+        [
+          0.5,
+          0.82
+        ],
+        [
+          1.0,
+          0.1
+        ]
+      ],
+      "color": [
+        [
+          0.0,
+          "emerald"
+        ],
+        [
+          0.5,
+          "jade_deep"
+        ],
+        [
+          1.0,
+          "jade"
+        ]
+      ],
+      "transparency": [
+        [
+          0.0,
+          0.06
+        ],
+        [
+          0.55,
+          0.32
+        ],
+        [
+          1.0,
+          1.0
+        ]
+      ],
+      "lightEmission": 0.18,
+      "brightness": 0.92,
+      "groundLift": 1.4,
+      "beat": "dissipation"
+    },
+    {
+      "name": "dissipation_dew_motes",
+      "kind": "sprite",
+      "texture": "star",
+      "point": [
+        0,
+        3.4,
+        0
+      ],
+      "shape": {
+        "type": "Sphere",
+        "size": [
+          11.0,
+          4.5,
+          11.0
+        ]
+      },
+      "at": 2.18,
+      "life": 0.84,
+      "count": 30,
+      "speed": [
+        1.6,
+        3.2
+      ],
+      "spread": 40,
+      "direction": "Top",
+      "gravity": -0.85,
+      "size": [
+        [
+          0.0,
+          0.64
+        ],
+        [
+          0.5,
+          0.42
+        ],
+        [
+          1.0,
+          0.04
+        ]
+      ],
+      "color": [
+        [
+          0.0,
+          "mint_gold"
+        ],
+        [
+          0.5,
+          "pearl"
+        ],
+        [
+          1.0,
+          "mint_soft"
+        ]
+      ],
+      "transparency": [
+        [
+          0.0,
+          0.14
+        ],
+        [
+          0.55,
+          0.4
+        ],
+        [
+          1.0,
+          1.0
+        ]
+      ],
+      "lightEmission": 0.68,
+      "brightness": 1.0,
+      "groundLift": 1.2,
+      "beat": "dissipation"
+    }
+  ]
+}

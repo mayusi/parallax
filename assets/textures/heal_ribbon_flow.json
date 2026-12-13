@@ -1,0 +1,17 @@
+{
+  "engine": "procedural",
+  "recipe": "expanded_bakers",
+  "family": "healing",
+  "generator": "kit/vfx/expanded_bakers.py",
+  "frames": 1,
+  "grid": 1,
+  "cell": 1024,
+  "size": [
+    1024,
+    1024
+  ],
+  "mode": "Static",
+  "tiling": true,
+  "tiling_axes": "xy",
+  "about": "H+V seamless silky rising emerald-jade and pale-gold ascending healing light streams with airy translucent negative space"
+}

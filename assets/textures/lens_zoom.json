@@ -1,0 +1,16 @@
+{
+ "engine": "fx",
+ "recipe": "import",
+ "about": "radial speed streaks, clear centre: the lens layer's zoom-blur rush (kit/vfx/lens.py)",
+ "pack": "kit generated (lens)",
+ "source": "_downloads/kit_generated/textures/lens_zoom.png",
+ "frames": 1,
+ "grid": 1,
+ "cell": 0,
+ "premultiply": false,
+ "post": {
+  "alpha": "coverage",
+  "tonemap": false,
+  "border": 0
+ }
+}

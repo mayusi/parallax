@@ -1,0 +1,3407 @@
+{
+  "version": 3,
+  "tier": "simple",
+  "mode": "burst",
+  "name": "abyssal_jelly_bloom",
+  "about": "v3.3 Living Motion Rebuild \u2014 Final Frontier #1 Bioluminescent Deep-Sea Flora (`organic_strand`, 100% Pure-VFX Pro Studio, 0% Neon, ZERO R6 rig, ZERO ground decals, ZERO magic rings, ZERO radial explosions, 18 focused layers): vertex-deforming `jelly_bell_swim` medusas perform true discrete 2-stroke underwater jet propulsion (intake bell flare anticipation -> peristaltic radial contraction with snappy `expoOut` upward surges + animated 3D pitch-sway -> weightless apex glides), trailing dynamically whipping `curve` + phase-lagged `fromMove`/`toMove` `abyssal_tentacle_ribbon` beams and vortex-`field` swirling `abyssal_plankton_motes` across `studio_dark` and `studio_light`.",
+  "meta": {
+    "visual_read": "A translucent bioluminescent deep-sea jellyfish drifts asymmetrically through dark abyssal water, flaring wide then contracting its veined cyan-violet bell in discrete underwater jet-propulsion bursts while whipping luminous magenta-cyan ciliary tentacles and swirling pelagic plankton spores in its wake.",
+    "uniqueness_brief": {
+      "metaphor": "Bioluminescent Deep-Sea Medusae & Pelagic Plankton Bloom",
+      "spatial_origin": "asymmetric_midair",
+      "rhythm_mode": "multi_pulse",
+      "value_strategy": "refractive_transparent",
+      "banned_cliches": [
+        "no_radial_explosion",
+        "no_ground_decal",
+        "no_magic_ring"
+      ]
+    }
+  },
+  "vfx_category": "organic_strand",
+  "scale_tier": "medium",
+  "art_style": "realistic_pbr",
+  "gameplay_role": "buff_aura",
+  "duration": 2.8,
+  "timewarp": [
+    [
+      0.0,
+      1.0
+    ],
+    [
+      0.74,
+      1.0
+    ],
+    [
+      0.82,
+      0.38
+    ],
+    [
+      1.24,
+      0.38
+    ],
+    [
+      1.32,
+      1.0
+    ],
+    [
+      2.8,
+      1.0
+    ]
+  ],
+  "beats": {
+    "bell_bloom_pulse_1": 0.44,
+    "bell_propel_pulse_2": 0.96,
+    "pelagic_crest_pulse_3": 1.66,
+    "abyssal_drift_fade": 2.28
+  },
+  "booth": {
+    "scene": "bare",
+    "stage": "studio",
+    "sky": "studio_dark",
+    "ground": "Basalt",
+    "hideMarkers": true,
+    "motion": {
+      "actor": false,
+      "weapon": false
+    },
+    "views": [
+      "hero",
+      "side",
+      "front",
+      "top"
+    ],
+    "viewDefs": {
+      "hero": {
+        "pos": [
+          7.1,
+          5.1,
+          7.5
+        ],
+        "look": [
+          0.3,
+          4.9,
+          0.0
+        ],
+        "fov": 46
+      },
+      "side": {
+        "pos": [
+          10.8,
+          4.9,
+          0.0
+        ],
+        "look": [
+          0.3,
+          4.9,
+          0.0
+        ],
+        "fov": 46
+      },
+      "front": {
+        "pos": [
+          0.3,
+          4.9,
+          10.8
+        ],
+        "look": [
+          0.3,
+          4.9,
+          0.0
+        ],
+        "fov": 46
+      },
+      "top": {
+        "pos": [
+          0.3,
+          13.4,
+          2.0
+        ],
+        "look": [
+          0.3,
+          4.7,
+          0.0
+        ],
+        "fov": 46
+      }
+    }
+  },
+  "palette": {
+    "abyss_indigo": [
+      8,
+      10,
+      40
+    ],
+    "deep_violet": [
+      36,
+      12,
+      98
+    ],
+    "nerve_magenta": [
+      178,
+      20,
+      140
+    ],
+    "pelagic_teal": [
+      8,
+      134,
+      172
+    ],
+    "biolum_cyan": [
+      28,
+      206,
+      236
+    ],
+    "spore_mint": [
+      52,
+      220,
+      180
+    ]
+  },
+  "layers": [
+    {
+      "name": "hero_medusa_outer_glass_bell",
+      "kind": "mesh",
+      "shape": "seq",
+      "params": {
+        "seq": "jelly_bell_swim",
+        "fps": 30,
+        "loop": true
+      },
+      "material": "Glass",
+      "smooth": true,
+      "glow": 0.44,
+      "reflectance": 0.42,
+      "roughness": 0.08,
+      "texture": "abyssal_biolum_veins",
+      "surface": 1,
+      "uvScroll": [
+        0.06,
+        -0.38
+      ],
+      "fresnelFade": 0.4,
+      "tipFade": 0.14,
+      "rootFade": 0.08,
+      "point": [
+        -0.45,
+        4.2,
+        0.2
+      ],
+      "move": [
+        [
+          0.0,
+          [
+            -0.55,
+            -1.2,
+            0.25
+          ],
+          "backIn"
+        ],
+        [
+          0.14,
+          [
+            -0.68,
+            -1.48,
+            0.32
+          ],
+          "expoOut"
+        ],
+        [
+          0.21,
+          [
+            0.14,
+            0.22,
+            -0.05
+          ],
+          "cubicInOut"
+        ],
+        [
+          0.52,
+          [
+            0.06,
+            0.08,
+            0.02
+          ],
+          "expoOut"
+        ],
+        [
+          0.59,
+          [
+            0.86,
+            1.2,
+            -0.3
+          ],
+          "settle"
+        ],
+        [
+          0.86,
+          [
+            0.92,
+            1.26,
+            -0.34
+          ],
+          "cubicOut"
+        ],
+        [
+          1.0,
+          [
+            0.95,
+            1.3,
+            -0.36
+          ]
+        ]
+      ],
+      "rotate": [
+        [
+          0.0,
+          [
+            12,
+            -8,
+            -20
+          ],
+          "backIn"
+        ],
+        [
+          0.14,
+          [
+            18,
+            -4,
+            -28
+          ],
+          "expoOut"
+        ],
+        [
+          0.21,
+          [
+            4,
+            20,
+            -6
+          ],
+          "cubicInOut"
+        ],
+        [
+          0.52,
+          [
+            16,
+            26,
+            -24
+          ],
+          "expoOut"
+        ],
+        [
+          0.59,
+          [
+            3,
+            48,
+            -5
+          ],
+          "settle"
+        ],
+        [
+          1.0,
+          [
+            8,
+            56,
+            -12
+          ]
+        ]
+      ],
+      "at": 0.04,
+      "life": 2.7,
+      "scale": [
+        [
+          0.0,
+          [
+            0.8,
+            0.95,
+            0.8
+          ],
+          "expoOut"
+        ],
+        [
+          0.06,
+          [
+            4.68,
+            4.12,
+            4.68
+          ],
+          "backIn"
+        ],
+        [
+          0.14,
+          [
+            4.88,
+            3.88,
+            4.88
+          ],
+          "expoOut"
+        ],
+        [
+          0.21,
+          [
+            4.25,
+            5.1,
+            4.25
+          ],
+          "cubicInOut"
+        ],
+        [
+          0.52,
+          [
+            4.86,
+            4.08,
+            4.86
+          ],
+          "expoOut"
+        ],
+        [
+          0.59,
+          [
+            4.32,
+            5.12,
+            4.32
+          ],
+          "settle"
+        ],
+        [
+          0.86,
+          [
+            4.68,
+            4.28,
+            4.68
+          ],
+          "cubicIn"
+        ],
+        [
+          1.0,
+          [
+            3.2,
+            2.95,
+            3.2
+          ]
+        ]
+      ],
+      "color": [
+        [
+          0.0,
+          "deep_violet",
+          "cubicOut"
+        ],
+        [
+          0.16,
+          "pelagic_teal",
+          "expoOut"
+        ],
+        [
+          0.36,
+          "biolum_cyan",
+          "cubicInOut"
+        ],
+        [
+          0.58,
+          "pelagic_teal",
+          "expoOut"
+        ],
+        [
+          0.76,
+          "biolum_cyan",
+          "settle"
+        ],
+        [
+          0.9,
+          "deep_violet"
+        ],
+        [
+          1.0,
+          "abyss_indigo"
+        ]
+      ],
+      "transparency": [
+        [
+          0.0,
+          0.96,
+          "expoOut"
+        ],
+        [
+          0.08,
+          0.26,
+          "cubicInOut"
+        ],
+        [
+          0.44,
+          0.22,
+          "cubicInOut"
+        ],
+        [
+          0.74,
+          0.22,
+          "quadIn"
+        ],
+        [
+          0.88,
+          0.54,
+          "cubicOut"
+        ],
+        [
+          1.0,
+          1.0
+        ]
+      ],
+      "beat": "bell_bloom_pulse_1"
+    },
+    {
+      "name": "hero_medusa_inner_nerve_core",
+      "kind": "mesh",
+      "shape": "seq",
+      "params": {
+        "seq": "jelly_bell_swim",
+        "fps": 30,
+        "loop": true
+      },
+      "material": "SmoothPlastic",
+      "smooth": true,
+      "glow": 0.0,
+      "roughness": 0.24,
+      "texture": "abyssal_biolum_veins",
+      "surface": 1,
+      "uvScroll": [
+        -0.08,
+        -0.52
+      ],
+      "fresnelFade": 0.12,
+      "tipFade": 0.1,
+      "rootFade": 0.08,
+      "point": [
+        -0.45,
+        4.28,
+        0.2
+      ],
+      "move": [
+        [
+          0.0,
+          [
+            -0.55,
+            -1.2,
+            0.25
+          ],
+          "backIn"
+        ],
+        [
+          0.14,
+          [
+            -0.68,
+            -1.48,
+            0.32
+          ],
+          "expoOut"
+        ],
+        [
+          0.21,
+          [
+            0.14,
+            0.22,
+            -0.05
+          ],
+          "cubicInOut"
+        ],
+        [
+          0.52,
+          [
+            0.06,
+            0.08,
+            0.02
+          ],
+          "expoOut"
+        ],
+        [
+          0.59,
+          [
+            0.86,
+            1.2,
+            -0.3
+          ],
+          "settle"
+        ],
+        [
+          0.86,
+          [
+            0.92,
+            1.26,
+            -0.34
+          ],
+          "cubicOut"
+        ],
+        [
+          1.0,
+          [
+            0.95,
+            1.3,
+            -0.36
+          ]
+        ]
+      ],
+      "rotate": [
+        [
+          0.0,
+          [
+            12,
+            -8,
+            -20
+          ],
+          "backIn"
+        ],
+        [
+          0.14,
+          [
+            18,
+            -4,
+            -28
+          ],
+          "expoOut"
+        ],
+        [
+          0.21,
+          [
+            4,
+            20,
+            -6
+          ],
+          "cubicInOut"
+        ],
+        [
+          0.52,
+          [
+            16,
+            26,
+            -24
+          ],
+          "expoOut"
+        ],
+        [
+          0.59,
+          [
+            3,
+            48,
+            -5
+          ],
+          "settle"
+        ],
+        [
+          1.0,
+          [
+            8,
+            56,
+            -12
+          ]
+        ]
+      ],
+      "at": 0.06,
+      "life": 2.66,
+      "scale": [
+        [
+          0.0,
+          [
+            0.75,
+            0.88,
+            0.75
+          ],
+          "expoOut"
+        ],
+        [
+          0.06,
+          [
+            4.25,
+            3.76,
+            4.25
+          ],
+          "backIn"
+        ],
+        [
+          0.14,
+          [
+            4.42,
+            3.58,
+            4.42
+          ],
+          "expoOut"
+        ],
+        [
+          0.21,
+          [
+            4.1,
+            4.58,
+            4.1
+          ],
+          "cubicInOut"
+        ],
+        [
+          0.52,
+          [
+            4.4,
+            3.74,
+            4.4
+          ],
+          "expoOut"
+        ],
+        [
+          0.59,
+          [
+            4.15,
+            4.62,
+            4.15
+          ],
+          "settle"
+        ],
+        [
+          0.86,
+          [
+            4.28,
+            3.9,
+            4.28
+          ],
+          "cubicIn"
+        ],
+        [
+          1.0,
+          [
+            2.85,
+            2.65,
+            2.85
+          ]
+        ]
+      ],
+      "color": [
+        [
+          0.0,
+          "abyss_indigo",
+          "cubicOut"
+        ],
+        [
+          0.2,
+          "deep_violet",
+          "expoOut"
+        ],
+        [
+          0.48,
+          "nerve_magenta",
+          "cubicInOut"
+        ],
+        [
+          0.74,
+          "deep_violet",
+          "settle"
+        ],
+        [
+          1.0,
+          "abyss_indigo"
+        ]
+      ],
+      "transparency": [
+        [
+          0.0,
+          0.96,
+          "expoOut"
+        ],
+        [
+          0.09,
+          0.02,
+          "cubicInOut"
+        ],
+        [
+          0.46,
+          0.02,
+          "cubicInOut"
+        ],
+        [
+          0.74,
+          0.04,
+          "quadIn"
+        ],
+        [
+          0.88,
+          0.48,
+          "cubicOut"
+        ],
+        [
+          1.0,
+          1.0
+        ]
+      ],
+      "beat": "bell_propel_pulse_2"
+    },
+    {
+      "name": "hero_medusa_biolum_nerve_veil",
+      "kind": "mesh",
+      "shape": "seq",
+      "params": {
+        "seq": "jelly_bell_swim",
+        "fps": 30,
+        "loop": true
+      },
+      "material": "Glass",
+      "smooth": true,
+      "glow": 0.56,
+      "reflectance": 0.46,
+      "roughness": 0.06,
+      "texture": "abyssal_biolum_veins",
+      "surface": 1,
+      "uvScroll": [
+        0.14,
+        -0.86
+      ],
+      "fresnelFade": 0.7,
+      "tipFade": 0.22,
+      "rootFade": 0.12,
+      "point": [
+        -0.45,
+        4.2,
+        0.2
+      ],
+      "move": [
+        [
+          0.0,
+          [
+            -0.55,
+            -1.2,
+            0.25
+          ],
+          "backIn"
+        ],
+        [
+          0.14,
+          [
+            -0.68,
+            -1.48,
+            0.32
+          ],
+          "expoOut"
+        ],
+        [
+          0.21,
+          [
+            0.14,
+            0.22,
+            -0.05
+          ],
+          "cubicInOut"
+        ],
+        [
+          0.52,
+          [
+            0.06,
+            0.08,
+            0.02
+          ],
+          "expoOut"
+        ],
+        [
+          0.59,
+          [
+            0.86,
+            1.2,
+            -0.3
+          ],
+          "settle"
+        ],
+        [
+          0.86,
+          [
+            0.92,
+            1.26,
+            -0.34
+          ],
+          "cubicOut"
+        ],
+        [
+          1.0,
+          [
+            0.95,
+            1.3,
+            -0.36
+          ]
+        ]
+      ],
+      "rotate": [
+        [
+          0.0,
+          [
+            12,
+            -8,
+            -20
+          ],
+          "backIn"
+        ],
+        [
+          0.14,
+          [
+            18,
+            -4,
+            -28
+          ],
+          "expoOut"
+        ],
+        [
+          0.21,
+          [
+            4,
+            20,
+            -6
+          ],
+          "cubicInOut"
+        ],
+        [
+          0.52,
+          [
+            16,
+            26,
+            -24
+          ],
+          "expoOut"
+        ],
+        [
+          0.59,
+          [
+            3,
+            48,
+            -5
+          ],
+          "settle"
+        ],
+        [
+          1.0,
+          [
+            8,
+            56,
+            -12
+          ]
+        ]
+      ],
+      "at": 0.56,
+      "life": 2.08,
+      "scale": [
+        [
+          0.0,
+          [
+            4.25,
+            4.05,
+            4.25
+          ],
+          "expoOut"
+        ],
+        [
+          0.18,
+          [
+            4.58,
+            4.4,
+            4.58
+          ],
+          "cubicInOut"
+        ],
+        [
+          0.48,
+          [
+            4.28,
+            4.78,
+            4.28
+          ],
+          "expoOut"
+        ],
+        [
+          0.74,
+          [
+            4.68,
+            4.42,
+            4.68
+          ],
+          "settle"
+        ],
+        [
+          1.0,
+          [
+            3.75,
+            3.5,
+            3.75
+          ]
+        ]
+      ],
+      "color": [
+        [
+          0.0,
+          "pelagic_teal",
+          "expoOut"
+        ],
+        [
+          0.24,
+          "biolum_cyan",
+          "cubicInOut"
+        ],
+        [
+          0.54,
+          "nerve_magenta",
+          "expoOut"
+        ],
+        [
+          0.78,
+          "biolum_cyan",
+          "settle"
+        ],
+        [
+          1.0,
+          "deep_violet"
+        ]
+      ],
+      "transparency": [
+        [
+          0.0,
+          0.96,
+          "expoOut"
+        ],
+        [
+          0.14,
+          0.44,
+          "cubicInOut"
+        ],
+        [
+          0.32,
+          0.72,
+          "expoOut"
+        ],
+        [
+          0.52,
+          0.36,
+          "cubicInOut"
+        ],
+        [
+          0.72,
+          0.68,
+          "expoOut"
+        ],
+        [
+          0.82,
+          0.4,
+          "cubicOut"
+        ],
+        [
+          1.0,
+          1.0
+        ]
+      ],
+      "beat": "pelagic_crest_pulse_3"
+    },
+    {
+      "name": "companion_medusa_glass_bell",
+      "kind": "mesh",
+      "shape": "seq",
+      "params": {
+        "seq": "jelly_bell_swim",
+        "fps": 32,
+        "loop": true
+      },
+      "material": "Glass",
+      "smooth": true,
+      "glow": 0.46,
+      "reflectance": 0.4,
+      "roughness": 0.08,
+      "texture": "abyssal_biolum_veins",
+      "surface": 1,
+      "uvScroll": [
+        -0.07,
+        -0.46
+      ],
+      "fresnelFade": 0.42,
+      "tipFade": 0.16,
+      "rootFade": 0.1,
+      "point": [
+        2.45,
+        3.55,
+        -0.8
+      ],
+      "move": [
+        [
+          0.0,
+          [
+            0.65,
+            -1.35,
+            -0.45
+          ],
+          "expoOut"
+        ],
+        [
+          0.12,
+          [
+            0.18,
+            -0.15,
+            -0.18
+          ],
+          "cubicInOut"
+        ],
+        [
+          0.42,
+          [
+            0.22,
+            -0.22,
+            -0.14
+          ],
+          "expoOut"
+        ],
+        [
+          0.54,
+          [
+            -0.36,
+            1.02,
+            0.16
+          ],
+          "settle"
+        ],
+        [
+          1.0,
+          [
+            -0.44,
+            1.16,
+            0.22
+          ]
+        ]
+      ],
+      "rotate": [
+        [
+          0.0,
+          [
+            -14,
+            28,
+            26
+          ],
+          "expoOut"
+        ],
+        [
+          0.12,
+          [
+            -5,
+            10,
+            12
+          ],
+          "cubicInOut"
+        ],
+        [
+          0.42,
+          [
+            -15,
+            4,
+            24
+          ],
+          "expoOut"
+        ],
+        [
+          0.54,
+          [
+            -4,
+            -20,
+            6
+          ],
+          "settle"
+        ],
+        [
+          1.0,
+          [
+            -8,
+            -26,
+            14
+          ]
+        ]
+      ],
+      "at": 0.44,
+      "life": 2.24,
+      "scale": [
+        [
+          0.0,
+          [
+            1.25,
+            1.45,
+            1.25
+          ],
+          "backOut"
+        ],
+        [
+          0.16,
+          [
+            2.95,
+            2.6,
+            2.95
+          ],
+          "anticipate"
+        ],
+        [
+          0.38,
+          [
+            2.6,
+            3.15,
+            2.6
+          ],
+          "expoOut"
+        ],
+        [
+          0.68,
+          [
+            3.08,
+            2.72,
+            3.08
+          ],
+          "settle"
+        ],
+        [
+          1.0,
+          [
+            2.25,
+            2.05,
+            2.25
+          ]
+        ]
+      ],
+      "color": [
+        [
+          0.0,
+          "deep_violet",
+          "backOut"
+        ],
+        [
+          0.24,
+          "biolum_cyan",
+          "cubicInOut"
+        ],
+        [
+          0.56,
+          "pelagic_teal",
+          "expoOut"
+        ],
+        [
+          0.82,
+          "nerve_magenta",
+          "settle"
+        ],
+        [
+          1.0,
+          "abyss_indigo"
+        ]
+      ],
+      "transparency": [
+        [
+          0.0,
+          0.96,
+          "expoOut"
+        ],
+        [
+          0.12,
+          0.26,
+          "cubicInOut"
+        ],
+        [
+          0.68,
+          0.22,
+          "quadIn"
+        ],
+        [
+          0.88,
+          0.56,
+          "cubicOut"
+        ],
+        [
+          1.0,
+          1.0
+        ]
+      ],
+      "beat": "bell_propel_pulse_2"
+    },
+    {
+      "name": "companion_medusa_inner_core",
+      "kind": "mesh",
+      "shape": "seq",
+      "params": {
+        "seq": "jelly_bell_swim",
+        "fps": 32,
+        "loop": true
+      },
+      "material": "SmoothPlastic",
+      "smooth": true,
+      "glow": 0.04,
+      "roughness": 0.24,
+      "texture": "abyssal_biolum_veins",
+      "surface": 1,
+      "uvScroll": [
+        0.08,
+        -0.5
+      ],
+      "fresnelFade": 0.12,
+      "tipFade": 0.12,
+      "rootFade": 0.08,
+      "point": [
+        2.45,
+        3.62,
+        -0.8
+      ],
+      "move": [
+        [
+          0.0,
+          [
+            0.65,
+            -1.35,
+            -0.45
+          ],
+          "expoOut"
+        ],
+        [
+          0.12,
+          [
+            0.18,
+            -0.15,
+            -0.18
+          ],
+          "cubicInOut"
+        ],
+        [
+          0.42,
+          [
+            0.22,
+            -0.22,
+            -0.14
+          ],
+          "expoOut"
+        ],
+        [
+          0.54,
+          [
+            -0.36,
+            1.02,
+            0.16
+          ],
+          "settle"
+        ],
+        [
+          1.0,
+          [
+            -0.44,
+            1.16,
+            0.22
+          ]
+        ]
+      ],
+      "rotate": [
+        [
+          0.0,
+          [
+            -14,
+            28,
+            26
+          ],
+          "expoOut"
+        ],
+        [
+          0.12,
+          [
+            -5,
+            10,
+            12
+          ],
+          "cubicInOut"
+        ],
+        [
+          0.42,
+          [
+            -15,
+            4,
+            24
+          ],
+          "expoOut"
+        ],
+        [
+          0.54,
+          [
+            -4,
+            -20,
+            6
+          ],
+          "settle"
+        ],
+        [
+          1.0,
+          [
+            -8,
+            -26,
+            14
+          ]
+        ]
+      ],
+      "at": 0.48,
+      "life": 2.18,
+      "scale": [
+        [
+          0.0,
+          [
+            1.05,
+            1.22,
+            1.05
+          ],
+          "backOut"
+        ],
+        [
+          0.16,
+          [
+            2.48,
+            2.18,
+            2.48
+          ],
+          "anticipate"
+        ],
+        [
+          0.38,
+          [
+            2.2,
+            2.65,
+            2.2
+          ],
+          "expoOut"
+        ],
+        [
+          0.68,
+          [
+            2.6,
+            2.3,
+            2.6
+          ],
+          "settle"
+        ],
+        [
+          1.0,
+          [
+            1.88,
+            1.72,
+            1.88
+          ]
+        ]
+      ],
+      "color": [
+        [
+          0.0,
+          "abyss_indigo",
+          "cubicOut"
+        ],
+        [
+          0.35,
+          "nerve_magenta",
+          "expoOut"
+        ],
+        [
+          0.7,
+          "deep_violet",
+          "settle"
+        ],
+        [
+          1.0,
+          "abyss_indigo"
+        ]
+      ],
+      "transparency": [
+        [
+          0.0,
+          0.96,
+          "expoOut"
+        ],
+        [
+          0.12,
+          0.05,
+          "cubicInOut"
+        ],
+        [
+          0.7,
+          0.05,
+          "quadIn"
+        ],
+        [
+          0.88,
+          0.5,
+          "cubicOut"
+        ],
+        [
+          1.0,
+          1.0
+        ]
+      ],
+      "beat": "pelagic_crest_pulse_3"
+    },
+    {
+      "name": "stinging_filament_core_left",
+      "kind": "beam",
+      "from": [
+        -0.92,
+        3.9,
+        0.42
+      ],
+      "to": [
+        -1.85,
+        0.6,
+        0.85
+      ],
+      "fromMove": [
+        [
+          0.0,
+          [
+            -0.55,
+            -1.2,
+            0.25
+          ],
+          "backIn"
+        ],
+        [
+          0.14,
+          [
+            -0.68,
+            -1.48,
+            0.32
+          ],
+          "expoOut"
+        ],
+        [
+          0.21,
+          [
+            0.14,
+            0.22,
+            -0.05
+          ],
+          "cubicInOut"
+        ],
+        [
+          0.52,
+          [
+            0.06,
+            0.08,
+            0.02
+          ],
+          "expoOut"
+        ],
+        [
+          0.59,
+          [
+            0.86,
+            1.2,
+            -0.3
+          ],
+          "settle"
+        ],
+        [
+          0.86,
+          [
+            0.92,
+            1.26,
+            -0.34
+          ],
+          "cubicOut"
+        ],
+        [
+          1.0,
+          [
+            0.95,
+            1.3,
+            -0.36
+          ]
+        ]
+      ],
+      "toMove": [
+        [
+          0.0,
+          [
+            -0.9,
+            -1.8,
+            0.47
+          ],
+          "cubicInOut"
+        ],
+        [
+          0.24,
+          [
+            -1.1,
+            -2.23,
+            0.6
+          ],
+          "expoOut"
+        ],
+        [
+          0.48,
+          [
+            -0.35,
+            -0.63,
+            0.21
+          ],
+          "cubicInOut"
+        ],
+        [
+          0.62,
+          [
+            -0.45,
+            -0.85,
+            0.31
+          ],
+          "expoOut"
+        ],
+        [
+          0.86,
+          [
+            0.43,
+            0.7,
+            -0.07
+          ],
+          "settle"
+        ],
+        [
+          1.0,
+          [
+            0.63,
+            0.97,
+            -0.19
+          ]
+        ]
+      ],
+      "curveAxis": [
+        1.0,
+        0.0,
+        0.35
+      ],
+      "curve": [
+        [
+          0.0,
+          [
+            1.6,
+            -1.4
+          ],
+          "anticipate"
+        ],
+        [
+          0.22,
+          [
+            -2.2,
+            2.1
+          ],
+          "expoOut"
+        ],
+        [
+          0.48,
+          [
+            2.1,
+            -1.9
+          ],
+          "cubicInOut"
+        ],
+        [
+          0.74,
+          [
+            -2.3,
+            2.2
+          ],
+          "expoOut"
+        ],
+        [
+          1.0,
+          [
+            1.4,
+            -1.2
+          ]
+        ]
+      ],
+      "texture": "abyssal_tentacle_ribbon",
+      "speed": 1.25,
+      "segments": 20,
+      "faceCamera": true,
+      "at": 0.14,
+      "life": 2.48,
+      "width": [
+        [
+          0.0,
+          0.16,
+          "expoOut"
+        ],
+        [
+          0.18,
+          1.05,
+          "cubicInOut"
+        ],
+        [
+          0.58,
+          0.88,
+          "quadIn"
+        ],
+        [
+          0.86,
+          0.5,
+          "cubicOut"
+        ],
+        [
+          1.0,
+          0.12
+        ]
+      ],
+      "color": [
+        [
+          0.0,
+          "deep_violet",
+          "expoOut"
+        ],
+        [
+          0.28,
+          "nerve_magenta",
+          "cubicInOut"
+        ],
+        [
+          0.62,
+          "biolum_cyan",
+          "settle"
+        ],
+        [
+          1.0,
+          "abyss_indigo"
+        ]
+      ],
+      "transparency": [
+        [
+          0.0,
+          0.96,
+          "expoOut"
+        ],
+        [
+          0.12,
+          0.14,
+          "cubicInOut"
+        ],
+        [
+          0.72,
+          0.22,
+          "quadIn"
+        ],
+        [
+          0.88,
+          0.6,
+          "cubicOut"
+        ],
+        [
+          1.0,
+          1.0
+        ]
+      ],
+      "lightEmission": 0.54,
+      "beat": "bell_bloom_pulse_1"
+    },
+    {
+      "name": "stinging_filament_core_right",
+      "kind": "beam",
+      "from": [
+        0.05,
+        4.0,
+        -0.05
+      ],
+      "to": [
+        -0.55,
+        0.5,
+        -0.65
+      ],
+      "fromMove": [
+        [
+          0.0,
+          [
+            -0.55,
+            -1.2,
+            0.25
+          ],
+          "backIn"
+        ],
+        [
+          0.14,
+          [
+            -0.68,
+            -1.48,
+            0.32
+          ],
+          "expoOut"
+        ],
+        [
+          0.21,
+          [
+            0.14,
+            0.22,
+            -0.05
+          ],
+          "cubicInOut"
+        ],
+        [
+          0.52,
+          [
+            0.06,
+            0.08,
+            0.02
+          ],
+          "expoOut"
+        ],
+        [
+          0.59,
+          [
+            0.86,
+            1.2,
+            -0.3
+          ],
+          "settle"
+        ],
+        [
+          0.86,
+          [
+            0.92,
+            1.26,
+            -0.34
+          ],
+          "cubicOut"
+        ],
+        [
+          1.0,
+          [
+            0.95,
+            1.3,
+            -0.36
+          ]
+        ]
+      ],
+      "toMove": [
+        [
+          0.0,
+          [
+            -0.43,
+            -1.85,
+            0.14
+          ],
+          "cubicInOut"
+        ],
+        [
+          0.24,
+          [
+            -0.63,
+            -2.28,
+            0.27
+          ],
+          "expoOut"
+        ],
+        [
+          0.48,
+          [
+            0.12,
+            -0.68,
+            -0.12
+          ],
+          "cubicInOut"
+        ],
+        [
+          0.62,
+          [
+            0.02,
+            -0.9,
+            -0.02
+          ],
+          "expoOut"
+        ],
+        [
+          0.86,
+          [
+            0.9,
+            0.65,
+            -0.4
+          ],
+          "settle"
+        ],
+        [
+          1.0,
+          [
+            1.1,
+            0.92,
+            -0.52
+          ]
+        ]
+      ],
+      "curveAxis": [
+        0.85,
+        0.0,
+        -0.55
+      ],
+      "curve": [
+        [
+          0.0,
+          [
+            -1.7,
+            1.5
+          ],
+          "anticipate"
+        ],
+        [
+          0.24,
+          [
+            2.3,
+            -2.1
+          ],
+          "expoOut"
+        ],
+        [
+          0.5,
+          [
+            -2.2,
+            1.9
+          ],
+          "cubicInOut"
+        ],
+        [
+          0.76,
+          [
+            2.2,
+            -2.0
+          ],
+          "expoOut"
+        ],
+        [
+          1.0,
+          [
+            -1.3,
+            1.2
+          ]
+        ]
+      ],
+      "texture": "abyssal_tentacle_ribbon",
+      "speed": 1.35,
+      "segments": 20,
+      "faceCamera": true,
+      "at": 0.18,
+      "life": 2.46,
+      "width": [
+        [
+          0.0,
+          0.16,
+          "expoOut"
+        ],
+        [
+          0.2,
+          0.98,
+          "cubicInOut"
+        ],
+        [
+          0.62,
+          0.84,
+          "quadIn"
+        ],
+        [
+          0.86,
+          0.46,
+          "cubicOut"
+        ],
+        [
+          1.0,
+          0.12
+        ]
+      ],
+      "color": [
+        [
+          0.0,
+          "pelagic_teal",
+          "expoOut"
+        ],
+        [
+          0.32,
+          "biolum_cyan",
+          "cubicInOut"
+        ],
+        [
+          0.68,
+          "nerve_magenta",
+          "settle"
+        ],
+        [
+          1.0,
+          "deep_violet"
+        ]
+      ],
+      "transparency": [
+        [
+          0.0,
+          0.96,
+          "expoOut"
+        ],
+        [
+          0.12,
+          0.12,
+          "cubicInOut"
+        ],
+        [
+          0.72,
+          0.2,
+          "quadIn"
+        ],
+        [
+          0.88,
+          0.58,
+          "cubicOut"
+        ],
+        [
+          1.0,
+          1.0
+        ]
+      ],
+      "lightEmission": 0.56,
+      "beat": "bell_propel_pulse_2"
+    },
+    {
+      "name": "stinging_filament_drift_wake",
+      "kind": "beam",
+      "from": [
+        -0.45,
+        4.1,
+        0.18
+      ],
+      "to": [
+        -1.45,
+        0.7,
+        -0.25
+      ],
+      "fromMove": [
+        [
+          0.0,
+          [
+            -0.55,
+            -1.2,
+            0.25
+          ],
+          "backIn"
+        ],
+        [
+          0.14,
+          [
+            -0.68,
+            -1.48,
+            0.32
+          ],
+          "expoOut"
+        ],
+        [
+          0.21,
+          [
+            0.14,
+            0.22,
+            -0.05
+          ],
+          "cubicInOut"
+        ],
+        [
+          0.52,
+          [
+            0.06,
+            0.08,
+            0.02
+          ],
+          "expoOut"
+        ],
+        [
+          0.59,
+          [
+            0.86,
+            1.2,
+            -0.3
+          ],
+          "settle"
+        ],
+        [
+          0.86,
+          [
+            0.92,
+            1.26,
+            -0.34
+          ],
+          "cubicOut"
+        ],
+        [
+          1.0,
+          [
+            0.95,
+            1.3,
+            -0.36
+          ]
+        ]
+      ],
+      "toMove": [
+        [
+          0.0,
+          [
+            -0.97,
+            -1.95,
+            0.2
+          ],
+          "cubicInOut"
+        ],
+        [
+          0.24,
+          [
+            -1.17,
+            -2.38,
+            0.33
+          ],
+          "expoOut"
+        ],
+        [
+          0.48,
+          [
+            -0.42,
+            -0.78,
+            -0.06
+          ],
+          "cubicInOut"
+        ],
+        [
+          0.62,
+          [
+            -0.52,
+            -1.0,
+            0.04
+          ],
+          "expoOut"
+        ],
+        [
+          0.86,
+          [
+            0.36,
+            0.55,
+            -0.34
+          ],
+          "settle"
+        ],
+        [
+          1.0,
+          [
+            0.56,
+            0.82,
+            -0.46
+          ]
+        ]
+      ],
+      "curveAxis": [
+        0.4,
+        0.0,
+        0.9
+      ],
+      "curve": [
+        [
+          0.0,
+          [
+            2.0,
+            -1.6
+          ],
+          "anticipate"
+        ],
+        [
+          0.26,
+          [
+            -2.1,
+            2.3
+          ],
+          "expoOut"
+        ],
+        [
+          0.54,
+          [
+            2.4,
+            -2.0
+          ],
+          "cubicInOut"
+        ],
+        [
+          0.8,
+          [
+            -1.9,
+            1.8
+          ],
+          "settle"
+        ],
+        [
+          1.0,
+          [
+            1.2,
+            -1.1
+          ]
+        ]
+      ],
+      "texture": "abyssal_tentacle_ribbon",
+      "speed": 1.4,
+      "segments": 20,
+      "faceCamera": true,
+      "at": 0.34,
+      "life": 2.32,
+      "width": [
+        [
+          0.0,
+          0.14,
+          "expoOut"
+        ],
+        [
+          0.2,
+          0.84,
+          "cubicInOut"
+        ],
+        [
+          0.65,
+          0.72,
+          "quadIn"
+        ],
+        [
+          1.0,
+          0.1
+        ]
+      ],
+      "color": [
+        [
+          0.0,
+          "nerve_magenta",
+          "expoOut"
+        ],
+        [
+          0.42,
+          "pelagic_teal",
+          "cubicInOut"
+        ],
+        [
+          0.78,
+          "deep_violet",
+          "settle"
+        ],
+        [
+          1.0,
+          "abyss_indigo"
+        ]
+      ],
+      "transparency": [
+        [
+          0.0,
+          0.96,
+          "expoOut"
+        ],
+        [
+          0.14,
+          0.16,
+          "cubicInOut"
+        ],
+        [
+          0.72,
+          0.24,
+          "quadIn"
+        ],
+        [
+          0.9,
+          0.64,
+          "cubicOut"
+        ],
+        [
+          1.0,
+          1.0
+        ]
+      ],
+      "lightEmission": 0.52,
+      "beat": "bell_propel_pulse_2"
+    },
+    {
+      "name": "stinging_filament_outer_arc",
+      "kind": "beam",
+      "from": [
+        -0.15,
+        4.15,
+        0.35
+      ],
+      "to": [
+        0.15,
+        0.8,
+        0.95
+      ],
+      "fromMove": [
+        [
+          0.0,
+          [
+            -0.55,
+            -1.2,
+            0.25
+          ],
+          "backIn"
+        ],
+        [
+          0.14,
+          [
+            -0.68,
+            -1.48,
+            0.32
+          ],
+          "expoOut"
+        ],
+        [
+          0.21,
+          [
+            0.14,
+            0.22,
+            -0.05
+          ],
+          "cubicInOut"
+        ],
+        [
+          0.52,
+          [
+            0.06,
+            0.08,
+            0.02
+          ],
+          "expoOut"
+        ],
+        [
+          0.59,
+          [
+            0.86,
+            1.2,
+            -0.3
+          ],
+          "settle"
+        ],
+        [
+          0.86,
+          [
+            0.92,
+            1.26,
+            -0.34
+          ],
+          "cubicOut"
+        ],
+        [
+          1.0,
+          [
+            0.95,
+            1.3,
+            -0.36
+          ]
+        ]
+      ],
+      "toMove": [
+        [
+          0.0,
+          [
+            -0.37,
+            -1.9,
+            0.57
+          ],
+          "cubicInOut"
+        ],
+        [
+          0.24,
+          [
+            -0.57,
+            -2.33,
+            0.7
+          ],
+          "expoOut"
+        ],
+        [
+          0.48,
+          [
+            0.18,
+            -0.73,
+            0.31
+          ],
+          "cubicInOut"
+        ],
+        [
+          0.62,
+          [
+            0.08,
+            -0.95,
+            0.41
+          ],
+          "expoOut"
+        ],
+        [
+          0.86,
+          [
+            0.96,
+            0.6,
+            0.03
+          ],
+          "settle"
+        ],
+        [
+          1.0,
+          [
+            1.16,
+            0.87,
+            -0.09
+          ]
+        ]
+      ],
+      "curveAxis": [
+        -0.7,
+        0.0,
+        0.7
+      ],
+      "curve": [
+        [
+          0.0,
+          [
+            -1.8,
+            1.7
+          ],
+          "expoOut"
+        ],
+        [
+          0.32,
+          [
+            2.2,
+            -2.1
+          ],
+          "cubicInOut"
+        ],
+        [
+          0.64,
+          [
+            -2.3,
+            2.0
+          ],
+          "expoOut"
+        ],
+        [
+          1.0,
+          [
+            1.4,
+            -1.2
+          ]
+        ]
+      ],
+      "texture": "abyssal_tentacle_ribbon",
+      "speed": 1.2,
+      "segments": 20,
+      "faceCamera": true,
+      "at": 0.56,
+      "life": 2.12,
+      "width": [
+        [
+          0.0,
+          0.12,
+          "expoOut"
+        ],
+        [
+          0.2,
+          0.8,
+          "cubicInOut"
+        ],
+        [
+          0.66,
+          0.66,
+          "quadIn"
+        ],
+        [
+          1.0,
+          0.1
+        ]
+      ],
+      "color": [
+        [
+          0.0,
+          "biolum_cyan",
+          "expoOut"
+        ],
+        [
+          0.45,
+          "nerve_magenta",
+          "cubicInOut"
+        ],
+        [
+          0.82,
+          "deep_violet",
+          "settle"
+        ],
+        [
+          1.0,
+          "abyss_indigo"
+        ]
+      ],
+      "transparency": [
+        [
+          0.0,
+          0.96,
+          "expoOut"
+        ],
+        [
+          0.14,
+          0.18,
+          "cubicInOut"
+        ],
+        [
+          0.7,
+          0.26,
+          "quadIn"
+        ],
+        [
+          0.9,
+          0.66,
+          "cubicOut"
+        ],
+        [
+          1.0,
+          1.0
+        ]
+      ],
+      "lightEmission": 0.54,
+      "beat": "pelagic_crest_pulse_3"
+    },
+    {
+      "name": "companion_stinging_filament_a",
+      "kind": "beam",
+      "from": [
+        2.35,
+        3.35,
+        -0.78
+      ],
+      "to": [
+        1.85,
+        0.8,
+        -1.25
+      ],
+      "fromMove": [
+        [
+          0.0,
+          [
+            0.65,
+            -1.35,
+            -0.45
+          ],
+          "expoOut"
+        ],
+        [
+          0.12,
+          [
+            0.18,
+            -0.15,
+            -0.18
+          ],
+          "cubicInOut"
+        ],
+        [
+          0.42,
+          [
+            0.22,
+            -0.22,
+            -0.14
+          ],
+          "expoOut"
+        ],
+        [
+          0.54,
+          [
+            -0.36,
+            1.02,
+            0.16
+          ],
+          "settle"
+        ],
+        [
+          1.0,
+          [
+            -0.44,
+            1.16,
+            0.22
+          ]
+        ]
+      ],
+      "toMove": [
+        [
+          0.0,
+          [
+            0.55,
+            -1.25,
+            -0.42
+          ],
+          "cubicInOut"
+        ],
+        [
+          0.3,
+          [
+            0.22,
+            -0.45,
+            -0.25
+          ],
+          "expoOut"
+        ],
+        [
+          0.58,
+          [
+            0.12,
+            -0.4,
+            -0.15
+          ],
+          "expoOut"
+        ],
+        [
+          0.84,
+          [
+            -0.32,
+            0.85,
+            0.12
+          ],
+          "settle"
+        ],
+        [
+          1.0,
+          [
+            -0.42,
+            1.08,
+            0.18
+          ]
+        ]
+      ],
+      "curveAxis": [
+        0.9,
+        0.0,
+        0.4
+      ],
+      "curve": [
+        [
+          0.0,
+          [
+            1.4,
+            -1.2
+          ],
+          "expoOut"
+        ],
+        [
+          0.36,
+          [
+            -1.8,
+            1.7
+          ],
+          "cubicInOut"
+        ],
+        [
+          0.72,
+          [
+            1.9,
+            -1.6
+          ],
+          "settle"
+        ],
+        [
+          1.0,
+          [
+            -1.1,
+            1.0
+          ]
+        ]
+      ],
+      "texture": "abyssal_tentacle_ribbon",
+      "speed": 1.25,
+      "segments": 18,
+      "faceCamera": true,
+      "at": 0.52,
+      "life": 2.12,
+      "width": [
+        [
+          0.0,
+          0.12,
+          "expoOut"
+        ],
+        [
+          0.2,
+          0.68,
+          "cubicInOut"
+        ],
+        [
+          0.68,
+          0.54,
+          "quadIn"
+        ],
+        [
+          1.0,
+          0.1
+        ]
+      ],
+      "color": [
+        [
+          0.0,
+          "nerve_magenta",
+          "expoOut"
+        ],
+        [
+          0.45,
+          "pelagic_teal",
+          "cubicInOut"
+        ],
+        [
+          1.0,
+          "deep_violet"
+        ]
+      ],
+      "transparency": [
+        [
+          0.0,
+          0.96,
+          "expoOut"
+        ],
+        [
+          0.14,
+          0.16,
+          "cubicInOut"
+        ],
+        [
+          0.72,
+          0.26,
+          "quadIn"
+        ],
+        [
+          1.0,
+          1.0
+        ]
+      ],
+      "lightEmission": 0.52,
+      "beat": "pelagic_crest_pulse_3"
+    },
+    {
+      "name": "companion_stinging_filament_b",
+      "kind": "beam",
+      "from": [
+        2.62,
+        3.45,
+        -0.92
+      ],
+      "to": [
+        2.52,
+        0.95,
+        -0.45
+      ],
+      "fromMove": [
+        [
+          0.0,
+          [
+            0.65,
+            -1.35,
+            -0.45
+          ],
+          "expoOut"
+        ],
+        [
+          0.12,
+          [
+            0.18,
+            -0.15,
+            -0.18
+          ],
+          "cubicInOut"
+        ],
+        [
+          0.42,
+          [
+            0.22,
+            -0.22,
+            -0.14
+          ],
+          "expoOut"
+        ],
+        [
+          0.54,
+          [
+            -0.36,
+            1.02,
+            0.16
+          ],
+          "settle"
+        ],
+        [
+          1.0,
+          [
+            -0.44,
+            1.16,
+            0.22
+          ]
+        ]
+      ],
+      "toMove": [
+        [
+          0.0,
+          [
+            0.48,
+            -1.2,
+            -0.35
+          ],
+          "cubicInOut"
+        ],
+        [
+          0.34,
+          [
+            0.18,
+            -0.42,
+            -0.22
+          ],
+          "expoOut"
+        ],
+        [
+          0.66,
+          [
+            -0.1,
+            0.22,
+            0.05
+          ],
+          "expoOut"
+        ],
+        [
+          0.88,
+          [
+            -0.38,
+            0.95,
+            0.16
+          ],
+          "settle"
+        ],
+        [
+          1.0,
+          [
+            -0.45,
+            1.12,
+            0.2
+          ]
+        ]
+      ],
+      "curveAxis": [
+        -0.5,
+        0.0,
+        0.85
+      ],
+      "curve": [
+        [
+          0.0,
+          [
+            -1.3,
+            1.2
+          ],
+          "expoOut"
+        ],
+        [
+          0.4,
+          [
+            1.7,
+            -1.5
+          ],
+          "cubicInOut"
+        ],
+        [
+          0.78,
+          [
+            -1.6,
+            1.4
+          ],
+          "settle"
+        ],
+        [
+          1.0,
+          [
+            1.0,
+            -0.9
+          ]
+        ]
+      ],
+      "texture": "abyssal_tentacle_ribbon",
+      "speed": 1.1,
+      "segments": 18,
+      "faceCamera": true,
+      "at": 0.64,
+      "life": 2.02,
+      "width": [
+        [
+          0.0,
+          0.1,
+          "expoOut"
+        ],
+        [
+          0.2,
+          0.58,
+          "cubicInOut"
+        ],
+        [
+          0.68,
+          0.46,
+          "quadIn"
+        ],
+        [
+          1.0,
+          0.08
+        ]
+      ],
+      "color": [
+        [
+          0.0,
+          "pelagic_teal",
+          "expoOut"
+        ],
+        [
+          0.45,
+          "spore_mint",
+          "cubicInOut"
+        ],
+        [
+          0.8,
+          "nerve_magenta",
+          "settle"
+        ],
+        [
+          1.0,
+          "abyss_indigo"
+        ]
+      ],
+      "transparency": [
+        [
+          0.0,
+          0.96,
+          "expoOut"
+        ],
+        [
+          0.16,
+          0.2,
+          "cubicInOut"
+        ],
+        [
+          0.74,
+          0.3,
+          "quadIn"
+        ],
+        [
+          1.0,
+          1.0
+        ]
+      ],
+      "lightEmission": 0.5,
+      "beat": "abyssal_drift_fade"
+    },
+    {
+      "name": "abyssal_plankton_spore_drift",
+      "kind": "sprite",
+      "texture": "abyssal_plankton_motes",
+      "point": [
+        0.25,
+        3.85,
+        0.0
+      ],
+      "shape": {
+        "type": "Sphere",
+        "size": [
+          9.2,
+          6.4,
+          9.2
+        ]
+      },
+      "field": {
+        "name": "constellation_vortex_field",
+        "follow": 4.0,
+        "gain": 0.55
+      },
+      "at": 0.12,
+      "for": 1.78,
+      "lifetime": [
+        0.72,
+        0.85
+      ],
+      "rate": 6,
+      "speed": [
+        0.35,
+        1.05
+      ],
+      "spread": 180,
+      "direction": "Top",
+      "gravity": -0.22,
+      "drag": 1.8,
+      "rot": [
+        0,
+        360
+      ],
+      "rotSpeed": [
+        -26,
+        26
+      ],
+      "size": [
+        [
+          0.0,
+          0.72,
+          "backOut"
+        ],
+        [
+          0.35,
+          2.0,
+          "cubicInOut"
+        ],
+        [
+          0.75,
+          1.78,
+          "quadIn"
+        ],
+        [
+          1.0,
+          0.55
+        ]
+      ],
+      "color": [
+        [
+          0.0,
+          "pelagic_teal"
+        ],
+        [
+          0.35,
+          "biolum_cyan"
+        ],
+        [
+          0.7,
+          "spore_mint"
+        ],
+        [
+          1.0,
+          "nerve_magenta"
+        ]
+      ],
+      "transparency": [
+        [
+          0.0,
+          0.96
+        ],
+        [
+          0.24,
+          0.38
+        ],
+        [
+          0.72,
+          0.52
+        ],
+        [
+          1.0,
+          1.0
+        ]
+      ],
+      "lightEmission": 0.62,
+      "brightness": 0.96,
+      "beat": "bell_bloom_pulse_1"
+    },
+    {
+      "name": "pelagic_propulsion_wake_spores",
+      "kind": "sprite",
+      "texture": "abyssal_plankton_motes",
+      "point": [
+        -0.35,
+        3.6,
+        0.15
+      ],
+      "shape": {
+        "type": "Cylinder",
+        "size": [
+          4.6,
+          1.4,
+          4.6
+        ]
+      },
+      "field": {
+        "name": "constellation_vortex_field",
+        "follow": 5.0,
+        "gain": 0.75
+      },
+      "at": 0.54,
+      "for": 1.38,
+      "lifetime": [
+        0.68,
+        0.82
+      ],
+      "rate": 8,
+      "speed": [
+        1.1,
+        2.5
+      ],
+      "spread": 72,
+      "direction": "Bottom",
+      "gravity": 0.25,
+      "drag": 2.1,
+      "rot": [
+        0,
+        360
+      ],
+      "rotSpeed": [
+        -36,
+        36
+      ],
+      "size": [
+        [
+          0.0,
+          0.55,
+          "expoOut"
+        ],
+        [
+          0.35,
+          1.65,
+          "cubicInOut"
+        ],
+        [
+          1.0,
+          0.45
+        ]
+      ],
+      "color": [
+        [
+          0.0,
+          "biolum_cyan"
+        ],
+        [
+          0.42,
+          "spore_mint"
+        ],
+        [
+          0.78,
+          "nerve_magenta"
+        ],
+        [
+          1.0,
+          "deep_violet"
+        ]
+      ],
+      "transparency": [
+        [
+          0.0,
+          0.94
+        ],
+        [
+          0.22,
+          0.34
+        ],
+        [
+          0.74,
+          0.54
+        ],
+        [
+          1.0,
+          1.0
+        ]
+      ],
+      "lightEmission": 0.58,
+      "brightness": 0.94,
+      "beat": "bell_propel_pulse_2"
+    },
+    {
+      "name": "abyssal_ringdown_deep_spores",
+      "kind": "sprite",
+      "texture": "abyssal_plankton_motes",
+      "point": [
+        0.35,
+        2.2,
+        -0.2
+      ],
+      "shape": {
+        "type": "Box",
+        "size": [
+          8.4,
+          2.0,
+          8.4
+        ]
+      },
+      "field": {
+        "name": "constellation_vortex_field",
+        "follow": 3.5,
+        "gain": 0.45
+      },
+      "at": 1.68,
+      "for": 0.5,
+      "lifetime": [
+        0.46,
+        0.58
+      ],
+      "rate": 6,
+      "speed": [
+        0.22,
+        0.68
+      ],
+      "spread": 90,
+      "direction": "Top",
+      "gravity": -0.15,
+      "drag": 2.2,
+      "rot": [
+        0,
+        360
+      ],
+      "rotSpeed": [
+        -22,
+        22
+      ],
+      "size": [
+        [
+          0.0,
+          0.62,
+          "expoOut"
+        ],
+        [
+          0.4,
+          1.72,
+          "cubicInOut"
+        ],
+        [
+          1.0,
+          0.52
+        ]
+      ],
+      "color": [
+        [
+          0.0,
+          "pelagic_teal"
+        ],
+        [
+          0.45,
+          "nerve_magenta"
+        ],
+        [
+          1.0,
+          "deep_violet"
+        ]
+      ],
+      "transparency": [
+        [
+          0.0,
+          0.96
+        ],
+        [
+          0.3,
+          0.44
+        ],
+        [
+          0.75,
+          0.64
+        ],
+        [
+          1.0,
+          1.0
+        ]
+      ],
+      "lightEmission": 0.55,
+      "brightness": 0.9,
+      "beat": "abyssal_drift_fade"
+    },
+    {
+      "name": "biolum_canopy_pulse_light",
+      "kind": "light",
+      "point": [
+        0.1,
+        5.4,
+        0.2
+      ],
+      "at": 0.06,
+      "life": 2.66,
+      "color": [
+        [
+          0.0,
+          "deep_violet",
+          "cubicOut"
+        ],
+        [
+          0.2,
+          "biolum_cyan",
+          "expoOut"
+        ],
+        [
+          0.48,
+          "nerve_magenta",
+          "cubicInOut"
+        ],
+        [
+          0.68,
+          "biolum_cyan",
+          "expoOut"
+        ],
+        [
+          1.0,
+          "deep_violet"
+        ]
+      ],
+      "brightness": [
+        [
+          0.0,
+          0.0,
+          "expoOut"
+        ],
+        [
+          0.14,
+          0.85,
+          "snap"
+        ],
+        [
+          0.2,
+          2.65,
+          "expoOut"
+        ],
+        [
+          0.34,
+          0.75,
+          "cubicInOut"
+        ],
+        [
+          0.52,
+          0.8,
+          "snap"
+        ],
+        [
+          0.58,
+          2.85,
+          "expoOut"
+        ],
+        [
+          0.74,
+          0.9,
+          "cubicOut"
+        ],
+        [
+          1.0,
+          0.0
+        ]
+      ],
+      "range": 26,
+      "beat": "bell_propel_pulse_2"
+    },
+    {
+      "name": "pelagic_floor_caustic_bounce_light",
+      "kind": "light",
+      "point": [
+        0.2,
+        3.4,
+        -2.6
+      ],
+      "at": 0.16,
+      "life": 2.52,
+      "color": [
+        [
+          0.0,
+          "deep_violet"
+        ],
+        [
+          0.32,
+          "pelagic_teal"
+        ],
+        [
+          0.64,
+          "biolum_cyan"
+        ],
+        [
+          1.0,
+          "abyss_indigo"
+        ]
+      ],
+      "brightness": [
+        [
+          0.0,
+          0.0,
+          "expoOut"
+        ],
+        [
+          0.2,
+          0.9,
+          "cubicInOut"
+        ],
+        [
+          0.56,
+          1.2,
+          "settle"
+        ],
+        [
+          0.88,
+          0.45,
+          "cubicOut"
+        ],
+        [
+          1.0,
+          0.0
+        ]
+      ],
+      "range": 24,
+      "beat": "pelagic_crest_pulse_3"
+    },
+    {
+      "name": "abyssal_pelagic_atmosphere_world",
+      "kind": "world",
+      "at": 0.06,
+      "life": 2.66,
+      "exposure": [
+        [
+          0.0,
+          0.0,
+          "cubicOut"
+        ],
+        [
+          0.16,
+          -0.04,
+          "cubicInOut"
+        ],
+        [
+          0.72,
+          -0.05,
+          "settle"
+        ],
+        [
+          0.92,
+          -0.02
+        ],
+        [
+          1.0,
+          0.0
+        ]
+      ],
+      "ambient": [
+        [
+          0.0,
+          1.0,
+          "cubicOut"
+        ],
+        [
+          0.18,
+          0.92,
+          "cubicInOut"
+        ],
+        [
+          0.7,
+          0.9,
+          "settle"
+        ],
+        [
+          1.0,
+          1.0
+        ]
+      ],
+      "fogColor": "abyss_indigo",
+      "fogAmount": [
+        [
+          0.0,
+          0.0
+        ],
+        [
+          0.22,
+          0.02
+        ],
+        [
+          0.72,
+          0.025
+        ],
+        [
+          1.0,
+          0.0
+        ]
+      ],
+      "beat": "abyssal_drift_fade"
+    },
+    {
+      "name": "sfx_abyssal_biolum_pulse",
+      "kind": "sound",
+      "at": 0.52,
+      "sound": "spectral_wind_chime",
+      "volume": 0.66,
+      "pitch": [
+        0.56,
+        0.64
+      ],
+      "point": [
+        0,
+        4.6,
+        0
+      ],
+      "beat": "bell_bloom_pulse_1"
+    }
+  ]
+}

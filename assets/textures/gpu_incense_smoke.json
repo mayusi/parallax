@@ -1,0 +1,57 @@
+{
+  "engine": "fx",
+  "recipe": "gpu_smoke",
+  "frames": 16,
+  "grid": 4,
+  "cell": 256,
+  "seed": 19,
+  "about": "Tall slender curling Karman S-wave incense smoke ribbon baked on GPU 192x192x384 (kit/vfx/gpusim.py) with 8-angle impostor views",
+  "params": {
+    "res": [
+      192,
+      192,
+      384
+    ],
+    "steps": 240,
+    "pressure_iters": 45,
+    "inflow_until": 1.0,
+    "emitter": 0.022,
+    "emitter_z": 0.02,
+    "velocity": 5.6,
+    "spread": 0.05,
+    "buoyancy": 3.4,
+    "weight": 0.002,
+    "vorticity": 2.35,
+    "turbulence": 0.65,
+    "cooling": 0.002,
+    "dissipation": 0.002,
+    "max_speed": 7.6,
+    "damping": 0.0015,
+    "smooth_turb": true,
+    "laminar_z": 0.24,
+    "karman": 1.85,
+    "wander": 0.35,
+    "density": 58,
+    "scatter": 0.55,
+    "albedo": [
+      0.95,
+      0.96,
+      1.0
+    ],
+    "ambient": 0.30,
+    "light": "top",
+    "key": 1.85,
+    "fill": 0.45,
+    "sheet_start": 0.62,
+    "sheet_end": 1.0,
+    "maccormack": true,
+    "edge_fade": 0.08,
+    "edge_floor": true
+  },
+  "post": {
+    "alpha": "coverage",
+    "tonemap": true,
+    "exposure": 1.25,
+    "border": 0.03
+  }
+}

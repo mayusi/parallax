@@ -52,7 +52,9 @@ WAVES = ("drop", "rain", "slosh")   # the wave equation
 RAIN_SPAN = 1.15   # seconds the rain's drops are drawn over (0.7 of the default run: 40 frames at 24 a second)
 SHALLOW = ("dam", "surge")          # the shallow-water equations
 RECIPES = WAVES + SHALLOW
+SHAPES = ("square", "disc")
 N = 64          # cells across the tank the water is solved on
+N_HIRES = 96    # sharper solver grid when baking high-resolution (>24) meshes
 CFL = 0.4       # of a cell a step, at most, for the fastest wave
 STILL = 0.004   # x 10: the least the surface moves a SECOND, on average, as a part of the water's depth
 MASS = 0.02     # water made or lost, as a part of (the highest wave x the tank)
@@ -219,16 +221,61 @@ def stoker(deep, low, g):
     return hm, um, hm * um / (hm - low)
 
 
-def simulate(a, n=N):
-    return waves(a, n) if a["recipe"] in WAVES else shallow(a, n)
+def grid_n(a):
+    return N_HIRES if max(a.get("cols", 20), a.get("rows", 20)) > 24 else N
 
 
-def to_points(e, cols, rows):
+def simulate(a, n=None):
+    nn = grid_n(a) if n is None else n
+    return waves(a, nn) if a["recipe"] in WAVES else shallow(a, nn)
+
+
+def _bilinear_sample(e, qx, qz):
+    """Bilinearly sample cell-centered grid e (n x n on [-0.5, 0.5]^2) at arbitrary (qx, qz) arrays."""
+    n = e.shape[0]
+    fx = np.clip((qx + 0.5) * n - 0.5, 0.0, n - 1.0001)
+    fz = np.clip((qz + 0.5) * n - 0.5, 0.0, n - 1.0001)
+    ix = np.floor(fx).astype(int)
+    iz = np.floor(fz).astype(int)
+    tx = fx - ix
+    tz = fz - iz
+    ix1 = np.minimum(ix + 1, n - 1)
+    iz1 = np.minimum(iz + 1, n - 1)
+    return (
+        e[iz, ix] * (1.0 - tx) * (1.0 - tz)
+        + e[iz, ix1] * tx * (1.0 - tz)
+        + e[iz1, ix] * (1.0 - tx) * tz
+        + e[iz1, ix1] * tx * tz
+    )
+
+
+def to_points(e, cols, rows, shape="square"):
     """the solved surface -> the mesh's points (x across, y up, z along; rows of columns), the tank 1 wide"""
     n = e.shape[0]
     c = centres(n)
     x = np.arange(cols + 1) / cols - 0.5
     z = np.arange(rows + 1) / rows - 0.5
+    if shape == "disc":
+        # Gentle 2-pass 3x3 binomial filter removes solver grid stair-stepping/jagged center crests
+        es = e.copy()
+        for _ in range(2):
+            ep = np.pad(es, 1, mode="edge")
+            es = (
+                4.0 * ep[1:-1, 1:-1]
+                + 2.0 * (ep[:-2, 1:-1] + ep[2:, 1:-1] + ep[1:-1, :-2] + ep[1:-1, 2:])
+                + (ep[:-2, :-2] + ep[:-2, 2:] + ep[2:, :-2] + ep[2:, 2:])
+            ) / 16.0
+        xx0, zz0 = np.meshgrid(x * 2.0, z * 2.0)  # [-1, 1]^2
+        dx = xx0 * np.sqrt(np.maximum(0.0, 1.0 - 0.5 * zz0 * zz0)) * 0.5
+        dz = zz0 * np.sqrt(np.maximum(0.0, 1.0 - 0.5 * xx0 * xx0)) * 0.5
+        y = _bilinear_sample(es, dx, dz)
+        rr = np.sqrt(dx * dx + dz * dz)
+        # Smooth cos^2 radial shoreline feathering (r=0.20..0.50 -> zero flat pancake rim cutoff)
+        rt = np.clip((rr - 0.20) / (0.50 - 0.20), 0.0, 1.0)
+        taper = np.cos(rt * (0.5 * math.pi)) ** 2
+        # Soft center cushion prevents a razor-sharp vertical crest from slicing through an actor standing at origin
+        center_soft = 1.0 - 0.18 * np.exp(-((rr / 0.085) ** 2))
+        return np.stack([dx, y * taper * center_soft, dz], -1)
     along = np.stack([np.interp(x, c, row) for row in e])                 # n x (cols + 1)
     y = np.stack([np.interp(z, c, along[:, k]) for k in range(cols + 1)], axis=1)   # (rows + 1) x (cols + 1)
     xx, zz = np.meshgrid(x, z)
@@ -264,9 +311,10 @@ def check(data, loop=None, play=None):
             sound = arr.shape == (len(frames), (cols + 1) * (rows + 1) * 3) and bool(np.isfinite(arr).all())
         except (ValueError, TypeError):
             sound = False
+    shape = a.get("shape", "square") if isinstance(a, dict) else "square"
     if sound:
         g = arr.reshape(len(frames), rows + 1, cols + 1, 3)
-        flat = to_points(np.zeros((N, N)), cols, rows)
+        flat = to_points(np.zeros((grid_n(a), grid_n(a))), cols, rows, shape=shape)
         sound = bool(np.abs(g[..., 0] - flat[..., 0]).max() <= 2e-4 and np.abs(g[..., 2] - flat[..., 2]).max() <= 2e-4)
     if not sound:
         return [{"name": "a water bake", "ok": False, "value": "not one", "limit": "recipe water, the asks it was baked with, a height over each place of its tank, every frame whole",
@@ -276,7 +324,7 @@ def check(data, loop=None, play=None):
     if not all(type(v) in (int, float) for f in frames for v in f):   # (a number written as text is not a number to the game)
         return [{"name": "a water bake", "ok": False, "value": "a height that is not a number", "limit": "every height a number", "fix": "bake it again: lune run kit vfx water <name>"}]
     cells = simulate(a)
-    solved = np.stack([to_points(e, cols, rows)[..., 1] for e in cells])
+    solved = np.stack([to_points(e, cols, rows, shape=shape)[..., 1] for e in cells])
     high = max(float(np.abs(solved).max()), 1e-9)
     off = float(np.abs(y - solved).max())
     same = SAME * high + 1e-4
@@ -351,7 +399,7 @@ def out(status, summary, next_action, **extra):
 
 
 DEFAULTS = {"--recipe": "drop", "--speed": "0.6", "--depth": "0.1", "--amount": "", "--width": "", "--at": "", "--drops": "6", "--seed": "1", "--damp": "0.6",
-            "--mode": "1", "--frames": "40", "--fps": "24", "--cols": "20", "--rows": "20", "--loop": ""}
+            "--mode": "1", "--frames": "40", "--fps": "24", "--cols": "20", "--rows": "20", "--shape": "square", "--loop": ""}
 AMOUNT = {"drop": 0.3, "rain": 0.2, "slosh": 0.3, "dam": 1.0, "surge": 1.5}
 WIDTH = {"drop": 0.08, "rain": 0.06, "surge": 0.12}
 
@@ -373,7 +421,12 @@ def arguments(given):
     if recipe not in RECIPES:
         raise ValueError(f"--recipe is one of {', '.join(RECIPES)}")
     a = {"recipe": recipe, "speed": num("--speed", 0.1, 4), "depth": num("--depth", 0.02, 0.5), "frames": num("--frames", 2, 64, True), "fps": num("--fps", 8, 60, True),
-         "cols": num("--cols", 8, 24, True), "rows": num("--rows", 8, 24, True), "loop": o["--loop"] in ("1", True)}
+         "cols": num("--cols", 8, 36, True), "rows": num("--rows", 8, 36, True), "loop": o["--loop"] in ("1", True)}
+    shape = o.get("--shape", "square") or "square"
+    if shape not in SHAPES:
+        raise ValueError(f"--shape is one of {', '.join(SHAPES)}")
+    if shape != "square":
+        a["shape"] = shape
     o["--amount"] = o["--amount"] if o["--amount"] not in ("", None) else str(AMOUNT[recipe])
     a["amount"] = num("--amount", 0.02, 0.9) if recipe in WAVES else num("--amount", 0.05, 4)
     least = min(a["cols"], a["rows"])
@@ -425,7 +478,86 @@ def arguments(given):
     return a
 
 
+def bake_v3_spray(
+    name,
+    out_dir=LOOK,
+    frames=16,
+    cell=64,
+    seed=1,
+    cols=20,
+    rows=20,
+    use_blender=False,
+    blender_exe=None,
+):
+    """v3.2 3D-depth delegation hook: crest breakaway spray + foam + 4-yaw Fresnel impostors via sim_fx."""
+    here = os.path.dirname(os.path.abspath(__file__))
+    if here not in sys.path:
+        sys.path.insert(0, here)
+    import sim_fx  # noqa: PLC0415
+
+    return sim_fx.bake_water_spray(
+        name=name,
+        out_dir=out_dir,
+        frames=int(frames),
+        cell=int(cell),
+        seed=int(seed),
+        cols=int(cols),
+        rows=int(rows),
+        use_blender=bool(use_blender),
+        blender_exe=blender_exe,
+    )
+
+
+def _main_v3_spray(argv):
+    usage = "python kit/vfx/water.py <name> --v3 [--out-dir build/vfx/water] [--frames 16] [--cell 64] [--seed 1] [--cols 20] [--rows 20] [--blender]"
+    opts = {"--out-dir": LOOK, "--look-dir": LOOK, "--frames": "16", "--cell": "64", "--seed": "1", "--cols": "20", "--rows": "20", "--blender-exe": ""}
+    use_blender = False
+    names, i = [], 0
+    while i < len(argv):
+        tok = argv[i]
+        if tok in ("--v3", "--3d", "--sim-fx"):
+            i += 1
+        elif tok == "--blender":
+            use_blender = True
+            i += 1
+        elif tok in opts:
+            if i + 1 >= len(argv):
+                return out("fail", f"water --v3: {tok} has no value", usage)
+            opts[tok] = argv[i + 1]
+            i += 2
+        elif tok.startswith("--"):
+            return out("fail", f"water --v3: {tok} is not an option", usage)
+        else:
+            names.append(tok)
+            i += 1
+    if len(names) != 1 or not re.fullmatch(r"[a-z][a-z0-9_]*", names[0]):
+        return out("fail", "water --v3: name ONE sequence, in lowercase letters, digits and _", usage)
+    name = names[0]
+    out_dir = opts["--out-dir"] if opts["--out-dir"] != LOOK else opts["--look-dir"]
+    res = bake_v3_spray(
+        name=name,
+        out_dir=out_dir,
+        frames=int(opts["--frames"]),
+        cell=int(opts["--cell"]),
+        seed=int(opts["--seed"]),
+        cols=int(opts["--cols"]),
+        rows=int(opts["--rows"]),
+        use_blender=use_blender,
+        blender_exe=opts["--blender-exe"] or None,
+    )
+    return out(
+        "pass",
+        f"water --v3 {name}: {res['metrics']['frames']} frames, {res['metrics']['breakaway_droplets']} breakaway droplets, {res['metrics']['view_count']} yaw views ({res['metrics']['renderer']})",
+        "none",
+        mode="v3_sim_fx",
+        outputs=res["outputs"],
+        metrics=res["metrics"],
+    )
+
+
 def main(argv):
+    if any(flag in argv for flag in ("--v3", "--3d", "--sim-fx")):
+        return _main_v3_spray(argv)
     usage = ("lune run kit vfx water <name> --recipe drop|rain|slosh|dam|surge [--speed 0.6] [--depth 0.1] [--amount a] [--width w] [--at x,z] [--frames 40] [--fps 24] "
              "(a slosh's --loop needs a sequence a whole rocking long: --speed 0.75 --frames 64 at 24 frames a second)")
     o = dict(DEFAULTS, **{"--out-dir": OUT, "--look-dir": LOOK})
@@ -456,7 +588,7 @@ def main(argv):
     data = {"about": f"a water bake (kit/vfx/water.py): {a['recipe']}, {kind}, small waves at {a['speed']:g} tank widths a second on water {a['depth']:g} of the tank deep, "
                      f"baked at {a['fps']} frames a second, unit size (the tank is 1 wide), y = 0 the water at rest. Never matched to a real scene",
             "recipe": "water", "asks": {k: v for k, v in o.items() if k in DEFAULTS}, "args": a, "cols": a["cols"], "rows": a["rows"],
-            "frames": [[round(float(x), 4) for x in to_points(e, a["cols"], a["rows"]).reshape(-1)] for e in heights]}
+            "frames": [[round(float(x), 4) for x in to_points(e, a["cols"], a["rows"], shape=a.get("shape", "square")).reshape(-1)] for e in heights]}
     rows = check(data, loop=a["loop"] or None)
     failed = [c for c in rows if not c["ok"]]
     if failed:

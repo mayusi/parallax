@@ -36,6 +36,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import dailies_page as P  # noqa: E402
 import dense  # noqa: E402
 import denseclip as DC  # noqa: E402
+import look_gate  # noqa: E402
 
 OUT = DC.gameroot.build("vfx", "dailies")  # the active game's build/vfx (card t6rx)
 
@@ -135,18 +136,36 @@ def pair(text):
     return a, b
 
 
-def finish(label, out_dir, beats, width, key=None, alone="", kept=(), caution=""):
+def evaluate_look(clip, start, end, info, preset=None, chart=None):
+    """Run look_gate.evaluate on sampled RGB frames decoded from our recording clip."""
+    try:
+        raw = DC.frames(clip, start, end, 320, info)
+        if len(raw) == 0:
+            return None
+        fps = float(info[0]) if info and info[0] else 24.0
+        step = max(1, len(raw) // 60)
+        frame_arrays = [(start + i / fps, raw[i].astype(np.float64)) for i in range(0, len(raw), step)]
+        return look_gate.evaluate(preset or {}, chart=chart, fps=fps, frame_arrays=frame_arrays)
+    except Exception:  # noqa: BLE001
+        return None
+
+
+def finish(label, out_dir, beats, width, key=None, alone="", kept=(), caution="", look_gate_result=None):
     """the numbers file, then the one JSON line; fails when ours never lit up. alone: why there is no scene beside
     ours (said in the summary: a reader must not take ours alone for a match)"""
     look = out_dir.replace(os.sep, "/") + "/"
     stored = sorted(list(kept) + beats, key=lambda b: b.get("index", 0))    # with the other beats of an earlier run
-    DC.dump({"schema": 1, "name": label, "tile": width, "beats": stored}, os.path.join(out_dir, "dailies.json"))
+    doc = {"schema": 1, "name": label, "tile": width, "beats": stored}
+    if look_gate_result is not None:
+        doc["look_gate"] = look_gate_result
+    DC.dump(doc, os.path.join(out_dir, "dailies.json"))
     strips = sum(len(b["files"]) - 1 for b in beats)
+    extra = {"look_gate": look_gate_result} if look_gate_result is not None else {}
     if not any(b["ours"] and b["ours"]["timing"] for b in beats):
         return out("fail", f"dailies {label}: ours never lights up in any beat - a blank recording, or an effect this read "
                    f"cannot see (it reads light and the set's colours). LOOK: {look}",
                    f"open {look}{beats[0]['files'][0]} and look at our frames; record again if they are empty",
-                   look=look, beats=beats)
+                   look=look, beats=beats, **extra)
     k = key if key is not None and key < len(beats) else 0
     main = beats[k]
     said = "; ".join(main["differences"]) if main["differences"] else (
@@ -154,12 +173,15 @@ def finish(label, out_dir, beats, width, key=None, alone="", kept=(), caution=""
         f"OURS ALONE ({alone or 'no scene beside it'}) - {main['ours']['says']}")
     if alone and main["scene"]:
         said += f" ({alone})"
+    lg_note = ""
+    if look_gate_result is not None:
+        lg_note = f" {look_gate_result.get('summary', '')}."
     return out("pass", f"dailies {label}: {len(beats)} beat(s), {strips} strip(s) at {width} px a frame. "
-               f"{main['beat']}: {said}.{' ' + caution + '.' if caution else ''} LOOK: {look}",
+               f"{main['beat']}: {said}.{' ' + caution + '.' if caution else ''}{lg_note} LOOK: {look}",
                f"open {look}{main['files'][1] if len(main['files']) > 1 else main['files'][0]} onward at full size (two "
                f"consecutive frames a picture, the scene above ours), then {main['files'][0]} for the curves; change the "
                f"effect's timing where it differs and play it again",
-               look=look, beats=beats)
+               look=look, beats=beats, **extra)
 
 
 def named(label, opts):
@@ -188,7 +210,8 @@ def named(label, opts):
         scene = sshot and {"clip": scene_clip, "info": si, "shot": sshot, "name": os.path.basename(scene_clip)}
     rec = beat(f"{label} - dailies", "beat0", out_dir, scene, ours, width, cap)
     rec["beat"], rec["index"], rec["key"] = label, 0, True
-    return finish(label, out_dir, [rec], width)
+    lg_res = evaluate_look(our_clip, a, b, oi)
+    return finish(label, out_dir, [rec], width, look_gate_result=lg_res)
 
 
 def main(argv):
@@ -273,7 +296,10 @@ def of(name, found, opts, again=None):
                     if b.get("index") != only]
         except (OSError, ValueError):
             kept = []
-    return finish(run, out_dir, beats, width, key, "; ".join(why), kept, DC.caution(found))
+    preset = found.get("played") if "played" in found else found.get("preset")
+    chart = {"beats": rows} if rows else None
+    lg_res = evaluate_look(our_clip, 0.0, oi[1], oi, preset=preset, chart=chart)
+    return finish(run, out_dir, beats, width, key, "; ".join(why), kept, DC.caution(found), look_gate_result=lg_res)
 
 
 if __name__ == "__main__":

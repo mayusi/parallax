@@ -30,6 +30,7 @@ export type Built = {
 	cell: (col: number, row: number, cols: number, rows: number) -> (), -- show one cell of a flipbook sheet
 	deform: ((age: number) -> ())?,
 	erode: ((u: number) -> ())?, -- dissolve by the life fraction (build(..., erode = { start, end, soft }))
+	fresnel: ((viewDirLocal: Vector3, fresnelFade: number) -> ())?, -- grazing/rim per-vertex alpha modulation
 	sweep: ((tail: number, head: number) -> ())?, -- an arc drawn over [tail, head] of itself (VfxArc): moves vertices
 	destroy: () -> (),
 }
@@ -66,10 +67,120 @@ function VfxMesh.alphaAt(p: any, u: number, v: number): number
 	if p.fadeOut and p.fadeOut ~= 0 then
 		a *= 1 - smoothstep(1 - p.fadeOut, 1, v)
 	end
+	if p.rootFade and p.rootFade ~= 0 then
+		a *= smoothstep(0, math.clamp(p.rootFade, 1e-4, 1), v)
+	end
+	if p.tipFade and p.tipFade ~= 0 then
+		a *= 1 - smoothstep(1 - math.clamp(p.tipFade, 1e-4, 1), 1, v)
+	end
 	if p.fadeSides and p.fadeSides ~= 0 then
 		a *= math.max(math.sin(math.pi * u), 0) ^ p.fadeSides
 	end
 	return a
+end
+
+local EPS_DEGEN = 1e-10
+
+local function quantKey(p: Vector3): string
+	return string.format("%d,%d,%d", math.round(p.X * 1e4), math.round(p.Y * 1e4), math.round(p.Z * 1e4))
+end
+
+-- Computes area-weighted smooth vertex normals and strictly non-degenerate front triangles for a Grid.
+-- Coincident vertices (closed lathe seams like flame u=0/1, pinched blade tips like spikes v=1) share welded normals,
+-- zero-area degenerate triangles are pruned cleanly, and isolated poles fall back to +Y so normals are always finite unit vectors.
+local function computeGridNormals(g: Grid): ({ Vector3 }, { { number } }, number)
+	local count = #g.pos
+	local w = g.cols + 1
+	local acc: { Vector3 } = table.create(count, Vector3.new(0, 0, 0))
+	local tris: { { number } } = {}
+	local skipped = 0
+	for j = 0, g.rows - 1 do
+		for i = 0, g.cols - 1 do
+			local a, b = j * w + i + 1, j * w + i + 2
+			local c, d = (j + 1) * w + i + 2, (j + 1) * w + i + 1
+			for _, tri in { { a, b, c }, { a, c, d } } do
+				local p1, p2, p3 = g.pos[tri[1]], g.pos[tri[2]], g.pos[tri[3]]
+				local cr = (p2 - p1):Cross(p3 - p1)
+				local mag = cr.Magnitude
+				if mag > EPS_DEGEN and mag == mag then
+					table.insert(tris, tri)
+					acc[tri[1]] += cr
+					acc[tri[2]] += cr
+					acc[tri[3]] += cr
+				else
+					skipped += 1
+				end
+			end
+		end
+	end
+	local keys: { string } = table.create(count)
+	local buckets: { [string]: Vector3 } = {}
+	for k = 1, count do
+		local key = quantKey(g.pos[k])
+		keys[k] = key
+		local prev = buckets[key]
+		buckets[key] = if prev then prev + acc[k] else acc[k]
+	end
+	local normals: { Vector3 } = table.create(count)
+	for k = 1, count do
+		local sum = buckets[keys[k]]
+		local m = sum.Magnitude
+		if m > EPS_DEGEN and m == m then
+			normals[k] = sum / m
+		else
+			local own = acc[k]
+			local om = own.Magnitude
+			if om > EPS_DEGEN and om == om then
+				normals[k] = own / om
+			else
+				normals[k] = Vector3.new(0, 1, 0)
+			end
+		end
+	end
+	return normals, tris, skipped
+end
+
+-- Pure smooth-normal + non-degenerate triangulation helper for any VfxMesh shape output (Grid or { Grid }).
+function VfxMesh.computeSmoothNormals(gridOrGrids: any): {
+	normals: { Vector3 },
+	positions: { Vector3 },
+	triangles: { { number } },
+	degenerateCount: number,
+	skippedDegenerates: number,
+}
+	local gs: { Grid } = if gridOrGrids.pos then { gridOrGrids } else gridOrGrids
+	local allNormals: { Vector3 } = {}
+	local allPositions: { Vector3 } = {}
+	local allTris: { { number } } = {}
+	local totalSkipped = 0
+	local offset = 0
+	for _, g in gs do
+		local norms, tris, skipped = computeGridNormals(g)
+		totalSkipped += skipped
+		for k = 1, #g.pos do
+			table.insert(allPositions, g.pos[k])
+			table.insert(allNormals, norms[k])
+		end
+		for _, tri in tris do
+			table.insert(allTris, { tri[1] + offset, tri[2] + offset, tri[3] + offset })
+		end
+		offset += #g.pos
+	end
+	local degen = 0
+	for _, tri in allTris do
+		local p1, p2, p3 = allPositions[tri[1]], allPositions[tri[2]], allPositions[tri[3]]
+		local mag = (p2 - p1):Cross(p3 - p1).Magnitude
+		if not (mag > EPS_DEGEN and mag == mag) then
+			degen += 1
+		end
+	end
+	return {
+		normals = allNormals,
+		positions = allPositions,
+		triangles = allTris,
+		degenerateCount = degen,
+		skippedDegenerates = totalSkipped,
+	}
 end
 
 -- THE ENGINE'S OWN LIMIT, MEASURED (a Studio play client, 2026-11-15; the owner's limitations file, F-R04). A mesh
@@ -151,21 +262,49 @@ local function dropped(em: EditableMesh)
 end
 
 -- a list of grids written into a growable mesh (a shape may be several separate strips: a crown of spikes). Returns
--- the flat lists every later step uses: uv ids, base uvs, vertex ids, base positions.
+-- the flat lists every later step uses: uv ids, base uvs, vertex ids, base positions, color ids, base alphas, smooth normals.
 local function fill(
 	em: EditableMesh,
 	gs: { Grid },
 	p: any,
 	needColors: boolean?
-): ({ number }, { Vector2 }, { number }, { Vector3 }, { number }, { number })
-	local uvIds, uvs, verts, poss, cids, alphas = {}, {}, {}, {}, {}, {}
-	local faded = (p.fadeIn or 0) ~= 0 or (p.fadeOut or 0) ~= 0 or (p.fadeSides or 0) ~= 0 or needColors == true
+): ({ number }, { Vector2 }, { number }, { Vector3 }, { number }, { number }, { Vector3 })
+	local uvIds, uvs, verts, poss, cids, alphas, normsFlat = {}, {}, {}, {}, {}, {}, {}
+	local hasFresnel = type(p.fresnelFade) == "number" and p.fresnelFade > 0
+	local faded = (p.fadeIn or 0) ~= 0
+		or (p.fadeOut or 0) ~= 0
+		or (p.fadeSides or 0) ~= 0
+		or (p.rootFade or 0) ~= 0
+		or (p.tipFade or 0) ~= 0
+		or hasFresnel
+		or needColors == true
+	local okNormApi, hasNormApi = pcall(function()
+		return (em :: any).AddNormal ~= nil and (em :: any).SetFaceNormals ~= nil
+	end)
+	local hasNormalApi = okNormApi and hasNormApi == true
 	for _, g in gs do
 		local w = g.cols + 1
-		local lv, lu, lc = {}, {}, {}
+		local lv, lu, lc, lnFront, lnBack = {}, {}, {}, {}, {}
+		local gNorms, gTris = computeGridNormals(g)
 		for k, pos in g.pos do
 			lv[k] = em:AddVertex(pos)
 			lu[k] = em:AddUV(g.uv[k])
+			local n = gNorms[k]
+			table.insert(normsFlat, n)
+			if hasNormalApi then
+				local okF, nf = pcall(function()
+					return (em :: any):AddNormal(n)
+				end)
+				local okB, nb = pcall(function()
+					return (em :: any):AddNormal(-n)
+				end)
+				if okF and okB and nf ~= nil and nb ~= nil then
+					lnFront[k] = nf
+					lnBack[k] = nb
+				else
+					hasNormalApi = false
+				end
+			end
 			if faded then
 				local i, j = (k - 1) % w, (k - 1) // w
 				local a = VfxMesh.alphaAt(p, i / g.cols, j / g.rows)
@@ -178,21 +317,31 @@ local function fill(
 			table.insert(verts, lv[k])
 			table.insert(poss, pos)
 		end
-		for j = 0, g.rows - 1 do
-			for i = 0, g.cols - 1 do
-				local a, b = j * w + i + 1, j * w + i + 2
-				local c, d = (j + 1) * w + i + 2, (j + 1) * w + i + 1
-				for _, tri in { { a, b, c }, { a, c, d }, { a, c, b }, { a, d, c } } do
-					local f = em:AddTriangle(lv[tri[1]], lv[tri[2]], lv[tri[3]])
-					em:SetFaceUVs(f, { lu[tri[1]], lu[tri[2]], lu[tri[3]] })
-					if faded then
-						em:SetFaceColors(f, { lc[tri[1]], lc[tri[2]], lc[tri[3]] })
-					end
-				end
+		for _, tri in gTris do
+			local i1, i2, i3 = tri[1], tri[2], tri[3]
+			local f1 = em:AddTriangle(lv[i1], lv[i2], lv[i3])
+			em:SetFaceUVs(f1, { lu[i1], lu[i2], lu[i3] })
+			if faded then
+				em:SetFaceColors(f1, { lc[i1], lc[i2], lc[i3] })
+			end
+			if hasNormalApi and lnFront[i1] ~= nil then
+				pcall(function()
+					(em :: any):SetFaceNormals(f1, { lnFront[i1], lnFront[i2], lnFront[i3] })
+				end)
+			end
+			local f2 = em:AddTriangle(lv[i1], lv[i3], lv[i2])
+			em:SetFaceUVs(f2, { lu[i1], lu[i3], lu[i2] })
+			if faded then
+				em:SetFaceColors(f2, { lc[i1], lc[i3], lc[i2] })
+			end
+			if hasNormalApi and lnBack[i1] ~= nil then
+				pcall(function()
+					(em :: any):SetFaceNormals(f2, { lnBack[i1], lnBack[i3], lnBack[i2] })
+				end)
 			end
 		end
 	end
-	return uvIds, uvs, verts, poss, cids, alphas
+	return uvIds, uvs, verts, poss, cids, alphas, normsFlat
 end
 
 -- one EditableMesh from a list of grids: grown, then settled into its fixed-size copy (see the engine's limit above)
@@ -200,21 +349,38 @@ local function make(
 	gs: { Grid },
 	p: any,
 	needColors: boolean?
-): (EditableMesh, { number }, { Vector2 }, { number }, { Vector3 }, { number }, { number })
+): (
+	EditableMesh,
+	{ number },
+	{ Vector2 },
+	{ number },
+	{ Vector3 },
+	{ number },
+	{ number },
+	{ Vector3 }
+)
 	local em = freshMesh()
-	local ok, uvIds, uvs, verts, poss, cids, alphas = pcall(fill, em, gs, p, needColors)
+	local ok, uvIds, uvs, verts, poss, cids, alphas, normsFlat = pcall(fill, em, gs, p, needColors)
 	if not ok then
 		dropped(em)
 		error(uvIds, 0)
 	end
-	return settled(em), uvIds, uvs, verts, poss, cids, alphas
+	return settled(em), uvIds, uvs, verts, poss, cids, alphas, normsFlat
 end
 
 -- a flame shell's radius at height v (the player's flameRadius)
 local function flameRadius(p: any, u: number, v: number): number
 	local base, tip, lobes, lobe = p.base or 0.55, p.tip or 0.12, p.lobes or 5, p.lobe or 0.12
+	local pinch, curl = p.pinch or 0, p.curl or 0
 	local r = base * (1 - v) + tip * v + (1 - 0.5 * (base + tip)) * math.sin(math.pi * v) ^ 0.9
-	return r * (1 + lobe * math.sin(lobes * u * TAU + (p.seed or 0)) * v)
+	if pinch ~= 0 then
+		r *= 1 - pinch * math.sin(math.pi * v) * (1 - v)
+	end
+	r *= 1 + lobe * math.sin(lobes * u * TAU + (p.seed or 0)) * v
+	if curl ~= 0 then
+		r *= 1 + 0.15 * math.abs(curl) * v * v
+	end
+	return r
 end
 
 -- a crown of sharp blades round the axis (an anime aura's strands): the player's spikeGrids, same rule
@@ -223,6 +389,8 @@ local function spikeGrids(p: any): { Grid }
 	local R, sp, h0, h1 = p.radius or 1.4, p.spread or 0.4, p.h0 or 3, p.h1 or 7
 	local lean, W, rings, sd = p.lean or 0.5, p.width or 0.35, math.max(1, p.rings or 4), p.seed or 0
 	local cross = if p.cross == nil then 1 else p.cross
+	local curve, twist, cup = p.curve or 0, p.twist or 0, p.cup or 0
+	local cols = if cup > 0 then 2 else 1
 	local function h(i: number): number
 		local x = math.sin(i * 12.9898 + sd * 78.233) * 43758.5453
 		return x - math.floor(x)
@@ -234,7 +402,8 @@ local function spikeGrids(p: any): { Grid }
 		local H = h0 + (h1 - h0) * h(4 * i + 2)
 		local w = W * (0.7 + 0.6 * h(4 * i + 3))
 		local ox, oz = math.cos(a), math.sin(a)
-		local planes: { { number } } = { { -oz, ox } }
+		local tx, tz = -oz, ox
+		local planes: { { number } } = { { tx, tz } }
 		if cross ~= 0 then
 			table.insert(planes, { ox, oz })
 		end
@@ -242,10 +411,23 @@ local function spikeGrids(p: any): { Grid }
 			local px, pz = pl[1], pl[2]
 			table.insert(
 				out,
-				grid(1, rings, function(u, v)
+				grid(cols, rings, function(u, v)
 					local o = r + lean * H * v ^ 1.5
-					local sw = (u - 0.5) * w * (1 - v) ^ 0.9 * math.min(1, v / 0.18 + 0.15) -- thin root, widest low, a point
-					return Vector3.new(ox * o + px * sw, H * v, oz * o + pz * sw)
+					local wv = w * (1 - v) ^ 0.9 * math.min(1, v / 0.18 + 0.15) -- thin root, widest low, a point
+					local sw = (u - 0.5) * wv
+					local rx, rz = px, pz
+					if twist ~= 0 then
+						local rot = twist * v
+						local cr, sr = math.cos(rot), math.sin(rot)
+						rx, rz = px * cr - pz * sr, px * sr + pz * cr
+					end
+					local tanShift = if curve ~= 0 then curve * H * v ^ 1.8 else 0
+					local ridge = if cup > 0 then cup * wv * (1 - math.abs(2 * u - 1)) else 0
+					return Vector3.new(
+						ox * o + tx * tanShift + rx * sw + rz * ridge,
+						H * v,
+						oz * o + tz * tanShift + rz * sw - rx * ridge
+					)
 				end)
 			)
 		end
@@ -464,9 +646,20 @@ local SHAPES: { [string]: (p: any) -> any } = {
 	flame = function(p)
 		local R, h, tu, tv = p.radius or 1, p.height or 2, p.tiles or 2, p.vtiles or 1
 		local tw = math.rad(p.twist or 0) -- twist: degrees the shell turns from feet to tip (a fire whirl's helix)
+		local jagged, curl = p.jagged or 0, p.curl or 0
+		local lobes, sd = p.lobes or 5, p.seed or 0
 		return grid(p.segments or 40, p.rings or 16, function(u, v)
-			local r, a = R * flameRadius(p, u, v), u * TAU + tw * v
-			return Vector3.new(math.cos(a) * r, v * h, math.sin(a) * r)
+			local r = R * flameRadius(p, u, v)
+			local a = u * TAU + tw * v + curl * v * v
+			local y = v * h
+			if jagged ~= 0 then
+				local hMod = 1
+					+ jagged
+						* (0.6 * math.sin(lobes * u * TAU + sd) + 0.4 * math.sin((lobes * 2 - 1) * u * TAU + sd * 1.7))
+						* v ^ 1.4
+				y = h * v * hMod
+			end
+			return Vector3.new(math.cos(a) * r, y, math.sin(a) * r)
 		end, function(u, v)
 			return Vector2.new(u * tu, -v * tv) -- Roblox's v runs DOWN the image (three.js: up): flipped, see FLIP_V
 		end)
@@ -475,9 +668,11 @@ local SHAPES: { [string]: (p: any) -> any } = {
 	tongue = function(p)
 		local R, h, span = p.radius or 1, p.height or 2, math.rad(p.arc or 40)
 		local taper, lean = p.taper or 0.7, p.lean or 0
+		local curl, cup = p.curl or 0, p.cup or 0
 		return grid(p.segments or 8, p.rings or 12, function(u, v)
-			local a = (u - 0.5) * span * (1 - taper * v)
-			local r = R + lean * v * v
+			local a = (u - 0.5) * span * (1 - taper * v) + curl * 0.5 * v * v
+			local width = R * span * (1 - taper * v)
+			local r = R + lean * v * v + curl * 0.35 * v * v * h + cup * (1 - math.abs(2 * u - 1)) * width
 			return Vector3.new(math.sin(a) * r, v * h, -math.cos(a) * r)
 		end, function(u, v)
 			return Vector2.new(u, -v)
@@ -568,7 +763,8 @@ local function buildFresh(shape: string, params: any?, wobble: { number }?, erod
 	end
 	local made = maker(params or {})
 	local gs: { Grid } = if made.pos then { made } else made -- one grid, or a list of strips
-	local okMesh, em, uvIds, base, vertIds, basePos, colorIds, baseAlpha = pcall(make, gs, params or {}, erode ~= nil)
+	local okMesh, em, uvIds, base, vertIds, basePos, colorIds, baseAlpha, baseNormals =
+		pcall(make, gs, params or {}, erode ~= nil)
 	if not okMesh then
 		return nil, `EditableMesh unavailable: {em}` -- published game without "Allow Mesh & Image APIs", or budget
 	end
@@ -674,6 +870,26 @@ local function buildFresh(shape: string, params: any?, wobble: { number }?, erod
 			end
 		end
 	end
+	local fresnelFn: ((viewDirLocal: Vector3, fresnelFade: number) -> ())? = nil
+	if params and type(params.fresnelFade) == "number" and params.fresnelFade > 0 then
+		local cid, a0, nrms = colorIds :: { number }, baseAlpha :: { number }, baseNormals :: { Vector3 }
+		local lastView: Vector3? = nil
+		local lastFade = -1
+		fresnelFn = function(viewDirLocal: Vector3, fresnelFade: number)
+			local f = math.clamp(fresnelFade, 0, 1)
+			if lastView and (viewDirLocal - lastView).Magnitude < 1e-3 and math.abs(f - lastFade) < 1e-3 then
+				return
+			end
+			lastView = viewDirLocal
+			lastFade = f
+			for k, id in cid do
+				local n = nrms[k]
+				local d = if n then math.clamp(math.abs(n:Dot(viewDirLocal)), 0, 1) else 1
+				local fk = if f > 0 then (1 - f) + f * smoothstep(0, 0.55, d) else 1
+				mesh:SetColorAlpha(id, (a0[k] or 1) * fk)
+			end
+		end
+	end
 	-- the SWEEP (arcs): the whole grid laid over the window [tail, head] of the full arc - the slash draws itself in and
 	-- erases behind - by moving the vertices (vertex alpha is ignored in the engine) and re-pinning the texture's u to the
 	-- full arc; the scroll offset already applied is kept (the player's sweepAt, same rule)
@@ -723,6 +939,7 @@ local function buildFresh(shape: string, params: any?, wobble: { number }?, erod
 		end,
 		deform = deform,
 		erode = erodeFn,
+		fresnel = fresnelFn,
 		sweep = sweepFn,
 		cell = function(col: number, row: number, cols: number, rows: number)
 			local key = col * 1000 + row
@@ -1395,5 +1612,8 @@ function VfxMesh.sheet(cols: number, rows: number, reach: number, critical: bool
 	end
 	return kept, nil
 end
+
+VfxMesh.flameRadius = flameRadius
+VfxMesh._shapes = SHAPES
 
 return VfxMesh

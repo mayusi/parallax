@@ -1,0 +1,1078 @@
+{
+ "version": 3,
+ "tier": "simple",
+ "mode": "burst",
+ "meta": {
+  "visual_read": "Samurai snaps from crouch into a lightning iaijutsu blade draw, carving a bold hand-inked 2D crimson-white crescent smear with a crisp B&W impact cut and cel-shaded ink dust burst."
+ },
+ "vfx_category": "pure_slash",
+ "scale_tier": "small",
+ "art_style": "anime_sakuga",
+ "gameplay_role": "melee_combo",
+ "duration": 1.65,
+ "hits": [
+  0.42
+ ],
+ "about": "Sakuga Draw Slash (Clean Reset Family 4 Standalone Showcase \u2014 small 1.65s pure 2D hand-inked anime sakuga iaijutsu draw slash, 19 clean layers, booth.actorAnim: blade_draw): Crouched hilt glint anticipation -> explosive lunge with live @blade trail, bold 12fps-stepped 2D sakuga_draw_slash_fb crimson crescent smear, diagonal sakuga_speed_slash_cut air-tear, sculpted crescent_slash_blade accent, 2-frame slash_split impact cut, scalloped 2-tone sakuga_ink_burst_fb cel dust bursts, angular sakuga_cel_sparks_fb glints, and sheathe click.",
+ "palette": {
+  "ink_black": [
+   12,
+   10,
+   16
+  ],
+  "cel_dust_ochre": [
+   172,
+   148,
+   128
+  ],
+  "sakuga_vermilion": [
+   236,
+   72,
+   92
+  ],
+  "crimson_slash": [
+   225,
+   29,
+   72
+  ],
+  "spark_amber_gold": [
+   250,
+   178,
+   62
+  ]
+ },
+ "points": {
+  "hilt": [
+   0.45,
+   2.15,
+   -0.05
+  ],
+  "foot_dash": [
+   0.25,
+   1.75,
+   -0.35
+  ],
+  "slash_center": [
+   0.0,
+   2.75,
+   -2.55
+  ],
+  "slash_front": [
+   0.0,
+   2.85,
+   -3.1
+  ],
+  "slash_wake": [
+   -1.25,
+   2.45,
+   -3.15
+  ],
+  "sheathe_hilt": [
+   0.35,
+   2.4,
+   -1.9
+  ]
+ },
+ "beats": {
+  "hilt_anticipation": 0.16,
+  "iaijutsu_draw_cut": 0.42,
+  "cel_dust_sparks": 0.72,
+  "ink_shard_sheathe": 1.24
+ },
+ "booth": {
+  "scene": "bare",
+  "stage": "combat",
+  "actorAnim": "blade_draw",
+  "animTimes": [
+   0.28,
+   0.48,
+   1.08,
+   1.52
+  ],
+  "sky": "night",
+  "ground": "Basalt",
+  "hideMarkers": true,
+  "views": [
+   "hero",
+   "side",
+   "front",
+   "top"
+  ],
+  "motion": {
+   "actor": false,
+   "weapon": false
+  },
+  "viewDefs": {
+   "hero": {
+    "pos": [
+     10.6,
+     5.4,
+     7.2
+    ],
+    "look": [
+     0.0,
+     2.5,
+     -2.2
+    ],
+    "fov": 50
+   },
+   "side": {
+    "pos": [
+     13.2,
+     4.0,
+     -2.2
+    ],
+    "look": [
+     0.0,
+     2.5,
+     -2.2
+    ],
+    "fov": 50
+   },
+   "front": {
+    "pos": [
+     2.2,
+     4.2,
+     -13.8
+    ],
+    "look": [
+     0.0,
+     2.5,
+     -1.8
+    ],
+    "fov": 50
+   },
+   "top": {
+    "pos": [
+     0.0,
+     15.2,
+     0.4
+    ],
+    "look": [
+     0.0,
+     1.8,
+     -2.2
+    ],
+    "fov": 52
+   }
+  }
+ },
+ "layers": [
+  {
+   "name": "b1_samurai_sakuga_highlight",
+   "kind": "highlight",
+   "beat": "1",
+   "at": 0.05,
+   "life": 1.48,
+   "target": "@body",
+   "fill": "ink_black",
+   "outline": "crimson_slash",
+   "fillTransparency": [
+    [
+     0.0,
+     1.0
+    ],
+    [
+     0.18,
+     0.8
+    ],
+    [
+     0.78,
+     0.84
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ],
+   "outlineTransparency": [
+    [
+     0.0,
+     1.0
+    ],
+    [
+     0.14,
+     0.14
+    ],
+    [
+     0.8,
+     0.28
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ]
+  },
+  {
+   "name": "b1_hilt_cel_glint",
+   "kind": "sprite",
+   "beat": "1",
+   "at": 0.1,
+   "count": 1,
+   "point": "hilt",
+   "texture": "sakuga_cel_sparks_fb",
+   "flipbook": {
+    "layout": "4x4",
+    "mode": "OneShot",
+    "fps": 24
+   },
+   "lifetime": 0.24,
+   "speed": 0.0,
+   "size": [
+    [
+     0.0,
+     0.8
+    ],
+    [
+     0.35,
+     4.4
+    ],
+    [
+     0.78,
+     3.6
+    ],
+    [
+     1.0,
+     0.2
+    ]
+   ],
+   "rotation": -12,
+   "color": "spark_amber_gold",
+   "transparency": [
+    [
+     0.0,
+     0.06
+    ],
+    [
+     0.76,
+     0.1
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ],
+   "lightEmission": 0.16,
+   "brightness": 0.94
+  },
+  {
+   "name": "b1_sfx_katana_hilt_glint",
+   "kind": "sound",
+   "beat": "1",
+   "at": 0.08,
+   "sound": "katana_hilt_glint",
+   "volume": 0.9,
+   "pitch": [
+    0.98,
+    1.06
+   ],
+   "point": "hilt"
+  },
+  {
+   "name": "b2_katana_blade_trail",
+   "kind": "trail",
+   "beat": "2",
+   "at": 0.28,
+   "life": 0.46,
+   "target": "@blade",
+   "span": [
+    [
+     0.0,
+     -1.5,
+     0.0
+    ],
+    [
+     0.0,
+     1.8,
+     0.0
+    ]
+   ],
+   "texture": "mesh_slash_energy_arc",
+   "lifetime": 0.22,
+   "widthScale": [
+    [
+     0.0,
+     1.0
+    ],
+    [
+     0.55,
+     0.72
+    ],
+    [
+     1.0,
+     0.06
+    ]
+   ],
+   "color": [
+    [
+     0.0,
+     "crimson_slash"
+    ],
+    [
+     0.42,
+     "sakuga_vermilion"
+    ],
+    [
+     1.0,
+     "ink_black"
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.06
+    ],
+    [
+     0.68,
+     0.22
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ],
+   "lightEmission": 0.14,
+   "brightness": 0.92
+  },
+  {
+   "name": "b2_sakuga_draw_crescent_main",
+   "kind": "mesh",
+   "beat": "2",
+   "at": 0.32,
+   "life": 0.72,
+   "point": "slash_center",
+   "shape": "cards",
+   "params": {
+    "count": 1,
+    "width": 1.0,
+    "height": 1.0
+   },
+   "material": "Neon",
+   "texture": "sakuga_draw_slash_fb",
+   "surface": 1,
+   "flipbook": {
+    "layout": "4x4",
+    "mode": "OneShot",
+    "fps": 22
+   },
+   "step": 12,
+   "rotate": [
+    48,
+    20,
+    -14
+   ],
+   "color": "sakuga_vermilion",
+   "scale": [
+    [
+     0.0,
+     [
+      8.2,
+      8.2,
+      1.0
+     ]
+    ],
+    [
+     0.14,
+     [
+      12.0,
+      12.0,
+      1.0
+     ]
+    ],
+    [
+     0.82,
+     [
+      12.8,
+      12.8,
+      1.0
+     ]
+    ],
+    [
+     1.0,
+     [
+      12.2,
+      12.2,
+      1.0
+     ]
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.02
+    ],
+    [
+     0.8,
+     0.04
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ]
+  },
+  {
+   "name": "b2_sakuga_speed_slash_cut",
+   "kind": "mesh",
+   "beat": "2",
+   "at": 0.32,
+   "life": 0.42,
+   "point": "slash_front",
+   "shape": "cards",
+   "params": {
+    "count": 1,
+    "width": 1.0,
+    "height": 1.0
+   },
+   "material": "Neon",
+   "texture": "sakuga_speed_slash_cut",
+   "surface": 1,
+   "step": 12,
+   "rotate": [
+    10,
+    22,
+    -10
+   ],
+   "color": "sakuga_vermilion",
+   "scale": [
+    [
+     0.0,
+     [
+      3.6,
+      1.6,
+      1.0
+     ]
+    ],
+    [
+     0.14,
+     [
+      13.8,
+      5.4,
+      1.0
+     ]
+    ],
+    [
+     0.62,
+     [
+      14.6,
+      4.4,
+      1.0
+     ]
+    ],
+    [
+     1.0,
+     [
+      15.4,
+      0.8,
+      1.0
+     ]
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.02
+    ],
+    [
+     0.68,
+     0.08
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ]
+  },
+  {
+   "name": "b2_sculpted_crescent_blade_edge",
+   "kind": "mesh",
+   "beat": "2",
+   "at": 0.31,
+   "life": 0.34,
+   "point": "slash_center",
+   "shell": "crescent_slash_blade",
+   "shape": "arc",
+   "smooth": true,
+   "material": "Neon",
+   "texture": "sakuga_speed_slash_cut",
+   "surface": 1,
+   "step": 12,
+   "tipFade": 0.36,
+   "rootFade": 0.24,
+   "rotate": [
+    -14,
+    145,
+    -12
+   ],
+   "spin": [
+    0,
+    180,
+    0
+   ],
+   "color": [
+    [
+     0.0,
+     "sakuga_vermilion"
+    ],
+    [
+     0.35,
+     "crimson_slash"
+    ],
+    [
+     1.0,
+     "ink_black"
+    ]
+   ],
+   "scale": [
+    [
+     0.0,
+     [
+      2.8,
+      1.4,
+      2.8
+     ]
+    ],
+    [
+     0.24,
+     [
+      4.8,
+      1.8,
+      4.8
+     ]
+    ],
+    [
+     1.0,
+     [
+      5.6,
+      0.8,
+      5.6
+     ]
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.06
+    ],
+    [
+     0.65,
+     0.16
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ]
+  },
+  {
+   "name": "b2_sakuga_contrast_iris",
+   "kind": "world",
+   "beat": "2",
+   "at": 0.3,
+   "life": 0.44,
+   "sun": [
+    [
+     0.0,
+     1.0
+    ],
+    [
+     0.22,
+     0.62
+    ],
+    [
+     0.72,
+     0.68
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ],
+   "ambient": [
+    [
+     0.0,
+     1.0
+    ],
+    [
+     0.22,
+     0.66
+    ],
+    [
+     0.72,
+     0.72
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ],
+   "exposure": [
+    [
+     0.0,
+     0.0
+    ],
+    [
+     0.22,
+     -0.14
+    ],
+    [
+     0.72,
+     -0.1
+    ],
+    [
+     1.0,
+     0.0
+    ]
+   ]
+  },
+  {
+   "name": "b2_sakuga_slash_split_2f",
+   "kind": "impact",
+   "beat": "2",
+   "at": 0.4,
+   "life": 0.065,
+   "impactMode": "slash_split",
+   "camera": "none",
+   "tint": "crimson_slash"
+  },
+  {
+   "name": "b2_draw_slash_shake",
+   "kind": "shake",
+   "beat": "2",
+   "at": 0.34,
+   "life": 0.18,
+   "amplitude": [
+    [
+     0.0,
+     0.65
+    ],
+    [
+     0.35,
+     0.24
+    ],
+    [
+     1.0,
+     0.0
+    ]
+   ],
+   "kick": [
+    0.75,
+    -0.25
+   ]
+  },
+  {
+   "name": "b2_draw_slash_fov",
+   "kind": "fov",
+   "beat": "2",
+   "at": 0.32,
+   "life": 0.28,
+   "delta": [
+    [
+     0.0,
+     0.0
+    ],
+    [
+     0.22,
+     4.0
+    ],
+    [
+     1.0,
+     0.0
+    ]
+   ]
+  },
+  {
+   "name": "b2_slash_rim_light",
+   "kind": "light",
+   "beat": "2",
+   "at": 0.32,
+   "life": 0.56,
+   "point": "slash_center",
+   "color": [
+    [
+     0.0,
+     "crimson_slash"
+    ],
+    [
+     0.55,
+     "crimson_slash"
+    ],
+    [
+     1.0,
+     "ink_black"
+    ]
+   ],
+   "range": [
+    [
+     0.0,
+     9
+    ],
+    [
+     1.0,
+     4
+    ]
+   ],
+   "brightness": [
+    [
+     0.0,
+     1.0
+    ],
+    [
+     0.4,
+     0.7
+    ],
+    [
+     1.0,
+     0.0
+    ]
+   ]
+  },
+  {
+   "name": "b2_sfx_iaijutsu_draw_slash",
+   "kind": "sound",
+   "beat": "2",
+   "at": 0.3,
+   "sound": "iaijutsu_draw_slash",
+   "volume": 1.0,
+   "pitch": [
+    0.95,
+    1.05
+   ],
+   "point": "slash_center"
+  },
+  {
+   "name": "b3_cel_dash_dust_heel",
+   "kind": "sprite",
+   "beat": "3",
+   "at": 0.34,
+   "count": 1,
+   "point": "foot_dash",
+   "texture": "sakuga_ink_burst_fb",
+   "flipbook": {
+    "layout": "4x4",
+    "mode": "OneShot",
+    "fps": 16
+   },
+   "lifetime": 0.86,
+   "speed": 0.6,
+   "drag": 2.4,
+   "acceleration": [
+    0.0,
+    1.0,
+    1.2
+   ],
+   "size": [
+    [
+     0.0,
+     2.4
+    ],
+    [
+     0.24,
+     6.4
+    ],
+    [
+     0.8,
+     7.2
+    ],
+    [
+     1.0,
+     5.4
+    ]
+   ],
+   "rotation": -14,
+   "color": "cel_dust_ochre",
+   "transparency": [
+    [
+     0.0,
+     0.04
+    ],
+    [
+     0.8,
+     0.08
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ],
+   "lightEmission": 0.0,
+   "lightInfluence": 0.0,
+   "brightness": 0.72
+  },
+  {
+   "name": "b3_cel_slash_dust_wake",
+   "kind": "sprite",
+   "beat": "3",
+   "at": 0.42,
+   "count": 1,
+   "point": "slash_wake",
+   "texture": "sakuga_ink_burst_fb",
+   "flipbook": {
+    "layout": "4x4",
+    "mode": "OneShot",
+    "fps": 16
+   },
+   "lifetime": 0.88,
+   "speed": 0.8,
+   "drag": 2.4,
+   "acceleration": [
+    -1.2,
+    1.2,
+    -0.8
+   ],
+   "size": [
+    [
+     0.0,
+     2.8
+    ],
+    [
+     0.24,
+     7.2
+    ],
+    [
+     0.82,
+     8.0
+    ],
+    [
+     1.0,
+     6.2
+    ]
+   ],
+   "rotation": 26,
+   "color": "cel_dust_ochre",
+   "transparency": [
+    [
+     0.0,
+     0.04
+    ],
+    [
+     0.8,
+     0.08
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ],
+   "lightEmission": 0.0,
+   "lightInfluence": 0.0,
+   "brightness": 0.72
+  },
+  {
+   "name": "b3_cel_star_sparks",
+   "kind": "sprite",
+   "beat": "3",
+   "at": 0.36,
+   "count": 4,
+   "point": "slash_center",
+   "texture": "sakuga_cel_sparks_fb",
+   "flipbook": {
+    "layout": "4x4",
+    "mode": "OneShot",
+    "fps": 18,
+    "startRandom": true
+   },
+   "shape": {
+    "type": "Sphere",
+    "size": [
+     5.8,
+     3.2,
+     4.8
+    ],
+    "inOut": "Outward"
+   },
+   "speed": [
+    1.8,
+    4.6
+   ],
+   "drag": 2.8,
+   "lifetime": [
+    0.54,
+    0.78
+   ],
+   "size": [
+    [
+     0.0,
+     1.8
+    ],
+    [
+     0.28,
+     3.8
+    ],
+    [
+     0.8,
+     3.2
+    ],
+    [
+     1.0,
+     1.2
+    ]
+   ],
+   "rotation": [
+    0,
+    360
+   ],
+   "rotSpeed": [
+    -35,
+    35
+   ],
+   "color": "spark_amber_gold",
+   "transparency": [
+    [
+     0.0,
+     0.04
+    ],
+    [
+     0.76,
+     0.1
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ],
+   "lightEmission": 0.14,
+   "lightInfluence": 0.0,
+   "brightness": 0.92
+  },
+  {
+   "name": "b4_trailing_ink_pips",
+   "kind": "sprite",
+   "beat": "4",
+   "at": 1.0,
+   "count": 2,
+   "point": "slash_wake",
+   "texture": "sakuga_ink_burst_fb",
+   "flipbook": {
+    "layout": "4x4",
+    "mode": "OneShot",
+    "fps": 22
+   },
+   "shape": {
+    "type": "Sphere",
+    "size": [
+     3.6,
+     2.2,
+     3.2
+    ],
+    "inOut": "Outward"
+   },
+   "speed": [
+    1.0,
+    2.2
+   ],
+   "drag": 2.6,
+   "acceleration": [
+    0.0,
+    1.6,
+    0.0
+   ],
+   "lifetime": [
+    0.46,
+    0.56
+   ],
+   "size": [
+    [
+     0.0,
+     2.8
+    ],
+    [
+     0.35,
+     4.6
+    ],
+    [
+     1.0,
+     2.4
+    ]
+   ],
+   "rotation": [
+    0,
+    360
+   ],
+   "color": "cel_dust_ochre",
+   "transparency": [
+    [
+     0.0,
+     0.12
+    ],
+    [
+     0.72,
+     0.18
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ],
+   "lightEmission": 0.0,
+   "lightInfluence": 0.0,
+   "brightness": 0.72
+  },
+  {
+   "name": "b4_sheathe_cel_glint",
+   "kind": "sprite",
+   "beat": "4",
+   "at": 1.24,
+   "count": 1,
+   "point": "sheathe_hilt",
+   "texture": "sakuga_cel_sparks_fb",
+   "flipbook": {
+    "layout": "4x4",
+    "mode": "OneShot",
+    "fps": 24
+   },
+   "lifetime": 0.38,
+   "speed": 0.0,
+   "size": [
+    [
+     0.0,
+     0.8
+    ],
+    [
+     0.32,
+     4.6
+    ],
+    [
+     0.72,
+     3.6
+    ],
+    [
+     1.0,
+     0.1
+    ]
+   ],
+   "rotation": 18,
+   "color": "spark_amber_gold",
+   "transparency": [
+    [
+     0.0,
+     0.05
+    ],
+    [
+     0.76,
+     0.1
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ],
+   "lightEmission": 0.18,
+   "brightness": 0.96
+  },
+  {
+   "name": "b4_sfx_katana_sheathe_click",
+   "kind": "sound",
+   "beat": "4",
+   "at": 1.2,
+   "sound": "katana_sheathe_click",
+   "volume": 0.88,
+   "pitch": [
+    0.98,
+    1.04
+   ],
+   "point": "sheathe_hilt"
+  }
+ ]
+}

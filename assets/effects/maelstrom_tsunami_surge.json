@@ -1,0 +1,6614 @@
+{
+ "version": 3,
+ "tier": "simple",
+ "mode": "burst",
+ "duration": 3.8,
+ "hits": [
+  1.8
+ ],
+ "hitstop": [
+  {
+   "at": 1.8,
+   "hold": 0.075,
+   "span": 0.04
+  }
+ ],
+ "about": "Maelstrom Tsunami Surge (original colossal hydro ultimate): Foaming ground whirlpool drawing swirling water ribbons into a towering 24-stud helical tidal wave wall, crashing into a colossal Glass water refraction dome, 3D Fresnel liquid splash crown flipbooks, rolling 3D tidal wave tori, breakaway ballistic crest spray, and 5-way directional lit sea-mist across 4 camera POVs.",
+ "palette": {
+  "trench": [
+   5,
+   22,
+   43
+  ],
+  "abyss": [
+   0,
+   78,
+   124
+  ],
+  "cerulean": [
+   12,
+   136,
+   204
+  ],
+  "turquoise": [
+   0,
+   212,
+   255
+  ],
+  "seafoam": [
+   232,
+   251,
+   255
+  ],
+  "white": [
+   255,
+   255,
+   255
+  ]
+ },
+ "points": {
+  "ground": [
+   0.0,
+   0.14,
+   0.0
+  ],
+  "ground_low": [
+   0.0,
+   0.65,
+   0.0
+  ],
+  "mid_low": [
+   0.0,
+   6.2,
+   0.0
+  ],
+  "center": [
+   0.0,
+   11.5,
+   0.0
+  ],
+  "mid_high": [
+   0.0,
+   15.5,
+   0.0
+  ],
+  "crest_high": [
+   0.0,
+   19.8,
+   0.0
+  ],
+  "crest_peak": [
+   0.0,
+   24.5,
+   0.0
+  ],
+  "geyser_top": [
+   0.0,
+   28.0,
+   0.0
+  ]
+ },
+ "beats": {
+  "whirlpool": 0.0,
+  "maelstrom": 1.0,
+  "tsunami": 1.8,
+  "recede": 2.8
+ },
+ "booth": {
+  "scene": "bare",
+  "sky": "night",
+  "ground": "Basalt",
+  "hideMarkers": true,
+  "views": [
+   "hero",
+   "side",
+   "front",
+   "top"
+  ],
+  "motion": {
+   "actor": false,
+   "weapon": false
+  },
+  "viewDefs": {
+   "hero": {
+    "pos": [
+     36.0,
+     20.0,
+     36.0
+    ],
+    "look": [
+     0.0,
+     8.8,
+     0.0
+    ],
+    "fov": 54
+   },
+   "side": {
+    "pos": [
+     45.0,
+     14.0,
+     0.0
+    ],
+    "look": [
+     0.0,
+     8.8,
+     0.0
+    ],
+    "fov": 54
+   },
+   "front": {
+    "pos": [
+     0.0,
+     14.0,
+     45.0
+    ],
+    "look": [
+     0.0,
+     8.8,
+     0.0
+    ],
+    "fov": 54
+   },
+   "top": {
+    "pos": [
+     0.0,
+     56.0,
+     8.0
+    ],
+    "look": [
+     0.0,
+     7.5,
+     0.0
+    ],
+    "fov": 58
+   }
+  }
+ },
+ "layers": [
+  {
+   "name": "b1_abyss_eye_core",
+   "kind": "mesh",
+   "beat": "1",
+   "at": 0.0,
+   "life": 2.68,
+   "point": "ground",
+   "move": [
+    0.0,
+    0.75,
+    0.0
+   ],
+   "shape": "sphere",
+   "material": "SmoothPlastic",
+   "color": "trench",
+   "smooth": true,
+   "outline": "turquoise",
+   "outlineWidth": 0.065,
+   "glow": 0.0,
+   "scale": [
+    [
+     0.0,
+     [
+      2.2,
+      0.6,
+      2.2
+     ]
+    ],
+    [
+     0.06,
+     [
+      7.6,
+      1.3,
+      7.6
+     ]
+    ],
+    [
+     0.42,
+     [
+      8.2,
+      1.5,
+      8.2
+     ]
+    ],
+    [
+     0.64,
+     [
+      5.4,
+      1.2,
+      5.4
+     ]
+    ],
+    [
+     0.72,
+     [
+      9.2,
+      1.4,
+      9.2
+     ]
+    ],
+    [
+     0.92,
+     [
+      6.4,
+      0.9,
+      6.4
+     ]
+    ],
+    [
+     1.0,
+     [
+      0.5,
+      0.2,
+      0.5
+     ]
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.45
+    ],
+    [
+     0.05,
+     0.0
+    ],
+    [
+     0.86,
+     0.0
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ]
+  },
+  {
+   "name": "b1_whirlpool_disc_main",
+   "kind": "mesh",
+   "beat": "1",
+   "at": 0.0,
+   "life": 3.55,
+   "point": "ground",
+   "shell": "ground_crack_disc",
+   "shape": "disc",
+   "material": "Neon",
+   "texture": "pulsar_ring_skin",
+   "surface": 1,
+   "edgeFade": 0.14,
+   "color": [
+    [
+     0.0,
+     "abyss"
+    ],
+    [
+     0.24,
+     "cerulean"
+    ],
+    [
+     0.5,
+     "turquoise"
+    ],
+    [
+     0.56,
+     "seafoam"
+    ],
+    [
+     0.78,
+     "cerulean"
+    ],
+    [
+     1.0,
+     "abyss"
+    ]
+   ],
+   "spin": [
+    [
+     0.0,
+     [
+      0,
+      -145,
+      0
+     ]
+    ],
+    [
+     0.5,
+     [
+      0,
+      -290,
+      0
+     ]
+    ],
+    [
+     0.72,
+     [
+      0,
+      -180,
+      0
+     ]
+    ],
+    [
+     1.0,
+     [
+      0,
+      -35,
+      0
+     ]
+    ]
+   ],
+   "scale": [
+    [
+     0.0,
+     [
+      5.5,
+      1.0,
+      5.5
+     ]
+    ],
+    [
+     0.04,
+     [
+      16.8,
+      1.0,
+      16.8
+     ]
+    ],
+    [
+     0.48,
+     [
+      17.4,
+      1.0,
+      17.4
+     ]
+    ],
+    [
+     0.54,
+     [
+      19.5,
+      1.0,
+      19.5
+     ]
+    ],
+    [
+     0.84,
+     [
+      18.2,
+      1.0,
+      18.2
+     ]
+    ],
+    [
+     1.0,
+     [
+      15.5,
+      1.0,
+      15.5
+     ]
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.82
+    ],
+    [
+     0.04,
+     0.16
+    ],
+    [
+     0.52,
+     0.12
+    ],
+    [
+     0.8,
+     0.34
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ]
+  },
+  {
+   "name": "b1_whirlpool_wave_ring_outer",
+   "kind": "mesh",
+   "beat": "1",
+   "at": 0.0,
+   "life": 3.4,
+   "point": "ground",
+   "move": [
+    0.0,
+    0.26,
+    0.0
+   ],
+   "shell": "shockwave_ring",
+   "shape": "ring",
+   "material": "Neon",
+   "texture": "water_wave_ribbon",
+   "surface": 1,
+   "edgeFade": 0.16,
+   "color": [
+    [
+     0.0,
+     "white"
+    ],
+    [
+     0.5,
+     "seafoam"
+    ],
+    [
+     0.78,
+     "turquoise"
+    ],
+    [
+     1.0,
+     "cerulean"
+    ]
+   ],
+   "uvScroll": [
+    1.8,
+    0.0
+   ],
+   "spin": [
+    [
+     0.0,
+     [
+      0,
+      110,
+      0
+     ]
+    ],
+    [
+     0.55,
+     [
+      0,
+      220,
+      0
+     ]
+    ],
+    [
+     1.0,
+     [
+      0,
+      35,
+      0
+     ]
+    ]
+   ],
+   "scale": [
+    [
+     0.0,
+     [
+      6.5,
+      1.0,
+      6.5
+     ]
+    ],
+    [
+     0.04,
+     [
+      18.2,
+      1.0,
+      18.2
+     ]
+    ],
+    [
+     0.5,
+     [
+      18.8,
+      1.0,
+      18.8
+     ]
+    ],
+    [
+     0.58,
+     [
+      21.5,
+      1.0,
+      21.5
+     ]
+    ],
+    [
+     0.85,
+     [
+      19.8,
+      1.0,
+      19.8
+     ]
+    ],
+    [
+     1.0,
+     [
+      16.0,
+      1.0,
+      16.0
+     ]
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.85
+    ],
+    [
+     0.04,
+     0.1
+    ],
+    [
+     0.54,
+     0.08
+    ],
+    [
+     0.82,
+     0.32
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ]
+  },
+  {
+   "name": "b1_whirlpool_wave_ring_inner",
+   "kind": "mesh",
+   "beat": "1",
+   "at": 0.02,
+   "life": 2.95,
+   "point": "ground",
+   "move": [
+    0.0,
+    0.42,
+    0.0
+   ],
+   "shell": "shockwave_ring",
+   "shape": "ring",
+   "material": "Neon",
+   "texture": "water_wave_ribbon",
+   "surface": 1,
+   "edgeFade": 0.16,
+   "color": [
+    [
+     0.0,
+     "seafoam"
+    ],
+    [
+     0.55,
+     "white"
+    ],
+    [
+     1.0,
+     "turquoise"
+    ]
+   ],
+   "uvScroll": [
+    -2.2,
+    0.0
+   ],
+   "spin": [
+    0,
+    -185,
+    0
+   ],
+   "scale": [
+    [
+     0.0,
+     [
+      4.0,
+      1.0,
+      4.0
+     ]
+    ],
+    [
+     0.05,
+     [
+      12.0,
+      1.0,
+      12.0
+     ]
+    ],
+    [
+     0.56,
+     [
+      12.4,
+      1.0,
+      12.4
+     ]
+    ],
+    [
+     0.84,
+     [
+      11.2,
+      1.0,
+      11.2
+     ]
+    ],
+    [
+     1.0,
+     [
+      8.5,
+      1.0,
+      8.5
+     ]
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.85
+    ],
+    [
+     0.05,
+     0.14
+    ],
+    [
+     0.76,
+     0.28
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ]
+  },
+  {
+   "name": "b1_whirlpool_torus_rim",
+   "kind": "mesh",
+   "beat": "1",
+   "at": 0.0,
+   "life": 3.3,
+   "point": "ground_low",
+   "shell": "shockwave_torus",
+   "shape": "torus",
+   "material": "Neon",
+   "texture": "water_wave_ribbon",
+   "surface": 1,
+   "color": [
+    [
+     0.0,
+     "white"
+    ],
+    [
+     0.52,
+     "seafoam"
+    ],
+    [
+     0.8,
+     "turquoise"
+    ],
+    [
+     1.0,
+     "abyss"
+    ]
+   ],
+   "uvScroll": [
+    1.6,
+    0.28
+   ],
+   "spin": [
+    [
+     0.0,
+     [
+      0,
+      90,
+      0
+     ]
+    ],
+    [
+     0.55,
+     [
+      0,
+      210,
+      0
+     ]
+    ],
+    [
+     1.0,
+     [
+      0,
+      35,
+      0
+     ]
+    ]
+   ],
+   "scale": [
+    [
+     0.0,
+     [
+      6.0,
+      1.4,
+      6.0
+     ]
+    ],
+    [
+     0.05,
+     [
+      17.4,
+      2.7,
+      17.4
+     ]
+    ],
+    [
+     0.52,
+     [
+      17.8,
+      2.9,
+      17.8
+     ]
+    ],
+    [
+     0.58,
+     [
+      20.5,
+      3.6,
+      20.5
+     ]
+    ],
+    [
+     0.85,
+     [
+      18.5,
+      2.2,
+      18.5
+     ]
+    ],
+    [
+     1.0,
+     [
+      14.5,
+      1.2,
+      14.5
+     ]
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.86
+    ],
+    [
+     0.05,
+     0.12
+    ],
+    [
+     0.55,
+     0.08
+    ],
+    [
+     0.82,
+     0.34
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ]
+  },
+  {
+   "name": "b1_whirlpool_torus_inward",
+   "kind": "mesh",
+   "beat": "1",
+   "at": 0.03,
+   "life": 1.72,
+   "point": "ground_low",
+   "move": [
+    0.0,
+    0.9,
+    0.0
+   ],
+   "shell": "shockwave_torus",
+   "shape": "torus",
+   "material": "Neon",
+   "texture": "pulsar_ring_skin",
+   "surface": 1,
+   "color": [
+    [
+     0.0,
+     "turquoise"
+    ],
+    [
+     0.55,
+     "cerulean"
+    ],
+    [
+     1.0,
+     "seafoam"
+    ]
+   ],
+   "uvScroll": [
+    -1.8,
+    0.4
+   ],
+   "spin": [
+    0,
+    -230,
+    0
+   ],
+   "scale": [
+    [
+     0.0,
+     [
+      15.5,
+      1.7,
+      15.5
+     ]
+    ],
+    [
+     0.5,
+     [
+      11.5,
+      2.0,
+      11.5
+     ]
+    ],
+    [
+     1.0,
+     [
+      6.8,
+      1.6,
+      6.8
+     ]
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.86
+    ],
+    [
+     0.1,
+     0.22
+    ],
+    [
+     0.86,
+     0.16
+    ],
+    [
+     1.0,
+     0.92
+    ]
+   ]
+  },
+  {
+   "name": "b1_draw_vortex_spiral_a",
+   "kind": "mesh",
+   "beat": "1",
+   "at": 0.02,
+   "life": 1.76,
+   "point": "ground",
+   "shell": "vortex_spiral",
+   "shape": "spiral",
+   "material": "Neon",
+   "texture": "water_wave_ribbon",
+   "surface": 1,
+   "color": [
+    [
+     0.0,
+     "white"
+    ],
+    [
+     0.6,
+     "seafoam"
+    ],
+    [
+     1.0,
+     "turquoise"
+    ]
+   ],
+   "uvScroll": [
+    2.4,
+    0.0
+   ],
+   "spin": [
+    [
+     0.0,
+     [
+      0,
+      180,
+      0
+     ]
+    ],
+    [
+     1.0,
+     [
+      0,
+      420,
+      0
+     ]
+    ]
+   ],
+   "scale": [
+    [
+     0.0,
+     [
+      6.5,
+      5.5,
+      6.5
+     ]
+    ],
+    [
+     0.08,
+     [
+      12.4,
+      12.0,
+      12.4
+     ]
+    ],
+    [
+     0.55,
+     [
+      13.2,
+      15.5,
+      13.2
+     ]
+    ],
+    [
+     1.0,
+     [
+      9.0,
+      18.5,
+      9.0
+     ]
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.84
+    ],
+    [
+     0.08,
+     0.12
+    ],
+    [
+     0.86,
+     0.14
+    ],
+    [
+     1.0,
+     0.9
+    ]
+   ]
+  },
+  {
+   "name": "b1_draw_vortex_spiral_b",
+   "kind": "mesh",
+   "beat": "1",
+   "at": 0.04,
+   "life": 1.74,
+   "point": "ground",
+   "rotate": [
+    0,
+    180,
+    0
+   ],
+   "shell": "vortex_spiral",
+   "shape": "spiral",
+   "material": "Neon",
+   "texture": "water_wave_ribbon",
+   "surface": 1,
+   "color": [
+    [
+     0.0,
+     "seafoam"
+    ],
+    [
+     0.55,
+     "white"
+    ],
+    [
+     1.0,
+     "cerulean"
+    ]
+   ],
+   "uvScroll": [
+    -2.6,
+    0.0
+   ],
+   "spin": [
+    [
+     0.0,
+     [
+      0,
+      210,
+      0
+     ]
+    ],
+    [
+     1.0,
+     [
+      0,
+      460,
+      0
+     ]
+    ]
+   ],
+   "scale": [
+    [
+     0.0,
+     [
+      5.2,
+      5.0,
+      5.2
+     ]
+    ],
+    [
+     0.08,
+     [
+      10.4,
+      13.5,
+      10.4
+     ]
+    ],
+    [
+     0.55,
+     [
+      11.2,
+      16.5,
+      11.2
+     ]
+    ],
+    [
+     1.0,
+     [
+      7.2,
+      19.5,
+      7.2
+     ]
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.86
+    ],
+    [
+     0.08,
+     0.16
+    ],
+    [
+     0.86,
+     0.18
+    ],
+    [
+     1.0,
+     0.92
+    ]
+   ]
+  },
+  {
+   "name": "b1_draw_wind_wrap",
+   "kind": "mesh",
+   "beat": "1",
+   "at": 0.03,
+   "life": 1.72,
+   "point": "ground",
+   "shell": "wind_ribbon_wrap",
+   "shape": "spiral",
+   "material": "Neon",
+   "texture": "water_wave_ribbon",
+   "surface": 1,
+   "color": [
+    [
+     0.0,
+     "white"
+    ],
+    [
+     0.55,
+     "turquoise"
+    ],
+    [
+     1.0,
+     "seafoam"
+    ]
+   ],
+   "uvScroll": [
+    2.8,
+    0.0
+   ],
+   "spin": [
+    0,
+    -280,
+    0
+   ],
+   "scale": [
+    [
+     0.0,
+     [
+      5.5,
+      4.0,
+      5.5
+     ]
+    ],
+    [
+     0.08,
+     [
+      9.8,
+      10.5,
+      9.8
+     ]
+    ],
+    [
+     0.6,
+     [
+      10.4,
+      13.5,
+      10.4
+     ]
+    ],
+    [
+     1.0,
+     [
+      6.8,
+      15.5,
+      6.8
+     ]
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.86
+    ],
+    [
+     0.08,
+     0.16
+    ],
+    [
+     0.86,
+     0.18
+    ],
+    [
+     1.0,
+     0.94
+    ]
+   ]
+  },
+  {
+   "name": "b1_whirlpool_foam_crown",
+   "kind": "mesh",
+   "beat": "1",
+   "at": 0.02,
+   "life": 1.76,
+   "point": "ground",
+   "shell": "aura_crown",
+   "shape": "crown",
+   "material": "Neon",
+   "texture": "water_wave_ribbon",
+   "surface": 1,
+   "color": [
+    [
+     0.0,
+     "white"
+    ],
+    [
+     0.55,
+     "seafoam"
+    ],
+    [
+     1.0,
+     "turquoise"
+    ]
+   ],
+   "uvScroll": [
+    0.9,
+    -0.8
+   ],
+   "spin": [
+    0,
+    95,
+    0
+   ],
+   "scale": [
+    [
+     0.0,
+     [
+      6.5,
+      2.2,
+      6.5
+     ]
+    ],
+    [
+     0.08,
+     [
+      14.8,
+      5.8,
+      14.8
+     ]
+    ],
+    [
+     0.6,
+     [
+      15.4,
+      7.2,
+      15.4
+     ]
+    ],
+    [
+     1.0,
+     [
+      12.5,
+      6.5,
+      12.5
+     ]
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.86
+    ],
+    [
+     0.08,
+     0.14
+    ],
+    [
+     0.86,
+     0.18
+    ],
+    [
+     1.0,
+     0.9
+    ]
+   ]
+  },
+  {
+   "name": "b1_draw_crest_arc_1",
+   "kind": "mesh",
+   "beat": "1",
+   "at": 0.04,
+   "life": 1.66,
+   "point": "mid_low",
+   "rotate": [
+    20,
+    0,
+    14
+   ],
+   "shell": "slash_crescent",
+   "shape": "arc",
+   "material": "Neon",
+   "texture": "water_wave_ribbon",
+   "surface": 1,
+   "edgeFade": 0.2,
+   "povTilt": 0.22,
+   "color": "white",
+   "uvScroll": [
+    2.2,
+    0.0
+   ],
+   "spin": [
+    0,
+    210,
+    0
+   ],
+   "scale": [
+    [
+     0.0,
+     [
+      5.8500000000000005,
+      2.2,
+      5.8500000000000005
+     ]
+    ],
+    [
+     0.08,
+     [
+      13.0,
+      4.8,
+      13.0
+     ]
+    ],
+    [
+     0.82,
+     [
+      11.96,
+      4.4,
+      11.96
+     ]
+    ],
+    [
+     1.0,
+     [
+      7.15,
+      2.6,
+      7.15
+     ]
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.86
+    ],
+    [
+     0.08,
+     0.14
+    ],
+    [
+     0.84,
+     0.2
+    ],
+    [
+     1.0,
+     0.95
+    ]
+   ]
+  },
+  {
+   "name": "b1_draw_crest_arc_2",
+   "kind": "mesh",
+   "beat": "1",
+   "at": 0.06,
+   "life": 1.66,
+   "point": "mid_low",
+   "rotate": [
+    -18,
+    180,
+    -14
+   ],
+   "shell": "slash_crescent",
+   "shape": "arc",
+   "material": "Neon",
+   "texture": "water_wave_ribbon",
+   "surface": 1,
+   "edgeFade": 0.2,
+   "povTilt": 0.22,
+   "color": "seafoam",
+   "uvScroll": [
+    2.2,
+    0.0
+   ],
+   "spin": [
+    0,
+    250,
+    0
+   ],
+   "scale": [
+    [
+     0.0,
+     [
+      4.86,
+      2.2,
+      4.86
+     ]
+    ],
+    [
+     0.08,
+     [
+      10.8,
+      4.8,
+      10.8
+     ]
+    ],
+    [
+     0.82,
+     [
+      9.936000000000002,
+      4.4,
+      9.936000000000002
+     ]
+    ],
+    [
+     1.0,
+     [
+      5.940000000000001,
+      2.6,
+      5.940000000000001
+     ]
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.86
+    ],
+    [
+     0.08,
+     0.14
+    ],
+    [
+     0.84,
+     0.2
+    ],
+    [
+     1.0,
+     0.95
+    ]
+   ]
+  },
+  {
+   "name": "b1_spray_draw_cards",
+   "kind": "mesh",
+   "beat": "1",
+   "at": 0.04,
+   "life": 0.98,
+   "point": "ground",
+   "move": [
+    0.0,
+    4.4,
+    0.0
+   ],
+   "shape": "cards",
+   "params": {
+    "count": 3,
+    "width": 1.0,
+    "height": 1.0
+   },
+   "material": "Neon",
+   "texture": "sim_water_spray_fb",
+   "surface": 1,
+   "flipbook": {
+    "layout": "4x4",
+    "mode": "Loop",
+    "fps": 18
+   },
+   "color": [
+    [
+     0.0,
+     "white"
+    ],
+    [
+     0.65,
+     "seafoam"
+    ],
+    [
+     1.0,
+     "turquoise"
+    ]
+   ],
+   "spin": [
+    0,
+    95,
+    0
+   ],
+   "scale": [
+    [
+     0.0,
+     [
+      7.5,
+      6.0,
+      7.5
+     ]
+    ],
+    [
+     0.14,
+     [
+      13.5,
+      9.5,
+      13.5
+     ]
+    ],
+    [
+     1.0,
+     [
+      12.0,
+      10.5,
+      12.0
+     ]
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.8
+    ],
+    [
+     0.1,
+     0.18
+    ],
+    [
+     0.84,
+     0.26
+    ],
+    [
+     1.0,
+     0.95
+    ]
+   ]
+  },
+  {
+   "name": "b1_low_sea_mist_sprites",
+   "kind": "sprite",
+   "beat": "1",
+   "at": 0.02,
+   "for": 0.92,
+   "rate": 12,
+   "point": "ground",
+   "orientation": "FacingCameraWorldUp",
+   "groundLift": 2.9,
+   "texture": "sim_water_spray_fb",
+   "flipbook": {
+    "layout": "4x4",
+    "mode": "OneShot",
+    "fps": 16,
+    "startRandom": true
+   },
+   "shape": {
+    "type": "Disc",
+    "size": [
+     26.0,
+     0.8,
+     26.0
+    ],
+    "inOut": "Outward"
+   },
+   "speed": [
+    1.8,
+    4.5
+   ],
+   "drag": 1.6,
+   "acceleration": [
+    0.0,
+    2.2,
+    0.0
+   ],
+   "lifetime": [
+    0.5,
+    0.82
+   ],
+   "size": [
+    [
+     0.0,
+     3.8
+    ],
+    [
+     0.45,
+     7.4
+    ],
+    [
+     1.0,
+     9.0
+    ]
+   ],
+   "rotation": [
+    0,
+    360
+   ],
+   "rotSpeed": [
+    -24,
+    24
+   ],
+   "color": [
+    [
+     0.0,
+     "white"
+    ],
+    [
+     0.55,
+     "seafoam"
+    ],
+    [
+     1.0,
+     "turquoise"
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.7
+    ],
+    [
+     0.2,
+     0.24
+    ],
+    [
+     0.76,
+     0.54
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ],
+   "lightEmission": 0.42,
+   "brightness": 0.98
+  },
+  {
+   "name": "b1_rising_droplet_sparks",
+   "kind": "sprite",
+   "beat": "1",
+   "at": 0.02,
+   "for": 0.92,
+   "rate": 52,
+   "point": "ground_low",
+   "groundLift": 1.0,
+   "texture": "spark",
+   "shape": {
+    "type": "Disc",
+    "size": [
+     24.0,
+     0.8,
+     24.0
+    ],
+    "inOut": "Outward"
+   },
+   "direction": "Top",
+   "speed": [
+    9.0,
+    21.0
+   ],
+   "spread": 22,
+   "drag": 1.0,
+   "acceleration": [
+    0.0,
+    4.0,
+    0.0
+   ],
+   "lifetime": [
+    0.5,
+    0.86
+   ],
+   "orientation": "VelocityParallel",
+   "squash": [
+    [
+     0.0,
+     1.4
+    ],
+    [
+     0.55,
+     0.85
+    ],
+    [
+     1.0,
+     0.22
+    ]
+   ],
+   "size": [
+    [
+     0.0,
+     0.65
+    ],
+    [
+     0.42,
+     0.88
+    ],
+    [
+     1.0,
+     0.12
+    ]
+   ],
+   "color": [
+    [
+     0.0,
+     "seafoam"
+    ],
+    [
+     0.45,
+     "turquoise"
+    ],
+    [
+     1.0,
+     "cerulean"
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.35
+    ],
+    [
+     0.16,
+     0.1
+    ],
+    [
+     0.76,
+     0.32
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ],
+   "lightEmission": 0.78,
+   "brightness": 0.96
+  },
+  {
+   "name": "b1_whirlpool_light",
+   "kind": "light",
+   "beat": "1",
+   "at": 0.02,
+   "life": 1.02,
+   "point": "mid_low",
+   "color": [
+    [
+     0.0,
+     "abyss"
+    ],
+    [
+     0.5,
+     "turquoise"
+    ],
+    [
+     1.0,
+     "cerulean"
+    ]
+   ],
+   "range": [
+    [
+     0.0,
+     38
+    ],
+    [
+     0.5,
+     52
+    ],
+    [
+     1.0,
+     48
+    ]
+   ],
+   "brightness": [
+    [
+     0.0,
+     1.4
+    ],
+    [
+     0.22,
+     3.2
+    ],
+    [
+     0.85,
+     3.6
+    ],
+    [
+     1.0,
+     2.4
+    ]
+   ]
+  },
+  {
+   "name": "b2_maelstrom_wall_outer",
+   "kind": "mesh",
+   "beat": "2",
+   "at": 0.94,
+   "life": 0.88,
+   "point": "ground",
+   "shell": "beam_cylinder_ribbed",
+   "shape": "tube",
+   "material": "Neon",
+   "texture": "water_wave_ribbon",
+   "surface": 1,
+   "color": [
+    [
+     0.0,
+     "white"
+    ],
+    [
+     0.65,
+     "seafoam"
+    ],
+    [
+     1.0,
+     "turquoise"
+    ]
+   ],
+   "uvScroll": [
+    2.2,
+    -1.6
+   ],
+   "spin": [
+    [
+     0.0,
+     [
+      0,
+      160,
+      0
+     ]
+    ],
+    [
+     1.0,
+     [
+      0,
+      320,
+      0
+     ]
+    ]
+   ],
+   "scale": [
+    [
+     0.0,
+     [
+      11.5,
+      7.5,
+      11.5
+     ]
+    ],
+    [
+     0.14,
+     [
+      13.4,
+      21.5,
+      13.4
+     ]
+    ],
+    [
+     0.68,
+     [
+      12.2,
+      23.8,
+      12.2
+     ]
+    ],
+    [
+     0.92,
+     [
+      8.2,
+      24.4,
+      8.2
+     ]
+    ],
+    [
+     1.0,
+     [
+      6.2,
+      23.0,
+      6.2
+     ]
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.84
+    ],
+    [
+     0.12,
+     0.14
+    ],
+    [
+     0.86,
+     0.1
+    ],
+    [
+     1.0,
+     0.78
+    ]
+   ]
+  },
+  {
+   "name": "b2_maelstrom_wall_inner",
+   "kind": "mesh",
+   "beat": "2",
+   "at": 0.96,
+   "life": 0.86,
+   "point": "ground",
+   "shell": "beam_cylinder_ribbed",
+   "shape": "tube",
+   "material": "Neon",
+   "texture": "water_wave_ribbon",
+   "surface": 1,
+   "color": [
+    [
+     0.0,
+     "cerulean"
+    ],
+    [
+     0.55,
+     "turquoise"
+    ],
+    [
+     1.0,
+     "seafoam"
+    ]
+   ],
+   "uvScroll": [
+    -2.6,
+    -2.2
+   ],
+   "spin": [
+    0,
+    -280,
+    0
+   ],
+   "scale": [
+    [
+     0.0,
+     [
+      7.2,
+      8.5,
+      7.2
+     ]
+    ],
+    [
+     0.14,
+     [
+      8.8,
+      22.5,
+      8.8
+     ]
+    ],
+    [
+     0.72,
+     [
+      7.4,
+      24.0,
+      7.4
+     ]
+    ],
+    [
+     1.0,
+     [
+      4.2,
+      23.5,
+      4.2
+     ]
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.86
+    ],
+    [
+     0.12,
+     0.18
+    ],
+    [
+     0.86,
+     0.14
+    ],
+    [
+     1.0,
+     0.82
+    ]
+   ]
+  },
+  {
+   "name": "b2_maelstrom_funnel_cone",
+   "kind": "mesh",
+   "beat": "2",
+   "at": 0.96,
+   "life": 0.86,
+   "point": "ground",
+   "shell": "beam_cone",
+   "shape": "cone",
+   "material": "Neon",
+   "texture": "water_wave_ribbon",
+   "surface": 1,
+   "color": [
+    [
+     0.0,
+     "white"
+    ],
+    [
+     0.6,
+     "seafoam"
+    ],
+    [
+     1.0,
+     "white"
+    ]
+   ],
+   "uvScroll": [
+    1.8,
+    -1.9
+   ],
+   "spin": [
+    0,
+    155,
+    0
+   ],
+   "scale": [
+    [
+     0.0,
+     [
+      13.5,
+      11.0,
+      13.5
+     ]
+    ],
+    [
+     0.16,
+     [
+      15.4,
+      22.0,
+      15.4
+     ]
+    ],
+    [
+     0.75,
+     [
+      13.8,
+      23.5,
+      13.8
+     ]
+    ],
+    [
+     1.0,
+     [
+      9.5,
+      22.5,
+      9.5
+     ]
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.88
+    ],
+    [
+     0.14,
+     0.22
+    ],
+    [
+     0.86,
+     0.16
+    ],
+    [
+     1.0,
+     0.84
+    ]
+   ]
+  },
+  {
+   "name": "b2_maelstrom_helix_giant",
+   "kind": "mesh",
+   "beat": "2",
+   "at": 0.94,
+   "life": 0.88,
+   "point": "ground",
+   "shell": "vortex_spiral",
+   "shape": "spiral",
+   "material": "Neon",
+   "texture": "water_wave_ribbon",
+   "surface": 1,
+   "color": [
+    [
+     0.0,
+     "white"
+    ],
+    [
+     0.65,
+     "seafoam"
+    ],
+    [
+     1.0,
+     "turquoise"
+    ]
+   ],
+   "uvScroll": [
+    3.2,
+    0.0
+   ],
+   "spin": [
+    0,
+    350,
+    0
+   ],
+   "scale": [
+    [
+     0.0,
+     [
+      11.5,
+      12.0,
+      11.5
+     ]
+    ],
+    [
+     0.14,
+     [
+      14.8,
+      23.0,
+      14.8
+     ]
+    ],
+    [
+     0.74,
+     [
+      13.4,
+      24.5,
+      13.4
+     ]
+    ],
+    [
+     1.0,
+     [
+      8.8,
+      23.5,
+      8.8
+     ]
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.82
+    ],
+    [
+     0.12,
+     0.1
+    ],
+    [
+     0.86,
+     0.1
+    ],
+    [
+     1.0,
+     0.78
+    ]
+   ]
+  },
+  {
+   "name": "b2_maelstrom_helix_inner",
+   "kind": "mesh",
+   "beat": "2",
+   "at": 0.98,
+   "life": 0.84,
+   "point": "ground",
+   "shell": "wind_ribbon_wrap",
+   "shape": "spiral",
+   "material": "Neon",
+   "texture": "water_wave_ribbon",
+   "surface": 1,
+   "color": [
+    [
+     0.0,
+     "seafoam"
+    ],
+    [
+     0.55,
+     "white"
+    ],
+    [
+     1.0,
+     "turquoise"
+    ]
+   ],
+   "uvScroll": [
+    -3.4,
+    0.0
+   ],
+   "spin": [
+    0,
+    -420,
+    0
+   ],
+   "scale": [
+    [
+     0.0,
+     [
+      8.5,
+      10.0,
+      8.5
+     ]
+    ],
+    [
+     0.16,
+     [
+      11.4,
+      17.0,
+      11.4
+     ]
+    ],
+    [
+     0.75,
+     [
+      9.6,
+      18.0,
+      9.6
+     ]
+    ],
+    [
+     1.0,
+     [
+      5.8,
+      17.0,
+      5.8
+     ]
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.84
+    ],
+    [
+     0.14,
+     0.14
+    ],
+    [
+     0.86,
+     0.14
+    ],
+    [
+     1.0,
+     0.82
+    ]
+   ]
+  },
+  {
+   "name": "b2_maelstrom_crest_crown",
+   "kind": "mesh",
+   "beat": "2",
+   "at": 0.96,
+   "life": 0.86,
+   "point": "crest_high",
+   "shell": "aura_crown",
+   "shape": "crown",
+   "material": "Neon",
+   "texture": "water_wave_ribbon",
+   "surface": 1,
+   "color": [
+    [
+     0.0,
+     "white"
+    ],
+    [
+     0.65,
+     "seafoam"
+    ],
+    [
+     1.0,
+     "white"
+    ]
+   ],
+   "uvScroll": [
+    1.4,
+    -1.6
+   ],
+   "spin": [
+    0,
+    220,
+    0
+   ],
+   "scale": [
+    [
+     0.0,
+     [
+      8.5,
+      3.5,
+      8.5
+     ]
+    ],
+    [
+     0.16,
+     [
+      14.8,
+      8.2,
+      14.8
+     ]
+    ],
+    [
+     0.78,
+     [
+      13.2,
+      7.6,
+      13.2
+     ]
+    ],
+    [
+     1.0,
+     [
+      9.5,
+      6.2,
+      9.5
+     ]
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.86
+    ],
+    [
+     0.14,
+     0.12
+    ],
+    [
+     0.86,
+     0.12
+    ],
+    [
+     1.0,
+     0.8
+    ]
+   ]
+  },
+  {
+   "name": "b2_maelstrom_base_crown",
+   "kind": "mesh",
+   "beat": "2",
+   "at": 0.96,
+   "life": 0.86,
+   "point": "ground",
+   "shell": "aura_crown",
+   "shape": "crown",
+   "material": "Neon",
+   "texture": "water_wave_ribbon",
+   "surface": 1,
+   "color": [
+    [
+     0.0,
+     "white"
+    ],
+    [
+     0.55,
+     "turquoise"
+    ],
+    [
+     1.0,
+     "seafoam"
+    ]
+   ],
+   "uvScroll": [
+    -1.2,
+    -1.2
+   ],
+   "spin": [
+    0,
+    -170,
+    0
+   ],
+   "scale": [
+    [
+     0.0,
+     [
+      13.0,
+      5.5,
+      13.0
+     ]
+    ],
+    [
+     0.18,
+     [
+      16.5,
+      9.5,
+      16.5
+     ]
+    ],
+    [
+     0.8,
+     [
+      14.0,
+      8.5,
+      14.0
+     ]
+    ],
+    [
+     1.0,
+     [
+      11.0,
+      6.5,
+      11.0
+     ]
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.84
+    ],
+    [
+     0.14,
+     0.14
+    ],
+    [
+     0.86,
+     0.16
+    ],
+    [
+     1.0,
+     0.82
+    ]
+   ]
+  },
+  {
+   "name": "b2_tidal_torus_low",
+   "kind": "mesh",
+   "beat": "2",
+   "at": 0.98,
+   "life": 0.84,
+   "point": "mid_low",
+   "shell": "shockwave_torus",
+   "shape": "torus",
+   "material": "Neon",
+   "texture": "water_wave_ribbon",
+   "surface": 1,
+   "color": [
+    [
+     0.0,
+     "white"
+    ],
+    [
+     0.65,
+     "white"
+    ],
+    [
+     1.0,
+     "seafoam"
+    ]
+   ],
+   "uvScroll": [
+    1.8,
+    0.35
+   ],
+   "spin": [
+    0,
+    210,
+    0
+   ],
+   "scale": [
+    [
+     0.0,
+     [
+      8.52,
+      1.4,
+      8.52
+     ]
+    ],
+    [
+     0.16,
+     [
+      14.2,
+      2.5,
+      14.2
+     ]
+    ],
+    [
+     0.82,
+     [
+      9.4,
+      2.0,
+      9.4
+     ]
+    ],
+    [
+     1.0,
+     [
+      7.708,
+      1.4,
+      7.708
+     ]
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.88
+    ],
+    [
+     0.14,
+     0.16
+    ],
+    [
+     0.86,
+     0.14
+    ],
+    [
+     1.0,
+     0.82
+    ]
+   ]
+  },
+  {
+   "name": "b2_tidal_torus_mid",
+   "kind": "mesh",
+   "beat": "2",
+   "at": 0.98,
+   "life": 0.84,
+   "point": "center",
+   "shell": "shockwave_torus",
+   "shape": "torus",
+   "material": "Neon",
+   "texture": "water_wave_ribbon",
+   "surface": 1,
+   "color": [
+    [
+     0.0,
+     "seafoam"
+    ],
+    [
+     0.65,
+     "white"
+    ],
+    [
+     1.0,
+     "seafoam"
+    ]
+   ],
+   "uvScroll": [
+    -1.8,
+    0.35
+   ],
+   "spin": [
+    0,
+    -260,
+    0
+   ],
+   "scale": [
+    [
+     0.0,
+     [
+      8.04,
+      1.4,
+      8.04
+     ]
+    ],
+    [
+     0.16,
+     [
+      13.4,
+      2.5,
+      13.4
+     ]
+    ],
+    [
+     0.82,
+     [
+      8.6,
+      2.0,
+      8.6
+     ]
+    ],
+    [
+     1.0,
+     [
+      7.052,
+      1.4,
+      7.052
+     ]
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.88
+    ],
+    [
+     0.14,
+     0.16
+    ],
+    [
+     0.86,
+     0.14
+    ],
+    [
+     1.0,
+     0.82
+    ]
+   ]
+  },
+  {
+   "name": "b2_tidal_torus_high",
+   "kind": "mesh",
+   "beat": "2",
+   "at": 0.98,
+   "life": 0.84,
+   "point": "crest_high",
+   "shell": "shockwave_torus",
+   "shape": "torus",
+   "material": "Neon",
+   "texture": "water_wave_ribbon",
+   "surface": 1,
+   "color": [
+    [
+     0.0,
+     "turquoise"
+    ],
+    [
+     0.65,
+     "white"
+    ],
+    [
+     1.0,
+     "seafoam"
+    ]
+   ],
+   "uvScroll": [
+    1.8,
+    0.35
+   ],
+   "spin": [
+    0,
+    320,
+    0
+   ],
+   "scale": [
+    [
+     0.0,
+     [
+      7.56,
+      1.4,
+      7.56
+     ]
+    ],
+    [
+     0.16,
+     [
+      12.6,
+      2.5,
+      12.6
+     ]
+    ],
+    [
+     0.82,
+     [
+      7.8,
+      2.0,
+      7.8
+     ]
+    ],
+    [
+     1.0,
+     [
+      6.396,
+      1.4,
+      6.396
+     ]
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.88
+    ],
+    [
+     0.14,
+     0.16
+    ],
+    [
+     0.86,
+     0.14
+    ],
+    [
+     1.0,
+     0.82
+    ]
+   ]
+  },
+  {
+   "name": "b2_wave_crest_1",
+   "kind": "mesh",
+   "beat": "2",
+   "at": 0.98,
+   "life": 0.84,
+   "point": "mid_low",
+   "rotate": [
+    22,
+    0,
+    18
+   ],
+   "shell": "slash_double_arc",
+   "shape": "arc",
+   "material": "Neon",
+   "texture": "water_wave_ribbon",
+   "surface": 1,
+   "edgeFade": 0.2,
+   "povTilt": 0.24,
+   "color": "white",
+   "uvScroll": [
+    2.6,
+    0.0
+   ],
+   "spin": [
+    0,
+    280,
+    0
+   ],
+   "scale": [
+    [
+     0.0,
+     [
+      8.14,
+      3.0,
+      8.14
+     ]
+    ],
+    [
+     0.16,
+     [
+      14.8,
+      6.2,
+      14.8
+     ]
+    ],
+    [
+     0.82,
+     [
+      12.136,
+      5.4,
+      12.136
+     ]
+    ],
+    [
+     1.0,
+     [
+      9.176,
+      4.0,
+      9.176
+     ]
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.86
+    ],
+    [
+     0.14,
+     0.12
+    ],
+    [
+     0.86,
+     0.14
+    ],
+    [
+     1.0,
+     0.84
+    ]
+   ]
+  },
+  {
+   "name": "b2_wave_crest_2",
+   "kind": "mesh",
+   "beat": "2",
+   "at": 0.98,
+   "life": 0.84,
+   "point": "center",
+   "rotate": [
+    -24,
+    90,
+    -16
+   ],
+   "shell": "slash_crescent",
+   "shape": "arc",
+   "material": "Neon",
+   "texture": "water_wave_ribbon",
+   "surface": 1,
+   "edgeFade": 0.2,
+   "povTilt": 0.24,
+   "color": "seafoam",
+   "uvScroll": [
+    -2.6,
+    0.0
+   ],
+   "spin": [
+    0,
+    -320,
+    0
+   ],
+   "scale": [
+    [
+     0.0,
+     [
+      7.700000000000001,
+      3.0,
+      7.700000000000001
+     ]
+    ],
+    [
+     0.16,
+     [
+      14.0,
+      6.2,
+      14.0
+     ]
+    ],
+    [
+     0.82,
+     [
+      11.479999999999999,
+      5.4,
+      11.479999999999999
+     ]
+    ],
+    [
+     1.0,
+     [
+      8.68,
+      4.0,
+      8.68
+     ]
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.86
+    ],
+    [
+     0.14,
+     0.12
+    ],
+    [
+     0.86,
+     0.14
+    ],
+    [
+     1.0,
+     0.84
+    ]
+   ]
+  },
+  {
+   "name": "b2_wave_crest_3",
+   "kind": "mesh",
+   "beat": "2",
+   "at": 0.98,
+   "life": 0.84,
+   "point": "mid_high",
+   "rotate": [
+    18,
+    180,
+    -22
+   ],
+   "shell": "slash_double_arc",
+   "shape": "arc",
+   "material": "Neon",
+   "texture": "water_wave_ribbon",
+   "surface": 1,
+   "edgeFade": 0.2,
+   "povTilt": 0.24,
+   "color": "white",
+   "uvScroll": [
+    2.6,
+    0.0
+   ],
+   "spin": [
+    0,
+    360,
+    0
+   ],
+   "scale": [
+    [
+     0.0,
+     [
+      7.370000000000001,
+      3.0,
+      7.370000000000001
+     ]
+    ],
+    [
+     0.16,
+     [
+      13.4,
+      6.2,
+      13.4
+     ]
+    ],
+    [
+     0.82,
+     [
+      10.988,
+      5.4,
+      10.988
+     ]
+    ],
+    [
+     1.0,
+     [
+      8.308,
+      4.0,
+      8.308
+     ]
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.86
+    ],
+    [
+     0.14,
+     0.12
+    ],
+    [
+     0.86,
+     0.14
+    ],
+    [
+     1.0,
+     0.84
+    ]
+   ]
+  },
+  {
+   "name": "b2_wave_crest_4",
+   "kind": "mesh",
+   "beat": "2",
+   "at": 0.98,
+   "life": 0.84,
+   "point": "crest_high",
+   "rotate": [
+    -20,
+    270,
+    18
+   ],
+   "shell": "slash_crescent",
+   "shape": "arc",
+   "material": "Neon",
+   "texture": "water_wave_ribbon",
+   "surface": 1,
+   "edgeFade": 0.2,
+   "povTilt": 0.24,
+   "color": "turquoise",
+   "uvScroll": [
+    -2.6,
+    0.0
+   ],
+   "spin": [
+    0,
+    -390,
+    0
+   ],
+   "scale": [
+    [
+     0.0,
+     [
+      7.590000000000001,
+      3.0,
+      7.590000000000001
+     ]
+    ],
+    [
+     0.16,
+     [
+      13.8,
+      6.2,
+      13.8
+     ]
+    ],
+    [
+     0.82,
+     [
+      11.316,
+      5.4,
+      11.316
+     ]
+    ],
+    [
+     1.0,
+     [
+      8.556000000000001,
+      4.0,
+      8.556000000000001
+     ]
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.86
+    ],
+    [
+     0.14,
+     0.12
+    ],
+    [
+     0.86,
+     0.14
+    ],
+    [
+     1.0,
+     0.84
+    ]
+   ]
+  },
+  {
+   "name": "b2_maelstrom_spray_cards_mid",
+   "kind": "mesh",
+   "beat": "2",
+   "at": 0.96,
+   "life": 0.86,
+   "point": "center",
+   "shape": "cards",
+   "params": {
+    "count": 3,
+    "width": 1.0,
+    "height": 1.0
+   },
+   "material": "Neon",
+   "texture": "sim_water_spray_fb",
+   "surface": 1,
+   "flipbook": {
+    "layout": "4x4",
+    "mode": "Loop",
+    "fps": 22
+   },
+   "color": [
+    [
+     0.0,
+     "white"
+    ],
+    [
+     0.65,
+     "seafoam"
+    ],
+    [
+     1.0,
+     "turquoise"
+    ]
+   ],
+   "spin": [
+    0,
+    145,
+    0
+   ],
+   "scale": [
+    [
+     0.0,
+     [
+      11.0,
+      12.0,
+      11.0
+     ]
+    ],
+    [
+     0.2,
+     [
+      16.5,
+      18.0,
+      16.5
+     ]
+    ],
+    [
+     0.85,
+     [
+      15.5,
+      19.0,
+      15.5
+     ]
+    ],
+    [
+     1.0,
+     [
+      11.5,
+      16.0,
+      11.5
+     ]
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.78
+    ],
+    [
+     0.14,
+     0.16
+    ],
+    [
+     0.86,
+     0.16
+    ],
+    [
+     1.0,
+     0.84
+    ]
+   ]
+  },
+  {
+   "name": "b2_maelstrom_spray_cards_top",
+   "kind": "mesh",
+   "beat": "2",
+   "at": 1.0,
+   "life": 0.82,
+   "point": "crest_high",
+   "shape": "cards",
+   "params": {
+    "count": 3,
+    "width": 1.0,
+    "height": 1.0
+   },
+   "material": "Neon",
+   "texture": "sim_water_spray_fb",
+   "surface": 1,
+   "flipbook": {
+    "layout": "4x4",
+    "mode": "Loop",
+    "fps": 24
+   },
+   "color": [
+    [
+     0.0,
+     "white"
+    ],
+    [
+     0.6,
+     "seafoam"
+    ],
+    [
+     1.0,
+     "white"
+    ]
+   ],
+   "spin": [
+    0,
+    -165,
+    0
+   ],
+   "scale": [
+    [
+     0.0,
+     [
+      9.5,
+      7.5,
+      9.5
+     ]
+    ],
+    [
+     0.22,
+     [
+      16.5,
+      11.5,
+      16.5
+     ]
+    ],
+    [
+     1.0,
+     [
+      12.5,
+      9.5,
+      12.5
+     ]
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.8
+    ],
+    [
+     0.16,
+     0.18
+    ],
+    [
+     0.86,
+     0.18
+    ],
+    [
+     1.0,
+     0.84
+    ]
+   ]
+  },
+  {
+   "name": "b2_glass_vortex_refraction",
+   "kind": "mesh",
+   "beat": "2",
+   "at": 0.98,
+   "life": 0.84,
+   "point": "center",
+   "shell": "energy_sphere_layered",
+   "shape": "sphere",
+   "material": "Glass",
+   "color": [
+    [
+     0.0,
+     "turquoise"
+    ],
+    [
+     0.55,
+     "seafoam"
+    ],
+    [
+     1.0,
+     "cerulean"
+    ]
+   ],
+   "smooth": true,
+   "reflectance": 0.54,
+   "roughness": 0.12,
+   "spin": [
+    0,
+    160,
+    0
+   ],
+   "scale": [
+    [
+     0.0,
+     [
+      4.2,
+      7.5,
+      4.2
+     ]
+    ],
+    [
+     0.24,
+     [
+      7.6,
+      11.5,
+      7.6
+     ]
+    ],
+    [
+     0.85,
+     [
+      5.4,
+      9.8,
+      5.4
+     ]
+    ],
+    [
+     1.0,
+     [
+      3.8,
+      7.2,
+      3.8
+     ]
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.72
+    ],
+    [
+     0.18,
+     0.56
+    ],
+    [
+     0.84,
+     0.68
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ]
+  },
+  {
+   "name": "b2_vortex_spray_sprites",
+   "kind": "sprite",
+   "beat": "2",
+   "at": 0.98,
+   "for": 0.78,
+   "rate": 14,
+   "point": "center",
+   "orientation": "FacingCameraWorldUp",
+   "groundLift": 3.8,
+   "texture": "sim_water_spray_fb",
+   "flipbook": {
+    "layout": "4x4",
+    "mode": "OneShot",
+    "fps": 18,
+    "startRandom": true
+   },
+   "shape": {
+    "type": "Cylinder",
+    "size": [
+     20.0,
+     18.0,
+     20.0
+    ],
+    "inOut": "Outward"
+   },
+   "speed": [
+    2.2,
+    5.4
+   ],
+   "drag": 1.6,
+   "acceleration": [
+    0.0,
+    2.5,
+    0.0
+   ],
+   "lifetime": [
+    0.34,
+    0.56
+   ],
+   "size": [
+    [
+     0.0,
+     4.4
+    ],
+    [
+     0.45,
+     8.8
+    ],
+    [
+     1.0,
+     10.2
+    ]
+   ],
+   "rotation": [
+    0,
+    360
+   ],
+   "rotSpeed": [
+    -32,
+    32
+   ],
+   "color": [
+    [
+     0.0,
+     "white"
+    ],
+    [
+     0.55,
+     "seafoam"
+    ],
+    [
+     1.0,
+     "turquoise"
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.66
+    ],
+    [
+     0.22,
+     0.22
+    ],
+    [
+     0.78,
+     0.52
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ],
+   "lightEmission": 0.44,
+   "brightness": 0.98
+  },
+  {
+   "name": "b2_vortex_surge_beam",
+   "kind": "beam",
+   "beat": "2",
+   "at": 0.98,
+   "life": 0.82,
+   "from": "ground",
+   "to": "crest_peak",
+   "texture": "water_wave_ribbon",
+   "textureSpeed": -4.2,
+   "textureLength": 11.0,
+   "grow": 0.08,
+   "width": [
+    [
+     0.0,
+     1.6
+    ],
+    [
+     0.45,
+     3.8
+    ],
+    [
+     0.88,
+     2.8
+    ],
+    [
+     1.0,
+     1.4
+    ]
+   ],
+   "taper": [
+    1.0,
+    0.65
+   ],
+   "color": [
+    [
+     0.0,
+     "cerulean"
+    ],
+    [
+     0.55,
+     "turquoise"
+    ],
+    [
+     1.0,
+     "seafoam"
+    ]
+   ],
+   "lightEmission": 0.6,
+   "brightness": [
+    [
+     0.0,
+     0.88
+    ],
+    [
+     0.75,
+     0.98
+    ],
+    [
+     1.0,
+     0.85
+    ]
+   ],
+   "fade": [
+    [
+     0.0,
+     0.16
+    ],
+    [
+     0.16,
+     0.06
+    ],
+    [
+     0.88,
+     0.1
+    ],
+    [
+     1.0,
+     0.65
+    ]
+   ],
+   "softEnds": 0.06
+  },
+  {
+   "name": "b2_charge_fov_pinch",
+   "kind": "fov",
+   "beat": "2",
+   "at": 1.04,
+   "life": 0.72,
+   "delta": [
+    [
+     0.0,
+     0.0
+    ],
+    [
+     0.75,
+     -4.4
+    ],
+    [
+     1.0,
+     -3.4
+    ]
+   ]
+  },
+  {
+   "name": "b2_maelstrom_light",
+   "kind": "light",
+   "beat": "2",
+   "at": 0.98,
+   "life": 0.82,
+   "point": "center",
+   "color": [
+    [
+     0.0,
+     "abyss"
+    ],
+    [
+     0.55,
+     "turquoise"
+    ],
+    [
+     1.0,
+     "seafoam"
+    ]
+   ],
+   "range": [
+    [
+     0.0,
+     44
+    ],
+    [
+     1.0,
+     56
+    ]
+   ],
+   "brightness": [
+    [
+     0.0,
+     2.4
+    ],
+    [
+     0.75,
+     4.4
+    ],
+    [
+     1.0,
+     5.0
+    ]
+   ]
+  },
+  {
+   "name": "b3_seafoam_impact_flash",
+   "kind": "impact",
+   "beat": "3",
+   "at": 1.798,
+   "life": 0.032,
+   "mode": "mono",
+   "tint": "turquoise"
+  },
+  {
+   "name": "b3_impact_screen_pop",
+   "kind": "screen",
+   "beat": "3",
+   "at": 1.795,
+   "life": 0.075,
+   "brightness": [
+    [
+     0.0,
+     0.1
+    ],
+    [
+     0.5,
+     0.05
+    ],
+    [
+     1.0,
+     0.0
+    ]
+   ],
+   "contrast": [
+    [
+     0.0,
+     0.24
+    ],
+    [
+     0.5,
+     0.12
+    ],
+    [
+     1.0,
+     0.0
+    ]
+   ],
+   "saturation": [
+    [
+     0.0,
+     0.24
+    ],
+    [
+     0.6,
+     0.12
+    ],
+    [
+     1.0,
+     0.0
+    ]
+   ],
+   "bloom": [
+    [
+     0.0,
+     0.26
+    ],
+    [
+     0.5,
+     0.12
+    ],
+    [
+     1.0,
+     0.0
+    ]
+   ],
+   "tint": "turquoise",
+   "tintAmount": [
+    [
+     0.0,
+     0.14
+    ],
+    [
+     1.0,
+     0.0
+    ]
+   ]
+  },
+  {
+   "name": "b3_tsunami_fov",
+   "kind": "fov",
+   "beat": "3",
+   "at": 1.79,
+   "life": 0.94,
+   "delta": [
+    [
+     0.0,
+     0.0
+    ],
+    [
+     0.06,
+     11.2
+    ],
+    [
+     0.35,
+     4.2
+    ],
+    [
+     1.0,
+     0.0
+    ]
+   ]
+  },
+  {
+   "name": "b3_tsunami_shake",
+   "kind": "shake",
+   "beat": "3",
+   "at": 1.79,
+   "life": 0.96,
+   "amplitude": [
+    [
+     0.0,
+     0.0
+    ],
+    [
+     0.05,
+     1.65
+    ],
+    [
+     0.3,
+     0.78
+    ],
+    [
+     0.7,
+     0.22
+    ],
+    [
+     1.0,
+     0.0
+    ]
+   ],
+   "kick": [
+    0.35,
+    -2.0
+   ]
+  },
+  {
+   "name": "b3_tsunami_lens",
+   "kind": "lens",
+   "beat": "3",
+   "at": 1.79,
+   "life": 0.92,
+   "point": "ground_low",
+   "aberration": [
+    [
+     0.0,
+     0.22
+    ],
+    [
+     0.3,
+     0.1
+    ],
+    [
+     1.0,
+     0.0
+    ]
+   ],
+   "zoom": [
+    [
+     0.0,
+     0.42
+    ],
+    [
+     0.22,
+     0.2
+    ],
+    [
+     0.58,
+     0.0
+    ],
+    [
+     1.0,
+     0.0
+    ]
+   ],
+   "zoomColor": "turquoise",
+   "flare": {
+    "strength": [
+     [
+      0.0,
+      0.5
+     ],
+     [
+      0.22,
+      0.34
+     ],
+     [
+      0.68,
+      0.1
+     ],
+     [
+      1.0,
+      0.0
+     ]
+    ],
+    "ghosts": 5,
+    "size": 0.15,
+    "streak": 0.54,
+    "squeeze": 1.8,
+    "color": [
+     [
+      0.0,
+      "seafoam"
+     ],
+     [
+      0.45,
+      "turquoise"
+     ],
+     [
+      1.0,
+      "cerulean"
+     ]
+    ]
+   }
+  },
+  {
+   "name": "b3_fresnel_crown_cards_hero",
+   "kind": "mesh",
+   "beat": "3",
+   "at": 1.79,
+   "life": 1.04,
+   "point": "ground",
+   "move": [
+    0.0,
+    9.2,
+    0.0
+   ],
+   "shape": "cards",
+   "params": {
+    "count": 3,
+    "width": 1.0,
+    "height": 1.0
+   },
+   "material": "Neon",
+   "texture": "sim_water_crown_fb",
+   "surface": 1,
+   "flipbook": {
+    "layout": "4x4",
+    "mode": "OneShot",
+    "fps": 15
+   },
+   "color": [
+    [
+     0.0,
+     "white"
+    ],
+    [
+     0.65,
+     "white"
+    ],
+    [
+     1.0,
+     "seafoam"
+    ]
+   ],
+   "spin": [
+    0,
+    36,
+    0
+   ],
+   "scale": [
+    [
+     0.0,
+     [
+      14.0,
+      11.0,
+      14.0
+     ]
+    ],
+    [
+     0.14,
+     [
+      24.5,
+      20.5,
+      24.5
+     ]
+    ],
+    [
+     0.68,
+     [
+      27.5,
+      22.0,
+      27.5
+     ]
+    ],
+    [
+     1.0,
+     [
+      29.0,
+      19.5,
+      29.0
+     ]
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.3
+    ],
+    [
+     0.12,
+     0.22
+    ],
+    [
+     0.72,
+     0.4
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ]
+  },
+  {
+   "name": "b3_fresnel_crown_center_ring",
+   "kind": "mesh",
+   "beat": "3",
+   "at": 1.79,
+   "life": 0.98,
+   "point": "ground",
+   "move": [
+    0.0,
+    1.4,
+    0.0
+   ],
+   "shell": "shockwave_ring",
+   "shape": "ring",
+   "material": "Neon",
+   "texture": "water_wave_ribbon",
+   "surface": 1,
+   "edgeFade": 0.16,
+   "color": [
+    [
+     0.0,
+     "white"
+    ],
+    [
+     0.55,
+     "seafoam"
+    ],
+    [
+     1.0,
+     "turquoise"
+    ]
+   ],
+   "uvScroll": [
+    2.2,
+    0.0
+   ],
+   "spin": [
+    0,
+    165,
+    0
+   ],
+   "scale": [
+    [
+     0.0,
+     [
+      4.5,
+      1.0,
+      4.5
+     ]
+    ],
+    [
+     0.14,
+     [
+      13.5,
+      1.0,
+      13.5
+     ]
+    ],
+    [
+     0.72,
+     [
+      19.5,
+      1.0,
+      19.5
+     ]
+    ],
+    [
+     1.0,
+     [
+      22.0,
+      1.0,
+      22.0
+     ]
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.2
+    ],
+    [
+     0.16,
+     0.12
+    ],
+    [
+     0.72,
+     0.38
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ]
+  },
+  {
+   "name": "b3_fresnel_crown_sprite_hero",
+   "kind": "sprite",
+   "beat": "3",
+   "at": 1.79,
+   "count": 1,
+   "point": "ground",
+   "orientation": "FacingCameraWorldUp",
+   "groundLift": 9.8,
+   "texture": "sim_water_crown_fb",
+   "flipbook": {
+    "layout": "4x4",
+    "mode": "OneShot",
+    "fps": 15
+   },
+   "lifetime": 1.04,
+   "speed": 0,
+   "size": [
+    [
+     0.0,
+     18.0
+    ],
+    [
+     0.16,
+     27.5
+    ],
+    [
+     0.7,
+     30.0
+    ],
+    [
+     1.0,
+     28.5
+    ]
+   ],
+   "color": [
+    [
+     0.0,
+     "white"
+    ],
+    [
+     0.7,
+     "white"
+    ],
+    [
+     1.0,
+     "seafoam"
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.16
+    ],
+    [
+     0.12,
+     0.08
+    ],
+    [
+     0.74,
+     0.36
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ],
+   "lightEmission": 0.46,
+   "brightness": 1.0
+  },
+  {
+   "name": "b3_glass_water_dome_outer",
+   "kind": "mesh",
+   "beat": "3",
+   "at": 1.79,
+   "life": 0.94,
+   "point": "ground",
+   "shell": "shockwave_dome",
+   "shape": "dome",
+   "material": "Glass",
+   "color": [
+    [
+     0.0,
+     "turquoise"
+    ],
+    [
+     0.45,
+     "cerulean"
+    ],
+    [
+     1.0,
+     "abyss"
+    ]
+   ],
+   "smooth": true,
+   "reflectance": 0.56,
+   "roughness": 0.1,
+   "scale": [
+    [
+     0.0,
+     [
+      5.5,
+      4.2,
+      5.5
+     ]
+    ],
+    [
+     0.24,
+     [
+      18.5,
+      14.2,
+      18.5
+     ]
+    ],
+    [
+     0.7,
+     [
+      23.5,
+      17.0,
+      23.5
+     ]
+    ],
+    [
+     1.0,
+     [
+      26.0,
+      18.2,
+      26.0
+     ]
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.52
+    ],
+    [
+     0.25,
+     0.68
+    ],
+    [
+     0.76,
+     0.86
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ]
+  },
+  {
+   "name": "b3_glass_water_dome_inner",
+   "kind": "mesh",
+   "beat": "3",
+   "at": 1.83,
+   "life": 0.86,
+   "point": "ground",
+   "shell": "shockwave_dome",
+   "shape": "dome",
+   "material": "Glass",
+   "color": [
+    [
+     0.0,
+     "seafoam"
+    ],
+    [
+     0.45,
+     "turquoise"
+    ],
+    [
+     1.0,
+     "cerulean"
+    ]
+   ],
+   "smooth": true,
+   "reflectance": 0.62,
+   "roughness": 0.08,
+   "scale": [
+    [
+     0.0,
+     [
+      3.8,
+      3.2,
+      3.8
+     ]
+    ],
+    [
+     0.26,
+     [
+      13.8,
+      11.0,
+      13.8
+     ]
+    ],
+    [
+     0.74,
+     [
+      18.5,
+      13.2,
+      18.5
+     ]
+    ],
+    [
+     1.0,
+     [
+      20.5,
+      14.0,
+      20.5
+     ]
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.58
+    ],
+    [
+     0.28,
+     0.76
+    ],
+    [
+     0.78,
+     0.9
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ]
+  },
+  {
+   "name": "b3_tidal_torus_wave_a",
+   "kind": "mesh",
+   "beat": "3",
+   "at": 1.79,
+   "life": 0.98,
+   "point": "ground_low",
+   "shell": "shockwave_torus",
+   "shape": "torus",
+   "material": "Neon",
+   "texture": "water_wave_ribbon",
+   "surface": 1,
+   "color": [
+    [
+     0.0,
+     "white"
+    ],
+    [
+     0.55,
+     "seafoam"
+    ],
+    [
+     1.0,
+     "cerulean"
+    ]
+   ],
+   "uvScroll": [
+    2.2,
+    0.5
+   ],
+   "spin": [
+    0,
+    135,
+    0
+   ],
+   "scale": [
+    [
+     0.0,
+     [
+      7.0,
+      2.4,
+      7.0
+     ]
+    ],
+    [
+     0.14,
+     [
+      18.5,
+      4.6,
+      18.5
+     ]
+    ],
+    [
+     0.7,
+     [
+      24.0,
+      3.8,
+      24.0
+     ]
+    ],
+    [
+     1.0,
+     [
+      26.5,
+      2.4,
+      26.5
+     ]
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.16
+    ],
+    [
+     0.18,
+     0.1
+    ],
+    [
+     0.72,
+     0.36
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ]
+  },
+  {
+   "name": "b3_tidal_torus_wave_b",
+   "kind": "mesh",
+   "beat": "3",
+   "at": 1.89,
+   "life": 0.92,
+   "point": "ground_low",
+   "move": [
+    0.0,
+    1.8,
+    0.0
+   ],
+   "shell": "shockwave_torus",
+   "shape": "torus",
+   "material": "Neon",
+   "texture": "water_wave_ribbon",
+   "surface": 1,
+   "color": [
+    [
+     0.0,
+     "turquoise"
+    ],
+    [
+     0.45,
+     "white"
+    ],
+    [
+     1.0,
+     "abyss"
+    ]
+   ],
+   "uvScroll": [
+    -2.0,
+    0.4
+   ],
+   "spin": [
+    0,
+    -145,
+    0
+   ],
+   "scale": [
+    [
+     0.0,
+     [
+      4.8,
+      1.8,
+      4.8
+     ]
+    ],
+    [
+     0.26,
+     [
+      16.0,
+      3.8,
+      16.0
+     ]
+    ],
+    [
+     0.74,
+     [
+      22.5,
+      3.0,
+      22.5
+     ]
+    ],
+    [
+     1.0,
+     [
+      25.5,
+      1.8,
+      25.5
+     ]
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.22
+    ],
+    [
+     0.2,
+     0.14
+    ],
+    [
+     0.74,
+     0.42
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ]
+  },
+  {
+   "name": "b3_tidal_torus_wave_c",
+   "kind": "mesh",
+   "beat": "3",
+   "at": 1.8,
+   "life": 0.92,
+   "point": "ground_low",
+   "move": [
+    0.0,
+    0.3,
+    0.0
+   ],
+   "shell": "shockwave_torus",
+   "shape": "torus",
+   "material": "Neon",
+   "texture": "pulsar_ring_skin",
+   "surface": 1,
+   "color": [
+    [
+     0.0,
+     "seafoam"
+    ],
+    [
+     0.45,
+     "turquoise"
+    ],
+    [
+     1.0,
+     "abyss"
+    ]
+   ],
+   "uvScroll": [
+    1.8,
+    0.2
+   ],
+   "spin": [
+    0,
+    180,
+    0
+   ],
+   "scale": [
+    [
+     0.0,
+     [
+      6.5,
+      1.2,
+      6.5
+     ]
+    ],
+    [
+     0.28,
+     [
+      22.0,
+      2.0,
+      22.0
+     ]
+    ],
+    [
+     0.76,
+     [
+      27.5,
+      1.4,
+      27.5
+     ]
+    ],
+    [
+     1.0,
+     [
+      30.0,
+      0.9,
+      30.0
+     ]
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.2
+    ],
+    [
+     0.22,
+     0.16
+    ],
+    [
+     0.74,
+     0.46
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ]
+  },
+  {
+   "name": "b3_hydro_geyser_spire",
+   "kind": "mesh",
+   "beat": "3",
+   "at": 1.79,
+   "life": 0.94,
+   "point": "ground",
+   "shell": "slash_thrust_lance",
+   "shape": "cone",
+   "material": "Neon",
+   "texture": "water_wave_ribbon",
+   "surface": 1,
+   "color": [
+    [
+     0.0,
+     "white"
+    ],
+    [
+     0.45,
+     "seafoam"
+    ],
+    [
+     0.82,
+     "turquoise"
+    ],
+    [
+     1.0,
+     "abyss"
+    ]
+   ],
+   "uvScroll": [
+    1.4,
+    -4.8
+   ],
+   "spin": [
+    0,
+    280,
+    0
+   ],
+   "scale": [
+    [
+     0.0,
+     [
+      6.5,
+      7.5,
+      6.5
+     ]
+    ],
+    [
+     0.1,
+     [
+      11.5,
+      13.5,
+      11.5
+     ]
+    ],
+    [
+     0.48,
+     [
+      10.0,
+      14.0,
+      10.0
+     ]
+    ],
+    [
+     0.82,
+     [
+      5.5,
+      11.5,
+      5.5
+     ]
+    ],
+    [
+     1.0,
+     [
+      1.2,
+      7.5,
+      1.2
+     ]
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.22
+    ],
+    [
+     0.08,
+     0.12
+    ],
+    [
+     0.72,
+     0.3
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ]
+  },
+  {
+   "name": "b3_hydro_geyser_helix",
+   "kind": "mesh",
+   "beat": "3",
+   "at": 1.79,
+   "life": 0.94,
+   "point": "ground",
+   "shell": "vortex_spiral",
+   "shape": "spiral",
+   "material": "Neon",
+   "texture": "water_wave_ribbon",
+   "surface": 1,
+   "color": [
+    [
+     0.0,
+     "white"
+    ],
+    [
+     0.48,
+     "seafoam"
+    ],
+    [
+     1.0,
+     "cerulean"
+    ]
+   ],
+   "uvScroll": [
+    3.2,
+    0.0
+   ],
+   "spin": [
+    0,
+    340,
+    0
+   ],
+   "scale": [
+    [
+     0.0,
+     [
+      6.0,
+      10.0,
+      6.0
+     ]
+    ],
+    [
+     0.14,
+     [
+      13.5,
+      20.0,
+      13.5
+     ]
+    ],
+    [
+     0.65,
+     [
+      15.5,
+      21.5,
+      15.5
+     ]
+    ],
+    [
+     1.0,
+     [
+      12.0,
+      16.0,
+      12.0
+     ]
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.24
+    ],
+    [
+     0.12,
+     0.14
+    ],
+    [
+     0.74,
+     0.36
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ]
+  },
+  {
+   "name": "b3_hydro_geyser_beam",
+   "kind": "beam",
+   "beat": "3",
+   "at": 1.79,
+   "life": 0.9,
+   "from": "ground",
+   "to": "geyser_top",
+   "texture": "water_wave_ribbon",
+   "textureSpeed": -5.6,
+   "textureLength": 10.0,
+   "grow": 0.03,
+   "width": [
+    [
+     0.0,
+     1.8
+    ],
+    [
+     0.08,
+     3.6
+    ],
+    [
+     0.52,
+     2.8
+    ],
+    [
+     0.84,
+     1.1
+    ],
+    [
+     1.0,
+     0.15
+    ]
+   ],
+   "taper": [
+    1.0,
+    0.55
+   ],
+   "color": [
+    [
+     0.0,
+     "seafoam"
+    ],
+    [
+     0.4,
+     "turquoise"
+    ],
+    [
+     1.0,
+     "cerulean"
+    ]
+   ],
+   "lightEmission": 0.64,
+   "brightness": [
+    [
+     0.0,
+     0.98
+    ],
+    [
+     0.45,
+     0.92
+    ],
+    [
+     0.85,
+     0.68
+    ],
+    [
+     1.0,
+     0.2
+    ]
+   ],
+   "fade": [
+    [
+     0.0,
+     0.0
+    ],
+    [
+     0.74,
+     0.12
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ],
+   "softEnds": 0.06
+  },
+  {
+   "name": "b3_splash_crown_3d_mesh",
+   "kind": "mesh",
+   "beat": "3",
+   "at": 1.79,
+   "life": 0.98,
+   "point": "ground",
+   "shell": "aura_crown",
+   "shape": "crown",
+   "material": "Neon",
+   "texture": "water_wave_ribbon",
+   "surface": 1,
+   "color": [
+    [
+     0.0,
+     "white"
+    ],
+    [
+     0.45,
+     "seafoam"
+    ],
+    [
+     0.8,
+     "cerulean"
+    ],
+    [
+     1.0,
+     "abyss"
+    ]
+   ],
+   "uvScroll": [
+    0.8,
+    -2.4
+   ],
+   "spin": [
+    0,
+    110,
+    0
+   ],
+   "scale": [
+    [
+     0.0,
+     [
+      5.5,
+      6.0,
+      5.5
+     ]
+    ],
+    [
+     0.16,
+     [
+      15.5,
+      16.5,
+      15.5
+     ]
+    ],
+    [
+     0.64,
+     [
+      18.5,
+      13.5,
+      18.5
+     ]
+    ],
+    [
+     1.0,
+     [
+      20.5,
+      7.5,
+      20.5
+     ]
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.18
+    ],
+    [
+     0.14,
+     0.1
+    ],
+    [
+     0.72,
+     0.34
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ]
+  },
+  {
+   "name": "b3_crash_wave_n",
+   "kind": "mesh",
+   "beat": "3",
+   "at": 1.8,
+   "life": 0.92,
+   "point": "mid_low",
+   "rotate": [
+    28,
+    0,
+    0
+   ],
+   "shell": "slash_double_arc",
+   "shape": "arc",
+   "material": "Neon",
+   "texture": "water_wave_ribbon",
+   "surface": 1,
+   "edgeFade": 0.18,
+   "povTilt": 0.22,
+   "color": [
+    [
+     0.0,
+     "white"
+    ],
+    [
+     0.55,
+     "seafoam"
+    ],
+    [
+     1.0,
+     "turquoise"
+    ]
+   ],
+   "uvScroll": [
+    2.4,
+    0.0
+   ],
+   "spin": [
+    0,
+    65,
+    0
+   ],
+   "scale": [
+    [
+     0.0,
+     [
+      7.5,
+      4.0,
+      7.5
+     ]
+    ],
+    [
+     0.14,
+     [
+      15.0,
+      7.8,
+      15.0
+     ]
+    ],
+    [
+     0.72,
+     [
+      17.8,
+      8.5,
+      17.8
+     ]
+    ],
+    [
+     1.0,
+     [
+      19.0,
+      6.2,
+      19.0
+     ]
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.24
+    ],
+    [
+     0.16,
+     0.12
+    ],
+    [
+     0.74,
+     0.4
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ]
+  },
+  {
+   "name": "b3_crash_wave_e",
+   "kind": "mesh",
+   "beat": "3",
+   "at": 1.815,
+   "life": 0.92,
+   "point": "mid_low",
+   "rotate": [
+    28,
+    90,
+    0
+   ],
+   "shell": "slash_double_arc",
+   "shape": "arc",
+   "material": "Neon",
+   "texture": "water_wave_ribbon",
+   "surface": 1,
+   "edgeFade": 0.18,
+   "povTilt": 0.22,
+   "color": [
+    [
+     0.0,
+     "white"
+    ],
+    [
+     0.55,
+     "seafoam"
+    ],
+    [
+     1.0,
+     "turquoise"
+    ]
+   ],
+   "uvScroll": [
+    2.4,
+    0.0
+   ],
+   "spin": [
+    0,
+    -65,
+    0
+   ],
+   "scale": [
+    [
+     0.0,
+     [
+      7.5,
+      4.0,
+      7.5
+     ]
+    ],
+    [
+     0.14,
+     [
+      15.0,
+      7.8,
+      15.0
+     ]
+    ],
+    [
+     0.72,
+     [
+      17.8,
+      8.5,
+      17.8
+     ]
+    ],
+    [
+     1.0,
+     [
+      19.0,
+      6.2,
+      19.0
+     ]
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.24
+    ],
+    [
+     0.16,
+     0.12
+    ],
+    [
+     0.74,
+     0.4
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ]
+  },
+  {
+   "name": "b3_crash_wave_s",
+   "kind": "mesh",
+   "beat": "3",
+   "at": 1.83,
+   "life": 0.92,
+   "point": "mid_low",
+   "rotate": [
+    28,
+    180,
+    0
+   ],
+   "shell": "slash_double_arc",
+   "shape": "arc",
+   "material": "Neon",
+   "texture": "water_wave_ribbon",
+   "surface": 1,
+   "edgeFade": 0.18,
+   "povTilt": 0.22,
+   "color": [
+    [
+     0.0,
+     "white"
+    ],
+    [
+     0.55,
+     "seafoam"
+    ],
+    [
+     1.0,
+     "turquoise"
+    ]
+   ],
+   "uvScroll": [
+    2.4,
+    0.0
+   ],
+   "spin": [
+    0,
+    65,
+    0
+   ],
+   "scale": [
+    [
+     0.0,
+     [
+      7.5,
+      4.0,
+      7.5
+     ]
+    ],
+    [
+     0.14,
+     [
+      15.0,
+      7.8,
+      15.0
+     ]
+    ],
+    [
+     0.72,
+     [
+      17.8,
+      8.5,
+      17.8
+     ]
+    ],
+    [
+     1.0,
+     [
+      19.0,
+      6.2,
+      19.0
+     ]
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.24
+    ],
+    [
+     0.16,
+     0.12
+    ],
+    [
+     0.74,
+     0.4
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ]
+  },
+  {
+   "name": "b3_crash_wave_w",
+   "kind": "mesh",
+   "beat": "3",
+   "at": 1.845,
+   "life": 0.92,
+   "point": "mid_low",
+   "rotate": [
+    28,
+    270,
+    0
+   ],
+   "shell": "slash_double_arc",
+   "shape": "arc",
+   "material": "Neon",
+   "texture": "water_wave_ribbon",
+   "surface": 1,
+   "edgeFade": 0.18,
+   "povTilt": 0.22,
+   "color": [
+    [
+     0.0,
+     "white"
+    ],
+    [
+     0.55,
+     "seafoam"
+    ],
+    [
+     1.0,
+     "turquoise"
+    ]
+   ],
+   "uvScroll": [
+    2.4,
+    0.0
+   ],
+   "spin": [
+    0,
+    -65,
+    0
+   ],
+   "scale": [
+    [
+     0.0,
+     [
+      7.5,
+      4.0,
+      7.5
+     ]
+    ],
+    [
+     0.14,
+     [
+      15.0,
+      7.8,
+      15.0
+     ]
+    ],
+    [
+     0.72,
+     [
+      17.8,
+      8.5,
+      17.8
+     ]
+    ],
+    [
+     1.0,
+     [
+      19.0,
+      6.2,
+      19.0
+     ]
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.24
+    ],
+    [
+     0.16,
+     0.12
+    ],
+    [
+     0.74,
+     0.4
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ]
+  },
+  {
+   "name": "b3_water_starburst_jets",
+   "kind": "mesh",
+   "beat": "3",
+   "at": 1.8,
+   "life": 0.76,
+   "point": "ground_low",
+   "move": [
+    0.0,
+    4.0,
+    0.0
+   ],
+   "shell": "impact_starburst",
+   "shape": "spikes",
+   "material": "Neon",
+   "texture": "water_wave_ribbon",
+   "surface": 1,
+   "color": [
+    [
+     0.0,
+     "white"
+    ],
+    [
+     0.4,
+     "seafoam"
+    ],
+    [
+     0.8,
+     "turquoise"
+    ],
+    [
+     1.0,
+     "cerulean"
+    ]
+   ],
+   "uvScroll": [
+    0.0,
+    -3.0
+   ],
+   "spin": [
+    12,
+    180,
+    -10
+   ],
+   "scale": [
+    [
+     0.0,
+     [
+      3.8,
+      3.8,
+      3.8
+     ]
+    ],
+    [
+     0.18,
+     [
+      15.5,
+      13.5,
+      15.5
+     ]
+    ],
+    [
+     0.72,
+     [
+      19.0,
+      14.5,
+      19.0
+     ]
+    ],
+    [
+     1.0,
+     [
+      20.5,
+      14.5,
+      20.5
+     ]
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.18
+    ],
+    [
+     0.18,
+     0.14
+    ],
+    [
+     0.72,
+     0.42
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ]
+  },
+  {
+   "name": "b3_spray_plume_overhead",
+   "kind": "sprite",
+   "beat": "3",
+   "at": 1.81,
+   "count": 2,
+   "point": "ground",
+   "orientation": "FacingCameraWorldUp",
+   "groundLift": 11.5,
+   "texture": "sim_water_spray_fb",
+   "flipbook": {
+    "layout": "4x4",
+    "mode": "OneShot",
+    "fps": 16
+   },
+   "lifetime": 0.98,
+   "speed": [
+    0.5,
+    1.4
+   ],
+   "spread": 40,
+   "acceleration": [
+    0.0,
+    2.0,
+    0.0
+   ],
+   "size": [
+    [
+     0.0,
+     12.0
+    ],
+    [
+     0.22,
+     22.0
+    ],
+    [
+     0.74,
+     25.5
+    ],
+    [
+     1.0,
+     26.5
+    ]
+   ],
+   "rotation": [
+    0,
+    360
+   ],
+   "rotSpeed": [
+    -18,
+    18
+   ],
+   "color": [
+    [
+     0.0,
+     "white"
+    ],
+    [
+     0.65,
+     "white"
+    ],
+    [
+     1.0,
+     "seafoam"
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.26
+    ],
+    [
+     0.16,
+     0.14
+    ],
+    [
+     0.74,
+     0.42
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ],
+   "lightEmission": 0.44,
+   "brightness": 0.98
+  },
+  {
+   "name": "b3_ballistic_spray_ring",
+   "kind": "sprite",
+   "beat": "3",
+   "at": 1.81,
+   "count": 14,
+   "point": "ground",
+   "orientation": "FacingCameraWorldUp",
+   "groundLift": 5.4,
+   "texture": "sim_water_spray_fb",
+   "flipbook": {
+    "layout": "4x4",
+    "mode": "OneShot",
+    "fps": 15,
+    "startRandom": true
+   },
+   "shape": {
+    "type": "Disc",
+    "size": [
+     22.0,
+     1.0,
+     22.0
+    ],
+    "inOut": "Outward"
+   },
+   "speed": [
+    5.8,
+    13.5
+   ],
+   "spread": 52,
+   "drag": 1.8,
+   "acceleration": [
+    0.0,
+    -5.5,
+    0.0
+   ],
+   "lifetime": [
+    0.85,
+    1.18
+   ],
+   "size": [
+    [
+     0.0,
+     5.8
+    ],
+    [
+     0.42,
+     12.2
+    ],
+    [
+     1.0,
+     14.5
+    ]
+   ],
+   "rotation": [
+    0,
+    360
+   ],
+   "rotSpeed": [
+    -26,
+    26
+   ],
+   "color": [
+    [
+     0.0,
+     "white"
+    ],
+    [
+     0.55,
+     "seafoam"
+    ],
+    [
+     1.0,
+     "turquoise"
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.52
+    ],
+    [
+     0.18,
+     0.18
+    ],
+    [
+     0.76,
+     0.54
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ],
+   "lightEmission": 0.42,
+   "brightness": 0.98
+  },
+  {
+   "name": "b3_sea_mist_lit_hero",
+   "kind": "sprite",
+   "beat": "3",
+   "at": 1.82,
+   "count": 2,
+   "point": "ground",
+   "orientation": "FacingCameraWorldUp",
+   "groundLift": 7.6,
+   "texture": "magic_shock_cloud_fb",
+   "lit": {
+    "top": "magic_shock_cloud_fb_lit_top",
+    "left": "magic_shock_cloud_fb_lit_left",
+    "right": "magic_shock_cloud_fb_lit_right",
+    "back": "magic_shock_cloud_fb_lit_back",
+    "front": "magic_shock_cloud_fb_lit_front"
+   },
+   "flipbook": {
+    "layout": "4x4",
+    "mode": "OneShot",
+    "fps": 13
+   },
+   "lifetime": 1.32,
+   "speed": [
+    0.6,
+    1.6
+   ],
+   "spread": 55,
+   "drag": 1.8,
+   "acceleration": [
+    0.0,
+    1.8,
+    0.0
+   ],
+   "size": [
+    [
+     0.0,
+     11.0
+    ],
+    [
+     0.38,
+     22.0
+    ],
+    [
+     1.0,
+     26.5
+    ]
+   ],
+   "rotation": [
+    0,
+    360
+   ],
+   "rotSpeed": [
+    -14,
+    14
+   ],
+   "color": [
+    [
+     0.0,
+     "seafoam"
+    ],
+    [
+     0.38,
+     "turquoise"
+    ],
+    [
+     0.76,
+     "cerulean"
+    ],
+    [
+     1.0,
+     "abyss"
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.72
+    ],
+    [
+     0.2,
+     0.3
+    ],
+    [
+     0.76,
+     0.6
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ],
+   "lightEmission": 0.34,
+   "lightInfluence": 0.28,
+   "brightness": 1.08
+  },
+  {
+   "name": "b3_sea_mist_surge_ring",
+   "kind": "sprite",
+   "beat": "3",
+   "at": 1.84,
+   "count": 10,
+   "point": "ground",
+   "orientation": "FacingCameraWorldUp",
+   "groundLift": 4.2,
+   "texture": "magic_shock_cloud_fb",
+   "flipbook": {
+    "layout": "4x4",
+    "mode": "OneShot",
+    "fps": 14,
+    "startRandom": true
+   },
+   "shape": {
+    "type": "Disc",
+    "size": [
+     24.0,
+     0.8,
+     24.0
+    ],
+    "inOut": "Outward"
+   },
+   "lifetime": [
+    0.95,
+    1.28
+   ],
+   "speed": [
+    5.2,
+    11.0
+   ],
+   "spread": 48,
+   "drag": 2.0,
+   "acceleration": [
+    0.0,
+    2.0,
+    0.0
+   ],
+   "size": [
+    [
+     0.0,
+     5.4
+    ],
+    [
+     0.45,
+     11.4
+    ],
+    [
+     1.0,
+     14.5
+    ]
+   ],
+   "rotation": [
+    0,
+    360
+   ],
+   "rotSpeed": [
+    -20,
+    20
+   ],
+   "color": [
+    [
+     0.0,
+     "turquoise"
+    ],
+    [
+     0.48,
+     "cerulean"
+    ],
+    [
+     1.0,
+     "abyss"
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.76
+    ],
+    [
+     0.22,
+     0.36
+    ],
+    [
+     0.76,
+     0.66
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ],
+   "lightEmission": 0.28,
+   "brightness": 1.04
+  },
+  {
+   "name": "b3_wet_seafloor_debris",
+   "kind": "debris",
+   "beat": "3",
+   "at": 1.8,
+   "life": 1.85,
+   "point": "ground",
+   "count": 16,
+   "shape": "rock",
+   "material": "Basalt",
+   "color": [
+    [
+     0.0,
+     "trench"
+    ],
+    [
+     0.45,
+     "abyss"
+    ],
+    [
+     1.0,
+     "trench"
+    ]
+   ],
+   "outline": "turquoise",
+   "size": [
+    0.7,
+    1.75
+   ],
+   "speed": [
+    18,
+    38
+   ],
+   "spread": 68,
+   "gravity": 44,
+   "floor": "hit"
+  },
+  {
+   "name": "b3_outward_water_droplets",
+   "kind": "sprite",
+   "beat": "3",
+   "at": 1.8,
+   "count": 120,
+   "point": "ground_low",
+   "groundLift": 1.4,
+   "texture": "spark",
+   "direction": "Top",
+   "shape": {
+    "type": "Disc",
+    "size": [
+     10.0,
+     1.0,
+     10.0
+    ],
+    "inOut": "Outward"
+   },
+   "speed": [
+    20,
+    48
+   ],
+   "spread": 70,
+   "drag": 1.8,
+   "acceleration": [
+    0.0,
+    -24.0,
+    0.0
+   ],
+   "lifetime": [
+    0.58,
+    1.15
+   ],
+   "orientation": "VelocityParallel",
+   "squash": [
+    [
+     0.0,
+     1.65
+    ],
+    [
+     0.5,
+     0.9
+    ],
+    [
+     1.0,
+     0.22
+    ]
+   ],
+   "size": [
+    [
+     0.0,
+     1.1
+    ],
+    [
+     0.42,
+     0.72
+    ],
+    [
+     1.0,
+     0.12
+    ]
+   ],
+   "color": [
+    [
+     0.0,
+     "seafoam"
+    ],
+    [
+     0.28,
+     "turquoise"
+    ],
+    [
+     0.68,
+     "cerulean"
+    ],
+    [
+     1.0,
+     "abyss"
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.0
+    ],
+    [
+     0.68,
+     0.18
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ],
+   "lightEmission": 0.78,
+   "brightness": 0.98
+  },
+  {
+   "name": "b3_tsunami_light",
+   "kind": "light",
+   "beat": "3",
+   "at": 1.8,
+   "life": 1.05,
+   "point": "center",
+   "color": [
+    [
+     0.0,
+     "seafoam"
+    ],
+    [
+     0.26,
+     "turquoise"
+    ],
+    [
+     0.65,
+     "cerulean"
+    ],
+    [
+     1.0,
+     "abyss"
+    ]
+   ],
+   "range": [
+    [
+     0.0,
+     58
+    ],
+    [
+     0.5,
+     48
+    ],
+    [
+     1.0,
+     22
+    ]
+   ],
+   "brightness": [
+    [
+     0.0,
+     5.6
+    ],
+    [
+     0.16,
+     4.2
+    ],
+    [
+     0.62,
+     1.9
+    ],
+    [
+     1.0,
+     0.0
+    ]
+   ]
+  },
+  {
+   "name": "b4_receding_foam_ring_a",
+   "kind": "mesh",
+   "beat": "4",
+   "at": 2.66,
+   "life": 1.1,
+   "point": "ground",
+   "move": [
+    0.0,
+    0.18,
+    0.0
+   ],
+   "shell": "shockwave_ring",
+   "shape": "ring",
+   "material": "Neon",
+   "texture": "water_wave_ribbon",
+   "surface": 1,
+   "edgeFade": 0.16,
+   "color": [
+    [
+     0.0,
+     "white"
+    ],
+    [
+     0.4,
+     "seafoam"
+    ],
+    [
+     0.78,
+     "turquoise"
+    ],
+    [
+     1.0,
+     "abyss"
+    ]
+   ],
+   "uvScroll": [
+    1.2,
+    0.0
+   ],
+   "spin": [
+    [
+     0.0,
+     [
+      0,
+      55,
+      0
+     ]
+    ],
+    [
+     1.0,
+     [
+      0,
+      12,
+      0
+     ]
+    ]
+   ],
+   "scale": [
+    [
+     0.0,
+     [
+      14.0,
+      1.0,
+      14.0
+     ]
+    ],
+    [
+     0.55,
+     [
+      23.5,
+      1.0,
+      23.5
+     ]
+    ],
+    [
+     1.0,
+     [
+      27.5,
+      1.0,
+      27.5
+     ]
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.56
+    ],
+    [
+     0.16,
+     0.18
+    ],
+    [
+     0.72,
+     0.48
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ]
+  },
+  {
+   "name": "b4_receding_foam_ring_b",
+   "kind": "mesh",
+   "beat": "4",
+   "at": 2.74,
+   "life": 1.02,
+   "point": "ground",
+   "move": [
+    0.0,
+    0.24,
+    0.0
+   ],
+   "shell": "shockwave_ring",
+   "shape": "ring",
+   "material": "Neon",
+   "texture": "pulsar_ring_skin",
+   "surface": 1,
+   "edgeFade": 0.16,
+   "color": [
+    [
+     0.0,
+     "seafoam"
+    ],
+    [
+     0.5,
+     "turquoise"
+    ],
+    [
+     1.0,
+     "abyss"
+    ]
+   ],
+   "uvScroll": [
+    -0.9,
+    0.0
+   ],
+   "spin": [
+    0,
+    -35,
+    0
+   ],
+   "scale": [
+    [
+     0.0,
+     [
+      8.2,
+      1.0,
+      8.2
+     ]
+    ],
+    [
+     0.55,
+     [
+      17.5,
+      1.0,
+      17.5
+     ]
+    ],
+    [
+     1.0,
+     [
+      21.5,
+      1.0,
+      21.5
+     ]
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.62
+    ],
+    [
+     0.18,
+     0.24
+    ],
+    [
+     0.74,
+     0.56
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ]
+  },
+  {
+   "name": "b4_receding_puddle_disc",
+   "kind": "mesh",
+   "beat": "4",
+   "at": 2.66,
+   "life": 1.1,
+   "point": "ground",
+   "move": [
+    0.0,
+    0.1,
+    0.0
+   ],
+   "shell": "ground_crack_disc",
+   "shape": "disc",
+   "material": "Neon",
+   "texture": "pulsar_ring_skin",
+   "surface": 1,
+   "color": [
+    [
+     0.0,
+     "turquoise"
+    ],
+    [
+     0.45,
+     "cerulean"
+    ],
+    [
+     0.8,
+     "abyss"
+    ],
+    [
+     1.0,
+     "trench"
+    ]
+   ],
+   "spin": [
+    0,
+    -24,
+    0
+   ],
+   "scale": [
+    [
+     0.0,
+     [
+      16.0,
+      1.0,
+      16.0
+     ]
+    ],
+    [
+     0.65,
+     [
+      18.8,
+      1.0,
+      18.8
+     ]
+    ],
+    [
+     1.0,
+     [
+      19.5,
+      1.0,
+      19.5
+     ]
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.52
+    ],
+    [
+     0.16,
+     0.24
+    ],
+    [
+     0.72,
+     0.56
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ]
+  },
+  {
+   "name": "b4_settling_swell_torus",
+   "kind": "mesh",
+   "beat": "4",
+   "at": 2.7,
+   "life": 1.04,
+   "point": "ground_low",
+   "shell": "shockwave_torus",
+   "shape": "torus",
+   "material": "Neon",
+   "texture": "water_wave_ribbon",
+   "surface": 1,
+   "color": [
+    [
+     0.0,
+     "white"
+    ],
+    [
+     0.45,
+     "turquoise"
+    ],
+    [
+     1.0,
+     "abyss"
+    ]
+   ],
+   "uvScroll": [
+    1.0,
+    0.2
+   ],
+   "spin": [
+    0,
+    40,
+    0
+   ],
+   "scale": [
+    [
+     0.0,
+     [
+      12.0,
+      1.5,
+      12.0
+     ]
+    ],
+    [
+     0.55,
+     [
+      18.5,
+      1.2,
+      18.5
+     ]
+    ],
+    [
+     1.0,
+     [
+      22.5,
+      0.8,
+      22.5
+     ]
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.62
+    ],
+    [
+     0.18,
+     0.26
+    ],
+    [
+     0.74,
+     0.58
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ]
+  },
+  {
+   "name": "b4_settling_surf_spray",
+   "kind": "sprite",
+   "beat": "4",
+   "at": 2.72,
+   "count": 10,
+   "point": "ground",
+   "orientation": "FacingCameraWorldUp",
+   "groundLift": 3.0,
+   "texture": "sim_water_spray_fb",
+   "flipbook": {
+    "layout": "4x4",
+    "mode": "OneShot",
+    "fps": 12,
+    "startRandom": true
+   },
+   "shape": {
+    "type": "Disc",
+    "size": [
+     24.0,
+     0.8,
+     24.0
+    ],
+    "inOut": "Outward"
+   },
+   "speed": [
+    1.8,
+    4.4
+   ],
+   "spread": 45,
+   "drag": 1.8,
+   "acceleration": [
+    0.0,
+    0.8,
+    0.0
+   ],
+   "lifetime": [
+    0.65,
+    0.98
+   ],
+   "size": [
+    [
+     0.0,
+     3.8
+    ],
+    [
+     0.48,
+     6.8
+    ],
+    [
+     1.0,
+     8.2
+    ]
+   ],
+   "rotation": [
+    0,
+    360
+   ],
+   "rotSpeed": [
+    -18,
+    18
+   ],
+   "color": [
+    [
+     0.0,
+     "white"
+    ],
+    [
+     0.45,
+     "turquoise"
+    ],
+    [
+     1.0,
+     "cerulean"
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.72
+    ],
+    [
+     0.22,
+     0.34
+    ],
+    [
+     0.74,
+     0.68
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ],
+   "lightEmission": 0.36,
+   "brightness": 0.96
+  },
+  {
+   "name": "b4_drifting_sea_mist_lit",
+   "kind": "sprite",
+   "beat": "4",
+   "at": 2.72,
+   "count": 2,
+   "point": "ground",
+   "orientation": "FacingCameraWorldUp",
+   "groundLift": 5.8,
+   "texture": "magic_shock_cloud_fb",
+   "lit": {
+    "top": "magic_shock_cloud_fb_lit_top",
+    "left": "magic_shock_cloud_fb_lit_left",
+    "right": "magic_shock_cloud_fb_lit_right",
+    "back": "magic_shock_cloud_fb_lit_back",
+    "front": "magic_shock_cloud_fb_lit_front"
+   },
+   "flipbook": {
+    "layout": "4x4",
+    "mode": "OneShot",
+    "fps": 11
+   },
+   "lifetime": 1.04,
+   "speed": [
+    0.8,
+    1.6
+   ],
+   "spread": 68,
+   "drag": 1.5,
+   "acceleration": [
+    0.0,
+    1.8,
+    0.0
+   ],
+   "size": [
+    [
+     0.0,
+     12.5
+    ],
+    [
+     0.48,
+     19.5
+    ],
+    [
+     1.0,
+     23.5
+    ]
+   ],
+   "rotation": [
+    0,
+    360
+   ],
+   "rotSpeed": [
+    -12,
+    12
+   ],
+   "color": [
+    [
+     0.0,
+     "turquoise"
+    ],
+    [
+     0.48,
+     "cerulean"
+    ],
+    [
+     1.0,
+     "abyss"
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.76
+    ],
+    [
+     0.22,
+     0.34
+    ],
+    [
+     0.74,
+     0.64
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ],
+   "lightEmission": 0.36,
+   "lightInfluence": 0.25,
+   "brightness": 1.12
+  },
+  {
+   "name": "b4_drifting_sea_mist_wisps",
+   "kind": "sprite",
+   "beat": "4",
+   "at": 2.74,
+   "count": 10,
+   "point": "ground",
+   "orientation": "FacingCameraWorldUp",
+   "groundLift": 3.6,
+   "texture": "magic_shock_cloud_fb",
+   "flipbook": {
+    "layout": "4x4",
+    "mode": "OneShot",
+    "fps": 12,
+    "startRandom": true
+   },
+   "shape": {
+    "type": "Disc",
+    "size": [
+     26.0,
+     1.0,
+     26.0
+    ],
+    "inOut": "Outward"
+   },
+   "lifetime": [
+    0.65,
+    0.98
+   ],
+   "speed": [
+    2.0,
+    4.6
+   ],
+   "spread": 52,
+   "drag": 1.8,
+   "acceleration": [
+    0.0,
+    2.2,
+    0.0
+   ],
+   "size": [
+    [
+     0.0,
+     4.8
+    ],
+    [
+     0.5,
+     9.2
+    ],
+    [
+     1.0,
+     11.8
+    ]
+   ],
+   "rotation": [
+    0,
+    360
+   ],
+   "rotSpeed": [
+    -20,
+    20
+   ],
+   "color": [
+    [
+     0.0,
+     "turquoise"
+    ],
+    [
+     0.45,
+     "cerulean"
+    ],
+    [
+     1.0,
+     "abyss"
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.78
+    ],
+    [
+     0.22,
+     0.38
+    ],
+    [
+     0.74,
+     0.68
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ],
+   "lightEmission": 0.28,
+   "brightness": 1.04
+  },
+  {
+   "name": "b4_sparkling_water_drops",
+   "kind": "sprite",
+   "beat": "4",
+   "at": 2.76,
+   "count": 68,
+   "point": "mid_high",
+   "groundLift": 1.4,
+   "texture": "star",
+   "shape": {
+    "type": "Cylinder",
+    "size": [
+     28.0,
+     14.0,
+     28.0
+    ],
+    "inOut": "Outward"
+   },
+   "direction": "Bottom",
+   "lifetime": [
+    0.55,
+    0.98
+   ],
+   "speed": [
+    1.5,
+    5.0
+   ],
+   "drag": 1.4,
+   "acceleration": [
+    0.0,
+    -8.5,
+    0.0
+   ],
+   "size": [
+    [
+     0.0,
+     0.72
+    ],
+    [
+     0.38,
+     1.05
+    ],
+    [
+     0.76,
+     0.52
+    ],
+    [
+     1.0,
+     0.04
+    ]
+   ],
+   "rotation": [
+    0,
+    360
+   ],
+   "rotSpeed": [
+    -38,
+    38
+   ],
+   "color": [
+    [
+     0.0,
+     "seafoam"
+    ],
+    [
+     0.4,
+     "turquoise"
+    ],
+    [
+     0.78,
+     "cerulean"
+    ],
+    [
+     1.0,
+     "abyss"
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.45
+    ],
+    [
+     0.18,
+     0.08
+    ],
+    [
+     0.74,
+     0.38
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ],
+   "lightEmission": 0.76,
+   "brightness": 0.98
+  },
+  {
+   "name": "b4_recede_light",
+   "kind": "light",
+   "beat": "4",
+   "at": 2.74,
+   "life": 1.02,
+   "point": "ground_low",
+   "color": [
+    [
+     0.0,
+     "turquoise"
+    ],
+    [
+     0.55,
+     "abyss"
+    ],
+    [
+     1.0,
+     "trench"
+    ]
+   ],
+   "range": [
+    [
+     0.0,
+     44
+    ],
+    [
+     0.6,
+     30
+    ],
+    [
+     1.0,
+     12
+    ]
+   ],
+   "brightness": [
+    [
+     0.0,
+     2.6
+    ],
+    [
+     0.45,
+     1.2
+    ],
+    [
+     1.0,
+     0.0
+    ]
+   ]
+  }
+ ]
+}

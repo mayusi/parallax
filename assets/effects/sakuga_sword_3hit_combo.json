@@ -1,0 +1,2747 @@
+{
+ "version": 3,
+ "tier": "simple",
+ "mode": "burst",
+ "scale_tier": "small",
+ "art_style": "anime_sakuga",
+ "gameplay_role": "melee_combo",
+ "duration": 1.65,
+ "hits": [
+  0.96
+ ],
+ "hitstop": [
+  {
+   "at": 0.96,
+   "hold": 0.065,
+   "span": 0.04
+  }
+ ],
+ "about": "Sakuga Sword 3-Hit Combo (small-scale hand-drawn anime melee combo): Diagonal down-right cel slash with live weapon trail & glow -> reverse horizontal backhand cut with Kanada lightning & target highlight flash -> towering rising vertical finisher with 2-frame slash_split screen tear & billowing Nakamura cel smoke across Night & Daylight on a 1v1 duel stage.",
+ "palette": {
+  "ink": [
+   11,
+   9,
+   18
+  ],
+  "cel_white": [
+   255,
+   253,
+   247
+  ],
+  "cobalt": [
+   24,
+   160,
+   255
+  ],
+  "deep_cobalt": [
+   12,
+   62,
+   168
+  ],
+  "vermilion": [
+   255,
+   51,
+   75
+  ],
+  "smoke_grey": [
+   168,
+   182,
+   206
+  ]
+ },
+ "points": {
+  "mid_strike": [
+   0.0,
+   3.4,
+   -3.8
+  ],
+  "target_hit": [
+   0.0,
+   3.4,
+   -7.2
+  ],
+  "target_high": [
+   0.0,
+   4.2,
+   -7.2
+  ]
+ },
+ "beats": {
+  "slash1": 0.12,
+  "slash2": 0.5,
+  "finisher": 0.94,
+  "settle": 1.24
+ },
+ "booth": {
+  "scene": "bare",
+  "stage": "duel",
+  "targetPos": [
+   0.0,
+   0.0,
+   -7.5
+  ],
+  "sky": "night",
+  "ground": "Basalt",
+  "hideMarkers": true,
+  "views": [
+   "hero",
+   "side",
+   "front",
+   "top"
+  ],
+  "motion": {
+   "actor": false,
+   "weapon": false,
+   "swingAt": 0.12,
+   "swingTime": 0.24,
+   "up": -0.95,
+   "down": 1.35
+  },
+  "viewDefs": {
+   "hero": {
+    "pos": [
+     11.5,
+     6.2,
+     3.2
+    ],
+    "look": [
+     0.0,
+     3.2,
+     -4.0
+    ],
+    "fov": 50
+   },
+   "side": {
+    "pos": [
+     14.0,
+     4.4,
+     -4.0
+    ],
+    "look": [
+     0.0,
+     3.2,
+     -4.0
+    ],
+    "fov": 50
+   },
+   "front": {
+    "pos": [
+     2.2,
+     4.6,
+     -15.5
+    ],
+    "look": [
+     0.0,
+     3.2,
+     -4.0
+    ],
+    "fov": 50
+   },
+   "top": {
+    "pos": [
+     0.0,
+     18.5,
+     -0.5
+    ],
+    "look": [
+     0.0,
+     2.0,
+     -4.0
+    ],
+    "fov": 52
+   }
+  }
+ },
+ "layers": [
+  {
+   "name": "h1_blade_glow",
+   "kind": "glow",
+   "beat": "1",
+   "at": 0.06,
+   "life": 1.18,
+   "target": "@blade",
+   "color": [
+    [
+     0.0,
+     "cobalt"
+    ],
+    [
+     0.42,
+     "cel_white"
+    ],
+    [
+     0.76,
+     "vermilion"
+    ],
+    [
+     1.0,
+     "cobalt"
+    ]
+   ]
+  },
+  {
+   "name": "h1_blade_trail",
+   "kind": "trail",
+   "beat": "1",
+   "at": 0.08,
+   "life": 0.34,
+   "target": "@blade",
+   "span": [
+    [
+     0.0,
+     -2.0,
+     0.0
+    ],
+    [
+     0.0,
+     2.3,
+     0.0
+    ]
+   ],
+   "texture": "blade_slash_streak",
+   "lifetime": 0.22,
+   "color": "cobalt",
+   "widthScale": [
+    [
+     0.0,
+     1.0
+    ],
+    [
+     0.6,
+     0.72
+    ],
+    [
+     1.0,
+     0.1
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.08
+    ],
+    [
+     0.65,
+     0.3
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ],
+   "lightEmission": 0.72,
+   "brightness": 1.05
+  },
+  {
+   "name": "h1_slash_cel_arc",
+   "kind": "mesh",
+   "beat": "1",
+   "at": 0.12,
+   "life": 0.34,
+   "point": "mid_strike",
+   "rotate": [
+    18,
+    -12,
+    -38
+   ],
+   "shell": "slash_crescent",
+   "shape": "arc",
+   "material": "SmoothPlastic",
+   "texture": "blade_slash_streak",
+   "surface": 1,
+   "toon": true,
+   "step": 12,
+   "outline": "ink",
+   "outlineWidth": 0.08,
+   "edgeFade": 0.16,
+   "povTilt": 0.24,
+   "color": [
+    [
+     0.0,
+     "cel_white"
+    ],
+    [
+     0.42,
+     "cobalt"
+    ],
+    [
+     1.0,
+     "deep_cobalt"
+    ]
+   ],
+   "uvScroll": [
+    2.4,
+    0.0
+   ],
+   "spin": [
+    0,
+    320,
+    0
+   ],
+   "scale": [
+    [
+     0.0,
+     [
+      3.2,
+      2.0,
+      3.2
+     ]
+    ],
+    [
+     0.18,
+     [
+      6.4,
+      3.8,
+      6.4
+     ]
+    ],
+    [
+     0.72,
+     [
+      6.8,
+      3.9,
+      6.8
+     ]
+    ],
+    [
+     1.0,
+     [
+      5.4,
+      2.6,
+      5.4
+     ]
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.32
+    ],
+    [
+     0.12,
+     0.02
+    ],
+    [
+     0.74,
+     0.16
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ]
+  },
+  {
+   "name": "h1_slash_cobalt_rim",
+   "kind": "mesh",
+   "beat": "1",
+   "at": 0.13,
+   "life": 0.34,
+   "point": "mid_strike",
+   "rotate": [
+    18,
+    -12,
+    -38
+   ],
+   "shell": "slash_crescent",
+   "shape": "arc",
+   "material": "Neon",
+   "texture": "blade_slash_streak",
+   "surface": 1,
+   "step": 12,
+   "edgeFade": 0.16,
+   "povTilt": 0.24,
+   "color": [
+    [
+     0.0,
+     "cobalt"
+    ],
+    [
+     0.55,
+     "deep_cobalt"
+    ],
+    [
+     1.0,
+     "ink"
+    ]
+   ],
+   "uvScroll": [
+    2.8,
+    0.0
+   ],
+   "spin": [
+    0,
+    340,
+    0
+   ],
+   "scale": [
+    [
+     0.0,
+     [
+      3.6,
+      2.2,
+      3.6
+     ]
+    ],
+    [
+     0.2,
+     [
+      7.0,
+      4.0,
+      7.0
+     ]
+    ],
+    [
+     0.75,
+     [
+      7.4,
+      4.2,
+      7.4
+     ]
+    ],
+    [
+     1.0,
+     [
+      6.2,
+      2.8,
+      6.2
+     ]
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.42
+    ],
+    [
+     0.14,
+     0.16
+    ],
+    [
+     0.74,
+     0.42
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ]
+  },
+  {
+   "name": "h1_sakuga_arc_cards",
+   "kind": "mesh",
+   "beat": "1",
+   "at": 0.13,
+   "life": 0.35,
+   "point": [
+    0.0,
+    3.5,
+    -5.2
+   ],
+   "rotate": [
+    12,
+    10,
+    -36
+   ],
+   "shape": "cards",
+   "params": {
+    "count": 3,
+    "width": 1.0,
+    "height": 1.0
+   },
+   "material": "Neon",
+   "texture": "sakuga_slash_arc_fb",
+   "surface": 1,
+   "step": 12,
+   "flipbook": {
+    "layout": "4x4",
+    "mode": "OneShot",
+    "fps": 24
+   },
+   "color": [
+    [
+     0.0,
+     "cel_white"
+    ],
+    [
+     0.45,
+     "cobalt"
+    ],
+    [
+     1.0,
+     "deep_cobalt"
+    ]
+   ],
+   "spin": [
+    0,
+    45,
+    0
+   ],
+   "scale": [
+    [
+     0.0,
+     [
+      5.2,
+      5.2,
+      5.2
+     ]
+    ],
+    [
+     0.25,
+     [
+      8.2,
+      8.2,
+      8.2
+     ]
+    ],
+    [
+     1.0,
+     [
+      8.8,
+      8.8,
+      8.8
+     ]
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.28
+    ],
+    [
+     0.16,
+     0.08
+    ],
+    [
+     0.78,
+     0.34
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ]
+  },
+  {
+   "name": "h1_sakuga_arc_sprite",
+   "kind": "sprite",
+   "beat": "1",
+   "at": 0.14,
+   "count": 1,
+   "point": [
+    0.0,
+    3.6,
+    -6.2
+   ],
+   "texture": "sakuga_slash_arc_fb",
+   "flipbook": {
+    "layout": "4x4",
+    "mode": "OneShot",
+    "fps": 24
+   },
+   "lifetime": 0.32,
+   "speed": 0,
+   "size": [
+    [
+     0.0,
+     4.6
+    ],
+    [
+     0.35,
+     7.6
+    ],
+    [
+     1.0,
+     8.2
+    ]
+   ],
+   "rotation": [
+    -34,
+    -34
+   ],
+   "color": [
+    [
+     0.0,
+     "cel_white"
+    ],
+    [
+     0.45,
+     "cobalt"
+    ],
+    [
+     1.0,
+     "deep_cobalt"
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.22
+    ],
+    [
+     0.18,
+     0.1
+    ],
+    [
+     0.76,
+     0.38
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ],
+   "lightEmission": 0.56,
+   "brightness": 0.98
+  },
+  {
+   "name": "h1_target_impact_burst",
+   "kind": "mesh",
+   "beat": "1",
+   "at": 0.15,
+   "life": 0.26,
+   "point": "target_hit",
+   "shape": "cards",
+   "params": {
+    "count": 3,
+    "width": 1.0,
+    "height": 1.0
+   },
+   "material": "Neon",
+   "texture": "blade_impact_burst_fb",
+   "surface": 1,
+   "flipbook": {
+    "layout": "4x4",
+    "mode": "OneShot",
+    "fps": 26
+   },
+   "color": [
+    [
+     0.0,
+     "vermilion"
+    ],
+    [
+     0.55,
+     "cobalt"
+    ],
+    [
+     1.0,
+     "deep_cobalt"
+    ]
+   ],
+   "spin": [
+    0,
+    80,
+    0
+   ],
+   "scale": [
+    [
+     0.0,
+     [
+      2.4,
+      2.4,
+      2.4
+     ]
+    ],
+    [
+     0.22,
+     [
+      5.4,
+      5.4,
+      5.4
+     ]
+    ],
+    [
+     1.0,
+     [
+      6.2,
+      6.2,
+      6.2
+     ]
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.18
+    ],
+    [
+     0.16,
+     0.08
+    ],
+    [
+     0.76,
+     0.38
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ]
+  },
+  {
+   "name": "h1_target_sparks",
+   "kind": "sprite",
+   "beat": "1",
+   "at": 0.15,
+   "count": 28,
+   "point": "target_hit",
+   "groundLift": 0.6,
+   "texture": "spark",
+   "direction": "Back",
+   "speed": [
+    10,
+    24
+   ],
+   "spread": 65,
+   "drag": 2.4,
+   "acceleration": [
+    0.0,
+    -14.0,
+    0.0
+   ],
+   "lifetime": [
+    0.18,
+    0.34
+   ],
+   "orientation": "VelocityParallel",
+   "squash": [
+    [
+     0.0,
+     1.5
+    ],
+    [
+     0.55,
+     0.85
+    ],
+    [
+     1.0,
+     0.2
+    ]
+   ],
+   "size": [
+    [
+     0.0,
+     0.56
+    ],
+    [
+     0.42,
+     0.34
+    ],
+    [
+     1.0,
+     0.05
+    ]
+   ],
+   "color": [
+    [
+     0.0,
+     "cel_white"
+    ],
+    [
+     0.35,
+     "vermilion"
+    ],
+    [
+     1.0,
+     "cobalt"
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.0
+    ],
+    [
+     0.68,
+     0.18
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ],
+   "lightEmission": 0.82,
+   "brightness": 1.0
+  },
+  {
+   "name": "h1_hit_shake",
+   "kind": "shake",
+   "beat": "1",
+   "at": 0.15,
+   "life": 0.14,
+   "amplitude": [
+    [
+     0.0,
+     0.48
+    ],
+    [
+     0.45,
+     0.2
+    ],
+    [
+     1.0,
+     0.0
+    ]
+   ],
+   "kick": [
+    0.35,
+    -0.25
+   ]
+  },
+  {
+   "name": "h1_hit_light",
+   "kind": "light",
+   "beat": "1",
+   "at": 0.14,
+   "life": 0.26,
+   "point": [
+    0.0,
+    3.8,
+    -5.8
+   ],
+   "color": [
+    [
+     0.0,
+     "cobalt"
+    ],
+    [
+     0.5,
+     "vermilion"
+    ],
+    [
+     1.0,
+     "deep_cobalt"
+    ]
+   ],
+   "range": [
+    [
+     0.0,
+     22
+    ],
+    [
+     1.0,
+     10
+    ]
+   ],
+   "brightness": [
+    [
+     0.0,
+     3.2
+    ],
+    [
+     0.4,
+     1.6
+    ],
+    [
+     1.0,
+     0.0
+    ]
+   ]
+  },
+  {
+   "name": "h1_step_dust",
+   "kind": "sprite",
+   "beat": "1",
+   "at": 0.13,
+   "count": 3,
+   "point": [
+    0.0,
+    0.14,
+    -2.5
+   ],
+   "orientation": "FacingCameraWorldUp",
+   "groundLift": 1.1,
+   "texture": "sakuga_smoke_fb",
+   "flipbook": {
+    "layout": "4x4",
+    "mode": "OneShot",
+    "fps": 20,
+    "startRandom": true
+   },
+   "shape": {
+    "type": "Disc",
+    "size": [
+     3.2,
+     0.4,
+     3.2
+    ],
+    "inOut": "Outward"
+   },
+   "speed": [
+    1.8,
+    4.2
+   ],
+   "drag": 2.4,
+   "acceleration": [
+    0.0,
+    1.4,
+    0.0
+   ],
+   "lifetime": [
+    0.34,
+    0.48
+   ],
+   "size": [
+    [
+     0.0,
+     1.8
+    ],
+    [
+     0.45,
+     3.4
+    ],
+    [
+     1.0,
+     4.0
+    ]
+   ],
+   "rotation": [
+    0,
+    360
+   ],
+   "rotSpeed": [
+    -24,
+    24
+   ],
+   "color": [
+    [
+     0.0,
+     "smoke_grey"
+    ],
+    [
+     0.55,
+     "deep_cobalt"
+    ],
+    [
+     1.0,
+     "ink"
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.56
+    ],
+    [
+     0.22,
+     0.22
+    ],
+    [
+     0.76,
+     0.58
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ],
+   "lightEmission": 0.18,
+   "brightness": 0.96
+  },
+  {
+   "name": "h2_backhand_double_arc",
+   "kind": "mesh",
+   "beat": "2",
+   "at": 0.48,
+   "life": 0.36,
+   "point": [
+    0.0,
+    3.3,
+    -4.5
+   ],
+   "rotate": [
+    -8,
+    165,
+    16
+   ],
+   "shell": "slash_double_arc",
+   "shape": "arc",
+   "material": "SmoothPlastic",
+   "texture": "blade_slash_streak",
+   "surface": 1,
+   "toon": true,
+   "step": 12,
+   "outline": "ink",
+   "outlineWidth": 0.08,
+   "edgeFade": 0.16,
+   "povTilt": 0.24,
+   "color": [
+    [
+     0.0,
+     "cel_white"
+    ],
+    [
+     0.38,
+     "cobalt"
+    ],
+    [
+     0.8,
+     "vermilion"
+    ],
+    [
+     1.0,
+     "deep_cobalt"
+    ]
+   ],
+   "uvScroll": [
+    -2.6,
+    0.0
+   ],
+   "spin": [
+    0,
+    -340,
+    0
+   ],
+   "scale": [
+    [
+     0.0,
+     [
+      3.8,
+      2.2,
+      3.8
+     ]
+    ],
+    [
+     0.18,
+     [
+      7.4,
+      4.0,
+      7.4
+     ]
+    ],
+    [
+     0.74,
+     [
+      7.8,
+      4.2,
+      7.8
+     ]
+    ],
+    [
+     1.0,
+     [
+      6.2,
+      2.8,
+      6.2
+     ]
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.3
+    ],
+    [
+     0.12,
+     0.02
+    ],
+    [
+     0.74,
+     0.16
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ]
+  },
+  {
+   "name": "h2_backhand_vermilion_edge",
+   "kind": "mesh",
+   "beat": "2",
+   "at": 0.49,
+   "life": 0.34,
+   "point": [
+    0.0,
+    3.3,
+    -4.7
+   ],
+   "rotate": [
+    -6,
+    175,
+    14
+   ],
+   "shell": "slash_crescent",
+   "shape": "arc",
+   "material": "Neon",
+   "texture": "blade_slash_streak",
+   "surface": 1,
+   "step": 12,
+   "edgeFade": 0.16,
+   "povTilt": 0.24,
+   "color": [
+    [
+     0.0,
+     "vermilion"
+    ],
+    [
+     0.55,
+     "cobalt"
+    ],
+    [
+     1.0,
+     "deep_cobalt"
+    ]
+   ],
+   "uvScroll": [
+    -3.0,
+    0.0
+   ],
+   "spin": [
+    0,
+    -380,
+    0
+   ],
+   "scale": [
+    [
+     0.0,
+     [
+      4.0,
+      2.4,
+      4.0
+     ]
+    ],
+    [
+     0.18,
+     [
+      7.8,
+      4.2,
+      7.8
+     ]
+    ],
+    [
+     0.75,
+     [
+      8.2,
+      4.4,
+      8.2
+     ]
+    ],
+    [
+     1.0,
+     [
+      6.8,
+      3.0,
+      6.8
+     ]
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.4
+    ],
+    [
+     0.14,
+     0.14
+    ],
+    [
+     0.76,
+     0.42
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ]
+  },
+  {
+   "name": "h2_sakuga_arc_cards",
+   "kind": "mesh",
+   "beat": "2",
+   "at": 0.5,
+   "life": 0.34,
+   "point": [
+    0.0,
+    3.3,
+    -5.8
+   ],
+   "rotate": [
+    0,
+    155,
+    15
+   ],
+   "shape": "cards",
+   "params": {
+    "count": 3,
+    "width": 1.0,
+    "height": 1.0
+   },
+   "material": "Neon",
+   "texture": "sakuga_slash_arc_fb",
+   "surface": 1,
+   "step": 12,
+   "flipbook": {
+    "layout": "4x4",
+    "mode": "OneShot",
+    "fps": 24
+   },
+   "color": [
+    [
+     0.0,
+     "vermilion"
+    ],
+    [
+     0.45,
+     "cel_white"
+    ],
+    [
+     1.0,
+     "cobalt"
+    ]
+   ],
+   "spin": [
+    0,
+    -55,
+    0
+   ],
+   "scale": [
+    [
+     0.0,
+     [
+      5.4,
+      5.4,
+      5.4
+     ]
+    ],
+    [
+     0.24,
+     [
+      8.6,
+      8.6,
+      8.6
+     ]
+    ],
+    [
+     1.0,
+     [
+      9.0,
+      9.0,
+      9.0
+     ]
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.26
+    ],
+    [
+     0.16,
+     0.08
+    ],
+    [
+     0.78,
+     0.34
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ]
+  },
+  {
+   "name": "h2_kanada_bolt_cards",
+   "kind": "mesh",
+   "beat": "2",
+   "at": 0.51,
+   "life": 0.36,
+   "point": "target_hit",
+   "shape": "cards",
+   "params": {
+    "count": 3,
+    "width": 1.0,
+    "height": 1.0
+   },
+   "material": "Neon",
+   "texture": "sakuga_kanada_bolt_fb",
+   "surface": 1,
+   "step": 12,
+   "flipbook": {
+    "layout": "4x4",
+    "mode": "Loop",
+    "fps": 24
+   },
+   "color": [
+    [
+     0.0,
+     "cobalt"
+    ],
+    [
+     0.45,
+     "cel_white"
+    ],
+    [
+     1.0,
+     "vermilion"
+    ]
+   ],
+   "spin": [
+    0,
+    95,
+    0
+   ],
+   "scale": [
+    [
+     0.0,
+     [
+      3.8,
+      5.2,
+      3.8
+     ]
+    ],
+    [
+     0.28,
+     [
+      6.2,
+      7.6,
+      6.2
+     ]
+    ],
+    [
+     1.0,
+     [
+      4.6,
+      6.4,
+      4.6
+     ]
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.3
+    ],
+    [
+     0.16,
+     0.08
+    ],
+    [
+     0.8,
+     0.32
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ]
+  },
+  {
+   "name": "h2_kanada_bolt_sprites",
+   "kind": "sprite",
+   "beat": "2",
+   "at": 0.52,
+   "count": 5,
+   "point": "target_hit",
+   "texture": "sakuga_kanada_bolt_fb",
+   "flipbook": {
+    "layout": "4x4",
+    "mode": "Loop",
+    "fps": 24,
+    "startRandom": true
+   },
+   "shape": {
+    "type": "Sphere",
+    "size": [
+     4.2,
+     4.2,
+     4.2
+    ],
+    "inOut": "Outward"
+   },
+   "speed": [
+    2.2,
+    6.0
+   ],
+   "drag": 2.2,
+   "lifetime": [
+    0.22,
+    0.36
+   ],
+   "size": [
+    [
+     0.0,
+     2.2
+    ],
+    [
+     0.4,
+     4.4
+    ],
+    [
+     1.0,
+     1.6
+    ]
+   ],
+   "rotation": [
+    0,
+    360
+   ],
+   "rotSpeed": [
+    -45,
+    45
+   ],
+   "color": [
+    [
+     0.0,
+     "cel_white"
+    ],
+    [
+     0.45,
+     "cobalt"
+    ],
+    [
+     1.0,
+     "vermilion"
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.32
+    ],
+    [
+     0.18,
+     0.1
+    ],
+    [
+     0.78,
+     0.38
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ],
+   "lightEmission": 0.7,
+   "brightness": 0.98
+  },
+  {
+   "name": "h2_victim_highlight",
+   "kind": "highlight",
+   "beat": "2",
+   "at": 0.51,
+   "life": 0.24,
+   "target": "@victim",
+   "fill": "vermilion",
+   "fillTransparency": [
+    [
+     0.0,
+     0.18
+    ],
+    [
+     0.55,
+     0.48
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ],
+   "outline": "cel_white",
+   "outlineTransparency": [
+    [
+     0.0,
+     0.0
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ]
+  },
+  {
+   "name": "h2_ink_shred_cards",
+   "kind": "mesh",
+   "beat": "2",
+   "at": 0.52,
+   "life": 0.34,
+   "point": [
+    0.0,
+    3.4,
+    -7.0
+   ],
+   "shape": "cards",
+   "params": {
+    "count": 3,
+    "width": 1.0,
+    "height": 1.0
+   },
+   "material": "Neon",
+   "texture": "dissolve_ink_shred_fb",
+   "surface": 1,
+   "flipbook": {
+    "layout": "4x4",
+    "mode": "OneShot",
+    "fps": 22
+   },
+   "color": [
+    [
+     0.0,
+     "ink"
+    ],
+    [
+     0.65,
+     "deep_cobalt"
+    ],
+    [
+     1.0,
+     "ink"
+    ]
+   ],
+   "spin": [
+    0,
+    -70,
+    0
+   ],
+   "scale": [
+    [
+     0.0,
+     [
+      4.2,
+      4.2,
+      4.2
+     ]
+    ],
+    [
+     0.28,
+     [
+      7.4,
+      7.4,
+      7.4
+     ]
+    ],
+    [
+     1.0,
+     [
+      8.2,
+      8.2,
+      8.2
+     ]
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.28
+    ],
+    [
+     0.16,
+     0.1
+    ],
+    [
+     0.78,
+     0.38
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ]
+  },
+  {
+   "name": "h2_target_sparks",
+   "kind": "sprite",
+   "beat": "2",
+   "at": 0.52,
+   "count": 34,
+   "point": "target_hit",
+   "groundLift": 0.6,
+   "texture": "spark",
+   "direction": "Right",
+   "speed": [
+    12,
+    28
+   ],
+   "spread": 72,
+   "drag": 2.3,
+   "acceleration": [
+    0.0,
+    -16.0,
+    0.0
+   ],
+   "lifetime": [
+    0.2,
+    0.38
+   ],
+   "orientation": "VelocityParallel",
+   "squash": [
+    [
+     0.0,
+     1.55
+    ],
+    [
+     0.55,
+     0.85
+    ],
+    [
+     1.0,
+     0.2
+    ]
+   ],
+   "size": [
+    [
+     0.0,
+     0.58
+    ],
+    [
+     0.42,
+     0.36
+    ],
+    [
+     1.0,
+     0.05
+    ]
+   ],
+   "color": [
+    [
+     0.0,
+     "cel_white"
+    ],
+    [
+     0.35,
+     "cobalt"
+    ],
+    [
+     1.0,
+     "vermilion"
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.0
+    ],
+    [
+     0.68,
+     0.18
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ],
+   "lightEmission": 0.82,
+   "brightness": 1.0
+  },
+  {
+   "name": "h2_hit_shake",
+   "kind": "shake",
+   "beat": "2",
+   "at": 0.52,
+   "life": 0.16,
+   "amplitude": [
+    [
+     0.0,
+     0.62
+    ],
+    [
+     0.45,
+     0.24
+    ],
+    [
+     1.0,
+     0.0
+    ]
+   ],
+   "kick": [
+    -0.45,
+    0.18
+   ]
+  },
+  {
+   "name": "h2_hit_light",
+   "kind": "light",
+   "beat": "2",
+   "at": 0.51,
+   "life": 0.28,
+   "point": [
+    0.0,
+    3.8,
+    -6.5
+   ],
+   "color": [
+    [
+     0.0,
+     "vermilion"
+    ],
+    [
+     0.5,
+     "cobalt"
+    ],
+    [
+     1.0,
+     "deep_cobalt"
+    ]
+   ],
+   "range": [
+    [
+     0.0,
+     24
+    ],
+    [
+     1.0,
+     10
+    ]
+   ],
+   "brightness": [
+    [
+     0.0,
+     3.6
+    ],
+    [
+     0.4,
+     1.8
+    ],
+    [
+     1.0,
+     0.0
+    ]
+   ]
+  },
+  {
+   "name": "h2_backhand_smoke",
+   "kind": "sprite",
+   "beat": "2",
+   "at": 0.52,
+   "count": 4,
+   "point": [
+    0.0,
+    0.14,
+    -6.2
+   ],
+   "orientation": "FacingCameraWorldUp",
+   "groundLift": 1.4,
+   "texture": "sakuga_smoke_fb",
+   "flipbook": {
+    "layout": "4x4",
+    "mode": "OneShot",
+    "fps": 18,
+    "startRandom": true
+   },
+   "shape": {
+    "type": "Disc",
+    "size": [
+     5.5,
+     0.6,
+     5.5
+    ],
+    "inOut": "Outward"
+   },
+   "speed": [
+    2.0,
+    5.0
+   ],
+   "drag": 2.2,
+   "acceleration": [
+    0.0,
+    1.8,
+    0.0
+   ],
+   "lifetime": [
+    0.36,
+    0.52
+   ],
+   "size": [
+    [
+     0.0,
+     2.2
+    ],
+    [
+     0.45,
+     4.4
+    ],
+    [
+     1.0,
+     5.0
+    ]
+   ],
+   "rotation": [
+    0,
+    360
+   ],
+   "rotSpeed": [
+    -26,
+    26
+   ],
+   "color": [
+    [
+     0.0,
+     "smoke_grey"
+    ],
+    [
+     0.55,
+     "deep_cobalt"
+    ],
+    [
+     1.0,
+     "ink"
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.52
+    ],
+    [
+     0.22,
+     0.2
+    ],
+    [
+     0.76,
+     0.56
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ],
+   "lightEmission": 0.18,
+   "brightness": 0.96
+  },
+  {
+   "name": "h3_slash_split_impact",
+   "kind": "impact",
+   "beat": "3",
+   "at": 0.955,
+   "life": 0.062,
+   "impactMode": "slash_split",
+   "tint": "cel_white"
+  },
+  {
+   "name": "h3_finisher_lens",
+   "kind": "lens",
+   "beat": "3",
+   "at": 0.95,
+   "life": 0.34,
+   "point": "target_high",
+   "zoom": [
+    [
+     0.0,
+     0.38
+    ],
+    [
+     0.45,
+     0.14
+    ],
+    [
+     1.0,
+     0.0
+    ]
+   ],
+   "aberration": [
+    [
+     0.0,
+     0.28
+    ],
+    [
+     0.5,
+     0.1
+    ],
+    [
+     1.0,
+     0.0
+    ]
+   ],
+   "zoomColor": "cobalt"
+  },
+  {
+   "name": "h3_finisher_fov",
+   "kind": "fov",
+   "beat": "3",
+   "at": 0.94,
+   "life": 0.38,
+   "delta": [
+    [
+     0.0,
+     0.0
+    ],
+    [
+     0.12,
+     8.5
+    ],
+    [
+     0.5,
+     3.0
+    ],
+    [
+     1.0,
+     0.0
+    ]
+   ]
+  },
+  {
+   "name": "h3_finisher_shake",
+   "kind": "shake",
+   "beat": "3",
+   "at": 0.95,
+   "life": 0.36,
+   "amplitude": [
+    [
+     0.0,
+     0.0
+    ],
+    [
+     0.08,
+     1.15
+    ],
+    [
+     0.45,
+     0.45
+    ],
+    [
+     1.0,
+     0.0
+    ]
+   ],
+   "kick": [
+    0.25,
+    1.25
+   ]
+  },
+  {
+   "name": "h3_rising_vertical_cel_slash",
+   "kind": "mesh",
+   "beat": "3",
+   "at": 0.92,
+   "life": 0.56,
+   "point": [
+    0.0,
+    4.4,
+    -5.8
+   ],
+   "rotate": [
+    0,
+    88,
+    86
+   ],
+   "shell": "slash_crescent",
+   "shape": "arc",
+   "material": "SmoothPlastic",
+   "texture": "blade_slash_streak",
+   "surface": 1,
+   "toon": true,
+   "step": 12,
+   "outline": "ink",
+   "outlineWidth": 0.09,
+   "edgeFade": 0.16,
+   "povTilt": 0.22,
+   "color": [
+    [
+     0.0,
+     "cel_white"
+    ],
+    [
+     0.35,
+     "cobalt"
+    ],
+    [
+     0.75,
+     "vermilion"
+    ],
+    [
+     1.0,
+     "deep_cobalt"
+    ]
+   ],
+   "uvScroll": [
+    2.8,
+    0.0
+   ],
+   "spin": [
+    0,
+    260,
+    0
+   ],
+   "scale": [
+    [
+     0.0,
+     [
+      4.2,
+      2.6,
+      4.2
+     ]
+    ],
+    [
+     0.14,
+     [
+      8.6,
+      5.0,
+      8.6
+     ]
+    ],
+    [
+     0.72,
+     [
+      9.2,
+      5.2,
+      9.2
+     ]
+    ],
+    [
+     1.0,
+     [
+      7.2,
+      3.2,
+      7.2
+     ]
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.24
+    ],
+    [
+     0.1,
+     0.02
+    ],
+    [
+     0.74,
+     0.18
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ]
+  },
+  {
+   "name": "h3_rising_vertical_vermilion",
+   "kind": "mesh",
+   "beat": "3",
+   "at": 0.93,
+   "life": 0.54,
+   "point": [
+    0.0,
+    4.4,
+    -6.0
+   ],
+   "rotate": [
+    0,
+    92,
+    82
+   ],
+   "shell": "slash_double_arc",
+   "shape": "arc",
+   "material": "Neon",
+   "texture": "blade_slash_streak",
+   "surface": 1,
+   "step": 12,
+   "edgeFade": 0.16,
+   "povTilt": 0.22,
+   "color": [
+    [
+     0.0,
+     "vermilion"
+    ],
+    [
+     0.48,
+     "cobalt"
+    ],
+    [
+     1.0,
+     "deep_cobalt"
+    ]
+   ],
+   "uvScroll": [
+    3.2,
+    0.0
+   ],
+   "spin": [
+    0,
+    290,
+    0
+   ],
+   "scale": [
+    [
+     0.0,
+     [
+      4.6,
+      2.8,
+      4.6
+     ]
+    ],
+    [
+     0.14,
+     [
+      9.2,
+      5.4,
+      9.2
+     ]
+    ],
+    [
+     0.74,
+     [
+      9.8,
+      5.6,
+      9.8
+     ]
+    ],
+    [
+     1.0,
+     [
+      8.0,
+      3.4,
+      8.0
+     ]
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.34
+    ],
+    [
+     0.12,
+     0.12
+    ],
+    [
+     0.74,
+     0.42
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ]
+  },
+  {
+   "name": "h3_finisher_cut_beam",
+   "kind": "beam",
+   "beat": "3",
+   "at": 0.94,
+   "life": 0.42,
+   "from": [
+    0.0,
+    0.5,
+    -7.2
+   ],
+   "to": [
+    0.0,
+    10.2,
+    -7.2
+   ],
+   "texture": "blade_slash_streak",
+   "textureSpeed": -4.8,
+   "textureLength": 6.0,
+   "grow": 0.04,
+   "width": [
+    [
+     0.0,
+     0.7
+    ],
+    [
+     0.16,
+     1.75
+    ],
+    [
+     0.68,
+     1.2
+    ],
+    [
+     1.0,
+     0.1
+    ]
+   ],
+   "taper": [
+    0.8,
+    1.0
+   ],
+   "color": [
+    [
+     0.0,
+     "cel_white"
+    ],
+    [
+     0.4,
+     "cobalt"
+    ],
+    [
+     0.8,
+     "vermilion"
+    ],
+    [
+     1.0,
+     "deep_cobalt"
+    ]
+   ],
+   "lightEmission": 0.76,
+   "brightness": [
+    [
+     0.0,
+     1.0
+    ],
+    [
+     0.55,
+     0.92
+    ],
+    [
+     1.0,
+     0.25
+    ]
+   ],
+   "fade": [
+    [
+     0.0,
+     0.04
+    ],
+    [
+     0.74,
+     0.16
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ],
+   "softEnds": 0.05
+  },
+  {
+   "name": "h3_finisher_impact_burst_cards",
+   "kind": "mesh",
+   "beat": "3",
+   "at": 0.95,
+   "life": 0.48,
+   "point": "target_high",
+   "shape": "cards",
+   "params": {
+    "count": 3,
+    "width": 1.0,
+    "height": 1.0
+   },
+   "material": "Neon",
+   "texture": "blade_impact_burst_fb",
+   "surface": 1,
+   "flipbook": {
+    "layout": "4x4",
+    "mode": "OneShot",
+    "fps": 22
+   },
+   "color": [
+    [
+     0.0,
+     "vermilion"
+    ],
+    [
+     0.45,
+     "cobalt"
+    ],
+    [
+     1.0,
+     "deep_cobalt"
+    ]
+   ],
+   "spin": [
+    0,
+    -85,
+    0
+   ],
+   "scale": [
+    [
+     0.0,
+     [
+      4.2,
+      4.2,
+      4.2
+     ]
+    ],
+    [
+     0.22,
+     [
+      8.8,
+      8.8,
+      8.8
+     ]
+    ],
+    [
+     1.0,
+     [
+      9.6,
+      9.6,
+      9.6
+     ]
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.2
+    ],
+    [
+     0.14,
+     0.1
+    ],
+    [
+     0.76,
+     0.38
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ]
+  },
+  {
+   "name": "h3_finisher_kanada_bolts",
+   "kind": "mesh",
+   "beat": "3",
+   "at": 0.95,
+   "life": 0.56,
+   "point": [
+    0.0,
+    4.6,
+    -7.2
+   ],
+   "shape": "cards",
+   "params": {
+    "count": 3,
+    "width": 1.0,
+    "height": 1.0
+   },
+   "material": "Neon",
+   "texture": "sakuga_kanada_bolt_fb",
+   "surface": 1,
+   "step": 12,
+   "flipbook": {
+    "layout": "4x4",
+    "mode": "Loop",
+    "fps": 22
+   },
+   "color": [
+    [
+     0.0,
+     "cobalt"
+    ],
+    [
+     0.45,
+     "cel_white"
+    ],
+    [
+     1.0,
+     "vermilion"
+    ]
+   ],
+   "spin": [
+    0,
+    110,
+    0
+   ],
+   "scale": [
+    [
+     0.0,
+     [
+      4.8,
+      6.8,
+      4.8
+     ]
+    ],
+    [
+     0.28,
+     [
+      7.8,
+      9.8,
+      7.8
+     ]
+    ],
+    [
+     1.0,
+     [
+      5.8,
+      7.5,
+      5.8
+     ]
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.28
+    ],
+    [
+     0.16,
+     0.1
+    ],
+    [
+     0.76,
+     0.36
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ]
+  },
+  {
+   "name": "h3_finisher_ink_shred",
+   "kind": "mesh",
+   "beat": "4",
+   "at": 0.96,
+   "life": 0.64,
+   "point": "target_high",
+   "shape": "cards",
+   "params": {
+    "count": 3,
+    "width": 1.0,
+    "height": 1.0
+   },
+   "material": "Neon",
+   "texture": "dissolve_ink_shred_fb",
+   "surface": 1,
+   "flipbook": {
+    "layout": "4x4",
+    "mode": "OneShot",
+    "fps": 18
+   },
+   "color": [
+    [
+     0.0,
+     "ink"
+    ],
+    [
+     0.55,
+     "deep_cobalt"
+    ],
+    [
+     1.0,
+     "ink"
+    ]
+   ],
+   "spin": [
+    0,
+    60,
+    0
+   ],
+   "scale": [
+    [
+     0.0,
+     [
+      5.0,
+      5.0,
+      5.0
+     ]
+    ],
+    [
+     0.26,
+     [
+      9.2,
+      9.2,
+      9.2
+     ]
+    ],
+    [
+     1.0,
+     [
+      10.4,
+      10.4,
+      10.4
+     ]
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.26
+    ],
+    [
+     0.16,
+     0.1
+    ],
+    [
+     0.78,
+     0.42
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ]
+  },
+  {
+   "name": "h3_finisher_victim_highlight",
+   "kind": "highlight",
+   "beat": "3",
+   "at": 0.95,
+   "life": 0.34,
+   "target": "@victim",
+   "fill": "cobalt",
+   "fillTransparency": [
+    [
+     0.0,
+     0.14
+    ],
+    [
+     0.55,
+     0.48
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ],
+   "outline": "vermilion",
+   "outlineTransparency": [
+    [
+     0.0,
+     0.0
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ]
+  },
+  {
+   "name": "h3_nakamura_smoke_ring",
+   "kind": "sprite",
+   "beat": "4",
+   "at": 0.96,
+   "count": 9,
+   "point": [
+    0.0,
+    0.14,
+    -7.2
+   ],
+   "orientation": "FacingCameraWorldUp",
+   "groundLift": 1.9,
+   "texture": "sakuga_smoke_fb",
+   "flipbook": {
+    "layout": "4x4",
+    "mode": "OneShot",
+    "fps": 16,
+    "startRandom": true
+   },
+   "shape": {
+    "type": "Disc",
+    "size": [
+     8.5,
+     0.8,
+     8.5
+    ],
+    "inOut": "Outward"
+   },
+   "speed": [
+    3.2,
+    8.5
+   ],
+   "spread": 48,
+   "drag": 2.2,
+   "acceleration": [
+    0.0,
+    2.2,
+    0.0
+   ],
+   "lifetime": [
+    0.46,
+    0.66
+   ],
+   "size": [
+    [
+     0.0,
+     2.8
+    ],
+    [
+     0.45,
+     5.8
+    ],
+    [
+     1.0,
+     6.6
+    ]
+   ],
+   "rotation": [
+    0,
+    360
+   ],
+   "rotSpeed": [
+    -26,
+    26
+   ],
+   "color": [
+    [
+     0.0,
+     "smoke_grey"
+    ],
+    [
+     0.48,
+     "deep_cobalt"
+    ],
+    [
+     1.0,
+     "ink"
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.48
+    ],
+    [
+     0.18,
+     0.16
+    ],
+    [
+     0.76,
+     0.56
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ],
+   "lightEmission": 0.16,
+   "brightness": 0.96
+  },
+  {
+   "name": "h3_finisher_sparks",
+   "kind": "sprite",
+   "beat": "4",
+   "at": 0.95,
+   "count": 48,
+   "point": [
+    0.0,
+    3.8,
+    -7.2
+   ],
+   "groundLift": 0.8,
+   "texture": "spark",
+   "direction": "Top",
+   "speed": [
+    14,
+    34
+   ],
+   "spread": 74,
+   "drag": 2.2,
+   "acceleration": [
+    0.0,
+    -18.0,
+    0.0
+   ],
+   "lifetime": [
+    0.32,
+    0.64
+   ],
+   "orientation": "VelocityParallel",
+   "squash": [
+    [
+     0.0,
+     1.65
+    ],
+    [
+     0.5,
+     0.9
+    ],
+    [
+     1.0,
+     0.22
+    ]
+   ],
+   "size": [
+    [
+     0.0,
+     0.68
+    ],
+    [
+     0.42,
+     0.4
+    ],
+    [
+     1.0,
+     0.06
+    ]
+   ],
+   "color": [
+    [
+     0.0,
+     "cel_white"
+    ],
+    [
+     0.3,
+     "vermilion"
+    ],
+    [
+     0.7,
+     "cobalt"
+    ],
+    [
+     1.0,
+     "deep_cobalt"
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.0
+    ],
+    [
+     0.68,
+     0.18
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ],
+   "lightEmission": 0.82,
+   "brightness": 1.0
+  },
+  {
+   "name": "h3_finisher_light",
+   "kind": "light",
+   "beat": "3",
+   "at": 0.94,
+   "life": 0.58,
+   "point": [
+    0.0,
+    4.5,
+    -6.8
+   ],
+   "color": [
+    [
+     0.0,
+     "cel_white"
+    ],
+    [
+     0.35,
+     "cobalt"
+    ],
+    [
+     0.75,
+     "vermilion"
+    ],
+    [
+     1.0,
+     "ink"
+    ]
+   ],
+   "range": [
+    [
+     0.0,
+     28
+    ],
+    [
+     0.6,
+     18
+    ],
+    [
+     1.0,
+     8
+    ]
+   ],
+   "brightness": [
+    [
+     0.0,
+     4.4
+    ],
+    [
+     0.3,
+     2.4
+    ],
+    [
+     1.0,
+     0.0
+    ]
+   ]
+  }
+ ]
+}

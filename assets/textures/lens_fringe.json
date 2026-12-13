@@ -1,0 +1,16 @@
+{
+ "engine": "fx",
+ "recipe": "import",
+ "about": "a thin white ring at the screen edge: drawn twice (red / cyan, two sizes) = the lens layer's colour fringe (chromatic aberration stand-in) (kit/vfx/lens.py)",
+ "pack": "kit generated (lens)",
+ "source": "_downloads/kit_generated/textures/lens_fringe.png",
+ "frames": 1,
+ "grid": 1,
+ "cell": 0,
+ "premultiply": false,
+ "post": {
+  "alpha": "coverage",
+  "tonemap": false,
+  "border": 0
+ }
+}

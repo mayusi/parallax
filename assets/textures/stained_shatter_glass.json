@@ -1,0 +1,17 @@
+{
+  "schema": 1,
+  "engine": "procedural",
+  "name": "stained_shatter_glass",
+  "concept": "mirror_dimension",
+  "about": "Faceted backlit ruby, sapphire, and amber-gold beveled stained-glass cathedral shard art",
+  "size": [
+    1024,
+    1024
+  ],
+  "grid": 1,
+  "frames": 1,
+  "tiling": false,
+  "tiling_axes": "none",
+  "mode": "Static",
+  "baker": "kit/vfx/v4_bakers.py"
+}

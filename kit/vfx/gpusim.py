@@ -116,6 +116,38 @@ def project(ux, uy, uz, iters):
     return ux - gx, uy - gy, uz - gz
 
 
+def curl_basis(shape, scale, seed):
+    """Fixed wave vectors/amplitudes for smooth temporal curl evolution (no 12-step discontinuous popping)."""
+    Z, Y, X = shape
+    g = torch.Generator(device="cpu").manual_seed(seed)
+    zz, yy, xx = torch.meshgrid(torch.arange(Z, device=DEV, dtype=torch.float32), torch.arange(Y, device=DEV, dtype=torch.float32),
+                                torch.arange(X, device=DEV, dtype=torch.float32), indexing="ij")
+    modes = []
+    for _ in range(6):
+        k = (torch.randn(3, generator=g) * 2 * math.pi / scale).tolist()
+        a = torch.randn(3, generator=g).tolist()
+        ph0 = float(torch.rand(1, generator=g)) * 6.2831853
+        spd = float(torch.randn(1, generator=g)) * 0.06
+        cx, cy, cz = k[1] * a[2] - k[2] * a[1], k[2] * a[0] - k[0] * a[2], k[0] * a[1] - k[1] * a[0]
+        dot = k[0] * xx + k[1] * yy + k[2] * zz + ph0
+        modes.append((dot, spd, cx, cy, cz))
+    return shape, modes
+
+
+def eval_curl_basis(basis, t):
+    shape, modes = basis
+    vx = torch.zeros(shape, device=DEV)
+    vy = torch.zeros(shape, device=DEV)
+    vz = torch.zeros(shape, device=DEV)
+    for dot, spd, cx, cy, cz in modes:
+        s = torch.cos(dot + t * spd)
+        vx += cx * s
+        vy += cy * s
+        vz += cz * s
+    m = max(float(torch.sqrt(vx * vx + vy * vy + vz * vz).max()), 1e-6)
+    return vx / m, vy / m, vz / m
+
+
 def curl_noise(shape, scale, t, seed):
     """a smooth divergence-free turbulence field (sum of a few random sine waves' curls), cheap on the GPU"""
     Z, Y, X = shape
@@ -229,7 +261,23 @@ def simulate(spec, keep):
     nm = torch.rand((max(Z // 8, 2), max(Y // 8, 2), max(X // 8, 2)), device=DEV, generator=None)
     lump = F.interpolate(nm[None, None], size=shape, mode="trilinear", align_corners=False)[0, 0]
     src = src * (0.55 + 0.9 * lump)
-    tvx, tvy, tvz = curl_noise(shape, scale=max(X, Z) * 0.35, t=0, seed=seed + 7)
+    smooth_turb = bool(p.get("smooth_turb", False))
+    laminar_z = float(p.get("laminar_z", 0.0))
+    wander = float(p.get("wander", 0.0))
+    karman = float(p.get("karman", 0.0))
+    if laminar_z > 0.0:
+        zf = zz / max(float(Z - 1), 1.0)
+        lt = torch.clamp((zf - 0.55 * laminar_z) / max(0.8 * laminar_z, 1e-4), 0.0, 1.0)
+        turb_mask = 0.10 + 0.90 * (lt * lt * (3.0 - 2.0 * lt))
+    else:
+        turb_mask = None
+    c_basis = curl_basis(shape, scale=max(X, Z) * 0.28, seed=seed + 7) if smooth_turb else None
+    if smooth_turb:
+        tvx, tvy, tvz = eval_curl_basis(c_basis, 0.0)
+        src_base = torch.clamp(1 - r / rad, 0, 1) ** 0.7
+        src = src_base * (0.82 + 0.36 * lump)
+    else:
+        tvx, tvy, tvz = curl_noise(shape, scale=max(X, Z) * 0.35, t=0, seed=seed + 7)
     # an inversion layer: above `ceiling` (a fraction of the height) heat stops lifting and pushes back, so a rising mass
     # stops, spreads sideways and rolls under at its rim (the flattened mushroom cap); none = 1 everywhere
     ceil = p.get("ceiling")
@@ -245,13 +293,18 @@ def simulate(spec, keep):
     want = [int(round((s0 + (s1 - s0) * k / max(frames - 1, 1)) * (steps - 1))) for k in range(frames)]
     out = []
     for step in range(steps):
-        if step % 12 == 0:  # the turbulence and the source's lumps change over time (a fixed pattern stacks into rings)
+        if smooth_turb:
+            if step % 2 == 0:
+                tvx, tvy, tvz = eval_curl_basis(c_basis, float(step))
+            # Continuous gentle source density shimmer (never chops plume into blobs)
+            src = src_base * (0.88 + 0.12 * math.sin(step * 0.17 + seed))
+        elif step % 12 == 0:  # the turbulence and the source's lumps change over time (a fixed pattern stacks into rings)
             tvx, tvy, tvz = curl_noise(shape, scale=max(X, Z) * 0.3, t=step, seed=seed + 7 + step)
             nm = torch.rand((max(Z // 6, 2), max(Y // 6, 2), max(X // 6, 2)), device=DEV)
             lump = F.interpolate(nm[None, None], size=shape, mode="trilinear", align_corners=False)[0, 0]
             src = torch.clamp(1 - r / rad, 0, 1) ** 0.7 * (0.35 + 1.3 * lump)
         if step < inflow:
-            fade = 1 - step / max(inflow, 1) * 0.5
+            fade = 1.0 if smooth_turb and p.get("inflow_until", 0.45) >= 0.99 else (1 - step / max(inflow, 1) * 0.5)
             dens = torch.maximum(dens, src * fade)
             temp = torch.maximum(temp, src * p.get("heat", 1.0) * fade)
             if fire:
@@ -303,12 +356,31 @@ def simulate(spec, keep):
             nx, ny, nz = grad(wm)
             nl = torch.sqrt(nx * nx + ny * ny + nz * nz) + 1e-5
             nx, ny, nz = nx / nl, ny / nl, nz / nl
-            ux = ux + vort * (ny * wz - nz * wy)
-            uy = uy + vort * (nz * wx - nx * wz)
-            uz = uz + vort * (nx * wy - ny * wx)
+            vm = vort if turb_mask is None else vort * turb_mask
+            ux = ux + vm * (ny * wz - nz * wy)
+            uy = uy + vm * (nz * wx - nx * wz)
+            uz = uz + vm * (nx * wy - ny * wx)
         if turb > 0:
             k = turb * torch.clamp(dens, 0, 1)
+            if turb_mask is not None:
+                k = k * turb_mask
             ux, uy, uz = ux + tvx * k * 0.2, uy + tvy * k * 0.2, uz + tvz * k * 0.2
+        if wander > 0:
+            # Gentle laminar S-curve meander along height for silky incense ribbons
+            dm = torch.clamp(dens * 2.0, 0, 1)
+            ux = ux + wander * dm * torch.sin(step * 0.08 + zz * (2.0 * math.pi / max(Z * 0.55, 1.0))) * 0.14
+            uy = uy + wander * dm * torch.cos(step * 0.065 + zz * (2.0 * math.pi / max(Z * 0.65, 1.0))) * 0.11
+        if karman > 0:
+            # Coherent Karman S-wave vortex shedding + steady convective updraft for tall unbroken silk incense ribbons
+            zf = zz / max(float(Z - 1), 1.0)
+            kt = torch.clamp((zf - max(laminar_z * 0.55, 0.10)) / 0.28, 0.0, 1.0)
+            k_env = kt * kt * (3.0 - 2.0 * kt)
+            dm = torch.clamp(dens * 2.5, 0, 1) * k_env
+            wave_phase = step * 0.14 - zf * (3.8 * math.pi)
+            ux = ux + karman * dm * torch.sin(wave_phase) * 0.62
+            uy = uy + karman * dm * torch.cos(wave_phase * 0.85 + 0.6) * 0.44
+            # Steady thermal plume updraft lifts smoke smoothly out the top before sheet_start (no cotton-ball starting cap)
+            uz = uz + karman * torch.clamp(dens * 2.0, 0, 1) * 0.18
         if fire:  # fuel burns: heat and smoke where it is, it shrinks
             burn = torch.clamp(fuel, 0, 1) * 0.12
             temp = temp + burn * 2.5
@@ -391,7 +463,14 @@ def render(frame, p, light, fire, yaw=0):
             c = torch.cumsum(sig, 1) - sig
         return torch.exp(-c)
     key, fill, amb = p.get("key", 1.7), p.get("fill", 0.3), p.get("ambient", 0.1)
-    lit = key * trans_from(light) + fill * trans_from("top") + amb  # (top view: the fill rakes in from the picture's far edge)
+    t_key = trans_from(light)
+    lit = key * t_key + fill * trans_from("top") + amb  # (top view: the fill rakes in from the picture's far edge)
+    scatter = float(p.get("scatter", 0.0))
+    if scatter > 0.0:
+        # Soft dual-lobe multi-scattering + Beer-powder silver-lining rim for ethereal wispy plumes
+        t_broad = torch.pow(torch.clamp(t_key, 1e-6, 1.0), 0.38)
+        powder = 1.0 - 0.35 * torch.exp(-sig * 2.2)
+        lit = lit * powder + key * scatter * t_broad * (0.45 + 0.55 * torch.exp(-sig * 1.5))
     if light == "back":  # light pushed through toward the camera scatters forward: thin edges glow
         lit = lit + key * 0.8 * trans_from("back") * torch.exp(-sig * 2)
     alb = p.get("albedo", [0.9, 0.9, 0.9])

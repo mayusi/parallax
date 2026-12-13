@@ -1,0 +1,17 @@
+{
+  "schema": 1,
+  "engine": "procedural",
+  "name": "orrery_star_chart_lines",
+  "concept": "orrery",
+  "about": "Delicate celestial constellation chart with hairline planetary orbits, degree rings, and 4-point star nodes",
+  "size": [
+    1024,
+    1024
+  ],
+  "grid": 1,
+  "frames": 1,
+  "tiling": false,
+  "tiling_axes": "none",
+  "mode": "Static",
+  "baker": "kit/vfx/masterpiece_bakers.py"
+}

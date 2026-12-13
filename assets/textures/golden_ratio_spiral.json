@@ -1,0 +1,7 @@
+{
+  "engine": "stage_a_procedural",
+  "recipe": "golden_ratio_spiral",
+  "size": 1024,
+  "grid": 1,
+  "about": "1024x1024 Golden Rectangle subdivision & mathematical Fibonacci logarithmic spiral sigil"
+}

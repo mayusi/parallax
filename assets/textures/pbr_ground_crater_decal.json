@@ -1,0 +1,17 @@
+{
+  "engine": "procedural",
+  "recipe": "family_bakers",
+  "family": "pbr",
+  "generator": "kit/vfx/family_bakers.py",
+  "frames": 1,
+  "grid": 1,
+  "cell": 1024,
+  "size": [
+    1024,
+    1024
+  ],
+  "mode": "Static",
+  "tiling": false,
+  "tiling_axes": "none",
+  "about": "Realistic dark cracked concrete impact crater with sharp radiating fracture lines and powdered rubble halo fading smoothly to alpha=0"
+}

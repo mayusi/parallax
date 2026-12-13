@@ -1,0 +1,17 @@
+{
+  "engine": "procedural",
+  "recipe": "original_bakers",
+  "concept": "void",
+  "generator": "kit/vfx/original_bakers.py",
+  "frames": 16,
+  "grid": 4,
+  "cell": 256,
+  "size": [
+    1024,
+    1024
+  ],
+  "mode": "OneShot",
+  "tiling": false,
+  "tiling_axes": "none",
+  "about": "Stark dark-ink streaks and crisp pure-white light motes spiraling INWARD from outer rim to a single compressed center pinpoint (4x4 OneShot)"
+}

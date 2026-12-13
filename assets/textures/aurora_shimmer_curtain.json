@@ -1,0 +1,17 @@
+{
+  "schema": 1,
+  "engine": "procedural",
+  "name": "aurora_shimmer_curtain",
+  "concept": "aurora",
+  "about": "H-seamless towering vertical polar aurora plasma curtains blending luminous emerald base to arctic cyan to violet-magenta",
+  "size": [
+    1024,
+    1024
+  ],
+  "grid": 1,
+  "frames": 1,
+  "tiling": true,
+  "tiling_axes": "x",
+  "mode": "Static",
+  "baker": "kit/vfx/masterpiece_bakers.py"
+}

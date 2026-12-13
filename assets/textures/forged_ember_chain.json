@@ -1,0 +1,17 @@
+{
+  "schema": 1,
+  "engine": "procedural",
+  "name": "forged_ember_chain",
+  "concept": "chain_whip",
+  "about": "H+V seamless hammered charred gothic iron with glowing crimson-orange forge-heat seams",
+  "size": [
+    1024,
+    1024
+  ],
+  "grid": 1,
+  "frames": 1,
+  "tiling": true,
+  "tiling_axes": "xy",
+  "mode": "Static",
+  "baker": "kit/vfx/v4_bakers.py"
+}

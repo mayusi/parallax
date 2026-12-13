@@ -1,0 +1,17 @@
+{
+  "schema": 1,
+  "engine": "procedural",
+  "name": "aurora_star_dust",
+  "concept": "aurora",
+  "about": "Crisp high-altitude arctic stellar pinpoint bokeh and ice-crystal star glints",
+  "size": [
+    1024,
+    1024
+  ],
+  "grid": 1,
+  "frames": 1,
+  "tiling": false,
+  "tiling_axes": "none",
+  "mode": "Static",
+  "baker": "kit/vfx/masterpiece_bakers.py"
+}

@@ -26,6 +26,8 @@
 --            the parents' death window, in the shell their speed carried them to
 --
 --   VfxTech.expand(preset) -> issues   (edits preset.layers in place; preset is an expanded copy)
+local VfxStageMath = require("./VfxStageMath")
+
 local VfxTech = {}
 
 type Issue = { path: string, message: string, severity: string }
@@ -54,70 +56,8 @@ local function round(x: number, d: number?): number
 	return math.floor(x * m + 0.5) / m
 end
 
--- ---------------------------------------------------------------- easing
-local C1 = 1.70158
-local EASES: { [string]: (number) -> number } = {
-	linear = function(t)
-		return t
-	end,
-	quadIn = function(t)
-		return t * t
-	end,
-	quadOut = function(t)
-		return 1 - (1 - t) * (1 - t)
-	end,
-	quadInOut = function(t)
-		return if t < 0.5 then 2 * t * t else 1 - (-2 * t + 2) ^ 2 / 2
-	end,
-	cubicOut = function(t)
-		return 1 - (1 - t) ^ 3
-	end,
-	expoOut = function(t)
-		return if t >= 1 then 1 else 1 - 2 ^ (-10 * t)
-	end,
-	expoIn = function(t)
-		return if t <= 0 then 0 else 2 ^ (10 * t - 10)
-	end,
-	backOut = function(t) -- overshoot, then settle
-		return 1 + (C1 + 1) * (t - 1) ^ 3 + C1 * (t - 1) ^ 2
-	end,
-	backIn = function(t) -- a dip back before going
-		return (C1 + 1) * t ^ 3 - C1 * t * t
-	end,
-	elasticOut = function(t)
-		if t <= 0 or t >= 1 then
-			return t
-		end
-		return 2 ^ (-10 * t) * math.sin((t * 10 - 0.75) * (2 * math.pi / 3)) + 1
-	end,
-	bounceOut = function(t)
-		local n, d = 7.5625, 2.75
-		if t < 1 / d then
-			return n * t * t
-		elseif t < 2 / d then
-			t -= 1.5 / d
-			return n * t * t + 0.75
-		elseif t < 2.5 / d then
-			t -= 2.25 / d
-			return n * t * t + 0.9375
-		end
-		t -= 2.625 / d
-		return n * t * t + 0.984375
-	end,
-	snap = function(t) -- the anime snap: almost all of it in the first fifth
-		return if t >= 1 then 1 else 1 - 2 ^ (-18 * t)
-	end,
-	anticipate = function(t) -- a clear wind-back (~15 %) then a fast commit
-		local s = 2.6
-		return (s + 1) * t ^ 3 - s * t * t
-	end,
-	settle = function(t) -- overshoot ~12 %, one damped bounce back
-		if t >= 1 then
-			return 1
-		end
-		return 1 - math.exp(-7 * t) * math.cos(9 * t)
-	end,
-}
+-- ---------------------------------------------------------------- easing (single source of truth in VfxStageMath)
+local EASES = VfxStageMath.EASES
 VfxTech.EASES = EASES
 
 local function lerpValue(a: any, b: any, k: number): any
@@ -230,14 +170,7 @@ local function numAt(v: any, u: number, default: number): number
 	if type(v) ~= "table" or type(v[1]) ~= "table" then
 		return default
 	end
-	for i = 1, #v - 1 do
-		local a, b = v[i], v[i + 1]
-		if u <= b[1] then
-			local k = if b[1] > a[1] then (u - a[1]) / (b[1] - a[1]) else 0
-			return a[2] + (b[2] - a[2]) * math.clamp(k, 0, 1)
-		end
-	end
-	return v[#v][2]
+	return VfxStageMath.numAt(v, u, default)
 end
 
 local function maxOf(v: any): number
@@ -257,7 +190,7 @@ local function minOf(v: any): number
 	return if type(v) == "table" and isNum(v[1]) then v[1] else 0
 end
 
--- ---------------------------------------------------------------- Bézier
+-- ---------------------------------------------------------------- Bézier & Catmull-Rom Splines
 local function bezier(pts: { any }, t: number): { number }
 	local work = {}
 	for i, p in pts do
@@ -272,9 +205,383 @@ local function bezier(pts: { any }, t: number): { number }
 	return work[1]
 end
 
+local function vSub(a: { number }, b: { number }): { number }
+	return { a[1] - b[1], a[2] - b[2], a[3] - b[3] }
+end
+
+local function vScale(a: { number }, s: number): { number }
+	return { a[1] * s, a[2] * s, a[3] * s }
+end
+
+local function vDot(a: { number }, b: { number }): number
+	return a[1] * b[1] + a[2] * b[2] + a[3] * b[3]
+end
+
+local function vCross(a: { number }, b: { number }): { number }
+	return {
+		a[2] * b[3] - a[3] * b[2],
+		a[3] * b[1] - a[1] * b[3],
+		a[1] * b[2] - a[2] * b[1],
+	}
+end
+
+local function vNorm(a: { number }, fallback: { number }?): { number }
+	local m = math.sqrt(a[1] * a[1] + a[2] * a[2] + a[3] * a[3])
+	if m > 1e-8 then
+		return { a[1] / m, a[2] / m, a[3] / m }
+	end
+	return fallback or { 0, 0, -1 }
+end
+
+local function rotateAxis(v: { number }, axis: { number }, theta: number): { number }
+	local c, s = math.cos(theta), math.sin(theta)
+	local axv = vCross(axis, v)
+	local d = vDot(axis, v)
+	return {
+		v[1] * c + axv[1] * s + axis[1] * d * (1 - c),
+		v[2] * c + axv[2] * s + axis[2] * d * (1 - c),
+		v[3] * c + axv[3] * s + axis[3] * d * (1 - c),
+	}
+end
+
+local function catmullRom(
+	p0: { number },
+	p1: { number },
+	p2: { number },
+	p3: { number },
+	t: number,
+	tension: number
+): { number }
+	local t2 = t * t
+	local t3 = t2 * t
+	local h00 = 2 * t3 - 3 * t2 + 1
+	local h10 = t3 - 2 * t2 + t
+	local h01 = -2 * t3 + 3 * t2
+	local h11 = t3 - t2
+	local out = { 0, 0, 0 }
+	for i = 1, 3 do
+		local m1 = tension * (p2[i] - p0[i])
+		local m2 = tension * (p3[i] - p1[i])
+		out[i] = h00 * p1[i] + h10 * m1 + h01 * p2[i] + h11 * m2
+	end
+	return out
+end
+
+function VfxTech.evalSpline(pts: { any }, s: number, closed: boolean?, tension: number?): { number }
+	local n = #pts
+	if n == 0 then
+		return { 0, 0, 0 }
+	elseif n == 1 then
+		return { pts[1][1], pts[1][2], pts[1][3] }
+	end
+	local tau = if isNum(tension) then tension :: number else 0.5
+	local isClosed = closed == true
+	local segs = if isClosed then n else n - 1
+	local u = if isClosed then s % 1 else math.clamp(s, 0, 1)
+	local scaled = u * segs
+	local seg = math.floor(scaled)
+	if seg >= segs then
+		seg = segs - 1
+	end
+	local lt = scaled - seg
+	local p0, p1, p2, p3
+	if isClosed then
+		p0 = pts[((seg - 1) % n) + 1]
+		p1 = pts[(seg % n) + 1]
+		p2 = pts[((seg + 1) % n) + 1]
+		p3 = pts[((seg + 2) % n) + 1]
+	else
+		p1 = pts[seg + 1]
+		p2 = pts[seg + 2]
+		p0 = if seg == 0 then vSub(vScale(pts[1], 2), pts[2]) else pts[seg]
+		p3 = if seg + 2 == n then vSub(vScale(pts[n], 2), pts[n - 1]) else pts[seg + 3]
+	end
+	return catmullRom(p0, p1, p2, p3, lt, tau)
+end
+
+-- Build a 256-sample cumulative Euclidean arc-length LUT for uniform-speed spline parameterization.
+local function buildArcLengthLUT(pts: { any }, closed: boolean, tension: number, samples: number?): ({ number }, number)
+	local n = samples or 256
+	local lut: { number } = table.create(n + 1, 0)
+	local prev = VfxTech.evalSpline(pts, 0, closed, tension)
+	local total = 0
+	for i = 1, n do
+		local cur = VfxTech.evalSpline(pts, i / n, closed, tension)
+		local dx, dy, dz = cur[1] - prev[1], cur[2] - prev[2], cur[3] - prev[3]
+		total += math.sqrt(dx * dx + dy * dy + dz * dz)
+		lut[i + 1] = total
+		prev = cur
+	end
+	return lut, total
+end
+
+local function arcLengthToParam(lut: { number }, total: number, distFrac: number): number
+	local f = math.clamp(distFrac, 0, 1)
+	if total <= 1e-8 or f <= 0 then
+		return 0
+	elseif f >= 1 then
+		return 1
+	end
+	local target = f * total
+	local n = #lut - 1
+	local lo, hi = 1, n + 1
+	while lo + 1 < hi do
+		local mid = (lo + hi) // 2
+		if lut[mid] < target then
+			lo = mid
+		else
+			hi = mid
+		end
+	end
+	local d0, d1 = lut[lo], lut[hi]
+	local frac = if d1 > d0 then (target - d0) / (d1 - d0) else 0
+	return ((lo - 1) + frac) / n
+end
+
+function VfxTech.splineLength(pts: { any }, closed: boolean?, tension: number?): number
+	local _, total = buildArcLengthLUT(pts, closed == true, if isNum(tension) then tension :: number else 0.5, 256)
+	return total
+end
+
+-- 1:1 with browser curves.js `evalCatmullRom3`: open uniform Catmull-Rom with phantom endpoints.
+function VfxTech.evalCatmullRom3(pts: { any }, u: number, closed: boolean?, tension: number?): { number }
+	return VfxTech.evalSpline(pts, u, closed == true, if isNum(tension) then tension :: number else 0.5)
+end
+
+-- 1:1 with browser curves.js `stepSpring`: unconditionally stable 2nd-order spring-damper.
+-- Supports scalar number or 3-element table {x, y, z}. Returns (nextPos, nextVel).
+function VfxTech.stepSpring(
+	pos: any,
+	vel: any,
+	target: any,
+	dt: number,
+	freq: number?,
+	damp: number?,
+	response: number?
+): (any, any)
+	local f = math.max(if isNum(freq) then freq :: number else 3.0, 1e-3)
+	local z = math.max(if isNum(damp) then damp :: number else 0.5, 0)
+	local r = if isNum(response) then response :: number else 0
+	local w = 2 * math.pi * f
+	local h = math.clamp(dt, 0, 0.05)
+	if h <= 0 then
+		return pos, vel
+	end
+	local k1 = z / (math.pi * f)
+	local k2 = math.max(1 / (w * w), h * h / 2 + h * k1 / 2, h * k1)
+	local gain = 1 + r * 0.25
+	if isNum(pos) then
+		local v0 = if isNum(vel) then vel else 0
+		local tgt = if isNum(target) then target else pos
+		local acc = ((tgt - pos) * gain - k1 * v0) / k2
+		local v1 = v0 + acc * h
+		return pos + v1 * h, v1
+	end
+	local pOut = { 0, 0, 0 }
+	local vOut = { 0, 0, 0 }
+	for i = 1, 3 do
+		local pi = if type(pos) == "table" and isNum(pos[i]) then pos[i] else 0
+		local vi = if type(vel) == "table" and isNum(vel[i]) then vel[i] else 0
+		local ti = if type(target) == "table" and isNum(target[i]) then target[i] else pi
+		local acc = ((ti - pi) * gain - k1 * vi) / k2
+		local v1 = vi + acc * h
+		vOut[i] = v1
+		pOut[i] = pi + v1 * h
+	end
+	return pOut, vOut
+end
+
+-- Extract intrinsic XYZ Euler angles (degrees) from right-handed basis [R (+X), U (+Y), B (+Z = -T)]
+-- matching CFrame.Angles(rad(rx), rad(ry), rad(rz)) and THREE.Euler(rx*DEG, ry*DEG, rz*DEG, "XYZ").
+local function basisToEulerXYZ(R: { number }, U: { number }, B: { number }): (number, number, number)
+	local ry = math.asin(math.clamp(B[1], -1, 1))
+	local rx, rz
+	if math.abs(B[1]) < 0.99999 then
+		rx = math.atan2(-B[2], B[3])
+		rz = math.atan2(-U[1], R[1])
+	else
+		rx = math.atan2(U[3], U[2])
+		rz = 0
+	end
+	return math.deg(rx), math.deg(ry), math.deg(rz)
+end
+
+-- Places interlocking 3D chain links along a spine polyline using Parallel-Transport Bishop frames
+-- and optional 90-degree alternating roll twist (`twist90`, default true).
+-- Returns array of { position = {x,y,z}, right = R, up = U, forward = T, euler = {rx,ry,rz}, cframe = CFrame? }.
+function VfxTech.chainLinks(spinePts: { any }, linkLength: number?, twist90: boolean?, maxCount: number?): { any }
+	local nPts = if type(spinePts) == "table" then #spinePts else 0
+	if nPts < 2 then
+		return {}
+	end
+	local cum: { number } = table.create(nPts, 0)
+	local total = 0
+	for i = 2, nPts do
+		local a, b = spinePts[i - 1], spinePts[i]
+		local dx, dy, dz = b[1] - a[1], b[2] - a[2], b[3] - a[3]
+		total += math.sqrt(dx * dx + dy * dy + dz * dz)
+		cum[i] = total
+	end
+	if total <= 1e-6 then
+		return {}
+	end
+	local step = math.max(if isNum(linkLength) then linkLength :: number else 0.45, 0.05)
+	local count = math.max(1, math.floor(total / step))
+	if isNum(maxCount) and (maxCount :: number) > 0 then
+		count = math.min(count, math.floor(maxCount :: number))
+	end
+	local function samplePoly(dist: number): ({ number }, { number })
+		local d = math.clamp(dist, 0, total)
+		local seg = 1
+		for i = 2, nPts do
+			if cum[i] >= d or i == nPts then
+				seg = i - 1
+				break
+			end
+		end
+		local a, b = spinePts[seg], spinePts[seg + 1]
+		local span = cum[seg + 1] - cum[seg]
+		local f = if span > 1e-6 then math.clamp((d - cum[seg]) / span, 0, 1) else 0
+		local p = { a[1] + (b[1] - a[1]) * f, a[2] + (b[2] - a[2]) * f, a[3] + (b[3] - a[3]) * f }
+		local t = vNorm(vSub(b, a), { 0, 0, -1 })
+		return p, t
+	end
+	local doTwist = twist90 ~= false
+	local out: { any } = table.create(count)
+	local prevT: { number }? = nil
+	local curU: { number } = { 0, 1, 0 }
+	local curR: { number } = { 1, 0, 0 }
+	local hasCF = typeof ~= nil and CFrame ~= nil and Vector3 ~= nil
+	for k = 1, count do
+		local dist = (k - 0.5) * (total / count)
+		local pos, T = samplePoly(dist)
+		if prevT == nil then
+			local ref = if math.abs(T[2]) < 0.95 then { 0, 1, 0 } else { 1, 0, 0 }
+			curR = vNorm(vCross(T, ref), { 1, 0, 0 })
+			curU = vNorm(vCross(curR, T), { 0, 1, 0 })
+		else
+			local ax = vCross(prevT, T)
+			local axLen = math.sqrt(vDot(ax, ax))
+			if axLen > 1e-6 then
+				local axUnit = { ax[1] / axLen, ax[2] / axLen, ax[3] / axLen }
+				local theta = math.acos(math.clamp(vDot(prevT, T), -1, 1))
+				curU = rotateAxis(curU, axUnit, theta)
+			end
+			curR = vNorm(vCross(T, curU), curR)
+			curU = vNorm(vCross(curR, T), curU)
+		end
+		prevT = T
+		local R, U = curR, curU
+		if doTwist and (k % 2 == 0) then
+			-- Rotate 90 deg around tangent T: R' = U, U' = -R
+			R, U = curU, vScale(curR, -1)
+		end
+		local rx, ry, rz = basisToEulerXYZ(R, U, vScale(T, -1))
+		local cf: any = nil
+		if hasCF then
+			cf = CFrame.fromMatrix(
+				Vector3.new(pos[1], pos[2], pos[3]),
+				Vector3.new(R[1], R[2], R[3]),
+				Vector3.new(U[1], U[2], U[3]),
+				Vector3.new(-T[1], -T[2], -T[3])
+			)
+		end
+		out[k] = {
+			position = pos,
+			right = R,
+			up = U,
+			forward = T,
+			euler = { round(rx, 2), round(ry, 2), round(rz, 2) },
+			cframe = cf,
+		}
+	end
+	return out
+end
+
+-- Trim a vec3 keyframe curve [[u, [x,y,z], ease?], ...] to [0, keepFrac] and re-normalize u to [0, 1]
+-- so syncEnd chain segments preserve exact head velocity while terminating simultaneously at headEnd.
+local function trimVecCurve(seq: any, keepFrac: number): any
+	if type(seq) ~= "table" or type(seq[1]) ~= "table" then
+		return seq
+	end
+	local f = math.clamp(keepFrac, 1e-4, 1)
+	if f >= 1 - 1e-5 then
+		return seq
+	end
+	local out: { any } = {}
+	for _, kv in seq do
+		if kv[1] < f - 1e-5 then
+			local entry: { any } = { round(kv[1] / f), deepCopy(kv[2]) }
+			if kv[3] ~= nil then
+				entry[3] = kv[3]
+			end
+			table.insert(out, entry)
+		end
+	end
+	local endV = VfxStageMath.vecAt(seq, f)
+	table.insert(out, { 1, { round(endV.X, 3), round(endV.Y, 3), round(endV.Z, 3) } })
+	if #out < 2 then
+		local startV = VfxStageMath.vecAt(seq, 0)
+		out = {
+			{ 0, { round(startV.X, 3), round(startV.Y, 3), round(startV.Z, 3) } },
+			{ 1, { round(endV.X, 3), round(endV.Y, 3), round(endV.Z, 3) } },
+		}
+	else
+		out[1][1] = 0
+	end
+	return out
+end
+
+local function unwrapDeg(ang: number, prev: number): number
+	while ang - prev > 180 do
+		ang -= 360
+	end
+	while ang - prev < -180 do
+		ang += 360
+	end
+	return ang
+end
+
+-- Pick whichever equivalent XYZ Euler branch (Branch 1: (rx, ry, rz) vs Branch 2: (rx+180, 180-ry, rz+180))
+-- is closest to the previous keyframe so heading smoothly crosses ry = +-90 deg with zero 180-deg flip.
+local function continuousEulerXYZ(
+	rx: number,
+	ry: number,
+	rz: number,
+	prevRx: number,
+	prevRy: number,
+	prevRz: number
+): (number, number, number)
+	local a1 = unwrapDeg(rx, prevRx)
+	local b1 = unwrapDeg(ry, prevRy)
+	local c1 = unwrapDeg(rz, prevRz)
+	local d1 = (a1 - prevRx) ^ 2 + (b1 - prevRy) ^ 2 + (c1 - prevRz) ^ 2
+
+	local a2 = unwrapDeg(rx + 180, prevRx)
+	local b2 = unwrapDeg(180 - ry, prevRy)
+	local c2 = unwrapDeg(rz + 180, prevRz)
+	local d2 = (a2 - prevRx) ^ 2 + (b2 - prevRy) ^ 2 + (c2 - prevRz) ^ 2
+
+	if d2 < d1 then
+		return a2, b2, c2
+	end
+	return a1, b1, c1
+end
+
 -- ---------------------------------------------------------------- the techniques
-local MESH_ONLY = { echo = true, rim = true, boil = true, haze = true }
-local TECH_KEYS = { echo = true, rim = true, boil = true, bursts = true, flicker = true, path = true, onDeath = true }
+local MESH_ONLY = { echo = true, rim = true, boil = true, haze = true, orbit = true, spline = true, chain = true }
+local TECH_KEYS = {
+	echo = true,
+	rim = true,
+	boil = true,
+	bursts = true,
+	flicker = true,
+	path = true,
+	onDeath = true,
+	orbit = true,
+	spline = true,
+	chain = true,
+}
 
 local function scaleCurve(v: any, k: number): any
 	if v == nil then
@@ -289,7 +596,11 @@ local function scaleCurve(v: any, k: number): any
 	if type(v) == "table" and type(v[1]) == "table" then
 		local out = {}
 		for i, kv in v do
-			out[i] = { kv[1], scaleCurve(kv[2], k) }
+			if kv[3] ~= nil then
+				out[i] = { kv[1], scaleCurve(kv[2], k), kv[3] }
+			else
+				out[i] = { kv[1], scaleCurve(kv[2], k) }
+			end
 		end
 		return out
 	end
@@ -306,7 +617,11 @@ local function fadeCurve(v: any, keep: number): any -- transparency t -> 1 - (1 
 	if type(v) == "table" and type(v[1]) == "table" then
 		local out = {}
 		for i, kv in v do
-			out[i] = { kv[1], round(1 - (1 - kv[2]) * keep) }
+			if kv[3] ~= nil then
+				out[i] = { kv[1], round(1 - (1 - kv[2]) * keep), kv[3] }
+			else
+				out[i] = { kv[1], round(1 - (1 - kv[2]) * keep) }
+			end
 		end
 		return out
 	end
@@ -317,7 +632,7 @@ local function shellOf(el: any, suffix: string, k: number): any
 	local c = deepCopy(el)
 	c.name = el.name .. suffix
 	c.scale = scaleCurve(el.scale, k)
-	c.echo, c.rim, c.boil, c.flicker, c.path = nil, nil, nil, nil, nil
+	c.echo, c.rim, c.boil, c.flicker, c.path, c.orbit, c.spline, c.chain = nil, nil, nil, nil, nil, nil, nil, nil
 	c.outline, c.outlineWidth, c.toon = nil, nil, nil
 	return c
 end
@@ -452,6 +767,251 @@ function VfxTech.expand(preset: any): { Issue }
 				table.insert(out, c)
 			end
 			continue
+		end
+		-- orbit (mesh): curved 3D helical/orbital path + tangent-banked animated rotate keyframes
+		local orb = el.orbit
+		if orb ~= nil then
+			el.orbit = nil
+			if type(orb) ~= "table" then
+				err(`{p}.orbit`, "orbit is { radius, height, turns, phase?, tilt?, bank?, ease?, keys? }")
+			elseif el.move ~= nil then
+				err(`{p}.orbit`, "a mesh has an orbit OR a move, not both")
+			elseif orb.ease ~= nil and (type(orb.ease) ~= "string" or not EASES[orb.ease]) then
+				err(`{p}.orbit.ease`, `unknown ease "{tostring(orb.ease)}"`)
+			else
+				local function pairRange(val: any, dflt: number): (number, number)
+					if isNum(val) then
+						return val, val
+					elseif type(val) == "table" and isNum(val[1]) and isNum(val[2]) then
+						return val[1], val[2]
+					end
+					return dflt, dflt
+				end
+				local r0, r1 = pairRange(orb.radius, 2)
+				local h0, h1 = pairRange(orb.height, 0)
+				local turns = if isNum(orb.turns) then orb.turns else 1
+				local phaseRad = math.rad(if isNum(orb.phase) then orb.phase else 0)
+				local tiltRad = math.rad(if isNum(orb.tilt) then orb.tilt else 0)
+				local bankDeg = if isNum(orb.bank) then orb.bank else 0
+				local cosT, sinT = math.cos(tiltRad), math.sin(tiltRad)
+				local n = math.clamp(math.floor(if isNum(orb.keys) then orb.keys else 24), 4, 60)
+				local easeFn = if type(orb.ease) == "string" then EASES[orb.ease] else EASES.linear
+				local baseRot = if isVec(el.rotate) then el.rotate else { 0, 0, 0 }
+				local function orbitPos(s: number): (number, number, number)
+					local r = r0 + (r1 - r0) * s
+					local py = h0 + (h1 - h0) * s
+					local ang = phaseRad + s * turns * (math.pi * 2)
+					local px, pz = r * math.cos(ang), r * math.sin(ang)
+					return px, py * cosT - pz * sinT, py * sinT + pz * cosT
+				end
+				local mv: { any } = {}
+				local rots: { any } = {}
+				local eps = 1e-4
+				for k = 0, n - 1 do
+					local u = k / (n - 1)
+					local s = easeFn(u)
+					local x, y, z = orbitPos(s)
+					local x0, y0, z0 = orbitPos(s - eps)
+					local x1, y1, z1 = orbitPos(s + eps)
+					local tx, ty, tz = x1 - x0, y1 - y0, z1 - z0
+					local horiz = math.sqrt(tx * tx + tz * tz)
+					local yaw = if horiz > 1e-6 then math.deg(math.atan2(-tx, -tz)) else 0
+					local pitch = math.deg(math.atan2(ty, math.max(horiz, 1e-5)))
+					local uKey = round(u)
+					table.insert(mv, { uKey, { round(x, 3), round(y, 3), round(z, 3) } })
+					table.insert(rots, {
+						uKey,
+						{
+							round(baseRot[1] + pitch, 1),
+							round(baseRot[2] + yaw, 1),
+							round(baseRot[3] + bankDeg, 1),
+						},
+					})
+				end
+				el.move = mv
+				el.rotate = rots
+			end
+		end
+		-- spline (mesh): Catmull-Rom 3D curve (uniform 256-pt arc-length LUT by default) + Parallel-Transport (Bishop) frames + curvature banking -> move + rotate
+		local splineTotalLen: number? = nil
+		local sp = el.spline
+		if sp ~= nil then
+			el.spline = nil
+			local pts = type(sp) == "table" and sp.points
+			local okPts = type(pts) == "table" and #pts >= 2
+			if okPts then
+				for _, q in pts do
+					okPts = okPts and isVec(q)
+				end
+			end
+			if not okPts then
+				err(
+					`{p}.spline`,
+					"spline is { points: >=2 [x, y, z], closed?, tension?, ease?, bank?, keys?, arcLength? }"
+				)
+			elseif el.move ~= nil then
+				err(`{p}.spline`, "a mesh has a spline OR a move, not both")
+			elseif sp.ease ~= nil and (type(sp.ease) ~= "string" or not EASES[sp.ease]) then
+				err(`{p}.spline.ease`, `unknown ease "{tostring(sp.ease)}"`)
+			else
+				local closed = sp.closed == true
+				local tension = if isNum(sp.tension) then sp.tension else 0.5
+				local bankDeg = if isNum(sp.bank) then sp.bank else 0
+				local useArc = sp.arcLength ~= false
+				local n = math.clamp(math.floor(if isNum(sp.keys) then sp.keys else 32), 4, 120)
+				local easeFn = if type(sp.ease) == "string" then EASES[sp.ease] else EASES.linear
+				local baseRot = if isVec(el.rotate) then el.rotate else { 0, 0, 0 }
+				local lut, totalLen = buildArcLengthLUT(pts, closed, tension, 256)
+				splineTotalLen = totalLen
+				local eps = 1e-4
+				local posList: { { number } } = table.create(n)
+				local tanList: { { number } } = table.create(n)
+				for k = 1, n do
+					local u = (k - 1) / (n - 1)
+					local s = easeFn(u)
+					local param = if useArc then arcLengthToParam(lut, totalLen, s) else s
+					posList[k] = VfxTech.evalSpline(pts, param, closed, tension)
+					local pA = if closed then (param - eps) % 1 else math.max(0, param - eps)
+					local pB = if closed then (param + eps) % 1 else math.min(1, param + eps)
+					local dP =
+						vSub(VfxTech.evalSpline(pts, pB, closed, tension), VfxTech.evalSpline(pts, pA, closed, tension))
+					tanList[k] = vNorm(dP, if k > 1 then tanList[k - 1] else { 0, 0, -1 })
+				end
+				-- Parallel-Transport (Bishop) frames: -Z forward = tangent, +X right, +Y up
+				local rightList: { { number } } = table.create(n)
+				local upList: { { number } } = table.create(n)
+				local t0 = tanList[1]
+				local ref = if math.abs(t0[2]) < 0.95 then { 0, 1, 0 } else { 1, 0, 0 }
+				rightList[1] = vNorm(vCross(t0, ref), { 1, 0, 0 })
+				upList[1] = vNorm(vCross(rightList[1], t0), { 0, 1, 0 })
+				for k = 2, n do
+					local prevT, curT = tanList[k - 1], tanList[k]
+					local ax = vCross(prevT, curT)
+					local axLen = math.sqrt(vDot(ax, ax))
+					local curU = upList[k - 1]
+					if axLen > 1e-6 then
+						local axUnit = { ax[1] / axLen, ax[2] / axLen, ax[3] / axLen }
+						local theta = math.acos(math.clamp(vDot(prevT, curT), -1, 1))
+						curU = rotateAxis(curU, axUnit, theta)
+					end
+					local curR = vNorm(vCross(curT, curU), rightList[k - 1])
+					curU = vNorm(vCross(curR, curT), upList[k - 1])
+					rightList[k] = curR
+					upList[k] = curU
+				end
+				local mv: { any } = {}
+				local rots: { any } = {}
+				local prevRx, prevRy, prevRz = nil :: number?, nil :: number?, nil :: number?
+				for k = 1, n do
+					local u = (k - 1) / (n - 1)
+					local R, U, T = rightList[k], upList[k], tanList[k]
+					if bankDeg ~= 0 then
+						local tPrev = tanList[math.max(1, k - 1)]
+						local tNext = tanList[math.min(n, k + 1)]
+						local lat = vDot(vSub(tNext, tPrev), R)
+						local bankRad = math.rad(bankDeg) * math.clamp(lat * 4, -1, 1)
+						if math.abs(bankRad) > 1e-5 then
+							R = vNorm(rotateAxis(R, T, bankRad), R)
+							U = vNorm(vCross(R, T), U)
+						end
+					end
+					local rx, ry, rz = basisToEulerXYZ(R, U, vScale(T, -1))
+					if prevRx ~= nil and prevRy ~= nil and prevRz ~= nil then
+						rx, ry, rz = continuousEulerXYZ(rx, ry, rz, prevRx, prevRy, prevRz)
+					end
+					prevRx, prevRy, prevRz = rx, ry, rz
+					local uKey = round(u)
+					local pos = posList[k]
+					table.insert(mv, { uKey, { round(pos[1], 3), round(pos[2], 3), round(pos[3], 3) } })
+					table.insert(rots, {
+						uKey,
+						{
+							round(baseRot[1] + rx, 1),
+							round(baseRot[2] + ry, 1),
+							round(baseRot[3] + rz, 1),
+						},
+					})
+				end
+				el.move = mv
+				el.rotate = rots
+			end
+		end
+		-- chain (mesh): articulated staggered tapering spine segments (<name>.seg1..N) riding the same path
+		local ch = el.chain
+		if ch ~= nil then
+			el.chain = nil
+			local hasLag = type(ch) == "table" and isNum(ch.lag)
+			local hasSpacing = type(ch) == "table" and isNum(ch.spacing)
+			if type(ch) ~= "table" or not isNum(ch.count) or (not hasLag and not hasSpacing) then
+				err(
+					`{p}.chain`,
+					"chain is { count: 2..32, lag?: seconds, spacing?: studs, syncEnd?, taper?, fadeTail?, shell?, shape?, params?, scale? }"
+				)
+			elseif ch.count < 2 or ch.count > 32 then
+				err(`{p}.chain.count`, "chain.count must be 2..32")
+			elseif hasLag and ch.lag < 0 then
+				err(`{p}.chain.lag`, "chain.lag must be >= 0")
+			elseif hasSpacing and ch.spacing <= 0 then
+				err(`{p}.chain.spacing`, "chain.spacing must be > 0 studs")
+			else
+				local count = math.clamp(math.floor(ch.count), 2, 32)
+				local headAt = if isNum(el.at) then el.at else 0
+				local headLife = if isNum(el.life) then math.max(el.life, 0.05) else 1
+				local headEnd = headAt + headLife
+				local lag: number
+				if hasSpacing then
+					if splineTotalLen ~= nil and splineTotalLen > 1e-4 then
+						lag = (ch.spacing / splineTotalLen) * headLife
+					elseif hasLag then
+						lag = ch.lag
+					else
+						lag = ch.spacing * 0.04
+					end
+				else
+					lag = ch.lag
+				end
+				local syncEnd = ch.syncEnd == true
+				local taper0, taper1 = 1.0, 0.25
+				if type(ch.taper) == "table" and isNum(ch.taper[1]) and isNum(ch.taper[2]) then
+					taper0, taper1 = ch.taper[1], ch.taper[2]
+				end
+				local fadeTail = if isNum(ch.fadeTail) then math.clamp(ch.fadeTail, 0, 1) else 0
+				for k = 1, count do
+					local frac = if count > 1 then (k - 1) / (count - 1) else 0
+					local taperK = taper0 + (taper1 - taper0) * frac
+					local c = deepCopy(el)
+					c.name = `{el.name}.seg{k}`
+					local segAt = round(headAt + k * lag)
+					c.at = segAt
+					c.chain, c.spline, c.orbit, c.path, c.echo, c.rim, c.boil, c.haze, c.flicker =
+						nil, nil, nil, nil, nil, nil, nil, nil, nil
+					if syncEnd then
+						local remain = math.max(0.05, headEnd - segAt)
+						c.life = round(remain)
+						local keepFrac = math.clamp(remain / headLife, 0.05, 1)
+						if keepFrac < 1 - 1e-4 then
+							c.move = trimVecCurve(c.move, keepFrac)
+							c.rotate = trimVecCurve(c.rotate, keepFrac)
+						end
+					end
+					if type(ch.shell) == "string" then
+						c.shell = ch.shell
+						c.shape = nil
+					elseif type(ch.shape) == "string" then
+						c.shape = ch.shape
+						c.shell = nil
+					end
+					if type(ch.params) == "table" then
+						c.params = deepCopy(ch.params)
+					end
+					local baseScale = if ch.scale ~= nil then deepCopy(ch.scale) else el.scale
+					c.scale = scaleCurve(baseScale, taperK)
+					if fadeTail > 0 then
+						c.transparency = fadeCurve(el.transparency, math.clamp(1 - fadeTail * frac, 0.02, 1))
+					end
+					table.insert(extra, c)
+				end
+			end
 		end
 		-- onDeath (sub-emitter)
 		local od = el.onDeath

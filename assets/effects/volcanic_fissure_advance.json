@@ -1,0 +1,3747 @@
+{
+ "version": 3,
+ "tier": "simple",
+ "mode": "burst",
+ "scale_tier": "medium",
+ "art_style": "realistic_pbr",
+ "gameplay_role": "line_advance",
+ "duration": 2.6,
+ "hits": [
+  1.46
+ ],
+ "about": "Volcanic Fissure Advance (Wave 4 Showcase \u2014 Role #13: line_advance): Medium 2.6s photorealistic PBR ground-tearing volcanic fissure wave charging 24 studs in a straight line from caster ([0,0,0]) to duel target ([0,0,-24]) \u2014 4 staggered basalt slab & magma crack ruptures, 5-way lit pyroclastic dust plumes, onMaterial terrain kickup, violent terminal volcanic geyser eruption with physical crater, basalt boulder ejecta, incandescent flying embers, and spatial audio (0% Neon meshes).",
+ "palette": {
+  "obsidian_soot": [
+   14,
+   13,
+   14
+  ],
+  "basalt_dark": [
+   34,
+   32,
+   34
+  ],
+  "basalt_mid": [
+   72,
+   66,
+   62
+  ],
+  "ash_grey": [
+   116,
+   108,
+   100
+  ],
+  "ash_haze": [
+   74,
+   62,
+   54
+  ],
+  "pumice_dust": [
+   162,
+   148,
+   132
+  ],
+  "magma_crust": [
+   142,
+   30,
+   10
+  ],
+  "magma_red": [
+   216,
+   54,
+   12
+  ],
+  "lava_orange": [
+   255,
+   118,
+   20
+  ],
+  "molten_gold": [
+   255,
+   198,
+   78
+  ],
+  "white_hot": [
+   255,
+   236,
+   178
+  ]
+ },
+ "points": {
+  "seg1_ground": [
+   0.0,
+   0.12,
+   -4.8
+  ],
+  "seg1_seam": [
+   0.0,
+   0.2,
+   -4.8
+  ],
+  "seg1_light": [
+   0.0,
+   2.4,
+   -4.8
+  ],
+  "seg2_ground": [
+   0.0,
+   0.12,
+   -10.2
+  ],
+  "seg2_seam": [
+   0.0,
+   0.2,
+   -10.2
+  ],
+  "seg2_light": [
+   0.0,
+   2.8,
+   -10.2
+  ],
+  "seg3_ground": [
+   0.0,
+   0.12,
+   -15.6
+  ],
+  "seg3_seam": [
+   0.0,
+   0.2,
+   -15.6
+  ],
+  "seg3_light": [
+   0.0,
+   3.0,
+   -15.6
+  ],
+  "seg4_ground": [
+   0.0,
+   0.12,
+   -20.2
+  ],
+  "seg4_seam": [
+   0.0,
+   0.2,
+   -20.2
+  ],
+  "seg4_light": [
+   0.0,
+   3.2,
+   -20.2
+  ],
+  "corridor_mid": [
+   0.0,
+   0.8,
+   -12.5
+  ],
+  "corridor_bounce": [
+   0.0,
+   5.0,
+   -12.5
+  ],
+  "target_ground": [
+   0.0,
+   0.12,
+   -24.0
+  ],
+  "target_seam": [
+   0.0,
+   0.2,
+   -24.0
+  ],
+  "target_seam_hi": [
+   0.0,
+   0.28,
+   -24.0
+  ],
+  "target_vent": [
+   0.0,
+   0.65,
+   -24.0
+  ],
+  "target_geyser_mid": [
+   0.0,
+   6.2,
+   -24.0
+  ],
+  "target_geyser_top": [
+   0.0,
+   11.8,
+   -24.0
+  ],
+  "target_light": [
+   0.0,
+   4.8,
+   -24.0
+  ]
+ },
+ "beats": {
+  "stomp_rupture": 0.18,
+  "fissure_charge": 0.78,
+  "geyser_eruption": 1.48,
+  "ash_settle": 2.08
+ },
+ "booth": {
+  "scene": "bare",
+  "stage": "duel",
+  "targetPos": [
+   0,
+   0,
+   -24
+  ],
+  "sky": "night",
+  "ground": "Basalt",
+  "hideMarkers": true,
+  "views": [
+   "hero",
+   "side",
+   "front",
+   "top"
+  ],
+  "motion": {
+   "actor": false,
+   "weapon": false
+  },
+  "viewDefs": {
+   "hero": {
+    "pos": [
+     21.5,
+     10.5,
+     4.5
+    ],
+    "look": [
+     0.0,
+     3.6,
+     -12.5
+    ],
+    "fov": 52
+   },
+   "side": {
+    "pos": [
+     28.0,
+     8.6,
+     -12.5
+    ],
+    "look": [
+     0.0,
+     4.0,
+     -12.5
+    ],
+    "fov": 52
+   },
+   "front": {
+    "pos": [
+     6.5,
+     8.8,
+     -34.5
+    ],
+    "look": [
+     0.0,
+     3.8,
+     -13.0
+    ],
+    "fov": 54
+   },
+   "top": {
+    "pos": [
+     0.0,
+     34.0,
+     -11.5
+    ],
+    "look": [
+     0.0,
+     1.0,
+     -12.5
+    ],
+    "fov": 54
+   }
+  }
+ },
+ "layers": [
+  {
+   "name": "s1_fissure_rumble_advance",
+   "kind": "sound",
+   "beat": "1",
+   "at": 0.04,
+   "sound": "fissure_rumble_advance",
+   "volume": 1.15,
+   "pitch": [
+    0.9,
+    1.02
+   ],
+   "point": [
+    0.0,
+    1.0,
+    -6.0
+   ]
+  },
+  {
+   "name": "s2_magma_vent_eruption",
+   "kind": "sound",
+   "beat": "3",
+   "at": 1.32,
+   "sound": "magma_vent_eruption",
+   "volume": 1.35,
+   "pitch": [
+    0.88,
+    1.0
+   ],
+   "point": [
+    0.0,
+    2.8,
+    -24.0
+   ]
+  },
+  {
+   "name": "s3_pyroclastic_rockfall",
+   "kind": "sound",
+   "beat": "3",
+   "at": 1.56,
+   "sound": "pyroclastic_rockfall",
+   "volume": 0.95,
+   "pitch": [
+    0.92,
+    1.08
+   ],
+   "point": [
+    0.0,
+    1.4,
+    -22.5
+   ]
+  },
+  {
+   "name": "w1_volcanic_heat_atmosphere",
+   "kind": "world",
+   "beat": "1",
+   "at": 0.02,
+   "life": 2.52,
+   "sky": "ash_haze",
+   "skyAmount": [
+    [
+     0.0,
+     0.0
+    ],
+    [
+     0.22,
+     0.06
+    ],
+    [
+     0.6,
+     0.12
+    ],
+    [
+     0.86,
+     0.05
+    ],
+    [
+     1.0,
+     0.0
+    ]
+   ],
+   "fog": [
+    [
+     0.0,
+     1.0
+    ],
+    [
+     0.55,
+     1.14
+    ],
+    [
+     0.85,
+     1.06
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ],
+   "fogColor": "ash_haze",
+   "fogAmount": [
+    [
+     0.0,
+     0.0
+    ],
+    [
+     0.55,
+     0.07
+    ],
+    [
+     0.88,
+     0.04
+    ],
+    [
+     1.0,
+     0.0
+    ]
+   ],
+   "exposure": [
+    [
+     0.0,
+     0.0
+    ],
+    [
+     0.54,
+     -0.02
+    ],
+    [
+     0.66,
+     -0.03
+    ],
+    [
+     1.0,
+     0.0
+    ]
+   ],
+   "sun": [
+    [
+     0.0,
+     0.0
+    ],
+    [
+     1.0,
+     0.0
+    ]
+   ]
+  },
+  {
+   "name": "b1_seg1_scorch_decal",
+   "kind": "decal",
+   "beat": "1",
+   "at": 0.06,
+   "life": 2.48,
+   "point": "seg1_ground",
+   "texture": "real_scorch_decal",
+   "size": 7.98,
+   "color": [
+    [
+     0.0,
+     "obsidian_soot"
+    ],
+    [
+     0.55,
+     "basalt_dark"
+    ],
+    [
+     1.0,
+     "obsidian_soot"
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.92
+    ],
+    [
+     0.08,
+     0.42
+    ],
+    [
+     0.76,
+     0.5
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ]
+  },
+  {
+   "name": "b1_seg1_magma_seam",
+   "kind": "mesh",
+   "beat": "1",
+   "at": 0.08,
+   "life": 2.44,
+   "point": "seg1_seam",
+   "shell": "ground_crack_disc",
+   "shape": "disc",
+   "material": "ForceField",
+   "texture": "ground_fissure_mono",
+   "surface": 1,
+   "edgeFade": 0.14,
+   "color": [
+    [
+     0.0,
+     "molten_gold"
+    ],
+    [
+     0.2,
+     "lava_orange"
+    ],
+    [
+     0.58,
+     "magma_red"
+    ],
+    [
+     0.86,
+     "magma_crust"
+    ],
+    [
+     1.0,
+     "obsidian_soot"
+    ]
+   ],
+   "rotate": [
+    0.0,
+    -7.5,
+    0.0
+   ],
+   "scale": [
+    [
+     0.0,
+     [
+      1.71,
+      1.0,
+      2.38
+     ]
+    ],
+    [
+     0.1,
+     [
+      3.8,
+      1.0,
+      6.8
+     ]
+    ],
+    [
+     0.82,
+     [
+      4.03,
+      1.0,
+      7.07
+     ]
+    ],
+    [
+     1.0,
+     [
+      3.61,
+      1.0,
+      6.53
+     ]
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.92
+    ],
+    [
+     0.08,
+     0.04
+    ],
+    [
+     0.68,
+     0.22
+    ],
+    [
+     0.9,
+     0.66
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ]
+  },
+  {
+   "name": "b1_seg1_basalt_debris",
+   "kind": "debris",
+   "beat": "1",
+   "at": 0.1,
+   "life": 1.42,
+   "point": "seg1_ground",
+   "count": 18,
+   "shape": "rock",
+   "material": "Basalt",
+   "color": [
+    [
+     0.0,
+     "basalt_dark"
+    ],
+    [
+     0.45,
+     "basalt_mid"
+    ],
+    [
+     1.0,
+     "obsidian_soot"
+    ]
+   ],
+   "size": [
+    0.42,
+    1.17
+   ],
+   "speed": [
+    15.5,
+    28.0
+   ],
+   "spread": 40,
+   "gravity": 46,
+   "floor": "hit"
+  },
+  {
+   "name": "b1_seg1_pyro_plume_lit",
+   "kind": "sprite",
+   "beat": "1",
+   "at": 0.11,
+   "point": "seg1_ground",
+   "orientation": "FacingCameraWorldUp",
+   "groundLift": 3.0,
+   "texture": "real_dust_plume_fb",
+   "lit": {
+    "top": "real_dust_plume_fb_lit_top",
+    "left": "real_dust_plume_fb_lit_left",
+    "right": "real_dust_plume_fb_lit_right",
+    "back": "real_dust_plume_fb_lit_back",
+    "front": "real_dust_plume_fb_lit_front"
+   },
+   "flipbook": {
+    "layout": "4x4",
+    "mode": "OneShot",
+    "fps": 14
+   },
+   "count": 2,
+   "lifetime": [
+    0.89,
+    1.14
+   ],
+   "speed": [
+    2.2,
+    4.4
+   ],
+   "direction": "Top",
+   "spread": 24,
+   "drag": 2.1,
+   "acceleration": [
+    0.0,
+    3.6,
+    -1.2
+   ],
+   "shape": {
+    "type": "Disc",
+    "size": [
+     2.2,
+     0.2,
+     2.8
+    ],
+    "inOut": "Outward"
+   },
+   "size": [
+    [
+     0.0,
+     5.8
+    ],
+    [
+     0.35,
+     10.3
+    ],
+    [
+     1.0,
+     13.2
+    ]
+   ],
+   "color": [
+    [
+     0.0,
+     "basalt_mid"
+    ],
+    [
+     0.35,
+     "basalt_dark"
+    ],
+    [
+     1.0,
+     "obsidian_soot"
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.68
+    ],
+    [
+     0.16,
+     0.14
+    ],
+    [
+     0.74,
+     0.42
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ],
+   "lightEmission": 0.03,
+   "lightInfluence": 0.88,
+   "brightness": 0.9,
+   "rotation": [
+    -12,
+    12
+   ]
+  },
+  {
+   "name": "b1_seg1_magma_spurt",
+   "kind": "sprite",
+   "beat": "1",
+   "at": 0.1,
+   "point": "seg1_ground",
+   "orientation": "FacingCameraWorldUp",
+   "groundLift": 2.3,
+   "texture": "sim_volcano_fire_fb",
+   "flipbook": {
+    "layout": "4x4",
+    "mode": "OneShot",
+    "fps": 20
+   },
+   "count": 4,
+   "lifetime": [
+    0.46,
+    0.66
+   ],
+   "speed": [
+    4.0,
+    8.8
+   ],
+   "direction": "Top",
+   "spread": 22,
+   "drag": 2.3,
+   "acceleration": [
+    0.0,
+    5.2,
+    -0.8
+   ],
+   "shape": {
+    "type": "Disc",
+    "size": [
+     1.8,
+     0.2,
+     2.6
+    ],
+    "inOut": "Outward"
+   },
+   "size": [
+    [
+     0.0,
+     3.35
+    ],
+    [
+     0.32,
+     6.75
+    ],
+    [
+     1.0,
+     8.2
+    ]
+   ],
+   "color": [
+    [
+     0.0,
+     "molten_gold"
+    ],
+    [
+     0.3,
+     "lava_orange"
+    ],
+    [
+     0.68,
+     "magma_red"
+    ],
+    [
+     1.0,
+     "obsidian_soot"
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.62
+    ],
+    [
+     0.14,
+     0.1
+    ],
+    [
+     0.7,
+     0.5
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ],
+   "lightEmission": 0.7,
+   "lightInfluence": 0.18,
+   "brightness": 1.08
+  },
+  {
+   "name": "b1_seg1_underglow_light",
+   "kind": "light",
+   "beat": "1",
+   "at": 0.06,
+   "life": 1.22,
+   "point": "seg1_light",
+   "color": [
+    [
+     0.0,
+     "molten_gold"
+    ],
+    [
+     0.35,
+     "lava_orange"
+    ],
+    [
+     0.8,
+     "magma_red"
+    ],
+    [
+     1.0,
+     "magma_crust"
+    ]
+   ],
+   "range": [
+    [
+     0.0,
+     15
+    ],
+    [
+     0.25,
+     24
+    ],
+    [
+     1.0,
+     10
+    ]
+   ],
+   "brightness": [
+    [
+     0.0,
+     0.0
+    ],
+    [
+     0.12,
+     9.5
+    ],
+    [
+     0.52,
+     5.23
+    ],
+    [
+     1.0,
+     0.0
+    ]
+   ]
+  },
+  {
+   "name": "b2_seg2_scorch_decal",
+   "kind": "decal",
+   "beat": "2",
+   "at": 0.36,
+   "life": 2.18,
+   "point": "seg2_ground",
+   "texture": "ground_fissure_mono",
+   "size": 9.24,
+   "color": [
+    [
+     0.0,
+     "obsidian_soot"
+    ],
+    [
+     0.55,
+     "basalt_dark"
+    ],
+    [
+     1.0,
+     "obsidian_soot"
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.92
+    ],
+    [
+     0.08,
+     0.42
+    ],
+    [
+     0.76,
+     0.5
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ]
+  },
+  {
+   "name": "b2_seg2_magma_seam",
+   "kind": "mesh",
+   "beat": "2",
+   "at": 0.38,
+   "life": 2.14,
+   "point": "seg2_seam",
+   "shell": "ground_crack_disc",
+   "shape": "disc",
+   "material": "ForceField",
+   "texture": "ground_fissure_mono",
+   "surface": 1,
+   "edgeFade": 0.14,
+   "color": [
+    [
+     0.0,
+     "molten_gold"
+    ],
+    [
+     0.2,
+     "lava_orange"
+    ],
+    [
+     0.58,
+     "magma_red"
+    ],
+    [
+     0.86,
+     "magma_crust"
+    ],
+    [
+     1.0,
+     "obsidian_soot"
+    ]
+   ],
+   "rotate": [
+    0.0,
+    -2.5,
+    0.0
+   ],
+   "scale": [
+    [
+     0.0,
+     [
+      1.98,
+      1.0,
+      2.52
+     ]
+    ],
+    [
+     0.1,
+     [
+      4.4,
+      1.0,
+      7.2
+     ]
+    ],
+    [
+     0.82,
+     [
+      4.66,
+      1.0,
+      7.49
+     ]
+    ],
+    [
+     1.0,
+     [
+      4.18,
+      1.0,
+      6.91
+     ]
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.92
+    ],
+    [
+     0.08,
+     0.04
+    ],
+    [
+     0.68,
+     0.22
+    ],
+    [
+     0.9,
+     0.66
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ]
+  },
+  {
+   "name": "b2_seg2_basalt_debris",
+   "kind": "debris",
+   "beat": "2",
+   "at": 0.4,
+   "life": 1.42,
+   "point": "seg2_ground",
+   "count": 20,
+   "shape": "rock",
+   "material": "Rock",
+   "color": [
+    [
+     0.0,
+     "basalt_dark"
+    ],
+    [
+     0.45,
+     "basalt_mid"
+    ],
+    [
+     1.0,
+     "obsidian_soot"
+    ]
+   ],
+   "size": [
+    0.42,
+    1.26
+   ],
+   "speed": [
+    17.0,
+    30.0
+   ],
+   "spread": 40,
+   "gravity": 46,
+   "floor": "hit"
+  },
+  {
+   "name": "b2_seg2_pyro_plume_lit",
+   "kind": "sprite",
+   "beat": "2",
+   "at": 0.41,
+   "point": "seg2_ground",
+   "orientation": "FacingCameraWorldUp",
+   "groundLift": 3.4,
+   "texture": "sim_pyroclastic_smoke_fb",
+   "lit": {
+    "top": "sim_pyroclastic_smoke_fb_lit_top",
+    "left": "sim_pyroclastic_smoke_fb_lit_left",
+    "right": "sim_pyroclastic_smoke_fb_lit_right",
+    "back": "sim_pyroclastic_smoke_fb_lit_back",
+    "front": "sim_pyroclastic_smoke_fb_lit_front"
+   },
+   "flipbook": {
+    "layout": "4x4",
+    "mode": "OneShot",
+    "fps": 14
+   },
+   "count": 2,
+   "lifetime": [
+    0.89,
+    1.14
+   ],
+   "speed": [
+    2.2,
+    4.4
+   ],
+   "direction": "Top",
+   "spread": 24,
+   "drag": 2.1,
+   "acceleration": [
+    0.0,
+    3.6,
+    -1.2
+   ],
+   "shape": {
+    "type": "Disc",
+    "size": [
+     2.2,
+     0.2,
+     2.8
+    ],
+    "inOut": "Outward"
+   },
+   "size": [
+    [
+     0.0,
+     6.4
+    ],
+    [
+     0.35,
+     11.2
+    ],
+    [
+     1.0,
+     14.2
+    ]
+   ],
+   "color": [
+    [
+     0.0,
+     "basalt_mid"
+    ],
+    [
+     0.35,
+     "basalt_dark"
+    ],
+    [
+     1.0,
+     "obsidian_soot"
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.68
+    ],
+    [
+     0.16,
+     0.14
+    ],
+    [
+     0.74,
+     0.42
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ],
+   "lightEmission": 0.03,
+   "lightInfluence": 0.88,
+   "brightness": 0.9,
+   "rotation": [
+    -12,
+    12
+   ]
+  },
+  {
+   "name": "b2_seg2_magma_spurt",
+   "kind": "sprite",
+   "beat": "2",
+   "at": 0.4,
+   "point": "seg2_ground",
+   "orientation": "FacingCameraWorldUp",
+   "groundLift": 2.6,
+   "texture": "sim_volcano_fire_fb",
+   "flipbook": {
+    "layout": "4x4",
+    "mode": "OneShot",
+    "fps": 20
+   },
+   "count": 4,
+   "lifetime": [
+    0.46,
+    0.66
+   ],
+   "speed": [
+    4.0,
+    8.8
+   ],
+   "direction": "Top",
+   "spread": 22,
+   "drag": 2.3,
+   "acceleration": [
+    0.0,
+    5.2,
+    -0.8
+   ],
+   "shape": {
+    "type": "Disc",
+    "size": [
+     1.8,
+     0.2,
+     2.6
+    ],
+    "inOut": "Outward"
+   },
+   "size": [
+    [
+     0.0,
+     3.7
+    ],
+    [
+     0.32,
+     7.3
+    ],
+    [
+     1.0,
+     8.8
+    ]
+   ],
+   "color": [
+    [
+     0.0,
+     "molten_gold"
+    ],
+    [
+     0.3,
+     "lava_orange"
+    ],
+    [
+     0.68,
+     "magma_red"
+    ],
+    [
+     1.0,
+     "obsidian_soot"
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.62
+    ],
+    [
+     0.14,
+     0.1
+    ],
+    [
+     0.7,
+     0.5
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ],
+   "lightEmission": 0.7,
+   "lightInfluence": 0.18,
+   "brightness": 1.08
+  },
+  {
+   "name": "b2_seg2_underglow_light",
+   "kind": "light",
+   "beat": "2",
+   "at": 0.36,
+   "life": 1.22,
+   "point": "seg2_light",
+   "color": [
+    [
+     0.0,
+     "molten_gold"
+    ],
+    [
+     0.35,
+     "lava_orange"
+    ],
+    [
+     0.8,
+     "magma_red"
+    ],
+    [
+     1.0,
+     "magma_crust"
+    ]
+   ],
+   "range": [
+    [
+     0.0,
+     15
+    ],
+    [
+     0.25,
+     24
+    ],
+    [
+     1.0,
+     10
+    ]
+   ],
+   "brightness": [
+    [
+     0.0,
+     0.0
+    ],
+    [
+     0.12,
+     11.0
+    ],
+    [
+     0.52,
+     6.05
+    ],
+    [
+     1.0,
+     0.0
+    ]
+   ]
+  },
+  {
+   "name": "b2_seg3_scorch_decal",
+   "kind": "decal",
+   "beat": "2",
+   "at": 0.68,
+   "life": 1.86,
+   "point": "seg3_ground",
+   "texture": "real_scorch_decal",
+   "size": 10.5,
+   "color": [
+    [
+     0.0,
+     "obsidian_soot"
+    ],
+    [
+     0.55,
+     "basalt_dark"
+    ],
+    [
+     1.0,
+     "obsidian_soot"
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.92
+    ],
+    [
+     0.08,
+     0.42
+    ],
+    [
+     0.76,
+     0.5
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ]
+  },
+  {
+   "name": "b2_seg3_magma_seam",
+   "kind": "mesh",
+   "beat": "2",
+   "at": 0.7,
+   "life": 1.82,
+   "point": "seg3_seam",
+   "shell": "ground_crack_disc",
+   "shape": "disc",
+   "material": "ForceField",
+   "texture": "ground_fissure_mono",
+   "surface": 1,
+   "edgeFade": 0.14,
+   "color": [
+    [
+     0.0,
+     "molten_gold"
+    ],
+    [
+     0.2,
+     "lava_orange"
+    ],
+    [
+     0.58,
+     "magma_red"
+    ],
+    [
+     0.86,
+     "magma_crust"
+    ],
+    [
+     1.0,
+     "obsidian_soot"
+    ]
+   ],
+   "rotate": [
+    0.0,
+    2.5,
+    0.0
+   ],
+   "scale": [
+    [
+     0.0,
+     [
+      2.25,
+      1.0,
+      2.66
+     ]
+    ],
+    [
+     0.1,
+     [
+      5.0,
+      1.0,
+      7.6
+     ]
+    ],
+    [
+     0.82,
+     [
+      5.3,
+      1.0,
+      7.9
+     ]
+    ],
+    [
+     1.0,
+     [
+      4.75,
+      1.0,
+      7.3
+     ]
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.92
+    ],
+    [
+     0.08,
+     0.04
+    ],
+    [
+     0.68,
+     0.22
+    ],
+    [
+     0.9,
+     0.66
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ]
+  },
+  {
+   "name": "b2_seg3_basalt_debris",
+   "kind": "debris",
+   "beat": "2",
+   "at": 0.72,
+   "life": 1.42,
+   "point": "seg3_ground",
+   "count": 22,
+   "shape": "rock",
+   "material": "Basalt",
+   "color": [
+    [
+     0.0,
+     "basalt_dark"
+    ],
+    [
+     0.45,
+     "basalt_mid"
+    ],
+    [
+     1.0,
+     "obsidian_soot"
+    ]
+   ],
+   "size": [
+    0.42,
+    1.35
+   ],
+   "speed": [
+    18.5,
+    32.0
+   ],
+   "spread": 40,
+   "gravity": 46,
+   "floor": "hit"
+  },
+  {
+   "name": "b2_seg3_pyro_plume_lit",
+   "kind": "sprite",
+   "beat": "2",
+   "at": 0.73,
+   "point": "seg3_ground",
+   "orientation": "FacingCameraWorldUp",
+   "groundLift": 3.8,
+   "texture": "real_dust_plume_fb",
+   "lit": {
+    "top": "real_dust_plume_fb_lit_top",
+    "left": "real_dust_plume_fb_lit_left",
+    "right": "real_dust_plume_fb_lit_right",
+    "back": "real_dust_plume_fb_lit_back",
+    "front": "real_dust_plume_fb_lit_front"
+   },
+   "flipbook": {
+    "layout": "4x4",
+    "mode": "OneShot",
+    "fps": 14
+   },
+   "count": 2,
+   "lifetime": [
+    0.89,
+    1.14
+   ],
+   "speed": [
+    2.2,
+    4.4
+   ],
+   "direction": "Top",
+   "spread": 24,
+   "drag": 2.1,
+   "acceleration": [
+    0.0,
+    3.6,
+    -1.2
+   ],
+   "shape": {
+    "type": "Disc",
+    "size": [
+     2.2,
+     0.2,
+     2.8
+    ],
+    "inOut": "Outward"
+   },
+   "size": [
+    [
+     0.0,
+     7.0
+    ],
+    [
+     0.35,
+     12.1
+    ],
+    [
+     1.0,
+     15.2
+    ]
+   ],
+   "color": [
+    [
+     0.0,
+     "basalt_mid"
+    ],
+    [
+     0.35,
+     "basalt_dark"
+    ],
+    [
+     1.0,
+     "obsidian_soot"
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.68
+    ],
+    [
+     0.16,
+     0.14
+    ],
+    [
+     0.74,
+     0.42
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ],
+   "lightEmission": 0.03,
+   "lightInfluence": 0.88,
+   "brightness": 0.9,
+   "rotation": [
+    -12,
+    12
+   ]
+  },
+  {
+   "name": "b2_seg3_magma_spurt",
+   "kind": "sprite",
+   "beat": "2",
+   "at": 0.72,
+   "point": "seg3_ground",
+   "orientation": "FacingCameraWorldUp",
+   "groundLift": 2.9,
+   "texture": "sim_volcano_fire_fb",
+   "flipbook": {
+    "layout": "4x4",
+    "mode": "OneShot",
+    "fps": 20
+   },
+   "count": 4,
+   "lifetime": [
+    0.46,
+    0.66
+   ],
+   "speed": [
+    4.0,
+    8.8
+   ],
+   "direction": "Top",
+   "spread": 22,
+   "drag": 2.3,
+   "acceleration": [
+    0.0,
+    5.2,
+    -0.8
+   ],
+   "shape": {
+    "type": "Disc",
+    "size": [
+     1.8,
+     0.2,
+     2.6
+    ],
+    "inOut": "Outward"
+   },
+   "size": [
+    [
+     0.0,
+     4.05
+    ],
+    [
+     0.32,
+     7.85
+    ],
+    [
+     1.0,
+     9.4
+    ]
+   ],
+   "color": [
+    [
+     0.0,
+     "molten_gold"
+    ],
+    [
+     0.3,
+     "lava_orange"
+    ],
+    [
+     0.68,
+     "magma_red"
+    ],
+    [
+     1.0,
+     "obsidian_soot"
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.62
+    ],
+    [
+     0.14,
+     0.1
+    ],
+    [
+     0.7,
+     0.5
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ],
+   "lightEmission": 0.7,
+   "lightInfluence": 0.18,
+   "brightness": 1.08
+  },
+  {
+   "name": "b2_seg3_underglow_light",
+   "kind": "light",
+   "beat": "2",
+   "at": 0.68,
+   "life": 1.22,
+   "point": "seg3_light",
+   "color": [
+    [
+     0.0,
+     "molten_gold"
+    ],
+    [
+     0.35,
+     "lava_orange"
+    ],
+    [
+     0.8,
+     "magma_red"
+    ],
+    [
+     1.0,
+     "magma_crust"
+    ]
+   ],
+   "range": [
+    [
+     0.0,
+     15
+    ],
+    [
+     0.25,
+     24
+    ],
+    [
+     1.0,
+     10
+    ]
+   ],
+   "brightness": [
+    [
+     0.0,
+     0.0
+    ],
+    [
+     0.12,
+     12.5
+    ],
+    [
+     0.52,
+     6.88
+    ],
+    [
+     1.0,
+     0.0
+    ]
+   ]
+  },
+  {
+   "name": "b2_seg4_scorch_decal",
+   "kind": "decal",
+   "beat": "2",
+   "at": 1.0,
+   "life": 1.54,
+   "point": "seg4_ground",
+   "texture": "ground_fissure_mono",
+   "size": 11.34,
+   "color": [
+    [
+     0.0,
+     "obsidian_soot"
+    ],
+    [
+     0.55,
+     "basalt_dark"
+    ],
+    [
+     1.0,
+     "obsidian_soot"
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.92
+    ],
+    [
+     0.08,
+     0.42
+    ],
+    [
+     0.76,
+     0.5
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ]
+  },
+  {
+   "name": "b2_seg4_magma_seam",
+   "kind": "mesh",
+   "beat": "2",
+   "at": 1.02,
+   "life": 1.5,
+   "point": "seg4_seam",
+   "shell": "ground_crack_disc",
+   "shape": "disc",
+   "material": "ForceField",
+   "texture": "ground_fissure_mono",
+   "surface": 1,
+   "edgeFade": 0.14,
+   "color": [
+    [
+     0.0,
+     "molten_gold"
+    ],
+    [
+     0.2,
+     "lava_orange"
+    ],
+    [
+     0.58,
+     "magma_red"
+    ],
+    [
+     0.86,
+     "magma_crust"
+    ],
+    [
+     1.0,
+     "obsidian_soot"
+    ]
+   ],
+   "rotate": [
+    0.0,
+    7.5,
+    0.0
+   ],
+   "scale": [
+    [
+     0.0,
+     [
+      2.43,
+      1.0,
+      2.59
+     ]
+    ],
+    [
+     0.1,
+     [
+      5.4,
+      1.0,
+      7.4
+     ]
+    ],
+    [
+     0.82,
+     [
+      5.72,
+      1.0,
+      7.7
+     ]
+    ],
+    [
+     1.0,
+     [
+      5.13,
+      1.0,
+      7.1
+     ]
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.92
+    ],
+    [
+     0.08,
+     0.04
+    ],
+    [
+     0.68,
+     0.22
+    ],
+    [
+     0.9,
+     0.66
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ]
+  },
+  {
+   "name": "b2_seg4_basalt_debris",
+   "kind": "debris",
+   "beat": "2",
+   "at": 1.04,
+   "life": 1.42,
+   "point": "seg4_ground",
+   "count": 22,
+   "shape": "rock",
+   "material": "Rock",
+   "color": [
+    [
+     0.0,
+     "basalt_dark"
+    ],
+    [
+     0.45,
+     "basalt_mid"
+    ],
+    [
+     1.0,
+     "obsidian_soot"
+    ]
+   ],
+   "size": [
+    0.42,
+    1.44
+   ],
+   "speed": [
+    20.0,
+    34.0
+   ],
+   "spread": 40,
+   "gravity": 46,
+   "floor": "hit"
+  },
+  {
+   "name": "b2_seg4_pyro_plume_lit",
+   "kind": "sprite",
+   "beat": "2",
+   "at": 1.05,
+   "point": "seg4_ground",
+   "orientation": "FacingCameraWorldUp",
+   "groundLift": 4.2,
+   "texture": "sim_pyroclastic_smoke_fb",
+   "lit": {
+    "top": "sim_pyroclastic_smoke_fb_lit_top",
+    "left": "sim_pyroclastic_smoke_fb_lit_left",
+    "right": "sim_pyroclastic_smoke_fb_lit_right",
+    "back": "sim_pyroclastic_smoke_fb_lit_back",
+    "front": "sim_pyroclastic_smoke_fb_lit_front"
+   },
+   "flipbook": {
+    "layout": "4x4",
+    "mode": "OneShot",
+    "fps": 14
+   },
+   "count": 2,
+   "lifetime": [
+    0.89,
+    1.14
+   ],
+   "speed": [
+    2.2,
+    4.4
+   ],
+   "direction": "Top",
+   "spread": 24,
+   "drag": 2.1,
+   "acceleration": [
+    0.0,
+    3.6,
+    -1.2
+   ],
+   "shape": {
+    "type": "Disc",
+    "size": [
+     2.2,
+     0.2,
+     2.8
+    ],
+    "inOut": "Outward"
+   },
+   "size": [
+    [
+     0.0,
+     7.6
+    ],
+    [
+     0.35,
+     13.0
+    ],
+    [
+     1.0,
+     16.2
+    ]
+   ],
+   "color": [
+    [
+     0.0,
+     "basalt_mid"
+    ],
+    [
+     0.35,
+     "basalt_dark"
+    ],
+    [
+     1.0,
+     "obsidian_soot"
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.68
+    ],
+    [
+     0.16,
+     0.14
+    ],
+    [
+     0.74,
+     0.42
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ],
+   "lightEmission": 0.03,
+   "lightInfluence": 0.88,
+   "brightness": 0.9,
+   "rotation": [
+    -12,
+    12
+   ]
+  },
+  {
+   "name": "b2_seg4_magma_spurt",
+   "kind": "sprite",
+   "beat": "2",
+   "at": 1.04,
+   "point": "seg4_ground",
+   "orientation": "FacingCameraWorldUp",
+   "groundLift": 3.2,
+   "texture": "sim_volcano_fire_fb",
+   "flipbook": {
+    "layout": "4x4",
+    "mode": "OneShot",
+    "fps": 20
+   },
+   "count": 4,
+   "lifetime": [
+    0.46,
+    0.66
+   ],
+   "speed": [
+    4.0,
+    8.8
+   ],
+   "direction": "Top",
+   "spread": 22,
+   "drag": 2.3,
+   "acceleration": [
+    0.0,
+    5.2,
+    -0.8
+   ],
+   "shape": {
+    "type": "Disc",
+    "size": [
+     1.8,
+     0.2,
+     2.6
+    ],
+    "inOut": "Outward"
+   },
+   "size": [
+    [
+     0.0,
+     4.4
+    ],
+    [
+     0.32,
+     8.4
+    ],
+    [
+     1.0,
+     10.0
+    ]
+   ],
+   "color": [
+    [
+     0.0,
+     "molten_gold"
+    ],
+    [
+     0.3,
+     "lava_orange"
+    ],
+    [
+     0.68,
+     "magma_red"
+    ],
+    [
+     1.0,
+     "obsidian_soot"
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.62
+    ],
+    [
+     0.14,
+     0.1
+    ],
+    [
+     0.7,
+     0.5
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ],
+   "lightEmission": 0.7,
+   "lightInfluence": 0.18,
+   "brightness": 1.08
+  },
+  {
+   "name": "b2_seg4_underglow_light",
+   "kind": "light",
+   "beat": "2",
+   "at": 1.0,
+   "life": 1.22,
+   "point": "seg4_light",
+   "color": [
+    [
+     0.0,
+     "molten_gold"
+    ],
+    [
+     0.35,
+     "lava_orange"
+    ],
+    [
+     0.8,
+     "magma_red"
+    ],
+    [
+     1.0,
+     "magma_crust"
+    ]
+   ],
+   "range": [
+    [
+     0.0,
+     15
+    ],
+    [
+     0.25,
+     24
+    ],
+    [
+     1.0,
+     10
+    ]
+   ],
+   "brightness": [
+    [
+     0.0,
+     0.0
+    ],
+    [
+     0.12,
+     13.5
+    ],
+    [
+     0.52,
+     7.43
+    ],
+    [
+     1.0,
+     0.0
+    ]
+   ]
+  },
+  {
+   "name": "b1_fissure_kickup_onmat_near",
+   "kind": "sprite",
+   "beat": "1",
+   "at": 0.12,
+   "point": "seg1_ground",
+   "orientation": "FacingCameraWorldUp",
+   "groundLift": 1.6,
+   "texture": "real_dust_plume_fb",
+   "flipbook": {
+    "layout": "4x4",
+    "mode": "OneShot",
+    "fps": 14
+   },
+   "onMaterial": {
+    "Basalt|Slate|Rock|Concrete": {
+     "color": [
+      92,
+      84,
+      78
+     ],
+     "lightEmission": 0.04
+    },
+    "Sand|Ground|Grass": {
+     "color": [
+      174,
+      152,
+      126
+     ],
+     "lightEmission": 0.05
+    },
+    "Water": {
+     "color": [
+      182,
+      198,
+      210
+     ],
+     "lightEmission": 0.14
+    },
+    "*": {
+     "color": [
+      116,
+      108,
+      100
+     ],
+     "lightEmission": 0.04
+    }
+   },
+   "count": 10,
+   "lifetime": [
+    0.65,
+    1.05
+   ],
+   "speed": [
+    4.5,
+    11.0
+   ],
+   "direction": "Top",
+   "spread": 58,
+   "drag": 2.6,
+   "acceleration": [
+    0.0,
+    2.2,
+    -2.5
+   ],
+   "shape": {
+    "type": "Disc",
+    "size": [
+     4.5,
+     0.2,
+     5.5
+    ],
+    "inOut": "Outward"
+   },
+   "size": [
+    [
+     0.0,
+     2.2
+    ],
+    [
+     0.35,
+     5.6
+    ],
+    [
+     1.0,
+     7.6
+    ]
+   ],
+   "color": [
+    [
+     0.0,
+     "basalt_mid"
+    ],
+    [
+     0.5,
+     "ash_grey"
+    ],
+    [
+     1.0,
+     "obsidian_soot"
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.78
+    ],
+    [
+     0.18,
+     0.26
+    ],
+    [
+     0.76,
+     0.58
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ],
+   "lightEmission": 0.04,
+   "lightInfluence": 0.85,
+   "brightness": 0.9,
+   "rotSpeed": [
+    -42,
+    42
+   ]
+  },
+  {
+   "name": "b2_fissure_kickup_onmat_mid",
+   "kind": "sprite",
+   "beat": "2",
+   "at": 0.7,
+   "point": "seg3_ground",
+   "orientation": "FacingCameraWorldUp",
+   "groundLift": 1.8,
+   "texture": "real_dust_plume_fb",
+   "flipbook": {
+    "layout": "4x4",
+    "mode": "OneShot",
+    "fps": 14
+   },
+   "onMaterial": {
+    "Basalt|Slate|Rock|Concrete": {
+     "color": [
+      92,
+      84,
+      78
+     ],
+     "lightEmission": 0.04
+    },
+    "Sand|Ground|Grass": {
+     "color": [
+      174,
+      152,
+      126
+     ],
+     "lightEmission": 0.05
+    },
+    "Water": {
+     "color": [
+      182,
+      198,
+      210
+     ],
+     "lightEmission": 0.14
+    },
+    "*": {
+     "color": [
+      116,
+      108,
+      100
+     ],
+     "lightEmission": 0.04
+    }
+   },
+   "count": 12,
+   "lifetime": [
+    0.68,
+    1.12
+   ],
+   "speed": [
+    5.0,
+    12.0
+   ],
+   "direction": "Top",
+   "spread": 60,
+   "drag": 2.5,
+   "acceleration": [
+    0.0,
+    2.4,
+    -2.5
+   ],
+   "shape": {
+    "type": "Disc",
+    "size": [
+     5.2,
+     0.2,
+     6.2
+    ],
+    "inOut": "Outward"
+   },
+   "size": [
+    [
+     0.0,
+     2.4
+    ],
+    [
+     0.35,
+     6.0
+    ],
+    [
+     1.0,
+     8.2
+    ]
+   ],
+   "color": [
+    [
+     0.0,
+     "basalt_mid"
+    ],
+    [
+     0.5,
+     "ash_grey"
+    ],
+    [
+     1.0,
+     "obsidian_soot"
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.78
+    ],
+    [
+     0.18,
+     0.24
+    ],
+    [
+     0.76,
+     0.58
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ],
+   "lightEmission": 0.04,
+   "lightInfluence": 0.85,
+   "brightness": 0.9,
+   "rotSpeed": [
+    -45,
+    45
+   ]
+  },
+  {
+   "name": "b2_corridor_rising_embers",
+   "kind": "sprite",
+   "beat": "2",
+   "at": 0.2,
+   "for": 1.36,
+   "rate": 46,
+   "point": "corridor_mid",
+   "orientation": "VelocityParallel",
+   "texture": "real_spark_streak",
+   "squash": 2.8,
+   "lifetime": [
+    0.42,
+    0.76
+   ],
+   "speed": [
+    8.0,
+    17.5
+   ],
+   "direction": "Top",
+   "spread": 44,
+   "drag": 1.6,
+   "acceleration": [
+    0.0,
+    4.8,
+    -2.5
+   ],
+   "shape": {
+    "type": "Box",
+    "size": [
+     3.5,
+     0.4,
+     18.5
+    ]
+   },
+   "size": [
+    [
+     0.0,
+     0.48
+    ],
+    [
+     0.45,
+     0.36
+    ],
+    [
+     1.0,
+     0.12
+    ]
+   ],
+   "color": [
+    [
+     0.0,
+     "white_hot"
+    ],
+    [
+     0.35,
+     "molten_gold"
+    ],
+    [
+     0.75,
+     "lava_orange"
+    ],
+    [
+     1.0,
+     "magma_red"
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.3
+    ],
+    [
+     0.14,
+     0.04
+    ],
+    [
+     0.76,
+     0.42
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ],
+   "lightEmission": 0.88,
+   "brightness": 1.25
+  },
+  {
+   "name": "b1_advancing_tremor_shake",
+   "kind": "shake",
+   "beat": "1",
+   "at": 0.08,
+   "life": 1.22,
+   "amplitude": [
+    [
+     0.0,
+     0.0
+    ],
+    [
+     0.12,
+     0.22
+    ],
+    [
+     0.55,
+     0.36
+    ],
+    [
+     0.9,
+     0.46
+    ],
+    [
+     1.0,
+     0.12
+    ]
+   ],
+   "kick": [
+    0.25,
+    -0.35
+   ]
+  },
+  {
+   "name": "b3_target_volcanic_crater",
+   "kind": "crater",
+   "beat": "3",
+   "at": 1.32,
+   "life": 1.24,
+   "point": "target_ground",
+   "radius": 7.6
+  },
+  {
+   "name": "b3_target_scorch_decal",
+   "kind": "decal",
+   "beat": "3",
+   "at": 1.32,
+   "life": 1.24,
+   "point": "target_ground",
+   "texture": "real_scorch_decal",
+   "size": 17.5,
+   "color": [
+    [
+     0.0,
+     "obsidian_soot"
+    ],
+    [
+     0.65,
+     "basalt_dark"
+    ],
+    [
+     1.0,
+     "obsidian_soot"
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.9
+    ],
+    [
+     0.08,
+     0.36
+    ],
+    [
+     0.76,
+     0.5
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ]
+  },
+  {
+   "name": "b3_target_crack_decal",
+   "kind": "decal",
+   "beat": "3",
+   "at": 1.33,
+   "life": 1.22,
+   "point": "target_ground",
+   "texture": "ground_fissure_mono",
+   "size": 15.0,
+   "color": [
+    [
+     0.0,
+     "obsidian_soot"
+    ],
+    [
+     0.5,
+     "basalt_dark"
+    ],
+    [
+     1.0,
+     "obsidian_soot"
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.92
+    ],
+    [
+     0.08,
+     0.4
+    ],
+    [
+     0.76,
+     0.54
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ]
+  },
+  {
+   "name": "b3_target_magma_caldera_floor",
+   "kind": "mesh",
+   "beat": "3",
+   "at": 1.32,
+   "life": 1.22,
+   "point": "target_seam",
+   "shell": "ground_crack_disc",
+   "shape": "disc",
+   "material": "ForceField",
+   "texture": "ground_scorch_fissure",
+   "surface": 1,
+   "edgeFade": 0.16,
+   "color": [
+    [
+     0.0,
+     "white_hot"
+    ],
+    [
+     0.18,
+     "molten_gold"
+    ],
+    [
+     0.48,
+     "lava_orange"
+    ],
+    [
+     0.8,
+     "magma_red"
+    ],
+    [
+     1.0,
+     "obsidian_soot"
+    ]
+   ],
+   "scale": [
+    [
+     0.0,
+     [
+      2.2,
+      1.0,
+      2.2
+     ]
+    ],
+    [
+     0.1,
+     [
+      8.2,
+      1.0,
+      8.2
+     ]
+    ],
+    [
+     0.78,
+     [
+      8.8,
+      1.0,
+      8.8
+     ]
+    ],
+    [
+     1.0,
+     [
+      8.0,
+      1.0,
+      8.0
+     ]
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.9
+    ],
+    [
+     0.08,
+     0.04
+    ],
+    [
+     0.68,
+     0.24
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ]
+  },
+  {
+   "name": "b3_target_magma_veins_outer",
+   "kind": "mesh",
+   "beat": "3",
+   "at": 1.33,
+   "life": 1.2,
+   "point": "target_seam_hi",
+   "shell": "ground_crack_disc",
+   "shape": "disc",
+   "material": "ForceField",
+   "texture": "ground_fissure_mono",
+   "surface": 1,
+   "edgeFade": 0.18,
+   "rotate": [
+    0.0,
+    52.0,
+    0.0
+   ],
+   "color": [
+    [
+     0.0,
+     "molten_gold"
+    ],
+    [
+     0.32,
+     "lava_orange"
+    ],
+    [
+     0.72,
+     "magma_red"
+    ],
+    [
+     1.0,
+     "obsidian_soot"
+    ]
+   ],
+   "scale": [
+    [
+     0.0,
+     [
+      2.8,
+      1.0,
+      2.8
+     ]
+    ],
+    [
+     0.14,
+     [
+      10.4,
+      1.0,
+      10.4
+     ]
+    ],
+    [
+     0.8,
+     [
+      11.0,
+      1.0,
+      11.0
+     ]
+    ],
+    [
+     1.0,
+     [
+      10.0,
+      1.0,
+      10.0
+     ]
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.92
+    ],
+    [
+     0.1,
+     0.12
+    ],
+    [
+     0.7,
+     0.36
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ]
+  },
+  {
+   "name": "b3_target_volcano_fire_lit_base",
+   "kind": "sprite",
+   "beat": "3",
+   "at": 1.33,
+   "point": "target_ground",
+   "orientation": "FacingCameraWorldUp",
+   "groundLift": 5.2,
+   "texture": "sim_volcano_fire_fb",
+   "lit": {
+    "top": "sim_volcano_fire_fb_lit_top",
+    "left": "sim_volcano_fire_fb_lit_left",
+    "right": "sim_volcano_fire_fb_lit_right",
+    "back": "sim_volcano_fire_fb_lit_back",
+    "front": "sim_volcano_fire_fb_lit_front"
+   },
+   "flipbook": {
+    "layout": "4x4",
+    "mode": "OneShot",
+    "fps": 18
+   },
+   "count": 2,
+   "lifetime": [
+    0.76,
+    0.96
+   ],
+   "speed": [
+    3.5,
+    6.8
+   ],
+   "direction": "Top",
+   "spread": 14,
+   "drag": 2.0,
+   "acceleration": [
+    0.0,
+    6.5,
+    0.0
+   ],
+   "size": [
+    [
+     0.0,
+     9.5
+    ],
+    [
+     0.28,
+     17.5
+    ],
+    [
+     0.68,
+     19.0
+    ],
+    [
+     1.0,
+     15.5
+    ]
+   ],
+   "color": [
+    [
+     0.0,
+     "molten_gold"
+    ],
+    [
+     0.32,
+     "lava_orange"
+    ],
+    [
+     0.68,
+     "magma_red"
+    ],
+    [
+     1.0,
+     "obsidian_soot"
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.4
+    ],
+    [
+     0.1,
+     0.04
+    ],
+    [
+     0.72,
+     0.3
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ],
+   "lightEmission": 0.72,
+   "lightInfluence": 0.14,
+   "brightness": 1.12,
+   "rotation": [
+    -10,
+    10
+   ]
+  },
+  {
+   "name": "b3_target_fuel_blast_lit_crown",
+   "kind": "sprite",
+   "beat": "3",
+   "at": 1.38,
+   "point": "target_geyser_mid",
+   "orientation": "FacingCamera",
+   "texture": "real_fuel_blast_fb",
+   "lit": {
+    "top": "real_fuel_blast_fb_lit_top",
+    "left": "real_fuel_blast_fb_lit_left",
+    "right": "real_fuel_blast_fb_lit_right",
+    "back": "real_fuel_blast_fb_lit_back",
+    "front": "real_fuel_blast_fb_lit_front"
+   },
+   "flipbook": {
+    "layout": "4x4",
+    "mode": "OneShot",
+    "fps": 16
+   },
+   "count": 2,
+   "lifetime": [
+    0.7,
+    0.92
+   ],
+   "speed": [
+    4.5,
+    8.2
+   ],
+   "direction": "Top",
+   "spread": 18,
+   "drag": 2.0,
+   "acceleration": [
+    0.0,
+    6.2,
+    0.0
+   ],
+   "size": [
+    [
+     0.0,
+     8.5
+    ],
+    [
+     0.32,
+     16.5
+    ],
+    [
+     0.72,
+     18.0
+    ],
+    [
+     1.0,
+     14.5
+    ]
+   ],
+   "color": [
+    [
+     0.0,
+     "molten_gold"
+    ],
+    [
+     0.36,
+     "lava_orange"
+    ],
+    [
+     0.72,
+     "magma_red"
+    ],
+    [
+     1.0,
+     "obsidian_soot"
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.45
+    ],
+    [
+     0.12,
+     0.06
+    ],
+    [
+     0.72,
+     0.36
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ],
+   "lightEmission": 0.62,
+   "lightInfluence": 0.18,
+   "brightness": 1.06,
+   "rotation": [
+    -12,
+    12
+   ]
+  },
+  {
+   "name": "b3_target_vent_flame_jets",
+   "kind": "sprite",
+   "beat": "3",
+   "at": 1.34,
+   "point": "target_ground",
+   "orientation": "FacingCameraWorldUp",
+   "groundLift": 3.4,
+   "texture": "sim_volcano_fire_fb",
+   "flipbook": {
+    "layout": "4x4",
+    "mode": "OneShot",
+    "fps": 20
+   },
+   "count": 6,
+   "lifetime": [
+    0.54,
+    0.86
+   ],
+   "speed": [
+    8.5,
+    17.5
+   ],
+   "direction": "Top",
+   "spread": 24,
+   "drag": 2.2,
+   "acceleration": [
+    0.0,
+    7.0,
+    0.0
+   ],
+   "shape": {
+    "type": "Disc",
+    "size": [
+     3.6,
+     0.2,
+     3.6
+    ],
+    "inOut": "Outward"
+   },
+   "size": [
+    [
+     0.0,
+     4.2
+    ],
+    [
+     0.3,
+     8.8
+    ],
+    [
+     0.72,
+     10.6
+    ],
+    [
+     1.0,
+     9.2
+    ]
+   ],
+   "color": [
+    [
+     0.0,
+     "white_hot"
+    ],
+    [
+     0.24,
+     "molten_gold"
+    ],
+    [
+     0.58,
+     "lava_orange"
+    ],
+    [
+     0.88,
+     "magma_red"
+    ],
+    [
+     1.0,
+     "obsidian_soot"
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.55
+    ],
+    [
+     0.12,
+     0.1
+    ],
+    [
+     0.7,
+     0.48
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ],
+   "lightEmission": 0.78,
+   "lightInfluence": 0.14,
+   "brightness": 1.12,
+   "rotSpeed": [
+    -32,
+    32
+   ]
+  },
+  {
+   "name": "b3_target_pyroclastic_plume_lit",
+   "kind": "sprite",
+   "beat": "3",
+   "at": 1.38,
+   "point": "target_ground",
+   "orientation": "FacingCameraWorldUp",
+   "groundLift": 6.8,
+   "texture": "sim_pyroclastic_smoke_fb",
+   "lit": {
+    "top": "sim_pyroclastic_smoke_fb_lit_top",
+    "left": "sim_pyroclastic_smoke_fb_lit_left",
+    "right": "sim_pyroclastic_smoke_fb_lit_right",
+    "back": "sim_pyroclastic_smoke_fb_lit_back",
+    "front": "sim_pyroclastic_smoke_fb_lit_front"
+   },
+   "flipbook": {
+    "layout": "4x4",
+    "mode": "OneShot",
+    "fps": 13
+   },
+   "count": 2,
+   "lifetime": [
+    0.98,
+    1.18
+   ],
+   "speed": [
+    3.2,
+    6.8
+   ],
+   "direction": "Top",
+   "spread": 18,
+   "drag": 2.0,
+   "acceleration": [
+    0.0,
+    5.2,
+    0.0
+   ],
+   "size": [
+    [
+     0.0,
+     9.8
+    ],
+    [
+     0.32,
+     18.5
+    ],
+    [
+     0.75,
+     23.0
+    ],
+    [
+     1.0,
+     24.5
+    ]
+   ],
+   "color": [
+    [
+     0.0,
+     "basalt_mid"
+    ],
+    [
+     0.26,
+     "basalt_dark"
+    ],
+    [
+     0.65,
+     "obsidian_soot"
+    ],
+    [
+     1.0,
+     "obsidian_soot"
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.56
+    ],
+    [
+     0.14,
+     0.06
+    ],
+    [
+     0.72,
+     0.3
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ],
+   "lightEmission": 0.02,
+   "lightInfluence": 0.88,
+   "brightness": 0.86,
+   "rotation": [
+    -10,
+    10
+   ]
+  },
+  {
+   "name": "b3_target_soot_anvil_lit",
+   "kind": "sprite",
+   "beat": "3",
+   "at": 1.46,
+   "point": "target_geyser_top",
+   "orientation": "FacingCamera",
+   "texture": "real_diesel_smoke_fb",
+   "lit": {
+    "top": "real_diesel_smoke_fb_lit_top",
+    "left": "real_diesel_smoke_fb_lit_left",
+    "right": "real_diesel_smoke_fb_lit_right",
+    "back": "real_diesel_smoke_fb_lit_back",
+    "front": "real_diesel_smoke_fb_lit_front"
+   },
+   "flipbook": {
+    "layout": "4x4",
+    "mode": "OneShot",
+    "fps": 12
+   },
+   "count": 2,
+   "lifetime": [
+    0.88,
+    1.1
+   ],
+   "speed": [
+    2.4,
+    5.2
+   ],
+   "direction": "Top",
+   "spread": 32,
+   "drag": 2.3,
+   "acceleration": [
+    0.0,
+    3.2,
+    0.0
+   ],
+   "size": [
+    [
+     0.0,
+     9.6
+    ],
+    [
+     0.35,
+     18.0
+    ],
+    [
+     1.0,
+     23.0
+    ]
+   ],
+   "color": [
+    [
+     0.0,
+     "basalt_dark"
+    ],
+    [
+     0.42,
+     "obsidian_soot"
+    ],
+    [
+     1.0,
+     "obsidian_soot"
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.6
+    ],
+    [
+     0.16,
+     0.1
+    ],
+    [
+     0.74,
+     0.4
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ],
+   "lightEmission": 0.0,
+   "lightInfluence": 0.9,
+   "brightness": 0.82,
+   "rotation": [
+    -14,
+    14
+   ]
+  },
+  {
+   "name": "b3_target_shock_dust_onmat",
+   "kind": "sprite",
+   "beat": "3",
+   "at": 1.34,
+   "point": "target_ground",
+   "orientation": "FacingCameraWorldUp",
+   "groundLift": 2.4,
+   "texture": "real_dust_plume_fb",
+   "flipbook": {
+    "layout": "4x4",
+    "mode": "OneShot",
+    "fps": 14
+   },
+   "onMaterial": {
+    "Basalt|Slate|Rock|Concrete": {
+     "color": [
+      92,
+      84,
+      78
+     ],
+     "lightEmission": 0.04
+    },
+    "Sand|Ground|Grass": {
+     "color": [
+      174,
+      152,
+      126
+     ],
+     "lightEmission": 0.05
+    },
+    "Water": {
+     "color": [
+      182,
+      198,
+      210
+     ],
+     "lightEmission": 0.14
+    },
+    "*": {
+     "color": [
+      116,
+      108,
+      100
+     ],
+     "lightEmission": 0.04
+    }
+   },
+   "count": 14,
+   "lifetime": [
+    0.74,
+    1.16
+   ],
+   "speed": [
+    8.5,
+    17.5
+   ],
+   "direction": "Top",
+   "spread": 78,
+   "drag": 2.8,
+   "acceleration": [
+    0.0,
+    2.2,
+    0.0
+   ],
+   "shape": {
+    "type": "Disc",
+    "size": [
+     6.6,
+     0.2,
+     6.6
+    ],
+    "inOut": "Outward"
+   },
+   "size": [
+    [
+     0.0,
+     3.2
+    ],
+    [
+     0.34,
+     8.0
+    ],
+    [
+     1.0,
+     11.6
+    ]
+   ],
+   "color": [
+    [
+     0.0,
+     "pumice_dust"
+    ],
+    [
+     0.45,
+     "ash_grey"
+    ],
+    [
+     1.0,
+     "obsidian_soot"
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.7
+    ],
+    [
+     0.16,
+     0.18
+    ],
+    [
+     0.74,
+     0.5
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ],
+   "lightEmission": 0.04,
+   "lightInfluence": 0.85,
+   "brightness": 0.9,
+   "rotSpeed": [
+    -42,
+    42
+   ]
+  },
+  {
+   "name": "b3_target_volcanic_boulders",
+   "kind": "debris",
+   "beat": "3",
+   "at": 1.34,
+   "life": 1.14,
+   "point": "target_vent",
+   "count": 32,
+   "shape": "rock",
+   "material": "Basalt",
+   "color": [
+    [
+     0.0,
+     "basalt_dark"
+    ],
+    [
+     0.4,
+     "basalt_mid"
+    ],
+    [
+     1.0,
+     "obsidian_soot"
+    ]
+   ],
+   "size": [
+    0.5,
+    1.48
+   ],
+   "speed": [
+    19,
+    38
+   ],
+   "spread": 38,
+   "gravity": 46,
+   "floor": "hit",
+   "bursts": {
+    "count": 3,
+    "tilt": [
+     14,
+     52
+    ],
+    "cone": 24,
+    "stagger": 0.03,
+    "seed": 42
+   }
+  },
+  {
+   "name": "b3_target_geyser_embers",
+   "kind": "sprite",
+   "beat": "3",
+   "at": 1.34,
+   "point": "target_vent",
+   "orientation": "VelocityParallel",
+   "texture": "real_spark_streak",
+   "squash": 3.4,
+   "count": 56,
+   "lifetime": [
+    0.6,
+    1.16
+   ],
+   "speed": [
+    16.0,
+    36.0
+   ],
+   "direction": "Top",
+   "spread": 42,
+   "drag": 1.4,
+   "acceleration": [
+    0.0,
+    -14.0,
+    0.0
+   ],
+   "shape": {
+    "type": "Disc",
+    "size": [
+     4.4,
+     0.4,
+     4.4
+    ],
+    "inOut": "Outward"
+   },
+   "size": [
+    [
+     0.0,
+     0.6
+    ],
+    [
+     0.4,
+     0.46
+    ],
+    [
+     1.0,
+     0.14
+    ]
+   ],
+   "color": [
+    [
+     0.0,
+     "white_hot"
+    ],
+    [
+     0.25,
+     "molten_gold"
+    ],
+    [
+     0.62,
+     "lava_orange"
+    ],
+    [
+     1.0,
+     "magma_red"
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.2
+    ],
+    [
+     0.1,
+     0.02
+    ],
+    [
+     0.76,
+     0.4
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ],
+   "lightEmission": 0.92,
+   "brightness": 1.32
+  },
+  {
+   "name": "b3_target_geyser_light",
+   "kind": "light",
+   "beat": "3",
+   "at": 1.32,
+   "life": 1.2,
+   "point": "target_light",
+   "color": [
+    [
+     0.0,
+     "molten_gold"
+    ],
+    [
+     0.28,
+     "lava_orange"
+    ],
+    [
+     0.72,
+     "magma_red"
+    ],
+    [
+     1.0,
+     "magma_crust"
+    ]
+   ],
+   "range": [
+    [
+     0.0,
+     20
+    ],
+    [
+     0.18,
+     38
+    ],
+    [
+     0.65,
+     30
+    ],
+    [
+     1.0,
+     10
+    ]
+   ],
+   "brightness": [
+    [
+     0.0,
+     0.0
+    ],
+    [
+     0.1,
+     22.0
+    ],
+    [
+     0.44,
+     13.5
+    ],
+    [
+     0.78,
+     4.5
+    ],
+    [
+     1.0,
+     0.0
+    ]
+   ]
+  },
+  {
+   "name": "b3_corridor_bounce_light",
+   "kind": "light",
+   "beat": "3",
+   "at": 1.34,
+   "life": 1.08,
+   "point": "corridor_bounce",
+   "color": [
+    [
+     0.0,
+     "lava_orange"
+    ],
+    [
+     0.55,
+     "magma_red"
+    ],
+    [
+     1.0,
+     "magma_crust"
+    ]
+   ],
+   "range": [
+    [
+     0.0,
+     24
+    ],
+    [
+     0.35,
+     34
+    ],
+    [
+     1.0,
+     12
+    ]
+   ],
+   "brightness": [
+    [
+     0.0,
+     0.0
+    ],
+    [
+     0.14,
+     11.0
+    ],
+    [
+     0.6,
+     4.8
+    ],
+    [
+     1.0,
+     0.0
+    ]
+   ]
+  },
+  {
+   "name": "b3_target_eruption_shake",
+   "kind": "shake",
+   "beat": "3",
+   "at": 1.32,
+   "life": 0.58,
+   "amplitude": [
+    [
+     0.0,
+     0.0
+    ],
+    [
+     0.08,
+     1.05
+    ],
+    [
+     0.32,
+     0.55
+    ],
+    [
+     0.75,
+     0.16
+    ],
+    [
+     1.0,
+     0.0
+    ]
+   ],
+   "kick": [
+    0.85,
+    -0.65
+   ]
+  },
+  {
+   "name": "b3_target_eruption_fov",
+   "kind": "fov",
+   "beat": "3",
+   "at": 1.32,
+   "life": 0.46,
+   "delta": [
+    [
+     0.0,
+     0.0
+    ],
+    [
+     0.12,
+     4.2
+    ],
+    [
+     0.48,
+     1.2
+    ],
+    [
+     1.0,
+     0.0
+    ]
+   ]
+  },
+  {
+   "name": "b3_ash_camera_lens",
+   "kind": "lens",
+   "beat": "3",
+   "at": 1.34,
+   "life": 0.88,
+   "point": "target_vent",
+   "aberration": [
+    [
+     0.0,
+     0.07
+    ],
+    [
+     0.22,
+     0.02
+    ],
+    [
+     0.55,
+     0.0
+    ],
+    [
+     1.0,
+     0.0
+    ]
+   ],
+   "vignette": [
+    [
+     0.0,
+     0.0
+    ],
+    [
+     0.12,
+     0.16
+    ],
+    [
+     0.65,
+     0.06
+    ],
+    [
+     1.0,
+     0.0
+    ]
+   ],
+   "vignetteColor": "obsidian_soot"
+  }
+ ]
+}

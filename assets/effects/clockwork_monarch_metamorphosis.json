@@ -1,0 +1,2038 @@
+{
+ "version": 3,
+ "tier": "simple",
+ "mode": "burst",
+ "name": "clockwork_monarch_metamorphosis",
+ "about": "Clockwork Monarch Metamorphosis (v3.3 Living Motion Masterpiece #4 — 2.65s mechanical antique-bronze filigree & iridescent morpho-cyan opal butterfly swarm, 18 focused layers, 0% Neon, ZERO R6 rig, ZERO ground decals, ZERO magic rings, ZERO radial explosions): a poised bronze-opal chrysalis monarch compresses with backIn anticipation before exploding outward in an expoOut burst launching staggered waves of truly vertex-flapping butterfly_wing_flap swallowtail monarchs (+48 to -30 deg hinged wingbeats with tip flex lag, 1:1 butterfly_filigree_opal UVs) along VfxTech.orbit 3D curved Fibonacci helical spirals with tangent banking, golden echo afterimages, whipping dynamic-curve filigree wake beams, and constellation_vortex_field swirling golden pollen.",
+ "meta": {
+  "visual_read": "A poised antique-bronze and morpho-opal monarch chrysalis compresses in anticipation before bursting outward in staggered waves of truly flapping swallowtail butterflies banking up 3D curved Fibonacci spirals with golden echo trails, whipping filigree wake ribbons, and swirling vortex pollen.",
+  "uniqueness_brief": {
+   "metaphor": "Clockwork Bronze Filigree & Iridescent Opal Butterfly Metamorphosis",
+   "spatial_origin": "asymmetric_midair",
+   "rhythm_mode": "multi_pulse",
+   "value_strategy": "refractive_transparent",
+   "banned_cliches": [
+    "no_radial_explosion",
+    "no_ground_decal",
+    "no_magic_ring"
+   ]
+  }
+ },
+ "vfx_category": "organic_strand",
+ "scale_tier": "medium",
+ "art_style": "realistic_pbr",
+ "gameplay_role": "buff_aura",
+ "duration": 2.65,
+ "hits": [
+  0.54,
+  1.12,
+  1.66
+ ],
+ "beats": {
+  "chrysalis_anticipation": 0.06,
+  "explosive_unfurl_burst": 0.34,
+  "apex_helix_hover": 1.08,
+  "graceful_ascent_resolve": 2.02
+ },
+ "booth": {
+  "scene": "bare",
+  "stage": "studio",
+  "sky": "studio_dark",
+  "ground": "Basalt",
+  "hideMarkers": true,
+  "motion": {
+   "actor": false,
+   "weapon": false
+  },
+  "views": [
+   "hero",
+   "side",
+   "front",
+   "top"
+  ],
+  "viewDefs": {
+   "hero": {
+    "pos": [
+     6.2,
+     3.8,
+     6.4
+    ],
+    "look": [
+     0.0,
+     3.05,
+     0.0
+    ],
+    "fov": 46
+   },
+   "side": {
+    "pos": [
+     9.8,
+     3.6,
+     0.0
+    ],
+    "look": [
+     0.0,
+     3.05,
+     0.0
+    ],
+    "fov": 45
+   },
+   "front": {
+    "pos": [
+     0.0,
+     3.6,
+     9.8
+    ],
+    "look": [
+     0.0,
+     3.05,
+     0.0
+    ],
+    "fov": 45
+   },
+   "top": {
+    "pos": [
+     0.0,
+     12.2,
+     1.8
+    ],
+    "look": [
+     0.0,
+     2.8,
+     0.0
+    ],
+    "fov": 46
+   }
+  }
+ },
+ "palette": {
+  "antique_bronze_sovereign": [
+   118,
+   90,
+   58
+  ],
+  "gilded_patina_bronze": [
+   94,
+   68,
+   40
+  ],
+  "deep_morpho_opal": [
+   52,
+   144,
+   174
+  ],
+  "obsidian_filigree_core": [
+   42,
+   34,
+   28
+  ],
+  "burnished_brass": [
+   178,
+   130,
+   52
+  ],
+  "champagne_gold": [
+   232,
+   186,
+   90
+  ],
+  "pollen_amber": [
+   202,
+   136,
+   42
+  ],
+  "morpho_opal_cyan": [
+   42,
+   172,
+   204
+  ],
+  "deep_teal_opal": [
+   16,
+   84,
+   112
+  ],
+  "studio_gold_key": [
+   226,
+   186,
+   118
+  ],
+  "studio_opal_rim": [
+   76,
+   182,
+   210
+  ]
+ },
+ "points": {
+  "chrysalis_core": [
+   0.0,
+   2.0,
+   0.0
+  ],
+  "orbit_core_east": [
+   0.25,
+   2.05,
+   0.25
+  ],
+  "orbit_core_west": [
+   -0.25,
+   2.15,
+   -0.2
+  ],
+  "orbit_anchor_east": [
+   2.35,
+   2.1,
+   0.0
+  ],
+  "orbit_anchor_west": [
+   -2.35,
+   2.2,
+   0.0
+  ],
+  "orbit_anchor_south": [
+   0.0,
+   2.25,
+   2.35
+  ],
+  "orbit_anchor_north": [
+   0.0,
+   2.4,
+   -2.35
+  ],
+  "orbit_anchor_crown": [
+   2.35,
+   2.55,
+   -1.05
+  ],
+  "pollen_slipstream": [
+   0.0,
+   2.6,
+   0.0
+  ],
+  "brass_key_light_pos": [
+   4.2,
+   6.4,
+   4.4
+  ],
+  "opal_rim_light_pos": [
+   -4.2,
+   5.8,
+   -3.8
+  ]
+ },
+ "layers": [
+  {
+   "name": "sfx_chrysalis_tension_chime",
+   "kind": "sound",
+   "beat": "chrysalis_anticipation",
+   "at": 0.08,
+   "sound": "constellation_gather_chime",
+   "volume": 0.72,
+   "pitch": [
+    1.04,
+    1.12
+   ],
+   "point": "chrysalis_core"
+  },
+  {
+   "name": "sfx_burst_wing_flutter",
+   "kind": "sound",
+   "beat": "explosive_unfurl_burst",
+   "at": 0.34,
+   "sound": "origami_paper_flutter_swarm",
+   "volume": 0.82,
+   "pitch": [
+    0.98,
+    1.08
+   ],
+   "point": [
+    0.0,
+    3.0,
+    0.0
+   ]
+  },
+  {
+   "name": "sfx_apex_opal_harmonic",
+   "kind": "sound",
+   "beat": "apex_helix_hover",
+   "at": 1.18,
+   "sound": "harmonic_chime_swell",
+   "volume": 0.74,
+   "pitch": [
+    1.02,
+    1.1
+   ],
+   "point": [
+    0.0,
+    4.2,
+    0.0
+   ]
+  },
+  {
+   "name": "light_warm_brass_key",
+   "kind": "light",
+   "beat": "chrysalis_anticipation",
+   "at": 0.04,
+   "life": 2.52,
+   "point": "brass_key_light_pos",
+   "color": [
+    [
+     0.0,
+     "burnished_brass",
+     "backIn"
+    ],
+    [
+     0.14,
+     "champagne_gold",
+     "expoOut"
+    ],
+    [
+     0.55,
+     "studio_gold_key",
+     "cubicInOut"
+    ],
+    [
+     1.0,
+     "burnished_brass"
+    ]
+   ],
+   "brightness": [
+    [
+     0.0,
+     0.22,
+     "backIn"
+    ],
+    [
+     0.12,
+     0.16,
+     "expoOut"
+    ],
+    [
+     0.2,
+     1.12,
+     "settle"
+    ],
+    [
+     0.76,
+     0.86,
+     "quadIn"
+    ],
+    [
+     1.0,
+     0.0
+    ]
+   ],
+   "range": 14.0
+  },
+  {
+   "name": "light_morpho_opal_rim",
+   "kind": "light",
+   "beat": "chrysalis_anticipation",
+   "at": 0.08,
+   "life": 2.46,
+   "point": "opal_rim_light_pos",
+   "color": [
+    [
+     0.0,
+     "deep_teal_opal",
+     "backIn"
+    ],
+    [
+     0.18,
+     "morpho_opal_cyan",
+     "expoOut"
+    ],
+    [
+     0.65,
+     "studio_opal_rim",
+     "cubicInOut"
+    ],
+    [
+     1.0,
+     "deep_teal_opal"
+    ]
+   ],
+   "brightness": [
+    [
+     0.0,
+     0.18,
+     "backIn"
+    ],
+    [
+     0.12,
+     0.14,
+     "expoOut"
+    ],
+    [
+     0.22,
+     0.98,
+     "settle"
+    ],
+    [
+     0.78,
+     0.72,
+     "quadIn"
+    ],
+    [
+     1.0,
+     0.0
+    ]
+   ],
+   "range": 14.0
+  },
+  {
+   "name": "b1_chrysalis_sovereign_core",
+   "kind": "mesh",
+   "beat": "chrysalis_anticipation",
+   "at": 0.04,
+   "life": 2.48,
+   "point": "chrysalis_core",
+   "shape": "seq",
+   "pivot": "origin",
+   "params": {
+    "seq": "butterfly_wing_flap",
+    "fps": 30,
+    "loop": true
+   },
+   "texture": "butterfly_filigree_opal",
+   "surface": 1,
+   "smooth": true,
+   "material": "SmoothPlastic",
+   "color": "antique_bronze_sovereign",
+   "reflectance": 0.48,
+   "roughness": 0.36,
+   "glow": 0.02,
+   "echo": {
+    "count": 2,
+    "lag": 0.055,
+    "fade": 0.34,
+    "shrink": 0.88
+   },
+   "move": [
+    [
+     0.0,
+     [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "backIn"
+    ],
+    [
+     0.12,
+     [
+      0.0,
+      -0.28,
+      0.0
+     ],
+     "expoOut"
+    ],
+    [
+     0.32,
+     [
+      0.85,
+      1.15,
+      0.65
+     ],
+     "settle"
+    ],
+    [
+     0.72,
+     [
+      0.25,
+      1.75,
+      -0.65
+     ],
+     "cubicInOut"
+    ],
+    [
+     1.0,
+     [
+      -1.35,
+      2.75,
+      -1.15
+     ]
+    ]
+   ],
+   "rotate": [
+    [
+     0.0,
+     [
+      16,
+      -42,
+      0
+     ],
+     "backIn"
+    ],
+    [
+     0.12,
+     [
+      4,
+      -48,
+      -8
+     ],
+     "expoOut"
+    ],
+    [
+     0.32,
+     [
+      38,
+      -12,
+      -26
+     ],
+     "settle"
+    ],
+    [
+     0.72,
+     [
+      32,
+      54,
+      -14
+     ],
+     "cubicInOut"
+    ],
+    [
+     1.0,
+     [
+      44,
+      128,
+      18
+     ]
+    ]
+   ],
+   "scale": [
+    [
+     0.0,
+     [
+      1.25,
+      1.25,
+      1.25
+     ],
+     "backIn"
+    ],
+    [
+     0.12,
+     [
+      0.82,
+      0.82,
+      0.82
+     ],
+     "backOut"
+    ],
+    [
+     0.22,
+     [
+      3.25,
+      3.25,
+      3.25
+     ],
+     "settle"
+    ],
+    [
+     0.78,
+     [
+      3.05,
+      3.05,
+      3.05
+     ],
+     "quadIn"
+    ],
+    [
+     1.0,
+     [
+      0.95,
+      0.95,
+      0.95
+     ]
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.65,
+     "expoOut"
+    ],
+    [
+     0.06,
+     0.0,
+     "linear"
+    ],
+    [
+     0.84,
+     0.0,
+     "quadIn"
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ]
+  },
+  {
+   "name": "b2_monarch_orbit_sovereign_a",
+   "kind": "mesh",
+   "beat": "explosive_unfurl_burst",
+   "at": 0.34,
+   "life": 2.2,
+   "point": "orbit_core_east",
+   "shape": "seq",
+   "pivot": "origin",
+   "params": {
+    "seq": "butterfly_wing_flap",
+    "fps": 32,
+    "loop": true
+   },
+   "texture": "butterfly_filigree_opal",
+   "surface": 1,
+   "smooth": true,
+   "material": "SmoothPlastic",
+   "color": "antique_bronze_sovereign",
+   "reflectance": 0.48,
+   "roughness": 0.35,
+   "glow": 0.02,
+   "rotate": [
+    22,
+    0,
+    0
+   ],
+   "orbit": {
+    "radius": [
+     0.35,
+     2.45
+    ],
+    "height": [
+     -0.25,
+     2.35
+    ],
+    "turns": 0.72,
+    "phase": 24,
+    "tilt": 7,
+    "bank": 28,
+    "ease": "expoOut",
+    "keys": 24
+   },
+   "echo": {
+    "count": 2,
+    "lag": 0.055,
+    "fade": 0.32,
+    "shrink": 0.88
+   },
+   "scale": [
+    [
+     0.0,
+     [
+      0.32,
+      0.32,
+      0.32
+     ],
+     "backOut"
+    ],
+    [
+     0.12,
+     [
+      3.1,
+      3.1,
+      3.1
+     ],
+     "settle"
+    ],
+    [
+     0.78,
+     [
+      2.9,
+      2.9,
+      2.9
+     ],
+     "quadIn"
+    ],
+    [
+     1.0,
+     [
+      0.85,
+      0.85,
+      0.85
+     ]
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.85,
+     "expoOut"
+    ],
+    [
+     0.08,
+     0.0,
+     "linear"
+    ],
+    [
+     0.82,
+     0.0,
+     "quadIn"
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ]
+  },
+  {
+   "name": "b2_monarch_orbit_opal_b",
+   "kind": "mesh",
+   "beat": "explosive_unfurl_burst",
+   "at": 0.38,
+   "life": 2.16,
+   "point": "orbit_core_west",
+   "shape": "seq",
+   "pivot": "origin",
+   "params": {
+    "seq": "butterfly_wing_flap",
+    "fps": 34,
+    "loop": true
+   },
+   "texture": "butterfly_filigree_opal",
+   "surface": 1,
+   "smooth": true,
+   "material": "Glass",
+   "color": "deep_morpho_opal",
+   "reflectance": 0.44,
+   "roughness": 0.34,
+   "glow": 0.04,
+   "rotate": [
+    24,
+    0,
+    0
+   ],
+   "orbit": {
+    "radius": [
+     0.35,
+     2.15
+    ],
+    "height": [
+     -0.15,
+     2.25
+    ],
+    "turns": 0.72,
+    "phase": 162,
+    "tilt": -6,
+    "bank": 28,
+    "ease": "expoOut",
+    "keys": 24
+   },
+   "scale": [
+    [
+     0.0,
+     [
+      0.28,
+      0.28,
+      0.28
+     ],
+     "backOut"
+    ],
+    [
+     0.12,
+     [
+      2.9,
+      2.9,
+      2.9
+     ],
+     "settle"
+    ],
+    [
+     0.78,
+     [
+      2.7,
+      2.7,
+      2.7
+     ],
+     "quadIn"
+    ],
+    [
+     1.0,
+     [
+      0.78,
+      0.78,
+      0.78
+     ]
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.9,
+     "expoOut"
+    ],
+    [
+     0.08,
+     0.06,
+     "linear"
+    ],
+    [
+     0.8,
+     0.1,
+     "quadIn"
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ]
+  },
+  {
+   "name": "b2_monarch_orbit_gilded_c",
+   "kind": "mesh",
+   "beat": "explosive_unfurl_burst",
+   "at": 0.44,
+   "life": 2.1,
+   "point": "orbit_anchor_east",
+   "shape": "seq",
+   "pivot": "origin",
+   "params": {
+    "seq": "butterfly_wing_flap",
+    "fps": 29,
+    "loop": true
+   },
+   "texture": "butterfly_filigree_opal",
+   "surface": 1,
+   "smooth": true,
+   "material": "SmoothPlastic",
+   "color": "gilded_patina_bronze",
+   "reflectance": 0.5,
+   "roughness": 0.34,
+   "glow": 0.0,
+   "rotate": [
+    22,
+    0,
+    0
+   ],
+   "orbit": {
+    "radius": [
+     2.1,
+     1.65
+    ],
+    "height": [
+     -0.3,
+     2.1
+    ],
+    "turns": 0.42,
+    "phase": 182,
+    "tilt": 5,
+    "bank": 26,
+    "ease": "expoOut",
+    "keys": 24
+   },
+   "scale": [
+    [
+     0.0,
+     [
+      0.3,
+      0.3,
+      0.3
+     ],
+     "backOut"
+    ],
+    [
+     0.12,
+     [
+      2.95,
+      2.95,
+      2.95
+     ],
+     "settle"
+    ],
+    [
+     0.8,
+     [
+      2.75,
+      2.75,
+      2.75
+     ],
+     "quadIn"
+    ],
+    [
+     1.0,
+     [
+      0.78,
+      0.78,
+      0.78
+     ]
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.86,
+     "expoOut"
+    ],
+    [
+     0.08,
+     0.0,
+     "linear"
+    ],
+    [
+     0.82,
+     0.0,
+     "quadIn"
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ]
+  },
+  {
+   "name": "b2_monarch_orbit_patina_d",
+   "kind": "mesh",
+   "beat": "explosive_unfurl_burst",
+   "at": 0.5,
+   "life": 2.04,
+   "point": "orbit_anchor_west",
+   "shape": "seq",
+   "pivot": "origin",
+   "params": {
+    "seq": "butterfly_wing_flap",
+    "fps": 27,
+    "loop": true
+   },
+   "texture": "butterfly_filigree_opal",
+   "surface": 1,
+   "smooth": true,
+   "material": "SmoothPlastic",
+   "color": [
+    [
+     0.0,
+     "obsidian_filigree_core",
+     "expoOut"
+    ],
+    [
+     0.38,
+     "gilded_patina_bronze",
+     "cubicInOut"
+    ],
+    [
+     0.72,
+     "antique_bronze_sovereign",
+     "quadIn"
+    ],
+    [
+     1.0,
+     "obsidian_filigree_core"
+    ]
+   ],
+   "reflectance": 0.46,
+   "roughness": 0.38,
+   "glow": 0.0,
+   "rotate": [
+    24,
+    0,
+    0
+   ],
+   "orbit": {
+    "radius": [
+     2.1,
+     1.65
+    ],
+    "height": [
+     -0.2,
+     2.05
+    ],
+    "turns": 0.44,
+    "phase": 2,
+    "tilt": -5,
+    "bank": 28,
+    "ease": "expoOut",
+    "keys": 24
+   },
+   "scale": [
+    [
+     0.0,
+     [
+      0.3,
+      0.3,
+      0.3
+     ],
+     "backOut"
+    ],
+    [
+     0.12,
+     [
+      2.9,
+      2.9,
+      2.9
+     ],
+     "settle"
+    ],
+    [
+     0.8,
+     [
+      2.7,
+      2.7,
+      2.7
+     ],
+     "quadIn"
+    ],
+    [
+     1.0,
+     [
+      0.75,
+      0.75,
+      0.75
+     ]
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.86,
+     "expoOut"
+    ],
+    [
+     0.08,
+     0.0,
+     "linear"
+    ],
+    [
+     0.82,
+     0.0,
+     "quadIn"
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ]
+  },
+  {
+   "name": "b2_monarch_orbit_brass_e",
+   "kind": "mesh",
+   "beat": "explosive_unfurl_burst",
+   "at": 0.6,
+   "life": 1.96,
+   "point": "orbit_anchor_south",
+   "shape": "seq",
+   "pivot": "origin",
+   "params": {
+    "seq": "butterfly_wing_flap",
+    "fps": 31,
+    "loop": true
+   },
+   "texture": "butterfly_filigree_opal",
+   "surface": 1,
+   "smooth": true,
+   "material": "SmoothPlastic",
+   "color": "gilded_patina_bronze",
+   "reflectance": 0.5,
+   "roughness": 0.34,
+   "glow": 0.0,
+   "rotate": [
+    22,
+    0,
+    0
+   ],
+   "orbit": {
+    "radius": [
+     2.05,
+     1.7
+    ],
+    "height": [
+     -0.2,
+     2.05
+    ],
+    "turns": 0.44,
+    "phase": -92,
+    "tilt": 6,
+    "bank": 26,
+    "ease": "expoOut",
+    "keys": 24
+   },
+   "scale": [
+    [
+     0.0,
+     [
+      0.26,
+      0.26,
+      0.26
+     ],
+     "backOut"
+    ],
+    [
+     0.12,
+     [
+      2.7,
+      2.7,
+      2.7
+     ],
+     "settle"
+    ],
+    [
+     0.8,
+     [
+      2.5,
+      2.5,
+      2.5
+     ],
+     "quadIn"
+    ],
+    [
+     1.0,
+     [
+      0.7,
+      0.7,
+      0.7
+     ]
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.86,
+     "expoOut"
+    ],
+    [
+     0.08,
+     0.0,
+     "linear"
+    ],
+    [
+     0.82,
+     0.0,
+     "quadIn"
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ]
+  },
+  {
+   "name": "b3_monarch_orbit_opal_f",
+   "kind": "mesh",
+   "beat": "apex_helix_hover",
+   "at": 0.86,
+   "life": 1.72,
+   "point": "orbit_anchor_north",
+   "shape": "seq",
+   "pivot": "origin",
+   "params": {
+    "seq": "butterfly_wing_flap",
+    "fps": 33,
+    "loop": true
+   },
+   "texture": "butterfly_filigree_opal",
+   "surface": 1,
+   "smooth": true,
+   "material": "Glass",
+   "color": "deep_morpho_opal",
+   "reflectance": 0.44,
+   "roughness": 0.34,
+   "glow": 0.04,
+   "rotate": [
+    24,
+    0,
+    0
+   ],
+   "orbit": {
+    "radius": [
+     2.05,
+     1.7
+    ],
+    "height": [
+     -0.1,
+     2.0
+    ],
+    "turns": 0.44,
+    "phase": 88,
+    "tilt": -6,
+    "bank": 28,
+    "ease": "expoOut",
+    "keys": 24
+   },
+   "scale": [
+    [
+     0.0,
+     [
+      0.28,
+      0.28,
+      0.28
+     ],
+     "backOut"
+    ],
+    [
+     0.12,
+     [
+      2.75,
+      2.75,
+      2.75
+     ],
+     "settle"
+    ],
+    [
+     0.78,
+     [
+      2.5,
+      2.5,
+      2.5
+     ],
+     "quadIn"
+    ],
+    [
+     1.0,
+     [
+      0.68,
+      0.68,
+      0.68
+     ]
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.9,
+     "expoOut"
+    ],
+    [
+     0.08,
+     0.06,
+     "linear"
+    ],
+    [
+     0.8,
+     0.12,
+     "quadIn"
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ]
+  },
+  {
+   "name": "b3_monarch_orbit_crown_g",
+   "kind": "mesh",
+   "beat": "apex_helix_hover",
+   "at": 1.0,
+   "life": 1.58,
+   "point": "orbit_anchor_crown",
+   "shape": "seq",
+   "pivot": "origin",
+   "params": {
+    "seq": "butterfly_wing_flap",
+    "fps": 28,
+    "loop": true
+   },
+   "texture": "butterfly_filigree_opal",
+   "surface": 1,
+   "smooth": true,
+   "material": "SmoothPlastic",
+   "color": "antique_bronze_sovereign",
+   "reflectance": 0.5,
+   "roughness": 0.34,
+   "glow": 0.02,
+   "rotate": [
+    22,
+    0,
+    0
+   ],
+   "orbit": {
+    "radius": [
+     2.05,
+     1.65
+    ],
+    "height": [
+     0.0,
+     1.9
+    ],
+    "turns": 0.4,
+    "phase": 156,
+    "tilt": 6,
+    "bank": 24,
+    "ease": "expoOut",
+    "keys": 24
+   },
+   "scale": [
+    [
+     0.0,
+     [
+      0.3,
+      0.3,
+      0.3
+     ],
+     "backOut"
+    ],
+    [
+     0.14,
+     [
+      3.0,
+      3.0,
+      3.0
+     ],
+     "settle"
+    ],
+    [
+     0.8,
+     [
+      2.7,
+      2.7,
+      2.7
+     ],
+     "quadIn"
+    ],
+    [
+     1.0,
+     [
+      0.72,
+      0.72,
+      0.72
+     ]
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.86,
+     "expoOut"
+    ],
+    [
+     0.08,
+     0.0,
+     "linear"
+    ],
+    [
+     0.8,
+     0.0,
+     "quadIn"
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ]
+  },
+  {
+   "name": "b2_whip_filigree_beam_a",
+   "kind": "beam",
+   "beat": "explosive_unfurl_burst",
+   "at": 0.34,
+   "life": 1.94,
+   "from": [
+    1.85,
+    1.4,
+    -1.65
+   ],
+   "to": [
+    -1.75,
+    4.45,
+    1.65
+   ],
+   "fromMove": [
+    [
+     0.0,
+     [
+      -1.4,
+      0.4,
+      1.2
+     ],
+     "expoOut"
+    ],
+    [
+     0.22,
+     [
+      0.4,
+      0.0,
+      -0.3
+     ],
+     "cubicInOut"
+    ],
+    [
+     0.68,
+     [
+      -0.35,
+      0.55,
+      0.4
+     ],
+     "settle"
+    ],
+    [
+     1.0,
+     [
+      0.2,
+      1.1,
+      -0.25
+     ]
+    ]
+   ],
+   "toMove": [
+    [
+     0.0,
+     [
+      1.4,
+      -2.2,
+      -1.2
+     ],
+     "expoOut"
+    ],
+    [
+     0.24,
+     [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "cubicInOut"
+    ],
+    [
+     0.68,
+     [
+      0.45,
+      0.35,
+      -0.45
+     ],
+     "settle"
+    ],
+    [
+     1.0,
+     [
+      -0.2,
+      0.7,
+      0.25
+     ]
+    ]
+   ],
+   "curveAxis": [
+    1,
+    0,
+    -1
+   ],
+   "curve": [
+    [
+     0.0,
+     [
+      0.3,
+      -0.3
+     ],
+     "expoOut"
+    ],
+    [
+     0.22,
+     [
+      5.2,
+      -4.8
+     ],
+     "backOut"
+    ],
+    [
+     0.6,
+     [
+      -4.2,
+      4.6
+     ],
+     "cubicInOut"
+    ],
+    [
+     1.0,
+     [
+      2.0,
+      -1.8
+     ]
+    ]
+   ],
+   "texture": "butterfly_gold_pollen",
+   "speed": 1.6,
+   "segments": 24,
+   "faceCamera": true,
+   "width": [
+    [
+     0.0,
+     0.06,
+     "expoOut"
+    ],
+    [
+     0.18,
+     0.6,
+     "settle"
+    ],
+    [
+     0.7,
+     0.44,
+     "quadIn"
+    ],
+    [
+     1.0,
+     0.05
+    ]
+   ],
+   "color": [
+    [
+     0.0,
+     "burnished_brass",
+     "expoOut"
+    ],
+    [
+     0.32,
+     "champagne_gold",
+     "cubicInOut"
+    ],
+    [
+     0.72,
+     "morpho_opal_cyan",
+     "quadIn"
+    ],
+    [
+     1.0,
+     "deep_teal_opal"
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.96,
+     "expoOut"
+    ],
+    [
+     0.12,
+     0.22,
+     "linear"
+    ],
+    [
+     0.72,
+     0.34,
+     "quadIn"
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ],
+   "lightEmission": 0.56
+  },
+  {
+   "name": "b2_whip_filigree_beam_b",
+   "kind": "beam",
+   "beat": "explosive_unfurl_burst",
+   "at": 0.44,
+   "life": 1.84,
+   "from": [
+    -1.75,
+    1.6,
+    1.55
+   ],
+   "to": [
+    1.65,
+    4.65,
+    -1.45
+   ],
+   "fromMove": [
+    [
+     0.0,
+     [
+      1.3,
+      0.35,
+      -1.1
+     ],
+     "expoOut"
+    ],
+    [
+     0.22,
+     [
+      -0.3,
+      0.0,
+      0.25
+     ],
+     "cubicInOut"
+    ],
+    [
+     0.68,
+     [
+      0.3,
+      0.5,
+      -0.35
+     ],
+     "settle"
+    ],
+    [
+     1.0,
+     [
+      -0.15,
+      1.0,
+      0.2
+     ]
+    ]
+   ],
+   "toMove": [
+    [
+     0.0,
+     [
+      -1.3,
+      -2.1,
+      1.1
+     ],
+     "expoOut"
+    ],
+    [
+     0.24,
+     [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "cubicInOut"
+    ],
+    [
+     0.68,
+     [
+      -0.4,
+      0.3,
+      0.4
+     ],
+     "settle"
+    ],
+    [
+     1.0,
+     [
+      0.2,
+      0.65,
+      -0.2
+     ]
+    ]
+   ],
+   "curveAxis": [
+    -1,
+    0,
+    1
+   ],
+   "curve": [
+    [
+     0.0,
+     [
+      -0.3,
+      0.3
+     ],
+     "expoOut"
+    ],
+    [
+     0.22,
+     [
+      -4.8,
+      4.6
+     ],
+     "backOut"
+    ],
+    [
+     0.62,
+     [
+      4.0,
+      -4.4
+     ],
+     "cubicInOut"
+    ],
+    [
+     1.0,
+     [
+      -1.8,
+      1.6
+     ]
+    ]
+   ],
+   "texture": "butterfly_gold_pollen",
+   "speed": 1.45,
+   "segments": 24,
+   "faceCamera": true,
+   "width": [
+    [
+     0.0,
+     0.06,
+     "expoOut"
+    ],
+    [
+     0.2,
+     0.54,
+     "settle"
+    ],
+    [
+     0.72,
+     0.38,
+     "quadIn"
+    ],
+    [
+     1.0,
+     0.05
+    ]
+   ],
+   "color": [
+    [
+     0.0,
+     "deep_teal_opal",
+     "expoOut"
+    ],
+    [
+     0.36,
+     "morpho_opal_cyan",
+     "cubicInOut"
+    ],
+    [
+     0.76,
+     "champagne_gold",
+     "quadIn"
+    ],
+    [
+     1.0,
+     "burnished_brass"
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.96,
+     "expoOut"
+    ],
+    [
+     0.14,
+     0.26,
+     "linear"
+    ],
+    [
+     0.74,
+     0.38,
+     "quadIn"
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ],
+   "lightEmission": 0.54
+  },
+  {
+   "name": "b1_vortex_pollen_swarm",
+   "kind": "swarm",
+   "beat": "chrysalis_anticipation",
+   "at": 0.1,
+   "life": 2.42,
+   "spawn": 0.34,
+   "count": 40,
+   "shape": "Ball",
+   "material": "SmoothPlastic",
+   "point": "chrysalis_core",
+   "radius": 1.8,
+   "speed": [
+    1.4,
+    3.2
+   ],
+   "lifetime": [
+    1.65,
+    1.95
+   ],
+   "drag": 0.8,
+   "size": [
+    [
+     0.0,
+     0.06,
+     "expoOut"
+    ],
+    [
+     0.18,
+     0.16,
+     "settle"
+    ],
+    [
+     0.76,
+     0.13,
+     "quadIn"
+    ],
+    [
+     1.0,
+     0.03
+    ]
+   ],
+   "color": [
+    [
+     0.0,
+     "burnished_brass",
+     "expoOut"
+    ],
+    [
+     0.35,
+     "champagne_gold",
+     "cubicInOut"
+    ],
+    [
+     0.72,
+     "morpho_opal_cyan",
+     "quadIn"
+    ],
+    [
+     1.0,
+     "obsidian_filigree_core"
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.8,
+     "expoOut"
+    ],
+    [
+     0.14,
+     0.06,
+     "linear"
+    ],
+    [
+     0.8,
+     0.18,
+     "quadIn"
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ],
+   "field": {
+    "name": "constellation_vortex_field",
+    "follow": 4.8,
+    "gain": [
+     [
+      0.0,
+      0.35,
+      "backIn"
+     ],
+     [
+      0.16,
+      2.2,
+      "expoOut"
+     ],
+     [
+      0.56,
+      0.48,
+      "cubicInOut"
+     ],
+     [
+      0.84,
+      1.45,
+      "quadIn"
+     ],
+     [
+      1.0,
+      0.65
+     ]
+    ]
+   }
+  },
+  {
+   "name": "b2_burst_gold_pollen_plume",
+   "kind": "sprite",
+   "beat": "explosive_unfurl_burst",
+   "at": 0.34,
+   "for": 0.4,
+   "rate": 32,
+   "point": "chrysalis_core",
+   "orientation": "FacingCamera",
+   "texture": "butterfly_gold_pollen",
+   "shape": {
+    "type": "Cylinder",
+    "size": [
+     1.9,
+     0.7,
+     1.9
+    ],
+    "style": "Volume"
+   },
+   "lifetime": [
+    0.72,
+    1.1
+   ],
+   "speed": [
+    1.6,
+    3.2
+   ],
+   "direction": "Top",
+   "drag": 1.15,
+   "spread": 44,
+   "acceleration": [
+    0.55,
+    1.35,
+    -0.45
+   ],
+   "size": [
+    [
+     0.0,
+     0.16,
+     "expoOut"
+    ],
+    [
+     0.28,
+     0.88,
+     "settle"
+    ],
+    [
+     0.78,
+     0.46,
+     "quadIn"
+    ],
+    [
+     1.0,
+     0.05
+    ]
+   ],
+   "color": [
+    [
+     0.0,
+     "champagne_gold",
+     "expoOut"
+    ],
+    [
+     0.46,
+     "pollen_amber",
+     "cubicInOut"
+    ],
+    [
+     0.82,
+     "burnished_brass",
+     "quadIn"
+    ],
+    [
+     1.0,
+     "obsidian_filigree_core"
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.48,
+     "expoOut"
+    ],
+    [
+     0.14,
+     0.04,
+     "linear"
+    ],
+    [
+     0.76,
+     0.3,
+     "quadIn"
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ],
+   "lightEmission": 0.68,
+   "brightness": 1.22,
+   "rotation": [
+    -35,
+    35
+   ],
+   "rotSpeed": [
+    -44,
+    44
+   ]
+  },
+  {
+   "name": "b2_helix_pollen_slipstream",
+   "kind": "sprite",
+   "beat": "explosive_unfurl_burst",
+   "at": 0.44,
+   "for": 1.12,
+   "rate": 24,
+   "point": "pollen_slipstream",
+   "orientation": "FacingCamera",
+   "texture": "butterfly_gold_pollen",
+   "shape": {
+    "type": "Cylinder",
+    "size": [
+     3.2,
+     2.4,
+     3.2
+    ],
+    "style": "Volume"
+   },
+   "lifetime": [
+    0.72,
+    1.04
+   ],
+   "speed": [
+    1.1,
+    2.2
+   ],
+   "direction": "Top",
+   "drag": 0.95,
+   "spread": 38,
+   "acceleration": [
+    -0.65,
+    1.45,
+    0.55
+   ],
+   "size": [
+    [
+     0.0,
+     0.16,
+     "expoOut"
+    ],
+    [
+     0.34,
+     0.8,
+     "settle"
+    ],
+    [
+     0.8,
+     0.42,
+     "quadIn"
+    ],
+    [
+     1.0,
+     0.05
+    ]
+   ],
+   "color": [
+    [
+     0.0,
+     "morpho_opal_cyan",
+     "expoOut"
+    ],
+    [
+     0.45,
+     "champagne_gold",
+     "cubicInOut"
+    ],
+    [
+     0.82,
+     "deep_teal_opal",
+     "quadIn"
+    ],
+    [
+     1.0,
+     "obsidian_filigree_core"
+    ]
+   ],
+   "transparency": [
+    [
+     0.0,
+     0.48,
+     "expoOut"
+    ],
+    [
+     0.16,
+     0.06,
+     "linear"
+    ],
+    [
+     0.78,
+     0.34,
+     "quadIn"
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ],
+   "lightEmission": 0.66,
+   "brightness": 1.2,
+   "rotation": [
+    -30,
+    30
+   ],
+   "rotSpeed": [
+    -38,
+    38
+   ]
+  }
+ ]
+}
